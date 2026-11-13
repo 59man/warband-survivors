@@ -1,0 +1,5 @@
+{
+  "enabledPlugins": {
+    "gdscript-lsp@claude-godot-tools": true
+  }
+}
