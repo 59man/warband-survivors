@@ -63,7 +63,9 @@ All balance numbers: `data.gd`. Help screen text is built in `main.gd` `help_tex
         Tasks 7, 8, 10 wait for the decision.
   - [x] Task 3 game data + combat rules (`data/game_data.gd`, `sim/combat.gd`)
   - [x] Task 4 battle sim core (`sim/battle_sim.gd`, deterministic, ~2 ms per fight step at 400 units)
-  - [ ] Tasks 5, 6, 9 (do not depend on the perf decision), then 7, 8, 10, 11.
+  - [x] Task 9 camera rig (`view/camera_rig.gd`)
+  - [x] Task 5 orders, formations, hero, computer side (`sim/formations.gd`, `sim/side_ai.gd`)
+  - [ ] Task 6 presets + scripted battle (does not depend on the perf decision), then 7, 8, 10, 11.
 - NEXT ACTION: see the first unchecked item above.
 - Models: `blender -b -P tools/blender/units.py -- [--only key1,key2] [--samples N] [--no-render]` builds all ten
   unit models into `assets/models/<key>.glb`, previews into `build/preview/`. Look at one: `tools/view_model.sh <key>`.
