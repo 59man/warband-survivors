@@ -44,7 +44,7 @@ static func assign(sim: BattleSim, side: SimSide) -> void:
 			for i in list.size():
 				var j := i >> 1
 				var lr := 1.0 if i % 2 == 0 else -1.0
-				list[i].slot = c + across * lr * (half_w + (j % 3) * GameData.FLANK_STEP) - f * floori(j / 3.0) * GameData.FLANK_STEP
+				list[i].slot = c + across * lr * (half_w + (j % GameData.FLANK_FILES) * GameData.FLANK_STEP) - f * floori(j / float(GameData.FLANK_FILES)) * GameData.FLANK_STEP
 		else:
 			for i in list.size():
 				var rank := floori(i / float(GameData.FORMATION_RANK))

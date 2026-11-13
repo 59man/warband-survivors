@@ -37,6 +37,7 @@ var _step_index := 0
 var _ai_steps := roundi(GameData.AI_THINK_EVERY / STEP)
 var _orders_dirty := false  # an order changed: slots are recomputed and every unit re-thinks in the next step
 var _rethink := false
+var _ai_due := {}  # side index to true: a unit spawned for a computer side, which decides again this step
 var _push := PackedVector2Array()  # per unit id, crowd push from the last think
 var _cells: Array = []  # per side, Dictionary Vector2i coarse cell to Array of living units, in units order
 var _best: SimUnit  # nearest-enemy search state, see _nearest
@@ -129,6 +130,8 @@ func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 	units.append(u)
 	_push.append(Vector2.ZERO)
 	events.append({kind = "spawn", id = u.id})
+	if sides[side].controller == "ai":
+		_ai_due[side] = true
 	return u
 
 
@@ -241,10 +244,11 @@ func _group_counts(side: int) -> Dictionary:
 func _orders_phase() -> void:
 	for s in sides:
 		s.ability_wait = maxf(s.ability_wait - STEP, 0.0)
-	if _step_index % _ai_steps == 0:
-		for s in sides:
-			if s.controller == "ai":
-				SideAI.think(self, s.index)
+	var every := _step_index % _ai_steps == 0
+	for s in sides:
+		if s.controller == "ai" and (every or _ai_due.has(s.index)):
+			SideAI.think(self, s.index)  # a side with new units thinks at once, so they do not stand in FOLLOW
+	_ai_due.clear()
 	if _orders_dirty or _step_index % THINK_EVERY == 0:
 		for s in sides:
 			Formations.assign(self, s)

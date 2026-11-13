@@ -42,7 +42,14 @@ func test_hold_keeps_units_at_point():      # 12 spearmen, hold at (40, 30), no 
 		if u.cls == "inf": T.ok(u.pos.distance_to(Vector2(40, 30)) < 10.0, "near anchor")
 func test_hold_point_outside_arena_is_clamped():
 	var s := army_only(); s.give_order(0, "inf", BattleSim.Order.HOLD, Vector2(-500, 9999)); run(s, 600)
-	for u in s.alive(0): T.ok(s.arena.has_point(u.pos), "inside")
+	var anchor: Vector2 = s.sides[0].anchors["inf"]
+	T.ok(s.arena.has_point(anchor), "stored anchor inside the arena")
+	T.eq(anchor, Vector2(GameData.HOLD_MARGIN, s.arena.end.y - GameData.HOLD_MARGIN), "anchor moved to the nearest allowed place")
+	var sum := Vector2.ZERO; var n := 0
+	for u in s.alive(0):
+		T.ok(s.arena.has_point(u.pos), "inside")
+		sum += u.pos; n += 1
+	T.near((sum / n).distance_to(anchor), 0.0, 2.0, "group centre at the clamped anchor")
 func test_orders_are_per_group():
 	var s := mixed_army_vs_far_enemy()
 	s.give_order(0, "inf", BattleSim.Order.HOLD, Vector2(30, 50)); s.give_order(0, "cav", BattleSim.Order.CHARGE)
@@ -60,8 +67,10 @@ func test_follow_without_hero_holds():      # side has hero = ""
 	T.near(avg_x(s, "inf"), before, 3.0, "stayed put")
 func test_order_to_empty_group_is_harmless():
 	var s := army_only()                        # no cavalry in it
+	var before: int = s.sides[0].orders["cav"]
 	s.give_order(0, "cav", BattleSim.Order.CHARGE); s.halt(0, "cav"); run(s, 30)
 	T.eq(s.group_count(0, "cav"), 0, "still empty, no error")
+	T.eq(s.sides[0].orders["cav"], before, "empty group's order unchanged")
 func test_infantry_in_front_of_ranged_when_following():
 	var s := army_with_hero_facing_enemy_at_right(); run(s, 90)
 	T.ok(avg_x(s, "inf") > avg_x(s, "rng"), "infantry between enemy and archers")
@@ -73,3 +82,73 @@ func test_war_cry_without_hero():
 func test_ai_side_attacks():
 	var s := mixed_army_vs_far_enemy()          # side 1 controller "ai"
 	run(s, 60); T.eq(s.sides[1].orders["inf"], BattleSim.Order.CHARGE, "ai ordered charge")
+
+## Side 0 human with `a` spearman, side 1 human (so it holds) with one ghoul `dx` metres to the right.
+func spearman_holding_vs_ghoul(dx: float) -> BattleSim:
+	return battle([side("human", {spearman = 1}, Vector2(40, 50)), side("human", {swarm = 1}, Vector2(40 + dx, 50))])
+
+func test_hero_dies_while_following_groups_hold():
+	var s := army_with_hero(); run(s, 30)
+	s.sides[0].hero.dead = true
+	var before := avg_x(s, "inf")
+	run(s, 90)
+	T.eq(s.sides[0].orders["inf"], BattleSim.Order.HOLD, "infantry holds")
+	T.eq(s.sides[0].orders["rng"], BattleSim.Order.HOLD, "archers hold")
+	T.near(avg_x(s, "inf"), before, 3.0, "infantry stayed where it was")
+
+func test_ai_side_orders_charge_after_one_step():
+	var s := mixed_army_vs_far_enemy(); s.step()
+	for g in ["inf", "rng", "cav"]:
+		if s.group_count(1, g) > 0: T.eq(s.sides[1].orders[g], BattleSim.Order.CHARGE, "ai " + g)
+	T.ok(s.sides[0].orders["inf"] != BattleSim.Order.CHARGE, "human side not ordered by the ai")
+
+func test_ai_wave_units_charge_at_once():   # side 1 has no cavalry until a wave brings it, mid-second
+	var st := BattleSetup.new(); st.seed = 5
+	st.sides.append(side("human", {spearman = 12}, Vector2(40, 50)))
+	st.sides.append(side("ai", {swarm = 2}, Vector2(140, 50)))
+	st.waves.append({side = 1, at_time = 1.4, units = {charger = 4}, from_angle = 0.0})
+	var s := BattleSim.new(st)
+	var steps := 0
+	while s.units.size() < 15 and steps < 100:
+		s.step(); steps += 1
+	T.eq(s.group_count(1, "cav"), 4, "wave spawned")
+	T.eq(s.sides[1].orders["cav"], BattleSim.Order.CHARGE, "ordered in the step it spawned")
+	var x0 := 0.0
+	for u in s.alive(1):
+		if u.cls == "cav": x0 += u.pos.x
+	run(s, 15)
+	var x1 := 0.0
+	for u in s.alive(1):
+		if u.cls == "cav": x1 += u.pos.x
+	T.ok(x1 < x0 - 4.0 * 3.0, "cavalry moved towards the enemy (left) at once")
+
+func test_hold_ignores_far_enemy():
+	var s := spearman_holding_vs_ghoul(20.0)
+	var u := s.units[0]; var g := s.units[1]; var p0 := u.pos
+	run(s, 150)
+	T.ok(u.pos.distance_to(p0) < 0.5, "stayed on its slot")
+	T.eq(g.hp, g.max_hp, "far enemy untouched")
+
+func test_hold_engages_near_enemy_then_returns():
+	var s := spearman_holding_vs_ghoul(6.0)
+	var u := s.units[0]; var g := s.units[1]; var p0 := u.pos
+	run(s, 240)
+	T.ok(g.dead, "enemy within 8 m engaged")
+	T.ok(u.pos.distance_to(p0) < 0.5, "back on its slot")
+
+func scripted_battle_hash() -> int:
+	var s := battle([side("human", {spearman = 12, archer = 6, rider = 4}, Vector2(50, 50), "hero"), side("ai", {swarm = 20, charger = 4}, Vector2(110, 50))])
+	for i in 600:
+		if i == 20: s.give_order(0, "inf", BattleSim.Order.HOLD, Vector2(70, 40))
+		if i == 40: s.set_hero_move(0, Vector2(1, 0.5))
+		if i == 60: s.use_ability(0)
+		if i == 200: s.give_order(0, "all", BattleSim.Order.FOLLOW)
+		s.step()
+	return s.state_hash()
+
+func test_orders_ai_hero_and_war_cry_are_deterministic():
+	T.eq(scripted_battle_hash(), scripted_battle_hash(), "same seed, same state")
+
+func test_spawned_unit_slot_is_its_position():
+	var s := army_only(); var u := s.spawn("spearman", 0, Vector2(70, 20))
+	T.eq(u.slot, u.pos, "slot starts at the unit's position, never (0, 0)")
