@@ -1,0 +1,92 @@
+extends RefCounted
+
+func side(faction: String, units: Dictionary, at: Vector2, hero := "") -> Dictionary:
+	return {faction = faction, controller = "ai", hero = hero, units = units, at = at}
+
+func setup(sd: int, sides: Array) -> BattleSetup:
+	var s := BattleSetup.new()
+	s.seed = sd
+	for d: Dictionary in sides:
+		s.sides.append(d)
+	return s
+
+func run_battle(sd: int, steps: int) -> BattleSim:
+	var s := BattleSim.new(setup(sd, [side("humans", {spearman = 20}, Vector2(60, 50)), side("dead", {swarm = 10}, Vector2(100, 50))]))
+	for i in steps:
+		s.step()
+	return s
+
+## Metres one unit walks in 2 s towards a far enemy, standing on `terrain` ("" = open ground).
+func distance_walked(key: String, terrain: String) -> float:
+	var st := setup(1, [side("humans", {key: 1}, Vector2(20, 50)), side("dead", {swarm = 1}, Vector2(140, 50))])
+	if terrain != "":
+		st.terrain.append({kind = terrain, pos = Vector2(20, 50), r = 30.0})
+	var s := BattleSim.new(st)
+	var u := s.units[0]
+	var p0 := u.pos
+	for i in 60:
+		s.step()
+	return u.pos.distance_to(p0)
+
+func battle_with_wave() -> BattleSim:
+	var st := setup(2, [side("humans", {spearman = 20}, Vector2(60, 50)), side("dead", {}, Vector2(100, 50))])
+	st.waves.append({side = 1, at_time = 1.0, units = {swarm = 16}, from_angle = 0.0})
+	return BattleSim.new(st)
+
+func small_fight() -> BattleSim:
+	return BattleSim.new(setup(4, [side("humans", {recruit = 10, hunter = 4}, Vector2(70, 50), "hero"), side("dead", {swarm = 12, charger = 3}, Vector2(90, 50))]))
+
+func big_fight_400() -> BattleSim:
+	return BattleSim.new(setup(5, [
+		side("humans", {spearman = 80, recruit = 40, archer = 40, rider = 39}, Vector2(45, 50), "hero"),
+		side("dead", {swarm = 140, charger = 30, shooter = 30}, Vector2(115, 50))]))
+
+func test_same_seed_same_result():
+	var a := run_battle(7, 600); var b := run_battle(7, 600)
+	T.eq(a.state_hash(), b.state_hash(), "deterministic")
+func test_different_seed_differs():
+	T.ok(run_battle(7, 600).state_hash() != run_battle(8, 600).state_hash(), "seed matters")
+func test_battle_ends_with_winner():       # 20 spearmen vs 10 swarm, no waves
+	var s := run_battle(1, 3000)
+	T.eq(s.winner(), 0, "spearmen win")
+	T.eq(s.alive(1).size(), 0, "no dead left")
+func test_result_counts_add_up():
+	var r := run_battle(1, 3000).result()
+	T.eq(r.survivors[0].get("spearman", 0) + r.losses[0].get("spearman", 0), 20, "20 in, 20 accounted")
+func test_marsh_slows():                    # one recruit walking 2 s on open ground vs in marsh
+	T.near(distance_walked("recruit", ""), 17.5, 0.6, "8.75 m/s open")
+	T.near(distance_walked("recruit", "marsh"), 9.6, 0.6, "x0.55 in marsh")
+func test_units_stay_in_arena():
+	for u in run_battle(3, 900).units:
+		T.ok(BattleSetup.new().arena.has_point(u.pos) or u.dead, "inside")
+func test_wave_arrives():                   # wave of 16 swarm at t=1
+	var s := battle_with_wave(); for i in 900: s.step()
+	T.ok(s.units.filter(func(u): return u.key == "swarm").size() == 16, "all 16 spawned")
+func test_events_report_deaths():
+	var s := small_fight(); var deaths := 0
+	for i in 3000:
+		s.step()
+		deaths += s.events.filter(func(e): return e.kind == "death").size()
+	T.eq(deaths, s.units.filter(func(u): return u.dead).size(), "one event per death")
+func test_step_cost_at_400_units():
+	var s := big_fight_400(); var t0 := Time.get_ticks_usec()
+	for i in 300: s.step()
+	var ms := (Time.get_ticks_usec() - t0) / 300000.0
+	print("SIM step at 400 units: %.2f ms" % ms)
+	T.ok(ms < 4.0, "step under 4 ms")
+
+func test_hero_spawns_first():              # R7: alive(side)[0] is the hero
+	var s := small_fight()
+	T.eq(s.alive(0)[0], s.sides[0].hero, "hero first")
+	T.eq(s.sides[1].hero, null, "no hero")
+func test_random_terrain_is_seeded_and_apart():
+	var a := RandomNumberGenerator.new(); a.seed = 9
+	var b := RandomNumberGenerator.new(); b.seed = 9
+	var arena := Rect2(0, 0, 160, 100)
+	var f := BattleSetup.random_terrain(a, arena, 8, arena.get_center())
+	T.eq(f, BattleSetup.random_terrain(b, arena, 8, arena.get_center()), "same seed same terrain")
+	T.ok(f.size() > 0, "some terrain")
+	for i in f.size():
+		T.ok(f[i].pos.distance_to(arena.get_center()) >= f[i].r, "start area clear")
+		for j in i:
+			T.ok(f[i].pos.distance_to(f[j].pos) >= f[i].r + f[j].r, "no overlap")
