@@ -19,3 +19,10 @@ bob (stand-in for animation by code).
 Choice rule: the simplest approach (A before B before C) that holds 60 fps at 400 units; `gl_compatibility` unless
 only `mobile` reaches it. If nothing reaches 60, record the best and stop: fewer units or simpler looks is the owner's
 decision.
+
+Measurement details: frame time is the difference between `Time.get_ticks_usec()` readings of successive frames;
+vsync off, `Engine.max_fps` 0, first 2 s skipped. Mesh LOD is off (`mesh_lod_threshold` 0) for all three approaches,
+because it was not confirmed that LOD applies to a `MultiMesh` the same way. A run whose actual renderer differs
+from the requested one (for example `mobile` silently falling back) is marked FAILED, never recorded as a result.
+Approach C feeds each `MultiMesh` through its `buffer` once per frame (transform, white instance colour, side colour in
+custom data); the instance colour must be set, or it reads 0 and turns every vertex colour black.
