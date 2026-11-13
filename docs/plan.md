@@ -1,0 +1,228 @@
+# Warband: roadmap
+
+Written 2026-11-13 from the approved design, `docs/design.md`. This is the map of all phases. Each phase gets its
+own task-level plan in `docs/plans/` when it starts, because each one depends on what the previous one taught.
+Phase 0 has its plan already: `docs/plans/phase-0-foundations.md`.
+
+## How every session runs
+
+1. Read `CLAUDE.md`, then this file's status table, then the current phase plan in `docs/plans/`.
+2. If the phase has no task-level plan yet, write it first (superpowers:writing-plans), show it to the owner, and
+   build only after he approves it. No building without an approved plan for the phase.
+3. Route the work (model-router): the main session plans, briefs and checks; tasks go to the cheapest tier that
+   fits. The tier column in each phase plan is the starting point.
+4. A task is done when its tests pass and its evidence (command output, a screenshot looked at) is shown.
+   Things nobody could test are listed as untested, never described as working.
+5. End of session: update the status table below and `tasks/todo.md`, commit, and write what the next session
+   starts with.
+
+A phase is finished only when its **exit test** is met and the owner has played the result.
+
+**How tasks are run (owner's choice, 2026-11-13):** subagent per task. The main session (Opus, high effort) reads
+the plan, briefs a fresh agent for each task at the tier the plan names, has a second fresh agent review the
+result, and checks the evidence itself before the next task starts (superpowers:subagent-driven-development).
+
+## Status
+
+| Phase | State | Plan |
+|---|---|---|
+| 0. Foundations | **plan approved by the owner 2026-11-13, not started. Next: Task 1** | `docs/plans/phase-0-foundations.md` |
+| 1. Thin slice | not planned | – |
+| 2. Sieges | not planned | – |
+| 3. Battle depth | not planned | – |
+| 4. City depth | not planned | – |
+| 5. Research | not planned | – |
+| 6. Map depth | not planned | – |
+| 7. Roster | not planned | – |
+| 8. Playable factions | not planned | – |
+| 9. Hero armies | not planned | – |
+| 10. Look and sound | not planned | – |
+| 11. Steam Deck | not planned | – |
+
+Sizes below are rough guesses in work sessions (one session = one usage window), to be corrected as phases finish.
+
+## Phase 0. Foundations
+
+**Goal:** the battle rules run as a self-contained, tested rules engine, drawn in 3D with a free camera and the
+new models, at a frame rate that is known.
+
+**You can play:** a quick battle in 3D: a Human army against waves of the Dead, with all of today's orders,
+counters, charge and terrain.
+
+**Work:** performance measurement of drawing approaches; test runner; rules engine without any drawing, equal
+for all sides, deterministic; 3D view, camera, input, HUD and order menu; models in the chosen drawing form;
+removal of the 2D prototype.
+
+**Exit test:** the owner plays a 3D quick battle on the desktop; tests and the scripted battle pass; frame rate
+at 400 units is written down for the desktop.
+
+**Depends on:** nothing. **Size:** 2 to 3 sessions. **Tiers:** mostly Sonnet (careful), Opus for the rules engine.
+
+**Owner decisions inside it:** if the frame rate bar is missed, fewer units or simpler looks.
+
+## Phase 1. Thin slice
+
+**Goal:** the smallest complete game. Everything exists, nothing is deep.
+
+**You can play:** a campaign as the Humans against the computer-played Dead on a fixed map of four cities, from
+new game to win or loss in about an hour.
+
+**Work:**
+- Campaign state: factions (person or computer), cities, armies, garrisons, gold, turn counter.
+- Turn loop: city actions, army movement along roads, the computer's turn, income.
+- City: keep, barracks, market, wall with gate; building takes turns and gold; recruit and promote here.
+- City screen and map screen, both usable with a gamepad.
+- The three battle kinds through one hand-over: the campaign gives the battle a setup, the battle gives back a
+  result (who won, who survived).
+- Simplest siege: the wall blocks, the gate breaks, the keep is taken. Units walk around blocked ground.
+- A first city layout standing on the battlefield, built from a small kit of model pieces.
+- The Dead's turn: recruit, send an army every few turns.
+- Calculated result for battles the player is not in.
+- Save and load. Movement by code and a handful of sounds.
+
+**Exit test:** the owner starts a campaign, plays it to a win or a loss, saves and loads along the way, and says
+which part to deepen first. The order of phases 2 to 9 is then reviewed with him.
+
+**Depends on:** 0. **Size:** 4 to 6 sessions. **Tiers:** Opus for campaign state and the battle hand-over design,
+Sonnet for screens, kit models and the computer's turn.
+
+**Owner decisions inside it:** names (game, factions); how the map and city screens should look, from mockups.
+
+## Phase 2. Sieges
+
+**Goal:** defending and assaulting a city feels different from a field battle.
+
+**Work:** troops on walls with the wall-top bonuses; towers that shoot; gate strength and battering; garrison
+placement before the fight; the attackers' plan (gate, then keep) and the defenders' plan (man the walls);
+damage that stays on the city after the battle; siege layout per city size.
+
+**Exit test:** the owner defends his city against a larger army and wins because of the walls, and takes an
+enemy city by breaking its gate.
+
+**Depends on:** 1. **Size:** 2 to 3 sessions.
+
+## Phase 3. Battle depth
+
+**Goal:** the Total War feel: armies break instead of dying to the last, and position matters.
+
+**Work:** morale and routing, with rally and the end-of-battle rule; facing, flank and rear attacks; formation
+shapes (line, shield wall, loose) in the order menu; rivers with bridges and fords, on the battlefield and as
+crossings on the map; the computer using flanks and holding crossings; markers for wavering and routing groups.
+
+**Exit test:** the owner wins a battle by a flank charge that routs a larger force, and holds a bridge against one.
+
+**Depends on:** 0 (can come before 2 if he prefers). **Size:** 3 sessions.
+
+## Phase 4. City depth
+
+**Goal:** the city is worth thinking about every turn.
+
+**Work:** the full building list with levels; city sizes and building places; upkeep and farms; smithy with
+armour and weapon types (armour and piercing in the hit rule); conquered cities keeping layout and damage; city
+screen showing the real 3D city.
+
+**Exit test:** two campaigns by the owner end with visibly different cities because he built differently.
+
+**Depends on:** 1, and 2 for walls and towers. **Size:** 3 sessions.
+
+## Phase 5. Research
+
+**Goal:** a campaign has a direction you choose.
+
+**Work:** the research tree as data with four branches (Arms, Fortification, Command, Rule); war college and
+research speed; unlocks wired into recruitment, buildings, orders and abilities; the research screen; the
+computer researching.
+
+**Exit test:** the owner can name the research path he took and what it gave him in battle.
+
+**Depends on:** 4. **Size:** 2 sessions.
+
+## Phase 6. Map depth
+
+**Goal:** every campaign is a new map, and the map is a real opponent.
+
+**Work:** the random map generator with its guarantees (all cities reachable, room to start, factions apart);
+map sizes 8, 12 and 20; terrain between cities deciding the battlefield; faction behaviour on the map (expand,
+defend, pick targets, fight each other); growing pressure over time; visible enemy armies with rough strength.
+After this phase, saves are kept working across versions.
+
+**Exit test:** three generated maps in a row are playable and feel different; the owner loses a city to an attack
+he saw coming and could have stopped.
+
+**Depends on:** 1. **Size:** 3 sessions.
+
+## Phase 7. Roster
+
+**Goal:** the Human army is a tree of choices.
+
+**Work:** subclasses for the Humans (spearman, swordsman, axeman; bowman, crossbowman, mage; light and heavy
+cavalry) with tiers and traits; choosing a subclass on promotion; command groups split by subclass, up to eight;
+hero abilities as data; models for all of it from the shared builder.
+
+**Exit test:** the owner fields two armies of the same size that play differently because of their make-up.
+
+**Depends on:** 3 and 4 (traits use armour and morale), 5 (unlocks). **Size:** 3 to 4 sessions.
+
+## Phase 8. Playable factions
+
+**Goal:** the player can choose his faction.
+
+**Work:** the Dead completed and made playable (hero, three classes with tiers, buildings, city look, research
+names, traits such as never routing); the computer playing the Humans; faction choice at campaign start; then the
+Beasts, then the Cult, each complete and playable when added.
+
+**Exit test:** the owner plays a campaign as the Dead against computer-played Humans. Then again per new faction.
+
+**Depends on:** 7. **Size:** 3 sessions per faction, 9 or more in all. The largest phase.
+
+## Phase 9. Hero armies
+
+**Goal:** several armies, each with its own leader.
+
+**Work:** more hero types as data; several field armies on the map, with split and merge; choosing which battle
+to fight yourself; hero stories as data (text, choices, lasting effects); a hero being out of action for turns.
+
+**Exit test:** the owner runs two armies in one campaign and meets a hero's story along the way.
+
+**Depends on:** 6, 7. **Size:** 3 sessions.
+
+## Phase 10. Look and sound
+
+**Goal:** it looks and sounds like the grim world it describes.
+
+**Work:** the model fix list in `tasks/todo.md`; more detail and wear on models; real animation in the form phase
+0 chose; effects (arrows, spells, dust, blood, fire, smoke); lighting, fog and weather; the full sound set with
+layered battle noise; music by situation and by faction; volume controls.
+
+**Exit test:** the owner says a battle and his city look and sound right.
+
+**Depends on:** rules settled (after 8). A light pass can be pulled earlier at any time. **Size:** 4 or more sessions.
+
+**Owner decisions inside it:** where the music comes from.
+
+## Phase 11. Steam Deck
+
+**Goal:** it plays well on the Deck.
+
+**Work:** export templates and a native Linux build; installing it on the Deck; gamepad polish on every screen;
+text size; frame rate at 400 units and whatever tuning that needs; battery and heat sanity.
+
+**Exit test:** the owner plays a full evening on the Deck without touching a keyboard.
+
+**Depends on:** any playable state. A first Deck test should happen right after phase 0 or 1, so that surprises
+arrive early; this phase is the finishing, not the first contact. **Size:** 1 to 2 sessions.
+
+## Possible later, not scheduled
+
+Local multiplayer, diplomacy, trade, flying units. See design section 18.
+
+## Risks, watched at every phase
+
+| Risk | What is done about it |
+|---|---|
+| Frame rate on the integrated GPU or the Deck | Measured in phase 0 before anything is built on a drawing approach; re-measured when unit counts or model detail rise |
+| The whole thing is too big to finish | Every phase ends playable. Stopping after any phase leaves a game, not a half-built engine |
+| City, map and siege turn out not to be fun together | Phase 1 exists to find this out for the price of a few sessions |
+| Three more factions triple the content work | Factions are data on shared rules; phase 8 can stop after any faction |
+| Rules drift away from what the screens and help text say | Help text and rules change in the same task; tests name the rule they check |
+| Music cannot be made here | Flagged as an owner decision in phase 10 |

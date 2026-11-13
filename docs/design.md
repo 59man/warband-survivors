@@ -1,0 +1,597 @@
+# Warband: game design
+
+Status: **draft for the owner's approval**, written 2026-11-13. It replaces the earlier design, which described
+a wave-survival game. That prototype still exists and is described in "What exists today".
+
+Lines marked **(owner)** are decisions the owner made. Lines marked **(proposal)** are the designer's calls,
+open to correction. The working title "Warband Survivors" no longer fits a campaign game; the name is open.
+
+## 1. The game in one paragraph
+
+You rule a city in a grim medieval world that is being overrun. Between battles you build and upgrade the city,
+recruit and research. On a turn-based map, hostile factions hold their own cities and send armies at you; when
+one arrives you defend your city on the battlefield, with the walls, gate and towers you built standing there in
+3D. You also march out to take other cities. One campaign is long, is saved, and is played over many evenings.
+
+## 2. Who it is for, and why
+
+One player, the owner, on a CachyOS desktop and a Steam Deck. His most-played games are Mount & Blade and the
+Total War series, and he thinks about controls and tactics in their terms. The game should give him what those
+give him, army command and a place that grows under his rule, in a form one person and an AI can actually build.
+
+Success is that he plays it for many evenings because he wants to see his city stand.
+
+## 3. Goals, non-goals, anti-goals
+
+**Goals**
+- The city is the centre of the game: what you build there is visible and matters in battle. **(owner)**
+- Battles are commanded, not just watched: groups, orders, terrain, counters, charges, walls.
+- A whole campaign loop (city, map, battle, save) is playable early, then deepened phase by phase. **(owner)**
+- Every phase ends with a build the owner can play and judge.
+- Playable on a Steam Deck with a gamepad alone.
+
+**Non-goals**
+- Online multiplayer, mod support, selling the game, localisation.
+  (Local multiplayer is a possible later addition, see section 18.)
+- Diplomacy and trade between factions, in the first complete version (possible later, section 18).
+- Free placement of buildings (a Stronghold-style builder). The city layout is fixed. **(owner chose fixed layout)**
+- Realistic graphics. Low-poly models, readable from above.
+
+**Anti-goals: these would make it a failure even if it works**
+- A city that is only a menu of numbers, with nothing of it visible in battle.
+- Battles that play themselves, or a campaign where auto-resolve is the sensible way to play.
+- A map that is decoration, with no real decisions about where enemy armies are and what to attack.
+- Cheerful toy-soldier looks. The mood is grimdark.
+
+## 4. Decisions made by the owner
+
+| Topic | Decision |
+|---|---|
+| Setting | Medieval grimdark fantasy, Warhammer Fantasy as the mood reference only (section 5) |
+| View | 3D, camera above the battlefield |
+| Core of the game | Building and upgrading the city; defending it on the battlefield |
+| Map | Turn-based, like Total War |
+| City and battle | The city stands on the battlefield with a fixed layout; upgrades are visible and fight |
+| Campaign | One long saved campaign; win by destroying the enemy factions; losing the home city is defeat |
+| Map source | Random map generator, a new map for each campaign |
+| Progress | A research tree inside the campaign unlocks better troops and upgrades |
+| Factions | Several distinct factions, built one at a time. **All are playable: the player chooses which faction to play.** The Humans are one of the factions |
+| Terrain | Hills, forest, marsh (built); rivers with bridges and fords (to be added) |
+| Heroes | Have personal stories that play out during a campaign |
+| Growth | Lists in this document (factions, terrain, troops, subclasses, buildings, research, heroes) are starting sets and will grow |
+| Possibly later | Local multiplayer, diplomacy, trade, flying units (section 18) |
+| Armies | The Captain's army plus city garrisons the player commands; later, several hero-led armies |
+| Roster | Troop types and hero types will keep growing. Every class has subclasses (bowman, crossbowman, mage; spearman, axeman, and so on) |
+| Battle mechanics | Class counters, charge bonus, terrain and group orders (built); morale and routing, flank and rear attacks, formation shapes, armour and weapon types, more hero abilities (to be added). No fatigue |
+| Hero | The Captain fights and commands |
+| Troop death | Permanent |
+| Controls | Bannerlord and Total War conventions |
+| Platforms | CachyOS desktop with an integrated GPU, and Steam Deck |
+| Build order | A thin slice of the whole game first, then deepen each part |
+| Language | English |
+
+## 5. Setting and tone
+
+**(owner)** Medieval grimdark fantasy, with Warhammer Fantasy as the reference for the feel.
+
+- A late-medieval world at war that is losing: plague, ruin, mud, fanatics, mercenaries. Nobody is clean.
+- Human soldiers look practical and worn: spears, halberds, crossbows, mail and plate, tattered banners, bold
+  heraldry in a few strong colours so units read clearly from above.
+- Enemies are things that should not exist: the walking dead, beasts, cultists.
+- Dark humour is welcome. Heroism is rare and costly. Dead troops stay dead.
+- Palette: muted earth, rust, bone and dirty steel, with one saturated colour per side for readability.
+
+Warhammer Fantasy is the reference for mood only. Factions, names, characters, symbols and unit designs are our
+own; nothing is copied from it.
+
+## 6. How a campaign plays
+
+### 6.1 Start, win, lose
+- A new campaign generates a map **(owner)**. Size is a setting: small 8 cities, medium 12, large 20 **(proposal)**.
+- You choose a faction **(owner)**, then start with one city, that faction's hero, and a small warband.
+- **Win:** every enemy faction has lost all its cities. **Lose:** your home city falls. **(owner)**
+- Losing any other city of yours just loses that city **(proposal)**.
+- The campaign is saved automatically at the start of every turn and before every battle, with a few manual
+  save slots **(proposal)**. Defeat is not final: an earlier save can be loaded.
+
+### 6.2 A turn
+1. **City:** in each city you own, start building or upgrading one thing, queue recruits, and set research.
+2. **Map:** move your armies along roads. Moving onto an enemy army or city starts a battle.
+3. **End turn:** each enemy faction then does the same: builds, recruits, moves. Their armies are visible on the
+   map with a rough strength, so you can see an attack coming and decide whether to go out or stay home.
+4. Income arrives, buildings finish, research advances.
+
+### 6.3 The three kinds of battle
+| Battle | When | Who attacks |
+|---|---|---|
+| City defence | An enemy army reaches one of your cities | They assault your walls |
+| City assault | Your army reaches an enemy city | You assault theirs |
+| Field battle | Two armies meet on a road **(proposal)** | Open ground with terrain, as in today's prototype |
+
+### 6.4 Where troops live (proposal)
+- Every troop belongs to exactly one place: a city's garrison or a field army.
+- Troops move between a garrison and a field army only while that army stands in the city.
+- If a city is attacked while a field army stands in it, both fight together.
+- Field armies do not split or merge in the first version; that comes with hero armies (phase 9).
+
+### 6.5 Who fights which battle
+You play every battle that involves your troops; auto-resolve is offered only when the odds are overwhelming
+**(proposal)**. Factions fighting each other are resolved by calculation. **(proposal)** The calculation starts as a plain
+comparison of army strength with some chance; it is refined only if its results look wrong on the map.
+
+## 7. The city
+
+### 7.1 Fixed layout
+**(owner)** Each city has set places for its walls, gate, towers and buildings. You decide what to build and
+upgrade, not where. What is built is really there in 3D when the city is fought over.
+
+**(proposal)** A city has a size class (village, town, city) that sets how many building places it has. The home
+city starts as a town. Cities you conquer keep their layout and whatever survived the assault.
+
+### 7.2 Buildings, first set (proposal)
+| Building | Effect in the campaign | Effect in battle |
+|---|---|---|
+| Keep | City level; unlocks building places and higher building levels | The last strongpoint; if it falls, the city falls |
+| Walls | Level sets wall strength | Wall sections block the way and carry your ranged troops |
+| Gate | Level sets gate strength | The weak point attackers go for |
+| Towers | Number and level | Shoot attackers within range |
+| Barracks | Recruit and promote infantry | – |
+| Range | Recruit and promote ranged troops | – |
+| Stable | Recruit and promote cavalry | – |
+| Smithy | Better weapons and armour for troops recruited here | – |
+| Market | Gold per turn | – |
+| War college | Enables research; level sets research speed | – |
+| Farms | Raise the number of troops the city can support | – |
+
+### 7.3 Economy (proposal)
+- One currency, **gold**: from markets, from owned cities, and from battles won.
+- Troops cost gold to recruit and a small upkeep each turn. Farms set how many troops a city can support.
+- Deliberately simple. More resources can be added later if the city feels thin.
+
+### 7.4 Research
+**(owner)** A research tree unlocks better troops and upgrades. **(proposal)** It is researched inside a
+campaign and starts again with each new campaign; nothing carries over between campaigns. Branches:
+- **Arms:** higher troop tiers, new troop types.
+- **Fortification:** stronger walls and gates, tower types, defensive works.
+- **Command:** larger armies, new orders and formations, Captain abilities, later more heroes.
+- **Rule:** income, upkeep, build speed.
+
+One research runs at a time and takes a number of turns.
+
+## 8. The map
+
+- **(owner)** Turn-based. **(proposal)** Cities are joined by roads; an army moves a set distance per turn along
+  roads. Terrain between cities decides what a field battle there looks like.
+- **(owner)** Generated at random for each campaign. **(proposal)** The generator guarantees every city is
+  reachable, that you start with some room before the first attack, and that factions start apart.
+- Enemy factions own cities, recruit armies and send them out. They fight you and each other **(proposal)**.
+- A faction grows stronger over time, so waiting forever is not safe.
+
+## 9. Factions
+
+**(owner)** Several distinct factions, built one at a time. **All factions are playable: at the start of a
+campaign the player chooses which one to play.** The Humans are a faction like the others. **(proposal)** The
+first four:
+
+| Faction | How it fights | Units today |
+|---|---|---|
+| The Humans | Balanced, disciplined lines, strong walls, few but solid troops | Captain, Recruit, Spearman, Hunter, Archer, Squire, Rider |
+| The Dead | Slow, endless numbers, never routs | Ghoul, plus new ranged and mounted dead |
+| The Beasts | Fast, hard charges, weak in sieges | Charger, plus beast infantry |
+| The Cult | Ranged and sorcery, fragile up close | Hexer, plus fanatics |
+
+What "all playable" means for how the game is built:
+
+- **Factions are equals in the rules.** Every faction has cities, buildings, an economy, research, a hero and
+  armies, and takes its turn the same way. Whether a faction is played by a person or by the computer is a
+  setting on the faction, not a different kind of faction.
+- **Every faction needs a full set:** a hero, troops in all three classes with tiers, its own buildings with its
+  own look, and its own research names. Today only the Humans have a full roster; the others have one unit each.
+- **The computer must be able to play every faction,** the Humans included, on the map and in battle, as attacker
+  and as defender.
+- **Factions differ by their numbers and a few traits,** not by separate rules: the Dead field many cheap troops,
+  the Humans few and solid ones. The battle must work both as "few against many" and as "many against few".
+- All factions use the same three classes (infantry, ranged, cavalry), so counters and orders work for all.
+- Factions are hostile to each other and fight on the map **(proposal)**. No diplomacy in the first version.
+
+Build order **(proposal)**: the first complete campaign is the Humans (player) against the Dead (computer),
+with both built on the equal rules above from the start. Then the Dead become playable, then the Beasts and the
+Cult are added, each playable when it arrives. This is about three times the unit and building work of having
+one playable faction, spread over the later phases.
+
+## 10. Battle
+
+### 10.1 Rules that carry over from today's prototype
+All battlefield systems of the prototype carry over: unit stats, class counters, charge bonus, terrain, group
+orders and formations. They are written out in full in section 10.5, because every faction's troops are built on
+them.
+
+### 10.2 What changes
+- **View:** 3D, camera above the battlefield **(owner)**. **(proposal)** The camera moves freely over the field
+  as in Total War (pan, rotate, zoom), with an option to follow the Captain. This is needed because some battles
+  are fought without him.
+- **The Captain** remains a strong unit you can steer directly, and he can die; if he dies in battle he is out
+  for some turns, not lost for good **(proposal)**.
+- **Armies:** the Captain's field army, and a garrison in each city. **(owner)** If a city is attacked while the
+  Captain is away, you command the garrison. Later, more heroes lead more field armies.
+- **The camp shop and the ten-wave run disappear.** Recruiting and promotion move into city buildings. The wave
+  rules survive as the engine for city defence.
+- **Scale** stays large, hundreds of units in a battle. How many are yours depends on the faction you play:
+  few solid troops as the Humans, a horde as the Dead.
+
+### 10.3 Siege rules, first version (proposal)
+- Wall sections cannot be crossed. Ranged troops on a wall shoot further and take less damage from below.
+- The gate has strength. Attackers batter it; when it breaks the way is open.
+- Towers shoot at attackers in range.
+- The city falls when the attackers take the keep, or the defenders are all dead.
+- When you attack, the same rules apply to their city.
+- **Enemy behaviour in a siege (proposal):** attackers go for the gate, then the keep; their ranged units shoot
+  at defenders on the walls. Defending enemies man their walls and hold the gate. Nothing cleverer at first.
+- **How the city is put together (proposal):** a kit of model pieces (wall section, gate, tower, keep, building
+  types) built by Blender scripts, and one layout per city size written as data that says which piece stands
+  where. All cities of a size share that layout at first; more layouts and a look per faction come later.
+  The ground around the city is part of the layout, with terrain features placed by rule.
+- Later additions: ladders and wall fighting, rams and other siege engines, breaches in walls, defensive works
+  such as stakes and ditches, fire.
+
+### 10.4 Rosters: classes, subclasses, tiers
+
+**(owner)** Every class has subclasses, for example bowman, crossbowman and mage under ranged, or spearman and
+axeman under infantry. Troop types and hero types will keep growing.
+
+A troop type is placed by three things:
+
+| Level | What it decides | Examples |
+|---|---|---|
+| **Class** | Its place in rock-paper-scissors, its formation position, its default command group | Infantry, Ranged, Cavalry |
+| **Subclass** | Its weapon and its job inside the class: what it is especially good and bad at | Spearman, Axeman, Bowman, Crossbowman, Mage |
+| **Tier** | How strong and expensive it is within its subclass | Recruit, veteran, elite |
+
+**(proposal)** First subclasses for the Humans. Other factions get their own lists with the same structure.
+
+| Class | Subclass | Good at | Weak at |
+|---|---|---|---|
+| Infantry | Spearman | Stopping cavalry, bracing against charges | Slow to kill other infantry |
+| Infantry | Swordsman (sword and shield) | Fighting infantry, shield against arrows | Armoured targets, cavalry charges |
+| Infantry | Axeman / halberdier | Piercing armour, killing elites | Arrows (no shield), slow |
+| Ranged | Bowman | Fast shooting, long range, cheap | Armoured targets |
+| Ranged | Crossbowman | Piercing armour | Slow to reload, shorter reach |
+| Ranged | Mage | Hitting many at once, special effects | Very few, very expensive, helpless in melee |
+| Cavalry | Light cavalry | Speed, hunting ranged units, flanking | Standing fights |
+| Cavalry | Heavy cavalry | The charge, armour | Cost, forests and marsh, spears |
+
+How it fits the other rules **(proposal)**:
+- **Counters:** the class triangle stays the base rule. Subclasses sharpen it through their stats and one or two
+  traits each (spears brace and hit cavalry harder, shields reduce arrow damage, axes and crossbows pierce
+  armour). No second rock-paper-scissors table to learn.
+- **Growing a troop, the Mount & Blade way:** a class starts as a plain tier-1 troop (Recruit, Hunter, Squire).
+  When it is promoted you choose its subclass, and later promotions go up the tiers of that subclass.
+- **Unlocking:** which subclasses and tiers you may choose comes from city buildings and research. Mages need
+  their own building and research; magic stays rare and costly, as the setting asks.
+- **Commanding:** groups are by class to begin with (keys 1 to 3). When subclasses exist, a class can be split
+  into separate groups by subclass, so that crossbowmen and bowmen, or spears and swords, take different orders,
+  up to eight groups as in Bannerlord.
+- **Building it:** a troop type is a block of data plus a model made from shared parts, not its own code. The
+  model builder already assembles units from parts (body, helmet, shield, weapon), so a new subclass is mostly a
+  different weapon and gear on the same body.
+
+Today the Humans have one hero (Captain) and six troop types: Recruit and Spearman, Hunter and Archer, Squire and
+Rider. In the terms above these are tier 1 and one subclass per class. Hero types grow the same way: a hero type
+is data (stats, abilities) plus a model.
+
+### 10.5 Battlefield systems in detail
+
+These rules are built and were asked for by the owner after playing. Numbers are today's values from `data.gd`
+and will be tuned by playing; the mechanics are the design. They apply to every faction alike.
+
+**Unit stats.** Every unit of every faction, hero included, is described by the same set:
+
+| Stat | Meaning |
+|---|---|
+| Class | Infantry, ranged, cavalry, or hero |
+| Subclass | Its weapon and job inside the class, for example spearman, crossbowman, mage (section 10.4) |
+| Traits | One or two special rules from the subclass, for example braces, shield, pierces armour |
+| Health | Damage it can take |
+| Damage | Per hit, before multipliers |
+| Reach | Melee reach, or shooting range for ranged units |
+| Attack time | Seconds between hits |
+| Speed | Movement on open ground |
+| Charge | Multiplier on the first hit after a run (melee units only) |
+| Size | Body radius, for crowding and formations |
+| Armour | Reduces damage taken (to be built) |
+| Armour piercing | Share of the unit's damage that ignores armour (to be built) |
+| Morale | How much it endures before it breaks and runs (to be built) |
+| Tier, cost, upkeep | Place in the roster and price |
+| Promotes to | The next tier, after surviving enough battles |
+
+A final hit is: damage x class counter x charge bonus x terrain modifiers, and once built, x flank or rear
+bonus, then reduced by the target's armour.
+
+**Class counters (rock-paper-scissors).** Infantry beats Cavalry beats Ranged beats Infantry.
+- With the advantage: x1.5 damage. Against your counter: x0.7.
+- Same class, or the hero: no modifier.
+- Cavalry of every faction goes for ranged units first. Protecting your shooters is a job for your line.
+
+**Charge bonus.**
+- A melee unit that has run 120 px without stopping multiplies its next hit by its charge stat, then the run
+  counter starts again.
+- Today's values: light cavalry x2.2, heavy cavalry x2.6, infantry x1.3 to x1.4, the enemy charger x2.0.
+- Braced: infantry that is standing still takes no charge bonus.
+- No charge bonus for an attacker standing in forest or marsh.
+- Pulling back and charging again earns the bonus again (cycle charging).
+
+**Terrain.** The same for all sides. Wall-tops and other built places will use the same system (section 13).
+
+| Terrain | Effect |
+|---|---|
+| Hill | Ranged +30 % range; +25 % damage to anyone not on a hill; movement -15 % |
+| Forest | Half damage from ranged attacks; cavalry slow and -25 % damage; no charge bonus; movement -20 % |
+| Marsh | Movement about half; no charge bonus |
+| River (to be built) | Cannot be crossed, except at bridges and fords |
+| Bridge (to be built) | The only fast way over a river: a narrow crossing a few units wide |
+| Ford (to be built) | A shallow crossing: slow, no charge bonus, and troops in it fight at a disadvantage |
+
+**(owner)** Rivers with bridges are part of the game. **(proposal)** A river splits the battlefield, so bridges
+and fords become the places to hold or force: a small force can stop a large one there, ranged troops can shoot
+across, and cavalry must find another way round. On the campaign map a road that crosses a river means a battle
+there is fought over the crossing. Units find their way to a crossing on their own when ordered across.
+
+**Groups and orders.** Each class is a group with its own order. Select a group, then give the order.
+
+| Action | Keyboard and mouse | Gamepad |
+|---|---|---|
+| Select Infantry / Ranged / Cavalry / All | 1 / 2 / 3 / 4 | D-pad left / up / right / down |
+| Hold position at the pointer | F1 or left click | R1, aimed with the right stick |
+| Follow me | F2 | L1 |
+| Charge | F3 | R2 |
+| Halt where they stand | F4 | L2 |
+| Hero ability | Space | A |
+
+- **Hold:** the group forms a line at the point, facing the nearest enemy, and fights only what comes close.
+- **Follow:** formation around the hero, turned towards the nearest threat.
+- **Charge:** every unit attacks the nearest enemy freely.
+- **Halt:** the group holds where it stands.
+- An order menu on screen shows each group's size and current order and the keys, and switches to gamepad labels.
+
+**Formation.** Infantry in front in ranks of 12, ranged behind, cavalry on both flanks. A group holding alone
+forms its own block.
+
+**Hero ability.** Today one: war cry, troops near the hero attack twice as fast for 5 seconds, 20 second wait.
+
+**Experience.** A troop that survives enough battles can be promoted to its next tier for gold. Dead troops are
+gone for good.
+
+**Mechanics to be added (owner chose these on 2026-11-13).** The mechanic is decided; the first-version
+rules below are proposals and will be tuned by playing.
+
+*Morale and routing*
+- Every unit has morale. It falls when the unit takes losses quickly, is hit from the side or behind, is charged,
+  is outnumbered where it stands, or sees its hero fall. It recovers out of combat and near the hero.
+- A unit whose morale is gone routs: it stops obeying, runs for the edge of the field, and can be cut down.
+  A routed unit that gets away can rally and return, and survives the battle if its side wins.
+- A battle ends when one side has nobody left who is still fighting. Armies are beaten, not killed to the last.
+- Morale is where factions differ most: the Dead never rout but crumble when their leader falls; the Humans
+  hold while their line holds; the Beasts break fast if their charge fails.
+- Shown to the player with a simple marker on wavering and routing groups.
+
+*Flank and rear attacks*
+- Units have a facing. A hit from the side does more damage, a hit from behind more still, and both hurt morale.
+- Units in formation face the way the formation faces; a unit that is fighting faces its opponent.
+- This is what makes cavalry on the flanks, holding a line, and not being surrounded matter.
+
+*Formation shapes*
+- A group can be told its shape as well as its order: **line** (the default), **shield wall** (close ranks, slow,
+  better against arrows and charges, infantry only), **loose** (spread out, safer from arrows, weak in melee).
+- More shapes (square against cavalry, wedge for cavalry) can come with research.
+- Chosen from the order menu; keys in the Bannerlord manner.
+
+*Armour and weapon types*
+- Armour reduces damage taken. Each unit's damage has a share that pierces armour.
+- This separates troops that are otherwise alike: crossbows and halberds against armoured targets, bows and
+  swords against unarmoured ones.
+- The smithy and research raise armour and piercing, so city upgrades show up directly in battle.
+- It works together with the class counters, it does not replace them.
+
+*Hero stories* **(owner)**
+- Heroes have personal stories. **(proposal)** Each hero type has a background, and during a campaign a short
+  chain of story moments comes up for him: a few lines of text, a choice, and a consequence that lasts, such as a
+  new ability, a trait, a troop type only he can lead, an enemy made or a debt owed.
+- Stories are data (text, choices, effects), so a new hero brings his own without new code.
+- They are short and rare: seasoning for the campaign, not a second game. Built with the hero armies phase.
+
+*Hero abilities*
+- Each hero type has one or two abilities, unlocked or improved by research. War cry is the first.
+- Abilities are data, like troops, so a new hero type does not need new code.
+
+**Considered and left out:** fatigue (units tiring). The owner did not choose it.
+
+## 11. Controls
+
+- Battle keeps today's scheme (full table in section 10.5): select a group, give an order; keyboard and mouse or gamepad.
+- City and map screens must work with a gamepad alone and be readable at 1280x800 on a Steam Deck.
+- **(proposal)** On a gamepad the map is moved through from city to city and army to army along the roads, and
+  the city screen from building place to building place; there is no free pointer. The mouse works as usual.
+- Total War and Bannerlord conventions wherever a choice exists.
+
+## 12. Look, animation, sound and music
+
+### 12.1 Models
+- Low-poly 3D models built by Blender scripts in this project (`tools/blender/`), exported as `.glb`.
+  One recolourable material per model carries the side's colour.
+- Buildings, walls, gates and towers are built the same way, in pieces that match the fixed city layouts.
+- The mood comes as much from the scene as from the models: overcast light, fog, mud, smoke, a muted palette.
+
+### 12.2 Animation (proposal)
+Units are small on screen and there are hundreds of them, so animation has to be cheap and readable, not detailed.
+
+What each unit needs, in order of importance:
+
+| Animation | Why it matters |
+|---|---|
+| Walk and run | A moving army must look alive |
+| Attack | You must see who is fighting; one swing or thrust per weapon type, one shot for ranged |
+| Hit and death | Losses must be visible; bodies stay on the field for a while |
+| Idle | Small movement so a standing line is not frozen |
+| Charge | Lances down, weapons forward |
+| Rout | Running away must look different from advancing |
+| Brace and shield wall | A formation's stance should be readable |
+
+Mounted units need the horse's gaits as well. Buildings need a gate that opens and breaks, and damage states.
+
+How it is made, three ways from cheapest to best:
+1. **Movement by code:** bobbing, leaning, a lunge on attack, falling over on death, with no skeleton at all.
+   Costs almost nothing to draw. Enough for the thin slice.
+2. **Simple skeletons made by script:** a few bones per unit (body, arms, legs, weapon) and short loops built in
+   the same Blender scripts as the models. Stiff, but real walking and swinging.
+3. **Animation baked for crowds:** the same loops stored so that hundreds of units animate at almost no cost.
+   Used if skeletons prove too heavy for the Steam Deck.
+
+Which of these the game uses for large battles is decided by the performance measurement in phase 0.
+
+Also part of animation: arrows and bolts in flight, spell effects, dust, blood, fire and smoke, banners moving,
+and a moving camera on charges and gate breaks if it does not get in the way.
+
+### 12.3 Sound (proposal)
+| Kind | Examples |
+|---|---|
+| Battle | Weapons on shields and armour, arrows loosed and landing, hooves, marching, charges, a gate being battered and breaking, walls and towers |
+| Crowd | The roar of a melee that grows with the number fighting, cheers on a win, panic on a rout |
+| Voices | Short shouts when you give an order, a horn for each order, the hero's war cry, the sounds of each enemy faction |
+| World | Wind, rain, crows, fire, the city at work between battles |
+| Interface | Clicks, building finished, research done, turn ended, an enemy army sighted |
+
+- Hundreds of units cannot each play their own sounds. Sounds are grouped: one layered battle noise whose
+  loudness and density follow how many are fighting near the camera, plus single sounds for what is close.
+- Orders are confirmed by sound, so you know a command was taken without looking.
+- Each faction sounds different: the Dead are quiet and wrong, the Beasts roar, the Cult chants.
+
+### 12.4 Music (proposal)
+- Music follows what is happening: a theme for the campaign map, a calmer one for the city, tension before a
+  battle, full battle music once lines meet, a short piece for victory and one for defeat.
+- Battle music that can rise and fall with the fight, built from layers that are added and removed.
+- A theme per faction, heard when you play it and when it marches on you.
+- Tone: low strings, drums, horns, choir, bells. Grim and heavy, never cheerful.
+
+### 12.5 Where sound and music come from
+- Free packs whose licence allows this use; the licence of each is checked and written down before it goes in.
+- Simple effects can be made here from recorded or generated sources.
+- Music is the hard part: it cannot be composed to a good standard inside this project. It comes from free
+  libraries, from a pack that is bought, or from a tool or a person the owner chooses. Open point.
+- Volume controls for music, effects and voices, separately.
+
+### 12.6 When
+A first pass of each arrives early so the game is never silent or frozen: movement by code and a handful of sounds
+in the thin slice. The real work is the look and sound phase, after the rules have settled, so that animations
+and sounds are not made for mechanics that later change.
+
+## 13. Technical shape (left to the builder, within these limits)
+
+- Godot 4.7, GDScript, no addons, native Linux build for the Deck.
+- Game rules are kept separate from drawing, so rules can be tested without rendering and the view can change.
+- **The battle rules run on a flat plane.** 3D is how it is drawn. Height is a property of a place, not a third
+  coordinate: a hill or a wall-top is a zone that gives its modifiers to whoever stands in it, and a wall section
+  or building is a zone nobody can enter. Units find their way around blocked zones on a grid. Fighting on
+  ladders or stairs, when it comes, is handled as moving between zones.
+- **Performance bar:** 60 frames per second on the desktop and at least 30 on the Steam Deck with 400 units in a
+  battle. Phase 0 starts by measuring this with plain models, before any rules are ported, because the answer
+  decides how units are drawn (ordinary models, instanced drawing, or simpler stand-ins at a distance). If the
+  Deck cannot reach the bar, the choice between fewer units and simpler looks goes back to the owner.
+- Units, buildings, research, factions and map settings are data, not code branches.
+- Each layer (battle, city, map, campaign) has a scripted self-check that plays it without a person, as the
+  battle prototype has today.
+- Performance is measured, not assumed: frame rate on the integrated GPU and the Deck is checked whenever unit
+  counts or model detail go up.
+- One save format with a version number. While the game is being built, a save from an older phase may stop
+  working; the game then says so and offers a new campaign instead of crashing. Keeping old saves alive across
+  versions starts once the campaign rules settle (after phase 6).
+
+## 14. Approaches considered
+
+1. **Bottom up:** finish 3D battles, sieges, rosters and factions first, then the city, then the map. Rejected:
+   the actual game (city and map) is reached last, after most of the work, so a bad fit is found too late.
+2. **Campaign first in 2D:** build city, map and saving on today's 2D battles, go 3D at the end. Rejected: the
+   city on the battlefield would be built twice, and 2D is a poor test of sieges.
+3. **Thin slice of everything, then deepen (chosen by the owner):** build the smallest complete game first, then
+   improve one part per phase. The owner steers by playing, and each phase ends in a playable build.
+
+## 15. Phases at a glance
+
+Detailed steps for each phase are in the implementation plan, written after this design is approved.
+
+| Phase | Result you can play |
+|---|---|
+| 0. Foundations | A performance measurement first, then today's battle running in 3D with free camera and the new models; rules split from drawing |
+| 1. Thin slice | The whole loop, rough, with movement by code and a handful of sounds, Humans against the Dead on equal rules: your city with four buildings and one wall with a gate, a fixed map of four cities, the Dead, turns, saving |
+| 2. Sieges | Walls, gate, towers and garrison that make defence and assault feel different from field battles |
+| 3. Battle depth | Morale and routing, flank and rear attacks, formation shapes, rivers with bridges and fords |
+| 4. City depth | Full building list, city sizes, economy that needs decisions; armour and weapon types through the smithy |
+| 5. Research | The research tree with its four branches |
+| 6. Map depth | Random map generator, map sizes, faction behaviour on the map |
+| 7. Roster | Subclasses and higher tiers for the Humans, choosing a subclass on promotion, split command groups, hero abilities |
+| 8. Playable factions | The Dead become playable (full roster, hero, buildings); then the Beasts and the Cult are added, each playable |
+| 9. Hero armies | More hero types leading their own armies, hero stories |
+| 10. Look and sound | Model fixes and detail, real animation, effects, lighting and atmosphere, full sound, music |
+| 11. Steam Deck | Deck build, gamepad polish, performance |
+
+**Phase 1 in detail,** since everything later builds on it:
+- Map: four cities on fixed positions, yours, two held by the Dead, one empty ruin to take. No generator yet.
+- City: keep, barracks, market, and a wall with one gate. Building takes turns and gold.
+- Battles: field battle, city defence and city assault all exist. The siege is the simplest form: the wall
+  blocks, the gate can be broken, the keep must be taken. No towers, no troops on walls yet (phase 2).
+- Armies: the Captain's army and a garrison per city, with transfer while the army is in the city.
+- The Dead take turns: they recruit and send an army at you every few turns.
+- Saving and loading work.
+- **Done when** the owner can start a campaign and play it to a win or a loss in about an hour, on the desktop,
+  and say which part to deepen first. The order of phases 2 to 9 is then reviewed with him.
+
+## 16. What exists today
+
+- A 2D top-down battle prototype (`main.gd`, `unit.gd`, `data.gd`): ten waves, camp shop, group orders, terrain,
+  counters, charge bonus, a bot that plays it and reports frame times.
+- A scripted Blender pipeline that builds unit models and a Godot test scene that shows them in 3D.
+- Not tested by anyone: a real gamepad, the Steam Deck, frame rate with real rendering.
+
+## 17. Open points
+
+- The game's name.
+- Where the music comes from (section 12.5).
+- Exact numbers everywhere: they are tuned by playing.
+- How the enemy's cities look and defend, per faction.
+- Whether the old ten-wave run stays as a quick-battle mode.
+- Names for the factions, their heroes and their troops.
+
+## 18. Possible later
+
+Nothing here is planned or scheduled. These are noted so that earlier work does not close the door on them.
+
+**What does not need to be here.** More of something the game already has a place for (another faction, terrain
+type, troop subclass, building, research item, hero, map size) is just a new entry and can be added at any time.
+Only a new *kind* of rule needs a note here or a change to this design.
+
+### 18.1 Local multiplayer (owner: possible, local only)
+- "Local" still has to be defined by the owner: two players at one machine taking turns, two players on one
+  screen with two gamepads, or two machines on the home network. These are very different amounts of work.
+- The turn-based map suits it well: players take their turns one after another.
+- The hard part is a battle between two people, which needs either a shared screen with two sets of controls or
+  two machines kept in step. A cheaper first form: map turns shared, and battles between two human players
+  resolved by calculation or played by one of them against the computer.
+- What to respect from now on, at no real cost: every faction is controlled by "a player" or "the computer" as a
+  setting; the game never assumes there is exactly one human; the campaign state and the save hold everything
+  about every faction; battle rules produce the same result from the same inputs.
+- Online play stays a non-goal.
+
+### 18.2 Diplomacy (owner: possible)
+- Peace, truces, alliances, tribute and threats between factions, instead of everyone being at war with everyone.
+- Door kept open by: recording for each pair of factions how they stand to each other (today always "at war"),
+  and never writing the computer's map behaviour as "attack whoever is nearest" without asking that record.
+
+### 18.3 Trade (owner: possible)
+- Trade routes between cities and trade agreements between factions, as a source of gold and a reason for peace.
+- Needs diplomacy first, and probably more than one resource to be worth having.
+- Door kept open by: income being a list of sources per city, not one fixed formula.
+
+### 18.4 Flying units (owner: possible)
+- Units that ignore walls, rivers and ground troops' blocking, and that only some troops can hit.
+- This changes sieges a great deal, since walls stop meaning what they mean.
+- Door kept open by: "can this unit enter this place" and "can this unit hit that one" being questions asked of
+  the unit's data, not assumptions written into the movement and combat code.
