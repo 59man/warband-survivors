@@ -57,7 +57,9 @@ All balance numbers: `data.gd`. Help screen text is built in `main.gd` `help_tex
   - [x] Task 1 test runner (`godot --headless --path . -s tests/run.gd`, `tools/selfcheck.sh`)
   - [ ] Task 2 perf spike: steps 1-3 by subagent; then **OWNER STEP**: owner runs `tools/perf.sh` on the desktop
         (about 3 min, window closes itself), then the decision is written in `docs/decisions.md`. Tasks 7, 8, 10 wait for it.
-  - [ ] Tasks 3, 4, 5, 6, 9 (do not depend on the perf decision), then 7, 8, 10, 11.
+  - [x] Task 3 game data + combat rules (`data/game_data.gd`, `sim/combat.gd`)
+  - [x] Task 4 battle sim core (`sim/battle_sim.gd`, deterministic, ~2 ms per fight step at 400 units)
+  - [ ] Tasks 5, 6, 9 (do not depend on the perf decision), then 7, 8, 10, 11.
 - NEXT ACTION: see the first unchecked item above.
 - Models: `blender -b -P tools/blender/units.py -- [--only key1,key2] [--samples N] [--no-render]` builds all ten
   unit models into `assets/models/<key>.glb`, previews into `build/preview/`. Look at one: `tools/view_model.sh <key>`.
