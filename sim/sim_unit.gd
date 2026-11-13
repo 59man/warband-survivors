@@ -26,6 +26,7 @@ var terrain := ""
 var mods := {}
 var buff_time := 0.0
 var survived := 0
+var mode := 0  # BattleSim.Mode, set when the unit thinks
 
 
 static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:

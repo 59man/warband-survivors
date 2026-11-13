@@ -39,3 +39,26 @@ const TERRAIN := {
 	"marsh": {name = "Marsh", speed = 0.55, no_charge = true,
 		desc = "everyone moves at about half speed, no charge bonus"},
 }
+
+## Formations and orders (legacy px / 20). Groups are the unit classes that take orders; the hero belongs to none.
+## offset: metres along the facing from the hero when following (negative = behind). flank: split left and right
+## of the other groups. A rank holds FORMATION_RANK units, FORMATION_FILE apart sideways, FORMATION_ROW apart in depth.
+const GROUPS := ["inf", "rng", "cav"]
+const FORMATION := {
+	"inf": {offset = 3.5},
+	"rng": {offset = -3.0},
+	"cav": {offset = 0.0, flank = true},
+}
+const FORMATION_RANK := 12
+const FORMATION_FILE := 1.5
+const FORMATION_ROW := 1.4
+const FLANK_MARGIN := 3.5  # flank units stand this far outside the widest rank
+const FLANK_STEP := 1.6  # spacing of flank units, three files deep
+const FORMATION_TURN := 0.8  # share of the way the follow formation turns to the threat per 0.2 s
+const SLOT_TOLERANCE := 0.3  # a unit this close to its slot is there
+const HOLD_ENGAGE := 8.0  # in formation a unit fights enemies within max(reach, this) of its slot
+const HOLD_MARGIN := 9.0  # a hold point is kept this far inside the arena edge (half a full rank)
+const WAR_CRY_TIME := 5.0  # attack speed doubled for this long
+const WAR_CRY_RADIUS := 20.0
+const WAR_CRY_WAIT := 20.0
+const AI_THINK_EVERY := 1.0  # seconds of sim time between a computer side's decisions
