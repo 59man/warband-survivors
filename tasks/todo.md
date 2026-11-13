@@ -42,13 +42,23 @@ All balance numbers: `data.gd`. Help screen text is built in `main.gd` `help_tex
 - [ ] Node map with towns, siege battles using the same arena code, town buildings, rival lord, save game
 - Wave list comes from Data.wave_mix, terrain from main._make_terrain: both ready to be fed by a map node later
 
-## Handoff 2026-11-13
+## Handoff (updated after every task; owner says just "continue" in a new session)
 - Design APPROVED by the owner: `docs/design.md` (city-building campaign on a turn map, sieges, playable factions).
 - Roadmap of 12 phases: `docs/plan.md`. Task-level plan for phase 0: `docs/plans/phase-0-foundations.md`.
   Both APPROVED by the owner 2026-11-13, including the commits in the plan (branch `phase-0`, one commit per task).
-  How to run it, his choice: subagent per task (superpowers:subagent-driven-development), main session Opus high.
-  Nothing of phase 0 is built yet. NEXT ACTION: phase 0, Task 1.
-- Start of next session: read `CLAUDE.md`, `docs/plan.md` status table, then the phase 0 plan.
+- How to run it, owner's choice: subagent per task (superpowers:subagent-driven-development) with model-router
+  tiers from the plan's routing table; main session plans, briefs, checks evidence. Owner said 2026-11-13: work on
+  without asking until the session limit (auto approve); only owner steps and destructive actions stop the work.
+- **To continue:** be on branch `phase-0`, invoke superpowers:subagent-driven-development for
+  `docs/plans/phase-0-foundations.md`. Its ledger `.superpowers/sdd/phase-0-foundations/progress.md` (git-ignored,
+  on the CachyOS disk) holds the pre-flight rulings, deferred minors and which tasks are done. `git log` on
+  `phase-0` is the truth if the ledger is missing.
+- Phase 0 progress:
+  - [x] Task 1 test runner (`godot --headless --path . -s tests/run.gd`, `tools/selfcheck.sh`)
+  - [ ] Task 2 perf spike: steps 1-3 by subagent; then **OWNER STEP**: owner runs `tools/perf.sh` on the desktop
+        (about 3 min, window closes itself), then the decision is written in `docs/decisions.md`. Tasks 7, 8, 10 wait for it.
+  - [ ] Tasks 3, 4, 5, 6, 9 (do not depend on the perf decision), then 7, 8, 10, 11.
+- NEXT ACTION: see the first unchecked item above.
 - Models: `blender -b -P tools/blender/units.py -- [--only key1,key2] [--samples N] [--no-render]` builds all ten
   unit models into `assets/models/<key>.glb`, previews into `build/preview/`. Look at one: `tools/view_model.sh <key>`.
   Models face +Z in Godot. Static poses. Grim low-poly, not finished grimdark.
