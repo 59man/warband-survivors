@@ -56,9 +56,18 @@ func test_result_counts_add_up():
 func test_marsh_slows():                    # one recruit walking 2 s on open ground vs in marsh
 	T.near(distance_walked("recruit", ""), 17.5, 0.6, "8.75 m/s open")
 	T.near(distance_walked("recruit", "marsh"), 9.6, 0.6, "x0.55 in marsh")
+## Each side starts as a block centred on a corner, half of it over the edge: the crowd presses into
+## the bottom-right (where Rect2.has_point is strict) and the top-left edges.
 func test_units_stay_in_arena():
-	for u in run_battle(3, 900).units:
-		T.ok(BattleSetup.new().arena.has_point(u.pos) or u.dead, "inside")
+	var arena := BattleSetup.new().arena
+	var s := BattleSim.new(setup(3, [side("humans", {spearman = 40}, arena.end), side("dead", {swarm = 40}, arena.position)]))
+	var outside := 0
+	for i in 300:
+		s.step()
+		for u in s.units:
+			if not u.dead and not arena.has_point(u.pos):
+				outside += 1
+	T.eq(outside, 0, "unit-steps outside the arena")
 func test_wave_arrives():                   # wave of 16 swarm at t=1
 	var s := battle_with_wave(); for i in 900: s.step()
 	T.ok(s.units.filter(func(u): return u.key == "swarm").size() == 16, "all 16 spawned")
@@ -68,12 +77,24 @@ func test_events_report_deaths():
 		s.step()
 		deaths += s.events.filter(func(e): return e.kind == "death").size()
 	T.eq(deaths, s.units.filter(func(u): return u.dead).size(), "one event per death")
-func test_step_cost_at_400_units():
-	var s := big_fight_400(); var t0 := Time.get_ticks_usec()
-	for i in 300: s.step()
-	var ms := (Time.get_ticks_usec() - t0) / 300000.0
-	print("SIM step at 400 units: %.2f ms" % ms)
-	T.ok(ms < 4.0, "step under 4 ms")
+	T.ok(deaths > 0, "someone died")
+
+func test_events_report_hits():
+	var s := small_fight(); var hits := 0
+	for i in 600:
+		s.step()
+		hits += s.events.filter(func(e): return e.kind == "hit").size()
+	T.ok(hits > 0, "hits reported")
+func test_step_cost_at_400_units():          # measured only while the fight is undecided
+	var s := big_fight_400(); var total := 0; var worst := 0; var steps := 0
+	while s.winner() == -1 and steps < 1800:
+		var t0 := Time.get_ticks_usec()
+		s.step()
+		var dt := Time.get_ticks_usec() - t0
+		total += dt; worst = maxi(worst, dt); steps += 1
+	var avg := total / 1000.0 / steps
+	print("SIM step at 400 units: avg=%.2f ms max=%.2f ms steps=%d alive_end=%d" % [avg, worst / 1000.0, steps, s.alive(0).size() + s.alive(1).size()])
+	T.ok(avg < 4.0, "fight step under 4 ms on average")
 
 func test_hero_spawns_first():              # R7: alive(side)[0] is the hero
 	var s := small_fight()

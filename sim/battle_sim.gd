@@ -28,6 +28,8 @@ var arena: Rect2
 var terrain: Array[Dictionary] = []
 var time := 0.0
 var rng := RandomNumberGenerator.new()
+## Filled during a step, emptied at the start of the next. Spawn events from _init and from spawn() calls
+## between steps are cleared by the next step() unseen, so a view builds its first picture from `units`.
 var events: Array[Dictionary] = []
 
 var _step_index := 0
@@ -47,12 +49,13 @@ func _init(setup: BattleSetup) -> void:
 		var d: Dictionary = setup.sides[i]
 		var s := SimSide.new()
 		s.index = i
-		s.faction = d.faction
-		s.controller = d.controller
+		s.faction = d.get("faction", "")
+		s.controller = d.get("controller", "ai")
 		sides.append(s)
-		if d.hero != "":
-			s.hero = spawn(d.hero, i, d.at)  # hero first: alive(i)[0] is the hero
-		_place(i, d.units, d.at)
+		var at: Vector2 = d.get("at", arena.get_center())
+		if d.get("hero", "") != "":
+			s.hero = spawn(d.hero, i, at)  # hero first: alive(i)[0] is the hero
+		_place(i, d.get("units", {}), at)
 	for w: Dictionary in setup.waves:
 		var keys := _expand(w.units)
 		for i in range(keys.size() - 1, 0, -1):  # Fisher-Yates on our own rng
@@ -83,12 +86,12 @@ func step() -> void:
 		if u.dead:
 			continue
 		var side_cells: Dictionary = _cells[u.side]
-		var tk := Vector2i((u.pos - arena.position) / TARGET_CELL)
+		var tk := _cell(u.pos, TARGET_CELL)
 		if side_cells.has(tk):
 			side_cells[tk].append(u)
 		else:
 			side_cells[tk] = [u]
-		var k := Vector2i(u.pos / CELL)
+		var k := _cell(u.pos, CELL)
 		if _grid.has(k):
 			_grid[k].append(u)
 		else:
@@ -205,7 +208,7 @@ func _think(u: SimUnit) -> void:
 	u.mods = GameData.TERRAIN.get(u.terrain, {})
 	u.target = _nearest(u)
 	var push := Vector2.ZERO
-	var c := Vector2i(u.pos / CELL)
+	var c := _cell(u.pos, CELL)
 	for x in range(c.x - 1, c.x + 2):
 		for y in range(c.y - 1, c.y + 2):
 			var cell = _grid.get(Vector2i(x, y))
@@ -265,6 +268,11 @@ func _scan(u: SimUnit, cell: Array) -> void:
 		if d < _best_d:
 			_best_d = d
 			_best = o
+
+
+## Grid cell of `p` for a grid of `size` metres anchored at the arena's corner.
+func _cell(p: Vector2, size: float) -> Vector2i:
+	return Vector2i(((p - arena.position) / size).floor())
 
 
 # ---------- spawning ----------
