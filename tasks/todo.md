@@ -55,8 +55,12 @@ All balance numbers: `data.gd`. Help screen text is built in `main.gd` `help_tex
   `phase-0` is the truth if the ledger is missing.
 - Phase 0 progress:
   - [x] Task 1 test runner (`godot --headless --path . -s tests/run.gd`, `tools/selfcheck.sh`)
-  - [ ] Task 2 perf spike: steps 1-3 by subagent; then **OWNER STEP**: owner runs `tools/perf.sh` on the desktop
-        (about 3 min, window closes itself), then the decision is written in `docs/decisions.md`. Tasks 7, 8, 10 wait for it.
+  - [ ] Task 2 perf spike: steps 1-3 DONE and reviewed (scene `spikes/perf3d/`, `tools/perf.sh`).
+        **OWNER STEP NOW:** run `tools/perf.sh` on the desktop (about 3 min, six runs, the window closes itself,
+        nothing else open). Then the next session reads `build/perf/*.txt` and writes the decision in `docs/decisions.md`.
+        Reading notes for the decision: C's GDScript buffer fill costs up to ~1 ms extra CPU (treat C within ~1 ms of B
+        as a tie in C's favour); `mobile` never ran here (no Vulkan in xvfb) and its C colours may look lighter than B.
+        Tasks 7, 8, 10 wait for the decision.
   - [x] Task 3 game data + combat rules (`data/game_data.gd`, `sim/combat.gd`)
   - [x] Task 4 battle sim core (`sim/battle_sim.gd`, deterministic, ~2 ms per fight step at 400 units)
   - [ ] Tasks 5, 6, 9 (do not depend on the perf decision), then 7, 8, 10, 11.
