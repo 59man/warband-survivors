@@ -10,7 +10,8 @@ class ErrorCounter extends Logger:
 		count += 1
 		last = rationale if rationale != "" else code
 
-func _init() -> void:
+func _initialize() -> void:
+	await process_frame  # root is only inside the tree from the first frame on; tests that need it rely on this
 	var errors := ErrorCounter.new()
 	OS.add_logger(errors)
 	var files: Array = []
@@ -35,7 +36,13 @@ func _init() -> void:
 			T.current = "%s::%s" % [f, m]
 			var before := T.failures
 			var errs_before := errors.count
-			script.new().call(m)
+			var inst = script.new()
+			if inst.has_method("needs_tree") and inst.needs_tree():
+				inst.tree = self
+				inst.setup()
+			inst.call(m)
+			if inst.has_method("teardown"):
+				inst.teardown()
 			if errors.count > errs_before:
 				print("FAIL ", f, ".", m, ": script error: ", errors.last)
 				failed += 1
