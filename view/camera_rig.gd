@@ -10,13 +10,17 @@ const PAN_SPEED := 0.8      # m/s per metre of distance at full input
 const ROTATE_SPEED := 1.5   # rad per unit of rotate_by
 const ZOOM_SPEED := 1.0     # m per unit of zoom_by
 const FOLLOW_RATE := 6.0
+const EDGE_EPS := 0.001
 
 var camera := Camera3D.new()
 var pitch_deg := 55.0
-var bounds := Rect2(0, 0, 160, 100)
+var bounds := Rect2(0, 0, 160, 100):
+	set(v):
+		bounds = v
+		focus = focus  # re-clamp
 var focus := Vector2(80, 50):
 	set(v):
-		focus = v.clamp(bounds.position, bounds.end)
+		focus = v.clamp(bounds.position, bounds.end - Vector2(EDGE_EPS, EDGE_EPS))  # Rect2.has_point excludes the end
 		_apply()
 var yaw := 0.0:
 	set(v):

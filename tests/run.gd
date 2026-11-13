@@ -37,11 +37,13 @@ func _initialize() -> void:
 			var before := T.failures
 			var errs_before := errors.count
 			var inst = script.new()
-			if inst.has_method("needs_tree") and inst.needs_tree():
+			var with_tree: bool = inst.has_method("needs_tree") and inst.needs_tree()
+			if with_tree:
 				inst.tree = self
-				inst.setup()
+				if inst.has_method("setup"):
+					inst.setup()
 			inst.call(m)
-			if inst.has_method("teardown"):
+			if with_tree and inst.has_method("teardown"):
 				inst.teardown()
 			if errors.count > errs_before:
 				print("FAIL ", f, ".", m, ": script error: ", errors.last)
