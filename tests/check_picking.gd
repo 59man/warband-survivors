@@ -4,6 +4,7 @@ extends SceneTree
 ## Warps the virtual pointer to a pixel, sends a real (buffered, window-coordinate) click through the engine's input path, then compares the
 ## hold anchor with the ground point the camera maps that pixel to, and with a known ground point projected to the screen.
 
+
 func _initialize() -> void:
 	Controls.ensure()
 	var b: Battle = load("res://game/battle.tscn").instantiate()
@@ -14,12 +15,12 @@ func _initialize() -> void:
 	var failures := 0
 	for yaw in [0.0, 0.9]:
 		b.camera.yaw = yaw
-		var known: Vector2 = b.camera.focus + Vector2(9, 5).rotated(-yaw)  # a ground point on screen, inside the arena margin
-		var vp_pos: Vector2 = b.camera.camera.unproject_position(Vector3(known.x, 0, known.y))  # viewport coordinates
-		var pixel: Vector2 = root.get_final_transform() * vp_pos  # window pixels: what the OS would report
+		var known: Vector2 = b.camera.focus + Vector2(9, 5).rotated(-yaw) # a ground point on screen, inside the arena margin
+		var vp_pos: Vector2 = b.camera.camera.unproject_position(Vector3(known.x, 0, known.y)) # viewport coordinates
+		var pixel: Vector2 = root.get_final_transform() * vp_pos # window pixels: what the OS would report
 		b.selected = "inf"
-		b.sim.give_order(0, "inf", BattleSim.Order.FOLLOW)  # a fresh HOLD each time
-		root.warp_mouse(vp_pos)  # moves the (virtual) X pointer, which is where get_mouse_position reads from
+		b.sim.give_order(0, "inf", BattleSim.Order.FOLLOW) # a fresh HOLD each time
+		root.warp_mouse(vp_pos) # moves the (virtual) X pointer, which is where get_mouse_position reads from
 		await process_frame
 		await process_frame
 		_send_click(pixel)
@@ -34,8 +35,22 @@ func _initialize() -> void:
 		var ok := held and e1 < 0.5 and e2 < 0.5
 		if not ok:
 			failures += 1
-		print("PICK window=%s visible=%s yaw=%.1f pixel=%s mouse_in_viewport=%s held=%s anchor=%s known=%s err_known=%.3f err_ground_point=%.3f %s" % [
-			root.size, root.get_visible_rect().size, yaw, pixel.round(), seen.round(), held, anchor.snappedf(0.01), known.snappedf(0.01), e1, e2, "OK" if ok else "FAIL"])
+		print(
+			"PICK window=%s visible=%s yaw=%.1f pixel=%s mouse_in_viewport=%s held=%s anchor=%s known=%s err_known=%.3f err_ground_point=%.3f %s"
+			% [
+				root.size,
+				root.get_visible_rect().size,
+				yaw,
+				pixel.round(),
+				seen.round(),
+				held,
+				anchor.snappedf(0.01),
+				known.snappedf(0.01),
+				e1,
+				e2,
+				"OK" if ok else "FAIL",
+			]
+		)
 	b.free()
 	await process_frame
 	quit(1 if failures > 0 else 0)

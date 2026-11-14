@@ -3,18 +3,18 @@ extends RefCounted
 ## Ready-made battle setups. Side 0 is the humans, side 1 the dead (waves only) or, in "mirror", a second human army.
 ## All randomness comes from the seed, so (name, seed) always gives the same setup.
 
-const WAVE_GAP := 14.0  # seconds between wave starts in last_stand; waves overlap on purpose (spawn takes 25 s)
-const SKIRMISH_WAVES: Array[Dictionary] = [{swarm = 40}, {swarm = 60}, {swarm = 80}]
+const WAVE_GAP := 14.0 # seconds between wave starts in last_stand; waves overlap on purpose (spawn takes 25 s)
+const SKIRMISH_WAVES: Array[Dictionary] = [{ swarm = 40 }, { swarm = 60 }, { swarm = 80 }]
 # Legacy waves 5 to 10 (data.gd wave_mix), the last one is the legacy wave-10 mix.
 const LAST_STAND_WAVES: Array[Dictionary] = [
-	{swarm = 130, charger = 18, shooter = 6},
-	{swarm = 150, charger = 24, shooter = 12},
-	{swarm = 170, charger = 30, shooter = 18},
-	{swarm = 190, charger = 36, shooter = 24},
-	{swarm = 210, charger = 42, shooter = 30},
-	{swarm = 230, charger = 48, shooter = 36},
+	{ swarm = 130, charger = 18, shooter = 6 },
+	{ swarm = 150, charger = 24, shooter = 12 },
+	{ swarm = 170, charger = 30, shooter = 18 },
+	{ swarm = 190, charger = 36, shooter = 24 },
+	{ swarm = 210, charger = 42, shooter = 30 },
+	{ swarm = 230, charger = 48, shooter = 36 },
 ]
-const MIRROR_ARMY := {spearman = 20, archer = 20, rider = 20}
+const MIRROR_ARMY := { spearman = 20, archer = 20, rider = 20 }
 const HUMANS_AT := Vector2(40, 50)
 const MIRROR_AT := Vector2(120, 50)
 
@@ -30,27 +30,66 @@ static func make(name: String, seed: int) -> BattleSetup:
 	rng.seed = seed
 	match name:
 		"skirmish":
-			st.sides = [_side("humans", "human", "hero", {recruit = 10, hunter = 5, squire = 5}, HUMANS_AT), _side("dead", "ai", "", {}, MIRROR_AT)]
+			st.sides = [
+				_side(
+					"humans",
+					"human",
+					"hero",
+					{ recruit = 10, hunter = 5, squire = 5 },
+					HUMANS_AT,
+				),
+				_side("dead", "ai", "", { }, MIRROR_AT),
+			]
 			_add_waves(st, rng, SKIRMISH_WAVES, 20.0)
 		"last_stand":
-			st.sides = [_side("humans", "human", "hero", {spearman = 20, archer = 20, rider = 20}, HUMANS_AT), _side("dead", "ai", "", {}, MIRROR_AT)]
+			st.sides = [
+				_side(
+					"humans",
+					"human",
+					"hero",
+					{ spearman = 20, archer = 20, rider = 20 },
+					HUMANS_AT,
+				),
+				_side("dead", "ai", "", { }, MIRROR_AT),
+			]
 			_add_waves(st, rng, LAST_STAND_WAVES, WAVE_GAP)
 		"mirror":
-			st.sides = [_side("humans", "ai", "", MIRROR_ARMY, HUMANS_AT), _side("humans", "ai", "", MIRROR_ARMY, MIRROR_AT)]
+			st.sides = [
+				_side("humans", "ai", "", MIRROR_ARMY, HUMANS_AT),
+				_side("humans", "ai", "", MIRROR_ARMY, MIRROR_AT),
+			]
 		_:
 			push_error("unknown preset: " + name)
 	st.terrain = BattleSetup.random_terrain(rng, st.arena, 12, HUMANS_AT)
 	return st
 
 
-static func _side(faction: String, controller: String, hero: String, units: Dictionary, at: Vector2) -> Dictionary:
-	return {faction = faction, controller = controller, hero = hero, units = units, at = at}
+static func _side(
+	faction: String,
+	controller: String,
+	hero: String,
+	units: Dictionary,
+	at: Vector2,
+) -> Dictionary:
+	return { faction = faction, controller = controller, hero = hero, units = units, at = at }
 
 
 ## Side 1 gets one wave per mix, `gap` seconds apart, each from its own seeded random direction.
-static func _add_waves(st: BattleSetup, rng: RandomNumberGenerator, mixes: Array[Dictionary], gap: float) -> void:
+static func _add_waves(
+	st: BattleSetup,
+	rng: RandomNumberGenerator,
+	mixes: Array[Dictionary],
+	gap: float,
+) -> void:
 	for i in mixes.size():
-		st.waves.append({side = 1, at_time = 5.0 + i * gap, units = mixes[i], from_angle = rng.randf_range(0.0, TAU)})
+		st.waves.append(
+			{
+				side = 1,
+				at_time = 5.0 + i * gap,
+				units = mixes[i],
+				from_angle = rng.randf_range(0.0, TAU),
+			}
+		)
 
 
 ## Plays a preset to the end (or `cap` sim seconds) with every side computer-controlled, as the self-check does.
@@ -76,4 +115,9 @@ static func play(name: String, seed: int, cap := 20.0 * 60.0) -> Dictionary:
 			if not u.dead:
 				n += 1
 		peak = maxi(peak, n)
-	return {result = sim.result(), step_avg = total / maxi(steps, 1), step_max = worst, peak = peak}
+	return {
+		result = sim.result(),
+		step_avg = total / maxi(steps, 1),
+		step_max = worst,
+		peak = peak,
+	}

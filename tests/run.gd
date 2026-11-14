@@ -3,15 +3,28 @@ extends SceneTree
 ## Runs every res://tests/test_*.gd (sorted), each test_* method on a fresh instance.
 ## A runtime script error during a test (Godot logs it and aborts the method) fails that test.
 
+
 class ErrorCounter extends Logger:
 	var count := 0
 	var last := ""
-	func _log_error(function: String, file: String, line: int, code: String, rationale: String, editor_notify: bool, error_type: int, script_backtraces: Array[ScriptBacktrace]) -> void:
+
+
+	func _log_error(
+		function: String,
+		file: String,
+		line: int,
+		code: String,
+		rationale: String,
+		editor_notify: bool,
+		error_type: int,
+		script_backtraces: Array[ScriptBacktrace],
+	) -> void:
 		count += 1
 		last = rationale if rationale != "" else code
 
+
 func _initialize() -> void:
-	await process_frame  # root is only inside the tree from the first frame on; tests that need it rely on this
+	await process_frame # root is only inside the tree from the first frame on; tests that need it rely on this
 	var errors := ErrorCounter.new()
 	OS.add_logger(errors)
 	var files: Array = []

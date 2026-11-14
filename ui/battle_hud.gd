@@ -3,20 +3,20 @@ extends CanvasLayer
 ## Status line, order menu (bottom left), help and pause panel, result panel. Built in code, reads the Battle it is
 ## given; it never touches the sim. Labels only (no focus, no mouse), so clicks reach the battlefield.
 
-const FONT := 18  # body text, readable at 1280x800
+const FONT := 18 # body text, readable at 1280x800
 const TITLE_FONT := 26
 const GOLD := Color.GOLD
 const DIM := Color(0.8, 0.8, 0.8)
-const REFRESH := 0.25  # seconds between text updates
-const ORDER_NAMES := ["Follow", "Hold", "Charge"]  # indexed by BattleSim.Order
-const GROUP_NAMES := {"inf": "Infantry", "rng": "Ranged", "cav": "Cavalry", "all": "All groups"}
+const REFRESH := 0.25 # seconds between text updates
+const ORDER_NAMES := ["Follow", "Hold", "Charge"] # indexed by BattleSim.Order
+const GROUP_NAMES := { "inf": "Infantry", "rng": "Ranged", "cav": "Cavalry", "all": "All groups" }
 const KEY_SELECT := ["1", "2", "3", "4"]
 const PAD_SELECT := ["D-left", "D-up", "D-right", "D-down"]
 
 var _battle: Battle
 var _status: Label
-var _row_on := {}  # group to whether its row is drawn gold
-var _rows := {}  # group (or "all") to Label
+var _row_on := { } # group to whether its row is drawn gold
+var _rows := { } # group (or "all") to Label
 var _cmds: Label
 var _menu: Control
 var _cross: Label
@@ -34,7 +34,11 @@ func setup(battle: Battle) -> void:
 	var panel := _panel()
 	_menu = panel
 	add_child(panel)
-	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 12)
+	panel.set_anchors_and_offsets_preset(
+		Control.PRESET_BOTTOM_LEFT,
+		Control.PRESET_MODE_MINSIZE,
+		12,
+	)
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var box := VBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -46,7 +50,11 @@ func setup(battle: Battle) -> void:
 	_cross.text = "+"
 	_cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_cross.visible = false
-	_help = _centred(help_text(), "PAUSED  -  Esc / Start to continue,  Enter / B to leave the battle", FONT)
+	_help = _centred(
+		help_text(),
+		"PAUSED  -  Esc / Start to continue,  Enter / B to leave the battle",
+		FONT,
+	)
 	_result = _centred("", "", TITLE_FONT)
 	_result_label = _result.get_meta("body")
 	refresh()
@@ -73,8 +81,14 @@ func refresh(dt := 0.0) -> void:
 		if g == "all":
 			l.text = "%s [%s]  %s" % [">" if on else " ", key, GROUP_NAMES[g]]
 		else:
-			l.text = "%s [%s]  %s  %d  -  %s" % [">" if on else " ", key, GROUP_NAMES[g], sim.group_count(h, g), ORDER_NAMES[sim.sides[h].orders[g]]]
-		if _row_on.get(g) != on:  # recolour only when the selection changed
+			l.text = "%s [%s]  %s  %d  -  %s" % [
+				">" if on else " ",
+				key,
+				GROUP_NAMES[g],
+				sim.group_count(h, g),
+				ORDER_NAMES[sim.sides[h].orders[g]],
+			]
+		if _row_on.get(g) != on: # recolour only when the selection changed
 			_row_on[g] = on
 			l.add_theme_color_override("font_color", GOLD if on else DIM)
 	_cmds.text = menu_commands() if h >= 0 else ""
@@ -106,7 +120,7 @@ func set_pad(on: bool) -> void:
 	if on != _pad:
 		_pad = on
 		_since = REFRESH
-		refresh()  # redraw at once
+		refresh() # redraw at once
 
 
 func show_help(on: bool) -> void:
@@ -131,7 +145,10 @@ func show_result(r: BattleResult) -> void:
 		keys.sort()
 		for k: String in keys:
 			parts.append("%s %d" % [GameData.UNITS[k].name, r.survivors[i][k]])
-		t += "\n%s survivors: %s" % [_side_name(i), ", ".join(parts) if not parts.is_empty() else "none"]
+		t += "\n%s survivors: %s" % [
+			_side_name(i),
+			", ".join(parts) if not parts.is_empty() else "none",
+		]
 	_result_label.text = t + "\n\nEnter / B: back to the menu"
 	_result.visible = true
 
@@ -139,7 +156,12 @@ func show_result(r: BattleResult) -> void:
 func menu_commands() -> String:
 	var k: Array = ["R1", "L1", "R2", "L2"] if _pad else ["F1", "F2", "F3", "F4"]
 	return "\n%s  Hold position at %s\n%s  Follow me\n%s  Charge\n%s  Halt (hold where they stand)" % [
-		k[0], "the crosshair" if _pad else "the mouse pointer (or click)", k[1], k[2], k[3]]
+		k[0],
+		"the crosshair" if _pad else "the mouse pointer (or click)",
+		k[1],
+		k[2],
+		k[3],
+	]
 
 
 func status_text_now() -> String:
@@ -161,7 +183,11 @@ func status_text_now() -> String:
 	elif s.hero.dead:
 		t += "Captain fallen"
 	else:
-		var cry := "ready (%s)" % ("A" if _pad else "Space") if s.ability_wait <= 0.0 else "%d s" % ceili(s.ability_wait)
+		var cry := (
+			"ready (%s)" % ("A" if _pad else "Space")
+			if s.ability_wait <= 0.0
+			else "%d s" % ceili(s.ability_wait)
+		)
 		t += "Captain %d/%d    War cry %s" % [ceili(maxf(s.hero.hp, 0.0)), int(s.hero.max_hp), cry]
 	t += "    %s mode (%s: switch)" % [_battle.mode.capitalize(), "R3" if _pad else "Tab"]
 	if _battle.paused:
@@ -188,7 +214,10 @@ static func help_text() -> String:
 	t += "Command mode: WASD or the mouse at the screen edge / left stick moves the camera.\n"
 	t += "Camera: Q E or middle-mouse drag / right stick left-right turns, wheel / right stick up-down zooms.\n"
 	t += "War cry: Space / A. Troops within %d m of the Captain attack twice as fast for %d s (ready again after %d s).\n" % [
-		GameData.WAR_CRY_RADIUS, GameData.WAR_CRY_TIME, GameData.WAR_CRY_WAIT]
+		GameData.WAR_CRY_RADIUS,
+		GameData.WAR_CRY_TIME,
+		GameData.WAR_CRY_WAIT,
+	]
 	t += "Select group: 1 Infantry, 2 Ranged, 3 Cavalry, 4 All  /  D-pad left, up, right, down.\n"
 	t += "Pause and this help: Esc / Start.   Leave the battle (while paused or after it ends): Enter / B.\n"
 	t += "Orders to the selected group (also listed bottom left):\n"
@@ -196,14 +225,21 @@ static func help_text() -> String:
 	t += "   F2 Follow me  /  L1        F3 Charge  /  R2        F4 Halt where they stand  /  L2\n"
 	t += "Hold = the line stays put, facing the nearest foe. Follow = keep formation around the Captain (no Captain: stand still).\n"
 	t += "Charge = attack freely.\n"
-	var chain: Array[String] = []  # BEATS is one cycle: follow it round once
+	var chain: Array[String] = [] # BEATS is one cycle: follow it round once
 	var g: String = GameData.BEATS.keys()[0]
 	for i in GameData.BEATS.size() + 1:
 		chain.append(GROUP_NAMES[g])
 		g = GameData.BEATS[g]
-	t += "COUNTERS   %s: x%.2f damage, and x%.2f the other way.\n" % [" beats ".join(chain), GameData.ADV, GameData.DISADV]
+	t += "COUNTERS   %s: x%.2f damage, and x%.2f the other way.\n" % [
+		" beats ".join(chain),
+		GameData.ADV,
+		GameData.DISADV,
+	]
 	t += "Cavalry prefers ranged targets, on every side.\n"
-	t += "CHARGE BONUS: a melee unit that has run %d+ m hits much harder on impact (cavalry up to x%.1f).\n" % [GameData.CHARGE_RUN, GameData.UNITS["rider"].charge]
+	t += "CHARGE BONUS: a melee unit that has run %d+ m hits much harder on impact (cavalry up to x%.1f).\n" % [
+		GameData.CHARGE_RUN,
+		GameData.UNITS["rider"].charge,
+	]
 	t += "No bonus against infantry that stands still (braced), and none in forest or marsh. Pull back and charge again.\n"
 	t += "TERRAIN   works the same for every side\n"
 	for k: String in GameData.TERRAIN:

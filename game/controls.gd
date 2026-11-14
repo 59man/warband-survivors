@@ -8,6 +8,7 @@ extends RefCounted
 const DEADZONE := 0.3
 const SELECT: Array[StringName] = [&"select_1", &"select_2", &"select_3", &"select_4"]
 
+
 static func ensure() -> void:
 	if InputMap.has_action(&"move_left"):
 		return
@@ -19,7 +20,12 @@ static func ensure() -> void:
 	_act("cam_right", [KEY_E], [], JOY_AXIS_RIGHT_X, 1.0)
 	_act("cam_in", [], [], JOY_AXIS_RIGHT_Y, -1.0)
 	_act("cam_out", [], [], JOY_AXIS_RIGHT_Y, 1.0)
-	var pads := [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_DOWN]
+	var pads := [
+		JOY_BUTTON_DPAD_LEFT,
+		JOY_BUTTON_DPAD_UP,
+		JOY_BUTTON_DPAD_RIGHT,
+		JOY_BUTTON_DPAD_DOWN,
+	]
 	for i in SELECT.size():
 		_act(SELECT[i], [KEY_1 + i], [pads[i]])
 	_act("hold", [KEY_F1], [JOY_BUTTON_RIGHT_SHOULDER])
@@ -29,11 +35,17 @@ static func ensure() -> void:
 	_act("ability", [KEY_SPACE], [JOY_BUTTON_A])
 	_act("mode", [KEY_TAB], [JOY_BUTTON_RIGHT_STICK])
 	_act("pause", [KEY_ESCAPE], [JOY_BUTTON_START])
-	_act("leave", [KEY_ENTER, KEY_KP_ENTER], [JOY_BUTTON_B])  # not A: A is the war cry
+	_act("leave", [KEY_ENTER, KEY_KP_ENTER], [JOY_BUTTON_B]) # not A: A is the war cry
 	_act("reroll", [KEY_R], [JOY_BUTTON_Y])
 
 
-static func _act(name: StringName, keys: Array, buttons: Array = [], axis := -1, value := 0.0) -> void:
+static func _act(
+	name: StringName,
+	keys: Array,
+	buttons: Array = [],
+	axis := -1,
+	value := 0.0,
+) -> void:
 	InputMap.add_action(name, DEADZONE)
 	for k: Key in keys:
 		var e := InputEventKey.new()

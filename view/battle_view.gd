@@ -7,38 +7,40 @@ extends Node3D
 # View tuning (not rules data). Colours are muted on purpose: grimdark, overcast, cold.
 const GROUND_COLOUR := Color("#4f5632")
 const OUTER_GROUND_COLOUR := Color("#2c3224")
-const OUTER_MARGIN := 200.0  # metres of darker ground beyond each arena edge
+const OUTER_MARGIN := 200.0 # metres of darker ground beyond each arena edge
 const HILL_TOP_COLOUR := Color("#7d6c4a")
-const HILL_EDGE_COLOUR := Color("#3f3426")  # darker at the foot, so the mound reads from above
-const HILL_HEIGHT := 2.0  # metres at the middle
+const HILL_EDGE_COLOUR := Color("#3f3426") # darker at the foot, so the mound reads from above
+const HILL_HEIGHT := 2.0 # metres at the middle
 const FOREST_GROUND_COLOUR := Color("#252d1c")
 const TREE_FOLIAGE := Color("#1d3a22")
 const TREE_TRUNK := Color("#4a3622")
-const TREE_AREA := 8.0  # m2 of forest per tree
+const TREE_AREA := 8.0 # m2 of forest per tree
 const MARSH_COLOUR := Color("#1b2625")
 const MARSH_ROUGHNESS := 0.12
 const REED_COLOUR := Color("#7b7448")
-const REED_AREA := 5.0  # m2 of marsh per reed tuft
+const REED_AREA := 5.0 # m2 of marsh per reed tuft
 const SUN_COLOUR := Color("#c9d4ea")
 const SUN_ENERGY := 0.9
-const SUN_ROTATION := Vector3(-52.0, 35.0, 0.0)  # degrees
+const SUN_ROTATION := Vector3(-52.0, 35.0, 0.0) # degrees
 const SKY_TOP := Color("#59616e")
 const SKY_HORIZON := Color("#8d949c")
 const AMBIENT_ENERGY := 0.9
 const FOG_COLOUR := Color("#7e8995")
 const FOG_DENSITY := 0.0015
 const TRACER_COLOUR := Color("#ffe9a8")
-const TRACER_WIDTH := 0.05  # metres
-const TRACER_HEIGHT := 1.0  # metres above the ground at both ends
-const TRACER_TIME := 0.15  # seconds
-const MARKER_LENGTH := 3.0  # metres, tip to tail
+const TRACER_WIDTH := 0.05 # metres
+const TRACER_HEIGHT := 1.0 # metres above the ground at both ends
+const TRACER_TIME := 0.15 # seconds
+const MARKER_LENGTH := 3.0 # metres, tip to tail
 const MARKER_WIDTH := 1.8
-const MARKER_LIFT := 0.06  # metres above the ground, above the grass and the forest floor
+const MARKER_LIFT := 0.06 # metres above the ground, above the grass and the forest floor
 const MARKER_LIGHTEN := 0.4
+
 
 class Tracer extends RefCounted:
 	var node: MeshInstance3D
-	var life := 0.0  # seconds left, 0 = hidden and free
+	var life := 0.0 # seconds left, 0 = hidden and free
+
 
 ## What draws the units. Assign a stand-in before setup() to replace the default UnitRenderer.
 var renderer
@@ -52,7 +54,7 @@ var _last_sim_time := -1.0
 var _tracers: Array[Tracer] = []
 var _tracer_mesh: BoxMesh
 var _tracer_material: StandardMaterial3D
-var _markers := {}  # "side/group" to MeshInstance3D
+var _markers := { } # "side/group" to MeshInstance3D
 var _marker_mesh: ArrayMesh
 var _tree_mesh: ArrayMesh
 var _reed_mesh: CylinderMesh
@@ -84,7 +86,7 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 func sync(blend: float, dt: float) -> void:
 	var new_step := _sim.time != _last_sim_time
 	_last_sim_time = _sim.time
-	renderer.sync(_sim.units, blend, dt, _sim.time)  # first, so units of this step have their slots when events arrive
+	renderer.sync(_sim.units, blend, dt, _sim.time) # first, so units of this step have their slots when events arrive
 	for t in _tracers:
 		if t.life > 0.0:
 			t.life -= dt
@@ -108,13 +110,15 @@ func show_hold_marker(side: int, group: String, point: Vector2, facing: Vector2)
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		mat.albedo_color = (_colours[side] if side < _colours.size() else Color.GRAY).lightened(MARKER_LIGHTEN)
+		mat.albedo_color = (_colours[side] if side < _colours.size() else Color.GRAY).lightened(
+			MARKER_LIGHTEN
+		)
 		m.material_override = mat
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(m)
 		_markers[key] = m
 	m.position = Vector3(point.x, MARKER_LIFT, point.y)
-	m.basis = Basis(Vector3.UP, atan2(facing.x, facing.y))  # forward is +Z, as for units
+	m.basis = Basis(Vector3.UP, atan2(facing.x, facing.y)) # forward is +Z, as for units
 	m.visible = true
 
 
@@ -167,12 +171,14 @@ func _show_tracer(from: Vector2, to: Vector2) -> void:
 		add_child(t.node)
 		_tracers.append(t)
 	var mid := Vector3((from.x + to.x) * 0.5, TRACER_HEIGHT, (from.y + to.y) * 0.5)
-	t.node.transform = Transform3D(Basis.looking_at(d.normalized()).scaled_local(Vector3(1.0, 1.0, d.length())), mid)
+	t.node.transform = Transform3D(Basis.looking_at(d.normalized()).scaled_local(
+			Vector3(1.0, 1.0, d.length())
+		), mid)
 	t.node.visible = true
 	t.life = TRACER_TIME
 
-
 # --- ground, light, sky, fog ---------------------------------------------------------------------------------------
+
 
 func _build_ground() -> void:
 	var a := _sim.arena
@@ -184,7 +190,7 @@ func _build_ground() -> void:
 	ground.material_override = _matte(GROUND_COLOUR)
 	ground.position = Vector3(a.get_center().x, 0.0, a.get_center().y)
 	add_child(ground)
-	var outer := MeshInstance3D.new()  # darker ground beyond the edge, so the arena does not end in a void
+	var outer := MeshInstance3D.new() # darker ground beyond the edge, so the arena does not end in a void
 	outer.name = "OuterGround"
 	var big := PlaneMesh.new()
 	big.size = a.size + Vector2.ONE * 2.0 * OUTER_MARGIN
@@ -207,7 +213,7 @@ func _build_atmosphere() -> void:
 	sky_mat.sky_horizon_color = SKY_HORIZON
 	sky_mat.ground_horizon_color = SKY_HORIZON
 	sky_mat.ground_bottom_color = SKY_HORIZON.darkened(0.3)
-	sky_mat.sun_angle_max = 0.0  # overcast: no sun disc
+	sky_mat.sun_angle_max = 0.0 # overcast: no sun disc
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	var env := Environment.new()
@@ -216,7 +222,7 @@ func _build_atmosphere() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = AMBIENT_ENERGY
 	env.fog_enabled = true
-	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL  # the fog mode Compatibility supports
+	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL # the fog mode Compatibility supports
 	env.fog_light_color = FOG_COLOUR
 	env.fog_density = FOG_DENSITY
 	var we := WorldEnvironment.new()
@@ -224,8 +230,8 @@ func _build_atmosphere() -> void:
 	we.environment = env
 	add_child(we)
 
-
 # --- terrain ---------------------------------------------------------------------------------------------------------
+
 
 func _build_feature(f: Dictionary) -> Node3D:
 	var root := Node3D.new()
@@ -248,7 +254,15 @@ func _build_feature(f: Dictionary) -> Node3D:
 
 ## A MultiMeshInstance3D of `mesh` copies spread over the feature's circle: one per `area` m2, golden-angle spiral with
 ## a little jitter, seeded from the feature's position so the same feature always looks the same. `tilt` leans copies.
-func _scatter(mesh: Mesh, f: Dictionary, area: float, spread: float, scale_min: float, scale_max: float, tilt: float) -> MultiMeshInstance3D:
+func _scatter(
+	mesh: Mesh,
+	f: Dictionary,
+	area: float,
+	spread: float,
+	scale_min: float,
+	scale_max: float,
+	tilt: float,
+) -> MultiMeshInstance3D:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(Vector2i(roundi(f.pos.x * 100.0), roundi(f.pos.y * 100.0)))
 	var count := maxi(roundi(PI * f.r * f.r / area), 3)
@@ -261,7 +275,10 @@ func _scatter(mesh: Mesh, f: Dictionary, area: float, spread: float, scale_min: 
 		var ang := i * 2.39996 + rng.randf_range(-0.3, 0.3)
 		var b := Basis(Vector3.UP, rng.randf() * TAU)
 		if tilt > 0.0:
-			b *= Basis(Vector3.RIGHT, rng.randf_range(-tilt, tilt)) * Basis(Vector3.FORWARD, rng.randf_range(-tilt, tilt))
+			b *= Basis(Vector3.RIGHT, rng.randf_range(-tilt, tilt)) * Basis(
+				Vector3.FORWARD,
+				rng.randf_range(-tilt, tilt),
+			)
 		b = b.scaled_local(Vector3.ONE * rng.randf_range(scale_min, scale_max))
 		mm.set_instance_transform(i, Transform3D(b, Vector3(cos(ang) * rad, 0.0, sin(ang) * rad)))
 	var mi := MultiMeshInstance3D.new()
@@ -343,7 +360,7 @@ func _get_tree_mesh() -> ArrayMesh:
 		cone.radial_segments = 8
 		cone.rings = 1
 		_tree_mesh = ArrayMesh.new()
-		for part: Array in [[trunk, 0.5, TREE_TRUNK], [cone, 2.2, TREE_FOLIAGE]]:  # mesh, height of its middle, colour
+		for part: Array in [[trunk, 0.5, TREE_TRUNK], [cone, 2.2, TREE_FOLIAGE]]: # mesh, height of its middle, colour
 			var st := SurfaceTool.new()
 			st.begin(Mesh.PRIMITIVE_TRIANGLES)
 			st.append_from(part[0], 0, Transform3D(Basis.IDENTITY, Vector3(0.0, part[1], 0.0)))
@@ -370,13 +387,19 @@ func _get_marker_mesh() -> ArrayMesh:
 		var l := MARKER_LENGTH
 		var w := MARKER_WIDTH
 		var shaft := w * 0.3
-		var head_at := l * 0.1  # z where the head starts
+		var head_at := l * 0.1 # z where the head starts
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for p: Vector3 in [
-			Vector3(-w / 2, 0, head_at), Vector3(w / 2, 0, head_at), Vector3(0, 0, l / 2),  # head
-			Vector3(-shaft / 2, 0, -l / 2), Vector3(shaft / 2, 0, -l / 2), Vector3(shaft / 2, 0, head_at),  # shaft
-			Vector3(-shaft / 2, 0, -l / 2), Vector3(shaft / 2, 0, head_at), Vector3(-shaft / 2, 0, head_at),
+			Vector3(-w / 2, 0, head_at),
+			Vector3(w / 2, 0, head_at),
+			Vector3(0, 0, l / 2), # head
+			Vector3(-shaft / 2, 0, -l / 2),
+			Vector3(shaft / 2, 0, -l / 2),
+			Vector3(shaft / 2, 0, head_at), # shaft
+			Vector3(-shaft / 2, 0, -l / 2),
+			Vector3(shaft / 2, 0, head_at),
+			Vector3(-shaft / 2, 0, head_at),
 		]:
 			st.add_vertex(p)
 		_marker_mesh = st.commit()

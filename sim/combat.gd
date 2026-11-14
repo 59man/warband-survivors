@@ -2,6 +2,7 @@ class_name Combat
 extends RefCounted
 ## Pure hit rules. No state, no randomness.
 
+
 static func hit_multiplier(a: SimUnit, t: SimUnit) -> float:
 	var m := 1.0
 	if GameData.BEATS.get(a.cls) == t.cls:
@@ -20,7 +21,7 @@ static func hit_multiplier(a: SimUnit, t: SimUnit) -> float:
 static func charge_applies(a: SimUnit, t: SimUnit) -> bool:
 	if a.ranged or a.charge <= 1.0 or a.run < GameData.CHARGE_RUN or a.mods.has("no_charge"):
 		return false
-	return not (t.cls == "inf" and t.run == 0.0)  # standing infantry is braced
+	return not (t.cls == "inf" and t.run == 0.0) # standing infantry is braced
 
 
 static func damage(a: SimUnit, t: SimUnit) -> float:

@@ -18,17 +18,28 @@ var waves: Array[Dictionary] = []
 
 
 ## Up to `count` round features that neither overlap each other nor cover `keep_clear`; kinds cycle through GameData.TERRAIN.
-static func random_terrain(rng: RandomNumberGenerator, arena: Rect2, count: int, keep_clear: Vector2) -> Array[Dictionary]:
+static func random_terrain(
+	rng: RandomNumberGenerator,
+	arena: Rect2,
+	count: int,
+	keep_clear: Vector2,
+) -> Array[Dictionary]:
 	var kinds: Array = GameData.TERRAIN.keys()
 	var out: Array[Dictionary] = []
 	var tries := 0
 	while out.size() < count and tries < 300:
 		tries += 1
 		var r := rng.randf_range(TERRAIN_R_MIN, TERRAIN_R_MAX)
-		var p := Vector2(rng.randf_range(arena.position.x + r, arena.end.x - r), rng.randf_range(arena.position.y + r, arena.end.y - r))
+		var p := Vector2(
+			rng.randf_range(arena.position.x + r, arena.end.x - r),
+			rng.randf_range(arena.position.y + r, arena.end.y - r),
+		)
 		if p.distance_to(keep_clear) < r + TERRAIN_CLEAR:
 			continue
-		if out.any(func(f: Dictionary) -> bool: return f.pos.distance_to(p) < f.r + r + TERRAIN_GAP):
+		if out.any(
+			func(f: Dictionary) -> bool:
+				return f.pos.distance_to(p) < f.r + r + TERRAIN_GAP,
+		):
 			continue
-		out.append({kind = kinds[out.size() % kinds.size()], pos = p, r = r})
+		out.append({ kind = kinds[out.size() % kinds.size()], pos = p, r = r })
 	return out

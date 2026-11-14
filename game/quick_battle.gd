@@ -18,7 +18,7 @@ var _buttons: Array[Button] = []
 
 func _ready() -> void:
 	Controls.ensure()
-	seed_value = randi() % 100000  # menu only; the sim has its own seeded generator
+	seed_value = randi() % 100000 # menu only; the sim has its own seeded generator
 	_build()
 	var preset := ""
 	for a in OS.get_cmdline_user_args():
@@ -63,7 +63,10 @@ func _build() -> void:
 		b.custom_minimum_size = Vector2(440, 52)
 		b.add_theme_font_size_override("font_size", FONT)
 		b.pressed.connect(_start.bind(n))
-		b.focus_entered.connect(func() -> void: _desc.text = DESCRIPTIONS.get(n, ""))
+		b.focus_entered.connect(
+			func() -> void:
+				_desc.text = DESCRIPTIONS.get(n, ""),
+		)
 		box.add_child(b)
 		_buttons.append(b)
 	var q := Button.new()
@@ -78,7 +81,12 @@ func _build() -> void:
 	_desc = _text(box, "", 20, Color(0.8, 0.8, 0.8))
 	_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_desc.custom_minimum_size = Vector2(440, 60)
-	_text(box, "Up / Down and Enter, or D-pad and A, or the mouse.   In battle: Esc / Start for help.", 18, Color(0.65, 0.65, 0.65))
+	_text(
+		box,
+		"Up / Down and Enter, or D-pad and A, or the mouse.   In battle: Esc / Start for help.",
+		18,
+		Color(0.65, 0.65, 0.65),
+	)
 	_buttons[0].grab_focus.call_deferred()
 
 

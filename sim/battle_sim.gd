@@ -5,21 +5,29 @@ extends RefCounted
 ## A unit's id is its index in `units`; dead units stay in the array.
 
 const STEP := 1.0 / 30.0
-enum Order { FOLLOW, HOLD, CHARGE }
-enum Mode { FREE, FORMATION, HERO }  # how a unit moves: after its nearest enemy, to its slot, by its side's hero_move
+enum Order {
+	FOLLOW,
+	HOLD,
+	CHARGE,
+}
+enum Mode {
+	FREE,
+	FORMATION,
+	HERO,
+} # how a unit moves: after its nearest enemy, to its slot, by its side's hero_move
 
-const THINK_EVERY := 6  # steps between re-thinks (0.2 s), staggered by unit id
-const CELL := 2.4  # crowd grid cell, >= 2 x biggest unit radius
-const TARGET_CELL := 8.0  # coarse per-side grid for the nearest-enemy search
-const PUSH := 3.0  # metres per second per overlapping same-side neighbour
-const STOP_AT := 0.9  # a unit stops at reach x this from its target
-const CAV_PREFERS_RANGED := 0.2  # cavalry scales squared distance to ranged units by this
+const THINK_EVERY := 6 # steps between re-thinks (0.2 s), staggered by unit id
+const CELL := 2.4 # crowd grid cell, >= 2 x biggest unit radius
+const TARGET_CELL := 8.0 # coarse per-side grid for the nearest-enemy search
+const PUSH := 3.0 # metres per second per overlapping same-side neighbour
+const STOP_AT := 0.9 # a unit stops at reach x this from its target
+const CAV_PREFERS_RANGED := 0.2 # cavalry scales squared distance to ranged units by this
 const SPAWN_GROUP := 8
-const WAVE_TIME := 25.0  # a wave's groups arrive spread over this many seconds
+const WAVE_TIME := 25.0 # a wave's groups arrive spread over this many seconds
 const WAVE_DIST := 42.5
-const WAVE_SPREAD := 0.35  # radians, standard deviation of a group's direction
-const WAVE_JITTER := 3.5  # metres, each unit's offset from its group's point
-const RANK := 12  # units per rank when a side is placed
+const WAVE_SPREAD := 0.35 # radians, standard deviation of a group's direction
+const WAVE_JITTER := 3.5 # metres, each unit's offset from its group's point
+const RANK := 12 # units per rank when a side is placed
 const SPACING := 1.5
 const PLACE_JITTER := 0.2
 
@@ -35,15 +43,15 @@ var events: Array[Dictionary] = []
 
 var _step_index := 0
 var _ai_steps := roundi(GameData.AI_THINK_EVERY / STEP)
-var _orders_dirty := false  # an order changed: slots are recomputed and every unit re-thinks in the next step
+var _orders_dirty := false # an order changed: slots are recomputed and every unit re-thinks in the next step
 var _rethink := false
-var _ai_due := {}  # side index to true: a unit spawned for a computer side, which decides again this step
-var _push := PackedVector2Array()  # per unit id, crowd push from the last think
-var _cells: Array = []  # per side, Dictionary Vector2i coarse cell to Array of living units, in units order
-var _best: SimUnit  # nearest-enemy search state, see _nearest
+var _ai_due := { } # side index to true: a unit spawned for a computer side, which decides again this step
+var _push := PackedVector2Array() # per unit id, crowd push from the last think
+var _cells: Array = [] # per side, Dictionary Vector2i coarse cell to Array of living units, in units order
+var _best: SimUnit # nearest-enemy search state, see _nearest
 var _best_d := INF
-var _grid := {}  # Vector2i cell to Array of living units, in units order
-var _waves: Array[Dictionary] = []  # {side, angle, next_t, gap, keys: Array (pop_back order)}
+var _grid := { } # Vector2i cell to Array of living units, in units order
+var _waves: Array[Dictionary] = [] # {side, angle, next_t, gap, keys: Array (pop_back order)}
 
 
 func _init(setup: BattleSetup) -> void:
@@ -64,20 +72,27 @@ func _init(setup: BattleSetup) -> void:
 			s.anchors[g] = at
 			s.facings[g] = Vector2.RIGHT
 		if d.get("hero", "") != "":
-			s.hero = spawn(d.hero, i, at)  # hero first: alive(i)[0] is the hero
-		_place(i, d.get("units", {}), at)
+			s.hero = spawn(d.hero, i, at) # hero first: alive(i)[0] is the hero
+		_place(i, d.get("units", { }), at)
 		ats.append(at)
 	for w: Dictionary in setup.waves:
 		var keys := _expand(w.units)
-		for i in range(keys.size() - 1, 0, -1):  # Fisher-Yates on our own rng
+		for i in range(keys.size() - 1, 0, -1): # Fisher-Yates on our own rng
 			var j := rng.randi_range(0, i)
 			var tmp: String = keys[i]
 			keys[i] = keys[j]
 			keys[j] = tmp
 		if not keys.is_empty():
-			_waves.append({side = w.side, angle = w.from_angle, next_t = w.at_time, keys = keys,
-				gap = WAVE_TIME / ceilf(keys.size() / float(SPAWN_GROUP))})
-	for i in sides.size():  # each side starts facing its nearest enemy
+			_waves.append(
+				{
+					side = w.side,
+					angle = w.from_angle,
+					next_t = w.at_time,
+					keys = keys,
+					gap = WAVE_TIME / ceilf(keys.size() / float(SPAWN_GROUP)),
+				}
+			)
+	for i in sides.size(): # each side starts facing its nearest enemy
 		var t := nearest_enemy(i, ats[i])
 		if t != null:
 			sides[i].facing = ats[i].direction_to(t.pos)
@@ -97,7 +112,7 @@ func step() -> void:
 	_spawn_waves()
 	_cells.clear()
 	for i in sides.size():
-		_cells.append({})
+		_cells.append({ })
 	_grid.clear()
 	for u in units:
 		if u.dead:
@@ -124,18 +139,23 @@ func step() -> void:
 
 func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 	var r: float = GameData.UNITS[key].radius
-	var u := SimUnit.from_data(key, side, pos.clamp(arena.position + Vector2(r, r), arena.end - Vector2(r, r)), units.size())
+	var u := SimUnit.from_data(
+		key,
+		side,
+		pos.clamp(arena.position + Vector2(r, r), arena.end - Vector2(r, r)),
+		units.size(),
+	)
 	u.terrain = terrain_at(u.pos)
-	u.mods = GameData.TERRAIN.get(u.terrain, {})
+	u.mods = GameData.TERRAIN.get(u.terrain, { })
 	units.append(u)
 	_push.append(Vector2.ZERO)
-	events.append({kind = "spawn", id = u.id})
+	events.append({ kind = "spawn", id = u.id })
 	if sides[side].controller == "ai":
 		_ai_due[side] = true
 	return u
 
-
 # ---------- orders ----------
+
 
 ## Give `order` to a group ("inf", "rng", "cav" or "all"). `point` is where HOLD stands (moved inside the arena).
 ## A group with no living units is left alone. The hero belongs to no group.
@@ -233,7 +253,7 @@ func _groups(group: String) -> Array:
 
 
 func _group_counts(side: int) -> Dictionary:
-	var counts := {}
+	var counts := { }
 	for u in units:
 		if u.side == side and not u.dead:
 			counts[u.cls] = counts.get(u.cls, 0) + 1
@@ -247,12 +267,12 @@ func _orders_phase() -> void:
 	var every := _step_index % _ai_steps == 0
 	for s in sides:
 		if s.controller == "ai" and (every or _ai_due.has(s.index)):
-			SideAI.think(self, s.index)  # a side with new units thinks at once, so they do not stand in FOLLOW
+			SideAI.think(self, s.index) # a side with new units thinks at once, so they do not stand in FOLLOW
 	_ai_due.clear()
 	if _orders_dirty or _step_index % THINK_EVERY == 0:
 		for s in sides:
 			Formations.assign(self, s)
-		_rethink = _orders_dirty  # also set by a hero's death turning FOLLOW into HOLD inside assign
+		_rethink = _orders_dirty # also set by a hero's death turning FOLLOW into HOLD inside assign
 		_orders_dirty = false
 
 
@@ -264,7 +284,10 @@ func terrain_at(p: Vector2) -> String:
 
 
 func alive(side: int) -> Array[SimUnit]:
-	return units.filter(func(u: SimUnit) -> bool: return u.side == side and not u.dead)
+	return units.filter(
+		func(u: SimUnit) -> bool:
+			return u.side == side and not u.dead,
+	)
 
 
 ## True when the battle cannot go on: no wave still to spawn and at most one side has living units (none = a draw).
@@ -302,8 +325,8 @@ func result() -> BattleResult:
 	r.winner = winner()
 	r.duration = time
 	for i in sides.size():
-		r.survivors.append({})
-		r.losses.append({})
+		r.survivors.append({ })
+		r.losses.append({ })
 	for u in units:
 		var d: Dictionary = r.losses[u.side] if u.dead else r.survivors[u.side]
 		d[u.key] = d.get(u.key, 0) + 1
@@ -316,8 +339,8 @@ func state_hash() -> int:
 		h = hash([h, u.id, u.pos, u.hp, u.dead])
 	return h
 
-
 # ---------- one unit, one step ----------
+
 
 func _update(u: SimUnit) -> void:
 	u.cooldown -= STEP
@@ -329,20 +352,25 @@ func _update(u: SimUnit) -> void:
 	if think:
 		_think(u)
 
-	var speed: float = u.speed * u.mods.get("speed", 1.0) * (u.mods.get("cav_speed", 1.0) if u.cls == "cav" else 1.0)
+	var speed: float = u.speed * u.mods.get("speed", 1.0) * (u.mods.get("cav_speed", 1.0)
+		if u.cls == "cav"
+		else 1.0)
 	var vel := Vector2.ZERO
 	var t := u.target
 	if u.mode == Mode.HERO:
 		vel = sides[u.side].hero_move * speed
-	elif u.mode == Mode.FORMATION and (t == null or u.ranged):  # ranged units keep their slot and shoot from it
+	elif u.mode == Mode.FORMATION and (t == null or u.ranged): # ranged units keep their slot and shoot from it
 		var to_slot := u.slot - u.pos
 		var d := to_slot.length()
 		if d > GameData.SLOT_TOLERANCE:
-			vel = to_slot / d * minf(speed, d / STEP)  # never overshoots the slot
+			vel = to_slot / d * minf(speed, d / STEP) # never overshoots the slot
 	if t != null:
 		var rch: float = u.reach * (u.mods.get("range", 1.0) if u.ranged else 1.0)
 		var dist := u.pos.distance_to(t.pos)
-		if dist > rch * STOP_AT and (u.mode == Mode.FREE or (u.mode == Mode.FORMATION and not u.ranged)):
+		if (
+			dist > rch * STOP_AT
+			and (u.mode == Mode.FREE or (u.mode == Mode.FORMATION and not u.ranged))
+		):
 			vel = u.pos.direction_to(t.pos) * speed
 		if u.cooldown <= 0.0 and dist <= rch + t.radius:
 			_hit(u, t)
@@ -352,7 +380,10 @@ func _update(u: SimUnit) -> void:
 		u.facing = u.pos.direction_to(t.pos)
 	u.run = u.run + speed * STEP if vel != Vector2.ZERO else 0.0
 	var r := u.radius
-	u.pos = (u.pos + (vel + _push[u.id] * PUSH) * STEP).clamp(arena.position + Vector2(r, r), arena.end - Vector2(r, r))
+	u.pos = (u.pos + (vel + _push[u.id] * PUSH) * STEP).clamp(
+		arena.position + Vector2(r, r),
+		arena.end - Vector2(r, r),
+	)
 
 
 func _hit(u: SimUnit, t: SimUnit) -> void:
@@ -360,11 +391,13 @@ func _hit(u: SimUnit, t: SimUnit) -> void:
 	var dmg := Combat.damage(u, t)
 	u.cooldown = u.attack_time * (0.5 if u.buff_time > 0.0 else 1.0)
 	u.run = 0.0
-	events.append({kind = "hit", attacker = u.id, target = t.id, ranged = u.ranged, charged = charged})
+	events.append(
+		{ kind = "hit", attacker = u.id, target = t.id, ranged = u.ranged, charged = charged }
+	)
 	t.hp -= dmg
 	if t.hp <= 0.0:
 		t.dead = true
-		events.append({kind = "death", id = t.id})
+		events.append({ kind = "death", id = t.id })
 
 
 ## Terrain under the unit, target, push away from overlapping same-side units.
@@ -372,7 +405,7 @@ func _hit(u: SimUnit, t: SimUnit) -> void:
 ## (FOLLOW or HOLD) only fights enemies near its slot; everyone else takes the nearest enemy anywhere.
 func _think(u: SimUnit) -> void:
 	u.terrain = terrain_at(u.pos)
-	u.mods = GameData.TERRAIN.get(u.terrain, {})
+	u.mods = GameData.TERRAIN.get(u.terrain, { })
 	var s := sides[u.side]
 	var rch: float = u.reach * (u.mods.get("range", 1.0) if u.ranged else 1.0)
 	if u == s.hero and s.controller == "human":
@@ -400,14 +433,18 @@ func _think(u: SimUnit) -> void:
 				var d := u.pos - o.pos
 				var m := u.radius + o.radius
 				if d.length_squared() < m * m:
-					push += d.normalized() if d != Vector2.ZERO else Vector2.RIGHT.rotated(rng.randf() * TAU)
+					push += (
+						d.normalized()
+						if d != Vector2.ZERO
+						else Vector2.RIGHT.rotated(rng.randf() * TAU)
+					)
 	_push[u.id] = push
 
 
 ## Nearest living enemy to `from`; cavalry counts ranged units as closer. Scans the enemy cell nearest to `from` first, then
 ## only cells whose closest edge could still beat the best found. Cell distances are inlined: calls are slow in GDScript.
 func _nearest(u: SimUnit, from: Vector2) -> SimUnit:
-	var p := (from - arena.position) / TARGET_CELL - Vector2(0.5, 0.5)  # in cells, relative to cell centres
+	var p := (from - arena.position) / TARGET_CELL - Vector2(0.5, 0.5) # in cells, relative to cell centres
 	var f := CAV_PREFERS_RANGED if u.cls == "cav" else 1.0
 	var dists := PackedFloat32Array()
 	var lists := []
@@ -454,17 +491,27 @@ func _scan(u: SimUnit, from: Vector2, cell: Array) -> void:
 func _cell(p: Vector2, size: float) -> Vector2i:
 	return Vector2i(((p - arena.position) / size).floor())
 
-
 # ---------- spawning ----------
+
 
 func _spawn_waves() -> void:
 	for w in _waves:
 		if w.keys.is_empty() or time + STEP * 0.5 < w.next_t:
 			continue
 		w.next_t += w.gap
-		var p := _centre_of_others(w.side) + Vector2.RIGHT.rotated(w.angle + rng.randfn(0.0, WAVE_SPREAD)) * WAVE_DIST
+		var p := _centre_of_others(w.side) + Vector2.RIGHT.rotated(
+			w.angle + rng.randfn(0.0, WAVE_SPREAD)
+		) * WAVE_DIST
 		for i in mini(SPAWN_GROUP, w.keys.size()):
-			spawn(w.keys.pop_back(), w.side, p + Vector2(rng.randf_range(-WAVE_JITTER, WAVE_JITTER), rng.randf_range(-WAVE_JITTER, WAVE_JITTER)))
+			spawn(
+				w.keys.pop_back(),
+				w.side,
+				p
+				+ Vector2(
+					rng.randf_range(-WAVE_JITTER, WAVE_JITTER),
+					rng.randf_range(-WAVE_JITTER, WAVE_JITTER),
+				),
+			)
 
 
 ## Centre of the living units of every side except `side`; the arena centre if there are none.
@@ -485,8 +532,14 @@ func _place(side: int, counts: Dictionary, at: Vector2) -> void:
 	for i in list.size():
 		var row := floori(i / float(RANK))
 		var in_row := mini(RANK, list.size() - row * RANK)
-		var off := Vector2((row - (ranks - 1) * 0.5) * SPACING, (i % RANK - (in_row - 1) * 0.5) * SPACING)
-		var jitter := Vector2(rng.randf_range(-PLACE_JITTER, PLACE_JITTER), rng.randf_range(-PLACE_JITTER, PLACE_JITTER))
+		var off := Vector2(
+			(row - (ranks - 1) * 0.5) * SPACING,
+			(i % RANK - (in_row - 1) * 0.5) * SPACING,
+		)
+		var jitter := Vector2(
+			rng.randf_range(-PLACE_JITTER, PLACE_JITTER),
+			rng.randf_range(-PLACE_JITTER, PLACE_JITTER),
+		)
 		spawn(list[i], side, at + off + jitter)
 
 

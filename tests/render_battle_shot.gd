@@ -3,6 +3,7 @@ extends SceneTree
 ## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/battle_10s.png [--seed=1] [--preset=skirmish] [--seconds=10] [--hold] [--yaw=0] [--distance=45]
 ## Builds the preset, steps the sim, and looks at side 0's units from the battle camera. --hold adds a hold marker per group.
 
+
 func _initialize() -> void:
 	var out := "build/shots/battle_10s.png"
 	var seed_n := 1
@@ -55,10 +56,21 @@ func _initialize() -> void:
 	await RenderingServer.frame_post_draw
 	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
 	var err := root.get_texture().get_image().save_png(out)
-	var kinds := {}
+	var kinds := { }
 	for f in sim.terrain:
 		kinds[f.kind] = int(kinds.get(f.kind, 0)) + 1
-	print("SHOT ", out, " err=", err, " focus=", rig.focus, " terrain=", kinds, " units=", view.renderer.visible_count())
+	print(
+		"SHOT ",
+		out,
+		" err=",
+		err,
+		" focus=",
+		rig.focus,
+		" terrain=",
+		kinds,
+		" units=",
+		view.renderer.visible_count(),
+	)
 	view.free()
 	rig.free()
 	await process_frame

@@ -4,6 +4,7 @@ extends SceneTree
 ## Default: 60 units, all ten kinds, side 0 blue facing +X (left), side 1 red facing -X (right).
 ## --action: a few units mid-lunge, flashing and mid-death, plus selection rings.
 
+
 func _initialize() -> void:
 	var out := "build/shots/units.png"
 	var action := false
@@ -47,16 +48,16 @@ func _initialize() -> void:
 	if action:
 		var sel: Array[int] = [0, 1, 2]
 		r.set_selected(sel)
-		r.play({kind = "hit", attacker = 6, target = 9, ranged = false, charged = false})  # recruit 6..8 side 0, 9 is side 1
-		r.play({kind = "hit", attacker = 12, target = 3, ranged = false, charged = false})
+		r.play({ kind = "hit", attacker = 6, target = 9, ranged = false, charged = false }) # recruit 6..8 side 0, 9 is side 1
+		r.play({ kind = "hit", attacker = 12, target = 3, ranged = false, charged = false })
 		for i in [30, 31, 32, 33, 34, 35, 36, 37, 38, 39]:
-			r.play({kind = "death", id = i})
+			r.play({ kind = "death", id = i })
 			units[i].dead = true
 		r.sync(units, 1.0, 0.0, 0.0)
-		for i in 5:  # 0.25 s into the fall
+		for i in 5: # 0.25 s into the fall
 			await process_frame
 			r.sync(units, 1.0, 0.05, 0.0)
-		r.play({kind = "hit", attacker = 6, target = 9, ranged = false, charged = false})  # restart the lunge so it is mid-way when shot
+		r.play({ kind = "hit", attacker = 6, target = 9, ranged = false, charged = false }) # restart the lunge so it is mid-way when shot
 		await process_frame
 		r.sync(units, 1.0, 0.05, 0.0)
 	else:

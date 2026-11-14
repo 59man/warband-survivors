@@ -4,22 +4,136 @@ class_name GameData
 ## cost = hire price, up = promotion price, next = unit it promotes to.
 
 const UNITS := {
-	"hero": {name = "Captain", faction = "humans", cls = "hero", hp = 700.0, dmg = 22.0, reach = 6.5, attack_time = 0.4, speed = 9.5, radius = 0.65},
-	"recruit": {name = "Recruit", faction = "humans", cls = "inf", hp = 70.0, dmg = 8.0, reach = 1.5, attack_time = 0.8, speed = 8.75, radius = 0.45, cost = 20, up = 30, next = "spearman", charge = 1.3},
-	"spearman": {name = "Spearman", faction = "humans", cls = "inf", hp = 130.0, dmg = 15.0, reach = 2.0, attack_time = 0.75, speed = 8.75, radius = 0.5, charge = 1.4},
-	"hunter": {name = "Hunter", faction = "humans", cls = "rng", hp = 35.0, dmg = 7.0, reach = 12.5, attack_time = 1.1, speed = 8.75, radius = 0.4, cost = 25, up = 35, next = "archer"},
-	"archer": {name = "Archer", faction = "humans", cls = "rng", hp = 50.0, dmg = 13.0, reach = 15.5, attack_time = 1.0, speed = 8.75, radius = 0.45},
-	"squire": {name = "Squire", faction = "humans", cls = "cav", hp = 60.0, dmg = 10.0, reach = 1.5, attack_time = 0.6, speed = 14.0, radius = 0.45, cost = 30, up = 40, next = "rider", charge = 2.2},
-	"rider": {name = "Rider", faction = "humans", cls = "cav", hp = 100.0, dmg = 17.0, reach = 1.6, attack_time = 0.5, speed = 15.5, radius = 0.5, charge = 2.6},
-	"swarm": {name = "Ghoul", faction = "dead", cls = "inf", hp = 18.0, dmg = 4.0, reach = 1.0, attack_time = 0.8, speed = 4.75, radius = 0.35},
-	"charger": {name = "Charger", faction = "dead", cls = "cav", hp = 50.0, dmg = 14.0, reach = 1.2, attack_time = 1.0, speed = 10.75, radius = 0.5, charge = 2.0},
-	"shooter": {name = "Hexer", faction = "dead", cls = "rng", hp = 26.0, dmg = 6.0, reach = 11.5, attack_time = 1.5, speed = 4.5, radius = 0.4},
+	"hero": {
+		name = "Captain",
+		faction = "humans",
+		cls = "hero",
+		hp = 700.0,
+		dmg = 22.0,
+		reach = 6.5,
+		attack_time = 0.4,
+		speed = 9.5,
+		radius = 0.65,
+	},
+	"recruit": {
+		name = "Recruit",
+		faction = "humans",
+		cls = "inf",
+		hp = 70.0,
+		dmg = 8.0,
+		reach = 1.5,
+		attack_time = 0.8,
+		speed = 8.75,
+		radius = 0.45,
+		cost = 20,
+		up = 30,
+		next = "spearman",
+		charge = 1.3,
+	},
+	"spearman": {
+		name = "Spearman",
+		faction = "humans",
+		cls = "inf",
+		hp = 130.0,
+		dmg = 15.0,
+		reach = 2.0,
+		attack_time = 0.75,
+		speed = 8.75,
+		radius = 0.5,
+		charge = 1.4,
+	},
+	"hunter": {
+		name = "Hunter",
+		faction = "humans",
+		cls = "rng",
+		hp = 35.0,
+		dmg = 7.0,
+		reach = 12.5,
+		attack_time = 1.1,
+		speed = 8.75,
+		radius = 0.4,
+		cost = 25,
+		up = 35,
+		next = "archer",
+	},
+	"archer": {
+		name = "Archer",
+		faction = "humans",
+		cls = "rng",
+		hp = 50.0,
+		dmg = 13.0,
+		reach = 15.5,
+		attack_time = 1.0,
+		speed = 8.75,
+		radius = 0.45,
+	},
+	"squire": {
+		name = "Squire",
+		faction = "humans",
+		cls = "cav",
+		hp = 60.0,
+		dmg = 10.0,
+		reach = 1.5,
+		attack_time = 0.6,
+		speed = 14.0,
+		radius = 0.45,
+		cost = 30,
+		up = 40,
+		next = "rider",
+		charge = 2.2,
+	},
+	"rider": {
+		name = "Rider",
+		faction = "humans",
+		cls = "cav",
+		hp = 100.0,
+		dmg = 17.0,
+		reach = 1.6,
+		attack_time = 0.5,
+		speed = 15.5,
+		radius = 0.5,
+		charge = 2.6,
+	},
+	"swarm": {
+		name = "Ghoul",
+		faction = "dead",
+		cls = "inf",
+		hp = 18.0,
+		dmg = 4.0,
+		reach = 1.0,
+		attack_time = 0.8,
+		speed = 4.75,
+		radius = 0.35,
+	},
+	"charger": {
+		name = "Charger",
+		faction = "dead",
+		cls = "cav",
+		hp = 50.0,
+		dmg = 14.0,
+		reach = 1.2,
+		attack_time = 1.0,
+		speed = 10.75,
+		radius = 0.5,
+		charge = 2.0,
+	},
+	"shooter": {
+		name = "Hexer",
+		faction = "dead",
+		cls = "rng",
+		hp = 26.0,
+		dmg = 6.0,
+		reach = 11.5,
+		attack_time = 1.5,
+		speed = 4.5,
+		radius = 0.4,
+	},
 }
 
 ## Rock-paper-scissors: key class beats value class. Same rule for every side.
-const BEATS := {"inf": "cav", "cav": "rng", "rng": "inf"}
-const ADV := 1.5  # damage multiplier with advantage
-const DISADV := 0.7  # damage multiplier against your counter
+const BEATS := { "inf": "cav", "cav": "rng", "rng": "inf" }
+const ADV := 1.5 # damage multiplier with advantage
+const DISADV := 0.7 # damage multiplier against your counter
 
 ## A melee unit that ran at least this many metres without stopping multiplies its first hit by its charge stat.
 const CHARGE_RUN := 6.0
@@ -32,12 +146,28 @@ const RANGED_REACH := 5.0
 ## ranged_in: ranged damage taken by units standing here. no_charge: no charge bonus for attackers here.
 ## desc is shown in the help screen; keep it in step with the numbers.
 const TERRAIN := {
-	"hill": {name = "Hill", speed = 0.85, range = 1.3, high_dmg = 1.25,
-		desc = "ranged +30 % range, +25 % damage to anyone below, movement -15 %"},
-	"forest": {name = "Forest", speed = 0.8, cav_speed = 0.55, cav_dmg = 0.75, ranged_in = 0.5, no_charge = true,
-		desc = "half damage from arrows, cavalry slow and -25 % damage, no charge bonus, movement -20 %"},
-	"marsh": {name = "Marsh", speed = 0.55, no_charge = true,
-		desc = "everyone moves at about half speed, no charge bonus"},
+	"hill": {
+		name = "Hill",
+		speed = 0.85,
+		range = 1.3,
+		high_dmg = 1.25,
+		desc = "ranged +30 % range, +25 % damage to anyone below, movement -15 %",
+	},
+	"forest": {
+		name = "Forest",
+		speed = 0.8,
+		cav_speed = 0.55,
+		cav_dmg = 0.75,
+		ranged_in = 0.5,
+		no_charge = true,
+		desc = "half damage from arrows, cavalry slow and -25 % damage, no charge bonus, movement -20 %",
+	},
+	"marsh": {
+		name = "Marsh",
+		speed = 0.55,
+		no_charge = true,
+		desc = "everyone moves at about half speed, no charge bonus",
+	},
 }
 
 ## Formations and orders (legacy px / 20). Groups are the unit classes that take orders; the hero belongs to none.
@@ -45,21 +175,21 @@ const TERRAIN := {
 ## of the other groups. A rank holds FORMATION_RANK units, FORMATION_FILE apart sideways, FORMATION_ROW apart in depth.
 const GROUPS := ["inf", "rng", "cav"]
 const FORMATION := {
-	"inf": {offset = 3.5},
-	"rng": {offset = -3.0},
-	"cav": {offset = 0.0, flank = true},
+	"inf": { offset = 3.5 },
+	"rng": { offset = -3.0 },
+	"cav": { offset = 0.0, flank = true },
 }
 const FORMATION_RANK := 12
 const FORMATION_FILE := 1.5
 const FORMATION_ROW := 1.4
-const FLANK_MARGIN := 3.5  # flank units stand this far outside the widest rank
-const FLANK_STEP := 1.6  # spacing of flank units
-const FLANK_FILES := 3  # flank units stand this many files deep before starting a new rank
-const FORMATION_TURN := 0.8  # share of the way the follow formation turns to the threat per 0.2 s
-const SLOT_TOLERANCE := 0.3  # a unit this close to its slot is there
-const HOLD_ENGAGE := 8.0  # in formation a unit fights enemies within max(reach, this) of its slot
-const HOLD_MARGIN := 9.0  # a hold point is kept this far inside the arena edge (half a full rank)
-const WAR_CRY_TIME := 5.0  # attack speed doubled for this long
+const FLANK_MARGIN := 3.5 # flank units stand this far outside the widest rank
+const FLANK_STEP := 1.6 # spacing of flank units
+const FLANK_FILES := 3 # flank units stand this many files deep before starting a new rank
+const FORMATION_TURN := 0.8 # share of the way the follow formation turns to the threat per 0.2 s
+const SLOT_TOLERANCE := 0.3 # a unit this close to its slot is there
+const HOLD_ENGAGE := 8.0 # in formation a unit fights enemies within max(reach, this) of its slot
+const HOLD_MARGIN := 9.0 # a hold point is kept this far inside the arena edge (half a full rank)
+const WAR_CRY_TIME := 5.0 # attack speed doubled for this long
 const WAR_CRY_RADIUS := 20.0
 const WAR_CRY_WAIT := 20.0
-const AI_THINK_EVERY := 1.0  # seconds of sim time between a computer side's decisions
+const AI_THINK_EVERY := 1.0 # seconds of sim time between a computer side's decisions

@@ -7,19 +7,20 @@ extends Node3D
 
 # View tuning (not rules data).
 const HERO_SCALE := 1.15
-const BOB_HEIGHT := 0.05  # metres, while moving
-const BOB_RATE := 14.0  # radians per second
-const SWAY_ANGLE := 0.03  # radians, standing
+const BOB_HEIGHT := 0.05 # metres, while moving
+const BOB_RATE := 14.0 # radians per second
+const SWAY_ANGLE := 0.03 # radians, standing
 const SWAY_RATE := 1.6
-const LUNGE_DIST := 0.3  # metres toward the target
+const LUNGE_DIST := 0.3 # metres toward the target
 const LUNGE_TIME := 0.15
 const FLASH_TIME := 0.1
-const DEATH_TIME := 1.0  # tip over for the first part, sink for the rest
-const DEATH_TIP := 0.4  # fraction of DEATH_TIME spent tipping
-const DEATH_SINK := 0.6  # metres
+const DEATH_TIME := 1.0 # tip over for the first part, sink for the rest
+const DEATH_TIP := 0.4 # fraction of DEATH_TIME spent tipping
+const DEATH_SINK := 0.6 # metres
 const FALLBACK_COLOUR := Color(0.5, 0.5, 0.5)
 const RING_COLOUR := Color(1.0, 0.8, 0.2)
-const MOVE_EPS := 0.0005  # metres per step that count as moving
+const MOVE_EPS := 0.0005 # metres per step that count as moving
+
 
 class Slot extends RefCounted:
 	var node: MeshInstance3D
@@ -30,33 +31,34 @@ class Slot extends RefCounted:
 	var cur_yaw := 0.0
 	var scale := 1.0
 	var phase := 0.0
-	var seen := -1  # sync stamp
-	var lunge := 0.0  # seconds left
+	var seen := -1 # sync stamp
+	var lunge := 0.0 # seconds left
 	var lunge_dir := Vector2.ZERO
-	var flash := 0.0  # seconds left
-	var dying := -1.0  # seconds since death started, -1 = alive
+	var flash := 0.0 # seconds left
+	var dying := -1.0 # seconds since death started, -1 = alive
 	var radius := 0.5
+
 
 var _colours: Array[Color] = []
 var _materials: Array[ShaderMaterial] = []
-var _meshes := {}  # key to Mesh (null when the model could not be loaded)
-var _slots := {}  # unit id to Slot
+var _meshes := { } # key to Mesh (null when the model could not be loaded)
+var _slots := { } # unit id to Slot
 var _free: Array[MeshInstance3D] = []
-var _rings := {}  # unit id to ring MeshInstance3D, only for selected living units
+var _rings := { } # unit id to ring MeshInstance3D, only for selected living units
 var _ring_mesh: TorusMesh
 var _ring_material: StandardMaterial3D
-var _selected := {}  # unit id to true
+var _selected := { } # unit id to true
 var _shader: Shader
 var _stamp := 0
 var _clock := 0.0
 var _last_sim_time := -1.0
-var _gone: Array[int] = []  # scratch list, reused
+var _gone: Array[int] = [] # scratch list, reused
 
 
 func setup(side_colours: Array[Color]) -> void:
 	_colours = side_colours
 	_materials.clear()
-	for s: Slot in _slots.values():  # a second setup recolours what is already drawn
+	for s: Slot in _slots.values(): # a second setup recolours what is already drawn
 		s.node.material_override = _material_of(s.side)
 
 
@@ -87,14 +89,14 @@ func sync(units: Array[SimUnit], blend: float, dt: float, sim_time: float) -> vo
 			_start_dying(s)
 		if _pose(s, u.id, blend, dt):
 			drawn += 1
-	if drawn != _slots.size():  # some slot's unit left the list
+	if drawn != _slots.size(): # some slot's unit left the list
 		for id: int in _slots:
 			if _slots[id].seen != _stamp:
 				_gone.append(id)
 		for id in _gone:
 			_release(id)
 		_gone.clear()
-	if not _rings.is_empty():  # rings of units no longer selected or alive go
+	if not _rings.is_empty(): # rings of units no longer selected or alive go
 		for id: int in _rings:
 			var s: Slot = _slots.get(id)
 			if s == null or s.dying >= 0.0 or not _selected.has(id):
@@ -103,7 +105,7 @@ func sync(units: Array[SimUnit], blend: float, dt: float, sim_time: float) -> vo
 			_rings[id].free()
 			_rings.erase(id)
 		_gone.clear()
-	for id: int in _selected:  # rings of selected living units appear and follow
+	for id: int in _selected: # rings of selected living units appear and follow
 		var s: Slot = _slots.get(id)
 		if s == null or s.dying >= 0.0:
 			continue
@@ -245,7 +247,10 @@ func _material_of(side: int) -> ShaderMaterial:
 			_shader = load("res://view/team_colour.gdshader")
 		var m := ShaderMaterial.new()
 		m.shader = _shader
-		m.set_shader_parameter("side_color", _colours[i] if i < _colours.size() else FALLBACK_COLOUR)
+		m.set_shader_parameter(
+			"side_color",
+			_colours[i] if i < _colours.size() else FALLBACK_COLOUR,
+		)
 		_materials.append(m)
 	return _materials[side]
 
