@@ -15,6 +15,7 @@ const PAD_SELECT := ["D-left", "D-up", "D-right", "D-down"]
 
 var _battle: Battle
 var _status: Label
+var _row_on := {}  # group to whether its row is drawn gold
 var _rows := {}  # group (or "all") to Label
 var _cmds: Label
 var _menu: Control
@@ -45,7 +46,7 @@ func setup(battle: Battle) -> void:
 	_cross.text = "+"
 	_cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_cross.visible = false
-	_help = _centred(help_text(), "PAUSED  -  Esc / Start to continue,  Enter / A to leave the battle", FONT)
+	_help = _centred(help_text(), "PAUSED  -  Esc / Start to continue,  Enter / B to leave the battle", FONT)
 	_result = _centred("", "", TITLE_FONT)
 	_result_label = _result.get_meta("body")
 	refresh()
@@ -73,7 +74,9 @@ func refresh(dt := 0.0) -> void:
 			l.text = "%s [%s]  %s" % [">" if on else " ", key, GROUP_NAMES[g]]
 		else:
 			l.text = "%s [%s]  %s  %d  -  %s" % [">" if on else " ", key, GROUP_NAMES[g], sim.group_count(h, g), ORDER_NAMES[sim.sides[h].orders[g]]]
-		l.add_theme_color_override("font_color", GOLD if on else DIM)
+		if _row_on.get(g) != on:  # recolour only when the selection changed
+			_row_on[g] = on
+			l.add_theme_color_override("font_color", GOLD if on else DIM)
 	_cmds.text = menu_commands() if h >= 0 else ""
 	_menu.visible = h >= 0 and not _battle.paused
 	_cross.visible = _pad and h >= 0 and not _battle.paused
@@ -129,7 +132,7 @@ func show_result(r: BattleResult) -> void:
 		for k: String in keys:
 			parts.append("%s %d" % [GameData.UNITS[k].name, r.survivors[i][k]])
 		t += "\n%s survivors: %s" % [_side_name(i), ", ".join(parts) if not parts.is_empty() else "none"]
-	_result_label.text = t + "\n\nEnter / A: back to the menu"
+	_result_label.text = t + "\n\nEnter / B: back to the menu"
 	_result.visible = true
 
 
@@ -186,16 +189,22 @@ static func help_text() -> String:
 	t += "Camera: Q E or middle-mouse drag / right stick left-right turns, wheel / right stick up-down zooms.\n"
 	t += "War cry: Space / A. Troops within %d m of the Captain attack twice as fast for %d s (ready again after %d s).\n" % [
 		GameData.WAR_CRY_RADIUS, GameData.WAR_CRY_TIME, GameData.WAR_CRY_WAIT]
-	t += "Select group: 1 Infantry, 2 Ranged, 3 Cavalry, 4 All  /  D-pad left, up, right, down.   Pause: Esc / Start\n"
+	t += "Select group: 1 Infantry, 2 Ranged, 3 Cavalry, 4 All  /  D-pad left, up, right, down.\n"
+	t += "Pause and this help: Esc / Start.   Leave the battle (while paused or after it ends): Enter / B.\n"
 	t += "Orders to the selected group (also listed bottom left):\n"
 	t += "   F1 or left click: Hold position at the mouse pointer  /  R1: hold at the crosshair in the screen centre\n"
 	t += "   F2 Follow me  /  L1        F3 Charge  /  R2        F4 Halt where they stand  /  L2\n"
-	t += "Hold = the line stays put, facing the enemy. Follow = keep formation around the Captain (no Captain: stand still).\n"
-	t += "Charge = attack freely.\n\n"
-	t += "COUNTERS   Infantry beats Cavalry beats Ranged beats Infantry: x%.2f damage, and x%.2f the other way.\n" % [GameData.ADV, GameData.DISADV]
-	t += "Cavalry goes for ranged units first, on every side.\n"
+	t += "Hold = the line stays put, facing the nearest foe. Follow = keep formation around the Captain (no Captain: stand still).\n"
+	t += "Charge = attack freely.\n"
+	var chain: Array[String] = []  # BEATS is one cycle: follow it round once
+	var g: String = GameData.BEATS.keys()[0]
+	for i in GameData.BEATS.size() + 1:
+		chain.append(GROUP_NAMES[g])
+		g = GameData.BEATS[g]
+	t += "COUNTERS   %s: x%.2f damage, and x%.2f the other way.\n" % [" beats ".join(chain), GameData.ADV, GameData.DISADV]
+	t += "Cavalry prefers ranged targets, on every side.\n"
 	t += "CHARGE BONUS: a melee unit that has run %d+ m hits much harder on impact (cavalry up to x%.1f).\n" % [GameData.CHARGE_RUN, GameData.UNITS["rider"].charge]
-	t += "No bonus against infantry that stands still (braced), and none in forest or marsh. Pull back and charge again.\n\n"
+	t += "No bonus against infantry that stands still (braced), and none in forest or marsh. Pull back and charge again.\n"
 	t += "TERRAIN   works the same for every side\n"
 	for k: String in GameData.TERRAIN:
 		t += "%s: %s\n" % [GameData.TERRAIN[k].name, GameData.TERRAIN[k].desc]

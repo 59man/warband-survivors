@@ -48,10 +48,7 @@ func pad(button: JoyButton) -> void:
 		e.pressed = down
 		send(e)
 
-func click(pos: Vector2) -> void:
-	var m := InputEventMouseMotion.new()
-	m.position = pos
-	send(m)
+func click(pos: Vector2) -> void:  # a button event only: the order must use the click's own position
 	for down in [true, false]:
 		var e := InputEventMouseButton.new()
 		e.button_index = MOUSE_BUTTON_LEFT
@@ -68,7 +65,9 @@ func test_runs_to_a_result():
 func test_hitch_does_not_explode():          # one frame reporting 3 seconds
 	var b := start("skirmish"); var t := b.sim.time
 	b._process(3.0)
-	T.ok(b.sim.time - t <= 5 * BattleSim.STEP + 0.001, "at most 5 steps")
+	T.near(b.sim.time - t, 5 * BattleSim.STEP, 0.0001, "exactly 5 steps")
+	t = b.sim.time; b._process(0.0)
+	T.eq(b.sim.time, t, "the backlog is dropped, no catching up")
 func test_key_selects_and_orders():
 	var b := start("skirmish"); press(KEY_3); press(KEY_F3)
 	T.eq(b.sim.sides[0].orders["cav"], BattleSim.Order.CHARGE, "cavalry charges")
@@ -157,3 +156,59 @@ func test_start_menu_lists_presets_and_starts():
 	var before: int = q.seed_value
 	press(KEY_R)
 	T.ok(q.seed_value != before, "R rerolls")
+
+func trigger(axis: JoyAxis, value: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.axis = axis
+	e.axis_value = value
+	send(e)
+
+func test_trigger_orders_once_per_pull():
+	var b := start("skirmish")
+	trigger(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	T.eq(b.sim.sides[0].orders["cav"], BattleSim.Order.CHARGE, "R2 pulled: charge")
+	b.sim.give_order(0, "all", BattleSim.Order.FOLLOW)
+	trigger(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	T.eq(b.sim.sides[0].orders["cav"], BattleSim.Order.FOLLOW, "still held: no second order")
+	trigger(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	T.eq(b.sim.sides[0].orders["cav"], BattleSim.Order.FOLLOW, "released: no order")
+	trigger(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	T.eq(b.sim.sides[0].orders["cav"], BattleSim.Order.CHARGE, "pulled again: charge again")
+func test_a_while_paused_does_not_leave():
+	var b := start("skirmish"); press(KEY_ESCAPE)
+	pad(JOY_BUTTON_A)
+	T.ok(not b.left, "A is the war cry, not leave")
+	press(KEY_ENTER)
+	T.ok(not b.left, "Enter right after pausing is ignored")
+	b._leave_ok_at = 0  # a second has passed
+	pad(JOY_BUTTON_A)
+	T.ok(not b.left, "A still does not leave")
+	pad(JOY_BUTTON_B)
+	T.ok(b.left, "B leaves")
+func test_enter_leaves_a_paused_battle_after_the_lock():
+	var b := start("skirmish"); press(KEY_ESCAPE); b._leave_ok_at = 0; press(KEY_ENTER)
+	T.ok(b.left, "Enter leaves")
+func test_a_right_after_the_result_does_not_leave():
+	var b := start("skirmish", true); advance_seconds(b, 400.0)
+	T.ok(b.over, "battle is over")
+	pad(JOY_BUTTON_A); press(KEY_ENTER); pad(JOY_BUTTON_B)
+	T.ok(not b.left, "nothing leaves within the lock")
+	b._leave_ok_at = 0; pad(JOY_BUTTON_A)
+	T.ok(not b.left, "A never leaves")
+	pad(JOY_BUTTON_B)
+	T.ok(b.left, "B leaves after the lock")
+func test_a_draw_ends_the_battle():
+	var b := start("mirror")
+	for u in b.sim.units:
+		u.dead = true
+	var got := [null]
+	b.finished.connect(func(r): got[0] = r)
+	b._process(BattleSim.STEP)
+	T.ok(b.over and got[0] != null, "finished on a draw")
+	T.eq(got[0].winner, -1, "nobody won")
+	T.ok(b.hud.result_visible(), "result shown")
+func test_help_text_chain_comes_from_the_counter_table():
+	var h: String = BattleHud.help_text()
+	T.ok(h.contains("Infantry beats Cavalry beats Ranged beats Infantry"), "counter chain")
+	T.ok(h.contains("nearest foe") and h.contains("prefers ranged"), "wording")
+	T.ok(h.contains("Enter / B"), "leave binding")

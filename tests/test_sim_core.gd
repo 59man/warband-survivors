@@ -50,6 +50,18 @@ func test_battle_ends_with_winner():       # 20 spearmen vs 10 swarm, no waves
 	var s := run_battle(1, 3000)
 	T.eq(s.winner(), 0, "spearmen win")
 	T.eq(s.alive(1).size(), 0, "no dead left")
+func test_over_with_nobody_left_is_a_draw():
+	var s := run_battle(1, 1)
+	T.ok(not s.over(), "going on")
+	for u in s.units:
+		u.dead = true
+	T.ok(s.over(), "nobody left: over")
+	T.eq(s.result().winner, -1, "no winner")
+func test_over_waits_for_pending_waves():
+	var st := setup(1, [side("humans", {spearman = 5}, Vector2(60, 50)), side("dead", {}, Vector2(100, 50))])
+	st.waves.append({side = 1, at_time = 30.0, units = {swarm = 3}, from_angle = 0.0})
+	var s := BattleSim.new(st)
+	T.ok(not s.over(), "a wave is still to come")
 func test_result_counts_add_up():
 	var r := run_battle(1, 3000).result()
 	T.eq(r.survivors[0].get("spearman", 0) + r.losses[0].get("spearman", 0), 20, "20 in, 20 accounted")
@@ -87,7 +99,7 @@ func test_events_report_hits():
 	T.ok(hits > 0, "hits reported")
 func test_step_cost_at_400_units():          # measured only while the fight is undecided
 	var s := big_fight_400(); var total := 0; var worst := 0; var steps := 0
-	while s.winner() == -1 and steps < 1800:
+	while not s.over() and steps < 1800:
 		var t0 := Time.get_ticks_usec()
 		s.step()
 		var dt := Time.get_ticks_usec() - t0

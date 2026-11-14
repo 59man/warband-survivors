@@ -64,7 +64,7 @@ static func play(name: String, seed: int, cap := 20.0 * 60.0) -> Dictionary:
 	var worst := 0.0
 	var steps := 0
 	var peak := 0
-	while sim.winner() == -1 and sim.time < cap:
+	while not sim.over() and sim.time < cap:
 		var t0 := Time.get_ticks_usec()
 		sim.step()
 		var ms := (Time.get_ticks_usec() - t0) / 1000.0

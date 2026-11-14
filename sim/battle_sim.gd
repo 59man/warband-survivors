@@ -267,6 +267,22 @@ func alive(side: int) -> Array[SimUnit]:
 	return units.filter(func(u: SimUnit) -> bool: return u.side == side and not u.dead)
 
 
+## True when the battle cannot go on: no wave still to spawn and at most one side has living units (none = a draw).
+func over() -> bool:
+	for w in _waves:
+		if not w.keys.is_empty():
+			return false
+	var found := -1
+	for u in units:
+		if u.dead:
+			continue
+		if found != -1 and u.side != found:
+			return false
+		found = u.side
+	return true
+
+
+## The side left standing, -1 while the battle goes on and also when nobody is left (use over() to tell them apart).
 func winner() -> int:
 	for w in _waves:
 		if not w.keys.is_empty():

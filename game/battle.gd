@@ -15,6 +15,7 @@ const EDGE_PX := 6.0  # command mode: the pointer this close to the window edge 
 const STICK_ZOOM := 20.0  # metres per second at full right-stick deflection
 const WHEEL_ZOOM := 3.0  # metres per wheel notch
 const DRAG_TURN := 0.003  # camera turn (rotate_by units) per pixel of middle-mouse drag
+const LEAVE_LOCK_MS := 1000  # leave is ignored this long after the pause or result panel opens
 const TICK := 0.2  # seconds between selection, marker and group-count updates
 
 ## The setup the next battle scene starts with (set by the start menu before switching scenes).
@@ -27,12 +28,14 @@ var hud: BattleHud
 var mode := "command"  # "command" or "captain"
 var paused := false
 var over := false
+var left := false  # leave() was called
 var human := -1  # side index of the person playing, -1 = watching
 var selected := "all"  # a group of GameData.GROUPS or "all"
 
 var _acc := 0.0
 var _tick := TICK
 var _mouse_seen := false  # no edge pan before the first pointer event (a headless or idle window reports 0,0)
+var _leave_ok_at := 0  # Time.get_ticks_msec() from which leave is accepted
 var _held := {}  # action to true while a trigger axis is past its threshold, for one order per press
 
 
@@ -132,27 +135,28 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
 		camera.rotate_by(-e.relative.x * DRAG_TURN)
 	if over:
-		if _pressed(e, &"confirm"):
+		if _pressed(e, &"leave"):
 			leave()
 		return
 	if _pressed(e, &"pause"):
 		set_paused(not paused)
 		return
 	if paused:
-		if _pressed(e, &"confirm"):
+		if _pressed(e, &"leave"):
 			leave()
 		return
 	if human < 0:
 		return
 	var names: Array = GameData.GROUPS + ["all"]
-	for i in names.size():
-		if _pressed(e, StringName("select_%d" % (i + 1))):
+	for i in mini(names.size(), Controls.SELECT.size()):
+		if _pressed(e, Controls.SELECT[i]):
 			selected = names[i]
 			_slow_tick()
-	if _pressed(e, &"hold") or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT):
-		# F1 and a click hold at the pointer, the pad's R1 at the crosshair in the screen centre
-		var pad := e is InputEventJoypadButton
-		order(BattleSim.Order.HOLD, camera.centre_point() if pad else camera.ground_point(get_viewport().get_mouse_position()))
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		order(BattleSim.Order.HOLD, camera.ground_point(e.position))  # the click's own viewport position
+	elif _pressed(e, &"hold"):
+		# F1 holds at the pointer, the pad's R1 at the crosshair in the screen centre
+		order(BattleSim.Order.HOLD, camera.centre_point() if e is InputEventJoypadButton else camera.ground_point(get_viewport().get_mouse_position()))
 	if _pressed(e, &"follow"):
 		order(BattleSim.Order.FOLLOW)
 	if _pressed(e, &"charge"):
@@ -175,12 +179,19 @@ func order(kind: int, point := Vector2.ZERO) -> void:
 
 func set_paused(on: bool) -> void:
 	paused = on
+	if on:
+		_leave_ok_at = Time.get_ticks_msec() + LEAVE_LOCK_MS
 	hud.show_help(on)
 
 
-## Back to the start menu (the end of the battle flow).
+## Back to the start menu (the end of the battle flow). Ignored for a second after the pause or result panel opens, so a
+## stray press at that moment does not skip it. Tests and dev runs that did not make this the current scene stay put.
 func leave() -> void:
-	get_tree().change_scene_to_file(MENU_SCENE)
+	if Time.get_ticks_msec() < _leave_ok_at:
+		return
+	left = true
+	if get_tree().current_scene == self:
+		get_tree().change_scene_to_file(MENU_SCENE)
 
 
 ## A press of `action` in this event. A trigger axis reports many events per pull, so it counts once, on the way past
@@ -244,10 +255,11 @@ func _edge_push() -> Vector2:
 
 
 func _check_end() -> bool:
-	if sim.winner() == -1:
+	if not sim.over():
 		return false
 	over = true
 	set_paused(false)
+	_leave_ok_at = Time.get_ticks_msec() + LEAVE_LOCK_MS
 	if human >= 0:
 		sim.set_hero_move(human, Vector2.ZERO)
 	var r := sim.result()
