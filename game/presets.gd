@@ -7,7 +7,7 @@ extends RefCounted
 # 340-490 living units (seeds 1-5, every side computer-played) before the humans fall: the load test.
 const WAVE_GAP := 6.0
 const SKIRMISH_WAVES: Array[Dictionary] = [{ swarm = 40 }, { swarm = 60 }, { swarm = 80 }]
-# Legacy waves 5 to 10 (data.gd wave_mix), the last one is the legacy wave-10 mix.
+# Waves 5 to 10 of the removed 2D prototype's wave_mix; the last one is its wave-10 mix.
 const LAST_STAND_WAVES: Array[Dictionary] = [
 	{ swarm = 130, charger = 18, shooter = 6 },
 	{ swarm = 150, charger = 24, shooter = 12 },

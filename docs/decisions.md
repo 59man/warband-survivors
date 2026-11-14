@@ -4,7 +4,7 @@
 
 Status: decided 2026-11-14. **Approach B, renderer `gl_compatibility`.**
 
-Measured by the owner with `tools/perf.sh` on 2026-11-14, CachyOS desktop, Ryzen 5 7600X integrated GPU (Raphael,
+Measured by the owner with `tools/perf.sh` (a throwaway spike, deleted with `spikes/` at the end of phase 0) on 2026-11-14, CachyOS desktop, Ryzen 5 7600X integrated GPU (Raphael,
 radeonsi / RADV), window 1280 x 800, 400 units, 20 s each. No run failed or fell back to another renderer.
 
 | Approach | Renderer | avg fps | avg ms | p99 ms | slowest 1 % fps |

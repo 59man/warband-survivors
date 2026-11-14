@@ -281,7 +281,7 @@ is data (stats, abilities) plus a model.
 
 ### 10.5 Battlefield systems in detail
 
-These rules are built and were asked for by the owner after playing. Numbers are today's values from `data.gd`
+These rules are built and were asked for by the owner after playing. Numbers are today's values from `data/game_data.gd`
 and will be tuned by playing; the mechanics are the design. They apply to every faction alike.
 
 **Unit stats.** Every unit of every faction, hero included, is described by the same set:
@@ -313,7 +313,7 @@ bonus, then reduced by the target's armour.
 - Cavalry of every faction goes for ranged units first. Protecting your shooters is a job for your line.
 
 **Charge bonus.**
-- A melee unit that has run 120 px without stopping multiplies its next hit by its charge stat, then the run
+- A melee unit that has run 6 m without stopping multiplies its next hit by its charge stat, then the run
   counter starts again.
 - Today's values: light cavalry x2.2, heavy cavalry x2.6, infantry x1.3 to x1.4, the enemy charger x2.0.
 - Braced: infantry that is standing still takes no charge bonus.
@@ -550,10 +550,15 @@ Detailed steps for each phase are in the implementation plan, written after this
 
 ## 16. What exists today
 
-- A 2D top-down battle prototype (`main.gd`, `unit.gd`, `data.gd`): ten waves, camp shop, group orders, terrain,
-  counters, charge bonus, a bot that plays it and reports frame times.
-- A scripted Blender pipeline that builds unit models and a Godot test scene that shows them in 3D.
-- Not tested by anyone: a real gamepad, the Steam Deck, frame rate with real rendering.
+- Phase 0 (done 2026-11-14): a 3D battle with the camera above the field, in `sim/` (rules on a flat 2D plane,
+  deterministic), `view/` (unit models drawn as single-surface meshes with a side-colour shader, ground, hill /
+  forest / marsh, effects), `ui/` (HUD, order menu, help) and `game/` (quick battle menu with three presets,
+  input, camera). Group orders, terrain, class counters and the charge bonus carry over from the 2D prototype,
+  which is deleted. A computer side plays any faction; scripted battles and about 100 tests run headless.
+- A scripted Blender pipeline that builds the ten unit models.
+- Measured: 400 units drawn at 330-450 fps on the desktop integrated GPU; the real game holds 60 fps (vsync cap)
+  at the peak of `last_stand` (`docs/decisions.md`).
+- Not tested by anyone: a real gamepad, the Steam Deck, frame rate with vsync off.
 
 ## 17. Open points
 
