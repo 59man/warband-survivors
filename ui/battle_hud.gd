@@ -1,0 +1,245 @@
+class_name BattleHud
+extends CanvasLayer
+## Status line, order menu (bottom left), help and pause panel, result panel. Built in code, reads the Battle it is
+## given; it never touches the sim. Labels only (no focus, no mouse), so clicks reach the battlefield.
+
+const FONT := 18  # body text, readable at 1280x800
+const TITLE_FONT := 26
+const GOLD := Color.GOLD
+const DIM := Color(0.8, 0.8, 0.8)
+const REFRESH := 0.25  # seconds between text updates
+const ORDER_NAMES := ["Follow", "Hold", "Charge"]  # indexed by BattleSim.Order
+const GROUP_NAMES := {"inf": "Infantry", "rng": "Ranged", "cav": "Cavalry", "all": "All groups"}
+const KEY_SELECT := ["1", "2", "3", "4"]
+const PAD_SELECT := ["D-left", "D-up", "D-right", "D-down"]
+
+var _battle: Battle
+var _status: Label
+var _rows := {}  # group (or "all") to Label
+var _cmds: Label
+var _menu: Control
+var _cross: Label
+var _help: Control
+var _result: Control
+var _result_label: Label
+var _pad := false
+var _since := REFRESH
+
+
+func setup(battle: Battle) -> void:
+	_battle = battle
+	_status = _label(self, FONT)
+	_status.position = Vector2(16, 10)
+	var panel := _panel()
+	_menu = panel
+	add_child(panel)
+	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 12)
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(box)
+	for g: String in GameData.GROUPS + ["all"]:
+		_rows[g] = _label(box, FONT, false)
+	_cmds = _label(box, FONT, false)
+	_cross = _label(self, 32)
+	_cross.text = "+"
+	_cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_cross.visible = false
+	_help = _centred(help_text(), "PAUSED  -  Esc / Start to continue,  Enter / A to leave the battle", FONT)
+	_result = _centred("", "", TITLE_FONT)
+	_result_label = _result.get_meta("body")
+	refresh()
+
+
+## Call every frame; texts are rebuilt a few times a second.
+func refresh(dt := 0.0) -> void:
+	_since += dt
+	if _since < REFRESH:
+		return
+	_since = 0.0
+	_status.text = status_text_now()
+	var sim := _battle.sim
+	var h := _battle.human
+	var sel := _battle.selected
+	for i in _rows.size():
+		var g: String = (GameData.GROUPS + ["all"])[i]
+		var on := sel == g or sel == "all"
+		var l: Label = _rows[g]
+		if h < 0:
+			l.text = ""
+			continue
+		var key: String = (PAD_SELECT if _pad else KEY_SELECT)[i]
+		if g == "all":
+			l.text = "%s [%s]  %s" % [">" if on else " ", key, GROUP_NAMES[g]]
+		else:
+			l.text = "%s [%s]  %s  %d  -  %s" % [">" if on else " ", key, GROUP_NAMES[g], sim.group_count(h, g), ORDER_NAMES[sim.sides[h].orders[g]]]
+		l.add_theme_color_override("font_color", GOLD if on else DIM)
+	_cmds.text = menu_commands() if h >= 0 else ""
+	_menu.visible = h >= 0 and not _battle.paused
+	_cross.visible = _pad and h >= 0 and not _battle.paused
+
+
+func status_text() -> String:
+	return _status.text
+
+
+## What the order menu shows now, for tests.
+func menu_text() -> String:
+	var t := ""
+	for g: String in _rows:
+		t += _rows[g].text + "\n"
+	return t + _cmds.text
+
+
+func help_visible() -> bool:
+	return _help.visible
+
+
+func result_visible() -> bool:
+	return _result.visible
+
+
+func set_pad(on: bool) -> void:
+	if on != _pad:
+		_pad = on
+		_since = REFRESH
+		refresh()  # redraw at once
+
+
+func show_help(on: bool) -> void:
+	_help.visible = on
+	_since = REFRESH
+	refresh()
+
+
+func show_result(r: BattleResult) -> void:
+	var t := ""
+	var h := _battle.human
+	if r.winner < 0:
+		t = "Nobody is left standing"
+	elif h < 0:
+		t = "%s win" % _side_name(r.winner)
+	else:
+		t = "VICTORY" if r.winner == h else "DEFEAT"
+	t += "\nBattle time %s\n" % _clock(r.duration)
+	for i in r.survivors.size():
+		var parts: Array[String] = []
+		var keys: Array = r.survivors[i].keys()
+		keys.sort()
+		for k: String in keys:
+			parts.append("%s %d" % [GameData.UNITS[k].name, r.survivors[i][k]])
+		t += "\n%s survivors: %s" % [_side_name(i), ", ".join(parts) if not parts.is_empty() else "none"]
+	_result_label.text = t + "\n\nEnter / A: back to the menu"
+	_result.visible = true
+
+
+func menu_commands() -> String:
+	var k: Array = ["R1", "L1", "R2", "L2"] if _pad else ["F1", "F2", "F3", "F4"]
+	return "\n%s  Hold position at %s\n%s  Follow me\n%s  Charge\n%s  Halt (hold where they stand)" % [
+		k[0], "the crosshair" if _pad else "the mouse pointer (or click)", k[1], k[2], k[3]]
+
+
+func status_text_now() -> String:
+	var sim := _battle.sim
+	var t := "t %s" % _clock(sim.time)
+	for i in sim.sides.size():
+		var n := 0
+		for u in sim.units:
+			if u.side == i and not u.dead:
+				n += 1
+		t += "    %s %d" % [_side_name(i), n]
+	t += "    FPS %d\n" % Engine.get_frames_per_second()
+	var h := _battle.human
+	if h < 0:
+		return t + "Watching"
+	var s := sim.sides[h]
+	if s.hero == null:
+		t += "No Captain"
+	elif s.hero.dead:
+		t += "Captain fallen"
+	else:
+		var cry := "ready (%s)" % ("A" if _pad else "Space") if s.ability_wait <= 0.0 else "%d s" % ceili(s.ability_wait)
+		t += "Captain %d/%d    War cry %s" % [ceili(maxf(s.hero.hp, 0.0)), int(s.hero.max_hp), cry]
+	t += "    %s mode (%s: switch)" % [_battle.mode.capitalize(), "R3" if _pad else "Tab"]
+	if _battle.paused:
+		t += "\nPAUSED"
+	return t
+
+
+func _side_name(i: int) -> String:
+	var f: String = _battle.sim.sides[i].faction
+	for j in _battle.sim.sides.size():
+		if j != i and _battle.sim.sides[j].faction == f:
+			return "%s %d" % [f.capitalize(), i + 1]
+	return f.capitalize()
+
+
+func _clock(seconds: float) -> String:
+	return "%d:%02d" % [floori(seconds / 60.0), int(seconds) % 60]
+
+
+## Terrain rules come from GameData.TERRAIN, numbers from GameData: the text follows the rules.
+static func help_text() -> String:
+	var t := "CONTROLS   keyboard and mouse  /  gamepad\n"
+	t += "Captain mode: WASD / left stick moves the Captain, the camera follows.  Tab / right stick click: switch mode.\n"
+	t += "Command mode: WASD or the mouse at the screen edge / left stick moves the camera.\n"
+	t += "Camera: Q E or middle-mouse drag / right stick left-right turns, wheel / right stick up-down zooms.\n"
+	t += "War cry: Space / A. Troops within %d m of the Captain attack twice as fast for %d s (ready again after %d s).\n" % [
+		GameData.WAR_CRY_RADIUS, GameData.WAR_CRY_TIME, GameData.WAR_CRY_WAIT]
+	t += "Select group: 1 Infantry, 2 Ranged, 3 Cavalry, 4 All  /  D-pad left, up, right, down.   Pause: Esc / Start\n"
+	t += "Orders to the selected group (also listed bottom left):\n"
+	t += "   F1 or left click: Hold position at the mouse pointer  /  R1: hold at the crosshair in the screen centre\n"
+	t += "   F2 Follow me  /  L1        F3 Charge  /  R2        F4 Halt where they stand  /  L2\n"
+	t += "Hold = the line stays put, facing the enemy. Follow = keep formation around the Captain (no Captain: stand still).\n"
+	t += "Charge = attack freely.\n\n"
+	t += "COUNTERS   Infantry beats Cavalry beats Ranged beats Infantry: x%.2f damage, and x%.2f the other way.\n" % [GameData.ADV, GameData.DISADV]
+	t += "Cavalry goes for ranged units first, on every side.\n"
+	t += "CHARGE BONUS: a melee unit that has run %d+ m hits much harder on impact (cavalry up to x%.1f).\n" % [GameData.CHARGE_RUN, GameData.UNITS["rider"].charge]
+	t += "No bonus against infantry that stands still (braced), and none in forest or marsh. Pull back and charge again.\n\n"
+	t += "TERRAIN   works the same for every side\n"
+	for k: String in GameData.TERRAIN:
+		t += "%s: %s\n" % [GameData.TERRAIN[k].name, GameData.TERRAIN[k].desc]
+	return t.strip_edges()
+
+
+func _label(parent: Node, size: int, outline := true) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", size)
+	if outline:
+		l.add_theme_color_override("font_outline_color", Color.BLACK)
+		l.add_theme_constant_override("outline_size", 6)
+	parent.add_child(l)
+	return l
+
+
+func _panel(alpha := 0.78) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.04, 0.04, 0.05, alpha)
+	sb.set_content_margin_all(12)
+	sb.set_corner_radius_all(4)
+	p.add_theme_stylebox_override("panel", sb)
+	return p
+
+
+## A hidden centred panel with a title and a body label (the body label is in meta "body").
+func _centred(body: String, title: String, title_size: int) -> Control:
+	var c := CenterContainer.new()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.visible = false
+	add_child(c)
+	var p := _panel(0.94)
+	c.add_child(p)
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(v)
+	if title != "":
+		var t := _label(v, title_size, false)
+		t.text = title
+		t.add_theme_color_override("font_color", GOLD)
+	var b := _label(v, FONT if title != "" else title_size, false)
+	b.text = body
+	c.set_meta("body", b)
+	return c

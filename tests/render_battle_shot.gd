@@ -5,7 +5,7 @@ extends SceneTree
 
 func _initialize() -> void:
 	var out := "build/shots/battle_10s.png"
-	var seed := 1
+	var seed_n := 1
 	var preset := "skirmish"
 	var seconds := 10.0
 	var hold := false
@@ -15,7 +15,7 @@ func _initialize() -> void:
 		if a.begins_with("--out="):
 			out = a.get_slice("=", 1)
 		elif a.begins_with("--seed="):
-			seed = int(a.get_slice("=", 1))
+			seed_n = int(a.get_slice("=", 1))
 		elif a.begins_with("--preset="):
 			preset = a.get_slice("=", 1)
 		elif a.begins_with("--seconds="):
@@ -26,7 +26,7 @@ func _initialize() -> void:
 			distance = float(a.get_slice("=", 1))
 		elif a == "--hold":
 			hold = true
-	var sim := BattleSim.new(Presets.make(preset, seed))
+	var sim := BattleSim.new(Presets.make(preset, seed_n))
 	while sim.time < seconds:
 		sim.step()
 	var view := BattleView.new()
