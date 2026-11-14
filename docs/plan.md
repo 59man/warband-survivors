@@ -195,7 +195,9 @@ to fight yourself; hero stories as data (text, choices, lasting effects); a hero
 
 **Work:** the model fix list in `tasks/todo.md`; more detail and wear on models; real animation in the form phase
 0 chose; effects (arrows, spells, dust, blood, fire, smoke); lighting, fog and weather; the full sound set with
-layered battle noise; music by situation and by faction; volume controls.
+layered battle noise; music by situation and by faction; volume controls; a graphics settings menu (resolution,
+window mode, vsync and frame cap, shadow and effect quality, render scale, quality presets), placed here because the
+heavy art arrives here (owner asked 2026-11-14).
 
 **Exit test:** the owner says a battle and his city look and sound right.
 
