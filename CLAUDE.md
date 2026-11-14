@@ -17,6 +17,9 @@ task needs the why. The game described below under Commands and Files is the 2D 
   `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -- --shot=/tmp/prefix`
 - After adding or renaming a script with `class_name`: `godot --headless --path . --import`
 - Parse check of one file: `godot --headless --path . --check-only -s file.gd`
+- GDScript language server for Claude Code: `tools/godot-lsp.sh` (headless editor on port 6005, about 0.65 GB RAM),
+  started by the project SessionStart hook. If the editor stops mid-session, the LSP tool fails until Claude Code restarts.
+- Format: `gdscript-formatter <files>` (0.24.0). Its output can flip between two layouts on a second run; leave `main.gd` as is (its check rejects the output).
 - Sound effects, voices, music and crowd-animation tools (installed outside the repo): `docs/tools.md`.
 
 Godot is the official binary in `~/.local/bin/godot`, not a pacman package.
