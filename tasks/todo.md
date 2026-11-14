@@ -14,7 +14,8 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 - Owner 2026-11-14: "phase 1 plan approved, continue" (approved the phase 1 scope in `docs/plan.md`; the detailed
   task plan is being written to `docs/plans/phase-1-thin-slice.md`).
 - **NEXT ACTION:** if `docs/plans/phase-1-thin-slice.md` is missing or unfinished, write it (superpowers:writing-plans);
-  then show it to the owner, then run it with superpowers:subagent-driven-development on a branch `phase-1`.
+  Owner pre-approved the finished plan 2026-11-14 ("when finished approved and continue"): no extra approval
+  stop; run it with superpowers:subagent-driven-development on a branch `phase-1`, OWNER STEPs still stop the work.
   First task is battle size (below); the command UI is in it too.
 
 ## Open, owner-requested (2026-11-14, after the phase 0 playtest)
