@@ -212,8 +212,9 @@ text size; frame rate at 400 units and whatever tuning that needs; battery and h
 
 **Exit test:** the owner plays a full evening on the Deck without touching a keyboard.
 
-**Depends on:** any playable state. A first Deck test should happen right after phase 0 or 1, so that surprises
-arrive early; this phase is the finishing, not the first contact. **Size:** 1 to 2 sessions.
+**Depends on:** version one complete (phases 1 to 10). The owner decided on 2026-11-14 that the Deck is tested
+last, after everything else is done; no earlier Deck test. Until then every feature still gets a gamepad binding and
+text readable at 1280x800, so this phase finds tuning, not missing controls. **Size:** 1 to 2 sessions.
 
 ## Possible later, not scheduled
 
@@ -223,7 +224,7 @@ Local multiplayer, diplomacy, trade, flying units. See design section 18.
 
 | Risk | What is done about it |
 |---|---|
-| Frame rate on the integrated GPU or the Deck | Measured in phase 0 before anything is built on a drawing approach; re-measured when unit counts or model detail rise |
+| Frame rate on the integrated GPU or the Deck | Desktop measured in phase 0 before anything was built on a drawing approach, re-measured when unit counts or model detail rise; the Deck is measured in phase 11, last (owner, 2026-11-14) |
 | The whole thing is too big to finish | Every phase ends playable. Stopping after any phase leaves a game, not a half-built engine |
 | City, map and siege turn out not to be fun together | Phase 1 exists to find this out for the price of a few sessions |
 | Three more factions triple the content work | Factions are data on shared rules; phase 8 can stop after any faction |

@@ -501,8 +501,8 @@ and sounds are not made for mechanics that later change.
 - Units, buildings, research, factions and map settings are data, not code branches.
 - Each layer (battle, city, map, campaign) has a scripted self-check that plays it without a person, as the
   battle prototype has today.
-- Performance is measured, not assumed: frame rate on the integrated GPU and the Deck is checked whenever unit
-  counts or model detail go up.
+- Performance is measured, not assumed: frame rate on the integrated GPU is checked whenever unit counts or model
+  detail go up. The Deck is tested last, in phase 11, once version one is complete (owner, 2026-11-14).
 - One save format with a version number. While the game is being built, a save from an older phase may stop
   working; the game then says so and offers a new campaign instead of crashing. Keeping old saves alive across
   versions starts once the campaign rules settle (after phase 6).

@@ -30,7 +30,8 @@ All balance numbers: `data.gd`. Help screen text is built in `main.gd` `help_tex
 - [ ] User playtest of v3: do group orders, terrain, counters and charge feel right? difficulty?
 - [ ] Port the view to 3D, camera above the battlefield (decided 2026-11-13, see docs/design.md "View"):
       placeholder shapes first, measure frame rate on desktop and Deck before any art
-- [ ] Real gamepad test and Steam Deck test (never done; R2 trigger mapping and right-stick cursor unproven)
+- [ ] Real gamepad test and Steam Deck test (never done; R2 trigger mapping and right-stick cursor unproven).
+      Owner 2026-11-14: Deck testing is the LAST thing, plan phase 11, after version one is complete.
 - [ ] More tactics, if wanted: formation shapes (line / square / loose), facing control by drag, enemy formations
 - [ ] Bigger roster (decided 2026-11-13): more troop types and more hero types, see docs/design.md "Roster growth".
       Needs hero abilities as data first (war cry is hard-coded)
