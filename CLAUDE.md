@@ -19,6 +19,8 @@ task needs the why. The game described below under Commands and Files is the 2D 
 - Parse check of one file: `godot --headless --path . --check-only -s file.gd`
 
 Godot is the official binary in `~/.local/bin/godot`, not a pacman package.
+Godot 4.5 to 4.7 came out after the models' training data: before writing Godot API code, read
+`docs/engine-reference/godot/` (breaking changes, best practices, per-module notes; see its `SOURCE.md`).
 
 ## Files
 
