@@ -38,6 +38,13 @@ All balance numbers: `data.gd`. Help screen text is built in `main.gd` `help_tex
 - [ ] Sound, real art (CC0 pack)
 - [ ] Deck build: export templates + Linux export preset
 
+## Owner playtest of phase 0 (2026-11-14)
+- Nothing broken. WASD and the camera in captain (follow) mode are fine. FPS 60 at the `last_stand` peak (vsync cap).
+- Map and unit detail come later (art phase, plan phase 10), as planned.
+- [ ] Command UI done properly (owner): in command mode, select specific troops with the mouse (click and drag-box,
+      Total War style) and give them orders, instead of only the four class groups by key. Needs a design entry and a
+      place in `docs/plan.md`.
+
 ## Later (campaign layer, user asked 2026-11-13)
 - [ ] Node map with towns, siege battles using the same arena code, town buildings, rival lord, save game
 - Wave list comes from Data.wave_mix, terrain from main._make_terrain: both ready to be fed by a map node later

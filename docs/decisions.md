@@ -48,3 +48,10 @@ because it was not confirmed that LOD applies to a `MultiMesh` the same way. A r
 from the requested one (for example `mobile` silently falling back) is marked FAILED, never recorded as a result.
 Approach C feeds each `MultiMesh` through its `buffer` once per frame (transform, white instance colour, side colour in
 custom data); the instance colour must be set, or it reads 0 and turns every vertex colour black.
+
+## Frame rate in the real game (phase 0)
+
+2026-11-14, owner on the CachyOS desktop (Ryzen 5 7600X integrated GPU), quick battle `last_stand`: the HUD showed
+60 fps at the peak. The project leaves vsync on (Godot's default), so 60 is the monitor's refresh cap, not the limit
+of the machine: the game holds the refresh rate at the peak of about 390 units. Not measured: frame rate with vsync
+off, and the Steam Deck.
