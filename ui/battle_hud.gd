@@ -77,7 +77,8 @@ func refresh(dt := 0.0) -> void:
 		if h < 0:
 			l.text = ""
 			continue
-		var key: String = (PAD_SELECT if _pad else KEY_SELECT)[i]
+		var keys: Array = PAD_SELECT if _pad else KEY_SELECT
+		var key: String = keys[i] if i < keys.size() else "?"
 		if g == "all":
 			l.text = "%s [%s]  %s" % [">" if on else " ", key, GROUP_NAMES[g]]
 		else:
@@ -236,9 +237,13 @@ static func help_text() -> String:
 		GameData.DISADV,
 	]
 	t += "Cavalry prefers ranged targets, on every side.\n"
+	var best_cav_charge := 0.0
+	for k: String in GameData.UNITS:
+		if GameData.UNITS[k].cls == "cav":
+			best_cav_charge = maxf(best_cav_charge, GameData.UNITS[k].get("charge", 0.0))
 	t += "CHARGE BONUS: a melee unit that has run %d+ m hits much harder on impact (cavalry up to x%.1f).\n" % [
 		GameData.CHARGE_RUN,
-		GameData.UNITS["rider"].charge,
+		best_cav_charge,
 	]
 	t += "No bonus against infantry that stands still (braced), and none in forest or marsh. Pull back and charge again.\n"
 	t += "TERRAIN   works the same for every side\n"
