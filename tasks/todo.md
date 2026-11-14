@@ -75,7 +75,6 @@ All balance numbers: `data.gd`. Help screen text is built in `main.gd` `help_tex
   unit models into `assets/models/<key>.glb`, previews into `build/preview/`. Look at one: `tools/view_model.sh <key>`.
   Models face +Z in Godot. Static poses. Grim low-poly, not finished grimdark.
 - The 2D prototype (`main.gd`, `unit.gd`, `data.gd`) still runs and is the reference for phase 0; it is deleted at the end of phase 0.
-- Everything since commit `1` is uncommitted. Phase 0 Task 1 starts by committing it as the baseline.
 
 ## Model fixes noted by the owner (do in the art phase, not before)
 - [ ] Archer: quiver is in the wrong place (on the hip). It should be on his back. Noted 2026-11-13, owner said not to fix now.
