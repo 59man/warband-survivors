@@ -43,7 +43,7 @@ func _initialize() -> void:
 			u.facing = Vector2.RIGHT if side == 0 else Vector2.LEFT
 			units.append(u)
 			id += 1
-	r.sync(units, 1.0)
+	r.sync(units, 1.0, 1.0 / 60.0, 0.0)
 	if action:
 		var sel: Array[int] = [0, 1, 2]
 		r.set_selected(sel)
@@ -52,17 +52,17 @@ func _initialize() -> void:
 		for i in [30, 31, 32, 33, 34, 35, 36, 37, 38, 39]:
 			r.play({kind = "death", id = i})
 			units[i].dead = true
-		r.sync(units, 1.0)
-		for i in 5:  # about 0.08 s into the lunge, 0.25 s into the fall
+		r.sync(units, 1.0, 0.0, 0.0)
+		for i in 5:  # 0.25 s into the fall
 			await process_frame
-			r.sync(units, 1.0)
+			r.sync(units, 1.0, 0.05, 0.0)
 		r.play({kind = "hit", attacker = 6, target = 9, ranged = false, charged = false})  # restart the lunge so it is mid-way when shot
 		await process_frame
-		r.sync(units, 1.0)
+		r.sync(units, 1.0, 0.05, 0.0)
 	else:
 		for i in 3:
 			await process_frame
-			r.sync(units, 1.0)
+			r.sync(units, 1.0, 1.0 / 60.0, 0.0)
 	await RenderingServer.frame_post_draw
 	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
 	var err := root.get_texture().get_image().save_png(out)

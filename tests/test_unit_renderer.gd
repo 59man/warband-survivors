@@ -1,5 +1,9 @@
 extends RefCounted
-## UnitRenderer: placement, facing, death animation, selection rings. Needs the tree (nodes are added to it).
+## UnitRenderer: placement, step interpolation, facing, death animation, selection rings. Needs the tree.
+## Time is explicit (dt per sync, sim_time per step), so nothing here depends on wall time.
+
+const DT := 1.0 / 60.0
+const STEP := 1.0 / 30.0
 
 var tree: SceneTree
 var r: UnitRenderer
@@ -18,9 +22,13 @@ func teardown() -> void:
 func unit(id: int, key: String, side: int, pos: Vector2) -> SimUnit:
 	return SimUnit.from_data(key, side, pos, id)
 
+## One frame inside sim step number `step` (a new number means a new sim step).
+func frame(us: Array[SimUnit], step: int, blend := 1.0, dt := DT) -> void:
+	r.sync(us, blend, dt, step * STEP)
+
 func test_three_units_placed():
 	var us: Array[SimUnit] = [unit(1, "spearman", 0, Vector2(10, 20)), unit(2, "archer", 0, Vector2(30, 5)), unit(3, "swarm", 1, Vector2(-4, 7))]
-	r.sync(us, 1.0)
+	frame(us, 0)
 	T.eq(r.visible_count(), 3, "three visible instances")
 	for u in us:
 		var p: Vector3 = r.node_of(u.id).position
@@ -31,87 +39,141 @@ func test_three_units_placed():
 func test_blend_between_steps():
 	var u := unit(1, "spearman", 0, Vector2(0, 0))
 	var us: Array[SimUnit] = [u]
-	r.sync(us, 1.0)
-	u.pos = Vector2(1, 0)  # a new step
-	r.sync(us, 0.5)
+	frame(us, 0)
+	u.pos = Vector2(1, 0)
+	frame(us, 1, 0.5)
 	T.near(r.node_of(1).position.x, 0.5, 0.01, "halfway")
-	r.sync(us, 1.0)
+	frame(us, 1, 1.0)
 	T.near(r.node_of(1).position.x, 1.0, 0.01, "at the new step")
 
-func test_death_removes_unit():
+func test_stopped_unit_stays_put_and_stops_bobbing():
+	var u := unit(1, "spearman", 0, Vector2(0, 0))
+	var us: Array[SimUnit] = [u]
+	frame(us, 0)
+	u.pos = Vector2(1, 0)
+	var bob := 0.0
+	for i in 10:
+		frame(us, 1, i / 10.0, 0.013)
+		bob = maxf(bob, r.node_of(1).position.y)
+	T.ok(bob > 0.0, "bobs while moving")
+	for step in range(2, 6):  # the unit now stands: same pos in every later step
+		for i in 10:
+			frame(us, step, i / 10.0, 0.013)
+			var p: Vector3 = r.node_of(1).position
+			T.near(p.x, 1.0, 0.001, "x constant at step %d blend %d" % [step, i])
+			T.eq(p.y, 0.0, "no bob while standing")
+
+func test_turn_in_place_settles_on_new_facing():
+	var u := unit(1, "spearman", 0, Vector2(5, 5))
+	u.facing = Vector2.RIGHT
+	var us: Array[SimUnit] = [u]
+	frame(us, 0)
+	u.facing = Vector2.DOWN  # (0, 1)
+	frame(us, 1, 0.0)
+	T.near(r.node_of(1).transform.basis.z.normalized().x, 1.0, 0.01, "still the old facing at blend 0")
+	frame(us, 1, 1.0)
+	T.near(r.node_of(1).transform.basis.z.normalized().z, 1.0, 0.01, "new facing at blend 1")
+	for step in range(2, 5):  # later steps with the same facing: no re-turn
+		for i in 5:
+			frame(us, step, i / 5.0)
+			var fwd := r.node_of(1).transform.basis.z.normalized()
+			T.near(fwd.z, 1.0, 0.01, "settled z at step %d" % step)
+			T.near(fwd.x, 0.0, 0.01, "settled x at step %d" % step)
+
+func test_death_removes_unit_within_bounded_syncs():
 	var u := unit(1, "spearman", 0, Vector2(5, 5))
 	var us: Array[SimUnit] = [u, unit(2, "archer", 0, Vector2(9, 9))]
-	r.sync(us, 1.0)
+	frame(us, 0)
 	u.dead = true
 	r.play({kind = "death", id = 1})
-	r.sync(us, 1.0)
-	T.eq(r.visible_count(), 2, "still falling")
-	for i in 40:
-		r.sync(us, 1.0)
+	for i in 5:
+		frame(us, 1, 1.0, STEP)
+	T.eq(r.visible_count(), 2, "still falling after 0.17 s")
+	for i in 40:  # 45 syncs of 1/30 s = 1.5 s in all
+		frame(us, 1, 1.0, STEP)
 	T.eq(r.visible_count(), 1, "dead unit no longer drawn")
 	T.ok(r.node_of(1) == null, "slot released")
 
 func test_dead_without_event_also_falls():
 	var u := unit(1, "spearman", 0, Vector2(5, 5))
 	var us: Array[SimUnit] = [u]
-	r.sync(us, 1.0)
+	frame(us, 0)
 	u.dead = true
-	for i in 41:
-		r.sync(us, 1.0)
+	for i in 40:
+		frame(us, 1, 1.0, STEP)
 	T.eq(r.visible_count(), 0, "gone")
 
 func test_facing_right_points_forward_axis_along_x():
 	var u := unit(1, "spearman", 0, Vector2(5, 5))
 	u.facing = Vector2.RIGHT
 	var us: Array[SimUnit] = [u]
-	r.sync(us, 1.0)
+	frame(us, 0)
 	var fwd: Vector3 = r.node_of(1).global_transform.basis.z.normalized()
 	T.near(fwd.x, 1.0, 0.01, "forward x")
 	T.near(fwd.z, 0.0, 0.01, "forward z")
 
 func test_hero_is_bigger_and_unknown_side_is_grey():
 	var us: Array[SimUnit] = [unit(1, "hero", 5, Vector2(1, 1)), unit(2, "spearman", 0, Vector2(2, 2))]
-	r.sync(us, 1.0)
+	frame(us, 0)
 	T.ok(r.node_of(1).basis.get_scale().x > r.node_of(2).basis.get_scale().x, "hero bigger")
 	T.eq(r.visible_count(), 2, "no error for side beyond colours")
+
+func test_second_setup_recolours_existing_units():
+	var us: Array[SimUnit] = [unit(1, "spearman", 0, Vector2(1, 1))]
+	frame(us, 0)
+	var before: Material = r.node_of(1).material_override
+	r.setup([Color.GREEN] as Array[Color])
+	T.ok(r.node_of(1).material_override != before, "material replaced")
+	T.eq((r.node_of(1).material_override as ShaderMaterial).get_shader_parameter("side_color"), Color.GREEN, "new colour")
 
 func test_lunge_moves_attacker_toward_target_then_back():
 	var a := unit(1, "spearman", 0, Vector2(0, 0))
 	var t := unit(2, "swarm", 1, Vector2(1, 0))
 	var us: Array[SimUnit] = [a, t]
-	r.sync(us, 1.0)
+	frame(us, 0)
 	r.play({kind = "hit", attacker = 1, target = 2, ranged = false, charged = false})
 	for i in 5:
-		r.sync(us, 1.0)  # about 0.08 s: mid-lunge
+		frame(us, 0)  # 0.083 s: mid-lunge
 	T.ok(r.node_of(1).position.x > 0.1, "attacker lunged toward target")
 	T.near(r.node_of(2).position.x, 1.0, 0.01, "target did not move")
 	for i in 10:
-		r.sync(us, 1.0)
+		frame(us, 0)
 	T.near(r.node_of(1).position.x, 0.0, 0.01, "lunge over")
+
+func test_dying_unit_does_not_freeze_mid_flash():
+	var u := unit(1, "spearman", 0, Vector2(0, 0))
+	var us: Array[SimUnit] = [u, unit(2, "swarm", 1, Vector2(1, 0))]
+	frame(us, 0)
+	r.play({kind = "hit", attacker = 2, target = 1, ranged = false, charged = false})
+	u.dead = true
+	r.play({kind = "death", id = 1})
+	frame(us, 1)
+	frame(us, 1, 1.0, 0.2)  # longer than FLASH_TIME
+	T.eq(r.node_of(1).get_instance_shader_parameter("flash"), 0.0, "flash ended while dying")
 
 func test_selection_rings_follow_and_clear():
 	var u := unit(1, "spearman", 0, Vector2(3, 4))
 	var us: Array[SimUnit] = [u, unit(2, "archer", 0, Vector2(9, 9))]
-	r.sync(us, 1.0)
+	frame(us, 0)
 	r.set_selected([1] as Array[int])
-	r.sync(us, 1.0)
-	T.eq(r.get_child_count(), 3, "two units and one ring")
+	frame(us, 0)
+	T.ok(r.ring_of(1) != null, "selected unit has a ring")
+	T.ok(r.ring_of(2) == null, "unselected has none")
 	u.pos = Vector2(4, 4)
-	r.sync(us, 1.0)
-	var ring: Node3D = r.get_child(r.get_child_count() - 1)
-	T.near(ring.position.x, 4.0, 0.01, "ring follows")
+	frame(us, 1)
+	T.near(r.ring_of(1).position.x, 4.0, 0.01, "ring follows")
 	r.set_selected([] as Array[int])
-	r.sync(us, 1.0)
-	T.eq(r.get_child_count(), 2, "ring gone")
+	frame(us, 1)
+	T.ok(r.ring_of(1) == null, "ring gone")
 
 func test_nodes_are_reused():
 	var u := unit(1, "spearman", 0, Vector2(5, 5))
 	var us: Array[SimUnit] = [u]
-	r.sync(us, 1.0)
+	frame(us, 0)
+	var first := r.node_of(1)
 	u.dead = true
-	for i in 41:
-		r.sync(us, 1.0)
-	var n := r.get_child_count()
+	for i in 40:
+		frame(us, 1, 1.0, STEP)
 	var us2: Array[SimUnit] = [unit(2, "archer", 0, Vector2(1, 1))]
-	r.sync(us2, 1.0)
-	T.eq(r.get_child_count(), n, "no new node for a new unit")
+	frame(us2, 2)
+	T.ok(r.node_of(2) == first, "the released node is reused for a new unit")
