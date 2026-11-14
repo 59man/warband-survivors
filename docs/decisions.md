@@ -55,3 +55,16 @@ custom data); the instance colour must be set, or it reads 0 and turns every ver
 60 fps at the peak. The project leaves vsync on (Godot's default), so 60 is the monitor's refresh cap, not the limit
 of the machine: the game holds the refresh rate at the peak of about 390 units. Not measured: frame rate with vsync
 off, and the Steam Deck.
+
+## Names and screens (phase 1)
+
+2026-11-14, owner's picks (phase 1 plan Task 10):
+
+- Game title: **Ashen Banners**.
+- Factions: the Humans are **The Lantern Holds**, the Dead are **The Hollow Host**.
+- City names stay the placeholders until the owner changes them: Harrowgate, Saint Orrin's Ruin, Vellmoor, Duskhallow.
+- Map screen: **B**, a flat map with a side panel (Total War style) showing the selected city or army and its actions.
+- City screen: **B**, the town plan: the fixed layout drawn as a plan, the D-pad moves between places, recruiting and
+  the garrison in a panel opened with X.
+
+Names live in data (`GameData.TITLE`, `GameData.FACTIONS[*].name`, `CampaignData.MAP`), one place each.
