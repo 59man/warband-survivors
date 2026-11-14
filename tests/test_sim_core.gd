@@ -117,6 +117,34 @@ func test_over_waits_for_pending_waves():
 	T.ok(not s.over(), "a wave is still to come")
 
 
+func test_over_when_the_only_side_with_a_wave_left_is_alone():
+	var st := setup(
+		1,
+		[side("humans", { spearman = 5 }, Vector2(60, 50)), side("dead", { }, Vector2(100, 50))],
+	)
+	st.waves.append({ side = 1, at_time = 30.0, units = { swarm = 3 }, from_angle = 0.0 })
+	var s := BattleSim.new(st)
+	for u in s.units:
+		u.dead = true # side 0 wiped, side 1 still has its wave keys
+	T.ok(s.over(), "one side in play: over although a wave is pending")
+	T.eq(s.winner(), 1, "the side with the pending wave wins")
+
+
+func test_last_stand_ends_when_side_0_dies_not_after_the_last_spawn():
+	var st := Presets.make("last_stand", 1)
+	for d in st.sides:
+		d.controller = "ai"
+	var s := BattleSim.new(st)
+	while not s.over() and s.time < 300.0:
+		s.step()
+	T.ok(s.alive(0).is_empty(), "ended because side 0 is dead")
+	T.eq(s.winner(), 1, "the dead win")
+	var pending := false
+	for w in s._waves:
+		pending = pending or not w.keys.is_empty()
+	T.ok(pending, "it ended before every wave had spawned")
+
+
 func test_result_counts_add_up():
 	var r := run_battle(1, 3000).result()
 	T.eq(r.survivors[0].get("spearman", 0) + r.losses[0].get("spearman", 0), 20, "20 in, 20 accounted")
