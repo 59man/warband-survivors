@@ -84,7 +84,7 @@ func sync(units: Array[SimUnit], blend: float, dt: float, sim_time: float) -> vo
 			s.cur_yaw = atan2(u.facing.x, u.facing.y)
 		s.seen = _stamp
 		if u.dead and s.dying < 0.0:
-			s.dying = 0.0
+			_start_dying(s)
 		if _pose(s, u.id, blend, dt):
 			drawn += 1
 	if drawn != _slots.size():  # some slot's unit left the list
@@ -132,7 +132,7 @@ func play(event: Dictionary) -> void:
 		"death":
 			var s: Slot = _slots.get(event.id)
 			if s != null and s.dying < 0.0:
-				s.dying = 0.0
+				_start_dying(s)
 
 
 func set_selected(ids: Array[int]) -> void:
@@ -159,6 +159,13 @@ func node_of(id: int) -> Node3D:
 ## Test hook, approach B only: the selection ring of a unit, or null.
 func ring_of(id: int) -> Node3D:
 	return _rings.get(id)
+
+
+## The corpse stays where it fell: without this the blend would carry it back to the previous step's place.
+func _start_dying(s: Slot) -> void:
+	s.dying = 0.0
+	s.prev_pos = s.cur_pos
+	s.prev_yaw = s.cur_yaw
 
 
 ## Positions and poses one slot; returns false when its death animation ended and the slot was released.

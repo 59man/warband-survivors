@@ -177,3 +177,27 @@ func test_nodes_are_reused():
 	var us2: Array[SimUnit] = [unit(2, "archer", 0, Vector2(1, 1))]
 	frame(us2, 2)
 	T.ok(r.node_of(2) == first, "the released node is reused for a new unit")
+
+func test_corpse_does_not_slide_back_while_falling():
+	var u := unit(1, "spearman", 0, Vector2(0, 0))
+	var us: Array[SimUnit] = [u]
+	frame(us, 0)
+	u.pos = Vector2(1, 0)
+	frame(us, 1)  # moved one step, now at x = 1
+	u.dead = true
+	r.play({kind = "death", id = 1})
+	frame(us, 2, 0.0, STEP)  # a new step at blend 0 would show prev_pos if it were not reset
+	T.near(r.node_of(1).position.x, 1.0, 0.001, "corpse stays where it fell")
+	u.pos = Vector2(1, 0)
+	frame(us, 3, 0.0, STEP)
+	T.near(r.node_of(1).position.x, 1.0, 0.001, "and keeps staying")
+
+func test_unit_found_dead_in_sync_also_stays_put():
+	var u := unit(1, "spearman", 0, Vector2(0, 0))
+	var us: Array[SimUnit] = [u]
+	frame(us, 0)
+	u.pos = Vector2(1, 0)
+	frame(us, 1)
+	u.dead = true  # no event: sync itself notices
+	frame(us, 2, 0.0, STEP)
+	T.near(r.node_of(1).position.x, 1.0, 0.001, "corpse stays where it fell")
