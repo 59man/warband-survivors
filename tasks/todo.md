@@ -71,13 +71,16 @@ All balance numbers: `data.gd`. Help screen text is built in `main.gd` `help_tex
         the perf run). API: setup / sync(units, blend, dt, sim_time) / play / set_selected. If the perf decision is A or
         C, only the internals of `view/unit_renderer.gd` and `view/team_colour.gdshader` change.
   - [x] Task 8 battle view (`view/battle_view.gd`: ground, hill/forest/marsh, light, sky, fog, tracers, hold markers)
-  - [ ] Task 10 battle scene, input, HUD: built (commit 473feed, 95 tests, selfcheck exit 0, `godot --path .` opens the
-        quick battle menu). Task review was running 2026-11-14; if no "task 10 done" commit follows, re-run the review
-        of 473feed. Known open point: a draw (all sides die in one step) never ends the battle.
-  - [ ] Task 11 owner playtest + frame rate at last_stand peak + cleanup (after the perf decision).
-- NEXT ACTION: the owner runs `tools/perf.sh` (Task 2 step 4). Then a session reads `build/perf/*.txt`, writes the
-  "Unit drawing" decision in `docs/decisions.md` by the plan's rule (Task 2 step 5, commit), and continues with
-  Task 7, 8, 10, 11. Everything that does not need the decision is done.
+  - [x] Task 10 battle scene, input, HUD (`game/battle.gd`, `game/quick_battle.tscn` is the main scene, `ui/battle_hud.gd`,
+        `game/controls.gd`). `godot --path .` opens the quick battle menu. 103 tests, selfcheck exit 0.
+  - [ ] Task 11 (owner steps), see NEXT ACTION.
+- NEXT ACTION (owner, on the desktop, nothing else open):
+  1. `tools/perf.sh` (about 3 min, the window closes itself). A session then writes the "Unit drawing" decision in
+     `docs/decisions.md` (Task 2 step 5). If it is not B, `view/unit_renderer.gd` internals are redone (A or C).
+  2. Play: `godot --path .` (pick a preset; Esc / Start shows all controls). Report controls, camera, readability,
+     anything broken, and the FPS in the top line at the peak of `last_stand`.
+  Then a session does Task 11 steps 3-5 (delete the 2D prototype and `spikes/`, update docs, merge) after a final
+  whole-branch review. Never tested: real gamepad, Steam Deck, edge-pan, Q/E turn direction, real frame rate.
 - Models: `blender -b -P tools/blender/units.py -- [--only key1,key2] [--samples N] [--no-render]` builds all ten
   unit models into `assets/models/<key>.glb`, previews into `build/preview/`. Look at one: `tools/view_model.sh <key>`.
   Models face +Z in Godot. Static poses. Grim low-poly, not finished grimdark.

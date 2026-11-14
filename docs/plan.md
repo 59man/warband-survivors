@@ -26,7 +26,7 @@ result, and checks the evidence itself before the next task starts (superpowers:
 
 | Phase | State | Plan |
 |---|---|---|
-| 0. Foundations | **in progress on branch `phase-0`; task checklist in `tasks/todo.md` Handoff** | `docs/plans/phase-0-foundations.md` |
+| 0. Foundations | **built on branch `phase-0` (tasks 1-10); waits for the owner: perf run + playtest (Task 11)** | `docs/plans/phase-0-foundations.md` |
 | 1. Thin slice | not planned | – |
 | 2. Sieges | not planned | – |
 | 3. Battle depth | not planned | – |
