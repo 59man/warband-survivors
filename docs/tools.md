@@ -11,6 +11,7 @@ All local generators run on the CPU (the desktop has an integrated GPU only); AC
 | Need | Tool | Command | Speed measured | Licence |
 |---|---|---|---|---|
 | Sound effects from text | Sony Woosh-DFlow | `~/.local/share/warband-tools/bin/woosh-sfx "steel sword on wooden shield" out/prefix 4` | 4 variants of 5 s in about 30 s (model load included) | Code MIT + Apache-2.0, weights trained on public data; check `Woosh/LICENSE.*` before shipping |
+| Sound effects from text (second model) | Stable Audio 3 Small-SFX (Stability AI) | `~/.local/share/warband-tools/bin/sa3-sfx "steel sword hitting wooden shield" out/prefix 4 3` (variants, seconds; max 120 s) | 4 variants of 3 s in about 19 s (model load included) | Stability AI Community License (free under $1M yearly revenue) plus Gemma Terms of Use for its text encoder; trained on licensed and CC audio |
 | Voices, shouted orders | Chatterbox (Resemble AI) | `~/.local/share/warband-tools/bin/chatterbox-say "Hold the line!" out.wav 1.2 [voice_sample.wav]` | One short line in about 22 s | MIT. Adds an inaudible Perth watermark |
 | Music from text | ACE-Step 1.5 (`acestep.cpp`, Vulkan build) | see "ACE-Step" below | 30 s of music in about 90 s on the integrated GPU (Vulkan) | MIT (project claims royalty-free training data) |
 | Music written as notes | `midi-render` (mido + sfizz + Sonatina Symphonic Orchestra) | `~/.local/share/warband-tools/bin/midi-render song.mid out.wav` | 30 s piece, 5 parts, in 2 s | SSO: CC Sampling Plus 1.0. VSCO-2-CE samples: CC0 |
@@ -34,11 +35,6 @@ All local generators run on the CPU (the desktop has an integrated GPU only); AC
   Audio.pdf` in that folder; royalty-free, no attribution, no redistributing raw files, no AI training. Packs for
   this game: Historical Weapons Vol. 2, Melee Weapons 2, Cinematic Fight, crowds and walla, campfire, wind, rain.
   Older years: the site is behind a Cloudflare check, so download by hand into `sonniss/<year>/`.
-
-## Owner steps (optional)
-
-1. **Stable Audio 3 Small SFX:** a second local sound model. Its weights are gated on Hugging Face, so it
-   needs `hf auth login` and accepting Stability's licence first. Woosh already covers the same need.
 
 ## ACE-Step
 
@@ -83,5 +79,10 @@ Generating with ElevenLabs still asks first, because it spends credits.
   their Khronos git repos beside it; `cmake .. -DGGML_VULKAN=ON -DVulkan_INCLUDE_DIR=<Vulkan-Headers>/include
   -DCMAKE_CXX_FLAGS=-I<SPIRV-Headers>/include`; models with its `./models.sh` (Q8_0, about 7.6 GB).
 - sfizz: built from source with `-DSFIZZ_JACK=OFF -DSFIZZ_RENDER=ON -DSFIZZ_SHARED=OFF`.
+- Stable Audio 3: `git clone --depth 1 Stability-AI/stable-audio-3`, `uv venv`, `uv sync --inexact --no-install-package torch
+  --no-install-package torchaudio`, then `uv pip install torch==2.7.1 torchaudio==2.7.1 --index-url
+  https://download.pytorch.org/whl/cpu` (a plain `uv sync` pulls CUDA torch and removes the CPU one). Weights are gated:
+  `hf auth login` and accept the licence on `stabilityai/stable-audio-3-small-sfx` (done 2026-11-14, 3.5 GB in
+  `~/.cache/huggingface`). The `flash_attn not installed` messages are normal on the CPU.
 - MCP servers: wrappers in `~/.local/share/warband-tools/bin/mcp-*` read `keys.env`; listed in the project `.mcp.json`.
 - OpenVAT: `blender -b --online-mode --command extension install --enable openvat`.
