@@ -65,7 +65,11 @@ All balance numbers: `data.gd`. Help screen text is built in `main.gd` `help_tex
   - [x] Task 4 battle sim core (`sim/battle_sim.gd`, deterministic, ~2 ms per fight step at 400 units)
   - [x] Task 9 camera rig (`view/camera_rig.gd`)
   - [x] Task 5 orders, formations, hero, computer side (`sim/formations.gd`, `sim/side_ai.gd`)
-  - [ ] Task 6 presets + scripted battle (does not depend on the perf decision), then 7, 8, 10, 11.
+  - [ ] Task 6 presets + scripted battle: built (commit fe1f9d8, selfcheck exit 0, 55 tests), task review NOT done yet.
+        Next session: run the task review (review package of fe1f9d8). Open risk to judge: `last_stand` peaks at only
+        169 living units with the selfcheck seed (humans lose at ~104 s before the last waves), but it is meant to reach
+        300+ units for the frame-rate check in Task 11. Ledger has the details.
+  - [ ] Then 7, 8, 10 (after the owner's perf run and decision), then 11.
 - NEXT ACTION: see the first unchecked item above.
 - Models: `blender -b -P tools/blender/units.py -- [--only key1,key2] [--samples N] [--no-render]` builds all ten
   unit models into `assets/models/<key>.glb`, previews into `build/preview/`. Look at one: `tools/view_model.sh <key>`.
