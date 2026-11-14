@@ -1,0 +1,75 @@
+class_name CameraRig
+extends Node3D
+## Free battle camera. Sim (x, y) maps to 3D (x, 0, y); the ground is y = 0.
+## Convention: yaw 0 looks toward sim -Y (3D -Z, Godot's default view); "forward on screen" is
+## Vector2.UP.rotated(-yaw) in sim space. Pitch is fixed. Feel tunables live here, not in Data.
+
+const MIN_DISTANCE := 10.0
+const MAX_DISTANCE := 70.0
+const PAN_SPEED := 0.8 # m/s per metre of distance at full input
+const ROTATE_SPEED := 1.5 # rad per unit of rotate_by
+const ZOOM_SPEED := 1.0 # m per unit of zoom_by
+const FOLLOW_RATE := 6.0
+const EDGE_EPS := 0.001
+
+var camera := Camera3D.new()
+var pitch_deg := 55.0
+var bounds := Rect2(0, 0, 160, 100):
+	set(v):
+		bounds = v
+		focus = focus # re-clamp
+var focus := Vector2(80, 50):
+	set(v):
+		focus = v.clamp(bounds.position, bounds.end - Vector2(EDGE_EPS, EDGE_EPS)) # Rect2.has_point excludes the end
+		_apply()
+var yaw := 0.0:
+	set(v):
+		yaw = v
+		_apply()
+var distance := 40.0:
+	set(v):
+		distance = clampf(v, MIN_DISTANCE, MAX_DISTANCE)
+		_apply()
+
+
+func _ready() -> void:
+	add_child(camera)
+	camera.current = true
+	_apply()
+
+
+func _apply() -> void:
+	var p := deg_to_rad(pitch_deg)
+	var fwd := Vector2.UP.rotated(-yaw)
+	var target := Vector3(focus.x, 0, focus.y)
+	var offset := Vector3(-fwd.x * cos(p), sin(p), -fwd.y * cos(p)) * distance
+	camera.transform = Transform3D(Basis.looking_at(-offset, Vector3.UP), target + offset)
+
+
+func pan(dir: Vector2, dt: float) -> void:
+	focus += dir.rotated(-yaw) * PAN_SPEED * distance * dt
+
+
+func rotate_by(amount: float) -> void:
+	yaw += amount * ROTATE_SPEED
+
+
+func zoom_by(amount: float) -> void:
+	distance += amount * ZOOM_SPEED
+
+
+func follow(point: Vector2, dt: float) -> void:
+	focus = focus.lerp(point, 1.0 - exp(-FOLLOW_RATE * dt))
+
+
+func ground_point(screen_pos: Vector2) -> Vector2:
+	var o := camera.project_ray_origin(screen_pos)
+	var n := camera.project_ray_normal(screen_pos)
+	if n.y > -0.0001:
+		return focus # parallel or upward: cannot happen at pitch 55
+	var hit := o + n * (-o.y / n.y)
+	return Vector2(hit.x, hit.z)
+
+
+func centre_point() -> Vector2:
+	return ground_point(camera.get_viewport().get_visible_rect().size / 2.0)

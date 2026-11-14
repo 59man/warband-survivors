@@ -26,8 +26,8 @@ result, and checks the evidence itself before the next task starts (superpowers:
 
 | Phase | State | Plan |
 |---|---|---|
-| 0. Foundations | **plan approved by the owner 2026-11-13, not started. Next: Task 1** | `docs/plans/phase-0-foundations.md` |
-| 1. Thin slice | not planned | – |
+| 0. Foundations | **done 2026-11-14** (merged to `main`) | `docs/plans/phase-0-foundations.md` |
+| 1. Thin slice | next: task plan to be written | – |
 | 2. Sieges | not planned | – |
 | 3. Battle depth | not planned | – |
 | 4. City depth | not planned | – |
@@ -68,6 +68,11 @@ at 400 units is written down for the desktop.
 new game to win or loss in about an hour.
 
 **Work:**
+- First task: battle size (owner, 2026-11-14: 500 to 3000 units per battle, fallback about 1000). Add a battle size
+  setting (one multiplier on troop counts, in the game data), run `last_stand` at about 1000, 2000 and 3000 units,
+  and read the frame rate on the desktop with vsync off. If B drops under 60, try approach C (`MultiMesh`, measured
+  in phase 0) and lighter distant units; the measured ceiling and the chosen default go into `docs/decisions.md`.
+  The game logic step and the neighbour grid are measured at the same counts.
 - Campaign state: factions (person or computer), cities, armies, garrisons, gold, turn counter.
 - Turn loop: city actions, army movement along roads, the computer's turn, income.
 - City: keep, barracks, market, wall with gate; building takes turns and gold; recruit and promote here.
@@ -79,11 +84,14 @@ new game to win or loss in about an hour.
 - The Dead's turn: recruit, send an army every few turns.
 - Calculated result for battles the player is not in.
 - Save and load. Movement by code and a handful of sounds.
+- Command UI done properly (owner, 2026-11-14, after the phase 0 playtest): in command mode, select specific troops
+  with the mouse (click, shift-click, drag a box) and order the selection, Total War style, beside the four group
+  keys. A gamepad way to do the same is part of the work (no feature may need a mouse alone).
 
 **Exit test:** the owner starts a campaign, plays it to a win or a loss, saves and loads along the way, and says
 which part to deepen first. The order of phases 2 to 9 is then reviewed with him.
 
-**Depends on:** 0. **Size:** 4 to 6 sessions. **Tiers:** Opus for campaign state and the battle hand-over design,
+**Depends on:** 0. **Size:** 5 to 7 sessions. **Tiers:** Opus for campaign state and the battle hand-over design,
 Sonnet for screens, kit models and the computer's turn.
 
 **Owner decisions inside it:** names (game, factions); how the map and city screens should look, from mockups.
@@ -192,7 +200,9 @@ to fight yourself; hero stories as data (text, choices, lasting effects); a hero
 
 **Work:** the model fix list in `tasks/todo.md`; more detail and wear on models; real animation in the form phase
 0 chose; effects (arrows, spells, dust, blood, fire, smoke); lighting, fog and weather; the full sound set with
-layered battle noise; music by situation and by faction; volume controls.
+layered battle noise; music by situation and by faction; volume controls; a graphics settings menu (resolution,
+window mode, vsync and frame cap, shadow and effect quality, render scale, quality presets), placed here because the
+heavy art arrives here (owner asked 2026-11-14).
 
 **Exit test:** the owner says a battle and his city look and sound right.
 
@@ -209,8 +219,9 @@ text size; frame rate at 400 units and whatever tuning that needs; battery and h
 
 **Exit test:** the owner plays a full evening on the Deck without touching a keyboard.
 
-**Depends on:** any playable state. A first Deck test should happen right after phase 0 or 1, so that surprises
-arrive early; this phase is the finishing, not the first contact. **Size:** 1 to 2 sessions.
+**Depends on:** version one complete (phases 1 to 10). The owner decided on 2026-11-14 that the Deck is tested
+last, after everything else is done; no earlier Deck test. Until then every feature still gets a gamepad binding and
+text readable at 1280x800, so this phase finds tuning, not missing controls. **Size:** 1 to 2 sessions.
 
 ## Possible later, not scheduled
 
@@ -220,7 +231,7 @@ Local multiplayer, diplomacy, trade, flying units. See design section 18.
 
 | Risk | What is done about it |
 |---|---|
-| Frame rate on the integrated GPU or the Deck | Measured in phase 0 before anything is built on a drawing approach; re-measured when unit counts or model detail rise |
+| Frame rate on the integrated GPU or the Deck | Desktop measured in phase 0 before anything was built on a drawing approach, re-measured when unit counts or model detail rise; the Deck is measured in phase 11, last (owner, 2026-11-14) |
 | The whole thing is too big to finish | Every phase ends playable. Stopping after any phase leaves a game, not a half-built engine |
 | City, map and siege turn out not to be fun together | Phase 1 exists to find this out for the price of a few sessions |
 | Three more factions triple the content work | Factions are data on shared rules; phase 8 can stop after any faction |

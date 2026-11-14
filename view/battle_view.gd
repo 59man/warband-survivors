@@ -1,0 +1,422 @@
+class_name BattleView
+extends Node3D
+## The 3D battlefield around the units: ground, terrain, light, sky, fog, ranged-hit tracers and hold markers. Feeds the
+## sim's state and events to the unit renderer. Sim (x, y) maps to 3D (x, ground_height_at(x, y), y); the sim itself
+## stays flat, a hill only lifts what is drawn on it.
+
+# View tuning (not rules data). Colours are muted on purpose: grimdark, overcast, cold.
+const GROUND_COLOUR := Color("#4f5632")
+const OUTER_GROUND_COLOUR := Color("#2c3224")
+const OUTER_MARGIN := 200.0 # metres of darker ground beyond each arena edge
+const HILL_TOP_COLOUR := Color("#7d6c4a")
+const HILL_EDGE_COLOUR := Color("#3f3426") # darker at the foot, so the mound reads from above
+const HILL_HEIGHT := 2.0 # metres at the middle
+const FOREST_GROUND_COLOUR := Color("#252d1c")
+const TREE_FOLIAGE := Color("#1d3a22")
+const TREE_TRUNK := Color("#4a3622")
+const TREE_AREA := 8.0 # m2 of forest per tree
+const MARSH_COLOUR := Color("#1b2625")
+const MARSH_ROUGHNESS := 0.12
+const REED_COLOUR := Color("#7b7448")
+const REED_AREA := 5.0 # m2 of marsh per reed tuft
+const SUN_COLOUR := Color("#c9d4ea")
+const SUN_ENERGY := 0.9
+const SUN_ROTATION := Vector3(-52.0, 35.0, 0.0) # degrees
+const SKY_TOP := Color("#59616e")
+const SKY_HORIZON := Color("#8d949c")
+const AMBIENT_ENERGY := 0.9
+const FOG_COLOUR := Color("#7e8995")
+const FOG_DENSITY := 0.0015
+const TRACER_COLOUR := Color("#ffe9a8")
+const TRACER_WIDTH := 0.05 # metres
+const TRACER_HEIGHT := 1.0 # metres above the ground at both ends
+const TRACER_TIME := 0.15 # seconds
+const MARKER_LENGTH := 3.0 # metres, tip to tail
+const MARKER_WIDTH := 1.8
+const MARKER_LIFT := 0.06 # metres above the ground, above the grass and the forest floor
+const MARKER_LIGHTEN := 0.4
+
+
+class Tracer extends RefCounted:
+	var node: MeshInstance3D
+	var life := 0.0 # seconds left, 0 = hidden and free
+
+
+## What draws the units. Assign a stand-in before setup() to replace the default UnitRenderer.
+var renderer
+var ground: MeshInstance3D
+## One root node per sim terrain feature, in the order of sim.terrain, named "<kind>_<index>".
+var terrain_nodes: Array[Node3D] = []
+
+var _sim: BattleSim
+var _hills: Array[Dictionary] = [] # {pos: Vector2, r: float}, the hill features of the sim
+var _colours: Array[Color] = []
+var _last_sim_time := -1.0
+var _tracers: Array[Tracer] = []
+var _tracer_mesh: BoxMesh
+var _tracer_material: StandardMaterial3D
+var _markers := { } # "side/group" to MeshInstance3D
+var _marker_mesh: ArrayMesh
+var _tree_mesh: ArrayMesh
+var _reed_mesh: CylinderMesh
+
+
+func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
+	_sim = sim
+	_colours = side_colours
+	if renderer == null:
+		renderer = UnitRenderer.new()
+	if renderer.get_parent() == null:
+		add_child(renderer)
+	renderer.setup(side_colours)
+	renderer.set(&"ground_height", ground_height_at) # a stand-in renderer without the property ignores it
+	for f in sim.terrain:
+		if f.kind == "hill":
+			_hills.append({ pos = f.pos, r = f.r })
+	_build_ground()
+	for i in sim.terrain.size():
+		var f: Dictionary = sim.terrain[i]
+		var n := _build_feature(f)
+		n.name = "%s_%d" % [f.kind, i]
+		n.position = Vector3(f.pos.x, 0.0, f.pos.y)
+		add_child(n)
+		terrain_nodes.append(n)
+	_build_atmosphere()
+
+
+## Height in metres of the drawn ground at sim point `p`: the highest hill mound over it (see _dome_point), else 0.
+func ground_height_at(p: Vector2) -> float:
+	var y := 0.0
+	for h: Dictionary in _hills:
+		var k: float = p.distance_squared_to(h.pos) / (h.r * h.r)
+		if k < 1.0:
+			y = maxf(y, HILL_HEIGHT * (1.0 - k))
+	return y
+
+
+## Call every frame. blend (0 to 1) is how far the frame lies between the sim's previous and current step, dt the frame
+## time. The events of a sim step play on the first call after that step (a different sim.time) and never again.
+## When a frame runs several steps the sim only keeps the last step's events, so the others are never played; that is
+## acceptable in phase 0.
+func sync(blend: float, dt: float) -> void:
+	var new_step := _sim.time != _last_sim_time
+	_last_sim_time = _sim.time
+	renderer.sync(_sim.units, blend, dt, _sim.time) # first, so units of this step have their slots when events arrive
+	for t in _tracers:
+		if t.life > 0.0:
+			t.life -= dt
+			if t.life <= 0.0:
+				t.life = 0.0
+				t.node.visible = false
+	if new_step:
+		for e in _sim.events:
+			renderer.play(e)
+			if e.kind == "hit" and e.ranged:
+				_show_tracer(_sim.units[e.attacker].pos, _sim.units[e.target].pos)
+
+
+## One flat arrow per (side, group) on the ground at `point` pointing along `facing`, in the side's colour. Reused.
+func show_hold_marker(side: int, group: String, point: Vector2, facing: Vector2) -> void:
+	var key := "%d/%s" % [side, group]
+	var m: MeshInstance3D = _markers.get(key)
+	if m == null:
+		m = MeshInstance3D.new()
+		m.mesh = _get_marker_mesh()
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.albedo_color = (_colours[side] if side < _colours.size() else Color.GRAY).lightened(
+			MARKER_LIGHTEN
+		)
+		m.material_override = mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+		_markers[key] = m
+	m.position = Vector3(point.x, ground_height_at(point) + MARKER_LIFT, point.y)
+	m.basis = Basis(Vector3.UP, atan2(facing.x, facing.y)) # forward is +Z, as for units
+	m.visible = true
+
+
+func clear_hold_marker(side: int, group: String) -> void:
+	var m: MeshInstance3D = _markers.get("%d/%s" % [side, group])
+	if m != null:
+		m.visible = false
+
+
+## Test hook: the marker node of (side, group), or null when none was ever shown.
+func hold_marker(side: int, group: String) -> MeshInstance3D:
+	return _markers.get("%d/%s" % [side, group])
+
+
+## Test hook: tracers on screen now.
+func visible_tracers() -> int:
+	var n := 0
+	for t in _tracers:
+		if t.life > 0.0:
+			n += 1
+	return n
+
+
+## Test hook: tracers ever created (they are pooled).
+func tracer_pool_size() -> int:
+	return _tracers.size()
+
+
+func _show_tracer(from: Vector2, to: Vector2) -> void:
+	if from.distance_to(to) < 0.01:
+		return
+	var y0 := ground_height_at(from) + TRACER_HEIGHT
+	var d := Vector3(to.x - from.x, ground_height_at(to) + TRACER_HEIGHT - y0, to.y - from.y)
+	var t: Tracer
+	for c in _tracers:
+		if c.life <= 0.0:
+			t = c
+			break
+	if t == null:
+		t = Tracer.new()
+		t.node = MeshInstance3D.new()
+		if _tracer_mesh == null:
+			_tracer_mesh = BoxMesh.new()
+			_tracer_mesh.size = Vector3(TRACER_WIDTH, TRACER_WIDTH, 1.0)
+			_tracer_material = StandardMaterial3D.new()
+			_tracer_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			_tracer_material.albedo_color = TRACER_COLOUR
+			_tracer_mesh.material = _tracer_material
+		t.node.mesh = _tracer_mesh
+		t.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(t.node)
+		_tracers.append(t)
+	var mid := Vector3((from.x + to.x) * 0.5, y0 + d.y * 0.5, (from.y + to.y) * 0.5)
+	t.node.transform = Transform3D(Basis.looking_at(d.normalized()).scaled_local(
+			Vector3(1.0, 1.0, d.length())
+		), mid)
+	t.node.visible = true
+	t.life = TRACER_TIME
+
+# --- ground, light, sky, fog ---------------------------------------------------------------------------------------
+
+
+func _build_ground() -> void:
+	var a := _sim.arena
+	ground = MeshInstance3D.new()
+	ground.name = "Ground"
+	var plane := PlaneMesh.new()
+	plane.size = a.size
+	ground.mesh = plane
+	ground.material_override = _matte(GROUND_COLOUR)
+	ground.position = Vector3(a.get_center().x, 0.0, a.get_center().y)
+	add_child(ground)
+	var outer := MeshInstance3D.new() # darker ground beyond the edge, so the arena does not end in a void
+	outer.name = "OuterGround"
+	var big := PlaneMesh.new()
+	big.size = a.size + Vector2.ONE * 2.0 * OUTER_MARGIN
+	outer.mesh = big
+	outer.material_override = _matte(OUTER_GROUND_COLOUR)
+	outer.position = Vector3(a.get_center().x, -0.05, a.get_center().y)
+	add_child(outer)
+
+
+func _build_atmosphere() -> void:
+	var sun := DirectionalLight3D.new()
+	sun.name = "Sun"
+	sun.rotation_degrees = SUN_ROTATION
+	sun.light_color = SUN_COLOUR
+	sun.light_energy = SUN_ENERGY
+	sun.shadow_enabled = true
+	add_child(sun)
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = SKY_TOP
+	sky_mat.sky_horizon_color = SKY_HORIZON
+	sky_mat.ground_horizon_color = SKY_HORIZON
+	sky_mat.ground_bottom_color = SKY_HORIZON.darkened(0.3)
+	sky_mat.sun_angle_max = 0.0 # overcast: no sun disc
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = AMBIENT_ENERGY
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL # the fog mode Compatibility supports
+	env.fog_light_color = FOG_COLOUR
+	env.fog_density = FOG_DENSITY
+	var we := WorldEnvironment.new()
+	we.name = "WorldEnvironment"
+	we.environment = env
+	add_child(we)
+
+# --- terrain ---------------------------------------------------------------------------------------------------------
+
+
+func _build_feature(f: Dictionary) -> Node3D:
+	var root := Node3D.new()
+	var r: float = f.r
+	match f.kind:
+		"hill":
+			root.add_child(_mesh_node(_mound_mesh(r, HILL_HEIGHT), _vertex_coloured()))
+		"forest":
+			root.add_child(_mesh_node(_disc_mesh(r), _matte(FOREST_GROUND_COLOUR), 0.01))
+			root.add_child(_scatter(_get_tree_mesh(), f, TREE_AREA, 0.85, 0.8, 1.3, 0.0))
+		"marsh":
+			var mat := _matte(MARSH_COLOUR)
+			mat.roughness = MARSH_ROUGHNESS
+			root.add_child(_mesh_node(_disc_mesh(r), mat, 0.02))
+			root.add_child(_scatter(_get_reed_mesh(), f, REED_AREA, 0.9, 0.7, 1.3, 0.5))
+		_:
+			push_error("BattleView: no look for terrain kind '%s'" % f.kind)
+	return root
+
+
+## A MultiMeshInstance3D of `mesh` copies spread over the feature's circle: one per `area` m2, golden-angle spiral with
+## a little jitter, seeded from the feature's position so the same feature always looks the same. `tilt` leans copies.
+func _scatter(
+	mesh: Mesh,
+	f: Dictionary,
+	area: float,
+	spread: float,
+	scale_min: float,
+	scale_max: float,
+	tilt: float,
+) -> MultiMeshInstance3D:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector2i(roundi(f.pos.x * 100.0), roundi(f.pos.y * 100.0)))
+	var count := maxi(roundi(PI * f.r * f.r / area), 3)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = count
+	for i in count:
+		var rad: float = f.r * spread * sqrt((i + 0.5) / count)
+		var ang := i * 2.39996 + rng.randf_range(-0.3, 0.3)
+		var b := Basis(Vector3.UP, rng.randf() * TAU)
+		if tilt > 0.0:
+			b *= Basis(Vector3.RIGHT, rng.randf_range(-tilt, tilt)) * Basis(
+				Vector3.FORWARD,
+				rng.randf_range(-tilt, tilt),
+			)
+		b = b.scaled_local(Vector3.ONE * rng.randf_range(scale_min, scale_max))
+		mm.set_instance_transform(i, Transform3D(b, Vector3(cos(ang) * rad, 0.0, sin(ang) * rad)))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	return mi
+
+
+func _mesh_node(mesh: Mesh, mat: Material, lift := 0.0) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position.y = lift
+	return mi
+
+
+func _matte(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 1.0
+	return m
+
+
+func _vertex_coloured() -> StandardMaterial3D:
+	var m := _matte(Color.WHITE)
+	m.vertex_color_use_as_albedo = true
+	return m
+
+
+func _disc_mesh(r: float) -> CylinderMesh:
+	var m := CylinderMesh.new()
+	m.top_radius = r
+	m.bottom_radius = r
+	m.height = 0.02
+	m.radial_segments = 32
+	m.rings = 1
+	return m
+
+
+## A smooth low dome: height `h` at the middle, falling to 0 at radius `r` along a parabola.
+func _mound_mesh(r: float, h: float) -> ArrayMesh:
+	const SEGMENTS := 32
+	const RINGS := 6
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ring in RINGS:
+		var r0 := r * ring / float(RINGS)
+		var r1 := r * (ring + 1) / float(RINGS)
+		for s in SEGMENTS:
+			var a0 := TAU * s / SEGMENTS
+			var a1 := TAU * (s + 1) / SEGMENTS
+			var p00 := _dome_point(r0, a0, r, h)
+			var p01 := _dome_point(r0, a1, r, h)
+			var p10 := _dome_point(r1, a0, r, h)
+			var p11 := _dome_point(r1, a1, r, h)
+			for p: Vector3 in [p00, p10, p11, p00, p11, p01]:
+				st.set_color(HILL_EDGE_COLOUR.lerp(HILL_TOP_COLOUR, p.y / h))
+				st.add_vertex(p)
+	st.generate_normals()
+	return st.commit()
+
+
+func _dome_point(rho: float, ang: float, r: float, h: float) -> Vector3:
+	return Vector3(cos(ang) * rho, h * (1.0 - (rho / r) * (rho / r)), sin(ang) * rho)
+
+
+## One tree: a dark cone on a brown trunk, two surfaces so each has its colour.
+func _get_tree_mesh() -> ArrayMesh:
+	if _tree_mesh == null:
+		var trunk := CylinderMesh.new()
+		trunk.top_radius = 0.15
+		trunk.bottom_radius = 0.22
+		trunk.height = 1.0
+		trunk.radial_segments = 6
+		trunk.rings = 1
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.0
+		cone.bottom_radius = 1.1
+		cone.height = 3.6
+		cone.radial_segments = 8
+		cone.rings = 1
+		_tree_mesh = ArrayMesh.new()
+		for part: Array in [[trunk, 0.5, TREE_TRUNK], [cone, 2.2, TREE_FOLIAGE]]: # mesh, height of its middle, colour
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			st.append_from(part[0], 0, Transform3D(Basis.IDENTITY, Vector3(0.0, part[1], 0.0)))
+			st.set_material(_matte(part[2]))
+			st.commit(_tree_mesh)
+	return _tree_mesh
+
+
+func _get_reed_mesh() -> CylinderMesh:
+	if _reed_mesh == null:
+		_reed_mesh = CylinderMesh.new()
+		_reed_mesh.top_radius = 0.0
+		_reed_mesh.bottom_radius = 0.1
+		_reed_mesh.height = 1.6
+		_reed_mesh.radial_segments = 4
+		_reed_mesh.rings = 1
+		_reed_mesh.material = _matte(REED_COLOUR)
+	return _reed_mesh
+
+
+func _get_marker_mesh() -> ArrayMesh:
+	if _marker_mesh == null:
+		# An arrow lying on the ground, tip at +Z, centred on the point it marks.
+		var l := MARKER_LENGTH
+		var w := MARKER_WIDTH
+		var shaft := w * 0.3
+		var head_at := l * 0.1 # z where the head starts
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for p: Vector3 in [
+			Vector3(-w / 2, 0, head_at),
+			Vector3(w / 2, 0, head_at),
+			Vector3(0, 0, l / 2), # head
+			Vector3(-shaft / 2, 0, -l / 2),
+			Vector3(shaft / 2, 0, -l / 2),
+			Vector3(shaft / 2, 0, head_at), # shaft
+			Vector3(-shaft / 2, 0, -l / 2),
+			Vector3(shaft / 2, 0, head_at),
+			Vector3(-shaft / 2, 0, head_at),
+		]:
+			st.add_vertex(p)
+		_marker_mesh = st.commit()
+	return _marker_mesh

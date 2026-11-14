@@ -1,5 +1,37 @@
 {
   "enabledPlugins": {
     "gdscript-lsp@claude-godot-tools": true
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/tools/godot-lsp.sh\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "mcp__freesound__search_sounds",
+      "mcp__elevenlabs__check_subscription",
+      "mcp__elevenlabs__list_models",
+      "mcp__elevenlabs__search_voices",
+      "mcp__elevenlabs__get_voice",
+      "mcp__elevenlabs__search_voice_library"
+    ],
+    "deny": [
+      "mcp__elevenlabs__make_outbound_call",
+      "mcp__elevenlabs__list_phone_numbers",
+      "mcp__elevenlabs__create_agent",
+      "mcp__elevenlabs__add_knowledge_base_to_agent",
+      "mcp__elevenlabs__simulate_conversation",
+      "mcp__elevenlabs__voice_clone",
+      "mcp__elevenlabs__create_voice_from_preview"
+    ]
   }
 }

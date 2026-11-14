@@ -1,6 +1,9 @@
 """Builds every unit model of Warband Survivors from primitives, exports one .glb each and renders previews.
 
-Run:  blender -b -P tools/blender/units.py -- [--only key1,key2] [--samples N] [--no-render]
+Run:  blender -b -P tools/blender/units.py -- [--only key1,key2] [--samples N] [--no-render] [--single-surface]
+
+--single-surface writes only <key>_ss.glb (one material, colours baked to a vertex colour, alpha 1 on the "team" faces,
+0 elsewhere) beside the normal files and skips the normal export and the previews.
 
 Conventions: metres, Z up, the model faces -Y (-Y in Blender is +Z in Godot), origin on the ground between the feet.
 One joined mesh per model, named after the display name. The material called "team" is recoloured per side in game
@@ -761,6 +764,31 @@ def export_glb(ob, side):
     return path
 
 
+def export_single_surface(ob):
+    """Exports <key>_ss.glb: one surface, material colours baked to vertex colour, alpha 1 where the face was team/team_red."""
+    me = ob.data.copy()
+    cols = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
+    for p in me.polygons:
+        m = ob.data.materials[p.material_index]
+        c = tuple(m.diffuse_color[:3]) + (1.0 if m.name in ("team", "team_red") else 0.0,)
+        for li in p.loop_indices:
+            cols.data[li].color = c
+    me.materials.clear()
+    flat = bpy.data.materials.new("surface")
+    me.materials.append(flat)
+    for q in me.polygons:
+        q.material_index = 0
+    ss = bpy.data.objects.new(ob.get("key") + "_ss", me)
+    bpy.context.scene.collection.objects.link(ss)
+    bpy.ops.object.select_all(action="DESELECT")
+    ss.select_set(True)
+    bpy.context.view_layer.objects.active = ss
+    path = os.path.join(OUT_DIR, ss.name + ".glb")
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=True,
+                              export_vertex_color="ACTIVE", export_active_vertex_color_when_no_material=True)
+    return path
+
+
 def setup_scene(samples, res):
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
@@ -864,6 +892,7 @@ def main():
     ap.add_argument("--only", default="")
     ap.add_argument("--samples", type=int, default=32)
     ap.add_argument("--no-render", action="store_true")
+    ap.add_argument("--single-surface", action="store_true")
     ap.add_argument("--extra-views", action="store_true", help="also render _side and _top pictures per model")
     args = ap.parse_args(argv)
     keys = [k for k in UNITS if not args.only or k in args.only.split(",")]
@@ -875,10 +904,13 @@ def main():
         ob = build(k)
         ob["key"] = k
         objs[k] = ob
+        if args.single_surface:
+            export_single_surface(ob)
+            continue
         export_glb(ob, UNITS[k][1])
         tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
         print("MODEL %-9s tris=%4d materials=%d height=%.2f m" % (k, tris, len(ob.data.materials), ob.dimensions.z))
-    if not args.no_render:
+    if not args.no_render and not args.single_surface:
         previews(objs, args)
 
 

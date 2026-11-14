@@ -1,0 +1,83 @@
+extends SceneTree
+## Dev picture of BattleView, not a test. Run on a virtual display (never on the desktop):
+## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/battle_10s.png [--seed=1] [--preset=skirmish] [--seconds=10] [--hold] [--hill] [--yaw=0] [--distance=45]
+## Builds the preset, steps the sim, and looks at side 0's units from the battle camera. --hold adds a hold marker per group, --hill puts a hill under side 0's start.
+
+
+func _initialize() -> void:
+	var out := "build/shots/battle_10s.png"
+	var seed_n := 1
+	var preset := "skirmish"
+	var seconds := 10.0
+	var hold := false
+	var hill := false
+	var yaw := 0.0
+	var distance := 45.0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--out="):
+			out = a.get_slice("=", 1)
+		elif a.begins_with("--seed="):
+			seed_n = int(a.get_slice("=", 1))
+		elif a.begins_with("--preset="):
+			preset = a.get_slice("=", 1)
+		elif a.begins_with("--seconds="):
+			seconds = float(a.get_slice("=", 1))
+		elif a.begins_with("--yaw="):
+			yaw = float(a.get_slice("=", 1))
+		elif a.begins_with("--distance="):
+			distance = float(a.get_slice("=", 1))
+		elif a == "--hold":
+			hold = true
+		elif a == "--hill":
+			hill = true
+	var st := Presets.make(preset, seed_n)
+	if hill:
+		st.terrain = [{ kind = "hill", pos = Presets.HUMANS_AT, r = 14.0 }]
+	var sim := BattleSim.new(st)
+	while sim.time < seconds:
+		sim.step()
+	var view := BattleView.new()
+	root.add_child(view)
+	view.setup(sim, [Color("#27365a"), Color("#62191a")] as Array[Color])
+	var rig := CameraRig.new()
+	root.add_child(rig)
+	rig.bounds = sim.arena
+	var sum := Vector2.ZERO
+	var n := 0
+	for u in sim.units:
+		if u.side == 0 and not u.dead:
+			sum += u.pos
+			n += 1
+	rig.focus = sum / maxf(n, 1)
+	rig.yaw = yaw
+	rig.distance = distance
+	if hold:
+		var centre: Vector2 = rig.focus
+		view.show_hold_marker(0, "inf", centre + Vector2(6, -4), Vector2.RIGHT)
+		view.show_hold_marker(0, "rng", centre + Vector2(-2, 3), Vector2.RIGHT)
+		view.show_hold_marker(0, "cav", centre + Vector2(3, 8), Vector2.RIGHT)
+	for i in 4:
+		view.sync(1.0, 1.0 / 60.0)
+		await process_frame
+	await RenderingServer.frame_post_draw
+	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
+	var err := root.get_texture().get_image().save_png(out)
+	var kinds := { }
+	for f in sim.terrain:
+		kinds[f.kind] = int(kinds.get(f.kind, 0)) + 1
+	print(
+		"SHOT ",
+		out,
+		" err=",
+		err,
+		" focus=",
+		rig.focus,
+		" terrain=",
+		kinds,
+		" units=",
+		view.renderer.visible_count(),
+	)
+	view.free()
+	rig.free()
+	await process_frame
+	quit()

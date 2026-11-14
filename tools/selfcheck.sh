@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Parse-check every .gd (except .godot/), then run the tests and three scripted battles. Stops at the first failure.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+while IFS= read -r f; do
+	out=$(godot --headless --path . --check-only -s "$f" 2>&1) || { echo "$out"; echo "PARSE FAIL: $f"; exit 1; }
+	if grep -qE "SCRIPT ERROR|Parse Error" <<<"$out"; then echo "$out"; echo "PARSE FAIL: $f"; exit 1; fi
+done < <(find . -name '*.gd' -not -path './.godot/*' | sort)
+godot --headless --path . -s tests/run.gd
+for p in skirmish last_stand mirror; do
+	out=$(godot --headless --path . -s tests/scripted_battle.gd -- --preset=$p --seed=1 2>&1) || { echo "$out"; echo "BATTLE FAIL: $p"; exit 1; }
+	if grep -q "SCRIPT ERROR" <<<"$out"; then echo "$out"; echo "BATTLE FAIL: SCRIPT ERROR in $p"; exit 1; fi
+	line=$(grep "^BATTLE preset=$p " <<<"$out") && echo "$line" || { echo "$out"; echo "BATTLE FAIL: no line for $p"; exit 1; }
+	[ "$p" = last_stand ] && last_stand_line=$line
+done
+# last_stand must really reach the intended scale (the owner reads the frame rate at its peak)
+peak=$(grep -o 'peak_units=[0-9]*' <<<"$last_stand_line" | cut -d= -f2)
+[ "${peak:-0}" -ge 300 ] || { echo "BATTLE FAIL: last_stand peak_units=$peak < 300"; exit 1; }

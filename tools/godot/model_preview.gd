@@ -3,16 +3,29 @@ extends Node3D
 # surface overridden (front row: player units dark red, enemies deep blue). Prints facts per model.
 # Run off-screen: xvfb-run -a -s "-screen 0 1280x800x24" godot --path . res://tools/godot/model_preview.tscn -- --out=/tmp/x.png
 
-const KEYS := ["recruit", "spearman", "hunter", "archer", "hero", "squire", "rider", "swarm", "charger", "shooter"]
+const KEYS := [
+	"recruit",
+	"spearman",
+	"hunter",
+	"archer",
+	"hero",
+	"squire",
+	"rider",
+	"swarm",
+	"charger",
+	"shooter",
+]
 const ENEMIES := ["swarm", "charger", "shooter"]
 const SPACING := 2.8
 
+
 func _args() -> Dictionary:
-	var d := {}
+	var d := { }
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--") and "=" in a:
 			d[a.get_slice("=", 0).substr(2)] = a.get_slice("=", 1)
 	return d
+
 
 func _meshes(n: Node, out: Array) -> void:
 	if n is MeshInstance3D:
@@ -20,11 +33,13 @@ func _meshes(n: Node, out: Array) -> void:
 	for c in n.get_children():
 		_meshes(c, out)
 
+
 func _flat_mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
 	m.roughness = 0.9
 	return m
+
 
 # Returns [surface count, team surfaces found, AABB of the instance]
 func _facts(root: Node3D) -> Array:
@@ -45,6 +60,7 @@ func _facts(root: Node3D) -> Array:
 				team += 1
 	return [ms.size(), surfaces, team, box.size]
 
+
 func _recolour(root: Node3D, c: Color) -> int:
 	var ms: Array = []
 	_meshes(root, ms)
@@ -57,6 +73,7 @@ func _recolour(root: Node3D, c: Color) -> int:
 				m.set_surface_override_material(s, mat)
 				done += 1
 	return done
+
 
 func _ready() -> void:
 	var ground := MeshInstance3D.new()
@@ -98,10 +115,15 @@ func _ready() -> void:
 		var b: Node3D = scene.instantiate()
 		b.position = Vector3(x, 0, 3.0)
 		add_child(b)
-		var recoloured := _recolour(b, Color(0.20, 0.30, 0.55) if key in ENEMIES else Color(0.45, 0.05, 0.05))
+		var recoloured := _recolour(
+			b,
+			Color(0.20, 0.30, 0.55) if key in ENEMIES else Color(0.45, 0.05, 0.05),
+		)
 		var sz: Vector3 = f[3]
-		print("MODEL %-9s meshinstances=%d surfaces=%d team_found=%s team_surfaces=%d recoloured=%d aabb=(%.2f, %.2f, %.2f)" % [
-			key, f[0], f[1], str(f[2] > 0), f[2], recoloured, sz.x, sz.y, sz.z])
+		print(
+			"MODEL %-9s meshinstances=%d surfaces=%d team_found=%s team_surfaces=%d recoloured=%d aabb=(%.2f, %.2f, %.2f)"
+			% [key, f[0], f[1], str(f[2] > 0), f[2], recoloured, sz.x, sz.y, sz.z]
+		)
 		i += 1
 
 	var cam := Camera3D.new()

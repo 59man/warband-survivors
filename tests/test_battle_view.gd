@@ -1,0 +1,166 @@
+extends RefCounted
+## BattleView: terrain nodes, ground, events played once per sim step, tracers, hold markers. Needs the tree.
+
+const STEP := 1.0 / 30.0
+
+
+## Stands in for UnitRenderer and counts what reaches it.
+class StubRenderer extends Node3D:
+	var syncs := 0
+	var plays := 0
+
+
+	func setup(_colours: Array[Color]) -> void:
+		pass
+
+
+	func sync(_units: Array[SimUnit], _blend: float, _dt: float, _sim_time: float) -> void:
+		syncs += 1
+
+
+	func play(_event: Dictionary) -> void:
+		plays += 1
+
+
+var tree: SceneTree
+var sim: BattleSim
+var view: BattleView
+var stub: StubRenderer
+
+
+func needs_tree() -> bool:
+	return true
+
+
+func setup() -> void:
+	sim = BattleSim.new(Presets.make("skirmish", 1))
+	view = BattleView.new()
+	stub = StubRenderer.new()
+	view.renderer = stub
+	tree.root.add_child(view)
+	view.setup(sim, [Color.BLUE, Color.RED] as Array[Color])
+
+
+func teardown() -> void:
+	view.free()
+
+
+func events(list: Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	out.assign(list)
+	return out
+
+
+func test_one_terrain_node_per_feature_at_its_position():
+	T.eq(view.terrain_nodes.size(), sim.terrain.size(), "one node per feature")
+	T.ok(sim.terrain.size() > 0, "the preset has terrain")
+	var kinds := { }
+	for i in sim.terrain.size():
+		var f: Dictionary = sim.terrain[i]
+		var n: Node3D = view.terrain_nodes[i]
+		T.near(n.position.x, f.pos.x, 0.001, "x of feature %d" % i)
+		T.near(n.position.z, f.pos.y, 0.001, "z of feature %d" % i)
+		T.ok(n.get_child_count() > 0, "feature %d draws something" % i)
+		kinds[f.kind] = true
+	T.eq(kinds.size(), 3, "all three kinds present")
+
+
+func test_ground_covers_the_arena():
+	var ground: MeshInstance3D = view.ground
+	T.ok(ground != null, "has ground")
+	var size: Vector2 = (ground.mesh as PlaneMesh).size
+	T.ok(size.x >= sim.arena.size.x and size.y >= sim.arena.size.y, "ground at least arena sized")
+	T.near(ground.position.x, sim.arena.get_center().x, 0.001, "centred x")
+	T.near(ground.position.z, sim.arena.get_center().y, 0.001, "centred z")
+
+
+func test_sync_forwards_every_call_and_plays_events_once_per_step():
+	sim.time = 1.0
+	sim.events = events(
+		[
+			{ kind = "hit", attacker = 0, target = 1, ranged = false, charged = false },
+			{ kind = "death", id = 1 },
+		]
+	)
+	view.sync(0.3, 0.016)
+	view.sync(0.9, 0.016)
+	T.eq(stub.syncs, 2, "renderer synced every call")
+	T.eq(stub.plays, 2, "each event played once for two syncs in one step")
+	sim.time += STEP # the next step, one new event
+	sim.events = events([{ kind = "death", id = 2 }])
+	view.sync(0.0, 0.016)
+	view.sync(0.5, 0.016)
+	T.eq(stub.plays, 3, "the new step's event played once")
+	view.sync(1.0, 0.016)
+	T.eq(stub.plays, 3, "nothing replayed")
+
+
+func test_ranged_hit_shows_a_tracer_that_goes_away():
+	sim.time = 1.0
+	sim.events = events(
+		[{ kind = "hit", attacker = 0, target = 1, ranged = false, charged = false }]
+	)
+	view.sync(1.0, 0.016)
+	T.eq(view.visible_tracers(), 0, "melee hit has no tracer")
+	sim.time = 2.0
+	sim.events = events(
+		[{ kind = "hit", attacker = 0, target = 1, ranged = true, charged = false }]
+	)
+	view.sync(1.0, 0.016)
+	T.eq(view.visible_tracers(), 1, "ranged hit has a tracer")
+	T.eq(view.tracer_pool_size(), 1, "one tracer made")
+	view.sync(1.0, 0.5)
+	T.eq(view.visible_tracers(), 0, "tracer hidden after its time")
+	sim.time = 3.0
+	view.sync(1.0, 0.016) # same events list again, but a new step: the pooled tracer is reused
+	T.eq(view.visible_tracers(), 1, "tracer shown again")
+	T.eq(view.tracer_pool_size(), 1, "the pooled tracer was reused")
+
+
+func test_hold_marker_placed_oriented_reused_and_cleared():
+	T.ok(view.hold_marker(0, "inf") == null, "no marker yet")
+	view.show_hold_marker(0, "inf", Vector2(30, 40), Vector2.RIGHT)
+	var m := view.hold_marker(0, "inf")
+	T.ok(m != null and m.visible, "marker shown")
+	T.near(m.position.x, 30.0, 0.001, "x")
+	T.near(m.position.z, 40.0, 0.001, "z")
+	T.near(m.basis.z.normalized().x, 1.0, 0.01, "points along facing")
+	view.show_hold_marker(0, "inf", Vector2(10, 10), Vector2.DOWN)
+	T.ok(view.hold_marker(0, "inf") == m, "same node reused")
+	T.near(m.position.x, 10.0, 0.001, "moved")
+	T.near(m.basis.z.normalized().z, 1.0, 0.01, "turned")
+	view.show_hold_marker(1, "inf", Vector2(50, 50), Vector2.LEFT)
+	T.ok(view.hold_marker(1, "inf") != m, "one marker per side and group")
+	view.clear_hold_marker(0, "inf")
+	T.ok(not m.visible, "cleared marker hidden")
+	view.clear_hold_marker(0, "rng") # no marker there: nothing happens
+	view.show_hold_marker(0, "inf", Vector2(1, 1), Vector2.UP)
+	T.ok(m.visible, "shown again")
+
+
+func test_real_renderer_is_created_when_none_injected():
+	var v := BattleView.new()
+	tree.root.add_child(v)
+	v.setup(sim, [Color.BLUE, Color.RED] as Array[Color])
+	T.ok(v.renderer is UnitRenderer, "default renderer")
+	v.sync(0.5, 0.016)
+	T.ok(v.renderer.visible_count() > 0, "units drawn")
+	v.free()
+
+
+func test_ground_height_follows_the_hill_mound():
+	var st := Presets.make("skirmish", 1)
+	st.terrain = [{ kind = "hill", pos = Vector2(50, 50), r = 10.0 }] # only this hill, so nothing overlaps it
+	var v := BattleView.new()
+	v.renderer = StubRenderer.new()
+	tree.root.add_child(v)
+	v.setup(BattleSim.new(st), [Color.BLUE, Color.RED] as Array[Color])
+	T.near(v.ground_height_at(Vector2(50, 50)), BattleView.HILL_HEIGHT, 0.001, "top of the mound")
+	T.near(
+		v.ground_height_at(Vector2(55, 50)),
+		BattleView.HILL_HEIGHT * 0.75,
+		0.001,
+		"half way out",
+	)
+	T.near(v.ground_height_at(Vector2(60.5, 50)), 0.0, 0.001, "outside the hill")
+	v.free()

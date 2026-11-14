@@ -281,7 +281,7 @@ is data (stats, abilities) plus a model.
 
 ### 10.5 Battlefield systems in detail
 
-These rules are built and were asked for by the owner after playing. Numbers are today's values from `data.gd`
+These rules are built and were asked for by the owner after playing. Numbers are today's values from `data/game_data.gd`
 and will be tuned by playing; the mechanics are the design. They apply to every faction alike.
 
 **Unit stats.** Every unit of every faction, hero included, is described by the same set:
@@ -313,7 +313,7 @@ bonus, then reduced by the target's armour.
 - Cavalry of every faction goes for ranged units first. Protecting your shooters is a job for your line.
 
 **Charge bonus.**
-- A melee unit that has run 120 px without stopping multiplies its next hit by its charge stat, then the run
+- A melee unit that has run 6 m without stopping multiplies its next hit by its charge stat, then the run
   counter starts again.
 - Today's values: light cavalry x2.2, heavy cavalry x2.6, infantry x1.3 to x1.4, the enemy charger x2.0.
 - Braced: infantry that is standing still takes no charge bonus.
@@ -352,6 +352,8 @@ there is fought over the crossing. Units find their way to a crossing on their o
 - **Charge:** every unit attacks the nearest enemy freely.
 - **Halt:** the group holds where it stands.
 - An order menu on screen shows each group's size and current order and the keys, and switches to gamepad labels.
+- **(owner, 2026-11-14)** In command mode the player also picks specific troops with the mouse (click, shift-click,
+  drag a box) and gives the order to that selection, as in Total War. Gamepad equivalent required. Planned for phase 1.
 
 **Formation.** Infantry in front in ranks of 12, ranged behind, cavalry on both flanks. A group holding alone
 forms its own block.
@@ -493,14 +495,16 @@ and sounds are not made for mechanics that later change.
   or building is a zone nobody can enter. Units find their way around blocked zones on a grid. Fighting on
   ladders or stairs, when it comes, is handled as moving between zones.
 - **Performance bar:** 60 frames per second on the desktop and at least 30 on the Steam Deck with 400 units in a
-  battle. Phase 0 starts by measuring this with plain models, before any rules are ported, because the answer
+  battle. **Raised by the owner on 2026-11-14:** battles of 500 to 3000 units on the desktop at 60 fps; if 3000
+  cannot hold 60, about 1000 is the fallback. A battle size setting (one multiplier on every army's troop count)
+  lets the Deck use a lower default, set in phase 11. Phase 0 starts by measuring this with plain models, before any rules are ported, because the answer
   decides how units are drawn (ordinary models, instanced drawing, or simpler stand-ins at a distance). If the
   Deck cannot reach the bar, the choice between fewer units and simpler looks goes back to the owner.
 - Units, buildings, research, factions and map settings are data, not code branches.
 - Each layer (battle, city, map, campaign) has a scripted self-check that plays it without a person, as the
   battle prototype has today.
-- Performance is measured, not assumed: frame rate on the integrated GPU and the Deck is checked whenever unit
-  counts or model detail go up.
+- Performance is measured, not assumed: frame rate on the integrated GPU is checked whenever unit counts or model
+  detail go up. The Deck is tested last, in phase 11, once version one is complete (owner, 2026-11-14).
 - One save format with a version number. While the game is being built, a save from an older phase may stop
   working; the game then says so and offers a new campaign instead of crashing. Keeping old saves alive across
   versions starts once the campaign rules settle (after phase 6).
@@ -546,10 +550,15 @@ Detailed steps for each phase are in the implementation plan, written after this
 
 ## 16. What exists today
 
-- A 2D top-down battle prototype (`main.gd`, `unit.gd`, `data.gd`): ten waves, camp shop, group orders, terrain,
-  counters, charge bonus, a bot that plays it and reports frame times.
-- A scripted Blender pipeline that builds unit models and a Godot test scene that shows them in 3D.
-- Not tested by anyone: a real gamepad, the Steam Deck, frame rate with real rendering.
+- Phase 0 (done 2026-11-14): a 3D battle with the camera above the field, in `sim/` (rules on a flat 2D plane,
+  deterministic), `view/` (unit models drawn as single-surface meshes with a side-colour shader, ground, hill /
+  forest / marsh, effects), `ui/` (HUD, order menu, help) and `game/` (quick battle menu with three presets,
+  input, camera). Group orders, terrain, class counters and the charge bonus carry over from the 2D prototype,
+  which is deleted. A computer side plays any faction; scripted battles and about 100 tests run headless.
+- A scripted Blender pipeline that builds the ten unit models.
+- Measured: 400 units drawn at 330-450 fps on the desktop integrated GPU; the real game holds 60 fps (vsync cap)
+  at the peak of `last_stand` (`docs/decisions.md`).
+- Not tested by anyone: a real gamepad, the Steam Deck, frame rate with vsync off.
 
 ## 17. Open points
 

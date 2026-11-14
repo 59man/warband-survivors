@@ -1,0 +1,319 @@
+extends RefCounted
+## The playable battle: stepping, input to orders, modes, pause, hold markers, HUD, result. Needs the tree.
+## press() and click() push events into the root viewport, the path a real key or click takes.
+
+var tree: SceneTree
+var vp: SubViewport # exact-size viewport with a working pointer: the headless root window has neither
+
+
+func needs_tree() -> bool:
+	return true
+
+
+func setup() -> void:
+	vp = SubViewport.new()
+	vp.size = Vector2i(1280, 800)
+	tree.root.add_child(vp)
+
+
+func teardown() -> void:
+	vp.free()
+
+
+func start(preset: String, all_ai := false) -> Battle:
+	var setup := Presets.make(preset, 1)
+	if all_ai:
+		for d in setup.sides:
+			d.controller = "ai"
+	var b: Battle = load("res://game/battle.tscn").instantiate()
+	vp.add_child(b)
+	b.start(setup)
+	return b
+
+
+func advance_seconds(b: Battle, seconds: float) -> void:
+	for i in ceili(seconds / BattleSim.STEP):
+		b._process(BattleSim.STEP)
+
+
+func send(e: InputEvent) -> void:
+	vp.push_input(e, true) # local coordinates: the position is already in viewport space
+
+
+func press(key: Key) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.physical_keycode = key
+		e.keycode = key
+		e.pressed = down
+		send(e)
+
+
+func pad(button: JoyButton) -> void:
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index = button
+		e.pressed = down
+		send(e)
+
+
+func click(pos: Vector2) -> void: # a button event only: the order must use the click's own position
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.position = pos
+		e.pressed = down
+		send(e)
+
+# ---------- brief tests ----------
+
+
+func test_runs_to_a_result():
+	var b := start("skirmish", true)
+	var got := [null] # second argument: every side computer-played
+	b.finished.connect(
+		func(r):
+			got[0] = r,
+	)
+	advance_seconds(b, 400.0)
+	T.ok(got[0] != null, "finished was emitted")
+
+
+func test_hitch_does_not_explode(): # one frame reporting 3 seconds
+	var b := start("skirmish")
+	var t := b.sim.time
+	b._process(3.0)
+	T.near(b.sim.time - t, 5 * BattleSim.STEP, 0.0001, "exactly 5 steps")
+	t = b.sim.time
+	b._process(0.0)
+	T.eq(b.sim.time, t, "the backlog is dropped, no catching up")
+
+
+func test_key_selects_and_orders():
+	var b := start("skirmish")
+	press(KEY_3)
+	press(KEY_F3)
+	T.eq(b.sim.sides[0].orders["cav"], BattleSim.Order.CHARGE, "cavalry charges")
+	T.eq(b.sim.sides[0].orders["inf"], BattleSim.Order.FOLLOW, "infantry untouched")
+
+
+func test_click_holds_at_ground_point():
+	var b := start("skirmish")
+	press(KEY_1)
+	click(Vector2(900, 250))
+	T.eq(b.sim.sides[0].orders["inf"], BattleSim.Order.HOLD, "holding")
+	T.ok(b.sim.sides[0].anchors["inf"].distance_to(b.camera.ground_point(Vector2(900, 250))) < 0.5, "at the click")
+
+
+func test_no_hero_starts_in_command_mode():
+	T.eq(start("mirror").mode, "command", "no hero to steer")
+
+
+func test_pause_stops_the_sim():
+	var b := start("skirmish")
+	press(KEY_ESCAPE)
+	var t := b.sim.time
+	b._process(0.5)
+	T.eq(b.sim.time, t, "paused")
+
+# ---------- more ----------
+
+
+func test_hero_side_starts_in_captain_mode():
+	T.eq(start("skirmish").mode, "captain", "hero to steer")
+
+
+func test_tab_switches_modes_and_hero_death_forces_command():
+	var b := start("skirmish")
+	press(KEY_TAB)
+	T.eq(b.mode, "command", "tab to command")
+	press(KEY_TAB)
+	T.eq(b.mode, "captain", "tab back to captain")
+	b.sim.sides[0].hero.dead = true
+	b._process(0.01)
+	T.eq(b.mode, "command", "hero died")
+	press(KEY_TAB)
+	T.eq(b.mode, "command", "no captain without a hero")
+
+
+func test_watched_battle_ignores_orders():
+	var b := start("mirror")
+	press(KEY_F3)
+	click(Vector2(600, 300))
+	for s in b.sim.sides:
+		for g in GameData.GROUPS:
+			T.eq(s.orders[g], BattleSim.Order.FOLLOW, "no order given")
+	T.ok(b.hud.status_text().contains("Watching"), "HUD says watching")
+
+
+func test_halt_follow_and_default_selection_is_all():
+	var b := start("skirmish")
+	press(KEY_F4)
+	for g in GameData.GROUPS:
+		T.eq(b.sim.sides[0].orders[g], BattleSim.Order.HOLD, "halted " + g)
+	press(KEY_F2)
+	for g in GameData.GROUPS:
+		T.eq(b.sim.sides[0].orders[g], BattleSim.Order.FOLLOW, "following " + g)
+
+
+func test_hold_markers_follow_the_orders():
+	var b := start("skirmish")
+	press(KEY_1)
+	click(Vector2(900, 250))
+	b._process(0.01)
+	var m := b.view.hold_marker(0, "inf")
+	T.ok(m != null and m.visible, "marker shown for the held group")
+	var other := b.view.hold_marker(0, "cav")
+	T.ok(other == null or not other.visible, "no marker for a group that follows")
+	press(KEY_F2)
+	b._process(0.01)
+	T.ok(not b.view.hold_marker(0, "inf").visible, "marker cleared when it follows again")
+
+
+func test_pause_toggles_and_shows_help():
+	var b := start("skirmish")
+	press(KEY_ESCAPE)
+	T.ok(b.paused and b.hud.help_visible(), "paused with help")
+	press(KEY_ESCAPE)
+	T.ok(not b.paused and not b.hud.help_visible(), "resumed")
+
+
+func test_orders_while_paused_are_ignored():
+	var b := start("skirmish")
+	press(KEY_ESCAPE)
+	press(KEY_3)
+	press(KEY_F3)
+	T.eq(b.sim.sides[0].orders["cav"], BattleSim.Order.FOLLOW, "paused")
+
+
+func test_gamepad_hold_at_crosshair_and_labels():
+	var b := start("skirmish")
+	pad(JOY_BUTTON_DPAD_LEFT)
+	pad(JOY_BUTTON_RIGHT_SHOULDER)
+	T.eq(b.sim.sides[0].orders["inf"], BattleSim.Order.HOLD, "R1 holds")
+	T.ok(b.sim.sides[0].anchors["inf"].distance_to(b.camera.centre_point()) < 0.5, "at the screen centre")
+	T.ok(b.hud.menu_text().contains("R1"), "menu shows pad labels after pad input")
+	press(KEY_F2)
+	T.ok(b.hud.menu_text().contains("F1"), "and keyboard labels after keys")
+
+
+func test_ability_key():
+	var b := start("skirmish")
+	press(KEY_SPACE)
+	T.ok(b.sim.sides[0].ability_wait > 0.0, "war cry used")
+
+
+func test_hud_status_and_menu_text():
+	var b := start("skirmish")
+	b._process(0.1)
+	var s: String = b.hud.status_text()
+	for want in ["Captain", "FPS", "Humans", "Dead"]:
+		T.ok(s.contains(want), "status has " + want)
+	var m: String = b.hud.menu_text()
+	for want in ["Infantry", "Ranged", "Cavalry", "Follow", "Charge", "Halt"]:
+		T.ok(m.contains(want), "menu has " + want)
+
+
+func test_help_text_has_terrain_and_metres():
+	var h: String = BattleHud.help_text()
+	for k in GameData.TERRAIN:
+		T.ok(h.contains(GameData.TERRAIN[k].desc), "terrain rule " + k)
+	T.ok(h.contains(" m") and not h.contains(" px"), "metres, not pixels")
+
+
+func test_result_panel_after_finish():
+	var b := start("skirmish", true)
+	advance_seconds(b, 400.0)
+	T.ok(b.hud.result_visible(), "result panel shown")
+	var t := b.sim.time
+	b._process(1.0)
+	T.eq(b.sim.time, t, "sim stops after the end")
+
+
+func test_start_menu_lists_presets_and_starts():
+	var q: Control = load("res://game/quick_battle.tscn").instantiate()
+	vp.add_child(q)
+	T.eq(q.preset_names(), Presets.names(), "all presets listed")
+	T.ok(q.seed_value >= 0, "seed shown")
+	var before: int = q.seed_value
+	press(KEY_R)
+	T.ok(q.seed_value != before, "R rerolls")
+
+
+func trigger(axis: JoyAxis, value: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.axis = axis
+	e.axis_value = value
+	send(e)
+
+
+func test_trigger_orders_once_per_pull():
+	var b := start("skirmish")
+	trigger(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	T.eq(b.sim.sides[0].orders["cav"], BattleSim.Order.CHARGE, "R2 pulled: charge")
+	b.sim.give_order(0, "all", BattleSim.Order.FOLLOW)
+	trigger(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	T.eq(b.sim.sides[0].orders["cav"], BattleSim.Order.FOLLOW, "still held: no second order")
+	trigger(JOY_AXIS_TRIGGER_RIGHT, 0.0)
+	T.eq(b.sim.sides[0].orders["cav"], BattleSim.Order.FOLLOW, "released: no order")
+	trigger(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	T.eq(b.sim.sides[0].orders["cav"], BattleSim.Order.CHARGE, "pulled again: charge again")
+
+
+func test_a_while_paused_does_not_leave():
+	var b := start("skirmish")
+	press(KEY_ESCAPE)
+	pad(JOY_BUTTON_A)
+	T.ok(not b.left, "A is the war cry, not leave")
+	press(KEY_ENTER)
+	T.ok(not b.left, "Enter right after pausing is ignored")
+	b._leave_ok_at = 0 # a second has passed
+	pad(JOY_BUTTON_A)
+	T.ok(not b.left, "A still does not leave")
+	pad(JOY_BUTTON_B)
+	T.ok(b.left, "B leaves")
+
+
+func test_enter_leaves_a_paused_battle_after_the_lock():
+	var b := start("skirmish")
+	press(KEY_ESCAPE)
+	b._leave_ok_at = 0
+	press(KEY_ENTER)
+	T.ok(b.left, "Enter leaves")
+
+
+func test_a_right_after_the_result_does_not_leave():
+	var b := start("skirmish", true)
+	advance_seconds(b, 400.0)
+	T.ok(b.over, "battle is over")
+	pad(JOY_BUTTON_A)
+	press(KEY_ENTER)
+	pad(JOY_BUTTON_B)
+	T.ok(not b.left, "nothing leaves within the lock")
+	b._leave_ok_at = 0
+	pad(JOY_BUTTON_A)
+	T.ok(not b.left, "A never leaves")
+	pad(JOY_BUTTON_B)
+	T.ok(b.left, "B leaves after the lock")
+
+
+func test_a_draw_ends_the_battle():
+	var b := start("mirror")
+	for u in b.sim.units:
+		u.dead = true
+	var got := [null]
+	b.finished.connect(
+		func(r):
+			got[0] = r,
+	)
+	b._process(BattleSim.STEP)
+	T.ok(b.over and got[0] != null, "finished on a draw")
+	T.eq(got[0].winner, -1, "nobody won")
+	T.ok(b.hud.result_visible(), "result shown")
+
+
+func test_help_text_chain_comes_from_the_counter_table():
+	var h: String = BattleHud.help_text()
+	T.ok(h.contains("Infantry beats Cavalry beats Ranged beats Infantry"), "counter chain")
+	T.ok(h.contains("nearest foe") and h.contains("prefers ranged"), "wording")
+	T.ok(h.contains("Enter / B"), "leave binding")
