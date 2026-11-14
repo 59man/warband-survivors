@@ -70,7 +70,8 @@ All balance numbers: `data.gd`. Help screen text is built in `main.gd` `help_tex
   - [x] Task 7 unit renderer (`view/unit_renderer.gd`), PROVISIONAL approach B (owner OK 2026-11-14 to go on before
         the perf run). API: setup / sync(units, blend, dt, sim_time) / play / set_selected. If the perf decision is A or
         C, only the internals of `view/unit_renderer.gd` and `view/team_colour.gdshader` change.
-  - [ ] Then 8, 10 (on top of the renderer API), then 11 (owner playtest).
+  - [x] Task 8 battle view (`view/battle_view.gd`: ground, hill/forest/marsh, light, sky, fog, tracers, hold markers)
+  - [ ] Task 10 battle scene, input, HUD (playable 3D quick battle), then 11 (owner playtest).
 - NEXT ACTION: the owner runs `tools/perf.sh` (Task 2 step 4). Then a session reads `build/perf/*.txt`, writes the
   "Unit drawing" decision in `docs/decisions.md` by the plan's rule (Task 2 step 5, commit), and continues with
   Task 7, 8, 10, 11. Everything that does not need the decision is done.
