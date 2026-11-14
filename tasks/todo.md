@@ -65,13 +65,12 @@ All balance numbers: `data.gd`. Help screen text is built in `main.gd` `help_tex
   - [x] Task 4 battle sim core (`sim/battle_sim.gd`, deterministic, ~2 ms per fight step at 400 units)
   - [x] Task 9 camera rig (`view/camera_rig.gd`)
   - [x] Task 5 orders, formations, hero, computer side (`sim/formations.gd`, `sim/side_ai.gd`)
-  - [ ] Task 6 presets + scripted battle: built (fe1f9d8). Review: Needs fixes — last_stand peaks 169/468/280/562/299
-        for seeds 1-5, must be >300 every seed (owner reads frame rate at its peak). Fix round 1 was dispatched
-        2026-11-14 (shorter WAVE_GAP or bigger opening wave, test over seeds 1-5, selfcheck fails if peak < 300).
-        Next session: check `git log` for commit "fix: last_stand reliably peaks above 300 units"; if missing, redo
-        that fix; then a scoped re-review of it. Ledger has the details.
+  - [x] Task 6 presets + scripted battle (`game/presets.gd`, `tests/scripted_battle.gd`; selfcheck runs 3 battles,
+        fails if last_stand peaks under 300 units; last_stand peaks 387-614 over seeds 1-5, step_avg ~0.4-0.7 ms)
   - [ ] Then 7, 8, 10 (after the owner's perf run and decision), then 11.
-- NEXT ACTION: see the first unchecked item above.
+- NEXT ACTION: the owner runs `tools/perf.sh` (Task 2 step 4). Then a session reads `build/perf/*.txt`, writes the
+  "Unit drawing" decision in `docs/decisions.md` by the plan's rule (Task 2 step 5, commit), and continues with
+  Task 7, 8, 10, 11. Everything that does not need the decision is done.
 - Models: `blender -b -P tools/blender/units.py -- [--only key1,key2] [--samples N] [--no-render]` builds all ten
   unit models into `assets/models/<key>.glb`, previews into `build/preview/`. Look at one: `tools/view_model.sh <key>`.
   Models face +Z in Godot. Static poses. Grim low-poly, not finished grimdark.
