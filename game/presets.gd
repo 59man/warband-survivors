@@ -3,7 +3,9 @@ extends RefCounted
 ## Ready-made battle setups. Side 0 is the humans, side 1 the dead (waves only) or, in "mirror", a second human army.
 ## All randomness comes from the seed, so (name, seed) always gives the same setup.
 
-const WAVE_GAP := 14.0 # seconds between wave starts in last_stand; waves overlap on purpose (spawn takes 25 s)
+# last_stand: waves start 6 s apart and overlap on purpose (each spawns over 25 s), so the field peaks at
+# 340-490 living units (seeds 1-5, every side computer-played) before the humans fall: the load test.
+const WAVE_GAP := 6.0
 const SKIRMISH_WAVES: Array[Dictionary] = [{ swarm = 40 }, { swarm = 60 }, { swarm = 80 }]
 # Legacy waves 5 to 10 (data.gd wave_mix), the last one is the legacy wave-10 mix.
 const LAST_STAND_WAVES: Array[Dictionary] = [
