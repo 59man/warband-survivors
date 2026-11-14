@@ -1,0 +1,87 @@
+# Asset tools
+
+Tools for sound, voices, music and crowd animation, installed 2026-11-14 for phase 1 (a handful of sounds) and
+phase 10 (look and sound). Everything heavy lives outside the repo in `~/.local/share/warband-tools/` (about 21 GB,
+plus the Chatterbox weights in `~/.cache/huggingface`; CachyOS desktop only, not synced). Generated and downloaded raw audio goes to `~/.local/share/warband-tools/audio_raw/`;
+only the clips picked for the game are copied into the project, each with its source and licence written down
+(design section 12.5).
+
+All local generators run on the CPU (the desktop has an integrated GPU only); ACE-Step also uses Vulkan.
+
+| Need | Tool | Command | Speed measured | Licence |
+|---|---|---|---|---|
+| Sound effects from text | Sony Woosh-DFlow | `~/.local/share/warband-tools/bin/woosh-sfx "steel sword on wooden shield" out/prefix 4` | 4 variants of 5 s in about 30 s (model load included) | Code MIT + Apache-2.0, weights trained on public data; check `Woosh/LICENSE.*` before shipping |
+| Voices, shouted orders | Chatterbox (Resemble AI) | `~/.local/share/warband-tools/bin/chatterbox-say "Hold the line!" out.wav 1.2 [voice_sample.wav]` | One short line in about 22 s | MIT. Adds an inaudible Perth watermark |
+| Music from text | ACE-Step 1.5 (`acestep.cpp`, Vulkan build) | see "ACE-Step" below | 30 s of music in about 90 s on the integrated GPU (Vulkan) | MIT (project claims royalty-free training data) |
+| Music written as notes | `midi-render` (mido + sfizz + Sonatina Symphonic Orchestra) | `~/.local/share/warband-tools/bin/midi-render song.mid out.wav` | 30 s piece, 5 parts, in 2 s | SSO: CC Sampling Plus 1.0. VSCO-2-CE samples: CC0 |
+| Search real recordings | Freesound MCP server (`freesound`) | Claude tool `search_sounds`, results show each sound's licence | – | Per sound; use CC0 or CC-BY only and record it |
+| Paid effects, voices, music | ElevenLabs MCP server (`elevenlabs`) | Claude tools `text_to_sound_effects` (0.5 to 5 s), `text_to_speech`, `compose_music` | – | Paid credits (free tier 10k per month); output files land in `audio_raw/` |
+| Crowd animation baked to textures | OpenVAT Blender extension | enabled in Blender 5.2 as `bl_ext.blender_org.openvat` | – | GPL (Blender extension); the Godot side will be our own shader, no addon |
+
+## Keys and libraries
+
+- **API keys** in `~/.local/share/warband-tools/keys.env` (set 2026-11-14, both tested with real calls). The
+  ElevenLabs key **expires about 2027-02-12** (90-day key); free tier, 10k credits per month. New key: same file,
+  then restart Claude Code.
+- **Freesound search** matches every word, so use one or two words ("sword" finds 2164 sounds, "sword clash shield"
+  finds none). Results give preview MP3s. Originals (WAV/FLAC): `~/.local/share/warband-tools/bin/freesound-get <id> ...`
+  saves each to `audio_raw/freesound/` with a `.txt` licence note. Needs `FREESOUND_CLIENT_ID` and `FREESOUND_REDIRECT_URI`
+  (the credential's registered redirect URL, exactly) in `keys.env`, and uses PKCE (Freesound requires it for
+  credentials made from November 2026). One-time `freesound-get --login` (open the URL, approve) then `freesound-get --code <code>` within 10 minutes; the
+  token refreshes itself.
+- **Sonniss GDC 2026 bundle** (7.5 GB, 347 WAV) in `~/.local/share/warband-tools/samples/sonniss/2026/`, a reflink copy
+  of `~/Downloads/Sonniss.com-GDC2026-GameAudioBundle` (no extra disk space on btrfs). Licence: `License - GDC Game
+  Audio.pdf` in that folder; royalty-free, no attribution, no redistributing raw files, no AI training. Packs for
+  this game: Historical Weapons Vol. 2, Melee Weapons 2, Cinematic Fight, crowds and walla, campfire, wind, rain.
+  Older years: the site is behind a Cloudflare check, so download by hand into `sonniss/<year>/`.
+
+## Owner steps (optional)
+
+1. **Stable Audio 3 Small SFX:** a second local sound model. Its weights are gated on Hugging Face, so it
+   needs `hf auth login` and accepting Stability's licence first. Woosh already covers the same need.
+
+## ACE-Step
+
+Two steps, a language model then the synthesiser. Write a request file:
+
+```json
+{"caption": "dark medieval battle music, low strings, war drums, horns, grim choir, orchestral, instrumental",
+ "lyrics": "[Instrumental]", "duration": 30, "output_format": "wav16"}
+```
+
+```sh
+A=~/.local/share/warband-tools/acestep.cpp
+$A/build/ace-lm --models $A/models --request battle.json      # writes battle0.json
+$A/build/ace-synth --models $A/models --request battle0.json  # writes battle00.wav
+```
+
+Full request reference: `$A/docs/ARCHITECTURE.md`. A browser UI: `$A/build/ace-server --models $A/models`.
+
+## midi-render
+
+Each MIDI track's name picks its instrument, as an `.sfz` path relative to
+`~/.local/share/warband-tools/samples/sso/Sonatina Symphonic Orchestra/` (for example
+`Strings - Performance/Celli Sustain`, `Brass - Performance/Horns Sustain`, `Chorus - Performance/Large Chorus`,
+`Percussion/Timpani`) or an absolute `.sfz` path. Write the MIDI with `mido` from
+`~/.local/share/warband-tools/music/.venv/bin/python`. VSCO-2-CE (release 1.1.0, 75 `.sfz` files, CC0) is in
+`~/.local/share/warband-tools/samples/VSCO-2-CE/`; use it with an absolute track name such as
+`/home/_59man/.local/share/warband-tools/samples/VSCO-2-CE/Timpani.sfz` (also `TubaSus`, `TromboneSus` and more).
+
+## Permissions
+
+The project `.claude/settings.json` lets the Freesound search and the read-only ElevenLabs tools run without asking,
+and blocks the ElevenLabs tools that have nothing to do with the game (phone calls, AI agents, voice cloning).
+Generating with ElevenLabs still asks first, because it spends credits.
+
+## How it was built (to rebuild on another machine)
+
+- Woosh: `git clone SonyResearch/Woosh`, `uv sync --extra cpu`, weights from its GitHub release v1.0.0
+  (Woosh-AE, Woosh-CLAP, TextConditionerA, Woosh-DFlow) unzipped into `checkpoints/`.
+- Chatterbox: `uv venv --python 3.12`, `uv pip install --torch-backend cpu chatterbox-tts "setuptools<81"`
+  (the watermark library needs `pkg_resources`; without it every call fails with `'NoneType' object is not callable`).
+- acestep.cpp: no sudo here, so cmake comes from `uv tool install cmake` and the Vulkan and SPIR-V headers from
+  their Khronos git repos beside it; `cmake .. -DGGML_VULKAN=ON -DVulkan_INCLUDE_DIR=<Vulkan-Headers>/include
+  -DCMAKE_CXX_FLAGS=-I<SPIRV-Headers>/include`; models with its `./models.sh` (Q8_0, about 7.6 GB).
+- sfizz: built from source with `-DSFIZZ_JACK=OFF -DSFIZZ_RENDER=ON -DSFIZZ_SHARED=OFF`.
+- MCP servers: wrappers in `~/.local/share/warband-tools/bin/mcp-*` read `keys.env`; listed in the project `.mcp.json`.
+- OpenVAT: `blender -b --online-mode --command extension install --enable openvat`.

@@ -17,6 +17,7 @@ task needs the why. The game described below under Commands and Files is the 2D 
   `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -- --shot=/tmp/prefix`
 - After adding or renaming a script with `class_name`: `godot --headless --path . --import`
 - Parse check of one file: `godot --headless --path . --check-only -s file.gd`
+- Sound effects, voices, music and crowd-animation tools (installed outside the repo): `docs/tools.md`.
 
 Godot is the official binary in `~/.local/bin/godot`, not a pacman package.
 Godot 4.5 to 4.7 came out after the models' training data: before writing Godot API code, read
