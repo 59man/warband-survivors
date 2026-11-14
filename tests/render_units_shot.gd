@@ -1,0 +1,72 @@
+extends SceneTree
+## Dev picture of UnitRenderer, not a test. Run on a virtual display (never on the desktop):
+## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_units_shot.gd -- --out=build/shots/units.png [--action]
+## Default: 60 units, all ten kinds, side 0 blue facing +X (left), side 1 red facing -X (right).
+## --action: a few units mid-lunge, flashing and mid-death, plus selection rings.
+
+func _initialize() -> void:
+	var out := "build/shots/units.png"
+	var action := false
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--out="):
+			out = a.get_slice("=", 1)
+		elif a == "--action":
+			action = true
+	var cam := Camera3D.new()
+	cam.fov = 55.0
+	cam.rotation_degrees = Vector3(-55, 0, 0)
+	cam.position = Vector3(0, 25.0 * sin(deg_to_rad(55)), 25.0 * cos(deg_to_rad(55)))
+	root.add_child(cam)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-50, 30, 0)
+	sun.shadow_enabled = true
+	root.add_child(sun)
+	var ground := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(160, 100)
+	ground.mesh = plane
+	var gm := StandardMaterial3D.new()
+	gm.albedo_color = Color("#3a4a2a")
+	ground.material_override = gm
+	root.add_child(ground)
+	var r := UnitRenderer.new()
+	root.add_child(r)
+	r.setup([Color("#27365a"), Color("#62191a")] as Array[Color])
+	var units: Array[SimUnit] = []
+	var keys: Array = GameData.UNITS.keys()
+	var id := 0
+	for k in keys.size():
+		for i in 6:
+			var side := i / 3
+			var x := (-9.0 + i * 2.0) if side == 0 else (9.0 - (5 - i) * 2.0)
+			var u := SimUnit.from_data(keys[k], side, Vector2(x, (k - 4.5) * 2.2), id)
+			u.facing = Vector2.RIGHT if side == 0 else Vector2.LEFT
+			units.append(u)
+			id += 1
+	r.sync(units, 1.0)
+	if action:
+		var sel: Array[int] = [0, 1, 2]
+		r.set_selected(sel)
+		r.play({kind = "hit", attacker = 6, target = 9, ranged = false, charged = false})  # recruit 6..8 side 0, 9 is side 1
+		r.play({kind = "hit", attacker = 12, target = 3, ranged = false, charged = false})
+		for i in [30, 31, 32, 33, 34, 35, 36, 37, 38, 39]:
+			r.play({kind = "death", id = i})
+			units[i].dead = true
+		r.sync(units, 1.0)
+		for i in 5:  # about 0.08 s into the lunge, 0.25 s into the fall
+			await process_frame
+			r.sync(units, 1.0)
+		r.play({kind = "hit", attacker = 6, target = 9, ranged = false, charged = false})  # restart the lunge so it is mid-way when shot
+		await process_frame
+		r.sync(units, 1.0)
+	else:
+		for i in 3:
+			await process_frame
+			r.sync(units, 1.0)
+	await RenderingServer.frame_post_draw
+	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
+	var err := root.get_texture().get_image().save_png(out)
+	print("SHOT ", out, " err=", err, " units=", r.visible_count())
+	r.queue_free()
+	await process_frame
+	quit()
