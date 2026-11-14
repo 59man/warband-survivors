@@ -69,7 +69,8 @@ new game to win or loss in about an hour.
 
 **Work:**
 - First task: battle size (owner, 2026-11-14: 500 to 3000 units per battle, fallback about 1000). Add a battle size
-  setting (one multiplier on troop counts, in the game data), run `last_stand` at about 1000, 2000 and 3000 units,
+  setting (one multiplier on troop counts, in the game data), add an army-against-army preset with both armies
+  deployed in full at the start (how real battles start, owner 2026-11-14), run it at about 1000, 2000 and 3000 units,
   and read the frame rate on the desktop with vsync off. If B drops under 60, try approach C (`MultiMesh`, measured
   in phase 0) and lighter distant units; the measured ceiling and the chosen default go into `docs/decisions.md`.
   The game logic step and the neighbour grid are measured at the same counts.

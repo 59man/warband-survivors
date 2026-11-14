@@ -214,9 +214,12 @@ them.
   for some turns, not lost for good **(proposal)**.
 - **Armies:** the Captain's field army, and a garrison in each city. **(owner)** If a city is attacked while the
   Captain is away, you command the garrison. Later, more heroes lead more field armies.
-- **The camp shop and the ten-wave run disappear.** Recruiting and promotion move into city buildings. The wave
-  rules survive as the engine for city defence.
-- **Scale** stays large, hundreds of units in a battle. How many are yours depends on the faction you play:
+- **The camp shop and the ten-wave run disappear.** Recruiting and promotion move into city buildings.
+- **(owner, 2026-11-14)** A battle is army against army: both armies stand on the battlefield in full from the
+  start, no waves. Reinforcements arriving during a battle come only when an army is too big for the field, and
+  are solved in a later phase. The wave code from phase 0 stays only as that later reinforcement mechanism and in
+  the `last_stand` test preset.
+- **Scale** stays large: 500 to 3000 units in a battle (owner, 2026-11-14; see the performance bar in section 13). How many are yours depends on the faction you play:
   few solid troops as the Humans, a horde as the Dead.
 
 ### 10.3 Siege rules, first version (proposal)
