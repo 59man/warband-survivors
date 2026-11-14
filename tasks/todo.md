@@ -11,8 +11,11 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 - **Phase 0 DONE 2026-11-14**, merged to `main`. Plan: `docs/plans/phase-0-foundations.md`. Final whole-branch review
   and its fix wave are in git (battle ends when one side is left, units stand on hills, legacy 2D game and `spikes/`
   deleted, `last_stand` wave gap 6 s so it still loads 340-490 units).
-- **NEXT ACTION:** write the task plan for phase 1 (thin slice) with superpowers:writing-plans, from `docs/plan.md`
-  phase 1, and get the owner's approval. Its first task is battle size (below); the command UI is in it too.
+- Owner 2026-11-14: "phase 1 plan approved, continue" (approved the phase 1 scope in `docs/plan.md`; the detailed
+  task plan is being written to `docs/plans/phase-1-thin-slice.md`).
+- **NEXT ACTION:** if `docs/plans/phase-1-thin-slice.md` is missing or unfinished, write it (superpowers:writing-plans);
+  then show it to the owner, then run it with superpowers:subagent-driven-development on a branch `phase-1`.
+  First task is battle size (below); the command UI is in it too.
 
 ## Open, owner-requested (2026-11-14, after the phase 0 playtest)
 - [ ] Battle size: 500 to 3000 units per battle on the desktop at 60 fps, fallback about 1000. Battle size setting
