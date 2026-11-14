@@ -146,3 +146,21 @@ func test_real_renderer_is_created_when_none_injected():
 	v.sync(0.5, 0.016)
 	T.ok(v.renderer.visible_count() > 0, "units drawn")
 	v.free()
+
+
+func test_ground_height_follows_the_hill_mound():
+	var st := Presets.make("skirmish", 1)
+	st.terrain = [{ kind = "hill", pos = Vector2(50, 50), r = 10.0 }] # only this hill, so nothing overlaps it
+	var v := BattleView.new()
+	v.renderer = StubRenderer.new()
+	tree.root.add_child(v)
+	v.setup(BattleSim.new(st), [Color.BLUE, Color.RED] as Array[Color])
+	T.near(v.ground_height_at(Vector2(50, 50)), BattleView.HILL_HEIGHT, 0.001, "top of the mound")
+	T.near(
+		v.ground_height_at(Vector2(55, 50)),
+		BattleView.HILL_HEIGHT * 0.75,
+		0.001,
+		"half way out",
+	)
+	T.near(v.ground_height_at(Vector2(60.5, 50)), 0.0, 0.001, "outside the hill")
+	v.free()

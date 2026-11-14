@@ -1,7 +1,7 @@
 extends SceneTree
 ## Dev picture of BattleView, not a test. Run on a virtual display (never on the desktop):
-## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/battle_10s.png [--seed=1] [--preset=skirmish] [--seconds=10] [--hold] [--yaw=0] [--distance=45]
-## Builds the preset, steps the sim, and looks at side 0's units from the battle camera. --hold adds a hold marker per group.
+## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/battle_10s.png [--seed=1] [--preset=skirmish] [--seconds=10] [--hold] [--hill] [--yaw=0] [--distance=45]
+## Builds the preset, steps the sim, and looks at side 0's units from the battle camera. --hold adds a hold marker per group, --hill puts a hill under side 0's start.
 
 
 func _initialize() -> void:
@@ -10,6 +10,7 @@ func _initialize() -> void:
 	var preset := "skirmish"
 	var seconds := 10.0
 	var hold := false
+	var hill := false
 	var yaw := 0.0
 	var distance := 45.0
 	for a in OS.get_cmdline_user_args():
@@ -27,7 +28,12 @@ func _initialize() -> void:
 			distance = float(a.get_slice("=", 1))
 		elif a == "--hold":
 			hold = true
-	var sim := BattleSim.new(Presets.make(preset, seed_n))
+		elif a == "--hill":
+			hill = true
+	var st := Presets.make(preset, seed_n)
+	if hill:
+		st.terrain = [{ kind = "hill", pos = Presets.HUMANS_AT, r = 14.0 }]
+	var sim := BattleSim.new(st)
 	while sim.time < seconds:
 		sim.step()
 	var view := BattleView.new()

@@ -1,8 +1,8 @@
 class_name BattleView
 extends Node3D
 ## The 3D battlefield around the units: ground, terrain, light, sky, fog, ranged-hit tracers and hold markers. Feeds the
-## sim's state and events to the unit renderer. Sim (x, y) maps to 3D (x, 0, y); units walk on y = 0 (a hill is a visual
-## only, units standing in one sink into it in phase 0).
+## sim's state and events to the unit renderer. Sim (x, y) maps to 3D (x, ground_height_at(x, y), y); the sim itself
+## stays flat, a hill only lifts what is drawn on it.
 
 # View tuning (not rules data). Colours are muted on purpose: grimdark, overcast, cold.
 const GROUND_COLOUR := Color("#4f5632")
@@ -49,6 +49,7 @@ var ground: MeshInstance3D
 var terrain_nodes: Array[Node3D] = []
 
 var _sim: BattleSim
+var _hills: Array[Dictionary] = [] # {pos: Vector2, r: float}, the hill features of the sim
 var _colours: Array[Color] = []
 var _last_sim_time := -1.0
 var _tracers: Array[Tracer] = []
@@ -68,6 +69,10 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 	if renderer.get_parent() == null:
 		add_child(renderer)
 	renderer.setup(side_colours)
+	renderer.set(&"ground_height", ground_height_at) # a stand-in renderer without the property ignores it
+	for f in sim.terrain:
+		if f.kind == "hill":
+			_hills.append({ pos = f.pos, r = f.r })
 	_build_ground()
 	for i in sim.terrain.size():
 		var f: Dictionary = sim.terrain[i]
@@ -77,6 +82,16 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 		add_child(n)
 		terrain_nodes.append(n)
 	_build_atmosphere()
+
+
+## Height in metres of the drawn ground at sim point `p`: the highest hill mound over it (see _dome_point), else 0.
+func ground_height_at(p: Vector2) -> float:
+	var y := 0.0
+	for h: Dictionary in _hills:
+		var k: float = p.distance_squared_to(h.pos) / (h.r * h.r)
+		if k < 1.0:
+			y = maxf(y, HILL_HEIGHT * (1.0 - k))
+	return y
 
 
 ## Call every frame. blend (0 to 1) is how far the frame lies between the sim's previous and current step, dt the frame
@@ -117,7 +132,7 @@ func show_hold_marker(side: int, group: String, point: Vector2, facing: Vector2)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(m)
 		_markers[key] = m
-	m.position = Vector3(point.x, MARKER_LIFT, point.y)
+	m.position = Vector3(point.x, ground_height_at(point) + MARKER_LIFT, point.y)
 	m.basis = Basis(Vector3.UP, atan2(facing.x, facing.y)) # forward is +Z, as for units
 	m.visible = true
 
@@ -148,9 +163,10 @@ func tracer_pool_size() -> int:
 
 
 func _show_tracer(from: Vector2, to: Vector2) -> void:
-	var d := Vector3(to.x - from.x, 0.0, to.y - from.y)
-	if d.length() < 0.01:
+	if from.distance_to(to) < 0.01:
 		return
+	var y0 := ground_height_at(from) + TRACER_HEIGHT
+	var d := Vector3(to.x - from.x, ground_height_at(to) + TRACER_HEIGHT - y0, to.y - from.y)
 	var t: Tracer
 	for c in _tracers:
 		if c.life <= 0.0:
@@ -170,7 +186,7 @@ func _show_tracer(from: Vector2, to: Vector2) -> void:
 		t.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(t.node)
 		_tracers.append(t)
-	var mid := Vector3((from.x + to.x) * 0.5, TRACER_HEIGHT, (from.y + to.y) * 0.5)
+	var mid := Vector3((from.x + to.x) * 0.5, y0 + d.y * 0.5, (from.y + to.y) * 0.5)
 	t.node.transform = Transform3D(Basis.looking_at(d.normalized()).scaled_local(
 			Vector3(1.0, 1.0, d.length())
 		), mid)

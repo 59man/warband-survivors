@@ -1,4 +1,4 @@
-# Approach B, provisional until docs/decisions.md 'Unit drawing' is decided.
+# Approach B, decided 2026-11-14, see docs/decisions.md "Unit drawing".
 class_name UnitRenderer
 extends Node3D
 ## Draws every living sim unit as one MeshInstance3D (shared mesh per key, shared material per side), places it from
@@ -47,6 +47,9 @@ var _free: Array[MeshInstance3D] = []
 var _rings := { } # unit id to ring MeshInstance3D, only for selected living units
 var _ring_mesh: TorusMesh
 var _ring_material: StandardMaterial3D
+## Ground point (Vector2, sim plane) -> height in metres. BattleView sets it to its terrain shape; flat by default.
+var ground_height := func(_p: Vector2) -> float:
+	return 0.0
 var _selected := { } # unit id to true
 var _shader: Shader
 var _stamp := 0
@@ -116,7 +119,8 @@ func sync(units: Array[SimUnit], blend: float, dt: float, sim_time: float) -> vo
 			ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(ring)
 			_rings[id] = ring
-		_rings[id].position = Vector3(s.node.position.x, 0.03, s.node.position.z)
+		var at: Vector3 = s.node.position
+		_rings[id].position = Vector3(at.x, ground_height.call(Vector2(at.x, at.z)) + 0.03, at.z)
 
 
 ## Reacts to sim events: hit makes the attacker lunge and the target flash, death starts the fall.
@@ -174,7 +178,7 @@ func _start_dying(s: Slot) -> void:
 func _pose(s: Slot, id: int, blend: float, dt: float) -> bool:
 	var p := s.prev_pos.lerp(s.cur_pos, blend)
 	var yaw := lerp_angle(s.prev_yaw, s.cur_yaw, blend)
-	var y := 0.0
+	var y: float = ground_height.call(p)
 	var sway := 0.0
 	var tip := 0.0
 	if s.flash > 0.0:
@@ -187,10 +191,10 @@ func _pose(s: Slot, id: int, blend: float, dt: float) -> bool:
 			return false
 		var k := s.dying / DEATH_TIME
 		tip = smoothstep(0.0, DEATH_TIP, k) * (PI / 2.0)
-		y = -DEATH_SINK * smoothstep(DEATH_TIP, 1.0, k)
+		y -= DEATH_SINK * smoothstep(DEATH_TIP, 1.0, k)
 	else:
 		if s.cur_pos.distance_to(s.prev_pos) > MOVE_EPS:
-			y = absf(sin(_clock * BOB_RATE + s.phase)) * BOB_HEIGHT
+			y += absf(sin(_clock * BOB_RATE + s.phase)) * BOB_HEIGHT
 		else:
 			sway = sin(_clock * SWAY_RATE + s.phase) * SWAY_ANGLE
 		if s.lunge > 0.0:

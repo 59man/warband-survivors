@@ -237,3 +237,11 @@ func test_unit_found_dead_in_sync_also_stays_put():
 	u.dead = true # no event: sync itself notices
 	frame(us, 2, 0.0, STEP)
 	T.near(r.node_of(1).position.x, 1.0, 0.001, "corpse stays where it fell")
+
+
+func test_units_stand_on_the_ground_height():
+	r.ground_height = func(_p: Vector2) -> float:
+		return 1.5
+	var us: Array[SimUnit] = [unit(1, "spearman", 0, Vector2(5, 5))]
+	frame(us, 1)
+	T.near(r.node_of(1).position.y, 1.5, 0.0001, "unit lifted by the ground height")
