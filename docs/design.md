@@ -495,7 +495,9 @@ and sounds are not made for mechanics that later change.
   or building is a zone nobody can enter. Units find their way around blocked zones on a grid. Fighting on
   ladders or stairs, when it comes, is handled as moving between zones.
 - **Performance bar:** 60 frames per second on the desktop and at least 30 on the Steam Deck with 400 units in a
-  battle. Phase 0 starts by measuring this with plain models, before any rules are ported, because the answer
+  battle. **Raised by the owner on 2026-11-14:** battles of 500 to 3000 units on the desktop at 60 fps; if 3000
+  cannot hold 60, about 1000 is the fallback. A battle size setting (one multiplier on every army's troop count)
+  lets the Deck use a lower default, set in phase 11. Phase 0 starts by measuring this with plain models, before any rules are ported, because the answer
   decides how units are drawn (ordinary models, instanced drawing, or simpler stand-ins at a distance). If the
   Deck cannot reach the bar, the choice between fewer units and simpler looks goes back to the owner.
 - Units, buildings, research, factions and map settings are data, not code branches.

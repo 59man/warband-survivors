@@ -68,6 +68,11 @@ at 400 units is written down for the desktop.
 new game to win or loss in about an hour.
 
 **Work:**
+- First task: battle size (owner, 2026-11-14: 500 to 3000 units per battle, fallback about 1000). Add a battle size
+  setting (one multiplier on troop counts, in the game data), run `last_stand` at about 1000, 2000 and 3000 units,
+  and read the frame rate on the desktop with vsync off. If B drops under 60, try approach C (`MultiMesh`, measured
+  in phase 0) and lighter distant units; the measured ceiling and the chosen default go into `docs/decisions.md`.
+  The game logic step and the neighbour grid are measured at the same counts.
 - Campaign state: factions (person or computer), cities, armies, garrisons, gold, turn counter.
 - Turn loop: city actions, army movement along roads, the computer's turn, income.
 - City: keep, barracks, market, wall with gate; building takes turns and gold; recruit and promote here.
