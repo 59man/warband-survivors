@@ -3,7 +3,7 @@ extends RefCounted
 ## Ready-made battle setups. Side 0 is the humans, side 1 the dead (waves only) or, in "mirror", a second human army.
 ## All randomness comes from the seed, so (name, seed) always gives the same setup.
 
-const WAVE_GAP := 15.0  # seconds between wave starts in last_stand; waves overlap on purpose (spawn takes 25 s)
+const WAVE_GAP := 14.0  # seconds between wave starts in last_stand; waves overlap on purpose (spawn takes 25 s)
 const SKIRMISH_WAVES: Array[Dictionary] = [{swarm = 40}, {swarm = 60}, {swarm = 80}]
 # Legacy waves 5 to 10 (data.gd wave_mix), the last one is the legacy wave-10 mix.
 const LAST_STAND_WAVES: Array[Dictionary] = [
@@ -51,3 +51,29 @@ static func _side(faction: String, controller: String, hero: String, units: Dict
 static func _add_waves(st: BattleSetup, rng: RandomNumberGenerator, mixes: Array[Dictionary], gap: float) -> void:
 	for i in mixes.size():
 		st.waves.append({side = 1, at_time = 5.0 + i * gap, units = mixes[i], from_angle = rng.randf_range(0.0, TAU)})
+
+
+## Plays a preset to the end (or `cap` sim seconds) with every side computer-controlled, as the self-check does.
+## Returns {result, time, step_avg, step_max (ms), peak (most living units at once)}.
+static func play(name: String, seed: int, cap := 20.0 * 60.0) -> Dictionary:
+	var st := make(name, seed)
+	for d in st.sides:
+		d.controller = "ai"
+	var sim := BattleSim.new(st)
+	var total := 0.0
+	var worst := 0.0
+	var steps := 0
+	var peak := 0
+	while sim.winner() == -1 and sim.time < cap:
+		var t0 := Time.get_ticks_usec()
+		sim.step()
+		var ms := (Time.get_ticks_usec() - t0) / 1000.0
+		total += ms
+		worst = maxf(worst, ms)
+		steps += 1
+		var n := 0
+		for u in sim.units:
+			if not u.dead:
+				n += 1
+		peak = maxi(peak, n)
+	return {result = sim.result(), step_avg = total / maxi(steps, 1), step_max = worst, peak = peak}

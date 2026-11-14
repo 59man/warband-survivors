@@ -12,14 +12,11 @@ func test_every_preset_has_units() -> void:
 					for k in w.units: count += w.units[k]
 			T.ok(count > 0, "%s side %d has units" % [n, i])
 
-func test_last_stand_peaks_above_300() -> void:
-	var s := BattleSim.new(Presets.make("last_stand", 1))
-	var peak := 0
-	for i in 30 * 120:
-		s.step()
-		peak = maxi(peak, s.alive(0).size() + s.alive(1).size())
-		if s.winner() != -1: break
-	T.ok(peak > 300, "peak %d" % peak)
+func test_last_stand_peaks_above_300_for_every_seed() -> void:
+	var lowest := 100000
+	for seed in range(1, 6):
+		lowest = mini(lowest, Presets.play("last_stand", seed).peak)
+	T.ok(lowest > 300, "lowest peak %d" % lowest)
 
 func test_mirror_is_deterministic() -> void:
 	var hs: Array[int] = []

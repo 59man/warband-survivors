@@ -14,30 +14,13 @@ func _initialize() -> void:
 		printerr("unknown preset ", preset)
 		quit(1)
 		return
-	var st := Presets.make(preset, seed)
-	for d in st.sides: d.controller = "ai"
-	var sim := BattleSim.new(st)
-	var total := 0.0
-	var worst := 0.0
-	var steps := 0
-	var peak := 0
-	while sim.winner() == -1 and sim.time < CAP:
-		var t0 := Time.get_ticks_usec()
-		sim.step()
-		var ms := (Time.get_ticks_usec() - t0) / 1000.0
-		total += ms
-		worst = maxf(worst, ms)
-		steps += 1
-		var n := 0
-		for u in sim.units:
-			if not u.dead: n += 1
-		peak = maxi(peak, n)
+	var p := Presets.play(preset, seed, CAP)
+	var r: BattleResult = p.result
 	var parts: Array[String] = []
-	var r := sim.result()
 	for i in r.survivors.size():
 		var kv: Array[String] = []
 		for k in r.survivors[i]: kv.append("%s:%d" % [k, r.survivors[i][k]])
 		parts.append("%d{%s}" % [i, ",".join(kv)])
 	print("BATTLE preset=%s winner=%d time=%.1f survivors=%s step_avg=%.2f step_max=%.2f peak_units=%d" % [
-		preset, r.winner, r.duration, ";".join(parts), total / maxi(steps, 1), worst, peak])
+		preset, r.winner, r.duration, ";".join(parts), p.step_avg, p.step_max, p.peak])
 	quit(0)

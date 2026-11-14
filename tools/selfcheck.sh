@@ -9,5 +9,9 @@ done < <(find . -name '*.gd' -not -path './spikes/*' -not -path './.godot/*' | s
 godot --headless --path . -s tests/run.gd
 for p in skirmish last_stand mirror; do
 	out=$(godot --headless --path . -s tests/scripted_battle.gd -- --preset=$p --seed=1 2>&1) || { echo "$out"; echo "BATTLE FAIL: $p"; exit 1; }
-	grep "^BATTLE preset=$p " <<<"$out" || { echo "$out"; echo "BATTLE FAIL: no line for $p"; exit 1; }
+	line=$(grep "^BATTLE preset=$p " <<<"$out") && echo "$line" || { echo "$out"; echo "BATTLE FAIL: no line for $p"; exit 1; }
+	[ "$p" = last_stand ] && last_stand_line=$line
 done
+# last_stand must really reach the intended scale (the owner reads the frame rate at its peak)
+peak=$(grep -o 'peak_units=[0-9]*' <<<"$last_stand_line" | cut -d= -f2)
+[ "${peak:-0}" -ge 300 ] || { echo "BATTLE FAIL: last_stand peak_units=$peak < 300"; exit 1; }
