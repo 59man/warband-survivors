@@ -79,11 +79,14 @@ new game to win or loss in about an hour.
 - The Dead's turn: recruit, send an army every few turns.
 - Calculated result for battles the player is not in.
 - Save and load. Movement by code and a handful of sounds.
+- Command UI done properly (owner, 2026-11-14, after the phase 0 playtest): in command mode, select specific troops
+  with the mouse (click, shift-click, drag a box) and order the selection, Total War style, beside the four group
+  keys. A gamepad way to do the same is part of the work (no feature may need a mouse alone).
 
 **Exit test:** the owner starts a campaign, plays it to a win or a loss, saves and loads along the way, and says
 which part to deepen first. The order of phases 2 to 9 is then reviewed with him.
 
-**Depends on:** 0. **Size:** 4 to 6 sessions. **Tiers:** Opus for campaign state and the battle hand-over design,
+**Depends on:** 0. **Size:** 5 to 7 sessions. **Tiers:** Opus for campaign state and the battle hand-over design,
 Sonnet for screens, kit models and the computer's turn.
 
 **Owner decisions inside it:** names (game, factions); how the map and city screens should look, from mockups.

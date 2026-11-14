@@ -352,6 +352,8 @@ there is fought over the crossing. Units find their way to a crossing on their o
 - **Charge:** every unit attacks the nearest enemy freely.
 - **Halt:** the group holds where it stands.
 - An order menu on screen shows each group's size and current order and the keys, and switches to gamepad labels.
+- **(owner, 2026-11-14)** In command mode the player also picks specific troops with the mouse (click, shift-click,
+  drag a box) and gives the order to that selection, as in Total War. Gamepad equivalent required. Planned for phase 1.
 
 **Formation.** Infantry in front in ranks of 12, ranged behind, cavalry on both flanks. A group holding alone
 forms its own block.

@@ -42,8 +42,8 @@ All balance numbers: `data.gd`. Help screen text is built in `main.gd` `help_tex
 - Nothing broken. WASD and the camera in captain (follow) mode are fine. FPS 60 at the `last_stand` peak (vsync cap).
 - Map and unit detail come later (art phase, plan phase 10), as planned.
 - [ ] Command UI done properly (owner): in command mode, select specific troops with the mouse (click and drag-box,
-      Total War style) and give them orders, instead of only the four class groups by key. Needs a design entry and a
-      place in `docs/plan.md`.
+      Total War style) and give them orders, beside the four class groups by key. Owner chose phase 1 (design section
+      "Groups and orders", `docs/plan.md` phase 1 work list).
 
 ## Later (campaign layer, user asked 2026-11-13)
 - [ ] Node map with towns, siege battles using the same arena code, town buildings, rival lord, save game
