@@ -60,7 +60,7 @@ All balance numbers: `data.gd`. Help screen text is built in `main.gd` `help_tex
         nothing else open). Then the next session reads `build/perf/*.txt` and writes the decision in `docs/decisions.md`.
         Reading notes for the decision: C's GDScript buffer fill costs up to ~1 ms extra CPU (treat C within ~1 ms of B
         as a tie in C's favour); `mobile` never ran here (no Vulkan in xvfb) and its C colours may look lighter than B.
-        Tasks 7, 8, 10 wait for the decision.
+        Tasks 7, 8, 10 were built on approach B meanwhile; only the renderer internals change if the decision differs.
   - [x] Task 3 game data + combat rules (`data/game_data.gd`, `sim/combat.gd`)
   - [x] Task 4 battle sim core (`sim/battle_sim.gd`, deterministic, ~2 ms per fight step at 400 units)
   - [x] Task 9 camera rig (`view/camera_rig.gd`)
