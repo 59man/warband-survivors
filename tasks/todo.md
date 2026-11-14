@@ -55,30 +55,23 @@ All balance numbers: `data.gd`. Help screen text is built in `main.gd` `help_tex
   `phase-0` is the truth if the ledger is missing.
 - Phase 0 progress:
   - [x] Task 1 test runner (`godot --headless --path . -s tests/run.gd`, `tools/selfcheck.sh`)
-  - [ ] Task 2 perf spike: steps 1-3 DONE and reviewed (scene `spikes/perf3d/`, `tools/perf.sh`).
-        **OWNER STEP NOW:** run `tools/perf.sh` on the desktop (about 3 min, six runs, the window closes itself,
-        nothing else open). Then the next session reads `build/perf/*.txt` and writes the decision in `docs/decisions.md`.
-        Reading notes for the decision: C's GDScript buffer fill costs up to ~1 ms extra CPU (treat C within ~1 ms of B
-        as a tie in C's favour); `mobile` never ran here (no Vulkan in xvfb) and its C colours may look lighter than B.
-        Tasks 7, 8, 10 were built on approach B meanwhile; only the renderer internals change if the decision differs.
+  - [x] Task 2 perf spike: owner ran `tools/perf.sh` 2026-11-14; all six runs 330-452 fps avg at 400 units on the
+        desktop iGPU. Decision in `docs/decisions.md` "Unit drawing": approach B, `gl_compatibility` (already built).
   - [x] Task 3 game data + combat rules (`data/game_data.gd`, `sim/combat.gd`)
   - [x] Task 4 battle sim core (`sim/battle_sim.gd`, deterministic, ~2 ms per fight step at 400 units)
   - [x] Task 9 camera rig (`view/camera_rig.gd`)
   - [x] Task 5 orders, formations, hero, computer side (`sim/formations.gd`, `sim/side_ai.gd`)
   - [x] Task 6 presets + scripted battle (`game/presets.gd`, `tests/scripted_battle.gd`; selfcheck runs 3 battles,
         fails if last_stand peaks under 300 units; last_stand peaks 387-614 over seeds 1-5, step_avg ~0.4-0.7 ms)
-  - [x] Task 7 unit renderer (`view/unit_renderer.gd`), PROVISIONAL approach B (owner OK 2026-11-14 to go on before
-        the perf run). API: setup / sync(units, blend, dt, sim_time) / play / set_selected. If the perf decision is A or
-        C, only the internals of `view/unit_renderer.gd` and `view/team_colour.gdshader` change.
+  - [x] Task 7 unit renderer (`view/unit_renderer.gd`), approach B (confirmed by the perf decision 2026-11-14).
+        API: setup / sync(units, blend, dt, sim_time) / play / set_selected.
   - [x] Task 8 battle view (`view/battle_view.gd`: ground, hill/forest/marsh, light, sky, fog, tracers, hold markers)
   - [x] Task 10 battle scene, input, HUD (`game/battle.gd`, `game/quick_battle.tscn` is the main scene, `ui/battle_hud.gd`,
         `game/controls.gd`). `godot --path .` opens the quick battle menu. 103 tests, selfcheck exit 0.
   - [ ] Task 11 (owner steps), see NEXT ACTION.
 - NEXT ACTION (owner, on the desktop, nothing else open):
-  1. `tools/perf.sh` (about 3 min, the window closes itself). A session then writes the "Unit drawing" decision in
-     `docs/decisions.md` (Task 2 step 5). If it is not B, `view/unit_renderer.gd` internals are redone (A or C).
-  2. Play: `godot --path .` (pick a preset; Esc / Start shows all controls). Report controls, camera, readability,
-     anything broken, and the FPS in the top line at the peak of `last_stand`.
+  Play: `godot --path .` (pick a preset; Esc / Start shows all controls). Report controls, camera, readability,
+  anything broken, and the FPS in the top line at the peak of `last_stand` (Task 11 steps 1-2).
   Then a session does Task 11 steps 3-5 (delete the 2D prototype and `spikes/`, update docs, merge) after a final
   whole-branch review. Never tested: real gamepad, Steam Deck, edge-pan, Q/E turn direction, real frame rate.
 - Models: `blender -b -P tools/blender/units.py -- [--only key1,key2] [--samples N] [--no-render]` builds all ten

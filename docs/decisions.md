@@ -2,8 +2,30 @@
 
 ## Unit drawing
 
-Status: pending: owner runs `tools/perf.sh` (three minutes, a real window that closes itself), then the table from
-`build/perf/` goes here and the choice is made.
+Status: decided 2026-11-14. **Approach B, renderer `gl_compatibility`.**
+
+Measured by the owner with `tools/perf.sh` on 2026-11-14, CachyOS desktop, Ryzen 5 7600X integrated GPU (Raphael,
+radeonsi / RADV), window 1280 x 800, 400 units, 20 s each. No run failed or fell back to another renderer.
+
+| Approach | Renderer | avg fps | avg ms | p99 ms | slowest 1 % fps |
+|---|---|---|---|---|---|
+| A | gl_compatibility | 344.6 | 2.90 | 6.36 | 157.3 |
+| B | gl_compatibility | 358.1 | 2.79 | 6.26 | 159.7 |
+| C | gl_compatibility | 330.8 | 3.02 | 6.43 | 155.4 |
+| A | mobile | 408.1 | 2.45 | 5.95 | 168.1 |
+| B | mobile | 452.4 | 2.21 | 5.51 | 181.5 |
+| C | mobile | 418.5 | 2.39 | 4.63 | 216.0 |
+
+Every run holds 60 fps with room to spare (slowest 1 % of frames at 155 fps or more), so `gl_compatibility` stays.
+
+Why B and not A, although the rule below names A first: the spike's A drew the models as they are, with no side
+colour (every unit wore the colour baked into its `team` material). A real A needs one copy of each model's team
+material per side, set per instance, which is more code than B's one shader, and B is already built, reviewed and
+tested (`view/unit_renderer.gd`, `view/team_colour.gdshader`, Task 7). B was also the fastest in both renderers.
+So B is both the simplest code in practice and the fastest; C gains nothing that is needed at 400 units.
+
+Not measured: Steam Deck, and the full game (terrain, effects, HUD, sim) rather than the spike scene. The real
+frame rate at the peak of `last_stand` is read in Task 11 step 2.
 
 Three ways to draw 400 units (300 swarm, 40 spearman, 30 archer, 20 rider, 10 charger) on a 160 x 100 m ground:
 
