@@ -44,6 +44,10 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 
 ## Owner feedback 2026-11-15 (phase 1 and phase 2 playtests; his words in `docs/user_task_finished.md`)
 Next phase order (owner): build proper assets, the campaign map and proper map actions, then test again.
+Owner 2026-11-15 (answer to "what felt unfinished"): **how it looks**: UI, design, art and models first; gameplay
+later. So the next phase is a look pass (phase 10 pulled forward in part). Brainstorming it with him now (asked if he
+wants browser mockups); no design doc or plan yet. Current look, shot 2026-11-15: `build/shots/look/` (flat box map,
+grey-rectangle town plan, plain battle ground).
 - [ ] Menus: show the key / pad button next to each action; rework all campaign UI (campaign map and town screens).
 - [ ] Back = Esc on the keyboard plus an on-screen Back button; never Enter. (Pad back button: decide in phase 11.)
 - [ ] Campaign map army control is hard to use; needs a better UI. He did not know how to start a siege.
