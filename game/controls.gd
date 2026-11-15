@@ -2,6 +2,7 @@ class_name Controls
 extends RefCounted
 ## The InputMap, built in code (one place). Keys are physical, so WASD and 1 to 4 stay where they are on any layout.
 ## Gamepad: SDL3 names, A/B/X/Y by position. Devices are told apart by event type, never by device id (4.7).
+## Back / leave: Esc (continues from the pause panel, leaves from the result panel) and pad B; Enter only presses the focused button.
 ## Actions: move_*, select_1..4, pick (X), pick_add (Y), clear_pick (B), hold, follow, charge, halt, ability, mode, pause, leave, reroll, cam_left/right (Q E and
 ## right stick x), cam_in/out (right stick y).
 ## help_next / help_prev (Tab, Shift+Tab, RB, LB): turn the help pages while paused.
@@ -43,7 +44,7 @@ static func ensure() -> void:
 	_act("ability", [KEY_SPACE], [JOY_BUTTON_A])
 	_act("mode", [KEY_TAB], [JOY_BUTTON_RIGHT_STICK])
 	_act("pause", [KEY_ESCAPE], [JOY_BUTTON_START])
-	_act("leave", [KEY_ENTER, KEY_KP_ENTER], [JOY_BUTTON_B]) # not A: A is the war cry
+	_act("leave", [], [JOY_BUTTON_B]) # no key: Enter never goes back (owner, 2026-11-15); on the keyboard Esc leaves the result panel and the Leave button of the pause panel takes Enter / A when focused. Not pad A: A is the war cry
 	# help pages, only read while paused (Tab is the mode switch and LB / RB the orders otherwise); Shift+Tab also
 	# matches help_next in Battle, which checks the shift itself
 	_act("help_next", [KEY_TAB], [JOY_BUTTON_RIGHT_SHOULDER])

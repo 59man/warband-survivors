@@ -115,3 +115,26 @@ Open points:
 
   Size 1 and 2 average within 4 %. Three more A/B runs of size 1 alone: 150.6/152.7, 144.3/146.9, 147.9/147.6 fps
   (before/after). The size 2 low-1 % difference is within the run-to-run noise seen between repeated runs.
+
+## Task 5: battle HUD and garrison panel (branch `look-t5-hud`)
+
+- Always-on parts (status text, order menu) stay light text on dark: Alegreya, black outline; the order menu is a dark
+  plate in an iron frame (not parchment), so it hides no more of the field than before. Panels that appear (pause
+  and help, result, garrison) are the `UiTheme` parchment panel with real buttons that take the focus.
+- Hints: the order menu, status line and help read their keys from `UiTheme.hint` through `BattleHud._hint(action)`,
+  which shows the key or the pad button depending on the last device used. `KEY_SELECT` / `PAD_SELECT` are gone
+  (`Controls.SELECT` is used); pad names changed with it (RB / LB / RT / LT instead of R1 / L1 / R2 / L2).
+- Back / leave: the `leave` action has NO key now, only pad B. Enter never leaves. Pause panel: Esc or the Continue
+  button resumes (Continue has the focus, so Enter / A resume), the Leave button (B hint) leaves; pad B also leaves
+  from the pause panel (after the 1 s lock, as before). Result panel: the Back button has the focus (Enter / A press
+  it), Esc or B leave. The pause panel's page keys (Tab, RB, LB) are handled in `Battle._input`, because a focused
+  button would take Tab for focus movement.
+- Garrison panel: a `BattleHud.DeployPlan` control draws the town from `sim.blocks` (walls, towers, gate red, keep,
+  houses) and a badge with the group's first letter at its post (walls: nearest wall spot, gate: `gate_inside`, keep:
+  the keep yard), read live from the sim. No rule change. It is plain lines, not the Task 2 ink kit; swap it for
+  `Ink` calls if you want the same hand-drawn wobble.
+- Tests changed: the three old leave tests (Enter leaves, A is not leave) became Enter / A never leave, B leaves,
+  Leave button and Back button leave, Esc / B leave the result; `result_text()` now ends with the Back button text
+  ("Back to the campaign"); menu hint test and a size test of every HUD panel (>= 18 px, inside 1280x800).
+- Screenshots: `build/shots/t5/{field,defence}_*.png`; the result panel and the pad menu were drawn with a scratch
+  script, not a committed dev shot.
