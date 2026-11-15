@@ -314,3 +314,19 @@ func test_in_the_campaign_scene() -> void:
 		"Gold 200" in scene.map.bar_text(),
 		"the map shows the gold spent: " + scene.map.bar_text(),
 	)
+
+
+## A building key without a layout piece would be placed in the middle of the plan, over the keep: every key needs a
+## place in every city size (keep, gate and towers have their own; the rest a piece named after the key).
+func test_every_building_has_a_place_in_every_layout():
+	for size: String in CityLayouts.BY_SIZE:
+		var layout: Dictionary = CityLayouts.BY_SIZE[size]
+		var pieces: Array = layout.buildings.map(
+			func(b: Dictionary) -> String:
+				return b.piece,
+		)
+		for key: String in CampaignData.BUILDINGS:
+			T.ok(
+				key in ["keep", "wall", "towers"] or key in pieces,
+				"%s has a place in a %s" % [key, size],
+			)

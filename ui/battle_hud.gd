@@ -462,9 +462,8 @@ static func help_pages() -> Array[String]:
 	c += "Select group: 1 Infantry, 2 Ranged, 3 Cavalry, 4 All  /  D-pad left, up, right, down.\n"
 	c += "Select troops: left click a band, Shift + click adds, left drag a box  /  X a band, Y adds, hold X and move the camera for a box.\n"
 	c += "Click empty ground / B clears the selection. Orders go to the selection.\n"
-	c += "Pause and this help: %s.   Leave the battle: the Leave button (Enter / A press the focused button), or %s.\n" % [
+	c += "Pause and this help: %s (B also closes it).   Leave the battle: the Leave button (Enter / A press it when focused).\n" % [
 		UiTheme.hint(&"pause"),
-		UiTheme.hint(&"leave"),
 	]
 	c += "After the battle ends: Esc / B, or the Back button. Enter never goes back, it only presses the focused button.\n"
 	c += "Help pages, while paused: Tab / RB next page, Shift + Tab / LB previous page."
@@ -593,10 +592,9 @@ func _build_help() -> void:
 	row.add_theme_constant_override("separation", 16)
 	v.add_child(row)
 	_help_continue = UiTheme.action_button(row, "Continue", &"pause", Vector2(320, 48))
-	var leave := UiTheme.action_button(
+	var leave := UiTheme.button(
 		row,
 		"Leave unfought" if Battle.in_campaign() else "Leave the battle",
-		&"leave",
 		Vector2(340, 48),
 	)
 	_help_continue.pressed.connect(_battle.set_paused.bind(false))

@@ -231,8 +231,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		set_paused(not paused)
 		return
 	if paused:
-		if _pressed(e, &"leave"):
-			leave()
+		if _pressed(e, &"leave"): # pad B closes the pause panel like Esc; only the Leave button leaves (no leave by accident)
+			set_paused(false)
 		return
 	if human < 0 or deploying:
 		return

@@ -829,7 +829,10 @@ func _next_text() -> String:
 	var clear := "%s: clear the selection." % UiTheme.hint(&"ui_cancel")
 	if a.moves_left <= 0:
 		return "This army has marched this turn.\n" + clear
-	return "Choose where to march: %s / right click.\n%s" % [accept, clear]
+	return "Choose where to march: move to a place and press %s, or right click it.\n%s" % [
+		accept,
+		clear,
+	]
 
 
 func _selected_text() -> String:

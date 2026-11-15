@@ -374,14 +374,13 @@ func test_enter_and_a_never_leave_a_paused_battle():
 	T.ok(not InputMap.event_is_action(_key_event(KEY_KP_ENTER), &"leave"), "nor the keypad Enter")
 
 
-func test_b_leaves_a_paused_battle_after_the_lock():
+func test_b_resumes_a_paused_battle_and_never_leaves():
 	var b := start("skirmish")
 	press(KEY_ESCAPE)
-	pad(JOY_BUTTON_B)
-	T.ok(not b.left, "B right after pausing is ignored")
 	b._leave_ok_at = 0
 	pad(JOY_BUTTON_B)
-	T.ok(b.left, "B leaves")
+	T.ok(not b.left, "B does not leave")
+	T.ok(not b.paused, "B closes the pause panel")
 
 
 func test_the_leave_button_leaves_a_paused_battle():
@@ -390,7 +389,6 @@ func test_the_leave_button_leaves_a_paused_battle():
 	b._leave_ok_at = 0
 	var leave: Button = b.hud._help.get_meta("box").get_child(-1).get_child(1)
 	T.ok(leave.text.begins_with("Leave"), "the second button is Leave: " + leave.text)
-	T.ok(leave.get_child(0).text.contains("B"), "it shows its pad button")
 	leave.grab_focus()
 	press(KEY_ENTER) # Enter presses the focused Leave button
 	T.ok(b.left, "Enter on the focused Leave button leaves")
@@ -560,13 +558,13 @@ func test_pad_y_adds_and_b_clears():
 	T.ok(not b.left, "and does not leave")
 
 
-func test_pad_b_while_paused_leaves_and_keeps_the_selection():
+func test_pad_b_while_paused_resumes_and_keeps_the_selection():
 	var b := start("skirmish")
 	press(KEY_1)
 	press(KEY_ESCAPE)
 	b._leave_ok_at = 0
 	pad(JOY_BUTTON_B)
-	T.ok(b.left and b.selection.size() > 0, "leaves, selection untouched")
+	T.ok(not b.paused and not b.left and b.selection.size() > 0, "resumes, selection untouched")
 
 
 func test_pad_hold_x_draws_a_box():

@@ -223,3 +223,16 @@ Done as planned, with these differences:
 - **Known:** the "Towers" and "Wall and gate" names stand beside the wall, not on the tower blocks, so in a town the
   towers' name floats in the middle left; the red outline on focus ties it to the blocks. The X panel keeps its 0.75
   black dim, so the plan behind it is barely visible. Not tested: a real gamepad.
+
+## Task 9: close (main session, 2026-11-15)
+
+- Full selfcheck on the merged branch: 386 tests, exit 0; BATTLE / CAMPAIGN lines equal to `main` (timings aside).
+- Frame rate on a quiet machine, `main` vs `look-pass`: `docs/decisions.md` "Look pass frame rate" (about -2 % average,
+  about -8 % on the slowest 1 % of frames at 2000 units).
+- Whole-branch review (fresh reviewer). Fixed: pad B on the pause panel left the battle with no confirm, now it
+  resumes (only the Leave button leaves); the map's "Choose where to march" text now says to move to a place first;
+  new test that every building key has a place in every city layout. Checked and not a bug: the quick battle
+  description uses INK_DIM, but it sits on the parchment panel. Left open (small, latent): a second glide of the same
+  army can snap its pin (`map_screen.gd` `_glide_along`); `Ink.castle` resets the canvas transform after its shadow;
+  `_draw_top` allocates per draw (small map); the result panel's Back hint is hard-coded "Esc · B".
+- Moved the road stop next to Saint Orrin's Ruin (map data, drawing only) so its focus box no longer hides the name.
