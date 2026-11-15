@@ -49,7 +49,8 @@ static func _defend(sim: BattleSim, side: int) -> void:
 
 
 ## While the gate stands: infantry charges (cut off, it batters the gate), ranged troops hold outside at a share of
-## their reach from the gate and shoot the wall, cavalry waits CAV_WAIT metres out. Once it is broken or there is none:
+## their reach from the gate and shoot the wall, cavalry waits CAV_WAIT metres out (with no infantry
+## left it batters the gate itself). Once it is broken or there is none:
 ## infantry and cavalry hold the keep's yard (walking through the gap), ranged troops charge. With no melee troops
 ## left the ranged troops charge too.
 static func _attack(sim: BattleSim, side: int) -> void:
@@ -67,7 +68,10 @@ static func _attack(sim: BattleSim, side: int) -> void:
 		sim.give_order(side, "rng", BattleSim.Order.CHARGE)
 	else:
 		sim.give_order(side, "inf", BattleSim.Order.CHARGE)
-		_hold(sim, side, "cav", sim.gate_outside(CAV_WAIT))
+		if sim.group_count(side, "inf") > 0:
+			_hold(sim, side, "cav", sim.gate_outside(CAV_WAIT))
+		else: # nobody left to batter the gate: the riders do it
+			sim.give_order(side, "cav", BattleSim.Order.CHARGE)
 		if melee == 0:
 			sim.give_order(side, "rng", BattleSim.Order.CHARGE)
 		elif reach < INF:

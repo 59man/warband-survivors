@@ -274,3 +274,19 @@ func test_step_cost_at_3000_units(): # field x3, armies engaged: measure steps 3
 	print("SIM step at 3000 units: %.2f ms" % ms)
 	# ponytail: the 5 ms goal was missed with identical results (about 12 ms here, from 21.5); this guards the gain
 	T.ok(ms < 15.0, "step under 15 ms")
+
+
+## Placement order comes from the unit keys sorted as text, never from how StringName keys happen to sort in memory.
+func test_expand_sorts_keys_as_text() -> void:
+	var st := BattleSetup.new()
+	st.sides = [{ faction = "humans", controller = "ai", hero = "", units = { spearman = 1 } }]
+	var s := BattleSim.new(st)
+	var got: Array = s._expand({ &"zz_late": 1, &"aa_early": 1, &"mm_mid": 1 })
+	T.eq(
+		got.map(
+			func(k):
+				return String(k),
+		),
+		["aa_early", "mm_mid", "zz_late"],
+		"alphabetical",
+	)

@@ -111,3 +111,12 @@
   String keys; the presets and tests do not (a sim fix would sort the keys as Strings).
 - Open: the scripted campaign's 0.25 siege now runs to the 900 s limit (the attacking cavalry waits at `CAV_WAIT` for
   a gate the dead swarm never broke). It was 41 s before. It ends with the defender as winner.
+
+## Fixes after Task 9 (main session)
+- `BattleSim._expand` sorted unit keys with `Array.sort()`; StringName keys (`{ spearman = 1 }`) sort by address, so the
+  placement order (which types stand in front) could change with unrelated code changes. Now sorted as text. Every
+  seed's result changes once: the scripted campaign went from a win on turn 42 to a loss on turn 10 (seeds 1-3, one
+  fought battle, the Dead take every city); `defence` 79.6 -> 42.7 s. Balance is the owner's call; `docs/task.md` lists it.
+- Attacking cavalry with no infantry left now charges (and batters the gate) instead of waiting `CAV_WAIT` out for
+  the whole time limit (a 900 s siege seen in the scripted campaign).
+- `siege_balance.gd` lines unchanged by both fixes (it already used String keys).

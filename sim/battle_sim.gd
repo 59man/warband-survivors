@@ -1206,7 +1206,10 @@ func _place(side: int, counts: Dictionary, at: Vector2) -> void:
 
 func _expand(counts: Dictionary) -> Array:
 	var keys := counts.keys()
-	keys.sort()
+	keys.sort_custom(
+		func(a, b) -> bool:
+			return String(a) < String(b),
+	) # StringName keys sort by address otherwise
 	var out := []
 	for k: String in keys:
 		for n in counts[k]:

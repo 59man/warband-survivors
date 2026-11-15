@@ -233,3 +233,13 @@ func test_no_time_limit_in_a_field_battle() -> void:
 	var s := BattleSim.new(st)
 	s.time = GameData.SIEGE_TIME_LIMIT + 1.0
 	T.ok(not s.over(), "a field battle has none")
+
+
+## With no infantry left to batter the gate, the waiting riders do it instead of waiting forever.
+func test_riders_batter_the_gate_when_no_infantry_is_left() -> void:
+	var s := siege({ rider = 20 }, { spearman = 5 }, 1, { inf = "keep" })
+	run(s, 30 * 30)
+	T.ok(
+		s.gate.hp < s.gate.max_hp,
+		"the gate took damage (%.0f / %.0f)" % [s.gate.hp, s.gate.max_hp],
+	)
