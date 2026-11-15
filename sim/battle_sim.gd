@@ -41,6 +41,8 @@ var rng := RandomNumberGenerator.new()
 var events: Array[Dictionary] = []
 ## Blocked ground and paths; null when the setup has no blocks, so a field battle costs nothing extra.
 var nav: NavGrid
+## The setup's blocked rects ({rect, piece}), for the view to draw; empty in a field battle.
+var blocks: Array[Dictionary] = []
 ## Siege (see BattleSetup.add_city); kind is "field" without one. The gate is a structure on the defender's side: it is
 ## in `units` (last of the starting ones) but in no count, group, grid or result. Its cells block until it dies.
 var kind := "field"
@@ -107,6 +109,7 @@ func _init(setup: BattleSetup) -> void:
 	rng.seed = setup.seed
 	var ats: Array[Vector2] = []
 	arena = setup.arena
+	blocks = setup.blocks
 	if not setup.blocks.is_empty():
 		nav = NavGrid.new(arena)
 		for b: Dictionary in setup.blocks:

@@ -45,6 +45,8 @@ class Tracer extends RefCounted:
 ## What draws the units. Assign a stand-in before setup() to replace the default UnitRenderer.
 var renderer
 var ground: MeshInstance3D
+## The town of a siege (blocks in the sim), else null.
+var city: CityView
 ## One root node per sim terrain feature, in the order of sim.terrain, named "<kind>_<index>".
 var terrain_nodes: Array[Node3D] = []
 
@@ -74,6 +76,12 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 		if f.kind == "hill":
 			_hills.append({ pos = f.pos, r = f.r })
 	_build_ground()
+	if sim.nav != null:
+		city = CityView.new()
+		city.name = "City"
+		city.ground_height = ground_height_at
+		add_child(city)
+		city.setup(sim.blocks, { rect = sim.gate_rect } if sim.gate != null else { })
 	for i in sim.terrain.size():
 		var f: Dictionary = sim.terrain[i]
 		var n := _build_feature(f)
@@ -108,6 +116,8 @@ func sync(blend: float, dt: float) -> void:
 			if t.life <= 0.0:
 				t.life = 0.0
 				t.node.visible = false
+	if city != null and _sim.gate != null and _sim.gate.dead:
+		city.break_gate() # state, not the gate_break event: a frame of several steps keeps only the last step's events
 	if new_step:
 		for e in _sim.events:
 			renderer.play(e)
