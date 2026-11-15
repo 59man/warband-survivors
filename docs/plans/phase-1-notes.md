@@ -1,0 +1,63 @@
+# Phase 1: notes between tasks
+
+What finished tasks changed against the plan, for the briefs of later tasks. Newest last.
+
+## Task 1 (b379ceb)
+- `Presets.play` has a fifth parameter `profile := false` and returns `prof_ms`.
+- `BattleSetup.scale_units` builds new count dictionaries (preset constants are read-only).
+- `BattleSim.RANK` removed; `_place` uses `Formations.rank_width`. `last_stand` places its humans 16 wide.
+- `quick_battle.gd` uses `battle_size` (not `size`, which clashes with `Control.size`). `Settings` is not read yet.
+- Only `field` uses `arena_for(total)`; the other presets keep 160x100.
+- `--measure` stops when the battle ends; `field` ends after 9 to 15 s of sim time.
+- Real-GPU measurement without a desktop window works:
+  `gamescope --backend headless -W 1280 -H 800 -w 1280 -h 800 -- godot --path . -- --preset=field --seed=1 --watch --vsync=off --measure=N --size=S`.
+
+## Task 11 (6927d88)
+- Saves: header (magic "ASHB", version, SHA-256 of the body) + `var_to_bytes`; written to `.tmp` then renamed.
+  A newer version than the game reads as "damaged".
+- `SaveGame.write_file(path, version, data)` is public. `slots()` entries are `{slot, turn, saved_at, error}`;
+  unloadable slots sort last. Continue skips slots with an `error`; Load shows `SaveGame.message(error)`.
+- `armies_at()` returns army ids. `to_dict/from_dict` walk every script var, so new state vars save automatically.
+
+## Task 12 (0faff58)
+- Armies are addressed by id everywhere; cities and factions by index. Helpers: `army_index(id)`,
+  `add_army(faction, node, units, hero := "") -> id`, `next_seed()`, `sync_rng()` after direct `rng` use.
+- `move_army` sets `army.target`, clears it on arrival; returns `{}` while a battle is pending. Field battle moves the
+  attacker onto the hostile node, a siege leaves it. Both set `moves_left = 0`. Unowned cities are taken on pass.
+  Task 13's "resolve at once when no human is involved" goes inside `move_army`.
+- `advance()` returns the pending battle first and does not clear it: `apply_result` must set
+  `state.pending_battle = {}`. With no alive human faction it returns `{kind = "round", turn}` after each round
+  (Task 14's bot must expect it). AI turns run inside `advance()` via the stub `_ai_turn(faction)`, which Task 14
+  replaces with `CampaignAI.take_turn(self, faction)`.
+- Market test in the plan needed `buildings.keep = 2` (keep-level rule). Zero counts are erased from unit dicts.
+
+## Task 15 (05e89c4)
+- New `ui/ui_theme.gd` (`UiTheme`: text 20 px, titles 26 px, gold focus border); every new screen reuses it.
+- `Controls.ensure()` adds gamepad A/B to `ui_accept`/`ui_cancel` (Godot's defaults had none here).
+  New actions: `map_city` (Y, key C), `map_end_turn` (X, key X). Enter is accept, not end turn. Esc = `pause` (menu),
+  which wins over `ui_cancel`: screens closing on `ui_cancel` must handle that.
+- `CampaignScene`: static `current`, static `save_dir`; `map`, `show_map()`, `show_city(city)` (placeholder line until
+  Task 16), `open_menu()/close_menu()`, `_advance()` (Task 17 replaces its "battle" and "over" branches),
+  `_after_move()`, static `describe(entry)`, `slot_name(slot)`.
+- `MapScreen`: `open(c)`, `refresh()` after any state change, `lock(bool)` (the city screen locks the map while
+  open), signals `end_turn_pressed`, `city_opened(city)`, `army_moved`. "Own" = faction in `state.current`.
+- `Campaign.income(faction)` added. `Battle.MENU_SCENE` is still `quick_battle.tscn` (Task 17).
+- `--campaign-shot=<prefix>` saves under `user://shot_saves`. `project.godot` name "Ashen Banners" moves `user://`.
+- Armies do not keep walking to `target` on later turns; the person re-issues the move.
+
+## Task 16 (72c0562)
+- `data/city_layouts.gd` already exists (made here, matches the plan's `CityLayouts.TOWN`; houses are
+  `{piece = "house", rect}` in `buildings`; plus `BY_SIZE := {"town": TOWN}`). Task 9 extends it, not re-creates it.
+- New action `city_panel` (X, key X). The city screen consumes `ui_cancel` and `pause` itself.
+- `CampaignScene.city_screen`; `show_city` locks the map, `closed` runs `_close_city()` (hide, `map.refresh()`,
+  unlock). Keep lock/refresh paired if Task 17 changes these. `CityScreen.refresh()`, `open_panel()` are public.
+- A full-rect Control directly under a `CanvasLayer` gets size 0: use `set_anchors_and_offsets_preset` on new
+  full-screen screens.
+
+## Task 2 (ff13b28)
+- Sim step at 3000 units 25 -> 15.4 ms (scripted), results identical (field hash 370813494 in
+  `test_field_hash_unchanged`). 5 ms not reachable without changing results: rear ranks re-think every 0.2 s and must
+  scan whole 8 m front cells (about 6 ms at 3000). Step 0 spikes to about 100 ms (first CHARGE: all units re-think).
+  Options, all rule changes: far units re-think less often, a finer search grid, spread step 0. `ponytail:` on
+  `_nearest`. Cost test asserts < 15 ms.
+- Worktrees live in `.claude/worktrees/` (gitignored); `.claude/.gdignore` keeps Godot out, selfcheck skips `./.claude`.
