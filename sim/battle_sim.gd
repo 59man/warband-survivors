@@ -39,6 +39,8 @@ var rng := RandomNumberGenerator.new()
 ## Filled during a step, emptied at the start of the next. Spawn events from _init and from spawn() calls
 ## between steps are cleared by the next step() unseen, so a view builds its first picture from `units`.
 var events: Array[Dictionary] = []
+## Blocked ground and paths; null when the setup has no blocks, so a field battle costs nothing extra.
+var nav: NavGrid
 
 ## Dev aid: with `profile` on, step() adds the microseconds each phase took into `prof_us` (think is part of the
 ## unit update loop, move is the rest of it).
@@ -51,6 +53,7 @@ var _orders_dirty := false # an order changed: slots are recomputed and every un
 var _rethink := false
 var _ai_due := { } # side index to true: a unit spawned for a computer side, which decides again this step
 var _push := PackedVector2Array() # per unit id, crowd push from the last think
+var _via := PackedVector2Array() # per unit id, the waypoint round a wall from the last think; INF = straight
 # Per unit id copies of what the searches read, as packed arrays (much faster to scan than the SimUnit objects).
 # pos and dead are copied at the start of every step and kept live during it; side, ranged class and radius are fixed.
 var _pos := PackedVector2Array()
@@ -93,6 +96,10 @@ func _init(setup: BattleSetup) -> void:
 	rng.seed = setup.seed
 	var ats: Array[Vector2] = []
 	arena = setup.arena
+	if not setup.blocks.is_empty():
+		nav = NavGrid.new(arena)
+		for b: Dictionary in setup.blocks:
+			nav.set_blocked(b.rect, true)
 	_tw = int(arena.size.x / TARGET_CELL) + 1 # positions stay inside the arena, so every cell index fits
 	_th = int(arena.size.y / TARGET_CELL) + 1
 	_gw = int(arena.size.x / CELL) + 1
@@ -155,6 +162,8 @@ func step() -> void:
 	var t1 := Time.get_ticks_usec() if profile else 0
 	_orders_phase()
 	var t2 := Time.get_ticks_usec() if profile else 0
+	if nav != null:
+		nav.begin_step()
 	for u in units:
 		if not u.dead:
 			_update(u)
@@ -170,12 +179,10 @@ func step() -> void:
 
 func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 	var r: float = GameData.UNITS[key].radius
-	var u := SimUnit.from_data(
-		key,
-		side,
-		pos.clamp(arena.position + Vector2(r, r), arena.end - Vector2(r, r)),
-		units.size(),
-	)
+	var p := pos.clamp(arena.position + Vector2(r, r), arena.end - Vector2(r, r))
+	if nav != null and nav.is_blocked(p):
+		p = nav.nearest_free(p).clamp(arena.position + Vector2(r, r), arena.end - Vector2(r, r))
+	var u := SimUnit.from_data(key, side, p, units.size())
 	u.terrain = terrain_at(u.pos)
 	u.mods = GameData.TERRAIN.get(u.terrain, { })
 	units.append(u)
@@ -185,6 +192,7 @@ func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 	_hi.append(arena.end - Vector2(r, r))
 	_set_mods(u)
 	_push.append(Vector2.ZERO)
+	_via.append(Vector2.INF)
 	_pos.append(u.pos)
 	_dead.append(0)
 	_side.append(side)
@@ -536,10 +544,11 @@ func _update(u: SimUnit) -> void:
 	var speed := _speed[u.id]
 	var vel := Vector2.ZERO
 	var t := u.target
+	var via := _via[u.id]
 	if u.mode == Mode.HERO:
 		vel = sides[u.side].hero_move * speed
 	elif u.mode == Mode.FORMATION and (t == null or u.ranged): # ranged units keep their slot and shoot from it
-		var to_slot := u.slot - u.pos
+		var to_slot := (u.slot if via == Vector2.INF else via) - u.pos
 		var d := to_slot.length()
 		if d > GameData.SLOT_TOLERANCE:
 			vel = to_slot / d * minf(speed, d / STEP) # never overshoots the slot
@@ -550,7 +559,7 @@ func _update(u: SimUnit) -> void:
 			dist > rch * STOP_AT
 			and (u.mode == Mode.FREE or (u.mode == Mode.FORMATION and not u.ranged))
 		):
-			vel = u.pos.direction_to(t.pos) * speed
+			vel = u.pos.direction_to(t.pos if via == Vector2.INF else via) * speed
 		if u.cooldown <= 0.0 and dist <= rch + t.radius:
 			_hit(u, t)
 	if vel != Vector2.ZERO:
@@ -560,7 +569,15 @@ func _update(u: SimUnit) -> void:
 	u.run = u.run + speed * STEP if vel != Vector2.ZERO else 0.0
 	var mv := (vel + _push[u.id] * PUSH) * STEP
 	_moved2 = maxf(_moved2, mv.length_squared()) # clamping into the arena only shortens a move
-	u.pos = (u.pos + mv).clamp(_lo[u.id], _hi[u.id])
+	var np := (u.pos + mv).clamp(_lo[u.id], _hi[u.id])
+	if nav != null and nav.is_blocked(np): # slide along the wall: x only, then y only, else stay
+		if not nav.is_blocked(Vector2(np.x, u.pos.y)):
+			np = Vector2(np.x, u.pos.y)
+		elif not nav.is_blocked(Vector2(u.pos.x, np.y)):
+			np = Vector2(u.pos.x, np.y)
+		else:
+			np = u.pos
+	u.pos = np
 	_pos[u.id] = u.pos
 
 
@@ -630,6 +647,23 @@ func _think(u: SimUnit) -> void:
 						else Vector2.RIGHT.rotated(rng.randf() * TAU)
 					)
 	_push[u.id] = push
+	if nav != null:
+		_via[u.id] = _way(u)
+
+
+## Where the unit steers instead of straight at its slot or target (as _update picks them) when blocked ground is in
+## the way; INF = straight there. With no path at all it also goes straight and slides along the wall.
+func _way(u: SimUnit) -> Vector2:
+	var t := u.target
+	var dest: Vector2
+	if u.mode == Mode.FORMATION and (t == null or u.ranged):
+		dest = u.slot
+	elif t != null and u.mode != Mode.HERO:
+		dest = t.pos
+	else:
+		return Vector2.INF
+	var w := nav.waypoint(u.pos, dest)
+	return Vector2.INF if w == dest else w
 
 
 ## Nearest living enemy to `from`; cavalry counts ranged units as closer. Gives exactly what the first version gave,
