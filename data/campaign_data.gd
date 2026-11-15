@@ -3,7 +3,7 @@ class_name CampaignData
 ## All values are proposals, tuned by the owner playing.
 
 ## Raise when the save format changes; older saves are then refused with a plain message.
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 
 const RECRUIT_BATCH := 10 # troops hired at once
 const CITY_INCOME := 50 # gold per owned city per turn
@@ -12,13 +12,16 @@ const HERO_OUT_TURNS := 3 # a hero who falls in battle is back after this many t
 const LOOT_SHARE := 0.25 # the winner gets this share of the gold value of the loser's losses
 const AUTO_RESOLVE_ODDS := 3.0 # a calculated battle is offered at this strength ratio or better
 const AUTO_JITTER := 0.2 # a calculated battle's strength varies by up to this share
-const AUTO_GATE_WEIGHT := 2.0 # in a calculated siege, each gate hit point adds this much to the defender's strength
+const AUTO_GATE_WEIGHT := 0.2 # in a calculated siege, each gate hit point adds this much to the defender's strength
+const AUTO_TOWER_WEIGHT := 400.0 # ... and each tower this much
 const BATTLE_TERRAIN := 12 # terrain features on a campaign battle's field
 const PROMOTE_BARRACKS := 2 # barracks level needed to promote troops
+const GATE_REPAIR := 5000.0 # gate hit points a city repairs each round, up to its wall level's maximum
 
 ## levels[n - 1] is the price of reaching level n, so levels.size() is the highest level.
 ## No building other than the keep may stand above the keep's level.
 ## income[n]: market gold per turn at level n. gate_hp[n]: gate hit points at wall level n (0 = no wall).
+## count[n]: towers standing at level n. requires: building key to the level it needs first.
 const BUILDINGS := {
 	"keep": {
 		name = "Keep",
@@ -35,8 +38,14 @@ const BUILDINGS := {
 	},
 	"wall": {
 		name = "Wall and gate",
-		gate_hp = [0, 3000, 6000],
+		gate_hp = [0.0, 30000.0, 60000.0],
 		levels = [{ cost = 200, turns = 3 }, { cost = 400, turns = 4 }],
+	},
+	"towers": {
+		name = "Towers",
+		count = [0, 2, 4],
+		requires = { wall = 1 },
+		levels = [{ cost = 250, turns = 3 }, { cost = 400, turns = 3 }],
 	},
 }
 
@@ -94,14 +103,14 @@ const START := {
 		{
 			node = 1,
 			owner = -1,
-			size = "town",
+			size = "village",
 			buildings = { keep = 1, barracks = 0, market = 0, wall = 0 },
 			garrison = { },
 		},
 		{
 			node = 2,
 			owner = 1,
-			size = "town",
+			size = "city",
 			buildings = { keep = 2, barracks = 2, market = 1, wall = 1 },
 			garrison = { swarm = 600, shooter = 60, charger = 40 },
 		},

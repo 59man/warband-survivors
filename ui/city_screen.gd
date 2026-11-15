@@ -10,9 +10,9 @@ extends Control
 
 signal closed
 
-const PLAN_RECT := Rect2(16, 68, 800, 640) # the layout's 80 x 64 m at SCALE
+const PLAN_RECT := Rect2(16, 68, 800, 640) # the walls of any layout fit in it, at plan_scale
 const SIDE_RECT := Rect2(832, 68, 432, 640)
-const SCALE := 10.0 # pixels per metre
+const MAX_SCALE := 10.0 # pixels per metre; a bigger city is drawn smaller (plan_scale)
 const PLACE_SIZE := Vector2(150, 96)
 const BACKDROP := Color("#14160f")
 const GROUND := Color("#1c2017")
@@ -30,6 +30,7 @@ var panel_open := false
 var _places := { } # building key to its Button on the plan
 var _rows := { } # building key to its Label at the side
 var _focus_key := ""
+var _scale := MAX_SCALE # pixels per metre of the open city's plan
 var _bar_name: Label
 var _bar_gold: Label
 var _summary: Label
@@ -94,6 +95,12 @@ func row_text(key: String) -> String:
 	var ct: Dictionary = c.state.cities[city]
 	var level: int = ct.buildings.get(key, 0)
 	var head := "%s   level %d of %d" % [info.name, level, info.levels.size()]
+	if key == "wall" and ct.gate_hp < info.gate_hp[level]:
+		head += "\nGate %d / %d, repairs %d per turn" % [
+			ceili(ct.gate_hp),
+			int(info.gate_hp[level]),
+			int(CampaignData.GATE_REPAIR),
+		]
 	if ct.building.get("key", "") == key:
 		return head + "\nBuilding: " + _turns(ct.building.turns_left)
 	if level >= info.levels.size():
@@ -235,6 +242,7 @@ func _build() -> void:
 	_bar_gold.custom_minimum_size.x = 264
 	_bar_gold.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var layout: Dictionary = CityLayouts.BY_SIZE[c.state.cities[city].size]
+	_scale = plan_scale(layout)
 	for key: String in CampaignData.BUILDINGS:
 		_add_place(key, layout)
 	_build_side()
@@ -243,22 +251,29 @@ func _build() -> void:
 	_build_panel()
 
 
-## The place of a building on the plan: the keep, the gate (the wall and gate building) or a piece of the layout
-## named after the building key.
+## The place of a building on the plan: the keep, the gate (the wall and gate building), the first tower place or a
+## piece of the layout named after the building key.
 func _add_place(key: String, layout: Dictionary) -> void:
 	var metres := Rect2()
 	if key == "keep":
 		metres = layout.keep.rect
 	elif key == "wall":
 		metres = layout.gate
+	elif key == "towers": # the tower place nearest the gate
+		metres = Rect2(
+			layout.towers[0] - Vector2.ONE * BattleSetup.TOWER_SIZE / 2.0,
+			Vector2.ONE * BattleSetup.TOWER_SIZE,
+		)
 	else:
 		for b: Dictionary in layout.buildings:
 			if b.piece == key:
 				metres = b.rect
-	var size := PLACE_SIZE.max(metres.size * SCALE)
-	var pos := PLAN_RECT.get_center() + metres.get_center() * SCALE - size / 2.0
+	var size := PLACE_SIZE.max(metres.size * _scale)
+	var pos := PLAN_RECT.get_center() + metres.get_center() * _scale - size / 2.0
 	if key == "wall": # the gate is a thin slit in the wall: the button stands just inside it
-		pos.x = PLAN_RECT.get_center().x + metres.end.x * SCALE
+		pos.x = PLAN_RECT.get_center().x + metres.end.x * _scale
+	if key == "towers" and _places.has("wall"): # the gate's button stands on the same side: keep them apart
+		pos.y = minf(pos.y, _places.wall.position.y - size.y)
 	pos = pos.clamp(PLAN_RECT.position, PLAN_RECT.end - size)
 	var b := Button.new()
 	b.size = size
@@ -494,6 +509,7 @@ func _draw() -> void:
 		return
 	var ct: Dictionary = c.state.cities[city]
 	var layout: Dictionary = CityLayouts.BY_SIZE[ct.size]
+	_scale = plan_scale(layout)
 	var walled: bool = ct.buildings.get("wall", 0) >= 1
 	var col: Color = GameData.FACTIONS[c.state.factions[ct.owner].key].colour if ct.owner >= 0 else STONE
 	draw_rect(Rect2(Vector2.ZERO, size), BACKDROP)
@@ -520,4 +536,18 @@ func _draw_wall(r: Rect2, colour: Color, solid: bool) -> void:
 
 
 func _px(metres: Rect2) -> Rect2:
-	return Rect2(PLAN_RECT.get_center() + metres.position * SCALE, metres.size * SCALE)
+	return Rect2(PLAN_RECT.get_center() + metres.position * _scale, metres.size * _scale)
+
+
+## Pixels per metre that put the layout's walls (centred on the plan) inside PLAN_RECT, at most MAX_SCALE.
+static func plan_scale(layout: Dictionary) -> float:
+	var half := Vector2.ZERO
+	for w: Rect2 in layout.walls:
+		half = half.max(w.position.abs()).max(w.end.abs())
+	return minf(MAX_SCALE, minf(PLAN_RECT.size.x / 2.0 / half.x, PLAN_RECT.size.y / 2.0 / half.y))
+
+
+## A rect of the layout, in metres, as the plan draws it (a test hook).
+static func plan_px(layout: Dictionary, metres: Rect2) -> Rect2:
+	var k := plan_scale(layout)
+	return Rect2(PLAN_RECT.get_center() + metres.position * k, metres.size * k)

@@ -3,26 +3,34 @@
 Single-player game made for its owner to play, on a CachyOS desktop (integrated GPU only) and a Steam Deck.
 Godot 4.7, GDScript, no addons.
 
-**Start here, in this order:** `docs/task.md` (the owner's own tasks; read his comments there and act on them), `tasks/todo.md` (handoff and next action), `docs/plan.md` (12 phases, status table,
+**Start here, in this order:** `docs/user_task.md` (the owner's open tasks; read his comments there and act on them; finished ones move to `docs/user_task_finished.md`), `tasks/todo.md` (handoff and next action), `docs/plan.md` (12 phases, status table,
 how sessions run), the current phase plan in `docs/plans/`, `docs/decisions.md` (dated decisions with their numbers),
 and `docs/design.md` (the approved design) when a task needs the why.
 
 ## Commands
 
-- Play: `godot --path .` opens the quick battle menu (pick a preset; Esc or Start shows all controls).
-  Dev: `godot --path . -- --preset=last_stand [--seed=N]` starts a battle at once.
+- Play: `godot --path .` opens the main menu (new campaign, continue, load, quick battle, battle size). In a battle
+  Esc or Start shows all controls (three help pages). Dev: `godot --path . -- --preset=siege [--seed=N]` starts a
+  battle at once (presets in `game/presets.gd`: skirmish, last_stand, mirror, field, siege, defence).
 - Self-check, the one command to run before saying anything works: `tools/selfcheck.sh`. It parse-checks every
-  `.gd`, runs the tests (`godot --headless --path . -s tests/run.gd`, last line `TESTS passed=N failed=M`) and three
-  scripted battles with every side computer-played (`BATTLE preset=... step_avg=... peak_units=...` lines), and
-  exits non-zero on the first failure, a `SCRIPT ERROR`, or `last_stand` peaking under 300 units.
+  `.gd`, runs the tests (`godot --headless --path . -s tests/run.gd`, last line `TESTS passed=N failed=M`), six
+  scripted battles with every side computer-played (`BATTLE preset=... step_avg=... peak_units=...` lines) and one
+  scripted campaign (`CAMPAIGN ...` line), checks `assets/sounds/SOURCES.txt`, and exits non-zero on the first
+  failure, a `SCRIPT ERROR`, or `last_stand` peaking under 300 units.
 - One scripted battle: `godot --headless --path . -s tests/scripted_battle.gd -- --preset=last_stand --seed=1`
+- Scripted campaign (a bot plays the Humans): `godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1`
+- Siege balance measurement (about 2.5 min, `SIEGE` lines with targets): `godot --headless --path . -s tests/siege_balance.gd`
+- Frame rate of the real game at three battle sizes (opens a window, owner runs it): `tools/perf_game.sh`
 - Screenshots on a virtual display, so the desktop is not touched (look at them for anything visible):
   - whole battle with HUD, real input path: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -- --shot=build/shots/battle`
   - battle view only: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/b.png [--preset=..] [--seconds=10] [--hold] [--hill]`
+    (a siege needs the camera on the town: `--preset=siege [--size=village|town|city] [--towers=N] --watch --focus=200,80 --distance=70`)
+  - campaign screens: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -- --campaign-shot=build/shots/c [--shot=build/shots/b]`
   - unit models: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_units_shot.gd -- --out=build/shots/units.png [--action]`
   - mouse picking in the real window: see the header of `tests/check_picking.gd`
 - After adding or renaming a script with `class_name`: `godot --headless --path . --import`
 - Parse check of one file: `godot --headless --path . --check-only -s file.gd`
+- City kit (wall, gate, tower, keep, buildings): `blender -b -P tools/blender/city.py` writes `assets/models/city/*.glb`.
 - Unit models: `blender -b -P tools/blender/units.py -- [--only key1,key2] [--samples N] [--no-render]` writes
   `assets/models/<key>.glb` and the single-surface `<key>_ss.glb` the game draws. Look at one: `tools/view_model.sh <key>`.
 - GDScript language server for Claude Code: `tools/godot-lsp.sh` (headless editor on port 6005, about 0.65 GB RAM),
@@ -37,20 +45,31 @@ Godot 4.5 to 4.7 came out after the models' training data: before writing Godot 
 
 ## Files
 
-Layers talk downward only: `game/` drives `sim/` and `view/`; `view/` and `ui/` read the sim and never write to it.
+Layers talk downward only: `game/` drives `campaign/`, `sim/` and `view/`; `campaign/` uses `sim/` types only for the
+battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read the sim and never write to it.
 
 - `data/game_data.gd` (`GameData`): every balance number (unit stats, class counters, charge, terrain with its help
-  `desc`, groups). Change balance only here.
+  `desc`, groups, factions, wall-top, towers, siege posts and time limit). `data/campaign_data.gd` (`CampaignData`:
+  buildings, economy, the map, start state, the computer's turn, gate repair, save version) and `data/city_layouts.gd`
+  (`CityLayouts`: village, town, city). Change balance only in `data/`.
+- `campaign/`: the campaign rules as plain objects, no drawing. `campaign_state.gd` (everything a campaign is, to and
+  from a Dictionary), `campaign.gd` (city actions, map movement, turn loop, battle hand-over), `auto_resolve.gd`,
+  `campaign_ai.gd` (a computer faction's turn), `save_game.gd` (slots, version check).
 - `sim/`: the battle rules on a flat 2D plane, no drawing. `battle_sim.gd` (fixed 30 Hz step, deterministic from
   the seed), `sim_unit.gd`, `sim_side.gd`, `combat.gd` (damage rules), `formations.gd`, `side_ai.gd` (the computer
-  side), `battle_setup.gd` / `battle_result.gd` (what goes into and comes out of a battle).
+  side, field and siege plans), `battle_setup.gd` / `battle_result.gd` (what goes into and comes out of a battle;
+  `add_city` builds a siege), `nav_grid.gd` (blocked ground, paths).
 - `view/`: 3D pictures of the sim. `unit_renderer.gd` + `team_colour.gdshader` (approach B, `docs/decisions.md`),
-  `battle_view.gd` (ground, hill/forest/marsh, light, effects, ground height), `camera_rig.gd`.
-- `ui/battle_hud.gd`: status line, order menu, help and pause panel (`help_text()`).
-- `game/`: `quick_battle.tscn` (main scene, preset menu), `battle.gd` / `battle.tscn` (owns sim, view, HUD; input
+  `battle_view.gd` (ground, hill/forest/marsh, light, effects, ground height incl. wall-tops), `camera_rig.gd`,
+  `city_view.gd` (the town from the kit), `battle_audio.gd`.
+- `ui/`: `battle_hud.gd` (status line, order menu, selection, deploy panel, help pages `help_pages()`),
+  `map_screen.gd`, `city_screen.gd`, `ui_theme.gd`, `ui_sound.gd`.
+- `game/`: `main_menu.tscn` (main scene), `campaign_scene.gd` (owns the campaign, screens, battle hand-over),
+  `quick_battle.tscn` (preset menu), `settings.gd` (battle size), `battle.gd` / `battle.tscn` (owns sim, view, HUD; input
   to orders), `controls.gd` (every input action with its key and gamepad binding), `presets.gd` (ready battles).
 - `tests/`: `run.gd` runner, `t.gd` assertions, `test_*.gd`, `scripted_battle.gd`, and the dev shot scripts.
-- `assets/models/`: unit models built by `tools/blender/units.py`.
+- `assets/models/`: unit models built by `tools/blender/units.py`; `assets/models/city/` by `tools/blender/city.py`.
+  `assets/sounds/` with `SOURCES.txt` (source and licence of every clip).
 
 ## Rules
 

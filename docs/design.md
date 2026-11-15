@@ -565,7 +565,14 @@ Detailed steps for each phase are in the implementation plan, written after this
   forest / marsh, effects), `ui/` (HUD, order menu, help) and `game/` (quick battle menu with three presets,
   input, camera). Group orders, terrain, class counters and the charge bonus carry over from the 2D prototype,
   which is deleted. A computer side plays any faction; scripted battles and about 100 tests run headless.
-- A scripted Blender pipeline that builds the ten unit models.
+- Phase 1 (built 2026-11-15, owner's playtest pending): a campaign as the Humans against the computer-played Dead on
+  a map of four cities (map and city screens, buildings, recruiting, turn loop, the Dead's turn, save and load),
+  battles handed over and back at the chosen battle size (ceiling 2000 units), calculated battles, Total War style
+  troop selection, blocked ground with paths, the simplest siege (gate, keep), a city kit, a handful of sounds.
+- Phase 2 (built 2026-11-15, owner's exit test pending): archers on wall-tops, towers that shoot, gate battering,
+  garrison placement before a siege, siege plans for the computer and a 15-minute siege limit, gate damage that stays
+  on the city and is repaired, village / town / city layouts. Numbers in `docs/decisions.md` "Siege balance (phase 2)".
+- A scripted Blender pipeline that builds the ten unit models and the city kit.
 - Measured: 400 units drawn at 330-450 fps on the desktop integrated GPU; the real game holds 60 fps (vsync cap)
   at the peak of `last_stand` (`docs/decisions.md`).
 - Not tested by anyone: a real gamepad, the Steam Deck, frame rate with vsync off.

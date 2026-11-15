@@ -4,8 +4,9 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 `docs/decisions.md`. The 2D prototype's history (v1 to v3) is in git before the `phase-0` merge.
 
 ## Handoff (updated after every task; owner says just "continue" in a new session)
-- Owner's own tasks (play, listen, decide) live in `docs/task.md`: he ticks them and writes comments there. Read
-  it first every session; add a new owner task there, never tick one for him.
+- Owner's own tasks (play, listen, decide) live in `docs/user_task.md`: he ticks them and writes comments there. Read
+  it first every session; add a new owner task there, never tick one for him. Once his comments are clear, move the
+  task (comments verbatim + where they went) to `docs/user_task_finished.md` and keep only open tasks.
 - Design and 12-phase roadmap APPROVED by the owner 2026-11-13 (`docs/design.md`, `docs/plan.md`).
 - How work runs, owner's choice: subagent per task (superpowers:subagent-driven-development) with model-router tiers;
   main session plans, briefs, checks evidence. Owner said 2026-11-13: work on without asking until the session limit;
@@ -22,17 +23,43 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 - Phase 1 progress (branch `phase-1`; what each task changed against the plan: `docs/plans/phase-1-notes.md`):
   done 1, 2 (25 -> 15 ms, 5 ms goal missed), 3 (measured on the real GPU in headless gamescope: ceiling 2000,
   default 1.0; `docs/decisions.md` "Battle size (phase 1)"), 4 skipped (slow frames are sim spikes), 5, 6, 7, 8, 10,
-  9 (merged 73ad660), 11, 12, 13 (f37439f), 14 (435010b), 15, 16, 17 (merged), 18. **Phase 1 is built**; only
-  the owner's playtest (Task 19 Step 1, `docs/task.md` task 1) is left. Selfcheck 272 tests, six scripted battles,
+  9 (merged 73ad660), 11, 12, 13 (f37439f), 14 (435010b), 15, 16, 17 (merged), 18. **Phase 1 is built**;
+  the owner played it 2026-11-15 (`docs/user_task_finished.md` task 1). Selfcheck 272 tests, six scripted battles,
   one scripted campaign, exit 0 (2026-11-15).
   Agent worktrees live in `.claude/worktrees/` (gitignored, `.gdignore`).
-- **NEXT ACTION:** phase 2 (`docs/plans/phase-2-sieges.md`) on branch `phase-2` (from `phase-1`): Task 2 in the
-  main tree (tier-deep), Task 1 in a worktree (tier-standard); then 3, 4, 5 in order, 6 and 7 beside them.
+- **Phase 2 BUILT 2026-11-15** on branch `phase-2` (Tasks 1-9, then two fixes: placement order from text keys,
+  riders batter a gate nobody else can). Selfcheck 359 tests, exit 0; `tests/siege_balance.gd` meets its targets
+  (`docs/decisions.md` "Siege balance (phase 2)"). CLAUDE.md, plan.md status, design.md 16 updated.
+- **NEXT ACTION:** owner played phase 1 and phase 2 (2026-11-15); his feedback is in "Owner feedback 2026-11-15"
+  below, open questions in `docs/user_task.md`. Merge `phase-1` and `phase-2` into `main`, then write the next phase
+  plan in his order: proper assets, campaign map and map actions first, the siege rework, then test again. Work in
+  worktrees (`.claude/worktrees/`), never in the main checkout: the owner plays there.
+- Owner 2026-11-15: no gamepad; pad testing waits for the Steam Deck phase.
 - Small open items from Task 17: the battle HUD status line shows the faction key ("Humans", "Dead") instead of the
   faction name; a fresh campaign offers auto-resolve on the first siege (odds about 3.2, the hero is 13 % of it).
 - Scripted campaign: the Humans' bot wins every seed by turn 42 (only 2 fought battles); balance is the owner's call.
-- Owner's call when back: 3000 units needs a sim rule change (far units re-think less often, etc.); 2000 is the cap.
+- Owner 2026-11-15: keep 2000 as the unit cap (no sim rule change for 3000).
 - A sleep inhibitor (`systemd-inhibit ... sleep 43200`) keeps the desktop awake for this work, started 2026-11-15.
+
+## Owner feedback 2026-11-15 (phase 1 and phase 2 playtests; his words in `docs/user_task_finished.md`)
+Next phase order (owner): build proper assets, the campaign map and proper map actions, then test again.
+- [ ] Menus: show the key / pad button next to each action; rework all campaign UI (campaign map and town screens).
+- [ ] Back = Esc on the keyboard plus an on-screen Back button; never Enter. (Pad back button: decide in phase 11.)
+- [ ] Campaign map army control is hard to use; needs a better UI. He did not know how to start a siege.
+- [ ] Siege bug: as attacker, the defending soldiers stood outside the walls.
+- [ ] Phase 1 campaign: won in about 5 min, the computer opponent seemed to do nothing; units felt weak but he won
+      every battle almost without recruiting. Check campaign AI activity and balance.
+- [ ] Sounds to replace: arrow (sounds like a laser), clash1, clash2, clash3 (broken), order horn (not a horn).
+      ElevenLabs: allowed, all free-account credits may be spent.
+- [ ] Siege rework (Total War Warhammer style): siege equipment (ram, tower, ladders) built over turns, faster with
+      more soldiers; units with a siege trait (break walls) can assault at once; defenders can sally out; attrition
+      during a siege.
+- [ ] Gate does not open when the defender wants to sally out.
+- [ ] Walls too thin, make them thicker.
+- [ ] Garrison placement: almost impossible to set a formation, e.g. put troops properly on the walls or on towers.
+- Towers: keep their strength for now, rebalance later (owner). Campaign difficulty and auto-resolve on `phase-2`
+  not judged yet (he tested sieges only).
+- Frame rate in his real window matches the hidden-display numbers (`docs/decisions.md` "Battle size (phase 1)").
 
 ## Open, owner-requested (2026-11-14, after the phase 0 playtest)
 - [x] Battle size (Tasks 1-3, 2026-11-15: ceiling 2000 measured, 3000 needs a sim rule change): 500 to 3000 units per battle on the desktop at 60 fps, fallback about 1000. Battle size setting

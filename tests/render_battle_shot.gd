@@ -1,6 +1,6 @@
 extends SceneTree
 ## Dev picture of BattleView, not a test. Run on a virtual display (never on the desktop):
-## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/battle_10s.png [--seed=1] [--preset=skirmish] [--seconds=10] [--hold] [--hill] [--yaw=0] [--distance=45] [--focus=x,y] [--watch]
+## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/battle_10s.png [--seed=1] [--preset=skirmish] [--seconds=10] [--hold] [--hill] [--yaw=0] [--distance=45] [--focus=x,y] [--watch] [--size=village|town|city] [--towers=N]
 ## Builds the preset, steps the sim, and looks at side 0's units from the battle camera. --hold adds a hold marker per group, --hill puts a hill under side 0's start.
 
 
@@ -15,6 +15,8 @@ func _initialize() -> void:
 	var distance := 45.0
 	var focus := Vector2.INF
 	var watch := false
+	var city := "town"
+	var towers := 2
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.get_slice("=", 1)
@@ -30,13 +32,17 @@ func _initialize() -> void:
 			distance = float(a.get_slice("=", 1))
 		elif a.begins_with("--focus="):
 			focus = Vector2(float(a.get_slice("=", 1).get_slice(",", 0)), float(a.get_slice("=", 1).get_slice(",", 1)))
+		elif a.begins_with("--size="): # the city of a siege or defence preset
+			city = a.get_slice("=", 1)
+		elif a.begins_with("--towers="):
+			towers = int(a.get_slice("=", 1))
 		elif a == "--watch":
 			watch = true
 		elif a == "--hold":
 			hold = true
 		elif a == "--hill":
 			hill = true
-	var st := Presets.make(preset, seed_n)
+	var st := Presets.make(preset, seed_n, 1.0, city, towers)
 	if watch: # every side computer-played
 		for d in st.sides:
 			d.controller = "ai"

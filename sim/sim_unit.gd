@@ -18,6 +18,7 @@ var radius: float
 var charge: float = 1.0
 var ranged: bool
 var structure := false # a gate: never moves or thinks, not a troop (GameData.UNITS.gate)
+var on_wall := false # posted on a wall-top: GameData.WALL_TOP mods, never moves, takes no orders, no band (-1)
 var cooldown := 0.0
 var run := 0.0 # metres moved without stopping
 var dead := false
@@ -51,5 +52,5 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.slot = pos
 	u.structure = d.get("structure", false)
 	if u.structure:
-		u.mods = { ranged_in = d.get("ranged_in", 1.0) } # Combat reads it like a terrain's
+		u.mods = { ranged_in = d.get("ranged_in", 1.0), cav_in = d.get("cav_in", 1.0) } # Combat reads it like a terrain's
 	return u

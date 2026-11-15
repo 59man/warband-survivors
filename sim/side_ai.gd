@@ -4,8 +4,10 @@ extends RefCounted
 ## and also at once when a unit spawns for it (_ai_due), so wave units get orders without waiting.
 ## Attacker and defender are roles of a siege, not kinds of side: the computer plays either.
 
-const GATE_INFANTRY := 8.0 # metres inside the gate where defending infantry holds
-const GATE_RANGED := 16.0 # and defending ranged units
+const GATE_INFANTRY := 8.0 # metres inside the gate where the defenders' gate post holds
+const GATE_PLUG := 3.0 # and once the gate is broken, so the gap stays plugged
+const CAV_WAIT := 40.0 # metres outside the gate where attacking cavalry waits while the gate stands
+const RANGE_FRACTION := 0.8 # attacking ranged troops stand at this share of their reach from the gate
 
 
 ## Field battle: every group charges. Siege: see _defend and _attack. Heroes are not steered; they keep the default
@@ -19,37 +21,64 @@ static func think(sim: BattleSim, side: int) -> void:
 		_attack(sim, side)
 
 
-## Infantry holds 8 m inside the gate, ranged 16 m, cavalry in the keep's yard, all facing the nearest foe (the gate
-## side at the start). With no gate, or once it is broken or an attacker is inside the walls, every group charges
-## (a hold line outside the range of a few lingering archers would never end the battle).
+## Behind walls the defenders never charge out. Units on the walls take no orders; every ground group follows its post
+## (BattleSim.post_of): the keep post holds the keep's yard, any other the gate post, just inside the gate (GATE_PLUG
+## once it is broken). When the attackers inside the walls outnumber the ground defenders, or already hold the
+## keep's yard (the clock runs), every group holds the keep's yard. Without walls everybody charges.
+## ponytail: no hysteresis at the keep fall-back; a fight at parity inside can flip it every second.
 static func _defend(sim: BattleSim, side: int) -> void:
-	if sim.gate == null or sim.gate.dead or _attacker_inside(sim):
+	if sim.gate == null and sim.wall_spots.is_empty():
 		sim.give_order(side, "all", BattleSim.Order.CHARGE)
 		return
-	_hold(sim, side, "inf", sim.gate_inside(GATE_INFANTRY))
-	_hold(sim, side, "rng", sim.gate_inside(GATE_RANGED))
-	_hold(sim, side, "cav", sim.keep.pos)
+	var ground := 0
+	var inner := 0
+	for u in sim.units:
+		if u.dead or u.structure:
+			continue
+		if u.side == side:
+			ground += 0 if u.on_wall else 1
+		elif sim.inner.has_point(u.pos):
+			inner += 1
+	var fall_back := inner > ground or sim.keep_hold > 0.0 # or attackers stand alone in the yard, the keep clock running
+	var gate_post := sim.gate_inside(
+		GATE_PLUG if sim.gate != null and sim.gate.dead else GATE_INFANTRY
+	)
+	for g: String in GameData.GROUPS:
+		var keep := fall_back or sim.post_of(side, g) == "keep"
+		_hold(sim, side, g, sim.keep.pos if keep else gate_post)
 
 
-## Ranged and cavalry charge. Infantry charges until the gate is broken (or there is none), then holds the keep's yard
-## and walks there through the gap.
+## While the gate stands: infantry charges (cut off, it batters the gate), ranged troops hold outside at a share of
+## their reach from the gate and shoot the wall, cavalry waits CAV_WAIT metres out (with no infantry
+## left it batters the gate itself). Once it is broken or there is none:
+## infantry and cavalry hold the keep's yard (walking through the gap), ranged troops charge. With no melee troops
+## left the ranged troops charge too.
 static func _attack(sim: BattleSim, side: int) -> void:
-	sim.give_order(side, "rng", BattleSim.Order.CHARGE)
-	sim.give_order(side, "cav", BattleSim.Order.CHARGE)
+	var melee := 0
+	var reach := INF # the shortest reach in the ranged group
+	for u in sim.units:
+		if u.side == side and not u.dead and not u.structure:
+			if u.cls == "rng":
+				reach = minf(reach, u.reach)
+			elif u.cls != "hero":
+				melee += 1
 	if sim.gate == null or sim.gate.dead:
 		_hold(sim, side, "inf", sim.keep.pos)
+		_hold(sim, side, "cav", sim.keep.pos)
+		sim.give_order(side, "rng", BattleSim.Order.CHARGE)
 	else:
 		sim.give_order(side, "inf", BattleSim.Order.CHARGE)
+		if sim.group_count(side, "inf") > 0:
+			_hold(sim, side, "cav", sim.gate_outside(CAV_WAIT))
+		else: # nobody left to batter the gate: the riders do it
+			sim.give_order(side, "cav", BattleSim.Order.CHARGE)
+		if melee == 0:
+			sim.give_order(side, "rng", BattleSim.Order.CHARGE)
+		elif reach < INF:
+			_hold(sim, side, "rng", sim.gate_outside(RANGE_FRACTION * reach))
 
 
 ## HOLD at `point` once: a repeated HOLD would make a new band, and every unit would re-think, each second.
 static func _hold(sim: BattleSim, side: int, group: String, point: Vector2) -> void:
 	if sim.group_count(side, group) > 0 and sim.anchor_of(side, group).distance_to(point) > 0.5:
 		sim.give_order(side, group, BattleSim.Order.HOLD, point)
-
-
-static func _attacker_inside(sim: BattleSim) -> bool:
-	for u in sim.units:
-		if u.side != sim.defender and not u.dead and not u.structure and sim.inner.has_point(u.pos):
-			return true
-	return false

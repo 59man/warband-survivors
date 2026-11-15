@@ -52,6 +52,7 @@ var terrain_nodes: Array[Node3D] = []
 
 var _sim: BattleSim
 var _hills: Array[Dictionary] = [] # {pos: Vector2, r: float}, the hill features of the sim
+var _walls: Array[Rect2] = [] # the sim's wall blocks: units on them stand at GameData.WALL_HEIGHT
 var _colours: Array[Color] = []
 var _last_sim_time := -1.0
 var _tracers: Array[Tracer] = []
@@ -75,11 +76,14 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 	for f in sim.terrain:
 		if f.kind == "hill":
 			_hills.append({ pos = f.pos, r = f.r })
+	for b: Dictionary in sim.blocks:
+		if b.piece == "wall":
+			_walls.append(b.rect)
 	_build_ground()
 	if sim.nav != null:
 		city = CityView.new()
 		city.name = "City"
-		city.ground_height = ground_height_at
+		city.ground_height = _land_height_at # the town stands on the land, not on its own walls
 		add_child(city)
 		city.setup(sim.blocks, { rect = sim.gate_rect } if sim.gate != null else { })
 	for i in sim.terrain.size():
@@ -92,8 +96,17 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 	_build_atmosphere()
 
 
-## Height in metres of the drawn ground at sim point `p`: the highest hill mound over it (see _dome_point), else 0.
+## Height in metres where a unit at sim point `p` stands: the walkway inside a wall block (GameData.WALL_HEIGHT),
+## else the land.
 func ground_height_at(p: Vector2) -> float:
+	for r in _walls:
+		if r.has_point(p):
+			return GameData.WALL_HEIGHT
+	return _land_height_at(p)
+
+
+## Height in metres of the drawn land at sim point `p`: the highest hill mound over it (see _dome_point), else 0.
+func _land_height_at(p: Vector2) -> float:
 	var y := 0.0
 	for h: Dictionary in _hills:
 		var k: float = p.distance_squared_to(h.pos) / (h.r * h.r)
@@ -122,7 +135,8 @@ func sync(blend: float, dt: float) -> void:
 		for e in _sim.events:
 			renderer.play(e)
 			if e.kind == "hit" and e.ranged:
-				_show_tracer(_sim.units[e.attacker].pos, _sim.units[e.target].pos)
+				var from := _sim.units[e.attacker]
+				_show_tracer(from.pos, shot_height(from), _sim.units[e.target].pos)
 
 
 ## One flat arrow per mark ({anchor, facing}) on the ground at its anchor pointing along its facing, in the side's
@@ -173,10 +187,14 @@ func tracer_pool_size() -> int:
 	return _tracers.size()
 
 
-func _show_tracer(from: Vector2, to: Vector2) -> void:
+## Height in metres a unit's shot leaves from: the top of a tower (UNITS top), else a little above the ground it stands on.
+func shot_height(u: SimUnit) -> float:
+	return GameData.UNITS[u.key].get("top", ground_height_at(u.pos) + TRACER_HEIGHT)
+
+
+func _show_tracer(from: Vector2, y0: float, to: Vector2) -> void:
 	if from.distance_to(to) < 0.01:
 		return
-	var y0 := ground_height_at(from) + TRACER_HEIGHT
 	var d := Vector3(to.x - from.x, ground_height_at(to) + TRACER_HEIGHT - y0, to.y - from.y)
 	var t: Tracer
 	for c in _tracers:

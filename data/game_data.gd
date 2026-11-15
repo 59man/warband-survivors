@@ -132,12 +132,12 @@ const UNITS := {
 		cost = 20,
 	},
 	# A siege structure, not a troop: nobody recruits it, it never moves and the sim keeps it out of every count and
-	# group. BattleSetup.gate sets its hit points for a battle. ranged_in: arrows do this share of their damage to it.
+	# group. BattleSetup.gate sets its hit points for a battle. ranged_in: arrows (ranged_in) and cavalry (cav_in) do this share of their damage to it.
 	"gate": {
 		name = "Gate",
 		faction = "",
 		cls = "structure",
-		hp = 3000.0,
+		hp = 30000.0,
 		dmg = 0.0,
 		reach = 0.0,
 		attack_time = 1.0,
@@ -145,6 +145,22 @@ const UNITS := {
 		radius = 3.0,
 		structure = true,
 		ranged_in = 0.1,
+		cav_in = 0.3,
+	},
+	# A siege tower: a structure like the gate that also shoots the nearest enemy within reach of its centre. It is in no
+	# grid (nobody targets it), no count, group or result. top: the height in metres its shots leave from.
+	"tower": {
+		name = "Tower",
+		faction = "",
+		cls = "structure",
+		hp = 1.0,
+		dmg = 20.0,
+		reach = 45.0,
+		attack_time = 0.55,
+		speed = 0.0,
+		radius = 3.0,
+		structure = true,
+		top = 10.0,
 	},
 }
 
@@ -206,6 +222,24 @@ const TERRAIN := {
 	},
 }
 
+## A wall-top is a place, not a terrain: kept out of TERRAIN because random_terrain cycles through its keys. Ranged
+## troops posted on a wall stand there with these modifiers (same keys as TERRAIN) and never move; only ranged attacks
+## reach them. WALL_HEIGHT: the walkway of the kit's 6 m wall (tools/blender/city.py), where the view stands them.
+## WALL_SPACING: metres between wall places along a wall's middle line.
+const WALL_TOP := {
+	name = "Wall-top",
+	range = 1.3,
+	ranged_in = 0.5,
+	desc = "ranged +30 % range, half damage from arrows; nobody can climb up (ladders come later), troops posted here stay on the wall",
+}
+const WALL_HEIGHT := 5.3
+const WALL_SPACING := 1.2
+## Posts of a siege defender's groups (BattleSetup.sides[].posts, group -> post): "walls" (only WALL_GROUPS; the rest,
+## or with no walls, take "gate"), "gate" (hold just inside the gate) or "keep" (hold the keep's yard).
+const POSTS := ["walls", "gate", "keep"]
+const DEFAULT_POSTS := { rng = "walls", inf = "gate", cav = "keep" }
+const WALL_GROUPS := ["rng"]
+
 ## Formations and orders (legacy px / 20). Groups are the unit classes that take orders; the hero belongs to none.
 ## offset: metres along the facing from the hero when following (negative = behind). flank: split left and right
 ## of the other groups. A rank holds FORMATION_RANK units, FORMATION_FILE apart sideways, FORMATION_ROW apart in depth.
@@ -246,3 +280,6 @@ const ARENA_BASE_UNITS := 400
 ## Siege: the city falls when attackers alone stand in the keep's yard for this many seconds, or when the defenders
 ## are all dead. The gate's strength is UNITS.gate.hp; a campaign passes its own per wall level.
 const KEEP_TAKE_TIME := 10.0
+## A siege that has not ended by this time (seconds) ends with the defender as winner: attackers that cannot reach
+## anybody (only archers out of range of the walls) never make a battle that runs forever.
+const SIEGE_TIME_LIMIT := 900.0

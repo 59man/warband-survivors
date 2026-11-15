@@ -75,6 +75,10 @@ func can_build(city: int, key: String) -> String:
 		return "Highest level"
 	if key != "keep" and next > c.buildings.get("keep", 0):
 		return "Needs keep level %d" % next
+	var requires: Dictionary = CampaignData.BUILDINGS[key].get("requires", { })
+	for need: String in requires:
+		if c.buildings.get(need, 0) < requires[need]:
+			return "Needs %s level %d" % [CampaignData.BUILDINGS[need].name, requires[need]]
 	if c.owner < 0 or state.factions[c.owner].gold < levels[next - 1].cost:
 		return "Not enough gold"
 	return ""
@@ -261,7 +265,8 @@ const NO_CAP := 1 << 30 # scale_units cap that never lowers the size
 
 ## The pending battle at battle size `size` (lowered so the battle stays at or under `cap` units). Side 0 is the
 ## attacking army, side 1 the defender: its armies on the node, in a siege also the city's garrison; the hero of the
-## first defending army that has one. Counts are the campaign's times the size (apply_result maps them back).
+## first defending army that has one. Counts and a siege's gate hp are the campaign's times the size (apply_result
+## maps them back).
 func battle_setup(size: float, cap := GameData.MAX_BATTLE_UNITS) -> BattleSetup:
 	var st := _base_setup(size, cap)
 	st.seed = next_seed()
@@ -302,7 +307,15 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 	if pb.kind == "siege":
 		var c: Dictionary = state.cities[pb.city]
 		var wall: int = c.buildings.get("wall", 0)
-		st.add_city(CityLayouts.BY_SIZE[c.size], 1, wall, CampaignData.BUILDINGS.wall.gate_hp[wall])
+		st.add_city(
+			CityLayouts.BY_SIZE[c.size],
+			1,
+			wall,
+			c.gate_hp * st.size, # the gate scales with the troops, so it holds as long at every battle size
+			CampaignData.BUILDINGS.towers.count[c.buildings.get("towers", 0)],
+		)
+		if not st.gate.is_empty():
+			st.gate.max_hp = CampaignData.BUILDINGS.wall.gate_hp[wall] * st.size
 	else:
 		st.sides[0].at = Vector2(0.3 * st.arena.size.x, st.arena.size.y / 2.0)
 		st.sides[1].at = Vector2(0.7 * st.arena.size.x, st.arena.size.y / 2.0)
@@ -375,8 +388,10 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 				lost[i][key] = went[key] - back
 			var left := back
 			for j in p.pools.size():
-				var n := left if j == p.pools.size() - 1 else floori(
-					back * brought[j].get(key, 0) / float(went[key])
+				var n := (
+					left
+					if j == p.pools.size() - 1
+					else floori(back * brought[j].get(key, 0) / float(went[key]))
 				)
 				left -= n
 				if n > 0:
@@ -385,6 +400,13 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 			var a: Dictionary = state.armies[army_index(p.hero_army)]
 			a.hero = ""
 			a.hero_back = state.turn + CampaignData.HERO_OUT_TURNS
+	if pb.kind == "siege" and r.gate_hp >= 0.0: # back from the battle size, like the troops
+		var ct: Dictionary = state.cities[pb.city]
+		ct.gate_hp = clampf(
+			r.gate_hp / setup.size,
+			0.0,
+			CampaignData.BUILDINGS.wall.gate_hp[ct.buildings.get("wall", 0)],
+		)
 	if taken:
 		state.cities[pb.city].owner = parts[0].faction
 		state.armies[army_index(pb.attacker)].node = pb.node
@@ -491,11 +513,15 @@ func _new_round() -> void:
 		if state.factions[i].alive:
 			state.factions[i].gold += income(i)
 	for c: Dictionary in state.cities:
+		var gate_max: float = CampaignData.BUILDINGS.wall.gate_hp[c.buildings.get("wall", 0)]
+		c.gate_hp = minf(c.gate_hp + CampaignData.GATE_REPAIR, gate_max)
 		if c.building.is_empty():
 			continue
 		c.building.turns_left -= 1
 		if c.building.turns_left <= 0:
 			c.buildings[c.building.key] = c.buildings.get(c.building.key, 0) + 1
+			if c.building.key == "wall": # a new gate at the new level's full strength
+				c.gate_hp = CampaignData.BUILDINGS.wall.gate_hp[c.buildings.wall]
 			c.building = { }
 	for a: Dictionary in state.armies:
 		a.moves_left = CampaignData.ARMY_MOVES

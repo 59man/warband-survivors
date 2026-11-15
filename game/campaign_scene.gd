@@ -461,6 +461,8 @@ func _shots(prefix: String) -> void:
 	map.selected = -1
 	var home: Dictionary = current.state.cities[0]
 	show_city(0)
+	home.gate_hp = 1200.0 # a prop for the picture only: a damaged gate shows its line in the wall row
+	city_screen.refresh()
 	city_screen.build_button("barracks").grab_focus() # a disabled place: its reason shows
 	await _shot(prefix + "_city.png")
 	home.buildings.barracks = 2 # a prop for the picture only: promote buttons and every recruit available

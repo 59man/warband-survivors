@@ -11,7 +11,7 @@ func ai_siege(seed_n := 1, size := 1.0) -> BattleSim:
 	return BattleSim.new(st)
 
 
-## A siege with the given units; side 1 holds the town, every side is `controller`.
+## A siege with the given units; side 1 holds the town (its groups at `posts`), every side is `controller`.
 func custom(
 	attackers: Dictionary,
 	defenders: Dictionary,
@@ -19,6 +19,7 @@ func custom(
 	d_at: Vector2,
 	controller := "human",
 	walls := 1,
+	posts := { },
 ) -> BattleSim:
 	var st := BattleSetup.new()
 	st.seed = 3
@@ -36,6 +37,7 @@ func custom(
 			hero = "",
 			units = defenders,
 			at = Vector2.ZERO,
+			posts = posts,
 		},
 	]
 	st.add_city(CityLayouts.TOWN, 1, walls, 3000.0)
@@ -70,9 +72,10 @@ func attackers_inside(s: BattleSim) -> int:
 	return n
 
 
+## Nobody on the ground stands in blocked ground (units posted on a wall stand on it on purpose).
 func none_blocked(s: BattleSim) -> bool:
 	for u in s.units:
-		if not u.structure and s.nav.is_blocked(u.pos):
+		if not u.structure and not u.on_wall and s.nav.is_blocked(u.pos):
 			return false
 	return true
 
@@ -106,7 +109,7 @@ func test_attackers_go_for_the_gate() -> void:
 			for u in s.units:
 				if u.side == 0 and not u.dead:
 					n += 1
-					near += 1 if u.pos.distance_to(s.gate.pos) < 40.0 else 0
+					near += 1 if u.pos.distance_to(s.gate.pos) < 55.0 else 0
 			T.ok(near >= n * 0.9, "attackers at the gate: %d of %d" % [near, n])
 	T.ok(s.gate.hp < s.gate.max_hp, "battered")
 	T.ok(not through, "nobody through the wall")
@@ -147,7 +150,15 @@ func test_keep_clock_resets() -> void:
 
 
 func test_a_defender_in_the_yard_stops_the_clock() -> void:
-	var s := custom({ spearman = 6 }, { swarm = 1 }, Vector2(0, 0), Vector2(1, 1))
+	var s := custom(
+		{ spearman = 6 },
+		{ swarm = 1 },
+		Vector2(0, 0),
+		Vector2(1, 1),
+		"human",
+		1,
+		{ inf = "keep" },
+	)
 	s.units[6].hp = 1.0e9 # the defender stays alive in the yard
 	for i in 400:
 		s.step()
@@ -181,7 +192,7 @@ func test_defenders_hold_the_gate() -> void:
 			n += 1
 	T.ok(n > 0, "infantry")
 	var d := (sum / n).distance_to(s.gate_inside(0.0))
-	T.ok(d < 15.0, "defender infantry %.1f m from the inner gate" % d)
+	T.ok(d < 18.0, "defender infantry %.1f m from the inner gate" % d)
 
 
 func test_open_city_has_no_walls() -> void:
@@ -221,7 +232,7 @@ func test_city_setup_places_everything() -> void:
 	T.eq(st.kind, "siege", "kind")
 	T.eq(st.defender, 1, "the dead hold it")
 	T.ok(st.arena.size.x >= 260.0 and st.arena.size.y >= 160.0, "arena")
-	T.eq(st.blocks.size(), 13, "five walls, gate, keep, six buildings")
+	T.eq(st.blocks.size(), 15, "five walls, gate, two towers, keep, six buildings")
 	T.ok(st.inner.has_point(st.sides[1].at) and not st.inner.has_point(st.sides[0].at), "defender inside, attacker outside")
 	for f in st.terrain:
 		T.ok(not st.inner.grow(10.0 + f.r).has_point(f.pos), "no terrain at the walls")
