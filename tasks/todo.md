@@ -62,8 +62,10 @@ grey-rectangle town plan, plain battle ground).
 - [ ] Gate does not open when the defender wants to sally out.
 - [ ] Walls too thin, make them thicker.
 - [ ] Garrison placement: almost impossible to set a formation, e.g. put troops properly on the walls or on towers.
-- Towers: keep their strength for now, rebalance later (owner). Campaign difficulty and auto-resolve on `phase-2`
-  not judged yet (he tested sieges only).
+- [ ] Campaign map: selecting an army to move is still hard (owner, 2026-11-15, second campaign on `phase-2`).
+- [ ] Auto-resolve too generous: he won a whole `phase-2` campaign with auto-resolve only. Rebalance
+      (`AutoResolve.strength`; it rates a spearman about 29 swarm units).
+- Towers: keep their strength for now, rebalance later (owner). 
 - Frame rate in his real window matches the hidden-display numbers (`docs/decisions.md` "Battle size (phase 1)").
 
 ## Open, owner-requested (2026-11-14, after the phase 0 playtest)
