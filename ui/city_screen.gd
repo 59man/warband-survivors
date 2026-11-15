@@ -76,7 +76,7 @@ func refresh() -> void:
 		_rows[key].text = row_text(key)
 		_rows[key].add_theme_color_override(
 			"font_color",
-			UiTheme.GOLD if key == _focus_key else UiTheme.TEXT,
+			UiTheme.BLOOD if key == _focus_key else UiTheme.INK,
 		)
 	var garrison := _count(ct.garrison)
 	var army := _army_here()
@@ -202,7 +202,7 @@ func _on_place_focus(key: String) -> void:
 	_focus_key = key
 	_msg.text = ""
 	for k: String in _rows:
-		_rows[k].add_theme_color_override("font_color", UiTheme.GOLD if k == key else UiTheme.TEXT)
+		_rows[k].add_theme_color_override("font_color", UiTheme.BLOOD if k == key else UiTheme.INK)
 
 
 func _build_pressed(key: String) -> void:
@@ -237,7 +237,7 @@ func _build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT) # a CanvasLayer parent gives no size by itself
 	_bar_name = UiTheme.label(self, "", UiTheme.TITLE, UiTheme.GOLD)
 	_bar_name.position = Vector2(16, 12)
-	_bar_gold = UiTheme.label(self, "", 22)
+	_bar_gold = UiTheme.label(self, "", 22, UiTheme.TEXT)
 	_bar_gold.position = Vector2(1000, 14)
 	_bar_gold.custom_minimum_size.x = 264
 	_bar_gold.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -295,16 +295,16 @@ func _build_side() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	p.add_child(box)
-	UiTheme.label(box, "Buildings", UiTheme.TITLE, UiTheme.GOLD)
+	UiTheme.heading(box, "Buildings")
 	for key: String in CampaignData.BUILDINGS:
-		_rows[key] = _wrapped(box, UiTheme.TEXT)
+		_rows[key] = _wrapped(box, UiTheme.INK)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(spacer)
 	_summary = UiTheme.label(box, "")
 	_troops = UiTheme.button(box, "Garrison and recruits (X)", Vector2(0, 52))
 	_troops.pressed.connect(open_panel)
-	_msg = _wrapped(box, Color("#e08a6a"))
+	_msg = _wrapped(box, UiTheme.WARN)
 
 
 func _wrapped(parent: Node, colour: Color) -> Label:
@@ -342,11 +342,9 @@ func _build_panel_body() -> void:
 	var ct: Dictionary = c.state.cities[city]
 	var head := HBoxContainer.new()
 	_panel_box.add_child(head)
-	var title := UiTheme.label(
+	var title := UiTheme.heading(
 		head,
 		"%s: garrison and recruits" % CampaignData.MAP.nodes[ct.node].city,
-		UiTheme.TITLE,
-		UiTheme.GOLD,
 	)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_panel_gold = UiTheme.label(head, "", 22)
@@ -354,7 +352,7 @@ func _build_panel_body() -> void:
 		_panel_box,
 		"Recruit (%d at a time)" % CampaignData.RECRUIT_BATCH,
 		UiTheme.FONT,
-		UiTheme.DIM,
+		UiTheme.INK_DIM,
 	)
 	var recruits := GridContainer.new()
 	recruits.columns = 3
@@ -379,13 +377,13 @@ func _build_panel_body() -> void:
 	grid.add_theme_constant_override("v_separation", 6)
 	_panel_box.add_child(grid)
 	for h: String in ["Troop", "Garrison", "", "", "Army", ""]:
-		UiTheme.label(grid, h, UiTheme.FONT, UiTheme.DIM)
+		UiTheme.label(grid, h, UiTheme.FONT, UiTheme.INK_DIM)
 	var can_promote: bool = ct.buildings.get("barracks", 0) >= CampaignData.PROMOTE_BARRACKS
 	for key in keys:
 		_add_troop_row(grid, key, can_promote)
-	_panel_msg = _wrapped(_panel_box, Color("#e08a6a"))
+	_panel_msg = _wrapped(_panel_box, UiTheme.WARN)
 	_panel_msg.custom_minimum_size.x = 1000
-	UiTheme.label(_panel_box, HINT_PANEL, 18, UiTheme.DIM)
+	UiTheme.label(_panel_box, HINT_PANEL, 18, UiTheme.INK_DIM)
 	var close := UiTheme.button(_panel_box, "Close (B)", Vector2(0, 48))
 	close.name = "Close"
 	close.pressed.connect(close_panel)

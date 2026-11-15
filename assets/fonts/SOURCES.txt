@@ -1,0 +1,9 @@
+Fonts, SIL Open Font License 1.1 (full text next to each file), downloaded 2026-11-15 from the google/fonts repository.
+
+IMFeENsc28P.ttf   IM Fell English SC (headings, map labels)
+  https://github.com/google/fonts/tree/main/ofl/imfellenglishsc
+  licence: OFL-IMFellEnglishSC.txt
+
+Alegreya.ttf      Alegreya, variable weight 400-900 (body text, buttons; bold = wght 700 via FontVariation)
+  https://github.com/google/fonts/tree/main/ofl/alegreya  (file "Alegreya[wght].ttf")
+  licence: OFL-Alegreya.txt

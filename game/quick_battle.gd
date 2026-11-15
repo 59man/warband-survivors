@@ -5,19 +5,20 @@ extends Control
 
 const BATTLE_SCENE := "res://game/battle.tscn"
 const MAIN_MENU := "res://game/main_menu.tscn"
-const FONT := 24
+const FONT := 22
 const DESCRIPTIONS := {
 	"skirmish": "Captain and 20 troops against three waves of the dead. Short.",
 	"last_stand": "Captain and 60 veterans against six waves, hundreds of the dead at the peak.",
 	"mirror": "Two computer armies fight each other. You only watch.",
-	"siege": "Your army storms a walled town. Break the gate, then hold the yard in front of the keep for %d s." % GameData.KEEP_TAKE_TIME,
+	"siege": "Your army storms a walled town. Break the gate, then hold the yard in front of the keep for %d s."
+	% GameData.KEEP_TAKE_TIME,
 	"defence": "Your Captain and his men hold a walled town against the dead. Keep the gate shut and the keep yard clear.",
 }
 
 var seed_value := 0
 var battle_size := Settings.battle_size
 var watch := false
-var _seed_label: Label
+var _seed_button: Button
 var _desc: Label
 var _buttons: Array[Button] = []
 
@@ -53,12 +54,12 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_tree().change_scene_to_file(MAIN_MENU)
 		return
 	if e.is_action_pressed(&"reroll", false):
-		seed_value = randi() % 100000
-		_seed_label.text = _seed_text()
+		_reroll()
 		get_viewport().set_input_as_handled()
 
 
 func _build() -> void:
+	theme = UiTheme.make()
 	var bg := ColorRect.new()
 	bg.color = Color("#14160f")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -66,56 +67,47 @@ func _build() -> void:
 	var c := CenterContainer.new()
 	c.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(c)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	c.add_child(col)
+	_text(col, GameData.TITLE, 40, UiTheme.GOLD)
+	var p := PanelContainer.new()
+	col.add_child(p)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
-	c.add_child(box)
-	_text(box, GameData.TITLE, 44, Color.GOLD)
-	_text(box, "Quick battle", FONT, Color.WHITE)
-	_text(box, "", FONT, Color.WHITE)
+	p.add_child(box)
+	UiTheme.heading(box, "Quick battle").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for n in Presets.names():
-		var b := Button.new()
-		b.text = n.capitalize().replace("_", " ")
-		b.custom_minimum_size = Vector2(440, 52)
-		b.add_theme_font_size_override("font_size", FONT)
+		var b := UiTheme.button(box, n.capitalize().replace("_", " "), Vector2(440, 44))
 		b.pressed.connect(_start.bind(n))
 		b.focus_entered.connect(
 			func() -> void:
 				_desc.text = DESCRIPTIONS.get(n, ""),
 		)
-		box.add_child(b)
 		_buttons.append(b)
-	var q := Button.new()
-	q.text = "Back"
-	q.custom_minimum_size = Vector2(440, 52)
-	q.add_theme_font_size_override("font_size", FONT)
-	q.pressed.connect(get_tree().change_scene_to_file.bind(MAIN_MENU))
-	box.add_child(q)
-	_buttons.append(q)
-	_text(box, "", FONT, Color.WHITE)
-	_seed_label = _text(box, _seed_text(), FONT, Color.WHITE)
-	_desc = _text(box, "", 20, Color(0.8, 0.8, 0.8))
+	_seed_button = UiTheme.action_button(box, _seed_text(), &"reroll", Vector2(440, 44))
+	_seed_button.pressed.connect(_reroll)
+	_desc = _text(box, "", FONT, UiTheme.INK_DIM)
 	_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_desc.custom_minimum_size = Vector2(440, 60)
-	_text(
-		box,
-		"Up / Down and Enter, or D-pad and A, or the mouse. B / Esc: back.   In battle: Esc / Start for help.",
-		18,
-		Color(0.65, 0.65, 0.65),
-	)
+	_desc.custom_minimum_size = Vector2(440, 64)
+	var q := UiTheme.action_button(box, "Back", &"ui_cancel", Vector2(440, 44))
+	q.pressed.connect(get_tree().change_scene_to_file.bind(MAIN_MENU))
+	_buttons.append(q)
 	_buttons[0].grab_focus.call_deferred()
 
 
 func _seed_text() -> String:
-	return "Seed %d      R / Y: new seed" % seed_value
+	return "New seed (now %d)" % seed_value
+
+
+func _reroll() -> void:
+	seed_value = randi() % 100000
+	_seed_button.text = _seed_text()
 
 
 func _text(parent: Node, t: String, size: int, colour: Color) -> Label:
-	var l := Label.new()
-	l.text = t
+	var l := UiTheme.label(parent, t, size, colour)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", colour)
-	parent.add_child(l)
 	return l
 
 

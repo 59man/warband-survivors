@@ -218,8 +218,11 @@ func _show_summary(info: Dictionary, res: Dictionary) -> void:
 		)
 	if info.city != "":
 		lines.append(
-			"%s falls to %s." % [info.city, _faction_name(info.factions[0])] if res.city_taken else "%s holds."
-			% info.city
+			(
+				"%s falls to %s." % [info.city, _faction_name(info.factions[0])]
+				if res.city_taken
+				else "%s holds." % info.city
+			)
 		)
 	_show_flow("summary", "%s  -  %s" % [title, info.kind], "\n".join(lines), "A: Continue")
 
@@ -325,7 +328,7 @@ func _build_flow() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 14)
 	p.add_child(box)
-	_flow_title = UiTheme.label(box, "", UiTheme.TITLE, UiTheme.GOLD)
+	_flow_title = UiTheme.heading(box, "")
 	_flow_body = UiTheme.label(box, "")
 	_flow_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_flow_body.custom_minimum_size.x = 720
@@ -381,8 +384,8 @@ func _build_menu() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	p.add_child(box)
-	UiTheme.label(box, "Menu", UiTheme.TITLE, UiTheme.GOLD)
-	_menu_buttons.resume = UiTheme.button(box, "Resume", Vector2(640, 52))
+	UiTheme.heading(box, "Menu")
+	_menu_buttons.resume = UiTheme.action_button(box, "Resume", &"pause", Vector2(640, 52))
 	_menu_buttons.resume.pressed.connect(close_menu)
 	for slot in SLOT_ROWS:
 		var row := HBoxContainer.new()
@@ -398,7 +401,7 @@ func _build_menu() -> void:
 	_menu_buttons.loadauto.pressed.connect(_load_from.bind("auto"))
 	_menu_buttons.quit = UiTheme.button(box, "Quit to main menu", Vector2(640, 52))
 	_menu_buttons.quit.pressed.connect(_quit_to_menu)
-	_menu_msg = UiTheme.label(box, "", UiTheme.FONT, Color("#e08a6a"))
+	_menu_msg = UiTheme.label(box, "", UiTheme.FONT, UiTheme.WARN)
 	_menu_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_menu_msg.custom_minimum_size.x = 640
 
@@ -426,8 +429,10 @@ func _refresh_menu() -> void:
 
 func _save_to(slot: String) -> void:
 	var err := SaveGame.save(current.state, slot, save_dir)
-	_menu_msg.text = "Saved to %s." % slot_name(slot) if err == OK else "Could not save: %s" % error_string(
-		err
+	_menu_msg.text = (
+		"Saved to %s." % slot_name(slot)
+		if err == OK
+		else "Could not save: %s" % error_string(err)
 	)
 	_refresh_menu()
 
