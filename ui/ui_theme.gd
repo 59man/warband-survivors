@@ -1,7 +1,11 @@
 class_name UiTheme
 extends RefCounted
-## One look for the menu and campaign screens: dark buttons, a gold border on the focused one (the gamepad cursor must
-## be easy to see), text 20 px (never under 18), titles 26 px.
+## One look for the menu and campaign screens: panels are stained parchment inside a riveted iron frame, buttons are
+## iron plates with light text, headings are IM Fell English SC in blood red, body text is Alegreya. The gamepad
+## cursor is a thick gold outline with a dark halo, visible on iron and on parchment. Text 20 px (never under 18),
+## titles 26 px.
+## Colours: INK / INK_DIM / BLOOD / WARN are for text on parchment (panels); TEXT / DIM / GOLD are for text on the dark
+## backdrop or on iron plates. Textures come from tools/make_ui_textures.gd (assets/ui/), fonts are in assets/fonts/.
 
 const FONT := 20
 const TITLE := 26
@@ -9,6 +13,34 @@ const GOLD := Color("#e0b84a")
 const TEXT := Color("#e8e4d4")
 const DIM := Color("#a8a592")
 const PANEL := Color("#23261c")
+const INK := Color("#2a1c10")
+const INK_DIM := Color("#5a4630")
+const BLOOD := Color("#74120f")
+const WARN := Color("#8c2208")
+const BODY_FONT := "res://assets/fonts/Alegreya.ttf"
+const HEAD_FONT := "res://assets/fonts/IMFeENsc28P.ttf"
+const PANEL_TEXTURE := "res://assets/ui/panel.png"
+const PLATE_TEXTURE := "res://assets/ui/iron_%s.png"
+const PANEL_MARGIN := 36 # the frame and the burnt paper edge in panel.png: the 9-slice border
+const PAD_NAMES := {
+	JOY_BUTTON_A: "A",
+	JOY_BUTTON_B: "B",
+	JOY_BUTTON_X: "X",
+	JOY_BUTTON_Y: "Y",
+	JOY_BUTTON_START: "Start",
+	JOY_BUTTON_BACK: "Back",
+	JOY_BUTTON_LEFT_SHOULDER: "LB",
+	JOY_BUTTON_RIGHT_SHOULDER: "RB",
+	JOY_BUTTON_LEFT_STICK: "L3",
+	JOY_BUTTON_RIGHT_STICK: "R3",
+	JOY_BUTTON_DPAD_UP: "D-pad up",
+	JOY_BUTTON_DPAD_DOWN: "D-pad down",
+	JOY_BUTTON_DPAD_LEFT: "D-pad left",
+	JOY_BUTTON_DPAD_RIGHT: "D-pad right",
+}
+const KEY_NAMES := { "Escape": "Esc", "Kp Enter": "Enter" }
+
+static var _fonts := { }
 
 
 static func box(bg: Color, border: Color, width := 2, draw_center := true) -> StyleBoxFlat:
@@ -22,29 +54,78 @@ static func box(bg: Color, border: Color, width := 2, draw_center := true) -> St
 	return s
 
 
+## "body", "bold" (Alegreya weight 700) or "head" (IM Fell English SC); loaded once.
+static func font(kind := "body") -> Font:
+	if not _fonts.has(kind):
+		var f: Font = load(HEAD_FONT if kind == "head" else BODY_FONT)
+		if kind == "bold":
+			var v := FontVariation.new()
+			v.base_font = f
+			v.variation_opentype = { TextServerManager.get_primary_interface().name_to_tag("wght"): 700 }
+			f = v
+		_fonts[kind] = f
+	return _fonts[kind]
+
+
+static func _plate(state: String) -> StyleBoxTexture:
+	var s := StyleBoxTexture.new()
+	s.texture = load(PLATE_TEXTURE % state)
+	s.set_texture_margin_all(8)
+	s.content_margin_left = 16
+	s.content_margin_right = 16
+	s.content_margin_top = 6
+	s.content_margin_bottom = 6
+	return s
+
+
+## The gamepad cursor: a thick gold line with a dark halo outside it (visible on parchment) and a faint gold wash
+## inside (visible on iron).
+static func _focus() -> StyleBoxFlat:
+	var s := box(Color(GOLD, 0.16), GOLD, 4)
+	s.set_corner_radius_all(2)
+	s.set_expand_margin_all(3)
+	s.shadow_color = Color(0, 0, 0, 0.9)
+	s.shadow_size = 4
+	return s
+
+
 static func make() -> Theme:
 	var t := Theme.new()
+	t.default_font = font()
 	t.default_font_size = FONT
-	t.set_color(&"font_color", &"Label", TEXT)
-	for c in [&"font_color", &"font_hover_color", &"font_pressed_color", &"font_focus_color"]:
+	t.set_color(&"font_color", &"Label", INK)
+	t.set_font(&"font", &"Button", font("bold"))
+	t.set_font_size(&"font_size", &"Button", FONT)
+	for c in [&"font_color", &"font_hover_color", &"font_focus_color", &"font_hover_pressed_color"]:
 		t.set_color(c, &"Button", TEXT)
-	t.set_color(&"font_disabled_color", &"Button", Color("#7d7b6c"))
-	t.set_stylebox(&"normal", &"Button", box(Color("#2c3023"), Color("#4c503b")))
-	t.set_stylebox(&"hover", &"Button", box(Color("#383d2c"), Color("#6a6f52")))
-	t.set_stylebox(&"pressed", &"Button", box(Color("#434a33"), GOLD))
-	t.set_stylebox(&"disabled", &"Button", box(Color("#22251c"), Color("#34372a")))
-	t.set_stylebox(&"focus", &"Button", box(Color.TRANSPARENT, GOLD, 3, false))
-	t.set_stylebox(&"panel", &"PanelContainer", box(PANEL, Color("#4c503b")))
+	t.set_color(&"font_pressed_color", &"Button", GOLD)
+	t.set_color(&"font_disabled_color", &"Button", Color("#8a8678"))
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		t.set_stylebox(state, &"Button", _plate(state))
+	t.set_stylebox(&"hover_pressed", &"Button", _plate("pressed"))
+	t.set_stylebox(&"focus", &"Button", _focus())
+	var p := StyleBoxTexture.new()
+	p.texture = load(PANEL_TEXTURE)
+	p.set_texture_margin_all(PANEL_MARGIN)
+	p.set_content_margin_all(26)
+	t.set_stylebox(&"panel", &"PanelContainer", p)
 	return t
 
 
-static func label(parent: Node, text: String, size := FONT, colour := TEXT) -> Label:
+static func label(parent: Node, text: String, size := FONT, colour := INK) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", colour)
+	if size >= TITLE:
+		l.add_theme_font_override("font", font("head"))
 	parent.add_child(l)
 	return l
+
+
+## A heading on parchment: IM Fell English SC, blood red.
+static func heading(parent: Node, text: String, size := TITLE) -> Label:
+	return label(parent, text, size, BLOOD)
 
 
 static func button(parent: Node, text: String, min_size := Vector2(0, 48)) -> Button:
@@ -53,3 +134,50 @@ static func button(parent: Node, text: String, min_size := Vector2(0, 48)) -> Bu
 	b.custom_minimum_size = min_size
 	parent.add_child(b)
 	return b
+
+
+## A button that does an action: its key and pad button show at the right ("C · Y", from `hint`).
+static func action_button(
+	parent: Node,
+	text: String,
+	action: StringName,
+	min_size := Vector2(0, 48),
+) -> Button:
+	var b := button(parent, text, min_size)
+	var h := label(b, hint(action), 18, DIM)
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.offset_right = -14
+	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	h.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
+
+
+## The keyboard key and the pad button of an action as read from the InputMap, e.g. "C · Y"; one of them alone if the
+## action has only that (the mouse does its own picking and the camera zoom has no key), "" for an unknown action.
+static func hint(action: StringName) -> String:
+	if not InputMap.has_action(action):
+		return ""
+	var key := ""
+	var pad := ""
+	for e in InputMap.action_get_events(action):
+		if key == "" and e is InputEventKey:
+			var ke := e as InputEventKey
+			var k := ke.as_text_keycode() if ke.physical_keycode == KEY_NONE else ke.as_text_physical_keycode()
+			key = KEY_NAMES.get(k, k)
+		elif pad == "" and e is InputEventJoypadButton:
+			pad = PAD_NAMES.get((e as InputEventJoypadButton).button_index, "pad")
+		elif pad == "" and e is InputEventJoypadMotion:
+			pad = _axis_name(e as InputEventJoypadMotion)
+	return key if pad == "" else (pad if key == "" else key + " · " + pad)
+
+
+static func _axis_name(e: InputEventJoypadMotion) -> String:
+	match e.axis:
+		JOY_AXIS_TRIGGER_LEFT:
+			return "LT"
+		JOY_AXIS_TRIGGER_RIGHT:
+			return "RT"
+		JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y:
+			return "Left stick"
+	return "Right stick"

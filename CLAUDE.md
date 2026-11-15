@@ -60,10 +60,13 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   side, field and siege plans), `battle_setup.gd` / `battle_result.gd` (what goes into and comes out of a battle;
   `add_city` builds a siege), `nav_grid.gd` (blocked ground, paths).
 - `view/`: 3D pictures of the sim. `unit_renderer.gd` + `team_colour.gdshader` (approach B, `docs/decisions.md`),
-  `battle_view.gd` (ground, hill/forest/marsh, light, effects, ground height incl. wall-tops), `camera_rig.gd`,
+  `battle_view.gd` (ground via `ground.gdshader`, hill/forest/marsh, light, effects, ground height incl. wall-tops), `camera_rig.gd`,
   `city_view.gd` (the town from the kit), `battle_audio.gd`.
 - `ui/`: `battle_hud.gd` (status line, order menu, selection, deploy panel, help pages `help_pages()`),
-  `map_screen.gd`, `city_screen.gd`, `ui_theme.gd`, `ui_sound.gd`.
+  `map_screen.gd` (the drawn war map, army banner pins), `city_screen.gd` (the inked town plan), `ui_theme.gd`
+  (iron-and-parchment theme, fonts, `hint(action)` key + pad text), `ink.gd` (ink drawing kit: wobble lines,
+  mountains, forests, castles, banner pins, buildings) + `parchment.gdshader`, `ui_sound.gd`. Fonts in `assets/fonts/`,
+  UI textures in `assets/ui/` (made by `tools/make_ui_textures.gd`). The look and why: `docs/plans/look-pass.md`.
 - `game/`: `main_menu.tscn` (main scene), `campaign_scene.gd` (owns the campaign, screens, battle hand-over),
   `quick_battle.tscn` (preset menu), `settings.gd` (battle size), `battle.gd` / `battle.tscn` (owns sim, view, HUD; input
   to orders), `controls.gd` (every input action with its key and gamepad binding), `presets.gd` (ready battles).
@@ -78,8 +81,7 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
 - More troop types and hero types will be added (decided 2026-11-13). Keep units data-driven: a new type should
   be a new block in `GameData.UNITS`, not new branches in code. Do not hard-code troops, classes or the single
   hero where a loop over `GameData` works. Known hard-coded spots to fix when the roster grows: the war cry in
-  `BattleSim.use_ability`, the group name and select-key lists in `ui/battle_hud.gd` (`GROUP_NAMES`, `KEY_SELECT`,
-  `PAD_SELECT`) and `Controls.SELECT` (four select keys).
+  `BattleSim.use_ability`, `GameData.GROUP_NAMES` and `Controls.SELECT` (four select keys).
 - Setting is medieval grimdark fantasy with Warhammer Fantasy as the mood reference (decided 2026-11-13, see
   `docs/design.md` "Setting and tone"). Names, models and colours follow it. Mood only: invent our own factions,
   names, symbols and unit designs, never reuse theirs.

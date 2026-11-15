@@ -106,6 +106,19 @@ Owner's run in a real window on the desktop, 2026-11-15 (`tools/perf_game.sh`, l
 
 Within a few percent of the headless numbers. Owner's decision the same day: **keep 2000 as the ceiling**.
 
+## Look pass frame rate (2026-11-15)
+
+Measured by Claude at the look pass close, quiet machine, same method as "Battle size (phase 1)" (`gamescope
+--backend headless`, `field` seed 1), `main` then `look-pass` back to back:
+
+    main       size 1 avg 151.8 low1 107.3   size 2 avg 94.5 low1 54.5   size 3 avg 52.4 low1 23.6
+    look-pass  size 1 avg 149.7 low1  99.4   size 2 avg 92.2 low1 43.3   size 3 avg 51.9 low1 22.7
+
+Size 2 alone, three alternating pairs: main avg 93.2 / low1 53.2, look-pass avg 91.3 / low1 48.9 (means). So the
+new ground, models and UI cost about 2 % on average and about 8 % on the slowest 1 % of frames at 2000 units, which
+puts 2000 units just under the phase 1 pass rule (`low1 >= 50`); the owner's real-window run on `main` was already at
+48.7. 1000 units (the default) stays far above it. The ceiling stays 2000 (owner's call, 2026-11-15).
+
 ## Siege balance (phase 2)
 
 2026-11-15, measured by Claude (phase 2 plan Task 9) with `tests/siege_balance.gd`:

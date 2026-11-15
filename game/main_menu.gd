@@ -35,19 +35,24 @@ func _ready() -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	centre.add_child(col)
-	_title = UiTheme.label(col, GameData.TITLE, 48, UiTheme.GOLD)
+	_title = UiTheme.label(col, GameData.TITLE, 56, UiTheme.GOLD)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var panel := PanelContainer.new()
+	col.add_child(panel)
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 10)
+	panel.add_child(inner)
 	_main = VBoxContainer.new()
 	_main.add_theme_constant_override("separation", 10)
-	col.add_child(_main)
+	inner.add_child(_main)
 	_slots = VBoxContainer.new()
 	_slots.add_theme_constant_override("separation", 10)
 	_slots.visible = false
-	col.add_child(_slots)
-	_msg = UiTheme.label(col, "", UiTheme.FONT, Color("#e08a6a"))
+	inner.add_child(_slots)
+	_msg = UiTheme.label(inner, "", UiTheme.FONT, UiTheme.WARN)
 	_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_msg.custom_minimum_size = Vector2(BUTTON.x, 60)
+	_msg.custom_minimum_size = Vector2(BUTTON.x, 0)
 	_add("new", "New campaign", _new_campaign)
 	_add("continue", "Continue", _continue)
 	_add("load", "Load", _open_load)
@@ -59,9 +64,16 @@ func _ready() -> void:
 	_buttons.size.gui_input.connect(_size_input)
 	_show_size()
 	_buttons.continue.visible = _newest_slot() != ""
-	UiTheme \
-			.label(col, "D-pad and A, arrows and Enter, or the mouse.", 18, UiTheme.DIM) \
-			.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var help := UiTheme.label(
+		inner,
+		"Move: D-pad, arrows, mouse.  Accept: %s.  Back: %s."
+		% [UiTheme.hint(&"ui_accept"), UiTheme.hint(&"ui_cancel")],
+		18,
+		UiTheme.INK_DIM,
+	)
+	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	help.custom_minimum_size.x = BUTTON.x
 	_buttons.new.grab_focus()
 	var args := OS.get_cmdline_user_args()
 	var campaign_shot := Array(args).any(
@@ -142,7 +154,7 @@ func _open_load() -> void:
 		_slots.remove_child(ch)
 		ch.queue_free()
 	_slot_buttons.clear()
-	UiTheme.label(_slots, "Load a campaign", UiTheme.TITLE).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiTheme.heading(_slots, "Load a campaign").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for e in SaveGame.slots(save_dir):
 		var b := UiTheme.button(
 			_slots,
@@ -153,9 +165,9 @@ func _open_load() -> void:
 		_slot_buttons[e.slot] = b
 	if _slot_buttons.is_empty():
 		UiTheme \
-				.label(_slots, "There are no saves yet.", UiTheme.FONT, UiTheme.DIM) \
+				.label(_slots, "There are no saves yet.", UiTheme.FONT, UiTheme.INK_DIM) \
 				.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var back := UiTheme.button(_slots, "Back", BUTTON)
+	var back := UiTheme.action_button(_slots, "Back", &"ui_cancel", BUTTON)
 	back.pressed.connect(_close_load)
 	_main.visible = false
 	_slots.visible = true

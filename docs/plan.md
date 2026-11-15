@@ -29,6 +29,7 @@ result, and checks the evidence itself before the next task starts (superpowers:
 | 0. Foundations | **done 2026-11-14** (merged to `main`) | `docs/plans/phase-0-foundations.md` |
 | 1. Thin slice | **played by the owner 2026-11-15**, merged to `main`; his fixes listed in `tasks/todo.md` | `docs/plans/phase-1-thin-slice.md` |
 | 2. Sieges | **siege battles played 2026-11-15**, merged to `main`; exit test not met yet (fixes and siege rework in `tasks/todo.md`) | `docs/plans/phase-2-sieges.md` |
+| Look pass (part of 10, pulled forward 2026-11-15) | **built 2026-11-15**, merged to `main`; waiting for the owner's look test (`docs/user_task.md`) | `docs/plans/look-pass.md` |
 | 3. Battle depth | not planned | – |
 | 4. City depth | not planned | – |
 | 5. Research | not planned | – |

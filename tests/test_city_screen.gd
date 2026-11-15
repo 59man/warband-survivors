@@ -107,6 +107,55 @@ func test_dpad_moves_between_places() -> void:
 	T.eq(vp.gui_get_focus_owner(), s.build_button("keep"), "right comes back to the keep")
 
 
+func test_focused_place_gets_the_red_ink_outline() -> void:
+	var s := _screen(Campaign.create(1))
+	var keep := s.build_button("keep")
+	var rects := s.focus_outlines()
+	T.eq(rects.size(), 1, "one outline on the keep")
+	T.ok(
+		rects[0].encloses(Rect2(keep.position, keep.size)),
+		"round the keep's place: %s" % rects[0],
+	)
+	_action(&"ui_left")
+	var moved := s.focus_outlines()
+	T.ok(moved[0] != rects[0], "the outline follows the cursor")
+	s.build_button("wall").grab_focus()
+	T.eq(s.focus_outlines().size(), 2, "the wall's place also outlines the gate")
+	s.build_button("towers").grab_focus()
+	var layout: Dictionary = CityLayouts.BY_SIZE[s.c.state.cities[0].size]
+	T.eq(
+		s.focus_outlines().size(),
+		1 + layout.towers.size(),
+		"the towers' place outlines every tower block",
+	)
+	s.open_panel()
+	s.close_panel()
+	T.ok(not s.focus_outlines().is_empty(), "still outlined after the panel closes")
+
+
+func test_actions_show_their_keys_and_back_leaves() -> void:
+	var s := _screen(Campaign.create(1))
+	var closed := []
+	s.closed.connect(
+		func():
+			closed.append(1),
+	)
+	T.ok("Esc" in _hint_text(s.back_button()), "Back shows Esc: " + _hint_text(s.back_button()))
+	T.ok(s.back_button().text == "Back to the map", "Back says where it goes")
+	T.ok("Enter" in s.row_text("keep"), "the build row names the key: " + s.row_text("keep"))
+	s.back_button().pressed.emit()
+	T.eq(closed.size(), 1, "the Back button leaves the screen")
+	s.open_panel()
+	T.ok("Esc" in _hint_text(s._panel_box.get_node("Close")), "the panel's Close shows Esc")
+
+
+func _hint_text(b: Button) -> String:
+	for ch in b.get_children():
+		if ch is Label:
+			return (ch as Label).text
+	return ""
+
+
 func test_market_build_costs_gold_and_shows_turns() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[0].buildings.keep = 2 # the keep-level rule
@@ -265,3 +314,19 @@ func test_in_the_campaign_scene() -> void:
 		"Gold 200" in scene.map.bar_text(),
 		"the map shows the gold spent: " + scene.map.bar_text(),
 	)
+
+
+## A building key without a layout piece would be placed in the middle of the plan, over the keep: every key needs a
+## place in every city size (keep, gate and towers have their own; the rest a piece named after the key).
+func test_every_building_has_a_place_in_every_layout():
+	for size: String in CityLayouts.BY_SIZE:
+		var layout: Dictionary = CityLayouts.BY_SIZE[size]
+		var pieces: Array = layout.buildings.map(
+			func(b: Dictionary) -> String:
+				return b.piece,
+		)
+		for key: String in CampaignData.BUILDINGS:
+			T.ok(
+				key in ["keep", "wall", "towers"] or key in pieces,
+				"%s has a place in a %s" % [key, size],
+			)

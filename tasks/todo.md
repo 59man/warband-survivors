@@ -53,7 +53,13 @@ grey-rectangle town plan, plain battle ground).
   on the same parchment**, building drawings grow with level; **menus = A, parchment panels in dark iron
   frames, iron-plate buttons, blood-red serif headings, key + pad button beside every action, Back = Esc + button**.
   **Unit models = A, grim and real** (real proportions, worn armour, muddy cloth, team-coloured tabard and shield;
-  the Dead as rotting corpses in rusted gear). Next: playback of the whole look, then approaches, design doc, plan.
+  the Dead as rotting corpses in rusted gear). Owner then said "you decide, continue": design + plan written,
+  `docs/plans/look-pass.md` (branch `look-pass`, worktree `.claude/worktrees/look`). Building it task by task;
+  progress notes in `docs/plans/look-pass-notes.md`. Gameplay fixes are the phase after.
+  Look pass progress: DONE and merged into `look-pass`: Task 8 (sounds), 1 (theme), 6 (unit models, 571ead8),
+  7 (ground and light, e3c890c), 5 (battle HUD, garrison plan, leave no longer on Enter; 2d94552), 2+3 (ink kit, drawn map, army
+  pins selectable; 888190f). Running: Task 4 (`look-t4-town`, tier-careful). Then 9 (close). Unit models are still primitive-built:
+  "really realistic" would need sculpted / AI-generated meshes; ask the owner after his playtest.
 - [ ] Menus: show the key / pad button next to each action; rework all campaign UI (campaign map and town screens).
 - [ ] Back = Esc on the keyboard plus an on-screen Back button; never Enter. (Pad back button: decide in phase 11.)
 - [ ] Campaign map army control is hard to use; needs a better UI. He did not know how to start a siege.

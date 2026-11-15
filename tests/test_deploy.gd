@@ -161,6 +161,35 @@ func test_panel_is_readable_and_on_screen() -> void:
 	T.ok(b.hud._deploy.get_combined_minimum_size().y <= 800.0, "fits the height")
 
 
+func test_the_panel_has_a_plan_of_the_town() -> void:
+	var b := _start("defence")
+	var plan: Control = b.hud._deploy_plan
+	T.ok(plan != null and plan.get_global_rect().size.x >= 400.0, "a plan, laid out")
+	T.ok(SCREEN.encloses(plan.get_global_rect()), "the plan is on screen")
+	T.eq(plan.groups.size(), 2, "a badge per group of the garrison")
+	_activate(b.hud.deploy_button("rng", "keep"))
+	T.eq(b.sim.post_of(0, "rng"), "keep", "the post it marks follows the choice")
+
+
+func test_every_hud_panel_is_readable_and_on_screen() -> void:
+	var b := _start("defence")
+	b.hud.refresh(1.0)
+	b.hud.set_pad(true)
+	b.hud.set_pad(false)
+	b.set_paused(true)
+	b.hud.show_result(b.sim.result())
+	for panel: Control in [b.hud._menu, b.hud._help, b.hud._result, b.hud._deploy]:
+		panel.visible = true
+		_layout(panel)
+		for w in _widgets(panel):
+			T.ok(w.get_theme_font_size(&"font_size") >= 18, "font size of '%s'" % w.get("text"))
+			T.ok(SCREEN.encloses(w.get_global_rect()), "'%s' inside 1280x800" % w.get("text"))
+	T.ok(
+		b.hud._help.get_child(0).get_combined_minimum_size().y <= 800.0,
+		"the help fits the height",
+	)
+
+
 func test_pause_hides_the_panel_and_keeps_focus_after() -> void:
 	var b := _start("defence")
 	b.set_paused(true)
