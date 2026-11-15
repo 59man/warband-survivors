@@ -90,3 +90,30 @@ on hold remove this task this will be implemented in lon time
 
 **Where it went:** removed from your list. It stays in the roadmap as phase 11 (`docs/plan.md`); Claude adds it back
 here when that phase starts.
+
+## 9. Sounds: may Claude spend ElevenLabs credits? — done 2026-11-15
+
+**Your comments:**
+yes its an free acount so you can psend all credits
+
+**Where it went:** ElevenLabs may be used (all free-account credits) to replace arrow, clash1-3 and the order horn.
+
+## 10. Three campaign comments Claude was not sure about — done 2026-11-15
+
+**Your comments:**
+1. UI menat genereally abiut all ui intefrenece of the campain town and camaping map
+2. yes esc keyboard asllo an ui button to go back
+3. it was hard/ alsmot imposwsible to setup formation of the amry like putting them on wasl porprley or on towers
+
+**Where it went:** `tasks/todo.md`, "Owner feedback 2026-11-15": (1) rework all campaign map and town UI; (2) Back is
+Esc on the keyboard plus an on-screen Back button, never Enter; (3) garrison placement needs a real way to put troops
+on the walls and towers.
+
+## 11. Siege balance, towers only — answered 2026-11-15
+
+**Your comments (on the three siege balance questions):**
+1. phase 2 only siege was tested not campain
+2. i did not testyed the autoresovle have no oppurtuinut on cmapaiuna
+3. keep theem as it is we can then rebalance later
+
+**Where it went:** towers stay as they are. Questions 1 and 2 stay open in `docs/user_task.md` for your next campaign.

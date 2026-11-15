@@ -43,20 +43,22 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 
 ## Owner feedback 2026-11-15 (phase 1 and phase 2 playtests; his words in `docs/user_task_finished.md`)
 Next phase order (owner): build proper assets, the campaign map and proper map actions, then test again.
-- [ ] Menus: show the key / pad button next to each action; proper menus (which ones: asked, user_task 2.1).
-- [ ] Back must not be Enter or B (where it happened: asked, user_task 2.2). Check focus defaulting to a Back button.
+- [ ] Menus: show the key / pad button next to each action; rework all campaign UI (campaign map and town screens).
+- [ ] Back = Esc on the keyboard plus an on-screen Back button; never Enter. (Pad back button: decide in phase 11.)
 - [ ] Campaign map army control is hard to use; needs a better UI. He did not know how to start a siege.
 - [ ] Siege bug: as attacker, the defending soldiers stood outside the walls.
 - [ ] Phase 1 campaign: won in about 5 min, the computer opponent seemed to do nothing; units felt weak but he won
       every battle almost without recruiting. Check campaign AI activity and balance.
 - [ ] Sounds to replace: arrow (sounds like a laser), clash1, clash2, clash3 (broken), order horn (not a horn).
-      ElevenLabs credits: asked, user_task 1.
+      ElevenLabs: allowed, all free-account credits may be spent.
 - [ ] Siege rework (Total War Warhammer style): siege equipment (ram, tower, ladders) built over turns, faster with
       more soldiers; units with a siege trait (break walls) can assault at once; defenders can sally out; attrition
       during a siege.
 - [ ] Gate does not open when the defender wants to sally out.
 - [ ] Walls too thin, make them thicker.
-- [ ] Garrison placement (walls, towers?, keep) did not work for him (what exactly: asked, user_task 2.3).
+- [ ] Garrison placement: almost impossible to set a formation, e.g. put troops properly on the walls or on towers.
+- Towers: keep their strength for now, rebalance later (owner). Campaign difficulty and auto-resolve on `phase-2`
+  not judged yet (he tested sieges only).
 - Frame rate in his real window matches the hidden-display numbers (`docs/decisions.md` "Battle size (phase 1)").
 
 ## Open, owner-requested (2026-11-14, after the phase 0 playtest)
