@@ -1,6 +1,7 @@
 extends RefCounted
-## The campaign map screen, the campaign scene around it and the main menu: focus movement, selecting and moving an
-## army, ending the turn, rough enemy strength, text size and screen bounds, saves from the menus.
+## The campaign map screen, the campaign scene around it and the main menu: focus movement, selecting an army by its
+## banner pin and moving it, clearing, the march path and reachable places, decoration clear of roads and cities,
+## ending the turn, rough enemy strength, text size and screen bounds, saves from the menus.
 ## Input goes through the viewport like real input.
 
 const DIR := "user://test_map_saves"
@@ -165,6 +166,130 @@ func test_b_deselects() -> void:
 	T.ok(m.selected >= 0, "selected")
 	_pad(JOY_BUTTON_B)
 	T.eq(m.selected, -1, "deselected")
+
+
+func _click(pos: Vector2, button := MOUSE_BUTTON_LEFT) -> void:
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = button
+		e.pressed = down
+		e.position = pos
+		e.global_position = pos
+		_send(e)
+
+
+func test_click_on_own_army_pin_selects_it() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	var id: int = c.state.armies[0].id
+	var pin := m.army_pin(id)
+	T.ok(pin != null and pin.focus_mode == Control.FOCUS_ALL, "own army has a focusable pin")
+	T.eq(m.selected, -1, "nothing selected yet")
+	_click(pin.get_global_rect().get_center())
+	T.eq(m.selected, id, "left click on the banner selects the army")
+	T.ok(m.path_points().is_empty(), "no path while focus is on the army's own place")
+
+
+func test_a_on_army_pin_selects_and_b_clears() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	var id: int = c.state.armies[0].id
+	m.army_pin(id).grab_focus()
+	_pad(JOY_BUTTON_A)
+	T.eq(m.selected, id, "A on the banner selects")
+	T.ok("march" in m.next_text(), "the panel says what to do next: " + m.next_text())
+	_pad(JOY_BUTTON_B)
+	T.eq(m.selected, -1, "B clears")
+	T.ok("Select an army" in m.next_text(), "and says how to select: " + m.next_text())
+
+
+func test_dpad_reaches_the_army_pin() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	_action(&"ui_up") # from Harrowgate: its army's banner stands above the castle
+	T.eq(vp.gui_get_focus_owner(), m.army_pin(c.state.armies[0].id), "D-pad up reaches the banner")
+	_action(&"ui_down")
+	T.eq(_focus_node(m), 0, "and down goes back to the city")
+
+
+func test_esc_clears_a_selection_before_the_menu() -> void:
+	var s := _scene()
+	var id: int = s.current.state.armies[0].id
+	s.map.army_pin(id).pressed.emit()
+	T.eq(s.map.selected, id, "selected")
+	_key(KEY_ESCAPE)
+	T.eq(s.map.selected, -1, "Esc clears the selection")
+	T.ok(not s.menu_open, "and does not open the menu")
+	_key(KEY_ESCAPE)
+	T.ok(s.menu_open, "Esc with nothing selected opens the menu")
+
+
+func test_path_only_for_the_selected_army() -> void:
+	var c := Campaign.create(1)
+	var second := c.add_army(0, 10, { recruit = 20 })
+	var dead := c.add_army(1, 12, { swarm = 100 })
+	var m := _map(c)
+	T.eq(m.army_pin(dead), null, "no pin button for another faction's army")
+	m.node_buttons[5].grab_focus()
+	T.ok(m.path_points().is_empty(), "no path without a selection")
+	T.ok(m.reachable().is_empty(), "nothing marked without a selection")
+	m.army_pin(c.state.armies[0].id).pressed.emit()
+	m.node_buttons[5].grab_focus()
+	var p := m.path_points()
+	T.eq(p[0], m.node_pos(0), "the path starts at the selected army")
+	T.eq(p[p.size() - 1], m.node_pos(5), "and ends at the focused place")
+	var r := m.reachable()
+	r.sort()
+	T.eq(r, [4, 5, 10, 11] as Array[int], "places within two steps are marked")
+	m.army_pin(second).pressed.emit()
+	m.node_buttons[5].grab_focus()
+	T.eq(m.path_points()[0], m.node_pos(10), "selecting the other army moves the path to it")
+
+
+func test_decoration_clear_of_roads_and_cities() -> void:
+	var m := _map(Campaign.create(1))
+	var deco := m.decoration()
+	T.ok(deco.size() >= 10, "mountains and forests placed: %d" % deco.size())
+	var kinds := { }
+	var top_keep: int = CampaignData.BUILDINGS.keep.levels.size()
+	for d in deco:
+		kinds[d.kind] = true
+		var ctr: Vector2 = d.centre
+		T.ok(MapScreen.MAP_RECT.grow(-d.radius).has_point(ctr), "%s inside the map" % d.kind)
+		for road: Array in CampaignData.MAP.roads:
+			var q := Geometry2D.get_closest_point_to_segment(
+				ctr,
+				m.node_pos(road[0]),
+				m.node_pos(road[1]),
+			)
+			T.ok(q.distance_to(ctr) >= d.radius, "%s at %s clear of road %s" % [d.kind, ctr, road])
+		for n in CampaignData.MAP.nodes.size():
+			if CampaignData.MAP.nodes[n].city == "":
+				continue
+			var plate := m.city_plate(n, top_keep)
+			T.ok(
+				ctr.clamp(plate.position, plate.end).distance_to(ctr) >= d.radius,
+				"%s clear of city %d" % [d.kind, n],
+			)
+	T.ok(kinds.has("mountain") and kinds.has("forest"), "both kinds")
+	var again := _map(Campaign.create(2)).decoration()
+	T.eq(again.size(), deco.size(), "same map, same decoration")
+	T.eq(again[0].pos, deco[0].pos, "same places")
+
+
+func test_panel_frame_inside_the_screen() -> void:
+	var m := _map(Campaign.create(1))
+	m.node_buttons[1].grab_focus() # the longest city name
+	var panels := m.get_children().filter(
+		func(ch: Node) -> bool:
+			return ch is PanelContainer and ch.visible,
+	)
+	T.eq(panels.size(), 1, "one side panel")
+	var r: Rect2 = panels[0].get_global_rect()
+	T.ok(
+		r.end.x <= MapScreen.PANEL_RECT.end.x + 0.5,
+		"panel frame not pushed past its rect: %s" % r,
+	)
 
 
 func test_y_opens_an_own_city_only() -> void:

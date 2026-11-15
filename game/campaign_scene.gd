@@ -460,7 +460,7 @@ func _shots(prefix: String) -> void:
 	current.add_army(1, 12, { swarm = 663 })
 	map.refresh()
 	await _shot(prefix + "_map.png")
-	map.node_buttons[0].pressed.emit() # select the army, as A does
+	map.army_pin(current.state.armies[0].id).pressed.emit() # select the army by its banner, as A does
 	map.node_buttons[5].grab_focus()
 	await _shot(prefix + "_path.png")
 	map.selected = -1

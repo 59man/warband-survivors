@@ -1,12 +1,17 @@
 class_name MapScreen
 extends Control
-## The campaign map: a flat map with a side panel (Total War style). Every map node is a Button, so the D-pad moves focus
-## with Godot's own focus rules. Roads, city plates and army markers are drawn in _draw (under the buttons).
+## The campaign map: an old hand-drawn war map on stained parchment (ui/ink.gd, ui/parchment.gdshader) with a side
+## panel (Total War style). Every map node is a Button and so is the banner pin of every army of the faction whose
+## turn it is, so the D-pad moves focus over nodes and pins with Godot's own focus rules. Roads, mountains, forests
+## and castles are drawn on one layer (redrawn on refresh), the march path, the marks on reachable places and the
+## banner pins on another (redrawn when focus moves). Mountains and forests are placed from the map data and its seed,
+## away from roads and cities, so a generated map gets them too.
 ## It shows the faction whose turn it is (state.current), never "the player", and changes the campaign only through
 ## Campaign.move_army; ending the turn and opening a city are signals for the scene around it.
-## A / Enter / left click: select your army, or move the selected one to the focused node (it stops at a hostile
-## army or city: a battle is pending). Right click: move. B: deselect. Y / C / double click: open an own city.
-## X: end the turn, after a confirm (A yes, B no). Esc / Start belong to the campaign scene (menu).
+## A / Enter / left click on an army's banner (or on its node): select it. Then A / Enter on a place, or right click:
+## march there (it stops at a hostile army or city: a battle is pending). B, or Esc while an army is selected: clear.
+## Y / C / double click: open an own city. X: end the turn, after a confirm (A yes, B no). Esc / Start with nothing
+## selected belong to the campaign scene (menu).
 
 signal end_turn_pressed
 signal city_opened(city: int)
@@ -15,18 +20,21 @@ signal army_moved
 
 const MAP_RECT := Rect2(16, 68, 930, 650)
 const PANEL_RECT := Rect2(962, 68, 302, 650)
+const PANEL_TEXT_W := 248.0 # PANEL_RECT width less the panel's content margins: wider text pushes the frame off screen
 const MAP_SCALE := 0.95 # map units (1000 x 600) to pixels
-const CITY_SIZE := Vector2(214, 44)
 const STOP_SIZE := Vector2(40, 40)
-const MARKER_H := 28.0
+const NAME_FONT := 22
+const NAME_H := 30.0 # the band under a castle that holds the city name
+const CASTLE_DROP := 14.0 # a castle's foot sits this far below its node
 const MARK_FONT := 18
+const PIN_GAP := 14.0 # between two banners on one place
 const GLIDE_TIME := 0.4 # seconds an army marker takes to walk its road
 const ROUND := 100 # other factions' armies are shown rounded to this
 const BACKDROP := Color("#14160f")
-const GROUND := Color("#1c2017")
-const ROAD := Color("#5e4f37")
 const UNOWNED := Color("#6b6a5c")
-const HINTS := "A / Enter: select army, move   B: deselect   Y / C: city   X: end turn   Esc / Start: menu   Mouse: right click moves"
+const SPENT_DARKEN := 0.5 # an own army with no moves left: its flag is darker
+const DECO_MARGIN := 12.0 # px kept free between decoration and roads, cities or each other
+const DECO_EDGE := 34.0 # px kept free along the burnt edge of the map
 
 var c: Campaign
 var selected := -1 # army id, -1 = none
@@ -36,8 +44,14 @@ var confirm_open := false
 var _focus_node := -1
 var _locked := false
 var _glide := { } # army id to the marker's centre while it walks
+var _pins := { } # army id to its Button (own armies of the faction whose turn it is)
+var _pin_base := { } # army id to where its pin is stuck in the map
+var _deco: Array[Dictionary] = []
+var _ground: Control
+var _top: Control
 var _bar_faction: Label
 var _bar_info: Label
+var _next: Label
 var _title: Label
 var _sub: Label
 var _body: Label
@@ -79,12 +93,20 @@ func refresh() -> void:
 		f.gold,
 		c.income(c.state.current),
 	]
-	queue_redraw()
+	_place_cities()
+	_sync_pins()
+	_ground.queue_redraw()
+	_top.queue_redraw()
 	_update_panel()
 
 
 func bar_text() -> String:
 	return _bar_faction.text + "   " + _bar_info.text
+
+
+## The panel's first line: what to do next, with the keys.
+func next_text() -> String:
+	return _next.text
 
 
 ## A line under the panel's actions, cleared when focus moves (and by open()).
@@ -97,8 +119,12 @@ func lock(on: bool) -> void:
 	_locked = on
 	for b in node_buttons:
 		b.focus_mode = Control.FOCUS_NONE if on else Control.FOCUS_ALL
+	for id in _pins:
+		(_pins[id] as Button).focus_mode = Control.FOCUS_NONE if on else Control.FOCUS_ALL
 	if not on and _focus_node >= 0 and is_inside_tree():
 		node_buttons[_focus_node].grab_focus()
+	if _top != null:
+		_top.queue_redraw()
 
 
 ## What an army's marker says: exact for the faction whose turn it is, rounded ("about 700") for the others.
@@ -108,6 +134,60 @@ func marker_text(army_id: int) -> String:
 	if a.faction == c.state.current:
 		return str(n)
 	return "about %d" % _rough(n)
+
+
+## The banner pin Button of an own army (of the faction whose turn it is), null for any other army.
+func army_pin(army_id: int) -> Button:
+	return _pins.get(army_id)
+
+
+## The selected army's march to the focused place as screen points, empty when nothing is selected or it is there.
+func path_points() -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	if selected < 0 or _focus_node < 0:
+		return pts
+	var a: Dictionary = c.state.armies[c.army_index(selected)]
+	if a.node == _focus_node:
+		return pts
+	for s in c.path(a.node, _focus_node):
+		pts.append(node_pos(s))
+	return pts if pts.size() > 1 else PackedVector2Array()
+
+
+## The nodes the selected army can still reach this turn.
+func reachable() -> Array[int]:
+	var out: Array[int] = []
+	if selected < 0:
+		return out
+	var a: Dictionary = c.state.armies[c.army_index(selected)]
+	for n in CampaignData.MAP.nodes.size():
+		var steps := c.path(a.node, n)
+		if n != a.node and not steps.is_empty() and steps.size() - 1 <= a.moves_left:
+			out.append(n)
+	return out
+
+
+## Mountains and forests: [{kind "mountain" or "forest", pos (foot or centre), size, centre, radius (a circle that
+## holds the drawing), seed}], from the map data and its seed.
+func decoration() -> Array[Dictionary]:
+	return _deco
+
+
+## The screen rect a city's castle and name take at a keep level (the focus box of its button).
+func city_plate(n: int, level: int) -> Rect2:
+	var cs := Ink.castle_size(level)
+	var city: String = CampaignData.MAP.nodes[n].city
+	var head := UiTheme.font("head")
+	var name_w := head.get_string_size(city, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_FONT).x
+	var w := maxf(cs.x, name_w) + 20.0
+	var p := node_pos(n)
+	var top := p.y + CASTLE_DROP - cs.y - 10.0
+	return Rect2(p.x - w / 2.0, top, w, p.y + CASTLE_DROP + 4.0 + NAME_H - top)
+
+
+func node_pos(n: int) -> Vector2:
+	var offset := Vector2(0, (MAP_RECT.size.y - 600.0 * MAP_SCALE) / 2.0)
+	return MAP_RECT.position + offset + CampaignData.MAP.nodes[n].pos * MAP_SCALE
 
 # ---- building ----
 
@@ -123,25 +203,72 @@ func _build() -> void:
 	_bar_faction = UiTheme.label(bar, "", UiTheme.TITLE, UiTheme.TEXT)
 	_bar_faction.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_bar_info = UiTheme.label(bar, "", 22, UiTheme.TEXT)
+	add_child(Ink.parchment(MAP_RECT, CampaignData.MAP.seed))
+	_ground = _layer(_draw_ground)
 	var nodes: Array = CampaignData.MAP.nodes
 	for i in nodes.size():
-		var is_city: bool = nodes[i].city != ""
 		var b := Button.new()
 		b.text = nodes[i].city
-		b.custom_minimum_size = CITY_SIZE if is_city else STOP_SIZE
-		b.size = b.custom_minimum_size
-		b.position = _pos(i) - b.size / 2
-		for s in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-			b.add_theme_stylebox_override(s, StyleBoxEmpty.new()) # the plate is drawn in _draw; only focus shows
+		if b.text == "":
+			b.custom_minimum_size = STOP_SIZE
+			b.size = STOP_SIZE
+			b.position = node_pos(i) - STOP_SIZE / 2
+		else:
+			b.add_theme_font_override("font", UiTheme.font("head"))
+			b.add_theme_font_size_override("font_size", NAME_FONT)
+			for col in [
+				"font_color",
+				"font_hover_color",
+				"font_focus_color",
+				"font_pressed_color",
+				"font_hover_pressed_color",
+			]:
+				b.add_theme_color_override(col, Ink.INK)
+			b.add_theme_color_override("font_outline_color", Color(Ink.PAPER, 0.85))
+			b.add_theme_constant_override("outline_size", 6)
+		_empty_styles(b)
 		b.pressed.connect(_activate.bind(i))
 		b.focus_entered.connect(_on_focus.bind(i))
 		b.gui_input.connect(_node_input.bind(i))
 		add_child(b)
 		node_buttons.append(b)
+	_top = _layer(_draw_top)
+	_deco = _place_decoration()
 	_build_panel()
-	_build_confirm()
-	var hint := UiTheme.label(self, HINTS, MARK_FONT, UiTheme.DIM)
+	var hint := UiTheme.label(self, _hint_line(), MARK_FONT, UiTheme.DIM)
 	hint.position = Vector2(16, 734)
+	_build_confirm()
+
+
+## A plain Control over the map that only draws (the parchment is a child, so the ink must be one after it).
+func _layer(painter: Callable) -> Control:
+	var l := Control.new()
+	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.draw.connect(painter)
+	add_child(l)
+	return l
+
+
+## The button draws nothing (a city its name, at the bottom of its box); its focus box is drawn by _draw_focus.
+func _empty_styles(b: Button) -> void:
+	for s in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		var st := StyleBoxEmpty.new()
+		st.content_margin_bottom = 2.0
+		b.add_theme_stylebox_override(s, st)
+
+
+func _hint_line() -> String:
+	return (
+		"%s: select an army, march   %s: clear   %s: city   %s: end turn   %s: menu   Mouse: left click a banner, right click to march"
+		% [
+			UiTheme.hint(&"ui_accept"),
+			UiTheme.hint(&"ui_cancel"),
+			UiTheme.hint(&"map_city"),
+			UiTheme.hint(&"map_end_turn"),
+			UiTheme.hint(&"pause"),
+		]
+	)
 
 
 func _build_panel() -> void:
@@ -153,35 +280,44 @@ func _build_panel() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	p.add_child(box)
+	_next = _wrapped(box, UiTheme.BLOOD)
+	_next.add_theme_font_override("font", UiTheme.font("bold"))
+	var rule := HSeparator.new()
+	rule.add_theme_color_override("separator", UiTheme.INK_DIM)
+	box.add_child(rule)
 	_title = UiTheme.heading(box, "")
+	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_title.custom_minimum_size.x = PANEL_TEXT_W
 	_sub = UiTheme.label(box, "")
 	_body = _wrapped(box, UiTheme.INK)
-	_actions = _wrapped(box, UiTheme.BLOOD)
+	_actions = _wrapped(box, UiTheme.INK_DIM)
 	_msg = _wrapped(box, UiTheme.WARN)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(spacer)
 	_open_city = _panel_button(
 		box,
-		"Open city (Y)",
+		"Open city",
+		&"map_city",
 		func() -> void:
 			_open(_focus_node),
 	)
-	_panel_button(box, "End turn (X)", _ask_end_turn)
+	_panel_button(box, "End turn", &"map_end_turn", _ask_end_turn)
 
 
 func _wrapped(parent: Node, colour: Color) -> Label:
 	var l := UiTheme.label(parent, "", UiTheme.FONT, colour)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = 270
+	l.custom_minimum_size.x = PANEL_TEXT_W
 	return l
 
 
 ## Mouse convenience: the same actions are on Y and X, so these never take focus away from the map.
-func _panel_button(parent: Node, text: String, action: Callable) -> Button:
-	var b := UiTheme.button(parent, text, Vector2(0, 48))
+func _panel_button(parent: Node, text: String, action: StringName, on_press: Callable) -> Button:
+	var b := UiTheme.action_button(parent, text, action)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.focus_mode = Control.FOCUS_NONE
-	b.pressed.connect(action)
+	b.pressed.connect(on_press)
 	return b
 
 
@@ -204,10 +340,159 @@ func _build_confirm() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	box.add_child(row)
-	_yes = UiTheme.button(row, "Yes (A)", Vector2(170, 52))
+	_yes = UiTheme.action_button(row, "Yes", &"ui_accept", Vector2(230, 52))
+	_yes.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_yes.pressed.connect(_confirmed)
-	var no := UiTheme.button(row, "No (B)", Vector2(170, 52))
+	var no := UiTheme.action_button(row, "No", &"ui_cancel", Vector2(230, 52))
+	no.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	no.pressed.connect(_close_confirm)
+
+
+## City buttons cover their castle (which grows with the keep) and the name under it.
+func _place_cities() -> void:
+	for n in node_buttons.size():
+		var b := node_buttons[n]
+		var city := c.state.city_at(n)
+		if city < 0:
+			continue
+		var r := city_plate(n, c.state.cities[city].buildings.get("keep", 1))
+		b.custom_minimum_size = r.size
+		b.size = r.size
+		b.position = r.position
+		for s in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+			(b.get_theme_stylebox(s) as StyleBoxEmpty).content_margin_top = r.size.y - NAME_H
+
+
+## One pin per army; own armies of the faction whose turn it is also get a focusable, clickable Button on it.
+func _sync_pins() -> void:
+	_pin_base.clear()
+	var font := UiTheme.font("bold")
+	for n in CampaignData.MAP.nodes.size():
+		var ids := c.state.armies_at(n)
+		var widths: Array[float] = []
+		var total := 0.0
+		for id in ids:
+			widths.append(
+				font.get_string_size(marker_text(id), HORIZONTAL_ALIGNMENT_LEFT, -1, MARK_FONT).x
+			)
+			total += Ink.banner_rect(Vector2.ZERO, widths[-1]).size.x + PIN_GAP + 8.0
+		var p := node_pos(n)
+		var city := c.state.city_at(n)
+		var y := p.y
+		if city >= 0:
+			y = p.y + CASTLE_DROP - Ink.castle_size(c.state.cities[city].buildings.get("keep", 1)).y - 2.0
+		var x := p.x - total / 2.0 + 4.0
+		for k in ids.size():
+			_pin_base[ids[k]] = Vector2(x, y)
+			x += Ink.banner_rect(Vector2.ZERO, widths[k]).size.x + PIN_GAP + 8.0
+	for id in _pins.keys():
+		var i := c.army_index(id)
+		if i < 0 or c.state.armies[i].faction != c.state.current:
+			var b: Button = _pins[id]
+			var had_focus := b.has_focus()
+			_pins.erase(id)
+			b.queue_free()
+			b.focus_mode = Control.FOCUS_NONE
+			if had_focus and _focus_node >= 0:
+				node_buttons[_focus_node].grab_focus()
+	for id: int in _pin_base:
+		if c.state.armies[c.army_index(id)].faction != c.state.current:
+			continue
+		if not _pins.has(id):
+			var b := Button.new()
+			_empty_styles(b)
+			b.focus_mode = Control.FOCUS_NONE if _locked else Control.FOCUS_ALL
+			b.pressed.connect(_select.bind(id))
+			b.focus_entered.connect(_on_pin_focus.bind(id))
+			b.gui_input.connect(_pin_input.bind(id))
+			add_child(b)
+			move_child(b, _top.get_index() + 1)
+			_pins[id] = b
+		var w := font.get_string_size(marker_text(id), HORIZONTAL_ALIGNMENT_LEFT, -1, MARK_FONT).x
+		var flag := Ink.banner_rect(_pin_base[id], w)
+		var r := Rect2(
+			flag.position.x - 12.0,
+			flag.position.y - 10.0,
+			flag.size.x + 30.0,
+			_pin_base[id].y - flag.position.y + 18.0,
+		)
+		var pin: Button = _pins[id]
+		pin.custom_minimum_size = r.size
+		pin.size = r.size
+		pin.position = r.position
+
+
+## Mountain ranges and forests from the map's seed: clusters around random centres, each symbol kept clear of the
+## roads, the stops, every city's castle and name at the highest keep level (with room for banners above it), the
+## burnt edge, and each other.
+func _place_decoration() -> Array[Dictionary]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = CampaignData.MAP.seed
+	var top_keep: int = CampaignData.BUILDINGS.keep.levels.size()
+	var blocked: Array[Rect2] = []
+	var nodes: Array = CampaignData.MAP.nodes
+	for n in nodes.size():
+		if nodes[n].city != "":
+			var r := city_plate(n, top_keep)
+			blocked.append(
+				Rect2(r.position.x, r.position.y - 92.0, r.size.x + 60.0, r.size.y + 92.0)
+			)
+	var inner := MAP_RECT.grow(-DECO_EDGE)
+	var out: Array[Dictionary] = []
+	for cluster in 22:
+		var kind := "mountain" if cluster % 2 == 0 else "forest"
+		var centre := Vector2(
+			rng.randf_range(inner.position.x, inner.end.x),
+			rng.randf_range(inner.position.y, inner.end.y),
+		)
+		for k in 22:
+			var pos := centre + Vector2(rng.randfn(0.0, 60.0), rng.randfn(0.0, 36.0))
+			var size := rng.randf_range(16.0, 30.0)
+			var item := { kind = kind, pos = pos, size = size, seed = rng.randi() }
+			if kind == "mountain":
+				item.centre = pos + Vector2(size * 0.3, -size * 0.55)
+				item.radius = size * 1.45
+			else:
+				item.centre = pos + Vector2(0, -6.0)
+				item.radius = size + 12.0
+			if _deco_clear(item, inner, blocked, out):
+				out.append(item)
+	out.sort_custom(
+		func(a: Dictionary, b: Dictionary) -> bool:
+			return a.pos.y < b.pos.y,
+	)
+	return out
+
+
+func _deco_clear(
+	item: Dictionary,
+	inner: Rect2,
+	blocked: Array[Rect2],
+	placed: Array[Dictionary],
+) -> bool:
+	var ctr: Vector2 = item.centre
+	var rad: float = item.radius
+	if not inner.grow(-rad).has_point(ctr):
+		return false
+	for r in blocked:
+		if _circle_hits_rect(ctr, rad + DECO_MARGIN, r):
+			return false
+	for road: Array in CampaignData.MAP.roads:
+		var q := Geometry2D.get_closest_point_to_segment(ctr, node_pos(road[0]), node_pos(road[1]))
+		if q.distance_to(ctr) < rad + DECO_MARGIN:
+			return false
+	for n in CampaignData.MAP.nodes.size():
+		if node_pos(n).distance_to(ctr) < rad + STOP_SIZE.x:
+			return false
+	for o in placed:
+		if (o.centre as Vector2).distance_to(ctr) < rad + o.radius:
+			return false
+	return true
+
+
+static func _circle_hits_rect(centre: Vector2, radius: float, r: Rect2) -> bool:
+	var q := centre.clamp(r.position, r.end)
+	return q.distance_to(centre) < radius
 
 # ---- input ----
 
@@ -226,8 +511,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		_ask_end_turn()
 	elif e.is_action_pressed(&"map_city", false):
 		_open(_focus_node)
-	elif e.is_action_pressed(&"ui_cancel", false) and not e.is_action_pressed(&"pause", false):
-		selected = -1
+	elif (
+		e.is_action_pressed(&"ui_cancel", false)
+		and (selected >= 0 or not e.is_action_pressed(&"pause", false))
+	):
+		selected = -1 # Esc clears a selection first; with nothing selected it is the scene's menu key
 		refresh()
 	else:
 		return
@@ -243,11 +531,26 @@ func _node_input(e: InputEvent, n: int) -> void:
 		_open(n)
 
 
+func _pin_input(e: InputEvent, id: int) -> void:
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
+		_move_selected(c.state.armies[c.army_index(id)].node)
+
+
 func _on_focus(n: int) -> void:
 	_focus_node = n
 	_msg.text = ""
-	queue_redraw()
+	_top.queue_redraw()
 	_update_panel()
+
+
+func _on_pin_focus(id: int) -> void:
+	_on_focus(c.state.armies[c.army_index(id)].node)
+
+
+func _select(id: int) -> void:
+	_msg.text = ""
+	selected = id
+	refresh()
 
 
 func _activate(n: int) -> void:
@@ -273,9 +576,10 @@ func _move_selected(n: int) -> void:
 	if steps.is_empty():
 		_msg.text = "No road leads there."
 		return
+	var from: Vector2 = _pin_base.get(selected, node_pos(a.node))
 	c.move_army(selected, n)
-	_glide_along(selected, steps, a.node)
 	refresh()
+	_glide_along(selected, steps, a.node, from)
 	army_moved.emit()
 
 
@@ -307,21 +611,23 @@ func _confirmed() -> void:
 # ---- the markers' walk ----
 
 
-func _glide_along(id: int, steps: Array[int], last: int) -> void:
-	var pts: Array[Vector2] = []
-	for s in steps:
-		pts.append(_pos(s))
+## The pin walks from where it stood along the road to the node it stopped at, then settles on its place there.
+func _glide_along(id: int, steps: Array[int], last: int, from: Vector2) -> void:
+	var pts: Array[Vector2] = [from]
+	for s in steps.slice(1):
+		pts.append(node_pos(s))
 		if s == last:
 			break
 	if pts.size() < 2:
 		return
+	pts[pts.size() - 1] = _pin_base.get(id, pts[pts.size() - 1])
 	_glide[id] = pts[0]
 	var tw := create_tween()
 	tw.tween_method(
 		func(t: float) -> void:
 			var i := mini(floori(t), pts.size() - 2)
 			_glide[id] = pts[i].lerp(pts[i + 1], t - i)
-			queue_redraw(),
+			_top.queue_redraw(),
 		0.0,
 		float(pts.size() - 1),
 		GLIDE_TIME,
@@ -329,85 +635,141 @@ func _glide_along(id: int, steps: Array[int], last: int) -> void:
 	tw.finished.connect(
 		func() -> void:
 			_glide.erase(id)
-			queue_redraw(),
+			_top.queue_redraw(),
 	)
 
 # ---- drawing ----
 
 
 func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), BACKDROP)
+	draw_rect(MAP_RECT.grow(3.0), Color("#070805"))
+
+
+## Roads, stops, mountains, forests and castles: redrawn on refresh only.
+func _draw_ground() -> void:
 	if c == null:
 		return
-	draw_rect(Rect2(Vector2.ZERO, size), BACKDROP)
-	draw_rect(MAP_RECT, GROUND)
-	draw_rect(MAP_RECT, Color("#3a3e2d"), false, 2.0)
-	for r: Array in CampaignData.MAP.roads:
-		draw_line(_pos(r[0]), _pos(r[1]), ROAD, 6.0, true)
-	_draw_path()
+	var ci := _ground
+	var seed: int = CampaignData.MAP.seed
+	for k in CampaignData.MAP.roads.size():
+		var r: Array = CampaignData.MAP.roads[k]
+		Ink.dotted(
+			ci,
+			PackedVector2Array([node_pos(r[0]), node_pos(r[1])]),
+			Ink.FADED,
+			seed + k,
+			3.5,
+			8.0,
+			6.0,
+		)
+	for d in _deco:
+		if d.kind == "mountain":
+			Ink.mountain(ci, d.pos, d.size, d.seed)
+		else:
+			Ink.forest(ci, d.pos, d.size, d.seed)
 	var nodes: Array = CampaignData.MAP.nodes
-	for i in nodes.size():
-		var city := c.state.city_at(i)
+	for n in nodes.size():
+		var city := c.state.city_at(n)
 		if city < 0:
-			draw_circle(_pos(i), 9.0, ROAD.lightened(0.15))
+			ci.draw_circle(node_pos(n), 6.0, Ink.PAPER, true, -1.0, true)
+			ci.draw_arc(node_pos(n), 6.0, 0.0, TAU, 20, Ink.INK, 2.5, true)
+			ci.draw_circle(node_pos(n), 1.8, Ink.INK, true, -1.0, true)
 			continue
-		var col := _colour(c.state.cities[city].owner)
-		var r := Rect2(_pos(i) - CITY_SIZE / 2, CITY_SIZE)
-		draw_style_box(UiTheme.box(col.darkened(0.45), col.lightened(0.2), 3), r)
-	var font := get_theme_default_font()
-	for i in nodes.size():
-		var ids := c.state.armies_at(i)
-		for k in ids.size():
-			_draw_marker(font, ids[k], k)
+		var ct: Dictionary = c.state.cities[city]
+		Ink.castle(
+			ci,
+			node_pos(n) + Vector2(0, CASTLE_DROP),
+			ct.buildings.get("keep", 1),
+			_colour(ct.owner),
+			n,
+		)
 
 
-func _draw_path() -> void:
-	if selected < 0 or _focus_node < 0:
+## The marks on reachable places, the march path and the banner pins: redrawn when focus or armies move.
+func _draw_top() -> void:
+	if c == null:
+		return
+	var ci := _top
+	for n in reachable():
+		var city := c.state.city_at(n)
+		var r := 14.0
+		if city >= 0:
+			r = Ink.castle_size(c.state.cities[city].buildings.get("keep", 1)).x / 2.0 + 12.0
+		var at := node_pos(n) + (Vector2(0, CASTLE_DROP - r * 0.5) if city >= 0 else Vector2.ZERO)
+		Ink.ring(ci, at, r, Color(Ink.FRESH, 0.75), 2.5, n)
+		if _hostile(n, city):
+			var p := node_pos(n) + Vector2(r * 0.7 + 8.0, -r * 0.7 - 8.0)
+			Ink.line(
+				ci,
+				PackedVector2Array([p + Vector2(-7, -7), p + Vector2(7, 7)]),
+				3.0,
+				Ink.FRESH,
+				n,
+			)
+			Ink.line(
+				ci,
+				PackedVector2Array([p + Vector2(7, -7), p + Vector2(-7, 7)]),
+				3.0,
+				Ink.FRESH,
+				n + 1,
+			)
+	_draw_path(ci)
+	var font := UiTheme.font("bold")
+	var order: Array = _pin_base.keys()
+	order.sort_custom(
+		func(a: int, b: int) -> bool:
+			return (
+				(a != selected and b == selected)
+				or ((a == selected) == (b == selected) and _pin_base[a].y < _pin_base[b].y)
+			),
+	)
+	for id: int in order:
+		var a: Dictionary = c.state.armies[c.army_index(id)]
+		var col := _colour(a.faction)
+		if a.faction == c.state.current and a.moves_left <= 0:
+			col = col.darkened(SPENT_DARKEN)
+		var base: Vector2 = _glide.get(id, _pin_base[id])
+		Ink.banner_pin(ci, base, col, marker_text(id), font, MARK_FONT, id == selected, id)
+	_draw_focus(ci)
+
+
+## The gamepad cursor on a node or a pin: gold between two dark lines, so it shows on parchment and on dark flags.
+func _draw_focus(ci: CanvasItem) -> void:
+	var f := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	if _locked or f == null or not (f in node_buttons or f in _pins.values()):
+		return
+	var r := Rect2(f.position, f.size).grow(2.0)
+	ci.draw_rect(r.grow(3.5), Color(Ink.INK, 0.85), false, 3.0)
+	ci.draw_rect(r, UiTheme.GOLD, false, 4.0)
+	ci.draw_rect(r.grow(-3.0), Color(Ink.INK, 0.6), false, 2.0)
+
+
+## The selected army's march as fresh red ink: solid as far as it gets this turn, dashed beyond, an arrowhead at
+## the end.
+func _draw_path(ci: CanvasItem) -> void:
+	var pts := path_points()
+	if pts.is_empty():
 		return
 	var a: Dictionary = c.state.armies[c.army_index(selected)]
-	if a.node == _focus_node:
-		return
-	var steps := c.path(a.node, _focus_node)
-	if steps.size() < 2:
-		return
 	var reach := PackedVector2Array()
 	var rest := PackedVector2Array()
-	for k in steps.size():
+	for k in pts.size():
 		if k <= a.moves_left:
-			reach.append(_pos(steps[k]))
+			reach.append(pts[k])
 		if k >= a.moves_left:
-			rest.append(_pos(steps[k]))
+			rest.append(pts[k])
 	if reach.size() > 1:
-		draw_polyline(reach, UiTheme.GOLD, 7.0, true)
+		Ink.line(ci, reach, 6.0, Ink.FRESH, selected * 31 + _focus_node, 1.4)
 	if rest.size() > 1:
-		draw_polyline(rest, UiTheme.GOLD.darkened(0.45), 5.0, true)
-
-
-func _draw_marker(font: Font, id: int, slot: int) -> void:
-	var a: Dictionary = c.state.armies[c.army_index(id)]
-	var text := marker_text(id)
-	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, MARK_FONT).x + 18.0
-	var centre: Vector2 = _glide.get(id, _pos(a.node))
-	var half := (CITY_SIZE.y if c.state.city_at(a.node) >= 0 else STOP_SIZE.y) / 2.0
-	var top := centre.y - half - 4.0 - (slot + 1) * MARKER_H - slot * 3.0
-	var r := Rect2(centre.x - w / 2.0, top, w, MARKER_H)
-	var col := _colour(a.faction)
-	var spent: bool = a.faction == c.state.current and a.moves_left <= 0
-	var border := UiTheme.GOLD if id == selected else col.lightened(0.4)
-	draw_style_box(
-		UiTheme.box(col.darkened(0.5) if spent else col, border, 3 if id == selected else 2),
-		r,
-	)
-	var y := r.position.y + (MARKER_H - font.get_height(MARK_FONT)) / 2.0 + font.get_ascent(
-		MARK_FONT
-	)
-	draw_string(
-		font,
-		Vector2(r.position.x, y),
-		text,
-		HORIZONTAL_ALIGNMENT_CENTER,
-		w,
-		MARK_FONT,
-		Color.WHITE,
+		Ink.dotted(ci, rest, Color(Ink.FRESH, 0.7), selected + _focus_node, 4.0, 10.0, 8.0)
+	var tip := pts[pts.size() - 1]
+	var dir := (tip - pts[pts.size() - 2]).normalized()
+	tip -= dir * 10.0
+	var side := dir.orthogonal() * 9.0
+	ci.draw_colored_polygon(
+		PackedVector2Array([tip + dir * 6.0, tip - dir * 12.0 + side, tip - dir * 12.0 - side]),
+		Ink.FRESH,
 	)
 
 # ---- the side panel ----
@@ -416,6 +778,7 @@ func _draw_marker(font: Font, id: int, slot: int) -> void:
 func _update_panel() -> void:
 	if c == null or _title == null:
 		return
+	_next.text = _next_text()
 	var n := _focus_node
 	if n < 0:
 		return
@@ -454,6 +817,21 @@ func _update_panel() -> void:
 	_open_city.visible = city >= 0 and c.state.cities[city].owner == me
 
 
+## What to do next, with the keys: pick an army, or where to march.
+func _next_text() -> String:
+	var accept := UiTheme.hint(&"ui_accept")
+	if selected < 0:
+		for a: Dictionary in c.state.armies:
+			if a.faction == c.state.current:
+				return "Select an army: %s on its banner, or left click it." % accept
+		return "No army in the field."
+	var a: Dictionary = c.state.armies[c.army_index(selected)]
+	var clear := "%s: clear the selection." % UiTheme.hint(&"ui_cancel")
+	if a.moves_left <= 0:
+		return "This army has marched this turn.\n" + clear
+	return "Choose where to march: %s / right click.\n%s" % [accept, clear]
+
+
 func _selected_text() -> String:
 	var a: Dictionary = c.state.armies[c.army_index(selected)]
 	var parts: Array[String] = []
@@ -470,9 +848,10 @@ func _selected_text() -> String:
 
 func _action_lines(n: int, city: int) -> Array[String]:
 	var out: Array[String] = []
+	var accept := UiTheme.hint(&"ui_accept")
 	var own := _own_army_at(n)
 	if own >= 0 and own != selected:
-		out.append("A: select this army")
+		out.append("%s: select this army" % accept)
 	elif selected >= 0 and own < 0:
 		var a: Dictionary = c.state.armies[c.army_index(selected)]
 		var steps := c.path(a.node, n)
@@ -485,18 +864,16 @@ func _action_lines(n: int, city: int) -> Array[String]:
 				maxf(0.0, steps.size() - 1 - a.moves_left) / CampaignData.ARMY_MOVES
 			)
 			out.append(
-				"A: %s (%d steps, %s)"
+				"%s: %s (%d steps, %s)"
 				% [
-					"attack" if _hostile(n, city) else "move here",
+					accept,
+					"attack" if _hostile(n, city) else "march here",
 					steps.size() - 1,
 					"this turn" if turns == 1 else "%d turns" % turns,
 				],
 			)
 	if city >= 0 and c.state.cities[city].owner == c.state.current:
-		out.append("Y: open the city")
-	if selected >= 0:
-		out.append("B: deselect")
-	out.append("X: end turn")
+		out.append("%s: open the city" % UiTheme.hint(&"map_city"))
 	return out
 
 # ---- helpers ----
@@ -519,11 +896,6 @@ func _own_army_at(n: int) -> int:
 		if c.state.armies[c.army_index(id)].faction == c.state.current:
 			return id
 	return -1
-
-
-func _pos(n: int) -> Vector2:
-	var offset := Vector2(0, (MAP_RECT.size.y - 600.0 * MAP_SCALE) / 2.0)
-	return MAP_RECT.position + offset + CampaignData.MAP.nodes[n].pos * MAP_SCALE
 
 
 func _colour(faction: int) -> Color:

@@ -49,9 +49,11 @@ const BUILDINGS := {
 	},
 }
 
-## The fixed map, 1000 x 600 map units. A node with a city name is a city, "" is a road stop.
+## The fixed map, 1000 x 600 map units. A node with a city name is a city, "" is a road stop. `seed` places the
+## map's drawn mountains and forests and its parchment stains (ui/map_screen.gd); a generated map brings its own.
 ## City names are the owner's (docs/decisions.md "Names and screens"); change them here only.
 const MAP := {
+	seed = 1307,
 	nodes = [
 		{ pos = Vector2(150, 420), city = "Harrowgate" }, # 0
 		{ pos = Vector2(480, 300), city = "Saint Orrin's Ruin" }, # 1

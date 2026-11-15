@@ -14,7 +14,7 @@ const BLOOD := Color("#5e0d0b") # dried blood
 const FRESH := Color("#9c1a10") # fresh red ink: the selected army and its march
 const PAPER := Color("#d9c49a") # light parchment, for text on dark flags and for halos
 const PAPER_DARK := Color("#a88d62")
-const PARCHMENT_TINT := Color("#bfa577") # the map's darker, older parchment
+const PARCHMENT_TINT := Color("#b49b6d") # the map's darker, older parchment
 const SHADER := "res://ui/parchment.gdshader"
 const KEEP_MAX := 4 # castle drawings stop growing here
 
@@ -304,7 +304,7 @@ static func forest(ci: CanvasItem, centre: Vector2, radius: float, seed: int) ->
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var spots: Array[Vector2] = []
-	for k in maxi(3, int(radius * radius / 90.0)):
+	for k in maxi(3, int(radius * radius / 50.0)):
 		var p := Vector2.from_angle(rng.randf() * TAU) * radius * sqrt(rng.randf())
 		spots.append(centre + Vector2(p.x, p.y * 0.7))
 	spots.sort_custom(

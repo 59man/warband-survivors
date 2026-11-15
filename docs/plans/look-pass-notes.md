@@ -67,3 +67,32 @@ Done as planned. Differences and the API for Task 4:
   level; `keep` adds a tower, `barracks` crossed spears, `market` a striped awning, `wall` battlements; any other kind
   (e.g. `towers`) is a plain house, so new building kinds need no new code. It fits whatever rect it gets, so the
   town layout decides the size; check it reads at the town screen's scale.
+
+## Task 3: campaign map drawn, army selection made obvious
+
+Done as planned, with these differences:
+
+- **Layers:** `MapScreen._draw` paints only the dark backdrop; then the parchment (`Ink.parchment`), a ground layer
+  (roads, stops, mountains, forests, castles; redrawn on `refresh()` only), the node Buttons (city names are the
+  Buttons' own text in IM Fell 22 px with a parchment outline, under the castle), a top layer (marks on reachable
+  places, the march path, every banner pin, the focus box; redrawn when focus or an army moves), the pin Buttons, the
+  panel. The focus box on nodes and pins is drawn by the map (gold between two dark lines, `_draw_focus`), not by the
+  theme's focus style, whose dark shadow hid the castle under it.
+- **Selection:** every army of the faction whose turn it is has a pin Button (`army_pin(id)`): A / Enter / left click
+  selects, right click marches to its place, D-pad up from a city reaches its banner. Selecting through the node still
+  works. The selected pin is outlined in fresh red with a red ring at its foot; the path is a fresh red ink line as
+  far as the army gets this turn, dashed beyond, with an arrowhead; reachable places get a red ring and a hostile one
+  a red cross. The panel's first line says what to do next with `UiTheme.hint` keys (`next_text()`).
+- **Esc:** with an army selected, Esc (and B) clears it; with nothing selected Esc is the scene's menu key as before.
+- **Decoration:** `CampaignData.MAP.seed` (new, 1307) seeds it and the parchment. 22 clusters of mountains or
+  forests at random centres, each symbol kept clear of roads, stops, every city's castle and name at the highest keep
+  level (plus room for banners above), the burnt edge and each other (`_place_decoration`, tested). A generated map
+  only needs `nodes`, `roads` and a `seed`.
+- **Panel frame fix:** the frame was cut off because the wrapped labels had a 270 px minimum width, which with the
+  panel's 26 px content margins made the panel 322 px wide instead of 302 (ending at 1284). Labels are now
+  `PANEL_TEXT_W` (248) wide and the city title wraps; tested (`test_panel_frame_inside_the_screen`).
+- **Public API added:** `army_pin(id)`, `path_points()`, `reachable()`, `decoration()`, `city_plate(n, level)`,
+  `node_pos(n)` (was `_pos`), `next_text()`. Signals and `Campaign.move_army` as the only change are unchanged.
+- **Ink changes in this task:** forests denser, map parchment tint a little darker (`Ink.PARCHMENT_TINT` #b49b6d).
+- **Known:** the stop just west of Saint Orrin's Ruin (node 5) sits so close to it that its focus box covers the
+  first letter of the name while focused (map data; the map generator should keep stops about 120 px from a city).
