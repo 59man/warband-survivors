@@ -34,8 +34,9 @@ static func names() -> Array[String]:
 
 
 ## `size` multiplies every troop count exactly (no ceiling here, the measurement needs that); the game applies
-## GameData.MAX_BATTLE_UNITS itself through BattleSetup.scale_units.
-static func make(name: String, seed: int, size := 1.0) -> BattleSetup:
+## GameData.MAX_BATTLE_UNITS itself through BattleSetup.scale_units. `city` is the size of the city of a siege
+## (a CityLayouts.BY_SIZE key) and `towers` how many of its tower places stand (dev pictures use both).
+static func make(name: String, seed: int, size := 1.0, city := "town", towers := 2) -> BattleSetup:
 	var st := BattleSetup.new()
 	st.seed = seed
 	var rng := RandomNumberGenerator.new()
@@ -104,7 +105,13 @@ static func make(name: String, seed: int, size := 1.0) -> BattleSetup:
 		keep_clear = st.sides[0].at
 	elif name == "siege" or name == "defence":
 		st.arena = BattleSetup.arena_for(st.total_units())
-		st.add_city(CityLayouts.TOWN, 0 if name == "defence" else 1, 1, GameData.UNITS.gate.hp, 2)
+		st.add_city(
+			CityLayouts.BY_SIZE[city],
+			0 if name == "defence" else 1,
+			1,
+			GameData.UNITS.gate.hp,
+			towers,
+		)
 		keep_clear = st.sides[0].at
 	st.terrain = BattleSetup.random_terrain(rng, st.arena, 12, keep_clear)
 	if st.kind == "siege":
