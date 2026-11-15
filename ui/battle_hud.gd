@@ -173,10 +173,11 @@ func status_text_now() -> String:
 	for i in sim.sides.size():
 		var n := 0
 		for u in sim.units:
-			if u.side == i and not u.dead:
+			if u.side == i and not u.dead and not u.structure:
 				n += 1
 		t += "    %s %d" % [_side_name(i), n]
 	t += "    FPS %d\n" % Engine.get_frames_per_second()
+	t += siege_text()
 	var h := _battle.human
 	if h < 0:
 		return t + "Watching"
@@ -196,6 +197,31 @@ func status_text_now() -> String:
 	if _battle.paused:
 		t += "\nPAUSED"
 	return t
+
+
+## The siege line (with its line break), "" in a field battle: the gate's strength, and the keep clock while it runs.
+func siege_text() -> String:
+	var sim := _battle.sim
+	if sim.kind != "siege":
+		return ""
+	var t := "Open town"
+	if sim.gate != null:
+		t = "Gate broken" if sim.gate.dead else "Gate %d/%d" % [ceili(sim.gate.hp), int(sim.gate.max_hp)]
+	if sim.keep_hold > 0.0:
+		t += "    Keep: %s taking it %d/%d s" % [
+			_side_name(_keep_holder(sim)),
+			floori(sim.keep_hold),
+			int(GameData.KEEP_TAKE_TIME),
+		]
+	return t + "\n"
+
+
+## The side with units in the keep's yard (the one whose clock runs).
+func _keep_holder(sim: BattleSim) -> int:
+	for u in sim.units:
+		if not u.dead and u.side != sim.defender and u.pos.distance_to(sim.keep.pos) <= sim.keep.r:
+			return u.side
+	return -1
 
 
 func _side_name(i: int) -> String:
@@ -251,7 +277,20 @@ static func help_text() -> String:
 	t += "TERRAIN   works the same for every side\n"
 	for k: String in GameData.TERRAIN:
 		t += "%s: %s\n" % [GameData.TERRAIN[k].name, GameData.TERRAIN[k].desc]
+	t += _siege_help()
 	return t.strip_edges()
+
+
+## The siege rules, from the numbers in GameData; the same for the side that attacks and the side that holds the town.
+static func _siege_help() -> String:
+	var gate: Dictionary = GameData.UNITS.gate
+	var t := "SIEGE   Walls, the gate and buildings block everyone; the computer plays attackers or defenders alike.\n"
+	t += "The gate has %d hit points and breaks for good: melee troops batter it, arrows do only %d %% damage.\n" % [
+		gate.hp,
+		roundi(gate.ranged_in * 100.0),
+	]
+	t += "The city falls when attackers of one side alone stand in the yard before the keep for %d s, or when the defenders are all dead.\n" % GameData.KEEP_TAKE_TIME
+	return t
 
 
 func _label(parent: Node, size: int, outline := true) -> Label:

@@ -17,6 +17,7 @@ var speed: float
 var radius: float
 var charge: float = 1.0
 var ranged: bool
+var structure := false # a gate: never moves or thinks, not a troop (GameData.UNITS.gate)
 var cooldown := 0.0
 var run := 0.0 # metres moved without stopping
 var dead := false
@@ -48,4 +49,7 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.charge = d.get("charge", 1.0)
 	u.ranged = u.reach >= GameData.RANGED_REACH
 	u.slot = pos
+	u.structure = d.get("structure", false)
+	if u.structure:
+		u.mods = { ranged_in = d.get("ranged_in", 1.0) } # Combat reads it like a terrain's
 	return u

@@ -131,6 +131,21 @@ const UNITS := {
 		radius = 0.4,
 		cost = 20,
 	},
+	# A siege structure, not a troop: nobody recruits it, it never moves and the sim keeps it out of every count and
+	# group. BattleSetup.gate sets its hit points for a battle. ranged_in: arrows do this share of their damage to it.
+	"gate": {
+		name = "Gate",
+		faction = "",
+		cls = "structure",
+		hp = 3000.0,
+		dmg = 0.0,
+		reach = 0.0,
+		attack_time = 1.0,
+		speed = 0.0,
+		radius = 3.0,
+		structure = true,
+		ranged_in = 0.1,
+	},
 }
 
 ## Names of the game and the factions (owner's picks 2026-11-14, docs/decisions.md "Names and screens"). One place each.
@@ -226,3 +241,7 @@ const BATTLE_SIZE_DEFAULT := 1.0
 const MAX_BATTLE_UNITS := 2000
 const ARENA_BASE := Vector2(160, 100)
 const ARENA_BASE_UNITS := 400
+
+## Siege: the city falls when attackers alone stand in the keep's yard for this many seconds, or when the defenders
+## are all dead. The gate's strength is UNITS.gate.hp; a campaign passes its own per wall level.
+const KEEP_TAKE_TIME := 10.0

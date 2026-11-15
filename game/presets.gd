@@ -20,12 +20,17 @@ const MIRROR_ARMY := { spearman = 20, archer = 20, rider = 20 }
 # field: army against army, both in full at t = 0 (owner, 2026-11-14). 1001 units at size 1, the measuring battle.
 const FIELD_HUMANS := { spearman = 160, recruit = 80, archer = 120, rider = 80 }
 const FIELD_DEAD := { swarm = 460, charger = 60, shooter = 40 }
+# siege and defence: the same dead town (wall level 1) attacked by the humans, or held by them. Side 0 is the humans.
+const SIEGE_HUMANS := { spearman = 150, recruit = 100, archer = 100, rider = 50 }
+const SIEGE_DEAD := { swarm = 300, shooter = 40, charger = 20 }
+const DEFENCE_HUMANS := { spearman = 100, recruit = 60, archer = 80 }
+const DEFENCE_DEAD := { swarm = 600, charger = 60, shooter = 40 }
 const HUMANS_AT := Vector2(40, 50)
 const MIRROR_AT := Vector2(120, 50)
 
 
 static func names() -> Array[String]:
-	return ["skirmish", "last_stand", "mirror", "field"]
+	return ["skirmish", "last_stand", "mirror", "field", "siege", "defence"]
 
 
 ## `size` multiplies every troop count exactly (no ceiling here, the measurement needs that); the game applies
@@ -70,6 +75,24 @@ static func make(name: String, seed: int, size := 1.0) -> BattleSetup:
 				_side("humans", "human", "hero", FIELD_HUMANS.duplicate(), Vector2.ZERO),
 				_side("dead", "ai", "", FIELD_DEAD.duplicate(), Vector2.ZERO),
 			]
+		"siege", "defence":
+			var held := name == "defence" # the humans hold the town (side 0) or the dead do (side 1)
+			st.sides = [
+				_side(
+					"humans",
+					"human",
+					"hero",
+					(DEFENCE_HUMANS if held else SIEGE_HUMANS).duplicate(),
+					Vector2.ZERO,
+				),
+				_side(
+					"dead",
+					"ai",
+					"",
+					(DEFENCE_DEAD if held else SIEGE_DEAD).duplicate(),
+					Vector2.ZERO,
+				),
+			]
 		_:
 			push_error("unknown preset: " + name)
 	st.scale_units(size, 1000000)
@@ -79,7 +102,13 @@ static func make(name: String, seed: int, size := 1.0) -> BattleSetup:
 		st.sides[0].at = Vector2(0.3 * st.arena.size.x, st.arena.size.y / 2.0)
 		st.sides[1].at = Vector2(0.7 * st.arena.size.x, st.arena.size.y / 2.0)
 		keep_clear = st.sides[0].at
+	elif name == "siege" or name == "defence":
+		st.arena = BattleSetup.arena_for(st.total_units())
+		st.add_city(CityLayouts.TOWN, 0 if name == "defence" else 1, 1, GameData.UNITS.gate.hp)
+		keep_clear = st.sides[0].at
 	st.terrain = BattleSetup.random_terrain(rng, st.arena, 12, keep_clear)
+	if st.kind == "siege":
+		st.drop_terrain_near_city()
 	return st
 
 
@@ -139,7 +168,7 @@ static func play(
 		steps += 1
 		var n := 0
 		for u in sim.units:
-			if not u.dead:
+			if not u.dead and not u.structure:
 				n += 1
 		peak = maxi(peak, n)
 	var prof := { }

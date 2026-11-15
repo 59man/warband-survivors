@@ -10,6 +10,8 @@ const DESCRIPTIONS := {
 	"skirmish": "Captain and 20 troops against three waves of the dead. Short.",
 	"last_stand": "Captain and 60 veterans against six waves, hundreds of the dead at the peak.",
 	"mirror": "Two computer armies fight each other. You only watch.",
+	"siege": "Your army storms a walled town. Break the gate, then hold the yard in front of the keep for %d s." % GameData.KEEP_TAKE_TIME,
+	"defence": "Your Captain and his men hold a walled town against the dead. Keep the gate shut and the keep yard clear.",
 }
 
 var seed_value := 0
