@@ -94,6 +94,12 @@ func row_text(key: String) -> String:
 	var ct: Dictionary = c.state.cities[city]
 	var level: int = ct.buildings.get(key, 0)
 	var head := "%s   level %d of %d" % [info.name, level, info.levels.size()]
+	if key == "wall" and ct.gate_hp < info.gate_hp[level]:
+		head += "\nGate %d / %d, repairs %d per turn" % [
+			ceili(ct.gate_hp),
+			int(info.gate_hp[level]),
+			int(CampaignData.GATE_REPAIR),
+		]
 	if ct.building.get("key", "") == key:
 		return head + "\nBuilding: " + _turns(ct.building.turns_left)
 	if level >= info.levels.size():

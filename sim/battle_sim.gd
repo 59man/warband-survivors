@@ -159,7 +159,11 @@ func _init(setup: BattleSetup) -> void:
 		gate_rect = setup.gate.rect
 		gate = spawn("gate", defender, gate_rect.get_center())
 		gate.hp = setup.gate.hp
-		gate.max_hp = gate.hp
+		gate.max_hp = setup.gate.get("max_hp", gate.hp)
+		if gate.hp <= 0.0: # broken in an earlier battle: starts dead, cells open, no gate_break event
+			gate.dead = true
+			_dead[gate.id] = 1
+			nav.set_blocked(gate_rect, false)
 	if kind == "siege" and defender >= 0:
 		_take_posts(setup.sides[defender].get("posts", { }))
 	for w: Dictionary in setup.waves:
@@ -558,6 +562,8 @@ func result() -> BattleResult:
 	for i in sides.size():
 		r.survivors.append({ })
 		r.losses.append({ })
+	if gate != null:
+		r.gate_hp = 0.0 if gate.dead else maxf(gate.hp, 0.0)
 	for u in units:
 		if u.structure:
 			continue

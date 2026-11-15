@@ -50,4 +50,6 @@ static func resolve(setup: BattleSetup, rng: RandomNumberGenerator) -> BattleRes
 			(alive if i == r.winner else dead)[d.hero] = 1
 		r.survivors.append(alive)
 		r.losses.append(dead)
+	if not setup.gate.is_empty():
+		r.gate_hp = setup.gate.hp if r.winner == setup.defender else 0.0
 	return r
