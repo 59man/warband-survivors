@@ -245,3 +245,21 @@ func test_units_stand_on_the_ground_height():
 	var us: Array[SimUnit] = [unit(1, "spearman", 0, Vector2(5, 5))]
 	frame(us, 1)
 	T.near(r.node_of(1).position.y, 1.5, 0.0001, "unit lifted by the ground height")
+
+
+func test_every_model_is_one_surface_with_team_faces():
+	for key: String in GameData.UNITS:
+		if GameData.UNITS[key].get("structure", false):
+			continue
+		var root: Node = (load("res://assets/models/%s_ss.glb" % key) as PackedScene).instantiate()
+		var mesh: Mesh = (root.find_children("*", "MeshInstance3D")[0] as MeshInstance3D).mesh
+		root.free()
+		T.eq(mesh.get_surface_count(), 1, "%s: one surface" % key)
+		var cols: PackedColorArray = mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		var top := 0.0
+		var bottom := 1.0
+		for c in cols:
+			top = maxf(top, c.a)
+			bottom = minf(bottom, c.a)
+		T.ok(top > 0.9, "%s: has team faces (alpha near 1)" % key)
+		T.eq(bottom, 0.0, "%s: has faces outside the team colour" % key)

@@ -2,8 +2,9 @@
 
 Run:  blender -b -P tools/blender/units.py -- [--only key1,key2] [--samples N] [--no-render] [--single-surface]
 
---single-surface writes only <key>_ss.glb (one material, colours baked to a vertex colour, alpha 1 on the "team" faces,
-0 elsewhere) beside the normal files and skips the normal export and the previews.
+--single-surface writes only <key>_ss.glb (one material, colours baked to a vertex colour with dirt and wear, alpha
+0.45 to 1 on the "team" faces (lower where mud stains the cloth), 0 elsewhere) beside the normal files and skips the
+normal export and the previews. The wear is only in _ss.glb, so the Cycles previews show clean colours.
 
 Conventions: metres, Z up, the model faces -Y (-Y in Blender is +Z in Godot), origin on the ground between the feet.
 One joined mesh per model, named after the display name. The material called "team" is recoloured per side in game
@@ -35,17 +36,20 @@ PREVIEW_DIR = os.path.join(ROOT, "build", "preview")
 PALETTE = {
     "team": ("#27365a", 0.9, 0.0),
     "team_red": ("#62191a", 0.9, 0.0),
-    "steel": ("#54575b", 0.55, 0.35),
-    "rust": ("#6a3a1b", 0.8, 0.3),
-    "leather": ("#33200f", 0.9, 0.0),
-    "cloth_dark": ("#2a2622", 1.0, 0.0),
-    "cloth": ("#5f5745", 1.0, 0.0),
-    "skin": ("#7b5c48", 0.9, 0.0),
-    "wood": ("#4d331b", 1.0, 0.0),
-    "bone": ("#aea489", 0.9, 0.0),
-    "mud": ("#251c14", 1.0, 0.0),
-    "flesh_dead": ("#667359", 0.9, 0.0),
-    "hide": ("#553a27", 0.9, 0.0),
+    "steel": ("#7d8084", 0.5, 0.6),       # dirty plate; the export varies it per face so plates look dented
+    "mail": ("#5b5d5e", 0.7, 0.5),        # ring mail: darker and duller than plate
+    "rust": ("#7b4524", 0.85, 0.2),
+    "leather": ("#5f4129", 0.85, 0.0),
+    "cloth_dark": ("#4b443a", 1.0, 0.0),
+    "cloth": ("#6e6550", 1.0, 0.0),       # undyed wool
+    "padded": ("#8b7e63", 1.0, 0.0),      # quilted linen jack of the poorer troops
+    "skin": ("#94705a", 0.9, 0.0),
+    "wood": ("#6a4a2d", 1.0, 0.0),
+    "bone": ("#cfc6a8", 0.9, 0.0),
+    "mud": ("#3d3022", 1.0, 0.0),
+    "flesh_dead": ("#7d8a6c", 0.9, 0.0),  # grey-green rotting skin
+    "rot": ("#4e563f", 0.95, 0.0),        # darker rotten patches
+    "hide": ("#6e4f38", 0.9, 0.0),
     "glow": ("#a8e63a", 0.5, 0.0),
 }
 _mats = {}
@@ -256,6 +260,22 @@ def torso(m, mats, bulk=1.0, d=.125):
     w = .20 * bulk
     zs = [(.90, .85 * w, .90 * d), (1.06, .80 * w, .82 * d), (1.30, 1.0 * w, d), (1.47, 1.07 * w, .92 * d)]
     m.loft([ring(0, 0, z, rx, ry, 6) for z, rx, ry in zs], mats)
+
+
+def padded_torso(m, mat_="padded", seam="cloth_dark", bulk=1.0, d=.125):
+    """Quilted jack: the torso in three padded bands with dark stitched seams between them."""
+    w = .20 * bulk
+    zs = [(.90, .87, .92), (1.06, .82, .86), (1.09, .80, .82), (1.27, .99, .98), (1.30, 1.0, 1.0), (1.47, 1.08, .94)]
+    m.loft([ring(0, 0, z, rx * w, ry * d, 6) for z, rx, ry in zs], [mat_, seam, mat_, seam, mat_])
+
+
+def hatchet(m, hand, lean=.15):
+    """Short wood-axe held upright in the fist, the rusty head pointing forward (-Y)."""
+    g = V(hand)
+    top = g + V((0, -lean * .5, .48))
+    m.limb(g - V((0, -lean * .12, .12)), top, .019, .016, "wood", n=4)
+    m.plate([(.0, .05), (-.07, .04), (-.15, .10), (-.17, -.01), (-.13, -.09), (-.06, -.03), (.0, -.03)], .025, "rust",
+            X(top - V((0, 0, .06))) @ RZ)
 
 
 def belt(m, mat_="leather", z=.99, w=.34, d=.23):
@@ -478,43 +498,49 @@ def build(key):
 
 
 # ================================================================ the ten units
+FOOT = 1.04  # foot troops: about 1.78 m to the top of the head, a grown man of the age
+
+
 @unit("recruit", "Recruit", "player")
 def recruit(m):
+    m.scale = FOOT
+    # a levy in a quilted linen jack with a wood-axe and no shield: the poorest troop on the field
     legs(m, trousers=("cloth", "cloth_dark"), boots=("leather", "cloth_dark"), stance=.15, fy=(-.10, .10), r=.068)
-    torso(m, ["cloth", "cloth", "cloth"], bulk=.95)
+    padded_torso(m, bulk=.98)
     belt(m, "leather", w=.31, d=.21)
-    skirt(m, "cloth", .98, .56, .15, .11, flare=1.3)
+    skirt(m, "padded", .98, .60, .15, .11, flare=1.25)
     skirt(m, "team", 1.53, 1.27, .17, .12, flare=1.55, mud=None, jit=(0, .06, .02, .09, .0, .05, .08, .03))  # rag mantle
     head(m, 1.60)
-    cap(m, 1.64, "leather")
-    # right arm holds the billhook, forearm bandaged; left arm carries the crude shield
-    arm(m, R, (-.27, -.20, 1.12), "cloth", "bone", "skin", r=.05)
-    d = V((0, -.30, .95))
-    polearm(m, (-.27, -.20, 1.12), d, back=.9, front=1.15, head="billhook")
-    arm(m, L, (.25, -.24, 1.08), "cloth", "cloth_dark", "skin", r=.05)
-    shield_round(m, (.30, -.31, 1.06), r=.195)
-    m.box((.30, -.34, 1.06), (.15, .02, .03), "cloth", rot=(0, 0, .5))  # lashing across the face
+    cap(m, 1.64, "padded")  # quilted arming cap
+    # right fist holds the axe up, forearm bandaged; the left hand hangs empty by the knife on the belt
+    hand = arm(m, R, (-.28, -.18, 1.12), "padded", "bone", "skin", r=.05)
+    hatchet(m, hand)
+    arm(m, L, (.27, -.06, .88), "padded", "cloth_dark", "skin", r=.05, hint=(0, .2, -1))
+    m.limb((.16, -.15, .97), (.20, -.17, .76), .025, .012, "rust", wide=(1, .4))  # knife
 
 
 @unit("spearman", "Spearman", "player")
 def spearman(m):
+    m.scale = FOOT
     legs(m, trousers=("cloth_dark", "cloth_dark"), shin=("steel", "cloth_dark"), boots=("leather", "leather"), stance=.17, fy=(-.12, .11))
-    torso(m, ["steel", "steel", "steel"], bulk=1.05)
-    skirt(m, "steel", 1.03, .72, .17, .125, n=6, flare=1.22, jit=(0, .05, .02, .07, .0, .06))
+    torso(m, ["mail", "mail", "mail"], bulk=1.05)
+    skirt(m, "mail", 1.03, .72, .17, .125, n=6, flare=1.22, jit=(0, .05, .02, .07, .0, .06))
     tabard(m, "team", zt=1.46, zb=.56, w=.155)
+    m.blob((0, -.15, 1.33), (.16, .04, .12), "steel", n=6)  # battered breastplate showing at the neck of the tabard
     belt(m, "leather", w=.35, d=.24)
-    m.limb((0, 0, 1.47), (0, 0, 1.56), .15, .12, "steel")  # mail collar
+    m.limb((0, 0, 1.47), (0, 0, 1.56), .15, .12, "mail")  # mail collar
     head(m, 1.62)
     kettle(m, 1.67, 1.08)
     m.blob((.31, .0, 1.47), (.15, .13, .09), "steel", n=6)  # one big pauldron, left only
-    arm(m, R, (-.27, -.18, 1.12), "steel", "cloth_dark", "leather", r=.054)
-    polearm(m, (-.27, -.18, 1.12), V((0, -.34, .94)), back=.9, front=1.75, head="spear")
-    arm(m, L, (.25, -.24, 1.10), "steel", "steel", "leather", r=.054)
-    shield_heater(m, (.29, -.31, 1.09), w=.20, h=.30)
+    arm(m, R, (-.27, -.18, 1.12), "mail", "cloth_dark", "leather", r=.054)
+    polearm(m, (-.27, -.18, 1.12), V((0, -.34, .94)), back=.9, front=1.95, head="spear")
+    arm(m, L, (.25, -.24, 1.06), "mail", "steel", "leather", r=.054)
+    shield_heater(m, (.29, -.33, 1.02), w=.25, h=.40)  # big kite-like heater, covers him from knee to chin
 
 
 @unit("hunter", "Hunter", "player")
 def hunter(m):
+    m.scale = FOOT
     legs(m, trousers=("cloth_dark", "cloth_dark"), boots=("leather", "mud"), stance=.15, fy=(-.10, .12), r=.066)
     torso(m, ["leather", "leather", "leather"], bulk=.92)
     belt(m, "cloth_dark", w=.30, d=.20)
@@ -531,18 +557,20 @@ def hunter(m):
 
 @unit("archer", "Archer", "player")
 def archer(m):
+    m.scale = FOOT
     legs(m, trousers=("cloth_dark", "cloth"), shin=("cloth_dark", "leather"), boots=("leather", "leather"), stance=.17, fy=(-.11, .11))
-    torso(m, ["team", "team", "team"], bulk=1.0)
-    skirt(m, "team", 1.04, .70, .17, .125, n=6, flare=1.22, mud="mud", jit=(0, .05, .1, .02, .07, .0))
+    padded_torso(m, bulk=1.0)
+    skirt(m, "padded", 1.04, .66, .17, .125, n=6, flare=1.22, mud="mud", jit=(0, .05, .1, .02, .07, .0))
+    tabard(m, "team", zt=1.46, zb=.62, w=.15)
     belt(m, "leather", w=.34, d=.23)
-    m.limb((0, 0, 1.44), (0, 0, 1.58), .17, .125, "steel", n=6)  # mail coif and collar
+    m.limb((0, 0, 1.44), (0, 0, 1.58), .17, .125, "mail", n=6)  # mail coif and collar
     head(m, 1.62)
     kettle(m, 1.71, .78)
-    quiver(m, (-.20, .02, .72), (-.26, -.04, 1.05), r=.06, arrows=3)
+    quiver(m, (.12, .22, .78), (-.12, .25, 1.40), r=.06, arrows=4)  # on the back, arrows over the right shoulder
     # longbow in the left hand, right hand drawing
-    arm(m, L, (.33, -.48, 1.20), "steel", "leather", "leather", r=.05, hint=(.5, .2, -1))
+    arm(m, L, (.33, -.48, 1.20), "padded", "leather", "leather", r=.05, hint=(.5, .2, -1))
     bow(m, (.33, -.48, 1.20), h=1.70, bulge=.26)
-    arm(m, R, (.02, -.24, 1.32), "steel", "leather", "skin", r=.05)
+    arm(m, R, (.02, -.24, 1.32), "padded", "leather", "skin", r=.05)
     sword(m, (.24, .02, .82), V((.15, -.25, -.95)), blade=.45)  # sidearm on the left hip
     m.blob((.30, -.02, 1.46), (.12, .11, .07), "steel", n=6)  # one pauldron
 
@@ -551,7 +579,7 @@ def archer(m):
 def hero(m):
     m.scale = 1.12
     legs(m, trousers=("cloth_dark", "cloth_dark"), shin=("steel", "steel"), boots=("steel", "leather"), stance=.19, fy=(-.13, .12), r=.085, boot_h=.34)
-    torso(m, ["steel", "steel", "steel"], bulk=1.22, d=.14)
+    torso(m, ["mail", "steel", "steel"], bulk=1.22, d=.14)
     m.blob((0, -.12, 1.30), (.20, .06, .17), "steel", n=6)  # breastplate boss
     belt(m, "leather", w=.44, d=.28, z=.99)
     for i, x in enumerate((-.14, -.045, .045, .14)):  # tassets, uneven
@@ -617,14 +645,14 @@ def squire(m):
     # reins to the bit
     with m.at((0, 0, .66)):
         seat(m, sx_leg=.34, foot_y=-.06)
-        torso(m, ["cloth_dark", "leather", "leather"], bulk=.96)
+        padded_torso(m, bulk=.96)
         skirt(m, "cloth_dark", 1.0, .78, .15, .11, flare=1.2, jit=(0, .05, .02, .07))
         belt(m, "leather", w=.31, d=.21)
         skirt(m, "team", 1.53, 1.26, .17, .12, flare=1.6, mud=None)
         head(m, 1.60)
         cap(m, 1.64, "leather")
-        arm(m, L, (.12, -.50, 1.14), "leather", "cloth_dark", "leather", r=.048, hint=(0, .2, -1))
-        hand = arm(m, R, (-.26, -.20, 1.16), "leather", "bone", "leather", r=.048)
+        arm(m, L, (.12, -.50, 1.14), "padded", "cloth_dark", "leather", r=.048, hint=(0, .2, -1))
+        hand = arm(m, R, (-.26, -.20, 1.16), "padded", "bone", "leather", r=.048)
         polearm(m, hand, V((0, -.94, .32)), back=.9, front=2.4, head="spear")
         m.blob((-.31, 0.0, 1.46), (.1, .1, .07), "leather", n=5)
 
@@ -639,7 +667,7 @@ def rider(m):
     m.box((0, .08, 1.55), (.34, .52, .10), "leather")
     with m.at((0, 0, .70)):
         seat(m, sx_leg=.39, foot_y=-.06, trousers="cloth_dark", boots="steel")
-        torso(m, ["steel", "steel", "steel"], bulk=1.12, d=.13)
+        torso(m, ["mail", "steel", "steel"], bulk=1.12, d=.13)
         skirt(m, "team", 1.04, .72, .18, .13, flare=1.30)
         tabard(m, "team", zt=1.46, zb=.78, w=.17)
         belt(m, "leather", w=.36, d=.25)
@@ -668,8 +696,8 @@ def ghoul(m):
         m.limb(kn, ank, .05, .035, "flesh_dead")
         m.limb(ank, ank + V((sx * .02, -.14, -.05)), .045, 0, "bone", n=3)  # clawed foot
     m.loft([ring(0, .14, .64, .11, .09, 6), ring(0, .04, .84, .12, .09, 6), ring(0, -.12, 1.04, .18, .11, 6), ring(0, -.26, 1.10, .15, .09, 6)],
-           ["flesh_dead", "bone", "flesh_dead"])
-    m.blob((0, .0, 1.14), (.14, .12, .10), "flesh_dead", n=5)          # hump
+           ["rot", "bone", "flesh_dead"])
+    m.blob((0, .0, 1.14), (.14, .12, .10), "rot", n=5)                 # hump
     m.blob((0, -.38, 1.01), (.085, .105, .09), "flesh_dead", n=5)    # head, low between the shoulders
     m.lathe([(.04, 0), (.03, .07)], 4, "bone", X((0, -.47, .95), (-.3, 0, 0), (1, 1.6, 1)))  # jaw
     skirt(m, "team", .78, .50, .11, .09, cy=.10, n=6, flare=1.3, mud=None, jit=(0, .12, .03, .09, .05, .1))  # rag loincloth
@@ -678,8 +706,10 @@ def ghoul(m):
         sh = V((sx * .21, -.20, 1.05))
         el, hand = ik(sh, V((hx * 1.1, -.50, .52)), .32, .34, (sx * .9, .5, -.6))
         m.limb(sh, el, .065, .045, "flesh_dead")
-        m.limb(el, hand, .045, .032, "flesh_dead")
+        m.limb(el, hand, .045, .032, "rot" if sx == L else "bone")
         m.box(hand, (.07, .09, .07), "flesh_dead")
+        if sx == R:  # a rusty cleaver dragged along
+            m.plate([(0, 0), (.05, .0), (.06, -.26), (-.10, -.30), (-.08, -.04)], .02, "rust", X(hand + V((0, -.06, 0)), (0, 0, 0)) @ RZ)
         for k in (-1, 0, 1):
             m.limb(hand + V((k * .025, -.03, 0)), hand + V((k * .05 + sx * .01, -.17, -.07)), .02, 0, "bone", n=3)
 
@@ -705,7 +735,7 @@ def charger(m):
             m.limb((sx * .17, -.18, 1.36), (sx * .12, -.52, 1.10), .042, .034, "bone")
             m.limb((sx * .11, .0, .92), (sx * .22, -.18, .70), .05, .04, "bone")
         m.limb((-.10, -.52, 1.12), (-.10, -1.55, 1.22), .02, .018, "wood", n=6)
-        m.limb((-.10, -1.55, 1.22), (-.10, -1.95, 1.25), .04, 0, "steel", wide=(1, .4))
+        m.limb((-.10, -1.55, 1.22), (-.10, -1.95, 1.25), .04, 0, "rust", wide=(1, .4))
         m.plate([(0, 0), (-.05, .05), (-.40, -.12), (-.22, 0), (-.44, -.24), (-.08, -.10)], .02, "team", X((-.10, -1.30, 1.21)) @ RZ)
         skirt(m, "team", 1.05, .55, .16, .11, cy=.12, n=6, flare=1.5, jit=(0, .12, .03, .2, .06, .15))  # tattered cape
 
@@ -734,7 +764,7 @@ def hexer(m):
     el, hand = ik(V((-.20, -.15, 1.34)), hand, .30, .30, (-.5, .4, -1))
     m.limb(V((-.20, -.15, 1.34)), el, .05, .04, robe)
     m.limb(el, hand, .04, .035, "bone")
-    m.box(hand, (.07, .07, .07), "skin")
+    m.box(hand, (.07, .07, .07), "bone")
     top = V((-.30, -.48, 2.45))
     m.limb((-.30, -.40, 0.0), top, .028, .022, "wood", n=6)
     for a in (0, 2.1, 4.2):
@@ -744,7 +774,9 @@ def hexer(m):
     arm_sh = V((.20, -.15, 1.34))
     el2, h2 = ik(arm_sh, V((.30, -.52, 1.12)), .30, .30, (.5, .4, -1))
     m.limb(arm_sh, el2, .05, .04, robe)
-    m.limb(el2, h2, .04, .03, "skin")
+    m.limb(el2, h2, .04, .03, "bone")
+    m.limb(h2 - V((0, 0, .06)), h2 + V((0, 0, .10)), .018, .015, "wood", n=4)
+    m.plate([(0, .10), (-.10, .14), (-.20, .08), (-.22, -.02), (-.16, .05), (-.08, .08)], .02, "rust", X(h2) @ RZ)  # sickle
     m.blob((.20, -.22, .88), (.05, .045, .055), "bone", n=5)
 
 
@@ -764,14 +796,51 @@ def export_glb(ob, side):
     return path
 
 
+METALS = ("steel", "mail", "rust")
+DIRT_TOP = .65  # metres: mud splashes rise this high
+
+
+def _hash(i, k):
+    """Deterministic 0..1 noise per face, so the same script gives the same models."""
+    x = math.sin(i * 12.9898 + k * 78.233) * 43758.5453
+    return x - math.floor(x)
+
+
+def weathered(me, mats):
+    """Per-corner colour with wear: faces of one part differ a little (stains; on metal dents catching the light and
+    rust spots), undersides are darker, and mud rises from the ground. Team faces carry the dirt in rgb with alpha
+    below 1, so the game's mix(rgb, side colour, alpha) shows a stained, mud-hemmed tabard in any side colour."""
+    dirt_c, rust_c = lin(PALETTE["mud"][0]), lin(PALETTE["rust"][0])
+    out = []
+    for p in me.polygons:
+        name = mats[p.material_index].name
+        team = name in ("team", "team_red")
+        base = list(mats[p.material_index].diffuse_color[:3])
+        metal = name in METALS
+        f = 1 + (.36 if metal else .18) * (_hash(p.index, 1) - .5)
+        if metal and name != "rust" and _hash(p.index, 2) < .16:
+            base = [b + (r - b) * .55 for b, r in zip(base, rust_c)]
+        if p.normal.z < -.5:
+            f *= .72
+        corners = []
+        for vi in p.vertices:
+            z = me.vertices[vi].co.z
+            d = max(0.0, min(1.0, (DIRT_TOP - z) / DIRT_TOP)) ** 1.3 * .6
+            if team:
+                corners.append((*dirt_c, max(.45, 1 - .6 * d - .14 * _hash(p.index, 3))))
+            else:
+                corners.append((*[(b * f) * (1 - d) + dc * d for b, dc in zip(base, dirt_c)], 0.0))
+        out.append(corners)
+    return out
+
+
 def export_single_surface(ob):
-    """Exports <key>_ss.glb: one surface, material colours baked to vertex colour, alpha 1 where the face was team/team_red."""
+    """Exports <key>_ss.glb: one surface, material colours baked to vertex colour with wear (see weathered); alpha
+    is 0 on every face that is not team/team_red and between .45 and 1 on those that are."""
     me = ob.data.copy()
     cols = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
-    for p in me.polygons:
-        m = ob.data.materials[p.material_index]
-        c = tuple(m.diffuse_color[:3]) + (1.0 if m.name in ("team", "team_red") else 0.0,)
-        for li in p.loop_indices:
+    for p, corners in zip(me.polygons, weathered(me, ob.data.materials)):
+        for li, c in zip(p.loop_indices, corners):
             cols.data[li].color = c
     me.materials.clear()
     flat = bpy.data.materials.new("surface")
