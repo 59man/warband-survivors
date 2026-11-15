@@ -1,0 +1,23 @@
+# Phase 2 notes: what each task changed against the plan
+
+## Task 2 (406455e)
+- As planned: `WALL_TOP`, `WALL_SPACING`, `POSTS`, `DEFAULT_POSTS`, `WALL_GROUPS`, `SimUnit.on_wall`,
+  `BattleSim.wall_spots`, `sides[i].posts`. Different: `WALL_HEIGHT` is 5.3, the walkway of the kit's 6 m wall (6.0 put
+  the archers on top of the merlons). The `WALL_TOP` help line is not in the help yet (Task 1 owns `ui/battle_hud.gd`;
+  the main session adds it after the merge).
+- Wall units have band -1 (like the hero) and `group_ids` leaves them out, so `order_units`, `give_order`, `halt_units`,
+  `order_of`, `anchor_of`, selections and Formations pass them by; `group_count` still counts them. Posts are taken
+  once, in `_init` (`_take_posts`), after the gate spawns: gate/keep posts are plain HOLD orders (units walk there
+  from `defend_at`). Task 6's `set_posts` can reuse `_take_posts`, but must undo earlier wall places first.
+- Melee search: a second layer of the target grid without wall units (`_thead`/`_tnext` doubled, `_layer`), built only
+  once someone stands on a wall. Skipping wall units inside `_scan` instead made the siege think 40 % dearer (the
+  nearest cell was often wall-only, so the search lost its bound). Field results unchanged (field hash test).
+- New rule beyond the spec: a charging (FREE) melee attacker with no target while the gate stands batters the gate (with
+  only wall defenders left it would otherwise stand still). After the break, the phase-1 `SideAI._attack` holds
+  infantry at the keep; attacking cavalry with no reachable target still stands still (Task 5's plans and time limit).
+- `BattleView.ground_height_at` returns `WALL_HEIGHT` inside wall rects; `CityView` gets the land-only `_land_height_at`
+  (else the wall pieces would float). Tasks 3-6: the phase-1 `SideAI._defend` still holds ground ranged at
+  `gate_inside(16)`; tower blocks (Task 4) sit on the wall line, so wall spots inside a tower rect must be dropped there.
+- Perf (2000-unit siege, 240 steps, profile): 11.8 -> 12.5 ms per step (defence at 2.0: 10.1 -> 10.5);
+  `test_step_cost_siege_2000` 11.4 -> 12.4 ms. Scripted (selfcheck): siege step_avg 4.09 -> 3.85 ms (9.2 -> 9.9 s),
+  defence 4.80 -> 4.35 ms (14.7 -> 15.5 s); both still end, attacker winning.
