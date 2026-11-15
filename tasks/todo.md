@@ -82,6 +82,25 @@ grey-rectangle town plan, plain battle ground).
 - Towers: keep their strength for now, rebalance later (owner). 
 - Frame rate in his real window matches the hidden-display numbers (`docs/decisions.md` "Battle size (phase 1)").
 
+## Owner feedback after the look test (2026-11-15; his words in `docs/user_task_finished.md` task 13)
+Screenshots: `docs/reference_screenshots/2026-11-15_*.png`.
+- [ ] Map side panel: text overflows the screen (End turn button pushed off the bottom with a long army list) and the
+      panel changes size when an army is selected; the bottom hint line runs into the panel. Fixed-size panel,
+      scroll or shorten the army list. (His window was the real 1280x800-ish desktop window, not xvfb.)
+- [ ] Remove the key / pad hints next to buttons and in the hint lines; show controls only in a tutorial / help.
+      (Reverses the 2026-11-15 "show keys next to titles" item: hints belong in a tutorial, not always on screen.)
+- [ ] Town screen: interactive buildings need real, recognisable art (not ink boxes); the building list panel is
+      "terrible": make it like other strategy games, with icons/symbols, easy to read. Reference: Total War: Rome
+      (Remastered) menus, mood only.
+- [ ] Too easy: he won with one manual battle (only a charge order) and two auto-resolves, without recruiting.
+      (Auto-resolve already listed as too generous.)
+- [ ] Pre-battle setup for every battle: place and form up the army before it starts (today only the siege garrison).
+- [ ] Archers must not shoot through walls; only over walls when their stats allow (range / arc).
+- [ ] Battlefield variety: different maps / terrain per battle.
+- [ ] Sound: an ambient battle noise bed even when no units are clashing; music later. Arrow still does not sound
+      like an arrow.
+- Units "look fine"; he waits for animations (phase 10).
+
 ## Open, owner-requested (2026-11-14, after the phase 0 playtest)
 - [x] Battle size (Tasks 1-3, 2026-11-15: ceiling 2000 measured, 3000 needs a sim rule change): 500 to 3000 units per battle on the desktop at 60 fps, fallback about 1000. Battle size setting
       (one multiplier in the game data), measure `last_stand` at about 1000 / 2000 / 3000 with vsync off; approach C

@@ -101,6 +101,7 @@ yes its an free acount so you can psend all credits
 ## 10. Three campaign comments Claude was not sure about — done 2026-11-15
 
 **Your comments:**
+
 1. UI menat genereally abiut all ui intefrenece of the campain town and camaping map
 2. yes esc keyboard asllo an ui button to go back
 3. it was hard/ alsmot imposwsible to setup formation of the amry like putting them on wasl porprley or on towers
@@ -112,6 +113,7 @@ on the walls and towers.
 ## 11. Siege balance, towers only — answered 2026-11-15
 
 **Your comments (on the three siege balance questions):**
+
 1. phase 2 only siege was tested not campain
 2. i did not testyed the autoresovle have no oppurtuinut on cmapaiuna
 3. keep theem as it is we can then rebalance later
@@ -127,3 +129,30 @@ on the walls and towers.
 **Where it went:** `tasks/todo.md`, "Owner feedback 2026-11-15": selecting an army to move on the campaign map is
 still hard (he could not judge the difficulty because of it); auto-resolve is too generous for the player (he won a
 whole campaign on `phase-2` with auto-resolve only), so it needs a rebalance.
+
+## 13. Look test: the new look on `main` — done 2026-11-15
+
+**Your comments:**
+![map panel overflow](reference_screenshots/2026-11-15_map_panel_overflow.png)
+there seem to be still some text overflow in ui issue
+the gam still too easy - 1 manual battl;e vicotry only comand to charge 2 auto resovle no new additianl troops need tob e recrutieed
+the town ui needs cahnge 
+![town plan](reference_screenshots/2026-11-15_town_plan.png)
+
+make the buidling which are intereatcie make them unnice asets so the y are recogniyable more proeplery 
+also the text ui of 
+![town panel text](reference_screenshots/2026-11-15_town_panel_text.png)
+is terrible  ake it more like other games have wtih symbols and easi to read menu 
+possibly try to chekc menus of total war gammes like rome total war definitive edtion for insporation 
+Units are at least looking fine but still waintg for aniamtions 
+sound was battle sound there should be any battle sound if it did nto come form the sound of the units fightints againt each other there could be some music in backdorund s but that also later
+arrow still does not soundlike arrow
+![map panel resizes](reference_screenshots/2026-11-15_map_panel_resizes.png)
+there is as you see an ui bug when i click on army the menu changes size 
+also remove the gamepad control nad other contreol from the interafiane it should be only in like tutoral part not alwasy shown the hotkes/keybords next to the buttons 
+also there should pre baatle strat where you could proeplely setup your army before battle 
+also arrhce should not be able to shout through wals only but over walls if the have star for that - range 
+there also should be map varitey for the battfleieds 
+
+**Where it went:** `tasks/todo.md`, "Owner feedback after the look test (2026-11-15)". Screenshots kept in
+`docs/reference_screenshots/`.
