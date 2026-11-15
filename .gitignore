@@ -3,3 +3,4 @@ build/
 .repowise/
 .superpowers/
 .claude/worktrees/
+.claude/CLAUDE.md
