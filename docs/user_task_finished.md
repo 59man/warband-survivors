@@ -117,3 +117,13 @@ on the walls and towers.
 3. keep theem as it is we can then rebalance later
 
 **Where it went:** towers stay as they are. Questions 1 and 2 stay open in `docs/user_task.md` for your next campaign.
+
+## 12. Siege balance: campaign difficulty and auto-resolve — done 2026-11-15
+
+**Your comments:**
+1.campian issue still cannot propely select army to move
+2. the autorelsolve win i just now do campain and did only autoiresolve and win  so it would need rebalance
+
+**Where it went:** `tasks/todo.md`, "Owner feedback 2026-11-15": selecting an army to move on the campaign map is
+still hard (he could not judge the difficulty because of it); auto-resolve is too generous for the player (he won a
+whole campaign on `phase-2` with auto-resolve only), so it needs a rebalance.
