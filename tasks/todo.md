@@ -56,17 +56,19 @@ grey-rectangle town plan, plain battle ground).
   the Dead as rotting corpses in rusted gear). Owner then said "you decide, continue": design + plan written,
   `docs/plans/look-pass.md` (branch `look-pass`, worktree `.claude/worktrees/look`). Building it task by task;
   progress notes in `docs/plans/look-pass-notes.md`. Gameplay fixes are the phase after.
-  Look pass progress: DONE and merged into `look-pass`: Task 8 (sounds), 1 (theme), 6 (unit models, 571ead8),
-  7 (ground and light, e3c890c), 5 (battle HUD, garrison plan, leave no longer on Enter; 2d94552), 2+3 (ink kit, drawn map, army
-  pins selectable; 888190f). Running: Task 4 (`look-t4-town`, tier-careful). Then 9 (close). Unit models are still primitive-built:
-  "really realistic" would need sculpted / AI-generated meshes; ask the owner after his playtest.
-- [ ] Menus: show the key / pad button next to each action; rework all campaign UI (campaign map and town screens).
-- [ ] Back = Esc on the keyboard plus an on-screen Back button; never Enter. (Pad back button: decide in phase 11.)
+  **Look pass BUILT and MERGED into `main` 2026-11-15** (b5871f0): all 9 tasks, whole-branch review fixed, selfcheck
+  386 tests exit 0, battle/campaign results unchanged, frame rate in `docs/decisions.md` "Look pass frame rate".
+  Notes per task: `docs/plans/look-pass-notes.md` (small open items listed under Task 9).
+- **NEXT ACTION (look pass):** wait for the owner's look test (`docs/user_task.md` task 1, on `main`). Then the
+  gameplay phase: the fixes and siege rework below (plan it first, owner approves). Unit models are still built
+  from simple shapes; "really realistic" (sculpted / AI-generated meshes) is his call after the look test.
+- [x] Menus: key / pad button beside each action; campaign map and town reworked (look pass, 2026-11-15).
+- [x] Back = Esc plus an on-screen Back button; Enter never goes back (look pass). Pad B: closes menus and the pause panel; decide the rest in phase 11.
 - [ ] Campaign map army control is hard to use; needs a better UI. He did not know how to start a siege.
 - [ ] Siege bug: as attacker, the defending soldiers stood outside the walls.
 - [ ] Phase 1 campaign: won in about 5 min, the computer opponent seemed to do nothing; units felt weak but he won
       every battle almost without recruiting. Check campaign AI activity and balance.
-- [ ] Sounds to replace: arrow (sounds like a laser), clash1, clash2, clash3 (broken), order horn (not a horn).
+- [x] Sounds replaced (look pass): arrow, clash1-3, order horn. Owner still to listen (look test).
       ElevenLabs: allowed, all free-account credits may be spent.
 - [ ] Siege rework (Total War Warhammer style): siege equipment (ram, tower, ladders) built over turns, faster with
       more soldiers; units with a siege trait (break walls) can assault at once; defenders can sally out; attrition
@@ -74,7 +76,7 @@ grey-rectangle town plan, plain battle ground).
 - [ ] Gate does not open when the defender wants to sally out.
 - [ ] Walls too thin, make them thicker.
 - [ ] Garrison placement: almost impossible to set a formation, e.g. put troops properly on the walls or on towers.
-- [ ] Campaign map: selecting an army to move is still hard (owner, 2026-11-15, second campaign on `phase-2`).
+- [x] Campaign map: army banner pins are selectable, the panel says what to do next (look pass). Owner to confirm.
 - [ ] Auto-resolve too generous: he won a whole `phase-2` campaign with auto-resolve only. Rebalance
       (`AutoResolve.strength`; it rates a spearman about 29 swarm units).
 - Towers: keep their strength for now, rebalance later (owner). 
