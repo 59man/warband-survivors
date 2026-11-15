@@ -31,9 +31,10 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
   riders batter a gate nobody else can). Selfcheck 359 tests, exit 0; `tests/siege_balance.gd` meets its targets
   (`docs/decisions.md` "Siege balance (phase 2)"). CLAUDE.md, plan.md status, design.md 16 updated.
 - **NEXT ACTION:** owner played phase 1 and phase 2 (2026-11-15); his feedback is in "Owner feedback 2026-11-15"
-  below, open questions in `docs/user_task.md`. Merge `phase-1` and `phase-2` into `main`, then write the next phase
-  plan in his order: proper assets, campaign map and map actions first, the siege rework, then test again. Work in
-  worktrees (`.claude/worktrees/`), never in the main checkout: the owner plays there.
+  below, open questions in `docs/user_task.md`. `phase-1` and `phase-2` MERGED into `main` 2026-11-15 (selfcheck
+  359 tests, exit 0). Next: write the next phase plan in his order (proper assets, campaign map and town UI, map
+  actions, the siege rework, then test again); get it approved before building. Work in worktrees
+  (`.claude/worktrees/`), never in the main checkout: the owner plays there (it was on `phase-2` at the merge).
 - Owner 2026-11-15: no gamepad; pad testing waits for the Steam Deck phase.
 - Small open items from Task 17: the battle HUD status line shows the faction key ("Humans", "Dead") instead of the
   faction name; a fresh campaign offers auto-resolve on the first siege (odds about 3.2, the hero is 13 % of it).
