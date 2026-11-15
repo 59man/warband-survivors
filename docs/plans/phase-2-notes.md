@@ -21,3 +21,11 @@
 - Perf (2000-unit siege, 240 steps, profile): 11.8 -> 12.5 ms per step (defence at 2.0: 10.1 -> 10.5);
   `test_step_cost_siege_2000` 11.4 -> 12.4 ms. Scripted (selfcheck): siege step_avg 4.09 -> 3.85 ms (9.2 -> 9.9 s),
   defence 4.80 -> 4.35 ms (14.7 -> 15.5 s); both still end, attacker winning.
+
+## Task 1 (290b595, merged)
+- `BattleHud.help_pages()` returns 3 pages (Controls, Orders and troops, Terrain and sieges); `help_text()` is the
+  pages joined. Siege rules go on page 3 through `_siege_help()`; the wall-top line was added there after Task 2.
+- `help_next` = Tab / RB, `help_prev` = Shift+Tab / LB, read only while paused (Battle checks `shift_pressed`,
+  because non-exact action matching makes plain Tab match `help_prev` too). Do not reuse them for another paused action.
+- A page fits when its panel's `get_combined_minimum_size()` is within 1280x800 (the test's check). `--shot` also
+  writes `_help2.png` and `_help3.png`: look at page 3 when the siege rules grow.

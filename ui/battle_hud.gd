@@ -390,6 +390,7 @@ static func _siege_help() -> String:
 		gate.hp,
 		roundi(gate.ranged_in * 100.0),
 	]
+	t += "%s: %s.\n" % [GameData.WALL_TOP.name, GameData.WALL_TOP.desc]
 	t += "The city falls when attackers of one side alone stand in the yard before the keep for %d s, or when the defenders are all dead.\n" % GameData.KEEP_TAKE_TIME
 	return t
 
