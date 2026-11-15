@@ -33,6 +33,8 @@ cd ~/Desktop/SCRIPTS_coding/game_create
    - fight at least one city defence, one city assault and one field battle;
    - try auto-resolve once, if it is offered.
 4. Before you start, you can change **Battle size** in the main menu. The default is x1.0, about 1000 units.
+5. Two things nobody has tried yet, worth a glance while you play: in command mode, move the mouse to the screen
+   edge (the camera should pan), and press Q and E (note which way the camera turns).
 
 **Write below:**
 - What broke (error, freeze, something that does not make sense). Say what you were doing at the time.
@@ -97,7 +99,7 @@ change: units far from any fight would think less often. That can change battle 
 
 ---
 
-### 5. Try a gamepad (optional, if you have one)
+### 5. Try a gamepad (skipped: you have no gamepad, so this moves into task 8, the Steam Deck test)
 
 - [ ] Done
 
@@ -113,7 +115,7 @@ Q / E (which way the camera turns).
 camera.
 
 **Your comments:**
-
+Skip this dont own gamepad so we wait unitl we start implemetaion for steamd ekc comaptibiliyt
 ---
 
 ### 6. Read the phase 2 plan (optional)
@@ -156,5 +158,7 @@ Also try the quick battles: `godot --path .`, then **Quick battle**, then `defen
 
 **When:** phase 11, the very last phase, after version one is complete (your decision, 2026-11-14). Claude will
 write the instructions here when it is time.
+It includes the gamepad test (task 5): you have no separate gamepad, so the Deck's controls are the first real
+pad test (you, 2026-11-15).
 
 **Your comments:**
