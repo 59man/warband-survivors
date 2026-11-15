@@ -98,3 +98,23 @@ What finished tasks changed against the plan, for the briefs of later tasks. New
 - Right click and F1 are the only Hold input. Pad: X tap picks, Y adds, B clears (only while a selection exists and
   the battle runs), hold X 0.3 s for a box. HUD `show_box/hide_box/box_visible/selection_text`.
 - The `Selected:` line shows the committed selection while a box is being dragged (rings preview the box).
+
+## Task 18 (merged, 75bd6dc)
+- `BattleAudio` (`view/battle_audio.gd`) + `UiSound` (`ui/ui_sound.gd`, clicks every Button via `node_added`, hooked
+  from `campaign_scene.gd`). 12 clips in `assets/sounds/` (Stable Audio 3, Sonniss, own MIDI stings); nobody listened.
+  The sim emits no `gate_hit` yet, so `gate_hit.ogg` is unused. Selfcheck checks `SOURCES.txt`.
+
+## Task 8 (51c3ed9, merged)
+- `add_city(CityLayouts.TOWN, defender, wall_level, gate_hp)` sets `kind`, `gate {rect, hp}`, `keep {pos, r}`, `blocks`,
+  `inner`, the sides' `at`, grows the arena; call `drop_terrain_near_city()` after adding terrain. City centre is
+  `arena.end.x - 60` snapped to even metres. `CityLayouts.TOWN.inner` added (ground inside the walls).
+- `sim.gate` is a structure `SimUnit` (in `sim.units`, skipped by renderer, `result()` and `winner()`); its death emits
+  `gate_break`. `sim.winner()` is the keep taker when `keep_taken_by >= 0`. Defender = the side passed to `add_city`;
+  side order is free.
+- Defenders charge once the gate breaks (not only once an attacker is inside). Ranged units keep shooting a target
+  within reach over the wall. Hold facing is the normal "nearest foe".
+- Garrisons above about 400 units spill out of the town interior (nearest free cell can be outside the wall).
+- 2 m nav cells: the broken gate opens 4 m, narrower than its 6 m rect; draw the doors to suit.
+- Cost: about 11 ms per step at 2000 units in an assault (spec's 6 ms not reachable), about 4 ms at 760.
+  Balance: the 3000 hp gate falls in about 4 s; the scripted siege and defence are one-sided (owner's call).
+- The help panel is full at 1280x800 after Tasks 6 and 8: phase 2 must page or scroll it.
