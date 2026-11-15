@@ -60,7 +60,7 @@ const MAP := {
 		{ pos = Vector2(860, 140), city = "Vellmoor" }, # 2
 		{ pos = Vector2(840, 470), city = "Duskhallow" }, # 3
 		{ pos = Vector2(280, 380), city = "" }, # 4
-		{ pos = Vector2(370, 320), city = "" }, # 5
+		{ pos = Vector2(335, 345), city = "" }, # 5
 		{ pos = Vector2(600, 230), city = "" }, # 6
 		{ pos = Vector2(730, 170), city = "" }, # 7
 		{ pos = Vector2(610, 400), city = "" }, # 8
