@@ -56,6 +56,8 @@ grey-rectangle town plan, plain battle ground).
   the Dead as rotting corpses in rusted gear). Owner then said "you decide, continue": design + plan written,
   `docs/plans/look-pass.md` (branch `look-pass`, worktree `.claude/worktrees/look`). Building it task by task;
   progress notes in `docs/plans/look-pass-notes.md`. Gameplay fixes are the phase after.
+  Look pass progress: Task 8 (sounds) DONE 15d8532. Running in worktrees: Task 1 (`look-t1-theme`, tier-careful),
+  Task 6 (`look-t6-units`, tier-deep), Task 7 (`look-t7-ground`, tier-careful). Then 2, 3, 4, 5, 9.
 - [ ] Menus: show the key / pad button next to each action; rework all campaign UI (campaign map and town screens).
 - [ ] Back = Esc on the keyboard plus an on-screen Back button; never Enter. (Pad back button: decide in phase 11.)
 - [ ] Campaign map army control is hard to use; needs a better UI. He did not know how to start a siege.
