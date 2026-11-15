@@ -1,0 +1,43 @@
+extends SceneTree
+## Dev picture of the city screen, not a test: any layout size, optionally fully built. Run on a virtual display:
+## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_city_shot.gd -- --out=build/shots/t4/town.png
+##   [--size=village|town|city] [--built] [--focus=<building key>] [--city=<index>]
+## --built gives every building its highest level (and the faction's gold), --focus puts the cursor on that place.
+
+
+func _initialize() -> void:
+	Controls.ensure()
+	var out := "build/shots/t4/city.png"
+	var size := ""
+	var focus := "keep"
+	var built := false
+	var idx := 0
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--out="):
+			out = a.get_slice("=", 1)
+		elif a.begins_with("--size="):
+			size = a.get_slice("=", 1)
+		elif a.begins_with("--focus="):
+			focus = a.get_slice("=", 1)
+		elif a.begins_with("--city="):
+			idx = int(a.get_slice("=", 1))
+		elif a == "--built":
+			built = true
+	var camp := Campaign.create(1)
+	var ct: Dictionary = camp.state.cities[idx]
+	if size != "":
+		ct.size = size
+	if built:
+		for key: String in CampaignData.BUILDINGS:
+			ct.buildings[key] = CampaignData.BUILDINGS[key].levels.size()
+	var screen := CityScreen.new()
+	root.add_child(screen)
+	await process_frame # focus needs the screen in the tree
+	screen.open(camp, idx)
+	screen.build_button(focus).grab_focus()
+	for i in 3:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
+	print("SHOT ", out, " err=", root.get_texture().get_image().save_png(out))
+	quit()
