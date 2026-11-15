@@ -14,15 +14,4 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
-### 1. Siege balance: two things to judge in a real campaign on `phase-2`
-
-- [ ] Done
-
-**Why:** Claude found these in the scripted tests (details: `docs/decisions.md`, "Siege balance (phase 2)"). You
-tested only the siege battles on `phase-2`, not a campaign (2026-11-15). Answer when you next play a campaign.
-
-1. The computer-played Humans lose the scripted campaign on turn 10 on `phase-2`. Does the campaign feel too hard?
-2. Auto-resolve rates one spearman about 29 times one Dead swarm unit, but in real battles the Dead win more often
-   than that. Do auto-resolved results look wrong to you? (Only if auto-resolve is offered to you.)
-
-**Your comments:**
+Nothing open. Claude adds new tasks here.
