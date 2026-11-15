@@ -2,10 +2,17 @@ class_name CampaignScene
 extends Node
 ## The campaign as a scene: owns the Campaign (static `current`, so it survives a battle scene), shows the map, saves
 ## slot "auto" at the start of every human turn, and has the in-game menu (Esc / Start): Save, Load, Quit to main menu.
+## A battle is handed over from here: the pre-battle panel (A: Fight, X: Auto-resolve when the odds allow) sets
+## Battle.pending and Battle.return_scene and changes scene; when the battle scene comes back, _ready applies
+## Battle.last_result with Battle.last_setup and shows what was lost. The same panel shows the end of the campaign.
 ## Dev aid: `-- --campaign-shot=<prefix>` (given to the main menu) saves <prefix>_map.png, _path.png,
-## _city.png, _city_panel.png and _menu.png, then quits. It saves to user://shot_saves, never to the real slots.
+## _city.png, _city_panel.png, _menu.png and _battle.png (the pre-battle panel), then quits. It saves to
+## user://shot_saves, never to the real slots. With `--shot=<prefix2>` as well it then fights that siege and Battle
+## takes its pictures.
 
 const MENU_SCENE := "res://game/main_menu.tscn"
+const CAMPAIGN_SCENE := "res://game/campaign_scene.tscn"
+const BATTLE_SCENE := "res://game/battle.tscn"
 const SHOT_SAVES := "user://shot_saves"
 const SLOT_ROWS: Array[String] = ["slot1", "slot2", "slot3"]
 
@@ -14,9 +21,15 @@ static var save_dir := SaveGame.DIR
 
 var map: MapScreen
 var city_screen: CityScreen
+var flow_a: Button # the panel's A button: Fight, Continue or Main menu
+var flow_x: Button # its X button: Auto-resolve, shown only when it is offered
 var menu_open := false
 var ui_sound: UiSound
 var _layer: CanvasLayer
+var _flow: Control
+var _flow_mode := "" # "battle", "summary" or "over"
+var _flow_title: Label
+var _flow_body: Label
 var _menu: Control
 var _menu_buttons := { }
 var _menu_msg: Label
@@ -60,8 +73,10 @@ func _ready() -> void:
 	city_screen.visible = false
 	_layer.add_child(city_screen)
 	city_screen.closed.connect(_close_city)
+	_build_flow()
 	_build_menu()
-	_advance()
+	if not _apply_waiting_result():
+		_advance()
 	if shot != "":
 		_shots.call_deferred(shot)
 
@@ -85,17 +100,158 @@ func _close_city() -> void:
 
 ## Runs the campaign to the next thing that needs the person.
 func _advance() -> void:
+	_hide_flow()
 	var r := current.advance()
 	match r.kind:
 		"turn":
 			SaveGame.save(current.state, "auto", save_dir)
 			show_map()
 		"battle":
+			SaveGame.save(current.state, "auto", save_dir) # a quit or a crash in the battle comes back to this panel
 			show_map()
-			map.say("A battle is waiting here. Battles are not handed over yet.")
+			_show_battle_panel()
+		"over":
+			show_map()
+			var won: bool = r.winner >= 0 and current.state.factions[r.winner].controller == "human"
+			var name := _faction_name(r.winner) if r.winner >= 0 else "Nobody"
+			_show_flow(
+				"over",
+				"VICTORY" if won else "DEFEAT",
+				"%s now holds every city." % name if won else "%s has taken the home city." % name,
+				"A: Main menu",
+			)
 		_:
 			show_map()
 			map.say("The campaign is over.")
+
+
+## The pending battle as the person sees it: {kind (text), mine (the faction that is the person's side), city (name
+## or ""), factions: [attacker, defender], troops: [attacker, defender]}.
+func _battle_info() -> Dictionary:
+	var st := current.state
+	var pb := st.pending_battle
+	var att: Dictionary = st.armies[current.army_index(pb.attacker)]
+	var def: int = pb.defender_faction
+	var is_human := func(f: int) -> bool:
+		return st.factions[f].controller == "human"
+	var mine: int = def if is_human.call(def) and not is_human.call(att.faction) else att.faction
+	var city: String = CampaignData.MAP.nodes[pb.node].city if pb.kind == "siege" else ""
+	var kind := "Field battle"
+	if pb.kind == "siege":
+		kind = ("City defence: " if mine == def else "City assault: ") + city
+	var defenders := 0
+	for id: int in pb.defender_armies:
+		defenders += _count(st.armies[current.army_index(id)].units)
+	if pb.kind == "siege":
+		defenders += _count(st.cities[pb.city].garrison)
+	return {
+		kind = kind,
+		mine = mine,
+		city = city,
+		factions = [att.faction, def],
+		troops = [_count(att.units), defenders],
+	}
+
+
+func _show_battle_panel() -> void:
+	var info := _battle_info()
+	var body := ""
+	for i in 2:
+		body += "%s: %s, %d troops\n" % [
+			["Attackers", "Defenders"][i],
+			_faction_name(info.factions[i]),
+			info.troops[i],
+		]
+	_show_flow(
+		"battle",
+		info.kind,
+		body.strip_edges(),
+		"A: Fight",
+		"X: Auto-resolve" if current.odds() >= CampaignData.AUTO_RESOLVE_ODDS else "",
+	)
+
+
+## What the panel says now, title then body, for tests.
+func flow_text() -> String:
+	return _flow_title.text + "\n" + _flow_body.text
+
+
+func flow_visible() -> bool:
+	return _flow.visible
+
+
+## A battle result waiting in Battle (the scene is back from a battle) goes into the campaign and its summary shows.
+## Returns false, with the statics cleared, when there is nothing to apply.
+func _apply_waiting_result() -> bool:
+	var setup := Battle.last_setup
+	var result := Battle.last_result
+	Battle.last_setup = null
+	Battle.last_result = null
+	if setup == null or result == null or current.state.pending_battle.is_empty():
+		return false
+	var info := _battle_info()
+	show_map()
+	_show_summary(info, current.apply_result(setup, result))
+	return true
+
+
+func _show_summary(info: Dictionary, res: Dictionary) -> void:
+	map.refresh() # the armies and cities behind the panel changed
+	var title := "NO VICTOR"
+	if res.winner_faction >= 0:
+		title = "VICTORY" if res.winner_faction == info.mine else "DEFEAT"
+	var lines: Array[String] = []
+	for i in 2:
+		var parts: Array[String] = []
+		var total := 0
+		var keys: Array = res.lost[i].keys()
+		keys.sort()
+		for k: String in keys:
+			parts.append("%s %d" % [GameData.UNITS[k].name, res.lost[i][k]])
+			total += res.lost[i][k]
+		lines.append(
+			"%s lost %s."
+			% [
+				_faction_name(info.factions[i]),
+				"%d troops (%s)" % [total, ", ".join(parts)] if total > 0 else "nobody",
+			]
+		)
+	if info.city != "":
+		lines.append(
+			"%s falls to %s." % [info.city, _faction_name(info.factions[0])] if res.city_taken else "%s holds."
+			% info.city
+		)
+	_show_flow("summary", "%s  -  %s" % [title, info.kind], "\n".join(lines), "A: Continue")
+
+
+func _count(units: Dictionary) -> int:
+	var n := 0
+	for k: String in units:
+		n += units[k]
+	return n
+
+
+func _faction_name(faction: int) -> String:
+	return GameData.FACTIONS[current.state.factions[faction].key].name
+
+
+## Fight: the battle scene plays the pending battle and comes back here.
+func _fight() -> void:
+	Battle.pending = current.battle_setup(Settings.battle_size)
+	Battle.return_scene = CAMPAIGN_SCENE
+	_goto(BATTLE_SCENE)
+
+
+## Auto-resolve: the battle is calculated, not played.
+func _auto_resolve() -> void:
+	var info := _battle_info()
+	_show_summary(info, current.auto_resolve())
+
+
+## Tests and dev runs that did not make this the current scene stay put.
+func _goto(path: String) -> void:
+	if get_tree().current_scene == self:
+		get_tree().change_scene_to_file(path)
 
 
 func _end_turn() -> void:
@@ -122,7 +278,10 @@ func open_menu() -> void:
 func close_menu() -> void:
 	menu_open = false
 	_menu.visible = false
-	map.lock(false)
+	if _flow.visible:
+		flow_a.grab_focus() # the panel under the menu still has the map locked
+	else:
+		map.lock(false)
 
 
 func menu_button(key: String) -> Button:
@@ -133,6 +292,13 @@ func _unhandled_input(e: InputEvent) -> void:
 	if map.confirm_open:
 		return
 	if (
+		_flow.visible and flow_x.visible and not menu_open
+		and e.is_action_pressed(&"map_end_turn", false)
+	):
+		_auto_resolve()
+		get_viewport().set_input_as_handled()
+		return
+	if (
 		e.is_action_pressed(&"pause", false)
 		or (menu_open and e.is_action_pressed(&"ui_cancel", false))
 	):
@@ -141,6 +307,63 @@ func _unhandled_input(e: InputEvent) -> void:
 		else:
 			open_menu()
 		get_viewport().set_input_as_handled()
+
+
+## The panel for a pending battle, a battle's summary and the end of the campaign; the map is locked while it shows.
+func _build_flow() -> void:
+	_flow = ColorRect.new()
+	(_flow as ColorRect).color = Color(0, 0, 0, 0.7)
+	_flow.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_flow.theme = UiTheme.make()
+	_flow.visible = false
+	_layer.add_child(_flow)
+	var centre := CenterContainer.new()
+	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_flow.add_child(centre)
+	var p := PanelContainer.new()
+	centre.add_child(p)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	p.add_child(box)
+	_flow_title = UiTheme.label(box, "", UiTheme.TITLE, UiTheme.GOLD)
+	_flow_body = UiTheme.label(box, "")
+	_flow_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_flow_body.custom_minimum_size.x = 720
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	box.add_child(row)
+	flow_a = UiTheme.button(row, "", Vector2(240, 52))
+	flow_a.pressed.connect(_flow_a_pressed)
+	flow_x = UiTheme.button(row, "", Vector2(240, 52))
+	flow_x.pressed.connect(_auto_resolve)
+
+
+func _show_flow(mode: String, title: String, body: String, a_text: String, x_text := "") -> void:
+	_flow_mode = mode
+	_flow_title.text = title
+	_flow_body.text = body
+	flow_a.text = a_text
+	flow_x.text = x_text
+	flow_x.visible = x_text != ""
+	map.lock(true)
+	_flow.visible = true
+	flow_a.grab_focus()
+
+
+func _hide_flow() -> void:
+	if _flow.visible:
+		_flow.visible = false
+		map.lock(false)
+
+
+func _flow_a_pressed() -> void:
+	match _flow_mode:
+		"battle":
+			_fight()
+		"summary":
+			_advance()
+		"over":
+			_quit_to_menu()
 
 
 func _build_menu() -> void:
@@ -221,7 +444,7 @@ func _load_from(slot: String) -> void:
 
 func _quit_to_menu() -> void:
 	current = null
-	get_tree().change_scene_to_file(MENU_SCENE)
+	_goto(MENU_SCENE)
 
 # ---- dev aid: --campaign-shot ----
 
@@ -247,6 +470,16 @@ func _shots(prefix: String) -> void:
 	_close_city()
 	open_menu()
 	await _shot(prefix + "_menu.png")
+	close_menu()
+	var army: Dictionary = current.state.armies[0]
+	army.node = 7 # a prop for the picture only: the army stands before Vellmoor
+	current.move_army(army.id, 2)
+	_advance()
+	await _shot(prefix + "_battle.png")
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shot="):
+			_fight() # Battle reads --shot itself
+			return
 	get_tree().quit()
 
 

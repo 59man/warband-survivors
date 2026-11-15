@@ -4,7 +4,8 @@ extends Control
 ## loaded shows why and the menu stays), Quick battle, Battle size (left / right or A steps through
 ## GameData.BATTLE_SIZES, kept in Settings), Quit. Focus with the D-pad and A, arrows and Enter, or the mouse.
 ## Dev aid: `-- --campaign-shot=<prefix>` starts a new campaign at once (see CampaignScene); `-- --preset=...` and
-## `-- --shot=...` go straight to the quick battle, which starts it.
+## `-- --shot=...` go straight to the quick battle, which starts it (not together with `--campaign-shot`, which then
+## fights its own siege).
 
 const CAMPAIGN_SCENE := "res://game/campaign_scene.tscn"
 const QUICK_SCENE := "res://game/quick_battle.tscn"
@@ -62,10 +63,15 @@ func _ready() -> void:
 			.label(col, "D-pad and A, arrows and Enter, or the mouse.", 18, UiTheme.DIM) \
 			.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_buttons.new.grab_focus()
-	for a in OS.get_cmdline_user_args():
+	var args := OS.get_cmdline_user_args()
+	var campaign_shot := Array(args).any(
+		func(a: String) -> bool:
+			return a.begins_with("--campaign-shot="),
+	)
+	for a in args:
 		if a.begins_with("--campaign-shot="):
 			_new_campaign.call_deferred()
-		elif a.begins_with("--preset=") or a.begins_with("--shot="):
+		elif (a.begins_with("--preset=") or a.begins_with("--shot=")) and not campaign_shot:
 			change_scene.call_deferred(QUICK_SCENE) # the quick battle reads the dev arguments itself
 
 
