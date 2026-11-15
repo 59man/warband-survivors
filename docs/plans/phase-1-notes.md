@@ -118,3 +118,18 @@ What finished tasks changed against the plan, for the briefs of later tasks. New
 - Cost: about 11 ms per step at 2000 units in an assault (spec's 6 ms not reachable), about 4 ms at 760.
   Balance: the 3000 hp gate falls in about 4 s; the scripted siege and defence are one-sided (owner's call).
 - The help panel is full at 1280x800 after Tasks 6 and 8: phase 2 must page or scroll it.
+
+## Task 9 (c2fda9e)
+- `sim.blocks` (the setup's `{rect, piece}`) is new so the view can draw the town; `BattleView.city` is a `CityView`
+  when `sim.nav != null`. Pieces of one kind share one `MultiMeshInstance3D`; wall rects are tiled with `ceili(len / 4)`
+  stretched pieces, buildings stand centred on their rect at the highest ground under their corners.
+- `BattleView.sync` breaks the gate from `sim.gate.dead` (state), not from the `gate_break` event, because a frame of
+  several steps keeps only the last step's events. `CityView.break_gate()` is idempotent.
+- The headless renderer is a dummy: `MultiMesh.get_instance_transform` reads back zeros there, so tests use
+  `CityView.piece_transforms(piece)`. Tests that drive a siege to the gate must set the sides to `"ai"` (a human side stands still).
+- `city.py` must make "Col" the active colour attribute (`color_attributes.active_color`) or the glTF exporter writes
+  white; the first build of the kit was all white. Colours are linear in the palette; the kit reads dark and cool under
+  the battle light (art phase can lighten it).
+- Siege shots only show the town with `--watch --focus=195,80 --distance=85` (default focus is side 0's centre, far
+  outside the walls). The unit renderer logs "Too many instances using shader instance variables" (4096 limit) at about
+  2000 units; not from the city (StandardMaterial3D, no instance uniforms) but a limit to fix before big sieges.
