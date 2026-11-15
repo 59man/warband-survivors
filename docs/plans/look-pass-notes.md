@@ -193,3 +193,33 @@ Done as planned, with these differences:
 - **Ink changes in this task:** forests denser, map parchment tint a little darker (`Ink.PARCHMENT_TINT` #b49b6d).
 - **Known:** the stop just west of Saint Orrin's Ruin (node 5) sits so close to it that its focus box covers the
   first letter of the name while focused (map data; the map generator should keep stops about 120 px from a city).
+
+## Task 4: the town as an inked plan (branch `look-t4-town`)
+
+- **Layers** (same recipe as the map): dark backdrop (`CityScreen._draw`), `Ink.parchment(PLAN_RECT, seed)`, an ink
+  layer (`_draw_ink`, redrawn on `refresh()`), the place Buttons, a top layer (`_draw_top`, the cursor), the side panel.
+  The seed comes from the city's map node, so each city has its own stains. `PLAN_MARGIN` (30 px) keeps the walls off
+  the burnt edge: `plan_scale` is a little smaller than before (town 10 to 9.06, city 6.45 to 5.97, village stays 10).
+- **Ink:** road (dotted, gate to keep, starting after the wall's name); scenery houses and any layout building a place
+  does not stand for, by `Ink.building`; walls as stone-coloured bars with ink edges (a second course line at wall level
+  2), dashed before the wall exists; gate as a plank door; tower blocks (`BattleSetup.TOWER_SIZE`) solid with a cross for
+  the first `BUILDINGS.towers.count[level]` towers, dashed for the rest; keep in the faction colour (grey when unowned);
+  other buildings by kind and level in paper colour. Unknown kinds draw as `Ink`'s plain house; every key of
+  `CampaignData.BUILDINGS` has a place and every layout of `CityLayouts.BY_SIZE` draws (looked at village, town, city).
+- **Place buttons** draw nothing but their name and level (18 px, ink with a paper outline) at the bottom of their
+  box. The wall and towers places are "structures" (not a piece of the layout): their button is only a 150 x 48 name
+  next to the wall line (towers stacked above the wall's), because the walls, gate and tower blocks are drawn where they
+  stand; they have no building picture. Disabled places read in a slightly lighter ink, the reason is in the side row.
+- **Cursor:** red ink outline (`Ink.FRESH`, 4.5 px, on a pale paper halo and a faint red wash) round the focused place;
+  for the wall also round the gate, for towers round every tower block. Test hook `focus_outlines()` returns those rects.
+  The theme's gold focus box is not used here (empty focus style), as on the map.
+- **Side panel / X panel:** theme parchment as before. New: a "Back to the map" button (Esc · B, in the D-pad
+  order, not first), `Garrison and recruits` and `Close` are `UiTheme.action_button`s, the hint lines and the "builds
+  it" text read keys from `UiTheme.hint`. New API: `back_button()`, `focus_outlines()`.
+- **Ink change:** `Ink.building` draws kind `towers` with the keep's tower mark (was a plain house). Nothing else.
+- **New dev picture** `tests/render_city_shot.gd` (`--size=village|town|city --built --focus=<key> --out=...`), since
+  `--campaign-shot` only shows Harrowgate (a town) half built. Shots in `build/shots/t4/` (`c_city.png`,
+  `c_city_panel.png`, `village_built.png`, `city_built.png`).
+- **Known:** the "Towers" and "Wall and gate" names stand beside the wall, not on the tower blocks, so in a town the
+  towers' name floats in the middle left; the red outline on focus ties it to the blocks. The X panel keeps its 0.75
+  black dim, so the plan behind it is barely visible. Not tested: a real gamepad.

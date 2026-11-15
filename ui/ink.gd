@@ -423,7 +423,7 @@ static func _closed(poly: PackedVector2Array) -> PackedVector2Array:
 
 
 ## A building of the town plan drawn inside `rect`, growing with `level`; level 0 = not built yet (a dashed plan).
-## `kind` adds its mark (keep: a tower; barracks: crossed spears; market: an awning; wall: battlements); any other
+## `kind` adds its mark (keep and towers: a tower; barracks: crossed spears; market: an awning; wall: battlements); any other
 ## kind is drawn as a plain house, so a new building needs no new drawing code.
 static func building(
 	ci: CanvasItem,
@@ -489,7 +489,7 @@ static func building(
 	var door := Rect2(body.get_center().x - 5.0, body.end.y - 12.0, 10.0, 12.0)
 	ci.draw_rect(door, INK)
 	match kind:
-		"keep":
+		"keep", "towers":
 			var t := Rect2(
 				body.end.x - 16.0,
 				roof_top.y - 6.0 * lv,
