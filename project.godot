@@ -2,8 +2,8 @@ config_version=5
 
 [application]
 
-config/name="Warband Survivors"
-run/main_scene="res://game/quick_battle.tscn"
+config/name="Ashen Banners"
+run/main_scene="res://game/main_menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [display]

@@ -275,17 +275,22 @@ func _ai_turn(_faction: int) -> void:
 	pass
 
 
+## Gold a faction earns at the start of each round: every owned city and its market.
+func income(faction: int) -> int:
+	var gold := 0
+	for c: Dictionary in state.cities:
+		if c.owner == faction:
+			var market: int = c.buildings.get("market", 0)
+			gold += CampaignData.CITY_INCOME + CampaignData.BUILDINGS.market.income[market]
+	return gold
+
+
 func _new_round() -> void:
 	state.turn += 1
 	state.current = 0
 	for i in state.factions.size():
-		var f: Dictionary = state.factions[i]
-		if not f.alive:
-			continue
-		for c: Dictionary in state.cities:
-			if c.owner == i:
-				var market: int = c.buildings.get("market", 0)
-				f.gold += CampaignData.CITY_INCOME + CampaignData.BUILDINGS.market.income[market]
+		if state.factions[i].alive:
+			state.factions[i].gold += income(i)
 	for c: Dictionary in state.cities:
 		if c.building.is_empty():
 			continue
