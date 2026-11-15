@@ -218,10 +218,11 @@ const WAR_CRY_WAIT := 20.0
 const AI_THINK_EVERY := 1.0 # seconds of sim time between a computer side's decisions
 
 ## Battle size (owner, 2026-11-14: 500 to 3000 units on the desktop, fallback about 1000). The setting multiplies every
-## troop count; MAX_BATTLE_UNITS is the ceiling (Task 3 writes the measured value) and no battle ever spawns more.
+## troop count; MAX_BATTLE_UNITS is the measured ceiling (docs/decisions.md "Battle size (phase 1)"), no battle ever
+## spawns more.
 ## The arena grows with the unit count: ARENA_BASE holds ARENA_BASE_UNITS, the area grows in proportion.
 const BATTLE_SIZES: Array[float] = [0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0]
 const BATTLE_SIZE_DEFAULT := 1.0
-const MAX_BATTLE_UNITS := 3000
+const MAX_BATTLE_UNITS := 2000
 const ARENA_BASE := Vector2(160, 100)
 const ARENA_BASE_UNITS := 400

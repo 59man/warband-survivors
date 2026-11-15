@@ -3,7 +3,8 @@ extends Control
 ## Main scene: New campaign, Continue (newest loadable save, hidden without one), Load (the saves; one that cannot be
 ## loaded shows why and the menu stays), Quick battle, Battle size (left / right or A steps through
 ## GameData.BATTLE_SIZES, kept in Settings), Quit. Focus with the D-pad and A, arrows and Enter, or the mouse.
-## Dev aid: `-- --campaign-shot=<prefix>` starts a new campaign at once (see CampaignScene).
+## Dev aid: `-- --campaign-shot=<prefix>` starts a new campaign at once (see CampaignScene); `-- --preset=...` and
+## `-- --shot=...` go straight to the quick battle, which starts it.
 
 const CAMPAIGN_SCENE := "res://game/campaign_scene.tscn"
 const QUICK_SCENE := "res://game/quick_battle.tscn"
@@ -64,6 +65,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--campaign-shot="):
 			_new_campaign.call_deferred()
+		elif a.begins_with("--preset=") or a.begins_with("--shot="):
+			change_scene.call_deferred(QUICK_SCENE) # the quick battle reads the dev arguments itself
 
 
 func button(key: String) -> Button:
