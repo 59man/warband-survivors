@@ -51,10 +51,41 @@ var _orders_dirty := false # an order changed: slots are recomputed and every un
 var _rethink := false
 var _ai_due := { } # side index to true: a unit spawned for a computer side, which decides again this step
 var _push := PackedVector2Array() # per unit id, crowd push from the last think
-var _cells: Array = [] # per side, Dictionary Vector2i coarse cell to Array of living units, in units order
-var _best: SimUnit # nearest-enemy search state, see _nearest
+# Per unit id copies of what the searches read, as packed arrays (much faster to scan than the SimUnit objects).
+# pos and dead are copied at the start of every step and kept live during it; side, ranged class and radius are fixed.
+var _pos := PackedVector2Array()
+var _dead := PackedByteArray()
+var _side := PackedInt32Array()
+var _is_rng := PackedByteArray()
+var _rad := PackedFloat64Array()
+# Per unit id, from its terrain mods, recomputed whenever they change (spawn, think): speed, reach, and the corners
+# of the arena its centre stays between.
+var _speed := PackedFloat64Array()
+var _reach := PackedFloat64Array()
+var _lo := PackedVector2Array()
+var _hi := PackedVector2Array()
+# Both grids are rebuilt at the start of every step as linked lists in flat arrays: head[cell] is the lowest living
+# unit id in the cell, next[id] the next one, -1 ends a list. A list is in units order.
+var _tw := 0 # coarse per-side target grid (TARGET_CELL), cells across and down
+var _th := 0
+var _thead := PackedInt32Array() # side * _tw * _th + cell
+var _tnext := PackedInt32Array()
+var _tbox := PackedInt32Array() # per side x0, y0, x1, y1 of its occupied target cells; x0 > x1 when it has none
+var _gw := 0 # crowd grid (CELL), every side together
+var _gh := 0
+var _ghead := PackedInt32Array()
+var _gnext := PackedInt32Array()
+var _moved2 := 0.0 # longest squared distance a unit has moved in this step so far: how stale the grids are
+var _found := PackedInt32Array() # _nearest's scratch, see there
+var _found_d := PackedFloat64Array()
+var _ring_at := PackedInt32Array()
+var _cand := PackedInt64Array()
+var _f32 := PackedFloat32Array([0.0]) # rounds a float to 32 bits as the old search stored its cell distances
+var _best := -1 # nearest-enemy search state (unit id, distance), see _nearest
 var _best_d := INF
-var _grid := { } # Vector2i cell to Array of living units, in units order
+var _ter_pos := PackedVector2Array() # terrain, as packed arrays for terrain_at
+var _ter_r2 := PackedFloat64Array()
+var _ter_kind := PackedStringArray()
 var _waves: Array[Dictionary] = [] # {side, angle, next_t, gap, keys: Array (pop_back order)}
 
 
@@ -62,7 +93,18 @@ func _init(setup: BattleSetup) -> void:
 	rng.seed = setup.seed
 	var ats: Array[Vector2] = []
 	arena = setup.arena
+	_tw = int(arena.size.x / TARGET_CELL) + 1 # positions stay inside the arena, so every cell index fits
+	_th = int(arena.size.y / TARGET_CELL) + 1
+	_gw = int(arena.size.x / CELL) + 1
+	_gh = int(arena.size.y / CELL) + 1
+	_thead.resize(setup.sides.size() * _tw * _th)
+	_tbox.resize(setup.sides.size() * 4)
+	_ghead.resize(_gw * _gh)
 	terrain = setup.terrain
+	for f in terrain:
+		_ter_pos.append(f.pos)
+		_ter_r2.append(f.r * f.r)
+		_ter_kind.append(f.kind)
 	for i in setup.sides.size():
 		var d: Dictionary = setup.sides[i]
 		var s := SimSide.new()
@@ -115,24 +157,7 @@ func step() -> void:
 	events.clear()
 	_spawn_waves()
 	var t0 := Time.get_ticks_usec() if profile else 0
-	_cells.clear()
-	for i in sides.size():
-		_cells.append({ })
-	_grid.clear()
-	for u in units:
-		if u.dead:
-			continue
-		var side_cells: Dictionary = _cells[u.side]
-		var tk := _cell(u.pos, TARGET_CELL)
-		if side_cells.has(tk):
-			side_cells[tk].append(u)
-		else:
-			side_cells[tk] = [u]
-		var k := _cell(u.pos, CELL)
-		if _grid.has(k):
-			_grid[k].append(u)
-		else:
-			_grid[k] = [u]
+	_build_grids()
 	var t1 := Time.get_ticks_usec() if profile else 0
 	_orders_phase()
 	var t2 := Time.get_ticks_usec() if profile else 0
@@ -160,7 +185,17 @@ func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 	u.terrain = terrain_at(u.pos)
 	u.mods = GameData.TERRAIN.get(u.terrain, { })
 	units.append(u)
+	_speed.append(0.0)
+	_reach.append(0.0)
+	_lo.append(arena.position + Vector2(r, r))
+	_hi.append(arena.end - Vector2(r, r))
+	_set_mods(u)
 	_push.append(Vector2.ZERO)
+	_pos.append(u.pos)
+	_dead.append(0)
+	_side.append(side)
+	_is_rng.append(1 if u.cls == "rng" else 0)
+	_rad.append(u.radius)
 	events.append({ kind = "spawn", id = u.id })
 	if sides[side].controller == "ai":
 		_ai_due[side] = true
@@ -289,9 +324,9 @@ func _orders_phase() -> void:
 
 
 func terrain_at(p: Vector2) -> String:
-	for f in terrain:
-		if p.distance_squared_to(f.pos) < f.r * f.r:
-			return f.kind
+	for i in _ter_r2.size():
+		if p.distance_squared_to(_ter_pos[i]) < _ter_r2[i]:
+			return _ter_kind[i]
 	return ""
 
 
@@ -364,9 +399,7 @@ func _update(u: SimUnit) -> void:
 		else:
 			_think(u)
 
-	var speed: float = u.speed * u.mods.get("speed", 1.0) * (u.mods.get("cav_speed", 1.0)
-		if u.cls == "cav"
-		else 1.0)
+	var speed := _speed[u.id]
 	var vel := Vector2.ZERO
 	var t := u.target
 	if u.mode == Mode.HERO:
@@ -377,7 +410,7 @@ func _update(u: SimUnit) -> void:
 		if d > GameData.SLOT_TOLERANCE:
 			vel = to_slot / d * minf(speed, d / STEP) # never overshoots the slot
 	if t != null:
-		var rch: float = u.reach * (u.mods.get("range", 1.0) if u.ranged else 1.0)
+		var rch := _reach[u.id]
 		var dist := u.pos.distance_to(t.pos)
 		if (
 			dist > rch * STOP_AT
@@ -391,11 +424,17 @@ func _update(u: SimUnit) -> void:
 	elif t != null and t.pos != u.pos:
 		u.facing = u.pos.direction_to(t.pos)
 	u.run = u.run + speed * STEP if vel != Vector2.ZERO else 0.0
-	var r := u.radius
-	u.pos = (u.pos + (vel + _push[u.id] * PUSH) * STEP).clamp(
-		arena.position + Vector2(r, r),
-		arena.end - Vector2(r, r),
-	)
+	var mv := (vel + _push[u.id] * PUSH) * STEP
+	_moved2 = maxf(_moved2, mv.length_squared()) # clamping into the arena only shortens a move
+	u.pos = (u.pos + mv).clamp(_lo[u.id], _hi[u.id])
+	_pos[u.id] = u.pos
+
+
+func _set_mods(u: SimUnit) -> void:
+	_speed[u.id] = u.speed * u.mods.get("speed", 1.0) * (u.mods.get("cav_speed", 1.0)
+		if u.cls == "cav"
+		else 1.0)
+	_reach[u.id] = u.reach * (u.mods.get("range", 1.0) if u.ranged else 1.0)
 
 
 func _hit(u: SimUnit, t: SimUnit) -> void:
@@ -409,6 +448,7 @@ func _hit(u: SimUnit, t: SimUnit) -> void:
 	t.hp -= dmg
 	if t.hp <= 0.0:
 		t.dead = true
+		_dead[t.id] = 1
 		events.append({ kind = "death", id = t.id })
 
 
@@ -418,8 +458,9 @@ func _hit(u: SimUnit, t: SimUnit) -> void:
 func _think(u: SimUnit) -> void:
 	u.terrain = terrain_at(u.pos)
 	u.mods = GameData.TERRAIN.get(u.terrain, { })
+	_set_mods(u)
 	var s := sides[u.side]
-	var rch: float = u.reach * (u.mods.get("range", 1.0) if u.ranged else 1.0)
+	var rch := _reach[u.id]
 	if u == s.hero and s.controller == "human":
 		u.mode = Mode.HERO
 		var t := _nearest(u, u.pos)
@@ -427,23 +468,27 @@ func _think(u: SimUnit) -> void:
 	elif s.orders.get(u.cls, Order.CHARGE) != Order.CHARGE:
 		u.mode = Mode.FORMATION
 		var lim := maxf(rch, GameData.HOLD_ENGAGE)
-		var t := _nearest(u, u.slot)
+		var t := _nearest(u, u.slot, lim)
 		u.target = t if t != null and u.slot.distance_squared_to(t.pos) <= lim * lim else null
 	else:
 		u.mode = Mode.FREE
 		u.target = _nearest(u, u.pos)
 	var push := Vector2.ZERO
 	var c := _cell(u.pos, CELL)
-	for x in range(c.x - 1, c.x + 2):
-		for y in range(c.y - 1, c.y + 2):
-			var cell = _grid.get(Vector2i(x, y))
-			if cell == null:
-				continue
-			for o: SimUnit in cell:
-				if o == u or o.side != u.side or o.dead:
+	var id := u.id
+	var side := u.side
+	var pos := u.pos
+	var rad := u.radius
+	for x in range(maxi(c.x - 1, 0), mini(c.x + 2, _gw)):
+		for y in range(maxi(c.y - 1, 0), mini(c.y + 2, _gh)):
+			var i := _ghead[y * _gw + x]
+			while i != -1:
+				var o := i
+				i = _gnext[i]
+				if o == id or _side[o] != side or _dead[o]:
 					continue
-				var d := u.pos - o.pos
-				var m := u.radius + o.radius
+				var d := pos - _pos[o]
+				var m := rad + _rad[o]
 				if d.length_squared() < m * m:
 					push += (
 						d.normalized()
@@ -453,50 +498,210 @@ func _think(u: SimUnit) -> void:
 	_push[u.id] = push
 
 
-## Nearest living enemy to `from`; cavalry counts ranged units as closer. Scans the enemy cell nearest to `from` first, then
-## only cells whose closest edge could still beat the best found. Cell distances are inlined: calls are slow in GDScript.
-func _nearest(u: SimUnit, from: Vector2) -> SimUnit:
+## Nearest living enemy to `from`; cavalry counts ranged units as closer. Gives exactly what the first version gave,
+## a scan of every occupied enemy cell in the order the cells filled: the nearest of them (ties: earliest) first, then
+## each other cell whose closest edge, times the cavalry factor, could still beat the best found. Here rings of cells
+## around `from`, cut to each side's occupied box, find those cells without visiting the rest. A cell's order key is
+## side * units.size() + its lowest unit id, which is the order the old per-side Dictionaries filled in.
+## A caller that only keeps an answer within `lim` metres of `from` passes it, and gets null when nobody is that close.
+## ponytail: a unit far from the enemy still scans whole 8 m front cells (~150 units, ~10 us at 3000 units), and every
+## unit does this every 0.2 s: about 6 ms of a 3000-unit step. Cells are stale by up to sqrt(_moved2) and the old
+## search's answer depends on that, so smaller cells or a quicker search change results; a rule change is the way down
+## (far units re-think less often, or search at a fixed 2 m grid), not a faster copy of this one.
+func _nearest(u: SimUnit, from: Vector2, lim := INF) -> SimUnit:
+	# a unit is at most sqrt(_moved2) from the cell it was filed in, plus float rounding
+	if lim < INF and not _enemy_cell_within(u.side, from, lim + sqrt(_moved2) + 0.01):
+		return null
 	var p := (from - arena.position) / TARGET_CELL - Vector2(0.5, 0.5) # in cells, relative to cell centres
 	var f := CAV_PREFERS_RANGED if u.cls == "cav" else 1.0
-	var dists := PackedFloat32Array()
-	var lists := []
-	var first := -1
+	var cx := floori(p.x + 0.5) # |cx - p.x| <= 0.5, so a cell k rings out has dx or dy >= k - 1
+	var cy := floori(p.y + 0.5)
+	var n := units.size()
+	var area := _tw * _th
+	var lb := TARGET_CELL * TARGET_CELL * 0.999 # (k - 1)^2 times this is below every distance k rings out
+	_found.clear() # side * area + cell of every occupied cell visited
+	_found_d.clear() # and its distance (squared metres, before f)
+	_ring_at.resize(sides.size())
+	var first := -1 # index into _found
 	var fd := INF
-	for s in _cells.size():
-		if s == u.side:
+	var fkey := 0
+	for s in sides.size():
+		if s == u.side or _tbox[s * 4] > _tbox[s * 4 + 2]:
 			continue
-		var cells: Dictionary = _cells[s]
-		for k: Vector2i in cells:
-			var dx := maxf(absf(k.x - p.x) - 0.5, 0.0)
-			var dy := maxf(absf(k.y - p.y) - 0.5, 0.0)
-			var d := (dx * dx + dy * dy) * (TARGET_CELL * TARGET_CELL)
-			if d < fd:
-				fd = d
-				first = dists.size()
-			dists.append(d * f)
-			lists.append(cells[k])
-	_best = null
+		var base := s * area
+		var k := _ring_first(s, cx, cy)
+		var last := _ring_last(s, cx, cy)
+		while k <= last and not (k >= 2 and (k - 1) * (k - 1) * lb > fd):
+			for c in _ring(s, cx, cy, k):
+				var dx := maxf(absf(c % _tw - p.x) - 0.5, 0.0)
+				var dy := maxf(absf(c / _tw - p.y) - 0.5, 0.0)
+				var d := (dx * dx + dy * dy) * (TARGET_CELL * TARGET_CELL)
+				var key := s * n + _thead[base + c]
+				if d < fd or (d == fd and key < fkey):
+					fd = d
+					fkey = key
+					first = _found.size()
+				_found.append(base + c)
+				_found_d.append(d)
+			k += 1
+		_ring_at[s] = k
+	_best = -1
 	_best_d = INF
 	if first == -1:
 		return null
-	_scan(u, from, lists[first])
-	for i in dists.size():
-		if dists[i] < _best_d and i != first:
-			_scan(u, from, lists[i])
-	return _best
-
-
-func _scan(u: SimUnit, from: Vector2, cell: Array) -> void:
 	var cav := u.cls == "cav"
-	for o: SimUnit in cell:
-		if o.dead:
+	_scan(cav, from, _thead[_found[first]])
+	for s in sides.size(): # the rings the first pass stopped short of that could still hold a nearer unit
+		if s == u.side or _tbox[s * 4] > _tbox[s * 4 + 2]:
 			continue
-		var d := from.distance_squared_to(o.pos)
-		if cav and o.cls == "rng":
+		var base := s * area
+		var k := _ring_at[s]
+		var last := _ring_last(s, cx, cy)
+		while k <= last and not (k >= 2 and (k - 1) * (k - 1) * lb * f >= _best_d):
+			for c in _ring(s, cx, cy, k):
+				var dx := maxf(absf(c % _tw - p.x) - 0.5, 0.0)
+				var dy := maxf(absf(c / _tw - p.y) - 0.5, 0.0)
+				_found.append(base + c)
+				_found_d.append((dx * dx + dy * dy) * (TARGET_CELL * TARGET_CELL))
+			k += 1
+	_cand.clear()
+	for j in _found.size():
+		_f32[0] = _found_d[j] * f # the old search stored this as a 32-bit float
+		if j != first and _f32[0] < _best_d:
+			var bc := _found[j]
+			_cand.append(((bc / area * n + _thead[bc]) << 24) | j)
+	if _cand.size() > 1:
+		_cand.sort() # the old search's cell order
+	for key in _cand:
+		var j := key & 0xFFFFFF
+		_f32[0] = _found_d[j] * f
+		if _f32[0] < _best_d:
+			_scan(cav, from, _thead[_found[j]])
+	return units[_best] if _best != -1 else null
+
+
+## True if a target cell of some side other than `side` comes within `r` metres of `from`.
+func _enemy_cell_within(side: int, from: Vector2, r: float) -> bool:
+	var q := (from - arena.position) / TARGET_CELL
+	var cx := floori(q.x)
+	var cy := floori(q.y)
+	for s in sides.size():
+		if s == side or _tbox[s * 4] > _tbox[s * 4 + 2]:
+			continue
+		for k in range(_ring_first(s, cx, cy), _ring_last(s, cx, cy) + 1):
+			if (k - 1) * TARGET_CELL > r:
+				break
+			for c in _ring(s, cx, cy, k):
+				var lo := arena.position + Vector2(c % _tw, c / _tw) * TARGET_CELL
+				var dx := maxf(maxf(lo.x - from.x, from.x - lo.x - TARGET_CELL), 0.0)
+				var dy := maxf(maxf(lo.y - from.y, from.y - lo.y - TARGET_CELL), 0.0)
+				if dx * dx + dy * dy <= r * r:
+					return true
+	return false
+
+
+## The first and the last ring around (cx, cy) that touch side `s`'s occupied box.
+func _ring_first(s: int, cx: int, cy: int) -> int:
+	var b := s * 4
+	return maxi(
+		maxi(maxi(_tbox[b] - cx, cx - _tbox[b + 2]), maxi(_tbox[b + 1] - cy, cy - _tbox[b + 3])),
+		0,
+	)
+
+
+func _ring_last(s: int, cx: int, cy: int) -> int:
+	var b := s * 4
+	return maxi(maxi(cx - _tbox[b], _tbox[b + 2] - cx), maxi(cy - _tbox[b + 1], _tbox[b + 3] - cy))
+
+
+## Occupied cells of side `s` exactly `k` cells (Chebyshev) from (cx, cy), inside its occupied box.
+func _ring(s: int, cx: int, cy: int, k: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var b := s * 4
+	var x0 := _tbox[b]
+	var y0 := _tbox[b + 1]
+	var x1 := _tbox[b + 2]
+	var y1 := _tbox[b + 3]
+	var base := s * _tw * _th
+	var xa := maxi(cx - k, x0)
+	var xb := mini(cx + k, x1) + 1
+	var y := cy - k
+	if y >= y0 and y <= y1:
+		for x in range(xa, xb):
+			if _thead[base + y * _tw + x] != -1:
+				out.append(y * _tw + x)
+	if k == 0:
+		return out
+	y = cy + k
+	if y >= y0 and y <= y1:
+		for x in range(xa, xb):
+			if _thead[base + y * _tw + x] != -1:
+				out.append(y * _tw + x)
+	var ya := maxi(cy - k + 1, y0)
+	var yb := mini(cy + k - 1, y1) + 1
+	var x := cx - k
+	if x >= x0 and x <= x1:
+		for yy in range(ya, yb):
+			if _thead[base + yy * _tw + x] != -1:
+				out.append(yy * _tw + x)
+	x = cx + k
+	if x >= x0 and x <= x1:
+		for yy in range(ya, yb):
+			if _thead[base + yy * _tw + x] != -1:
+				out.append(yy * _tw + x)
+	return out
+
+
+## Scans one target cell's list, starting at unit id `i`, into _best / _best_d.
+func _scan(cav: bool, from: Vector2, i: int) -> void:
+	while i != -1:
+		var o := i
+		i = _tnext[i]
+		if _dead[o]:
+			continue
+		var d := from.distance_squared_to(_pos[o])
+		if cav and _is_rng[o]:
 			d *= CAV_PREFERS_RANGED
 		if d < _best_d:
 			_best_d = d
 			_best = o
+
+
+## Both grids from the living units' positions at the start of the step; units are walked backwards and pushed
+## to the front of their cell's list, so every list ends up in units order. Also copies pos and dead.
+func _build_grids() -> void:
+	_thead.fill(-1)
+	_ghead.fill(-1)
+	_tnext.resize(units.size())
+	_gnext.resize(units.size())
+	_moved2 = 0.0
+	for s in sides.size():
+		_tbox[s * 4] = _tw
+		_tbox[s * 4 + 1] = _th
+		_tbox[s * 4 + 2] = -1
+		_tbox[s * 4 + 3] = -1
+	var area := _tw * _th
+	var ap := arena.position
+	for i in range(units.size() - 1, -1, -1):
+		var u := units[i]
+		_dead[i] = 1 if u.dead else 0
+		if u.dead:
+			continue
+		var p := u.pos
+		_pos[i] = p
+		var t := Vector2i(((p - ap) / TARGET_CELL).floor()) # as _cell(), inlined
+		var b := u.side * 4
+		_tbox[b] = mini(_tbox[b], t.x)
+		_tbox[b + 1] = mini(_tbox[b + 1], t.y)
+		_tbox[b + 2] = maxi(_tbox[b + 2], t.x)
+		_tbox[b + 3] = maxi(_tbox[b + 3], t.y)
+		var tc := u.side * area + t.y * _tw + t.x
+		_tnext[i] = _thead[tc]
+		_thead[tc] = i
+		var g := Vector2i(((p - ap) / CELL).floor())
+		var gc := g.y * _gw + g.x
+		_gnext[i] = _ghead[gc]
+		_ghead[gc] = i
 
 
 ## Grid cell of `p` for a grid of `size` metres anchored at the arena's corner.
