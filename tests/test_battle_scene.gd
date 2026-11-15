@@ -65,6 +65,72 @@ func click(pos: Vector2) -> void: # a button event only: the order must use the 
 		e.pressed = down
 		send(e)
 
+
+func mouse(button: MouseButton, pos: Vector2, down: bool, shift := false) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = button
+	e.position = pos
+	e.pressed = down
+	e.shift_pressed = shift
+	send(e)
+
+
+func shift_click(pos: Vector2) -> void:
+	mouse(MOUSE_BUTTON_LEFT, pos, true, true)
+	mouse(MOUSE_BUTTON_LEFT, pos, false, true)
+
+
+func right_click(pos: Vector2) -> void:
+	mouse(MOUSE_BUTTON_RIGHT, pos, true)
+	mouse(MOUSE_BUTTON_RIGHT, pos, false)
+
+
+## Left button down at a, motion to b, up at b.
+func drag(a: Vector2, to: Vector2) -> void:
+	mouse(MOUSE_BUTTON_LEFT, a, true)
+	var m := InputEventMouseMotion.new()
+	m.position = to
+	m.relative = to - a
+	m.button_mask = MOUSE_BUTTON_MASK_LEFT
+	send(m)
+	mouse(MOUSE_BUTTON_LEFT, to, false)
+
+
+func screen_of(b: Battle, u: SimUnit) -> Vector2:
+	return b.camera.camera.unproject_position(
+		Vector3(u.pos.x, b.view.ground_height_at(u.pos) + 1.0, u.pos.y)
+	)
+
+
+## The lowest-id living unit of class `cls` on side 0.
+func first_of(b: Battle, cls: String) -> SimUnit:
+	for u in b.sim.units:
+		if u.side == 0 and not u.dead and u.cls == cls:
+			return u
+	return null
+
+
+func pad_event(button: JoyButton, down: bool) -> void:
+	var e := InputEventJoypadButton.new()
+	e.button_index = button
+	e.pressed = down
+	send(e)
+
+
+## Hold a button for `seconds` of battle frames.
+func pad_hold(b: Battle, button: JoyButton, seconds: float) -> void:
+	pad_event(button, true)
+	for i in ceili(seconds / BattleSim.STEP):
+		b._process(BattleSim.STEP)
+	pad_event(button, false)
+
+
+func start_field(size: float) -> Battle:
+	var b: Battle = load("res://game/battle.tscn").instantiate()
+	vp.add_child(b)
+	b.start(Presets.make("field", 1, size))
+	return b
+
 # ---------- brief tests ----------
 
 
@@ -93,16 +159,24 @@ func test_key_selects_and_orders():
 	var b := start("skirmish")
 	press(KEY_3)
 	press(KEY_F3)
-	T.eq(b.sim.sides[0].orders["cav"], BattleSim.Order.CHARGE, "cavalry charges")
-	T.eq(b.sim.sides[0].orders["inf"], BattleSim.Order.FOLLOW, "infantry untouched")
+	T.eq(b.sim.order_of(0, "cav"), BattleSim.Order.CHARGE, "cavalry charges")
+	T.eq(b.sim.order_of(0, "inf"), BattleSim.Order.FOLLOW, "infantry untouched")
 
 
-func test_click_holds_at_ground_point():
+func test_right_click_holds_the_selection_only():
+	var b := start("skirmish")
+	press(KEY_1)
+	right_click(Vector2(900, 250))
+	T.eq(b.sim.order_of(0, "inf"), BattleSim.Order.HOLD, "infantry holds")
+	T.eq(b.sim.order_of(0, "rng"), BattleSim.Order.FOLLOW, "ranged untouched")
+	T.ok(b.sim.anchor_of(0, "inf").distance_to(b.camera.ground_point(Vector2(900, 250))) < 0.5, "at the click")
+
+
+func test_left_click_gives_no_hold():
 	var b := start("skirmish")
 	press(KEY_1)
 	click(Vector2(900, 250))
-	T.eq(b.sim.sides[0].orders["inf"], BattleSim.Order.HOLD, "holding")
-	T.ok(b.sim.sides[0].anchors["inf"].distance_to(b.camera.ground_point(Vector2(900, 250))) < 0.5, "at the click")
+	T.eq(b.sim.order_of(0, "inf"), BattleSim.Order.FOLLOW, "left click selects, never holds")
 
 
 func test_no_hero_starts_in_command_mode():
@@ -140,9 +214,10 @@ func test_watched_battle_ignores_orders():
 	var b := start("mirror")
 	press(KEY_F3)
 	click(Vector2(600, 300))
-	for s in b.sim.sides:
+	for i in b.sim.sides.size():
 		for g in GameData.GROUPS:
-			T.eq(s.orders[g], BattleSim.Order.FOLLOW, "no order given")
+			if b.sim.group_count(i, g) > 0:
+				T.eq(b.sim.order_of(i, g), BattleSim.Order.FOLLOW, "no order given")
 	T.ok(b.hud.status_text().contains("Watching"), "HUD says watching")
 
 
@@ -150,24 +225,32 @@ func test_halt_follow_and_default_selection_is_all():
 	var b := start("skirmish")
 	press(KEY_F4)
 	for g in GameData.GROUPS:
-		T.eq(b.sim.sides[0].orders[g], BattleSim.Order.HOLD, "halted " + g)
+		T.eq(b.sim.order_of(0, g), BattleSim.Order.HOLD, "halted " + g)
 	press(KEY_F2)
 	for g in GameData.GROUPS:
-		T.eq(b.sim.sides[0].orders[g], BattleSim.Order.FOLLOW, "following " + g)
+		T.eq(b.sim.order_of(0, g), BattleSim.Order.FOLLOW, "following " + g)
 
 
 func test_hold_markers_follow_the_orders():
 	var b := start("skirmish")
 	press(KEY_1)
-	click(Vector2(900, 250))
+	right_click(Vector2(900, 250))
 	b._process(0.01)
-	var m := b.view.hold_marker(0, "inf")
-	T.ok(m != null and m.visible, "marker shown for the held group")
-	var other := b.view.hold_marker(0, "cav")
-	T.ok(other == null or not other.visible, "no marker for a group that follows")
+	var shown := b.view.hold_markers(0).filter(
+		func(m: MeshInstance3D) -> bool:
+			return m.visible,
+	)
+	T.eq(shown.size(), 1, "one marker, for the held group only")
+	var a := b.sim.anchor_of(0, "inf")
+	T.near(
+		Vector2(shown[0].position.x, shown[0].position.z).distance_to(a),
+		0.0,
+		0.01,
+		"at its anchor",
+	)
 	press(KEY_F2)
 	b._process(0.01)
-	T.ok(not b.view.hold_marker(0, "inf").visible, "marker cleared when it follows again")
+	T.ok(not shown[0].visible, "marker cleared when it follows again")
 
 
 func test_pause_toggles_and_shows_help():
@@ -183,15 +266,15 @@ func test_orders_while_paused_are_ignored():
 	press(KEY_ESCAPE)
 	press(KEY_3)
 	press(KEY_F3)
-	T.eq(b.sim.sides[0].orders["cav"], BattleSim.Order.FOLLOW, "paused")
+	T.eq(b.sim.order_of(0, "cav"), BattleSim.Order.FOLLOW, "paused")
 
 
 func test_gamepad_hold_at_crosshair_and_labels():
 	var b := start("skirmish")
 	pad(JOY_BUTTON_DPAD_LEFT)
 	pad(JOY_BUTTON_RIGHT_SHOULDER)
-	T.eq(b.sim.sides[0].orders["inf"], BattleSim.Order.HOLD, "R1 holds")
-	T.ok(b.sim.sides[0].anchors["inf"].distance_to(b.camera.centre_point()) < 0.5, "at the screen centre")
+	T.eq(b.sim.order_of(0, "inf"), BattleSim.Order.HOLD, "R1 holds")
+	T.ok(b.sim.anchor_of(0, "inf").distance_to(b.camera.centre_point()) < 0.5, "at the screen centre")
 	T.ok(b.hud.menu_text().contains("R1"), "menu shows pad labels after pad input")
 	press(KEY_F2)
 	T.ok(b.hud.menu_text().contains("F1"), "and keyboard labels after keys")
@@ -250,14 +333,14 @@ func trigger(axis: JoyAxis, value: float) -> void:
 func test_trigger_orders_once_per_pull():
 	var b := start("skirmish")
 	trigger(JOY_AXIS_TRIGGER_RIGHT, 1.0)
-	T.eq(b.sim.sides[0].orders["cav"], BattleSim.Order.CHARGE, "R2 pulled: charge")
+	T.eq(b.sim.order_of(0, "cav"), BattleSim.Order.CHARGE, "R2 pulled: charge")
 	b.sim.give_order(0, "all", BattleSim.Order.FOLLOW)
 	trigger(JOY_AXIS_TRIGGER_RIGHT, 1.0)
-	T.eq(b.sim.sides[0].orders["cav"], BattleSim.Order.FOLLOW, "still held: no second order")
+	T.eq(b.sim.order_of(0, "cav"), BattleSim.Order.FOLLOW, "still held: no second order")
 	trigger(JOY_AXIS_TRIGGER_RIGHT, 0.0)
-	T.eq(b.sim.sides[0].orders["cav"], BattleSim.Order.FOLLOW, "released: no order")
+	T.eq(b.sim.order_of(0, "cav"), BattleSim.Order.FOLLOW, "released: no order")
 	trigger(JOY_AXIS_TRIGGER_RIGHT, 1.0)
-	T.eq(b.sim.sides[0].orders["cav"], BattleSim.Order.CHARGE, "pulled again: charge again")
+	T.eq(b.sim.order_of(0, "cav"), BattleSim.Order.CHARGE, "pulled again: charge again")
 
 
 func test_a_while_paused_does_not_leave():
@@ -317,3 +400,172 @@ func test_help_text_chain_comes_from_the_counter_table():
 	T.ok(h.contains("Infantry beats Cavalry beats Ranged beats Infantry"), "counter chain")
 	T.ok(h.contains("nearest foe") and h.contains("prefers ranged"), "wording")
 	T.ok(h.contains("Enter / B"), "leave binding")
+
+# ---------- selecting troops (phase 1, Task 6) ----------
+
+
+func test_click_selects_the_band_under_the_pointer():
+	var b := start("skirmish")
+	var u: SimUnit = b.sim.alive(0)[1]
+	click(screen_of(b, u))
+	T.eq(b.selection, b.sim.band_ids(0, u.id), "its band")
+	T.eq(b.selected_group, "", "no group after a pick")
+
+
+func test_shift_click_adds():
+	var b := start("skirmish")
+	press(KEY_1)
+	var a := first_of(b, "rng")
+	shift_click(screen_of(b, a))
+	T.eq(b.selection.size(), b.sim.group_count(0, "inf") + b.sim.band_ids(0, a.id).size(), "both")
+
+
+func test_drag_box_selects_own_units_only():
+	var b := start_field(0.25)
+	drag(Vector2(2, 2), Vector2(1278, 798))
+	T.ok(b.selection.size() > 0, "some")
+	for id in b.selection:
+		T.eq(b.sim.units[id].side, 0, "own only")
+	T.ok(not b.selection.has(b.sim.sides[0].hero.id), "never the hero")
+
+
+func test_tiny_drag_is_a_click():
+	var b := start("skirmish")
+	var u: SimUnit = b.sim.alive(0)[1]
+	var p := screen_of(b, u)
+	drag(p, p + Vector2(3, 2))
+	T.eq(b.selection, b.sim.band_ids(0, u.id), "treated as a click")
+
+
+func test_orders_go_to_a_box_selection():
+	var b := start("skirmish")
+	var inf := first_of(b, "inf")
+	var p := screen_of(b, inf)
+	drag(p - Vector2(40, 40), p + Vector2(40, 40))
+	T.ok(b.selection.size() > 0 and b.selection.size() < b.sim.group_count(0, "inf"), "part of the infantry")
+	press(KEY_F3)
+	for id in b.selection:
+		T.eq(b.sim.units[id].band, b.sim.units[b.selection[0]].band, "one new band")
+	T.eq(b.sim.order_of(0, "inf"), -1, "the group is now mixed")
+	for u in b.sim.alive(0):
+		if u.band != -1 and not b.selection.has(u.id):
+			T.eq(
+				b.sim.sides[0].bands[u.band].order,
+				BattleSim.Order.FOLLOW,
+				"the others are untouched",
+			)
+	T.eq(
+		b.sim.sides[0].bands[b.sim.units[b.selection[0]].band].order,
+		BattleSim.Order.CHARGE,
+		"the box charges",
+	)
+
+
+func test_click_on_empty_ground_clears():
+	var b := start("skirmish")
+	press(KEY_1)
+	T.ok(b.selection.size() > 0, "selected")
+	click(Vector2(2, 2))
+	T.eq(b.selection.size(), 0, "cleared")
+	press(KEY_F3)
+	T.eq(b.sim.order_of(0, "inf"), BattleSim.Order.FOLLOW, "an order to nobody changes nothing")
+
+
+func test_shift_click_on_empty_ground_keeps_the_selection():
+	var b := start("skirmish")
+	press(KEY_1)
+	shift_click(Vector2(2, 2))
+	T.eq(b.selection.size(), b.sim.group_count(0, "inf"), "kept")
+
+
+func test_selection_ignores_dead_units():
+	var b := start("skirmish")
+	press(KEY_1)
+	var n := b.selection.size()
+	b.sim.units[b.selection[0]].dead = true
+	b._process(0.3)
+	T.eq(b.selection.size(), n - 1, "dead one dropped")
+	T.ok(b.hud.menu_text().contains("Selected: %d" % (n - 1)), "HUD counts the living")
+
+
+func test_pad_x_selects_at_the_crosshair():
+	var b := start("skirmish")
+	var a := first_of(b, "rng")
+	b.camera.focus = a.pos
+	pad(JOY_BUTTON_X)
+	T.eq(b.selection, b.sim.band_ids(0, a.id), "the archers' band")
+
+
+func test_pad_y_adds_and_b_clears():
+	var b := start("skirmish")
+	press(KEY_1)
+	var a := first_of(b, "rng")
+	b.camera.focus = a.pos
+	pad(JOY_BUTTON_Y)
+	T.eq(b.selection.size(), b.sim.group_count(0, "inf") + b.sim.band_ids(0, a.id).size(), "Y adds")
+	pad(JOY_BUTTON_B)
+	T.eq(b.selection.size(), 0, "B clears")
+	T.ok(not b.left, "and does not leave")
+
+
+func test_pad_b_while_paused_leaves_and_keeps_the_selection():
+	var b := start("skirmish")
+	press(KEY_1)
+	press(KEY_ESCAPE)
+	b._leave_ok_at = 0
+	pad(JOY_BUTTON_B)
+	T.ok(b.left and b.selection.size() > 0, "leaves, selection untouched")
+
+
+func test_pad_hold_x_draws_a_box():
+	var b := start("skirmish")
+	press(KEY_TAB) # command mode: the camera stays where it is put
+	var a := first_of(b, "inf")
+	b.camera.focus = a.pos - Vector2(10, 10)
+	var start_focus := b.camera.focus
+	pad_event(JOY_BUTTON_X, true)
+	for i in 14: # 0.47 s
+		if i >= 3:
+			b.camera.focus = b.camera.focus + Vector2(20, 20) / 11.0
+		b._process(BattleSim.STEP)
+	T.ok(b.hud.box_visible(), "box drawn while X is held")
+	pad_event(JOY_BUTTON_X, false)
+	T.ok(not b.hud.box_visible(), "hidden after release")
+	T.ok(b.selection.size() > 0, "some selected")
+	T.ok(b.selection.has(a.id), "the unit in the middle")
+	for id in b.selection:
+		T.eq(b.sim.units[id].side, 0, "own only")
+	T.ok(b.camera.focus.distance_to(start_focus) > 10.0, "the camera moved")
+
+
+func test_pad_tap_x_is_not_a_box():
+	var b := start("skirmish")
+	var a := first_of(b, "rng")
+	b.camera.focus = a.pos
+	pad_hold(b, JOY_BUTTON_X, 0.1)
+	T.eq(b.selection, b.sim.band_ids(0, a.id), "a tap picks")
+	T.ok(not b.hud.box_visible(), "no box")
+
+
+func test_group_names_come_from_data():
+	var b := start("skirmish")
+	T.ok(b.hud.menu_text().contains(GameData.GROUP_NAMES.cav), "from data")
+	var hud_script: GDScript = load("res://ui/battle_hud.gd")
+	T.ok(not hud_script.get_script_constant_map().has("GROUP_NAMES"), "the HUD keeps no copy")
+
+
+func test_menu_lists_the_selection():
+	var b := start("skirmish")
+	press(KEY_1)
+	b._process(0.3)
+	var m: String = b.hud.menu_text()
+	T.ok(
+		m.contains("Selected: %d (Infantry %d)" % [b.selection.size(), b.selection.size()]),
+		"line",
+	)
+
+
+func test_help_text_has_the_selection_controls():
+	var h: String = BattleHud.help_text()
+	T.ok(h.contains("right click") and not h.contains("F1 or left click"), "right click holds")
+	T.ok(h.contains("drag") and h.contains("Shift") and h.contains("hold X"), "selection controls")

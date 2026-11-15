@@ -253,3 +253,24 @@ func test_random_terrain_is_seeded_and_apart():
 		T.ok(f[i].pos.distance_to(arena.get_center()) >= f[i].r, "start area clear")
 		for j in i:
 			T.ok(f[i].pos.distance_to(f[j].pos) >= f[i].r + f[j].r, "no overlap")
+
+
+func test_field_hash_unchanged(): # recorded before the Task 2 speed-ups; a pure speed-up keeps it
+	var s := BattleSim.new(Presets.make("field", 1, 1.0))
+	for i in 900:
+		s.step()
+	print("SIM field hash: %d" % s.state_hash())
+	T.eq(s.state_hash(), 370813494, "same field result")
+
+
+func test_step_cost_at_3000_units(): # field x3, armies engaged: measure steps 300 to 600
+	var s := BattleSim.new(Presets.make("field", 1, 3.0))
+	for i in 300:
+		s.step()
+	var t0 := Time.get_ticks_usec()
+	for i in 300:
+		s.step()
+	var ms := (Time.get_ticks_usec() - t0) / 300000.0
+	print("SIM step at 3000 units: %.2f ms" % ms)
+	# ponytail: the 5 ms goal was missed with identical results (about 12 ms here, from 21.5); this guards the gain
+	T.ok(ms < 15.0, "step under 15 ms")

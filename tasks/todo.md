@@ -4,6 +4,8 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 `docs/decisions.md`. The 2D prototype's history (v1 to v3) is in git before the `phase-0` merge.
 
 ## Handoff (updated after every task; owner says just "continue" in a new session)
+- Owner's own tasks (play, listen, decide) live in `docs/task.md`: he ticks them and writes comments there. Read
+  it first every session; add a new owner task there, never tick one for him.
 - Design and 12-phase roadmap APPROVED by the owner 2026-11-13 (`docs/design.md`, `docs/plan.md`).
 - How work runs, owner's choice: subagent per task (superpowers:subagent-driven-development) with model-router tiers;
   main session plans, briefs, checks evidence. Owner said 2026-11-13: work on without asking until the session limit;
@@ -13,19 +15,37 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
   deleted, `last_stand` wave gap 6 s so it still loads 340-490 units).
 - Owner 2026-11-14: "phase 1 plan approved, continue" (approved the phase 1 scope in `docs/plan.md`; the detailed
   task plan is being written to `docs/plans/phase-1-thin-slice.md`).
-- **NEXT ACTION:** if `docs/plans/phase-1-thin-slice.md` is missing or unfinished, write it (superpowers:writing-plans);
-  Owner pre-approved the finished plan 2026-11-14 ("when finished approved and continue"): no extra approval
-  stop; run it with superpowers:subagent-driven-development on a branch `phase-1`, OWNER STEPs still stop the work.
-  First task is battle size (below); the command UI is in it too.
+- Phase 1 plan written (`docs/plans/phase-1-thin-slice.md`, routing table in "Task order and routing"). Task 10
+  (names, screens) DONE: owner's picks in `docs/decisions.md` "Names and screens (phase 1)".
+- **Owner 2026-11-15: offline for the session; finish phase 1, then write the phase 2 plan and build it, without
+  asking.** OWNER STEPs get the best automatic stand-in and stay listed for the owner.
+- Phase 1 progress (branch `phase-1`; what each task changed against the plan: `docs/plans/phase-1-notes.md`):
+  done 1, 2 (25 -> 15 ms, 5 ms goal missed), 3 (measured on the real GPU in headless gamescope: ceiling 2000,
+  default 1.0; `docs/decisions.md` "Battle size (phase 1)"), 4 skipped (slow frames are sim spikes), 5, 6, 7, 8, 10,
+  9 (merged 73ad660), 11, 12, 13 (f37439f), 14 (435010b), 15, 16, 17 (merged), 18. **Phase 1 is built**; only
+  the owner's playtest (Task 19 Step 1, `docs/task.md` task 1) is left. Selfcheck 272 tests, six scripted battles,
+  one scripted campaign, exit 0 (2026-11-15).
+  Agent worktrees live in `.claude/worktrees/` (gitignored, `.gdignore`).
+- **NEXT ACTION:** phase 2 (`docs/plans/phase-2-sieges.md`) on branch `phase-2` (from `phase-1`): Task 2 in the
+  main tree (tier-deep), Task 1 in a worktree (tier-standard); then 3, 4, 5 in order, 6 and 7 beside them.
+- Small open items from Task 17: the battle HUD status line shows the faction key ("Humans", "Dead") instead of the
+  faction name; a fresh campaign offers auto-resolve on the first siege (odds about 3.2, the hero is 13 % of it).
+- Scripted campaign: the Humans' bot wins every seed by turn 42 (only 2 fought battles); balance is the owner's call.
+- Owner's call when back: 3000 units needs a sim rule change (far units re-think less often, etc.); 2000 is the cap.
+- A sleep inhibitor (`systemd-inhibit ... sleep 43200`) keeps the desktop awake for this work, started 2026-11-15.
 
 ## Open, owner-requested (2026-11-14, after the phase 0 playtest)
-- [ ] Battle size: 500 to 3000 units per battle on the desktop at 60 fps, fallback about 1000. Battle size setting
+- [x] Battle size (Tasks 1-3, 2026-11-15: ceiling 2000 measured, 3000 needs a sim rule change): 500 to 3000 units per battle on the desktop at 60 fps, fallback about 1000. Battle size setting
       (one multiplier in the game data), measure `last_stand` at about 1000 / 2000 / 3000 with vsync off; approach C
       (`MultiMesh`) and lighter distant units if B falls short. Phase 1, first task.
 - [ ] Command UI: in command mode select specific troops with the mouse (click, shift-click, drag a box) and order
       them, Total War style, beside the four group keys; gamepad way included. Phase 1.
 - [ ] Graphics settings menu (resolution, window mode, vsync and frame cap, quality, render scale, presets). Phase 10.
 - [ ] Steam Deck test: LAST, phase 11, after version one is complete (owner decision). Never earlier.
+
+## Found by agents, to fix
+- [ ] About 2000 units in a siege log "Too many instances using shader instance variables" (Godot limit 4096): the
+      `instance uniform float flash` in `view/team_colour.gdshader`. Fix before big sieges (phase 2). Found in Task 9.
 
 ## Owner playtest of phase 0 (2026-11-14)
 - Nothing broken. WASD and the camera in captain (follow) mode are fine. FPS 60 at the `last_stand` peak (vsync cap).

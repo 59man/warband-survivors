@@ -1,0 +1,260 @@
+extends RefCounted
+## Campaign and battle flow: the pre-battle panel, Fight handing a BattleSetup to Battle, a result applied when the
+## campaign scene comes back, auto-resolve only when the odds allow it, a pending battle surviving a save, and the
+## end of the campaign. Input goes through the viewport like real input.
+
+const DIR := "user://test_flow_saves"
+const SCREEN := Rect2(0, 0, 1280, 800)
+
+var tree: SceneTree
+var vp: SubViewport
+var _saved_size := 1.0
+
+
+func needs_tree() -> bool:
+	return true
+
+
+func setup() -> void:
+	Controls.ensure()
+	vp = SubViewport.new()
+	vp.size = Vector2i(1280, 800)
+	tree.root.add_child(vp)
+	DirAccess.make_dir_recursive_absolute(DIR)
+	for f in DirAccess.get_files_at(DIR):
+		DirAccess.remove_absolute(DIR.path_join(f))
+	CampaignScene.save_dir = DIR
+	_saved_size = Settings.battle_size
+	_reset_statics()
+
+
+func teardown() -> void:
+	vp.free()
+	CampaignScene.current = null
+	CampaignScene.save_dir = SaveGame.DIR
+	Settings.battle_size = _saved_size
+	_reset_statics()
+
+
+func _reset_statics() -> void:
+	Battle.pending = null
+	Battle.return_scene = Battle.MENU_SCENE
+	Battle.last_setup = null
+	Battle.last_result = null
+
+
+## A campaign with the Dead's army attacking Harrowgate, where the army of the Lantern Holds stands.
+func _siege() -> Campaign:
+	var c := Campaign.create(1)
+	var id := c.add_army(1, 4, { swarm = 300 })
+	c.move_army(id, 0)
+	return c
+
+
+## The human army (100 x `mine` swarm, no hero) attacks a Dead army of 100 swarm on node 4: odds are `mine`.
+func _field(mine: int) -> Campaign:
+	var c := Campaign.create(1)
+	c.state.armies[0].units = { swarm = 100 * mine }
+	c.state.armies[0].hero = ""
+	c.add_army(1, 4, { swarm = 100 })
+	c.move_army(c.state.armies[0].id, 4)
+	return c
+
+
+func _scene(c: Campaign) -> CampaignScene:
+	CampaignScene.current = c
+	var s: CampaignScene = load("res://game/campaign_scene.tscn").instantiate()
+	vp.add_child(s)
+	return s
+
+
+func _key(key: Key) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.physical_keycode = key
+		e.keycode = key
+		e.pressed = down
+		vp.push_input(e, true)
+
+
+func _pad(button: JoyButton) -> void:
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index = button
+		e.pressed = down
+		vp.push_input(e, true)
+
+
+func _widgets(root: Node, out: Array[Control] = []) -> Array[Control]:
+	for ch in root.get_children():
+		if (ch is Label or ch is Button) and (ch as Control).is_visible_in_tree():
+			out.append(ch)
+		_widgets(ch, out)
+	return out
+
+
+func test_the_panel_names_the_battle_and_both_sides() -> void:
+	var s := _scene(_siege())
+	T.ok(s.flow_visible(), "a pending battle shows the panel")
+	var t := s.flow_text()
+	T.ok(t.contains("City defence: Harrowgate"), "kind as the person sees it: " + t)
+	T.ok(t.contains("The Lantern Holds"), "names the human faction")
+	T.ok(t.contains("The Hollow Host"), "names the other faction")
+	T.ok(t.contains("300"), "the attacker's troop count")
+	T.ok(t.contains("330"), "the defender's: army 230 plus garrison 100")
+
+
+func test_kinds_of_battle() -> void:
+	var c := Campaign.create(1)
+	c.state.armies[0].node = 5 # on the road to the Dead's city
+	c.add_army(1, 6, { swarm = 100 })
+	c.move_army(c.state.armies[0].id, 6)
+	T.eq(c.state.pending_battle.kind, "field", "a field battle")
+	T.ok(_scene(c).flow_text().contains("Field battle"), "field battle")
+	var c2 := Campaign.create(1)
+	c2.state.armies[0].node = 7
+	c2.move_army(c2.state.armies[0].id, 2)
+	T.eq(c2.state.pending_battle.kind, "siege", "a siege")
+	T.ok(_scene(c2).flow_text().contains("City assault: Vellmoor"), "city assault")
+
+
+func test_panel_is_readable_and_on_screen() -> void:
+	var s := _scene(_field(4))
+	var seen := 0
+	for w in _widgets(s):
+		seen += 1
+		T.ok(w.get_theme_font_size(&"font_size") >= 18, "font size of '%s'" % w.get("text"))
+		# the wrapped body label is only laid out after a frame (its height is not known in a test): the screenshot shows it
+		if w != s._flow_body:
+			T.ok(SCREEN.encloses(w.get_global_rect()), "'%s' inside 1280x800" % w.get("text"))
+	T.ok(seen > 0, "has text")
+	T.ok(s.flow_a.text.contains("A"), "A is named on its button")
+	T.ok(s.flow_x.text.contains("X"), "X is named on its button")
+
+
+func test_fight_hands_a_setup_to_the_battle() -> void:
+	var c := _siege()
+	var s := _scene(c)
+	T.eq(vp.gui_get_focus_owner(), s.flow_a, "focus on Fight, so A presses it")
+	Settings.battle_size = 0.5
+	_key(KEY_ENTER)
+	T.ok(Battle.pending != null, "a setup is waiting for the battle scene")
+	T.eq(Battle.pending.kind, "siege", "it is the siege")
+	T.eq(Battle.pending.sides[1].faction, "humans", "the defender is the Lantern Holds")
+	T.near(Battle.pending.size, 0.5, 0.001, "at the chosen battle size")
+	T.eq(Battle.return_scene, "res://game/campaign_scene.tscn", "back to the campaign afterwards")
+	var saved := SaveGame.load_slot("auto", DIR)
+	T.eq(saved.error, "", "the autosave loads")
+	T.eq(saved.state.pending_battle.kind, "siege", "slot auto holds the pending battle")
+
+
+func test_a_result_is_applied_when_the_scene_comes_back() -> void:
+	var c := _siege()
+	var setup := c.battle_setup(1.0)
+	var r := BattleResult.new()
+	r.winner = 1 # the defender: the attacker is wiped out
+	r.survivors = [{ }, setup.sides[1].units.duplicate()]
+	r.losses = [{ }, { }]
+	Battle.last_setup = setup
+	Battle.last_result = r
+	var s := _scene(c)
+	T.ok(c.state.pending_battle.is_empty(), "the battle is no longer pending")
+	T.ok(Battle.last_result == null and Battle.last_setup == null, "the statics are cleared")
+	T.eq(c.state.armies.size(), 1, "the attacking army is gone")
+	T.ok(s.flow_visible(), "the summary is shown")
+	var t := s.flow_text()
+	T.ok(t.contains("VICTORY"), "the human defended: " + t)
+	T.ok(t.contains("The Hollow Host") and t.contains("300"), "losses per side: " + t)
+	T.ok(t.contains("Harrowgate"), "the city's fate")
+	_key(KEY_ENTER)
+	T.ok(not s.flow_visible(), "continue closes the summary")
+	T.eq(vp.gui_get_focus_owner(), s.map.node_buttons[0], "and the map has the focus")
+
+
+func test_a_lost_assault_is_a_defeat_and_a_won_one_takes_the_city() -> void:
+	var c := Campaign.create(1)
+	c.state.armies[0].node = 7
+	c.move_army(c.state.armies[0].id, 2)
+	var setup := c.battle_setup(1.0)
+	var r := BattleResult.new()
+	r.winner = 0
+	r.survivors = [setup.sides[0].units.duplicate(), { }]
+	r.losses = [{ }, { }]
+	Battle.last_setup = setup
+	Battle.last_result = r
+	var s := _scene(c)
+	T.eq(c.state.cities[2].owner, 0, "Vellmoor is taken")
+	T.ok(s.flow_text().contains("Vellmoor"), "the summary names the city")
+	T.ok(s.flow_text().contains("VICTORY"), "a victory")
+
+
+func test_a_stale_result_is_ignored_without_a_pending_battle() -> void:
+	var c := Campaign.create(1)
+	Battle.last_setup = _siege().battle_setup(1.0)
+	Battle.last_result = BattleResult.new()
+	var s := _scene(c)
+	T.ok(not s.flow_visible(), "no pending battle, no panel")
+
+
+func test_auto_resolve_only_with_the_odds() -> void:
+	var even := _scene(_field(1))
+	T.near(even.current.odds(), 1.0, 0.001, "odds 1")
+	T.ok(not even.flow_x.visible, "not offered at odds 1")
+	var strong := _scene(_field(4))
+	T.near(strong.current.odds(), 4.0, 0.001, "odds 4")
+	T.ok(strong.flow_x.visible, "offered at odds 4")
+	_pad(JOY_BUTTON_X)
+	T.ok(strong.current.state.pending_battle.is_empty(), "X resolved the battle")
+	T.ok(strong.flow_text().contains("VICTORY"), "the stronger side won: " + strong.flow_text())
+	T.ok(strong.flow_a.visible and not strong.flow_x.visible, "the summary offers Continue only")
+
+
+func test_loading_the_autosave_shows_the_panel_again() -> void:
+	var s := _scene(Campaign.create(1))
+	T.ok(not s.flow_visible(), "a plain turn shows no panel")
+	SaveGame.save(_siege().state, "auto", DIR)
+	s.open_menu()
+	s.menu_button("loadauto").pressed.emit()
+	T.ok(s.flow_visible(), "the pending battle's panel is back")
+	T.ok(s.flow_text().contains("City defence: Harrowgate"), s.flow_text())
+	T.ok(not s.menu_open, "the menu closed")
+
+
+func test_a_lost_home_city_shows_defeat_and_a_main_menu_button() -> void:
+	var c := Campaign.create(1)
+	c.state.cities[0].owner = 1
+	var s := _scene(c)
+	T.ok(s.flow_visible(), "the end shows a panel")
+	T.ok(s.flow_text().contains("DEFEAT"), s.flow_text())
+	T.ok(s.flow_a.text.contains("Main menu"), "A goes to the main menu")
+	T.ok(not s.flow_x.visible, "nothing else to offer")
+
+
+func test_taking_every_city_shows_victory() -> void:
+	var c := Campaign.create(1)
+	c.state.cities[2].owner = 0
+	c.state.cities[3].owner = 0
+	var s := _scene(c)
+	T.ok(s.flow_text().contains("VICTORY"), s.flow_text())
+
+
+func test_the_battle_keeps_its_setup_and_result_for_the_campaign() -> void:
+	var setup := Presets.make("skirmish", 1)
+	for d in setup.sides:
+		d.controller = "ai"
+	var b: Battle = load("res://game/battle.gd").new()
+	vp.add_child(b)
+	Battle.return_scene = "res://game/campaign_scene.tscn"
+	b.start(setup)
+	T.ok(Battle.last_setup == setup, "start keeps the setup")
+	T.ok(Battle.last_result == null, "no result yet")
+	for i in ceili(400.0 / BattleSim.STEP):
+		b._process(BattleSim.STEP)
+	T.ok(b.over, "the battle ended")
+	T.ok(Battle.last_result != null, "the result is kept")
+	T.ok(b.hud.result_text().contains("back to the campaign"), b.hud.result_text())
+	T.ok(b.hud.result_text().contains("The Lantern Holds"), "names the factions: "
+		+ b.hud.result_text())
+	b._leave_ok_at = 0
+	b.leave()
+	T.eq(Battle.return_scene, Battle.MENU_SCENE, "the next battle returns to the menu again")

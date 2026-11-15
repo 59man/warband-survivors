@@ -55,3 +55,45 @@ custom data); the instance colour must be set, or it reads 0 and turns every ver
 60 fps at the peak. The project leaves vsync on (Godot's default), so 60 is the monitor's refresh cap, not the limit
 of the machine: the game holds the refresh rate at the peak of about 390 units. Not measured: frame rate with vsync
 off, and the Steam Deck.
+
+## Names and screens (phase 1)
+
+2026-11-14, owner's picks (phase 1 plan Task 10):
+
+- Game title: **Ashen Banners**.
+- Factions: the Humans are **The Lantern Holds**, the Dead are **The Hollow Host**.
+- City names stay the placeholders until the owner changes them: Harrowgate, Saint Orrin's Ruin, Vellmoor, Duskhallow.
+- Map screen: **B**, a flat map with a side panel (Total War style) showing the selected city or army and its actions.
+- City screen: **B**, the town plan: the fixed layout drawn as a plan, the D-pad moves between places, recruiting and
+  the garrison in a panel opened with X.
+
+Names live in data (`GameData.TITLE`, `GameData.FACTIONS[*].name`, `CampaignData.MAP`), one place each.
+
+## Battle size (phase 1)
+
+2026-11-15, measured by Claude while the owner was away (phase 1 Task 3). The real game on the desktop's integrated
+GPU (radeonsi, OpenGL compatibility renderer), 1280x800, vsync off, `field` seed 1, every side computer-played,
+camera at the highest point over the field. Run inside `gamescope --backend headless`, so the GPU and driver are the
+real ones but no window opened on the desktop:
+
+    gamescope --backend headless -W 1280 -H 800 -w 1280 -h 800 -- tools/perf_game.sh --seconds=30
+
+    PERF size=1.00 units=1001 seconds=6.3 avg_fps=161.6 p99_ms=6.94 low1_fps=129.4 step_avg_ms=4.77
+    PERF size=2.00 units=2001 seconds=9.3 avg_fps=101.2 p99_ms=16.67 low1_fps=51.1 step_avg_ms=9.74
+    PERF size=3.00 units=3001 seconds=11.9 avg_fps=61.7 p99_ms=33.33 low1_fps=28.5 step_avg_ms=15.40
+
+The battles end before 30 s (the computer wins quickly), so each line covers 6 to 12 s after a 3 s warm-up.
+
+Headless sim, `scripted_battle.gd --preset=field --seed=1 --size=S --profile`, before and after Task 2 (step_avg /
+step_max in ms): size 1 6.0 / 31 then 4.5 / 23; size 2 15.5 / 86 then 9.3 / 51; size 3 25.0 / 142 then 15.4 / 98.
+Task 2 kept results identical and could not reach its 5 ms goal (see `docs/plans/phase-1-notes.md`).
+
+Pass rule: `avg_fps >= 60` and `low1_fps >= 50`. 1000 and 2000 pass; 3000 fails on its slow frames.
+**Ceiling `MAX_BATTLE_UNITS` = 2000. Default battle size = 1.0** (the largest size with 1500 x size <= 2000).
+
+Task 4 (MultiMesh and light distant units) is **skipped**: at 3000 units drawing costs about 8.5 ms a frame (frame
+time minus the sim's share) and the slow frames come from sim steps of 23 to 100 ms (the first charge, when every
+unit re-thinks, and mass deaths in contact). Faster drawing would not lift `low1_fps`. Getting to 3000 needs a sim
+rule change, which changes battle results and is the owner's call: far-away units re-think less often, a finer
+search grid, or the first charge spread over several steps. Not measured: the Steam Deck, frame rate with a real
+window on the desktop compositor.

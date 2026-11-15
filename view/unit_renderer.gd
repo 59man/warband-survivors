@@ -77,7 +77,7 @@ func sync(units: Array[SimUnit], blend: float, dt: float, sim_time: float) -> vo
 	for u in units:
 		var s: Slot = _slots.get(u.id)
 		if s == null:
-			if u.dead:
+			if u.dead or u.structure: # the gate is drawn by the city, not here
 				continue
 			s = _new_slot(u)
 			if s == null:

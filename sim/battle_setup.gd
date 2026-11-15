@@ -3,18 +3,113 @@ extends RefCounted
 ## What goes into a battle. Metres and seconds.
 ## terrain: {kind, pos, r}. sides: {faction, controller ("human"|"ai"), hero (unit key or ""), units (key to count), at}.
 ## waves: {side, at_time, units (key to count), from_angle}.
+## blocks: {rect: Rect2, piece: String}, ground nobody enters (walls, gate, buildings); piece names a kit model for the view.
 
 # Random terrain shape (legacy px / 20): radius range, clear zone around keep_clear, gap between features.
 const TERRAIN_R_MIN := 6.5
 const TERRAIN_R_MAX := 12.0
 const TERRAIN_CLEAR := 11.0
 const TERRAIN_GAP := 2.0
+const CITY_FROM_EDGE := 60.0 # a siege's city centre is this far in from the arena's east edge
+const TERRAIN_FROM_CITY := 10.0 # no terrain feature this close to a city's walls
 
 var seed := 0
-var arena := Rect2(0, 0, 160, 100)
+var arena := Rect2(Vector2.ZERO, GameData.ARENA_BASE)
 var terrain: Array[Dictionary] = []
 var sides: Array[Dictionary] = []
 var waves: Array[Dictionary] = []
+var blocks: Array[Dictionary] = []
+var size := 1.0 # the battle size multiplier the counts were scaled by (see scale_units)
+## Siege (see add_city). kind "field" or "siege"; gate {rect, hp} (empty = none); keep {pos, r}, the yard in front of
+## the keep; defender the side index that holds the city; inner the ground inside the walls.
+var kind := "field"
+var gate := { }
+var keep := { }
+var defender := -1
+var inner := Rect2()
+var _city_rect := Rect2() # everything the city is built of, for dropping terrain near it
+
+
+## Every unit on the field once all waves have spawned: side units, heroes and wave units.
+func total_units() -> int:
+	var n := 0
+	for d in sides:
+		n += 1 if d.get("hero", "") != "" else 0
+		for c: int in d.get("units", { }).values():
+			n += c
+	for w in waves:
+		for c: int in w.units.values():
+			n += c
+	return n
+
+
+## Multiplies every count in `sides` and `waves` by min(want, cap / total_units()); a count never drops under 1 and
+## heroes are never scaled. Stores and returns the multiplier used.
+func scale_units(want: float, cap: int) -> float:
+	var s := minf(want, cap / float(maxi(total_units(), 1)))
+	for d in sides:
+		if d.has("units"):
+			d.units = _scaled(d.units, s) # new dictionaries: a preset's constants are read-only and shared
+	for w in waves:
+		w.units = _scaled(w.units, s)
+	size = s
+	return s
+
+
+static func _scaled(units: Dictionary, s: float) -> Dictionary:
+	var out := { }
+	for k: String in units:
+		out[k] = maxi(1, floori(units[k] * s)) if units[k] > 0 else units[k]
+	return out
+
+
+## The arena for a battle of `units`: the base arena, grown in area in proportion to the units above the base.
+static func arena_for(units: int) -> Rect2:
+	var k := maxf(1.0, sqrt(units / float(GameData.ARENA_BASE_UNITS)))
+	return Rect2(Vector2.ZERO, GameData.ARENA_BASE * k)
+
+
+## Turns this setup into a siege of the city `layout` (a CityLayouts entry) held by side `defender`: the arena grows to
+## at least layout.min_arena and the city centre goes 60 m in from its east edge (on the nav grid, so walls fill whole
+## cells); buildings and the keep always block, walls and the gate only from `wall_level` 1. The defender starts inside
+## at layout.defend_at, every other side at layout.attack_at. Terrain near the city is dropped (again with
+## drop_terrain_near_city after terrain is made).
+func add_city(layout: Dictionary, defender_side: int, wall_level: int, gate_hp: float) -> void:
+	kind = "siege"
+	defender = defender_side
+	arena.size = arena.size.max(layout.min_arena)
+	var c := Vector2(arena.end.x - CITY_FROM_EDGE, arena.get_center().y).snapped(
+		Vector2(NavGrid.CELL, NavGrid.CELL)
+	)
+	inner = Rect2(layout.inner.position + c, layout.inner.size)
+	if wall_level >= 1:
+		for r: Rect2 in layout.walls:
+			_block(r, c, "wall")
+		_block(layout.gate, c, "gate")
+		gate = { rect = Rect2(layout.gate.position + c, layout.gate.size), hp = gate_hp }
+	for b: Dictionary in layout.buildings:
+		_block(b.rect, c, b.piece)
+	_block(layout.keep.rect, c, "keep")
+	keep = { pos = c + layout.keep.zone, r = layout.keep.r }
+	_city_rect = Rect2()
+	for b: Dictionary in blocks:
+		_city_rect = b.rect if _city_rect.size == Vector2.ZERO else _city_rect.merge(b.rect)
+	for i in sides.size():
+		sides[i].at = c + (layout.defend_at if i == defender else layout.attack_at)
+	drop_terrain_near_city()
+
+
+## Removes terrain features that come within TERRAIN_FROM_CITY metres of anything the city is built of.
+func drop_terrain_near_city() -> void:
+	var near := _city_rect.grow(TERRAIN_FROM_CITY)
+	terrain = terrain.filter(
+		func(f: Dictionary) -> bool:
+			return not near.grow(f.r).has_point(f.pos),
+	)
+
+
+func _block(r: Rect2, offset: Vector2, piece: String) -> void:
+	blocks.append({ rect = Rect2(r.position + offset, r.size), piece = piece })
 
 
 ## Up to `count` round features that neither overlap each other nor cover `keep_clear`; kinds cycle through GameData.TERRAIN.

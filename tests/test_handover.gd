@@ -1,0 +1,268 @@
+extends RefCounted
+## The campaign's pending battle into a BattleSetup and a BattleResult back; calculated battles.
+
+
+## The humans' army (id 0, at Harrowgate) attacks a dead army on the next road stop.
+func with_field_battle(dead := { swarm = 100 }) -> Campaign:
+	var c := Campaign.create(1)
+	c.add_army(1, 4, dead)
+	c.move_army(0, 4)
+	return c
+
+
+## A dead army next to Harrowgate (garrison plus the humans' army inside) attacks it.
+func with_siege(dead := { swarm = 300, shooter = 40, charger = 20 }) -> Campaign:
+	var c := Campaign.create(1)
+	var id := c.add_army(1, 4, dead)
+	c.move_army(id, 0)
+	return c
+
+
+## A result in which every unit of the setup is alive.
+func all_alive(st: BattleSetup, winner := 0) -> BattleResult:
+	var r := BattleResult.new()
+	r.winner = winner
+	for d in st.sides:
+		var s: Dictionary = d.units.duplicate()
+		if d.hero != "":
+			s[d.hero] = 1
+		r.survivors.append(s)
+		r.losses.append({ })
+	return r
+
+
+func total(units: Dictionary) -> int:
+	var n := 0
+	for v: int in units.values():
+		n += v
+	return n
+
+
+func test_field_setup_has_both_armies() -> void:
+	var c := with_field_battle()
+	T.eq(c.state.pending_battle.kind, "field", "pending field battle")
+	var st := c.battle_setup(1.0)
+	T.eq(st.kind, "field", "kind")
+	T.eq(st.sides[0].units, c.state.armies[0].units, "attacker as is")
+	T.eq(st.sides[0].hero, "hero", "Captain")
+	T.eq(st.sides[1].faction, "dead", "faction key")
+	T.eq(st.sides[1].units, { swarm = 100 }, "defender army")
+	T.eq(st.sides[0].controller, "human", "controller from the faction")
+	T.ok(st.terrain.size() > 0, "terrain")
+	T.near(st.sides[0].at.x, 0.3 * st.arena.size.x, 0.01, "attacker at 0.3")
+	T.near(st.sides[1].at.x, 0.7 * st.arena.size.x, 0.01, "defender at 0.7")
+
+
+func test_siege_pools_garrison_and_army() -> void:
+	var c := with_siege()
+	T.eq(c.state.pending_battle.kind, "siege", "pending siege")
+	var st := c.battle_setup(1.0)
+	T.eq(st.kind, "siege", "kind")
+	T.eq(st.defender, 1, "defender side")
+	T.eq(st.sides[1].faction, "humans", "defender faction")
+	T.eq(st.sides[1].units.recruit, 120, "garrison 60 + army 60")
+	T.eq(st.sides[1].units.hunter, 80, "garrison 40 + army 40")
+	T.eq(st.sides[1].units.spearman, 60, "army only")
+	T.eq(st.sides[1].hero, "hero", "the defending army's hero")
+	T.eq(st.gate.hp, 3000.0, "wall level 1 gate")
+
+
+func test_open_city_without_wall() -> void:
+	var c := with_siege()
+	c.state.cities[0].buildings.wall = 0
+	var st := c.battle_setup(1.0)
+	T.eq(st.gate, { }, "no gate")
+	T.ok(st.blocks.size() > 0, "buildings block")
+	T.ok(
+		st.blocks.all(
+			func(b):
+				return b.piece != "wall" and b.piece != "gate",
+		),
+		"only buildings and keep",
+	)
+
+
+func test_size_scales_and_maps_back() -> void:
+	var c := with_field_battle({ swarm = 45 })
+	var before: Dictionary = c.state.armies[0].units.duplicate()
+	var st := c.battle_setup(0.5)
+	T.eq(st.sides[0].units.spearman, 30, "60 halved")
+	T.eq(st.sides[1].units.swarm, 22, "45 halved, rounded down")
+	c.apply_result(st, all_alive(st))
+	T.eq(c.state.armies[0].units, before, "attacker unchanged")
+	T.eq(c.state.armies[1].units, { swarm = 45 }, "odd count unchanged")
+	T.eq(c.state.pending_battle, { }, "cleared")
+
+
+func test_survivors_never_exceed_what_went_in() -> void:
+	var c := with_field_battle()
+	var st := c.battle_setup(0.5)
+	var r := all_alive(st)
+	r.survivors[0].spearman = 500
+	r.survivors[0].squire = 999
+	c.apply_result(st, r)
+	T.eq(c.state.armies[0].units.spearman, 60, "clamped")
+	T.eq(c.state.armies[0].units.squire, 30, "clamped")
+
+
+func test_cap_lowers_the_size() -> void:
+	var c := Campaign.create(1)
+	c.state.armies[0].units = { spearman = 5000 }
+	c.add_army(1, 4, { swarm = 5000 })
+	c.move_army(0, 4)
+	var st := c.battle_setup(3.0)
+	T.ok(st.total_units() <= GameData.MAX_BATTLE_UNITS, "under the ceiling: %d" % st.total_units())
+	T.ok(st.size < 3.0, "size lowered")
+	c.apply_result(st, all_alive(st))
+	T.eq(c.state.armies[0].units, { spearman = 5000 }, "exact")
+	T.eq(c.state.armies[1].units, { swarm = 5000 }, "exact")
+
+
+func test_loser_army_removed() -> void:
+	var c := with_field_battle()
+	var st := c.battle_setup(1.0)
+	var r := all_alive(st)
+	r.losses[1] = r.survivors[1]
+	r.survivors[1] = { }
+	var out := c.apply_result(st, r)
+	T.eq(c.state.armies.size(), 1, "dead army gone")
+	T.eq(c.state.armies[0].id, 0, "the humans' army stays")
+	T.eq(out.winner_faction, 0, "summary winner")
+	T.eq(out.lost[1], { swarm = 100 }, "summary losses")
+	T.eq(out.city_taken, false, "field")
+
+
+func test_assault_win_takes_the_city() -> void:
+	var c := with_siege()
+	var id: int = c.state.pending_battle.attacker
+	var gold: int = c.state.factions[1].gold
+	var st := c.battle_setup(1.0)
+	var r := all_alive(st)
+	r.losses[1] = r.survivors[1]
+	r.survivors[1] = { }
+	var out := c.apply_result(st, r)
+	T.eq(c.state.cities[0].owner, 1, "owner changed")
+	T.eq(c.state.cities[0].garrison, { }, "garrison emptied")
+	T.eq(c.state.armies.size(), 1, "defending army removed")
+	T.eq(c.state.armies[c.army_index(id)].node, 0, "attacker on the city node")
+	T.ok(out.city_taken, "summary")
+	# loser lost 120 recruits (20), 80 hunters (25), 60 spearmen (20 + 30), 40 archers (25 + 35), 30 squires (30)
+	var value := 120 * 20 + 80 * 25 + 60 * 50 + 40 * 60 + 30 * 30
+	T.eq(c.state.factions[1].gold, gold + floori(value * CampaignData.LOOT_SHARE), "gold + loot")
+
+
+func test_hero_death_puts_him_out() -> void:
+	var c := with_field_battle()
+	var st := c.battle_setup(1.0)
+	var r := all_alive(st)
+	r.survivors[0].erase("hero")
+	r.losses[0] = { hero = 1 }
+	r.losses[1] = r.survivors[1]
+	r.survivors[1] = { }
+	c.apply_result(st, r)
+	var a: Dictionary = c.state.armies[0]
+	T.eq(a.hero, "", "out")
+	T.eq(a.hero_back, c.state.turn + CampaignData.HERO_OUT_TURNS, "back later")
+	for i in 3:
+		c.end_turn()
+		c.advance()
+	T.eq(a.hero, "hero", "back after three turns")
+
+
+func test_hero_of_a_lost_army_comes_home() -> void:
+	var c := with_field_battle({ swarm = 2000 })
+	var st := c.battle_setup(1.0)
+	var r := all_alive(st, 1)
+	r.losses[0] = r.survivors[0]
+	r.survivors[0] = { }
+	c.apply_result(st, r)
+	T.eq(c.army_index(0), -1, "army gone")
+	for i in 3:
+		c.end_turn()
+		c.advance()
+	var back := c.state.armies.filter(
+		func(a):
+			return a.faction == 0 and a.hero == "hero",
+	)
+	T.eq(back.size(), 1, "a new army with the hero")
+	T.eq(back[0].node, c.state.factions[0].home, "at his home city")
+
+
+func test_auto_resolve_stronger_wins_mostly() -> void:
+	var wins := 0
+	for s in range(1, 101):
+		var st := BattleSetup.new()
+		st.sides = [
+			{ faction = "humans", hero = "", units = { spearman = 200 } },
+			{ faction = "dead", hero = "", units = { swarm = 100 } },
+		]
+		var rng := RandomNumberGenerator.new()
+		rng.seed = s
+		if AutoResolve.resolve(st, rng).winner == 0:
+			wins += 1
+	T.ok(wins >= 95, "side 0 wins %d of 100" % wins)
+
+
+func test_auto_resolve_is_deterministic() -> void:
+	var a := with_siege({ swarm = 900 })
+	var b := with_siege({ swarm = 900 })
+	T.eq(a.auto_resolve(), b.auto_resolve(), "same summary")
+	T.eq(a.state.to_dict(), b.state.to_dict(), "same state")
+
+
+func test_auto_resolve_losses_bounded() -> void:
+	var st := BattleSetup.new()
+	st.sides = [
+		{ faction = "humans", hero = "hero", units = { spearman = 50, archer = 31 } },
+		{ faction = "dead", hero = "", units = { swarm = 80 } },
+	]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var r := AutoResolve.resolve(st, rng)
+	T.eq(r.winner, 0, "stronger wins")
+	T.ok(r.survivors[0].spearman >= 25 and r.survivors[0].archer >= 16, "keeps at least half")
+	T.eq(r.survivors[0].spearman + r.losses[0].get("spearman", 0), 50, "nothing made up")
+	T.eq(r.survivors[1], { }, "loser keeps nothing")
+	T.eq(r.losses[1], { swarm = 80 }, "loser loses everything")
+
+
+func test_odds_from_the_persons_side() -> void:
+	var c := with_field_battle({ swarm = 10 })
+	T.ok(c.odds() >= CampaignData.AUTO_RESOLVE_ODDS, "humans much stronger: %f" % c.odds())
+	var d := with_siege({ swarm = 10 })
+	T.ok(d.odds() >= CampaignData.AUTO_RESOLVE_ODDS, "the humans defend: their side counts")
+
+
+func test_real_battle_round_trip() -> void:
+	var c := with_siege()
+	var before := total(c.state.armies[1].units) + total(c.state.armies[0].units) + total(
+		c.state.cities[0].garrison
+	)
+	var st := c.battle_setup(0.25)
+	for d in st.sides:
+		d.controller = "ai"
+	var sim := BattleSim.new(st)
+	while not sim.over() and sim.time < 600.0:
+		sim.step()
+	c.apply_result(st, sim.result())
+	var after := total(c.state.cities[0].garrison)
+	for a in c.state.armies:
+		after += total(a.units)
+		T.ok(
+			a.units.values().all(
+				func(v):
+					return v > 0,
+			),
+			"no zero or negative counts",
+		)
+	T.ok(after <= before, "troops %d <= %d" % [after, before])
+	T.eq(c.state.pending_battle, { }, "cleared")
+
+
+func test_ai_vs_ai_is_resolved_at_once() -> void:
+	var c := Campaign.create(1)
+	c.state.factions[0].controller = "ai"
+	c.add_army(1, 4, { swarm = 100 })
+	T.eq(c.move_army(0, 4), { }, "no battle returned")
+	T.eq(c.state.pending_battle, { }, "nothing pending")
+	T.eq(c.state.armies.size(), 1, "the loser is gone")

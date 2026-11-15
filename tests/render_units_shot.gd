@@ -34,7 +34,7 @@ func _initialize() -> void:
 	root.add_child(r)
 	r.setup([Color("#27365a"), Color("#62191a")] as Array[Color])
 	var units: Array[SimUnit] = []
-	var keys: Array = GameData.UNITS.keys()
+	var keys: Array = GameData.UNITS.keys().filter(func(k: String) -> bool: return not GameData.UNITS[k].get("structure", false))
 	var id := 0
 	for k in keys.size():
 		for i in 6:

@@ -1,7 +1,8 @@
 class_name BattleHud
 extends CanvasLayer
 ## Status line, order menu (bottom left), help and pause panel, result panel. Built in code, reads the Battle it is
-## given; it never touches the sim. Labels only (no focus, no mouse), so clicks reach the battlefield.
+## given; it never touches the sim. Labels only (no focus, no mouse), so clicks reach the battlefield. Also draws the
+## selection box.
 
 const FONT := 18 # body text, readable at 1280x800
 const TITLE_FONT := 26
@@ -9,7 +10,6 @@ const GOLD := Color.GOLD
 const DIM := Color(0.8, 0.8, 0.8)
 const REFRESH := 0.25 # seconds between text updates
 const ORDER_NAMES := ["Follow", "Hold", "Charge"] # indexed by BattleSim.Order
-const GROUP_NAMES := { "inf": "Infantry", "rng": "Ranged", "cav": "Cavalry", "all": "All groups" }
 const KEY_SELECT := ["1", "2", "3", "4"]
 const PAD_SELECT := ["D-left", "D-up", "D-right", "D-down"]
 
@@ -17,7 +17,9 @@ var _battle: Battle
 var _status: Label
 var _row_on := { } # group to whether its row is drawn gold
 var _rows := { } # group (or "all") to Label
+var _sel: Label
 var _cmds: Label
+var _box: Panel
 var _menu: Control
 var _cross: Label
 var _help: Control
@@ -45,14 +47,25 @@ func setup(battle: Battle) -> void:
 	panel.add_child(box)
 	for g: String in GameData.GROUPS + ["all"]:
 		_rows[g] = _label(box, FONT, false)
+	_sel = _label(box, FONT, false)
 	_cmds = _label(box, FONT, false)
+	_box = Panel.new()
+	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_box.visible = false
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(GOLD, 0.12)
+	sb.border_color = GOLD
+	sb.set_border_width_all(2)
+	_box.add_theme_stylebox_override("panel", sb)
+	add_child(_box)
 	_cross = _label(self, 32)
 	_cross.text = "+"
 	_cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_cross.visible = false
 	_help = _centred(
 		help_text(),
-		"PAUSED  -  Esc / Start to continue,  Enter / B to leave the battle",
+		"PAUSED  -  Esc / Start to continue,  Enter / B to leave%s"
+		% (" unfought" if Battle.in_campaign() else " the battle"),
 		FONT,
 	)
 	_result = _centred("", "", TITLE_FONT)
@@ -69,7 +82,7 @@ func refresh(dt := 0.0) -> void:
 	_status.text = status_text_now()
 	var sim := _battle.sim
 	var h := _battle.human
-	var sel := _battle.selected
+	var sel := _battle.selected_group
 	for i in _rows.size():
 		var g: String = (GameData.GROUPS + ["all"])[i]
 		var on := sel == g or sel == "all"
@@ -80,18 +93,21 @@ func refresh(dt := 0.0) -> void:
 		var keys: Array = PAD_SELECT if _pad else KEY_SELECT
 		var key: String = keys[i] if i < keys.size() else "?"
 		if g == "all":
-			l.text = "%s [%s]  %s" % [">" if on else " ", key, GROUP_NAMES[g]]
+			l.text = "%s [%s]  %s" % [">" if on else " ", key, GameData.GROUP_NAMES[g]]
 		else:
+			var n := sim.group_count(h, g)
+			var o := sim.order_of(h, g) # -1: the group's units have different orders, or there are none
 			l.text = "%s [%s]  %s  %d  -  %s" % [
 				">" if on else " ",
 				key,
-				GROUP_NAMES[g],
-				sim.group_count(h, g),
-				ORDER_NAMES[sim.sides[h].orders[g]],
+				GameData.GROUP_NAMES[g],
+				n,
+				ORDER_NAMES[o] if o >= 0 else ("Mixed" if n > 0 else "-"),
 			]
 		if _row_on.get(g) != on: # recolour only when the selection changed
 			_row_on[g] = on
 			l.add_theme_color_override("font_color", GOLD if on else DIM)
+	_sel.text = selection_text() if h >= 0 else ""
 	_cmds.text = menu_commands() if h >= 0 else ""
 	_menu.visible = h >= 0 and not _battle.paused
 	_cross.visible = _pad and h >= 0 and not _battle.paused
@@ -106,7 +122,38 @@ func menu_text() -> String:
 	var t := ""
 	for g: String in _rows:
 		t += _rows[g].text + "\n"
-	return t + _cmds.text
+	return t + _sel.text + _cmds.text
+
+
+## `Selected: 12 (Infantry 8, Ranged 4)`, the living units of the battle's selection.
+func selection_text() -> String:
+	var counts := { }
+	var n := 0
+	for id in _battle.selection:
+		var u := _battle.sim.units[id]
+		if not u.dead:
+			counts[u.cls] = counts.get(u.cls, 0) + 1
+			n += 1
+	var parts: Array[String] = []
+	for g: String in GameData.GROUPS:
+		if counts.has(g):
+			parts.append("%s %d" % [GameData.GROUP_NAMES[g], counts[g]])
+	return "Selected: %d%s" % [n, " (%s)" % ", ".join(parts) if n > 0 else ""]
+
+
+## The selection box on screen, in viewport pixels.
+func show_box(rect: Rect2) -> void:
+	_box.position = rect.position
+	_box.size = rect.size
+	_box.visible = true
+
+
+func hide_box() -> void:
+	_box.visible = false
+
+
+func box_visible() -> bool:
+	return _box.visible
 
 
 func help_visible() -> bool:
@@ -136,9 +183,11 @@ func show_result(r: BattleResult) -> void:
 	if r.winner < 0:
 		t = "Nobody is left standing"
 	elif h < 0:
-		t = "%s win" % _side_name(r.winner)
+		t = "%s win" % _faction_name(r.winner)
 	else:
 		t = "VICTORY" if r.winner == h else "DEFEAT"
+	if _battle.sim.sides.size() == 2:
+		t += "\n%s against %s" % [_faction_name(0), _faction_name(1)]
 	t += "\nBattle time %s\n" % _clock(r.duration)
 	for i in r.survivors.size():
 		var parts: Array[String] = []
@@ -147,18 +196,31 @@ func show_result(r: BattleResult) -> void:
 		for k: String in keys:
 			parts.append("%s %d" % [GameData.UNITS[k].name, r.survivors[i][k]])
 		t += "\n%s survivors: %s" % [
-			_side_name(i),
+			_faction_name(i),
 			", ".join(parts) if not parts.is_empty() else "none",
 		]
-	_result_label.text = t + "\n\nEnter / B: back to the menu"
+	_result_label.text = t + "\n\nEnter / B: back to the %s" % (
+		"campaign" if Battle.in_campaign() else "menu"
+	)
 	_result.visible = true
+
+
+## What the result panel says now, for tests.
+func result_text() -> String:
+	return _result_label.text
 
 
 func menu_commands() -> String:
 	var k: Array = ["R1", "L1", "R2", "L2"] if _pad else ["F1", "F2", "F3", "F4"]
-	return "\n%s  Hold position at %s\n%s  Follow me\n%s  Charge\n%s  Halt (hold where they stand)" % [
+	var pick := (
+		"X pick a band, Y add, hold X + move: box\nB clear the selection"
+		if _pad
+		else "Left click a band, Shift add, drag a box\nClick empty ground: clear"
+	)
+	return "\n%s\n\n%s  Hold position at %s\n%s  Follow me\n%s  Charge\n%s  Halt (hold where they stand)" % [
+		pick,
 		k[0],
-		"the crosshair" if _pad else "the mouse pointer (or click)",
+		"the crosshair" if _pad else "the mouse pointer (or right click)",
 		k[1],
 		k[2],
 		k[3],
@@ -171,10 +233,11 @@ func status_text_now() -> String:
 	for i in sim.sides.size():
 		var n := 0
 		for u in sim.units:
-			if u.side == i and not u.dead:
+			if u.side == i and not u.dead and not u.structure:
 				n += 1
 		t += "    %s %d" % [_side_name(i), n]
 	t += "    FPS %d\n" % Engine.get_frames_per_second()
+	t += siege_text()
 	var h := _battle.human
 	if h < 0:
 		return t + "Watching"
@@ -196,12 +259,47 @@ func status_text_now() -> String:
 	return t
 
 
+## The siege line (with its line break), "" in a field battle: the gate's strength, and the keep clock while it runs.
+func siege_text() -> String:
+	var sim := _battle.sim
+	if sim.kind != "siege":
+		return ""
+	var t := "Open town"
+	if sim.gate != null:
+		t = "Gate broken" if sim.gate.dead else "Gate %d/%d" % [ceili(sim.gate.hp), int(sim.gate.max_hp)]
+	if sim.keep_hold > 0.0:
+		t += "    Keep: %s taking it %d/%d s" % [
+			_side_name(_keep_holder(sim)),
+			floori(sim.keep_hold),
+			int(GameData.KEEP_TAKE_TIME),
+		]
+	return t + "\n"
+
+
+## The side with units in the keep's yard (the one whose clock runs).
+func _keep_holder(sim: BattleSim) -> int:
+	for u in sim.units:
+		if not u.dead and u.side != sim.defender and u.pos.distance_to(sim.keep.pos) <= sim.keep.r:
+			return u.side
+	return -1
+
+
 func _side_name(i: int) -> String:
 	var f: String = _battle.sim.sides[i].faction
 	for j in _battle.sim.sides.size():
 		if j != i and _battle.sim.sides[j].faction == f:
 			return "%s %d" % [f.capitalize(), i + 1]
 	return f.capitalize()
+
+
+## The faction's name as the person knows it (GameData.FACTIONS name); "<name> 1" / "<name> 2" when two sides share one.
+func _faction_name(i: int) -> String:
+	var f: String = _battle.sim.sides[i].faction
+	var n: String = GameData.FACTIONS[f].name if GameData.FACTIONS.has(f) else f.capitalize()
+	for j in _battle.sim.sides.size():
+		if j != i and _battle.sim.sides[j].faction == f:
+			return "%s %d" % [n, i + 1]
+	return n
 
 
 func _clock(seconds: float) -> String:
@@ -220,16 +318,18 @@ static func help_text() -> String:
 		GameData.WAR_CRY_WAIT,
 	]
 	t += "Select group: 1 Infantry, 2 Ranged, 3 Cavalry, 4 All  /  D-pad left, up, right, down.\n"
+	t += "Select troops: left click a band, Shift + click adds, left drag a box  /  X a band, Y adds, hold X and move the camera for a box.\n"
+	t += "Click empty ground / B clears the selection. Orders go to the selection.\n"
 	t += "Pause and this help: Esc / Start.   Leave the battle (while paused or after it ends): Enter / B.\n"
-	t += "Orders to the selected group (also listed bottom left):\n"
-	t += "   F1 or left click: Hold position at the mouse pointer  /  R1: hold at the crosshair in the screen centre\n"
+	t += "Orders to the selection (also listed bottom left):\n"
+	t += "   F1 or right click: Hold position at the mouse pointer  /  R1: hold at the crosshair in the screen centre\n"
 	t += "   F2 Follow me  /  L1        F3 Charge  /  R2        F4 Halt where they stand  /  L2\n"
 	t += "Hold = the line stays put, facing the nearest foe. Follow = keep formation around the Captain (no Captain: stand still).\n"
 	t += "Charge = attack freely.\n"
 	var chain: Array[String] = [] # BEATS is one cycle: follow it round once
 	var g: String = GameData.BEATS.keys()[0]
 	for i in GameData.BEATS.size() + 1:
-		chain.append(GROUP_NAMES[g])
+		chain.append(GameData.GROUP_NAMES[g])
 		g = GameData.BEATS[g]
 	t += "COUNTERS   %s: x%.2f damage, and x%.2f the other way.\n" % [
 		" beats ".join(chain),
@@ -249,7 +349,20 @@ static func help_text() -> String:
 	t += "TERRAIN   works the same for every side\n"
 	for k: String in GameData.TERRAIN:
 		t += "%s: %s\n" % [GameData.TERRAIN[k].name, GameData.TERRAIN[k].desc]
+	t += _siege_help()
 	return t.strip_edges()
+
+
+## The siege rules, from the numbers in GameData; the same for the side that attacks and the side that holds the town.
+static func _siege_help() -> String:
+	var gate: Dictionary = GameData.UNITS.gate
+	var t := "SIEGE   Walls, the gate and buildings block everyone; the computer plays attackers or defenders alike.\n"
+	t += "The gate has %d hit points and breaks for good: melee troops batter it, arrows do only %d %% damage.\n" % [
+		gate.hp,
+		roundi(gate.ranged_in * 100.0),
+	]
+	t += "The city falls when attackers of one side alone stand in the yard before the keep for %d s, or when the defenders are all dead.\n" % GameData.KEEP_TAKE_TIME
+	return t
 
 
 func _label(parent: Node, size: int, outline := true) -> Label:

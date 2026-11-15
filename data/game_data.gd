@@ -104,6 +104,7 @@ const UNITS := {
 		attack_time = 0.8,
 		speed = 4.75,
 		radius = 0.35,
+		cost = 8,
 	},
 	"charger": {
 		name = "Charger",
@@ -116,6 +117,7 @@ const UNITS := {
 		speed = 10.75,
 		radius = 0.5,
 		charge = 2.0,
+		cost = 30,
 	},
 	"shooter": {
 		name = "Hexer",
@@ -127,6 +129,40 @@ const UNITS := {
 		attack_time = 1.5,
 		speed = 4.5,
 		radius = 0.4,
+		cost = 20,
+	},
+	# A siege structure, not a troop: nobody recruits it, it never moves and the sim keeps it out of every count and
+	# group. BattleSetup.gate sets its hit points for a battle. ranged_in: arrows do this share of their damage to it.
+	"gate": {
+		name = "Gate",
+		faction = "",
+		cls = "structure",
+		hp = 3000.0,
+		dmg = 0.0,
+		reach = 0.0,
+		attack_time = 1.0,
+		speed = 0.0,
+		radius = 3.0,
+		structure = true,
+		ranged_in = 0.1,
+	},
+}
+
+## Names of the game and the factions (owner's picks 2026-11-14, docs/decisions.md "Names and screens"). One place each.
+const TITLE := "Ashen Banners"
+## hero: the unit key of the faction's hero ("" = none). recruits[i]: unit keys unlocked at barracks level i + 1.
+const FACTIONS := {
+	"humans": {
+		name = "The Lantern Holds",
+		colour = Color("#3f5f9e"),
+		hero = "hero",
+		recruits = [["recruit", "hunter"], ["squire"]],
+	},
+	"dead": {
+		name = "The Hollow Host",
+		colour = Color("#a63a34"),
+		hero = "",
+		recruits = [["swarm", "shooter"], ["charger"]],
 	},
 }
 
@@ -174,12 +210,15 @@ const TERRAIN := {
 ## offset: metres along the facing from the hero when following (negative = behind). flank: split left and right
 ## of the other groups. A rank holds FORMATION_RANK units, FORMATION_FILE apart sideways, FORMATION_ROW apart in depth.
 const GROUPS := ["inf", "rng", "cav"]
+const GROUP_NAMES := { "inf": "Infantry", "rng": "Ranged", "cav": "Cavalry", "all": "All groups" } # "all": every group
 const FORMATION := {
 	"inf": { offset = 3.5 },
 	"rng": { offset = -3.0 },
 	"cav": { offset = 0.0, flank = true },
 }
-const FORMATION_RANK := 12
+const FORMATION_RANK := 12 # the narrowest rank
+const FORMATION_ASPECT := 4.0 # a big block is about this much wider than deep: width = sqrt(n x aspect)
+const FORMATION_RANK_MAX := 60 # the widest rank, so 1500 men stand 60 wide, not 125 deep
 const FORMATION_FILE := 1.5
 const FORMATION_ROW := 1.4
 const FLANK_MARGIN := 3.5 # flank units stand this far outside the widest rank
@@ -193,3 +232,17 @@ const WAR_CRY_TIME := 5.0 # attack speed doubled for this long
 const WAR_CRY_RADIUS := 20.0
 const WAR_CRY_WAIT := 20.0
 const AI_THINK_EVERY := 1.0 # seconds of sim time between a computer side's decisions
+
+## Battle size (owner, 2026-11-14: 500 to 3000 units on the desktop, fallback about 1000). The setting multiplies every
+## troop count; MAX_BATTLE_UNITS is the measured ceiling (docs/decisions.md "Battle size (phase 1)"), no battle ever
+## spawns more.
+## The arena grows with the unit count: ARENA_BASE holds ARENA_BASE_UNITS, the area grows in proportion.
+const BATTLE_SIZES: Array[float] = [0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0]
+const BATTLE_SIZE_DEFAULT := 1.0
+const MAX_BATTLE_UNITS := 2000
+const ARENA_BASE := Vector2(160, 100)
+const ARENA_BASE_UNITS := 400
+
+## Siege: the city falls when attackers alone stand in the keep's yard for this many seconds, or when the defenders
+## are all dead. The gate's strength is UNITS.gate.hp; a campaign passes its own per wall level.
+const KEEP_TAKE_TIME := 10.0

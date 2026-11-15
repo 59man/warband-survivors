@@ -45,6 +45,8 @@ class Tracer extends RefCounted:
 ## What draws the units. Assign a stand-in before setup() to replace the default UnitRenderer.
 var renderer
 var ground: MeshInstance3D
+## The town of a siege (blocks in the sim), else null.
+var city: CityView
 ## One root node per sim terrain feature, in the order of sim.terrain, named "<kind>_<index>".
 var terrain_nodes: Array[Node3D] = []
 
@@ -55,7 +57,7 @@ var _last_sim_time := -1.0
 var _tracers: Array[Tracer] = []
 var _tracer_mesh: BoxMesh
 var _tracer_material: StandardMaterial3D
-var _markers := { } # "side/group" to MeshInstance3D
+var _markers := { } # side to its pooled MeshInstance3D markers
 var _marker_mesh: ArrayMesh
 var _tree_mesh: ArrayMesh
 var _reed_mesh: CylinderMesh
@@ -74,6 +76,12 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 		if f.kind == "hill":
 			_hills.append({ pos = f.pos, r = f.r })
 	_build_ground()
+	if sim.nav != null:
+		city = CityView.new()
+		city.name = "City"
+		city.ground_height = ground_height_at
+		add_child(city)
+		city.setup(sim.blocks, { rect = sim.gate_rect } if sim.gate != null else { })
 	for i in sim.terrain.size():
 		var f: Dictionary = sim.terrain[i]
 		var n := _build_feature(f)
@@ -108,6 +116,8 @@ func sync(blend: float, dt: float) -> void:
 			if t.life <= 0.0:
 				t.life = 0.0
 				t.node.visible = false
+	if city != null and _sim.gate != null and _sim.gate.dead:
+		city.break_gate() # state, not the gate_break event: a frame of several steps keeps only the last step's events
 	if new_step:
 		for e in _sim.events:
 			renderer.play(e)
@@ -115,12 +125,14 @@ func sync(blend: float, dt: float) -> void:
 				_show_tracer(_sim.units[e.attacker].pos, _sim.units[e.target].pos)
 
 
-## One flat arrow per (side, group) on the ground at `point` pointing along `facing`, in the side's colour. Reused.
-func show_hold_marker(side: int, group: String, point: Vector2, facing: Vector2) -> void:
-	var key := "%d/%s" % [side, group]
-	var m: MeshInstance3D = _markers.get(key)
-	if m == null:
-		m = MeshInstance3D.new()
+## One flat arrow per mark ({anchor, facing}) on the ground at its anchor pointing along its facing, in the side's
+## colour; replaces the side's earlier marks. Nodes are pooled per side.
+func set_hold_marks(side: int, marks: Array[Dictionary]) -> void:
+	if not _markers.has(side):
+		_markers[side] = []
+	var pool: Array = _markers[side]
+	while pool.size() < marks.size():
+		var m := MeshInstance3D.new()
 		m.mesh = _get_marker_mesh()
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -131,21 +143,20 @@ func show_hold_marker(side: int, group: String, point: Vector2, facing: Vector2)
 		m.material_override = mat
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(m)
-		_markers[key] = m
-	m.position = Vector3(point.x, ground_height_at(point) + MARKER_LIFT, point.y)
-	m.basis = Basis(Vector3.UP, atan2(facing.x, facing.y)) # forward is +Z, as for units
-	m.visible = true
+		pool.append(m)
+	for i in pool.size():
+		var m: MeshInstance3D = pool[i]
+		m.visible = i < marks.size()
+		if m.visible:
+			var p: Vector2 = marks[i].anchor
+			var f: Vector2 = marks[i].facing
+			m.position = Vector3(p.x, ground_height_at(p) + MARKER_LIFT, p.y)
+			m.basis = Basis(Vector3.UP, atan2(f.x, f.y)) # forward is +Z, as for units
 
 
-func clear_hold_marker(side: int, group: String) -> void:
-	var m: MeshInstance3D = _markers.get("%d/%s" % [side, group])
-	if m != null:
-		m.visible = false
-
-
-## Test hook: the marker node of (side, group), or null when none was ever shown.
-func hold_marker(side: int, group: String) -> MeshInstance3D:
-	return _markers.get("%d/%s" % [side, group])
+## Test hook: the side's pooled marker nodes, shown or not (shown ones first, in mark order).
+func hold_markers(side: int) -> Array:
+	return _markers.get(side, [])
 
 
 ## Test hook: tracers on screen now.
