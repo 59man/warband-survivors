@@ -41,3 +41,29 @@ Done as planned, with these differences and facts for Tasks 2-5:
   The spectrograms look right (arrow: noise whoosh then a thud, no tonal sweep; horn: a low harmonic tone), but
   nobody has listened yet: owner task.
 - File names unchanged, so `view/battle_audio.gd` is untouched. Sources and prompts in `assets/sounds/SOURCES.txt`.
+
+## Task 2: ink kit and parchment
+
+Done as planned. Differences and the API for Task 4:
+
+- **Files:** `ui/ink.gd` (`class_name Ink`, static only), `ui/parchment.gdshader`, test `tests/test_ink.gd`, dev
+  picture `tests/render_ink_shot.gd` (`xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s
+  tests/render_ink_shot.gd` writes `build/shots/t2/ink_kit.png`).
+- **Parchment:** `Ink.parchment(rect, seed, tint := Ink.PARCHMENT_TINT, burn := 1.0) -> ColorRect` (mouse ignored,
+  shader uniforms `seed`, `tint`, `burn`, `size`). It is a child Control, so it covers its parent's own `_draw`: draw
+  the ink on a sibling Control added after it (the map uses `draw.connect` on two plain Controls).
+- **Colours:** `INK` (brown-black), `INK_SOFT`, `FADED` (old brown, roads), `FADED_RED`, `BLOOD` (dried), `FRESH`
+  (fresh red: selection and march), `PAPER` / `PAPER_DARK` (light text on dark flags, building fill),
+  `PARCHMENT_TINT`.
+- **Pure geometry (tested):** `wobble(points, seed, amount, step)` (ends stay put), `dashes(points, dash, gap)`,
+  `circle_points(centre, r, seed)`, `castle_parts(base, level)` / `castle_size(level)` (keep from level 2, four
+  towers from 3, stops growing at `KEEP_MAX` 4), `banner_rect(base, text_w)`.
+- **Drawing** (all take the CanvasItem first and a seed last; same seed, same picture): `line`, `outline` (closed),
+  `dotted`, `ring`, `mountain(ci, foot, size, seed)`, `tree(ci, foot, size, seed)` (one in five or so is dead),
+  `forest(ci, centre, radius, seed)`, `castle(ci, base, level, colour, seed) -> Rect2` (base = bottom centre),
+  `banner_pin(ci, base, colour, text, font, font_size, selected, seed) -> Rect2` (flag rect; the pin's foot is at
+  `base`, the flag 58 px above), `building(ci, rect, kind, level, colour, seed)`.
+- **For Task 4, `building`:** level 0 is a dashed plan; from 1 a house in elevation with a storey of windows per
+  level; `keep` adds a tower, `barracks` crossed spears, `market` a striped awning, `wall` battlements; any other kind
+  (e.g. `towers`) is a plain house, so new building kinds need no new code. It fits whatever rect it gets, so the
+  town layout decides the size; check it reads at the town screen's scale.
