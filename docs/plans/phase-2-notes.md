@@ -39,3 +39,10 @@
   breaks within 5 s, so the defenders stay at their post (gate_inside(16), measured 15.6 m) instead of drifting in
   after a break (13.9 m).
 - Siege now: gate holds longer; scripted siege still ends, attackers win (10.0 s, step_avg 4.11 ms).
+
+## Task 4 (3dfcf8c)
+- As planned: `UNITS.tower`, `CityLayouts.TOWN.towers`, `BUILDINGS.towers` (`count`, `requires`; `can_build` is generic over `requires`), `AUTO_TOWER_WEIGHT`, `add_city(..., tower_count := 0)` + `BattleSetup.towers`, `tower.glb`, presets `siege`/`defence` with 2 towers (the siege preset now has 15 blocks). Additions: `UNITS.tower.top = 10.0` (data for the shot height, read by `BattleView.shot_height(unit)`), `BattleSetup.TOWER_SIZE`, and `ui/city_screen.gd` `_add_place` puts the Towers place at the first tower place (else it sat on the plan's middle).
+- Sim: `BattleSim.towers` (the same units are in `units`). `step()` calls `_update_tower` after the unit loop: `_nearest` from the tower's centre, re-aimed every `THINK_EVERY` steps, `_hit` at `reach + target.radius`. Towers are in no grid, so no unit can target them (tested over 600 steps); they are structures, so counts and results skip them. Tower damage uses the normal `Combat` rules (ranged vs the target's terrain mods).
+- `_wall_spots` drops spots inside a tower block (Task 2's note). A tower on the west wall takes the 6 m of wall nearest the gate on each side, so fewer wall places there; they are filled nearest the gate first as before.
+- Campaign: `Campaign.battle_setup` passes `BUILDINGS.towers.count[buildings.towers]`; the START cities have no `towers` key (read with `.get(..., 0)`), so no save-version change was needed for this task. Task 7 owns `SAVE_VERSION`.
+- Scripted (selfcheck, 301 tests): siege 10.3 s (was 10.0), step_avg 3.97 ms; defence 19.1 s, step_avg 4.10 ms; both still end with the attackers winning. The tower's tracer height is covered by a test (`shot_height`) and the model by the `defence` shot at 5 s and 8 s (`build/shots/towers.png`, `towers2.png`); no tracer was caught in the stills.
