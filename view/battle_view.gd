@@ -5,28 +5,29 @@ extends Node3D
 ## stays flat, a hill only lifts what is drawn on it.
 
 # View tuning (not rules data). Colours are muted on purpose: grimdark, overcast, cold.
-const GROUND_COLOUR := Color("#4f5632")
-const OUTER_GROUND_COLOUR := Color("#2c3224")
+const GROUND_SHADER := preload("res://view/ground.gdshader") # mud, ruts and grass patches from world-space noise
+const NOISE_SIZE := 256 # pixels of the seamless noise the ground shader samples
+const OUTER_GROUND_TINT := Color("#5a5a52") # multiplies the ground look: darker beyond the arena edge
 const OUTER_MARGIN := 200.0 # metres of darker ground beyond each arena edge
-const HILL_TOP_COLOUR := Color("#7d6c4a")
-const HILL_EDGE_COLOUR := Color("#3f3426") # darker at the foot, so the mound reads from above
+const HILL_TOP_COLOUR := Color("#b9ab7c") # tints the ground shader: dry, pale grass on the crest
+const HILL_EDGE_COLOUR := Color("#7a6a4c") # darker at the foot, so the mound reads from above
 const HILL_HEIGHT := 2.0 # metres at the middle
-const FOREST_GROUND_COLOUR := Color("#252d1c")
+const FOREST_GROUND_TINT := Color("#5b6a4c") # dark leaf mould
 const TREE_FOLIAGE := Color("#1d3a22")
 const TREE_TRUNK := Color("#4a3622")
 const TREE_AREA := 8.0 # m2 of forest per tree
-const MARSH_COLOUR := Color("#1b2625")
-const MARSH_ROUGHNESS := 0.12
+const MARSH_TINT := Color("#3a5656") # black-green bog water over the same mud
+const MARSH_ROUGHNESS := 0.15
 const REED_COLOUR := Color("#7b7448")
 const REED_AREA := 5.0 # m2 of marsh per reed tuft
-const SUN_COLOUR := Color("#c9d4ea")
-const SUN_ENERGY := 0.9
-const SUN_ROTATION := Vector3(-52.0, 35.0, 0.0) # degrees
-const SKY_TOP := Color("#59616e")
-const SKY_HORIZON := Color("#8d949c")
+const SUN_COLOUR := Color("#c2d0ea") # cold, low
+const SUN_ENERGY := 1.35
+const SUN_ROTATION := Vector3(-33.0, 35.0, 0.0) # degrees, low so shadows run long
+const SKY_TOP := Color("#4a5260")
+const SKY_HORIZON := Color("#7f8890")
 const AMBIENT_ENERGY := 0.9
-const FOG_COLOUR := Color("#7e8995")
-const FOG_DENSITY := 0.0015
+const FOG_COLOUR := Color("#76808c")
+const FOG_DENSITY := 0.0018
 const TRACER_COLOUR := Color("#ffe9a8")
 const TRACER_WIDTH := 0.05 # metres
 const TRACER_HEIGHT := 1.0 # metres above the ground at both ends
@@ -62,6 +63,7 @@ var _markers := { } # side to its pooled MeshInstance3D markers
 var _marker_mesh: ArrayMesh
 var _tree_mesh: ArrayMesh
 var _reed_mesh: CylinderMesh
+var _ground_noise: ImageTexture
 
 
 func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
@@ -232,7 +234,7 @@ func _build_ground() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = a.size
 	ground.mesh = plane
-	ground.material_override = _matte(GROUND_COLOUR)
+	ground.material_override = _ground_material(Color.WHITE, 0.3, 1.0, 1.0)
 	ground.position = Vector3(a.get_center().x, 0.0, a.get_center().y)
 	add_child(ground)
 	var outer := MeshInstance3D.new() # darker ground beyond the edge, so the arena does not end in a void
@@ -240,7 +242,7 @@ func _build_ground() -> void:
 	var big := PlaneMesh.new()
 	big.size = a.size + Vector2.ONE * 2.0 * OUTER_MARGIN
 	outer.mesh = big
-	outer.material_override = _matte(OUTER_GROUND_COLOUR)
+	outer.material_override = _ground_material(OUTER_GROUND_TINT, 0.3, 1.0, 0.0)
 	outer.position = Vector3(a.get_center().x, -0.05, a.get_center().y)
 	add_child(outer)
 
@@ -283,13 +285,19 @@ func _build_feature(f: Dictionary) -> Node3D:
 	var r: float = f.r
 	match f.kind:
 		"hill":
-			root.add_child(_mesh_node(_mound_mesh(r, HILL_HEIGHT), _vertex_coloured()))
+			root.add_child(
+				_mesh_node(
+					_mound_mesh(r, HILL_HEIGHT),
+					_ground_material(Color(1.9, 1.7, 1.35), 0.7, 1.0, 0.0),
+				)
+			)
 		"forest":
-			root.add_child(_mesh_node(_disc_mesh(r), _matte(FOREST_GROUND_COLOUR), 0.01))
+			root.add_child(
+				_mesh_node(_disc_mesh(r), _ground_material(FOREST_GROUND_TINT, 0.2, 1.0, 0.0), 0.01)
+			)
 			root.add_child(_scatter(_get_tree_mesh(), f, TREE_AREA, 0.85, 0.8, 1.3, 0.0))
 		"marsh":
-			var mat := _matte(MARSH_COLOUR)
-			mat.roughness = MARSH_ROUGHNESS
+			var mat := _ground_material(MARSH_TINT, 0.0, MARSH_ROUGHNESS, 1.0)
 			root.add_child(_mesh_node(_disc_mesh(r), mat, 0.02))
 			root.add_child(_scatter(_get_reed_mesh(), f, REED_AREA, 0.9, 0.7, 1.3, 0.5))
 		_:
@@ -346,10 +354,51 @@ func _matte(c: Color) -> StandardMaterial3D:
 	return m
 
 
-func _vertex_coloured() -> StandardMaterial3D:
-	var m := _matte(Color.WHITE)
-	m.vertex_color_use_as_albedo = true
+## The ground look (view/ground.gdshader) with a tint, how much of it is grass (0 to 1), a roughness and how dark the
+## wet patches are (0 to 1). The mesh's vertex colour multiplies in too.
+func _ground_material(
+	tint: Color,
+	grass_cover: float,
+	roughness: float,
+	puddles: float,
+) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = GROUND_SHADER
+	m.set_shader_parameter(&"noise", _get_ground_noise())
+	m.set_shader_parameter(&"tint", tint)
+	m.set_shader_parameter(&"grass_cover", grass_cover)
+	m.set_shader_parameter(&"roughness", roughness)
+	m.set_shader_parameter(&"puddles", puddles)
 	return m
+
+
+## Three seamless fractal noises in the red, green and blue channels (broad, medium, fine), made once per view.
+func _get_ground_noise() -> ImageTexture:
+	if _ground_noise == null:
+		var channels: Array[Image] = []
+		for i in 3:
+			var n := FastNoiseLite.new()
+			n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+			n.fractal_type = FastNoiseLite.FRACTAL_FBM
+			n.fractal_octaves = 3
+			n.seed = 7 + i * 101 # fixed: the ground looks the same in every battle
+			n.frequency = [0.012, 0.03, 0.09][i]
+			channels.append(n.get_seamless_image(NOISE_SIZE, NOISE_SIZE))
+		var img := Image.create(NOISE_SIZE, NOISE_SIZE, true, Image.FORMAT_RGB8)
+		for y in NOISE_SIZE:
+			for x in NOISE_SIZE:
+				img.set_pixel(
+					x,
+					y,
+					Color(
+						channels[0].get_pixel(x, y).r,
+						channels[1].get_pixel(x, y).r,
+						channels[2].get_pixel(x, y).r,
+					),
+				)
+		img.generate_mipmaps()
+		_ground_noise = ImageTexture.create_from_image(img)
+	return _ground_noise
 
 
 func _disc_mesh(r: float) -> CylinderMesh:
