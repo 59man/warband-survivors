@@ -2,7 +2,11 @@ class_name BattleHud
 extends CanvasLayer
 ## Status line, order menu (bottom left), help and pause panel, result panel. Built in code, reads the Battle it is
 ## given; it never touches the sim. Labels only (no focus, no mouse), so clicks reach the battlefield. Also draws the
-## selection box.
+## selection box. The siege defender's garrison panel (show_deploy) is the one part with buttons: it takes the focus,
+## so the D-pad and A work, and sits on the right of the screen.
+
+signal deploy_changed(group: String, post: String)
+signal deploy_done
 
 const FONT := 18 # body text, readable at 1280x800
 const TITLE_FONT := 26
@@ -10,6 +14,7 @@ const GOLD := Color.GOLD
 const DIM := Color(0.8, 0.8, 0.8)
 const REFRESH := 0.25 # seconds between text updates
 const ORDER_NAMES := ["Follow", "Hold", "Charge"] # indexed by BattleSim.Order
+const DEPLOY_BUTTON := Vector2(92, 48)
 const KEY_SELECT := ["1", "2", "3", "4"]
 const PAD_SELECT := ["D-left", "D-up", "D-right", "D-down"]
 
@@ -26,6 +31,10 @@ var _help: Control
 var _help_page := 0
 var _result: Control
 var _result_label: Label
+var _deploy: Control
+var _deploy_btns := { } # group to {post: Button}
+var _deploy_start: Button
+var _deploy_focus: Button # what gets the focus when the panel comes back after a pause
 var _pad := false
 var _since := REFRESH
 
@@ -106,8 +115,12 @@ func refresh(dt := 0.0) -> void:
 			l.add_theme_color_override("font_color", GOLD if on else DIM)
 	_sel.text = selection_text() if h >= 0 else ""
 	_cmds.text = menu_commands() if h >= 0 else ""
-	_menu.visible = h >= 0 and not _battle.paused
+	_menu.visible = h >= 0 and not _battle.paused and not _battle.deploying
 	_cross.visible = _pad and h >= 0 and not _battle.paused
+	if _deploy != null and _deploy.visible == _battle.paused: # hidden under the help, back after it
+		_deploy.visible = not _battle.paused
+		if _deploy.visible:
+			_deploy_focus.grab_focus()
 
 
 func status_text() -> String:
@@ -151,6 +164,81 @@ func hide_box() -> void:
 
 func box_visible() -> bool:
 	return _box.visible
+
+
+## The garrison panel of a siege's defender. `rows`: one per group, {group, name, count, posts (the buttons, in
+## order), current}. Choosing a post emits deploy_changed; the last button emits deploy_done. The focus starts on
+## the first row's current post.
+func show_deploy(rows: Array[Dictionary]) -> void:
+	hide_deploy()
+	var p := PanelContainer.new()
+	p.theme = UiTheme.make()
+	var v := VBoxContainer.new()
+	p.add_child(v)
+	UiTheme.label(v, "Place your garrison", UiTheme.TITLE, UiTheme.GOLD)
+	var grid := GridContainer.new()
+	grid.columns = 2 + GameData.POSTS.size() # name, count, one column per post: a missing one leaves a gap
+	v.add_child(grid)
+	for r in rows:
+		var name := UiTheme.label(grid, r.name)
+		name.custom_minimum_size.x = 120
+		var n := UiTheme.label(grid, str(r.count), UiTheme.FONT, UiTheme.DIM)
+		n.custom_minimum_size.x = 50
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var group := ButtonGroup.new()
+		_deploy_btns[r.group] = { }
+		for post: String in GameData.POSTS:
+			if not post in r.posts:
+				var gap := Control.new()
+				gap.custom_minimum_size = DEPLOY_BUTTON
+				grid.add_child(gap)
+				continue
+			var b := UiTheme.button(grid, post.capitalize(), DEPLOY_BUTTON)
+			b.toggle_mode = true
+			b.button_group = group
+			b.button_pressed = post == r.current
+			b.add_theme_color_override("font_pressed_color", UiTheme.GOLD)
+			b.pressed.connect(_deploy_pressed.bind(b, r.group, post))
+			_deploy_btns[r.group][post] = b
+			if _deploy_focus == null and b.button_pressed:
+				_deploy_focus = b
+	_deploy_start = UiTheme.button(v, "Start the battle")
+	if _deploy_focus == null:
+		_deploy_focus = _deploy_start
+	_deploy_start.pressed.connect(deploy_done.emit)
+	add_child(p)
+	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
+	p.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_deploy = p
+	_deploy_focus.grab_focus()
+
+
+func hide_deploy() -> void:
+	if _deploy != null:
+		_deploy.queue_free()
+		_deploy.get_parent().remove_child(_deploy) # gone at once: tests and the next show_deploy look again
+	_deploy = null
+	_deploy_btns = { }
+	_deploy_start = null
+	_deploy_focus = null
+
+
+func deploy_visible() -> bool:
+	return _deploy != null and _deploy.visible
+
+
+## The button for `post` on `group`'s row; null where the panel has none.
+func deploy_button(group: String, post: String) -> Button:
+	return _deploy_btns.get(group, { }).get(post)
+
+
+func deploy_start_button() -> Button:
+	return _deploy_start
+
+
+func _deploy_pressed(b: Button, group: String, post: String) -> void:
+	_deploy_focus = b
+	deploy_changed.emit(group, post)
 
 
 func help_visible() -> bool:
@@ -369,7 +457,9 @@ static func help_pages() -> Array[String]:
 		GameData.CHARGE_RUN,
 		best_cav_charge,
 	]
-	o += "No bonus against infantry that stands still (braced), and none in forest or marsh. Pull back and charge again."
+	o += "No bonus against infantry that stands still (braced), and none in forest or marsh. Pull back and charge again.\n"
+	o += "DEFENDING A TOWN: first place the garrison (mouse, or D-pad and A): Walls (ranged only), Gate or Keep,\n"
+	o += "then Start the battle. Troops on the Walls take no orders."
 	var t := "TERRAIN   works the same for every side\n"
 	for k: String in GameData.TERRAIN:
 		t += "%s: %s\n" % [GameData.TERRAIN[k].name, GameData.TERRAIN[k].desc]

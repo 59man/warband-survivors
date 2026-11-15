@@ -80,6 +80,7 @@ var _side := PackedInt32Array()
 var _is_rng := PackedByteArray()
 var _rad := PackedFloat64Array()
 var _wall := PackedByteArray() # 1 = on a wall (SimUnit.on_wall), for the hot loops
+var _ground := { } # unit id to where it stood before _put_on_wall, for set_posts
 # Per unit id, from its terrain mods, recomputed whenever they change (spawn, think): speed, reach, and the corners
 # of the arena its centre stays between.
 var _speed := PackedFloat64Array()
@@ -701,6 +702,7 @@ func gate_inside(d: float) -> Vector2:
 ## the whole battle; the rest of them, and every other group posted on the walls, take the gate post. The gate post
 ## holds just inside the gate (the keep's yard without one), the keep post holds the keep's yard.
 func _take_posts(posts: Dictionary) -> void:
+	sides[defender].posts = posts
 	wall_spots = _wall_spots()
 	var at_gate: Array[int] = []
 	var at_keep: Array[int] = []
@@ -720,7 +722,38 @@ func _take_posts(posts: Dictionary) -> void:
 	order_units(defender, at_keep, Order.HOLD, keep.pos)
 
 
+## Before the first step the defender's groups take other posts (`posts` as in _take_posts). False, and nothing
+## changes, after the first step, for a side that is not a siege's defender.
+func set_posts(side: int, posts: Dictionary) -> bool:
+	if time > 0.0 or kind != "siege" or side != defender:
+		return false
+	for u in units:
+		if u.on_wall:
+			_take_off_wall(u)
+	_walled = _wall.has(1)
+	_take_posts(posts)
+	return true
+
+
+## The post of a defender's group as set: "walls", "gate" or "keep" (a group left out has its DEFAULT_POSTS entry).
+func post_of(side: int, group: String) -> String:
+	return sides[side].posts.get(group, GameData.DEFAULT_POSTS.get(group, "gate"))
+
+
+func _take_off_wall(u: SimUnit) -> void:
+	u.on_wall = false
+	u.pos = _ground[u.id]
+	u.slot = u.pos
+	u.terrain = terrain_at(u.pos)
+	u.mods = GameData.TERRAIN.get(u.terrain, { })
+	_set_mods(u)
+	_pos[u.id] = u.pos
+	_wall[u.id] = 0
+	_join_class_band(u)
+
+
 func _put_on_wall(u: SimUnit, p: Vector2) -> void:
+	_ground[u.id] = u.pos
 	u.on_wall = true
 	u.pos = p
 	u.slot = p

@@ -6,7 +6,9 @@ extends Node
 ## Troop selection (Total War style): left click a band, shift adds, left drag a box (a drag under DRAG_PX is a click),
 ## click on empty ground clears; right click or F1 holds the selection at the point. Gamepad: X taps a band or, held
 ## PAD_BOX_HOLD seconds while the camera moves, draws a box from the crosshair's first ground point; Y adds; B clears.
-## Dev aid: `-- --shot=<prefix>` saves <prefix>_1s.png, _15s.png, _drag.png (mid-drag) and _help.png, _help2.png, _help3.png (the help pages), then quits.
+## A siege whose defender is a human side starts with `deploying`: the sim waits while the HUD's garrison panel places
+## the defender's groups (sim.set_posts); camera and pause still work, orders do not.
+## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), <prefix>_1s.png, _15s.png, _drag.png (mid-drag) and _help.png, _help2.png, _help3.png (the help pages), then quits.
 ## Dev aid: `-- --vsync=off` removes the frame cap; `-- --measure=<s>` is the frame-rate test: command mode, camera at the
 ## highest point over the middle of the field, 3 s of warm-up, then `s` seconds (or to the battle's end) of frame
 ## times, one PERF line printed and appended to build/perf/game.txt, then quit.
@@ -46,6 +48,7 @@ var audio: BattleAudio
 var mode := "command" # "command" or "captain"
 var paused := false
 var over := false
+var deploying := false # a human defender is still placing the garrison: the sim does not step
 var left := false # leave() was called
 var human := -1 # side index of the person playing, -1 = watching
 var selection: Array[int] = [] # the units orders go to (own, living, never the hero)
@@ -130,6 +133,11 @@ func start(setup: BattleSetup) -> void:
 	add_child(hud)
 	hud.setup(self)
 	select_group("all")
+	if sim.kind == "siege" and sim.defender >= 0 and sim.sides[sim.defender].controller == "human":
+		deploying = true
+		hud.deploy_changed.connect(_deploy_changed)
+		hud.deploy_done.connect(_deploy_done)
+		hud.show_deploy(_deploy_rows())
 
 
 func _process(delta: float) -> void:
@@ -146,7 +154,8 @@ func _process(delta: float) -> void:
 				human,
 				move.rotated(-camera.yaw) if mode == "captain" else Vector2.ZERO,
 			)
-		_acc += delta
+		if not deploying:
+			_acc += delta
 		var n := 0
 		while _acc >= BattleSim.STEP and n < MAX_STEPS:
 			var t0 := Time.get_ticks_usec() if _recording else 0
@@ -221,7 +230,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif _pressed(e, &"help_next"):
 			hud.turn_help(1)
 		return
-	if human < 0:
+	if human < 0 or deploying:
 		return
 	var names: Array = GameData.GROUPS + ["all"]
 	for i in mini(names.size(), Controls.SELECT.size()):
@@ -256,6 +265,43 @@ func _unhandled_input(e: InputEvent) -> void:
 		sim.use_ability(human)
 	if _pressed(e, &"mode"):
 		mode = "captain" if mode == "command" and _hero() != null else "command"
+
+
+## One row per group the defender has units of, for the garrison panel (see BattleHud.show_deploy). Walls are
+## offered to WALL_GROUPS only, and only when the city has walls.
+func _deploy_rows() -> Array[Dictionary]:
+	var d := sim.defender
+	var rows: Array[Dictionary] = []
+	for g: String in GameData.GROUPS:
+		var n := sim.group_count(d, g)
+		if n == 0:
+			continue
+		var posts: Array[String] = []
+		for p: String in GameData.POSTS:
+			if p != "walls" or (g in GameData.WALL_GROUPS and not sim.wall_spots.is_empty()):
+				posts.append(p)
+		var current := sim.post_of(d, g)
+		rows.append(
+			{
+				group = g,
+				name = GameData.GROUP_NAMES[g],
+				count = n,
+				posts = posts,
+				current = current if current in posts else "gate",
+			}
+		)
+	return rows
+
+
+func _deploy_changed(group: String, post: String) -> void:
+	var posts: Dictionary = sim.sides[sim.defender].posts.duplicate()
+	posts[group] = post
+	sim.set_posts(sim.defender, posts)
+
+
+func _deploy_done() -> void:
+	deploying = false
+	hud.hide_deploy()
 
 
 ## Gives the selection an order and updates the markers at once. HOLD always needs its point.
@@ -520,6 +566,7 @@ func _slow_tick() -> void:
 
 
 func _start_measure() -> void:
+	_deploy_done()
 	mode = "command"
 	camera.focus = _mid
 	camera.distance = CameraRig.MAX_DISTANCE
@@ -576,6 +623,9 @@ func _measure_frame(delta: float) -> void:
 
 func _shots(prefix: String) -> void:
 	DirAccess.make_dir_recursive_absolute(prefix.get_base_dir())
+	if deploying:
+		await _shot_at(0.0, prefix + "_deploy.png")
+		_deploy_done()
 	await _shot_at(1.0, prefix + "_1s.png")
 	select_group("rng")
 	if human >= 0:
