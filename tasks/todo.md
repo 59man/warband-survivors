@@ -52,7 +52,8 @@ grey-rectangle town plan, plain battle ground).
   on parchment with a grimdark, harsh tone** (owner 2026-11-15; battles stay 3D); **town screen = A, an inked town plan
   on the same parchment**, building drawings grow with level; **menus = A, parchment panels in dark iron
   frames, iron-plate buttons, blood-red serif headings, key + pad button beside every action, Back = Esc + button**.
-  Next asked: unit model style (grim-real / heavy miniatures / polish today's).
+  **Unit models = A, grim and real** (real proportions, worn armour, muddy cloth, team-coloured tabard and shield;
+  the Dead as rotting corpses in rusted gear). Next: playback of the whole look, then approaches, design doc, plan.
 - [ ] Menus: show the key / pad button next to each action; rework all campaign UI (campaign map and town screens).
 - [ ] Back = Esc on the keyboard plus an on-screen Back button; never Enter. (Pad back button: decide in phase 11.)
 - [ ] Campaign map army control is hard to use; needs a better UI. He did not know how to start a siege.
