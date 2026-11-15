@@ -58,7 +58,7 @@ grey-rectangle town plan, plain battle ground).
   progress notes in `docs/plans/look-pass-notes.md`. Gameplay fixes are the phase after.
   Look pass progress: DONE and merged into `look-pass`: Task 8 (sounds), 1 (theme), 6 (unit models, 571ead8),
   7 (ground and light, e3c890c), 5 (battle HUD, garrison plan, leave no longer on Enter; 2d94552), 2+3 (ink kit, drawn map, army
-  pins selectable; 888190f). Running: Task 4 (`look-t4-town`, tier-careful). Then (needs the Ink kit from 2), 9. Unit models are still primitive-built:
+  pins selectable; 888190f). Running: Task 4 (`look-t4-town`, tier-careful). Then 9 (close). Unit models are still primitive-built:
   "really realistic" would need sculpted / AI-generated meshes; ask the owner after his playtest.
 - [ ] Menus: show the key / pad button next to each action; rework all campaign UI (campaign map and town screens).
 - [ ] Back = Esc on the keyboard plus an on-screen Back button; never Enter. (Pad back button: decide in phase 11.)
