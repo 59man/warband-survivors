@@ -4,6 +4,7 @@ extends RefCounted
 ## Gamepad: SDL3 names, A/B/X/Y by position. Devices are told apart by event type, never by device id (4.7).
 ## Actions: move_*, select_1..4, pick (X), pick_add (Y), clear_pick (B), hold, follow, charge, halt, ability, mode, pause, leave, reroll, cam_left/right (Q E and
 ## right stick x), cam_in/out (right stick y).
+## help_next / help_prev (Tab, Shift+Tab, RB, LB): turn the help pages while paused.
 ## Campaign map: map_city (Y, C), map_end_turn (X, key X). A / B / D-pad come from Godot's own ui_accept, ui_cancel,
 ## ui_left/right/up/down (A and B are added here); pause (Start, Esc) opens the campaign menu too.
 ## City screen: city_panel (X, key X) opens the garrison and recruit panel; B / Esc / Start close it, then the screen.
@@ -43,6 +44,10 @@ static func ensure() -> void:
 	_act("mode", [KEY_TAB], [JOY_BUTTON_RIGHT_STICK])
 	_act("pause", [KEY_ESCAPE], [JOY_BUTTON_START])
 	_act("leave", [KEY_ENTER, KEY_KP_ENTER], [JOY_BUTTON_B]) # not A: A is the war cry
+	# help pages, only read while paused (Tab is the mode switch and LB / RB the orders otherwise); Shift+Tab also
+	# matches help_next in Battle, which checks the shift itself
+	_act("help_next", [KEY_TAB], [JOY_BUTTON_RIGHT_SHOULDER])
+	_act("help_prev", [KEY_TAB], [JOY_BUTTON_LEFT_SHOULDER])
 	_act("reroll", [KEY_R], [JOY_BUTTON_Y])
 	_act("map_city", [KEY_C], [JOY_BUTTON_Y])
 	_act("map_end_turn", [KEY_X], [JOY_BUTTON_X])
