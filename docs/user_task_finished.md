@@ -1,0 +1,92 @@
+# Your finished tasks (owner)
+
+Tasks you ticked in `docs/user_task.md`, moved here once your comments were clear enough for Claude to act on.
+Your comments are kept word for word. "Where it went" says what Claude does with them.
+
+---
+
+## 1. Play a full campaign (phase 1 exit test) — done 2026-11-15
+
+**Your comments:**
+ui menu donst show what buttons to use next to the titels
+make propre ui memnus for exiting tinw
+dont know ho to poprelry contorl army ui of wqorlds map need imporvments
+dont know how to siege
+soldier in siege when i was attavcker - defengin soldier were outise of the walls
+back button should definetly not be enter or B
+won in like 5 min ai ooppent did nothin or i saw him doing nothing
+we should build more of the game propre assets assets of the mapp campoain map preopret actiong wthen we shoudl go back to tesitng
+aslo cehck balance the units were possibly wery weak i almsost not recruietd any new units and still one all battles
+
+**Where it went:** `tasks/todo.md`, "Owner feedback 2026-11-15". Next phase order: proper assets, campaign map and
+map actions first, then test again. Two lines were unclear and are asked in `docs/user_task.md`.
+
+## 2. Listen to the sounds — done 2026-11-15
+
+**Your comments:**
+arow doe not souns like arrow it osund like lasser
+clash1 sound reallyt brouken
+clash 2 also sound broken
+clash i=3 is also weird
+order horn deos not sound like horn
+rest of soundds sound okay
+
+**Where it went:** `tasks/todo.md`: replace arrow, clash1, clash2, clash3 and the order horn. Whether Claude may spend
+ElevenLabs credits is asked in `docs/user_task.md`.
+
+## 3. Measure the frame rate in a real window — done 2026-11-15
+
+**Your comments:**
+tested there should be log now
+
+**Where it went:** your run is the last three lines of `build/perf/game.txt` (19:48):
+
+    PERF size=1.00 units=1001 seconds=6.3 avg_fps=156.4 p99_ms=8.18 low1_fps=114.2 step_avg_ms=6.12
+    PERF size=2.00 units=2001 seconds=9.3 avg_fps=98.9 p99_ms=16.67 low1_fps=48.7 step_avg_ms=11.03
+    PERF size=3.00 units=3001 seconds=11.9 avg_fps=59.4 p99_ms=33.33 low1_fps=28.6 step_avg_ms=16.87
+
+Close to the hidden-display numbers (161.6 / 101.2 / 61.7). Recorded in `docs/decisions.md`, "Battle size (phase 1)".
+
+## 4. Decide: allow 3000 units? — done 2026-11-15
+
+**Your comments:**
+Keep 2000 limit
+
+**Where it went:** `MAX_BATTLE_UNITS` stays 2000; no sim rule change.
+
+## 5. Try a gamepad — skipped 2026-11-15
+
+**Your comments:**
+for now we skipepd this this will be solved together when will be implementaing steam deck support
+
+**Where it went:** the pad test is part of the Steam Deck phase (phase 11).
+
+## 6. Read the phase 2 plan — done 2026-11-15
+
+**Your comments:**
+THERE SHOULD BE ASLO LIKE TOTAL war warhammer the siege turn that you need siege equpement to initate the siege like battering ram tower or ladder
+or need siege uniuts to initiate siege imieedoealtyli so units which shoudl have specieal tri that makes them sige like breaking waslls
+the sige equpement need to be created in turn on based amout of sodler zou the more soldire you the quiecker it can be buld
+also defenders can decide to sally out and go outside and figh agiuant the attacker
+attriton style mechanics could also be imeplemet duitmg siege
+
+**Where it went:** `tasks/todo.md`, "Owner feedback 2026-11-15", siege section: siege equipment built over turns
+(faster with more soldiers), siege units that can assault at once, defenders sallying out, attrition during a siege.
+
+## 7. Phase 2 exit test: sieges — done 2026-11-15
+
+**Your comments:**
+tested on phase tow
+gate does not open when i wna tto sally out
+i cannot porperly setup the army on ter and kees - wasll aro not too thin the need to bethicker
+
+**Where it went:** `tasks/todo.md`: gate must open for a sally, walls thicker. What went wrong with placing the army
+is asked in `docs/user_task.md`.
+
+## 8. Steam Deck test — removed 2026-11-15
+
+**Your comments:**
+on hold remove this task this will be implemented in lon time
+
+**Where it went:** removed from your list. It stays in the roadmap as phase 11 (`docs/plan.md`); Claude adds it back
+here when that phase starts.

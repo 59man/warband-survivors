@@ -98,6 +98,14 @@ rule change, which changes battle results and is the owner's call: far-away unit
 search grid, or the first charge spread over several steps. Not measured: the Steam Deck, frame rate with a real
 window on the desktop compositor.
 
+Owner's run in a real window on the desktop, 2026-11-15 (`tools/perf_game.sh`, last lines of `build/perf/game.txt`):
+
+    PERF size=1.00 units=1001 seconds=6.3 avg_fps=156.4 p99_ms=8.18 low1_fps=114.2 step_avg_ms=6.12
+    PERF size=2.00 units=2001 seconds=9.3 avg_fps=98.9 p99_ms=16.67 low1_fps=48.7 step_avg_ms=11.03
+    PERF size=3.00 units=3001 seconds=11.9 avg_fps=59.4 p99_ms=33.33 low1_fps=28.6 step_avg_ms=16.87
+
+Within a few percent of the headless numbers. Owner's decision the same day: **keep 2000 as the ceiling**.
+
 ## Siege balance (phase 2)
 
 2026-11-15, measured by Claude (phase 2 plan Task 9) with `tests/siege_balance.gd`:
