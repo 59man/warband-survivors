@@ -9,7 +9,8 @@ and `docs/design.md` (the approved design) when a task needs the why.
 
 ## Commands
 
-- Play: `godot --path .` opens the main menu (new campaign, continue, load, quick battle, battle size). In a battle
+- Play: `tools/play.sh` (imports first, then `godot --path .`; use it after a merge or a branch switch, or new
+  fonts/models fail to load). It opens the main menu (new campaign, continue, load, quick battle, battle size). In a battle
   Esc or Start shows all controls (three help pages). Dev: `godot --path . -- --preset=siege [--seed=N]` starts a
   battle at once (presets in `game/presets.gd`: skirmish, last_stand, mirror, field, siege, defence).
 - Self-check, the one command to run before saying anything works: `tools/selfcheck.sh`. It parse-checks every

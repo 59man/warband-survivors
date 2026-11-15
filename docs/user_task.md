@@ -24,8 +24,10 @@ inked town plan, iron-and-parchment menus, grim and real units, plus a muddy bat
 **Do:**
 1. When you are not playing on `phase-2` any more, switch to `main` and start the game:
    ```bash
-   git switch main && godot --path .
+   tools/play.sh
    ```
+   (Always start the game this way now: it updates Godot's import cache first. Plain `godot --path .` after a
+   branch switch gave the "Failed loading resource ... IMFeENsc28P.ttf" errors you saw.)
 2. Start a **New campaign**. On the map, click your army's blue banner (or press A / Enter on it), then right click
    a place to march. Open your city (C / Y). Fight one battle and one siege where you defend (the garrison panel
    shows a small plan now).
