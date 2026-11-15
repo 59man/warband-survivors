@@ -49,7 +49,8 @@ later. So the next phase is a look pass (phase 10 pulled forward in part). Brain
 wants browser mockups); no design doc or plan yet. Current look, shot 2026-11-15: `build/shots/look/` (flat box map,
 grey-rectangle town plan, plain battle ground).
   Look decisions so far (browser mockups, `.superpowers/brainstorm/`): **campaign map = B, an old hand-drawn war map
-  on parchment with a grimdark, harsh tone** (owner 2026-11-15; battles stay 3D). Next asked: town screen look,
+  on parchment with a grimdark, harsh tone** (owner 2026-11-15; battles stay 3D); **town screen = A, an inked town plan
+  on the same parchment**, building drawings grow with level. Next asked:
   then menus/UI style, then unit models.
 - [ ] Menus: show the key / pad button next to each action; rework all campaign UI (campaign map and town screens).
 - [ ] Back = Esc on the keyboard plus an on-screen Back button; never Enter. (Pad back button: decide in phase 11.)
