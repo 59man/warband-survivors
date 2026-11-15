@@ -61,3 +61,40 @@ What finished tasks changed against the plan, for the briefs of later tasks. New
   Options, all rule changes: far units re-think less often, a finer search grid, spread step 0. `ponytail:` on
   `_nearest`. Cost test asserts < 15 ms.
 - Worktrees live in `.claude/worktrees/` (gitignored); `.claude/.gdignore` keeps Godot out, selfcheck skips `./.claude`.
+
+## Task 3 (38d8a89)
+- Ceiling `MAX_BATTLE_UNITS = 2000`, default size 1.0; Task 4 skipped. `docs/decisions.md` "Battle size (phase 1)".
+- The main menu forwards `--preset`/`--shot` to the quick battle (it had swallowed them since Task 15).
+
+## Task 5 (69c0e94)
+- API as planned: `order_units`, `give_order`, `group_ids`, `halt_units`, `halt`, `order_of`, `anchor_of`, `band_ids`,
+  `hold_marks`. Ids are filtered (dead, other side, hero, out of range), de-duplicated and sorted: pass a selection as is.
+- Hero has band -1. Every class in a new band points `class_band` at it (partial orders too).
+- `battle.gd` `_slow_tick` already calls `view.set_hold_marks`; orders still go through `give_order(human, selected, ...)`,
+  Task 6 swaps that for `order_units(human, selection, ...)`. Test hook `BattleView.hold_markers(side)`.
+- HUD shows "Mixed" for a group with different orders, "-" for an empty group.
+- Changed edge cases (none in scripted battles): follow width from following units only; hold "all" with one class
+  left is a plain block; halt with "all" makes one army formation.
+
+## Task 7 (3e884c4, merged 9ed366b)
+- `BattleSim.nav` is null without blocks (old code path, field hash unchanged). With blocks, each unit's waypoint is
+  set when it re-thinks (every 0.2 s) into `_via` (INF = go straight). Moves into blocked cells try x, then y, then
+  stay; crowd push obeys the same rule. `spawn` uses `nearest_free`. Only a unit's centre is kept out of blocked
+  cells (its body may overlap a wall by up to 1.2 m).
+- NavGrid: jump-point search; connected areas labelled up front (unreachable goal = INF at once, no search); per-cell
+  distance to blocked ground for fast `line_clear`; a goal inside blocked ground becomes the first free cell walking
+  back towards the unit (gate targets work); blocking counted per cell (`set_blocked(gate, false)` leaves shared wall
+  cells blocked); path cache cleared whole past 4096 entries.
+- Task 8: unblock the gate with `nav.set_blocked(gate_rect, false)` (empties the cache, about 8 ms rebuild once on a
+  260x160 arena: one hitch). "No path" = `nav.waypoint(u.pos, t.pos) == Vector2.INF`; test it in `_think` before
+  `_way`. No path at all: the unit goes straight and slides along the wall. Ranged units in formation only steer
+  to their slot. `blocks` entries are `{rect, piece}`; the sim reads `rect`.
+- Cost: 2000 units with one long wall about 12.6 ms per step vs 9.6 without; a 6 ms siege target at 2000 units is
+  at risk regardless of nav.
+
+## Task 6 (92e75b7)
+- `Battle.selected` is gone: `selection: Array[int]`, `selected_group`; helpers `select_group(g)`, `select_units(ids)`.
+  `select_group("all")` runs at the end of `Battle.start`. No human side: `selection` stays empty.
+- Right click and F1 are the only Hold input. Pad: X tap picks, Y adds, B clears (only while a selection exists and
+  the battle runs), hold X 0.3 s for a box. HUD `show_box/hide_box/box_visible/selection_text`.
+- The `Selected:` line shows the committed selection while a box is being dragged (rings preview the box).
