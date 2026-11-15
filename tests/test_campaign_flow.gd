@@ -252,7 +252,7 @@ func test_the_battle_keeps_its_setup_and_result_for_the_campaign() -> void:
 		b._process(BattleSim.STEP)
 	T.ok(b.over, "the battle ended")
 	T.ok(Battle.last_result != null, "the result is kept")
-	T.ok(b.hud.result_text().contains("back to the campaign"), b.hud.result_text())
+	T.ok(b.hud.result_text().contains("Back to the campaign"), b.hud.result_text())
 	T.ok(b.hud.result_text().contains("The Lantern Holds"), "names the factions: "
 		+ b.hud.result_text())
 	b._leave_ok_at = 0

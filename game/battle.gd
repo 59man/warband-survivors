@@ -8,6 +8,8 @@ extends Node
 ## PAD_BOX_HOLD seconds while the camera moves, draws a box from the crosshair's first ground point; Y adds; B clears.
 ## A siege whose defender is a human side starts with `deploying`: the sim waits while the HUD's garrison panel places
 ## the defender's groups (sim.set_posts); camera and pause still work, orders do not.
+## Going back: Esc (the pause panel continues, the result panel leaves) and pad B (leaves from both), plus the panels'
+## Leave / Back buttons that Enter or A press when focused. Enter itself never leaves.
 ## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), <prefix>_1s.png, _15s.png, _drag.png (mid-drag) and _help.png, _help2.png, _help3.png (the help pages), then quits.
 ## Dev aid: `-- --vsync=off` removes the frame cap; `-- --measure=<s>` is the frame-rate test: command mode, camera at the
 ## highest point over the middle of the field, 3 s of warm-up, then `s` seconds (or to the battle's end) of frame
@@ -202,6 +204,13 @@ func _input(e: InputEvent) -> void:
 		hud.set_pad(true) # told apart by event type, not device id
 	elif e is InputEventKey or e is InputEventMouseButton:
 		hud.set_pad(false)
+	if paused and not over: # here, not in _unhandled_input: a focused button would take Tab for focus movement
+		if _pressed(e, &"help_prev") and (not e is InputEventKey or e.shift_pressed):
+			hud.turn_help(-1)
+			get_viewport().set_input_as_handled()
+		elif _pressed(e, &"help_next"):
+			hud.turn_help(1)
+			get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -215,7 +224,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
 		camera.rotate_by(-e.relative.x * DRAG_TURN)
 	if over:
-		if _pressed(e, &"leave"):
+		if _pressed(e, &"leave") or _pressed(e, &"pause"): # Esc and B go back; Enter only presses the Back button
 			leave()
 		return
 	if _pressed(e, &"pause"):
@@ -224,11 +233,6 @@ func _unhandled_input(e: InputEvent) -> void:
 	if paused:
 		if _pressed(e, &"leave"):
 			leave()
-		# Tab matches both actions (modifiers are ignored), so Shift decides for a key
-		elif _pressed(e, &"help_prev") and (not e is InputEventKey or e.shift_pressed):
-			hud.turn_help(-1)
-		elif _pressed(e, &"help_next"):
-			hud.turn_help(1)
 		return
 	if human < 0 or deploying:
 		return

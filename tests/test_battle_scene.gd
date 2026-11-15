@@ -273,11 +273,22 @@ func test_gamepad_hold_at_crosshair_and_labels():
 	var b := start("skirmish")
 	pad(JOY_BUTTON_DPAD_LEFT)
 	pad(JOY_BUTTON_RIGHT_SHOULDER)
-	T.eq(b.sim.order_of(0, "inf"), BattleSim.Order.HOLD, "R1 holds")
+	T.eq(b.sim.order_of(0, "inf"), BattleSim.Order.HOLD, "RB holds")
 	T.ok(b.sim.anchor_of(0, "inf").distance_to(b.camera.centre_point()) < 0.5, "at the screen centre")
-	T.ok(b.hud.menu_text().contains("R1"), "menu shows pad labels after pad input")
+	T.ok(b.hud.menu_text().contains("RB"), "menu shows pad labels after pad input")
 	press(KEY_F2)
 	T.ok(b.hud.menu_text().contains("F1"), "and keyboard labels after keys")
+
+
+func test_order_menu_shows_the_hints_of_the_actions():
+	var b := start("skirmish")
+	var m: String = b.hud.menu_text()
+	for a: StringName in [&"hold", &"follow", &"charge", &"halt"] + Controls.SELECT:
+		T.ok(m.contains(UiTheme.hint(a).split(" · ")[0]), "menu names the key of %s" % a)
+	pad(JOY_BUTTON_Y) # a pad press switches the labels
+	m = b.hud.menu_text()
+	for a: StringName in [&"hold", &"follow", &"charge", &"halt"] + Controls.SELECT:
+		T.ok(m.contains(UiTheme.hint(a).split(" · ")[1]), "menu names the pad button of %s" % a)
 
 
 func test_ability_key():
@@ -343,41 +354,81 @@ func test_trigger_orders_once_per_pull():
 	T.eq(b.sim.order_of(0, "cav"), BattleSim.Order.CHARGE, "pulled again: charge again")
 
 
-func test_a_while_paused_does_not_leave():
+func test_enter_and_a_never_leave_a_paused_battle():
+	var b := start("skirmish")
+	b._leave_ok_at = 0
+	for i in 2:
+		press(KEY_ESCAPE)
+		T.ok(b.paused, "paused")
+		b._leave_ok_at = 0 # past the lock
+		if i == 0:
+			press(KEY_ENTER) # the focused button is Continue: it resumes
+		else:
+			pad(JOY_BUTTON_A)
+		T.ok(not b.left, "Enter / A do not leave")
+		T.ok(not b.paused, "they press the focused Continue button")
+	T.ok(
+		not InputMap.event_is_action(_key_event(KEY_ENTER), &"leave"),
+		"Enter is not bound to leave",
+	)
+	T.ok(not InputMap.event_is_action(_key_event(KEY_KP_ENTER), &"leave"), "nor the keypad Enter")
+
+
+func test_b_leaves_a_paused_battle_after_the_lock():
 	var b := start("skirmish")
 	press(KEY_ESCAPE)
-	pad(JOY_BUTTON_A)
-	T.ok(not b.left, "A is the war cry, not leave")
-	press(KEY_ENTER)
-	T.ok(not b.left, "Enter right after pausing is ignored")
-	b._leave_ok_at = 0 # a second has passed
-	pad(JOY_BUTTON_A)
-	T.ok(not b.left, "A still does not leave")
+	pad(JOY_BUTTON_B)
+	T.ok(not b.left, "B right after pausing is ignored")
+	b._leave_ok_at = 0
 	pad(JOY_BUTTON_B)
 	T.ok(b.left, "B leaves")
 
 
-func test_enter_leaves_a_paused_battle_after_the_lock():
+func test_the_leave_button_leaves_a_paused_battle():
 	var b := start("skirmish")
 	press(KEY_ESCAPE)
 	b._leave_ok_at = 0
-	press(KEY_ENTER)
-	T.ok(b.left, "Enter leaves")
+	var leave: Button = b.hud._help.get_meta("box").get_child(-1).get_child(1)
+	T.ok(leave.text.begins_with("Leave"), "the second button is Leave: " + leave.text)
+	T.ok(leave.get_child(0).text.contains("B"), "it shows its pad button")
+	leave.grab_focus()
+	press(KEY_ENTER) # Enter presses the focused Leave button
+	T.ok(b.left, "Enter on the focused Leave button leaves")
 
 
 func test_a_right_after_the_result_does_not_leave():
 	var b := start("skirmish", true)
 	advance_seconds(b, 400.0)
 	T.ok(b.over, "battle is over")
-	pad(JOY_BUTTON_A)
-	press(KEY_ENTER)
 	pad(JOY_BUTTON_B)
+	press(KEY_ESCAPE)
 	T.ok(not b.left, "nothing leaves within the lock")
 	b._leave_ok_at = 0
-	pad(JOY_BUTTON_A)
-	T.ok(not b.left, "A never leaves")
-	pad(JOY_BUTTON_B)
-	T.ok(b.left, "B leaves after the lock")
+	pad(JOY_BUTTON_A) # A presses the focused Back button, which leaves: the button is the way out
+	T.ok(b.left, "the focused Back button leaves")
+
+
+func test_esc_and_b_leave_the_result_but_enter_off_the_button_does_not():
+	for key in [KEY_ESCAPE, -1]:
+		var b := start("skirmish", true)
+		advance_seconds(b, 400.0)
+		b._leave_ok_at = 0
+		b.hud._result_back.release_focus()
+		press(KEY_ENTER)
+		T.ok(not b.left, "Enter with nothing focused does not leave")
+		if key == KEY_ESCAPE:
+			press(KEY_ESCAPE)
+		else:
+			pad(JOY_BUTTON_B)
+		T.ok(b.left, "Esc / B leave the result")
+
+
+func _key_event(key: Key) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.physical_keycode = key
+	e.keycode = key
+	e.pressed = true
+	return e
 
 
 func test_a_draw_ends_the_battle():
@@ -399,7 +450,8 @@ func test_help_text_chain_comes_from_the_counter_table():
 	var h: String = BattleHud.help_text()
 	T.ok(h.contains("Infantry beats Cavalry beats Ranged beats Infantry"), "counter chain")
 	T.ok(h.contains("nearest foe") and h.contains("prefers ranged"), "wording")
-	T.ok(h.contains("Enter / B"), "leave binding")
+	T.ok(h.contains("Enter never goes back"), "Enter is only the focused button")
+	T.ok(h.contains("Leave button"), "the leave button is named")
 
 # ---------- selecting troops (phase 1, Task 6) ----------
 
