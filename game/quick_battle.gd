@@ -1,6 +1,7 @@
 extends Control
 ## Start menu and main scene of phase 0: pick a preset (arrows and Enter, D-pad and A, or the mouse), reroll the seed
-## (R / Y), start. Dev: `-- --preset=<name> [--seed=<n>]`, or `--shot=...`, start a battle at once.
+## (R / Y), start. Dev: `-- --preset=<name> [--seed=<n>] [--size=<f>] [--watch]`, or `--shot=...`, start a battle at
+## once. --size multiplies the troop counts, --watch makes every side computer-played.
 
 const BATTLE_SCENE := "res://game/battle.tscn"
 const FONT := 24
@@ -11,6 +12,8 @@ const DESCRIPTIONS := {
 }
 
 var seed_value := 0
+var battle_size := 1.0
+var watch := false
 var _seed_label: Label
 var _desc: Label
 var _buttons: Array[Button] = []
@@ -28,6 +31,10 @@ func _ready() -> void:
 			preset = "skirmish"
 		elif a.begins_with("--seed="):
 			seed_value = int(a.get_slice("=", 1))
+		elif a.begins_with("--size="):
+			battle_size = float(a.get_slice("=", 1))
+		elif a == "--watch":
+			watch = true
 	if preset != "":
 		_start.call_deferred(preset)
 
@@ -105,5 +112,9 @@ func _text(parent: Node, t: String, size: int, colour: Color) -> Label:
 
 
 func _start(preset: String) -> void:
-	Battle.pending = Presets.make(preset, seed_value)
+	var st := Presets.make(preset, seed_value, battle_size)
+	if watch:
+		for d in st.sides:
+			d.controller = "ai"
+	Battle.pending = st
 	get_tree().change_scene_to_file(BATTLE_SCENE)

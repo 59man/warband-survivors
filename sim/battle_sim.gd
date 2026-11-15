@@ -27,7 +27,6 @@ const WAVE_TIME := 25.0 # a wave's groups arrive spread over this many seconds
 const WAVE_DIST := 42.5
 const WAVE_SPREAD := 0.35 # radians, standard deviation of a group's direction
 const WAVE_JITTER := 3.5 # metres, each unit's offset from its group's point
-const RANK := 12 # units per rank when a side is placed
 const SPACING := 1.5
 const PLACE_JITTER := 0.2
 
@@ -40,6 +39,11 @@ var rng := RandomNumberGenerator.new()
 ## Filled during a step, emptied at the start of the next. Spawn events from _init and from spawn() calls
 ## between steps are cleared by the next step() unseen, so a view builds its first picture from `units`.
 var events: Array[Dictionary] = []
+
+## Dev aid: with `profile` on, step() adds the microseconds each phase took into `prof_us` (think is part of the
+## unit update loop, move is the rest of it).
+var profile := false
+var prof_us := { grid = 0, orders = 0, think = 0, move = 0 }
 
 var _step_index := 0
 var _ai_steps := roundi(GameData.AI_THINK_EVERY / STEP)
@@ -110,6 +114,7 @@ func _notification(what: int) -> void:
 func step() -> void:
 	events.clear()
 	_spawn_waves()
+	var t0 := Time.get_ticks_usec() if profile else 0
 	_cells.clear()
 	for i in sides.size():
 		_cells.append({ })
@@ -128,10 +133,17 @@ func step() -> void:
 			_grid[k].append(u)
 		else:
 			_grid[k] = [u]
+	var t1 := Time.get_ticks_usec() if profile else 0
 	_orders_phase()
+	var t2 := Time.get_ticks_usec() if profile else 0
 	for u in units:
 		if not u.dead:
 			_update(u)
+	if profile:
+		var t3 := Time.get_ticks_usec()
+		prof_us.grid += t1 - t0
+		prof_us.orders += t2 - t1
+		prof_us.move += t3 - t2
 	_rethink = false
 	time += STEP
 	_step_index += 1
@@ -343,7 +355,14 @@ func _update(u: SimUnit) -> void:
 		u.target = null
 		think = true
 	if think:
-		_think(u)
+		if profile:
+			var t0 := Time.get_ticks_usec()
+			_think(u)
+			var dt := Time.get_ticks_usec() - t0
+			prof_us.think += dt
+			prof_us.move -= dt # step() adds the whole loop to move; think is taken out of it
+		else:
+			_think(u)
 
 	var speed: float = u.speed * u.mods.get("speed", 1.0) * (u.mods.get("cav_speed", 1.0)
 		if u.cls == "cav"
@@ -521,13 +540,14 @@ func _centre_of_others(side: int) -> Vector2:
 ## A side's units in a block of ranks centred on `at`, keys in sorted order.
 func _place(side: int, counts: Dictionary, at: Vector2) -> void:
 	var list := _expand(counts)
-	var ranks := ceili(list.size() / float(RANK))
+	var rw := Formations.rank_width(list.size())
+	var ranks := ceili(list.size() / float(rw))
 	for i in list.size():
-		var row := floori(i / float(RANK))
-		var in_row := mini(RANK, list.size() - row * RANK)
+		var row := floori(i / float(rw))
+		var in_row := mini(rw, list.size() - row * rw)
 		var off := Vector2(
 			(row - (ranks - 1) * 0.5) * SPACING,
-			(i % RANK - (in_row - 1) * 0.5) * SPACING,
+			(i % rw - (in_row - 1) * 0.5) * SPACING,
 		)
 		var jitter := Vector2(
 			rng.randf_range(-PLACE_JITTER, PLACE_JITTER),

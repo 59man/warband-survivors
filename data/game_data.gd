@@ -179,7 +179,9 @@ const FORMATION := {
 	"rng": { offset = -3.0 },
 	"cav": { offset = 0.0, flank = true },
 }
-const FORMATION_RANK := 12
+const FORMATION_RANK := 12 # the narrowest rank
+const FORMATION_ASPECT := 4.0 # a big block is about this much wider than deep: width = sqrt(n x aspect)
+const FORMATION_RANK_MAX := 60 # the widest rank, so 1500 men stand 60 wide, not 125 deep
 const FORMATION_FILE := 1.5
 const FORMATION_ROW := 1.4
 const FLANK_MARGIN := 3.5 # flank units stand this far outside the widest rank
@@ -193,3 +195,12 @@ const WAR_CRY_TIME := 5.0 # attack speed doubled for this long
 const WAR_CRY_RADIUS := 20.0
 const WAR_CRY_WAIT := 20.0
 const AI_THINK_EVERY := 1.0 # seconds of sim time between a computer side's decisions
+
+## Battle size (owner, 2026-11-14: 500 to 3000 units on the desktop, fallback about 1000). The setting multiplies every
+## troop count; MAX_BATTLE_UNITS is the ceiling (Task 3 writes the measured value) and no battle ever spawns more.
+## The arena grows with the unit count: ARENA_BASE holds ARENA_BASE_UNITS, the area grows in proportion.
+const BATTLE_SIZES: Array[float] = [0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0]
+const BATTLE_SIZE_DEFAULT := 1.0
+const MAX_BATTLE_UNITS := 3000
+const ARENA_BASE := Vector2(160, 100)
+const ARENA_BASE_UNITS := 400

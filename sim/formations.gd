@@ -4,6 +4,15 @@ extends RefCounted
 ## HOLD: around the group's anchor, turned as ordered. CHARGE: no slots. Call once per think cycle, not per unit.
 
 
+## Units per rank for a block of `n`: about sqrt(n x aspect) wide, never narrower than a phase 0 rank (12).
+static func rank_width(n: int) -> int:
+	return clampi(
+		ceili(sqrt(n * GameData.FORMATION_ASPECT)),
+		GameData.FORMATION_RANK,
+		GameData.FORMATION_RANK_MAX,
+	)
+
+
 static func assign(sim: BattleSim, side: SimSide) -> void:
 	var lists := { }
 	for g: String in GameData.GROUPS:
@@ -31,7 +40,7 @@ static func assign(sim: BattleSim, side: SimSide) -> void:
 		if not GameData.FORMATION[g].get("flank", false):
 			half_w = maxf(
 				half_w,
-				minf(lists[g].size(), GameData.FORMATION_RANK) * GameData.FORMATION_FILE * 0.5,
+				minf(lists[g].size(), rank_width(lists[g].size())) * GameData.FORMATION_FILE * 0.5,
 			)
 	half_w += GameData.FLANK_MARGIN
 	for g: String in GameData.GROUPS:
@@ -51,10 +60,8 @@ static func assign(sim: BattleSim, side: SimSide) -> void:
 					half_w + (j % GameData.FLANK_FILES) * GameData.FLANK_STEP
 				) - f * floori(j / float(GameData.FLANK_FILES)) * GameData.FLANK_STEP
 		else:
+			var rw := rank_width(list.size())
 			for i in list.size():
-				var rank := floori(i / float(GameData.FORMATION_RANK))
-				var count := mini(
-					GameData.FORMATION_RANK,
-					list.size() - rank * GameData.FORMATION_RANK,
-				)
-				list[i].slot = c + across * ((i % GameData.FORMATION_RANK) - (count - 1) / 2.0) * GameData.FORMATION_FILE - f * rank * GameData.FORMATION_ROW
+				var rank := floori(i / float(rw))
+				var count := mini(rw, list.size() - rank * rw)
+				list[i].slot = c + across * ((i % rw) - (count - 1) / 2.0) * GameData.FORMATION_FILE - f * rank * GameData.FORMATION_ROW
