@@ -120,9 +120,9 @@ func _build() -> void:
 	bar.custom_minimum_size = Vector2(1248, 44)
 	bar.size = bar.custom_minimum_size
 	add_child(bar)
-	_bar_faction = UiTheme.label(bar, "", UiTheme.TITLE)
+	_bar_faction = UiTheme.label(bar, "", UiTheme.TITLE, UiTheme.TEXT)
 	_bar_faction.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_bar_info = UiTheme.label(bar, "", 22)
+	_bar_info = UiTheme.label(bar, "", 22, UiTheme.TEXT)
 	var nodes: Array = CampaignData.MAP.nodes
 	for i in nodes.size():
 		var is_city: bool = nodes[i].city != ""
@@ -153,11 +153,11 @@ func _build_panel() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	p.add_child(box)
-	_title = UiTheme.label(box, "", UiTheme.TITLE, UiTheme.GOLD)
+	_title = UiTheme.heading(box, "")
 	_sub = UiTheme.label(box, "")
-	_body = _wrapped(box, UiTheme.TEXT)
-	_actions = _wrapped(box, UiTheme.GOLD)
-	_msg = _wrapped(box, Color("#e08a6a"))
+	_body = _wrapped(box, UiTheme.INK)
+	_actions = _wrapped(box, UiTheme.BLOOD)
+	_msg = _wrapped(box, UiTheme.WARN)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(spacer)
@@ -199,7 +199,7 @@ func _build_confirm() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 14)
 	p.add_child(box)
-	var t := UiTheme.label(box, "End turn?", UiTheme.TITLE, UiTheme.GOLD)
+	var t := UiTheme.heading(box, "End turn?")
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
@@ -426,7 +426,7 @@ func _update_panel() -> void:
 		var ct: Dictionary = c.state.cities[city]
 		_title.text = CampaignData.MAP.nodes[n].city
 		_sub.text = _faction_name(ct.owner)
-		_sub.add_theme_color_override("font_color", _colour(ct.owner).lightened(0.4))
+		_sub.add_theme_color_override("font_color", _colour(ct.owner).darkened(0.45))
 		var parts: Array[String] = []
 		for key: String in CampaignData.BUILDINGS:
 			parts.append("%s %d" % [CampaignData.BUILDINGS[key].name, ct.buildings.get(key, 0)])

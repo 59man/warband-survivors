@@ -175,14 +175,14 @@ func show_deploy(rows: Array[Dictionary]) -> void:
 	p.theme = UiTheme.make()
 	var v := VBoxContainer.new()
 	p.add_child(v)
-	UiTheme.label(v, "Place your garrison", UiTheme.TITLE, UiTheme.GOLD)
+	UiTheme.heading(v, "Place your garrison")
 	var grid := GridContainer.new()
 	grid.columns = 2 + GameData.POSTS.size() # name, count, one column per post: a missing one leaves a gap
 	v.add_child(grid)
 	for r in rows:
 		var name := UiTheme.label(grid, r.name)
 		name.custom_minimum_size.x = 120
-		var n := UiTheme.label(grid, str(r.count), UiTheme.FONT, UiTheme.DIM)
+		var n := UiTheme.label(grid, str(r.count), UiTheme.FONT, UiTheme.INK_DIM)
 		n.custom_minimum_size.x = 50
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		var group := ButtonGroup.new()
