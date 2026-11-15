@@ -15,6 +15,7 @@ static var save_dir := SaveGame.DIR
 var map: MapScreen
 var city_screen: CityScreen
 var menu_open := false
+var ui_sound: UiSound
 var _layer: CanvasLayer
 var _menu: Control
 var _menu_buttons := { }
@@ -44,6 +45,8 @@ func _ready() -> void:
 			shot = a.get_slice("=", 1)
 	if shot != "":
 		save_dir = SHOT_SAVES
+	ui_sound = UiSound.new()
+	add_child(ui_sound)
 	if current == null:
 		current = Campaign.create(randi())
 	_layer = CanvasLayer.new()
@@ -97,6 +100,7 @@ func _advance() -> void:
 
 func _end_turn() -> void:
 	current.end_turn()
+	ui_sound.bell()
 	_advance()
 
 

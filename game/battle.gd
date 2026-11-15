@@ -37,6 +37,7 @@ var sim: BattleSim
 var view: BattleView
 var camera: CameraRig
 var hud: BattleHud
+var audio: BattleAudio
 var mode := "command" # "command" or "captain"
 var paused := false
 var over := false
@@ -99,6 +100,9 @@ func start(setup: BattleSetup) -> void:
 	camera = CameraRig.new()
 	add_child(camera)
 	camera.bounds = sim.arena
+	audio = BattleAudio.new()
+	add_child(audio)
+	audio.setup(camera)
 	for i in sim.sides.size():
 		if sim.sides[i].controller == "human":
 			human = i
@@ -132,6 +136,7 @@ func _process(delta: float) -> void:
 		while _acc >= BattleSim.STEP and n < MAX_STEPS:
 			var t0 := Time.get_ticks_usec() if _recording else 0
 			sim.step()
+			audio.play_events(sim.events, sim)
 			if _recording:
 				_measure_step_us += Time.get_ticks_usec() - t0
 				_measure_steps += 1
@@ -237,6 +242,7 @@ func _unhandled_input(e: InputEvent) -> void:
 func order(kind: int, point := Vector2.ZERO) -> void:
 	if human >= 0:
 		sim.order_units(human, selection, kind, point)
+		audio.order_given()
 		_slow_tick()
 
 
@@ -448,6 +454,8 @@ func _check_end() -> bool:
 	if human >= 0:
 		sim.set_hero_move(human, Vector2.ZERO)
 	var r := sim.result()
+	if human >= 0 and r.winner >= 0:
+		audio.victory() if r.winner == human else audio.defeat()
 	hud.show_result(r)
 	finished.emit(r)
 	return true
