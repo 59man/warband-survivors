@@ -32,3 +32,7 @@ peak=$(grep -o 'peak_units=[0-9]*' <<<"$last_stand_line" | cut -d= -f2)
 # field must deploy both armies in full (battle size 1 = 1001 units at t = 0)
 peak=$(grep -o 'peak_units=[0-9]*' <<<"$field_line" | cut -d= -f2)
 [ "${peak:-0}" -ge 1000 ] || { echo "BATTLE FAIL: field peak_units=$peak < 1000"; exit 1; }
+# a whole scripted campaign (a bot for the person, the computer for the rest) must end without a script error
+out=$(godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1 2>&1) || { echo "$out"; echo "CAMPAIGN FAIL"; exit 1; }
+if grep -q "SCRIPT ERROR" <<<"$out"; then echo "$out"; echo "CAMPAIGN FAIL: SCRIPT ERROR"; exit 1; fi
+grep "^CAMPAIGN seed=1 " <<<"$out" || { echo "$out"; echo "CAMPAIGN FAIL: no line"; exit 1; }

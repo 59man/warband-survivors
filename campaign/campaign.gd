@@ -469,14 +469,9 @@ func advance() -> Dictionary:
 		elif f.controller == "human":
 			return { kind = "turn", faction = state.current }
 		else:
-			_ai_turn(state.current)
+			CampaignAI.take_turn(self, state.current)
 			end_turn()
 	return { } # unreachable, keeps the parser content
-
-
-## The computer's turn for a faction. Replaced by CampaignAI.take_turn in task 14.
-func _ai_turn(_faction: int) -> void:
-	pass
 
 
 ## Gold a faction earns at the start of each round: every owned city and its market.
