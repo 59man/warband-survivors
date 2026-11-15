@@ -41,6 +41,10 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 - [ ] Graphics settings menu (resolution, window mode, vsync and frame cap, quality, render scale, presets). Phase 10.
 - [ ] Steam Deck test: LAST, phase 11, after version one is complete (owner decision). Never earlier.
 
+## Found by agents, to fix
+- [ ] About 2000 units in a siege log "Too many instances using shader instance variables" (Godot limit 4096): the
+      `instance uniform float flash` in `view/team_colour.gdshader`. Fix before big sieges (phase 2). Found in Task 9.
+
 ## Owner playtest of phase 0 (2026-11-14)
 - Nothing broken. WASD and the camera in captain (follow) mode are fine. FPS 60 at the `last_stand` peak (vsync cap).
 - Map and unit detail come later (art phase, plan phase 10), as planned.
