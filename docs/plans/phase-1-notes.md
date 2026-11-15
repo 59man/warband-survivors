@@ -127,3 +127,11 @@ What finished tasks changed against the plan, for the briefs of later tasks. New
 - `AutoResolve.side_strength(setup, side)` adds `gate.hp x AUTO_GATE_WEIGHT` for the defender. `_battle` resolves a
   battle with no human faction at once, so `pending_battle` stays empty for AI vs AI.
 - `Battle` colours sides by `GameData.FACTIONS[faction].colour`, by index only when two sides share a faction.
+
+## Task 14 (435010b)
+- `CampaignAI` (`campaign/campaign_ai.gd`): `take_turn`, `recruit(c, faction)` and `target_city(c, faction, from_node)` are public; `Campaign.advance()` calls `take_turn` (stub removed). Numbers are the existing `CampaignData.AI` block.
+- Recruiting is round-robin (one batch per city per pass) instead of one city spending everything, so every city's garrison grows; each city cycles its unlocked troops (first entry x3, then the rest). With the data: Dead gold 300 buys swarm batches of 80 in both cities and ends at 60.
+- Added beyond the spec: an idle army without a hero standing in a city of its faction joins the garrison (else the sortie that took the ruin sat there forever and "no army in the field" blocked all later sorties). "In the field" = has a target or stands outside its faction's cities.
+- A sortie splits a garrison with `roundi(count * keep_home)` kept (float-safe). The Dead take the ruin on turn 6, then besiege Harrowgate from turn 11 or so; a pending battle stops the rest of that faction's turn.
+- `test_income` now sets the Dead's barracks to 0, because the computer spends the Dead's gold in its turn.
+- `tests/scripted_campaign.gd`: the bot calculates a battle at `AUTO_RESOLVE_ODDS` or better, else fights at size 0.25. Seeds 1 to 3 give the same result (win, 42 turns, 2 fought, 10 calculated) in under 1 s each: battle seeds only change terrain and jitter. Selfcheck runs seed 1.
