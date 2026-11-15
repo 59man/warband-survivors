@@ -20,10 +20,12 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 - Phase 1 progress (branch `phase-1`; what each task changed against the plan: `docs/plans/phase-1-notes.md`):
   done 1, 2 (25 -> 15 ms, 5 ms goal missed), 3 (measured on the real GPU in headless gamescope: ceiling 2000,
   default 1.0; `docs/decisions.md` "Battle size (phase 1)"), 4 skipped (slow frames are sim spikes), 5, 6, 7, 8, 10,
-  11, 12, 15, 16, 18. Selfcheck 232 tests, six scripted battles, exit 0 (2026-11-15).
+  11, 12, 13 (f37439f), 15, 16, 18. Selfcheck 248 tests, six scripted battles, exit 0 (2026-11-15).
   Agent worktrees live in `.claude/worktrees/` (gitignored, `.gdignore`).
-- **NEXT ACTION:** Task 13 (tier-deep, main tree) and Task 9 (tier-careful, worktree) running. Then 14 and 17, a
-  scripted-campaign stand-in for Task 19 (the real playtest stays for the owner), then the phase 2 plan
+- **NEXT ACTION:** running in parallel: Task 9 (finish, worktree `agent-a7900fca15f1289c3`, uncommitted work there
+  is the half-built city kit), Task 14 (main tree, phase-1), Task 17 (own worktree from d7e7b83). If a session ends
+  mid-way: check each worktree's `git status`, finish or re-dispatch, merge 9 and 17 into phase-1, rerun selfcheck.
+  Then a scripted-campaign stand-in for Task 19 (the real playtest stays for the owner), then the phase 2 plan
   (`docs/plans/phase-2-sieges.md`) and building it.
 - Owner's call when back: 3000 units needs a sim rule change (far units re-think less often, etc.); 2000 is the cap.
 - A sleep inhibitor (`systemd-inhibit ... sleep 43200`) keeps the desktop awake for this work, started 2026-11-15.
