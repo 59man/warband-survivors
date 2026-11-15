@@ -118,3 +118,12 @@ What finished tasks changed against the plan, for the briefs of later tasks. New
 - Cost: about 11 ms per step at 2000 units in an assault (spec's 6 ms not reachable), about 4 ms at 760.
   Balance: the 3000 hp gate falls in about 4 s; the scripted siege and defence are one-sided (owner's call).
 - The help panel is full at 1280x800 after Tasks 6 and 8: phase 2 must page or scroll it.
+
+## Task 13 (f37439f)
+- `Campaign.battle_setup(size, cap := MAX_BATTLE_UNITS)`, `apply_result(setup, r)`, `odds()`, `auto_resolve()` as
+  planned. `NO_CAP` for an uncapped setup. `Campaign.unit_value(key)` (promoted types: value below + promotion).
+- A fallen hero whose army is gone goes into `state.heroes_out` ({faction, hero, back}) and returns in a new empty
+  army at his home city (or the faction's first city). Saved like every state field.
+- `AutoResolve.side_strength(setup, side)` adds `gate.hp x AUTO_GATE_WEIGHT` for the defender. `_battle` resolves a
+  battle with no human faction at once, so `pending_battle` stays empty for AI vs AI.
+- `Battle` colours sides by `GameData.FACTIONS[faction].colour`, by index only when two sides share a faction.
