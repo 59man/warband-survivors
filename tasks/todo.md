@@ -19,10 +19,12 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
   asking.** OWNER STEPs get the best automatic stand-in and stay listed for the owner.
 - Phase 1 progress (branch `phase-1`; what each task changed against the plan: `docs/plans/phase-1-notes.md`):
   done 1, 2 (25 -> 15 ms, 5 ms goal missed), 3 (measured on the real GPU in headless gamescope: ceiling 2000,
-  default 1.0; `docs/decisions.md` "Battle size (phase 1)"), 4 skipped (slow frames are sim spikes), 10, 11, 12,
-  15, 16. Agent worktrees live in `.claude/worktrees/` (gitignored, `.gdignore`).
-- **NEXT ACTION:** Task 5 (tier-deep, main tree) and Task 7 (tier-deep, worktree) running; merge 7 after 5. Then 6, 8,
-  9, 13, 14, 17, 18; Task 19 stand-in = scripted campaign + screenshots, the real playtest stays for the owner.
+  default 1.0; `docs/decisions.md` "Battle size (phase 1)"), 4 skipped (slow frames are sim spikes), 5, 6, 7, 8, 10,
+  11, 12, 15, 16, 18. Selfcheck 232 tests, six scripted battles, exit 0 (2026-11-15).
+  Agent worktrees live in `.claude/worktrees/` (gitignored, `.gdignore`).
+- **NEXT ACTION:** Task 13 (tier-deep, main tree) and Task 9 (tier-careful, worktree) running. Then 14 and 17, a
+  scripted-campaign stand-in for Task 19 (the real playtest stays for the owner), then the phase 2 plan
+  (`docs/plans/phase-2-sieges.md`) and building it.
 - Owner's call when back: 3000 units needs a sim rule change (far units re-think less often, etc.); 2000 is the cap.
 - A sleep inhibitor (`systemd-inhibit ... sleep 43200`) keeps the desktop awake for this work, started 2026-11-15.
 
