@@ -3,7 +3,7 @@
 Single-player game made for its owner to play, on a CachyOS desktop (integrated GPU only) and a Steam Deck.
 Godot 4.7, GDScript, no addons.
 
-**Start here, in this order:** `tasks/todo.md` (handoff and next action), `docs/plan.md` (12 phases, status table,
+**Start here, in this order:** `docs/task.md` (the owner's own tasks; read his comments there and act on them), `tasks/todo.md` (handoff and next action), `docs/plan.md` (12 phases, status table,
 how sessions run), the current phase plan in `docs/plans/`, `docs/decisions.md` (dated decisions with their numbers),
 and `docs/design.md` (the approved design) when a task needs the why.
 

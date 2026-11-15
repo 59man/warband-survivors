@@ -4,6 +4,8 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 `docs/decisions.md`. The 2D prototype's history (v1 to v3) is in git before the `phase-0` merge.
 
 ## Handoff (updated after every task; owner says just "continue" in a new session)
+- Owner's own tasks (play, listen, decide) live in `docs/task.md`: he ticks them and writes comments there. Read
+  it first every session; add a new owner task there, never tick one for him.
 - Design and 12-phase roadmap APPROVED by the owner 2026-11-13 (`docs/design.md`, `docs/plan.md`).
 - How work runs, owner's choice: subagent per task (superpowers:subagent-driven-development) with model-router tiers;
   main session plans, briefs, checks evidence. Owner said 2026-11-13: work on without asking until the session limit;
