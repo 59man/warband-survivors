@@ -127,3 +127,11 @@ What finished tasks changed against the plan, for the briefs of later tasks. New
 - `AutoResolve.side_strength(setup, side)` adds `gate.hp x AUTO_GATE_WEIGHT` for the defender. `_battle` resolves a
   battle with no human faction at once, so `pending_battle` stays empty for AI vs AI.
 - `Battle` colours sides by `GameData.FACTIONS[faction].colour`, by index only when two sides share a faction.
+
+## Task 17 (27ec357)
+- `Battle` gained `static var return_scene` (default `MENU_SCENE`, reset by `leave()`), `last_setup` (set in `start`), `last_result` (set when the battle ends), `static in_campaign()`. A menu battle's `leave()` clears `last_setup/last_result`, so a stale quick-battle result is never applied to a campaign.
+- `CampaignScene`: one overlay (`flow_a`, `flow_x`, `flow_text()`, `flow_visible()`) serves the pre-battle panel, the battle summary and the end of the campaign. `_advance()` hides it first, autosaves slot "auto" on `battle` too, and `_ready` applies a waiting result before calling `_advance()`. Scene changes go through `_goto` (does nothing unless the scene is the current one, so tests stay put).
+- Leaving a campaign battle unfought (pause, then Enter / B) returns to the same pre-battle panel; the pause title says "leave unfought". A battle's "next seed" advances, so a retry is a different battle.
+- Dev: `--campaign-shot=<p> --shot=<q>` together takes the campaign pictures (now also `<p>_battle.png`, the pre-battle panel) then fights a siege before Vellmoor and `Battle` takes its `--shot` pictures; the main menu no longer forwards `--shot` to the quick battle when `--campaign-shot` is present.
+- `BattleHud` result text and the end-of-battle line use faction names (`GameData.FACTIONS[..].name`), "<name> 1/2" when both sides share a faction. The top status line still shows the capitalised faction key.
+- The town is invisible in the siege pictures until Task 9 (no walls drawn); at the start of the campaign siege the odds are about 3.2, so Auto-resolve is already offered (the hero counts for 38500 of 301000 strength). In a test, a wrapped body label has no height until a frame passes: bounds checks skip it.
