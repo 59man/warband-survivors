@@ -97,3 +97,17 @@
 - A 300-unit garrison already spills out of the village walls (the town above about 400); nobody ends in blocked ground.
 - Dev shots: `render_battle_shot.gd --preset=siege --size=village|town|city --towers=N --watch --focus=... --distance=...`;
   focus village (160,70), town (200,80), city west (180,100), city east (260,100) (camera max 70 m).
+
+## Task 9 (99c3d11)
+- Different: the defender is about 105 Humans, not 300, so the 2.5 x assault (1861 Dead) stays within
+  `MAX_BATTLE_UNITS`. The no_walls target is now "defender wins at least 2 fewer than walls_hold"; the plan's <= 1/5
+  needs troop stats (5/15 over 15 seeds). Results: walls_hold 5/5, gate break median 55 s, no_walls 2/5, assault
+  0/5 with 5 gate breaks; about 140 s for the whole run.
+- Numbers: gate hp x10 (30000 / 60000, `UNITS.gate.hp` 30000), `GATE_REPAIR` 5000, `AUTO_GATE_WEIGHT` 0.2, towers 20
+  damage every 0.55 s. Rule fix: a battle's gate hp is the city's times the battle size, and `apply_result` maps it back
+  (`Campaign._base_setup`, `Presets.make`). Gate tests read data, not literals.
+- Later tasks: unit dictionaries written as `{ swarm = 300 }` have StringName keys, and `BattleSim._expand` sorts them
+  by address. So the placement order, and every result, can shift with unrelated code edits. `siege_balance.gd` uses
+  String keys; the presets and tests do not (a sim fix would sort the keys as Strings).
+- Open: the scripted campaign's 0.25 siege now runs to the 900 s limit (the attacking cavalry waits at `CAV_WAIT` for
+  a gate the dead swarm never broke). It was 41 s before. It ends with the defender as winner.
