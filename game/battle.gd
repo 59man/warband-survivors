@@ -32,6 +32,11 @@ const TICK := 0.2 # seconds between selection, marker and group-count updates
 
 ## The setup the next battle scene starts with (set by the start menu before switching scenes).
 static var pending: BattleSetup
+## Where leave() goes: the menu, or the campaign scene for a campaign battle (set by whoever starts the battle).
+static var return_scene := MENU_SCENE
+## The setup of the battle that ran last, and its result once it ended: the campaign applies them when its scene is back.
+static var last_setup: BattleSetup
+static var last_result: BattleResult
 
 var sim: BattleSim
 var view: BattleView
@@ -87,6 +92,8 @@ func _ready() -> void:
 
 
 func start(setup: BattleSetup) -> void:
+	last_setup = setup
+	last_result = null
 	sim = BattleSim.new(setup)
 	_size = setup.size
 	for d in setup.sides:
@@ -383,14 +390,26 @@ func set_paused(on: bool) -> void:
 	hud.show_help(on)
 
 
-## Back to the start menu (the end of the battle flow). Ignored for a second after the pause or result panel opens, so a
-## stray press at that moment does not skip it. Tests and dev runs that did not make this the current scene stay put.
+## True while the battle is part of a campaign (it was started with return_scene set to the campaign).
+static func in_campaign() -> bool:
+	return return_scene != MENU_SCENE
+
+
+## Back to `return_scene` (the end of the battle flow), which is the menu again afterwards; a menu battle's setup and
+## result are dropped, a campaign battle's are left for the campaign. Ignored for a second after the pause or result
+## panel opens, so a stray press at that moment does not skip it. Tests and dev runs that did not make this the
+## current scene stay put.
 func leave() -> void:
 	if Time.get_ticks_msec() < _leave_ok_at:
 		return
 	left = true
+	var scene := return_scene
+	return_scene = MENU_SCENE
+	if scene == MENU_SCENE:
+		last_setup = null
+		last_result = null
 	if get_tree().current_scene == self:
-		get_tree().change_scene_to_file(MENU_SCENE)
+		get_tree().change_scene_to_file(scene)
 
 
 ## A press of `action` in this event. A trigger axis reports many events per pull, so it counts once, on the way past
@@ -462,6 +481,7 @@ func _check_end() -> bool:
 	if human >= 0:
 		sim.set_hero_move(human, Vector2.ZERO)
 	var r := sim.result()
+	last_result = r
 	if human >= 0 and r.winner >= 0:
 		audio.victory() if r.winner == human else audio.defeat()
 	hud.show_result(r)

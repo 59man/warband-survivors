@@ -64,7 +64,8 @@ func setup(battle: Battle) -> void:
 	_cross.visible = false
 	_help = _centred(
 		help_text(),
-		"PAUSED  -  Esc / Start to continue,  Enter / B to leave the battle",
+		"PAUSED  -  Esc / Start to continue,  Enter / B to leave%s"
+		% (" unfought" if Battle.in_campaign() else " the battle"),
 		FONT,
 	)
 	_result = _centred("", "", TITLE_FONT)
@@ -182,9 +183,11 @@ func show_result(r: BattleResult) -> void:
 	if r.winner < 0:
 		t = "Nobody is left standing"
 	elif h < 0:
-		t = "%s win" % _side_name(r.winner)
+		t = "%s win" % _faction_name(r.winner)
 	else:
 		t = "VICTORY" if r.winner == h else "DEFEAT"
+	if _battle.sim.sides.size() == 2:
+		t += "\n%s against %s" % [_faction_name(0), _faction_name(1)]
 	t += "\nBattle time %s\n" % _clock(r.duration)
 	for i in r.survivors.size():
 		var parts: Array[String] = []
@@ -193,11 +196,18 @@ func show_result(r: BattleResult) -> void:
 		for k: String in keys:
 			parts.append("%s %d" % [GameData.UNITS[k].name, r.survivors[i][k]])
 		t += "\n%s survivors: %s" % [
-			_side_name(i),
+			_faction_name(i),
 			", ".join(parts) if not parts.is_empty() else "none",
 		]
-	_result_label.text = t + "\n\nEnter / B: back to the menu"
+	_result_label.text = t + "\n\nEnter / B: back to the %s" % (
+		"campaign" if Battle.in_campaign() else "menu"
+	)
 	_result.visible = true
+
+
+## What the result panel says now, for tests.
+func result_text() -> String:
+	return _result_label.text
 
 
 func menu_commands() -> String:
@@ -280,6 +290,16 @@ func _side_name(i: int) -> String:
 		if j != i and _battle.sim.sides[j].faction == f:
 			return "%s %d" % [f.capitalize(), i + 1]
 	return f.capitalize()
+
+
+## The faction's name as the person knows it (GameData.FACTIONS name); "<name> 1" / "<name> 2" when two sides share one.
+func _faction_name(i: int) -> String:
+	var f: String = _battle.sim.sides[i].faction
+	var n: String = GameData.FACTIONS[f].name if GameData.FACTIONS.has(f) else f.capitalize()
+	for j in _battle.sim.sides.size():
+		if j != i and _battle.sim.sides[j].faction == f:
+			return "%s %d" % [n, i + 1]
+	return n
 
 
 func _clock(seconds: float) -> String:
