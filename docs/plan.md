@@ -27,8 +27,8 @@ result, and checks the evidence itself before the next task starts (superpowers:
 | Phase | State | Plan |
 |---|---|---|
 | 0. Foundations | **done 2026-11-14** (merged to `main`) | `docs/plans/phase-0-foundations.md` |
-| 1. Thin slice | next: task plan to be written | – |
-| 2. Sieges | not planned | – |
+| 1. Thin slice | **built 2026-11-15**, waiting for the owner's playtest (branch `phase-1`) | `docs/plans/phase-1-thin-slice.md` |
+| 2. Sieges | **built 2026-11-15**, waiting for the owner's exit test (branch `phase-2`) | `docs/plans/phase-2-sieges.md` |
 | 3. Battle depth | not planned | – |
 | 4. City depth | not planned | – |
 | 5. Research | not planned | – |

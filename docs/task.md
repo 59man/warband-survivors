@@ -18,7 +18,7 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 - [ ] Done
 
-**Wait until** `tasks/todo.md` says phase 1 tasks 9, 14 and 17 are merged. Claude is still building them.
+**Ready** since 2026-11-15: phase 1 is fully built on the `phase-1` branch.
 
 **Why:** phase 1 is finished only once you have played it. Your answer also decides which phase comes next.
 
@@ -132,15 +132,22 @@ lists what comes later.
 
 ---
 
-## Later (do not start yet; Claude will move these up)
-
 ### 7. Phase 2 exit test: sieges
 
 - [ ] Done
 
-**When:** once `tasks/todo.md` says phase 2 is built.
+**Ready** since 2026-11-15: phase 2 is built on the `phase-2` branch (best after task 1, which is on `phase-1`).
 
-**Do:** `godot --path .` and play a campaign:
+**Do:** switch to the phase 2 branch and play a campaign:
+```bash
+git switch phase-2 && godot --path .
+```
+New since phase 1: archers stand on the walls, towers shoot, the gate is much stronger (30000 hit points at wall
+level 1), you place your garrison (walls, gate, keep) before a siege you defend, a siege ends after 15 minutes
+(the defender wins), gate damage stays on the city and is repaired, and the ruin is now a village and the Dead's
+home a city. Old saves do not load on this branch (the save format changed); start a new campaign.
+
+In the campaign:
 - defend your city against a larger army and win because of the walls;
 - take an enemy city by breaking its gate.
 
@@ -148,9 +155,19 @@ Also try the quick battles: `godot --path .`, then **Quick battle**, then `defen
 
 **Write below:** did the walls, towers and gate matter? Was it too easy or too hard? What felt wrong?
 
+**Three things Claude found that only you can judge** (details: `docs/decisions.md`, "Siege balance (phase 2)"):
+- The computer-played Humans now lose the scripted campaign on turn 10 (the Dead take Harrowgate in the first
+  fought battle). Before a fix to which troop types stand in front at the start, they won on turn 42. Does the
+  campaign feel too hard for you?
+- Auto-resolve rates one spearman about 29 times one Dead swarm unit, but in real battles the Dead win more often
+  than that suggests. Do auto-resolved results look wrong to you?
+- Towers are strong now (20 damage every 0.55 s); the walls only held in the tests with them. Too strong?
+
 **Your comments:**
 
 ---
+
+## Later (do not start yet; Claude will move these up)
 
 ### 8. Steam Deck test
 
