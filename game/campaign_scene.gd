@@ -2,8 +2,8 @@ class_name CampaignScene
 extends Node
 ## The campaign as a scene: owns the Campaign (static `current`, so it survives a battle scene), shows the map, saves
 ## slot "auto" at the start of every human turn, and has the in-game menu (Esc / Start): Save, Load, Quit to main menu.
-## Dev aid: `-- --campaign-shot=<prefix>` (given to the main menu) saves <prefix>_map.png, _path.png and _menu.png, then
-## quits. It saves to user://shot_saves, never to the real slots.
+## Dev aid: `-- --campaign-shot=<prefix>` (given to the main menu) saves <prefix>_map.png, _path.png,
+## _city.png, _city_panel.png and _menu.png, then quits. It saves to user://shot_saves, never to the real slots.
 
 const MENU_SCENE := "res://game/main_menu.tscn"
 const SHOT_SAVES := "user://shot_saves"
@@ -13,6 +13,7 @@ static var current: Campaign
 static var save_dir := SaveGame.DIR
 
 var map: MapScreen
+var city_screen: CityScreen
 var menu_open := false
 var _layer: CanvasLayer
 var _menu: Control
@@ -52,6 +53,10 @@ func _ready() -> void:
 	map.end_turn_pressed.connect(_end_turn)
 	map.city_opened.connect(show_city)
 	map.army_moved.connect(_after_move)
+	city_screen = CityScreen.new()
+	city_screen.visible = false
+	_layer.add_child(city_screen)
+	city_screen.closed.connect(_close_city)
 	_build_menu()
 	_advance()
 	if shot != "":
@@ -62,9 +67,17 @@ func show_map() -> void:
 	map.open(current)
 
 
-## Task 16 puts the city screen here.
-func show_city(_city: int) -> void:
-	map.say("The city screen is not built yet.")
+## The city screen over the map; the map takes no input until it closes.
+func show_city(city: int) -> void:
+	map.lock(true)
+	city_screen.visible = true
+	city_screen.open(current, city)
+
+
+func _close_city() -> void:
+	city_screen.visible = false
+	map.refresh()
+	map.lock(false)
 
 
 ## Runs the campaign to the next thing that needs the person.
@@ -218,6 +231,16 @@ func _shots(prefix: String) -> void:
 	map.node_buttons[0].pressed.emit() # select the army, as A does
 	map.node_buttons[5].grab_focus()
 	await _shot(prefix + "_path.png")
+	map.selected = -1
+	var home: Dictionary = current.state.cities[0]
+	show_city(0)
+	city_screen.build_button("barracks").grab_focus() # a disabled place: its reason shows
+	await _shot(prefix + "_city.png")
+	home.buildings.barracks = 2 # a prop for the picture only: promote buttons and every recruit available
+	city_screen.refresh()
+	city_screen.open_panel()
+	await _shot(prefix + "_city_panel.png")
+	_close_city()
 	open_menu()
 	await _shot(prefix + "_menu.png")
 	get_tree().quit()

@@ -6,6 +6,7 @@ extends RefCounted
 ## right stick x), cam_in/out (right stick y).
 ## Campaign map: map_city (Y, C), map_end_turn (X, key X). A / B / D-pad come from Godot's own ui_accept, ui_cancel,
 ## ui_left/right/up/down (A and B are added here); pause (Start, Esc) opens the campaign menu too.
+## City screen: city_panel (X, key X) opens the garrison and recruit panel; B / Esc / Start close it, then the screen.
 
 const DEADZONE := 0.3
 const SELECT: Array[StringName] = [&"select_1", &"select_2", &"select_3", &"select_4"]
@@ -41,6 +42,7 @@ static func ensure() -> void:
 	_act("reroll", [KEY_R], [JOY_BUTTON_Y])
 	_act("map_city", [KEY_C], [JOY_BUTTON_Y])
 	_act("map_end_turn", [KEY_X], [JOY_BUTTON_X])
+	_act("city_panel", [KEY_X], [JOY_BUTTON_X])
 	# Godot's own menu actions: A accepts and B cancels (the default map has no gamepad button for these here)
 	_pad_button(&"ui_accept", JOY_BUTTON_A)
 	_pad_button(&"ui_cancel", JOY_BUTTON_B)
