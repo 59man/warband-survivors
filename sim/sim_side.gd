@@ -16,3 +16,4 @@ var class_band := { } # class to the band its new units join (recreated with FOL
 var facing := Vector2.RIGHT
 var hero_move := Vector2.ZERO # length 0 to 1, times the hero's speed; used for a "human" side only
 var ability_wait := 0.0 # seconds until the war cry is ready
+var posts := { } # a siege defender's group to its post (GameData.POSTS), as given to the sim; see BattleSim.post_of
