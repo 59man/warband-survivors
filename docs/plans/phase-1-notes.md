@@ -135,3 +135,18 @@ What finished tasks changed against the plan, for the briefs of later tasks. New
 - A sortie splits a garrison with `roundi(count * keep_home)` kept (float-safe). The Dead take the ruin on turn 6, then send a sortie against Harrowgate (test_dead_army_arrives); a pending battle stops the rest of that faction's turn.
 - `test_income` now sets the Dead's barracks to 0, because the computer spends the Dead's gold in its turn.
 - `tests/scripted_campaign.gd`: the bot calculates a battle at `AUTO_RESOLVE_ODDS` or better, else fights at size 0.25. Seeds 1 to 3 give the same result (win, 42 turns, 2 fought, 10 calculated) in under 1 s each: battle seeds only change terrain and jitter. Selfcheck runs seed 1.
+
+## Task 9 (c2fda9e)
+- `sim.blocks` (the setup's `{rect, piece}`) is new so the view can draw the town; `BattleView.city` is a `CityView`
+  when `sim.nav != null`. Pieces of one kind share one `MultiMeshInstance3D`; wall rects are tiled with `ceili(len / 4)`
+  stretched pieces, buildings stand centred on their rect at the highest ground under their corners.
+- `BattleView.sync` breaks the gate from `sim.gate.dead` (state), not from the `gate_break` event, because a frame of
+  several steps keeps only the last step's events. `CityView.break_gate()` is idempotent.
+- The headless renderer is a dummy: `MultiMesh.get_instance_transform` reads back zeros there, so tests use
+  `CityView.piece_transforms(piece)`. Tests that drive a siege to the gate must set the sides to `"ai"` (a human side stands still).
+- `city.py` must make "Col" the active colour attribute (`color_attributes.active_color`) or the glTF exporter writes
+  white; the first build of the kit was all white. Colours are linear in the palette; the kit reads dark and cool under
+  the battle light (art phase can lighten it).
+- Siege shots only show the town with `--watch --focus=195,80 --distance=85` (default focus is side 0's centre, far
+  outside the walls). The unit renderer logs "Too many instances using shader instance variables" (4096 limit) at about
+  2000 units; not from the city (StandardMaterial3D, no instance uniforms) but a limit to fix before big sieges.

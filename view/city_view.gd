@@ -1,0 +1,209 @@
+class_name CityView
+extends Node3D
+## The city of a siege, drawn from the kit in assets/models/city/ (tools/blender/city.py). Each block of the setup
+## ({rect, piece}) becomes one instance of the model named by its `piece`; all instances of a piece share one
+## MultiMeshInstance3D, so the whole town is a handful of draw calls however many wall segments it has. The sim only
+## knows the blocked rects; this node is the picture of them and never writes to the sim.
+##
+## Kit conventions: a model stands centred on its rect with the ground at its origin, front towards -x. Pieces in
+## LINEAR run along their z (long side) and are turned to the rect; a wall rect is tiled with ceili(length / 4) pieces
+## stretched to fill it exactly, so corners and ends meet with no gap. A gate also faces away from the keep.
+
+const KIT := "res://assets/models/city/%s.glb"
+const WALL := "wall"
+const GATE := "gate"
+const BROKEN := "gate_broken"
+const KEEP := "keep"
+const WALL_LENGTH := 4.0 # metres of one wall model
+const LINEAR: Array[String] = [WALL, GATE, BROKEN]
+const BROKEN_DROP := 0.4 # metres the smashed doors fall
+const DROP_TIME := 0.3 # seconds
+const DUST_TIME := 1.6 # seconds
+const DUST_COLOUR := Color(0.42, 0.39, 0.34, 0.7)
+
+## Height of the drawn ground at a sim point; BattleView hands over its own.
+var ground_height := func(_p: Vector2) -> float:
+	return 0.0
+
+var _nodes := { } # piece to its MultiMeshInstance3D
+var _transforms := { } # piece to the Array[Transform3D] given to its MultiMesh (the headless renderer cannot read them back)
+var _material: StandardMaterial3D
+var _gate_rect := Rect2()
+var _gate_height := 0.0
+var _broken := false
+
+
+## `blocks` are the setup's {rect, piece}; `gate` is {rect, ...} or empty. The gate is drawn from `gate` (shut, with its
+## broken twin hidden), whatever block of the same piece there is.
+func setup(blocks: Array[Dictionary], gate: Dictionary) -> void:
+	var rects: Array[Dictionary] = []
+	rects.assign(
+		blocks.filter(
+			func(b: Dictionary) -> bool:
+				return gate.is_empty() or b.piece != GATE,
+		)
+	)
+	var from := Vector2.ZERO # what a gate faces away from: the keep, else the middle of the town
+	var found := false
+	for b: Dictionary in rects:
+		if b.piece == KEEP:
+			from = b.rect.get_center()
+			found = true
+	if not found and not rects.is_empty():
+		for b: Dictionary in rects:
+			from += b.rect.get_center() / rects.size()
+	var by_piece := { }
+	for b: Dictionary in rects:
+		_add(by_piece, b.piece, b.rect, from)
+	if not gate.is_empty():
+		_gate_rect = gate.rect
+		_add(by_piece, GATE, gate.rect, from)
+		_add(by_piece, BROKEN, gate.rect, from)
+		_gate_height = _lift(gate.rect.get_center(), gate.rect.size)
+	for piece: String in by_piece:
+		var mesh := _mesh_of(piece)
+		if mesh == null:
+			continue
+		var list: Array = by_piece[piece]
+		_transforms[piece] = list
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = list.size()
+		for i in list.size():
+			mm.set_instance_transform(i, list[i])
+		var mi := MultiMeshInstance3D.new()
+		mi.name = piece
+		mi.multimesh = mm
+		mi.material_override = _get_material()
+		mi.visible = piece != BROKEN
+		add_child(mi)
+		_nodes[piece] = mi
+
+
+## Swaps the shut gate for the smashed one: the doors drop a little and a puff of dust goes up. Does nothing twice.
+func break_gate() -> void:
+	if _broken or not _nodes.has(BROKEN):
+		return
+	_broken = true
+	_nodes[GATE].visible = false
+	var n: MultiMeshInstance3D = _nodes[BROKEN]
+	n.visible = true
+	if not is_inside_tree():
+		return
+	n.position.y = BROKEN_DROP
+	create_tween().tween_property(n, "position:y", 0.0, DROP_TIME).set_ease(Tween.EASE_IN)
+	_dust(_gate_rect.get_center())
+
+
+## How many pieces of this kind are on show: wall segments, houses, the shut gate (1 until it breaks), the broken
+## gate (0 until it breaks).
+func piece_count(piece: String) -> int:
+	var n: MultiMeshInstance3D = _nodes.get(piece)
+	return n.multimesh.instance_count if n != null and n.visible else 0
+
+
+## Test hook: where each instance of a piece stands, in the order they were placed.
+func piece_transforms(piece: String) -> Array:
+	return _transforms.get(piece, [])
+
+
+func _add(by_piece: Dictionary, piece: String, rect: Rect2, from: Vector2) -> void:
+	if not by_piece.has(piece):
+		by_piece[piece] = []
+	var list: Array = by_piece[piece]
+	var c := rect.get_center()
+	if piece == WALL:
+		var horizontal := rect.size.x > rect.size.y
+		var length := maxf(rect.size.x, rect.size.y)
+		var n := ceili(length / WALL_LENGTH)
+		var seg := length / n
+		var dir := Vector2.RIGHT if horizontal else Vector2.DOWN
+		var b := Basis(Vector3.UP, PI / 2.0 if horizontal else 0.0).scaled_local(
+			Vector3(1, 1, seg / WALL_LENGTH)
+		)
+		for i in n:
+			var p := c + dir * (-length / 2.0 + (i + 0.5) * seg)
+			var y: float = ground_height.call(p)
+			for e in [-1.0, 1.0]:
+				y = maxf(y, ground_height.call(p + dir * e * seg / 2.0))
+			list.append(Transform3D(b, Vector3(p.x, y, p.y)))
+		return
+	var yaw := 0.0
+	if piece in LINEAR: # the short side points out: the gate's front looks away from the keep
+		var d := c - from
+		var out := Vector2(-1.0 if d.x < 0.0 else 1.0, 0.0) if rect.size.x < rect.size.y else Vector2(
+			0.0,
+			-1.0 if d.y < 0.0 else 1.0,
+		)
+		yaw = atan2(out.y, -out.x)
+	list.append(Transform3D(Basis(Vector3.UP, yaw), Vector3(c.x, _lift(c, rect.size), c.y)))
+
+
+## Height to stand a footprint at: the highest ground under its middle and corners, so nothing hangs in the air
+## (the kit's plinth reaches half a metre under the origin and hides the rest).
+func _lift(c: Vector2, size: Vector2) -> float:
+	var y: float = ground_height.call(c)
+	for sx in [-0.5, 0.5]:
+		for sy in [-0.5, 0.5]:
+			y = maxf(y, ground_height.call(c + Vector2(sx * size.x, sy * size.y)))
+	return y
+
+
+func _mesh_of(piece: String) -> Mesh:
+	var path := KIT % piece
+	var mesh: Mesh = null
+	if ResourceLoader.exists(path):
+		var root: Node = (load(path) as PackedScene).instantiate()
+		for n in root.find_children("*", "MeshInstance3D", true, false):
+			if mesh == null:
+				mesh = (n as MeshInstance3D).mesh
+		root.free()
+	if mesh == null:
+		push_error("CityView: no model for piece '%s' (%s)" % [piece, path])
+	return mesh
+
+
+func _get_material() -> StandardMaterial3D:
+	if _material == null:
+		_material = StandardMaterial3D.new()
+		_material.vertex_color_use_as_albedo = true
+		_material.roughness = 1.0
+	return _material
+
+
+## One puff of dust over the gate, gone by itself.
+func _dust(at: Vector2) -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.amount = 28
+	p.lifetime = DUST_TIME
+	p.explosiveness = 0.95
+	p.direction = Vector3.UP
+	p.spread = 80.0
+	p.initial_velocity_min = 1.0
+	p.initial_velocity_max = 3.0
+	p.gravity = Vector3(0, -0.6, 0)
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.5
+	var fade := Gradient.new()
+	fade.set_color(0, Color.WHITE)
+	fade.set_color(1, Color(1, 1, 1, 0))
+	p.color_ramp = fade
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.5
+	sphere.height = 1.0
+	sphere.radial_segments = 6
+	sphere.rings = 3
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_color = DUST_COLOUR
+	sphere.material = mat
+	p.mesh = sphere
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.position = Vector3(at.x, _gate_height + 1.0, at.y)
+	add_child(p)
+	p.emitting = true
+	get_tree().create_timer(DUST_TIME + 0.5).timeout.connect(p.queue_free)

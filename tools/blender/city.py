@@ -1,0 +1,370 @@
+"""Builds the city kit of Warband Survivors from primitives and exports one .glb per piece into assets/models/city/.
+
+Run:  blender -b -P tools/blender/city.py -- [--only wall,gate] [--render]
+
+Conventions (as units.py, but pieces are scenery): metres, Z up, origin at the middle of the footprint on the ground,
+the part below Z = 0 is a plinth that hides the join with uneven ground. The front faces -X, the gate side of the
+town. Wall and gate are "linear": their long side runs along Y and their thickness along X, so a wall piece laid along
+x is turned a quarter. One mesh per piece, flat shaded, colours as vertex colours (one surface), no textures.
+Blender (x, y, z) arrives in Godot as (x, z, -y), so the sim plane (x, y) is Blender (x, -y).
+
+Piece sizes (x by y by z): wall 2x4x6, gate 2x6x7, keep 16x16x14, house 6x5, barracks 14x8, market 12x8.
+Adding a piece: write a function with the @piece decorator, add its block key to the layout data.
+"""
+import argparse
+import os
+import sys
+from math import cos, pi, radians as rad, sin
+
+import bmesh
+import bpy
+from mathutils import Euler, Vector as V
+
+try:
+    ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+except NameError:
+    ROOT = os.getcwd()
+OUT_DIR = os.path.join(ROOT, "assets", "models", "city")
+PREVIEW_DIR = os.path.join(ROOT, "build", "preview")
+
+# Muted and dirty on purpose (docs/design.md section 5): stone grey, dark timber, mud, rust. "team" is the faction
+# banner area: the one place a side colour may go later.
+PALETTE = {
+    "stone": "#66675f", "stone_dark": "#444541", "stone_light": "#7d7d72", "stone_wet": "#383a38",
+    "timber": "#3c2815", "timber_light": "#5a4026", "plaster": "#756a52", "thatch": "#5d4d2b",
+    "slate": "#363a40", "tile": "#5a3626", "rust": "#6a3a1b", "iron": "#33353a", "mud": "#2a2017",
+    "cloth": "#5f5745", "cloth_dark": "#3a352d", "dark": "#0f0d0b", "team": "#27365a", "bone": "#9a917a",
+}
+
+
+def lin(h):
+    c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c)
+
+
+PIECES = {}
+
+
+def piece(key):
+    def deco(fn):
+        PIECES[key] = fn
+        return fn
+    return deco
+
+
+class Kit:
+    """One piece under construction: every part is a closed solid written into one bmesh, a colour per face."""
+
+    def __init__(self, key):
+        self.key = key
+        self.bm = bmesh.new()
+        self.cols = self.bm.faces.layers.int.new("col")
+        self.names = []
+
+    def _face(self, verts, col):
+        if col not in self.names:
+            self.names.append(col)
+        try:
+            self.bm.faces.new(verts)[self.cols] = self.names.index(col)
+        except ValueError:
+            pass  # duplicate face
+
+    def solid(self, rings, col, rot=(0, 0, 0), pivot=(0, 0, 0), at=(0, 0, 0)):
+        """Closed solid through rings (lists of points of equal size, a one-point ring is an apex). rot (degrees about
+        x, y, z) turns it about `pivot` first, then `at` moves it."""
+        e = Euler([rad(a) for a in rot], "XYZ").to_matrix()
+        pv, at = V(pivot), V(at)
+        vr = [[self.bm.verts.new(pv + e @ (V(p) - pv) + at) for p in r] for r in rings]
+        for a, b in zip(vr, vr[1:]):
+            k = len(a)
+            for j in range(k):
+                if len(b) == 1:
+                    self._face((a[j], a[(j + 1) % k], b[0]), col)
+                else:
+                    self._face((a[j], a[(j + 1) % k], b[(j + 1) % k], b[j]), col)
+        if len(vr[0]) > 2:
+            self._face(vr[0][::-1], col)
+        if len(vr[-1]) > 2:
+            self._face(vr[-1], col)
+
+    def box(self, c, s, col, taper=1.0, **kw):
+        """Box centred on c with size s; the top is `taper` times the base."""
+        hx, hy, hz = s[0] / 2, s[1] / 2, s[2] / 2
+        t = taper
+        c = V(c)
+        rect = lambda x, y, z: [V((c.x - x, c.y - y, z)), V((c.x + x, c.y - y, z)),
+                                V((c.x + x, c.y + y, z)), V((c.x - x, c.y + y, z))]
+        self.solid([rect(hx, hy, c.z - hz), rect(hx * t, hy * t, c.z + hz)], col, **kw)
+
+    def pyramid(self, c, s, h, col):
+        """Square roof: base size s=(sx, sy) at height c.z, apex h above it."""
+        c = V(c)
+        base = [V((c.x + sx * s[0] / 2, c.y + sy * s[1] / 2, c.z)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        self.solid([base, [V((c.x, c.y, c.z + h))]], col)
+
+    def prism_y(self, pts, y0, y1, col):
+        """A polygon in the XZ plane pushed along Y from y0 to y1 (wall sections)."""
+        self.solid([[V((u, y0, v)) for u, v in pts], [V((u, y1, v)) for u, v in pts]], col)
+
+    def prism_x(self, pts, x0, x1, col, **kw):
+        """A polygon in the YZ plane pushed along X from x0 to x1 (gable roofs)."""
+        self.solid([[V((x0, u, v)) for u, v in pts], [V((x1, u, v)) for u, v in pts]], col, **kw)
+
+    def panel(self, x, pts, t, col):
+        """A flat cloth or board standing in the YZ plane at x, polygon (y, z) thickness t (banners)."""
+        self.prism_x(pts, x - t / 2, x + t / 2, col)
+
+    def crown(self, half, z, mh, col, step=2.0, ml=1.2, mt=0.7, sides="xy"):
+        """Merlons round a square of half-width `half`, on top at z, mh high."""
+        n = max(int(2 * half / step), 2)
+        for i in range(n):
+            p = -half + (i + 0.5) * 2 * half / n
+            for s in (-1, 1):
+                if "x" in sides:
+                    self.box((p, s * (half - mt / 2), z + mh / 2), (ml, mt, mh), col)
+                if "y" in sides:
+                    self.box((s * (half - mt / 2), p, z + mh / 2), (mt, ml, mh), col)
+
+    def finish(self):
+        bm = self.bm
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        lay = bm.loops.layers.float_color.new("Col")
+        for f in bm.faces:  # a little per-face variation so flat stone does not look like plastic
+            c = lin(PALETTE[self.names[f[self.cols]]])
+            k = 1.0 + (((f.index * 2654435761) % 1000) / 1000.0 - 0.5) * 0.14
+            for lp in f.loops:
+                lp[lay] = (min(c[0] * k, 1), min(c[1] * k, 1), min(c[2] * k, 1), 1.0)
+        me = bpy.data.meshes.new(self.key)
+        bm.to_mesh(me)
+        bm.free()
+        me.shade_flat()
+        me.color_attributes.active_color = me.color_attributes["Col"]  # the glTF exporter writes the active one
+        me.color_attributes.render_color_index = me.color_attributes.find("Col")
+        me.materials.append(bpy.data.materials.new("surface"))
+        ob = bpy.data.objects.new(self.key, me)
+        bpy.context.scene.collection.objects.link(ob)
+        ob["key"] = self.key
+        return ob
+
+
+# ================================================================ pieces
+@piece("wall")
+def wall(m):
+    """2 x 4 x 6: a battered stone wall with a walkway between two rows of merlons, tiled along a wall rect."""
+    m.prism_y([(-1.0, -0.5), (1.0, -0.5), (0.97, 1.2), (-0.97, 1.2)], -2, 2, "stone_dark")
+    m.prism_y([(-0.97, 1.2), (0.97, 1.2), (0.85, 5.2), (-0.85, 5.2)], -2, 2, "stone")
+    m.box((0, 0, 5.22), (1.0, 4.0, 0.08), "stone_dark")
+    for y in (-1.0, 1.0):
+        for x in (-0.6, 0.6):
+            m.box((x, y, 5.6), (0.5, 1.2, 0.8), "stone_light")
+
+
+def door_leaf(m, c, size, pivot=None, rot=(0, 0, 0), straps=True):
+    """A timber door leaf (plane YZ, thickness X) with two iron straps."""
+    kw = {"pivot": pivot, "rot": rot} if pivot else {}
+    m.box(c, size, "timber", **kw)
+    if straps:
+        for dz in (-size[2] * 0.3, size[2] * 0.3):
+            m.box((c[0] - size[0] / 2 - 0.04, c[1], c[2] + dz), (0.1, size[1] * 0.96, 0.22), "iron", **kw)
+
+
+def gatehouse(m):
+    """The stone around the opening: 4 m wide and 4.6 m high, two piers and a lintel, merlons on top."""
+    for s in (-1, 1):
+        m.box((0, s * 2.5, 2.95), (2.0, 1.0, 6.9), "stone")
+        m.box((0, s * 2.5, 0.55), (2.1, 1.1, 1.3), "stone_dark")
+    m.box((0, 0, 5.6), (2.0, 6.0, 1.6), "stone")
+    m.box((0, 0, 6.42), (1.0, 6.0, 0.08), "stone_dark")
+    for y in (-2.2, -0.75, 0.75, 2.2):
+        for x in (-0.7, 0.7):
+            m.box((x, y, 6.7), (0.6, 1.0, 0.6), "stone_light")
+
+
+@piece("gate")
+def gate(m):
+    """2 x 6 x 7: gatehouse with two closed timber doors."""
+    gatehouse(m)
+    for s in (-1, 1):
+        door_leaf(m, (-0.55, s * 1.0, 2.3), (0.4, 1.95, 4.6))
+    m.box((-0.8, 0, 2.3), (0.12, 0.14, 4.6), "iron")
+
+
+@piece("gate_broken")
+def gate_broken(m):
+    """The same gatehouse, the opening clear: one leaf hanging from its top hinge, the other split and fallen."""
+    gatehouse(m)
+    m.box((-0.3, 0, 0.03), (2.6, 3.8, 0.06), "mud")  # scorched ground
+    door_leaf(m, (-0.55, -1.0, 2.3), (0.4, 1.95, 4.6), pivot=(-0.55, -2.0, 4.5), rot=(10, 0, -38))
+    door_leaf(m, (-0.55, 1.5, 3.8), (0.4, 1.0, 1.4), pivot=(-0.55, 2.0, 4.5), rot=(-18, 0, 20), straps=False)
+    for (x, y, rz, ln) in ((-1.1, 0.6, 70, 1.6), (-1.5, 1.4, 20, 1.2), (-0.8, 1.9, -35, 1.0), (-1.7, 0.1, 110, 0.9)):
+        m.box((x, y, 0.15), (0.2, ln, 0.22), "timber_light", rot=(0, 0, rz))  # planks
+    for (x, y, rz) in ((-1.4, -1.0, 20), (-0.7, 1.2, 55), (0.9, -0.4, 10), (-1.9, 1.7, 80)):
+        m.box((x, y, 0.2), (0.55, 0.45, 0.4), "stone_wet", rot=(0, 0, rz))  # rubble
+
+
+@piece("keep")
+def keep(m):
+    """16 x 16 x 14: a square keep on a stone plinth, a smaller tower on top, four corner turrets with pointed roofs,
+    a timber door on the front and a banner above it (the banner is the `team` colour)."""
+    m.box((0, 0, 0.45), (16, 16, 1.9), "stone_dark", taper=0.97)
+    m.box((0, 0, 5.6), (14, 14, 8.4), "stone", taper=0.97)
+    m.crown(7.0, 9.8, 0.9, "stone_light", step=2.0)
+    m.box((0, 0, 11.4), (9.4, 9.4, 3.2), "stone", taper=0.97)
+    m.crown(4.7, 12.9, 1.1, "stone_light", step=1.8)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            c = (sx * 6.0, sy * 6.0)
+            m.box((c[0], c[1], 5.5), (4.2, 4.2, 12.0), "stone_light", taper=0.95)
+            m.pyramid((c[0], c[1], 11.3), (5.0, 5.0), 2.7, "slate")
+    m.box((-7.05, 0, 3.15), (0.3, 3.4, 3.5), "stone_light")  # door frame
+    m.box((-7.2, 0, 3.0), (0.2, 2.4, 3.2), "timber")
+    m.box((-7.3, 0, 3.0), (0.1, 0.12, 3.2), "iron")
+    for dz in (2.2, 3.8):
+        m.box((-7.32, 0, dz), (0.08, 2.3, 0.2), "iron")
+    for y in (-4.5, 4.5):  # arrow slits
+        for z in (5.5, 8.0):
+            m.box((-7.0, y, z), (0.15, 0.3, 1.3), "dark")
+    for x in (-3.5, 0.0, 3.5):
+        for s in (-1, 1):
+            m.box((x, s * 6.95, 6.0), (0.3, 0.15, 1.3), "dark")
+    for y in (-2.0, 2.0):
+        m.box((-4.65, y, 11.8), (0.15, 0.3, 1.2), "dark")
+    m.box((-7.3, 0, 8.6), (0.12, 3.0, 0.12), "iron")  # banner pole and banner
+    m.panel(-7.3, [(-1.0, 8.55), (1.0, 8.55), (1.0, 5.4), (0.0, 6.2), (-1.0, 5.4)], 0.08, "team")
+
+
+def gable(m, hx, hy, z0, ridge, over, col, x_over=0.5):
+    """Roof with the ridge along X over a footprint hx by hy (half sizes), eaves at z0, ridge `ridge` above."""
+    ex, ey = hx + x_over, hy + over
+    m.prism_x([(-ey, z0), (ey, z0), (0, z0 + ridge)], -ex, ex, col)
+
+
+@piece("house")
+def house(m):
+    """6 x 5 x 5.2: a plaster and timber house on a stone footing, thatch gable roof, chimney, door on the -x end."""
+    m.box((0, 0, 0.35), (6.0, 5.0, 1.7), "stone_dark")
+    m.box((0, 0, 2.05), (5.8, 4.8, 2.4), "plaster")
+    for x in (-2.9, 0.0, 2.9):  # timber frame
+        for y in (-2.4, 2.4):
+            m.box((x, y, 2.05), (0.2, 0.2, 2.4), "timber")
+    for z in (0.9, 3.25):
+        for y in (-2.4, 2.4):
+            m.box((0, y, z), (5.8, 0.16, 0.18), "timber")
+        m.box((-2.9, 0, z), (0.16, 4.8, 0.18), "timber")
+    gable(m, 2.9, 2.4, 3.2, 2.0, 0.5, "thatch")
+    m.box((1.4, -1.2, 4.8), (0.8, 0.8, 1.8), "stone")  # chimney
+    m.box((-2.95, 0, 1.45), (0.12, 1.2, 1.9), "timber_light")  # door
+    for y in (-1.6, 1.6):
+        m.box((-2.95, y, 2.3), (0.1, 0.6, 0.6), "dark")  # shutters
+
+
+@piece("barracks")
+def barracks(m):
+    """14 x 8 x 6.3: a long stone and timber hall, slate roof, big double door on the -x end, a banner pole."""
+    m.box((0, 0, 0.5), (14.0, 8.0, 2.0), "stone_dark")
+    m.box((0, 0, 2.75), (13.6, 7.6, 3.5), "stone")
+    for x in (-6.0, -3.0, 0.0, 3.0, 6.0):
+        for y in (-3.8, 3.8):
+            m.box((x, y, 2.75), (0.3, 0.3, 3.5), "timber")
+        for y in (-3.85, 3.85):
+            if x in (-3.0, 3.0):
+                m.box((x, y, 3.2), (0.8, 0.12, 0.9), "dark")
+    gable(m, 6.8, 3.8, 4.5, 2.2, 0.6, "slate", x_over=0.4)
+    m.box((3.0, 0, 6.7), (1.0, 1.0, 1.4), "stone_light")  # chimney
+    m.box((-6.85, 0, 1.9), (0.2, 3.0, 3.2), "timber")  # double door
+    m.box((-6.95, 0, 1.9), (0.1, 0.1, 3.2), "iron")
+    for dz in (1.0, 2.8):
+        m.box((-6.97, 0, dz), (0.08, 2.9, 0.2), "iron")
+    m.box((-7.6, -2.8, 1.8), (0.14, 0.14, 4.4), "timber_light")  # banner pole and banner
+    m.panel(-7.6, [(-2.8 - 0.07, 3.9), (-2.8 - 1.3, 3.9), (-2.8 - 1.3, 2.4), (-2.8 - 0.65, 2.9), (-2.8 - 0.07, 2.4)], 0.06, "team")
+
+
+def stall(m, cx, cy, flip, cols):
+    """A market stall 3.4 x 2.4: four posts, a striped sloping canopy, a counter with crates."""
+    for x in (-1.5, 1.5):
+        for y in (-1.0, 1.0):
+            m.box((cx + x, cy + y, 1.25), (0.14, 0.14, 2.5), "timber")
+    m.box((cx, cy + flip * 0.6, 0.55), (3.0, 0.7, 1.1), "timber_light")
+    for i in range(4):
+        m.box((cx - 1.275 + i * 0.85, cy, 2.55), (0.85, 3.0, 0.1), cols[i % 2], rot=(flip * 14, 0, 0), pivot=(cx, cy, 2.5))
+    m.box((cx - 0.8, cy + flip * 0.6, 1.3), (0.6, 0.5, 0.4), "timber")
+    m.box((cx + 0.5, cy + flip * 0.55, 1.25), (0.5, 0.5, 0.3), "cloth_dark")
+
+
+@piece("market")
+def market(m):
+    """12 x 8 x 3: cobbled square, four striped stalls, a stone well in the middle."""
+    m.box((0, 0, 0.0), (12.0, 8.0, 0.3), "stone_wet")
+    for x in (-3.3, 3.3):
+        stall(m, x, -2.5, 1, ("rust", "cloth"))
+        stall(m, x, 2.5, -1, ("cloth", "cloth_dark"))
+    ring = lambda r, z: [V((r * cos(2 * pi * j / 8), r * sin(2 * pi * j / 8), z)) for j in range(8)]
+    m.solid([ring(0.95, 0.0), ring(0.95, 0.9)], "stone")
+    m.solid([ring(0.6, 0.9), ring(0.6, 0.92)], "dark")
+    for s in (-1, 1):
+        m.box((0, s * 0.8, 1.4), (0.12, 0.12, 1.4), "timber")
+    m.box((0, 0, 2.15), (0.2, 1.8, 0.14), "timber")
+
+
+# ================================================================ export
+def export(ob):
+    bpy.ops.object.select_all(action="DESELECT")
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    path = os.path.join(OUT_DIR, ob["key"] + ".glb")
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=True,
+                              export_vertex_color="ACTIVE", export_active_vertex_color_when_no_material=True)
+    return path
+
+
+def render(objs):
+    """One three-quarter preview per piece (Cycles, CPU), build/preview/city_<piece>.png."""
+    os.makedirs(PREVIEW_DIR, exist_ok=True)
+    sc = bpy.context.scene
+    sc.render.engine = "CYCLES"
+    sc.cycles.device, sc.cycles.samples = "CPU", 24
+    sc.render.resolution_x, sc.render.resolution_y = 1000, 700
+    bpy.ops.mesh.primitive_plane_add(size=200)
+    bpy.ops.object.light_add(type="SUN", location=(4, -6, 10), rotation=(rad(50), 0, rad(35)))
+    bpy.context.active_object.data.energy = 4.0
+    sc.world = bpy.data.worlds.new("w")
+    sc.world.use_nodes = True
+    sc.world.node_tree.nodes["Background"].inputs[0].default_value = (0.32, 0.35, 0.40, 1)
+    for key, ob in objs.items():
+        for o in objs.values():
+            o.hide_render = o is not ob
+        d = max(ob.dimensions) * 1.9 + 4
+        c = V((0, 0, ob.dimensions.z * 0.4))
+        bpy.ops.object.camera_add(location=c + V((-0.7, -0.6, 0.45)).normalized() * d)
+        cam = bpy.context.active_object
+        cam.rotation_euler = (c - cam.location).to_track_quat("-Z", "Y").to_euler()
+        sc.camera = cam
+        sc.render.filepath = os.path.join(PREVIEW_DIR, "city_%s.png" % key)
+        bpy.ops.render.render(write_still=True)
+        bpy.data.objects.remove(cam)
+
+
+def main():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--only", default="")
+    ap.add_argument("--render", action="store_true")
+    args = ap.parse_args(argv)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    os.makedirs(OUT_DIR, exist_ok=True)
+    objs = {}
+    for key, fn in PIECES.items():
+        if args.only and key not in args.only.split(","):
+            continue
+        m = Kit(key)
+        fn(m)
+        objs[key] = ob = m.finish()
+        export(ob)
+        tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
+        d = ob.dimensions
+        print("PIECE %-12s tris=%4d size=%.1f x %.1f x %.1f m" % (key, tris, d.x, d.y, d.z))
+    if args.render:
+        render(objs)
+
+
+main()
