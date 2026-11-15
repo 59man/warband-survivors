@@ -1,0 +1,113 @@
+extends RefCounted
+## BattleAudio: which events are heard, nearest first; every sound file has a recorded source.
+
+const DIR := "res://assets/sounds/"
+
+var tree: SceneTree
+
+
+func needs_tree() -> bool:
+	return true
+
+
+func _sim_with_targets(distances: Array) -> BattleSim:
+	var sim := BattleSim.new(Presets.make("skirmish", 1))
+	for i in distances.size():
+		sim.units[i].pos = Vector2(100, 100) + Vector2(distances[i], 0)
+	return sim
+
+
+func test_pick_caps_and_sorts_nearest_first() -> void:
+	var sim := BattleSim.new(Presets.make("skirmish", 1))
+	var n := sim.units.size()
+	for i in n:
+		sim.units[i].pos = Vector2(100 + (i * 37) % 55, 100)
+	var ev: Array[Dictionary] = []
+	for i in 500:
+		ev.append({ kind = "hit", attacker = 0, target = i % n })
+	var got := BattleAudio.pick(ev, sim, Vector2(100, 100))
+	T.eq(got.size(), BattleAudio.MAX_VOICES, "capped at MAX_VOICES")
+	for i in range(1, got.size()):
+		T.ok(
+			sim.units[got[i - 1].target].pos.distance_to(Vector2(100, 100))
+			<= sim.units[got[i].target].pos.distance_to(Vector2(100, 100)),
+			"nearest first",
+		)
+
+
+func test_far_hits_are_not_heard() -> void:
+	var sim := _sim_with_targets([100.0, 100.0, 61.0])
+	var ev: Array[Dictionary] = []
+	for i in 3:
+		ev.append({ kind = "hit", attacker = 0, target = i })
+	T.eq(BattleAudio.pick(ev, sim, Vector2(100, 100)).size(), 0, "nothing within HEAR_RADIUS")
+
+
+func test_gate_break_always_picked() -> void:
+	var sim := _sim_with_targets([1.0])
+	var ev: Array[Dictionary] = [{ kind = "gate_break" }]
+	for i in 20:
+		ev.append({ kind = "hit", attacker = 0, target = 0 })
+	var got := BattleAudio.pick(ev, sim, Vector2(500, 500))
+	T.eq(got.size(), 1, "only the gate break, hits are out of range")
+	T.eq(got[0].kind, "gate_break", "gate_break kept")
+	got = BattleAudio.pick(ev, sim, Vector2(100, 100))
+	T.eq(got.size(), BattleAudio.MAX_VOICES, "gate_break counts toward the cap")
+	T.eq(got[0].kind, "gate_break", "and comes first")
+
+
+func test_play_events_uses_pool_without_new_players() -> void:
+	var sim := _sim_with_targets([1.0])
+	var a := BattleAudio.new()
+	var rig := CameraRig.new()
+	tree.root.add_child(rig)
+	tree.root.add_child(a)
+	a.setup(rig)
+	rig.focus = Vector2(100, 100)
+	var before := a.get_child_count()
+	var ev: Array[Dictionary] = []
+	for i in 50:
+		ev.append({ kind = "hit", attacker = 0, target = 0 })
+	for k in 5:
+		a.play_events(ev, sim)
+	a.order_given()
+	a.tick(0.5)
+	T.eq(a.get_child_count(), before, "no players created while playing")
+	T.ok(a.loop_volume_db() > -60.0, "battle loop audible with many hits")
+	a.free()
+	rig.free()
+
+
+func test_sources_file_matches_oggs() -> void:
+	var named := { }
+	var f := FileAccess.open(DIR + "SOURCES.txt", FileAccess.READ)
+	T.ok(f != null, "SOURCES.txt exists")
+	if f == null:
+		return
+	while not f.eof_reached():
+		var line := f.get_line().strip_edges()
+		if line == "":
+			continue
+		var parts := line.split("|")
+		T.eq(parts.size(), 4, "four fields: " + line)
+		named[parts[0].strip_edges()] = true
+	for n in named:
+		T.ok(FileAccess.file_exists(DIR + n), "listed file exists: " + n)
+	for n in DirAccess.get_files_at(DIR):
+		if n.ends_with(".ogg"):
+			T.ok(named.has(n), "ogg named in SOURCES.txt: " + n)
+	for n in [
+		"clash_1",
+		"clash_2",
+		"clash_3",
+		"arrow",
+		"gate_hit",
+		"gate_break",
+		"order_horn",
+		"battle_loop",
+		"ui_click",
+		"turn_bell",
+		"victory",
+		"defeat",
+	]:
+		T.ok(named.has(n + ".ogg"), "clip present: " + n)

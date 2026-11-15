@@ -6,6 +6,14 @@ while IFS= read -r f; do
 	out=$(godot --headless --path . --check-only -s "$f" 2>&1) || { echo "$out"; echo "PARSE FAIL: $f"; exit 1; }
 	if grep -qE "SCRIPT ERROR|Parse Error" <<<"$out"; then echo "$out"; echo "PARSE FAIL: $f"; exit 1; fi
 done < <(find . -name '*.gd' -not -path './.godot/*' -not -path './.claude/*' | sort)
+# every sound clip has a SOURCES.txt line (source and licence) and every line names an existing file
+for f in assets/sounds/*.ogg; do
+	grep -q "^$(basename "$f") |" assets/sounds/SOURCES.txt || { echo "SOURCES FAIL: $f not listed in assets/sounds/SOURCES.txt"; exit 1; }
+done
+while IFS='|' read -r name _; do
+	name=$(xargs <<<"$name")
+	[ -z "$name" ] || [ -f "assets/sounds/$name" ] || { echo "SOURCES FAIL: $name listed but missing"; exit 1; }
+done < assets/sounds/SOURCES.txt
 godot --headless --path . -s tests/run.gd
 for p in skirmish last_stand mirror field; do
 	out=$(godot --headless --path . -s tests/scripted_battle.gd -- --preset=$p --seed=1 2>&1) || { echo "$out"; echo "BATTLE FAIL: $p"; exit 1; }
