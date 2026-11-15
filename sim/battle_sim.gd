@@ -548,9 +548,9 @@ func _sides_in_play() -> Dictionary:
 
 
 ## True when the battle cannot go on: at most one side has living units or waves still to spawn (none = a draw), or
-## attackers have taken the keep.
+## attackers have taken the keep, or a siege has run out of time (SIEGE_TIME_LIMIT; the defender wins then).
 func over() -> bool:
-	return keep_taken_by >= 0 or _sides_in_play().size() <= 1
+	return keep_taken_by >= 0 or _sides_in_play().size() <= 1 or _siege_time_up()
 
 
 ## The side left standing (or that took the keep), -1 while the battle goes on and also when nobody is left (use
@@ -559,7 +559,22 @@ func winner() -> int:
 	if keep_taken_by >= 0:
 		return keep_taken_by
 	var in_play := _sides_in_play()
-	return in_play.keys()[0] if in_play.size() == 1 else -1
+	if in_play.size() == 1:
+		return in_play.keys()[0]
+	return defender if _siege_time_up() and not in_play.is_empty() else -1
+
+
+func _siege_time_up() -> bool:
+	return kind == "siege" and time >= GameData.SIEGE_TIME_LIMIT
+
+
+## `d` metres outside the gate, away from the keep (see gate_inside).
+func gate_outside(d: float) -> Vector2:
+	if gate == null:
+		return keep.get("pos", arena.get_center())
+	var c := gate_rect.get_center()
+	var half := minf(gate_rect.size.x, gate_rect.size.y) * 0.5
+	return c + (c - gate_inside(0.0)).normalized() * (d + half)
 
 
 func result() -> BattleResult:
@@ -890,13 +905,10 @@ func _think(u: SimUnit) -> void:
 	if nav != null:
 		var w := _way(u)
 		# A target no path leads to, or none at all for a charging melee attacker (only wall units left, which melee
-		# cannot reach): batter the gate instead (not when a ranged unit can shoot its target over the wall)
+		# cannot reach): batter the gate instead (never a ranged unit: it shoots over the wall or waits)
 		if gate != null and not gate.dead and u.side != defender:
 			var t := u.target
-			if (
-				(_cut_off and not (u.ranged and u.pos.distance_to(t.pos) <= _reach[u.id] + t.radius))
-				or (t == null and u.mode == Mode.FREE and not u.ranged)
-			):
+			if ((_cut_off and not u.ranged) or (t == null and u.mode == Mode.FREE and not u.ranged)):
 				u.target = gate
 				w = _way(u)
 		_via[u.id] = w

@@ -366,7 +366,8 @@ func status_text_now() -> String:
 	return t
 
 
-## The siege line (with its line break), "" in a field battle: the gate's strength, and the keep clock while it runs.
+## The siege line (with its line break), "" in a field battle: the gate's strength, the time left and the keep clock
+## while it runs.
 func siege_text() -> String:
 	var sim := _battle.sim
 	if sim.kind != "siege":
@@ -377,6 +378,7 @@ func siege_text() -> String:
 			ceili(sim.gate.hp),
 			int(sim.gate.max_hp),
 		]
+	t += "    Time left %s" % clock_text(GameData.SIEGE_TIME_LIMIT - sim.time)
 	if sim.keep_hold > 0.0:
 		t += "    Keep: %s taking it %d/%d s" % [
 			_side_name(_keep_holder(sim)),
@@ -384,6 +386,12 @@ func siege_text() -> String:
 			int(GameData.KEEP_TAKE_TIME),
 		]
 	return t + "\n"
+
+
+## Seconds as m:ss, rounded up, never below 0:00.
+static func clock_text(seconds: float) -> String:
+	var n := ceili(maxf(seconds, 0.0))
+	return "%d:%02d" % [n / 60, n % 60]
 
 
 ## The side with units in the keep's yard (the one whose clock runs).
@@ -489,6 +497,9 @@ static func _siege_help() -> String:
 		str(tower.attack_time),
 	]
 	t += "The city falls when attackers of one side alone stand in the yard before the keep for %d s, or when the defenders are all dead.\n" % GameData.KEEP_TAKE_TIME
+	t += "A siege not decided after %d minutes ends with the defenders as winners.\n" % roundi(
+		GameData.SIEGE_TIME_LIMIT / 60.0
+	)
 	return t
 
 

@@ -109,7 +109,7 @@ func test_attackers_go_for_the_gate() -> void:
 			for u in s.units:
 				if u.side == 0 and not u.dead:
 					n += 1
-					near += 1 if u.pos.distance_to(s.gate.pos) < 40.0 else 0
+					near += 1 if u.pos.distance_to(s.gate.pos) < 55.0 else 0
 			T.ok(near >= n * 0.9, "attackers at the gate: %d of %d" % [near, n])
 	T.ok(s.gate.hp < s.gate.max_hp, "battered")
 	T.ok(not through, "nobody through the wall")

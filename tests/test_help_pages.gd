@@ -96,3 +96,19 @@ func test_pause_opens_on_the_first_page() -> void:
 	b.set_paused(false)
 	b.set_paused(true)
 	T.eq(b.hud.help_page(), 0, "reopens on page 1")
+
+
+func test_siege_line_shows_the_time_left() -> void:
+	T.eq(BattleHud.clock_text(900.0), "15:00", "full time")
+	T.eq(BattleHud.clock_text(61.2), "1:02", "rounded up")
+	T.eq(BattleHud.clock_text(-3.0), "0:00", "never negative")
+	var b: Battle = load("res://game/battle.tscn").instantiate()
+	vp.add_child(b)
+	b.start(Presets.make("siege", 1))
+	T.ok(b.hud.siege_text().contains("Time left 15:00"), "the line: " + b.hud.siege_text())
+	b.sim.time = 100.0
+	T.ok(b.hud.siege_text().contains("Time left 13:20"), "later: " + b.hud.siege_text())
+
+
+func test_help_names_the_time_limit() -> void:
+	T.ok(BattleHud.help_text().contains("not decided after 15 minutes"), "one help line")

@@ -280,3 +280,6 @@ const ARENA_BASE_UNITS := 400
 ## Siege: the city falls when attackers alone stand in the keep's yard for this many seconds, or when the defenders
 ## are all dead. The gate's strength is UNITS.gate.hp; a campaign passes its own per wall level.
 const KEEP_TAKE_TIME := 10.0
+## A siege that has not ended by this time (seconds) ends with the defender as winner: attackers that cannot reach
+## anybody (only archers out of range of the walls) never make a battle that runs forever.
+const SIEGE_TIME_LIMIT := 900.0
