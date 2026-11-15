@@ -147,6 +147,21 @@ const UNITS := {
 		ranged_in = 0.1,
 		cav_in = 0.3,
 	},
+	# A siege tower: a structure like the gate that also shoots the nearest enemy within reach of its centre. It is in no
+	# grid (nobody targets it), no count, group or result. top: the height in metres its shots leave from.
+	"tower": {
+		name = "Tower",
+		faction = "",
+		cls = "structure",
+		hp = 1.0,
+		dmg = 12.0,
+		reach = 45.0,
+		attack_time = 1.5,
+		speed = 0.0,
+		radius = 3.0,
+		structure = true,
+		top = 10.0,
+	},
 }
 
 ## Names of the game and the factions (owner's picks 2026-11-14, docs/decisions.md "Names and screens"). One place each.

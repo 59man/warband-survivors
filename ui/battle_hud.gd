@@ -392,6 +392,12 @@ static func _siege_help() -> String:
 		roundi(gate.cav_in * 100.0),
 	]
 	t += "%s: %s.\n" % [GameData.WALL_TOP.name, GameData.WALL_TOP.desc]
+	var tower: Dictionary = GameData.UNITS.tower
+	t += "Towers on the wall shoot the nearest enemy within %d m, %d damage every %s s; nobody can hit them.\n" % [
+		tower.reach,
+		tower.dmg,
+		str(tower.attack_time),
+	]
 	t += "The city falls when attackers of one side alone stand in the yard before the keep for %d s, or when the defenders are all dead.\n" % GameData.KEEP_TAKE_TIME
 	return t
 

@@ -15,12 +15,14 @@ static func strength(units: Dictionary, hero: String) -> float:
 	return s
 
 
-## A side's strength in a setup; a siege defender's gate counts too.
+## A side's strength in a setup; a siege defender's gate and towers count too.
 static func side_strength(setup: BattleSetup, side: int) -> float:
 	var d: Dictionary = setup.sides[side]
 	var s := strength(d.units, d.get("hero", ""))
 	if side == setup.defender and not setup.gate.is_empty():
 		s += setup.gate.hp * CampaignData.AUTO_GATE_WEIGHT
+	if side == setup.defender:
+		s += setup.towers.size() * CampaignData.AUTO_TOWER_WEIGHT
 	return s
 
 

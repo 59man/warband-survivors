@@ -8,7 +8,7 @@ town. Wall and gate are "linear": their long side runs along Y and their thickne
 x is turned a quarter. One mesh per piece, flat shaded, colours as vertex colours (one surface), no textures.
 Blender (x, y, z) arrives in Godot as (x, z, -y), so the sim plane (x, y) is Blender (x, -y).
 
-Piece sizes (x by y by z): wall 2x4x6, gate 2x6x7, keep 16x16x14, house 6x5, barracks 14x8, market 12x8.
+Piece sizes (x by y by z): wall 2x4x6, gate 2x6x7, tower 6x6x10, keep 16x16x14, house 6x5, barracks 14x8, market 12x8.
 Adding a piece: write a function with the @piece decorator, add its block key to the layout data.
 """
 import argparse
@@ -231,6 +231,22 @@ def keep(m):
         m.box((-4.65, y, 11.8), (0.15, 0.3, 1.2), "dark")
     m.box((-7.3, 0, 8.6), (0.12, 3.0, 0.12), "iron")  # banner pole and banner
     m.panel(-7.3, [(-1.0, 8.55), (1.0, 8.55), (1.0, 5.4), (0.0, 6.2), (-1.0, 5.4)], 0.08, "team")
+
+
+@piece("tower")
+def tower(m):
+    """6 x 6 x 10: a square stone tower on the wall line, a little taller than the 6 m wall, overhanging crenellated top,
+    arrow slits on every side, a banner (the `team` colour) on the gate side. Its shots leave from the top, 10 m."""
+    m.box((0, 0, 0.45), (6.0, 6.0, 1.9), "stone_dark", taper=0.97)
+    m.box((0, 0, 5.0), (5.4, 5.4, 7.2), "stone", taper=0.95)
+    m.box((0, 0, 9.0), (6.2, 6.2, 0.8), "stone_dark")
+    m.crown(3.1, 9.4, 0.6, "stone_light", step=1.5, ml=1.0)
+    for z in (4.2, 7.0):
+        for s in (-1, 1):
+            m.box((s * 2.64, 0, z), (0.2, 0.3, 1.3), "dark")
+            m.box((0, s * 2.64, z), (0.3, 0.2, 1.3), "dark")
+    m.box((-2.8, 0, 3.4), (0.12, 3.0, 0.12), "iron")  # banner pole and banner
+    m.panel(-2.85, [(-0.7, 3.35), (0.7, 3.35), (0.7, 1.4), (0.0, 1.9), (-0.7, 1.4)], 0.06, "team")
 
 
 def gable(m, hx, hy, z0, ridge, over, col, x_over=0.5):

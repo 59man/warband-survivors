@@ -75,6 +75,10 @@ func can_build(city: int, key: String) -> String:
 		return "Highest level"
 	if key != "keep" and next > c.buildings.get("keep", 0):
 		return "Needs keep level %d" % next
+	var requires: Dictionary = CampaignData.BUILDINGS[key].get("requires", { })
+	for need: String in requires:
+		if c.buildings.get(need, 0) < requires[need]:
+			return "Needs %s level %d" % [CampaignData.BUILDINGS[need].name, requires[need]]
 	if c.owner < 0 or state.factions[c.owner].gold < levels[next - 1].cost:
 		return "Not enough gold"
 	return ""
@@ -302,7 +306,13 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 	if pb.kind == "siege":
 		var c: Dictionary = state.cities[pb.city]
 		var wall: int = c.buildings.get("wall", 0)
-		st.add_city(CityLayouts.BY_SIZE[c.size], 1, wall, CampaignData.BUILDINGS.wall.gate_hp[wall])
+		st.add_city(
+			CityLayouts.BY_SIZE[c.size],
+			1,
+			wall,
+			CampaignData.BUILDINGS.wall.gate_hp[wall],
+			CampaignData.BUILDINGS.towers.count[c.buildings.get("towers", 0)],
+		)
 	else:
 		st.sides[0].at = Vector2(0.3 * st.arena.size.x, st.arena.size.y / 2.0)
 		st.sides[1].at = Vector2(0.7 * st.arena.size.x, st.arena.size.y / 2.0)

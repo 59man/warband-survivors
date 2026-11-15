@@ -243,14 +243,19 @@ func _build() -> void:
 	_build_panel()
 
 
-## The place of a building on the plan: the keep, the gate (the wall and gate building) or a piece of the layout
-## named after the building key.
+## The place of a building on the plan: the keep, the gate (the wall and gate building), the first tower place or a
+## piece of the layout named after the building key.
 func _add_place(key: String, layout: Dictionary) -> void:
 	var metres := Rect2()
 	if key == "keep":
 		metres = layout.keep.rect
 	elif key == "wall":
 		metres = layout.gate
+	elif key == "towers": # the tower place nearest the gate
+		metres = Rect2(
+			layout.towers[0] - Vector2.ONE * BattleSetup.TOWER_SIZE / 2.0,
+			Vector2.ONE * BattleSetup.TOWER_SIZE,
+		)
 	else:
 		for b: Dictionary in layout.buildings:
 			if b.piece == key:

@@ -104,7 +104,7 @@ static func make(name: String, seed: int, size := 1.0) -> BattleSetup:
 		keep_clear = st.sides[0].at
 	elif name == "siege" or name == "defence":
 		st.arena = BattleSetup.arena_for(st.total_units())
-		st.add_city(CityLayouts.TOWN, 0 if name == "defence" else 1, 1, GameData.UNITS.gate.hp)
+		st.add_city(CityLayouts.TOWN, 0 if name == "defence" else 1, 1, GameData.UNITS.gate.hp, 2)
 		keep_clear = st.sides[0].at
 	st.terrain = BattleSetup.random_terrain(rng, st.arena, 12, keep_clear)
 	if st.kind == "siege":

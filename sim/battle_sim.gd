@@ -56,6 +56,8 @@ var keep_taken_by := -1
 ## Wall places of a siege along the middle line of every wall block, WALL_SPACING apart, nearest the gate first; the
 ## defender's units posted on the walls stand on the first of them (see _take_posts). Empty without walls.
 var wall_spots := PackedVector2Array()
+## The defender's towers (structure units, also in `units`): they shoot but are in no grid, so nobody targets them.
+var towers: Array[SimUnit] = []
 
 ## Dev aid: with `profile` on, step() adds the microseconds each phase took into `prof_us` (think is part of the
 ## unit update loop, move is the rest of it).
@@ -160,6 +162,8 @@ func _init(setup: BattleSetup) -> void:
 		gate = spawn("gate", defender, gate_rect.get_center())
 		gate.hp = setup.gate.hp
 		gate.max_hp = gate.hp
+	for p in setup.towers:
+		towers.append(spawn("tower", defender, p))
 	if kind == "siege" and defender >= 0:
 		_take_posts(setup.sides[defender].get("posts", { }))
 	for w: Dictionary in setup.waves:
@@ -205,6 +209,8 @@ func step() -> void:
 	for u in units:
 		if not u.dead and not u.structure:
 			_update(u)
+	for t in towers:
+		_update_tower(t)
 	if not keep.is_empty() and keep_taken_by < 0:
 		_keep_phase()
 	if profile:
@@ -639,6 +645,18 @@ func _update(u: SimUnit) -> void:
 	_pos[u.id] = u.pos
 
 
+## A tower shoots the nearest enemy within reach of its centre; it never moves and nobody can hit it.
+func _update_tower(t: SimUnit) -> void:
+	t.cooldown -= STEP
+	if t.target != null and t.target.dead:
+		t.target = null
+	if t.target == null or (_step_index + t.id) % THINK_EVERY == 0:
+		t.target = _nearest(t, t.pos, _reach[t.id] + CELL)
+	var e := t.target
+	if e != null and t.cooldown <= 0.0 and t.pos.distance_to(e.pos) <= _reach[t.id] + e.radius:
+		_hit(t, e)
+
+
 func _set_mods(u: SimUnit) -> void:
 	_speed[u.id] = u.speed * u.mods.get("speed", 1.0) * (u.mods.get("cav_speed", 1.0)
 		if u.cls == "cav"
@@ -716,9 +734,13 @@ func _put_on_wall(u: SimUnit, p: Vector2) -> void:
 
 
 ## Places along the middle line of every wall block, WALL_SPACING apart (a place nearer than that to one already
-## taken, where two walls meet, is left out), sorted by distance to the gate's centre (the keep without a gate).
+## taken, where two walls meet, or inside a tower's block, is left out), sorted by distance to the gate's centre (the keep without a gate).
 func _wall_spots() -> PackedVector2Array:
 	var spots: Array[Vector2] = []
+	var tower_rects: Array[Rect2] = []
+	for b: Dictionary in blocks:
+		if b.piece == "tower":
+			tower_rects.append(b.rect)
 	for b: Dictionary in blocks:
 		if b.piece != "wall":
 			continue
@@ -729,7 +751,10 @@ func _wall_spots() -> PackedVector2Array:
 		var start := r.get_center() - along * length * 0.5
 		for k in n:
 			var p := start + along * (k + 0.5) * length / n
-			var free := true
+			var free := not tower_rects.any(
+				func(tr: Rect2) -> bool:
+					return tr.has_point(p),
+			)
 			for q in spots:
 				free = free and q.distance_to(p) >= GameData.WALL_SPACING * 0.9
 			if free:

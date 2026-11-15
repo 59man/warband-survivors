@@ -13,12 +13,14 @@ const LOOT_SHARE := 0.25 # the winner gets this share of the gold value of the l
 const AUTO_RESOLVE_ODDS := 3.0 # a calculated battle is offered at this strength ratio or better
 const AUTO_JITTER := 0.2 # a calculated battle's strength varies by up to this share
 const AUTO_GATE_WEIGHT := 2.0 # in a calculated siege, each gate hit point adds this much to the defender's strength
+const AUTO_TOWER_WEIGHT := 400.0 # ... and each tower this much
 const BATTLE_TERRAIN := 12 # terrain features on a campaign battle's field
 const PROMOTE_BARRACKS := 2 # barracks level needed to promote troops
 
 ## levels[n - 1] is the price of reaching level n, so levels.size() is the highest level.
 ## No building other than the keep may stand above the keep's level.
 ## income[n]: market gold per turn at level n. gate_hp[n]: gate hit points at wall level n (0 = no wall).
+## count[n]: towers standing at level n. requires: building key to the level it needs first.
 const BUILDINGS := {
 	"keep": {
 		name = "Keep",
@@ -37,6 +39,12 @@ const BUILDINGS := {
 		name = "Wall and gate",
 		gate_hp = [0, 3000, 6000],
 		levels = [{ cost = 200, turns = 3 }, { cost = 400, turns = 4 }],
+	},
+	"towers": {
+		name = "Towers",
+		count = [0, 2, 4],
+		requires = { wall = 1 },
+		levels = [{ cost = 250, turns = 3 }, { cost = 400, turns = 3 }],
 	},
 }
 

@@ -232,7 +232,7 @@ func test_city_setup_places_everything() -> void:
 	T.eq(st.kind, "siege", "kind")
 	T.eq(st.defender, 1, "the dead hold it")
 	T.ok(st.arena.size.x >= 260.0 and st.arena.size.y >= 160.0, "arena")
-	T.eq(st.blocks.size(), 13, "five walls, gate, keep, six buildings")
+	T.eq(st.blocks.size(), 15, "five walls, gate, two towers, keep, six buildings")
 	T.ok(st.inner.has_point(st.sides[1].at) and not st.inner.has_point(st.sides[0].at), "defender inside, attacker outside")
 	for f in st.terrain:
 		T.ok(not st.inner.grow(10.0 + f.r).has_point(f.pos), "no terrain at the walls")

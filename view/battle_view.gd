@@ -135,7 +135,8 @@ func sync(blend: float, dt: float) -> void:
 		for e in _sim.events:
 			renderer.play(e)
 			if e.kind == "hit" and e.ranged:
-				_show_tracer(_sim.units[e.attacker].pos, _sim.units[e.target].pos)
+				var from := _sim.units[e.attacker]
+				_show_tracer(from.pos, shot_height(from), _sim.units[e.target].pos)
 
 
 ## One flat arrow per mark ({anchor, facing}) on the ground at its anchor pointing along its facing, in the side's
@@ -186,10 +187,14 @@ func tracer_pool_size() -> int:
 	return _tracers.size()
 
 
-func _show_tracer(from: Vector2, to: Vector2) -> void:
+## Height in metres a unit's shot leaves from: the top of a tower (UNITS top), else a little above the ground it stands on.
+func shot_height(u: SimUnit) -> float:
+	return GameData.UNITS[u.key].get("top", ground_height_at(u.pos) + TRACER_HEIGHT)
+
+
+func _show_tracer(from: Vector2, y0: float, to: Vector2) -> void:
 	if from.distance_to(to) < 0.01:
 		return
-	var y0 := ground_height_at(from) + TRACER_HEIGHT
 	var d := Vector3(to.x - from.x, ground_height_at(to) + TRACER_HEIGHT - y0, to.y - from.y)
 	var t: Tracer
 	for c in _tracers:

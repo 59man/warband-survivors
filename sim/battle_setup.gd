@@ -13,6 +13,7 @@ const TERRAIN_R_MAX := 12.0
 const TERRAIN_CLEAR := 11.0
 const TERRAIN_GAP := 2.0
 const CITY_FROM_EDGE := 60.0 # a siege's city centre is this far in from the arena's east edge
+const TOWER_SIZE := 6.0 # metres: a tower's block is a square this wide
 const TERRAIN_FROM_CITY := 10.0 # no terrain feature this close to a city's walls
 
 var seed := 0
@@ -29,6 +30,7 @@ var gate := { }
 var keep := { }
 var defender := -1
 var inner := Rect2()
+var towers: Array[Vector2] = [] # centres of the defender's towers (a block "tower" each, see add_city)
 var _city_rect := Rect2() # everything the city is built of, for dropping terrain near it
 
 
@@ -73,10 +75,17 @@ static func arena_for(units: int) -> Rect2:
 
 ## Turns this setup into a siege of the city `layout` (a CityLayouts entry) held by side `defender`: the arena grows to
 ## at least layout.min_arena and the city centre goes 60 m in from its east edge (on the nav grid, so walls fill whole
-## cells); buildings and the keep always block, walls and the gate only from `wall_level` 1. The defender starts inside
+## cells); buildings and the keep always block, walls, the gate and the first `tower_count` of the layout's tower places
+## only from `wall_level` 1. The defender starts inside
 ## at layout.defend_at, every other side at layout.attack_at. Terrain near the city is dropped (again with
 ## drop_terrain_near_city after terrain is made).
-func add_city(layout: Dictionary, defender_side: int, wall_level: int, gate_hp: float) -> void:
+func add_city(
+	layout: Dictionary,
+	defender_side: int,
+	wall_level: int,
+	gate_hp: float,
+	tower_count := 0,
+) -> void:
 	kind = "siege"
 	defender = defender_side
 	arena.size = arena.size.max(layout.min_arena)
@@ -89,6 +98,9 @@ func add_city(layout: Dictionary, defender_side: int, wall_level: int, gate_hp: 
 			_block(r, c, "wall")
 		_block(layout.gate, c, "gate")
 		gate = { rect = Rect2(layout.gate.position + c, layout.gate.size), hp = gate_hp }
+		for p: Vector2 in layout.towers.slice(0, tower_count): # a tower stands on a wall: none without one
+			_block(Rect2(p - Vector2.ONE * TOWER_SIZE / 2.0, Vector2.ONE * TOWER_SIZE), c, "tower")
+			towers.append(c + p)
 	for b: Dictionary in layout.buildings:
 		_block(b.rect, c, b.piece)
 	_block(layout.keep.rect, c, "keep")
