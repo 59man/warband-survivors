@@ -15,7 +15,7 @@ signal finished(result: BattleResult)
 
 const MENU_SCENE := "res://game/quick_battle.tscn"
 const MAX_STEPS := 5 # per frame; a longer hitch drops the backlog instead of simulating it
-const COLOURS: Array[Color] = [Color("#3f5f9e"), Color("#a63a34")] # side 0 blue-ish, side 1 red-ish, muted, by index
+const COLOURS: Array[Color] = [Color("#3f5f9e"), Color("#a63a34")] # by side index, for sides of one faction
 const START_DISTANCE := 30.0 # metres, the camera's starting zoom
 const EDGE_PX := 6.0 # command mode: the pointer this close to the window edge pans the camera
 const STICK_ZOOM := 20.0 # metres per second at full right-stick deflection
@@ -92,8 +92,16 @@ func start(setup: BattleSetup) -> void:
 	for d in setup.sides:
 		_mid += d.get("at", sim.arena.get_center()) / setup.sides.size()
 	var cols: Array[Color] = []
-	for i in sim.sides.size():
-		cols.append(COLOURS[i % COLOURS.size()])
+	for i in sim.sides.size(): # the faction's colour; by side index when two sides share a faction
+		var f := sim.sides[i].faction
+		var shared := sim.sides.any(
+			func(s: SimSide) -> bool:
+				return s.index != i and s.faction == f,
+		)
+		var col := COLOURS[i % COLOURS.size()]
+		if not shared and GameData.FACTIONS.has(f):
+			col = GameData.FACTIONS[f].colour
+		cols.append(col)
 	view = BattleView.new()
 	add_child(view)
 	view.setup(sim, cols)

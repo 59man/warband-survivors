@@ -30,7 +30,6 @@ func next_seed() -> int:
 	sync_rng()
 	return v
 
-
 # ---- armies ----
 
 
@@ -59,7 +58,6 @@ func add_army(faction: int, node: int, units: Dictionary, hero := "") -> int:
 		},
 	)
 	return id
-
 
 # ---- city actions ----
 
@@ -156,7 +154,6 @@ func _add(counts: Dictionary, key: String, n: int) -> void:
 	if counts[key] <= 0:
 		counts.erase(key)
 
-
 # ---- the map ----
 
 
@@ -215,7 +212,14 @@ func move_army(army: int, to_node: int) -> Dictionary:
 			return _battle(a, "siege", node, city, state.cities[city].owner, hostile)
 		if not hostile.is_empty():
 			a.node = node
-			return _battle(a, "field", node, -1, state.armies[army_index(hostile[0])].faction, hostile)
+			return _battle(
+				a,
+				"field",
+				node,
+				-1,
+				state.armies[army_index(hostile[0])].faction,
+				hostile,
+			)
 		a.node = node
 		a.moves_left -= 1
 		if city >= 0 and state.cities[city].owner < 0:
@@ -225,7 +229,15 @@ func move_army(army: int, to_node: int) -> Dictionary:
 	return { }
 
 
-func _battle(a: Dictionary, kind: String, node: int, city: int, defender: int, defenders: Array[int]) -> Dictionary:
+## Puts the battle in pending_battle; with no human faction in it, it is calculated at once (and nothing is pending).
+func _battle(
+	a: Dictionary,
+	kind: String,
+	node: int,
+	city: int,
+	defender: int,
+	defenders: Array[int],
+) -> Dictionary:
 	a.moves_left = 0
 	state.pending_battle = {
 		kind = kind,
@@ -235,8 +247,197 @@ func _battle(a: Dictionary, kind: String, node: int, city: int, defender: int, d
 		defender_faction = defender,
 		defender_armies = defenders,
 	}
+	if (
+		state.factions[a.faction].controller != "human"
+		and state.factions[defender].controller != "human"
+	):
+		auto_resolve()
 	return state.pending_battle
 
+# ---- battles: the pending battle into a BattleSetup, a BattleResult back ----
+
+const NO_CAP := 1 << 30 # scale_units cap that never lowers the size
+
+
+## The pending battle at battle size `size` (lowered so the battle stays at or under `cap` units). Side 0 is the
+## attacking army, side 1 the defender: its armies on the node, in a siege also the city's garrison; the hero of the
+## first defending army that has one. Counts are the campaign's times the size (apply_result maps them back).
+func battle_setup(size: float, cap := GameData.MAX_BATTLE_UNITS) -> BattleSetup:
+	var st := _base_setup(size, cap)
+	st.seed = next_seed()
+	var terrain_rng := RandomNumberGenerator.new()
+	terrain_rng.seed = st.seed
+	st.terrain = BattleSetup.random_terrain(
+		terrain_rng,
+		st.arena,
+		CampaignData.BATTLE_TERRAIN,
+		st.sides[0].at,
+	)
+	if st.kind == "siege":
+		st.drop_terrain_near_city()
+	return st
+
+
+## battle_setup without seed and terrain (no draw from the campaign's generator).
+func _base_setup(size: float, cap: int) -> BattleSetup:
+	var pb := state.pending_battle
+	var st := BattleSetup.new()
+	for p in _battle_sides():
+		var f: Dictionary = state.factions[p.faction]
+		var units := { }
+		for pool: Dictionary in p.pools:
+			for k: String in pool:
+				units[k] = units.get(k, 0) + pool[k]
+		st.sides.append(
+			{
+				faction = f.key,
+				controller = f.controller,
+				hero = p.hero,
+				units = units,
+				at = Vector2.ZERO,
+			}
+		)
+	st.scale_units(size, cap)
+	st.arena = BattleSetup.arena_for(st.total_units())
+	if pb.kind == "siege":
+		var c: Dictionary = state.cities[pb.city]
+		var wall: int = c.buildings.get("wall", 0)
+		st.add_city(CityLayouts.BY_SIZE[c.size], 1, wall, CampaignData.BUILDINGS.wall.gate_hp[wall])
+	else:
+		st.sides[0].at = Vector2(0.3 * st.arena.size.x, st.arena.size.y / 2.0)
+		st.sides[1].at = Vector2(0.7 * st.arena.size.x, st.arena.size.y / 2.0)
+	return st
+
+
+## The two sides of the pending battle as campaign pieces: {faction (index), hero, hero_army (id), armies (ids),
+## pools (the unit dictionaries in the state, by reference; a siege defender's garrison is its last pool)}.
+func _battle_sides() -> Array[Dictionary]:
+	var pb := state.pending_battle
+	var att: Dictionary = state.armies[army_index(pb.attacker)]
+	var out: Array[Dictionary] = [
+		{
+			faction = att.faction,
+			hero = att.hero,
+			hero_army = att.id,
+			armies = [att.id],
+			pools = [att.units],
+		},
+		{
+			faction = pb.defender_faction,
+			hero = "",
+			hero_army = -1,
+			armies = pb.defender_armies.duplicate(),
+			pools = [],
+		},
+	]
+	for id: int in pb.defender_armies:
+		var a: Dictionary = state.armies[army_index(id)]
+		out[1].pools.append(a.units)
+		if out[1].hero == "" and a.hero != "":
+			out[1].hero = a.hero
+			out[1].hero_army = id
+	if pb.kind == "siege":
+		out[1].pools.append(state.cities[pb.city].garrison)
+	return out
+
+
+## Hands a battle's result back to the campaign and clears pending_battle. Per side and troop type the survivors
+## come back as went_in x shown survivors / shown (shown = the setup's scaled count), clamped to went_in, so they
+## never exceed what went in and an all-alive result is exact at any size. A defender's survivors are shared out in
+## proportion to what each army and the garrison brought (the last pool, the garrison in a siege, takes the
+## rounding remainder). An army with nobody left goes. A fallen hero is out for HERO_OUT_TURNS: he rejoins his army,
+## or comes back in a new army at his faction's home city if it is gone. An assault won takes the city: owner changes,
+## garrison and defending armies go (their troops count as lost), the attacker moves in. The winner gets LOOT_SHARE
+## of the gold value of the loser's losses. Returns {winner_faction (-1 = nobody), lost: [{key: n}, {key: n}],
+## city_taken}.
+func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
+	var pb := state.pending_battle
+	var parts := _battle_sides()
+	var taken: bool = pb.kind == "siege" and r.winner == 0
+	var lost: Array[Dictionary] = [{ }, { }]
+	for i in 2:
+		var p: Dictionary = parts[i]
+		var went := { }
+		var brought: Array[Dictionary] = []
+		for pool: Dictionary in p.pools:
+			brought.append(pool.duplicate())
+			for k: String in pool:
+				went[k] = went.get(k, 0) + pool[k]
+			pool.clear() # in place: these are the state's own dictionaries
+		for key: String in went:
+			var back := 0
+			if not (taken and i == 1):
+				var shown: int = maxi(setup.sides[i].units.get(key, 0), 1)
+				back = clampi(roundi(went[key] * r.survivors[i].get(key, 0) / float(shown)), 0, went[
+						key
+					])
+			if back < went[key]:
+				lost[i][key] = went[key] - back
+			var left := back
+			for j in p.pools.size():
+				var n := left if j == p.pools.size() - 1 else floori(
+					back * brought[j].get(key, 0) / float(went[key])
+				)
+				left -= n
+				if n > 0:
+					p.pools[j][key] = n
+		if p.hero != "" and r.losses[i].has(p.hero):
+			var a: Dictionary = state.armies[army_index(p.hero_army)]
+			a.hero = ""
+			a.hero_back = state.turn + CampaignData.HERO_OUT_TURNS
+	if taken:
+		state.cities[pb.city].owner = parts[0].faction
+		state.armies[army_index(pb.attacker)].node = pb.node
+	for i in 2:
+		for id: int in parts[i].armies:
+			var a: Dictionary = state.armies[army_index(id)]
+			if (taken and i == 1) or (a.units.is_empty() and a.hero == ""):
+				if a.hero != "" or a.hero_back > 0:
+					var back: int = a.hero_back if a.hero_back > 0 else state.turn + CampaignData.HERO_OUT_TURNS
+					var hero: String = GameData.FACTIONS[state.factions[a.faction].key].hero
+					state.heroes_out.append({ faction = a.faction, hero = hero, back = back })
+				state.armies.remove_at(army_index(id))
+	var winner_faction: int = parts[r.winner].faction if r.winner >= 0 else -1
+	if winner_faction >= 0:
+		var value := 0
+		for key: String in lost[1 - r.winner]:
+			value += lost[1 - r.winner][key] * unit_value(key)
+		state.factions[winner_faction].gold += floori(value * CampaignData.LOOT_SHARE)
+	state.pending_battle = { }
+	return { winner_faction = winner_faction, lost = lost, city_taken = taken }
+
+
+## Gold a troop is worth: its hire price, or for a promoted type the value of the type below plus the promotion.
+static func unit_value(key: String) -> int:
+	var u: Dictionary = GameData.UNITS[key]
+	if u.has("cost"):
+		return u.cost
+	for k: String in GameData.UNITS:
+		if GameData.UNITS[k].get("next", "") == key:
+			return unit_value(k) + GameData.UNITS[k].up
+	return 0
+
+
+## The strength of the person's side over the other's (AutoResolve.side_strength, campaign counts, gate included);
+## the UI offers auto_resolve at AUTO_RESOLVE_ODDS or more. The person's side is the human faction in the battle;
+## with two human factions (or none) it is the attacker's. INF when the other side has no strength.
+func odds() -> float:
+	var st := _base_setup(1.0, NO_CAP)
+	var pb := state.pending_battle
+	var attacker_faction: int = state.armies[army_index(pb.attacker)].faction
+	var human := func(f: int) -> bool:
+		return state.factions[f].controller == "human"
+	var mine := 1 if human.call(pb.defender_faction) and not human.call(attacker_faction) else 0
+	var other := AutoResolve.side_strength(st, 1 - mine)
+	return INF if other <= 0.0 else AutoResolve.side_strength(st, mine) / other
+
+
+## Calculates the pending battle (AutoResolve at size 1, the campaign's generator) and applies it.
+func auto_resolve() -> Dictionary:
+	var st := battle_setup(1.0, NO_CAP)
+	var r := AutoResolve.resolve(st, rng)
+	sync_rng()
+	return apply_result(st, r)
 
 # ---- the turn loop ----
 
@@ -257,7 +458,10 @@ func advance() -> Dictionary:
 			return over
 		if state.current >= state.factions.size():
 			_new_round()
-			if not state.factions.any(func(f): return f.alive and f.controller == "human"):
+			if not state.factions.any(
+				func(f):
+					return f.alive and f.controller == "human",
+			):
 				return { kind = "round", turn = state.turn }
 		var f: Dictionary = state.factions[state.current]
 		if not f.alive:
@@ -303,6 +507,22 @@ func _new_round() -> void:
 		if a.hero == "" and a.hero_back > 0 and state.turn >= a.hero_back:
 			a.hero = GameData.FACTIONS[state.factions[a.faction].key].hero
 			a.hero_back = 0
+	for h: Dictionary in state.heroes_out.duplicate():
+		if state.turn >= h.back:
+			state.heroes_out.erase(h)
+			if state.factions[h.faction].alive:
+				add_army(h.faction, _rally_node(h.faction), { }, h.hero)
+
+
+## A fallen hero's way back: his faction's home city, or its first city if another holds the home.
+func _rally_node(faction: int) -> int:
+	var home: int = state.factions[faction].home
+	if state.cities[state.city_at(home)].owner == faction:
+		return home
+	for c: Dictionary in state.cities:
+		if c.owner == faction:
+			return c.node
+	return home
 
 
 ## Marks factions without a city dead (their armies go), then looks for a loss (a human faction's home city is
@@ -314,13 +534,21 @@ func _check_over() -> Dictionary:
 	for i in state.factions.size():
 		if state.factions[i].alive and not owned.has(i):
 			state.factions[i].alive = false
-			state.armies.assign(state.armies.filter(func(a): return a.faction != i))
+			state.armies.assign(
+				state.armies.filter(
+					func(a):
+						return a.faction != i,
+				)
+			)
 	for i in state.factions.size():
 		var f: Dictionary = state.factions[i]
 		var holder: int = state.cities[state.city_at(f.home)].owner
 		if f.controller == "human" and holder != i:
 			return { kind = "over", winner = holder }
 	for i in state.factions.size():
-		if owned.has(i) and owned.keys().all(func(k): return k == i or k == -1):
+		if owned.has(i) and owned.keys().all(
+				func(k):
+					return k == i or k == -1,
+			):
 			return { kind = "over", winner = i }
 	return { }

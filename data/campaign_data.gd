@@ -12,6 +12,8 @@ const HERO_OUT_TURNS := 3 # a hero who falls in battle is back after this many t
 const LOOT_SHARE := 0.25 # the winner gets this share of the gold value of the loser's losses
 const AUTO_RESOLVE_ODDS := 3.0 # a calculated battle is offered at this strength ratio or better
 const AUTO_JITTER := 0.2 # a calculated battle's strength varies by up to this share
+const AUTO_GATE_WEIGHT := 2.0 # in a calculated siege, each gate hit point adds this much to the defender's strength
+const BATTLE_TERRAIN := 12 # terrain features on a campaign battle's field
 const PROMOTE_BARRACKS := 2 # barracks level needed to promote troops
 
 ## levels[n - 1] is the price of reaching level n, so levels.size() is the highest level.

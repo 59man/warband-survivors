@@ -17,6 +17,7 @@ var cities: Array[Dictionary] = []
 var armies: Array[Dictionary] = []
 var next_army_id := 0
 var pending_battle := { }
+var heroes_out: Array[Dictionary] = [] # {faction, hero, back}: fallen heroes whose army is gone, back on turn `back`
 
 
 ## A new campaign from CampaignData.START.
