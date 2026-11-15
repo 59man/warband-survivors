@@ -3,6 +3,7 @@ extends RefCounted
 ## What goes into a battle. Metres and seconds.
 ## terrain: {kind, pos, r}. sides: {faction, controller ("human"|"ai"), hero (unit key or ""), units (key to count), at}.
 ## waves: {side, at_time, units (key to count), from_angle}.
+## blocks: {rect: Rect2, piece: String}, ground nobody enters (walls, gate, buildings); piece names a kit model for the view.
 
 # Random terrain shape (legacy px / 20): radius range, clear zone around keep_clear, gap between features.
 const TERRAIN_R_MIN := 6.5
@@ -15,6 +16,7 @@ var arena := Rect2(Vector2.ZERO, GameData.ARENA_BASE)
 var terrain: Array[Dictionary] = []
 var sides: Array[Dictionary] = []
 var waves: Array[Dictionary] = []
+var blocks: Array[Dictionary] = []
 var size := 1.0 # the battle size multiplier the counts were scaled by (see scale_units)
 
 
