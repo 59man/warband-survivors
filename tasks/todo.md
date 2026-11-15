@@ -13,10 +13,13 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
   deleted, `last_stand` wave gap 6 s so it still loads 340-490 units).
 - Owner 2026-11-14: "phase 1 plan approved, continue" (approved the phase 1 scope in `docs/plan.md`; the detailed
   task plan is being written to `docs/plans/phase-1-thin-slice.md`).
-- **NEXT ACTION:** if `docs/plans/phase-1-thin-slice.md` is missing or unfinished, write it (superpowers:writing-plans);
-  Owner pre-approved the finished plan 2026-11-14 ("when finished approved and continue"): no extra approval
-  stop; run it with superpowers:subagent-driven-development on a branch `phase-1`, OWNER STEPs still stop the work.
-  First task is battle size (below); the command UI is in it too.
+- Phase 1 plan written (`docs/plans/phase-1-thin-slice.md`, routing table in "Task order and routing"). Task 10
+  (names, screens) DONE: owner's picks in `docs/decisions.md` "Names and screens (phase 1)".
+- **Task 1 DONE 2026-11-15** (`b379ceb`, selfcheck exit 0, 115 tests). Headless profile, `field` seed 1:
+  size 1 step_avg 6.0 ms, size 2 14.3, size 3 24.6 (step_max 141); `think` is about 80 %. Task 2 trigger met.
+  Note for Task 3: `field` battles end after 9 to 15 s, so `--measure` records only about 6 to 12 s.
+- **NEXT ACTION:** Task 2 (tier-deep, main tree) and Task 11 (tier-deep, git worktree, merge into `phase-1` after)
+  running. Then: Task 3 owner measurement (`tools/perf_game.sh`), Tasks 5 and 7.
 
 ## Open, owner-requested (2026-11-14, after the phase 0 playtest)
 - [ ] Battle size: 500 to 3000 units per battle on the desktop at 60 fps, fallback about 1000. Battle size setting
