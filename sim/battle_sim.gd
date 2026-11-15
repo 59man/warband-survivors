@@ -41,6 +41,16 @@ var rng := RandomNumberGenerator.new()
 var events: Array[Dictionary] = []
 ## Blocked ground and paths; null when the setup has no blocks, so a field battle costs nothing extra.
 var nav: NavGrid
+## Siege (see BattleSetup.add_city); kind is "field" without one. The gate is a structure on the defender's side: it is
+## in `units` (last of the starting ones) but in no count, group, grid or result. Its cells block until it dies.
+var kind := "field"
+var defender := -1
+var gate: SimUnit # null without walls
+var gate_rect := Rect2()
+var keep := { } # {pos, r}: the yard in front of the keep
+var inner := Rect2() # the ground inside the walls
+var keep_hold := 0.0 # seconds that attackers of one side alone have stood in the keep's yard
+var keep_taken_by := -1
 
 ## Dev aid: with `profile` on, step() adds the microseconds each phase took into `prof_us` (think is part of the
 ## unit update loop, move is the rest of it).
@@ -54,6 +64,7 @@ var _rethink := false
 var _ai_due := { } # side index to true: a unit spawned for a computer side, which decides again this step
 var _push := PackedVector2Array() # per unit id, crowd push from the last think
 var _via := PackedVector2Array() # per unit id, the waypoint round a wall from the last think; INF = straight
+var _cut_off := false # _way found no path to the unit's target at all
 # Per unit id copies of what the searches read, as packed arrays (much faster to scan than the SimUnit objects).
 # pos and dead are copied at the start of every step and kept live during it; side, ranged class and radius are fixed.
 var _pos := PackedVector2Array()
@@ -124,6 +135,15 @@ func _init(setup: BattleSetup) -> void:
 			s.hero = spawn(d.hero, i, at) # hero first: alive(i)[0] is the hero
 		_place(i, d.get("units", { }), at)
 		ats.append(at)
+	kind = setup.kind
+	defender = setup.defender
+	keep = setup.keep
+	inner = setup.inner
+	if not setup.gate.is_empty():
+		gate_rect = setup.gate.rect
+		gate = spawn("gate", defender, gate_rect.get_center())
+		gate.hp = setup.gate.hp
+		gate.max_hp = gate.hp
 	for w: Dictionary in setup.waves:
 		var keys := _expand(w.units)
 		for i in range(keys.size() - 1, 0, -1): # Fisher-Yates on our own rng
@@ -165,8 +185,10 @@ func step() -> void:
 	if nav != null:
 		nav.begin_step()
 	for u in units:
-		if not u.dead:
+		if not u.dead and not u.structure:
 			_update(u)
+	if not keep.is_empty() and keep_taken_by < 0:
+		_keep_phase()
 	if profile:
 		var t3 := Time.get_ticks_usec()
 		prof_us.grid += t1 - t0
@@ -180,11 +202,14 @@ func step() -> void:
 func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 	var r: float = GameData.UNITS[key].radius
 	var p := pos.clamp(arena.position + Vector2(r, r), arena.end - Vector2(r, r))
-	if nav != null and nav.is_blocked(p):
-		p = nav.nearest_free(p).clamp(arena.position + Vector2(r, r), arena.end - Vector2(r, r))
 	var u := SimUnit.from_data(key, side, p, units.size())
+	if nav != null and not u.structure and nav.is_blocked(p): # a gate stands in blocked ground on purpose
+		p = nav.nearest_free(p).clamp(arena.position + Vector2(r, r), arena.end - Vector2(r, r))
+		u.pos = p
+		u.slot = p
 	u.terrain = terrain_at(u.pos)
-	u.mods = GameData.TERRAIN.get(u.terrain, { })
+	if not u.structure:
+		u.mods = GameData.TERRAIN.get(u.terrain, { })
 	units.append(u)
 	_speed.append(0.0)
 	_reach.append(0.0)
@@ -426,7 +451,7 @@ func nearest_enemy(side: int, p: Vector2) -> SimUnit:
 	var best: SimUnit = null
 	var bd := INF
 	for u in units:
-		if u.dead or u.side == side:
+		if u.dead or u.side == side or u.structure:
 			continue
 		var d := p.distance_squared_to(u.pos)
 		if d < bd:
@@ -475,15 +500,15 @@ func terrain_at(p: Vector2) -> String:
 func alive(side: int) -> Array[SimUnit]:
 	return units.filter(
 		func(u: SimUnit) -> bool:
-			return u.side == side and not u.dead,
+			return u.side == side and not u.dead and not u.structure,
 	)
 
 
-## Sides that still count: living units or wave units still to spawn.
+## Sides that still count: living units (a gate is none) or wave units still to spawn.
 func _sides_in_play() -> Dictionary:
 	var in_play := { }
 	for u in units:
-		if not u.dead:
+		if not u.dead and not u.structure:
 			in_play[u.side] = true
 	for w in _waves:
 		if not w.keys.is_empty():
@@ -491,13 +516,17 @@ func _sides_in_play() -> Dictionary:
 	return in_play
 
 
-## True when the battle cannot go on: at most one side has living units or waves still to spawn (none = a draw).
+## True when the battle cannot go on: at most one side has living units or waves still to spawn (none = a draw), or
+## attackers have taken the keep.
 func over() -> bool:
-	return _sides_in_play().size() <= 1
+	return keep_taken_by >= 0 or _sides_in_play().size() <= 1
 
 
-## The side left standing, -1 while the battle goes on and also when nobody is left (use over() to tell them apart).
+## The side left standing (or that took the keep), -1 while the battle goes on and also when nobody is left (use
+## over() to tell them apart).
 func winner() -> int:
+	if keep_taken_by >= 0:
+		return keep_taken_by
 	var in_play := _sides_in_play()
 	return in_play.keys()[0] if in_play.size() == 1 else -1
 
@@ -510,6 +539,8 @@ func result() -> BattleResult:
 		r.survivors.append({ })
 		r.losses.append({ })
 	for u in units:
+		if u.structure:
+			continue
 		var d: Dictionary = r.losses[u.side] if u.dead else r.survivors[u.side]
 		d[u.key] = d.get(u.key, 0) + 1
 	return r
@@ -601,6 +632,52 @@ func _hit(u: SimUnit, t: SimUnit) -> void:
 		t.dead = true
 		_dead[t.id] = 1
 		events.append({ kind = "death", id = t.id })
+		if t == gate: # the way is open
+			nav.set_blocked(gate_rect, false)
+			events.append({ kind = "gate_break" })
+
+
+## `d` metres inside the gate, on the keep's side of it (a gate in a vertical wall opens east or west, in a horizontal
+## one north or south); the gate's own centre when the city has none.
+func gate_inside(d: float) -> Vector2:
+	if gate == null:
+		return keep.get("pos", arena.get_center())
+	var c := gate_rect.get_center()
+	var n := Vector2(signf(keep.pos.x - c.x), 0.0)
+	if gate_rect.size.x >= gate_rect.size.y:
+		n = Vector2(0.0, signf(keep.pos.y - c.y))
+	return c + n * (d + minf(gate_rect.size.x, gate_rect.size.y) * 0.5)
+
+
+## The keep clock: attackers of one side alone in the keep's yard (no defender in it) for KEEP_TAKE_TIME take the keep.
+## Looks only at the crowd grid cells around the yard.
+func _keep_phase() -> void:
+	var c: Vector2 = keep.pos
+	var r: float = keep.r
+	var a := _cell(c - Vector2(r + CELL, r + CELL), CELL)
+	var b := _cell(c + Vector2(r + CELL, r + CELL), CELL)
+	var holder := -1
+	var contested := false
+	for x in range(maxi(a.x, 0), mini(b.x + 1, _gw)):
+		for y in range(maxi(a.y, 0), mini(b.y + 1, _gh)):
+			var i := _ghead[y * _gw + x]
+			while i != -1:
+				var o := i
+				i = _gnext[i]
+				if _dead[o] or _pos[o].distance_to(c) > r:
+					continue
+				if _side[o] == defender:
+					contested = true
+				elif holder == -1:
+					holder = _side[o]
+				elif holder != _side[o]:
+					contested = true
+	if holder == -1 or contested:
+		keep_hold = 0.0
+		return
+	keep_hold += STEP
+	if keep_hold >= GameData.KEEP_TAKE_TIME - STEP * 0.5: # 300 steps of 1/30 s add up to a hair under 10
+		keep_taken_by = holder
 
 
 ## Terrain under the unit, target, push away from overlapping same-side units.
@@ -648,12 +725,21 @@ func _think(u: SimUnit) -> void:
 					)
 	_push[u.id] = push
 	if nav != null:
-		_via[u.id] = _way(u)
+		var w := _way(u)
+		# A target no path leads to: batter the gate instead (not when a ranged unit can shoot it over the wall)
+		if _cut_off and gate != null and not gate.dead and u.side != defender:
+			var t := u.target
+			if not (u.ranged and u.pos.distance_to(t.pos) <= _reach[u.id] + t.radius):
+				u.target = gate
+				w = _way(u)
+		_via[u.id] = w
 
 
 ## Where the unit steers instead of straight at its slot or target (as _update picks them) when blocked ground is in
-## the way; INF = straight there. With no path at all it also goes straight and slides along the wall.
+## the way; INF = straight there. With no path at all it also goes straight and slides along the wall, and _cut_off
+## says so when the way to its target (not its slot) was what had none.
 func _way(u: SimUnit) -> Vector2:
+	_cut_off = false
 	var t := u.target
 	var dest: Vector2
 	if u.mode == Mode.FORMATION and (t == null or u.ranged):
@@ -663,6 +749,7 @@ func _way(u: SimUnit) -> Vector2:
 	else:
 		return Vector2.INF
 	var w := nav.waypoint(u.pos, dest)
+	_cut_off = w == Vector2.INF and t != null and dest == t.pos
 	return Vector2.INF if w == dest else w
 
 
@@ -852,8 +939,8 @@ func _build_grids() -> void:
 	var ap := arena.position
 	for i in range(units.size() - 1, -1, -1):
 		var u := units[i]
-		_dead[i] = 1 if u.dead else 0
-		if u.dead:
+		_dead[i] = 1 if u.dead or u.structure else 0 # a gate is in no grid
+		if u.dead or u.structure:
 			continue
 		var p := u.pos
 		_pos[i] = p

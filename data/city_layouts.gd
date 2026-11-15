@@ -21,6 +21,7 @@ const TOWN := {
 		{ piece = "house", rect = Rect2(20, -26, 6, 5) },
 		{ piece = "house", rect = Rect2(20, 20, 6, 5) },
 	],
+	inner = Rect2(-38, -30, 76, 60), # the ground inside the walls: attackers in here mean the defenders charge
 	min_arena = Vector2(260, 160),
 	defend_at = Vector2(-10, 0),
 	attack_at = Vector2(-95, 0),
