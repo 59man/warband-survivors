@@ -1,0 +1,89 @@
+class_name CampaignState
+extends RefCounted
+## Everything a campaign is, as plain data, so it saves as one Dictionary. No rules here (see Campaign).
+## factions: {key (GameData.FACTIONS), controller ("human"|"ai"), gold, home (map node), alive}.
+## cities: {node (map node), owner (factions index, -1 = nobody), size, buildings (key to level),
+##   building ({key, turns_left} or {}), garrison (unit key to count)}.
+## armies: {id, faction (factions index), hero (unit key or ""), hero_back (turn the fallen hero returns, 0 = none),
+##   units (unit key to count), node, moves_left, target (map node, -1 = none)}.
+## Every script variable is saved: to_dict and from_dict walk them, so a new one is saved without more code.
+
+var turn := 1
+var seed := 0
+var rng_state := 0 # state of the campaign's RandomNumberGenerator, kept so a loaded campaign goes on the same way
+var current := 0 # factions index whose turn it is
+var factions: Array[Dictionary] = []
+var cities: Array[Dictionary] = []
+var armies: Array[Dictionary] = []
+var next_army_id := 0
+var pending_battle := { }
+
+
+## A new campaign from CampaignData.START.
+static func create(campaign_seed: int) -> CampaignState:
+	var s := CampaignState.new()
+	s.seed = campaign_seed
+	var rng := RandomNumberGenerator.new()
+	rng.seed = campaign_seed
+	s.rng_state = rng.state
+	for f: Dictionary in CampaignData.START.factions:
+		s.factions.append(f.merged({ alive = true }))
+	for c: Dictionary in CampaignData.START.cities:
+		s.cities.append(c.duplicate(true).merged({ building = { } }))
+	for a: Dictionary in CampaignData.START.armies:
+		var fresh := {
+			id = s.next_army_id,
+			hero_back = 0,
+			moves_left = CampaignData.ARMY_MOVES,
+			target = -1,
+		}
+		s.armies.append(a.duplicate(true).merged(fresh))
+		s.next_army_id += 1
+	return s
+
+
+func to_dict() -> Dictionary:
+	var d := { }
+	for k in _fields():
+		var v: Variant = get(k)
+		d[k] = v.duplicate(true) if v is Array or v is Dictionary else v
+	return d
+
+
+## Missing keys keep their defaults.
+static func from_dict(d: Dictionary) -> CampaignState:
+	var s := CampaignState.new()
+	for k in s._fields():
+		if not d.has(k):
+			continue
+		var v: Variant = d[k]
+		if v is Array:
+			(s.get(k) as Array).assign(v.duplicate(true)) # keeps the typed array
+		else:
+			s.set(k, v.duplicate(true) if v is Dictionary else v)
+	return s
+
+
+## The cities index at a map node, -1 if none.
+func city_at(node: int) -> int:
+	for i in cities.size():
+		if cities[i].node == node:
+			return i
+	return -1
+
+
+## The ids (not indices) of the armies standing on a map node.
+func armies_at(node: int) -> Array[int]:
+	var ids: Array[int] = []
+	for a in armies:
+		if a.node == node:
+			ids.append(a.id)
+	return ids
+
+
+func _fields() -> Array[String]:
+	var names: Array[String] = []
+	for p in get_property_list():
+		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			names.append(p.name)
+	return names

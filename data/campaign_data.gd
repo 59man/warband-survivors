@@ -1,0 +1,126 @@
+class_name CampaignData
+## Every campaign number: buildings, economy, the fixed map, the start, the computer's turn, the save version.
+## All values are proposals, tuned by the owner playing.
+
+## Raise when the save format changes; older saves are then refused with a plain message.
+const SAVE_VERSION := 1
+
+const RECRUIT_BATCH := 10 # troops hired at once
+const CITY_INCOME := 50 # gold per owned city per turn
+const ARMY_MOVES := 2 # road steps per turn
+const HERO_OUT_TURNS := 3 # a hero who falls in battle is back after this many turns
+const LOOT_SHARE := 0.25 # the winner gets this share of the gold value of the loser's losses
+const AUTO_RESOLVE_ODDS := 3.0 # a calculated battle is offered at this strength ratio or better
+const AUTO_JITTER := 0.2 # a calculated battle's strength varies by up to this share
+const PROMOTE_BARRACKS := 2 # barracks level needed to promote troops
+
+## levels[n - 1] is the price of reaching level n, so levels.size() is the highest level.
+## No building other than the keep may stand above the keep's level.
+## income[n]: market gold per turn at level n. gate_hp[n]: gate hit points at wall level n (0 = no wall).
+const BUILDINGS := {
+	"keep": {
+		name = "Keep",
+		levels = [{ cost = 0, turns = 0 }, { cost = 300, turns = 3 }, { cost = 600, turns = 4 }],
+	},
+	"barracks": {
+		name = "Barracks",
+		levels = [{ cost = 150, turns = 2 }, { cost = 300, turns = 3 }],
+	},
+	"market": {
+		name = "Market",
+		income = [0, 40, 80],
+		levels = [{ cost = 100, turns = 2 }, { cost = 250, turns = 3 }],
+	},
+	"wall": {
+		name = "Wall and gate",
+		gate_hp = [0, 3000, 6000],
+		levels = [{ cost = 200, turns = 3 }, { cost = 400, turns = 4 }],
+	},
+}
+
+## The fixed map, 1000 x 600 map units. A node with a city name is a city, "" is a road stop.
+## City names are the owner's (docs/decisions.md "Names and screens"); change them here only.
+const MAP := {
+	nodes = [
+		{ pos = Vector2(150, 420), city = "Harrowgate" }, # 0
+		{ pos = Vector2(480, 300), city = "Saint Orrin's Ruin" }, # 1
+		{ pos = Vector2(860, 140), city = "Vellmoor" }, # 2
+		{ pos = Vector2(840, 470), city = "Duskhallow" }, # 3
+		{ pos = Vector2(280, 380), city = "" }, # 4
+		{ pos = Vector2(370, 320), city = "" }, # 5
+		{ pos = Vector2(600, 230), city = "" }, # 6
+		{ pos = Vector2(730, 170), city = "" }, # 7
+		{ pos = Vector2(610, 400), city = "" }, # 8
+		{ pos = Vector2(720, 460), city = "" }, # 9
+		{ pos = Vector2(330, 520), city = "" }, # 10
+		{ pos = Vector2(560, 540), city = "" }, # 11
+		{ pos = Vector2(900, 300), city = "" }, # 12
+	],
+	roads = [
+		[0, 4],
+		[4, 5],
+		[5, 1],
+		[1, 6],
+		[6, 7],
+		[7, 2],
+		[1, 8],
+		[8, 9],
+		[9, 3],
+		[0, 10],
+		[10, 11],
+		[11, 9],
+		[2, 12],
+		[12, 3],
+	],
+}
+
+## A new campaign. factions[i].home and cities[].node are map node indices; cities[].owner is a factions index
+## (-1 = nobody). A battle with the starting army is about 1000 units at battle size 1.
+const START := {
+	factions = [
+		{ key = "humans", controller = "human", gold = 400, home = 0 },
+		{ key = "dead", controller = "ai", gold = 300, home = 2 },
+	],
+	cities = [
+		{
+			node = 0,
+			owner = 0,
+			size = "town",
+			buildings = { keep = 1, barracks = 1, market = 1, wall = 1 },
+			garrison = { recruit = 60, hunter = 40 },
+		},
+		{
+			node = 1,
+			owner = -1,
+			size = "town",
+			buildings = { keep = 1, barracks = 0, market = 0, wall = 0 },
+			garrison = { },
+		},
+		{
+			node = 2,
+			owner = 1,
+			size = "town",
+			buildings = { keep = 2, barracks = 2, market = 1, wall = 1 },
+			garrison = { swarm = 600, shooter = 60, charger = 40 },
+		},
+		{
+			node = 3,
+			owner = 1,
+			size = "town",
+			buildings = { keep = 2, barracks = 2, market = 1, wall = 1 },
+			garrison = { swarm = 600, shooter = 60, charger = 40 },
+		},
+	],
+	armies = [
+		{
+			faction = 0,
+			hero = "hero",
+			node = 0,
+			units = { spearman = 60, recruit = 60, archer = 40, hunter = 40, squire = 30 },
+		},
+	],
+}
+
+## The computer's campaign turn: first attack on this turn, then every attack_every turns, keeping keep_home of
+## each garrison at home.
+const AI := { first_attack_turn = 5, attack_every = 4, keep_home = 0.4 }

@@ -1,9 +1,10 @@
 extends Control
-## Start menu and main scene of phase 0: pick a preset (arrows and Enter, D-pad and A, or the mouse), reroll the seed
+## Quick battle menu, opened from the main menu: pick a preset (arrows and Enter, D-pad and A, or the mouse), reroll the seed
 ## (R / Y), start. Dev: `-- --preset=<name> [--seed=<n>] [--size=<f>] [--watch]`, or `--shot=...`, start a battle at
 ## once. --size multiplies the troop counts, --watch makes every side computer-played.
 
 const BATTLE_SCENE := "res://game/battle.tscn"
+const MAIN_MENU := "res://game/main_menu.tscn"
 const FONT := 24
 const DESCRIPTIONS := {
 	"skirmish": "Captain and 20 troops against three waves of the dead. Short.",
@@ -12,7 +13,7 @@ const DESCRIPTIONS := {
 }
 
 var seed_value := 0
-var battle_size := 1.0
+var battle_size := Settings.battle_size
 var watch := false
 var _seed_label: Label
 var _desc: Label
@@ -21,6 +22,8 @@ var _buttons: Array[Button] = []
 
 func _ready() -> void:
 	Controls.ensure()
+	Settings.load_settings()
+	battle_size = Settings.battle_size
 	seed_value = randi() % 100000 # menu only; the sim has its own seeded generator
 	_build()
 	var preset := ""
@@ -44,6 +47,9 @@ func preset_names() -> Array[String]:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed(&"ui_cancel", false):
+		get_tree().change_scene_to_file(MAIN_MENU)
+		return
 	if e.is_action_pressed(&"reroll", false):
 		seed_value = randi() % 100000
 		_seed_label.text = _seed_text()
@@ -61,7 +67,7 @@ func _build() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	c.add_child(box)
-	_text(box, "Warband Survivors", 44, Color.GOLD)
+	_text(box, GameData.TITLE, 44, Color.GOLD)
 	_text(box, "Quick battle", FONT, Color.WHITE)
 	_text(box, "", FONT, Color.WHITE)
 	for n in Presets.names():
@@ -77,10 +83,10 @@ func _build() -> void:
 		box.add_child(b)
 		_buttons.append(b)
 	var q := Button.new()
-	q.text = "Quit"
+	q.text = "Back"
 	q.custom_minimum_size = Vector2(440, 52)
 	q.add_theme_font_size_override("font_size", FONT)
-	q.pressed.connect(get_tree().quit)
+	q.pressed.connect(get_tree().change_scene_to_file.bind(MAIN_MENU))
 	box.add_child(q)
 	_buttons.append(q)
 	_text(box, "", FONT, Color.WHITE)
@@ -90,7 +96,7 @@ func _build() -> void:
 	_desc.custom_minimum_size = Vector2(440, 60)
 	_text(
 		box,
-		"Up / Down and Enter, or D-pad and A, or the mouse.   In battle: Esc / Start for help.",
+		"Up / Down and Enter, or D-pad and A, or the mouse. B / Esc: back.   In battle: Esc / Start for help.",
 		18,
 		Color(0.65, 0.65, 0.65),
 	)

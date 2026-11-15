@@ -104,6 +104,7 @@ const UNITS := {
 		attack_time = 0.8,
 		speed = 4.75,
 		radius = 0.35,
+		cost = 8,
 	},
 	"charger": {
 		name = "Charger",
@@ -116,6 +117,7 @@ const UNITS := {
 		speed = 10.75,
 		radius = 0.5,
 		charge = 2.0,
+		cost = 30,
 	},
 	"shooter": {
 		name = "Hexer",
@@ -127,6 +129,25 @@ const UNITS := {
 		attack_time = 1.5,
 		speed = 4.5,
 		radius = 0.4,
+		cost = 20,
+	},
+}
+
+## Names of the game and the factions (owner's picks 2026-11-14, docs/decisions.md "Names and screens"). One place each.
+const TITLE := "Ashen Banners"
+## hero: the unit key of the faction's hero ("" = none). recruits[i]: unit keys unlocked at barracks level i + 1.
+const FACTIONS := {
+	"humans": {
+		name = "The Lantern Holds",
+		colour = Color("#3f5f9e"),
+		hero = "hero",
+		recruits = [["recruit", "hunter"], ["squire"]],
+	},
+	"dead": {
+		name = "The Hollow Host",
+		colour = Color("#a63a34"),
+		hero = "",
+		recruits = [["swarm", "shooter"], ["charger"]],
 	},
 }
 
