@@ -113,10 +113,6 @@ func _init(setup: BattleSetup) -> void:
 		s.controller = d.get("controller", "ai")
 		sides.append(s)
 		var at: Vector2 = d.get("at", arena.get_center())
-		for g: String in GameData.GROUPS:
-			s.orders[g] = Order.FOLLOW
-			s.anchors[g] = at
-			s.facings[g] = Vector2.RIGHT
 		if d.get("hero", "") != "":
 			s.hero = spawn(d.hero, i, at) # hero first: alive(i)[0] is the hero
 		_place(i, d.get("units", { }), at)
@@ -142,8 +138,6 @@ func _init(setup: BattleSetup) -> void:
 		var t := nearest_enemy(i, ats[i])
 		if t != null:
 			sides[i].facing = ats[i].direction_to(t.pos)
-			for g: String in GameData.GROUPS:
-				sides[i].facings[g] = sides[i].facing
 
 
 ## Units targeting each other form RefCounted cycles; break them when the sim goes away.
@@ -196,6 +190,8 @@ func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 	_side.append(side)
 	_is_rng.append(1 if u.cls == "rng" else 0)
 	_rad.append(u.radius)
+	if u.cls in GameData.GROUPS:
+		_join_class_band(u)
 	events.append({ kind = "spawn", id = u.id })
 	if sides[side].controller == "ai":
 		_ai_due[side] = true
@@ -204,52 +200,190 @@ func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 # ---------- orders ----------
 
 
-## Give `order` to a group ("inf", "rng", "cav" or "all"). `point` is where HOLD stands (moved inside the arena).
-## A group with no living units is left alone. The hero belongs to no group.
-func give_order(side: int, group: String, order: int, point := Vector2.ZERO) -> void:
+## Give `order` to the units `ids` of `side`; they become one new band. Ids that are dead, of another side, the hero
+## or in no band are ignored; with none left this does nothing. Repeating a band's own order (other than HOLD) to
+## exactly that band does nothing either (the computer repeats CHARGE every second). `point` is where HOLD stands
+## (moved inside the arena), facing the nearest enemy.
+func order_units(side: int, ids: Array[int], order: int, point := Vector2.ZERO) -> void:
 	var s := sides[side]
-	var counts := _group_counts(side)
-	var gs: Array = []
-	for g: String in _groups(group):
-		if counts.get(g, 0) > 0 and (order == Order.HOLD or s.orders[g] != order):
-			gs.append(g)
-	if gs.is_empty():
+	var own := _own_ids(side, ids)
+	if own.is_empty():
 		return
+	if order != Order.HOLD:
+		var b := units[own[0]].band
+		if s.bands[b].order == order and _band_size(side, b) == own.size():
+			var same := true
+			for id in own:
+				same = same and units[id].band == b
+			if same:
+				return
+	var f := s.facing
+	var p := Vector2.ZERO
 	if order == Order.HOLD:
 		var m := Vector2(GameData.HOLD_MARGIN, GameData.HOLD_MARGIN)
-		var p := point.clamp(arena.position + m, arena.end - m)
+		p = point.clamp(arena.position + m, arena.end - m)
 		var t := nearest_enemy(side, p)
-		var f: Vector2 = p.direction_to(t.pos) if t != null else s.facing
-		for g: String in gs:
-			s.facings[g] = f
-			var off: float = GameData.FORMATION[g].offset if group == "all" else 0.0
-			s.anchors[g] = (p + f * off).clamp(arena.position + m, arena.end - m)
-			if GameData.FORMATION[g].get("flank", false):
-				s.cav_flank = group == "all"
-	for g: String in gs:
-		s.orders[g] = order
+		if t != null:
+			f = p.direction_to(t.pos)
+	_new_band(side, own, order, p, f)
+
+
+## Give `order` to a group ("inf", "rng", "cav" or "all"): order_units on its living units.
+func give_order(side: int, group: String, order: int, point := Vector2.ZERO) -> void:
+	order_units(side, group_ids(side, group), order, point)
+
+
+## Living units of class `group` (every class of GameData.GROUPS for "all"), in id order. Never the hero.
+func group_ids(side: int, group: String) -> Array[int]:
+	var gs := _groups(group)
+	var out: Array[int] = []
+	for u in units:
+		if u.side == side and not u.dead and u.cls in gs:
+			out.append(u.id)
+	return out
+
+
+## The units `ids` (filtered as in order_units) hold as one new band at the centre of the living ones, facing as the
+## band of the lowest of them did (the follow heading if that band did not hold). No-op when none is left.
+func halt_units(side: int, ids: Array[int]) -> void:
+	var s := sides[side]
+	var own := _own_ids(side, ids)
+	if own.is_empty():
+		return
+	var sum := Vector2.ZERO
+	for id in own:
+		sum += units[id].pos
+	var b: Dictionary = s.bands[units[own[0]].band]
+	_new_band(
+		side,
+		own,
+		Order.HOLD,
+		sum / own.size(),
+		b.facing if b.order == Order.HOLD else s.facing,
+	)
+
+
+func halt(side: int, group: String) -> void:
+	halt_units(side, group_ids(side, group))
+
+
+## The order every living unit of the group shares; -1 if they differ or the group is empty.
+func order_of(side: int, group: String) -> int:
+	var s := sides[side]
+	var out := -1
+	for id in group_ids(side, group):
+		var o: int = s.bands[units[id].band].order
+		if out != -1 and o != out:
+			return -1
+		out = o
+	return out
+
+
+## The HOLD anchor of the band of the group's lowest living unit; Vector2.INF if that band does not hold or the
+## group is empty.
+func anchor_of(side: int, group: String) -> Vector2:
+	var ids := group_ids(side, group)
+	if ids.is_empty():
+		return Vector2.INF
+	var b: Dictionary = sides[side].bands[units[ids[0]].band]
+	return b.anchor if b.order == Order.HOLD else Vector2.INF
+
+
+## Living units in the band of `unit_id`, in id order; empty for the hero or a unit of another side.
+func band_ids(side: int, unit_id: int) -> Array[int]:
+	var out: Array[int] = []
+	if (
+		unit_id < 0 or unit_id >= units.size()
+		or units[unit_id].side != side or units[unit_id].band == -1
+	):
+		return out
+	var b := units[unit_id].band
+	for u in units:
+		if u.side == side and not u.dead and u.band == b:
+			out.append(u.id)
+	return out
+
+
+## {anchor, facing} of every holding band with living units, by band id.
+func hold_marks(side: int) -> Array[Dictionary]:
+	var s := sides[side]
+	var living := { }
+	for u in units:
+		if u.side == side and not u.dead and u.band != -1:
+			living[u.band] = true
+	var out: Array[Dictionary] = []
+	for b: int in s.bands:
+		if living.has(b) and s.bands[b].order == Order.HOLD:
+			out.append({ anchor = s.bands[b].anchor, facing = s.bands[b].facing })
+	return out
+
+
+## `ids` that are living units of `side` in a band, sorted, each once.
+func _own_ids(side: int, ids: Array[int]) -> Array[int]:
+	var out: Array[int] = []
+	for id in ids:
+		if id >= 0 and id < units.size():
+			var u := units[id]
+			if u.side == side and not u.dead and u.band != -1:
+				out.append(id)
+	out.sort()
+	for i in range(out.size() - 1, 0, -1):
+		if out[i] == out[i - 1]:
+			out.remove_at(i)
+	return out
+
+
+func _band_size(side: int, b: int) -> int:
+	var n := 0
+	for u in units:
+		if u.side == side and not u.dead and u.band == b:
+			n += 1
+	return n
+
+
+## `ids` (own, living, sorted) become band `next_band`; new units of their classes join it; bands left without a
+## living unit go.
+func _new_band(side: int, ids: Array[int], order: int, anchor: Vector2, facing: Vector2) -> void:
+	var s := sides[side]
+	var b := s.next_band
+	s.next_band += 1
+	var classes := { }
+	for id in ids:
+		units[id].band = b
+		classes[units[id].cls] = true
+	s.bands[b] = {
+		order = order,
+		anchor = anchor,
+		facing = facing,
+		layout = "army" if classes.size() > 1 else "block",
+	}
+	for c: String in classes:
+		s.class_band[c] = b
+	var living := { }
+	for u in units:
+		if u.side == side and not u.dead:
+			living[u.band] = true
+	for k: int in s.bands.keys():
+		if not living.has(k):
+			s.bands.erase(k)
 	_orders_dirty = true
 
 
-## The group holds at the centre of its living units, facing as it did. No-op for an empty group.
-func halt(side: int, group: String) -> void:
-	var s := sides[side]
-	for g: String in _groups(group):
-		var sum := Vector2.ZERO
-		var n := 0
-		for u in units:
-			if u.side == side and u.cls == g and not u.dead:
-				sum += u.pos
-				n += 1
-		if n == 0:
-			continue
-		if s.orders[g] != Order.HOLD:
-			s.facings[g] = s.facing
-		s.anchors[g] = sum / n
-		s.orders[g] = Order.HOLD
-		if GameData.FORMATION[g].get("flank", false):
-			s.cav_flank = false
-		_orders_dirty = true
+## A new unit of a class group joins the band its class joins; a FOLLOW band if that one is gone.
+func _join_class_band(u: SimUnit) -> void:
+	var s := sides[u.side]
+	var b: int = s.class_band.get(u.cls, -1)
+	if not s.bands.has(b):
+		b = s.next_band
+		s.next_band += 1
+		s.bands[b] = {
+			order = Order.FOLLOW,
+			anchor = Vector2.ZERO,
+			facing = s.facing,
+			layout = "block",
+		}
+		s.class_band[u.cls] = b
+	u.band = b
 
 
 ## `dir` (length 0 to 1) times the hero's speed; read for a "human" side only.
@@ -465,7 +599,7 @@ func _think(u: SimUnit) -> void:
 		u.mode = Mode.HERO
 		var t := _nearest(u, u.pos)
 		u.target = t if t != null and u.pos.distance_to(t.pos) <= rch + t.radius else null
-	elif s.orders.get(u.cls, Order.CHARGE) != Order.CHARGE:
+	elif u.band != -1 and s.bands[u.band].order != Order.CHARGE:
 		u.mode = Mode.FORMATION
 		var lim := maxf(rch, GameData.HOLD_ENGAGE)
 		var t := _nearest(u, u.slot, lim)

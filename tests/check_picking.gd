@@ -26,8 +26,8 @@ func _initialize() -> void:
 		_send_click(pixel)
 		await process_frame
 		await process_frame
-		var anchor: Vector2 = b.sim.sides[0].anchors["inf"]
-		var held: bool = b.sim.sides[0].orders["inf"] == BattleSim.Order.HOLD
+		var anchor: Vector2 = b.sim.anchor_of(0, "inf")
+		var held: bool = b.sim.order_of(0, "inf") == BattleSim.Order.HOLD
 		var seen: Vector2 = root.get_mouse_position()
 		var by_camera: Vector2 = b.camera.ground_point(seen)
 		var e1 := anchor.distance_to(known)

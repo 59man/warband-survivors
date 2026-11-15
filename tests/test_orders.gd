@@ -72,7 +72,7 @@ func test_hold_point_outside_arena_is_clamped():
 	var s := army_only()
 	s.give_order(0, "inf", BattleSim.Order.HOLD, Vector2(-500, 9999))
 	run(s, 600)
-	var anchor: Vector2 = s.sides[0].anchors["inf"]
+	var anchor: Vector2 = s.anchor_of(0, "inf")
 	T.ok(s.arena.has_point(anchor), "stored anchor inside the arena")
 	T.eq(
 		anchor,
@@ -100,7 +100,7 @@ func test_all_targets_every_group():
 	var s := mixed_army_vs_far_enemy()
 	s.give_order(0, "all", BattleSim.Order.CHARGE)
 	for g in ["inf", "rng", "cav"]:
-		T.eq(s.sides[0].orders[g], BattleSim.Order.CHARGE, g)
+		T.eq(s.order_of(0, g), BattleSim.Order.CHARGE, g)
 
 
 func test_follow_moves_with_hero():
@@ -120,12 +120,12 @@ func test_follow_without_hero_holds(): # side has hero = ""
 
 func test_order_to_empty_group_is_harmless():
 	var s := army_only() # no cavalry in it
-	var before: int = s.sides[0].orders["cav"]
+	var before: int = s.order_of(0, "cav")
 	s.give_order(0, "cav", BattleSim.Order.CHARGE)
 	s.halt(0, "cav")
 	run(s, 30)
 	T.eq(s.group_count(0, "cav"), 0, "still empty, no error")
-	T.eq(s.sides[0].orders["cav"], before, "empty group's order unchanged")
+	T.eq(s.order_of(0, "cav"), before, "empty group's order unchanged")
 
 
 func test_infantry_in_front_of_ranged_when_following():
@@ -148,7 +148,7 @@ func test_war_cry_without_hero():
 func test_ai_side_attacks():
 	var s := mixed_army_vs_far_enemy() # side 1 controller "ai"
 	run(s, 60)
-	T.eq(s.sides[1].orders["inf"], BattleSim.Order.CHARGE, "ai ordered charge")
+	T.eq(s.order_of(1, "inf"), BattleSim.Order.CHARGE, "ai ordered charge")
 
 
 ## Side 0 human with `a` spearman, side 1 human (so it holds) with one ghoul `dx` metres to the right.
@@ -167,8 +167,8 @@ func test_hero_dies_while_following_groups_hold():
 	s.sides[0].hero.dead = true
 	var before := avg_x(s, "inf")
 	run(s, 90)
-	T.eq(s.sides[0].orders["inf"], BattleSim.Order.HOLD, "infantry holds")
-	T.eq(s.sides[0].orders["rng"], BattleSim.Order.HOLD, "archers hold")
+	T.eq(s.order_of(0, "inf"), BattleSim.Order.HOLD, "infantry holds")
+	T.eq(s.order_of(0, "rng"), BattleSim.Order.HOLD, "archers hold")
 	T.near(avg_x(s, "inf"), before, 3.0, "infantry stayed where it was")
 
 
@@ -177,8 +177,8 @@ func test_ai_side_orders_charge_after_one_step():
 	s.step()
 	for g in ["inf", "rng", "cav"]:
 		if s.group_count(1, g) > 0:
-			T.eq(s.sides[1].orders[g], BattleSim.Order.CHARGE, "ai " + g)
-	T.ok(s.sides[0].orders["inf"] != BattleSim.Order.CHARGE, "human side not ordered by the ai")
+			T.eq(s.order_of(1, g), BattleSim.Order.CHARGE, "ai " + g)
+	T.ok(s.order_of(0, "inf") != BattleSim.Order.CHARGE, "human side not ordered by the ai")
 
 
 func test_ai_wave_units_charge_at_once(): # side 1 has no cavalry until a wave brings it, mid-second
@@ -193,7 +193,7 @@ func test_ai_wave_units_charge_at_once(): # side 1 has no cavalry until a wave b
 		s.step()
 		steps += 1
 	T.eq(s.group_count(1, "cav"), 4, "wave spawned")
-	T.eq(s.sides[1].orders["cav"], BattleSim.Order.CHARGE, "ordered in the step it spawned")
+	T.eq(s.order_of(1, "cav"), BattleSim.Order.CHARGE, "ordered in the step it spawned")
 	var x0 := 0.0
 	for u in s.alive(1):
 		if u.cls == "cav":

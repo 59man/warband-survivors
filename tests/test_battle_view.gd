@@ -117,24 +117,29 @@ func test_ranged_hit_shows_a_tracer_that_goes_away():
 	T.eq(view.tracer_pool_size(), 1, "the pooled tracer was reused")
 
 
-func test_hold_marker_placed_oriented_reused_and_cleared():
-	T.ok(view.hold_marker(0, "inf") == null, "no marker yet")
-	view.show_hold_marker(0, "inf", Vector2(30, 40), Vector2.RIGHT)
-	var m := view.hold_marker(0, "inf")
-	T.ok(m != null and m.visible, "marker shown")
+func mark(p: Vector2, f: Vector2) -> Dictionary:
+	return { anchor = p, facing = f }
+
+
+func test_hold_marks_placed_oriented_reused_and_cleared():
+	T.eq(view.hold_markers(0).size(), 0, "no marker yet")
+	view.set_hold_marks(0, [mark(Vector2(30, 40), Vector2.RIGHT)])
+	var m: MeshInstance3D = view.hold_markers(0)[0]
+	T.ok(m.visible, "marker shown")
 	T.near(m.position.x, 30.0, 0.001, "x")
 	T.near(m.position.z, 40.0, 0.001, "z")
 	T.near(m.basis.z.normalized().x, 1.0, 0.01, "points along facing")
-	view.show_hold_marker(0, "inf", Vector2(10, 10), Vector2.DOWN)
-	T.ok(view.hold_marker(0, "inf") == m, "same node reused")
+	view.set_hold_marks(0, [mark(Vector2(10, 10), Vector2.DOWN)])
+	T.ok(view.hold_markers(0)[0] == m, "same node reused")
 	T.near(m.position.x, 10.0, 0.001, "moved")
 	T.near(m.basis.z.normalized().z, 1.0, 0.01, "turned")
-	view.show_hold_marker(1, "inf", Vector2(50, 50), Vector2.LEFT)
-	T.ok(view.hold_marker(1, "inf") != m, "one marker per side and group")
-	view.clear_hold_marker(0, "inf")
-	T.ok(not m.visible, "cleared marker hidden")
-	view.clear_hold_marker(0, "rng") # no marker there: nothing happens
-	view.show_hold_marker(0, "inf", Vector2(1, 1), Vector2.UP)
+	view.set_hold_marks(1, [mark(Vector2(50, 50), Vector2.LEFT)])
+	T.ok(view.hold_markers(1)[0] != m, "markers per side")
+	view.set_hold_marks(0, [mark(Vector2(1, 1), Vector2.UP), mark(Vector2(5, 5), Vector2.UP)])
+	T.eq(view.hold_markers(0).size(), 2, "one per mark")
+	view.set_hold_marks(0, [])
+	T.ok(not m.visible and not view.hold_markers(0)[1].visible, "cleared markers hidden")
+	view.set_hold_marks(0, [mark(Vector2(1, 1), Vector2.UP)])
 	T.ok(m.visible, "shown again")
 
 

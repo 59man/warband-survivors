@@ -82,12 +82,14 @@ func refresh(dt := 0.0) -> void:
 		if g == "all":
 			l.text = "%s [%s]  %s" % [">" if on else " ", key, GROUP_NAMES[g]]
 		else:
+			var n := sim.group_count(h, g)
+			var o := sim.order_of(h, g) # -1: the group's units have different orders, or there are none
 			l.text = "%s [%s]  %s  %d  -  %s" % [
 				">" if on else " ",
 				key,
 				GROUP_NAMES[g],
-				sim.group_count(h, g),
-				ORDER_NAMES[sim.sides[h].orders[g]],
+				n,
+				ORDER_NAMES[o] if o >= 0 else ("Mixed" if n > 0 else "-"),
 			]
 		if _row_on.get(g) != on: # recolour only when the selection changed
 			_row_on[g] = on

@@ -321,11 +321,7 @@ func _slow_tick() -> void:
 		):
 			ids.append(u.id)
 	view.renderer.set_selected(ids)
-	for g: String in GameData.GROUPS:
-		if s.orders[g] == BattleSim.Order.HOLD and sim.group_count(human, g) > 0:
-			view.show_hold_marker(human, g, s.anchors[g], s.facings[g])
-		else:
-			view.clear_hold_marker(human, g)
+	view.set_hold_marks(human, sim.hold_marks(human))
 
 # ---------- dev aid: --measure ----------
 

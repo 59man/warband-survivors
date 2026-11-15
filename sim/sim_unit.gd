@@ -22,6 +22,7 @@ var run := 0.0 # metres moved without stopping
 var dead := false
 var target: SimUnit
 var slot := Vector2.ZERO
+var band := -1 # SimSide.bands id; -1 for the hero
 var terrain := ""
 var mods := { }
 var buff_time := 0.0

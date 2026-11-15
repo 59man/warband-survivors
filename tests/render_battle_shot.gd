@@ -53,9 +53,10 @@ func _initialize() -> void:
 	rig.distance = distance
 	if hold:
 		var centre: Vector2 = rig.focus
-		view.show_hold_marker(0, "inf", centre + Vector2(6, -4), Vector2.RIGHT)
-		view.show_hold_marker(0, "rng", centre + Vector2(-2, 3), Vector2.RIGHT)
-		view.show_hold_marker(0, "cav", centre + Vector2(3, 8), Vector2.RIGHT)
+		var marks: Array[Dictionary] = []
+		for p in [Vector2(6, -4), Vector2(-2, 3), Vector2(3, 8)]:
+			marks.append({ anchor = centre + p, facing = Vector2.RIGHT })
+		view.set_hold_marks(0, marks)
 	for i in 4:
 		view.sync(1.0, 1.0 / 60.0)
 		await process_frame

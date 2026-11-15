@@ -93,16 +93,16 @@ func test_key_selects_and_orders():
 	var b := start("skirmish")
 	press(KEY_3)
 	press(KEY_F3)
-	T.eq(b.sim.sides[0].orders["cav"], BattleSim.Order.CHARGE, "cavalry charges")
-	T.eq(b.sim.sides[0].orders["inf"], BattleSim.Order.FOLLOW, "infantry untouched")
+	T.eq(b.sim.order_of(0, "cav"), BattleSim.Order.CHARGE, "cavalry charges")
+	T.eq(b.sim.order_of(0, "inf"), BattleSim.Order.FOLLOW, "infantry untouched")
 
 
 func test_click_holds_at_ground_point():
 	var b := start("skirmish")
 	press(KEY_1)
 	click(Vector2(900, 250))
-	T.eq(b.sim.sides[0].orders["inf"], BattleSim.Order.HOLD, "holding")
-	T.ok(b.sim.sides[0].anchors["inf"].distance_to(b.camera.ground_point(Vector2(900, 250))) < 0.5, "at the click")
+	T.eq(b.sim.order_of(0, "inf"), BattleSim.Order.HOLD, "holding")
+	T.ok(b.sim.anchor_of(0, "inf").distance_to(b.camera.ground_point(Vector2(900, 250))) < 0.5, "at the click")
 
 
 func test_no_hero_starts_in_command_mode():
@@ -140,9 +140,10 @@ func test_watched_battle_ignores_orders():
 	var b := start("mirror")
 	press(KEY_F3)
 	click(Vector2(600, 300))
-	for s in b.sim.sides:
+	for i in b.sim.sides.size():
 		for g in GameData.GROUPS:
-			T.eq(s.orders[g], BattleSim.Order.FOLLOW, "no order given")
+			if b.sim.group_count(i, g) > 0:
+				T.eq(b.sim.order_of(i, g), BattleSim.Order.FOLLOW, "no order given")
 	T.ok(b.hud.status_text().contains("Watching"), "HUD says watching")
 
 
@@ -150,10 +151,10 @@ func test_halt_follow_and_default_selection_is_all():
 	var b := start("skirmish")
 	press(KEY_F4)
 	for g in GameData.GROUPS:
-		T.eq(b.sim.sides[0].orders[g], BattleSim.Order.HOLD, "halted " + g)
+		T.eq(b.sim.order_of(0, g), BattleSim.Order.HOLD, "halted " + g)
 	press(KEY_F2)
 	for g in GameData.GROUPS:
-		T.eq(b.sim.sides[0].orders[g], BattleSim.Order.FOLLOW, "following " + g)
+		T.eq(b.sim.order_of(0, g), BattleSim.Order.FOLLOW, "following " + g)
 
 
 func test_hold_markers_follow_the_orders():
@@ -161,13 +162,21 @@ func test_hold_markers_follow_the_orders():
 	press(KEY_1)
 	click(Vector2(900, 250))
 	b._process(0.01)
-	var m := b.view.hold_marker(0, "inf")
-	T.ok(m != null and m.visible, "marker shown for the held group")
-	var other := b.view.hold_marker(0, "cav")
-	T.ok(other == null or not other.visible, "no marker for a group that follows")
+	var shown := b.view.hold_markers(0).filter(
+		func(m: MeshInstance3D) -> bool:
+			return m.visible,
+	)
+	T.eq(shown.size(), 1, "one marker, for the held group only")
+	var a := b.sim.anchor_of(0, "inf")
+	T.near(
+		Vector2(shown[0].position.x, shown[0].position.z).distance_to(a),
+		0.0,
+		0.01,
+		"at its anchor",
+	)
 	press(KEY_F2)
 	b._process(0.01)
-	T.ok(not b.view.hold_marker(0, "inf").visible, "marker cleared when it follows again")
+	T.ok(not shown[0].visible, "marker cleared when it follows again")
 
 
 func test_pause_toggles_and_shows_help():
@@ -183,15 +192,15 @@ func test_orders_while_paused_are_ignored():
 	press(KEY_ESCAPE)
 	press(KEY_3)
 	press(KEY_F3)
-	T.eq(b.sim.sides[0].orders["cav"], BattleSim.Order.FOLLOW, "paused")
+	T.eq(b.sim.order_of(0, "cav"), BattleSim.Order.FOLLOW, "paused")
 
 
 func test_gamepad_hold_at_crosshair_and_labels():
 	var b := start("skirmish")
 	pad(JOY_BUTTON_DPAD_LEFT)
 	pad(JOY_BUTTON_RIGHT_SHOULDER)
-	T.eq(b.sim.sides[0].orders["inf"], BattleSim.Order.HOLD, "R1 holds")
-	T.ok(b.sim.sides[0].anchors["inf"].distance_to(b.camera.centre_point()) < 0.5, "at the screen centre")
+	T.eq(b.sim.order_of(0, "inf"), BattleSim.Order.HOLD, "R1 holds")
+	T.ok(b.sim.anchor_of(0, "inf").distance_to(b.camera.centre_point()) < 0.5, "at the screen centre")
 	T.ok(b.hud.menu_text().contains("R1"), "menu shows pad labels after pad input")
 	press(KEY_F2)
 	T.ok(b.hud.menu_text().contains("F1"), "and keyboard labels after keys")
@@ -250,14 +259,14 @@ func trigger(axis: JoyAxis, value: float) -> void:
 func test_trigger_orders_once_per_pull():
 	var b := start("skirmish")
 	trigger(JOY_AXIS_TRIGGER_RIGHT, 1.0)
-	T.eq(b.sim.sides[0].orders["cav"], BattleSim.Order.CHARGE, "R2 pulled: charge")
+	T.eq(b.sim.order_of(0, "cav"), BattleSim.Order.CHARGE, "R2 pulled: charge")
 	b.sim.give_order(0, "all", BattleSim.Order.FOLLOW)
 	trigger(JOY_AXIS_TRIGGER_RIGHT, 1.0)
-	T.eq(b.sim.sides[0].orders["cav"], BattleSim.Order.FOLLOW, "still held: no second order")
+	T.eq(b.sim.order_of(0, "cav"), BattleSim.Order.FOLLOW, "still held: no second order")
 	trigger(JOY_AXIS_TRIGGER_RIGHT, 0.0)
-	T.eq(b.sim.sides[0].orders["cav"], BattleSim.Order.FOLLOW, "released: no order")
+	T.eq(b.sim.order_of(0, "cav"), BattleSim.Order.FOLLOW, "released: no order")
 	trigger(JOY_AXIS_TRIGGER_RIGHT, 1.0)
-	T.eq(b.sim.sides[0].orders["cav"], BattleSim.Order.CHARGE, "pulled again: charge again")
+	T.eq(b.sim.order_of(0, "cav"), BattleSim.Order.CHARGE, "pulled again: charge again")
 
 
 func test_a_while_paused_does_not_leave():
