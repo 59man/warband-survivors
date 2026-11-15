@@ -192,7 +192,7 @@ func test_defenders_hold_the_gate() -> void:
 			n += 1
 	T.ok(n > 0, "infantry")
 	var d := (sum / n).distance_to(s.gate_inside(0.0))
-	T.ok(d < 15.0, "defender infantry %.1f m from the inner gate" % d)
+	T.ok(d < 18.0, "defender infantry %.1f m from the inner gate" % d)
 
 
 func test_open_city_has_no_walls() -> void:

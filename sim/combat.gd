@@ -12,7 +12,7 @@ static func hit_multiplier(a: SimUnit, t: SimUnit) -> float:
 	if not t.mods.has("high_dmg"):
 		m *= a.mods.get("high_dmg", 1.0)
 	if a.cls == "cav":
-		m *= a.mods.get("cav_dmg", 1.0)
+		m *= a.mods.get("cav_dmg", 1.0) * t.mods.get("cav_in", 1.0)
 	if a.ranged:
 		m *= t.mods.get("ranged_in", 1.0)
 	return m

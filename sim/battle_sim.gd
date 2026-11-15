@@ -654,6 +654,8 @@ func _hit(u: SimUnit, t: SimUnit) -> void:
 	events.append(
 		{ kind = "hit", attacker = u.id, target = t.id, ranged = u.ranged, charged = charged }
 	)
+	if t == gate:
+		events.append({ kind = "gate_hit", attacker = u.id })
 	t.hp -= dmg
 	if t.hp <= 0.0:
 		t.dead = true

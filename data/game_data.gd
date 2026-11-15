@@ -132,7 +132,7 @@ const UNITS := {
 		cost = 20,
 	},
 	# A siege structure, not a troop: nobody recruits it, it never moves and the sim keeps it out of every count and
-	# group. BattleSetup.gate sets its hit points for a battle. ranged_in: arrows do this share of their damage to it.
+	# group. BattleSetup.gate sets its hit points for a battle. ranged_in: arrows (ranged_in) and cavalry (cav_in) do this share of their damage to it.
 	"gate": {
 		name = "Gate",
 		faction = "",
@@ -145,6 +145,7 @@ const UNITS := {
 		radius = 3.0,
 		structure = true,
 		ranged_in = 0.1,
+		cav_in = 0.3,
 	},
 }
 

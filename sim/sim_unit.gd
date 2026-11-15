@@ -52,5 +52,5 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.slot = pos
 	u.structure = d.get("structure", false)
 	if u.structure:
-		u.mods = { ranged_in = d.get("ranged_in", 1.0) } # Combat reads it like a terrain's
+		u.mods = { ranged_in = d.get("ranged_in", 1.0), cav_in = d.get("cav_in", 1.0) } # Combat reads it like a terrain's
 	return u

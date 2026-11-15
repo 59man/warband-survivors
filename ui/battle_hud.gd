@@ -386,9 +386,10 @@ static func help_text() -> String:
 static func _siege_help() -> String:
 	var gate: Dictionary = GameData.UNITS.gate
 	var t := "SIEGE   Walls, the gate and buildings block everyone; the computer plays attackers or defenders alike.\n"
-	t += "The gate has %d hit points and breaks for good: melee troops batter it, arrows do only %d %% damage.\n" % [
+	t += "The gate has %d hit points and breaks for good: melee troops batter it, arrows do only %d %% damage and cavalry %d %%.\n" % [
 		gate.hp,
 		roundi(gate.ranged_in * 100.0),
+		roundi(gate.cav_in * 100.0),
 	]
 	t += "%s: %s.\n" % [GameData.WALL_TOP.name, GameData.WALL_TOP.desc]
 	t += "The city falls when attackers of one side alone stand in the yard before the keep for %d s, or when the defenders are all dead.\n" % GameData.KEEP_TAKE_TIME
