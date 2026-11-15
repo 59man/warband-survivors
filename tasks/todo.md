@@ -15,14 +15,19 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
   task plan is being written to `docs/plans/phase-1-thin-slice.md`).
 - Phase 1 plan written (`docs/plans/phase-1-thin-slice.md`, routing table in "Task order and routing"). Task 10
   (names, screens) DONE: owner's picks in `docs/decisions.md` "Names and screens (phase 1)".
-- **Task 1 DONE 2026-11-15** (`b379ceb`, selfcheck exit 0, 115 tests). Headless profile, `field` seed 1:
-  size 1 step_avg 6.0 ms, size 2 14.3, size 3 24.6 (step_max 141); `think` is about 80 %. Task 2 trigger met.
-  Note for Task 3: `field` battles end after 9 to 15 s, so `--measure` records only about 6 to 12 s.
-- **NEXT ACTION:** Task 2 (tier-deep, main tree) and Task 11 (tier-deep, git worktree, merge into `phase-1` after)
-  running. Then: Task 3 owner measurement (`tools/perf_game.sh`), Tasks 5 and 7.
+- **Owner 2026-11-15: offline for the session; finish phase 1, then write the phase 2 plan and build it, without
+  asking.** OWNER STEPs get the best automatic stand-in and stay listed for the owner.
+- Phase 1 progress (branch `phase-1`; what each task changed against the plan: `docs/plans/phase-1-notes.md`):
+  done 1, 2 (25 -> 15 ms, 5 ms goal missed), 3 (measured on the real GPU in headless gamescope: ceiling 2000,
+  default 1.0; `docs/decisions.md` "Battle size (phase 1)"), 4 skipped (slow frames are sim spikes), 10, 11, 12,
+  15, 16. Agent worktrees live in `.claude/worktrees/` (gitignored, `.gdignore`).
+- **NEXT ACTION:** Task 5 (tier-deep, main tree) and Task 7 (tier-deep, worktree) running; merge 7 after 5. Then 6, 8,
+  9, 13, 14, 17, 18; Task 19 stand-in = scripted campaign + screenshots, the real playtest stays for the owner.
+- Owner's call when back: 3000 units needs a sim rule change (far units re-think less often, etc.); 2000 is the cap.
+- A sleep inhibitor (`systemd-inhibit ... sleep 43200`) keeps the desktop awake for this work, started 2026-11-15.
 
 ## Open, owner-requested (2026-11-14, after the phase 0 playtest)
-- [ ] Battle size: 500 to 3000 units per battle on the desktop at 60 fps, fallback about 1000. Battle size setting
+- [x] Battle size (Tasks 1-3, 2026-11-15: ceiling 2000 measured, 3000 needs a sim rule change): 500 to 3000 units per battle on the desktop at 60 fps, fallback about 1000. Battle size setting
       (one multiplier in the game data), measure `last_stand` at about 1000 / 2000 / 3000 with vsync off; approach C
       (`MultiMesh`) and lighter distant units if B falls short. Phase 1, first task.
 - [ ] Command UI: in command mode select specific troops with the mouse (click, shift-click, drag a box) and order
