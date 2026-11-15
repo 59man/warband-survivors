@@ -195,6 +195,7 @@ const TERRAIN := {
 ## offset: metres along the facing from the hero when following (negative = behind). flank: split left and right
 ## of the other groups. A rank holds FORMATION_RANK units, FORMATION_FILE apart sideways, FORMATION_ROW apart in depth.
 const GROUPS := ["inf", "rng", "cav"]
+const GROUP_NAMES := { "inf": "Infantry", "rng": "Ranged", "cav": "Cavalry", "all": "All groups" } # "all": every group
 const FORMATION := {
 	"inf": { offset = 3.5 },
 	"rng": { offset = -3.0 },

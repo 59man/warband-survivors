@@ -339,12 +339,18 @@ and fords become the places to hold or force: a small force can stop a large one
 across, and cavalry must find another way round. On the campaign map a road that crosses a river means a battle
 there is fought over the crossing. Units find their way to a crossing on their own when ordered across.
 
-**Groups and orders.** Each class is a group with its own order. Select a group, then give the order.
+**Groups, selection and orders.** Each class is a group. Select a group with its key, or pick specific troops (Total War
+style), then give the order; orders go to the selection. A picked band is the troops that were last given one order
+together.
 
 | Action | Keyboard and mouse | Gamepad |
 |---|---|---|
 | Select Infantry / Ranged / Cavalry / All | 1 / 2 / 3 / 4 | D-pad left / up / right / down |
-| Hold position at the pointer | F1 or left click | R1, aimed with the right stick |
+| Select the band under the pointer / crosshair | Left click | X (tap) |
+| Add it to the selection | Shift + left click | Y |
+| Select every own unit in a box | Left drag | Hold X and move the camera, release |
+| Clear the selection | Left click on empty ground | B |
+| Hold position at the pointer (selection) | F1 or right click | R1, aimed with the right stick |
 | Follow me | F2 | L1 |
 | Charge | F3 | R2 |
 | Halt where they stand | F4 | L2 |
@@ -355,8 +361,9 @@ there is fought over the crossing. Units find their way to a crossing on their o
 - **Charge:** every unit attacks the nearest enemy freely.
 - **Halt:** the group holds where it stands.
 - An order menu on screen shows each group's size and current order and the keys, and switches to gamepad labels.
-- **(owner, 2026-11-14)** In command mode the player also picks specific troops with the mouse (click, shift-click,
-  drag a box) and gives the order to that selection, as in Total War. Gamepad equivalent required. Planned for phase 1.
+- **(owner, 2026-11-14)** The player also picks specific troops (click, shift-click, drag a box) and gives the order to
+  that selection, as in Total War; left click selects and right click gives Hold. Built in phase 1. The gamepad does
+  the same with X, Y and B. A drag under 6 px is a click; the hero is never in a selection.
 
 **Formation.** Infantry in front in ranks of 12, ranged behind, cavalry on both flanks. A group holding alone
 forms its own block.

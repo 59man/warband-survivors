@@ -3,7 +3,10 @@ extends Node
 ## One playable battle: owns the sim, the 3D view, the camera and the HUD. Steps the sim at BattleSim.STEP from
 ## accumulated frame time, turns input into orders for the human side (the first side whose controller is "human";
 ## with none the battle is only watched) and reports the end with `finished`.
-## Dev aid: `-- --shot=<prefix>` saves <prefix>_1s.png, _15s.png and _help.png, then quits.
+## Troop selection (Total War style): left click a band, shift adds, left drag a box (a drag under DRAG_PX is a click),
+## click on empty ground clears; right click or F1 holds the selection at the point. Gamepad: X taps a band or, held
+## PAD_BOX_HOLD seconds while the camera moves, draws a box from the crosshair's first ground point; Y adds; B clears.
+## Dev aid: `-- --shot=<prefix>` saves <prefix>_1s.png, _15s.png, _drag.png (mid-drag) and _help.png, then quits.
 ## Dev aid: `-- --vsync=off` removes the frame cap; `-- --measure=<s>` is the frame-rate test: command mode, camera at the
 ## highest point over the middle of the field, 3 s of warm-up, then `s` seconds (or to the battle's end) of frame
 ## times, one PERF line printed and appended to build/perf/game.txt, then quit.
@@ -21,6 +24,10 @@ const DRAG_TURN := 0.003 # camera turn (rotate_by units) per pixel of middle-mou
 const LEAVE_LOCK_MS := 1000 # leave is ignored this long after the pause or result panel opens
 const MEASURE_WARMUP := 3.0 # sim seconds skipped before --measure records
 const PERF_FILE := "res://build/perf/game.txt"
+const DRAG_PX := 6.0 # a left drag shorter than this is a click
+const PICK_PX := 18.0 # a click picks the nearest unit this close (screen pixels)
+const PAD_PICK_PX := 60.0 # the crosshair is less exact than the mouse
+const PAD_BOX_HOLD := 0.3 # seconds X is held before it draws a box
 const TICK := 0.2 # seconds between selection, marker and group-count updates
 
 ## The setup the next battle scene starts with (set by the start menu before switching scenes).
@@ -35,7 +42,8 @@ var paused := false
 var over := false
 var left := false # leave() was called
 var human := -1 # side index of the person playing, -1 = watching
-var selected := "all" # a group of GameData.GROUPS or "all"
+var selection: Array[int] = [] # the units orders go to (own, living, never the hero)
+var selected_group := "all" # a group of GameData.GROUPS or "all" while the selection is that group; "" after a pick
 
 var _acc := 0.0
 var _size := 1.0 # the setup's battle size multiplier
@@ -50,6 +58,13 @@ var _measure_units := 0
 var _tick := TICK
 var _mouse_seen := false # no edge pan before the first pointer event (a headless or idle window reports 0,0)
 var _leave_ok_at := 0 # Time.get_ticks_msec() from which leave is accepted
+var _mouse_down := false # left button down, from _drag_from
+var _drag_from := Vector2.ZERO
+var _drag_add := false # shift was down at the press
+var _box := Rect2() # the box being drawn, viewport pixels
+var _boxing := false
+var _pad_x := -1.0 # seconds the pad's X has been held; -1 = up
+var _pad_from := Vector2.ZERO # ground point at the crosshair when X went down
 var _held := { } # action to true while a trigger axis is past its threshold, for one order per press
 
 
@@ -95,7 +110,7 @@ func start(setup: BattleSetup) -> void:
 	hud = BattleHud.new()
 	add_child(hud)
 	hud.setup(self)
-	_slow_tick()
+	select_group("all")
 
 
 func _process(delta: float) -> void:
@@ -131,6 +146,10 @@ func _process(delta: float) -> void:
 		sim.set_hero_move(human, Vector2.ZERO)
 	if not paused:
 		_move_camera(move, delta)
+		if _pad_x >= 0.0:
+			_pad_x += delta
+			if _pad_x >= PAD_BOX_HOLD:
+				_set_box(_pad_corner(), get_viewport().get_visible_rect().size / 2.0)
 	view.sync(blend, delta)
 	_tick += delta
 	if _tick >= TICK:
@@ -182,9 +201,13 @@ func _unhandled_input(e: InputEvent) -> void:
 	var names: Array = GameData.GROUPS + ["all"]
 	for i in mini(names.size(), Controls.SELECT.size()):
 		if _pressed(e, Controls.SELECT[i]):
-			selected = names[i]
-			_slow_tick()
-	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			select_group(names[i])
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		_left_button(e)
+	elif e is InputEventMouseMotion and _mouse_down:
+		if _boxing or e.position.distance_to(_drag_from) >= DRAG_PX:
+			_set_box(_drag_from, e.position)
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
 		order(BattleSim.Order.HOLD, camera.ground_point(e.position)) # the click's own viewport position
 	elif _pressed(e, &"hold"):
 		# F1 holds at the pointer, the pad's R1 at the crosshair in the screen centre
@@ -201,24 +224,147 @@ func _unhandled_input(e: InputEvent) -> void:
 	if _pressed(e, &"charge"):
 		order(BattleSim.Order.CHARGE)
 	if _pressed(e, &"halt"):
-		sim.halt(human, selected)
+		sim.halt_units(human, selection)
 		_slow_tick()
+	_pad_selection(e)
 	if _pressed(e, &"ability"):
 		sim.use_ability(human)
 	if _pressed(e, &"mode"):
 		mode = "captain" if mode == "command" and _hero() != null else "command"
 
 
-## Gives the selected group an order and updates the markers at once. HOLD always needs its point.
+## Gives the selection an order and updates the markers at once. HOLD always needs its point.
 func order(kind: int, point := Vector2.ZERO) -> void:
 	if human >= 0:
-		sim.give_order(human, selected, kind, point)
+		sim.order_units(human, selection, kind, point)
 		_slow_tick()
+
+
+## Selects a whole group of GameData.GROUPS, or "all". It follows the group (units that join later too).
+func select_group(group: String) -> void:
+	selected_group = group
+	selection.assign(sim.group_ids(human, group) if human >= 0 else [])
+	_slow_tick()
+
+
+## Selects `ids`, on top of the selection when `add`.
+func select_units(ids: Array[int], add := false) -> void:
+	var set := { }
+	if add:
+		for id in selection:
+			set[id] = true
+	for id in ids:
+		set[id] = true
+	selected_group = ""
+	selection.assign(set.keys())
+	selection.sort()
+	_slow_tick()
+
+
+## The band of the own unit (never the hero) whose screen point lies nearest to `screen_pos`, within `radius_px`;
+## empty when none does.
+func pick_band(screen_pos: Vector2, radius_px: float) -> Array[int]:
+	var best := -1
+	var best_d := radius_px
+	for u in _own_units():
+		var d := _screen_of(u).distance_to(screen_pos)
+		if d <= best_d:
+			best = u.id
+			best_d = d
+	return sim.band_ids(human, best) if best >= 0 else ([] as Array[int])
+
+
+## Own living units (never the hero) whose screen point lies in the box spanned by `a` and `b`.
+func units_in_box(a: Vector2, b: Vector2) -> Array[int]:
+	var r := Rect2(a, b - a).abs()
+	var out: Array[int] = []
+	for u in _own_units():
+		if r.has_point(_screen_of(u)):
+			out.append(u.id)
+	return out
+
+
+func _own_units() -> Array[SimUnit]:
+	var out: Array[SimUnit] = []
+	if human >= 0:
+		var hero := sim.sides[human].hero
+		for u in sim.units:
+			if u.side == human and not u.dead and u != hero:
+				out.append(u)
+	return out
+
+
+## Where a unit is on the screen: a metre above its feet, about its middle.
+func _screen_of(u: SimUnit) -> Vector2:
+	return camera.camera.unproject_position(
+		Vector3(u.pos.x, view.ground_height_at(u.pos) + 1.0, u.pos.y)
+	)
+
+
+func _left_button(e: InputEventMouseButton) -> void:
+	if e.pressed:
+		_mouse_down = true
+		_drag_from = e.position
+		_drag_add = e.shift_pressed
+	elif _mouse_down:
+		_mouse_down = false
+		if e.position.distance_to(_drag_from) < DRAG_PX:
+			var ids := pick_band(e.position, PICK_PX)
+			if not ids.is_empty():
+				select_units(ids, _drag_add)
+			elif not _drag_add:
+				select_units([] as Array[int])
+		else:
+			select_units(units_in_box(_drag_from, e.position), _drag_add)
+		_end_box()
+
+
+## The gamepad's X (tap: the band at the crosshair; held: a box), Y (add the band) and B (clear).
+func _pad_selection(e: InputEvent) -> void:
+	var centre := get_viewport().get_visible_rect().size / 2.0
+	if _pressed(e, &"pick"):
+		_pad_x = 0.0
+		_pad_from = camera.centre_point()
+	elif _pad_x >= 0.0 and e is InputEventJoypadButton and e.is_action_released(&"pick"):
+		if _boxing:
+			select_units(units_in_box(_pad_corner(), centre))
+		else:
+			var ids := pick_band(centre, PAD_PICK_PX)
+			if not ids.is_empty():
+				select_units(ids)
+		_end_box()
+	elif _pressed(e, &"pick_add"):
+		var ids := pick_band(centre, PAD_PICK_PX)
+		if not ids.is_empty():
+			select_units(ids, true)
+	elif _pressed(e, &"clear_pick") and not selection.is_empty():
+		select_units([] as Array[int])
+
+
+## The screen point of the ground the crosshair was over when X went down (the camera has moved since).
+func _pad_corner() -> Vector2:
+	return camera.camera.unproject_position(
+		Vector3(_pad_from.x, view.ground_height_at(_pad_from), _pad_from.y)
+	)
+
+
+func _set_box(a: Vector2, b: Vector2) -> void:
+	_box = Rect2(a, b - a).abs()
+	_boxing = true
+	hud.show_box(_box)
+
+
+func _end_box() -> void:
+	_boxing = false
+	_mouse_down = false
+	_pad_x = -1.0
+	hud.hide_box()
 
 
 func set_paused(on: bool) -> void:
 	paused = on
 	if on:
+		_end_box()
 		_leave_ok_at = Time.get_ticks_msec() + LEAVE_LOCK_MS
 	hud.show_help(on)
 
@@ -307,20 +453,26 @@ func _check_end() -> bool:
 	return true
 
 
-## Selection rings and hold markers follow the sim; a few times a second and after each order.
+## Selection rings and hold markers follow the sim; a few times a second and after each order. A group selection
+## follows its group; a picked one drops its dead. While a box is drawn the rings show what it would select.
 func _slow_tick() -> void:
 	_tick = 0.0
 	if human < 0:
 		return
-	var ids: Array[int] = []
-	var s := sim.sides[human]
-	for u in sim.units:
-		if (
-			u.side == human and not u.dead
-			and (selected == "all" or u.cls == selected) and u != s.hero
-		):
-			ids.append(u.id)
-	view.renderer.set_selected(ids)
+	if selected_group != "":
+		selection = sim.group_ids(human, selected_group)
+	else:
+		var live: Array[int] = []
+		for id in selection:
+			if not sim.units[id].dead:
+				live.append(id)
+		selection = live
+	var shown: Array[int] = selection
+	if _boxing:
+		shown = units_in_box(_box.position, _box.end)
+		if _mouse_down and _drag_add: # a shift-drag adds to the selection
+			shown.append_array(selection)
+	view.renderer.set_selected(shown)
 	view.set_hold_marks(human, sim.hold_marks(human))
 
 # ---------- dev aid: --measure ----------
@@ -384,16 +536,52 @@ func _measure_frame(delta: float) -> void:
 func _shots(prefix: String) -> void:
 	DirAccess.make_dir_recursive_absolute(prefix.get_base_dir())
 	await _shot_at(1.0, prefix + "_1s.png")
-	selected = "rng"
+	select_group("rng")
 	if human >= 0:
 		order(
 			BattleSim.Order.HOLD,
 			camera.ground_point(get_viewport().get_visible_rect().size * Vector2(0.62, 0.4)),
 		)
 	await _shot_at(15.0, prefix + "_15s.png")
+	if human >= 0:
+		await _shot_drag(prefix + "_drag.png")
 	set_paused(true)
 	await _shot_at(15.0, prefix + "_help.png")
 	get_tree().quit()
+
+
+## A left drag through the real input path, photographed while the button is still down: the box, and the rings of
+## the units in it. The box is around the middle of the own army (its mean screen point).
+func _shot_drag(path: String) -> void:
+	var own := _own_units()
+	if own.is_empty():
+		return
+	var mid := Vector2.ZERO
+	for u in own:
+		mid += _screen_of(u) / own.size()
+	var vp := get_viewport()
+	var from := mid - Vector2(150, 90)
+	var to := mid + Vector2(150, 90)
+	for step in [[true, from], [null, to]]:
+		var e: InputEvent
+		if step[0] == null:
+			var m := InputEventMouseMotion.new()
+			m.position = step[1]
+			m.button_mask = MOUSE_BUTTON_MASK_LEFT
+			e = m
+		else:
+			var m := InputEventMouseButton.new()
+			m.button_index = MOUSE_BUTTON_LEFT
+			m.position = step[1]
+			m.pressed = true
+			e = m
+		vp.push_input(e, true)
+	await get_tree().create_timer(TICK * 2.0).timeout # the rings follow the box on the slow tick
+	await _shot_at(sim.time, path)
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.position = to
+	vp.push_input(up, true)
 
 
 func _shot_at(t: float, path: String) -> void:

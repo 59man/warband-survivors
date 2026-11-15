@@ -2,7 +2,7 @@ class_name Controls
 extends RefCounted
 ## The InputMap, built in code (one place). Keys are physical, so WASD and 1 to 4 stay where they are on any layout.
 ## Gamepad: SDL3 names, A/B/X/Y by position. Devices are told apart by event type, never by device id (4.7).
-## Actions: move_*, select_1..4, hold, follow, charge, halt, ability, mode, pause, leave, reroll, cam_left/right (Q E and
+## Actions: move_*, select_1..4, pick (X), pick_add (Y), clear_pick (B), hold, follow, charge, halt, ability, mode, pause, leave, reroll, cam_left/right (Q E and
 ## right stick x), cam_in/out (right stick y).
 ## Campaign map: map_city (Y, C), map_end_turn (X, key X). A / B / D-pad come from Godot's own ui_accept, ui_cancel,
 ## ui_left/right/up/down (A and B are added here); pause (Start, Esc) opens the campaign menu too.
@@ -31,6 +31,10 @@ static func ensure() -> void:
 	]
 	for i in SELECT.size():
 		_act(SELECT[i], [KEY_1 + i], [pads[i]])
+	# the mouse does its own picking in Battle (left click, shift, drag); these are the gamepad's
+	_act("pick", [], [JOY_BUTTON_X]) # tap: the band at the crosshair; hold and move the camera: a box
+	_act("pick_add", [], [JOY_BUTTON_Y])
+	_act("clear_pick", [], [JOY_BUTTON_B])
 	_act("hold", [KEY_F1], [JOY_BUTTON_RIGHT_SHOULDER])
 	_act("follow", [KEY_F2], [JOY_BUTTON_LEFT_SHOULDER])
 	_act("charge", [KEY_F3], [], JOY_AXIS_TRIGGER_RIGHT, 1.0)
