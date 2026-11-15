@@ -86,3 +86,14 @@
   in the keep's yard behind a closed gate (nobody can reach anybody).
 - Open: at 20 s a siege preset is already over; the attacking archers arrive about when the gate breaks (about 6.7 s),
   so the "archers in a line" is barely visible in the `siege` preset; look at it with a stronger gate (Task 9).
+
+## Task 8 (6e9e86f, merged)
+- `CityLayouts.VILLAGE` (inner 48x40, keep 12x12, 2 tower places) and `CITY` (inner 120x92, keep 20x20, 6 tower
+  places); START node 1 is a village, node 2 (the Dead's home) a city. Even metres except the 6 m gate (edges +-3).
+- `add_city` keeps the east wall at least `CITY_EAST_MARGIN` (20 m) inside the arena: centre at
+  `max(60, east wall + 20)` from the east edge. `Presets.make(name, seed, size, city := "town", towers := 2)`.
+- City screen: the plan is drawn at `CityScreen.plan_scale(layout)` (at most 10 px/m, about 6.2 for the city); the
+  Towers button sits above the gate button.
+- A 300-unit garrison already spills out of the village walls (the town above about 400); nobody ends in blocked ground.
+- Dev shots: `render_battle_shot.gd --preset=siege --size=village|town|city --towers=N --watch --focus=... --distance=...`;
+  focus village (160,70), town (200,80), city west (180,100), city east (260,100) (camera max 70 m).
