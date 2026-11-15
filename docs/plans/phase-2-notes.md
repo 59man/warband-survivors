@@ -29,3 +29,13 @@
   because non-exact action matching makes plain Tab match `help_prev` too). Do not reuse them for another paused action.
 - A page fits when its panel's `get_combined_minimum_size()` is within 1280x800 (the test's check). `--shot` also
   writes `_help2.png` and `_help3.png`: look at page 3 when the siege rules grow.
+
+## Task 3 (fe1f685)
+- As planned: `UNITS.gate.cav_in = 0.3` (copied into `SimUnit.mods` beside `ranged_in`, applied in `Combat.hit_multiplier`
+  for cavalry attackers), `gate_hit {attacker}` event after every hit on the gate, `BattleAudio.pick` returns at most
+  one `gate_hit` (always heard, after `gate_break`); `gate_hit.ogg` plays for it. Help line in `_siege_help()` names the
+  cavalry share from data.
+- Changed an existing test: `test_defenders_hold_the_gate` threshold 15 -> 18 m. With cavalry at 0.3x the gate no longer
+  breaks within 5 s, so the defenders stay at their post (gate_inside(16), measured 15.6 m) instead of drifting in
+  after a break (13.9 m).
+- Siege now: gate holds longer; scripted siege still ends, attackers win (10.0 s, step_avg 4.11 ms).
