@@ -6,7 +6,7 @@ extends Node
 ## Troop selection (Total War style): left click a band, shift adds, left drag a box (a drag under DRAG_PX is a click),
 ## click on empty ground clears; right click or F1 holds the selection at the point. Gamepad: X taps a band or, held
 ## PAD_BOX_HOLD seconds while the camera moves, draws a box from the crosshair's first ground point; Y adds; B clears.
-## Dev aid: `-- --shot=<prefix>` saves <prefix>_1s.png, _15s.png, _drag.png (mid-drag) and _help.png, then quits.
+## Dev aid: `-- --shot=<prefix>` saves <prefix>_1s.png, _15s.png, _drag.png (mid-drag) and _help.png, _help2.png, _help3.png (the help pages), then quits.
 ## Dev aid: `-- --vsync=off` removes the frame cap; `-- --measure=<s>` is the frame-rate test: command mode, camera at the
 ## highest point over the middle of the field, 3 s of warm-up, then `s` seconds (or to the battle's end) of frame
 ## times, one PERF line printed and appended to build/perf/game.txt, then quit.
@@ -215,6 +215,11 @@ func _unhandled_input(e: InputEvent) -> void:
 	if paused:
 		if _pressed(e, &"leave"):
 			leave()
+		# Tab matches both actions (modifiers are ignored), so Shift decides for a key
+		elif _pressed(e, &"help_prev") and (not e is InputEventKey or e.shift_pressed):
+			hud.turn_help(-1)
+		elif _pressed(e, &"help_next"):
+			hud.turn_help(1)
 		return
 	if human < 0:
 		return
@@ -583,6 +588,9 @@ func _shots(prefix: String) -> void:
 		await _shot_drag(prefix + "_drag.png")
 	set_paused(true)
 	await _shot_at(15.0, prefix + "_help.png")
+	for i in range(1, BattleHud.help_pages().size()):
+		hud.show_help_page(i)
+		await _shot_at(15.0, "%s_help%d.png" % [prefix, i + 1])
 	get_tree().quit()
 
 

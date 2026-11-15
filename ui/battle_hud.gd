@@ -23,6 +23,7 @@ var _box: Panel
 var _menu: Control
 var _cross: Label
 var _help: Control
+var _help_page := 0
 var _result: Control
 var _result_label: Label
 var _pad := false
@@ -62,12 +63,8 @@ func setup(battle: Battle) -> void:
 	_cross.text = "+"
 	_cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_cross.visible = false
-	_help = _centred(
-		help_text(),
-		"PAUSED  -  Esc / Start to continue,  Enter / B to leave%s"
-		% (" unfought" if Battle.in_campaign() else " the battle"),
-		FONT,
-	)
+	_help = _centred("", "PAUSED", FONT)
+	show_help_page(0)
 	_result = _centred("", "", TITLE_FONT)
 	_result_label = _result.get_meta("body")
 	refresh()
@@ -172,9 +169,31 @@ func set_pad(on: bool) -> void:
 
 
 func show_help(on: bool) -> void:
+	if on:
+		show_help_page(0)
 	_help.visible = on
 	_since = REFRESH
 	refresh()
+
+
+func help_page() -> int:
+	return _help_page
+
+
+## Shows page `i` (wraps round) with the pause line and the page line as its title.
+func show_help_page(i: int) -> void:
+	var pages := help_pages()
+	_help_page = posmod(i, pages.size())
+	_help.get_meta("body").text = pages[_help_page]
+	_help.get_meta("title").text = (
+		"PAUSED  -  Esc / Start to continue,  Enter / B to leave%s\nPage %d / %d   LB / RB or Tab: more"
+		% [" unfought" if Battle.in_campaign() else " the battle", _help_page + 1, pages.size()]
+	)
+
+
+## Next (+1) or previous (-1) help page.
+func turn_help(step: int) -> void:
+	show_help_page(_help_page + step)
 
 
 func show_result(r: BattleResult) -> void:
@@ -266,7 +285,10 @@ func siege_text() -> String:
 		return ""
 	var t := "Open town"
 	if sim.gate != null:
-		t = "Gate broken" if sim.gate.dead else "Gate %d/%d" % [ceili(sim.gate.hp), int(sim.gate.max_hp)]
+		t = "Gate broken" if sim.gate.dead else "Gate %d/%d" % [
+			ceili(sim.gate.hp),
+			int(sim.gate.max_hp),
+		]
 	if sim.keep_hold > 0.0:
 		t += "    Keep: %s taking it %d/%d s" % [
 			_side_name(_keep_holder(sim)),
@@ -306,51 +328,58 @@ func _clock(seconds: float) -> String:
 	return "%d:%02d" % [floori(seconds / 60.0), int(seconds) % 60]
 
 
-## Terrain rules come from GameData.TERRAIN, numbers from GameData: the text follows the rules.
-static func help_text() -> String:
-	var t := "CONTROLS   keyboard and mouse  /  gamepad\n"
-	t += "Captain mode: WASD / left stick moves the Captain, the camera follows.  Tab / right stick click: switch mode.\n"
-	t += "Command mode: WASD or the mouse at the screen edge / left stick moves the camera.\n"
-	t += "Camera: Q E or middle-mouse drag / right stick left-right turns, wheel / right stick up-down zooms.\n"
-	t += "War cry: Space / A. Troops within %d m of the Captain attack twice as fast for %d s (ready again after %d s).\n" % [
+## The help in three pages, each short enough for the panel at 1280x800 with the 18 px font. Terrain rules come
+## from GameData.TERRAIN, numbers from GameData: the text follows the rules.
+static func help_pages() -> Array[String]:
+	var c := "CONTROLS   keyboard and mouse  /  gamepad\n"
+	c += "Captain mode: WASD / left stick moves the Captain, the camera follows.  Tab / right stick click: switch mode.\n"
+	c += "Command mode: WASD or the mouse at the screen edge / left stick moves the camera.\n"
+	c += "Camera: Q E or middle-mouse drag / right stick left-right turns, wheel / right stick up-down zooms.\n"
+	c += "War cry: Space / A. Troops within %d m of the Captain attack twice as fast for %d s (ready again after %d s).\n" % [
 		GameData.WAR_CRY_RADIUS,
 		GameData.WAR_CRY_TIME,
 		GameData.WAR_CRY_WAIT,
 	]
-	t += "Select group: 1 Infantry, 2 Ranged, 3 Cavalry, 4 All  /  D-pad left, up, right, down.\n"
-	t += "Select troops: left click a band, Shift + click adds, left drag a box  /  X a band, Y adds, hold X and move the camera for a box.\n"
-	t += "Click empty ground / B clears the selection. Orders go to the selection.\n"
-	t += "Pause and this help: Esc / Start.   Leave the battle (while paused or after it ends): Enter / B.\n"
-	t += "Orders to the selection (also listed bottom left):\n"
-	t += "   F1 or right click: Hold position at the mouse pointer  /  R1: hold at the crosshair in the screen centre\n"
-	t += "   F2 Follow me  /  L1        F3 Charge  /  R2        F4 Halt where they stand  /  L2\n"
-	t += "Hold = the line stays put, facing the nearest foe. Follow = keep formation around the Captain (no Captain: stand still).\n"
-	t += "Charge = attack freely.\n"
+	c += "Select group: 1 Infantry, 2 Ranged, 3 Cavalry, 4 All  /  D-pad left, up, right, down.\n"
+	c += "Select troops: left click a band, Shift + click adds, left drag a box  /  X a band, Y adds, hold X and move the camera for a box.\n"
+	c += "Click empty ground / B clears the selection. Orders go to the selection.\n"
+	c += "Pause and this help: Esc / Start.   Leave the battle (while paused or after it ends): Enter / B.\n"
+	c += "Help pages, while paused: Tab / RB next page, Shift + Tab / LB previous page."
+	var o := "ORDERS to the selection (also listed bottom left):\n"
+	o += "   F1 or right click: Hold position at the mouse pointer  /  R1: hold at the crosshair in the screen centre\n"
+	o += "   F2 Follow me  /  L1        F3 Charge  /  R2        F4 Halt where they stand  /  L2\n"
+	o += "Hold = the line stays put, facing the nearest foe. Follow = keep formation around the Captain (no Captain: stand still).\n"
+	o += "Charge = attack freely.\n"
 	var chain: Array[String] = [] # BEATS is one cycle: follow it round once
 	var g: String = GameData.BEATS.keys()[0]
 	for i in GameData.BEATS.size() + 1:
 		chain.append(GameData.GROUP_NAMES[g])
 		g = GameData.BEATS[g]
-	t += "COUNTERS   %s: x%.2f damage, and x%.2f the other way.\n" % [
+	o += "COUNTERS   %s: x%.2f damage, and x%.2f the other way.\n" % [
 		" beats ".join(chain),
 		GameData.ADV,
 		GameData.DISADV,
 	]
-	t += "Cavalry prefers ranged targets, on every side.\n"
+	o += "Cavalry prefers ranged targets, on every side.\n"
 	var best_cav_charge := 0.0
 	for k: String in GameData.UNITS:
 		if GameData.UNITS[k].cls == "cav":
 			best_cav_charge = maxf(best_cav_charge, GameData.UNITS[k].get("charge", 0.0))
-	t += "CHARGE BONUS: a melee unit that has run %d+ m hits much harder on impact (cavalry up to x%.1f).\n" % [
+	o += "CHARGE BONUS: a melee unit that has run %d+ m hits much harder on impact (cavalry up to x%.1f).\n" % [
 		GameData.CHARGE_RUN,
 		best_cav_charge,
 	]
-	t += "No bonus against infantry that stands still (braced), and none in forest or marsh. Pull back and charge again.\n"
-	t += "TERRAIN   works the same for every side\n"
+	o += "No bonus against infantry that stands still (braced), and none in forest or marsh. Pull back and charge again."
+	var t := "TERRAIN   works the same for every side\n"
 	for k: String in GameData.TERRAIN:
 		t += "%s: %s\n" % [GameData.TERRAIN[k].name, GameData.TERRAIN[k].desc]
 	t += _siege_help()
-	return t.strip_edges()
+	return [c, o, t.strip_edges()]
+
+
+## All the pages as one text.
+static func help_text() -> String:
+	return "\n".join(help_pages())
 
 
 ## The siege rules, from the numbers in GameData; the same for the side that attacks and the side that holds the town.
@@ -402,6 +431,7 @@ func _centred(body: String, title: String, title_size: int) -> Control:
 		var t := _label(v, title_size, false)
 		t.text = title
 		t.add_theme_color_override("font_color", GOLD)
+		c.set_meta("title", t)
 	var b := _label(v, FONT if title != "" else title_size, false)
 	b.text = body
 	c.set_meta("body", b)
