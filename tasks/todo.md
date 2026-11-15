@@ -26,10 +26,10 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
   the owner's playtest (Task 19 Step 1, `docs/task.md` task 1) is left. Selfcheck 272 tests, six scripted battles,
   one scripted campaign, exit 0 (2026-11-15).
   Agent worktrees live in `.claude/worktrees/` (gitignored, `.gdignore`).
-- **NEXT ACTION:** phase 2 on branch `phase-2`. Done and merged: Tasks 1, 2, 3, 4, 6, 7 (4967833); selfcheck 328
-  tests, exit 0. Running: Task 5 siege AI + time limit (main tree), Task 8 layouts (worktree branch `phase2-task8`,
-  merge after 5, paste its notes bullets into `docs/plans/phase-2-notes.md`). Then Task 9 (siege balance, tier-deep),
-  then phase close (owner exit test goes into `docs/task.md`).
+- **NEXT ACTION:** phase 2 on branch `phase-2`: Tasks 1-8 done and merged (selfcheck 356 tests, exit 0). Task 9
+  (siege balance, `tests/siege_balance.gd`, tier-deep) running in the main tree. Then phase close (Task 10): move the
+  siege exit test up in `docs/task.md`, update CLAUDE.md / design.md / plan.md status, selfcheck, commit. Merging into
+  `main` waits for the owner's playtests.
 - Owner 2026-11-15 (docs/task.md): no gamepad; pad testing waits for the Steam Deck phase.
 - Small open items from Task 17: the battle HUD status line shows the faction key ("Humans", "Dead") instead of the
   faction name; a fresh campaign offers auto-resolve on the first siege (odds about 3.2, the hero is 13 % of it).
