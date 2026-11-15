@@ -26,8 +26,11 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
   the owner's playtest (Task 19 Step 1, `docs/task.md` task 1) is left. Selfcheck 272 tests, six scripted battles,
   one scripted campaign, exit 0 (2026-11-15).
   Agent worktrees live in `.claude/worktrees/` (gitignored, `.gdignore`).
-- **NEXT ACTION:** phase 2 (`docs/plans/phase-2-sieges.md`) on branch `phase-2` (from `phase-1`): Task 2 in the
-  main tree (tier-deep), Task 1 in a worktree (tier-standard); then 3, 4, 5 in order, 6 and 7 beside them.
+- **NEXT ACTION:** phase 2 (`docs/plans/phase-2-sieges.md`) on branch `phase-2` (from `phase-1`): Task 2 running in
+  the main tree (tier-deep). Task 1 DONE on branch `phase2-task1` (290b595, 277 tests, selfcheck 0, shots looked at),
+  merge it after Task 2 and add its notes (help pages: `help_pages()`, page 3 gets siege rules; Tab/RB next,
+  Shift+Tab/LB previous, read only while paused) to `docs/plans/phase-2-notes.md`, plus the WALL_TOP help line.
+  Then 3, 4, 5 in order, 6 and 7 beside them.
 - Small open items from Task 17: the battle HUD status line shows the faction key ("Humans", "Dead") instead of the
   faction name; a fresh campaign offers auto-resolve on the first siege (odds about 3.2, the hero is 13 % of it).
 - Scripted campaign: the Humans' bot wins every seed by turn 42 (only 2 fought battles); balance is the owner's call.
