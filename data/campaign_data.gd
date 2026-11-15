@@ -103,14 +103,14 @@ const START := {
 		{
 			node = 1,
 			owner = -1,
-			size = "town",
+			size = "village",
 			buildings = { keep = 1, barracks = 0, market = 0, wall = 0 },
 			garrison = { },
 		},
 		{
 			node = 2,
 			owner = 1,
-			size = "town",
+			size = "city",
 			buildings = { keep = 2, barracks = 2, market = 1, wall = 1 },
 			garrison = { swarm = 600, shooter = 60, charger = 40 },
 		},
