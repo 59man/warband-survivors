@@ -68,3 +68,21 @@
   `BUILDINGS.wall.gate_hp` are floats.
 - City screen: the gate line is in `CityScreen.row_text("wall")`, only while below the maximum. Open: the city plan
   still draws a broken gate as whole.
+
+## Task 5 (9b8fd31)
+- As planned: `gate_outside`, `SIEGE_TIME_LIMIT` 900 (`over()` true at the limit, `winner()` the defender when two sides
+  are still in play), attacker and defender plans, `GATE_PLUG`, `CAV_WAIT`; added `RANGE_FRACTION` 0.8. `GATE_RANGED` is
+  gone (overflow archers on the ground follow their post like every ground group). The defender plan reads
+  `post_of`, so a person's deploy-panel posts bind the computer too; a "walls" post for a melee group is the gate post.
+- Beyond the plan: the defenders also fall back to the keep's yard when `keep_hold > 0` (attackers alone in it).
+  With only the spec's "inner outnumber ground" rule the scripted `defence` flipped to the attackers winning at 38 s: the
+  plug held the gate while the swarm walked past it and held the yard 10 s. With it: defenders win at 105 s. No hysteresis
+  (`ponytail:` in `SideAI._defend`).
+- The cut-off rule in `_think` now never sends a ranged attacker to the gate. Changed `test_attackers_go_for_the_gate`
+  (40 -> 55 m: the cavalry waits 40 m out). Plug units fight what is within `HOLD_ENGAGE` of their slot, so they stand
+  up to 8 m outside `inner` in the gap; the test allows that.
+- HUD siege line: `Time left m:ss` (`BattleHud.clock_text`); one help line names the limit. Scripted: siege 10.3 -> 12.0 s,
+  defence 19.1 -> 105.0 s (defenders now win), both far under 900 s. The time-limit test uses one archer against one spearman
+  in the keep's yard behind a closed gate (nobody can reach anybody).
+- Open: at 20 s a siege preset is already over; the attacking archers arrive about when the gate breaks (about 6.7 s),
+  so the "archers in a line" is barely visible in the `siege` preset; look at it with a stronger gate (Task 9).
