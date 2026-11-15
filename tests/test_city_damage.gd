@@ -23,7 +23,12 @@ func teardown() -> void:
 	vp.free()
 
 
-## Dead army at node 4 attacks Harrowgate (city 0, wall level 1, gate 3000).
+## The gate hit points at wall level `n`.
+func gate(n := 1) -> float:
+	return CampaignData.BUILDINGS.wall.gate_hp[n]
+
+
+## Dead army at node 4 attacks Harrowgate (city 0, wall level 1, a full gate).
 func with_siege(dead := { swarm = 300, shooter = 40, charger = 20 }) -> Campaign:
 	var c := Campaign.create(1)
 	var id := c.add_army(1, 4, dead)
@@ -60,7 +65,7 @@ func test_new_campaign_has_full_gates() -> void:
 			0.001,
 			"gate hp of city at node %d" % ct.node,
 		)
-	T.near(c.state.cities[0].gate_hp, 3000.0, 0.001, "Harrowgate wall 1")
+	T.near(c.state.cities[0].gate_hp, gate(1), 0.001, "Harrowgate wall 1")
 	T.near(c.state.cities[1].gate_hp, 0.0, 0.001, "no wall, no gate")
 
 
@@ -71,10 +76,31 @@ func test_battle_result_defaults_to_no_gate() -> void:
 func test_siege_result_leaves_the_damage() -> void:
 	var c := with_siege()
 	var st := c.battle_setup(1.0)
-	T.near(st.gate.hp, 3000.0, 0.001, "the setup carries the city's gate hp")
+	T.eq(st.size, 1.0, "size 1")
+	T.near(st.gate.hp, gate(1), 0.001, "the setup carries the city's gate hp")
 	c.apply_result(st, result_for(st, 1, 1200.0))
 	T.near(c.state.cities[0].gate_hp, 1200.0, 0.001, "defender won: damage stays")
 	T.eq(c.state.cities[0].owner, 0, "still the humans'")
+
+
+## Battle size scales the troops, so it scales the gate too (else its damage per second would scale and its hp not);
+## the result maps back by the same factor, never above the wall level's maximum.
+func test_gate_scales_with_battle_size() -> void:
+	var c := with_siege()
+	var st := c.battle_setup(0.5)
+	T.eq(st.size, 0.5, "size 0.5")
+	T.near(st.gate.hp, gate(1) * 0.5, 0.001, "half the city's gate")
+	T.near(st.gate.max_hp, gate(1) * 0.5, 0.001, "and half its maximum")
+	c.apply_result(st, result_for(st, 1, st.gate.hp))
+	T.eq(c.state.cities[0].gate_hp, gate(1), "an untouched gate maps back exactly")
+	c = with_siege()
+	st = c.battle_setup(0.5)
+	c.apply_result(st, result_for(st, 1, 1000.0))
+	T.near(c.state.cities[0].gate_hp, 2000.0, 0.001, "damage maps back by the size")
+	c = with_siege()
+	st = c.battle_setup(0.5)
+	c.apply_result(st, result_for(st, 1, gate(1)))
+	T.near(c.state.cities[0].gate_hp, gate(1), 0.001, "never above the maximum")
 
 
 func test_a_field_result_does_not_touch_gates() -> void:
@@ -83,7 +109,7 @@ func test_a_field_result_does_not_touch_gates() -> void:
 	c.move_army(0, 4)
 	var st := c.battle_setup(1.0)
 	c.apply_result(st, result_for(st, 0, -1.0))
-	T.near(c.state.cities[0].gate_hp, 3000.0, 0.001, "untouched")
+	T.near(c.state.cities[0].gate_hp, gate(1), 0.001, "untouched")
 
 
 func test_repair_per_round_and_stop_at_maximum() -> void:
@@ -91,10 +117,15 @@ func test_repair_per_round_and_stop_at_maximum() -> void:
 	var st := c.battle_setup(1.0)
 	c.apply_result(st, result_for(st, 1, 1200.0))
 	one_round(c)
-	T.near(c.state.cities[0].gate_hp, 1700.0, 0.001, "one round later +500")
+	T.near(
+		c.state.cities[0].gate_hp,
+		1200.0 + CampaignData.GATE_REPAIR,
+		0.001,
+		"one round later + GATE_REPAIR",
+	)
 	for i in 10:
 		one_round(c)
-	T.near(c.state.cities[0].gate_hp, 3000.0, 0.001, "never above the maximum")
+	T.near(c.state.cities[0].gate_hp, gate(1), 0.001, "never above the maximum")
 	T.near(c.state.cities[1].gate_hp, 0.0, 0.001, "a city without a wall stays at 0")
 
 
@@ -132,7 +163,7 @@ func test_wall_upgrade_resets_the_gate() -> void:
 	ct.building = { key = "wall", turns_left = 1 }
 	one_round(c)
 	T.eq(ct.buildings.wall, 2, "level 2")
-	T.near(ct.gate_hp, 6000.0, 0.001, "a new gate at the new maximum")
+	T.near(ct.gate_hp, gate(2), 0.001, "a new gate at the new maximum")
 
 
 func test_wall_built_from_nothing_gets_its_gate() -> void:
@@ -142,7 +173,7 @@ func test_wall_built_from_nothing_gets_its_gate() -> void:
 	ct.gate_hp = 0.0
 	ct.building = { key = "wall", turns_left = 1 }
 	one_round(c)
-	T.near(ct.gate_hp, 3000.0, 0.001, "level 1 maximum")
+	T.near(ct.gate_hp, gate(1), 0.001, "level 1 maximum")
 
 
 func test_auto_resolve_defender_wins_keeps_the_hp() -> void:
@@ -177,7 +208,7 @@ func test_auto_resolve_field_has_no_gate() -> void:
 func test_sim_result_reports_the_gate() -> void:
 	var c := with_siege()
 	var sim := BattleSim.new(c.battle_setup(1.0))
-	T.near(sim.result().gate_hp, 3000.0, 0.001, "whole")
+	T.near(sim.result().gate_hp, gate(1), 0.001, "whole")
 	sim.gate.hp = 1234.5
 	T.near(sim.result().gate_hp, 1234.5, 0.001, "damaged")
 	sim.gate.hp = -40.0
@@ -193,7 +224,7 @@ func test_partly_damaged_gate_starts_at_that_strength() -> void:
 	var sim := BattleSim.new(c.battle_setup(1.0))
 	T.ok(not sim.gate.dead, "standing")
 	T.near(sim.gate.hp, 1200.0, 0.001, "at 1200")
-	T.near(sim.gate.max_hp, 3000.0, 0.001, "of 3000")
+	T.near(sim.gate.max_hp, gate(1), 0.001, "of the level 1 maximum")
 	T.ok(sim.nav.is_blocked(sim.gate_rect.get_center()), "still shut")
 
 
@@ -227,6 +258,7 @@ func test_city_screen_wall_row_shows_the_damage() -> void:
 	c.state.cities[0].gate_hp = 1200.0
 	s.refresh()
 	T.ok(
-		"Gate 1200 / 3000, repairs 500 per turn" in s.row_text("wall"),
+		("Gate 1200 / %d, repairs %d per turn" % [gate(1), CampaignData.GATE_REPAIR])
+		in s.row_text("wall"),
 		"the line: " + s.row_text("wall"),
 	)

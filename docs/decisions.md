@@ -97,3 +97,73 @@ unit re-thinks, and mass deaths in contact). Faster drawing would not lift `low1
 rule change, which changes battle results and is the owner's call: far-away units re-think less often, a finer
 search grid, or the first charge spread over several steps. Not measured: the Steam Deck, frame rate with a real
 window on the desktop compositor.
+
+## Siege balance (phase 2)
+
+2026-11-15, measured by Claude (phase 2 plan Task 9) with `tests/siege_balance.gd`:
+
+    godot --headless --path . -s tests/siege_balance.gd -- [--seeds=5] [--cases=walls_hold,no_walls,assault]
+
+Every side computer-played, battle size 1, a town. The Humans hold it with about 105 troops (spearman 21, recruit 28,
+archer 21, hunter 21, squire 14). The Dead attack with swarm, charger and shooter in the `DEFENCE_DEAD` proportions,
+scaled until their `AutoResolve.strength` (troops only, no hero) is 1.5 x (1117 Dead) or 2.5 x (1861 Dead) the
+defender's. The defender is that small so that every battle stays within `MAX_BATTLE_UNITS` (2000), like a real one.
+`gate_break_s` is the median over all seeds, and a gate that held counts as never broken.
+
+Before (the data as it was):
+
+    SIEGE case=walls_hold wins=0/5 gate_break_s=13.9 time_s=42.0 breaks=5 lost_whole=0 attackers=1117 ratio=1.50
+    SIEGE case=gate_time wins=0/5 gate_break_s=13.9 time_s=42.0 breaks=5 lost_whole=0 attackers=1117 ratio=1.50
+    SIEGE case=no_walls wins=2/5 gate_break_s=- time_s=20.8 breaks=0 lost_whole=3 attackers=1117 ratio=1.50
+    SIEGE case=assault wins=0/5 gate_break_s=10.3 time_s=27.9 breaks=5 lost_whole=0 attackers=1861 ratio=2.50
+
+After:
+
+    SIEGE case=walls_hold wins=5/5 gate_break_s=55.2 time_s=72.5 breaks=4 lost_whole=0 attackers=1117 ratio=1.50
+    SIEGE case=gate_time wins=5/5 gate_break_s=55.2 time_s=72.5 breaks=4 lost_whole=0 attackers=1117 ratio=1.50
+    SIEGE case=no_walls wins=2/5 gate_break_s=- time_s=20.8 breaks=0 lost_whole=3 attackers=1117 ratio=1.50
+    SIEGE case=assault wins=0/5 gate_break_s=21.1 time_s=42.8 breaks=5 lost_whole=0 attackers=1861 ratio=2.50
+
+Targets: walls_hold, defender wins >= 3/5. gate_time, the gate breaks after 30 to 120 s. assault, the attacker wins
+>= 4/5 and every win comes with a gate break (`lost_whole=0`). no_walls, the defender wins at least 2 fewer than in
+walls_hold. All met. The whole run takes about 140 s (walls_hold 10.4 s per battle, no_walls 3.3 s, assault 14.6 s).
+
+The plan's no_walls target (defender wins <= 1/5) was dropped. No siege number takes part in a battle without walls:
+no gate, no towers, no wall-top, and the defenders simply charge. Only troop stats would move it, and those are field
+balance and the owner's call. Over 15 seeds the defenders won 5/15 without walls. Earlier, with unit lists in another
+placement order, it was 7/15 (see the finding about key order below). The new target only asks that walls matter.
+
+Changed values, old -> new:
+
+- `CampaignData.BUILDINGS.wall.gate_hp`: [0, 3000, 6000] -> [0, 30000, 60000]. A massed swarm does about 2000 hp a
+  second to the gate, so 6000 broke in 14 s.
+- `GameData.UNITS.gate.hp`: 3000 -> 30000. It equals `gate_hp[1]`; the presets use it.
+- `CampaignData.GATE_REPAIR`: 500 -> 5000. A full level-1 gate repairs in 6 turns.
+- `CampaignData.AUTO_GATE_WEIGHT`: 2.0 -> 0.2. Divided by the same 10 as the gate hp, so calculated sieges keep their
+  balance.
+- `GameData.UNITS.tower`: dmg 12 -> 20 (one shot kills a swarm, 18 hp), attack_time 1.5 -> 0.55. With the old towers
+  a stronger gate alone did not help. At 72000 hp the gate broke at 56 s and the defenders still lost 5/5. At 100000 it
+  never broke, and the time limit decided it. The tower's speed is a fine knob: 0.6 s gives 3/5 defender wins, 0.5 s
+  gives 5/5 but only 2 gate breaks.
+- Rule fix in the same task: a battle's gate hp is the city's times the battle size (`Campaign._base_setup`,
+  `Presets.make`). `apply_result` maps it back, clamped to the wall level's maximum. Before, the size scaled the troops,
+  and so the gate damage per second, but not the gate's hp.
+
+The help page states the gate's hp per wall level from `BUILDINGS.wall.gate_hp`, "times the battle size".
+
+Findings for the owner (not changed):
+
+- Balance is the owner's call. These scripted all-AI battles only show that walls matter at all.
+- `AutoResolve.strength` rates a spearman about 29 x a swarm (2600 against 90). Yet the Dead at 1.5 x the strength,
+  without walls, win only about two thirds of the time with 105 defenders. With 300 defenders an earlier run had the
+  Dead winning 5/5. So the outcome depends on army size, not only on the strength ratio, and calculated battles may be
+  off.
+- A massed swarm does about 2000 gate hp a second, many hundreds of attackers hitting at once. That is why the gate
+  needed 10 x the hit points.
+- A siege at size 0.25 in the scripted campaign (seed 1) now runs to the 900 s time limit. The swarm dies before the
+  7500 hp gate breaks, and the attacking cavalry keeps waiting `CAV_WAIT` metres out. The defender wins correctly, but a
+  person would wait 15 minutes. Before, the 3000 hp gate broke and the battle ended at 41 s.
+- Unit key order: `BattleSim._expand` sorts a side's unit keys. Keys written as `{ swarm = 300 }` are StringNames,
+  which Godot sorts by memory address, not alphabetically. So the placement order, and with it every result, can change
+  with unrelated code edits (the same seed gave walls_hold 4/5 and then 0/5 after a cosmetic change to the measuring
+  script). `tests/siege_balance.gd` uses String keys. The presets and the tests still use StringName keys.

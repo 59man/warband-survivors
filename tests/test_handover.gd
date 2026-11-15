@@ -64,7 +64,7 @@ func test_siege_pools_garrison_and_army() -> void:
 	T.eq(st.sides[1].units.hunter, 80, "garrison 40 + army 40")
 	T.eq(st.sides[1].units.spearman, 60, "army only")
 	T.eq(st.sides[1].hero, "hero", "the defending army's hero")
-	T.eq(st.gate.hp, 3000.0, "wall level 1 gate")
+	T.eq(st.gate.hp, CampaignData.BUILDINGS.wall.gate_hp[1], "wall level 1 gate")
 
 
 func test_open_city_without_wall() -> void:

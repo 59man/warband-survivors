@@ -374,10 +374,11 @@ func siege_text() -> String:
 		return ""
 	var t := "Open town"
 	if sim.gate != null:
-		t = "Gate broken" if sim.gate.dead else "Gate %d/%d" % [
-			ceili(sim.gate.hp),
-			int(sim.gate.max_hp),
-		]
+		t = (
+			"Gate broken"
+			if sim.gate.dead
+			else "Gate %d/%d" % [ceili(sim.gate.hp), int(sim.gate.max_hp)]
+		)
 	t += "    Time left %s" % clock_text(GameData.SIEGE_TIME_LIMIT - sim.time)
 	if sim.keep_hold > 0.0:
 		t += "    Keep: %s taking it %d/%d s" % [
@@ -484,8 +485,14 @@ static func help_text() -> String:
 static func _siege_help() -> String:
 	var gate: Dictionary = GameData.UNITS.gate
 	var t := "SIEGE   Walls, the gate and buildings block everyone; the computer plays attackers or defenders alike.\n"
-	t += "The gate has %d hit points and breaks for good: melee troops batter it, arrows do only %d %% damage and cavalry %d %%.\n" % [
-		gate.hp,
+	var levels: Array[String] = [] # "30000 hit points at wall level 1", "60000 at level 2", ...
+	var hp: Array = CampaignData.BUILDINGS.wall.gate_hp
+	for n in range(1, hp.size()):
+		levels.append(
+			("%d hit points at wall level %d" if n == 1 else "%d at level %d") % [hp[n], n]
+		)
+	t += "The gate has %s (times the battle size) and breaks for good.\n" % ", ".join(levels)
+	t += "Melee troops batter it, arrows do only %d %% damage and cavalry %d %%.\n" % [
 		roundi(gate.ranged_in * 100.0),
 		roundi(gate.cav_in * 100.0),
 	]

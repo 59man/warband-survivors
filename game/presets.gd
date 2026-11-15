@@ -109,7 +109,7 @@ static func make(name: String, seed: int, size := 1.0, city := "town", towers :=
 			CityLayouts.BY_SIZE[city],
 			0 if name == "defence" else 1,
 			1,
-			GameData.UNITS.gate.hp,
+			GameData.UNITS.gate.hp * st.size, # scaled with the troops (Campaign._base_setup does the same)
 			towers,
 		)
 		keep_clear = st.sides[0].at
