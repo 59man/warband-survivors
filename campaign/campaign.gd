@@ -310,9 +310,11 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 			CityLayouts.BY_SIZE[c.size],
 			1,
 			wall,
-			CampaignData.BUILDINGS.wall.gate_hp[wall],
+			c.gate_hp,
 			CampaignData.BUILDINGS.towers.count[c.buildings.get("towers", 0)],
 		)
+		if not st.gate.is_empty():
+			st.gate.max_hp = CampaignData.BUILDINGS.wall.gate_hp[wall]
 	else:
 		st.sides[0].at = Vector2(0.3 * st.arena.size.x, st.arena.size.y / 2.0)
 		st.sides[1].at = Vector2(0.7 * st.arena.size.x, st.arena.size.y / 2.0)
@@ -395,6 +397,8 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 			var a: Dictionary = state.armies[army_index(p.hero_army)]
 			a.hero = ""
 			a.hero_back = state.turn + CampaignData.HERO_OUT_TURNS
+	if pb.kind == "siege" and r.gate_hp >= 0.0:
+		state.cities[pb.city].gate_hp = r.gate_hp
 	if taken:
 		state.cities[pb.city].owner = parts[0].faction
 		state.armies[army_index(pb.attacker)].node = pb.node
@@ -501,11 +505,15 @@ func _new_round() -> void:
 		if state.factions[i].alive:
 			state.factions[i].gold += income(i)
 	for c: Dictionary in state.cities:
+		var gate_max: float = CampaignData.BUILDINGS.wall.gate_hp[c.buildings.get("wall", 0)]
+		c.gate_hp = minf(c.gate_hp + CampaignData.GATE_REPAIR, gate_max)
 		if c.building.is_empty():
 			continue
 		c.building.turns_left -= 1
 		if c.building.turns_left <= 0:
 			c.buildings[c.building.key] = c.buildings.get(c.building.key, 0) + 1
+			if c.building.key == "wall": # a new gate at the new level's full strength
+				c.gate_hp = CampaignData.BUILDINGS.wall.gate_hp[c.buildings.wall]
 			c.building = { }
 	for a: Dictionary in state.armies:
 		a.moves_left = CampaignData.ARMY_MOVES

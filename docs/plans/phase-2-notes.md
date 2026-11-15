@@ -46,3 +46,25 @@
 - `_wall_spots` drops spots inside a tower block (Task 2's note). A tower on the west wall takes the 6 m of wall nearest the gate on each side, so fewer wall places there; they are filled nearest the gate first as before.
 - Campaign: `Campaign.battle_setup` passes `BUILDINGS.towers.count[buildings.towers]`; the START cities have no `towers` key (read with `.get(..., 0)`), so no save-version change was needed for this task. Task 7 owns `SAVE_VERSION`.
 - Scripted (selfcheck, 301 tests): siege 10.3 s (was 10.0), step_avg 3.97 ms; defence 19.1 s, step_avg 4.10 ms; both still end with the attackers winning. The tower's tracer height is covered by a test (`shot_height`) and the model by the `defence` shot at 5 s and 8 s (`build/shots/towers.png`, `towers2.png`); no tracer was caught in the stills.
+
+## Task 6 (fb2350a, merged)
+- `BattleSim.set_posts(side, posts)` first takes every wall unit down (back to its ground position, `_wall[id] = 0`,
+  back into its class band), then runs `_take_posts` again; false after the first step, in a field battle, or for a
+  side that is not the defender. `SimSide.posts` holds the posts as given; `BattleSim.post_of(side, group)` reads
+  them with the defaults.
+- `Battle.deploying` is set in `start()` and ended by `_deploy_done()`; while true the sim does not step and orders
+  are ignored (pause and camera work). Anything that runs a battle without a person at the panel (`--measure`,
+  `--shot`) must call `_deploy_done()`. `--shot` writes `<prefix>_deploy.png` first.
+- Tree tests: containers are not laid out until a frame passes; `tests/test_deploy.gd` has a `_layout()` helper for
+  focus and rect checks — reuse it.
+- Open: the left stick moves the camera and the panel focus at once (D-pad is clean); the HUD shows "Ranged 80 -
+  Mixed" for a group standing on the walls (wall units are outside `group_ids`); a later task could say "On the walls".
+
+## Task 7 (3f42def, merged)
+- As planned: every city has `gate_hp`; `GATE_REPAIR` 500 per turn in `_new_round` (before the build countdown, so a
+  finished wall build then sets the new maximum); `SAVE_VERSION` 2; a gate with hp <= 0 starts dead in `BattleSim._init`
+  (cells open, no event); `BattleResult.gate_hp` (-1 = no gate, ignored by `apply_result`).
+- Beyond the plan: `setup.gate.max_hp` (optional) so the HUD shows `Gate 1200/3000`; `Campaign._base_setup` sets it.
+  `BUILDINGS.wall.gate_hp` are floats.
+- City screen: the gate line is in `CityScreen.row_text("wall")`, only while below the maximum. Open: the city plan
+  still draws a broken gate as whole.

@@ -2,7 +2,8 @@ class_name CampaignState
 extends RefCounted
 ## Everything a campaign is, as plain data, so it saves as one Dictionary. No rules here (see Campaign).
 ## factions: {key (GameData.FACTIONS), controller ("human"|"ai"), gold, home (map node), alive}.
-## cities: {node (map node), owner (factions index, -1 = nobody), size, buildings (key to level),
+## cities: {node (map node), owner (factions index, -1 = nobody), size, buildings (key to level), gate_hp (gate hit points,
+##   kept between battles, repaired each round),
 ##   building ({key, turns_left} or {}), garrison (unit key to count)}.
 ## armies: {id, faction (factions index), hero (unit key or ""), hero_back (turn the fallen hero returns, 0 = none),
 ##   units (unit key to count), node, moves_left, target (map node, -1 = none)}.
@@ -30,7 +31,8 @@ static func create(campaign_seed: int) -> CampaignState:
 	for f: Dictionary in CampaignData.START.factions:
 		s.factions.append(f.merged({ alive = true }))
 	for c: Dictionary in CampaignData.START.cities:
-		s.cities.append(c.duplicate(true).merged({ building = { } }))
+		var gate_hp: float = CampaignData.BUILDINGS.wall.gate_hp[c.buildings.get("wall", 0)]
+		s.cities.append(c.duplicate(true).merged({ building = { }, gate_hp = gate_hp }))
 	for a: Dictionary in CampaignData.START.armies:
 		var fresh := {
 			id = s.next_army_id,
