@@ -1,7 +1,9 @@
 class_name BattleSetup
 extends RefCounted
 ## What goes into a battle. Metres and seconds.
-## terrain: {kind, pos, r}. sides: {faction, controller ("human"|"ai"), hero (unit key or ""), units (key to count), at}.
+## terrain: {kind, pos, r}. sides: {faction, controller ("human"|"ai"), hero (unit key or ""), units (key to count), at,
+## posts (optional, read for a siege's defender only: group to a GameData.POSTS entry; missing groups use
+## GameData.DEFAULT_POSTS)}.
 ## waves: {side, at_time, units (key to count), from_angle}.
 ## blocks: {rect: Rect2, piece: String}, ground nobody enters (walls, gate, buildings); piece names a kit model for the view.
 

@@ -18,6 +18,7 @@ var radius: float
 var charge: float = 1.0
 var ranged: bool
 var structure := false # a gate: never moves or thinks, not a troop (GameData.UNITS.gate)
+var on_wall := false # posted on a wall-top: GameData.WALL_TOP mods, never moves, takes no orders, no band (-1)
 var cooldown := 0.0
 var run := 0.0 # metres moved without stopping
 var dead := false

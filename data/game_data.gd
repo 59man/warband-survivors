@@ -206,6 +206,24 @@ const TERRAIN := {
 	},
 }
 
+## A wall-top is a place, not a terrain: kept out of TERRAIN because random_terrain cycles through its keys. Ranged
+## troops posted on a wall stand there with these modifiers (same keys as TERRAIN) and never move; only ranged attacks
+## reach them. WALL_HEIGHT: the walkway of the kit's 6 m wall (tools/blender/city.py), where the view stands them.
+## WALL_SPACING: metres between wall places along a wall's middle line.
+const WALL_TOP := {
+	name = "Wall-top",
+	range = 1.3,
+	ranged_in = 0.5,
+	desc = "ranged +30 % range, half damage from arrows; nobody can climb up (ladders come later), troops posted here stay on the wall",
+}
+const WALL_HEIGHT := 5.3
+const WALL_SPACING := 1.2
+## Posts of a siege defender's groups (BattleSetup.sides[].posts, group -> post): "walls" (only WALL_GROUPS; the rest,
+## or with no walls, take "gate"), "gate" (hold just inside the gate) or "keep" (hold the keep's yard).
+const POSTS := ["walls", "gate", "keep"]
+const DEFAULT_POSTS := { rng = "walls", inf = "gate", cav = "keep" }
+const WALL_GROUPS := ["rng"]
+
 ## Formations and orders (legacy px / 20). Groups are the unit classes that take orders; the hero belongs to none.
 ## offset: metres along the facing from the hero when following (negative = behind). flank: split left and right
 ## of the other groups. A rank holds FORMATION_RANK units, FORMATION_FILE apart sideways, FORMATION_ROW apart in depth.

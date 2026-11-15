@@ -1,0 +1,203 @@
+extends RefCounted
+## Wall-tops and posts: the siege defender's ranged troops stand on the walls, never move, take no orders, and only
+## ranged attacks reach them. Needs the tree for the view check.
+
+var tree: SceneTree
+
+
+## Stands in for UnitRenderer (only the ground height is under test).
+class StubRenderer extends Node3D:
+	func setup(_colours: Array[Color]) -> void:
+		pass
+
+
+	func sync(_units: Array[SimUnit], _blend: float, _dt: float, _sim_time: float) -> void:
+		pass
+
+
+	func play(_event: Dictionary) -> void:
+		pass
+
+
+func needs_tree() -> bool:
+	return true
+
+
+## A siege of the TOWN held by side 1 (`defenders`), attacked by side 0 (`attackers`) standing `a_at` from the keep.
+func siege(
+	attackers: Dictionary,
+	defenders: Dictionary,
+	controller := "human",
+	walls := 1,
+	posts := { },
+	a_at := Vector2(-75, 0),
+) -> BattleSim:
+	var st := BattleSetup.new()
+	st.seed = 5
+	st.sides = [
+		{ faction = "humans", controller = controller, hero = "", units = attackers },
+		{ faction = "dead", controller = controller, hero = "", units = defenders, posts = posts },
+	]
+	st.add_city(CityLayouts.TOWN, 1, walls, 3000.0)
+	st.sides[0].at = st.keep.pos + a_at
+	return BattleSim.new(st)
+
+
+func on_wall(s: BattleSim) -> Array[SimUnit]:
+	var out: Array[SimUnit] = []
+	for u in s.units:
+		if u.on_wall and not u.dead:
+			out.append(u)
+	return out
+
+
+func in_a_wall_rect(s: BattleSim, p: Vector2) -> bool:
+	for b in s.blocks:
+		if b.piece == "wall" and b.rect.has_point(p):
+			return true
+	return false
+
+
+func test_ranged_take_the_walls() -> void:
+	var s := siege({ spearman = 10 }, { archer = 100 })
+	var w := on_wall(s)
+	T.eq(w.size(), 100, "every archer on the wall")
+	for u in w:
+		T.ok(in_a_wall_rect(s, u.pos), "on a wall rect: %s" % u.pos)
+	var close := 0
+	for i in w.size():
+		for j in range(i + 1, w.size()):
+			close += 1 if w[i].pos.distance_to(w[j].pos) < 1.0 else 0
+	T.eq(close, 0, "pairs closer than 1 m")
+
+
+func test_wall_fills_nearest_gate_first() -> void:
+	var s := siege({ spearman = 10 }, { archer = 10 })
+	var w := on_wall(s)
+	T.eq(w.size(), 10, "all ten up")
+	for u in w:
+		T.ok(u.pos.distance_to(s.gate_rect.get_center()) < 20.0, "near the gate: %s" % u.pos)
+
+
+func test_overflow_goes_to_the_gate() -> void:
+	var s := siege({ spearman = 10 }, { archer = 400 })
+	T.ok(
+		s.wall_spots.size() > 100 and s.wall_spots.size() < 400,
+		"some spots: %d" % s.wall_spots.size(),
+	)
+	T.eq(on_wall(s).size(), s.wall_spots.size(), "every spot taken")
+	for i in 60:
+		s.step()
+	var ground := 0
+	for u in s.units:
+		if u.side == 1 and not u.on_wall and not u.structure:
+			ground += 1
+			T.ok(not s.nav.is_blocked(u.pos), "ground archer in blocked ground: %s" % u.pos)
+	T.eq(ground, 400 - s.wall_spots.size(), "the rest stand on the ground")
+	T.ok(s.anchor_of(1, "rng").distance_to(s.gate_inside(SideAI.GATE_INFANTRY)) < 0.5, "the rest hold at the gate post")
+
+
+func test_melee_never_on_the_wall() -> void:
+	var s := siege({ spearman = 10 }, { spearman = 20, archer = 5 }, "human", 1, { inf = "walls" })
+	for u in on_wall(s):
+		T.ok(u.cls != "inf", "infantry on the wall")
+	T.eq(on_wall(s).size(), 5, "the archers still go up")
+
+
+func test_no_wall_no_wall_post() -> void:
+	var s := siege({ spearman = 10 }, { archer = 20 }, "human", 0)
+	T.eq(s.wall_spots.size(), 0, "no spots")
+	T.eq(on_wall(s).size(), 0, "nobody on a wall")
+
+
+func test_wall_units_never_move() -> void:
+	var s := siege(
+		{ spearman = 100, archer = 40 },
+		{ archer = 60, spearman = 30 },
+		"ai",
+		1,
+		{ },
+		Vector2(-60, 0),
+	)
+	var at := { }
+	for u in on_wall(s):
+		at[u.id] = u.pos
+	T.eq(at.size(), 60, "on the wall")
+	for i in 300:
+		s.step()
+	for id: int in at:
+		T.eq(s.units[id].pos, at[id], "wall unit %d stayed" % id)
+
+
+func test_orders_skip_wall_units() -> void:
+	var s := siege({ spearman = 10 }, { archer = 300 })
+	var wall: Array[int] = []
+	var at := { }
+	for u in on_wall(s):
+		wall.append(u.id)
+		at[u.id] = u.pos
+	s.give_order(1, "rng", BattleSim.Order.CHARGE)
+	s.order_units(1, wall, BattleSim.Order.HOLD, s.keep.pos)
+	s.halt_units(1, wall)
+	T.eq(s.order_of(1, "rng"), BattleSim.Order.CHARGE, "ground archers charge")
+	var ground := s.group_ids(1, "rng")
+	T.eq(ground.size(), 300 - wall.size(), "the order went to the ground archers only")
+	var start := { }
+	for id in ground:
+		start[id] = s.units[id].pos
+	for i in 90:
+		s.step()
+	for id in wall:
+		T.eq(s.units[id].pos, at[id], "wall unit %d stayed" % id)
+	var moved := 0
+	for id in ground:
+		moved += 1 if s.units[id].pos.distance_to(start[id]) > 3.0 else 0
+	T.ok(moved > ground.size() / 2, "ground archers moved: %d of %d" % [moved, ground.size()])
+
+
+func test_melee_cannot_target_wall_units() -> void:
+	var s := siege({ spearman = 200 }, { archer = 100 }, "ai")
+	T.eq(on_wall(s).size(), 100, "defenders only on the wall")
+	var bad := 0
+	for i in 600:
+		s.step()
+		for u in s.units:
+			if u.side == 0 and not u.dead and u.target != null and u.target.on_wall:
+				bad += 1
+	T.eq(bad, 0, "melee targets on the wall")
+
+
+func test_wall_top_mods() -> void:
+	var s := siege({ archer = 1 }, { archer = 1 })
+	var w := on_wall(s)[0]
+	T.near(s._reach[w.id], GameData.UNITS.archer.reach * 1.3, 0.001, "reach +30 %")
+	T.eq(w.mods, GameData.WALL_TOP, "wall-top mods")
+	var a := SimUnit.from_data("archer", 0, Vector2.ZERO, 99)
+	T.near(Combat.damage(a, w), GameData.UNITS.archer.dmg * 0.5, 0.001, "arrows do half")
+	for i in 30:
+		s.step()
+	T.eq(w.mods, GameData.WALL_TOP, "kept after thinking")
+
+
+func test_only_wall_defenders_left_battle_ends() -> void:
+	var s := siege({ spearman = 200 }, { archer = 100 }, "ai")
+	var steps := 0
+	while not s.over() and steps < 180 * 30:
+		s.step()
+		steps += 1
+	T.ok(s.over(), "over within 180 s (t %.0f s)" % s.time)
+	T.ok(s.gate.dead, "the gate was battered down")
+	T.eq(s.winner(), 0, "attacker wins")
+	T.eq(s.keep_taken_by, 0, "by taking the keep")
+
+
+func test_wall_units_drawn_on_top() -> void:
+	var s := siege({ spearman = 10 }, { archer = 10 })
+	var v := BattleView.new()
+	v.renderer = StubRenderer.new()
+	tree.root.add_child(v)
+	v.setup(s, [Color.BLUE, Color.RED] as Array[Color])
+	T.eq(v.ground_height_at(s.wall_spots[0]), GameData.WALL_HEIGHT, "on the wall")
+	T.eq(v.ground_height_at(s.keep.pos), 0.0, "in the yard")
+	T.eq(v.ground_height_at(s.gate_rect.get_center()), 0.0, "in the gate")
+	v.free()

@@ -11,7 +11,7 @@ func ai_siege(seed_n := 1, size := 1.0) -> BattleSim:
 	return BattleSim.new(st)
 
 
-## A siege with the given units; side 1 holds the town, every side is `controller`.
+## A siege with the given units; side 1 holds the town (its groups at `posts`), every side is `controller`.
 func custom(
 	attackers: Dictionary,
 	defenders: Dictionary,
@@ -19,6 +19,7 @@ func custom(
 	d_at: Vector2,
 	controller := "human",
 	walls := 1,
+	posts := { },
 ) -> BattleSim:
 	var st := BattleSetup.new()
 	st.seed = 3
@@ -36,6 +37,7 @@ func custom(
 			hero = "",
 			units = defenders,
 			at = Vector2.ZERO,
+			posts = posts,
 		},
 	]
 	st.add_city(CityLayouts.TOWN, 1, walls, 3000.0)
@@ -70,9 +72,10 @@ func attackers_inside(s: BattleSim) -> int:
 	return n
 
 
+## Nobody on the ground stands in blocked ground (units posted on a wall stand on it on purpose).
 func none_blocked(s: BattleSim) -> bool:
 	for u in s.units:
-		if not u.structure and s.nav.is_blocked(u.pos):
+		if not u.structure and not u.on_wall and s.nav.is_blocked(u.pos):
 			return false
 	return true
 
@@ -147,7 +150,15 @@ func test_keep_clock_resets() -> void:
 
 
 func test_a_defender_in_the_yard_stops_the_clock() -> void:
-	var s := custom({ spearman = 6 }, { swarm = 1 }, Vector2(0, 0), Vector2(1, 1))
+	var s := custom(
+		{ spearman = 6 },
+		{ swarm = 1 },
+		Vector2(0, 0),
+		Vector2(1, 1),
+		"human",
+		1,
+		{ inf = "keep" },
+	)
 	s.units[6].hp = 1.0e9 # the defender stays alive in the yard
 	for i in 400:
 		s.step()
