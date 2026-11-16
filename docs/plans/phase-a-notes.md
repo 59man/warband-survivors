@@ -123,3 +123,13 @@ about 5 % of the change is machine noise. Winners unchanged.
 - A selection deeper than its zone (a short line for many units) is clamped unit by unit, so several units can share
   a point at the zone edge; the crowd push spreads them after the start.
 - Selfcheck BATTLE lines: identical winners, times and survivors before and after (step_avg noise only).
+
+## Task 8
+
+- Removed every key/pad hint from buttons and hint lines: `UiTheme.action_button` is gone (plain `button`), the map and
+  town hint lines, the main menu "Move:" line, HUD group-row keys, order-menu keys, "(key: switch)" in the status line,
+  the Back button's "Esc · B". `UiTheme.hint` stays for the help pages only.
+- New `ui/campaign_help.gd` (`CampaignHelp`): overlay with the map and town controls, built from `Controls` through
+  `UiTheme.hint`. A Help button (bottom left) and key H (`campaign_help`, mouse/keyboard only, noted in decisions.md) open it.
+- Status line uses `GameData.FACTIONS[key].name` (`_side_name` removed, `_faction_name` used).
+- Tests: `tests/test_no_key_hints.gd`; old tests that asserted hints (order menu keys, Esc on Back) were changed.

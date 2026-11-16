@@ -1,0 +1,130 @@
+extends RefCounted
+## Owner 2026-11-15: no key or pad label next to a button or in a hint line; controls live in the help pages only.
+## Walks the visible Label / Button / RichTextLabel of every screen and fails on a binding shown as "[K]", "(K)", "K:",
+## a "key · pad" pair or a button that is only a key. The forbidden keys come from Controls through UiTheme.hint.
+
+const DIR := "user://test_no_key_hints"
+
+var tree: SceneTree
+var vp: SubViewport
+
+
+func needs_tree() -> bool:
+	return true
+
+
+func setup() -> void:
+	Controls.ensure()
+	vp = SubViewport.new()
+	vp.size = Vector2i(1280, 800)
+	tree.root.add_child(vp)
+	DirAccess.make_dir_recursive_absolute(DIR)
+	CampaignScene.save_dir = DIR
+
+
+func teardown() -> void:
+	vp.free()
+	CampaignScene.current = null
+	CampaignScene.save_dir = SaveGame.DIR
+
+
+## Every key / pad name some Controls action shows.
+func _names() -> Array[String]:
+	var out: Array[String] = []
+	for a in InputMap.get_actions():
+		if a.contains("/"):
+			continue
+		for part in UiTheme.hint(a).split(" · "):
+			if part != "" and not out.has(part):
+				out.append(part)
+	return out
+
+
+func _bad(text: String) -> String:
+	if text.contains(" · "):
+		return "key · pad pair"
+	for n in _names():
+		var q := RegEx.create_from_string(
+			"\\[%s\\]|\\(%s\\)|(^|\\s)%s:" % [_esc(n), _esc(n), _esc(n)],
+		)
+		if q.search(text) != null or text.strip_edges() == n:
+			return "'%s'" % n
+	return ""
+
+
+func _esc(s: String) -> String:
+	return RegEx.create_from_string("[\\\\.^$*+?()\\[\\]{}|]").sub(s, "\\$0", true)
+
+
+func _check(root: Node, what: String) -> void:
+	var seen := 0
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		if not (n is Label or n is Button or n is RichTextLabel) or not (n as Control).is_visible_in_tree():
+			continue
+		seen += 1
+		var t: String = n.get("text")
+		T.eq(_bad(t), "", "%s: '%s' shows no key" % [what, t])
+	T.ok(seen > 0, what + " has text")
+
+
+func test_checker_catches_hints() -> void:
+	T.ok(_bad("Hold [F1]") != "" and _bad("Esc · B") != "" and _bad("Space: war cry") != "", "finds them")
+	T.eq(_bad("Start the battle"), "", "plain words pass")
+
+
+func test_no_key_hints_on_screens() -> void:
+	var m: MainMenu = load("res://game/main_menu.tscn").instantiate()
+	m.save_dir = DIR
+	m.settings_path = DIR.path_join("settings.cfg")
+	vp.add_child(m)
+	_check(m, "main menu")
+	m.free()
+	var q: Node = load("res://game/quick_battle.tscn").instantiate()
+	vp.add_child(q)
+	_check(q, "quick battle menu")
+	q.free()
+	var c := Campaign.create(1)
+	var map := MapScreen.new()
+	vp.add_child(map)
+	map.open(c)
+	_check(map, "map")
+	map.free()
+	var city := CityScreen.new()
+	vp.add_child(city)
+	city.open(c, 0)
+	_check(city, "town")
+	city.open_panel()
+	_check(city, "town panel")
+	city.free()
+	var b: Battle = load("res://game/battle.tscn").instantiate()
+	vp.add_child(b)
+	b.start(Presets.make("skirmish", 1))
+	b._process(0.1)
+	b.hud.refresh()
+	_check(b.hud, "battle HUD")
+
+
+func test_campaign_help_has_the_keys_and_opens_from_the_map() -> void:
+	var c := Campaign.create(1)
+	var map := MapScreen.new()
+	vp.add_child(map)
+	map.open(c)
+	T.ok(not map._help.visible, "closed at first")
+	map._help.open()
+	T.ok(map._help.visible, "opens")
+	var t := CampaignHelp.text()
+	for a in [&"ui_accept", &"map_city", &"map_end_turn", &"city_panel", &"campaign_help"]:
+		T.ok(t.contains(UiTheme.hint(a)), "the help names %s" % a)
+
+
+func test_status_line_shows_faction_names() -> void:
+	var b: Battle = load("res://game/battle.tscn").instantiate()
+	vp.add_child(b)
+	b.start(Presets.make("skirmish", 1))
+	var s: String = b.hud.status_text_now()
+	for side in b.sim.sides:
+		T.ok(s.contains(GameData.FACTIONS[side.faction].name), "status names %s" % side.faction)
+		T.ok(not s.contains(side.faction.capitalize() + " "), "not the key %s" % side.faction)

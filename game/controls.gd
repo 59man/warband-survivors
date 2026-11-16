@@ -53,6 +53,7 @@ static func ensure() -> void:
 	_act("map_city", [KEY_C], [JOY_BUTTON_Y])
 	_act("map_end_turn", [KEY_X], [JOY_BUTTON_X])
 	_act("city_panel", [KEY_X], [JOY_BUTTON_X])
+	_act("campaign_help", [KEY_H]) # keyboard and mouse only for now: the pad path comes in phase 11
 	# Godot's own menu actions: A accepts and B cancels (the default map has no gamepad button for these here)
 	_pad_button(&"ui_accept", JOY_BUTTON_A)
 	_pad_button(&"ui_cancel", JOY_BUTTON_B)

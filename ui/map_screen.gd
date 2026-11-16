@@ -60,6 +60,7 @@ var _msg: Label
 var _open_city: Button
 var _confirm: Control
 var _yes: Button
+var _help: CampaignHelp
 
 
 ## Show a campaign for the faction whose turn it is. Focus goes to that faction's home node.
@@ -235,9 +236,13 @@ func _build() -> void:
 	_top = _layer(_draw_top)
 	_deco = _place_decoration()
 	_build_panel()
-	var hint := UiTheme.label(self, _hint_line(), MARK_FONT, UiTheme.DIM)
-	hint.position = Vector2(16, 734)
+	var help := UiTheme.button(self, "Help", Vector2(140, 48))
+	help.position = Vector2(16, 724)
+	help.focus_mode = Control.FOCUS_NONE # the map keeps the focus; H opens it too
 	_build_confirm()
+	_help = CampaignHelp.new() # last: over everything
+	add_child(_help)
+	help.pressed.connect(_help.open)
 
 
 ## A plain Control over the map that only draws (the parchment is a child, so the ink must be one after it).
@@ -256,19 +261,6 @@ func _empty_styles(b: Button) -> void:
 		var st := StyleBoxEmpty.new()
 		st.content_margin_bottom = 2.0
 		b.add_theme_stylebox_override(s, st)
-
-
-func _hint_line() -> String:
-	return (
-		"%s: select an army, march   %s: clear   %s: city   %s: end turn   %s: menu   Mouse: left click a banner, right click to march"
-		% [
-			UiTheme.hint(&"ui_accept"),
-			UiTheme.hint(&"ui_cancel"),
-			UiTheme.hint(&"map_city"),
-			UiTheme.hint(&"map_end_turn"),
-			UiTheme.hint(&"pause"),
-		]
-	)
 
 
 func _build_panel() -> void:
@@ -298,11 +290,10 @@ func _build_panel() -> void:
 	_open_city = _panel_button(
 		box,
 		"Open city",
-		&"map_city",
 		func() -> void:
 			_open(_focus_node),
 	)
-	_panel_button(box, "End turn", &"map_end_turn", _ask_end_turn)
+	_panel_button(box, "End turn", _ask_end_turn)
 
 
 func _wrapped(parent: Node, colour: Color) -> Label:
@@ -312,9 +303,9 @@ func _wrapped(parent: Node, colour: Color) -> Label:
 	return l
 
 
-## Mouse convenience: the same actions are on Y and X, so these never take focus away from the map.
-func _panel_button(parent: Node, text: String, action: StringName, on_press: Callable) -> Button:
-	var b := UiTheme.action_button(parent, text, action)
+## Mouse convenience: the same actions have keys, so these never take focus away from the map.
+func _panel_button(parent: Node, text: String, on_press: Callable) -> Button:
+	var b := UiTheme.button(parent, text)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(on_press)
@@ -340,10 +331,10 @@ func _build_confirm() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	box.add_child(row)
-	_yes = UiTheme.action_button(row, "Yes", &"ui_accept", Vector2(230, 52))
+	_yes = UiTheme.button(row, "Yes", Vector2(230, 52))
 	_yes.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_yes.pressed.connect(_confirmed)
-	var no := UiTheme.action_button(row, "No", &"ui_cancel", Vector2(230, 52))
+	var no := UiTheme.button(row, "No", Vector2(230, 52))
 	no.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	no.pressed.connect(_close_confirm)
 
@@ -507,7 +498,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if _locked:
 		return
-	if e.is_action_pressed(&"map_end_turn", false):
+	if e.is_action_pressed(&"campaign_help", false):
+		_help.open()
+	elif e.is_action_pressed(&"map_end_turn", false):
 		_ask_end_turn()
 	elif e.is_action_pressed(&"map_city", false):
 		_open(_focus_node)
@@ -817,22 +810,17 @@ func _update_panel() -> void:
 	_open_city.visible = city >= 0 and c.state.cities[city].owner == me
 
 
-## What to do next, with the keys: pick an army, or where to march.
+## What to do next: pick an army, or where to march.
 func _next_text() -> String:
-	var accept := UiTheme.hint(&"ui_accept")
 	if selected < 0:
 		for a: Dictionary in c.state.armies:
 			if a.faction == c.state.current:
-				return "Select an army: %s on its banner, or left click it." % accept
+				return "Select an army: click its banner."
 		return "No army in the field."
 	var a: Dictionary = c.state.armies[c.army_index(selected)]
-	var clear := "%s: clear the selection." % UiTheme.hint(&"ui_cancel")
 	if a.moves_left <= 0:
-		return "This army has marched this turn.\n" + clear
-	return "Choose where to march: move to a place and press %s, or right click it.\n%s" % [
-		accept,
-		clear,
-	]
+		return "This army has marched this turn."
+	return "Choose where to march: right click a place."
 
 
 func _selected_text() -> String:
@@ -851,10 +839,9 @@ func _selected_text() -> String:
 
 func _action_lines(n: int, city: int) -> Array[String]:
 	var out: Array[String] = []
-	var accept := UiTheme.hint(&"ui_accept")
 	var own := _own_army_at(n)
 	if own >= 0 and own != selected:
-		out.append("%s: select this army" % accept)
+		out.append("Select this army")
 	elif selected >= 0 and own < 0:
 		var a: Dictionary = c.state.armies[c.army_index(selected)]
 		var steps := c.path(a.node, n)
@@ -867,16 +854,15 @@ func _action_lines(n: int, city: int) -> Array[String]:
 				maxf(0.0, steps.size() - 1 - a.moves_left) / CampaignData.ARMY_MOVES
 			)
 			out.append(
-				"%s: %s (%d steps, %s)"
+				"%s (%d steps, %s)"
 				% [
-					accept,
-					"attack" if _hostile(n, city) else "march here",
+					"Attack" if _hostile(n, city) else "March here",
 					steps.size() - 1,
 					"this turn" if turns == 1 else "%d turns" % turns,
 				],
 			)
 	if city >= 0 and c.state.cities[city].owner == c.state.current:
-		out.append("%s: open the city" % UiTheme.hint(&"map_city"))
+		out.append("Open the city")
 	return out
 
 # ---- helpers ----

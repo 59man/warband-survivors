@@ -85,12 +85,12 @@ func _build() -> void:
 				_desc.text = DESCRIPTIONS.get(n, ""),
 		)
 		_buttons.append(b)
-	_seed_button = UiTheme.action_button(box, _seed_text(), &"reroll", Vector2(440, 44))
+	_seed_button = UiTheme.button(box, _seed_text(), Vector2(440, 44))
 	_seed_button.pressed.connect(_reroll)
 	_desc = _text(box, "", FONT, UiTheme.INK_DIM)
 	_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_desc.custom_minimum_size = Vector2(440, 64)
-	var q := UiTheme.action_button(box, "Back", &"ui_cancel", Vector2(440, 44))
+	var q := UiTheme.button(box, "Back", Vector2(440, 44))
 	q.pressed.connect(get_tree().change_scene_to_file.bind(MAIN_MENU))
 	_buttons.append(q)
 	_buttons[0].grab_focus.call_deferred()

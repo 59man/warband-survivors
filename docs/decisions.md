@@ -197,7 +197,7 @@ working. Phase 11 adds a pad path for every control listed here.
 
 Mouse/keyboard-only controls added since:
 
-- (none yet)
+- `campaign_help` (H, or the Help button): the campaign help page on the map and town screens (2026-11-16).
 
 ## Gameplay phases A and B (2026-11-16)
 

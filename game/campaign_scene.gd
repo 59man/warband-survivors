@@ -385,7 +385,7 @@ func _build_menu() -> void:
 	box.add_theme_constant_override("separation", 10)
 	p.add_child(box)
 	UiTheme.heading(box, "Menu")
-	_menu_buttons.resume = UiTheme.action_button(box, "Resume", &"pause", Vector2(640, 52))
+	_menu_buttons.resume = UiTheme.button(box, "Resume", Vector2(640, 52))
 	_menu_buttons.resume.pressed.connect(close_menu)
 	for slot in SLOT_ROWS:
 		var row := HBoxContainer.new()

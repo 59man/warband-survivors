@@ -275,20 +275,6 @@ func test_gamepad_hold_at_crosshair_and_labels():
 	pad(JOY_BUTTON_RIGHT_SHOULDER)
 	T.eq(b.sim.order_of(0, "inf"), BattleSim.Order.HOLD, "RB holds")
 	T.ok(b.sim.anchor_of(0, "inf").distance_to(b.camera.centre_point()) < 0.5, "at the screen centre")
-	T.ok(b.hud.menu_text().contains("RB"), "menu shows pad labels after pad input")
-	press(KEY_F2)
-	T.ok(b.hud.menu_text().contains("F1"), "and keyboard labels after keys")
-
-
-func test_order_menu_shows_the_hints_of_the_actions():
-	var b := start("skirmish")
-	var m: String = b.hud.menu_text()
-	for a: StringName in [&"hold", &"follow", &"charge", &"halt"] + Controls.SELECT:
-		T.ok(m.contains(UiTheme.hint(a).split(" · ")[0]), "menu names the key of %s" % a)
-	pad(JOY_BUTTON_Y) # a pad press switches the labels
-	m = b.hud.menu_text()
-	for a: StringName in [&"hold", &"follow", &"charge", &"halt"] + Controls.SELECT:
-		T.ok(m.contains(UiTheme.hint(a).split(" · ")[1]), "menu names the pad button of %s" % a)
 
 
 func test_ability_key():
@@ -301,7 +287,7 @@ func test_hud_status_and_menu_text():
 	var b := start("skirmish")
 	b._process(0.1)
 	var s: String = b.hud.status_text()
-	for want in ["Captain", "FPS", "Humans", "Dead"]:
+	for want in ["Captain", "FPS", GameData.FACTIONS.humans.name, GameData.FACTIONS.dead.name]:
 		T.ok(s.contains(want), "status has " + want)
 	var m: String = b.hud.menu_text()
 	for want in ["Infantry", "Ranged", "Cavalry", "Follow", "Charge", "Halt"]:

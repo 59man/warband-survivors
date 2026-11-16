@@ -97,15 +97,13 @@ func refresh(dt := 0.0) -> void:
 		if h < 0:
 			l.text = ""
 			continue
-		var key := _hint(Controls.SELECT[i]) if i < Controls.SELECT.size() else "?"
 		if g == "all":
-			l.text = "%s [%s]  %s" % [">" if on else " ", key, GameData.GROUP_NAMES[g]]
+			l.text = "%s  %s" % [">" if on else " ", GameData.GROUP_NAMES[g]]
 		else:
 			var n := sim.group_count(h, g)
 			var o := sim.order_of(h, g) # -1: the group's units have different orders, or there are none
-			l.text = "%s [%s]  %s  %d  -  %s" % [
+			l.text = "%s  %s  %d  -  %s" % [
 				">" if on else " ",
-				key,
 				GameData.GROUP_NAMES[g],
 				n,
 				ORDER_NAMES[o] if o >= 0 else ("Mixed" if n > 0 else "-"),
@@ -282,20 +280,7 @@ func result_text() -> String:
 
 
 func menu_commands() -> String:
-	var pick := (
-		"%s pick a band, %s add, hold %s + move: box\n%s clear the selection"
-		% [_hint(&"pick"), _hint(&"pick_add"), _hint(&"pick"), _hint(&"clear_pick")]
-		if _pad
-		else "Left click a band, Shift add, drag a box\nClick empty ground: clear"
-	)
-	return "\n%s\n\n%s  Hold position at %s\n%s  Follow me\n%s  Charge\n%s  Halt (hold where they stand)" % [
-		pick,
-		_hint(&"hold"),
-		"the crosshair" if _pad else "the mouse pointer (or right click)",
-		_hint(&"follow"),
-		_hint(&"charge"),
-		_hint(&"halt"),
-	]
+	return "\nLeft click a band, Shift add, drag a box\nClick empty ground: clear\n\nHold position\nFollow me\nCharge\nHalt (hold where they stand)"
 
 
 func status_text_now() -> String:
@@ -306,7 +291,7 @@ func status_text_now() -> String:
 		for u in sim.units:
 			if u.side == i and not u.dead and not u.structure:
 				n += 1
-		t += "    %s %d" % [_side_name(i), n]
+		t += "    %s %d" % [_faction_name(i), n]
 	t += "    FPS %d\n" % Engine.get_frames_per_second()
 	t += siege_text()
 	var h := _battle.human
@@ -318,13 +303,9 @@ func status_text_now() -> String:
 	elif s.hero.dead:
 		t += "Captain fallen"
 	else:
-		var cry := (
-			"ready (%s)" % _hint(&"ability")
-			if s.ability_wait <= 0.0
-			else "%d s" % ceili(s.ability_wait)
-		)
+		var cry := "ready" if s.ability_wait <= 0.0 else "%d s" % ceili(s.ability_wait)
 		t += "Captain %d/%d    War cry %s" % [ceili(maxf(s.hero.hp, 0.0)), int(s.hero.max_hp), cry]
-	t += "    %s mode (%s: switch)" % [_battle.mode.capitalize(), _hint(&"mode")]
+	t += "    %s mode" % _battle.mode.capitalize()
 	if _battle.paused:
 		t += "\nPAUSED"
 	return t
@@ -346,7 +327,7 @@ func siege_text() -> String:
 	t += "    Time left %s" % clock_text(GameData.SIEGE_TIME_LIMIT - sim.time)
 	if sim.keep_hold > 0.0:
 		t += "    Keep: %s taking it %d/%d s" % [
-			_side_name(_keep_holder(sim)),
+			_faction_name(_keep_holder(sim)),
 			floori(sim.keep_hold),
 			int(GameData.KEEP_TAKE_TIME),
 		]
@@ -365,14 +346,6 @@ func _keep_holder(sim: BattleSim) -> int:
 		if not u.dead and u.side != sim.defender and u.pos.distance_to(sim.keep.pos) <= sim.keep.r:
 			return u.side
 	return -1
-
-
-func _side_name(i: int) -> String:
-	var f: String = _battle.sim.sides[i].faction
-	for j in _battle.sim.sides.size():
-		if j != i and _battle.sim.sides[j].faction == f:
-			return "%s %d" % [f.capitalize(), i + 1]
-	return f.capitalize()
 
 
 ## The faction's name as the person knows it (GameData.FACTIONS name); "<name> 1" / "<name> 2" when two sides share one.
@@ -486,12 +459,6 @@ static func _siege_help() -> String:
 	return t
 
 
-## The key or the pad button of an action, whichever device was used last (`UiTheme.hint` has both, "key · pad").
-func _hint(action: StringName) -> String:
-	var parts := UiTheme.hint(action).split(" · ")
-	return parts[1] if _pad and parts.size() > 1 else parts[0]
-
-
 ## Light text on the 3D view: the theme's body font, a dark outline to read over any ground.
 func _label(parent: Node, size: int, outline := true) -> Label:
 	var l := Label.new()
@@ -542,7 +509,7 @@ func _build_help() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	v.add_child(row)
-	_help_continue = UiTheme.action_button(row, "Continue", &"pause", Vector2(320, 48))
+	_help_continue = UiTheme.button(row, "Continue", Vector2(320, 48))
 	var leave := UiTheme.button(
 		row,
 		"Leave unfought" if Battle.in_campaign() else "Leave the battle",
@@ -557,6 +524,5 @@ func _build_result() -> void:
 	var v: VBoxContainer = _result.get_meta("box")
 	_result_head = UiTheme.heading(v, "")
 	_result_label = UiTheme.label(v, "", FONT + 2)
-	_result_back = UiTheme.action_button(v, "Back", &"pause", Vector2(0, 52))
-	_result_back.get_child(0).text = "Esc · B" # the Back button's own keys: Enter never goes back
+	_result_back = UiTheme.button(v, "Back", Vector2(0, 52))
 	_result_back.pressed.connect(_battle.leave)

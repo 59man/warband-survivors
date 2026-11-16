@@ -133,27 +133,20 @@ func test_focused_place_gets_the_red_ink_outline() -> void:
 	T.ok(not s.focus_outlines().is_empty(), "still outlined after the panel closes")
 
 
-func test_actions_show_their_keys_and_back_leaves() -> void:
+func test_back_leaves_and_help_opens() -> void:
 	var s := _screen(Campaign.create(1))
 	var closed := []
 	s.closed.connect(
 		func():
 			closed.append(1),
 	)
-	T.ok("Esc" in _hint_text(s.back_button()), "Back shows Esc: " + _hint_text(s.back_button()))
 	T.ok(s.back_button().text == "Back to the map", "Back says where it goes")
-	T.ok("Enter" in s.row_text("keep"), "the build row names the key: " + s.row_text("keep"))
 	s.back_button().pressed.emit()
 	T.eq(closed.size(), 1, "the Back button leaves the screen")
-	s.open_panel()
-	T.ok("Esc" in _hint_text(s._panel_box.get_node("Close")), "the panel's Close shows Esc")
-
-
-func _hint_text(b: Button) -> String:
-	for ch in b.get_children():
-		if ch is Label:
-			return (ch as Label).text
-	return ""
+	s._help.open()
+	T.ok(s._help.visible, "the Help button opens the campaign help")
+	s._help.close()
+	T.ok(not s._help.visible, "and Close hides it")
 
 
 func test_market_build_costs_gold_and_shows_turns() -> void:

@@ -26,6 +26,7 @@ const WALL_FILL := Color("#8f7a55") # stone on the plan: a little darker than th
 var c: Campaign
 var city := -1
 var panel_open := false
+var _help: CampaignHelp
 
 var _places := { } # building key to its Button on the plan
 var _rows := { } # building key to its Label at the side
@@ -117,7 +118,7 @@ func row_text(key: String) -> String:
 	return head + "\nNext: %d g, %s - %s" % [
 		step.cost,
 		_turns(step.turns),
-		"%s builds it" % UiTheme.hint(&"ui_accept") if reason == "" else reason,
+		"can be built" if reason == "" else reason,
 	]
 
 
@@ -212,7 +213,9 @@ func say(text: String) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if c == null or not is_visible_in_tree():
 		return
-	if e.is_action_pressed(&"ui_cancel", false) or e.is_action_pressed(&"pause", false):
+	if e.is_action_pressed(&"campaign_help", false):
+		_help.open()
+	elif e.is_action_pressed(&"ui_cancel", false) or e.is_action_pressed(&"pause", false):
 		if panel_open:
 			close_panel()
 		else:
@@ -281,9 +284,13 @@ func _build() -> void:
 		_add_place(key, layout)
 	_top = _layer(_draw_top)
 	_build_side()
-	var hint := UiTheme.label(self, _hint_plan(), 18, UiTheme.DIM)
-	hint.position = Vector2(16, 734)
+	var help := UiTheme.button(self, "Help", Vector2(140, 48))
+	help.position = Vector2(16, 724)
+	help.focus_mode = Control.FOCUS_NONE # the plan keeps the focus; H opens it too
 	_build_panel()
+	_help = CampaignHelp.new() # last: over everything
+	add_child(_help)
+	help.pressed.connect(_help.open)
 
 
 ## The place of a building on the plan: the keep, the gate (the wall and gate building), the first tower place or a
@@ -351,22 +358,6 @@ func _layer(painter: Callable) -> Control:
 	return l
 
 
-func _hint_plan() -> String:
-	return "Arrows · D-pad: choose a place   %s: build   %s: garrison and recruits   %s: back to the map" % [
-		UiTheme.hint(&"ui_accept"),
-		UiTheme.hint(&"city_panel"),
-		UiTheme.hint(&"ui_cancel"),
-	]
-
-
-func _hint_panel() -> String:
-	return "Arrows · D-pad: choose   %s: do it   %s / %s: back to the plan" % [
-		UiTheme.hint(&"ui_accept"),
-		UiTheme.hint(&"city_panel"),
-		UiTheme.hint(&"ui_cancel"),
-	]
-
-
 func _build_side() -> void:
 	var p := PanelContainer.new()
 	p.position = SIDE_RECT.position
@@ -383,9 +374,9 @@ func _build_side() -> void:
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(spacer)
 	_summary = UiTheme.label(box, "")
-	_troops = UiTheme.action_button(box, "Garrison and recruits", &"city_panel", Vector2(0, 52))
+	_troops = UiTheme.button(box, "Garrison and recruits", Vector2(0, 52))
 	_troops.pressed.connect(open_panel)
-	_back = UiTheme.action_button(box, "Back to the map", &"ui_cancel", Vector2(0, 52))
+	_back = UiTheme.button(box, "Back to the map", Vector2(0, 52))
 	_back.pressed.connect(closed.emit)
 	_msg = _wrapped(box, UiTheme.WARN)
 
@@ -466,8 +457,7 @@ func _build_panel_body() -> void:
 		_add_troop_row(grid, key, can_promote)
 	_panel_msg = _wrapped(_panel_box, UiTheme.WARN)
 	_panel_msg.custom_minimum_size.x = 1000
-	UiTheme.label(_panel_box, _hint_panel(), 18, UiTheme.INK_DIM)
-	var close := UiTheme.action_button(_panel_box, "Close", &"ui_cancel", Vector2(0, 48))
+	var close := UiTheme.button(_panel_box, "Close", Vector2(0, 48))
 	close.name = "Close"
 	close.pressed.connect(close_panel)
 

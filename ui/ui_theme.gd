@@ -136,24 +136,7 @@ static func button(parent: Node, text: String, min_size := Vector2(0, 48)) -> Bu
 	return b
 
 
-## A button that does an action: its key and pad button show at the right ("C · Y", from `hint`).
-static func action_button(
-	parent: Node,
-	text: String,
-	action: StringName,
-	min_size := Vector2(0, 48),
-) -> Button:
-	var b := button(parent, text, min_size)
-	var h := label(b, hint(action), 18, DIM)
-	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	h.offset_right = -14
-	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	h.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return b
-
-
-## The keyboard key and the pad button of an action as read from the InputMap, e.g. "C · Y"; one of them alone if the
+## For help pages only (no button or hint line carries a key): the keyboard key and the pad button of an action as read from the InputMap, e.g. "C · Y"; one of them alone if the
 ## action has only that (the mouse does its own picking and the camera zoom has no key), "" for an unknown action.
 static func hint(action: StringName) -> String:
 	if not InputMap.has_action(action):
