@@ -68,6 +68,11 @@ grey-rectangle town plan, plain battle ground).
   over HUD, computer builds its keep). Selfcheck on `main` 443 tests exit 0, `--import` 0 errors. Notes per task:
   `docs/plans/phase-a-notes.md`; numbers in `docs/decisions.md` ("Auto-resolve (phase A)", "Campaign difficulty
   (phase A)"). Owner playtest task in `docs/user_task.md` (task 17): **owner plays after Phase B** (2026-11-16).
+- **Owner 2026-11-16 night: "going to sleep, work on auto-approve; when you finish phase B move to the next phase."**
+  So: finish Phase B (incl. Task 10 close and merge to `main`), then write the next phase plan (`docs/plan.md` order:
+  phase 3 "Battle depth": formations, morale, computer tactics, rivers) and build it without an approval stop; the
+  plan goes on `main` at once (cherry-pick). Only destructive actions stop the work. A sleep inhibitor (12 h) started
+  2026-11-16 ~22:30.
 - **Phase B BUILDING (2026-11-16):** owner said continue with the next phase (no approval stop). Plan
   `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
   `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`
