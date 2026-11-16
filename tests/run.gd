@@ -1,5 +1,5 @@
 extends SceneTree
-## godot --headless --path . -s tests/run.gd
+## godot --headless --path . -s tests/run.gd [-- --only=test_siege]
 ## Runs every res://tests/test_*.gd (sorted), each test_* method on a fresh instance.
 ## A runtime script error during a test (Godot logs it and aborts the method) fails that test.
 
@@ -27,9 +27,13 @@ func _initialize() -> void:
 	await process_frame # root is only inside the tree from the first frame on; tests that need it rely on this
 	var errors := ErrorCounter.new()
 	OS.add_logger(errors)
+	var only := "" # --only=name: just the test files whose name contains it
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):
+			only = a.get_slice("=", 1)
 	var files: Array = []
 	for f in DirAccess.get_files_at("res://tests"):
-		if f.begins_with("test_") and f.ends_with(".gd"):
+		if f.begins_with("test_") and f.ends_with(".gd") and (only == "" or f.contains(only)):
 			files.append(f)
 	files.sort()
 	var passed := 0

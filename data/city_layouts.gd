@@ -1,44 +1,43 @@
 class_name CityLayouts
-## Where walls, gate, keep and buildings stand in a city, per city size. Metres, relative to the city centre; the gate
-## faces west (-x). The city screen draws this as a plan; the siege battle builds its blocks from the same numbers.
-## `piece` of a building is the CampaignData.BUILDINGS key it stands for, or "house" (scenery).
+## Where the wall, gate, towers, ladder spots, keep and buildings stand in a city, per city size. Metres, relative to
+## the city centre. One straight wall runs north-south across the whole battlefield (BattleSetup.add_city stretches it
+## to the arena's height) with one gate in it; the attacker comes from the open west, the town lies east of the wall,
+## `depth` metres deep, the keep at the back. The city screen draws this as a plan; the siege battle builds its blocks
+## from the same numbers. `piece` of a building is the CampaignData.BUILDINGS key it stands for, or "house" (scenery).
+## wall_x: the wall's centre line. gate_y: the gate's middle. towers: tower places as y along the wall, nearest the
+## gate first (the campaign builds them in this order). ladders: ladder spots as y on the wall's outer face, nearest the
+## gate first, each at least one gate width clear of the gate and of every tower.
 
-## Thickness of every wall, the gate and the wall-top, metres. A wall's outer face is where it was; it grows inwards.
+## Thickness of the wall, the gate and the wall-top, metres.
 const WALL_T := 4.0
+const GATE_W := 6.0 # the gate's width along the wall, like the kit's gate piece
+const TOWER_SIZE := 6.0 # metres: a tower's block is a square this wide
 
 const VILLAGE := {
-	walls = [
-		Rect2(-26, -22, 52, WALL_T),
-		Rect2(-26, 18, 52, WALL_T),
-		Rect2(22, -18, WALL_T, 36),
-		Rect2(-26, -18, WALL_T, 15),
-		Rect2(-26, 3, WALL_T, 15),
-	],
-	gate = Rect2(-26, -3, WALL_T, 6),
-	keep = { rect = Rect2(8, -6, 12, 12), zone = Vector2(3, 0), r = 5.0 },
+	wall_x = -26.0,
+	gate_y = 0.0,
+	depth = 50.0,
+	towers = [-9.0, 9.0], # odd, so the 6 x 6 m block stays on the 2 m grid
+	ladders = [-21.0, 21.0],
+	keep = { rect = Rect2(10, -6, 12, 12), zone = Vector2(5, 0), r = 5.0 },
 	buildings = [
 		{ piece = "barracks", rect = Rect2(-14, -16, 10, 6) },
 		{ piece = "market", rect = Rect2(-14, 10, 10, 6) },
 		{ piece = "house", rect = Rect2(0, -16, 6, 4) },
 		{ piece = "house", rect = Rect2(0, 12, 6, 4) },
 	],
-	towers = [Vector2(-25, -9), Vector2(-25, 9)], # on the wall either side of the gate
-	inner = Rect2(-22, -18, 44, 36),
 	min_arena = Vector2(200, 120),
 	defend_at = Vector2(-12, 0),
-	attack_at = Vector2(-80, 0),
+	attack_at = Vector2(-82, 0),
 }
 
 const TOWN := {
-	walls = [
-		Rect2(-40, -32, 80, WALL_T),
-		Rect2(-40, 28, 80, WALL_T),
-		Rect2(36, -28, WALL_T, 56),
-		Rect2(-40, -28, WALL_T, 25),
-		Rect2(-40, 3, WALL_T, 25),
-	],
-	gate = Rect2(-40, -3, WALL_T, 6),
-	keep = { rect = Rect2(14, -8, 16, 16), zone = Vector2(8, 0), r = 6.0 },
+	wall_x = -42.0,
+	gate_y = 0.0,
+	depth = 80.0,
+	towers = [-9.0, 9.0, -33.0, 33.0],
+	ladders = [-21.0, 21.0, -45.0, 45.0],
+	keep = { rect = Rect2(20, -8, 16, 16), zone = Vector2(13, 0), r = 6.0 },
 	buildings = [
 		{ piece = "barracks", rect = Rect2(-20, -26, 14, 8) },
 		{ piece = "market", rect = Rect2(-20, 16, 12, 8) },
@@ -47,23 +46,18 @@ const TOWN := {
 		{ piece = "house", rect = Rect2(20, -26, 6, 5) },
 		{ piece = "house", rect = Rect2(20, 20, 6, 5) },
 	],
-	towers = [Vector2(-39, -9), Vector2(-39, 9), Vector2(39, -31), Vector2(39, 31)], # odd centres so the 6 x 6 m block stays on the 2 m grid: its inner face lines up with the wall's, it juts 2 m out; nearest the gate first
-	inner = Rect2(-36, -28, 72, 56), # the ground inside the walls: attackers in here mean the defenders charge
 	min_arena = Vector2(260, 160),
-	defend_at = Vector2(-10, 0),
-	attack_at = Vector2(-95, 0),
+	defend_at = Vector2(-14, 0),
+	attack_at = Vector2(-99, 0),
 }
 
 const CITY := {
-	walls = [
-		Rect2(-62, -48, 124, WALL_T),
-		Rect2(-62, 44, 124, WALL_T),
-		Rect2(58, -44, WALL_T, 88),
-		Rect2(-62, -44, WALL_T, 41),
-		Rect2(-62, 3, WALL_T, 41),
-	],
-	gate = Rect2(-62, -3, WALL_T, 6),
-	keep = { rect = Rect2(30, -10, 20, 20), zone = Vector2(22, 0), r = 8.0 },
+	wall_x = -62.0,
+	gate_y = 0.0,
+	depth = 120.0,
+	towers = [-9.0, 9.0, -33.0, 33.0, -57.0, 57.0],
+	ladders = [-21.0, 21.0, -45.0, 45.0, -69.0, 69.0],
+	keep = { rect = Rect2(36, -10, 20, 20), zone = Vector2(27, 0), r = 8.0 },
 	buildings = [
 		{ piece = "barracks", rect = Rect2(-44, -38, 16, 10) },
 		{ piece = "market", rect = Rect2(-44, 28, 14, 10) },
@@ -76,19 +70,32 @@ const CITY := {
 		{ piece = "house", rect = Rect2(24, 32, 6, 6) },
 		{ piece = "house", rect = Rect2(40, 32, 6, 6) },
 	],
-	towers = [
-		Vector2(-61, -9),
-		Vector2(-61, 9), # either side of the gate
-		Vector2(-61, -47),
-		Vector2(-61, 47), # the west corners
-		Vector2(61, -47),
-		Vector2(61, 47), # the east corners
-	],
-	inner = Rect2(-58, -44, 116, 88),
 	min_arena = Vector2(300, 200),
-	defend_at = Vector2(-30, 0),
-	attack_at = Vector2(-117, 0),
+	defend_at = Vector2(-32, 0),
+	attack_at = Vector2(-119, 0),
 }
 
 ## The layout for a city size (CampaignData.START cities[].size).
 const BY_SIZE := { "village": VILLAGE, "town": TOWN, "city": CITY }
+
+
+## The gate of layout `l`, relative to the city centre.
+static func gate_rect(l: Dictionary) -> Rect2:
+	return Rect2(l.wall_x - WALL_T / 2.0, l.gate_y - GATE_W / 2.0, WALL_T, GATE_W)
+
+
+## The wall of layout `l` from y `top` to y `bottom` (relative to the city centre): the stretch north of the gate and
+## the stretch south of it.
+static func wall_rects(l: Dictionary, top: float, bottom: float) -> Array[Rect2]:
+	var g := gate_rect(l)
+	return [
+		Rect2(g.position.x, top, WALL_T, g.position.y - top),
+		Rect2(g.position.x, g.end.y, WALL_T, bottom - g.end.y),
+	]
+
+
+## The block of the tower at `y` along the wall of layout `l`: its inner face lines up with the wall's, it juts
+## TOWER_SIZE - WALL_T metres out west.
+static func tower_rect(l: Dictionary, y: float) -> Rect2:
+	var inner_face: float = l.wall_x + WALL_T / 2.0
+	return Rect2(inner_face - TOWER_SIZE, y - TOWER_SIZE / 2.0, TOWER_SIZE, TOWER_SIZE)

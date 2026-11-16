@@ -1,8 +1,8 @@
 class_name CityScreen
 extends Control
 ## The city screen: the town as an inked plan on stained parchment (ui/ink.gd; the same look as the campaign map). The
-## fixed layout from CityLayouts is drawn in ink: walls, gate and towers (dashed before they are built), the keep and
-## every building by kind and level (Ink.building), scenery houses. Each building of the faction is
+## fixed layout from CityLayouts is drawn in ink: the wall across the plan, gate and towers (dashed before they are
+## built), the keep and every building by kind and level (Ink.building), scenery houses. Each building of the faction is
 ## a Button on the plan (it draws nothing but its name and level, over the building's picture of its level; the focused
 ## place gets a red ink outline), so the D-pad moves between places with Godot's focus. At the side the buildings are a
 ## list of rows (the picture of its level, name, level pips, coin and cost and hourglass and turns of the next level, or a
@@ -15,7 +15,7 @@ extends Control
 
 signal closed
 
-const PLAN_RECT := Rect2(16, 68, 800, 640) # the walls of any layout fit in it, at plan_scale
+const PLAN_RECT := Rect2(16, 68, 800, 640) # the town of any layout fits in it, at plan_scale
 const SIDE_RECT := Rect2(832, 68, 432, 640)
 const MAX_SCALE := 10.0 # pixels per metre; a bigger city is drawn smaller (plan_scale)
 const PLAN_MARGIN := 30.0 # the burnt edge of the parchment: the walls stay inside it
@@ -169,10 +169,10 @@ func focus_outlines() -> Array[Rect2]:
 	out.append(own.grow(3.0))
 	var layout: Dictionary = CityLayouts.BY_SIZE[c.state.cities[city].size]
 	if _focus_key == "wall":
-		out.append(_px(layout.gate).grow(4.0))
+		out.append(_px(CityLayouts.gate_rect(layout)).grow(4.0))
 	elif _focus_key == "towers":
-		for t: Vector2 in layout.towers:
-			out.append(_tower_px(t).grow(3.0))
+		for y: float in layout.towers:
+			out.append(_px(CityLayouts.tower_rect(layout, y)).grow(3.0))
 	return out
 
 
@@ -326,12 +326,9 @@ func _add_place(key: String, layout: Dictionary) -> void:
 	if key == "keep":
 		metres = layout.keep.rect
 	elif key == "wall":
-		metres = layout.gate
+		metres = CityLayouts.gate_rect(layout)
 	elif key == "towers": # the tower place nearest the gate
-		metres = Rect2(
-			layout.towers[0] - Vector2.ONE * BattleSetup.TOWER_SIZE / 2.0,
-			Vector2.ONE * BattleSetup.TOWER_SIZE,
-		)
+		metres = CityLayouts.tower_rect(layout, layout.towers[0])
 	else:
 		for b: Dictionary in layout.buildings:
 			if b.piece == key:
@@ -809,7 +806,7 @@ func _draw_ink() -> void:
 	_scale = plan_scale(layout)
 	var wall_level: int = ct.buildings.get("wall", 0)
 	var col: Color = GameData.FACTIONS[c.state.factions[ct.owner].key].colour if ct.owner >= 0 else UNOWNED
-	var gate := _px(layout.gate)
+	var gate := _px(CityLayouts.gate_rect(layout))
 	var kp := _px(layout.keep.rect)
 	var road_from: float = gate.end.x # the road runs from the gate to the keep, past the wall's name
 	if _places.has("wall"):
@@ -831,12 +828,14 @@ func _draw_ink() -> void:
 			continue
 		var level: int = ct.buildings.get(b.piece, 1)
 		Ink.building(_ink, _px(b.rect), b.piece, level, Ink.PAPER_DARK, _seed + i)
-	for i in layout.walls.size():
-		_draw_wall(_px(layout.walls[i]), wall_level, _seed + 100 + i)
+	var reach := (PLAN_RECT.size.y / 2.0 - PLAN_MARGIN) / _scale # the wall runs across the whole plan, as across the field
+	var walls := CityLayouts.wall_rects(layout, -reach, reach)
+	for i in walls.size():
+		_draw_wall(_px(walls[i]), wall_level, _seed + 100 + i)
 	_draw_gate(gate, wall_level)
 	var built: int = _tower_count(ct)
 	for i in layout.towers.size():
-		_draw_tower(_tower_px(layout.towers[i]), i < built, _seed + 200 + i)
+		_draw_tower(_px(CityLayouts.tower_rect(layout, layout.towers[i])), i < built, _seed + 200 + i)
 	for key: String in _places:
 		if _is_structure(key, layout):
 			continue
@@ -873,11 +872,6 @@ func _is_structure(key: String, layout: Dictionary) -> bool:
 func _tower_count(ct: Dictionary) -> int:
 	var counts: Array = CampaignData.BUILDINGS.get("towers", { }).get("count", [0])
 	return int(counts[mini(ct.buildings.get("towers", 0), counts.size() - 1)])
-
-
-func _tower_px(centre: Vector2) -> Rect2:
-	var t := Vector2.ONE * BattleSetup.TOWER_SIZE
-	return _px(Rect2(centre - t / 2.0, t))
 
 
 func _rect_points(r: Rect2) -> PackedVector2Array:
@@ -968,11 +962,17 @@ func _px(metres: Rect2) -> Rect2:
 	return Rect2(PLAN_RECT.get_center() + metres.position * _scale, metres.size * _scale)
 
 
-## Pixels per metre that put the layout's walls (centred on the plan) inside PLAN_RECT, at most MAX_SCALE.
+## Pixels per metre that put the layout's gate, towers, keep and buildings (centred on the plan) inside PLAN_RECT, at
+## most MAX_SCALE. The wall runs on past them to the plan's edge.
 static func plan_scale(layout: Dictionary) -> float:
+	var rects: Array[Rect2] = [CityLayouts.gate_rect(layout), layout.keep.rect]
+	for y: float in layout.towers:
+		rects.append(CityLayouts.tower_rect(layout, y))
+	for b: Dictionary in layout.buildings:
+		rects.append(b.rect)
 	var half := Vector2.ZERO
-	for w: Rect2 in layout.walls:
-		half = half.max(w.position.abs()).max(w.end.abs())
+	for r in rects:
+		half = half.max(r.position.abs()).max(r.end.abs())
 	var room := PLAN_RECT.size / 2.0 - Vector2.ONE * PLAN_MARGIN
 	return minf(MAX_SCALE, minf(room.x / half.x, room.y / half.y))
 

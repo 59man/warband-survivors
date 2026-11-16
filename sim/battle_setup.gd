@@ -10,9 +10,7 @@ const TERRAIN_R_MIN := 6.5
 const TERRAIN_R_MAX := 12.0
 const TERRAIN_CLEAR := 11.0
 const TERRAIN_GAP := 2.0
-const CITY_FROM_EDGE := 60.0 # a siege's city centre is this far in from the arena's east edge (at least)
-const CITY_EAST_MARGIN := 20.0 # ... and its east wall is at least this far in
-const TOWER_SIZE := 6.0 # metres: a tower's block is a square this wide
+const TOWER_SIZE := CityLayouts.TOWER_SIZE
 const TERRAIN_FROM_CITY := 10.0 # no terrain feature this close to a city's walls
 
 var seed := 0
@@ -23,13 +21,15 @@ var waves: Array[Dictionary] = []
 var blocks: Array[Dictionary] = []
 var size := 1.0 # the battle size multiplier the counts were scaled by (see scale_units)
 ## Siege (see add_city). kind "field" or "siege"; gate {rect, hp} (empty = none); keep {pos, r}, the yard in front of
-## the keep; defender the side index that holds the city; inner the ground inside the walls.
+## the keep; defender the side index that holds the city; inner the ground inside the walls (the town: everything east
+## of the wall).
 var kind := "field"
 var gate := { }
 var keep := { }
 var defender := -1
 var inner := Rect2()
 var towers: Array[Vector2] = [] # centres of the defender's towers (a block "tower" each, see add_city)
+var ladder_spots := PackedVector2Array() # where a ladder can stand, on the wall's outer face (see add_city)
 var _city_rect := Rect2() # everything the city is built of, for dropping terrain near it
 
 
@@ -81,11 +81,12 @@ static func field_terrain_count(count: int) -> int:
 
 
 ## Turns this setup into a siege of the city `layout` (a CityLayouts entry) held by side `defender`: the arena grows to
-## at least layout.min_arena and the city centre goes 60 m (or east wall + 20 m) in from its east edge (on the nav grid, so walls fill whole
-## cells); buildings and the keep always block, walls, the gate and the first `tower_count` of the layout's tower places
-## only from `wall_level` 1. The defender starts inside
-## at layout.defend_at, every other side at layout.attack_at. Terrain near the city is dropped (again with
-## drop_terrain_near_city after terrain is made).
+## at least layout.min_arena; the wall runs north-south across the whole arena, its inner face layout.depth metres
+## (rounded up to the nav grid, so the wall fills whole cells) in from the east edge, and everything east of it is
+## `inner`, the town. Buildings and the keep always block; the wall, the gate, the first `tower_count` of the layout's
+## tower places and the ladder spots only from `wall_level` 1. The defender starts inside at layout.defend_at, every
+## other side at layout.attack_at. Terrain near the city is dropped (again with drop_terrain_near_city after terrain
+## is made).
 func add_city(
 	layout: Dictionary,
 	defender_side: int,
@@ -96,22 +97,24 @@ func add_city(
 	kind = "siege"
 	defender = defender_side
 	arena.size = arena.size.max(layout.min_arena)
-	var east := 0.0 # a big city's east wall would stand outside the arena: keep CITY_EAST_MARGIN metres behind it
-	for r: Rect2 in layout.walls:
-		east = maxf(east, r.end.x)
+	var face: float = layout.wall_x + CityLayouts.WALL_T / 2.0 # the wall's inner face, from the city centre
 	var c := Vector2(
-		arena.end.x - maxf(CITY_FROM_EDGE, east + CITY_EAST_MARGIN),
-		arena.get_center().y,
-	).snapped(Vector2(NavGrid.CELL, NavGrid.CELL))
-	inner = Rect2(layout.inner.position + c, layout.inner.size)
+		floorf((arena.end.x - layout.depth - face) / NavGrid.CELL) * NavGrid.CELL,
+		snappedf(arena.get_center().y, NavGrid.CELL),
+	)
+	inner = Rect2(c.x + face, arena.position.y, arena.end.x - c.x - face, arena.size.y)
 	if wall_level >= 1:
-		for r: Rect2 in layout.walls:
+		for r in CityLayouts.wall_rects(layout, arena.position.y - c.y, arena.end.y - c.y):
 			_block(r, c, "wall")
-		_block(layout.gate, c, "gate")
-		gate = { rect = Rect2(layout.gate.position + c, layout.gate.size), hp = gate_hp }
-		for p: Vector2 in layout.towers.slice(0, tower_count): # a tower stands on a wall: none without one
-			_block(Rect2(p - Vector2.ONE * TOWER_SIZE / 2.0, Vector2.ONE * TOWER_SIZE), c, "tower")
-			towers.append(c + p)
+		var g := CityLayouts.gate_rect(layout)
+		_block(g, c, "gate")
+		gate = { rect = Rect2(g.position + c, g.size), hp = gate_hp }
+		for y: float in layout.towers.slice(0, tower_count): # a tower stands on a wall: none without one
+			var t := CityLayouts.tower_rect(layout, y)
+			_block(t, c, "tower")
+			towers.append(c + t.get_center())
+		for y: float in layout.ladders:
+			ladder_spots.append(c + Vector2(g.position.x, y))
 	for b: Dictionary in layout.buildings:
 		_block(b.rect, c, b.piece)
 	_block(layout.keep.rect, c, "keep")

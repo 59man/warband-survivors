@@ -228,7 +228,7 @@ func test_city_setup_places_everything() -> void:
 	T.eq(st.kind, "siege", "kind")
 	T.eq(st.defender, 1, "the dead hold it")
 	T.ok(st.arena.size.x >= 260.0 and st.arena.size.y >= 160.0, "arena")
-	T.eq(st.blocks.size(), 15, "five walls, gate, two towers, keep, six buildings")
+	T.eq(st.blocks.size(), 12, "two wall stretches, gate, two towers, keep, six buildings")
 	T.ok(st.inner.has_point(st.sides[1].at) and not st.inner.has_point(st.sides[0].at), "defender inside, attacker outside")
 	for f in st.terrain:
 		T.ok(not st.inner.grow(10.0 + f.r).has_point(f.pos), "no terrain at the walls")
@@ -386,20 +386,20 @@ func test_computer_defenders_stay_behind_their_gate() -> void:
 	T.eq(out, 0, "defender unit-steps outside the walls (first: %s)" % first)
 
 
-## One shooter at the north wall's outer face minus `out`, one swarm unit `into` metres inside it (speed 0, plenty of hp),
-## 300 steps. `walls` false puts the same pair, same distance, in open ground north of the city. Returns
-## { hits, lost (the target's hp lost), wait (the longest cooldown the shooter had) }.
+## One shooter `out` metres west of the wall's outer face, 30 m north of the gate, one swarm unit `into` metres inside
+## the wall (speed 0, plenty of hp), 300 steps. `walls` false puts the same pair, same distance, in open ground west of
+## the wall. Returns { hits, lost (the target's hp lost), wait (the longest cooldown the shooter had) }.
 func _volley(arc: bool, out: float, into: float, walls := true) -> Dictionary:
 	var s := custom({ hunter = 1 }, { swarm = 1 }, Vector2.ZERO, Vector2.ZERO)
 	var shooter := s.units[0]
 	var target := s.units[1]
-	var x := s.inner.get_center().x
-	var y := s.inner.position.y
-	var from := Vector2(x, y - WALL_T - out)
-	var to := Vector2(x, y + into)
+	var x := s.inner.position.x
+	var y := s.gate_rect.get_center().y - 30.0
+	var from := Vector2(x - WALL_T - out, y)
+	var to := Vector2(x + into, y)
 	if not walls:
-		from -= Vector2(0.0, 60.0)
-		to = from + Vector2(0.0, out + WALL_T + into)
+		from -= Vector2(60.0, 0.0)
+		to = from + Vector2(out + WALL_T + into, 0.0)
 	shooter.arc = arc
 	shooter.reach = 30.0
 	shooter.pos = from
