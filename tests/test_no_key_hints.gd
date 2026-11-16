@@ -107,6 +107,29 @@ func test_no_key_hints_on_screens() -> void:
 	_check(b.hud, "battle HUD")
 
 
+## The campaign's flow panel: the pre-battle panel (Fight and Auto-resolve), the summary, the end of the campaign.
+func test_no_key_hints_on_the_campaign_flow_panel() -> void:
+	var c := Campaign.create(1)
+	c.state.armies[0].units = { swarm = 400 }
+	c.state.armies[0].hero = ""
+	c.add_army(1, 4, { swarm = 100 })
+	c.move_army(c.state.armies[0].id, 4)
+	CampaignScene.current = c
+	var s: CampaignScene = load("res://game/campaign_scene.tscn").instantiate()
+	vp.add_child(s)
+	T.ok(s.flow_x.visible, "the battle panel offers both buttons")
+	_check(s._flow, "campaign battle panel")
+	s._auto_resolve()
+	_check(s._flow, "campaign summary panel")
+	var over := Campaign.create(1)
+	over.state.cities[0].owner = 1
+	CampaignScene.current = over
+	var o: CampaignScene = load("res://game/campaign_scene.tscn").instantiate()
+	vp.add_child(o)
+	T.ok(o.flow_visible(), "the end shows a panel")
+	_check(o._flow, "campaign game-over panel")
+
+
 func test_campaign_help_has_the_keys_and_opens_from_the_map() -> void:
 	var c := Campaign.create(1)
 	var map := MapScreen.new()

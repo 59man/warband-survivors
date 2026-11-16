@@ -2,7 +2,7 @@ class_name CampaignScene
 extends Node
 ## The campaign as a scene: owns the Campaign (static `current`, so it survives a battle scene), shows the map, saves
 ## slot "auto" at the start of every human turn, and has the in-game menu (Esc / Start): Save, Load, Quit to main menu.
-## A battle is handed over from here: the pre-battle panel (A: Fight, X: Auto-resolve when the odds allow) sets
+## A battle is handed over from here: the pre-battle panel (Fight, Auto-resolve when the odds allow) sets
 ## Battle.pending and Battle.return_scene and changes scene; when the battle scene comes back, _ready applies
 ## Battle.last_result with Battle.last_setup and shows what was lost. The same panel shows the end of the campaign.
 ## Dev aid: `-- --campaign-shot=<prefix>` (given to the main menu) saves <prefix>_map.png, _path.png,
@@ -21,8 +21,8 @@ static var save_dir := SaveGame.DIR
 
 var map: MapScreen
 var city_screen: CityScreen
-var flow_a: Button # the panel's A button: Fight, Continue or Main menu
-var flow_x: Button # its X button: Auto-resolve, shown only when it is offered
+var flow_a: Button # the panel's first button: Fight, Continue or Main menu
+var flow_x: Button # its second button: Auto-resolve, shown only when it is offered
 var menu_open := false
 var ui_sound: UiSound
 var _layer: CanvasLayer
@@ -118,7 +118,7 @@ func _advance() -> void:
 				"over",
 				"VICTORY" if won else "DEFEAT",
 				"%s now holds every city." % name if won else "%s has taken the home city." % name,
-				"A: Main menu",
+				"Main menu",
 			)
 		_:
 			show_map()
@@ -166,8 +166,8 @@ func _show_battle_panel() -> void:
 		"battle",
 		info.kind,
 		body.strip_edges(),
-		"A: Fight",
-		"X: Auto-resolve" if current.odds() >= CampaignData.AUTO_RESOLVE_ODDS else "",
+		"Fight",
+		"Auto-resolve" if current.odds() >= CampaignData.AUTO_RESOLVE_ODDS else "",
 	)
 
 
@@ -224,7 +224,7 @@ func _show_summary(info: Dictionary, res: Dictionary) -> void:
 				else "%s holds." % info.city
 			)
 		)
-	_show_flow("summary", "%s  -  %s" % [title, info.kind], "\n".join(lines), "A: Continue")
+	_show_flow("summary", "%s  -  %s" % [title, info.kind], "\n".join(lines), "Continue")
 
 
 func _count(units: Dictionary) -> int:
