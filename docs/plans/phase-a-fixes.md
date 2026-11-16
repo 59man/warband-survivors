@@ -61,6 +61,8 @@ Freestyle), ElevenLabs sound effects (owner allowed all free credits).
 | 11. Auto-resolve measured against fought battles | – | tier-careful |
 | 12. A more active computer faction; difficulty measured | 11 | tier-careful |
 | 13. Ambient battle bed and a new arrow sound | – | main session (credits) |
+| 15. Field battle arena twice as big (owner note 2026-11-16) | 6 | tier-careful |
+| 16. Ghoul without the floating cleaver (owner note 2026-11-16) | – | tier-standard |
 | 14. Close: whole-branch review, selfcheck, perf, owner task | all | main session |
 
 Streams that can run side by side in their own worktrees: sim (1, 2, 3, 5, then 6), UI (8, then 7, 9, 10), campaign
@@ -372,6 +374,41 @@ The computer gets no cheats: same rules and income. Today `CampaignAI` recruits,
   sounds like an arrow and not a laser), trimmed under 1 s, loudness matched to the clashes. `SOURCES.txt` updated.
 - [ ] **Step 4:** selfcheck exit 0 (it checks `SOURCES.txt`); owner listens in the Task 14 owner task; commit
   `feat: ambient battle bed, new arrow sound`.
+
+### Task 15: Field battle arena twice as big (owner note 2026-11-16)
+
+Owner after playing `main`: "battlefield map needs to be at least 2x bigger for proper use of tactics and formations".
+Ruling (controller): twice the side length (four times the area), field battles only. Sieges keep their arena
+(Phase B rebuilds the siege map). One number in `data/`.
+
+**Files:** `data/game_data.gd` (a `FIELD_ARENA_SCALE := 2.0` applied by `BattleSetup.arena_for` for field battles, or
+an explicit field/siege argument; the implementer picks the smaller change that keeps sieges as they are),
+`sim/battle_setup.gd`, `tests/test_battle_size.gd`, whatever places terrain (hills, forests, marsh) and deploy zones so
+they scale with the arena instead of staying in one corner, `view/` only if the ground or camera limits are fixed
+numbers.
+
+- [ ] **Step 1: Failing tests:** a field battle's arena at 400 units is 320 x 200; a siege's arena is unchanged;
+  deploy zones and terrain features lie inside the bigger arena and spread over it.
+- [ ] **Step 2: Implement; tests pass.**
+- [ ] **Step 3: Measure:** the six scripted battles before and after (`BATTLE ... step_avg ... peak_units` and battle
+  length in seconds); the battle still ends (the computer marches further). Numbers in `docs/plans/phase-a-notes.md`.
+- [ ] **Step 4: Look:** `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -- --shot=build/shots/a15_field` with a
+  field preset: ground, terrain and camera cover the bigger field, the edge is not visible as a hole.
+- [ ] **Step 5:** selfcheck exit 0; commit `feat: field battles on a twice as big arena`.
+
+### Task 16: Ghoul without the floating cleaver (owner note 2026-11-16)
+
+Owner: the Ghoul (`swarm`) holds a thing in the `rust` material that reads as nothing; it should fight with its fists
+(claws) or hold a proper weapon such as a mace or an axe. Ruling (controller): give it a proper weapon with a haft,
+a crude mace or the existing `hatchet` helper, held so the haft is in the fist; no floating plate.
+
+**Files:** `tools/blender/units.py` (`ghoul`), then `blender -b -P tools/blender/units.py -- --only swarm`
+(writes `assets/models/swarm.glb` and `swarm_ss.glb`).
+
+- [ ] **Step 1:** change the model, rebuild `swarm`.
+- [ ] **Step 2: Look:** `tools/view_model.sh swarm` or the unit-models screenshot
+  (`tests/render_units_shot.gd`, with and without `--action`): weapon in the hand, haft visible, nothing floating.
+- [ ] **Step 3:** selfcheck exit 0; commit `fix: ghoul holds a real weapon`.
 
 ### Task 14: Close (main session)
 

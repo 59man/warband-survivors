@@ -120,6 +120,10 @@ enemy city by breaking its gate.
 **Work:** morale and routing, with rally and the end-of-battle rule; facing, flank and rear attacks; formation
 shapes (line, shield wall, loose) in the order menu; rivers with bridges and fords, on the battlefield and as
 crossings on the map; the computer using flanks and holding crossings; markers for wavering and routing groups.
+Owner 2026-11-16 (after playing `main`): "AI needs to properly use tactics and formations, not just almost always
+charge". So the computer side gets a field plan: it forms a battle line, keeps its archers behind the infantry and
+lets them shoot before it closes, sends riders round a flank, holds good ground (a hill) when it is the weaker or the
+defending side, and only charges when it has the better odds or the enemy is broken.
 
 **Exit test:** the owner wins a battle by a flank charge that routs a larger force, and holds a bridge against one.
 
