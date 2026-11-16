@@ -252,7 +252,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		if _boxing or e.position.distance_to(_drag_from) >= DRAG_PX:
 			_set_box(_drag_from, e.position)
 	elif e is InputEventMouseMotion and _right_down:
-		if e.position.distance_to(_right_px) >= DRAG_PX:
+		if not e.button_mask & MOUSE_BUTTON_MASK_RIGHT: # released over a HUD panel: that release never got here
+			_end_right()
+		elif e.position.distance_to(_right_px) >= DRAG_PX:
 			view.show_drag_line(_right_from, camera.ground_point(e.position))
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT:
 		_right_button(e)

@@ -691,6 +691,26 @@ func test_right_drag_in_deployment_places_the_selection_along_the_line():
 	T.eq(near, inf.size(), "every infantryman stands inside the line's span")
 
 
+func test_a_right_release_the_battle_never_saw_ends_the_drag():
+	var b := start("field", false, true)
+	var at: Vector2 = b.sim.sides[0].start
+	var pa := screen_at(b, at + Vector2(0, -20))
+	var pb := screen_at(b, at + Vector2(0, 20))
+	var m := InputEventMouseMotion.new()
+	mouse(MOUSE_BUTTON_RIGHT, pa, true)
+	m.position = pb
+	m.relative = pb - pa
+	m.button_mask = MOUSE_BUTTON_MASK_RIGHT
+	send(m)
+	T.ok(b.view.drag_line_visible(), "a ghost line while the button is down")
+	var n := InputEventMouseMotion.new() # the release went to a HUD panel; the next motion says no button is held
+	n.position = pb + Vector2(5, 0)
+	n.relative = Vector2(5, 0)
+	send(n)
+	T.ok(not b.view.drag_line_visible(), "the ghost line is gone")
+	T.ok(not b._right_down, "the drag ended")
+
+
 func test_right_click_in_deployment_places_a_block():
 	var b := start("field", false, true)
 	press(KEY_1)
