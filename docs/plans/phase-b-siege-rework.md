@@ -64,10 +64,13 @@ wall-breaking trait; **infantry may stand on the walls** too. Owner batches play
 | 6. Map and battle-panel UI for sieges | 3, 4 | tier-careful |
 | 7. The computer plays sieges | 3, 4, 5 | tier-careful |
 | 8. Battlefield variety from the map node | – | tier-careful |
-| 9. Small leftovers from Phase A | 2 | tier-standard |
+| 9. Small leftovers from Phase A, wall 8 m | 2 | tier-careful |
+| 11. Own control groups | – | tier-careful |
+| 12. Hold Space to see ranges | 2 | tier-careful |
 | 10. Close (main session) | all | main session |
 
-Order: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 (tasks run one after another in the worktree).
+Order: 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 10 (tasks run one after another in the worktree; 11 and 12 added by the
+owner's notes of 2026-11-16, task 17 comments).
 Progress notes per task (what changed against this plan, measured numbers): `docs/plans/phase-b-notes.md`.
 
 ---
@@ -162,7 +165,10 @@ arrives). Food: a city has `FOOD[size]` turns of food; during a siege it drops b
 loses `STARVE_SHARE` of each unit type per round (at least 1 man while any are left). The besieger loses
 `SIEGE_ATTRITION` per round. Without a siege food refills by 1 per round up to `FOOD[size]`. A city whose garrison
 is 0 and that has no defending army on its node falls to the besieger at the start of the next round. An unwalled
-city (wall 0) is not besieged: the march attacks it at once, as today.
+city (wall 0) is not besieged: the march attacks it at once, as today. **Owner 2026-11-16: an enemy city with no
+garrison and no defending army on its node is taken at once when an army marches onto it, walled or not: no battle,
+no siege** (today a battle with zero defenders starts). Test: marching onto an empty walled city and an empty
+unwalled city changes the owner on arrival, with no pending battle.
 
 **Files:** `data/campaign_data.gd` (`SAVE_VERSION := 3`, `FOOD = {village = 4, town = 6, city = 8}`,
 `STARVE_SHARE := 0.15`, `SIEGE_ATTRITION := 0.03`, `LADDER_POINTS := 0.02` per soldier per round, `LADDER_COST :=
@@ -257,6 +263,10 @@ siege, food left ("Food: 3 turns" / "Starving"), ladders built and needed ("Ladd
 the existing End turn (= keep waiting). The "next step" box explains what to do ("Besieging Vellmoor: build ladders or
 starve it out. Assault when ready."). Battle panel: kind texts "City assault", "City defence", "Sally from X" /
 "Sally against you". Campaign help page gets a "Sieges" section.
+**Owner 2026-11-16 (`docs/reference_screenshots/2026-11-16_map_panel_text.png`): the side panel shows icons instead of
+text**: buildings as their small pictures (`assets/ui/buildings/`) with the level as pips, garrison and army troops as
+unit icons with counts (the town screen's list style), food and ladders as symbols with numbers. Words stay only in
+the tooltip. Test: the panel's building and troop rows are icon nodes, not one text label.
 
 **Files:** `ui/map_screen.gd`, `ui/ink.gd` (siege mark), `game/campaign_scene.gd` (`_battle_info` kinds, wiring of
 the new actions), `ui/campaign_help.gd`, `tests/test_map_screen.gd`, `tests/test_campaign_flow.gd`,
@@ -326,11 +336,53 @@ focused node: "Plain", "Hills" ...), `tests/test_battle_size.gd`, `tests/test_ha
 - `tests/test_handover.gd`: a campaign field battle's arena is twice a siege's for the same units (Phase A review
   minor).
 
-**Files:** `sim/battle_sim.gd`, `view/battle_audio.gd`, `tests/test_siege.gd`, `tests/test_battle_audio.gd`,
-`tests/test_handover.gd`.
+- **Owner 2026-11-16: the wall 8 m thick** (`CityLayouts.WALL_T` 4 -> 8), so troops are easy to place on it.
+  Towers, the gate, ladder spots, wall-top spots and the city screen follow from `WALL_T`; check `TOWER_SIZE` still
+  juts out past the wall (grow it if not). Tests in `tests/test_city_layouts.gd` / `tests/test_wall_tops.gd`: the
+  wall-top holds at least two ranks; measure `tests/siege_balance.gd` and the six scripted battles before and after
+  (notes); screenshot of the siege wall.
+- Camera stuck in deployment (owner 2026-11-16): FIXED before this task on branch `phase-b-camfix` (deployment runs
+  in command mode; captain mode starts with the battle), merged into `phase-b` after Task 2.
+
+**Files:** `sim/battle_sim.gd`, `view/battle_audio.gd`, `data/city_layouts.gd`, `tests/test_siege.gd`,
+`tests/test_battle_audio.gd`, `tests/test_handover.gd`, `tests/test_city_layouts.gd`, `tests/test_wall_tops.gd`.
 
 - [ ] **Step 1: Failing tests** as listed. **Step 2: Implement; tests pass.** **Step 3:** selfcheck exit 0; commit
   `fix: phase A leftovers: gate cells, battle bed fade, arena test`.
+
+### Task 11: Own control groups (owner 2026-11-16)
+
+Total War convention: **Ctrl + 1..9** saves the current selection as control group N; **1..9** selects group N
+(double-press: the camera jumps to it). At battle start groups 1..4 hold today's fixed groups (all, infantry,
+ranged, cavalry; `GameData.GROUP_NAMES` order), so nothing is lost; Ctrl+N overwrites them. Groups are lists of unit
+ids per battle; dead units drop out; an empty group selects nothing. The HUD shows the filled groups as small
+numbered slots (no key text beside buttons; the help page explains the keys). Works in deployment too. Removes the
+`Controls.SELECT` four-key limit (CLAUDE.md known hard-coded spot). Existing pad bindings for select 1..4 keep
+working (pad saving is phase 11: line in "Gamepad deferred to phase 11").
+
+**Files:** `game/controls.gd` (select_1..9, group_set_1..9), `game/battle.gd`, `ui/battle_hud.gd` (slots, help page),
+`tests/test_battle_scene.gd`, `docs/decisions.md`, `CLAUDE.md` (drop the SELECT note).
+
+- [ ] **Step 1: Failing tests:** Ctrl+5 with three units selected, then select nothing, then 5: the selection is
+  those three; a dead one drops out; 1 at start equals today's "all"; 2..4 equal infantry/ranged/cavalry; works while
+  deploying. **Step 2:** implement. **Step 3:** screenshot of the slots. **Step 4:** selfcheck exit 0; commit
+  `feat: own control groups (Ctrl+number saves, number selects)`.
+
+### Task 12: Hold Space to see ranges (owner 2026-11-16)
+
+While **Space** is held (in deployment and in battle), the view draws on the ground, for the person's units (the
+selection if any, else all): each ranged band's reach (`GameData.UNITS[key].range`, a thin ring or arc in faction
+colour from the band's centre), each tower's reach in a siege, and the enemy's ranged reach in a darker tone; units
+with an aura or ability radius (the hero's war cry) show it too. Data-driven: any unit block with `range` or a
+radius key shows it, no per-unit code. Space today: check `game/controls.gd` for a binding and move it if taken.
+
+**Files:** `game/controls.gd`, `game/battle.gd`, `view/battle_view.gd` (ground rings, one MultiMesh or ImmediateMesh,
+hidden by default), `ui/battle_hud.gd` (help page), `tests/test_battle_scene.gd`, `docs/decisions.md`.
+
+- [ ] **Step 1: Failing tests:** holding Space shows the overlay with one ring per ranged band of the person's side
+  and per tower; releasing hides it; a band with no `range` gets none. **Step 2:** implement. **Step 3:**
+  screenshot with Space held (field and siege), looked at. **Step 4:** selfcheck exit 0; frame cost with the overlay
+  on at 2000 units in the notes; commit `feat: hold Space to see ranges`.
 
 ### Task 10: Close (main session)
 

@@ -143,6 +143,7 @@ func start(setup: BattleSetup) -> void:
 	select_group("all")
 	if human >= 0:
 		deploying = true
+		mode = "command" # captain mode follows the Captain, who stands still until Start: the camera would be stuck
 		view.show_deploy_zone(sim.deploy_zone(human))
 		hud.deploy_done.connect(_deploy_done)
 		hud.show_deploy()
@@ -279,11 +280,13 @@ func _unhandled_input(e: InputEvent) -> void:
 	_pad_selection(e)
 	if _pressed(e, &"ability") and not deploying:
 		sim.use_ability(human)
-	if _pressed(e, &"mode"):
+	if _pressed(e, &"mode") and not deploying: # the Captain cannot walk before Start, so the camera would not move
 		mode = "captain" if mode == "command" and _hero() != null else "command"
 
 
 func _deploy_done() -> void:
+	if deploying and _hero() != null:
+		mode = "captain"
 	deploying = false
 	_end_right()
 	view.hide_deploy_zone()
