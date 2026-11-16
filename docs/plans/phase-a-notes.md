@@ -290,7 +290,7 @@ Final whole-branch review (`3f6ec8a..f0fc01f`) findings, fixed in this order.
    owner). Test with faction 0 as a computer in `tests/test_campaign_ai.gd`. Scripted campaign seeds 1-5 (the map is seed-invariant, all five lines equal), before -> after:
    `turns=48 battles=7 fought=6 calculated=1 changes=8 took=humans:5,dead:3 recruited=humans:720,dead:960 winner=0` ->
    `turns=42 battles=5 fought=5 calculated=0 changes=6 took=humans:4,dead:2 recruited=humans:570,dead:810 winner=0`. The
-   Humans still win; the course of the run changed (probably the Dead building up the keep-1 ruin they take; not traced): it ends 6 turns
+   Humans still win; the course of the run changed (traced in the final re-review: the Dead spend gold on keeps, recruits 960 -> 810; reverting only `campaign_ai.gd` restores 48 turns and 7 battles): it ends 6 turns
    sooner. The scripted Humans are a bot, not `CampaignAI`, so this line does not exercise the Humans-as-computer case; the
    unit test does.
 Also: `tasks/todo.md` got the stacked-banner open item the review found missing.

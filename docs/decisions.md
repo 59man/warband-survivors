@@ -336,3 +336,10 @@ fights at size 0.25 and loses. That is the bot's habit, not the computer's. Targ
 seeds (now 3 cities in 5 of 5) and a campaign has at least 6 battles (now 7). Balance is still the owner's to judge by playing:
 the computer now waits to attack the Humans' capital until it has about 1.3 x the strength of what stands in it, so a player
 who keeps an army at home is rarely attacked early.
+
+After the final review (2026-11-16) the computer also builds the keep when a building it wants needs a higher keep (so a
+computer-played faction whose cities start at keep 1 builds at all). Seeds 1 to 5 then give `turns=42 battles=5 fought=5
+calculated=0 changes=6 took=humans:4,dead:2 recruited=humans:570,dead:810`: the Dead spend gold on keeps (recruits 960 -> 810)
+and the Humans' bot wins sooner (traced by reverting only `campaign_ai.gd`: back to 48 turns and 7 battles). The "at least 6
+battles" target is missed by one; accepted (controller ruling): the computer must play the full rules for every faction, and
+the difficulty is judged by the owner playing, not by the bot's battle count.

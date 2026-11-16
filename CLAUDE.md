@@ -21,6 +21,8 @@ and `docs/design.md` (the approved design) when a task needs the why.
 - One scripted battle: `godot --headless --path . -s tests/scripted_battle.gd -- --preset=last_stand --seed=1`
 - Scripted campaign (a bot plays the Humans): `godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1`
 - Siege balance measurement (about 2.5 min, `SIEGE` lines with targets): `godot --headless --path . -s tests/siege_balance.gd`
+- Auto-resolve against fought battles (about 75 s, `AUTO` and `AUTO_HOLDOUT` lines, targets in `docs/decisions.md`
+  "Auto-resolve (phase A)"): `godot --headless --path . -s tests/auto_resolve_check.gd`
 - Frame rate of the real game at three battle sizes (opens a window, owner runs it): `tools/perf_game.sh`
 - Screenshots on a virtual display, so the desktop is not touched (look at them for anything visible):
   - whole battle with HUD, real input path: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -- --shot=build/shots/battle`
@@ -53,7 +55,7 @@ Layers talk downward only: `game/` drives `campaign/`, `sim/` and `view/`; `camp
 battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read the sim and never write to it.
 
 - `data/game_data.gd` (`GameData`): every balance number (unit stats, class counters, charge, terrain with its help
-  `desc`, groups, factions, wall-top, towers, siege posts and time limit). `data/campaign_data.gd` (`CampaignData`:
+  `desc`, groups, factions, wall-top, towers, siege posts, deployment zones, field arena scale and time limit). `data/campaign_data.gd` (`CampaignData`:
   buildings, economy, the map, start state, the computer's turn, gate repair, save version) and `data/city_layouts.gd`
   (`CityLayouts`: village, town, city). Change balance only in `data/`.
 - `campaign/`: the campaign rules as plain objects, no drawing. `campaign_state.gd` (everything a campaign is, to and
