@@ -414,7 +414,9 @@ static func help_pages() -> Array[String]:
 	c += "Captain mode: WASD / left stick moves the Captain, the camera follows.  Tab / right stick click: switch mode.\n"
 	c += "Command mode: WASD or the mouse at the screen edge / left stick moves the camera.\n"
 	c += "Camera: Q E or middle-mouse drag / right stick left-right turns, wheel / right stick up-down zooms.\n"
-	c += "War cry: Space / A. Troops within %d m of the Captain attack twice as fast for %d s (ready again after %d s).\n" % [
+	c += "Hold Space: shows on the ground how far your ranged troops and towers shoot (the selected troops, or all when none are), the\n"
+	c += "   enemy's reach darker, and the war cry's circle round the Captain. Keyboard only.\n"
+	c += "War cry: G / A. Troops within %d m of the Captain attack twice as fast for %d s (ready again after %d s).\n" % [
 		GameData.WAR_CRY_RADIUS,
 		GameData.WAR_CRY_TIME,
 		GameData.WAR_CRY_WAIT,

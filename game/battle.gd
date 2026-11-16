@@ -12,7 +12,7 @@ extends Node
 ## the side's deploy_zone is drawn on the ground. Camera, selection and pause work, orders do not.
 ## Going back: Esc (the pause panel continues, the result panel leaves) and pad B (leaves from both), plus the panels'
 ## Leave / Back buttons that Enter or A press when focused. Enter itself never leaves.
-## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), _deploy_drag.png (a right drag in deployment), <prefix>_1s.png, _15s.png, _groups.png (control group chips), _drag.png (mid-drag) and _help.png, _help2.png, _help3.png (the help pages), then quits.
+## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), _deploy_drag.png (a right drag in deployment), <prefix>_1s.png, _15s.png, _groups.png (control group chips), _ranges.png (Space held; in a siege also _ranges_towers.png), _drag.png (mid-drag) and _help.png, _help2.png, _help3.png (the help pages), then quits.
 ## Dev aid: `-- --vsync=off` removes the frame cap; `-- --measure=<s>` is the frame-rate test: command mode, camera at the
 ## highest point over the middle of the field, 3 s of warm-up, then `s` seconds (or to the battle's end) of frame
 ## times, one PERF line printed and appended to build/perf/game.txt, then quit.
@@ -35,6 +35,7 @@ const PICK_PX := 18.0 # a click picks the nearest unit this close (screen pixels
 const PAD_PICK_PX := 60.0 # the crosshair is less exact than the mouse
 const PAD_BOX_HOLD := 0.3 # seconds X is held before it draws a box
 const DOUBLE_PRESS_MS := 400 # a second press of a group key within this moves the camera to the group
+const WALL_CELL := 20.0 # metres: wall troops (no band) share a range ring per cell this wide
 const TICK := 0.2 # seconds between selection, marker and group-count updates
 
 ## The setup the next battle scene starts with (set by the start menu before switching scenes).
@@ -62,6 +63,7 @@ var selected_group := "all" # a group of GameData.GROUPS or "all" while the sele
 ## with Ctrl+number). Slots 1..4 start as today's fixed groups; Ctrl+number overwrites them. Per battle, a view concept.
 var group_slots := { }
 var selected_slot := 0 # the slot the selection was last taken from, 0 after any other pick
+var ranges_held := false # Space is down: the ground shows the reach of ranged troops and towers
 
 var _slot_press := 0 # the slot pressed last and when, for the double press that moves the camera to it
 var _slot_press_ms := 0
@@ -211,6 +213,9 @@ func _process(delta: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_MOUSE_EXIT:
 		_mouse_seen = false
+	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT and ranges_held:
+		ranges_held = false # the release goes to another window
+		_refresh_rings()
 
 
 func _input(e: InputEvent) -> void:
@@ -222,6 +227,16 @@ func _input(e: InputEvent) -> void:
 		hud.set_pad(true) # told apart by event type, not device id
 	elif e is InputEventKey or e is InputEventMouseButton:
 		hud.set_pad(false)
+	if e is InputEventKey and e.is_action(&"show_range") and not e.echo and sim != null:
+		# here, so the deployment's focused Start button never gets this Space; paused or over, the panels keep it
+		if e.pressed and human >= 0 and not paused and not over:
+			ranges_held = true
+			_refresh_rings()
+			get_viewport().set_input_as_handled()
+		elif not e.pressed and ranges_held:
+			ranges_held = false
+			_refresh_rings()
+			get_viewport().set_input_as_handled()
 	if paused and not over: # here, not in _unhandled_input: a focused button would take Tab for focus movement
 		if _pressed(e, &"help_prev") and (not e is InputEventKey or e.shift_pressed):
 			hud.turn_help(-1)
@@ -525,6 +540,7 @@ func _end_box() -> void:
 
 func set_paused(on: bool) -> void:
 	paused = on
+	_refresh_rings()
 	if on:
 		_end_box()
 		_end_right()
@@ -641,6 +657,7 @@ func _check_end() -> bool:
 	if not sim.over():
 		return false
 	over = true
+	_refresh_rings()
 	set_paused(false)
 	_leave_ok_at = Time.get_ticks_msec() + LEAVE_LOCK_MS
 	if human >= 0:
@@ -675,6 +692,63 @@ func _slow_tick() -> void:
 			shown.append_array(selection)
 	view.renderer.set_selected(shown)
 	view.set_hold_marks(human, sim.hold_marks(human))
+	_refresh_rings()
+
+
+## The rings Space shows, each {pos, r, kind, unit}: "own" = the reach of every ranged band of the selection (all own
+## units when nothing is selected) and of the person's towers, centred on the band's units; "foe" = the same for the
+## other sides, drawn darker; "aura" = the war cry round the Captain. Read from the units' stats, so a new unit type
+## with a reach shows without code. A band's ring is as far as its longest reach (a hill or wall-top lengthens it).
+## Wall troops are in no band: they are grouped by 20 m cell.
+func range_rings() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if human < 0:
+		return out
+	var picked := { }
+	for id in selection:
+		picked[id] = true
+	var groups := { } # key to {sum, n, r, unit, kind}
+	for u in sim.units:
+		if u.dead:
+			continue
+		var own := u.side == human
+		if own and u.cls == "hero":
+			out.append({ pos = u.pos, r = GameData.WAR_CRY_RADIUS, kind = "aura", unit = u.id })
+		if not u.ranged or u.cls == "hero":
+			continue
+		if own and not u.structure and not picked.is_empty() and not picked.has(u.id):
+			continue
+		var key := "%d:%s:%d:%s" % [
+			u.side,
+			u.key,
+			u.band,
+			Vector2i((u.pos / WALL_CELL).floor()) if u.band == -1 else "",
+		]
+		if u.structure:
+			key = "t%d" % u.id
+		if not groups.has(key):
+			groups[key] = {
+				sum = Vector2.ZERO,
+				n = 0,
+				r = 0.0,
+				unit = u.id,
+				kind = "own" if own else "foe",
+			}
+		var g: Dictionary = groups[key]
+		g.sum += u.pos
+		g.n += 1
+		g.r = maxf(g.r, u.reach * u.mods.get("range", 1.0))
+	for g: Dictionary in groups.values():
+		out.append({ pos = g.sum / g.n, r = g.r, kind = g.kind, unit = g.unit })
+	return out
+
+
+## Draws or hides the rings: only while Space is held, in a battle with a person, not paused or over.
+func _refresh_rings() -> void:
+	if ranges_held and human >= 0 and not paused and not over:
+		view.show_rings(range_rings())
+	else:
+		view.hide_rings()
 
 # ---------- dev aid: --measure ----------
 
@@ -756,6 +830,7 @@ func _shots(prefix: String) -> void:
 	await _shot_at(15.0, prefix + "_15s.png")
 	if human >= 0:
 		await _shot_groups(prefix + "_groups.png")
+		await _shot_ranges(prefix + "_ranges.png")
 		await _shot_drag(prefix + "_drag.png")
 		await _shot_right_drag(prefix + "_rdrag.png")
 	set_paused(true)
@@ -764,6 +839,28 @@ func _shots(prefix: String) -> void:
 		hud.show_help_page(i)
 		await _shot_at(15.0, "%s_help%d.png" % [prefix, i + 1])
 	get_tree().quit()
+
+
+## Space held, from further out so the rings read: the whole army selected, then, in a siege, the first tower close to
+## the wall.
+func _shot_ranges(path: String) -> void:
+	var near := camera.distance
+	var at := camera.focus
+	select_group("all")
+	ranges_held = true
+	camera.distance = 80.0
+	await get_tree().create_timer(TICK * 2.0).timeout
+	_refresh_rings()
+	print("RINGS ", view.ring_count())
+	await _shot_at(sim.time, path)
+	if not sim.towers.is_empty():
+		camera.focus = sim.towers[0].pos
+		camera.distance = 110.0
+		await _shot_at(sim.time, path.replace(".png", "_towers.png"))
+	ranges_held = false
+	_refresh_rings()
+	camera.distance = near
+	camera.focus = at
 
 
 ## Control groups: three own units saved as 5, ten as 7, then group 5 selected; the chips are bottom right.

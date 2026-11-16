@@ -207,6 +207,8 @@ Mouse/keyboard-only controls added since:
   save and recall groups in phase 11 (e.g. a modifier button plus the D-pad, and a group wheel for 5..9).
 - Town screen (2026-11-16): clicking a building row puts the cursor on its place, and the Build button under the list
   builds the focused building; both mouse-only (the pad's A on a place already builds, so nothing is lost).
+- Hold Space for ranges (2026-11-17): `show_range` is a key-only action (the war cry moved from Space to G; its pad A stays). A
+  pad path needs a held button (a shoulder or stick click is taken; probably a menu-wheel or a toggle).
 
 ## Gameplay phases A and B (2026-11-16)
 

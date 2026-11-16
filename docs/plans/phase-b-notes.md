@@ -495,3 +495,33 @@ Ctrl+1..9 saves the selection as group N, 1..9 selects group N (owner 2026-11-16
   key name). A bare digit is a count, so the equals check now skips integer key names; bracketed or colon digits are still flagged.
 - **Verified.** `tools/selfcheck.sh` exit 0, `TESTS passed=552 failed=0` (66 in test_battle_scene, 11 of them new); `BATTLE` and `CAMPAIGN`
   lines unchanged from before (the sim is untouched).
+
+
+## Task 12: hold Space to see ranges
+
+Hold Space (deployment and battle) and the ground shows reach circles (owner 2026-11-16).
+
+- **Binding.** Space was the war cry (`ability`). It is now `show_range` (key only); the war cry moved to **G** (pad A unchanged), a free
+  letter with no Total War / Bannerlord meaning of its own. Updated: `game/controls.gd`, help page 1, `docs/design.md` controls table,
+  the old `test_ability_key`. Gamepad line in `docs/decisions.md`.
+- **What is drawn.** `Battle.range_rings()` (game layer, reads the sim) returns `{pos, r, kind, unit}`: `own` = one ring per ranged band of
+  the selection (all own units when nothing is selected) at the longest reach of its members, `foe` = the same for every other side
+  (darker side colour), `aura` = the war cry radius round a living Captain (gold). Towers are structure units with `ranged` and a
+  `reach`, so they fall out of the same loop (own for the defender, foe for the besieger, regardless of the selection). Ranged = the
+  unit's own `ranged` flag (`reach >= RANGED_REACH`), radius = `reach * mods.range` (hill and wall-top lengthen it); no unit keys in code.
+  The hero is melee in spirit (6.5 reach) and is skipped by class. Wall troops are in no band: grouped by 20 m cell.
+- **Draw.** `BattleView.show_rings` builds ONE ArrayMesh (indexed triangles, vertex colours, unshaded alpha) for all rings, lifted 0.15 m
+  over the land height (hill-following; wall-tops are ignored on purpose, rings stay on the ground). Rebuilt on press, release, pause,
+  end, and on the 0.2 s slow tick while held; hidden (node freed) otherwise.
+- **Input.** Handled in `Battle._input` and marked handled, because the deployment panel's focused Start button would otherwise take
+  Space (ui_accept) and start the battle. Paused or over: not handled, the panels keep Space. Window focus loss clears the hold.
+- **Cost** (headless, 2.2x size, 30 s in, `/tmp` script, mean of 50): field 2080 units 3 rings: range_rings 0.66 ms + mesh 0.70 ms;
+  siege 1676 units 9 rings: 0.57 ms + 1.0 ms. About 1.4 ms per rebuild, 5 per second, so under 0.4 ms per frame on average; the
+  mesh cost is roughly linear in ring circumference (a 45 m tower ring is about 140 segments).
+- **Look.** `build/shots/b12field_ranges.png`, `b12siege_ranges.png`, `b12siege_ranges_towers.png`, `b12defence_ranges.png`,
+  `b12defence_ranges_towers.png` (`--preset=X --shot=build/shots/b12X`, the new `_ranges` step; towers shot only in a siege). Field: the gold war
+  cry circle and a pale blue circle for the 120 archers, the enemy shooters' dark red circle far off. Siege: dark red tower circles
+  overlap across the wall; defence: the towers' circles in pale blue. Help page 1 with the two new lines still fits above the buttons.
+- **Deviations.** The plan names `range`; the data keys are `reach` (and `mods.range` for terrain). No selection filter for the foe's
+  rings or towers.
+- **Gamepad.** Deferred to phase 11.

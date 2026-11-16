@@ -48,6 +48,12 @@ const ZONE_LINE := 0.35 # metres wide
 const ZONE_LIFT := 0.12 # metres above the ground
 const DRAG_COLOUR := Color("#e6c36a") # the ghost line of a right drag
 const DRAG_LINE := 0.6
+const RING_WIDTH := 0.8 # metres: the range rings Space shows
+const RING_LIFT := 0.15 # above the ground, over the zone wash
+const RING_OWN_LIGHTEN := 0.45 # own reach: the side colour, light
+const RING_FOE_DARKEN := 0.35 # the enemy's reach: the side colour, dark
+const RING_AURA := Color("#e6c36a") # a Captain's war cry radius
+const RING_SEGMENT := 2.0 # metres of arc per segment, at least 24 segments per ring
 const RIBBON_STEP := 3.0 # metres between the height samples of a ribbon
 
 
@@ -72,6 +78,8 @@ var _walls: Array[Rect2] = [] # the sim's wall blocks: units on them stand at Ga
 var _towers: Array[Rect2] = [] # the sim's tower blocks: units on them stand at GameData.TOWER_HEIGHT
 var _zone: Node3D # the deployment zone (outline + wash), null when not shown
 var _drag_line: MeshInstance3D # the ghost line of a right drag, null when not shown
+var _rings: MeshInstance3D # every range ring in one mesh (Space), null when not shown
+var _ring_count := 0
 var _colours: Array[Color] = []
 var _last_sim_time := -1.0
 var _tracers: Array[Tracer] = []
@@ -259,6 +267,66 @@ func hide_drag_line() -> void:
 
 func drag_line_visible() -> bool:
 	return _drag_line != null
+
+
+## Draws `rings` ({pos, r, kind, unit}, see Battle.range_rings) as thin rings on the ground, all in one mesh that is
+## replaced on every call: own = the unit's side colour light, foe = dark, aura = gold.
+func show_rings(rings: Array[Dictionary]) -> void:
+	hide_rings()
+	if rings.is_empty():
+		return
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	for ring: Dictionary in rings:
+		var c := RING_AURA
+		if ring.kind != "aura":
+			var side_col := _colours[_sim.units[ring.unit].side] if _sim.units[ring.unit].side < _colours.size() else Color.GRAY
+			c = side_col.lightened(RING_OWN_LIGHTEN) if ring.kind == "own" else side_col.darkened(
+				RING_FOE_DARKEN
+			)
+		var n := maxi(ceili(TAU * ring.r / RING_SEGMENT), 24)
+		var base := verts.size()
+		for i in n:
+			var dir := Vector2.from_angle(TAU * i / n)
+			for w in [-0.5, 0.5]:
+				var p: Vector2 = ring.pos + dir * (ring.r + w * RING_WIDTH)
+				verts.append(Vector3(p.x, _land_height_at(p) + RING_LIFT, p.y))
+				cols.append(c)
+			var j := base + i * 2
+			var k := base + ((i + 1) % n) * 2
+			idx.append_array([j, j + 1, k, j + 1, k + 1, k])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	_rings = MeshInstance3D.new()
+	_rings.mesh = mesh
+	var mat := _flat(Color.WHITE)
+	mat.vertex_color_use_as_albedo = true
+	_rings.material_override = mat
+	_rings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_rings)
+	_ring_count = rings.size()
+
+
+func hide_rings() -> void:
+	if _rings != null:
+		remove_child(_rings)
+		_rings.queue_free()
+		_rings = null
+		_ring_count = 0
+
+
+func rings_visible() -> bool:
+	return _rings != null
+
+
+func ring_count() -> int:
+	return _ring_count
 
 
 ## `pts` (a polyline) with a point at least every RIBBON_STEP metres, so a ribbon follows hills and wall-tops.

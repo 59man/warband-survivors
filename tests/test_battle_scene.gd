@@ -303,8 +303,11 @@ func test_gamepad_hold_at_crosshair():
 
 func test_ability_key():
 	var b := start("skirmish")
-	press(KEY_SPACE)
+	press(KEY_G)
 	T.ok(b.sim.sides[0].ability_wait > 0.0, "war cry used")
+	var c := start("skirmish")
+	press(KEY_SPACE)
+	T.eq(c.sim.sides[0].ability_wait, 0.0, "Space is the range overlay now, not the war cry")
 
 
 func test_hud_status_and_menu_text():
@@ -956,3 +959,140 @@ func test_placed_units_are_drawn_at_once():
 		Vector2(n.position.x, n.position.z).distance_to(u.pos) < 0.05,
 		"at its placed spot, not where it started",
 	)
+
+# ---------- Task 12: hold Space to see ranges ----------
+
+
+func hold(key: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = key
+	e.keycode = key
+	e.pressed = down
+	send(e)
+
+
+func rings_of(b: Battle, kind: String) -> Array:
+	return b.range_rings().filter(
+		func(r: Dictionary) -> bool:
+			return r.kind == kind,
+	)
+
+
+func test_space_held_shows_the_rings_and_release_hides_them():
+	var b := start("skirmish")
+	T.ok(not b.view.rings_visible(), "hidden by default")
+	hold(KEY_SPACE, true)
+	T.ok(b.ranges_held and b.view.rings_visible(), "shown while held")
+	T.ok(b.view.ring_count() > 0, "with rings")
+	hold(KEY_SPACE, false)
+	T.ok(not b.ranges_held and not b.view.rings_visible(), "hidden on release")
+
+
+func test_one_own_ring_per_ranged_band_at_its_reach():
+	var b := start("skirmish")
+	var bands := { }
+	for u in b.sim.units:
+		if u.side == 0 and not u.dead and u.ranged and u.cls != "hero":
+			bands[u.band] = u.reach
+	T.ok(bands.size() > 0, "the skirmish has ranged bands")
+	var own := rings_of(b, "own")
+	T.eq(own.size(), bands.size(), "one own ring per ranged band")
+	var reaches := bands.values()
+	for r in own:
+		T.ok(reaches.has(r.r), "ring radius %.1f is a unit's reach" % r.r)
+
+
+func test_a_melee_selection_gets_no_reach_ring():
+	var b := start("skirmish")
+	b.select_group("inf")
+	T.eq(rings_of(b, "own").size(), 0, "infantry has no range")
+	b.select_group("rng")
+	T.ok(rings_of(b, "own").size() > 0, "ranged selection has rings")
+
+
+func test_the_foes_ranged_reach_is_shown_apart_and_the_hero_aura_too():
+	var b := start("field")
+	var foes := rings_of(b, "foe")
+	T.ok(foes.size() > 0, "enemy ranged bands get rings")
+	for r in foes:
+		T.ok(b.sim.units[r.unit].side != 0, "a foe ring belongs to another side")
+	var aura := rings_of(b, "aura")
+	T.eq(aura.size(), 1, "one war cry ring")
+	T.eq(aura[0].r, GameData.WAR_CRY_RADIUS, "of the war cry radius")
+
+
+func test_no_hero_no_aura():
+	var b := start("skirmish")
+	b.sim.sides[0].hero.dead = true
+	T.eq(rings_of(b, "aura").size(), 0, "dead Captain, no ring")
+
+
+func test_siege_towers_show_their_reach():
+	var b := start("siege")
+	var towers := b.sim.towers.size()
+	T.ok(towers > 0, "the siege has towers")
+	var foe := rings_of(b, "foe").filter(
+		func(r: Dictionary) -> bool:
+			return b.sim.units[r.unit].structure,
+	)
+	T.eq(foe.size(), towers, "a ring per tower, the enemy's for the besieger")
+	T.eq(foe[0].r, GameData.UNITS.tower.reach, "at the tower's reach")
+	var d := start("defence")
+	var own := rings_of(d, "own").filter(
+		func(r: Dictionary) -> bool:
+			return d.sim.units[r.unit].structure,
+	)
+	T.eq(own.size(), d.sim.towers.size(), "the defender's towers are its own")
+
+
+func test_space_works_in_deployment_and_does_not_press_start():
+	var b := start("field", false, true)
+	hold(KEY_SPACE, true)
+	T.ok(b.deploying, "Space did not press Start")
+	T.ok(b.view.rings_visible(), "rings in deployment")
+	hold(KEY_SPACE, false)
+	T.ok(b.deploying and not b.view.rings_visible(), "gone on release")
+
+
+func test_pause_and_the_end_hide_the_rings():
+	var b := start("skirmish")
+	hold(KEY_SPACE, true)
+	b.set_paused(true)
+	T.ok(not b.view.rings_visible(), "paused: hidden")
+	hold(KEY_SPACE, false)
+	b.set_paused(false)
+	T.ok(not b.ranges_held, "release while paused is not lost")
+
+
+func test_rings_follow_the_units_on_the_slow_tick():
+	var b := start("field")
+	hold(KEY_SPACE, true)
+	var before: Vector2 = rings_of(b, "own")[0].pos
+	b.select_group("all")
+	b.order(BattleSim.Order.CHARGE)
+	advance_seconds(b, 5.0)
+	T.ok(
+		b.view.rings_visible() and rings_of(b, "own")[0].pos != before,
+		"the ring moved with its band",
+	)
+	hold(KEY_SPACE, false)
+
+
+func test_a_watched_battle_has_no_overlay():
+	var b := start("skirmish", true)
+	hold(KEY_SPACE, true)
+	T.ok(not b.view.rings_visible(), "nobody to show it to")
+
+
+func test_space_is_a_key_only_action():
+	Controls.ensure()
+	T.ok(InputMap.has_action(&"show_range"), "action exists")
+	for e in InputMap.action_get_events(&"show_range"):
+		T.ok(e is InputEventKey and e.physical_keycode == KEY_SPACE, "Space only")
+	for e in InputMap.action_get_events(&"ability"):
+		T.ok(not (e is InputEventKey and e.physical_keycode == KEY_SPACE), "the war cry left Space")
+
+
+func test_help_page_one_explains_the_range_key():
+	var c := BattleHud.help_pages()[0]
+	T.ok(c.contains("Hold Space") and c.contains("War cry: G"), "help names both")

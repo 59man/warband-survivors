@@ -354,7 +354,8 @@ together.
 | Follow me | F2 | L1 |
 | Charge | F3 | R2 |
 | Halt where they stand | F4 | L2 |
-| Hero ability | Space | A |
+| Hero ability (war cry) | G | A |
+| Show ranges while held | Space | |
 
 - **Hold:** the group forms a line at the point, facing the nearest enemy, and fights only what comes close.
 - **Follow:** formation around the hero, turned towards the nearest threat.
