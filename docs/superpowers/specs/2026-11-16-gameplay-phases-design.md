@@ -69,11 +69,6 @@ siege is a decision over several turns (assault, wait, sally) rather than one ba
 10. Battlefield variety: a field battle's ground (hills, forests, marsh, their size and place) comes from the
     campaign map node's terrain and the battle seed, so no two battles look the same.
 
-11. Owner note 2026-11-16 (after playing `main`), wording to confirm with him: "there should be in the keep / tower
-    units that can only go on walls". Proposal: wall-only units (a flag in `GameData.UNITS`, for example tower
-    archers) that a town gets from its keep and towers; at deployment they may stand only on wall-tops and tower decks.
-    Settled when the Phase B plan is written.
-
 ## Non-goals
 
 - Gamepad paths for anything new: deferred to phase 11 (owner, 2026-11-16, `docs/decisions.md` "Gamepad deferred to
