@@ -195,3 +195,7 @@ plan: `AUTO_CLASS_DPS` (ranged x4, cavalry x0.5): without class weights `agree` 
 Side effect: `Campaign.odds()` is quadratic now (a 4 x army is odds 16, `AUTO_RESOLVE_ODDS` 3 is about 1.7 x the troops, the same 18 %
 loss as before); `tests/siege_balance.gd` keeps the old linear strength as `_linear` so its ratios mean what they did.
 `AutoResolve.side_strength(setup, side)` is the comparable number for Task 12 (walls and towers included for the defender).
+Task 11 review fix: the first weights were fitted on one unit mix per faction. `auto_resolve_check.gd` now has 32 more
+matchups (other mixes, see decisions.md) as `AUTO_HOLDOUT`. First weights: holdout 26/32, loss_err 0.184 (target missed),
+so rng 4 -> 6, gate 1.5 -> 0.5, tower 0.25 -> 50 were re-fitted on all 56: `AUTO` 21/24 0.138, `AUTO_HOLDOUT` 28/32 0.133 (the
+second set is now part of the fit). `AUTO_CLASS_DPS` says what it was fitted on; the `odds()` and `AUTO_RESOLVE_ODDS` comments say squared.

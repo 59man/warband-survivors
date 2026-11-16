@@ -252,13 +252,35 @@ The rule: a side's strength = (sum of count x dps) x (sum of count x hp), dps = 
 defender's gate adds hit points (`AUTO_GATE_WEIGHT` each) and its towers add damage (`AUTO_TOWER_WEIGHT` x a tower's
 dps each) before the two sums are multiplied. Changed values:
 
-- `AUTO_CLASS_DPS` (new) `{ inf = 1, rng = 4, cav = 0.5 }`: chosen by a search over the fought results. Ranged troops
+- `AUTO_CLASS_DPS` (new) `{ inf = 1, rng = 4, cav = 0.5 }` (first fit; final values in the review fix below): chosen by a search over the fought results. Ranged troops
   hit without being hit, and cavalry in the sim (charge, then stuck in melee) is worth about half of what its stats
   say. These are fitted to 24 matchups of two factions: when a third faction comes, measure again.
-- `AUTO_GATE_WEIGHT` 0.2 -> 1.5, `AUTO_TOWER_WEIGHT` 400 -> 0.25 (new meaning, see above).
+- `AUTO_GATE_WEIGHT` 0.2 -> 1.5, `AUTO_TOWER_WEIGHT` 400 -> 0.25 (new meaning, see above; both re-fitted below).
 - `AUTO_RESOLVE_ODDS` stays 3.0, but `Campaign.odds()` is now a ratio of squared strengths: 3 means about 1.7 x the
   numbers, and the winner loses 18 % of its troops, as at the old 3 x (0.5 / 3 = 17 %). A 4 x army is odds 16.
 - `tests/siege_balance.gd` keeps the old linear rule as its own `_linear`, so its `ratio=` cases mean what they did.
+
+Review fix, same day: the first fit used one unit mix per faction, so the class weights were confounded with
+"Humans against Dead" (and seeds 4 to 6 only tested seed noise). `tests/auto_resolve_check.gd` now also has 32
+matchups with other mixes (archer-heavy, rider-heavy and infantry-only Humans, Dead with more shooters and chargers,
+a Dead army of 300, attacker 1 or 2 times stronger, field and siege), printed as `AUTO_HOLDOUT`. With the weights
+above (rng 4, cav 0.5, gate 1.5, tower 0.25):
+
+    AUTO agree=22/24 loss_err=0.146
+    AUTO_HOLDOUT agree=26/32 loss_err=0.184
+
+The held-out set missed the target on loss_err (and 81 % agreement). So the weights were re-fitted on all 56 setups
+(search over the saved fights; round values picked next to the best fit). What moved: `AUTO_CLASS_DPS.rng` 4 -> 6,
+`AUTO_GATE_WEIGHT` 1.5 -> 0.5, `AUTO_TOWER_WEIGHT` 0.25 -> 50 (towers are what holds a village against a mob; the gate's
+hit points matter less), cav stays 0.5. Result with the final weights:
+
+    AUTO agree=21/24 loss_err=0.138
+    AUTO_HOLDOUT agree=28/32 loss_err=0.133
+
+The second set is part of the fit now, so it is no longer held out; a fresh mix is needed to test again. Remaining
+misses: a strong attacker (2 to 3 x) of a walled town with towers is rated as held by the walls, while the fought
+battle is won by the attacker; the fought result has the attackers breaking the gate with many troops. `AUTO_CLASS_DPS`
+carries a comment of what it was fitted on.
 
 Findings for the owner (not changed): fought losses are flatter than the square law. A narrow winner of a fought field
 battle still loses only a fifth to a third of its troops, the formula says more; the calculated loss share is the same

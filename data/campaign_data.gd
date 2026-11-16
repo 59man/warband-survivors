@@ -10,11 +10,15 @@ const CITY_INCOME := 50 # gold per owned city per turn
 const ARMY_MOVES := 2 # road steps per turn
 const HERO_OUT_TURNS := 3 # a hero who falls in battle is back after this many turns
 const LOOT_SHARE := 0.25 # the winner gets this share of the gold value of the loser's losses
-const AUTO_RESOLVE_ODDS := 3.0 # a calculated battle is offered at this strength ratio or better
+const AUTO_RESOLVE_ODDS := 3.0 # a calculated battle is offered at this ratio of Lanchester strengths (squared: 3 is about 1.7 x the troops) or better
 const AUTO_JITTER := 0.2 # a calculated battle's strength varies by up to this share
-const AUTO_GATE_WEIGHT := 1.5 # in a calculated siege, each gate hit point counts this much among the defender's hit points
-const AUTO_TOWER_WEIGHT := 0.25 # ... and each tower this many times its own damage per second among its damage
-const AUTO_CLASS_DPS := { "inf": 1.0, "rng": 4.0, "cav": 0.5 } # a troop's damage per second counts this much by class
+const AUTO_GATE_WEIGHT := 0.5 # in a calculated siege, each gate hit point counts this much among the defender's hit points
+const AUTO_TOWER_WEIGHT := 50.0 # ... and each tower this many times its own damage per second among its damage
+# The class and siege weights below were fitted to 56 fought battle setups (tests/auto_resolve_check.gd, docs/decisions.md
+# "Auto-resolve (phase A)"): Humans and Dead only, six unit mixes (archer-, rider-, infantry-heavy Humans, three Dead mixes),
+# field and village/town sieges with a level 1 wall and 2 towers. Another faction, a mix of other types or other walls
+# need measuring again; pure ranged or pure cavalry armies are only covered by one mix each.
+const AUTO_CLASS_DPS := { "inf": 1.0, "rng": 6.0, "cav": 0.5 } # a troop's damage per second counts this much by class
 const BATTLE_TERRAIN := 12 # terrain features on a campaign battle's field
 const PROMOTE_BARRACKS := 2 # barracks level needed to promote troops
 const GATE_REPAIR := 5000.0 # gate hit points a city repairs each round, up to its wall level's maximum
