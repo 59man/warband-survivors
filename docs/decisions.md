@@ -207,3 +207,13 @@ Mouse/keyboard-only controls added since:
 Approved by the owner the same day. Design: `docs/superpowers/specs/2026-11-16-gameplay-phases-design.md`.
 Phase A fixes his playtest list, Phase B reworks sieges (ladders as a campaign counter, starving out, attrition on
 both sides, sally as a field battle, one wall across the whole siege map).
+
+## Building pictures: Blender Freestyle ink (2026-11-16)
+
+The town screen shows one picture per building and level (`assets/ui/buildings/<key>_<level>.png`, 512 x 512, level 0 =
+empty plot of stakes and rope). Rendered by `tools/blender/buildings.py` from the city kit's own parts (keep, tower, wall,
+gate, barracks, stall) plus new ones (palisade, yard, racks, hall): Workbench engine with flat sepia wash (colour per
+palette entry, darker where the kit colour is dark), Freestyle lines in ink `#3b2a1a` with a little wobble, transparent
+film, orthographic three-quarter view from above. All levels of a building share one frame, so a higher level is drawn
+bigger. Chosen over code-drawn symbols (look-pass approach 3, "upgrade path") because the shapes then match the 3D town
+and a new building or level is a function, not drawing code. Cost: PNGs are about 130-310 kB each (16 of them, 3 MB).

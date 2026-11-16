@@ -32,6 +32,9 @@ and `docs/design.md` (the approved design) when a task needs the why.
 - After adding or renaming a script with `class_name`: `godot --headless --path . --import`
 - Parse check of one file: `godot --headless --path . --check-only -s file.gd`
 - City kit (wall, gate, tower, keep, buildings): `blender -b -P tools/blender/city.py` writes `assets/models/city/*.glb`.
+- Building pictures for the town screen (ink lines, light wash, transparent, 512 px; each building at levels 0 to last):
+  `blender -b -P tools/blender/buildings.py -- [--only keep,wall] [--samples N]` writes `assets/ui/buildings/<key>_<level>.png`
+  (about 8 s for all 16; contact sheet: `montage` them, see `docs/plans/phase-a-notes.md` Task 9).
 - Unit models: `blender -b -P tools/blender/units.py -- [--only key1,key2] [--samples N] [--no-render]` writes
   `assets/models/<key>.glb` and the single-surface `<key>_ss.glb` the game draws. Look at one: `tools/view_model.sh <key>`.
 - GDScript language server for Claude Code: `tools/godot-lsp.sh` (headless editor on port 6005, about 0.65 GB RAM),

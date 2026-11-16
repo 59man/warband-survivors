@@ -160,3 +160,10 @@ about 5 % of the change is machine noise. Winners unchanged.
 
 ## Task 7
 Map side panel: the "next step" line sits in a fixed 96 px box; title, armies, actions and message are in a `ScrollContainer` that takes the space left over; Open city and End turn are pinned below it. Root cause: the VBox's minimum height grew with the text (1855 px with 20 armies), so the PanelContainer outgrew PANEL_RECT. The hint line the brief mentions no longer exists (Task 8), so nothing to limit. `tests/run.gd` now awaits each test so a test can wait one frame for layout. 20 stacked banners on one node run off the map edge (not touched here).
+
+## Task 9
+Building pictures: `tools/blender/buildings.py` (Workbench + Freestyle, 8 s for all) writes 16 PNGs, 512 x 512 RGBA, to
+`assets/ui/buildings/`. Brief said 17: `CampaignData.BUILDINGS` gives keep 0..3 (4) and barracks, market, wall, towers 0..2
+(3 each) = 16, so 16 are made. `city.py` now calls `main()` only under `__main__` so `buildings.py` can import its pieces.
+Flat lighting, not Workbench studio lighting: studio made the wash an olive grey that did not sit on parchment.
+Contact sheet: `cd assets/ui/buildings && montage -label '%t' -background '#cdb98a' -geometry 384x384+4+4 -tile 4x4 <16 files> build/shots/buildings_sheet.png`.
