@@ -195,14 +195,19 @@ func path(from_node: int, to_node: int) -> Array[int]:
 	return out
 
 
-## Walks an army up to its moves_left steps towards a node. Stops on a hostile army (field battle) or before a
-## hostile city (siege); an empty unowned city it enters is taken. Returns { } or the battle, also put in
-## state.pending_battle: {kind ("field"|"siege"), node, city (-1 for field), attacker (army id), defender_faction,
-## defender_armies (ids)}. An army that has not arrived keeps `target`; arrival clears it.
+## Walks an army up to its moves_left steps towards a node. Stops on a hostile army (field battle). Onto a walled
+## enemy city it stops on the node and besieges it (returns {kind = "siege_started"|"siege_joined", city}, no battle);
+## the siege is advanced by _new_round and fought by assault(). An enemy city with no garrison and no defending army on
+## its node is taken on arrival, walled or not; an unwalled one with defenders is attacked at once. An army of a third
+## faction (or the owner's relief army) meets the besiegers in a field battle before anything else. An empty unowned
+## city it enters is taken. Returns { } or the battle, also put in state.pending_battle: {kind ("field"|"siege"),
+## node, city (-1 for field), attacker (army id), attacker_armies (ids), defender_faction, defender_armies (ids)}. An
+## army that has not arrived keeps `target`; arrival clears it.
 func move_army(army: int, to_node: int) -> Dictionary:
 	var a: Dictionary = state.armies[army_index(army)]
 	if not state.pending_battle.is_empty():
 		return { }
+	_sync_sieges()
 	var steps := path(a.node, to_node)
 	a.target = to_node
 	for i in range(1, steps.size()):
@@ -214,51 +219,206 @@ func move_army(army: int, to_node: int) -> Dictionary:
 		for id in state.armies_at(node):
 			if state.armies[army_index(id)].faction != a.faction:
 				hostile.append(id)
-		if city >= 0 and state.cities[city].owner >= 0 and state.cities[city].owner != a.faction:
-			return _battle(a, "siege", node, city, state.cities[city].owner, hostile)
-		if not hostile.is_empty():
+		var owner: int = state.cities[city].owner if city >= 0 else -1
+		var enemy_city: bool = city >= 0 and owner >= 0 and owner != a.faction
+		var foes := hostile.duplicate() # who meets it in the field: in an enemy city not the owner's own armies, they defend it
+		if enemy_city:
+			foes.assign(
+				hostile.filter(
+					func(id: int) -> bool:
+						return state.armies[army_index(id)].faction != owner,
+				)
+			)
+			if (
+				foes.is_empty()
+				and not (state.cities[city].garrison.is_empty() and hostile.is_empty())
+			):
+				return _approach_city(a, node, city, hostile)
+		if not foes.is_empty():
 			a.node = node
-			return _battle(
-				a,
+			return _start_battle(
 				"field",
 				node,
 				-1,
-				state.armies[army_index(hostile[0])].faction,
-				hostile,
+				[a.id],
+				state.armies[army_index(foes[0])].faction,
+				foes,
 			)
 		a.node = node
 		a.moves_left -= 1
-		if city >= 0 and state.cities[city].owner < 0:
+		if city >= 0 and (owner < 0 or enemy_city): # empty, so taken
 			state.cities[city].owner = a.faction
+			state.cities[city].siege = { }
 	if a.node == to_node:
 		a.target = -1
+	_sync_sieges()
 	return { }
 
 
+## An army reaches an enemy city that has defenders (a garrison or armies on the node). Unwalled: a battle at once,
+## from outside the city. Walled: it stops on the node and begins or joins the siege.
+func _approach_city(a: Dictionary, node: int, city: int, defenders: Array[int]) -> Dictionary:
+	var ct: Dictionary = state.cities[city]
+	if ct.buildings.get("wall", 0) <= 0:
+		return _start_battle("siege", node, city, [a.id], ct.owner, defenders)
+	a.node = node
+	a.moves_left = 0
+	a.target = -1
+	if not ct.siege.is_empty():
+		ct.siege.armies.append(a.id)
+		return { kind = "siege_joined", city = city }
+	ct.siege = { faction = a.faction, armies = [a.id], turns = 0, ladder_points = 0.0 }
+	return { kind = "siege_started", city = city }
+
+
 ## Puts the battle in pending_battle; with no human faction in it, it is calculated at once (and nothing is pending).
-func _battle(
-	a: Dictionary,
+func _start_battle(
 	kind: String,
 	node: int,
 	city: int,
+	attackers: Array[int],
 	defender: int,
 	defenders: Array[int],
 ) -> Dictionary:
-	a.moves_left = 0
+	for id in attackers:
+		state.armies[army_index(id)].moves_left = 0
+	var faction: int = state.armies[army_index(attackers[0])].faction
 	state.pending_battle = {
 		kind = kind,
 		node = node,
 		city = city,
-		attacker = a.id,
+		attacker = attackers[0],
+		attacker_armies = attackers,
 		defender_faction = defender,
 		defender_armies = defenders,
 	}
 	if (
-		state.factions[a.faction].controller != "human"
+		state.factions[faction].controller != "human"
 		and state.factions[defender].controller != "human"
 	):
 		auto_resolve()
 	return state.pending_battle
+
+# ---- sieges ----
+
+
+## The siege of a city: {faction, armies (ids), turns, ladder_points}, or { } when it is not besieged.
+func siege_of(city: int) -> Dictionary:
+	_sync_sieges()
+	return state.cities[city].siege
+
+
+## The city this army besieges, -1 if none.
+func besieged_city(army_id: int) -> int:
+	_sync_sieges()
+	for i in state.cities.size():
+		if army_id in state.cities[i].siege.get("armies", []):
+			return i
+	return -1
+
+
+## Ladders the besiegers have built: points over LADDER_COST, at most as many as the city's layout has ladder spots.
+func ladders(city: int) -> int:
+	var s := siege_of(city)
+	if s.is_empty():
+		return 0
+	return mini(
+		floori(s.ladder_points / CampaignData.LADDER_COST),
+		CityLayouts.BY_SIZE[state.cities[city].size].ladders.size(),
+	)
+
+
+## The besiegers may assault: enough ladders, or an army with a unit that breaks walls (also on the arrival turn).
+func can_assault(city: int) -> bool:
+	var s := siege_of(city)
+	if s.is_empty() or not state.pending_battle.is_empty():
+		return false
+	if ladders(city) >= CampaignData.LADDERS_TO_ASSAULT:
+		return true
+	for id: int in s.armies:
+		for key: String in state.armies[army_index(id)].units:
+			if GameData.UNITS[key].get("breaks_walls", false):
+				return true
+	return false
+
+
+## The besiegers storm the city: a pending "siege" battle with the besieging armies as attackers (calculated at once
+## when no person is in it). Returns it, or { } when the siege may not assault.
+func assault(city: int) -> Dictionary:
+	if not can_assault(city):
+		return { }
+	var s := siege_of(city)
+	var attackers: Array[int] = []
+	attackers.assign(s.armies)
+	var defenders: Array[int] = []
+	for id in state.armies_at(state.cities[city].node):
+		if state.armies[army_index(id)].faction != s.faction:
+			defenders.append(id)
+	return _start_battle(
+		"siege",
+		state.cities[city].node,
+		city,
+		attackers,
+		state.cities[city].owner,
+		defenders,
+	)
+
+
+## A siege holds only armies that still exist, stand on the city's node and are the besieger's faction; with none
+## left (marched away, destroyed) or the city taken it is over and its ladders are gone.
+func _sync_sieges() -> void:
+	for c: Dictionary in state.cities:
+		if c.siege.is_empty():
+			continue
+		var held := []
+		for id: int in c.siege.armies:
+			var i := army_index(id)
+			if (
+				i >= 0 and state.armies[i].node == c.node
+				and state.armies[i].faction == c.siege.faction
+			):
+				held.append(id)
+		c.siege.armies = held
+		if held.is_empty() or c.owner == c.siege.faction:
+			c.siege = { }
+
+
+## One round of every siege: a city with no garrison and no defending army falls; else the siege's turn count and
+## ladder points grow, food drops by one (at 0 the garrison starves), the besiegers wear down. Cities without a siege
+## refill their food by one.
+func _siege_round() -> void:
+	_sync_sieges()
+	var wiped: Array[int] = [] # besieging armies with nobody left
+	for c: Dictionary in state.cities:
+		var s: Dictionary = c.siege
+		if s.is_empty():
+			c.food = mini(c.food + 1, CampaignData.FOOD[c.size])
+			continue
+		var defended: bool = not c.garrison.is_empty()
+		for id in state.armies_at(c.node):
+			defended = defended or state.armies[army_index(id)].faction != s.faction
+		if not defended:
+			c.owner = s.faction
+			c.siege = { }
+			continue
+		s.turns += 1
+		var men := 0
+		for id: int in s.armies:
+			var a: Dictionary = state.armies[army_index(id)]
+			for key: String in a.units.keys():
+				men += a.units[key]
+				_add(a.units, key, -roundi(a.units[key] * CampaignData.SIEGE_ATTRITION))
+			if a.units.is_empty() and a.hero == "" and a.hero_back <= 0:
+				wiped.append(id)
+		s.ladder_points += men * CampaignData.LADDER_POINTS
+		if c.food > 0:
+			c.food -= 1
+		else:
+			for key: String in c.garrison.keys():
+				_add(c.garrison, key, -maxi(1, roundi(c.garrison[key] * CampaignData.STARVE_SHARE)))
+	for id in wiped:
+		state.armies.remove_at(army_index(id))
+	_sync_sieges()
 
 # ---- battles: the pending battle into a BattleSetup, a BattleResult back ----
 
@@ -322,6 +482,8 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 		)
 		if not st.gate.is_empty():
 			st.gate.max_hp = CampaignData.BUILDINGS.wall.gate_hp[wall] * st.size
+		st.ladders = ladders(pb.city)
+		st.sides[1].hungry = c.food <= 0 and not siege_of(pb.city).is_empty()
 	else:
 		st.sides[0].at = Vector2(0.3 * st.arena.size.x, st.arena.size.y / 2.0)
 		st.sides[1].at = Vector2(0.7 * st.arena.size.x, st.arena.size.y / 2.0)
@@ -330,16 +492,17 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 
 ## The two sides of the pending battle as campaign pieces: {faction (index), hero, hero_army (id), armies (ids),
 ## pools (the unit dictionaries in the state, by reference; a siege defender's garrison is its last pool)}.
+## The hero is that of the first army that has one.
 func _battle_sides() -> Array[Dictionary]:
 	var pb := state.pending_battle
-	var att: Dictionary = state.armies[army_index(pb.attacker)]
+	var attackers: Array = pb.get("attacker_armies", [pb.attacker])
 	var out: Array[Dictionary] = [
 		{
-			faction = att.faction,
-			hero = att.hero,
-			hero_army = att.id,
-			armies = [att.id],
-			pools = [att.units],
+			faction = state.armies[army_index(attackers[0])].faction,
+			hero = "",
+			hero_army = -1,
+			armies = attackers.duplicate(),
+			pools = [],
 		},
 		{
 			faction = pb.defender_faction,
@@ -349,12 +512,13 @@ func _battle_sides() -> Array[Dictionary]:
 			pools = [],
 		},
 	]
-	for id: int in pb.defender_armies:
-		var a: Dictionary = state.armies[army_index(id)]
-		out[1].pools.append(a.units)
-		if out[1].hero == "" and a.hero != "":
-			out[1].hero = a.hero
-			out[1].hero_army = id
+	for p: Dictionary in out:
+		for id: int in p.armies:
+			var a: Dictionary = state.armies[army_index(id)]
+			p.pools.append(a.units)
+			if p.hero == "" and a.hero != "":
+				p.hero = a.hero
+				p.hero_army = id
 	if pb.kind == "siege":
 		out[1].pools.append(state.cities[pb.city].garrison)
 	return out
@@ -415,7 +579,9 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 		)
 	if taken:
 		state.cities[pb.city].owner = parts[0].faction
-		state.armies[army_index(pb.attacker)].node = pb.node
+		state.cities[pb.city].siege = { }
+		for id: int in parts[0].armies:
+			state.armies[army_index(id)].node = pb.node
 	for i in 2:
 		for id: int in parts[i].armies:
 			var a: Dictionary = state.armies[army_index(id)]
@@ -432,6 +598,7 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 			value += lost[1 - r.winner][key] * unit_value(key)
 		state.factions[winner_faction].gold += floori(value * CampaignData.LOOT_SHARE)
 	state.pending_battle = { }
+	_sync_sieges()
 	return { winner_faction = winner_faction, lost = lost, city_taken = taken }
 
 
@@ -529,6 +696,7 @@ func _new_round() -> void:
 			if c.building.key == "wall": # a new gate at the new level's full strength
 				c.gate_hp = CampaignData.BUILDINGS.wall.gate_hp[c.buildings.wall]
 			c.building = { }
+	_siege_round()
 	for a: Dictionary in state.armies:
 		a.moves_left = CampaignData.ARMY_MOVES
 		if a.hero == "" and a.hero_back > 0 and state.turn >= a.hero_back:

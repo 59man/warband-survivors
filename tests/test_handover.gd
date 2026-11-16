@@ -15,6 +15,7 @@ func with_siege(dead := { swarm = 300, shooter = 40, charger = 20 }) -> Campaign
 	var c := Campaign.create(1)
 	var id := c.add_army(1, 4, dead)
 	c.move_army(id, 0)
+	T.storm(c, 0)
 	return c
 
 

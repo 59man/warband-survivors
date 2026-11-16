@@ -139,6 +139,9 @@ func _battle_info() -> Dictionary:
 	var kind := "Field battle"
 	if pb.kind == "siege":
 		kind = ("City defence: " if mine == def else "City assault: ") + city
+	var attackers := 0
+	for id: int in pb.get("attacker_armies", [pb.attacker]):
+		attackers += _count(st.armies[current.army_index(id)].units)
 	var defenders := 0
 	for id: int in pb.defender_armies:
 		defenders += _count(st.armies[current.army_index(id)].units)
@@ -149,7 +152,7 @@ func _battle_info() -> Dictionary:
 		mine = mine,
 		city = city,
 		factions = [att.faction, def],
-		troops = [_count(att.units), defenders],
+		troops = [attackers, defenders],
 	}
 
 
@@ -491,6 +494,8 @@ func _shots(prefix: String) -> void:
 	var army: Dictionary = current.state.armies[0]
 	army.node = 7 # a prop for the picture only: the army stands before Vellmoor
 	current.move_army(army.id, 2)
+	current.state.cities[2].siege.ladder_points = CampaignData.LADDER_COST * CampaignData.LADDERS_TO_ASSAULT
+	current.assault(2) # the prop: the besiegers storm at once
 	_advance()
 	await _shot(prefix + "_battle.png")
 	for a in OS.get_cmdline_user_args():

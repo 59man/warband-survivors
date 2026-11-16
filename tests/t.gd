@@ -11,6 +11,12 @@ static func _fail(msg: String) -> void:
 	print("FAIL ", current, ": ", msg)
 
 
+## Test helper: the besiegers of `city` have just enough ladders and storm it; returns the pending battle.
+static func storm(c: Campaign, city: int) -> Dictionary:
+	c.state.cities[city].siege.ladder_points = CampaignData.LADDER_COST * CampaignData.LADDERS_TO_ASSAULT
+	return c.assault(city)
+
+
 static func ok(cond: bool, msg: String) -> void:
 	if not cond:
 		_fail(msg)

@@ -13,11 +13,20 @@ static func take_turn(c: Campaign, faction: int) -> void:
 	for a: Dictionary in c.state.armies:
 		if a.faction == faction:
 			ids.append(a.id)
+	var stormed: Array[int] = [] # cities assaulted this turn
 	for id in ids:
 		var i := c.army_index(id)
 		if i < 0:
 			continue # lost in a calculated battle earlier this turn
 		var a: Dictionary = c.state.armies[i]
+		var besieged := c.besieged_city(id)
+		if besieged >= 0: # ponytail: a besieger storms the moment it can, else waits; Task 7 decides better
+			if besieged not in stormed and c.can_assault(besieged):
+				stormed.append(besieged)
+				c.assault(besieged)
+			if not c.state.pending_battle.is_empty():
+				return
+			continue
 		if a.target >= 0:
 			c.move_army(id, a.target)
 		if not c.state.pending_battle.is_empty():

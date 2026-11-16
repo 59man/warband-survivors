@@ -119,6 +119,7 @@ const UNITS := {
 		speed = 10.75,
 		radius = 0.5,
 		charge = 2.0,
+		breaks_walls = true, # an army with one can assault a walled city without ladders (campaign siege)
 		cost = 30,
 	},
 	"shooter": {

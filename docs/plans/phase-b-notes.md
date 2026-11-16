@@ -122,3 +122,52 @@ The ladder is a thin pole pair, readable close up, hard to see at 75 m.
 
 (A first measurement left the preset's person-controlled side without orders and ran to 900 s; that was the test
 script, not a bug: with every side computer-played the battle ends as above.)
+
+## Task 3: the siege on the campaign map
+
+What changed against the plan:
+- Data: `CampaignData.FOOD`, `STARVE_SHARE`, `SIEGE_ATTRITION`, `LADDER_POINTS`, `LADDER_COST`, `LADDERS_TO_ASSAULT`,
+  `SAVE_VERSION` 3; `breaks_walls = true` on the Charger (read by `Campaign.can_assault` straight from `GameData.UNITS`;
+  the sim does not read it yet). City state: `food`, `siege` ({} or `{faction, armies, turns, ladder_points}`).
+- `Campaign.move_army` onto an enemy city: no garrison and no armies on the node = taken on arrival (walled or not);
+  walled with defenders = the army stops on the node and `siege_started` (`siege_joined` for a second army of the
+  same faction, an addition to the plan); unwalled with defenders = a battle at once from outside, as before. Armies on
+  the node that are not the city owner's (a third faction, besiegers meeting a relief army) meet the arriving army in a
+  field battle first; the owner's own armies on the node defend and do not stop a siege.
+- `pending_battle` has a new key `attacker_armies` (ids) so every besieging army fights the assault; `attacker` stays
+  the first. `_battle_sides` builds both sides the same way (hero of the first army that has one). `_battle` became
+  `_start_battle` (several attackers, used by `assault` and the field battle).
+- `_sync_sieges()` (called by `siege_of`, `besieged_city`, `ladders`, the round, `move_army`, `apply_result`) drops
+  armies that are gone, moved or of another faction, and a siege with none left or whose city changed hands: marching
+  away or losing the army ends it and its ladder points at once (Review Focus 1). Food refills +1 per round in a city
+  without a siege.
+- `_siege_round` (from `_new_round`): a city with no garrison and no defending army falls first; else turns +1, ladder
+  points += men * `LADDER_POINTS` (men counted before the round's losses), each besieging army loses
+  `roundi(n * SIEGE_ATTRITION)` per type (groups under 17 lose none: a known ceiling), food -1 or, at 0, the garrison
+  loses `max(1, roundi(n * STARVE_SHARE))` per type. A besieging army wiped out is removed.
+- A won assault clears the siege and moves every attacking army onto the node. Setup: `ladders` and the defender's
+  `hungry` (food 0 during a siege) are set in `_base_setup`; nothing in the sim reads `hungry` yet (Task 5).
+- `CampaignAI.take_turn`: an army that besieges storms when `can_assault`, else waits (and never marches off); a
+  city is assaulted once per turn. Placeholder for Task 7. `game/campaign_scene.gd` counts every attacking army in the
+  battle panel and its screenshot prop (`--shot`) storms the city at once.
+- Tests: `tests/test_campaign_siege.gd` (25 tests, written first and seen failing on the missing constants);
+  `T.storm(c, city)` (tests/t.gd) gives the besiegers the minimum ladders and assaults; the old tests that made a
+  siege battle by marching now call it (campaign_flow, city_damage, handover, towers); `test_enemy_city_starts_a_siege`
+  expects `siege_started`. The old-save test in test_city_damage still passes (version - 1 = 2).
+- Not done / left: gate repair (`GATE_REPAIR`) still runs during a siege; a lost assault keeps its ladders; no UI yet
+  (Task 6: the map still sends `move_army` and refreshes, a siege shows nothing but the army standing on the city).
+
+Scripted campaign, before (HEAD 575fc61) and after, `--seed=N`, bot marches every 6 turns and now assaults when it can:
+
+| seed | before | after |
+|---|---|---|
+| 1 | turns=42 result=win battles=5 cities=0,0,0,0 took=humans:4,dead:2 | turns=81 result=none battles=7 cities=0,1,1,1 took=humans:3,dead:4 |
+| 2 | turns=42 result=win battles=5 cities=0,0,0,0 | turns=81 result=none battles=5 cities=0,1,0,0 took=humans:3,dead:2 |
+| 3 | turns=42 result=win battles=5 cities=0,0,0,0 | turns=81 result=none battles=8 cities=0,1,0,1 took=humans:4,dead:4 |
+| 4 | turns=42 result=win battles=5 cities=0,0,0,0 | turns=81 result=none battles=7 cities=0,1,1,1 took=humans:3,dead:4 |
+| 5 | turns=42 result=win battles=5 cities=0,0,0,0 | turns=81 result=none battles=8 cities=0,1,0,1 took=humans:4,dead:4 |
+
+Every run ends (at the 80-turn limit now, no winner). Why: the bot's 230 men need 4 to 7 rounds for two ladders
+(0.02 per man per round), lose 3 % a round meanwhile and the Dead (whose chargers assault at once) retake cities.
+That is the new pace of a siege, not a hang; the bot never reinforces. Balance is the owner's playtest; the knobs are
+`LADDER_POINTS`, `LADDER_COST`, `SIEGE_ATTRITION`, `FOOD`.

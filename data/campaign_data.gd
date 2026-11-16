@@ -3,7 +3,7 @@ class_name CampaignData
 ## All values are proposals, tuned by the owner playing.
 
 ## Raise when the save format changes; older saves are then refused with a plain message.
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 
 const RECRUIT_BATCH := 10 # troops hired at once
 const CITY_INCOME := 50 # gold per owned city per turn
@@ -26,6 +26,13 @@ const AUTO_FIELD_LOSS := 0.7 # a calculated field battle's winner loses the squa
 const BATTLE_TERRAIN := 12 # terrain features on a campaign battle's field
 const PROMOTE_BARRACKS := 2 # barracks level needed to promote troops
 const GATE_REPAIR := 5000.0 # gate hit points a city repairs each round, up to its wall level's maximum
+# A siege (docs/plans/phase-b-siege-rework.md Task 3): the army stands on the city's node, rounds pass, the assault comes when it likes.
+const FOOD := { "village": 4, "town": 6, "city": 8 } # rounds of food a city holds; a siege uses one per round, no siege refills one
+const STARVE_SHARE := 0.15 # at food 0 the garrison loses this share of each troop type per round (at least one man each)
+const SIEGE_ATTRITION := 0.03 # the besieger loses this share of each troop type per round (rounded: small groups lose none)
+const LADDER_POINTS := 0.02 # ladder work per besieging soldier per round
+const LADDER_COST := 10.0 # points per ladder
+const LADDERS_TO_ASSAULT := 2 # ladders needed to assault (a unit with breaks_walls needs none)
 
 ## levels[n - 1] is the price of reaching level n, so levels.size() is the highest level; its `effect` is what level n
 ## gives, as shown in the town list (see effect_text). No building other than the keep may stand above the keep's level.

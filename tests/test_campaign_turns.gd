@@ -136,14 +136,13 @@ func test_income() -> void:
 func test_enemy_city_starts_a_siege() -> void:
 	var c := fresh()
 	c.state.armies[0].node = 9
-	var b := c.move_army(0, 3)
-	T.eq(b.kind, "siege", "siege")
-	T.eq(b.city, 3, "city")
-	T.eq(b.node, 3, "node")
-	T.eq(b.attacker, 0, "attacker id")
-	T.eq(b.defender_faction, 1, "defender")
-	T.eq(c.state.armies[0].node, 9, "army still outside")
-	T.eq(c.state.pending_battle, b, "pending")
+	var r := c.move_army(0, 3)
+	T.eq(r, { kind = "siege_started", city = 3 }, "a siege, no battle")
+	T.eq(c.state.armies[0].node, 3, "the army stands on the city's node")
+	T.eq(c.state.pending_battle, { }, "nothing pending")
+	T.eq(c.siege_of(3).armies, [0], "besieging")
+	T.eq(c.advance().kind, "turn", "the turn goes on")
+	T.ok(T.storm(c, 3).has("kind"), "the assault is the battle")
 	T.eq(c.advance().kind, "battle", "advance hands it over first")
 
 

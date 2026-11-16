@@ -48,6 +48,7 @@ func _siege() -> Campaign:
 	var c := Campaign.create(1)
 	var id := c.add_army(1, 4, { swarm = 300 })
 	c.move_army(id, 0)
+	T.storm(c, 0)
 	return c
 
 
@@ -114,6 +115,7 @@ func test_kinds_of_battle() -> void:
 	var c2 := Campaign.create(1)
 	c2.state.armies[0].node = 7
 	c2.move_army(c2.state.armies[0].id, 2)
+	T.storm(c2, 2)
 	T.eq(c2.state.pending_battle.kind, "siege", "a siege")
 	T.ok(_scene(c2).flow_text().contains("City assault: Vellmoor"), "city assault")
 
@@ -175,6 +177,7 @@ func test_a_lost_assault_is_a_defeat_and_a_won_one_takes_the_city() -> void:
 	var c := Campaign.create(1)
 	c.state.armies[0].node = 7
 	c.move_army(c.state.armies[0].id, 2)
+	T.storm(c, 2)
 	var setup := c.battle_setup(1.0)
 	var r := BattleResult.new()
 	r.winner = 0
