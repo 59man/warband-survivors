@@ -277,7 +277,11 @@ func battle_setup(size: float, cap := GameData.MAX_BATTLE_UNITS) -> BattleSetup:
 	st.terrain = BattleSetup.random_terrain(
 		terrain_rng,
 		st.arena,
-		CampaignData.BATTLE_TERRAIN,
+		(
+			CampaignData.BATTLE_TERRAIN
+			if st.kind == "siege"
+			else BattleSetup.field_terrain_count(CampaignData.BATTLE_TERRAIN)
+		),
 		st.sides[0].at,
 	)
 	if st.kind == "siege":
@@ -305,7 +309,7 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 			}
 		)
 	st.scale_units(size, cap)
-	st.arena = BattleSetup.arena_for(st.total_units())
+	st.arena = BattleSetup.arena_for(st.total_units(), pb.kind != "siege")
 	if pb.kind == "siege":
 		var c: Dictionary = state.cities[pb.city]
 		var wall: int = c.buildings.get("wall", 0)

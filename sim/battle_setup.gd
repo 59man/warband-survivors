@@ -66,10 +66,18 @@ static func _scaled(units: Dictionary, s: float) -> Dictionary:
 	return out
 
 
-## The arena for a battle of `units`: the base arena, grown in area in proportion to the units above the base.
-static func arena_for(units: int) -> Rect2:
+## The arena for a battle of `units`: the base arena, grown in area in proportion to the units above the base, and for
+## a field battle (`field`) FIELD_ARENA_SCALE times as long and wide. A siege passes false and add_city grows it.
+static func arena_for(units: int, field := false) -> Rect2:
 	var k := maxf(1.0, sqrt(units / float(GameData.ARENA_BASE_UNITS)))
+	if field:
+		k *= GameData.FIELD_ARENA_SCALE
 	return Rect2(Vector2.ZERO, GameData.ARENA_BASE * k)
+
+
+## `count` terrain features for a field battle's arena (see arena_for): as many per area as on the unscaled arena.
+static func field_terrain_count(count: int) -> int:
+	return roundi(count * GameData.FIELD_ARENA_SCALE * GameData.FIELD_ARENA_SCALE)
 
 
 ## Turns this setup into a siege of the city `layout` (a CityLayouts entry) held by side `defender`: the arena grows to

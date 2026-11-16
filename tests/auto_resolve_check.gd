@@ -150,7 +150,7 @@ static func setup(m: Dictionary, seed: int) -> BattleSetup:
 			at = Vector2.ZERO,
 		},
 	]
-	st.arena = BattleSetup.arena_for(st.total_units())
+	st.arena = BattleSetup.arena_for(st.total_units(), m.kind != "siege")
 	if m.kind == "siege":
 		var wall_hp: float = CampaignData.BUILDINGS.wall.gate_hp[WALL]
 		st.add_city(CityLayouts.BY_SIZE[m.city], 1, WALL, wall_hp, TOWERS)
@@ -162,7 +162,11 @@ static func setup(m: Dictionary, seed: int) -> BattleSetup:
 	st.terrain = BattleSetup.random_terrain(
 		rng,
 		st.arena,
-		CampaignData.BATTLE_TERRAIN,
+		(
+			CampaignData.BATTLE_TERRAIN
+			if m.kind == "siege"
+			else BattleSetup.field_terrain_count(CampaignData.BATTLE_TERRAIN)
+		),
 		st.sides[1].at,
 	)
 	if m.kind == "siege":

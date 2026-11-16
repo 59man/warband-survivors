@@ -288,6 +288,10 @@ const BATTLE_SIZE_DEFAULT := 1.0
 const MAX_BATTLE_UNITS := 2000
 const ARENA_BASE := Vector2(160, 100)
 const ARENA_BASE_UNITS := 400
+## Field battles are fought on an arena this many times as long and wide as ARENA_BASE grown by the units (owner,
+## 2026-11-16: room for tactics and formations); a siege keeps its arena until Phase B rebuilds the siege map. A field
+## battle's terrain count grows with the area, so the ground is as crowded as before.
+const FIELD_ARENA_SCALE := 2.0
 
 ## Siege: the city falls when attackers alone stand in the keep's yard for this many seconds, or when the defenders
 ## are all dead. The gate's strength is UNITS.gate.hp; a campaign passes its own per wall level.

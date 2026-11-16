@@ -223,3 +223,25 @@ sounds were regenerated with the local Stable Audio 3 Small-SFX model (free, no 
 distant-battle loop (-20 LUFS, crossfaded loop point) and a 0.95 s arrow, whoosh rising into a thud (-21 LUFS, like
 the clashes). Picked by spectrogram and envelope, not by ear: the owner listens in the Task 14 owner task. Sony Woosh
 takes of the arrow started with the hit and had no whoosh, so they were not used.
+
+## Task 15
+Field arena twice as long and wide (owner: "at least 2x bigger for tactics and formations"). `GameData.FIELD_ARENA_SCALE := 2.0`;
+`BattleSetup.arena_for(units, field := false)` multiplies by it (400 units: 320 x 200; 2000 units: 716 x 447). The callers know the
+battle kind before `add_city`, so they pass it: `Presets.make` ("field"), `Campaign._base_setup` (`pb.kind != "siege"`) and
+`auto_resolve_check.gd`; sieges and the other presets keep their arena (the `siege` and `defence` BATTLE lines are identical
+before and after). Skirmish, mirror and last_stand never called `arena_for` (they use the 160 x 100 default) and stay as they are.
+`BattleSetup.field_terrain_count(n)` scales the terrain count by the area (12 -> 48 on a field, 16 hills, 16 forests, 16 marshes)
+so the ground is as crowded as before; the 300-try limit still places all 48. Deploy zones and side starts are fractions of the
+arena (0.3 / 0.7, a full-depth strip), so they scale with no change; camera bounds, ground and the darker outer ground read the
+arena, so no `view/` change. The camera's `MAX_DISTANCE` (70 m) is unchanged: it shows about a fifth of the field's length, so
+the owner may want a longer zoom-out (not done, not asked).
+Measured, seed 1, six scripted battles run in parallel, before -> after: only `field` moves, time 9.4 s -> 17.5 s (the armies
+march twice as far, `winner=0` as before, survivors 155 spearmen instead of 159), step_avg 5.15 -> 5.02 ms, peak_units 1001. The other
+five lines are identical (siege 19.1 s 4.04 -> 4.02 ms, defence 51.2 s 2.80 ms, last_stand 39.3 s, mirror 14.0 s, skirmish 68.5 s).
+Tests that changed on purpose: `test_field_hash_unchanged` (370813494 -> 613130864, the field is a different battle now) and
+`test_step_cost_at_3000_units` (13.8 -> 15.2 ms at 3000 units: at step 300 the armies still march in the bigger arena and a 3000-unit
+battle is not reachable in the game, the cap is 2000; limit 15 -> 17 ms).
+Auto-resolve (not re-tuned): `AUTO` agree 21/24 loss_err 0.138 -> 0.169, `AUTO_HOLDOUT` 28/32 0.133 -> 27/32 0.168. Sieges unchanged;
+the field fights now cost the winner more (longer approach under fire: e.g. matchup 9, Dead 600 vs 84 Humans, loss 0.19 -> 0.39
+fought against 0.17 calculated) and matchup 26 (Dead attack the archers 1:1) flipped from 3/3 to 0/3 for the attacker. A re-fit of
+the field loss factor is for the controller to decide.
