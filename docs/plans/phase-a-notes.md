@@ -255,3 +255,8 @@ much ground and every unit of both armies are in view at once, and the `--measur
 this distance too, so its numbers are the worst case. The owner measures with `tools/perf_game.sh` in Task 14.
 Auto-resolve: see docs/decisions.md "Auto-resolve (phase A)", "Field battles on the bigger arena".
 `AUTO` 21/24 0.138 -> 21/24 0.169 (Task 15 as first committed) -> 20/24 0.121; `AUTO_HOLDOUT` 28/32 0.133 -> 27/32 0.168 -> 29/32 0.163.
+
+## Task 16
+- Ghoul (`swarm`) now holds the existing `hatchet` helper (wood haft, rusty head, lean .25) in its right fist instead of the floating `rust` cleaver plate. Checked from close and side Blender previews: the haft passes through the fist, head above it.
+- Root cause of a build failure found on the way: `export_glb` swapped `_mats["team"]` even when only enemy units were built (`--only swarm`), giving KeyError 'team'. It now skips the missing material.
+- Rebuilt `swarm.glb` and `swarm_ss.glb` (tris 328).
