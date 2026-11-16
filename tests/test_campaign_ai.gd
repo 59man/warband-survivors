@@ -90,6 +90,25 @@ func test_ai_builds_barracks_then_market_then_wall() -> void:
 	T.eq(c.state.factions[1].gold, 1000, "nothing spent")
 
 
+## A city at keep 1 with every building at level 1 builds the keep, then (keep 2) the next level of the first building.
+func test_ai_builds_the_keep_when_it_gates_the_next_level() -> void:
+	var c := builder(1000, 1, 1, 1)
+	c.state.cities[2].buildings.keep = 1
+	CampaignAI.build(c, 1)
+	T.eq(c.state.cities[2].building.get("key"), "keep", "keep 1 caps barracks 2: the keep first")
+	c.state.cities[2].building = { }
+	c.state.cities[2].buildings.keep = 2
+	CampaignAI.build(c, 1)
+	T.eq(c.state.cities[2].building.get("key"), "barracks", "keep 2: barracks 2")
+	c = builder(1000, 1, 1, 1)
+	c.state.cities[2].buildings.keep = 1
+	c.state.cities[0].buildings = { keep = 1, barracks = 1, market = 1, wall = 1 } # the Humans, a computer for once
+	c.state.factions[0].controller = "ai"
+	c.state.factions[0].gold = 1000
+	CampaignAI.build(c, 0)
+	T.eq(c.state.cities[0].building.get("key"), "keep", "faction 0 as the computer builds its keep")
+
+
 func test_ai_keeps_a_recruit_batch_when_building() -> void:
 	var batch: int = GameData.UNITS.swarm.cost * CampaignData.RECRUIT_BATCH
 	var cost: int = CampaignData.BUILDINGS.barracks.levels[1].cost

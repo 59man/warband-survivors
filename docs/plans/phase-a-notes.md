@@ -260,3 +260,37 @@ Auto-resolve: see docs/decisions.md "Auto-resolve (phase A)", "Field battles on 
 - Ghoul (`swarm`) now holds the existing `hatchet` helper (wood haft, rusty head, lean .25) in its right fist instead of the floating `rust` cleaver plate. Checked from close and side Blender previews: the haft passes through the fist, head above it.
 - Root cause of a build failure found on the way: `export_glb` swapped `_mats["team"]` even when only enemy units were built (`--only swarm`), giving KeyError 'team'. It now skips the missing material.
 - Rebuilt `swarm.glb` and `swarm_ss.glb` (tris 328).
+
+## Final review fixes
+Final whole-branch review (`3f6ec8a..f0fc01f`) findings, fixed in this order.
+1. Campaign flow panels (battle, summary, game over) showed "A: Fight", "X: Auto-resolve", "A: Continue", "A: Main menu". Now plain labels.
+   `tests/test_no_key_hints.gd` opens all three panels (a calculated 4:1 field battle gives the summary) and checks them; the old
+   `test_campaign_flow` assertions that "A"/"X" are named on the buttons now pin the plain labels. The test found the strings
+   (the checker matches "A:" and "X:").
+2. Walled-off flat shooters (Hexer bolts) searched again every think (0.2 s). `BattleSim._reshoot` now waits `GameData.RESHOOT_WAIT`
+   (2.0 s, in `data/`) after a search that found nothing it may shoot. A shooter that does find a target fires next step as before.
+   Probe `/tmp/pa_review/hexer_probe.gd` (a town siege, 1500 Hexers against 400 spearmen, steps 300-900, headless):
+   0.2 s (before) avg 90.6 ms, max 230 ms; 1.0 s avg 34.1 ms, max 101 ms; **2.0 s avg 25.6 ms, max 83 ms**; 4.0 s avg 20.3 ms. The same
+   siege with 1500 swarm: 20.0-20.6 ms. 2.0 s chosen: close to the swarm cost, and a blocked shooter notices a freed line (a gate
+   falling) within 2 s. Six scripted battles seed 1 at 0.2 s and at 2.0 s: winner, time and survivors identical for all six; step_avg
+   within 0.01-0.2 ms (field 4.85 -> 5.07, siege 4.03 -> 4.02, defence 2.79 -> 2.80, last_stand 0.46 -> 0.45). The wait is a
+   cooldown, so determinism is untouched (the state-hash tests pass). `tests/test_siege.gd` pins the wait on a walled flat shooter.
+3. Right drag released over a HUD panel (the Start panel) never reached `_unhandled_input`, so `_right_down` stuck and the ghost
+   line followed the mouse. `Battle._unhandled_input` ends the drag on a motion event whose `button_mask` lacks the right button.
+   Test `test_a_right_release_the_battle_never_saw_ends_the_drag` fails without the line (checked) and passes with it.
+4. Deployment camera. Root cause: `CameraRig.yaw` stayed 0 (looks toward sim -Y) for every battle, but armies stand west and east of
+   each other (field: x 152 and 354, each army 15 m deep in x and 62 m wide in y), so the camera looked along the line and it read as a
+   deep column; the zone strip ran away from the camera. Not a dev-aid issue (the `--shot` aid only changes the distance). Fix:
+   `Battle._start_yaw` turns the camera to look from the person's army centroid towards the enemy's at battle start (0 with no
+   person). Screenshots after (looked at): `build/shots/fix4/field_deploy.png` (zone is a horizontal band, the army a wide block),
+   `field_1s.png` (the line wide above the Captain), `siege_deploy.png` (the town ahead with its gate towards the camera). Test
+   `test_the_camera_starts_behind_the_army_looking_at_the_enemy`. Gamepad: camera rotation by the stick still works from the new yaw.
+5. Computer building. `CampaignAI.build` now starts the keep in a city where the wanted building is held by "Needs keep level N",
+   on the same gold rule (cost plus one cheapest batch stays in reserve). Towers are still not built (balance call, left for the
+   owner). Test with faction 0 as a computer in `tests/test_campaign_ai.gd`. Scripted campaign seeds 1-5 (the map is seed-invariant, all five lines equal), before -> after:
+   `turns=48 battles=7 fought=6 calculated=1 changes=8 took=humans:5,dead:3 recruited=humans:720,dead:960 winner=0` ->
+   `turns=42 battles=5 fought=5 calculated=0 changes=6 took=humans:4,dead:2 recruited=humans:570,dead:810 winner=0`. The
+   Humans still win; the course of the run changed (probably the Dead building up the keep-1 ruin they take; not traced): it ends 6 turns
+   sooner. The scripted Humans are a bot, not `CampaignAI`, so this line does not exercise the Humans-as-computer case; the
+   unit test does.
+Also: `tasks/todo.md` got the stacked-banner open item the review found missing.

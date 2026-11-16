@@ -27,16 +27,22 @@ static func take_turn(c: Campaign, faction: int) -> void:
 
 
 ## Starts buildings in this order of priority (barracks, market, wall, every city that can) when the gold left after
-## it still pays for one batch of the cheapest troop. Walls come last: they pay off only when attacked.
+## it still pays for one batch of the cheapest troop. Walls come last: they pay off only when attacked. A wanted
+## building that waits for a higher keep starts that keep instead (on the same terms).
 static func build(c: Campaign, faction: int) -> void:
 	var batch := _cheapest_batch(faction, c)
 	for key in ["barracks", "market", "wall"]:
 		for ci in c.state.cities.size():
-			if c.state.cities[ci].owner != faction or c.can_build(ci, key) != "":
+			if c.state.cities[ci].owner != faction:
 				continue
-			var cost: int = CampaignData.BUILDINGS[key].levels[c.state.cities[ci].buildings.get(key, 0)].cost
+			var want: String = key
+			if c.can_build(ci, key).begins_with("Needs keep"):
+				want = "keep"
+			if c.can_build(ci, want) != "":
+				continue
+			var cost: int = CampaignData.BUILDINGS[want].levels[c.state.cities[ci].buildings.get(want, 0)].cost
 			if c.state.factions[faction].gold - cost >= batch:
-				c.start_build(ci, key)
+				c.start_build(ci, want)
 
 
 ## What one batch of the faction's cheapest basic troop costs.
