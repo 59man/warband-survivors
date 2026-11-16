@@ -372,12 +372,13 @@ func assault(city: int) -> Dictionary:
 
 
 ## The city's owner may sally: the city is besieged, it is the owner's turn, no battle is pending and there are men
-## inside (a garrison or an army of the owner on the node).
+## inside (a garrison or an army of the owner on the node). A city sallies at most once per round.
 func can_sally(city: int) -> bool:
 	var s := siege_of(city)
 	if (
 		s.is_empty() or not state.pending_battle.is_empty()
 		or state.current != state.cities[city].owner
+		or state.cities[city].get("sally_turn", -1) == state.turn
 	):
 		return false
 	return not (state.cities[city].garrison.is_empty() and _owner_armies(city).is_empty())
@@ -394,6 +395,7 @@ func sally(city: int) -> Dictionary:
 	var ct: Dictionary = state.cities[city]
 	var besiegers: Array[int] = []
 	besiegers.assign(ct.siege.armies)
+	ct.sally_turn = state.turn
 	return _queue_battle(
 		{
 			kind = "field",

@@ -1,11 +1,12 @@
 class_name GameData
 ## All balance numbers, in metres and seconds (legacy pixel values / 20). Change stats only here.
 ## cls: hero / inf / rng / cav. charge = first-hit multiplier after a run of CHARGE_RUN metres.
-## cost = hire price, up = promotion price, next = unit it promotes to.
+## cost = hire price, up = promotion price, next = unit it promotes to, icon = its ink picture (InkIcons.KINDS).
 
 const UNITS := {
 	"hero": {
 		name = "Captain",
+		icon = "crown",
 		faction = "humans",
 		cls = "hero",
 		hp = 700.0,
@@ -17,6 +18,7 @@ const UNITS := {
 	},
 	"recruit": {
 		name = "Recruit",
+		icon = "sword",
 		faction = "humans",
 		cls = "inf",
 		hp = 70.0,
@@ -32,6 +34,7 @@ const UNITS := {
 	},
 	"spearman": {
 		name = "Spearman",
+		icon = "spear",
 		faction = "humans",
 		cls = "inf",
 		hp = 130.0,
@@ -44,6 +47,7 @@ const UNITS := {
 	},
 	"hunter": {
 		name = "Hunter",
+		icon = "bow",
 		faction = "humans",
 		cls = "rng",
 		hp = 35.0,
@@ -59,6 +63,7 @@ const UNITS := {
 	},
 	"archer": {
 		name = "Archer",
+		icon = "arrows",
 		faction = "humans",
 		cls = "rng",
 		hp = 50.0,
@@ -71,6 +76,7 @@ const UNITS := {
 	},
 	"squire": {
 		name = "Squire",
+		icon = "helm",
 		faction = "humans",
 		cls = "cav",
 		hp = 60.0,
@@ -86,6 +92,7 @@ const UNITS := {
 	},
 	"rider": {
 		name = "Rider",
+		icon = "lance",
 		faction = "humans",
 		cls = "cav",
 		hp = 100.0,
@@ -98,6 +105,7 @@ const UNITS := {
 	},
 	"swarm": {
 		name = "Ghoul",
+		icon = "skull",
 		faction = "dead",
 		cls = "inf",
 		hp = 18.0,
@@ -110,6 +118,7 @@ const UNITS := {
 	},
 	"charger": {
 		name = "Charger",
+		icon = "tusks",
 		faction = "dead",
 		cls = "cav",
 		hp = 50.0,
@@ -124,6 +133,7 @@ const UNITS := {
 	},
 	"shooter": {
 		name = "Hexer",
+		icon = "eye",
 		faction = "dead",
 		cls = "rng",
 		hp = 26.0,

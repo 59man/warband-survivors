@@ -1,0 +1,207 @@
+class_name InkIcons
+extends RefCounted
+## Small ink icons for the campaign map's side panel: one per kind of troop (GameData.UNITS[key].icon), plus food,
+## ladder, banner (tinted by `colour`) and march. Drawn on a CanvasItem inside a square `rect`, in the same pen as
+## Ink.symbol (which hands any kind it does not know to draw()). Unit coordinates run 0..1 over the square.
+
+const KINDS: Array[String] = [
+	"crown",
+	"sword",
+	"spear",
+	"bow",
+	"arrows",
+	"helm",
+	"lance",
+	"skull",
+	"tusks",
+	"eye",
+	"food",
+	"ladder",
+	"banner",
+	"march",
+]
+const GOLD := Color("#c79b3b")
+const STEEL := Color("#8d8a7c")
+const BONE := Color("#e6dcc0")
+const W := 2.2 # pen width at 28 px
+
+
+static func has(kind: String) -> bool:
+	return kind in KINDS
+
+
+## Draws `kind` inside `rect`. `colour` tints the banner and nothing else.
+static func draw(ci: CanvasItem, rect: Rect2, kind: String, colour := Ink.INK, seed := 5) -> void:
+	var s := minf(rect.size.x, rect.size.y)
+	var o := rect.get_center() - Vector2(s, s) / 2.0
+	var p := func(x: float, y: float) -> Vector2:
+		return o + Vector2(x, y) * s
+	var ln := func(pts: Array, col := Ink.INK, w := W) -> void:
+		var v := PackedVector2Array()
+		for q: Vector2 in pts:
+			v.append(q)
+		Ink.line(ci, v, w, col, seed, 0.35)
+	var poly := func(pts: Array, fill: Color) -> void:
+		var v := PackedVector2Array()
+		for q: Vector2 in pts:
+			v.append(q)
+		ci.draw_colored_polygon(v, fill)
+		Ink.outline(ci, v, 1.8, Ink.INK, seed)
+	match kind:
+		"crown":
+			poly.call(
+				[
+					p.call(0.12, 0.8),
+					p.call(0.1, 0.3),
+					p.call(0.32, 0.55),
+					p.call(0.5, 0.18),
+					p.call(0.68, 0.55),
+					p.call(0.9, 0.3),
+					p.call(0.88, 0.8),
+				],
+				GOLD,
+			)
+			ln.call([p.call(0.12, 0.88), p.call(0.88, 0.88)])
+		"sword":
+			poly.call(
+				[
+					p.call(0.5, 0.04),
+					p.call(0.6, 0.2),
+					p.call(0.6, 0.7),
+					p.call(0.4, 0.7),
+					p.call(0.4, 0.2),
+				],
+				STEEL,
+			)
+			ln.call([p.call(0.22, 0.72), p.call(0.78, 0.72)], Ink.INK, W + 0.8)
+			ln.call([p.call(0.5, 0.74), p.call(0.5, 0.94)], Ink.BLOOD, W + 1.0)
+		"spear":
+			ln.call([p.call(0.14, 0.94), p.call(0.72, 0.3)], Ink.FADED, W + 0.6)
+			poly.call([p.call(0.9, 0.06), p.call(0.62, 0.22), p.call(0.78, 0.38)], STEEL)
+		"bow":
+			ci.draw_arc(
+				p.call(0.78, 0.5),
+				0.5 * s,
+				deg_to_rad(125.0),
+				deg_to_rad(235.0),
+				14,
+				Ink.FADED,
+				W + 0.8,
+				true,
+			)
+			ln.call([p.call(0.46, 0.14), p.call(0.46, 0.86)], Ink.INK, 1.4)
+			ln.call([p.call(0.46, 0.5), p.call(0.92, 0.5)])
+			poly.call([p.call(0.96, 0.5), p.call(0.8, 0.42), p.call(0.8, 0.58)], STEEL)
+		"arrows":
+			for k in 3:
+				var dx := (k - 1) * 0.26
+				var top: Vector2 = p.call(0.5 + dx * 1.1, 0.12)
+				var foot: Vector2 = p.call(0.5 - dx * 0.5, 0.94)
+				ln.call([foot, top], Ink.FADED, W)
+				poly.call(
+					[
+						top + Vector2(0, -0.06 * s),
+						top + Vector2(-0.09 * s, 0.12 * s),
+						top + Vector2(0.09 * s, 0.12 * s),
+					],
+					STEEL,
+				)
+				ln.call([foot, foot + Vector2(-0.08 * s, -0.12 * s)], Ink.INK, 1.5)
+				ln.call([foot, foot + Vector2(0.08 * s, -0.12 * s)], Ink.INK, 1.5)
+		"helm":
+			var dome: Array = []
+			for k in 9:
+				var a := PI + PI * k / 8.0
+				dome.append(p.call(0.5 + 0.38 * cos(a), 0.5 + 0.4 * sin(a)))
+			dome.append(p.call(0.88, 0.9))
+			dome.append(p.call(0.12, 0.9))
+			poly.call(dome, STEEL)
+			ln.call([p.call(0.14, 0.58), p.call(0.86, 0.58)], Ink.INK, W + 0.6)
+			ln.call([p.call(0.5, 0.58), p.call(0.5, 0.9)])
+		"lance":
+			ln.call([p.call(0.1, 0.94), p.call(0.82, 0.16)], Ink.FADED, W + 0.6)
+			poly.call(
+				[p.call(0.8, 0.2), p.call(0.96, 0.34), p.call(0.62, 0.4)],
+				colour if colour != Ink.INK else Ink.FRESH,
+			)
+			poly.call([p.call(0.92, 0.06), p.call(0.78, 0.14), p.call(0.86, 0.22)], STEEL)
+		"skull":
+			ci.draw_circle(p.call(0.5, 0.42), 0.34 * s, BONE, true, -1.0, true)
+			Ink.ring(ci, p.call(0.5, 0.42), 0.34 * s, Ink.INK, 1.8, seed)
+			poly.call(
+				[p.call(0.3, 0.62), p.call(0.7, 0.62), p.call(0.66, 0.92), p.call(0.34, 0.92)],
+				BONE,
+			)
+			ci.draw_circle(p.call(0.37, 0.42), 0.09 * s, Ink.INK, true, -1.0, true)
+			ci.draw_circle(p.call(0.63, 0.42), 0.09 * s, Ink.INK, true, -1.0, true)
+			ln.call([p.call(0.5, 0.52), p.call(0.5, 0.6)], Ink.INK, 1.6)
+			ln.call([p.call(0.42, 0.78), p.call(0.42, 0.9)], Ink.INK, 1.4)
+			ln.call([p.call(0.58, 0.78), p.call(0.58, 0.9)], Ink.INK, 1.4)
+		"tusks":
+			ln.call(
+				[p.call(0.14, 0.1), p.call(0.2, 0.5), p.call(0.4, 0.78), p.call(0.66, 0.9)],
+				BONE.darkened(0.1),
+				W + 2.4,
+			)
+			ln.call(
+				[p.call(0.86, 0.1), p.call(0.8, 0.5), p.call(0.6, 0.78), p.call(0.34, 0.9)],
+				BONE.darkened(0.1),
+				W + 2.4,
+			)
+			ln.call(
+				[p.call(0.14, 0.1), p.call(0.2, 0.5), p.call(0.4, 0.78), p.call(0.66, 0.9)],
+				Ink.INK,
+				1.2,
+			)
+			ln.call(
+				[p.call(0.86, 0.1), p.call(0.8, 0.5), p.call(0.6, 0.78), p.call(0.34, 0.9)],
+				Ink.INK,
+				1.2,
+			)
+		"eye":
+			var lens: Array = []
+			for k in 9:
+				var t := k / 8.0
+				lens.append(p.call(0.06 + 0.88 * t, 0.5 - 0.3 * sin(PI * t)))
+			for k in range(7, 0, -1):
+				var t := k / 8.0
+				lens.append(p.call(0.06 + 0.88 * t, 0.5 + 0.3 * sin(PI * t)))
+			poly.call(lens, BONE)
+			ci.draw_circle(p.call(0.5, 0.5), 0.15 * s, Ink.BLOOD, true, -1.0, true)
+			ci.draw_circle(p.call(0.5, 0.5), 0.06 * s, Ink.INK, true, -1.0, true)
+		"food":
+			ln.call([p.call(0.5, 0.96), p.call(0.5, 0.2)], Ink.FADED, W)
+			for k in 4:
+				var y := 0.28 + k * 0.17
+				for side in [-1.0, 1.0]:
+					poly.call(
+						[
+							p.call(0.5, y + 0.1),
+							p.call(0.5 + side * 0.3, y - 0.06),
+							p.call(0.5 + side * 0.12, y + 0.0),
+						],
+						GOLD,
+					)
+			ci.draw_circle(p.call(0.5, 0.1), 0.07 * s, GOLD, true, -1.0, true)
+		"ladder":
+			ln.call([p.call(0.28, 0.96), p.call(0.4, 0.04)], Ink.FADED, W + 0.8)
+			ln.call([p.call(0.72, 0.96), p.call(0.6, 0.04)], Ink.FADED, W + 0.8)
+			for k in 5:
+				var y := 0.84 - k * 0.18
+				var lean := 0.12 * (0.96 - y) / 0.92 # the rails lean in towards the top
+				ln.call([p.call(0.28 + lean, y), p.call(0.72 - lean, y)], Ink.INK, 1.8)
+		"banner":
+			ln.call([p.call(0.2, 0.96), p.call(0.2, 0.06)], Ink.INK, W + 0.6)
+			poly.call(
+				[
+					p.call(0.2, 0.1),
+					p.call(0.92, 0.1),
+					p.call(0.78, 0.34),
+					p.call(0.92, 0.58),
+					p.call(0.2, 0.58),
+				],
+				colour,
+			)
+		"march":
+			ln.call([p.call(0.08, 0.5), p.call(0.72, 0.5)], Ink.INK, W + 0.6)
+			poly.call([p.call(0.96, 0.5), p.call(0.66, 0.26), p.call(0.66, 0.74)], Ink.INK)

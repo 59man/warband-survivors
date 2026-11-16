@@ -59,6 +59,10 @@ static func text() -> String:
 	t += "Arrows move between places. %s on a banner selects that army; %s on a place marches it there.\n" % [k.call(&"ui_accept"), k.call(&"ui_accept")]
 	t += "Mouse: left click a banner to select the army, right click a place to march, double click a city to open it.\n"
 	t += "%s clears the selection. %s opens the city at the cursor. %s ends the turn (it asks first). %s opens the menu (save, load).\n" % [k.call(&"ui_cancel"), k.call(&"map_city"), k.call(&"map_end_turn"), k.call(&"pause")]
+	t += "\nSIEGES\n"
+	t += "An army that marches onto a walled enemy city camps before it: tents show on the map. Each turn the siege builds ladders, the city eats its food (the garrison starves when it runs out) and the besiegers lose men.\n"
+	t += "Click the besieged city: the panel shows the turns of the siege, the food left and the ladders built over the ladders needed. Assault storms the walls once the ladders are ready, or at once with an army that breaks walls; End turn keeps waiting.\n"
+	t += "A besieged city of yours has Sally out: a battle in the open against the besiegers, once per turn. If you destroy them the siege ends.\n"
 	t += "\nTHE TOWN\n"
 	t += "Arrows choose a place on the plan. %s builds or upgrades it, %s opens the garrison and recruits, %s goes back to the map.\n" % [k.call(&"ui_accept"), k.call(&"city_panel"), k.call(&"ui_cancel")]
 	t += "In the garrison panel: arrows choose a unit, %s recruits it, %s or %s closes the panel.\n" % [k.call(&"ui_accept"), k.call(&"city_panel"), k.call(&"ui_cancel")]

@@ -5,7 +5,8 @@ extends RefCounted
 ## cities: {node (map node), owner (factions index, -1 = nobody), size, buildings (key to level), gate_hp (gate hit points,
 ##   kept between battles, repaired each round),
 ##   building ({key, turns_left} or {}), garrison (unit key to count), food (rounds of food left, CampaignData.FOOD at most),
-##   siege ({} or {faction, armies (ids of the besieging armies, all standing on the city's node), turns, ladder_points})}.
+##   siege ({} or {faction, armies (ids of the besieging armies, all standing on the city's node), turns, ladder_points}),
+##   sally_turn (the round the city last sallied, -1 = never: one sally per round)}.
 ## armies: {id, faction (factions index), hero (unit key or ""), hero_back (turn the fallen hero returns, 0 = none),
 ##   units (unit key to count), node, moves_left, target (map node, -1 = none)}.
 ## Every script variable is saved: to_dict and from_dict walk them, so a new one is saved without more code.
@@ -34,7 +35,7 @@ static func create(campaign_seed: int) -> CampaignState:
 	for c: Dictionary in CampaignData.START.cities:
 		var gate_hp: float = CampaignData.BUILDINGS.wall.gate_hp[c.buildings.get("wall", 0)]
 		s.cities.append(c.duplicate(true).merged(
-				{ building = { }, gate_hp = gate_hp, food = CampaignData.FOOD[c.size], siege = { } }
+				{ building = { }, gate_hp = gate_hp, food = CampaignData.FOOD[c.size], siege = { }, sally_turn = -1 }
 			))
 	for a: Dictionary in CampaignData.START.armies:
 		var fresh := {

@@ -355,6 +355,23 @@ static func castle(ci: CanvasItem, base: Vector2, level: int, colour: Color, see
 	return bounds
 
 
+## The siege mark: a camp of the besiegers' tents (cloth in `colour`) pitched on both sides of a city's plate (its
+## castle and name). Returns the tent bases, so a test can see where they stand.
+static func siege_mark(ci: CanvasItem, plate: Rect2, colour: Color, seed := 0) -> PackedVector2Array:
+	var bases := PackedVector2Array()
+	for side in [-1.0, 1.0]:
+		var x: float = plate.position.x - 4.0 if side < 0.0 else plate.end.x + 4.0
+		for k in 3:
+			var base := Vector2(x + side * (6.0 + (k % 2) * 16.0), plate.end.y - 10.0 - k * 22.0)
+			bases.append(base)
+			var tent := PackedVector2Array([base + Vector2(-13, 0), base + Vector2(0, -20), base + Vector2(13, 0)])
+			ci.draw_colored_polygon(tent, colour.lightened(0.1))
+			outline(ci, tent, 2.0, INK, seed + k * 7 + int(side + 2.0))
+			ci.draw_colored_polygon(PackedVector2Array([base + Vector2(-4, 0), base + Vector2(0, -9), base + Vector2(4, 0)]), INK)
+			line(ci, PackedVector2Array([base + Vector2(0, -20), base + Vector2(0, -27)]), 2.0, INK, seed + k)
+	return bases
+
+
 static func _merlons(ci: CanvasItem, p: Rect2, fill: Color, seed: int) -> void:
 	var n := maxi(2, int(p.size.x / 7.0))
 	var mw := p.size.x / (2 * n - 1)
@@ -542,8 +559,9 @@ static func building(
 			ci.draw_rect(w, INK, false, 2.0)
 
 
-## A small ink symbol inside `rect` (a square a little over 20 px reads well): "coin", "hourglass" or "lock". `colour` is
-## the lock's body and the coin's rim; the others ignore it.
+## A small ink symbol inside `rect` (a square a little over 20 px reads well): "coin", "hourglass" or "lock", else an
+## InkIcons kind (troops, food, ladder, banner, march). `colour` is the lock's body, the coin's rim and the banner's
+## cloth; the others ignore it.
 static func symbol(ci: CanvasItem, rect: Rect2, kind: String, colour := INK, seed := 3) -> void:
 	var m := rect.get_center()
 	var r := minf(rect.size.x, rect.size.y) * 0.5 - 1.5
@@ -571,6 +589,8 @@ static func symbol(ci: CanvasItem, rect: Rect2, kind: String, colour := INK, see
 			ci.draw_rect(body, colour)
 			ci.draw_rect(body, INK, false, 2.0)
 			ci.draw_rect(Rect2(m.x - 1.5, body.position.y + r * 0.35, 3.0, r * 0.4), INK)
+		_:
+			InkIcons.draw(ci, rect, kind, colour, seed)
 
 
 ## A symbol as a Control, for rows of icons and text.
@@ -591,7 +611,8 @@ class Symbol:
 		Ink.symbol(self, Rect2(Vector2.ZERO, size), kind, colour)
 
 
-## Level pips: `total` ink circles, the first `built` filled, the rest outlined.
+## Level pips: `total` ink circles, the first `built` filled, the rest outlined. `step` and `radius` shrink them for a
+## narrow place (the map panel).
 class Pips:
 	extends Control
 	var total := 0
@@ -599,18 +620,21 @@ class Pips:
 		set(v):
 			built = v
 			queue_redraw()
-	const STEP := 20.0
+	var step := 20.0
+	var radius := 7.0
 
 
-	func _init(n := 0) -> void:
+	func _init(n := 0, step_px := 20.0, r := 7.0) -> void:
 		total = n
-		custom_minimum_size = Vector2(STEP * n, 24.0)
+		step = step_px
+		radius = r
+		custom_minimum_size = Vector2(step * n, 2.0 * r + 10.0)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 	func _draw() -> void:
 		for i in total:
-			var c := Vector2(STEP * (i + 0.5), size.y * 0.5)
+			var c := Vector2(step * (i + 0.5), size.y * 0.5)
 			if i < built:
-				draw_circle(c, 7.0, Ink.BLOOD)
-			Ink.ring(self, c, 7.0, Ink.INK, 1.8, 11 + i)
+				draw_circle(c, radius, Ink.BLOOD)
+			Ink.ring(self, c, radius, Ink.INK, 1.8, 11 + i)

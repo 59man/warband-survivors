@@ -288,3 +288,50 @@ the battle runs on until the shooters have killed them while the towers keep fir
 rule change that is the owner's call: climbers arrive two at a time into archers and guards; for example stronger climbing
 (more at once, a shield bonus while climbing), fewer guards, or letting a ladder's top only be taken in a group. The old
 `LADDER_GUARDS` number (4) was not changed.
+
+## Task 6: siege status and actions on the campaign map
+
+What changed against the plan:
+- Carried in (controller ruling): a city sallies at most once per round. `city.sally_turn` (round of its last sally, -1 =
+  never; saved with the city) is set by `Campaign.sally`; `can_sally` is false while it equals `state.turn`, so the next round
+  resets it with no extra code. `CampaignState.create` sets it; `can_sally` reads it with `.get(..., -1)`, so a save
+  without the key (none exist outside this branch) still loads. Test `test_a_city_sallies_at_most_once_per_round`
+  (same round refused, survives save/load, new round resets it).
+- Map panel (owner 2026-11-16, icons instead of text): `MapScreen._update_panel` builds rows, in this order under the city
+  name: siege chips (besieger banner, hourglass = turns of siege, food, ladders built / needed), garrison, armies on the node,
+  the buildings, a construction line (picture + hourglass + turns). A chip is a `HBoxContainer` named by what it is, holding an
+  `Ink.Symbol` "Icon" and a Label "Count"; the words are only in the tooltip (mouse filter PASS, so the wheel still scrolls
+  the list). Buildings are a 3-column grid of their pictures (`assets/ui/buildings`, via the now static
+  `CityScreen.picture` / `picture_rect`) over `Ink.Pips` (new `step` and `radius`). Own garrison and own armies show every troop
+  type as an icon with its count (hero icon without a count) and the moves left as an arrow with n/2; another faction's
+  garrison and armies stay rough text ("about 700") next to an icon, as before.
+- New `ui/ink_icons.gd` (`InkIcons`): ink glyphs for the troop types, drawn through `Ink.symbol` (it hands unknown kinds
+  over) plus food, ladder, banner (tinted), march. `GameData.UNITS[key].icon` names each unit's glyph (hero crown, recruit
+  sword, spearman spear, hunter bow, archer arrows, squire helm, rider lance, swarm skull, charger tusks, shooter eye); a test
+  fails for a new unit without a drawn icon. The gate and tower (structures) have none.
+- Siege mark: `Ink.siege_mark` draws the besiegers' tents (in their faction colour) on both sides of the besieged city's
+  plate, from `_draw_ground`; `MapScreen.sieged_nodes()` lists the marked nodes for tests.
+- Buttons: Assault (shown on a city the current faction besieges, disabled while `can_assault` is false, tooltip says why) and
+  Sally out (shown on the current faction's besieged city, disabled while `can_sally` is false). They call `Campaign.assault` /
+  `Campaign.sally` and emit `army_moved`, which the scene already turns into the battle panel. Mouse-only panel buttons, no key
+  (listed under "Gamepad deferred to phase 11"). They act for whichever faction's turn it is and a person plays; nothing says
+  "player" or "enemy".
+- The next-step box: "Besieging X: build ladders or starve it out, then assault." (selected besieging army), "X: the siege is
+  ready. Assault now, or wait.", "X is besieged: sally out, or hold." (no army selected and an own city is besieged).
+- Battle panel (`CampaignScene._battle_info`): "City assault: X" / "City defence: X" (as before), "Sally from X" for the sallying
+  side's person, "Sally against you: X" for the besieger's; the sides are named "Sally" and "Besiegers" in a sally.
+- Campaign help: a SIEGES section.
+- Dev shots (`--campaign-shot`): `_siege_waiting`, `_siege_ready`, `_siege_own`, `_battle_sally`, `_help` added (props written
+  straight into the state, dev only).
+- Tests: `tests/test_map_siege.gd` (11: mark, food/ladders/turns chips, Assault disabled then enabled, charger, starving tooltip,
+  Sally out, next-step box, icon rows not text, every unit has an icon, font >= 18 and inside the panel), three in
+  `test_campaign_flow` (assault panel from the map, sally panel from the map, "Sally against you"), one in
+  `test_no_key_hints` (the siege panel), one in `test_campaign_siege`. 512 tests, selfcheck exit 0.
+
+Look (1280x800, `build/shots/b6_c_*.png`): the panel keeps its fixed rect; the list scrolls when a city, siege chips, an
+army and the five buildings do not fit (the siege chips are on top, the buildings at the bottom, so the part that matters is
+visible without scrolling). Pips use a 22 px step: a smaller step made the rings run together.
+
+Open: the buildings' pictures are 56 px and light-washed; they read as pictures, not as detail. No keyboard shortcut for Assault
+and Sally out (a keyboard-only player cannot reach them: the panel buttons take no focus, like Open city and End turn, which do
+have keys). The computer's use of sally limits and sieges is Task 7.

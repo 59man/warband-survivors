@@ -421,7 +421,7 @@ func _make_row(parent: Node, key: String) -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 10)
 	row.add_child(h)
-	var pic := _picture_rect(ROW_PICTURE)
+	var pic := picture_rect(ROW_PICTURE)
 	pic.name = "Picture"
 	h.add_child(pic)
 	var col := VBoxContainer.new()
@@ -459,7 +459,7 @@ func _part(parent: Node, part_name: String, node: Node) -> void:
 	node.name = part_name
 
 
-func _picture_rect(side: float) -> TextureRect:
+static func picture_rect(side: float) -> TextureRect:
 	var t := TextureRect.new()
 	t.custom_minimum_size = Vector2.ONE * side
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -471,7 +471,7 @@ func _picture_rect(side: float) -> TextureRect:
 
 
 ## The picture of a building at a level (0 = the empty plot); a level above the highest shows the highest.
-func picture(key: String, level: int) -> Texture2D:
+static func picture(key: String, level: int) -> Texture2D:
 	var t := AtlasTexture.new() # without the empty border all sixteen pictures share
 	t.atlas = load(PICTURES % [key, clampi(level, 0, CampaignData.BUILDINGS[key].levels.size())])
 	t.region = PICTURE_CROP
@@ -484,7 +484,7 @@ func _build_detail(parent: Node) -> void:
 	h.add_theme_constant_override("separation", 10)
 	h.custom_minimum_size.y = DETAIL_HEIGHT # room for the longest text, so the panel never resizes
 	parent.add_child(h)
-	_big = _picture_rect(DETAIL_PICTURE)
+	_big = picture_rect(DETAIL_PICTURE)
 	_big.name = "Big"
 	h.add_child(_big)
 	var col := VBoxContainer.new()

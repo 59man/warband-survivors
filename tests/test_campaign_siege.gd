@@ -508,6 +508,23 @@ func test_a_calculated_sally_works() -> void:
 	T.ok(d.state.cities[TOWN].garrison.is_empty(), "the weak garrison is gone")
 
 
+func test_a_city_sallies_at_most_once_per_round() -> void:
+	var c := sallying()
+	c.sally(TOWN)
+	var st := c.battle_setup(1.0)
+	c.apply_result(st, sally_result(st, 1, [0.5, 1.0])) # lost, but men are left inside
+	T.ok(not c.state.cities[TOWN].garrison.is_empty(), "men are left inside")
+	T.ok(not c.can_sally(TOWN), "no second sally in the same round")
+	T.eq(c.sally(TOWN), { }, "refused")
+	SaveGame.save(c.state, "slot6", DIR)
+	var back := Campaign.from_state(SaveGame.load_slot("slot6", DIR).state)
+	T.ok(not back.can_sally(TOWN), "the limit survives a save and load")
+	c.state.current = 0
+	c._new_round() # the Dead's turn again, a new round
+	c.state.current = 1
+	T.ok(c.can_sally(TOWN), "a new round resets it")
+
+
 func test_a_sally_round_trips_through_a_save() -> void:
 	var c := sallying()
 	c.sally(TOWN)

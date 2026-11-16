@@ -6,7 +6,8 @@ extends Node
 ## Battle.pending and Battle.return_scene and changes scene; when the battle scene comes back, _ready applies
 ## Battle.last_result with Battle.last_setup and shows what was lost. The same panel shows the end of the campaign.
 ## Dev aid: `-- --campaign-shot=<prefix>` (given to the main menu) saves <prefix>_map.png, _path.png,
-## _city.png, _city_panel.png, _menu.png and _battle.png (the pre-battle panel), then quits. It saves to
+## _city.png, _city_panel.png, _menu.png, _help.png, _siege_waiting.png, _siege_ready.png, _siege_own.png (the side panel in a
+## siege), _battle_sally.png and _battle.png (the pre-battle panel), then quits. It saves to
 ## user://shot_saves, never to the real slots. With `--shot=<prefix2>` as well it then fights that siege and Battle
 ## takes its pictures.
 
@@ -126,7 +127,7 @@ func _advance() -> void:
 
 
 ## The pending battle as the person sees it: {kind (text), mine (the faction that is the person's side), city (name
-## or ""), factions: [attacker, defender], troops: [attacker, defender]}.
+## or ""), roles (the two side names), factions: [attacker, defender], troops: [attacker, defender]}.
 func _battle_info() -> Dictionary:
 	var st := current.state
 	var pb := st.pending_battle
@@ -137,8 +138,13 @@ func _battle_info() -> Dictionary:
 	var mine: int = def if is_human.call(def) and not is_human.call(att.faction) else att.faction
 	var city: String = CampaignData.MAP.nodes[pb.node].city if pb.kind == "siege" else ""
 	var kind := "Field battle"
+	var roles: Array[String] = ["Attackers", "Defenders"]
 	if pb.kind == "siege":
 		kind = ("City defence: " if mine == def else "City assault: ") + city
+	elif pb.get("sally", false):
+		var from: String = CampaignData.MAP.nodes[pb.node].city
+		kind = "Sally from " + from if mine == att.faction else "Sally against you: " + from
+		roles = ["Sally", "Besiegers"]
 	var attackers := 0
 	for id: int in pb.get("attacker_armies", [pb.attacker]):
 		attackers += _count(st.armies[current.army_index(id)].units)
@@ -153,6 +159,7 @@ func _battle_info() -> Dictionary:
 		kind = kind,
 		mine = mine,
 		city = city,
+		roles = roles,
 		factions = [att.faction, def],
 		troops = [attackers, defenders],
 	}
@@ -163,7 +170,7 @@ func _show_battle_panel() -> void:
 	var body := ""
 	for i in 2:
 		body += "%s: %s, %d troops\n" % [
-			["Attackers", "Defenders"][i],
+			info.roles[i],
 			_faction_name(info.factions[i]),
 			info.troops[i],
 		]
@@ -493,9 +500,33 @@ func _shots(prefix: String) -> void:
 	open_menu()
 	await _shot(prefix + "_menu.png")
 	close_menu()
+	map._help.open()
+	await _shot(prefix + "_help.png")
+	map._help.close()
 	var army: Dictionary = current.state.armies[0]
 	army.node = 7 # a prop for the picture only: the army stands before Vellmoor
 	current.move_army(army.id, 2)
+	# Props for the pictures only: a siege running. The Humans besiege Vellmoor with one ladder built, then two; the
+	# Dead besiege Harrowgate (the Humans' own city), starving, and the Humans sally out of it.
+	current.state.cities[2].siege.ladder_points = CampaignData.LADDER_COST
+	current.state.cities[2].food = 3
+	map.army_pin(army.id).pressed.emit()
+	map.node_buttons[2].grab_focus()
+	await _shot(prefix + "_siege_waiting.png")
+	current.state.cities[2].siege.ladder_points = CampaignData.LADDER_COST * CampaignData.LADDERS_TO_ASSAULT
+	map.refresh()
+	await _shot(prefix + "_siege_ready.png")
+	var raiders := current.add_army(1, 4, { swarm = 300 })
+	current.move_army(raiders, 0)
+	current.state.cities[0].food = 0
+	map.selected = -1
+	map.refresh()
+	map.node_buttons[0].grab_focus()
+	await _shot(prefix + "_siege_own.png")
+	map.sally_button().pressed.emit()
+	await _shot(prefix + "_battle_sally.png")
+	current.state.pending_battle = { } # the prop goes away: the assault below is the one fought
+	_hide_flow()
 	current.state.cities[2].siege.ladder_points = CampaignData.LADDER_COST * CampaignData.LADDERS_TO_ASSAULT
 	current.assault(2) # the prop: the besiegers storm at once
 	_advance()
