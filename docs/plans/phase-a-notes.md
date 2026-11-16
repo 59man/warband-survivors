@@ -183,3 +183,15 @@ still drawn as walls and tower blocks); the plan's wash is `PLAN_WASH` (darker t
 pictures hold on the stained parchment; the picture reaches up over the ground above its place (`_picture_px`) and the red
 outline encloses it. The keep carries a pennant in the faction colour (its old colour mark). Mipmaps switched on in the
 16 `.png.import` (the 512 px pictures are drawn at 64 to 132 px).
+
+## Task 11
+`tests/auto_resolve_check.gd` measures auto-resolve against fought battles; numbers before and after in
+`docs/decisions.md` "Auto-resolve (phase A)": `agree 15/24, loss_err 0.235` -> `22/24, 0.146` (held-out seeds 23/24, 0.140).
+Against the plan: the small army is 180 Dead troops, not 60 (at 60 the Humans, scaled to 3:1, would be one or two troops;
+the Humans' side then runs from 9 to 254 troops). The fights are saved to `build/auto_fought_I.json` by `--fight=I/12`
+shards (12 parallel processes, about 75 s in all; the longest siege is 18 s), because tuning the calculation only needs
+the saved fights. A fitting search over the saved fights (Python, not committed) gave the `AUTO_*` weights. Added beyond the
+plan: `AUTO_CLASS_DPS` (ranged x4, cavalry x0.5): without class weights `agree` stayed at 20/24 and `loss_err` at 0.22.
+Side effect: `Campaign.odds()` is quadratic now (a 4 x army is odds 16, `AUTO_RESOLVE_ODDS` 3 is about 1.7 x the troops, the same 18 %
+loss as before); `tests/siege_balance.gd` keeps the old linear strength as `_linear` so its ratios mean what they did.
+`AutoResolve.side_strength(setup, side)` is the comparable number for Task 12 (walls and towers included for the defender).

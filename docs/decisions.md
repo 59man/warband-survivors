@@ -219,3 +219,48 @@ palette entry, darker where the kit colour is dark), Freestyle lines in ink `#3b
 film, orthographic three-quarter view from above. All levels of a building share one frame, so a higher level is drawn
 bigger. Chosen over code-drawn symbols (look-pass approach 3, "upgrade path") because the shapes then match the 3D town
 and a new building or level is a function, not drawing code. Cost: PNGs are about 130-310 kB each (16 of them, 3 MB).
+
+## Auto-resolve (phase A)
+
+2026-11-16, phase A Task 11. The owner won a campaign by auto-resolve: `AutoResolve.strength` summed count x hp x dmg /
+attack_time, linear in numbers, so one spearman counted as about 29 ghouls. Measured with
+`tests/auto_resolve_check.gd` (not part of the test run or selfcheck): 24 matchups the campaign makes (field and siege,
+Humans or Dead attacking, a Dead army of 180 or 600 troops, the attacker 1, 1.5 or 3 times stronger by the old linear
+rule, no heroes, siege = village or town with wall level 1 and 2 towers), each fought by the sim with every side
+computer-played (seeds 1 to 3) and calculated with the same seeds. `agree` = the same side wins most of the 3 seeds in
+both. `loss_err` = mean over the 24 of |calculated - fought| for the winner's share of troops lost.
+
+    godot --headless --path . -s tests/auto_resolve_check.gd -- --fight=I/12     # I = 0..11, in parallel, ~75 s
+    godot --headless --path . -s tests/auto_resolve_check.gd                     # the report
+
+Before (linear strength, loss = 0.5 x weaker / stronger):
+
+    AUTO agree=15/24 loss_err=0.235
+
+After (Lanchester's square law, `AUTO_*` below):
+
+    AUTO agree=22/24 loss_err=0.146
+
+Held out, seeds 4 to 6 fought and calculated with the numbers fixed on seeds 1 to 3: `agree=23/24 loss_err=0.140`.
+Targets met: `agree >= 20/24`, `loss_err <= 0.15`. The two misses (seeds 1 to 3) are sieges the Humans attack with
+126 and 254 troops against a town held by 599 Dead: fought, the attackers win 2 of 3 and 3 of 3, the calculation has
+the walls hold. Against that, towers and the gate are one lump in the formula.
+
+The rule: a side's strength = (sum of count x dps) x (sum of count x hp), dps = dmg / attack_time x
+`AUTO_CLASS_DPS[cls]`. The stronger side wins and keeps `sqrt(1 - weaker / stronger)` of its troops (loses
+`1 - sqrt(1 - weaker / stronger)`), the loser loses everything, the strength still varies by `AUTO_JITTER`. A siege
+defender's gate adds hit points (`AUTO_GATE_WEIGHT` each) and its towers add damage (`AUTO_TOWER_WEIGHT` x a tower's
+dps each) before the two sums are multiplied. Changed values:
+
+- `AUTO_CLASS_DPS` (new) `{ inf = 1, rng = 4, cav = 0.5 }`: chosen by a search over the fought results. Ranged troops
+  hit without being hit, and cavalry in the sim (charge, then stuck in melee) is worth about half of what its stats
+  say. These are fitted to 24 matchups of two factions: when a third faction comes, measure again.
+- `AUTO_GATE_WEIGHT` 0.2 -> 1.5, `AUTO_TOWER_WEIGHT` 400 -> 0.25 (new meaning, see above).
+- `AUTO_RESOLVE_ODDS` stays 3.0, but `Campaign.odds()` is now a ratio of squared strengths: 3 means about 1.7 x the
+  numbers, and the winner loses 18 % of its troops, as at the old 3 x (0.5 / 3 = 17 %). A 4 x army is odds 16.
+- `tests/siege_balance.gd` keeps the old linear rule as its own `_linear`, so its `ratio=` cases mean what they did.
+
+Findings for the owner (not changed): fought losses are flatter than the square law. A narrow winner of a fought field
+battle still loses only a fifth to a third of its troops, the formula says more; the calculated loss share is the same
+within 0.15 on average, not exactly. Calculated battles cap at what the formula knows: no terrain, no charge, no
+deployment.

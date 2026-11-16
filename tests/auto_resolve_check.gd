@@ -1,0 +1,232 @@
+extends SceneTree
+## Phase A Task 11: does a calculated battle (AutoResolve) match a fought one? Not part of the test run or selfcheck.
+##   godot --headless --path . -s tests/auto_resolve_check.gd -- --fight=I/N     fights shard I of N (0-based) and
+##       writes build/auto_fought_I.json; run the N shards as parallel processes (a siege takes 10 to 20 s)
+##   godot --headless --path . -s tests/auto_resolve_check.gd                     reads those files, auto-resolves
+##       the same matchups with the same seeds, prints one MATCH line each and `AUTO agree=N/24 loss_err=X`
+## The calculated side is cheap, so tune the AUTO_* numbers against the saved fights.
+## 24 matchups: field and siege x who attacks (Humans or Dead) x Dead army of 180 or 600 troops x the attacker stronger
+## by 1, 1.5 or 3 times the old strength (hp x dmg / attack_time, kept here as `_old_strength`). Both armies without
+## hero, side 0 attacks, side 1 defends (a siege: wall level 1, two towers, a village for the small army, a town for
+## the big one). Every side computer-played, 3 seeds. agree = the same side wins most of the 3 seeds in both.
+## loss_err = mean over matchups of |calculated - fought| winner loss share (troops lost / troops brought, averaged
+## over the seeds, the winner of each seed).
+
+const SEEDS := [1, 2, 3]
+const SIZES := [180, 600] # the Dead army's troop count (60 would leave the Humans one or two troops at 3:1)
+const RATIOS := [1.0, 1.5, 3.0]
+const HUMANS := { "spearman": 21, "recruit": 28, "archer": 21, "hunter": 21, "squire": 14 }
+const DEAD := { "swarm": 15.0, "charger": 1.5, "shooter": 1.0 }
+const CAP := 20.0 * 60.0 # sim seconds
+const WALL := 1
+const TOWERS := 2
+
+
+func _initialize() -> void:
+	var fight := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--fight="):
+			fight = a.substr(8)
+	DirAccess.make_dir_recursive_absolute("build")
+	if fight != "":
+		var i := int(fight.get_slice("/", 0))
+		var n := int(fight.get_slice("/", 1))
+		var out := { }
+		var all := matchups()
+		for m in all.size():
+			if m % n != i:
+				continue
+			var t0 := Time.get_ticks_msec()
+			out[str(m)] = SEEDS.map(
+				func(s: int) -> Dictionary:
+					return _fight(all[m], s),
+			)
+			print(
+				"fought %d %s (%.1f s)" % [m, all[m].label, (Time.get_ticks_msec() - t0) / 1000.0]
+			)
+		var f := FileAccess.open("build/auto_fought_%d.json" % i, FileAccess.WRITE)
+		f.store_string(JSON.stringify(out))
+		f.close()
+		quit(0)
+		return
+	_report()
+	quit(0)
+
+
+## The 24 matchups: { label, kind, att (faction key), n_dead, ratio, att_units, def_units }.
+static func matchups() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for kind in ["field", "siege"]:
+		for att in ["humans", "dead"]:
+			for n_dead: int in SIZES:
+				for ratio: float in RATIOS:
+					var dead := { }
+					for k: String in DEAD:
+						dead[k] = roundi(DEAD[k] * n_dead / 17.5)
+					# Humans scaled so the attacker is `ratio` x stronger (Humans attack) or weaker by it (Dead attack).
+					var want := ratio if att == "humans" else 1.0 / ratio
+					var k := want * _old_strength(dead) / _old_strength(HUMANS)
+					var humans := { }
+					for key: String in HUMANS:
+						if roundi(HUMANS[key] * k) > 0:
+							humans[key] = roundi(HUMANS[key] * k)
+					if humans.is_empty():
+						humans.spearman = 1
+					out.append(
+						{
+							label = "%s %s-attacks dead=%d x%.1f" % [kind, att, n_dead, ratio],
+							kind = kind,
+							att = att,
+							n_dead = n_dead,
+							ratio = ratio,
+							att_units = humans if att == "humans" else dead,
+							def_units = dead if att == "humans" else humans,
+						},
+					)
+	return out
+
+
+## What AutoResolve.strength was before this task: the sum of count x hp x dmg / attack_time.
+static func _old_strength(units: Dictionary) -> float:
+	var s := 0.0
+	for key: String in units:
+		var u: Dictionary = GameData.UNITS[key]
+		s += units[key] * u.hp * u.dmg / u.attack_time
+	return s
+
+
+static func setup(m: Dictionary, seed: int) -> BattleSetup:
+	var st := BattleSetup.new()
+	st.seed = seed
+	st.sides = [
+		{
+			faction = m.att,
+			controller = "ai",
+			hero = "",
+			units = m.att_units.duplicate(),
+			at = Vector2.ZERO,
+		},
+		{
+			faction = "dead" if m.att == "humans" else "humans",
+			controller = "ai",
+			hero = "",
+			units = m.def_units.duplicate(),
+			at = Vector2.ZERO,
+		},
+	]
+	st.arena = BattleSetup.arena_for(st.total_units())
+	if m.kind == "siege":
+		var wall_hp: float = CampaignData.BUILDINGS.wall.gate_hp[WALL]
+		st.add_city(
+			CityLayouts.BY_SIZE["village" if m.n_dead == SIZES[0] else "town"],
+			1,
+			WALL,
+			wall_hp,
+			TOWERS,
+		)
+	else:
+		st.sides[0].at = Vector2(0.3 * st.arena.size.x, st.arena.size.y / 2.0)
+		st.sides[1].at = Vector2(0.7 * st.arena.size.x, st.arena.size.y / 2.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	st.terrain = BattleSetup.random_terrain(
+		rng,
+		st.arena,
+		CampaignData.BATTLE_TERRAIN,
+		st.sides[1].at,
+	)
+	if m.kind == "siege":
+		st.drop_terrain_near_city()
+	return st
+
+
+## One fought battle: { winner, loss: [side 0 share, side 1 share], time }.
+static func _fight(m: Dictionary, seed: int) -> Dictionary:
+	var st := setup(m, seed)
+	var sim := BattleSim.new(st)
+	while not sim.over() and sim.time < CAP:
+		sim.step()
+	return _summary(st, sim.result())
+
+
+static func _summary(st: BattleSetup, r: BattleResult) -> Dictionary:
+	var loss := []
+	for i in 2:
+		var brought := 0
+		for c: int in st.sides[i].units.values():
+			brought += c
+		var lost := 0
+		for c: int in r.losses[i].values():
+			lost += c
+		loss.append(float(lost) / maxf(brought, 1.0))
+	return { winner = r.winner, loss = loss, time = r.duration }
+
+
+func _report() -> void:
+	var fought := { }
+	for i in 64:
+		var path := "build/auto_fought_%d.json" % i
+		if not FileAccess.file_exists(path):
+			break
+		fought.merge(JSON.parse_string(FileAccess.get_file_as_string(path)))
+	var all := matchups()
+	var agree := 0
+	var err := 0.0
+	for m in all.size():
+		if not fought.has(str(m)):
+			printerr("no fought result for matchup %d: run the --fight shards first" % m)
+			quit(1)
+			return
+		var f: Array = fought[str(m)]
+		var c: Array[Dictionary] = []
+		for s: int in SEEDS:
+			var st := setup(all[m], s)
+			var rng := RandomNumberGenerator.new()
+			rng.seed = s
+			c.append(_summary(st, AutoResolve.resolve(st, rng)))
+		var fw := _att_wins(f)
+		var cw := _att_wins(c)
+		var ok := (fw * 2 > SEEDS.size()) == (cw * 2 > SEEDS.size())
+		var fl := _winner_loss(f)
+		var cl := _winner_loss(c)
+		agree += 1 if ok else 0
+		err += absf(fl - cl)
+		var st0 := setup(all[m], 1)
+		print(
+			(
+				"MATCH %2d %-34s units=%d/%d att_wins fought=%d/3 calc=%d/3 winner_loss fought=%.2f calc=%.2f %s"
+				% [
+					m,
+					all[m].label,
+					_count(st0, 0),
+					_count(st0, 1),
+					fw,
+					cw,
+					fl,
+					cl,
+					"ok" if ok else "DIFF",
+				]
+			)
+		)
+	print("AUTO agree=%d/%d loss_err=%.3f" % [agree, all.size(), err / all.size()])
+
+
+static func _count(st: BattleSetup, side: int) -> int:
+	var n := 0
+	for c: int in st.sides[side].units.values():
+		n += c
+	return n
+
+
+static func _att_wins(runs: Array) -> int:
+	var n := 0
+	for r: Dictionary in runs:
+		n += 1 if int(r.winner) == 0 else 0
+	return n
+
+
+static func _winner_loss(runs: Array) -> float:
+	var s := 0.0
+	for r: Dictionary in runs:
+		s += r.loss[int(r.winner)] if int(r.winner) >= 0 else 1.0
+	return s / runs.size()
