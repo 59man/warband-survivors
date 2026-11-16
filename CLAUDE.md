@@ -87,7 +87,8 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
 - More troop types and hero types will be added (decided 2026-11-13). Keep units data-driven: a new type should
   be a new block in `GameData.UNITS`, not new branches in code. Do not hard-code troops, classes or the single
   hero where a loop over `GameData` works. Known hard-coded spots to fix when the roster grows: the war cry in
-  `BattleSim.use_ability`, `GameData.GROUP_NAMES` and `Controls.SELECT` (four select keys).
+  `BattleSim.use_ability` and `GameData.GROUP_NAMES`. (Control groups: `Controls.SELECT` / `GROUP_SET` are nine slots, key N
+  selects, Ctrl+N saves, `Battle.group_slots`; slots 1..4 start as the class groups and Ctrl+N overwrites them.)
 - Setting is medieval grimdark fantasy with Warhammer Fantasy as the mood reference (decided 2026-11-13, see
   `docs/design.md` "Setting and tone"). Names, models and colours follow it. Mood only: invent our own factions,
   names, symbols and unit designs, never reuse theirs.

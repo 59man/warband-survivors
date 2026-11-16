@@ -12,7 +12,7 @@ extends Node
 ## the side's deploy_zone is drawn on the ground. Camera, selection and pause work, orders do not.
 ## Going back: Esc (the pause panel continues, the result panel leaves) and pad B (leaves from both), plus the panels'
 ## Leave / Back buttons that Enter or A press when focused. Enter itself never leaves.
-## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), _deploy_drag.png (a right drag in deployment), <prefix>_1s.png, _15s.png, _drag.png (mid-drag) and _help.png, _help2.png, _help3.png (the help pages), then quits.
+## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), _deploy_drag.png (a right drag in deployment), <prefix>_1s.png, _15s.png, _groups.png (control group chips), _drag.png (mid-drag) and _help.png, _help2.png, _help3.png (the help pages), then quits.
 ## Dev aid: `-- --vsync=off` removes the frame cap; `-- --measure=<s>` is the frame-rate test: command mode, camera at the
 ## highest point over the middle of the field, 3 s of warm-up, then `s` seconds (or to the battle's end) of frame
 ## times, one PERF line printed and appended to build/perf/game.txt, then quit.
@@ -34,6 +34,7 @@ const DRAG_PX := 6.0 # a left drag shorter than this is a click
 const PICK_PX := 18.0 # a click picks the nearest unit this close (screen pixels)
 const PAD_PICK_PX := 60.0 # the crosshair is less exact than the mouse
 const PAD_BOX_HOLD := 0.3 # seconds X is held before it draws a box
+const DOUBLE_PRESS_MS := 400 # a second press of a group key within this moves the camera to the group
 const TICK := 0.2 # seconds between selection, marker and group-count updates
 
 ## The setup the next battle scene starts with (set by the start menu before switching scenes).
@@ -57,7 +58,13 @@ var left := false # leave() was called
 var human := -1 # side index of the person playing, -1 = watching
 var selection: Array[int] = [] # the units orders go to (own, living, never the hero)
 var selected_group := "all" # a group of GameData.GROUPS or "all" while the selection is that group; "" after a pick
+## Control groups: slot 1..GROUP_SLOTS to a GameData group name (follows its class) or an Array[int] of unit ids (saved
+## with Ctrl+number). Slots 1..4 start as today's fixed groups; Ctrl+number overwrites them. Per battle, a view concept.
+var group_slots := { }
+var selected_slot := 0 # the slot the selection was last taken from, 0 after any other pick
 
+var _slot_press := 0 # the slot pressed last and when, for the double press that moves the camera to it
+var _slot_press_ms := 0
 var _acc := 0.0
 var _size := 1.0 # the setup's battle size multiplier
 var _mid := Vector2.ZERO # middle of the sides' starting points
@@ -141,6 +148,9 @@ func start(setup: BattleSetup) -> void:
 	add_child(hud)
 	hud.setup(self)
 	select_group("all")
+	var defaults: Array = GameData.GROUPS + ["all"]
+	for i in defaults.size():
+		group_slots[i + 1] = defaults[i]
 	if human >= 0:
 		deploying = true
 		mode = "command" # captain mode follows the Captain, who stands still until Start: the camera would be stuck
@@ -244,10 +254,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if human < 0:
 		return
-	var names: Array = GameData.GROUPS + ["all"]
-	for i in mini(names.size(), Controls.SELECT.size()):
-		if _pressed(e, Controls.SELECT[i]):
-			select_group(names[i])
+	for i in Controls.GROUP_SLOTS:
+		if _pressed(e, Controls.GROUP_SET[i]): # Ctrl+number first: the plain action also matches it
+			save_group(i + 1)
+		elif _pressed(e, Controls.SELECT[i]):
+			select_slot(i + 1)
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		_left_button(e)
 	elif e is InputEventMouseMotion and _mouse_down:
@@ -346,6 +357,7 @@ func order(kind: int, point := Vector2.ZERO, facing := Vector2.ZERO, width := 0)
 ## Selects a whole group of GameData.GROUPS, or "all". It follows the group (units that join later too).
 func select_group(group: String) -> void:
 	selected_group = group
+	selected_slot = 0
 	selection.assign(sim.group_ids(human, group, deploying) if human >= 0 else [])
 	_slow_tick()
 
@@ -359,9 +371,54 @@ func select_units(ids: Array[int], add := false) -> void:
 	for id in ids:
 		set[id] = true
 	selected_group = ""
+	selected_slot = 0
 	selection.assign(set.keys())
 	selection.sort()
 	_slow_tick()
+
+
+## Saves the selection as control group `slot` (an empty selection clears the slot).
+func save_group(slot: int) -> void:
+	if selection.is_empty():
+		group_slots.erase(slot)
+		selected_slot = 0
+	else:
+		group_slots[slot] = selection.duplicate()
+		selected_slot = slot
+
+
+## The living units of control group `slot` (a class group follows its class); empty for an unsaved slot.
+func slot_ids(slot: int) -> Array[int]:
+	var g: Variant = group_slots.get(slot)
+	if g is String:
+		return sim.group_ids(human, g, deploying)
+	var live: Array[int] = []
+	if g is Array:
+		for id: int in g:
+			if not sim.units[id].dead:
+				live.append(id)
+	return live
+
+
+## Selects control group `slot`; an unsaved slot changes nothing. A second press within DOUBLE_PRESS_MS puts the
+## camera over the group.
+func select_slot(slot: int) -> void:
+	if human < 0 or not group_slots.has(slot):
+		return
+	var g: Variant = group_slots[slot]
+	if g is String:
+		select_group(g)
+	else:
+		select_units(slot_ids(slot))
+	selected_slot = slot
+	var now := Time.get_ticks_msec()
+	if slot == _slot_press and now - _slot_press_ms <= DOUBLE_PRESS_MS and not selection.is_empty():
+		var sum := Vector2.ZERO
+		for id in selection:
+			sum += sim.units[id].pos
+		camera.focus = sum / selection.size()
+	_slot_press = slot
+	_slot_press_ms = now
 
 
 ## The band of the own unit (never the hero) whose screen point lies nearest to `screen_pos`, within `radius_px`;
@@ -698,6 +755,7 @@ func _shots(prefix: String) -> void:
 		)
 	await _shot_at(15.0, prefix + "_15s.png")
 	if human >= 0:
+		await _shot_groups(prefix + "_groups.png")
 		await _shot_drag(prefix + "_drag.png")
 		await _shot_right_drag(prefix + "_rdrag.png")
 	set_paused(true)
@@ -706,6 +764,17 @@ func _shots(prefix: String) -> void:
 		hud.show_help_page(i)
 		await _shot_at(15.0, "%s_help%d.png" % [prefix, i + 1])
 	get_tree().quit()
+
+
+## Control groups: three own units saved as 5, ten as 7, then group 5 selected; the chips are bottom right.
+func _shot_groups(path: String) -> void:
+	var ids := sim.group_ids(human, "all")
+	select_units(ids.slice(0, 10))
+	save_group(7)
+	select_units(ids.slice(0, 3))
+	save_group(5)
+	select_slot(5)
+	await _shot_at(sim.time, path)
 
 
 ## A left drag through the real input path, photographed while the button is still down: the box, and the rings of

@@ -468,3 +468,30 @@ and the gate between, defenders on the wall-top as two rows); `b9_wall_close.png
 standing behind the merlons on a 5 m walkway); `b9_field_forest.png` (1000 units, max zoom-out: about 20 features, big woods
 with open ground between, both armies' strips bare); `b9_field_plain.png` (11 features, wide open ground); `c9_city.png` (the city
 screen's wall band is twice as wide).
+
+## Task 11: own control groups
+
+Ctrl+1..9 saves the selection as group N, 1..9 selects group N (owner 2026-11-16, Total War convention).
+
+- **Keys and clashes.** `Controls.SELECT` is now nine actions (`select_1..9`, keys 1..9; the D-pad still takes 1..4) and
+  `Controls.GROUP_SET` nine more (`group_set_1..9`, the same keys with Ctrl, keyboard only). Nothing else used 5..9 or Ctrl+digit
+  (checked in `game/`, `ui/`, `view/`, and a test walks every action for a digit key). The one real clash is inside Godot: an action
+  without a modifier also matches the key with Ctrl held, so `Battle._unhandled_input` tests `group_set_N` first (`elif` select),
+  and Ctrl+1 does not also select infantry. Test `test_ctrl_number_does_not_also_select_the_class_group`.
+- **Model.** `Battle.group_slots` maps slot to a class-group name (slots 1..4 at start: Infantry, Ranged, Cavalry, All, the
+  order the keys always had, so nothing is lost and "All" still follows units that join later) or to the saved unit ids.
+  Ctrl+N overwrites; Ctrl+N with nothing selected empties the slot; an unsaved slot does nothing; dead ids drop out when read, so a
+  group whose units all died selects nothing. A second press of the same key within 400 ms (`Battle.DOUBLE_PRESS_MS`) centres the
+  camera on the group (clamped to the arena by `CameraRig.focus`). Works in deployment and is ignored while paused. The sim is untouched.
+- **HUD.** A small iron plate bottom right with one chip per filled slot, `5 - 3` (slot, living units), gold for the slot the
+  selection last came from, hidden while paused. No key text (`tests/test_no_key_hints.gd` passes); the keys are in help page 1.
+- **Deviation.** The plan said slots 1..4 start as all, infantry, ranged, cavalry; the existing keys (and tests) are 1 Infantry,
+  2 Ranged, 3 Cavalry, 4 All, so that order is kept.
+- **Gamepad.** Deferred to phase 11 (line in `docs/decisions.md`).
+- **Look.** `build/shots/b11_groups.png` (`--preset=skirmish --shot=build/shots/b11`, the `_groups.png` step: groups 1..4 at
+  start, 5 = three ranged, 7 = ten; slot 5 gold, the other chips dim), `b11_deploy.png` (chips already shown in deployment),
+  `b11_help.png` (page 1 with the new lines, still fits above the buttons).
+- **Test side effect.** `tests/test_no_key_hints.gd` flagged a siege-panel count label "6" once `select_6` existed (a label equal to a
+  key name). A bare digit is a count, so the equals check now skips integer key names; bracketed or colon digits are still flagged.
+- **Verified.** `tools/selfcheck.sh` exit 0, `TESTS passed=552 failed=0` (66 in test_battle_scene, 11 of them new); `BATTLE` and `CAMPAIGN`
+  lines unchanged from before (the sim is untouched).

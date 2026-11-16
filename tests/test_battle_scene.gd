@@ -44,11 +44,12 @@ func send(e: InputEvent) -> void:
 	vp.push_input(e, true) # local coordinates: the position is already in viewport space
 
 
-func press(key: Key) -> void:
+func press(key: Key, ctrl := false) -> void:
 	for down in [true, false]:
 		var e := InputEventKey.new()
 		e.physical_keycode = key
 		e.keycode = key
+		e.ctrl_pressed = ctrl
 		e.pressed = down
 		send(e)
 
@@ -629,6 +630,142 @@ func test_help_text_has_the_selection_controls():
 	T.ok(h.contains("right click") and not h.contains("F1 or left click"), "right click holds")
 	T.ok(h.contains("drag") and h.contains("Shift") and h.contains("hold X"), "selection controls")
 
+# ---------- own control groups (Ctrl + number saves, number selects) ----------
+
+
+func _three_units(b: Battle) -> Array[int]:
+	var ids: Array[int] = []
+	for u in b.sim.units:
+		if u.side == 0 and not u.dead and u.cls == "inf" and ids.size() < 3:
+			ids.append(u.id)
+	return ids
+
+
+func test_ctrl_number_saves_and_number_selects():
+	var b := start("skirmish")
+	var ids := _three_units(b)
+	b.select_units(ids)
+	press(KEY_5, true)
+	b.select_units([] as Array[int])
+	T.eq(b.selection.size(), 0, "nothing selected")
+	press(KEY_5)
+	T.eq(b.selection, ids, "group 5 is the saved three")
+	T.eq(b.selected_group, "", "a saved group is a list of units, not a class group")
+
+
+func test_ctrl_number_does_not_also_select_the_class_group():
+	var b := start("skirmish")
+	var ids := _three_units(b)
+	b.select_units(ids)
+	press(KEY_1, true) # overwrites slot 1 (infantry)
+	T.eq(b.selection, ids, "the selection stands")
+	b.select_units([] as Array[int])
+	press(KEY_1)
+	T.eq(b.selection, ids, "1 now selects the saved three, not all infantry")
+
+
+func test_a_dead_unit_drops_out_of_a_group():
+	var b := start("skirmish")
+	var ids := _three_units(b)
+	b.select_units(ids)
+	press(KEY_6, true)
+	b.sim.units[ids[0]].dead = true
+	press(KEY_6)
+	T.eq(b.selection, [ids[1], ids[2]], "two left")
+	b.sim.units[ids[1]].dead = true
+	b.sim.units[ids[2]].dead = true
+	press(KEY_6)
+	T.eq(b.selection.size(), 0, "an empty group selects nothing")
+
+
+func test_default_groups_are_the_class_groups():
+	var b := start("skirmish")
+	var names: Array = GameData.GROUPS + ["all"]
+	for i in 4:
+		press(KEY_1 + i)
+		T.eq(b.selection, b.sim.group_ids(0, names[i]), "key %d is %s" % [i + 1, names[i]])
+	T.eq(b.selected_group, "all", "key 4 follows all")
+
+
+func test_an_unsaved_group_leaves_the_selection():
+	var b := start("skirmish")
+	press(KEY_1)
+	var n := b.selection.size()
+	press(KEY_9)
+	T.eq(b.selection.size(), n, "group 9 was never saved")
+
+
+func test_groups_work_while_deploying():
+	var b := start("field", false, true)
+	var ids := _three_units(b)
+	b.select_units(ids)
+	press(KEY_7, true)
+	b.select_units([] as Array[int])
+	press(KEY_7)
+	T.eq(b.selection, ids, "saved and selected in deployment")
+	T.ok(b.deploying, "still deploying")
+
+
+func test_groups_ignore_keys_while_paused():
+	var b := start("skirmish")
+	b.select_units(_three_units(b))
+	press(KEY_ESCAPE)
+	press(KEY_8, true)
+	press(KEY_ESCAPE)
+	b.select_units([] as Array[int])
+	press(KEY_8)
+	T.eq(b.selection.size(), 0, "the paused Ctrl+8 saved nothing")
+
+
+func test_pressing_a_group_twice_moves_the_camera_to_it():
+	var b := start("skirmish")
+	var ids := _three_units(b)
+	b.select_units(ids)
+	press(KEY_5, true)
+	var mid := Vector2.ZERO
+	for id in ids:
+		mid += b.sim.units[id].pos / ids.size()
+	b.camera.focus = mid + Vector2(30, 0)
+	var away: Vector2 = b.camera.focus
+	press(KEY_5)
+	T.eq(b.camera.focus, away, "the first press only selects")
+	press(KEY_5)
+	T.ok(b.camera.focus.distance_to(mid) < 0.5, "the second press centres on the group")
+
+
+func test_hud_shows_filled_groups_as_numbered_slots():
+	var b := start("skirmish")
+	b._process(0.3)
+	T.ok(not b.hud.slots_text().contains("| 5 - "), "no group 5 yet")
+	b.select_units(_three_units(b))
+	press(KEY_5, true)
+	b._process(0.3)
+	T.ok(b.hud.slots_text().contains("| 5 - 3 |"), "slot 5 with its three units")
+	T.ok(b.hud.slots_text().contains("| 1 - "), "the default slots show too")
+
+
+func test_the_new_keys_clash_with_no_other_action():
+	Controls.ensure()
+	for i in 9:
+		T.ok(
+			InputMap.has_action(Controls.SELECT[i]) and InputMap.has_action(Controls.GROUP_SET[i]),
+			"slot %d" % [i + 1],
+		)
+	for i in range(4, 9): # 5..9: no pad button
+		T.eq(
+			InputMap.action_get_events(Controls.SELECT[i]).size(),
+			1,
+			"select %d is the key only" % [i + 1],
+		)
+	for a in InputMap.get_actions():
+		if a.begins_with("select_") or a.begins_with("group_set_") or a.begins_with("ui_"):
+			continue
+		for e in InputMap.action_get_events(a):
+			if e is InputEventKey:
+				T.ok(
+					not (e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_9),
+					"%s does not use a digit" % a,
+				)
 
 # ---------- deployment and right-drag lines ----------
 
@@ -642,7 +779,11 @@ func test_a_person_s_battle_starts_in_deployment():
 		b._process(BattleSim.STEP)
 	T.eq(b.sim.time, 0.0, "the sim waits")
 	b.audio.tick(0.1)
-	T.eq(b.audio.loop_volume_db(), BattleAudio.LOOP_SILENT_DB, "the battle bed is silent in deployment")
+	T.eq(
+		b.audio.loop_volume_db(),
+		BattleAudio.LOOP_SILENT_DB,
+		"the battle bed is silent in deployment",
+	)
 	var w := start("skirmish", false, true)
 	T.ok(w.deploying, "every battle with a person deploys")
 
@@ -655,14 +796,20 @@ func test_the_camera_pans_in_deployment_with_a_hero():
 	for i in 30:
 		b._process(BattleSim.STEP)
 	Input.action_release(&"move_right")
-	T.ok(b.camera.focus.distance_to(at) > 1.0, "the camera moved in deployment (it followed a Captain who cannot walk)")
+	T.ok(
+		b.camera.focus.distance_to(at) > 1.0,
+		"the camera moved in deployment (it followed a Captain who cannot walk)",
+	)
 	b.hud.deploy_start_button().pressed.emit()
 	T.eq(b.mode, "captain", "after Start the battle is in captain mode, as before")
 
 
 func test_a_battle_without_a_person_never_deploys():
 	var b := start("field", true, true)
-	T.ok(not b.deploying and not b.view.deploy_zone_visible() and not b.hud.deploy_visible(), "no deployment")
+	T.ok(
+		not b.deploying and not b.view.deploy_zone_visible() and not b.hud.deploy_visible(),
+		"no deployment",
+	)
 	b._process(BattleSim.STEP)
 	T.ok(b.sim.time > 0.0, "it steps at once")
 
@@ -677,7 +824,10 @@ func test_start_ends_deployment_and_the_sim_steps():
 	T.ok(b.sim.time > 0.0, "the sim steps")
 	for i in 5: # the bed fades in over BattleAudio.LOOP_FADE
 		b.audio.tick(0.1)
-	T.ok(b.audio.loop_volume_db() >= BattleAudio.LOOP_FLOOR_DB - 0.01, "the battle bed plays once it runs")
+	T.ok(
+		b.audio.loop_volume_db() >= BattleAudio.LOOP_FLOOR_DB - 0.01,
+		"the battle bed plays once it runs",
+	)
 
 
 func test_right_drag_in_deployment_places_the_selection_along_the_line():
@@ -688,7 +838,12 @@ func test_right_drag_in_deployment_places_the_selection_along_the_line():
 	var ga: Vector2 = b.camera.ground_point(pa)
 	var gb: Vector2 = b.camera.ground_point(pb)
 	var seen := [false]
-	right_drag(pa, pb, func(): seen[0] = b.view.drag_line_visible())
+	right_drag(
+		pa,
+		pb,
+		func():
+			seen[0] = b.view.drag_line_visible(),
+	)
 	T.ok(seen[0], "a ghost line while dragging")
 	T.ok(not b.view.drag_line_visible(), "gone after the release")
 	T.eq(b.sim.time, 0.0, "still before the first step")
@@ -730,7 +885,10 @@ func test_the_camera_starts_behind_the_army_looking_at_the_enemy():
 	var mine: Vector2 = b.sim.sides[0].start
 	var theirs: Vector2 = b.sim.sides[1].start
 	var fwd := Vector2.UP.rotated(-b.camera.yaw)
-	T.ok(fwd.dot(mine.direction_to(theirs)) > 0.99, "forward on screen is towards the enemy: %s" % fwd)
+	T.ok(
+		fwd.dot(mine.direction_to(theirs)) > 0.99,
+		"forward on screen is towards the enemy: %s" % fwd,
+	)
 
 
 func test_right_click_in_deployment_places_a_block():
@@ -765,7 +923,11 @@ func test_right_drag_in_battle_holds_along_the_line():
 	var u: SimUnit = first_of(b, "inf")
 	var band: Dictionary = b.sim.sides[0].bands[u.band]
 	T.eq(b.sim.order_of(0, "inf"), BattleSim.Order.HOLD, "holds")
-	T.eq(band.width, floori(ga.distance_to(gb) / BattleSim.SPACING), "the band has the dragged width")
+	T.eq(
+		band.width,
+		floori(ga.distance_to(gb) / BattleSim.SPACING),
+		"the band has the dragged width",
+	)
 	T.ok(band.anchor.distance_to((ga + gb) / 2.0) < 0.01, "centred on the line")
 	T.ok(absf(band.facing.y) > 0.9, "facing across a line along x")
 
@@ -790,4 +952,7 @@ func test_placed_units_are_drawn_at_once():
 	T.eq(b.sim.time, 0.0, "no step yet")
 	var n: Node3D = b.view.renderer.node_of(u.id)
 	T.ok(n != null, "drawn")
-	T.ok(Vector2(n.position.x, n.position.z).distance_to(u.pos) < 0.05, "at its placed spot, not where it started")
+	T.ok(
+		Vector2(n.position.x, n.position.z).distance_to(u.pos) < 0.05,
+		"at its placed spot, not where it started",
+	)

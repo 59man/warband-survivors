@@ -47,7 +47,8 @@ func _bad(text: String) -> String:
 		var q := RegEx.create_from_string(
 			"\\[%s\\]|\\(%s\\)|(^|\\s)%s:" % [_esc(n), _esc(n), _esc(n)],
 		)
-		if q.search(text) != null or text.strip_edges() == n:
+		# a bare digit is a count (the number keys 1..9 select control groups): only bracketed digits are a hint
+		if q.search(text) != null or (text.strip_edges() == n and not n.is_valid_int()):
 			return "'%s'" % n
 	return ""
 
