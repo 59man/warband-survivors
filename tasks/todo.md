@@ -59,10 +59,11 @@ grey-rectangle town plan, plain battle ground).
   **Look pass BUILT and MERGED into `main` 2026-11-15** (b5871f0): all 9 tasks, whole-branch review fixed, selfcheck
   386 tests exit 0, battle/campaign results unchanged, frame rate in `docs/decisions.md` "Look pass frame rate".
   Notes per task: `docs/plans/look-pass-notes.md` (small open items listed under Task 9).
-- **NEXT ACTION (2026-11-16):** look test answered. Brainstorming the gameplay phase with the owner: proposed
-  split A (fixes) / B (siege rework), open question on physical siege equipment in `docs/user_task.md` task 1.
-  Finding: garrison placement today is a group-to-post panel (`game/battle.gd` `_deploy_rows`), no free placement.
-  Old note: wait for the owner's look test (`docs/user_task.md` task 1, on `main`). Then the
+- **NEXT ACTION (2026-11-16):** Phase A (fixes) design + plan approved by the owner ("else approved", building
+  without check-ins). Plan: `docs/plans/phase-a-fixes.md` (14 tasks, routing table inside), notes
+  `docs/plans/phase-a-notes.md`, branch `phase-a`, worktree `.claude/worktrees/phase-a`. Phase B (siege rework) is
+  designed (`docs/superpowers/specs/2026-11-16-gameplay-phases-design.md`), its plan comes after Phase A.
+  Gamepad for new features deferred to phase 11 (owner 2026-11-16).
   gameplay phase: the fixes and siege rework below (plan it first, owner approves). Unit models are still built
   from simple shapes; "really realistic" (sculpted / AI-generated meshes) is his call after the look test.
 - [x] Menus: key / pad button beside each action; campaign map and town reworked (look pass, 2026-11-15).
