@@ -76,7 +76,8 @@ grey-rectangle town plan, plain battle ground).
   deployment (fixed on branch `phase-b-camfix`, worktree `.claude/worktrees/camfix`, merge into `phase-b` once Task 2
   is committed), wall 8 m (Task 9), own control groups (new Task 11), hold Space for ranges (new Task 12), map panel
   icons (Task 6), empty town taken without battle (Task 3). Heroes stay in phase 9 (owner).
-  **Task 2 DONE** (30abc84; camera fix merged db9756c; 454 tests). **NEXT:** Task 3 (the siege on the campaign map). Opus subagents hit the weekly limit
+  **Task 2 DONE** (30abc84; camera fix merged db9756c; 454 tests). **Task 3 DONE** (0f8551e + review fix 1453ab7, 481 tests;
+  scripted campaign now ends at turn 81 with no winner, re-judge after Task 7). **NEXT:** Task 4 (sally) running. Opus subagents hit the weekly limit
   (resets 2026-11-20 22:00): route to tier-careful (Sonnet) or work in the main session until then.
   Phase B list from the Phase A review (small, deferred): ranged units held in the standing gate's cells cannot be hit
   by melee or flat fire (bounded: the gate still falls); a near-even computer-vs-computer auto-resolve can leave the
