@@ -7,8 +7,7 @@ var _close: Button
 
 
 func _init() -> void:
-	theme = UiTheme.make()
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	theme = UiTheme.make() # top left, sized to the window in open()
 	visible = false
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.6)
