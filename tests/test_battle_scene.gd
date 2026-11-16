@@ -647,6 +647,19 @@ func test_a_person_s_battle_starts_in_deployment():
 	T.ok(w.deploying, "every battle with a person deploys")
 
 
+func test_the_camera_pans_in_deployment_with_a_hero():
+	var b := start("field", false, true)
+	T.ok(b._hero() != null, "the person's side has its Captain")
+	var at: Vector2 = b.camera.focus
+	Input.action_press(&"move_right")
+	for i in 30:
+		b._process(BattleSim.STEP)
+	Input.action_release(&"move_right")
+	T.ok(b.camera.focus.distance_to(at) > 1.0, "the camera moved in deployment (it followed a Captain who cannot walk)")
+	b.hud.deploy_start_button().pressed.emit()
+	T.eq(b.mode, "captain", "after Start the battle is in captain mode, as before")
+
+
 func test_a_battle_without_a_person_never_deploys():
 	var b := start("field", true, true)
 	T.ok(not b.deploying and not b.view.deploy_zone_visible() and not b.hud.deploy_visible(), "no deployment")
