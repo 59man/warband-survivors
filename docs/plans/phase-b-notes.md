@@ -397,3 +397,74 @@ sits in a row under the name. The long streaky shadows across the ground at this
 
 Open: no marsh on the drawn map; the glyph is 24 px, small but readable. A field battle near the arena's deploy zones can still
 start inside a wood (only side 0's start is kept clear, as before).
+
+## Task 9: phase A leftovers, the 8 m wall, fewer and bigger field features
+
+What changed:
+- **Gate cells**: `BattleSim.order_units`: a HOLD ordered by the defender into a standing gate's rect is moved to
+  `nav.nearest_free(gate_inside(GATE_HOLD_OFF))` (3 m inside the town; 0 m left one or two men shoved back into the gate cells
+  by their neighbours). Test `test_siege.gd::test_nobody_holds_in_the_gate_cells` (400 archers, three points in the gate, ends
+  with none in the gate rect, seen failing with the fix off: 13 to 41 archers in the gate cells).
+- **Battle bed fade**: `BattleAudio.LOOP_FADE` 0.4 s; `tick` moves the volume toward the target at (full - silent) / 0.4 dB per
+  second (130 dB/s). One 0.1 s tick after `running = false` leaves -39 dB (was -60 at once). The bed also fades in at the start.
+  `test_battle_scene` waits 5 ticks for the floor.
+- **Arena test**: `test_handover::test_field_arena_is_twice_a_sieges` (600 swarm, arena grows): field arena = 2 x `arena_for(n)`.
+- **Wall 8 m** (`CityLayouts.WALL_T` 4 -> 8, owner): wall centre lines are unchanged, so each face moves 2 m; `TOWER_SIZE` 6 -> 10 (a 6 m
+  block would not reach past an 8 m wall; 10 juts 2 m, odd centres keep it on the 2 m grid; the tower's centre stays where it was).
+  Things the thickness broke and that now follow it:
+  - the gate unit's `radius` was 3 m, so melee at the outer face could not reach it (a 15:1 assault with no ladders did nothing to
+    the gate: 600 attackers died, gate hp 30000 -> 24000): now `CityLayouts.WALL_T / 2`;
+  - `gate_inside`/`gate_outside` took the gate's shorter side as its depth (6 m, wrong once the wall is 8): the wall always runs
+    north-south, so the depth is `gate_rect.size.x` (the horizontal-wall branch was dead code and is gone); `CityView` likewise
+    (gate yaw and thickness from x, towers stretched sideways by block/6);
+  - `GameData.WALL_RANKS` 2: wall places are laid in 2 lines across the thickness (at +-2 m), 1.2 m apart along it (a town wall
+    now has about 250 places, was 125). Test `test_wall_top_holds_two_ranks`.
+  - the kit: `tools/blender/city.py` wall, gate, gate_open, gate_broken rebuilt 8 m thick (thin merlon rows, walkway between,
+    8 m deep gatehouse; was 2 m stretched 4x, which drew huge merlon blocks); `KIT_THICKNESS` 8.
+- **Field terrain** (items A, B): `BattleSetup.ground_terrain(rng, arena, ground, clear)` replaces the weights/share mode of
+  `random_terrain` (which is back to the original cycle-of-kinds and draws the same numbers: sieges, presets, siege_balance unchanged).
+  A ground (`CampaignData.GROUND`) now has `clumps` (large features; the first is the ground's own kind, the rest drawn by weight),
+  `main_share` (their share of the cover), `copses` + `copse_reach` (smaller features of the same kind beside each large one), and
+  `GROUND_MAX_FEATURES` 30. Nothing touches either deploy strip (`BattleSetup.field_zone`, shared with `BattleSim.deploy_zone`;
+  `start_zones()`), so the strips are open lanes; `Presets` field keeps both strips clear too (field hash changed on purpose:
+  613130864 -> 3875844776). Measured (seeds 1 to 3):
+
+  | units | plain | forest | hills / marsh |
+  |---|---|---|---|
+  | 100 | 10-12 features, cover .081-.084, largest r 16 | 17-18, .19-.22, r 27-30 | 18-23, .18-.19, r 24-27 |
+  | 1000 | 9-11, .081-.082, r 26-29 | 19-22, .21-.25, r 44-52 | 15-18, .20, r 39-51 |
+  | 2000 | 9-11, .081-.083, r 37-41 | 16-19, .25, r 62-81 | 16-17, .20, r 56-72 |
+
+  (was 148 discs of r 6.5 to 12 for a 1000-unit forest, 43 for plain.) Tests in `test_battle_size`: at most 30 features, cover within
+  0.7 to 1.15 of the share at 100/1000/2000 units, a forest ground has a wood of r >= 20, every feature has a neighbour of its kind
+  (at most 2 loners), both deploy zones clear (ground, campaign nodes, the field preset).
+- **Shadow streaks** (item C): not reproduced in the committed Task 8 code (`4f44b75`, three identical renders of
+  `--preset=field --ground=forest --distance=140`, 148 features, no streaks) nor at Task 7's field preset; Task 8 did not touch `view/`,
+  so they were not new. `build/shots/b8_field_forest.png` was taken at 23:40, before the commit at 23:47, so it came from an uncommitted
+  state I cannot rebuild. What I did find at max zoom-out (`--yaw=90 --battle-size=2.0`): long horizontal stripes along the far arena
+  edge. They stay with shadows switched off, so they are not shadows: the outer ground plane (y -0.05) z-fights the arena ground in the
+  depth buffer (24 bits, near 0.05: 0.1 m resolution at 300 m). `OUTER_DROP` 0.5 m removes them (`b9_forest_yaw90_fix.png` against
+  `b9_forest_yaw90.png`). Light angle, shadow distance and bias left as they are (shadow distance 60 changed no pixel).
+
+Measured, before (HEAD 4f44b75) and after (siege_balance town, 5 seeds; scripted battles seed 1):
+
+| | before | after |
+|---|---|---|
+| walls_hold (1.5:1, target defender >= 3/5) | 5/5, gate broke 3/5 at 91.7 s, ended 93.2 s | 5/5, gate never broke, ended 95.2 s |
+| gate_time (target gate_break_s 30 to 120) | 91.7 s | **missed: no break in 5 seeds** (WALL_RANKS 1 does the same: ended 97.0 s, no break) |
+| no_walls (target >= 2 fewer than walls_hold) | 0/5 | 0/5 |
+| assault (2.5:1, target <= 1/5, lost_whole 0) | 0/5, gate 24.1 s, ended 45.4 s | 0/5, gate 29.5 s, ended 51.0 s |
+| skirmish / last_stand / mirror | 68.5 s, 39.3 s, 14.0 s | the same |
+| field | winner 0, 17.5 s, step_avg 5.37 | winner 0, 17.5 s, step_avg 5.38 (new terrain) |
+| siege | winner 0, 19.1 s, step_avg 4.24 | winner 0, 20.2 s, step_avg 4.55 |
+| defence | winner 0, 52.4 s, step_avg 2.86 | winner 0, 38.2 s, step_avg 3.17 |
+
+`gate_time` was already marginal (the gate broke just before the attackers died); with an 8 m wall the 1.5:1 attackers die slightly
+earlier at the gate (a deeper approach under the two jutting 10 m towers). Not tuned, balance is for the owner's playtest; the
+knob is the level-1 gate hp (`CampaignData.BUILDINGS.wall.gate_hp[1]`).
+
+Look (1280x800, virtual display): `build/shots/b9_siege_wall.png` (town siege, both armies, 8 m wall with two 10 m towers jutting out
+and the gate between, defenders on the wall-top as two rows); `b9_wall_close.png` (tower and wall close up: two ranks of archers
+standing behind the merlons on a 5 m walkway); `b9_field_forest.png` (1000 units, max zoom-out: about 20 features, big woods
+with open ground between, both armies' strips bare); `b9_field_plain.png` (11 features, wide open ground); `c9_city.png` (the city
+screen's wall band is twice as wide).
