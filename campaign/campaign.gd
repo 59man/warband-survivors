@@ -6,6 +6,7 @@ extends RefCounted
 
 var state: CampaignState
 var rng := RandomNumberGenerator.new() # state kept in state.rng_state; call sync_rng() after drawing
+var recruited := { } # faction -> troops hired in this session (a measure for tests/scripted_campaign.gd, not saved)
 
 
 static func create(campaign_seed: int) -> Campaign:
@@ -116,6 +117,7 @@ func recruit(city: int, key: String) -> bool:
 	var c: Dictionary = state.cities[city]
 	state.factions[c.owner].gold -= GameData.UNITS[key].cost * CampaignData.RECRUIT_BATCH
 	_add(c.garrison, key, CampaignData.RECRUIT_BATCH)
+	recruited[c.owner] = recruited.get(c.owner, 0) + CampaignData.RECRUIT_BATCH
 	return true
 
 

@@ -199,3 +199,18 @@ Task 11 review fix: the first weights were fitted on one unit mix per faction. `
 matchups (other mixes, see decisions.md) as `AUTO_HOLDOUT`. First weights: holdout 26/32, loss_err 0.184 (target missed),
 so rng 4 -> 6, gate 1.5 -> 0.5, tower 0.25 -> 50 were re-fitted on all 56: `AUTO` 21/24 0.138, `AUTO_HOLDOUT` 28/32 0.133 (the
 second set is now part of the fit). `AUTO_CLASS_DPS` says what it was fitted on; the `odds()` and `AUTO_RESOLVE_ODDS` comments say squared.
+
+## Task 12
+`CampaignAI` builds (barracks, market, wall, keeping one recruit batch), sorties from turn 3 every 2 turns at the city with
+the best `sortie_odds` (a hand-made `BattleSetup` with `sides`, `defender`, `gate`, `towers` filled so `AutoResolve.side_strength`
+works without a pending battle; `Campaign.odds()` itself is unchanged) at `AI.attack_odds` or better, and keeps the garrison of a
+city with an enemy army within `AI.threat_steps` 2 road steps. Against the brief: `attack_odds` is `1.3 * 1.3` in data, because
+`Campaign.odds()` is squared since Task 11 (ruling of the main session; recorded in decisions.md "Campaign difficulty (phase A)").
+`threat_steps` is a new key (the brief said "2 road steps" without a name). `Campaign.recruited` (faction -> troops hired, not
+saved) and the `took=` / `winner=` / `changes=` / `recruited=` fields of the `CAMPAIGN` line are the new measures. Numbers: before
+(re-measured at 02912e6, the brief's were stale) the Humans' bot lost on turn 10 in all five seeds (1 battle, the Dead took 2
+cities); after, the Humans win on turn 48 in all five (7 battles, the Dead take 3 cities). Existing tests changed: the 4-turn
+sortie test became the 2-turn schedule test (and now checks the "no sortie on the off turn / while an army is out" rules properly),
+`test_dead_army_arrives` empties Harrowgate so the odds allow the siege, `test_income` zeroes the Dead's keep so they cannot
+build. Odds of the opening sortie from Vellmoor at the Humans' capital are 0.07 with the hero army home, 0.56 without it: the
+Dead do not attack the capital early any more.

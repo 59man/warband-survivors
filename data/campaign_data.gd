@@ -175,5 +175,13 @@ const START := {
 }
 
 ## The computer's campaign turn: first attack on this turn, then every attack_every turns, keeping keep_home of
-## each garrison at home.
-const AI := { first_attack_turn = 5, attack_every = 4, keep_home = 0.4 }
+## each garrison at home. It attacks the city it has the best odds against, and only at attack_odds or better: odds
+## are a ratio of Lanchester (squared) strengths (Campaign.odds), so 1.3 x the strength is 1.3 x 1.3. A city with an
+## enemy army within threat_steps road steps keeps its garrison home.
+const AI := {
+	first_attack_turn = 3,
+	attack_every = 2,
+	keep_home = 0.4,
+	attack_odds = 1.3 * 1.3,
+	threat_steps = 2,
+}

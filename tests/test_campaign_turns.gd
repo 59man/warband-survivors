@@ -123,8 +123,9 @@ func test_take_the_empty_ruin() -> void:
 
 func test_income() -> void:
 	var c := fresh()
-	c.state.cities[2].buildings.barracks = 0 # the computer would spend the Dead's gold in its turn
-	c.state.cities[3].buildings.barracks = 0
+	for i in [2, 3]: # the computer would spend the Dead's gold in its turn on troops and buildings
+		c.state.cities[i].buildings.barracks = 0
+		c.state.cities[i].buildings.keep = 0
 	next_turn(c)
 	T.eq(c.state.turn, 2, "new round")
 	T.eq(c.state.factions[0].gold, 400 + 50 + 40, "one city, market 1")

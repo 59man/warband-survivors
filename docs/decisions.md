@@ -286,3 +286,39 @@ Findings for the owner (not changed): fought losses are flatter than the square 
 battle still loses only a fifth to a third of its troops, the formula says more; the calculated loss share is the same
 within 0.15 on average, not exactly. Calculated battles cap at what the formula knows: no terrain, no charge, no
 deployment.
+
+
+## Campaign difficulty (phase A)
+
+2026-11-16, phase A Task 12. The owner won a campaign with one manual battle and two auto-resolves without recruiting: the
+computer recruited, sent one sortie every 4 turns from turn 5 at the nearest city, and never built. No cheats: the computer
+has the same rules, gold and income as a person (it reads the other side's garrison counts, which the town plan shows a
+person too). Now (`CampaignAI`, numbers in `CampaignData.AI`):
+
+- It builds: barracks, then market, then wall, in every city that can, when the gold left after the building still pays one
+  batch of its cheapest troop (so it still hires). Then it recruits with the rest, as before.
+- Sorties start on turn `first_attack_turn` 5 -> 3, every `attack_every` 4 -> 2 turns, still only with no army in the field.
+- It attacks the city it has the best odds against, not the nearest. Odds = the sortie's `AutoResolve.side_strength` over the
+  city's (garrison and armies standing in it, gate and towers included); it attacks at `attack_odds` or better, else not at
+  all that turn. `attack_odds` is 1.3 x 1.3 = 1.69 in data: the brief's 1.3 was written for the old linear odds, and
+  `Campaign.odds()` is a ratio of squared (Lanchester) strengths since Task 11, so 1.3 x the strength is 1.69.
+  An undefended or empty city is odds INF, so the ruin goes first.
+- A city with an enemy army within `threat_steps` 2 road steps keeps its garrison home: it is not chosen to send the sortie.
+
+Measured with `tests/scripted_campaign.gd`, seeds 1 to 5 (the Humans' bot plays as before; the campaign hardly depends on
+the seed, so the five lines are nearly the same: battle seeds only move the fought battles slightly). `took` counts every
+change of owner, a neutral city entered included. `recruited` is troops hired in the session (`Campaign.recruited`, not saved).
+
+    Before (HEAD 02912e6):  CAMPAIGN seed=1..5 turns=10 result=loss battles=1 fought=1 calculated=0 cities=1,1,1,1
+                            winner=1 changes=2 took=humans:0,dead:2 recruited=humans:60,dead:260
+    After:                  CAMPAIGN seed=1 turns=48 result=win battles=7 fought=6 calculated=1 cities=0,0,0,0
+                            winner=0 changes=8 took=humans:5,dead:3 recruited=humans:720,dead:960
+                            (seeds 2 to 5: the same but recruited humans:710 on seeds 2 and 3)
+
+The brief's "before" (Humans win every seed by turn 42, 2 fought battles) no longer holds at HEAD: after Task 11 the Humans'
+bot loses on turn 10 in every seed. Cause: the bot sends its army at the ruin on turn 6 and leaves Harrowgate with 160 troops;
+the Dead take the ruin, march round and besiege Harrowgate on turn 10; odds 2.27 are under `AUTO_RESOLVE_ODDS` 3, so the bot
+fights at size 0.25 and loses. That is the bot's habit, not the computer's. Targets: the computer takes at least one city in 3 of 5
+seeds (now 3 cities in 5 of 5) and a campaign has at least 6 battles (now 7). Balance is still the owner's to judge by playing:
+the computer now waits to attack the Humans' capital until it has about 1.3 x the strength of what stands in it, so a player
+who keeps an army at home is rarely attacked early.
