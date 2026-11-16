@@ -202,3 +202,30 @@ I meant that the units cannot be insisde towers but they are not actuaclly there
 
 **Where it went:** dropped; Phase B item 11 removed from `docs/superpowers/specs/2026-11-16-gameplay-phases-design.md`.
 No answer on moving computer tactics sooner, so it stays in phase 3 "Battle depth" (after Phase B).
+
+## 17a. First notes on Phase A (task 17 stays open for the playtest after Phase B) — answered 2026-11-16
+
+**Your comments:**
+cannot muve cammera during the plannig stage of the battle 
+make the wall more thicker so it easier ther to place the troops 
+there shoudl be also option to create new groups to cammnads like subgroups to then onlyby pressing 4 to quickli chose to command
+also by pressing space i want to see the range of archers and other area of influence
+![alt text](image.png)  (moved to `docs/reference_screenshots/2026-11-16_map_panel_text.png`)
+there should be aslo icons here isntead of text 
+when there is no garrison in town there should not be the battfleid start and ampo ebcause ythgere are no trops as garriosn
+there is no oprion to recrtuit heroes so i can onlyt have one army for nbow in the playtest
+
+Your answers the same evening: heroes stay in phase 9; control groups and the Space overlay go into Phase B; the
+wall becomes 8 m.
+
+**Where it went** (all in `docs/plans/phase-b-siege-rework.md`, branch `phase-b`):
+- Camera stuck while placing troops: a bug. A battle with your Captain starts in captain mode, where the camera
+  follows him, and he cannot walk before Start. Fixed: placing troops runs in command mode, captain mode starts with
+  the battle (branch `phase-b-camfix`, test `test_the_camera_pans_in_deployment_with_a_hero`, merged into Phase B).
+- Thicker wall: 8 m (was 4), Phase B Task 9.
+- Own control groups (Ctrl + number saves, number selects; 1 to 4 start as today's groups): Phase B Task 11.
+- Hold Space to see archer, tower and other ranges: Phase B Task 12.
+- Map side panel with icons instead of text (your screenshot): Phase B Task 6.
+- No battle against a town with no garrison: the army takes it at once, Phase B Task 3.
+- Recruiting heroes / more armies: stays in phase 9 "Hero armies" (`docs/plan.md`), your choice.
+

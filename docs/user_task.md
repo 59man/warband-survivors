@@ -39,4 +39,6 @@ battles, and say under **Your comments:** how each of these feels:
 8. Frame rate: run `tools/perf_game.sh` once (the camera zooms out further now, so more units are on screen).
 
 **Your comments:**
+(Your first notes of 2026-11-16 are answered in `docs/user_task_finished.md` task 17a. Add the rest here when you
+play after Phase B.)
 

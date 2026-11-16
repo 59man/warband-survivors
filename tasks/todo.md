@@ -72,6 +72,11 @@ grey-rectangle town plan, plain battle ground).
   `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
   `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`
   (gitignored; resume from it). Owner answers: Charger breaks walls; infantry may stand on walls.
+  **Owner notes 2026-11-16 evening** (`docs/user_task_finished.md` 17a) added to the Phase B plan: camera stuck in
+  deployment (fixed on branch `phase-b-camfix`, worktree `.claude/worktrees/camfix`, merge into `phase-b` once Task 2
+  is committed), wall 8 m (Task 9), own control groups (new Task 11), hold Space for ranges (new Task 12), map panel
+  icons (Task 6), empty town taken without battle (Task 3). Heroes stay in phase 9 (owner). Task 2 re-dispatched
+  2026-11-16 (first dispatch lost at a session end, no commits).
   Phase B list from the Phase A review (small, deferred): ranged units held in the standing gate's cells cannot be hit
   by melee or flat fire (bounded: the gate still falls); a near-even computer-vs-computer auto-resolve can leave the
   winner with no troops (a taken city ends up empty); the battle bed jumps -26 -> -60 dB on pause/end (may click); spec
