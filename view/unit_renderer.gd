@@ -38,6 +38,7 @@ class Slot extends RefCounted:
 	var flash := 0.0 # seconds left
 	var dying := -1.0 # seconds since death started, -1 = alive
 	var radius := 0.5
+	var climb_y := -1.0 # height on a ladder (the sim's SimUnit.climb), -1 when not on one
 
 
 var _colours: Array[Color] = []
@@ -89,6 +90,7 @@ func sync(units: Array[SimUnit], blend: float, dt: float, sim_time: float) -> vo
 			s.prev_yaw = s.cur_yaw
 			s.cur_pos = u.pos
 			s.cur_yaw = atan2(u.facing.x, u.facing.y)
+			s.climb_y = GameData.WALL_HEIGHT * (1.0 - u.climb / GameData.CLIMB_TIME) if u.climb > 0.0 else -1.0
 		s.seen = _stamp
 		if u.dead and s.dying < 0.0:
 			_start_dying(s)
@@ -180,7 +182,7 @@ func _start_dying(s: Slot) -> void:
 func _pose(s: Slot, id: int, blend: float, dt: float) -> bool:
 	var p := s.prev_pos.lerp(s.cur_pos, blend)
 	var yaw := lerp_angle(s.prev_yaw, s.cur_yaw, blend)
-	var y: float = ground_height.call(p)
+	var y: float = s.climb_y if s.climb_y >= 0.0 else ground_height.call(p)
 	var sway := 0.0
 	var tip := 0.0
 	if s.flash > 0.0:

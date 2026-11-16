@@ -75,3 +75,51 @@ cases, town; scripted battles seed 1):
 
 Every target is met again. Scripted battles: siege winner 0 at 19.1 s (step_avg 3.88), defence winner 0 at 52.4 s
 (step_avg 2.62); the four field presets unchanged.
+
+## Task 2: ladders in battle, infantry on the walls
+
+Built by an agent that stopped at the usage limit before its checks; the main session finished the checks, fixed the
+ladder share and wrote these notes.
+
+What changed against the plan:
+- `GameData`: `WALL_GROUPS = ["rng", "inf"]`; ladder rules `CLIMB_TIME` 4 s, `CLIMB_EXPOSED` 1 s (wall-top melee
+  reaches a climber only in its last second), `CLIMB_GROUPS = ["inf", "hero"]`, `LADDER_FOOT` 2 m, `LADDER_R` 2.5 m,
+  `LADDER_CLIMBERS` 2 at once per ladder, `WALL_FIGHT_R` 10 m (wall-top melee reach along the wall),
+  `LADDER_GUARDS = {inf = 4}` (defender infantry posted on the wall beside each ladder at the start) and
+  `LADDER_SHARE` 0.3 (new, see below). `WALL_TOP.desc` and the siege help page name ladders, who climbs, infantry on
+  the walls.
+- Climbers leave their band while on the ladder, stand on the wall-top at the top, fight wall-top enemies, then go
+  down into the town. Shooters can hit a climber all the way up.
+- `LADDER_SHARE` (main session): the agent's rule sent 4 of every 5 infantry to 4 ladders while the gate stood, so the
+  gate was hardly battered and the 2.5:1 assault lost 5/5 at 494 s (ladders 4). Now 30 % of the climbers go to the
+  ladders (by unit id), the rest batter the gate. 10 % was tried: no better at 1.5:1 (gate still not broken).
+- Siege AI (`SideAI._attack`): once the gate is down, attacker infantry and cavalry charge while defenders stand on the
+  ground, and hold the keep's yard only when none are left (holding beside the defenders' own hold was the Task 1
+  stall). The "a battle ends" test runs every size at 20 and 2000 troops again.
+- `tests/siege_balance.gd` and `tests/render_battle_shot.gd` take `--ladders=N`.
+
+Measured (town; siege_balance 5 seeds):
+
+| case | ladders 0 | ladders 4 (share 0.3) |
+|---|---|---|
+| walls_hold (1.5:1, target defender >= 3/5) | 5/5, gate broke 3/5 at 91.7 s, 93.2 s | 5/5, gate not broken, 89.5 s |
+| gate_time (target 30 to 120 s) | 91.7 s | - (no break; the 0-ladder case is the target) |
+| no_walls | 0/5, 9.7 s | 0/5, 9.7 s |
+| assault (2.5:1, target <= 1/5) | 0/5, gate 24.1 s, 45.4 s | 0/5, gate 28.5 s, 49.5 s |
+
+At 1.5:1 the gate breaks only just before the attackers die, with or without ladders; the outcome is the same. Ladders
+do not make the assault faster with the computer's simple plan; their value on the campaign is that they allow an
+assault (Task 3). Balance is the owner's call.
+Scripted battles (seed 1) unchanged against Task 1: siege winner 0 at 19.1 s (step_avg 4.09), defence winner 0 at
+52.4 s (step_avg 2.94), the four field presets the same.
+2000-unit siege (preset siege, battle size 2.63, 2001 units): ladders 0 step_avg 3.60 ms, step_max 62.9 ms; ladders 4
+step_avg 3.88 ms, step_max 58.0 ms.
+
+Screenshots: `build/shots/b2_ladder_close.png` (a ladder at the wall, attackers at its foot, climbers fighting a
+defender on the wall-top), `build/shots/b2_siege_12s.png` / `_30s.png` (whole wall, climbers going down into the town).
+The ladder is a thin pole pair, readable close up, hard to see at 75 m.
+
+**Open bug found here (older than Task 2, same numbers at b014909):** the 2000-unit siege preset (battle size 2.63)
+runs to the 900 s limit. The gate (78,900 hp, scaled with the battle size) is battered to 39,510 by 300 s; then the
+attackers stop hitting it although 320 of their infantry are alive outside, and only 52 riders inside and 19 archers
+on the wall are left. To fix before Task 3 (the campaign sends big armies into sieges).

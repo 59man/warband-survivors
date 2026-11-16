@@ -231,15 +231,16 @@ const TERRAIN := {
 	},
 }
 
-## A wall-top is a place, not a terrain: kept out of TERRAIN because random_terrain cycles through its keys. Ranged
-## troops posted on a wall stand there with these modifiers (same keys as TERRAIN) and never move; only ranged attacks
-## reach them. WALL_HEIGHT: the walkway of the kit's 6 m wall (tools/blender/city.py), where the view stands them.
-## WALL_SPACING: metres between wall places along a wall's middle line.
+## A wall-top is a place, not a terrain: kept out of TERRAIN because random_terrain cycles through its keys. Troops on a
+## wall stand there with these modifiers (same keys as TERRAIN): ranged ones never move, melee ones walk along the
+## wall-top to fight wall-top enemies and climbers. Ground melee never reaches them. WALL_HEIGHT: the walkway of the
+## kit's 6 m wall (tools/blender/city.py), where the view stands them. WALL_SPACING: metres between wall places along a
+## wall's middle line.
 const WALL_TOP := {
 	name = "Wall-top",
 	range = 1.3,
 	ranged_in = 0.5,
-	desc = "ranged +30 % range, half damage from arrows; nobody can climb up (ladders come later), troops posted here stay on the wall",
+	desc = "ranged +30 % range, half damage from arrows; defenders posted here stay; attackers get up only by ladders; melee from the ground cannot reach it",
 }
 const WALL_HEIGHT := 5.3
 ## The deck of the kit's tower (tools/blender/city.py: the crown starts at 9.4 m), where the view stands troops on a tower.
@@ -249,8 +250,24 @@ const WALL_SPACING := 1.2
 ## (only WALL_GROUPS; the rest, or with no walls, take "gate"), "gate" (hold just inside the gate) or "keep" (hold the
 ## keep's yard). A person's defender starts the same and moves them with BattleSim.deploy_line.
 const DEFAULT_POSTS := { rng = "walls", inf = "gate", cav = "keep" }
-const WALL_GROUPS := ["rng"]
+const WALL_GROUPS := ["rng", "inf"]
 const TOWER_SPOTS := 6 # places for WALL_GROUPS units on each tower's block (they count as on a wall)
+## Ladders of a siege attacker (BattleSetup.ladders): one stands at each of the first `ladders` ladder spots, its foot
+## LADDER_FOOT metres out from the wall. An attacker's unit of a CLIMB_GROUPS class that comes within LADDER_R of a
+## foot climbs for CLIMB_TIME seconds (at most LADDER_CLIMBERS on one ladder at once; shooters can hit it all the
+## way, wall-top melee near the top) and stands on the wall-top. There it fights wall-top enemies within WALL_FIGHT_R
+## and, with none left, goes down into the town. A melee defender on the wall fights wall-top enemies and climbers
+## within WALL_FIGHT_R of its post. LADDER_GUARDS: defender units posted on the wall next to each ladder at the start,
+## by class, on the wall places nearest the ladder's top.
+const CLIMB_TIME := 4.0
+const CLIMB_EXPOSED := 1.0 # wall-top melee reaches a climber only in the last this many seconds of its climb
+const CLIMB_GROUPS := ["inf", "hero"]
+const LADDER_FOOT := 2.0
+const LADDER_R := 2.5
+const LADDER_CLIMBERS := 2
+const LADDER_SHARE := 0.3 # while the gate stands, this share of the climbers goes to the ladders, the rest to the gate
+const WALL_FIGHT_R := 10.0
+const LADDER_GUARDS := { inf = 4 }
 ## Deployment before the first step (BattleSim.deploy_zone): a field side's strip this deep (metres, east-west) round
 ## its start; a siege attacker stays this far west of the wall line.
 const DEPLOY_DEPTH := 60.0

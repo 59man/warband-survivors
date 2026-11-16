@@ -19,7 +19,8 @@ var charge: float = 1.0
 var ranged: bool
 var arc := false # shoots high: may shoot over a wall for GameData.ARC_DMG of its damage
 var structure := false # a gate: never moves or thinks, not a troop (GameData.UNITS.gate)
-var on_wall := false # posted on a wall-top: GameData.WALL_TOP mods, never moves, takes no orders, no band (-1)
+var on_wall := false # on a wall-top: GameData.WALL_TOP mods, takes no orders, no band (-1); ranged ones never move
+var climb := 0.0 # seconds left on a ladder (a siege attacker climbing, see BattleSim); 0 when not on one
 var cooldown := 0.0
 var blocked := false # a ranged unit whose shot a wall blocks and that has no other target: walks on towards its target
 var run := 0.0 # metres moved without stopping

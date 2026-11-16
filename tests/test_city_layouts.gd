@@ -125,10 +125,14 @@ func test_the_wall_runs_edge_to_edge() -> void:
 			var y := st.arena.position.y + 0.5
 			while y < st.arena.end.y:
 				var p := Vector2(x, y)
-				gaps += 0 if line.any(
-					func(r: Rect2) -> bool:
-						return r.has_point(p),
-				) else 1
+				gaps += (
+					0
+					if line.any(
+						func(r: Rect2) -> bool:
+							return r.has_point(p),
+					)
+					else 1
+				)
 				y += 1.0
 			T.eq(
 				gaps,
@@ -296,13 +300,11 @@ func test_nobody_spawns_in_blocked_ground() -> void:
 			T.eq(bad, 0, "%s, %d troops: nobody in blocked ground" % [size, n])
 
 
-## At 2000 troops only the village is fought here: the town and the city run to the siege time limit (measured 131 s and
-## 188 s of wall clock each, docs/plans/phase-b-notes.md), which the selfcheck cannot afford on every run.
+## Every size at 20 and at 2000 troops (the 2000-troop town and city stalled to the time limit until the attackers
+## inside charged instead of holding the keep's yard, Phase B Task 2; about 10 s of wall clock each now).
 func test_a_battle_ends() -> void:
 	for size: String in CityLayouts.BY_SIZE:
 		for n: int in COUNTS:
-			if n > 20 and size != "village":
-				continue
 			var s := BattleSim.new(_setup(CityLayouts.BY_SIZE[size], n / 2, n / 2))
 			var steps := 0
 			while not s.over() and steps < STEP_CAP:

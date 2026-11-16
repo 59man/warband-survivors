@@ -30,6 +30,7 @@ var defender := -1
 var inner := Rect2()
 var towers: Array[Vector2] = [] # centres of the defender's towers (a block "tower" each, see add_city)
 var ladder_spots := PackedVector2Array() # where a ladder can stand, on the wall's outer face (see add_city)
+var ladders := 0 # ladders the besieger built: the first min(ladders, ladder_spots.size()) spots get one
 var _city_rect := Rect2() # everything the city is built of, for dropping terrain near it
 
 

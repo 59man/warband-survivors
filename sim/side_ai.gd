@@ -48,23 +48,32 @@ static func _defend(sim: BattleSim, side: int) -> void:
 		_hold(sim, side, g, sim.keep.pos if keep else gate_post)
 
 
-## While the gate stands: infantry charges (cut off, it batters the gate), ranged troops hold outside at a share of
-## their reach from the gate and shoot the wall, cavalry waits CAV_WAIT metres out (with no infantry
-## left it batters the gate itself). Once it is broken or there is none:
-## infantry and cavalry hold the keep's yard (walking through the gap), ranged troops charge. With no melee troops
-## left the ranged troops charge too.
+## While the gate stands: infantry charges (cut off, it climbs the ladders or batters the gate, see
+## BattleSim._ladder_for), ranged troops hold outside at a share of their reach from the gate and shoot the wall,
+## cavalry waits CAV_WAIT metres out (with no infantry left it batters the gate itself). Once it is broken or there is
+## none: infantry and cavalry charge (through the gap) while defenders stand on the ground, then hold the keep's yard
+## (holding it beside the defenders' own hold stalled a 2000-man siege for 15 minutes); ranged troops charge. With no
+## melee troops left the ranged troops charge too.
 static func _attack(sim: BattleSim, side: int) -> void:
 	var melee := 0
 	var reach := INF # the shortest reach in the ranged group
+	var ground := 0 # living defenders not on a wall
 	for u in sim.units:
-		if u.side == side and not u.dead and not u.structure:
+		if u.dead or u.structure:
+			continue
+		if u.side == side:
 			if u.cls == "rng":
 				reach = minf(reach, u.reach)
 			elif u.cls != "hero":
 				melee += 1
+		elif u.side == sim.defender and not u.on_wall:
+			ground += 1
 	if sim.gate == null or sim.gate.dead:
-		_hold(sim, side, "inf", sim.keep.pos)
-		_hold(sim, side, "cav", sim.keep.pos)
+		for g: String in ["inf", "cav"]:
+			if ground > 0:
+				sim.give_order(side, g, BattleSim.Order.CHARGE)
+			else:
+				_hold(sim, side, g, sim.keep.pos)
 		sim.give_order(side, "rng", BattleSim.Order.CHARGE)
 	else:
 		sim.give_order(side, "inf", BattleSim.Order.CHARGE)
@@ -75,7 +84,12 @@ static func _attack(sim: BattleSim, side: int) -> void:
 		if melee == 0:
 			sim.give_order(side, "rng", BattleSim.Order.CHARGE)
 		elif reach < INF:
-			_hold(sim, side, "rng", sim.gate_outside(RANGE_FRACTION * reach - CityLayouts.WALL_T * 0.5)) # reach is to the wall-top, the middle of the wall
+			_hold(
+				sim,
+				side,
+				"rng",
+				sim.gate_outside(RANGE_FRACTION * reach - CityLayouts.WALL_T * 0.5),
+			) # reach is to the wall-top, the middle of the wall
 
 
 ## HOLD at `point` once: a repeated HOLD would make a new band, and every unit would re-think, each second.

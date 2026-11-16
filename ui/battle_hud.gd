@@ -411,7 +411,7 @@ static func help_pages() -> Array[String]:
 	o += "No bonus against infantry that stands still (braced), and none in forest or marsh. Pull back and charge again.\n"
 	o += "BEFORE THE BATTLE: it starts paused, the zone where you may stand is outlined. Select troops, then right click to place\n"
 	o += "them at the point or right drag a line to place them along it; Start begins the battle. Defending a town: a line\n"
-	o += "that starts on a wall or tower puts ranged troops on it, the rest stand inside behind it. Troops on walls take no orders."
+	o += "that starts on a wall or tower puts ranged troops and infantry on it, the rest stand inside behind it. Troops on walls take no orders."
 	var t := "TERRAIN   works the same for every side\n"
 	for k: String in GameData.TERRAIN:
 		t += "%s: %s\n" % [GameData.TERRAIN[k].name, GameData.TERRAIN[k].desc]
@@ -441,6 +441,18 @@ static func _siege_help() -> String:
 		roundi(gate.cav_in * 100.0),
 	]
 	t += "%s: %s.\n" % [GameData.WALL_TOP.name, GameData.WALL_TOP.desc]
+	var climbers: Array[String] = []
+	for g: String in GameData.CLIMB_GROUPS:
+		climbers.append(GameData.GROUP_NAMES.get(g, "the hero").to_lower())
+	t += "Ladders: the attacker's %s climb them, %d s up, %d at once, fight on the wall-top, then go down into the town.\n" % [
+		" and ".join(climbers),
+		roundi(GameData.CLIMB_TIME),
+		GameData.LADDER_CLIMBERS,
+	]
+	t += "Cavalry and ranged troops never climb. Infantry on a wall fights there within %d m and climbers in their last %d s up.\n" % [
+		roundi(GameData.WALL_FIGHT_R),
+		roundi(GameData.CLIMB_EXPOSED),
+	]
 	var arcs: Array[String] = []
 	for k: String in GameData.UNITS:
 		if GameData.UNITS[k].get("arc", false):

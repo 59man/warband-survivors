@@ -64,6 +64,9 @@ var wall_spots := PackedVector2Array()
 var tower_spots := PackedVector2Array()
 ## The defender's towers (structure units, also in `units`): they shoot but are in no grid, so nobody targets them.
 var towers: Array[SimUnit] = []
+## The besieger's ladders (BattleSetup.ladders): the first of the setup's ladder spots, on the wall's outer face. See
+## GameData.CLIMB_TIME for the rules.
+var ladder_spots := PackedVector2Array()
 
 ## Dev aid: with `profile` on, step() adds the microseconds each phase took into `prof_us` (think is part of the
 ## unit update loop, move is the rest of it).
@@ -85,7 +88,7 @@ var _dead := PackedByteArray()
 var _side := PackedInt32Array()
 var _is_rng := PackedByteArray()
 var _rad := PackedFloat64Array()
-var _wall := PackedByteArray() # 1 = on a wall (SimUnit.on_wall), for the hot loops
+var _wall := PackedByteArray() # 1 = on a wall (SimUnit.on_wall), 2 = on a ladder (climbing), for the hot loops
 var _ground := { } # unit id to where it stood before _put_on_wall, for _take_off_wall
 # Per unit id, from its terrain mods, recomputed whenever they change (spawn, think): speed, reach, and the corners
 # of the arena its centre stays between.
@@ -126,6 +129,10 @@ var _ter_r2 := PackedFloat64Array()
 var _ter_kind := PackedStringArray()
 var _waves: Array[Dictionary] = [] # {side, angle, next_t, gap, keys: Array (pop_back order)}
 var _nav_own: NavGrid # the defender's grid while its gate stands: every block but the gate; null otherwise
+var _out := Vector2.ZERO # with ladders: the wall's outward normal, towards the besiegers (Phase B walls run north-south)
+var _ladder_load := PackedInt32Array() # per ladder, units on it now
+var _ladder_of := { } # climbing unit id to its ladder
+var _top_only := false # set while a wall-top melee unit searches: _scan skips units on the ground
 
 
 func _init(setup: BattleSetup) -> void:
@@ -183,6 +190,11 @@ func _init(setup: BattleSetup) -> void:
 			nav.set_blocked(gate_rect, false)
 	for p in setup.towers:
 		towers.append(spawn("tower", defender, p))
+	ladder_spots = setup.ladder_spots.slice(0, mini(setup.ladders, setup.ladder_spots.size()))
+	if not ladder_spots.is_empty():
+		_out = Vector2(signf(gate_rect.get_center().x - keep.pos.x), 0.0)
+		_ladder_load.resize(ladder_spots.size())
+		_ladder_load.fill(0)
 	if kind == "siege" and defender >= 0:
 		_take_posts()
 	for w: Dictionary in setup.waves:
@@ -261,8 +273,9 @@ func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 	units.append(u)
 	_speed.append(0.0)
 	_reach.append(0.0)
-	_lo.append(arena.position + Vector2(r, r))
-	_hi.append(arena.end - Vector2(r, r))
+	_lo.append(Vector2.ZERO)
+	_hi.append(Vector2.ZERO)
+	_free_bounds(u)
 	_set_mods(u)
 	_push.append(Vector2.ZERO)
 	_via.append(Vector2.INF)
@@ -331,7 +344,7 @@ func group_ids(side: int, group: String, with_wall := false) -> Array[int]:
 	var gs := _groups(group)
 	var out: Array[int] = []
 	for u in units:
-		if u.side == side and not u.dead and (with_wall or not u.on_wall) and u.cls in gs:
+		if u.side == side and not u.dead and (with_wall or not _wall[u.id]) and u.cls in gs:
 			out.append(u.id)
 	return out
 
@@ -679,12 +692,8 @@ func _update(u: SimUnit) -> void:
 			_think(u)
 
 	var t := u.target
-	if _wall[u.id]: # posted on a wall: shoots from its place, never moves and is never pushed
-		if t != null:
-			if t.pos != u.pos:
-				u.facing = u.pos.direction_to(t.pos)
-			if u.cooldown <= 0.0 and u.pos.distance_to(t.pos) <= _reach[u.id] + t.radius:
-				_hit(u, t)
+	if _wall[u.id]:
+		_update_up(u, t)
 		return
 	var speed := _speed[u.id]
 	var vel := Vector2.ZERO
@@ -726,6 +735,50 @@ func _update(u: SimUnit) -> void:
 		else:
 			np = u.pos
 	u.pos = np
+	_pos[u.id] = u.pos
+
+
+## A unit on a ladder climbs; a shooter on a wall shoots from its place, never moves and is never pushed; a melee
+## unit on the wall-top walks it (_walk_wall).
+func _update_up(u: SimUnit, t: SimUnit) -> void:
+	if _wall[u.id] == 2:
+		_climb_step(u)
+	elif not u.ranged:
+		_walk_wall(u, t)
+	elif t != null:
+		if t.pos != u.pos:
+			u.facing = u.pos.direction_to(t.pos)
+		if u.cooldown <= 0.0 and u.pos.distance_to(t.pos) <= _reach[u.id] + t.radius:
+			_hit(u, t)
+
+
+## A melee unit on the wall-top walks along it (never off it; pushed only by its own side's wall-top units) to its
+## target and hits it (a climber only in the last GameData.CLIMB_EXPOSED seconds of its climb), or with none back to
+## its post (`slot`).
+func _walk_wall(u: SimUnit, t: SimUnit) -> void:
+	var speed := _speed[u.id]
+	var vel := Vector2.ZERO
+	if t != null:
+		var dist := u.pos.distance_to(t.pos)
+		if dist > _reach[u.id] * STOP_AT:
+			vel = u.pos.direction_to(t.pos) * speed
+		if (
+			u.cooldown <= 0.0 and dist <= _reach[u.id] + t.radius
+			and t.climb <= GameData.CLIMB_EXPOSED
+		):
+			_hit(u, t)
+	else:
+		var d := u.pos.distance_to(u.slot)
+		if d > GameData.SLOT_TOLERANCE:
+			vel = u.pos.direction_to(u.slot) * minf(speed, d / STEP)
+	if vel != Vector2.ZERO:
+		u.facing = vel.normalized()
+	elif t != null and t.pos != u.pos:
+		u.facing = u.pos.direction_to(t.pos)
+	u.run = u.run + speed * STEP if vel != Vector2.ZERO else 0.0
+	var mv := (vel + _push[u.id] * PUSH) * STEP
+	_moved2 = maxf(_moved2, mv.length_squared())
+	u.pos = (u.pos + mv).clamp(_lo[u.id], _hi[u.id])
 	_pos[u.id] = u.pos
 
 
@@ -772,10 +825,7 @@ func over_wall(u: SimUnit, t: SimUnit) -> bool:
 
 ## May `u` shoot `t` now (reach apart): over no wall, or over one with arcing fire.
 func can_shoot(u: SimUnit, t: SimUnit) -> bool:
-	return (
-		not over_wall(u, t)
-		or (u.arc and u.pos.distance_to(t.pos) <= _reach[u.id] + t.radius)
-	)
+	return (not over_wall(u, t) or (u.arc and u.pos.distance_to(t.pos) <= _reach[u.id] + t.radius))
 
 
 func _hit(u: SimUnit, t: SimUnit) -> void:
@@ -796,6 +846,9 @@ func _hit(u: SimUnit, t: SimUnit) -> void:
 		t.dead = true
 		_dead[t.id] = 1
 		events.append({ kind = "death", id = t.id })
+		if _wall[t.id] == 2: # fell off its ladder: room for the next climber
+			_ladder_load[_ladder_of[t.id]] -= 1
+			_ladder_of.erase(t.id)
 		if t == gate: # the way is open, to everyone on one grid
 			nav.set_blocked(gate_rect, false)
 			_nav_own = null
@@ -828,6 +881,15 @@ func _take_posts() -> void:
 					+ Vector2.from_angle(TAU * k / GameData.TOWER_SPOTS)
 					* minf(b.rect.size.x, b.rect.size.y) * 0.3,
 				)
+	var guard_at := _guard_spots()
+	var taken := { }
+	for c: String in guard_at:
+		for p: Vector2 in guard_at[c]:
+			taken[p] = true
+	var spots: Array[Vector2] = []
+	for p in wall_spots:
+		if not taken.has(p):
+			spots.append(p)
 	var at_gate: Array[int] = []
 	var at_keep: Array[int] = []
 	var next := 0
@@ -835,8 +897,10 @@ func _take_posts() -> void:
 		if u.side != defender or u.dead or not (u.cls in GameData.GROUPS):
 			continue
 		var post: String = GameData.DEFAULT_POSTS.get(u.cls, "gate")
-		if post == "walls" and u.cls in GameData.WALL_GROUPS and next < wall_spots.size():
-			_put_on_wall(u, wall_spots[next])
+		if guard_at.has(u.cls) and not guard_at[u.cls].is_empty():
+			_put_on_wall(u, guard_at[u.cls].pop_front())
+		elif post == "walls" and u.cls in GameData.WALL_GROUPS and next < spots.size():
+			_put_on_wall(u, spots[next])
 			next += 1
 		elif post == "keep":
 			at_keep.append(u.id)
@@ -844,6 +908,112 @@ func _take_posts() -> void:
 			at_gate.append(u.id)
 	order_units(defender, at_gate, Order.HOLD, gate_inside(SideAI.GATE_INFANTRY))
 	order_units(defender, at_keep, Order.HOLD, keep.pos)
+
+
+## Per class of GameData.LADDER_GUARDS, the wall places its guards take: for each ladder in turn, that many of the
+## places nearest the ladder's top that no guard has yet. Empty without ladders.
+func _guard_spots() -> Dictionary:
+	var out := { }
+	if ladder_spots.is_empty():
+		return out
+	var left: Array[Vector2] = []
+	for p in wall_spots:
+		left.append(p)
+	for c: String in GameData.LADDER_GUARDS:
+		out[c] = []
+		for k in ladder_spots.size():
+			var top := _top(k)
+			left.sort_custom(
+				func(a: Vector2, b: Vector2) -> bool:
+					var da := a.distance_squared_to(top)
+					var db := b.distance_squared_to(top)
+					return da < db or (da == db and a.y < b.y),
+			)
+			for i in mini(GameData.LADDER_GUARDS[c], left.size()):
+				out[c].append(left.pop_front())
+	return out
+
+# ---------- ladders ----------
+
+
+## Where ladder `k` stands on the ground (GameData.LADDER_FOOT out from the wall) and where it reaches the wall-top
+## (the wall's middle line).
+func _foot(k: int) -> Vector2:
+	return ladder_spots[k] + _out * GameData.LADDER_FOOT
+
+
+func _top(k: int) -> Vector2:
+	return Vector2(gate_rect.get_center().x, ladder_spots[k].y)
+
+
+## The ladder a stuck melee unit of a besieger (its target walled off, or none) goes to: -1 without ladders, for a
+## unit of no CLIMB_GROUPS class, and while the gate stands for all but GameData.LADDER_SHARE of them (by id), which
+## batter the gate instead (a ladder feeds only LADDER_CLIMBERS at a time: with most men on the ladders the gate
+## never fell and a 2.5:1 assault lost, Phase B Task 2).
+func _ladder_for(u: SimUnit) -> int:
+	if ladder_spots.is_empty() or not (u.cls in GameData.CLIMB_GROUPS):
+		return -1
+	if gate != null and not gate.dead and u.id % 10 >= roundi(GameData.LADDER_SHARE * 10.0):
+		return -1
+	return u.id % ladder_spots.size()
+
+
+## `u` steps onto ladder `k`: out of every band (orders and selections pass it by) until it is down in the town.
+func _start_climb(u: SimUnit, k: int) -> void:
+	_ladder_of[u.id] = k
+	_ladder_load[k] += 1
+	_wall[u.id] = 2
+	_walled = true
+	u.climb = GameData.CLIMB_TIME
+	u.band = -1
+	u.target = null
+	u.mode = Mode.FREE
+	u.terrain = ""
+	u.mods = { }
+	_set_mods(u)
+	_push[u.id] = Vector2.ZERO
+	_via[u.id] = Vector2.INF
+	_climb_place(u)
+
+
+## A climber goes up its ladder from the foot to the wall's face; at the top it stands on the wall-top.
+func _climb_step(u: SimUnit) -> void:
+	u.climb -= STEP
+	if u.climb > 0.0:
+		_climb_place(u)
+		return
+	var k: int = _ladder_of[u.id]
+	_ladder_of.erase(u.id)
+	_ladder_load[k] -= 1
+	u.climb = 0.0
+	_moved2 = maxf(_moved2, u.pos.distance_squared_to(_top(k)))
+	_put_on_wall(u, _top(k))
+
+
+func _climb_place(u: SimUnit) -> void:
+	var k: int = _ladder_of[u.id]
+	var p := ladder_spots[k] + _out * (u.radius
+	+ GameData.LADDER_FOOT * u.climb / GameData.CLIMB_TIME)
+	_moved2 = maxf(_moved2, u.pos.distance_squared_to(p))
+	u.pos = p
+	u.facing = -_out
+	_pos[u.id] = p
+
+
+## A besieger on the wall-top with nobody left to fight there goes down the stairs into the town, beside where it
+## stands, and joins its class's band again.
+func _go_down(u: SimUnit) -> void:
+	var p := Vector2(gate_rect.get_center().x - _out.x * (gate_rect.size.x * 0.5 + 1.0), u.pos.y)
+	if nav.is_blocked(p):
+		p = nav.nearest_free(p)
+	u.on_wall = false
+	_wall[u.id] = 0
+	_moved2 = maxf(_moved2, u.pos.distance_squared_to(p))
+	_free_bounds(u)
+	_teleport(u, p)
+	u.target = null
+	if u.cls in GameData.GROUPS:
+		_join_class_band(u)
 
 # ---------- deployment ----------
 
@@ -1022,7 +1192,15 @@ func _take_off_wall(u: SimUnit) -> void:
 	u.on_wall = false
 	_teleport(u, _ground[u.id])
 	_wall[u.id] = 0
+	_free_bounds(u)
 	_join_class_band(u)
+
+
+## `u`'s centre stays inside the arena (on the ground; see _put_on_wall for the wall-top).
+func _free_bounds(u: SimUnit) -> void:
+	var r := Vector2(u.radius, u.radius)
+	_lo[u.id] = arena.position + r
+	_hi[u.id] = arena.end - r
 
 
 func _put_on_wall(u: SimUnit, p: Vector2) -> void:
@@ -1037,6 +1215,9 @@ func _put_on_wall(u: SimUnit, p: Vector2) -> void:
 	_pos[u.id] = p
 	_wall[u.id] = 1
 	_walled = true
+	# a melee unit walks the wall-top: its centre stays between the wall's faces (the gate's x, the wall runs north-south)
+	_lo[u.id] = Vector2(gate_rect.position.x + u.radius, arena.position.y + u.radius)
+	_hi[u.id] = Vector2(gate_rect.end.x - u.radius, arena.end.y - u.radius)
 
 
 ## Places along the middle line of every wall block, WALL_SPACING apart (a place nearer than that to one already
@@ -1110,10 +1291,34 @@ func _keep_phase() -> void:
 ## Target by mode: a human side's hero hits the nearest enemy in reach and never walks to it; a unit in formation
 ## (FOLLOW or HOLD) only fights enemies near its slot; everyone else takes the nearest enemy anywhere.
 func _think(u: SimUnit) -> void:
-	if _wall[u.id]: # keeps its WALL_TOP mods; the nearest enemy, looked for only as far as it can shoot
-		u.mode = Mode.FREE
-		u.target = _nearest(u, u.pos, _reach[u.id] + CELL)
+	if _wall[u.id] == 2: # on a ladder: climbs, looks for nobody
 		return
+	if _wall[u.id]: # keeps its WALL_TOP mods
+		u.mode = Mode.FREE
+		if u.ranged: # the nearest enemy, looked for only as far as it can shoot
+			u.target = _nearest(u, u.pos, _reach[u.id] + CELL)
+			return
+		# melee: the nearest enemy on the wall-top or a ladder within WALL_FIGHT_R of its post (a defender) or of
+		# itself (a besieger, which goes down into the town when there is none)
+		var from := u.slot if u.side == defender else u.pos
+		var lim := GameData.WALL_FIGHT_R
+		_top_only = true
+		var e := _nearest(u, from, lim)
+		_top_only = false
+		u.target = e if e != null and from.distance_squared_to(e.pos) <= lim * lim else null
+		if u.target == null and u.side != defender:
+			_go_down(u)
+		else:
+			_push[u.id] = _crowd_push(u)
+		return
+	if not ladder_spots.is_empty() and u.side != defender and u.cls in GameData.CLIMB_GROUPS:
+		for k in ladder_spots.size():
+			if (
+				_ladder_load[k] < GameData.LADDER_CLIMBERS
+				and u.pos.distance_squared_to(_foot(k)) <= GameData.LADDER_R * GameData.LADDER_R
+			):
+				_start_climb(u, k)
+				return
 	u.terrain = terrain_at(u.pos)
 	u.mods = GameData.TERRAIN.get(u.terrain, { })
 	_set_mods(u)
@@ -1139,39 +1344,51 @@ func _think(u: SimUnit) -> void:
 			and not inner.has_point(t.pos) and u.pos.distance_to(t.pos) > rch + t.radius
 		):
 			u.target = null
+	_push[u.id] = _crowd_push(u)
+	if nav != null:
+		var w := _way(u)
+		# A target no path leads to, or none at all for a charging melee attacker (only wall units left, which melee
+		# cannot reach): a charging climber goes to its ladder (_ladder_for), the others batter the standing gate
+		# (never a ranged unit: it shoots over the wall or waits)
+		var t := u.target
+		if u.side != defender and not u.ranged and (_cut_off or (t == null and u.mode == Mode.FREE)):
+			var k := _ladder_for(u) if u.mode == Mode.FREE else -1
+			if k >= 0: # walks to the ladder's foot as to a slot; climbs when it gets there (above)
+				u.target = null
+				u.mode = Mode.FORMATION
+				u.slot = _foot(k)
+				w = _way(u)
+			elif gate != null and not gate.dead:
+				u.target = gate
+				w = _way(u)
+		_via[u.id] = w
+
+
+## Push away from the overlapping units of `u`'s side on the same level (the ground, a wall-top or a ladder).
+func _crowd_push(u: SimUnit) -> Vector2:
 	var push := Vector2.ZERO
 	var c := _cell(u.pos, CELL)
 	var id := u.id
 	var side := u.side
 	var pos := u.pos
 	var rad := u.radius
+	var level := _wall[id]
+	var walled := _walled # locals: the loop below is hot
 	for x in range(maxi(c.x - 1, 0), mini(c.x + 2, _gw)):
 		for y in range(maxi(c.y - 1, 0), mini(c.y + 2, _gh)):
 			var i := _ghead[y * _gw + x]
 			while i != -1:
 				var o := i
 				i = _gnext[i]
-				if o == id or _side[o] != side or _dead[o]:
+				if o == id or _side[o] != side or _dead[o] or (walled and _wall[o] != level):
 					continue
 				var d := pos - _pos[o]
 				var m := rad + _rad[o]
 				if d.length_squared() < m * m:
-					push += (
-						d.normalized()
+					push += (d.normalized()
 						if d != Vector2.ZERO
-						else Vector2.RIGHT.rotated(rng.randf() * TAU)
-					)
-	_push[u.id] = push
-	if nav != null:
-		var w := _way(u)
-		# A target no path leads to, or none at all for a charging melee attacker (only wall units left, which melee
-		# cannot reach): batter the gate instead (never a ranged unit: it shoots over the wall or waits)
-		if gate != null and not gate.dead and u.side != defender:
-			var t := u.target
-			if ((_cut_off and not u.ranged) or (t == null and u.mode == Mode.FREE and not u.ranged)):
-				u.target = gate
-				w = _way(u)
-		_via[u.id] = w
+						else Vector2.RIGHT.rotated(rng.randf() * TAU))
+	return push
 
 
 ## Where the unit steers instead of straight at its slot or target (as _update picks them) when blocked ground is in
@@ -1204,7 +1421,7 @@ func _way(u: SimUnit) -> Vector2:
 ## search's answer depends on that, so smaller cells or a quicker search change results; a rule change is the way down
 ## (far units re-think less often, or search at a fixed 2 m grid), not a faster copy of this one.
 func _nearest(u: SimUnit, from: Vector2, lim := INF) -> SimUnit:
-	var melee := _walled and not u.ranged
+	var melee := _walled and not u.ranged and not _top_only # a wall-top melee search needs everyone (layer 0)
 	_layer = _hl if melee else 0
 	_nlayer = _nl if melee else 0
 	# a unit is at most sqrt(_moved2) from the cell it was filed in, plus float rounding
@@ -1353,10 +1570,14 @@ func _ring(s: int, cx: int, cy: int, k: int) -> PackedInt32Array:
 
 ## Scans one target cell's list (of the current layer), starting at unit id `i`, into _best / _best_d.
 func _scan(cav: bool, from: Vector2, i: int) -> void:
+	var top := _top_only
 	while i != -1:
 		var o := i
 		i = _tnext[_nlayer + i]
-		if _dead[o] or (_shooter != null and not can_shoot(_shooter, units[o])):
+		if (
+			_dead[o] or (top and not _wall[o])
+			or (_shooter != null and not can_shoot(_shooter, units[o]))
+		):
 			continue
 		var d := from.distance_squared_to(_pos[o])
 		if cav and _is_rng[o]:

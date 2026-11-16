@@ -1,6 +1,6 @@
 extends RefCounted
-## Wall-tops and posts: the siege defender's ranged troops stand on the walls, never move, take no orders, and only
-## ranged attacks reach them. Needs the tree for the view check.
+## Wall-tops and posts: the siege defender's ranged troops (and infantry it posts there) stand on the walls, take no
+## orders, and only ranged attacks (and climbers, test_ladders.gd) reach them. Needs the tree for the view check.
 
 var tree: SceneTree
 
@@ -91,13 +91,15 @@ func test_overflow_goes_to_the_gate() -> void:
 	for u in s.units:
 		if u.side == 1 and not u.on_wall and not u.structure:
 			ground += 1
-			T.ok(not s.nav_for(u.side).is_blocked(u.pos), "ground archer in blocked ground: %s" % u.pos)
+			T.ok(not s.nav_for(u.side).is_blocked(u.pos), "ground archer in blocked ground: %s"
+				% u.pos)
 	T.eq(ground, 400 - s.wall_spots.size(), "the rest stand on the ground")
 	T.ok(s.anchor_of(1, "rng").distance_to(s.gate_inside(SideAI.GATE_INFANTRY)) < 0.5, "the rest hold at the gate post")
 
 
-func test_melee_never_on_the_wall() -> void:
-	var s := siege({ spearman = 10 }, { spearman = 20, archer = 5 })
+## Infantry may stand on the walls too (owner, 2026-11-16); cavalry never does.
+func test_infantry_takes_the_wall_cavalry_does_not() -> void:
+	var s := siege({ spearman = 10 }, { spearman = 20, archer = 5, rider = 4 })
 	var all: Array[int] = []
 	for u in s.units:
 		if u.side == 1 and u.cls in GameData.GROUPS:
@@ -106,9 +108,12 @@ func test_melee_never_on_the_wall() -> void:
 		s.deploy_line(1, all, s.wall_spots[0], s.wall_spots[10]),
 		"everybody on a line along a wall",
 	)
+	var inf := 0
 	for u in on_wall(s):
-		T.ok(u.cls != "inf", "infantry on the wall")
-	T.eq(on_wall(s).size(), 5, "the archers still go up")
+		T.ok(u.cls != "cav", "cavalry on the wall")
+		inf += 1 if u.cls == "inf" else 0
+	T.eq(inf, 20, "the infantry goes up")
+	T.eq(on_wall(s).size(), 25, "and the archers")
 
 
 func test_no_wall_no_wall_post() -> void:
