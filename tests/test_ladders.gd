@@ -108,8 +108,13 @@ func test_no_ladders_nobody_climbs() -> void:
 ## The wall-top fight: defenders' guards (GameData.LADDER_GUARDS) and climbers hit each other; nobody on the ground hits
 ## anyone on the wall-top in melee, and nobody on the wall-top hits the ground in melee except a climber on its ladder.
 func test_wall_top_melee() -> void:
-	var s := siege({ spearman = 40 }, { spearman = 30 }, 1, "ai")
+	var s := siege({ spearman = 40 }, { spearman = 30 }, 1)
 	s.gate.hp = 1.0e9
+	var ids: Array[int] = []
+	for u in s.units:
+		if u.side == 0 and ids.size() < 6:
+			ids.append(u.id)
+	s.order_units(0, ids, BattleSim.Order.HOLD, s.ladder_spots[0]) # the computer keeps off the ladders while the gate stands, so a person's order
 	var guards := 0
 	for u in s.units:
 		guards += 1 if u.side == 1 and u.on_wall and u.cls == "inf" else 0
@@ -139,19 +144,17 @@ func test_wall_top_melee() -> void:
 	T.eq(bad_down, 0, "wall-top melee hits on the ground")
 
 
-func test_computer_climbs_within_60_s() -> void:
-	var st := Presets.make("siege", 1)
-	for d in st.sides:
-		d.controller = "ai"
-	st.ladders = 4
-	var s := BattleSim.new(st)
-	var up := -1.0
-	while s.time < 60.0 and up < 0.0 and not s.over():
-		s.step()
-		for u in s.units:
-			if u.side != s.defender and u.on_wall and not u.dead:
-				up = s.time
-	T.ok(up >= 0.0, "an attacker on the wall-top by 60 s (at %.1f s)" % up)
+## The computer sends men up the ladders only once the gate is down: a ladder feeds two at a time into the wall-top's
+## fire, and the men lost there are missing from the gate (Phase B ladder fix).
+func test_computer_leaves_the_ladders_while_the_gate_stands() -> void:
+	var s := siege({ spearman = 20 }, { archer = 6 }, 4, "ai")
+	var u := first(s, 0, "spearman")
+	T.eq(s._ladder_for(u), -1, "gate standing: batter it")
+	s.gate.dead = true
+	T.ok(s._ladder_for(u) >= 0, "gate down: the nearest ladder")
+	var r := siege({ rider = 1 }, { recruit = 1 }, 4)
+	r.gate.dead = true
+	T.eq(r._ladder_for(first(r, 0, "rider")), -1, "a rider never")
 
 
 func test_ladders_drawn() -> void:
@@ -165,3 +168,39 @@ func test_ladders_drawn() -> void:
 	T.ok(v.ladders[0].position.x < s.ladder_spots[0].x, "the foot stands outside the wall")
 	T.ok(top.y > 0.0, "and leans up")
 	v.free()
+
+
+## A battle of computer sides in a town (gate 30000 like a level 1 wall), the attacker with `ladders`, to its end: the
+## attacker's share of troops lost and whether it won. Phase B ladder fix: men queueing at a ladder foot (it feeds two
+## at a time) were missing from the gate, so a 15:1 attacker with ladders lost to a garrison it beat without them.
+func fought(attackers: Dictionary, defenders: Dictionary, ladders: int, seed := 1) -> Dictionary:
+	var st := BattleSetup.new()
+	st.seed = seed
+	st.sides = [
+		{ faction = "dead", controller = "ai", hero = "", units = attackers.duplicate() },
+		{ faction = "humans", controller = "ai", hero = "", units = defenders.duplicate() },
+	]
+	st.arena = BattleSetup.arena_for(st.total_units(), false)
+	st.add_city(CityLayouts.TOWN, 1, 1, 30000.0, 2)
+	st.ladders = ladders
+	var s := BattleSim.new(st)
+	while not s.over() and s.time < 400.0:
+		s.step()
+	var r := s.result()
+	var lost := 0
+	for c: int in r.losses[0].values():
+		lost += c
+	return { won = r.winner == 0, lost = lost, time = s.time }
+
+
+func test_ladders_do_not_cost_the_attacker_the_siege() -> void:
+	var att := { swarm = 514, charger = 51, shooter = 34 } # 15:1 against a garrison of 41
+	var def := { spearman = 8, recruit = 11, archer = 8, hunter = 8, squire = 6 }
+	var plain := fought(att, def, 0)
+	var with := fought(att, def, 4)
+	T.ok(plain.won, "wins without ladders")
+	T.ok(with.won, "wins with four ladders too: lost %d, %.0f s" % [with.lost, with.time])
+	T.ok(
+		with.lost <= plain.lost * 1.15 + 5,
+		"loses no more men with ladders: %d against %d" % [with.lost, plain.lost],
+	)

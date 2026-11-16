@@ -952,15 +952,21 @@ func _top(k: int) -> Vector2:
 
 
 ## The ladder a stuck melee unit of a besieger (its target walled off, or none) goes to: -1 without ladders, for a
-## unit of no CLIMB_GROUPS class, and while the gate stands for all but GameData.LADDER_SHARE of them (by id), which
-## batter the gate instead (a ladder feeds only LADDER_CLIMBERS at a time: with most men on the ladders the gate
-## never fell and a 2.5:1 assault lost, Phase B Task 2).
+## unit of no CLIMB_GROUPS class and while the gate stands (then it batters the gate); else the nearest.
+## A ladder feeds two men at a time into the middle of the wall-top's archers, so climbing while the gate stood only
+## drained the men who batter it: a 15:1 assault lost to a garrison it beat without ladders, and 2.5:1 broke the gate
+## later with ladders (Phase B ladder fix; a share of 30 % queued at the feet, and any unit allowed to claim a
+## ladder did worse). Ladders are for getting at the wall-top once the way in is open.
 func _ladder_for(u: SimUnit) -> int:
 	if ladder_spots.is_empty() or not (u.cls in GameData.CLIMB_GROUPS):
 		return -1
-	if gate != null and not gate.dead and u.id % 10 >= roundi(GameData.LADDER_SHARE * 10.0):
+	if gate != null and not gate.dead:
 		return -1
-	return u.id % ladder_spots.size()
+	var best := 0
+	for k in ladder_spots.size():
+		if u.pos.distance_squared_to(_foot(k)) < u.pos.distance_squared_to(_foot(best)):
+			best = k
+	return best
 
 
 ## `u` steps onto ladder `k`: out of every band (orders and selections pass it by) until it is down in the town.

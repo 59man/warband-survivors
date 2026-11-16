@@ -236,3 +236,55 @@ Finding: in the fought battles ladders do not help the attacker (they hurt: 169 
 with four ladders, 33 % with none; 599 Dead against 41 Humans win 3 of 3 without ladders and lose 3 of 3 with four), hunger
 helps clearly. `LADDER_WALL_SHARE` therefore only has a small, flat-optimum value; ladder tuning in the sim (Task 2's
 `LADDER_SHARE`) is the owner's playtest call. The fit used all 80 setups (nothing held out).
+
+### Ladder fix (after Task 5)
+
+Bug: with ladders the computer's siege attacker did worse in fought battles (599 Dead against 41 Humans in a town: win 3/3
+with no ladders, loss 3/3 with four; 169 Humans against 599 Dead lost 68 % with four ladders, 33 % with none; the 2.5:1
+assault broke the gate at 28.5 s against 24.1 s).
+
+Root cause (traced per 8 s with unit counts by side, class and place): `_ladder_for` sent 30 % of the infantry (by id) to the
+ladders while the gate stood. A ladder takes two at a time, so about 90 of 514 men queued idle at the four feet, and the
+rest of the gate's battering was missing: gate hit points fell 600/s instead of 900/s and the gate was still at 8000 when
+the last infantryman died. The climbers themselves are no gain either: in a fought 169-against-599 siege with a queue-limited variant they took
+about 284 hits (guards 139, wall archers 145) for 58 hits dealt, and in the 599-against-41 case the 16 guards on the wall
+were never touched. So every man sent up before the gate is down is lost and is missing at the gate.
+Tried and rejected: a queue limit per ladder (claims, 2 + 2 men, even with 1 or 2 guards instead of 4: 169 Humans lost
+the siege, 79 infantry were enough to batter the gate but not to also feed the ladders), "climb only when within 10, 20 or
+32 m of a foot" (10 and 20 m: nobody within reach; 32 m: everyone, worse).
+
+Fix: `BattleSim._ladder_for` returns no ladder while the gate stands (the computer's infantry batters it), and the nearest
+ladder once it is down. `GameData.LADDER_SHARE` is gone (no new number). A person's units still climb whenever they
+stand at a foot (the auto-climb in `_think` is unchanged). `SideAI._attack` was tried with wall-top defenders counted as
+targets after the breach (so the infantry climbs at once): no better (169 Humans lost .40 -> .40, 599 Dead against 41
+Humans .63 -> .68), so it stays as it was.
+Tests (`tests/test_ladders.gd`): new `test_ladders_do_not_cost_the_attacker_the_siege` (514 swarm, 51 chargers, 34 shooters
+against 41 Humans, ladders 0 and 4, must win both and lose no more than 15 % + 5 men; failed before the fix, the attacker
+lost all 599 in both runs of the 4-ladder case), `test_computer_leaves_the_ladders_while_the_gate_stands`; `test_wall_top_melee`
+now orders six men to the ladder by hand (the computer no longer climbs with the gate standing); `test_computer_climbs_within_60_s`
+is replaced (it required the computer to climb while the gate stood).
+
+Numbers (fought, 3 seeds, `tests/auto_resolve_check.gd` matchups, attacker loss share / time):
+
+| matchup | before | after |
+|---|---|---|
+| 599 Dead against 41 Humans, no ladders (77) | win 3/3, 0.64, 67 s | same |
+| the same with four ladders (78) | loss 3/3, 103 s | win 3/3, 0.68, 66 s |
+| 169 Humans against 599 Dead, no ladders (65) | win 3/3, 0.33, 41 s | same |
+| the same with four ladders (66) | win 3/3, 0.68, 58 s | win 3/3, 0.40, 52 s |
+| the same, hungry (67) | 0.44 | 0.23 |
+| 599 Dead against 169 Humans, ladders 4, hungry (76) | loss 3/3, 107 s | win 3/3, 0.63, 64 s |
+| `siege_balance` assault 2.5:1, ladders 4: gate break, battle | 28.5 s, 49.5 s | 24.1 s, 45.1 s (= ladders 0) |
+| `siege_balance` walls_hold 1.5:1, ladders 4 | gate not broken, 89.5 s | 91.7 s, 93.2 s (= ladders 0) |
+| AUTO / AUTO_HOLDOUT / AUTO_SIEGE | 21/24 .118, 28/32 .132, 20/24 .152 | 21/24 .118, 28/32 .132, 20/24 .115 |
+
+`siege_balance` at ladders 0 is unchanged (walls_hold 5/5, gate 91.7 s, no_walls 0/5, assault 0/5 at 24.1 s). The auto-resolve
+weights were not re-fitted.
+
+Open: the AI's ladders are now idle while the gate stands, so with ladders the attacker is no stronger than without in these
+battles (a ladder only helps the campaign by allowing an assault, Task 3). The cost that remains (169 Humans .40 against .33) is
+the defender's guards: they are posted on the wall only when the attacker has ladders, melee on the ground cannot reach them, and
+the battle runs on until the shooters have killed them while the towers keep firing. Making ladders a real advantage needs a
+rule change that is the owner's call: climbers arrive two at a time into archers and guards; for example stronger climbing
+(more at once, a shield bonus while climbing), fewer guards, or letting a ladder's top only be taken in a group. The old
+`LADDER_GUARDS` number (4) was not changed.

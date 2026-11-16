@@ -260,14 +260,14 @@ const TOWER_SPOTS := 6 # places for WALL_GROUPS units on each tower's block (the
 ## way, wall-top melee near the top) and stands on the wall-top. There it fights wall-top enemies within WALL_FIGHT_R
 ## and, with none left, goes down into the town. A melee defender on the wall fights wall-top enemies and climbers
 ## within WALL_FIGHT_R of its post. LADDER_GUARDS: defender units posted on the wall next to each ladder at the start,
-## by class, on the wall places nearest the ladder's top.
+## by class, on the wall places nearest the ladder's top. The computer's infantry batters the gate and climbs only once it is
+## down (BattleSim._ladder_for); a person's units climb whenever they stand at a foot.
 const CLIMB_TIME := 4.0
 const CLIMB_EXPOSED := 1.0 # wall-top melee reaches a climber only in the last this many seconds of its climb
 const CLIMB_GROUPS := ["inf", "hero"]
 const LADDER_FOOT := 2.0
 const LADDER_R := 2.5
 const LADDER_CLIMBERS := 2
-const LADDER_SHARE := 0.3 # while the gate stands, this share of the climbers goes to the ladders, the rest to the gate
 const WALL_FIGHT_R := 10.0
 const LADDER_GUARDS := { inf = 4 }
 ## Deployment before the first step (BattleSim.deploy_zone): a field side's strip this deep (metres, east-west) round
