@@ -28,13 +28,49 @@ const AUTO_CLASS_DPS := { "inf": 1.0, "rng": 6.0, "cav": 0.5 } # a troop's damag
 const AUTO_FIELD_CLASS_DPS := { "inf": 1.0, "rng": 10.0, "cav": 0.5 } # a field battle's class weights
 const AUTO_FIELD_LOSS := 0.7 # a calculated field battle's winner loses the square law's share to this power (under 1: flatter, a close winner pays more)
 const BATTLE_TERRAIN := 12 # terrain features around a siege (a field battle takes its node's GROUND instead)
-# What a field battle's ground is made of (MAP.nodes[].ground): `cover` is the share of the arena the features cover, `weights`
-# how likely each GameData.TERRAIN kind is for the next feature. The terrain is drawn from these and the battle seed.
+# What a field battle's ground is made of (MAP.nodes[].ground), see BattleSetup.ground_terrain: a few large features and smaller
+# copses beside them, never on a deploy strip, at most GROUND_MAX_FEATURES in all. `cover` is the share of the arena the features
+# cover, `weights` how likely each GameData.TERRAIN kind is for a large feature (the first is always the heaviest kind),
+# `clumps` how many large features, `main_share` the share of the cover they take, `copses` how many small ones fill the rest
+# beside each, up to `copse_reach` metres off its edge. The terrain is drawn from these and the battle seed.
+const GROUND_MAX_FEATURES := 30
 const GROUND := {
-	"plain": { name = "Plain", cover = 0.08, weights = { hill = 2, forest = 2, marsh = 1 } },
-	"hills": { name = "Hills", cover = 0.20, weights = { hill = 6, forest = 2, marsh = 1 } },
-	"forest": { name = "Forest", cover = 0.25, weights = { hill = 2, forest = 6, marsh = 1 } },
-	"marsh": { name = "Marsh", cover = 0.20, weights = { hill = 1, forest = 2, marsh = 6 } },
+	"plain": {
+		name = "Plain",
+		cover = 0.08,
+		weights = { hill = 2, forest = 2, marsh = 1 },
+		clumps = 5,
+		main_share = 0.7,
+		copses = 1,
+		copse_reach = 6.0,
+	},
+	"hills": {
+		name = "Hills",
+		cover = 0.20,
+		weights = { hill = 6, forest = 2, marsh = 1 },
+		clumps = 4,
+		main_share = 0.7,
+		copses = 3,
+		copse_reach = 8.0,
+	},
+	"forest": {
+		name = "Forest",
+		cover = 0.25,
+		weights = { hill = 2, forest = 6, marsh = 1 },
+		clumps = 4,
+		main_share = 0.7,
+		copses = 3,
+		copse_reach = 8.0,
+	},
+	"marsh": {
+		name = "Marsh",
+		cover = 0.20,
+		weights = { hill = 1, forest = 2, marsh = 6 },
+		clumps = 4,
+		main_share = 0.7,
+		copses = 3,
+		copse_reach = 8.0,
+	},
 }
 const PROMOTE_BARRACKS := 2 # barracks level needed to promote troops
 const GATE_REPAIR := 5000.0 # gate hit points a city repairs each round, up to its wall level's maximum

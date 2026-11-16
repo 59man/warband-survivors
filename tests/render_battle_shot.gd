@@ -68,14 +68,7 @@ func _initialize() -> void:
 		var g: Dictionary = CampaignData.GROUND[ground]
 		var rng := RandomNumberGenerator.new()
 		rng.seed = seed_n
-		st.terrain = BattleSetup.random_terrain(
-			rng,
-			st.arena,
-			1 << 30,
-			st.sides[0].at,
-			g.weights,
-			g.cover,
-		)
+		st.terrain = BattleSetup.ground_terrain(rng, st.arena, g, st.start_zones())
 	if hill:
 		st.terrain = [{ kind = "hill", pos = Presets.HUMANS_AT, r = 14.0 }]
 	if sally:

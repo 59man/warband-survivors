@@ -193,14 +193,7 @@ static func setup(m: Dictionary, seed: int) -> BattleSetup:
 		var g: Dictionary = CampaignData.GROUND[
 			CampaignData.GROUND.keys()[seed % CampaignData.GROUND.size()]
 		]
-		st.terrain = BattleSetup.random_terrain(
-			rng,
-			st.arena,
-			1 << 30,
-			st.sides[1].at,
-			g.weights,
-			g.cover,
-		)
+		st.terrain = BattleSetup.ground_terrain(rng, st.arena, g, st.start_zones())
 	if m.kind == "siege":
 		st.drop_terrain_near_city()
 	return st

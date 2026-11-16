@@ -81,6 +81,21 @@ static func field_terrain_count(count: int) -> int:
 	return roundi(count * GameData.FIELD_ARENA_SCALE * GameData.FIELD_ARENA_SCALE)
 
 
+## Where a side standing at `at` may deploy in a field battle: the strip DEPLOY_DEPTH deep (east-west) across the whole
+## arena, centred on `at`, cut to the arena (BattleSim.deploy_zone).
+static func field_zone(arena: Rect2, at: Vector2) -> Rect2:
+	var d := GameData.DEPLOY_DEPTH
+	return Rect2(at.x - d / 2.0, arena.position.y, d, arena.size.y).intersection(arena)
+
+
+## Both sides' field deploy strips: the ground a field battle's terrain keeps clear of.
+func start_zones() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for d in sides:
+		out.append(field_zone(arena, d.at))
+	return out
+
+
 ## Turns this setup into a siege of the city `layout` (a CityLayouts entry) held by side `defender`: the arena grows to
 ## at least layout.min_arena; the wall runs north-south across the whole arena, its inner face layout.depth metres
 ## (rounded up to the nav grid, so the wall fills whole cells) in from the east edge, and everything east of it is
@@ -141,47 +156,106 @@ func _block(r: Rect2, offset: Vector2, piece: String) -> void:
 	blocks.append({ rect = Rect2(r.position + offset, r.size), piece = piece })
 
 
-## Round features that neither overlap each other nor cover `keep_clear`, until there are `count` of them or they cover `share`
-## of the arena. Without `weights` the kinds cycle through GameData.TERRAIN; with them ({kind: weight}) each feature's kind is
-## drawn by weight (a ground, see CampaignData.GROUND).
+## Round features that neither overlap each other nor cover `keep_clear` (or touch a rect of `clear`), until there are `count`
+## of them. The kinds cycle through GameData.TERRAIN. A field battle's ground uses `ground_terrain` instead.
 static func random_terrain(
 	rng: RandomNumberGenerator,
 	arena: Rect2,
 	count: int,
 	keep_clear: Vector2,
-	weights := { },
-	share := 1.0,
+	clear: Array[Rect2] = [],
 ) -> Array[Dictionary]:
 	var kinds: Array = GameData.TERRAIN.keys()
-	var total := 0.0
-	for w: float in weights.values():
-		total += w
-	var goal := share * arena.size.x * arena.size.y
-	var covered := 0.0
 	var out: Array[Dictionary] = []
 	var tries := 0
-	while out.size() < count and covered < goal and tries < 3000:
+	while out.size() < count and tries < 3000:
 		tries += 1
 		var r := rng.randf_range(TERRAIN_R_MIN, TERRAIN_R_MAX)
 		var p := Vector2(
 			rng.randf_range(arena.position.x + r, arena.end.x - r),
 			rng.randf_range(arena.position.y + r, arena.end.y - r),
 		)
-		if p.distance_to(keep_clear) < r + TERRAIN_CLEAR:
+		if p.distance_to(keep_clear) < r + TERRAIN_CLEAR or not _fits(p, r, out, clear):
 			continue
-		if out.any(
-			func(f: Dictionary) -> bool:
-				return f.pos.distance_to(p) < f.r + r + TERRAIN_GAP,
-		):
-			continue
-		var kind: String = kinds[out.size() % kinds.size()]
-		if total > 0.0:
+		out.append({ kind = kinds[out.size() % kinds.size()], pos = p, r = r })
+	return out
+
+
+## True when a feature of radius `r` at `p` overlaps none of `placed` (TERRAIN_GAP apart) and touches none of `clear`.
+static func _fits(p: Vector2, r: float, placed: Array[Dictionary], clear: Array[Rect2]) -> bool:
+	for z in clear:
+		if p.clamp(z.position, z.end).distance_to(p) < r + TERRAIN_GAP:
+			return false
+	for f in placed:
+		if f.pos.distance_to(p) < f.r + r + TERRAIN_GAP:
+			return false
+	return true
+
+
+## A field battle's ground (CampaignData.GROUND): `g.clumps` large features, the first of the ground's own kind (its
+## heaviest weight), the rest of a kind drawn by `g.weights`, which together cover about `g.main_share` of the
+## `g.cover` share of the arena; then smaller copses of the same kind beside them (up to `g.copses` each) fill the rest of the share, in all
+## at most CampaignData.GROUND_MAX_FEATURES. Nothing touches a rect of `clear` (the deploy strips), so both armies
+## start on open ground and the strips are lanes for the battle lines. Deterministic from `rng`.
+static func ground_terrain(
+	rng: RandomNumberGenerator,
+	arena: Rect2,
+	g: Dictionary,
+	clear: Array[Rect2] = [],
+) -> Array[Dictionary]:
+	var goal: float = g.cover * arena.size.x * arena.size.y
+	var total := 0.0
+	var own := ""
+	var top := 0.0
+	for k: String in g.weights:
+		total += g.weights[k]
+		if g.weights[k] > top:
+			top = g.weights[k]
+			own = k
+	var out: Array[Dictionary] = []
+	var mains: Array[Dictionary] = []
+	var mean_r := sqrt(goal * g.main_share / g.clumps / PI)
+	for i in g.clumps:
+		var kind := own
+		if i > 0:
 			var pick := rng.randf() * total
-			for k: String in weights:
+			for k: String in g.weights:
 				kind = k
-				pick -= weights[k]
+				pick -= g.weights[k]
 				if pick < 0.0:
 					break
-		out.append({ kind = kind, pos = p, r = r })
+		var r := mean_r * rng.randf_range(0.75, 1.25)
+		for attempt in 60: # a main that finds no room shrinks (a small arena, a narrow lane)
+			var p := Vector2(
+				rng.randf_range(arena.position.x + r, arena.end.x - r),
+				rng.randf_range(arena.position.y + r, arena.end.y - r),
+			)
+			if _fits(p, r, out, clear):
+				var f := { kind = kind, pos = p, r = r }
+				out.append(f)
+				mains.append(f)
+				break
+			if attempt % 10 == 9:
+				r *= 0.85
+	# copses beside the mains, radius from the area left over, until the share is reached or the cap
+	var covered := 0.0
+	for f in out:
+		covered += PI * f.r * f.r
+	var copse_r := sqrt(maxf(goal - covered, 0.0) / maxf(mains.size() * g.copses, 1.0) / PI)
+	var tries := 0
+	while (
+		covered < goal
+		and out.size() < CampaignData.GROUND_MAX_FEATURES
+		and not mains.is_empty()
+		and tries < 400
+	):
+		tries += 1
+		var m: Dictionary = mains[tries % mains.size()]
+		var r := copse_r * rng.randf_range(0.7, 1.3) * (0.6 if tries > 200 else 1.0)
+		var off: float = m.r + r + TERRAIN_GAP + rng.randf() * g.copse_reach
+		var p: Vector2 = m.pos + Vector2.from_angle(rng.randf() * TAU) * off
+		if not arena.grow(-r).has_point(p) or not _fits(p, r, out, clear):
+			continue
+		out.append({ kind = m.kind, pos = p, r = r })
 		covered += PI * r * r
 	return out

@@ -1044,10 +1044,7 @@ func deploy_zone(side: int) -> Rect2:
 				x = minf(x, b.rect.position.x)
 		var w := maxf(x - GameData.DEPLOY_WALL_GAP - arena.position.x, 0.0)
 		return Rect2(arena.position, Vector2(w, arena.size.y))
-	var d := GameData.DEPLOY_DEPTH
-	return Rect2(sides[side].start.x - d / 2.0, arena.position.y, d, arena.size.y).intersection(
-		arena
-	)
+	return BattleSetup.field_zone(arena, sides[side].start)
 
 
 ## Before the first step: `side`'s units `ids` (living, of a class group; units on a wall come down first) stand in
