@@ -182,3 +182,27 @@ That is the new pace of a siege, not a hang; the bot never reinforces. Balance i
   falling and is not put on the defender's side of an assault.
 - Deferred to Task 7 (the computer's siege play): a computer besieger assaults on the turn after it arrives, never on
   the arrival turn. Deferred to Task 4: gate repair still runs while the city is besieged.
+
+## Task 4: sally
+
+What changed against the plan:
+- `Campaign.can_sally(city)`: the city is besieged, `state.current` is its owner, no battle is pending, and there are men
+  inside (garrison or an army of the owner on the node). `Campaign.sally(city)` queues a pending battle
+  `{kind = "field", sally = true, city, node, attacker = -1, attacker_faction = owner, attacker_armies = owner's armies on
+  the node, defender_faction = besieger, defender_armies = the besiegers}` and, with no person in it, calculates it at
+  once. Side 0 = the owner's armies plus the garrison (last pool), side 1 = the besiegers; no walls, the doubled field
+  arena (`battle_setup` already did that for `kind == "field"`). Only the owner's armies go out (`_owner_armies`, now
+  shared with `assault`).
+- New pending-battle key `attacker_faction` (every battle gets it), because a sally can have no attacking army. Read through
+  `Campaign.attacker_faction()` (falls back to the army's faction for a hand-made pending battle); `odds()`,
+  `_battle_sides()` and `game/campaign_scene.gd::_battle_info` use it (the scene also counts the garrison for a sally; no
+  other UI change, that is Task 6). `_start_battle` got its tail split off as `_queue_battle(pb)`.
+- `apply_result` needed no change: `_battle_sides` adds the garrison as side 0's last pool for a sally, so losses map back
+  to the garrison and armies, fought or calculated. A won sally ends the siege only when the besiegers are all destroyed
+  (`_sync_sieges`, as in Review Focus 1); survivors from a time-out keep it. A lost sally keeps the siege and the losses; a
+  wiped-out inside leaves the city to fall at the next round. The sallying armies lose their moves like any attacker.
+- Gate repair (carried from Task 3): `_new_round` skips the repair for a city with a siege; it resumes when the siege ends.
+  `test_repair_per_round_and_stop_at_maximum` (test_city_damage) now lifts the siege first.
+- No limit on sallies per turn (a person could sally twice in one turn if the first leaves men inside); Task 7 decides when
+  the computer sallies.
+- Tests: 9 new in `tests/test_campaign_siege.gd` (written first; the file did not even parse without `can_sally`/`sally`).

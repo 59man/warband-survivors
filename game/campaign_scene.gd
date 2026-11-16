@@ -130,7 +130,7 @@ func _advance() -> void:
 func _battle_info() -> Dictionary:
 	var st := current.state
 	var pb := st.pending_battle
-	var att: Dictionary = st.armies[current.army_index(pb.attacker)]
+	var att := { faction = current.attacker_faction() }
 	var def: int = pb.defender_faction
 	var is_human := func(f: int) -> bool:
 		return st.factions[f].controller == "human"
@@ -142,6 +142,8 @@ func _battle_info() -> Dictionary:
 	var attackers := 0
 	for id: int in pb.get("attacker_armies", [pb.attacker]):
 		attackers += _count(st.armies[current.army_index(id)].units)
+	if pb.get("sally", false):
+		attackers += _count(st.cities[pb.city].garrison)
 	var defenders := 0
 	for id: int in pb.defender_armies:
 		defenders += _count(st.armies[current.army_index(id)].units)

@@ -117,6 +117,7 @@ func test_repair_per_round_and_stop_at_maximum() -> void:
 	var c := with_siege()
 	var st := c.battle_setup(1.0)
 	c.apply_result(st, result_for(st, 1, 1200.0))
+	c.state.cities[0].siege = { } # lifted: no repair while a siege lasts (test_campaign_siege)
 	one_round(c)
 	T.near(
 		c.state.cities[0].gate_hp,

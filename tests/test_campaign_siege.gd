@@ -374,3 +374,172 @@ func test_a_version_2_save_is_refused() -> void:
 func test_charger_breaks_walls_in_data() -> void:
 	T.ok(GameData.UNITS.charger.get("breaks_walls", false), "the Charger")
 	T.ok(not GameData.UNITS.swarm.get("breaks_walls", false), "not the swarm")
+
+# ---- sally ----
+
+
+## Humans besiege Duskhallow (the Dead's), the Dead have an army of 50 swarm inside, and it is the Dead's turn.
+func sallying() -> Campaign:
+	var c := besieging()
+	c.add_army(1, TOWN, { swarm = 50 })
+	c.state.current = 1
+	return c
+
+
+## A result in which side `winner` wins; `kept` is the share of each side's setup counts that survives.
+func sally_result(st: BattleSetup, winner: int, kept: Array[float]) -> BattleResult:
+	var r := BattleResult.new()
+	r.winner = winner
+	for i in 2:
+		var s := { }
+		for k: String in st.sides[i].units:
+			s[k] = floori(st.sides[i].units[k] * kept[i])
+		r.survivors.append(s)
+		r.losses.append(
+			{ st.sides[i].hero: true } if kept[i] == 0.0 and st.sides[i].hero != "" else { }
+		)
+	r.gate_hp = -1.0
+	return r
+
+
+func test_only_the_owner_on_its_turn_can_sally() -> void:
+	var c := sallying()
+	T.ok(c.can_sally(TOWN), "the Dead on their turn")
+	c.state.current = 0
+	T.ok(not c.can_sally(TOWN), "not the besieger's turn")
+	c.state.current = 1
+	T.ok(not c.can_sally(0), "a city that is not besieged")
+	c.state.cities[TOWN].garrison = { }
+	T.ok(c.can_sally(TOWN), "an army inside is enough")
+	c.state.armies.remove_at(c.army_index(1))
+	T.ok(not c.can_sally(TOWN), "no men inside")
+	T.eq(c.sally(TOWN), { }, "refused")
+	var d := sallying()
+	d.state.pending_battle = { kind = "field" }
+	T.ok(not d.can_sally(TOWN), "not with a battle pending")
+
+
+func test_sally_makes_a_field_battle_of_garrison_and_army_against_the_besiegers() -> void:
+	var c := sallying()
+	var garrison: Dictionary = c.state.cities[TOWN].garrison.duplicate()
+	var pb := c.sally(TOWN)
+	T.eq(pb.get("kind"), "field", "a field battle")
+	T.ok(pb.get("sally", false), "a sally")
+	T.eq(pb.get("city"), TOWN, "from the city")
+	T.eq(pb.get("attacker"), -1, "no attacking army")
+	T.eq(pb.get("attacker_armies"), [1], "the owner's army goes out")
+	T.eq(pb.get("defender_faction"), 0, "against the besieger")
+	T.eq(pb.get("defender_armies"), [0], "its army")
+	T.eq(c.state.pending_battle, pb, "pending")
+	var st := c.battle_setup(1.0)
+	T.eq(st.kind, "field", "no walls")
+	T.ok(st.gate.is_empty(), "no gate")
+	T.eq(st.sides[0].faction, "dead", "side 0 is the city's owner")
+	T.eq(st.sides[1].faction, "humans", "side 1 the besiegers")
+	var want := garrison.duplicate()
+	want.swarm = want.get("swarm", 0) + 50
+	T.eq(st.sides[0].units, want, "garrison plus the army inside")
+	T.eq(st.arena, BattleSetup.arena_for(st.total_units(), true), "the doubled field arena")
+	T.eq(c.sally(TOWN), { }, "no second battle while one is pending")
+
+
+func test_a_third_faction_army_does_not_sally() -> void:
+	var c := sallying()
+	c.state.factions.append({ key = "dead", controller = "ai", gold = 0, home = 2, alive = true })
+	var id := c.add_army(2, TOWN, { swarm = 30 })
+	T.ok(id not in c.sally(TOWN).get("attacker_armies", []), "not among the sallying armies")
+
+
+func test_a_won_sally_ends_the_siege() -> void:
+	var c := sallying()
+	c.sally(TOWN)
+	var st := c.battle_setup(1.0)
+	c.apply_result(st, sally_result(st, 0, [1.0, 0.0]))
+	T.eq(c.state.pending_battle, { }, "done")
+	T.eq(c.siege_of(TOWN), { }, "the besiegers are gone, so is the siege")
+	T.eq(c.state.armies.size(), 1, "only the Dead's army is left")
+	T.eq(c.state.cities[TOWN].owner, 1, "still the Dead's")
+	T.ok(not c.state.cities[TOWN].garrison.is_empty(), "garrison back")
+
+
+func test_a_lost_sally_keeps_the_siege_and_the_losses() -> void:
+	var c := sallying()
+	var before: int = c.state.cities[TOWN].garrison.get("swarm", 0)
+	c.sally(TOWN)
+	var st := c.battle_setup(1.0)
+	var res := c.apply_result(st, sally_result(st, 1, [0.5, 1.0]))
+	T.eq(res.winner_faction, 0, "the besiegers won")
+	T.ok(not c.siege_of(TOWN).is_empty(), "the siege goes on")
+	T.eq(c.state.cities[TOWN].owner, 1, "the city is not taken")
+	T.eq(c.state.cities[TOWN].garrison.get("swarm", 0), before / 2, "garrison lost half")
+	T.eq(c.state.armies[c.army_index(1)].units.swarm, 25, "the army lost half")
+	T.ok(res.lost[0].swarm > 0, "lost is reported for the sally side")
+
+
+func test_a_sally_that_wipes_out_the_inside_lets_the_city_fall() -> void:
+	var c := sallying()
+	c.sally(TOWN)
+	var st := c.battle_setup(1.0)
+	c.apply_result(st, sally_result(st, 1, [0.0, 1.0]))
+	T.eq(c.army_index(1), -1, "the army is gone")
+	T.ok(c.state.cities[TOWN].garrison.is_empty(), "the garrison is gone")
+	T.eq(c.state.cities[TOWN].owner, 1, "not taken at once")
+	T.ok(not c.siege_of(TOWN).is_empty(), "siege stands")
+	c._new_round()
+	T.eq(c.state.cities[TOWN].owner, 0, "falls at the next round")
+
+
+func test_a_calculated_sally_works() -> void:
+	var c := sallying()
+	c.state.factions[0].controller = "ai" # nobody is a person: calculated at once
+	c.state.cities[TOWN].garrison = { swarm = 600, shooter = 60, charger = 40 }
+	c.state.armies[0].units = { swarm = 10 }
+	c.sally(TOWN)
+	T.eq(c.state.pending_battle, { }, "nothing left pending")
+	T.eq(c.siege_of(TOWN), { }, "the besiegers were destroyed, the siege is over")
+	T.ok(c.state.cities[TOWN].garrison.swarm > 500, "most of the garrison is back")
+	var d := sallying()
+	d.state.factions[0].controller = "ai"
+	d.state.cities[TOWN].garrison = { swarm = 3 }
+	d.state.armies[d.army_index(1)].units = { swarm = 2 }
+	d.state.armies[0].units = { spearman = 300, archer = 100 }
+	d.sally(TOWN)
+	T.eq(d.state.pending_battle, { }, "a lost one resolves too")
+	T.ok(d.state.cities[TOWN].garrison.is_empty(), "the weak garrison is gone")
+
+
+func test_a_sally_round_trips_through_a_save() -> void:
+	var c := sallying()
+	c.sally(TOWN)
+	var st := c.battle_setup(1.0)
+	c.apply_result(st, sally_result(st, 1, [0.5, 1.0]))
+	c._new_round()
+	T.eq(SaveGame.save(c.state, "slot4", DIR), OK, "saved")
+	var got := SaveGame.load_slot("slot4", DIR)
+	T.eq(got.error, "", "loaded")
+	T.eq(got.state.to_dict(), c.state.to_dict(), "equal")
+	var back := Campaign.from_state(got.state)
+	T.eq(back.siege_of(TOWN).armies, [0], "siege")
+	T.eq(back.state.cities[TOWN].garrison, c.state.cities[TOWN].garrison, "garrison")
+	# and in the middle of a sally: the pending battle survives a save, side 0 is still the city's owner
+	var d := sallying()
+	d.sally(TOWN)
+	SaveGame.save(d.state, "slot5", DIR)
+	var e := Campaign.from_state(SaveGame.load_slot("slot5", DIR).state)
+	T.eq(e.battle_setup(1.0).sides[0].faction, "dead", "pending sally loads")
+
+
+func test_gate_repair_waits_for_the_end_of_the_siege() -> void:
+	var c := besieging()
+	c.state.cities[TOWN].gate_hp = 1200.0
+	c._new_round()
+	T.near(c.state.cities[TOWN].gate_hp, 1200.0, 0.001, "no repair while besieged")
+	c.state.armies[0].moves_left = 2
+	c.move_army(0, 9)
+	c._new_round()
+	T.near(
+		c.state.cities[TOWN].gate_hp,
+		1200.0 + CampaignData.GATE_REPAIR,
+		0.001,
+		"repair resumes when the siege is over",
+	)
