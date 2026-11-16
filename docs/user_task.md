@@ -42,3 +42,19 @@ battles, and say under **Your comments:** how each of these feels:
 (Your first notes of 2026-11-16 are answered in `docs/user_task_finished.md` task 17a. Add the rest here when you
 play after Phase B.)
 
+### 18. Ladders: how should they help the attacker? (question, answer any time)
+
+Phase B gives the besieger ladders (built over turns on the map). Measured in fought battles: men climbing two at a
+time onto a wall-top held by defenders die on the way up, so ladders used while the gate stands made the attack
+weaker. Today's rule: the computer's infantry batters the gate while it stands and uses the ladders only after it
+falls; your own troops climb whenever you send them to a ladder. So ladders open the assault on the map, but in the
+battle they barely matter yet. Which change do you want (or your own idea)?
+
+1. Climbers who get over the wall and down into the town open the gate from inside (Total War style).
+2. More men at once per ladder and shields while climbing, so a ladder can take a stretch of wall.
+3. Fewer defenders posted at each ladder (today 4 infantry).
+4. Leave it: ladders are mainly what lets you assault at all.
+
+**Your comments:**
+
+
