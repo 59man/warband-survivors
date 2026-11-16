@@ -201,6 +201,8 @@ Mouse/keyboard-only controls added since:
 - Right-drag lines (2026-11-16): a right drag from a to b holds the selection along the line in battle and places it
   there in deployment. Right-click placement in deployment, selecting and the Start button are mouse-only too (a pad
   path needs a crosshair line: two points).
+- Town screen (2026-11-16): clicking a building row puts the cursor on its place, and the Build button under the list
+  builds the focused building; both mouse-only (the pad's A on a place already builds, so nothing is lost).
 
 ## Gameplay phases A and B (2026-11-16)
 

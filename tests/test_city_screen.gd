@@ -97,6 +97,91 @@ func test_a_row_and_a_place_per_building() -> void:
 	T.eq(vp.gui_get_focus_owner(), s.build_button("keep"), "focus starts on the keep")
 
 
+func _row(s: CityScreen, key: String, part: String) -> Control:
+	return s._rows[key].find_child(part, true, false)
+
+
+func test_every_building_level_has_a_picture_and_an_effect() -> void:
+	for key: String in CampaignData.BUILDINGS:
+		var info: Dictionary = CampaignData.BUILDINGS[key]
+		for level in info.levels.size() + 1:
+			T.ok(ResourceLoader.exists(CityScreen.PICTURES % [key, level]), "picture %s level %d" % [key, level])
+		for level in range(1, info.levels.size() + 1):
+			var text := CampaignData.effect_text(key, level)
+			T.ok(text != "" and not text.contains("{"), "effect %s level %d: %s" % [key, level, text])
+	T.eq(CampaignData.effect_text("market", 2), "+%d gold a turn" % CampaignData.BUILDINGS.market.income[2], "market income from the data")
+	T.eq(CampaignData.effect_text("wall", 1), "Gate with %d hp" % CampaignData.BUILDINGS.wall.gate_hp[1], "gate hp from the data")
+	T.eq(CampaignData.effect_text("towers", 2), "%d towers shoot attackers" % CampaignData.BUILDINGS.towers.count[2], "tower count from the data")
+
+
+func test_rows_have_picture_pips_cost_and_turns() -> void:
+	var c := Campaign.create(1)
+	c.state.cities[0].buildings.keep = 2
+	var s := _screen(c)
+	for key: String in CampaignData.BUILDINGS:
+		var level: int = c.state.cities[0].buildings.get(key, 0)
+		var pic := _row(s, key, "Picture") as TextureRect
+		T.eq((pic.texture as AtlasTexture).atlas.resource_path, CityScreen.PICTURES % [key, level], "%s row picture of level %d" % [key, level])
+		T.eq(pic.custom_minimum_size, Vector2(64, 64), key + " picture is 64 px")
+		var pips := _row(s, key, "Pips") as Ink.Pips
+		T.eq(pips.total, CampaignData.BUILDINGS[key].levels.size(), key + " pips: one per level")
+		T.eq(pips.built, level, key + " pips: filled = built")
+	T.eq((_row(s, "market", "Cost") as Label).text, "250", "market: next level costs 250")
+	T.eq((_row(s, "market", "Turns") as Label).text, "3 turns", "and takes 3 turns")
+	T.ok(_row(s, "market", "Coin").visible and _row(s, "market", "Glass").visible, "with the coin and the hourglass")
+	T.ok(not _row(s, "market", "Lock").visible, "nothing blocks it")
+	T.eq((_row(s, "keep", "Cost") as Label).text, "600", "keep: 600 for level 3")
+
+
+func test_blocked_unaffordable_and_complete_rows() -> void:
+	var c := Campaign.create(1)
+	var s := _screen(c)
+	T.ok(_row(s, "barracks", "Lock").visible, "barracks: the lock")
+	T.eq((_row(s, "barracks", "Note") as Label).text, "Needs keep 2", "says what it needs")
+	T.ok(not _row(s, "barracks", "Cost").visible, "no cost for a blocked building")
+	T.ok(_row(s, "keep", "Cost").get_theme_color("font_color") != CityScreen.RED, "400 g pays the keep's 300")
+	c.state.factions[0].gold = 100
+	s.refresh()
+	T.eq(_row(s, "keep", "Cost").get_theme_color("font_color"), CityScreen.RED, "a cost the faction cannot pay is red")
+	for key: String in CampaignData.BUILDINGS:
+		c.state.cities[0].buildings[key] = CampaignData.BUILDINGS[key].levels.size()
+	s.refresh()
+	for key: String in CampaignData.BUILDINGS:
+		T.eq((_row(s, key, "Note") as Label).text, "Complete", key + " complete")
+		T.ok(not _row(s, key, "Cost").visible and not _row(s, key, "Coin").visible, key + ": no cost when complete")
+		T.ok(not _row(s, key, "Lock").visible, key + ": no lock")
+
+
+func test_detail_follows_the_focus_and_builds() -> void:
+	var c := Campaign.create(1)
+	c.state.cities[0].buildings.keep = 2
+	var s := _screen(c)
+	var size_before := s._side.size
+	s.build_button("market").grab_focus()
+	T.eq(s._d_name.text, "Market", "the detail names the focused building")
+	T.ok(s._d_effect.text.contains("+80 gold a turn"), "and what level 2 gives: " + s._d_effect.text)
+	T.eq((s._big.texture as AtlasTexture).atlas.resource_path, CityScreen.PICTURES % ["market", 2], "next level's picture")
+	T.eq(s._d_build.text, "Build level 2", "Build button")
+	s._d_build.pressed.emit()
+	T.eq(c.state.factions[0].gold, 150, "the Build button builds: 400 - 250")
+	T.eq(s._d_build.text, "Building...", "and shows it")
+	s.build_button("barracks").grab_focus()
+	T.eq(s._msg.text, "Already building", "a blocked building says why under its effect")
+	for key: String in CampaignData.BUILDINGS:
+		s.build_button(key).grab_focus()
+		T.eq(s._side.size, size_before, "the side panel keeps its size on " + key)
+		T.eq(s._side.size, CityScreen.SIDE_RECT.size, "and is as big as SIDE_RECT on " + key)
+
+
+func test_clicking_a_row_puts_the_cursor_on_its_place() -> void:
+	var s := _screen(Campaign.create(1))
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = true
+	s._rows.market.gui_input.emit(e)
+	T.eq(s.focused_key(), "market", "the row's place has the cursor")
+
+
 func test_dpad_moves_between_places() -> void:
 	var s := _screen(Campaign.create(1))
 	_action(&"ui_left")

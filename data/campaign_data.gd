@@ -18,36 +18,71 @@ const BATTLE_TERRAIN := 12 # terrain features on a campaign battle's field
 const PROMOTE_BARRACKS := 2 # barracks level needed to promote troops
 const GATE_REPAIR := 5000.0 # gate hit points a city repairs each round, up to its wall level's maximum
 
-## levels[n - 1] is the price of reaching level n, so levels.size() is the highest level.
-## No building other than the keep may stand above the keep's level.
+## levels[n - 1] is the price of reaching level n, so levels.size() is the highest level; its `effect` is what level n
+## gives, as shown in the town list (see effect_text). No building other than the keep may stand above the keep's level.
 ## income[n]: market gold per turn at level n. gate_hp[n]: gate hit points at wall level n (0 = no wall).
 ## count[n]: towers standing at level n. requires: building key to the level it needs first.
 const BUILDINGS := {
 	"keep": {
 		name = "Keep",
-		levels = [{ cost = 0, turns = 0 }, { cost = 300, turns = 3 }, { cost = 600, turns = 4 }],
+		levels = [
+			{ cost = 0, turns = 0, effect = "Other buildings up to level {level}" },
+			{ cost = 300, turns = 3, effect = "Other buildings up to level {level}" },
+			{ cost = 600, turns = 4, effect = "Other buildings up to level {level}" },
+		],
 	},
 	"barracks": {
 		name = "Barracks",
-		levels = [{ cost = 150, turns = 2 }, { cost = 300, turns = 3 }],
+		levels = [
+			{ cost = 150, turns = 2, effect = "Hire basic troops" },
+			{ cost = 300, turns = 3, effect = "Better troops, promotion" },
+		],
 	},
 	"market": {
 		name = "Market",
 		income = [0, 40, 80],
-		levels = [{ cost = 100, turns = 2 }, { cost = 250, turns = 3 }],
+		levels = [
+			{ cost = 100, turns = 2, effect = "+{income} gold a turn" },
+			{ cost = 250, turns = 3, effect = "+{income} gold a turn" },
+		],
 	},
 	"wall": {
 		name = "Wall and gate",
 		gate_hp = [0.0, 30000.0, 60000.0],
-		levels = [{ cost = 200, turns = 3 }, { cost = 400, turns = 4 }],
+		levels = [
+			{ cost = 200, turns = 3, effect = "Gate with {gate_hp} hp" },
+			{ cost = 400, turns = 4, effect = "Gate with {gate_hp} hp" },
+		],
 	},
 	"towers": {
 		name = "Towers",
 		count = [0, 2, 4],
 		requires = { wall = 1 },
-		levels = [{ cost = 250, turns = 3 }, { cost = 400, turns = 3 }],
+		levels = [
+			{ cost = 250, turns = 3, effect = "{count} towers shoot attackers" },
+			{ cost = 400, turns = 3, effect = "{count} towers shoot attackers" },
+		],
 	},
 }
+
+
+## What `key` gives at `level` (1 to its highest) in one short line: the effect template with the numbers of that level
+## from the building's own arrays, so the text cannot drift from the rules.
+static func effect_text(key: String, level: int) -> String:
+	var b: Dictionary = BUILDINGS[key]
+	return String(b.levels[level - 1].effect).format(
+		{
+			level = level,
+			income = _at(b.get("income", []), level),
+			gate_hp = _at(b.get("gate_hp", []), level),
+			count = _at(b.get("count", []), level),
+		}
+	)
+
+
+static func _at(values: Array, level: int) -> int:
+	return int(values[level]) if level < values.size() else 0
+
 
 ## The fixed map, 1000 x 600 map units. A node with a city name is a city, "" is a road stop. `seed` places the
 ## map's drawn mountains and forests and its parchment stains (ui/map_screen.gd); a generated map brings its own.

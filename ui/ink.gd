@@ -540,3 +540,77 @@ static func building(
 			ci.draw_rect(w, colour.darkened(0.1))
 			_merlons(ci, w, colour.darkened(0.1), seed + 7)
 			ci.draw_rect(w, INK, false, 2.0)
+
+
+## A small ink symbol inside `rect` (a square a little over 20 px reads well): "coin", "hourglass" or "lock". `colour` is
+## the lock's body and the coin's rim; the others ignore it.
+static func symbol(ci: CanvasItem, rect: Rect2, kind: String, colour := INK, seed := 3) -> void:
+	var m := rect.get_center()
+	var r := minf(rect.size.x, rect.size.y) * 0.5 - 1.5
+	match kind:
+		"coin":
+			ci.draw_circle(m, r, Color("#c79b3b"))
+			ring(ci, m, r, INK, 2.0, seed)
+			ring(ci, m, r * 0.6, FADED, 1.2, seed + 1)
+		"hourglass":
+			var top := m.y - r
+			var bot := m.y + r
+			var w := r * 0.8
+			var pts := PackedVector2Array(
+				[Vector2(m.x - w, top), Vector2(m.x + w, top), m, Vector2(m.x + w, bot), Vector2(m.x - w, bot), m]
+			)
+			ci.draw_colored_polygon(pts.slice(0, 3), Color(PAPER, 0.5))
+			ci.draw_colored_polygon(PackedVector2Array([m, Vector2(m.x + w, bot), Vector2(m.x - w, bot)]), Color("#c79b3b"))
+			line(ci, pts.slice(0, 5), 2.0, INK, seed)
+			line(ci, PackedVector2Array([Vector2(m.x - w, bot), m, Vector2(m.x - w, top)]), 2.0, INK, seed + 1)
+			line(ci, PackedVector2Array([Vector2(m.x - w - 2.0, top), Vector2(m.x + w + 2.0, top)]), 2.5, INK, seed + 2)
+			line(ci, PackedVector2Array([Vector2(m.x - w - 2.0, bot), Vector2(m.x + w + 2.0, bot)]), 2.5, INK, seed + 3)
+		"lock":
+			var body := Rect2(m.x - r * 0.75, m.y - r * 0.1, r * 1.5, r * 1.1)
+			ci.draw_arc(Vector2(m.x, body.position.y), r * 0.5, PI, TAU, 12, INK, 2.5, true)
+			ci.draw_rect(body, colour)
+			ci.draw_rect(body, INK, false, 2.0)
+			ci.draw_rect(Rect2(m.x - 1.5, body.position.y + r * 0.35, 3.0, r * 0.4), INK)
+
+
+## A symbol as a Control, for rows of icons and text.
+class Symbol:
+	extends Control
+	var kind := ""
+	var colour := Ink.INK
+
+
+	func _init(k := "", col := Ink.INK, side := 24.0) -> void:
+		kind = k
+		colour = col
+		custom_minimum_size = Vector2.ONE * side
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+	func _draw() -> void:
+		Ink.symbol(self, Rect2(Vector2.ZERO, size), kind, colour)
+
+
+## Level pips: `total` ink circles, the first `built` filled, the rest outlined.
+class Pips:
+	extends Control
+	var total := 0
+	var built := 0:
+		set(v):
+			built = v
+			queue_redraw()
+	const STEP := 20.0
+
+
+	func _init(n := 0) -> void:
+		total = n
+		custom_minimum_size = Vector2(STEP * n, 24.0)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+	func _draw() -> void:
+		for i in total:
+			var c := Vector2(STEP * (i + 0.5), size.y * 0.5)
+			if i < built:
+				draw_circle(c, 7.0, Ink.BLOOD)
+			Ink.ring(self, c, 7.0, Ink.INK, 1.8, 11 + i)

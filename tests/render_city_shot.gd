@@ -1,7 +1,7 @@
 extends SceneTree
 ## Dev picture of the city screen, not a test: any layout size, optionally fully built. Run on a virtual display:
 ## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_city_shot.gd -- --out=build/shots/t4/town.png
-##   [--size=village|town|city] [--built] [--focus=<building key>] [--city=<index>]
+##   [--size=village|town|city] [--built] [--focus=<building key>] [--city=<index>] [--gold=N]
 ## --built gives every building its highest level (and the faction's gold), --focus puts the cursor on that place.
 
 
@@ -12,6 +12,7 @@ func _initialize() -> void:
 	var focus := "keep"
 	var built := false
 	var idx := 0
+	var gold := -1
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.get_slice("=", 1)
@@ -21,6 +22,8 @@ func _initialize() -> void:
 			focus = a.get_slice("=", 1)
 		elif a.begins_with("--city="):
 			idx = int(a.get_slice("=", 1))
+		elif a.begins_with("--gold="):
+			gold = int(a.get_slice("=", 1))
 		elif a == "--built":
 			built = true
 	var camp := Campaign.create(1)
@@ -30,6 +33,8 @@ func _initialize() -> void:
 	if built:
 		for key: String in CampaignData.BUILDINGS:
 			ct.buildings[key] = CampaignData.BUILDINGS[key].levels.size()
+	if gold >= 0:
+		camp.state.factions[ct.owner].gold = gold
 	var screen := CityScreen.new()
 	root.add_child(screen)
 	await process_frame # focus needs the screen in the tree

@@ -167,3 +167,19 @@ Building pictures: `tools/blender/buildings.py` (Workbench + Freestyle, 8 s for 
 (3 each) = 16, so 16 are made. `city.py` now calls `main()` only under `__main__` so `buildings.py` can import its pieces.
 Flat lighting, not Workbench studio lighting: studio made the wash an olive grey that did not sit on parchment.
 Contact sheet: `cd assets/ui/buildings && montage -label '%t' -background '#cdb98a' -geometry 384x384+4+4 -tile 4x4 <16 files> build/shots/buildings_sheet.png`.
+
+## Task 10
+Town building list: each row is picture (64 px, `assets/ui/buildings/<key>_<level>.png`, cropped to `PICTURE_CROP`, the border
+all sixteen share), name, level pips, then coin + cost and hourglass + turns of the next level; a blocked building shows a lock
+and "Needs keep 2" in red instead of the cost; a complete one shows "Complete"; a cost the faction cannot pay is red. Second
+line: pips and the next level's effect (`CampaignData.effect_text`, templates in `BUILDINGS[..].levels[..].effect` with the
+numbers from `income` / `gate_hp` / `count`). Under the list: the focused building's next-level picture (128 px), what it
+gives, the reason it cannot be built, a Build button. `row_text` stays as the row's tooltip (and for the tests). Symbols
+(coin, hourglass, lock) and pips are `Ink.symbol` / `Ink.Symbol` / `Ink.Pips`, drawn in ink, no new textures.
+Against the brief: the "Buildings" heading and the Garrison/Army line left the side panel (the line moved to the top bar),
+the two buttons share a row; with 5 rows + a 128 px picture nothing else fitted in 640 px. The detail area has a fixed height
+so the panel never changes size with the focus (test). Plan: places draw the picture of their level (wall and towers are
+still drawn as walls and tower blocks); the plan's wash is `PLAN_WASH` (darker than the rows' `PICTURE_WASH`) so the light
+pictures hold on the stained parchment; the picture reaches up over the ground above its place (`_picture_px`) and the red
+outline encloses it. The keep carries a pennant in the faction colour (its old colour mark). Mipmaps switched on in the
+16 `.png.import` (the 512 px pictures are drawn at 64 to 132 px).
