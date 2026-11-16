@@ -64,6 +64,8 @@ grey-rectangle town plan, plain battle ground).
   `docs/plans/phase-a-notes.md`, branch `phase-a`, worktree `.claude/worktrees/phase-a`. Phase B (siege rework) is
   designed (`docs/superpowers/specs/2026-11-16-gameplay-phases-design.md`), its plan comes after Phase A.
   Gamepad for new features deferred to phase 11 (owner 2026-11-16).
+  Progress: ledger `.claude/worktrees/phase-a/.superpowers/sdd/phase-a-fixes/progress.md` (gitignored). Task 1 done
+  (42d751c on `phase-a`); Task 2 running.
   gameplay phase: the fixes and siege rework below (plan it first, owner approves). Unit models are still built
   from simple shapes; "really realistic" (sculpted / AI-generated meshes) is his call after the look test.
 - [x] Menus: key / pad button beside each action; campaign map and town reworked (look pass, 2026-11-15).
