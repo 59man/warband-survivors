@@ -194,3 +194,11 @@ Note 1 (battlefield twice as big) is Phase A Task 15, note 6 (the Ghoul's rusty 
 Phase A Task 16 (`docs/plans/phase-a-fixes.md`). Note 2 (computer tactics) is in `docs/plan.md` phase 3 "Battle
 depth". Note 4 is in the Phase B design (`docs/superpowers/specs/2026-11-16-gameplay-phases-design.md`, Phase B item 11)
 with a question to you in `docs/user_task.md` task 15.
+
+## 16. Your note 4 (keep / tower units) — done 2026-11-16
+
+**Your comments:**
+I meant that the units cannot be insisde towers but they are not actuaclly there so ignoore this
+
+**Where it went:** dropped; Phase B item 11 removed from `docs/superpowers/specs/2026-11-16-gameplay-phases-design.md`.
+No answer on moving computer tactics sooner, so it stays in phase 3 "Battle depth" (after Phase B).
