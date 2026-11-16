@@ -4,7 +4,7 @@ extends CanvasLayer
 ## given; it never touches the sim. The always-on parts (status text, order menu) are light text on dark and have no
 ## focus and no mouse, so clicks reach the battlefield. The panels (pause, result, garrison) are UiTheme parchment in
 ## iron and take the focus while shown, so the D-pad, A and the mouse work: the pause panel has Continue and Leave
-## buttons, the result panel a Back button, the garrison panel (show_deploy, right of the screen) its Start button.
+## buttons, the result panel a Back button, the deployment panel (show_deploy, bottom centre) its Start button.
 ## Also draws the selection box.
 
 signal deploy_done
@@ -164,19 +164,20 @@ func box_visible() -> bool:
 	return _box.visible
 
 
-## The garrison panel of a siege's defender: a title and a Start button (it emits deploy_done), which takes the focus.
+## The deployment panel of a person's army: a title and a Start button (it emits deploy_done), which takes the focus.
 func show_deploy() -> void:
 	hide_deploy()
 	var p := PanelContainer.new()
 	p.theme = _theme
 	var v := VBoxContainer.new()
 	p.add_child(v)
-	UiTheme.heading(v, "Place your garrison")
-	_deploy_start = UiTheme.button(v, "Start the battle")
+	UiTheme.heading(v, "Deploy your army")
+	_deploy_start = UiTheme.button(v, "Start the battle") # not "Start": that is the pad button's name
 	_deploy_start.pressed.connect(deploy_done.emit)
 	add_child(p)
-	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
-	p.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 12)
+	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	p.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_deploy = p
 	_deploy_start.grab_focus()
 
@@ -384,6 +385,7 @@ static func help_pages() -> Array[String]:
 	c += "Help pages, while paused: Tab / RB next page, Shift + Tab / LB previous page."
 	var o := "ORDERS to the selection (also listed bottom left):\n"
 	o += "   F1 or right click: Hold position at the mouse pointer  /  R1: hold at the crosshair in the screen centre\n"
+	o += "   Right drag: Hold along the dragged line, as wide as the line, facing away from it towards the foe\n"
 	o += "   F2 Follow me  /  L1        F3 Charge  /  R2        F4 Halt where they stand  /  L2\n"
 	o += "Hold = the line stays put, facing the nearest foe. Follow = keep formation around the Captain (no Captain: stand still).\n"
 	o += "Charge = attack freely.\n"
@@ -407,8 +409,9 @@ static func help_pages() -> Array[String]:
 		best_cav_charge,
 	]
 	o += "No bonus against infantry that stands still (braced), and none in forest or marsh. Pull back and charge again.\n"
-	o += "DEFENDING A TOWN: the garrison starts with ranged troops on the walls, infantry at the gate and cavalry at\n"
-	o += "the keep; Start the battle when ready. Troops on the walls or towers take no orders."
+	o += "BEFORE THE BATTLE: it starts paused, the zone where you may stand is outlined. Select troops, then right click to place\n"
+	o += "them at the point or right drag a line to place them along it; Start begins the battle. Defending a town: a line\n"
+	o += "that starts on a wall or tower puts ranged troops on it, the rest stand inside behind it. Troops on walls take no orders."
 	var t := "TERRAIN   works the same for every side\n"
 	for k: String in GameData.TERRAIN:
 		t += "%s: %s\n" % [GameData.TERRAIN[k].name, GameData.TERRAIN[k].desc]

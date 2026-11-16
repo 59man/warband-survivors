@@ -133,3 +133,27 @@ about 5 % of the change is machine noise. Winners unchanged.
   `UiTheme.hint`. A Help button (bottom left) and key H (`campaign_help`, mouse/keyboard only, noted in decisions.md) open it.
 - Status line uses `GameData.FACTIONS[key].name` (`_side_name` removed, `_faction_name` used).
 - Tests: `tests/test_no_key_hints.gd`; old tests that asserted hints (order menu keys, Esc on Back) were changed.
+
+## Task 6
+
+- Every battle with a person-controlled side starts with `Battle.deploying` (was: only a person's siege defence): the
+  sim waits, the view draws `deploy_zone(human)` (ink-red outline, light wash, `BattleView.show_deploy_zone`), the
+  HUD shows "Deploy your army" and a "Start the battle" button bottom centre. The button is not called "Start":
+  `tests/test_no_key_hints.gd` treats a button that is only a key name as a key hint, and "Start" is the pad's name.
+- Right click = `deploy_line(side, sel, p, p)`, right drag = `deploy_line(side, sel, a, b)`; in battle a right drag is
+  `order_units(HOLD, mid, facing, width)` with `BattleSim.line_facing` (extracted from `_deploy_ground`). A drag
+  under 6 px, or a line under one SPACING, is a plain click. A ghost line (`show_drag_line`) follows the drag.
+- Deployment selection includes units on walls (`group_ids(side, group, with_wall)`; a wall unit is picked alone), because
+  the garrison starts on the walls and `deploy_line` takes them down. F1-F4, halt, war cry do nothing while deploying.
+- Bug found by looking at the screenshot: `UnitRenderer` only takes new positions on a new sim step, so units placed
+  at time 0 were not drawn where they stood until the first step (then they slid). `UnitRenderer.snap` after each
+  placement; test `test_placed_units_are_drawn_at_once`.
+- Leftovers of Task 5: (a) units on towers stand at `GameData.TOWER_HEIGHT` 9.4 m (the kit's tower deck), not
+  `WALL_HEIGHT` (the first guess, tower blocks into `_walls`, would have hidden them inside the 10 m tower);
+  (b) `_deploy_ground` widens the band until ceil(n / width) ranks of `FORMATION_ROW` fit behind the line inside the zone
+  (ponytail: one block's depth; an army layout's class offsets are not counted); (c) mixed-class field and
+  siege-attacker `deploy_line` tests; (d) the `--shot` "change_scene_to_file on null" was `MainMenu._ready` scheduling
+  the scene change once per dev argument (`--preset=` and `--shot=` both), the second finding the menu already freed;
+  present before Task 5 too (same loop at 3f6ec8a). Fixed with a `break`.
+- Dev aid: `--shot` of a deploying battle also writes `_deploy_drag(.png, _placed.png)` and, for a siege defender,
+  `_deploy_wall(_ghost).png`; every battle with a person also writes `_rdrag.png` (a right drag in battle).

@@ -198,6 +198,9 @@ working. Phase 11 adds a pad path for every control listed here.
 Mouse/keyboard-only controls added since:
 
 - `campaign_help` (H, or the Help button): the campaign help page on the map and town screens (2026-11-16).
+- Right-drag lines (2026-11-16): a right drag from a to b holds the selection along the line in battle and places it
+  there in deployment. Right-click placement in deployment, selecting and the Start button are mouse-only too (a pad
+  path needs a crosshair line: two points).
 
 ## Gameplay phases A and B (2026-11-16)
 

@@ -326,12 +326,12 @@ func give_order(side: int, group: String, order: int, point := Vector2.ZERO) -> 
 
 
 ## Living units of class `group` (every class of GameData.GROUPS for "all"), in id order. Never the hero, never a unit
-## on a wall (they take no orders).
-func group_ids(side: int, group: String) -> Array[int]:
+## on a wall (they take no orders) unless `with_wall` (the deployment selection moves them down).
+func group_ids(side: int, group: String, with_wall := false) -> Array[int]:
 	var gs := _groups(group)
 	var out: Array[int] = []
 	for u in units:
-		if u.side == side and not u.dead and not u.on_wall and u.cls in gs:
+		if u.side == side and not u.dead and (with_wall or not u.on_wall) and u.cls in gs:
 			out.append(u.id)
 	return out
 
@@ -952,14 +952,14 @@ func _deploy_ground(side: int, ids: Array[int], a: Vector2, b: Vector2) -> void:
 	b = _deploy_point(b, zone)
 	var mid := (a + b) / 2.0
 	var width := floori(a.distance_to(b) / SPACING) # 0 for a point: rank_width
-	var t := nearest_enemy(side, mid)
-	var f := sides[side].facing
-	if width > 0:
-		f = (b - a).orthogonal().normalized()
-		if t != null and f.dot(t.pos - mid) < 0.0:
-			f = -f
-	elif t != null and t.pos != mid:
-		f = mid.direction_to(t.pos)
+	var f := line_facing(side, a, b)
+	# The ranks stand FORMATION_ROW apart behind the line: widen it until ceil(n / width) ranks fit the zone.
+	# ponytail: ceiling = one block's depth; an army layout's class offsets and a zone narrower than the widened
+	# line are not counted (the clamp below then stacks the overflow at the edge). Upgrade: free-cell fill.
+	var ranks := maxi(floori(_depth_behind(mid, f, zone) / GameData.FORMATION_ROW) + 1, 1)
+	var need := ceili(ids.size() / float(ranks))
+	if need > (width if width > 0 else Formations.rank_width(ids.size())):
+		width = need
 	_new_band(side, ids, Order.HOLD, mid, f, width)
 	var list := []
 	for id in ids:
@@ -969,6 +969,35 @@ func _deploy_ground(side: int, ids: Array[int], a: Vector2, b: Vector2) -> void:
 	for u: SimUnit in list:
 		_teleport(u, _deploy_point(u.slot, zone))
 		u.facing = f
+
+
+## The way a line from `a` to `b` of `side` faces: away from the line, towards the nearest enemy; a point faces the
+## nearest enemy, else the side's facing. Used by deploy_line and the right-drag line order.
+func line_facing(side: int, a: Vector2, b: Vector2) -> Vector2:
+	var mid := (a + b) / 2.0
+	var t := nearest_enemy(side, mid)
+	var f: Vector2 = sides[side].facing
+	if floori(a.distance_to(b) / SPACING) > 0:
+		f = (b - a).orthogonal().normalized()
+		if t != null and f.dot(t.pos - mid) < 0.0:
+			f = -f
+	elif t != null and t.pos != mid:
+		f = mid.direction_to(t.pos)
+	return f
+
+
+## Metres from `p` back (against `f`) to the edge of `zone`.
+func _depth_behind(p: Vector2, f: Vector2, zone: Rect2) -> float:
+	var d := INF
+	if f.x > 0.001:
+		d = minf(d, (p.x - zone.position.x) / f.x)
+	elif f.x < -0.001:
+		d = minf(d, (zone.end.x - p.x) / -f.x)
+	if f.y > 0.001:
+		d = minf(d, (p.y - zone.position.y) / f.y)
+	elif f.y < -0.001:
+		d = minf(d, (zone.end.y - p.y) / -f.y)
+	return maxf(d, 0.0)
 
 
 ## `p` inside `zone` and on free ground (`nav`, not nav_for: nobody starts in the gateway).

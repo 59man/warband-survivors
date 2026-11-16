@@ -20,7 +20,9 @@ func teardown() -> void:
 	vp.free()
 
 
-func start(preset: String, all_ai := false) -> Battle:
+## `deploy`: leave the battle in its deployment (a person's side); otherwise it is started at once, as the older tests
+## expect.
+func start(preset: String, all_ai := false, deploy := false) -> Battle:
 	var setup := Presets.make(preset, 1)
 	if all_ai:
 		for d in setup.sides:
@@ -28,6 +30,8 @@ func start(preset: String, all_ai := false) -> Battle:
 	var b: Battle = load("res://game/battle.tscn").instantiate()
 	vp.add_child(b)
 	b.start(setup)
+	if not deploy:
+		b._deploy_done()
 	return b
 
 
@@ -129,7 +133,26 @@ func start_field(size: float) -> Battle:
 	var b: Battle = load("res://game/battle.tscn").instantiate()
 	vp.add_child(b)
 	b.start(Presets.make("field", 1, size))
+	b._deploy_done()
 	return b
+
+
+## Right button down at a, motion to `to`, up at `to` (the move left to do between the motion and the release).
+func right_drag(a: Vector2, to: Vector2, between := Callable()) -> void:
+	mouse(MOUSE_BUTTON_RIGHT, a, true)
+	var m := InputEventMouseMotion.new()
+	m.position = to
+	m.relative = to - a
+	m.button_mask = MOUSE_BUTTON_MASK_RIGHT
+	send(m)
+	if between.is_valid():
+		between.call()
+	mouse(MOUSE_BUTTON_RIGHT, to, false)
+
+
+## The screen point of the ground at sim point `p`.
+func screen_at(b: Battle, p: Vector2) -> Vector2:
+	return b.camera.camera.unproject_position(Vector3(p.x, 0.0, p.y))
 
 # ---------- brief tests ----------
 
@@ -605,3 +628,120 @@ func test_help_text_has_the_selection_controls():
 	var h: String = BattleHud.help_text()
 	T.ok(h.contains("right click") and not h.contains("F1 or left click"), "right click holds")
 	T.ok(h.contains("drag") and h.contains("Shift") and h.contains("hold X"), "selection controls")
+
+
+# ---------- deployment and right-drag lines ----------
+
+
+func test_a_person_s_battle_starts_in_deployment():
+	var b := start("field", false, true)
+	T.ok(b.deploying, "field with a person: deploying")
+	T.ok(b.view.deploy_zone_visible(), "the zone is drawn")
+	T.ok(b.hud.deploy_visible(), "the Start button is shown")
+	for i in 60:
+		b._process(BattleSim.STEP)
+	T.eq(b.sim.time, 0.0, "the sim waits")
+	var w := start("skirmish", false, true)
+	T.ok(w.deploying, "every battle with a person deploys")
+
+
+func test_a_battle_without_a_person_never_deploys():
+	var b := start("field", true, true)
+	T.ok(not b.deploying and not b.view.deploy_zone_visible() and not b.hud.deploy_visible(), "no deployment")
+	b._process(BattleSim.STEP)
+	T.ok(b.sim.time > 0.0, "it steps at once")
+
+
+func test_start_ends_deployment_and_the_sim_steps():
+	var b := start("field", false, true)
+	b.hud.deploy_start_button().pressed.emit()
+	T.ok(not b.deploying, "not deploying")
+	T.ok(not b.view.deploy_zone_visible() and not b.hud.deploy_visible(), "zone and panel gone")
+	for i in 10:
+		b._process(BattleSim.STEP)
+	T.ok(b.sim.time > 0.0, "the sim steps")
+
+
+func test_right_drag_in_deployment_places_the_selection_along_the_line():
+	var b := start("field", false, true)
+	var at: Vector2 = b.sim.sides[0].start
+	var pa := screen_at(b, at + Vector2(0, -20))
+	var pb := screen_at(b, at + Vector2(0, 20))
+	var ga: Vector2 = b.camera.ground_point(pa)
+	var gb: Vector2 = b.camera.ground_point(pb)
+	var seen := [false]
+	right_drag(pa, pb, func(): seen[0] = b.view.drag_line_visible())
+	T.ok(seen[0], "a ghost line while dragging")
+	T.ok(not b.view.drag_line_visible(), "gone after the release")
+	T.eq(b.sim.time, 0.0, "still before the first step")
+	var u: SimUnit = first_of(b, "inf")
+	var band: Dictionary = b.sim.sides[0].bands[u.band]
+	T.eq(band.width, floori(ga.distance_to(gb) / BattleSim.SPACING), "as wide as the line")
+	T.ok(band.anchor.distance_to((ga + gb) / 2.0) < 0.01, "centred on the line")
+	T.ok(absf(band.facing.x) > 0.9, "facing across the line, east or west")
+	var near := 0
+	var inf := b.sim.group_ids(0, "inf") # the cavalry stands beside the ranks, outside the span
+	for id in inf:
+		if absf(b.sim.units[id].pos.y - (ga.y + gb.y) / 2.0) <= ga.distance_to(gb) / 2.0 + 1.0:
+			near += 1
+	T.eq(near, inf.size(), "every infantryman stands inside the line's span")
+
+
+func test_right_click_in_deployment_places_a_block():
+	var b := start("field", false, true)
+	press(KEY_1)
+	var p := screen_at(b, b.sim.sides[0].start + Vector2(0, 10))
+	right_click(p)
+	var u: SimUnit = first_of(b, "inf")
+	var band: Dictionary = b.sim.sides[0].bands[u.band]
+	T.eq(band.width, 0, "a point: rank width")
+	T.ok(band.anchor.distance_to(b.camera.ground_point(p)) < 0.01, "at the click")
+
+
+func test_no_orders_while_deploying():
+	var b := start("field", false, true)
+	var before := b.sim.order_of(0, "inf")
+	press(KEY_3)
+	press(KEY_F3)
+	T.eq(b.sim.order_of(0, "cav"), before, "F3 does nothing in deployment")
+	T.ok(b.deploying, "still deploying")
+
+
+func test_right_drag_in_battle_holds_along_the_line():
+	var b := start("field")
+	press(KEY_1)
+	var at: Vector2 = b.camera.focus
+	var pa := screen_at(b, at + Vector2(-15, 0))
+	var pb := screen_at(b, at + Vector2(15, 0))
+	var ga: Vector2 = b.camera.ground_point(pa)
+	var gb: Vector2 = b.camera.ground_point(pb)
+	right_drag(pa, pb)
+	var u: SimUnit = first_of(b, "inf")
+	var band: Dictionary = b.sim.sides[0].bands[u.band]
+	T.eq(b.sim.order_of(0, "inf"), BattleSim.Order.HOLD, "holds")
+	T.eq(band.width, floori(ga.distance_to(gb) / BattleSim.SPACING), "the band has the dragged width")
+	T.ok(band.anchor.distance_to((ga + gb) / 2.0) < 0.01, "centred on the line")
+	T.ok(absf(band.facing.y) > 0.9, "facing across a line along x")
+
+
+func test_a_tiny_right_drag_is_a_click_in_battle():
+	var b := start("skirmish")
+	press(KEY_1)
+	var p := Vector2(900, 250)
+	right_drag(p, p + Vector2(3, 0))
+	var band: Dictionary = b.sim.sides[0].bands[first_of(b, "inf").band]
+	T.eq(band.width, 0, "a plain hold at the point")
+	T.ok(band.anchor.distance_to(b.camera.ground_point(p)) < 0.5, "at the press")
+
+
+func test_placed_units_are_drawn_at_once():
+	var b := start("field", false, true)
+	b._process(BattleSim.STEP) # the renderer makes its nodes
+	var u: SimUnit = first_of(b, "inf")
+	var p := screen_at(b, b.sim.sides[0].start + Vector2(0, 30))
+	right_click(p) # nothing selected yet: the default selection is all
+	b._process(BattleSim.STEP)
+	T.eq(b.sim.time, 0.0, "no step yet")
+	var n: Node3D = b.view.renderer.node_of(u.id)
+	T.ok(n != null, "drawn")
+	T.ok(Vector2(n.position.x, n.position.z).distance_to(u.pos) < 0.05, "at its placed spot, not where it started")

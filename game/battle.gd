@@ -4,14 +4,15 @@ extends Node
 ## accumulated frame time, turns input into orders for the human side (the first side whose controller is "human";
 ## with none the battle is only watched) and reports the end with `finished`.
 ## Troop selection (Total War style): left click a band, shift adds, left drag a box (a drag under DRAG_PX is a click),
-## click on empty ground clears; right click or F1 holds the selection at the point. Gamepad: X taps a band or, held
+## click on empty ground clears; right click or F1 holds the selection at the point, a right drag from a to b holds it
+## as a line along a-b (as wide as the line, facing away from it). Gamepad: X taps a band or, held
 ## PAD_BOX_HOLD seconds while the camera moves, draws a box from the crosshair's first ground point; Y adds; B clears.
-## A siege whose defender is a human side starts with `deploying`: the sim waits until the HUD's garrison panel starts
-## the battle (the garrison stands at its default posts; placing it with sim.deploy_line comes with the mouse wiring);
-## camera and pause still work, orders do not.
+## A battle with a human side starts with `deploying`: the sim waits until the HUD's Start button (deploy_start) begins
+## the battle; the selection is placed with a right click (a point) or a right drag (a line) through sim.deploy_line,
+## the side's deploy_zone is drawn on the ground. Camera, selection and pause work, orders do not.
 ## Going back: Esc (the pause panel continues, the result panel leaves) and pad B (leaves from both), plus the panels'
 ## Leave / Back buttons that Enter or A press when focused. Enter itself never leaves.
-## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), <prefix>_1s.png, _15s.png, _drag.png (mid-drag) and _help.png, _help2.png, _help3.png (the help pages), then quits.
+## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), _deploy_drag.png (a right drag in deployment), <prefix>_1s.png, _15s.png, _drag.png (mid-drag) and _help.png, _help2.png, _help3.png (the help pages), then quits.
 ## Dev aid: `-- --vsync=off` removes the frame cap; `-- --measure=<s>` is the frame-rate test: command mode, camera at the
 ## highest point over the middle of the field, 3 s of warm-up, then `s` seconds (or to the battle's end) of frame
 ## times, one PERF line printed and appended to build/perf/game.txt, then quit.
@@ -51,7 +52,7 @@ var audio: BattleAudio
 var mode := "command" # "command" or "captain"
 var paused := false
 var over := false
-var deploying := false # a human defender is still placing the garrison: the sim does not step
+var deploying := false # a person is still placing the army: the sim does not step
 var left := false # leave() was called
 var human := -1 # side index of the person playing, -1 = watching
 var selection: Array[int] = [] # the units orders go to (own, living, never the hero)
@@ -73,6 +74,9 @@ var _leave_ok_at := 0 # Time.get_ticks_msec() from which leave is accepted
 var _mouse_down := false # left button down, from _drag_from
 var _drag_from := Vector2.ZERO
 var _drag_add := false # shift was down at the press
+var _right_down := false # right button down, from _right_from (a ground point) / _right_px (the pixel)
+var _right_from := Vector2.ZERO
+var _right_px := Vector2.ZERO
 var _box := Rect2() # the box being drawn, viewport pixels
 var _boxing := false
 var _pad_x := -1.0 # seconds the pad's X has been held; -1 = up
@@ -136,8 +140,9 @@ func start(setup: BattleSetup) -> void:
 	add_child(hud)
 	hud.setup(self)
 	select_group("all")
-	if sim.kind == "siege" and sim.defender >= 0 and sim.sides[sim.defender].controller == "human":
+	if human >= 0:
 		deploying = true
+		view.show_deploy_zone(sim.deploy_zone(human))
 		hud.deploy_done.connect(_deploy_done)
 		hud.show_deploy()
 
@@ -234,7 +239,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if _pressed(e, &"leave"): # pad B closes the pause panel like Esc; only the Leave button leaves (no leave by accident)
 			set_paused(false)
 		return
-	if human < 0 or deploying:
+	if human < 0:
 		return
 	var names: Array = GameData.GROUPS + ["all"]
 	for i in mini(names.size(), Controls.SELECT.size()):
@@ -245,8 +250,11 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseMotion and _mouse_down:
 		if _boxing or e.position.distance_to(_drag_from) >= DRAG_PX:
 			_set_box(_drag_from, e.position)
-	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
-		order(BattleSim.Order.HOLD, camera.ground_point(e.position)) # the click's own viewport position
+	elif e is InputEventMouseMotion and _right_down:
+		if e.position.distance_to(_right_px) >= DRAG_PX:
+			view.show_drag_line(_right_from, camera.ground_point(e.position))
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT:
+		_right_button(e)
 	elif _pressed(e, &"hold"):
 		# F1 holds at the pointer, the pad's R1 at the crosshair in the screen centre
 		order(
@@ -261,11 +269,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		order(BattleSim.Order.FOLLOW)
 	if _pressed(e, &"charge"):
 		order(BattleSim.Order.CHARGE)
-	if _pressed(e, &"halt"):
+	if _pressed(e, &"halt") and not deploying:
 		sim.halt_units(human, selection)
 		_slow_tick()
 	_pad_selection(e)
-	if _pressed(e, &"ability"):
+	if _pressed(e, &"ability") and not deploying:
 		sim.use_ability(human)
 	if _pressed(e, &"mode"):
 		mode = "captain" if mode == "command" and _hero() != null else "command"
@@ -273,13 +281,57 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _deploy_done() -> void:
 	deploying = false
+	_end_right()
+	view.hide_deploy_zone()
 	hud.hide_deploy()
 
 
-## Gives the selection an order and updates the markers at once. HOLD always needs its point.
-func order(kind: int, point := Vector2.ZERO) -> void:
-	if human >= 0:
-		sim.order_units(human, selection, kind, point)
+## Right button: a click puts the selection at the point (HOLD there, or in deployment one rank-width block); a drag
+## from a to b puts it along the line a-b. The points are the ground under the press and under the release (their own
+## viewport positions).
+func _right_button(e: InputEventMouseButton) -> void:
+	if e.pressed:
+		_right_down = true
+		_right_px = e.position
+		_right_from = camera.ground_point(e.position)
+	elif _right_down:
+		var a := _right_from
+		var b := camera.ground_point(e.position)
+		var dragged := e.position.distance_to(_right_px) >= DRAG_PX
+		_end_right()
+		if dragged:
+			line_order(a, b)
+		else:
+			line_order(a, a)
+
+
+## The selection stands along a-b: a point (a == b) is one block at it. In deployment the units are placed at once;
+## in battle they get a HOLD order with the line's facing and width (a line shorter than one SPACING is a point).
+func line_order(a: Vector2, b: Vector2) -> void:
+	if human < 0:
+		return
+	var width := floori(a.distance_to(b) / BattleSim.SPACING)
+	if deploying:
+		if sim.deploy_line(human, selection, a, b):
+			view.snap_units()
+			audio.order_given()
+			_slow_tick()
+	elif width <= 0:
+		order(BattleSim.Order.HOLD, a)
+	else:
+		order(BattleSim.Order.HOLD, (a + b) / 2.0, sim.line_facing(human, a, b), width)
+
+
+func _end_right() -> void:
+	_right_down = false
+	view.hide_drag_line()
+
+
+## Gives the selection an order and updates the markers at once. HOLD always needs its point; not in deployment
+## (units are placed there, see line_order). `facing` and `width` as in BattleSim.order_units.
+func order(kind: int, point := Vector2.ZERO, facing := Vector2.ZERO, width := 0) -> void:
+	if human >= 0 and not deploying:
+		sim.order_units(human, selection, kind, point, facing, width)
 		audio.order_given()
 		_slow_tick()
 
@@ -287,7 +339,7 @@ func order(kind: int, point := Vector2.ZERO) -> void:
 ## Selects a whole group of GameData.GROUPS, or "all". It follows the group (units that join later too).
 func select_group(group: String) -> void:
 	selected_group = group
-	selection.assign(sim.group_ids(human, group) if human >= 0 else [])
+	selection.assign(sim.group_ids(human, group, deploying) if human >= 0 else [])
 	_slow_tick()
 
 
@@ -315,6 +367,8 @@ func pick_band(screen_pos: Vector2, radius_px: float) -> Array[int]:
 		if d <= best_d:
 			best = u.id
 			best_d = d
+	if best >= 0 and deploying and sim.units[best].on_wall:
+		return [best] # a wall unit is in no band; in deployment it can be picked alone
 	return sim.band_ids(human, best) if best >= 0 else ([] as Array[int])
 
 
@@ -409,6 +463,7 @@ func set_paused(on: bool) -> void:
 	paused = on
 	if on:
 		_end_box()
+		_end_right()
 		_leave_ok_at = Time.get_ticks_msec() + LEAVE_LOCK_MS
 	hud.show_help(on)
 
@@ -519,7 +574,7 @@ func _slow_tick() -> void:
 	if human < 0:
 		return
 	if selected_group != "":
-		selection = sim.group_ids(human, selected_group)
+		selection = sim.group_ids(human, selected_group, deploying)
 	else:
 		var live: Array[int] = []
 		for id in selection:
@@ -596,7 +651,13 @@ func _measure_frame(delta: float) -> void:
 func _shots(prefix: String) -> void:
 	DirAccess.make_dir_recursive_absolute(prefix.get_base_dir())
 	if deploying:
+		var near := camera.distance
+		camera.distance = 90.0 # the whole zone and the army in it
 		await _shot_at(0.0, prefix + "_deploy.png")
+		await _shot_deploy_drag(prefix + "_deploy_drag.png")
+		if sim.kind == "siege" and human == sim.defender and not sim.towers.is_empty():
+			await _shot_deploy_wall(prefix + "_deploy_wall.png")
+		camera.distance = near
 		_deploy_done()
 	await _shot_at(1.0, prefix + "_1s.png")
 	select_group("rng")
@@ -608,6 +669,7 @@ func _shots(prefix: String) -> void:
 	await _shot_at(15.0, prefix + "_15s.png")
 	if human >= 0:
 		await _shot_drag(prefix + "_drag.png")
+		await _shot_right_drag(prefix + "_rdrag.png")
 	set_paused(true)
 	await _shot_at(15.0, prefix + "_help.png")
 	for i in range(1, BattleHud.help_pages().size()):
@@ -648,6 +710,65 @@ func _shot_drag(path: String) -> void:
 	up.button_index = MOUSE_BUTTON_LEFT
 	up.position = to
 	vp.push_input(up, true)
+
+
+## A right drag through the real input path, photographed while the button is still down (the ghost line), then
+## released: in deployment the selection (the whole army) stands along the line, in battle it holds there. The line
+## is horizontal on the screen, across the middle of the own army unless `from` and `to` (screen pixels) are given.
+func _shot_right_drag(path: String, from := Vector2.INF, to := Vector2.INF) -> void:
+	var own := _own_units()
+	if own.is_empty():
+		return
+	var mid := Vector2.ZERO
+	for u in own:
+		mid += _screen_of(u) / own.size()
+	var vp := get_viewport()
+	if from == Vector2.INF:
+		from = mid + Vector2(-220, 60)
+		to = mid + Vector2(220, 60)
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_RIGHT
+	down.position = from
+	down.pressed = true
+	vp.push_input(down, true)
+	var m := InputEventMouseMotion.new()
+	m.position = to
+	m.button_mask = MOUSE_BUTTON_MASK_RIGHT
+	vp.push_input(m, true)
+	await get_tree().create_timer(TICK * 2.0).timeout
+	await _shot_at(sim.time, path)
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_RIGHT
+	up.position = to
+	vp.push_input(up, true)
+
+
+## In deployment: select everything and right drag a line across the middle of the screen, photographed after the
+## release so the placed army shows.
+func _shot_deploy_drag(path: String) -> void:
+	select_group("all")
+	var size := get_viewport().get_visible_rect().size
+	await _shot_right_drag(path, size * Vector2(0.15, 0.3), size * Vector2(0.85, 0.3))
+	await get_tree().create_timer(TICK * 2.0).timeout
+	await _shot_at(sim.time, path.replace(".png", "_placed.png"))
+
+
+## A siege defender's right drag along the wall through the first tower, close up: the ranged troops stand on the
+## wall and the tower.
+func _shot_deploy_wall(path: String) -> void:
+	var t := sim.towers[0].pos
+	camera.focus = t
+	camera.distance = 45.0
+	select_group("rng")
+	var a := _screen_at(t - Vector2(0, 12))
+	var b := _screen_at(t + Vector2(0, 12))
+	await _shot_right_drag(path.replace(".png", "_ghost.png"), a, b)
+	await get_tree().create_timer(TICK * 2.0).timeout
+	await _shot_at(sim.time, path)
+
+
+func _screen_at(p: Vector2) -> Vector2:
+	return camera.camera.unproject_position(Vector3(p.x, view.ground_height_at(p), p.y))
 
 
 func _shot_at(t: float, path: String) -> void:

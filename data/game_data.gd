@@ -238,6 +238,8 @@ const WALL_TOP := {
 	desc = "ranged +30 % range, half damage from arrows; nobody can climb up (ladders come later), troops posted here stay on the wall",
 }
 const WALL_HEIGHT := 5.3
+## The deck of the kit's tower (tools/blender/city.py: the crown starts at 9.4 m), where the view stands troops on a tower.
+const TOWER_HEIGHT := 9.4
 const WALL_SPACING := 1.2
 ## Where a siege defender's groups start (BattleSim._take_posts) and where the computer defender keeps them: "walls"
 ## (only WALL_GROUPS; the rest, or with no walls, take "gate"), "gate" (hold just inside the gate) or "keep" (hold the

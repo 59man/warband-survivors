@@ -75,6 +75,7 @@ func _ready() -> void:
 			_new_campaign.call_deferred()
 		elif (a.begins_with("--preset=") or a.begins_with("--shot=")) and not campaign_shot:
 			change_scene.call_deferred(QUICK_SCENE) # the quick battle reads the dev arguments itself
+			break # once: a second deferred change finds this menu already out of the tree
 
 
 func button(key: String) -> Button:

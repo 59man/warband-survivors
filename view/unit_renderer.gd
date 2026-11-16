@@ -213,6 +213,18 @@ func _pose(s: Slot, id: int, blend: float, dt: float) -> bool:
 	return true
 
 
+## Shows every drawn unit at its sim position at once, without the slide from the previous step: for units the sim
+## moved between steps (deployment places them before the first step).
+func snap(units: Array[SimUnit]) -> void:
+	for u in units:
+		var s: Slot = _slots.get(u.id)
+		if s != null and not u.dead:
+			s.cur_pos = u.pos
+			s.prev_pos = u.pos
+			s.cur_yaw = atan2(u.facing.x, u.facing.y)
+			s.prev_yaw = s.cur_yaw
+
+
 ## Null when the unit's model is missing (reported once, the unit is not drawn).
 func _new_slot(u: SimUnit) -> Slot:
 	var mesh := _mesh_of(u.key)

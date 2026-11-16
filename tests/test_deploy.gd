@@ -244,6 +244,72 @@ func test_huge_garrison_deploys_inside() -> void:
 	T.eq(on_wall, s.wall_spots.size() + s.tower_spots.size(), "every wall and tower place taken")
 
 
+func test_mixed_classes_on_a_field_line() -> void:
+	var s := _field({ spearman = 20, archer = 10, rider = 6 })
+	var ids := _all(s, 0)
+	var a := Vector2(55, 35)
+	var b := Vector2(55, 65)
+	T.ok(s.deploy_line(0, ids, a, b), "accepted")
+	var zone := s.deploy_zone(0)
+	var seen := { }
+	for id in ids:
+		var u := s.units[id]
+		T.ok(zone.has_point(u.pos), "unit %d inside the zone: %s" % [id, u.pos])
+		T.ok(rad_to_deg(absf(u.facing.angle_to(Vector2.RIGHT))) < 5.0, "unit %d faces east" % id)
+		seen[u.pos.snapped(Vector2(0.05, 0.05))] = true
+	T.eq(seen.size(), ids.size(), "nobody shares a spot")
+	var band := _band(s, 0, ids[0])
+	T.eq(band.layout, "army", "three classes: an army layout")
+	T.eq(band.width, 20, "the dragged width")
+	for cls in ["inf", "rng", "cav"]:
+		T.eq(s.order_of(0, cls), BattleSim.Order.HOLD, "%s holds" % cls)
+	var inf_x := 0.0
+	var rng_x := 0.0
+	for id in _of(s, ids, "inf"):
+		inf_x += s.units[id].pos.x / 20.0
+	for id in _of(s, ids, "rng"):
+		rng_x += s.units[id].pos.x / 10.0
+	T.ok(inf_x > rng_x, "the archers stand behind the infantry (west of it, the foe is east)")
+
+
+func test_attacker_line_stays_west_of_the_wall() -> void:
+	var s := _siege({ spearman = 5 })
+	var ids := _all(s, 0)
+	var zone := s.deploy_zone(0)
+	T.ok(zone.end.x < s.inner.position.x, "the attackers' zone is west of the town")
+	var room := zone.grow(0.001) # has_point leaves the far edge out
+	var a := Vector2(zone.end.x - 10.0, 30)
+	var b := Vector2(zone.end.x - 10.0, 60)
+	T.ok(s.deploy_line(0, ids, a, b), "accepted")
+	var on_line := 0
+	for id in ids:
+		var u := s.units[id]
+		T.ok(room.has_point(u.pos) and not s.nav.is_blocked(u.pos), "unit %d in the zone on free ground" % id)
+		T.ok(not u.on_wall, "an attacker never stands on a wall")
+		on_line += 1 if Geometry2D.get_closest_point_to_segment(u.pos, a, b).distance_to(u.pos) < 0.5 else 0
+		T.ok(u.facing.x > 0.9, "unit %d faces the town (east)" % id)
+	T.eq(on_line, mini(ids.size(), 20), "the first rank stands on the line")
+	var far := s.inner.get_center()
+	T.ok(s.deploy_line(0, ids, far, far), "a point inside the town is accepted")
+	for id in ids:
+		T.ok(room.has_point(s.units[id].pos), "unit %d pulled back into the zone" % id)
+
+
+func test_a_deep_block_fits_the_zone() -> void:
+	var s := _field({ spearman = 400 })
+	var ids := _all(s, 0)
+	var a := Vector2(40, 50)
+	var b := Vector2(40, 56) # 4 wide: 100 ranks of 1.4 m would be 140 m deep, the zone is 60 m
+	T.ok(s.deploy_line(0, ids, a, b), "accepted")
+	var zone := s.deploy_zone(0)
+	var seen := { }
+	for id in ids:
+		T.ok(zone.has_point(s.units[id].pos), "unit %d inside the zone: %s" % [id, s.units[id].pos])
+		seen[s.units[id].pos.snapped(Vector2(0.05, 0.05))] = true
+	T.eq(seen.size(), ids.size(), "nobody piles up at the zone edge")
+	T.ok(_band(s, 0, ids[0]).width > 4, "the ranks were widened")
+
+
 func test_no_deploy_after_start() -> void:
 	var s := _field()
 	var ids := s.group_ids(0, "inf")
@@ -332,6 +398,16 @@ func _widgets(root: Node, out: Array[Control] = []) -> Array[Control]:
 	return out
 
 
+func test_units_on_a_tower_are_drawn_on_top_of_it() -> void:
+	var s := _siege({ archer = 10 }, CityLayouts.TOWN, 2)
+	var v := BattleView.new()
+	tree.root.add_child(v)
+	v.setup(s, [Color.BLUE, Color.RED] as Array[Color])
+	T.eq(v.ground_height_at(s.tower_spots[0]), GameData.TOWER_HEIGHT, "on the tower")
+	T.eq(v.ground_height_at(s.wall_spots[0]), GameData.WALL_HEIGHT, "on the wall")
+	v.free()
+
+
 func test_a_human_defender_places_the_garrison_first() -> void:
 	var b := _start("defence")
 	T.ok(b.deploying, "defence: deploying")
@@ -347,16 +423,16 @@ func test_a_human_defender_places_the_garrison_first() -> void:
 	T.ok(b.sim.time > 0.0, "the sim steps now")
 
 
-func test_no_panel_without_a_human_defender() -> void:
+func test_every_battle_with_a_person_deploys() -> void:
 	var b := _start("siege")
-	T.ok(not b.deploying, "siege, human attacker: not deploying")
-	T.ok(not b.hud.deploy_visible(), "no panel")
-	_frames(b, 5)
-	T.ok(b.sim.time > 0.0, "it steps at once")
+	T.ok(b.deploying, "siege, human attacker: deploys too")
+	T.ok(b.hud.deploy_visible(), "the panel")
 	var c := _start("defence", ["ai", "ai"])
 	T.ok(not c.deploying and not c.hud.deploy_visible(), "both sides computer: no panel")
+	_frames(c, 5)
+	T.ok(c.sim.time > 0.0, "it steps at once")
 	var d := _start("siege", ["human", "human"])
-	T.ok(d.deploying, "two human sides: the defender deploys")
+	T.ok(d.deploying, "two human sides: deploying")
 	_activate(d.hud.deploy_start_button())
 	T.ok(not d.deploying, "and starts for both")
 
