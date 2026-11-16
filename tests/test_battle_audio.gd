@@ -88,8 +88,15 @@ func test_loop_floor_while_running_silent_otherwise() -> void:
 		a.tick(0.1)
 	T.near(a.loop_volume_db(), BattleAudio.LOOP_FLOOR_DB, 0.01, "quiet battle bed at the floor")
 	a.running = false # deployment or pause
-	a.tick(0.1)
-	T.eq(a.loop_volume_db(), BattleAudio.LOOP_SILENT_DB, "silent while not running")
+	a.tick(0.1) # a fade, not a jump (it may click): part of the way after 0.1 s
+	var mid := a.loop_volume_db()
+	T.ok(
+		mid < BattleAudio.LOOP_FLOOR_DB and mid > BattleAudio.LOOP_SILENT_DB,
+		"one tick after pausing is between the floor and silence: %.1f dB" % mid,
+	)
+	for i in 5:
+		a.tick(0.1)
+	T.eq(a.loop_volume_db(), BattleAudio.LOOP_SILENT_DB, "silent after LOOP_FADE")
 	a.free()
 	rig.free()
 

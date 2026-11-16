@@ -54,6 +54,16 @@ func test_field_setup_has_both_armies() -> void:
 	T.near(st.sides[1].at.x, 0.7 * st.arena.size.x, 0.01, "defender at 0.7")
 
 
+## A campaign field battle's arena is FIELD_ARENA_SCALE (twice) as long and wide as a siege's open arena for the same units.
+func test_field_arena_is_twice_a_sieges() -> void:
+	var st := with_field_battle({ swarm = 600 }).battle_setup(1.0) # more than ARENA_BASE_UNITS: it grows
+	T.ok(st.total_units() > GameData.ARENA_BASE_UNITS, "a battle big enough to grow the arena")
+	var open := BattleSetup.arena_for(st.total_units())
+	T.eq(st.arena.size, open.size * GameData.FIELD_ARENA_SCALE, "field arena = scale x the siege's")
+	T.eq(GameData.FIELD_ARENA_SCALE, 2.0, "twice")
+	T.eq(BattleSetup.arena_for(st.total_units(), true).size, st.arena.size, "as arena_for says")
+
+
 func test_siege_pools_garrison_and_army() -> void:
 	var c := with_siege()
 	T.eq(c.state.pending_battle.kind, "siege", "pending siege")

@@ -675,7 +675,8 @@ func test_start_ends_deployment_and_the_sim_steps():
 	for i in 10:
 		b._process(BattleSim.STEP)
 	T.ok(b.sim.time > 0.0, "the sim steps")
-	b.audio.tick(0.1)
+	for i in 5: # the bed fades in over BattleAudio.LOOP_FADE
+		b.audio.tick(0.1)
 	T.ok(b.audio.loop_volume_db() >= BattleAudio.LOOP_FLOOR_DB - 0.01, "the battle bed plays once it runs")
 
 
