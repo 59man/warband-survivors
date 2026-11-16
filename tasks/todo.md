@@ -67,8 +67,11 @@ grey-rectangle town plan, plain battle ground).
   wave (campaign panel key hints, walled-off shooters 90 -> 26 ms/step, deploy camera faces the enemy, right-drag stuck
   over HUD, computer builds its keep). Selfcheck on `main` 443 tests exit 0, `--import` 0 errors. Notes per task:
   `docs/plans/phase-a-notes.md`; numbers in `docs/decisions.md` ("Auto-resolve (phase A)", "Campaign difficulty
-  (phase A)"). Owner playtest task in `docs/user_task.md` (task 17). Next: write the Phase B plan (siege rework,
-  `docs/superpowers/specs/2026-11-16-gameplay-phases-design.md`) and get it approved before building.
+  (phase A)"). Owner playtest task in `docs/user_task.md` (task 17): **owner plays after Phase B** (2026-11-16).
+- **Phase B BUILDING (2026-11-16):** owner said continue with the next phase (no approval stop). Plan
+  `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
+  `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`
+  (gitignored; resume from it). Owner answers: Charger breaks walls; infantry may stand on walls.
   Phase B list from the Phase A review (small, deferred): ranged units held in the standing gate's cells cannot be hit
   by melee or flat fire (bounded: the gate still falls); a near-even computer-vs-computer auto-resolve can leave the
   winner with no troops (a taken city ends up empty); the battle bed jumps -26 -> -60 dB on pause/end (may click); spec
