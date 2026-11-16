@@ -92,7 +92,7 @@ func test_overflow_goes_to_the_gate() -> void:
 	for u in s.units:
 		if u.side == 1 and not u.on_wall and not u.structure:
 			ground += 1
-			T.ok(not s.nav.is_blocked(u.pos), "ground archer in blocked ground: %s" % u.pos)
+			T.ok(not s.nav_for(u.side).is_blocked(u.pos), "ground archer in blocked ground: %s" % u.pos)
 	T.eq(ground, 400 - s.wall_spots.size(), "the rest stand on the ground")
 	T.ok(s.anchor_of(1, "rng").distance_to(s.gate_inside(SideAI.GATE_INFANTRY)) < 0.5, "the rest hold at the gate post")
 

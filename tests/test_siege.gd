@@ -360,8 +360,31 @@ func test_attackers_never_pass_a_standing_gate() -> void:
 			else:
 				out += 0 if s.inner.has_point(u.pos) else 1
 		sallied = maxi(sallied, out)
-	print("GATE sally: %d defenders out at most, %.1f s" % [sallied, s.time])
 	T.eq(inside, 0, "attacker-steps inside the walls")
 	T.ok(not s.gate.dead, "the gate stood")
 	T.ok(sallied > 0, "defenders went out through it: %d at most" % sallied)
 	T.ok(none_blocked(s), "nobody in a wall")
+
+
+## The computer never takes its defenders out of their own open gate, the hero (in no group) included: all-AI
+## defence preset, while the gate stands nobody of the defender on the ground stands outside the walls.
+func test_computer_defenders_stay_behind_their_gate() -> void:
+	var st := Presets.make("defence", 1)
+	for d in st.sides:
+		d.controller = "ai"
+	var s := BattleSim.new(st)
+	T.ok(s.sides[s.defender].hero != null, "the defender has a hero")
+	var out := 0
+	var first := ""
+	for i in 1800:
+		if s.over() or s.gate.dead:
+			break
+		s.step()
+		for u in s.units:
+			if u.side != s.defender or u.dead or u.structure or u.on_wall:
+				continue
+			if not s.inner.has_point(u.pos):
+				out += 1
+				first = "%s at %s, %.1f s" % [u.key, u.pos, s.time] if first == "" else first
+	T.ok(s.time > 10.0, "the battle ran: %.1f s" % s.time)
+	T.eq(out, 0, "defender unit-steps outside the walls (first: %s)" % first)

@@ -916,6 +916,14 @@ func _think(u: SimUnit) -> void:
 	else:
 		u.mode = Mode.FREE
 		u.target = _nearest(u, u.pos)
+		# a computer-played defender's hero (in no group, so SideAI never orders it) stays behind its standing gate:
+		# only enemies inside the walls or within its reach, else it holds where it is
+		var t := u.target
+		if (
+			u == s.hero and u.side == defender and gate != null and not gate.dead and t != null
+			and not inner.has_point(t.pos) and u.pos.distance_to(t.pos) > rch + t.radius
+		):
+			u.target = null
 	var push := Vector2.ZERO
 	var c := _cell(u.pos, CELL)
 	var id := u.id

@@ -64,3 +64,16 @@ step_avg=2.52 step_max=28.75 peak_units=941 -> winner=0 time=52.7 step_avg=2.74 
 defenders' hero now dies: survivors hero 1 -> 0, archer 75 -> 74; likely cause, not traced: the computer never steers a hero, it goes for the
 nearest enemy, and with the gate open to its side it now walks out to the attackers instead of waiting behind it).
 Final selfcheck run: siege step_avg=3.85 step_max=30.62, defence step_avg=2.72 step_max=37.86.
+
+### Task 2, fix round 1: a computer-played defender's hero stays behind its gate
+
+Cause (review): the hero is in no group, so SideAI never orders it; `_think` gave it FREE mode with the nearest enemy
+anywhere, and on `nav_for(defender)` it walked out of its own gate and died in `defence`. The all-AI "nobody goes out"
+measurement in Task 2 used `siege`, whose defender has no hero. Fix in `_think` (controller ruling): while the gate
+stands, a computer-played defender's hero only keeps a target inside `inner` or within its own reach, else none (it
+holds where it is). `nav_for` is not gated on controller; a person-played hero is unchanged (HERO mode).
+Test `test_computer_defenders_stay_behind_their_gate` (all-AI `defence`, up to 1800 steps while the gate stands: no
+defender ground unit outside `inner`) failed first: 154 unit-steps outside, the first the hero at 2.6 s.
+BATTLE defence (seed 1): before Task 2 time=45.5 hero survives; after Task 2 time=52.7 hero dies; after this fix
+winner=0 time=51.2 survivors=0{hero:1,archer:74,recruit:60,spearman:100} step_avg=2.75 step_max=37.69. The remaining
+5.7 s against the pre-Task-2 line is not traced (candidates: the slot clamp, formation units engaging through the gate).

@@ -202,7 +202,7 @@ func test_nobody_spawns_in_blocked_ground() -> void:
 		for u in s.units:
 			if not u.structure:
 				n += 1
-				bad += 1 if s.nav.is_blocked(u.pos) else 0
+				bad += 1 if s.nav_for(u.side).is_blocked(u.pos) else 0
 		T.eq(n, 2000, size + ": 2000 troops")
 		T.eq(bad, 0, size + ": nobody in blocked ground")
 
