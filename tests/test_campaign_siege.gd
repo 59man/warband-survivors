@@ -443,6 +443,22 @@ func test_sally_makes_a_field_battle_of_garrison_and_army_against_the_besiegers(
 	T.eq(c.sally(TOWN), { }, "no second battle while one is pending")
 
 
+func test_a_sally_is_fought_on_the_ground_of_the_city_node() -> void:
+	var c := sallying()
+	c.sally(TOWN)
+	var st := c.battle_setup(1.0)
+	var g: Dictionary = CampaignData.GROUND[CampaignData.MAP.nodes[TOWN].ground]
+	var area := 0.0
+	for f in st.terrain:
+		area += PI * f.r * f.r
+	var cover := area / (st.arena.size.x * st.arena.size.y)
+	T.ok(
+		cover <= g.cover + 0.05 and cover > g.cover * 0.5,
+		"the terrain covers about the node's share",
+	)
+	T.ok(cover < 0.12, "Duskhallow stands on a plain: open ground for the sally")
+
+
 func test_a_third_faction_army_does_not_sally() -> void:
 	var c := sallying()
 	c.state.factions.append({ key = "dead", controller = "ai", gold = 0, home = 2, alive = true })

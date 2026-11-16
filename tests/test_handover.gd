@@ -281,3 +281,49 @@ func test_ai_vs_ai_is_resolved_at_once() -> void:
 	T.eq(c.move_army(0, 4), { }, "no battle returned")
 	T.eq(c.state.pending_battle, { }, "nothing pending")
 	T.eq(c.state.armies.size(), 1, "the loser is gone")
+
+# ---- ground from the map node (phase B task 8) ----
+
+
+## The Humans' army (id 0) attacks a dead army that stands on `node`, from a road neighbour.
+func _field_on(node: int) -> Campaign:
+	var c := Campaign.create(1)
+	c.add_army(1, node, { swarm = 100 })
+	c.state.armies[0].node = c.path(node, 0)[1] # one step from the target on the way home
+	c.move_army(0, node)
+	return c
+
+
+func _cover_of(st: BattleSetup) -> float:
+	var area := 0.0
+	for f in st.terrain:
+		area += PI * f.r * f.r
+	return area / (st.arena.size.x * st.arena.size.y)
+
+
+func _node_with(ground: String) -> int:
+	for n in CampaignData.MAP.nodes.size():
+		if CampaignData.MAP.nodes[n].ground == ground and CampaignData.MAP.nodes[n].city == "":
+			return n
+	return -1
+
+
+func test_a_field_battle_takes_the_ground_of_its_node() -> void:
+	var plain := _node_with("plain")
+	var forest := _node_with("forest")
+	T.ok(plain >= 0 and forest >= 0, "the map has a plain and a forest road stop")
+	var p := _field_on(plain)
+	T.eq(p.state.pending_battle.kind, "field", "a field battle on the plain stop")
+	T.ok(_cover_of(p.battle_setup(1.0)) < 0.12, "a plain field leaves open ground")
+	var f := _field_on(forest)
+	T.ok(_cover_of(f.battle_setup(1.0)) > 0.18, "a forest field is crowded")
+
+
+func test_two_battles_on_one_node_differ() -> void:
+	var node := _node_with("forest")
+	var a := _field_on(node).battle_setup(1.0)
+	var c := _field_on(node)
+	c.next_seed() # the campaign's generator has moved on
+	var b := c.battle_setup(1.0)
+	T.ok(a.terrain != b.terrain, "another seed, another field")
+	T.ok(a.terrain.size() > 0, "terrain at all")

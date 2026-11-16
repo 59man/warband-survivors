@@ -1,7 +1,7 @@
 class_name InkIcons
 extends RefCounted
 ## Small ink icons for the campaign map's side panel: one per kind of troop (GameData.UNITS[key].icon), plus food,
-## ladder, banner (tinted by `colour`) and march. Drawn on a CanvasItem inside a square `rect`, in the same pen as
+## ladder, banner (tinted by `colour`), march and the four grounds (plain, hills, forest, marsh). Drawn on a CanvasItem inside a square `rect`, in the same pen as
 ## Ink.symbol (which hands any kind it does not know to draw()). Unit coordinates run 0..1 over the square.
 
 const KINDS: Array[String] = [
@@ -19,6 +19,10 @@ const KINDS: Array[String] = [
 	"ladder",
 	"banner",
 	"march",
+	"plain",
+	"hills",
+	"forest",
+	"marsh",
 ]
 const GOLD := Color("#c79b3b")
 const STEEL := Color("#8d8a7c")
@@ -205,3 +209,47 @@ static func draw(ci: CanvasItem, rect: Rect2, kind: String, colour := Ink.INK, s
 		"march":
 			ln.call([p.call(0.08, 0.5), p.call(0.72, 0.5)], Ink.INK, W + 0.6)
 			poly.call([p.call(0.96, 0.5), p.call(0.66, 0.26), p.call(0.66, 0.74)], Ink.INK)
+		"plain": # a flat horizon with grass tufts
+			ln.call([p.call(0.04, 0.68), p.call(0.96, 0.68)], Ink.INK, W)
+			for x in [0.24, 0.52, 0.8]:
+				ln.call([p.call(x, 0.68), p.call(x - 0.07, 0.46)], Ink.INK, 1.8)
+				ln.call([p.call(x, 0.68), p.call(x, 0.4)], Ink.INK, 1.8)
+				ln.call([p.call(x, 0.68), p.call(x + 0.07, 0.46)], Ink.INK, 1.8)
+		"hills": # two humps with hatching
+			var hump := func(cx: float, w: float, h: float) -> void:
+				var pts: Array = []
+				for k in 9:
+					var t := k / 8.0
+					pts.append(p.call(cx - w + 2.0 * w * t, 0.82 - h * sin(PI * t)))
+				poly.call(pts, Color(Ink.PAPER_DARK.darkened(0.12), 0.9))
+			hump.call(0.3, 0.3, 0.42)
+			hump.call(0.68, 0.3, 0.3)
+			ln.call([p.call(0.36, 0.62), p.call(0.3, 0.72)], Ink.FADED, 1.6)
+			ln.call([p.call(0.74, 0.66), p.call(0.68, 0.74)], Ink.FADED, 1.6)
+		"forest": # a dark pine
+			poly.call(
+				[
+					p.call(0.5, 0.06),
+					p.call(0.8, 0.4),
+					p.call(0.64, 0.4),
+					p.call(0.88, 0.72),
+					p.call(0.12, 0.72),
+					p.call(0.36, 0.4),
+					p.call(0.2, 0.4),
+				],
+				Color("#2b2a1a", 0.85),
+			)
+			ln.call([p.call(0.5, 0.72), p.call(0.5, 0.94)], Ink.INK, W + 0.6)
+		"marsh": # reeds standing in water
+			ln.call([p.call(0.06, 0.78), p.call(0.94, 0.78)], Ink.FADED, W)
+			ln.call([p.call(0.2, 0.9), p.call(0.8, 0.9)], Ink.FADED, 1.6)
+			for x in [0.3, 0.5, 0.7]:
+				ln.call([p.call(x, 0.78), p.call(x + (x - 0.5) * 0.4, 0.2)], Ink.INK, 1.8)
+				poly.call(
+					[
+						p.call(x + (x - 0.5) * 0.4 - 0.04, 0.3),
+						p.call(x + (x - 0.5) * 0.4 + 0.04, 0.3),
+						p.call(x + (x - 0.5) * 0.4, 0.12),
+					],
+					Ink.INK,
+				)

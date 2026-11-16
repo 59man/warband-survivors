@@ -357,3 +357,43 @@ What changed against the plan:
   with sorties of 450; no city starves out. Not tuned to make the bot win (controller ruling).
 - Open: the sally and assault thresholds were not played by the owner; a computer besieger with no Charger and few men
   (groups under 17 lose nothing to attrition) never gives up while the odds stay below the bar and the food lasts.
+
+## Task 8: battlefield variety from the map node
+
+What changed against the plan:
+- `CampaignData.MAP.nodes[].ground` (`plain | hills | forest | marsh`) and `CampaignData.GROUND` (name, `cover` = share of the
+  arena the features cover: plain 0.08, hills 0.20, forest 0.25, marsh 0.20; `weights` per `GameData.TERRAIN` kind, the
+  ground's own kind 6, the others 2/1). Grounds chosen against `build/shots/b6_c_map.png` (nearest drawn mountains / woods):
+  plain 0 Harrowgate, 2 Vellmoor, 3 Duskhallow, 6, 10, 11; hills 5, 7, 9 (mountains within about 100 px); forest 4, 8, 12 (woods
+  beside them); marsh 1 Saint Orrin's Ruin (no marsh is drawn: it sits in the pale water stains, the only marsh on the map).
+  The map has no drawn marsh, so a marsh node is unmatched by a symbol; the panel glyph names it.
+- `BattleSetup.random_terrain(rng, arena, count, keep_clear, weights := {}, share := 1.0)`: stops at `count` features or when they
+  cover `share` of the arena; with `weights` each kind is drawn by weight, without them the kinds cycle as before (sieges, the
+  presets and `siege_balance` produce the same terrain as before). Tries cap 300 -> 3000 (a 25 % forest needs about 100 features).
+  `field_terrain_count` stays (the quick-battle `field` preset keeps its own mix, 12 x 4 features); the campaign no longer uses it.
+- `Campaign.battle_setup`: a siege keeps `BATTLE_TERRAIN` (12, around the city); a field battle, a sally included (its `node` is the
+  city's), takes `GROUND[node.ground]` and the battle seed, so the same seed gives the same field and two battles differ.
+- Real density: the old field terrain was a fixed 48 features whatever the army; at 1000 units (arena about 506 x 316 m) that is
+  about 8 % cover, which is what plain is now. Forest is about three times denser than before at that size (148 features).
+- Map panel (Task 6 style): `GroundRow` / chip `Ground` under the node's name: an ink glyph (`InkIcons` plain = grass tufts, hills,
+  forest = pine, marsh = reeds), the ground's name only as tooltip, no label. Shown for every node, road stops included. The
+  panel is now one row taller, so the buildings scroll slightly sooner.
+- Campaign help: one line about the ground picture.
+- Dev: `render_battle_shot.gd --preset=field --ground=<g>` builds the ground's terrain on the field preset.
+- Tests: `test_battle_size` (every node has a known ground, the grounds' weights name real terrain kinds, plain < 12 % and forest
+  > 18 % over five seeds, forest/hills/marsh grounds hold most of their own kind, seeded), `test_handover` (field battle on a plain
+  and on a forest node, two battles on one node differ), `test_campaign_siege` (a sally on the city node's ground), `test_map_siege`
+  (the glyph for each node, name in the tooltip, no label). 532 tests, selfcheck exit 0.
+- `tests/auto_resolve_check.gd` fights field matchups on a ground chosen by seed (seeds 1, 2, 3 take hills, forest, marsh... in
+  `GROUND` key order: `seed % 4`), sieges unchanged. Stale `build/auto_fought_*.json` must be re-fought (10 parallel shards,
+  about 2 min); the first report after the change used old fights and read SIEGE .152, which was an artefact.
+  AUTO 21/24 loss_err 0.116 (before 21/24 .118), AUTO_HOLDOUT 28/32 .130 (28/32 .132), AUTO_SIEGE 20/24 .115 (20/24 .115). No retune.
+
+Look (1280x800 on a virtual display): `build/shots/b8_field_plain.png` (1001 units, max zoom-out, distance 140): about 43 scattered
+features, wide bare ground between them, both lines (blue left, red right) in open grass. `build/shots/b8_field_forest.png`:
+148 features, pine discs everywhere with dark marsh pools and yellow hills in between; lines still fit but have to thread the
+woods. `build/shots/b8_c_map.png` / `b8_c_path.png`: the ground glyph (grass tufts at Harrowgate, two humps at the hills stop)
+sits in a row under the name. The long streaky shadows across the ground at this distance are the existing light, not new.
+
+Open: no marsh on the drawn map; the glyph is 24 px, small but readable. A field battle near the arena's deploy zones can still
+start inside a wood (only side 0's start is kept clear, as before).

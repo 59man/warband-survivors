@@ -184,6 +184,21 @@ func test_the_army_on_the_node_shows_its_troops_as_icons() -> void:
 	T.ok(chips.size() >= 2, "its troop types are chips")
 
 
+func test_the_panel_shows_the_nodes_ground_as_a_glyph() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	for n in CampaignData.MAP.nodes.size():
+		await _focus(m, n)
+		var ground: Dictionary = CampaignData.GROUND[CampaignData.MAP.nodes[n].ground]
+		var chip := m.find_child("Ground", true, false)
+		T.ok(chip != null and chip.visible, "node %d shows its ground" % n)
+		T.eq(chip.tooltip_text, ground.name, "the name is the tooltip")
+		T.ok(chip.find_child("Icon", true, false) is Ink.Symbol, "a glyph")
+		T.eq(chip.find_children("*", "Label", true, false).size(), 0, "no words in the panel")
+	for k in ["plain", "hills", "forest", "marsh"]:
+		T.ok(InkIcons.has(k), "glyph " + k)
+
+
 func test_every_unit_has_an_icon() -> void:
 	for key: String in GameData.UNITS:
 		var u: Dictionary = GameData.UNITS[key]

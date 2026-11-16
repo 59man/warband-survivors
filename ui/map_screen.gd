@@ -60,6 +60,7 @@ var _bar_info: Label
 var _next: Label
 var _title: Label
 var _sub: Label
+var _terrain_row: HFlowContainer
 var _buildings: GridContainer
 var _cells := { } # building key to its cell in _buildings
 var _building_row: HBoxContainer # the building under construction: picture, hourglass, turns
@@ -314,6 +315,7 @@ func _build_panel() -> void:
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_title.custom_minimum_size.x = SCROLL_TEXT_W
 	_sub = UiTheme.label(list, "")
+	_terrain_row = _flow(list, "GroundRow")
 	_siege = _flow(list, "Siege")
 	_garrison = _flow(list, "Garrison")
 	_armies = VBoxContainer.new()
@@ -897,6 +899,17 @@ func _update_panel() -> void:
 	var me := c.state.current
 	_clear(_garrison)
 	_clear(_siege)
+	_clear(_terrain_row)
+	var ground: String = CampaignData.MAP.nodes[n].ground
+	_chip(
+		_terrain_row,
+		ground,
+		"",
+		CampaignData.GROUND[ground].name,
+		Ink.INK,
+		UiTheme.INK,
+		"Ground",
+	)
 	_clear(_armies)
 	_buildings.visible = city >= 0
 	_building_row.visible = false

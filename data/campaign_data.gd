@@ -27,7 +27,15 @@ const AUTO_CLASS_DPS := { "inf": 1.0, "rng": 6.0, "cav": 0.5 } # a troop's damag
 # more; these two are used when no city is attacked (docs/decisions.md "Auto-resolve (phase A)"). Sieges keep the values above.
 const AUTO_FIELD_CLASS_DPS := { "inf": 1.0, "rng": 10.0, "cav": 0.5 } # a field battle's class weights
 const AUTO_FIELD_LOSS := 0.7 # a calculated field battle's winner loses the square law's share to this power (under 1: flatter, a close winner pays more)
-const BATTLE_TERRAIN := 12 # terrain features on a campaign battle's field
+const BATTLE_TERRAIN := 12 # terrain features around a siege (a field battle takes its node's GROUND instead)
+# What a field battle's ground is made of (MAP.nodes[].ground): `cover` is the share of the arena the features cover, `weights`
+# how likely each GameData.TERRAIN kind is for the next feature. The terrain is drawn from these and the battle seed.
+const GROUND := {
+	"plain": { name = "Plain", cover = 0.08, weights = { hill = 2, forest = 2, marsh = 1 } },
+	"hills": { name = "Hills", cover = 0.20, weights = { hill = 6, forest = 2, marsh = 1 } },
+	"forest": { name = "Forest", cover = 0.25, weights = { hill = 2, forest = 6, marsh = 1 } },
+	"marsh": { name = "Marsh", cover = 0.20, weights = { hill = 1, forest = 2, marsh = 6 } },
+}
 const PROMOTE_BARRACKS := 2 # barracks level needed to promote troops
 const GATE_REPAIR := 5000.0 # gate hit points a city repairs each round, up to its wall level's maximum
 # A siege (docs/plans/phase-b-siege-rework.md Task 3): the army stands on the city's node, rounds pass, the assault comes when it likes.
@@ -106,23 +114,25 @@ static func _at(values: Array, level: int) -> int:
 
 ## The fixed map, 1000 x 600 map units. A node with a city name is a city, "" is a road stop. `seed` places the
 ## map's drawn mountains and forests and its parchment stains (ui/map_screen.gd); a generated map brings its own.
+## `ground` is what a field battle on the node is fought on (GROUND), chosen to match the drawing near the node:
+## mountains -> hills, a wood -> forest, nothing near -> plain. Saint Orrin's Ruin sits in the pale water stains: marsh.
 ## City names are the owner's (docs/decisions.md "Names and screens"); change them here only.
 const MAP := {
 	seed = 1307,
 	nodes = [
-		{ pos = Vector2(150, 420), city = "Harrowgate" }, # 0
-		{ pos = Vector2(480, 300), city = "Saint Orrin's Ruin" }, # 1
-		{ pos = Vector2(860, 140), city = "Vellmoor" }, # 2
-		{ pos = Vector2(840, 470), city = "Duskhallow" }, # 3
-		{ pos = Vector2(280, 380), city = "" }, # 4
-		{ pos = Vector2(335, 345), city = "" }, # 5
-		{ pos = Vector2(600, 230), city = "" }, # 6
-		{ pos = Vector2(730, 170), city = "" }, # 7
-		{ pos = Vector2(610, 400), city = "" }, # 8
-		{ pos = Vector2(720, 460), city = "" }, # 9
-		{ pos = Vector2(330, 520), city = "" }, # 10
-		{ pos = Vector2(560, 540), city = "" }, # 11
-		{ pos = Vector2(900, 300), city = "" }, # 12
+		{ pos = Vector2(150, 420), city = "Harrowgate", ground = "plain" }, # 0
+		{ pos = Vector2(480, 300), city = "Saint Orrin's Ruin", ground = "marsh" }, # 1
+		{ pos = Vector2(860, 140), city = "Vellmoor", ground = "plain" }, # 2
+		{ pos = Vector2(840, 470), city = "Duskhallow", ground = "plain" }, # 3
+		{ pos = Vector2(280, 380), city = "", ground = "forest" }, # 4
+		{ pos = Vector2(335, 345), city = "", ground = "hills" }, # 5
+		{ pos = Vector2(600, 230), city = "", ground = "plain" }, # 6
+		{ pos = Vector2(730, 170), city = "", ground = "hills" }, # 7
+		{ pos = Vector2(610, 400), city = "", ground = "forest" }, # 8
+		{ pos = Vector2(720, 460), city = "", ground = "hills" }, # 9
+		{ pos = Vector2(330, 520), city = "", ground = "plain" }, # 10
+		{ pos = Vector2(560, 540), city = "", ground = "plain" }, # 11
+		{ pos = Vector2(900, 300), city = "", ground = "forest" }, # 12
 	],
 	roads = [
 		[0, 4],

@@ -1,6 +1,7 @@
 extends SceneTree
 ## Dev picture of BattleView, not a test. Run on a virtual display (never on the desktop):
-## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/battle_10s.png [--seed=1] [--preset=skirmish] [--seconds=10] [--hold] [--hill] [--yaw=0] [--distance=45] [--focus=x,y] [--watch] [--size=village|town|city] [--towers=N] [--ladders=N] [--sally] [--battle-size=2.0]
+## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/battle_10s.png [--seed=1] [--preset=skirmish] [--seconds=10] [--hold] [--hill] [--yaw=0] [--distance=45] [--focus=x,y] [--watch] [--size=village|town|city] [--towers=N] [--ladders=N] [--sally] [--battle-size=2.0] [--ground=plain|hills|forest|marsh]
+## --ground (field preset): the terrain a campaign field battle on that ground gets (CampaignData.GROUND); use --distance=140 for the widest view.
 ## --sally (a siege preset): the defender is person-played and its infantry holds 12 m outside its gate; the camera looks at the gate.
 ## Builds the preset, steps the sim, and looks at side 0's units from the battle camera. --hold adds a hold marker per group, --hill puts a hill under side 0's start.
 
@@ -21,6 +22,7 @@ func _initialize() -> void:
 	var ladders := 0
 	var sally := false
 	var battle_size := 1.0
+	var ground := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.get_slice("=", 1)
@@ -47,6 +49,8 @@ func _initialize() -> void:
 			ladders = int(a.get_slice("=", 1))
 		elif a.begins_with("--battle-size="): # army size multiplier, as the menu setting
 			battle_size = float(a.get_slice("=", 1))
+		elif a.begins_with("--ground="):
+			ground = a.get_slice("=", 1)
 		elif a == "--watch":
 			watch = true
 		elif a == "--hold":
@@ -60,6 +64,18 @@ func _initialize() -> void:
 	if watch: # every side computer-played
 		for d in st.sides:
 			d.controller = "ai"
+	if ground != "":
+		var g: Dictionary = CampaignData.GROUND[ground]
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed_n
+		st.terrain = BattleSetup.random_terrain(
+			rng,
+			st.arena,
+			1 << 30,
+			st.sides[0].at,
+			g.weights,
+			g.cover,
+		)
 	if hill:
 		st.terrain = [{ kind = "hill", pos = Presets.HUMANS_AT, r = 14.0 }]
 	if sally:

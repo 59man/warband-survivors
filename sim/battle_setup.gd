@@ -141,17 +141,26 @@ func _block(r: Rect2, offset: Vector2, piece: String) -> void:
 	blocks.append({ rect = Rect2(r.position + offset, r.size), piece = piece })
 
 
-## Up to `count` round features that neither overlap each other nor cover `keep_clear`; kinds cycle through GameData.TERRAIN.
+## Round features that neither overlap each other nor cover `keep_clear`, until there are `count` of them or they cover `share`
+## of the arena. Without `weights` the kinds cycle through GameData.TERRAIN; with them ({kind: weight}) each feature's kind is
+## drawn by weight (a ground, see CampaignData.GROUND).
 static func random_terrain(
 	rng: RandomNumberGenerator,
 	arena: Rect2,
 	count: int,
 	keep_clear: Vector2,
+	weights := { },
+	share := 1.0,
 ) -> Array[Dictionary]:
 	var kinds: Array = GameData.TERRAIN.keys()
+	var total := 0.0
+	for w: float in weights.values():
+		total += w
+	var goal := share * arena.size.x * arena.size.y
+	var covered := 0.0
 	var out: Array[Dictionary] = []
 	var tries := 0
-	while out.size() < count and tries < 300:
+	while out.size() < count and covered < goal and tries < 3000:
 		tries += 1
 		var r := rng.randf_range(TERRAIN_R_MIN, TERRAIN_R_MAX)
 		var p := Vector2(
@@ -165,5 +174,14 @@ static func random_terrain(
 				return f.pos.distance_to(p) < f.r + r + TERRAIN_GAP,
 		):
 			continue
-		out.append({ kind = kinds[out.size() % kinds.size()], pos = p, r = r })
+		var kind: String = kinds[out.size() % kinds.size()]
+		if total > 0.0:
+			var pick := rng.randf() * total
+			for k: String in weights:
+				kind = k
+				pick -= weights[k]
+				if pick < 0.0:
+					break
+		out.append({ kind = kind, pos = p, r = r })
+		covered += PI * r * r
 	return out

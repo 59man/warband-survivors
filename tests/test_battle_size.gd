@@ -107,3 +107,79 @@ func test_settings_round_trip() -> void:
 		0.001,
 		"missing file keeps the default",
 	)
+
+# ---- ground from the map node (phase B task 8) ----
+
+
+func _ground_terrain(ground: String, seed: int) -> Array[Dictionary]:
+	var arena := BattleSetup.arena_for(1000, true)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var g: Dictionary = CampaignData.GROUND[ground]
+	return BattleSetup.random_terrain(
+		rng,
+		arena,
+		1 << 30,
+		Vector2(0.3 * arena.size.x, arena.size.y / 2.0),
+		g.weights,
+		g.cover,
+	)
+
+
+func _cover(terrain: Array[Dictionary], arena: Rect2) -> float:
+	var area := 0.0
+	for f in terrain:
+		area += PI * f.r * f.r
+	return area / (arena.size.x * arena.size.y)
+
+
+func _area_of(terrain: Array[Dictionary], kind: String) -> float:
+	var area := 0.0
+	for f in terrain:
+		if f.kind == kind:
+			area += PI * f.r * f.r
+	return area
+
+
+func test_every_map_node_has_a_known_ground() -> void:
+	for n in CampaignData.MAP.nodes.size():
+		var g: String = CampaignData.MAP.nodes[n].get("ground", "")
+		T.ok(CampaignData.GROUND.has(g), "node %d ground '%s'" % [n, g])
+	for g: String in CampaignData.GROUND:
+		T.ok(CampaignData.GROUND[g].has_all(["name", "cover", "weights"]), g
+			+ " has name, cover and weights")
+		for k: String in CampaignData.GROUND[g].weights:
+			T.ok(GameData.TERRAIN.has(k), "weight for a known terrain kind: " + k)
+
+
+func test_plain_ground_is_open_and_forest_ground_is_crowded() -> void:
+	var arena := BattleSetup.arena_for(1000, true)
+	for seed in range(1, 6):
+		T.ok(
+			_cover(_ground_terrain("plain", seed), arena) < 0.12,
+			"plain under 12 %% (seed %d)" % seed,
+		)
+		var forest := _ground_terrain("forest", seed)
+		T.ok(_cover(forest, arena) > 0.18, "forest over 18 %% (seed %d)" % seed)
+		T.ok(
+			_area_of(forest, "forest") > _area_of(forest, "marsh"),
+			"forest ground has more forest than marsh",
+		)
+		var hills := _ground_terrain("hills", seed)
+		T.ok(
+			_area_of(hills, "hill") > _area_of(hills, "marsh"),
+			"hills ground has more hill than marsh",
+		)
+		var marsh := _ground_terrain("marsh", seed)
+		T.ok(
+			_area_of(marsh, "marsh") > _area_of(marsh, "hill"),
+			"marsh ground has more marsh than hill",
+		)
+
+
+func test_ground_terrain_is_seeded() -> void:
+	T.eq(_ground_terrain("forest", 3), _ground_terrain("forest", 3), "same seed same terrain")
+	T.ok(
+		_ground_terrain("forest", 3) != _ground_terrain("forest", 4),
+		"another seed, other terrain",
+	)

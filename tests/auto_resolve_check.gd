@@ -182,16 +182,25 @@ static func setup(m: Dictionary, seed: int) -> BattleSetup:
 		st.sides[1].at = Vector2(0.7 * st.arena.size.x, st.arena.size.y / 2.0)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
-	st.terrain = BattleSetup.random_terrain(
-		rng,
-		st.arena,
-		(
-			CampaignData.BATTLE_TERRAIN
-			if m.kind == "siege"
-			else BattleSetup.field_terrain_count(CampaignData.BATTLE_TERRAIN)
-		),
-		st.sides[1].at,
-	)
+	if m.kind == "siege":
+		st.terrain = BattleSetup.random_terrain(
+			rng,
+			st.arena,
+			CampaignData.BATTLE_TERRAIN,
+			st.sides[1].at,
+		)
+	else: # a field battle is fought on a ground (the seeds take turns, as the campaign's nodes do)
+		var g: Dictionary = CampaignData.GROUND[
+			CampaignData.GROUND.keys()[seed % CampaignData.GROUND.size()]
+		]
+		st.terrain = BattleSetup.random_terrain(
+			rng,
+			st.arena,
+			1 << 30,
+			st.sides[1].at,
+			g.weights,
+			g.cover,
+		)
 	if m.kind == "siege":
 		st.drop_terrain_near_city()
 	return st

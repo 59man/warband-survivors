@@ -513,16 +513,25 @@ func battle_setup(size: float, cap := GameData.MAX_BATTLE_UNITS) -> BattleSetup:
 	st.seed = next_seed()
 	var terrain_rng := RandomNumberGenerator.new()
 	terrain_rng.seed = st.seed
-	st.terrain = BattleSetup.random_terrain(
-		terrain_rng,
-		st.arena,
-		(
-			CampaignData.BATTLE_TERRAIN
-			if st.kind == "siege"
-			else BattleSetup.field_terrain_count(CampaignData.BATTLE_TERRAIN)
-		),
-		st.sides[0].at,
-	)
+	if st.kind == "siege":
+		st.terrain = BattleSetup.random_terrain(
+			terrain_rng,
+			st.arena,
+			CampaignData.BATTLE_TERRAIN,
+			st.sides[0].at,
+		)
+	else: # a field battle (a sally too: its node is the city's) is fought on the node's ground
+		var g: Dictionary = CampaignData.GROUND[
+			CampaignData.MAP.nodes[state.pending_battle.node].ground
+		]
+		st.terrain = BattleSetup.random_terrain(
+			terrain_rng,
+			st.arena,
+			1 << 30,
+			st.sides[0].at,
+			g.weights,
+			g.cover,
+		)
 	if st.kind == "siege":
 		st.drop_terrain_near_city()
 	return st
