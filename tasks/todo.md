@@ -67,8 +67,9 @@ grey-rectangle town plan, plain battle ground).
   Gamepad for new features deferred to phase 11 (owner 2026-11-16).
   Progress: ledger `.claude/worktrees/phase-a/.superpowers/sdd/phase-a-fixes/progress.md` (gitignored). Tasks 1-8 done
   on `phase-a` (head 88cd076): defenders inside, 4 m walls, gate for own side, walls block shots, hit flash
-  overlay, deployment (sim + UI, right-drag lines), no key hints + campaign help, map panel fixed. Task 9 running;
-  then 10, 11, 12, 13, 14. Deferred minors for the final review are in the ledger.
+  overlay, deployment (sim + UI, right-drag lines), no key hints + campaign help, map panel fixed, building pictures (9),
+  town list (10, in review). Owner notes of 2026-11-16 added Task 15 (field arena x2) and Task 16 (Ghoul weapon);
+  order now 10, 11, 12, 13, 15, 16, 14. Owner question open: `docs/user_task.md` task 15. Deferred minors for the final review are in the ledger.
   gameplay phase: the fixes and siege rework below (plan it first, owner approves). Unit models are still built
   from simple shapes; "really realistic" (sculpted / AI-generated meshes) is his call after the look test.
 - [x] Menus: key / pad button beside each action; campaign map and town reworked (look pass, 2026-11-15).

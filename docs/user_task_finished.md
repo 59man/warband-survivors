@@ -173,3 +173,24 @@ solved during the implementation of Steam Deck compatibility, else approved".
 siege rework: ladders as a campaign counter, starving out, attrition for both sides, sally as a field battle, one wall
 across the whole siege map). Gamepad for new features moved to phase 11: `docs/decisions.md` "Gamepad deferred to
 phase 11", rule changed in `CLAUDE.md`.
+
+## 15. Notes after more playtesting on `main` — filed 2026-11-16
+
+**Your comments:**
+notes after additonal playtesting
+  1 battfleird map needs to be at least 2x bigger for propely utyiliziayion of tactios and formation
+  2.Ai needs to more proprely utilize tactios and foatiotns not just almost always charge
+  3 the prearation of formation stage before the battlfeild in sieges need to be reodne there should be menu to move the troops to keeps
+  iy should be possible with mose where you selet troops and you move them to the walls
+  4 there should be in the keep/ tower units there could only go on waslls
+  5 when you try to hold this possition with units you shoudl also liek totwa war mange with mouse or some hotket like ctr to setup how big /thin the formation should be and also which way they are looking
+6 Type: MeshStandardMaterial for swarm_ss please rmoeve this Name: rust - this thign he hold he should only use fist as weapon or have proper tool/ weapon like mace or an axe
+
+**Where it went:** you played `main`, which does not have Phase A yet. Phase A (branch `phase-a`, being built) already
+has notes 3 and 5: before every battle you select troops with the mouse and right-click or right-drag them into place,
+on the wall-tops and tower decks too, and a right-drag sets the line's width and the way it faces (Total War style),
+also as an order during the battle. You get to try it when Phase A is merged.
+Note 1 (battlefield twice as big) is Phase A Task 15, note 6 (the Ghoul's rusty thing replaced by a real weapon) is
+Phase A Task 16 (`docs/plans/phase-a-fixes.md`). Note 2 (computer tactics) is in `docs/plan.md` phase 3 "Battle
+depth". Note 4 is in the Phase B design (`docs/superpowers/specs/2026-11-16-gameplay-phases-design.md`, Phase B item 11)
+with a question to you in `docs/user_task.md` task 15.
