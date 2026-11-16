@@ -523,6 +523,14 @@ static func _siege_help() -> String:
 		roundi(gate.cav_in * 100.0),
 	]
 	t += "%s: %s.\n" % [GameData.WALL_TOP.name, GameData.WALL_TOP.desc]
+	var arcs: Array[String] = []
+	for k: String in GameData.UNITS:
+		if GameData.UNITS[k].get("arc", false):
+			arcs.append(GameData.UNITS[k].name + "s")
+	t += "%s shoot over walls for %d %% damage; other shooters need a clear line (from or at the wall-top, towers always shoot).\n" % [
+		" and ".join(arcs),
+		roundi(GameData.ARC_DMG * 100.0),
+	]
 	var tower: Dictionary = GameData.UNITS.tower
 	t += "Towers on the wall shoot the nearest enemy within %d m, %d damage every %s s; nobody can hit them.\n" % [
 		tower.reach,

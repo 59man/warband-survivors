@@ -49,6 +49,7 @@ const UNITS := {
 		hp = 35.0,
 		dmg = 7.0,
 		reach = 12.5,
+		arc = true,
 		attack_time = 1.1,
 		speed = 8.75,
 		radius = 0.4,
@@ -63,6 +64,7 @@ const UNITS := {
 		hp = 50.0,
 		dmg = 13.0,
 		reach = 15.5,
+		arc = true,
 		attack_time = 1.0,
 		speed = 8.75,
 		radius = 0.45,
@@ -191,6 +193,9 @@ const DISADV := 0.7 # damage multiplier against your counter
 const CHARGE_RUN := 6.0
 ## A unit with reach >= this is ranged.
 const RANGED_REACH := 5.0
+## A ranged shot may not cross a wall unless the shooter or its target stands on a wall-top, or the shooter has `arc`
+## (a bow, shooting high: Hunter, Archer; not the Hexer's bolts). Arcing fire over a wall does this share of its damage.
+const ARC_DMG := 0.6
 
 ## Terrain modifiers, same for every side. Missing key = no effect. All values are multipliers or flags.
 ## speed: everyone moves at this factor. cav_speed / cav_dmg: extra factor for cavalry.

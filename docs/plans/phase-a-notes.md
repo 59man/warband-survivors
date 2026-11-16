@@ -77,3 +77,19 @@ defender ground unit outside `inner`) failed first: 154 unit-steps outside, the 
 BATTLE defence (seed 1): before Task 2 time=45.5 hero survives; after Task 2 time=52.7 hero dies; after this fix
 winner=0 time=51.2 survivors=0{hero:1,archer:74,recruit:60,spearman:100} step_avg=2.75 step_max=37.69. The remaining
 5.7 s against the pre-Task-2 line is not traced (candidates: the slot clamp, formation units engaging through the gate).
+
+## Task 3: walls block shots, archers arc over them
+
+`GameData.ARC_DMG = 0.6`; `arc = true` on the Hunter and the Archer (both carry bows in `tools/blender/units.py`); the
+Hexer ("shooter") carries a staff, so it does not arc. `BattleSim.over_wall(u, t)` = the line on `nav_for(u.side)` is
+not clear, unless the shooter is a tower or on a wall or the target is on a wall; `can_shoot` = not over a wall, or the
+shooter has `arc` and the target is within its reach. `_update` fires a ranged unit only if `can_shoot`; otherwise
+`_reshoot` aims at the nearest enemy it can shoot (`_nearest` with `_shooter` set filters in `_scan`), or with none sets
+`SimUnit.blocked` and retries at the next think while walking its path to its target like a cut-off melee unit.
+`_hit` multiplies by `ARC_DMG` when `over_wall`. Uses `nav != null`, not `_walled` (that is only true once a unit
+is posted on a wall). The hero (reach 6.5) counts as ranged, so it cannot hit across a wall either; the gate is never
+a ranged target (ranged units never pick it).
+Tests: 4 new in `test_siege.gd` (first run: flat shooter fired 9 times through the wall, arc hit for full damage 10.5
+vs 6.3 expected). BATTLE seed 1, old -> new: siege winner=0 time=18.4 -> 19.1, archer survivors 97 -> 95, step_avg
+3.86 -> 4.08; defence unchanged (51.2 s, same survivors), step_avg 2.71 -> 2.84; field (no walls) 4.72 -> 5.00, so
+about 5 % of the change is machine noise. Winners unchanged.

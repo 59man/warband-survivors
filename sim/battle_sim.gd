@@ -100,6 +100,7 @@ var _tnext := PackedInt32Array() # layer + id
 # searches it, so it never finds them and its search stays as short as without walls. _hl and _nl are where that
 # layer starts in _thead and _tnext; _layer and _nlayer the layer the current search reads (0 = everyone).
 var _walled := false
+var _shooter: SimUnit # set while _reshoot searches: _scan skips enemies it cannot shoot
 var _hl := 0
 var _nl := 0
 var _layer := 0
@@ -677,12 +678,15 @@ func _update(u: SimUnit) -> void:
 		var rch := _reach[u.id]
 		var dist := u.pos.distance_to(t.pos)
 		if (
-			dist > rch * STOP_AT
+			(dist > rch * STOP_AT or u.blocked)
 			and (u.mode == Mode.FREE or (u.mode == Mode.FORMATION and not u.ranged))
 		):
 			vel = u.pos.direction_to(t.pos if via == Vector2.INF else via) * speed
 		if u.cooldown <= 0.0 and dist <= rch + t.radius:
-			_hit(u, t)
+			if not u.ranged or can_shoot(u, t):
+				_hit(u, t)
+			else:
+				_reshoot(u)
 	if vel != Vector2.ZERO:
 		u.facing = vel.normalized()
 	elif t != null and t.pos != u.pos:
@@ -722,9 +726,42 @@ func _set_mods(u: SimUnit) -> void:
 	_reach[u.id] = u.reach * (u.mods.get("range", 1.0) if u.ranged else 1.0)
 
 
+## A shot is ready but its line is blocked by a wall: aim at the nearest enemy it can shoot instead (fires next step), or,
+## with none in reach, try again at the next think and walk its path towards its target meanwhile, as a cut-off melee
+## unit does (`blocked`, see _update).
+func _reshoot(u: SimUnit) -> void:
+	_shooter = u
+	var t := _nearest(u, u.pos, _reach[u.id] + CELL)
+	_shooter = null
+	u.blocked = t == null
+	if t != null:
+		u.target = t
+	else:
+		u.cooldown = THINK_EVERY * STEP
+
+
+## True if the shot from `u` to `t` crosses wall ground (a tower, a unit posted on a wall and a target on one shoot
+## over it freely). Tests the line on `u`'s own grid, so a defender may shoot out through its own standing gate.
+func over_wall(u: SimUnit, t: SimUnit) -> bool:
+	if nav == null or u.structure or u.on_wall or t.on_wall or t.structure:
+		return false
+	return not nav_for(u.side).line_clear(u.pos, t.pos)
+
+
+## May `u` shoot `t` now (reach apart): over no wall, or over one with arcing fire.
+func can_shoot(u: SimUnit, t: SimUnit) -> bool:
+	return (
+		not over_wall(u, t)
+		or (u.arc and u.pos.distance_to(t.pos) <= _reach[u.id] + t.radius)
+	)
+
+
 func _hit(u: SimUnit, t: SimUnit) -> void:
 	var charged := Combat.charge_applies(u, t)
 	var dmg := Combat.damage(u, t)
+	u.blocked = false
+	if u.ranged and over_wall(u, t):
+		dmg *= GameData.ARC_DMG
 	u.cooldown = u.attack_time * (0.5 if u.buff_time > 0.0 else 1.0)
 	u.run = 0.0
 	events.append(
@@ -1141,7 +1178,7 @@ func _scan(cav: bool, from: Vector2, i: int) -> void:
 	while i != -1:
 		var o := i
 		i = _tnext[_nlayer + i]
-		if _dead[o]:
+		if _dead[o] or (_shooter != null and not can_shoot(_shooter, units[o])):
 			continue
 		var d := from.distance_squared_to(_pos[o])
 		if cav and _is_rng[o]:

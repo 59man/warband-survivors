@@ -1,6 +1,8 @@
 extends RefCounted
 ## Siege rules: the gate blocks until it breaks, attackers go for it, the keep decides, structures are no troops.
 
+const WALL_T := CityLayouts.WALL_T
+
 var _events: Array[String] = []
 
 
@@ -388,3 +390,87 @@ func test_computer_defenders_stay_behind_their_gate() -> void:
 				first = "%s at %s, %.1f s" % [u.key, u.pos, s.time] if first == "" else first
 	T.ok(s.time > 10.0, "the battle ran: %.1f s" % s.time)
 	T.eq(out, 0, "defender unit-steps outside the walls (first: %s)" % first)
+
+
+## One shooter at the north wall's outer face minus `out`, one swarm unit `into` metres inside it (speed 0, plenty of hp),
+## 300 steps. `walls` false puts the same pair, same distance, in open ground north of the city. Returns
+## { hits, lost } (the target's hp lost).
+func _volley(arc: bool, out: float, into: float, walls := true) -> Dictionary:
+	var s := custom({ hunter = 1 }, { swarm = 1 }, Vector2.ZERO, Vector2.ZERO)
+	var shooter := s.units[0]
+	var target := s.units[1]
+	var x := s.inner.get_center().x
+	var y := s.inner.position.y
+	var from := Vector2(x, y - WALL_T - out)
+	var to := Vector2(x, y + into)
+	if not walls:
+		from -= Vector2(0.0, 60.0)
+		to = from + Vector2(0.0, out + WALL_T + into)
+	shooter.arc = arc
+	shooter.reach = 30.0
+	shooter.pos = from
+	shooter.slot = from
+	target.pos = to
+	target.slot = to
+	target.speed = 0.0
+	target.hp = 100000.0
+	target.max_hp = 100000.0
+	var hits := 0
+	for i in 300:
+		s.step()
+		for e in s.events:
+			hits += 1 if e.kind == "hit" and e.attacker == shooter.id else 0
+	return { hits = hits, lost = 100000.0 - target.hp }
+
+
+func test_flat_shooter_cannot_hit_through_a_wall() -> void:
+	var r := _volley(false, 10.0, 10.0)
+	T.eq(r.hits, 0, "no shot fired through the wall")
+	T.near(r.lost, 0.0, 0.001, "the target's hp is unchanged")
+	var open := _volley(false, 10.0, 10.0, false)
+	T.ok(open.hits > 0, "the same pair in open ground shoots: %d hits" % open.hits)
+
+
+func test_arc_shooter_hits_over_a_wall_for_less() -> void:
+	var r := _volley(true, 10.0, 10.0)
+	var open := _volley(true, 10.0, 10.0, false)
+	T.ok(r.hits > 0 and open.hits > 0, "hits over the wall %d, in the open %d" % [r.hits, open.hits])
+	T.near(
+		r.lost / r.hits,
+		GameData.ARC_DMG * open.lost / open.hits,
+		0.001,
+		"each hit over the wall is ARC_DMG of an open one",
+	)
+	var far := _volley(true, 25.0, 10.0) # 39 m: out of its reach, arc or not
+	T.eq(far.hits, 0, "arcing fire is still limited to its reach")
+
+
+func test_wall_top_shooter_hits_outside() -> void:
+	var s := custom({ spearman = 1 }, { hunter = 1 }, Vector2.ZERO, Vector2.ZERO, "human", 1, { rng = "walls" })
+	var gunner := s.units[1]
+	T.ok(gunner.on_wall, "the defender stands on a wall")
+	gunner.arc = false
+	var enemy := s.units[0]
+	# 15 m straight out from the wall (the wall spot nearest the gate is on the west wall: outside is -x)
+	enemy.pos = gunner.pos + Vector2(-15.0, 0.0)
+	enemy.slot = enemy.pos
+	enemy.speed = 0.0
+	enemy.hp = 100000.0
+	enemy.max_hp = 100000.0
+	for i in 300:
+		s.step()
+	T.ok(s.can_shoot(gunner, enemy), "can_shoot from a wall-top")
+	T.ok(enemy.hp < 100000.0, "the attacker lost %.0f hp" % (100000.0 - enemy.hp))
+
+
+## Attackers that cannot shoot over walls (Hexers) still end a siege: they find a target they can shoot, or the
+## battle runs to the siege time limit with the defender the winner.
+func test_blocked_shooters_do_not_stall_a_siege() -> void:
+	var s := custom({ shooter = 40 }, { swarm = 40 }, Vector2(-103.0, 0.0), Vector2(-18.0, 0.0), "ai")
+	for u in s.units:
+		T.ok(not u.arc, "no arc")
+		break
+	var steps := int(GameData.SIEGE_TIME_LIMIT / BattleSim.STEP) + 60
+	run_until(s, s.over, steps)
+	T.ok(s.over(), "the siege ended at %.0f s" % s.time)
+	T.ok(s.winner() != -1 or s.time >= GameData.SIEGE_TIME_LIMIT, "winner %d" % s.winner())
