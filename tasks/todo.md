@@ -62,54 +62,55 @@ grey-rectangle town plan, plain battle ground).
   **Look pass BUILT and MERGED into `main` 2026-11-15** (b5871f0): all 9 tasks, whole-branch review fixed, selfcheck
   386 tests exit 0, battle/campaign results unchanged, frame rate in `docs/decisions.md` "Look pass frame rate".
   Notes per task: `docs/plans/look-pass-notes.md` (small open items listed under Task 9).
-- **NEXT ACTION (2026-11-16):** Phase A (fixes) design + plan approved by the owner ("else approved", building
-  without check-ins). Plan: `docs/plans/phase-a-fixes.md` (14 tasks, routing table inside), notes
-  `docs/plans/phase-a-notes.md`, branch `phase-a`, worktree `.claude/worktrees/phase-a`. Phase B (siege rework) is
-  designed (`docs/superpowers/specs/2026-11-16-gameplay-phases-design.md`), its plan comes after Phase A.
-  Gamepad for new features deferred to phase 11 (owner 2026-11-16).
-  Progress: ledger `.claude/worktrees/phase-a/.superpowers/sdd/phase-a-fixes/progress.md` (gitignored). Tasks 1-8 done
-  on `phase-a` (head 88cd076): defenders inside, 4 m walls, gate for own side, walls block shots, hit flash
-  overlay, deployment (sim + UI, right-drag lines), no key hints + campaign help, map panel fixed, building pictures (9),
-  town list (10, in review). Owner notes of 2026-11-16 added Task 15 (field arena x2) and Task 16 (Ghoul weapon);
-  order now 10, 11, 12, 13, 15, 16, 14. Owner question open: `docs/user_task.md` task 15. Deferred minors for the final review are in the ledger.
-  gameplay phase: the fixes and siege rework below (plan it first, owner approves). Unit models are still built
+- **NEXT ACTION (2026-11-16, evening):** **Phase A BUILT and MERGED into `main`** (170011c): all 16 tasks (14 planned
+  + owner notes of 2026-11-16: field arena x2 with camera zoom-out 140 m, Ghoul axe), whole-branch review and its fix
+  wave (campaign panel key hints, walled-off shooters 90 -> 26 ms/step, deploy camera faces the enemy, right-drag stuck
+  over HUD, computer builds its keep). Selfcheck on `main` 443 tests exit 0, `--import` 0 errors. Notes per task:
+  `docs/plans/phase-a-notes.md`; numbers in `docs/decisions.md` ("Auto-resolve (phase A)", "Campaign difficulty
+  (phase A)"). Owner playtest task in `docs/user_task.md` (task 17). Next: write the Phase B plan (siege rework,
+  `docs/superpowers/specs/2026-11-16-gameplay-phases-design.md`) and get it approved before building.
+  Phase B list from the Phase A review (small, deferred): ranged units held in the standing gate's cells cannot be hit
+  by melee or flat fire (bounded: the gate still falls); a near-even computer-vs-computer auto-resolve can leave the
+  winner with no troops (a taken city ends up empty); the battle bed jumps -26 -> -60 dB on pause/end (may click); spec
+  says any group may stand on walls, code allows ranged only (`GameData.WALL_GROUPS`) - asked the owner in task 17.
+  Unit models are still built
   from simple shapes; "really realistic" (sculpted / AI-generated meshes) is his call after the look test.
 - [x] Menus: key / pad button beside each action; campaign map and town reworked (look pass, 2026-11-15).
 - [x] Back = Esc plus an on-screen Back button; Enter never goes back (look pass). Pad B: closes menus and the pause panel; decide the rest in phase 11.
 - [ ] Campaign map army control is hard to use; needs a better UI. He did not know how to start a siege.
-- [ ] Siege bug: as attacker, the defending soldiers stood outside the walls.
-- [ ] Phase 1 campaign: won in about 5 min, the computer opponent seemed to do nothing; units felt weak but he won
+- [x] (Phase A) Siege bug: as attacker, the defending soldiers stood outside the walls.
+- [x] (Phase A) Phase 1 campaign: won in about 5 min, the computer opponent seemed to do nothing; units felt weak but he won
       every battle almost without recruiting. Check campaign AI activity and balance.
 - [x] Sounds replaced (look pass): arrow, clash1-3, order horn. Owner still to listen (look test).
       ElevenLabs: allowed, all free-account credits may be spent.
 - [ ] Siege rework (Total War Warhammer style): siege equipment (ram, tower, ladders) built over turns, faster with
       more soldiers; units with a siege trait (break walls) can assault at once; defenders can sally out; attrition
       during a siege.
-- [ ] Gate does not open when the defender wants to sally out.
-- [ ] Walls too thin, make them thicker.
-- [ ] Garrison placement: almost impossible to set a formation, e.g. put troops properly on the walls or on towers.
+- [x] (Phase A) Gate does not open when the defender wants to sally out.
+- [x] (Phase A) Walls too thin, make them thicker.
+- [x] (Phase A) Garrison placement: almost impossible to set a formation, e.g. put troops properly on the walls or on towers.
 - [x] Campaign map: army banner pins are selectable, the panel says what to do next (look pass). Owner to confirm.
-- [ ] Auto-resolve too generous: he won a whole `phase-2` campaign with auto-resolve only. Rebalance
+- [x] (Phase A) Auto-resolve too generous: he won a whole `phase-2` campaign with auto-resolve only. Rebalance
       (`AutoResolve.strength`; it rates a spearman about 29 swarm units).
 - Towers: keep their strength for now, rebalance later (owner). 
 - Frame rate in his real window matches the hidden-display numbers (`docs/decisions.md` "Battle size (phase 1)").
 
 ## Owner feedback after the look test (2026-11-15; his words in `docs/user_task_finished.md` task 13)
 Screenshots: `docs/reference_screenshots/2026-11-15_*.png`.
-- [ ] Map side panel: text overflows the screen (End turn button pushed off the bottom with a long army list) and the
+- [x] (Phase A) Map side panel: text overflows the screen (End turn button pushed off the bottom with a long army list) and the
       panel changes size when an army is selected; the bottom hint line runs into the panel. Fixed-size panel,
       scroll or shorten the army list. (His window was the real 1280x800-ish desktop window, not xvfb.)
-- [ ] Remove the key / pad hints next to buttons and in the hint lines; show controls only in a tutorial / help.
+- [x] (Phase A) Remove the key / pad hints next to buttons and in the hint lines; show controls only in a tutorial / help.
       (Reverses the 2026-11-15 "show keys next to titles" item: hints belong in a tutorial, not always on screen.)
-- [ ] Town screen: interactive buildings need real, recognisable art (not ink boxes); the building list panel is
+- [x] (Phase A) Town screen: interactive buildings need real, recognisable art (not ink boxes); the building list panel is
       "terrible": make it like other strategy games, with icons/symbols, easy to read. Reference: Total War: Rome
       (Remastered) menus, mood only.
-- [ ] Too easy: he won with one manual battle (only a charge order) and two auto-resolves, without recruiting.
+- [x] (Phase A) Too easy: he won with one manual battle (only a charge order) and two auto-resolves, without recruiting.
       (Auto-resolve already listed as too generous.)
-- [ ] Pre-battle setup for every battle: place and form up the army before it starts (today only the siege garrison).
-- [ ] Archers must not shoot through walls; only over walls when their stats allow (range / arc).
+- [x] (Phase A) Pre-battle setup for every battle: place and form up the army before it starts (today only the siege garrison).
+- [x] (Phase A) Archers must not shoot through walls; only over walls when their stats allow (range / arc).
 - [ ] Battlefield variety: different maps / terrain per battle.
-- [ ] Sound: an ambient battle noise bed even when no units are clashing; music later. Arrow still does not sound
+- [x] (Phase A) Sound: an ambient battle noise bed even when no units are clashing; music later. Arrow still does not sound
       like an arrow.
 - Units "look fine"; he waits for animations (phase 10).
 
@@ -123,7 +124,7 @@ Screenshots: `docs/reference_screenshots/2026-11-15_*.png`.
 - [ ] Steam Deck test: LAST, phase 11, after version one is complete (owner decision). Never earlier.
 
 ## Found by agents, to fix
-- [ ] About 2000 units in a siege log "Too many instances using shader instance variables" (Godot limit 4096): the
+- [x] (Phase A) About 2000 units in a siege log "Too many instances using shader instance variables" (Godot limit 4096): the
       `instance uniform float flash` in `view/team_colour.gdshader`. Fix before big sieges (phase 2). Found in Task 9.
 
 ## Owner playtest of phase 0 (2026-11-14)
