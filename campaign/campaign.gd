@@ -202,7 +202,8 @@ func path(from_node: int, to_node: int) -> Array[int]:
 ## faction (or the owner's relief army) meets the besiegers in a field battle before anything else. An empty unowned
 ## city it enters is taken. Returns { } or the battle, also put in state.pending_battle: {kind ("field"|"siege"),
 ## node, city (-1 for field), attacker (army id), attacker_armies (ids), defender_faction, defender_armies (ids)}. An
-## army that has not arrived keeps `target`; arrival clears it.
+## army that has not arrived keeps `target`; arrival clears it. Sent to the node it stands on (the winner of a field
+## battle there keeps that node as its target), it arrives there again: it besieges or takes the city.
 func move_army(army: int, to_node: int) -> Dictionary:
 	var a: Dictionary = state.armies[army_index(army)]
 	if not state.pending_battle.is_empty():
@@ -210,7 +211,7 @@ func move_army(army: int, to_node: int) -> Dictionary:
 	_sync_sieges()
 	var steps := path(a.node, to_node)
 	a.target = to_node
-	for i in range(1, steps.size()):
+	for i in range(0 if steps.size() == 1 else 1, steps.size()):
 		if a.moves_left <= 0:
 			break
 		var node := steps[i]
@@ -245,7 +246,8 @@ func move_army(army: int, to_node: int) -> Dictionary:
 				foes,
 			)
 		a.node = node
-		a.moves_left -= 1
+		if i > 0: # standing where it is costs no move
+			a.moves_left -= 1
 		if city >= 0 and (owner < 0 or enemy_city): # empty, so taken
 			state.cities[city].owner = a.faction
 			state.cities[city].siege = { }
@@ -352,7 +354,7 @@ func assault(city: int) -> Dictionary:
 	attackers.assign(s.armies)
 	var defenders: Array[int] = []
 	for id in state.armies_at(state.cities[city].node):
-		if state.armies[army_index(id)].faction != s.faction:
+		if state.armies[army_index(id)].faction == state.cities[city].owner:
 			defenders.append(id)
 	return _start_battle(
 		"siege",
@@ -395,8 +397,8 @@ func _siege_round() -> void:
 			c.food = mini(c.food + 1, CampaignData.FOOD[c.size])
 			continue
 		var defended: bool = not c.garrison.is_empty()
-		for id in state.armies_at(c.node):
-			defended = defended or state.armies[army_index(id)].faction != s.faction
+		for id in state.armies_at(c.node): # only the owner's armies defend it, not a third faction's
+			defended = defended or state.armies[army_index(id)].faction == c.owner
 		if not defended:
 			c.owner = s.faction
 			c.siege = { }

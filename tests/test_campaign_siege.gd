@@ -185,6 +185,41 @@ func test_a_third_faction_fights_the_besieger_first() -> void:
 	T.ok(not c.siege_of(TOWN).is_empty(), "the siege waits for the result")
 
 
+## The third faction won its field battle on the city's node (the besieger is gone): on its next move to that node
+## it besieges the city instead of standing there for good (review of Task 3).
+func test_the_winner_of_a_field_battle_on_a_city_node_besieges_it_next() -> void:
+	var c := besieging()
+	c.state.factions.append(
+		{ key = "dead", controller = "human", gold = 0, home = 2, alive = true }
+	)
+	var id := c.add_army(2, 9, { swarm = 30 })
+	c.move_army(id, TOWN)
+	c.state.pending_battle = { } # as if the field battle was fought and the besieger destroyed
+	c.state.armies.remove_at(c.army_index(0))
+	var a: Dictionary = c.state.armies[c.army_index(id)]
+	a.moves_left = 3
+	var r := c.move_army(id, a.target)
+	T.eq(r, { kind = "siege_started", city = TOWN }, "it besieges the city it stands on")
+	T.eq(c.siege_of(TOWN).faction, 2, "its own siege")
+
+
+## An army of a third faction standing on a besieged city's node is not the city's defender: an empty garrison still
+## falls and the assault does not put it on the defender's side.
+func test_a_third_faction_army_on_the_node_does_not_defend_the_city() -> void:
+	var c := besieging()
+	c.state.factions.append(
+		{ key = "dead", controller = "human", gold = 0, home = 2, alive = true }
+	)
+	var id := c.add_army(2, 3, { swarm = 30 })
+	c.siege_of(TOWN).ladder_points = 1000.0
+	var r := c.assault(TOWN)
+	T.ok(id not in r.get("defender_armies", []), "not among the defenders")
+	c.state.pending_battle = { }
+	c.state.cities[TOWN].garrison = { }
+	c._new_round()
+	T.eq(c.state.cities[TOWN].owner, 0, "the empty city fell to the besieger")
+
+
 func test_the_defender_relieving_the_city_fights_the_besieger() -> void:
 	var c := besieging()
 	var id := c.add_army(1, 9, { swarm = 30 })

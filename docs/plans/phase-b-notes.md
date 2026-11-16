@@ -171,3 +171,14 @@ Every run ends (at the 80-turn limit now, no winner). Why: the bot's 230 men nee
 (0.02 per man per round), lose 3 % a round meanwhile and the Dead (whose chargers assault at once) retake cities.
 That is the new pace of a siege, not a hang; the bot never reinforces. Balance is the owner's playtest; the knobs are
 `LADDER_POINTS`, `LADDER_COST`, `SIEGE_ATTRITION`, `FOOD`.
+
+### Task 3 fix after review
+
+- An army that won a field battle on an enemy city's node kept that node as its target; the next `move_army` got a
+  one-node path, skipped it and cleared the target, so the army stood there for good (the computer's faction then never
+  sortied again). Now an army sent to the node it stands on arrives there again: it besieges or takes the city.
+  Standing still costs no move. Marching away from the node stays free.
+- Only the city owner's armies defend it: a third faction's army on the node no longer stops an empty garrison from
+  falling and is not put on the defender's side of an assault.
+- Deferred to Task 7 (the computer's siege play): a computer besieger assaults on the turn after it arrives, never on
+  the arrival turn. Deferred to Task 4: gate repair still runs while the city is besieged.
