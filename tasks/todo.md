@@ -36,6 +36,7 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
   actions, the siege rework, then test again); get it approved before building. Work in worktrees
   (`.claude/worktrees/`), never in the main checkout: the owner plays there (it was on `phase-2` at the merge).
 - Owner 2026-11-15: no gamepad; pad testing waits for the Steam Deck phase.
+- Open (found in phase A, Task 7): many army banners on one map node run in a row across the map, past its edge.
 - Small open items from Task 17: the battle HUD status line shows the faction key ("Humans", "Dead") instead of the
   faction name; a fresh campaign offers auto-resolve on the first siege (odds about 3.2, the hero is 13 % of it).
 - Scripted campaign: the Humans' bot wins every seed by turn 42 (only 2 fought battles); balance is the owner's call.
@@ -64,9 +65,10 @@ grey-rectangle town plan, plain battle ground).
   `docs/plans/phase-a-notes.md`, branch `phase-a`, worktree `.claude/worktrees/phase-a`. Phase B (siege rework) is
   designed (`docs/superpowers/specs/2026-11-16-gameplay-phases-design.md`), its plan comes after Phase A.
   Gamepad for new features deferred to phase 11 (owner 2026-11-16).
-  Progress: ledger `.claude/worktrees/phase-a/.superpowers/sdd/phase-a-fixes/progress.md` (gitignored). Tasks 1-5 done
-  on `phase-a` (head 954dce5): defenders inside, 4 m walls, gate for own side, walls block shots, hit flash
-  overlay, deployment in the sim. Task 8 running; order 8, 6, 7, 9, 10, 11, 12, 13, 14.
+  Progress: ledger `.claude/worktrees/phase-a/.superpowers/sdd/phase-a-fixes/progress.md` (gitignored). Tasks 1-8 done
+  on `phase-a` (head 88cd076): defenders inside, 4 m walls, gate for own side, walls block shots, hit flash
+  overlay, deployment (sim + UI, right-drag lines), no key hints + campaign help, map panel fixed. Task 9 running;
+  then 10, 11, 12, 13, 14. Deferred minors for the final review are in the ledger.
   gameplay phase: the fixes and siege rework below (plan it first, owner approves). Unit models are still built
   from simple shapes; "really realistic" (sculpted / AI-generated meshes) is his call after the look test.
 - [x] Menus: key / pad button beside each action; campaign map and town reworked (look pass, 2026-11-15).
