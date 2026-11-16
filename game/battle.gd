@@ -152,6 +152,7 @@ func _process(delta: float) -> void:
 		return
 	var blend := _acc / BattleSim.STEP
 	var move := Vector2.ZERO
+	audio.running = not (paused or over or deploying)
 	if not paused and not over:
 		if mode == "captain" and _hero() == null:
 			mode = "command" # the Captain fell

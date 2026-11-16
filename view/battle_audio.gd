@@ -1,7 +1,8 @@
 class_name BattleAudio
 extends Node
 ## Battle sounds. Sim events become clips near the camera focus: melee clashes, arrows, gate hits and the gate
-## break, plus a distant-melee loop whose volume follows the hits per second heard, an order horn and the result
+## break, plus a distant-battle loop that never drops below LOOP_FLOOR_DB while the battle runs (silent in deployment
+## and pause) and swells with the hits per second heard, an order horn and the result
 ## stings. Players are pooled (MAX_VOICES one-shots, one loop, one sting); none is created while playing.
 ## Sounds are not positional: a hit is heard or not by its distance to the camera focus (HEAR_RADIUS).
 
@@ -11,10 +12,12 @@ const DIR := "res://assets/sounds/"
 const CLASH := ["clash_1", "clash_2", "clash_3"]
 const LOOP_FULL_HPS := 30.0 # hits per second heard at which the loop is at full volume
 const LOOP_SILENT_DB := -60.0
+const LOOP_FLOOR_DB := -26.0 # the quiet battle bed under everything while the battle runs
 const LOOP_FULL_DB := -8.0
 const LOOP_SMOOTH := 1.5 # seconds the heard hit rate is averaged over
 const HIT_DB := -6.0
 
+var running := true # false in deployment and pause (set by Battle): the loop is silent
 var _camera: CameraRig
 var _voices: Array[AudioStreamPlayer] = []
 var _next := 0
@@ -125,7 +128,8 @@ func tick(delta: float) -> void:
 	var k := 1.0 - exp(-delta / LOOP_SMOOTH)
 	_rate = lerpf(_rate, _heard / maxf(delta, 0.001), k)
 	_heard = 0
-	_loop.volume_db = lerpf(LOOP_SILENT_DB, LOOP_FULL_DB, clampf(_rate / LOOP_FULL_HPS, 0.0, 1.0))
+	var swell := clampf(_rate / LOOP_FULL_HPS, 0.0, 1.0)
+	_loop.volume_db = lerpf(LOOP_FLOOR_DB, LOOP_FULL_DB, swell) if running else LOOP_SILENT_DB
 
 
 func _in_range(e: Dictionary, sim: BattleSim) -> bool:

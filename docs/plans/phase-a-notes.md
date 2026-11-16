@@ -214,3 +214,12 @@ sortie test became the 2-turn schedule test (and now checks the "no sortie on th
 `test_dead_army_arrives` empties Harrowgate so the odds allow the siege, `test_income` zeroes the Dead's keep so they cannot
 build. Odds of the opening sortie from Vellmoor at the Humans' capital are 0.07 with the hero army home, 0.56 without it: the
 Dead do not attack the capital early any more.
+
+## Task 13
+Battle bed: `BattleAudio.running` (set by `Battle._process` to not paused / over / deploying); while running the loop
+volume goes from `LOOP_FLOOR_DB` (-26 dB) with no hits up to `LOOP_FULL_DB` with the hit rate; not running it is silent
+(-60 dB). The old `battle_loop.ogg` was too clashy for a quiet bed (regular clash spikes in its spectrogram), so both
+sounds were regenerated with the local Stable Audio 3 Small-SFX model (free, no ElevenLabs credits spent): a 20 s
+distant-battle loop (-20 LUFS, crossfaded loop point) and a 0.95 s arrow, whoosh rising into a thud (-21 LUFS, like
+the clashes). Picked by spectrogram and envelope, not by ear: the owner listens in the Task 14 owner task. Sony Woosh
+takes of the arrow started with the hit and had no whoosh, so they were not used.
