@@ -16,6 +16,8 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ### 17. Play Phase A (your playtest fixes) on `main`
 
+**Owner 2026-11-16: playtest after Phase B (or the phase after), not now.** The list stays for that playtest.
+
 Phase A is merged into `main`. Start the game with `tools/play.sh` (it imports first), play a campaign and a few quick
 battles, and say under **Your comments:** how each of these feels:
 
@@ -25,8 +27,7 @@ battles, and say under **Your comments:** how each of these feels:
    the battle.
 2. Sieges: defenders start inside the walls (now 4 m thick); your own gate opens for your troops (sally out and back);
    archers no longer shoot through walls, only hunters and archers arc over them; as a defender you can put your ranged
-   troops on the wall-tops and tower decks. **Question:** today only ranged troops may stand on the walls. Should
-   infantry be allowed up there too?
+   troops on the wall-tops and tower decks. (Answered 2026-11-16: infantry may stand on the walls too, built in Phase B.)
 3. The field battle map is twice as big and the camera zooms out to 140 m. Is it big enough for tactics now? Hills,
    forests and marshes cover about a fifth of it (same share as before): too cluttered?
 4. Campaign: the computer now builds, picks the city it has the best odds against, keeps a garrison home when you come
