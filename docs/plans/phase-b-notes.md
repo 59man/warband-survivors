@@ -13,8 +13,12 @@ What changed against the plan:
 - `depth` is the ground from the wall's inner face to the arena's east edge (rounded up to the 2 m nav grid). The
   town (`BattleSetup.inner`) is all of it, the whole arena height. The keep stands 4 m in front of the east edge.
 - Wall centre lines: village -26 (not -27, so every block stays on the 2 m grid; the town is 1 m off centre), town
-  -42, city -62. Towers at y +-9, +-33, +-57 (village 2, town 4, city 6 places; odd centres keep the 6 m block on the
-  grid), ladder spots at y +-21, +-45, +-69 (2/4/6): 9 m clear of every tower block and 18 m of the gate.
+  -42, city -62. Towers and ladder spots take turns along each stretch, evenly spaced from the gate to the edge of
+  min_arena, a tower first (fix after review, see below): village towers +-17, ladders +-45; town towers +-13, +-51,
+  ladders +-32, +-70; city towers +-13, +-43, +-75, ladders +-27, +-60, +-92 (2/4/6 each; odd tower centres keep the
+  6 m block on the grid; every spot at least 7 m clear of the gate and 11 m of every tower block).
+  The town's and city's barracks and market moved 14 m further from the gate's line (town y -40 / 32, city -52 / 42)
+  so the plan's tower and wall places beside the gate do not overlap them at the smaller plan scale.
   `attack_at` stays about 55 m west of the wall's outer face, `defend_at` 12 to 28 m inside, as before.
 - One gate for every size (controller ruling): several gates touch the gate unit, both nav grids, the view and the AI.
 - `BattleSetup.CITY_FROM_EDGE` and `CITY_EAST_MARGIN` are gone (the wall's place follows `depth`).
@@ -22,7 +26,8 @@ What changed against the plan:
   read `inner`, the gate and the blocks, never the ring. `_wall_spots` now fills the two long stretches (about 125 spots
   for the town at 160 m height), nearest the gate first; the long wall rects tile with 4 m pieces (screenshots).
 - The city screen draws the wall as a band across the whole plan height on the west, the gate, the tower places, the
-  town behind; `plan_scale` fits the gate, towers, keep and buildings (city 4.8 px/m, was 6.0; town 8.0, was 9.1).
+  town behind; `plan_scale` fits the gate, towers, keep and buildings (with the spread towers: city 3.7 px/m, was
+  6.0; town 5.4, was 9.1; village 10, as before).
 - `tests/test_city_view.gd`: the town's wall is now 40 kit pieces (two 77 m stretches), was 68 (five ring rects).
 - `tests/test_siege.gd`: the shoot-over-a-wall pair stands across the west wall 30 m north of the gate (was the
   ring's north wall); the town setup has 12 blocks (was 15).
@@ -32,7 +37,7 @@ What changed against the plan:
   wall clock). On the old ring the same runs ended at 58 s (village), 404 s (town) and 900 s (city), so the town/city
   stall at 2000 is older than this task: after the gate breaks, a third of the attackers hold the keep's yard in
   formation next to defenders holding there too and kill about one a second (diagnosed: 336 attackers alive from 50 s
-  on, 852 defenders, gate down at 10 s).
+  on, 852 defenders, gate down at 10 s). Controller ruling: this stall is Task 2's (siege AI), not fixed here.
 
 Measured, before (HEAD ad981af, ring) and after (seed 1 scripted battles; siege_balance all cases, town):
 
@@ -54,3 +59,19 @@ Every siege still ends. The one balance change: at wall level 2 the town's four 
 four towers on the attacked wall the 1.5:1 attackers die before the gate breaks, so `gate_time` misses its 30 to 120 s
 target. Left for the owner's playtest (balance is judged by playing); spreading the towers further apart or a weaker
 level-2 tower are the knobs.
+
+### Task 1 fix after review: towers cover the wall, not the gate
+
+Controller ruling on the first measurement: on a straight wall the towers are spread along each stretch,
+interleaved with the ladder spots (numbers above), at most one pair near the gate. Re-measured (siege_balance all
+cases, town; scripted battles seed 1):
+
+| case | before (ring) | first straight wall (4 towers at +-9, +-33) | towers spread (+-13, +-51) |
+|---|---|---|---|
+| walls_hold (target defender >= 3/5) | 5/5, 90.0 s | 5/5, 76.2 s | 5/5, 96.6 s |
+| gate_time (target 30 to 120 s) | 78.3 s, 5 breaks | - (0 breaks) | 91.7 s, 3 breaks |
+| no_walls (target >= 2 fewer than walls_hold) | 0/5, 24.1 s | 1/5, 25.9 s | 2/5, 25.5 s |
+| assault (target <= 1/5, lost_whole 0) | 0/5, gate 23.4 s, 48.9 s | 0/5, gate 23.4 s, 50.2 s | 0/5, gate 24.1 s, 50.2 s |
+
+Every target is met again. Scripted battles: siege winner 0 at 19.1 s (step_avg 3.88), defence winner 0 at 52.4 s
+(step_avg 2.62); the four field presets unchanged.

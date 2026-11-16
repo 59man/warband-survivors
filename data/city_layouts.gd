@@ -6,7 +6,9 @@ class_name CityLayouts
 ## from the same numbers. `piece` of a building is the CampaignData.BUILDINGS key it stands for, or "house" (scenery).
 ## wall_x: the wall's centre line. gate_y: the gate's middle. towers: tower places as y along the wall, nearest the
 ## gate first (the campaign builds them in this order). ladders: ladder spots as y on the wall's outer face, nearest the
-## gate first, each at least one gate width clear of the gate and of every tower.
+## gate first. Towers and ladders take turns, evenly spaced along each stretch from the gate to min_arena's edge (a
+## tower first), so the towers cover the whole wall, not the gate; each is at least one gate width clear of the gate
+## and of the others. Tower centres are odd, so the 6 x 6 m block stays on the 2 m grid.
 
 ## Thickness of the wall, the gate and the wall-top, metres.
 const WALL_T := 4.0
@@ -17,8 +19,8 @@ const VILLAGE := {
 	wall_x = -26.0,
 	gate_y = 0.0,
 	depth = 50.0,
-	towers = [-9.0, 9.0], # odd, so the 6 x 6 m block stays on the 2 m grid
-	ladders = [-21.0, 21.0],
+	towers = [-17.0, 17.0],
+	ladders = [-45.0, 45.0],
 	keep = { rect = Rect2(10, -6, 12, 12), zone = Vector2(5, 0), r = 5.0 },
 	buildings = [
 		{ piece = "barracks", rect = Rect2(-14, -16, 10, 6) },
@@ -35,12 +37,12 @@ const TOWN := {
 	wall_x = -42.0,
 	gate_y = 0.0,
 	depth = 80.0,
-	towers = [-9.0, 9.0, -33.0, 33.0],
-	ladders = [-21.0, 21.0, -45.0, 45.0],
+	towers = [-13.0, 13.0, -51.0, 51.0],
+	ladders = [-32.0, 32.0, -70.0, 70.0],
 	keep = { rect = Rect2(20, -8, 16, 16), zone = Vector2(13, 0), r = 6.0 },
-	buildings = [
-		{ piece = "barracks", rect = Rect2(-20, -26, 14, 8) },
-		{ piece = "market", rect = Rect2(-20, 16, 12, 8) },
+	buildings = [ # barracks and market stand away from the gate: the plan's wall and tower places sit beside it
+		{ piece = "barracks", rect = Rect2(-20, -40, 14, 8) },
+		{ piece = "market", rect = Rect2(-20, 32, 12, 8) },
 		{ piece = "house", rect = Rect2(0, -24, 6, 5) },
 		{ piece = "house", rect = Rect2(0, 18, 6, 5) },
 		{ piece = "house", rect = Rect2(20, -26, 6, 5) },
@@ -55,12 +57,12 @@ const CITY := {
 	wall_x = -62.0,
 	gate_y = 0.0,
 	depth = 120.0,
-	towers = [-9.0, 9.0, -33.0, 33.0, -57.0, 57.0],
-	ladders = [-21.0, 21.0, -45.0, 45.0, -69.0, 69.0],
+	towers = [-13.0, 13.0, -43.0, 43.0, -75.0, 75.0],
+	ladders = [-27.0, 27.0, -60.0, 60.0, -92.0, 92.0],
 	keep = { rect = Rect2(36, -10, 20, 20), zone = Vector2(27, 0), r = 8.0 },
-	buildings = [
-		{ piece = "barracks", rect = Rect2(-44, -38, 16, 10) },
-		{ piece = "market", rect = Rect2(-44, 28, 14, 10) },
+	buildings = [ # as in the town
+		{ piece = "barracks", rect = Rect2(-44, -52, 16, 10) },
+		{ piece = "market", rect = Rect2(-44, 42, 14, 10) },
 		{ piece = "house", rect = Rect2(-8, -38, 6, 6) },
 		{ piece = "house", rect = Rect2(8, -38, 6, 6) },
 		{ piece = "house", rect = Rect2(24, -38, 6, 6) },
