@@ -6,6 +6,7 @@ extends RefCounted
 
 var state: CampaignState
 var rng := RandomNumberGenerator.new() # state kept in state.rng_state; call sync_rng() after drawing
+var recruited := { } # faction -> troops hired in this session (a measure for tests/scripted_campaign.gd, not saved)
 
 
 static func create(campaign_seed: int) -> Campaign:
@@ -116,6 +117,7 @@ func recruit(city: int, key: String) -> bool:
 	var c: Dictionary = state.cities[city]
 	state.factions[c.owner].gold -= GameData.UNITS[key].cost * CampaignData.RECRUIT_BATCH
 	_add(c.garrison, key, CampaignData.RECRUIT_BATCH)
+	recruited[c.owner] = recruited.get(c.owner, 0) + CampaignData.RECRUIT_BATCH
 	return true
 
 
@@ -275,7 +277,11 @@ func battle_setup(size: float, cap := GameData.MAX_BATTLE_UNITS) -> BattleSetup:
 	st.terrain = BattleSetup.random_terrain(
 		terrain_rng,
 		st.arena,
-		CampaignData.BATTLE_TERRAIN,
+		(
+			CampaignData.BATTLE_TERRAIN
+			if st.kind == "siege"
+			else BattleSetup.field_terrain_count(CampaignData.BATTLE_TERRAIN)
+		),
 		st.sides[0].at,
 	)
 	if st.kind == "siege":
@@ -303,7 +309,7 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 			}
 		)
 	st.scale_units(size, cap)
-	st.arena = BattleSetup.arena_for(st.total_units())
+	st.arena = BattleSetup.arena_for(st.total_units(), pb.kind != "siege")
 	if pb.kind == "siege":
 		var c: Dictionary = state.cities[pb.city]
 		var wall: int = c.buildings.get("wall", 0)
@@ -440,8 +446,8 @@ static func unit_value(key: String) -> int:
 	return 0
 
 
-## The strength of the person's side over the other's (AutoResolve.side_strength, campaign counts, gate included);
-## the UI offers auto_resolve at AUTO_RESOLVE_ODDS or more. The person's side is the human faction in the battle;
+## The strength of the person's side over the other's (AutoResolve.side_strength, campaign counts, gate included), a
+## ratio of squared (Lanchester) strengths: 4 x the troops is odds 16. The UI offers auto_resolve at AUTO_RESOLVE_ODDS or more. The person's side is the human faction in the battle;
 ## with two human factions (or none) it is the attacker's. INF when the other side has no strength.
 func odds() -> float:
 	var st := _base_setup(1.0, NO_CAP)

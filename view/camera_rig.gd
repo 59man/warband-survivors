@@ -5,7 +5,7 @@ extends Node3D
 ## Vector2.UP.rotated(-yaw) in sim space. Pitch is fixed. Feel tunables live here, not in Data.
 
 const MIN_DISTANCE := 10.0
-const MAX_DISTANCE := 70.0
+const MAX_DISTANCE := 140.0 # Task 15: the whole frontage of a 400-unit field battle on its 320 m wide arena
 const PAN_SPEED := 0.8 # m/s per metre of distance at full input
 const ROTATE_SPEED := 1.5 # rad per unit of rotate_by
 const ZOOM_SPEED := 1.0 # m per unit of zoom_by

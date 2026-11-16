@@ -2,7 +2,7 @@ class_name CampaignScene
 extends Node
 ## The campaign as a scene: owns the Campaign (static `current`, so it survives a battle scene), shows the map, saves
 ## slot "auto" at the start of every human turn, and has the in-game menu (Esc / Start): Save, Load, Quit to main menu.
-## A battle is handed over from here: the pre-battle panel (A: Fight, X: Auto-resolve when the odds allow) sets
+## A battle is handed over from here: the pre-battle panel (Fight, Auto-resolve when the odds allow) sets
 ## Battle.pending and Battle.return_scene and changes scene; when the battle scene comes back, _ready applies
 ## Battle.last_result with Battle.last_setup and shows what was lost. The same panel shows the end of the campaign.
 ## Dev aid: `-- --campaign-shot=<prefix>` (given to the main menu) saves <prefix>_map.png, _path.png,
@@ -21,8 +21,8 @@ static var save_dir := SaveGame.DIR
 
 var map: MapScreen
 var city_screen: CityScreen
-var flow_a: Button # the panel's A button: Fight, Continue or Main menu
-var flow_x: Button # its X button: Auto-resolve, shown only when it is offered
+var flow_a: Button # the panel's first button: Fight, Continue or Main menu
+var flow_x: Button # its second button: Auto-resolve, shown only when it is offered
 var menu_open := false
 var ui_sound: UiSound
 var _layer: CanvasLayer
@@ -118,7 +118,7 @@ func _advance() -> void:
 				"over",
 				"VICTORY" if won else "DEFEAT",
 				"%s now holds every city." % name if won else "%s has taken the home city." % name,
-				"A: Main menu",
+				"Main menu",
 			)
 		_:
 			show_map()
@@ -166,8 +166,8 @@ func _show_battle_panel() -> void:
 		"battle",
 		info.kind,
 		body.strip_edges(),
-		"A: Fight",
-		"X: Auto-resolve" if current.odds() >= CampaignData.AUTO_RESOLVE_ODDS else "",
+		"Fight",
+		"Auto-resolve" if current.odds() >= CampaignData.AUTO_RESOLVE_ODDS else "",
 	)
 
 
@@ -224,7 +224,7 @@ func _show_summary(info: Dictionary, res: Dictionary) -> void:
 				else "%s holds." % info.city
 			)
 		)
-	_show_flow("summary", "%s  -  %s" % [title, info.kind], "\n".join(lines), "A: Continue")
+	_show_flow("summary", "%s  -  %s" % [title, info.kind], "\n".join(lines), "Continue")
 
 
 func _count(units: Dictionary) -> int:
@@ -385,7 +385,7 @@ func _build_menu() -> void:
 	box.add_theme_constant_override("separation", 10)
 	p.add_child(box)
 	UiTheme.heading(box, "Menu")
-	_menu_buttons.resume = UiTheme.action_button(box, "Resume", &"pause", Vector2(640, 52))
+	_menu_buttons.resume = UiTheme.button(box, "Resume", Vector2(640, 52))
 	_menu_buttons.resume.pressed.connect(close_menu)
 	for slot in SLOT_ROWS:
 		var row := HBoxContainer.new()
@@ -460,6 +460,16 @@ func _shots(prefix: String) -> void:
 	current.add_army(1, 12, { swarm = 663 })
 	map.refresh()
 	await _shot(prefix + "_map.png")
+	if "--many-armies" in OS.get_cmdline_user_args():
+		# A prop for the picture only: 20 armies on the home node, to see the side panel scroll.
+		var own: int = current.state.current
+		for i in 20:
+			current.add_army(own, current.state.factions[own].home, { spearman = 10 + i })
+		map.refresh()
+		await _shot(prefix + "_many.png")
+		map.army_pin(current.state.armies[-1].id).pressed.emit()
+		await _shot(prefix + "_many_selected.png")
+		map.selected = -1
 	map.army_pin(current.state.armies[0].id).pressed.emit() # select the army by its banner, as A does
 	map.node_buttons[5].grab_focus()
 	await _shot(prefix + "_path.png")

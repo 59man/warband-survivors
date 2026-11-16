@@ -128,8 +128,8 @@ func test_panel_is_readable_and_on_screen() -> void:
 		if w != s._flow_body:
 			T.ok(SCREEN.encloses(w.get_global_rect()), "'%s' inside 1280x800" % w.get("text"))
 	T.ok(seen > 0, "has text")
-	T.ok(s.flow_a.text.contains("A"), "A is named on its button")
-	T.ok(s.flow_x.text.contains("X"), "X is named on its button")
+	T.eq(s.flow_a.text, "Fight", "plain label, no key")
+	T.eq(s.flow_x.text, "Auto-resolve", "plain label, no key")
 
 
 func test_fight_hands_a_setup_to_the_battle() -> void:
@@ -201,8 +201,13 @@ func test_auto_resolve_only_with_the_odds() -> void:
 	T.near(even.current.odds(), 1.0, 0.001, "odds 1")
 	T.ok(not even.flow_x.visible, "not offered at odds 1")
 	var strong := _scene(_field(4))
-	T.near(strong.current.odds(), 4.0, 0.001, "odds 4")
-	T.ok(strong.flow_x.visible, "offered at odds 4")
+	T.near(
+		strong.current.odds(),
+		16.0,
+		0.001,
+		"four times the troops is odds 16: numbers count quadratically",
+	)
+	T.ok(strong.flow_x.visible, "offered at odds 16")
 	_pad(JOY_BUTTON_X)
 	T.ok(strong.current.state.pending_battle.is_empty(), "X resolved the battle")
 	T.ok(strong.flow_text().contains("VICTORY"), "the stronger side won: " + strong.flow_text())

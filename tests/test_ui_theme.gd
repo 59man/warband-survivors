@@ -83,7 +83,8 @@ func test_hint_names_a_key_and_a_pad_button_for_every_action() -> void:
 			pads = 1 if (e is InputEventJoypadButton or e is InputEventJoypadMotion) else pads
 		var h := UiTheme.hint(a)
 		T.ok(h != "", "%s has a hint" % a)
-		T.eq(h.split(" · ").size(), keys + pads, "%s: key and pad both named in '%s'" % [a, h])
+		var same := UiTheme.key_name(a) == UiTheme.pad_name(a) # "X" and "X": one name
+		T.eq(h.split(" · ").size(), keys + pads - (1 if same and keys + pads == 2 else 0), "%s: key and pad both named in '%s'" % [a, h])
 	T.ok(n >= 29, "checked the Controls actions")
 	T.eq(UiTheme.hint(&"map_city"), "C · Y", "a key and a pad button")
 	T.eq(UiTheme.hint(&"pause"), "Esc · Start", "Esc is short")
@@ -114,20 +115,15 @@ func test_main_menu_first_focus_is_not_back() -> void:
 		if b is Button and b.text == "Back":
 			back = b
 	T.ok(back != null, "the load view has a Back button")
-	T.ok(
-		back.get_child(0) is Label and (back.get_child(0) as Label).text.begins_with("Esc"),
-		"Back shows Esc",
-	)
 	T.ok(vp.gui_get_focus_owner() != back, "focus is not on Back")
 
 
-func test_quick_battle_back_is_last_and_shows_esc() -> void:
+func test_quick_battle_back_is_last() -> void:
 	var q: Control = load("res://game/quick_battle.tscn").instantiate()
 	vp.add_child(q)
 	T.ok(q._buttons[0].text != "Back", "the first button is a battle")
 	var back: Button = q._buttons[-1]
 	T.eq(back.text, "Back", "Back is there")
-	T.ok((back.get_child(0) as Label).text.begins_with("Esc"), "Back shows Esc")
 	_readable(q, "quick battle")
 
 
@@ -138,7 +134,7 @@ func test_main_menu_text_is_readable() -> void:
 	_readable(m, "load view")
 
 
-func test_pause_menu_text_is_readable_and_resume_names_its_key() -> void:
+func test_pause_menu_text_is_readable() -> void:
 	CampaignScene.current = Campaign.create(1)
 	var s: CampaignScene = load("res://game/campaign_scene.tscn").instantiate()
 	vp.add_child(s)
@@ -146,4 +142,3 @@ func test_pause_menu_text_is_readable_and_resume_names_its_key() -> void:
 	_readable(s._menu, "pause menu")
 	var resume := s.menu_button("resume")
 	T.eq(vp.gui_get_focus_owner(), resume, "Resume has the focus")
-	T.ok((resume.get_child(0) as Label).text.begins_with("Esc"), "Resume shows Esc")

@@ -78,6 +78,22 @@ func test_play_events_uses_pool_without_new_players() -> void:
 	rig.free()
 
 
+func test_loop_floor_while_running_silent_otherwise() -> void:
+	var a := BattleAudio.new()
+	var rig := CameraRig.new()
+	tree.root.add_child(rig)
+	tree.root.add_child(a)
+	a.setup(rig)
+	for i in 50: # 5 s with no hits at all
+		a.tick(0.1)
+	T.near(a.loop_volume_db(), BattleAudio.LOOP_FLOOR_DB, 0.01, "quiet battle bed at the floor")
+	a.running = false # deployment or pause
+	a.tick(0.1)
+	T.eq(a.loop_volume_db(), BattleAudio.LOOP_SILENT_DB, "silent while not running")
+	a.free()
+	rig.free()
+
+
 func test_sources_file_matches_oggs() -> void:
 	var named := { }
 	var f := FileAccess.open(DIR + "SOURCES.txt", FileAccess.READ)

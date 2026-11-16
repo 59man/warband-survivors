@@ -22,7 +22,7 @@ static func think(sim: BattleSim, side: int) -> void:
 
 
 ## Behind walls the defenders never charge out. Units on the walls take no orders; every ground group follows its post
-## (BattleSim.post_of): the keep post holds the keep's yard, any other the gate post, just inside the gate (GATE_PLUG
+## (GameData.DEFAULT_POSTS): the keep post holds the keep's yard, any other the gate post, just inside the gate (GATE_PLUG
 ## once it is broken). When the attackers inside the walls outnumber the ground defenders, or already hold the
 ## keep's yard (the clock runs), every group holds the keep's yard. Without walls everybody charges.
 ## ponytail: no hysteresis at the keep fall-back; a fight at parity inside can flip it every second.
@@ -44,7 +44,7 @@ static func _defend(sim: BattleSim, side: int) -> void:
 		GATE_PLUG if sim.gate != null and sim.gate.dead else GATE_INFANTRY
 	)
 	for g: String in GameData.GROUPS:
-		var keep := fall_back or sim.post_of(side, g) == "keep"
+		var keep: bool = fall_back or GameData.DEFAULT_POSTS.get(g, "gate") == "keep"
 		_hold(sim, side, g, sim.keep.pos if keep else gate_post)
 
 
@@ -75,7 +75,7 @@ static func _attack(sim: BattleSim, side: int) -> void:
 		if melee == 0:
 			sim.give_order(side, "rng", BattleSim.Order.CHARGE)
 		elif reach < INF:
-			_hold(sim, side, "rng", sim.gate_outside(RANGE_FRACTION * reach))
+			_hold(sim, side, "rng", sim.gate_outside(RANGE_FRACTION * reach - CityLayouts.WALL_T * 0.5)) # reach is to the wall-top, the middle of the wall
 
 
 ## HOLD at `point` once: a repeated HOLD would make a new band, and every unit would re-think, each second.

@@ -49,6 +49,7 @@ const UNITS := {
 		hp = 35.0,
 		dmg = 7.0,
 		reach = 12.5,
+		arc = true,
 		attack_time = 1.1,
 		speed = 8.75,
 		radius = 0.4,
@@ -63,6 +64,7 @@ const UNITS := {
 		hp = 50.0,
 		dmg = 13.0,
 		reach = 15.5,
+		arc = true,
 		attack_time = 1.0,
 		speed = 8.75,
 		radius = 0.45,
@@ -191,6 +193,13 @@ const DISADV := 0.7 # damage multiplier against your counter
 const CHARGE_RUN := 6.0
 ## A unit with reach >= this is ranged.
 const RANGED_REACH := 5.0
+## A ranged shot may not cross a wall unless the shooter or its target stands on a wall-top, or the shooter has `arc`
+## (a bow, shooting high: Hunter, Archer; not the Hexer's bolts). Arcing fire over a wall does this share of its damage.
+const ARC_DMG := 0.6
+## A flat shooter whose line is walled off and that finds nothing it may shoot waits this many seconds before it
+## searches again (the search costs a line test per enemy in reach: 1500 blocked Hexers cost 90 ms a step at 0.2 s,
+## 26 ms at 2 s).
+const RESHOOT_WAIT := 2.0
 
 ## Terrain modifiers, same for every side. Missing key = no effect. All values are multipliers or flags.
 ## speed: everyone moves at this factor. cav_speed / cav_dmg: extra factor for cavalry.
@@ -233,12 +242,19 @@ const WALL_TOP := {
 	desc = "ranged +30 % range, half damage from arrows; nobody can climb up (ladders come later), troops posted here stay on the wall",
 }
 const WALL_HEIGHT := 5.3
+## The deck of the kit's tower (tools/blender/city.py: the crown starts at 9.4 m), where the view stands troops on a tower.
+const TOWER_HEIGHT := 9.4
 const WALL_SPACING := 1.2
-## Posts of a siege defender's groups (BattleSetup.sides[].posts, group -> post): "walls" (only WALL_GROUPS; the rest,
-## or with no walls, take "gate"), "gate" (hold just inside the gate) or "keep" (hold the keep's yard).
-const POSTS := ["walls", "gate", "keep"]
+## Where a siege defender's groups start (BattleSim._take_posts) and where the computer defender keeps them: "walls"
+## (only WALL_GROUPS; the rest, or with no walls, take "gate"), "gate" (hold just inside the gate) or "keep" (hold the
+## keep's yard). A person's defender starts the same and moves them with BattleSim.deploy_line.
 const DEFAULT_POSTS := { rng = "walls", inf = "gate", cav = "keep" }
 const WALL_GROUPS := ["rng"]
+const TOWER_SPOTS := 6 # places for WALL_GROUPS units on each tower's block (they count as on a wall)
+## Deployment before the first step (BattleSim.deploy_zone): a field side's strip this deep (metres, east-west) round
+## its start; a siege attacker stays this far west of the wall line.
+const DEPLOY_DEPTH := 60.0
+const DEPLOY_WALL_GAP := 20.0
 
 ## Formations and orders (legacy px / 20). Groups are the unit classes that take orders; the hero belongs to none.
 ## offset: metres along the facing from the hero when following (negative = behind). flank: split left and right
@@ -276,6 +292,10 @@ const BATTLE_SIZE_DEFAULT := 1.0
 const MAX_BATTLE_UNITS := 2000
 const ARENA_BASE := Vector2(160, 100)
 const ARENA_BASE_UNITS := 400
+## Field battles are fought on an arena this many times as long and wide as ARENA_BASE grown by the units (owner,
+## 2026-11-16: room for tactics and formations); a siege keeps its arena until Phase B rebuilds the siege map. A field
+## battle's terrain count grows with the area, so the ground is as crowded as before.
+const FIELD_ARENA_SCALE := 2.0
 
 ## Siege: the city falls when attackers alone stand in the keep's yard for this many seconds, or when the defenders
 ## are all dead. The gate's strength is UNITS.gate.hp; a campaign passes its own per wall level.
@@ -283,3 +303,6 @@ const KEEP_TAKE_TIME := 10.0
 ## A siege that has not ended by this time (seconds) ends with the defender as winner: attackers that cannot reach
 ## anybody (only archers out of range of the walls) never make a battle that runs forever.
 const SIEGE_TIME_LIMIT := 900.0
+## The gate stands open to the defender's own units (they pass it, nobody else does); it is drawn open while one of
+## them on the ground is within this many metres of its centre.
+const GATE_OPEN_R := 6.0

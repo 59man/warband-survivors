@@ -202,7 +202,7 @@ func test_nobody_spawns_in_blocked_ground() -> void:
 		for u in s.units:
 			if not u.structure:
 				n += 1
-				bad += 1 if s.nav.is_blocked(u.pos) else 0
+				bad += 1 if s.nav_for(u.side).is_blocked(u.pos) else 0
 		T.eq(n, 2000, size + ": 2000 troops")
 		T.eq(bad, 0, size + ": nobody in blocked ground")
 
@@ -258,3 +258,11 @@ func test_the_plan_fits_the_panel() -> void:
 					"%s: places %s and %s overlap" % [size, keys[i], keys[j]],
 				)
 		s.free()
+
+
+func test_walls_are_wall_t_thick() -> void:
+	for size: String in CityLayouts.BY_SIZE:
+		var l: Dictionary = CityLayouts.BY_SIZE[size]
+		for r: Rect2 in l.walls:
+			T.eq(minf(r.size.x, r.size.y), CityLayouts.WALL_T, size + ": a wall is WALL_T thick")
+		T.eq(minf(l.gate.size.x, l.gate.size.y), CityLayouts.WALL_T, size + ": the gate is WALL_T thick")

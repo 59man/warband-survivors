@@ -36,6 +36,13 @@ const MARKER_LENGTH := 3.0 # metres, tip to tail
 const MARKER_WIDTH := 1.8
 const MARKER_LIFT := 0.06 # metres above the ground, above the grass and the forest floor
 const MARKER_LIGHTEN := 0.4
+const ZONE_COLOUR := Color("#a63a34") # the deployment zone: ink-red outline, light wash
+const ZONE_WASH := 0.10 # alpha of the wash
+const ZONE_LINE := 0.35 # metres wide
+const ZONE_LIFT := 0.12 # metres above the ground
+const DRAG_COLOUR := Color("#e6c36a") # the ghost line of a right drag
+const DRAG_LINE := 0.6
+const RIBBON_STEP := 3.0 # metres between the height samples of a ribbon
 
 
 class Tracer extends RefCounted:
@@ -54,6 +61,9 @@ var terrain_nodes: Array[Node3D] = []
 var _sim: BattleSim
 var _hills: Array[Dictionary] = [] # {pos: Vector2, r: float}, the hill features of the sim
 var _walls: Array[Rect2] = [] # the sim's wall blocks: units on them stand at GameData.WALL_HEIGHT
+var _towers: Array[Rect2] = [] # the sim's tower blocks: units on them stand at GameData.TOWER_HEIGHT
+var _zone: Node3D # the deployment zone (outline + wash), null when not shown
+var _drag_line: MeshInstance3D # the ghost line of a right drag, null when not shown
 var _colours: Array[Color] = []
 var _last_sim_time := -1.0
 var _tracers: Array[Tracer] = []
@@ -81,6 +91,8 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 	for b: Dictionary in sim.blocks:
 		if b.piece == "wall":
 			_walls.append(b.rect)
+		elif b.piece == "tower":
+			_towers.append(b.rect)
 	_build_ground()
 	if sim.nav != null:
 		city = CityView.new()
@@ -98,9 +110,12 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 	_build_atmosphere()
 
 
-## Height in metres where a unit at sim point `p` stands: the walkway inside a wall block (GameData.WALL_HEIGHT),
-## else the land.
+## Height in metres where a unit at sim point `p` stands: the top of a tower block (GameData.TOWER_HEIGHT), the walkway
+## inside a wall block (GameData.WALL_HEIGHT), else the land.
 func ground_height_at(p: Vector2) -> float:
+	for r in _towers:
+		if r.has_point(p):
+			return GameData.TOWER_HEIGHT
 	for r in _walls:
 		if r.has_point(p):
 			return GameData.WALL_HEIGHT
@@ -131,14 +146,23 @@ func sync(blend: float, dt: float) -> void:
 			if t.life <= 0.0:
 				t.life = 0.0
 				t.node.visible = false
-	if city != null and _sim.gate != null and _sim.gate.dead:
-		city.break_gate() # state, not the gate_break event: a frame of several steps keeps only the last step's events
+	if city != null and _sim.gate != null:
+		if _sim.gate.dead:
+			city.break_gate() # state, not the gate_break event: a frame of several steps keeps only the last step's events
+		else:
+			city.set_gate_open(_sim.gate_open())
 	if new_step:
 		for e in _sim.events:
 			renderer.play(e)
 			if e.kind == "hit" and e.ranged:
 				var from := _sim.units[e.attacker]
 				_show_tracer(from.pos, shot_height(from), _sim.units[e.target].pos)
+
+
+## Draws the units where the sim put them now, without the slide of a step (see UnitRenderer.snap).
+func snap_units() -> void:
+	if renderer.has_method(&"snap"): # a stand-in renderer may not have it
+		renderer.snap(_sim.units)
 
 
 ## One flat arrow per mark ({anchor, facing}) on the ground at its anchor pointing along its facing, in the side's
@@ -168,6 +192,90 @@ func set_hold_marks(side: int, marks: Array[Dictionary]) -> void:
 			var f: Vector2 = marks[i].facing
 			m.position = Vector3(p.x, ground_height_at(p) + MARKER_LIFT, p.y)
 			m.basis = Basis(Vector3.UP, atan2(f.x, f.y)) # forward is +Z, as for units
+
+
+## The deployment zone on the ground: a thin ink-red outline and a light wash. Replaces an earlier one.
+func show_deploy_zone(r: Rect2) -> void:
+	hide_deploy_zone()
+	_zone = Node3D.new()
+	var loop := PackedVector2Array(
+		[r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position],
+	)
+	_zone.add_child(_ribbon_node(_sampled(loop), ZONE_LINE, ZONE_COLOUR))
+	var wash := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = r.size
+	wash.mesh = plane
+	wash.material_override = _flat(Color(ZONE_COLOUR, ZONE_WASH))
+	wash.position = Vector3(r.get_center().x, ZONE_LIFT * 0.5, r.get_center().y)
+	wash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_zone.add_child(wash)
+	add_child(_zone)
+
+
+func hide_deploy_zone() -> void:
+	if _zone != null:
+		remove_child(_zone)
+		_zone.queue_free()
+		_zone = null
+	hide_drag_line()
+
+
+func deploy_zone_visible() -> bool:
+	return _zone != null
+
+
+## The ghost line of a right drag from `a` to `b` (sim points), over the ground.
+func show_drag_line(a: Vector2, b: Vector2) -> void:
+	hide_drag_line()
+	_drag_line = _ribbon_node(_sampled(PackedVector2Array([a, b])), DRAG_LINE, DRAG_COLOUR)
+	add_child(_drag_line)
+
+
+func hide_drag_line() -> void:
+	if _drag_line != null:
+		remove_child(_drag_line)
+		_drag_line.queue_free()
+		_drag_line = null
+
+
+func drag_line_visible() -> bool:
+	return _drag_line != null
+
+
+## `pts` (a polyline) with a point at least every RIBBON_STEP metres, so a ribbon follows hills and wall-tops.
+func _sampled(pts: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array([pts[0]])
+	for i in range(1, pts.size()):
+		var n := maxi(ceili(pts[i - 1].distance_to(pts[i]) / RIBBON_STEP), 1)
+		for k in range(1, n + 1):
+			out.append(pts[i - 1].lerp(pts[i], k / float(n)))
+	return out
+
+
+func _flat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_color = c
+	return m
+
+
+## A flat strip `width` metres wide along the polyline `pts`, lifted ZONE_LIFT above the ground at each point.
+func _ribbon_node(pts: PackedVector2Array, width: float, c: Color) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i in pts.size():
+		var d := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized().orthogonal() * width * 0.5
+		for side in [-1.0, 1.0]:
+			var p: Vector2 = pts[i] + d * side
+			st.add_vertex(Vector3(p.x, ground_height_at(pts[i]) + ZONE_LIFT, p.y))
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	m.material_override = _flat(c)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return m
 
 
 ## Test hook: the side's pooled marker nodes, shown or not (shown ones first, in mark order).

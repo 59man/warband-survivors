@@ -4,10 +4,9 @@ extends CanvasLayer
 ## given; it never touches the sim. The always-on parts (status text, order menu) are light text on dark and have no
 ## focus and no mouse, so clicks reach the battlefield. The panels (pause, result, garrison) are UiTheme parchment in
 ## iron and take the focus while shown, so the D-pad, A and the mouse work: the pause panel has Continue and Leave
-## buttons, the result panel a Back button, the garrison panel (show_deploy, right of the screen) its post buttons
-## and a small plan of the town with each group's post marked. Also draws the selection box.
+## buttons, the result panel a Back button, the deployment panel (show_deploy, bottom centre) its Start button.
+## Also draws the selection box.
 
-signal deploy_changed(group: String, post: String)
 signal deploy_done
 
 const FONT := 18 # body text, readable at 1280x800
@@ -17,8 +16,6 @@ const DIM := UiTheme.DIM
 const IRON := Color("#55585c") # frame of the always-on order menu
 const REFRESH := 0.25 # seconds between text updates
 const ORDER_NAMES := ["Follow", "Hold", "Charge"] # indexed by BattleSim.Order
-const DEPLOY_BUTTON := Vector2(92, 48)
-const PLAN_SIZE := Vector2(440, 170) # the garrison panel's town plan
 
 var _battle: Battle
 var _status: Label
@@ -38,10 +35,7 @@ var _result_head: Label
 var _result_label: Label
 var _result_back: Button
 var _deploy: Control
-var _deploy_btns := { } # group to {post: Button}
 var _deploy_start: Button
-var _deploy_plan: DeployPlan
-var _deploy_focus: Button # what gets the focus when the panel comes back after a pause
 var _pad := false
 var _since := REFRESH
 
@@ -103,15 +97,13 @@ func refresh(dt := 0.0) -> void:
 		if h < 0:
 			l.text = ""
 			continue
-		var key := _hint(Controls.SELECT[i]) if i < Controls.SELECT.size() else "?"
 		if g == "all":
-			l.text = "%s [%s]  %s" % [">" if on else " ", key, GameData.GROUP_NAMES[g]]
+			l.text = "%s  %s" % [">" if on else " ", GameData.GROUP_NAMES[g]]
 		else:
 			var n := sim.group_count(h, g)
 			var o := sim.order_of(h, g) # -1: the group's units have different orders, or there are none
-			l.text = "%s [%s]  %s  %d  -  %s" % [
+			l.text = "%s  %s  %d  -  %s" % [
 				">" if on else " ",
-				key,
 				GameData.GROUP_NAMES[g],
 				n,
 				ORDER_NAMES[o] if o >= 0 else ("Mixed" if n > 0 else "-"),
@@ -126,7 +118,7 @@ func refresh(dt := 0.0) -> void:
 	if _deploy != null and _deploy.visible == _battle.paused: # hidden under the help, back after it
 		_deploy.visible = not _battle.paused
 		if _deploy.visible:
-			_deploy_focus.grab_focus()
+			_deploy_start.grab_focus()
 
 
 func status_text() -> String:
@@ -172,59 +164,22 @@ func box_visible() -> bool:
 	return _box.visible
 
 
-## The garrison panel of a siege's defender. `rows`: one per group, {group, name, count, posts (the buttons, in
-## order), current}. Choosing a post emits deploy_changed; the last button emits deploy_done. The focus starts on
-## the first row's current post.
-func show_deploy(rows: Array[Dictionary]) -> void:
+## The deployment panel of a person's army: a title and a Start button (it emits deploy_done), which takes the focus.
+func show_deploy() -> void:
 	hide_deploy()
 	var p := PanelContainer.new()
 	p.theme = _theme
 	var v := VBoxContainer.new()
 	p.add_child(v)
-	UiTheme.heading(v, "Place your garrison")
-	_deploy_plan = DeployPlan.new()
-	_deploy_plan.sim = _battle.sim
-	_deploy_plan.groups = rows.map(
-		func(r: Dictionary) -> String:
-			return r.group,
-	)
-	_deploy_plan.custom_minimum_size = PLAN_SIZE
-	v.add_child(_deploy_plan)
-	var grid := GridContainer.new()
-	grid.columns = 2 + GameData.POSTS.size() # name, count, one column per post: a missing one leaves a gap
-	v.add_child(grid)
-	for r in rows:
-		var name := UiTheme.label(grid, r.name)
-		name.custom_minimum_size.x = 120
-		var n := UiTheme.label(grid, str(r.count), UiTheme.FONT, UiTheme.INK_DIM)
-		n.custom_minimum_size.x = 50
-		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		var group := ButtonGroup.new()
-		_deploy_btns[r.group] = { }
-		for post: String in GameData.POSTS:
-			if not post in r.posts:
-				var gap := Control.new()
-				gap.custom_minimum_size = DEPLOY_BUTTON
-				grid.add_child(gap)
-				continue
-			var b := UiTheme.button(grid, post.capitalize(), DEPLOY_BUTTON)
-			b.toggle_mode = true
-			b.button_group = group
-			b.button_pressed = post == r.current
-			b.add_theme_color_override("font_pressed_color", UiTheme.GOLD)
-			b.pressed.connect(_deploy_pressed.bind(b, r.group, post))
-			_deploy_btns[r.group][post] = b
-			if _deploy_focus == null and b.button_pressed:
-				_deploy_focus = b
-	_deploy_start = UiTheme.button(v, "Start the battle")
-	if _deploy_focus == null:
-		_deploy_focus = _deploy_start
+	UiTheme.heading(v, "Deploy your army")
+	_deploy_start = UiTheme.button(v, "Start the battle") # not "Start": that is the pad button's name
 	_deploy_start.pressed.connect(deploy_done.emit)
 	add_child(p)
-	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
-	p.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 12)
+	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	p.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_deploy = p
-	_deploy_focus.grab_focus()
+	_deploy_start.grab_focus()
 
 
 func hide_deploy() -> void:
@@ -232,29 +187,15 @@ func hide_deploy() -> void:
 		_deploy.queue_free()
 		_deploy.get_parent().remove_child(_deploy) # gone at once: tests and the next show_deploy look again
 	_deploy = null
-	_deploy_plan = null
-	_deploy_btns = { }
 	_deploy_start = null
-	_deploy_focus = null
 
 
 func deploy_visible() -> bool:
 	return _deploy != null and _deploy.visible
 
 
-## The button for `post` on `group`'s row; null where the panel has none.
-func deploy_button(group: String, post: String) -> Button:
-	return _deploy_btns.get(group, { }).get(post)
-
-
 func deploy_start_button() -> Button:
 	return _deploy_start
-
-
-func _deploy_pressed(b: Button, group: String, post: String) -> void:
-	_deploy_focus = b
-	deploy_changed.emit(group, post)
-	_deploy_plan.queue_redraw() # the battle has moved the group by now
 
 
 func help_visible() -> bool:
@@ -340,20 +281,7 @@ func result_text() -> String:
 
 
 func menu_commands() -> String:
-	var pick := (
-		"%s pick a band, %s add, hold %s + move: box\n%s clear the selection"
-		% [_hint(&"pick"), _hint(&"pick_add"), _hint(&"pick"), _hint(&"clear_pick")]
-		if _pad
-		else "Left click a band, Shift add, drag a box\nClick empty ground: clear"
-	)
-	return "\n%s\n\n%s  Hold position at %s\n%s  Follow me\n%s  Charge\n%s  Halt (hold where they stand)" % [
-		pick,
-		_hint(&"hold"),
-		"the crosshair" if _pad else "the mouse pointer (or right click)",
-		_hint(&"follow"),
-		_hint(&"charge"),
-		_hint(&"halt"),
-	]
+	return "\nLeft click a band, Shift add, drag a box\nClick empty ground: clear\n\nHold position\nFollow me\nCharge\nHalt (hold where they stand)"
 
 
 func status_text_now() -> String:
@@ -364,7 +292,7 @@ func status_text_now() -> String:
 		for u in sim.units:
 			if u.side == i and not u.dead and not u.structure:
 				n += 1
-		t += "    %s %d" % [_side_name(i), n]
+		t += "    %s %d" % [_faction_name(i), n]
 	t += "    FPS %d\n" % Engine.get_frames_per_second()
 	t += siege_text()
 	var h := _battle.human
@@ -376,13 +304,9 @@ func status_text_now() -> String:
 	elif s.hero.dead:
 		t += "Captain fallen"
 	else:
-		var cry := (
-			"ready (%s)" % _hint(&"ability")
-			if s.ability_wait <= 0.0
-			else "%d s" % ceili(s.ability_wait)
-		)
+		var cry := "ready" if s.ability_wait <= 0.0 else "%d s" % ceili(s.ability_wait)
 		t += "Captain %d/%d    War cry %s" % [ceili(maxf(s.hero.hp, 0.0)), int(s.hero.max_hp), cry]
-	t += "    %s mode (%s: switch)" % [_battle.mode.capitalize(), _hint(&"mode")]
+	t += "    %s mode" % _battle.mode.capitalize()
 	if _battle.paused:
 		t += "\nPAUSED"
 	return t
@@ -404,7 +328,7 @@ func siege_text() -> String:
 	t += "    Time left %s" % clock_text(GameData.SIEGE_TIME_LIMIT - sim.time)
 	if sim.keep_hold > 0.0:
 		t += "    Keep: %s taking it %d/%d s" % [
-			_side_name(_keep_holder(sim)),
+			_faction_name(_keep_holder(sim)),
 			floori(sim.keep_hold),
 			int(GameData.KEEP_TAKE_TIME),
 		]
@@ -423,14 +347,6 @@ func _keep_holder(sim: BattleSim) -> int:
 		if not u.dead and u.side != sim.defender and u.pos.distance_to(sim.keep.pos) <= sim.keep.r:
 			return u.side
 	return -1
-
-
-func _side_name(i: int) -> String:
-	var f: String = _battle.sim.sides[i].faction
-	for j in _battle.sim.sides.size():
-		if j != i and _battle.sim.sides[j].faction == f:
-			return "%s %d" % [f.capitalize(), i + 1]
-	return f.capitalize()
 
 
 ## The faction's name as the person knows it (GameData.FACTIONS name); "<name> 1" / "<name> 2" when two sides share one.
@@ -469,6 +385,7 @@ static func help_pages() -> Array[String]:
 	c += "Help pages, while paused: Tab / RB next page, Shift + Tab / LB previous page."
 	var o := "ORDERS to the selection (also listed bottom left):\n"
 	o += "   F1 or right click: Hold position at the mouse pointer  /  R1: hold at the crosshair in the screen centre\n"
+	o += "   Right drag: Hold along the dragged line, as wide as the line, facing away from it towards the foe\n"
 	o += "   F2 Follow me  /  L1        F3 Charge  /  R2        F4 Halt where they stand  /  L2\n"
 	o += "Hold = the line stays put, facing the nearest foe. Follow = keep formation around the Captain (no Captain: stand still).\n"
 	o += "Charge = attack freely.\n"
@@ -492,8 +409,9 @@ static func help_pages() -> Array[String]:
 		best_cav_charge,
 	]
 	o += "No bonus against infantry that stands still (braced), and none in forest or marsh. Pull back and charge again.\n"
-	o += "DEFENDING A TOWN: first place the garrison (mouse, or D-pad and A): Walls (ranged only), Gate or Keep,\n"
-	o += "then Start the battle. Troops on the Walls take no orders."
+	o += "BEFORE THE BATTLE: it starts paused, the zone where you may stand is outlined. Select troops, then right click to place\n"
+	o += "them at the point or right drag a line to place them along it; Start begins the battle. Defending a town: a line\n"
+	o += "that starts on a wall or tower puts ranged troops on it, the rest stand inside behind it. Troops on walls take no orders."
 	var t := "TERRAIN   works the same for every side\n"
 	for k: String in GameData.TERRAIN:
 		t += "%s: %s\n" % [GameData.TERRAIN[k].name, GameData.TERRAIN[k].desc]
@@ -517,11 +435,20 @@ static func _siege_help() -> String:
 			("%d hit points at wall level %d" if n == 1 else "%d at level %d") % [hp[n], n]
 		)
 	t += "The gate has %s (times the battle size) and breaks for good.\n" % ", ".join(levels)
+	t += "Your own troops can pass your gate; the enemy must break it.\n"
 	t += "Melee troops batter it, arrows do only %d %% damage and cavalry %d %%.\n" % [
 		roundi(gate.ranged_in * 100.0),
 		roundi(gate.cav_in * 100.0),
 	]
 	t += "%s: %s.\n" % [GameData.WALL_TOP.name, GameData.WALL_TOP.desc]
+	var arcs: Array[String] = []
+	for k: String in GameData.UNITS:
+		if GameData.UNITS[k].get("arc", false):
+			arcs.append(GameData.UNITS[k].name + "s")
+	t += "%s shoot over walls for %d %% damage; other shooters need a clear line (from or at the wall-top, towers always shoot).\n" % [
+		" and ".join(arcs),
+		roundi(GameData.ARC_DMG * 100.0),
+	]
 	var tower: Dictionary = GameData.UNITS.tower
 	t += "Towers on the wall shoot the nearest enemy within %d m, %d damage every %s s; nobody can hit them.\n" % [
 		tower.reach,
@@ -533,12 +460,6 @@ static func _siege_help() -> String:
 		GameData.SIEGE_TIME_LIMIT / 60.0
 	)
 	return t
-
-
-## The key or the pad button of an action, whichever device was used last (`UiTheme.hint` has both, "key · pad").
-func _hint(action: StringName) -> String:
-	var parts := UiTheme.hint(action).split(" · ")
-	return parts[1] if _pad and parts.size() > 1 else parts[0]
 
 
 ## Light text on the 3D view: the theme's body font, a dark outline to read over any ground.
@@ -591,7 +512,7 @@ func _build_help() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	v.add_child(row)
-	_help_continue = UiTheme.action_button(row, "Continue", &"pause", Vector2(320, 48))
+	_help_continue = UiTheme.button(row, "Continue", Vector2(320, 48))
 	var leave := UiTheme.button(
 		row,
 		"Leave unfought" if Battle.in_campaign() else "Leave the battle",
@@ -606,65 +527,5 @@ func _build_result() -> void:
 	var v: VBoxContainer = _result.get_meta("box")
 	_result_head = UiTheme.heading(v, "")
 	_result_label = UiTheme.label(v, "", FONT + 2)
-	_result_back = UiTheme.action_button(v, "Back", &"pause", Vector2(0, 52))
-	_result_back.get_child(0).text = "Esc · B" # the Back button's own keys: Enter never goes back
+	_result_back = UiTheme.button(v, "Back", Vector2(0, 52))
 	_result_back.pressed.connect(_battle.leave)
-
-
-## The town as a small ink plan for the garrison panel: walls, gate, keep and buildings from the sim's blocks, and a
-## badge (the group's first letter) at the post of each group, read live from the sim, so it follows every choice.
-class DeployPlan:
-	extends Control
-
-	var sim: BattleSim
-	var groups: Array = []
-
-
-	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(UiTheme.INK, 0.07))
-		draw_rect(Rect2(Vector2.ZERO, size), UiTheme.INK_DIM, false, 2.0)
-		if sim == null or sim.blocks.is_empty():
-			return
-		var bounds: Rect2 = sim.blocks[0].rect
-		for b: Dictionary in sim.blocks:
-			bounds = bounds.merge(b.rect)
-		bounds = bounds.grow(6.0)
-		var k := minf((size.x - 12.0) / bounds.size.x, (size.y - 12.0) / bounds.size.y)
-		var origin := size / 2.0 - bounds.get_center() * k
-		for b: Dictionary in sim.blocks:
-			var r := Rect2(origin + b.rect.position * k, b.rect.size * k)
-			match b.piece:
-				"wall", "tower":
-					draw_rect(r, UiTheme.INK)
-				"gate":
-					draw_rect(r, UiTheme.WARN)
-				"keep":
-					draw_rect(r, Color(UiTheme.INK, 0.25))
-					draw_rect(r, UiTheme.INK, false, 3.0)
-				_:
-					draw_rect(r, UiTheme.INK_DIM, false, 1.5)
-		var used := { } # post to how many badges stand there already
-		for g: String in groups:
-			var post := sim.post_of(sim.defender, g)
-			var at: Vector2 = sim.keep.pos
-			if post == "walls" and not sim.wall_spots.is_empty():
-				at = sim.wall_spots[0]
-			elif post != "keep":
-				at = sim.gate_inside(SideAI.GATE_INFANTRY)
-			var n: int = used.get(post, 0)
-			used[post] = n + 1
-			var c: Vector2 = origin + at * k + Vector2(n * 28.0, 0.0)
-			draw_circle(c, 13.0, UiTheme.BLOOD)
-			draw_arc(c, 13.0, 0.0, TAU, 24, UiTheme.INK, 2.0)
-			var letter: String = GameData.GROUP_NAMES[g].left(1)
-			var f := UiTheme.font("bold")
-			var w := f.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-			draw_string(
-				f,
-				c + Vector2(-w / 2.0, 6.0),
-				letter,
-				HORIZONTAL_ALIGNMENT_LEFT,
-				-1,
-				18,
-				UiTheme.TEXT,
-			)

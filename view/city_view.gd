@@ -13,9 +13,11 @@ const KIT := "res://assets/models/city/%s.glb"
 const WALL := "wall"
 const GATE := "gate"
 const BROKEN := "gate_broken"
+const OPEN := "gate_open" # doors swung in while the defender's own troops pass (BattleSim.gate_open)
 const KEEP := "keep"
 const WALL_LENGTH := 4.0 # metres of one wall model
-const LINEAR: Array[String] = [WALL, GATE, BROKEN]
+const KIT_THICKNESS := 2.0 # metres thick the wall and gate models are; stretched across to the rect's short side
+const LINEAR: Array[String] = [WALL, GATE, BROKEN, OPEN]
 const BROKEN_DROP := 0.4 # metres the smashed doors fall
 const DROP_TIME := 0.3 # seconds
 const DUST_TIME := 1.6 # seconds
@@ -34,7 +36,7 @@ var _broken := false
 
 
 ## `blocks` are the setup's {rect, piece}; `gate` is {rect, ...} or empty. The gate is drawn from `gate` (shut, with its
-## broken twin hidden), whatever block of the same piece there is.
+## open and broken twins hidden), whatever block of the same piece there is.
 func setup(blocks: Array[Dictionary], gate: Dictionary) -> void:
 	var rects: Array[Dictionary] = []
 	rects.assign(
@@ -59,6 +61,7 @@ func setup(blocks: Array[Dictionary], gate: Dictionary) -> void:
 		_gate_rect = gate.rect
 		_add(by_piece, GATE, gate.rect, from)
 		_add(by_piece, BROKEN, gate.rect, from)
+		_add(by_piece, OPEN, gate.rect, from)
 		_gate_height = _lift(gate.rect.get_center(), gate.rect.size)
 	for piece: String in by_piece:
 		var mesh := _mesh_of(piece)
@@ -76,7 +79,7 @@ func setup(blocks: Array[Dictionary], gate: Dictionary) -> void:
 		mi.name = piece
 		mi.multimesh = mm
 		mi.material_override = _get_material()
-		mi.visible = piece != BROKEN
+		mi.visible = piece != BROKEN and piece != OPEN
 		add_child(mi)
 		_nodes[piece] = mi
 
@@ -87,6 +90,8 @@ func break_gate() -> void:
 		return
 	_broken = true
 	_nodes[GATE].visible = false
+	if _nodes.has(OPEN):
+		_nodes[OPEN].visible = false
 	var n: MultiMeshInstance3D = _nodes[BROKEN]
 	n.visible = true
 	if not is_inside_tree():
@@ -96,8 +101,16 @@ func break_gate() -> void:
 	_dust(_gate_rect.get_center())
 
 
-## How many pieces of this kind are on show: wall segments, houses, the shut gate (1 until it breaks), the broken
-## gate (0 until it breaks).
+## Shows the standing gate with its doors open (`on`) or shut. Does nothing once it is broken.
+func set_gate_open(on: bool) -> void:
+	if _broken or not _nodes.has(OPEN) or not _nodes.has(GATE):
+		return
+	_nodes[GATE].visible = not on
+	_nodes[OPEN].visible = on
+
+
+## How many pieces of this kind are on show: wall segments, houses, the shut gate (1 until it breaks, 0 while open),
+## the open gate (1 while open), the broken gate (0 until it breaks).
 func piece_count(piece: String) -> int:
 	var n: MultiMeshInstance3D = _nodes.get(piece)
 	return n.multimesh.instance_count if n != null and n.visible else 0
@@ -117,10 +130,11 @@ func _add(by_piece: Dictionary, piece: String, rect: Rect2, from: Vector2) -> vo
 		var horizontal := rect.size.x > rect.size.y
 		var length := maxf(rect.size.x, rect.size.y)
 		var n := ceili(length / WALL_LENGTH)
+		var thick := minf(rect.size.x, rect.size.y) / KIT_THICKNESS
 		var seg := length / n
 		var dir := Vector2.RIGHT if horizontal else Vector2.DOWN
 		var b := Basis(Vector3.UP, PI / 2.0 if horizontal else 0.0).scaled_local(
-			Vector3(1, 1, seg / WALL_LENGTH)
+			Vector3(thick, 1, seg / WALL_LENGTH)
 		)
 		for i in n:
 			var p := c + dir * (-length / 2.0 + (i + 0.5) * seg)
@@ -137,7 +151,10 @@ func _add(by_piece: Dictionary, piece: String, rect: Rect2, from: Vector2) -> vo
 			-1.0 if d.y < 0.0 else 1.0,
 		)
 		yaw = atan2(out.y, -out.x)
-	list.append(Transform3D(Basis(Vector3.UP, yaw), Vector3(c.x, _lift(c, rect.size), c.y)))
+	var basis := Basis(Vector3.UP, yaw)
+	if piece in LINEAR: # the gate and its broken twin are as thick as the wall (the kit's x is the thickness)
+		basis = basis.scaled_local(Vector3(minf(rect.size.x, rect.size.y) / KIT_THICKNESS, 1, 1))
+	list.append(Transform3D(basis, Vector3(c.x, _lift(c, rect.size), c.y)))
 
 
 ## Height to stand a footprint at: the highest ground under its middle and corners, so nothing hangs in the air

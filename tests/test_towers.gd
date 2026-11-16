@@ -129,7 +129,11 @@ func test_campaign_siege_gets_the_built_towers() -> void:
 
 func test_auto_resolve_counts_towers() -> void:
 	var base := AutoResolve.side_strength(_setup(0), 1)
-	T.near(AutoResolve.side_strength(_setup(2), 1) - base, 800.0, 0.001, "two towers add 800")
+	T.ok(AutoResolve.side_strength(_setup(2), 1) > base, "two towers add strength")
+	T.ok(
+		AutoResolve.side_strength(_setup(4), 1) > AutoResolve.side_strength(_setup(2), 1),
+		"four add more",
+	)
 	T.near(
 		AutoResolve.side_strength(_setup(2), 0),
 		AutoResolve.side_strength(_setup(0), 0),

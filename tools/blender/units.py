@@ -708,8 +708,8 @@ def ghoul(m):
         m.limb(sh, el, .065, .045, "flesh_dead")
         m.limb(el, hand, .045, .032, "rot" if sx == L else "bone")
         m.box(hand, (.07, .09, .07), "flesh_dead")
-        if sx == R:  # a rusty cleaver dragged along
-            m.plate([(0, 0), (.05, .0), (.06, -.26), (-.10, -.30), (-.08, -.04)], .02, "rust", X(hand + V((0, -.06, 0)), (0, 0, 0)) @ RZ)
+        if sx == R:  # a hatchet in the fist
+            hatchet(m, hand, lean=.25)
         for k in (-1, 0, 1):
             m.limb(hand + V((k * .025, -.03, 0)), hand + V((k * .05 + sx * .01, -.17, -.07)), .02, 0, "bone", n=3)
 
@@ -788,11 +788,15 @@ def export_glb(ob, side):
     bpy.context.view_layer.objects.active = ob
     swap = side == "enemy" and "team_red" in _mats
     if swap:
-        _mats["team"].name, _mats["team_red"].name = "team_player", "team"
+        if "team" in _mats:  # absent when only enemy units are built (--only swarm)
+            _mats["team"].name = "team_player"
+        _mats["team_red"].name = "team"
     path = os.path.join(OUT_DIR, ob.get("key") + ".glb")
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=True)
     if swap:
-        _mats["team_red"].name, _mats["team"].name = "team_red", "team"
+        _mats["team_red"].name = "team_red"
+        if "team" in _mats:
+            _mats["team"].name = "team"
     return path
 
 

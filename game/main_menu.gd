@@ -64,16 +64,6 @@ func _ready() -> void:
 	_buttons.size.gui_input.connect(_size_input)
 	_show_size()
 	_buttons.continue.visible = _newest_slot() != ""
-	var help := UiTheme.label(
-		inner,
-		"Move: D-pad, arrows, mouse.  Accept: %s.  Back: %s."
-		% [UiTheme.hint(&"ui_accept"), UiTheme.hint(&"ui_cancel")],
-		18,
-		UiTheme.INK_DIM,
-	)
-	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	help.custom_minimum_size.x = BUTTON.x
 	_buttons.new.grab_focus()
 	var args := OS.get_cmdline_user_args()
 	var campaign_shot := Array(args).any(
@@ -85,6 +75,7 @@ func _ready() -> void:
 			_new_campaign.call_deferred()
 		elif (a.begins_with("--preset=") or a.begins_with("--shot=")) and not campaign_shot:
 			change_scene.call_deferred(QUICK_SCENE) # the quick battle reads the dev arguments itself
+			break # once: a second deferred change finds this menu already out of the tree
 
 
 func button(key: String) -> Button:
@@ -167,7 +158,7 @@ func _open_load() -> void:
 		UiTheme \
 				.label(_slots, "There are no saves yet.", UiTheme.FONT, UiTheme.INK_DIM) \
 				.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var back := UiTheme.action_button(_slots, "Back", &"ui_cancel", BUTTON)
+	var back := UiTheme.button(_slots, "Back", BUTTON)
 	back.pressed.connect(_close_load)
 	_main.visible = false
 	_slots.visible = true

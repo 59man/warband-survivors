@@ -14,6 +14,7 @@ const SWAY_RATE := 1.6
 const LUNGE_DIST := 0.3 # metres toward the target
 const LUNGE_TIME := 0.15
 const FLASH_TIME := 0.1
+const FLASH_ALPHA := 0.5 # fixed for the whole flash, no fade
 const DEATH_TIME := 1.0 # tip over for the first part, sink for the rest
 const DEATH_TIP := 0.4 # fraction of DEATH_TIME spent tipping
 const DEATH_SINK := 0.6 # metres
@@ -41,6 +42,7 @@ class Slot extends RefCounted:
 
 var _colours: Array[Color] = []
 var _materials: Array[ShaderMaterial] = []
+var _flash_material: StandardMaterial3D # shared white overlay for every hit unit
 var _meshes := { } # key to Mesh (null when the model could not be loaded)
 var _slots := { } # unit id to Slot
 var _free: Array[MeshInstance3D] = []
@@ -183,7 +185,7 @@ func _pose(s: Slot, id: int, blend: float, dt: float) -> bool:
 	var tip := 0.0
 	if s.flash > 0.0:
 		s.flash = maxf(s.flash - dt, 0.0)
-		s.node.set_instance_shader_parameter("flash", s.flash / FLASH_TIME)
+		s.node.material_overlay = _flash_overlay() if s.flash > 0.0 else null
 	if s.dying >= 0.0:
 		s.dying += dt
 		if s.dying >= DEATH_TIME:
@@ -211,6 +213,18 @@ func _pose(s: Slot, id: int, blend: float, dt: float) -> bool:
 	return true
 
 
+## Shows every drawn unit at its sim position at once, without the slide from the previous step: for units the sim
+## moved between steps (deployment places them before the first step).
+func snap(units: Array[SimUnit]) -> void:
+	for u in units:
+		var s: Slot = _slots.get(u.id)
+		if s != null and not u.dead:
+			s.cur_pos = u.pos
+			s.prev_pos = u.pos
+			s.cur_yaw = atan2(u.facing.x, u.facing.y)
+			s.prev_yaw = s.cur_yaw
+
+
 ## Null when the unit's model is missing (reported once, the unit is not drawn).
 func _new_slot(u: SimUnit) -> Slot:
 	var mesh := _mesh_of(u.key)
@@ -228,7 +242,7 @@ func _new_slot(u: SimUnit) -> Slot:
 	var n: MeshInstance3D = _free.pop_back() if not _free.is_empty() else MeshInstance3D.new()
 	n.mesh = mesh
 	n.material_override = _material_of(u.side)
-	n.set_instance_shader_parameter("flash", 0.0)
+	n.material_overlay = null
 	n.visible = true
 	if n.get_parent() == null:
 		add_child(n)
@@ -242,6 +256,15 @@ func _release(id: int) -> void:
 	s.node.visible = false
 	_free.append(s.node)
 	_slots.erase(id)
+
+
+func _flash_overlay() -> StandardMaterial3D:
+	if _flash_material == null:
+		_flash_material = StandardMaterial3D.new()
+		_flash_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_flash_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_flash_material.albedo_color = Color(1.0, 1.0, 1.0, FLASH_ALPHA)
+	return _flash_material
 
 
 func _material_of(side: int) -> ShaderMaterial:

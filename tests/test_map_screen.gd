@@ -420,3 +420,57 @@ func test_load_shows_the_message_for_an_old_save() -> void:
 	T.eq(m.message_text(), SaveGame.message("old_version"), "the plain message")
 	T.ok(m.is_ancestor_of(vp.gui_get_focus_owner()), "focus stays in the menu")
 	T.eq(CampaignScene.current, null, "no campaign started")
+
+
+func _first(root: Node, type: String) -> Node:
+	for ch in root.get_children():
+		if ch.is_class(type):
+			return ch
+		var f := _first(ch, type)
+		if f != null:
+			return f
+	return null
+
+
+func _button(root: Node, text: String) -> Button:
+	for w in _widgets(root):
+		if w is Button and (w as Button).text == text:
+			return w
+	return null
+
+
+## 20 armies of the faction on turn stand on its home node: the panel keeps its rect with nothing selected, with an
+## army selected and on a road, End turn stays on screen, the list scrolls and Help does not touch the panel.
+func test_panel_never_changes_size() -> void:
+	var c := Campaign.create(1)
+	var home: int = c.state.factions[c.state.current].home
+	for i in 20:
+		c.add_army(c.state.current, home, { spearman = 10 + i })
+	var m := _map(c)
+	var panel: Control = _first(m, "PanelContainer")
+	var end := _button(m, "End turn")
+	var scroll: ScrollContainer = _first(m, "ScrollContainer")
+	var help := _button(m, "Help")
+	var wanted := MapScreen.PANEL_RECT
+	var check := func(what: String) -> void:
+		T.eq(panel.get_global_rect(), wanted, what + ": panel rect")
+		T.ok(SCREEN.encloses(end.get_global_rect()), what + ": End turn on screen")
+		T.ok(wanted.encloses(end.get_global_rect()), what + ": End turn inside the panel")
+		T.ok(wanted.encloses(scroll.get_global_rect()), what + ": list inside the panel")
+		T.ok(not help.get_global_rect().intersects(wanted), what + ": Help clear of the panel")
+	await tree.process_frame
+	check.call("nothing selected")
+	T.ok(
+		scroll.get_v_scroll_bar().max_value > scroll.get_v_scroll_bar().page,
+		"20 armies need the list to scroll",
+	)
+	var id: int = c.state.armies[0].id
+	m.army_pin(id).pressed.emit()
+	await tree.process_frame
+	T.eq(m.selected, id, "an army is selected")
+	check.call("army selected")
+	m.node_buttons[(home + 1) % m.node_buttons.size()].grab_focus()
+	await tree.process_frame
+	check.call("another place focused")
+	T.ok(not (m._next.get_parent() as Control).get_global_rect().intersects(scroll.get_global_rect()), "next line clear of list")
+	m.free()

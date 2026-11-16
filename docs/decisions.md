@@ -197,10 +197,149 @@ working. Phase 11 adds a pad path for every control listed here.
 
 Mouse/keyboard-only controls added since:
 
-- (none yet)
+- `campaign_help` (H, or the Help button): the campaign help page on the map and town screens (2026-11-16).
+- Right-drag lines (2026-11-16): a right drag from a to b holds the selection along the line in battle and places it
+  there in deployment. Right-click placement in deployment, selecting and the Start button are mouse-only too (a pad
+  path needs a crosshair line: two points).
+- Town screen (2026-11-16): clicking a building row puts the cursor on its place, and the Build button under the list
+  builds the focused building; both mouse-only (the pad's A on a place already builds, so nothing is lost).
 
 ## Gameplay phases A and B (2026-11-16)
 
 Approved by the owner the same day. Design: `docs/superpowers/specs/2026-11-16-gameplay-phases-design.md`.
 Phase A fixes his playtest list, Phase B reworks sieges (ladders as a campaign counter, starving out, attrition on
 both sides, sally as a field battle, one wall across the whole siege map).
+
+## Building pictures: Blender Freestyle ink (2026-11-16)
+
+The town screen shows one picture per building and level (`assets/ui/buildings/<key>_<level>.png`, 512 x 512, level 0 =
+empty plot of stakes and rope). Rendered by `tools/blender/buildings.py` from the city kit's own parts (keep, tower, wall,
+gate, barracks, stall) plus new ones (palisade, yard, racks, hall): Workbench engine with flat sepia wash (colour per
+palette entry, darker where the kit colour is dark), Freestyle lines in ink `#3b2a1a` with a little wobble, transparent
+film, orthographic three-quarter view from above. All levels of a building share one frame, so a higher level is drawn
+bigger. Chosen over code-drawn symbols (look-pass approach 3, "upgrade path") because the shapes then match the 3D town
+and a new building or level is a function, not drawing code. Cost: PNGs are about 130-310 kB each (16 of them, 3 MB).
+
+## Auto-resolve (phase A)
+
+2026-11-16, phase A Task 11. The owner won a campaign by auto-resolve: `AutoResolve.strength` summed count x hp x dmg /
+attack_time, linear in numbers, so one spearman counted as about 29 ghouls. Measured with
+`tests/auto_resolve_check.gd` (not part of the test run or selfcheck): 24 matchups the campaign makes (field and siege,
+Humans or Dead attacking, a Dead army of 180 or 600 troops, the attacker 1, 1.5 or 3 times stronger by the old linear
+rule, no heroes, siege = village or town with wall level 1 and 2 towers), each fought by the sim with every side
+computer-played (seeds 1 to 3) and calculated with the same seeds. `agree` = the same side wins most of the 3 seeds in
+both. `loss_err` = mean over the 24 of |calculated - fought| for the winner's share of troops lost.
+
+    godot --headless --path . -s tests/auto_resolve_check.gd -- --fight=I/12     # I = 0..11, in parallel, ~75 s
+    godot --headless --path . -s tests/auto_resolve_check.gd                     # the report
+
+Before (linear strength, loss = 0.5 x weaker / stronger):
+
+    AUTO agree=15/24 loss_err=0.235
+
+After (Lanchester's square law, `AUTO_*` below):
+
+    AUTO agree=22/24 loss_err=0.146
+
+Held out, seeds 4 to 6 fought and calculated with the numbers fixed on seeds 1 to 3: `agree=23/24 loss_err=0.140`.
+Targets met: `agree >= 20/24`, `loss_err <= 0.15`. The two misses (seeds 1 to 3) are sieges the Humans attack with
+126 and 254 troops against a town held by 599 Dead: fought, the attackers win 2 of 3 and 3 of 3, the calculation has
+the walls hold. Against that, towers and the gate are one lump in the formula.
+
+The rule: a side's strength = (sum of count x dps) x (sum of count x hp), dps = dmg / attack_time x
+`AUTO_CLASS_DPS[cls]`. The stronger side wins and keeps `sqrt(1 - weaker / stronger)` of its troops (loses
+`1 - sqrt(1 - weaker / stronger)`), the loser loses everything, the strength still varies by `AUTO_JITTER`. A siege
+defender's gate adds hit points (`AUTO_GATE_WEIGHT` each) and its towers add damage (`AUTO_TOWER_WEIGHT` x a tower's
+dps each) before the two sums are multiplied. Changed values:
+
+- `AUTO_CLASS_DPS` (new) `{ inf = 1, rng = 4, cav = 0.5 }` (first fit; final values in the review fix below): chosen by a search over the fought results. Ranged troops
+  hit without being hit, and cavalry in the sim (charge, then stuck in melee) is worth about half of what its stats
+  say. These are fitted to 24 matchups of two factions: when a third faction comes, measure again.
+- `AUTO_GATE_WEIGHT` 0.2 -> 1.5, `AUTO_TOWER_WEIGHT` 400 -> 0.25 (new meaning, see above; both re-fitted below).
+- `AUTO_RESOLVE_ODDS` stays 3.0, but `Campaign.odds()` is now a ratio of squared strengths: 3 means about 1.7 x the
+  numbers, and the winner loses 18 % of its troops, as at the old 3 x (0.5 / 3 = 17 %). A 4 x army is odds 16.
+- `tests/siege_balance.gd` keeps the old linear rule as its own `_linear`, so its `ratio=` cases mean what they did.
+
+Review fix, same day: the first fit used one unit mix per faction, so the class weights were confounded with
+"Humans against Dead" (and seeds 4 to 6 only tested seed noise). `tests/auto_resolve_check.gd` now also has 32
+matchups with other mixes (archer-heavy, rider-heavy and infantry-only Humans, Dead with more shooters and chargers,
+a Dead army of 300, attacker 1 or 2 times stronger, field and siege), printed as `AUTO_HOLDOUT`. With the weights
+above (rng 4, cav 0.5, gate 1.5, tower 0.25):
+
+    AUTO agree=22/24 loss_err=0.146
+    AUTO_HOLDOUT agree=26/32 loss_err=0.184
+
+The held-out set missed the target on loss_err (and 81 % agreement). So the weights were re-fitted on all 56 setups
+(search over the saved fights; round values picked next to the best fit). What moved: `AUTO_CLASS_DPS.rng` 4 -> 6,
+`AUTO_GATE_WEIGHT` 1.5 -> 0.5, `AUTO_TOWER_WEIGHT` 0.25 -> 50 (towers are what holds a village against a mob; the gate's
+hit points matter less), cav stays 0.5. Result with the final weights:
+
+    AUTO agree=21/24 loss_err=0.138
+    AUTO_HOLDOUT agree=28/32 loss_err=0.133
+
+The second set is part of the fit now, so it is no longer held out; a fresh mix is needed to test again. Remaining
+misses: a strong attacker (2 to 3 x) of a walled town with towers is rated as held by the walls, while the fought
+battle is won by the attacker; the fought result has the attackers breaking the gate with many troops. `AUTO_CLASS_DPS`
+carries a comment of what it was fitted on.
+
+Findings for the owner (not changed): fought losses are flatter than the square law. A narrow winner of a fought field
+battle still loses only a fifth to a third of its troops, the formula says more; the calculated loss share is the same
+within 0.15 on average, not exactly. Calculated battles cap at what the formula knows: no terrain, no charge, no
+deployment.
+
+Field battles on the bigger arena (phase A Task 15, 2026-11-16): the field is twice as long and wide, so the armies march
+longer under fire and the fought winner pays more (matchup 9, Dead 600 against 84 Humans: loss 0.19 -> 0.39; sieges did not
+move). The saved fights were re-made on the new arena and the old weights gave `AUTO agree=21/24 loss_err=0.169`,
+`AUTO_HOLDOUT agree=27/32 loss_err=0.168` (before the arena change: 21/24 0.138 and 28/32 0.133). Two field-only knobs,
+used when no city is attacked (`setup.defender < 0`), fitted by a search over the saved fights: `AUTO_FIELD_CLASS_DPS` (rng 6 -> 10,
+inf and cav as before: the longer approach is worth more to archers and shooters) and `AUTO_FIELD_LOSS` 0.7 (the winner loses the
+square law's share to this power, so a close winner pays more; 1.0 = the old rule). Sieges use the old numbers, unchanged.
+Result: `AUTO agree=20/24 loss_err=0.121`, `AUTO_HOLDOUT agree=29/32 loss_err=0.163`. Targets: both agreements met and the fitted
+loss_err is met; the holdout loss_err is not (0.163 against 0.15; the best of about 70 combinations tried was 0.158 at rng 12,
+which drops the fitted agreement to 19/24). The residue is in the held-out field mixes (the Dead attacking archers: fought 0.27,
+calculated 0.60; infantry-only Humans against many shooters: fought 0.3, calculated 0.1), which three class weights cannot all
+follow; the held-out sieges alone contribute 0.093 of the 0.163. `scripted_campaign --seed=1` is unchanged: `CAMPAIGN seed=1
+turns=48 result=win battles=7 fought=6 calculated=1 ... took=humans:5,dead:3`.
+
+
+## Campaign difficulty (phase A)
+
+2026-11-16, phase A Task 12. The owner won a campaign with one manual battle and two auto-resolves without recruiting: the
+computer recruited, sent one sortie every 4 turns from turn 5 at the nearest city, and never built. No cheats: the computer
+has the same rules, gold and income as a person (it reads the other side's garrison counts, which the town plan shows a
+person too). Now (`CampaignAI`, numbers in `CampaignData.AI`):
+
+- It builds: barracks, then market, then wall, in every city that can, when the gold left after the building still pays one
+  batch of its cheapest troop (so it still hires). Then it recruits with the rest, as before.
+- Sorties start on turn `first_attack_turn` 5 -> 3, every `attack_every` 4 -> 2 turns, still only with no army in the field.
+- It attacks the city it has the best odds against, not the nearest. Odds = the sortie's `AutoResolve.side_strength` over the
+  city's (garrison and armies standing in it, gate and towers included); it attacks at `attack_odds` or better, else not at
+  all that turn. `attack_odds` is 1.3 x 1.3 = 1.69 in data: the brief's 1.3 was written for the old linear odds, and
+  `Campaign.odds()` is a ratio of squared (Lanchester) strengths since Task 11, so 1.3 x the strength is 1.69.
+  An undefended or empty city is odds INF, so the ruin goes first.
+- A city with an enemy army within `threat_steps` 2 road steps keeps its garrison home: it is not chosen to send the sortie.
+
+Measured with `tests/scripted_campaign.gd`, seeds 1 to 5 (the Humans' bot plays as before; the campaign hardly depends on
+the seed, so the five lines are nearly the same: battle seeds only move the fought battles slightly). `took` counts every
+change of owner, a neutral city entered included. `recruited` is troops hired in the session (`Campaign.recruited`, not saved).
+
+    Before (HEAD 02912e6):  CAMPAIGN seed=1..5 turns=10 result=loss battles=1 fought=1 calculated=0 cities=1,1,1,1
+                            winner=1 changes=2 took=humans:0,dead:2 recruited=humans:60,dead:260
+    After:                  CAMPAIGN seed=1 turns=48 result=win battles=7 fought=6 calculated=1 cities=0,0,0,0
+                            winner=0 changes=8 took=humans:5,dead:3 recruited=humans:720,dead:960
+                            (seeds 2 to 5: the same but recruited humans:710 on seeds 2 and 3)
+
+The brief's "before" (Humans win every seed by turn 42, 2 fought battles) no longer holds at HEAD: after Task 11 the Humans'
+bot loses on turn 10 in every seed. Cause: the bot sends its army at the ruin on turn 6 and leaves Harrowgate with 160 troops;
+the Dead take the ruin, march round and besiege Harrowgate on turn 10; odds 2.27 are under `AUTO_RESOLVE_ODDS` 3, so the bot
+fights at size 0.25 and loses. That is the bot's habit, not the computer's. Targets: the computer takes at least one city in 3 of 5
+seeds (now 3 cities in 5 of 5) and a campaign has at least 6 battles (now 7). Balance is still the owner's to judge by playing:
+the computer now waits to attack the Humans' capital until it has about 1.3 x the strength of what stands in it, so a player
+who keeps an army at home is rarely attacked early.
+
+After the final review (2026-11-16) the computer also builds the keep when a building it wants needs a higher keep (so a
+computer-played faction whose cities start at keep 1 builds at all). Seeds 1 to 5 then give `turns=42 battles=5 fought=5
+calculated=0 changes=6 took=humans:4,dead:2 recruited=humans:570,dead:810`: the Dead spend gold on keeps (recruits 960 -> 810)
+and the Humans' bot wins sooner (traced by reverting only `campaign_ai.gd`: back to 48 turns and 7 battles). The "at least 6
+battles" target is missed by one; accepted (controller ruling): the computer must play the full rules for every faction, and
+the difficulty is judged by the owner playing, not by the bot's battle count.

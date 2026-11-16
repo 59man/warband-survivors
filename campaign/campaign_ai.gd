@@ -1,10 +1,13 @@
 class_name CampaignAI
 extends RefCounted
-## The computer's campaign turn for any faction (the Humans too): hire troops, march the armies it has, and on
-## CampaignData.AI's schedule send a sortie from its biggest garrison.
+## The computer's campaign turn for any faction (the Humans too): build, hire troops, march the armies it has, and on
+## CampaignData.AI's schedule send a sortie from its biggest garrison at the city it has the best odds against. It has
+## no advantages: the same gold, buildings and battles as a person (it does read the other side's garrison counts, as
+## the town plan shows them to a person too).
 
 
 static func take_turn(c: Campaign, faction: int) -> void:
+	build(c, faction)
 	recruit(c, faction)
 	var ids: Array[int] = []
 	for a: Dictionary in c.state.armies:
@@ -21,6 +24,33 @@ static func take_turn(c: Campaign, faction: int) -> void:
 			return # a person is needed: nothing else may move this turn
 		_garrison_if_home(c, id)
 	_sortie(c, faction)
+
+
+## Starts buildings in this order of priority (barracks, market, wall, every city that can) when the gold left after
+## it still pays for one batch of the cheapest troop. Walls come last: they pay off only when attacked. A wanted
+## building that waits for a higher keep starts that keep instead (on the same terms).
+static func build(c: Campaign, faction: int) -> void:
+	var batch := _cheapest_batch(faction, c)
+	for key in ["barracks", "market", "wall"]:
+		for ci in c.state.cities.size():
+			if c.state.cities[ci].owner != faction:
+				continue
+			var want: String = key
+			if c.can_build(ci, key).begins_with("Needs keep"):
+				want = "keep"
+			if c.can_build(ci, want) != "":
+				continue
+			var cost: int = CampaignData.BUILDINGS[want].levels[c.state.cities[ci].buildings.get(want, 0)].cost
+			if c.state.factions[faction].gold - cost >= batch:
+				c.start_build(ci, want)
+
+
+## What one batch of the faction's cheapest basic troop costs.
+static func _cheapest_batch(faction: int, c: Campaign) -> int:
+	var cheapest := 1 << 30
+	for key: String in GameData.FACTIONS[c.state.factions[faction].key].recruits[0]:
+		cheapest = mini(cheapest, GameData.UNITS[key].cost)
+	return cheapest * CampaignData.RECRUIT_BATCH
 
 
 ## Spends the faction's gold on batches, one city after another, each city cycling through its unlocked troops (the
@@ -93,8 +123,51 @@ static func _in_field(c: Campaign, a: Dictionary) -> bool:
 	return a.target >= 0 or city < 0 or c.state.cities[city].owner != a.faction
 
 
-## On the schedule, with no army in the field: the owned city with the largest garrison sends all but keep_home of
-## every key as a new army at the nearest city it does not own, and it marches at once. It is the turn's last move.
+## Odds of an army (unit counts) attacking a city: the strength of the army over that of the city's garrison and the
+## armies standing in it, with gate and towers (AutoResolve.side_strength, as Campaign.odds). INF when it has none.
+static func sortie_odds(c: Campaign, faction: int, units: Dictionary, city: int) -> float:
+	var ct: Dictionary = c.state.cities[city]
+	var st := BattleSetup.new()
+	st.defender = 1
+	var held: Dictionary = ct.garrison.duplicate()
+	var hero := ""
+	for a: Dictionary in c.state.armies:
+		if a.node == ct.node and a.faction != faction:
+			for k: String in a.units:
+				held[k] = held.get(k, 0) + a.units[k]
+			hero = hero if hero != "" else a.hero
+	st.sides = [{ units = units }, { units = held, hero = hero }]
+	var wall: int = ct.buildings.get("wall", 0)
+	if wall > 0 and ct.owner >= 0:
+		st.gate = { hp = ct.gate_hp }
+		st.towers.resize(CampaignData.BUILDINGS.towers.count[ct.buildings.get("towers", 0)])
+	var other := AutoResolve.side_strength(st, 1)
+	return INF if other <= 0.0 else AutoResolve.side_strength(st, 0) / other
+
+
+## An enemy army within threat_steps road steps of the city.
+static func _threatened(c: Campaign, city: int, faction: int) -> bool:
+	for a: Dictionary in c.state.armies:
+		if a.faction != faction:
+			var steps := c.path(a.node, c.state.cities[city].node).size() - 1
+			if steps >= 0 and steps <= CampaignData.AI.threat_steps:
+				return true
+	return false
+
+
+## The units a sortie from this garrison takes: all but keep_home of every key.
+static func _sortie_units(garrison: Dictionary) -> Dictionary:
+	var units := { }
+	for k: String in garrison.keys():
+		var sent: int = garrison[k] - roundi(garrison[k] * CampaignData.AI.keep_home)
+		if sent > 0:
+			units[k] = sent
+	return units
+
+
+## On the schedule, with no army in the field: the largest garrison among the faction's cities with no enemy army
+## near sends all but keep_home of every key as a new army at the city it has the best odds against (the nearer on a
+## tie, then the lower index), if that is attack_odds or better, and it marches at once. It is the turn's last move.
 static func _sortie(c: Campaign, faction: int) -> void:
 	var t: int = c.state.turn - CampaignData.AI.first_attack_turn
 	if t < 0 or t % CampaignData.AI.attack_every != 0 or not c.state.pending_battle.is_empty():
@@ -108,22 +181,30 @@ static func _sortie(c: Campaign, faction: int) -> void:
 		var n := 0
 		for v: int in c.state.cities[i].garrison.values():
 			n += v
-		if c.state.cities[i].owner == faction and n > most:
+		if c.state.cities[i].owner == faction and n > most and not _threatened(c, i, faction):
 			from = i
 			most = n
 	if from < 0:
 		return
-	var target := target_city(c, faction, c.state.cities[from].node)
+	var garrison: Dictionary = c.state.cities[from].garrison
+	var units := _sortie_units(garrison)
+	var target := -1
+	var best := CampaignData.AI.attack_odds
+	var best_steps := 0
+	for i in c.state.cities.size():
+		var steps := c.path(c.state.cities[from].node, c.state.cities[i].node).size()
+		if c.state.cities[i].owner == faction or steps == 0:
+			continue
+		var odds := sortie_odds(c, faction, units, i)
+		if odds > best or (odds == best and target >= 0 and steps < best_steps):
+			target = i
+			best = odds
+			best_steps = steps
 	if target < 0:
 		return
-	var garrison: Dictionary = c.state.cities[from].garrison
-	var units := { }
-	for k: String in garrison.keys():
-		var sent: int = garrison[k] - roundi(garrison[k] * CampaignData.AI.keep_home)
-		if sent > 0:
-			units[k] = sent
-			garrison[k] -= sent
-			if garrison[k] <= 0:
-				garrison.erase(k)
+	for k: String in units:
+		garrison[k] -= units[k]
+		if garrison[k] <= 0:
+			garrison.erase(k)
 	var id := c.add_army(faction, c.state.cities[from].node, units)
 	c.move_army(id, c.state.cities[target].node)

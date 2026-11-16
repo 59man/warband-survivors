@@ -136,40 +136,39 @@ static func button(parent: Node, text: String, min_size := Vector2(0, 48)) -> Bu
 	return b
 
 
-## A button that does an action: its key and pad button show at the right ("C · Y", from `hint`).
-static func action_button(
-	parent: Node,
-	text: String,
-	action: StringName,
-	min_size := Vector2(0, 48),
-) -> Button:
-	var b := button(parent, text, min_size)
-	var h := label(b, hint(action), 18, DIM)
-	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	h.offset_right = -14
-	h.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	h.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return b
-
-
-## The keyboard key and the pad button of an action as read from the InputMap, e.g. "C · Y"; one of them alone if the
-## action has only that (the mouse does its own picking and the camera zoom has no key), "" for an unknown action.
+## For help pages only (no button or hint line carries a key): the keyboard key and the pad button of an action as read
+## from the InputMap, e.g. "C · Y"; one name if only one device has it or both are named the same ("X"), "" for an
+## unknown action.
 static func hint(action: StringName) -> String:
+	var key := key_name(action)
+	var pad := pad_name(action)
+	if key == "" or pad == "" or key == pad:
+		return key if pad == "" or key == pad else pad
+	return key + " · " + pad
+
+
+## The keyboard key of an action ("Esc", "C"), "" if it has none.
+static func key_name(action: StringName) -> String:
 	if not InputMap.has_action(action):
 		return ""
-	var key := ""
-	var pad := ""
 	for e in InputMap.action_get_events(action):
-		if key == "" and e is InputEventKey:
+		if e is InputEventKey:
 			var ke := e as InputEventKey
 			var k := ke.as_text_keycode() if ke.physical_keycode == KEY_NONE else ke.as_text_physical_keycode()
-			key = KEY_NAMES.get(k, k)
-		elif pad == "" and e is InputEventJoypadButton:
-			pad = PAD_NAMES.get((e as InputEventJoypadButton).button_index, "pad")
-		elif pad == "" and e is InputEventJoypadMotion:
-			pad = _axis_name(e as InputEventJoypadMotion)
-	return key if pad == "" else (pad if key == "" else key + " · " + pad)
+			return KEY_NAMES.get(k, k)
+	return ""
+
+
+## The pad button or axis of an action ("Y", "RT"), "" if it has none.
+static func pad_name(action: StringName) -> String:
+	if not InputMap.has_action(action):
+		return ""
+	for e in InputMap.action_get_events(action):
+		if e is InputEventJoypadButton:
+			return PAD_NAMES.get((e as InputEventJoypadButton).button_index, "pad")
+		elif e is InputEventJoypadMotion:
+			return _axis_name(e as InputEventJoypadMotion)
+	return ""
 
 
 static func _axis_name(e: InputEventJoypadMotion) -> String:

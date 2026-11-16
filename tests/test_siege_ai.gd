@@ -2,13 +2,12 @@ extends RefCounted
 ## The computer's siege plans (SideAI._attack, _defend) and the siege time limit.
 
 
-## A siege of the TOWN held by side 1 (`defenders`, groups at `posts`), attacked by side 0 (`attackers`) standing `a_at`
+## A siege of the TOWN held by side 1 (`defenders`, at their default posts), attacked by side 0 (`attackers`) standing `a_at`
 ## from the keep. Both sides are computer-played. `gate_hp` 0 starts it with the gate broken.
 func siege(
 	attackers: Dictionary,
 	defenders: Dictionary,
 	walls := 1,
-	posts := { },
 	a_at := Vector2(-75, 0),
 	gate_hp := 3000.0,
 ) -> BattleSim:
@@ -16,7 +15,7 @@ func siege(
 	st.seed = 5
 	st.sides = [
 		{ faction = "humans", controller = "ai", hero = "", units = attackers },
-		{ faction = "dead", controller = "ai", hero = "", units = defenders, posts = posts },
+		{ faction = "dead", controller = "ai", hero = "", units = defenders },
 	]
 	st.add_city(CityLayouts.TOWN, 1, walls, gate_hp)
 	st.sides[0].at = st.keep.pos + a_at
@@ -111,7 +110,7 @@ func test_riders_ride_in_when_the_gate_breaks() -> void:
 ## Attacking cavalry with nothing it can reach (the only defenders stand on the walls) used to stand still after the
 ## gate broke; now it holds the keep's yard.
 func test_riders_do_not_stand_idle_after_the_break() -> void:
-	var s := siege({ rider = 10 }, { archer = 3 }, 1, { }, Vector2(-75, 0), 0.0)
+	var s := siege({ rider = 10 }, { archer = 3 }, 1, Vector2(-75, 0), 0.0)
 	T.ok(s.gate.dead, "gate starts broken")
 	run(s, 1200)
 	var riders := living(s, 0, "cav")
@@ -144,7 +143,7 @@ func test_defenders_stay_at_their_posts_during_an_assault() -> void:
 
 
 func test_gate_post_plugs_the_gap_after_the_break() -> void:
-	var s := siege({ spearman = 3 }, { spearman = 20 }, 1, { }, Vector2(-100, 0))
+	var s := siege({ spearman = 3 }, { spearman = 20 }, 1, Vector2(-100, 0))
 	iron_gate(s)
 	run(s, 40)
 	T.near(s.anchor_of(1, "inf").distance_to(s.gate_inside(SideAI.GATE_INFANTRY)), 0.0, 0.5, "holds the gate while it stands")
@@ -161,28 +160,8 @@ func test_overflow_archers_follow_the_gate_post() -> void:
 	T.near(s.anchor_of(1, "rng").distance_to(s.gate_inside(SideAI.GATE_INFANTRY)), 0.0, 0.5, "the gate post, not gate_inside(16)")
 
 
-func test_the_computer_defender_uses_the_given_posts() -> void:
-	var s := siege(
-		{ spearman = 3 },
-		{ archer = 400, spearman = 20 },
-		1,
-		{ rng = "keep", inf = "keep" },
-	)
-	run(s, 40)
-	T.near(s.anchor_of(1, "rng").distance_to(s.keep.pos), 0.0, 0.5, "archers at the keep")
-	T.near(s.anchor_of(1, "inf").distance_to(s.keep.pos), 0.0, 0.5, "infantry at the keep")
-	var t := siege(
-		{ spearman = 3 },
-		{ archer = 400, spearman = 20 },
-		1,
-		{ cav = "gate", inf = "walls" },
-	)
-	run(t, 40)
-	T.near(t.anchor_of(1, "inf").distance_to(t.gate_inside(SideAI.GATE_INFANTRY)), 0.0, 0.5, "walls for a melee group = the gate")
-
-
 func test_defenders_fall_back_to_the_keep_when_outnumbered_inside() -> void:
-	var s := siege({ spearman = 30 }, { spearman = 5 }, 1, { }, Vector2(-30, 25))
+	var s := siege({ spearman = 30 }, { spearman = 5 }, 1, Vector2(-30, 25))
 	iron_gate(s)
 	T.ok(s.inner.has_point(s.units[0].pos), "the attackers start inside")
 	run(s, 40)
@@ -199,7 +178,12 @@ func test_a_town_without_walls_charges() -> void:
 
 ## One archer against one spearman in the keep's yard behind a closed gate: nobody can reach anybody.
 func test_the_time_limit_ends_a_stalemate() -> void:
-	var s := siege({ archer = 1 }, { spearman = 1 }, 1, { inf = "keep" })
+	var s := siege({ archer = 1 }, { spearman = 1 })
+	s.sides[1].controller = "human" # stays in the keep's yard, where it was placed
+	T.ok(
+		s.deploy_line(1, s.group_ids(1, "inf"), s.keep.pos, s.keep.pos),
+		"placed in the keep's yard",
+	)
 	iron_gate(s)
 	var limit := int(GameData.SIEGE_TIME_LIMIT / BattleSim.STEP) + 2
 	for i in limit - 60:
@@ -237,7 +221,7 @@ func test_no_time_limit_in_a_field_battle() -> void:
 
 ## With no infantry left to batter the gate, the waiting riders do it instead of waiting forever.
 func test_riders_batter_the_gate_when_no_infantry_is_left() -> void:
-	var s := siege({ rider = 20 }, { spearman = 5 }, 1, { inf = "keep" })
+	var s := siege({ rider = 20 }, { spearman = 5 })
 	run(s, 30 * 30)
 	T.ok(
 		s.gate.hp < s.gate.max_hp,

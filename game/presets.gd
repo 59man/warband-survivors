@@ -98,8 +98,10 @@ static func make(name: String, seed: int, size := 1.0, city := "town", towers :=
 			push_error("unknown preset: " + name)
 	st.scale_units(size, 1000000)
 	var keep_clear := HUMANS_AT
+	var terrain_count := 12
 	if name == "field":
-		st.arena = BattleSetup.arena_for(st.total_units())
+		st.arena = BattleSetup.arena_for(st.total_units(), true)
+		terrain_count = BattleSetup.field_terrain_count(terrain_count)
 		st.sides[0].at = Vector2(0.3 * st.arena.size.x, st.arena.size.y / 2.0)
 		st.sides[1].at = Vector2(0.7 * st.arena.size.x, st.arena.size.y / 2.0)
 		keep_clear = st.sides[0].at
@@ -113,7 +115,7 @@ static func make(name: String, seed: int, size := 1.0, city := "town", towers :=
 			towers,
 		)
 		keep_clear = st.sides[0].at
-	st.terrain = BattleSetup.random_terrain(rng, st.arena, 12, keep_clear)
+	st.terrain = BattleSetup.random_terrain(rng, st.arena, terrain_count, keep_clear)
 	if st.kind == "siege":
 		st.drop_terrain_near_city()
 	return st

@@ -17,9 +17,11 @@ var speed: float
 var radius: float
 var charge: float = 1.0
 var ranged: bool
+var arc := false # shoots high: may shoot over a wall for GameData.ARC_DMG of its damage
 var structure := false # a gate: never moves or thinks, not a troop (GameData.UNITS.gate)
 var on_wall := false # posted on a wall-top: GameData.WALL_TOP mods, never moves, takes no orders, no band (-1)
 var cooldown := 0.0
+var blocked := false # a ranged unit whose shot a wall blocks and that has no other target: walks on towards its target
 var run := 0.0 # metres moved without stopping
 var dead := false
 var target: SimUnit
@@ -49,6 +51,7 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.radius = d.radius
 	u.charge = d.get("charge", 1.0)
 	u.ranged = u.reach >= GameData.RANGED_REACH
+	u.arc = d.get("arc", false)
 	u.slot = pos
 	u.structure = d.get("structure", false)
 	if u.structure:

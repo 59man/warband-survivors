@@ -21,6 +21,8 @@ signal army_moved
 const MAP_RECT := Rect2(16, 68, 930, 650)
 const PANEL_RECT := Rect2(962, 68, 302, 650)
 const PANEL_TEXT_W := 248.0 # PANEL_RECT width less the panel's content margins: wider text pushes the frame off screen
+const NEXT_H := 96.0 # three lines of the next-step text
+const SCROLL_TEXT_W := 226.0 # PANEL_TEXT_W less the scroll bar
 const MAP_SCALE := 0.95 # map units (1000 x 600) to pixels
 const STOP_SIZE := Vector2(40, 40)
 const NAME_FONT := 22
@@ -56,10 +58,12 @@ var _title: Label
 var _sub: Label
 var _body: Label
 var _actions: Label
+var _scroll: ScrollContainer
 var _msg: Label
 var _open_city: Button
 var _confirm: Control
 var _yes: Button
+var _help: CampaignHelp
 
 
 ## Show a campaign for the faction whose turn it is. Focus goes to that faction's home node.
@@ -235,9 +239,13 @@ func _build() -> void:
 	_top = _layer(_draw_top)
 	_deco = _place_decoration()
 	_build_panel()
-	var hint := UiTheme.label(self, _hint_line(), MARK_FONT, UiTheme.DIM)
-	hint.position = Vector2(16, 734)
+	var help := UiTheme.button(self, "Help", Vector2(140, 48))
+	help.position = Vector2(16, 724)
+	help.focus_mode = Control.FOCUS_NONE # the map keeps the focus; H opens it too
 	_build_confirm()
+	_help = CampaignHelp.new() # last: over everything
+	add_child(_help)
+	help.pressed.connect(_help.open)
 
 
 ## A plain Control over the map that only draws (the parchment is a child, so the ink must be one after it).
@@ -258,63 +266,62 @@ func _empty_styles(b: Button) -> void:
 		b.add_theme_stylebox_override(s, st)
 
 
-func _hint_line() -> String:
-	return (
-		"%s: select an army, march   %s: clear   %s: city   %s: end turn   %s: menu   Mouse: left click a banner, right click to march"
-		% [
-			UiTheme.hint(&"ui_accept"),
-			UiTheme.hint(&"ui_cancel"),
-			UiTheme.hint(&"map_city"),
-			UiTheme.hint(&"map_end_turn"),
-			UiTheme.hint(&"pause"),
-		]
-	)
-
-
 func _build_panel() -> void:
 	var p := PanelContainer.new()
 	p.position = PANEL_RECT.position
 	p.custom_minimum_size = PANEL_RECT.size
 	p.size = PANEL_RECT.size
+	p.clip_contents = true
 	add_child(p)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	p.add_child(box)
-	_next = _wrapped(box, UiTheme.BLOOD)
+	# The next-step line sits in a box of fixed height, so its text can never push End turn off the panel.
+	var top := Control.new()
+	top.custom_minimum_size = Vector2(PANEL_TEXT_W, NEXT_H)
+	top.clip_contents = true
+	box.add_child(top)
+	_next = _wrapped(top, UiTheme.BLOOD, 0.0)
+	_next.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_next.add_theme_font_override("font", UiTheme.font("bold"))
 	var rule := HSeparator.new()
 	rule.add_theme_color_override("separator", UiTheme.INK_DIM)
 	box.add_child(rule)
-	_title = UiTheme.heading(box, "")
+	# Everything that varies in length (title, armies, actions, message) scrolls in the space left over.
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(_scroll)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 8)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(list)
+	_title = UiTheme.heading(list, "")
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_title.custom_minimum_size.x = PANEL_TEXT_W
-	_sub = UiTheme.label(box, "")
-	_body = _wrapped(box, UiTheme.INK)
-	_actions = _wrapped(box, UiTheme.INK_DIM)
-	_msg = _wrapped(box, UiTheme.WARN)
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(spacer)
+	_title.custom_minimum_size.x = SCROLL_TEXT_W
+	_sub = UiTheme.label(list, "")
+	_body = _wrapped(list, UiTheme.INK, SCROLL_TEXT_W)
+	_actions = _wrapped(list, UiTheme.INK_DIM, SCROLL_TEXT_W)
+	_msg = _wrapped(list, UiTheme.WARN, SCROLL_TEXT_W)
 	_open_city = _panel_button(
 		box,
 		"Open city",
-		&"map_city",
 		func() -> void:
 			_open(_focus_node),
 	)
-	_panel_button(box, "End turn", &"map_end_turn", _ask_end_turn)
+	_panel_button(box, "End turn", _ask_end_turn)
 
 
-func _wrapped(parent: Node, colour: Color) -> Label:
+func _wrapped(parent: Node, colour: Color, width := PANEL_TEXT_W) -> Label:
 	var l := UiTheme.label(parent, "", UiTheme.FONT, colour)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = PANEL_TEXT_W
+	l.custom_minimum_size.x = width
 	return l
 
 
-## Mouse convenience: the same actions are on Y and X, so these never take focus away from the map.
-func _panel_button(parent: Node, text: String, action: StringName, on_press: Callable) -> Button:
-	var b := UiTheme.action_button(parent, text, action)
+## Mouse convenience: the same actions have keys, so these never take focus away from the map.
+func _panel_button(parent: Node, text: String, on_press: Callable) -> Button:
+	var b := UiTheme.button(parent, text)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(on_press)
@@ -340,10 +347,10 @@ func _build_confirm() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	box.add_child(row)
-	_yes = UiTheme.action_button(row, "Yes", &"ui_accept", Vector2(230, 52))
+	_yes = UiTheme.button(row, "Yes", Vector2(230, 52))
 	_yes.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_yes.pressed.connect(_confirmed)
-	var no := UiTheme.action_button(row, "No", &"ui_cancel", Vector2(230, 52))
+	var no := UiTheme.button(row, "No", Vector2(230, 52))
 	no.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	no.pressed.connect(_close_confirm)
 
@@ -507,7 +514,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if _locked:
 		return
-	if e.is_action_pressed(&"map_end_turn", false):
+	if e.is_action_pressed(&"campaign_help", false):
+		_help.open()
+	elif e.is_action_pressed(&"map_end_turn", false):
 		_ask_end_turn()
 	elif e.is_action_pressed(&"map_city", false):
 		_open(_focus_node)
@@ -817,22 +826,17 @@ func _update_panel() -> void:
 	_open_city.visible = city >= 0 and c.state.cities[city].owner == me
 
 
-## What to do next, with the keys: pick an army, or where to march.
+## What to do next: pick an army, or where to march.
 func _next_text() -> String:
-	var accept := UiTheme.hint(&"ui_accept")
 	if selected < 0:
 		for a: Dictionary in c.state.armies:
 			if a.faction == c.state.current:
-				return "Select an army: %s on its banner, or left click it." % accept
+				return "Select an army: click its banner."
 		return "No army in the field."
 	var a: Dictionary = c.state.armies[c.army_index(selected)]
-	var clear := "%s: clear the selection." % UiTheme.hint(&"ui_cancel")
 	if a.moves_left <= 0:
-		return "This army has marched this turn.\n" + clear
-	return "Choose where to march: move to a place and press %s, or right click it.\n%s" % [
-		accept,
-		clear,
-	]
+		return "This army has marched this turn."
+	return "Choose where to march: right click a place."
 
 
 func _selected_text() -> String:
@@ -851,10 +855,9 @@ func _selected_text() -> String:
 
 func _action_lines(n: int, city: int) -> Array[String]:
 	var out: Array[String] = []
-	var accept := UiTheme.hint(&"ui_accept")
 	var own := _own_army_at(n)
 	if own >= 0 and own != selected:
-		out.append("%s: select this army" % accept)
+		out.append("Select this army")
 	elif selected >= 0 and own < 0:
 		var a: Dictionary = c.state.armies[c.army_index(selected)]
 		var steps := c.path(a.node, n)
@@ -867,16 +870,15 @@ func _action_lines(n: int, city: int) -> Array[String]:
 				maxf(0.0, steps.size() - 1 - a.moves_left) / CampaignData.ARMY_MOVES
 			)
 			out.append(
-				"%s: %s (%d steps, %s)"
+				"%s (%d steps, %s)"
 				% [
-					accept,
-					"attack" if _hostile(n, city) else "march here",
+					"Attack" if _hostile(n, city) else "March here",
 					steps.size() - 1,
 					"this turn" if turns == 1 else "%d turns" % turns,
 				],
 			)
 	if city >= 0 and c.state.cities[city].owner == c.state.current:
-		out.append("%s: open the city" % UiTheme.hint(&"map_city"))
+		out.append("Open the city")
 	return out
 
 # ---- helpers ----

@@ -255,12 +255,12 @@ func test_random_terrain_is_seeded_and_apart():
 			T.ok(f[i].pos.distance_to(f[j].pos) >= f[i].r + f[j].r, "no overlap")
 
 
-func test_field_hash_unchanged(): # recorded before the Task 2 speed-ups; a pure speed-up keeps it
+func test_field_hash_unchanged(): # recorded before the Task 2 speed-ups; a pure speed-up keeps it. Task 15 (the field arena twice as big) changed it on purpose: 370813494 -> 613130864
 	var s := BattleSim.new(Presets.make("field", 1, 1.0))
 	for i in 900:
 		s.step()
 	print("SIM field hash: %d" % s.state_hash())
-	T.eq(s.state_hash(), 370813494, "same field result")
+	T.eq(s.state_hash(), 613130864, "same field result")
 
 
 func test_step_cost_at_3000_units(): # field x3, armies engaged: measure steps 300 to 600
@@ -272,8 +272,9 @@ func test_step_cost_at_3000_units(): # field x3, armies engaged: measure steps 3
 		s.step()
 	var ms := (Time.get_ticks_usec() - t0) / 300000.0
 	print("SIM step at 3000 units: %.2f ms" % ms)
-	# ponytail: the 5 ms goal was missed with identical results (about 12 ms here, from 21.5); this guards the gain
-	T.ok(ms < 15.0, "step under 15 ms")
+	# ponytail: the 5 ms goal was missed with identical results (about 12 ms here, from 21.5); this guards the gain.
+	# Task 15: the field arena is twice as long and wide, so at step 300 the armies still march (about 15.2 ms, from 13.8).
+	T.ok(ms < 17.0, "step under 17 ms")
 
 
 ## Placement order comes from the unit keys sorted as text, never from how StringName keys happen to sort in memory.

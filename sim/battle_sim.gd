@@ -29,6 +29,8 @@ const WAVE_SPREAD := 0.35 # radians, standard deviation of a group's direction
 const WAVE_JITTER := 3.5 # metres, each unit's offset from its group's point
 const SPACING := 1.5
 const PLACE_JITTER := 0.2
+const PLACE_EDGE := 0.7 # metres kept free along the walls when a siege garrison is laid out
+const MIN_PLACE_SPACING := 0.9 # closest a siege garrison is packed inside the walls, metres
 
 var units: Array[SimUnit] = []
 var sides: Array[SimSide] = []
@@ -39,7 +41,8 @@ var rng := RandomNumberGenerator.new()
 ## Filled during a step, emptied at the start of the next. Spawn events from _init and from spawn() calls
 ## between steps are cleared by the next step() unseen, so a view builds its first picture from `units`.
 var events: Array[Dictionary] = []
-## Blocked ground and paths; null when the setup has no blocks, so a field battle costs nothing extra.
+## Blocked ground and paths; null when the setup has no blocks, so a field battle costs nothing extra. Units move on
+## nav_for(side), which is this grid for everyone except a siege's defender while its gate stands.
 var nav: NavGrid
 ## The setup's blocked rects ({rect, piece}), for the view to draw; empty in a field battle.
 var blocks: Array[Dictionary] = []
@@ -56,6 +59,9 @@ var keep_taken_by := -1
 ## Wall places of a siege along the middle line of every wall block, WALL_SPACING apart, nearest the gate first; the
 ## defender's units posted on the walls stand on the first of them (see _take_posts). Empty without walls.
 var wall_spots := PackedVector2Array()
+## TOWER_SPOTS places on each tower's block, in a ring round its middle; only deploy_line fills them. Units there are
+## on a wall (same rules, same mods).
+var tower_spots := PackedVector2Array()
 ## The defender's towers (structure units, also in `units`): they shoot but are in no grid, so nobody targets them.
 var towers: Array[SimUnit] = []
 
@@ -80,7 +86,7 @@ var _side := PackedInt32Array()
 var _is_rng := PackedByteArray()
 var _rad := PackedFloat64Array()
 var _wall := PackedByteArray() # 1 = on a wall (SimUnit.on_wall), for the hot loops
-var _ground := { } # unit id to where it stood before _put_on_wall, for set_posts
+var _ground := { } # unit id to where it stood before _put_on_wall, for _take_off_wall
 # Per unit id, from its terrain mods, recomputed whenever they change (spawn, think): speed, reach, and the corners
 # of the arena its centre stays between.
 var _speed := PackedFloat64Array()
@@ -97,6 +103,7 @@ var _tnext := PackedInt32Array() # layer + id
 # searches it, so it never finds them and its search stays as short as without walls. _hl and _nl are where that
 # layer starts in _thead and _tnext; _layer and _nlayer the layer the current search reads (0 = everyone).
 var _walled := false
+var _shooter: SimUnit # set while _reshoot searches: _scan skips enemies it cannot shoot
 var _hl := 0
 var _nl := 0
 var _layer := 0
@@ -118,6 +125,7 @@ var _ter_pos := PackedVector2Array() # terrain, as packed arrays for terrain_at
 var _ter_r2 := PackedFloat64Array()
 var _ter_kind := PackedStringArray()
 var _waves: Array[Dictionary] = [] # {side, angle, next_t, gap, keys: Array (pop_back order)}
+var _nav_own: NavGrid # the defender's grid while its gate stands: every block but the gate; null otherwise
 
 
 func _init(setup: BattleSetup) -> void:
@@ -129,10 +137,18 @@ func _init(setup: BattleSetup) -> void:
 		nav = NavGrid.new(arena)
 		for b: Dictionary in setup.blocks:
 			nav.set_blocked(b.rect, true)
+		if not setup.gate.is_empty() and setup.gate.hp > 0.0:
+			_nav_own = NavGrid.new(arena)
+			for b: Dictionary in setup.blocks:
+				if b.rect != setup.gate.rect:
+					_nav_own.set_blocked(b.rect, true)
 	_tw = int(arena.size.x / TARGET_CELL) + 1 # positions stay inside the arena, so every cell index fits
 	_th = int(arena.size.y / TARGET_CELL) + 1
 	_gw = int(arena.size.x / CELL) + 1
 	_gh = int(arena.size.y / CELL) + 1
+	kind = setup.kind # _place needs the siege before the sides are laid out
+	defender = setup.defender
+	inner = setup.inner
 	_hl = setup.sides.size() * _tw * _th
 	_thead.resize(_hl * 2)
 	_tbox.resize(setup.sides.size() * 4)
@@ -150,14 +166,12 @@ func _init(setup: BattleSetup) -> void:
 		s.controller = d.get("controller", "ai")
 		sides.append(s)
 		var at: Vector2 = d.get("at", arena.get_center())
+		s.start = at
 		if d.get("hero", "") != "":
 			s.hero = spawn(d.hero, i, at) # hero first: alive(i)[0] is the hero
 		_place(i, d.get("units", { }), at)
 		ats.append(at)
-	kind = setup.kind
-	defender = setup.defender
 	keep = setup.keep
-	inner = setup.inner
 	if not setup.gate.is_empty():
 		gate_rect = setup.gate.rect
 		gate = spawn("gate", defender, gate_rect.get_center())
@@ -170,7 +184,7 @@ func _init(setup: BattleSetup) -> void:
 	for p in setup.towers:
 		towers.append(spawn("tower", defender, p))
 	if kind == "siege" and defender >= 0:
-		_take_posts(setup.sides[defender].get("posts", { }))
+		_take_posts()
 	for w: Dictionary in setup.waves:
 		var keys := _expand(w.units)
 		for i in range(keys.size() - 1, 0, -1): # Fisher-Yates on our own rng
@@ -211,6 +225,8 @@ func step() -> void:
 	var t2 := Time.get_ticks_usec() if profile else 0
 	if nav != null:
 		nav.begin_step()
+	if _nav_own != null:
+		_nav_own.begin_step()
 	for u in units:
 		if not u.dead and not u.structure:
 			_update(u)
@@ -232,8 +248,11 @@ func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 	var r: float = GameData.UNITS[key].radius
 	var p := pos.clamp(arena.position + Vector2(r, r), arena.end - Vector2(r, r))
 	var u := SimUnit.from_data(key, side, p, units.size())
-	if nav != null and not u.structure and nav.is_blocked(p): # a gate stands in blocked ground on purpose
-		p = nav.nearest_free(p).clamp(arena.position + Vector2(r, r), arena.end - Vector2(r, r))
+	if nav != null and not u.structure and nav_for(side).is_blocked(p): # a gate stands in blocked ground on purpose
+		p = nav_for(side).nearest_free(p).clamp(
+			arena.position + Vector2(r, r),
+			arena.end - Vector2(r, r),
+		)
 		u.pos = p
 		u.slot = p
 	u.terrain = terrain_at(u.pos)
@@ -266,8 +285,16 @@ func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 ## Give `order` to the units `ids` of `side`; they become one new band. Ids that are dead, of another side, the hero
 ## or in no band are ignored; with none left this does nothing. Repeating a band's own order (other than HOLD) to
 ## exactly that band does nothing either (the computer repeats CHARGE every second). `point` is where HOLD stands
-## (moved inside the arena), facing the nearest enemy.
-func order_units(side: int, ids: Array[int], order: int, point := Vector2.ZERO) -> void:
+## (moved inside the arena), facing `facing` (the nearest enemy when zero), `width` units per rank (0 =
+## Formations.rank_width).
+func order_units(
+	side: int,
+	ids: Array[int],
+	order: int,
+	point := Vector2.ZERO,
+	facing := Vector2.ZERO,
+	width := 0,
+) -> void:
 	var s := sides[side]
 	var own := _own_ids(side, ids)
 	if own.is_empty():
@@ -285,10 +312,12 @@ func order_units(side: int, ids: Array[int], order: int, point := Vector2.ZERO) 
 	if order == Order.HOLD:
 		var m := Vector2(GameData.HOLD_MARGIN, GameData.HOLD_MARGIN)
 		p = point.clamp(arena.position + m, arena.end - m)
-		var t := nearest_enemy(side, p)
-		if t != null:
+		var t := nearest_enemy(side, p) if facing == Vector2.ZERO else null
+		if facing != Vector2.ZERO:
+			f = facing.normalized()
+		elif t != null:
 			f = p.direction_to(t.pos)
-	_new_band(side, own, order, p, f)
+	_new_band(side, own, order, p, f, width)
 
 
 ## Give `order` to a group ("inf", "rng", "cav" or "all"): order_units on its living units.
@@ -297,12 +326,12 @@ func give_order(side: int, group: String, order: int, point := Vector2.ZERO) -> 
 
 
 ## Living units of class `group` (every class of GameData.GROUPS for "all"), in id order. Never the hero, never a unit
-## on a wall (they take no orders).
-func group_ids(side: int, group: String) -> Array[int]:
+## on a wall (they take no orders) unless `with_wall` (the deployment selection moves them down).
+func group_ids(side: int, group: String, with_wall := false) -> Array[int]:
 	var gs := _groups(group)
 	var out: Array[int] = []
 	for u in units:
-		if u.side == side and not u.dead and not u.on_wall and u.cls in gs:
+		if u.side == side and not u.dead and (with_wall or not u.on_wall) and u.cls in gs:
 			out.append(u.id)
 	return out
 
@@ -407,7 +436,14 @@ func _band_size(side: int, b: int) -> int:
 
 ## `ids` (own, living, sorted) become band `next_band`; new units of their classes join it; bands left without a
 ## living unit go.
-func _new_band(side: int, ids: Array[int], order: int, anchor: Vector2, facing: Vector2) -> void:
+func _new_band(
+	side: int,
+	ids: Array[int],
+	order: int,
+	anchor: Vector2,
+	facing: Vector2,
+	width := 0,
+) -> void:
 	var s := sides[side]
 	var b := s.next_band
 	s.next_band += 1
@@ -420,6 +456,7 @@ func _new_band(side: int, ids: Array[int], order: int, anchor: Vector2, facing: 
 		anchor = anchor,
 		facing = facing,
 		layout = "army" if classes.size() > 1 else "block",
+		width = width,
 	}
 	for c: String in classes:
 		s.class_band[c] = b
@@ -568,6 +605,27 @@ func _siege_time_up() -> bool:
 	return kind == "siege" and time >= GameData.SIEGE_TIME_LIMIT
 
 
+## The grid `side` moves and paths on: while the gate stands the defender has its own, where the gate is open ground.
+func nav_for(side: int) -> NavGrid:
+	return _nav_own if side == defender and _nav_own != null else nav
+
+
+## True while the gate stands and a living defender on the ground is within GATE_OPEN_R of its centre. For the view
+## only (the gate is drawn open); no rule reads it. ponytail: scans every unit, the crowd grid if a frame ever feels it.
+func gate_open() -> bool:
+	if gate == null or gate.dead:
+		return false
+	var c := gate_rect.get_center()
+	var r2 := GameData.GATE_OPEN_R * GameData.GATE_OPEN_R
+	for u in units:
+		if (
+			u.side == defender and not u.dead and not u.structure
+			and not u.on_wall and u.pos.distance_squared_to(c) <= r2
+		):
+			return true
+	return false
+
+
 ## `d` metres outside the gate, away from the keep (see gate_inside).
 func gate_outside(d: float) -> Vector2:
 	if gate == null:
@@ -642,12 +700,15 @@ func _update(u: SimUnit) -> void:
 		var rch := _reach[u.id]
 		var dist := u.pos.distance_to(t.pos)
 		if (
-			dist > rch * STOP_AT
+			(dist > rch * STOP_AT or u.blocked)
 			and (u.mode == Mode.FREE or (u.mode == Mode.FORMATION and not u.ranged))
 		):
 			vel = u.pos.direction_to(t.pos if via == Vector2.INF else via) * speed
 		if u.cooldown <= 0.0 and dist <= rch + t.radius:
-			_hit(u, t)
+			if not u.ranged or can_shoot(u, t):
+				_hit(u, t)
+			else:
+				_reshoot(u)
 	if vel != Vector2.ZERO:
 		u.facing = vel.normalized()
 	elif t != null and t.pos != u.pos:
@@ -656,10 +717,11 @@ func _update(u: SimUnit) -> void:
 	var mv := (vel + _push[u.id] * PUSH) * STEP
 	_moved2 = maxf(_moved2, mv.length_squared()) # clamping into the arena only shortens a move
 	var np := (u.pos + mv).clamp(_lo[u.id], _hi[u.id])
-	if nav != null and nav.is_blocked(np): # slide along the wall: x only, then y only, else stay
-		if not nav.is_blocked(Vector2(np.x, u.pos.y)):
+	var g := nav_for(u.side)
+	if g != null and g.is_blocked(np): # slide along the wall: x only, then y only, else stay
+		if not g.is_blocked(Vector2(np.x, u.pos.y)):
 			np = Vector2(np.x, u.pos.y)
-		elif not nav.is_blocked(Vector2(u.pos.x, np.y)):
+		elif not g.is_blocked(Vector2(u.pos.x, np.y)):
 			np = Vector2(u.pos.x, np.y)
 		else:
 			np = u.pos
@@ -686,9 +748,42 @@ func _set_mods(u: SimUnit) -> void:
 	_reach[u.id] = u.reach * (u.mods.get("range", 1.0) if u.ranged else 1.0)
 
 
+## A shot is ready but its line is blocked by a wall: aim at the nearest enemy it can shoot instead (fires next step), or,
+## with none in reach, try again after GameData.RESHOOT_WAIT and walk its path towards its target meanwhile, as a cut-off
+## melee unit does (`blocked`, see _update).
+func _reshoot(u: SimUnit) -> void:
+	_shooter = u
+	var t := _nearest(u, u.pos, _reach[u.id] + CELL)
+	_shooter = null
+	u.blocked = t == null
+	if t != null:
+		u.target = t
+	else:
+		u.cooldown = GameData.RESHOOT_WAIT
+
+
+## True if the shot from `u` to `t` crosses wall ground (a tower, a unit posted on a wall and a target on one shoot
+## over it freely). Tests the line on `u`'s own grid, so a defender may shoot out through its own standing gate.
+func over_wall(u: SimUnit, t: SimUnit) -> bool:
+	if nav == null or u.structure or u.on_wall or t.on_wall or t.structure:
+		return false
+	return not nav_for(u.side).line_clear(u.pos, t.pos)
+
+
+## May `u` shoot `t` now (reach apart): over no wall, or over one with arcing fire.
+func can_shoot(u: SimUnit, t: SimUnit) -> bool:
+	return (
+		not over_wall(u, t)
+		or (u.arc and u.pos.distance_to(t.pos) <= _reach[u.id] + t.radius)
+	)
+
+
 func _hit(u: SimUnit, t: SimUnit) -> void:
 	var charged := Combat.charge_applies(u, t)
 	var dmg := Combat.damage(u, t)
+	u.blocked = false
+	if u.ranged and over_wall(u, t):
+		dmg *= GameData.ARC_DMG
 	u.cooldown = u.attack_time * (0.5 if u.buff_time > 0.0 else 1.0)
 	u.run = 0.0
 	events.append(
@@ -701,8 +796,9 @@ func _hit(u: SimUnit, t: SimUnit) -> void:
 		t.dead = true
 		_dead[t.id] = 1
 		events.append({ kind = "death", id = t.id })
-		if t == gate: # the way is open
+		if t == gate: # the way is open, to everyone on one grid
 			nav.set_blocked(gate_rect, false)
+			_nav_own = null
 			events.append({ kind = "gate_break" })
 
 
@@ -718,20 +814,27 @@ func gate_inside(d: float) -> Vector2:
 	return c + n * (d + minf(gate_rect.size.x, gate_rect.size.y) * 0.5)
 
 
-## Siege, at the start: the defender's groups take their posts (`posts`: group to GameData.POSTS entry, missing groups
-## use DEFAULT_POSTS). Units of a WALL_GROUPS group posted on the walls fill wall_spots in id order and stand there for
-## the whole battle; the rest of them, and every other group posted on the walls, take the gate post. The gate post
-## holds just inside the gate (the keep's yard without one), the keep post holds the keep's yard.
-func _take_posts(posts: Dictionary) -> void:
-	sides[defender].posts = posts
+## Siege, at the start: the defender's groups take GameData.DEFAULT_POSTS. Units of a WALL_GROUPS group posted on
+## the walls fill wall_spots in id order and stand there for the whole battle; the rest of them, and every other group
+## posted on the walls, take the gate post. The gate post holds just inside the gate (the keep's yard without one), the
+## keep post holds the keep's yard. A person's defender moves them with deploy_line before the first step.
+func _take_posts() -> void:
 	wall_spots = _wall_spots()
+	for b: Dictionary in blocks:
+		if b.piece == "tower":
+			for k in GameData.TOWER_SPOTS:
+				tower_spots.append(
+					b.rect.get_center()
+					+ Vector2.from_angle(TAU * k / GameData.TOWER_SPOTS)
+					* minf(b.rect.size.x, b.rect.size.y) * 0.3,
+				)
 	var at_gate: Array[int] = []
 	var at_keep: Array[int] = []
 	var next := 0
 	for u in units:
 		if u.side != defender or u.dead or not (u.cls in GameData.GROUPS):
 			continue
-		var post: String = posts.get(u.cls, GameData.DEFAULT_POSTS.get(u.cls, "gate"))
+		var post: String = GameData.DEFAULT_POSTS.get(u.cls, "gate")
 		if post == "walls" and u.cls in GameData.WALL_GROUPS and next < wall_spots.size():
 			_put_on_wall(u, wall_spots[next])
 			next += 1
@@ -742,33 +845,182 @@ func _take_posts(posts: Dictionary) -> void:
 	order_units(defender, at_gate, Order.HOLD, gate_inside(SideAI.GATE_INFANTRY))
 	order_units(defender, at_keep, Order.HOLD, keep.pos)
 
+# ---------- deployment ----------
 
-## Before the first step the defender's groups take other posts (`posts` as in _take_posts). False, and nothing
-## changes, after the first step, for a side that is not a siege's defender.
-func set_posts(side: int, posts: Dictionary) -> bool:
-	if time > 0.0 or kind != "siege" or side != defender:
+
+## Where `side` may deploy: in a field battle the strip DEPLOY_DEPTH deep (east-west) across the whole arena, centred
+## on the side's start; in a siege the defender's is `inner`, an attacker's the ground west of the wall line less
+## DEPLOY_WALL_GAP. Always cut to the arena.
+func deploy_zone(side: int) -> Rect2:
+	if kind == "siege" and defender >= 0:
+		if side == defender:
+			return inner
+		var x := inner.position.x
+		for b: Dictionary in blocks:
+			if b.piece in ["wall", "gate", "tower"]:
+				x = minf(x, b.rect.position.x)
+		var w := maxf(x - GameData.DEPLOY_WALL_GAP - arena.position.x, 0.0)
+		return Rect2(arena.position, Vector2(w, arena.size.y))
+	var d := GameData.DEPLOY_DEPTH
+	return Rect2(sides[side].start.x - d / 2.0, arena.position.y, d, arena.size.y).intersection(
+		arena
+	)
+
+
+## Before the first step: `side`'s units `ids` (living, of a class group; units on a wall come down first) stand in
+## ranks along the line from `a` to `b`, as many per rank as fit its length at SPACING (a point: rank_width), the
+## first rank on the line, facing away from it towards the nearest enemy, as one HOLD band. Both ends and every unit
+## are kept in deploy_zone and on free ground. A siege defender's line that starts on a wall or tower block puts its
+## WALL_GROUPS units on the free wall and tower spots nearest the line, in order along it; the rest stand on the
+## ground just inside the wall behind that stretch. False, and nothing moves, once the battle has stepped or when
+## none of `ids` is such a unit. Draws no random numbers.
+func deploy_line(side: int, ids: Array[int], a: Vector2, b: Vector2) -> bool:
+	if time > 0.0:
 		return false
-	for u in units:
-		if u.on_wall:
-			_take_off_wall(u)
+	var own: Array[int] = []
+	for id in ids:
+		if id >= 0 and id < units.size():
+			var u := units[id]
+			if u.side == side and not u.dead and u.cls in GameData.GROUPS:
+				own.append(id)
+	if own.is_empty():
+		return false
+	for id in own:
+		if units[id].on_wall:
+			_take_off_wall(units[id])
 	_walled = _wall.has(1)
-	_take_posts(posts)
+	own = _own_ids(side, own)
+	if kind == "siege" and side == defender and _on_wall_block(a):
+		own = _deploy_on_wall(own, a, b)
+	if not own.is_empty():
+		_deploy_ground(side, own, a, b)
 	return true
 
 
-## The post of a defender's group as set: "walls", "gate" or "keep" (a group left out has its DEFAULT_POSTS entry).
-func post_of(side: int, group: String) -> String:
-	return sides[side].posts.get(group, GameData.DEFAULT_POSTS.get(group, "gate"))
+func _on_wall_block(p: Vector2) -> bool:
+	for b: Dictionary in blocks:
+		if (b.piece == "wall" or b.piece == "tower") and b.rect.has_point(p):
+			return true
+	return false
+
+
+## The WALL_GROUPS units of `ids` onto the free wall and tower spots nearest the segment a-b, in order along it.
+## Returns the ids left for the ground.
+func _deploy_on_wall(ids: Array[int], a: Vector2, b: Vector2) -> Array[int]:
+	var up: Array[int] = []
+	var rest: Array[int] = []
+	for id in ids:
+		if units[id].cls in GameData.WALL_GROUPS:
+			up.append(id)
+		else:
+			rest.append(id)
+	var taken := { }
+	for u in units:
+		if u.on_wall and not u.dead:
+			taken[u.pos] = true
+	var free: Array[Vector2] = []
+	for p in wall_spots + tower_spots:
+		if not taken.has(p):
+			free.append(p)
+	free.sort_custom(
+		func(p: Vector2, q: Vector2) -> bool:
+			var dp := p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p, a, b))
+			var dq := q.distance_squared_to(Geometry2D.get_closest_point_to_segment(q, a, b))
+			return dp < dq or (dp == dq and (p.x < q.x or (p.x == q.x and p.y < q.y))),
+	)
+	free.resize(mini(free.size(), up.size()))
+	var along := b - a
+	free.sort_custom(
+		func(p: Vector2, q: Vector2) -> bool:
+			var tp := along.dot(p - a)
+			var tq := along.dot(q - a)
+			return tp < tq or (tp == tq and a.distance_squared_to(p) < a.distance_squared_to(q)),
+	)
+	for i in up.size():
+		if i < free.size():
+			_put_on_wall(units[up[i]], free[i])
+		else:
+			rest.append(up[i])
+	rest.sort()
+	return rest
+
+
+## `ids` (own, living, sorted, on the ground) as one HOLD band along a-b, moved there at once (see deploy_line).
+func _deploy_ground(side: int, ids: Array[int], a: Vector2, b: Vector2) -> void:
+	var zone := deploy_zone(side)
+	a = _deploy_point(a, zone)
+	b = _deploy_point(b, zone)
+	var mid := (a + b) / 2.0
+	var width := floori(a.distance_to(b) / SPACING) # 0 for a point: rank_width
+	var f := line_facing(side, a, b)
+	# The ranks stand FORMATION_ROW apart behind the line: widen it until ceil(n / width) ranks fit the zone.
+	# ponytail: ceiling = one block's depth; an army layout's class offsets and a zone narrower than the widened
+	# line are not counted (the clamp below then stacks the overflow at the edge). Upgrade: free-cell fill.
+	var ranks := maxi(floori(_depth_behind(mid, f, zone) / GameData.FORMATION_ROW) + 1, 1)
+	var need := ceili(ids.size() / float(ranks))
+	if need > (width if width > 0 else Formations.rank_width(ids.size())):
+		width = need
+	_new_band(side, ids, Order.HOLD, mid, f, width)
+	var list := []
+	for id in ids:
+		list.append(units[id])
+	var bid := units[ids[0]].band
+	Formations.hold(self, sides[side], bid, list)
+	for u: SimUnit in list:
+		_teleport(u, _deploy_point(u.slot, zone))
+		u.facing = f
+
+
+## The way a line from `a` to `b` of `side` faces: away from the line, towards the nearest enemy; a point faces the
+## nearest enemy, else the side's facing. Used by deploy_line and the right-drag line order.
+func line_facing(side: int, a: Vector2, b: Vector2) -> Vector2:
+	var mid := (a + b) / 2.0
+	var t := nearest_enemy(side, mid)
+	var f: Vector2 = sides[side].facing
+	if floori(a.distance_to(b) / SPACING) > 0:
+		f = (b - a).orthogonal().normalized()
+		if t != null and f.dot(t.pos - mid) < 0.0:
+			f = -f
+	elif t != null and t.pos != mid:
+		f = mid.direction_to(t.pos)
+	return f
+
+
+## Metres from `p` back (against `f`) to the edge of `zone`.
+func _depth_behind(p: Vector2, f: Vector2, zone: Rect2) -> float:
+	var d := INF
+	if f.x > 0.001:
+		d = minf(d, (p.x - zone.position.x) / f.x)
+	elif f.x < -0.001:
+		d = minf(d, (zone.end.x - p.x) / -f.x)
+	if f.y > 0.001:
+		d = minf(d, (p.y - zone.position.y) / f.y)
+	elif f.y < -0.001:
+		d = minf(d, (zone.end.y - p.y) / -f.y)
+	return maxf(d, 0.0)
+
+
+## `p` inside `zone` and on free ground (`nav`, not nav_for: nobody starts in the gateway).
+func _deploy_point(p: Vector2, zone: Rect2) -> Vector2:
+	p = p.clamp(zone.position, zone.end)
+	if nav != null and nav.is_blocked(p):
+		p = nav.nearest_free(p)
+	return p
+
+
+## `u` stands at `p` at once (its slot too), with the terrain there.
+func _teleport(u: SimUnit, p: Vector2) -> void:
+	u.pos = p
+	u.slot = p
+	u.terrain = terrain_at(p)
+	u.mods = GameData.TERRAIN.get(u.terrain, { })
+	_set_mods(u)
+	_pos[u.id] = p
 
 
 func _take_off_wall(u: SimUnit) -> void:
 	u.on_wall = false
-	u.pos = _ground[u.id]
-	u.slot = u.pos
-	u.terrain = terrain_at(u.pos)
-	u.mods = GameData.TERRAIN.get(u.terrain, { })
-	_set_mods(u)
-	_pos[u.id] = u.pos
+	_teleport(u, _ground[u.id])
 	_wall[u.id] = 0
 	_join_class_band(u)
 
@@ -879,6 +1131,14 @@ func _think(u: SimUnit) -> void:
 	else:
 		u.mode = Mode.FREE
 		u.target = _nearest(u, u.pos)
+		# a computer-played defender's hero (in no group, so SideAI never orders it) stays behind its standing gate:
+		# only enemies inside the walls or within its reach, else it holds where it is
+		var t := u.target
+		if (
+			u == s.hero and u.side == defender and gate != null and not gate.dead and t != null
+			and not inner.has_point(t.pos) and u.pos.distance_to(t.pos) > rch + t.radius
+		):
+			u.target = null
 	var push := Vector2.ZERO
 	var c := _cell(u.pos, CELL)
 	var id := u.id
@@ -927,7 +1187,7 @@ func _way(u: SimUnit) -> Vector2:
 		dest = t.pos
 	else:
 		return Vector2.INF
-	var w := nav.waypoint(u.pos, dest)
+	var w := nav_for(u.side).waypoint(u.pos, dest)
 	_cut_off = w == Vector2.INF and t != null and dest == t.pos
 	return Vector2.INF if w == dest else w
 
@@ -1096,7 +1356,7 @@ func _scan(cav: bool, from: Vector2, i: int) -> void:
 	while i != -1:
 		var o := i
 		i = _tnext[_nlayer + i]
-		if _dead[o]:
+		if _dead[o] or (_shooter != null and not can_shoot(_shooter, units[o])):
 			continue
 		var d := from.distance_squared_to(_pos[o])
 		if cav and _is_rng[o]:
@@ -1188,6 +1448,14 @@ func _centre_of_others(side: int) -> Vector2:
 ## A side's units in a block of ranks centred on `at`, keys in sorted order.
 func _place(side: int, counts: Dictionary, at: Vector2) -> void:
 	var list := _expand(counts)
+	if kind == "siege" and side == defender and nav != null:
+		_place_inside(list, at)
+		return
+	_place_block(side, list, at)
+
+
+## `list` (unit keys) of `side` in a block of ranks centred on `at`.
+func _place_block(side: int, list: Array, at: Vector2) -> void:
 	var rw := Formations.rank_width(list.size())
 	var ranks := ceili(list.size() / float(rw))
 	for i in list.size():
@@ -1202,6 +1470,42 @@ func _place(side: int, counts: Dictionary, at: Vector2) -> void:
 			rng.randf_range(-PLACE_JITTER, PLACE_JITTER),
 		)
 		spawn(list[i], side, at + off + jitter)
+
+
+## A siege defender's ground units on free ground inside the walls: a grid of SPACING metres over `inner` (closer when
+## the garrison is bigger than the room), the cells nearest `at` first. A garrison too big even for the closest grid
+## shares cells (the crowd push spreads it). ponytail: fills in a blob round `at`, not rank by rank.
+func _place_inside(list: Array, at: Vector2) -> void:
+	var room := inner.grow(-PLACE_EDGE)
+	var step := SPACING
+	var cells: Array[Vector2] = []
+	while true:
+		cells.clear()
+		var nx := floori(room.size.x / step) + 1
+		var ny := floori(room.size.y / step) + 1
+		for ix in nx:
+			for iy in ny:
+				var p := room.position + Vector2(ix, iy) * step
+				if not nav.is_blocked(p): # nav, not nav_for: nobody starts in the gateway
+					cells.append(p)
+		if cells.size() >= list.size() or step <= MIN_PLACE_SPACING:
+			break
+		step = maxf(step * sqrt(cells.size() / float(list.size())) * 0.98, MIN_PLACE_SPACING)
+	cells.sort_custom(
+		func(a: Vector2, b: Vector2) -> bool:
+			var da := a.distance_squared_to(at)
+			var db := b.distance_squared_to(at)
+			return da < db or (da == db and (a.x < b.x or (a.x == b.x and a.y < b.y))),
+	)
+	if cells.is_empty(): # no free ground inside at all: the plain block round `at`, spawn moves it off the walls
+		_place_block(defender, list, at)
+		return
+	for i in list.size():
+		var jitter := Vector2(
+			rng.randf_range(-PLACE_JITTER, PLACE_JITTER),
+			rng.randf_range(-PLACE_JITTER, PLACE_JITTER),
+		)
+		spawn(list[i], defender, cells[i % cells.size()] + jitter)
 
 
 func _expand(counts: Dictionary) -> Array:

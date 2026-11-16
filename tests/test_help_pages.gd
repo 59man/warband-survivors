@@ -88,6 +88,7 @@ func test_terrain_descs_are_on_the_terrain_page() -> void:
 	for k: String in GameData.TERRAIN:
 		T.ok(page.contains(GameData.TERRAIN[k].desc), "terrain page has %s" % k)
 	T.ok(page.contains(GameData.WALL_TOP.desc), "terrain page has the wall-top rule")
+	T.ok(page.contains("Hunters and Archers shoot over walls for 60 %"), "terrain page has the arcing-fire rule")
 
 
 func test_pause_opens_on_the_first_page() -> void:

@@ -39,6 +39,8 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 - Open (found in phase A, Task 7): many army banners on one map node run in a row across the map, past its edge.
 - Small open items from Task 17: the battle HUD status line shows the faction key ("Humans", "Dead") instead of the
   faction name; a fresh campaign offers auto-resolve on the first siege (odds about 3.2, the hero is 13 % of it).
+- Open (Phase A final review): about 20 army banner pins stacked on one map node run off the map (`ui/map_screen.gd`); needs a
+  fan-out or a count badge. Also Phase B list: Hexer-style flat shooters can stand in the gate cells (`docs/plans/phase-a-notes.md`).
 - Scripted campaign: the Humans' bot wins every seed by turn 42 (only 2 fought battles); balance is the owner's call.
 - Owner 2026-11-15: keep 2000 as the unit cap (no sim rule change for 3000).
 - A sleep inhibitor (`systemd-inhibit ... sleep 43200`) keeps the desktop awake for this work, started 2026-11-15.

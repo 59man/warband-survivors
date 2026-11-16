@@ -10,44 +10,88 @@ const CITY_INCOME := 50 # gold per owned city per turn
 const ARMY_MOVES := 2 # road steps per turn
 const HERO_OUT_TURNS := 3 # a hero who falls in battle is back after this many turns
 const LOOT_SHARE := 0.25 # the winner gets this share of the gold value of the loser's losses
-const AUTO_RESOLVE_ODDS := 3.0 # a calculated battle is offered at this strength ratio or better
+const AUTO_RESOLVE_ODDS := 3.0 # a calculated battle is offered at this ratio of Lanchester strengths (squared: 3 is about 1.7 x the troops) or better
 const AUTO_JITTER := 0.2 # a calculated battle's strength varies by up to this share
-const AUTO_GATE_WEIGHT := 0.2 # in a calculated siege, each gate hit point adds this much to the defender's strength
-const AUTO_TOWER_WEIGHT := 400.0 # ... and each tower this much
+const AUTO_GATE_WEIGHT := 0.5 # in a calculated siege, each gate hit point counts this much among the defender's hit points
+const AUTO_TOWER_WEIGHT := 50.0 # ... and each tower this many times its own damage per second among its damage
+# The class and siege weights below were fitted to 56 fought battle setups (tests/auto_resolve_check.gd, docs/decisions.md
+# "Auto-resolve (phase A)"): Humans and Dead only, six unit mixes (archer-, rider-, infantry-heavy Humans, three Dead mixes),
+# field and village/town sieges with a level 1 wall and 2 towers. Another faction, a mix of other types or other walls
+# need measuring again; pure ranged or pure cavalry armies are only covered by one mix each.
+const AUTO_CLASS_DPS := { "inf": 1.0, "rng": 6.0, "cav": 0.5 } # a troop's damage per second counts this much by class
+# Task 15: a field battle is fought on an arena twice as long and wide, so the armies march longer under fire and the winner pays
+# more; these two are used when no city is attacked (docs/decisions.md "Auto-resolve (phase A)"). Sieges keep the values above.
+const AUTO_FIELD_CLASS_DPS := { "inf": 1.0, "rng": 10.0, "cav": 0.5 } # a field battle's class weights
+const AUTO_FIELD_LOSS := 0.7 # a calculated field battle's winner loses the square law's share to this power (under 1: flatter, a close winner pays more)
 const BATTLE_TERRAIN := 12 # terrain features on a campaign battle's field
 const PROMOTE_BARRACKS := 2 # barracks level needed to promote troops
 const GATE_REPAIR := 5000.0 # gate hit points a city repairs each round, up to its wall level's maximum
 
-## levels[n - 1] is the price of reaching level n, so levels.size() is the highest level.
-## No building other than the keep may stand above the keep's level.
+## levels[n - 1] is the price of reaching level n, so levels.size() is the highest level; its `effect` is what level n
+## gives, as shown in the town list (see effect_text). No building other than the keep may stand above the keep's level.
 ## income[n]: market gold per turn at level n. gate_hp[n]: gate hit points at wall level n (0 = no wall).
 ## count[n]: towers standing at level n. requires: building key to the level it needs first.
 const BUILDINGS := {
 	"keep": {
 		name = "Keep",
-		levels = [{ cost = 0, turns = 0 }, { cost = 300, turns = 3 }, { cost = 600, turns = 4 }],
+		levels = [
+			{ cost = 0, turns = 0, effect = "Other buildings up to level {level}" },
+			{ cost = 300, turns = 3, effect = "Other buildings up to level {level}" },
+			{ cost = 600, turns = 4, effect = "Other buildings up to level {level}" },
+		],
 	},
 	"barracks": {
 		name = "Barracks",
-		levels = [{ cost = 150, turns = 2 }, { cost = 300, turns = 3 }],
+		levels = [
+			{ cost = 150, turns = 2, effect = "Hire basic troops" },
+			{ cost = 300, turns = 3, effect = "Better troops, promotion" },
+		],
 	},
 	"market": {
 		name = "Market",
 		income = [0, 40, 80],
-		levels = [{ cost = 100, turns = 2 }, { cost = 250, turns = 3 }],
+		levels = [
+			{ cost = 100, turns = 2, effect = "+{income} gold a turn" },
+			{ cost = 250, turns = 3, effect = "+{income} gold a turn" },
+		],
 	},
 	"wall": {
 		name = "Wall and gate",
 		gate_hp = [0.0, 30000.0, 60000.0],
-		levels = [{ cost = 200, turns = 3 }, { cost = 400, turns = 4 }],
+		levels = [
+			{ cost = 200, turns = 3, effect = "Gate with {gate_hp} hp" },
+			{ cost = 400, turns = 4, effect = "Gate with {gate_hp} hp" },
+		],
 	},
 	"towers": {
 		name = "Towers",
 		count = [0, 2, 4],
 		requires = { wall = 1 },
-		levels = [{ cost = 250, turns = 3 }, { cost = 400, turns = 3 }],
+		levels = [
+			{ cost = 250, turns = 3, effect = "{count} towers shoot attackers" },
+			{ cost = 400, turns = 3, effect = "{count} towers shoot attackers" },
+		],
 	},
 }
+
+
+## What `key` gives at `level` (1 to its highest) in one short line: the effect template with the numbers of that level
+## from the building's own arrays, so the text cannot drift from the rules.
+static func effect_text(key: String, level: int) -> String:
+	var b: Dictionary = BUILDINGS[key]
+	return String(b.levels[level - 1].effect).format(
+		{
+			level = level,
+			income = _at(b.get("income", []), level),
+			gate_hp = _at(b.get("gate_hp", []), level),
+			count = _at(b.get("count", []), level),
+		}
+	)
+
+
+static func _at(values: Array, level: int) -> int:
+	return int(values[level]) if level < values.size() else 0
+
 
 ## The fixed map, 1000 x 600 map units. A node with a city name is a city, "" is a road stop. `seed` places the
 ## map's drawn mountains and forests and its parchment stains (ui/map_screen.gd); a generated map brings its own.
@@ -135,5 +179,13 @@ const START := {
 }
 
 ## The computer's campaign turn: first attack on this turn, then every attack_every turns, keeping keep_home of
-## each garrison at home.
-const AI := { first_attack_turn = 5, attack_every = 4, keep_home = 0.4 }
+## each garrison at home. It attacks the city it has the best odds against, and only at attack_odds or better: odds
+## are a ratio of Lanchester (squared) strengths (Campaign.odds), so 1.3 x the strength is 1.3 x 1.3. A city with an
+## enemy army within threat_steps road steps keeps its garrison home.
+const AI := {
+	first_attack_turn = 3,
+	attack_every = 2,
+	keep_home = 0.4,
+	attack_odds = 1.3 * 1.3,
+	threat_steps = 2,
+}

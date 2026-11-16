@@ -1,7 +1,7 @@
 extends SceneTree
 ## godot --headless --path . -s tests/siege_balance.gd -- [--seeds=5] [--cases=walls_hold,no_walls,assault]
 ## Phase 2 Task 9: do walls matter? The Humans hold a town with their phase 1 mix, the Dead attack with theirs, scaled
-## so the attacker's AutoResolve.strength (troops only) is the case's multiple of the defender's. Every side
+## so the attacker's linear strength (`_linear`, troops only; what AutoResolve.strength was before phase A Task 11) is the case's multiple of the defender's. Every side
 ## computer-played, battle size 1. One line per case:
 ## SIEGE case=<name> wins=<defender wins>/<seeds> gate_break_s=<median over all seeds, a gate
 ## that held = never; - when that is never> time_s=<median> breaks=<n> lost_whole=<defender losses
@@ -56,11 +56,20 @@ func _initialize() -> void:
 
 ## The attacker's troop counts: ATTACKER_MIX times k, k chosen so its strength is `ratio` x the defender's.
 static func attacker(ratio: float) -> Dictionary:
-	var k := ratio * AutoResolve.strength(DEFENDER, "") / AutoResolve.strength(ATTACKER_MIX, "")
+	var k := ratio * _linear(DEFENDER, "") / _linear(ATTACKER_MIX, "")
 	var out := { }
 	for key: String in ATTACKER_MIX:
 		out[key] = roundi(ATTACKER_MIX[key] * k)
 	return out
+
+
+## Sum of count x hp x dmg / attack_time, the rule AutoResolve used until phase A Task 11 (the ratios below are in it).
+static func _linear(units: Dictionary, _hero: String) -> float:
+	var s := 0.0
+	for key: String in units:
+		var u: Dictionary = GameData.UNITS[key]
+		s += units[key] * u.hp * u.dmg / u.attack_time
+	return s
 
 
 ## One battle: {defender_won, gate_break (seconds, -1 = never), time}.
@@ -127,7 +136,7 @@ static func _print(name: String, runs: Array[Dictionary], c: Dictionary, target:
 			n_broke,
 			lost_whole,
 			n,
-			AutoResolve.strength(att, "") / AutoResolve.strength(DEFENDER, ""),
+			_linear(att, "") / _linear(DEFENDER, ""),
 			target,
 		]
 	)
