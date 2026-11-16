@@ -385,3 +385,36 @@ calculated=0 changes=6 took=humans:4,dead:2 recruited=humans:570,dead:810`: the 
 and the Humans' bot wins sooner (traced by reverting only `campaign_ai.gd`: back to 48 turns and 7 battles). The "at least 6
 battles" target is missed by one; accepted (controller ruling): the computer must play the full rules for every faction, and
 the difficulty is judged by the owner playing, not by the bot's battle count.
+
+## Campaign sieges (phase B)
+
+2026-11-16, phase B Task 7: the computer plays sieges, for every faction alike (the Humans too), with the same rules and
+income as a person. Numbers in `CampaignData.AI`:
+
+- A sortie marches at a city and, at a walled one, besieges it (`Campaign.move_army`); an army that arrives this turn can
+  assault the same turn when it can (Chargers, `breaks_walls`).
+- Each turn a besieging army storms when `can_assault` (two ladders or a Charger) and `CampaignAI.sortie_odds` (walls, gate,
+  towers, its ladders and the city's hunger in) is `assault_odds` 1.3 x 1.3 = 1.69 or better, else it waits: ladders grow
+  and the garrison starves, so the odds rise while it waits.
+- It lifts the siege and marches to its nearest city when the besiegers number under `give_up_share` 0.5 of what they came
+  with (`siege.men`, new key, set when the siege begins and added to when a second army joins).
+- A besieged city's computer owner sallies (`Campaign.sally`, once per round) when its garrison and armies inside have
+  `sally_odds` 1.5 x 1.5 = 2.25 or better against the besiegers in the open (no walls); else it waits behind the walls. The
+  sally is riskier than an assault (a wiped-out inside loses the city), so its bar is higher.
+- Other cities keep their garrison home near a siege through the existing `threat_steps` rule.
+
+Measured with `tests/scripted_campaign.gd` seeds 1 to 5 (the Humans' bot assaults the moment it can, never checks odds and
+never reinforces its one army of 230; `CAMPAIGN_SIEGE` counts sieges begun / assaults / sallies / cities that fell to hunger,
+`Campaign.stats`, not saved). Every run ends at the 80-turn limit with no winner, before and after:
+
+    seed  before (Task 3 AI: storm at once)                 after
+    1     turns=81 no winner battles=8 cities=0,1,1,1       turns=81 no winner battles=9  cities=0,1,1,1
+          sieges=9 assaults=8 sallies=0 starved=0                 sieges=9 assaults=6 sallies=3 starved=0
+    2,3,5 same as seed 1 (battles 8 / 8 / 8)                battles=9; sieges=9 assaults=6 sallies=3 starved=0
+    4     battles=9 sieges=11 assaults=9 sallies=0          battles=10 cities=0,1,1,1 sieges=11 assaults=10 sallies=0
+
+Why no winner (traced seed 1): the bot's one 230-man army takes a Dead city, leaves 0 to 30 men in it (it never merges or
+reinforces), and the Dead retake it a few turns later with a sortie of 450 from a 500 to 800 garrison (the Dead hired
+2800 to 3000 troops against the bot's 640). No siege starves out in these runs (`starved=0`): a siege ends by assault (won
+or lost) or by recapture before the food (4 to 8 rounds) runs out. Balance is the owner's call; the knobs are
+`assault_odds`, `sally_odds`, `give_up_share`, `FOOD`, `LADDER_POINTS`.

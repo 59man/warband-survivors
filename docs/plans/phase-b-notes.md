@@ -335,3 +335,25 @@ visible without scrolling). Pips use a 22 px step: a smaller step made the rings
 Open: the buildings' pictures are 56 px and light-washed; they read as pictures, not as detail. No keyboard shortcut for Assault
 and Sally out (a keyboard-only player cannot reach them: the panel buttons take no focus, like Open city and End turn, which do
 have keys). The computer's use of sally limits and sieges is Task 7.
+
+## Task 7: the computer plays sieges
+
+What changed against the plan:
+- `CampaignAI.take_turn`: sally first (after build and recruit), then each army: an army marching on a city moves, and then
+  (also when it has just arrived, controller ruling 1) `_besiege` decides: lift when below `give_up_share` of what the siege
+  started with (only with moves left; it marches to its nearest own city), else storm when `can_assault` and `sortie_odds`
+  with every besieging army's men and the ladders is at least `assault_odds`, else wait. One assault per city per turn.
+  `_sally`: a city of the faction that `can_sally` and whose men inside (garrison and own armies) against the besiegers in
+  the open (`AutoResolve.side_strength`, no walls) have `sally_odds` or better sallies. Nothing about the city's hunger is
+  special-cased: `sortie_odds` already counts it, so a besieger waits "longer" simply because the odds rise as food runs out.
+- `CampaignData.AI`: `assault_odds` 1.69, `sally_odds` 2.25, `give_up_share` 0.5 (first guesses; not tuned).
+- `Campaign`: `siege.men` (strength at the start, joins add), `Campaign.men(units)`, `stats` {sieges, assaults, sallies,
+  starved} for the scripted campaign (not saved), `siege.men` documented in `campaign_state.gd`.
+- `tests/scripted_campaign.gd` prints a `CAMPAIGN_SIEGE` line. 13 new tests in `tests/test_campaign_ai.gd` (written first, 13
+  of 27 failed on the missing `stats`/data; faction 0 as computer besieges, assaults and sallies in them).
+- Scripted campaign seeds 1 to 5 (bot unchanged): still turns=81, no winner on every seed, cities 0,1,1,1, battles 9 9 9 10 9
+  (before 8 8 8 9 8), assaults 6 6 6 10 6 (before 8 8 8 9 8), sallies 3 3 3 0 3 (before 0). Reason: see `docs/decisions.md`
+  "Campaign sieges (phase B)": the bot's single unreinforced army takes cities it cannot hold and the Dead retake them
+  with sorties of 450; no city starves out. Not tuned to make the bot win (controller ruling).
+- Open: the sally and assault thresholds were not played by the owner; a computer besieger with no Charger and few men
+  (groups under 17 lose nothing to attrition) never gives up while the odds stay below the bar and the food lasts.

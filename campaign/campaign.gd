@@ -7,6 +7,7 @@ extends RefCounted
 var state: CampaignState
 var rng := RandomNumberGenerator.new() # state kept in state.rng_state; call sync_rng() after drawing
 var recruited := { } # faction -> troops hired in this session (a measure for tests/scripted_campaign.gd, not saved)
+var stats := { sieges = 0, assaults = 0, sallies = 0, starved = 0 } # sieges begun, assaults, sallies, cities that fell to hunger (same use, not saved)
 
 
 static func create(campaign_seed: int) -> Campaign:
@@ -155,6 +156,14 @@ func transfer(army: int, key: String, count: int, to_army: bool) -> int:
 
 
 ## Adds to a count, dropping the key at zero.
+## Soldiers in a unit-count dictionary.
+static func men(units: Dictionary) -> int:
+	var n := 0
+	for v: int in units.values():
+		n += v
+	return n
+
+
 func _add(counts: Dictionary, key: String, n: int) -> void:
 	counts[key] = counts.get(key, 0) + n
 	if counts[key] <= 0:
@@ -268,8 +277,16 @@ func _approach_city(a: Dictionary, node: int, city: int, defenders: Array[int]) 
 	a.target = -1
 	if not ct.siege.is_empty():
 		ct.siege.armies.append(a.id)
+		ct.siege.men += men(a.units)
 		return { kind = "siege_joined", city = city }
-	ct.siege = { faction = a.faction, armies = [a.id], turns = 0, ladder_points = 0.0 }
+	stats.sieges += 1
+	ct.siege = {
+		faction = a.faction,
+		armies = [a.id],
+		turns = 0,
+		ladder_points = 0.0,
+		men = men(a.units),
+	}
 	return { kind = "siege_started", city = city }
 
 
@@ -313,7 +330,8 @@ func _queue_battle(pb: Dictionary) -> Dictionary:
 # ---- sieges ----
 
 
-## The siege of a city: {faction, armies (ids), turns, ladder_points}, or { } when it is not besieged.
+## The siege of a city: {faction, armies (ids), turns, ladder_points, men (what the besiegers came with)}, or { }
+## when it is not besieged.
 func siege_of(city: int) -> Dictionary:
 	_sync_sieges()
 	return state.cities[city].siege
@@ -358,6 +376,7 @@ func can_assault(city: int) -> bool:
 func assault(city: int) -> Dictionary:
 	if not can_assault(city):
 		return { }
+	stats.assaults += 1
 	var s := siege_of(city)
 	var attackers: Array[int] = []
 	attackers.assign(s.armies)
@@ -396,6 +415,7 @@ func sally(city: int) -> Dictionary:
 	var besiegers: Array[int] = []
 	besiegers.assign(ct.siege.armies)
 	ct.sally_turn = state.turn
+	stats.sallies += 1
 	return _queue_battle(
 		{
 			kind = "field",
@@ -454,6 +474,8 @@ func _siege_round() -> void:
 		for id in state.armies_at(c.node): # only the owner's armies defend it, not a third faction's
 			defended = defended or state.armies[army_index(id)].faction == c.owner
 		if not defended:
+			if c.food <= 0: # the food ran out first, hunger emptied it
+				stats.starved += 1
 			c.owner = s.faction
 			c.siege = { }
 			continue

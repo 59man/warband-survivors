@@ -1,8 +1,8 @@
 extends SceneTree
 ## godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1 [--turns=80]
 ## A bot plays every "human" faction (hires with all its gold; from turn 6, every 6 turns, marches its army at the
-## nearest city it does not own; a besieging army storms the city when it has the ladders, else waits); the computer plays the rest (CampaignAI: builds, picks its fights by odds, defends). A battle with a person is calculated when the odds
-## are AUTO_RESOLVE_ODDS or better, else fought by BattleSim at size 0.25 with every side "ai". Prints one CAMPAIGN line (winner, battles, cities taken, troops hired per faction).
+## nearest city it does not own; a besieging army storms the city whenever it can, else waits); the computer plays the rest (CampaignAI: builds, picks its fights by odds, defends). A battle with a person is calculated when the odds
+## are AUTO_RESOLVE_ODDS or better, else fought by BattleSim at size 0.25 with every side "ai". Prints a CAMPAIGN line (winner, battles, cities taken, troops hired per faction).
 
 const SIZE := 0.25
 const BATTLE_CAP := 20.0 * 60.0 # sim seconds
@@ -69,6 +69,10 @@ func _initialize() -> void:
 			seed, c.state.turn, result, fought + calculated, fought, calculated, ",".join(owners),
 			winner, changes, ",".join(took), ",".join(hired),
 		]
+	)
+	print(
+		"CAMPAIGN_SIEGE seed=%d sieges=%d assaults=%d sallies=%d starved=%d"
+		% [seed, c.stats.sieges, c.stats.assaults, c.stats.sallies, c.stats.starved]
 	)
 	quit(0)
 

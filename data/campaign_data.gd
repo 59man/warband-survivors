@@ -192,11 +192,17 @@ const START := {
 ## The computer's campaign turn: first attack on this turn, then every attack_every turns, keeping keep_home of
 ## each garrison at home. It attacks the city it has the best odds against, and only at attack_odds or better: odds
 ## are a ratio of Lanchester (squared) strengths (Campaign.odds), so 1.3 x the strength is 1.3 x 1.3. A city with an
-## enemy army within threat_steps road steps keeps its garrison home.
+## enemy army within threat_steps road steps keeps its garrison home. A besieger (it has the ladders, or Chargers)
+## assaults at assault_odds or better (the odds of the army against the city with its walls, gate, towers and hunger),
+## else waits; it lifts the siege and marches home when its army is below give_up_share of what it began with. A
+## besieged city's computer owner sallies at sally_odds or better (the odds of its men in the open field).
 const AI := {
 	first_attack_turn = 3,
 	attack_every = 2,
 	keep_home = 0.4,
 	attack_odds = 1.3 * 1.3,
 	threat_steps = 2,
+	assault_odds = 1.3 * 1.3,
+	sally_odds = 1.5 * 1.5,
+	give_up_share = 0.5,
 }

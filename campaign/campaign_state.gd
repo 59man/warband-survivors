@@ -5,7 +5,7 @@ extends RefCounted
 ## cities: {node (map node), owner (factions index, -1 = nobody), size, buildings (key to level), gate_hp (gate hit points,
 ##   kept between battles, repaired each round),
 ##   building ({key, turns_left} or {}), garrison (unit key to count), food (rounds of food left, CampaignData.FOOD at most),
-##   siege ({} or {faction, armies (ids of the besieging armies, all standing on the city's node), turns, ladder_points}),
+##   siege ({} or {faction, armies (ids of the besieging armies, all standing on the city's node), turns, ladder_points, men (the besiegers' strength when it began)}),
 ##   sally_turn (the round the city last sallied, -1 = never: one sally per round)}.
 ## armies: {id, faction (factions index), hero (unit key or ""), hero_back (turn the fallen hero returns, 0 = none),
 ##   units (unit key to count), node, moves_left, target (map node, -1 = none)}.

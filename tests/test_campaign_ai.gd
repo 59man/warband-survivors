@@ -163,16 +163,26 @@ func test_ai_odds_use_the_attack_odds_of_the_data() -> void:
 	c.state.cities[1].owner = 0
 	var army := { swarm = 360, shooter = 36, charger = 24 } # what city 2 sends
 	var odds := CampaignAI.sortie_odds(c, 1, army, 1)
-	T.ok(odds > CampaignData.AI.attack_odds, "an undefended city is far above the threshold: %s" % odds)
+	T.ok(
+		odds > CampaignData.AI.attack_odds,
+		"an undefended city is far above the threshold: %s" % odds,
+	)
 	c.state.cities[1].garrison = { spearman = 400, archer = 400 }
-	T.ok(CampaignAI.sortie_odds(c, 1, army, 1) < CampaignData.AI.attack_odds, "a strong garrison is below it")
+	T.ok(
+		CampaignAI.sortie_odds(c, 1, army, 1) < CampaignData.AI.attack_odds,
+		"a strong garrison is below it",
+	)
 
 
 func test_ai_keeps_a_threatened_garrison_home() -> void:
 	var c := Campaign.create(1)
 	c.add_army(0, 7, { spearman = 60 }) # one road step from Vellmoor (node 2)
 	sortie_turn(c)
-	T.eq(c.state.cities[2].garrison.swarm, 600, "Vellmoor, with an army at its gate, keeps everyone")
+	T.eq(
+		c.state.cities[2].garrison.swarm,
+		600,
+		"Vellmoor, with an army at its gate, keeps everyone",
+	)
 	var armies := dead_armies(c)
 	T.eq(armies.size(), 1, "the other city sends")
 	T.eq(armies[0].node != 2, true, "from Duskhallow")
@@ -223,3 +233,166 @@ func test_computer_plays_the_humans_too() -> void:
 		T.ok(r.kind != "turn" and r.kind != "battle", "no person needed: %s" % r.kind)
 		if r.kind == "over":
 			break
+
+
+# ---- sieges (phase B, Task 7) ----
+const TOWN := 3 # Duskhallow: Dead, a town, wall 1; the Humans' army can march on it from node 9
+
+
+## Every faction played by the computer; the Humans' army (id 0) at node 9, marching on Duskhallow.
+func computer_siege() -> Campaign:
+	var c := Campaign.create(1)
+	for f in c.state.factions:
+		f.controller = "ai"
+	c.state.armies[0].node = 9
+	c.state.armies[0].target = TOWN
+	return c
+
+
+## The same, with the Humans' army already besieging (it arrived this turn: moves 0) and its next turn begun.
+func besieging() -> Campaign:
+	var c := computer_siege()
+	c.move_army(0, TOWN)
+	c.state.armies[0].moves_left = CampaignData.ARMY_MOVES
+	return c
+
+
+func ladders_ready(c: Campaign) -> void:
+	c.state.cities[TOWN].siege.ladder_points = CampaignData.LADDER_COST * CampaignData.LADDERS_TO_ASSAULT
+
+
+func test_ai_data_for_sieges() -> void:
+	T.ok(CampaignData.AI.assault_odds >= 1.0, "an assault needs odds in its favour")
+	T.ok(
+		CampaignData.AI.sally_odds >= CampaignData.AI.assault_odds,
+		"a sally is not riskier than an assault",
+	)
+	T.ok(
+		CampaignData.AI.give_up_share > 0.0 and CampaignData.AI.give_up_share < 1.0,
+		"give-up share is a share",
+	)
+
+
+func test_computer_army_besieges_a_walled_city_without_a_battle() -> void:
+	var c := computer_siege()
+	CampaignAI.take_turn(c, 0)
+	T.eq(c.state.pending_battle, { }, "no battle")
+	T.eq(c.siege_of(TOWN).get("faction"), 0, "the Humans (as computer) besiege the town")
+	T.eq(c.state.cities[TOWN].owner, 1, "not taken")
+	T.eq(c.stats.sieges, 1, "counted")
+	T.eq(c.stats.assaults, 0, "no ladders: no assault")
+
+
+func test_computer_besieger_waits_without_ladders() -> void:
+	var c := besieging()
+	c.state.cities[TOWN].garrison = { swarm = 5 } # weak: only the ladders are missing
+	CampaignAI.take_turn(c, 0)
+	T.eq(c.stats.assaults, 0, "no ladders, no assault")
+	T.ok(not c.siege_of(TOWN).is_empty(), "the siege goes on")
+
+
+func test_computer_besieger_assaults_with_ladders_and_odds() -> void:
+	var c := besieging()
+	c.state.cities[TOWN].garrison = { swarm = 5 }
+	ladders_ready(c)
+	CampaignAI.take_turn(c, 0)
+	T.eq(c.stats.assaults, 1, "storms")
+	T.eq(c.state.cities[TOWN].owner, 0, "and wins the weak town")
+
+
+func test_computer_besieger_waits_below_the_odds() -> void:
+	var c := besieging()
+	ladders_ready(c) # the garrison of 700 is far stronger than the 230 men
+	var odds := CampaignAI.sortie_odds(c, 0, c.state.armies[0].units, TOWN)
+	T.ok(odds < CampaignData.AI.assault_odds, "setup: odds %s are below the threshold" % odds)
+	CampaignAI.take_turn(c, 0)
+	T.eq(c.stats.assaults, 0, "waits")
+	T.ok(not c.siege_of(TOWN).is_empty(), "still besieging")
+
+
+func test_computer_assaults_when_the_city_starves() -> void:
+	# the same army: with the garrison starved down, the odds reach the threshold and it storms
+	var c := besieging()
+	ladders_ready(c)
+	c.state.cities[TOWN].food = 0
+	c.state.cities[TOWN].garrison = { swarm = 20, shooter = 2 }
+	CampaignAI.take_turn(c, 0)
+	T.eq(c.stats.assaults, 1, "storms the starved city")
+
+
+func test_computer_lifts_a_siege_when_worn_down() -> void:
+	var c := besieging()
+	ladders_ready(c)
+	c.state.armies[0].units = { spearman = 10 } # a tenth of what it came with
+	CampaignAI.take_turn(c, 0)
+	T.eq(c.besieged_city(0), -1, "the siege is lifted")
+	T.eq(c.siege_of(TOWN), { }, "the city is free")
+	T.eq(c.stats.assaults, 0, "it did not storm")
+	var a: Dictionary = c.state.armies[c.army_index(0)]
+	T.ok(a.target == 0 or a.node != 3, "it marches home (Harrowgate, node 0)")
+
+
+func test_computer_keeps_besieging_when_not_worn_down() -> void:
+	var c := besieging()
+	var n := 0
+	for k: String in c.state.armies[0].units:
+		n += c.state.armies[0].units[k]
+	var keep := ceili(n * (CampaignData.AI.give_up_share + 0.1))
+	c.state.armies[0].units = { spearman = keep }
+	CampaignAI.take_turn(c, 0)
+	T.eq(c.besieged_city(0), TOWN, "above the give-up share: stays")
+
+
+func test_charger_army_assaults_on_the_turn_it_arrives() -> void:
+	var c := Campaign.create(1)
+	for f in c.state.factions:
+		f.controller = "ai"
+	c.state.armies.clear()
+	c.state.cities[0].garrison = { recruit = 5 } # Harrowgate, walled, nearly empty
+	var path := c.path(2, 0)
+	var id := c.add_army(1, path[path.size() - 2], { swarm = 300, charger = 40 })
+	c.state.armies[c.army_index(id)].target = 0
+	CampaignAI.take_turn(c, 1)
+	T.eq(c.stats.sieges, 1, "arrives and besieges")
+	T.eq(c.stats.assaults, 1, "and storms at once: chargers need no ladders")
+	T.eq(c.state.cities[0].owner, 1, "Harrowgate falls")
+
+
+func test_computer_defender_sallies_with_strong_odds() -> void:
+	var c := besieging()
+	c.state.armies[0].units = { recruit = 10 } # a token besieger
+	c.state.current = 1
+	CampaignAI.take_turn(c, 1)
+	T.eq(c.stats.sallies, 1, "the Dead sally")
+
+
+func test_computer_defender_does_not_sally_with_weak_odds() -> void:
+	var c := besieging()
+	c.state.armies[0].units = { spearman = 5000 }
+	c.state.current = 1
+	CampaignAI.take_turn(c, 1)
+	T.eq(c.stats.sallies, 0, "waits behind the walls")
+	T.ok(not c.siege_of(TOWN).is_empty(), "still besieged")
+
+
+func test_computer_humans_sally_too() -> void:
+	var c := Campaign.create(1)
+	for f in c.state.factions:
+		f.controller = "ai"
+	c.state.armies.clear()
+	var path := c.path(2, 0)
+	var id := c.add_army(1, path[path.size() - 2], { swarm = 60 })
+	c.move_army(id, 0)
+	T.eq(c.siege_of(0).get("faction"), 1, "the Dead besiege Harrowgate")
+	c.state.cities[0].garrison = { spearman = 400, archer = 200 }
+	c.state.current = 0
+	CampaignAI.take_turn(c, 0)
+	T.eq(c.stats.sallies, 1, "faction 0 as computer sallies")
+
+
+func test_siege_remembers_what_it_started_with() -> void:
+	var c := besieging()
+	var n := 0
+	for k: String in c.state.armies[0].units:
+		n += c.state.armies[0].units[k]
+	T.eq(c.siege_of(TOWN).men, n, "the siege keeps the starting strength")
