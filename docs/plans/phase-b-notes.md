@@ -112,14 +112,13 @@ do not make the assault faster with the computer's simple plan; their value on t
 assault (Task 3). Balance is the owner's call.
 Scripted battles (seed 1) unchanged against Task 1: siege winner 0 at 19.1 s (step_avg 4.09), defence winner 0 at
 52.4 s (step_avg 2.94), the four field presets the same.
-2000-unit siege (preset siege, battle size 2.63, 2001 units): ladders 0 step_avg 3.60 ms, step_max 62.9 ms; ladders 4
-step_avg 3.88 ms, step_max 58.0 ms.
+2000-unit siege (preset siege, battle size 2.63, 2001 units, every side computer-played): ladders 0 ends at 27.0 s,
+attacker wins, gate broken, step_avg 13.0 ms, step_max 84.2 ms; ladders 4 ends at 31.3 s, attacker wins, step_avg
+11.8 ms, step_max 80.6 ms.
 
 Screenshots: `build/shots/b2_ladder_close.png` (a ladder at the wall, attackers at its foot, climbers fighting a
 defender on the wall-top), `build/shots/b2_siege_12s.png` / `_30s.png` (whole wall, climbers going down into the town).
 The ladder is a thin pole pair, readable close up, hard to see at 75 m.
 
-**Open bug found here (older than Task 2, same numbers at b014909):** the 2000-unit siege preset (battle size 2.63)
-runs to the 900 s limit. The gate (78,900 hp, scaled with the battle size) is battered to 39,510 by 300 s; then the
-attackers stop hitting it although 320 of their infantry are alive outside, and only 52 riders inside and 19 archers
-on the wall are left. To fix before Task 3 (the campaign sends big armies into sieges).
+(A first measurement left the preset's person-controlled side without orders and ran to 900 s; that was the test
+script, not a bug: with every side computer-played the battle ends as above.)
