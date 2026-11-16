@@ -12,16 +12,27 @@ static func strength(units: Dictionary, hero: String) -> float:
 
 
 ## A side's strength in a setup. A siege defender's gate adds hit points (AUTO_GATE_WEIGHT each) and its towers add
-## damage (AUTO_TOWER_WEIGHT x a tower's dps each) to the sums before they are multiplied.
+## damage (AUTO_TOWER_WEIGHT x a tower's dps each) to the sums before they are multiplied; its wall multiplies its
+## troops' hit points by 1 + AUTO_WALL_WEIGHT x wall_factor. A hungry side's whole dps is cut to GameData.HUNGRY_DMG.
 static func side_strength(setup: BattleSetup, side: int) -> float:
 	var d: Dictionary = setup.sides[side]
 	var t := _totals(d.units, d.get("hero", ""), _is_field(setup))
 	if side == setup.defender:
 		if not setup.gate.is_empty():
-			t.hp += setup.gate.hp * CampaignData.AUTO_GATE_WEIGHT
+			t.hp = t.hp * (1.0 + CampaignData.AUTO_WALL_WEIGHT * wall_factor(setup)) + setup.gate.hp * CampaignData.AUTO_GATE_WEIGHT
 		var tower: Dictionary = GameData.UNITS.tower
 		t.dps += setup.towers.size() * CampaignData.AUTO_TOWER_WEIGHT * tower.dmg / tower.attack_time
+	if d.get("hungry", false):
+		t.dps *= GameData.HUNGRY_DMG
 	return t.dps * t.hp
+
+
+## What is left of a wall's worth against the ladders put up: 1 with none, 1 - LADDER_WALL_SHARE with every ladder spot taken.
+static func wall_factor(setup: BattleSetup) -> float:
+	var spots := setup.ladder_spots.size()
+	if spots == 0:
+		return 1.0
+	return 1.0 - CampaignData.LADDER_WALL_SHARE * minf(setup.ladders, spots) / spots
 
 
 ## No city is attacked (`add_city` sets the defender).

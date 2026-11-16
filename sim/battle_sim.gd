@@ -190,6 +190,11 @@ func _init(setup: BattleSetup) -> void:
 			nav.set_blocked(gate_rect, false)
 	for p in setup.towers:
 		towers.append(spawn("tower", defender, p))
+	for i in sides.size(): # a starving side's whole damage is cut, towers included (AutoResolve does the same)
+		if setup.sides[i].get("hungry", false):
+			for u in units:
+				if u.side == i:
+					u.dmg *= GameData.HUNGRY_DMG
 	ladder_spots = setup.ladder_spots.slice(0, mini(setup.ladders, setup.ladder_spots.size()))
 	if not ladder_spots.is_empty():
 		_out = Vector2(signf(gate_rect.get_center().x - keep.pos.x), 0.0)

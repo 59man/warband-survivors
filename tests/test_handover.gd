@@ -152,6 +152,20 @@ func test_assault_win_takes_the_city() -> void:
 	T.eq(c.state.factions[1].gold, gold + floori(value * CampaignData.LOOT_SHARE), "gold + loot")
 
 
+func test_an_assault_win_with_no_survivors_does_not_take_the_city() -> void:
+	var c := with_siege()
+	var st := c.battle_setup(1.0)
+	var r := all_alive(st)
+	r.losses[0] = r.survivors[0]
+	r.survivors[0] = { }
+	r.losses[1] = r.survivors[1]
+	r.survivors[1] = { }
+	var out := c.apply_result(st, r)
+	T.ok(not out.city_taken, "nobody left to hold it")
+	T.eq(c.state.cities[0].owner, 0, "still the owner's")
+	T.eq(c.state.cities[0].garrison, { }, "both sides' losses stand")
+
+
 func test_hero_death_puts_him_out() -> void:
 	var c := with_field_battle()
 	var st := c.battle_setup(1.0)

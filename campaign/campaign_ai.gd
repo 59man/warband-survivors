@@ -150,6 +150,11 @@ static func sortie_odds(c: Campaign, faction: int, units: Dictionary, city: int)
 	if wall > 0 and ct.owner >= 0:
 		st.gate = { hp = ct.gate_hp }
 		st.towers.resize(CampaignData.BUILDINGS.towers.count[ct.buildings.get("towers", 0)])
+		st.ladder_spots.resize(CityLayouts.BY_SIZE[ct.size].ladders.size())
+		if c.siege_of(city).get("faction", -1) == faction: # already besieging: its ladders count
+			st.ladders = c.ladders(city)
+	if ct.food <= 0 and not c.siege_of(city).is_empty():
+		st.sides[1].hungry = true
 	var other := AutoResolve.side_strength(st, 1)
 	return INF if other <= 0.0 else AutoResolve.side_strength(st, 0) / other
 

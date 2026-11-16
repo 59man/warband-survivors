@@ -251,6 +251,7 @@ const WALL_SPACING := 1.2
 ## (only WALL_GROUPS; the rest, or with no walls, take "gate"), "gate" (hold just inside the gate) or "keep" (hold the
 ## keep's yard). A person's defender starts the same and moves them with BattleSim.deploy_line.
 const DEFAULT_POSTS := { rng = "walls", inf = "gate", cav = "keep" }
+const HUNGRY_DMG := 0.75 # a starving side (a besieged city at food 0) deals this share of its damage, calculated and fought
 const WALL_GROUPS := ["rng", "inf"]
 const TOWER_SPOTS := 6 # places for WALL_GROUPS units on each tower's block (they count as on a wall)
 ## Ladders of a siege attacker (BattleSetup.ladders): one stands at each of the first `ladders` ladder spots, its foot

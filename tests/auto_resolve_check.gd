@@ -4,6 +4,9 @@ extends SceneTree
 ##       writes build/auto_fought_I.json; run the N shards as parallel processes (a siege takes 10 to 20 s)
 ##   godot --headless --path . -s tests/auto_resolve_check.gd                     reads those files, auto-resolves
 ##       the same matchups with the same seeds, prints one MATCH line each and `AUTO agree=N/24 loss_err=X`
+## Phase B Task 5: 24 more siege matchups (56 to 79), `AUTO_SIEGE agree=N/24 loss_err=X`: village (180 Dead) and town
+## (600 Dead) x who attacks x the attacker 1 or 2 times stronger x three states: no ladders, every ladder spot
+## taken, every ladder and a starving defender (`hungry`: damage x GameData.HUNGRY_DMG in the sim and calculated).
 ## Then a held-out set (never used to fit the AUTO_* weights) of other unit mixes (archer-heavy, rider-heavy, an
 ## infantry-only Humans army against a Dead army with many shooters and chargers, and an even Dead mix): field and siege
 ## x who attacks x the attacker 1 or 2 times stronger x a Dead army of 300 (a town), 32 matchups, printed as
@@ -80,6 +83,24 @@ static func matchups() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	out.append_array(_build([{ humans = HUMANS, dead = DEAD }], SIZES, RATIOS, false))
 	out.append_array(_build(HELD_OUT_MIXES, HELD_OUT_SIZES, HELD_OUT_RATIOS, true))
+	out.append_array(_siege_variants())
+	return out
+
+
+## Phase B Task 5: the main mix's sieges with ladders and hunger (see the header).
+static func _siege_variants() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for m in _build([{ humans = HUMANS, dead = DEAD }], SIZES, [1.0, 2.0], false):
+		if m.kind != "siege":
+			continue
+		var spots: int = CityLayouts.BY_SIZE[m.city].ladders.size()
+		for v in [[0, false], [spots, false], [spots, true]]:
+			var w := m.duplicate()
+			w.ladders = v[0]
+			w.hungry = v[1]
+			w.siege_set = true
+			w.label = "%s ladders=%d%s" % [m.label, v[0], " hungry" if v[1] else ""]
+			out.append(w)
 	return out
 
 
@@ -154,6 +175,8 @@ static func setup(m: Dictionary, seed: int) -> BattleSetup:
 	if m.kind == "siege":
 		var wall_hp: float = CampaignData.BUILDINGS.wall.gate_hp[WALL]
 		st.add_city(CityLayouts.BY_SIZE[m.city], 1, WALL, wall_hp, TOWERS)
+		st.ladders = m.get("ladders", 0)
+		st.sides[1].hungry = m.get("hungry", false)
 	else:
 		st.sides[0].at = Vector2(0.3 * st.arena.size.x, st.arena.size.y / 2.0)
 		st.sides[1].at = Vector2(0.7 * st.arena.size.x, st.arena.size.y / 2.0)
@@ -204,9 +227,9 @@ func _report() -> void:
 			break
 		fought.merge(JSON.parse_string(FileAccess.get_file_as_string(path)))
 	var all := matchups()
-	var agree := [0, 0] # fitted, held out
-	var err := [0.0, 0.0]
-	var n := [0, 0]
+	var agree := [0, 0, 0] # fitted, held out, siege variants
+	var err := [0.0, 0.0, 0.0]
+	var n := [0, 0, 0]
 	for m in all.size():
 		if not fought.has(str(m)):
 			printerr("no fought result for matchup %d: run the --fight shards first" % m)
@@ -224,7 +247,7 @@ func _report() -> void:
 		var ok := (fw * 2 > SEEDS.size()) == (cw * 2 > SEEDS.size())
 		var fl := _winner_loss(f)
 		var cl := _winner_loss(c)
-		var g: int = 1 if all[m].held_out else 0
+		var g: int = 2 if all[m].get("siege_set", false) else (1 if all[m].held_out else 0)
 		agree[g] += 1 if ok else 0
 		err[g] += absf(fl - cl)
 		n[g] += 1
@@ -247,6 +270,7 @@ func _report() -> void:
 		)
 	print("AUTO agree=%d/%d loss_err=%.3f" % [agree[0], n[0], err[0] / n[0]])
 	print("AUTO_HOLDOUT agree=%d/%d loss_err=%.3f" % [agree[1], n[1], err[1] / n[1]])
+	print("AUTO_SIEGE agree=%d/%d loss_err=%.3f" % [agree[2], n[2], err[2] / n[2]])
 
 
 static func _count(st: BattleSetup, side: int) -> int:

@@ -206,3 +206,33 @@ What changed against the plan:
 - No limit on sallies per turn (a person could sally twice in one turn if the first leaves men inside); Task 7 decides when
   the computer sallies.
 - Tests: 9 new in `tests/test_campaign_siege.gd` (written first; the file did not even parse without `can_sally`/`sally`).
+
+## Task 5: auto-resolve knows walls, ladders and hunger
+
+What changed against the plan:
+- `GameData.HUNGRY_DMG` 0.75. The sim cuts `SimUnit.dmg` of every unit (towers included) of a side with `hungry` at setup;
+  `AutoResolve.side_strength` cuts the whole dps of such a side, so both agree.
+- `CampaignData.AUTO_WALL_WEIGHT` 1.5, `LADDER_WALL_SHARE` 0.3. The wall term multiplies the walled defender's troop hit points
+  by `1 + AUTO_WALL_WEIGHT x wall_factor` (`AutoResolve.wall_factor(setup)`: `1 - LADDER_WALL_SHARE x ladders / ladder spots`);
+  the gate's hit points are added after. `AUTO_GATE_WEIGHT` 0.5 -> 0.25 and `AUTO_TOWER_WEIGHT` 50 -> 25 (re-fitted).
+- `Campaign.apply_result`: a siege is taken only when `r.survivors[0]` is not empty; otherwise both sides' losses stand (the
+  garrison is wiped, the besiegers' army is gone, the siege ends through `_sync_sieges`, the city stays with its owner).
+- `CampaignAI.sortie_odds` fills `ladder_spots` (layout size), `ladders` (when that faction already besieges) and `hungry`
+  (food 0 during a siege), so it equals `Campaign.odds()` for the same siege (test in test_campaign_siege).
+- `tests/auto_resolve_check.gd`: 24 siege matchups with ladders 0 / all / all + hungry (56 to 79), `AUTO_SIEGE` line.
+- Tests (new, written first, seen failing): test_auto_resolve (ladders monotonic, hungry dps, fought battle's `dmg`),
+  test_handover (win with no survivors), test_campaign_siege (`sortie_odds` = `odds`; this one also passes without the code
+  because both ignored ladders and hunger before: it pins the agreement).
+
+Numbers (`tests/auto_resolve_check.gd`, 12 shards in parallel):
+
+| | before (base) | after |
+|---|---|---|
+| AUTO (24 fitted) | agree 20/24, loss_err 0.137 | 21/24, 0.118 |
+| AUTO_HOLDOUT (32) | 27/32, 0.161 | 28/32, 0.132 |
+| AUTO_SIEGE (24 new) | 19/24 (old weights) | 20/24, 0.152 |
+
+Finding: in the fought battles ladders do not help the attacker (they hurt: 169 Humans against 599 Dead in a town lose 68 %
+with four ladders, 33 % with none; 599 Dead against 41 Humans win 3 of 3 without ladders and lose 3 of 3 with four), hunger
+helps clearly. `LADDER_WALL_SHARE` therefore only has a small, flat-optimum value; ladder tuning in the sim (Task 2's
+`LADDER_SHARE`) is the owner's playtest call. The fit used all 80 setups (nothing held out).

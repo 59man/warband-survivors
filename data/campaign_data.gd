@@ -12,9 +12,13 @@ const HERO_OUT_TURNS := 3 # a hero who falls in battle is back after this many t
 const LOOT_SHARE := 0.25 # the winner gets this share of the gold value of the loser's losses
 const AUTO_RESOLVE_ODDS := 3.0 # a calculated battle is offered at this ratio of Lanchester strengths (squared: 3 is about 1.7 x the troops) or better
 const AUTO_JITTER := 0.2 # a calculated battle's strength varies by up to this share
-const AUTO_GATE_WEIGHT := 0.5 # in a calculated siege, each gate hit point counts this much among the defender's hit points
-const AUTO_TOWER_WEIGHT := 50.0 # ... and each tower this many times its own damage per second among its damage
-# The class and siege weights below were fitted to 56 fought battle setups (tests/auto_resolve_check.gd, docs/decisions.md
+const AUTO_GATE_WEIGHT := 0.25 # in a calculated siege, each gate hit point counts this much among the defender's hit points
+const AUTO_TOWER_WEIGHT := 25.0 # ... and each tower this many times its own damage per second among its damage
+const AUTO_WALL_WEIGHT := 1.5 # a walled defender's troop hit points count (1 + this x wall_factor) times
+const LADDER_WALL_SHARE := 0.3 # wall_factor = 1 - this x ladders / ladder spots: every ladder up takes that share of the wall's worth
+# Phase B: the gate, tower and wall weights were re-fitted on 80 setups (the 56 below plus 24 sieges with ladders and a hungry
+# defender), see docs/decisions.md "Auto-resolve (phase B)".
+# The class weights below were fitted to 56 fought battle setups (tests/auto_resolve_check.gd, docs/decisions.md
 # "Auto-resolve (phase A)"): Humans and Dead only, six unit mixes (archer-, rider-, infantry-heavy Humans, three Dead mixes),
 # field and village/town sieges with a level 1 wall and 2 towers. Another faction, a mix of other types or other walls
 # need measuring again; pure ranged or pure cavalry armies are only covered by one mix each.

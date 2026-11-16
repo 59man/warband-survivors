@@ -543,3 +543,13 @@ func test_gate_repair_waits_for_the_end_of_the_siege() -> void:
 		0.001,
 		"repair resumes when the siege is over",
 	)
+
+
+func test_sortie_odds_and_odds_agree_for_the_same_siege() -> void:
+	var c := besieging()
+	c.state.armies[0].hero = ""
+	c.state.cities[TOWN].siege.ladder_points = CampaignData.LADDER_COST * 3
+	c.state.cities[TOWN].food = 0
+	c.assault(TOWN)
+	var army: Dictionary = c.state.armies[0].units
+	T.near(CampaignAI.sortie_odds(c, 0, army, TOWN), c.odds(), 0.0001, "the same ratio")

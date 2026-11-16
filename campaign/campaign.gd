@@ -599,7 +599,8 @@ func _battle_sides() -> Array[Dictionary]:
 func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 	var pb := state.pending_battle
 	var parts := _battle_sides()
-	var taken: bool = pb.kind == "siege" and r.winner == 0
+	# a siege is taken only by an attacker that keeps a man: with none left both sides' losses stand
+	var taken: bool = pb.kind == "siege" and r.winner == 0 and not r.survivors[0].is_empty()
 	var lost: Array[Dictionary] = [{ }, { }]
 	for i in 2:
 		var p: Dictionary = parts[i]
