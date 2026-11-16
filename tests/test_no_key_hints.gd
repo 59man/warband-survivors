@@ -117,7 +117,17 @@ func test_campaign_help_has_the_keys_and_opens_from_the_map() -> void:
 	T.ok(map._help.visible, "opens")
 	var t := CampaignHelp.text()
 	for a in [&"ui_accept", &"map_city", &"map_end_turn", &"city_panel", &"campaign_help"]:
-		T.ok(t.contains(UiTheme.hint(a)), "the help names %s" % a)
+		T.ok(t.contains(UiTheme.key_name(a)), "the help names the key of %s" % a)
+	T.ok(not t.contains(" · "), "no key · pad pairs: " + t)
+	for pad in ["Start", "LT", "RT", "LB", "RB", "D-pad", "stick"]:
+		T.ok(not t.contains(pad), "no pad name %s" % pad)
+
+
+func test_hint_never_repeats_a_name() -> void:
+	for a in InputMap.get_actions():
+		var parts := UiTheme.hint(a).split(" · ")
+		T.ok(parts.size() < 2 or parts[0] != parts[1], "%s: %s" % [a, UiTheme.hint(a)])
+	T.eq(UiTheme.hint(&"map_end_turn"), "X", "key X and pad X are one name")
 
 
 func test_status_line_shows_faction_names() -> void:

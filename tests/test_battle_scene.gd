@@ -269,7 +269,7 @@ func test_orders_while_paused_are_ignored():
 	T.eq(b.sim.order_of(0, "cav"), BattleSim.Order.FOLLOW, "paused")
 
 
-func test_gamepad_hold_at_crosshair_and_labels():
+func test_gamepad_hold_at_crosshair():
 	var b := start("skirmish")
 	pad(JOY_BUTTON_DPAD_LEFT)
 	pad(JOY_BUTTON_RIGHT_SHOULDER)

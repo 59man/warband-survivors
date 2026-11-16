@@ -24,13 +24,18 @@ func _init() -> void:
 	v.add_theme_constant_override("separation", 10)
 	p.add_child(v)
 	UiTheme.heading(v, "Help: the map and the towns")
-	UiTheme.label(v, text(), UiTheme.FONT)
+	var body := UiTheme.label(v, text(), UiTheme.FONT)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.custom_minimum_size.x = 1100
 	_close = UiTheme.button(v, "Close", Vector2(0, 48))
 	_close.pressed.connect(close)
 
 
 func open() -> void:
 	visible = true
+	top_level = true # the screen that owns it may be smaller than the window
+	position = Vector2.ZERO
+	size = get_viewport_rect().size
 	_close.grab_focus()
 
 
@@ -48,15 +53,15 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Built from the InputMap (`UiTheme.hint`), so it follows the bindings.
+## Keyboard keys and the mouse only (the pad comes in phase 11), built from the InputMap so it follows the bindings.
 static func text() -> String:
-	var h := UiTheme.hint
+	var k := UiTheme.key_name
 	var t := "THE MAP\n"
-	t += "Arrows / D-pad (or the mouse) move between places. %s on a banner selects that army; %s on a place marches it there.\n" % [h.call(&"ui_accept"), h.call(&"ui_accept")]
+	t += "Arrows move between places. %s on a banner selects that army; %s on a place marches it there.\n" % [k.call(&"ui_accept"), k.call(&"ui_accept")]
 	t += "Mouse: left click a banner to select the army, right click a place to march, double click a city to open it.\n"
-	t += "%s clears the selection. %s opens the city at the cursor. %s ends the turn (it asks first). %s opens the menu (save, load).\n" % [h.call(&"ui_cancel"), h.call(&"map_city"), h.call(&"map_end_turn"), h.call(&"pause")]
+	t += "%s clears the selection. %s opens the city at the cursor. %s ends the turn (it asks first). %s opens the menu (save, load).\n" % [k.call(&"ui_cancel"), k.call(&"map_city"), k.call(&"map_end_turn"), k.call(&"pause")]
 	t += "\nTHE TOWN\n"
-	t += "Arrows / D-pad choose a place on the plan. %s builds or upgrades it, %s opens the garrison and recruits, %s goes back to the map.\n" % [h.call(&"ui_accept"), h.call(&"city_panel"), h.call(&"ui_cancel")]
-	t += "In the garrison panel: arrows choose a unit, %s recruits it, %s or %s closes the panel.\n" % [h.call(&"ui_accept"), h.call(&"city_panel"), h.call(&"ui_cancel")]
-	t += "\nThis help: the Help button, or %s on the keyboard. %s closes it." % [h.call(&"campaign_help"), h.call(&"ui_cancel")]
+	t += "Arrows choose a place on the plan. %s builds or upgrades it, %s opens the garrison and recruits, %s goes back to the map.\n" % [k.call(&"ui_accept"), k.call(&"city_panel"), k.call(&"ui_cancel")]
+	t += "In the garrison panel: arrows choose a unit, %s recruits it, %s or %s closes the panel.\n" % [k.call(&"ui_accept"), k.call(&"city_panel"), k.call(&"ui_cancel")]
+	t += "\nThis help: the Help button, or %s. %s closes it." % [k.call(&"campaign_help"), k.call(&"ui_cancel")]
 	return t

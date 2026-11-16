@@ -83,7 +83,8 @@ func test_hint_names_a_key_and_a_pad_button_for_every_action() -> void:
 			pads = 1 if (e is InputEventJoypadButton or e is InputEventJoypadMotion) else pads
 		var h := UiTheme.hint(a)
 		T.ok(h != "", "%s has a hint" % a)
-		T.eq(h.split(" · ").size(), keys + pads, "%s: key and pad both named in '%s'" % [a, h])
+		var same := UiTheme.key_name(a) == UiTheme.pad_name(a) # "X" and "X": one name
+		T.eq(h.split(" · ").size(), keys + pads - (1 if same and keys + pads == 2 else 0), "%s: key and pad both named in '%s'" % [a, h])
 	T.ok(n >= 29, "checked the Controls actions")
 	T.eq(UiTheme.hint(&"map_city"), "C · Y", "a key and a pad button")
 	T.eq(UiTheme.hint(&"pause"), "Esc · Start", "Esc is short")
