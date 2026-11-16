@@ -155,7 +155,7 @@ const UNITS := {
 		reach = 0.0,
 		attack_time = 1.0,
 		speed = 0.0,
-		radius = 3.0,
+		radius = CityLayouts.WALL_T / 2.0, # reaches the gate's outer face from its middle, so melee reaches it
 		structure = true,
 		ranged_in = 0.1,
 		cav_in = 0.3,
@@ -246,7 +246,7 @@ const TERRAIN := {
 ## wall stand there with these modifiers (same keys as TERRAIN): ranged ones never move, melee ones walk along the
 ## wall-top to fight wall-top enemies and climbers. Ground melee never reaches them. WALL_HEIGHT: the walkway of the
 ## kit's 6 m wall (tools/blender/city.py), where the view stands them. WALL_SPACING: metres between wall places along a
-## wall's middle line.
+## wall's length. WALL_RANKS: lines of places side by side across the wall's thickness (WALL_T, 8 m: two ranks).
 const WALL_TOP := {
 	name = "Wall-top",
 	range = 1.3,
@@ -257,6 +257,7 @@ const WALL_HEIGHT := 5.3
 ## The deck of the kit's tower (tools/blender/city.py: the crown starts at 9.4 m), where the view stands troops on a tower.
 const TOWER_HEIGHT := 9.4
 const WALL_SPACING := 1.2
+const WALL_RANKS := 2
 ## Where a siege defender's groups start (BattleSim._take_posts) and where the computer defender keeps them: "walls"
 ## (only WALL_GROUPS; the rest, or with no walls, take "gate"), "gate" (hold just inside the gate) or "keep" (hold the
 ## keep's yard). A person's defender starts the same and moves them with BattleSim.deploy_line.

@@ -70,6 +70,32 @@ func test_ranged_take_the_walls() -> void:
 	T.eq(close, 0, "pairs closer than 1 m")
 
 
+## The wall is WALL_T (8 m) thick: the wall-top holds GameData.WALL_RANKS ranks side by side, all on the walkway.
+func test_wall_top_holds_two_ranks() -> void:
+	T.eq(CityLayouts.WALL_T, 8.0, "the owner's 8 m wall")
+	T.ok(GameData.WALL_RANKS >= 2, "at least two ranks")
+	var s := siege({ spearman = 10 }, { archer = 10 })
+	var xs := { }
+	for p in s.wall_spots:
+		if in_a_wall_rect(s, p) and absf(p.y - s.gate_rect.get_center().y) < 60.0:
+			xs[snappedf(p.x, 0.01)] = true
+	T.eq(xs.size(), GameData.WALL_RANKS, "one line of spots per rank across the wall")
+	var g := s.gate_rect
+	for x: float in xs:
+		T.ok(x > g.position.x + 0.5 and x < g.end.x - 0.5, "rank at x=%.1f stands on the walkway" % x)
+	var lo: float = xs.keys().min()
+	var hi: float = xs.keys().max()
+	T.ok(hi - lo >= 2.0, "the ranks stand at least 2 m apart: %.1f" % (hi - lo))
+	var many := siege({ spearman = 10 }, { archer = 130 })
+	var close := 0
+	var w := on_wall(many)
+	T.eq(w.size(), 130, "130 archers all up")
+	for i in w.size():
+		for j in range(i + 1, w.size()):
+			close += 1 if w[i].pos.distance_to(w[j].pos) < 1.0 else 0
+	T.eq(close, 0, "pairs closer than 1 m")
+
+
 func test_wall_fills_nearest_gate_first() -> void:
 	var s := siege({ spearman = 10 }, { archer = 10 })
 	var w := on_wall(s)

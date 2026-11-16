@@ -11,9 +11,9 @@ class_name CityLayouts
 ## and of the others. Tower centres are odd, so the 6 x 6 m block stays on the 2 m grid.
 
 ## Thickness of the wall, the gate and the wall-top, metres.
-const WALL_T := 4.0
+const WALL_T := 8.0 # the owner, 2026-11-16: thick enough to put troops on it (two ranks)
 const GATE_W := 6.0 # the gate's width along the wall, like the kit's gate piece
-const TOWER_SIZE := 6.0 # metres: a tower's block is a square this wide
+const TOWER_SIZE := 10.0 # metres: a tower's block is a square this wide; wider than WALL_T so it juts out (odd centres: 10 m stays on the 2 m grid)
 
 const VILLAGE := {
 	wall_x = -26.0,

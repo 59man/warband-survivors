@@ -30,6 +30,7 @@ const WAVE_JITTER := 3.5 # metres, each unit's offset from its group's point
 const SPACING := 1.5
 const PLACE_JITTER := 0.2
 const PLACE_EDGE := 0.7 # metres kept free along the walls when a siege garrison is laid out
+const GATE_HOLD_OFF := 3.0 # metres inside the gate a hold ordered into its cells stands (so the band is not shoved back into them)
 const MIN_PLACE_SPACING := 0.9 # closest a siege garrison is packed inside the walls, metres
 
 var units: Array[SimUnit] = []
@@ -330,6 +331,10 @@ func order_units(
 	if order == Order.HOLD:
 		var m := Vector2(GameData.HOLD_MARGIN, GameData.HOLD_MARGIN)
 		p = point.clamp(arena.position + m, arena.end - m)
+		if side == defender and gate != null and not gate.dead and gate_rect.has_point(p):
+			# the standing gate's cells are open ground to its own side, but a band held there cannot be hit by
+			# melee or flat fire: hold just inside the town instead
+			p = nav.nearest_free(gate_inside(GATE_HOLD_OFF))
 		var t := nearest_enemy(side, p) if facing == Vector2.ZERO else null
 		if facing != Vector2.ZERO:
 			f = facing.normalized()
@@ -649,8 +654,8 @@ func gate_outside(d: float) -> Vector2:
 	if gate == null:
 		return keep.get("pos", arena.get_center())
 	var c := gate_rect.get_center()
-	var half := minf(gate_rect.size.x, gate_rect.size.y) * 0.5
-	return c + (c - gate_inside(0.0)).normalized() * (d + half)
+	var n := (c - gate_inside(0.0)).normalized()
+	return c + n * (d + gate_rect.size.x * 0.5)
 
 
 func result() -> BattleResult:
@@ -860,16 +865,13 @@ func _hit(u: SimUnit, t: SimUnit) -> void:
 			events.append({ kind = "gate_break" })
 
 
-## `d` metres inside the gate, on the keep's side of it (a gate in a vertical wall opens east or west, in a horizontal
-## one north or south); the gate's own centre when the city has none.
+## `d` metres inside the gate, on the keep's side of it (the wall always runs north-south, so the gate opens east or west;
+## it is WALL_T deep along x and wider than that along y); the gate's own centre when the city has none.
 func gate_inside(d: float) -> Vector2:
 	if gate == null:
 		return keep.get("pos", arena.get_center())
 	var c := gate_rect.get_center()
-	var n := Vector2(signf(keep.pos.x - c.x), 0.0)
-	if gate_rect.size.x >= gate_rect.size.y:
-		n = Vector2(0.0, signf(keep.pos.y - c.y))
-	return c + n * (d + minf(gate_rect.size.x, gate_rect.size.y) * 0.5)
+	return c + Vector2(signf(keep.pos.x - c.x), 0.0) * (d + gate_rect.size.x * 0.5)
 
 
 ## Siege, at the start: the defender's groups take GameData.DEFAULT_POSTS. Units of a WALL_GROUPS group posted on
@@ -1231,8 +1233,9 @@ func _put_on_wall(u: SimUnit, p: Vector2) -> void:
 	_hi[u.id] = Vector2(gate_rect.end.x - u.radius, arena.end.y - u.radius)
 
 
-## Places along the middle line of every wall block, WALL_SPACING apart (a place nearer than that to one already
-## taken, where two walls meet, or inside a tower's block, is left out), sorted by distance to the gate's centre (the keep without a gate).
+## Places along every wall block, WALL_SPACING apart, in GameData.WALL_RANKS lines side by side across its thickness
+## (a place nearer than that to one already taken, where two walls meet, or inside a tower's block, is left out),
+## sorted by distance to the gate's centre (the keep without a gate).
 func _wall_spots() -> PackedVector2Array:
 	var spots: Array[Vector2] = []
 	var tower_rects: Array[Rect2] = []
@@ -1244,19 +1247,23 @@ func _wall_spots() -> PackedVector2Array:
 			continue
 		var r: Rect2 = b.rect
 		var along := Vector2.RIGHT if r.size.x >= r.size.y else Vector2.DOWN
+		var across := along.orthogonal()
 		var length := maxf(r.size.x, r.size.y)
+		var thick := minf(r.size.x, r.size.y)
 		var n := maxi(floori(length / GameData.WALL_SPACING), 1)
 		var start := r.get_center() - along * length * 0.5
 		for k in n:
-			var p := start + along * (k + 0.5) * length / n
-			var free := not tower_rects.any(
-				func(tr: Rect2) -> bool:
-					return tr.has_point(p),
-			)
-			for q in spots:
-				free = free and q.distance_to(p) >= GameData.WALL_SPACING * 0.9
-			if free:
-				spots.append(p)
+			for rank in GameData.WALL_RANKS:
+				var p := start + along * (k + 0.5) * length / n
+				p += across * ((rank + 0.5) / GameData.WALL_RANKS - 0.5) * thick
+				var free := not tower_rects.any(
+					func(tr: Rect2) -> bool:
+						return tr.has_point(p),
+				)
+				for q in spots:
+					free = free and q.distance_to(p) >= GameData.WALL_SPACING * 0.9
+				if free:
+					spots.append(p)
 	var c: Vector2 = gate_rect.get_center() if gate != null else keep.get("pos", arena.get_center())
 	spots.sort_custom(
 		func(a: Vector2, b: Vector2) -> bool:

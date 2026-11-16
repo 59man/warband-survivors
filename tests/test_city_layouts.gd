@@ -266,7 +266,10 @@ func test_towers_stand_on_the_wall() -> void:
 		for y: float in l.towers:
 			var r := CityLayouts.tower_rect(l, y)
 			T.eq(r.end.x, g.end.x, "%s: tower at %s flush with the wall's inner face" % [size, y])
-			T.ok(r.position.x < g.position.x, "%s: tower at %s juts out west" % [size, y])
+			T.ok(
+				r.position.x <= g.position.x - 2.0,
+				"%s: tower at %s juts out at least 2 m west of the wall" % [size, y],
+			)
 			T.ok(
 				_dist(Vector2(g.get_center().x, y), g) >= 6.0,
 				"%s: tower at %s clear of the gate" % [size, y],
@@ -354,6 +357,11 @@ func test_the_plan_fits_the_panel() -> void:
 					"%s: places %s and %s overlap" % [size, keys[i], keys[j]],
 				)
 		s.free()
+
+
+func test_the_wall_is_8_m_thick() -> void: # the owner, 2026-11-16: so troops are easy to place on it
+	T.eq(CityLayouts.WALL_T, 8.0, "WALL_T")
+	T.ok(CityLayouts.TOWER_SIZE > CityLayouts.WALL_T, "a tower's block is wider than the wall")
 
 
 func test_walls_are_wall_t_thick() -> void:
