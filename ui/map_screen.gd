@@ -21,6 +21,8 @@ signal army_moved
 const MAP_RECT := Rect2(16, 68, 930, 650)
 const PANEL_RECT := Rect2(962, 68, 302, 650)
 const PANEL_TEXT_W := 248.0 # PANEL_RECT width less the panel's content margins: wider text pushes the frame off screen
+const NEXT_H := 96.0 # three lines of the next-step text
+const SCROLL_TEXT_W := 226.0 # PANEL_TEXT_W less the scroll bar
 const MAP_SCALE := 0.95 # map units (1000 x 600) to pixels
 const STOP_SIZE := Vector2(40, 40)
 const NAME_FONT := 22
@@ -56,6 +58,7 @@ var _title: Label
 var _sub: Label
 var _body: Label
 var _actions: Label
+var _scroll: ScrollContainer
 var _msg: Label
 var _open_city: Button
 var _confirm: Control
@@ -268,25 +271,38 @@ func _build_panel() -> void:
 	p.position = PANEL_RECT.position
 	p.custom_minimum_size = PANEL_RECT.size
 	p.size = PANEL_RECT.size
+	p.clip_contents = true
 	add_child(p)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
 	p.add_child(box)
-	_next = _wrapped(box, UiTheme.BLOOD)
+	# The next-step line sits in a box of fixed height, so its text can never push End turn off the panel.
+	var top := Control.new()
+	top.custom_minimum_size = Vector2(PANEL_TEXT_W, NEXT_H)
+	top.clip_contents = true
+	box.add_child(top)
+	_next = _wrapped(top, UiTheme.BLOOD, 0.0)
+	_next.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_next.add_theme_font_override("font", UiTheme.font("bold"))
 	var rule := HSeparator.new()
 	rule.add_theme_color_override("separator", UiTheme.INK_DIM)
 	box.add_child(rule)
-	_title = UiTheme.heading(box, "")
+	# Everything that varies in length (title, armies, actions, message) scrolls in the space left over.
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(_scroll)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 8)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(list)
+	_title = UiTheme.heading(list, "")
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_title.custom_minimum_size.x = PANEL_TEXT_W
-	_sub = UiTheme.label(box, "")
-	_body = _wrapped(box, UiTheme.INK)
-	_actions = _wrapped(box, UiTheme.INK_DIM)
-	_msg = _wrapped(box, UiTheme.WARN)
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(spacer)
+	_title.custom_minimum_size.x = SCROLL_TEXT_W
+	_sub = UiTheme.label(list, "")
+	_body = _wrapped(list, UiTheme.INK, SCROLL_TEXT_W)
+	_actions = _wrapped(list, UiTheme.INK_DIM, SCROLL_TEXT_W)
+	_msg = _wrapped(list, UiTheme.WARN, SCROLL_TEXT_W)
 	_open_city = _panel_button(
 		box,
 		"Open city",
@@ -296,10 +312,10 @@ func _build_panel() -> void:
 	_panel_button(box, "End turn", _ask_end_turn)
 
 
-func _wrapped(parent: Node, colour: Color) -> Label:
+func _wrapped(parent: Node, colour: Color, width := PANEL_TEXT_W) -> Label:
 	var l := UiTheme.label(parent, "", UiTheme.FONT, colour)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = PANEL_TEXT_W
+	l.custom_minimum_size.x = width
 	return l
 
 

@@ -460,6 +460,16 @@ func _shots(prefix: String) -> void:
 	current.add_army(1, 12, { swarm = 663 })
 	map.refresh()
 	await _shot(prefix + "_map.png")
+	if "--many-armies" in OS.get_cmdline_user_args():
+		# A prop for the picture only: 20 armies on the home node, to see the side panel scroll.
+		var own: int = current.state.current
+		for i in 20:
+			current.add_army(own, current.state.factions[own].home, { spearman = 10 + i })
+		map.refresh()
+		await _shot(prefix + "_many.png")
+		map.army_pin(current.state.armies[-1].id).pressed.emit()
+		await _shot(prefix + "_many_selected.png")
+		map.selected = -1
 	map.army_pin(current.state.armies[0].id).pressed.emit() # select the army by its banner, as A does
 	map.node_buttons[5].grab_focus()
 	await _shot(prefix + "_path.png")

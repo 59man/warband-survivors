@@ -157,3 +157,6 @@ about 5 % of the change is machine noise. Winners unchanged.
   present before Task 5 too (same loop at 3f6ec8a). Fixed with a `break`.
 - Dev aid: `--shot` of a deploying battle also writes `_deploy_drag(.png, _placed.png)` and, for a siege defender,
   `_deploy_wall(_ghost).png`; every battle with a person also writes `_rdrag.png` (a right drag in battle).
+
+## Task 7
+Map side panel: the "next step" line sits in a fixed 96 px box; title, armies, actions and message are in a `ScrollContainer` that takes the space left over; Open city and End turn are pinned below it. Root cause: the VBox's minimum height grew with the text (1855 px with 20 armies), so the PanelContainer outgrew PANEL_RECT. The hint line the brief mentions no longer exists (Task 8), so nothing to limit. `tests/run.gd` now awaits each test so a test can wait one frame for layout. 20 stacked banners on one node run off the map edge (not touched here).

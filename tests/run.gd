@@ -55,7 +55,7 @@ func _initialize() -> void:
 				inst.tree = self
 				if inst.has_method("setup"):
 					inst.setup()
-			inst.call(m)
+			await inst.call(m) # a test may await frames (layout settles on the next one)
 			if with_tree and inst.has_method("teardown"):
 				inst.teardown()
 			if errors.count > errs_before:
