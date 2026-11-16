@@ -283,3 +283,6 @@ const KEEP_TAKE_TIME := 10.0
 ## A siege that has not ended by this time (seconds) ends with the defender as winner: attackers that cannot reach
 ## anybody (only archers out of range of the walls) never make a battle that runs forever.
 const SIEGE_TIME_LIMIT := 900.0
+## The gate stands open to the defender's own units (they pass it, nobody else does); it is drawn open while one of
+## them on the ground is within this many metres of its centre.
+const GATE_OPEN_R := 6.0

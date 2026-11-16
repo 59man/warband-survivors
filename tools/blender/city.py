@@ -189,6 +189,14 @@ def gate(m):
     m.box((-0.8, 0, 2.3), (0.12, 0.14, 4.6), "iron")
 
 
+@piece("gate_open")
+def gate_open(m):
+    """The same gatehouse, both doors swung inwards (+X, the town side) against the piers."""
+    gatehouse(m)
+    for s in (-1, 1):
+        door_leaf(m, (-0.55, s * 1.0, 2.3), (0.4, 1.95, 4.6), pivot=(-0.55, s * 2.0, 2.3), rot=(0, 0, s * 80))
+
+
 @piece("gate_broken")
 def gate_broken(m):
     """The same gatehouse, the opening clear: one leaf hanging from its top hinge, the other split and fallen."""

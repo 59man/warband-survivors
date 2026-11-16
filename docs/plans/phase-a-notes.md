@@ -26,3 +26,41 @@ stand where they did before relative to the wall-top.
 
 BATTLE lines (seed 1), old then new: siege winner=0 time=17.5 step_avg=3.81 peak_units=761 -> time=18.4 step_avg=3.72
 peak_units=761; defence winner=0 time=42.7 step_avg=2.46 peak_units=941 -> time=45.5 step_avg=2.46 peak_units=941.
+
+## Task 2: the gate lets its own side through
+
+`BattleSim.nav_for(side)` returns `_nav_own` for the defender while its gate stands, `nav` for everyone else and for
+the defender once the gate breaks (`_hit` drops `_nav_own`). `_nav_own` is a second `NavGrid` built in `_init` from
+the same blocks minus the one whose rect is the gate's, only when the setup has a gate with hp > 0. Routed through it:
+`_update`'s blocked-cell slide, `_way` (waypoints), `spawn`'s nearest-free move, and `step` resets both path budgets.
+`_place_inside` keeps reading `nav` on purpose: nobody starts in the gateway. SideAI never touched the grid.
+`BattleSim.gate_open()`: gate standing and a living defender ground unit (not on a wall, not a structure) within
+`GameData.GATE_OPEN_R` = 6 m of the gate's centre; read by `BattleView.sync` only (`CityView.set_gate_open`).
+
+Cost of the second grid (measured, `Presets.make("siege")`): size 1.0 arena 260 x 160 m, 10400 cells, built in 0.13 ms,
+its lazy region/clearance rebuild 9.1 ms on the first path query, about 0.84 MB; size 2.6 arena 356 x 222 m, 19936
+cells, 0.20 ms + 18.0 ms, about 0.87 MB. The rebuild lands in the first step (step_max went up, see below).
+
+Root cause found by the suite (`test_siege_defenders_start_inside`, village with 1200 defenders: 189 outside after
+300 steps): formation slots ignore walls. A big garrison's HOLD block at the gate post has slots beyond the walls;
+before, those were unreachable and the units pressed against the wall's inner face; with the gate open to them they
+walked out through it and round to the slots. Fix in `Formations._keep_inside`: a HOLD band anchored inside `inner`
+(and a FOLLOW formation whose hero stands inside) gets its slots clamped into `inner` less `PLACE_EDGE`. A HOLD
+ordered outside the walls (a sally) is not clamped.
+
+Against the plan: `test_attackers_never_pass_a_standing_gate` has the attackers computer-played but the defender
+person-controlled with its infantry holding at `gate_outside(4)`: the computer defender never orders anyone out
+(`SideAI._defend`, "behind walls the defenders never charge out"), measured 0 defenders outside the walls in 1800 steps
+all-AI, so the test would not see a fight in the gate. With the hold: 24 defenders out at once at most, 0 attacker
+steps inside `inner`, the 10^9 hp gate stands for the 60 s. The gate model: a new kit piece `gate_open`
+(`tools/blender/city.py`, doors swung 80 degrees inwards against the piers), shown instead of `gate` while `gate_open()`.
+
+Task 1 leftovers: `_place_inside` falls back to the plain rank block (`_place_block`, split out of `_place`) when no
+free cell is inside; `_strays` lost its debug print and asserts `s.time > 0.0` after its steps.
+
+BATTLE lines (seed 1), old then new: siege winner=0 time=18.4 step_avg=3.83 step_max=24.05 peak_units=761 -> winner=0
+time=18.4 step_avg=3.91 step_max=31.01 peak_units=761 (survivors recruit 99 -> 100); defence winner=0 time=45.5
+step_avg=2.52 step_max=28.75 peak_units=941 -> winner=0 time=52.7 step_avg=2.74 step_max=38.90 peak_units=941 (the
+defenders' hero now dies: survivors hero 1 -> 0, archer 75 -> 74; likely cause, not traced: the computer never steers a hero, it goes for the
+nearest enemy, and with the gate open to its side it now walks out to the attackers instead of waiting behind it).
+Final selfcheck run: siege step_avg=3.85 step_max=30.62, defence step_avg=2.72 step_max=37.86.

@@ -131,8 +131,11 @@ func sync(blend: float, dt: float) -> void:
 			if t.life <= 0.0:
 				t.life = 0.0
 				t.node.visible = false
-	if city != null and _sim.gate != null and _sim.gate.dead:
-		city.break_gate() # state, not the gate_break event: a frame of several steps keeps only the last step's events
+	if city != null and _sim.gate != null:
+		if _sim.gate.dead:
+			city.break_gate() # state, not the gate_break event: a frame of several steps keeps only the last step's events
+		else:
+			city.set_gate_open(_sim.gate_open())
 	if new_step:
 		for e in _sim.events:
 			renderer.play(e)

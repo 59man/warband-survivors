@@ -81,6 +81,29 @@ func test_gate_break_swaps_the_doors() -> void:
 	T.eq(view.city.piece_count("gate_broken"), 1, "still one")
 
 
+func test_gate_opens_for_its_own_side() -> void:
+	var near := sim.gate_rect.get_center()
+	var d: SimUnit = sim.alive(sim.defender).filter(
+		func(u: SimUnit) -> bool:
+			return not u.on_wall,
+	)[0]
+	for u in sim.units: # only `d` may be near the gate
+		if u.side == sim.defender and not u.structure:
+			u.pos = sim.keep.pos
+	d.pos = near
+	T.ok(sim.gate_open(), "a defender in the gateway")
+	view.sync(1.0, 0.016)
+	T.eq(view.city.piece_count("gate_open"), 1, "drawn open")
+	T.eq(view.city.piece_count("gate"), 0, "shut gate hidden")
+	d.pos = near + Vector2(GameData.GATE_OPEN_R + 1.0, 0.0)
+	T.ok(not sim.gate_open(), "the defender has walked on")
+	view.sync(1.0, 0.016)
+	T.eq(view.city.piece_count("gate"), 1, "shut again")
+	T.eq(view.city.piece_count("gate_open"), 0, "open gate hidden")
+	sim.units[0].pos = near # an attacker at the gate opens nothing
+	T.ok(not sim.gate_open(), "not for the other side")
+
+
 func test_pieces_stand_on_the_ground() -> void:
 	var c := CityView.new()
 	c.ground_height = func(_p: Vector2) -> float:
@@ -115,7 +138,7 @@ func test_wall_pieces_tile_a_rect_end_to_end() -> void:
 
 
 func test_every_kit_piece_loads() -> void:
-	for p in ["wall", "gate", "gate_broken", "keep", "house", "barracks", "market"]:
+	for p in ["wall", "gate", "gate_open", "gate_broken", "keep", "house", "barracks", "market"]:
 		var path := "res://assets/models/city/%s.glb" % p
 		T.ok(ResourceLoader.exists(path), "%s exists" % path)
 		var scene := load(path) as PackedScene

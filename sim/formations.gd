@@ -44,6 +44,8 @@ static func assign(sim: BattleSim, side: SimSide) -> void:
 			if f != Vector2.ZERO:
 				side.facing = f.normalized()
 		_classes(follow, hero.pos, side.facing, Rect2())
+		for g: String in GameData.GROUPS:
+			_keep_inside(sim, follow[g], hero.pos)
 	var m := Vector2(GameData.HOLD_MARGIN, GameData.HOLD_MARGIN)
 	var inside := Rect2(sim.arena.position + m, sim.arena.size - m * 2.0)
 	for b: int in holds:
@@ -57,6 +59,17 @@ static func assign(sim: BattleSim, side: SimSide) -> void:
 			_classes(lists, band.anchor, band.facing, inside)
 		else:
 			_block(holds[b], band.anchor, band.facing)
+		_keep_inside(sim, holds[b], band.anchor)
+
+
+## A formation centred inside the walls keeps its slots inside them: a slot beyond a wall would send its unit out
+## through a gate its side may pass (and round the outside) instead of to the wall's inner face.
+static func _keep_inside(sim: BattleSim, list: Array, c: Vector2) -> void:
+	if not sim.inner.has_point(c):
+		return
+	var room := sim.inner.grow(-BattleSim.PLACE_EDGE)
+	for u: SimUnit in list:
+		u.slot = u.slot.clamp(room.position, room.end)
 
 
 ## Living units of `side` in band `b`, in id order.

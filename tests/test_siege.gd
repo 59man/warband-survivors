@@ -75,7 +75,7 @@ func attackers_inside(s: BattleSim) -> int:
 ## Nobody on the ground stands in blocked ground (units posted on a wall stand on it on purpose).
 func none_blocked(s: BattleSim) -> bool:
 	for u in s.units:
-		if not u.structure and not u.on_wall and s.nav.is_blocked(u.pos):
+		if not u.structure and not u.on_wall and s.nav_for(u.side).is_blocked(u.pos):
 			return false
 	return true
 
@@ -291,17 +291,19 @@ func _strays(layout: Dictionary, n: int, steps: int) -> Array[String]:
 			out.clear()
 			for u in s.units:
 				if u.side == 1 and not u.dead and not u.structure and not u.on_wall:
-					if not s.inner.has_point(u.pos) or s.nav.is_blocked(u.pos):
+					if not s.inner.has_point(u.pos) or s.nav_for(1).is_blocked(u.pos):
 						out.append("%s (%.0f, %.0f)" % [u.key, u.pos.x - s.inner.get_center().x, u.pos.y - s.inner.get_center().y])
-			if out.size() > 0:
-				print("STRAYS size=%s n=%d step=%d: %d, e.g. %s" % [layout.inner, n, i, out.size(), out.slice(0, 3)])
-				if i == 0:
-					T.ok(false, "defenders start inside (%d of %d outside, first %s)" % [out.size(), n, out[0]])
-					return out
+			if i == 0 and out.size() > 0:
+				T.ok(
+					false,
+					"defenders start inside (%d of %d outside, first %s)" % [out.size(), n, out[0]],
+				)
+				return out
 		if i == 0:
 			s.units[0].dead = true # the lone attacker dies: nothing to fight
 		if i < steps:
 			s.step()
+	T.ok(s.time > 0.0, "the sim stepped")
 	return out
 
 
@@ -310,3 +312,56 @@ func test_siege_defenders_start_inside() -> void:
 		for n in [50, 400, 1200]:
 			var out := _strays(CityLayouts.BY_SIZE[size], n, 300)
 			T.eq(out.size(), 0, "%s with %d defenders: all inside the walls, in free ground, after 300 steps" % [size, n])
+
+
+## The defender's own gate is open ground to it: infantry ordered out past it walks out (and the gate is drawn open).
+func test_defenders_walk_out_of_the_gate() -> void:
+	var s := custom({ spearman = 1 }, { swarm = 40 }, Vector2.ZERO, Vector2(-30, 25))
+	s.units[0].dead = true # the lone attacker: nothing to fight
+	s.give_order(1, "inf", BattleSim.Order.HOLD, s.gate_outside(30.0))
+	var opened := false
+	for i in 600:
+		s.step()
+		opened = opened or s.gate_open()
+	var n := 0
+	var out := 0
+	for u in s.units:
+		if u.side == 1 and not u.dead and u.cls == "inf":
+			n += 1
+			out += 0 if s.inner.has_point(u.pos) else 1
+	T.ok(n == 40, "infantry: %d" % n)
+	T.ok(out >= n * 0.8, "outside the walls: %d of %d" % [out, n])
+	T.ok(not s.gate.dead and s.nav_for(0).is_blocked(s.gate.pos), "still standing, shut to the other side")
+	T.ok(opened, "drawn open while they passed")
+
+
+## A gate that never breaks: no attacker ever gets inside, while the defenders' infantry holds in front of it and
+## fights in the open gate. The attackers are computer-played; the defenders are person-controlled because the computer
+## never orders them out (SideAI._defend holds inside: measured 0 out of the walls in 1800 steps).
+func test_attackers_never_pass_a_standing_gate() -> void:
+	var st := Presets.make("siege", 1)
+	st.sides[0].controller = "ai"
+	st.sides[1].controller = "human"
+	st.gate.hp = 1.0e9
+	var s := BattleSim.new(st)
+	s.give_order(s.defender, "inf", BattleSim.Order.HOLD, s.gate_outside(4.0))
+	var inside := 0
+	var sallied := 0 # most defender ground units outside `inner` at once
+	for i in 1800:
+		if s.over():
+			break
+		s.step()
+		var out := 0
+		for u in s.units:
+			if u.dead or u.structure or u.on_wall:
+				continue
+			if u.side != s.defender:
+				inside += 1 if s.inner.has_point(u.pos) else 0
+			else:
+				out += 0 if s.inner.has_point(u.pos) else 1
+		sallied = maxi(sallied, out)
+	print("GATE sally: %d defenders out at most, %.1f s" % [sallied, s.time])
+	T.eq(inside, 0, "attacker-steps inside the walls")
+	T.ok(not s.gate.dead, "the gate stood")
+	T.ok(sallied > 0, "defenders went out through it: %d at most" % sallied)
+	T.ok(none_blocked(s), "nobody in a wall")

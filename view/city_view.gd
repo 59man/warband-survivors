@@ -13,10 +13,11 @@ const KIT := "res://assets/models/city/%s.glb"
 const WALL := "wall"
 const GATE := "gate"
 const BROKEN := "gate_broken"
+const OPEN := "gate_open" # doors swung in while the defender's own troops pass (BattleSim.gate_open)
 const KEEP := "keep"
 const WALL_LENGTH := 4.0 # metres of one wall model
 const KIT_THICKNESS := 2.0 # metres thick the wall and gate models are; stretched across to the rect's short side
-const LINEAR: Array[String] = [WALL, GATE, BROKEN]
+const LINEAR: Array[String] = [WALL, GATE, BROKEN, OPEN]
 const BROKEN_DROP := 0.4 # metres the smashed doors fall
 const DROP_TIME := 0.3 # seconds
 const DUST_TIME := 1.6 # seconds
@@ -35,7 +36,7 @@ var _broken := false
 
 
 ## `blocks` are the setup's {rect, piece}; `gate` is {rect, ...} or empty. The gate is drawn from `gate` (shut, with its
-## broken twin hidden), whatever block of the same piece there is.
+## open and broken twins hidden), whatever block of the same piece there is.
 func setup(blocks: Array[Dictionary], gate: Dictionary) -> void:
 	var rects: Array[Dictionary] = []
 	rects.assign(
@@ -60,6 +61,7 @@ func setup(blocks: Array[Dictionary], gate: Dictionary) -> void:
 		_gate_rect = gate.rect
 		_add(by_piece, GATE, gate.rect, from)
 		_add(by_piece, BROKEN, gate.rect, from)
+		_add(by_piece, OPEN, gate.rect, from)
 		_gate_height = _lift(gate.rect.get_center(), gate.rect.size)
 	for piece: String in by_piece:
 		var mesh := _mesh_of(piece)
@@ -77,7 +79,7 @@ func setup(blocks: Array[Dictionary], gate: Dictionary) -> void:
 		mi.name = piece
 		mi.multimesh = mm
 		mi.material_override = _get_material()
-		mi.visible = piece != BROKEN
+		mi.visible = piece != BROKEN and piece != OPEN
 		add_child(mi)
 		_nodes[piece] = mi
 
@@ -88,6 +90,8 @@ func break_gate() -> void:
 		return
 	_broken = true
 	_nodes[GATE].visible = false
+	if _nodes.has(OPEN):
+		_nodes[OPEN].visible = false
 	var n: MultiMeshInstance3D = _nodes[BROKEN]
 	n.visible = true
 	if not is_inside_tree():
@@ -97,8 +101,16 @@ func break_gate() -> void:
 	_dust(_gate_rect.get_center())
 
 
-## How many pieces of this kind are on show: wall segments, houses, the shut gate (1 until it breaks), the broken
-## gate (0 until it breaks).
+## Shows the standing gate with its doors open (`on`) or shut. Does nothing once it is broken.
+func set_gate_open(on: bool) -> void:
+	if _broken or not _nodes.has(OPEN) or not _nodes.has(GATE):
+		return
+	_nodes[GATE].visible = not on
+	_nodes[OPEN].visible = on
+
+
+## How many pieces of this kind are on show: wall segments, houses, the shut gate (1 until it breaks, 0 while open),
+## the open gate (1 while open), the broken gate (0 until it breaks).
 func piece_count(piece: String) -> int:
 	var n: MultiMeshInstance3D = _nodes.get(piece)
 	return n.multimesh.instance_count if n != null and n.visible else 0

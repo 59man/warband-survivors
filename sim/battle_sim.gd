@@ -41,7 +41,8 @@ var rng := RandomNumberGenerator.new()
 ## Filled during a step, emptied at the start of the next. Spawn events from _init and from spawn() calls
 ## between steps are cleared by the next step() unseen, so a view builds its first picture from `units`.
 var events: Array[Dictionary] = []
-## Blocked ground and paths; null when the setup has no blocks, so a field battle costs nothing extra.
+## Blocked ground and paths; null when the setup has no blocks, so a field battle costs nothing extra. Units move on
+## nav_for(side), which is this grid for everyone except a siege's defender while its gate stands.
 var nav: NavGrid
 ## The setup's blocked rects ({rect, piece}), for the view to draw; empty in a field battle.
 var blocks: Array[Dictionary] = []
@@ -120,6 +121,7 @@ var _ter_pos := PackedVector2Array() # terrain, as packed arrays for terrain_at
 var _ter_r2 := PackedFloat64Array()
 var _ter_kind := PackedStringArray()
 var _waves: Array[Dictionary] = [] # {side, angle, next_t, gap, keys: Array (pop_back order)}
+var _nav_own: NavGrid # the defender's grid while its gate stands: every block but the gate; null otherwise
 
 
 func _init(setup: BattleSetup) -> void:
@@ -131,6 +133,11 @@ func _init(setup: BattleSetup) -> void:
 		nav = NavGrid.new(arena)
 		for b: Dictionary in setup.blocks:
 			nav.set_blocked(b.rect, true)
+		if not setup.gate.is_empty() and setup.gate.hp > 0.0:
+			_nav_own = NavGrid.new(arena)
+			for b: Dictionary in setup.blocks:
+				if b.rect != setup.gate.rect:
+					_nav_own.set_blocked(b.rect, true)
 	_tw = int(arena.size.x / TARGET_CELL) + 1 # positions stay inside the arena, so every cell index fits
 	_th = int(arena.size.y / TARGET_CELL) + 1
 	_gw = int(arena.size.x / CELL) + 1
@@ -213,6 +220,8 @@ func step() -> void:
 	var t2 := Time.get_ticks_usec() if profile else 0
 	if nav != null:
 		nav.begin_step()
+	if _nav_own != null:
+		_nav_own.begin_step()
 	for u in units:
 		if not u.dead and not u.structure:
 			_update(u)
@@ -234,8 +243,11 @@ func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 	var r: float = GameData.UNITS[key].radius
 	var p := pos.clamp(arena.position + Vector2(r, r), arena.end - Vector2(r, r))
 	var u := SimUnit.from_data(key, side, p, units.size())
-	if nav != null and not u.structure and nav.is_blocked(p): # a gate stands in blocked ground on purpose
-		p = nav.nearest_free(p).clamp(arena.position + Vector2(r, r), arena.end - Vector2(r, r))
+	if nav != null and not u.structure and nav_for(side).is_blocked(p): # a gate stands in blocked ground on purpose
+		p = nav_for(side).nearest_free(p).clamp(
+			arena.position + Vector2(r, r),
+			arena.end - Vector2(r, r),
+		)
 		u.pos = p
 		u.slot = p
 	u.terrain = terrain_at(u.pos)
@@ -570,6 +582,27 @@ func _siege_time_up() -> bool:
 	return kind == "siege" and time >= GameData.SIEGE_TIME_LIMIT
 
 
+## The grid `side` moves and paths on: while the gate stands the defender has its own, where the gate is open ground.
+func nav_for(side: int) -> NavGrid:
+	return _nav_own if side == defender and _nav_own != null else nav
+
+
+## True while the gate stands and a living defender on the ground is within GATE_OPEN_R of its centre. For the view
+## only (the gate is drawn open); no rule reads it. ponytail: scans every unit, the crowd grid if a frame ever feels it.
+func gate_open() -> bool:
+	if gate == null or gate.dead:
+		return false
+	var c := gate_rect.get_center()
+	var r2 := GameData.GATE_OPEN_R * GameData.GATE_OPEN_R
+	for u in units:
+		if (
+			u.side == defender and not u.dead and not u.structure
+			and not u.on_wall and u.pos.distance_squared_to(c) <= r2
+		):
+			return true
+	return false
+
+
 ## `d` metres outside the gate, away from the keep (see gate_inside).
 func gate_outside(d: float) -> Vector2:
 	if gate == null:
@@ -658,10 +691,11 @@ func _update(u: SimUnit) -> void:
 	var mv := (vel + _push[u.id] * PUSH) * STEP
 	_moved2 = maxf(_moved2, mv.length_squared()) # clamping into the arena only shortens a move
 	var np := (u.pos + mv).clamp(_lo[u.id], _hi[u.id])
-	if nav != null and nav.is_blocked(np): # slide along the wall: x only, then y only, else stay
-		if not nav.is_blocked(Vector2(np.x, u.pos.y)):
+	var g := nav_for(u.side)
+	if g != null and g.is_blocked(np): # slide along the wall: x only, then y only, else stay
+		if not g.is_blocked(Vector2(np.x, u.pos.y)):
 			np = Vector2(np.x, u.pos.y)
-		elif not nav.is_blocked(Vector2(u.pos.x, np.y)):
+		elif not g.is_blocked(Vector2(u.pos.x, np.y)):
 			np = Vector2(u.pos.x, np.y)
 		else:
 			np = u.pos
@@ -703,8 +737,9 @@ func _hit(u: SimUnit, t: SimUnit) -> void:
 		t.dead = true
 		_dead[t.id] = 1
 		events.append({ kind = "death", id = t.id })
-		if t == gate: # the way is open
+		if t == gate: # the way is open, to everyone on one grid
 			nav.set_blocked(gate_rect, false)
+			_nav_own = null
 			events.append({ kind = "gate_break" })
 
 
@@ -929,7 +964,7 @@ func _way(u: SimUnit) -> Vector2:
 		dest = t.pos
 	else:
 		return Vector2.INF
-	var w := nav.waypoint(u.pos, dest)
+	var w := nav_for(u.side).waypoint(u.pos, dest)
 	_cut_off = w == Vector2.INF and t != null and dest == t.pos
 	return Vector2.INF if w == dest else w
 
@@ -1193,6 +1228,11 @@ func _place(side: int, counts: Dictionary, at: Vector2) -> void:
 	if kind == "siege" and side == defender and nav != null:
 		_place_inside(list, at)
 		return
+	_place_block(side, list, at)
+
+
+## `list` (unit keys) of `side` in a block of ranks centred on `at`.
+func _place_block(side: int, list: Array, at: Vector2) -> void:
 	var rw := Formations.rank_width(list.size())
 	var ranks := ceili(list.size() / float(rw))
 	for i in list.size():
@@ -1223,7 +1263,7 @@ func _place_inside(list: Array, at: Vector2) -> void:
 		for ix in nx:
 			for iy in ny:
 				var p := room.position + Vector2(ix, iy) * step
-				if not nav.is_blocked(p):
+				if not nav.is_blocked(p): # nav, not nav_for: nobody starts in the gateway
 					cells.append(p)
 		if cells.size() >= list.size() or step <= MIN_PLACE_SPACING:
 			break
@@ -1234,6 +1274,9 @@ func _place_inside(list: Array, at: Vector2) -> void:
 			var db := b.distance_squared_to(at)
 			return da < db or (da == db and (a.x < b.x or (a.x == b.x and a.y < b.y))),
 	)
+	if cells.is_empty(): # no free ground inside at all: the plain block round `at`, spawn moves it off the walls
+		_place_block(defender, list, at)
+		return
 	for i in list.size():
 		var jitter := Vector2(
 			rng.randf_range(-PLACE_JITTER, PLACE_JITTER),

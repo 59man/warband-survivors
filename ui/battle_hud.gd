@@ -517,6 +517,7 @@ static func _siege_help() -> String:
 			("%d hit points at wall level %d" if n == 1 else "%d at level %d") % [hp[n], n]
 		)
 	t += "The gate has %s (times the battle size) and breaks for good.\n" % ", ".join(levels)
+	t += "Your own troops can pass your gate; the enemy must break it.\n"
 	t += "Melee troops batter it, arrows do only %d %% damage and cavalry %d %%.\n" % [
 		roundi(gate.ranged_in * 100.0),
 		roundi(gate.cav_in * 100.0),
