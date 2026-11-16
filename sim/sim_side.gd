@@ -9,11 +9,12 @@ var faction: String
 var controller: String
 var hero: SimUnit # null for a side without a hero
 ## band id to {order: BattleSim.Order, anchor: Vector2 (HOLD), facing: Vector2 (HOLD), layout: "army" when it holds
-## more than one class, else "block"}. Ids only grow, so the Dictionary's order is band id order.
+## more than one class, else "block", width: units per rank, 0 = Formations.rank_width}. Ids only grow, so the
+## Dictionary's order is band id order.
 var bands := { }
 var next_band := 0
 var class_band := { } # class to the band its new units join (recreated with FOLLOW if gone)
 var facing := Vector2.RIGHT
 var hero_move := Vector2.ZERO # length 0 to 1, times the hero's speed; used for a "human" side only
 var ability_wait := 0.0 # seconds until the war cry is ready
-var posts := { } # a siege defender's group to its post (GameData.POSTS), as given to the sim; see BattleSim.post_of
+var start := Vector2.ZERO # where the setup placed the side (its `at`); a field side deploys round it (BattleSim.deploy_zone)

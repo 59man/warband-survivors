@@ -6,8 +6,9 @@ extends Node
 ## Troop selection (Total War style): left click a band, shift adds, left drag a box (a drag under DRAG_PX is a click),
 ## click on empty ground clears; right click or F1 holds the selection at the point. Gamepad: X taps a band or, held
 ## PAD_BOX_HOLD seconds while the camera moves, draws a box from the crosshair's first ground point; Y adds; B clears.
-## A siege whose defender is a human side starts with `deploying`: the sim waits while the HUD's garrison panel places
-## the defender's groups (sim.set_posts); camera and pause still work, orders do not.
+## A siege whose defender is a human side starts with `deploying`: the sim waits until the HUD's garrison panel starts
+## the battle (the garrison stands at its default posts; placing it with sim.deploy_line comes with the mouse wiring);
+## camera and pause still work, orders do not.
 ## Going back: Esc (the pause panel continues, the result panel leaves) and pad B (leaves from both), plus the panels'
 ## Leave / Back buttons that Enter or A press when focused. Enter itself never leaves.
 ## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), <prefix>_1s.png, _15s.png, _drag.png (mid-drag) and _help.png, _help2.png, _help3.png (the help pages), then quits.
@@ -137,9 +138,8 @@ func start(setup: BattleSetup) -> void:
 	select_group("all")
 	if sim.kind == "siege" and sim.defender >= 0 and sim.sides[sim.defender].controller == "human":
 		deploying = true
-		hud.deploy_changed.connect(_deploy_changed)
 		hud.deploy_done.connect(_deploy_done)
-		hud.show_deploy(_deploy_rows())
+		hud.show_deploy()
 
 
 func _process(delta: float) -> void:
@@ -269,38 +269,6 @@ func _unhandled_input(e: InputEvent) -> void:
 		sim.use_ability(human)
 	if _pressed(e, &"mode"):
 		mode = "captain" if mode == "command" and _hero() != null else "command"
-
-
-## One row per group the defender has units of, for the garrison panel (see BattleHud.show_deploy). Walls are
-## offered to WALL_GROUPS only, and only when the city has walls.
-func _deploy_rows() -> Array[Dictionary]:
-	var d := sim.defender
-	var rows: Array[Dictionary] = []
-	for g: String in GameData.GROUPS:
-		var n := sim.group_count(d, g)
-		if n == 0:
-			continue
-		var posts: Array[String] = []
-		for p: String in GameData.POSTS:
-			if p != "walls" or (g in GameData.WALL_GROUPS and not sim.wall_spots.is_empty()):
-				posts.append(p)
-		var current := sim.post_of(d, g)
-		rows.append(
-			{
-				group = g,
-				name = GameData.GROUP_NAMES[g],
-				count = n,
-				posts = posts,
-				current = current if current in posts else "gate",
-			}
-		)
-	return rows
-
-
-func _deploy_changed(group: String, post: String) -> void:
-	var posts: Dictionary = sim.sides[sim.defender].posts.duplicate()
-	posts[group] = post
-	sim.set_posts(sim.defender, posts)
 
 
 func _deploy_done() -> void:

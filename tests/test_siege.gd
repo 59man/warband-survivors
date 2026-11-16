@@ -13,7 +13,7 @@ func ai_siege(seed_n := 1, size := 1.0) -> BattleSim:
 	return BattleSim.new(st)
 
 
-## A siege with the given units; side 1 holds the town (its groups at `posts`), every side is `controller`.
+## A siege with the given units; side 1 holds the town (at its default posts), every side is `controller`.
 func custom(
 	attackers: Dictionary,
 	defenders: Dictionary,
@@ -21,7 +21,6 @@ func custom(
 	d_at: Vector2,
 	controller := "human",
 	walls := 1,
-	posts := { },
 ) -> BattleSim:
 	var st := BattleSetup.new()
 	st.seed = 3
@@ -39,7 +38,6 @@ func custom(
 			hero = "",
 			units = defenders,
 			at = Vector2.ZERO,
-			posts = posts,
 		},
 	]
 	st.add_city(CityLayouts.TOWN, 1, walls, 3000.0)
@@ -152,14 +150,10 @@ func test_keep_clock_resets() -> void:
 
 
 func test_a_defender_in_the_yard_stops_the_clock() -> void:
-	var s := custom(
-		{ spearman = 6 },
-		{ swarm = 1 },
-		Vector2(0, 0),
-		Vector2(1, 1),
-		"human",
-		1,
-		{ inf = "keep" },
+	var s := custom({ spearman = 6 }, { swarm = 1 }, Vector2(0, 0), Vector2(1, 1))
+	T.ok(
+		s.deploy_line(1, [6] as Array[int], s.keep.pos, s.keep.pos),
+		"the defender placed in the yard",
 	)
 	s.units[6].hp = 1.0e9 # the defender stays alive in the yard
 	for i in 400:
@@ -446,7 +440,7 @@ func test_arc_shooter_hits_over_a_wall_for_less() -> void:
 
 
 func test_wall_top_shooter_hits_outside() -> void:
-	var s := custom({ spearman = 1 }, { hunter = 1 }, Vector2.ZERO, Vector2.ZERO, "human", 1, { rng = "walls" })
+	var s := custom({ spearman = 1 }, { hunter = 1 }, Vector2.ZERO, Vector2.ZERO)
 	var gunner := s.units[1]
 	T.ok(gunner.on_wall, "the defender stands on a wall")
 	gunner.arc = false

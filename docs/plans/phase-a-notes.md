@@ -106,3 +106,20 @@ about 5 % of the change is machine noise. Winners unchanged.
   global_shader_parameters_instance_allocate" lines (Godot's "Too many instances" family), after 0 errors.
 - Frame numbers: no fair measure headless (llvmpipe software render; the whole script took 8.5 s before, 8.7 s after,
   which is noise). Real frame rate needs the owner's `tools/perf_game.sh`.
+
+## Task 5
+
+- `BattleSim.deploy_zone(side)`, `deploy_line(side, ids, a, b)` (before the first step only), `order_units(...,
+  facing, width)`; bands carry `width` (0 = `rank_width`) and `Formations.hold()` honours it with the facing.
+  `GameData.DEPLOY_DEPTH 60`, `TOWER_SPOTS 6`, plus `DEPLOY_WALL_GAP 20` (the brief's "less 20 m", kept in data/).
+- Tower spots (`BattleSim.tower_spots`) are a separate list in a ring at 0.3 x the tower width round its middle;
+  only `deploy_line` fills them, so the default start (and every scripted BATTLE line) is unchanged.
+- Removed `set_posts`, `post_of`, `SimSide.posts`, the setup `posts` key and `GameData.POSTS`. The computer defender
+  and a person's defender both start at `GameData.DEFAULT_POSTS`; `SideAI._defend` reads `DEFAULT_POSTS`. Tests that
+  used setup posts now place units with `deploy_line` (keep-yard stalemate, contested yard, melee never on the wall);
+  `test_the_computer_defender_uses_the_given_posts` went with the feature.
+- Garrison panel reduced to its title and Start (no post buttons, no town plan); Task 6 replaces it.
+- Free-ground checks use `nav` (gate blocked), not `nav_for`: nobody starts in the gateway, as in `_place_inside`.
+- A selection deeper than its zone (a short line for many units) is clamped unit by unit, so several units can share
+  a point at the zone edge; the crowd push spreads them after the start.
+- Selfcheck BATTLE lines: identical winners, times and survivors before and after (step_avg noise only).

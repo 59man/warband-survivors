@@ -1,6 +1,7 @@
 extends RefCounted
-## Garrison placement before a siege: the sim waits while a human defender places the groups, set_posts re-places them,
-## the panel is reachable with the D-pad and reads at 1280x800. Needs the tree.
+## Deployment before the first step: BattleSim.deploy_line puts units in ranks along a line (width and facing), inside
+## deploy_zone and on free ground; a siege defender's line on a wall fills wall and tower spots. Also the garrison
+## panel of a person's defender: the sim waits until Start, the panel reads at 1280x800. Needs the tree.
 
 const SCREEN := Rect2(0, 0, 1280, 800)
 
@@ -21,6 +22,259 @@ func setup() -> void:
 
 func teardown() -> void:
 	vp.free()
+
+# ---------- BattleSim.deploy_line ----------
+
+
+## Side 0 (person) `units` at (40, 50), side 1 (computer) 10 ghouls at (120, 50): the enemy is east.
+func _field(units := { spearman = 40 }) -> BattleSim:
+	var st := BattleSetup.new()
+	st.seed = 3
+	st.sides = [
+		{ faction = "humans", controller = "human", hero = "", units = units, at = Vector2(40, 50) },
+		{
+			faction = "dead",
+			controller = "ai",
+			hero = "",
+			units = { swarm = 10 },
+			at = Vector2(120, 50),
+		},
+	]
+	return BattleSim.new(st)
+
+
+## `city` held by side 1 (`defenders`, a person), attacked by 20 spearmen of side 0 from the west.
+func _siege(defenders: Dictionary, city := CityLayouts.TOWN, towers := 0) -> BattleSim:
+	var st := BattleSetup.new()
+	st.seed = 3
+	st.sides = [
+		{ faction = "humans", controller = "ai", hero = "", units = { spearman = 20 } },
+		{ faction = "dead", controller = "human", hero = "", units = defenders },
+	]
+	st.add_city(city, 1, 1, 3000.0, towers)
+	return BattleSim.new(st)
+
+
+## Every living troop of `side`, on a wall or not.
+func _all(s: BattleSim, side: int) -> Array[int]:
+	var out: Array[int] = []
+	for u in s.units:
+		if u.side == side and not u.dead and u.cls in GameData.GROUPS:
+			out.append(u.id)
+	return out
+
+
+func _of(s: BattleSim, ids: Array[int], cls: String) -> Array[int]:
+	var out: Array[int] = []
+	for id in ids:
+		if s.units[id].cls == cls:
+			out.append(id)
+	return out
+
+
+func _band(s: BattleSim, side: int, id: int) -> Dictionary:
+	return s.sides[side].bands[s.units[id].band]
+
+
+func _wall_rect(s: BattleSim, p: Vector2, piece := "") -> bool:
+	for b in s.blocks:
+		if (
+			(b.piece == piece or (piece == "" and b.piece in ["wall", "tower"]))
+			and b.rect.has_point(p)
+		):
+			return true
+	return false
+
+
+func test_line_sets_width_and_facing() -> void:
+	var s := _field()
+	var ids := s.group_ids(0, "inf")
+	T.eq(ids.size(), 40, "40 infantry")
+	var a := Vector2(55, 35)
+	var b := Vector2(55, 65) # 30 m, north to south; the enemy is east
+	T.ok(s.deploy_line(0, ids, a, b), "accepted before the first step")
+	var first := 0
+	for id in ids:
+		var u := s.units[id]
+		first += 1 if Geometry2D.get_closest_point_to_segment(u.pos, a, b).distance_to(u.pos) < 0.5 else 0
+		T.ok(rad_to_deg(absf(u.facing.angle_to(Vector2.RIGHT))) < 5.0, "unit %d faces east" % id)
+		T.eq(u.pos, u.slot, "standing on its slot")
+	T.eq(first, 20, "20 per rank fit 30 m at SPACING")
+	var band := _band(s, 0, ids[0])
+	T.eq(band.order, BattleSim.Order.HOLD, "holds")
+	T.eq(band.width, 20, "the band keeps the width")
+	T.ok(rad_to_deg(absf(band.facing.angle_to(Vector2.RIGHT))) < 5.0, "the band faces east")
+	var at: Array[Vector2] = []
+	for id in ids:
+		at.append(s.units[id].pos)
+	s.step()
+	var moved := 0.0
+	for i in ids.size():
+		moved = maxf(moved, s.units[ids[i]].slot.distance_to(at[i]))
+	T.ok(moved < 0.01, "the formation keeps the deployed slots: %.2f m off" % moved)
+
+
+func test_point_uses_rank_width() -> void:
+	var s := _field()
+	var ids := s.group_ids(0, "inf")
+	var p := Vector2(50, 50)
+	T.ok(s.deploy_line(0, ids, p, p), "a point")
+	var band := _band(s, 0, ids[0])
+	T.eq(band.width, 0, "width 0: rank_width")
+	var first := 0
+	for id in ids:
+		first += 1 if absf((s.units[id].pos - p).dot(band.facing)) < 0.1 else 0
+	T.eq(first, Formations.rank_width(40), "the first rank is rank_width wide")
+	T.ok(rad_to_deg(absf(band.facing.angle_to(Vector2.RIGHT))) < 5.0, "facing the enemy")
+
+
+func test_line_clamped_into_zone() -> void:
+	var f := _field()
+	T.eq(
+		f.deploy_zone(0),
+		Rect2(10, 0, GameData.DEPLOY_DEPTH, 100),
+		"field: a strip round the start",
+	)
+	T.eq(f.deploy_zone(1), Rect2(90, 0, 60, 100).intersection(f.arena), "cut to the arena")
+	var ids := f.group_ids(0, "inf")
+	T.ok(f.deploy_line(0, ids, Vector2(60, 20), Vector2(110, 20)), "half outside")
+	var zone := f.deploy_zone(0).grow(0.001)
+	for id in ids:
+		T.ok(zone.has_point(f.units[id].pos), "unit %d in the zone: %s" % [id, f.units[id].pos])
+	var s := _siege({ spearman = 200, archer = 20 })
+	T.eq(s.deploy_zone(1), s.inner, "a siege defender: inside the walls")
+	var west := INF
+	for b in s.blocks:
+		if b.piece in ["wall", "gate", "tower"]:
+			west = minf(west, b.rect.position.x)
+	T.near(
+		s.deploy_zone(0).end.x,
+		west - GameData.DEPLOY_WALL_GAP,
+		0.001,
+		"an attacker: west of the walls",
+	)
+	var garrison := s.group_ids(1, "inf")
+	var c := s.inner.get_center()
+	T.ok(
+		s.deploy_line(1, garrison, c + Vector2(-10, -20), c + Vector2(-80, -20)),
+		"across the barracks and out",
+	)
+	var room := s.inner.grow(0.001)
+	for id in garrison:
+		var p := s.units[id].pos
+		T.ok(
+			room.has_point(p) and not s.nav.is_blocked(p),
+			"unit %d inside, on free ground: %s" % [id, p],
+		)
+
+
+func test_defender_line_on_wall_fills_spots() -> void:
+	var s := _siege({ archer = 20, spearman = 30 })
+	var ids := _all(s, 1)
+	var wall := Rect2()
+	for b in s.blocks: # the west wall south of the gate
+		if (
+			b.piece == "wall" and b.rect.size.y > b.rect.size.x
+			and b.rect.position.x < s.inner.position.x
+			and b.rect.position.y > s.gate_rect.position.y
+		):
+			wall = b.rect
+	var a := Vector2(wall.get_center().x, wall.position.y)
+	var b := Vector2(wall.get_center().x, wall.end.y)
+	T.ok(s.deploy_line(1, ids, a, b), "a line along the west wall")
+	var archers := _of(s, ids, "rng")
+	var last_y := -INF
+	for id in archers:
+		var u := s.units[id]
+		T.ok(u.on_wall and wall.has_point(u.pos), "archer %d on that wall: %s" % [id, u.pos])
+		T.ok(u.pos.y > last_y, "in order along the line")
+		last_y = u.pos.y
+		T.ok(Array(s.wall_spots).has(u.pos), "on a wall spot")
+		T.eq(u.mods, GameData.WALL_TOP, "wall-top mods")
+	for id in _of(s, ids, "inf"):
+		var u := s.units[id]
+		T.ok(not u.on_wall, "infantry stays on the ground")
+		T.ok(s.inner.grow(0.001).has_point(u.pos), "infantry %d inside: %s" % [id, u.pos])
+		T.ok(u.pos.x < s.inner.position.x + 10.0, "just behind the wall: %s" % u.pos)
+	T.ok(s.group_ids(1, "rng").is_empty(), "the archers take no orders up there")
+
+
+func test_tower_spots() -> void:
+	var s := _siege({ archer = 10 }, CityLayouts.TOWN, 2)
+	T.eq(s.tower_spots.size(), 2 * GameData.TOWER_SPOTS, "places on both towers")
+	var tower := s.towers[0].pos
+	T.ok(s.deploy_line(1, _all(s, 1), tower, tower), "a point on a tower")
+	var up := 0
+	for id in _all(s, 1):
+		var u := s.units[id]
+		T.ok(u.on_wall, "archer %d on a wall or tower" % id)
+		up += 1 if _wall_rect(s, u.pos, "tower") else 0
+	T.eq(up, GameData.TOWER_SPOTS, "the tower is full, the rest on the wall beside it")
+
+
+func test_huge_garrison_deploys_inside() -> void:
+	var s := _siege({ spearman = 900, archer = 300 }, CityLayouts.VILLAGE, 2)
+	var ids := _all(s, 1)
+	T.eq(ids.size(), 1200, "1200 defenders")
+	var wall := s.blocks.filter(
+		func(b: Dictionary) -> bool:
+			return b.piece == "wall",
+	)[0].rect as Rect2
+	T.ok(
+		s.deploy_line(
+			1,
+			ids,
+			Vector2(wall.position.x + 2, wall.get_center().y),
+			Vector2(wall.end.x - 2, wall.get_center().y),
+		),
+		"everybody on a line along a wall",
+	)
+	var room := s.inner.grow(0.001)
+	var on_wall := 0
+	for id in ids:
+		var u := s.units[id]
+		if u.on_wall:
+			on_wall += 1
+			T.ok(_wall_rect(s, u.pos), "unit %d on a wall or tower: %s" % [id, u.pos])
+		else:
+			T.ok(
+				room.has_point(u.pos) and not s.nav.is_blocked(u.pos),
+				"unit %d inside: %s" % [id, u.pos],
+			)
+	T.eq(on_wall, s.wall_spots.size() + s.tower_spots.size(), "every wall and tower place taken")
+
+
+func test_no_deploy_after_start() -> void:
+	var s := _field()
+	var ids := s.group_ids(0, "inf")
+	T.ok(
+		not s.deploy_line(0, s.group_ids(1, "inf"), Vector2(50, 50), Vector2(50, 50)),
+		"not the enemy's units",
+	)
+	T.ok(not s.deploy_line(0, [] as Array[int], Vector2(50, 50), Vector2(50, 50)), "nobody")
+	s.step()
+	var at := s.units[ids[0]].pos
+	T.ok(not s.deploy_line(0, ids, Vector2(20, 20), Vector2(20, 40)), "refused after one step")
+	T.eq(s.units[ids[0]].pos, at, "nothing moved")
+
+
+func test_order_units_width_facing() -> void:
+	var s := _field()
+	var ids := s.group_ids(0, "inf")
+	var p := Vector2(60, 50)
+	s.order_units(0, ids, BattleSim.Order.HOLD, p, Vector2(0, 2), 5)
+	var band := _band(s, 0, ids[0])
+	T.eq(band.facing, Vector2(0, 1), "the given facing")
+	T.eq(band.width, 5, "the given width")
+	s.step()
+	var first := 0
+	for id in ids:
+		first += 1 if absf((s.units[id].slot - p).dot(band.facing)) < 0.1 else 0
+	T.eq(first, 5, "5 per rank")
+	s.order_units(0, ids, BattleSim.Order.HOLD, p)
+	T.eq(_band(s, 0, ids[0]).width, 0, "no width: rank_width as before")
+
+# ---------- the garrison panel (game/battle.gd, ui/battle_hud.gd) ----------
 
 
 func _start(preset: String, controllers := []) -> Battle:
@@ -44,7 +298,6 @@ func _key(key: Key) -> void:
 		vp.push_input(e, true)
 
 
-## A press of the focused button, the way A / Enter does it.
 func _activate(btn: Button) -> void:
 	btn.grab_focus()
 	_key(KEY_ENTER)
@@ -86,37 +339,12 @@ func test_a_human_defender_places_the_garrison_first() -> void:
 	_frames(b, 30)
 	T.eq(b.sim.time, 0.0, "the sim does not step while deploying")
 	T.ok(_on_wall(b.sim, 0) > 0, "the archers start on the walls")
-	b.hud.deploy_start_button().grab_focus()
+	T.eq(vp.gui_get_focus_owner(), b.hud.deploy_start_button(), "focus on Start the battle")
 	_key(KEY_ENTER)
 	T.ok(not b.deploying, "Start the battle ends deploying")
 	T.ok(not b.hud.deploy_visible(), "the panel is gone")
 	_frames(b, 30)
 	T.ok(b.sim.time > 0.0, "the sim steps now")
-
-
-func test_gate_on_the_ranged_row_takes_them_off_the_wall() -> void:
-	var b := _start("defence")
-	var n := _on_wall(b.sim, 0)
-	var rng_n := b.sim.group_count(0, "rng")
-	T.ok(n > 0, "some on the wall to begin with")
-	_activate(b.hud.deploy_button("rng", "gate"))
-	T.eq(_on_wall(b.sim, 0), 0, "Gate: nobody on a wall")
-	T.eq(b.sim.group_count(0, "rng"), rng_n, "all of them still there")
-	_activate(b.hud.deploy_button("rng", "walls"))
-	T.eq(_on_wall(b.sim, 0), n, "Walls: the same ones go back up")
-	T.ok(b.hud.deploy_button("rng", "walls").button_pressed, "the current post is pressed")
-	T.ok(not b.hud.deploy_button("rng", "gate").button_pressed, "and the others are not")
-
-
-func test_walls_only_for_wall_groups() -> void:
-	var b := _start("defence")
-	T.ok(b.hud.deploy_button("inf", "walls") == null, "no Walls for infantry")
-	for p in ["gate", "keep"]:
-		T.ok(b.hud.deploy_button("inf", p) != null, "infantry: " + p)
-	for p in GameData.POSTS:
-		T.ok(b.hud.deploy_button("rng", p) != null, "ranged: " + p)
-	T.ok(b.hud.deploy_button("cav", "gate") == null, "no cavalry row: the garrison has none")
-	T.ok(b.hud.deploy_button("inf", "gate").button_pressed, "infantry hold the gate by default")
 
 
 func test_no_panel_without_a_human_defender() -> void:
@@ -129,21 +357,17 @@ func test_no_panel_without_a_human_defender() -> void:
 	T.ok(not c.deploying and not c.hud.deploy_visible(), "both sides computer: no panel")
 	var d := _start("siege", ["human", "human"])
 	T.ok(d.deploying, "two human sides: the defender deploys")
-	T.ok(d.hud.deploy_start_button() != null, "the defender's panel")
 	_activate(d.hud.deploy_start_button())
 	T.ok(not d.deploying, "and starts for both")
 
 
-func test_dpad_reaches_the_start_button() -> void:
+func test_orders_wait_until_the_battle_starts() -> void:
 	var b := _start("defence")
-	T.eq(vp.gui_get_focus_owner(), b.hud.deploy_button("inf", "gate"), "focus: the first row's current post")
-	var reached := false
-	for i in 3:
-		_key(KEY_DOWN)
-		reached = reached or vp.gui_get_focus_owner() == b.hud.deploy_start_button()
-	T.ok(reached, "ui_down reaches Start the battle")
-	_key(KEY_UP)
-	T.ok(vp.gui_get_focus_owner() is Button, "and back up onto a row")
+	var before := b.sim.order_of(0, "inf")
+	_key(KEY_F3) # charge
+	T.eq(b.sim.order_of(0, "inf"), before, "no orders while placing the garrison")
+	b.hud.refresh(1.0)
+	T.ok(not b.hud._menu.visible, "the order menu waits too")
 
 
 func test_panel_is_readable_and_on_screen() -> void:
@@ -157,18 +381,7 @@ func test_panel_is_readable_and_on_screen() -> void:
 		b.hud.deploy_start_button().get_global_rect().size.x > 100.0,
 		"laid out, so the bounds above mean something",
 	)
-	T.ok(seen > 6, "the panel has its title, rows and buttons")
-	T.ok(b.hud._deploy.get_combined_minimum_size().y <= 800.0, "fits the height")
-
-
-func test_the_panel_has_a_plan_of_the_town() -> void:
-	var b := _start("defence")
-	var plan: Control = b.hud._deploy_plan
-	T.ok(plan != null and plan.get_global_rect().size.x >= 400.0, "a plan, laid out")
-	T.ok(SCREEN.encloses(plan.get_global_rect()), "the plan is on screen")
-	T.eq(plan.groups.size(), 2, "a badge per group of the garrison")
-	_activate(b.hud.deploy_button("rng", "keep"))
-	T.eq(b.sim.post_of(0, "rng"), "keep", "the post it marks follows the choice")
+	T.eq(seen, 2, "the panel has its title and Start")
 
 
 func test_every_hud_panel_is_readable_and_on_screen() -> void:
@@ -196,66 +409,4 @@ func test_pause_hides_the_panel_and_keeps_focus_after() -> void:
 	T.ok(not b.hud.deploy_visible(), "hidden while the help is up")
 	b.set_paused(false)
 	T.ok(b.hud.deploy_visible(), "back after")
-	T.ok(vp.gui_get_focus_owner() is Button, "with a button focused")
-
-
-func test_orders_wait_until_the_battle_starts() -> void:
-	var b := _start("defence")
-	var before := b.sim.order_of(0, "inf")
-	_key(KEY_F3) # charge
-	T.eq(b.sim.order_of(0, "inf"), before, "no orders while placing the garrison")
-	b.hud.refresh(1.0)
-	T.ok(not b.hud._menu.visible, "the order menu waits too")
-
-# ---------- BattleSim.set_posts ----------
-
-
-func _siege_sim(posts := { }) -> BattleSim:
-	var st := Presets.make("defence", 1)
-	st.sides[0].posts = posts
-	return BattleSim.new(st)
-
-
-func test_set_posts_equals_posts_given_at_the_start() -> void:
-	for posts: Dictionary in [
-		{ rng = "gate" },
-		{ rng = "keep", inf = "keep" },
-		{ inf = "walls", rng = "walls" },
-	]:
-		var a := _siege_sim(posts)
-		var s := _siege_sim()
-		T.ok(s.set_posts(0, posts), "accepted at time 0")
-		T.eq(s.units.size(), a.units.size(), "same units")
-		var same := true
-		for i in a.units.size():
-			same = same and a.units[i].pos.is_equal_approx(s.units[i].pos)
-			same = same and a.units[i].on_wall == s.units[i].on_wall
-			same = same and (a.units[i].band == -1) == (s.units[i].band == -1)
-		T.ok(same, "units end where posts at the start put them: %s" % [posts])
-		T.eq(s._walled, _on_wall(s, 0) > 0, "the wall flag follows the units")
-
-
-func test_set_posts_round_trip_restores_everything() -> void:
-	var s := _siege_sim()
-	var start: Array[Vector2] = []
-	for u in s.units:
-		start.append(u.pos)
-	var walled := _on_wall(s, 0)
-	T.ok(s.set_posts(0, { rng = "gate" }), "to the gate")
-	T.ok(s.set_posts(0, { }), "and back to the defaults")
-	T.eq(_on_wall(s, 0), walled, "same units on the wall")
-	var same := true
-	for i in s.units.size():
-		same = same and s.units[i].pos.is_equal_approx(start[i])
-	T.ok(same, "everybody back at the first positions")
-
-
-func test_set_posts_only_before_the_first_step() -> void:
-	var s := _siege_sim()
-	s.step()
-	T.ok(not s.set_posts(0, { rng = "gate" }), "refused after the first step")
-	T.ok(_on_wall(s, 0) > 0, "nothing changed")
-	var f := BattleSim.new(Presets.make("field", 1))
-	T.ok(not f.set_posts(0, { }), "no posts in a field battle")
-	var t := _siege_sim()
-	T.ok(not t.set_posts(1, { }), "only the defender's side")
+	T.eq(vp.gui_get_focus_owner(), b.hud.deploy_start_button(), "Start focused again")

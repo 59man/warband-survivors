@@ -239,11 +239,16 @@ const WALL_TOP := {
 }
 const WALL_HEIGHT := 5.3
 const WALL_SPACING := 1.2
-## Posts of a siege defender's groups (BattleSetup.sides[].posts, group -> post): "walls" (only WALL_GROUPS; the rest,
-## or with no walls, take "gate"), "gate" (hold just inside the gate) or "keep" (hold the keep's yard).
-const POSTS := ["walls", "gate", "keep"]
+## Where a siege defender's groups start (BattleSim._take_posts) and where the computer defender keeps them: "walls"
+## (only WALL_GROUPS; the rest, or with no walls, take "gate"), "gate" (hold just inside the gate) or "keep" (hold the
+## keep's yard). A person's defender starts the same and moves them with BattleSim.deploy_line.
 const DEFAULT_POSTS := { rng = "walls", inf = "gate", cav = "keep" }
 const WALL_GROUPS := ["rng"]
+const TOWER_SPOTS := 6 # places for WALL_GROUPS units on each tower's block (they count as on a wall)
+## Deployment before the first step (BattleSim.deploy_zone): a field side's strip this deep (metres, east-west) round
+## its start; a siege attacker stays this far west of the wall line.
+const DEPLOY_DEPTH := 60.0
+const DEPLOY_WALL_GAP := 20.0
 
 ## Formations and orders (legacy px / 20). Groups are the unit classes that take orders; the hero belongs to none.
 ## offset: metres along the facing from the hero when following (negative = behind). flank: split left and right

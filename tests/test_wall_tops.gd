@@ -29,14 +29,13 @@ func siege(
 	defenders: Dictionary,
 	controller := "human",
 	walls := 1,
-	posts := { },
 	a_at := Vector2(-75, 0),
 ) -> BattleSim:
 	var st := BattleSetup.new()
 	st.seed = 5
 	st.sides = [
 		{ faction = "humans", controller = controller, hero = "", units = attackers },
-		{ faction = "dead", controller = controller, hero = "", units = defenders, posts = posts },
+		{ faction = "dead", controller = controller, hero = "", units = defenders },
 	]
 	st.add_city(CityLayouts.TOWN, 1, walls, 3000.0)
 	st.sides[0].at = st.keep.pos + a_at
@@ -98,7 +97,15 @@ func test_overflow_goes_to_the_gate() -> void:
 
 
 func test_melee_never_on_the_wall() -> void:
-	var s := siege({ spearman = 10 }, { spearman = 20, archer = 5 }, "human", 1, { inf = "walls" })
+	var s := siege({ spearman = 10 }, { spearman = 20, archer = 5 })
+	var all: Array[int] = []
+	for u in s.units:
+		if u.side == 1 and u.cls in GameData.GROUPS:
+			all.append(u.id)
+	T.ok(
+		s.deploy_line(1, all, s.wall_spots[0], s.wall_spots[10]),
+		"everybody on a line along a wall",
+	)
 	for u in on_wall(s):
 		T.ok(u.cls != "inf", "infantry on the wall")
 	T.eq(on_wall(s).size(), 5, "the archers still go up")
@@ -116,7 +123,6 @@ func test_wall_units_never_move() -> void:
 		{ archer = 60, spearman = 30 },
 		"ai",
 		1,
-		{ },
 		Vector2(-60, 0),
 	)
 	var at := { }
