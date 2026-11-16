@@ -15,7 +15,7 @@ static func strength(units: Dictionary, hero: String) -> float:
 ## damage (AUTO_TOWER_WEIGHT x a tower's dps each) to the sums before they are multiplied.
 static func side_strength(setup: BattleSetup, side: int) -> float:
 	var d: Dictionary = setup.sides[side]
-	var t := _totals(d.units, d.get("hero", ""))
+	var t := _totals(d.units, d.get("hero", ""), _is_field(setup))
 	if side == setup.defender:
 		if not setup.gate.is_empty():
 			t.hp += setup.gate.hp * CampaignData.AUTO_GATE_WEIGHT
@@ -24,14 +24,20 @@ static func side_strength(setup: BattleSetup, side: int) -> float:
 	return t.dps * t.hp
 
 
-static func _totals(units: Dictionary, hero: String) -> Dictionary:
+## No city is attacked (`add_city` sets the defender).
+static func _is_field(setup: BattleSetup) -> bool:
+	return setup.defender < 0
+
+
+static func _totals(units: Dictionary, hero: String, field := false) -> Dictionary:
+	var weights: Dictionary = CampaignData.AUTO_FIELD_CLASS_DPS if field else CampaignData.AUTO_CLASS_DPS
 	var all := units.duplicate()
 	if hero != "":
 		all[hero] = all.get(hero, 0) + 1
 	var t := { dps = 0.0, hp = 0.0 }
 	for key: String in all:
 		var u: Dictionary = GameData.UNITS[key]
-		t.dps += all[key] * u.dmg / u.attack_time * CampaignData.AUTO_CLASS_DPS.get(u.cls, 1.0)
+		t.dps += all[key] * u.dmg / u.attack_time * weights.get(u.cls, 1.0)
 		t.hp += all[key] * u.hp
 	return t
 
@@ -49,6 +55,8 @@ static func resolve(setup: BattleSetup, rng: RandomNumberGenerator) -> BattleRes
 	var r := BattleResult.new()
 	r.winner = 0 if s[0] >= s[1] else 1
 	var share := 1.0 - sqrt(1.0 - s[1 - r.winner] / maxf(s[r.winner], 0.001))
+	if _is_field(setup):
+		share = pow(share, CampaignData.AUTO_FIELD_LOSS)
 	for i in 2:
 		var d: Dictionary = setup.sides[i]
 		var alive := { }

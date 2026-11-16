@@ -89,11 +89,21 @@ func test_walls_add_strength() -> void:
 
 func test_winner_loss_share_follows_the_square_law() -> void:
 	# 100 against 50 spearmen: strengths 4 : 1, the winner keeps sqrt(1 - 1/4) = 87 %. The jitter (0.2) moves the
-	# ratio between 1/6 and 3/8, so its loss is 9 to 21 of 100.
+	# ratio between 1/6 and 3/8, so the share is 8.7 to 20.9 %; a field battle's winner pays that to the power
+	# AUTO_FIELD_LOSS (Task 15), 18.5 to 33.5 %, so its loss is 18 to 34 of 100.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1
 	var r := AutoResolve.resolve(_setup({ spearman = 100 }, { spearman = 50 }), rng)
 	T.eq(r.winner, 0, "the bigger army wins")
 	var lost: int = r.losses[0].get("spearman", 0)
-	T.ok(lost >= 8 and lost <= 21, "lost %d of 100" % lost)
+	T.ok(lost >= 18 and lost <= 34, "lost %d of 100 in a field battle" % lost)
 	T.eq(r.losses[1], { spearman = 50 }, "the loser loses everything")
+
+
+func test_ranged_troops_count_more_on_a_field_than_in_a_siege() -> void:
+	var field := _setup({ archer = 10 }, { spearman = 10 })
+	var siege := _setup({ archer = 10 }, { spearman = 10 }, true)
+	T.ok(
+		AutoResolve.side_strength(field, 0) > AutoResolve.side_strength(siege, 0),
+		"AUTO_FIELD_CLASS_DPS applies to a field only",
+	)

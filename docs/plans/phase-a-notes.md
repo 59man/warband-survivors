@@ -245,3 +245,13 @@ Auto-resolve (not re-tuned): `AUTO` agree 21/24 loss_err 0.138 -> 0.169, `AUTO_H
 the field fights now cost the winner more (longer approach under fire: e.g. matchup 9, Dead 600 vs 84 Humans, loss 0.19 -> 0.39
 fought against 0.17 calculated) and matchup 26 (Dead attack the archers 1:1) flipped from 3/3 to 0/3 for the attacker. A re-fit of
 the field loss factor is for the controller to decide.
+
+## Task 15 fix (controller rulings)
+Camera: `CameraRig.MAX_DISTANCE` 70 -> 140 (tuning stays in the rig, as its header says). At 140 m a 400-unit field battle (320 x 200 m)
+shows both armies' whole frontage and most of the arena (screenshot `build/shots/a15_maxzoom400.png`: ground, 48 terrain features
+and the darker outer ground all draw, fog at 0.0018 is light, no far-plane cut; the arena's far edge is visible, the near edge is
+below the screen). Wheel zoom stays 3 m per notch, so max zoom-out is 47 notches. FRAME-RATE RISK: at 140 m about four times as
+much ground and every unit of both armies are in view at once, and the `--measure` dev aid (`Battle._start_measure`) now measures at
+this distance too, so its numbers are the worst case. The owner measures with `tools/perf_game.sh` in Task 14.
+Auto-resolve: see docs/decisions.md "Auto-resolve (phase A)", "Field battles on the bigger arena".
+`AUTO` 21/24 0.138 -> 21/24 0.169 (Task 15 as first committed) -> 20/24 0.121; `AUTO_HOLDOUT` 28/32 0.133 -> 27/32 0.168 -> 29/32 0.163.

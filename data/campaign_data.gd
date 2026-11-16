@@ -19,6 +19,10 @@ const AUTO_TOWER_WEIGHT := 50.0 # ... and each tower this many times its own dam
 # field and village/town sieges with a level 1 wall and 2 towers. Another faction, a mix of other types or other walls
 # need measuring again; pure ranged or pure cavalry armies are only covered by one mix each.
 const AUTO_CLASS_DPS := { "inf": 1.0, "rng": 6.0, "cav": 0.5 } # a troop's damage per second counts this much by class
+# Task 15: a field battle is fought on an arena twice as long and wide, so the armies march longer under fire and the winner pays
+# more; these two are used when no city is attacked (docs/decisions.md "Auto-resolve (phase A)"). Sieges keep the values above.
+const AUTO_FIELD_CLASS_DPS := { "inf": 1.0, "rng": 10.0, "cav": 0.5 } # a field battle's class weights
+const AUTO_FIELD_LOSS := 0.7 # a calculated field battle's winner loses the square law's share to this power (under 1: flatter, a close winner pays more)
 const BATTLE_TERRAIN := 12 # terrain features on a campaign battle's field
 const PROMOTE_BARRACKS := 2 # barracks level needed to promote troops
 const GATE_REPAIR := 5000.0 # gate hit points a city repairs each round, up to its wall level's maximum

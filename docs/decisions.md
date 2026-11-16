@@ -287,6 +287,20 @@ battle still loses only a fifth to a third of its troops, the formula says more;
 within 0.15 on average, not exactly. Calculated battles cap at what the formula knows: no terrain, no charge, no
 deployment.
 
+Field battles on the bigger arena (phase A Task 15, 2026-11-16): the field is twice as long and wide, so the armies march
+longer under fire and the fought winner pays more (matchup 9, Dead 600 against 84 Humans: loss 0.19 -> 0.39; sieges did not
+move). The saved fights were re-made on the new arena and the old weights gave `AUTO agree=21/24 loss_err=0.169`,
+`AUTO_HOLDOUT agree=27/32 loss_err=0.168` (before the arena change: 21/24 0.138 and 28/32 0.133). Two field-only knobs,
+used when no city is attacked (`setup.defender < 0`), fitted by a search over the saved fights: `AUTO_FIELD_CLASS_DPS` (rng 6 -> 10,
+inf and cav as before: the longer approach is worth more to archers and shooters) and `AUTO_FIELD_LOSS` 0.7 (the winner loses the
+square law's share to this power, so a close winner pays more; 1.0 = the old rule). Sieges use the old numbers, unchanged.
+Result: `AUTO agree=20/24 loss_err=0.121`, `AUTO_HOLDOUT agree=29/32 loss_err=0.163`. Targets: both agreements met and the fitted
+loss_err is met; the holdout loss_err is not (0.163 against 0.15; the best of about 70 combinations tried was 0.158 at rng 12,
+which drops the fitted agreement to 19/24). The residue is in the held-out field mixes (the Dead attacking archers: fought 0.27,
+calculated 0.60; infantry-only Humans against many shooters: fought 0.3, calculated 0.1), which three class weights cannot all
+follow; the held-out sieges alone contribute 0.093 of the 0.163. `scripted_campaign --seed=1` is unchanged: `CAMPAIGN seed=1
+turns=48 result=win battles=7 fought=6 calculated=1 ... took=humans:5,dead:3`.
+
 
 ## Campaign difficulty (phase A)
 

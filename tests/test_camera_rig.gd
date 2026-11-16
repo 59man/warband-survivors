@@ -105,7 +105,7 @@ func test_zoom_limits():
 	rig.zoom_by(-1000)
 	T.near(rig.distance, 10.0, 0.01, "min")
 	rig.zoom_by(1000)
-	T.near(rig.distance, 70.0, 0.01, "max")
+	T.near(rig.distance, CameraRig.MAX_DISTANCE, 0.01, "max")
 
 
 func test_forward_is_away_from_camera():
