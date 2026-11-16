@@ -188,3 +188,19 @@ Findings for the owner (not changed):
   which Godot sorts by memory address, not alphabetically. So the placement order, and with it every result, can change
   with unrelated code edits (the same seed gave walls_hold 4/5 and then 0/5 after a cosmetic change to the measuring
   script). `tests/siege_balance.gd` uses String keys. The presets and the tests still use StringName keys.
+
+## Gamepad deferred to phase 11 (2026-11-16)
+
+Owner, approving the gameplay phases: "ignore the gamepad and mark that that will be solved during the implementation
+of Steam Deck compatibility". New features are built for mouse and keyboard only; the pad bindings that exist keep
+working. Phase 11 adds a pad path for every control listed here.
+
+Mouse/keyboard-only controls added since:
+
+- (none yet)
+
+## Gameplay phases A and B (2026-11-16)
+
+Approved by the owner the same day. Design: `docs/superpowers/specs/2026-11-16-gameplay-phases-design.md`.
+Phase A fixes his playtest list, Phase B reworks sieges (ladders as a campaign counter, starving out, attrition on
+both sides, sally as a field battle, one wall across the whole siege map).

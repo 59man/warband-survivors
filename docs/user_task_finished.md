@@ -156,3 +156,20 @@ there also should be map varitey for the battfleieds
 
 **Where it went:** `tasks/todo.md`, "Owner feedback after the look test (2026-11-15)". Screenshots kept in
 `docs/reference_screenshots/`.
+
+## 14. Next phase: siege equipment, split and order — done 2026-11-16
+
+**Your comments:**
+yes it shuold be ladders: infantry can reach the wall-top at these spot lik ey ou saind 
+bUt still you can besiege and wait several trun until the defenders army sdtarve out 
+attrtion mechanic during siege fro both defenders and attacetes
+the dfengers can sallymout duting their tunr to fign on the battlefield 
+rwork of the map for siegenin  the town should be bigger and the wasl and should be accros whole map vertcail line
+
+In the conversation the same day, on the playback of the design: "ignore the gamepad and mark that that will be
+solved during the implementation of Steam Deck compatibility, else approved".
+
+**Where it went:** design `docs/superpowers/specs/2026-11-16-gameplay-phases-design.md` (Phase A fixes, then Phase B
+siege rework: ladders as a campaign counter, starving out, attrition for both sides, sally as a field battle, one wall
+across the whole siege map). Gamepad for new features moved to phase 11: `docs/decisions.md` "Gamepad deferred to
+phase 11", rule changed in `CLAUDE.md`.

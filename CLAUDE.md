@@ -90,8 +90,10 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   Never write "player" and "enemy" as two different kinds of thing in new code: a faction is controlled by a person
   or by the computer as a setting, and the computer must be able to play every faction. Local multiplayer may come
   later, so never assume exactly one human. See `docs/design.md` sections 9 and 18.
-- A Steam Deck must be able to play it: every action needs a gamepad binding, text must be readable at 1280x800,
-  and no feature may depend on a mouse alone. Testing on the Deck itself is the last phase (owner, 2026-11-14).
+- A Steam Deck must be able to play it in the end: text must be readable at 1280x800. Gamepad support for new
+  features is deferred to phase 11 (owner, 2026-11-16): build them for mouse and keyboard only, keep the existing pad
+  bindings working, and list each mouse-only control under "Gamepad deferred to phase 11" in `docs/decisions.md`.
+  Testing on the Deck itself is the last phase (owner, 2026-11-14).
 - Controls follow Bannerlord and Total War conventions by default, because that is how the owner thinks about them.
 - The help screen text (`help_text()` in `ui/battle_hud.gd`) and the terrain `desc` strings in `data/game_data.gd`
   describe the rules to the player. Update them in the same change as the rule.

@@ -222,8 +222,9 @@ text size; frame rate at 400 units and whatever tuning that needs; battery and h
 **Exit test:** the owner plays a full evening on the Deck without touching a keyboard.
 
 **Depends on:** version one complete (phases 1 to 10). The owner decided on 2026-11-14 that the Deck is tested
-last, after everything else is done; no earlier Deck test. Until then every feature still gets a gamepad binding and
-text readable at 1280x800, so this phase finds tuning, not missing controls. **Size:** 1 to 2 sessions.
+last, after everything else is done; no earlier Deck test. Owner 2026-11-16: new features get no gamepad path
+before this phase (`docs/decisions.md` "Gamepad deferred to phase 11"); this phase adds it for everything listed
+there. Text stays readable at 1280x800 meanwhile. **Size:** 1 to 2 sessions.
 
 ## Possible later, not scheduled
 
