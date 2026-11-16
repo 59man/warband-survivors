@@ -181,7 +181,21 @@ func test_dying_unit_does_not_freeze_mid_flash():
 	r.play({ kind = "death", id = 1 })
 	frame(us, 1)
 	frame(us, 1, 1.0, 0.2) # longer than FLASH_TIME
-	T.eq(r.node_of(1).get_instance_shader_parameter("flash"), 0.0, "flash ended while dying")
+	T.eq(r.node_of(1).material_overlay, null, "flash ended while dying")
+
+
+func test_flash_uses_overlay():
+	var us: Array[SimUnit] = [unit(1, "spearman", 0, Vector2(0, 0)), unit(2, "swarm", 1, Vector2(1, 0))]
+	frame(us, 0)
+	T.eq(r.node_of(1).material_overlay, null, "no flash before a hit")
+	r.play({ kind = "hit", attacker = 2, target = 1, ranged = false, charged = false })
+	frame(us, 1, 1.0, 0.02)
+	T.ok(r.node_of(1).material_overlay != null, "overlay while flashing")
+	T.eq(r.node_of(2).material_overlay, null, "attacker does not flash")
+	frame(us, 1, 1.0, UnitRenderer.FLASH_TIME)
+	T.eq(r.node_of(1).material_overlay, null, "overlay gone after FLASH_TIME")
+	var src := FileAccess.get_file_as_string("res://view/team_colour.gdshader")
+	T.ok(not src.contains("instance uniform"), "shader has no instance uniform")
 
 
 func test_selection_rings_follow_and_clear():

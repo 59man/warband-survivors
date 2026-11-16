@@ -93,3 +93,16 @@ Tests: 4 new in `test_siege.gd` (first run: flat shooter fired 9 times through t
 vs 6.3 expected). BATTLE seed 1, old -> new: siege winner=0 time=18.4 -> 19.1, archer survivors 97 -> 95, step_avg
 3.86 -> 4.08; defence unchanged (51.2 s, same survivors), step_avg 2.71 -> 2.84; field (no walls) 4.72 -> 5.00, so
 about 5 % of the change is machine noise. Winners unchanged.
+
+## Task 4
+
+- Hit flash is now one shared white `StandardMaterial3D` (unshaded, alpha 0.5, `UnitRenderer.FLASH_ALPHA`) set as
+  `material_overlay` on a hit unit's node for `FLASH_TIME`, then `null` (also reset when a node is reused). No fade.
+  `team_colour.gdshader` lost its `instance uniform`; the team material stays shared.
+- Test `test_flash_uses_overlay` lives in `tests/test_unit_renderer.gd` (where the renderer tests and helpers are),
+  not `test_battle_view.gd`; the old flash test there now checks `material_overlay == null`.
+- Added `--battle-size=N` to `tests/render_battle_shot.gd` (it was fixed at 1.0) to reach about 2000+ units.
+- Evidence, `--preset=siege --size=city --battle-size=3.0 --watch --seconds=10`, units=2252: before 1996 "ERROR ...
+  global_shader_parameters_instance_allocate" lines (Godot's "Too many instances" family), after 0 errors.
+- Frame numbers: no fair measure headless (llvmpipe software render; the whole script took 8.5 s before, 8.7 s after,
+  which is noise). Real frame rate needs the owner's `tools/perf_game.sh`.
