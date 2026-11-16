@@ -9,6 +9,7 @@ const GROUND_SHADER := preload("res://view/ground.gdshader") # mud, ruts and gra
 const NOISE_SIZE := 256 # pixels of the seamless noise the ground shader samples
 const OUTER_GROUND_TINT := Color("#5a5a52") # multiplies the ground look: darker beyond the arena edge
 const OUTER_MARGIN := 200.0 # metres of darker ground beyond each arena edge
+const OUTER_DROP := 0.5 # metres the outer ground lies below the arena: any closer and the depth buffer z-fights the two at max zoom-out (stripes)
 const HILL_TOP_COLOUR := Color("#b9ab7c") # tints the ground shader: dry, pale grass on the crest
 const HILL_EDGE_COLOUR := Color("#7a6a4c") # darker at the foot, so the mound reads from above
 const HILL_HEIGHT := 2.0 # metres at the middle
@@ -368,7 +369,7 @@ func _build_ground() -> void:
 	big.size = a.size + Vector2.ONE * 2.0 * OUTER_MARGIN
 	outer.mesh = big
 	outer.material_override = _ground_material(OUTER_GROUND_TINT, 0.3, 1.0, 0.0)
-	outer.position = Vector3(a.get_center().x, -0.05, a.get_center().y)
+	outer.position = Vector3(a.get_center().x, -OUTER_DROP, a.get_center().y)
 	add_child(outer)
 
 
