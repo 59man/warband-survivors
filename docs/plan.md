@@ -31,7 +31,7 @@ result, and checks the evidence itself before the next task starts (superpowers:
 | 2. Sieges | **siege battles played 2026-11-15**, merged to `main`; exit test not met yet (fixes and siege rework in `tasks/todo.md`) | `docs/plans/phase-2-sieges.md` |
 | Look pass (part of 10, pulled forward 2026-11-15) | **built 2026-11-15**, merged to `main`; look test done by the owner 2026-11-15 | `docs/plans/look-pass.md` |
 | A. Fixes (owner's playtest list, 2026-11-16) | **built 2026-11-16**, merged to `main`; owner playtest open (`docs/user_task.md`) | `docs/plans/phase-a-fixes.md` |
-| B. Siege rework (2026-11-16) | designed, plan after phase A | `docs/superpowers/specs/2026-11-16-gameplay-phases-design.md` |
+| B. Siege rework (2026-11-16) | **plan written 2026-11-16, building** on `phase-b` (owner: build, playtest after) | `docs/plans/phase-b-siege-rework.md` |
 | 3. Battle depth | not planned | – |
 | 4. City depth | not planned | – |
 | 5. Research | not planned | – |
