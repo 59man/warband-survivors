@@ -75,7 +75,7 @@ static func _attack(sim: BattleSim, side: int) -> void:
 		if melee == 0:
 			sim.give_order(side, "rng", BattleSim.Order.CHARGE)
 		elif reach < INF:
-			_hold(sim, side, "rng", sim.gate_outside(RANGE_FRACTION * reach))
+			_hold(sim, side, "rng", sim.gate_outside(RANGE_FRACTION * reach - CityLayouts.WALL_T * 0.5)) # reach is to the wall-top, the middle of the wall
 
 
 ## HOLD at `point` once: a repeated HOLD would make a new band, and every unit would re-think, each second.

@@ -264,3 +264,49 @@ func test_step_cost_siege_2000() -> void:
 	print("SIEGE step avg at %d units, steps 30-240: %.2f ms" % [live, avg])
 	T.ok(not s.over(), "still fighting after 8 s")
 	T.ok(avg < 15.0, "average step %.2f ms" % avg)
+
+
+## A garrison of `n` (a third each of inf, rng, cav) holds a city of `layout` with the attackers dead: where do its
+## ground units stand? Returns the ones outside `inner` or in blocked ground, as "(x, y)" strings.
+func _strays(layout: Dictionary, n: int, steps: int) -> Array[String]:
+	var st := BattleSetup.new()
+	st.seed = 3
+	var third := n / 3
+	st.sides = [
+		{ faction = "humans", controller = "ai", hero = "", units = { recruit = 1 }, at = Vector2.ZERO },
+		{
+			faction = "dead",
+			controller = "ai",
+			hero = "",
+			units = { swarm = n - 2 * third, shooter = third, charger = third },
+			at = Vector2.ZERO,
+		},
+	]
+	st.arena = BattleSetup.arena_for(n)
+	st.add_city(layout, 1, 1, 3000.0, 4)
+	var s := BattleSim.new(st)
+	var out: Array[String] = []
+	for i in steps + 1:
+		if i == 0 or i == steps:
+			out.clear()
+			for u in s.units:
+				if u.side == 1 and not u.dead and not u.structure and not u.on_wall:
+					if not s.inner.has_point(u.pos) or s.nav.is_blocked(u.pos):
+						out.append("%s (%.0f, %.0f)" % [u.key, u.pos.x - s.inner.get_center().x, u.pos.y - s.inner.get_center().y])
+			if out.size() > 0:
+				print("STRAYS size=%s n=%d step=%d: %d, e.g. %s" % [layout.inner, n, i, out.size(), out.slice(0, 3)])
+				if i == 0:
+					T.ok(false, "defenders start inside (%d of %d outside, first %s)" % [out.size(), n, out[0]])
+					return out
+		if i == 0:
+			s.units[0].dead = true # the lone attacker dies: nothing to fight
+		if i < steps:
+			s.step()
+	return out
+
+
+func test_siege_defenders_start_inside() -> void:
+	for size: String in CityLayouts.BY_SIZE:
+		for n in [50, 400, 1200]:
+			var out := _strays(CityLayouts.BY_SIZE[size], n, 300)
+			T.eq(out.size(), 0, "%s with %d defenders: all inside the walls, in free ground, after 300 steps" % [size, n])

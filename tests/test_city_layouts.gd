@@ -258,3 +258,11 @@ func test_the_plan_fits_the_panel() -> void:
 					"%s: places %s and %s overlap" % [size, keys[i], keys[j]],
 				)
 		s.free()
+
+
+func test_walls_are_wall_t_thick() -> void:
+	for size: String in CityLayouts.BY_SIZE:
+		var l: Dictionary = CityLayouts.BY_SIZE[size]
+		for r: Rect2 in l.walls:
+			T.eq(minf(r.size.x, r.size.y), CityLayouts.WALL_T, size + ": a wall is WALL_T thick")
+		T.eq(minf(l.gate.size.x, l.gate.size.y), CityLayouts.WALL_T, size + ": the gate is WALL_T thick")

@@ -15,6 +15,7 @@ const GATE := "gate"
 const BROKEN := "gate_broken"
 const KEEP := "keep"
 const WALL_LENGTH := 4.0 # metres of one wall model
+const KIT_THICKNESS := 2.0 # metres thick the wall and gate models are; stretched across to the rect's short side
 const LINEAR: Array[String] = [WALL, GATE, BROKEN]
 const BROKEN_DROP := 0.4 # metres the smashed doors fall
 const DROP_TIME := 0.3 # seconds
@@ -117,10 +118,11 @@ func _add(by_piece: Dictionary, piece: String, rect: Rect2, from: Vector2) -> vo
 		var horizontal := rect.size.x > rect.size.y
 		var length := maxf(rect.size.x, rect.size.y)
 		var n := ceili(length / WALL_LENGTH)
+		var thick := minf(rect.size.x, rect.size.y) / KIT_THICKNESS
 		var seg := length / n
 		var dir := Vector2.RIGHT if horizontal else Vector2.DOWN
 		var b := Basis(Vector3.UP, PI / 2.0 if horizontal else 0.0).scaled_local(
-			Vector3(1, 1, seg / WALL_LENGTH)
+			Vector3(thick, 1, seg / WALL_LENGTH)
 		)
 		for i in n:
 			var p := c + dir * (-length / 2.0 + (i + 0.5) * seg)
@@ -137,7 +139,10 @@ func _add(by_piece: Dictionary, piece: String, rect: Rect2, from: Vector2) -> vo
 			-1.0 if d.y < 0.0 else 1.0,
 		)
 		yaw = atan2(out.y, -out.x)
-	list.append(Transform3D(Basis(Vector3.UP, yaw), Vector3(c.x, _lift(c, rect.size), c.y)))
+	var basis := Basis(Vector3.UP, yaw)
+	if piece in LINEAR: # the gate and its broken twin are as thick as the wall (the kit's x is the thickness)
+		basis = basis.scaled_local(Vector3(minf(rect.size.x, rect.size.y) / KIT_THICKNESS, 1, 1))
+	list.append(Transform3D(basis, Vector3(c.x, _lift(c, rect.size), c.y)))
 
 
 ## Height to stand a footprint at: the highest ground under its middle and corners, so nothing hangs in the air

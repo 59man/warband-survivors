@@ -29,6 +29,8 @@ const WAVE_SPREAD := 0.35 # radians, standard deviation of a group's direction
 const WAVE_JITTER := 3.5 # metres, each unit's offset from its group's point
 const SPACING := 1.5
 const PLACE_JITTER := 0.2
+const PLACE_EDGE := 0.7 # metres kept free along the walls when a siege garrison is laid out
+const MIN_PLACE_SPACING := 0.9 # closest a siege garrison is packed inside the walls, metres
 
 var units: Array[SimUnit] = []
 var sides: Array[SimSide] = []
@@ -133,6 +135,9 @@ func _init(setup: BattleSetup) -> void:
 	_th = int(arena.size.y / TARGET_CELL) + 1
 	_gw = int(arena.size.x / CELL) + 1
 	_gh = int(arena.size.y / CELL) + 1
+	kind = setup.kind # _place needs the siege before the sides are laid out
+	defender = setup.defender
+	inner = setup.inner
 	_hl = setup.sides.size() * _tw * _th
 	_thead.resize(_hl * 2)
 	_tbox.resize(setup.sides.size() * 4)
@@ -154,10 +159,7 @@ func _init(setup: BattleSetup) -> void:
 			s.hero = spawn(d.hero, i, at) # hero first: alive(i)[0] is the hero
 		_place(i, d.get("units", { }), at)
 		ats.append(at)
-	kind = setup.kind
-	defender = setup.defender
 	keep = setup.keep
-	inner = setup.inner
 	if not setup.gate.is_empty():
 		gate_rect = setup.gate.rect
 		gate = spawn("gate", defender, gate_rect.get_center())
@@ -1188,6 +1190,9 @@ func _centre_of_others(side: int) -> Vector2:
 ## A side's units in a block of ranks centred on `at`, keys in sorted order.
 func _place(side: int, counts: Dictionary, at: Vector2) -> void:
 	var list := _expand(counts)
+	if kind == "siege" and side == defender and nav != null:
+		_place_inside(list, at)
+		return
 	var rw := Formations.rank_width(list.size())
 	var ranks := ceili(list.size() / float(rw))
 	for i in list.size():
@@ -1202,6 +1207,39 @@ func _place(side: int, counts: Dictionary, at: Vector2) -> void:
 			rng.randf_range(-PLACE_JITTER, PLACE_JITTER),
 		)
 		spawn(list[i], side, at + off + jitter)
+
+
+## A siege defender's ground units on free ground inside the walls: a grid of SPACING metres over `inner` (closer when
+## the garrison is bigger than the room), the cells nearest `at` first. A garrison too big even for the closest grid
+## shares cells (the crowd push spreads it). ponytail: fills in a blob round `at`, not rank by rank.
+func _place_inside(list: Array, at: Vector2) -> void:
+	var room := inner.grow(-PLACE_EDGE)
+	var step := SPACING
+	var cells: Array[Vector2] = []
+	while true:
+		cells.clear()
+		var nx := floori(room.size.x / step) + 1
+		var ny := floori(room.size.y / step) + 1
+		for ix in nx:
+			for iy in ny:
+				var p := room.position + Vector2(ix, iy) * step
+				if not nav.is_blocked(p):
+					cells.append(p)
+		if cells.size() >= list.size() or step <= MIN_PLACE_SPACING:
+			break
+		step = maxf(step * sqrt(cells.size() / float(list.size())) * 0.98, MIN_PLACE_SPACING)
+	cells.sort_custom(
+		func(a: Vector2, b: Vector2) -> bool:
+			var da := a.distance_squared_to(at)
+			var db := b.distance_squared_to(at)
+			return da < db or (da == db and (a.x < b.x or (a.x == b.x and a.y < b.y))),
+	)
+	for i in list.size():
+		var jitter := Vector2(
+			rng.randf_range(-PLACE_JITTER, PLACE_JITTER),
+			rng.randf_range(-PLACE_JITTER, PLACE_JITTER),
+		)
+		spawn(list[i], defender, cells[i % cells.size()] + jitter)
 
 
 func _expand(counts: Dictionary) -> Array:

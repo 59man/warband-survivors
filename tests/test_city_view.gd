@@ -47,7 +47,7 @@ func wall_pieces_wanted() -> int:
 func test_siege_view_has_a_city() -> void:
 	T.ok(view.city != null, "BattleView builds a CityView when the sim has blocks")
 	T.eq(view.city.piece_count("wall"), wall_pieces_wanted(), "ceili(length / 4) per wall rect")
-	T.eq(view.city.piece_count("wall"), 72, "the five wall rects of the town")
+	T.eq(view.city.piece_count("wall"), 68, "the five wall rects of the town")
 	T.eq(view.city.piece_count("keep"), 1, "one keep")
 	T.eq(view.city.piece_count("gate"), 1, "one gate, shut")
 	T.eq(view.city.piece_count("gate_broken"), 0, "the broken gate waits hidden")
