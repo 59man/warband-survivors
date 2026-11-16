@@ -294,3 +294,24 @@ Final whole-branch review (`3f6ec8a..f0fc01f`) findings, fixed in this order.
    sooner. The scripted Humans are a bot, not `CampaignAI`, so this line does not exercise the Humans-as-computer case; the
    unit test does.
 Also: `tasks/todo.md` got the stacked-banner open item the review found missing.
+
+## Rulings made while building (controller, from the SDD ledger)
+- Ruling: tasks run serially in the phase-a worktree itself (no sub-worktrees, no parallel streams) — skill forbids parallel implementers; plan's "streams side by side" was an option — costs wall-clock only.
+- Ruling: T3 stall test uses a small army (about 40 units a side) so it stays fast — test run time — none if the rule is still exercised.
+- Ruling: T13 runs after T6 — needs deploying state — none.
+- Ruling: trailer left as is — harness attribution of the agent that wrote it — none. Screenshot a1_siege.png looked at: thick walls, defenders inside. Review dispatched (tier-standard).
+- Ruling: while gate stands an AI defender hero only targets enemies inside inner or in reach, else holds — keeps "defenders never charge out" — cost if wrong: AI hero less active.
+- Ruling: clamp on shared nav accepted — nobody starts in the gateway — cost none. Review dispatched (tier-careful).
+- Ruling: campaign help keyboard+mouse only (owner has no pad, pad deferred), hint() collapses equal halves — cost if wrong: pad help returns in phase 11 anyway. Fix round 1 dispatched (+wrap label, rename test, check crosshair help).
+- Ruling: notes 3 and 5 are what Tasks 5-6 built (deploy on wall-tops/towers by mouse, right-drag width+facing) — owner tests them in the Task 14 owner task — cost if wrong: a follow-up task.
+- Ruling: note 1 -> Task 15 (field arena 2x side, sieges unchanged); note 6 -> Task 16 (ghoul real weapon) — both small, owner asked — cost: data revert.
+- Ruling: notes 2 (AI tactics) and 4 (wall-only units) are new features -> added to the Phase B spec as proposals, owner approves with the Phase B plan; note 4 wording unclear, asked in user_task.md — cost: none.
+- Ruling: accept AUTO_CLASS_DPS and 180-unit small army — targets met incl. held-out seeds — cost if wrong: retune when a faction is added.
+- Ruling: Task 12 dispatch must state odds are a squared ratio (AI.attack_odds 1.3 means ~1.14x strength-linear) — implementer picks attack_odds in squared terms and records it — cost: AI too timid/bold, caught by Task 12 measure.
+- Ruling: odds-2.27 defence loss -> final review triage (fought battles at size 0.25 vs auto-resolve at full size; owner judges balance) — cost: campaign still easy/odd, owner playtest catches it.
+- Ruling: both concerns are in scope (owner wants to see the field for tactics; Task 11 targets stand) -> implementer resumed before review: camera zoom-out ~140 m + screenshot, field-only auto-resolve refit to targets, explicit selfcheck exit — cost: one extra round.
+- Ruling: accept HOLDOUT loss_err .163 vs .15 — agreement targets met, gap needs a different model (Lanchester variant), owner judges balance by playing — cost: auto-resolve losses ~16% off on odd mixes.
+- Ruling: fix wave = 2 Important + T6 + deploy camera check + AI builds keep (computer must play every faction) — cost: one wave.
+- Ruling: defer archers-in-gateway invulnerability, near-even auto-resolve leaving empty garrison, Task 13 volume step click -> Phase B list in tasks/todo.md — bounded, owner can't hit the auto-resolve case — cost: small exploits until Phase B.
+- Ruling: spec says any group on the walls, plan/code allows ranged only (WALL_GROUPS) -> ask owner in the playtest task — cost: none until he answers.
+- Ruling: accept 5 battles — computer must play full rules for every faction; difficulty is the owner's call by playing — recorded in decisions.md "Campaign difficulty (phase A)" — cost: campaign slightly shorter vs the bot.
