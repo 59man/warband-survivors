@@ -711,6 +711,14 @@ func test_a_right_release_the_battle_never_saw_ends_the_drag():
 	T.ok(not b._right_down, "the drag ended")
 
 
+func test_the_camera_starts_behind_the_army_looking_at_the_enemy():
+	var b := start("field", false, true)
+	var mine: Vector2 = b.sim.sides[0].start
+	var theirs: Vector2 = b.sim.sides[1].start
+	var fwd := Vector2.UP.rotated(-b.camera.yaw)
+	T.ok(fwd.dot(mine.direction_to(theirs)) > 0.99, "forward on screen is towards the enemy: %s" % fwd)
+
+
 func test_right_click_in_deployment_places_a_block():
 	var b := start("field", false, true)
 	press(KEY_1)

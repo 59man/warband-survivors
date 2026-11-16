@@ -196,6 +196,10 @@ const RANGED_REACH := 5.0
 ## A ranged shot may not cross a wall unless the shooter or its target stands on a wall-top, or the shooter has `arc`
 ## (a bow, shooting high: Hunter, Archer; not the Hexer's bolts). Arcing fire over a wall does this share of its damage.
 const ARC_DMG := 0.6
+## A flat shooter whose line is walled off and that finds nothing it may shoot waits this many seconds before it
+## searches again (the search costs a line test per enemy in reach: 1500 blocked Hexers cost 90 ms a step at 0.2 s,
+## 26 ms at 2 s).
+const RESHOOT_WAIT := 2.0
 
 ## Terrain modifiers, same for every side. Missing key = no effect. All values are multipliers or flags.
 ## speed: everyone moves at this factor. cav_speed / cav_dmg: extra factor for cavalry.

@@ -136,6 +136,7 @@ func start(setup: BattleSetup) -> void:
 	mode = "captain" if hero != null else "command"
 	camera.focus = _start_focus()
 	camera.distance = START_DISTANCE
+	camera.yaw = _start_yaw()
 	hud = BattleHud.new()
 	add_child(hud)
 	hud.setup(self)
@@ -524,6 +525,29 @@ func _start_focus() -> Vector2:
 			sum += u.pos
 			n += 1
 	return sum / n if n > 0 else sim.arena.get_center()
+
+
+## The camera looks from the person's army towards the enemy, so a line of troops across the front reads wide. 0 when
+## nobody is the person's or no enemy stands.
+func _start_yaw() -> float:
+	if human < 0:
+		return 0.0
+	var mine := Vector2.ZERO
+	var theirs := Vector2.ZERO
+	var n := [0, 0]
+	for u in sim.units:
+		if u.dead or u.structure:
+			continue
+		var own: bool = u.side == human
+		if own:
+			mine += u.pos
+		else:
+			theirs += u.pos
+		n[0 if own else 1] += 1
+	if n[0] == 0 or n[1] == 0:
+		return 0.0
+	var dir: Vector2 = theirs / n[1] - mine / n[0]
+	return -Vector2.UP.angle_to(dir) if dir.length() > 1.0 else 0.0
 
 
 func _move_camera(move: Vector2, dt: float) -> void:

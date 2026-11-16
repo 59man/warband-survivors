@@ -388,7 +388,7 @@ func test_computer_defenders_stay_behind_their_gate() -> void:
 
 ## One shooter at the north wall's outer face minus `out`, one swarm unit `into` metres inside it (speed 0, plenty of hp),
 ## 300 steps. `walls` false puts the same pair, same distance, in open ground north of the city. Returns
-## { hits, lost } (the target's hp lost).
+## { hits, lost (the target's hp lost), wait (the longest cooldown the shooter had) }.
 func _volley(arc: bool, out: float, into: float, walls := true) -> Dictionary:
 	var s := custom({ hunter = 1 }, { swarm = 1 }, Vector2.ZERO, Vector2.ZERO)
 	var shooter := s.units[0]
@@ -410,17 +410,20 @@ func _volley(arc: bool, out: float, into: float, walls := true) -> Dictionary:
 	target.hp = 100000.0
 	target.max_hp = 100000.0
 	var hits := 0
+	var wait := 0.0
 	for i in 300:
 		s.step()
+		wait = maxf(wait, shooter.cooldown)
 		for e in s.events:
 			hits += 1 if e.kind == "hit" and e.attacker == shooter.id else 0
-	return { hits = hits, lost = 100000.0 - target.hp }
+	return { hits = hits, lost = 100000.0 - target.hp, wait = wait }
 
 
 func test_flat_shooter_cannot_hit_through_a_wall() -> void:
 	var r := _volley(false, 10.0, 10.0)
 	T.eq(r.hits, 0, "no shot fired through the wall")
 	T.near(r.lost, 0.0, 0.001, "the target's hp is unchanged")
+	T.near(r.wait, GameData.RESHOOT_WAIT, 0.001, "a shooter with nothing it may shoot waits before it searches again")
 	var open := _volley(false, 10.0, 10.0, false)
 	T.ok(open.hits > 0, "the same pair in open ground shoots: %d hits" % open.hits)
 

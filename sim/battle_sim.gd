@@ -749,8 +749,8 @@ func _set_mods(u: SimUnit) -> void:
 
 
 ## A shot is ready but its line is blocked by a wall: aim at the nearest enemy it can shoot instead (fires next step), or,
-## with none in reach, try again at the next think and walk its path towards its target meanwhile, as a cut-off melee
-## unit does (`blocked`, see _update).
+## with none in reach, try again after GameData.RESHOOT_WAIT and walk its path towards its target meanwhile, as a cut-off
+## melee unit does (`blocked`, see _update).
 func _reshoot(u: SimUnit) -> void:
 	_shooter = u
 	var t := _nearest(u, u.pos, _reach[u.id] + CELL)
@@ -759,7 +759,7 @@ func _reshoot(u: SimUnit) -> void:
 	if t != null:
 		u.target = t
 	else:
-		u.cooldown = THINK_EVERY * STEP
+		u.cooldown = GameData.RESHOOT_WAIT
 
 
 ## True if the shot from `u` to `t` crosses wall ground (a tower, a unit posted on a wall and a target on one shoot
