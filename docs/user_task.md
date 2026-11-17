@@ -96,6 +96,11 @@ Questions (answer any you have an opinion on):
   again. Fine, or should a rallied unit rejoin the group's current order?
 
 **Your comments:**
+dead should not rout crumebl yes slowsly lsoing healt
+b. yes then cannot swim over the rivver sho onyl trhough crossings
+c no 
+d. not tested autoresolve campin ios to small to testing autoresolve laso autoresovle shoudl work in sieges 
+e.join current order
 
 
 ### 18. Ladders: how should they help the attacker? (question, answer any time)
@@ -126,3 +131,4 @@ proposed order" is fine. Change anything in the style guide you disagree with.
 
 **Your comments:**
 
+all in propsed order 
