@@ -48,3 +48,18 @@ func test_banner_fits_text() -> void:
 	T.ok(r.size.x > 60.0, "flag wider than its text")
 	T.ok(r.end.y < 200.0, "flag above the pin")
 	T.ok(r.size.y >= 26.0, "room for 18 px text")
+
+
+func test_river_banks() -> void:
+	var a: Array = Ink.river_banks(Vector2(300, 200), Vector2.DOWN, 80.0, 5)
+	T.eq(a, Ink.river_banks(Vector2(300, 200), Vector2.DOWN, 80.0, 5), "same seed, same banks")
+	T.ok(
+		a != Ink.river_banks(Vector2(300, 200), Vector2.DOWN, 80.0, 6),
+		"another seed, other banks",
+	)
+	T.eq(a.size(), 2, "two banks")
+	for bank in a:
+		T.near(bank[0].y, 160.0, 0.01, "starts at the near end")
+		T.near(bank[bank.size() - 1].y, 240.0, 0.01, "ends at the far end")
+	T.ok(absf(a[0][3].x - a[1][3].x) > 8.0, "the banks stand apart")
+	T.ok(a[0][3].x != a[1][3].x or a[0][2] != a[1][2], "they are not the same line")

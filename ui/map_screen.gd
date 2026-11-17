@@ -30,6 +30,7 @@ const NAME_H := 30.0 # the band under a castle that holds the city name
 const CASTLE_DROP := 14.0 # a castle's foot sits this far below its node
 const MARK_FONT := 18
 const ICON := 26.0 # a troop or siege icon in the panel
+const RIVER_LENGTH := 84.0 # a river mark on the war map
 const COUNT_FONT := 20
 const BUILDING_PIC := 56.0
 const BUILDING_CELL := 72.0 # three cells fill the panel's list width, two rows hold the five buildings
@@ -189,6 +190,32 @@ func reachable() -> Array[int]:
 ## holds the drawing), seed}], from the map data and its seed.
 func decoration() -> Array[Dictionary]:
 	return _deco
+
+
+## The river marks on the war map, one per node whose ground is a river: {node, at (the node), along (unit vector the river
+## runs: square to the road through the node), length, seed}.
+func river_marks() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for n in CampaignData.MAP.nodes.size():
+		if not CampaignData.GROUND[CampaignData.MAP.nodes[n].ground].get("river", false):
+			continue
+		var ends: Array[int] = []
+		for r: Array in CampaignData.MAP.roads:
+			if r[0] == n:
+				ends.append(r[1])
+			elif r[1] == n:
+				ends.append(r[0])
+		var road := (node_pos(ends[ends.size() - 1]) - node_pos(ends[0])).normalized()
+		out.append(
+			{
+				node = n,
+				at = node_pos(n),
+				along = road.orthogonal(),
+				length = RIVER_LENGTH,
+				seed = CampaignData.MAP.seed + n,
+			}
+		)
+	return out
 
 
 ## The screen rect a city's castle and name take at a keep level (the focus box of its button).
@@ -783,6 +810,8 @@ func _draw_ground() -> void:
 			8.0,
 			6.0,
 		)
+	for k in river_marks():
+		Ink.river(ci, k.at, k.along, k.length, k.seed)
 	for d in _deco:
 		if d.kind == "mountain":
 			Ink.mountain(ci, d.pos, d.size, d.seed)

@@ -683,3 +683,29 @@ strong holder at a river waited for ever against a person who sits on the far ba
 it). The archers' bank point uses `RANGE_FRACTION` instead of a second 0.8. Accepted as they are: rallies are plain behaviour (seed 1: at most 3
 routs and 2 rallies per unit, no stance flip-flop); `posts`, `bank` and `rest` are cached at the first think (a weak holder that turns strong
 keeps its hold split); a few small literals (+3 m depth, +2 m, grow 1 m) stay in code as geometry tolerances; the attacker test is one seed.
+
+## Task 10: river grounds on the campaign map
+
+Done as the brief and ruling 9 say: a battle ground, no march rule (phase 6). `CampaignData.GROUND.river` is the plain's numbers plus `river = true` (name "River");
+nodes 6 and 11 (roads 1-6-7 and 10-11-9) are `ground = "river"`. `Campaign.battle_setup` calls `add_river(terrain_rng)` before the terrain for a `"field"` battle on such a ground
+(the same rng, so a seed gives the same setup) and passes the deploy strips plus `river_clear()` as the terrain's `clear`. `ui/ink.gd`: `Ink.river_banks` (two wobbled bank lines, testable) and
+`Ink.river` (pale blue-grey wash between them, two ink banks, four ripple dashes). `MapScreen.river_marks()` gives {node, at, along, length, seed}; `along` is square to the road through the node
+(first and last road neighbour), drawn in `_draw_ground` after the roads, before the stops. A `river` glyph in `InkIcons` for the ground chip (tooltip "River"); the campaign help line names rivers.
+
+Rulings inside the task:
+- Only `kind == "field"` gets a river: a sally (a field battle on a city's node) never does; city nodes are not river grounds anyway, so this is a guard.
+- Auto-resolve ignores rivers (a calculated battle has no ground). `tests/auto_resolve_check.gd` cycles through `GROUND.keys()`, so "river" is now a fifth ground there with the plain's terrain (no river is laid, as a calculated check has none); its AUTO lines may shift by the seed cycle (not re-measured, not part of selfcheck).
+- `SAVE_VERSION` unchanged (3); `MAP` is code, a save names no ground (tested).
+- gdscript-formatter's output on the whole touched files reflowed unrelated code; those hunks were reverted by hand, only the new code is as the formatter lays it out.
+
+Measured, `scripted_campaign --seed=1`, before (nodes 6 and 11 plain) and after (river):
+```
+CAMPAIGN seed=1 turns=81 result=none battles=8 fought=8 calculated=0 cities=0,1,1,1 winner=-1 changes=9 took=humans:4,dead:5 recruited=humans:740,dead:2830   (before)
+CAMPAIGN seed=1 turns=81 result=none battles=8 fought=8 calculated=0 cities=0,1,1,1 winner=-1 changes=9 took=humans:4,dead:5 recruited=humans:740,dead:2830   (after)
+```
+Identical: all 8 fought battles of seed 1 were on nodes 1, 2 and 3 (cities), none on node 6 or 11 (counted by printing the pending node and `rivers.size()` for each; the print was removed).
+So the bot campaign does not exercise a river battle; the river path is covered by `test_handover` (setup at nodes 6 and 11) and `test_river*`.
+
+Look: `build/shots/t10_map.png` (war map): two short ink rivers, one across the road Saint Orrin's Ruin to Vellmoor (node 6), one across the road Harrowgate to Duskhallow in the south (node 11); two bank
+lines in ink, a pale blue-grey wash, the dotted road runs through them and the stop ring sits on the water. Reads as a river on the parchment, not a road or a blot. `build/shots/t10_battle.png`
+(`--preset=field --river --distance=140`): the strip across the field with the bridge and ford; that preset is not a campaign setup (the campaign path is tested instead).

@@ -1,7 +1,7 @@
 class_name InkIcons
 extends RefCounted
 ## Small ink icons for the campaign map's side panel: one per kind of troop (GameData.UNITS[key].icon), plus food,
-## ladder, banner (tinted by `colour`), march and the four grounds (plain, hills, forest, marsh). Drawn on a CanvasItem inside a square `rect`, in the same pen as
+## ladder, banner (tinted by `colour`), march and the five grounds (plain, hills, forest, marsh, river). Drawn on a CanvasItem inside a square `rect`, in the same pen as
 ## Ink.symbol (which hands any kind it does not know to draw()). Unit coordinates run 0..1 over the square.
 
 const KINDS: Array[String] = [
@@ -23,6 +23,7 @@ const KINDS: Array[String] = [
 	"hills",
 	"forest",
 	"marsh",
+	"river",
 ]
 const GOLD := Color("#c79b3b")
 const STEEL := Color("#8d8a7c")
@@ -240,6 +241,20 @@ static func draw(ci: CanvasItem, rect: Rect2, kind: String, colour := Ink.INK, s
 				Color("#2b2a1a", 0.85),
 			)
 			ln.call([p.call(0.5, 0.72), p.call(0.5, 0.94)], Ink.INK, W + 0.6)
+		"river": # two wavering banks with a ripple between
+			for x in [0.3, 0.7]:
+				ln.call(
+					[
+						p.call(x + 0.08, 0.06),
+						p.call(x - 0.08, 0.34),
+						p.call(x + 0.08, 0.64),
+						p.call(x - 0.04, 0.94),
+					],
+					Ink.INK,
+					W,
+				)
+			ln.call([p.call(0.42, 0.3), p.call(0.58, 0.3)], Ink.FADED, 1.6)
+			ln.call([p.call(0.44, 0.62), p.call(0.56, 0.62)], Ink.FADED, 1.6)
 		"marsh": # reeds standing in water
 			ln.call([p.call(0.06, 0.78), p.call(0.94, 0.78)], Ink.FADED, W)
 			ln.call([p.call(0.2, 0.9), p.call(0.8, 0.9)], Ink.FADED, 1.6)

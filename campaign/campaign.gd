@@ -526,7 +526,11 @@ func battle_setup(size: float, cap := GameData.MAX_BATTLE_UNITS) -> BattleSetup:
 		var g: Dictionary = CampaignData.GROUND[
 			CampaignData.MAP.nodes[state.pending_battle.node].ground
 		]
-		st.terrain = BattleSetup.ground_terrain(terrain_rng, st.arena, g, st.start_zones())
+		var clear := st.start_zones()
+		if g.get("river", false) and st.kind == "field": # not a sally: the river is a field of the open road
+			st.add_river(terrain_rng)
+			clear.append_array(st.river_clear())
+		st.terrain = BattleSetup.ground_terrain(terrain_rng, st.arena, g, clear)
 	if st.kind == "siege":
 		st.drop_terrain_near_city()
 	return st

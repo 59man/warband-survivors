@@ -59,7 +59,7 @@ static func text() -> String:
 	t += "Arrows move between places. %s on a banner selects that army; %s on a place marches it there.\n" % [k.call(&"ui_accept"), k.call(&"ui_accept")]
 	t += "Mouse: left click a banner to select the army, right click a place to march, double click a city to open it.\n"
 	t += "%s clears the selection. %s opens the city at the cursor. %s ends the turn (it asks first). %s opens the menu (save, load).\n" % [k.call(&"ui_cancel"), k.call(&"map_city"), k.call(&"map_end_turn"), k.call(&"pause")]
-	t += "The small picture under a place's name is its ground (hover it for the name): a battle in the open there is fought on plain (few woods and hills, wide room for battle lines), hills, forest or marsh, and a sally uses the city's ground.\n"
+	t += "The small picture under a place's name is its ground (hover it for the name): a battle in the open there is fought on plain (few woods and hills, wide room for battle lines), hills, forest or marsh, or across a river (a bridge and fords to fight over), and a sally uses the city's ground.\n"
 	t += "\nSIEGES\n"
 	t += "An army that marches onto a walled enemy city camps before it: tents show on the map. Each turn the siege builds ladders, the city eats its food (the garrison starves when it runs out) and the besiegers lose men.\n"
 	t += "Click the besieged city: the panel shows the turns of the siege, the food left and the ladders built over the ladders needed. Assault storms the walls once the ladders are ready, or at once with an army that breaks walls; End turn keeps waiting.\n"

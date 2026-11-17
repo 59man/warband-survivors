@@ -71,6 +71,18 @@ const GROUND := {
 		copses = 3,
 		copse_reach = 8.0,
 	},
+	# The plain's cover, fought across a river (BattleSetup.add_river): a road that crosses a river means a battle over
+	# the crossing. Only a battle ground; marches ignore rivers (phase 6 adds the bridge rule with the map generator).
+	"river": {
+		name = "River",
+		river = true,
+		cover = 0.08,
+		weights = { hill = 2, forest = 2, marsh = 1 },
+		clumps = 5,
+		main_share = 0.7,
+		copses = 1,
+		copse_reach = 6.0,
+	},
 }
 const PROMOTE_BARRACKS := 2 # barracks level needed to promote troops
 const GATE_REPAIR := 5000.0 # gate hit points a city repairs each round, up to its wall level's maximum
@@ -151,7 +163,7 @@ static func _at(values: Array, level: int) -> int:
 ## The fixed map, 1000 x 600 map units. A node with a city name is a city, "" is a road stop. `seed` places the
 ## map's drawn mountains and forests and its parchment stains (ui/map_screen.gd); a generated map brings its own.
 ## `ground` is what a field battle on the node is fought on (GROUND), chosen to match the drawing near the node:
-## mountains -> hills, a wood -> forest, nothing near -> plain. Saint Orrin's Ruin sits in the pale water stains: marsh.
+## mountains -> hills, a wood -> forest, nothing near -> plain; the stops on the roads 1-6-7 and 10-11-9 are river fords (river). Saint Orrin's Ruin sits in the pale water stains: marsh.
 ## City names are the owner's (docs/decisions.md "Names and screens"); change them here only.
 const MAP := {
 	seed = 1307,
@@ -162,12 +174,12 @@ const MAP := {
 		{ pos = Vector2(840, 470), city = "Duskhallow", ground = "plain" }, # 3
 		{ pos = Vector2(280, 380), city = "", ground = "forest" }, # 4
 		{ pos = Vector2(335, 345), city = "", ground = "hills" }, # 5
-		{ pos = Vector2(600, 230), city = "", ground = "plain" }, # 6
+		{ pos = Vector2(600, 230), city = "", ground = "river" }, # 6
 		{ pos = Vector2(730, 170), city = "", ground = "hills" }, # 7
 		{ pos = Vector2(610, 400), city = "", ground = "forest" }, # 8
 		{ pos = Vector2(720, 460), city = "", ground = "hills" }, # 9
 		{ pos = Vector2(330, 520), city = "", ground = "plain" }, # 10
-		{ pos = Vector2(560, 540), city = "", ground = "plain" }, # 11
+		{ pos = Vector2(560, 540), city = "", ground = "river" }, # 11
 		{ pos = Vector2(900, 300), city = "", ground = "forest" }, # 12
 	],
 	roads = [

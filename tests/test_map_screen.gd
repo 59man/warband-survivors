@@ -505,3 +505,22 @@ func test_panel_never_changes_size() -> void:
 	check.call("another place focused")
 	T.ok(not (m._next.get_parent() as Control).get_global_rect().intersects(scroll.get_global_rect()), "next line clear of list")
 	m.free()
+
+
+func test_the_river_nodes_draw_a_river_across_the_road() -> void:
+	var m := _map(Campaign.create(1))
+	var marks: Array[Dictionary] = m.river_marks()
+	T.eq(marks.size(), 2, "two river marks")
+	var seen: Array[int] = []
+	for k in marks:
+		seen.append(k.node)
+		T.eq(CampaignData.MAP.nodes[k.node].ground, "river", "on a river ground")
+		T.eq(k.at, m.node_pos(k.node), "at the node")
+		T.ok(k.length >= 50.0, "long enough to read")
+	seen.sort()
+	T.eq(seen, [6, 11], "nodes 6 and 11")
+	# the river runs across the road: its direction is square to the road through the node
+	var road: Vector2 = (m.node_pos(7) - m.node_pos(1)).normalized()
+	for k in marks:
+		if k.node == 6:
+			T.ok(absf(k.along.dot(road)) < 0.01, "square to the road")

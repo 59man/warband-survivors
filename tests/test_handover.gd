@@ -337,3 +337,56 @@ func test_two_battles_on_one_node_differ() -> void:
 	var b := c.battle_setup(1.0)
 	T.ok(a.terrain != b.terrain, "another seed, another field")
 	T.ok(a.terrain.size() > 0, "terrain at all")
+
+# ---- river grounds (phase 3 task 10) ----
+
+
+func test_river_ground_field_battle_gets_a_river() -> void:
+	T.eq(CampaignData.GROUND.river.get("river", false), true, "GROUND.river is marked")
+	for n in [6, 11]:
+		T.eq(CampaignData.MAP.nodes[n].ground, "river", "node %d is a river ground" % n)
+		var st := _field_at(n).battle_setup(1.0)
+		T.eq(st.rivers.size(), 1, "node %d: one river" % n)
+		T.eq(st.crossings.size(), GameData.RIVER.fords + 1, "node %d: a bridge and the fords" % n)
+		T.ok(st.holder == 1, "the defender holds")
+		for z in st.start_zones():
+			T.ok(not z.intersects(st.rivers[0].grow(GameData.RIVER.terrain_gap - 0.1)), "deploy strip clear of the river")
+		for f in st.terrain:
+			for r in st.river_clear():
+				T.ok(
+					f.pos.clamp(r.position, r.end).distance_to(f.pos) >= f.r - 0.01,
+					"terrain keeps off the river",
+				)
+	var forest := _field_at(4).battle_setup(1.0)
+	T.ok(forest.rivers.is_empty() and forest.crossings.is_empty(), "a forest node has no river")
+
+
+func test_river_ground_same_seed_same_setup() -> void:
+	var a := _field_at(6).battle_setup(1.0)
+	var b := _field_at(6).battle_setup(1.0)
+	T.eq(a.terrain, b.terrain, "same terrain")
+	T.eq(a.rivers, b.rivers, "same river")
+	T.eq(a.crossings, b.crossings, "same crossings")
+
+
+func test_river_ground_never_in_a_siege_or_sally() -> void:
+	T.ok(with_siege().battle_setup(1.0).rivers.is_empty(), "a siege has no river")
+	var c := with_siege()
+	c.state.pending_battle.kind = "sally"
+	T.ok(c.battle_setup(1.0).rivers.is_empty(), "a sally has no river")
+
+
+func test_river_ground_save_unchanged() -> void:
+	T.eq(CampaignData.SAVE_VERSION, 3, "save version")
+	var c := Campaign.create(1)
+	var d := c.state.to_dict()
+	T.eq(CampaignState.from_dict(d).to_dict(), d, "round trip")
+	T.ok(not JSON.stringify(d).contains("river"), "the save names no river")
+
+
+func _field_at(node: int) -> Campaign:
+	var c := Campaign.create(1)
+	c.add_army(1, node, { swarm = 100 })
+	c.state.armies[0].node = c.path(node, 0)[1]
+	c.move_army(0, node)
+	return c

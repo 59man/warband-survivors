@@ -299,6 +299,52 @@ static func tree(ci: CanvasItem, pos: Vector2, size: float, seed: int) -> void:
 	outline(ci, poly, 1.4, INK, rng.randi())
 
 
+const RIVER_WIDTH := 17.0 # px between the two banks on the war map
+const RIVER_WASH := Color("#6f8c94", 0.5) # pale blue-grey wash between the banks
+
+
+## The two bank lines of a river, `length` px long through `at`, running along the unit vector `along`: wobbled, each
+## about RIVER_WIDTH / 2 px off the middle, a little wider and narrower along the way. Deterministic from `seed`.
+static func river_banks(at: Vector2, along: Vector2, length: float, seed: int) -> Array:
+	var across := along.orthogonal()
+	var out := []
+	for side in [-1.0, 1.0]:
+		var pts := PackedVector2Array()
+		for i in 5:
+			var t := i / 4.0
+			var swing := sin(t * TAU + seed * 1.7) * 3.0
+			pts.append(
+				at + along * length * (t - 0.5) + across * (side * RIVER_WIDTH * 0.5 + swing)
+			)
+		out.append(wobble(pts, seed + (1 if side > 0.0 else 0), 1.6, 8.0))
+	return out
+
+
+## A short ink river across a place on the war map: a pale wash between two wavering banks and a few ripple dashes.
+static func river(ci: CanvasItem, at: Vector2, along: Vector2, length: float, seed: int) -> void:
+	var banks := river_banks(at, along, length, seed)
+	var poly := PackedVector2Array(banks[0])
+	var back := PackedVector2Array(banks[1])
+	back.reverse()
+	poly.append_array(back)
+	ci.draw_colored_polygon(poly, RIVER_WASH)
+	for k in 2:
+		line(ci, banks[k], 2.4, INK, seed + k * 5, 0.5)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var across := along.orthogonal()
+	for i in 4:
+		var m := at + along * length * 0.2 * (i - 1.5) + across * rng.randf_range(-3.0, 3.0)
+		line(
+			ci,
+			PackedVector2Array([m - across * 3.5, m + across * 3.5]),
+			1.5,
+			FADED,
+			seed + 20 + i,
+			0.4,
+		)
+
+
 ## A clump of trees in a disc, drawn back to front.
 static func forest(ci: CanvasItem, centre: Vector2, radius: float, seed: int) -> void:
 	var rng := RandomNumberGenerator.new()
