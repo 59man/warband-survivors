@@ -73,7 +73,11 @@ grey-rectangle town plan, plain battle ground).
   phase 3 "Battle depth": formations, morale, computer tactics, rivers) and build it without an approval stop; the
   plan goes on `main` at once (cherry-pick). Only destructive actions stop the work. A sleep inhibitor (12 h) started
   2026-11-16 ~22:30.
-- **Phase B BUILDING (2026-11-16):** owner said continue with the next phase (no approval stop). Plan
+- **Phase B BUILT and MERGED into `main` 2026-11-17** (c019838): Tasks 1-12 + ladder fix + whole-branch review
+  fixes; selfcheck on `main` 570 tests exit 0, `--import` no errors. Notes `docs/plans/phase-b-notes.md` ("Close"
+  section lists what waits for the owner). Owner playtest = task 17 (items 9-13 added). Owner question: task 18.
+  **NEXT ACTION:** phase 3 "Battle depth" plan (owner: auto-approve, build without an approval stop), on `main` at once.
+- (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
   `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
   `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`
   (gitignored; resume from it). Owner answers: Charger breaks walls; infantry may stand on walls.

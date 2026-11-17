@@ -38,6 +38,21 @@ battles, and say under **Your comments:** how each of these feels:
 7. The Ghoul now carries an axe.
 8. Frame rate: run `tools/perf_game.sh` once (the camera zooms out further now, so more units are on screen).
 
+**Phase B (siege rework) is merged into `main` too (2026-11-17)**, so the same playtest covers it:
+
+9. Sieges on the map: march onto a walled enemy city and you stop and besiege it (tents round it). Each turn your
+   men build ladders (2 needed, shown as a ladder with "built / 2"), the city eats its food (then the garrison
+   starves) and both sides lose a few men. Assault when the button lights up; a Charger army can assault at once.
+   Your own besieged city can Sally out once a turn (a field battle). An empty enemy city is taken on arrival.
+10. The siege battle: one 8 m wall across the whole map, the town behind it, the keep at the back. Infantry can stand
+    on the wall (two ranks). Send infantry to a ladder and they climb, fight on the wall-top and go down into the
+    town. Is it fun? Too hard or too easy to take a town?
+11. Field battles take their ground from the map node (plain, hills, forest, marsh): fewer, bigger woods.
+12. Battle controls: Ctrl + 1..9 saves the selected troops as a group, 1..9 selects it (twice: the camera jumps
+    there); 1-4 start as infantry, ranged, cavalry, all. Hold Space to see ranges (yours pale, the enemy's red, the
+    war cry gold). **The war cry moved from Space to G.** The camera now moves while you place troops.
+13. The map side panel is icons now (troops, buildings, food, ladders); words only when you point at them.
+
 **Your comments:**
 (Your first notes of 2026-11-16 are answered in `docs/user_task_finished.md` task 17a. Add the rest here when you
 play after Phase B.)
