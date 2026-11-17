@@ -533,3 +533,24 @@ Hold Space (deployment and battle) and the ground shows reach circles (owner 202
 - **Besiege from where you stand.** `MapScreen._move_selected` accepts the army's own node when the city there is not its faction's and not already besieged by it (`_can_take_here`), so the winner of a field battle on a city node can besiege it without leaving.
 - **Help text.** Campaign help SIEGES: empty city taken on arrival, no men and no army falls next round, unwalled city attacked at once, marching away loses the ladders. Battle siege help: the computer's infantry climbs only once the gate is down, your own units when you send them.
 - **Steered Captain on a ladder.** A person's Captain (`steered` in `BattleSim._think`, Mode.HERO) is never pulled up a ladder at its foot; a computer side's hero still climbs. Test in `test_ladders.gd`.
+
+## Close (Task 10)
+
+Whole-branch review (Sonnet, high effort; Opus was at its weekly limit): no critical finding; one important (campaign end
+not checked after a round's start) and four minor ones, all fixed in b47d703 (see above).
+Selfcheck on `phase-b` before the merge: 570 tests, exit 0. Scripted battles and campaign, `main` before Phase B
+(Phase A) against `phase-b`:
+
+| | main (Phase A) | phase-b |
+|---|---|---|
+| skirmish | winner 0, 68.5 s | winner 0, 68.5 s |
+| last_stand | winner 1, 39.3 s, peak 328 | same |
+| mirror | winner 1, 14.0 s | same |
+| field | winner 0, 17.5 s, step_avg 5.01 | winner 0, 17.5 s, step_avg 5.62 (both starts clear: different field) |
+| siege | winner 0, 19.1 s, step_avg 3.97 | winner 0, 20.2 s, step_avg 4.54 (8 m wall, straight wall) |
+| defence | winner 0, 51.2 s, step_avg 2.84 | winner 0, 38.2 s, step_avg 3.19 |
+| campaign seed 1 | Humans win at turn 42, 5 battles | no winner at turn 81, 9 battles (sieges last turns; the bot keeps one army) |
+
+Left for the owner's playtest: siege_balance `gate_time` missed since the 8 m wall (1.5:1 attackers no longer break the
+gate before they lose); ladders help the computer only after the gate falls (question in `docs/user_task.md` task 18);
+enemy range rings are faint on dark ground; the campaign help page is full to the screen edge.

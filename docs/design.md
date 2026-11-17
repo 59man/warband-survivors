@@ -234,8 +234,15 @@ them.
   types) built by Blender scripts, and one layout per city size written as data that says which piece stands
   where. All cities of a size share that layout at first; more layouts and a look per faction come later.
   The ground around the city is part of the layout, with terrain features placed by rule.
-- Later additions: ladders and wall fighting, rams and other siege engines, breaches in walls, defensive works
-  such as stakes and ditches, fire.
+- Later additions: rams and other siege engines, breaches in walls, defensive works such as stakes and ditches, fire.
+- **Built in Phase B (2026-11-17, `docs/plans/phase-b-siege-rework.md`):** a siege lasts several turns on the map
+  (an army that marches onto a walled enemy city stops and besieges it; ladders are built each turn, more men build
+  faster; food runs out, then the garrison starves; both sides lose men; the owner may sally out once a round, a
+  field battle; an empty city falls without a battle; a Charger army can assault at once). The siege battle has one
+  8 m wall across the whole map, the town behind it and the keep at the back; ladders stand at fixed spots, infantry
+  climbs them and fights on the wall-top (the computer uses them only after the gate falls); infantry may stand on
+  the walls. The computer besieges, assaults, sallies and lifts sieges by the same rules. How ladders should help
+  more is an open owner question (`docs/user_task.md` task 18).
 
 ### 10.4 Rosters: classes, subclasses, tiers
 
