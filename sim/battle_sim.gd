@@ -1834,9 +1834,12 @@ func _think(u: SimUnit) -> void:
 		var t := _nearest(u, u.pos)
 		u.target = t if t != null and u.pos.distance_to(t.pos) <= rch + t.radius else null
 	elif u.went_down and gate != null and not gate.dead:
-		# in the town with the gate shut: fights a foe nearer than the inner gate point, else goes there to open it
+		# in the town with the gate shut: fights the foe nearest the inner gate point within GATE_OPEN_R of it (or within
+		# its own distance from it, on the way there), else goes there to open it
 		var p := gate_inside(GATE_HOLD_OFF)
-		u.target = _nearest(u, u.pos, u.pos.distance_to(p))
+		var lim := maxf(u.pos.distance_to(p), GameData.GATE_OPEN_R)
+		var t := _nearest(u, p, lim)
+		u.target = t if t != null and p.distance_squared_to(t.pos) <= lim * lim else null
 		u.mode = Mode.FREE
 		if u.target == null:
 			u.mode = Mode.FORMATION

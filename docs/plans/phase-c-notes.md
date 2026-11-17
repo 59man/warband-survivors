@@ -164,3 +164,10 @@ Screenshots (`build/shots/c3/`): `ladder_7s.png` (a climber on a ladder, guards 
 forced in a throwaway copy of the shot script): the gatehouse is in shadow and the defenders' own passing already draws it open
 at that moment, so the pictures do not tell the two apart; the open drawing is the existing `set_gate_open` path, checked by
 `test_opened_gate_drawn_open` (piece counts).
+
+Task 3 fix round 1 (review): an opener searched for foes with `_nearest(u, u.pos, its distance to the point)` and kept any answer;
+`lim` is only a cell prefilter in `_nearest`, so at the point (limit about 0) whether it fought a defender 2 to 6 m away depended
+on cell alignment, and a ground archer 4 m into the town shot the openers while holding the clock at 0 (3 of 6 dead in 27 s). Now
+it searches round the point within `max(its distance, GATE_OPEN_R)` and keeps the answer only inside that (as the FORMATION
+branch does). Test `test_openers_fight_a_defender_at_the_point`. Siege balance with 4 ladders unchanged (walls_hold 5/5 80.6 s,
+no_walls 0/5 9.3 s, assault 0/5 gate 31.3 s, 52.0 s).

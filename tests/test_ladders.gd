@@ -251,6 +251,35 @@ func test_defender_stops_opening() -> void:
 	T.ok(not s.gate.dead and not s.gate_opened, "shut")
 
 
+## Openers at the inner gate point fight a defender who comes to stand within GATE_OPEN_R of it (else it stalls the
+## opening for good while it shoots them): a ground archer arrives 4 m further into the town once they have gathered.
+func test_openers_fight_a_defender_at_the_point() -> void:
+	var s := siege({ spearman = GameData.GATE_OPENERS }, { archer = 1 }, 2)
+	s.gate.hp = 1.0e9
+	var p := s.gate_inside(BattleSim.GATE_HOLD_OFF)
+	var d := first(s, 1, "archer")
+	s.deploy_line(1, [d.id], s.keep.pos, s.keep.pos) # on the ground, far off
+	var y := s.gate_rect.get_center().y
+	var i := 0
+	for u in s.units:
+		if u.side == 0:
+			u.pos = Vector2(s.gate_rect.get_center().x, y + (i - 3) * 0.8)
+			s._go_down(u)
+			i += 1
+	run(s, 2.5)
+	var at := p + (p - s.gate_rect.get_center()).normalized() * 4.0
+	d.pos = at
+	s.order_units(1, [d.id], BattleSim.Order.HOLD, at)
+	var end := s.time + 5.0
+	while s.time < end and not d.dead and not s.gate.dead:
+		s.step()
+	T.ok(d.dead or s.gate.dead, "the archer fell or the gate opened by %.1f s" % (s.time - end + 5.0))
+	var lost := 0
+	for u in s.units:
+		lost += 1 if u.side == 0 and u.dead else 0
+	T.eq(lost, 0, "openers lost")
+
+
 ## Review Focus 2: only attackers who went down open it, and never a gate already broken.
 func test_gate_open_only_attackers() -> void:
 	# the defender's own troops at the inner gate point, and no attacker inside
