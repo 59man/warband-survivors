@@ -16,7 +16,7 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ### 17. Play Phase A (your playtest fixes) on `main`
 
-**Owner 2026-11-17: playtest after phase 3, together with phase 3 (task 19).** The list stays for that playtest.
+**Owner 2026-11-16: playtest after Phase B (or the phase after), not now.** The list stays for that playtest.
 
 Phase A is merged into `main`. Start the game with `tools/play.sh` (it imports first), play a campaign and a few quick
 battles, and say under **Your comments:** how each of these feels:
@@ -56,6 +56,16 @@ battles, and say under **Your comments:** how each of these feels:
 **Your comments:**
 (Your first notes of 2026-11-16 are answered in `docs/user_task_finished.md` task 17a. Add the rest here when you
 play after Phase B.)
+This is even after [phase 3 also these are abnswer are ewven for pahse A 17 
+dont see how long or hwo tocreate and ladders duirng siege there shoudlbe next to the ladder button to create or shown how many are we creationgper turn ]
+bellow the walls ther should be doors where unit can go to climb up the wall 
+dont know how propperly the laldders wor kdoes the infrantry autamatically use them when we are preesing cherge
+there should be an pop windfiws when we are trying on campaing map p leave the siege so we odnt loose the progres 
+archewrs need higher biigetr range so they can shoot from longe rdsitance also there should be set mininal shooting distance where archer will use meelle wich will be weakre
+buttons for foramtions what are they hotkeys
+morale should have lower effect so lower it effect by at least 30 - 40 percent 
+
+
 
 ### 19. Play phase 3 (battle depth) on `main`, with task 17
 
@@ -102,5 +112,17 @@ battle they barely matter yet. Which change do you want (or your own idea)?
 4. Leave it: ladders are mainly what lets you assault at all.
 
 **Your comments:**
+1. Climbers who get over the wall and down into the town open the gate from inside (Total War style).
 
+### 20. UI design pass: pick the fixes to build (question, answer any time)
+
+You said the design is a weak point. Every screen was photographed and reviewed; the style guide and a ranked list of
+10 fixes are in `docs/plans/ui-design-pass.md` (screenshots: `build/shots/dp/`). Top three: a Total War style battle
+command bar (unit cards per group plus icon buttons for orders and formations, key in the tooltip), the battle status
+line as a top bar on a plate, and banners over each band instead of a ring under every soldier.
+
+Which fixes do you want built, and in what order relative to your playtest notes above (task 17)? "All, in the
+proposed order" is fine. Change anything in the style guide you disagree with.
+
+**Your comments:**
 
