@@ -169,3 +169,77 @@ func test_ground_height_follows_the_hill_mound():
 	)
 	T.near(v.ground_height_at(Vector2(60.5, 50)), 0.0, 0.001, "outside the hill")
 	v.free()
+
+
+func test_morale_markers_equal_the_marks_and_are_reused() -> void:
+	var marks: Array[Dictionary] = [
+		{ pos = Vector2(10, 10), state = "waver", side = 0, n = 5 },
+		{ pos = Vector2(30, 10), state = "rout", side = 1, n = 9 },
+	]
+	view.set_morale_marks(marks)
+	T.eq(view.morale_marker_count(), 2, "one per mark")
+	view.set_morale_marks([marks[0]] as Array[Dictionary])
+	T.eq(view.morale_marker_count(), 1, "extra hidden")
+	view.set_morale_marks([] as Array[Dictionary])
+	T.eq(view.morale_marker_count(), 0, "cleared")
+
+
+func make_view(preset: String) -> BattleView:
+	var v := BattleView.new()
+	v.renderer = StubRenderer.new()
+	tree.root.add_child(v)
+	v.setup(BattleSim.new(Presets.make(preset, 1)), [Color.BLUE, Color.RED] as Array[Color])
+	return v
+
+
+func test_river_nodes_one_water_per_strip_one_per_crossing() -> void:
+	var v := make_view("crossing")
+	var s: BattleSim = v.get("_sim")
+	var water := 0
+	var bridges := 0
+	var fords := 0
+	for n in v.river_nodes:
+		if n.name.begins_with("Water"):
+			water += 1
+		elif n.name.begins_with("Bridge"):
+			bridges += 1
+		elif n.name.begins_with("Ford"):
+			fords += 1
+	var strips := 0
+	for b: Dictionary in s.blocks:
+		if b.piece == "river":
+			strips += 1
+	T.ok(strips > 0, "the preset has river blocks")
+	T.eq(water, strips, "one water node per strip between the gaps")
+	T.eq(bridges + fords, s.crossings.size(), "one node per crossing")
+	T.eq(bridges, 1, "one bridge")
+	T.eq(fords, 1, "one ford")
+	T.ok(v.city == null, "a river is not a town")
+	v.free()
+
+
+func test_no_river_nodes_without_a_river_and_siege_has_a_city() -> void:
+	var v := make_view("skirmish")
+	T.eq(v.river_nodes.size(), 0, "no river, no nodes")
+	T.ok(v.city == null, "no town in a skirmish")
+	v.free()
+	v = make_view("siege")
+	T.ok(v.city != null, "a siege has its town")
+	T.eq(v.river_nodes.size(), 0, "a siege has no river")
+	v.free()
+
+
+func test_unit_on_the_bridge_stands_on_the_deck() -> void:
+	var v := make_view("crossing")
+	var s: BattleSim = v.get("_sim")
+	var br: Rect2
+	var ford: Rect2
+	for c: Dictionary in s.crossings:
+		if c.kind == "bridge":
+			br = c.rect
+		else:
+			ford = c.rect
+	T.near(v.ground_height_at(br.get_center()), BattleView.BRIDGE_LIFT, 0.0001, "on the deck")
+	T.near(v.ground_height_at(ford.get_center()), 0.0, 0.0001, "the ford is at ground level")
+	T.near(v.ground_height_at(br.get_center() + Vector2(-30, 0)), 0.0, 0.0001, "off the bridge")
+	v.free()

@@ -20,6 +20,9 @@ const MIRROR_ARMY := { spearman = 20, archer = 20, rider = 20 }
 # field: army against army, both in full at t = 0 (owner, 2026-11-14). 1001 units at size 1, the measuring battle.
 const FIELD_HUMANS := { spearman = 160, recruit = 80, archer = 120, rider = 80 }
 const FIELD_DEAD := { swarm = 460, charger = 60, shooter = 40 }
+# crossing: the humans (200, holding) against 2.1 times as many dead, across a river with a bridge and a ford.
+const CROSSING_HUMANS := { spearman = 80, recruit = 40, archer = 60, rider = 20 }
+const CROSSING_DEAD := { swarm = 360, charger = 30, shooter = 30 }
 # siege and defence: the same dead town (wall level 1) attacked by the humans, or held by them. Side 0 is the humans.
 const SIEGE_HUMANS := { spearman = 150, recruit = 100, archer = 100, rider = 50 }
 const SIEGE_DEAD := { swarm = 300, shooter = 40, charger = 20 }
@@ -30,13 +33,21 @@ const MIRROR_AT := Vector2(120, 50)
 
 
 static func names() -> Array[String]:
-	return ["skirmish", "last_stand", "mirror", "field", "siege", "defence"]
+	return ["skirmish", "last_stand", "mirror", "field", "siege", "defence", "crossing"]
 
 
 ## `size` multiplies every troop count exactly (no ceiling here, the measurement needs that); the game applies
 ## GameData.MAX_BATTLE_UNITS itself through BattleSetup.scale_units. `city` is the size of the city of a siege
-## (a CityLayouts.BY_SIZE key) and `towers` how many of its tower places stand (dev pictures use both).
-static func make(name: String, seed: int, size := 1.0, city := "town", towers := 2) -> BattleSetup:
+## (a CityLayouts.BY_SIZE key) and `towers` how many of its tower places stand (dev pictures use both). `river` lays a
+## river across any field battle (the "crossing" preset always has one; a siege never).
+static func make(
+	name: String,
+	seed: int,
+	size := 1.0,
+	city := "town",
+	towers := 2,
+	river := false,
+) -> BattleSetup:
 	var st := BattleSetup.new()
 	st.seed = seed
 	var rng := RandomNumberGenerator.new()
@@ -76,6 +87,12 @@ static func make(name: String, seed: int, size := 1.0, city := "town", towers :=
 				_side("humans", "human", "hero", FIELD_HUMANS.duplicate(), Vector2.ZERO),
 				_side("dead", "ai", "", FIELD_DEAD.duplicate(), Vector2.ZERO),
 			]
+		"crossing":
+			st.sides = [
+				_side("humans", "human", "hero", CROSSING_HUMANS.duplicate(), Vector2.ZERO),
+				_side("dead", "ai", "", CROSSING_DEAD.duplicate(), Vector2.ZERO),
+			]
+			st.holder = 0
 		"siege", "defence":
 			var held := name == "defence" # the humans hold the town (side 0) or the dead do (side 1)
 			st.sides = [
@@ -99,7 +116,7 @@ static func make(name: String, seed: int, size := 1.0, city := "town", towers :=
 	st.scale_units(size, 1000000)
 	var keep_clear := HUMANS_AT
 	var terrain_count := 12
-	if name == "field":
+	if name == "field" or name == "crossing":
 		st.arena = BattleSetup.arena_for(st.total_units(), true)
 		terrain_count = BattleSetup.field_terrain_count(terrain_count)
 		st.sides[0].at = Vector2(0.3 * st.arena.size.x, st.arena.size.y / 2.0)
@@ -116,8 +133,11 @@ static func make(name: String, seed: int, size := 1.0, city := "town", towers :=
 		)
 		keep_clear = st.sides[0].at
 	var clear: Array[Rect2] = []
-	if name == "field": # both armies start on open ground
+	if name == "field" or name == "crossing": # both armies start on open ground
 		clear = st.start_zones()
+	if (river or name == "crossing") and st.kind == "field":
+		st.add_river(rng)
+		clear.append_array(st.river_clear())
 	st.terrain = BattleSetup.random_terrain(rng, st.arena, terrain_count, keep_clear, clear)
 	if st.kind == "siege":
 		st.drop_terrain_near_city()
@@ -154,15 +174,16 @@ static func _add_waves(
 
 ## Plays a preset to the end (or `cap` sim seconds) with every side computer-controlled, as the self-check does.
 ## Returns {result, step_avg, step_max (ms), peak (most living units at once), prof_ms (the BattleSim.prof_us
-## phases in ms per step, filled only with `profile`)}.
+## phases in ms per step, filled only with `profile`)}. `river` as in make.
 static func play(
 	name: String,
 	seed: int,
 	cap := 20.0 * 60.0,
 	size := 1.0,
 	profile := false,
+	river := false,
 ) -> Dictionary:
-	var st := make(name, seed, size)
+	var st := make(name, seed, size, "town", 2, river)
 	for d in st.sides:
 		d.controller = "ai"
 	var sim := BattleSim.new(st)

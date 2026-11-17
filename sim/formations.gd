@@ -2,7 +2,7 @@ class_name Formations
 extends RefCounted
 ## Slot positions for a side's bands. FOLLOW: every following unit in one formation around the hero, by class,
 ## turned towards the hero's nearest enemy. HOLD: each band at its anchor, turned as ordered ("army": by class,
-## "block": one block), its `width` units per rank (0 = rank_width). CHARGE: no slots. Call once per think cycle, not
+## "block": one block), its `width` units per rank (0 = rank_width), spaced by the band's shape (GameData.SHAPES). CHARGE: no slots. Call once per think cycle, not
 ## per unit.
 
 
@@ -26,7 +26,7 @@ static func assign(sim: BattleSim, side: SimSide) -> void:
 		follow[g] = []
 	var holds := { } # holding band id to its units
 	for u in sim.units:
-		if u.side != side.index or u.dead or u.band == -1:
+		if u.side != side.index or u.dead or u.routed or u.band == -1: # a routed unit takes no slot
 			continue
 		var order: int = side.bands[u.band].order
 		if order == BattleSim.Order.FOLLOW:
@@ -103,7 +103,7 @@ static func _classes(lists: Dictionary, c: Vector2, f: Vector2, inside: Rect2, w
 			half_w = maxf(
 				half_w,
 				minf(lists[g].size(), w if w > 0 else rank_width(lists[g].size()))
-				* GameData.FORMATION_FILE * 0.5,
+				* _shape(lists[g]).file * 0.5,
 			)
 	half_w += GameData.FLANK_MARGIN
 	var across := f.orthogonal()
@@ -129,7 +129,13 @@ static func _classes(lists: Dictionary, c: Vector2, f: Vector2, inside: Rect2, w
 static func _block(list: Array, c: Vector2, f: Vector2, w := 0) -> void:
 	var across := f.orthogonal()
 	var rw := w if w > 0 else rank_width(list.size())
+	var sh := _shape(list)
 	for i in list.size():
 		var rank := floori(i / float(rw))
 		var count := mini(rw, list.size() - rank * rw)
-		list[i].slot = c + across * ((i % rw) - (count - 1) / 2.0) * GameData.FORMATION_FILE - f * rank * GameData.FORMATION_ROW
+		list[i].slot = c + across * ((i % rw) - (count - 1) / 2.0) * sh.file - f * rank * sh.row
+
+
+## The shape the units of one class block stand in (all of them share their band's): its file and row spacing.
+static func _shape(list: Array) -> Dictionary:
+	return GameData.SHAPES[list[0].shape if not list.is_empty() else "line"]

@@ -82,6 +82,8 @@ Each is a design choice made without the owner; the reason is one line. They are
     losers common, and two hostile armies left on one node would fight again at once.
 11. **The computer's numbers live in `GameData.AI_*`**, and its odds use the auto-resolve class weights
     (`CampaignData.AUTO_FIELD_CLASS_DPS`), so what it thinks is "stronger" matches what auto-resolve says.
+    (Task 11: auto-resolve's field weights had to move to fit the fought battles; the computer's odds now keep their own
+    `GameData.AI_CLASS_DPS` with the weights Tasks 7 to 9 were tuned with. See `docs/decisions.md` "Auto-resolve (phase 3)".)
 12. **Gamepad: nothing new** (all new controls are keyboard).
 
 ## Review Focus

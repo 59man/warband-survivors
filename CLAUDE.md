@@ -11,14 +11,14 @@ and `docs/design.md` (the approved design) when a task needs the why.
 
 - Play: `tools/play.sh` (imports first, then `godot --path .`; use it after a merge or a branch switch, or new
   fonts/models fail to load). It opens the main menu (new campaign, continue, load, quick battle, battle size). In a battle
-  Esc or Start shows all controls (three help pages). Dev: `godot --path . -- --preset=siege [--seed=N]` starts a
-  battle at once (presets in `game/presets.gd`: skirmish, last_stand, mirror, field, siege, defence).
+  Esc or Start shows all controls (five help pages). Dev: `godot --path . -- --preset=siege [--seed=N]` starts a
+  battle at once (presets in `game/presets.gd`: skirmish, last_stand, mirror, field, siege, defence, crossing).
 - Self-check, the one command to run before saying anything works: `tools/selfcheck.sh`. It parse-checks every
-  `.gd`, runs the tests (`godot --headless --path . -s tests/run.gd`, last line `TESTS passed=N failed=M`), six
+  `.gd`, runs the tests (`godot --headless --path . -s tests/run.gd`, last line `TESTS passed=N failed=M`), seven
   scripted battles with every side computer-played (`BATTLE preset=... step_avg=... peak_units=...` lines) and one
   scripted campaign (`CAMPAIGN ...` line), checks `assets/sounds/SOURCES.txt`, and exits non-zero on the first
   failure, a `SCRIPT ERROR`, or `last_stand` peaking under 300 units.
-- One scripted battle: `godot --headless --path . -s tests/scripted_battle.gd -- --preset=last_stand --seed=1`
+- One scripted battle: `godot --headless --path . -s tests/scripted_battle.gd -- --preset=last_stand --seed=1 [--size=N] [--profile] [--river]`
 - Scripted campaign (a bot plays the Humans): `godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1`
 - Siege balance measurement (about 2.5 min, `SIEGE` lines with targets): `godot --headless --path . -s tests/siege_balance.gd [-- --ladders=N]`
 - Auto-resolve against fought battles (about 75 s, `AUTO` and `AUTO_HOLDOUT` lines, targets in `docs/decisions.md`
@@ -26,7 +26,7 @@ and `docs/design.md` (the approved design) when a task needs the why.
 - Frame rate of the real game at three battle sizes (opens a window, owner runs it): `tools/perf_game.sh`
 - Screenshots on a virtual display, so the desktop is not touched (look at them for anything visible):
   - whole battle with HUD, real input path: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -- --shot=build/shots/battle`
-  - battle view only: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/b.png [--preset=..] [--seconds=10] [--hold] [--hill] [--ladders=N] [--ground=plain|hills|forest|marsh]`
+  - battle view only: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/b.png [--preset=..] [--seconds=10] [--hold] [--hill] [--ladders=N] [--ground=plain|hills|forest|marsh] [--river]`
     (a siege needs the camera on the town: `--preset=siege [--size=village|town|city] [--towers=N] --watch --focus=200,80 --distance=70`)
   - campaign screens: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -- --campaign-shot=build/shots/c [--shot=build/shots/b]`
   - unit models: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_units_shot.gd -- --out=build/shots/units.png [--action]`
@@ -62,11 +62,16 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   from a Dictionary), `campaign.gd` (city actions, map movement, turn loop, battle hand-over), `auto_resolve.gd`,
   `campaign_ai.gd` (a computer faction's turn), `save_game.gd` (slots, version check).
 - `sim/`: the battle rules on a flat 2D plane, no drawing. `battle_sim.gd` (fixed 30 Hz step, deterministic from
-  the seed), `sim_unit.gd`, `sim_side.gd`, `combat.gd` (damage rules), `formations.gd`, `side_ai.gd` (the computer
-  side, field and siege plans), `battle_setup.gd` / `battle_result.gd` (what goes into and comes out of a battle;
-  `add_city` builds a siege), `nav_grid.gd` (blocked ground, paths).
+  the seed; morale, rout, rally and the end-of-battle rule in field battles without waves (`morale_on`), band shapes
+  `set_shape`, the river strip with its crossings), `sim_unit.gd`, `sim_side.gd` (`plan`: the computer's field plan
+  state), `combat.gd` (damage rules incl. flank and rear hits, shape protection), `formations.gd` (line, shield wall,
+  loose), `side_ai.gd` (the computer side: field plan `_field` with stances hold / advance / engage / charge, the
+  riders' wing point `_wing_point`, the river plan `_river` hold / force; siege plans), `battle_setup.gd` /
+  `battle_result.gd` (what goes into and comes out of a battle; `add_city` builds a siege, `add_river` a river with a
+  bridge and a ford, `holder` the side that waits), `nav_grid.gd` (blocked ground, paths).
 - `view/`: 3D pictures of the sim. `unit_renderer.gd` + `team_colour.gdshader` (approach B, `docs/decisions.md`),
-  `battle_view.gd` (ground via `ground.gdshader`, hill/forest/marsh, light, effects, ground height incl. wall-tops), `camera_rig.gd`,
+  `battle_view.gd` (ground via `ground.gdshader`, hill/forest/marsh, the river via `water.gdshader` with bridge and ford,
+  waver/rout markers, light, effects, ground height incl. wall-tops), `camera_rig.gd`,
   `city_view.gd` (the town from the kit), `battle_audio.gd`.
 - `ui/`: `battle_hud.gd` (status line, order menu, selection, deploy panel, help pages `help_pages()`),
   `map_screen.gd` (the drawn war map, army banner pins, the icon side panel, siege marks, Assault / Sally out),
@@ -78,7 +83,9 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
 - `game/`: `main_menu.tscn` (main scene), `campaign_scene.gd` (owns the campaign, screens, battle hand-over),
   `quick_battle.tscn` (preset menu), `settings.gd` (battle size), `battle.gd` / `battle.tscn` (owns sim, view, HUD; input
   to orders), `controls.gd` (every input action with its key and gamepad binding), `presets.gd` (ready battles).
-- `tests/`: `run.gd` runner, `t.gd` assertions, `test_*.gd`, `scripted_battle.gd`, and the dev shot scripts.
+- `tests/`: `run.gd` runner, `t.gd` assertions, `test_*.gd` (phase 3: `test_morale`, `test_shapes`, `test_river`,
+  `test_field_ai`, `test_flank_ai`, `test_river_ai`), `scripted_battle.gd`, `auto_resolve_check.gd` and its grid search
+  `auto_resolve_fit.gd`, and the dev shot scripts.
 - `assets/models/`: unit models built by `tools/blender/units.py`; `assets/models/city/` by `tools/blender/city.py`.
   `assets/sounds/` with `SOURCES.txt` (source and licence of every clip).
 
@@ -107,6 +114,8 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   describe the rules to the player. Update them in the same change as the rule.
 - Before saying a change works: run `tools/selfcheck.sh` (exit 0). For anything visible, take the screenshots and
   look at them.
-- The computer side plays simply (it always charges). Scripted battle results show that a battle runs to its end
+- The computer side in a field battle without waves forms a line, shoots first, holds good ground and closes when ahead, when the
+  foe is broken or after `GameData.AI_STALL` s of waiting (`SideAI._field`, numbers `GameData.AI_*`); wave battles and sieges charge or
+  hold their posts as before. Scripted battle results show that a battle runs to its end
   without errors, not that the balance is right. Balance is judged by the owner playing.
 - Not yet tested by anyone: a real gamepad, the Steam Deck, frame rate with vsync off. Do not describe them as working.

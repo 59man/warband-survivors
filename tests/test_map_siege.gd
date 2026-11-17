@@ -195,7 +195,7 @@ func test_the_panel_shows_the_nodes_ground_as_a_glyph() -> void:
 		T.eq(chip.tooltip_text, ground.name, "the name is the tooltip")
 		T.ok(chip.find_child("Icon", true, false) is Ink.Symbol, "a glyph")
 		T.eq(chip.find_children("*", "Label", true, false).size(), 0, "no words in the panel")
-	for k in ["plain", "hills", "forest", "marsh"]:
+	for k in ["plain", "hills", "forest", "marsh", "river"]:
 		T.ok(InkIcons.has(k), "glyph " + k)
 
 
@@ -244,3 +244,11 @@ func _first_scroll(root: Node) -> Control:
 		if f != null:
 			return f
 	return null
+
+
+func test_a_river_node_names_its_ground_in_the_panel() -> void:
+	var m := _map(Campaign.create(1))
+	await _focus(m, 6)
+	var chip := m.find_child("Ground", true, false)
+	T.eq(chip.tooltip_text, "River", "the chip reads River")
+	T.ok(InkIcons.has("river"), "a river glyph")

@@ -124,6 +124,20 @@ func test_dead_without_event_also_falls():
 	T.eq(r.visible_count(), 0, "gone")
 
 
+func test_fled_unit_is_released_at_once_without_falling():
+	var u := unit(1, "spearman", 0, Vector2(5, 5))
+	var us: Array[SimUnit] = [u, unit(2, "archer", 0, Vector2(9, 9))]
+	frame(us, 0)
+	T.eq(r.visible_count(), 2, "both drawn")
+	u.fled = true
+	u.dead = true
+	frame(us, 1)
+	T.eq(r.visible_count(), 1, "the one that fled is gone in the very next frame")
+	T.ok(r.node_of(1) == null, "slot released")
+	frame(us, 2)
+	T.eq(r.visible_count(), 1, "stays gone")
+
+
 func test_facing_right_points_forward_axis_along_x():
 	var u := unit(1, "spearman", 0, Vector2(5, 5))
 	u.facing = Vector2.RIGHT

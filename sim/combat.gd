@@ -3,7 +3,33 @@ extends RefCounted
 ## Pure hit rules. No state, no randomness.
 
 
-static func hit_multiplier(a: SimUnit, t: SimUnit) -> float:
+const FRONT := 0
+const FLANK := 1
+const REAR := 2
+
+
+## Where `a`'s hit lands on `t`: FRONT, FLANK or REAR (GameData.FLANK_COS / REAR_COS). Always FRONT for a ranged
+## attacker or a structure.
+static func hit_side(a: SimUnit, t: SimUnit) -> int:
+	if a.ranged or t.structure:
+		return FRONT
+	var d := t.facing.dot(t.pos.direction_to(a.pos))
+	if d > GameData.FLANK_COS:
+		return FRONT
+	return REAR if d < GameData.REAR_COS else FLANK
+
+
+## The shape of `t` when its protection counts against a hit from `side` (-1: worked out here), else the line's: a
+## `front_only` shape protects against the front arc only (GameData.SHAPES).
+static func _guard(a: SimUnit, t: SimUnit, side: int) -> Dictionary:
+	var sh: Dictionary = GameData.SHAPES[t.shape]
+	if sh.get("front_only", false) and (side if side >= 0 else hit_side(a, t)) != FRONT:
+		return GameData.SHAPES.line
+	return sh
+
+
+## `side` as in damage().
+static func hit_multiplier(a: SimUnit, t: SimUnit, side := -1) -> float:
 	var m := 1.0
 	if GameData.BEATS.get(a.cls) == t.cls:
 		m *= GameData.ADV
@@ -15,15 +41,32 @@ static func hit_multiplier(a: SimUnit, t: SimUnit) -> float:
 		m *= a.mods.get("cav_dmg", 1.0) * t.mods.get("cav_in", 1.0)
 	if a.ranged:
 		m *= t.mods.get("ranged_in", 1.0)
+		if t.shape != "line":
+			m *= _guard(a, t, side).get("ranged_in", 1.0)
+	else:
+		m *= a.mods.get("dmg_out", 1.0) # wading
+		if a.shape != "line":
+			m *= GameData.SHAPES[a.shape].get("dmg_out", 1.0)
 	return m
 
 
-static func charge_applies(a: SimUnit, t: SimUnit) -> bool:
+## `side` is hit_side(a, t) when the caller has it already (-1: worked out here).
+static func charge_applies(a: SimUnit, t: SimUnit, side := -1) -> bool:
 	if a.ranged or a.charge <= 1.0 or a.run < GameData.CHARGE_RUN or a.mods.has("no_charge"):
 		return false
-	return not (t.cls == "inf" and t.run == 0.0) # standing infantry is braced
+	if t.cls != "inf" or t.run != 0.0:
+		return true
+	return (side if side >= 0 else hit_side(a, t)) != FRONT # standing infantry is braced from the front
 
 
-static func damage(a: SimUnit, t: SimUnit) -> float:
-	var d := a.dmg * hit_multiplier(a, t)
-	return d * a.charge if charge_applies(a, t) else d
+static func damage(a: SimUnit, t: SimUnit, side := -1) -> float:
+	var s := side if side >= 0 else hit_side(a, t)
+	var d := a.dmg * hit_multiplier(a, t, s)
+	if not a.ranged:
+		if s == FLANK:
+			d *= GameData.FLANK_DMG
+		elif s == REAR:
+			d *= GameData.REAR_DMG
+	if not charge_applies(a, t, s):
+		return d
+	return d * maxf(1.0, a.charge * _guard(a, t, s).get("charge_taken", 1.0)) # a wall's front takes half of it

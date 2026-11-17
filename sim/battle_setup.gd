@@ -20,6 +20,11 @@ var sides: Array[Dictionary] = []
 var waves: Array[Dictionary] = []
 var blocks: Array[Dictionary] = []
 var size := 1.0 # the battle size multiplier the counts were scaled by (see scale_units)
+## A river (see add_river): the strip, and the gaps in it as {kind: "bridge" | "ford", rect: Rect2}. Its blocked stretches are
+## in `blocks` (piece "river"). holder: the side that waits on its bank for the other to cross (-1: none; read by the computer's plan).
+var rivers: Array[Rect2] = []
+var crossings: Array[Dictionary] = []
+var holder := -1
 ## Siege (see add_city). kind "field" or "siege"; gate {rect, hp} (empty = none); keep {pos, r}, the yard in front of
 ## the keep; defender the side index that holds the city; inner the ground inside the walls (the town: everything east
 ## of the wall).
@@ -143,6 +148,45 @@ func add_city(
 	drop_terrain_near_city()
 
 
+## Lays GameData.RIVER across the field (call after `arena` is set, before terrain): the strip `width` wide at the `at` share of
+## the arena's length, its cells on the nav grid, blocked (piece "river") except the crossing gaps, which are whole cells
+## wide and as wide as the river: the bridge(s) mid-field with a seeded jitter of 10 % of the height, the ford(s) at a fifth or
+## four fifths of it, the first one's side drawn from `rng`. `fords` is how many (a test sets 0 to leave only the bridge).
+func add_river(rng: RandomNumberGenerator, fords: int = GameData.RIVER.fords) -> void:
+	var rv: Dictionary = GameData.RIVER
+	var x := arena.position.x + snappedf(arena.size.x * rv.at, NavGrid.CELL)
+	var strip := Rect2(x, arena.position.y, rv.width, arena.size.y)
+	rivers.append(strip)
+	var gaps: Array[Dictionary] = []
+	for i in rv.bridges:
+		var mid: float = arena.size.y * (i + 0.5) / rv.bridges + rng.randf_range(-0.1, 0.1) * arena.size.y
+		gaps.append({ kind = "bridge", at = mid, w = rv.bridge_w })
+	var side := rng.randi() % 2
+	for i in fords:
+		gaps.append({ kind = "ford", at = arena.size.y * (0.2 if (side + i) % 2 == 0 else 0.8), w = rv.ford_w })
+	for g: Dictionary in gaps:
+		var y0 := clampf(g.at - g.w / 2.0, 0.0, maxf(arena.size.y - g.w, 0.0))
+		y0 = arena.position.y + snappedf(y0, NavGrid.CELL)
+		crossings.append({ kind = g.kind, rect = Rect2(x, y0, rv.width, g.w) })
+	crossings.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.rect.position.y < b.rect.position.y)
+	var y := arena.position.y
+	for c: Dictionary in crossings:
+		if c.rect.position.y > y:
+			_block(Rect2(x, y, rv.width, c.rect.position.y - y), Vector2.ZERO, "river")
+		y = maxf(y, c.rect.end.y)
+	if y < arena.end.y:
+		_block(Rect2(x, y, rv.width, arena.end.y - y), Vector2.ZERO, "river")
+
+
+## The rects ground terrain keeps out of for the river: the strip grown by RIVER.terrain_gap (pass it as `clear` to
+## ground_terrain / random_terrain).
+func river_clear() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for r in rivers:
+		out.append(r.grow(GameData.RIVER.terrain_gap))
+	return out
+
+
 ## Removes terrain features that come within TERRAIN_FROM_CITY metres of anything the city is built of.
 func drop_terrain_near_city() -> void:
 	var near := _city_rect.grow(TERRAIN_FROM_CITY)
@@ -157,7 +201,7 @@ func _block(r: Rect2, offset: Vector2, piece: String) -> void:
 
 
 ## Round features that neither overlap each other nor cover `keep_clear` (or touch a rect of `clear`), until there are `count`
-## of them. The kinds cycle through GameData.TERRAIN. A field battle's ground uses `ground_terrain` instead.
+## of them. The kinds cycle through GameData.TERRAIN (not the `placed` ones, a ford). A field battle's ground uses `ground_terrain` instead.
 static func random_terrain(
 	rng: RandomNumberGenerator,
 	arena: Rect2,
@@ -165,7 +209,7 @@ static func random_terrain(
 	keep_clear: Vector2,
 	clear: Array[Rect2] = [],
 ) -> Array[Dictionary]:
-	var kinds: Array = GameData.TERRAIN.keys()
+	var kinds: Array = GameData.TERRAIN.keys().filter(func(k: String) -> bool: return not GameData.TERRAIN[k].has("placed"))
 	var out: Array[Dictionary] = []
 	var tries := 0
 	while out.size() < count and tries < 3000:

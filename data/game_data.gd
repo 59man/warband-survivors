@@ -31,6 +31,7 @@ const UNITS := {
 		up = 30,
 		next = "spearman",
 		charge = 1.3,
+		morale = 45.0,
 	},
 	"spearman": {
 		name = "Spearman",
@@ -44,6 +45,7 @@ const UNITS := {
 		speed = 8.75,
 		radius = 0.5,
 		charge = 1.4,
+		morale = 65.0,
 	},
 	"hunter": {
 		name = "Hunter",
@@ -60,6 +62,7 @@ const UNITS := {
 		cost = 25,
 		up = 35,
 		next = "archer",
+		morale = 35.0,
 	},
 	"archer": {
 		name = "Archer",
@@ -73,6 +76,7 @@ const UNITS := {
 		attack_time = 1.0,
 		speed = 8.75,
 		radius = 0.45,
+		morale = 45.0,
 	},
 	"squire": {
 		name = "Squire",
@@ -89,6 +93,7 @@ const UNITS := {
 		up = 40,
 		next = "rider",
 		charge = 2.2,
+		morale = 45.0,
 	},
 	"rider": {
 		name = "Rider",
@@ -102,6 +107,7 @@ const UNITS := {
 		speed = 15.5,
 		radius = 0.5,
 		charge = 2.6,
+		morale = 60.0,
 	},
 	"swarm": {
 		name = "Ghoul",
@@ -115,6 +121,7 @@ const UNITS := {
 		speed = 4.75,
 		radius = 0.35,
 		cost = 8,
+		morale = 40.0,
 	},
 	"charger": {
 		name = "Charger",
@@ -130,6 +137,7 @@ const UNITS := {
 		charge = 2.0,
 		breaks_walls = true, # an army with one can assault a walled city without ladders (campaign siege)
 		cost = 30,
+		morale = 50.0,
 	},
 	"shooter": {
 		name = "Hexer",
@@ -143,6 +151,7 @@ const UNITS := {
 		speed = 4.5,
 		radius = 0.4,
 		cost = 20,
+		morale = 30.0,
 	},
 	# A siege structure, not a troop: nobody recruits it, it never moves and the sim keeps it out of every count and
 	# group. BattleSetup.gate sets its hit points for a battle. ranged_in: arrows (ranged_in) and cavalry (cav_in) do this share of their damage to it.
@@ -197,11 +206,48 @@ const FACTIONS := {
 
 ## Rock-paper-scissors: key class beats value class. Same rule for every side.
 const BEATS := { "inf": "cav", "cav": "rng", "rng": "inf" }
+## Morale (phase 3, field battles without waves only; BattleSim.morale_on). Every troop has `morale` in its UNITS block
+## (MORALE.default if it has none); the hero and structures have none and never rout. It falls by ally_death for each
+## own unit that dies within ally_death_r metres, flank_hit / rear_hit per melee hit from that side, charged when a
+## charge bonus lands, outnumber_rate per second while at least outnumber_min foes stand in its 3x3 crowd cells and they
+## are outnumber_ratio times its friends there, and hero_fall for every unit of a side whose hero dies. It recovers
+## recover_rate per second with no foe within calm_r, plus hero_aura_rate within WAR_CRY_RADIUS of its living hero. At 0
+## the unit routs: it runs rout_speed times its speed away from the nearest foe within rout_look (else to the arena edge
+## nearest its side's start) and has fled at the edge. A routed unit with no foe within rally_safe gains rally_rate per
+## second and rallies at rally_at times its max. waver_at: below this share of max a unit shows as wavering (Task 3).
+const MORALE := {
+	default = 50.0,
+	ally_death = 6.0,
+	ally_death_r = 7.0,
+	flank_hit = 2.5,
+	rear_hit = 5.0,
+	charged = 12.0,
+	outnumber_rate = 6.0,
+	outnumber_min = 3,
+	outnumber_ratio = 1.5,
+	hero_fall = 20.0,
+	recover_rate = 2.0,
+	calm_r = 12.0,
+	hero_aura_rate = 2.0,
+	rout_speed = 1.3,
+	rout_look = 30.0,
+	rally_safe = 25.0,
+	rally_rate = 5.0,
+	rally_at = 0.5,
+	waver_at = 0.5,
+}
 const ADV := 1.5 # damage multiplier with advantage
 const DISADV := 0.7 # damage multiplier against your counter
 
 ## A melee unit that ran at least this many metres without stopping multiplies its first hit by its charge stat.
 const CHARGE_RUN := 6.0
+## Facing: where a melee hit lands, by d = (target facing . direction from the target to the attacker). d > FLANK_COS
+## (within 60 degrees of its front) is a front hit, d < REAR_COS (more than 120 degrees round) a rear hit, else a flank
+## hit. A flank hit does FLANK_DMG times the damage, a rear hit REAR_DMG. Arrows and hits on structures are always front.
+const FLANK_COS := 0.5
+const REAR_COS := -0.5
+const FLANK_DMG := 1.25
+const REAR_DMG := 1.5
 ## A unit with reach >= this is ranged.
 const RANGED_REACH := 5.0
 ## A ranged shot may not cross a wall unless the shooter or its target stands on a wall-top, or the shooter has `arc`
@@ -216,6 +262,8 @@ const RESHOOT_WAIT := 2.0
 ## speed: everyone moves at this factor. cav_speed / cav_dmg: extra factor for cavalry.
 ## range: ranged units shoot this much further. high_dmg: damage dealt to anyone not on a hill.
 ## ranged_in: ranged damage taken by units standing here. no_charge: no charge bonus for attackers here.
+## dmg_out: damage a melee unit standing here deals. placed: the kind is put on the field by that feature (a "river"),
+## never drawn by BattleSetup.random_terrain.
 ## desc is shown in the help screen; keep it in step with the numbers.
 const TERRAIN := {
 	"hill": {
@@ -240,6 +288,30 @@ const TERRAIN := {
 		no_charge = true,
 		desc = "everyone moves at about half speed, no charge bonus",
 	},
+	"ford": {
+		name = "Ford",
+		speed = 0.5,
+		no_charge = true,
+		dmg_out = 0.8,
+		placed = "river",
+		desc = "the shallow crossing of a river: half speed, no charge bonus, melee damage -20 %",
+	},
+}
+
+## A river across a field battle (BattleSetup.add_river): a north-south strip of blocked ground `width` metres wide at `at`
+## (a share of the arena's length) with `bridges` bridges `bridge_w` metres wide (mid-field) and `fords` fords `ford_w` metres
+## wide (at a fifth or four fifths of the arena's height, which one drawn from the seed). Arrows fly over it. No terrain
+## feature comes within `terrain_gap` metres of it.
+const RIVER := {
+	name = "River",
+	at = 0.5,
+	width = 14.0,
+	bridges = 1,
+	bridge_w = 8.0,
+	fords = 1,
+	ford_w = 30.0,
+	terrain_gap = 6.0,
+	desc = "blocks the whole field: troops cross only by the bridge or the ford and find the way there themselves. Arrows fly over it.",
 }
 
 ## A wall-top is a place, not a terrain: kept out of TERRAIN because random_terrain cycles through its keys. Troops on a
@@ -299,8 +371,28 @@ const FORMATION := {
 const FORMATION_RANK := 12 # the narrowest rank
 const FORMATION_ASPECT := 4.0 # a big block is about this much wider than deep: width = sqrt(n x aspect)
 const FORMATION_RANK_MAX := 60 # the widest rank, so 1500 men stand 60 wide, not 125 deep
-const FORMATION_FILE := 1.5
+const FORMATION_FILE := 1.5 # the line shape (SHAPES.line)
 const FORMATION_ROW := 1.4
+## Formation shapes (phase 3): a property of a HOLD band (`band.shape`, default "line"). A unit's shape is its band's when
+## its class is in `classes` (absent = every class), else "line". file / row: metres between neighbours across and
+## behind. speed: walking speed multiplier. ranged_in: arrow damage taken. charge_taken: a charge multiplier c becomes
+## max(1, c x this). dmg_out: the shape's own melee damage. front_only: ranged_in and charge_taken protect against hits
+## from the front arc only (Combat.hit_side), so a hit in the flank or the rear gets none of it. The order is the key
+## order: F5, F6, F7 (Controls). The help page reads these numbers.
+const SHAPES := {
+	"line": { name = "Line", file = FORMATION_FILE, row = FORMATION_ROW },
+	"wall": {
+		name = "Shield wall",
+		classes = ["inf"],
+		file = 1.0,
+		row = 1.0,
+		speed = 0.6,
+		ranged_in = 0.5,
+		charge_taken = 0.5,
+		front_only = true,
+	},
+	"loose": { name = "Loose", file = 3.0, row = 2.4, ranged_in = 0.6, dmg_out = 0.8 },
+}
 const FLANK_MARGIN := 3.5 # flank units stand this far outside the widest rank
 const FLANK_STEP := 1.6 # spacing of flank units
 const FLANK_FILES := 3 # flank units stand this many files deep before starting a new rank
@@ -311,7 +403,34 @@ const HOLD_MARGIN := 9.0 # a hold point is kept this far inside the arena edge (
 const WAR_CRY_TIME := 5.0 # attack speed doubled for this long
 const WAR_CRY_RADIUS := 20.0
 const WAR_CRY_WAIT := 20.0
+const AI_CLASS_DPS := { "inf": 1.0, "rng": 10.0, "cav": 0.5 } # a troop's damage per second counts this much by class in the computer's odds (the weights Tasks 7 to 9 were tuned with; auto-resolve's own field weights, CampaignData.AUTO_FIELD_CLASS_DPS, are fitted to fought battles and moved in Task 11)
 const AI_THINK_EVERY := 1.0 # seconds of sim time between a computer side's decisions
+## The computer's field plan (phase 3, SideAI._field): it forms a line, shoots first and holds good ground. odds = its power over
+## its foes' (SideAI.odds, Lanchester with AI_CLASS_DPS).
+const AI_FORM_TIME := 6.0 # seconds before a strong side (odds >= AI_CHARGE_ODDS) closes: it forms up first
+const AI_CHARGE_ODDS := 1.5 # at this odds, and after AI_FORM_TIME, every group charges
+const AI_BROKEN := 0.35 # a foe with this routed share (or nobody fighting) is broken: every group charges
+const AI_STALL := 30.0 # seconds without a death after which a waiting side closes anyway (two sides that both wait)
+const AI_HOLDER_STALL := 120.0 # the same for a strong holder at a river: it waits longer for the foe to come, but not for ever (a person may sit)
+const AI_RANGED_BEHIND := 6.0 # metres the ranged group stands behind the infantry's rear rank
+const AI_WING_BEHIND := 10.0 # metres the cavalry's two wings stand behind the line's front when no wing point is free
+const AI_ADVANCE_STEP := 8.0 # metres the infantry's anchor moves towards the foe each second while advancing
+const AI_CHARGE_RANGE := 30.0 # an advancing side's infantry charge once its nearest foe is this close (the run-up)
+const AI_HILL_REACH := 90.0 # a hill this near the side's centre (and nearer to it than to the foe) is good ground
+const AI_HILL_ODDS := 1.0 # a side under this odds is weak: it wants a hill and stands in a shield wall (strong: not weak)
+const AI_FLANK_MARGIN := 25.0 # metres beyond the foe line's end where the riders' wing point stands (SideAI._wing_point)
+const AI_FLANK_ENGAGED := 0.2 # the riders charge when this share of the infantry has a foe in contact
+const AI_FLANK_FOE_CAV := 40.0 # of two free wings, the one with fewer foe riders within this many metres of it wins
+const AI_ENGAGED_GAP := 3.0 # a foe this close (edge to edge) is in contact
+const AI_FLANK_CONTACT := 10.0 # riders waiting at the wing charge when a foe comes this close to one of them (a second's march; the wing point is AI_FLANK_MARGIN from the foe line)
+const AI_FLANK_STEADY := 5.0 # the wing point must move this far before the riders are sent to it again
+# The river plan (phase 3 Task 9, SideAI._river_hold and _river_cross): the holder's infantry stand on dry ground in front of each crossing,
+# the attacker covers it, then crosses.
+const AI_BRIDGE_STANDOFF := 5.0 # metres from a crossing's edge, on the side's own bank, where its infantry holds
+const AI_COVER_TIME := 10.0 # seconds the forcing side's archers cover the crossing before its infantry and riders cross
+const AI_FORD_SHARE := 0.25 # share of the forcing infantry that takes the ford with the riders
+const AI_BANK_EDGE := 1.5 # metres from the water's edge to the front rank of the archers on the bank (the slots stay dry)
+const AI_BRIDGE_CAV_BACK := 25.0 # metres behind the holder's infantry posts where its riders wait
 
 ## Battle size (owner, 2026-11-14: 500 to 3000 units on the desktop, fallback about 1000). The setting multiplies every
 ## troop count; MAX_BATTLE_UNITS is the measured ceiling (docs/decisions.md "Battle size (phase 1)"), no battle ever

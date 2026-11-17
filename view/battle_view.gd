@@ -5,6 +5,7 @@ extends Node3D
 ## stays flat, a hill only lifts what is drawn on it.
 
 # View tuning (not rules data). Colours are muted on purpose: grimdark, overcast, cold.
+const WATER_SHADER := preload("res://view/water.gdshader") # murky water, muddy banks, shallow ford
 const GROUND_SHADER := preload("res://view/ground.gdshader") # mud, ruts and grass patches from world-space noise
 const NOISE_SIZE := 256 # pixels of the seamless noise the ground shader samples
 const OUTER_GROUND_TINT := Color("#5a5a52") # multiplies the ground look: darker beyond the arena edge
@@ -19,6 +20,11 @@ const TREE_TRUNK := Color("#4a3622")
 const TREE_AREA := 8.0 # m2 of forest per tree
 const MARSH_TINT := Color("#3a5656") # black-green bog water over the same mud
 const MARSH_ROUGHNESS := 0.15
+const WATER_LIFT := 0.03 # metres the water lies above the ground
+const BRIDGE_LIFT := 0.12 # metres the bridge deck is above the ground: units on it stand at this height
+const PLANK_COLOUR := Color("#6a5238")
+const RAIL_COLOUR := Color("#3e2f20")
+const STONE_COLOUR := Color("#4a4034") # stones in the ford
 const REED_COLOUR := Color("#7b7448")
 const REED_AREA := 5.0 # m2 of marsh per reed tuft
 const SUN_COLOUR := Color("#c2d0ea") # cold, low
@@ -42,6 +48,9 @@ const LADDER_BAR := 0.12 # metres thick, rails and rungs
 const LADDER_RUNG := 0.45 # metres between rungs
 const LADDER_OVER := 0.9 # metres the rails stick up over the walkway, above the parapet
 const MARKER_LIGHTEN := 0.4
+const MORALE_LIFT := 6.0 # metres above the ground: over the heads of the band, seen from the battle camera
+const WAVER_COLOUR := Color(0.95, 0.65, 0.1)
+const ROUT_COLOUR := Color(0.9, 0.12, 0.1)
 const ZONE_COLOUR := Color("#a63a34") # the deployment zone: ink-red outline, light wash
 const ZONE_WASH := 0.10 # alpha of the wash
 const ZONE_LINE := 0.35 # metres wide
@@ -71,10 +80,13 @@ var city: CityView
 var terrain_nodes: Array[Node3D] = []
 ## One node per ladder of a siege (sim.ladder_spots), leaning from its foot to the wall-top.
 var ladders: Array[MeshInstance3D] = []
+## The river's pieces: "Water_<i>" per strip between the crossings, "Bridge_<i>" and "Ford_<i>" per crossing. Empty without a river.
+var river_nodes: Array[Node3D] = []
 
 var _sim: BattleSim
 var _hills: Array[Dictionary] = [] # {pos: Vector2, r: float}, the hill features of the sim
 var _walls: Array[Rect2] = [] # the sim's wall blocks: units on them stand at GameData.WALL_HEIGHT
+var _bridges: Array[Rect2] = [] # the sim's bridge gaps: units on them stand at BRIDGE_LIFT
 var _towers: Array[Rect2] = [] # the sim's tower blocks: units on them stand at GameData.TOWER_HEIGHT
 var _zone: Node3D # the deployment zone (outline + wash), null when not shown
 var _drag_line: MeshInstance3D # the ghost line of a right drag, null when not shown
@@ -86,6 +98,9 @@ var _tracers: Array[Tracer] = []
 var _tracer_mesh: BoxMesh
 var _tracer_material: StandardMaterial3D
 var _markers := { } # side to its pooled MeshInstance3D markers
+var _morale_pool: Array[MeshInstance3D] = []
+var _morale_mats: Array[StandardMaterial3D] = [] # waver, rout
+var _chevrons := { } # chevron count to its mesh
 var _marker_mesh: ArrayMesh
 var _tree_mesh: ArrayMesh
 var _reed_mesh: CylinderMesh
@@ -110,7 +125,8 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 		elif b.piece == "tower":
 			_towers.append(b.rect)
 	_build_ground()
-	if sim.nav != null:
+	_build_river()
+	if sim.kind == "siege":
 		city = CityView.new()
 		city.name = "City"
 		city.ground_height = _land_height_at # the town stands on the land, not on its own walls
@@ -131,7 +147,7 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 
 
 ## Height in metres where a unit at sim point `p` stands: the top of a tower block (GameData.TOWER_HEIGHT), the walkway
-## inside a wall block (GameData.WALL_HEIGHT), else the land.
+## inside a wall block (GameData.WALL_HEIGHT), the deck of a bridge (BRIDGE_LIFT), else the land.
 func ground_height_at(p: Vector2) -> float:
 	for r in _towers:
 		if r.has_point(p):
@@ -139,6 +155,9 @@ func ground_height_at(p: Vector2) -> float:
 	for r in _walls:
 		if r.has_point(p):
 			return GameData.WALL_HEIGHT
+	for r in _bridges:
+		if r.has_point(p):
+			return BRIDGE_LIFT
 	return _land_height_at(p)
 
 
@@ -212,6 +231,65 @@ func set_hold_marks(side: int, marks: Array[Dictionary]) -> void:
 			var f: Vector2 = marks[i].facing
 			m.position = Vector3(p.x, ground_height_at(p) + MARKER_LIFT, p.y)
 			m.basis = Basis(Vector3.UP, atan2(f.x, f.y)) # forward is +Z, as for units
+
+
+## One flat chevron per mark ({pos, state, ...}) above the band: amber single for "waver", red double for "rout".
+## Replaces the earlier marks; nodes are pooled.
+func set_morale_marks(marks: Array[Dictionary]) -> void:
+	while _morale_pool.size() < marks.size():
+		var m := MeshInstance3D.new()
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+		_morale_pool.append(m)
+	for i in _morale_pool.size():
+		var m: MeshInstance3D = _morale_pool[i]
+		m.visible = i < marks.size()
+		if m.visible:
+			var p: Vector2 = marks[i].pos
+			var rout: bool = marks[i].state == "rout"
+			var want := _morale_mat(rout)
+			if m.material_override != want: # a marker changes state rarely
+				m.mesh = _chevron_mesh(2 if rout else 1)
+				m.material_override = want
+			m.position = Vector3(p.x, ground_height_at(p) + MORALE_LIFT, p.y)
+
+
+## The shared material of the waver or the rout markers, made once.
+func _morale_mat(rout: bool) -> StandardMaterial3D:
+	if _morale_mats.is_empty():
+		_morale_mats = [_flat(WAVER_COLOUR), _flat(ROUT_COLOUR)]
+	return _morale_mats[1 if rout else 0]
+
+
+## Test hook: the shown morale markers.
+func morale_marker_count() -> int:
+	var n := 0
+	for m: MeshInstance3D in _morale_pool:
+		n += 1 if m.visible else 0
+	return n
+
+
+## `n` stacked flat chevrons (points toward +Z, a flat arrowhead with a notch), on the ground plane.
+func _chevron_mesh(n: int) -> ArrayMesh:
+	if _chevrons.has(n):
+		return _chevrons[n]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var w := 3.0
+	var t := 1.0 # stroke thickness along z
+	for i in n:
+		var z := (i - (n - 1) / 2.0) * 1.8
+		# a V: two quads from the arms to the tip
+		for sx in [-1.0, 1.0]:
+			var o := Vector3(sx * w, 0, z - 1.2)
+			var o2 := Vector3(sx * w, 0, z - 1.2 - t)
+			var tip := Vector3(0, 0, z + 1.2)
+			var tip2 := Vector3(0, 0, z + 1.2 - t)
+			for v: Vector3 in [o, o2, tip, o2, tip2, tip]:
+				st.add_vertex(v)
+	var mesh := st.commit()
+	_chevrons[n] = mesh
+	return mesh
 
 
 ## The deployment zone on the ground: a thin ink-red outline and a light wash. Replaces an earlier one.
@@ -441,6 +519,85 @@ func _build_ground() -> void:
 	add_child(outer)
 
 
+## The river from sim state: water for each stretch between the crossings, a bridge deck with rails and a ford of
+## gravel under thin water. Seven meshes on the crossing preset, built once, no per-frame work.
+func _build_river() -> void:
+	for b: Dictionary in _sim.blocks:
+		if b.piece == "river":
+			_add_river_node(_water_node(b.rect, 0.0), "Water")
+	for c: Dictionary in _sim.crossings:
+		if c.kind == "bridge":
+			_bridges.append(c.rect)
+			_add_river_node(_bridge_node(c.rect), "Bridge")
+		else:
+			_add_river_node(_ford_node(c.rect), "Ford")
+
+
+func _add_river_node(n: Node3D, prefix: String) -> void:
+	n.name = "%s_%d" % [prefix, river_nodes.size()]
+	add_child(n)
+	river_nodes.append(n)
+
+
+## A node at the middle of `rect` (sim coordinates) holding one water plane (view/water.gdshader); `shallow` 1 makes a ford.
+func _water_node(rect: Rect2, shallow: float) -> Node3D:
+	var root := Node3D.new()
+	var c := rect.get_center()
+	root.position = Vector3(c.x, 0.0, c.y)
+	var plane := PlaneMesh.new()
+	plane.size = rect.size
+	var m := ShaderMaterial.new()
+	m.shader = WATER_SHADER
+	m.set_shader_parameter(&"noise", _get_ground_noise())
+	m.set_shader_parameter(&"shallow", shallow)
+	root.add_child(_mesh_node(plane, m, WATER_LIFT))
+	return root
+
+
+## A bridge over `rect`: water under it, a plank deck at BRIDGE_LIFT, a rail with posts on each side.
+func _bridge_node(rect: Rect2) -> Node3D:
+	var root := _water_node(rect, 0.0)
+	var plank := BoxMesh.new()
+	plank.size = Vector3(0.6, 0.1, rect.size.y - 0.4)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in floori(rect.size.x / 0.7):
+		st.append_from(plank, 0, Transform3D(Basis(), Vector3(-rect.size.x / 2.0 + 0.35 + i * 0.7, BRIDGE_LIFT - 0.05, 0.0)))
+	root.add_child(_mesh_node(st.commit(), _matte(PLANK_COLOUR)))
+	var rails := SurfaceTool.new()
+	rails.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rail := BoxMesh.new()
+	rail.size = Vector3(rect.size.x, 0.12, 0.15)
+	var post := BoxMesh.new()
+	post.size = Vector3(0.2, 1.0, 0.2)
+	for z in [-rect.size.y / 2.0 + 0.1, rect.size.y / 2.0 - 0.1]:
+		rails.append_from(rail, 0, Transform3D(Basis(), Vector3(0.0, BRIDGE_LIFT + 0.95, z)))
+		for i in 5:
+			rails.append_from(post, 0, Transform3D(Basis(), Vector3(-rect.size.x / 2.0 + 0.3 + i * (rect.size.x - 0.6) / 4.0, BRIDGE_LIFT + 0.45, z)))
+	root.add_child(_mesh_node(rails.commit(), _matte(RAIL_COLOUR)))
+	return root
+
+
+## A ford over `rect`: the water shader as shallow gravel and mud (fading into the deep water at both ends) and a few stones.
+func _ford_node(rect: Rect2) -> Node3D:
+	var root := _water_node(rect, 1.0)
+	var rng := RandomNumberGenerator.new()
+	var c := rect.get_center()
+	rng.seed = hash(Vector2i(roundi(c.x * 10.0), roundi(c.y * 10.0)))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var stone := SphereMesh.new()
+	stone.radius = 0.25
+	stone.height = 0.3
+	stone.radial_segments = 6
+	stone.rings = 3
+	for i in 18:
+		var t := Transform3D(Basis().scaled(Vector3.ONE * rng.randf_range(0.6, 1.5)), Vector3(rng.randf_range(-0.4, 0.4) * rect.size.x, WATER_LIFT + 0.03, rng.randf_range(-0.35, 0.35) * rect.size.y))
+		st.append_from(stone, 0, t)
+	root.add_child(_mesh_node(st.commit(), _matte(STONE_COLOUR)))
+	return root
+
+
 func _build_atmosphere() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
@@ -494,6 +651,8 @@ func _build_feature(f: Dictionary) -> Node3D:
 			var mat := _ground_material(MARSH_TINT, 0.0, MARSH_ROUGHNESS, 1.0)
 			root.add_child(_mesh_node(_disc_mesh(r), mat, 0.02))
 			root.add_child(_scatter(_get_reed_mesh(), f, REED_AREA, 0.9, 0.7, 1.3, 0.5))
+		"ford":
+			pass # drawn with the river
 		_:
 			push_error("BattleView: no look for terrain kind '%s'" % f.kind)
 	return root

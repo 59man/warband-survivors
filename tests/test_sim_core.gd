@@ -36,6 +36,7 @@ func distance_walked(key: String, terrain: String) -> float:
 	)
 	if terrain != "":
 		st.terrain.append({ kind = terrain, pos = Vector2(20, 50), r = 30.0 })
+	st.waves.append({ side = 1, at_time = 1000.0, units = { swarm = 1 }, from_angle = 0.0 }) # a wave battle: the computer charges at once
 	var s := BattleSim.new(st)
 	var u := s.units[0]
 	var p0 := u.pos
@@ -255,12 +256,12 @@ func test_random_terrain_is_seeded_and_apart():
 			T.ok(f[i].pos.distance_to(f[j].pos) >= f[i].r + f[j].r, "no overlap")
 
 
-func test_field_hash_unchanged(): # recorded before the Task 2 speed-ups; a pure speed-up keeps it. Task 15 (the field arena twice as big) changed it on purpose: 370813494 -> 613130864; phase B Task 9 (both deploy strips kept clear of terrain) changed it on purpose: 613130864 -> 3875844776
+func test_field_hash_unchanged(): # recorded before the Task 2 speed-ups; a pure speed-up keeps it. Task 15 (the field arena twice as big) changed it on purpose: 370813494 -> 613130864; phase B Task 9 (both deploy strips kept clear of terrain) changed it on purpose: 613130864 -> 3875844776; phase 3 Task 1 (facing hits, idle formation units turn to their band) changed it on purpose: 3875844776 -> 2354434292; phase 3 Task 2 (morale and routing in field battles) changed it on purpose: 2354434292 -> 4129782303; morale review fix (the morale searches no longer prefer ranged foes for cavalry, a routing unit loses its stale push) changed it on purpose: 4129782303 -> 399031827; phase 3 Task 7 (the computer's field plan: the armies form up and hold instead of charging at once) changed it on purpose: 399031827 -> 3591800975; phase 3 Task 7 fix (an outshot weak side and the attacker advance) changed it on purpose: 3591800975 -> 3353342400; phase 3 Task 8 (the computer's riders go to a wing point and charge the flank) changed it on purpose: 3353342400 -> 4114271224
 	var s := BattleSim.new(Presets.make("field", 1, 1.0))
 	for i in 900:
 		s.step()
 	print("SIM field hash: %d" % s.state_hash())
-	T.eq(s.state_hash(), 3875844776, "same field result")
+	T.eq(s.state_hash(), 4114271224, "same field result")
 
 
 func test_step_cost_at_3000_units(): # field x3, armies engaged: measure steps 300 to 600
@@ -274,7 +275,8 @@ func test_step_cost_at_3000_units(): # field x3, armies engaged: measure steps 3
 	print("SIM step at 3000 units: %.2f ms" % ms)
 	# ponytail: the 5 ms goal was missed with identical results (about 12 ms here, from 21.5); this guards the gain.
 	# Task 15: the field arena is twice as long and wide, so at step 300 the armies still march (about 15.2 ms, from 13.8).
-	T.ok(ms < 17.0, "step under 17 ms")
+	# Phase 3 (facing, morale, shapes) adds about 12 % (about 17 ms); 17 ms sat on machine noise, so the limit is 19 ms.
+	T.ok(ms < 19.0, "step under 19 ms")
 
 
 ## Placement order comes from the unit keys sorted as text, never from how StringName keys happen to sort in memory.

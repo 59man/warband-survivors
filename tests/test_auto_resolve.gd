@@ -90,22 +90,41 @@ func test_walls_add_strength() -> void:
 func test_winner_loss_share_follows_the_square_law() -> void:
 	# 100 against 50 spearmen: strengths 4 : 1, the winner keeps sqrt(1 - 1/4) = 87 %. The jitter (0.2) moves the
 	# ratio between 1/6 and 3/8, so the share is 8.7 to 20.9 %; a field battle's winner pays that to the power
-	# AUTO_FIELD_LOSS (Task 15), 18.5 to 33.5 %, so its loss is 18 to 34 of 100.
+	# AUTO_FIELD_LOSS (1.0 since Task 11: the share as it is), so its loss is 8 to 21 of 100.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1
 	var r := AutoResolve.resolve(_setup({ spearman = 100 }, { spearman = 50 }), rng)
 	T.eq(r.winner, 0, "the bigger army wins")
 	var lost: int = r.losses[0].get("spearman", 0)
-	T.ok(lost >= 18 and lost <= 34, "lost %d of 100 in a field battle" % lost)
-	T.eq(r.losses[1], { spearman = 50 }, "the loser loses everything")
+	T.ok(lost >= 8 and lost <= 21, "lost %d of 100 in a field battle" % lost)
+	T.eq(
+		r.losses[1],
+		{ spearman = 50 - floori(50 * CampaignData.AUTO_ROUT_KEEP) },
+		"the loser loses all but its rout share",
+	)
 
 
-func test_ranged_troops_count_more_on_a_field_than_in_a_siege() -> void:
-	var field := _setup({ archer = 10 }, { spearman = 10 })
-	var siege := _setup({ archer = 10 }, { spearman = 10 }, true)
+func test_morale_counts_in_a_field_only() -> void:
+	# Task 11: a field battle counts hit points (morale / MORALE.default) ^ AUTO_MORALE_POWER; a siege has no morale.
+	var steady := _setup({ spearman = 10 }, { spearman = 10 })
+	var steady_siege := _setup({ spearman = 10 }, { spearman = 10 }, true)
 	T.ok(
-		AutoResolve.side_strength(field, 0) > AutoResolve.side_strength(siege, 0),
-		"AUTO_FIELD_CLASS_DPS applies to a field only",
+		AutoResolve.side_strength(steady, 0) > AutoResolve.side_strength(steady_siege, 0),
+		"a steady troop (morale above the default) is worth more on a field",
+	)
+	var shaky := _setup({ recruit = 10 }, { spearman = 10 })
+	var shaky_siege := _setup({ recruit = 10 }, { spearman = 10 }, true)
+	T.ok(
+		AutoResolve.side_strength(shaky, 0) < AutoResolve.side_strength(shaky_siege, 0),
+		"a shaky one (below it) is worth less",
+	)
+	var hero := _setup({ }, { spearman = 10 })
+	hero.sides[0].hero = "hero"
+	T.near(
+		AutoResolve.side_strength(hero, 0),
+		AutoResolve.strength({ }, "hero"),
+		0.001,
+		"the hero has no morale: factor 1",
 	)
 
 
@@ -152,3 +171,29 @@ func test_a_fought_battle_scales_a_hungry_sides_damage() -> void:
 	for u in sim.units:
 		var want: float = GameData.UNITS[u.key].dmg * (GameData.HUNGRY_DMG if u.side == 1 else 1.0)
 		T.near(u.dmg, want, 0.0001, "%s of side %d" % [u.key, u.side])
+
+
+## Task 11: a calculated field battle's loser keeps AUTO_ROUT_KEEP of its troops (rounded down: none of a 1-man army);
+## a siege's loser still loses everything.
+func test_the_loser_of_a_field_battle_keeps_a_share() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	var r := AutoResolve.resolve(_setup({ spearman = 100 }, { spearman = 50, archer = 1 }), rng)
+	T.eq(r.winner, 0, "the bigger army wins")
+	T.eq(
+		r.survivors[1].get("spearman", 0),
+		floori(50 * CampaignData.AUTO_ROUT_KEEP),
+		"the loser keeps its share, rounded down",
+	)
+	T.eq(r.survivors[1].get("archer", 0), 0, "none of a 1-man troop")
+	T.eq(r.losses[1].spearman + r.survivors[1].get("spearman", 0), 50, "nothing made up")
+	T.ok(CampaignData.AUTO_ROUT_KEEP > 0.0 and CampaignData.AUTO_ROUT_KEEP < 1.0, "a share")
+
+
+func test_the_loser_of_a_siege_loses_everything() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	var st := _setup({ spearman = 400 }, { spearman = 50 }, true)
+	var r := AutoResolve.resolve(st, rng)
+	T.eq(r.winner, 0, "the bigger army wins")
+	T.eq(r.survivors[1], { }, "a siege's loser keeps nothing")

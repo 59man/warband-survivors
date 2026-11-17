@@ -20,14 +20,16 @@ func army_only() -> BattleSim:
 	)
 
 
-## Side 0 human with spearmen, archers and riders; side 1 computer, 4 ghouls far away.
-func mixed_army_vs_far_enemy() -> BattleSim:
-	return battle(
-		[
-			side("human", { spearman = 12, archer = 6, rider = 4 }, Vector2(40, 50)),
-			side("ai", { swarm = 4 }, Vector2(150, 50)),
-		]
-	)
+## Side 0 human with spearmen, archers and riders; side 1 computer, 4 ghouls far away. `waves`: a wave far in the
+## future makes it a wave battle, where the computer charges at once (a field battle plays SideAI._field instead).
+func mixed_army_vs_far_enemy(waves := false) -> BattleSim:
+	var st := BattleSetup.new()
+	st.seed = 11
+	st.sides.append(side("human", { spearman = 12, archer = 6, rider = 4 }, Vector2(40, 50)))
+	st.sides.append(side("ai", { swarm = 4 }, Vector2(150, 50)))
+	if waves:
+		st.waves.append({ side = 1, at_time = 1000.0, units = { swarm = 1 }, from_angle = 0.0 })
+	return BattleSim.new(st)
 
 
 ## Side 0 human with a hero, 12 spearmen and 6 archers at (40, 50); side 1 computer, 4 ghouls at enemy_x.
@@ -146,7 +148,7 @@ func test_war_cry_without_hero():
 
 
 func test_ai_side_attacks():
-	var s := mixed_army_vs_far_enemy() # side 1 controller "ai"
+	var s := mixed_army_vs_far_enemy(true) # side 1 controller "ai", a wave battle
 	run(s, 60)
 	T.eq(s.order_of(1, "inf"), BattleSim.Order.CHARGE, "ai ordered charge")
 
@@ -173,7 +175,7 @@ func test_hero_dies_while_following_groups_hold():
 
 
 func test_ai_side_orders_charge_after_one_step():
-	var s := mixed_army_vs_far_enemy()
+	var s := mixed_army_vs_far_enemy(true)
 	s.step()
 	for g in ["inf", "rng", "cav"]:
 		if s.group_count(1, g) > 0:
@@ -254,3 +256,61 @@ func test_spawned_unit_slot_is_its_position():
 	var s := army_only()
 	var u := s.spawn("spearman", 0, Vector2(70, 20))
 	T.eq(u.slot, u.pos, "slot starts at the unit's position, never (0, 0)")
+
+
+func test_idle_hold_units_face_the_band():
+	var s := army_only() # side 1 empty: nothing to fight
+	for way: Vector2 in [Vector2.UP, Vector2.DOWN]:
+		s.order_units(0, s.group_ids(0, "inf"), BattleSim.Order.HOLD, Vector2(40, 30), way)
+		run(s, 150) # long enough to walk to the slots
+		var n := 0
+		for u in s.alive(0):
+			if u.pos.distance_to(u.slot) <= GameData.SLOT_TOLERANCE:
+				n += 1
+				T.near(u.facing.distance_to(way), 0.0, 0.01, "faces the band's way %s, got %s" % [way, u.facing])
+		T.ok(n >= 6, "most of the band stands at its slots: %d" % n)
+
+
+func test_follow_units_face_the_formation():
+	var s := army_with_hero() # no enemy near: the follow formation faces side.facing
+	run(s, 90)
+	var n := 0
+	for u in s.alive(0):
+		if u != s.sides[0].hero and u.cls == "inf" and u.pos.distance_to(u.slot) <= GameData.SLOT_TOLERANCE:
+			n += 1
+			T.near(u.facing.distance_to(s.sides[0].facing), 0.0, 0.01, "faces the formation")
+	T.ok(n > 0, "some infantry stands at its slot: %d" % n)
+
+
+func test_hit_event_carries_the_side():
+	var s := spearman_holding_vs_ghoul(1.0)
+	var seen := []
+	for i in 120:
+		s.step()
+		for e: Dictionary in s.events:
+			if e.kind == "hit":
+				seen.append(e)
+	T.ok(not seen.is_empty(), "somebody hit somebody")
+	for e: Dictionary in seen:
+		T.ok(e.has("side") and e.side in [Combat.FRONT, Combat.FLANK, Combat.REAR], "hit has a side: %s" % e)
+
+
+func test_flank_hit_is_reported_and_hurts_more():
+	var s := battle(
+		[side("human", { spearman = 1 }, Vector2(40, 50)), side("human", { swarm = 1 }, Vector2(40, 52))]
+	)
+	var sp := s.units[0]
+	var g := s.units[1]
+	sp.pos = Vector2(40, 50)
+	g.pos = Vector2(40, 51.5) # beside the spearman, which faces +x
+	sp.facing = Vector2.RIGHT
+	sp.hp = 1e6
+	sp.max_hp = 1e6
+	g.hp = 1e6
+	g.max_hp = 1e6
+	g.cooldown = 0.0
+	var hp0 := sp.hp
+	s._hit(g, sp)
+	var e: Dictionary = s.events.back()
+	T.eq(e.side, Combat.FLANK, "event side")
+	T.near(hp0 - sp.hp, g.dmg * Combat.hit_multiplier(g, sp) * GameData.FLANK_DMG, 0.001, "flank damage")

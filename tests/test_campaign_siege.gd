@@ -553,12 +553,33 @@ func test_a_calculated_sally_works() -> void:
 	T.ok(c.state.cities[TOWN].garrison.swarm > 500, "most of the garrison is back")
 	var d := sallying()
 	d.state.factions[0].controller = "ai"
-	d.state.cities[TOWN].garrison = { swarm = 3 }
-	d.state.armies[d.army_index(1)].units = { swarm = 2 }
+	d.state.cities[TOWN].garrison = { swarm = 2 } # the loser keeps AUTO_ROUT_KEEP of a troop type, rounded down: of 3 men in all (garrison 2 + army 1) none
+	d.state.armies[d.army_index(1)].units = { swarm = 1 }
 	d.state.armies[0].units = { spearman = 300, archer = 100 }
 	d.sally(TOWN)
 	T.eq(d.state.pending_battle, { }, "a lost one resolves too")
 	T.ok(d.state.cities[TOWN].garrison.is_empty(), "the weak garrison is gone")
+
+
+## Task 11: a won sally is a won field battle, so the besiegers that are left retreat to their rally city, and with
+## nobody left on the node the siege is over. Intended: a won sally lifts the siege.
+func test_a_won_sally_sends_the_besiegers_home_and_lifts_the_siege() -> void:
+	var c := sallying() # calculated: the Dead win with the garrison and the army, the besiegers keep a quarter
+	c.state.factions[0].controller = "ai"
+	c.state.cities[TOWN].garrison = { swarm = 600, shooter = 60, charger = 40 }
+	c.state.armies[0].units = { swarm = 40 }
+	c.sally(TOWN)
+	T.ok(c.army_index(0) >= 0, "the besiegers have survivors")
+	T.eq(c.state.armies[c.army_index(0)].node, c._rally_node(0), "they retreat to their rally city")
+	T.eq(c.state.armies[c.army_index(0)].moves_left, 0, "no moves left")
+	T.eq(c.siege_of(TOWN), { }, "the siege is over")
+	var d := sallying() # fought: the result hands the sally to the Dead with survivors on both sides
+	d.sally(TOWN)
+	var st := d.battle_setup(1.0)
+	d.apply_result(st, sally_result(st, 0, [1.0, 0.5]))
+	T.eq(d.state.armies[d.army_index(0)].node, d._rally_node(0), "fought: the besiegers retreat")
+	T.eq(d.siege_of(TOWN), { }, "fought: the siege is over")
+	T.eq(d.state.armies[d.army_index(1)].node, TOWN, "the sallying army stays on its city")
 
 
 func test_a_city_sallies_at_most_once_per_round() -> void:

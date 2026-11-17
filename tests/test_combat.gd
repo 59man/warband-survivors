@@ -68,9 +68,10 @@ func test_charge_needs_run():
 
 
 func test_braced_infantry_ignores_charge():
-	var r := u("rider")
+	var f := hit_from("rider", 0.0) # in front of the spearman
+	var r := f[0]
+	var s := f[1]
 	r.run = 10.0
-	var s := u("spearman")
 	s.run = 0.0
 	T.ok(not Combat.charge_applies(r, s), "standing infantry")
 	s.run = 1.0
@@ -90,6 +91,95 @@ func test_ranged_never_charges():
 
 
 func test_damage_with_charge():
-	var r := u("rider")
-	r.run = 10.0
-	T.near(Combat.damage(r, u("shooter")), 66.3, 0.01, "charged hit")
+	var f := hit_from("rider", 0.0)
+	f[0].run = 10.0
+	var s := u("shooter") # a shooter facing the rider: a front hit
+	s.facing = Vector2.RIGHT
+	T.near(Combat.damage(f[0], s), 66.3, 0.01, "charged hit")
+
+
+## A spearman at the origin facing +x and `key` standing `deg` degrees round from its front, 10 m away.
+func hit_from(key: String, deg: float) -> Array[SimUnit]:
+	var t := u("spearman")
+	t.facing = Vector2.RIGHT
+	var a := u(key)
+	a.pos = Vector2.RIGHT.rotated(deg_to_rad(deg)) * 10.0
+	return [a, t]
+
+
+func test_hit_side_front_flank_rear():
+	var f := hit_from("spearman", 0.0)
+	T.eq(Combat.hit_side(f[0], f[1]), Combat.FRONT, "attacker in front")
+	f = hit_from("spearman", 90.0)
+	T.eq(Combat.hit_side(f[0], f[1]), Combat.FLANK, "attacker at +y")
+	f = hit_from("spearman", -90.0)
+	T.eq(Combat.hit_side(f[0], f[1]), Combat.FLANK, "attacker at -y")
+	f = hit_from("spearman", 180.0)
+	T.eq(Combat.hit_side(f[0], f[1]), Combat.REAR, "attacker behind")
+
+
+func test_hit_side_edges_at_60_and_120_degrees():
+	var f := hit_from("spearman", 59.0)
+	T.eq(Combat.hit_side(f[0], f[1]), Combat.FRONT, "59 degrees is front")
+	f = hit_from("spearman", 61.0)
+	T.eq(Combat.hit_side(f[0], f[1]), Combat.FLANK, "61 degrees is flank")
+	f = hit_from("spearman", 119.0)
+	T.eq(Combat.hit_side(f[0], f[1]), Combat.FLANK, "119 degrees is flank")
+	f = hit_from("spearman", 121.0)
+	T.eq(Combat.hit_side(f[0], f[1]), Combat.REAR, "121 degrees is rear")
+	f = hit_from("spearman", -121.0)
+	T.eq(Combat.hit_side(f[0], f[1]), Combat.REAR, "-121 degrees is rear")
+
+
+func test_melee_damage_by_side():
+	var base := u("spearman").dmg
+	var f := hit_from("spearman", 0.0)
+	T.near(Combat.damage(f[0], f[1]), base, 0.001, "front x1")
+	f = hit_from("spearman", 90.0)
+	T.near(Combat.damage(f[0], f[1]), base * GameData.FLANK_DMG, 0.001, "flank")
+	T.near(GameData.FLANK_DMG, 1.25, 0.0001, "flank is x1.25")
+	f = hit_from("spearman", 180.0)
+	T.near(Combat.damage(f[0], f[1]), base * GameData.REAR_DMG, 0.001, "rear")
+	T.near(GameData.REAR_DMG, 1.5, 0.0001, "rear is x1.5")
+
+
+func test_ranged_is_always_front():
+	var base := u("archer").dmg
+	for deg in [0.0, 90.0, 180.0]:
+		var f := hit_from("archer", deg)
+		T.eq(Combat.hit_side(f[0], f[1]), Combat.FRONT, "archer from %d is front" % deg)
+		T.near(Combat.damage(f[0], f[1]), base * Combat.hit_multiplier(f[0], f[1]), 0.001, "archer x1 from %d" % deg)
+
+
+func test_structure_target_is_always_front():
+	var g := u("gate")
+	g.facing = Vector2.RIGHT
+	var a := u("spearman")
+	a.pos = Vector2(-10, 0)
+	T.eq(Combat.hit_side(a, g), Combat.FRONT, "gate hit from behind is front")
+
+
+func test_charge_is_braced_from_the_front_only():
+	for deg in [0.0, 90.0, 180.0]:
+		var f := hit_from("rider", deg)
+		f[0].run = 10.0
+		f[1].run = 0.0
+		T.eq(Combat.charge_applies(f[0], f[1]), deg != 0.0, "charge from %d degrees" % deg)
+
+
+func test_moving_spearman_is_never_braced():
+	var f := hit_from("rider", 0.0)
+	f[0].run = 10.0
+	f[1].run = 1.0
+	T.ok(Combat.charge_applies(f[0], f[1]), "moving infantry from the front")
+
+
+func test_a_side_given_to_damage_and_charge_changes_nothing():
+	for deg in [0.0, 90.0, 180.0]:
+		for key in ["rider", "archer"]:
+			var f := hit_from(key, deg)
+			f[0].run = 10.0
+			f[1].run = 0.0
+			var side := Combat.hit_side(f[0], f[1])
+			T.eq(Combat.damage(f[0], f[1], side), Combat.damage(f[0], f[1]), "damage %s from %d" % [key, deg])
+			T.eq(Combat.charge_applies(f[0], f[1], side), Combat.charge_applies(f[0], f[1]), "charge %s from %d" % [key, deg])

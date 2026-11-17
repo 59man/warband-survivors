@@ -16,7 +16,7 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ### 17. Play Phase A (your playtest fixes) on `main`
 
-**Owner 2026-11-16: playtest after Phase B (or the phase after), not now.** The list stays for that playtest.
+**Owner 2026-11-17: playtest after phase 3, together with phase 3 (task 19).** The list stays for that playtest.
 
 Phase A is merged into `main`. Start the game with `tools/play.sh` (it imports first), play a campaign and a few quick
 battles, and say under **Your comments:** how each of these feels:
@@ -56,6 +56,37 @@ battles, and say under **Your comments:** how each of these feels:
 **Your comments:**
 (Your first notes of 2026-11-16 are answered in `docs/user_task_finished.md` task 17a. Add the rest here when you
 play after Phase B.)
+
+### 19. Play phase 3 (battle depth) on `main`, with task 17
+
+Phase 3 is merged into `main` (2026-11-17). Start with `tools/play.sh`. New in battles: morale and routing (amber marks
+over a group that wavers, red over one that runs; the group list shows the counts), flank and rear hits, formation
+shapes on F5 / F6 / F7 (line, shield wall, loose; select held troops first), rivers with a bridge and a ford, and a
+computer that forms up, shoots first, flanks with its riders and holds a bridge. The help pages (Esc) explain the rules.
+
+1. Quick battle `field` as the Humans: **win by a flank charge that routs a larger force**: send your riders round a
+   wing with a Hold, then Charge when the lines meet. Do the broken Dead run, and does it feel right?
+2. Quick battle `crossing` as the Humans (200 against 420): **hold the bridge**: shield wall (F6) at the bridge mouth,
+   archers behind. Forcing a crossing yourself: in the campaign, attack an enemy army standing on a river node (the
+   army already on the node holds the crossing).
+3. Does the computer still "just charge"? A field battle at normal size, and a campaign battle at a river node (the two
+   short ink rivers on the war map).
+4. Rout speed: do armies break too soon, too late? Do routed troops rally too often?
+5. Campaign: an army that loses a field battle now retreats to its home city and cannot move that turn; winning a
+   sally lifts the siege.
+
+Questions (answer any you have an opinion on):
+- a. Should the Dead rout like everyone (now), or never rout and crumble when their leader falls (needs their hero,
+  phase 8)?
+- b. Should armies on the campaign map only cross rivers at bridges and fords (with the random map, phase 6)?
+- c. Defenders on a wall never rout (sieges have no morale). Want siege morale?
+- d. Auto-resolve now counts morale steeply (cheap troops count for less). It matches fought battles better on the
+  test set but not on other army mixes. Does auto-resolve feel fair?
+- e. A unit that rallies goes back to its group's last Hold point, also after you ordered Charge; you must order it
+  again. Fine, or should a rallied unit rejoin the group's current order?
+
+**Your comments:**
+
 
 ### 18. Ladders: how should they help the attacker? (question, answer any time)
 

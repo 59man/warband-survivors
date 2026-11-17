@@ -1,5 +1,5 @@
 extends SceneTree
-## godot --headless --path . -s tests/scripted_battle.gd -- --preset=last_stand --seed=1 [--size=1.5] [--profile]
+## godot --headless --path . -s tests/scripted_battle.gd -- --preset=last_stand --seed=1 [--size=1.5] [--profile] [--river]
 ## Plays a preset with every side computer-controlled and prints one BATTLE line.
 
 const CAP := 20.0 * 60.0 # sim seconds
@@ -10,6 +10,7 @@ func _initialize() -> void:
 	var seed := 1
 	var size := 1.0
 	var profile := false
+	var river := false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--preset="):
 			preset = a.substr(9)
@@ -19,11 +20,13 @@ func _initialize() -> void:
 			size = float(a.substr(7))
 		elif a == "--profile":
 			profile = true
+		elif a == "--river":
+			river = true
 	if not Presets.names().has(preset):
 		printerr("unknown preset ", preset)
 		quit(1)
 		return
-	var p := Presets.play(preset, seed, CAP, size, profile)
+	var p := Presets.play(preset, seed, CAP, size, profile, river)
 	var r: BattleResult = p.result
 	var parts: Array[String] = []
 	for i in r.survivors.size():

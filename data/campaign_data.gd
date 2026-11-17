@@ -23,10 +23,13 @@ const LADDER_WALL_SHARE := 0.3 # wall_factor = 1 - this x ladders / ladder spots
 # field and village/town sieges with a level 1 wall and 2 towers. Another faction, a mix of other types or other walls
 # need measuring again; pure ranged or pure cavalry armies are only covered by one mix each.
 const AUTO_CLASS_DPS := { "inf": 1.0, "rng": 6.0, "cav": 0.5 } # a troop's damage per second counts this much by class
-# Task 15: a field battle is fought on an arena twice as long and wide, so the armies march longer under fire and the winner pays
-# more; these two are used when no city is attacked (docs/decisions.md "Auto-resolve (phase A)"). Sieges keep the values above.
-const AUTO_FIELD_CLASS_DPS := { "inf": 1.0, "rng": 10.0, "cav": 0.5 } # a field battle's class weights
-const AUTO_FIELD_LOSS := 0.7 # a calculated field battle's winner loses the square law's share to this power (under 1: flatter, a close winner pays more)
+# A field battle (no city attacked) has its own numbers (docs/decisions.md "Auto-resolve (phase A)" Task 15 and "Auto-resolve (phase 3)"):
+# the arena is twice as long and wide, and since phase 3 troops rout (morale), so they were re-fitted to 80 fought setups on the
+# campaign's field (a river ground gets its river, the defender holds). Sieges keep the numbers above.
+const AUTO_FIELD_CLASS_DPS := { "inf": 1.0, "rng": 6.0, "cav": 1.0 } # a field battle's class weights
+const AUTO_FIELD_LOSS := 1.0 # a calculated field battle's winner loses the square law's share to this power (under 1: flatter, a close winner pays more)
+const AUTO_MORALE_POWER := 6.0 # a field battle counts a troop's hit points (morale / MORALE.default) to this power (0: plain hit points; troops that break early count less, no morale in a siege)
+const AUTO_ROUT_KEEP := 0.25 # a calculated field battle's loser keeps this share of its troops (rounded down) and retreats; fitted to the fought loser's surviving share
 const BATTLE_TERRAIN := 12 # terrain features around a siege (a field battle takes its node's GROUND instead)
 # What a field battle's ground is made of (MAP.nodes[].ground), see BattleSetup.ground_terrain: a few large features and smaller
 # copses beside them, never on a deploy strip, at most GROUND_MAX_FEATURES in all. `cover` is the share of the arena the features
@@ -70,6 +73,18 @@ const GROUND := {
 		main_share = 0.7,
 		copses = 3,
 		copse_reach = 8.0,
+	},
+	# The plain's cover, fought across a river (BattleSetup.add_river): a road that crosses a river means a battle over
+	# the crossing. Only a battle ground; marches ignore rivers (phase 6 adds the bridge rule with the map generator).
+	"river": {
+		name = "River",
+		river = true,
+		cover = 0.08,
+		weights = { hill = 2, forest = 2, marsh = 1 },
+		clumps = 5,
+		main_share = 0.7,
+		copses = 1,
+		copse_reach = 6.0,
 	},
 }
 const PROMOTE_BARRACKS := 2 # barracks level needed to promote troops
@@ -151,7 +166,7 @@ static func _at(values: Array, level: int) -> int:
 ## The fixed map, 1000 x 600 map units. A node with a city name is a city, "" is a road stop. `seed` places the
 ## map's drawn mountains and forests and its parchment stains (ui/map_screen.gd); a generated map brings its own.
 ## `ground` is what a field battle on the node is fought on (GROUND), chosen to match the drawing near the node:
-## mountains -> hills, a wood -> forest, nothing near -> plain. Saint Orrin's Ruin sits in the pale water stains: marsh.
+## mountains -> hills, a wood -> forest, nothing near -> plain; the stops on the roads 1-6-7 and 10-11-9 are river fords (river). Saint Orrin's Ruin sits in the pale water stains: marsh.
 ## City names are the owner's (docs/decisions.md "Names and screens"); change them here only.
 const MAP := {
 	seed = 1307,
@@ -162,12 +177,12 @@ const MAP := {
 		{ pos = Vector2(840, 470), city = "Duskhallow", ground = "plain" }, # 3
 		{ pos = Vector2(280, 380), city = "", ground = "forest" }, # 4
 		{ pos = Vector2(335, 345), city = "", ground = "hills" }, # 5
-		{ pos = Vector2(600, 230), city = "", ground = "plain" }, # 6
+		{ pos = Vector2(600, 230), city = "", ground = "river" }, # 6
 		{ pos = Vector2(730, 170), city = "", ground = "hills" }, # 7
 		{ pos = Vector2(610, 400), city = "", ground = "forest" }, # 8
 		{ pos = Vector2(720, 460), city = "", ground = "hills" }, # 9
 		{ pos = Vector2(330, 520), city = "", ground = "plain" }, # 10
-		{ pos = Vector2(560, 540), city = "", ground = "plain" }, # 11
+		{ pos = Vector2(560, 540), city = "", ground = "river" }, # 11
 		{ pos = Vector2(900, 300), city = "", ground = "forest" }, # 12
 	],
 	roads = [

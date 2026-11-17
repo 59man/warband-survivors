@@ -247,8 +247,12 @@ func test_auto_resolve_losses_bounded() -> void:
 	T.eq(r.winner, 0, "stronger wins")
 	T.ok(r.survivors[0].spearman >= 25 and r.survivors[0].archer >= 16, "keeps at least half")
 	T.eq(r.survivors[0].spearman + r.losses[0].get("spearman", 0), 50, "nothing made up")
-	T.eq(r.survivors[1], { }, "loser keeps nothing")
-	T.eq(r.losses[1], { swarm = 80 }, "loser loses everything")
+	T.eq(
+		r.survivors[1].get("swarm", 0),
+		floori(80 * CampaignData.AUTO_ROUT_KEEP),
+		"the loser of a field battle keeps its rout share",
+	)
+	T.eq(r.losses[1].get("swarm", 0), 80 - floori(80 * CampaignData.AUTO_ROUT_KEEP), "and loses the rest")
 
 
 func test_odds_from_the_persons_side() -> void:
@@ -290,7 +294,11 @@ func test_ai_vs_ai_is_resolved_at_once() -> void:
 	c.add_army(1, 4, { swarm = 100 })
 	T.eq(c.move_army(0, 4), { }, "no battle returned")
 	T.eq(c.state.pending_battle, { }, "nothing pending")
-	T.eq(c.state.armies.size(), 1, "the loser is gone")
+	T.ok(c.state.armies.size() >= 1, "the winner stays")
+	var nodes := { }
+	for a: Dictionary in c.state.armies: # the loser keeps a few troops and retreated: no two hostile armies on one node
+		T.ok(not nodes.has(a.node), "one army at node %d" % a.node)
+		nodes[a.node] = true
 
 # ---- ground from the map node (phase B task 8) ----
 
@@ -337,3 +345,162 @@ func test_two_battles_on_one_node_differ() -> void:
 	var b := c.battle_setup(1.0)
 	T.ok(a.terrain != b.terrain, "another seed, another field")
 	T.ok(a.terrain.size() > 0, "terrain at all")
+
+# ---- river grounds (phase 3 task 10) ----
+
+
+func test_river_ground_field_battle_gets_a_river() -> void:
+	T.eq(CampaignData.GROUND.river.get("river", false), true, "GROUND.river is marked")
+	for n in [6, 11]:
+		T.eq(CampaignData.MAP.nodes[n].ground, "river", "node %d is a river ground" % n)
+		var st := _field_at(n).battle_setup(1.0)
+		T.eq(st.rivers.size(), 1, "node %d: one river" % n)
+		T.eq(st.crossings.size(), GameData.RIVER.fords + 1, "node %d: a bridge and the fords" % n)
+		T.ok(st.holder == 1, "the defender holds")
+		for z in st.start_zones():
+			T.ok(not z.intersects(st.rivers[0].grow(GameData.RIVER.terrain_gap - 0.1)), "deploy strip clear of the river")
+		for f in st.terrain:
+			for r in st.river_clear():
+				T.ok(
+					f.pos.clamp(r.position, r.end).distance_to(f.pos) >= f.r - 0.01,
+					"terrain keeps off the river",
+				)
+	var forest := _field_at(4).battle_setup(1.0)
+	T.ok(forest.rivers.is_empty() and forest.crossings.is_empty(), "a forest node has no river")
+
+
+func test_river_ground_same_seed_same_setup() -> void:
+	var a := _field_at(6).battle_setup(1.0)
+	var b := _field_at(6).battle_setup(1.0)
+	T.eq(a.terrain, b.terrain, "same terrain")
+	T.eq(a.rivers, b.rivers, "same river")
+	T.eq(a.crossings, b.crossings, "same crossings")
+
+
+func test_river_ground_never_in_a_siege_or_sally() -> void: # the battle is moved onto river node 6, so only the guard keeps the river out
+	T.ok(CampaignData.GROUND[CampaignData.MAP.nodes[6].ground].get("river", false), "node 6 is a river ground")
+	var siege := with_siege()
+	siege.state.pending_battle.node = 6
+	T.eq(siege.state.pending_battle.kind, "siege", "a siege")
+	T.ok(siege.battle_setup(1.0).rivers.is_empty(), "a siege has no river")
+	var c := with_siege() # a real sally: the city's owner sallies out of the besieged city (kind "field", sally = true)
+	var city: int = c.state.pending_battle.city
+	c.state.pending_battle = { }
+	c.state.current = c.state.cities[city].owner
+	var pb := c.sally(city)
+	T.ok(not pb.is_empty(), "the sally is pending")
+	T.eq(pb.kind, "field", "a sally is a field battle")
+	T.ok(pb.get("sally", false), "flagged as a sally")
+	pb.node = 6
+	T.ok(c.battle_setup(1.0).rivers.is_empty(), "a sally has no river")
+
+
+func test_river_ground_save_unchanged() -> void:
+	T.eq(CampaignData.SAVE_VERSION, 3, "save version")
+	var c := Campaign.create(1)
+	var d := c.state.to_dict()
+	T.eq(CampaignState.from_dict(d).to_dict(), d, "round trip")
+	T.ok(not JSON.stringify(d).contains("river"), "the save names no river")
+
+
+func _field_at(node: int) -> Campaign:
+	var c := Campaign.create(1)
+	c.add_army(1, node, { swarm = 100 })
+	c.state.armies[0].node = c.path(node, 0)[1]
+	c.move_army(0, node)
+	return c
+
+
+## Task 11 (ruling 10): a beaten army that still has troops retreats to its faction's rally city after a field battle.
+func _beaten(winner: int, left := 30) -> Array:
+	var c := with_field_battle()
+	var st := c.battle_setup(1.0)
+	var r := all_alive(st, winner)
+	var loser := 1 - winner
+	r.losses[loser] = { } # the loser keeps `left` of its first troop type
+	var key: String = st.sides[loser].units.keys()[0]
+	r.survivors[loser] = { key: left }
+	return [c, st, r]
+
+
+func test_a_beaten_army_retreats_to_its_rally_city() -> void:
+	var x := _beaten(0)
+	var c: Campaign = x[0]
+	c.apply_result(x[1], x[2])
+	var dead: Dictionary = c.state.armies[c.army_index(1)]
+	T.eq(dead.node, c._rally_node(1), "the Dead army is at its rally city")
+	T.ok(dead.node != 4, "it left the battle node")
+	T.eq(dead.moves_left, 0, "no moves left this round")
+	T.eq(dead.units, { swarm = 30 }, "its survivors came along")
+	var humans: Dictionary = c.state.armies[c.army_index(0)]
+	T.eq(humans.node, 4, "the winner stays on the node")
+	c._new_round()
+	T.eq(
+		c.state.armies[c.army_index(1)].moves_left,
+		CampaignData.ARMY_MOVES,
+		"moves are back next round",
+	)
+
+
+func test_a_drawn_field_battle_sends_both_surviving_armies_home() -> void:
+	var c := with_field_battle()
+	var st := c.battle_setup(1.0)
+	var r := all_alive(st, -1) # both sides fully routed: no winner, survivors on both
+	c.apply_result(st, r)
+	for f in 2:
+		var a: Dictionary = c.state.armies[c.army_index(f)]
+		T.eq(a.node, c._rally_node(f), "faction %d is at its rally city" % f)
+		T.eq(a.moves_left, 0, "faction %d has no moves left" % f)
+	T.ok(c.state.pending_battle.is_empty(), "the battle is closed")
+
+
+func test_the_rule_is_the_same_for_every_faction() -> void:
+	var x := _beaten(1) # the Dead win, the Humans' attacker retreats
+	var c: Campaign = x[0]
+	c.apply_result(x[1], x[2])
+	var humans: Dictionary = c.state.armies[c.army_index(0)]
+	T.eq(humans.node, c._rally_node(0), "the Humans' army is at its rally city")
+	T.eq(humans.moves_left, 0, "no moves left")
+	T.eq(c.state.armies[c.army_index(1)].node, 4, "the winner stays")
+
+
+func test_a_loser_on_its_own_city_stays() -> void:
+	var x := _beaten(0)
+	var c: Campaign = x[0]
+	var home := c._rally_node(1)
+	c.state.armies[c.army_index(1)].node = home
+	c.state.armies[c.army_index(1)].moves_left = 2
+	c.apply_result(x[1], x[2])
+	var dead: Dictionary = c.state.armies[c.army_index(1)]
+	T.eq(dead.node, home, "already home: it stays")
+	T.eq(dead.moves_left, 2, "nothing changes")
+
+
+func test_a_loser_with_no_troops_is_removed_not_moved() -> void:
+	var x := _beaten(0, 0)
+	var c: Campaign = x[0]
+	x[2].survivors[1] = { }
+	c.apply_result(x[1], x[2])
+	T.eq(c.army_index(1), -1, "an army with no troops is gone")
+
+
+func test_a_siege_result_moves_nobody() -> void:
+	var c := with_siege()
+	var st := c.battle_setup(1.0)
+	var r := all_alive(st, 1) # the defenders hold; the besiegers keep troops
+	r.survivors[0] = { swarm = 30 }
+	r.losses[0] = { swarm = 270 }
+	var node: int = c.state.armies[c.army_index(c.state.pending_battle.attacker)].node
+	c.apply_result(st, r)
+	var besieger: Dictionary = c.state.armies[c.army_index(1)]
+	T.eq(besieger.node, node, "the beaten besieger stays at the city")
+
+
+func test_a_calculated_field_battle_retreats_too() -> void:
+	var c := with_field_battle({ swarm = 40 })
+	c.state.armies[0].units = { spearman = 400 }
+	c.auto_resolve()
+	var dead: Dictionary = c.state.armies[c.army_index(1)] if c.army_index(1) >= 0 else { }
+	T.ok(not dead.is_empty(), "the loser keeps AUTO_ROUT_KEEP of its troops: an army remains")
+	T.eq(dead.node, c._rally_node(1), "it is at its rally city")
+	T.eq(dead.moves_left, 0, "no moves left")

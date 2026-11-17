@@ -7,6 +7,9 @@ extends SceneTree
 ## Phase B Task 5: 24 more siege matchups (56 to 79), `AUTO_SIEGE agree=N/24 loss_err=X`: village (180 Dead) and town
 ## (600 Dead) x who attacks x the attacker 1 or 2 times stronger x three states: no ladders, every ladder spot
 ## taken, every ladder and a starving defender (`hungry`: damage x GameData.HUNGRY_DMG in the sim and calculated).
+## Task 11 (phase 3): the field setups are the campaign's (a river ground gets a river, the defender is the `holder`),
+## and `AUTO_LOSER` is the mean over the 28 field matchups of |calculated - fought| for the beaten side's loss share
+## (AUTO_ROUT_KEEP: the loser keeps the rest).
 ## Then a held-out set (never used to fit the AUTO_* weights) of other unit mixes (archer-heavy, rider-heavy, an
 ## infantry-only Humans army against a Dead army with many shooters and chargers, and an even Dead mix): field and siege
 ## x who attacks x the attacker 1 or 2 times stronger x a Dead army of 300 (a town), 32 matchups, printed as
@@ -180,6 +183,7 @@ static func setup(m: Dictionary, seed: int) -> BattleSetup:
 	else:
 		st.sides[0].at = Vector2(0.3 * st.arena.size.x, st.arena.size.y / 2.0)
 		st.sides[1].at = Vector2(0.7 * st.arena.size.x, st.arena.size.y / 2.0)
+		st.holder = 1 # as Campaign: the defender stood on the ground and waits for the attacker (the computer's plan reads it)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	if m.kind == "siege":
@@ -193,7 +197,11 @@ static func setup(m: Dictionary, seed: int) -> BattleSetup:
 		var g: Dictionary = CampaignData.GROUND[
 			CampaignData.GROUND.keys()[seed % CampaignData.GROUND.size()]
 		]
-		st.terrain = BattleSetup.ground_terrain(rng, st.arena, g, st.start_zones())
+		var clear := st.start_zones()
+		if g.get("river", false): # as Campaign.battle_setup: a river ground is fought across a river (Task 11)
+			st.add_river(rng)
+			clear.append_array(st.river_clear())
+		st.terrain = BattleSetup.ground_terrain(rng, st.arena, g, clear)
 	if m.kind == "siege":
 		st.drop_terrain_near_city()
 	return st
@@ -232,6 +240,7 @@ func _report() -> void:
 	var agree := [0, 0, 0] # fitted, held out, siege variants
 	var err := [0.0, 0.0, 0.0]
 	var n := [0, 0, 0]
+	var loser := { err = 0.0, fought = 0.0, calc = 0.0, n = 0 } # the beaten side of the field battles (Task 11)
 	for m in all.size():
 		if not fought.has(str(m)):
 			printerr("no fought result for matchup %d: run the --fight shards first" % m)
@@ -253,6 +262,13 @@ func _report() -> void:
 		agree[g] += 1 if ok else 0
 		err[g] += absf(fl - cl)
 		n[g] += 1
+		if all[m].kind == "field":
+			var fl2 := _loser_loss(f)
+			var cl2 := _loser_loss(c)
+			loser.err += absf(fl2 - cl2)
+			loser.fought += fl2
+			loser.calc += cl2
+			loser.n += 1
 		var st0 := setup(all[m], 1)
 		print(
 			(
@@ -273,6 +289,10 @@ func _report() -> void:
 	print("AUTO agree=%d/%d loss_err=%.3f" % [agree[0], n[0], err[0] / n[0]])
 	print("AUTO_HOLDOUT agree=%d/%d loss_err=%.3f" % [agree[1], n[1], err[1] / n[1]])
 	print("AUTO_SIEGE agree=%d/%d loss_err=%.3f" % [agree[2], n[2], err[2] / n[2]])
+	print(
+		"AUTO_LOSER loser_err=%.3f fought_loss=%.3f calc_loss=%.3f n=%d"
+		% [loser.err / loser.n, loser.fought / loser.n, loser.calc / loser.n, loser.n]
+	)
 
 
 static func _count(st: BattleSetup, side: int) -> int:
@@ -287,6 +307,14 @@ static func _att_wins(runs: Array) -> int:
 	for r: Dictionary in runs:
 		n += 1 if int(r.winner) == 0 else 0
 	return n
+
+
+## The share of troops the beaten side lost, averaged over the seeds (a battle with no winner counts 1).
+static func _loser_loss(runs: Array) -> float:
+	var s := 0.0
+	for r: Dictionary in runs:
+		s += r.loss[1 - int(r.winner)] if int(r.winner) >= 0 else 1.0
+	return s / runs.size()
 
 
 static func _winner_loss(runs: Array) -> float:
