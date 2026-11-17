@@ -34,18 +34,21 @@ static func hit_multiplier(a: SimUnit, t: SimUnit) -> float:
 	return m
 
 
-static func charge_applies(a: SimUnit, t: SimUnit) -> bool:
+## `side` is hit_side(a, t) when the caller has it already (-1: worked out here).
+static func charge_applies(a: SimUnit, t: SimUnit, side := -1) -> bool:
 	if a.ranged or a.charge <= 1.0 or a.run < GameData.CHARGE_RUN or a.mods.has("no_charge"):
 		return false
-	return not (t.cls == "inf" and t.run == 0.0 and hit_side(a, t) == FRONT) # standing infantry is braced from the front
+	if t.cls != "inf" or t.run != 0.0:
+		return true
+	return (side if side >= 0 else hit_side(a, t)) != FRONT # standing infantry is braced from the front
 
 
-static func damage(a: SimUnit, t: SimUnit) -> float:
+static func damage(a: SimUnit, t: SimUnit, side := -1) -> float:
 	var d := a.dmg * hit_multiplier(a, t)
 	if not a.ranged:
-		var side := hit_side(a, t)
-		if side == FLANK:
+		var s := side if side >= 0 else hit_side(a, t)
+		if s == FLANK:
 			d *= GameData.FLANK_DMG
-		elif side == REAR:
+		elif s == REAR:
 			d *= GameData.REAR_DMG
-	return d * a.charge if charge_applies(a, t) else d
+	return d * a.charge if charge_applies(a, t, side) else d

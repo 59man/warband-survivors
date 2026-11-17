@@ -484,7 +484,20 @@ static func _field_help() -> String:
 		GameData.REAR_DMG,
 	]
 	t += "fought; troops holding a line face the way the line faces. Infantry that stands still braces against a charge from the front\n"
-	t += "only: a charge into its side or back gets the full bonus."
+	t += "only: a charge into its side or back gets the full bonus.\n"
+	var m: Dictionary = GameData.MORALE
+	t += "MORALE: every troop has morale (the Captain has none and never routs). It falls when an ally dies within %d m, when it is hit\n" % roundi(m.ally_death_r)
+	t += "from the side or behind, when a charge lands on it, when %d or more foes stand round it and outnumber its friends %s to 1, and when\n" % [
+		m.outnumber_min,
+		str(snappedf(m.outnumber_ratio, 0.1)),
+	]
+	t += "the Captain falls. It recovers with no foe within %d m, and near the Captain. At zero the unit routs: it ignores orders, runs from\n" % roundi(m.calm_r)
+	t += "the foe at x%.1f speed and is cut down from behind. A routed unit with no foe within %d m rallies and returns to its line; one that\n" % [
+		m.rout_speed,
+		roundi(m.rally_safe),
+	]
+	t += "reaches the edge of the field has fled and survives. A battle ends when a side has nobody left fighting: armies are beaten, not\n"
+	t += "killed. Humans and the Dead follow the same rules; only their units' numbers differ."
 	return t
 
 

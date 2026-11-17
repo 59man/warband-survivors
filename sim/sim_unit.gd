@@ -32,6 +32,11 @@ var terrain := ""
 var mods := { }
 var buff_time := 0.0
 var survived := 0
+var morale := 0.0 # field battles: falls to 0 and the unit routs (see GameData.MORALE); 0 max_morale = never routs
+var max_morale := 0.0
+var routed := false # running from the field: no target, takes no order (BattleSim._update); rallies or has fled
+var fled := false # reached the arena edge while routed: left the field, dead = true for every loop, a survivor in the result
+var flee_dir := Vector2.LEFT # where a routed unit runs, set when it thinks
 var mode: BattleSim.Mode = BattleSim.Mode.FREE # set when the unit thinks
 
 
@@ -54,6 +59,9 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.ranged = u.reach >= GameData.RANGED_REACH
 	u.arc = d.get("arc", false)
 	u.slot = pos
+	if not d.get("structure", false) and d.cls != "hero":
+		u.max_morale = d.get("morale", GameData.MORALE.default)
+		u.morale = u.max_morale
 	u.structure = d.get("structure", false)
 	if u.structure:
 		u.mods = { ranged_in = d.get("ranged_in", 1.0), cav_in = d.get("cav_in", 1.0) } # Combat reads it like a terrain's

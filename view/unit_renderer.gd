@@ -78,6 +78,10 @@ func sync(units: Array[SimUnit], blend: float, dt: float, sim_time: float) -> vo
 	_stamp += 1
 	var drawn := 0
 	for u in units:
+		if u.fled: # ran off the field: gone at once, no fall
+			if _slots.has(u.id):
+				_release(u.id)
+			continue
 		var s: Slot = _slots.get(u.id)
 		if s == null:
 			if u.dead or u.structure: # the gate is drawn by the city, not here

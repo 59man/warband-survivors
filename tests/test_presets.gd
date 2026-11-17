@@ -31,3 +31,14 @@ func test_mirror_is_deterministic() -> void:
 			s.step()
 		hs.append(s.state_hash())
 	T.eq(hs[0], hs[1], "same hash")
+
+
+func test_mirror_ends_with_the_loser_routed_not_killed() -> void:
+	var s := BattleSim.new(Presets.make("mirror", 1))
+	while not s.over() and s.time < 120.0:
+		s.step()
+	T.ok(s.over(), "the battle ended")
+	var loser := 1 - s.winner()
+	T.ok(s.routed_share(loser) > 0.5, "the loser's survivors are routed: %.2f" % s.routed_share(loser))
+	T.ok(not s.result().survivors[loser].is_empty(), "the loser has survivors")
+	T.eq(s.fighting(loser), 0, "none of them fighting")

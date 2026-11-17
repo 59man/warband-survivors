@@ -26,7 +26,7 @@ static func assign(sim: BattleSim, side: SimSide) -> void:
 		follow[g] = []
 	var holds := { } # holding band id to its units
 	for u in sim.units:
-		if u.side != side.index or u.dead or u.band == -1:
+		if u.side != side.index or u.dead or u.routed or u.band == -1: # a routed unit takes no slot
 			continue
 		var order: int = side.bands[u.band].order
 		if order == BattleSim.Order.FOLLOW:

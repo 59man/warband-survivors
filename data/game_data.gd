@@ -31,6 +31,7 @@ const UNITS := {
 		up = 30,
 		next = "spearman",
 		charge = 1.3,
+		morale = 45.0,
 	},
 	"spearman": {
 		name = "Spearman",
@@ -44,6 +45,7 @@ const UNITS := {
 		speed = 8.75,
 		radius = 0.5,
 		charge = 1.4,
+		morale = 65.0,
 	},
 	"hunter": {
 		name = "Hunter",
@@ -60,6 +62,7 @@ const UNITS := {
 		cost = 25,
 		up = 35,
 		next = "archer",
+		morale = 35.0,
 	},
 	"archer": {
 		name = "Archer",
@@ -73,6 +76,7 @@ const UNITS := {
 		attack_time = 1.0,
 		speed = 8.75,
 		radius = 0.45,
+		morale = 45.0,
 	},
 	"squire": {
 		name = "Squire",
@@ -89,6 +93,7 @@ const UNITS := {
 		up = 40,
 		next = "rider",
 		charge = 2.2,
+		morale = 45.0,
 	},
 	"rider": {
 		name = "Rider",
@@ -102,6 +107,7 @@ const UNITS := {
 		speed = 15.5,
 		radius = 0.5,
 		charge = 2.6,
+		morale = 60.0,
 	},
 	"swarm": {
 		name = "Ghoul",
@@ -115,6 +121,7 @@ const UNITS := {
 		speed = 4.75,
 		radius = 0.35,
 		cost = 8,
+		morale = 40.0,
 	},
 	"charger": {
 		name = "Charger",
@@ -130,6 +137,7 @@ const UNITS := {
 		charge = 2.0,
 		breaks_walls = true, # an army with one can assault a walled city without ladders (campaign siege)
 		cost = 30,
+		morale = 50.0,
 	},
 	"shooter": {
 		name = "Hexer",
@@ -143,6 +151,7 @@ const UNITS := {
 		speed = 4.5,
 		radius = 0.4,
 		cost = 20,
+		morale = 30.0,
 	},
 	# A siege structure, not a troop: nobody recruits it, it never moves and the sim keeps it out of every count and
 	# group. BattleSetup.gate sets its hit points for a battle. ranged_in: arrows (ranged_in) and cavalry (cav_in) do this share of their damage to it.
@@ -197,6 +206,36 @@ const FACTIONS := {
 
 ## Rock-paper-scissors: key class beats value class. Same rule for every side.
 const BEATS := { "inf": "cav", "cav": "rng", "rng": "inf" }
+## Morale (phase 3, field battles without waves only; BattleSim.morale_on). Every troop has `morale` in its UNITS block
+## (MORALE.default if it has none); the hero and structures have none and never rout. It falls by ally_death for each
+## own unit that dies within ally_death_r metres, flank_hit / rear_hit per melee hit from that side, charged when a
+## charge bonus lands, outnumber_rate per second while at least outnumber_min foes stand in its 3x3 crowd cells and they
+## are outnumber_ratio times its friends there, and hero_fall for every unit of a side whose hero dies. It recovers
+## recover_rate per second with no foe within calm_r, plus hero_aura_rate within WAR_CRY_RADIUS of its living hero. At 0
+## the unit routs: it runs rout_speed times its speed away from the nearest foe within rout_look (else to the arena edge
+## nearest its side's start) and has fled at the edge. A routed unit with no foe within rally_safe gains rally_rate per
+## second and rallies at rally_at times its max. waver_at: below this share of max a unit shows as wavering (Task 3).
+const MORALE := {
+	default = 50.0,
+	ally_death = 6.0,
+	ally_death_r = 7.0,
+	flank_hit = 2.5,
+	rear_hit = 5.0,
+	charged = 12.0,
+	outnumber_rate = 6.0,
+	outnumber_min = 3,
+	outnumber_ratio = 1.5,
+	hero_fall = 20.0,
+	recover_rate = 2.0,
+	calm_r = 12.0,
+	hero_aura_rate = 2.0,
+	rout_speed = 1.3,
+	rout_look = 30.0,
+	rally_safe = 25.0,
+	rally_rate = 5.0,
+	rally_at = 0.5,
+	waver_at = 0.5,
+}
 const ADV := 1.5 # damage multiplier with advantage
 const DISADV := 0.7 # damage multiplier against your counter
 

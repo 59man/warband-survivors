@@ -108,3 +108,120 @@ Results are the same as before to the printed digit (`time_s` 95.2, 9.7 -> 9.0 f
 
 Look: `--shot=build/shots/t1`, `t1_help4.png` (FIELD RULES, five lines, fits the panel, 18 px text) and `t1_help2.png`
 (the longer charge line still fits the panel width) read fine at 1280x800.
+
+## Task 2: Morale, routing, rally, the end of a battle
+
+Done as the brief says (`BattleSim.morale_on` = field battle without waves; `MORALE` dict and `morale` in every troop block
+of `GameData`; `SimUnit.morale/max_morale/routed/fled`; events `rout`, `rally`, `fled`; `fighting(side)`,
+`routed_share(side)`, `last_death`; `over()`/`winner()` count only fighting units, `result()` counts fled and routed units as
+survivors; `Formations.assign`, `group_ids`, `_own_ids` and `_band_size` skip routed units; the renderer releases a `fled`
+unit in the very next frame; help page 4 has the MORALE paragraph, built from `GameData.MORALE`).
+
+Differences from the brief and choices where it was silent:
+- **The hero and structures have `max_morale = 0`**, not a number: "never routs" is data (a unit block with no `morale`
+  and `cls == "hero"` or `structure`), and every morale rule skips `max_morale <= 0`. The hero is a "fighting" unit
+  and counts in `fighting()`, but not in `routed_share()` (troops only).
+- `rally_safe` is a distance (25 m), as in the Interfaces list, not seconds; the time to rally is
+  `rally_at x max / rally_rate` seconds (test `test_routed_unit_rallies_after_a_calm_while`).
+- The hero's aura counts while the unit is below max morale, calm or not (it works against `outnumber_rate`).
+- "Calm" is the unit's own target or `_nearest(u, pos, calm_r)` and is only asked when the unit is below max morale
+  (cheap: most units are at full morale most of the time).
+- The morale step and the rout/rally think run on the unit's own think step only (`(step + id) % THINK_EVERY`), not on the
+  extra re-thinks an order change causes, so the rates are per second exactly.
+- A routed unit runs in a straight line (no path round blocked ground): boxed in, it stays where it is, routed, until it
+  is cut down or rallies (`ponytail:` comment in `_run_from_foe`). It never blocks `over()` (only fighting units count).
+  Test `test_a_boxed_in_routed_unit_neither_loops_nor_blocks_the_end` pins it (a walled 8 x 4 m room, three foes outside).
+- `_ghead` is filled with -1 at construction (a death before the first step would walk the zero-filled grid).
+- Task 1 leftovers done: `Combat.damage` and `Combat.charge_applies` take an optional `side` and `_hit` computes
+  `Combat.hit_side` once per hit (it was up to four times); results unchanged (`test_a_side_given_to_damage_and_charge_changes_nothing`).
+  The dead `var s := u("spearman"); s.run = 0.0` lines in `tests/test_combat.gd` are gone.
+- `tests/test_sim_core.gd::test_field_hash_unchanged` changed on purpose: 2354434292 -> 4129782303 (morale changes a field
+  battle). `skirmish` and `siege` hashes after 300 steps (seed 1) are unchanged from Task 1 and pinned in `test_morale.gd`:
+  3289519271 and 1697559780 (measured on HEAD before editing). Also unchanged by the same measure: `last_stand` 2382715836,
+  `defence` 3380369871.
+
+### Final `MORALE` values (tuned, `data/game_data.gd`)
+
+```
+default 50  ally_death 6 within 7 m  flank_hit 2.5  rear_hit 5  charged 12
+outnumber: 6/s while >= 3 foes in the 3x3 crowd cells and foes >= 1.5 x friends
+hero_fall 20  recover 2/s with no foe within 12 m  hero_aura 2/s within WAR_CRY_RADIUS
+rout_speed 1.3  rout_look 30  rally_safe 25  rally_rate 5/s  rally_at 0.5  waver_at 0.5
+unit morale: recruit 45, spearman 65, hunter 35, archer 45, squire 45, rider 60, swarm 40, charger 50, shooter 30
+```
+The brief's first guesses (ally_death 2-ish, outnumber_ratio 2) left `mirror` without a single rout; the values above were
+reached in four steps (measured with a scratch script over seeds 1 to 3, the table below).
+
+### Measured (AI plays both sides, seeds 1 to 3; `routs` is cumulative `rout` events, `loss@30%` the other side's share dead when one side's routs first reached 30 % of its troops)
+
+Before (Task 1 HEAD, no morale), the same battles:
+
+```
+field   s1 time=17.2 survivors 0:{...rider:1,spearman:156} 1:{}     s2 time=17.9 1:{}     s3 time=17.6 1:{}
+mirror  s1 time=14.0 1:{archer:14}   s2 time=12.6 1:{archer:20}   s3 time=12.5 0:{archer:19}
+```
+
+After (troops only, the hero excluded; side 0 = humans, 1 = the dead in `field`):
+
+```
+field  s1 time=31.3 routs=[27,491] rallies=[17,58] dead=[29,557] first_death=7.2 first_rout=7.4 routs_by_10s=[0,23]  30%@10.7s loss@30%=0.03 left=[411,3]
+field  s2 time=15.4 routs=[7,496]  rallies=[0,0]   dead=[15,316] first_death=7.3 first_rout=8.3 routs_by_10s=[2,18]  30%@11.5s loss@30%=0.03 left=[425,244]
+field  s3 time=15.3 routs=[10,482] rallies=[2,0]   dead=[21,333] first_death=7.2 first_rout=7.4 routs_by_10s=[2,19]  30%@10.8s loss@30%=0.03 left=[419,227]
+mirror s1 time=9.8  routs=[25,9]   rallies=[0,0]   dead=[43,29] first_death=2.4 first_rout=3.3 routs_by_10s=[25,9]  30%@8.8s  loss@30%=0.47 left=[17,31]
+mirror s2 time=27.8 routs=[21,28]  rallies=[7,11]  dead=[50,46] first_death=2.5 first_rout=3.6 routs_by_10s=[15,21] 30%@7.3s  loss@30%=0.42 left=[10,14]
+mirror s3 time=11.3 routs=[22,19]  rallies=[0,0]   dead=[43,32] first_death=2.4 first_rout=3.1 routs_by_10s=[20,19] 30%@7.3s  loss@30%=0.45 left=[17,28]
+```
+(seeds 4 to 7 as a check: field the same shape, mirror `loss@30%` 0.50, 0.62, 0.35, 0.68; seeds 5 and 7 miss the target.)
+
+Reading: in `field` the loser (the Dead, 560 against 440) routs 86 to 100 % of its troops and 30 % of them by about 11 s, when
+the winner has lost 3 % (target: before it has lost half). In `mirror` seeds 1 to 3 the loser reaches 30 % routed when the
+winner has lost 42 to 47 % (target met; seeds 5 and 7 are not). Not met as the brief words it: "a side rarely routs in the
+first 10 seconds". In `field` it holds (no rout before 7.4 s, 18 to 23 of 560 by 10 s, first contact is at 7.2 s). In `mirror`
+the armies meet at 2.4 s and the whole battle lasts 10 to 14 s, so the same morale that breaks the loser before the winner
+has lost half also breaks a few units 0.7 s after the first death: the two targets conflict there; I put the 30 % target
+first and a four-value variant with gentler shocks (ally_death 5, charged 8) missed it (loss@30% 0.48 to 0.67).
+
+Battle length: `field` 17.2 -> 31.3 (seed 1), 15.4, 15.3 s (seeds 2, 3): a routed unit that rallies comes back and is cut
+down later (seed 1: 58 rallies); where the routed run off the edge (seeds 2, 3: 227 and 244 `fled`) the battle ends before
+the last of them is dead. `mirror` 14.0 -> 9.8, 12.6 -> 27.8 (rallies), 12.5 -> 11.3.
+
+Step cost, `godot --headless --path . -s tests/scripted_battle.gd -- --preset=field --seed=1 --size=1.99 --profile`:
+
+```
+BATTLE preset=field winner=0 time=37.6 survivors=0{hero:1,archer:238,recruit:159,rider:136,spearman:318};1{swarm:3} step_avg=9.01 step_max=80.16 peak_units=1988
+PROFILE grid=0.71 orders=0.14 think=6.17 move=2.00
+```
+`step_avg` 12.46 -> 9.01 ms is not a like-for-like drop: the average runs over a longer battle with most units routed or fled. The cost of
+the morale code itself, measured on the same 2000-unit battle with `morale_on` forced off and on, 100-step windows, ms/step:
+off 15.74 14.11 12.12 11.31 10.01 9.81; on 15.58 14.11 12.09 10.45 9.34 6.19 (the two runs agree to 1 % while armies march and
+fight). At 3000 units, steps 300 to 600: 16.39 off, 16.54 on (+0.9 %). Both are noise-level; `test_step_cost_at_3000_units`
+(limit 17 ms) reads 16.4 to 16.9 on this shared machine, close to its limit, the same code with morale off reads 16.4 to 16.6
+(Task 1's tree was at about 15.2 when the limit was set; the machine is busier now).
+
+The six scripted battles and the campaign (selfcheck exit 0, TESTS passed=612 failed=0):
+
+```
+BATTLE preset=skirmish winner=0 time=68.9 survivors=0{hero:1,hunter:4,recruit:7};1{} step_avg=0.07 step_max=0.44 peak_units=34
+BATTLE preset=last_stand winner=1 time=39.4 survivors=0{};1{shooter:33,swarm:266,charger:31} step_avg=0.55 step_max=4.94 peak_units=330
+BATTLE preset=mirror winner=1 time=9.8 survivors=0{archer:7,rider:4,spearman:6};1{archer:20,rider:4,spearman:7} step_avg=0.40 step_max=2.20 peak_units=120
+BATTLE preset=field winner=0 time=31.3 survivors=0{hero:1,archer:120,recruit:80,rider:51,spearman:160};1{charger:1,swarm:2} step_avg=4.01 step_max=33.50 peak_units=1001
+BATTLE preset=siege winner=0 time=20.2 survivors=0{hero:1,archer:93,recruit:100,rider:50,spearman:148};1{} step_avg=4.61 step_max=33.03 peak_units=761
+BATTLE preset=defence winner=0 time=38.2 survivors=0{hero:1,archer:72,recruit:60,spearman:100};1{} step_avg=3.21 step_max=40.20 peak_units=941
+CAMPAIGN seed=1 turns=81 result=none battles=8 fought=8 calculated=0 cities=0,1,1,1 winner=-1 changes=9 took=humans:4,dead:5 recruited=humans:740,dead:2830
+```
+`skirmish`, `last_stand`, `siege` and `defence` are the Task 1 lines to the printed digit (no morale runs there). `field`
+(the humans keep 51 riders instead of 1, since the Dead rout and are not all killed; all but 3 of the Dead die in the end
+after rallying) and `mirror` changed, as intended. The `CAMPAIGN` line equals the one after Task 1 to the digit (8 battles, same recruits, same cities). Auto-resolve is untouched: Task
+11 re-fits it against fought battles (these outcomes moved: routed troops survive, so the loser's losses are lower).
+
+Siege balance after (`tests/siege_balance.gd`, ladders=0, 173 s) equals the Task 1 record to the digit:
+
+```
+SIEGE ladders=0 case=walls_hold wins=5/5 gate_break_s=- time_s=95.2 breaks=0 lost_whole=0 attackers=1117 ratio=1.50
+SIEGE ladders=0 case=no_walls wins=0/5 gate_break_s=- time_s=9.0 breaks=0 lost_whole=5 attackers=1117 ratio=1.50
+SIEGE ladders=0 case=assault wins=0/5 gate_break_s=29.5 time_s=50.6 breaks=5 lost_whole=0 attackers=1861 ratio=2.50
+```
+
+Look: `--shot=build/shots/t2`, `t2_help4.png` (FACING and MORALE paragraphs together: 12 lines at 18 px fill the panel down to the
+buttons, no room for another paragraph on this page: Tasks 4 and 8 that add paragraphs here need a smaller font or a fifth
+page).

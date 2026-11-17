@@ -160,8 +160,6 @@ func test_structure_target_is_always_front():
 
 
 func test_charge_is_braced_from_the_front_only():
-	var s := u("spearman")
-	s.run = 0.0
 	for deg in [0.0, 90.0, 180.0]:
 		var f := hit_from("rider", deg)
 		f[0].run = 10.0
@@ -174,3 +172,14 @@ func test_moving_spearman_is_never_braced():
 	f[0].run = 10.0
 	f[1].run = 1.0
 	T.ok(Combat.charge_applies(f[0], f[1]), "moving infantry from the front")
+
+
+func test_a_side_given_to_damage_and_charge_changes_nothing():
+	for deg in [0.0, 90.0, 180.0]:
+		for key in ["rider", "archer"]:
+			var f := hit_from(key, deg)
+			f[0].run = 10.0
+			f[1].run = 0.0
+			var side := Combat.hit_side(f[0], f[1])
+			T.eq(Combat.damage(f[0], f[1], side), Combat.damage(f[0], f[1]), "damage %s from %d" % [key, deg])
+			T.eq(Combat.charge_applies(f[0], f[1], side), Combat.charge_applies(f[0], f[1]), "charge %s from %d" % [key, deg])

@@ -102,6 +102,16 @@ func test_field_rules_page_states_the_facing_rule() -> void:
 	T.ok(BattleHud.help_text().contains("stands still and is hit from the front"), "the braced line says front")
 
 
+func test_field_rules_page_states_the_morale_rules() -> void:
+	var page: String = BattleHud.help_pages()[3]
+	T.ok(page.contains("MORALE"), "morale paragraph")
+	T.ok(page.contains("within %d m" % roundi(GameData.MORALE.ally_death_r)), "ally death radius from GameData")
+	T.ok(page.contains("x%.1f speed" % GameData.MORALE.rout_speed), "rout speed from GameData")
+	T.ok(page.contains("rallies"), "rally")
+	T.ok(page.contains("has fled"), "fled")
+	T.ok(page.contains("armies are beaten, not"), "the end of a battle")
+
+
 func test_pause_opens_on_the_first_page() -> void:
 	var b := _paused()
 	b.hud.show_help_page(2)

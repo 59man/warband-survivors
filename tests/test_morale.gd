@@ -1,0 +1,431 @@
+extends RefCounted
+## Morale, routing, rally and the end of a field battle (phase 3 Task 2). Direct calls of _hit, _shake and _think
+## keep each rule on its own; the stepped tests run the whole sim.
+
+const MORALE_STATE_SKIRMISH := 3289519271 # state_hash after 300 steps, seed 1, before morale existed (phase 3 after Task 1)
+const MORALE_STATE_SIEGE := 1697559780
+
+
+func side(faction: String, units: Dictionary, at: Vector2, hero := "") -> Dictionary:
+	return { faction = faction, controller = "ai", hero = hero, units = units, at = at }
+
+
+## A field battle (no waves, so morale is on). `arena` is the base one unless given.
+func field(a: Dictionary, b: Dictionary, arena := Rect2(0, 0, 160, 100)) -> BattleSim:
+	var st := BattleSetup.new()
+	st.seed = 3
+	st.arena = arena
+	st.sides.append(a)
+	st.sides.append(b)
+	return BattleSim.new(st)
+
+
+func put(s: BattleSim, u: SimUnit, p: Vector2, facing := Vector2.RIGHT) -> void:
+	s._teleport(u, p)
+	u.facing = facing
+
+
+## One think of `u` on its own schedule (the morale step runs only on a unit's own think step).
+func think_now(s: BattleSim, u: SimUnit) -> void:
+	s._build_grids()
+	s._step_index = (6 - u.id % 6) % 6
+	s._think(u)
+
+
+func events_of(s: BattleSim, kind: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for e in s.events:
+		if e.kind == kind:
+			out.append(e)
+	return out
+
+
+func test_morale_runs_only_in_field_battles_without_waves() -> void:
+	T.ok(BattleSim.new(Presets.make("field", 1, 0.1)).morale_on, "field")
+	T.ok(BattleSim.new(Presets.make("mirror", 1)).morale_on, "mirror")
+	T.ok(not BattleSim.new(Presets.make("skirmish", 1)).morale_on, "skirmish has waves")
+	T.ok(not BattleSim.new(Presets.make("last_stand", 1)).morale_on, "last_stand has waves")
+	T.ok(not BattleSim.new(Presets.make("siege", 1, 0.1)).morale_on, "siege")
+	T.ok(not BattleSim.new(Presets.make("defence", 1, 0.1)).morale_on, "defence")
+
+
+func test_every_troop_has_morale_and_the_hero_none() -> void:
+	for k: String in GameData.UNITS:
+		var d: Dictionary = GameData.UNITS[k]
+		var u := SimUnit.from_data(k, 0, Vector2.ZERO, 0)
+		if d.get("structure", false) or d.cls == "hero":
+			T.eq(u.max_morale, 0.0, k + " has no morale")
+		else:
+			T.ok(u.max_morale > 0.0, k + " has morale")
+			T.eq(u.morale, u.max_morale, k + " starts full")
+
+
+func test_ally_death_costs_morale_within_the_radius_only() -> void:
+	var s := field(side("humans", { spearman = 3 }, Vector2(60, 50)), side("dead", { swarm = 1 }, Vector2(90, 50)))
+	var v := s.units[0]
+	var near := s.units[1]
+	var far := s.units[2]
+	var att := s.units[3]
+	put(s, v, Vector2(50, 50))
+	put(s, near, Vector2(50 + GameData.MORALE.ally_death_r - 1.0, 50))
+	put(s, far, Vector2(50 + GameData.MORALE.ally_death_r + 3.0, 50))
+	put(s, att, Vector2(50, 51.2))
+	s._build_grids()
+	v.hp = 1.0
+	s._hit(att, v)
+	T.ok(v.dead, "the victim died")
+	T.near(near.morale, near.max_morale - GameData.MORALE.ally_death, 0.001, "near ally")
+	T.eq(far.morale, far.max_morale, "ally beyond the radius")
+	T.eq(att.morale, att.max_morale, "the killer's side is not shaken")
+
+
+func test_flank_rear_and_front_hits() -> void:
+	var s := field(side("humans", { spearman = 3 }, Vector2(60, 50)), side("dead", { swarm = 1 }, Vector2(90, 50)))
+	var att := s.units[3]
+	put(s, att, Vector2(52, 50))
+	var front := s.units[0]
+	put(s, front, Vector2(50, 50), Vector2.RIGHT)
+	var flank := s.units[1]
+	put(s, flank, Vector2(50, 50), Vector2.UP)
+	var rear := s.units[2]
+	put(s, rear, Vector2(50, 50), Vector2.LEFT)
+	for v: SimUnit in [front, flank, rear]:
+		s._hit(att, v)
+	T.eq(front.morale, front.max_morale, "front hit costs nothing")
+	T.near(flank.morale, flank.max_morale - GameData.MORALE.flank_hit, 0.001, "flank hit")
+	T.near(rear.morale, rear.max_morale - GameData.MORALE.rear_hit, 0.001, "rear hit")
+
+
+func test_an_arrow_never_costs_morale_by_side() -> void:
+	var s := field(side("humans", { spearman = 1 }, Vector2(60, 50)), side("dead", { shooter = 1 }, Vector2(90, 50)))
+	var v := s.units[0]
+	put(s, v, Vector2(50, 50), Vector2.LEFT)
+	put(s, s.units[1], Vector2(58, 50))
+	s._hit(s.units[1], v)
+	T.eq(v.morale, v.max_morale, "arrow in the back")
+
+
+func test_a_charge_that_lands_costs_charged() -> void:
+	var s := field(side("humans", { archer = 1 }, Vector2(60, 50)), side("dead", { charger = 1 }, Vector2(90, 50)))
+	var v := s.units[0]
+	var att := s.units[1]
+	put(s, v, Vector2(50, 50), Vector2.RIGHT)
+	put(s, att, Vector2(51, 50))
+	att.run = 10.0
+	T.ok(Combat.charge_applies(att, v), "the charge applies (archers do not brace)")
+	s._hit(att, v)
+	T.near(v.morale, v.max_morale - GameData.MORALE.charged, 0.001, "charged, front hit")
+
+
+func test_outnumbered_unit_loses_morale_per_second() -> void:
+	var s := field(
+		side("humans", { spearman = 3 }, Vector2(60, 50)),
+		side("dead", { swarm = 6 }, Vector2(90, 50)),
+	)
+	var u := s.units[0]
+	put(s, u, Vector2(49.2, 50))
+	put(s, s.units[1], Vector2(48.4, 50.6))
+	put(s, s.units[2], Vector2(50.0, 49.2))
+	for i in 6:
+		put(s, s.units[3 + i], Vector2(50.4 + 0.4 * i, 50.8 + 0.2 * (i % 2)))
+	think_now(s, u)
+	T.near(u.morale, u.max_morale - GameData.MORALE.outnumber_rate * 0.2, 0.001, "6 foes against 2 friends for 0.2 s")
+
+
+func test_evenly_matched_unit_loses_nothing() -> void:
+	var s := field(
+		side("humans", { spearman = 4 }, Vector2(60, 50)),
+		side("dead", { swarm = 3 }, Vector2(90, 50)),
+	)
+	var u := s.units[0]
+	put(s, u, Vector2(49.2, 50))
+	put(s, s.units[1], Vector2(48.4, 50.6))
+	put(s, s.units[2], Vector2(50.0, 49.2))
+	put(s, s.units[3], Vector2(50.0, 50.8))
+	for i in 3:
+		put(s, s.units[4 + i], Vector2(50.4 + 0.4 * i, 50.8))
+	think_now(s, u)
+	T.eq(u.morale, u.max_morale, "3 foes against 3 friends is not outnumbered")
+
+
+func test_calm_unit_recovers_and_the_hero_helps() -> void:
+	var s := field(
+		side("humans", { spearman = 1 }, Vector2(60, 50), "hero"),
+		side("dead", { swarm = 1 }, Vector2(150, 90)),
+	)
+	var u := s.units[1]
+	put(s, s.units[2], Vector2(150, 90))
+	put(s, s.units[0], Vector2(10, 10)) # the hero far away
+	put(s, u, Vector2(60, 50))
+	u.morale = 10.0
+	think_now(s, u)
+	T.near(u.morale, 10.0 + GameData.MORALE.recover_rate * 0.2, 0.001, "calm: recover_rate")
+	put(s, s.units[0], Vector2(60 + GameData.WAR_CRY_RADIUS - 1.0, 50))
+	u.morale = 10.0
+	think_now(s, u)
+	T.near(
+		u.morale,
+		10.0 + (GameData.MORALE.recover_rate + GameData.MORALE.hero_aura_rate) * 0.2,
+		0.001,
+		"calm and by the hero",
+	)
+	u.morale = u.max_morale
+	think_now(s, u)
+	T.eq(u.morale, u.max_morale, "never above max")
+
+
+func test_no_recovery_with_a_foe_near() -> void:
+	var s := field(side("humans", { spearman = 1 }, Vector2(60, 50)), side("dead", { swarm = 1 }, Vector2(90, 50)))
+	put(s, s.units[1], Vector2(60 + GameData.MORALE.calm_r - 2.0, 50))
+	s.units[0].morale = 10.0
+	think_now(s, s.units[0])
+	T.eq(s.units[0].morale, 10.0, "a foe within calm_r: no recovery")
+
+
+func test_hero_fall_shakes_every_own_unit_and_the_hero_never_routs() -> void:
+	var s := field(
+		side("humans", { spearman = 2 }, Vector2(60, 50), "hero"),
+		side("dead", { swarm = 2 }, Vector2(90, 50)),
+	)
+	var hero := s.units[0]
+	put(s, hero, Vector2(30, 50))
+	put(s, s.units[1], Vector2(10, 10)) # far from the hero: still shaken
+	put(s, s.units[2], Vector2(31, 50))
+	s._build_grids()
+	hero.hp = 1.0
+	s._hit(s.units[3], hero)
+	T.ok(hero.dead, "hero died")
+	for i in [1, 2]:
+		T.near(s.units[i].morale, s.units[i].max_morale - GameData.MORALE.hero_fall, 0.001, "own unit %d" % i)
+	T.eq(s.units[4].morale, s.units[4].max_morale, "the other side")
+	var h2 := field(side("humans", { spearman = 1 }, Vector2(60, 50), "hero"), side("dead", { swarm = 1 }, Vector2(90, 50)))
+	h2._shake(h2.units[0], 1000000.0)
+	T.ok(not h2.units[0].routed, "the hero never routs")
+
+
+func test_last_death_is_the_time_of_the_latest_death() -> void:
+	var s := field(side("humans", { spearman = 1 }, Vector2(60, 50)), side("dead", { swarm = 1 }, Vector2(90, 50)))
+	T.eq(s.last_death, 0.0, "none yet")
+	s.time = 5.0
+	put(s, s.units[1], Vector2(61, 50))
+	s.units[0].hp = 1.0
+	s._hit(s.units[1], s.units[0])
+	T.eq(s.last_death, 5.0, "latest death")
+
+
+func test_unit_at_zero_morale_routs_ignores_orders_and_runs_from_the_foe() -> void:
+	var s := field(side("humans", { spearman = 1 }, Vector2(80, 50)), side("dead", { swarm = 1 }, Vector2(90, 50)))
+	var u := s.units[0]
+	put(s, s.units[1], Vector2(90, 50))
+	put(s, u, Vector2(80, 50))
+	s._build_grids()
+	s._shake(u, u.max_morale)
+	T.ok(u.routed, "routed at 0")
+	T.eq(events_of(s, "rout").size(), 1, "one rout event")
+	T.eq(events_of(s, "rout")[0].id, u.id, "of that unit")
+	s.give_order(0, "all", BattleSim.Order.CHARGE)
+	var x0 := u.pos.x
+	for i in 30:
+		s.step()
+	T.ok(u.routed, "still routed")
+	T.ok(u.target == null, "no target")
+	T.ok(u.pos.x < x0 - 5.0, "ran west, away from the foe: %s" % u.pos)
+	T.ok(u.facing.x < -0.9, "faces the way it runs")
+	var speed := u.speed * GameData.MORALE.rout_speed
+	T.ok(x0 - u.pos.x < speed * 1.0 + 0.5, "no faster than rout_speed")
+
+
+func test_routed_units_are_skipped_by_group_selection_and_formation() -> void:
+	var s := field(side("humans", { spearman = 2 }, Vector2(60, 50)), side("dead", { swarm = 1 }, Vector2(120, 50)))
+	s._shake(s.units[0], 1000000.0)
+	T.eq(s.group_ids(0, "inf"), [1] as Array[int], "the routed one is not selected")
+
+
+func test_a_pursuer_hits_a_fleeing_unit_from_behind() -> void:
+	var s := field(side("humans", { spearman = 1 }, Vector2(100, 50)), side("dead", { rider = 1 }, Vector2(108, 50)))
+	put(s, s.units[0], Vector2(100, 50))
+	put(s, s.units[1], Vector2(108, 50))
+	s._build_grids()
+	s._shake(s.units[0], 1000000.0)
+	var side_hit := -1
+	for i in 200:
+		s.step()
+		for e in events_of(s, "hit"):
+			if e.target == 0 and side_hit == -1:
+				side_hit = e.side
+		if side_hit != -1:
+			break
+	T.eq(side_hit, Combat.REAR, "the rider caught it from behind")
+
+
+func rout_far_from_foes() -> BattleSim: # a big arena: the runner has a long way to the edge and nobody near
+	var s := field(
+		side("humans", { spearman = 1 }, Vector2(200, 200)),
+		side("dead", { swarm = 1 }, Vector2(390, 390)),
+		Rect2(0, 0, 400, 400),
+	)
+	s._build_grids()
+	s._shake(s.units[0], 1000000.0)
+	return s
+
+
+func test_routed_unit_rallies_after_a_calm_while() -> void:
+	var s := rout_far_from_foes()
+	var u := s.units[0]
+	var steps := 0
+	while u.routed and steps < 600:
+		s.step()
+		steps += 1
+	T.ok(not u.routed, "rallied")
+	var want := GameData.MORALE.rally_at * u.max_morale / GameData.MORALE.rally_rate
+	T.near(steps / 30.0, want, 0.6, "after about rally_at x max / rally_rate seconds")
+	T.ok(u.morale >= GameData.MORALE.rally_at * u.max_morale - 0.01, "morale at rally_at x max")
+	T.ok(not u.dead, "still on the field")
+
+
+func test_rally_event_and_back_in_the_band() -> void:
+	var s := rout_far_from_foes()
+	var u := s.units[0]
+	var band := u.band
+	var seen := false
+	for i in 600:
+		s.step()
+		if not events_of(s, "rally").is_empty():
+			seen = true
+			break
+	T.ok(seen, "rally event")
+	T.eq(u.band, band, "same band")
+	T.ok(s.sides[0].bands.has(band), "its band still exists")
+
+
+func test_no_rally_while_a_foe_is_near() -> void:
+	var s := field(side("humans", { spearman = 1 }, Vector2(60, 50)), side("dead", { swarm = 1 }, Vector2(90, 50)))
+	var u := s.units[0]
+	var foe := s.units[1]
+	put(s, foe, Vector2(70, 50))
+	foe.dmg = 0.0
+	foe.speed = 0.0
+	s._build_grids()
+	s._shake(u, 1000000.0)
+	for i in 100: # 20 s of thinks, the foe within rally_safe
+		s._rout_think(u)
+	T.ok(u.routed, "no rally with a foe near")
+	T.eq(u.morale, 0.0, "no gain either")
+	put(s, foe, Vector2(70 + GameData.MORALE.rally_safe + 5.0, 50))
+	s._build_grids()
+	for i in 100:
+		s._rout_think(u)
+		if not u.routed:
+			break
+	T.ok(not u.routed, "rallies once the foe is beyond rally_safe")
+
+
+func test_a_routed_unit_at_the_edge_has_fled() -> void:
+	var s := field(side("humans", { spearman = 1 }, Vector2(20, 50)), side("dead", { swarm = 1 }, Vector2(140, 50)))
+	var u := s.units[0]
+	put(s, u, Vector2(10, 50))
+	s._build_grids()
+	s._shake(u, 1000000.0)
+	var fled := false
+	for i in 120:
+		s.step()
+		if not events_of(s, "fled").is_empty():
+			fled = true
+			break
+	T.ok(fled, "fled event")
+	T.ok(u.fled and u.dead, "fled and dead for every loop")
+	T.eq(s._dead[u.id], 1, "in the packed dead flags")
+	var r := s.result()
+	T.eq(r.survivors[0].get("spearman", 0), 1, "a survivor")
+	T.ok(not r.losses[0].has("spearman"), "not a loss")
+	T.ok(s.alive(0).is_empty(), "not alive")
+
+
+func test_a_side_that_is_all_routed_ends_the_battle() -> void:
+	var s := field(side("humans", { spearman = 3 }, Vector2(60, 50)), side("dead", { swarm = 3 }, Vector2(100, 50)))
+	T.ok(not s.over(), "going on")
+	for u in s.alive(1):
+		s._shake(u, 1000000.0)
+	T.ok(s.over(), "over at once")
+	T.eq(s.winner(), 0, "the other side wins")
+	var r := s.result()
+	T.eq(r.winner, 0, "result winner")
+	T.eq(r.survivors[1].get("swarm", 0), 3, "routed units are survivors")
+	T.ok(r.losses[1].is_empty(), "no losses")
+	T.eq(s.fighting(1), 0, "none fighting")
+	T.eq(s.fighting(0), 3, "all fighting")
+	T.eq(s.routed_share(1), 1.0, "all routed")
+	T.eq(s.routed_share(0), 0.0, "none routed")
+
+
+func test_everyone_routed_on_both_sides_is_a_draw() -> void:
+	var s := field(side("humans", { spearman = 2 }, Vector2(60, 50)), side("dead", { swarm = 2 }, Vector2(100, 50)))
+	for u in s.alive(0) + s.alive(1):
+		s._shake(u, 1000000.0)
+	T.ok(s.over(), "over")
+	T.eq(s.winner(), -1, "nobody won")
+
+
+func test_a_side_with_only_its_hero_left_keeps_fighting() -> void:
+	var s := field(
+		side("humans", { spearman = 2 }, Vector2(60, 50), "hero"),
+		side("dead", { swarm = 2 }, Vector2(100, 50)),
+	)
+	s._shake(s.units[1], 1000000.0)
+	s._shake(s.units[2], 1000000.0)
+	T.ok(not s.over(), "the hero is still fighting")
+	T.eq(s.fighting(0), 1, "one fighting")
+	T.eq(s.routed_share(0), 1.0, "both troops routed")
+	T.eq(s.routed_share(1), 0.0, "none of the others")
+	for u in s.alive(1):
+		s._shake(u, 1000000.0)
+	T.ok(s.over(), "now the other side is routed too")
+	T.eq(s.winner(), 0, "the hero's side wins")
+
+
+func test_routed_share_is_zero_with_no_troops() -> void:
+	var s := field(side("humans", { }, Vector2(60, 50), "hero"), side("dead", { swarm = 1 }, Vector2(100, 50)))
+	T.eq(s.routed_share(0), 0.0, "no troops")
+
+
+func test_a_boxed_in_routed_unit_neither_loops_nor_blocks_the_end() -> void:
+	var st := BattleSetup.new()
+	st.seed = 1
+	st.sides.append(side("humans", { spearman = 1 }, Vector2(52, 50)))
+	st.sides.append(side("dead", { swarm = 3 }, Vector2(30, 50)))
+	for r: Rect2 in [Rect2(44, 44, 16, 4), Rect2(44, 52, 16, 4), Rect2(44, 44, 4, 12), Rect2(56, 44, 4, 12)]:
+		st.blocks.append({ rect = r, piece = "wall" })
+	var s := BattleSim.new(st)
+	var u := s.units[0]
+	T.ok(Rect2(48, 48, 8, 4).has_point(u.pos), "starts in the room: %s" % u.pos)
+	s._build_grids()
+	s._shake(u, 1000000.0)
+	T.ok(s.over(), "its side has nobody fighting: over")
+	for i in 300:
+		s.step()
+	T.ok(u.routed and not u.dead, "still there, still routed")
+	T.ok(Rect2(48, 48, 8, 4).grow(0.01).has_point(u.pos), "never left the room: %s" % u.pos)
+	T.eq(s.winner(), 1, "the foes win")
+
+
+func test_skirmish_and_siege_never_rout_and_keep_their_hashes() -> void:
+	var sk := BattleSim.new(Presets.make("skirmish", 1))
+	var sg := BattleSim.new(Presets.make("siege", 1))
+	for i in 300:
+		sk.step()
+		sg.step()
+	T.eq(sk.state_hash(), MORALE_STATE_SKIRMISH, "skirmish unchanged")
+	T.eq(sg.state_hash(), MORALE_STATE_SIEGE, "siege unchanged")
+	for s: BattleSim in [sk, sg]:
+		for u in s.units:
+			T.ok(not u.routed and not u.fled, "nobody routs without morale")
+
+
+func test_morale_battle_is_deterministic() -> void:
+	var hs: Array[int] = []
+	for r in 2:
+		var s := BattleSim.new(Presets.make("mirror", 2))
+		for i in 600:
+			s.step()
+		hs.append(s.state_hash())
+	T.eq(hs[0], hs[1], "same seed, same state")
