@@ -48,6 +48,7 @@ func _siege() -> Campaign:
 	var c := Campaign.create(1)
 	var id := c.add_army(1, 4, { swarm = 300 })
 	c.move_army(id, 0)
+	T.storm(c, 0)
 	return c
 
 
@@ -114,6 +115,7 @@ func test_kinds_of_battle() -> void:
 	var c2 := Campaign.create(1)
 	c2.state.armies[0].node = 7
 	c2.move_army(c2.state.armies[0].id, 2)
+	T.storm(c2, 2)
 	T.eq(c2.state.pending_battle.kind, "siege", "a siege")
 	T.ok(_scene(c2).flow_text().contains("City assault: Vellmoor"), "city assault")
 
@@ -175,6 +177,7 @@ func test_a_lost_assault_is_a_defeat_and_a_won_one_takes_the_city() -> void:
 	var c := Campaign.create(1)
 	c.state.armies[0].node = 7
 	c.move_army(c.state.armies[0].id, 2)
+	T.storm(c, 2)
 	var setup := c.battle_setup(1.0)
 	var r := BattleResult.new()
 	r.winner = 0
@@ -263,3 +266,48 @@ func test_the_battle_keeps_its_setup_and_result_for_the_campaign() -> void:
 	b._leave_ok_at = 0
 	b.leave()
 	T.eq(Battle.return_scene, Battle.MENU_SCENE, "the next battle returns to the menu again")
+
+
+## The Humans besiege Duskhallow with the ladders built: Assault on the map opens the assault panel.
+func test_assault_from_the_map_shows_the_assault_panel() -> void:
+	var c := Campaign.create(1)
+	c.state.armies[0].node = 9
+	c.move_army(0, 3)
+	c.state.cities[3].siege.ladder_points = CampaignData.LADDER_COST * CampaignData.LADDERS_TO_ASSAULT
+	var s := _scene(c)
+	T.ok(not s.flow_visible(), "a siege waiting is no battle")
+	s.map.node_buttons[3].grab_focus()
+	await tree.process_frame
+	s.map.assault_button().pressed.emit()
+	T.ok(s.flow_visible(), "the battle panel shows")
+	T.ok(s.flow_text().contains("City assault: Duskhallow"), "kind: " + s.flow_text())
+
+
+## The Dead besiege the Humans' Harrowgate: Sally out on the map opens the sally panel.
+func test_sally_from_the_map_shows_the_sally_panel() -> void:
+	var c := Campaign.create(1)
+	var id := c.add_army(1, 4, { swarm = 300 })
+	c.move_army(id, 0)
+	var s := _scene(c)
+	s.map.node_buttons[0].grab_focus()
+	await tree.process_frame
+	s.map.sally_button().pressed.emit()
+	T.ok(s.flow_visible(), "the battle panel shows")
+	var t := s.flow_text()
+	T.ok(t.contains("Sally from Harrowgate"), "kind: " + t)
+	T.ok(t.contains("Besiegers"), "names the besiegers: " + t)
+	T.ok(t.contains("300"), "their troops: " + t)
+
+
+## A person's army is sallied against by the computer's city: the panel says it is against them.
+func test_a_sally_against_the_person_is_named_so() -> void:
+	var c := Campaign.create(1)
+	c.state.armies[0].node = 9
+	c.move_army(0, 3) # the Humans (the person) besiege Duskhallow
+	c.add_army(1, 3, { swarm = 50 })
+	c.state.current = 1 # the Dead's turn; the person is not in the way of the computer
+	c.state.factions[1].controller = "ai"
+	c.sally(3)
+	var s := _scene(c)
+	T.ok(s.flow_visible(), "a sally with a person in it is pending")
+	T.ok(s.flow_text().contains("Sally against you"), "kind: " + s.flow_text())

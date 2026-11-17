@@ -3,7 +3,7 @@ class_name CampaignData
 ## All values are proposals, tuned by the owner playing.
 
 ## Raise when the save format changes; older saves are then refused with a plain message.
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 
 const RECRUIT_BATCH := 10 # troops hired at once
 const CITY_INCOME := 50 # gold per owned city per turn
@@ -12,9 +12,13 @@ const HERO_OUT_TURNS := 3 # a hero who falls in battle is back after this many t
 const LOOT_SHARE := 0.25 # the winner gets this share of the gold value of the loser's losses
 const AUTO_RESOLVE_ODDS := 3.0 # a calculated battle is offered at this ratio of Lanchester strengths (squared: 3 is about 1.7 x the troops) or better
 const AUTO_JITTER := 0.2 # a calculated battle's strength varies by up to this share
-const AUTO_GATE_WEIGHT := 0.5 # in a calculated siege, each gate hit point counts this much among the defender's hit points
-const AUTO_TOWER_WEIGHT := 50.0 # ... and each tower this many times its own damage per second among its damage
-# The class and siege weights below were fitted to 56 fought battle setups (tests/auto_resolve_check.gd, docs/decisions.md
+const AUTO_GATE_WEIGHT := 0.25 # in a calculated siege, each gate hit point counts this much among the defender's hit points
+const AUTO_TOWER_WEIGHT := 25.0 # ... and each tower this many times its own damage per second among its damage
+const AUTO_WALL_WEIGHT := 1.5 # a walled defender's troop hit points count (1 + this x wall_factor) times
+const LADDER_WALL_SHARE := 0.3 # wall_factor = 1 - this x ladders / ladder spots: every ladder up takes that share of the wall's worth
+# Phase B: the gate, tower and wall weights were re-fitted on 80 setups (the 56 below plus 24 sieges with ladders and a hungry
+# defender), see docs/decisions.md "Auto-resolve (phase B)".
+# The class weights below were fitted to 56 fought battle setups (tests/auto_resolve_check.gd, docs/decisions.md
 # "Auto-resolve (phase A)"): Humans and Dead only, six unit mixes (archer-, rider-, infantry-heavy Humans, three Dead mixes),
 # field and village/town sieges with a level 1 wall and 2 towers. Another faction, a mix of other types or other walls
 # need measuring again; pure ranged or pure cavalry armies are only covered by one mix each.
@@ -23,9 +27,60 @@ const AUTO_CLASS_DPS := { "inf": 1.0, "rng": 6.0, "cav": 0.5 } # a troop's damag
 # more; these two are used when no city is attacked (docs/decisions.md "Auto-resolve (phase A)"). Sieges keep the values above.
 const AUTO_FIELD_CLASS_DPS := { "inf": 1.0, "rng": 10.0, "cav": 0.5 } # a field battle's class weights
 const AUTO_FIELD_LOSS := 0.7 # a calculated field battle's winner loses the square law's share to this power (under 1: flatter, a close winner pays more)
-const BATTLE_TERRAIN := 12 # terrain features on a campaign battle's field
+const BATTLE_TERRAIN := 12 # terrain features around a siege (a field battle takes its node's GROUND instead)
+# What a field battle's ground is made of (MAP.nodes[].ground), see BattleSetup.ground_terrain: a few large features and smaller
+# copses beside them, never on a deploy strip, at most GROUND_MAX_FEATURES in all. `cover` is the share of the arena the features
+# cover, `weights` how likely each GameData.TERRAIN kind is for a large feature (the first is always the heaviest kind),
+# `clumps` how many large features, `main_share` the share of the cover they take, `copses` how many small ones fill the rest
+# beside each, up to `copse_reach` metres off its edge. The terrain is drawn from these and the battle seed.
+const GROUND_MAX_FEATURES := 30
+const GROUND := {
+	"plain": {
+		name = "Plain",
+		cover = 0.08,
+		weights = { hill = 2, forest = 2, marsh = 1 },
+		clumps = 5,
+		main_share = 0.7,
+		copses = 1,
+		copse_reach = 6.0,
+	},
+	"hills": {
+		name = "Hills",
+		cover = 0.20,
+		weights = { hill = 6, forest = 2, marsh = 1 },
+		clumps = 4,
+		main_share = 0.7,
+		copses = 3,
+		copse_reach = 8.0,
+	},
+	"forest": {
+		name = "Forest",
+		cover = 0.25,
+		weights = { hill = 2, forest = 6, marsh = 1 },
+		clumps = 4,
+		main_share = 0.7,
+		copses = 3,
+		copse_reach = 8.0,
+	},
+	"marsh": {
+		name = "Marsh",
+		cover = 0.20,
+		weights = { hill = 1, forest = 2, marsh = 6 },
+		clumps = 4,
+		main_share = 0.7,
+		copses = 3,
+		copse_reach = 8.0,
+	},
+}
 const PROMOTE_BARRACKS := 2 # barracks level needed to promote troops
 const GATE_REPAIR := 5000.0 # gate hit points a city repairs each round, up to its wall level's maximum
+# A siege (docs/plans/phase-b-siege-rework.md Task 3): the army stands on the city's node, rounds pass, the assault comes when it likes.
+const FOOD := { "village": 4, "town": 6, "city": 8 } # rounds of food a city holds; a siege uses one per round, no siege refills one
+const STARVE_SHARE := 0.15 # at food 0 the garrison loses this share of each troop type per round (at least one man each)
+const SIEGE_ATTRITION := 0.03 # the besieger loses this share of each troop type per round (rounded: small groups lose none)
+const LADDER_POINTS := 0.02 # ladder work per besieging soldier per round
+const LADDER_COST := 10.0 # points per ladder
+const LADDERS_TO_ASSAULT := 2 # ladders needed to assault (a unit with breaks_walls needs none)
 
 ## levels[n - 1] is the price of reaching level n, so levels.size() is the highest level; its `effect` is what level n
 ## gives, as shown in the town list (see effect_text). No building other than the keep may stand above the keep's level.
@@ -95,23 +150,25 @@ static func _at(values: Array, level: int) -> int:
 
 ## The fixed map, 1000 x 600 map units. A node with a city name is a city, "" is a road stop. `seed` places the
 ## map's drawn mountains and forests and its parchment stains (ui/map_screen.gd); a generated map brings its own.
+## `ground` is what a field battle on the node is fought on (GROUND), chosen to match the drawing near the node:
+## mountains -> hills, a wood -> forest, nothing near -> plain. Saint Orrin's Ruin sits in the pale water stains: marsh.
 ## City names are the owner's (docs/decisions.md "Names and screens"); change them here only.
 const MAP := {
 	seed = 1307,
 	nodes = [
-		{ pos = Vector2(150, 420), city = "Harrowgate" }, # 0
-		{ pos = Vector2(480, 300), city = "Saint Orrin's Ruin" }, # 1
-		{ pos = Vector2(860, 140), city = "Vellmoor" }, # 2
-		{ pos = Vector2(840, 470), city = "Duskhallow" }, # 3
-		{ pos = Vector2(280, 380), city = "" }, # 4
-		{ pos = Vector2(335, 345), city = "" }, # 5
-		{ pos = Vector2(600, 230), city = "" }, # 6
-		{ pos = Vector2(730, 170), city = "" }, # 7
-		{ pos = Vector2(610, 400), city = "" }, # 8
-		{ pos = Vector2(720, 460), city = "" }, # 9
-		{ pos = Vector2(330, 520), city = "" }, # 10
-		{ pos = Vector2(560, 540), city = "" }, # 11
-		{ pos = Vector2(900, 300), city = "" }, # 12
+		{ pos = Vector2(150, 420), city = "Harrowgate", ground = "plain" }, # 0
+		{ pos = Vector2(480, 300), city = "Saint Orrin's Ruin", ground = "marsh" }, # 1
+		{ pos = Vector2(860, 140), city = "Vellmoor", ground = "plain" }, # 2
+		{ pos = Vector2(840, 470), city = "Duskhallow", ground = "plain" }, # 3
+		{ pos = Vector2(280, 380), city = "", ground = "forest" }, # 4
+		{ pos = Vector2(335, 345), city = "", ground = "hills" }, # 5
+		{ pos = Vector2(600, 230), city = "", ground = "plain" }, # 6
+		{ pos = Vector2(730, 170), city = "", ground = "hills" }, # 7
+		{ pos = Vector2(610, 400), city = "", ground = "forest" }, # 8
+		{ pos = Vector2(720, 460), city = "", ground = "hills" }, # 9
+		{ pos = Vector2(330, 520), city = "", ground = "plain" }, # 10
+		{ pos = Vector2(560, 540), city = "", ground = "plain" }, # 11
+		{ pos = Vector2(900, 300), city = "", ground = "forest" }, # 12
 	],
 	roads = [
 		[0, 4],
@@ -181,11 +238,17 @@ const START := {
 ## The computer's campaign turn: first attack on this turn, then every attack_every turns, keeping keep_home of
 ## each garrison at home. It attacks the city it has the best odds against, and only at attack_odds or better: odds
 ## are a ratio of Lanchester (squared) strengths (Campaign.odds), so 1.3 x the strength is 1.3 x 1.3. A city with an
-## enemy army within threat_steps road steps keeps its garrison home.
+## enemy army within threat_steps road steps keeps its garrison home. A besieger (it has the ladders, or Chargers)
+## assaults at assault_odds or better (the odds of the army against the city with its walls, gate, towers and hunger),
+## else waits; it lifts the siege and marches home when its army is below give_up_share of what it began with. A
+## besieged city's computer owner sallies at sally_odds or better (the odds of its men in the open field).
 const AI := {
 	first_attack_turn = 3,
 	attack_every = 2,
 	keep_home = 0.4,
 	attack_odds = 1.3 * 1.3,
 	threat_steps = 2,
+	assault_odds = 1.3 * 1.3,
+	sally_odds = 1.5 * 1.5,
+	give_up_share = 0.5,
 }

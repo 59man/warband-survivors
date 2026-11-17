@@ -10,9 +10,7 @@ const TERRAIN_R_MIN := 6.5
 const TERRAIN_R_MAX := 12.0
 const TERRAIN_CLEAR := 11.0
 const TERRAIN_GAP := 2.0
-const CITY_FROM_EDGE := 60.0 # a siege's city centre is this far in from the arena's east edge (at least)
-const CITY_EAST_MARGIN := 20.0 # ... and its east wall is at least this far in
-const TOWER_SIZE := 6.0 # metres: a tower's block is a square this wide
+const TOWER_SIZE := CityLayouts.TOWER_SIZE
 const TERRAIN_FROM_CITY := 10.0 # no terrain feature this close to a city's walls
 
 var seed := 0
@@ -23,13 +21,16 @@ var waves: Array[Dictionary] = []
 var blocks: Array[Dictionary] = []
 var size := 1.0 # the battle size multiplier the counts were scaled by (see scale_units)
 ## Siege (see add_city). kind "field" or "siege"; gate {rect, hp} (empty = none); keep {pos, r}, the yard in front of
-## the keep; defender the side index that holds the city; inner the ground inside the walls.
+## the keep; defender the side index that holds the city; inner the ground inside the walls (the town: everything east
+## of the wall).
 var kind := "field"
 var gate := { }
 var keep := { }
 var defender := -1
 var inner := Rect2()
 var towers: Array[Vector2] = [] # centres of the defender's towers (a block "tower" each, see add_city)
+var ladder_spots := PackedVector2Array() # where a ladder can stand, on the wall's outer face (see add_city)
+var ladders := 0 # ladders the besieger built: the first min(ladders, ladder_spots.size()) spots get one
 var _city_rect := Rect2() # everything the city is built of, for dropping terrain near it
 
 
@@ -80,12 +81,28 @@ static func field_terrain_count(count: int) -> int:
 	return roundi(count * GameData.FIELD_ARENA_SCALE * GameData.FIELD_ARENA_SCALE)
 
 
+## Where a side standing at `at` may deploy in a field battle: the strip DEPLOY_DEPTH deep (east-west) across the whole
+## arena, centred on `at`, cut to the arena (BattleSim.deploy_zone).
+static func field_zone(arena: Rect2, at: Vector2) -> Rect2:
+	var d := GameData.DEPLOY_DEPTH
+	return Rect2(at.x - d / 2.0, arena.position.y, d, arena.size.y).intersection(arena)
+
+
+## Both sides' field deploy strips: the ground a field battle's terrain keeps clear of.
+func start_zones() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for d in sides:
+		out.append(field_zone(arena, d.at))
+	return out
+
+
 ## Turns this setup into a siege of the city `layout` (a CityLayouts entry) held by side `defender`: the arena grows to
-## at least layout.min_arena and the city centre goes 60 m (or east wall + 20 m) in from its east edge (on the nav grid, so walls fill whole
-## cells); buildings and the keep always block, walls, the gate and the first `tower_count` of the layout's tower places
-## only from `wall_level` 1. The defender starts inside
-## at layout.defend_at, every other side at layout.attack_at. Terrain near the city is dropped (again with
-## drop_terrain_near_city after terrain is made).
+## at least layout.min_arena; the wall runs north-south across the whole arena, its inner face layout.depth metres
+## (rounded up to the nav grid, so the wall fills whole cells) in from the east edge, and everything east of it is
+## `inner`, the town. Buildings and the keep always block; the wall, the gate, the first `tower_count` of the layout's
+## tower places and the ladder spots only from `wall_level` 1. The defender starts inside at layout.defend_at, every
+## other side at layout.attack_at. Terrain near the city is dropped (again with drop_terrain_near_city after terrain
+## is made).
 func add_city(
 	layout: Dictionary,
 	defender_side: int,
@@ -96,22 +113,24 @@ func add_city(
 	kind = "siege"
 	defender = defender_side
 	arena.size = arena.size.max(layout.min_arena)
-	var east := 0.0 # a big city's east wall would stand outside the arena: keep CITY_EAST_MARGIN metres behind it
-	for r: Rect2 in layout.walls:
-		east = maxf(east, r.end.x)
+	var face: float = layout.wall_x + CityLayouts.WALL_T / 2.0 # the wall's inner face, from the city centre
 	var c := Vector2(
-		arena.end.x - maxf(CITY_FROM_EDGE, east + CITY_EAST_MARGIN),
-		arena.get_center().y,
-	).snapped(Vector2(NavGrid.CELL, NavGrid.CELL))
-	inner = Rect2(layout.inner.position + c, layout.inner.size)
+		floorf((arena.end.x - layout.depth - face) / NavGrid.CELL) * NavGrid.CELL,
+		snappedf(arena.get_center().y, NavGrid.CELL),
+	)
+	inner = Rect2(c.x + face, arena.position.y, arena.end.x - c.x - face, arena.size.y)
 	if wall_level >= 1:
-		for r: Rect2 in layout.walls:
+		for r in CityLayouts.wall_rects(layout, arena.position.y - c.y, arena.end.y - c.y):
 			_block(r, c, "wall")
-		_block(layout.gate, c, "gate")
-		gate = { rect = Rect2(layout.gate.position + c, layout.gate.size), hp = gate_hp }
-		for p: Vector2 in layout.towers.slice(0, tower_count): # a tower stands on a wall: none without one
-			_block(Rect2(p - Vector2.ONE * TOWER_SIZE / 2.0, Vector2.ONE * TOWER_SIZE), c, "tower")
-			towers.append(c + p)
+		var g := CityLayouts.gate_rect(layout)
+		_block(g, c, "gate")
+		gate = { rect = Rect2(g.position + c, g.size), hp = gate_hp }
+		for y: float in layout.towers.slice(0, tower_count): # a tower stands on a wall: none without one
+			var t := CityLayouts.tower_rect(layout, y)
+			_block(t, c, "tower")
+			towers.append(c + t.get_center())
+		for y: float in layout.ladders:
+			ladder_spots.append(c + Vector2(g.position.x, y))
 	for b: Dictionary in layout.buildings:
 		_block(b.rect, c, b.piece)
 	_block(layout.keep.rect, c, "keep")
@@ -137,29 +156,106 @@ func _block(r: Rect2, offset: Vector2, piece: String) -> void:
 	blocks.append({ rect = Rect2(r.position + offset, r.size), piece = piece })
 
 
-## Up to `count` round features that neither overlap each other nor cover `keep_clear`; kinds cycle through GameData.TERRAIN.
+## Round features that neither overlap each other nor cover `keep_clear` (or touch a rect of `clear`), until there are `count`
+## of them. The kinds cycle through GameData.TERRAIN. A field battle's ground uses `ground_terrain` instead.
 static func random_terrain(
 	rng: RandomNumberGenerator,
 	arena: Rect2,
 	count: int,
 	keep_clear: Vector2,
+	clear: Array[Rect2] = [],
 ) -> Array[Dictionary]:
 	var kinds: Array = GameData.TERRAIN.keys()
 	var out: Array[Dictionary] = []
 	var tries := 0
-	while out.size() < count and tries < 300:
+	while out.size() < count and tries < 3000:
 		tries += 1
 		var r := rng.randf_range(TERRAIN_R_MIN, TERRAIN_R_MAX)
 		var p := Vector2(
 			rng.randf_range(arena.position.x + r, arena.end.x - r),
 			rng.randf_range(arena.position.y + r, arena.end.y - r),
 		)
-		if p.distance_to(keep_clear) < r + TERRAIN_CLEAR:
-			continue
-		if out.any(
-			func(f: Dictionary) -> bool:
-				return f.pos.distance_to(p) < f.r + r + TERRAIN_GAP,
-		):
+		if p.distance_to(keep_clear) < r + TERRAIN_CLEAR or not _fits(p, r, out, clear):
 			continue
 		out.append({ kind = kinds[out.size() % kinds.size()], pos = p, r = r })
+	return out
+
+
+## True when a feature of radius `r` at `p` overlaps none of `placed` (TERRAIN_GAP apart) and touches none of `clear`.
+static func _fits(p: Vector2, r: float, placed: Array[Dictionary], clear: Array[Rect2]) -> bool:
+	for z in clear:
+		if p.clamp(z.position, z.end).distance_to(p) < r + TERRAIN_GAP:
+			return false
+	for f in placed:
+		if f.pos.distance_to(p) < f.r + r + TERRAIN_GAP:
+			return false
+	return true
+
+
+## A field battle's ground (CampaignData.GROUND): `g.clumps` large features, the first of the ground's own kind (its
+## heaviest weight), the rest of a kind drawn by `g.weights`, which together cover about `g.main_share` of the
+## `g.cover` share of the arena; then smaller copses of the same kind beside them (up to `g.copses` each) fill the rest of the share, in all
+## at most CampaignData.GROUND_MAX_FEATURES. Nothing touches a rect of `clear` (the deploy strips), so both armies
+## start on open ground and the strips are lanes for the battle lines. Deterministic from `rng`.
+static func ground_terrain(
+	rng: RandomNumberGenerator,
+	arena: Rect2,
+	g: Dictionary,
+	clear: Array[Rect2] = [],
+) -> Array[Dictionary]:
+	var goal: float = g.cover * arena.size.x * arena.size.y
+	var total := 0.0
+	var own := ""
+	var top := 0.0
+	for k: String in g.weights:
+		total += g.weights[k]
+		if g.weights[k] > top:
+			top = g.weights[k]
+			own = k
+	var out: Array[Dictionary] = []
+	var mains: Array[Dictionary] = []
+	var mean_r := sqrt(goal * g.main_share / g.clumps / PI)
+	for i in g.clumps:
+		var kind := own
+		if i > 0:
+			var pick := rng.randf() * total
+			for k: String in g.weights:
+				kind = k
+				pick -= g.weights[k]
+				if pick < 0.0:
+					break
+		var r := mean_r * rng.randf_range(0.75, 1.25)
+		for attempt in 60: # a main that finds no room shrinks (a small arena, a narrow lane)
+			var p := Vector2(
+				rng.randf_range(arena.position.x + r, arena.end.x - r),
+				rng.randf_range(arena.position.y + r, arena.end.y - r),
+			)
+			if _fits(p, r, out, clear):
+				var f := { kind = kind, pos = p, r = r }
+				out.append(f)
+				mains.append(f)
+				break
+			if attempt % 10 == 9:
+				r *= 0.85
+	# copses beside the mains, radius from the area left over, until the share is reached or the cap
+	var covered := 0.0
+	for f in out:
+		covered += PI * f.r * f.r
+	var copse_r := sqrt(maxf(goal - covered, 0.0) / maxf(mains.size() * g.copses, 1.0) / PI)
+	var tries := 0
+	while (
+		covered < goal
+		and out.size() < CampaignData.GROUND_MAX_FEATURES
+		and not mains.is_empty()
+		and tries < 400
+	):
+		tries += 1
+		var m: Dictionary = mains[tries % mains.size()]
+		var r := copse_r * rng.randf_range(0.7, 1.3) * (0.6 if tries > 200 else 1.0)
+		var off: float = m.r + r + TERRAIN_GAP + rng.randf() * g.copse_reach
+		var p: Vector2 = m.pos + Vector2.from_angle(rng.randf() * TAU) * off
+		if not arena.grow(-r).has_point(p) or not _fits(p, r, out, clear):
+			continue
+		out.append({ kind = m.kind, pos = p, r = r })
+		covered += PI * r * r
 	return out

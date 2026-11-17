@@ -228,7 +228,7 @@ func test_city_setup_places_everything() -> void:
 	T.eq(st.kind, "siege", "kind")
 	T.eq(st.defender, 1, "the dead hold it")
 	T.ok(st.arena.size.x >= 260.0 and st.arena.size.y >= 160.0, "arena")
-	T.eq(st.blocks.size(), 15, "five walls, gate, two towers, keep, six buildings")
+	T.eq(st.blocks.size(), 12, "two wall stretches, gate, two towers, keep, six buildings")
 	T.ok(st.inner.has_point(st.sides[1].at) and not st.inner.has_point(st.sides[0].at), "defender inside, attacker outside")
 	for f in st.terrain:
 		T.ok(not st.inner.grow(10.0 + f.r).has_point(f.pos), "no terrain at the walls")
@@ -331,6 +331,35 @@ func test_defenders_walk_out_of_the_gate() -> void:
 	T.ok(opened, "drawn open while they passed")
 
 
+## The inner and outer gate points lie just beyond the gate's faces, whatever the wall's thickness.
+func test_gate_points_clear_the_gate() -> void:
+	var s := custom({ spearman = 1 }, { archer = 5 }, Vector2.ZERO, Vector2(-30, 25))
+	T.near(s.gate_inside(0.0).x, s.gate_rect.end.x, 0.001, "inside point on the inner face")
+	T.near(s.gate_outside(0.0).x, s.gate_rect.position.x, 0.001, "outside point on the outer face")
+	T.ok(not s.gate_rect.has_point(s.gate_inside(1.0)), "1 m inside is out of the gate")
+
+
+## Troops held in the standing gate's cells could not be hit by melee or flat fire (Phase A review): a hold point inside
+## the gate moves to the nearest free ground inside the town, and the band ends outside the gate's cells.
+func test_nobody_holds_in_the_gate_cells() -> void:
+	var s := custom({ spearman = 1 }, { archer = 400 }, Vector2.ZERO, Vector2(-30, 25))
+	s.units[0].dead = true # the lone attacker: nothing to fight
+	var archers := s.group_ids(1, "rng") # the ones the walls had no room for
+	T.ok(archers.size() > 10, "archers on the ground: %d" % archers.size())
+	for p: Vector2 in [s.gate_rect.get_center(), s.gate_rect.position + Vector2(1, 1), s.gate_rect.end - Vector2(1, 1)]:
+		s.order_units(1, archers, BattleSim.Order.HOLD, p, Vector2.LEFT) # facing out, as a right-drag at the gate would
+		for i in 300:
+			s.step()
+		var in_gate := 0
+		for id in archers:
+			in_gate += 1 if s.gate_rect.has_point(s.units[id].pos) else 0
+		T.eq(in_gate, 0, "ordered to %s: no archer ends in the gate's cells" % p)
+		var inside := 0
+		for id in archers:
+			inside += 1 if s.inner.has_point(s.units[id].pos) else 0
+		T.ok(inside >= archers.size() * 0.9, "and they stand inside the town: %d of %d" % [inside, archers.size()])
+
+
 ## A gate that never breaks: no attacker ever gets inside, while the defenders' infantry holds in front of it and
 ## fights in the open gate. The attackers are computer-played; the defenders are person-controlled because the computer
 ## never orders them out (SideAI._defend holds inside: measured 0 out of the walls in 1800 steps).
@@ -386,20 +415,20 @@ func test_computer_defenders_stay_behind_their_gate() -> void:
 	T.eq(out, 0, "defender unit-steps outside the walls (first: %s)" % first)
 
 
-## One shooter at the north wall's outer face minus `out`, one swarm unit `into` metres inside it (speed 0, plenty of hp),
-## 300 steps. `walls` false puts the same pair, same distance, in open ground north of the city. Returns
-## { hits, lost (the target's hp lost), wait (the longest cooldown the shooter had) }.
+## One shooter `out` metres west of the wall's outer face, 30 m north of the gate, one swarm unit `into` metres inside
+## the wall (speed 0, plenty of hp), 300 steps. `walls` false puts the same pair, same distance, in open ground west of
+## the wall. Returns { hits, lost (the target's hp lost), wait (the longest cooldown the shooter had) }.
 func _volley(arc: bool, out: float, into: float, walls := true) -> Dictionary:
 	var s := custom({ hunter = 1 }, { swarm = 1 }, Vector2.ZERO, Vector2.ZERO)
 	var shooter := s.units[0]
 	var target := s.units[1]
-	var x := s.inner.get_center().x
-	var y := s.inner.position.y
-	var from := Vector2(x, y - WALL_T - out)
-	var to := Vector2(x, y + into)
+	var x := s.inner.position.x
+	var y := s.gate_rect.get_center().y - 30.0
+	var from := Vector2(x - WALL_T - out, y)
+	var to := Vector2(x + into, y)
 	if not walls:
-		from -= Vector2(0.0, 60.0)
-		to = from + Vector2(0.0, out + WALL_T + into)
+		from -= Vector2(60.0, 0.0)
+		to = from + Vector2(out + WALL_T + into, 0.0)
 	shooter.arc = arc
 	shooter.reach = 30.0
 	shooter.pos = from

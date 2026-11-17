@@ -9,21 +9,105 @@ extends RefCounted
 static func take_turn(c: Campaign, faction: int) -> void:
 	build(c, faction)
 	recruit(c, faction)
+	_sally(c, faction)
+	if not c.state.pending_battle.is_empty():
+		return # a person is needed: nothing else may move this turn
 	var ids: Array[int] = []
 	for a: Dictionary in c.state.armies:
 		if a.faction == faction:
 			ids.append(a.id)
+	var stormed: Array[int] = [] # cities assaulted this turn
 	for id in ids:
 		var i := c.army_index(id)
 		if i < 0:
 			continue # lost in a calculated battle earlier this turn
 		var a: Dictionary = c.state.armies[i]
-		if a.target >= 0:
+		if a.target >= 0 and c.besieged_city(id) < 0:
 			c.move_army(id, a.target)
-		if not c.state.pending_battle.is_empty():
-			return # a person is needed: nothing else may move this turn
+			if not c.state.pending_battle.is_empty():
+				return
+		var besieged := c.besieged_city(id) # also an army that has just arrived (a Charger army storms at once)
+		if besieged >= 0:
+			_besiege(c, id, besieged, stormed)
+			if not c.state.pending_battle.is_empty():
+				return
+			continue
 		_garrison_if_home(c, id)
 	_sortie(c, faction)
+
+
+## A besieging army: lifts the siege when the besiegers are worn down, else storms when it can (ladders, or Chargers)
+## and the odds are assault_odds or better, else waits (the ladders grow, the city starves, so the odds improve).
+static func _besiege(c: Campaign, id: int, city: int, stormed: Array[int]) -> void:
+	var s := c.siege_of(city)
+	var a: Dictionary = c.state.armies[c.army_index(id)]
+	var units := _pool(c, s.armies)
+	if Campaign.men(units) < s.get("men", 0) * CampaignData.AI.give_up_share:
+		var home := _nearest_own_city(c, a.faction, a.node)
+		if home >= 0 and a.moves_left > 0:
+			c.move_army(id, c.state.cities[home].node)
+		return
+	if city in stormed or not c.can_assault(city):
+		return
+	if sortie_odds(c, a.faction, units, city) >= CampaignData.AI.assault_odds:
+		stormed.append(city)
+		c.assault(city)
+
+
+## The units of these armies (and of `base`, a garrison) added up.
+static func _pool(c: Campaign, ids: Array, base := { }) -> Dictionary:
+	var units := base.duplicate()
+	for id: int in ids:
+		for k: String in c.state.armies[c.army_index(id)].units:
+			units[k] = units.get(k, 0) + c.state.armies[c.army_index(id)].units[k]
+	return units
+
+
+## The hero of the first of these armies that has one, "" if none.
+static func _hero(c: Campaign, ids: Array) -> String:
+	for id: int in ids:
+		if c.state.armies[c.army_index(id)].hero != "":
+			return c.state.armies[c.army_index(id)].hero
+	return ""
+
+
+## The nearest city (road steps) the faction owns, -1 if none.
+static func _nearest_own_city(c: Campaign, faction: int, from_node: int) -> int:
+	var best := -1
+	var best_steps := 1 << 30
+	for i in c.state.cities.size():
+		if c.state.cities[i].owner != faction:
+			continue
+		var steps := c.path(from_node, c.state.cities[i].node).size()
+		if steps > 0 and steps < best_steps:
+			best = i
+			best_steps = steps
+	return best
+
+
+## A besieged city of the faction sallies when its men in the open field (the garrison and its armies inside) against
+## the besiegers have sally_odds or better; otherwise it waits behind the walls.
+static func _sally(c: Campaign, faction: int) -> void:
+	for ci in c.state.cities.size():
+		if c.state.cities[ci].owner != faction or not c.can_sally(ci):
+			continue
+		var inside: Array[int] = []
+		inside.assign(
+			c.state.armies_at(c.state.cities[ci].node).filter(
+				func(id: int) -> bool:
+					return c.state.armies[c.army_index(id)].faction == faction,
+			)
+		)
+		var st := BattleSetup.new()
+		st.sides = [
+			{ units = _pool(c, inside, c.state.cities[ci].garrison), hero = _hero(c, inside) },
+			{ units = _pool(c, c.siege_of(ci).armies), hero = _hero(c, c.siege_of(ci).armies) },
+		]
+		var other := AutoResolve.side_strength(st, 1)
+		if other <= 0.0 or AutoResolve.side_strength(st, 0) / other >= CampaignData.AI.sally_odds:
+			c.sally(ci)
+			if not c.state.pending_battle.is_empty():
+				return
 
 
 ## Starts buildings in this order of priority (barracks, market, wall, every city that can) when the gold left after
@@ -40,7 +124,10 @@ static func build(c: Campaign, faction: int) -> void:
 				want = "keep"
 			if c.can_build(ci, want) != "":
 				continue
-			var cost: int = CampaignData.BUILDINGS[want].levels[c.state.cities[ci].buildings.get(want, 0)].cost
+			var cost: int = CampaignData \
+					.BUILDINGS[want] \
+					.levels[c.state.cities[ci].buildings.get(want, 0)] \
+					.cost
 			if c.state.factions[faction].gold - cost >= batch:
 				c.start_build(ci, want)
 
@@ -141,6 +228,11 @@ static func sortie_odds(c: Campaign, faction: int, units: Dictionary, city: int)
 	if wall > 0 and ct.owner >= 0:
 		st.gate = { hp = ct.gate_hp }
 		st.towers.resize(CampaignData.BUILDINGS.towers.count[ct.buildings.get("towers", 0)])
+		st.ladder_spots.resize(CityLayouts.BY_SIZE[ct.size].ladders.size())
+		if c.siege_of(city).get("faction", -1) == faction: # already besieging: its ladders count
+			st.ladders = c.ladders(city)
+	if ct.food <= 0 and not c.siege_of(city).is_empty():
+		st.sides[1].hungry = true
 	var other := AutoResolve.side_strength(st, 1)
 	return INF if other <= 0.0 else AutoResolve.side_strength(st, 0) / other
 

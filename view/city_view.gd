@@ -16,7 +16,8 @@ const BROKEN := "gate_broken"
 const OPEN := "gate_open" # doors swung in while the defender's own troops pass (BattleSim.gate_open)
 const KEEP := "keep"
 const WALL_LENGTH := 4.0 # metres of one wall model
-const KIT_THICKNESS := 2.0 # metres thick the wall and gate models are; stretched across to the rect's short side
+const KIT_THICKNESS := 8.0 # metres thick the wall and gate models are (CityLayouts.WALL_T); stretched across if a rect differs
+const KIT_TOWER := 6.0 # metres square the tower model is; stretched sideways (not up: its deck is at TOWER_HEIGHT) to the block
 const LINEAR: Array[String] = [WALL, GATE, BROKEN, OPEN]
 const BROKEN_DROP := 0.4 # metres the smashed doors fall
 const DROP_TIME := 0.3 # seconds
@@ -144,16 +145,14 @@ func _add(by_piece: Dictionary, piece: String, rect: Rect2, from: Vector2) -> vo
 			list.append(Transform3D(b, Vector3(p.x, y, p.y)))
 		return
 	var yaw := 0.0
-	if piece in LINEAR: # the short side points out: the gate's front looks away from the keep
-		var d := c - from
-		var out := Vector2(-1.0 if d.x < 0.0 else 1.0, 0.0) if rect.size.x < rect.size.y else Vector2(
-			0.0,
-			-1.0 if d.y < 0.0 else 1.0,
-		)
+	if piece in LINEAR: # the wall runs north-south: the gate's front looks west or east, away from the keep
+		var out := Vector2(-1.0 if c.x < from.x else 1.0, 0.0)
 		yaw = atan2(out.y, -out.x)
 	var basis := Basis(Vector3.UP, yaw)
+	if piece == "tower":
+		basis = basis.scaled_local(Vector3(rect.size.x / KIT_TOWER, 1, rect.size.y / KIT_TOWER))
 	if piece in LINEAR: # the gate and its broken twin are as thick as the wall (the kit's x is the thickness)
-		basis = basis.scaled_local(Vector3(minf(rect.size.x, rect.size.y) / KIT_THICKNESS, 1, 1))
+		basis = basis.scaled_local(Vector3(rect.size.x / KIT_THICKNESS, 1, 1))
 	list.append(Transform3D(basis, Vector3(c.x, _lift(c, rect.size), c.y)))
 
 

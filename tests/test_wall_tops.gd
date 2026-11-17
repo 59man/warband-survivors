@@ -1,6 +1,6 @@
 extends RefCounted
-## Wall-tops and posts: the siege defender's ranged troops stand on the walls, never move, take no orders, and only
-## ranged attacks reach them. Needs the tree for the view check.
+## Wall-tops and posts: the siege defender's ranged troops (and infantry it posts there) stand on the walls, take no
+## orders, and only ranged attacks (and climbers, test_ladders.gd) reach them. Needs the tree for the view check.
 
 var tree: SceneTree
 
@@ -70,6 +70,32 @@ func test_ranged_take_the_walls() -> void:
 	T.eq(close, 0, "pairs closer than 1 m")
 
 
+## The wall is WALL_T (8 m) thick: the wall-top holds GameData.WALL_RANKS ranks side by side, all on the walkway.
+func test_wall_top_holds_two_ranks() -> void:
+	T.eq(CityLayouts.WALL_T, 8.0, "the owner's 8 m wall")
+	T.ok(GameData.WALL_RANKS >= 2, "at least two ranks")
+	var s := siege({ spearman = 10 }, { archer = 10 })
+	var xs := { }
+	for p in s.wall_spots:
+		if in_a_wall_rect(s, p) and absf(p.y - s.gate_rect.get_center().y) < 60.0:
+			xs[snappedf(p.x, 0.01)] = true
+	T.eq(xs.size(), GameData.WALL_RANKS, "one line of spots per rank across the wall")
+	var g := s.gate_rect
+	for x: float in xs:
+		T.ok(x > g.position.x + 0.5 and x < g.end.x - 0.5, "rank at x=%.1f stands on the walkway" % x)
+	var lo: float = xs.keys().min()
+	var hi: float = xs.keys().max()
+	T.ok(hi - lo >= 2.0, "the ranks stand at least 2 m apart: %.1f" % (hi - lo))
+	var many := siege({ spearman = 10 }, { archer = 130 })
+	var close := 0
+	var w := on_wall(many)
+	T.eq(w.size(), 130, "130 archers all up")
+	for i in w.size():
+		for j in range(i + 1, w.size()):
+			close += 1 if w[i].pos.distance_to(w[j].pos) < 1.0 else 0
+	T.eq(close, 0, "pairs closer than 1 m")
+
+
 func test_wall_fills_nearest_gate_first() -> void:
 	var s := siege({ spearman = 10 }, { archer = 10 })
 	var w := on_wall(s)
@@ -91,13 +117,15 @@ func test_overflow_goes_to_the_gate() -> void:
 	for u in s.units:
 		if u.side == 1 and not u.on_wall and not u.structure:
 			ground += 1
-			T.ok(not s.nav_for(u.side).is_blocked(u.pos), "ground archer in blocked ground: %s" % u.pos)
+			T.ok(not s.nav_for(u.side).is_blocked(u.pos), "ground archer in blocked ground: %s"
+				% u.pos)
 	T.eq(ground, 400 - s.wall_spots.size(), "the rest stand on the ground")
 	T.ok(s.anchor_of(1, "rng").distance_to(s.gate_inside(SideAI.GATE_INFANTRY)) < 0.5, "the rest hold at the gate post")
 
 
-func test_melee_never_on_the_wall() -> void:
-	var s := siege({ spearman = 10 }, { spearman = 20, archer = 5 })
+## Infantry may stand on the walls too (owner, 2026-11-16); cavalry never does.
+func test_infantry_takes_the_wall_cavalry_does_not() -> void:
+	var s := siege({ spearman = 10 }, { spearman = 20, archer = 5, rider = 4 })
 	var all: Array[int] = []
 	for u in s.units:
 		if u.side == 1 and u.cls in GameData.GROUPS:
@@ -106,9 +134,12 @@ func test_melee_never_on_the_wall() -> void:
 		s.deploy_line(1, all, s.wall_spots[0], s.wall_spots[10]),
 		"everybody on a line along a wall",
 	)
+	var inf := 0
 	for u in on_wall(s):
-		T.ok(u.cls != "inf", "infantry on the wall")
-	T.eq(on_wall(s).size(), 5, "the archers still go up")
+		T.ok(u.cls != "cav", "cavalry on the wall")
+		inf += 1 if u.cls == "inf" else 0
+	T.eq(inf, 20, "the infantry goes up")
+	T.eq(on_wall(s).size(), 25, "and the archers")
 
 
 func test_no_wall_no_wall_post() -> void:

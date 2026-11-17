@@ -115,7 +115,10 @@ static func make(name: String, seed: int, size := 1.0, city := "town", towers :=
 			towers,
 		)
 		keep_clear = st.sides[0].at
-	st.terrain = BattleSetup.random_terrain(rng, st.arena, terrain_count, keep_clear)
+	var clear: Array[Rect2] = []
+	if name == "field": # both armies start on open ground
+		clear = st.start_zones()
+	st.terrain = BattleSetup.random_terrain(rng, st.arena, terrain_count, keep_clear, clear)
 	if st.kind == "siege":
 		st.drop_terrain_near_city()
 	return st

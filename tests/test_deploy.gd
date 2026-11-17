@@ -169,7 +169,7 @@ func test_line_clamped_into_zone() -> void:
 
 
 func test_defender_line_on_wall_fills_spots() -> void:
-	var s := _siege({ archer = 20, spearman = 30 })
+	var s := _siege({ archer = 20, spearman = 30, rider = 10 })
 	var ids := _all(s, 1)
 	var wall := Rect2()
 	for b in s.blocks: # the west wall south of the gate
@@ -192,9 +192,14 @@ func test_defender_line_on_wall_fills_spots() -> void:
 		T.ok(Array(s.wall_spots).has(u.pos), "on a wall spot")
 		T.eq(u.mods, GameData.WALL_TOP, "wall-top mods")
 	for id in _of(s, ids, "inf"):
+		T.ok(
+			s.units[id].on_wall and wall.has_point(s.units[id].pos),
+			"infantry %d on that wall too" % id,
+		)
+	for id in _of(s, ids, "cav"):
 		var u := s.units[id]
-		T.ok(not u.on_wall, "infantry stays on the ground")
-		T.ok(s.inner.grow(0.001).has_point(u.pos), "infantry %d inside: %s" % [id, u.pos])
+		T.ok(not u.on_wall, "cavalry stays on the ground")
+		T.ok(s.inner.grow(0.001).has_point(u.pos), "rider %d inside: %s" % [id, u.pos])
 		T.ok(u.pos.x < s.inner.position.x + 10.0, "just behind the wall: %s" % u.pos)
 	T.ok(s.group_ids(1, "rng").is_empty(), "the archers take no orders up there")
 
@@ -284,7 +289,10 @@ func test_attacker_line_stays_west_of_the_wall() -> void:
 	var on_line := 0
 	for id in ids:
 		var u := s.units[id]
-		T.ok(room.has_point(u.pos) and not s.nav.is_blocked(u.pos), "unit %d in the zone on free ground" % id)
+		T.ok(
+			room.has_point(u.pos) and not s.nav.is_blocked(u.pos),
+			"unit %d in the zone on free ground" % id,
+		)
 		T.ok(not u.on_wall, "an attacker never stands on a wall")
 		on_line += 1 if Geometry2D.get_closest_point_to_segment(u.pos, a, b).distance_to(u.pos) < 0.5 else 0
 		T.ok(u.facing.x > 0.9, "unit %d faces the town (east)" % id)

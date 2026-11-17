@@ -1,5 +1,5 @@
 extends SceneTree
-## godot --headless --path . -s tests/siege_balance.gd -- [--seeds=5] [--cases=walls_hold,no_walls,assault]
+## godot --headless --path . -s tests/siege_balance.gd -- [--seeds=5] [--cases=walls_hold,no_walls,assault] [--ladders=N]
 ## Phase 2 Task 9: do walls matter? The Humans hold a town with their phase 1 mix, the Dead attack with theirs, scaled
 ## so the attacker's linear strength (`_linear`, troops only; what AutoResolve.strength was before phase A Task 11) is the case's multiple of the defender's. Every side
 ## computer-played, battle size 1. One line per case:
@@ -26,6 +26,8 @@ const CASES := {
 }
 const GATE_TIME_TARGET := "gate_break_s 30 to 120"
 
+static var ladders := 0 # the attacker's ladders in every case (--ladders)
+
 
 func _initialize() -> void:
 	var seeds := 5
@@ -35,6 +37,8 @@ func _initialize() -> void:
 			seeds = int(a.substr(8))
 		elif a.begins_with("--cases="):
 			only = a.substr(8).split(",")
+		elif a.begins_with("--ladders="):
+			ladders = int(a.substr(10))
 	var t0 := Time.get_ticks_msec()
 	for name: String in CASES:
 		if not only.has(name):
@@ -96,6 +100,7 @@ static func _run(c: Dictionary, seed: int) -> Dictionary:
 		push_error("SCRIPT ERROR: %d units, more than MAX_BATTLE_UNITS" % st.total_units())
 	st.arena = BattleSetup.arena_for(st.total_units())
 	st.add_city(CityLayouts.TOWN, 0, c.wall, CampaignData.BUILDINGS.wall.gate_hp[c.wall], c.towers)
+	st.ladders = ladders
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	st.terrain = BattleSetup.random_terrain(rng, st.arena, 12, st.sides[0].at)
@@ -126,8 +131,9 @@ static func _print(name: String, runs: Array[Dictionary], c: Dictionary, target:
 	for v: int in att.values():
 		n += v
 	print(
-		"SIEGE case=%s wins=%d/%d gate_break_s=%s time_s=%.1f breaks=%d lost_whole=%d attackers=%d ratio=%.2f target=\"%s\""
+		"SIEGE ladders=%d case=%s wins=%d/%d gate_break_s=%s time_s=%.1f breaks=%d lost_whole=%d attackers=%d ratio=%.2f target=\"%s\""
 		% [
+			ladders,
 			name,
 			wins,
 			runs.size(),

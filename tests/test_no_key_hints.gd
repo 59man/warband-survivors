@@ -47,7 +47,8 @@ func _bad(text: String) -> String:
 		var q := RegEx.create_from_string(
 			"\\[%s\\]|\\(%s\\)|(^|\\s)%s:" % [_esc(n), _esc(n), _esc(n)],
 		)
-		if q.search(text) != null or text.strip_edges() == n:
+		# a bare digit is a count (the number keys 1..9 select control groups): only bracketed digits are a hint
+		if q.search(text) != null or (text.strip_edges() == n and not n.is_valid_int()):
 			return "'%s'" % n
 	return ""
 
@@ -68,6 +69,29 @@ func _check(root: Node, what: String) -> void:
 		var t: String = n.get("text")
 		T.eq(_bad(t), "", "%s: '%s' shows no key" % [what, t])
 	T.ok(seen > 0, what + " has text")
+
+
+## The map's side panel with a siege running: Assault, Sally out, the icon rows and the siege chips.
+func test_no_key_hints_on_the_siege_panel() -> void:
+	var c := Campaign.create(1)
+	c.state.armies[0].node = 9
+	c.move_army(0, 3)
+	var map := MapScreen.new()
+	vp.add_child(map)
+	map.open(c)
+	map.node_buttons[3].grab_focus()
+	await tree.process_frame
+	T.ok(map.assault_button().is_visible_in_tree(), "Assault shows")
+	_check(map, "map with a siege (besieger)")
+	var d := Campaign.create(1)
+	d.move_army(d.add_army(1, 4, { swarm = 300 }), 0)
+	var own := MapScreen.new()
+	vp.add_child(own)
+	own.open(d)
+	own.node_buttons[0].grab_focus()
+	await tree.process_frame
+	T.ok(own.sally_button().is_visible_in_tree(), "Sally out shows")
+	_check(own, "map with a siege (besieged)")
 
 
 func test_checker_catches_hints() -> void:

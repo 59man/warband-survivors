@@ -15,6 +15,7 @@ const LOOP_SILENT_DB := -60.0
 const LOOP_FLOOR_DB := -26.0 # the quiet battle bed under everything while the battle runs
 const LOOP_FULL_DB := -8.0
 const LOOP_SMOOTH := 1.5 # seconds the heard hit rate is averaged over
+const LOOP_FADE := 0.4 # seconds the bed takes to cover its whole range: no jump (a click) on pause or at the end
 const HIT_DB := -6.0
 
 var running := true # false in deployment and pause (set by Battle): the loop is silent
@@ -129,7 +130,8 @@ func tick(delta: float) -> void:
 	_rate = lerpf(_rate, _heard / maxf(delta, 0.001), k)
 	_heard = 0
 	var swell := clampf(_rate / LOOP_FULL_HPS, 0.0, 1.0)
-	_loop.volume_db = lerpf(LOOP_FLOOR_DB, LOOP_FULL_DB, swell) if running else LOOP_SILENT_DB
+	var target := lerpf(LOOP_FLOOR_DB, LOOP_FULL_DB, swell) if running else LOOP_SILENT_DB
+	_loop.volume_db = move_toward(_loop.volume_db, target, (LOOP_FULL_DB - LOOP_SILENT_DB) / LOOP_FADE * delta)
 
 
 func _in_range(e: Dictionary, sim: BattleSim) -> bool:

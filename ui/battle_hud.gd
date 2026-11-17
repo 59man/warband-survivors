@@ -22,6 +22,8 @@ var _status: Label
 var _row_on := { } # group to whether its row is drawn gold
 var _rows := { } # group (or "all") to Label
 var _sel: Label
+var _slots: PanelContainer # the control groups, bottom right: one chip per filled slot
+var _slot_chips: Array[Label] = []
 var _cmds: Label
 var _box: Panel
 var _menu: Control
@@ -61,6 +63,21 @@ func setup(battle: Battle) -> void:
 		_rows[g] = _label(box, FONT, false)
 	_sel = _label(box, FONT, false)
 	_cmds = _label(box, FONT, false)
+	_slots = _panel()
+	add_child(_slots)
+	_slots.set_anchors_and_offsets_preset(
+		Control.PRESET_BOTTOM_RIGHT,
+		Control.PRESET_MODE_MINSIZE,
+		12,
+	)
+	_slots.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_slots.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	var chips := HBoxContainer.new()
+	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chips.add_theme_constant_override("separation", 14)
+	_slots.add_child(chips)
+	for i in Controls.GROUP_SLOTS:
+		_slot_chips.append(_label(chips, FONT, false))
 	_box = Panel.new()
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.visible = false
@@ -111,6 +128,7 @@ func refresh(dt := 0.0) -> void:
 		if _row_on.get(g) != on: # recolour only when the selection changed
 			_row_on[g] = on
 			l.add_theme_color_override("font_color", GOLD if on else DIM)
+	_refresh_slots()
 	_sel.text = selection_text() if h >= 0 else ""
 	_cmds.text = menu_commands() if h >= 0 else ""
 	_menu.visible = h >= 0 and not _battle.paused and not _battle.deploying
@@ -119,6 +137,32 @@ func refresh(dt := 0.0) -> void:
 		_deploy.visible = not _battle.paused
 		if _deploy.visible:
 			_deploy_start.grab_focus()
+
+
+## Control group chips: the slot number and its living units, gold for the slot the selection came from. Empty slots
+## are hidden. The keys are in the help page, not here.
+func _refresh_slots() -> void:
+	var any := false
+	for i in _slot_chips.size():
+		var chip := _slot_chips[i]
+		chip.visible = _battle.human >= 0 and _battle.group_slots.has(i + 1)
+		if chip.visible:
+			any = true
+			chip.text = "%d - %d" % [i + 1, _battle.slot_ids(i + 1).size()]
+			chip.add_theme_color_override(
+				"font_color",
+				GOLD if _battle.selected_slot == i + 1 else DIM,
+			)
+	_slots.visible = any and not _battle.paused
+
+
+## What the group chips show now, for tests: "| 1 - 10 | 5 - 3 |".
+func slots_text() -> String:
+	var t := "|"
+	for chip in _slot_chips:
+		if chip.visible:
+			t += " %s |" % chip.text
+	return t
 
 
 func status_text() -> String:
@@ -370,12 +414,16 @@ static func help_pages() -> Array[String]:
 	c += "Captain mode: WASD / left stick moves the Captain, the camera follows.  Tab / right stick click: switch mode.\n"
 	c += "Command mode: WASD or the mouse at the screen edge / left stick moves the camera.\n"
 	c += "Camera: Q E or middle-mouse drag / right stick left-right turns, wheel / right stick up-down zooms.\n"
-	c += "War cry: Space / A. Troops within %d m of the Captain attack twice as fast for %d s (ready again after %d s).\n" % [
+	c += "Hold Space: shows on the ground how far your ranged troops and towers shoot (the selected troops, or all when none are), the\n"
+	c += "   enemy's reach darker, and the war cry's circle round the Captain. Keyboard only.\n"
+	c += "War cry: G / A. Troops within %d m of the Captain attack twice as fast for %d s (ready again after %d s).\n" % [
 		GameData.WAR_CRY_RADIUS,
 		GameData.WAR_CRY_TIME,
 		GameData.WAR_CRY_WAIT,
 	]
-	c += "Select group: 1 Infantry, 2 Ranged, 3 Cavalry, 4 All  /  D-pad left, up, right, down.\n"
+	c += "Control groups: 1 Infantry, 2 Ranged, 3 Cavalry, 4 All at the start  /  D-pad left, up, right, down. Keys 1 to 9 select a group;\n"
+	c += "   Ctrl + 1 to 9 saves the selected troops as that group (replacing it; Ctrl + number with nothing selected empties it). Press the\n"
+	c += "   number twice quickly to move the camera over the group. Groups are shown bottom right with their living troops; keyboard only.\n"
 	c += "Select troops: left click a band, Shift + click adds, left drag a box  /  X a band, Y adds, hold X and move the camera for a box.\n"
 	c += "Click empty ground / B clears the selection. Orders go to the selection.\n"
 	c += "Pause and this help: %s (B also closes it).   Leave the battle: the Leave button (Enter / A press it when focused).\n" % [
@@ -411,7 +459,7 @@ static func help_pages() -> Array[String]:
 	o += "No bonus against infantry that stands still (braced), and none in forest or marsh. Pull back and charge again.\n"
 	o += "BEFORE THE BATTLE: it starts paused, the zone where you may stand is outlined. Select troops, then right click to place\n"
 	o += "them at the point or right drag a line to place them along it; Start begins the battle. Defending a town: a line\n"
-	o += "that starts on a wall or tower puts ranged troops on it, the rest stand inside behind it. Troops on walls take no orders."
+	o += "that starts on a wall or tower puts ranged troops and infantry on it, the rest stand inside behind it. Troops on walls take no orders."
 	var t := "TERRAIN   works the same for every side\n"
 	for k: String in GameData.TERRAIN:
 		t += "%s: %s\n" % [GameData.TERRAIN[k].name, GameData.TERRAIN[k].desc]
@@ -441,6 +489,19 @@ static func _siege_help() -> String:
 		roundi(gate.cav_in * 100.0),
 	]
 	t += "%s: %s.\n" % [GameData.WALL_TOP.name, GameData.WALL_TOP.desc]
+	var climbers: Array[String] = []
+	for g: String in GameData.CLIMB_GROUPS:
+		climbers.append(GameData.GROUP_NAMES.get(g, "the hero").to_lower())
+	t += "Ladders: the attacker's %s climb them, %d s up, %d at once, fight on the wall-top, then go down into the town.\n" % [
+		" and ".join(climbers),
+		roundi(GameData.CLIMB_TIME),
+		GameData.LADDER_CLIMBERS,
+	]
+	t += "The computer's infantry uses the ladders only once the gate is down; your own units climb when you send them to a ladder.\n"
+	t += "Cavalry and ranged troops never climb. Infantry on a wall fights there within %d m and climbers in their last %d s up.\n" % [
+		roundi(GameData.WALL_FIGHT_R),
+		roundi(GameData.CLIMB_EXPOSED),
+	]
 	var arcs: Array[String] = []
 	for k: String in GameData.UNITS:
 		if GameData.UNITS[k].get("arc", false):

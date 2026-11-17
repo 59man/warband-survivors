@@ -107,3 +107,48 @@ func test_ranged_troops_count_more_on_a_field_than_in_a_siege() -> void:
 		AutoResolve.side_strength(field, 0) > AutoResolve.side_strength(siege, 0),
 		"AUTO_FIELD_CLASS_DPS applies to a field only",
 	)
+
+
+func _walled(ladders: int) -> BattleSetup:
+	var st := _setup({ spearman = 40 }, { spearman = 40, archer = 10 }, true)
+	st.defender = 1
+	st.ladders = ladders
+	return st
+
+
+func test_more_ladders_weaken_the_defender() -> void:
+	var s0 := AutoResolve.side_strength(_walled(0), 1)
+	var s2 := AutoResolve.side_strength(_walled(2), 1)
+	var s4 := AutoResolve.side_strength(_walled(4), 1)
+	T.ok(s0 > s2 and s2 > s4, "0 > 2 > 4 ladders: %f %f %f" % [s0, s2, s4])
+	T.near(
+		AutoResolve.side_strength(_walled(0), 0),
+		AutoResolve.side_strength(_walled(4), 0),
+		0.0001,
+		"the attacker is not affected",
+	)
+	var open := _setup({ spearman = 40 }, { spearman = 40, archer = 10 })
+	T.ok(AutoResolve.side_strength(open, 1) < s4, "even with every ladder the wall still counts")
+
+
+func test_a_hungry_side_is_weaker_by_hungry_dmg() -> void:
+	var st := _setup({ spearman = 30, archer = 10 }, { spearman = 30, archer = 10 })
+	var fed := AutoResolve.side_strength(st, 1)
+	st.sides[1].hungry = true
+	# strength = dps x hp, only dps is cut
+	T.near(
+		AutoResolve.side_strength(st, 1),
+		fed * GameData.HUNGRY_DMG,
+		fed * 0.0001,
+		"dps x HUNGRY_DMG",
+	)
+	T.near(AutoResolve.side_strength(st, 0), fed, fed * 0.0001, "the other side is not affected")
+
+
+func test_a_fought_battle_scales_a_hungry_sides_damage() -> void:
+	var st := _setup({ spearman = 5 }, { spearman = 5, archer = 2 })
+	st.sides[1].hungry = true
+	var sim := BattleSim.new(st)
+	for u in sim.units:
+		var want: float = GameData.UNITS[u.key].dmg * (GameData.HUNGRY_DMG if u.side == 1 else 1.0)
+		T.near(u.dmg, want, 0.0001, "%s of side %d" % [u.key, u.side])

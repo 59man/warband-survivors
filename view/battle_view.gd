@@ -9,6 +9,7 @@ const GROUND_SHADER := preload("res://view/ground.gdshader") # mud, ruts and gra
 const NOISE_SIZE := 256 # pixels of the seamless noise the ground shader samples
 const OUTER_GROUND_TINT := Color("#5a5a52") # multiplies the ground look: darker beyond the arena edge
 const OUTER_MARGIN := 200.0 # metres of darker ground beyond each arena edge
+const OUTER_DROP := 0.5 # metres the outer ground lies below the arena: any closer and the depth buffer z-fights the two at max zoom-out (stripes)
 const HILL_TOP_COLOUR := Color("#b9ab7c") # tints the ground shader: dry, pale grass on the crest
 const HILL_EDGE_COLOUR := Color("#7a6a4c") # darker at the foot, so the mound reads from above
 const HILL_HEIGHT := 2.0 # metres at the middle
@@ -35,6 +36,11 @@ const TRACER_TIME := 0.15 # seconds
 const MARKER_LENGTH := 3.0 # metres, tip to tail
 const MARKER_WIDTH := 1.8
 const MARKER_LIFT := 0.06 # metres above the ground, above the grass and the forest floor
+const LADDER_COLOUR := Color("#5a4128") # weathered wood
+const LADDER_WIDTH := 0.7 # metres between the rails
+const LADDER_BAR := 0.12 # metres thick, rails and rungs
+const LADDER_RUNG := 0.45 # metres between rungs
+const LADDER_OVER := 0.9 # metres the rails stick up over the walkway, above the parapet
 const MARKER_LIGHTEN := 0.4
 const ZONE_COLOUR := Color("#a63a34") # the deployment zone: ink-red outline, light wash
 const ZONE_WASH := 0.10 # alpha of the wash
@@ -42,6 +48,12 @@ const ZONE_LINE := 0.35 # metres wide
 const ZONE_LIFT := 0.12 # metres above the ground
 const DRAG_COLOUR := Color("#e6c36a") # the ghost line of a right drag
 const DRAG_LINE := 0.6
+const RING_WIDTH := 0.8 # metres: the range rings Space shows
+const RING_LIFT := 0.15 # above the ground, over the zone wash
+const RING_OWN_LIGHTEN := 0.45 # own reach: the side colour, light
+const RING_FOE_DARKEN := 0.35 # the enemy's reach: the side colour, dark
+const RING_AURA := Color("#e6c36a") # a Captain's war cry radius
+const RING_SEGMENT := 2.0 # metres of arc per segment, at least 24 segments per ring
 const RIBBON_STEP := 3.0 # metres between the height samples of a ribbon
 
 
@@ -57,6 +69,8 @@ var ground: MeshInstance3D
 var city: CityView
 ## One root node per sim terrain feature, in the order of sim.terrain, named "<kind>_<index>".
 var terrain_nodes: Array[Node3D] = []
+## One node per ladder of a siege (sim.ladder_spots), leaning from its foot to the wall-top.
+var ladders: Array[MeshInstance3D] = []
 
 var _sim: BattleSim
 var _hills: Array[Dictionary] = [] # {pos: Vector2, r: float}, the hill features of the sim
@@ -64,6 +78,8 @@ var _walls: Array[Rect2] = [] # the sim's wall blocks: units on them stand at Ga
 var _towers: Array[Rect2] = [] # the sim's tower blocks: units on them stand at GameData.TOWER_HEIGHT
 var _zone: Node3D # the deployment zone (outline + wash), null when not shown
 var _drag_line: MeshInstance3D # the ghost line of a right drag, null when not shown
+var _rings: MeshInstance3D # every range ring in one mesh (Space), null when not shown
+var _ring_count := 0
 var _colours: Array[Color] = []
 var _last_sim_time := -1.0
 var _tracers: Array[Tracer] = []
@@ -100,6 +116,10 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 		city.ground_height = _land_height_at # the town stands on the land, not on its own walls
 		add_child(city)
 		city.setup(sim.blocks, { rect = sim.gate_rect } if sim.gate != null else { })
+	for p in sim.ladder_spots:
+		var l := _ladder_node(p, sim.ladder_spots[0].x - sim.gate_rect.get_center().x)
+		add_child(l)
+		ladders.append(l)
 	for i in sim.terrain.size():
 		var f: Dictionary = sim.terrain[i]
 		var n := _build_feature(f)
@@ -199,7 +219,13 @@ func show_deploy_zone(r: Rect2) -> void:
 	hide_deploy_zone()
 	_zone = Node3D.new()
 	var loop := PackedVector2Array(
-		[r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position],
+		[
+			r.position,
+			Vector2(r.end.x, r.position.y),
+			r.end,
+			Vector2(r.position.x, r.end.y),
+			r.position,
+		],
 	)
 	_zone.add_child(_ribbon_node(_sampled(loop), ZONE_LINE, ZONE_COLOUR))
 	var wash := MeshInstance3D.new()
@@ -241,6 +267,66 @@ func hide_drag_line() -> void:
 
 func drag_line_visible() -> bool:
 	return _drag_line != null
+
+
+## Draws `rings` ({pos, r, kind, unit}, see Battle.range_rings) as thin rings on the ground, all in one mesh that is
+## replaced on every call: own = the unit's side colour light, foe = dark, aura = gold.
+func show_rings(rings: Array[Dictionary]) -> void:
+	hide_rings()
+	if rings.is_empty():
+		return
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	for ring: Dictionary in rings:
+		var c := RING_AURA
+		if ring.kind != "aura":
+			var side_col := _colours[_sim.units[ring.unit].side] if _sim.units[ring.unit].side < _colours.size() else Color.GRAY
+			c = side_col.lightened(RING_OWN_LIGHTEN) if ring.kind == "own" else side_col.darkened(
+				RING_FOE_DARKEN
+			)
+		var n := maxi(ceili(TAU * ring.r / RING_SEGMENT), 24)
+		var base := verts.size()
+		for i in n:
+			var dir := Vector2.from_angle(TAU * i / n)
+			for w in [-0.5, 0.5]:
+				var p: Vector2 = ring.pos + dir * (ring.r + w * RING_WIDTH)
+				verts.append(Vector3(p.x, _land_height_at(p) + RING_LIFT, p.y))
+				cols.append(c)
+			var j := base + i * 2
+			var k := base + ((i + 1) % n) * 2
+			idx.append_array([j, j + 1, k, j + 1, k + 1, k])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	_rings = MeshInstance3D.new()
+	_rings.mesh = mesh
+	var mat := _flat(Color.WHITE)
+	mat.vertex_color_use_as_albedo = true
+	_rings.material_override = mat
+	_rings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_rings)
+	_ring_count = rings.size()
+
+
+func hide_rings() -> void:
+	if _rings != null:
+		remove_child(_rings)
+		_rings.queue_free()
+		_rings = null
+		_ring_count = 0
+
+
+func rings_visible() -> bool:
+	return _rings != null
+
+
+func ring_count() -> int:
+	return _ring_count
 
 
 ## `pts` (a polyline) with a point at least every RIBBON_STEP metres, so a ribbon follows hills and wall-tops.
@@ -351,7 +437,7 @@ func _build_ground() -> void:
 	big.size = a.size + Vector2.ONE * 2.0 * OUTER_MARGIN
 	outer.mesh = big
 	outer.material_override = _ground_material(OUTER_GROUND_TINT, 0.3, 1.0, 0.0)
-	outer.position = Vector3(a.get_center().x, -0.05, a.get_center().y)
+	outer.position = Vector3(a.get_center().x, -OUTER_DROP, a.get_center().y)
 	add_child(outer)
 
 
@@ -444,6 +530,30 @@ func _scatter(
 		mm.set_instance_transform(i, Transform3D(b, Vector3(cos(ang) * rad, 0.0, sin(ang) * rad)))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
+	return mi
+
+
+## A ladder against the wall: its top at sim point `spot` (on the wall's outer face) a little over the walkway, its foot
+## GameData.LADDER_FOOT out from the wall on the side `out` points to (its sign). Two rails and a rung every LADDER_RUNG.
+func _ladder_node(spot: Vector2, out: float) -> MeshInstance3D:
+	var foot := Vector3(spot.x + signf(out) * GameData.LADDER_FOOT, 0.0, spot.y)
+	var top := Vector3(spot.x, GameData.WALL_HEIGHT + LADDER_OVER, spot.y)
+	var length := foot.distance_to(top)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rail := BoxMesh.new()
+	rail.size = Vector3(LADDER_BAR, length, LADDER_BAR)
+	for x in [-LADDER_WIDTH / 2.0, LADDER_WIDTH / 2.0]:
+		st.append_from(rail, 0, Transform3D(Basis(), Vector3(x, length / 2.0, 0.0)))
+	var rung := BoxMesh.new()
+	rung.size = Vector3(LADDER_WIDTH, LADDER_BAR * 0.7, LADDER_BAR * 0.7)
+	for i in range(1, floori(length / LADDER_RUNG)):
+		st.append_from(rung, 0, Transform3D(Basis(), Vector3(0.0, i * LADDER_RUNG, 0.0)))
+	var up := (top - foot).normalized()
+	var along := Vector3(0.0, 0.0, 1.0) # the rungs run along the wall (sim y)
+	var mi := _mesh_node(st.commit(), _matte(LADDER_COLOUR))
+	mi.name = "ladder"
+	mi.transform = Transform3D(Basis(along, up, along.cross(up)), foot)
 	return mi
 
 

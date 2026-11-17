@@ -33,6 +33,7 @@ func with_siege(dead := { swarm = 300, shooter = 40, charger = 20 }) -> Campaign
 	var c := Campaign.create(1)
 	var id := c.add_army(1, 4, dead)
 	c.move_army(id, 0)
+	T.storm(c, 0)
 	return c
 
 
@@ -116,6 +117,7 @@ func test_repair_per_round_and_stop_at_maximum() -> void:
 	var c := with_siege()
 	var st := c.battle_setup(1.0)
 	c.apply_result(st, result_for(st, 1, 1200.0))
+	c.state.cities[0].siege = { } # lifted: no repair while a siege lasts (test_campaign_siege)
 	one_round(c)
 	T.near(
 		c.state.cities[0].gate_hp,
@@ -138,6 +140,7 @@ func test_taken_city_keeps_a_dead_gate_with_open_cells() -> void:
 	# The humans come back for it.
 	var id := c.add_army(0, 4, { spearman = 30 })
 	c.move_army(id, 0)
+	T.storm(c, 0)
 	T.eq(c.state.pending_battle.kind, "siege", "a siege of the taken city")
 	var next := c.battle_setup(1.0)
 	T.ok(not next.gate.is_empty(), "the gate is still in the setup")

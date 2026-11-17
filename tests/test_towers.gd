@@ -54,7 +54,8 @@ func test_towers_follow_the_setup() -> void:
 		T.ok(u.structure and u.ranged, "a ranged structure")
 	T.eq(
 		st.towers[0],
-		st.keep.pos + CityLayouts.TOWN.towers[0] - CityLayouts.TOWN.keep.zone,
+		st.keep.pos - CityLayouts.TOWN.keep.zone
+		+ CityLayouts.tower_rect(CityLayouts.TOWN, CityLayouts.TOWN.towers[0]).get_center(),
 		"the first place, nearest the gate",
 	)
 	T.eq(_tower_blocks(_setup(2, 0)), 0, "no wall, no tower blocks")
@@ -120,6 +121,7 @@ func test_campaign_siege_gets_the_built_towers() -> void:
 	c.state.cities[0].buildings.towers = 2
 	var id := c.add_army(1, 4, { swarm = 300 })
 	c.move_army(id, 0)
+	T.storm(c, 0)
 	T.eq(c.battle_setup(1.0).towers.size(), 4, "level 2 is four towers")
 	c.state.cities[0].buildings.towers = 1
 	T.eq(c.battle_setup(1.0).towers.size(), 2, "level 1 is two towers")

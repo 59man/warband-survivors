@@ -160,6 +160,37 @@ func test_right_click_moves_the_selected_army() -> void:
 	T.eq(c.state.armies[0].node, 4, "right click moved the army")
 
 
+## The winner of a field battle on an enemy city's node must be able to send its army to that same node to besiege it.
+func test_right_click_on_the_enemy_city_the_army_stands_on_besieges_it() -> void:
+	var c := Campaign.create(1)
+	c.state.armies[0].node = 3 # Duskhallow, the Dead's walled town
+	var m := _map(c)
+	m.selected = c.state.armies[0].id
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_RIGHT
+	e.pressed = true
+	e.position = m.node_buttons[3].get_global_rect().get_center()
+	_send(e)
+	T.eq(c.besieged_city(0), 3, "the siege began")
+	var again: int = c.state.armies[0].moves_left
+	_send(e)
+	T.eq(c.siege_of(3).armies, [0], "a second click changes nothing")
+	T.eq(c.state.armies[0].moves_left, again, "and costs nothing")
+
+
+func test_right_click_on_the_own_city_the_army_stands_on_does_nothing() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	m.selected = c.state.armies[0].id
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_RIGHT
+	e.pressed = true
+	e.position = m.node_buttons[0].get_global_rect().get_center()
+	_send(e)
+	T.eq(c.state.armies[0].moves_left, CampaignData.ARMY_MOVES, "no move spent")
+	T.eq(m._msg.text, "", "no message")
+
+
 func test_b_deselects() -> void:
 	var m := _map(Campaign.create(1))
 	_key(KEY_ENTER)

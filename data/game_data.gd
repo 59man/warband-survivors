@@ -1,11 +1,12 @@
 class_name GameData
 ## All balance numbers, in metres and seconds (legacy pixel values / 20). Change stats only here.
 ## cls: hero / inf / rng / cav. charge = first-hit multiplier after a run of CHARGE_RUN metres.
-## cost = hire price, up = promotion price, next = unit it promotes to.
+## cost = hire price, up = promotion price, next = unit it promotes to, icon = its ink picture (InkIcons.KINDS).
 
 const UNITS := {
 	"hero": {
 		name = "Captain",
+		icon = "crown",
 		faction = "humans",
 		cls = "hero",
 		hp = 700.0,
@@ -17,6 +18,7 @@ const UNITS := {
 	},
 	"recruit": {
 		name = "Recruit",
+		icon = "sword",
 		faction = "humans",
 		cls = "inf",
 		hp = 70.0,
@@ -32,6 +34,7 @@ const UNITS := {
 	},
 	"spearman": {
 		name = "Spearman",
+		icon = "spear",
 		faction = "humans",
 		cls = "inf",
 		hp = 130.0,
@@ -44,6 +47,7 @@ const UNITS := {
 	},
 	"hunter": {
 		name = "Hunter",
+		icon = "bow",
 		faction = "humans",
 		cls = "rng",
 		hp = 35.0,
@@ -59,6 +63,7 @@ const UNITS := {
 	},
 	"archer": {
 		name = "Archer",
+		icon = "arrows",
 		faction = "humans",
 		cls = "rng",
 		hp = 50.0,
@@ -71,6 +76,7 @@ const UNITS := {
 	},
 	"squire": {
 		name = "Squire",
+		icon = "helm",
 		faction = "humans",
 		cls = "cav",
 		hp = 60.0,
@@ -86,6 +92,7 @@ const UNITS := {
 	},
 	"rider": {
 		name = "Rider",
+		icon = "lance",
 		faction = "humans",
 		cls = "cav",
 		hp = 100.0,
@@ -98,6 +105,7 @@ const UNITS := {
 	},
 	"swarm": {
 		name = "Ghoul",
+		icon = "skull",
 		faction = "dead",
 		cls = "inf",
 		hp = 18.0,
@@ -110,6 +118,7 @@ const UNITS := {
 	},
 	"charger": {
 		name = "Charger",
+		icon = "tusks",
 		faction = "dead",
 		cls = "cav",
 		hp = 50.0,
@@ -119,10 +128,12 @@ const UNITS := {
 		speed = 10.75,
 		radius = 0.5,
 		charge = 2.0,
+		breaks_walls = true, # an army with one can assault a walled city without ladders (campaign siege)
 		cost = 30,
 	},
 	"shooter": {
 		name = "Hexer",
+		icon = "eye",
 		faction = "dead",
 		cls = "rng",
 		hp = 26.0,
@@ -144,7 +155,7 @@ const UNITS := {
 		reach = 0.0,
 		attack_time = 1.0,
 		speed = 0.0,
-		radius = 3.0,
+		radius = CityLayouts.WALL_T / 2.0, # reaches the gate's outer face from its middle, so melee reaches it
 		structure = true,
 		ranged_in = 0.1,
 		cav_in = 0.3,
@@ -231,26 +242,45 @@ const TERRAIN := {
 	},
 }
 
-## A wall-top is a place, not a terrain: kept out of TERRAIN because random_terrain cycles through its keys. Ranged
-## troops posted on a wall stand there with these modifiers (same keys as TERRAIN) and never move; only ranged attacks
-## reach them. WALL_HEIGHT: the walkway of the kit's 6 m wall (tools/blender/city.py), where the view stands them.
-## WALL_SPACING: metres between wall places along a wall's middle line.
+## A wall-top is a place, not a terrain: kept out of TERRAIN because random_terrain cycles through its keys. Troops on a
+## wall stand there with these modifiers (same keys as TERRAIN): ranged ones never move, melee ones walk along the
+## wall-top to fight wall-top enemies and climbers. Ground melee never reaches them. WALL_HEIGHT: the walkway of the
+## kit's 6 m wall (tools/blender/city.py), where the view stands them. WALL_SPACING: metres between wall places along a
+## wall's length. WALL_RANKS: lines of places side by side across the wall's thickness (WALL_T, 8 m: two ranks).
 const WALL_TOP := {
 	name = "Wall-top",
 	range = 1.3,
 	ranged_in = 0.5,
-	desc = "ranged +30 % range, half damage from arrows; nobody can climb up (ladders come later), troops posted here stay on the wall",
+	desc = "ranged +30 % range, half damage from arrows; defenders posted here stay; attackers get up only by ladders; melee from the ground cannot reach it",
 }
 const WALL_HEIGHT := 5.3
 ## The deck of the kit's tower (tools/blender/city.py: the crown starts at 9.4 m), where the view stands troops on a tower.
 const TOWER_HEIGHT := 9.4
 const WALL_SPACING := 1.2
+const WALL_RANKS := 2
 ## Where a siege defender's groups start (BattleSim._take_posts) and where the computer defender keeps them: "walls"
 ## (only WALL_GROUPS; the rest, or with no walls, take "gate"), "gate" (hold just inside the gate) or "keep" (hold the
 ## keep's yard). A person's defender starts the same and moves them with BattleSim.deploy_line.
 const DEFAULT_POSTS := { rng = "walls", inf = "gate", cav = "keep" }
-const WALL_GROUPS := ["rng"]
+const HUNGRY_DMG := 0.75 # a starving side (a besieged city at food 0) deals this share of its damage, calculated and fought
+const WALL_GROUPS := ["rng", "inf"]
 const TOWER_SPOTS := 6 # places for WALL_GROUPS units on each tower's block (they count as on a wall)
+## Ladders of a siege attacker (BattleSetup.ladders): one stands at each of the first `ladders` ladder spots, its foot
+## LADDER_FOOT metres out from the wall. An attacker's unit of a CLIMB_GROUPS class that comes within LADDER_R of a
+## foot climbs for CLIMB_TIME seconds (at most LADDER_CLIMBERS on one ladder at once; shooters can hit it all the
+## way, wall-top melee near the top) and stands on the wall-top. There it fights wall-top enemies within WALL_FIGHT_R
+## and, with none left, goes down into the town. A melee defender on the wall fights wall-top enemies and climbers
+## within WALL_FIGHT_R of its post. LADDER_GUARDS: defender units posted on the wall next to each ladder at the start,
+## by class, on the wall places nearest the ladder's top. The computer's infantry batters the gate and climbs only once it is
+## down (BattleSim._ladder_for); a person's units climb whenever they stand at a foot.
+const CLIMB_TIME := 4.0
+const CLIMB_EXPOSED := 1.0 # wall-top melee reaches a climber only in the last this many seconds of its climb
+const CLIMB_GROUPS := ["inf", "hero"]
+const LADDER_FOOT := 2.0
+const LADDER_R := 2.5
+const LADDER_CLIMBERS := 2
+const WALL_FIGHT_R := 10.0
+const LADDER_GUARDS := { inf = 4 }
 ## Deployment before the first step (BattleSim.deploy_zone): a field side's strip this deep (metres, east-west) round
 ## its start; a siege attacker stays this far west of the wall line.
 const DEPLOY_DEPTH := 60.0

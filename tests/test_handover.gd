@@ -15,6 +15,7 @@ func with_siege(dead := { swarm = 300, shooter = 40, charger = 20 }) -> Campaign
 	var c := Campaign.create(1)
 	var id := c.add_army(1, 4, dead)
 	c.move_army(id, 0)
+	T.storm(c, 0)
 	return c
 
 
@@ -51,6 +52,16 @@ func test_field_setup_has_both_armies() -> void:
 	T.ok(st.terrain.size() > 0, "terrain")
 	T.near(st.sides[0].at.x, 0.3 * st.arena.size.x, 0.01, "attacker at 0.3")
 	T.near(st.sides[1].at.x, 0.7 * st.arena.size.x, 0.01, "defender at 0.7")
+
+
+## A campaign field battle's arena is FIELD_ARENA_SCALE (twice) as long and wide as a siege's open arena for the same units.
+func test_field_arena_is_twice_a_sieges() -> void:
+	var st := with_field_battle({ swarm = 600 }).battle_setup(1.0) # more than ARENA_BASE_UNITS: it grows
+	T.ok(st.total_units() > GameData.ARENA_BASE_UNITS, "a battle big enough to grow the arena")
+	var open := BattleSetup.arena_for(st.total_units())
+	T.eq(st.arena.size, open.size * GameData.FIELD_ARENA_SCALE, "field arena = scale x the siege's")
+	T.eq(GameData.FIELD_ARENA_SCALE, 2.0, "twice")
+	T.eq(BattleSetup.arena_for(st.total_units(), true).size, st.arena.size, "as arena_for says")
 
 
 func test_siege_pools_garrison_and_army() -> void:
@@ -149,6 +160,20 @@ func test_assault_win_takes_the_city() -> void:
 	# loser lost 120 recruits (20), 80 hunters (25), 60 spearmen (20 + 30), 40 archers (25 + 35), 30 squires (30)
 	var value := 120 * 20 + 80 * 25 + 60 * 50 + 40 * 60 + 30 * 30
 	T.eq(c.state.factions[1].gold, gold + floori(value * CampaignData.LOOT_SHARE), "gold + loot")
+
+
+func test_an_assault_win_with_no_survivors_does_not_take_the_city() -> void:
+	var c := with_siege()
+	var st := c.battle_setup(1.0)
+	var r := all_alive(st)
+	r.losses[0] = r.survivors[0]
+	r.survivors[0] = { }
+	r.losses[1] = r.survivors[1]
+	r.survivors[1] = { }
+	var out := c.apply_result(st, r)
+	T.ok(not out.city_taken, "nobody left to hold it")
+	T.eq(c.state.cities[0].owner, 0, "still the owner's")
+	T.eq(c.state.cities[0].garrison, { }, "both sides' losses stand")
 
 
 func test_hero_death_puts_him_out() -> void:
@@ -266,3 +291,49 @@ func test_ai_vs_ai_is_resolved_at_once() -> void:
 	T.eq(c.move_army(0, 4), { }, "no battle returned")
 	T.eq(c.state.pending_battle, { }, "nothing pending")
 	T.eq(c.state.armies.size(), 1, "the loser is gone")
+
+# ---- ground from the map node (phase B task 8) ----
+
+
+## The Humans' army (id 0) attacks a dead army that stands on `node`, from a road neighbour.
+func _field_on(node: int) -> Campaign:
+	var c := Campaign.create(1)
+	c.add_army(1, node, { swarm = 100 })
+	c.state.armies[0].node = c.path(node, 0)[1] # one step from the target on the way home
+	c.move_army(0, node)
+	return c
+
+
+func _cover_of(st: BattleSetup) -> float:
+	var area := 0.0
+	for f in st.terrain:
+		area += PI * f.r * f.r
+	return area / (st.arena.size.x * st.arena.size.y)
+
+
+func _node_with(ground: String) -> int:
+	for n in CampaignData.MAP.nodes.size():
+		if CampaignData.MAP.nodes[n].ground == ground and CampaignData.MAP.nodes[n].city == "":
+			return n
+	return -1
+
+
+func test_a_field_battle_takes_the_ground_of_its_node() -> void:
+	var plain := _node_with("plain")
+	var forest := _node_with("forest")
+	T.ok(plain >= 0 and forest >= 0, "the map has a plain and a forest road stop")
+	var p := _field_on(plain)
+	T.eq(p.state.pending_battle.kind, "field", "a field battle on the plain stop")
+	T.ok(_cover_of(p.battle_setup(1.0)) < 0.12, "a plain field leaves open ground")
+	var f := _field_on(forest)
+	T.ok(_cover_of(f.battle_setup(1.0)) > 0.18, "a forest field is crowded")
+
+
+func test_two_battles_on_one_node_differ() -> void:
+	var node := _node_with("forest")
+	var a := _field_on(node).battle_setup(1.0)
+	var c := _field_on(node)
+	c.next_seed() # the campaign's generator has moved on
+	var b := c.battle_setup(1.0)
+	T.ok(a.terrain != b.terrain, "another seed, another field")
+	T.ok(a.terrain.size() > 0, "terrain at all")

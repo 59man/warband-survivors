@@ -8,7 +8,7 @@ town. Wall and gate are "linear": their long side runs along Y and their thickne
 x is turned a quarter. One mesh per piece, flat shaded, colours as vertex colours (one surface), no textures.
 Blender (x, y, z) arrives in Godot as (x, z, -y), so the sim plane (x, y) is Blender (x, -y).
 
-Piece sizes (x by y by z): wall 2x4x6, gate 2x6x7, tower 6x6x10, keep 16x16x14, house 6x5, barracks 14x8, market 12x8.
+Piece sizes (x by y by z): wall 8x4x6, gate 8x6x7 (8 m thick like CityLayouts.WALL_T), tower 6x6x10, keep 16x16x14, house 6x5, barracks 14x8, market 12x8.
 Adding a piece: write a function with the @piece decorator, add its block key to the layout data.
 """
 import argparse
@@ -150,13 +150,13 @@ class Kit:
 # ================================================================ pieces
 @piece("wall")
 def wall(m):
-    """2 x 4 x 6: a battered stone wall with a walkway between two rows of merlons, tiled along a wall rect."""
-    m.prism_y([(-1.0, -0.5), (1.0, -0.5), (0.97, 1.2), (-0.97, 1.2)], -2, 2, "stone_dark")
-    m.prism_y([(-0.97, 1.2), (0.97, 1.2), (0.85, 5.2), (-0.85, 5.2)], -2, 2, "stone")
-    m.box((0, 0, 5.22), (1.0, 4.0, 0.08), "stone_dark")
+    """8 x 4 x 6: a battered stone wall, 8 m thick, with a walkway between two rows of merlons, tiled along a wall rect."""
+    m.prism_y([(-4.0, -0.5), (4.0, -0.5), (3.88, 1.2), (-3.88, 1.2)], -2, 2, "stone_dark")
+    m.prism_y([(-3.88, 1.2), (3.88, 1.2), (3.4, 5.2), (-3.4, 5.2)], -2, 2, "stone")
+    m.box((0, 0, 5.22), (5.2, 4.0, 0.08), "stone_dark")
     for y in (-1.0, 1.0):
-        for x in (-0.6, 0.6):
-            m.box((x, y, 5.6), (0.5, 1.2, 0.8), "stone_light")
+        for x in (-2.8, 2.8):
+            m.box((x, y, 5.6), (1.0, 1.2, 0.8), "stone_light")
 
 
 def door_leaf(m, c, size, pivot=None, rot=(0, 0, 0), straps=True):
@@ -169,24 +169,24 @@ def door_leaf(m, c, size, pivot=None, rot=(0, 0, 0), straps=True):
 
 
 def gatehouse(m):
-    """The stone around the opening: 4 m wide and 4.6 m high, two piers and a lintel, merlons on top."""
+    """The stone around the opening: 4 m wide and 4.6 m high, two piers and a lintel, merlons on top. 8 m deep."""
     for s in (-1, 1):
-        m.box((0, s * 2.5, 2.95), (2.0, 1.0, 6.9), "stone")
-        m.box((0, s * 2.5, 0.55), (2.1, 1.1, 1.3), "stone_dark")
-    m.box((0, 0, 5.6), (2.0, 6.0, 1.6), "stone")
-    m.box((0, 0, 6.42), (1.0, 6.0, 0.08), "stone_dark")
+        m.box((0, s * 2.5, 2.95), (8.0, 1.0, 6.9), "stone")
+        m.box((0, s * 2.5, 0.55), (8.1, 1.1, 1.3), "stone_dark")
+    m.box((0, 0, 5.6), (8.0, 6.0, 1.6), "stone")
+    m.box((0, 0, 6.42), (5.2, 6.0, 0.08), "stone_dark")
     for y in (-2.2, -0.75, 0.75, 2.2):
-        for x in (-0.7, 0.7):
-            m.box((x, y, 6.7), (0.6, 1.0, 0.6), "stone_light")
+        for x in (-2.8, 2.8):
+            m.box((x, y, 6.7), (1.0, 1.0, 0.6), "stone_light")
 
 
 @piece("gate")
 def gate(m):
-    """2 x 6 x 7: gatehouse with two closed timber doors."""
+    """8 x 6 x 7: gatehouse with two closed timber doors in its front (the doors stand 0.45 m behind the front face)."""
     gatehouse(m)
     for s in (-1, 1):
-        door_leaf(m, (-0.55, s * 1.0, 2.3), (0.4, 1.95, 4.6))
-    m.box((-0.8, 0, 2.3), (0.12, 0.14, 4.6), "iron")
+        door_leaf(m, (-3.55, s * 1.0, 2.3), (0.4, 1.95, 4.6))
+    m.box((-3.8, 0, 2.3), (0.12, 0.14, 4.6), "iron")
 
 
 @piece("gate_open")
@@ -194,19 +194,19 @@ def gate_open(m):
     """The same gatehouse, both doors swung inwards (+X, the town side) against the piers."""
     gatehouse(m)
     for s in (-1, 1):
-        door_leaf(m, (-0.55, s * 1.0, 2.3), (0.4, 1.95, 4.6), pivot=(-0.55, s * 2.0, 2.3), rot=(0, 0, s * 80))
+        door_leaf(m, (-3.55, s * 1.0, 2.3), (0.4, 1.95, 4.6), pivot=(-3.55, s * 2.0, 2.3), rot=(0, 0, s * 80))
 
 
 @piece("gate_broken")
 def gate_broken(m):
     """The same gatehouse, the opening clear: one leaf hanging from its top hinge, the other split and fallen."""
     gatehouse(m)
-    m.box((-0.3, 0, 0.03), (2.6, 3.8, 0.06), "mud")  # scorched ground
-    door_leaf(m, (-0.55, -1.0, 2.3), (0.4, 1.95, 4.6), pivot=(-0.55, -2.0, 4.5), rot=(10, 0, -38))
-    door_leaf(m, (-0.55, 1.5, 3.8), (0.4, 1.0, 1.4), pivot=(-0.55, 2.0, 4.5), rot=(-18, 0, 20), straps=False)
-    for (x, y, rz, ln) in ((-1.1, 0.6, 70, 1.6), (-1.5, 1.4, 20, 1.2), (-0.8, 1.9, -35, 1.0), (-1.7, 0.1, 110, 0.9)):
+    m.box((-3.3, 0, 0.03), (2.6, 3.8, 0.06), "mud")  # scorched ground
+    door_leaf(m, (-3.55, -1.0, 2.3), (0.4, 1.95, 4.6), pivot=(-3.55, -2.0, 4.5), rot=(10, 0, -38))
+    door_leaf(m, (-3.55, 1.5, 3.8), (0.4, 1.0, 1.4), pivot=(-3.55, 2.0, 4.5), rot=(-18, 0, 20), straps=False)
+    for (x, y, rz, ln) in ((-4.1, 0.6, 70, 1.6), (-4.5, 1.4, 20, 1.2), (-3.8, 1.9, -35, 1.0), (-4.7, 0.1, 110, 0.9)):
         m.box((x, y, 0.15), (0.2, ln, 0.22), "timber_light", rot=(0, 0, rz))  # planks
-    for (x, y, rz) in ((-1.4, -1.0, 20), (-0.7, 1.2, 55), (0.9, -0.4, 10), (-1.9, 1.7, 80)):
+    for (x, y, rz) in ((-4.4, -1.0, 20), (-3.7, 1.2, 55), (-2.1, -0.4, 10), (-4.9, 1.7, 80)):
         m.box((x, y, 0.2), (0.55, 0.45, 0.4), "stone_wet", rot=(0, 0, rz))  # rubble
 
 

@@ -3,7 +3,7 @@ extends RefCounted
 ## The InputMap, built in code (one place). Keys are physical, so WASD and 1 to 4 stay where they are on any layout.
 ## Gamepad: SDL3 names, A/B/X/Y by position. Devices are told apart by event type, never by device id (4.7).
 ## Back / leave: Esc (continues from the pause panel, leaves from the result panel) and pad B; Enter only presses the focused button.
-## Actions: move_*, select_1..4, pick (X), pick_add (Y), clear_pick (B), hold, follow, charge, halt, ability, mode, pause, leave, reroll, cam_left/right (Q E and
+## Actions: move_*, select_1..9 (keys 1..9; the D-pad also takes 1..4), group_set_1..9 (Ctrl + 1..9, keyboard only), pick (X), pick_add (Y), clear_pick (B), hold, follow, charge, halt, ability (G, A), show_range (hold Space, keyboard only), mode, pause, leave, reroll, cam_left/right (Q E and
 ## right stick x), cam_in/out (right stick y).
 ## help_next / help_prev (Tab, Shift+Tab, RB, LB): turn the help pages while paused.
 ## Campaign map: map_city (Y, C), map_end_turn (X, key X). A / B / D-pad come from Godot's own ui_accept, ui_cancel,
@@ -11,7 +11,29 @@ extends RefCounted
 ## City screen: city_panel (X, key X) opens the garrison and recruit panel; B / Esc / Start close it, then the screen.
 
 const DEADZONE := 0.3
-const SELECT: Array[StringName] = [&"select_1", &"select_2", &"select_3", &"select_4"]
+const GROUP_SLOTS := 9 # control groups: key N selects group N, Ctrl+N saves the selection as group N
+const SELECT: Array[StringName] = [
+	&"select_1",
+	&"select_2",
+	&"select_3",
+	&"select_4",
+	&"select_5",
+	&"select_6",
+	&"select_7",
+	&"select_8",
+	&"select_9",
+]
+const GROUP_SET: Array[StringName] = [
+	&"group_set_1",
+	&"group_set_2",
+	&"group_set_3",
+	&"group_set_4",
+	&"group_set_5",
+	&"group_set_6",
+	&"group_set_7",
+	&"group_set_8",
+	&"group_set_9",
+]
 
 
 static func ensure() -> void:
@@ -32,7 +54,8 @@ static func ensure() -> void:
 		JOY_BUTTON_DPAD_DOWN,
 	]
 	for i in SELECT.size():
-		_act(SELECT[i], [KEY_1 + i], [pads[i]])
+		_act(SELECT[i], [KEY_1 + i], [pads[i]] if i < pads.size() else [])
+		_act(GROUP_SET[i], [KEY_1 + i], [], -1, 0.0, true) # keyboard only until phase 11
 	# the mouse does its own picking in Battle (left click, shift, drag); these are the gamepad's
 	_act("pick", [], [JOY_BUTTON_X]) # tap: the band at the crosshair; hold and move the camera: a box
 	_act("pick_add", [], [JOY_BUTTON_Y])
@@ -41,7 +64,8 @@ static func ensure() -> void:
 	_act("follow", [KEY_F2], [JOY_BUTTON_LEFT_SHOULDER])
 	_act("charge", [KEY_F3], [], JOY_AXIS_TRIGGER_RIGHT, 1.0)
 	_act("halt", [KEY_F4], [], JOY_AXIS_TRIGGER_LEFT, 1.0)
-	_act("ability", [KEY_SPACE], [JOY_BUTTON_A])
+	_act("ability", [KEY_G], [JOY_BUTTON_A]) # the war cry; Space moved to show_range (owner, 2026-11-16)
+	_act("show_range", [KEY_SPACE]) # held: draws the ranges on the ground; keyboard only until phase 11
 	_act("mode", [KEY_TAB], [JOY_BUTTON_RIGHT_STICK])
 	_act("pause", [KEY_ESCAPE], [JOY_BUTTON_START])
 	_act("leave", [], [JOY_BUTTON_B]) # no key: Enter never goes back (owner, 2026-11-15); on the keyboard Esc leaves the result panel and the Leave button of the pause panel takes Enter / A when focused. Not pad A: A is the war cry
@@ -72,11 +96,13 @@ static func _act(
 	buttons: Array = [],
 	axis := -1,
 	value := 0.0,
+	ctrl := false,
 ) -> void:
 	InputMap.add_action(name, DEADZONE)
 	for k: Key in keys:
 		var e := InputEventKey.new()
 		e.physical_keycode = k
+		e.ctrl_pressed = ctrl
 		InputMap.action_add_event(name, e)
 	for b: JoyButton in buttons:
 		var e := InputEventJoypadButton.new()
