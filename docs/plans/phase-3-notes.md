@@ -161,17 +161,15 @@ field   s1 time=17.2 survivors 0:{...rider:1,spearman:156} 1:{}     s2 time=17.9
 mirror  s1 time=14.0 1:{archer:14}   s2 time=12.6 1:{archer:20}   s3 time=12.5 0:{archer:19}
 ```
 
-After (troops only, the hero excluded; side 0 = humans, 1 = the dead in `field`):
+After the review fix (`Fix round 1` in the task report; seeds 1 to 3, no `MORALE` value changed; only the numbers the fix
+report gives are listed, the other columns of the pre-fix table are no longer current):
 
 ```
-field  s1 time=31.3 routs=[27,491] rallies=[17,58] dead=[29,557] first_death=7.2 first_rout=7.4 routs_by_10s=[0,23]  30%@10.7s loss@30%=0.03 left=[411,3]
-field  s2 time=15.4 routs=[7,496]  rallies=[0,0]   dead=[15,316] first_death=7.3 first_rout=8.3 routs_by_10s=[2,18]  30%@11.5s loss@30%=0.03 left=[425,244]
-field  s3 time=15.3 routs=[10,482] rallies=[2,0]   dead=[21,333] first_death=7.2 first_rout=7.4 routs_by_10s=[2,19]  30%@10.8s loss@30%=0.03 left=[419,227]
-mirror s1 time=9.8  routs=[25,9]   rallies=[0,0]   dead=[43,29] first_death=2.4 first_rout=3.3 routs_by_10s=[25,9]  30%@8.8s  loss@30%=0.47 left=[17,31]
-mirror s2 time=27.8 routs=[21,28]  rallies=[7,11]  dead=[50,46] first_death=2.5 first_rout=3.6 routs_by_10s=[15,21] 30%@7.3s  loss@30%=0.42 left=[10,14]
-mirror s3 time=11.3 routs=[22,19]  rallies=[0,0]   dead=[43,32] first_death=2.4 first_rout=3.1 routs_by_10s=[20,19] 30%@7.3s  loss@30%=0.45 left=[17,28]
+field   s1 time=15.9  s2 time=14.4  s3 time=17.2   rallies=0 in all   loser routs 475-497 of 560
+        30% routed at 10.7-11.6 s when the winner has lost 2-3 %; first rout 7.4+ s (first death 7.2 s)
+mirror  s1..s3 rallies=0   loser reaches 30 % routed when the winner has lost 45 %, 35 %, 38 %   first rout 3.1-3.6 s
 ```
-(seeds 4 to 7 as a check: field the same shape, mirror `loss@30%` 0.50, 0.62, 0.35, 0.68; seeds 5 and 7 miss the target.)
+(Pre-fix check, seeds 4 to 7: mirror `loss@30%` 0.50, 0.62, 0.35, 0.68; seeds 5 and 7 missed the target; not re-measured.)
 
 Reading: in `field` the loser (the Dead, 560 against 440) routs 86 to 100 % of its troops and 30 % of them by about 11 s, when
 the winner has lost 3 % (target: before it has lost half). In `mirror` seeds 1 to 3 the loser reaches 30 % routed when the
@@ -181,9 +179,10 @@ the armies meet at 2.4 s and the whole battle lasts 10 to 14 s, so the same mora
 has lost half also breaks a few units 0.7 s after the first death: the two targets conflict there; I put the 30 % target
 first and a four-value variant with gentler shocks (ally_death 5, charged 8) missed it (loss@30% 0.48 to 0.67).
 
-Battle length: `field` 17.2 -> 31.3 (seed 1), 15.4, 15.3 s (seeds 2, 3): a routed unit that rallies comes back and is cut
-down later (seed 1: 58 rallies); where the routed run off the edge (seeds 2, 3: 227 and 244 `fled`) the battle ends before
-the last of them is dead. `mirror` 14.0 -> 9.8, 12.6 -> 27.8 (rallies), 12.5 -> 11.3.
+Battle length after the fix: `field` 17.2 (no morale) -> 15.9, 14.4, 17.2 s (seeds 1 to 3; before the fix 31.3, 15.4, 15.3). Rallies are 0
+in all six battles: a routed rider no longer rallied in contact (the fix: `_nearest_foe`, plain nearest foe for calm and flight,
+and a routed unit's stale push is cleared). `test_field_hash_unchanged` is now 399031827 (was 4129782303 after the first
+Task 2 commit, 2354434292 before morale).
 
 Step cost, `godot --headless --path . -s tests/scripted_battle.gd -- --preset=field --seed=1 --size=1.99 --profile`:
 
@@ -203,15 +202,14 @@ The six scripted battles and the campaign (selfcheck exit 0, TESTS passed=612 fa
 ```
 BATTLE preset=skirmish winner=0 time=68.9 survivors=0{hero:1,hunter:4,recruit:7};1{} step_avg=0.07 step_max=0.44 peak_units=34
 BATTLE preset=last_stand winner=1 time=39.4 survivors=0{};1{shooter:33,swarm:266,charger:31} step_avg=0.55 step_max=4.94 peak_units=330
-BATTLE preset=mirror winner=1 time=9.8 survivors=0{archer:7,rider:4,spearman:6};1{archer:20,rider:4,spearman:7} step_avg=0.40 step_max=2.20 peak_units=120
-BATTLE preset=field winner=0 time=31.3 survivors=0{hero:1,archer:120,recruit:80,rider:51,spearman:160};1{charger:1,swarm:2} step_avg=4.01 step_max=33.50 peak_units=1001
+BATTLE preset=mirror winner=1 time=9.9 survivors=0{archer:7,rider:4,spearman:5};1{archer:20,rider:4,spearman:9} step_avg=0.40 step_max=2.20 peak_units=120
+BATTLE preset=field winner=0 time=15.9 survivors=0{hero:1,archer:120,recruit:80,rider:59,spearman:160};1{shooter:1,swarm:209} step_avg=4.01 step_max=33.50 peak_units=1001
 BATTLE preset=siege winner=0 time=20.2 survivors=0{hero:1,archer:93,recruit:100,rider:50,spearman:148};1{} step_avg=4.61 step_max=33.03 peak_units=761
 BATTLE preset=defence winner=0 time=38.2 survivors=0{hero:1,archer:72,recruit:60,spearman:100};1{} step_avg=3.21 step_max=40.20 peak_units=941
 CAMPAIGN seed=1 turns=81 result=none battles=8 fought=8 calculated=0 cities=0,1,1,1 winner=-1 changes=9 took=humans:4,dead:5 recruited=humans:740,dead:2830
 ```
 `skirmish`, `last_stand`, `siege` and `defence` are the Task 1 lines to the printed digit (no morale runs there). `field`
-(the humans keep 51 riders instead of 1, since the Dead rout and are not all killed; all but 3 of the Dead die in the end
-after rallying) and `mirror` changed, as intended. The `CAMPAIGN` line equals the one after Task 1 to the digit (8 battles, same recruits, same cities). Auto-resolve is untouched: Task
+(the humans keep 59 riders instead of 1, and 209 of the Dead survive, since they rout and run off the field instead of being killed) and `mirror` changed, as intended. The `CAMPAIGN` line equals the one after Task 1 to the digit (8 battles, same recruits, same cities). Auto-resolve is untouched: Task
 11 re-fits it against fought battles (these outcomes moved: routed troops survive, so the loser's losses are lower).
 
 Siege balance after (`tests/siege_balance.gd`, ladders=0, 173 s) equals the Task 1 record to the digit:
