@@ -130,7 +130,7 @@ static func odds(sim: BattleSim, side: int) -> float:
 	return own / foes if foes > 0.0 else INF
 
 
-## The field plan, once a second, kept in SimSide.plan {stance, anchor, axis, since, hill, wing, flank}. Stances (see _stance):
+## The field plan, once a second, kept in SimSide.plan {stance, anchor, axis, since, hill, wing, flank, posts, bank, rest, cross}. Stances (see _stance):
 ## charge (every group; final), engage (the infantry and riders charge, the ranged keep pace behind them and shoot),
 ## advance (the infantry's anchor steps towards the foe, the line forms as it goes), hold (stand on the anchor). A weak side
 ## (odds < AI_HILL_ODDS) holds unless it is outshot (its foes' ranged damage per second is greater than its own: then it
@@ -141,6 +141,7 @@ static func odds(sim: BattleSim, side: int) -> float:
 ## foe's line (_wing_point, _flank), where they wait for the infantry to be engaged and then charge; with no free wing they
 ## hold in two wings AI_WING_BEHIND behind the front (_wings). The anchor is the side's start, or the front edge of a hill (good ground: the
 ## holder's, or any weak side's, within AI_HILL_REACH and nearer to it than to the foe).
+## With a river between the sides and a crossing in it, the river plan replaces all this (see _river_stance and _river).
 static func _field(sim: BattleSim, side: int) -> void:
 	var own_n := 0
 	var own_c := Vector2.ZERO
@@ -181,29 +182,44 @@ static func _field(sim: BattleSim, side: int) -> void:
 			hill = false,
 			wing = Vector2.INF,
 			flank = false,
+			posts = [], # a river: the infantry's share of each crossing, {k, ids}
+			bank = Vector2.INF, # a river: where the archers stand on the bank
+			rest = Vector2.INF, # a river: where the holder's riders wait
+			cross = { }, # a river: the forcing side's groups that cross, {groups: [{k, ids, d, done}]}
 		}
 	var plan := s.plan
 	var stance: String = plan.stance
 	var strength := odds(sim, side)
+	var river := false # a river between the sides, with a crossing: the river plan (_river)
 	if foe_n == 0:
 		stance = "charge" # nobody in sight to wait for
 	else:
 		own_c /= own_n
 		foe_c /= foe_n
-		stance = _stance(
-			sim,
-			side,
-			plan,
-			melee,
-			foe_reach > own_reach,
-			foe_shots > own_shots,
-			strength,
+		river = (
+			sim.river.has_area() and not sim.crossings.is_empty()
+			and sim.bank_of(own_c) != sim.bank_of(foe_c)
 		)
+		if river:
+			stance = _river_stance(sim, side, plan, melee, strength)
+		else:
+			stance = _stance(
+				sim,
+				side,
+				plan,
+				melee,
+				foe_reach > own_reach,
+				foe_shots > own_shots,
+				strength,
+			)
 	if stance != plan.stance:
 		plan.stance = stance
 		plan.since = sim.time
 	if stance == "charge":
 		sim.give_order(side, "all", BattleSim.Order.CHARGE)
+		return
+	if river:
+		_river(sim, side, plan, own_c, own_reach)
 		return
 	var weak := strength < GameData.AI_HILL_ODDS
 	if plan.axis == Vector2.ZERO:
@@ -286,14 +302,7 @@ static func _stance(
 ) -> String:
 	if plan.stance == "charge":
 		return "charge"
-	var broken := true
-	for o in sim.sides:
-		if o.index != side:
-			broken = (
-				broken
-				and (sim.fighting(o.index) == 0 or sim.routed_share(o.index) >= GameData.AI_BROKEN)
-			)
-	if broken or melee == 0 or sim.time - sim.last_death >= GameData.AI_STALL:
+	if _broken(sim, side) or melee == 0 or sim.time - sim.last_death >= GameData.AI_STALL:
 		return "charge" # a broken foe, no infantry left (riders and shooters alone), or two sides that both wait
 	if strength >= GameData.AI_CHARGE_ODDS:
 		return "charge" if sim.time >= GameData.AI_FORM_TIME else "advance"
@@ -302,6 +311,17 @@ static func _stance(
 	if strength < GameData.AI_HILL_ODDS: # weak: waits for the foe on good ground unless it would only be shot at
 		return "advance" if outshot else "hold"
 	return "advance" if sim.holder != side or outranged else "hold" # strong: the holder waits, the attacker comes
+
+
+## True when every foe of `side` is broken: nobody fighting, or a routed share of AI_BROKEN or more.
+static func _broken(sim: BattleSim, side: int) -> bool:
+	for o in sim.sides:
+		if (
+			o.index != side and sim.fighting(o.index) > 0
+			and sim.routed_share(o.index) < GameData.AI_BROKEN
+		):
+			return false
+	return true
 
 
 ## The hill of `sim.terrain` nearest `own` that lies within AI_HILL_REACH of it and nearer to it than to `foe`; {} if none.
@@ -436,12 +456,14 @@ static func _foe_near(sim: BattleSim, side: int, cav: Array[int]) -> bool:
 ## The riders of `side` in hold, advance or engage (see _field): wait at the wing point W, facing the foe, until
 ## AI_FLANK_ENGAGED of the infantry (`inf`) has a foe in contact (then they charge, and keep charging); W is only sent
 ## again once it has moved AI_FLANK_STEADY. With no free wing they hold behind the line (_wings), in engage they charge.
+## `rest` (the river plan): they wait there instead of at a wing point.
 static func _flank(
 	sim: BattleSim,
 	side: int,
 	plan: Dictionary,
 	inf: Array[int],
 	shape: String,
+	rest := Vector2.INF,
 ) -> void:
 	var cav := sim.group_ids(side, "cav")
 	if cav.is_empty():
@@ -456,6 +478,9 @@ static func _flank(
 		plan.flank = touching >= GameData.AI_FLANK_ENGAGED * inf.size() or _foe_near(sim, side, cav)
 	if plan.flank:
 		sim.give_order(side, "cav", BattleSim.Order.CHARGE)
+		return
+	if rest != Vector2.INF: # a river: no wing across the water, the riders wait where they are told
+		_hold_ids(sim, side, cav, rest, plan.axis)
 		return
 	var w := _wing_point(sim, side)
 	if w == Vector2.INF:
@@ -509,6 +534,7 @@ static func _hold_ids(
 	ids: Array[int],
 	point: Vector2,
 	facing: Vector2,
+	width := 0,
 ) -> void:
 	if ids.is_empty():
 		return
@@ -518,5 +544,252 @@ static func _hold_ids(
 	for id in ids:
 		var b: Dictionary = bands[sim.units[id].band]
 		if b.order != BattleSim.Order.HOLD or b.anchor.distance_to(p) > 0.5:
-			sim.order_units(side, ids, BattleSim.Order.HOLD, point, facing)
+			sim.order_units(side, ids, BattleSim.Order.HOLD, point, facing, width)
 			return
+
+
+## The next stance of the river plan (a river with a crossing between the sides): charge (final), hold or force. A side holds
+## when it is the holder or weak (odds < AI_HILL_ODDS), and forces (sticky) otherwise. It charges when the foe is broken, it
+## has no infantry, or nothing has died for AI_STALL, except a strong holder, which waits on its bank for the foe to come.
+static func _river_stance(
+	sim: BattleSim,
+	side: int,
+	plan: Dictionary,
+	melee: int,
+	strength: float,
+) -> String:
+	if plan.stance == "charge" or _broken(sim, side) or melee == 0:
+		return "charge"
+	var holds := sim.holder == side or strength < GameData.AI_HILL_ODDS
+	var strong_holder := sim.holder == side and strength >= GameData.AI_HILL_ODDS
+	if sim.time - sim.last_death >= GameData.AI_STALL and not strong_holder:
+		return "charge"
+	if plan.stance == "force" or not holds:
+		return "force"
+	return "hold"
+
+
+## The river plan, in hold and force (see _river_stance). `b` is the bank the side stands on, -1 west or +1 east, and the
+## river lies `toward` it. Holding (and the first AI_COVER_TIME of forcing): the infantry hold a block in front of every crossing
+## on dry ground AI_BRIDGE_STANDOFF from its edge, as wide as the crossing, shared by the crossings' widths; the archers stand on
+## the bank beside the first crossing, as far back as 0.8 x their reach from the foe (never in the water); the riders wait
+## AI_BRIDGE_CAV_BACK behind the infantry and charge as in _flank. Forcing after the cover time: _river_cross.
+static func _river(
+	sim: BattleSim,
+	side: int,
+	plan: Dictionary,
+	own_c: Vector2,
+	reach: float,
+) -> void:
+	var b := sim.bank_of(own_c)
+	var toward := Vector2(-b, 0.0)
+	plan.axis = toward
+	var inf := sim.group_ids(side, "inf")
+	var posts := _posts(sim, plan, b, inf)
+	if plan.bank == Vector2.INF:
+		_bank_points(sim, side, plan, b, reach)
+	if plan.stance == "force" and sim.time - plan.since >= GameData.AI_COVER_TIME:
+		_river_cross(sim, side, plan, b, inf)
+		return
+	var live := { }
+	for id in inf:
+		live[id] = true
+	for p: Dictionary in posts:
+		var ids: Array[int] = []
+		for id: int in p.ids:
+			if live.has(id):
+				ids.append(id)
+		var gap: Rect2 = sim.crossings[p.k].rect
+		_hold_ids(
+			sim,
+			side,
+			ids,
+			sim.crossing_mouth(p.k, b, GameData.AI_BRIDGE_STANDOFF),
+			toward,
+			maxi(1, floori(gap.size.y / GameData.SHAPES.line.file)),
+		)
+	_hold_ids(sim, side, sim.group_ids(side, "rng"), plan.bank, toward)
+	_flank(sim, side, plan, inf, "line", plan.rest)
+
+
+## The infantry's share of each crossing, {k, ids}, made once: the infantry sorted by y and cut into runs as long as the
+## crossings are wide (the crossings are sorted by y), so each crossing gets the troops that stand nearest it. A forcing side
+## shares it as _force_posts says.
+static func _posts(sim: BattleSim, plan: Dictionary, b: int, inf: Array[int]) -> Array:
+	if not plan.posts.is_empty() or inf.is_empty():
+		return plan.posts
+	if plan.stance == "force":
+		return _force_posts(sim, plan, b, inf)
+	var total := 0.0
+	for c: Dictionary in sim.crossings:
+		total += c.rect.size.y
+	var sorted := inf.duplicate()
+	sorted.sort_custom(
+		func(a: int, b: int) -> bool:
+			var ya: float = sim.units[a].pos.y
+			var yb: float = sim.units[b].pos.y
+			return ya < yb or (ya == yb and a < b),
+	)
+	var from := 0
+	var acc := 0.0
+	for k in sim.crossings.size():
+		acc += sim.crossings[k].rect.size.y
+		var to := sorted.size() if k == sim.crossings.size() - 1 else roundi(
+			sorted.size() * acc / total
+		)
+		plan.posts.append({ k = k, ids = sorted.slice(from, to) })
+		from = to
+	return plan.posts
+
+
+## `plan.bank` (the archers' block) and `plan.rest` (the riders), made once. The archers stand 0.8 x `reach` back from the
+## foe's nearest line (the far edge of the river while holding), but never nearer the water than AI_BANK_EDGE: a river as wide as
+## an archer's reach puts them at the bank. Their y is beside the narrowest crossing's infantry block, on the side with more room
+## from the other crossings; the riders stand AI_BRIDGE_CAV_BACK behind the infantry post, level with that crossing.
+## ponytail: fixed at the first think; a side whose ranged troops die keeps the spot.
+static func _bank_points(sim: BattleSim, side: int, plan: Dictionary, b: int, reach: float) -> void:
+	var toward := -float(b)
+	var near_x := sim.river.position.x if b < 0 else sim.river.end.x
+	var far_x := sim.river.end.x if b < 0 else sim.river.position.x
+	var target := far_x
+	if plan.stance == "force":
+		target = _nearest_line(sim, side, Vector2(near_x, sim.arena.get_center().y)).pos.x
+	var x := minf(target * toward - 0.8 * reach, near_x * toward - GameData.AI_BANK_EDGE) * toward
+	var ref := 0
+	for k in sim.crossings.size():
+		if sim.crossings[k].rect.size.y < sim.crossings[ref].rect.size.y:
+			ref = k
+	var gap: Rect2 = sim.crossings[ref].rect
+	var n := sim.group_count(side, "rng")
+	var half_rng := minf(n, Formations.rank_width(n)) * GameData.FORMATION_FILE * 0.5
+	var off := gap.size.y * 0.5 + half_rng + 2.0
+	var y := gap.get_center().y
+	var best := -INF
+	for sg in [-1.0, 1.0]:
+		var yy: float = gap.get_center().y + sg * off
+		if (
+			yy - half_rng < sim.arena.position.y + GameData.HOLD_MARGIN
+			or yy + half_rng > sim.arena.end.y - GameData.HOLD_MARGIN
+		):
+			continue
+		var room := INF
+		for k in sim.crossings.size():
+			if k != ref:
+				var o: Rect2 = sim.crossings[k].rect
+				room = minf(room, absf(yy - o.get_center().y) - o.size.y * 0.5)
+		if room > best:
+			best = room
+			y = yy
+	plan.bank = Vector2(x, y)
+	var rest_y := gap.get_center().y
+	if plan.stance == "force": # the riders will take a ford: they wait level with it
+		for c: Dictionary in sim.crossings:
+			if c.kind == "ford":
+				rest_y = c.rect.get_center().y
+				break
+	plan.rest = Vector2(
+		(near_x * toward - GameData.AI_BRIDGE_STANDOFF - GameData.AI_BRIDGE_CAV_BACK) * toward,
+		rest_y,
+	)
+
+
+## Forcing, after the cover time: two groups cross, each by its own crossing. The ford group (the riders and AI_FORD_SHARE of the
+## infantry, the ones nearest the ford) takes the ford, the rest of the infantry the bridge. A group HOLDs just past its crossing's
+## far end, so it takes that crossing and not the nearest one, and each unit charges once it stands on the far bank. With no ford the
+## bridge group is everybody, with no bridge the ford group is. The archers keep their bank until the foremost infantryman stands
+## across, then follow him (6 m behind, as in engage).
+static func _river_cross(
+	sim: BattleSim,
+	side: int,
+	plan: Dictionary,
+	b: int,
+	inf: Array[int],
+) -> void:
+	var toward := Vector2(-b, 0.0)
+	var cav := sim.group_ids(side, "cav")
+	if plan.cross.is_empty():
+		plan.cross = { groups = _cross_groups(sim, plan, cav) }
+	var live := { }
+	for id in inf:
+		live[id] = true
+	for id in cav:
+		live[id] = true
+	for g: Dictionary in plan.cross.groups:
+		var going: Array[int] = []
+		var over: Array[int] = []
+		for id: int in g.ids:
+			if live.has(id) and not g.done.has(id):
+				if _across(sim, sim.units[id], b):
+					g.done[id] = true
+					over.append(id)
+				else:
+					going.append(id)
+		sim.order_units(side, over, BattleSim.Order.CHARGE)
+		_hold_ids(sim, side, going, sim.crossing_mouth(g.k, -b, g.d), toward)
+	var point: Vector2 = plan.bank
+	var front: SimUnit = null # the foremost infantryman, once across: the archers follow 6 m behind him over dry ground
+	for id in inf:
+		if front == null or sim.units[id].pos.x * toward.x > front.pos.x * toward.x:
+			front = sim.units[id]
+	if front != null and _across(sim, front, b):
+		var rear := front.pos - toward * GameData.AI_RANGED_BEHIND
+		if not sim.river.grow(1.0).has_point(rear):
+			point = rear
+	_hold_ids(sim, side, sim.group_ids(side, "rng"), point, toward)
+
+
+## The forcing side's posts: the AI_FORD_SHARE of the infantry that stands nearest the ford holds at the ford's mouth, the rest at
+## the bridge's (the nearest crossing of each kind). Without a ford (or a bridge) all hold at the one there is.
+static func _force_posts(sim: BattleSim, plan: Dictionary, b: int, inf: Array[int]) -> Array:
+	var c: Vector2 = _centre(sim, inf)
+	var k_ford := -1
+	var k_bridge := -1
+	for k in sim.crossings.size():
+		var near := absf(sim.crossings[k].rect.get_center().y - c.y)
+		if sim.crossings[k].kind == "ford":
+			if k_ford == -1 or near < absf(sim.crossings[k_ford].rect.get_center().y - c.y):
+				k_ford = k
+		elif k_bridge == -1 or near < absf(sim.crossings[k_bridge].rect.get_center().y - c.y):
+			k_bridge = k
+	if k_ford == -1 or k_bridge == -1:
+		plan.posts.append({ k = maxi(k_ford, k_bridge), ids = inf })
+		return plan.posts
+	var mouth := sim.crossing_mouth(k_ford, b, GameData.AI_BRIDGE_STANDOFF)
+	var sorted := inf.duplicate()
+	sorted.sort_custom(
+		func(x: int, y: int) -> bool:
+			var dx: float = sim.units[x].pos.distance_squared_to(mouth)
+			var dy: float = sim.units[y].pos.distance_squared_to(mouth)
+			return dx < dy or (dx == dy and x < y),
+	)
+	var n := floori(inf.size() * GameData.AI_FORD_SHARE)
+	plan.posts.append({ k = k_ford, ids = sorted.slice(0, n) })
+	plan.posts.append({ k = k_bridge, ids = sorted.slice(n) })
+	return plan.posts
+
+
+## The groups that cross, made once from the posts: each post's infantry crosses by its own crossing, and the riders join the ford's
+## post (the first post when there is no ford). {k (the crossing), ids, d (metres past its far end where the group holds: its depth
+## and 3 m), done (the ids already across)}.
+static func _cross_groups(sim: BattleSim, plan: Dictionary, cav: Array[int]) -> Array:
+	var with_cav := 0
+	for i in plan.posts.size():
+		if sim.crossings[plan.posts[i].k].kind == "ford":
+			with_cav = i
+			break
+	var out := []
+	for i in plan.posts.size():
+		var ids: Array[int] = []
+		ids.assign(plan.posts[i].ids)
+		if i == with_cav:
+			ids.append_array(cav)
+		if not ids.is_empty():
+			out.append(
+				{ k = plan.posts[i].k, ids = ids, d = _depth(ids.size(), "line") + 3.0, done = { } }
+			)
+	return out
+
+
+## True when `u` stands on the dry bank across the river from bank `b`.
+static func _across(sim: BattleSim, u: SimUnit, b: int) -> bool:
+	return u.pos.x >= sim.river.end.x if b < 0 else u.pos.x <= sim.river.position.x

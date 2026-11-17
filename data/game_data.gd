@@ -422,6 +422,13 @@ const AI_FLANK_FOE_CAV := 40.0 # of two free wings, the one with fewer foe rider
 const AI_ENGAGED_GAP := 3.0 # a foe this close (edge to edge) is in contact
 const AI_FLANK_CONTACT := 10.0 # riders waiting at the wing charge when a foe comes this close to one of them (a second's march; the wing point is AI_FLANK_MARGIN from the foe line)
 const AI_FLANK_STEADY := 5.0 # the wing point must move this far before the riders are sent to it again
+# The river plan (phase 3 Task 9, SideAI._river_hold and _river_cross): the holder's infantry stand on dry ground in front of each crossing,
+# the attacker covers it, then crosses.
+const AI_BRIDGE_STANDOFF := 5.0 # metres from a crossing's edge, on the side's own bank, where its infantry holds
+const AI_COVER_TIME := 10.0 # seconds the forcing side's archers cover the crossing before its infantry and riders cross
+const AI_FORD_SHARE := 0.25 # share of the forcing infantry that takes the ford with the riders
+const AI_BANK_EDGE := 1.5 # metres from the water's edge to the front rank of the archers on the bank (the slots stay dry)
+const AI_BRIDGE_CAV_BACK := 25.0 # metres behind the holder's infantry posts where its riders wait
 
 ## Battle size (owner, 2026-11-14: 500 to 3000 units on the desktop, fallback about 1000). The setting multiplies every
 ## troop count; MAX_BATTLE_UNITS is the measured ceiling (docs/decisions.md "Battle size (phase 1)"), no battle ever

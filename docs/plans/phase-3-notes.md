@@ -602,3 +602,75 @@ spread out on the march may charge a closing rider mass early (field seed 1: 24 
 new HOLD band about once a second while it moves (same as the infantry in advance; it stops once the foe holds). In `field` the Humans reach the
 charge stance by 8 s (odds >= 1.5), so only the Dead flank there; the flank shows in `mirror` and the tests. The new rallies in `field` are plain
 behaviour (each rallier routed once, one twice; no stance flip-flop: `flank` is sticky and charge is final).
+
+## Task 9: the computer holds bridges and forces crossings
+
+`SideAI._field` now has a **river plan**: when `sim.river` has an area, the river has a crossing, and the two sides stand on different banks (`bank_of` of their centres), the stance
+comes from `_river_stance` (charge / hold / force) instead of `_stance`, and `_river` gives the orders. Anything else (no river, a river with no gap, both sides on one bank) takes the Task 7 and 8
+code unchanged: `test_field_hash_unchanged` is still 4114271224 and the `mirror`, `field`, `skirmish`, `last_stand`, `siege`, `defence` BATTLE lines are equal to Task 8's to the digit.
+New data (`GameData`): `AI_BRIDGE_STANDOFF` 5 m, `AI_COVER_TIME` 10 s, `AI_FORD_SHARE` 0.25, and two the brief did not name, `AI_BANK_EDGE` 1.5 m (archers' front rank from the water) and
+`AI_BRIDGE_CAV_BACK` 25 m (riders behind the infantry post). `plan` gained `posts`, `bank`, `rest`, `cross`. `_hold_ids` got a `width` argument, `_flank` a `rest` point (riders wait there
+instead of at a wing point), `_broken` was factored out of `_stance` (same logic).
+
+How it plays:
+- **Stance.** `holds = holder or odds < AI_HILL_ODDS`. Charge (final) when every foe is broken, or the side has no infantry, or nothing died for `AI_STALL`; the odds-based charge of Task 7 does not apply at a river.
+  Otherwise hold, or force (sticky) for a strong side that is not the holder.
+- **Hold** (and the first `AI_COVER_TIME` of forcing): the infantry is cut once into a post per crossing (sorted by y, runs as long as the crossings are wide: bridge 8 m gets 8/38 of them, the ford 30 m the rest)
+  and each post `HOLD`s `AI_BRIDGE_STANDOFF` from the crossing's edge on its own bank, `floor(gap / 1.5)` abreast, facing the water (bridge 5 abreast, ford 20). The archers hold one block on the bank beside
+  the narrowest crossing, on the side with more room from the other crossings. The riders wait `AI_BRIDGE_CAV_BACK` behind the posts and charge by the Task 8 contact rules (`_flank`: a fifth of the infantry in contact, or a foe within 10 m).
+- **Force**, before the cover time: the same, but the posts are the ford share (`AI_FORD_SHARE` of the infantry, the ones nearest the ford) at the ford and the rest at the bridge, and the riders wait level with the ford.
+  After the cover time `_river_cross`: each post crosses by its own crossing (the riders join the ford post): the group `HOLD`s just past the crossing's far end (so path finding takes that crossing, not the nearest) and each unit
+  gets `CHARGE` once it stands on the dry far bank. The archers stay on their bank until the foremost infantryman is across, then follow him 6 m behind, as in engage.
+
+Rulings inside the task (the brief did not settle them):
+- **A strong holder never closes** (`strong_holder` skips the stall rule): the humans of `crossing` (holder, odds about 7) keep the bridge, and the weaker side comes at the stall time (30 s). A weak holder, or a holder of
+  an equal pair, still closes by the stall rule. Without this the stall rule sent both sides over the bridge at 30 s and the brief's first test (the mouth held at 60 s) could not hold.
+- **The archers stand beside the infantry, not behind it.** A river is 14 m wide and an archer's reach is 15.5 m (Hexer 11.5): an archer can only hit what is within about 1.5 m of the far bank, or on the bridge or ford, so
+  "behind the infantry within 0.8 x reach of the far mouth" has no dry ground to stand on. They stand at the bank (`AI_BANK_EDGE` from the water, the nearer of that and `0.8 x reach` back from the foe), beside the infantry post, never in the water.
+  In 30 s of `crossing` seed 1 the archers do hit across (holder 0: humans 29 hits, dead 63; holder 1: humans 142, dead 55; first hits at 10 to 11 s, when the archers reach the bank), mostly units on the crossings and the bank edge.
+- **Forcing infantry takes the bridge by posts, not by path finding.** `CHARGE` takes the nearest crossing, and a field's armies stand spread over the whole height, so 41 of 54 crossing infantry took the ford (30 m, near most
+  of them) and 13 the bridge. Now the posts decide: the ford share crosses by the ford with the riders, the rest by the bridge (the crush on the bridge).
+- Hold points are fixed at the first think (`plan.bank`, `plan.rest`, `plan.posts`): the units that die do not move them, so no HOLD is ever repeated (test: no unit changes band from 12 s to 24 s; every HOLD anchor is dry ground on the holder's bank).
+- A routed unit of the broken side pays no attention to the river: it flees as in Task 2 and piles on the bank. Rallies: `crossing` (humans holding, 1.0 size) 72 to 80 per battle, against 0 before Task 9: the Dead break on the bridge and
+  the pile on the east bank rallies; the battles still end (58 to 65 s).
+- The ford group's far point is `depth + 3 m` past the crossing so that the block's ranks (which run back towards the water) stand on dry ground.
+
+Tests (`tests/test_river_ai.gd`, 8): holder's mouth held at 20 and 60 s with none of its units across and fewer than 15 % of the dead infantry on its bank (seeds 1, 2); the attacker's archers at the bank by 9.5 s, nothing
+crosses before `AI_COVER_TIME`, riders cross by the ford (80 %), most infantry by the bridge and some by the ford; no re-banding of a held post, hold points dry and on the own bank; two holding sides (a holder and a weaker side)
+close at or after 29 s and the battle ends; no unit in the water and no HOLD in the river strip on seeds 1 to 3 and the battle ends; a bridge-only river ends; a river with no crossing runs 120 s without error; the same seed gives the same
+`state_hash`. RED first (`TESTS passed=5 failed=3`, the three holding tests, with the constants added so the file parsed), GREEN after (`passed=8 failed=0`).
+The brief's "nobody left standing in the ford at the end" was not kept as a test: the battle ends the moment a side has nothing fighting, so the winner's chasing units can be mid-crossing; what is tested is the water and the hold points.
+
+Measured (every side computer-played, size 1.0 = 201 humans against 420 dead; A the preset (humans hold, odds 6.9), B roles swapped (dead hold, humans force), C sizes swapped (humans 421 hold against 199), D sizes and roles
+swapped; `crossed` = units that ever stood on the far bank, `time` in sim seconds; dead = killed, not fled):
+
+```
+                 winner  time   dead (humans/dead)   crossed (humans/dead)   rallies
+A  seed 1          0    65.2     6 / 401              196 / 17                 80
+A  seed 2          0    58.3     4 / 265              123 / 12                 72
+A  seed 3          0    59.1     6 / 272              102 / 21                 75
+B  seed 1          0    22.0     4 / 376              201 / 0                   0
+B  seed 2          0    34.5    10 / 419              201 / 0                   7
+B  seed 3          0    21.8    11 / 340              201 / 0                   0
+C  seed 1          0    79.6     1 / 101                1 / 2                  17
+C  seed 2          0    93.6     1 / 98                 1 / 0                  22
+C  seed 3          0    66.6     0 / 164              421 / 0                  47
+D  seed 1          0    17.8     1 / 142              282 / 0                   0
+D  seed 2          0    17.7     3 / 113              277 / 0                   0
+D  seed 3          0    18.3     3 / 149              308 / 0                   0
+```
+(The humans' `crossed` of 1 or 2 is the hero, who is nobody's order; the 100 to 200 in A are the humans chasing the broken dead once they charge.) The Dead never won: the humans have the Task 7 odds of 7
+with the auto-resolve weights whoever holds. The holder shapes the fight: A's dead lose 265 to 401 and only 12 to 21 of them ever get over the river; B's humans take the ford and the bridge in 22 to 35 s.
+`crossing` BATTLE lines (scripted battle, size 1.0, every side computer-played), was (Task 8) 17.7 / 19.6 / 18.0 s: seed 1 winner=0 time=65.2 (dead survivors 19), seed 2 time=58.3 (155), seed 3 time=59.1 (148); the
+`field`, `mirror`, `skirmish`, `last_stand`, `siege`, `defence` lines for seeds 1 to 3 are the same as Task 8's (e.g. field 17.2 / 24.2 / 17.6 s, mirror 25.2 / 10.7 / 12.8 s).
+
+Step cost (2000-unit `field --size=1.99 --profile`, two runs each): plain 9.19 and 9.19 ms (Task 8 9.07 to 9.36; the river code is not reached), with `--river` 11.11 and 11.10 ms (Task 8's tree on the same line: 15.14 and 15.44 ms;
+the armies now wait on their banks and the path finding burst is smaller; the battle lasts 33.9 s instead of 24.4 s, so not like-for-like), `step_max` 105 ms with the river (106 before), `PROFILE think=7.2 move=2.7`.
+Auto-resolve agreement was not measured (Task 11 re-fits); `crossing` outcomes moved from "dead lose fast" to "dead lose slowly", which Task 11 should know when it fits river battles.
+
+Look (`build/shots/t9_25s.png`, `t9_45s.png`, `t9_ford_45s.png`, `--preset=crossing --watch --focus=207,116 --distance=70`; and a throwaway copy of the script with `holder = 1`, `t9_force_9s.png`, `t9_force_16s.png`,
+`t9_force_16s_wide.png`): at 25 and 45 s the humans' block stands at the west mouth of the bridge, the archers in a column on the bank just north of it and the riders further back to the south-west; the dead's blocks stand on the
+east bank at their own mouth and wait (the stall rule fires at 30 s, they cross at about 52 s, 17 of them, and die on the bridge). At the ford (45 s) a column of blue spearmen stands at the ford's west edge across the water from a
+wide grey block of the dead. Forcing (holder = 1): at 9 s the humans' infantry masses at the west bridge mouth with archers loose on the bank above it; at 16 s the blue mass is across the bridge on the east bank, red rout
+chevrons over the dead at its mouth, and the second group is fighting in and beyond the ford at the bottom of the wide shot (`t9_force_16s_wide.png`).
+Selfcheck after the task: exit 0, `TESTS passed=705 failed=0` (697 at Task 8, plus 8 new), `CAMPAIGN seed=1 turns=81 ... fought=8`.
