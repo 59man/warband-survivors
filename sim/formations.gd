@@ -28,6 +28,8 @@ static func assign(sim: BattleSim, side: SimSide) -> void:
 	for u in sim.units:
 		if u.side != side.index or u.dead or u.routed or u.band == -1: # a routed unit takes no slot
 			continue
+		if u.on_wall or u.up_to != Vector2.INF: # its place on the wall, or a stair door on the way there (BattleSim)
+			continue
 		var order: int = side.bands[u.band].order
 		if order == BattleSim.Order.FOLLOW:
 			follow[u.cls].append(u)

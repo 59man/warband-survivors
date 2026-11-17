@@ -73,9 +73,10 @@ func test_spearman_climbs_and_goes_down() -> void:
 	T.ok(started >= 0.0, "started to climb")
 	T.ok(up >= 0.0, "on the wall-top")
 	T.near(up - started, GameData.CLIMB_TIME, 0.2, "after CLIMB_TIME")
-	while s.time < up + 5.0 and u.on_wall:
+	while s.time < up + 15.0 and u.on_wall: # walks to the nearest stair door, STAIR_TIME down (test_stairs.gd)
 		s.step()
 	T.ok(not u.on_wall, "went down")
+	T.ok(s.time - up >= GameData.STAIR_TIME, "by the stairs: %.1f s" % (s.time - up))
 	T.ok(s.inner.has_point(u.pos), "stands in the town: %s" % u.pos)
 	T.ok(not s.nav.is_blocked(u.pos), "on free ground")
 
@@ -197,7 +198,7 @@ func inside(n: int, defenders: int, at: Callable) -> BattleSim:
 	for u in s.units:
 		if u.side == 0:
 			u.pos = Vector2(s.gate_rect.get_center().x, y + (i - n * 0.5) * 0.8)
-			s._go_down(u)
+			s._go_down(u, Vector2(s.gate_inside(1.0).x, u.pos.y)) # in the town beside the gate
 			i += 1
 	return s
 
@@ -264,7 +265,7 @@ func test_openers_fight_a_defender_at_the_point() -> void:
 	for u in s.units:
 		if u.side == 0:
 			u.pos = Vector2(s.gate_rect.get_center().x, y + (i - 3) * 0.8)
-			s._go_down(u)
+			s._go_down(u, Vector2(s.gate_inside(1.0).x, u.pos.y)) # in the town beside the gate
 			i += 1
 	run(s, 2.5)
 	var at := p + (p - s.gate_rect.get_center()).normalized() * 4.0

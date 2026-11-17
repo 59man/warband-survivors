@@ -8,7 +8,8 @@ town. Wall and gate are "linear": their long side runs along Y and their thickne
 x is turned a quarter. One mesh per piece, flat shaded, colours as vertex colours (one surface), no textures.
 Blender (x, y, z) arrives in Godot as (x, z, -y), so the sim plane (x, y) is Blender (x, -y).
 
-Piece sizes (x by y by z): wall 8x4x6, gate 8x6x7 (8 m thick like CityLayouts.WALL_T), tower 6x6x10, keep 16x16x14, house 6x5, barracks 14x8, market 12x8.
+Piece sizes (x by y by z): wall 8x4x6, gate 8x6x7 (8 m thick like CityLayouts.WALL_T), tower 6x6x10, keep 16x16x14, house 6x5, barracks 14x8, market 12x8,
+door 2.6x3.2x3.8 (origin on the wall's inner face, not the footprint's middle, see door()).
 Adding a piece: write a function with the @piece decorator, add its block key to the layout data.
 """
 import argparse
@@ -328,6 +329,23 @@ def market(m):
     for s in (-1, 1):
         m.box((0, s * 0.8, 1.4), (0.12, 0.12, 1.4), "timber")
     m.box((0, 0, 2.15), (0.2, 1.8, 0.14), "timber")
+
+
+@piece("door")
+def door(m):
+    """3.2 x 2.6 x 3.8: a stair door in the wall's inner face (BattleSim stair doors, CityLayouts.stair_spots). The origin
+    is on the face at the door's middle, the front (the town) towards -X, the back 0.8 m into the battered wall: two
+    piers, a lintel, a pointed arch over a dark opening, one timber leaf swung open into the town, a step."""
+    for s in (-1, 1):
+        m.box((-0.15, s * 1.25, 1.4), (1.3, 0.7, 3.4), "stone")
+        m.box((-0.2, s * 1.25, 0.1), (1.45, 0.85, 0.6), "stone_dark")
+        tri = [(s * 0.9, 2.6), (s * 0.9, 3.15), (0.0, 3.15)]  # the arch's shoulders, one winding on both sides
+        m.prism_x(tri if s > 0 else tri[::-1], -0.75, 0.5, "stone")
+    m.box((-0.15, 0, 3.4), (1.3, 3.2, 0.6), "stone")
+    m.box((-0.2, 0, 3.75), (1.45, 3.4, 0.12), "stone_light")
+    m.box((0.45, 0, 1.6), (0.3, 1.8, 3.2), "dark")
+    door_leaf(m, (-1.4, 0.85, 1.3), (1.5, 0.1, 2.5), straps=False)
+    m.box((-1.0, 0, 0.08), (0.9, 2.2, 0.16), "stone_dark")
 
 
 # ================================================================ export

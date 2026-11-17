@@ -24,7 +24,7 @@ static func think(sim: BattleSim, side: int) -> void:
 		_attack(sim, side)
 
 
-## Behind walls the defenders never charge out. Units on the walls take no orders; every ground group follows its post
+## Behind walls the defenders never charge out. The computer leaves its wall posts alone; every ground group follows its post
 ## (GameData.DEFAULT_POSTS): the keep post holds the keep's yard, any other the gate post, just inside the gate (GATE_PLUG
 ## once it is broken). When the attackers inside the walls outnumber the ground defenders, or already hold the
 ## keep's yard (the clock runs), every group holds the keep's yard. Without walls everybody charges.

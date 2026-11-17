@@ -330,15 +330,15 @@ const RIVER := {
 }
 
 ## A wall-top is a place, not a terrain: kept out of TERRAIN because random_terrain cycles through its keys. Troops on a
-## wall stand there with these modifiers (same keys as TERRAIN): ranged ones never move, melee ones walk along the
-## wall-top to fight wall-top enemies and climbers. Ground melee never reaches them. WALL_HEIGHT: the walkway of the
+## wall stand there with these modifiers (same keys as TERRAIN): ranged ones only walk to a new place (or a stair door),
+## melee ones walk along the wall-top to fight wall-top enemies and climbers. Ground melee never reaches them. WALL_HEIGHT: the walkway of the
 ## kit's 6 m wall (tools/blender/city.py), where the view stands them. WALL_SPACING: metres between wall places along a
 ## wall's length. WALL_RANKS: lines of places side by side across the wall's thickness (WALL_T, 8 m: two ranks).
 const WALL_TOP := {
 	name = "Wall-top",
 	range = 1.3,
 	ranged_in = 0.5,
-	desc = "ranged +30 % range, half damage from arrows; defenders posted here stay; attackers get up only by ladders; melee from the ground cannot reach it",
+	desc = "ranged +30 % range, half damage from arrows; defenders get up by stair doors, attackers by ladders; melee from the ground cannot reach it",
 }
 const WALL_HEIGHT := 5.3
 ## The deck of the kit's tower (tools/blender/city.py: the crown starts at 9.4 m), where the view stands troops on a tower.
@@ -368,6 +368,13 @@ const LADDER_R := 2.5
 const LADDER_CLIMBERS := 2
 const WALL_FIGHT_R := 10.0
 const LADDER_GUARDS := { inf = 4 }
+## Stair doors (CityLayouts.stair_spots), on the town side of the wall: a unit within STAIR_R of a door's spot (on the
+## ground) or of its top (on the wall-top) takes the stairs for STAIR_TIME seconds, up or down, unless a foe stands on the
+## ground within STAIR_R of the spot (it waits there). A defender band ordered onto the wall in battle walks to the
+## nearest door (BattleSim.wall_order); an order to the ground brings it down by the nearest door; an attacker on the
+## wall-top with nobody to fight goes down by the nearest one. Deployment still puts troops on the wall at once.
+const STAIR_TIME := 3.0
+const STAIR_R := 2.5
 ## Deployment before the first step (BattleSim.deploy_zone): a field side's strip this deep (metres, east-west) round
 ## its start; a siege attacker stays this far west of the wall line.
 const DEPLOY_DEPTH := 60.0

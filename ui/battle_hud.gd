@@ -428,7 +428,7 @@ func _clock(seconds: float) -> String:
 	return "%d:%02d" % [floori(seconds / 60.0), int(seconds) % 60]
 
 
-## The help in five pages, each short enough for the panel at 1280x800 with the 18 px font. Terrain rules come
+## The help in six pages, each short enough for the panel at 1280x800 with the 18 px font. Terrain rules come
 ## from GameData.TERRAIN, numbers from GameData: the text follows the rules.
 static func help_pages() -> Array[String]:
 	var c := "CONTROLS   keyboard and mouse  /  gamepad\n"
@@ -480,12 +480,12 @@ static func help_pages() -> Array[String]:
 	o += "No bonus against infantry that stands still and is hit from the front (braced), and none in forest or marsh. Pull back and charge again.\n"
 	o += "BEFORE THE BATTLE: it starts paused, the zone where you may stand is outlined. Select troops, then right click to place\n"
 	o += "them at the point or right drag a line to place them along it; Start begins the battle. Defending a town: a line\n"
-	o += "that starts on a wall or tower puts ranged troops and infantry on it, the rest stand inside behind it. Troops on walls take no orders."
+	o += "that starts on a wall or tower puts ranged troops and infantry on it, the rest stand inside behind it. In battle the same\n"
+	o += "orders take them up and down by the stair doors (siege rules, page 6)."
 	var t := "TERRAIN   works the same for every side\n"
 	for k: String in GameData.TERRAIN:
 		t += "%s: %s\n" % [GameData.TERRAIN[k].name, GameData.TERRAIN[k].desc]
-	t += _siege_help()
-	return [c, o, t.strip_edges(), _field_help(), _field_help2()]
+	return [c, o, t.strip_edges(), _field_help(), _field_help2(), _siege_help().strip_edges()]
 
 
 ## All the pages as one text.
@@ -590,10 +590,13 @@ static func _siege_help() -> String:
 		roundi(gate.cav_in * 100.0),
 	]
 	t += "%s: %s.\n" % [GameData.WALL_TOP.name, GameData.WALL_TOP.desc]
+	t += "STAIR DOORS inside the wall: defending, right click or drag on the wall-top with troops selected and its ranged troops and\n"
+	t += "infantry walk to the nearest door, climb for %d s and take the places nearest the point (the rest wait by the door). Selected\n" % roundi(GameData.STAIR_TIME)
+	t += "wall troops given any other order come down by the nearest door. Nobody passes a door with a foe standing on it.\n"
 	var climbers: Array[String] = []
 	for g: String in GameData.CLIMB_GROUPS:
 		climbers.append(GameData.GROUP_NAMES.get(g, "the hero").to_lower())
-	t += "Ladders: the attacker's %s climb them, %d s up, %d at once, fight on the wall-top, then go down into the town.\n" % [
+	t += "Ladders: the attacker's %s climb them, %d s up, %d at once, fight on the wall-top, then go down a stair door into the town.\n" % [
 		" and ".join(climbers),
 		roundi(GameData.CLIMB_TIME),
 		GameData.LADDER_CLIMBERS,

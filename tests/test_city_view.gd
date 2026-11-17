@@ -54,6 +54,12 @@ func test_siege_view_has_a_city() -> void:
 	T.eq(view.city.piece_count("house"), 4, "four houses")
 	T.eq(view.city.piece_count("barracks"), 1, "barracks")
 	T.eq(view.city.piece_count("market"), 1, "market")
+	T.eq(view.city.piece_count("door"), sim.doors.size(), "a door arch at every stair door")
+	T.ok(sim.doors.size() >= 2, "the town has stair doors")
+	for t: Transform3D in view.city.piece_transforms("door"):
+		var face := Vector2(t.origin.x, t.origin.z)
+		T.ok(absf(face.x - sim.gate_rect.end.x) < 0.01, "a door stands in the wall's inner face: %s" % face)
+		T.ok((t.basis * Vector3(-1, 0, 0)).x > 0.99, "its front looks into the town")
 
 
 func test_field_battle_has_no_city() -> void:
@@ -148,7 +154,7 @@ func test_wall_pieces_tile_a_rect_end_to_end() -> void:
 
 
 func test_every_kit_piece_loads() -> void:
-	for p in ["wall", "gate", "gate_open", "gate_broken", "keep", "house", "barracks", "market"]:
+	for p in ["wall", "gate", "gate_open", "gate_broken", "keep", "house", "barracks", "market", "door"]:
 		var path := "res://assets/models/city/%s.glb" % p
 		T.ok(ResourceLoader.exists(path), "%s exists" % path)
 		var scene := load(path) as PackedScene

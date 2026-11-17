@@ -212,6 +212,11 @@ Mouse/keyboard-only controls added since:
   builds the focused building; both mouse-only (the pad's A on a place already builds, so nothing is lost).
 - Hold Space for ranges (2026-11-17): `show_range` is a key-only action (the war cry moved from Space to G; its pad A stays). A
   pad path needs a held button (a shoulder or stick click is taken; probably a menu-wheel or a toggle).
+- Wall orders, phase C Task 4 (2026-11-17): defending a town in battle, a right click or right drag on the wall-top
+  (`Battle.line_order` -> `BattleSim.wall_order`; the pointer is picked on the wall-top's height, `Battle._point_at`;
+  F1 at the pointer does the same) sends the selected ranged troops and infantry up the nearest stair door to the
+  places nearest the point. Mouse only: the pad's R1 picks the crosshair on the ground plane, so it makes a wall order
+  only where that ground point falls inside the wall's block (needs a wall-top crosshair pick in phase 11).
 
 ## Gameplay phases A and B (2026-11-16)
 

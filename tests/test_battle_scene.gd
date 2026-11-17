@@ -1119,3 +1119,36 @@ func test_morale_markers_and_hud_counts_follow_the_sim():
 	var row: String = b.hud._rows["inf"].text
 	T.ok(row.ends_with("(%d wavering, %d routing)" % [w, n]), "row shows both counts: " + row)
 	T.ok(not row.contains("[") and not row.contains(" · ") and not row.contains(":"), "no key text in the row: " + row)
+
+
+## Phase C Task 4: defending a town in battle, a right click on the wall-top (picked at the wall's height) is a wall
+## order: the selected infantry heads for a stair door to the free wall places nearest the point (those left without one
+## hold by that door). The posted wall archers are in the person's selection and take the order to the ground.
+func test_right_click_on_the_wall_top_is_a_wall_order():
+	var b := start("defence")
+	var s := b.sim
+	T.eq(b.human, s.defender, "the person defends")
+	var p := Vector2(s.gate_rect.get_center().x, s.gate_rect.get_center().y + 30.0)
+	b.camera.focus = p + Vector2(15, 0)
+	var px := b.camera.camera.unproject_position(Vector3(p.x, GameData.WALL_HEIGHT, p.y))
+	T.ok(b._point_at(px).distance_to(p) < 0.1, "picked on the wall-top: %s" % b._point_at(px))
+	T.ok(not s._on_wall_block(b.camera.ground_point(px)), "the ground plane under the click is off the wall")
+	b.select_group("inf")
+	var ids: Array[int] = b.selection.duplicate()
+	T.ok(ids.size() > 0, "infantry selected")
+	right_click(px)
+	var going := 0
+	var by_door := 0
+	for id in ids:
+		var u: SimUnit = s.units[id]
+		if u.up_to != Vector2.INF:
+			going += 1
+		elif s.sides[s.defender].bands[u.band].anchor in s.doors:
+			by_door += 1
+	T.ok(going > 0, "infantry bound for the wall: %d" % going)
+	T.eq(going + by_door, ids.size(), "the rest hold by a door: %d" % by_door)
+	b.select_group("rng")
+	var wall := b.selection.filter(func(id: int) -> bool: return s.units[id].on_wall)
+	T.ok(wall.size() > 0, "the wall archers are in the selection")
+	right_click(screen_at(b, s.keep.pos))
+	T.ok(not s._wants_wall(s.units[wall[0]]), "a ground order: they come down")

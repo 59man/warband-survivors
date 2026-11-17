@@ -11,7 +11,7 @@ and `docs/design.md` (the approved design) when a task needs the why.
 
 - Play: `tools/play.sh` (imports first, then `godot --path .`; use it after a merge or a branch switch, or new
   fonts/models fail to load). It opens the main menu (new campaign, continue, load, quick battle, battle size). In a battle
-  Esc or Start shows all controls (five help pages). Dev: `godot --path . -- --preset=siege [--seed=N]` starts a
+  Esc or Start shows all controls (six help pages). Dev: `godot --path . -- --preset=siege [--seed=N]` starts a
   battle at once (presets in `game/presets.gd`: skirmish, last_stand, mirror, field, siege, defence, crossing).
 - Self-check, the one command to run before saying anything works: `tools/selfcheck.sh`. It parse-checks every
   `.gd`, runs the tests (`godot --headless --path . -s tests/run.gd`, last line `TESTS passed=N failed=M`), seven
@@ -33,7 +33,7 @@ and `docs/design.md` (the approved design) when a task needs the why.
   - mouse picking in the real window: see the header of `tests/check_picking.gd`
 - After adding or renaming a script with `class_name`: `godot --headless --path . --import`
 - Parse check of one file: `godot --headless --path . --check-only -s file.gd`
-- City kit (wall, gate, tower, keep, buildings): `blender -b -P tools/blender/city.py` writes `assets/models/city/*.glb`.
+- City kit (wall, gate, tower, keep, stair door, buildings): `blender -b -P tools/blender/city.py` writes `assets/models/city/*.glb`.
 - Building pictures for the town screen (ink lines, light wash, transparent, 512 px; each building at levels 0 to last):
   `blender -b -P tools/blender/buildings.py -- [--only keep,wall] [--samples N]` writes `assets/ui/buildings/<key>_<level>.png`
   (about 8 s for all 16; contact sheet: `montage` them, see `docs/plans/phase-a-notes.md` Task 9).

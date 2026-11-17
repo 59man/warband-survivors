@@ -1,5 +1,5 @@
 extends RefCounted
-## The help panel in pages: five pages that each fit 1280x800, Tab / Shift+Tab / LB / RB turn them.
+## The help panel in pages: six pages that each fit 1280x800, Tab / Shift+Tab / LB / RB turn them.
 
 var tree: SceneTree
 var vp: SubViewport
@@ -46,21 +46,21 @@ func _pad(button: JoyButton) -> void:
 		vp.push_input(e, true)
 
 
-func test_five_pages_and_help_text_is_their_join() -> void:
+func test_six_pages_and_help_text_is_their_join() -> void:
 	var pages := BattleHud.help_pages()
-	T.eq(pages.size(), 5, "five pages")
+	T.eq(pages.size(), 6, "six pages")
 	T.eq(BattleHud.help_text(), "\n".join(pages), "help_text joins the pages")
 
 
 func test_every_page_fits_the_screen() -> void:
 	var b := _paused()
 	var panel: Control = b.hud._help.get_child(0)
-	for i in 5:
+	for i in 6:
 		b.hud.show_help_page(i)
 		var s := panel.get_combined_minimum_size()
 		T.ok(s.x <= 1280.0 and s.y <= 800.0, "page %d fits 1280x800, needs %s" % [i + 1, s])
 		var title: Label = b.hud._help.get_meta("title")
-		T.ok(title.text.contains("Page %d / 5" % (i + 1)), "page %d title line: %s"
+		T.ok(title.text.contains("Page %d / 6" % (i + 1)), "page %d title line: %s"
 			% [i + 1, title.text])
 		T.ok(title.get_theme_font_size(&"font_size") >= 18, "title font")
 		T.ok(b.hud._help.get_meta("body").get_theme_font_size(&"font_size") >= 18, "body font")
@@ -79,11 +79,13 @@ func test_keys_and_buttons_turn_pages_and_wrap() -> void:
 	_key(KEY_TAB)
 	T.eq(b.hud.help_page(), 4, "Tab: the fifth page")
 	_key(KEY_TAB)
+	T.eq(b.hud.help_page(), 5, "Tab: the sixth page")
+	_key(KEY_TAB)
 	T.eq(b.hud.help_page(), 0, "next on the last page wraps")
 	_key(KEY_TAB, true)
-	T.eq(b.hud.help_page(), 4, "Shift+Tab: previous wraps to the last")
+	T.eq(b.hud.help_page(), 5, "Shift+Tab: previous wraps to the last")
 	_pad(JOY_BUTTON_LEFT_SHOULDER)
-	T.eq(b.hud.help_page(), 3, "LB: previous")
+	T.eq(b.hud.help_page(), 4, "LB: previous")
 	T.eq(b.mode, mode0, "the mode did not change while paused")
 
 
@@ -91,8 +93,11 @@ func test_terrain_descs_are_on_the_terrain_page() -> void:
 	var page: String = BattleHud.help_pages()[2]
 	for k: String in GameData.TERRAIN:
 		T.ok(page.contains(GameData.TERRAIN[k].desc), "terrain page has %s" % k)
-	T.ok(page.contains(GameData.WALL_TOP.desc), "terrain page has the wall-top rule")
-	T.ok(page.contains("Hunters and Archers shoot over walls for 60 %"), "terrain page has the arcing-fire rule")
+	var siege: String = BattleHud.help_pages()[5]
+	T.ok(siege.begins_with("SIEGE"), "page 6 is the siege rules")
+	T.ok(siege.contains(GameData.WALL_TOP.desc), "siege page has the wall-top rule")
+	T.ok(siege.contains("Hunters and Archers shoot over walls for 60 %"), "siege page has the arcing-fire rule")
+	T.ok(siege.contains("STAIR DOORS") and siege.contains("climb for %d s" % roundi(GameData.STAIR_TIME)), "stairs")
 
 
 func test_field_rules_page_states_the_facing_rule() -> void:

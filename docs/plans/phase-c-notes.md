@@ -171,3 +171,63 @@ on cell alignment, and a ground archer 4 m into the town shot the openers while 
 it searches round the point within `max(its distance, GATE_OPEN_R)` and keeps the answer only inside that (as the FORMATION
 branch does). Test `test_openers_fight_a_defender_at_the_point`. Siege balance with 4 ladders unchanged (walls_hold 5/5 80.6 s,
 no_walls 0/5 9.3 s, assault 0/5 gate 31.3 s, 52.0 s).
+
+## Task 4: stair doors take defenders up and down the wall
+
+What was built (Ruling 8):
+
+- `CityLayouts.stair_spots(l)` takes the layout Dictionary (as `gate_rect(l)` and `wall_rects(l)` do), not a size key:
+  `BattleSetup.add_city` only has the layout. Each wall stretch between the gateway, the tower places and the end of
+  `min_arena` gets two doors at its thirds, one in its middle when the thirds would be under `DOOR_GAP` (6 m) apart:
+  village 6 doors, town 10, city 14. Spots stand `DOOR_IN` 1.5 m inside the inner face; `BattleSim.doors`.
+- `GameData.STAIR_TIME` 3.0 s and `STAIR_R` 2.5 m (reach a door; a foe on the ground this close to a door's spot blocks it).
+- Wall units are in bands now: `_put_on_wall` no longer sets band -1; a defender's wall units are in a HOLD band marked
+  `wall` (`_wall_band`; the posted ones at the start and those deployed on the wall: one band per class). `Formations`
+  skips units on a wall or on their way up (`up_to`). Climbers keep band -1 (`_start_climb`).
+- `BattleSim.wall_order(side, ids, a, b)`: siege defender, `a` on a wall or tower block: the WALL_GROUPS units take the
+  free places nearest a-b (`_free_places`, shared with `_deploy_on_wall`); ground units walk to the door nearest their
+  place that no foe stands on (`_door_for`; all blocked: the nearest, where they wait), climb, come out at the door's top
+  and walk the wall-top to the place; units already up walk the wall-top. The rest (cavalry, no place left) hold at the
+  door nearest `a`.
+- Any other order to a defender wall unit (a non-wall band) takes it down: it walks to the nearest clear door's top, takes
+  STAIR_TIME, stands at the door's spot, then follows its band. Halt keeps wall units on the wall. Attackers on the
+  wall-top with nobody to fight go down the same way; `_go_down(u, p)` now takes the landing point and still sets
+  `went_down` there.
+- `group_ids` is unchanged (default leaves wall units out): the computer's group orders keep its wall posts. The person's
+  selections always pass `with_wall = true` (`Battle.select_group`, `slot_ids`, `_slow_tick`), so a selected wall
+  unit takes orders. A ranged wall unit off its place walks the wall-top (`_update_up`); wall-top bounds reach a tower
+  place (`_wall_bounds`).
+- Input: `Battle.line_order` tries `sim.wall_order` before a ground hold; `Battle.order` routes a HOLD on the wall-top
+  the same way (F1). The pointer is picked on the wall-top's height first (`Battle._point_at`, `CameraRig.ground_point`
+  takes a height); before this a click on the wall-top landed on the ground plane 3 to 4 m behind it.
+- Door arch: `door` piece in `tools/blender/city.py` (origin on the wall's inner face, front to the town), placed by
+  `CityView.setup(blocks, gate, doors)` at every door. Help: the siege rules moved to their own page 6 (pages 1 to 5
+  unchanged in order), with a STAIR DOORS paragraph; the orders page says wall troops take the same orders in battle.
+- Choice made: the way up uses the door nearest the unit's wall place (not nearest the unit), so units walk the town and
+  climb beside where they will stand; the way down uses the door nearest the unit. No per-door capacity.
+
+Numbers:
+
+| | Task 3 | after |
+|---|---|---|
+| `--preset=field --seed=1 --size=1.99 --profile` step_avg | 10.21 to 10.53 | 10.43, 10.24, 10.37 (3 runs, within +10 %) |
+| `AUTO agree` | 22/24 loss_err 0.161 | 22/24 loss_err 0.161 |
+| `AUTO_HOLDOUT agree` | 29/32 loss_err 0.160 | 29/32 loss_err 0.160 |
+| `AUTO_SIEGE` / `AUTO_LOSER` | 21/24 loss_err 0.139 / 0.128 | 21/24 loss_err 0.139 / 0.128 |
+
+`tests/siege_balance.gd` equal to Task 3 to the digit, ladders 0 (`walls_hold` 5/5 80.4 s, `no_walls` 0/5 9.3 s, `assault`
+0/5 gate 31.1 s 42.2 s) and `-- --ladders=4` (`walls_hold` 5/5 80.6 s, `no_walls` 0/5 9.3 s, `assault` 0/5 gate 31.3 s
+52.0 s); `gate_time` still missed as before. No re-fit. In these runs and in the `siege` preset (every side computer-played,
+gate broken at about 13 s, over at 20.1 s) no attacker comes down off the wall-top before the end, so the doors do not
+change fought results yet; the stairs are covered by `tests/test_stairs.gd`.
+
+Tests: `tests/test_stairs.gd` (new): `test_stair_spots`, `test_order_up_stairs`, `test_order_down_stairs`,
+`test_stair_blocked` (Review Focus 3; a sabotage run with `_door_free` always true fails it), `test_attackers_go_down_by_a_door`.
+`test_battle_scene.gd` `test_right_click_on_the_wall_top_is_a_wall_order` (real right click, wall-top pick).
+`test_city_view.gd`: a door arch per door, in the inner face, front to the town. Changed: `test_ladders.gd` (`_go_down` takes
+the point; the climber's way down waits 15 s, not 5, and checks STAIR_TIME), `test_help_pages.gd` (six pages, the wall-top and
+stair rules on page 6), comments in `test_wall_tops.gd` / `test_deploy.gd` (wall units take orders, the computer's group
+orders still skip them).
+
+Screenshots (`build/shots/c4/`): `doors_inner.png` (town side of the TOWN wall: door arches either side of the gate and
+along the wall), `doors.png` (wider), `b_help2.png`, `b_help3.png`, `b_help6.png` (pages fit at 1280x800), `b_15s.png`.

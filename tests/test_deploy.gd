@@ -201,7 +201,7 @@ func test_defender_line_on_wall_fills_spots() -> void:
 		T.ok(not u.on_wall, "cavalry stays on the ground")
 		T.ok(s.inner.grow(0.001).has_point(u.pos), "rider %d inside: %s" % [id, u.pos])
 		T.ok(u.pos.x < s.inner.position.x + 10.0, "just behind the wall: %s" % u.pos)
-	T.ok(s.group_ids(1, "rng").is_empty(), "the archers take no orders up there")
+	T.ok(s.group_ids(1, "rng").is_empty(), "the computer's group orders pass the archers up there by")
 
 
 func test_tower_spots() -> void:
