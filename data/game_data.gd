@@ -345,8 +345,28 @@ const FORMATION := {
 const FORMATION_RANK := 12 # the narrowest rank
 const FORMATION_ASPECT := 4.0 # a big block is about this much wider than deep: width = sqrt(n x aspect)
 const FORMATION_RANK_MAX := 60 # the widest rank, so 1500 men stand 60 wide, not 125 deep
-const FORMATION_FILE := 1.5
+const FORMATION_FILE := 1.5 # the line shape (SHAPES.line)
 const FORMATION_ROW := 1.4
+## Formation shapes (phase 3): a property of a HOLD band (`band.shape`, default "line"). A unit's shape is its band's when
+## its class is in `classes` (absent = every class), else "line". file / row: metres between neighbours across and
+## behind. speed: walking speed multiplier. ranged_in: arrow damage taken. charge_taken: a charge multiplier c becomes
+## max(1, c x this). dmg_out: the shape's own melee damage. front_only: ranged_in and charge_taken protect against hits
+## from the front arc only (Combat.hit_side), so a hit in the flank or the rear gets none of it. The order is the key
+## order: F5, F6, F7 (Controls). The help page reads these numbers.
+const SHAPES := {
+	"line": { name = "Line", file = FORMATION_FILE, row = FORMATION_ROW },
+	"wall": {
+		name = "Shield wall",
+		classes = ["inf"],
+		file = 1.0,
+		row = 1.0,
+		speed = 0.6,
+		ranged_in = 0.5,
+		charge_taken = 0.5,
+		front_only = true,
+	},
+	"loose": { name = "Loose", file = 3.0, row = 2.4, ranged_in = 0.6, dmg_out = 0.8 },
+}
 const FLANK_MARGIN := 3.5 # flank units stand this far outside the widest rank
 const FLANK_STEP := 1.6 # spacing of flank units
 const FLANK_FILES := 3 # flank units stand this many files deep before starting a new rank

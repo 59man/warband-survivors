@@ -12,7 +12,7 @@ extends Node
 ## the side's deploy_zone is drawn on the ground. Camera, selection and pause work, orders do not.
 ## Going back: Esc (the pause panel continues, the result panel leaves) and pad B (leaves from both), plus the panels'
 ## Leave / Back buttons that Enter or A press when focused. Enter itself never leaves.
-## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), _deploy_drag.png (a right drag in deployment), <prefix>_1s.png, _15s.png, _groups.png (control group chips), _ranges.png (Space held; in a siege also _ranges_towers.png), _drag.png (mid-drag) and _help.png, _help2.png, _help3.png, _help4.png (the help pages), then quits.
+## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), _deploy_drag.png (a right drag in deployment), <prefix>_1s.png, _15s.png, _groups.png (control group chips), _ranges.png (Space held; in a siege also _ranges_towers.png), _drag.png (mid-drag) and _help.png, _help2.png, _help3.png, _help4.png, _help5.png (the help pages), then quits.
 ## Dev aid: `-- --vsync=off` removes the frame cap; `-- --measure=<s>` is the frame-rate test: command mode, camera at the
 ## highest point over the middle of the field, 3 s of warm-up, then `s` seconds (or to the battle's end) of frame
 ## times, one PERF line printed and appended to build/perf/game.txt, then quit.
@@ -303,6 +303,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	if _pressed(e, &"halt") and not deploying:
 		sim.halt_units(human, selection)
 		_slow_tick()
+	for k: String in GameData.SHAPES:
+		if _pressed(e, Controls.shape_action(k)):
+			set_shape(k)
 	_pad_selection(e)
 	if _pressed(e, &"ability") and not deploying:
 		sim.use_ability(human)
@@ -365,6 +368,14 @@ func _end_right() -> void:
 func order(kind: int, point := Vector2.ZERO, facing := Vector2.ZERO, width := 0) -> void:
 	if human >= 0 and not deploying:
 		sim.order_units(human, selection, kind, point, facing, width)
+		audio.order_given()
+		_slow_tick()
+
+
+## Gives the selection formation shape `shape` (GameData.SHAPES key), as BattleSim.set_shape.
+func set_shape(shape: String) -> void:
+	if human >= 0 and not deploying:
+		sim.set_shape(human, selection, shape)
 		audio.order_given()
 		_slow_tick()
 

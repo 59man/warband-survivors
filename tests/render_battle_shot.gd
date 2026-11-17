@@ -1,8 +1,9 @@
 extends SceneTree
 ## Dev picture of BattleView, not a test. Run on a virtual display (never on the desktop):
-## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/battle_10s.png [--seed=1] [--preset=skirmish] [--seconds=10] [--viewer=0|1 (whose morale marks show)] [--hold] [--hill] [--yaw=0] [--distance=45] [--focus=x,y] [--watch] [--size=village|town|city] [--towers=N] [--ladders=N] [--sally] [--battle-size=2.0] [--ground=plain|hills|forest|marsh]
+## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/battle_10s.png [--seed=1] [--preset=skirmish] [--seconds=10] [--viewer=0|1 (whose morale marks show)] [--hold] [--hill] [--yaw=0] [--distance=45] [--focus=x,y] [--watch] [--size=village|town|city] [--towers=N] [--ladders=N] [--sally] [--battle-size=2.0] [--ground=plain|hills|forest|marsh] [--shape=line|wall|loose]
 ## --ground (field preset): the terrain a campaign field battle on that ground gets (CampaignData.GROUND); use --distance=140 for the widest view.
 ## --sally (a siege preset): the defender is person-played and its infantry holds 12 m outside its gate; the camera looks at the gate.
+## --shape: side 0 is 80 spearmen alone (no hero, no enemy) holding in that formation shape; use with --hold and --distance=60.
 ## Builds the preset, steps the sim, and looks at side 0's units from the battle camera. --hold adds a hold marker per group, --hill puts a hill under side 0's start.
 
 
@@ -24,6 +25,7 @@ func _initialize() -> void:
 	var sally := false
 	var battle_size := 1.0
 	var ground := ""
+	var shape := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.get_slice("=", 1)
@@ -54,6 +56,8 @@ func _initialize() -> void:
 			battle_size = float(a.get_slice("=", 1))
 		elif a.begins_with("--ground="):
 			ground = a.get_slice("=", 1)
+		elif a.begins_with("--shape="):
+			shape = a.get_slice("=", 1)
 		elif a == "--watch":
 			watch = true
 		elif a == "--hold":
@@ -76,7 +80,15 @@ func _initialize() -> void:
 		st.terrain = [{ kind = "hill", pos = Presets.HUMANS_AT, r = 14.0 }]
 	if sally:
 		st.sides[st.defender].controller = "human"
+	if shape != "":
+		st.sides[0].units = { spearman = 80 }
+		st.sides[0].hero = ""
+		st.sides[1].units = { }
 	var sim := BattleSim.new(st)
+	if shape != "":
+		var spears := sim.group_ids(0, "inf")
+		sim.order_units(0, spears, BattleSim.Order.HOLD, st.sides[0].at, Vector2.RIGHT)
+		sim.set_shape(0, spears, shape)
 	if sally:
 		sim.give_order(sim.defender, "inf", BattleSim.Order.HOLD, sim.gate_outside(12.0))
 		focus = sim.gate_rect.get_center() if focus == Vector2.INF else focus

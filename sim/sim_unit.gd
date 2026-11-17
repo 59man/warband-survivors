@@ -30,6 +30,7 @@ var slot := Vector2.ZERO
 var band := -1 # SimSide.bands id; -1 for the hero
 var terrain := ""
 var mods := { }
+var shape := "line" # its band's formation shape if its class may take it (GameData.SHAPES), set by BattleSim._unit_shape
 var buff_time := 0.0
 var survived := 0
 var morale := 0.0 # field battles: falls to 0 and the unit routs (see GameData.MORALE); 0 max_morale = never routs

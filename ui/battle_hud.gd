@@ -119,11 +119,13 @@ func refresh(dt := 0.0) -> void:
 		else:
 			var n := sim.group_count(h, g)
 			var o := sim.order_of(h, g) # -1: the group's units have different orders, or there are none
-			l.text = "%s  %s  %d  -  %s%s" % [
+			var shape := sim.shape_of(h, g) if o == BattleSim.Order.HOLD else "" # "Hold, Shield wall"; a line is the plain Hold
+			l.text = "%s  %s  %d  -  %s%s%s" % [
 				">" if on else " ",
 				GameData.GROUP_NAMES[g],
 				n,
 				ORDER_NAMES[o] if o >= 0 else ("Mixed" if n > 0 else "-"),
+				", " + GameData.SHAPES[shape].name if shape not in ["", "line"] else "",
 				_morale_text(sim.morale_counts(h, g)),
 			]
 		if _row_on.get(g) != on: # recolour only when the selection changed
@@ -176,6 +178,14 @@ func menu_text() -> String:
 	for g: String in _rows:
 		t += _rows[g].text + "\n"
 	return t + _sel.text + _cmds.text
+
+
+## `Formation: Line / Shield wall / Loose`, the shapes the selection can take (the keys are on the help page).
+static func _shape_names() -> String:
+	var names: Array[String] = []
+	for k: String in GameData.SHAPES:
+		names.append(GameData.SHAPES[k].name)
+	return "Formation: " + " / ".join(names)
 
 
 ## ` (14 wavering, 6 routing)` for the order menu row, empty when none.
@@ -336,7 +346,7 @@ func result_text() -> String:
 
 
 func menu_commands() -> String:
-	return "\nLeft click a band, Shift add, drag a box\nClick empty ground: clear\n\nHold position\nFollow me\nCharge\nHalt (hold where they stand)"
+	return "\nLeft click a band, Shift add, drag a box\nClick empty ground: clear\n\nHold position\nFollow me\nCharge\nHalt (hold where they stand)\n" + _shape_names()
 
 
 func status_text_now() -> String:
@@ -418,7 +428,7 @@ func _clock(seconds: float) -> String:
 	return "%d:%02d" % [floori(seconds / 60.0), int(seconds) % 60]
 
 
-## The help in four pages, each short enough for the panel at 1280x800 with the 18 px font. Terrain rules come
+## The help in five pages, each short enough for the panel at 1280x800 with the 18 px font. Terrain rules come
 ## from GameData.TERRAIN, numbers from GameData: the text follows the rules.
 static func help_pages() -> Array[String]:
 	var c := "CONTROLS   keyboard and mouse  /  gamepad\n"
@@ -475,7 +485,7 @@ static func help_pages() -> Array[String]:
 	for k: String in GameData.TERRAIN:
 		t += "%s: %s\n" % [GameData.TERRAIN[k].name, GameData.TERRAIN[k].desc]
 	t += _siege_help()
-	return [c, o, t.strip_edges(), _field_help()]
+	return [c, o, t.strip_edges(), _field_help(), _field_help2()]
 
 
 ## All the pages as one text.
@@ -483,7 +493,7 @@ static func help_text() -> String:
 	return "\n".join(help_pages())
 
 
-## The field rules page (later phase 3 rules add their paragraphs here), numbers from GameData.
+## The field rules page, numbers from GameData. Page 4 is full at 18 px: later rules go on `_field_help2`.
 static func _field_help() -> String:
 	var t := "FIELD RULES   the same for every side\n"
 	t += "FACING: a melee hit from within %d degrees of the front of the target is a front hit. From the sides (up to %d degrees round) it\n" % [
@@ -509,6 +519,38 @@ static func _field_help() -> String:
 	]
 	t += "reaches the edge of the field has fled and survives. A battle ends when a side has nobody left fighting: armies are beaten, not\n"
 	t += "killed. Humans and the Dead follow the same rules; only their units' numbers differ."
+	return t
+
+
+## The second field rules page (phase 3: SHAPES here, the river and the ford after it), numbers from GameData.
+static func _field_help2() -> String:
+	var t := "FIELD RULES (continued)\n"
+	var sh: Dictionary = GameData.SHAPES
+	var keys: Array[String] = []
+	var i := 0
+	for k: String in sh:
+		keys.append("%s %s" % [OS.get_keycode_string(KEY_F5 + i), sh[k].name])
+		i += 1
+	t += "SHAPES: a band that holds stands in a shape. %s set the selection's shape (keyboard only; troops that do not hold are halted\n" % ", ".join(keys)
+	t += "first). A unit whose type cannot take the shape stays in line, so a mixed selection changes only what can. A Hold order, Follow,\n"
+	t += "Charge or Halt puts the band back in a line.\n"
+	t += "%s: %.1f m between files, %.1f m between ranks.\n" % [sh.line.name, sh.line.file, sh.line.row]
+	t += "%s (infantry only): %.1f m by %.1f m, walks at x%.1f speed. It takes x%.1f arrow damage and x%.1f of a charge bonus (never\n" % [
+		sh.wall.name,
+		sh.wall.file,
+		sh.wall.row,
+		sh.wall.speed,
+		sh.wall.ranged_in,
+		sh.wall.charge_taken,
+	]
+	t += "less than x1), but only from the front: a hit in the side or the back finds no protection.\n"
+	t += "%s: %.1f m between files, %.1f m between ranks. It takes x%.1f arrow damage and deals x%.1f melee damage." % [
+		sh.loose.name,
+		sh.loose.file,
+		sh.loose.row,
+		sh.loose.ranged_in,
+		sh.loose.dmg_out,
+	]
 	return t
 
 

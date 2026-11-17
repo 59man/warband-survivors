@@ -19,7 +19,17 @@ static func hit_side(a: SimUnit, t: SimUnit) -> int:
 	return REAR if d < GameData.REAR_COS else FLANK
 
 
-static func hit_multiplier(a: SimUnit, t: SimUnit) -> float:
+## The shape of `t` when its protection counts against a hit from `side` (-1: worked out here), else the line's: a
+## `front_only` shape protects against the front arc only (GameData.SHAPES).
+static func _guard(a: SimUnit, t: SimUnit, side: int) -> Dictionary:
+	var sh: Dictionary = GameData.SHAPES[t.shape]
+	if sh.get("front_only", false) and (side if side >= 0 else hit_side(a, t)) != FRONT:
+		return GameData.SHAPES.line
+	return sh
+
+
+## `side` as in damage().
+static func hit_multiplier(a: SimUnit, t: SimUnit, side := -1) -> float:
 	var m := 1.0
 	if GameData.BEATS.get(a.cls) == t.cls:
 		m *= GameData.ADV
@@ -31,6 +41,10 @@ static func hit_multiplier(a: SimUnit, t: SimUnit) -> float:
 		m *= a.mods.get("cav_dmg", 1.0) * t.mods.get("cav_in", 1.0)
 	if a.ranged:
 		m *= t.mods.get("ranged_in", 1.0)
+		if t.shape != "line":
+			m *= _guard(a, t, side).get("ranged_in", 1.0)
+	elif a.shape != "line":
+		m *= GameData.SHAPES[a.shape].get("dmg_out", 1.0)
 	return m
 
 
@@ -44,11 +58,13 @@ static func charge_applies(a: SimUnit, t: SimUnit, side := -1) -> bool:
 
 
 static func damage(a: SimUnit, t: SimUnit, side := -1) -> float:
-	var d := a.dmg * hit_multiplier(a, t)
+	var s := side if side >= 0 else hit_side(a, t)
+	var d := a.dmg * hit_multiplier(a, t, s)
 	if not a.ranged:
-		var s := side if side >= 0 else hit_side(a, t)
 		if s == FLANK:
 			d *= GameData.FLANK_DMG
 		elif s == REAR:
 			d *= GameData.REAR_DMG
-	return d * a.charge if charge_applies(a, t, side) else d
+	if not charge_applies(a, t, s):
+		return d
+	return d * maxf(1.0, a.charge * _guard(a, t, s).get("charge_taken", 1.0)) # a wall's front takes half of it

@@ -9,7 +9,8 @@ var faction: String
 var controller: String
 var hero: SimUnit # null for a side without a hero
 ## band id to {order: BattleSim.Order, anchor: Vector2 (HOLD), facing: Vector2 (HOLD), layout: "army" when it holds
-## more than one class, else "block", width: units per rank, 0 = Formations.rank_width}. Ids only grow, so the
+## more than one class, else "block", width: units per rank, 0 = Formations.rank_width, shape: GameData.SHAPES key, absent
+## = "line" (HOLD only; any other order makes a new band)}. Ids only grow, so the
 ## Dictionary's order is band id order.
 var bands := { }
 var next_band := 0

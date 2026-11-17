@@ -244,3 +244,50 @@ under orders.
 - Frame cost: `morale_marks` 0.71 ms and `morale_counts` for the three rows 0.67 ms at 1988 units, run a few times a second
   (`_slow_tick`, HUD refresh), not per frame. Step cost unchanged (nothing added to `step`):
   `BATTLE preset=field ... step_avg=11.70 step_max=71.17` (Task 2: 12.46; the battle is shorter, 24.0 s).
+
+## Task 4: Formation shapes: line, shield wall, loose
+
+Done as the brief says: `GameData.SHAPES` (line = today's 1.5 / 1.4 via `FORMATION_FILE` / `FORMATION_ROW`; wall 1.0 / 1.0, speed x0.6,
+ranged_in x0.5, charge_taken x0.5, front_only; loose 3.0 / 2.4, ranged_in x0.6, dmg_out x0.8), `band.shape` (absent = line),
+`SimUnit.shape`, `BattleSim.set_shape` / `shape_of`, `Formations._block` and `_classes` space a class block by its shape,
+`_set_mods` multiplies the walking speed, `Combat.hit_multiplier` / `damage` take the side the sim already has (`_hit` passes the one
+`hit_side` call it makes) and apply `ranged_in`, `dmg_out` and `charge_taken`. Keys F5 / F6 / F7 (`Controls.shape_action`, no pad event),
+`Battle.set_shape`, the order menu row reads `Hold, Shield wall` (a line is the plain `Hold`) and the command list ends with `Formation:
+Line / Shield wall / Loose`. Help: the SHAPES paragraph is on a new fifth page (`BattleHud._field_help2`, "FIELD RULES (continued)"),
+`help_pages()` returns five; later tasks add their river and ford paragraphs there (it uses 9 of about 12 lines at 18 px).
+
+Rulings made inside the task (small, not in the brief):
+- A shape order on troops that do not hold (a following or charging band) halts them where they stand (`halt_units`) and then sets the
+  shape, so F6 on a marching band is not a dead key. A band entirely selected changes in place; one only partly selected is split into a
+  new band with its order, anchor, facing, width and layout. Routed units are never selected, they stay in their band (a band whose
+  every unit under orders is selected changes in place, so a routed member rallies into the same shape).
+- A new Hold order makes a new band, so it also returns to a line (as Follow, Charge and Halt).
+- `front_only` only matters for charges: arrows are always front hits (Task 1), so a wall always halves them.
+- The wall protects `charge_taken` only when the charge lands at all: infantry that stands still is already braced from the front, so the
+  x0.5 shows when a wall is hit while it walks (it walks at x0.6) or when the charge is in the side (then it gets none).
+- `tests/render_battle_shot.gd --shape=line|wall|loose`: side 0 is 80 spearmen alone holding in that shape (no hero, no enemy).
+
+Measured (the computer never sets a shape, so nothing may change). Both trees run the same seven commands; the BATTLE lines are
+equal to the digit, except `step_avg` / `step_max` (machine noise):
+
+```
+BATTLE preset=skirmish winner=0 time=68.9 survivors=0{hero:1,hunter:4,recruit:7};1{} peak_units=34
+BATTLE preset=last_stand winner=1 time=39.4 survivors=0{};1{shooter:33,swarm:266,charger:31} peak_units=330
+BATTLE preset=mirror winner=1 time=9.9 survivors=0{archer:7,rider:4,spearman:5};1{archer:20,rider:4,spearman:9} peak_units=120
+BATTLE preset=field winner=0 time=15.9 survivors=0{hero:1,archer:120,recruit:80,rider:59,spearman:160};1{shooter:1,swarm:209} peak_units=1001
+BATTLE preset=siege winner=0 time=20.2 survivors=0{hero:1,archer:93,recruit:100,rider:50,spearman:148};1{} peak_units=761
+BATTLE preset=defence winner=0 time=38.2 survivors=0{hero:1,archer:72,recruit:60,spearman:100};1{} peak_units=941
+BATTLE preset=field (--size=1.99) winner=0 time=24.0 survivors=0{hero:1,archer:238,recruit:159,rider:125,spearman:317};1{shooter:6,swarm:64} peak_units=1988
+```
+2000-unit `step_avg` (same machine, a clean checkout of Task 3's commit measured just before): Task 3 tree 11.66 ms, this tree 12.01 and 12.24
+ms in two runs (+3 to +5 %, limit +10 %; the notes' Task 3 line said 11.70). The shape adds one dictionary lookup per think and one in `_set_mods`.
+
+Look: `build/shots/t4_line.png`, `t4_wall.png`, `t4_loose.png` (80 spearmen held in each shape, `--hold --distance=60`): the line is
+18 files by 5 ranks, the wall a visibly shorter and denser block of the same troops, the loose block about twice as wide and deep with
+single men standing apart. `t4_help5.png` (page 5 fits the panel at 18 px, 9 lines) and `t4_15s.png` (the order menu with the
+`Formation:` line fits).
+
+`test_step_cost_at_3000_units` (limit 17 ms) read 17.70 in one selfcheck while another session also ran on the machine; the same test on a clean
+checkout of Task 3's commit read 16.79 to 17.41 and this tree 16.73 to 17.07 (four interleaved runs each), and the final selfcheck reads 16.82. The limit
+is flaky under load (as noted for Task 2), the shape code is not the cause.
+Selfcheck after the task: exit 0, `TESTS passed=641 failed=0`.

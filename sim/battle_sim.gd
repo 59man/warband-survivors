@@ -445,6 +445,76 @@ func hold_marks(side: int) -> Array[Dictionary]:
 	return out
 
 
+## The units `ids` (own, living, not routed, filtered as in order_units) take formation shape `shape` (a key of
+## GameData.SHAPES; unknown: nothing happens, as for an empty selection). Units that do not hold are halted where they
+## stand first (one holding band). A band entirely selected changes in place; one only partly selected is split: the
+## selected units become a new band with its order, anchor, facing, width and layout. A unit whose class the shape does
+## not take (the wall is infantry only) stays in line. Routed units are not selected: they stay in their band.
+func set_shape(side: int, ids: Array[int], shape: String) -> void:
+	if not GameData.SHAPES.has(shape):
+		return
+	var s := sides[side]
+	var own := _own_ids(side, ids)
+	if own.is_empty():
+		return
+	var loose: Array[int] = []
+	for id in own:
+		if s.bands[units[id].band].order != Order.HOLD:
+			loose.append(id)
+	if not loose.is_empty():
+		halt_units(side, loose)
+	var picked := { } # band id to the selected units in it
+	var whole := { } # band id to its units not routed
+	for id in own:
+		var b := units[id].band
+		picked[b] = picked.get(b, 0) + 1
+	for u in units:
+		if u.side == side and not u.dead and not u.routed and picked.has(u.band):
+			whole[u.band] = whole.get(u.band, 0) + 1
+	var moved := { } # old band id to the new one
+	for b: int in picked:
+		if picked[b] == whole[b]:
+			s.bands[b].shape = shape
+			continue
+		moved[b] = s.next_band
+		s.next_band += 1
+		s.bands[moved[b]] = s.bands[b].duplicate()
+		s.bands[moved[b]].shape = shape
+	for id in own:
+		var u := units[id]
+		if moved.has(u.band):
+			u.band = moved[u.band]
+			s.class_band[u.cls] = u.band
+		u.shape = _unit_shape(u)
+		_set_mods(u)
+	for u in units: # a routed unit of a changed band takes the shape up when it rallies (_think), but shows it now
+		if u.side == side and u.routed and not u.dead and u.band != -1 and picked.has(u.band):
+			u.shape = _unit_shape(u)
+	_orders_dirty = true
+
+
+## The shape every living unit of the group is in now ("line", "wall", ...); "" when they differ or there are none.
+func shape_of(side: int, group: String) -> String:
+	var out := ""
+	for id in group_ids(side, group):
+		var k := units[id].shape
+		if out != "" and k != out:
+			return ""
+		out = k
+	return out
+
+
+## The shape `u` stands in: its band's when its class takes it, else "line".
+func _unit_shape(u: SimUnit) -> String:
+	if u.band == -1:
+		return "line"
+	var k: String = sides[u.side].bands[u.band].get("shape", "line")
+	if k == "line":
+		return k # most units, most of the time: no further lookups
+	var classes: Array = GameData.SHAPES[k].get("classes", [])
+	return k if classes.is_empty() or u.cls in classes else "line"
+
+
 ## True when `u` wavers: a troop (not the hero or a structure) that is not routed and whose morale is under
 ## `MORALE.waver_at` of its maximum. One test for the marks and the order menu counts.
 func wavers(u: SimUnit) -> bool:
@@ -541,6 +611,8 @@ func _new_band(
 	for id in ids:
 		units[id].band = b
 		classes[units[id].cls] = true
+		units[id].shape = "line" # a new band starts in line (the order that made it is not a shape order)
+		_set_mods(units[id])
 	s.bands[b] = {
 		order = order,
 		anchor = anchor,
@@ -896,9 +968,11 @@ func _update_tower(t: SimUnit) -> void:
 
 
 func _set_mods(u: SimUnit) -> void:
-	_speed[u.id] = u.speed * u.mods.get("speed", 1.0) * (u.mods.get("cav_speed", 1.0)
-		if u.cls == "cav"
-		else 1.0)
+	_speed[u.id] = u.speed * u.mods.get("speed", 1.0) * (
+		u.mods.get("cav_speed", 1.0) if u.cls == "cav" else 1.0
+	)
+	if u.shape != "line":
+		_speed[u.id] *= GameData.SHAPES[u.shape].get("speed", 1.0)
 	_reach[u.id] = u.reach * (u.mods.get("range", 1.0) if u.ranged else 1.0)
 
 
@@ -1584,6 +1658,7 @@ func _think(u: SimUnit) -> void:
 				return
 	u.terrain = terrain_at(u.pos)
 	u.mods = GameData.TERRAIN.get(u.terrain, { })
+	u.shape = _unit_shape(u)
 	_set_mods(u)
 	var s := sides[u.side]
 	var rch := _reach[u.id]
