@@ -76,7 +76,11 @@ grey-rectangle town plan, plain battle ground).
 - **Phase B BUILT and MERGED into `main` 2026-11-17** (c019838): Tasks 1-12 + ladder fix + whole-branch review
   fixes; selfcheck on `main` 570 tests exit 0, `--import` no errors. Notes `docs/plans/phase-b-notes.md` ("Close"
   section lists what waits for the owner). Owner playtest = task 17 (items 9-13 added). Owner question: task 18.
-  **NEXT ACTION:** phase 3 "Battle depth" plan (owner: auto-approve, build without an approval stop), on `main` at once.
+  **NEXT ACTION:** phase 3 "Battle depth" BUILDING (owner: auto-approve, no approval stop). Plan
+  `docs/plans/phase-3-battle-depth.md` (12 tasks, on `main` too, 6f4f07b), branch `phase-3`, worktree
+  `.claude/worktrees/phase-3`, notes `docs/plans/phase-3-notes.md`, ledger
+  `.claude/worktrees/phase-3/.superpowers/sdd/phase-3-battle-depth/progress.md` (gitignored; resume from it).
+  Task 1 (facing) DONE f21d532, reviewed. Next: Task 2 (morale and routing).
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
   `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
   `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`
