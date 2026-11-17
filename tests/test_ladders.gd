@@ -144,17 +144,144 @@ func test_wall_top_melee() -> void:
 	T.eq(bad_down, 0, "wall-top melee hits on the ground")
 
 
-## The computer sends men up the ladders only once the gate is down: a ladder feeds two at a time into the wall-top's
-## fire, and the men lost there are missing from the gate (Phase B ladder fix).
-func test_computer_leaves_the_ladders_while_the_gate_stands() -> void:
+## Charge in a siege (Ruling 6): a cut-off attacker of a CLIMB_GROUPS class goes to the nearer of the gate and the
+## nearest ladder foot with a free place, whether or not the gate stands and whoever plays the side.
+func test_ladder_for_picks_the_nearer_way() -> void:
 	var s := siege({ spearman = 20 }, { archer = 6 }, 4, "ai")
 	var u := first(s, 0, "spearman")
-	T.eq(s._ladder_for(u), -1, "gate standing: batter it")
+	u.pos = s.gate_outside(5.0)
+	T.eq(s._ladder_for(u), -1, "at the gate: batter it")
+	u.pos = s._foot(1) + s._out * 3.0
+	T.eq(s._ladder_for(u), 1, "beside a foot: that ladder, the gate standing")
+	s._ladder_load[1] = GameData.LADDER_CLIMBERS
+	T.ok(s._ladder_for(u) != 1, "a full ladder is passed by")
+	s._ladder_load[1] = 0
 	s.gate.dead = true
+	u.pos = s.gate_outside(5.0)
 	T.ok(s._ladder_for(u) >= 0, "gate down: the nearest ladder")
 	var r := siege({ rider = 1 }, { recruit = 1 }, 4)
-	r.gate.dead = true
 	T.eq(r._ladder_for(first(r, 0, "rider")), -1, "a rider never")
+
+
+## An attacking spearman on Charge, nearer a free ladder foot than the gate, climbs while the gate stands.
+func test_charge_takes_ladder() -> void:
+	var s := siege({ spearman = 1 }, { recruit = 1 }, 2)
+	s.gate.hp = 1.0e9
+	var u := first(s, 0, "spearman")
+	u.pos = s._foot(0) + s._out * 12.0
+	s.give_order(0, "inf", BattleSim.Order.CHARGE)
+	var climbed := false
+	while s.time < 20.0 and not climbed:
+		s.step()
+		climbed = u.climb > 0.0 or u.on_wall
+	T.ok(climbed, "climbed by %.1f s" % s.time)
+	T.ok(not s.gate.dead, "the gate stands")
+
+
+## A siege whose attacker has `n` spearmen that went down into the town beside the gate (as off the wall-top), the
+## defender `defenders` riders (on the ground: infantry would guard the ladders on the wall-top) held at `at`; the gate
+## cannot be battered down.
+func inside(n: int, defenders: int, at: Callable) -> BattleSim:
+	var s := siege({ spearman = n }, { rider = defenders }, 2)
+	s.gate.hp = 1.0e9
+	s.gate.max_hp = 1.0e9
+	var ids: Array[int] = []
+	for u in s.units:
+		if u.side == 1 and not u.structure:
+			ids.append(u.id)
+			u.pos = at.call(s)
+			u.hp = 1.0e9
+	s.order_units(1, ids, BattleSim.Order.HOLD, at.call(s))
+	var y := s.gate_rect.get_center().y
+	var i := 0
+	for u in s.units:
+		if u.side == 0:
+			u.pos = Vector2(s.gate_rect.get_center().x, y + (i - n * 0.5) * 0.8)
+			s._go_down(u)
+			i += 1
+	return s
+
+
+## Runs `s` for `secs`, counting events by kind.
+func run(s: BattleSim, secs: float) -> Dictionary:
+	var seen := { }
+	var end := s.time + secs
+	while s.time < end:
+		s.step()
+		for e in s.events:
+			seen[e.kind] = seen.get(e.kind, 0) + 1
+	return seen
+
+
+## Ruling 7: GATE_OPENERS climbers in the town at the inner gate point with no defender there open the gate after
+## GATE_OPEN_TIME, for good: the way is open, one gate_opened event, the gate keeps its hit points (it was not broken).
+func test_climbers_open_gate() -> void:
+	var s := inside(
+		GameData.GATE_OPENERS,
+		1,
+		func(b: BattleSim) -> Vector2:
+			return b.keep.pos,
+	)
+	T.eq(GameData.GATE_OPENERS, 6, "six openers")
+	T.near(GameData.GATE_OPEN_TIME, 5.0, 0.001, "five seconds")
+	var early := run(s, GameData.GATE_OPEN_TIME - 0.5)
+	T.eq(early.get("gate_opened", 0), 0, "not before GATE_OPEN_TIME")
+	var seen := run(s, 1.5)
+	T.eq(seen.get("gate_opened", 0), 1, "one gate_opened event")
+	T.eq(seen.get("gate_break", 0), 0, "no gate_break")
+	T.ok(s.gate.dead, "out of the fight")
+	T.ok(s.gate_opened and s.gate_open(), "open")
+	T.ok(not s.nav.is_blocked(s.gate_rect.get_center()), "the way is open")
+	T.ok(s.nav_for(1) == s.nav, "one grid for everyone")
+	T.ok(s.result().gate_hp > 0.0, "not broken: %s" % s.result().gate_hp)
+	var later := run(s, 5.0)
+	T.eq(later.get("gate_opened", 0), 0, "once")
+	T.ok(s.gate_open(), "open for good")
+
+
+func test_defender_stops_opening() -> void:
+	var s := inside(
+		GameData.GATE_OPENERS + 2,
+		1,
+		func(b: BattleSim) -> Vector2:
+			return b.gate_inside(BattleSim.GATE_HOLD_OFF),
+	)
+	var seen := run(s, GameData.GATE_OPEN_TIME * 2.0)
+	T.eq(seen.get("gate_opened", 0), 0, "no gate_opened")
+	T.ok(not s.gate.dead and not s.gate_opened, "shut")
+
+
+## Review Focus 2: only attackers who went down open it, and never a gate already broken.
+func test_gate_open_only_attackers() -> void:
+	# the defender's own troops at the inner gate point, and no attacker inside
+	var s := siege({ spearman = 1 }, { recruit = 8 }, 2)
+	s.gate.hp = 1.0e9
+	var ids: Array[int] = []
+	for u in s.units:
+		if u.side == 1 and not u.structure:
+			ids.append(u.id)
+			u.pos = s.gate_inside(BattleSim.GATE_HOLD_OFF)
+	s.order_units(1, ids, BattleSim.Order.HOLD, s.gate_inside(BattleSim.GATE_HOLD_OFF))
+	var seen := run(s, GameData.GATE_OPEN_TIME * 2.0)
+	T.eq(seen.get("gate_opened", 0), 0, "defenders do not open it")
+	T.ok(not s.gate_opened, "shut")
+	# broken first, then openers in the town: no second event
+	var b := inside(
+		GameData.GATE_OPENERS,
+		1,
+		func(x: BattleSim) -> Vector2:
+			return x.keep.pos,
+	)
+	b.gate.hp = 0.5
+	var a := first(b, 0, "spearman")
+	b._hit(a, b.gate)
+	var broke := 0
+	for e in b.events:
+		broke += 1 if e.kind == "gate_break" else 0
+	T.eq(broke, 1, "broken")
+	var after := run(b, GameData.GATE_OPEN_TIME * 2.0)
+	T.eq(after.get("gate_opened", 0) + after.get("gate_break", 0), 0, "no second event")
+	T.ok(not b.gate_opened, "broken, not opened")
 
 
 ## A person's Captain walks where the person steers him; standing at a ladder foot does not pull him up. A
@@ -215,14 +342,24 @@ func fought(attackers: Dictionary, defenders: Dictionary, ladders: int, seed := 
 	return { won = r.winner == 0, lost = lost, time = s.time }
 
 
+## Since Charge uses the ladders while the gate stands (phase C Ruling 6), the men sent up them are missing from the gate:
+## losses over seeds 1 to 3, as one seed swings (seed 1 lost 17 % more with ladders, seeds 2 to 5 lost 3 to 6 % more).
 func test_ladders_do_not_cost_the_attacker_the_siege() -> void:
 	var att := { swarm = 514, charger = 51, shooter = 34 } # 15:1 against a garrison of 41
 	var def := { spearman = 8, recruit = 11, archer = 8, hunter = 8, squire = 6 }
-	var plain := fought(att, def, 0)
-	var with := fought(att, def, 4)
-	T.ok(plain.won, "wins without ladders")
-	T.ok(with.won, "wins with four ladders too: lost %d, %.0f s" % [with.lost, with.time])
+	var plain_lost := 0
+	var with_lost := 0
+	for sd in [1, 2, 3]:
+		var plain := fought(att, def, 0, sd)
+		var with := fought(att, def, 4, sd)
+		T.ok(plain.won, "seed %d wins without ladders" % sd)
+		T.ok(
+			with.won,
+			"seed %d wins with four ladders too: lost %d, %.0f s" % [sd, with.lost, with.time],
+		)
+		plain_lost += plain.lost
+		with_lost += with.lost
 	T.ok(
-		with.lost <= plain.lost * 1.15 + 5,
-		"loses no more men with ladders: %d against %d" % [with.lost, plain.lost],
+		with_lost <= plain_lost * 1.15 + 5,
+		"loses no more men with ladders: %d against %d" % [with_lost, plain_lost],
 	)

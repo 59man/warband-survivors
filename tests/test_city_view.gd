@@ -81,6 +81,16 @@ func test_gate_break_swaps_the_doors() -> void:
 	T.eq(view.city.piece_count("gate_broken"), 1, "still one")
 
 
+## The attacker's climbers opened the gate (BattleSim._open_gate): it is dead to the sim but drawn open, not broken.
+func test_opened_gate_drawn_open() -> void:
+	sim.gate_opened = true
+	sim._open_gate("gate_opened")
+	view.sync(1.0, 0.016)
+	T.eq(view.city.piece_count("gate_open"), 1, "drawn open")
+	T.eq(view.city.piece_count("gate_broken"), 0, "not broken")
+	T.eq(view.city.piece_count("gate"), 0, "shut gate hidden")
+
+
 func test_gate_opens_for_its_own_side() -> void:
 	var near := sim.gate_rect.get_center()
 	var d: SimUnit = sim.alive(sim.defender).filter(

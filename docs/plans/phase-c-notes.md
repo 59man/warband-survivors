@@ -100,3 +100,67 @@ Auto-resolve reads troop power, not reach, so it did not move; no re-fit.
 `walls_hold`, `no_walls` and `assault` are met. `gate_time` is not met, as on the base commit (`docs/plans/phase-3-notes.md`, phase B): measured
 on this task's parent with the three data blocks restored, `gate_break_s=- time_s=95.2`. So it is not caused by this task; nothing was re-fit
 (the Dead die in 80 s instead of 95 s before the gate breaks).
+
+## Task 3: Charge uses ladders, climbers open the gate from inside
+
+As planned (Rulings 6 and 7), with these details:
+
+- `BattleSim._ladder_for`: the nearest ladder with a free place, unless the standing gate (its outer face,
+  `gate_outside(0)`) is nearer; -1 also with every ladder full and for a unit already in the town. It no longer waits for
+  the gate to fall, for either controller; `side_ai` is unchanged.
+- **A free place counts the men on their way** (not in the plan's words, needed): `SimUnit.ladder` and
+  `BattleSim._ladder_want` per ladder. A charging unit that picks a ladder takes one of its `LADDER_CLIMBERS` places; it gives
+  it up at the top of its next think (and takes it again if the ladder is still its choice) or when it dies. Counting only
+  the men on the ladder (the plan's literal reading) made every unit near a foot flip between the foot and the gate each
+  time a place freed: 15:1 attacker of `test_ladders_do_not_cost_the_attacker_the_siege` lost the whole army (599) in 139 s.
+- `SimUnit.went_down` (set in `_go_down`, kept for good): Task 4 moves the descent to stair doors; the flag does not care
+  where it happens. While the gate stands such a unit fights a foe nearer than the inner gate point, else holds that point
+  (it is not steered by its band's order meanwhile, a deliberate simplification: the gate is the only way out anyway).
+- The inner gate point is `gate_inside(GATE_HOLD_OFF)` (3 m inside the gate's inner face). **`CityLayouts.gate_inside(size)`
+  was not added**: the sim already has `BattleSim.gate_inside(d)` in battle coordinates and nothing reads a layout-relative
+  one.
+- `BattleSim._gate_phase()` (each step while the gate stands, after `_keep_phase`): crowd-grid cells round the point via the
+  new `_ids_near(c, r)` (now also used by `_keep_phase`, same order, same results). Ground units only (wall-top and ladder
+  units are skipped); any defender there resets the clock; `GATE_OPENERS` went-down attackers for `GATE_OPEN_TIME` (with the
+  same half-step tolerance as the keep clock) open it.
+- `_open_gate(cause)`: the break (from `_die`) and the opening share it: gate `dead`, nav unblocked, `_nav_own = null`, the event
+  `gate_break` or `gate_opened`. An opened gate is dead for every rule (side AI, posts, targeting all read `gate.dead`) but keeps its
+  hit points: `BattleSim.gate_opened`, `gate_open()` true for good, `result().gate_hp = max(hp, 0)` (0 after a break as before),
+  the view draws it open (`battle_view`: break only when `not gate_opened`), the siege line says "Gate open".
+- Help page 3 (siege): the enemy breaks the gate or opens it from inside; Charge takes the nearer of the gate and a ladder with
+  a free place, any unit at a foot climbs; 6 climbers 5 s at the inner gate with no defender open it (numbers from `GameData`).
+- Tests: `tests/test_ladders.gd` `test_ladder_for_picks_the_nearer_way` (replaces `test_computer_leaves_the_ladders_while_the_gate_stands`),
+  `test_charge_takes_ladder`, `test_climbers_open_gate`, `test_defender_stops_opening`, `test_gate_open_only_attackers`;
+  `tests/test_city_view.gd` `test_opened_gate_drawn_open`.
+- Existing test changed: `test_ladders_do_not_cost_the_attacker_the_siege` now sums seeds 1 to 3 (same 15 % + 5 limit). Seed 1
+  alone lost 550 with ladders against 471 without (1.17); seeds 2 to 5: 1.06, 1.06, 1.05, 1.03; the sum of 1 to 3 passes. Every
+  seed still wins. Ladders now cost the computer attacker some men (climbers die to the wall guards), as the owner's rule
+  implies. The test file takes about 44 s now. `LADDER_GUARDS` 2 or 3 instead of 4 changed nothing (551).
+
+Numbers:
+
+| | Task 2 | after |
+|---|---|---|
+| `--preset=field --seed=1 --size=1.99 --profile` step_avg | 10.17 | 10.21, 10.27, 10.53 (3 runs, +0.4 to +3.5 %) |
+| `AUTO agree` | 22/24 loss_err 0.161 | 22/24 loss_err 0.161 |
+| `AUTO_HOLDOUT agree` | 29/32 loss_err 0.160 | 29/32 loss_err 0.160 |
+| `AUTO_SIEGE` / `AUTO_LOSER` | 21/24 loss_err 0.139 / 0.128 | 21/24 loss_err 0.139 / 0.128 |
+
+`tests/siege_balance.gd` (ladders 0): equal to Task 2 to the digit (`walls_hold` 5/5 80.4 s, `no_walls` 0/5 9.3 s, `assault`
+0/5 gate 31.1 s 42.2 s; `gate_time` still missed as before). With `-- --ladders=4`, before (Task 2 commit) and after:
+
+    before: SIEGE ladders=4 case=walls_hold wins=5/5 gate_break_s=- time_s=80.4 ... target="defender wins >= 3/5"
+    before: SIEGE ladders=4 case=no_walls wins=0/5 gate_break_s=- time_s=9.3 ...
+    before: SIEGE ladders=4 case=assault wins=0/5 gate_break_s=31.1 time_s=51.5 breaks=5 lost_whole=0 ...
+    after:  SIEGE ladders=4 case=walls_hold wins=5/5 gate_break_s=- time_s=80.6 breaks=0 lost_whole=0 ...
+    after:  SIEGE ladders=4 case=no_walls wins=0/5 gate_break_s=- time_s=9.3 breaks=0 lost_whole=5 ...
+    after:  SIEGE ladders=4 case=assault wins=0/5 gate_break_s=31.3 time_s=52.0 breaks=5 lost_whole=0 ...
+
+Targets met as before; no re-fit. The `siege` preset with 2 ladders (every side computer-played): first climb at 5.8 s, the
+gate breaks at 13.2 s; no preset opens the gate from inside (the Dead garrison holds the gate post, which stops it).
+
+Screenshots (`build/shots/c3/`): `ladder_7s.png` (a climber on a ladder, guards on the wall-top), `siege_l2_20s.png`,
+`siege_l2_60s.png`, `b_help3.png` (the siege page fits at 1280x800). `gate_pair.png` / `gateo_pair.png` (shut against opened,
+forced in a throwaway copy of the shot script): the gatehouse is in shadow and the defenders' own passing already draws it open
+at that moment, so the pictures do not tell the two apart; the open drawing is the existing `set_gate_open` path, checked by
+`test_opened_gate_drawn_open` (piece counts).

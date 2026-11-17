@@ -386,7 +386,7 @@ func siege_text() -> String:
 	var t := "Open town"
 	if sim.gate != null:
 		t = (
-			"Gate broken"
+			("Gate open" if sim.gate_opened else "Gate broken")
 			if sim.gate.dead
 			else "Gate %d/%d" % [ceili(sim.gate.hp), int(sim.gate.max_hp)]
 		)
@@ -584,7 +584,7 @@ static func _siege_help() -> String:
 			("%d hit points at wall level %d" if n == 1 else "%d at level %d") % [hp[n], n]
 		)
 	t += "The gate has %s (times the battle size) and breaks for good.\n" % ", ".join(levels)
-	t += "Your own troops can pass your gate; the enemy must break it.\n"
+	t += "Your own troops can pass your gate; the enemy must break it or open it from inside.\n"
 	t += "Melee troops batter it, arrows do only %d %% damage and cavalry %d %%.\n" % [
 		roundi(gate.ranged_in * 100.0),
 		roundi(gate.cav_in * 100.0),
@@ -598,7 +598,11 @@ static func _siege_help() -> String:
 		roundi(GameData.CLIMB_TIME),
 		GameData.LADDER_CLIMBERS,
 	]
-	t += "The computer's infantry uses the ladders only once the gate is down; your own units climb when you send them to a ladder.\n"
+	t += "A charging one that cannot reach its foe goes to the nearer of the gate and a ladder with a free place; any one at a foot climbs.\n"
+	t += "%d climbers in the town who stand at the inner gate for %d s with no defender there open it for good.\n" % [
+		GameData.GATE_OPENERS,
+		roundi(GameData.GATE_OPEN_TIME),
+	]
 	t += "Cavalry and ranged troops never climb. Infantry on a wall fights there within %d m and climbers in their last %d s up.\n" % [
 		roundi(GameData.WALL_FIGHT_R),
 		roundi(GameData.CLIMB_EXPOSED),

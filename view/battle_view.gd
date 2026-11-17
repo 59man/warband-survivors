@@ -186,7 +186,7 @@ func sync(blend: float, dt: float) -> void:
 				t.life = 0.0
 				t.node.visible = false
 	if city != null and _sim.gate != null:
-		if _sim.gate.dead:
+		if _sim.gate.dead and not _sim.gate_opened: # an opened gate is dead to the sim too, but drawn open
 			city.break_gate() # state, not the gate_break event: a frame of several steps keeps only the last step's events
 		else:
 			city.set_gate_open(_sim.gate_open())

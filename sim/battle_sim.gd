@@ -54,10 +54,12 @@ var crossings: Array[Dictionary] = []
 ## The side that waits on its ground for the other to come (-1: none); the computer's plan prefers a hill then (BattleSetup.holder).
 var holder := -1
 ## Siege (see BattleSetup.add_city); kind is "field" without one. The gate is a structure on the defender's side: it is
-## in `units` (last of the starting ones) but in no count, group, grid or result. Its cells block until it dies.
+## in `units` (last of the starting ones) but in no count, group, grid or result. Its cells block until it dies or the
+## attacker's climbers open it (_open_gate): either way it is `dead` for every rule from then on.
 var kind := "field"
 var defender := -1
 var gate: SimUnit # null without walls
+var gate_opened := false # opened from inside by the attacker's climbers (not broken): drawn open, keeps its hit points
 var gate_rect := Rect2()
 var keep := { } # {pos, r}: the yard in front of the keep
 var inner := Rect2() # the ground inside the walls
@@ -145,7 +147,9 @@ var _waves: Array[Dictionary] = [] # {side, angle, next_t, gap, keys: Array (pop
 var _nav_own: NavGrid # the defender's grid while its gate stands: every block but the gate; null otherwise
 var _out := Vector2.ZERO # with ladders: the wall's outward normal, towards the besiegers (Phase B walls run north-south)
 var _ladder_load := PackedInt32Array() # per ladder, units on it now
+var _ladder_want := PackedInt32Array() # per ladder, charging units on their way to its foot (SimUnit.ladder)
 var _ladder_of := { } # climbing unit id to its ladder
+var _open_hold := 0.0 # seconds the attacker's climbers have stood unopposed at the inner gate point (_gate_phase)
 var _top_only := false # set while a wall-top melee unit searches: _scan skips units on the ground
 var _plain := false # set by _nearest_foe: _nearest does not prefer ranged foes for cavalry
 
@@ -223,6 +227,8 @@ func _init(setup: BattleSetup) -> void:
 		_out = Vector2(signf(gate_rect.get_center().x - keep.pos.x), 0.0)
 		_ladder_load.resize(ladder_spots.size())
 		_ladder_load.fill(0)
+		_ladder_want.resize(ladder_spots.size())
+		_ladder_want.fill(0)
 	if kind == "siege" and defender >= 0:
 		_take_posts()
 	for w: Dictionary in setup.waves:
@@ -274,6 +280,8 @@ func step() -> void:
 		_update_tower(t)
 	if not keep.is_empty() and keep_taken_by < 0:
 		_keep_phase()
+	if gate != null and not gate.dead:
+		_gate_phase()
 	if profile:
 		var t3 := Time.get_ticks_usec()
 		prof_us.grid += t1 - t0
@@ -823,9 +831,12 @@ func nav_for(side: int) -> NavGrid:
 	return _nav_own if side == defender and _nav_own != null else nav
 
 
-## True while the gate stands and a living defender on the ground is within GATE_OPEN_R of its centre. For the view
-## only (the gate is drawn open); no rule reads it. ponytail: scans every unit, the crowd grid if a frame ever feels it.
+## True once the attacker's climbers opened the gate, or while it stands and a living defender on the ground is within
+## GATE_OPEN_R of its centre. For the view only (the gate is drawn open); no rule reads it. ponytail: scans every unit,
+## the crowd grid if a frame ever feels it.
 func gate_open() -> bool:
+	if gate_opened:
+		return true
 	if gate == null or gate.dead:
 		return false
 	var c := gate_rect.get_center()
@@ -856,7 +867,7 @@ func result() -> BattleResult:
 		r.survivors.append({ })
 		r.losses.append({ })
 	if gate != null:
-		r.gate_hp = 0.0 if gate.dead else maxf(gate.hp, 0.0)
+		r.gate_hp = maxf(gate.hp, 0.0) # 0 once broken; an opened gate was not
 	for u in units:
 		if u.structure:
 			continue
@@ -1109,13 +1120,22 @@ func _die(t: SimUnit) -> void:
 	events.append({ kind = "death", id = t.id })
 	if morale_on:
 		_death_shock(t)
+	_leave_ladder_place(t)
 	if _wall[t.id] == 2: # fell off its ladder: room for the next climber
 		_ladder_load[_ladder_of[t.id]] -= 1
 		_ladder_of.erase(t.id)
-	if t == gate: # the way is open, to everyone on one grid
-		nav.set_blocked(gate_rect, false)
-		_nav_own = null
-		events.append({ kind = "gate_break" })
+	if t == gate:
+		_open_gate("gate_break")
+
+
+## The way through the gate is open for good, to everyone on one grid: battered down ("gate_break", from _die) or opened
+## from inside by the attacker's climbers ("gate_opened", from _gate_phase). The gate is dead for every rule after.
+func _open_gate(cause: String) -> void:
+	gate.dead = true
+	_dead[gate.id] = 1
+	nav.set_blocked(gate_rect, false)
+	_nav_own = null
+	events.append({ kind = cause })
 
 
 # ---------- morale ----------
@@ -1376,22 +1396,32 @@ func _top(k: int) -> Vector2:
 	return Vector2(gate_rect.get_center().x, ladder_spots[k].y)
 
 
-## The ladder a stuck melee unit of a besieger (its target walled off, or none) goes to: -1 without ladders, for a
-## unit of no CLIMB_GROUPS class and while the gate stands (then it batters the gate); else the nearest.
-## A ladder feeds two men at a time into the middle of the wall-top's archers, so climbing while the gate stood only
-## drained the men who batter it: a 15:1 assault lost to a garrison it beat without ladders, and 2.5:1 broke the gate
-## later with ladders (Phase B ladder fix; a share of 30 % queued at the feet, and any unit allowed to claim a
-## ladder did worse). Ladders are for getting at the wall-top once the way in is open.
+## The ladder a stuck melee unit of a besieger (its target walled off, or none) goes to: the nearest with a free place
+## (fewer than LADDER_CLIMBERS on it or on their way to its foot), unless the standing gate is nearer (then -1: it
+## batters the gate). A unit on its way keeps its place until it thinks again (_think gives it up and takes it anew).
+## -1 too without ladders, with every ladder full, for a unit of no CLIMB_GROUPS class and for one already in the town.
+## (Phase B kept the computer off the ladders until the gate fell, because men queueing at a foot were missing from the
+## gate; the owner wants Charge to use them, so only the nearer way and a free place decide now.)
 func _ladder_for(u: SimUnit) -> int:
-	if ladder_spots.is_empty() or not (u.cls in GameData.CLIMB_GROUPS):
+	if ladder_spots.is_empty() or not (u.cls in GameData.CLIMB_GROUPS) or u.went_down:
 		return -1
-	if gate != null and not gate.dead:
-		return -1
-	var best := 0
+	var best := -1
+	var bd := INF
 	for k in ladder_spots.size():
-		if u.pos.distance_squared_to(_foot(k)) < u.pos.distance_squared_to(_foot(best)):
+		var d := u.pos.distance_squared_to(_foot(k))
+		if _ladder_load[k] + _ladder_want[k] < GameData.LADDER_CLIMBERS and d < bd:
 			best = k
+			bd = d
+	if gate != null and not gate.dead and u.pos.distance_squared_to(gate_outside(0.0)) < bd:
+		return -1
 	return best
+
+
+## `u` gives up the place it took at a ladder's foot (_ladder_for), if any.
+func _leave_ladder_place(u: SimUnit) -> void:
+	if u.ladder >= 0:
+		_ladder_want[u.ladder] -= 1
+		u.ladder = -1
 
 
 ## `u` steps onto ladder `k`: out of every band (orders and selections pass it by) until it is down in the town.
@@ -1437,8 +1467,9 @@ func _climb_place(u: SimUnit) -> void:
 
 
 ## A besieger on the wall-top with nobody left to fight there goes down the stairs into the town, beside where it
-## stands, and joins its class's band again.
+## stands, and joins its class's band again. It is `went_down` from then on (see _gate_phase).
 func _go_down(u: SimUnit) -> void:
+	u.went_down = true
 	var p := Vector2(gate_rect.get_center().x - _out.x * (gate_rect.size.x * 0.5 + 1.0), u.pos.y)
 	if nav.is_blocked(p):
 		p = nav.nearest_free(p)
@@ -1697,26 +1728,15 @@ func _wall_spots() -> PackedVector2Array:
 ## The keep clock: attackers of one side alone in the keep's yard (no defender in it) for KEEP_TAKE_TIME take the keep.
 ## Looks only at the crowd grid cells around the yard.
 func _keep_phase() -> void:
-	var c: Vector2 = keep.pos
-	var r: float = keep.r
-	var a := _cell(c - Vector2(r + CELL, r + CELL), CELL)
-	var b := _cell(c + Vector2(r + CELL, r + CELL), CELL)
 	var alone := -1
 	var contested := false
-	for x in range(maxi(a.x, 0), mini(b.x + 1, _gw)):
-		for y in range(maxi(a.y, 0), mini(b.y + 1, _gh)):
-			var i := _ghead[y * _gw + x]
-			while i != -1:
-				var o := i
-				i = _gnext[i]
-				if _dead[o] or _pos[o].distance_to(c) > r:
-					continue
-				if _side[o] == defender:
-					contested = true
-				elif alone == -1:
-					alone = _side[o]
-				elif alone != _side[o]:
-					contested = true
+	for o in _ids_near(keep.pos, keep.r):
+		if _side[o] == defender:
+			contested = true
+		elif alone == -1:
+			alone = _side[o]
+		elif alone != _side[o]:
+			contested = true
 	if alone == -1 or contested:
 		keep_hold = 0.0
 		return
@@ -1725,10 +1745,48 @@ func _keep_phase() -> void:
 		keep_taken_by = alone
 
 
+## Climbers open the standing gate from inside (GameData.GATE_OPENERS): that many attackers who came down off the
+## wall-top (SimUnit.went_down) on the ground within GATE_OPEN_R of the inner gate point, with no defender on the ground
+## there, for GATE_OPEN_TIME seconds in a row.
+func _gate_phase() -> void:
+	var openers := 0
+	for o in _ids_near(gate_inside(GATE_HOLD_OFF), GameData.GATE_OPEN_R):
+		if _wall[o]:
+			continue
+		if _side[o] == defender:
+			openers = -1
+			break
+		if units[o].went_down:
+			openers += 1
+	if openers < GameData.GATE_OPENERS:
+		_open_hold = 0.0
+		return
+	_open_hold += STEP
+	if _open_hold >= GameData.GATE_OPEN_TIME - STEP * 0.5: # 150 steps of 1/30 s add up to a hair under 5
+		gate_opened = true
+		_open_gate("gate_opened")
+
+
+## Ids of the living units within `r` of `c`, in crowd grid order; looks only at the grid cells around it.
+func _ids_near(c: Vector2, r: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var a := _cell(c - Vector2(r + CELL, r + CELL), CELL)
+	var b := _cell(c + Vector2(r + CELL, r + CELL), CELL)
+	for x in range(maxi(a.x, 0), mini(b.x + 1, _gw)):
+		for y in range(maxi(a.y, 0), mini(b.y + 1, _gh)):
+			var i := _ghead[y * _gw + x]
+			while i != -1:
+				if not _dead[i] and _pos[i].distance_to(c) <= r:
+					out.append(i)
+				i = _gnext[i]
+	return out
+
+
 ## Terrain under the unit, target, push away from overlapping same-side units.
 ## Target by mode: a human side's hero hits the nearest enemy in reach and never walks to it; a unit in formation
 ## (FOLLOW or HOLD) only fights enemies near its slot; everyone else takes the nearest enemy anywhere.
 func _think(u: SimUnit) -> void:
+	_leave_ladder_place(u)
 	if u.routed: # runs: no target, no order; looks again for the foe and a way to rally every 0.2 s
 		if (_step_index + u.id) % THINK_EVERY == 0:
 			_rout_think(u)
@@ -1775,6 +1833,14 @@ func _think(u: SimUnit) -> void:
 		u.mode = Mode.HERO
 		var t := _nearest(u, u.pos)
 		u.target = t if t != null and u.pos.distance_to(t.pos) <= rch + t.radius else null
+	elif u.went_down and gate != null and not gate.dead:
+		# in the town with the gate shut: fights a foe nearer than the inner gate point, else goes there to open it
+		var p := gate_inside(GATE_HOLD_OFF)
+		u.target = _nearest(u, u.pos, u.pos.distance_to(p))
+		u.mode = Mode.FREE
+		if u.target == null:
+			u.mode = Mode.FORMATION
+			u.slot = p
 	elif u.band != -1 and s.bands[u.band].order != Order.CHARGE:
 		u.mode = Mode.FORMATION
 		var lim := maxf(rch, GameData.HOLD_ENGAGE)
@@ -1806,6 +1872,8 @@ func _think(u: SimUnit) -> void:
 		if u.side != defender and not u.ranged and (_cut_off or (t == null and u.mode == Mode.FREE)):
 			var k := _ladder_for(u) if u.mode == Mode.FREE else -1
 			if k >= 0: # walks to the ladder's foot as to a slot; climbs when it gets there (above)
+				u.ladder = k
+				_ladder_want[k] += 1
 				u.target = null
 				u.mode = Mode.FORMATION
 				u.slot = _foot(k)

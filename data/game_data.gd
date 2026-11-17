@@ -358,8 +358,8 @@ const TOWER_SPOTS := 6 # places for WALL_GROUPS units on each tower's block (the
 ## way, wall-top melee near the top) and stands on the wall-top. There it fights wall-top enemies within WALL_FIGHT_R
 ## and, with none left, goes down into the town. A melee defender on the wall fights wall-top enemies and climbers
 ## within WALL_FIGHT_R of its post. LADDER_GUARDS: defender units posted on the wall next to each ladder at the start,
-## by class, on the wall places nearest the ladder's top. The computer's infantry batters the gate and climbs only once it is
-## down (BattleSim._ladder_for); a person's units climb whenever they stand at a foot.
+## by class, on the wall places nearest the ladder's top. A charging unit cut off from its foe goes to the nearer of the
+## gate and a ladder with a free place (BattleSim._ladder_for), whoever plays the side; any unit at a foot climbs.
 const CLIMB_TIME := 4.0
 const CLIMB_EXPOSED := 1.0 # wall-top melee reaches a climber only in the last this many seconds of its climb
 const CLIMB_GROUPS := ["inf", "hero"]
@@ -469,4 +469,9 @@ const KEEP_TAKE_TIME := 10.0
 const SIEGE_TIME_LIMIT := 900.0
 ## The gate stands open to the defender's own units (they pass it, nobody else does); it is drawn open while one of
 ## them on the ground is within this many metres of its centre.
+## Climbers open it from inside (BattleSim._gate_phase): GATE_OPENERS attackers who came down off the wall-top into the
+## town, on the ground within GATE_OPEN_R of the inner gate point with no defender on the ground there, for
+## GATE_OPEN_TIME seconds, open it for good (the way is open as after a break; the gate keeps its hit points).
 const GATE_OPEN_R := 6.0
+const GATE_OPENERS := 6
+const GATE_OPEN_TIME := 5.0
