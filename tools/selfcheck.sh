@@ -36,4 +36,4 @@ peak=$(grep -o 'peak_units=[0-9]*' <<<"$field_line" | cut -d= -f2)
 out=$(godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1 2>&1) || { echo "$out"; echo "CAMPAIGN FAIL"; exit 1; }
 if grep -q "SCRIPT ERROR" <<<"$out"; then echo "$out"; echo "CAMPAIGN FAIL: SCRIPT ERROR"; exit 1; fi
 grep "^CAMPAIGN seed=1 " <<<"$out" || { echo "$out"; echo "CAMPAIGN FAIL: no line"; exit 1; }
-grep -q "^CAMPAIGN_NODES seed=1 hostile_shared=0$" <<<"$out" || { echo "$out"; echo "CAMPAIGN FAIL: hostile armies shared a node"; exit 1; }
+grep -q "^CAMPAIGN_NODES seed=1 hostile_shared=0 field=[0-9]*$" <<<"$out" || { echo "$out"; echo "CAMPAIGN FAIL: hostile armies shared a node"; exit 1; }

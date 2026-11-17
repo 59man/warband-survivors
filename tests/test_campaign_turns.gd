@@ -210,19 +210,30 @@ func test_rng_state_survives_a_save() -> void:
 
 
 ## Task 11: beaten armies retreat, so after any field battle no two hostile armies stand on one node that is not a city
-## (a siege is such a node). Two computer factions play 40 rounds; at each round's start nobody shares a bare node.
-func test_no_hostile_armies_share_a_node_over_forty_rounds() -> void:
+## (a siege is such a node). The Humans' and the Dead's armies march at each other for ten rounds; every battle is calculated
+## (the guard that it can fail: without Campaign._retreat the loser stays on the battle node). At least one field battle must happen.
+func test_no_hostile_armies_share_a_node_after_field_battles() -> void:
 	var c := fresh()
-	c.state.factions[0].controller = "ai"
-	for i in 40:
-		var r := c.advance()
-		if r.kind == "over":
-			break
+	c.state.armies[0].units = { spearman = 60, archer = 30 }
+	c.add_army(1, 4, { swarm = 200 })
+	var field := 0
+	for round in 10:
+		for id in [0, 1]:
+			var i := c.army_index(id)
+			var j := c.army_index(1 - id)
+			if i < 0 or j < 0:
+				continue
+			c.move_army(id, c.state.armies[j].node)
+			if not c.state.pending_battle.is_empty():
+				field += 1 if c.state.pending_battle.kind == "field" else 0
+				c.auto_resolve()
 		var seen := { }
 		for a: Dictionary in c.state.armies:
 			if c.state.city_at(a.node) < 0:
 				T.ok(
 					seen.get(a.node, a.faction) == a.faction,
-					"round %d: hostile armies on node %d" % [i, a.node],
+					"round %d: hostile armies on node %d" % [round, a.node],
 				)
 			seen[a.node] = a.faction
+		c._new_round()
+	T.ok(field >= 1, "a field battle was fought (%d)" % field)

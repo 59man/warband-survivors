@@ -369,7 +369,7 @@ so since Task 10 one seed in five is a river battle: a real campaign river battl
 Two new rules in `AutoResolve.resolve` and `Campaign.apply_result`:
 - **The loser of a field battle keeps `AUTO_ROUT_KEEP` of its troops** (per troop type, rounded down, so none of a 1-man troop; its hero is lost), and
   every beaten army that is left retreats to its faction's rally city with no moves left (`Campaign._retreat`, planner ruling 10; an army already on a
-  city of its own, such as the sallying owner, stays). A siege's loser still loses everything. Fought: the loser lost 75.7 % of its troops on average,
+  city of its own, such as the sallying owner, stays). A siege's loser still loses everything. A won sally is a won field battle: the besiegers that are left retreat to their rally city and the siege is over (intended: a sally that beats the besiegers lifts the siege). Fought: the loser lost 75.7 % of its troops on average,
   so it keeps about a quarter (routed units that reach the edge or stand when the battle ends are survivors).
 - **A field battle counts a troop's hit points (morale / MORALE.default) ^ `AUTO_MORALE_POWER`** (new, 6): the Dead's swarm (morale 40), hunters (35) and
   shooters (30) break early and count less than their hit points say, spearmen (65) and riders (60) count more. The hero has no morale: factor 1. Sieges

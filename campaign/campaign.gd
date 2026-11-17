@@ -7,7 +7,7 @@ extends RefCounted
 var state: CampaignState
 var rng := RandomNumberGenerator.new() # state kept in state.rng_state; call sync_rng() after drawing
 var recruited := { } # faction -> troops hired in this session (a measure for tests/scripted_campaign.gd, not saved)
-var stats := { sieges = 0, assaults = 0, sallies = 0, starved = 0 } # sieges begun, assaults, sallies, cities that fell to hunger (same use, not saved)
+var stats := { sieges = 0, assaults = 0, sallies = 0, starved = 0, fields = 0 } # sieges begun, assaults, sallies, cities that fell to hunger, field battles queued (sallies too) (same use, not saved)
 
 
 static func create(campaign_seed: int) -> Campaign:
@@ -322,6 +322,8 @@ func _queue_battle(pb: Dictionary) -> Dictionary:
 	for id: int in pb.attacker_armies:
 		state.armies[army_index(id)].moves_left = 0
 	state.pending_battle = pb
+	if pb.kind == "field":
+		stats.fields += 1
 	if (
 		state.factions[pb.attacker_faction].controller != "human"
 		and state.factions[pb.defender_faction].controller != "human"

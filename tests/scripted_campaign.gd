@@ -73,7 +73,7 @@ func _initialize() -> void:
 			winner, changes, ",".join(took), ",".join(hired),
 		]
 	)
-	print("CAMPAIGN_NODES seed=%d hostile_shared=%d" % [seed, shared])
+	print("CAMPAIGN_NODES seed=%d hostile_shared=%d field=%d" % [seed, shared, c.stats.fields])
 	print(
 		"CAMPAIGN_SIEGE seed=%d sieges=%d assaults=%d sallies=%d starved=%d"
 		% [seed, c.stats.sieges, c.stats.assaults, c.stats.sallies, c.stats.starved]

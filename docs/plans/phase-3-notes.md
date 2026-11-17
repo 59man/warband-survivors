@@ -736,7 +736,7 @@ Rulings inside the task:
 - The computer's odds (`SideAI.power`) were coupled to `AUTO_FIELD_CLASS_DPS`. With the re-fitted weights 7 field and flank tests failed (the cavalry weight changes when riders charge), so the computer got its own
   `GameData.AI_CLASS_DPS = {1, 10, 0.5}` (the weights Tasks 7 to 9 were tuned with). Result: all `BATTLE` lines identical to before this task. Side effect: planner ruling 11 (computer's odds = auto-resolve's) no longer holds;
   the computer's odds still count plain hit points.
-- A calculated sally lost by the owner: the loser keeps floor(25 %) per type like any field loser, so a garrison of 3 is gone but one of 5 keeps a man (`test_a_calculated_sally_works` changed to 3 men).
+- A calculated sally lost by the owner: the loser keeps floor(25 %) per type like any field loser, so 3 men in all (garrison 2 + army 1) are gone but 5 keep a man (`test_a_calculated_sally_works` changed to 3 men in all).
 - `selfcheck.sh` also checks `CAMPAIGN_NODES seed=1 hostile_shared=0` (new line in `scripted_campaign`: rounds in which two hostile armies stood on a node without a city).
 
 Measured:
@@ -754,3 +754,12 @@ BATTLE crossing   winner=0 time=65.2 survivors=0{archer:60,recruit:37,rider:18,s
 ```
 The CAMPAIGN line is identical because every battle of the bot campaign is an assault (`assaults=8`); it never fights a field battle, so the retreat is not exercised by it (seeds 2 to 5: `hostile_shared=0`, no script errors).
 `step_avg` is as before (the sim is untouched; the one change in `side_ai.gd` reads a `GameData` table instead of a `CampaignData` one).
+
+### Task 11 fix round 1 (controller review)
+- The 40-round test was vacuous (one army that never moves). `test_no_hostile_armies_share_a_node_after_field_battles` now marches the Humans' and the Dead's armies at each other for ten rounds, calculates every
+  battle, asserts at least one field battle happened, and that no two hostile armies share a non-city node at any round's end. RED with the `_retreat` call disabled: `round 0: hostile armies on node 4`; GREEN with it.
+- `CAMPAIGN_NODES seed=1 hostile_shared=0 field=N` (new `stats.fields` counts queued field battles, sallies too). Seed 1 has `field=0` (all 8 battles are assaults), so that line guards nothing there; the unit test above is the real guard.
+  Selfcheck keeps the grep on `hostile_shared=0` and does not require field>0.
+- Ruling (controller): a won sally lifts the siege on purpose: the besiegers that are left retreat to their rally city (the owner's armies stay on their city), `_sync_sieges` ends the siege.
+  `test_a_won_sally_sends_the_besiegers_home_and_lifts_the_siege` (calculated and fought).
+- The sally test comment and the notes now say 3 men in all (garrison 2 + army 1), as the test has it.
