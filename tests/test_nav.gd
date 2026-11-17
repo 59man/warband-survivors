@@ -119,11 +119,13 @@ func test_field_battle_has_no_nav():
 func test_path_budget():
 	var s := sim(
 		[
-			side("ai", { recruit = 500 }, Vector2(25, 50)),
-			side("ai", { swarm = 300 }, Vector2(110, 50)),
+			side("human", { recruit = 500 }, Vector2(25, 50)),
+			side("human", { swarm = 300 }, Vector2(110, 50)),
 		],
 		[Rect2(50, 4, 4, 92)],
 	)
+	s.give_order(0, "all", BattleSim.Order.CHARGE) # (a field battle's computer holds at first)
+	s.give_order(1, "all", BattleSim.Order.CHARGE)
 	s.step()
 	print("NAV paths in the first step: %d" % s.nav.paths_made())
 	T.ok(

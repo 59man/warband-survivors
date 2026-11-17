@@ -551,6 +551,7 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 				at = Vector2.ZERO,
 			}
 		)
+	st.holder = 1 if pb.kind != "siege" else -1 # a field battle: the army that stood on the node waits for the other
 	st.scale_units(size, cap)
 	st.arena = BattleSetup.arena_for(st.total_units(), pb.kind != "siege")
 	if pb.kind == "siege":

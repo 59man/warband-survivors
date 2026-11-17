@@ -404,6 +404,18 @@ const WAR_CRY_TIME := 5.0 # attack speed doubled for this long
 const WAR_CRY_RADIUS := 20.0
 const WAR_CRY_WAIT := 20.0
 const AI_THINK_EVERY := 1.0 # seconds of sim time between a computer side's decisions
+## The computer's field plan (phase 3, SideAI._field): it forms a line, shoots first and holds good ground. odds = its power over
+## its foes' (SideAI.odds, Lanchester with CampaignData.AUTO_FIELD_CLASS_DPS).
+const AI_FORM_TIME := 6.0 # seconds before a strong side (odds >= AI_CHARGE_ODDS) closes: it forms up first
+const AI_CHARGE_ODDS := 1.5 # at this odds, and after AI_FORM_TIME, every group charges
+const AI_BROKEN := 0.35 # a foe with this routed share (or nobody fighting) is broken: every group charges
+const AI_STALL := 30.0 # seconds without a death after which a waiting side closes anyway (two sides that both wait)
+const AI_RANGED_BEHIND := 6.0 # metres the ranged group stands behind the infantry's rear rank
+const AI_WING_BEHIND := 10.0 # metres the cavalry's wings stand behind the line's front
+const AI_ADVANCE_STEP := 8.0 # metres the infantry's anchor moves towards the foe each second while advancing
+const AI_CHARGE_RANGE := 30.0 # an advancing side's infantry charge once its nearest foe is this close (the run-up)
+const AI_HILL_REACH := 90.0 # a hill this near the side's centre (and nearer to it than to the foe) is good ground
+const AI_HILL_ODDS := 1.0 # a side under this odds is weak: it wants a hill and stands in a shield wall (strong: not weak)
 
 ## Battle size (owner, 2026-11-14: 500 to 3000 units on the desktop, fallback about 1000). The setting multiplies every
 ## troop count; MAX_BATTLE_UNITS is the measured ceiling (docs/decisions.md "Battle size (phase 1)"), no battle ever

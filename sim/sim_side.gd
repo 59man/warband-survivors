@@ -19,3 +19,6 @@ var facing := Vector2.RIGHT
 var hero_move := Vector2.ZERO # length 0 to 1, times the hero's speed; used for a "human" side only
 var ability_wait := 0.0 # seconds until the war cry is ready
 var start := Vector2.ZERO # where the setup placed the side (its `at`); a field side deploys round it (BattleSim.deploy_zone)
+## The computer's field plan (SideAI._field): {stance: "hold" | "advance" | "engage" | "charge", anchor: Vector2 (the infantry's
+## hold point), since: sim time the stance began, hill: true once a hill was chosen}. Empty until its first think.
+var plan := { }

@@ -107,6 +107,8 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   describe the rules to the player. Update them in the same change as the rule.
 - Before saying a change works: run `tools/selfcheck.sh` (exit 0). For anything visible, take the screenshots and
   look at them.
-- The computer side plays simply (it always charges). Scripted battle results show that a battle runs to its end
+- The computer side in a field battle without waves forms a line, shoots first, holds good ground and closes when ahead, when the
+  foe is broken or after `GameData.AI_STALL` s of waiting (`SideAI._field`, numbers `GameData.AI_*`); wave battles and sieges charge or
+  hold their posts as before. Scripted battle results show that a battle runs to its end
   without errors, not that the balance is right. Balance is judged by the owner playing.
 - Not yet tested by anyone: a real gamepad, the Steam Deck, frame rate with vsync off. Do not describe them as working.

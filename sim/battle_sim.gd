@@ -51,6 +51,8 @@ var blocks: Array[Dictionary] = []
 ## The river is in `blocks` (piece "river"), so every unit finds a crossing with the siege's path finding.
 var river := Rect2()
 var crossings: Array[Dictionary] = []
+## The side that waits on its ground for the other to come (-1: none); the computer's plan prefers a hill then (BattleSetup.holder).
+var holder := -1
 ## Siege (see BattleSetup.add_city); kind is "field" without one. The gate is a structure on the defender's side: it is
 ## in `units` (last of the starting ones) but in no count, group, grid or result. Its cells block until it dies.
 var kind := "field"
@@ -169,6 +171,7 @@ func _init(setup: BattleSetup) -> void:
 	kind = setup.kind # _place needs the siege before the sides are laid out
 	morale_on = kind == "field" and setup.waves.is_empty()
 	defender = setup.defender
+	holder = setup.holder
 	inner = setup.inner
 	_hl = setup.sides.size() * _tw * _th
 	_thead.resize(_hl * 2)
@@ -1644,7 +1647,7 @@ func _keep_phase() -> void:
 	var r: float = keep.r
 	var a := _cell(c - Vector2(r + CELL, r + CELL), CELL)
 	var b := _cell(c + Vector2(r + CELL, r + CELL), CELL)
-	var holder := -1
+	var alone := -1
 	var contested := false
 	for x in range(maxi(a.x, 0), mini(b.x + 1, _gw)):
 		for y in range(maxi(a.y, 0), mini(b.y + 1, _gh)):
@@ -1656,16 +1659,16 @@ func _keep_phase() -> void:
 					continue
 				if _side[o] == defender:
 					contested = true
-				elif holder == -1:
-					holder = _side[o]
-				elif holder != _side[o]:
+				elif alone == -1:
+					alone = _side[o]
+				elif alone != _side[o]:
 					contested = true
-	if holder == -1 or contested:
+	if alone == -1 or contested:
 		keep_hold = 0.0
 		return
 	keep_hold += STEP
 	if keep_hold >= GameData.KEEP_TAKE_TIME - STEP * 0.5: # 300 steps of 1/30 s add up to a hair under 10
-		keep_taken_by = holder
+		keep_taken_by = alone
 
 
 ## Terrain under the unit, target, push away from overlapping same-side units.

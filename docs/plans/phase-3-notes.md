@@ -366,3 +366,76 @@ posts. `ground_height_at` returns `BRIDGE_LIFT` in a bridge gap; `_build_feature
 Help page 5 unchanged. Frame cost, counted on `crossing`: 5 river nodes, 8 MeshInstance3D, 8 draw surfaces (3 water strips, bridge = water + planks +
 rails, ford = water + stones), one shader material per water plane, no per-frame work. Tests: 3 in `tests/test_battle_view.gd`.
 Screenshots: `build/shots/t6_crossing.png`, `t6_bridge.png`, `t6_bridge_close.png`, `t6_ford.png`, `t6_field.png`.
+
+## Task 7: the computer's field plan (line, shoot first, good ground)
+
+`SideAI.think`: a siege is untouched; a field battle without waves (`BattleSim.morale_on`) plays `_field` once a second; a wave battle still charges at once.
+`SideAI.power(sim, side)` (Lanchester, `CampaignData.AUTO_FIELD_CLASS_DPS`, fighting units only: not dead, routed, fled or a structure) and
+`SideAI.odds(sim, side)` (own over the sum of the other sides', INF against nobody, 0 with no power). `SimSide.plan` is `{stance, anchor, axis, since, hill}`.
+`BattleSim.holder` is read from `BattleSetup.holder`; `Campaign._base_setup` sets `holder = 1` for a field battle (-1 for a siege). The numbers are
+`GameData.AI_*` (the brief's nine, plus `AI_WING_BEHIND` 10 m).
+
+Stances (`_stance`, in this order): **charge** (every group; sticky) when every foe is broken (`routed_share >= AI_BROKEN` or nobody fighting), or this side has no
+melee troops left, or nothing has died for `AI_STALL`, or odds >= `AI_CHARGE_ODDS` once `AI_FORM_TIME` has passed; **engage** (sticky) the infantry and riders
+charge, the ranged keep pace 6 m behind the foremost infantryman and shoot; **advance** when odds >= 1.5 but still forming, or the side is strong (odds >=
+`AI_HILL_ODDS`) and a foe's ranged outreach is longer than its own (a side with no ranged at all is outranged by any): the infantry anchor steps 8 m a second
+towards the nearest foe, stopping `AI_CHARGE_RANGE` from it; the infantry become engage when their centre is within `AI_CHARGE_RANGE` + their depth of a foe;
+**hold** otherwise. In hold and advance: infantry hold the anchor facing the foe (a `wall` while weak and the foe has ranged troops), the ranged hold
+`AI_RANGED_BEHIND` behind the infantry's rear rank on the axis, the riders hold in two wings (split by the side of the line they stand on) outside the
+line's ends and `AI_WING_BEHIND` behind its front. Good ground: the holder, or any weak side, takes the nearest `hill` within `AI_HILL_REACH` of its centre
+and nearer to it than to the foe: the anchor is the hill's front edge, once (`plan.hill`). Never a forest or marsh. Nobody steers the hero (he is in no group).
+
+Rulings inside the task (the brief did not settle them):
+- Charge is final and engage is sticky: with the stall rule, a plan that flipped back to hold after the first deaths would pull a charging line back.
+- "Strong" (the advance on an outranging foe) means "not weak": odds >= `AI_HILL_ODDS`, so no tenth constant for 1.0.
+- The ranged group stands behind the infantry's *rear* rank (anchor minus the block's depth minus 6 m), not 6 m behind the anchor: a block's first rank is
+  at the anchor and its ranks run back, so 6 m behind the anchor is inside the infantry.
+- The anchor steps from the anchor, not from the infantry (the troops lag a little; stepping from their centre would advance them only 8 m minus half
+  their depth a second). Cavalry charge together with the infantry in engage (the brief says only "the infantry"); with no infantry the cavalry just hold
+  their wings until a charge condition holds.
+- One HOLD per group and wing per change: `_hold_ids` checks every unit of the group (not just the first, as `_hold` does for sieges) and clamps the point
+  as the sim does, so a point at the arena margin does not make a new band every second. `_hold` is untouched (siege paths identical).
+- "Shoot first" is the *defence*: a holding side's archers hit a charge before it lands (`test_a_holding_side_shoots_the_charge_before_it_lands`: first
+  arrow before first melee hit). On the advance the ranged follow the foremost infantryman, but infantry and archers move at the same speed (8.75 m/s),
+  so a 30 m run-up gives the archers no head start; the test for the advance asserts what is true (infantry charge from about 30 m, the ranged do not
+  charge while the line engages, they shoot) and not that the arrows land first.
+- Existing tests that relied on a field AI charging at once now use a wave battle (`mixed_army_vs_far_enemy(true)`, a wave far in the future) or order the
+  charge themselves (`test_path_budget`, `distance_walked`); `test_field_hash_unchanged` 399031827 -> 3591800975 (on purpose).
+
+Measured BEFORE (the all-charge plan) and AFTER, every side computer-played, size 1.0. dead = killed (not fled), routed peak = highest routed share of side 0 / side 1:
+
+```
+                      BEFORE                                                  AFTER
+mirror   s1  winner=1 t=9.9  dead 44/27 routed peak .88/.25      winner=0 t=40.8 dead 25/56 peak .23/.12
+mirror   s2  winner=0 t=10.0 dead 27/40 peak .27/.94             winner=0 t=43.5 dead 44/45 peak .47/1.00
+mirror   s3  winner=1 t=12.0 dead 44/34 peak .83/.44             winner=1 t=42.9 dead 42/38 peak .48/.39
+field    s1  winner=0 t=15.9 dead 21/350 peak .02/.99            winner=0 t=29.3 dead  2/533 peak .00/.73
+field    s2  winner=0 t=14.4 dead 15/238 peak .01/.99            winner=0 t=30.0 dead  8/532 peak .01/.94
+field    s3  winner=0 t=17.2 dead 21/448 peak .01/.97            winner=0 t=34.9 dead  6/546 peak .00/.93
+crossing s1  winner=0 t=12.1 dead 11/81  peak .04/.99            winner=0 t=18.5 dead  5/214 peak .00/.94
+crossing s2  winner=0 t=12.1 dead  9/94  peak .06/1.00           winner=0 t=18.1 dead  1/244 peak .01/.99
+crossing s3  winner=0 t=12.5 dead 13/134 peak .03/1.00           winner=0 t=24.9 dead  4/241 peak .01/.98
+skirmish, last_stand, siege, defence (seeds 1-3): identical to the digit (wave battles and sieges are untouched).
+```
+
+Does the computer now form up and shoot before closing? Yes, and it says so in the trace (`field` seed 1, humans odds 16, dead odds 0.06): the humans advance in a
+line for 6 s (their anchor steps 8 m a second, archers behind, riders on the wings), then charge as one (odds >= 1.5 once the form time has passed); the
+dead, weak, stand in place (a shield wall, the humans having archers) and are shot while the humans close, and charge only when the stall rule or a broken
+foe says so. Battles last about twice as long (29 to 35 s against 14 to 17 s in `field`, 18 to 25 s against 12 s in `crossing`, about 41 to 44 s against 10 s
+in `mirror`, where two equal armies wait for the stall rule, 30 s, and then close), and the Humans lose still fewer (2 to 8 dead of 441 in `field`): the
+auto-resolve class weights (archers x10) make a 441-man army with 120 archers 16 times as strong as 560 ghouls, and a weak army that stands still while
+that fire arrives is slaughtered (about 530 of 560 dead, against 240 to 450 before) before it rout. **Concern for the controller:** in `field` and `crossing`
+the larger Dead army still loses with almost no human losses, and now loses more of its men; the weak side's plan is to hold, which is what the brief says,
+but "weak and holding" against a stronger shooting army is the worst place to stand. I did not retune MORALE or the odds. The battles end by a broken foe
+(routed share), never by the 1200 s cap, and the equal pair (`mirror`) closes by the stall rule.
+
+Step cost (2000-unit `field --size=1.99 --profile`, limit 13.2): 10.44 and 10.41 ms (`think` 6.76, `move` 2.41, `orders` 0.39, `grid` 0.88) against 11.92 and
+12.00 at Task 5. Not like-for-like: the armies stand and form for the first seconds instead of all marching, and the battle lasts 27.1 s (was 24.0).
+Peak 1988 units; the 1000-unit `field` still deploys 1001 and ends at 29.3 s, far from the cap. Siege balance (ladders=0) equal to Task 1: `walls_hold` 95.2,
+`no_walls` 9.0, `assault` 50.6, and the siege and defence BATTLE lines equal. Auto-resolve agreement was not measured (needs the `--fight` shards; Task 11 re-fits).
+Selfcheck: exit 0, `TESTS passed=681 failed=0`.
+
+Look: `build/shots/t7_8s.png` and `t7_30s.png` (the requested `--distance=110`, too far to read units), `t7_8s_close.png` (`--focus=190,158 --distance=55`) and
+`t7_8s_dead.png` (`--focus=345,158`): at 8 s the humans' infantry stand in a long north-south line facing east with the archers in a column behind it and one
+wing of riders at each end (the south wing a little forward of the north one); the dead stand in a deep block at their start. At 30 s the humans' line has
+closed on the dead and the red rout marks show the dead going.
