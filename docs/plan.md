@@ -33,6 +33,7 @@ result, and checks the evidence itself before the next task starts (superpowers:
 | A. Fixes (owner's playtest list, 2026-11-16) | **built 2026-11-16**, merged to `main`; owner playtest open (`docs/user_task.md`) | `docs/plans/phase-a-fixes.md` |
 | B. Siege rework (2026-11-16) | **built 2026-11-17**, merged to `main`; owner playtest with task 17 (`docs/user_task.md`) | `docs/plans/phase-b-siege-rework.md` |
 | 3. Battle depth | **built 2026-11-17**, merged to `main`; owner playtest with tasks 17 and 19 (`docs/user_task.md`) | `docs/plans/phase-3-battle-depth.md` |
+| C. Owner fixes and UI pass (2026-11-17) | **planned 2026-11-17**, waiting for the owner's approval | `docs/plans/phase-c-fixes-and-ui.md` |
 | 4. City depth | not planned | – |
 | 5. Research | not planned | – |
 | 6. Map depth | not planned | – |
