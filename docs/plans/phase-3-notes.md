@@ -763,3 +763,15 @@ The CAMPAIGN line is identical because every battle of the bot campaign is an as
 - Ruling (controller): a won sally lifts the siege on purpose: the besiegers that are left retreat to their rally city (the owner's armies stay on their city), `_sync_sieges` ends the siege.
   `test_a_won_sally_sends_the_besiegers_home_and_lifts_the_siege` (calculated and fought).
 - The sally test comment and the notes now say 3 men in all (garrison 2 + army 1), as the test has it.
+
+### Task 12: close
+
+Whole-branch review (tier-careful; Opus was unavailable until 2026-11-20): Review Focus 1 to 5 each pinned by a named test (RF2's boxed-in
+test is weak, the river one is real). Fix wave 6526487: a routed unit drops its band's shape (it ran at the wall's 0.6 and kept the x0.5
+arrow guard) and takes it again on rally; the sally river guard reads the `sally` flag (a real sally is `kind = "field"`, so the Task 10
+"fix" on `pending_battle.kind` was a no-op, and its test used a kind the code never sets); a drawn field battle retreats both sides; plan
+docs list the real keys; help text: the wall always halves arrows (arrows are front hits), the markers explained, the campaign river wording;
+`.uid` files for the three new scripts. All BATTLE lines and the CAMPAIGN line unchanged by the fix wave. Step cost (2000-unit field line,
+seed 1): 12.0 ms at the phase start, 9.3 ms now (armies form up first; engaged windows within about +/-10 %). Siege balance unchanged
+(walls_hold 5/5 95.2 s, assault gate 29.5 s). Auto-resolve: AUTO 22/24, HOLDOUT 28/32 (controller re-run). Owner playtest: `docs/user_task.md`
+task 19 with questions a to e.
