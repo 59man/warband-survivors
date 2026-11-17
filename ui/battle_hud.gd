@@ -497,6 +497,7 @@ static func _siege_help() -> String:
 		roundi(GameData.CLIMB_TIME),
 		GameData.LADDER_CLIMBERS,
 	]
+	t += "The computer's infantry uses the ladders only once the gate is down; your own units climb when you send them to a ladder.\n"
 	t += "Cavalry and ranged troops never climb. Infantry on a wall fights there within %d m and climbers in their last %d s up.\n" % [
 		roundi(GameData.WALL_FIGHT_R),
 		roundi(GameData.CLIMB_EXPOSED),

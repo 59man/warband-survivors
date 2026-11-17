@@ -677,7 +677,7 @@ func _move_selected(n: int) -> void:
 	if selected < 0 or c == null or not c.state.pending_battle.is_empty():
 		return
 	var a: Dictionary = c.state.armies[c.army_index(selected)]
-	if n == a.node:
+	if n == a.node and not _can_take_here(a):
 		return
 	if a.moves_left <= 0:
 		_msg.text = "This army has no moves left this turn."
@@ -691,6 +691,16 @@ func _move_selected(n: int) -> void:
 	refresh()
 	_glide_along(selected, steps, a.node, from)
 	army_moved.emit()
+
+
+## An army standing on a city node that is not its faction's and not already besieged by it (the winner of a field
+## battle there) may be sent to that same node: it besieges or takes the city.
+func _can_take_here(a: Dictionary) -> bool:
+	var city := c.state.city_at(a.node)
+	return (
+		city >= 0 and c.state.cities[city].owner != a.faction
+		and c.state.cities[city].siege.get("faction", -1) != a.faction
+	)
 
 
 func _open(n: int) -> void:

@@ -63,6 +63,7 @@ static func text() -> String:
 	t += "\nSIEGES\n"
 	t += "An army that marches onto a walled enemy city camps before it: tents show on the map. Each turn the siege builds ladders, the city eats its food (the garrison starves when it runs out) and the besiegers lose men.\n"
 	t += "Click the besieged city: the panel shows the turns of the siege, the food left and the ladders built over the ladders needed. Assault storms the walls once the ladders are ready, or at once with an army that breaks walls; End turn keeps waiting.\n"
+	t += "An enemy city with no garrison and no army is taken on arrival, walled or not; one with no men and no defending army falls at the next round. An unwalled city with defenders is attacked at once. Marching away ends the siege and loses its ladders.\n"
 	t += "A besieged city of yours has Sally out: a battle in the open against the besiegers, once per turn. If you destroy them the siege ends.\n"
 	t += "\nTHE TOWN\n"
 	t += "Arrows choose a place on the plan. %s builds or upgrades it, %s opens the garrison and recruits, %s goes back to the map.\n" % [k.call(&"ui_accept"), k.call(&"city_panel"), k.call(&"ui_cancel")]

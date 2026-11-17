@@ -276,6 +276,8 @@ func _approach_city(a: Dictionary, node: int, city: int, defenders: Array[int]) 
 	a.moves_left = 0
 	a.target = -1
 	if not ct.siege.is_empty():
+		if a.id in ct.siege.armies: # already besieging: nothing to add
+			return { }
 		ct.siege.armies.append(a.id)
 		ct.siege.men += men(a.units)
 		return { kind = "siege_joined", city = city }
@@ -743,6 +745,9 @@ func advance() -> Dictionary:
 			return over
 		if state.current >= state.factions.size():
 			_new_round()
+			over = _check_over() # a city that fell in the round change: no turn for a faction that lost its last
+			if not over.is_empty():
+				return over
 			if not state.factions.any(
 				func(f):
 					return f.alive and f.controller == "human",

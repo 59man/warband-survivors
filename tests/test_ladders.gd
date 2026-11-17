@@ -157,6 +157,28 @@ func test_computer_leaves_the_ladders_while_the_gate_stands() -> void:
 	T.eq(r._ladder_for(first(r, 0, "rider")), -1, "a rider never")
 
 
+## A person's Captain walks where the person steers him; standing at a ladder foot does not pull him up. A
+## computer side's Captain still climbs.
+func test_a_steered_captain_is_not_pulled_up_a_ladder() -> void:
+	for controller in ["human", "ai"]:
+		var st := BattleSetup.new()
+		st.seed = 5
+		st.sides = [
+			{ faction = "humans", controller = controller, hero = "hero", units = { spearman = 1 } },
+			{ faction = "dead", controller = "human", hero = "", units = { recruit = 1 } },
+		]
+		st.add_city(CityLayouts.TOWN, 1, 1, 3000.0)
+		st.ladders = 2
+		var s := BattleSim.new(st)
+		var h: SimUnit = s.sides[0].hero
+		h.pos = s._foot(0)
+		var climbed := false
+		for i in 30:
+			s.step()
+			climbed = climbed or h.climb > 0.0 or h.on_wall
+		T.eq(climbed, controller == "ai", "%s hero climbs: %s" % [controller, climbed])
+
+
 func test_ladders_drawn() -> void:
 	var s := siege({ spearman = 1 }, { recruit = 1 }, 3)
 	var v := BattleView.new()

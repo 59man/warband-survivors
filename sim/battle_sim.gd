@@ -1326,7 +1326,11 @@ func _think(u: SimUnit) -> void:
 		else:
 			_push[u.id] = _crowd_push(u)
 		return
-	if not ladder_spots.is_empty() and u.side != defender and u.cls in GameData.CLIMB_GROUPS:
+	var steered := u == sides[u.side].hero and sides[u.side].controller == "human" # the person walks him
+	if (
+		not ladder_spots.is_empty() and u.side != defender
+		and u.cls in GameData.CLIMB_GROUPS and not steered
+	):
 		for k in ladder_spots.size():
 			if (
 				_ladder_load[k] < GameData.LADDER_CLIMBERS
@@ -1339,7 +1343,7 @@ func _think(u: SimUnit) -> void:
 	_set_mods(u)
 	var s := sides[u.side]
 	var rch := _reach[u.id]
-	if u == s.hero and s.controller == "human":
+	if steered:
 		u.mode = Mode.HERO
 		var t := _nearest(u, u.pos)
 		u.target = t if t != null and u.pos.distance_to(t.pos) <= rch + t.radius else null

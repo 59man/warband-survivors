@@ -525,3 +525,11 @@ Hold Space (deployment and battle) and the ground shows reach circles (owner 202
 - **Deviations.** The plan names `range`; the data keys are `reach` (and `mods.range` for terrain). No selection filter for the foe's
   rings or towers.
 - **Gamepad.** Deferred to phase 11.
+
+### Whole-branch review fixes
+
+- **Campaign end after a round (important).** `Campaign.advance` now runs `_check_over()` right after `_new_round()` and returns its result, so a city that falls in the round change (starved out, garrison 0 with no defending army) ends the campaign or marks the faction dead before anyone gets a turn or an autosave. Tests in `test_campaign_siege.gd`.
+- **Siege rejoin.** `_approach_city` returns `{ }` for an army already in `siege.armies`; it was appended twice (men, ladders, attrition and the assault's units doubled).
+- **Besiege from where you stand.** `MapScreen._move_selected` accepts the army's own node when the city there is not its faction's and not already besieged by it (`_can_take_here`), so the winner of a field battle on a city node can besiege it without leaving.
+- **Help text.** Campaign help SIEGES: empty city taken on arrival, no men and no army falls next round, unwalled city attacked at once, marching away loses the ladders. Battle siege help: the computer's infantry climbs only once the gate is down, your own units when you send them.
+- **Steered Captain on a ladder.** A person's Captain (`steered` in `BattleSim._think`, Mode.HERO) is never pulled up a ladder at its foot; a computer side's hero still climbs. Test in `test_ladders.gd`.

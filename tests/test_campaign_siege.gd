@@ -126,6 +126,34 @@ func test_an_empty_garrison_falls_at_the_next_round() -> void:
 	T.eq(c.state.pending_battle, { }, "no battle")
 
 
+## A city that falls inside the round change ends the campaign before anybody acts: no turn for a lost home.
+func test_a_home_city_lost_in_the_round_change_ends_the_campaign() -> void:
+	var c := Campaign.create(1)
+	c.state.armies.clear()
+	var id := c.add_army(1, 4, { swarm = 300 })
+	c.move_army(id, 0)
+	c.state.cities[0].garrison = { }
+	c.state.current = c.state.factions.size() # the round is over, the next one starts in advance()
+	T.eq(c.advance(), { kind = "over", winner = 1 }, "game over, not a turn")
+
+
+func test_a_faction_that_loses_its_last_city_in_the_round_change_is_dead_before_it_acts() -> void:
+	var c := Campaign.create(1)
+	c.state.armies.clear()
+	c.state.factions[0].controller = "ai"
+	for i in c.state.cities.size(): # the Dead hold everything but Duskhallow, which the Humans' army besieges
+		if i != TOWN:
+			c.state.cities[i].owner = 1
+	c.state.cities[TOWN].owner = 0
+	var id := c.add_army(1, 9, { swarm = 300 })
+	c.move_army(id, TOWN)
+	c.state.cities[TOWN].garrison = { }
+	c.state.current = c.state.factions.size()
+	var r := c.advance()
+	T.eq(r.get("kind"), "over", "the Humans have no city left")
+	T.ok(not c.state.factions[0].alive, "and are marked dead")
+
+
 func test_an_empty_garrison_with_a_defending_army_does_not_fall() -> void:
 	var c := Campaign.create(1)
 	c.add_army(1, 3, { swarm = 20 })
@@ -170,6 +198,15 @@ func test_a_second_army_joins_the_siege() -> void:
 		0.001,
 		"both armies' men count",
 	)
+
+
+func test_an_army_sent_to_the_city_it_already_besieges_is_not_added_twice() -> void:
+	var c := besieging()
+	c.state.armies[0].moves_left = CampaignData.ARMY_MOVES
+	var men_before: int = c.siege_of(TOWN).men
+	c.move_army(0, TOWN)
+	T.eq(c.siege_of(TOWN).armies, [0], "still once")
+	T.eq(c.siege_of(TOWN).men, men_before, "its men not counted twice")
 
 
 func test_a_third_faction_fights_the_besieger_first() -> void:
