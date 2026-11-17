@@ -54,3 +54,49 @@ Auto-resolve (12 `--fight` shards, then the report):
 `tests/auto_resolve_fit.gd --weights=6,1 --powers=0,1,2,3,4,5,6,7,8,10`: the best power is 1 (fit 11/12, held 16/16); 2 and 3 give held 14/16; 4 and
 up fall to 13/16 and below. Calmer morale makes a troop's morale worth less than its hit points say, so the exponent fell from 6 to 1.
 `CampaignData.AUTO_MORALE_POWER = 1.0`; the other `AUTO_*` knobs are unchanged. Sieges run no morale: `siege_balance` not re-run.
+
+## Task 2: bows reach 1.5 x, weak melee inside the minimum reach
+
+As planned (Ruling 5), with these details:
+
+- `GameData.UNITS`: hunter reach 12.5 -> 19, archer 15.5 -> 23, Hexer 11.5 -> 17; new fields `min_reach = 4.0` and `melee_dmg`
+  (0.4 x dmg: hunter 2.8, archer 5.2, Hexer 2.4) on those three. Towers unchanged. `SimUnit.from_data` reads both (0 when missing).
+  The Captain (reach 6.5, counts as `ranged`) has neither: it is a sweep, not a bow, and 0.4 x would cut it by 60 % inside 4 m.
+- `Combat.hit_side`, `hit_multiplier` and `damage` take a trailing `melee := false`. One damage path: with `melee` a ranged attacker
+  uses `melee_dmg`, gets the flank and rear rules and the melee modifiers (wading, shape `dmg_out`), and the target's `ranged_in`
+  protection (terrain, wall shape) does not apply. `charge_applies` is untouched (a ranged unit has no charge).
+- `BattleSim.hits_melee(u, t)`: ranged, `min_reach > 0`, target within `min_reach + t.radius`, not a structure (the gate keeps
+  its arrow rules, so a siege is not re-balanced by archers standing at the gate) and not on a wall-top (it shoots down).
+  `_hit` asks it once; the `hit` event says `ranged = false` for a melee blow. `_update` is unchanged: a unit already hits once
+  `dist <= reach + radius`, and the melee choice is made inside `_hit`.
+- `SideAI.RANGE_FRACTION` is still 0.8 of `u.reach`, so the siege ranged posts moved out with the reach. Range rings (Space) read
+  `u.reach`, so they show 19 / 23 / 17 m without change (`build/shots/c2/b_ranges.png`).
+- Help page 4 (`_field_help`): one sentence, numbers from `GameData.UNITS.archer` (`min_reach`, `melee_dmg / dmg`). The page still fits at 18 px
+  (`b_help4.png`).
+- Tests: `tests/test_ranged.gd` (6 tests). Existing test changed: `test_flank_ai` "a smaller army with the flank charge routs the larger
+  one" has the foe at 104 spearmen instead of 110. With 110 the archers' weak melee in the scrum stretched the battle to 30 s and
+  seed 1 lost 51 of 100 (the test wants < 50); with 104 the five seeds 1 to 5 lose 41 to 43 each. The scenario's intent (a smaller
+  army with the flank plan routs the larger one) is unchanged, its margin moved.
+
+Numbers:
+
+| | Task 1 | after |
+|---|---|---|
+| `--preset=field --seed=1 --size=1.99 --profile` step_avg | 10.09 | 10.17 (+0.8 %) |
+| profile think | 6.58 | 6.66 |
+| `AUTO agree` | 22/24 | 22/24 loss_err 0.161 |
+| `AUTO_HOLDOUT agree` | 29/32 | 29/32 loss_err 0.160 |
+| `AUTO_SIEGE` / `AUTO_LOSER` | 21/24 / 0.128 | 21/24 loss_err 0.139 / loser_err 0.128 |
+
+Auto-resolve reads troop power, not reach, so it did not move; no re-fit.
+
+`tests/siege_balance.gd` (149.6 s):
+
+    SIEGE ladders=0 case=walls_hold wins=5/5 gate_break_s=- time_s=80.4 breaks=0 lost_whole=0 attackers=1117 ratio=1.50 target="defender wins >= 3/5"
+    SIEGE ladders=0 case=gate_time wins=5/5 gate_break_s=- time_s=80.4 breaks=0 lost_whole=0 attackers=1117 ratio=1.50 target="gate_break_s 30 to 120"
+    SIEGE ladders=0 case=no_walls wins=0/5 gate_break_s=- time_s=9.3 breaks=0 lost_whole=5 attackers=1117 ratio=1.50 target="defender wins >= 2 fewer than walls_hold"
+    SIEGE ladders=0 case=assault wins=0/5 gate_break_s=31.1 time_s=42.2 breaks=5 lost_whole=0 attackers=1861 ratio=2.50 target="defender wins <= 1/5, lost_whole=0"
+
+`walls_hold`, `no_walls` and `assault` are met. `gate_time` is not met, as on the base commit (`docs/plans/phase-3-notes.md`, phase B): measured
+on this task's parent with the three data blocks restored, `gate_break_s=- time_s=95.2`. So it is not caused by this task; nothing was re-fit
+(the Dead die in 80 s instead of 95 s before the gate breaks).

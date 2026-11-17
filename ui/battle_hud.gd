@@ -505,7 +505,11 @@ static func _field_help() -> String:
 		GameData.REAR_DMG,
 	]
 	t += "fought; troops holding a line face the way the line faces. Infantry that stands still braces against a charge from the front\n"
-	t += "only: a charge into its side or back gets the full bonus.\n"
+	t += "only: a charge into its side or back gets the full bonus. A bowman with a foe within %d m hits it as weak melee (x%.1f damage,\n" % [
+		roundi(GameData.UNITS.archer.min_reach),
+		GameData.UNITS.archer.melee_dmg / GameData.UNITS.archer.dmg,
+	]
+	t += "the sides count, no charge); farther off it shoots as usual.\n"
 	var m: Dictionary = GameData.MORALE
 	t += "MORALE: every troop has morale (the Captain has none and never routs). It falls when an ally dies within %d m, when it is hit\n" % roundi(m.ally_death_r)
 	t += "from the side or behind, when a charge lands on it, when %d or more foes stand round it and outnumber its friends %s to 1, and when\n" % [

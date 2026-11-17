@@ -12,6 +12,8 @@ var hp: float
 var max_hp: float
 var dmg: float
 var reach: float
+var min_reach := 0.0 # ranged units: a foe inside this (plus its radius) is hit as melee for melee_dmg (BattleSim.hits_melee)
+var melee_dmg := 0.0
 var attack_time: float
 var speed: float
 var radius: float
@@ -55,6 +57,8 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.max_hp = d.hp
 	u.dmg = d.dmg
 	u.reach = d.reach
+	u.min_reach = d.get("min_reach", 0.0)
+	u.melee_dmg = d.get("melee_dmg", 0.0)
 	u.attack_time = d.attack_time
 	u.speed = d.speed
 	u.radius = d.radius

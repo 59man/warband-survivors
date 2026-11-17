@@ -1057,12 +1057,22 @@ func can_shoot(u: SimUnit, t: SimUnit) -> bool:
 	return (not over_wall(u, t) or (u.arc and u.pos.distance_to(t.pos) <= _reach[u.id] + t.radius))
 
 
+## A ranged unit on the ground whose target stands inside its min_reach hits it as a weak melee unit. Not on a
+## wall-top (it shoots down) and never at a structure (the gate keeps its arrow rules).
+func hits_melee(u: SimUnit, t: SimUnit) -> bool:
+	return (
+		u.ranged and u.min_reach > 0.0 and not t.structure and _wall[u.id] == 0
+		and u.pos.distance_to(t.pos) <= u.min_reach + t.radius
+	)
+
+
 func _hit(u: SimUnit, t: SimUnit) -> void:
-	var side := Combat.hit_side(u, t)
+	var melee := hits_melee(u, t)
+	var side := Combat.hit_side(u, t, melee)
 	var charged := Combat.charge_applies(u, t, side)
-	var dmg := Combat.damage(u, t, side)
+	var dmg := Combat.damage(u, t, side, melee)
 	u.blocked = false
-	if u.ranged and over_wall(u, t):
+	if u.ranged and not melee and over_wall(u, t):
 		dmg *= GameData.ARC_DMG
 	u.cooldown = u.attack_time * (0.5 if u.buff_time > 0.0 else 1.0)
 	u.run = 0.0
@@ -1071,7 +1081,7 @@ func _hit(u: SimUnit, t: SimUnit) -> void:
 			kind = "hit",
 			attacker = u.id,
 			target = t.id,
-			ranged = u.ranged,
+			ranged = u.ranged and not melee,
 			charged = charged,
 			side = side,
 		}
