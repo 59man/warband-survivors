@@ -310,12 +310,12 @@ and will be tuned by playing; the mechanics are the design. They apply to every 
 | Size | Body radius, for crowding and formations |
 | Armour | Reduces damage taken (to be built) |
 | Armour piercing | Share of the unit's damage that ignores armour (to be built) |
-| Morale | How much it endures before it breaks and runs (to be built) |
+| Morale | How much it endures before it breaks and runs (built in phase 3; the Dead too, for now) |
 | Tier, cost, upkeep | Place in the roster and price |
 | Promotes to | The next tier, after surviving enough battles |
 
-A final hit is: damage x class counter x charge bonus x terrain modifiers, and once built, x flank or rear
-bonus, then reduced by the target's armour.
+A final hit is: damage x class counter x charge bonus x terrain modifiers x flank or rear bonus (built in phase 3)
+x the target's shape protection, and once built, reduced by the target's armour.
 
 **Class counters (rock-paper-scissors).** Infantry beats Cavalry beats Ranged beats Infantry.
 - With the advantage: x1.5 damage. Against your counter: x0.7.
@@ -424,6 +424,28 @@ rules below are proposals and will be tuned by playing.
 - Abilities are data, like troops, so a new hero type does not need new code.
 
 **Considered and left out:** fatigue (units tiring). The owner did not choose it.
+
+
+**Built in phase 3 (2026-11-17)**, numbers in `data/game_data.gd` (`MORALE`, `FLANK_*`/`REAR_*`, `SHAPES`, `RIVER`, `AI_*`), the
+rulings and measured results in `docs/plans/phase-3-notes.md` and `docs/decisions.md` "Battle depth (phase 3)":
+- **Facing.** A melee hit from the side is x1.25, from behind x1.5; arrows and hits on gates are front hits. Infantry
+  braces only against a charge into its front.
+- **Morale.** Field battles without waves only (sieges and wave battles fight to the last). Every unit has a morale
+  number; it falls when allies die near it, when charged, when outnumbered, and when the Captain falls; it recovers with
+  no foe near. At zero the unit routs: it ignores orders and runs; a routed unit that reaches the edge has fled and
+  survives; one with no foe near for long enough rallies. A battle ends when a side has nobody left fighting. The Dead
+  rout like everyone for now; "never rout, crumble when the leader falls" waits for their hero (phase 8).
+- **Shapes.** Line, shield wall (infantry: tight and slow, halves arrows, blunts a frontal charge) and loose (wide,
+  fewer arrow hits taken), F5 to F7 on a held band.
+- **Rivers.** A strip across the field, crossed only at a bridge and a ford (slow, no charge bonus); arrows fly over.
+  On the campaign map two road nodes are river ground: a field battle there is fought across a river. Marching is not
+  limited to crossings yet (phase 6, with the random map).
+- **The computer's plan.** It forms a line with archers behind and riders on a wing point beside the foe's line, holds
+  good ground (a hill, a bridge mouth) when it is the weaker or the defending side, advances when it is the attacker or
+  is being outshot, charges when far stronger or the foe is broken, and closes after a stall. At a river it holds the
+  crossings or covers them with archers and forces the bridge and the ford.
+- **After the battle.** The beaten side's surviving armies retreat to their home city and cannot move that round;
+  auto-resolve lets the loser keep a quarter and counts morale.
 
 ## 11. Controls
 

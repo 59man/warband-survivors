@@ -503,3 +503,29 @@ reinforces), and the Dead retake it a few turns later with a sortie of 450 from 
 2800 to 3000 troops against the bot's 640). No siege starves out in these runs (`starved=0`): a siege ends by assault (won
 or lost) or by recapture before the food (4 to 8 rounds) runs out. Balance is the owner's call; the knobs are
 `assault_odds`, `sally_odds`, `give_up_share`, `FOOD`, `LADDER_POINTS`.
+
+
+## Battle depth (phase 3, 2026-11-17)
+
+Planner rulings (made without the owner, `docs/plans/phase-3-battle-depth.md` "Rulings"; owner questions in
+`docs/user_task.md` task 19) and the controller's rulings during the build (`docs/plans/phase-3-notes.md`, per task):
+- Morale and routing only in field battles without waves (`BattleSim.morale_on`); sieges and wave presets fight to the
+  last. Every unit has a `morale` number, the Dead too (their "never rout" needs their hero, phase 8). The hero never
+  routs; his fall is a morale shock. A routed unit that reaches the edge has fled and is a survivor. A battle ends when a
+  side has nobody fighting; both sides fully routed is a draw.
+- Facing: melee only, x`FLANK_DMG` 1.25 from the side, x`REAR_DMG` 1.5 from behind; arrows are front hits.
+- Shapes are band orders on held bands, keys F5/F6/F7 (keyboard only, see "Gamepad deferred to phase 11"); a new Hold
+  keeps the shape, Charge / Follow / Halt reset to line. A routed unit runs in line (review fix).
+- Rivers: a north-south strip, one bridge (8 m) and one ford (30 m, slow, no charge bonus), arrows not blocked; on the
+  campaign map a battle ground only (nodes 6 and 11), marches unchanged until phase 6.
+- The computer's field plan (`SideAI`, numbers `GameData.AI_*`): stances hold / advance / engage / charge. Its odds use
+  `GameData.AI_CLASS_DPS` (decoupled from auto-resolve in Task 11). A weak side holds good ground unless it is outshot (then
+  it advances); a strong side that is not the holder advances; a side with no infantry charges; nothing dying for
+  `AI_STALL` 30 s closes any wait (a strong holder at a river waits `AI_HOLDER_STALL` 120 s). Riders stand at a wing
+  point beside the foe line, charge when 20 % of the infantry is in contact or a foe reaches them, and chase a broken foe.
+  At a river the holder holds a block at each crossing on dry ground; the forcer covers with archers for 10 s, then takes
+  the bridge with the infantry and the ford with the riders and a quarter of the infantry.
+- After a field battle (or a draw) the beaten armies retreat to their home city with no moves left; a won sally lifts the
+  siege. Auto-resolve: see "Auto-resolve (phase 3)".
+- Step cost (2000-unit field line, seed 1): 12.0 ms at the phase start, 9.3 ms at the end (the armies now form up first;
+  engaged windows within about +/-10 %).

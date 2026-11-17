@@ -62,11 +62,16 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   from a Dictionary), `campaign.gd` (city actions, map movement, turn loop, battle hand-over), `auto_resolve.gd`,
   `campaign_ai.gd` (a computer faction's turn), `save_game.gd` (slots, version check).
 - `sim/`: the battle rules on a flat 2D plane, no drawing. `battle_sim.gd` (fixed 30 Hz step, deterministic from
-  the seed), `sim_unit.gd`, `sim_side.gd`, `combat.gd` (damage rules), `formations.gd`, `side_ai.gd` (the computer
-  side, field and siege plans), `battle_setup.gd` / `battle_result.gd` (what goes into and comes out of a battle;
-  `add_city` builds a siege), `nav_grid.gd` (blocked ground, paths).
+  the seed; morale, rout, rally and the end-of-battle rule in field battles without waves (`morale_on`), band shapes
+  `set_shape`, the river strip with its crossings), `sim_unit.gd`, `sim_side.gd` (`plan`: the computer's field plan
+  state), `combat.gd` (damage rules incl. flank and rear hits, shape protection), `formations.gd` (line, shield wall,
+  loose), `side_ai.gd` (the computer side: field plan `_field` with stances hold / advance / engage / charge, the
+  riders' wing point `_wing_point`, the river plan `_river` hold / force; siege plans), `battle_setup.gd` /
+  `battle_result.gd` (what goes into and comes out of a battle; `add_city` builds a siege, `add_river` a river with a
+  bridge and a ford, `holder` the side that waits), `nav_grid.gd` (blocked ground, paths).
 - `view/`: 3D pictures of the sim. `unit_renderer.gd` + `team_colour.gdshader` (approach B, `docs/decisions.md`),
-  `battle_view.gd` (ground via `ground.gdshader`, hill/forest/marsh, light, effects, ground height incl. wall-tops), `camera_rig.gd`,
+  `battle_view.gd` (ground via `ground.gdshader`, hill/forest/marsh, the river via `water.gdshader` with bridge and ford,
+  waver/rout markers, light, effects, ground height incl. wall-tops), `camera_rig.gd`,
   `city_view.gd` (the town from the kit), `battle_audio.gd`.
 - `ui/`: `battle_hud.gd` (status line, order menu, selection, deploy panel, help pages `help_pages()`),
   `map_screen.gd` (the drawn war map, army banner pins, the icon side panel, siege marks, Assault / Sally out),
@@ -78,7 +83,9 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
 - `game/`: `main_menu.tscn` (main scene), `campaign_scene.gd` (owns the campaign, screens, battle hand-over),
   `quick_battle.tscn` (preset menu), `settings.gd` (battle size), `battle.gd` / `battle.tscn` (owns sim, view, HUD; input
   to orders), `controls.gd` (every input action with its key and gamepad binding), `presets.gd` (ready battles).
-- `tests/`: `run.gd` runner, `t.gd` assertions, `test_*.gd`, `scripted_battle.gd`, and the dev shot scripts.
+- `tests/`: `run.gd` runner, `t.gd` assertions, `test_*.gd` (phase 3: `test_morale`, `test_shapes`, `test_river`,
+  `test_field_ai`, `test_flank_ai`, `test_river_ai`), `scripted_battle.gd`, `auto_resolve_check.gd` and its grid search
+  `auto_resolve_fit.gd`, and the dev shot scripts.
 - `assets/models/`: unit models built by `tools/blender/units.py`; `assets/models/city/` by `tools/blender/city.py`.
   `assets/sounds/` with `SOURCES.txt` (source and licence of every clip).
 

@@ -32,7 +32,7 @@ result, and checks the evidence itself before the next task starts (superpowers:
 | Look pass (part of 10, pulled forward 2026-11-15) | **built 2026-11-15**, merged to `main`; look test done by the owner 2026-11-15 | `docs/plans/look-pass.md` |
 | A. Fixes (owner's playtest list, 2026-11-16) | **built 2026-11-16**, merged to `main`; owner playtest open (`docs/user_task.md`) | `docs/plans/phase-a-fixes.md` |
 | B. Siege rework (2026-11-16) | **built 2026-11-17**, merged to `main`; owner playtest with task 17 (`docs/user_task.md`) | `docs/plans/phase-b-siege-rework.md` |
-| 3. Battle depth | not planned | – |
+| 3. Battle depth | **built 2026-11-17**, merged to `main`; owner playtest with tasks 17 and 19 (`docs/user_task.md`) | `docs/plans/phase-3-battle-depth.md` |
 | 4. City depth | not planned | – |
 | 5. Research | not planned | – |
 | 6. Map depth | not planned | – |
@@ -160,6 +160,8 @@ computer researching.
 **Work:** the random map generator with its guarantees (all cities reachable, room to start, factions apart);
 map sizes 8, 12 and 20; terrain between cities deciding the battlefield; faction behaviour on the map (expand,
 defend, pick targets, fight each other); growing pressure over time; visible enemy armies with rough strength.
+From phase 3 (2026-11-17): marches limited to bridges and fords where a road crosses a river (phase 3 built river
+grounds as a battle ground only, ruling 9 of its plan).
 After this phase, saves are kept working across versions.
 
 **Exit test:** three generated maps in a row are playable and feel different; the owner loses a city to an attack
