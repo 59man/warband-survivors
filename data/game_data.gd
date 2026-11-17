@@ -410,6 +410,7 @@ const AI_FORM_TIME := 6.0 # seconds before a strong side (odds >= AI_CHARGE_ODDS
 const AI_CHARGE_ODDS := 1.5 # at this odds, and after AI_FORM_TIME, every group charges
 const AI_BROKEN := 0.35 # a foe with this routed share (or nobody fighting) is broken: every group charges
 const AI_STALL := 30.0 # seconds without a death after which a waiting side closes anyway (two sides that both wait)
+const AI_HOLDER_STALL := 120.0 # the same for a strong holder at a river: it waits longer for the foe to come, but not for ever (a person may sit)
 const AI_RANGED_BEHIND := 6.0 # metres the ranged group stands behind the infantry's rear rank
 const AI_WING_BEHIND := 10.0 # metres the cavalry's two wings stand behind the line's front when no wing point is free
 const AI_ADVANCE_STEP := 8.0 # metres the infantry's anchor moves towards the foe each second while advancing

@@ -562,7 +562,8 @@ static func _river_stance(
 		return "charge"
 	var holds := sim.holder == side or strength < GameData.AI_HILL_ODDS
 	var strong_holder := sim.holder == side and strength >= GameData.AI_HILL_ODDS
-	if sim.time - sim.last_death >= GameData.AI_STALL and not strong_holder:
+	var stall := GameData.AI_HOLDER_STALL if strong_holder else GameData.AI_STALL
+	if sim.time - sim.last_death >= stall:
 		return "charge"
 	if plan.stance == "force" or not holds:
 		return "force"
@@ -654,7 +655,7 @@ static func _bank_points(sim: BattleSim, side: int, plan: Dictionary, b: int, re
 	var target := far_x
 	if plan.stance == "force":
 		target = _nearest_line(sim, side, Vector2(near_x, sim.arena.get_center().y)).pos.x
-	var x := minf(target * toward - 0.8 * reach, near_x * toward - GameData.AI_BANK_EDGE) * toward
+	var x := minf(target * toward - RANGE_FRACTION * reach, near_x * toward - GameData.AI_BANK_EDGE) * toward
 	var ref := 0
 	for k in sim.crossings.size():
 		if sim.crossings[k].rect.size.y < sim.crossings[ref].rect.size.y:

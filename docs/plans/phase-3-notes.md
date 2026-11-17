@@ -631,7 +631,7 @@ Rulings inside the task (the brief did not settle them):
 - **Forcing infantry takes the bridge by posts, not by path finding.** `CHARGE` takes the nearest crossing, and a field's armies stand spread over the whole height, so 41 of 54 crossing infantry took the ford (30 m, near most
   of them) and 13 the bridge. Now the posts decide: the ford share crosses by the ford with the riders, the rest by the bridge (the crush on the bridge).
 - Hold points are fixed at the first think (`plan.bank`, `plan.rest`, `plan.posts`): the units that die do not move them, so no HOLD is ever repeated (test: no unit changes band from 12 s to 24 s; every HOLD anchor is dry ground on the holder's bank).
-- A routed unit of the broken side pays no attention to the river: it flees as in Task 2 and piles on the bank. Rallies: `crossing` (humans holding, 1.0 size) 72 to 80 per battle, against 0 before Task 9: the Dead break on the bridge and
+- A routed unit of the broken side pays no attention to the river: it flees as in Task 2 and piles on the bank. Rallies: `crossing` (humans holding, 1.0 size) 72 to 80 per battle, against 0 before Task 9: the Dead rout under arrow fire while holding (10-30 s) and again on the bridge (50-60 s), and
   the pile on the east bank rallies; the battles still end (58 to 65 s).
 - The ford group's far point is `depth + 3 m` past the crossing so that the block's ranks (which run back towards the water) stand on dry ground.
 
@@ -674,3 +674,12 @@ east bank at their own mouth and wait (the stall rule fires at 30 s, they cross 
 wide grey block of the dead. Forcing (holder = 1): at 9 s the humans' infantry masses at the west bridge mouth with archers loose on the bank above it; at 16 s the blue mass is across the bridge on the east bank, red rout
 chevrons over the dead at its mouth, and the second group is fighting in and beyond the ford at the bottom of the wide shot (`t9_force_16s_wide.png`).
 Selfcheck after the task: exit 0, `TESTS passed=705 failed=0` (697 at Task 8, plus 8 new), `CAMPAIGN seed=1 turns=81 ... fought=8`.
+
+### Task 9 review (controller)
+
+Review approved (0 Critical/Important; about 130 probe river battles, none near the cap, worst 98 s). Rulings R1-R4 accepted. One change: a
+strong holder at a river waited for ever against a person who sits on the far bank (field battles have no time limit), so it now closes after
+`AI_HOLDER_STALL` (120 s) without a death instead of never (`test_a_strong_holder_against_a_person_who_sits_closes_in_the_end`, fails without
+it). The archers' bank point uses `RANGE_FRACTION` instead of a second 0.8. Accepted as they are: rallies are plain behaviour (seed 1: at most 3
+routs and 2 rallies per unit, no stance flip-flop); `posts`, `bank` and `rest` are cached at the first think (a weak holder that turns strong
+keeps its hold split); a few small literals (+3 m depth, +2 m, grow 1 m) stay in code as geometry tolerances; the attacker test is one seed.

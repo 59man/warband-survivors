@@ -267,3 +267,15 @@ func test_the_same_seed_gives_the_same_state() -> void:
 		run_to(s, 40.0)
 		hashes.append(s.state_hash())
 	T.eq(hashes[0], hashes[1], "the same seed, the same state_hash at 40 s")
+
+
+func test_a_strong_holder_against_a_person_who_sits_closes_in_the_end() -> void: # review: it waited for ever
+	var st := Presets.make("crossing", 1, 0.5)
+	st.sides[0].controller = "ai"
+	st.sides[1].controller = "human" # gives no order: the dead stand on their bank
+	st.holder = 0
+	var s := BattleSim.new(st)
+	run_to(s, GameData.AI_STALL + 10.0)
+	T.eq(s.sides[0].plan.stance, "hold", "the strong holder still waits after the plain stall time")
+	run_to(s, 600.0)
+	T.ok(s.sides[0].plan.stance == "charge" or s.over(), "and closes in the end (%.0f s)" % s.time)
