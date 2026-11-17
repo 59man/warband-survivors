@@ -86,6 +86,12 @@ grey-rectangle town plan, plain battle ground).
   (questions 19a-e) and 18. **NEXT ACTION: wait for the owner's playtest comments; do not start phase 4.**
   **Owner 2026-11-17: after phase 3 he playtests it together with the earlier phases on `main`.** So Task 12 merges `phase-3` into `main`
   (import + selfcheck there) and adds the phase 3 items to the owner playtest; then STOP and wait for his playtest: do not start phase 4.
+  **2026-11-17 later:** owner wrote playtest notes in `docs/user_task.md` task 17 (ladder count per turn, doors under the
+  walls, how ladders work on Charge, confirm before leaving a siege, longer archer range + a minimum range with weak
+  melee, formation hotkeys, morale effect -30..40 %) and answered 18 (climbers open the gate from inside). Not acted on
+  yet. He also asked for a UI design pass first: done as a proposal, `docs/plans/ui-design-pass.md` (f4b0083), owner
+  task 20 asks which fixes to build. UI skills `game-ui-ux` + `godot-ui-control` installed in `.claude/skills/`.
+  **NEXT ACTION: owner answers task 20; then plan the UI fixes he picks together with his task-17 notes.**
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
   `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
   `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`
