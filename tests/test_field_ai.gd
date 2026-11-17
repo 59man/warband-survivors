@@ -90,7 +90,7 @@ func test_power_leaves_out_structures() -> void:
 	T.eq(SideAI.power(s, s.defender), with_gate, "the gate adds nothing")
 
 
-func test_infantry_line_in_front_archers_behind_riders_on_the_wings() -> void:
+func test_infantry_line_in_front_archers_behind_riders_off_to_the_wing() -> void:
 	var army := { spearman = 40, archer = 20, rider = 10 }
 	var s := duel(army, army.duplicate(), [], 0) # side 0 holds (an equal non-holder would advance)
 	run_to(s, 8.0)
@@ -124,7 +124,10 @@ func test_infantry_line_in_front_archers_behind_riders_on_the_wings() -> void:
 		wing / cav.size() > lat,
 		"the riders stand outside the line's ends (%.1f > %.1f)" % [wing / cav.size(), lat],
 	)
-	T.ok(mean_pos(cav).x < c.x, "and behind its front")
+	T.ok(
+		mean_pos(cav).x > c.x,
+		"and on their way to the foe's wing, past its front (Task 8: tests/test_flank_ai.gd)",
+	)
 	T.eq(s.sides[0].plan.stance, "hold", "the holder of an equal pair holds")
 	T.eq(s.order_of(0, "inf"), BattleSim.Order.HOLD, "the infantry hold")
 

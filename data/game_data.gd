@@ -411,11 +411,16 @@ const AI_CHARGE_ODDS := 1.5 # at this odds, and after AI_FORM_TIME, every group 
 const AI_BROKEN := 0.35 # a foe with this routed share (or nobody fighting) is broken: every group charges
 const AI_STALL := 30.0 # seconds without a death after which a waiting side closes anyway (two sides that both wait)
 const AI_RANGED_BEHIND := 6.0 # metres the ranged group stands behind the infantry's rear rank
-const AI_WING_BEHIND := 10.0 # metres the cavalry's wings stand behind the line's front
+const AI_WING_BEHIND := 10.0 # metres the cavalry's two wings stand behind the line's front when no wing point is free
 const AI_ADVANCE_STEP := 8.0 # metres the infantry's anchor moves towards the foe each second while advancing
 const AI_CHARGE_RANGE := 30.0 # an advancing side's infantry charge once its nearest foe is this close (the run-up)
 const AI_HILL_REACH := 90.0 # a hill this near the side's centre (and nearer to it than to the foe) is good ground
 const AI_HILL_ODDS := 1.0 # a side under this odds is weak: it wants a hill and stands in a shield wall (strong: not weak)
+const AI_FLANK_MARGIN := 25.0 # metres beyond the foe line's end where the riders' wing point stands (SideAI._wing_point)
+const AI_FLANK_ENGAGED := 0.2 # the riders charge when this share of the infantry has a foe in contact
+const AI_FLANK_FOE_CAV := 40.0 # of two free wings, the one with fewer foe riders within this many metres of it wins
+const AI_ENGAGED_GAP := 3.0 # a foe this close (edge to edge) is in contact
+const AI_FLANK_STEADY := 5.0 # the wing point must move this far before the riders are sent to it again
 
 ## Battle size (owner, 2026-11-14: 500 to 3000 units on the desktop, fallback about 1000). The setting multiplies every
 ## troop count; MAX_BATTLE_UNITS is the measured ceiling (docs/decisions.md "Battle size (phase 1)"), no battle ever

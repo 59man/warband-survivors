@@ -137,8 +137,9 @@ static func odds(sim: BattleSim, side: int) -> float:
 ## advances, standing still would only be shot at); a strong side advances unless it is the holder (it waits, or advances
 ## only against a foe whose ranged troops outreach its own).
 ## In hold and advance the infantry stand in a line at the anchor facing the foe (a shield wall while weak and the foe
-## shoots), the ranged group AI_RANGED_BEHIND behind its rear rank on the axis, the riders in two wings AI_WING_BEHIND
-## behind the front outside its ends. The anchor is the side's start, or the front edge of a hill (good ground: the
+## shoots), the ranged group AI_RANGED_BEHIND behind its rear rank on the axis, the riders at the wing point beside the
+## foe's line (_wing_point, _flank), where they wait for the infantry to be engaged and then charge; with no free wing they
+## hold in two wings AI_WING_BEHIND behind the front (_wings). The anchor is the side's start, or the front edge of a hill (good ground: the
 ## holder's, or any weak side's, within AI_HILL_REACH and nearer to it than to the foe).
 static func _field(sim: BattleSim, side: int) -> void:
 	var own_n := 0
@@ -172,7 +173,15 @@ static func _field(sim: BattleSim, side: int) -> void:
 		return # nobody to steer (the hero is not)
 	var s := sim.sides[side]
 	if s.plan.is_empty():
-		s.plan = { stance = "hold", anchor = s.start, axis = Vector2.ZERO, since = sim.time, hill = false }
+		s.plan = {
+			stance = "hold",
+			anchor = s.start,
+			axis = Vector2.ZERO,
+			since = sim.time,
+			hill = false,
+			wing = Vector2.INF,
+			flank = false,
+		}
 	var plan := s.plan
 	var stance: String = plan.stance
 	var strength := odds(sim, side)
@@ -210,14 +219,14 @@ static func _field(sim: BattleSim, side: int) -> void:
 	var depth := _depth(inf.size(), shape)
 	if stance == "advance" and not inf.is_empty():
 		var c := _centre(sim, inf)
-		var near := sim.nearest_enemy(side, c)
+		var near := _nearest_line(sim, side, c)
 		if near.pos.distance_to(c) <= GameData.AI_CHARGE_RANGE + depth:
 			plan.stance = "engage"
 			plan.since = sim.time
 			stance = "engage"
 		else:
 			var from: Vector2 = plan.anchor
-			near = sim.nearest_enemy(side, from)
+			near = _nearest_line(sim, side, from)
 			if near.pos.distance_to(from) > GameData.AI_CHARGE_RANGE:
 				plan.axis = from.direction_to(near.pos)
 				plan.anchor = from + plan.axis * GameData.AI_ADVANCE_STEP
@@ -225,7 +234,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 	var rear: Vector2 = plan.anchor - axis * (depth + GameData.AI_RANGED_BEHIND)
 	if stance == "engage":
 		sim.give_order(side, "inf", BattleSim.Order.CHARGE)
-		sim.give_order(side, "cav", BattleSim.Order.CHARGE)
+		_flank(sim, side, plan, inf, shape)
 		if not inf.is_empty(): # the ranged keep pace, behind the foremost of the infantry
 			var front := plan.anchor as Vector2
 			var best := -INF
@@ -241,7 +250,28 @@ static func _field(sim: BattleSim, side: int) -> void:
 	if sim.shape_of(side, "inf") != shape and not inf.is_empty():
 		sim.set_shape(side, inf, shape)
 	_hold_ids(sim, side, sim.group_ids(side, "rng"), rear, axis)
-	_wings(sim, side, plan, inf.size(), shape)
+	_flank(sim, side, plan, inf, shape)
+
+
+## The foe nearest `p` that is not a rider (a foe's riders wait on its wings for the flank charge and are no reason to
+## march at them or to close with the line); a rider only when the foe has nothing else.
+static func _nearest_line(sim: BattleSim, side: int, p: Vector2) -> SimUnit:
+	var best: SimUnit = null
+	var best_d := INF
+	var rider: SimUnit = null
+	var rider_d := INF
+	for u in sim.units:
+		if u.dead or u.side == side or u.structure:
+			continue
+		var d := p.distance_squared_to(u.pos)
+		if u.cls == "cav":
+			if d < rider_d:
+				rider = u
+				rider_d = d
+		elif d < best_d:
+			best = u
+			best_d = d
+	return best if best != null else rider
 
 
 ## The next stance of the field plan (see _field). Charge is final: a line that closed does not form again.
@@ -302,7 +332,135 @@ static func _depth(n: int, shape: String) -> float:
 	return (ceili(n / float(Formations.rank_width(n))) - 1) * GameData.SHAPES[shape].row
 
 
-## The riders hold as two wings, split by the side of the line they stand on, outside the line's ends
+## Where `side`'s riders wait to take the foe in the flank (the wing point W): the foes' front centre moved sideways, across
+## the line from our side to theirs, by half the foes' infantry width plus AI_FLANK_MARGIN, and far enough out that no foe
+## ranged unit reaches it; kept HOLD_MARGIN inside the arena. A wing counts only on free ground (no terrain on it) that our
+## line reaches over unblocked ground (no river or wall between).
+## Of two free wings the one with fewer foe riders within AI_FLANK_FOE_CAV wins; a tie keeps the wing the riders already
+## hold (`plan.wing`), else the lower y. Vector2.INF when neither wing is free.
+static func _wing_point(sim: BattleSim, side: int) -> Vector2:
+	var own := Vector2.ZERO
+	var own_n := 0
+	var foe_inf: Array[Vector2] = []
+	var foe_all: Array[Vector2] = []
+	var foe_rng: Array[SimUnit] = []
+	var foe_cav: Array[Vector2] = []
+	var reach := 0.0
+	for u in sim.units:
+		if u.dead or u.routed or u.structure:
+			continue
+		if u.side == side:
+			if u.cls in GameData.GROUPS and u.cls != "cav":
+				own += u.pos
+				own_n += 1
+			continue
+		foe_all.append(u.pos)
+		if u.cls == "inf":
+			foe_inf.append(u.pos)
+		elif u.cls == "cav":
+			foe_cav.append(u.pos)
+		if u.ranged:
+			foe_rng.append(u)
+			reach = maxf(reach, u.reach)
+	if foe_all.is_empty() or own_n == 0:
+		return Vector2.INF
+	var line := foe_inf if not foe_inf.is_empty() else foe_all
+	var mid := Vector2.ZERO
+	for p in line:
+		mid += p
+	mid /= line.size()
+	var from := own / own_n
+	var axis := from.direction_to(mid) # from our side to theirs
+	if axis == Vector2.ZERO:
+		axis = Vector2.RIGHT
+	var across := axis.orthogonal()
+	var front := INF
+	var lo := INF
+	var hi := -INF
+	for p in line:
+		front = minf(front, p.dot(axis))
+		lo = minf(lo, p.dot(across))
+		hi = maxf(hi, p.dot(across))
+	var centre := axis * front + across * (lo + hi) * 0.5
+	var m := Vector2(GameData.HOLD_MARGIN, GameData.HOLD_MARGIN)
+	var plan := sim.sides[side].plan
+	var prev: Vector2 = plan.get("wing", Vector2.INF)
+	var best := Vector2.INF
+	var best_cav := 0
+	for sg in [-1.0, 1.0]:
+		var out := (hi - lo) * 0.5 + GameData.AI_FLANK_MARGIN
+		for f in foe_rng: # no foe archer may reach the wing
+			var along := absf((f.pos - centre).dot(axis))
+			if along < reach:
+				out = maxf(
+					out,
+					sg * (f.pos - centre).dot(across) + sqrt(reach * reach - along * along),
+				)
+		var w: Vector2 = (centre + across * sg * out).clamp(
+			sim.arena.position + m,
+			sim.arena.end - m,
+		)
+		if sim.terrain_at(w) != "" or (sim.nav != null and not sim.nav.line_clear(from, w)):
+			continue # (a river between is no wing either: the riders would cross alone, ahead of the line)
+		var shot := false
+		for f in foe_rng:
+			shot = shot or f.pos.distance_to(w) < reach - 0.5 # a wing squeezed against the edge may still be in reach
+		if shot:
+			continue
+		var cav := 0
+		for c in foe_cav:
+			cav += 1 if c.distance_to(w) <= GameData.AI_FLANK_FOE_CAV else 0
+		var tie := best_cav == cav and best != Vector2.INF
+		var better := best == Vector2.INF or cav < best_cav
+		if tie: # keep the wing the riders hold (a first choice: the lower y)
+			better = prev != Vector2.INF and w.distance_to(prev) < best.distance_to(prev)
+			better = better or (prev == Vector2.INF and w.y < best.y)
+		if better:
+			best = w
+			best_cav = cav
+	return best
+
+
+## The riders of `side` in hold, advance or engage (see _field): wait at the wing point W, facing the foe, until
+## AI_FLANK_ENGAGED of the infantry (`inf`) has a foe in contact (then they charge, and keep charging); W is only sent
+## again once it has moved AI_FLANK_STEADY. With no free wing they hold behind the line (_wings), in engage they charge.
+static func _flank(
+	sim: BattleSim,
+	side: int,
+	plan: Dictionary,
+	inf: Array[int],
+	shape: String,
+) -> void:
+	var cav := sim.group_ids(side, "cav")
+	if cav.is_empty():
+		return
+	if not plan.flank:
+		var touching := 0
+		for id in inf:
+			var t := sim.units[id].target
+			if t != null and not t.dead:
+				var gap: float = sim.units[id].pos.distance_to(t.pos) - sim.units[id].radius - t.radius
+				touching += 1 if gap <= GameData.AI_ENGAGED_GAP else 0
+		plan.flank = touching >= GameData.AI_FLANK_ENGAGED * inf.size()
+	if plan.flank:
+		sim.give_order(side, "cav", BattleSim.Order.CHARGE)
+		return
+	var w := _wing_point(sim, side)
+	if w == Vector2.INF:
+		plan.wing = Vector2.INF
+		if plan.stance == "engage":
+			sim.give_order(side, "cav", BattleSim.Order.CHARGE)
+		else:
+			_wings(sim, side, plan, inf.size(), shape)
+		return
+	var prev: Vector2 = plan.wing
+	if prev != Vector2.INF and w.distance_to(prev) <= GameData.AI_FLANK_STEADY:
+		w = prev
+	plan.wing = w
+	_hold_ids(sim, side, cav, w, w.direction_to(sim.nearest_enemy(side, w).pos))
+
+
+## No free wing point: the riders hold as two wings, split by the side of the line they stand on, outside the line's ends
 ## and AI_WING_BEHIND behind its front.
 static func _wings(sim: BattleSim, side: int, plan: Dictionary, inf_n: int, shape: String) -> void:
 	var cav := sim.group_ids(side, "cav")

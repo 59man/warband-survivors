@@ -492,3 +492,80 @@ holder chose a hill and the attacker none (its position alone could not fail), a
 asserts the stance. All BATTLE lines and the field hash unchanged (no preset fields a side without infantry). Selfcheck exit 0, 686 tests.
 Left for Task 8: `plan.axis` is fixed in hold (a holder's line keeps facing the foe's start centre if the foe swings round); `plan.since` is
 written, read by nobody yet. Timing margins: `test_half_the_power...` has about 6 s before the foe engages, the hill test closes near 25 s.
+
+## Task 8: the computer flanks with its cavalry and chases a broken foe
+
+`SideAI._wing_point(sim, side) -> Vector2` (INF when neither wing is free) and `SideAI._flank` (the cavalry branch of `_field`). In hold, advance and engage the riders
+`HOLD` at the wing point W facing the nearest foe; they charge once `AI_FLANK_ENGAGED` (0.2) of the infantry has a foe within `AI_ENGAGED_GAP` (3 m, edge to
+edge, read from `SimUnit.target`, so it costs nothing extra) and keep charging (`plan.flank`, sticky); in the charge stance everything charges as before. W is the
+foes' infantry front centre (the extreme nearest to us) moved across the line from our side to theirs by half the foes' infantry width (their lateral extent) plus
+`AI_FLANK_MARGIN` (25 m), pushed further out until no foe ranged unit's reach covers it, clamped `HOLD_MARGIN` inside the arena. A wing counts when no terrain is on it
+and the line from our infantry's centre to it is clear of blocked ground. Of two wings the one with fewer foe riders within `AI_FLANK_FOE_CAV` (40 m) wins; a tie keeps
+the wing already held (`plan.wing`), else the lower y. W is re-sent only when it moved more than `AI_FLANK_STEADY` (5 m), so a held wing is never re-banded (test).
+No free wing: the Task 7 two wings behind the line (`_wings`); in engage the riders charge as in Task 7. New data: `AI_FLANK_MARGIN`, `AI_FLANK_ENGAGED`, plus
+`AI_FLANK_FOE_CAV`, `AI_ENGAGED_GAP`, `AI_FLANK_STEADY` (the brief's 40 m, 3 m and "a few metres"). `plan` gained `wing` and `flank`.
+
+Rulings inside the task (the brief did not settle them):
+- **The chase of a broken foe is the charge stance, nothing more.** A broken foe (routed share >= `AI_BROKEN`) already makes every group `CHARGE`, a charging unit takes the
+  nearest foe, and routed units stay in the target grid, so riders ride them down (test: 20 routed foes ahead of the riders, hits on routed units are >= 80 % rear hits).
+  I added no pursuit order. Rallies were 0 in every scripted battle before and are 0 after (table); so there is nothing to count down.
+- **Riders wait for the infantry in engage too** (the brief says hold and advance, and Task 7 had riders charge when engage began): when an advance turns to engage the
+  riders keep their wing until 20 % is in contact. With no free wing, engage charges as in Task 7.
+- **The advance steers by the nearest foe that is not a rider** (`_nearest_line`; a rider only when nothing else is left). With the riders standing 25 m past the foe's line
+  end, the foe's advance and its engage test took them for "the nearest foe" and the whole foe line swung towards them (seen in a trace: the foe's line drifted 50 m sideways).
+- **A wing across a river is no wing** (`nav.line_clear` from our infantry to W). Without it, `crossing` sent the riders over the ford alone at 6 s, ahead of the
+  infantry on the bridge; they died to the Dead's chargers, the Dead's routed then rallied (132 / 55 / 82 `rally` events, 0 before) and the battle took 30 to 36 s instead
+  of 14.6. With the rule, `crossing` holds the Task 7 wings and is back to 14.1 to 17.4 s and 0 rallies. Task 9 (crossings) decides how riders cross.
+- **The test numbers.** The brief's "100 against 160" does not hold: 100 against 160 plain spearmen loses on every composition tried (the grid below). What holds on seeds
+  1 to 3 is 40 spearmen + 30 archers + 30 riders against 110 spearmen (odds 1.6, so the smaller side charges after the form time, riders already beside the line): the foe is
+  routed >= 35 % at 19, 18 and 32 s with 18, 18 and 33 of the 100 lost. "The riders' first ten hits are flank or rear" holds in total over seeds 1 to 3 (18 of 30), not for each
+  seed: seeds 1 to 3 give 9, 5 and 4 of ten (seed 4: 1). Which unit they strike first decides it: an end unit already turned to them takes a front hit, and the ten
+  hits are mostly one unit (a ten-rider band lands its first hits on one man). Over the first 40 hits it is 70 to 85 % flank or rear.
+
+Flank numbers (every side computer-played, `/tmp` scripts on the Task 7 fix checkout `a192ac1` against this tree):
+
+```
+riders' melee hits, field preset size 1.0 (all riders, whole battle)        flank or rear      on a routed unit
+  before (a192ac1)   seed 1  423 hits                                        254 (60 %)          234
+                     seed 2  475                                             313 (66 %)          301
+                     seed 3  468                                             303 (65 %)          279
+  after              seed 1  660                                             575 (87 %)          592
+                     seed 2  698                                             578 (83 %)          589
+                     seed 3  601                                             462 (77 %)          483
+smaller side (100 men: 50/30/20, 40/30/30, 40/20/40, 60/20/20, 30/30/40 spearmen/archers/riders) against 100..160 spearmen, 6 fights each (seeds 1-3, either side holding):
+                     100  110  120  130  140  160      wins of 180
+  before             2 of 6 for two compositions, 1 of 6 for one                                 5
+  after              6    6*   0    0    0    0        (*110: 3 of the 5 compositions)           48
+```
+
+So the flank plan turns a 100-man army with archers and riders from losing to a 100 or 110-man spearman army (5 wins in 60) into winning those (48 in 60); against 120 or more
+spearmen it still loses. Winners and dead, field and crossing
+(the table; wave battles and sieges are identical to the digit; mirror changes as its riders go to wings, seed 1 flips from the Dead's side to side 0):
+
+```
+                     BEFORE (Task 7 fix)                         AFTER
+mirror   s1  w1 t=13.8 dead 50/38 pk 1.00/.12 rally 0     w0 t=18.4 dead 40/57 pk .29/1.00 rally 2
+mirror   s2  w0 t=11.1 dead 34/46 pk .62/1.00 rally 0     w0 t=15.2 dead 45/59 pk .18/1.00 rally 0
+mirror   s3  w1 t=26.2 dead 57/39 pk .73/.32 rally 2      w1 t=13.7 dead 53/13 pk 1.00/.26 rally 0
+field    s1  w0 t=17.6 dead 20/191 rout 505 rally 0        w0 t=17.7 dead  5/420 rout 509 rally 0
+field    s2  w0 t=19.2 dead 19/271 rout 519 rally 0        w0 t=18.4 dead  3/451 rout 497 rally 0
+field    s3  w0 t=18.3 dead 23/235 rout 523 rally 0        w0 t=15.8 dead  8/333 rout 497 rally 0
+crossing s1  w0 t=14.6 dead 10/152 rally 0                 w0 t=15.2 dead  8/145 rally 0
+crossing s2  w0 t=14.8 dead 12/146 rally 0                 w0 t=14.1 dead  3/135 rally 0
+crossing s3  w0 t=14.4 dead  8/163 rally 0                 w0 t=17.4 dead 10/410 rally 0
+skirmish, last_stand, siege, defence (seeds 1-3): identical to the digit.
+```
+
+In `field` the Dead now lose 333 to 451 killed (191 to 271 before) and the Humans 3 to 8 (19 to 23): the riders (80 of them) come in on the flank and rear while the Dead are held at the line.
+Rallies: 0 in `field` and `crossing` before and after, and 2 in one `mirror` seed before (s3) and after (s1); nothing else rallies.
+
+Step cost (2000-unit `field --size=1.99 --profile`, limit 11.33 = Task 7's 10.30 + 10 %): 9.36, 9.24 and 9.34 ms (`think` 5.7, `move` 2.3, `orders` 0.46, `grid` 0.85), 1988 peak units,
+the battle ends at 24.1 s (30.3 s at Task 7): the Dead break sooner, so the step average has fewer engaged steps; not like-for-like but within the limit. `_wing_point` costs one pass over the units a second per
+side with riders. `test_field_hash_unchanged` 3353342400 -> 4114271224 on purpose. Selfcheck exit 0, `TESTS passed=696 failed=0`. Auto-resolve agreement not measured (Task 11 re-fits).
+
+Look (`build/shots/t8_8s_wing.png`, `t8_12s_flank.png`, `t8_22s.png`; the `render_battle_shot` units are small at 120 m, so I focused on the south wing): at 8 s the Humans' infantry block stands on the left, a
+separate blue clump (the riders) is already out towards the Dead's line and the Dead's grey columns are marching; at 12 s the blue riders lie against the south end of the Dead's block and the Dead's left part carries
+the red rout marks; at 22 s the field is a blue column pursuing and red chevrons over the fleeing Dead.
+Open for the controller: a foe that charges (odds >= 1.5, after 6 s) reaches the riders at W first, because W is 25 m beside its line; the riders hold (they fight what comes within 8 m) and the foe's line bends
+towards them. In the `field` and `mirror` presets it works; in a fight where the stronger side is the attacker and the riders are few it costs them (50 riders against 140 spearmen: the riders were killed at W before the infantry
+was engaged). A "riders in contact charge" rule would be a one-line addition if the owner sees it.
