@@ -207,3 +207,22 @@ func test_rng_state_survives_a_save() -> void:
 	var back := Campaign.from_state(CampaignState.from_dict(c.state.to_dict()))
 	T.eq(back.next_seed(), c.next_seed(), "same next number after reload")
 	T.ok(a != c.next_seed(), "numbers move on")
+
+
+## Task 11: beaten armies retreat, so after any field battle no two hostile armies stand on one node that is not a city
+## (a siege is such a node). Two computer factions play 40 rounds; at each round's start nobody shares a bare node.
+func test_no_hostile_armies_share_a_node_over_forty_rounds() -> void:
+	var c := fresh()
+	c.state.factions[0].controller = "ai"
+	for i in 40:
+		var r := c.advance()
+		if r.kind == "over":
+			break
+		var seen := { }
+		for a: Dictionary in c.state.armies:
+			if c.state.city_at(a.node) < 0:
+				T.ok(
+					seen.get(a.node, a.faction) == a.faction,
+					"round %d: hostile armies on node %d" % [i, a.node],
+				)
+			seen[a.node] = a.faction

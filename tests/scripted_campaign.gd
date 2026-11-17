@@ -23,6 +23,7 @@ func _initialize() -> void:
 	var winner := -1
 	var changes := 0
 	var taken := { } # faction -> cities it took (a neutral city entered counts)
+	var shared := 0 # rounds in which two hostile armies stood on one node that is not a city (a siege is such a node)
 	var owners_seen: Array[int] = []
 	for city in c.state.cities:
 		owners_seen.append(city.owner)
@@ -53,6 +54,8 @@ func _initialize() -> void:
 		elif r.kind == "turn":
 			if c.state.turn > max_turns:
 				break
+			if r.faction == 0:
+				shared += _hostile_on_one_node(c)
 			_bot_turn(c, r.faction)
 			c.end_turn()
 	var owners: Array[String] = []
@@ -70,11 +73,23 @@ func _initialize() -> void:
 			winner, changes, ",".join(took), ",".join(hired),
 		]
 	)
+	print("CAMPAIGN_NODES seed=%d hostile_shared=%d" % [seed, shared])
 	print(
 		"CAMPAIGN_SIEGE seed=%d sieges=%d assaults=%d sallies=%d starved=%d"
 		% [seed, c.stats.sieges, c.stats.assaults, c.stats.sallies, c.stats.starved]
 	)
 	quit(0)
+
+
+## How many nodes without a city hold armies of two factions at the start of a round (beaten armies retreat, so none).
+func _hostile_on_one_node(c: Campaign) -> int:
+	var n := 0
+	var seen := { } # node -> faction of the first army there
+	for a: Dictionary in c.state.armies:
+		if c.state.city_at(a.node) < 0 and seen.get(a.node, a.faction) != a.faction:
+			n += 1
+		seen[a.node] = a.faction
+	return n
 
 
 func _bot_turn(c: Campaign, faction: int) -> void:

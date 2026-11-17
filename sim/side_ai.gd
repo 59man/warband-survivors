@@ -101,7 +101,7 @@ static func _hold(sim: BattleSim, side: int, group: String, point: Vector2) -> v
 		sim.give_order(side, group, BattleSim.Order.HOLD, point)
 
 
-## Lanchester strength of `side` (the auto-resolve weights, CampaignData.AUTO_FIELD_CLASS_DPS): summed damage per second
+## Lanchester strength of `side` (the class weights GameData.AI_CLASS_DPS): summed damage per second
 ## times summed hit points of its fighting units (not dead, routed, fled or a structure). 0 with none.
 static func power(sim: BattleSim, side: int) -> float:
 	var dps := 0.0
@@ -113,9 +113,9 @@ static func power(sim: BattleSim, side: int) -> float:
 	return dps * hp
 
 
-## One unit's damage per second times its class weight (CampaignData.AUTO_FIELD_CLASS_DPS).
+## One unit's damage per second times its class weight (GameData.AI_CLASS_DPS).
 static func _dps(u: SimUnit) -> float:
-	return u.dmg / u.attack_time * CampaignData.AUTO_FIELD_CLASS_DPS.get(u.cls, 1.0)
+	return u.dmg / u.attack_time * GameData.AI_CLASS_DPS.get(u.cls, 1.0)
 
 
 ## `side`'s power over every other side's; INF against nobody (0 for a side with no power).

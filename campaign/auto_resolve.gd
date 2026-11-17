@@ -49,12 +49,26 @@ static func _totals(units: Dictionary, hero: String, field := false) -> Dictiona
 	for key: String in all:
 		var u: Dictionary = GameData.UNITS[key]
 		t.dps += all[key] * u.dmg / u.attack_time * weights.get(u.cls, 1.0)
-		t.hp += all[key] * u.hp
+		t.hp += all[key] * u.hp * (_morale_factor(u) if field else 1.0)
 	return t
 
 
+## What the loser of a battle keeps of `n` troops of one type: in a field battle AUTO_ROUT_KEEP of them, rounded down
+## (the routed army marches off, Campaign._retreat); in a siege none.
+static func keep_of(n: int, field: bool) -> int:
+	return floori(n * CampaignData.AUTO_ROUT_KEEP) if field else 0
+
+
+## A troop's hit points count (morale / MORALE.default) to AUTO_MORALE_POWER in a field battle: troops that rout early (the Dead's
+## swarm, hunters, shooters) are worth less than their hit points say, steady ones (spearmen, riders) more. The hero has no morale: 1.
+static func _morale_factor(u: Dictionary) -> float:
+	var steady: float = u.get("morale", GameData.MORALE.default) / GameData.MORALE.default
+	return pow(steady, CampaignData.AUTO_MORALE_POWER)
+
+
 ## Each side's strength varies by up to AUTO_JITTER; the stronger wins and, by the square law, keeps
-## sqrt(1 - weaker / stronger) of every troop type (the loss rounded down, the hero never lost), the loser loses
+## sqrt(1 - weaker / stronger) of every troop type (the loss rounded down, the hero never lost), the loser of a
+## field battle keeps AUTO_ROUT_KEEP of its troops (see keep_of) and loses the hero, the loser of a siege loses
 ## everything. Two sides only.
 static func resolve(setup: BattleSetup, rng: RandomNumberGenerator) -> BattleResult:
 	var s: Array[float] = []
@@ -68,12 +82,14 @@ static func resolve(setup: BattleSetup, rng: RandomNumberGenerator) -> BattleRes
 	var share := 1.0 - sqrt(1.0 - s[1 - r.winner] / maxf(s[r.winner], 0.001))
 	if _is_field(setup):
 		share = pow(share, CampaignData.AUTO_FIELD_LOSS)
+	var field := _is_field(setup)
 	for i in 2:
 		var d: Dictionary = setup.sides[i]
 		var alive := { }
 		var dead := { }
 		for key: String in d.units:
-			var lost: int = d.units[key] if i != r.winner else floori(d.units[key] * share)
+			var n: int = d.units[key]
+			var lost: int = floori(n * share) if i == r.winner else n - keep_of(n, field)
 			if lost > 0:
 				dead[key] = lost
 			if d.units[key] - lost > 0:

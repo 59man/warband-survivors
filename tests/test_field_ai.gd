@@ -55,7 +55,7 @@ func hill(at: Vector2, r := 12.0) -> Array[Dictionary]:
 func test_power_counts_fighting_units_only() -> void:
 	var s := duel({ spearman = 20 }, { spearman = 10, archer = 4 })
 	var d: Dictionary = GameData.UNITS.spearman
-	var one: float = d.dmg / d.attack_time * CampaignData.AUTO_FIELD_CLASS_DPS.inf
+	var one: float = d.dmg / d.attack_time * GameData.AI_CLASS_DPS.inf
 	T.near(
 		SideAI.power(s, 0),
 		20.0 * one * 20.0 * d.hp,

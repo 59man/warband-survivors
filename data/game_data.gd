@@ -403,9 +403,10 @@ const HOLD_MARGIN := 9.0 # a hold point is kept this far inside the arena edge (
 const WAR_CRY_TIME := 5.0 # attack speed doubled for this long
 const WAR_CRY_RADIUS := 20.0
 const WAR_CRY_WAIT := 20.0
+const AI_CLASS_DPS := { "inf": 1.0, "rng": 10.0, "cav": 0.5 } # a troop's damage per second counts this much by class in the computer's odds (the weights Tasks 7 to 9 were tuned with; auto-resolve's own field weights, CampaignData.AUTO_FIELD_CLASS_DPS, are fitted to fought battles and moved in Task 11)
 const AI_THINK_EVERY := 1.0 # seconds of sim time between a computer side's decisions
 ## The computer's field plan (phase 3, SideAI._field): it forms a line, shoots first and holds good ground. odds = its power over
-## its foes' (SideAI.odds, Lanchester with CampaignData.AUTO_FIELD_CLASS_DPS).
+## its foes' (SideAI.odds, Lanchester with AI_CLASS_DPS).
 const AI_FORM_TIME := 6.0 # seconds before a strong side (odds >= AI_CHARGE_ODDS) closes: it forms up first
 const AI_CHARGE_ODDS := 1.5 # at this odds, and after AI_FORM_TIME, every group charges
 const AI_BROKEN := 0.35 # a foe with this routed share (or nobody fighting) is broken: every group charges

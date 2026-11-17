@@ -628,7 +628,7 @@ func _battle_sides() -> Array[Dictionary]:
 ## or comes back in a new army at his faction's home city if it is gone. An assault won takes the city: owner changes,
 ## garrison and defending armies go (their troops count as lost), the attacker moves in. The winner gets LOOT_SHARE
 ## of the gold value of the loser's losses. Returns {winner_faction (-1 = nobody), lost: [{key: n}, {key: n}],
-## city_taken}.
+## city_taken}. After a field battle the loser's armies retreat (_retreat).
 func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 	var pb := state.pending_battle
 	var parts := _battle_sides()
@@ -688,6 +688,8 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 					var hero: String = GameData.FACTIONS[state.factions[a.faction].key].hero
 					state.heroes_out.append({ faction = a.faction, hero = hero, back = back })
 				state.armies.remove_at(army_index(id))
+	if pb.kind == "field" and r.winner >= 0:
+		_retreat(parts[1 - r.winner].armies)
 	var winner_faction: int = parts[r.winner].faction if r.winner >= 0 else -1
 	if winner_faction >= 0:
 		var value := 0
@@ -697,6 +699,23 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 	state.pending_battle = { }
 	_sync_sieges()
 	return { winner_faction = winner_faction, lost = lost, city_taken = taken }
+
+
+## The beaten armies of a field battle that are still there go to their faction's rally city and have no moves left
+## this round (routing leaves survivors, and two hostile armies left on one node would fight again at once). One
+## already standing on a city of its own faction stays as it is (a sally that failed, a besieger's relief).
+func _retreat(ids: Array) -> void:
+	for id: int in ids:
+		var i := army_index(id)
+		if i < 0:
+			continue
+		var a: Dictionary = state.armies[i]
+		var city := state.city_at(a.node)
+		if city >= 0 and state.cities[city].owner == a.faction:
+			continue
+		a.node = _rally_node(a.faction)
+		a.moves_left = 0
+		a.target = -1
 
 
 ## Gold a troop is worth: its hire price, or for a promoted type the value of the type below plus the promotion.
