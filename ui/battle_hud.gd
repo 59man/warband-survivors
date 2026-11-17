@@ -513,11 +513,16 @@ static func _field_help() -> String:
 		str(snappedf(m.outnumber_ratio, 0.1)),
 	]
 	t += "the Captain falls. It recovers with no foe within %d m, and near the Captain. At zero the unit routs: it ignores orders, runs from\n" % roundi(m.calm_r)
-	t += "the foe at x%.1f speed and is cut down from behind. A routed unit with no foe within %d m rallies and returns to its line; one that\n" % [
+	t += "the foe at x%.1f speed and is cut down from behind. A routed unit with no foe within %d m rallies and takes the order its band has\n" % [
 		m.rout_speed,
 		roundi(m.rally_safe),
 	]
-	t += "reaches the edge of the field has fled and survives. Markers over a band: amber chevron = wavering (morale low), red double chevron =\n"
+	t += "now; one that reaches the edge of the field has fled and survives. The Dead do not run: at zero they crumble, fighting on\n"
+	t += "at their order while they lose %d%% of their hit points a second, until their morale is back above %d%% (their marker is red too).\n" % [
+		roundi(m.crumble_rate * 100.0),
+		roundi(m.waver_at * 100.0),
+	]
+	t += "Markers over a band: amber chevron = wavering (morale low), red double chevron =\n"
 	t += "routing; the group rows of the order menu count them as \"(n wavering, n routing)\". A battle ends when a side has nobody left fighting: armies are beaten, not\n"
 	t += "killed. Humans and the Dead follow the same rules; only their units' numbers differ."
 	return t

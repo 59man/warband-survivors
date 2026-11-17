@@ -28,7 +28,7 @@ const AUTO_CLASS_DPS := { "inf": 1.0, "rng": 6.0, "cav": 0.5 } # a troop's damag
 # campaign's field (a river ground gets its river, the defender holds). Sieges keep the numbers above.
 const AUTO_FIELD_CLASS_DPS := { "inf": 1.0, "rng": 6.0, "cav": 1.0 } # a field battle's class weights
 const AUTO_FIELD_LOSS := 1.0 # a calculated field battle's winner loses the square law's share to this power (under 1: flatter, a close winner pays more)
-const AUTO_MORALE_POWER := 6.0 # a field battle counts a troop's hit points (morale / MORALE.default) to this power (0: plain hit points; troops that break early count less, no morale in a siege)
+const AUTO_MORALE_POWER := 1.0 # a field battle counts a troop's hit points (morale / MORALE.default) to this power (0: plain hit points; troops that break early count less, no morale in a siege)
 const AUTO_ROUT_KEEP := 0.25 # a calculated field battle's loser keeps this share of its troops (rounded down) and retreats; fitted to the fought loser's surviving share
 const BATTLE_TERRAIN := 12 # terrain features around a siege (a field battle takes its node's GROUND instead)
 # What a field battle's ground is made of (MAP.nodes[].ground), see BattleSetup.ground_terrain: a few large features and smaller

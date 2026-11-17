@@ -528,7 +528,7 @@ func _unit_shape(u: SimUnit) -> String:
 ## True when `u` wavers: a troop (not the hero or a structure) that is not routed and whose morale is under
 ## `MORALE.waver_at` of its maximum. One test for the marks and the order menu counts.
 func wavers(u: SimUnit) -> bool:
-	return not u.dead and not u.routed and u.max_morale > 0.0 and u.morale < GameData.MORALE.waver_at * u.max_morale
+	return not u.dead and not u.routed and not u.crumbling and u.max_morale > 0.0 and u.morale < GameData.MORALE.waver_at * u.max_morale
 
 
 ## Wavering and routing marks as `viewer` sees them: one `{pos, state, side, n}` per band and state. A band routs when
@@ -548,7 +548,7 @@ func morale_marks(viewer: int) -> Array[Dictionary]:
 			bands[k] = [0, 0, 0, Vector2.ZERO, Vector2.ZERO, u.side]
 		var b: Array = bands[k]
 		b[0] += 1
-		if u.routed:
+		if u.routed or u.crumbling: # a crumbling unit shows red like a runner
 			b[1] += 1
 			b[3] += u.pos
 		elif wavers(u):
@@ -574,7 +574,7 @@ func morale_counts(side: int, group: String) -> Dictionary:
 	for u in units:
 		if u.side != side or u.dead or u.max_morale <= 0.0 or not u.cls in gs:
 			continue
-		if u.routed:
+		if u.routed or u.crumbling:
 			out.rout += 1
 		elif wavers(u):
 			out.waver += 1
@@ -910,6 +910,8 @@ func _update(u: SimUnit) -> void:
 			prof_us.move -= dt # step() adds the whole loop to move; think is taken out of it
 		else:
 			_think(u)
+		if u.dead: # crumbled to death in its think
+			return
 
 	var t := u.target
 	if _wall[u.id]:
@@ -1078,19 +1080,7 @@ func _hit(u: SimUnit, t: SimUnit) -> void:
 		events.append({ kind = "gate_hit", attacker = u.id })
 	t.hp -= dmg
 	if t.hp <= 0.0:
-		t.dead = true
-		_dead[t.id] = 1
-		last_death = time
-		events.append({ kind = "death", id = t.id })
-		if morale_on:
-			_death_shock(t)
-		if _wall[t.id] == 2: # fell off its ladder: room for the next climber
-			_ladder_load[_ladder_of[t.id]] -= 1
-			_ladder_of.erase(t.id)
-		if t == gate: # the way is open, to everyone on one grid
-			nav.set_blocked(gate_rect, false)
-			_nav_own = null
-			events.append({ kind = "gate_break" })
+		_die(t)
 	elif morale_on and t.max_morale > 0.0:
 		var cost: float = GameData.MORALE.charged if charged else 0.0
 		if side == Combat.FLANK: # a ranged attacker's hit is always front
@@ -1101,16 +1091,34 @@ func _hit(u: SimUnit, t: SimUnit) -> void:
 			_shake(t, cost)
 
 
+## `t` is out of hit points: dead for every loop and grid, and what its death does to the others.
+func _die(t: SimUnit) -> void:
+	t.dead = true
+	_dead[t.id] = 1
+	last_death = time
+	events.append({ kind = "death", id = t.id })
+	if morale_on:
+		_death_shock(t)
+	if _wall[t.id] == 2: # fell off its ladder: room for the next climber
+		_ladder_load[_ladder_of[t.id]] -= 1
+		_ladder_of.erase(t.id)
+	if t == gate: # the way is open, to everyone on one grid
+		nav.set_blocked(gate_rect, false)
+		_nav_own = null
+		events.append({ kind = "gate_break" })
+
+
 # ---------- morale ----------
 
 
-## `u` loses `by` morale; at 0 it routs. Nothing for the dead, the routed (they only gain), the hero and structures.
+## `u` loses `by` morale (times MORALE.loss_scale); at 0 it breaks (_break). Nothing for the dead, the routed (they only
+## gain), the hero and structures.
 func _shake(u: SimUnit, by: float) -> void:
 	if u.dead or u.routed or u.max_morale <= 0.0:
 		return
-	u.morale -= by
+	u.morale = maxf(u.morale - by * GameData.MORALE.loss_scale, 0.0)
 	if u.morale <= 0.0:
-		_rout(u)
+		_break(u)
 
 
 ## A troop died (`t.dead` is set): every own troop within ally_death_r loses ally_death; a dead hero shakes his whole side.
@@ -1139,7 +1147,7 @@ func _death_shock(t: SimUnit) -> void:
 func _morale_step(u: SimUnit) -> void:
 	var rate := 0.0
 	if _near_foes >= GameData.MORALE.outnumber_min and _near_foes >= GameData.MORALE.outnumber_ratio * _near_friends:
-		rate -= GameData.MORALE.outnumber_rate
+		rate -= GameData.MORALE.outnumber_rate * GameData.MORALE.loss_scale
 	if u.morale < u.max_morale:
 		if _calm(u):
 			rate += GameData.MORALE.recover_rate
@@ -1149,11 +1157,33 @@ func _morale_step(u: SimUnit) -> void:
 			and u.pos.distance_squared_to(h.pos) <= GameData.WAR_CRY_RADIUS * GameData.WAR_CRY_RADIUS
 		):
 			rate += GameData.MORALE.hero_aura_rate
-	if rate == 0.0:
-		return
-	u.morale = minf(u.morale + rate * THINK_EVERY * STEP, u.max_morale)
-	if u.morale <= 0.0:
+	if rate != 0.0:
+		u.morale = clampf(u.morale + rate * THINK_EVERY * STEP, 0.0, u.max_morale)
+		if u.morale <= 0.0:
+			_break(u)
+	if u.crumbling:
+		_crumble(u)
+
+
+## A unit with no morale left. A runner routs; one that `breaks` "crumble" stays in its band and keeps fighting.
+func _break(u: SimUnit) -> void:
+	if u.breaks != "crumble":
 		_rout(u)
+	elif not u.crumbling:
+		u.crumbling = true
+		u.morale = 0.0
+		events.append({ kind = "crumble", id = u.id })
+
+
+## One think (0.2 s) of a crumbling unit: it stops once its morale is back above waver_at, else loses crumble_rate of
+## its max hp per second. With foes always near it never recovers, so it dies in max_hp / (crumble_rate x max_hp) s.
+func _crumble(u: SimUnit) -> void:
+	if u.morale > GameData.MORALE.waver_at * u.max_morale:
+		u.crumbling = false
+		return
+	u.hp -= GameData.MORALE.crumble_rate * u.max_hp * THINK_EVERY * STEP
+	if u.hp <= 0.0:
+		_die(u)
 
 
 ## No foe within calm_r of `u`.
@@ -1182,9 +1212,25 @@ func _rout_think(u: SimUnit) -> void:
 	if _run_from_foe(u):
 		u.morale += GameData.MORALE.rally_rate * THINK_EVERY * STEP
 		if u.morale >= GameData.MORALE.rally_at * u.max_morale:
-			u.routed = false
-			u.run = 0.0
-			events.append({ kind = "rally", id = u.id })
+			_rally(u)
+
+
+## `u` stops running. It stays in its band while any of the band's other living members still fights; otherwise the band's
+## order was given away while it ran (a routed unit is skipped by group_ids), and it joins its class band, which holds the
+## order its group has now.
+func _rally(u: SimUnit) -> void:
+	var with_band := false
+	for o in units:
+		if o != u and o.side == u.side and o.band == u.band and not o.dead and not o.routed:
+			with_band = true
+			break
+	u.routed = false
+	u.run = 0.0
+	if not with_band and u.band != -1:
+		_join_class_band(u)
+		u.shape = _unit_shape(u)
+		_orders_dirty = true
+	events.append({ kind = "rally", id = u.id })
 
 
 ## Sets where a routed unit runs: away from the nearest foe within rout_look, else the way to its side's edge. True when

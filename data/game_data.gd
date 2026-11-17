@@ -122,6 +122,7 @@ const UNITS := {
 		radius = 0.35,
 		cost = 8,
 		morale = 40.0,
+		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
 	"charger": {
 		name = "Charger",
@@ -138,6 +139,7 @@ const UNITS := {
 		breaks_walls = true, # an army with one can assault a walled city without ladders (campaign siege)
 		cost = 30,
 		morale = 50.0,
+		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
 	"shooter": {
 		name = "Hexer",
@@ -152,6 +154,7 @@ const UNITS := {
 		radius = 0.4,
 		cost = 20,
 		morale = 30.0,
+		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
 	# A siege structure, not a troop: nobody recruits it, it never moves and the sim keeps it out of every count and
 	# group. BattleSetup.gate sets its hit points for a battle. ranged_in: arrows (ranged_in) and cavalry (cav_in) do this share of their damage to it.
@@ -215,6 +218,10 @@ const BEATS := { "inf": "cav", "cav": "rng", "rng": "inf" }
 ## the unit routs: it runs rout_speed times its speed away from the nearest foe within rout_look (else to the arena edge
 ## nearest its side's start) and has fled at the edge. A routed unit with no foe within rally_safe gains rally_rate per
 ## second and rallies at rally_at times its max. waver_at: below this share of max a unit shows as wavering (Task 3).
+## loss_scale: every loss above (not the gains) is multiplied by it (owner, phase C: 35 % calmer). A unit block with
+## `breaks = "crumble"` (the Dead) does not run at 0: it keeps its order and fights, but loses crumble_rate of its max hp
+## per second until its morale is back above waver_at times its max. A rallied unit takes the order its band's living
+## members have now (BattleSim._rally).
 const MORALE := {
 	default = 50.0,
 	ally_death = 6.0,
@@ -235,6 +242,8 @@ const MORALE := {
 	rally_rate = 5.0,
 	rally_at = 0.5,
 	waver_at = 0.5,
+	loss_scale = 0.65,
+	crumble_rate = 0.04,
 }
 const ADV := 1.5 # damage multiplier with advantage
 const DISADV := 0.7 # damage multiplier against your counter
