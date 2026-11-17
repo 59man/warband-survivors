@@ -81,6 +81,8 @@ grey-rectangle town plan, plain battle ground).
   `.claude/worktrees/phase-3`, notes `docs/plans/phase-3-notes.md`, ledger
   `.claude/worktrees/phase-3/.superpowers/sdd/phase-3-battle-depth/progress.md` (gitignored; resume from it).
   Done and reviewed: Task 1 facing (f21d532), Task 2 morale and routing (71779d1), Task 3 markers (06b5fa9), Task 4 shapes (31f0f29), Task 5 rivers in the sim (97e9bf8), Task 6 rivers drawn (bec4685), Task 7 computer field plan (51d0b61; rulings: an outshot weak side and a strong non-holder advance), Task 8 flanks and chase (ee3b79f + notes beadc80), Task 9 river hold and force (edacf4e + review fix b8c77cd). Task 10 river grounds on the map (9b551da + review fix 07c5c7c). Next: Task 11 (retreat + auto-resolve re-fit), brief in the ledger.
+  **Owner 2026-11-17: after phase 3 he playtests it together with the earlier phases on `main`.** So Task 12 merges `phase-3` into `main`
+  (import + selfcheck there) and adds the phase 3 items to the owner playtest; then STOP and wait for his playtest: do not start phase 4.
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
   `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
   `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`
