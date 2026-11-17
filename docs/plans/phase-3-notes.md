@@ -480,3 +480,15 @@ that is MORALE and the odds, not the plan, and is not retuned here.
 2000-unit line (`field --size=1.99 --profile`): step_avg 10.30 / 10.20 ms (limit 13.2; Task 5 11.92 / 12.00; PROFILE think 6.7, move 2.3, orders 0.39), 1988 peak units, ends at 30.3 s.
 Look: `build/shots/t7_8s_close.png` (humans at 8 s: the infantry line moving out, archers in a column behind, riders at both ends) and `t7_12s_dead.png` (`--seconds=12 --focus=300,158
 --distance=60`: the Dead's block marching west with chargers on its wings, the humans' line closing from the left).
+
+### Task 7 review fix (controller)
+
+Review found that a side with no infantry never moved: `melee` counted riders, so a rider-only side (or riders whose infantry had died) was never
+"nothing to hold a line with"; it picked `advance`, but only the infantry anchor steps, so the riders stood on their wings and were shot, and the
+deaths kept the stall rule from firing (probe: 20 riders against 20 spearmen + 20 archers, wiped out at 31 s without moving). Now only infantry
+counts: with no infantry left the side charges (riders and shooters alone). `plan.hill` is always present (false until a hill is chosen).
+Tests: riders alone against archers charge, riders charge once their infantry is gone (both failed on the old code), the hill test asserts the
+holder chose a hill and the attacker none (its position alone could not fail), a held line keeps its bands from 8 s to 20 s, the no-foe test
+asserts the stance. All BATTLE lines and the field hash unchanged (no preset fields a side without infantry). Selfcheck exit 0, 686 tests.
+Left for Task 8: `plan.axis` is fixed in hold (a holder's line keeps facing the foe's start centre if the foe swings round); `plan.since` is
+written, read by nobody yet. Timing margins: `test_half_the_power...` has about 6 s before the foe engages, the hill test closes near 25 s.

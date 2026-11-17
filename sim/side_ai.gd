@@ -160,7 +160,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 				if u.ranged:
 					own_reach = maxf(own_reach, u.reach)
 					own_shots += _dps(u)
-				else:
+				elif u.cls == "inf": # riders alone cannot hold a line: with no infantry the side charges
 					melee += 1
 		else:
 			foe_n += 1
@@ -172,7 +172,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 		return # nobody to steer (the hero is not)
 	var s := sim.sides[side]
 	if s.plan.is_empty():
-		s.plan = { stance = "hold", anchor = s.start, axis = Vector2.ZERO, since = sim.time }
+		s.plan = { stance = "hold", anchor = s.start, axis = Vector2.ZERO, since = sim.time, hill = false }
 	var plan := s.plan
 	var stance: String = plan.stance
 	var strength := odds(sim, side)
@@ -199,7 +199,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 	var weak := strength < GameData.AI_HILL_ODDS
 	if plan.axis == Vector2.ZERO:
 		plan.axis = own_c.direction_to(foe_c)
-	if stance == "hold" and not plan.has("hill") and (weak or sim.holder == side):
+	if stance == "hold" and not plan.hill and (weak or sim.holder == side):
 		var best := _hill(sim, own_c, foe_c)
 		if not best.is_empty():
 			plan.hill = true
@@ -264,7 +264,7 @@ static func _stance(
 				and (sim.fighting(o.index) == 0 or sim.routed_share(o.index) >= GameData.AI_BROKEN)
 			)
 	if broken or melee == 0 or sim.time - sim.last_death >= GameData.AI_STALL:
-		return "charge" # a broken foe, nothing but shooters left, or two sides that both wait
+		return "charge" # a broken foe, no infantry left (riders and shooters alone), or two sides that both wait
 	if strength >= GameData.AI_CHARGE_ODDS:
 		return "charge" if sim.time >= GameData.AI_FORM_TIME else "advance"
 	if plan.stance == "engage":

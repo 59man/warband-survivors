@@ -190,7 +190,8 @@ func test_a_weak_holder_stands_on_a_hill_and_the_attacker_never_does() -> void:
 		off.distance_to(Vector2(90, 100)) > 12.0,
 		"the stronger side does not take its hill (at %s)" % str(off),
 	)
-	T.ok(s.time >= 25.0, "nobody had to close yet")
+	T.ok(s.sides[1].plan.hill, "the holder chose its hill")
+	T.ok(not s.sides[0].plan.hill, "the attacker chose none")
 
 
 func test_a_weak_side_that_is_not_the_holder_also_wants_a_hill() -> void:
@@ -345,6 +346,16 @@ func test_the_holder_of_an_equal_pair_holds_while_the_attacker_advances() -> voi
 	T.eq(s.order_of(1, "inf"), BattleSim.Order.HOLD, "its infantry hold")
 	T.eq(s.sides[0].plan.stance, "advance", "the attacker advances")
 	T.ok(mean_pos(living(s, 0, "inf")).x > A_AT.x + 30.0, "and has come on")
+	var bands := {}
+	for u in living(s, 1, "inf"):
+		bands[u.id] = u.band
+	run_to(s, 20.0)
+	T.eq(s.sides[1].plan.stance, "hold", "still holding at 20 s")
+	var moved := 0
+	for u in living(s, 1, "inf"):
+		if bands.get(u.id, u.band) != u.band:
+			moved += 1
+	T.eq(moved, 0, "a held line is not re-banded every second")
 
 
 func test_two_sides_that_both_wait_close_by_the_stall_rule() -> void:
@@ -408,7 +419,25 @@ func test_a_side_with_no_foe_in_sight_does_nothing_odd() -> void:
 	SideAI.think(s, 0)
 	s.step()
 	SideAI.think(s, 1)
-	T.ok(true, "no foe, no crash")
+	T.eq(s.sides[0].plan.stance, "charge", "nobody to wait for")
+	T.eq(s.sides[1].plan.size(), 0, "a side with nobody makes no plan")
+
+
+func test_riders_alone_against_archers_charge() -> void: # review: riders with no infantry stood in "advance" and were shot
+	var s := duel({ rider = 20 }, { spearman = 20, archer = 20 })
+	run_to(s, GameData.AI_FORM_TIME + 2.0)
+	T.eq(s.sides[0].plan.stance, "charge", "no infantry: the riders charge")
+	T.eq(s.order_of(0, "cav"), BattleSim.Order.CHARGE, "riders charge")
+
+
+func test_the_riders_charge_once_the_infantry_is_gone() -> void:
+	var s := duel({ spearman = 20, rider = 10 }, { spearman = 20, archer = 20 })
+	run_to(s, 3.0)
+	T.ok(s.sides[0].plan.stance != "charge", "a line with infantry forms first")
+	for u in living(s, 0, "inf"):
+		u.dead = true
+	SideAI.think(s, 0)
+	T.eq(s.sides[0].plan.stance, "charge", "infantry gone: the riders charge")
 
 
 func test_holder_is_carried_from_the_setup_and_the_campaign() -> void:
