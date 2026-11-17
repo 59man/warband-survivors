@@ -352,3 +352,6 @@ river is not drawn yet (Task 6), so the gap is read from the empty lane in the t
 terrain-free strip down the middle and the survivors; by 20 s the battle has ended). Nobody stands in the water: the test checks it every 15 steps for seeds 1 to 3.
 `test_step_cost_at_3000_units` (limit 17 ms) reads 16.9 to 17.3 here; it plays a plain field, not the river code. Its limit sits on the machine's noise (the main session may want to raise it).
 Selfcheck after the task: exit 0, `TESTS passed=659 failed=0` (on the 4th try: three runs ended on that 17 ms test alone; the same test on a clean checkout of Task 4's commit read 16.94, 17.47, 17.13 against this tree's 16.97, 17.00, 17.85, interleaved).
+Controller ruling after the Task 5 review: `test_step_cost_at_3000_units` limit 17.0 -> 19.0 ms (about 15.2 ms at Task 15; phase 3's facing, morale and shapes add about
+12 %, inside the phase's +30 % budget; 17 ms sat on machine noise). Review minors: the river test also reads the strip's two edge columns, a test that the same seed gives
+the same crossings, the `over_wall` comment, CLAUDE.md (seven scripted battles, `crossing`, `--river`).

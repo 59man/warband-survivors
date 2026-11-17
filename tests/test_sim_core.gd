@@ -274,7 +274,8 @@ func test_step_cost_at_3000_units(): # field x3, armies engaged: measure steps 3
 	print("SIM step at 3000 units: %.2f ms" % ms)
 	# ponytail: the 5 ms goal was missed with identical results (about 12 ms here, from 21.5); this guards the gain.
 	# Task 15: the field arena is twice as long and wide, so at step 300 the armies still march (about 15.2 ms, from 13.8).
-	T.ok(ms < 17.0, "step under 17 ms")
+	# Phase 3 (facing, morale, shapes) adds about 12 % (about 17 ms); 17 ms sat on machine noise, so the limit is 19 ms.
+	T.ok(ms < 19.0, "step under 19 ms")
 
 
 ## Placement order comes from the unit keys sorted as text, never from how StringName keys happen to sort in memory.

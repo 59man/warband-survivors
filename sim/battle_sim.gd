@@ -1043,6 +1043,7 @@ func _reshoot(u: SimUnit) -> void:
 
 ## True if the shot from `u` to `t` crosses wall ground (a tower, a unit posted on a wall and a target on one shoot
 ## over it freely). Tests the line on `u`'s own grid, so a defender may shoot out through its own standing gate.
+## Always false in a battle without a siege defender (`defender < 0`): arrows cross a river.
 func over_wall(u: SimUnit, t: SimUnit) -> bool:
 	if defender < 0 or nav == null or u.structure or u.on_wall or t.on_wall or t.structure:
 		return false

@@ -12,13 +12,13 @@ and `docs/design.md` (the approved design) when a task needs the why.
 - Play: `tools/play.sh` (imports first, then `godot --path .`; use it after a merge or a branch switch, or new
   fonts/models fail to load). It opens the main menu (new campaign, continue, load, quick battle, battle size). In a battle
   Esc or Start shows all controls (five help pages). Dev: `godot --path . -- --preset=siege [--seed=N]` starts a
-  battle at once (presets in `game/presets.gd`: skirmish, last_stand, mirror, field, siege, defence).
+  battle at once (presets in `game/presets.gd`: skirmish, last_stand, mirror, field, siege, defence, crossing).
 - Self-check, the one command to run before saying anything works: `tools/selfcheck.sh`. It parse-checks every
-  `.gd`, runs the tests (`godot --headless --path . -s tests/run.gd`, last line `TESTS passed=N failed=M`), six
+  `.gd`, runs the tests (`godot --headless --path . -s tests/run.gd`, last line `TESTS passed=N failed=M`), seven
   scripted battles with every side computer-played (`BATTLE preset=... step_avg=... peak_units=...` lines) and one
   scripted campaign (`CAMPAIGN ...` line), checks `assets/sounds/SOURCES.txt`, and exits non-zero on the first
   failure, a `SCRIPT ERROR`, or `last_stand` peaking under 300 units.
-- One scripted battle: `godot --headless --path . -s tests/scripted_battle.gd -- --preset=last_stand --seed=1`
+- One scripted battle: `godot --headless --path . -s tests/scripted_battle.gd -- --preset=last_stand --seed=1 [--size=N] [--profile] [--river]`
 - Scripted campaign (a bot plays the Humans): `godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1`
 - Siege balance measurement (about 2.5 min, `SIEGE` lines with targets): `godot --headless --path . -s tests/siege_balance.gd [-- --ladders=N]`
 - Auto-resolve against fought battles (about 75 s, `AUTO` and `AUTO_HOLDOUT` lines, targets in `docs/decisions.md`
@@ -26,7 +26,7 @@ and `docs/design.md` (the approved design) when a task needs the why.
 - Frame rate of the real game at three battle sizes (opens a window, owner runs it): `tools/perf_game.sh`
 - Screenshots on a virtual display, so the desktop is not touched (look at them for anything visible):
   - whole battle with HUD, real input path: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -- --shot=build/shots/battle`
-  - battle view only: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/b.png [--preset=..] [--seconds=10] [--hold] [--hill] [--ladders=N] [--ground=plain|hills|forest|marsh]`
+  - battle view only: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/b.png [--preset=..] [--seconds=10] [--hold] [--hill] [--ladders=N] [--ground=plain|hills|forest|marsh] [--river]`
     (a siege needs the camera on the town: `--preset=siege [--size=village|town|city] [--towers=N] --watch --focus=200,80 --distance=70`)
   - campaign screens: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -- --campaign-shot=build/shots/c [--shot=build/shots/b]`
   - unit models: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_units_shot.gd -- --out=build/shots/units.png [--action]`

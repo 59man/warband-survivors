@@ -37,10 +37,10 @@ func test_the_river_is_blocked_everywhere_but_in_the_crossings() -> void:
 		T.near(s.river.size.x, GameData.RIVER.width, 0.001, "as wide as RIVER.width")
 		T.near(s.river.position.x, ARENA.size.x * GameData.RIVER.at, 8.0, "in the middle of the field")
 		T.eq(s.crossings.size(), 2, "a bridge and a ford")
-		var x := s.river.get_center().x
-		for y in range(0, 200):
-			var p := Vector2(x, y + 0.5)
-			T.eq(s.nav.is_blocked(p), not in_a_crossing(s, p), "y %d at seed %d" % [y, seed])
+		for x: float in [s.river.position.x + 0.5, s.river.get_center().x, s.river.end.x - 0.5]:
+			for y in range(0, 200):
+				var p := Vector2(x, y + 0.5)
+				T.eq(s.nav.is_blocked(p), not in_a_crossing(s, p), "x %.1f y %d at seed %d" % [x, y, seed])
 		var kinds: Array[String] = []
 		for c: Dictionary in s.crossings:
 			kinds.append(c.kind)
@@ -68,6 +68,19 @@ func test_banks_and_crossing_mouths() -> void:
 		T.eq(s.crossing_mouth(k, -1, 5.0), Vector2(r.position.x - 5.0, r.get_center().y), "west mouth of %d" % k)
 		T.eq(s.crossing_mouth(k, 1, 5.0), Vector2(r.end.x + 5.0, r.get_center().y), "east mouth of %d" % k)
 		T.ok(not s.nav.is_blocked(s.crossing_mouth(k, 1, 3.0)), "the mouth is dry ground")
+
+
+func test_the_same_seed_gives_the_same_crossings() -> void:
+	var runs: Array = []
+	for i in 2:
+		var st := BattleSetup.new()
+		st.arena = ARENA
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7
+		st.add_river(rng)
+		runs.append(st.crossings)
+	T.eq(runs[0], runs[1], "identical crossings")
+	T.eq(runs[0].size(), 2, "two of them")
 
 
 func test_a_setup_without_a_river_has_none() -> void:
