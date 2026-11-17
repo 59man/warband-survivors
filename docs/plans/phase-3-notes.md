@@ -594,3 +594,11 @@ Riders' flank or rear share in `field`: 534 of 680 (79 %), 699 of 915 (76 %), 31
 Cost to name: the Dead's riders (chargers) wait at the Humans' wing and now charge whatever comes within 10 m, riders included, so riders meet riders earlier; in `field` the Humans lose a few more (9 to 23, was 3 to 8), `field` s2
 lasts 24.2 s (was 18.4) and 1 to 11 routed units rally (0 before): the opposing riders, no longer chasing the broken Dead as one body, let a few rally. `crossing` kills more of the Dead (405 to 420, was 135 to 410) because its riders, now
 holding behind the line, charge a foe on the bridge. Step cost (2000-unit line): 9.07 and 9.16 ms (limit 11.33), ends at 27.3 s. Selfcheck exit 0, `TESTS passed=697 failed=0`.
+
+### Task 8 review (controller)
+
+Review approved (0 Critical/Important). Accepted as they are: the contact rule is a bound from the riders' centre plus their spread, so riders
+spread out on the march may charge a closing rider mass early (field seed 1: 24 m at 9 s); W follows an advancing foe line, so the riders get a
+new HOLD band about once a second while it moves (same as the infantry in advance; it stops once the foe holds). In `field` the Humans reach the
+charge stance by 8 s (odds >= 1.5), so only the Dead flank there; the flank shows in `mirror` and the tests. The new rallies in `field` are plain
+behaviour (each rallier routed once, one twice; no stance flip-flop: `flank` is sticky and charge is final).

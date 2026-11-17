@@ -130,7 +130,7 @@ static func odds(sim: BattleSim, side: int) -> float:
 	return own / foes if foes > 0.0 else INF
 
 
-## The field plan, once a second, kept in SimSide.plan {stance, anchor, axis, since, hill}. Stances (see _stance):
+## The field plan, once a second, kept in SimSide.plan {stance, anchor, axis, since, hill, wing, flank}. Stances (see _stance):
 ## charge (every group; final), engage (the infantry and riders charge, the ranged keep pace behind them and shoot),
 ## advance (the infantry's anchor steps towards the foe, the line forms as it goes), hold (stand on the anchor). A weak side
 ## (odds < AI_HILL_ODDS) holds unless it is outshot (its foes' ranged damage per second is greater than its own: then it
@@ -421,7 +421,8 @@ static func _wing_point(sim: BattleSim, side: int) -> Vector2:
 	return best
 
 
-## True when a foe stands within AI_FLANK_CONTACT of the riders `cav` (one scan from their centre, less their spread): a
+## True when the nearest foe to the riders' centre is within AI_FLANK_CONTACT plus their spread (one scan; a loose bound on
+## "a foe within AI_FLANK_CONTACT of some rider", so riders spread out on the march may charge a closing mass a little early): a
 ## foe that charges the wing first must meet charging riders, not riders standing to be ridden down.
 static func _foe_near(sim: BattleSim, side: int, cav: Array[int]) -> bool:
 	var c := _centre(sim, cav)
