@@ -80,7 +80,7 @@ grey-rectangle town plan, plain battle ground).
   `docs/plans/phase-3-battle-depth.md` (12 tasks, on `main` too, 6f4f07b), branch `phase-3`, worktree
   `.claude/worktrees/phase-3`, notes `docs/plans/phase-3-notes.md`, ledger
   `.claude/worktrees/phase-3/.superpowers/sdd/phase-3-battle-depth/progress.md` (gitignored; resume from it).
-  Done and reviewed: Task 1 facing (f21d532), Task 2 morale and routing (71779d1), Task 3 markers (06b5fa9), Task 4 shapes (31f0f29), Task 5 rivers in the sim (97e9bf8). Next: Task 6 (rivers drawn).
+  Done and reviewed: Task 1 facing (f21d532), Task 2 morale and routing (71779d1), Task 3 markers (06b5fa9), Task 4 shapes (31f0f29), Task 5 rivers in the sim (97e9bf8), Task 6 rivers drawn (bec4685). Next: Task 7 (computer field plan).
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
   `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
   `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`
