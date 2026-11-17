@@ -421,6 +421,17 @@ static func _wing_point(sim: BattleSim, side: int) -> Vector2:
 	return best
 
 
+## True when a foe stands within AI_FLANK_CONTACT of the riders `cav` (one scan from their centre, less their spread): a
+## foe that charges the wing first must meet charging riders, not riders standing to be ridden down.
+static func _foe_near(sim: BattleSim, side: int, cav: Array[int]) -> bool:
+	var c := _centre(sim, cav)
+	var spread := 0.0
+	for id in cav:
+		spread = maxf(spread, sim.units[id].pos.distance_to(c))
+	var near := sim.nearest_enemy(side, c)
+	return near != null and near.pos.distance_to(c) - spread <= GameData.AI_FLANK_CONTACT
+
+
 ## The riders of `side` in hold, advance or engage (see _field): wait at the wing point W, facing the foe, until
 ## AI_FLANK_ENGAGED of the infantry (`inf`) has a foe in contact (then they charge, and keep charging); W is only sent
 ## again once it has moved AI_FLANK_STEADY. With no free wing they hold behind the line (_wings), in engage they charge.
@@ -441,7 +452,7 @@ static func _flank(
 			if t != null and not t.dead:
 				var gap: float = sim.units[id].pos.distance_to(t.pos) - sim.units[id].radius - t.radius
 				touching += 1 if gap <= GameData.AI_ENGAGED_GAP else 0
-		plan.flank = touching >= GameData.AI_FLANK_ENGAGED * inf.size()
+		plan.flank = touching >= GameData.AI_FLANK_ENGAGED * inf.size() or _foe_near(sim, side, cav)
 	if plan.flank:
 		sim.give_order(side, "cav", BattleSim.Order.CHARGE)
 		return

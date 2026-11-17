@@ -569,3 +569,28 @@ the red rout marks; at 22 s the field is a blue column pursuing and red chevrons
 Open for the controller: a foe that charges (odds >= 1.5, after 6 s) reaches the riders at W first, because W is 25 m beside its line; the riders hold (they fight what comes within 8 m) and the foe's line bends
 towards them. In the `field` and `mirror` presets it works; in a fight where the stronger side is the attacker and the riders are few it costs them (50 riders against 140 spearmen: the riders were killed at W before the infantry
 was engaged). A "riders in contact charge" rule would be a one-line addition if the owner sees it.
+
+### Task 8 fix round 1: riders at the wing charge a foe that reaches them (controller ruling 3)
+
+`_flank` now also sets `plan.flank` when a foe stands within `AI_FLANK_CONTACT` (10 m) of the riders: `_foe_near` takes the riders' centre, one `nearest_enemy` scan (once a second per
+side with riders), and subtracts the riders' spread (their largest distance from the centre), so it means "a foe within 10 m of some rider" for the cost of one scan, not one per rider. First try was 20 m:
+that fired at the wing point itself (W is only `AI_FLANK_MARGIN` 25 m beside the foe's end, the band is about 8 m wide), so the riders charged on arrival; 10 m does not (all earlier tests green).
+Test `test_riders_at_the_wing_charge_a_foe_that_reaches_them` (50 spearmen + 50 riders against 140 spearmen charging from 160 m, seeds 1-3): the riders charge before they have taken five hits. RED without the rule:
+seed 1 took 28 hits and seed 2 took 35 before the plan fired (seed 3 passed by luck); GREEN with it. `test_field_hash_unchanged` is unchanged (its side 0 is a person, and the Dead's riders did not reach it).
+
+After (final code; before = the Task 8 table above; dead = killed, side 0/side 1):
+```
+mirror   s1  w0 t=25.2 dead 51/52 pk .56/1.00 rally 5     (was w0 18.4, 40/57, rally 2)
+mirror   s2  w0 t=10.7 dead 13/56 pk .04/1.00 rally 0     (was w0 15.2, 45/59)
+mirror   s3  w1 t=12.8 dead 46/15 pk 1.00/.02 rally 0     (was w1 13.7, 53/13)
+field    s1  w0 t=17.2 dead  9/403 rout 508 rally 1       (was 17.7, 5/420, rally 0)
+field    s2  w0 t=24.2 dead 15/541 rout 482 rally 11      (was 18.4, 3/451, rally 0)
+field    s3  w0 t=17.6 dead 23/307 rout 488 rally 11      (was 15.8, 8/333, rally 0)
+crossing s1  w0 t=17.7 dead  9/405 rally 0                (was 15.2, 8/145)
+crossing s2  w0 t=19.6 dead  0/420 rally 0                (was 14.1, 3/135)
+crossing s3  w0 t=18.0 dead  6/414 rally 0                (was 17.4, 10/410)
+```
+Riders' flank or rear share in `field`: 534 of 680 (79 %), 699 of 915 (76 %), 319 of 514 (62 %), against 87, 83 and 77 % before this fix. skirmish, last_stand, siege, defence unchanged to the digit.
+Cost to name: the Dead's riders (chargers) wait at the Humans' wing and now charge whatever comes within 10 m, riders included, so riders meet riders earlier; in `field` the Humans lose a few more (9 to 23, was 3 to 8), `field` s2
+lasts 24.2 s (was 18.4) and 1 to 11 routed units rally (0 before): the opposing riders, no longer chasing the broken Dead as one body, let a few rally. `crossing` kills more of the Dead (405 to 420, was 135 to 410) because its riders, now
+holding behind the line, charge a foe on the bridge. Step cost (2000-unit line): 9.07 and 9.16 ms (limit 11.33), ends at 27.3 s. Selfcheck exit 0, `TESTS passed=697 failed=0`.

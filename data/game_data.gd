@@ -420,6 +420,7 @@ const AI_FLANK_MARGIN := 25.0 # metres beyond the foe line's end where the rider
 const AI_FLANK_ENGAGED := 0.2 # the riders charge when this share of the infantry has a foe in contact
 const AI_FLANK_FOE_CAV := 40.0 # of two free wings, the one with fewer foe riders within this many metres of it wins
 const AI_ENGAGED_GAP := 3.0 # a foe this close (edge to edge) is in contact
+const AI_FLANK_CONTACT := 10.0 # riders waiting at the wing charge when a foe comes this close to one of them (a second's march; the wing point is AI_FLANK_MARGIN from the foe line)
 const AI_FLANK_STEADY := 5.0 # the wing point must move this far before the riders are sent to it again
 
 ## Battle size (owner, 2026-11-14: 500 to 3000 units on the desktop, fallback about 1000). The setting multiplies every

@@ -285,3 +285,31 @@ func test_a_smaller_army_with_the_flank_charge_routs_the_larger_one() -> void:
 			lost < own / 2,
 			"seed %d: before the smaller has lost half (%d of %d)" % [seed, lost, own],
 		)
+
+
+## A large foe that charges early reaches the riders at W first: they must charge as it comes, not stand to be ridden down.
+## (the riders are in contact with it before the line is: they charge before they have taken five hits)
+func test_riders_at_the_wing_charge_a_foe_that_reaches_them() -> void:
+	for seed in [1, 2, 3]:
+		var s := duel(
+			{ spearman = 50, rider = 50 },
+			{ spearman = 140 },
+			[],
+			0,
+			seed,
+			Vector2(200, 100),
+		)
+		var taken := 0
+		var at := -1.0
+		while s.time < 40.0 and not s.over() and at < 0.0:
+			s.step()
+			for e in s.events:
+				if (
+					e.kind == "hit" and s.units[e.target].side == 0
+					and s.units[e.target].cls == "cav"
+				):
+					taken += 1
+			if s.sides[0].plan.get("flank", false) or s.sides[0].plan.get("stance", "") == "charge":
+				at = s.time
+		T.ok(at > 0.0, "seed %d: the riders charged (at %.1f s)" % [seed, at])
+		T.ok(taken <= 5, "seed %d: before they were ridden down (%d hits taken)" % [seed, taken])
