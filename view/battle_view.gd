@@ -5,6 +5,7 @@ extends Node3D
 ## stays flat, a hill only lifts what is drawn on it.
 
 # View tuning (not rules data). Colours are muted on purpose: grimdark, overcast, cold.
+const WATER_SHADER := preload("res://view/water.gdshader") # murky water, muddy banks, shallow ford
 const GROUND_SHADER := preload("res://view/ground.gdshader") # mud, ruts and grass patches from world-space noise
 const NOISE_SIZE := 256 # pixels of the seamless noise the ground shader samples
 const OUTER_GROUND_TINT := Color("#5a5a52") # multiplies the ground look: darker beyond the arena edge
@@ -19,13 +20,11 @@ const TREE_TRUNK := Color("#4a3622")
 const TREE_AREA := 8.0 # m2 of forest per tree
 const MARSH_TINT := Color("#3a5656") # black-green bog water over the same mud
 const MARSH_ROUGHNESS := 0.15
-const WATER_COLOUR := Color("#1d3038") # river water: darker and bluer than the marsh
-const WATER_STRIPE := Color("#496068") # the faint flow stripes
 const WATER_LIFT := 0.03 # metres the water lies above the ground
 const BRIDGE_LIFT := 0.12 # metres the bridge deck is above the ground: units on it stand at this height
 const PLANK_COLOUR := Color("#6a5238")
 const RAIL_COLOUR := Color("#3e2f20")
-const FORD_GRAVEL := Color("#9a8a62") # pale gravel under the ford's thin water
+const STONE_COLOUR := Color("#4a4034") # stones in the ford
 const REED_COLOUR := Color("#7b7448")
 const REED_AREA := 5.0 # m2 of marsh per reed tuft
 const SUN_COLOUR := Color("#c2d0ea") # cold, low
@@ -521,57 +520,43 @@ func _build_ground() -> void:
 
 
 ## The river from sim state: water for each stretch between the crossings, a bridge deck with rails and a ford of
-## gravel under thin water. A handful of meshes, built once.
+## gravel under thin water. Seven meshes on the crossing preset, built once, no per-frame work.
 func _build_river() -> void:
-	var water := _matte(WATER_COLOUR)
-	water.roughness = 0.2
-	var stripe := _matte(WATER_STRIPE)
-	stripe.albedo_color.a = 0.5
-	stripe.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	for b: Dictionary in _sim.blocks:
 		if b.piece == "river":
-			var n := _water_node(b.rect, water, stripe)
-			n.name = "Water_%d" % river_nodes.size()
-			_add_river_node(n)
+			_add_river_node(_water_node(b.rect, 0.0), "Water")
 	for c: Dictionary in _sim.crossings:
-		var r: Rect2 = c.rect
-		var n: Node3D
 		if c.kind == "bridge":
-			_bridges.append(r)
-			n = _bridge_node(r, water)
+			_bridges.append(c.rect)
+			_add_river_node(_bridge_node(c.rect), "Bridge")
 		else:
-			n = _ford_node(r, water)
-		n.name = "%s_%d" % [str(c.kind).capitalize(), river_nodes.size()]
-		_add_river_node(n)
+			_add_river_node(_ford_node(c.rect), "Ford")
 
 
-func _add_river_node(n: Node3D) -> void:
+func _add_river_node(n: Node3D, prefix: String) -> void:
+	n.name = "%s_%d" % [prefix, river_nodes.size()]
 	add_child(n)
 	river_nodes.append(n)
 
 
-## A flat slab of water over `rect` (sim coordinates) with three pale flow stripes along the river.
-func _water_node(rect: Rect2, water: Material, stripe: Material) -> Node3D:
+## A node at the middle of `rect` (sim coordinates) holding one water plane (view/water.gdshader); `shallow` 1 makes a ford.
+func _water_node(rect: Rect2, shallow: float) -> Node3D:
 	var root := Node3D.new()
 	var c := rect.get_center()
 	root.position = Vector3(c.x, 0.0, c.y)
-	var slab := BoxMesh.new()
-	slab.size = Vector3(rect.size.x, 0.02, rect.size.y)
-	root.add_child(_mesh_node(slab, water, WATER_LIFT))
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var bar := BoxMesh.new()
-	bar.size = Vector3(0.35, 0.02, 5.0)
-	for i in maxi(floori(rect.size.y / 9.0), 1):
-		var x := rect.size.x * (0.25 if i % 2 == 0 else -0.2)
-		st.append_from(bar, 0, Transform3D(Basis(), Vector3(x, WATER_LIFT + 0.02, -rect.size.y / 2.0 + 4.0 + i * 9.0)))
-	root.add_child(_mesh_node(st.commit(), stripe))
+	var plane := PlaneMesh.new()
+	plane.size = rect.size
+	var m := ShaderMaterial.new()
+	m.shader = WATER_SHADER
+	m.set_shader_parameter(&"noise", _get_ground_noise())
+	m.set_shader_parameter(&"shallow", shallow)
+	root.add_child(_mesh_node(plane, m, WATER_LIFT))
 	return root
 
 
 ## A bridge over `rect`: water under it, a plank deck at BRIDGE_LIFT, a rail with posts on each side.
-func _bridge_node(rect: Rect2, water: Material) -> Node3D:
-	var root := _water_node(rect, water, _matte(WATER_STRIPE))
+func _bridge_node(rect: Rect2) -> Node3D:
+	var root := _water_node(rect, 0.0)
 	var plank := BoxMesh.new()
 	plank.size = Vector3(0.6, 0.1, rect.size.y - 0.4)
 	var st := SurfaceTool.new()
@@ -593,15 +578,11 @@ func _bridge_node(rect: Rect2, water: Material) -> Node3D:
 	return root
 
 
-## A ford over `rect`: pale gravel bed, a few stones, and thin translucent water over it (the ground shows through).
-func _ford_node(rect: Rect2, water: Material) -> Node3D:
-	var root := Node3D.new()
-	var c := rect.get_center()
-	root.position = Vector3(c.x, 0.0, c.y)
-	var bed := BoxMesh.new()
-	bed.size = Vector3(rect.size.x, 0.02, rect.size.y)
-	root.add_child(_mesh_node(bed, _matte(FORD_GRAVEL), 0.02))
+## A ford over `rect`: the water shader as shallow gravel and mud (fading into the deep water at both ends) and a few stones.
+func _ford_node(rect: Rect2) -> Node3D:
+	var root := _water_node(rect, 1.0)
 	var rng := RandomNumberGenerator.new()
+	var c := rect.get_center()
 	rng.seed = hash(Vector2i(roundi(c.x * 10.0), roundi(c.y * 10.0)))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -610,16 +591,10 @@ func _ford_node(rect: Rect2, water: Material) -> Node3D:
 	stone.height = 0.3
 	stone.radial_segments = 6
 	stone.rings = 3
-	for i in 14:
-		var t := Transform3D(Basis().scaled(Vector3.ONE * rng.randf_range(0.6, 1.4)), Vector3(rng.randf_range(-0.45, 0.45) * rect.size.x, 0.05, rng.randf_range(-0.45, 0.45) * rect.size.y))
+	for i in 18:
+		var t := Transform3D(Basis().scaled(Vector3.ONE * rng.randf_range(0.6, 1.5)), Vector3(rng.randf_range(-0.4, 0.4) * rect.size.x, WATER_LIFT + 0.03, rng.randf_range(-0.35, 0.35) * rect.size.y))
 		st.append_from(stone, 0, t)
-	root.add_child(_mesh_node(st.commit(), _matte(FORD_GRAVEL.lightened(0.25))))
-	var thin := _matte(WATER_COLOUR)
-	thin.albedo_color.a = 0.18
-	thin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var film := BoxMesh.new()
-	film.size = Vector3(rect.size.x, 0.01, rect.size.y)
-	root.add_child(_mesh_node(film, thin, WATER_LIFT + 0.02))
+	root.add_child(_mesh_node(st.commit(), _matte(STONE_COLOUR)))
 	return root
 
 

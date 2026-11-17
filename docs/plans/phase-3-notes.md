@@ -358,11 +358,11 @@ the same crossings, the `over_wall` comment, CLAUDE.md (seven scripted battles, 
 
 ## Task 6: Rivers, bridges and fords drawn
 
-`BattleView._build_river` (called from `setup`): `river_nodes` has one `Water_<i>` per river block (the stretches between the crossing gaps), one
-`Bridge_<i>` and one `Ford_<i>` per crossing. Water: a flat dark blue-grey slab (`WATER_COLOUR`, lift 3 cm) with pale flow bars; bridge: water under a
-plank deck (`BRIDGE_LIFT` 12 cm, planks across the river, a rail and five posts each side); ford: gravel bed, stones, a thin translucent water film.
-`ground_height_at` returns `BRIDGE_LIFT` inside a bridge gap; `_build_feature` ignores `"ford"` (drawn with the river). `CityView` is now built only for
-`sim.kind == "siege"` (was `sim.nav != null`, which a river also sets). Help page 5 text from Task 5 unchanged (it matches what is drawn). The deployment
-camera and `_start_focus` unchanged. Frame cost: no per-frame work added; about 4 river nodes with 2 to 4 meshes each, 3 to 4 extra draw calls per
-frame on `crossing` (plain boxes, one material each, no shadows beyond the sun's). Tests: 3 added to `tests/test_battle_view.gd`.
-Screenshots: `build/shots/t6_crossing.png`, `t6_bridge.png`, `t6_ford.png`, `t6_field.png`.
+`BattleView._build_river` (from `setup`): `river_nodes` has one `Water_<i>` per river block (stretches between the crossing gaps), one `Bridge_<i>` and
+one `Ford_<i>` per crossing. Look (after the controller's review): `view/water.gdshader` on a `PlaneMesh` per strip, world-space noise like the ground
+shader: murky green-brown water, sparse soft flow streaks, both banks fade to dark mud; the ford is the same shader with `shallow = 1` (mottled brown
+gravel under thin water, fading into deep water at both ends) plus stones; the bridge is water under a plank deck (`BRIDGE_LIFT` 12 cm) with rails and
+posts. `ground_height_at` returns `BRIDGE_LIFT` in a bridge gap; `_build_feature` ignores `"ford"`. `CityView` only for `sim.kind == "siege"`.
+Help page 5 unchanged. Frame cost, counted on `crossing`: 5 river nodes, 8 MeshInstance3D, 8 draw surfaces (3 water strips, bridge = water + planks +
+rails, ford = water + stones), one shader material per water plane, no per-frame work. Tests: 3 in `tests/test_battle_view.gd`.
+Screenshots: `build/shots/t6_crossing.png`, `t6_bridge.png`, `t6_bridge_close.png`, `t6_ford.png`, `t6_field.png`.
