@@ -3,6 +3,22 @@ extends RefCounted
 ## Pure hit rules. No state, no randomness.
 
 
+const FRONT := 0
+const FLANK := 1
+const REAR := 2
+
+
+## Where `a`'s hit lands on `t`: FRONT, FLANK or REAR (GameData.FLANK_COS / REAR_COS). Always FRONT for a ranged
+## attacker or a structure.
+static func hit_side(a: SimUnit, t: SimUnit) -> int:
+	if a.ranged or t.structure:
+		return FRONT
+	var d := t.facing.dot(t.pos.direction_to(a.pos))
+	if d > GameData.FLANK_COS:
+		return FRONT
+	return REAR if d < GameData.REAR_COS else FLANK
+
+
 static func hit_multiplier(a: SimUnit, t: SimUnit) -> float:
 	var m := 1.0
 	if GameData.BEATS.get(a.cls) == t.cls:
@@ -21,9 +37,15 @@ static func hit_multiplier(a: SimUnit, t: SimUnit) -> float:
 static func charge_applies(a: SimUnit, t: SimUnit) -> bool:
 	if a.ranged or a.charge <= 1.0 or a.run < GameData.CHARGE_RUN or a.mods.has("no_charge"):
 		return false
-	return not (t.cls == "inf" and t.run == 0.0) # standing infantry is braced
+	return not (t.cls == "inf" and t.run == 0.0 and hit_side(a, t) == FRONT) # standing infantry is braced from the front
 
 
 static func damage(a: SimUnit, t: SimUnit) -> float:
 	var d := a.dmg * hit_multiplier(a, t)
+	if not a.ranged:
+		var side := hit_side(a, t)
+		if side == FLANK:
+			d *= GameData.FLANK_DMG
+		elif side == REAR:
+			d *= GameData.REAR_DMG
 	return d * a.charge if charge_applies(a, t) else d

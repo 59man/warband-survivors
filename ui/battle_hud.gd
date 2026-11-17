@@ -407,7 +407,7 @@ func _clock(seconds: float) -> String:
 	return "%d:%02d" % [floori(seconds / 60.0), int(seconds) % 60]
 
 
-## The help in three pages, each short enough for the panel at 1280x800 with the 18 px font. Terrain rules come
+## The help in four pages, each short enough for the panel at 1280x800 with the 18 px font. Terrain rules come
 ## from GameData.TERRAIN, numbers from GameData: the text follows the rules.
 static func help_pages() -> Array[String]:
 	var c := "CONTROLS   keyboard and mouse  /  gamepad\n"
@@ -456,7 +456,7 @@ static func help_pages() -> Array[String]:
 		GameData.CHARGE_RUN,
 		best_cav_charge,
 	]
-	o += "No bonus against infantry that stands still (braced), and none in forest or marsh. Pull back and charge again.\n"
+	o += "No bonus against infantry that stands still and is hit from the front (braced), and none in forest or marsh. Pull back and charge again.\n"
 	o += "BEFORE THE BATTLE: it starts paused, the zone where you may stand is outlined. Select troops, then right click to place\n"
 	o += "them at the point or right drag a line to place them along it; Start begins the battle. Defending a town: a line\n"
 	o += "that starts on a wall or tower puts ranged troops and infantry on it, the rest stand inside behind it. Troops on walls take no orders."
@@ -464,12 +464,28 @@ static func help_pages() -> Array[String]:
 	for k: String in GameData.TERRAIN:
 		t += "%s: %s\n" % [GameData.TERRAIN[k].name, GameData.TERRAIN[k].desc]
 	t += _siege_help()
-	return [c, o, t.strip_edges()]
+	return [c, o, t.strip_edges(), _field_help()]
 
 
 ## All the pages as one text.
 static func help_text() -> String:
 	return "\n".join(help_pages())
+
+
+## The field rules page (later phase 3 rules add their paragraphs here), numbers from GameData.
+static func _field_help() -> String:
+	var t := "FIELD RULES   the same for every side\n"
+	t += "FACING: a melee hit from within %d degrees of the front of the target is a front hit. From the sides (up to %d degrees round) it\n" % [
+		roundi(rad_to_deg(acos(GameData.FLANK_COS))),
+		roundi(rad_to_deg(acos(GameData.REAR_COS))),
+	]
+	t += "does x%.2f damage, from behind x%.1f. Arrows and hits on gates are always front hits. A unit faces the way it last moved or\n" % [
+		GameData.FLANK_DMG,
+		GameData.REAR_DMG,
+	]
+	t += "fought; troops holding a line face the way the line faces. Infantry that stands still braces against a charge from the front\n"
+	t += "only: a charge into its side or back gets the full bonus."
+	return t
 
 
 ## The siege rules, from the numbers in GameData; the same for the side that attacks and the side that holds the town.

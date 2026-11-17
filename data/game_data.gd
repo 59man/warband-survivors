@@ -202,6 +202,13 @@ const DISADV := 0.7 # damage multiplier against your counter
 
 ## A melee unit that ran at least this many metres without stopping multiplies its first hit by its charge stat.
 const CHARGE_RUN := 6.0
+## Facing: where a melee hit lands, by d = (target facing . direction from the target to the attacker). d > FLANK_COS
+## (within 60 degrees of its front) is a front hit, d < REAR_COS (more than 120 degrees round) a rear hit, else a flank
+## hit. A flank hit does FLANK_DMG times the damage, a rear hit REAR_DMG. Arrows and hits on structures are always front.
+const FLANK_COS := 0.5
+const REAR_COS := -0.5
+const FLANK_DMG := 1.25
+const REAR_DMG := 1.5
 ## A unit with reach >= this is ranged.
 const RANGED_REACH := 5.0
 ## A ranged shot may not cross a wall unless the shooter or its target stands on a wall-top, or the shooter has `arc`

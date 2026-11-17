@@ -840,6 +840,7 @@ func can_shoot(u: SimUnit, t: SimUnit) -> bool:
 
 func _hit(u: SimUnit, t: SimUnit) -> void:
 	var charged := Combat.charge_applies(u, t)
+	var side := Combat.hit_side(u, t)
 	var dmg := Combat.damage(u, t)
 	u.blocked = false
 	if u.ranged and over_wall(u, t):
@@ -847,7 +848,14 @@ func _hit(u: SimUnit, t: SimUnit) -> void:
 	u.cooldown = u.attack_time * (0.5 if u.buff_time > 0.0 else 1.0)
 	u.run = 0.0
 	events.append(
-		{ kind = "hit", attacker = u.id, target = t.id, ranged = u.ranged, charged = charged }
+		{
+			kind = "hit",
+			attacker = u.id,
+			target = t.id,
+			ranged = u.ranged,
+			charged = charged,
+			side = side,
+		}
 	)
 	if t == gate:
 		events.append({ kind = "gate_hit", attacker = u.id })
@@ -1352,6 +1360,9 @@ func _think(u: SimUnit) -> void:
 		var lim := maxf(rch, GameData.HOLD_ENGAGE)
 		var t := _nearest(u, u.slot, lim)
 		u.target = t if t != null and u.slot.distance_squared_to(t.pos) <= lim * lim else null
+		if u.target == null and u.pos.distance_to(u.slot) <= GameData.SLOT_TOLERANCE:
+			var b: Dictionary = s.bands[u.band] # at its slot with nothing to fight: faces the way its formation does
+			u.facing = s.facing if b.order == Order.FOLLOW else b.facing
 	else:
 		u.mode = Mode.FREE
 		u.target = _nearest(u, u.pos)
