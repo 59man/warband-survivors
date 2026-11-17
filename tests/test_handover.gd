@@ -377,13 +377,22 @@ func test_river_ground_same_seed_same_setup() -> void:
 	T.eq(a.crossings, b.crossings, "same crossings")
 
 
-func test_river_ground_never_in_a_siege_or_sally() -> void: # the battle is moved onto river node 6, so only the kind guard keeps the river out
+func test_river_ground_never_in_a_siege_or_sally() -> void: # the battle is moved onto river node 6, so only the guard keeps the river out
 	T.ok(CampaignData.GROUND[CampaignData.MAP.nodes[6].ground].get("river", false), "node 6 is a river ground")
-	for kind in ["siege", "sally"]:
-		var c := with_siege()
-		c.state.pending_battle.kind = kind
-		c.state.pending_battle.node = 6
-		T.ok(c.battle_setup(1.0).rivers.is_empty(), "a %s has no river" % kind)
+	var siege := with_siege()
+	siege.state.pending_battle.node = 6
+	T.eq(siege.state.pending_battle.kind, "siege", "a siege")
+	T.ok(siege.battle_setup(1.0).rivers.is_empty(), "a siege has no river")
+	var c := with_siege() # a real sally: the city's owner sallies out of the besieged city (kind "field", sally = true)
+	var city: int = c.state.pending_battle.city
+	c.state.pending_battle = { }
+	c.state.current = c.state.cities[city].owner
+	var pb := c.sally(city)
+	T.ok(not pb.is_empty(), "the sally is pending")
+	T.eq(pb.kind, "field", "a sally is a field battle")
+	T.ok(pb.get("sally", false), "flagged as a sally")
+	pb.node = 6
+	T.ok(c.battle_setup(1.0).rivers.is_empty(), "a sally has no river")
 
 
 func test_river_ground_save_unchanged() -> void:
@@ -431,6 +440,18 @@ func test_a_beaten_army_retreats_to_its_rally_city() -> void:
 		CampaignData.ARMY_MOVES,
 		"moves are back next round",
 	)
+
+
+func test_a_drawn_field_battle_sends_both_surviving_armies_home() -> void:
+	var c := with_field_battle()
+	var st := c.battle_setup(1.0)
+	var r := all_alive(st, -1) # both sides fully routed: no winner, survivors on both
+	c.apply_result(st, r)
+	for f in 2:
+		var a: Dictionary = c.state.armies[c.army_index(f)]
+		T.eq(a.node, c._rally_node(f), "faction %d is at its rally city" % f)
+		T.eq(a.moves_left, 0, "faction %d has no moves left" % f)
+	T.ok(c.state.pending_battle.is_empty(), "the battle is closed")
 
 
 func test_the_rule_is_the_same_for_every_faction() -> void:

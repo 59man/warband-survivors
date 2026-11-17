@@ -517,7 +517,8 @@ static func _field_help() -> String:
 		m.rout_speed,
 		roundi(m.rally_safe),
 	]
-	t += "reaches the edge of the field has fled and survives. A battle ends when a side has nobody left fighting: armies are beaten, not\n"
+	t += "reaches the edge of the field has fled and survives. Markers over a band: amber chevron = wavering (morale low), red double chevron =\n"
+	t += "routing; the group rows of the order menu count them as \"(n wavering, n routing)\". A battle ends when a side has nobody left fighting: armies are beaten, not\n"
 	t += "killed. Humans and the Dead follow the same rules; only their units' numbers differ."
 	return t
 
@@ -543,7 +544,8 @@ static func _field_help2() -> String:
 		sh.wall.ranged_in,
 		sh.wall.charge_taken,
 	]
-	t += "less than x1), but only from the front: a hit in the side or the back finds no protection.\n"
+	t += "less than x1). Arrows always count as front hits, so a wall always halves them; the charge protection is from the front only: a\n"
+	t += "charge into the side or the back finds none. A routed unit leaves its shape until it rallies.\n"
 	t += "%s: %.1f m between files, %.1f m between ranks. It takes x%.1f arrow damage and deals x%.1f melee damage." % [
 		sh.loose.name,
 		sh.loose.file,

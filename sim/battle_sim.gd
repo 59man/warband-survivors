@@ -462,7 +462,7 @@ func hold_marks(side: int) -> Array[Dictionary]:
 ## GameData.SHAPES; unknown: nothing happens, as for an empty selection). Units that do not hold are halted where they
 ## stand first (one holding band). A band entirely selected changes in place; one only partly selected is split: the
 ## selected units become a new band with its order, anchor, facing, width and layout. A unit whose class the shape does
-## not take (the wall is infantry only) stays in line. Routed units are not selected: they stay in their band.
+## not take (the wall is infantry only) stays in line. Routed units are not selected: they stay in their band, in no shape until they rally.
 func set_shape(side: int, ids: Array[int], shape: String) -> void:
 	if not GameData.SHAPES.has(shape):
 		return
@@ -500,9 +500,6 @@ func set_shape(side: int, ids: Array[int], shape: String) -> void:
 			s.class_band[u.cls] = u.band
 		u.shape = _unit_shape(u)
 		_set_mods(u)
-	for u in units: # a routed unit of a changed band takes the shape up when it rallies (_think), but shows it now
-		if u.side == side and u.routed and not u.dead and u.band != -1 and picked.has(u.band):
-			u.shape = _unit_shape(u)
 	_orders_dirty = true
 
 
@@ -1171,6 +1168,7 @@ func _calm(u: SimUnit) -> bool:
 
 func _rout(u: SimUnit) -> void:
 	u.routed = true
+	u.shape = "line" # a runner has no formation: no wall's slow walk or arrow guard; _think gives it back its band's shape on rally
 	u.morale = 0.0
 	u.target = null
 	_push[u.id] = Vector2.ZERO # the crush it routed in must not carry it: only the think of a fighting unit refreshes it

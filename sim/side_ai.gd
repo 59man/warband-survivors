@@ -141,7 +141,8 @@ static func odds(sim: BattleSim, side: int) -> float:
 ## foe's line (_wing_point, _flank), where they wait for the infantry to be engaged and then charge; with no free wing they
 ## hold in two wings AI_WING_BEHIND behind the front (_wings). The anchor is the side's start, or the front edge of a hill (good ground: the
 ## holder's, or any weak side's, within AI_HILL_REACH and nearer to it than to the foe).
-## With a river between the sides and a crossing in it, the river plan replaces all this (see _river_stance and _river).
+## With a river between the sides and a crossing in it, the river plan replaces all this: its stances are hold, force and
+## charge (see _river_stance and _river).
 static func _field(sim: BattleSim, side: int) -> void:
 	var own_n := 0
 	var own_c := Vector2.ZERO

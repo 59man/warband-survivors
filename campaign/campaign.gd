@@ -529,7 +529,7 @@ func battle_setup(size: float, cap := GameData.MAX_BATTLE_UNITS) -> BattleSetup:
 			CampaignData.MAP.nodes[state.pending_battle.node].ground
 		]
 		var clear := st.start_zones()
-		if g.get("river", false) and state.pending_battle.kind == "field": # not a sally (its setup is a field too): the river is on the open road
+		if g.get("river", false) and not state.pending_battle.get("sally", false): # a sally is a field too, but fought at the city: the river is on the open road
 			st.add_river(terrain_rng)
 			clear.append_array(st.river_clear())
 		st.terrain = BattleSetup.ground_terrain(terrain_rng, st.arena, g, clear)
@@ -690,8 +690,10 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 					var hero: String = GameData.FACTIONS[state.factions[a.faction].key].hero
 					state.heroes_out.append({ faction = a.faction, hero = hero, back = back })
 				state.armies.remove_at(army_index(id))
-	if pb.kind == "field" and r.winner >= 0:
-		_retreat(parts[1 - r.winner].armies)
+	if pb.kind == "field":
+		for i in 2: # the loser; in a draw (both sides routed off the field) every survivor, or two foes would stand on one node
+			if r.winner != i:
+				_retreat(parts[i].armies)
 	var winner_faction: int = parts[r.winner].faction if r.winner >= 0 else -1
 	if winner_faction >= 0:
 		var value := 0
@@ -703,7 +705,7 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 	return { winner_faction = winner_faction, lost = lost, city_taken = taken }
 
 
-## The beaten armies of a field battle that are still there go to their faction's rally city and have no moves left
+## The beaten armies of a field battle (both sides after a draw) that are still there go to their faction's rally city and have no moves left
 ## this round (routing leaves survivors, and two hostile armies left on one node would fight again at once). One
 ## already standing on a city of its own faction stays as it is (a sally that failed, a besieger's relief).
 func _retreat(ids: Array) -> void:

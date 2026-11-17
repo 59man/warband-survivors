@@ -313,6 +313,29 @@ func test_a_whole_band_changes_in_place_and_a_routed_member_stays_in_it() -> voi
 	T.ok(s2.units[ids2[1]].band != band2, "the rest of the selection moved")
 
 
+func test_a_routed_unit_drops_the_shape_and_takes_it_again_when_it_rallies() -> void:
+	var s := army(12)
+	var ids := s.group_ids(0, "inf")
+	hold(s, ids)
+	s.set_shape(0, ids, "wall")
+	var u := s.units[ids[0]]
+	var band: int = u.band
+	var wall_speed := speed_of(s, u)
+	s._rout(u)
+	T.eq(u.shape, "line", "a routed unit is in no shape")
+	T.eq(u.band, band, "it stays in its band")
+	T.near(s._speed[u.id], wall_speed / GameData.SHAPES.wall.speed, 0.0001, "it runs at the line's speed")
+	var a := unit("archer")
+	T.near(Combat.damage(a, u), Combat.damage(a, unit("spearman")), 0.0001, "an arrow does full damage to it")
+	s.set_shape(0, ids, "loose") # the order changes the band; the runner stays out of it
+	T.eq(u.shape, "line", "a shape order does not put it back in a shape")
+	s.set_shape(0, ids, "wall")
+	u.routed = false # rallied: the next think puts it back in its band's shape
+	s._think(u)
+	T.eq(u.shape, "wall", "rallied: back in the wall")
+	T.near(s._speed[u.id], wall_speed, 0.0001, "at the wall's speed again")
+
+
 func test_a_shape_on_a_band_that_does_not_hold_halts_it_first() -> void:
 	var s := army(12)
 	var ids := s.group_ids(0, "inf") # new units are in a FOLLOW band
