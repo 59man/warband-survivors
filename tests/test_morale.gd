@@ -429,3 +429,59 @@ func test_morale_battle_is_deterministic() -> void:
 			s.step()
 		hs.append(s.state_hash())
 	T.eq(hs[0], hs[1], "same seed, same state")
+
+
+## A rider (cavalry prefers ranged foes in _nearest) with a spearman close and an archer farther off.
+func rider_with_foes(spear_at: Vector2, archer_at: Vector2) -> BattleSim:
+	var s := field(
+		side("humans", { rider = 1 }, Vector2(100, 150)),
+		side("dead", { }, Vector2(300, 150)),
+		Rect2(0, 0, 400, 300),
+	)
+	s.spawn("spearman", 1, spear_at)
+	s.spawn("archer", 1, archer_at)
+	put(s, s.units[0], Vector2(100, 150))
+	put(s, s.units[1], spear_at)
+	put(s, s.units[2], archer_at)
+	s._build_grids()
+	return s
+
+
+func test_a_routed_rider_runs_from_the_nearest_foe_not_the_nearest_archer() -> void:
+	var s := rider_with_foes(Vector2(105, 150), Vector2(100, 158)) # archer: 0.2 x 64 < 25, the biased search picks it
+	s._shake(s.units[0], 1000000.0)
+	T.ok(s.units[0].flee_dir.x < -0.9, "flees west from the spearman beside it: %s" % s.units[0].flee_dir)
+
+
+func test_a_routed_rider_does_not_rally_with_a_spearman_within_rally_safe() -> void:
+	var near := GameData.MORALE.rally_safe - 5.0
+	var far := GameData.MORALE.rally_safe + 15.0 # 0.2 x far^2 < near^2: the biased search picks the archer
+	var s := rider_with_foes(Vector2(100 + near, 150), Vector2(100, 150 + far))
+	s._shake(s.units[0], 1000000.0)
+	for i in 60:
+		s._rout_think(s.units[0])
+	T.ok(s.units[0].routed, "no rally with a spearman within rally_safe")
+	T.eq(s.units[0].morale, 0.0, "no gain")
+
+
+func test_a_rider_with_a_spearman_within_calm_r_is_not_calm() -> void:
+	var near := GameData.MORALE.calm_r - 1.0
+	var far := GameData.MORALE.calm_r + 3.0
+	var s := rider_with_foes(Vector2(100 + near, 150), Vector2(100, 150 + far))
+	T.ok(not s._calm(s.units[0]), "a foe within calm_r, whatever the cavalry preference")
+	var s2 := rider_with_foes(Vector2(100 + far + 20.0, 150), Vector2(100, 150 + far + 20.0))
+	T.ok(s2._calm(s2.units[0]), "calm with every foe beyond calm_r")
+
+
+func test_a_unit_that_routs_in_a_crush_runs_straight_away() -> void:
+	var s := field(side("humans", { spearman = 1 }, Vector2(80, 50)), side("dead", { swarm = 1 }, Vector2(90, 50)))
+	put(s, s.units[0], Vector2(80, 50))
+	put(s, s.units[1], Vector2(90, 50))
+	s._build_grids()
+	s._push[0] = Vector2(0.0, 1.0) # what the crowd pushed it with when it broke
+	s._shake(s.units[0], 1000000.0)
+	T.eq(s._push[0], Vector2.ZERO, "the stale push is cleared")
+	for i in 15:
+		s.step()
+	T.near(s.units[0].pos.y, 50.0, 0.05, "no sideways drift: %s" % s.units[0].pos)
+	T.ok(s.units[0].pos.x < 78.0, "ran away: %s" % s.units[0].pos)

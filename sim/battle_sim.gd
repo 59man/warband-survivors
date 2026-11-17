@@ -141,6 +141,7 @@ var _out := Vector2.ZERO # with ladders: the wall's outward normal, towards the 
 var _ladder_load := PackedInt32Array() # per ladder, units on it now
 var _ladder_of := { } # climbing unit id to its ladder
 var _top_only := false # set while a wall-top melee unit searches: _scan skips units on the ground
+var _plain := false # set by _nearest_foe: _nearest does not prefer ranged foes for cavalry
 
 
 func _init(setup: BattleSetup) -> void:
@@ -979,7 +980,7 @@ func _calm(u: SimUnit) -> bool:
 	var t := u.target
 	if t != null and u.pos.distance_squared_to(t.pos) <= r * r:
 		return false
-	var f := _nearest(u, u.pos, r)
+	var f := _nearest_foe(u, u.pos, r)
 	return f == null or u.pos.distance_squared_to(f.pos) > r * r
 
 
@@ -987,6 +988,7 @@ func _rout(u: SimUnit) -> void:
 	u.routed = true
 	u.morale = 0.0
 	u.target = null
+	_push[u.id] = Vector2.ZERO # the crush it routed in must not carry it: only the think of a fighting unit refreshes it
 	events.append({ kind = "rout", id = u.id })
 	_run_from_foe(u)
 
@@ -1010,7 +1012,7 @@ func _run_from_foe(u: SimUnit) -> bool:
 	u.terrain = terrain_at(u.pos) # the ground's slowing counts for a runner too
 	u.mods = GameData.TERRAIN.get(u.terrain, { })
 	_set_mods(u)
-	var foe := _nearest(u, u.pos, GameData.MORALE.rout_look)
+	var foe := _nearest_foe(u, u.pos, GameData.MORALE.rout_look)
 	var d2 := INF if foe == null else u.pos.distance_squared_to(foe.pos)
 	var look: float = GameData.MORALE.rout_look
 	var away := u.pos - foe.pos if foe != null and d2 <= look * look else Vector2.ZERO
@@ -1647,7 +1649,7 @@ func _nearest(u: SimUnit, from: Vector2, lim := INF) -> SimUnit:
 	if lim < INF and not _enemy_cell_within(u.side, from, lim + sqrt(_moved2) + 0.01):
 		return null
 	var p := (from - arena.position) / TARGET_CELL - Vector2(0.5, 0.5) # in cells, relative to cell centres
-	var f := CAV_PREFERS_RANGED if u.cls == "cav" else 1.0
+	var f := CAV_PREFERS_RANGED if u.cls == "cav" and not _plain else 1.0
 	var cx := floori(p.x + 0.5) # |cx - p.x| <= 0.5, so a cell k rings out has dx or dy >= k - 1
 	var cy := floori(p.y + 0.5)
 	var n := units.size()
@@ -1683,7 +1685,7 @@ func _nearest(u: SimUnit, from: Vector2, lim := INF) -> SimUnit:
 	_best_d = INF
 	if first == -1:
 		return null
-	var cav := u.cls == "cav"
+	var cav := u.cls == "cav" and not _plain
 	_scan(cav, from, _thead[_layer + _found[first]])
 	for s in sides.size(): # the rings the first pass stopped short of that could still hold a nearer unit
 		if s == u.side or _tbox[s * 4] > _tbox[s * 4 + 2]:
@@ -1712,6 +1714,15 @@ func _nearest(u: SimUnit, from: Vector2, lim := INF) -> SimUnit:
 		if _f32[0] < _best_d:
 			_scan(cav, from, _thead[_layer + _found[j]])
 	return units[_best] if _best != -1 else null
+
+
+## The nearest foe by plain distance, for morale (calm, running away, rallying): _nearest without cavalry's preference for
+## ranged units, so a rider's answer is as near as a spearman's.
+func _nearest_foe(u: SimUnit, from: Vector2, lim := INF) -> SimUnit:
+	_plain = true
+	var t := _nearest(u, from, lim)
+	_plain = false
+	return t
 
 
 ## True if a target cell of some side other than `side` comes within `r` metres of `from`.
