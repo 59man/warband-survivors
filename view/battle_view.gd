@@ -19,6 +19,13 @@ const TREE_TRUNK := Color("#4a3622")
 const TREE_AREA := 8.0 # m2 of forest per tree
 const MARSH_TINT := Color("#3a5656") # black-green bog water over the same mud
 const MARSH_ROUGHNESS := 0.15
+const WATER_COLOUR := Color("#1d3038") # river water: darker and bluer than the marsh
+const WATER_STRIPE := Color("#496068") # the faint flow stripes
+const WATER_LIFT := 0.03 # metres the water lies above the ground
+const BRIDGE_LIFT := 0.12 # metres the bridge deck is above the ground: units on it stand at this height
+const PLANK_COLOUR := Color("#6a5238")
+const RAIL_COLOUR := Color("#3e2f20")
+const FORD_GRAVEL := Color("#9a8a62") # pale gravel under the ford's thin water
 const REED_COLOUR := Color("#7b7448")
 const REED_AREA := 5.0 # m2 of marsh per reed tuft
 const SUN_COLOUR := Color("#c2d0ea") # cold, low
@@ -74,10 +81,13 @@ var city: CityView
 var terrain_nodes: Array[Node3D] = []
 ## One node per ladder of a siege (sim.ladder_spots), leaning from its foot to the wall-top.
 var ladders: Array[MeshInstance3D] = []
+## The river's pieces: "Water_<i>" per strip between the crossings, "Bridge_<i>" and "Ford_<i>" per crossing. Empty without a river.
+var river_nodes: Array[Node3D] = []
 
 var _sim: BattleSim
 var _hills: Array[Dictionary] = [] # {pos: Vector2, r: float}, the hill features of the sim
 var _walls: Array[Rect2] = [] # the sim's wall blocks: units on them stand at GameData.WALL_HEIGHT
+var _bridges: Array[Rect2] = [] # the sim's bridge gaps: units on them stand at BRIDGE_LIFT
 var _towers: Array[Rect2] = [] # the sim's tower blocks: units on them stand at GameData.TOWER_HEIGHT
 var _zone: Node3D # the deployment zone (outline + wash), null when not shown
 var _drag_line: MeshInstance3D # the ghost line of a right drag, null when not shown
@@ -116,7 +126,8 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 		elif b.piece == "tower":
 			_towers.append(b.rect)
 	_build_ground()
-	if sim.nav != null:
+	_build_river()
+	if sim.kind == "siege":
 		city = CityView.new()
 		city.name = "City"
 		city.ground_height = _land_height_at # the town stands on the land, not on its own walls
@@ -137,7 +148,7 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 
 
 ## Height in metres where a unit at sim point `p` stands: the top of a tower block (GameData.TOWER_HEIGHT), the walkway
-## inside a wall block (GameData.WALL_HEIGHT), else the land.
+## inside a wall block (GameData.WALL_HEIGHT), the deck of a bridge (BRIDGE_LIFT), else the land.
 func ground_height_at(p: Vector2) -> float:
 	for r in _towers:
 		if r.has_point(p):
@@ -145,6 +156,9 @@ func ground_height_at(p: Vector2) -> float:
 	for r in _walls:
 		if r.has_point(p):
 			return GameData.WALL_HEIGHT
+	for r in _bridges:
+		if r.has_point(p):
+			return BRIDGE_LIFT
 	return _land_height_at(p)
 
 
@@ -504,6 +518,109 @@ func _build_ground() -> void:
 	outer.material_override = _ground_material(OUTER_GROUND_TINT, 0.3, 1.0, 0.0)
 	outer.position = Vector3(a.get_center().x, -OUTER_DROP, a.get_center().y)
 	add_child(outer)
+
+
+## The river from sim state: water for each stretch between the crossings, a bridge deck with rails and a ford of
+## gravel under thin water. A handful of meshes, built once.
+func _build_river() -> void:
+	var water := _matte(WATER_COLOUR)
+	water.roughness = 0.2
+	var stripe := _matte(WATER_STRIPE)
+	stripe.albedo_color.a = 0.5
+	stripe.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for b: Dictionary in _sim.blocks:
+		if b.piece == "river":
+			var n := _water_node(b.rect, water, stripe)
+			n.name = "Water_%d" % river_nodes.size()
+			_add_river_node(n)
+	for c: Dictionary in _sim.crossings:
+		var r: Rect2 = c.rect
+		var n: Node3D
+		if c.kind == "bridge":
+			_bridges.append(r)
+			n = _bridge_node(r, water)
+		else:
+			n = _ford_node(r, water)
+		n.name = "%s_%d" % [str(c.kind).capitalize(), river_nodes.size()]
+		_add_river_node(n)
+
+
+func _add_river_node(n: Node3D) -> void:
+	add_child(n)
+	river_nodes.append(n)
+
+
+## A flat slab of water over `rect` (sim coordinates) with three pale flow stripes along the river.
+func _water_node(rect: Rect2, water: Material, stripe: Material) -> Node3D:
+	var root := Node3D.new()
+	var c := rect.get_center()
+	root.position = Vector3(c.x, 0.0, c.y)
+	var slab := BoxMesh.new()
+	slab.size = Vector3(rect.size.x, 0.02, rect.size.y)
+	root.add_child(_mesh_node(slab, water, WATER_LIFT))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var bar := BoxMesh.new()
+	bar.size = Vector3(0.35, 0.02, 5.0)
+	for i in maxi(floori(rect.size.y / 9.0), 1):
+		var x := rect.size.x * (0.25 if i % 2 == 0 else -0.2)
+		st.append_from(bar, 0, Transform3D(Basis(), Vector3(x, WATER_LIFT + 0.02, -rect.size.y / 2.0 + 4.0 + i * 9.0)))
+	root.add_child(_mesh_node(st.commit(), stripe))
+	return root
+
+
+## A bridge over `rect`: water under it, a plank deck at BRIDGE_LIFT, a rail with posts on each side.
+func _bridge_node(rect: Rect2, water: Material) -> Node3D:
+	var root := _water_node(rect, water, _matte(WATER_STRIPE))
+	var plank := BoxMesh.new()
+	plank.size = Vector3(0.6, 0.1, rect.size.y - 0.4)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in floori(rect.size.x / 0.7):
+		st.append_from(plank, 0, Transform3D(Basis(), Vector3(-rect.size.x / 2.0 + 0.35 + i * 0.7, BRIDGE_LIFT - 0.05, 0.0)))
+	root.add_child(_mesh_node(st.commit(), _matte(PLANK_COLOUR)))
+	var rails := SurfaceTool.new()
+	rails.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rail := BoxMesh.new()
+	rail.size = Vector3(rect.size.x, 0.12, 0.15)
+	var post := BoxMesh.new()
+	post.size = Vector3(0.2, 1.0, 0.2)
+	for z in [-rect.size.y / 2.0 + 0.1, rect.size.y / 2.0 - 0.1]:
+		rails.append_from(rail, 0, Transform3D(Basis(), Vector3(0.0, BRIDGE_LIFT + 0.95, z)))
+		for i in 5:
+			rails.append_from(post, 0, Transform3D(Basis(), Vector3(-rect.size.x / 2.0 + 0.3 + i * (rect.size.x - 0.6) / 4.0, BRIDGE_LIFT + 0.45, z)))
+	root.add_child(_mesh_node(rails.commit(), _matte(RAIL_COLOUR)))
+	return root
+
+
+## A ford over `rect`: pale gravel bed, a few stones, and thin translucent water over it (the ground shows through).
+func _ford_node(rect: Rect2, water: Material) -> Node3D:
+	var root := Node3D.new()
+	var c := rect.get_center()
+	root.position = Vector3(c.x, 0.0, c.y)
+	var bed := BoxMesh.new()
+	bed.size = Vector3(rect.size.x, 0.02, rect.size.y)
+	root.add_child(_mesh_node(bed, _matte(FORD_GRAVEL), 0.02))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector2i(roundi(c.x * 10.0), roundi(c.y * 10.0)))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var stone := SphereMesh.new()
+	stone.radius = 0.25
+	stone.height = 0.3
+	stone.radial_segments = 6
+	stone.rings = 3
+	for i in 14:
+		var t := Transform3D(Basis().scaled(Vector3.ONE * rng.randf_range(0.6, 1.4)), Vector3(rng.randf_range(-0.45, 0.45) * rect.size.x, 0.05, rng.randf_range(-0.45, 0.45) * rect.size.y))
+		st.append_from(stone, 0, t)
+	root.add_child(_mesh_node(st.commit(), _matte(FORD_GRAVEL.lightened(0.25))))
+	var thin := _matte(WATER_COLOUR)
+	thin.albedo_color.a = 0.18
+	thin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var film := BoxMesh.new()
+	film.size = Vector3(rect.size.x, 0.01, rect.size.y)
+	root.add_child(_mesh_node(film, thin, WATER_LIFT + 0.02))
+	return root
 
 
 func _build_atmosphere() -> void:

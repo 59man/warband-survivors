@@ -355,3 +355,14 @@ Selfcheck after the task: exit 0, `TESTS passed=659 failed=0` (on the 4th try: t
 Controller ruling after the Task 5 review: `test_step_cost_at_3000_units` limit 17.0 -> 19.0 ms (about 15.2 ms at Task 15; phase 3's facing, morale and shapes add about
 12 %, inside the phase's +30 % budget; 17 ms sat on machine noise). Review minors: the river test also reads the strip's two edge columns, a test that the same seed gives
 the same crossings, the `over_wall` comment, CLAUDE.md (seven scripted battles, `crossing`, `--river`).
+
+## Task 6: Rivers, bridges and fords drawn
+
+`BattleView._build_river` (called from `setup`): `river_nodes` has one `Water_<i>` per river block (the stretches between the crossing gaps), one
+`Bridge_<i>` and one `Ford_<i>` per crossing. Water: a flat dark blue-grey slab (`WATER_COLOUR`, lift 3 cm) with pale flow bars; bridge: water under a
+plank deck (`BRIDGE_LIFT` 12 cm, planks across the river, a rail and five posts each side); ford: gravel bed, stones, a thin translucent water film.
+`ground_height_at` returns `BRIDGE_LIFT` inside a bridge gap; `_build_feature` ignores `"ford"` (drawn with the river). `CityView` is now built only for
+`sim.kind == "siege"` (was `sim.nav != null`, which a river also sets). Help page 5 text from Task 5 unchanged (it matches what is drawn). The deployment
+camera and `_start_focus` unchanged. Frame cost: no per-frame work added; about 4 river nodes with 2 to 4 meshes each, 3 to 4 extra draw calls per
+frame on `crossing` (plain boxes, one material each, no shadows beyond the sun's). Tests: 3 added to `tests/test_battle_view.gd`.
+Screenshots: `build/shots/t6_crossing.png`, `t6_bridge.png`, `t6_ford.png`, `t6_field.png`.
