@@ -169,3 +169,16 @@ func test_ground_height_follows_the_hill_mound():
 	)
 	T.near(v.ground_height_at(Vector2(60.5, 50)), 0.0, 0.001, "outside the hill")
 	v.free()
+
+
+func test_morale_markers_equal_the_marks_and_are_reused() -> void:
+	var marks: Array[Dictionary] = [
+		{ pos = Vector2(10, 10), state = "waver", side = 0, n = 5 },
+		{ pos = Vector2(30, 10), state = "rout", side = 1, n = 9 },
+	]
+	view.set_morale_marks(marks)
+	T.eq(view.morale_marker_count(), 2, "one per mark")
+	view.set_morale_marks([marks[0]] as Array[Dictionary])
+	T.eq(view.morale_marker_count(), 1, "extra hidden")
+	view.set_morale_marks([] as Array[Dictionary])
+	T.eq(view.morale_marker_count(), 0, "cleared")

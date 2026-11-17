@@ -485,3 +485,82 @@ func test_a_unit_that_routs_in_a_crush_runs_straight_away() -> void:
 		s.step()
 	T.near(s.units[0].pos.y, 50.0, 0.05, "no sideways drift: %s" % s.units[0].pos)
 	T.ok(s.units[0].pos.x < 78.0, "ran away: %s" % s.units[0].pos)
+
+
+## Marks (task 3): a band of `n` spearmen per side, morale and routed set by hand.
+func marks_sim(n := 6) -> BattleSim:
+	return field(side("humans", { spearman = n }, Vector2(40, 50)), side("dead", { swarm = n }, Vector2(120, 50)))
+
+
+func troops(s: BattleSim, side_i: int) -> Array[SimUnit]:
+	var out: Array[SimUnit] = []
+	for u in s.units:
+		if u.side == side_i and u.max_morale > 0.0:
+			out.append(u)
+	return out
+
+
+func test_a_third_routed_gives_one_rout_mark_at_their_centre_and_no_waver() -> void:
+	var s := marks_sim()
+	var us := troops(s, 0)
+	for i in 2:
+		us[i].routed = true
+		us[i].pos = Vector2(10 + i * 2, 20)
+	us[2].morale = 1.0 # low, but a band with routed units gives no waver mark
+	var m := s.morale_marks(0).filter(func(x: Dictionary) -> bool: return x.side == 0)
+	T.eq(m.size(), 1, "one mark")
+	T.eq(m[0].state, "rout", "rout")
+	T.eq(m[0].n, 2, "the routed count")
+	T.near(m[0].pos.distance_to(Vector2(11, 20)), 0.0, 0.01, "centre of the routed")
+
+
+func test_a_calm_band_gives_no_mark_and_a_low_mean_gives_waver() -> void:
+	var s := marks_sim()
+	T.eq(s.morale_marks(0).size(), 0, "calm")
+	for u in troops(s, 0):
+		u.morale = u.max_morale * 0.4
+	var m := s.morale_marks(0)
+	T.eq(m.size(), 1, "one band")
+	T.eq(m[0].state, "waver", "waver")
+	T.eq(m[0].n, 6, "all of the band")
+	var one := troops(s, 0)[0]
+	one.routed = true # 1 of 6: under a third, no routed mark, and a routed unit stops the waver mark
+	T.eq(s.morale_marks(0).size(), 0, "a few routed: neither")
+
+
+func test_the_viewer_sees_foe_rout_but_not_foe_waver() -> void:
+	var s := marks_sim()
+	for u in troops(s, 1):
+		u.morale = u.max_morale * 0.2
+	T.eq(s.morale_marks(0).size(), 0, "foe wavering is hidden")
+	T.eq(s.morale_marks(1).size(), 1, "the foe's own side sees it")
+	for u in troops(s, 1):
+		u.routed = true
+	var m := s.morale_marks(0)
+	T.eq(m.size(), 1, "foe rout shown")
+	T.eq(m[0].side, 1, "of side 1")
+
+
+func test_marks_follow_the_units_and_none_in_sieges() -> void:
+	var s := marks_sim()
+	var us := troops(s, 0)
+	for u in us:
+		u.routed = true
+	var a: Vector2 = s.morale_marks(0)[0].pos
+	for u in us:
+		u.pos += Vector2(7, 0)
+	T.near(s.morale_marks(0)[0].pos.x - a.x, 7.0, 0.01, "moved with the units")
+	T.eq(BattleSim.new(Presets.make("siege", 1, 0.1)).morale_marks(0).size(), 0, "siege: none")
+
+
+func test_group_counts_of_wavering_and_routing_troops() -> void:
+	var s := marks_sim(20)
+	var us := troops(s, 0)
+	for i in 14:
+		us[i].morale = us[i].max_morale * 0.3
+	for i in 6:
+		us[14 + i].routed = true
+	var c := s.morale_counts(0, "inf")
+	T.eq(c.waver, 14, "wavering")
+	T.eq(c.rout, 6, "routing")
+	T.eq(s.morale_counts(0, "rng").rout, 0, "other class")

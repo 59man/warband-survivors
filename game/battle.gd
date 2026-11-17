@@ -692,6 +692,7 @@ func _slow_tick() -> void:
 			shown.append_array(selection)
 	view.renderer.set_selected(shown)
 	view.set_hold_marks(human, sim.hold_marks(human))
+	view.set_morale_marks(sim.morale_marks(human))
 	_refresh_rings()
 
 

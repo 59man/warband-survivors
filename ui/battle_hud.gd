@@ -119,11 +119,12 @@ func refresh(dt := 0.0) -> void:
 		else:
 			var n := sim.group_count(h, g)
 			var o := sim.order_of(h, g) # -1: the group's units have different orders, or there are none
-			l.text = "%s  %s  %d  -  %s" % [
+			l.text = "%s  %s  %d  -  %s%s" % [
 				">" if on else " ",
 				GameData.GROUP_NAMES[g],
 				n,
 				ORDER_NAMES[o] if o >= 0 else ("Mixed" if n > 0 else "-"),
+				_morale_text(sim.morale_counts(h, g)),
 			]
 		if _row_on.get(g) != on: # recolour only when the selection changed
 			_row_on[g] = on
@@ -175,6 +176,16 @@ func menu_text() -> String:
 	for g: String in _rows:
 		t += _rows[g].text + "\n"
 	return t + _sel.text + _cmds.text
+
+
+## ` (14 wavering, 6 routing)` for the order menu row, empty when none.
+func _morale_text(c: Dictionary) -> String:
+	var parts: Array[String] = []
+	if c.waver > 0:
+		parts.append("%d wavering" % c.waver)
+	if c.rout > 0:
+		parts.append("%d routing" % c.rout)
+	return " (%s)" % ", ".join(parts) if not parts.is_empty() else ""
 
 
 ## `Selected: 12 (Infantry 8, Ranged 4)`, the living units of the battle's selection.

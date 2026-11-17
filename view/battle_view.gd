@@ -42,6 +42,9 @@ const LADDER_BAR := 0.12 # metres thick, rails and rungs
 const LADDER_RUNG := 0.45 # metres between rungs
 const LADDER_OVER := 0.9 # metres the rails stick up over the walkway, above the parapet
 const MARKER_LIGHTEN := 0.4
+const MORALE_LIFT := 6.0 # metres above the ground: over the heads of the band, seen from the battle camera
+const WAVER_COLOUR := Color(0.95, 0.65, 0.1)
+const ROUT_COLOUR := Color(0.9, 0.12, 0.1)
 const ZONE_COLOUR := Color("#a63a34") # the deployment zone: ink-red outline, light wash
 const ZONE_WASH := 0.10 # alpha of the wash
 const ZONE_LINE := 0.35 # metres wide
@@ -86,6 +89,8 @@ var _tracers: Array[Tracer] = []
 var _tracer_mesh: BoxMesh
 var _tracer_material: StandardMaterial3D
 var _markers := { } # side to its pooled MeshInstance3D markers
+var _morale_pool: Array[MeshInstance3D] = []
+var _chevrons := { } # chevron count to its mesh
 var _marker_mesh: ArrayMesh
 var _tree_mesh: ArrayMesh
 var _reed_mesh: CylinderMesh
@@ -212,6 +217,56 @@ func set_hold_marks(side: int, marks: Array[Dictionary]) -> void:
 			var f: Vector2 = marks[i].facing
 			m.position = Vector3(p.x, ground_height_at(p) + MARKER_LIFT, p.y)
 			m.basis = Basis(Vector3.UP, atan2(f.x, f.y)) # forward is +Z, as for units
+
+
+## One flat chevron per mark ({pos, state, ...}) above the band: amber single for "waver", red double for "rout".
+## Replaces the earlier marks; nodes are pooled.
+func set_morale_marks(marks: Array[Dictionary]) -> void:
+	while _morale_pool.size() < marks.size():
+		var m := MeshInstance3D.new()
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+		_morale_pool.append(m)
+	for i in _morale_pool.size():
+		var m: MeshInstance3D = _morale_pool[i]
+		m.visible = i < marks.size()
+		if m.visible:
+			var p: Vector2 = marks[i].pos
+			var rout: bool = marks[i].state == "rout"
+			m.mesh = _chevron_mesh(2 if rout else 1)
+			m.material_override = _flat(ROUT_COLOUR if rout else WAVER_COLOUR)
+			m.position = Vector3(p.x, ground_height_at(p) + MORALE_LIFT, p.y)
+
+
+## Test hook: the shown morale markers.
+func morale_marker_count() -> int:
+	var n := 0
+	for m: MeshInstance3D in _morale_pool:
+		n += 1 if m.visible else 0
+	return n
+
+
+## `n` stacked flat chevrons (points toward +Z, a flat arrowhead with a notch), on the ground plane.
+func _chevron_mesh(n: int) -> ArrayMesh:
+	if _chevrons.has(n):
+		return _chevrons[n]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var w := 3.0
+	var t := 1.0 # stroke thickness along z
+	for i in n:
+		var z := (i - (n - 1) / 2.0) * 1.8
+		# a V: two quads from the arms to the tip
+		for sx in [-1.0, 1.0]:
+			var o := Vector3(sx * w, 0, z - 1.2)
+			var o2 := Vector3(sx * w, 0, z - 1.2 - t)
+			var tip := Vector3(0, 0, z + 1.2)
+			var tip2 := Vector3(0, 0, z + 1.2 - t)
+			for v: Vector3 in [o, o2, tip, o2, tip2, tip]:
+				st.add_vertex(v)
+	var mesh := st.commit()
+	_chevrons[n] = mesh
+	return mesh
 
 
 ## The deployment zone on the ground: a thin ink-red outline and a light wash. Replaces an earlier one.

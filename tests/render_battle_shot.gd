@@ -1,6 +1,6 @@
 extends SceneTree
 ## Dev picture of BattleView, not a test. Run on a virtual display (never on the desktop):
-## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/battle_10s.png [--seed=1] [--preset=skirmish] [--seconds=10] [--hold] [--hill] [--yaw=0] [--distance=45] [--focus=x,y] [--watch] [--size=village|town|city] [--towers=N] [--ladders=N] [--sally] [--battle-size=2.0] [--ground=plain|hills|forest|marsh]
+## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/battle_10s.png [--seed=1] [--preset=skirmish] [--seconds=10] [--viewer=0|1 (whose morale marks show)] [--hold] [--hill] [--yaw=0] [--distance=45] [--focus=x,y] [--watch] [--size=village|town|city] [--towers=N] [--ladders=N] [--sally] [--battle-size=2.0] [--ground=plain|hills|forest|marsh]
 ## --ground (field preset): the terrain a campaign field battle on that ground gets (CampaignData.GROUND); use --distance=140 for the widest view.
 ## --sally (a siege preset): the defender is person-played and its infantry holds 12 m outside its gate; the camera looks at the gate.
 ## Builds the preset, steps the sim, and looks at side 0's units from the battle camera. --hold adds a hold marker per group, --hill puts a hill under side 0's start.
@@ -11,6 +11,7 @@ func _initialize() -> void:
 	var seed_n := 1
 	var preset := "skirmish"
 	var seconds := 10.0
+	var viewer := 0
 	var hold := false
 	var hill := false
 	var yaw := 0.0
@@ -30,6 +31,8 @@ func _initialize() -> void:
 			seed_n = int(a.get_slice("=", 1))
 		elif a.begins_with("--preset="):
 			preset = a.get_slice("=", 1)
+		elif a.begins_with("--viewer="):
+			viewer = int(a.substr(9))
 		elif a.begins_with("--seconds="):
 			seconds = float(a.get_slice("=", 1))
 		elif a.begins_with("--yaw="):
@@ -102,6 +105,9 @@ func _initialize() -> void:
 		for p in [Vector2(6, -4), Vector2(-2, 3), Vector2(3, 8)]:
 			marks.append({ anchor = centre + p, facing = Vector2.RIGHT })
 		view.set_hold_marks(0, marks)
+	var marks := sim.morale_marks(viewer)
+	view.set_morale_marks(marks)
+	print("MORALE_MARKS ", marks.size(), " ", marks.slice(0, 4))
 	for i in 4:
 		view.sync(1.0, 1.0 / 60.0)
 		await process_frame

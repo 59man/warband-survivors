@@ -223,3 +223,23 @@ SIEGE ladders=0 case=assault wins=0/5 gate_break_s=29.5 time_s=50.6 breaks=5 los
 Look: `--shot=build/shots/t2`, `t2_help4.png` (FACING and MORALE paragraphs together: 12 lines at 18 px fill the panel down to the
 buttons, no room for another paragraph on this page: Tasks 4 and 8 that add paragraphs here need a smaller font or a fifth
 page).
+
+## Task 3: Wavering and routing markers, HUD counts
+
+Done as the brief says: `BattleSim.morale_marks(viewer)` (one `{pos, state, side, n}` per band and state; rout = at least a third
+of the band's troops routed, `pos` the centre of the routed ones; waver = none routed and mean morale share under
+`MORALE.waver_at`, `pos` the centre of the band; the viewer sees its own bands in both states, others' rout only; empty when
+`morale_on` is false), `BattleView.set_morale_marks` / `morale_marker_count` (pooled flat chevrons, amber single = waver, red
+double = rout, 6 m above the ground), `Battle._slow_tick` sets them for the person's side, and the order menu rows read
+`Infantry  24  -  Follow (14 wavering, 6 routing)`. The row counts are per unit (new `BattleSim.morale_counts(side, group)`),
+not per band, and a routed unit is in no group's own count (`group_count` skips it), so the row's number is the troops still
+under orders.
+- The 1280x800 order menu panel grows to the right for the longer row (read in `build/shots/t3_hud.png`, text at 18 px, fits).
+- `tests/render_battle_shot.gd` shows the marks (`--viewer=0|1`, default 0) and prints a `MORALE_MARKS` line.
+- Seen in `field` (side 0 humans): the Dead's band routs at about 11 s (red marker at the centre of 230 to 298 routed). A
+  wavering mark does not show on its own in `field` or `mirror` before the band routs: the mean share of a band stays above 0.5 until
+  units start routing, and a band with any routed unit gives no waver mark (the brief's rule). Its look was checked with every
+  troop's morale forced to 30 % (`build/shots/t3_waver.png`).
+- Frame cost: `morale_marks` 0.71 ms and `morale_counts` for the three rows 0.67 ms at 1988 units, run a few times a second
+  (`_slow_tick`, HUD refresh), not per frame. Step cost unchanged (nothing added to `step`):
+  `BATTLE preset=field ... step_avg=11.70 step_max=71.17` (Task 2: 12.46; the battle is shorter, 24.0 s).

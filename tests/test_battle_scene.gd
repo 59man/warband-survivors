@@ -1096,3 +1096,19 @@ func test_space_is_a_key_only_action():
 func test_help_page_one_explains_the_range_key():
 	var c := BattleHud.help_pages()[0]
 	T.ok(c.contains("Hold Space") and c.contains("War cry: G"), "help names both")
+
+
+func test_morale_markers_and_hud_counts_follow_the_sim():
+	var b := start_field(0.1)
+	b._slow_tick()
+	T.eq(b.view.morale_marker_count(), 0, "calm: no markers")
+	var n := 0
+	for u in b.sim.units:
+		if u.side == 0 and u.cls == "inf" and u.max_morale > 0.0:
+			u.routed = true
+			n += 1
+	b._slow_tick()
+	T.ok(b.view.morale_marker_count() >= 1, "markers appear")
+	b.hud.refresh(1.0)
+	var row: String = b.hud._rows["inf"].text
+	T.ok(row.contains("%d routing" % n), "row shows counts: " + row)
