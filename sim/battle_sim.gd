@@ -445,40 +445,47 @@ func hold_marks(side: int) -> Array[Dictionary]:
 	return out
 
 
+## True when `u` wavers: a troop (not the hero or a structure) that is not routed and whose morale is under
+## `MORALE.waver_at` of its maximum. One test for the marks and the order menu counts.
+func wavers(u: SimUnit) -> bool:
+	return not u.dead and not u.routed and u.max_morale > 0.0 and u.morale < GameData.MORALE.waver_at * u.max_morale
+
+
 ## Wavering and routing marks as `viewer` sees them: one `{pos, state, side, n}` per band and state. A band routs when
-## at least a third of its troops are routed (`pos` is the centre of the routed ones, `n` their count); it wavers when
-## none is routed and the mean morale share of its troops is under `MORALE.waver_at` (centre and count of the whole
-## band). The viewer sees its own bands in either state, the other sides' routing ones only. Empty without morale.
+## at least a third of its troops are routed (`pos` the centre of the routed ones, `n` their count); else it wavers when
+## at least a third of its troops waver (`pos` the centre of the wavering ones, `n` their count). The viewer sees its
+## own bands in either state, the other sides' routing ones only. Empty without morale.
 func morale_marks(viewer: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if not morale_on:
 		return out
-	var bands := { } # side * 100000 + band to [n, routed, share sum, centre of all, centre of routed]
+	var bands := { } # side * 100000 + band to [n, routed, wavering, centre of routed, centre of wavering, side]
 	for u in units:
 		if u.dead or u.max_morale <= 0.0 or u.band == -1:
 			continue
 		var k := u.side * 100000 + u.band
 		if not bands.has(k):
-			bands[k] = [0, 0, 0.0, Vector2.ZERO, Vector2.ZERO, u.side]
+			bands[k] = [0, 0, 0, Vector2.ZERO, Vector2.ZERO, u.side]
 		var b: Array = bands[k]
 		b[0] += 1
-		b[2] += u.morale / u.max_morale
-		b[3] += u.pos
 		if u.routed:
 			b[1] += 1
+			b[3] += u.pos
+		elif wavers(u):
+			b[2] += 1
 			b[4] += u.pos
 	for k: int in bands:
 		var b: Array = bands[k]
 		var side: int = b[5]
 		if b[1] * 3 >= b[0]:
-			out.append({ pos = b[4] / b[1], state = "rout", side = side, n = b[1] })
-		elif b[1] == 0 and side == viewer and b[2] / b[0] < GameData.MORALE.waver_at:
-			out.append({ pos = b[3] / b[0], state = "waver", side = side, n = b[0] })
+			out.append({ pos = b[3] / b[1], state = "rout", side = side, n = b[1] })
+		elif b[2] * 3 >= b[0] and side == viewer:
+			out.append({ pos = b[4] / b[2], state = "waver", side = side, n = b[2] })
 	return out
 
 
-## Troops of class group `group` (not "all") of `side` that waver (not routed, morale share under `waver_at`) and that
-## are routed, for the order menu rows: {waver, rout}.
+## Troops of class group `group` (not "all") of `side` that waver and that are routed, for the order menu rows:
+## {waver, rout}.
 func morale_counts(side: int, group: String) -> Dictionary:
 	var out := { waver = 0, rout = 0 }
 	if not morale_on:
@@ -489,7 +496,7 @@ func morale_counts(side: int, group: String) -> Dictionary:
 			continue
 		if u.routed:
 			out.rout += 1
-		elif u.morale < GameData.MORALE.waver_at * u.max_morale:
+		elif wavers(u):
 			out.waver += 1
 	return out
 

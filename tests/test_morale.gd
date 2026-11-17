@@ -524,8 +524,36 @@ func test_a_calm_band_gives_no_mark_and_a_low_mean_gives_waver() -> void:
 	T.eq(m[0].state, "waver", "waver")
 	T.eq(m[0].n, 6, "all of the band")
 	var one := troops(s, 0)[0]
-	one.routed = true # 1 of 6: under a third, no routed mark, and a routed unit stops the waver mark
-	T.eq(s.morale_marks(0).size(), 0, "a few routed: neither")
+	one.routed = true # 1 of 6 routed: under a third, no rout mark; the other 5 still waver
+	var w := s.morale_marks(0)
+	T.eq(w.size(), 1, "a few routed: only the waver mark")
+	T.eq(w[0].n, 5, "the wavering ones")
+
+
+func test_half_wavering_none_routed_gives_one_waver_mark() -> void:
+	var s := marks_sim()
+	var us := troops(s, 0)
+	for i in 3:
+		us[i].morale = us[i].max_morale * 0.3
+		us[i].pos = Vector2(10 + i, 20)
+	var m := s.morale_marks(0)
+	T.eq(m.size(), 1, "one mark")
+	T.eq(m[0].state, "waver", "waver")
+	T.eq(m[0].n, 3, "the wavering ones")
+	T.near(m[0].pos.distance_to(Vector2(11, 20)), 0.0, 0.01, "centre of the wavering")
+
+
+func test_a_third_routed_and_the_rest_wavering_gives_only_rout() -> void:
+	var s := marks_sim()
+	var us := troops(s, 0)
+	for i in us.size():
+		if i < 2:
+			us[i].routed = true
+		else:
+			us[i].morale = us[i].max_morale * 0.3
+	var m := s.morale_marks(0)
+	T.eq(m.size(), 1, "one mark")
+	T.eq(m[0].state, "rout", "rout only")
 
 
 func test_the_viewer_sees_foe_rout_but_not_foe_waver() -> void:
