@@ -514,7 +514,7 @@ func test_a_third_routed_gives_one_rout_mark_at_their_centre_and_no_waver() -> v
 	T.near(m[0].pos.distance_to(Vector2(11, 20)), 0.0, 0.01, "centre of the routed")
 
 
-func test_a_calm_band_gives_no_mark_and_a_low_mean_gives_waver() -> void:
+func test_a_calm_band_gives_no_mark_and_a_wavering_band_gives_waver() -> void:
 	var s := marks_sim()
 	T.eq(s.morale_marks(0).size(), 0, "calm")
 	for u in troops(s, 0):

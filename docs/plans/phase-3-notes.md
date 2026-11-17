@@ -171,7 +171,7 @@ mirror  s1..s3 rallies=0   loser reaches 30 % routed when the winner has lost 45
 ```
 (Pre-fix check, seeds 4 to 7: mirror `loss@30%` 0.50, 0.62, 0.35, 0.68; seeds 5 and 7 missed the target; not re-measured.)
 
-Reading: in `field` the loser (the Dead, 560 against 440) routs 86 to 100 % of its troops and 30 % of them by about 11 s, when
+Reading: in `field` the loser (the Dead, 560 against 440) routs 475 to 497 of its 560 troops (85 to 89 %, after the fix) and 30 % of them by about 11 s, when
 the winner has lost 3 % (target: before it has lost half). In `mirror` seeds 1 to 3 the loser reaches 30 % routed when the
 winner has lost 42 to 47 % (target met; seeds 5 and 7 are not). Not met as the brief words it: "a side rarely routs in the
 first 10 seconds". In `field` it holds (no rout before 7.4 s, 18 to 23 of 560 by 10 s, first contact is at 7.2 s). In `mirror`
@@ -197,7 +197,7 @@ fight). At 3000 units, steps 300 to 600: 16.39 off, 16.54 on (+0.9 %). Both are 
 (limit 17 ms) reads 16.4 to 16.9 on this shared machine, close to its limit, the same code with morale off reads 16.4 to 16.6
 (Task 1's tree was at about 15.2 when the limit was set; the machine is busier now).
 
-The six scripted battles and the campaign (selfcheck exit 0, TESTS passed=612 failed=0):
+The six scripted battles and the campaign (selfcheck exit 0, TESTS passed=616 failed=0 after the review fix; the lines below are as first measured, the fix changed `field` and `mirror` as listed above):
 
 ```
 BATTLE preset=skirmish winner=0 time=68.9 survivors=0{hero:1,hunter:4,recruit:7};1{} step_avg=0.07 step_max=0.44 peak_units=34
@@ -227,8 +227,9 @@ page).
 ## Task 3: Wavering and routing markers, HUD counts
 
 Done as the brief says: `BattleSim.morale_marks(viewer)` (one `{pos, state, side, n}` per band and state; rout = at least a third
-of the band's troops routed, `pos` the centre of the routed ones; waver = none routed and mean morale share under
-`MORALE.waver_at`, `pos` the centre of the band; the viewer sees its own bands in both states, others' rout only; empty when
+of the band's troops routed, `pos` the centre of the routed ones; else waver = at least a third of its troops waver
+(`BattleSim.wavers(u)`: not routed, morale under `MORALE.waver_at` of its maximum), `pos` the centre and `n` the count of the
+wavering ones; the viewer sees its own bands in both states, others' rout only; empty when
 `morale_on` is false), `BattleView.set_morale_marks` / `morale_marker_count` (pooled flat chevrons, amber single = waver, red
 double = rout, 6 m above the ground), `Battle._slow_tick` sets them for the person's side, and the order menu rows read
 `Infantry  24  -  Follow (14 wavering, 6 routing)`. The row counts are per unit (new `BattleSim.morale_counts(side, group)`),
@@ -236,10 +237,10 @@ not per band, and a routed unit is in no group's own count (`group_count` skips 
 under orders.
 - The 1280x800 order menu panel grows to the right for the longer row (read in `build/shots/t3_hud.png`, text at 18 px, fits).
 - `tests/render_battle_shot.gd` shows the marks (`--viewer=0|1`, default 0) and prints a `MORALE_MARKS` line.
-- Seen in `field` (side 0 humans): the Dead's band routs at about 11 s (red marker at the centre of 230 to 298 routed). A
-  wavering mark does not show on its own in `field` or `mirror` before the band routs: the mean share of a band stays above 0.5 until
-  units start routing, and a band with any routed unit gives no waver mark (the brief's rule). Its look was checked with every
-  troop's morale forced to 30 % (`build/shots/t3_waver.png`).
+- Seen in `field` (side 0 humans): the Dead's band routs at about 11 s (red marker at the centre of 230 to 298 routed); the
+  humans never waver there. The first rule (mean morale share of the band, no routed unit) never showed in play; the per-unit
+  rule (coordinator ruling, commit "fix: waver marks from per-unit morale") shows an amber marker in `mirror` at 7 s for the
+  losing side (`build/shots/t3_fixm_7_1.png`, rout n=11 and waver n=13).
 - Frame cost: `morale_marks` 0.71 ms and `morale_counts` for the three rows 0.67 ms at 1988 units, run a few times a second
   (`_slow_tick`, HUD refresh), not per frame. Step cost unchanged (nothing added to `step`):
   `BATTLE preset=field ... step_avg=11.70 step_max=71.17` (Task 2: 12.46; the battle is shorter, 24.0 s).

@@ -1103,12 +1103,19 @@ func test_morale_markers_and_hud_counts_follow_the_sim():
 	b._slow_tick()
 	T.eq(b.view.morale_marker_count(), 0, "calm: no markers")
 	var n := 0
+	var w := 0
 	for u in b.sim.units:
 		if u.side == 0 and u.cls == "inf" and u.max_morale > 0.0:
-			u.routed = true
-			n += 1
+			if n < 6:
+				u.routed = true
+				u.morale = 0.0 # a routed unit with morale left would rally at once
+				n += 1
+			else:
+				u.morale = u.max_morale * 0.3
+				w += 1
 	b._slow_tick()
 	T.ok(b.view.morale_marker_count() >= 1, "markers appear")
 	b.hud.refresh(1.0)
 	var row: String = b.hud._rows["inf"].text
-	T.ok(row.contains("%d routing" % n), "row shows counts: " + row)
+	T.ok(row.ends_with("(%d wavering, %d routing)" % [w, n]), "row shows both counts: " + row)
+	T.ok(not row.contains("[") and not row.contains(" · ") and not row.contains(":"), "no key text in the row: " + row)

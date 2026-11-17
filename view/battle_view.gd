@@ -90,6 +90,7 @@ var _tracer_mesh: BoxMesh
 var _tracer_material: StandardMaterial3D
 var _markers := { } # side to its pooled MeshInstance3D markers
 var _morale_pool: Array[MeshInstance3D] = []
+var _morale_mats: Array[StandardMaterial3D] = [] # waver, rout
 var _chevrons := { } # chevron count to its mesh
 var _marker_mesh: ArrayMesh
 var _tree_mesh: ArrayMesh
@@ -233,9 +234,18 @@ func set_morale_marks(marks: Array[Dictionary]) -> void:
 		if m.visible:
 			var p: Vector2 = marks[i].pos
 			var rout: bool = marks[i].state == "rout"
-			m.mesh = _chevron_mesh(2 if rout else 1)
-			m.material_override = _flat(ROUT_COLOUR if rout else WAVER_COLOUR)
+			var want := _morale_mat(rout)
+			if m.material_override != want: # a marker changes state rarely
+				m.mesh = _chevron_mesh(2 if rout else 1)
+				m.material_override = want
 			m.position = Vector3(p.x, ground_height_at(p) + MORALE_LIFT, p.y)
+
+
+## The shared material of the waver or the rout markers, made once.
+func _morale_mat(rout: bool) -> StandardMaterial3D:
+	if _morale_mats.is_empty():
+		_morale_mats = [_flat(WAVER_COLOUR), _flat(ROUT_COLOUR)]
+	return _morale_mats[1 if rout else 0]
 
 
 ## Test hook: the shown morale markers.
