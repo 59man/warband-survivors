@@ -1,7 +1,8 @@
 extends SceneTree
 ## Dev picture of BattleView, not a test. Run on a virtual display (never on the desktop):
-## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/battle_10s.png [--seed=1] [--preset=skirmish] [--seconds=10] [--viewer=0|1 (whose morale marks show)] [--hold] [--hill] [--yaw=0] [--distance=45] [--focus=x,y] [--watch] [--size=village|town|city] [--towers=N] [--ladders=N] [--sally] [--battle-size=2.0] [--ground=plain|hills|forest|marsh] [--shape=line|wall|loose]
+## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/battle_10s.png [--seed=1] [--preset=skirmish] [--seconds=10] [--viewer=0|1 (whose morale marks show)] [--hold] [--hill] [--yaw=0] [--distance=45] [--focus=x,y] [--watch] [--size=village|town|city] [--towers=N] [--ladders=N] [--sally] [--battle-size=2.0] [--ground=plain|hills|forest|marsh] [--shape=line|wall|loose] [--river]
 ## --ground (field preset): the terrain a campaign field battle on that ground gets (CampaignData.GROUND); use --distance=140 for the widest view.
+## --river: lays a river (bridge and ford) across any field preset; the view does not draw it until phase 3 Task 6.
 ## --sally (a siege preset): the defender is person-played and its infantry holds 12 m outside its gate; the camera looks at the gate.
 ## --shape: side 0 is 80 spearmen alone (no hero, no enemy) holding in that formation shape; use with --hold and --distance=60.
 ## Builds the preset, steps the sim, and looks at side 0's units from the battle camera. --hold adds a hold marker per group, --hill puts a hill under side 0's start.
@@ -26,6 +27,7 @@ func _initialize() -> void:
 	var battle_size := 1.0
 	var ground := ""
 	var shape := ""
+	var river := false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.get_slice("=", 1)
@@ -66,7 +68,9 @@ func _initialize() -> void:
 			hill = true
 		elif a == "--sally":
 			sally = true
-	var st := Presets.make(preset, seed_n, battle_size, city, towers)
+		elif a == "--river":
+			river = true
+	var st := Presets.make(preset, seed_n, battle_size, city, towers, river)
 	st.ladders = ladders
 	if watch: # every side computer-played
 		for d in st.sides:
@@ -75,7 +79,7 @@ func _initialize() -> void:
 		var g: Dictionary = CampaignData.GROUND[ground]
 		var rng := RandomNumberGenerator.new()
 		rng.seed = seed_n
-		st.terrain = BattleSetup.ground_terrain(rng, st.arena, g, st.start_zones())
+		st.terrain = BattleSetup.ground_terrain(rng, st.arena, g, st.start_zones() + st.river_clear())
 	if hill:
 		st.terrain = [{ kind = "hill", pos = Presets.HUMANS_AT, r = 14.0 }]
 	if sally:

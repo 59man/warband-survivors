@@ -262,6 +262,8 @@ const RESHOOT_WAIT := 2.0
 ## speed: everyone moves at this factor. cav_speed / cav_dmg: extra factor for cavalry.
 ## range: ranged units shoot this much further. high_dmg: damage dealt to anyone not on a hill.
 ## ranged_in: ranged damage taken by units standing here. no_charge: no charge bonus for attackers here.
+## dmg_out: damage a melee unit standing here deals. placed: the kind is put on the field by that feature (a "river"),
+## never drawn by BattleSetup.random_terrain.
 ## desc is shown in the help screen; keep it in step with the numbers.
 const TERRAIN := {
 	"hill": {
@@ -286,6 +288,30 @@ const TERRAIN := {
 		no_charge = true,
 		desc = "everyone moves at about half speed, no charge bonus",
 	},
+	"ford": {
+		name = "Ford",
+		speed = 0.5,
+		no_charge = true,
+		dmg_out = 0.8,
+		placed = "river",
+		desc = "the shallow crossing of a river: half speed, no charge bonus, melee damage -20 %",
+	},
+}
+
+## A river across a field battle (BattleSetup.add_river): a north-south strip of blocked ground `width` metres wide at `at`
+## (a share of the arena's length) with `bridges` bridges `bridge_w` metres wide (mid-field) and `fords` fords `ford_w` metres
+## wide (at a fifth or four fifths of the arena's height, which one drawn from the seed). Arrows fly over it. No terrain
+## feature comes within `terrain_gap` metres of it.
+const RIVER := {
+	name = "River",
+	at = 0.5,
+	width = 14.0,
+	bridges = 1,
+	bridge_w = 8.0,
+	fords = 1,
+	ford_w = 30.0,
+	terrain_gap = 6.0,
+	desc = "blocks the whole field: troops cross only by the bridge or the ford and find the way there themselves. Arrows fly over it.",
 }
 
 ## A wall-top is a place, not a terrain: kept out of TERRAIN because random_terrain cycles through its keys. Troops on a

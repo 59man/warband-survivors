@@ -45,8 +45,12 @@ var events: Array[Dictionary] = []
 ## Blocked ground and paths; null when the setup has no blocks, so a field battle costs nothing extra. Units move on
 ## nav_for(side), which is this grid for everyone except a siege's defender while its gate stands.
 var nav: NavGrid
-## The setup's blocked rects ({rect, piece}), for the view to draw; empty in a field battle.
+## The setup's blocked rects ({rect, piece}), for the view to draw; empty in a field battle without a river.
 var blocks: Array[Dictionary] = []
+## A river across the field (zero-size without one) and its gaps, {kind: "bridge" | "ford", rect}: see BattleSetup.add_river.
+## The river is in `blocks` (piece "river"), so every unit finds a crossing with the siege's path finding.
+var river := Rect2()
+var crossings: Array[Dictionary] = []
 ## Siege (see BattleSetup.add_city); kind is "field" without one. The gate is a structure on the defender's side: it is
 ## in `units` (last of the starting ones) but in no count, group, grid or result. Its cells block until it dies.
 var kind := "field"
@@ -172,6 +176,10 @@ func _init(setup: BattleSetup) -> void:
 	_ghead.resize(_gw * _gh)
 	_ghead.fill(-1) # a death before the first step (tests) finds no one
 	terrain = setup.terrain
+	if not setup.rivers.is_empty():
+		river = setup.rivers[0]
+		crossings = setup.crossings
+		terrain = _with_fords(terrain)
 	for f in terrain:
 		_ter_pos.append(f.pos)
 		_ter_r2.append(f.r * f.r)
@@ -346,6 +354,8 @@ func order_units(
 			# the standing gate's cells are open ground to its own side, but a band held there cannot be hit by
 			# melee or flat fire: hold just inside the town instead
 			p = nav.nearest_free(gate_inside(GATE_HOLD_OFF))
+		elif river.has_area() and nav.is_blocked(p): # in the water: on the nearest bank
+			p = nav.nearest_free(p)
 		var t := nearest_enemy(side, p) if facing == Vector2.ZERO else null
 		if facing != Vector2.ZERO:
 			f = facing.normalized()
@@ -736,6 +746,31 @@ func _orders_phase() -> void:
 		_orders_dirty = false
 
 
+## `features` and the ford's terrain: circles of radius RIVER.width / 2 + 1 along each ford crossing, on the river's middle, at
+## most 1.2 radii apart (made here, so a terrain set after the setup was made cannot drop them).
+func _with_fords(features: Array[Dictionary]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = features.duplicate()
+	var r: float = GameData.RIVER.width / 2.0 + 1.0
+	for c: Dictionary in crossings:
+		if c.kind != "ford":
+			continue
+		var n := ceili(c.rect.size.y / (1.2 * r))
+		for i in n:
+			out.append({ kind = "ford", pos = Vector2(c.rect.get_center().x, c.rect.position.y + c.rect.size.y * (i + 0.5) / n), r = r })
+	return out
+
+
+## -1 west, +1 east of the river's middle.
+func bank_of(p: Vector2) -> int:
+	return -1 if p.x < river.get_center().x else 1
+
+
+## The point `d` metres from crossing `k`'s edge on `bank`'s side, in the middle of the gap along y.
+func crossing_mouth(k: int, bank: int, d: float) -> Vector2:
+	var r: Rect2 = crossings[k].rect
+	return Vector2(r.position.x - d if bank < 0 else r.end.x + d, r.get_center().y)
+
+
 func terrain_at(p: Vector2) -> String:
 	for i in _ter_r2.size():
 		if p.distance_squared_to(_ter_pos[i]) < _ter_r2[i]:
@@ -1009,7 +1044,7 @@ func _reshoot(u: SimUnit) -> void:
 ## True if the shot from `u` to `t` crosses wall ground (a tower, a unit posted on a wall and a target on one shoot
 ## over it freely). Tests the line on `u`'s own grid, so a defender may shoot out through its own standing gate.
 func over_wall(u: SimUnit, t: SimUnit) -> bool:
-	if nav == null or u.structure or u.on_wall or t.on_wall or t.structure:
+	if defender < 0 or nav == null or u.structure or u.on_wall or t.on_wall or t.structure:
 		return false
 	return not nav_for(u.side).line_clear(u.pos, t.pos)
 

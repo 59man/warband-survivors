@@ -295,3 +295,60 @@ is flaky under load (as noted for Task 2), the shape code is not the cause.
 Selfcheck after the task: exit 0, `TESTS passed=641 failed=0`.
 A charge that lands on a shield wall's front still costs the full `MORALE.charged` (accepted for now: the wall halves the charge's damage,
 not its shock).
+
+## Task 5: Rivers in the sim: bridges, fords, the `crossing` preset
+
+Done as the brief and ruling 8 say. `GameData.RIVER` and `TERRAIN.ford` (`placed = "river"`, `random_terrain` skips `placed` kinds, so the
+seeded terrain of every old preset is the same). `BattleSetup.add_river(rng, fords = RIVER.fords)` puts the strip (x snapped to the nav cells)
+into `blocks` as `piece = "river"` stretches between the crossing gaps; `rivers`, `crossings` ({kind, rect}), `river_clear()`, `holder := -1`.
+`BattleSim.river`, `crossings`, `bank_of`, `crossing_mouth`; the ford circles (radius 8, at most 1.2 radii apart: 4 along a 30 m ford) are
+added to `sim.terrain` in `_init` from `setup.crossings`. Walkers find the bridge and the ford with the siege's path finding and
+`PATHS_PER_STEP` (nothing new in `NavGrid`); `over_wall` is false with no `defender`, so arrows fly over water; `order_units` moves a HOLD
+point that lies in blocked ground to the nearest free cell when the battle has a river (a siege is untouched). Preset `crossing`
+(`Presets.names()` has seven; humans 200 holding, dead 420 attacking, `holder = 0`, which only Task 7 reads), `Presets.make/play(..., river)`
+and `--river` on `tests/scripted_battle.gd` and `tests/render_battle_shot.gd` lay a river across any field preset. `tools/selfcheck.sh` plays
+`crossing` and requires a winner. Tests: `tests/test_river.gd` (15).
+
+Small rulings inside the task:
+- `add_river`'s optional `fords` argument exists so a test can leave the bridge the only crossing (`GameData.RIVER` is a const).
+- Ford `dmg_out` (x0.8) is melee damage only, like the loose shape's `dmg_out` (`Combat.hit_multiplier`); the help says "melee damage -20 %".
+- A routed unit needs no new rule: the move code already refuses to step into a blocked cell and slides along it, so a unit that flees
+  towards the river stops at the bank or runs along it to the arena edge; it never stands in water (tested: bank, 600 steps, no jitter
+  beyond 10 m in 10 s, the battle is over for its side). Units pile at the bank, as the brief accepts.
+- `crossing` has 620 units, so its arena is 400 x 249 m (the field arena grows with the troops); bridge 8 m at about y 116, ford 30 m at 20 or 80 %.
+- Help: the ford joins the terrain page (page 3 fits), the river has two lines on page 5 (`GameData.RIVER.desc` and its numbers).
+- `CityView.setup` drops the `river` blocks (it would log "no model for piece river" until Task 6 draws the river); `BattleView` builds
+  nothing for a `ford` feature yet (Task 6). The quick-battle menu got a line for `crossing`.
+
+Measured (this machine, seed 1; the river changes nothing in battles without one: every old BATTLE line and the siege balance are equal to the digit):
+
+```
+BATTLE preset=crossing winner=0 time=12.1 survivors=0{hero:1,archer:60,recruit:40,rider:9,spearman:80};1{charger:11,shooter:24,swarm:304} step_avg=4.23 step_max=49.52 peak_units=621
+BATTLE preset=crossing winner=0 time=12.1 (seed 2) step_avg=4.05 step_max=43.88  (rider:11, dead: charger:6,shooter:23,swarm:297)
+BATTLE preset=crossing winner=0 time=12.5 (seed 3) step_avg=4.23 step_max=44.76  (rider:7, dead: charger:1,shooter:24,swarm:261)
+BATTLE preset=field (--size=1.99)          winner=0 time=24.0 step_avg=11.92 / 12.00 (two runs)  PROFILE think=8.50 move=2.43   plain field
+BATTLE preset=field (--size=1.99 --river)  winner=0 time=27.5 step_avg=13.09 step_max=161.88      PROFILE think=9.44 move=2.72
+```
+
+Plain 2000-unit field: 11.92 and 12.00 ms against Task 4's 12.01 / 12.24 (limit +10 %: 13.2). With a river (path finding through the bridge and
+the ford) 13.09 ms; the step_max 162 ms is the first second's burst of new paths (24 per step, each a jump-point search over the 400 x 250 grid).
+Siege balance (ladders=0): equal to the Task 1 "after" figures (`walls_hold` 95.2, `no_walls` 9.0, `assault` 50.6), `BATTLE` siege and defence lines equal to Task 4's.
+
+Does a unit wait long for a path at the bridge? Measured by stepping with every `PATHS_PER_STEP` budget watched (`nav.paths_made()` after each step, and every
+second the units that had a target, no waypoint and a blocked straight line):
+
+```
+field 1988 units + river:    steps at the 24-path cap 23 of 824; most unrouted-and-blocked in one second 47 (of 1988); 24 at 9 s, 3 at 14 s, 0 after
+crossing 1985 units:         steps at the cap 27 of 1015; worst 95 (of 1985) in the first seconds, 31 at 4 s, 0 at 9 s
+crossing 621 units:          steps at the cap 2 of 364; worst 11
+```
+
+A unit that misses the budget slides along the bank and asks again at its next think (0.2 s); the counts fall to 0 within about 5 s of the march, so no
+unit waits long. Not measured: a person ordering a thousand units across at once (the same 24 paths a step; the shared 8 m path cells make most of them one path).
+
+Look: `build/shots/t5_bridge_4.png` and `t5_bridge_7.png` (`--preset=crossing --watch --distance=45 --focus=207,116`): the humans' column feeds towards the
+bridge from the west in a thin line while the dead's chargers wait on the east bank and the swarm marches in; at 7 s the first meet at the bridge mouth. The
+river is not drawn yet (Task 6), so the gap is read from the empty lane in the terrain (`t5_crossing_20s.png`, `--seconds=20 --distance=120`, shows the
+terrain-free strip down the middle and the survivors; by 20 s the battle has ended). Nobody stands in the water: the test checks it every 15 steps for seeds 1 to 3.
+`test_step_cost_at_3000_units` (limit 17 ms) reads 16.9 to 17.3 here; it plays a plain field, not the river code. Its limit sits on the machine's noise (the main session may want to raise it).
+Selfcheck after the task: exit 0, `TESTS passed=659 failed=0` (on the 4th try: three runs ended on that 17 ms test alone; the same test on a clean checkout of Task 4's commit read 16.94, 17.47, 17.13 against this tree's 16.97, 17.00, 17.85, interleaved).

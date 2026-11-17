@@ -551,6 +551,14 @@ static func _field_help2() -> String:
 		sh.loose.ranged_in,
 		sh.loose.dmg_out,
 	]
+	var rv: Dictionary = GameData.RIVER
+	t += "\n%s: %s\nIt is %d m wide, the bridge %d m, the ford %d m. A band held in the water stands on the nearest bank." % [
+		rv.name.to_upper(),
+		rv.desc,
+		roundi(rv.width),
+		roundi(rv.bridge_w),
+		roundi(rv.ford_w),
+	]
 	return t
 
 

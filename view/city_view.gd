@@ -43,7 +43,7 @@ func setup(blocks: Array[Dictionary], gate: Dictionary) -> void:
 	rects.assign(
 		blocks.filter(
 			func(b: Dictionary) -> bool:
-				return gate.is_empty() or b.piece != GATE,
+				return b.piece != "river" and (gate.is_empty() or b.piece != GATE),
 		)
 	)
 	var from := Vector2.ZERO # what a gate faces away from: the keep, else the middle of the town

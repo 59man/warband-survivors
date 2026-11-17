@@ -559,6 +559,8 @@ func _build_feature(f: Dictionary) -> Node3D:
 			var mat := _ground_material(MARSH_TINT, 0.0, MARSH_ROUGHNESS, 1.0)
 			root.add_child(_mesh_node(_disc_mesh(r), mat, 0.02))
 			root.add_child(_scatter(_get_reed_mesh(), f, REED_AREA, 0.9, 0.7, 1.3, 0.5))
+		"ford":
+			pass # drawn with the river
 		_:
 			push_error("BattleView: no look for terrain kind '%s'" % f.kind)
 	return root

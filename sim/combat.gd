@@ -43,8 +43,10 @@ static func hit_multiplier(a: SimUnit, t: SimUnit, side := -1) -> float:
 		m *= t.mods.get("ranged_in", 1.0)
 		if t.shape != "line":
 			m *= _guard(a, t, side).get("ranged_in", 1.0)
-	elif a.shape != "line":
-		m *= GameData.SHAPES[a.shape].get("dmg_out", 1.0)
+	else:
+		m *= a.mods.get("dmg_out", 1.0) # wading
+		if a.shape != "line":
+			m *= GameData.SHAPES[a.shape].get("dmg_out", 1.0)
 	return m
 
 
