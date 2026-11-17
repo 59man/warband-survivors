@@ -351,7 +351,7 @@ func order_units(
 			f = facing.normalized()
 		elif t != null:
 			f = p.direction_to(t.pos)
-	_new_band(side, own, order, p, f, width)
+	_new_band(side, own, order, p, f, width, _common_shape(own) if order == Order.HOLD else "line")
 
 
 ## Give `order` to a group ("inf", "rng", "cav" or "all"): order_units on its living units.
@@ -594,8 +594,21 @@ func _band_size(side: int, b: int) -> int:
 	return n
 
 
-## `ids` (own, living, sorted) become band `next_band`; new units of their classes join it; bands left without a
-## living unit go.
+## The shape key the bands of `ids` share, "line" when they differ or one is in no band. A new Hold keeps it (moving a
+## shield wall leaves it a wall); the band's key is read, not `u.shape`, which is already filtered by class.
+func _common_shape(ids: Array[int]) -> String:
+	var out := ""
+	for id in ids:
+		var u := units[id]
+		var k: String = sides[u.side].bands[u.band].get("shape", "line") if u.band != -1 else "line"
+		if out != "" and k != out:
+			return "line"
+		out = k
+	return out if out != "" else "line"
+
+
+## `ids` (own, living, sorted) become band `next_band` in formation shape `shape` (Follow, Charge and Halt leave it
+## "line"); new units of their classes join it; bands left without a living unit go.
 func _new_band(
 	side: int,
 	ids: Array[int],
@@ -603,6 +616,7 @@ func _new_band(
 	anchor: Vector2,
 	facing: Vector2,
 	width := 0,
+	shape := "line",
 ) -> void:
 	var s := sides[side]
 	var b := s.next_band
@@ -611,15 +625,17 @@ func _new_band(
 	for id in ids:
 		units[id].band = b
 		classes[units[id].cls] = true
-		units[id].shape = "line" # a new band starts in line (the order that made it is not a shape order)
-		_set_mods(units[id])
 	s.bands[b] = {
 		order = order,
 		anchor = anchor,
 		facing = facing,
 		layout = "army" if classes.size() > 1 else "block",
 		width = width,
+		shape = shape,
 	}
+	for id in ids:
+		units[id].shape = _unit_shape(units[id])
+		_set_mods(units[id])
 	for c: String in classes:
 		s.class_band[c] = b
 	var living := { }
@@ -1454,7 +1470,7 @@ func _deploy_ground(side: int, ids: Array[int], a: Vector2, b: Vector2) -> void:
 	var need := ceili(ids.size() / float(ranks))
 	if need > (width if width > 0 else Formations.rank_width(ids.size())):
 		width = need
-	_new_band(side, ids, Order.HOLD, mid, f, width)
+	_new_band(side, ids, Order.HOLD, mid, f, width, _common_shape(ids))
 	var list := []
 	for id in ids:
 		list.append(units[id])

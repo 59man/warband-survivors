@@ -42,6 +42,11 @@ static func shape_action(key: String) -> StringName:
 	return StringName("shape_" + key)
 
 
+## The key of the `i`-th shape of GameData.SHAPES: F5, F6, F7 ... (the help page names it from here too).
+static func shape_keycode(i: int) -> Key:
+	return (KEY_F5 + i) as Key
+
+
 static func ensure() -> void:
 	if InputMap.has_action(&"move_left"):
 		return
@@ -70,10 +75,10 @@ static func ensure() -> void:
 	_act("follow", [KEY_F2], [JOY_BUTTON_LEFT_SHOULDER])
 	_act("charge", [KEY_F3], [], JOY_AXIS_TRIGGER_RIGHT, 1.0)
 	_act("halt", [KEY_F4], [], JOY_AXIS_TRIGGER_LEFT, 1.0)
-	var shape_key := KEY_F5 # one action per GameData.SHAPES key, F5, F6, F7 ...; keyboard only until phase 11
+	var i := 0 # one action per GameData.SHAPES key; keyboard only until phase 11
 	for k: String in GameData.SHAPES:
-		_act(shape_action(k), [shape_key])
-		shape_key = (shape_key + 1) as Key
+		_act(shape_action(k), [shape_keycode(i)])
+		i += 1
 	_act("ability", [KEY_G], [JOY_BUTTON_A]) # the war cry; Space moved to show_range (owner, 2026-11-16)
 	_act("show_range", [KEY_SPACE]) # held: draws the ranges on the ground; keyboard only until phase 11
 	_act("mode", [KEY_TAB], [JOY_BUTTON_RIGHT_STICK])

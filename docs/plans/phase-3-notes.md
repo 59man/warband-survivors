@@ -261,7 +261,9 @@ Rulings made inside the task (small, not in the brief):
   shape, so F6 on a marching band is not a dead key. A band entirely selected changes in place; one only partly selected is split into a
   new band with its order, anchor, facing, width and layout. Routed units are never selected, they stay in their band (a band whose
   every unit under orders is selected changes in place, so a routed member rallies into the same shape).
-- A new Hold order makes a new band, so it also returns to a line (as Follow, Charge and Halt).
+- A new Hold order (a move, a right-drag reposition, the deployment line) KEEPS the shape (controller ruling after review): `_new_band` takes
+  a `shape` argument, Hold passes the shape its units' bands share (`_common_shape`; units from bands of different shapes: line), Follow, Charge
+  and Halt leave it at line.
 - `front_only` only matters for charges: arrows are always front hits (Task 1), so a wall always halves them.
 - The wall protects `charge_taken` only when the charge lands at all: infantry that stands still is already braced from the front, so the
   x0.5 shows when a wall is hit while it walks (it walks at x0.6) or when the charge is in the side (then it gets none).
@@ -291,3 +293,5 @@ single men standing apart. `t4_help5.png` (page 5 fits the panel at 18 px, 9 lin
 checkout of Task 3's commit read 16.79 to 17.41 and this tree 16.73 to 17.07 (four interleaved runs each), and the final selfcheck reads 16.82. The limit
 is flaky under load (as noted for Task 2), the shape code is not the cause.
 Selfcheck after the task: exit 0, `TESTS passed=641 failed=0`.
+A charge that lands on a shield wall's front still costs the full `MORALE.charged` (accepted for now: the wall halves the charge's damage,
+not its shock).

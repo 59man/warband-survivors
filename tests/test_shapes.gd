@@ -225,6 +225,47 @@ func test_a_charge_order_after_a_wall_puts_the_band_back_in_line() -> void:
 	T.eq(s.shape_of(0, "inf"), "line", "halt: line")
 
 
+func test_a_new_hold_keeps_the_shape() -> void:
+	var s := army(12, 6)
+	var all := s.group_ids(0, "all")
+	hold(s, all)
+	s.set_shape(0, all, "wall")
+	var inf := s.group_ids(0, "inf")
+	s.order_units(0, inf, BattleSim.Order.HOLD, Vector2(90, 30), Vector2.LEFT, 6) # a reposition
+	T.eq(s.shape_of(0, "inf"), "wall", "moved: still a wall")
+	s.order_units(0, all, BattleSim.Order.HOLD, Vector2(70, 60), Vector2.RIGHT) # the whole army, mixed classes
+	T.eq(s.shape_of(0, "inf"), "wall", "the army moved: the spearmen are still a wall")
+	T.eq(s.shape_of(0, "rng"), "line", "and the archers still a line")
+	s.set_shape(0, s.group_ids(0, "inf"), "loose")
+	s.order_units(0, inf, BattleSim.Order.HOLD, Vector2(50, 50), Vector2.RIGHT)
+	T.eq(s.shape_of(0, "inf"), "loose", "loose is kept too")
+
+
+func test_a_hold_given_to_bands_of_different_shapes_ends_in_line() -> void:
+	var s := army(12)
+	var ids := s.group_ids(0, "inf")
+	hold(s, ids)
+	var wall: Array[int] = ids.slice(0, 6)
+	s.set_shape(0, wall, "wall")
+	T.eq(s.shape_of(0, "inf"), "", "a wall and a line")
+	s.order_units(0, ids, BattleSim.Order.HOLD, Vector2(70, 50), Vector2.RIGHT)
+	T.eq(s.shape_of(0, "inf"), "line", "one Hold for both: line")
+	s.set_shape(0, wall, "wall")
+	s.set_shape(0, ids.slice(6), "loose")
+	s.order_units(0, ids, BattleSim.Order.HOLD, Vector2(70, 50), Vector2.RIGHT)
+	T.eq(s.shape_of(0, "inf"), "line", "a wall and a loose band: line")
+
+
+func test_the_deployment_line_keeps_the_shape() -> void:
+	var s := army(12)
+	var ids := s.group_ids(0, "inf")
+	hold(s, ids)
+	s.set_shape(0, ids, "wall")
+	var z := s.deploy_zone(0)
+	T.ok(s.deploy_line(0, ids, z.get_center() + Vector2(0, -6), z.get_center() + Vector2(0, 6)), "placed")
+	T.eq(s.shape_of(0, "inf"), "wall", "deployed again: still a wall")
+
+
 func test_a_shape_on_part_of_a_band_splits_it() -> void:
 	var s := army(12)
 	var ids := s.group_ids(0, "inf")
@@ -360,3 +401,8 @@ func test_the_help_names_the_three_shapes_with_their_numbers() -> void:
 	T.ok(page.contains("x%.1f" % sh.loose.dmg_out), "loose melee")
 	T.ok(page.contains("%.1f m" % sh.loose.file), "loose spacing")
 	T.ok(page.contains("F5") and page.contains("F6") and page.contains("F7"), "the keys")
+	T.ok(not page.contains("A Hold order"), "a Hold does not reset the shape")
+	T.ok(page.contains("a new Hold order") and page.contains("keeps its shape"), "the Hold rule")
+	for k: String in GameData.SHAPES: # the help names the key the action is bound to
+		var ev := InputMap.action_get_events(Controls.shape_action(k))[0] as InputEventKey
+		T.ok(page.contains("%s %s" % [OS.get_keycode_string(ev.physical_keycode), sh[k].name]), "key of " + k)

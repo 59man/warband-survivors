@@ -529,11 +529,11 @@ static func _field_help2() -> String:
 	var keys: Array[String] = []
 	var i := 0
 	for k: String in sh:
-		keys.append("%s %s" % [OS.get_keycode_string(KEY_F5 + i), sh[k].name])
+		keys.append("%s %s" % [OS.get_keycode_string(Controls.shape_keycode(i)), sh[k].name])
 		i += 1
 	t += "SHAPES: a band that holds stands in a shape. %s set the selection's shape (keyboard only; troops that do not hold are halted\n" % ", ".join(keys)
-	t += "first). A unit whose type cannot take the shape stays in line, so a mixed selection changes only what can. A Hold order, Follow,\n"
-	t += "Charge or Halt puts the band back in a line.\n"
+	t += "first). A unit whose type cannot take the shape stays in line, so a mixed selection changes only what can. Follow, Charge or\n"
+	t += "Halt puts the band back in a line; a new Hold order (moving the band) keeps its shape.\n"
 	t += "%s: %.1f m between files, %.1f m between ranks.\n" % [sh.line.name, sh.line.file, sh.line.row]
 	t += "%s (infantry only): %.1f m by %.1f m, walks at x%.1f speed. It takes x%.1f arrow damage and x%.1f of a charge bonus (never\n" % [
 		sh.wall.name,
