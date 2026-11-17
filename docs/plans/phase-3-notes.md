@@ -709,3 +709,11 @@ So the bot campaign does not exercise a river battle; the river path is covered 
 Look: `build/shots/t10_map.png` (war map): two short ink rivers, one across the road Saint Orrin's Ruin to Vellmoor (node 6), one across the road Harrowgate to Duskhallow in the south (node 11); two bank
 lines in ink, a pale blue-grey wash, the dotted road runs through them and the stop ring sits on the water. Reads as a river on the parchment, not a road or a blot. `build/shots/t10_battle.png`
 (`--preset=field --river --distance=140`): the strip across the field with the bridge and ford; that preset is not a campaign setup (the campaign path is tested instead).
+
+### Task 10 review (controller)
+
+Review found the siege/sally test could not fail (the siege was at plain node 3). Moved onto river node 6 it did fail for the sally: a sally's
+setup has `kind == "field"`, so the guard `st.kind == "field"` let a river in. Today no city stands on a river ground, so no real sally got one,
+but a phase-6 map could; the guard now reads `pending_battle.kind == "field"`. `MapScreen.river_marks` skips a river ground with no road.
+Left for Task 11: `tests/auto_resolve_check.gd` cycles `GROUND.keys()`, now five, so its seed-to-ground mapping moved and the river ground is
+fought there without a river. Left as minor: the square-to-road assertion covers node 6 only; `Ink.river` is drawn only in the shots.

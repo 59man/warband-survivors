@@ -369,11 +369,13 @@ func test_river_ground_same_seed_same_setup() -> void:
 	T.eq(a.crossings, b.crossings, "same crossings")
 
 
-func test_river_ground_never_in_a_siege_or_sally() -> void:
-	T.ok(with_siege().battle_setup(1.0).rivers.is_empty(), "a siege has no river")
-	var c := with_siege()
-	c.state.pending_battle.kind = "sally"
-	T.ok(c.battle_setup(1.0).rivers.is_empty(), "a sally has no river")
+func test_river_ground_never_in_a_siege_or_sally() -> void: # the battle is moved onto river node 6, so only the kind guard keeps the river out
+	T.ok(CampaignData.GROUND[CampaignData.MAP.nodes[6].ground].get("river", false), "node 6 is a river ground")
+	for kind in ["siege", "sally"]:
+		var c := with_siege()
+		c.state.pending_battle.kind = kind
+		c.state.pending_battle.node = 6
+		T.ok(c.battle_setup(1.0).rivers.is_empty(), "a %s has no river" % kind)
 
 
 func test_river_ground_save_unchanged() -> void:

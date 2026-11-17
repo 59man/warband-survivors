@@ -527,7 +527,7 @@ func battle_setup(size: float, cap := GameData.MAX_BATTLE_UNITS) -> BattleSetup:
 			CampaignData.MAP.nodes[state.pending_battle.node].ground
 		]
 		var clear := st.start_zones()
-		if g.get("river", false) and st.kind == "field": # not a sally: the river is a field of the open road
+		if g.get("river", false) and state.pending_battle.kind == "field": # not a sally (its setup is a field too): the river is on the open road
 			st.add_river(terrain_rng)
 			clear.append_array(st.river_clear())
 		st.terrain = BattleSetup.ground_terrain(terrain_rng, st.arena, g, clear)

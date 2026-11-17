@@ -205,6 +205,8 @@ func river_marks() -> Array[Dictionary]:
 				ends.append(r[1])
 			elif r[1] == n:
 				ends.append(r[0])
+		if ends.is_empty():
+			continue # a river ground with no road through it gets no mark (none on the hand-made map)
 		var road := (node_pos(ends[ends.size() - 1]) - node_pos(ends[0])).normalized()
 		out.append(
 			{
