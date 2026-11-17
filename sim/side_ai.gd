@@ -108,9 +108,14 @@ static func power(sim: BattleSim, side: int) -> float:
 	var hp := 0.0
 	for u in sim.units:
 		if u.side == side and not u.dead and not u.routed and not u.structure:
-			dps += u.dmg / u.attack_time * CampaignData.AUTO_FIELD_CLASS_DPS.get(u.cls, 1.0)
+			dps += _dps(u)
 			hp += u.hp
 	return dps * hp
+
+
+## One unit's damage per second times its class weight (CampaignData.AUTO_FIELD_CLASS_DPS).
+static func _dps(u: SimUnit) -> float:
+	return u.dmg / u.attack_time * CampaignData.AUTO_FIELD_CLASS_DPS.get(u.cls, 1.0)
 
 
 ## `side`'s power over every other side's; INF against nobody (0 for a side with no power).
@@ -127,7 +132,10 @@ static func odds(sim: BattleSim, side: int) -> float:
 
 ## The field plan, once a second, kept in SimSide.plan {stance, anchor, axis, since, hill}. Stances (see _stance):
 ## charge (every group; final), engage (the infantry and riders charge, the ranged keep pace behind them and shoot),
-## advance (the infantry's anchor steps towards the foe, the line forms as it goes), hold (stand on the anchor).
+## advance (the infantry's anchor steps towards the foe, the line forms as it goes), hold (stand on the anchor). A weak side
+## (odds < AI_HILL_ODDS) holds unless it is outshot (its foes' ranged damage per second is greater than its own: then it
+## advances, standing still would only be shot at); a strong side advances unless it is the holder (it waits, or advances
+## only against a foe whose ranged troops outreach its own).
 ## In hold and advance the infantry stand in a line at the anchor facing the foe (a shield wall while weak and the foe
 ## shoots), the ranged group AI_RANGED_BEHIND behind its rear rank on the axis, the riders in two wings AI_WING_BEHIND
 ## behind the front outside its ends. The anchor is the side's start, or the front edge of a hill (good ground: the
@@ -137,9 +145,11 @@ static func _field(sim: BattleSim, side: int) -> void:
 	var own_c := Vector2.ZERO
 	var melee := 0
 	var own_reach := 0.0
+	var own_shots := 0.0 # ranged damage per second, the auto-resolve weights (as in power)
 	var foe_n := 0
 	var foe_c := Vector2.ZERO
 	var foe_reach := 0.0
+	var foe_shots := 0.0
 	for u in sim.units:
 		if u.dead or u.routed or u.structure:
 			continue
@@ -149,6 +159,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 				own_c += u.pos
 				if u.ranged:
 					own_reach = maxf(own_reach, u.reach)
+					own_shots += _dps(u)
 				else:
 					melee += 1
 		else:
@@ -156,6 +167,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 			foe_c += u.pos
 			if u.ranged:
 				foe_reach = maxf(foe_reach, u.reach)
+				foe_shots += _dps(u)
 	if own_n == 0:
 		return # nobody to steer (the hero is not)
 	var s := sim.sides[side]
@@ -169,7 +181,15 @@ static func _field(sim: BattleSim, side: int) -> void:
 	else:
 		own_c /= own_n
 		foe_c /= foe_n
-		stance = _stance(sim, side, plan, melee, foe_reach > own_reach, strength)
+		stance = _stance(
+			sim,
+			side,
+			plan,
+			melee,
+			foe_reach > own_reach,
+			foe_shots > own_shots,
+			strength,
+		)
 	if stance != plan.stance:
 		plan.stance = stance
 		plan.since = sim.time
@@ -186,7 +206,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 			plan.axis = best.pos.direction_to(foe_c)
 			plan.anchor = best.pos + plan.axis * 0.5 * best.r
 	var inf := sim.group_ids(side, "inf")
-	var shape := "wall" if weak and foe_reach > 0.0 and stance != "engage" else "line"
+	var shape := "wall" if weak and foe_reach > 0.0 and stance == "hold" else "line"
 	var depth := _depth(inf.size(), shape)
 	if stance == "advance" and not inf.is_empty():
 		var c := _centre(sim, inf)
@@ -231,6 +251,7 @@ static func _stance(
 	plan: Dictionary,
 	melee: int,
 	outranged: bool,
+	outshot: bool,
 	strength: float,
 ) -> String:
 	if plan.stance == "charge":
@@ -248,7 +269,9 @@ static func _stance(
 		return "charge" if sim.time >= GameData.AI_FORM_TIME else "advance"
 	if plan.stance == "engage":
 		return "engage"
-	return "advance" if outranged and strength >= GameData.AI_HILL_ODDS else "hold"
+	if strength < GameData.AI_HILL_ODDS: # weak: waits for the foe on good ground unless it would only be shot at
+		return "advance" if outshot else "hold"
+	return "advance" if sim.holder != side or outranged else "hold" # strong: the holder waits, the attacker comes
 
 
 ## The hill of `sim.terrain` nearest `own` that lies within AI_HILL_REACH of it and nearer to it than to `foe`; {} if none.

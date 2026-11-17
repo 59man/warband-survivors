@@ -92,7 +92,7 @@ func test_power_leaves_out_structures() -> void:
 
 func test_infantry_line_in_front_archers_behind_riders_on_the_wings() -> void:
 	var army := { spearman = 40, archer = 20, rider = 10 }
-	var s := duel(army, army.duplicate())
+	var s := duel(army, army.duplicate(), [], 0) # side 0 holds (an equal non-holder would advance)
 	run_to(s, 8.0)
 	var inf := living(s, 0, "inf")
 	var arch := living(s, 0, "rng")
@@ -125,7 +125,7 @@ func test_infantry_line_in_front_archers_behind_riders_on_the_wings() -> void:
 		"the riders stand outside the line's ends (%.1f > %.1f)" % [wing / cav.size(), lat],
 	)
 	T.ok(mean_pos(cav).x < c.x, "and behind its front")
-	T.eq(s.sides[0].plan.stance, "hold", "equal armies hold")
+	T.eq(s.sides[0].plan.stance, "hold", "the holder of an equal pair holds")
 	T.eq(s.order_of(0, "inf"), BattleSim.Order.HOLD, "the infantry hold")
 
 
@@ -222,14 +222,37 @@ func test_a_far_hill_or_a_forest_is_not_good_ground() -> void:
 	)
 
 
-func test_weak_infantry_against_archers_forms_a_shield_wall() -> void:
-	var s := duel({ spearman = 36 }, { spearman = 20, archer = 20 })
+func test_a_weak_side_that_is_not_outshot_forms_a_shield_wall_against_archers() -> void:
+	var s := duel({ spearman = 20, archer = 20 }, { spearman = 40, archer = 20 })
 	T.ok(SideAI.odds(s, 0) < 1.0, "weak")
 	run_to(s, 5.0)
+	T.eq(s.sides[0].plan.stance, "hold", "not outshot: it holds")
 	T.eq(s.shape_of(0, "inf"), "wall", "weak against ranged: shield wall")
 	var t := duel({ spearman = 36 }, { spearman = 40 })
 	run_to(t, 5.0)
 	T.eq(t.shape_of(0, "inf"), "line", "weak against infantry only: a line")
+
+
+func test_a_weak_side_outshot_advances_and_engages() -> void:
+	var s := duel(
+		{ spearman = 60 },
+		{ spearman = 20, archer = 20 },
+		[],
+		-1,
+		Vector2(100, 100),
+		Vector2(220, 100),
+	)
+	T.ok(SideAI.odds(s, 0) < GameData.AI_HILL_ODDS, "weak")
+	T.ok(SideAI.odds(s, 1) < GameData.AI_CHARGE_ODDS, "the foe is not decisive")
+	run_to(s, 4.0)
+	T.eq(s.sides[0].plan.stance, "advance", "no archers against archers: it advances at 4 s")
+	T.ok(mean_pos(living(s, 0, "inf")).x > 100.0 + 15.0, "and moved towards the foe")
+	var engaged := false
+	while s.time < 20.0 and not s.over():
+		s.step()
+		engaged = engaged or s.sides[0].plan.stance == "engage"
+	T.ok(engaged, "it engaged within 20 s")
+	T.eq(s.shape_of(0, "inf") != "wall", true, "never in a shield wall while advancing")
 
 
 func test_the_advancing_side_charges_in_range_while_its_ranged_hold_back() -> void:
@@ -295,8 +318,38 @@ func test_a_holding_side_shoots_the_charge_before_it_lands() -> void:
 	)
 
 
-func test_two_sides_that_both_hold_close_by_the_stall_rule() -> void:
+func first_melee(s: BattleSim, until: float) -> float:
+	while s.time < until and not s.over():
+		s.step()
+		for e in s.events:
+			if e.kind == "hit" and not e.ranged:
+				return s.time
+	return -1.0
+
+
+func test_two_equal_attackers_meet_long_before_the_stall_rule() -> void:
 	var s := duel({ spearman = 30 }, { spearman = 30 })
+	var t := first_melee(s, GameData.AI_STALL)
+	T.ok(t > 0.0 and t < GameData.AI_STALL - 5.0, "first melee hit at %.1f s" % t)
+	T.eq(
+		s.sides[0].plan.stance != "hold" and s.sides[1].plan.stance != "hold",
+		true,
+		"neither waited",
+	)
+
+
+func test_the_holder_of_an_equal_pair_holds_while_the_attacker_advances() -> void:
+	var s := duel({ spearman = 30 }, { spearman = 30 }, [], 1)
+	run_to(s, 8.0)
+	T.eq(s.sides[1].plan.stance, "hold", "the holder holds")
+	T.eq(s.order_of(1, "inf"), BattleSim.Order.HOLD, "its infantry hold")
+	T.eq(s.sides[0].plan.stance, "advance", "the attacker advances")
+	T.ok(mean_pos(living(s, 0, "inf")).x > A_AT.x + 30.0, "and has come on")
+
+
+func test_two_sides_that_both_wait_close_by_the_stall_rule() -> void:
+	# a holder of odds 1.23 holds and its weak foe (no hill, not outshot) holds too
+	var s := duel({ spearman = 40 }, { spearman = 36 }, [], 0)
 	run_to(s, GameData.AI_STALL - 5.0)
 	T.eq(s.sides[0].plan.stance, "hold", "waiting")
 	T.eq(s.sides[1].plan.stance, "hold", "waiting too")

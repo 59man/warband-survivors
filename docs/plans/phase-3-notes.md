@@ -439,3 +439,44 @@ Look: `build/shots/t7_8s.png` and `t7_30s.png` (the requested `--distance=110`, 
 `t7_8s_dead.png` (`--focus=345,158`): at 8 s the humans' infantry stand in a long north-south line facing east with the archers in a column behind it and one
 wing of riders at each end (the south wing a little forward of the north one); the dead stand in a deep block at their start. At 30 s the humans' line has
 closed on the dead and the red rout marks show the dead going.
+
+### Task 7 fix: an outshot weak side and the attacker advance (controller rulings a and b)
+
+Standing still to be shot, or two armies waiting 30 s for the stall rule, is the failure the owner named. `_stance` now, after the charge conditions and the sticky engage:
+- **(a) outshot**: a weak side (odds < `AI_HILL_ODDS`) whose foes' ranged damage per second (the `power` weights, ranged troops only; no ranged at all counts as 0) is greater
+  than its own **advances**; a weak side that is not outshot holds, takes a hill and forms a shield wall as before. (A weak advancing side no longer stands in a wall: the wall is
+  only for `hold`.)
+- **(b) attacker**: a strong side (odds >= `AI_HILL_ODDS`) that is not the holder (`sim.holder != side`, -1 means nobody holds) advances; the holder holds, and still advances against a
+  foe whose ranged troops outreach its own. The stall rule stays as the safety net. `SideAI._dps(u)` is the one place the class weight is applied (`power` uses it too).
+
+Tests (tests/test_field_ai.gd, now 21): a weak side with no archers against archers advances (4 s), moves out and engages within 20 s; a weak side against infantry only still holds
+20 s (`test_half_the_power...`); a weak side with archers of its own (not outshot) holds in a shield wall; a weak holder takes its hill and the stronger attacker takes none and advances;
+two equal non-holders meet (first melee hit) before `AI_STALL - 5`; the holder of an equal pair holds while the attacker advances; the stall rule closes a strong holder and a
+weak, not-outshot foe at 30 s. Changed because the rulings contradict them: the line/archers/wings test now makes side 0 the holder (an equal non-holder advances);
+`test_a_weak_holder_stands_on_a_hill...` no longer asserts the attacker stands still at 25 s but that it takes no hill and advances; `..._forms_a_shield_wall` was a weak side with
+no archers against archers (now outshot, so it advances) and became the not-outshot case; the old "two equal armies both hold, closes at the stall" test became the strong-holder/weak-foe
+pair. `test_field_hash_unchanged` 3591800975 -> 3353342400 on purpose.
+
+Third column "AFTER rulings" (same columns as above; dead = killed, peak = routed share side 0 / side 1):
+
+```
+                      BEFORE                          AFTER (first plan)               AFTER rulings
+mirror   s1  w1 t=9.9  dead 44/27 pk .88/.25      w0 t=40.8 dead 25/56 pk .23/.12   w1 t=13.8 dead 50/38 pk .67/.11
+mirror   s2  w0 t=10.0 dead 27/40 pk .27/.94      w0 t=43.5 dead 44/45 pk .47/1.00  w0 t=11.1 dead 34/46 pk .62/.94
+mirror   s3  w1 t=12.0 dead 44/34 pk .83/.44      w1 t=42.9 dead 42/38 pk .48/.39   w1 t=27.2 dead 56/42 pk .75/.40
+field    s1  w0 t=15.9 dead 21/350 pk .02/.99     w0 t=29.3 dead  2/533 pk .00/.73  w0 t=17.6 dead 20/191 pk .02/1.00
+field    s2  w0 t=14.4 dead 15/238 pk .01/.99     w0 t=30.0 dead  8/532 pk .01/.94  w0 t=19.2 dead 19/271 pk .02/.99
+field    s3  w0 t=17.2 dead 21/448 pk .01/.97     w0 t=34.9 dead  6/546 pk .00/.93  w0 t=18.3 dead 23/235 pk .04/.97
+crossing s1  w0 t=12.1 dead 11/81  pk .04/.99     w0 t=18.5 dead  5/214 pk .00/.94  w0 t=14.6 dead 10/152 pk .00/.99
+crossing s2  w0 t=12.1 dead  9/94  pk .06/1.00    w0 t=18.1 dead  1/244 pk .01/.99  w0 t=14.8 dead 12/146 pk .00/1.00
+crossing s3  w0 t=12.5 dead 13/134 pk .03/1.00    w0 t=24.9 dead  4/241 pk .01/.98  w0 t=14.4 dead  8/163 pk .00/.89
+skirmish, last_stand, siege, defence (seeds 1-3): still identical to the digit.
+```
+
+Reading it: the Dead no longer stand to be shot; they march (the outshot rule) and engage at 30 m, so `field` and `crossing` are back to 14 to 19 s but the humans' line and archers
+now get the early volleys on a column that is closing (dead lost 191 to 271 in `field`, the humans 19 to 23, against 2 to 8 in the first plan and 15 to 21 with all-charge). The mirror pair
+(equal armies) now close by their own plan (11 to 27 s, none waits for the stall rule) and trade evenly. The Humans still beat the larger Dead army (odds 16 by the auto-resolve weights);
+that is MORALE and the odds, not the plan, and is not retuned here.
+2000-unit line (`field --size=1.99 --profile`): step_avg 10.30 / 10.20 ms (limit 13.2; Task 5 11.92 / 12.00; PROFILE think 6.7, move 2.3, orders 0.39), 1988 peak units, ends at 30.3 s.
+Look: `build/shots/t7_8s_close.png` (humans at 8 s: the infantry line moving out, archers in a column behind, riders at both ends) and `t7_12s_dead.png` (`--seconds=12 --focus=300,158
+--distance=60`: the Dead's block marching west with chargers on its wings, the humans' line closing from the left).
