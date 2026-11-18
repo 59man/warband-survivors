@@ -146,6 +146,11 @@ Screenshots: `docs/reference_screenshots/2026-11-15_*.png`.
 - [x] (Phase A) Pre-battle setup for every battle: place and form up the army before it starts (today only the siege garrison).
 - [x] (Phase A) Archers must not shoot through walls; only over walls when their stats allow (range / arc).
 - [ ] Battlefield variety: different maps / terrain per battle.
+- [ ] Owner 2026-11-18: terrain areas (forests, marshes, hills) are all circles; give them varied, irregular shapes
+      (blobs, long strips, clusters), and better assets for them (trees, marsh water and reeds, hill ground). Shapes touch
+      the sim too: `BattleSetup` places terrain as circles (`radius`, `TERRAIN_*` in `sim/battle_setup.gd`) and every
+      terrain test is a distance check, so a new shape needs a point-in-shape test there, in the nav grid and in the view
+      (`view/battle_view.gd`, `ground.gdshader`). Not in phase C; candidate for phase 10 (look) or a light pass earlier.
 - [x] (Phase A) Sound: an ambient battle noise bed even when no units are clashing; music later. Arrow still does not sound
       like an arrow.
 - Units "look fine"; he waits for animations (phase 10).

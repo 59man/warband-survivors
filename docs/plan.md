@@ -209,7 +209,8 @@ to fight yourself; hero stories as data (text, choices, lasting effects); a hero
 
 **Goal:** it looks and sounds like the grim world it describes.
 
-**Work:** the model fix list in `tasks/todo.md`; more detail and wear on models; real animation in the form phase
+**Work:** the model fix list in `tasks/todo.md`; more detail and wear on models; battlefield terrain with varied,
+irregular shapes (not circles) and better forest, marsh and hill assets (owner 2026-11-18); real animation in the form phase
 0 chose; effects (arrows, spells, dust, blood, fire, smoke); lighting, fog and weather; the full sound set with
 layered battle noise; music by situation and by faction; volume controls; a graphics settings menu (resolution,
 window mode, vsync and frame cap, shadow and effect quality, render scale, quality presets), placed here because the
