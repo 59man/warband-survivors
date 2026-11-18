@@ -1,7 +1,7 @@
 class_name BattleHud
 extends CanvasLayer
-## Status line, command bar (bottom centre, CommandBar: control groups as unit cards, order plates), help and pause
-## panel, result panel. Built in code, reads the Battle it is given; it never touches the sim. The status text has no
+## Top bar (TopBar), command bar (bottom centre, CommandBar: control groups as unit cards, order plates), help and pause
+## panel, result panel. Built in code, reads the Battle it is given; it never touches the sim. The top bar has no
 ## focus and no mouse; the command bar takes clicks only on its cards and plates, so the rest reach the battlefield.
 ## The panels (pause, result, garrison) are UiTheme parchment in iron and take the focus while shown, so the D-pad, A
 ## and the mouse work: the pause panel has Continue and Leave buttons, the result panel a Back button, the deployment
@@ -20,7 +20,7 @@ const REFRESH := 0.25 # seconds between text updates (the command bar follows th
 var bar: CommandBar
 
 var _battle: Battle
-var _status: Label
+var top_bar: TopBar
 var _box: Panel
 var _cross: Label
 var _theme: Theme
@@ -40,8 +40,11 @@ var _since := REFRESH
 func setup(battle: Battle) -> void:
 	_battle = battle
 	_theme = UiTheme.make()
-	_status = _label(self, FONT)
-	_status.position = Vector2(16, 10)
+	var colours: Array[Color] = []
+	for i in battle.sim.sides.size():
+		colours.append(battle.view.side_colour(i))
+	top_bar = TopBar.new(colours)
+	add_child(top_bar)
 	bar = CommandBar.new()
 	bar.theme = _theme
 	if battle.human >= 0:
@@ -72,7 +75,7 @@ func refresh(dt := 0.0) -> void:
 	if _since < REFRESH:
 		return
 	_since = 0.0
-	_status.text = status_text_now()
+	top_bar.update(top_info())
 	var h := _battle.human
 	bar.visible = h >= 0 and not _battle.paused and not _battle.over
 	_cross.visible = _pad and h >= 0 and not _battle.paused
@@ -183,7 +186,7 @@ func _holds_selected() -> bool:
 
 
 func status_text() -> String:
-	return _status.text
+	return top_bar.text()
 
 
 ## The selection box on screen, in viewport pixels.
@@ -319,35 +322,40 @@ func result_text() -> String:
 	return "%s\n%s\n%s" % [_result_head.text, _result_label.text, _result_back.text]
 
 
-func status_text_now() -> String:
+## What the top bar shows now, for TopBar.update (see there for the keys).
+func top_info() -> Dictionary:
 	var sim := _battle.sim
-	var t := "t %s" % _clock(sim.time)
+	var names: Array[String] = []
+	var counts: Array[int] = []
 	for i in sim.sides.size():
-		var n := 0
-		for u in sim.units:
-			if u.side == i and not u.dead and not u.structure:
-				n += 1
-		t += "    %s %d" % [_faction_name(i), n]
-	t += "    FPS %d\n" % Engine.get_frames_per_second()
-	t += siege_text()
+		names.append(_faction_name(i))
+		counts.append(0)
+	for u in sim.units:
+		if not u.dead and not u.structure:
+			counts[u.side] += 1
+	var d := {
+		names = names, counts = counts, time = "t %s" % _clock(sim.time), captain = "", cry = -1.0,
+		selected = _battle.selection.size(), mode = "", fps = Engine.get_frames_per_second(), siege = siege_text(),
+	}
 	var h := _battle.human
 	if h < 0:
-		return t + "Watching"
+		d.mode = "Watching"
+		return d
 	var s := sim.sides[h]
 	if s.hero == null:
-		t += "No Captain"
+		d.captain = "No Captain"
 	elif s.hero.dead:
-		t += "Captain fallen"
+		d.captain = "Captain fallen"
 	else:
-		var cry := "ready" if s.ability_wait <= 0.0 else "%d s" % ceili(s.ability_wait)
-		t += "Captain %d/%d    War cry %s" % [ceili(maxf(s.hero.hp, 0.0)), int(s.hero.max_hp), cry]
-	t += "    %s mode" % _battle.mode.capitalize()
+		d.captain = "Captain %d/%d" % [ceili(maxf(s.hero.hp, 0.0)), int(s.hero.max_hp)]
+		d.cry = maxf(s.ability_wait, 0.0)
+	d.mode = "%s mode" % _battle.mode.capitalize()
 	if _battle.paused:
-		t += "\nPAUSED"
-	return t
+		d.mode += "    PAUSED"
+	return d
 
 
-## The siege line (with its line break), "" in a field battle: the gate's strength, the time left and the keep clock
+## The siege line, "" in a field battle: the gate's strength, the time left and the keep clock
 ## while it runs.
 func siege_text() -> String:
 	var sim := _battle.sim
@@ -367,7 +375,7 @@ func siege_text() -> String:
 			floori(sim.keep_hold),
 			int(GameData.KEEP_TAKE_TIME),
 		]
-	return t + "\n"
+	return t
 
 
 ## Seconds as m:ss, rounded up, never below 0:00.

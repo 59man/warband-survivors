@@ -181,7 +181,7 @@ func test_status_line_shows_faction_names() -> void:
 	var b: Battle = load("res://game/battle.tscn").instantiate()
 	vp.add_child(b)
 	b.start(Presets.make("skirmish", 1))
-	var s: String = b.hud.status_text_now()
+	var s: String = b.hud.status_text()
 	for side in b.sim.sides:
 		T.ok(s.contains(GameData.FACTIONS[side.faction].name), "status names %s" % side.faction)
 		T.ok(not s.contains(side.faction.capitalize() + " "), "not the key %s" % side.faction)

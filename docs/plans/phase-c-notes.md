@@ -309,3 +309,24 @@ Screenshots (`build/shots/c6/`, `--shot=build/shots/c6/b`; `before_*` from 8cb99
 20 / 10 / 10 / 40 with the banner for All, eight plates), `b_groups.png` (groups 5 and 7 added, card 5 gold), `b_tooltip.png`
 (new `--shot` step: the pointer on Charge, tooltip "Charge (F3)" on parchment), `b_deploy.png` (Start panel above the cards, no
 plates), help pages 1 and 4 still fit.
+
+## Task 7
+
+Battle top bar (UI fix 2). New `ui/top_bar.gd` (`TopBar`, a PanelContainer on a dark iron plate, top centre, built once, `update(dict)`
+writes only changed text). Row 1: colour swatch, faction display name (`GameData.FACTIONS[..].name`, "Name 2" only when two sides
+share a faction) and living count per side, with a strength-balance bar between them (segment width = living share, so a
+two-side battle shows the living ratio; names and counts carry the meaning, the colour is not the only signal). Row 2: time,
+Captain health ("Captain fallen" / "No Captain"), the war cry as the horn icon with "ready" or the seconds (icon dimmed on
+cooldown, hidden without a Captain), the selection count next to the banner glyph (tooltip "Troops selected"; shown only when
+something is selected; it is the one item that passes clicks), mode, FPS. Row 3: the siege line (hidden in a field battle).
+`BattleHud.status_text_now()` became `top_info()` (the dict); `status_text()` returns the bar's text; `siege_text()` lost its
+trailing line break. The old top-left labels are gone. Help pages never mentioned the status line: unchanged.
+
+Tests: `tests/test_top_bar_text.gd` (names and counts, balance share = living ratio before and after kills, selection count,
+war cry seconds, siege line only in a siege). Changed: `test_no_key_hints` reads `status_text()`. Full run 763 passed.
+
+Cost: the HUD refresh (0.25 s) now loops the units once to count (as before) and sets about ten labels only when changed;
+`--preset=field --seed=1 --size=1.99 --profile` step_avg 10.44 (Task 6: 10.4 to 10.5).
+
+Screenshots (`build/shots/c7/`, `--preset=field|siege --shot=build/shots/c7/b|s`; `before_*` from 45a58d0): `b_15s.png`,
+`s_15s.png`. The `--shot` path has no ground option; the field uses its default grass.
