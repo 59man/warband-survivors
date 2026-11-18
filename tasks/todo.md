@@ -94,10 +94,16 @@ grey-rectangle town plan, plain battle ground).
   Owner answered 19 (a crumble, b yes, c no, d auto-resolve in sieges, e current order) and 20 ("all in proposed order").
   Phase C plan written: `docs/plans/phase-c-fixes-and-ui.md` (0757dd2, 13 tasks + close).
   Owner approved the phase C plan (882be9f) and said "continue, use auto approve": build without approval stops.
-  **Phase C BUILDING** on branch `phase-c`, worktree `.claude/worktrees/phase-c`, notes `docs/plans/phase-c-notes.md`,
+  Phase C built on branch `phase-c`, worktree `.claude/worktrees/phase-c`, notes `docs/plans/phase-c-notes.md`,
   ledger `.superpowers/sdd/phase-c-fixes-and-ui/progress.md` in that worktree (gitignored; resume from it).
-  Done and reviewed: Tasks 1-10 (last: d5838a4).
-  **NEXT ACTION:** Task 11 (map side panel), then 12 (UI pass), then Task 13 close + merge to `main`.
+  **Phase C BUILT and MERGED into `main` 2026-11-18** (1968d32): Tasks 1-12, whole-branch review + fix wave (14677ec);
+  selfcheck on `main` 804 tests exit 0, `--import` no errors; AUTO 22/24, HOLDOUT 29/32, siege targets as before
+  (gate_time missed since phase 3); numbers `docs/decisions.md` "Phase C", notes `docs/plans/phase-c-notes.md`.
+  Owner tasks 17-20 moved to `docs/user_task_finished.md`; new owner playtest task 21.
+  Deferred minors to tell the owner or fix later (ledger in the phase-c worktree): a ground order to a group with
+  wall troops brings them down; the computer's crumbling side never reads as broken (`side_ai._broken`); ladders cost
+  the computer attacker men; banners of class bands overlap near the Captain; pad cannot scroll the map panel.
+  **NEXT ACTION: wait for the owner's phase C playtest (task 21); do not start phase 4 before his comments.**
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
   `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
   `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`
