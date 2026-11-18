@@ -431,3 +431,12 @@ at 4 digits in both strips with barracks 2 and 9999 gold: the panel inside 1280x
 20 px. `tests/render_city_shot.gd` got `--panel [--full]` for that picture.
 
 Screenshots (`build/shots/c10/`, 1280x800 xvfb): `before_city_panel.png` (25516f4), `c_city_panel.png`, `c_city_panel_full.png`.
+
+Review fixes (Task 10): the Promote plate bookkeeping is erased only when the garrison card goes (an army card going left a live
+plate that no longer followed the gold); the strips' content sits in a `STRIP_PAD` margin so a focused edge card's gold outline is
+not clipped; where promotion is open every garrison card sits in a `CELL_W` cell (plate or not), so the gaps are even (a full
+garrison now scrolls a little sooner); `UnitCard.outline_colour()` is the one source of the outline (selected or focused); the
+recruit price is red when `gold < price`, not by matching the reason text; `UnitCard.shift` comes from the press only and is
+forgotten by a release that is not a click (disabled card or off the card) and on focus loss, so a pad press is never "all";
+`test_command_bar` asserts battle cards have `FOCUS_NONE`.
+

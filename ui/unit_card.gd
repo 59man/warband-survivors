@@ -7,7 +7,7 @@ extends Button
 ## recruit cards of the town: red when it cannot be paid). The frame turns amber while the troops waver and red while they run or crumble;
 ## a gold outline marks a selected card, or a card the pad or keys have focused (only where the caller gives it a focus
 ## mode; the battle cards have none). No text but the count; the caller sets the tooltip. `shift` tells whether the
-## last click held Shift, for callers that add on Shift.
+## last click held Shift (set by the press), for callers that add on Shift.
 
 const SIZE := Vector2(72, 96)
 const STEADY := Color("#55585c") # iron
@@ -29,7 +29,7 @@ var selected := false:
 		if v != selected:
 			selected = v
 			queue_redraw()
-var shift := false # Shift was down at the last mouse button event
+var shift := false # Shift was down when the current click began
 
 var _count: Label
 var _loss: Label
@@ -52,12 +52,23 @@ func _init() -> void:
 	_count.size = Vector2(SIZE.x, 28)
 	add_child(_count)
 	focus_entered.connect(queue_redraw)
-	focus_exited.connect(queue_redraw)
-	gui_input.connect(
-		func(e: InputEvent) -> void:
-			if e is InputEventMouseButton:
-				shift = (e as InputEventMouseButton).shift_pressed,
+	focus_exited.connect(
+		func() -> void:
+			shift = false
+			queue_redraw(),
 	)
+	gui_input.connect(_on_gui_input)
+
+
+## `shift` comes from the press only. A release that is not a click (off the card, or on a disabled card) forgets it, so
+## it never outlives the click it belongs to and a later key or pad press is a plain one.
+func _on_gui_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton:
+		var m := e as InputEventMouseButton
+		if m.pressed:
+			shift = m.shift_pressed
+		elif disabled or not Rect2(Vector2.ZERO, size).has_point(m.position):
+			shift = false
 
 
 ## Shows `n` troops of ink icon `icon_kind` at `share` of their start, in `st` (0 steady, 1 wavering, 2 routed or
@@ -135,7 +146,7 @@ func border_colour() -> Color:
 
 
 func outline_colour() -> Color:
-	return UiTheme.GOLD if selected else Color.TRANSPARENT
+	return UiTheme.GOLD if selected or has_focus() else Color.TRANSPARENT
 
 
 func _draw() -> void:
@@ -150,4 +161,4 @@ func _draw() -> void:
 	if _priced:
 		Ink.symbol(self, Rect2(5, SIZE.y + 2, COIN, COIN), "coin")
 	if selected or has_focus():
-		draw_rect(r.grow(BORDER / 2.0 + 1.0), UiTheme.GOLD, false, BORDER)
+		draw_rect(r.grow(BORDER / 2.0 + 1.0), outline_colour(), false, BORDER)

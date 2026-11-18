@@ -37,6 +37,8 @@ const BACKDROP := Color("#14160f")
 const STRIP_MIN := 140.0 # a troop strip is as tall as its cards (and a Promote plate), up to STRIP_MAX, then it scrolls
 const STRIP_MAX := 280.0
 const PANEL_W := 1160.0
+const CELL_W := 106.0 # a garrison cell: wide enough for the Promote plate, every card centred in one
+const STRIP_PAD := 6 # room inside the scroll area for the focus outline of a card at its edge
 const DIM := Color(1, 1, 1, 0.55) # a card that cannot be used now
 const UNOWNED := Color("#6b6a5c")
 const WALL_FILL := Color("#8f7a55") # stone on the plan: a little darker than the paper
@@ -706,14 +708,18 @@ func _strip_column(parent: Control, title: String) -> HFlowContainer:
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.follow_focus = true
 	col.add_child(sc)
+	var pad := MarginContainer.new()
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for side in ["left", "top", "right", "bottom"]:
+		pad.add_theme_constant_override("margin_" + side, STRIP_PAD)
+	sc.add_child(pad)
 	var flow := HFlowContainer.new()
-	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	flow.add_theme_constant_override("h_separation", 8)
 	flow.add_theme_constant_override("v_separation", 8)
-	sc.add_child(flow)
-	flow.minimum_size_changed.connect(
+	pad.add_child(flow)
+	pad.minimum_size_changed.connect(
 		func() -> void:
-			sc.custom_minimum_size.y = clampf(flow.get_combined_minimum_size().y, STRIP_MIN, STRIP_MAX),
+			sc.custom_minimum_size.y = clampf(pad.get_combined_minimum_size().y, STRIP_MIN, STRIP_MAX),
 	)
 	sc.custom_minimum_size.y = STRIP_MIN
 	return flow
@@ -738,7 +744,8 @@ func _sync_strip(strip: HFlowContainer, cards: Dictionary, counts: Dictionary, g
 		strip.remove_child(cell)
 		cell.queue_free()
 		cards.erase(k)
-		_promote.erase(k)
+		if garrison:
+			_promote.erase(k)
 	for i in keys.size():
 		var k: String = keys[i]
 		if not cards.has(k):
@@ -746,14 +753,17 @@ func _sync_strip(strip: HFlowContainer, cards: Dictionary, counts: Dictionary, g
 			card.pressed.connect(_card_pressed.bind(k, garrison, card))
 			cards[k] = card
 			var cell: Control = card
-			if garrison and c.state.cities[city].buildings.get("barracks", 0) >= CampaignData.PROMOTE_BARRACKS and GameData.UNITS[k].get("next", "") != "":
+			if garrison and c.state.cities[city].buildings.get("barracks", 0) >= CampaignData.PROMOTE_BARRACKS:
+				# where promotion is open every garrison cell is as wide as the plate, so the gaps stay even
 				cell = VBoxContainer.new()
+				cell.custom_minimum_size.x = CELL_W
 				cell.add_theme_constant_override("separation", 4)
-				card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+				card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 				cell.add_child(card)
-				var plate := UiTheme.button(cell, "Promote", Vector2(UnitCard.SIZE.x, 40))
-				plate.pressed.connect(_promote_pressed.bind(k))
-				_promote[k] = plate
+				if GameData.UNITS[k].get("next", "") != "":
+					var plate := UiTheme.button(cell, "Promote", Vector2(CELL_W, 40))
+					plate.pressed.connect(_promote_pressed.bind(k))
+					_promote[k] = plate
 			strip.add_child(cell)
 		strip.move_child(_cell(cards[k], strip), i)
 	if lost_focus:
@@ -779,7 +789,7 @@ func _update_panel() -> void:
 		var reason := c.can_recruit(city, key)
 		var price: int = GameData.UNITS[key].cost * CampaignData.RECRUIT_BATCH
 		var nm: String = GameData.UNITS[key].name
-		card.set_price(price, reason != "Not enough gold")
+		card.set_price(price, _gold() >= price)
 		card.disabled = reason != ""
 		card.modulate = DIM if reason != "" else Color.WHITE
 		card.tooltip_text = (

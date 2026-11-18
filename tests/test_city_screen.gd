@@ -396,6 +396,57 @@ func test_promote_needs_barracks_two() -> void:
 	T.ok(s.promote_plate("squire") == null, "an army-only type has no plate")
 
 
+## Review fix: the army card of a type going away must not drop the garrison's Promote plate from the panel's bookkeeping.
+func test_promote_plate_survives_the_army_card_going() -> void:
+	var c := Campaign.create(1)
+	c.state.cities[0].buildings.barracks = 2
+	var s := _screen(c)
+	s.open_panel()
+	await _settle()
+	_click(s.army_card("recruit"), true) # all the army's recruits go to the garrison
+	T.ok(s.army_card("recruit") == null, "the army card is gone")
+	T.ok(s.promote_plate("recruit") != null, "the garrison's plate is still there")
+	c.state.factions[0].gold = 0
+	s.refresh()
+	T.ok(s.promote_plate("recruit").disabled, "and it follows the gold")
+	T.ok("not enough gold" in s.promote_plate("recruit").tooltip_text, "and says why")
+
+
+## Review fix: a Shift press that never became a click (a disabled card) must not make a later pad press move all.
+func test_shift_does_not_stick_to_a_disabled_card() -> void:
+	var c := Campaign.create(1)
+	c.state.armies[0].node = 4 # no army here: the garrison cards are disabled
+	var s := _screen(c)
+	s.open_panel()
+	await _settle()
+	_click(s.garrison_card("recruit"), true)
+	c.state.armies[0].node = 0 # the army comes back
+	s.refresh()
+	s.garrison_card("recruit").grab_focus()
+	_pad(JOY_BUTTON_A)
+	T.eq(c.state.cities[0].garrison.recruit, 50, "A moves ten, not all")
+
+
+## Review fix: the garrison cells are all as wide, with or without a Promote plate; the focus outline of the first card
+## is not clipped by the strip.
+func test_even_cells_and_an_unclipped_focus_outline() -> void:
+	var c := Campaign.create(1)
+	c.state.cities[0].buildings.barracks = 2
+	c.state.cities[0].garrison.spearman = 5 # a type with no next: no plate
+	var s := _screen(c)
+	s.open_panel()
+	await _settle()
+	var widths := { }
+	for key: String in s._gar_cards:
+		widths[s._cell(s._gar_cards[key], s._gar_strip).size.x] = true
+	T.eq(widths.size(), 1, "one cell width in the garrison strip: %s" % [widths.keys()])
+	for strip: HFlowContainer in [s._gar_strip, s._army_strip]:
+		var clip := (strip.get_parent().get_parent() as Control).get_global_rect()
+		var first := strip.get_child(0) as Control
+		var card := first.get_child(0) as Control if first is VBoxContainer else first
+		T.ok(clip.encloses(card.get_global_rect().grow(UnitCard.BORDER / 2.0 + 2.0)), "the outline fits the scroll area")
+
+
 ## Every troop type at four digits in both strips, gold for all, barracks 2: nothing leaves the screen, the strips scroll
 ## instead, and every card keeps its size.
 func test_cards_fit_with_every_troop_at_four_digits() -> void:

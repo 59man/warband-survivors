@@ -114,6 +114,7 @@ func test_bar_groups() -> void:
 	click(bar.card(2))
 	T.eq(b.selection, b.slot_ids(2), "a click selects the group")
 	T.eq(b.selected_slot, 2, "from slot 2")
+	T.eq(bar.card(2).focus_mode, Control.FOCUS_NONE, "a battle card never takes focus: number keys select")
 	b._slow_tick()
 	T.ok(bar.card(2).selected and not bar.card(1).selected, "its card is gold")
 	click(bar.card(1), true)
