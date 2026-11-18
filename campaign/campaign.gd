@@ -361,6 +361,26 @@ func ladders(city: int) -> int:
 	)
 
 
+## When the next ladder comes: `per_turn` ladders a round (the besiegers' troops now x LADDER_POINTS over LADDER_COST,
+## the same sum `_siege_round` adds) and `turns` rounds until the next one is built; -1 when none are coming (no
+## siege, no men, or every ladder spot of the layout has one).
+func ladder_eta(city: int) -> Dictionary:
+	var s := siege_of(city)
+	if s.is_empty():
+		return { per_turn = 0.0, turns = -1 }
+	var men := 0
+	for id: int in s.armies:
+		for n: int in state.armies[army_index(id)].units.values():
+			men += n
+	var points := men * CampaignData.LADDER_POINTS
+	var spots: int = CityLayouts.BY_SIZE[state.cities[city].size].ladders.size()
+	var done := floori(s.ladder_points / CampaignData.LADDER_COST)
+	if points <= 0.0 or done >= spots:
+		return { per_turn = points / CampaignData.LADDER_COST, turns = -1 }
+	var short: float = (done + 1) * CampaignData.LADDER_COST - s.ladder_points
+	return { per_turn = points / CampaignData.LADDER_COST, turns = ceili(short / points - 0.0001) }
+
+
 ## The besiegers may assault: enough ladders, or an army with a unit that breaks walls (also on the arrival turn).
 func can_assault(city: int) -> bool:
 	var s := siege_of(city)

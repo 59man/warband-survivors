@@ -644,3 +644,21 @@ func test_sortie_odds_and_odds_agree_for_the_same_siege() -> void:
 	c.assault(TOWN)
 	var army: Dictionary = c.state.armies[0].units
 	T.near(CampaignAI.sortie_odds(c, 0, army, TOWN), c.odds(), 0.0001, "the same ratio")
+
+
+## The ETA is the formula `_siege_round` uses: men x LADDER_POINTS points a round, LADDER_COST a ladder.
+func test_ladder_eta() -> void:
+	var c := besieging()
+	c.state.armies[0].units = { swarm = 230 }
+	var e := c.ladder_eta(TOWN)
+	T.near(e.per_turn, 230 * CampaignData.LADDER_POINTS / CampaignData.LADDER_COST, 0.0001, "ladders a turn")
+	T.eq(e.turns, 3, "10 points at 4.6 a round: the third round")
+	c.siege_of(TOWN).ladder_points = 8.0
+	T.eq(c.ladder_eta(TOWN).turns, 1, "2 points short: next round")
+	var before := c.ladders(TOWN)
+	c._siege_round()
+	T.eq(c.ladders(TOWN), before + 1, "the round the ETA named builds it")
+	var none := Campaign.create(1)
+	T.eq(none.ladder_eta(TOWN).turns, -1, "no siege, none coming")
+	c.siege_of(TOWN).ladder_points = 1000.0
+	T.eq(c.ladder_eta(TOWN).turns, -1, "every ladder spot built: none coming")

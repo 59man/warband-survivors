@@ -179,7 +179,7 @@ func _show_battle_panel() -> void:
 		info.kind,
 		body.strip_edges(),
 		"Fight",
-		"Auto-resolve" if current.odds() >= CampaignData.AUTO_RESOLVE_ODDS else "",
+		"Auto-resolve",
 	)
 
 
@@ -513,6 +513,10 @@ func _shots(prefix: String) -> void:
 	map.army_pin(army.id).pressed.emit()
 	map.node_buttons[2].grab_focus()
 	await _shot(prefix + "_siege_waiting.png")
+	army.moves_left = 3 # a prop: the lone besieger tries to march off, the confirm opens
+	map._activate(7)
+	await _shot(prefix + "_leave_siege.png")
+	map._no.pressed.emit()
 	current.state.cities[2].siege.ladder_points = CampaignData.LADDER_COST * CampaignData.LADDERS_TO_ASSAULT
 	map.refresh()
 	await _shot(prefix + "_siege_ready.png")

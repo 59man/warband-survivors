@@ -78,6 +78,10 @@ var _msg: Label
 var _open_city: Button
 var _confirm: Control
 var _yes: Button
+var _no: Button
+var _confirm_title: Label
+var _confirm_text: Label
+var _on_yes := Callable()
 var _help: CampaignHelp
 
 
@@ -461,8 +465,7 @@ func _panel_button(parent: Node, text: String, on_press: Callable) -> Button:
 func _build_confirm() -> void:
 	_confirm = ColorRect.new()
 	(_confirm as ColorRect).color = Color(0, 0, 0, 0.6)
-	_confirm.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_confirm.visible = false
+	_confirm.visible = false # sized to the viewport in ask(): the map has no size of its own in the scene
 	add_child(_confirm)
 	var centre := CenterContainer.new()
 	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -472,17 +475,21 @@ func _build_confirm() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 14)
 	p.add_child(box)
-	var t := UiTheme.heading(box, "End turn?")
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_confirm_title = UiTheme.heading(box, "End turn?")
+	_confirm_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_confirm_text = UiTheme.label(box, "")
+	_confirm_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_confirm_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_confirm_text.custom_minimum_size.x = 476
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	box.add_child(row)
 	_yes = UiTheme.button(row, "Yes", Vector2(230, 52))
 	_yes.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_yes.pressed.connect(_confirmed)
-	var no := UiTheme.button(row, "No", Vector2(230, 52))
-	no.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	no.pressed.connect(_close_confirm)
+	_no = UiTheme.button(row, "No", Vector2(230, 52))
+	_no.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_no.pressed.connect(_close_confirm)
 
 
 ## City buttons cover their castle (which grows with the keep) and the name under it.
@@ -715,10 +722,29 @@ func _move_selected(n: int) -> void:
 	if steps.is_empty():
 		_msg.text = "No road leads there."
 		return
-	var from: Vector2 = _pin_base.get(selected, node_pos(a.node))
-	c.move_army(selected, n)
+	var city := c.besieged_city(selected)
+	if city >= 0 and n != a.node and c.siege_of(city).armies == [selected]:
+		var name: String = CampaignData.MAP.nodes[c.state.cities[city].node].city
+		var id := selected
+		ask(
+			"Leave the siege of %s?" % name,
+			"The ladders built are lost.",
+			"Leave",
+			"Stay",
+			func() -> void: _march(id, n),
+			true,
+		)
+		return
+	_march(selected, n)
+
+
+func _march(id: int, n: int) -> void:
+	var a: Dictionary = c.state.armies[c.army_index(id)]
+	var steps := c.path(a.node, n)
+	var from: Vector2 = _pin_base.get(id, node_pos(a.node))
+	c.move_army(id, n)
 	refresh()
-	_glide_along(selected, steps, a.node, from)
+	_glide_along(id, steps, a.node, from)
 	army_moved.emit()
 
 
@@ -739,10 +765,24 @@ func _open(n: int) -> void:
 
 
 func _ask_end_turn() -> void:
+	ask("End turn?", "", "Yes", "No", end_turn_pressed.emit)
+
+
+## The one confirm dialog: title, text, the yes and no buttons; `on_yes` runs on yes. Focus starts on `yes` unless
+## `safe` (a step that cannot be taken back starts on no).
+func ask(title: String, text: String, yes: String, no: String, on_yes: Callable, safe := false) -> void:
+	_confirm_title.text = title
+	_confirm_text.text = text
+	_confirm_text.visible = text != ""
+	_yes.text = yes
+	_no.text = no
+	_on_yes = on_yes
 	confirm_open = true
 	lock(true)
+	_confirm.position = Vector2.ZERO
+	_confirm.size = get_viewport_rect().size
 	_confirm.visible = true
-	_yes.grab_focus()
+	(_no if safe else _yes).grab_focus()
 
 
 func _close_confirm() -> void:
@@ -755,7 +795,7 @@ func _close_confirm() -> void:
 
 func _confirmed() -> void:
 	_close_confirm()
-	end_turn_pressed.emit()
+	_on_yes.call()
 
 # ---- the markers' walk ----
 
@@ -1041,6 +1081,18 @@ func _troop_chips(parent: Node, units: Dictionary, hero: String) -> void:
 			)
 
 
+## "+0.5 per turn, next in 3 turns" for the siege of a city (what is wrong when none is coming).
+func ladder_eta_text(city: int) -> String:
+	var e := c.ladder_eta(city)
+	if e.turns < 0:
+		return "No more ladders can be built" if e.per_turn > 0.0 else "No troops to build ladders"
+	return "+%s per turn, next in %d %s" % [
+		snappedf(e.per_turn, 0.01),
+		e.turns,
+		"turn" if e.turns == 1 else "turns",
+	]
+
+
 ## What the siege of a city shows: who besieges, turns of siege, food left, ladders built over the ladders needed.
 func _siege_chips(city: int) -> void:
 	var s := c.siege_of(city)
@@ -1073,8 +1125,8 @@ func _siege_chips(city: int) -> void:
 		_siege,
 		"ladder",
 		"%d / %d" % [built, CampaignData.LADDERS_TO_ASSAULT],
-		"Ladders built: %d. %d are needed to assault, or an army that breaks walls."
-		% [built, CampaignData.LADDERS_TO_ASSAULT],
+		"Ladders built: %d. %d are needed to assault, or an army that breaks walls. %s."
+		% [built, CampaignData.LADDERS_TO_ASSAULT, ladder_eta_text(city)],
 		Ink.INK,
 		UiTheme.INK,
 		"Ladders",
@@ -1146,7 +1198,7 @@ func _next_text() -> String:
 			var name: String = CampaignData.MAP.nodes[c.state.cities[besieged].node].city
 			if c.can_assault(besieged):
 				return "%s: the siege is ready. Assault now, or wait." % name
-			return "Besieging %s: build ladders or starve it out, then assault." % name
+			return "Besieging %s. Ladders: %s." % [name, ladder_eta_text(besieged)]
 	else:
 		for i in c.state.cities.size():
 			if c.state.cities[i].owner == c.state.current and not c.siege_of(i).is_empty():

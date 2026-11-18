@@ -231,3 +231,29 @@ orders still skip them).
 
 Screenshots (`build/shots/c4/`): `doors_inner.png` (town side of the TOWN wall: door arches either side of the gate and
 along the wall), `doors.png` (wider), `b_help2.png`, `b_help3.png`, `b_help6.png` (pages fit at 1280x800), `b_15s.png`.
+
+## Task 5
+
+Ladder ETA, leave-siege confirm, Auto-resolve for every battle (Rulings 9 to 11). No campaign state change, no save version bump.
+
+- `Campaign.ladder_eta(city) -> {per_turn, turns}`: per_turn = besiegers' troops x `LADDER_POINTS` / `LADDER_COST` (the sum
+  `_siege_round` adds), turns = rounds until the next ladder (-1: no siege, no men, or every ladder spot built). Attrition
+  is not modelled (3 % a round), so the ETA can be one round early on a long wait.
+- `MapScreen.ladder_eta_text(city)` ("+0.46 per turn, next in 3 turns") feeds the ladder chip tooltip and the hint line
+  ("Besieging X. Ladders: ..."). The chip count stays `built / needed`. Task 11 and 9 can reuse it.
+- `MapScreen.ask(title, text, yes, no, on_yes, safe := false)` is the one confirm dialog; End turn uses it. Moving the
+  only besieging army off the node asks "Leave the siege of X? The ladders built are lost." (Leave / Stay, focus on Stay).
+  A second besieger that stays keeps the siege without asking. No new control (A/B/Esc as the End-turn confirm), so nothing
+  new under "Gamepad deferred to phase 11".
+- Found and fixed: the confirm overlay sat in the top-left corner, because the map Control has size 0 in the scene; `ask`
+  now sizes it to the viewport.
+- Pre-battle panel always offers Auto-resolve; `AUTO_RESOLVE_ODDS` stays for `tests/scripted_campaign.gd` only (comment updated).
+- Campaign help: siege ladder rate in the panel, leaving the siege asks first, Auto-resolve before every battle.
+
+Tests: `test_campaign_siege.gd` `test_ladder_eta`; `test_map_siege.gd` `test_leave_siege_confirm`,
+`test_a_second_besieger_staying_asks_nothing`, `test_ladder_chip_tooltip_and_eta_text`; `test_campaign_flow.gd`
+`test_auto_resolve_offered` (replaces `test_auto_resolve_only_with_the_odds`: field at odds 1, and a siege).
+
+Screenshots (`build/shots/c5/`): `c_siege_waiting.png` (hint line with the rate, ladder chip 1 / 2), `c_leave_siege.png`
+(centred confirm, Stay focused), `c_battle_sally.png` (Fight and Auto-resolve at odds 1.56, below the old threshold of 3).
+`--campaign-shot` gained the leave-siege shot.

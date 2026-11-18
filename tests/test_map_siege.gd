@@ -252,3 +252,46 @@ func test_a_river_node_names_its_ground_in_the_panel() -> void:
 	var chip := m.find_child("Ground", true, false)
 	T.eq(chip.tooltip_text, "River", "the chip reads River")
 	T.ok(InkIcons.has("river"), "a river glyph")
+
+
+func test_leave_siege_confirm() -> void:
+	var c := _besieging()
+	c.state.armies[0].moves_left = 5
+	c.siege_of(TOWN).ladder_points = CampaignData.LADDER_COST
+	var m := _map(c)
+	m.selected = 0
+	m._activate(9)
+	T.ok(m.confirm_open, "moving the only besieger off asks")
+	T.eq(c.state.armies[0].node, TOWN, "nothing moved yet")
+	m._no.pressed.emit()
+	T.ok(not m.confirm_open, "Stay closes it")
+	T.eq(c.state.armies[0].node, TOWN, "the army stays")
+	T.ok(not c.siege_of(TOWN).is_empty(), "the siege goes on")
+	m.selected = 0
+	m._activate(9)
+	m._yes.pressed.emit()
+	T.eq(c.state.armies[0].node, 9, "Leave marches")
+	T.ok(c.siege_of(TOWN).is_empty(), "the siege and its ladders are gone")
+
+
+func test_a_second_besieger_staying_asks_nothing() -> void:
+	var c := _besieging()
+	var id := c.add_army(0, 9, { swarm = 20 })
+	c.move_army(id, TOWN)
+	T.eq(c.siege_of(TOWN).armies.size(), 2, "setup: two besiegers")
+	c.state.armies[0].moves_left = 5
+	var m := _map(c)
+	m.selected = 0
+	m._activate(9)
+	T.ok(not m.confirm_open, "no confirm")
+	T.eq(c.state.armies[0].node, 9, "it left")
+	T.ok(not c.siege_of(TOWN).is_empty(), "the siege goes on")
+
+
+func test_ladder_chip_tooltip_and_eta_text() -> void:
+	var c := _besieging()
+	var m := _map(c)
+	await _focus(m, TOWN)
+	var tip := (m.find_child("Ladders", true, false) as Control).tooltip_text
+	T.ok(tip.contains("per turn") and tip.contains("next in"), "the tooltip says how fast: " + tip)
+	T.ok(m.ladder_eta_text(TOWN).contains("per turn"), "the siege line text")
