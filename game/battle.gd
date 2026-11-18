@@ -725,7 +725,7 @@ func _check_end() -> bool:
 	return true
 
 
-## Selection rings and hold markers follow the sim; a few times a second and after each order. A group selection
+## Selection (rings for the Captain, gold banners for bands), hold markers and band banners follow the sim; a few times a second and after each order. A group selection
 ## follows its group; a picked one drops its dead. While a box is drawn the rings show what it would select.
 func _slow_tick() -> void:
 	_tick = 0.0
@@ -744,9 +744,16 @@ func _slow_tick() -> void:
 		shown = units_in_box(_box.position, _box.end)
 		if _mouse_down and _drag_add: # a shift-drag adds to the selection
 			shown.append_array(selection)
-	view.renderer.set_selected(shown)
+	var rings: Array[int] = [] # a band shows its selection on its banner, only the Captain gets a ring
+	var bands := { }
+	for id in shown:
+		if sim.units[id].band == -1:
+			rings.append(id)
+		else:
+			bands[BattleSim.band_key(sim.units[id])] = true
+	view.renderer.set_selected(rings)
 	view.set_hold_marks(human, sim.hold_marks(human))
-	view.set_morale_marks(sim.morale_marks(human))
+	view.set_banners(sim.band_banners(human), bands)
 	_refresh_rings()
 	hud.refresh_bar()
 

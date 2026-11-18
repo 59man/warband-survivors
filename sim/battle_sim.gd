@@ -566,7 +566,7 @@ func morale_marks(viewer: int) -> Array[Dictionary]:
 	for u in units:
 		if u.dead or u.max_morale <= 0.0 or u.band == -1:
 			continue
-		var k := u.side * 100000 + u.band
+		var k := band_key(u)
 		if not bands.has(k):
 			bands[k] = [0, 0, 0, Vector2.ZERO, Vector2.ZERO, u.side]
 		var b: Array = bands[k]
@@ -584,6 +584,48 @@ func morale_marks(viewer: int) -> Array[Dictionary]:
 			out.append({ pos = b[3] / b[1], state = "rout", side = side, n = b[1] })
 		elif b[2] * 3 >= b[0] and side == viewer:
 			out.append({ pos = b[4] / b[2], state = "waver", side = side, n = b[2] })
+	return out
+
+
+## The key of a band across both sides (band ids repeat from 0 on each side).
+static func band_key(u: SimUnit) -> int:
+	return u.side * 100000 + u.band
+
+
+## One banner per band with a living unit, both sides, for the view: {key (band_key), side, pos (centre of its living
+## units), icon (ink icon of its most common troop), state}. state: 2 when a third or more of its troops run or
+## crumble, 1 when a third waver and the band is the viewer's (a foe's wavering is not shown), else 0 (also in battles
+## without morale). The thresholds are those of morale_marks. The hero and structures are in no band.
+func band_banners(viewer: int) -> Array[Dictionary]:
+	var bands := { } # key to [n, running, wavering, sum of positions, side, {unit key: count}]
+	for u in units:
+		if u.dead or u.band == -1:
+			continue
+		var k := band_key(u)
+		if not bands.has(k):
+			bands[k] = [0, 0, 0, Vector2.ZERO, u.side, { }]
+		var b: Array = bands[k]
+		b[0] += 1
+		b[3] += u.pos
+		b[5][u.key] = b[5].get(u.key, 0) + 1
+		if morale_on and u.max_morale > 0.0:
+			if u.routed or u.crumbling:
+				b[1] += 1
+			elif wavers(u):
+				b[2] += 1
+	var out: Array[Dictionary] = []
+	for k: int in bands:
+		var b: Array = bands[k]
+		var top := ""
+		for key: String in b[5]:
+			if top == "" or b[5][key] > b[5][top]:
+				top = key
+		var state := 0
+		if b[1] * 3 >= b[0]:
+			state = 2
+		elif b[2] * 3 >= b[0] and b[4] == viewer:
+			state = 1
+		out.append({ key = k, side = b[4], pos = b[3] / b[0], icon = GameData.UNITS[top].icon, state = state })
 	return out
 
 

@@ -711,3 +711,30 @@ func test_group_counts_of_wavering_and_routing_troops() -> void:
 	T.eq(c.waver, 14, "wavering")
 	T.eq(c.rout, 6, "routing")
 	T.eq(s.morale_counts(0, "rng").rout, 0, "other class")
+
+
+## Banners (phase C task 8): one per living band of both sides, at the centre of its living units, with the icon of its
+## most common troop and its state (0 calm, 1 wavering of the viewer's own side, 2 running or crumbling).
+func test_band_banners_one_per_living_band_with_icon_and_state() -> void:
+	var s := marks_sim()
+	var b := s.band_banners(0)
+	T.eq(b.size(), 2, "one per side's band: %s" % [b])
+	var mine: Dictionary = b.filter(func(x: Dictionary) -> bool: return x.side == 0)[0]
+	T.eq(mine.icon, GameData.UNITS.spearman.icon, "the icon of its troop")
+	T.eq(mine.state, 0, "calm")
+	var us := troops(s, 0)
+	for i in 3:
+		us[i].morale = us[i].max_morale * 0.1 # a third wavers
+	T.eq(s.band_banners(0).filter(func(x: Dictionary) -> bool: return x.side == 0)[0].state, 1, "wavering")
+	for i in 2:
+		us[i].routed = true
+		us[i].morale = 0.0
+	T.eq(s.band_banners(0).filter(func(x: Dictionary) -> bool: return x.side == 0)[0].state, 2, "a third runs")
+	var foe := troops(s, 1)
+	for u in foe:
+		u.morale = 0.0
+	T.eq(s.band_banners(0).filter(func(x: Dictionary) -> bool: return x.side == 1)[0].state, 0, "foe wavering is hidden")
+	for u in us:
+		u.dead = true
+	T.eq(s.band_banners(0).size(), 1, "a band with no living unit has no banner")
+

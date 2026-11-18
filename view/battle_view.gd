@@ -48,7 +48,14 @@ const LADDER_BAR := 0.12 # metres thick, rails and rungs
 const LADDER_RUNG := 0.45 # metres between rungs
 const LADDER_OVER := 0.9 # metres the rails stick up over the walkway, above the parapet
 const MARKER_LIGHTEN := 0.4
-const MORALE_LIFT := 6.0 # metres above the ground: over the heads of the band, seen from the battle camera
+const BANNER_LIFT := 4.0 # metres above the ground: over the heads of the band, seen from the battle camera
+const BANNER_PIXEL := 0.0006 # Sprite3D pixel_size of a fixed-size picture: its edge on screen is about BANNER_PX x this x the view height
+const BANNER_PX := 128 # the picture's pixels
+const BANNER_FRAME_SCALE := 1.2 # the frame is this much bigger than the picture: a rim of it shows
+const BANNER_FOLLOW := 10.0 # per second: how fast a banner catches up with its band
+const BANNER_EDGE := Color("#1c140c") # calm: a dark rim
+const BANNER_GOLD := Color("#e0b84a") # selected (the style guide's GOLD)
+const BANNER_PARCHMENT := Color("#dccba0")
 const WAVER_COLOUR := Color(0.95, 0.65, 0.1)
 const ROUT_COLOUR := Color(0.9, 0.12, 0.1)
 const ZONE_COLOUR := Color("#a63a34") # the deployment zone: ink-red outline, light wash
@@ -64,6 +71,19 @@ const RING_FOE_DARKEN := 0.35 # the enemy's reach: the side colour, dark
 const RING_AURA := Color("#e6c36a") # a Captain's war cry radius
 const RING_SEGMENT := 2.0 # metres of arc per segment, at least 24 segments per ring
 const RIBBON_STEP := 3.0 # metres between the height samples of a ribbon
+
+
+class Banner extends RefCounted:
+	var root: Node3D
+	var plate: Sprite3D
+	var frame: Sprite3D
+	var target: Vector3
+	var icon := ""
+	var side := -1
+	var state := 0
+	var edge := Color.WHITE
+	var seen := 0
+	var fresh := false
 
 
 class Tracer extends RefCounted:
@@ -98,9 +118,10 @@ var _tracers: Array[Tracer] = []
 var _tracer_mesh: BoxMesh
 var _tracer_material: StandardMaterial3D
 var _markers := { } # side to its pooled MeshInstance3D markers
-var _morale_pool: Array[MeshInstance3D] = []
-var _morale_mats: Array[StandardMaterial3D] = [] # waver, rout
-var _chevrons := { } # chevron count to its mesh
+var _banners := { } # band key to its Banner
+var _banner_stamp := 0
+var _banner_texes := { } # icon|colour to its picture
+var _banner_frame: ImageTexture
 var _marker_mesh: ArrayMesh
 var _tree_mesh: ArrayMesh
 var _reed_mesh: CylinderMesh
@@ -184,6 +205,7 @@ func sync(blend: float, dt: float) -> void:
 	var new_step := _sim.time != _last_sim_time
 	_last_sim_time = _sim.time
 	renderer.sync(_sim.units, blend, dt, _sim.time) # first, so units of this step have their slots when events arrive
+	_follow_banners(dt)
 	for t in _tracers:
 		if t.life > 0.0:
 			t.life -= dt
@@ -238,63 +260,129 @@ func set_hold_marks(side: int, marks: Array[Dictionary]) -> void:
 			m.basis = Basis(Vector3.UP, atan2(f.x, f.y)) # forward is +Z, as for units
 
 
-## One flat chevron per mark ({pos, state, ...}) above the band: amber single for "waver", red double for "rout".
-## Replaces the earlier marks; nodes are pooled.
-func set_morale_marks(marks: Array[Dictionary]) -> void:
-	while _morale_pool.size() < marks.size():
-		var m := MeshInstance3D.new()
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(m)
-		_morale_pool.append(m)
-	for i in _morale_pool.size():
-		var m: MeshInstance3D = _morale_pool[i]
-		m.visible = i < marks.size()
-		if m.visible:
-			var p: Vector2 = marks[i].pos
-			var rout: bool = marks[i].state == "rout"
-			var want := _morale_mat(rout)
-			if m.material_override != want: # a marker changes state rarely
-				m.mesh = _chevron_mesh(2 if rout else 1)
-				m.material_override = want
-			m.position = Vector3(p.x, ground_height_at(p) + MORALE_LIFT, p.y)
+## One banner per band ({key, side, pos, icon, state}, see BattleSim.band_banners) a few metres over its centre, a
+## billboard: the troop's ink icon on parchment under a strip in the side's colour, in a frame that is amber when
+## the band wavers (state 1), red when it runs or crumbles (2), gold when its key is in `selected` (a dict of band
+## keys), else dark. Red outranks gold. Nodes are kept by band key and follow the band smoothly (the marks come
+## a few times a second); a banner of a band no longer listed goes. Pictures are drawn once per icon and colour.
+func set_banners(list: Array[Dictionary], selected: Dictionary) -> void:
+	_banner_stamp += 1
+	for d in list:
+		var k: int = d.key
+		var b: Banner = _banners.get(k)
+		if b == null:
+			b = Banner.new()
+			b.root = Node3D.new()
+			b.frame = _banner_sprite(_banner_frame_tex(), BANNER_FRAME_SCALE, 0)
+			b.plate = _banner_sprite(null, 1.0, 1)
+			b.root.add_child(b.frame)
+			b.root.add_child(b.plate)
+			add_child(b.root)
+			b.fresh = true
+			_banners[k] = b
+		b.seen = _banner_stamp
+		var p: Vector2 = d.pos
+		b.target = Vector3(p.x, ground_height_at(p) + BANNER_LIFT, p.y)
+		if b.fresh:
+			b.root.position = b.target
+			b.fresh = false
+		if b.icon != d.icon or b.side != d.side:
+			b.icon = d.icon
+			b.side = d.side
+			b.plate.texture = _banner_tex(b.icon, side_colour(b.side))
+		b.state = d.state
+		b.edge = (
+			ROUT_COLOUR if d.state == 2
+			else BANNER_GOLD if selected.has(k)
+			else WAVER_COLOUR if d.state == 1
+			else BANNER_EDGE
+		)
+		b.frame.modulate = b.edge
+	for k: int in _banners.keys():
+		if _banners[k].seen != _banner_stamp:
+			_banners[k].root.free()
+			_banners.erase(k)
 
 
-## The shared material of the waver or the rout markers, made once.
-func _morale_mat(rout: bool) -> StandardMaterial3D:
-	if _morale_mats.is_empty():
-		_morale_mats = [_flat(WAVER_COLOUR), _flat(ROUT_COLOUR)]
-	return _morale_mats[1 if rout else 0]
+## Banners glide to their band's place (a frame's share of the way, whatever the frame rate).
+func _follow_banners(dt: float) -> void:
+	var t := 1.0 - exp(-BANNER_FOLLOW * dt)
+	for b: Banner in _banners.values():
+		b.root.position = b.root.position.lerp(b.target, t)
 
 
-## Test hook: the shown morale markers.
-func morale_marker_count() -> int:
+## A billboard that shows over units and ground alike; `priority` orders the frame behind its plate.
+func _banner_sprite(tex: Texture2D, scale: float, priority: int) -> Sprite3D:
+	var sp := Sprite3D.new()
+	sp.texture = tex
+	sp.pixel_size = BANNER_PIXEL * scale
+	sp.fixed_size = true # the same size on the screen whether the camera is near or far
+	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sp.shaded = false
+	sp.no_depth_test = true
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	sp.render_priority = priority
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return sp
+
+
+## The plain white square the frame colours (modulate), made once.
+func _banner_frame_tex() -> ImageTexture:
+	if _banner_frame == null:
+		var img := Image.create_empty(BANNER_PX, BANNER_PX, false, Image.FORMAT_RGBA8)
+		img.fill(Color.WHITE)
+		_banner_frame = ImageTexture.create_from_image(img)
+	return _banner_frame
+
+
+## The banner picture of `icon` for a side colour, drawn once into a small viewport (it is drawn the first frame, then
+## kept): parchment, a strip in the side's colour on top, the ink icon below it.
+func _banner_tex(icon: String, colour: Color) -> Texture2D:
+	var id := "%s|%s" % [icon, colour.to_html()]
+	if _banner_texes.has(id):
+		return _banner_texes[id]
+	var vp := SubViewport.new()
+	vp.size = Vector2i(BANNER_PX, BANNER_PX)
+	vp.transparent_bg = true
+	vp.disable_3d = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var c := Control.new()
+	c.size = Vector2(BANNER_PX, BANNER_PX)
+	c.draw.connect(
+		func() -> void:
+			c.draw_rect(Rect2(0, 0, BANNER_PX, BANNER_PX), BANNER_PARCHMENT)
+			c.draw_rect(Rect2(0, 0, BANNER_PX, BANNER_PX * 0.26), colour)
+			var r := Rect2(BANNER_PX * 0.1, BANNER_PX * 0.3, BANNER_PX * 0.8, BANNER_PX * 0.66)
+			InkIcons.draw(c, r, icon)
+	)
+	vp.add_child(c)
+	add_child(vp)
+	_banner_texes[id] = vp.get_texture()
+	return _banner_texes[id]
+
+
+## Test hooks: the banners shown, the frame colour / node / picture of a band's banner, the banners in a state.
+func banner_count() -> int:
+	return _banners.size()
+
+
+func banner_edge(key: int) -> Color:
+	return _banners[key].edge if _banners.has(key) else Color.TRANSPARENT
+
+
+func banner_node(key: int) -> Node3D:
+	return _banners[key].root if _banners.has(key) else null
+
+
+func banner_texture(key: int) -> Texture2D:
+	return _banners[key].plate.texture if _banners.has(key) else null
+
+
+func banners_in_state(state: int) -> int:
 	var n := 0
-	for m: MeshInstance3D in _morale_pool:
-		n += 1 if m.visible else 0
+	for b: Banner in _banners.values():
+		n += 1 if b.state == state else 0
 	return n
-
-
-## `n` stacked flat chevrons (points toward +Z, a flat arrowhead with a notch), on the ground plane.
-func _chevron_mesh(n: int) -> ArrayMesh:
-	if _chevrons.has(n):
-		return _chevrons[n]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var w := 3.0
-	var t := 1.0 # stroke thickness along z
-	for i in n:
-		var z := (i - (n - 1) / 2.0) * 1.8
-		# a V: two quads from the arms to the tip
-		for sx in [-1.0, 1.0]:
-			var o := Vector3(sx * w, 0, z - 1.2)
-			var o2 := Vector3(sx * w, 0, z - 1.2 - t)
-			var tip := Vector3(0, 0, z + 1.2)
-			var tip2 := Vector3(0, 0, z + 1.2 - t)
-			for v: Vector3 in [o, o2, tip, o2, tip2, tip]:
-				st.add_vertex(v)
-	var mesh := st.commit()
-	_chevrons[n] = mesh
-	return mesh
 
 
 ## The deployment zone on the ground: a thin ink-red outline and a light wash. Replaces an earlier one.

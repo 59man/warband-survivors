@@ -71,7 +71,8 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   bridge and a ford, `holder` the side that waits), `nav_grid.gd` (blocked ground, paths).
 - `view/`: 3D pictures of the sim. `unit_renderer.gd` + `team_colour.gdshader` (approach B, `docs/decisions.md`),
   `battle_view.gd` (ground via `ground.gdshader`, hill/forest/marsh, the river via `water.gdshader` with bridge and ford,
-  waver/rout markers, light, effects, ground height incl. wall-tops), `camera_rig.gd`,
+  band banners (`set_banners`: one billboard per band from `BattleSim.band_banners`, troop icon on the side colour,
+  amber / red / gold frame; selected bands show gold there, only the Captain keeps a ring), light, effects, ground height incl. wall-tops), `camera_rig.gd`,
   `city_view.gd` (the town from the kit), `battle_audio.gd`.
 - `ui/`: `battle_hud.gd` (status line, selection, deploy panel, help pages `help_pages()`), `command_bar.gd` (the battle
   command bar: unit cards per control group, order and formation plates; `Battle.run_order` is the one order path),

@@ -116,7 +116,7 @@ func test_field_rules_page_states_the_morale_rules() -> void:
 	T.ok(page.contains("x%.1f speed" % GameData.MORALE.rout_speed), "rout speed from GameData")
 	T.ok(page.contains("rallies"), "rally")
 	T.ok(page.contains("has fled"), "fled")
-	T.ok(page.contains("amber chevron = wavering") and page.contains("red double chevron"), "the markers")
+	T.ok(page.contains("BANNERS") and page.contains("amber when the band wavers") and page.contains("gold when you have it selected"), "the banners")
 	T.ok(page.contains("card has an amber frame"), "the group cards")
 	var wall: String = BattleHud.help_pages()[4]
 	T.ok(wall.contains("Arrows always count as front hits"), "a wall always halves arrows")

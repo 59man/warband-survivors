@@ -1106,10 +1106,60 @@ func test_help_page_one_explains_the_range_key():
 	T.ok(c.contains("Hold Space") and c.contains("War cry: G"), "help names both")
 
 
+## Phase C Task 8: one banner per living band of both sides; a selected band's banner is gold; a banner band has no
+## rings under its soldiers while the Captain keeps his.
+func living_bands(b: Battle) -> Dictionary:
+	var out := { }
+	for u in b.sim.units:
+		if not u.dead and u.band != -1:
+			out[BattleSim.band_key(u)] = true
+	return out
+
+
+func test_banners_equal_the_living_bands() -> void:
+	var b := start_field(0.1)
+	b._slow_tick()
+	var n := living_bands(b).size()
+	T.ok(n >= 4, "bands of both sides: %d" % n)
+	T.eq(b.view.banner_count(), n, "one banner per band")
+	for u in b.sim.units:
+		if u.side == 1 and u.cls == "inf" and not u.dead:
+			u.dead = true # a whole band dies
+	b._slow_tick()
+	T.eq(b.view.banner_count(), living_bands(b).size(), "a band with no living unit has no banner")
+	T.ok(living_bands(b).size() < n, "the band was gone")
+
+
+func test_selected_band_banner_is_gold_and_has_no_rings() -> void:
+	var b := start_field(0.1)
+	press(KEY_1) # the infantry group
+	b._slow_tick()
+	var gold := 0
+	for id in b.selection:
+		var u: SimUnit = b.sim.units[id]
+		T.ok(u.band != -1, "the infantry are in bands")
+		T.ok(b.view.renderer.ring_of(id) == null, "no ring under a banner band")
+		T.eq(b.view.banner_edge(BattleSim.band_key(u)), BattleView.BANNER_GOLD, "its banner is gold")
+		gold += 1
+	T.ok(gold > 0, "something was selected")
+	for k: int in living_bands(b):
+		var sel := false
+		for id in b.selection:
+			sel = sel or BattleSim.band_key(b.sim.units[id]) == k
+		if not sel:
+			T.ok(b.view.banner_edge(k) != BattleView.BANNER_GOLD, "unselected band %d is not gold" % k)
+	var hero := b.sim.sides[b.human].hero
+	b.selection = [hero.id] as Array[int]
+	b.selected_group = ""
+	b._slow_tick()
+	b.view.sync(1.0, 0.016) # the renderer makes rings when it draws
+	T.ok(b.view.renderer.ring_of(hero.id) != null, "the Captain keeps his ring")
+
+
 func test_morale_markers_and_hud_counts_follow_the_sim():
 	var b := start_field(0.1)
 	b._slow_tick()
-	T.eq(b.view.morale_marker_count(), 0, "calm: no markers")
+	T.eq(b.view.banners_in_state(1) + b.view.banners_in_state(2), 0, "calm: no banner is amber or red")
 	var n := 0
 	var w := 0
 	for u in b.sim.units:
@@ -1122,7 +1172,7 @@ func test_morale_markers_and_hud_counts_follow_the_sim():
 				u.morale = u.max_morale * 0.3
 				w += 1
 	b._slow_tick()
-	T.ok(b.view.morale_marker_count() >= 1, "markers appear")
+	T.ok(b.view.banners_in_state(1) + b.view.banners_in_state(2) >= 1, "banners turn amber or red")
 	b._slow_tick()
 	var live := n + w # every living infantryman is routed or wavering
 	T.eq(b.hud.bar.card(1).state, 2 if n * 3 >= live else 1, "the infantry card shows the worst third")

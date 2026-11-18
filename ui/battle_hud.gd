@@ -500,11 +500,12 @@ static func _field_help() -> String:
 		roundi(m.rally_safe),
 	]
 	t += "now; one that reaches the edge of the field has fled and survives. The Dead do not run: at zero they crumble, fighting on\n"
-	t += "at their order while they lose %d%% of their hit points a second, until their morale is back above %d%% (their marker is red too).\n" % [
+	t += "at their order while they lose %d%% of their hit points a second, until their morale is back above %d%% (their banner is red too).\n" % [
 		roundi(m.crumble_rate * 100.0),
 		roundi(m.waver_at * 100.0),
 	]
-	t += "Markers over a band: amber chevron = wavering (morale low), red double chevron = routing. A group's card has an amber frame\n"
+	t += "BANNERS: each band has a banner over it (its troop's picture on its side's colour). Its frame is amber when the band wavers (morale\n"
+	t += "low), red when it routs, gold when you have it selected; the Captain, alone, gets a gold ring. A group's card has an amber frame\n"
 	t += "when a third of it wavers, red when a third runs or crumbles. A battle ends when a side has nobody left fighting: armies are beaten, not\n"
 	t += "killed. Humans and the Dead follow the same rules; only their units' numbers differ."
 	return t

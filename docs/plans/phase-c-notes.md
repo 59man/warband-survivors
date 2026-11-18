@@ -330,3 +330,38 @@ Cost: the HUD refresh (0.25 s) now loops the units once to count (as before) and
 
 Screenshots (`build/shots/c7/`, `--preset=field|siege --shot=build/shots/c7/b|s`; `before_*` from 45a58d0): `b_15s.png`,
 `s_15s.png`. The `--shot` path has no ground option; the field uses its default grass.
+
+## Task 8
+
+Band banners (UI fix 3). `BattleSim.band_banners(viewer)` returns one dict per band with a living unit, both sides: `{key, side,
+pos, icon, state}` (`key` = new static `band_key(u)`, side * 100000 + band; `pos` = centre of its living units; `icon` =
+`GameData.UNITS[most common unit key].icon`; `state` 2 when a third run or crumble, 1 when a third waver and it is the viewer's
+band, same thresholds as `morale_marks`). The hero and structures are in no band. `BattleView.set_morale_marks`, the chevron
+meshes and `morale_marker_count` are gone; `set_banners(list, selected)` keeps one `Banner` (a Node3D with a frame sprite and a
+plate sprite, both billboards, `fixed_size` so they stay about 50 px at any zoom, `no_depth_test` so units do not hide them) per
+band key, creates and frees them with the bands, and `_follow_banners(dt)` glides them to the 5 Hz target. The plate picture
+(parchment, strip in the side colour, ink icon) is drawn once per icon and colour in a one-shot `SubViewport` (its
+`ViewportTexture` is the sprite texture, nothing per frame); the frame is one white square modulated amber / red / gold / dark.
+Red outranks gold (a routed band cannot be ordered anyway). `Battle._slow_tick` sends only band-less selected units (the Captain)
+to `UnitRenderer.set_selected` and the selected bands' keys to `set_banners`; `UnitRenderer` is unchanged (it still rings
+whatever it is given). `morale_marks` stays in the sim (tests and the HUD thresholds refer to it) but the game no longer draws it.
+A band is "selected" when any of its units is in the selection (group, pick or box preview).
+
+Help page 4 now says BANNERS (amber / red / gold, the Captain's ring) instead of the chevrons; `test_help_pages` follows.
+`render_battle_shot.gd` draws banners (`--select` makes every side-0 band gold) instead of morale marks.
+
+Tests first (RED: `test_battle_view`, `test_morale` did not load, `test_battle_scene` did not parse the new calls): banner count =
+living bands (also after a whole band dies), a selected band's banner is gold and its soldiers have no ring while the Captain
+keeps his, amber / red / gold by state, node and picture reuse, foe wavering hidden.
+
+Cost: `field --seed=1 --size=1.99 --profile` step_avg 10.26 (the sim step is unchanged; banners are not in it). View side with
+about 2000 units, headless timing: `band_banners` 1.6 ms per call at 5 Hz (one pass over the units), `set_banners` 0.05 ms,
+`_follow_banners` 1 us per frame (6 banners). Rendering cost not measured (no real GPU here; `tools/perf_game.sh` is the owner's).
+
+Known: the class bands of one side all follow the Captain, so their centres sit close together and the banners of a side overlap
+(see `after_45.png`); each band is one banner by design, no declutter.
+
+Screenshots (`build/shots/c8/`, 1280x800, xvfb software rendering; `before_*` from c3aadf0): `b_15s.png`, `b_groups.png`
+(`--shot`), `before_45.png` / `after_45.png` and `before_140.png` / `after_140.png` (field, 12 s, every side-0 band selected:
+rings under every soldier vs gold banners), `rout_before.png` / `rout_after.png` (field, 44 s, viewer 1, the Dead band running).
+
