@@ -365,3 +365,38 @@ Screenshots (`build/shots/c8/`, 1280x800, xvfb software rendering; `before_*` fr
 (`--shot`), `before_45.png` / `after_45.png` and `before_140.png` / `after_140.png` (field, 12 s, every side-0 band selected:
 rings under every soldier vs gold banners), `rout_before.png` / `rout_after.png` (field, 44 s, viewer 1, the Dead band running).
 
+
+## Task 9
+
+Pre-battle and result panels with unit cards (UI fix 4), all in `game/campaign_scene.gd`. The pre-battle panel shows, under the
+heading, the ground (field battles and sallies: the node's `CampaignData.GROUND` icon and name; a siege shows none, the city is
+the ground), then per side a heading ("Attackers: The Lantern Holds, 230 troops", faction swatch) and a wrapping row of
+`UnitCard`s (one per troop type in `GameData.UNITS` order, icon from the unit block, faction colour from `GameData.FACTIONS`,
+tooltip "Name: n"), with the strength-balance bar (reused `TopBar.Balance`) between the sides, left = attackers. The bar share
+comes from `Campaign.odds()` (the person's side over the other, so quadratic in troops): `o / (1 + o)` for the person's side,
+swapped when the person defends. Fight (focused first) and Auto-resolve both stay, always (Ruling 9 overrides the design pass's
+"only when the odds allow"). The result panel shows the same cards with the survivors, their strength bar = survivors / start
+and a blood-red "-n" line (`UnitCard.set_loss`, new, optional; the card grows by `LOSS_H` only when it is used, so Task 10 and 11
+can reuse it), the headings "Side: Faction, lost 50 of 66 troops", and the city's fate as the body line. The heading sits on a plate:
+bare with blood text for the question, iron with gold for a victory, blood red with light text for a defeat (the person's side,
+as `_show_summary` decided before), iron with light text for "no victor"; the campaign's end panel uses the same tones.
+
+Data: new public `Campaign.battle_units()` (what each side brings, `{key: count}`, armies plus the garrison that fights; the
+private `_merged` is shared with `_base_setup`), `_battle_info` now has `ground` and `units` (its troop counts are unchanged).
+Test hooks on the scene: `cards(side)`, `balance_shares()`, `ground_kind()`, `title_tone()`, `title_plate_colour()`,
+`flow_panel_rect()`; `flow_text()` still carries the title, body and each side's heading. The hero has no card (the loss data is
+per troop type; the Captain is not in `res.lost`).
+
+Dev shots: `--campaign-shot=<prefix> --battle-panels` adds `_battle_field.png`, `_result_victory.png`, `_result_defeat.png`
+(props: two field battles on the forest stop with forced results; it draws from the campaign's rng, so the flag changes the later
+siege's seed and the Dead's count in `_battle.png`: 738 against 700 before).
+
+Tests first (`tests/test_battle_panel.gd`, RED: the script did not parse without the scene's new methods): cards = troop counts of
+both sides (field; siege army + garrison merged), ground icon, balance share = odds for an attacker and a defender person, result
+cards' count + loss = start and loss = start - end through `battle_setup` -> `BattleResult` -> `apply_result`, heading tones, the
+panel and cards inside 1280x800 with every troop type and 5-digit counts on both sides (pre-battle and result), text 18 px or more.
+
+Screenshots (`build/shots/c9/`, 1280x800 xvfb; `before_battle.png`, `before_battle_sally.png` from bf54c7c): `c_battle.png`,
+`c_battle_sally.png`, `c_battle_field.png`, `c_result_victory.png`, `c_result_defeat.png`.
+
+Pad: nothing new to bind; Fight keeps the first focus and X still presses Auto-resolve. Cards take no focus.

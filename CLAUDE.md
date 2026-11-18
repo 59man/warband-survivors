@@ -76,14 +76,14 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   `city_view.gd` (the town from the kit), `battle_audio.gd`.
 - `ui/`: `battle_hud.gd` (status line, selection, deploy panel, help pages `help_pages()`), `command_bar.gd` (the battle
   command bar: unit cards per control group, order and formation plates; `Battle.run_order` is the one order path),
-  `unit_card.gd` (`UnitCard`, the troop card used on every screen),
+  `unit_card.gd` (`UnitCard`, the troop card used on every screen; `set_loss(n)` adds the "-n" line of the result panel),
   `map_screen.gd` (the drawn war map, army banner pins, the icon side panel, siege marks, Assault / Sally out),
   `city_screen.gd` (the inked town plan), `ink_icons.gd` (ink glyphs: one per troop type via `GameData.UNITS[k].icon`,
   food, ladder, banner, ground), `campaign_help.gd` (campaign help page), `ui_theme.gd`
   (iron-and-parchment theme, fonts, `hint(action)` key + pad text), `ink.gd` (ink drawing kit: wobble lines,
   mountains, forests, castles, banner pins, buildings) + `parchment.gdshader`, `ui_sound.gd`. Fonts in `assets/fonts/`,
   UI textures in `assets/ui/` (made by `tools/make_ui_textures.gd`). The look and why: `docs/plans/look-pass.md`.
-- `game/`: `main_menu.tscn` (main scene), `campaign_scene.gd` (owns the campaign, screens, battle hand-over),
+- `game/`: `main_menu.tscn` (main scene), `campaign_scene.gd` (owns the campaign, screens, battle hand-over; the pre-battle and result panels with unit cards),
   `quick_battle.tscn` (preset menu), `settings.gd` (battle size), `battle.gd` / `battle.tscn` (owns sim, view, HUD; input
   to orders), `controls.gd` (every input action with its key and gamepad binding), `presets.gd` (ready battles).
 - `tests/`: `run.gd` runner, `t.gd` assertions, `test_*.gd` (phase 3: `test_morale`, `test_shapes`, `test_river`,

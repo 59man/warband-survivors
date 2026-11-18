@@ -564,10 +564,7 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 	var st := BattleSetup.new()
 	for p in _battle_sides():
 		var f: Dictionary = state.factions[p.faction]
-		var units := { }
-		for pool: Dictionary in p.pools:
-			for k: String in pool:
-				units[k] = units.get(k, 0) + pool[k]
+		var units := _merged(p.pools)
 		st.sides.append(
 			{
 				faction = f.key,
@@ -604,6 +601,24 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 func attacker_faction() -> int:
 	var pb := state.pending_battle
 	return pb.get("attacker_faction", state.armies[army_index(pb.attacker)].faction)
+
+
+## What each side of the pending battle brings, as {unit key: count} (side 0 attacks): its armies and the garrison that
+## fights with it, merged per type; the hero is not in it.
+func battle_units() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for p in _battle_sides():
+		out.append(_merged(p.pools))
+	return out
+
+
+## The unit dictionaries `pools` added up per type.
+static func _merged(pools: Array) -> Dictionary:
+	var units := { }
+	for pool: Dictionary in pools:
+		for k: String in pool:
+			units[k] = units.get(k, 0) + pool[k]
+	return units
 
 
 ## The two sides of the pending battle as campaign pieces: {faction (index), hero, hero_army (id), armies (ids),

@@ -2,7 +2,8 @@ class_name UnitCard
 extends Button
 ## A troop as the UI shows it everywhere (docs/plans/ui-design-pass.md "Shapes"): a small upright parchment card with an
 ## iron frame, the troop's ink icon (GameData.UNITS[k].icon), a faction-colour strip on top, its count (20 px) and a
-## thin strength bar (living / start). The frame turns amber while the troops waver and red while they run or crumble;
+## thin strength bar (living / start). `set_loss(n)` adds a blood-red "-n" line under the bar (the result panels);
+## the card grows by LOSS_H and nothing else moves. The frame turns amber while the troops waver and red while they run or crumble;
 ## a gold outline marks a selected card. No text but the count; the caller sets the tooltip. `shift` tells whether the
 ## last click held Shift, for callers that add on Shift.
 
@@ -13,6 +14,7 @@ const RED := Color("#b3261a")
 const BORDER := 3.0
 const STRIP := 7.0 # the faction colour along the top
 const COUNT_FONT := 20
+const LOSS_H := 28.0 # the extra height of the loss line
 
 var kind := "" # the ink icon (Button already has an `icon`)
 var count := 0
@@ -27,6 +29,7 @@ var selected := false:
 var shift := false # Shift was down at the last mouse button event
 
 var _count: Label
+var _loss: Label
 
 
 func _init() -> void:
@@ -68,6 +71,28 @@ func set_troop(icon_kind: String, n: int, share: float, st: int, col: Color) -> 
 	queue_redraw()
 
 
+## Shows the loss line "-n" (n >= 0; "-0" reads as nothing lost); a negative `n` hides it and the card is its plain size.
+func set_loss(n: int) -> void:
+	if _loss == null:
+		_loss = Label.new()
+		_loss.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_loss.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_loss.add_theme_font_override("font", UiTheme.font("bold"))
+		_loss.add_theme_font_size_override("font_size", COUNT_FONT)
+		_loss.position = Vector2(0, SIZE.y - 2)
+		_loss.size = Vector2(SIZE.x, LOSS_H)
+		add_child(_loss)
+	_loss.visible = n >= 0
+	_loss.text = "-%d" % n if n >= 0 else ""
+	_loss.add_theme_color_override("font_color", UiTheme.BLOOD if n > 0 else UiTheme.INK_DIM)
+	custom_minimum_size = SIZE + Vector2(0, LOSS_H if n >= 0 else 0.0)
+	queue_redraw()
+
+
+func loss_text() -> String:
+	return "" if _loss == null else _loss.text
+
+
 func count_text() -> String:
 	return _count.text
 
@@ -89,7 +114,7 @@ func _draw() -> void:
 	draw_rect(r, Ink.PAPER.lightened(0.12) if is_hovered() else Ink.PAPER)
 	draw_rect(Rect2(0, 0, size.x, STRIP), colour)
 	InkIcons.draw(self, Rect2(14, STRIP + 4, 44, 44), kind, colour) # the colour tints a banner or a pennant
-	var bar := Rect2(9, size.y - 14, size.x - 18, 6)
+	var bar := Rect2(9, SIZE.y - 14, size.x - 18, 6)
 	draw_rect(bar, Ink.PAPER_DARK)
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * strength, bar.size.y)), Ink.INK)
 	draw_rect(r.grow(-BORDER / 2.0), border_colour(), false, BORDER)
