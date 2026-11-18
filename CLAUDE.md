@@ -76,9 +76,9 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   `city_view.gd` (the town from the kit), `battle_audio.gd`.
 - `ui/`: `battle_hud.gd` (status line, selection, deploy panel, help pages `help_pages()`), `command_bar.gd` (the battle
   command bar: unit cards per control group, order and formation plates; `Battle.run_order` is the one order path),
-  `unit_card.gd` (`UnitCard`, the troop card used on every screen; `set_loss(n)` adds the "-n" line of the result panel),
+  `unit_card.gd` (`UnitCard`, the troop card used on every screen; `set_loss(n)` adds the "-n" line of the result panel, `set_price(n, ok)` a coin and price),
   `map_screen.gd` (the drawn war map, army banner pins, the icon side panel, siege marks, Assault / Sally out),
-  `city_screen.gd` (the inked town plan), `ink_icons.gd` (ink glyphs: one per troop type via `GameData.UNITS[k].icon`,
+  `city_screen.gd` (the inked town plan; its X panel is recruit cards on top and garrison and army card strips), `ink_icons.gd` (ink glyphs: one per troop type via `GameData.UNITS[k].icon`,
   food, ladder, banner, ground), `campaign_help.gd` (campaign help page), `ui_theme.gd`
   (iron-and-parchment theme, fonts, `hint(action)` key + pad text), `ink.gd` (ink drawing kit: wobble lines,
   mountains, forests, castles, banner pins, buildings) + `parchment.gdshader`, `ui_sound.gd`. Fonts in `assets/fonts/`,

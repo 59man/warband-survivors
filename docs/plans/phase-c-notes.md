@@ -400,3 +400,34 @@ Screenshots (`build/shots/c9/`, 1280x800 xvfb; `before_battle.png`, `before_batt
 `c_battle_sally.png`, `c_battle_field.png`, `c_result_victory.png`, `c_result_defeat.png`.
 
 Pad: nothing new to bind; Fight keeps the first focus and X still presses Auto-resolve. Cards take no focus.
+
+## Task 10: garrison and recruit card strips (UI fix 5)
+
+`ui/city_screen.gd` panel (X): on top the recruit cards (`UnitCard` per recruit type of the city owner's faction, count "+10", a coin
+and the price of a batch under the bar via the new `UnitCard.set_price(n, ok)`; unaffordable or barracks-locked: dimmed, disabled,
+tooltip = the reason from `Campaign.can_recruit`), under them two columns: Garrison (left) and Army here (right), each a scroll
+area holding a wrapping flow of cards, one per troop type that has troops (in `GameData.UNITS` order; types that run out lose their
+card, focus moves to the first card left or Close). The scroll area is as tall as its cards up to `STRIP_MAX` (280 px), then it
+scrolls (`follow_focus`). A click on a strip card calls `Campaign.transfer` for `RECRUIT_BATCH` (10), a Shift-click for the whole
+count (`UnitCard.shift`, reset after use so a later pad press moves ten); a card with no army of the faction standing here is
+dimmed and disabled with the tooltip saying so. A garrison card of a type with a `next` unit, when the barracks is at
+`PROMOTE_BARRACKS`, has a small Promote plate under it (same `Campaign.promote` call; its tooltip has the price, "not enough gold"
+disables it). No rule change; the old rows, "To army >" / "< To garrison" plates and the table are gone. Accessors for tests:
+`recruit_card`, `garrison_card`, `army_card` (null when the type has no card), `promote_plate` (replace `recruit_button`,
+`transfer_button`, `promote_button`).
+
+`UnitCard` additions (Task 11 reuses them): `set_price(n, ok)` / `price_text()` (the card grows by `LOSS_H`, like `set_loss`), and a
+card that has focus (only where the caller sets `focus_mode`; battle cards stay `FOCUS_NONE`) draws the gold outline a selected card
+has. The city's cards set `focus_mode = FOCUS_ALL` so the pad still reaches every action the old buttons had.
+
+Pad: unchanged paths (arrows, A, B, X). New mouse-only: Shift-click "move all" (listed in `docs/decisions.md` under "Gamepad deferred
+to phase 11"). Campaign help (`ui/campaign_help.gd`) describes the cards instead of the old buttons.
+
+Tests first (`tests/test_city_screen.gd`, RED: the script did not parse, the card accessors did not exist): a real mouse click on a
+recruit card hires ten for the price (twice, then no gold: disabled with the reason, a click does nothing); a click on a card moves
+ten each way, a Shift-click all (the card goes with the last troop); A on a focused card moves ten; no army: no army strip, garrison
+cards disabled with a tooltip; promote plate only at barracks 2, price in its tooltip, none on a type without `next`; every troop type
+at 4 digits in both strips with barracks 2 and 9999 gold: the panel inside 1280x800, strips <= 330 px, cards 72 px wide, counts at
+20 px. `tests/render_city_shot.gd` got `--panel [--full]` for that picture.
+
+Screenshots (`build/shots/c10/`, 1280x800 xvfb): `before_city_panel.png` (25516f4), `c_city_panel.png`, `c_city_panel_full.png`.

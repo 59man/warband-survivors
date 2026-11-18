@@ -69,6 +69,6 @@ static func text() -> String:
 	t += "A besieged city of yours has Sally out: a battle in the open against the besiegers, once per turn. If you destroy them the siege ends.\n"
 	t += "\nTHE TOWN\n"
 	t += "Arrows choose a place on the plan. %s builds or upgrades it, %s opens the garrison and recruits, %s goes back to the map.\n" % [k.call(&"ui_accept"), k.call(&"city_panel"), k.call(&"ui_cancel")]
-	t += "In the garrison panel: arrows choose a unit, %s recruits it, %s or %s closes the panel.\n" % [k.call(&"ui_accept"), k.call(&"city_panel"), k.call(&"ui_cancel")]
+	t += "The garrison panel: the cards on top hire ten troops of that type for the price shown (a card that cannot be hired says why when you hover it). Under them the garrison is on the left and the army standing here on the right, one card per troop type. Click a card to move ten of that type to the other side, Shift-click to move all of them. A Promote plate under a garrison card turns ten of that type into the next type up (the price is in its tooltip; the barracks needs level 2). With the pad: arrows choose a card, %s uses it (ten at a time), %s or %s closes the panel.\n" % [k.call(&"ui_accept"), k.call(&"city_panel"), k.call(&"ui_cancel")]
 	t += "\nThis help: the Help button, or %s. %s closes it." % [k.call(&"campaign_help"), k.call(&"ui_cancel")]
 	return t

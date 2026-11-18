@@ -3,8 +3,10 @@ extends Button
 ## A troop as the UI shows it everywhere (docs/plans/ui-design-pass.md "Shapes"): a small upright parchment card with an
 ## iron frame, the troop's ink icon (GameData.UNITS[k].icon), a faction-colour strip on top, its count (20 px) and a
 ## thin strength bar (living / start). `set_loss(n)` adds a blood-red "-n" line under the bar (the result panels);
-## the card grows by LOSS_H and nothing else moves. The frame turns amber while the troops waver and red while they run or crumble;
-## a gold outline marks a selected card. No text but the count; the caller sets the tooltip. `shift` tells whether the
+## the card grows by LOSS_H and nothing else moves; `set_price(n, ok)` does the same with a coin and a price (the
+## recruit cards of the town: red when it cannot be paid). The frame turns amber while the troops waver and red while they run or crumble;
+## a gold outline marks a selected card, or a card the pad or keys have focused (only where the caller gives it a focus
+## mode; the battle cards have none). No text but the count; the caller sets the tooltip. `shift` tells whether the
 ## last click held Shift, for callers that add on Shift.
 
 const SIZE := Vector2(72, 96)
@@ -14,7 +16,8 @@ const RED := Color("#b3261a")
 const BORDER := 3.0
 const STRIP := 7.0 # the faction colour along the top
 const COUNT_FONT := 20
-const LOSS_H := 28.0 # the extra height of the loss line
+const COIN := 20.0 # the coin of the price line
+const LOSS_H := 28.0 # the extra height of the loss line, and of the price line
 
 var kind := "" # the ink icon (Button already has an `icon`)
 var count := 0
@@ -30,6 +33,8 @@ var shift := false # Shift was down at the last mouse button event
 
 var _count: Label
 var _loss: Label
+var _price: Label
+var _priced := false
 
 
 func _init() -> void:
@@ -46,6 +51,8 @@ func _init() -> void:
 	_count.position = Vector2(0, 54)
 	_count.size = Vector2(SIZE.x, 28)
 	add_child(_count)
+	focus_entered.connect(queue_redraw)
+	focus_exited.connect(queue_redraw)
 	gui_input.connect(
 		func(e: InputEvent) -> void:
 			if e is InputEventMouseButton:
@@ -89,6 +96,28 @@ func set_loss(n: int) -> void:
 	queue_redraw()
 
 
+## Shows a coin and the price `n` under the bar (`ok` false: in blood red, it cannot be paid); a negative `n` hides it.
+func set_price(n: int, ok := true) -> void:
+	if _price == null:
+		_price = Label.new()
+		_price.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_price.add_theme_font_override("font", UiTheme.font("bold"))
+		_price.add_theme_font_size_override("font_size", COUNT_FONT)
+		_price.position = Vector2(COIN + 6, SIZE.y - 2)
+		_price.size = Vector2(SIZE.x - COIN - 8, LOSS_H)
+		add_child(_price)
+	_priced = n >= 0
+	_price.visible = _priced
+	_price.text = str(n) if _priced else ""
+	_price.add_theme_color_override("font_color", UiTheme.INK if ok else UiTheme.BLOOD)
+	custom_minimum_size = SIZE + Vector2(0, LOSS_H if _priced else 0.0)
+	queue_redraw()
+
+
+func price_text() -> String:
+	return "" if _price == null else _price.text
+
+
 func loss_text() -> String:
 	return "" if _loss == null else _loss.text
 
@@ -118,5 +147,7 @@ func _draw() -> void:
 	draw_rect(bar, Ink.PAPER_DARK)
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * strength, bar.size.y)), Ink.INK)
 	draw_rect(r.grow(-BORDER / 2.0), border_colour(), false, BORDER)
-	if selected:
-		draw_rect(r.grow(BORDER / 2.0 + 1.0), outline_colour(), false, BORDER)
+	if _priced:
+		Ink.symbol(self, Rect2(5, SIZE.y + 2, COIN, COIN), "coin")
+	if selected or has_focus():
+		draw_rect(r.grow(BORDER / 2.0 + 1.0), UiTheme.GOLD, false, BORDER)

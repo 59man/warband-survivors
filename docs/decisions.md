@@ -222,6 +222,10 @@ Mouse/keyboard-only controls added since:
   each runs the same `Battle.run_order` as its key). Mouse only: cards and plates take no focus, so the pad never reaches
   them; every order and the groups 1..4 keep their pad buttons, the shapes stay keyboard and mouse (see Formation shapes).
   The left order list and the group chips are gone. Phase 11 needs a pad path to the bar (e.g. a shoulder-button bar mode).
+- Garrison and recruit card strips, phase C Task 10 (2026-11-18): Shift + click on a garrison or army card moves all of that
+  type (mouse only; a plain click moves a batch). The cards, the recruit cards and the Promote plates do take focus, so the pad
+  keeps what it had (arrows choose, A hires, moves a batch or promotes, B closes); phase 11 needs a pad path for "move all"
+  (e.g. a button held with A). The price of a Promote is only in its tooltip (a pad cannot show it).
 
 ## Gameplay phases A and B (2026-11-16)
 

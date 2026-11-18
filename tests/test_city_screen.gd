@@ -271,20 +271,47 @@ func test_barracks_disabled_with_reason() -> void:
 	)
 
 
-func test_x_opens_the_panel_and_recruit_adds_ten() -> void:
+## Two frames: containers sort a frame after a change.
+func _settle() -> void:
+	for i in 2:
+		await tree.process_frame
+
+
+## A real mouse click on the middle of a control, through the viewport.
+func _click(c: Control, shift := false) -> void:
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.position = c.get_global_rect().get_center()
+		e.pressed = down
+		e.shift_pressed = shift
+		_send(e)
+
+
+func test_x_opens_the_panel_and_a_click_on_a_recruit_card_adds_ten() -> void:
 	var c := Campaign.create(1)
 	var s := _screen(c)
 	T.ok(not s.panel_open, "plan first")
 	_pad(JOY_BUTTON_X)
 	T.ok(s.panel_open, "X opens the panel")
+	await _settle()
 	T.ok(s.is_ancestor_of(vp.gui_get_focus_owner()), "focus inside")
-	T.ok(not s.recruit_button("recruit").disabled, "recruit may be hired")
-	T.ok(s.recruit_button("squire").disabled, "squire needs barracks level 2")
-	T.ok("Needs barracks level 2" in s.recruit_button("squire").text, "reason on the button")
-	s.recruit_button("recruit").pressed.emit()
+	var card := s.recruit_card("recruit")
+	T.ok(not card.disabled, "recruit may be hired")
+	T.eq(card.price_text(), "200", "the card shows the price of ten")
+	T.ok(s.recruit_card("squire").disabled, "squire needs barracks level 2")
+	T.ok("Needs barracks level 2" in s.recruit_card("squire").tooltip_text, "reason in the tooltip")
+	_click(card)
 	T.eq(c.state.cities[0].garrison.recruit, 70, "10 recruits joined the garrison")
 	T.eq(c.state.factions[0].gold, 200, "for 200 g")
 	T.eq(s.garrison_count("recruit"), 70, "and the panel shows it")
+	T.eq(s.garrison_card("recruit").count_text(), "70", "on the garrison card")
+	_click(s.recruit_card("recruit"))
+	T.eq(c.state.factions[0].gold, 0, "a second batch")
+	T.ok(s.recruit_card("recruit").disabled, "no gold left, no hiring")
+	T.ok("Not enough gold" in s.recruit_card("recruit").tooltip_text, "and the card says why")
+	_click(s.recruit_card("recruit"))
+	T.eq(c.state.cities[0].garrison.recruit, 80, "a click on a card that cannot be hired does nothing")
 
 
 func test_recruit_list_follows_the_faction() -> void:
@@ -292,26 +319,47 @@ func test_recruit_list_follows_the_faction() -> void:
 	c.state.cities[0].owner = 1 # the Hollow Host holds Harrowgate for this test
 	var s := _screen(c)
 	s.open_panel()
-	T.ok(s.recruit_button("swarm") != null, "that faction's troops")
-	T.ok(s.recruit_button("recruit") == null, "and only those")
+	T.ok(s.recruit_card("swarm") != null, "that faction's troops")
+	T.ok(s.recruit_card("recruit") == null, "and only those")
 
 
-func test_transfer_moves_ten_each_way() -> void:
+func test_click_moves_ten_and_shift_click_moves_all() -> void:
 	var c := Campaign.create(1)
 	var s := _screen(c)
 	s.open_panel()
+	await _settle()
 	var army: Dictionary = c.state.armies[0]
 	var before: int = army.units.spearman
-	s.transfer_button("spearman", false).pressed.emit() # army to garrison
+	_click(s.army_card("spearman")) # army to garrison
 	T.eq(army.units.spearman, before - 10, "10 left the army")
 	T.eq(c.state.cities[0].garrison.spearman, 10, "10 joined the garrison")
 	T.eq(s.army_count("spearman"), before - 10, "the panel shows it")
-	s.transfer_button("spearman", true).pressed.emit()
+	await _settle()
+	_click(s.garrison_card("spearman"))
 	T.eq(army.units.spearman, before, "and back")
 	T.ok(not c.state.cities[0].garrison.has("spearman"), "garrison key gone at zero")
-	s.transfer_button("recruit", true).pressed.emit() # garrison to army
+	T.ok(s.garrison_card("spearman") == null, "and its card with it")
+	_click(s.garrison_card("recruit")) # garrison to army
 	T.eq(c.state.cities[0].garrison.recruit, 50, "ten at a time")
 	T.eq(s.garrison_count("recruit"), 50, "the panel follows")
+	await _settle()
+	_click(s.garrison_card("recruit"), true)
+	T.ok(not c.state.cities[0].garrison.has("recruit"), "Shift moves all of them")
+	T.eq(army.units.recruit, 120, "60 + 10 + 50 in the army")
+	await _settle()
+	_click(s.army_card("hunter"), true)
+	T.eq(c.state.cities[0].garrison.hunter, 80, "Shift moves the whole army type to the garrison")
+	T.ok(not army.units.has("hunter"), "army key gone")
+
+
+func test_a_card_takes_the_pad_button_too() -> void:
+	var c := Campaign.create(1)
+	var s := _screen(c)
+	s.open_panel()
+	await _settle()
+	s.garrison_card("recruit").grab_focus()
+	_pad(JOY_BUTTON_A)
+	T.eq(c.state.cities[0].garrison.recruit, 50, "A on a focused card moves ten")
 
 
 func test_no_army_no_transfer() -> void:
@@ -319,25 +367,62 @@ func test_no_army_no_transfer() -> void:
 	c.state.armies[0].node = 4
 	var s := _screen(c)
 	s.open_panel()
-	T.ok(s.transfer_button("recruit", true).disabled, "no army here, nothing to move")
-	T.ok(s.transfer_button("recruit", false).disabled, "either way")
+	await _settle()
+	T.ok(s.army_card("recruit") == null, "no army here, no army strip")
+	var card := s.garrison_card("recruit")
+	T.ok(card.disabled, "nothing to move to")
+	T.ok("army" in card.tooltip_text.to_lower(), "the tooltip says why: " + card.tooltip_text)
+	_click(card)
+	T.eq(c.state.cities[0].garrison.recruit, 60, "nothing moved")
 
 
 func test_promote_needs_barracks_two() -> void:
 	var c := Campaign.create(1)
 	var s := _screen(c)
 	s.open_panel()
-	T.ok(s.promote_button("recruit") == null, "no promote button at barracks level 1")
+	T.ok(s.promote_plate("recruit") == null, "no promote plate at barracks level 1")
 	s.close_panel()
 	c.state.cities[0].buildings.barracks = 2
 	s.open_panel()
-	var b := s.promote_button("recruit")
+	await _settle()
+	var b := s.promote_plate("recruit")
 	T.ok(b != null and not b.disabled, "promote offered at barracks level 2")
-	b.pressed.emit()
+	T.ok("300 g" in b.tooltip_text, "the price is in the tooltip: " + b.tooltip_text)
+	_click(b)
 	T.eq(c.state.cities[0].garrison.recruit, 50, "10 recruits promoted")
 	T.eq(c.state.cities[0].garrison.spearman, 10, "to spearmen")
 	T.eq(c.state.factions[0].gold, 100, "at 30 g each")
-	T.ok(s.promote_button("spearman") == null, "spearmen go no further")
+	T.ok(s.promote_plate("spearman") == null, "spearmen go no further")
+	T.ok(s.promote_plate("squire") == null, "an army-only type has no plate")
+
+
+## Every troop type at four digits in both strips, gold for all, barracks 2: nothing leaves the screen, the strips scroll
+## instead, and every card keeps its size.
+func test_cards_fit_with_every_troop_at_four_digits() -> void:
+	var c := Campaign.create(1)
+	c.state.cities[0].buildings.barracks = 2
+	c.state.factions[0].gold = 9999
+	var types: Array[String] = []
+	for k: String in GameData.UNITS:
+		if k != "hero" and GameData.UNITS[k].has("icon"): # not the Captain, the gate or the towers (they have no icon)
+			types.append(k)
+			c.state.cities[0].garrison[k] = 1234
+			c.state.armies[0].units[k] = 4321
+	var s := _screen(c)
+	s.open_panel()
+	await _settle()
+	T.ok(SCREEN.encloses(s._panel_box.get_global_rect()), "the panel fits: %s" % s._panel_box.get_global_rect())
+	var seen := 0
+	for key in types:
+		for card: UnitCard in [s.garrison_card(key), s.army_card(key)]:
+			seen += 1
+			T.ok(card != null, "a card for " + key)
+			T.eq(card.custom_minimum_size.x, UnitCard.SIZE.x, "card width " + key)
+			T.ok(card.count_label().get_theme_font_size(&"font_size") >= 20, "count at 20 px")
+			T.ok(card.count_label().size.x >= card.count_label().get_minimum_size().x, "a 4-digit count fits its card")
+	T.eq(seen, types.size() * 2, "both strips hold every type")
+	var strip_box := s._panel_box.find_child("Strips", true, false) as Control
+	T.ok(strip_box.get_global_rect().size.y <= 330, "the strips scroll instead of growing: %s" % strip_box.get_global_rect())
 
 
 func test_b_and_esc_close_the_panel_then_the_screen() -> void:
@@ -367,6 +452,7 @@ func test_text_size_and_bounds() -> void:
 	var s := _screen(c)
 	_check_text_and_bounds(s, "plan")
 	s.open_panel()
+	await _settle()
 	_check_text_and_bounds(s, "panel")
 	s.close_panel()
 	s.build_button("market").pressed.emit()
@@ -382,7 +468,7 @@ func test_in_the_campaign_scene() -> void:
 	_action(&"ui_right")
 	T.ok(scene.city_screen.is_ancestor_of(vp.gui_get_focus_owner()), "the D-pad moves in the city, not the map")
 	_pad(JOY_BUTTON_X)
-	scene.city_screen.recruit_button("recruit").pressed.emit()
+	scene.city_screen.recruit_card("recruit").pressed.emit()
 	_pad(JOY_BUTTON_B)
 	_key(KEY_ESCAPE)
 	T.ok(not scene.city_screen.visible, "Esc closes it")

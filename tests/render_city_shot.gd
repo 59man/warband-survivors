@@ -1,7 +1,8 @@
 extends SceneTree
 ## Dev picture of the city screen, not a test: any layout size, optionally fully built. Run on a virtual display:
 ## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_city_shot.gd -- --out=build/shots/t4/town.png
-##   [--size=village|town|city] [--built] [--focus=<building key>] [--city=<index>] [--gold=N]
+##   [--size=village|town|city] [--built] [--focus=<building key>] [--city=<index>] [--gold=N] [--panel [--full]]
+## --panel opens the garrison and recruits panel; --full puts every troop type at 4 digits in the garrison and the army.
 ## --built gives every building its highest level (and the faction's gold), --focus puts the cursor on that place.
 
 
@@ -13,6 +14,8 @@ func _initialize() -> void:
 	var built := false
 	var idx := 0
 	var gold := -1
+	var panel := false
+	var full := false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.get_slice("=", 1)
@@ -26,6 +29,10 @@ func _initialize() -> void:
 			gold = int(a.get_slice("=", 1))
 		elif a == "--built":
 			built = true
+		elif a == "--panel":
+			panel = true
+		elif a == "--full":
+			full = true
 	var camp := Campaign.create(1)
 	var ct: Dictionary = camp.state.cities[idx]
 	if size != "":
@@ -35,11 +42,19 @@ func _initialize() -> void:
 			ct.buildings[key] = CampaignData.BUILDINGS[key].levels.size()
 	if gold >= 0:
 		camp.state.factions[ct.owner].gold = gold
+	if full:
+		ct.buildings.barracks = 2
+		for k: String in GameData.UNITS:
+			if k != "hero" and GameData.UNITS[k].has("icon"):
+				ct.garrison[k] = 1234
+				camp.state.armies[0].units[k] = 4321
 	var screen := CityScreen.new()
 	root.add_child(screen)
 	await process_frame # focus needs the screen in the tree
 	screen.open(camp, idx)
 	screen.build_button(focus).grab_focus()
+	if panel:
+		screen.open_panel()
 	for i in 3:
 		await process_frame
 	await RenderingServer.frame_post_draw
