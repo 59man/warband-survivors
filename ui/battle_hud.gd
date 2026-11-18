@@ -461,6 +461,7 @@ static func help_pages() -> Array[String]:
 			_field_help(),
 			_field_help2(),
 			_siege_help().strip_edges(),
+			_siege_help2().strip_edges(),
 		]
 	)
 	return pages
@@ -762,8 +763,32 @@ static func _siege_help() -> String:
 		roundi(gate.cav_in * 100.0),
 	]
 	t += "%s: %s.\n" % [GameData.WALL_TOP.name, GameData.WALL_TOP.desc]
-	t += "STAIR DOORS inside the wall: when you defend, right click or drag on the wall-top with troops selected. The selected ranged\n"
-	t += "troops and infantry walk to the nearest door, climb for %d s and take the places nearest the point (the rest wait by the door).\n" % roundi(
+	var arcs: Array[String] = []
+	for k: String in GameData.UNITS:
+		if GameData.UNITS[k].get("arc", false):
+			arcs.append(GameData.UNITS[k].name + "s")
+	t += "%s shoot over walls for %d %% damage; other shooters need a clear line (from or at the wall-top, towers always shoot).\n" % [
+		" and ".join(arcs),
+		roundi(GameData.ARC_DMG * 100.0),
+	]
+	var tower: Dictionary = GameData.UNITS.tower
+	t += "Towers on the wall shoot the nearest enemy within %d m, %d damage every %s s; nobody can hit them.\n" % [
+		tower.reach,
+		tower.dmg,
+		str(tower.attack_time),
+	]
+	t += "The city falls when attackers of one side alone stand in the yard before the keep for %d s, or when the defenders are all dead.\n" % GameData.KEEP_TAKE_TIME
+	t += "A siege not decided after %d minutes ends with the defenders as winners.\n" % roundi(
+		GameData.SIEGE_TIME_LIMIT / 60.0
+	)
+	return t
+
+
+## The siege's way up the wall: stair doors for the defenders, ladders for the attackers (numbers from GameData).
+static func _siege_help2() -> String:
+	var t := "SIEGE: STAIRS AND LADDERS\n"
+	t += "STAIR DOORS inside the wall: when you defend, right click or drag on the wall-top with troops selected.\n"
+	t += "The selected ranged troops and infantry walk to the nearest door, climb for %d s and take the places nearest the point (the rest wait by the door).\n" % roundi(
 		GameData.STAIR_TIME
 	)
 	t += "Troops on the wall given any other order come down by the nearest door. Nobody passes a door with a foe standing on it.\n"
@@ -784,24 +809,6 @@ static func _siege_help() -> String:
 		roundi(GameData.WALL_FIGHT_R),
 		roundi(GameData.CLIMB_EXPOSED),
 	]
-	var arcs: Array[String] = []
-	for k: String in GameData.UNITS:
-		if GameData.UNITS[k].get("arc", false):
-			arcs.append(GameData.UNITS[k].name + "s")
-	t += "%s shoot over walls for %d %% damage; other shooters need a clear line (from or at the wall-top, towers always shoot).\n" % [
-		" and ".join(arcs),
-		roundi(GameData.ARC_DMG * 100.0),
-	]
-	var tower: Dictionary = GameData.UNITS.tower
-	t += "Towers on the wall shoot the nearest enemy within %d m, %d damage every %s s; nobody can hit them.\n" % [
-		tower.reach,
-		tower.dmg,
-		str(tower.attack_time),
-	]
-	t += "The city falls when attackers of one side alone stand in the yard before the keep for %d s, or when the defenders are all dead.\n" % GameData.KEEP_TAKE_TIME
-	t += "A siege not decided after %d minutes ends with the defenders as winners.\n" % roundi(
-		GameData.SIEGE_TIME_LIMIT / 60.0
-	)
 	return t
 
 

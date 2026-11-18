@@ -1,7 +1,7 @@
 extends RefCounted
 ## The help panel in pages (the control tables, then the rules) that each fit 1280x800, Tab / Shift+Tab / LB / RB turn them.
 
-const PAGES := 10 # Camera, Select, Orders, Formations, Captain, counters, terrain, field rules x2, siege
+const PAGES := 11 # Camera, Select, Orders, Formations, Captain, counters, terrain, field rules x2, siege x2
 
 var tree: SceneTree
 var vp: SubViewport
@@ -105,7 +105,9 @@ func test_terrain_descs_are_on_the_terrain_page() -> void:
 	T.ok(siege.begins_with("SIEGE"), "page 6 is the siege rules")
 	T.ok(siege.contains(GameData.WALL_TOP.desc), "siege page has the wall-top rule")
 	T.ok(siege.contains("Hunters and Archers shoot over walls for 60 %"), "siege page has the arcing-fire rule")
-	T.ok(siege.contains("STAIR DOORS") and siege.contains("climb for %d s" % roundi(GameData.STAIR_TIME)), "stairs")
+	var ways := _page("SIEGE: STAIRS")
+	T.ok(ways.contains("STAIR DOORS") and ways.contains("climb for %d s" % roundi(GameData.STAIR_TIME)), "stairs")
+	T.ok(ways.contains("Ladders:") and ways.contains("open it for good"), "ladders and openers")
 
 
 func test_field_rules_page_states_the_facing_rule() -> void:
