@@ -96,8 +96,9 @@ grey-rectangle town plan, plain battle ground).
   Owner approved the phase C plan (882be9f) and said "continue, use auto approve": build without approval stops.
   **Phase C BUILDING** on branch `phase-c`, worktree `.claude/worktrees/phase-c`, notes `docs/plans/phase-c-notes.md`,
   ledger `.superpowers/sdd/phase-c-fixes-and-ui/progress.md` in that worktree (gitignored; resume from it).
-  Done and reviewed: Tasks 1-5 (49695df, 936a5a8, 84c2a17+4402370, a06b01d, aeba641+cc9ad58).
-  **NEXT ACTION:** Task 6 (command bar with unit cards), then 7-12 (UI pass), then Task 13 close + merge to `main`.
+  Done and reviewed: Tasks 1-7 (49695df, 936a5a8, 84c2a17+4402370, a06b01d, aeba641+cc9ad58, 4c4006f+45a58d0,
+  ad625c1+a849b02).
+  **NEXT ACTION:** Task 8 (banners over bands), then 9-12 (UI pass), then Task 13 close + merge to `main`.
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
   `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
   `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`
