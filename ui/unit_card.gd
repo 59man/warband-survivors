@@ -83,7 +83,7 @@ func set_loss(n: int) -> void:
 		_loss.size = Vector2(SIZE.x, LOSS_H)
 		add_child(_loss)
 	_loss.visible = n >= 0
-	_loss.text = "-%d" % n if n >= 0 else ""
+	_loss.text = "-%d" % n if n > 0 else "" # no line for a troop that lost none
 	_loss.add_theme_color_override("font_color", UiTheme.BLOOD if n > 0 else UiTheme.INK_DIM)
 	custom_minimum_size = SIZE + Vector2(0, LOSS_H if n >= 0 else 0.0)
 	queue_redraw()

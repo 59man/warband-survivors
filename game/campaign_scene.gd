@@ -517,7 +517,7 @@ func _show_flow(
 			plate = UiTheme.box(TopBar.IRON, UiTheme.GOLD, 3)
 			ink = UiTheme.GOLD
 		"defeat":
-			plate = UiTheme.box(UiTheme.BLOOD, Color("#b3261a"), 3)
+			plate = UiTheme.box(UiTheme.BLOOD, UnitCard.RED, 3)
 			ink = UiTheme.TEXT
 		"draw":
 			plate = UiTheme.box(TopBar.IRON, TopBar.IRON_EDGE, 3)
