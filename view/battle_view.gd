@@ -107,6 +107,11 @@ var _reed_mesh: CylinderMesh
 var _ground_noise: ImageTexture
 
 
+## The colour side `side` is drawn in (grey for a side it has none for).
+func side_colour(side: int) -> Color:
+	return _colours[side] if side < _colours.size() else Color.GRAY
+
+
 func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 	_sim = sim
 	_colours = side_colours

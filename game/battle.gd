@@ -12,7 +12,7 @@ extends Node
 ## the side's deploy_zone is drawn on the ground. Camera, selection and pause work, orders do not.
 ## Going back: Esc (the pause panel continues, the result panel leaves) and pad B (leaves from both), plus the panels'
 ## Leave / Back buttons that Enter or A press when focused. Enter itself never leaves.
-## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), _deploy_drag.png (a right drag in deployment), <prefix>_1s.png, _15s.png, _groups.png (control group chips), _ranges.png (Space held; in a siege also _ranges_towers.png), _drag.png (mid-drag) and _help.png, _help2.png, _help3.png, _help4.png, _help5.png, _help6.png (the help pages), then quits.
+## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), _deploy_drag.png (a right drag in deployment), <prefix>_1s.png, _15s.png, _groups.png (control groups as cards in the command bar), _ranges.png (Space held; in a siege also _ranges_towers.png), _drag.png (mid-drag), _tooltip.png (the pointer on the Charge plate) and _help.png, _help2.png, _help3.png, _help4.png, _help5.png, _help6.png (the help pages), then quits.
 ## Dev aid: `-- --vsync=off` removes the frame cap; `-- --measure=<s>` is the frame-rate test: command mode, camera at the
 ## highest point over the middle of the field, 3 s of warm-up, then `s` seconds (or to the battle's end) of frame
 ## times, one PERF line printed and appended to build/perf/game.txt, then quit.
@@ -149,10 +149,12 @@ func start(setup: BattleSetup) -> void:
 	hud = BattleHud.new()
 	add_child(hud)
 	hud.setup(self)
-	select_group("all")
+	hud.bar.group_pressed.connect(_bar_group)
+	hud.bar.order_pressed.connect(run_order.bind(true)) # Hold from a plate: the pointer is on the plate
 	var defaults: Array = GameData.GROUPS + ["all"]
 	for i in defaults.size():
 		group_slots[i + 1] = defaults[i]
+	select_group("all")
 	if human >= 0:
 		deploying = true
 		mode = "command" # captain mode follows the Captain, who stands still until Start: the camera would be stuck
@@ -287,30 +289,56 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT:
 		_right_button(e)
 	elif _pressed(e, &"hold"):
-		# F1 holds at the pointer, the pad's R1 at the crosshair in the screen centre
-		order(
-			BattleSim.Order.HOLD,
-			(
-				camera.centre_point()
-				if e is InputEventJoypadButton
-				else _point_at(get_viewport().get_mouse_position())
-			),
-		)
-	if _pressed(e, &"follow"):
-		order(BattleSim.Order.FOLLOW)
-	if _pressed(e, &"charge"):
-		order(BattleSim.Order.CHARGE)
-	if _pressed(e, &"halt") and not deploying:
-		sim.halt_units(human, selection)
-		_slow_tick()
+		run_order(&"hold", e is InputEventJoypadButton) # F1 holds at the pointer, the pad's R1 at the crosshair
+	var actions: Array[StringName] = [&"follow", &"charge", &"halt"]
 	for k: String in GameData.SHAPES:
-		if _pressed(e, Controls.shape_action(k)):
-			set_shape(k)
+		actions.append(Controls.shape_action(k))
+	actions.append(&"ability")
+	for a in actions:
+		if _pressed(e, a):
+			run_order(a)
 	_pad_selection(e)
-	if _pressed(e, &"ability") and not deploying:
-		sim.use_ability(human)
 	if _pressed(e, &"mode") and not deploying: # the Captain cannot walk before Start, so the camera would not move
 		mode = "captain" if mode == "command" and _hero() != null else "command"
+
+
+## Runs order action `action` of Controls (hold, follow, charge, halt, shape_<GameData.SHAPES key>, ability) for the
+## person's selection: the one path for the keys, the pad and the command bar's plates. Hold stands at the mouse pointer,
+## or at the crosshair in the screen centre when `at_centre`. None of them runs in deployment.
+func run_order(action: StringName, at_centre := false) -> void:
+	if human < 0:
+		return
+	match action:
+		&"hold":
+			order(
+				BattleSim.Order.HOLD,
+				camera.centre_point() if at_centre else _point_at(
+					get_viewport().get_mouse_position()
+				),
+			)
+		&"follow":
+			order(BattleSim.Order.FOLLOW)
+		&"charge":
+			order(BattleSim.Order.CHARGE)
+		&"halt":
+			if not deploying:
+				sim.halt_units(human, selection)
+				_slow_tick()
+		&"ability":
+			if not deploying:
+				sim.use_ability(human)
+		_:
+			for k: String in GameData.SHAPES:
+				if action == Controls.shape_action(k):
+					set_shape(k)
+
+
+## A unit card of the command bar: a click selects its control group as the number key does, Shift adds it.
+func _bar_group(slot: int, add: bool) -> void:
+	if add:
+		select_units(slot_ids(slot), true)
+	else:
+		select_slot(slot)
 
 
 func _deploy_done() -> void:
@@ -425,6 +453,7 @@ func save_group(slot: int) -> void:
 	else:
 		group_slots[slot] = selection.duplicate()
 		selected_slot = slot
+	hud.refresh_bar()
 
 
 ## The living units of control group `slot` (a class group follows its class); empty for an unsaved slot.
@@ -719,6 +748,7 @@ func _slow_tick() -> void:
 	view.set_hold_marks(human, sim.hold_marks(human))
 	view.set_morale_marks(sim.morale_marks(human))
 	_refresh_rings()
+	hud.refresh_bar()
 
 
 ## The rings Space shows, each {pos, r, kind, unit}: "own" = the reach of every ranged band of the selection (all own
@@ -859,6 +889,7 @@ func _shots(prefix: String) -> void:
 		await _shot_ranges(prefix + "_ranges.png")
 		await _shot_drag(prefix + "_drag.png")
 		await _shot_right_drag(prefix + "_rdrag.png")
+		await _shot_tooltip(prefix + "_tooltip.png")
 	set_paused(true)
 	await _shot_at(15.0, prefix + "_help.png")
 	for i in range(1, BattleHud.help_pages().size()):
@@ -889,7 +920,7 @@ func _shot_ranges(path: String) -> void:
 	camera.focus = at
 
 
-## Control groups: three own units saved as 5, ten as 7, then group 5 selected; the chips are bottom right.
+## Control groups: three own units saved as 5, ten as 7, then group 5 selected; the cards are in the command bar.
 func _shot_groups(path: String) -> void:
 	var ids := sim.group_ids(human, "all")
 	select_units(ids.slice(0, 10))
@@ -898,6 +929,19 @@ func _shot_groups(path: String) -> void:
 	save_group(5)
 	select_slot(5)
 	await _shot_at(sim.time, path)
+
+
+## The pointer on the command bar's Charge plate (a pushed motion, the real hover path) until its tooltip shows; then
+## away again.
+func _shot_tooltip(path: String) -> void:
+	var m := InputEventMouseMotion.new()
+	m.position = hud.bar.plate(&"charge").get_global_rect().get_center()
+	get_viewport().push_input(m)
+	await get_tree().create_timer(1.5).timeout
+	await _shot_at(sim.time, path)
+	m = InputEventMouseMotion.new()
+	m.position = get_viewport().get_visible_rect().size * Vector2(0.5, 0.3)
+	get_viewport().push_input(m)
 
 
 ## A left drag through the real input path, photographed while the button is still down: the box, and the rings of

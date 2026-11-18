@@ -257,3 +257,55 @@ Tests: `test_campaign_siege.gd` `test_ladder_eta`; `test_map_siege.gd` `test_lea
 Screenshots (`build/shots/c5/`): `c_siege_waiting.png` (hint line with the rate, ladder chip 1 / 2), `c_leave_siege.png`
 (centred confirm, Stay focused), `c_battle_sally.png` (Fight and Auto-resolve at odds 1.56, below the old threshold of 3).
 `--campaign-shot` gained the leave-siege shot.
+
+## Task 6: UnitCard and the battle command bar (UI fix 1)
+
+As planned, with these details:
+
+- `ui/unit_card.gd` (`UnitCard extends Button`, 72 x 96): parchment face, faction-colour strip on top, ink icon (tinted by the
+  colour for the banner and the lance), count 20 px in a `Label`, ink strength bar, 3 px frame iron / amber / red by state, a gold
+  outline when `selected`. The ink kind is the member `kind` (Button already has `icon`); `set_troop(icon, ...)` as specified.
+  `shift` records whether the last click held Shift. No focus (FOCUS_NONE). Task 11 adds `compact`.
+- `ui/command_bar.gd` (`CommandBar extends Control`, full rect, mouse IGNORE; a VBox aligned to the bottom, 12 px up): the plate
+  row (Hold, Follow, Charge, Halt | one plate per `GameData.SHAPES` key | War cry) above nine pooled cards. Nothing is built after
+  `_init`. `refresh(groups)` takes the specified dicts plus an optional `name` for the tooltip; `set_orders(orders, shapes, cry,
+  plates)` enables plates (orders: anything selected; shapes: a held unit selected; war cry: cry == 0, else a dark fill and the
+  seconds over the plate) and hides the plate row in deployment. `colour` is the faction colour of the card strips.
+- Tooltips: plates "<order name> (<key>)" from `UiTheme.key_name`; the Hold plate reads "Hold at the screen centre (F1 at the
+  pointer)", because a click on a plate has the pointer on the plate: the plate holds at the crosshair (the pad R1 path). Cards:
+  "Infantry: 477 (1 selects, Ctrl+1 saves the selection here; Shift+click adds)". `UiTheme.make()` now styles tooltips (ink
+  on a parchment slip, 18 px): before, the theme's ink Label colour landed on the engine's dark tooltip panel, unreadable (this
+  also fixes the map panel's tooltips).
+- `Battle.run_order(action, at_centre)` is the one path for the keys, the pad and the plates (hold, follow, charge, halt, shape_*,
+  ability); `_unhandled_input` calls it per pressed action. `_bar_group(slot, add)`: `select_slot` (as the number key, double
+  click centres the camera) or Shift: `select_units(slot_ids, true)`.
+- HUD: the left order list (`_menu`, `_rows`, `_sel`, `_cmds`, `menu_text`, `menu_commands`, `selection_text`, `ORDER_NAMES`) and
+  the group chips (`_slots`, `slots_text`) are gone; nothing needed `menu_commands()`. `BattleHud.card_groups()` builds the dicts:
+  one pass over the units for per-class stats, saved slots over their ids; count = what `Battle.slot_ids` selects, strength =
+  living / every unit the group had, state 2 when a third of the living run or crumble, 1 when a third waver (the thresholds of
+  `morale_marks`), icon = the most common unit's `GameData.UNITS[k].icon`, the "all" group the banner. A slot that never had a
+  unit gets no card. `refresh_bar()` runs on `Battle._slow_tick` (every 0.2 s and after every selection or order) and on
+  `save_group`, so a press shows at once; `refresh()` only sets the bar's visibility (hidden when watching, paused, over).
+- Deployment: the cards stay (they select), the plates hide, and the Start panel moves up by a card's height so it never
+  covers them. `Battle.start` fills the default slots before its first `select_group`, so the cards exist from the start.
+- Help: page 1 (groups are cards: click, Shift + click), page 2 (orders are also the plates; Hold plate at the screen centre),
+  page 4 (card frames amber / red instead of the menu's "(n wavering, n routing)"), page 5 (shapes also by the plates).
+- `docs/decisions.md` "Gamepad deferred to phase 11": the command bar entry.
+- A box drag let go over the bar still selects: the GUI hands a release to a card only when the press began on it (test
+  `test_a_box_let_go_over_the_bar_still_selects`; no code needed).
+
+Cost: `refresh_bar` with nine groups at 1988 units takes 2.3 ms (`card_groups` 1.9 ms of it, a GDScript pass over about 3900
+unit visits), about 5 times a second: about 1 % of a 60 fps frame budget, spread as a 2 ms tick. The sim is untouched:
+`--preset=field --seed=1 --size=1.99 --profile` step_avg 10.52 and 10.40 (Task 4: about 10.3; +1 to +2 %), PROFILE think 6.86.
+
+Tests: `tests/test_command_bar.gd` (`test_card_states`, `test_bar_orders`, `test_bar_groups`, `test_command_bar_fits`,
+`test_a_box_let_go_over_the_bar_still_selects`). Changed: `test_battle_scene` (status test reads the bar's tooltips; the living
+count, the data group name, the gold card, filled groups and the morale state now come from the cards; two corner-click tests wait
+one frame, because the bar's rows are sorted a frame after start and its plates sit at 0,0 until then), `test_deploy` (plates
+hidden and cards clear of the Start panel in deployment; the bar in the readable-panels check), `test_shapes` (the F5-F7 test no
+longer reads a menu row), `test_help_pages` (card frames).
+
+Screenshots (`build/shots/c6/`, `--shot=build/shots/c6/b`; `before_*` from 8cb9944): `b_15s.png` (bar centred, four cards
+20 / 10 / 10 / 40 with the banner for All, eight plates), `b_groups.png` (groups 5 and 7 added, card 5 gold), `b_tooltip.png`
+(new `--shot` step: the pointer on Charge, tooltip "Charge (F3)" on parchment), `b_deploy.png` (Start panel above the cards, no
+plates), help pages 1 and 4 still fit.

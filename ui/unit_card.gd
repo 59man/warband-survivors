@@ -1,0 +1,97 @@
+class_name UnitCard
+extends Button
+## A troop as the UI shows it everywhere (docs/plans/ui-design-pass.md "Shapes"): a small upright parchment card with an
+## iron frame, the troop's ink icon (GameData.UNITS[k].icon), a faction-colour strip on top, its count (20 px) and a
+## thin strength bar (living / start). The frame turns amber while the troops waver and red while they run or crumble;
+## a gold outline marks a selected card. No text but the count; the caller sets the tooltip. `shift` tells whether the
+## last click held Shift, for callers that add on Shift.
+
+const SIZE := Vector2(72, 96)
+const STEADY := Color("#55585c") # iron
+const AMBER := Color("#d98b1c")
+const RED := Color("#b3261a")
+const BORDER := 3.0
+const STRIP := 7.0 # the faction colour along the top
+const COUNT_FONT := 20
+
+var kind := "" # the ink icon (Button already has an `icon`)
+var count := 0
+var strength := 1.0 # 0..1
+var state := 0 # 0 steady, 1 wavering, 2 routed or crumbling
+var colour := Color.GRAY # the faction's
+var selected := false:
+	set(v):
+		if v != selected:
+			selected = v
+			queue_redraw()
+var shift := false # Shift was down at the last mouse button event
+
+var _count: Label
+
+
+func _init() -> void:
+	custom_minimum_size = SIZE
+	focus_mode = Control.FOCUS_NONE # the keys and the pad never land on a card: number keys select the groups
+	for s in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled", &"focus"]:
+		add_theme_stylebox_override(s, StyleBoxEmpty.new())
+	_count = Label.new()
+	_count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_count.add_theme_font_override("font", UiTheme.font("bold"))
+	_count.add_theme_font_size_override("font_size", COUNT_FONT)
+	_count.add_theme_color_override("font_color", UiTheme.INK)
+	_count.position = Vector2(0, 54)
+	_count.size = Vector2(SIZE.x, 28)
+	add_child(_count)
+	gui_input.connect(
+		func(e: InputEvent) -> void:
+			if e is InputEventMouseButton:
+				shift = (e as InputEventMouseButton).shift_pressed,
+	)
+
+
+## Shows `n` troops of ink icon `icon_kind` at `share` of their start, in `st` (0 steady, 1 wavering, 2 routed or
+## crumbling), with faction colour `col`. Redraws only when something changed.
+func set_troop(icon_kind: String, n: int, share: float, st: int, col: Color) -> void:
+	share = clampf(share, 0.0, 1.0)
+	if (
+		icon_kind == kind and n == count and is_equal_approx(share, strength)
+		and st == state and col == colour
+	):
+		return
+	kind = icon_kind
+	count = n
+	strength = share
+	state = st
+	colour = col
+	_count.text = str(n)
+	queue_redraw()
+
+
+func count_text() -> String:
+	return _count.text
+
+
+func count_label() -> Label:
+	return _count
+
+
+func border_colour() -> Color:
+	return [STEADY, AMBER, RED][clampi(state, 0, 2)]
+
+
+func outline_colour() -> Color:
+	return UiTheme.GOLD if selected else Color.TRANSPARENT
+
+
+func _draw() -> void:
+	var r := Rect2(Vector2.ZERO, size)
+	draw_rect(r, Ink.PAPER.lightened(0.12) if is_hovered() else Ink.PAPER)
+	draw_rect(Rect2(0, 0, size.x, STRIP), colour)
+	InkIcons.draw(self, Rect2(14, STRIP + 4, 44, 44), kind, colour) # the colour tints a banner or a pennant
+	var bar := Rect2(9, size.y - 14, size.x - 18, 6)
+	draw_rect(bar, Ink.PAPER_DARK)
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * strength, bar.size.y)), Ink.INK)
+	draw_rect(r.grow(-BORDER / 2.0), border_colour(), false, BORDER)
+	if selected:
+		draw_rect(r.grow(BORDER / 2.0 + 1.0), outline_colour(), false, BORDER)

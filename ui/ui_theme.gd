@@ -109,6 +109,10 @@ static func make() -> Theme:
 	p.set_texture_margin_all(PANEL_MARGIN)
 	p.set_content_margin_all(26)
 	t.set_stylebox(&"panel", &"PanelContainer", p)
+	# tooltips: ink on a parchment slip (without these the Label's ink colour lands on the engine's dark tooltip panel)
+	t.set_stylebox(&"panel", &"TooltipPanel", box(Color("#e6d6ae"), INK, 2))
+	t.set_color(&"font_color", &"TooltipLabel", INK)
+	t.set_font_size(&"font_size", &"TooltipLabel", 18)
 	return t
 
 

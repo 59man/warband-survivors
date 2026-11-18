@@ -217,6 +217,11 @@ Mouse/keyboard-only controls added since:
   F1 at the pointer does the same) sends the selected ranged troops and infantry up the nearest stair door to the
   places nearest the point. Mouse only: the pad's R1 picks the crosshair on the ground plane, so it makes a wall order
   only where that ground point falls inside the wall's block (needs a wall-top crosshair pick in phase 11).
+- Battle command bar, phase C Task 6 (2026-11-18): bottom centre, one unit card per control group (click selects, Shift + click
+  adds) and iron order plates above them (Hold at the screen centre, Follow, Charge, Halt, one per formation shape, War cry;
+  each runs the same `Battle.run_order` as its key). Mouse only: cards and plates take no focus, so the pad never reaches
+  them; every order and the groups 1..4 keep their pad buttons, the shapes stay keyboard and mouse (see Formation shapes).
+  The left order list and the group chips are gone. Phase 11 needs a pad path to the bar (e.g. a shoulder-button bar mode).
 
 ## Gameplay phases A and B (2026-11-16)
 

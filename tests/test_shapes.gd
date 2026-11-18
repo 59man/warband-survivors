@@ -392,23 +392,17 @@ func _battle() -> Battle:
 	return b
 
 
-func test_f5_f6_f7_set_the_shape_of_the_selection_and_the_menu_shows_it() -> void:
+func test_f5_f6_f7_set_the_shape_of_the_selection() -> void:
 	var b := _battle()
 	b.select_group("inf")
 	b.order(BattleSim.Order.HOLD, b.sim.units[b.selection[0]].pos)
 	_press(KEY_F6)
 	T.eq(b.sim.shape_of(0, "inf"), "wall", "F6: shield wall")
-	b.hud.refresh(1.0)
-	T.ok(b.hud._rows["inf"].text.contains("Hold, Shield wall"), "row: " + b.hud._rows["inf"].text)
 	_press(KEY_F7)
 	T.eq(b.sim.shape_of(0, "inf"), "loose", "F7: loose")
-	b.hud.refresh(1.0)
-	T.ok(b.hud._rows["inf"].text.contains("Hold, Loose"), "row: " + b.hud._rows["inf"].text)
 	_press(KEY_F5)
 	T.eq(b.sim.shape_of(0, "inf"), "line", "F5: line")
-	b.hud.refresh(1.0)
-	T.ok(not b.hud._rows["inf"].text.contains("Line"), "a line is not repeated in the row")
-	T.ok(b.hud._rows["inf"].text.contains("Hold"), "row: " + b.hud._rows["inf"].text)
+	T.eq(b.sim.order_of(0, "inf"), BattleSim.Order.HOLD, "still holding")
 
 
 func test_the_help_names_the_three_shapes_with_their_numbers() -> void:

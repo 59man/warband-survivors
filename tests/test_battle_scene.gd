@@ -316,9 +316,14 @@ func test_hud_status_and_menu_text():
 	var s: String = b.hud.status_text()
 	for want in ["Captain", "FPS", GameData.FACTIONS.humans.name, GameData.FACTIONS.dead.name]:
 		T.ok(s.contains(want), "status has " + want)
-	var m: String = b.hud.menu_text()
+	b.hud.refresh(1.0)
+	var tips := ""
+	for c in b.hud.bar.plates():
+		tips += c.tooltip_text + "\n"
+	for i in 3:
+		tips += b.hud.bar.card(i + 1).tooltip_text + "\n"
 	for want in ["Infantry", "Ranged", "Cavalry", "Follow", "Charge", "Halt"]:
-		T.ok(m.contains(want), "menu has " + want)
+		T.ok(tips.contains(want), "command bar names " + want)
 
 
 func test_help_text_has_terrain_and_metres():
@@ -526,6 +531,7 @@ func test_orders_go_to_a_box_selection():
 
 func test_click_on_empty_ground_clears():
 	var b := start("skirmish")
+	await tree.process_frame # the command bar's rows are sorted a frame later: before that its plates sit in this corner
 	press(KEY_1)
 	T.ok(b.selection.size() > 0, "selected")
 	click(Vector2(2, 2))
@@ -536,6 +542,7 @@ func test_click_on_empty_ground_clears():
 
 func test_shift_click_on_empty_ground_keeps_the_selection():
 	var b := start("skirmish")
+	await tree.process_frame # the command bar is sorted a frame later (test_click_on_empty_ground_clears)
 	press(KEY_1)
 	shift_click(Vector2(2, 2))
 	T.eq(b.selection.size(), b.sim.group_count(0, "inf"), "kept")
@@ -548,7 +555,8 @@ func test_selection_ignores_dead_units():
 	b.sim.units[b.selection[0]].dead = true
 	b._process(0.3)
 	T.eq(b.selection.size(), n - 1, "dead one dropped")
-	T.ok(b.hud.menu_text().contains("Selected: %d" % (n - 1)), "HUD counts the living")
+	b._slow_tick()
+	T.eq(b.hud.bar.card(1).count_text(), str(n - 1), "the card counts the living")
 
 
 func test_pad_x_selects_at_the_crosshair():
@@ -612,20 +620,19 @@ func test_pad_tap_x_is_not_a_box():
 
 func test_group_names_come_from_data():
 	var b := start("skirmish")
-	T.ok(b.hud.menu_text().contains(GameData.GROUP_NAMES.cav), "from data")
+	b._slow_tick()
+	T.ok(b.hud.bar.card(3).tooltip_text.begins_with(GameData.GROUP_NAMES.cav), "from data")
 	var hud_script: GDScript = load("res://ui/battle_hud.gd")
 	T.ok(not hud_script.get_script_constant_map().has("GROUP_NAMES"), "the HUD keeps no copy")
 
 
-func test_menu_lists_the_selection():
+func test_the_selected_group_card_is_gold():
 	var b := start("skirmish")
 	press(KEY_1)
 	b._process(0.3)
-	var m: String = b.hud.menu_text()
-	T.ok(
-		m.contains("Selected: %d (Infantry %d)" % [b.selection.size(), b.selection.size()]),
-		"line",
-	)
+	b._slow_tick()
+	T.ok(b.hud.bar.card(1).selected, "group 1 gold")
+	T.ok(not b.hud.bar.card(2).selected, "group 2 not")
 
 
 func test_help_text_has_the_selection_controls():
@@ -738,13 +745,14 @@ func test_pressing_a_group_twice_moves_the_camera_to_it():
 
 func test_hud_shows_filled_groups_as_numbered_slots():
 	var b := start("skirmish")
-	b._process(0.3)
-	T.ok(not b.hud.slots_text().contains("| 5 - "), "no group 5 yet")
+	b._slow_tick()
+	T.ok(not b.hud.bar.card(5).visible, "no group 5 yet")
 	b.select_units(_three_units(b))
 	press(KEY_5, true)
-	b._process(0.3)
-	T.ok(b.hud.slots_text().contains("| 5 - 3 |"), "slot 5 with its three units")
-	T.ok(b.hud.slots_text().contains("| 1 - "), "the default slots show too")
+	b._slow_tick()
+	T.ok(b.hud.bar.card(5).visible, "group 5 has a card")
+	T.eq(b.hud.bar.card(5).count_text(), "3", "with its three units")
+	T.ok(b.hud.bar.card(1).visible, "the default groups show too")
 
 
 func test_the_new_keys_clash_with_no_other_action():
@@ -1115,10 +1123,15 @@ func test_morale_markers_and_hud_counts_follow_the_sim():
 				w += 1
 	b._slow_tick()
 	T.ok(b.view.morale_marker_count() >= 1, "markers appear")
-	b.hud.refresh(1.0)
-	var row: String = b.hud._rows["inf"].text
-	T.ok(row.ends_with("(%d wavering, %d routing)" % [w, n]), "row shows both counts: " + row)
-	T.ok(not row.contains("[") and not row.contains(" · ") and not row.contains(":"), "no key text in the row: " + row)
+	b._slow_tick()
+	var live := n + w # every living infantryman is routed or wavering
+	T.eq(b.hud.bar.card(1).state, 2 if n * 3 >= live else 1, "the infantry card shows the worst third")
+	for u in b.sim.units:
+		if u.side == 0 and u.cls == "inf":
+			u.routed = false
+			u.morale = u.max_morale
+	b._slow_tick()
+	T.eq(b.hud.bar.card(1).state, 0, "steady again")
 
 
 ## Phase C Task 4: defending a town in battle, a right click on the wall-top (picked at the wall's height) is a wall
