@@ -791,7 +791,7 @@ static func _siege_help2() -> String:
 	t += "The selected ranged troops and infantry walk to the nearest door, climb for %d s and take the places nearest the point (the rest wait by the door).\n" % roundi(
 		GameData.STAIR_TIME
 	)
-	t += "Troops on the wall given any other order come down by the nearest door. Nobody passes a door with a foe standing on it.\n"
+	t += "Follow, Charge or a Hold on the ground bring troops on the wall down by the nearest door; Halt keeps them up. Nobody passes a door with a foe standing on it.\n"
 	var climbers: Array[String] = []
 	for g: String in GameData.CLIMB_GROUPS:
 		climbers.append(GameData.GROUP_NAMES.get(g, "the hero").to_lower())

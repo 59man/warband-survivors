@@ -537,9 +537,9 @@ func shape_of(side: int, group: String) -> String:
 	return out
 
 
-## The shape `u` stands in: its band's when its class takes it, else "line".
+## The shape `u` stands in: its band's when its class takes it, else "line" (always "line" on the wall-top).
 func _unit_shape(u: SimUnit) -> String:
-	if u.band == -1:
+	if u.band == -1 or u.on_wall: # the wall-top has its own guard (WALL_TOP); shapes do not stack on it
 		return "line"
 	var k: String = sides[u.side].bands[u.band].get("shape", "line")
 	if k == "line":
@@ -1137,10 +1137,11 @@ func can_shoot(u: SimUnit, t: SimUnit) -> bool:
 
 
 ## A ranged unit on the ground whose target stands inside its min_reach hits it as a weak melee unit. Not on a
-## wall-top (it shoots down) and never at a structure (the gate keeps its arrow rules).
+## wall-top or a ladder, by or against (melee from the ground cannot reach the wall), and never at a structure (the
+## gate keeps its arrow rules).
 func hits_melee(u: SimUnit, t: SimUnit) -> bool:
 	return (
-		u.ranged and u.min_reach > 0.0 and not t.structure and _wall[u.id] == 0
+		u.ranged and u.min_reach > 0.0 and not t.structure and _wall[u.id] == 0 and _wall[t.id] == 0
 		and u.pos.distance_to(t.pos) <= u.min_reach + t.radius
 	)
 
@@ -1894,6 +1895,7 @@ func _put_on_wall(u: SimUnit, p: Vector2) -> void:
 	u.slot = p
 	u.terrain = ""
 	u.mods = GameData.WALL_TOP
+	u.shape = "line"
 	_set_mods(u)
 	_pos[u.id] = p
 	_push[u.id] = Vector2.ZERO

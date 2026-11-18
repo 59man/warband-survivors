@@ -531,3 +531,22 @@ Screenshots (`build/shots/c12/`, 1280 x 800 xvfb; `before/` from 7d6e352): `b_he
 page), `c_help.png`, `c_help2.png`, `c_help3.png` (campaign help), `main_menu.png`, `quick_battle.png`, `town_village.png`,
 `town_town.png`, `town_city.png` (`tests/render_city_shot.gd --size=<size> --built`), `b_deploy.png`, `b_deploy_drag_placed.png`
 (the hint gone). `tests/render_menu_shot.gd` is tracked now.
+
+## Task 13: close (2026-11-18)
+
+Whole-branch review (fresh reviewer, Opus): Approved with fixes, no Critical. Fixed in one wave, each with a test that
+fails on the code before it (checked by reverting the source files):
+- Ground shooters no longer fight wall-top or ladder units with the weak melee (`hits_melee` checks the target's
+  level too; `test_no_weak_melee_against_the_wall_top`).
+- Shapes do not stack with the wall-top: a unit on the wall stands in line (`_unit_shape`, `_put_on_wall`;
+  `test_no_shape_on_the_wall_top`).
+- `ladder_eta` plays the rounds with their attrition (it was up to 3 rounds short for a small army;
+  `test_ladder_eta_matches_the_rounds`).
+- `test_gate_open_only_attackers` now also puts `went_down` defenders at the gate, so the side decides, not the flag.
+- Without a test (UI, read by hand): a band with routed members still shows the gold banner when all its fighting units
+  are selected, and a Shift-drag no longer counts a unit twice (`Battle._refresh_selection`); the Hold plate picks the
+  wall-top at the screen centre like a right click (`run_order` uses `_point_at`); the siege help says which orders
+  bring wall troops down (Follow, Charge, a Hold on the ground; Halt keeps them up); the campaign help's garrison
+  sentence says "Without the mouse" instead of "With the pad".
+Also in this task: the siege help page split in two (it reached the top bar), numbers in `docs/decisions.md` "Phase C"
+(unchanged by the fix wave: AUTO 22/24, HOLDOUT 29/32, siege targets as before, gate_time missed as before phase C).

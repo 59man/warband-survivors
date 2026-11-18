@@ -208,3 +208,49 @@ func test_attackers_go_down_by_a_door() -> void:
 	T.ok(u.went_down, "went_down")
 	T.ok(u.pos.distance_to(s.doors[k]) < 0.5, "at the nearest door: %s" % u.pos)
 	T.ok(s.time - t0 >= GameData.STAIR_TIME, "took the stairs: %.2f s" % (s.time - t0))
+
+
+## Review fix (phase C close): a ground shooter's weak melee (min_reach) never reaches a unit on the wall-top: arrows
+## from the wall foot stay arrows (WALL_TOP: "melee from the ground cannot reach it").
+func test_no_weak_melee_against_the_wall_top() -> void:
+	var s := siege({ archer = 1 }, { spearman = 6 })
+	var ids := ids_of(s, 1)
+	to_ground(s, ids)
+	var p := wall_point(s)
+	T.ok(s.wall_order(1, ids, p, p), "a wall order")
+	while s.time < 60.0 and not s.units[ids[0]].on_wall:
+		s.step()
+	var d := s.units[ids[0]]
+	T.ok(d.on_wall, "the defender is up")
+	var a: SimUnit = null
+	for u in s.units:
+		if u.side == 0 and u.ranged:
+			a = u
+	a.pos = d.pos + Vector2(-2.0, 0.0) # at the wall foot, inside min_reach
+	T.ok(a.pos.distance_to(d.pos) <= a.min_reach + d.radius, "inside min_reach")
+	T.ok(not s.hits_melee(a, d), "no weak melee up onto the wall-top")
+	var g := s.units[ids[1]]
+	if g.on_wall:
+		s._land(g, a.pos + Vector2(-2.0, 0.0))
+	T.ok(s.hits_melee(a, g), "the same shooter does fight a foe on the ground")
+
+
+## Review fix (phase C close): shapes do not stack with the wall-top's guard; a shape order to wall troops leaves
+## them in line (half arrow damage once, not twice), and they keep their wall speed.
+func test_no_shape_on_the_wall_top() -> void:
+	var s := siege({ spearman = 1 }, { spearman = 4 })
+	var ids := ids_of(s, 1)
+	to_ground(s, ids)
+	var p := wall_point(s)
+	T.ok(s.wall_order(1, ids, p, p), "a wall order")
+	while s.time < 60.0:
+		s.step()
+		var all_up := true
+		for id in ids:
+			all_up = all_up and s.units[id].on_wall
+		if all_up:
+			break
+	s.set_shape(1, ids, "wall")
+	for id in ids:
+		T.ok(s.units[id].on_wall, "unit %d up" % id)
+		T.eq(s.units[id].shape, "line", "unit %d stays in line on the wall-top" % id)

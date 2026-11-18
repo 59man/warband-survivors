@@ -362,8 +362,8 @@ func ladders(city: int) -> int:
 
 
 ## When the next ladder comes: `per_turn` ladders a round (the besiegers' troops now x LADDER_POINTS over LADDER_COST,
-## the same sum `_siege_round` adds) and `turns` rounds until the next one is built; -1 when none are coming (no
-## siege, no men, or every ladder spot of the layout has one).
+## the same sum `_siege_round` adds) and `turns` rounds until the next one is built, with the siege attrition of each
+## round; -1 when none are coming (no siege, no men, or every ladder spot of the layout has one).
 func ladder_eta(city: int) -> Dictionary:
 	var s := siege_of(city)
 	if s.is_empty():
@@ -377,8 +377,23 @@ func ladder_eta(city: int) -> Dictionary:
 	var done := floori(s.ladder_points / CampaignData.LADDER_COST)
 	if points <= 0.0 or done >= spots:
 		return { per_turn = points / CampaignData.LADDER_COST, turns = -1 }
-	var short: float = (done + 1) * CampaignData.LADDER_COST - s.ladder_points
-	return { per_turn = points / CampaignData.LADDER_COST, turns = ceili(short / points - 0.0001) }
+	# The rounds as _siege_round plays them: count the men, then attrition takes its share.
+	var forces: Array[Dictionary] = []
+	for id: int in s.armies:
+		forces.append(state.armies[army_index(id)].units.duplicate())
+	var got: float = s.ladder_points
+	var turns := 0
+	while floori(got / CampaignData.LADDER_COST) <= done:
+		var n := 0
+		for f in forces:
+			for key: String in f.keys():
+				n += f[key]
+				_add(f, key, -roundi(f[key] * CampaignData.SIEGE_ATTRITION))
+		if n <= 0:
+			return { per_turn = points / CampaignData.LADDER_COST, turns = -1 }
+		got += n * CampaignData.LADDER_POINTS
+		turns += 1
+	return { per_turn = points / CampaignData.LADDER_COST, turns = turns }
 
 
 ## The besiegers may assault: enough ladders, or an army with a unit that breaks walls (also on the arrival turn).

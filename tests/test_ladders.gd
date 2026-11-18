@@ -295,6 +295,17 @@ func test_gate_open_only_attackers() -> void:
 	var seen := run(s, GameData.GATE_OPEN_TIME * 2.0)
 	T.eq(seen.get("gate_opened", 0), 0, "defenders do not open it")
 	T.ok(not s.gate_opened, "shut")
+	# the side decides, not the went_down flag: defenders marked as come down off the wall do not open it either
+	var w := siege({ spearman = 1 }, { recruit = GameData.GATE_OPENERS }, 2)
+	w.gate.hp = 1.0e9
+	var wids: Array[int] = []
+	for u in w.units:
+		if u.side == 1 and not u.structure:
+			wids.append(u.id)
+			u.pos = w.gate_inside(BattleSim.GATE_HOLD_OFF)
+			u.went_down = true
+	w.order_units(1, wids, BattleSim.Order.HOLD, w.gate_inside(BattleSim.GATE_HOLD_OFF))
+	T.eq(run(w, GameData.GATE_OPEN_TIME * 2.0).get("gate_opened", 0), 0, "went_down defenders do not open it")
 	# broken first, then openers in the town: no second event
 	var b := inside(
 		GameData.GATE_OPENERS,

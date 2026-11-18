@@ -312,8 +312,9 @@ func run_order(action: StringName, at_centre := false) -> void:
 		&"hold":
 			order(
 				BattleSim.Order.HOLD,
-				camera.centre_point() if at_centre else _point_at(
-					get_viewport().get_mouse_position()
+				_point_at(
+					get_viewport().get_visible_rect().size / 2.0 if at_centre
+					else get_viewport().get_mouse_position()
 				),
 			)
 		&"follow":
@@ -745,7 +746,12 @@ func _slow_tick() -> void:
 	if _boxing:
 		shown = units_in_box(_box.position, _box.end)
 		if _mouse_down and _drag_add: # a shift-drag adds to the selection
-			shown.append_array(selection)
+			var seen := { }
+			for id in shown:
+				seen[id] = true
+			for id in selection:
+				if not seen.has(id):
+					shown.append(id)
 	# A wholly selected band shows it on its banner (gold); the Captain, and the picked units of a band a box cut, get rings.
 	var picked := { } # band key -> its selected ids
 	var rings: Array[int] = []
@@ -757,10 +763,10 @@ func _slow_tick() -> void:
 			if not picked.has(k):
 				picked[k] = []
 			picked[k].append(id)
-	var alive := { } # band key -> how many of its units live
+	var alive := { } # band key -> how many of its units can be selected (living, not routed)
 	for u in sim.units:
 		var k := BattleSim.band_key(u)
-		if not u.dead and u.band != -1 and picked.has(k):
+		if not u.dead and not u.routed and u.band != -1 and picked.has(k):
 			alive[k] = alive.get(k, 0) + 1
 	var bands := { }
 	for k in picked:

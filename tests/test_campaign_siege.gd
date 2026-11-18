@@ -662,3 +662,18 @@ func test_ladder_eta() -> void:
 	T.eq(none.ladder_eta(TOWN).turns, -1, "no siege, none coming")
 	c.siege_of(TOWN).ladder_points = 1000.0
 	T.eq(c.ladder_eta(TOWN).turns, -1, "every ladder spot built: none coming")
+
+
+## Review fix (phase C close): the ETA plays the rounds with their attrition, so it names the round that really builds
+## the next ladder, however many rounds away (the plain points / rate sum was one round short for long waits).
+func test_ladder_eta_matches_the_rounds() -> void:
+	for n in [40, 90, 150, 230, 400]:
+		var c := besieging()
+		c.state.armies[0].units = { swarm = n }
+		var eta: int = c.ladder_eta(TOWN).turns
+		var before := c.ladders(TOWN)
+		var rounds := 0
+		while c.ladders(TOWN) == before and rounds < 50 and not c.siege_of(TOWN).is_empty():
+			c._siege_round()
+			rounds += 1
+		T.eq(eta, rounds, "%d swarm: the ETA is the round that builds it" % n)
