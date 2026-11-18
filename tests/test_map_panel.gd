@@ -66,7 +66,7 @@ func _words(root: Node) -> String:
 func test_headings_of_an_own_city() -> void:
 	var m := _map(Campaign.create(1))
 	await _focus(m, HOME)
-	T.eq(m.headings(), PackedStringArray(["Army", "Garrison", "Buildings"]), "own city with its army")
+	T.eq(m.headings(), PackedStringArray(["Garrison", "Army", "Buildings"]), "own city with its army")
 	var c := Campaign.create(1)
 	c.state.armies.clear()
 	var empty := _map(c)
@@ -98,7 +98,7 @@ func test_headings_of_an_army_and_of_a_road() -> void:
 func test_headings_of_a_siege() -> void:
 	var m := _map(_besieging())
 	await _focus(m, TOWN)
-	T.eq(m.headings(), PackedStringArray(["Siege", "Army", "Garrison", "Buildings"]), "the siege comes first")
+	T.eq(m.headings(), PackedStringArray(["Siege", "Garrison", "Army", "Buildings"]), "the siege comes first, then the garrison and the army")
 	var d := Campaign.create(1)
 	var id := d.add_army(1, 4, { swarm = 300 })
 	d.move_army(id, HOME)
@@ -123,6 +123,7 @@ func test_troops_are_compact_cards_and_buildings_show_level_of_max() -> void:
 	T.ok(cards.size() >= 4, "garrison and army troops are cards: %d" % cards.size())
 	for card: UnitCard in cards:
 		T.ok(card.compact, "compact card")
+		T.ok(not card.hover_light, "it does nothing on a click, so it does not brighten on hover")
 		T.eq(card.size, UnitCard.COMPACT_SIZE, "48 x 64")
 		T.ok(card.tooltip_text != "", "with the troop's name in the tooltip")
 	var buildings := m.find_child("Buildings", true, false)
@@ -132,6 +133,7 @@ func test_troops_are_compact_cards_and_buildings_show_level_of_max() -> void:
 		var label := cell.find_child("Level", true, false) as Label
 		T.eq(label.text, "%d / %d" % [level, CampaignData.BUILDINGS[key].levels.size()], "%s level of max" % key)
 		T.ok(cell.find_child("Picture", true, false) is TextureRect, "beside its drawing")
+		T.eq((cell.find_child("Name", true, false) as Label).text, CampaignData.BUILDINGS[key].name, "%s has its name written" % key)
 
 
 func test_the_compact_card_fits_four_digits() -> void:
@@ -144,6 +146,7 @@ func test_the_compact_card_fits_four_digits() -> void:
 	var width := UiTheme.font("bold").get_string_size("9999", HORIZONTAL_ALIGNMENT_LEFT, -1, UnitCard.COUNT_FONT).x
 	T.ok(width <= 44.0, "four digits fit the card: %f" % width)
 	T.eq(UnitCard.new().custom_minimum_size, UnitCard.SIZE, "the plain card is as before")
+	T.ok(UnitCard.new().hover_light, "other screens' cards still brighten on hover")
 
 
 func test_top_bar_is_an_iron_plate_with_words_and_help() -> void:
@@ -208,3 +211,32 @@ func test_nothing_outside_the_screen() -> void:
 			else:
 				T.ok(SCREEN.encloses(w.get_global_rect()), "node %d: '%s' on screen: %s" % [node, w.get("text"), w.get_global_rect()])
 			T.ok(w.get_theme_font_size(&"font_size") >= 18, "node %d: text 18 px: '%s'" % [node, w.get("text")])
+
+
+## The Siege section is the first thing in the list after the place's name: its last line is in view without scrolling,
+## for the besieger (with and without its army selected) and for the besieged owner.
+func test_the_siege_lines_are_in_view_without_scrolling() -> void:
+	var d := Campaign.create(1)
+	var id := d.add_army(1, 4, { swarm = 300 })
+	d.move_army(id, HOME)
+	d.state.cities[HOME].food = 0
+	for case: Array in [[_besieging(), TOWN, false], [_besieging(), TOWN, true], [d, HOME, false]]:
+		var m := _map(case[0])
+		if case[2]:
+			m.army_pin(0).pressed.emit()
+		await _focus(m, case[1])
+		await tree.process_frame
+		T.ok("Siege" in m.headings(), "siege shows")
+		var view: Rect2 = m._scroll.get_global_rect()
+		var last: Rect2 = m._siege_note.get_global_rect()
+		T.ok(view.encloses(last), "node %d (selected %s): the siege's last line %s is inside the list page %s" % [case[1], case[2], last, view])
+		T.ok(m._scroll.get_v_scroll_bar().value == 0, "no scrolling needed")
+
+
+## Own city: nothing that repeats a plate below the list, and a next-step box no taller than two lines of text.
+func test_the_list_is_short() -> void:
+	var m := _map(Campaign.create(1))
+	await _focus(m, HOME)
+	T.ok(not m._actions.text.contains("Open the city"), "the Open city plate says it: " + m._actions.text)
+	T.ok(MapScreen.NEXT_H <= 60.0, "next-step box: %f" % MapScreen.NEXT_H)
+	T.ok(m._scroll.get_global_rect().size.y >= 440.0, "the list page is %s" % m._scroll.get_global_rect())

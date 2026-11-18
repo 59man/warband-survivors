@@ -643,6 +643,9 @@ func _shots(prefix: String) -> void:
 	current.add_army(1, 12, { swarm = 663 })
 	map.refresh()
 	await _shot(prefix + "_map.png")
+	await map.scroll_panel_to_end() # the bottom of an own city's list: its buildings
+	await _shot(prefix + "_map_bottom.png")
+	await map.scroll_panel_to_end(false)
 	if "--many-armies" in OS.get_cmdline_user_args():
 		# A prop for the picture only: 20 armies on the home node, to see the side panel scroll.
 		var own: int = current.state.current

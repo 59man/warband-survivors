@@ -477,3 +477,13 @@ screen (list items scroll: only their width is held). `test_map_siege.gd` follow
 
 Screenshots (`build/shots/c11/`, 1280x800 xvfb; `before/` from f059627): `c_map.png`, `c_siege_ready.png`, `c_city.png` (plus
 `c_siege_own.png`, `c_path.png`, `c_help.png`).
+
+Review fixes (Task 11): the own-city list was about 1087 px in a 401 px page. Now: `NEXT_H` 96 -> 56 (the next text is two lines in
+every case; the besieger's ETA lives in the Siege section too), spacing 8 -> 6, no "Open the city" action line (the plate says it),
+an empty message line takes no room (`say()` hides it), so the page is 441 px; sections are ordered Siege, Garrison, Army, Buildings
+and the Siege section's last line is inside the page without scrolling for the besieger (army selected or not) and for the besieged
+owner (`test_the_siege_lines_are_in_view_without_scrolling`). Buildings is a one-column list: drawing, name, "level / max" (cell
+"Name" label). `UnitCard.hover_light` (default true) is off for the map's cards (they do nothing on a click). Town: `ROW_PICTURE`
+64 -> 76 and `DETAIL_HEIGHT` 168 -> 198 take the empty parchment under the buttons (`test_city_screen` reads `ROW_PICTURE`).
+`MapScreen.scroll_panel_to_end(end)` and the `--campaign-shot` picture `c_map_bottom.png` show the Buildings list; `c_siege_own.png`
+re-taken. `tests/test_battle_panel.gd.uid` is tracked now.

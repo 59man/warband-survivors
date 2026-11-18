@@ -31,6 +31,7 @@ var selected := false:
 			selected = v
 			queue_redraw()
 var shift := false # Shift was down when the current click began
+var hover_light := true # the card brightens under the mouse; off for a card that does nothing on a click
 ## The small card of the map panel (48 x 64): the same drawing at a smaller scale. Set it before the loss or price line.
 var compact := false:
 	set(v):
@@ -175,7 +176,7 @@ func outline_colour() -> Color:
 func _draw() -> void:
 	var b := _base()
 	var r := Rect2(Vector2.ZERO, size)
-	draw_rect(r, Ink.PAPER.lightened(0.12) if is_hovered() else Ink.PAPER)
+	draw_rect(r, Ink.PAPER.lightened(0.12) if hover_light and is_hovered() else Ink.PAPER)
 	var strip := 5.0 if compact else STRIP
 	draw_rect(Rect2(0, 0, size.x, strip), colour)
 	var icon := Rect2(10, strip + 3, 28, 28) if compact else Rect2(14, STRIP + 4, 44, 44)

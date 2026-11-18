@@ -24,7 +24,7 @@ const TOP_RECT := Rect2(16, 8, 1248, 52) # the iron top bar
 const MAP_RECT := Rect2(16, 68, 930, 716)
 const PANEL_RECT := Rect2(962, 68, 302, 716)
 const PANEL_TEXT_W := 248.0 # PANEL_RECT width less the panel's content margins: wider text pushes the frame off screen
-const NEXT_H := 96.0 # three lines of the next-step text
+const NEXT_H := 56.0 # two lines of the next-step text (the siege line has its own words in the Siege section)
 const SCROLL_TEXT_W := 226.0 # PANEL_TEXT_W less the scroll bar
 const MAP_SCALE := 0.95 # map units (1000 x 600) to pixels
 const STOP_SIZE := Vector2(40, 40)
@@ -37,8 +37,7 @@ const WORD_FONT := 18 # the word beside an icon
 const HEADING_FONT := 20
 const RIVER_LENGTH := 84.0 # a river mark on the war map
 const COUNT_FONT := 20
-const BUILDING_PIC := 44.0
-const BUILDING_CELL := 113.0 # two cells fill the panel's list width: the drawing and "level / max" beside it
+const BUILDING_PIC := 40.0 # a row of the Buildings list: drawing, name, "level / max"
 const PIN_GAP := 14.0 # between two banners on one place
 const GLIDE_TIME := 0.4 # seconds an army marker takes to walk its road
 const ROUND := 100 # other factions' armies are shown rounded to this
@@ -104,7 +103,7 @@ func open(camp: Campaign) -> void:
 		_build()
 	selected = -1
 	_glide.clear()
-	_msg.text = ""
+	say("")
 	_close_confirm()
 	lock(false)
 	refresh()
@@ -139,6 +138,12 @@ func bar_text() -> String:
 	return " ".join([_bar_faction.text, _bar_turn.text, _bar_gold.text, _bar_income.text])
 
 
+## Scrolls the panel's list to its end, or back to its top (the dev shots look at the buildings at the end).
+func scroll_panel_to_end(end := true) -> void:
+	await get_tree().process_frame
+	_scroll.scroll_vertical = int(_scroll.get_v_scroll_bar().max_value) if end else 0
+
+
 ## The headings of the panel's parts that show now, in order (Siege, Army, Garrison, Buildings).
 func headings() -> PackedStringArray:
 	var out := PackedStringArray()
@@ -156,6 +161,7 @@ func next_text() -> String:
 ## A line under the panel's actions, cleared when focus moves (and by open()).
 func say(text: String) -> void:
 	_msg.text = text
+	_msg.visible = text != "" # an empty line would only take room from the list
 
 
 ## Stops the map taking input (a menu or panel is on top). Unlocking puts the focus back on the node it was on.
@@ -345,7 +351,7 @@ func _build_panel() -> void:
 	p.clip_contents = true
 	add_child(p)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", 6)
 	p.add_child(box)
 	# The next-step line sits in a box of fixed height, so its text can never push End turn off the panel.
 	_heading(box, "Next step")
@@ -365,7 +371,7 @@ func _build_panel() -> void:
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(_scroll)
 	var list := VBoxContainer.new()
-	list.add_theme_constant_override("separation", 8)
+	list.add_theme_constant_override("separation", 6)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(list)
 	_title = UiTheme.heading(list, "")
@@ -380,20 +386,19 @@ func _build_panel() -> void:
 	_siege_who = _wrapped(siege, UiTheme.INK, SCROLL_TEXT_W)
 	_siege = _flow(siege, "Siege")
 	_siege_note = _wrapped(siege, UiTheme.INK_DIM, SCROLL_TEXT_W)
+	var garrison := _section(list, "garrison", "Garrison")
+	_garrison = _flow(garrison, "Garrison")
+	_garrison_empty = _wrapped(garrison, UiTheme.INK_DIM, SCROLL_TEXT_W)
+	_garrison_empty.text = "Nobody is inside."
 	var army := _section(list, "army", "Army")
 	_armies = VBoxContainer.new()
 	_armies.name = "Armies"
 	_armies.add_theme_constant_override("separation", 8)
 	army.add_child(_armies)
-	var garrison := _section(list, "garrison", "Garrison")
-	_garrison = _flow(garrison, "Garrison")
-	_garrison_empty = _wrapped(garrison, UiTheme.INK_DIM, SCROLL_TEXT_W)
-	_garrison_empty.text = "Nobody is inside."
 	var buildings := _section(list, "buildings", "Buildings")
 	_buildings = GridContainer.new()
 	_buildings.name = "Buildings"
-	_buildings.columns = 2
-	_buildings.add_theme_constant_override("h_separation", 0)
+	_buildings.columns = 1
 	_buildings.add_theme_constant_override("v_separation", 2)
 	buildings.add_child(_buildings)
 	for key: String in CampaignData.BUILDINGS:
@@ -446,17 +451,20 @@ func _flow(parent: Node, node_name: String) -> HFlowContainer:
 	return f
 
 
-## One building of the grid: its drawing with "level / max" beside it. The tooltip has the building's name.
+## One building of the list: its drawing, its name and "level / max".
 func _make_cell(key: String) -> void:
 	var cell := HBoxContainer.new()
 	cell.name = key
 	cell.mouse_filter = Control.MOUSE_FILTER_PASS
-	cell.custom_minimum_size.x = BUILDING_CELL
-	cell.add_theme_constant_override("separation", 4)
+	cell.custom_minimum_size.x = SCROLL_TEXT_W
+	cell.add_theme_constant_override("separation", 6)
 	_buildings.add_child(cell)
 	var pic := CityScreen.picture_rect(BUILDING_PIC)
 	pic.name = "Picture"
 	cell.add_child(pic)
+	var title := UiTheme.label(cell, CampaignData.BUILDINGS[key].name, WORD_FONT, UiTheme.INK)
+	title.name = "Name"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var level := UiTheme.label(cell, "", COUNT_FONT, UiTheme.INK)
 	level.name = "Level"
 	level.add_theme_font_override("font", UiTheme.font("bold"))
@@ -739,7 +747,7 @@ func _pin_input(e: InputEvent, id: int) -> void:
 
 func _on_focus(n: int) -> void:
 	_focus_node = n
-	_msg.text = ""
+	say("")
 	_scroll.scroll_vertical = 0
 	_top.queue_redraw()
 	_update_panel()
@@ -750,13 +758,13 @@ func _on_pin_focus(id: int) -> void:
 
 
 func _select(id: int) -> void:
-	_msg.text = ""
+	say("")
 	selected = id
 	refresh()
 
 
 func _activate(n: int) -> void:
-	_msg.text = ""
+	say("")
 	var own := _own_army_at(n)
 	if own >= 0:
 		selected = own
@@ -772,11 +780,11 @@ func _move_selected(n: int) -> void:
 	if n == a.node and not _can_take_here(a):
 		return
 	if a.moves_left <= 0:
-		_msg.text = "This army has no moves left this turn."
+		say("This army has no moves left this turn.")
 		return
 	var steps := c.path(a.node, n)
 	if steps.is_empty():
-		_msg.text = "No road leads there."
+		say("No road leads there.")
 		return
 	var city := c.besieged_city(selected)
 	if city >= 0 and n != a.node and c.siege_of(city).armies == [selected]:
@@ -1143,6 +1151,7 @@ func _troop_cards(parent: Node, units: Dictionary, hero: String, col: Color) -> 
 func _card(parent: Node, key: String, n: int, col: Color) -> UnitCard:
 	var card := UnitCard.new()
 	card.compact = true
+	card.hover_light = false # it does nothing on a click: it must not look like a button
 	card.mouse_filter = Control.MOUSE_FILTER_PASS # a wheel over a card still scrolls the list
 	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	card.set_troop(GameData.UNITS[key].icon, n, 1.0, 0, col)
@@ -1204,7 +1213,7 @@ func _siege_section(city: int) -> void:
 		"Ladders",
 		"Ladders",
 	)
-	_siege_note.text = "Ladders: " + ladder_eta_text(city)
+	_siege_note.text = ladder_eta_text(city)
 
 
 ## One army of the Army section: its faction's banner and name, then (own army) its troops as cards and its moves left,
@@ -1321,9 +1330,7 @@ func _action_lines(n: int, city: int) -> Array[String]:
 					"this turn" if turns == 1 else "%d turns" % turns,
 				],
 			)
-	if city >= 0 and c.state.cities[city].owner == c.state.current:
-		out.append("Open the city")
-	return out
+	return out # "Open the city" is the plate below, not a line
 
 # ---- helpers ----
 

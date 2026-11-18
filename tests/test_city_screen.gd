@@ -122,7 +122,7 @@ func test_rows_have_picture_pips_cost_and_turns() -> void:
 		var level: int = c.state.cities[0].buildings.get(key, 0)
 		var pic := _row(s, key, "Picture") as TextureRect
 		T.eq((pic.texture as AtlasTexture).atlas.resource_path, CityScreen.PICTURES % [key, level], "%s row picture of level %d" % [key, level])
-		T.eq(pic.custom_minimum_size, Vector2(64, 64), key + " picture is 64 px")
+		T.eq(pic.custom_minimum_size, Vector2.ONE * CityScreen.ROW_PICTURE, key + " picture is ROW_PICTURE px")
 		var pips := _row(s, key, "Pips") as Ink.Pips
 		T.eq(pips.total, CampaignData.BUILDINGS[key].levels.size(), key + " pips: one per level")
 		T.eq(pips.built, level, key + " pips: filled = built")
