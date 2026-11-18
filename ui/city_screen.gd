@@ -17,8 +17,8 @@ extends Control
 
 signal closed
 
-const PLAN_RECT := Rect2(16, 68, 800, 640) # the town of any layout fits in it, at plan_scale
-const SIDE_RECT := Rect2(832, 68, 432, 640)
+const PLAN_RECT := Rect2(16, 68, 800, 716) # the town of any layout fits in it, at plan_scale
+const SIDE_RECT := Rect2(832, 68, 432, 716)
 const MAX_SCALE := 10.0 # pixels per metre; a bigger city is drawn smaller (plan_scale)
 const PLAN_MARGIN := 30.0 # the burnt edge of the parchment: the walls stay inside it
 const PLACE_SIZE := Vector2(150, 96)
@@ -307,12 +307,15 @@ func _build() -> void:
 	_panel_msg = null
 	theme = UiTheme.make()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT) # a CanvasLayer parent gives no size by itself
-	_bar_name = UiTheme.label(self, "", UiTheme.TITLE, UiTheme.TEXT)
-	_bar_name.position = Vector2(16, 12)
-	_bar_gold = UiTheme.label(self, "", 22, UiTheme.TEXT)
-	_bar_gold.position = Vector2(1000, 14)
-	_bar_gold.custom_minimum_size.x = 264
-	_bar_gold.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var bar := UiTheme.top_bar(self, MapScreen.TOP_RECT) # the same iron plate as the map's
+	_bar_name = UiTheme.label(bar, "", UiTheme.TITLE, UiTheme.TEXT)
+	_bar_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_summary = UiTheme.label(bar, "", UiTheme.FONT, UiTheme.TEXT) # garrison and army here
+	bar.add_child(Ink.Symbol.new("coin", UiTheme.TEXT, 26.0))
+	_bar_gold = UiTheme.label(bar, "", 22, UiTheme.TEXT)
+	var help := UiTheme.button(bar, "Help", Vector2(96, 40))
+	help.name = "Help"
+	help.focus_mode = Control.FOCUS_NONE # the plan keeps the focus; H opens it too
 	var layout: Dictionary = CityLayouts.BY_SIZE[c.state.cities[city].size]
 	_scale = plan_scale(layout)
 	_seed = int(c.state.cities[city].node) * 31 + 7
@@ -323,9 +326,6 @@ func _build() -> void:
 		_add_place(key, layout)
 	_top = _layer(_draw_top)
 	_build_side()
-	var help := UiTheme.button(self, "Help", Vector2(140, 48))
-	help.position = Vector2(16, 724)
-	help.focus_mode = Control.FOCUS_NONE # the plan keeps the focus; H opens it too
 	_build_panel()
 	_help = CampaignHelp.new() # last: over everything
 	add_child(_help)
@@ -419,8 +419,6 @@ func _build_side() -> void:
 	_back = UiTheme.button(buttons, "Back to the map", Vector2(0, 48))
 	_back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_back.pressed.connect(closed.emit)
-	_summary = UiTheme.label(self, "", UiTheme.FONT, UiTheme.TEXT) # in the top bar, between the name and the gold
-	_summary.position = Vector2(380, 16)
 
 
 ## A row of the list: the picture of the level, name, pips, then the next level's cost and turns (or what blocks it).

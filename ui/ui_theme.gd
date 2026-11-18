@@ -132,6 +132,34 @@ static func heading(parent: Node, text: String, size := TITLE) -> Label:
 	return label(parent, text, size, BLOOD)
 
 
+## The top bar of the campaign screens: an iron plate at `rect` (a Panel, so it is no PanelContainer) with a row of
+## widgets in it; returns the row. Iron is for actions, so the one action in it (Help) is a plate too.
+static func top_bar(parent: Control, rect: Rect2) -> HBoxContainer:
+	var bar := Control.new()
+	bar.name = "TopBar"
+	bar.position = rect.position
+	bar.size = rect.size
+	parent.add_child(bar)
+	var plate := Panel.new()
+	plate.name = "Plate"
+	plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var st := _plate("normal")
+	st.set_content_margin_all(0)
+	plate.add_theme_stylebox_override("panel", st)
+	bar.add_child(plate)
+	var row := HBoxContainer.new()
+	row.name = "Row"
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 16.0
+	row.offset_right = -10.0
+	row.offset_top = 6.0
+	row.offset_bottom = -6.0
+	row.add_theme_constant_override("separation", 14)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	bar.add_child(row)
+	return row
+
+
 static func button(parent: Node, text: String, min_size := Vector2(0, 48)) -> Button:
 	var b := Button.new()
 	b.text = text

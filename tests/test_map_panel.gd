@@ -1,0 +1,210 @@
+extends RefCounted
+## Task 11 (UI fix 6): the map's side panel explains itself with words. Small headings group what it shows (Siege,
+## Army, Garrison, Buildings), troops are compact unit cards, a building shows "level / max" beside its drawing, the
+## top bar is an iron plate with faction, turn, gold and income (and Help); the map fills the freed bottom strip.
+
+const SCREEN := Rect2(0, 0, 1280, 800)
+const HOME := 0 # Harrowgate, the Humans' city
+const RUIN := 1 # Saint Orrin's Ruin: the longest city name, nobody's
+const VELLMOOR := 2 # the Dead's city
+const TOWN := 3 # Duskhallow, the Dead's walled town, three steps from the Humans' army
+
+var tree: SceneTree
+var vp: SubViewport
+
+
+func needs_tree() -> bool:
+	return true
+
+
+func setup() -> void:
+	Controls.ensure()
+	vp = SubViewport.new()
+	vp.size = Vector2i(1280, 800)
+	tree.root.add_child(vp)
+
+
+func teardown() -> void:
+	vp.free()
+
+
+func _map(c: Campaign) -> MapScreen:
+	var m := MapScreen.new()
+	vp.add_child(m)
+	m.open(c)
+	return m
+
+
+func _focus(m: MapScreen, node: int) -> void:
+	m.node_buttons[node].grab_focus()
+	await tree.process_frame
+
+
+func _besieging() -> Campaign:
+	var c := Campaign.create(1)
+	c.state.armies[0].node = 9
+	c.move_army(0, TOWN)
+	return c
+
+
+func _widgets(root: Node, out: Array[Control] = []) -> Array[Control]:
+	for ch in root.get_children():
+		if (ch is Label or ch is Button) and (ch as Control).is_visible_in_tree():
+			out.append(ch)
+		_widgets(ch, out)
+	return out
+
+
+func _words(root: Node) -> String:
+	var out: Array[String] = []
+	for w in _widgets(root):
+		if w is Label:
+			out.append((w as Label).text)
+	return " ".join(out)
+
+
+func test_headings_of_an_own_city() -> void:
+	var m := _map(Campaign.create(1))
+	await _focus(m, HOME)
+	T.eq(m.headings(), PackedStringArray(["Army", "Garrison", "Buildings"]), "own city with its army")
+	var c := Campaign.create(1)
+	c.state.armies.clear()
+	var empty := _map(c)
+	await _focus(empty, HOME)
+	T.eq(empty.headings(), PackedStringArray(["Garrison", "Buildings"]), "own city, no army")
+
+
+func test_headings_of_an_enemy_city() -> void:
+	var m := _map(Campaign.create(1))
+	await _focus(m, VELLMOOR)
+	T.eq(m.headings(), PackedStringArray(["Garrison", "Buildings"]), "an enemy city")
+	await _focus(m, RUIN)
+	T.eq(m.headings(), PackedStringArray(["Garrison", "Buildings"]), "a city nobody holds")
+
+
+func test_headings_of_an_army_and_of_a_road() -> void:
+	var c := Campaign.create(1)
+	c.add_army(1, 12, { swarm = 663 })
+	var m := _map(c)
+	await _focus(m, 12)
+	T.eq(m.headings(), PackedStringArray(["Army"]), "another faction's army on a road")
+	await _focus(m, 5)
+	T.eq(m.headings(), PackedStringArray(), "an empty road has no section")
+	m.army_pin(c.state.armies[0].id).pressed.emit()
+	await tree.process_frame
+	T.eq(m.headings(), PackedStringArray(["Army"]), "the selected army shows while another place is focused")
+
+
+func test_headings_of_a_siege() -> void:
+	var m := _map(_besieging())
+	await _focus(m, TOWN)
+	T.eq(m.headings(), PackedStringArray(["Siege", "Army", "Garrison", "Buildings"]), "the siege comes first")
+	var d := Campaign.create(1)
+	var id := d.add_army(1, 4, { swarm = 300 })
+	d.move_army(id, HOME)
+	var n := _map(d)
+	await _focus(n, HOME)
+	T.ok("Siege" in n.headings(), "the besieged owner sees it too: %s" % [n.headings()])
+
+
+func test_the_panel_says_what_each_thing_is() -> void:
+	var m := _map(_besieging())
+	await _focus(m, TOWN)
+	var words := _words(m.find_child("Panel", true, false))
+	for w in ["Duskhallow", "Ground", "Food", "Ladders", "Moves"]:
+		T.ok(words.contains(w), "the word '%s' is in the panel: %s" % [w, words])
+	T.ok(not words.contains("Garrison:"), "headings, not 'Garrison:' lists")
+
+
+func test_troops_are_compact_cards_and_buildings_show_level_of_max() -> void:
+	var m := _map(Campaign.create(1))
+	await _focus(m, HOME)
+	var cards := m.find_child("Panel", true, false).find_children("*", "UnitCard", true, false)
+	T.ok(cards.size() >= 4, "garrison and army troops are cards: %d" % cards.size())
+	for card: UnitCard in cards:
+		T.ok(card.compact, "compact card")
+		T.eq(card.size, UnitCard.COMPACT_SIZE, "48 x 64")
+		T.ok(card.tooltip_text != "", "with the troop's name in the tooltip")
+	var buildings := m.find_child("Buildings", true, false)
+	for key: String in CampaignData.BUILDINGS:
+		var cell := buildings.find_child(key, true, false)
+		var level: int = m.c.state.cities[0].buildings.get(key, 0)
+		var label := cell.find_child("Level", true, false) as Label
+		T.eq(label.text, "%d / %d" % [level, CampaignData.BUILDINGS[key].levels.size()], "%s level of max" % key)
+		T.ok(cell.find_child("Picture", true, false) is TextureRect, "beside its drawing")
+
+
+func test_the_compact_card_fits_four_digits() -> void:
+	var card := UnitCard.new()
+	card.compact = true
+	card.set_troop(GameData.UNITS.spearman.icon, 9999, 1.0, 0, Color.RED)
+	vp.add_child(card)
+	await tree.process_frame
+	T.eq(card.size, UnitCard.COMPACT_SIZE, "still 48 x 64")
+	var width := UiTheme.font("bold").get_string_size("9999", HORIZONTAL_ALIGNMENT_LEFT, -1, UnitCard.COUNT_FONT).x
+	T.ok(width <= 44.0, "four digits fit the card: %f" % width)
+	T.eq(UnitCard.new().custom_minimum_size, UnitCard.SIZE, "the plain card is as before")
+
+
+func test_top_bar_is_an_iron_plate_with_words_and_help() -> void:
+	var c := Campaign.create(1)
+	c.state.factions[0].gold = 9999
+	var m := _map(c)
+	await tree.process_frame
+	var bar := m.find_child("TopBar", true, false) as Control
+	T.ok(bar != null and bar.find_child("Plate", true, false) is Panel, "an iron plate")
+	T.ok(SCREEN.encloses(bar.get_global_rect()), "inside the screen: %s" % bar.get_global_rect())
+	var text := m.bar_text()
+	for w in ["Lantern", "Turn 1", "Gold 9999", "+%d" % c.income(0), "per turn"]:
+		T.ok(text.contains(w), "'%s' in '%s'" % [w, text])
+	var help := bar.find_child("Help", true, false) as Button
+	T.ok(help != null and help.text == "Help", "Help is a plate in the bar")
+	for w in _widgets(bar):
+		T.ok(bar.get_global_rect().encloses(w.get_global_rect()), "'%s' inside the bar: %s" % [w.get("text"), w.get_global_rect()])
+		T.ok(w.get_theme_font_size(&"font_size") >= 18, "text 18 px or more: '%s'" % w.get("text"))
+	var helps := _widgets(m).filter(func(w: Control) -> bool: return w is Button and w.text == "Help")
+	T.eq(helps.size(), 1, "one Help only")
+	help.pressed.emit()
+	await tree.process_frame
+	T.ok(m._help.visible, "it opens the help")
+
+
+func test_the_map_fills_the_bottom_strip() -> void:
+	T.ok(MapScreen.MAP_RECT.end.y >= 780.0, "the map reaches the bottom: %s" % MapScreen.MAP_RECT)
+	T.ok(MapScreen.PANEL_RECT.end.y >= 780.0, "and so does the panel")
+	T.ok(SCREEN.encloses(MapScreen.MAP_RECT) and SCREEN.encloses(MapScreen.PANEL_RECT), "inside the screen")
+	var m := _map(Campaign.create(1))
+	var bar := m.find_child("TopBar", true, false) as Control
+	T.ok(bar.get_global_rect().end.y <= MapScreen.MAP_RECT.position.y, "the bar is above the map")
+	for n in m.node_buttons.size():
+		T.ok(MapScreen.MAP_RECT.has_point(m.node_pos(n)), "node %d on the map" % n)
+
+
+## Own city, enemy city, long name, army, siege, with 4-digit gold: nothing past the screen edge, the panel keeps its
+## rect and End turn stays inside it.
+func test_nothing_outside_the_screen() -> void:
+	var c := _besieging()
+	c.state.factions[0].gold = 9999
+	c.add_army(1, 12, { swarm = 663 })
+	var m := _map(c)
+	var end: Button = null
+	for w in _widgets(m):
+		if w is Button and w.text == "End turn":
+			end = w
+	T.ok(end != null, "End turn exists")
+	var panel := m.find_child("Panel", true, false) as Control
+	for node in [HOME, RUIN, VELLMOOR, TOWN, 12, 5]:
+		await _focus(m, node)
+		T.eq(panel.get_global_rect(), MapScreen.PANEL_RECT, "node %d: panel rect" % node)
+		T.ok(SCREEN.encloses(end.get_global_rect()), "node %d: End turn on screen" % node)
+		T.ok(MapScreen.PANEL_RECT.encloses(end.get_global_rect()), "node %d: End turn in the panel" % node)
+		for w in _widgets(m):
+			if m._scroll.is_ancestor_of(w): # the list scrolls: only its width is held
+				var r := w.get_global_rect()
+				T.ok(
+					r.position.x >= MapScreen.PANEL_RECT.position.x and r.end.x <= MapScreen.PANEL_RECT.end.x,
+					"node %d: '%s' inside the panel's width: %s" % [node, w.get("text"), r],
+				)
+			else:
+				T.ok(SCREEN.encloses(w.get_global_rect()), "node %d: '%s' on screen: %s" % [node, w.get("text"), w.get_global_rect()])
+			T.ok(w.get_theme_font_size(&"font_size") >= 18, "node %d: text 18 px: '%s'" % [node, w.get("text")])

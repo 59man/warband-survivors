@@ -440,3 +440,40 @@ recruit price is red when `gold < price`, not by matching the reason text; `Unit
 forgotten by a release that is not a click (disabled card or off the card) and on focus loss, so a pad press is never "all";
 `test_command_bar` asserts battle cards have `FOCUS_NONE`.
 
+
+## Task 11: map side panel with words, top bar (UI fix 6)
+
+`ui/map_screen.gd`: the top bar is an iron plate (`UiTheme.top_bar(parent, rect)`, a `Panel` in a `Control` named `TopBar`, so
+the side panel stays the only `PanelContainer`): faction banner and name, hourglass and "Turn n", coin and "Gold n", "+n per turn",
+and the Help plate (the bottom Help button is gone). `MapScreen.TOP_RECT`; `MAP_RECT` and `PANEL_RECT` are 716 high now (the freed
+bottom strip, 16 px margin like the sides). The side panel: "Next step" heading over the fixed-height next-step box, then a scroll
+list: title, owner, "Ground: <name>" (glyph and word), the focused place's action lines and message, then sections with a small
+blood-red small-caps heading each: Siege (who besieges, Turns / Food / Ladders chips with their words, the ladder ETA line), Army
+(per army: banner and faction name, then compact unit cards and "Moves a/b"; another faction's army: "Troops about 700"), Garrison
+(own city: cards, or "Nobody is inside."; another faction's: "Troops about n"), Buildings (two columns: the drawing with "level /
+max" beside it, the name in the tooltip; the pips are gone from the map). `MapScreen.headings()` lists the headings showing.
+Order is Siege, Army, Garrison, Buildings (the siege is what the player acts on). `ladder_eta_text` and `ask()` are untouched.
+
+`UnitCard.compact` (48 x 64: strip 5, icon 28, count 20 px, bar 4; `COMPACT_SIZE`); the card's geometry is one `_layout()` now (the
+full card draws and lays out exactly as before: the battle bar, battle panels and garrison strips tests are green). The count label
+is named "Count". Map cards use `MOUSE_FILTER_PASS` so the wheel still scrolls the list.
+
+`ui/city_screen.gd`: same iron top bar (name, garrison / army here, coin and gold, Help plate); `PLAN_RECT` and `SIDE_RECT` grow to
+716 high into the freed strip (all town tests green; the side panel has empty parchment under its buttons now).
+`ui/campaign_help.gd`: the ground sentence and the panel / top bar are described in words (the page still overflows 800 px as it did
+before this task; it is a Task for the help pass, not touched here).
+
+Pad / keys: nothing removed or added (node buttons, pins, End turn, Assault / Sally out keep `focus_mode`; Help was and stays
+mouse-only with `H` as its key). No new control, so nothing new under "Gamepad deferred to phase 11".
+
+Tests first (`tests/test_map_panel.gd`, RED: `headings()` did not exist, the map did not reach the bottom): headings per case (own
+city with and without its army, enemy city, nobody's city, another faction's army, an empty road, a selected army away from the
+focus, siege for the besieger and the besieged owner), words in the panel, compact cards at 48 x 64 with a tooltip, "level / max"
+per building, four digits fit a compact card, the top bar (plate, words, 4-digit gold, everything inside it and 18 px or more, one
+Help), the map and panel reach y 780, and for six focused places (own city, the long name "Saint Orrin's Ruin", enemy city, siege,
+road with an army, empty road) with 4-digit gold: the panel keeps its rect, End turn is inside it and on screen, nothing outside the
+screen (list items scroll: only their width is held). `test_map_siege.gd` follows the new structure (cards instead of icon chips,
+"Level" label instead of pips, the ground chip has its word, list items may lie below the screen).
+
+Screenshots (`build/shots/c11/`, 1280x800 xvfb; `before/` from f059627): `c_map.png`, `c_siege_ready.png`, `c_city.png` (plus
+`c_siege_own.png`, `c_path.png`, `c_help.png`).

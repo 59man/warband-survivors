@@ -7,9 +7,10 @@ extends Button
 ## recruit cards of the town: red when it cannot be paid). The frame turns amber while the troops waver and red while they run or crumble;
 ## a gold outline marks a selected card, or a card the pad or keys have focused (only where the caller gives it a focus
 ## mode; the battle cards have none). No text but the count; the caller sets the tooltip. `shift` tells whether the
-## last click held Shift (set by the press), for callers that add on Shift.
+## last click held Shift (set by the press), for callers that add on Shift. `compact` is the 48 x 64 card of the map panel.
 
 const SIZE := Vector2(72, 96)
+const COMPACT_SIZE := Vector2(48, 64) # the map panel's cards: icon, count and bar only
 const STEADY := Color("#55585c") # iron
 const AMBER := Color("#d98b1c")
 const RED := Color("#b3261a")
@@ -30,6 +31,12 @@ var selected := false:
 			selected = v
 			queue_redraw()
 var shift := false # Shift was down when the current click began
+## The small card of the map panel (48 x 64): the same drawing at a smaller scale. Set it before the loss or price line.
+var compact := false:
+	set(v):
+		if v != compact:
+			compact = v
+			_layout()
 
 var _count: Label
 var _loss: Label
@@ -43,14 +50,14 @@ func _init() -> void:
 	for s in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled", &"focus"]:
 		add_theme_stylebox_override(s, StyleBoxEmpty.new())
 	_count = Label.new()
+	_count.name = "Count"
 	_count.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_count.add_theme_font_override("font", UiTheme.font("bold"))
 	_count.add_theme_font_size_override("font_size", COUNT_FONT)
 	_count.add_theme_color_override("font_color", UiTheme.INK)
-	_count.position = Vector2(0, 54)
-	_count.size = Vector2(SIZE.x, 28)
 	add_child(_count)
+	_layout()
 	focus_entered.connect(queue_redraw)
 	focus_exited.connect(
 		func() -> void:
@@ -97,13 +104,11 @@ func set_loss(n: int) -> void:
 		_loss.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_loss.add_theme_font_override("font", UiTheme.font("bold"))
 		_loss.add_theme_font_size_override("font_size", COUNT_FONT)
-		_loss.position = Vector2(0, SIZE.y - 2)
-		_loss.size = Vector2(SIZE.x, LOSS_H)
 		add_child(_loss)
 	_loss.visible = n >= 0
 	_loss.text = "-%d" % n if n > 0 else "" # no line for a troop that lost none
 	_loss.add_theme_color_override("font_color", UiTheme.BLOOD if n > 0 else UiTheme.INK_DIM)
-	custom_minimum_size = SIZE + Vector2(0, LOSS_H if n >= 0 else 0.0)
+	_layout()
 	queue_redraw()
 
 
@@ -114,14 +119,32 @@ func set_price(n: int, ok := true) -> void:
 		_price.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_price.add_theme_font_override("font", UiTheme.font("bold"))
 		_price.add_theme_font_size_override("font_size", COUNT_FONT)
-		_price.position = Vector2(COIN + 6, SIZE.y - 2)
-		_price.size = Vector2(SIZE.x - COIN - 8, LOSS_H)
 		add_child(_price)
 	_priced = n >= 0
 	_price.visible = _priced
 	_price.text = str(n) if _priced else ""
 	_price.add_theme_color_override("font_color", UiTheme.INK if ok else UiTheme.BLOOD)
-	custom_minimum_size = SIZE + Vector2(0, LOSS_H if _priced else 0.0)
+	_layout()
+	queue_redraw()
+
+
+func _base() -> Vector2:
+	return COMPACT_SIZE if compact else SIZE
+
+
+## Sizes the card and puts its labels where the card's scale says (the loss and price lines sit under the bar).
+func _layout() -> void:
+	var b := _base()
+	var extra := LOSS_H if (_loss != null and _loss.visible) or _priced else 0.0
+	custom_minimum_size = b + Vector2(0, extra)
+	_count.position = Vector2(0, 31 if compact else 54)
+	_count.size = Vector2(b.x, 26 if compact else 28)
+	if _loss != null:
+		_loss.position = Vector2(0, b.y - 2)
+		_loss.size = Vector2(b.x, LOSS_H)
+	if _price != null:
+		_price.position = Vector2(COIN + 6, b.y - 2)
+		_price.size = Vector2(b.x - COIN - 8, LOSS_H)
 	queue_redraw()
 
 
@@ -150,15 +173,18 @@ func outline_colour() -> Color:
 
 
 func _draw() -> void:
+	var b := _base()
 	var r := Rect2(Vector2.ZERO, size)
 	draw_rect(r, Ink.PAPER.lightened(0.12) if is_hovered() else Ink.PAPER)
-	draw_rect(Rect2(0, 0, size.x, STRIP), colour)
-	InkIcons.draw(self, Rect2(14, STRIP + 4, 44, 44), kind, colour) # the colour tints a banner or a pennant
-	var bar := Rect2(9, SIZE.y - 14, size.x - 18, 6)
+	var strip := 5.0 if compact else STRIP
+	draw_rect(Rect2(0, 0, size.x, strip), colour)
+	var icon := Rect2(10, strip + 3, 28, 28) if compact else Rect2(14, STRIP + 4, 44, 44)
+	InkIcons.draw(self, icon, kind, colour) # the colour tints a banner or a pennant
+	var bar := Rect2(6, b.y - 8, size.x - 12, 4) if compact else Rect2(9, b.y - 14, size.x - 18, 6)
 	draw_rect(bar, Ink.PAPER_DARK)
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * strength, bar.size.y)), Ink.INK)
 	draw_rect(r.grow(-BORDER / 2.0), border_colour(), false, BORDER)
 	if _priced:
-		Ink.symbol(self, Rect2(5, SIZE.y + 2, COIN, COIN), "coin")
+		Ink.symbol(self, Rect2(5, b.y + 2, COIN, COIN), "coin")
 	if selected or has_focus():
 		draw_rect(r.grow(BORDER / 2.0 + 1.0), outline_colour(), false, BORDER)
