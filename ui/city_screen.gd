@@ -21,8 +21,10 @@ const PLAN_RECT := Rect2(16, 68, 800, 716) # the town of any layout fits in it, 
 const SIDE_RECT := Rect2(832, 68, 432, 716)
 const MAX_SCALE := 10.0 # pixels per metre; a bigger city is drawn smaller (plan_scale)
 const PLAN_MARGIN := 30.0 # the burnt edge of the parchment: the walls stay inside it
-const PLACE_SIZE := Vector2(150, 96)
-const PICTURE_PLAN := 132.0 # the picture on the plan is a square this big at most; it reaches up over the ground above its place
+const PLACE_SIZE := Vector2(180, 124)
+const NAME_WIDTH := 150.0 # a structure (wall, gate, towers) is only a name this wide
+const LABEL_GAP := 10.0 # at least this much paper between two name bands
+const PICTURE_PLAN := 164.0 # the picture on the plan is a square this big at most; it reaches up over the ground above its place
 const PICTURES := "res://assets/ui/buildings/%s_%d.png" # per building key and level, level 0 = the empty plot (tools/blender/buildings.py)
 const PICTURE_WASH := Color(0.86, 0.8, 0.74) # the light wash of the pictures is darkened a little to stand out on the parchment
 const PICTURE_CROP := Rect2(24, 24, 464, 464) # of the 512 px picture: the sixteen drawings fit in it
@@ -322,8 +324,10 @@ func _build() -> void:
 	add_child(Ink.parchment(PLAN_RECT, _seed))
 	_ink = _layer(_draw_ink)
 	_ink.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS # the 512 px pictures are drawn at about 100 px
-	for key: String in CampaignData.BUILDINGS:
-		_add_place(key, layout)
+	for structure in [true, false]: # the wall and towers stand where they stand, the buildings give way to them
+		for key: String in CampaignData.BUILDINGS:
+			if _is_structure(key, layout) == structure:
+				_add_place(key, layout)
 	_top = _layer(_draw_top)
 	_build_side()
 	_build_panel()
@@ -348,13 +352,13 @@ func _add_place(key: String, layout: Dictionary) -> void:
 				metres = b.rect
 	var size := PLACE_SIZE.max(metres.size * _scale)
 	if _is_structure(key, layout): # only a name: the walls, gate and tower blocks are drawn where they stand
-		size = Vector2(PLACE_SIZE.x, LABEL_H)
+		size = Vector2(NAME_WIDTH, LABEL_H)
 	var pos := PLAN_RECT.get_center() + metres.get_center() * _scale - size / 2.0
 	if key == "wall" or key == "towers": # thin on the wall line: the button stands just inside it
 		pos.x = PLAN_RECT.get_center().x + metres.end.x * _scale
 	if key == "towers" and _places.has("wall"): # the gate's button stands on the same side: stack them
-		pos.y = _places.wall.position.y - size.y - 8.0
-	pos = pos.clamp(PLAN_RECT.position, PLAN_RECT.end - size)
+		pos.y = _places.wall.position.y - size.y - LABEL_GAP
+	pos = _clear_of_places(pos.clamp(PLAN_RECT.position, PLAN_RECT.end - size), size)
 	var b := Button.new()
 	b.size = size
 	b.custom_minimum_size = size
@@ -382,6 +386,38 @@ func _add_place(key: String, layout: Dictionary) -> void:
 	add_child(b)
 	_places[key] = b
 	_metres[key] = metres
+
+
+## The name band of a place (its button's bottom LABEL_H), in plan pixels.
+static func label_rect(pos: Vector2, size: Vector2) -> Rect2:
+	return Rect2(pos.x, pos.y + size.y - LABEL_H, size.x, LABEL_H)
+
+
+## Every place's name band by building key (a test hook: no two meet).
+func label_rects() -> Dictionary:
+	var out := { }
+	for key: String in _places:
+		var b: Button = _places[key]
+		out[key] = label_rect(b.position, b.size)
+	return out
+
+
+## `pos` moved up or down, the least that clears every earlier place by LABEL_GAP (so no two name bands meet).
+func _clear_of_places(pos: Vector2, size: Vector2) -> Vector2:
+	for i in 80:
+		for dir in [1.0, -1.0]:
+			var p := pos + Vector2(0.0, dir * 8.0 * i)
+			if PLAN_RECT.encloses(Rect2(p, size)) and not _hits(p, size):
+				return p
+	return pos
+
+
+func _hits(pos: Vector2, size: Vector2) -> bool:
+	var mine := Rect2(pos, size).grow(LABEL_GAP / 2.0)
+	for b: Button in _places.values():
+		if mine.intersects(b.get_rect().grow(LABEL_GAP / 2.0)):
+			return true
+	return false
 
 
 ## A plain Control over the plan that only draws (the parchment is a child, so the ink must be one after it).

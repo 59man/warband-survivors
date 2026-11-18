@@ -379,6 +379,7 @@ func line_order(a: Vector2, b: Vector2) -> void:
 	if deploying:
 		if sim.deploy_line(human, selection, a, b):
 			view.snap_units()
+			hud.deploy_placed()
 			audio.order_given()
 			_slow_tick()
 	elif sim.wall_order(human, selection, a, b):

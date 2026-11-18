@@ -8,7 +8,7 @@ extends Node
 ## cards with their losses under a gold (victory) or blood-red (defeat) heading. The same panel shows the end of the campaign.
 ## Dev aid: `-- --campaign-shot=<prefix> [--battle-panels]` (given to the main menu; the flag adds _battle_field.png and the two
 ## result panels _result_victory.png and _result_defeat.png) saves <prefix>_map.png, _path.png,
-## _city.png, _city_panel.png, _menu.png, _help.png, _siege_waiting.png, _siege_ready.png, _siege_own.png (the side panel in a
+## _city.png, _city_panel.png, _menu.png, _help.png (and _help2.png, _help3.png: the other help pages), _siege_waiting.png, _siege_ready.png, _siege_own.png (the side panel in a
 ## siege), _battle_sally.png and _battle.png (the pre-battle panel), then quits. It saves to
 ## user://shot_saves, never to the real slots. With `--shot=<prefix2>` as well it then fights that siege and Battle
 ## takes its pictures.
@@ -676,6 +676,9 @@ func _shots(prefix: String) -> void:
 	close_menu()
 	map._help.open()
 	await _shot(prefix + "_help.png")
+	for i in range(1, CampaignHelp.pages().size()): # the other help pages: _help2.png, _help3.png
+		map._help.show_page(i)
+		await _shot("%s_help%d.png" % [prefix, i + 1])
 	map._help.close()
 	var army: Dictionary = current.state.armies[0]
 	army.node = 7 # a prop for the picture only: the army stands before Vellmoor

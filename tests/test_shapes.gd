@@ -407,8 +407,14 @@ func test_f5_f6_f7_set_the_shape_of_the_selection() -> void:
 
 func test_the_help_names_the_three_shapes_with_their_numbers() -> void:
 	var pages := BattleHud.help_pages()
-	var page := pages[4]
-	T.ok(page.contains("SHAPES"), "a SHAPES paragraph on page 5")
+	var page := ""
+	var table := ""
+	for p in pages:
+		if p.begins_with("FIELD RULES (continued)"):
+			page = p
+		elif p.begins_with("FORMATIONS"):
+			table = p
+	T.ok(page.contains("SHAPES"), "a SHAPES paragraph on the field rules page")
 	for k: String in GameData.SHAPES:
 		T.ok(page.contains(GameData.SHAPES[k].name), "names " + k)
 	var sh: Dictionary = GameData.SHAPES
@@ -417,9 +423,8 @@ func test_the_help_names_the_three_shapes_with_their_numbers() -> void:
 	T.ok(page.contains("x%.1f" % sh.wall.charge_taken), "wall charge")
 	T.ok(page.contains("x%.1f" % sh.loose.dmg_out), "loose melee")
 	T.ok(page.contains("%.1f m" % sh.loose.file), "loose spacing")
-	T.ok(page.contains("F5") and page.contains("F6") and page.contains("F7"), "the keys")
-	T.ok(not page.contains("A Hold order"), "a Hold does not reset the shape")
-	T.ok(page.contains("a new Hold order") and page.contains("keeps its shape"), "the Hold rule")
-	for k: String in GameData.SHAPES: # the help names the key the action is bound to
+	T.ok(not table.contains("A Hold order"), "a Hold does not reset the shape")
+	T.ok(table.contains("a new") and table.contains("Hold order") and table.contains("keeps its shape"), "the Hold rule")
+	for k: String in GameData.SHAPES: # the Formations page names the key the action is bound to
 		var ev := InputMap.action_get_events(Controls.shape_action(k))[0] as InputEventKey
-		T.ok(page.contains("%s %s" % [OS.get_keycode_string(ev.physical_keycode), sh[k].name]), "key of " + k)
+		T.ok(table.contains("%s: %s" % [sh[k].name, OS.get_keycode_string(ev.physical_keycode)]), "key of " + k)

@@ -20,6 +20,9 @@ const WARN := Color("#8c2208")
 const BODY_FONT := "res://assets/fonts/Alegreya.ttf"
 const HEAD_FONT := "res://assets/fonts/IMFeENsc28P.ttf"
 const PANEL_TEXTURE := "res://assets/ui/panel.png"
+## Behind the main menu and the quick battle menu: a siege picture, darkened with a vignette. Made once, see
+## docs/plans/phase-c-notes.md (Task 12) for the commands.
+const BACKDROP := "res://assets/ui/backdrop.png"
 const PLATE_TEXTURE := "res://assets/ui/iron_%s.png"
 const PANEL_MARGIN := 36 # the frame and the burnt paper edge in panel.png: the 9-slice border
 const PAD_NAMES := {
@@ -158,6 +161,18 @@ static func top_bar(parent: Control, rect: Rect2) -> HBoxContainer:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	bar.add_child(row)
 	return row
+
+
+## The menu backdrop: BACKDROP over the whole parent, covering it (cropped, never stretched), taking no clicks.
+static func backdrop(parent: Control) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = load(BACKDROP)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.set_anchors_preset(Control.PRESET_FULL_RECT)
+	parent.add_child(t)
+	return t
 
 
 static func button(parent: Node, text: String, min_size := Vector2(0, 48)) -> Button:

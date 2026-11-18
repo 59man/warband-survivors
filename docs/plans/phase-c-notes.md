@@ -487,3 +487,47 @@ owner (`test_the_siege_lines_are_in_view_without_scrolling`). Buildings is a one
 64 -> 76 and `DETAIL_HEIGHT` 168 -> 198 take the empty parchment under the buttons (`test_city_screen` reads `ROW_PICTURE`).
 `MapScreen.scroll_panel_to_end(end)` and the `--campaign-shot` picture `c_map_bottom.png` show the Buildings list; `c_siege_own.png`
 re-taken. `tests/test_battle_panel.gd.uid` is tracked now.
+
+## Task 12: help table, menu backdrop, town labels, deploy hint (UI fixes 7 to 10)
+
+**Help.** `BattleHud.help_tables()` is the data of the five control pages (Camera, Select troops, Orders, Formations, The Captain and
+the pause): title, rows `[what, keys / mouse / pad, [Controls actions it covers]]`, and a note under the table; the keys come from
+the InputMap (`UiTheme.key_name` / `pad_name` / `hint`). `help_pages()` is those five as text, then five rules pages: counters, the
+charge and the start (the old Orders page text), terrain, field rules, field rules (continued: the numbers of the three shapes and
+the river), siege. Ten pages; `show_help_page` shows a table (a title, a two-column grid, the note) for the first five and the text
+label for the rest. Every page is 18 px or more and fits 1280 x 800 (the siege page is the tallest, it nearly touches the top bar).
+Carry-overs: the crumble rule is written from data (the faction names whose units have `breaks == "crumble"`, no faction key), the
+"Humans and the Dead follow the same rules" line is now "Every side follows these rules; units differ in their numbers and in how
+they break (run or crumble)", the close-in shooter rule reads `min_reach` / `melee_dmg / dmg` of the first unit with a `min_reach`
+(no unit key; all shooters share the numbers), the stair-door sentence is rewritten. `CampaignHelp` has three pages (the map, the
+sieges, the town) with Previous page / Next page / Close buttons (mouse and pad focus; no new action, so nothing under "Gamepad
+deferred"); `CampaignHelp.text()` is still the whole text. The Space (range) text moved to the Camera note.
+
+**Backdrop.** `assets/ui/backdrop.png` (1280 x 800), `UiTheme.backdrop(parent)` puts it as a covering `TextureRect` behind the main menu
+and the quick battle menu. The plan said a `--preset=field` picture; the field armies start too far apart for one picture, so it
+is a siege (wall, towers and the keep show):
+`xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/c12/bd_siege.png --preset=siege --size=town --towers=4 --seconds=25 --watch --focus=200,80 --distance=70`
+then `magick build/shots/c12/bd_siege.png -modulate 90,85 -background black -vignette 0x300+0+0 assets/ui/backdrop.png`.
+Quick battle: two panels, the presets on the left, the focused (or hovered) preset's name and text on the right (the "field"
+preset had no text; added).
+
+**Town.** Buildings are drawn larger (`PLACE_SIZE` 150 x 96 to 180 x 124, `PICTURE_PLAN` 132 to 164). The wall and the towers are placed
+first, then the buildings; each place moves up or down by the least that keeps `LABEL_GAP` (10 px) from every earlier place
+(`_clear_of_places`), so no two names meet (and no two buttons overlap, which `test_city_layouts` already held). The keep's frame
+covers one of the small house glyphs in the town and city plans (decoration only).
+
+**Deploy hint.** The panel's heading is now the line "Drag to place a group; start when ready" (no key); `Battle.line_order` calls
+`hud.deploy_placed()` after the first successful placement (a right click or a right drag), which hides it. The Start button stays.
+
+Tests (`tests/test_help_table.gd`, new, written after the code, not red first; `test_help_pages`, `test_river`, `test_shapes` follow
+the new pages by their heading instead of an index): every help page fits 1280 x 800 with labels of 18 px or more; five tables with
+at least 3 rows; every battle action of `Controls` (all but the campaign / menu ones) is listed in a row; no "The Dead" / "Humans and"
+in the rules text and the crumble sentence follows the data; the shooter close-in rule; the campaign help pages fit; the backdrop
+exists, loads at 1280 x 800 and is the one `TextureRect` of both menus; each preset has a description; the name bands of all three
+town sizes never meet and lie inside the plan; the deploy hint shows, is gone after the first placement and the Start button stays.
+(Instancing `quick_battle` loads the owner's settings into `Settings.battle_size`: the test restores it.)
+
+Screenshots (`build/shots/c12/`, 1280 x 800 xvfb; `before/` from 7d6e352): `b_help.png`, `b_help2.png` .. `b_help10.png` (every battle help
+page), `c_help.png`, `c_help2.png`, `c_help3.png` (campaign help), `main_menu.png`, `quick_battle.png`, `town_village.png`,
+`town_town.png`, `town_city.png` (`tests/render_city_shot.gd --size=<size> --built`), `b_deploy.png`, `b_deploy_drag_placed.png`
+(the hint gone). `tests/render_menu_shot.gd` is tracked now.

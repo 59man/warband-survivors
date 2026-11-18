@@ -1101,9 +1101,10 @@ func test_space_is_a_key_only_action():
 		T.ok(not (e is InputEventKey and e.physical_keycode == KEY_SPACE), "the war cry left Space")
 
 
-func test_help_page_one_explains_the_range_key():
-	var c := BattleHud.help_pages()[0]
-	T.ok(c.contains("Hold Space") and c.contains("War cry: G"), "help names both")
+func test_the_help_explains_the_range_key_and_the_war_cry():
+	var pages := BattleHud.help_pages()
+	T.ok(pages[0].contains("Holding Space") and pages[0].contains("Show how far shooters reach: hold Space"), "the camera page names the range key")
+	T.ok(pages[4].contains("War cry: G") and pages[4].contains("War cry: troops within"), "the Captain page names the war cry")
 
 
 ## Phase C Task 8: one banner per living band of both sides; a selected band's banner is gold; a banner band has no
