@@ -78,7 +78,7 @@ func test_selection_count_and_war_cry() -> void:
 	T.eq(b.hud.top_bar.selection_text(), str(b.selection.size()), "count = selection")
 	b.sim.sides[b.human].ability_wait = 12.0
 	b.hud.refresh(1.0)
-	T.ok(b.hud.status_text().contains("12"), "war cry seconds shown")
+	T.ok(b.hud.status_text().contains("12 s"), "war cry seconds shown")
 
 
 func test_siege_line_in_the_bar() -> void:

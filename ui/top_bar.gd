@@ -100,9 +100,12 @@ func _init(colours: Array[Color] = []) -> void:
 	_time = _label(info)
 	_captain = _label(info)
 	var cry := _row(info, 4)
+	cry.mouse_filter = Control.MOUSE_FILTER_PASS # for its tooltip; clicks still reach the battle
+	cry.tooltip_text = "War cry"
 	_cry = Glyph.new("war_cry")
 	cry.add_child(_cry)
 	_cry_text = _label(cry)
+	_cry_text.custom_minimum_size.x = 56 # "ready" and "12 s" take the same room: the row does not jump
 	_sel = _row(info, 4)
 	_sel.mouse_filter = Control.MOUSE_FILTER_PASS
 	_sel.tooltip_text = "Troops selected"
@@ -110,6 +113,10 @@ func _init(colours: Array[Color] = []) -> void:
 	_sel_text = _label(_sel)
 	_mode = _label(info)
 	_fps = _label(info)
+	_fps.custom_minimum_size.x = 76
+	for c in _counts:
+		c.custom_minimum_size.x = 48
+		c.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_siege = _label(rows)
 	_siege.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
