@@ -23,7 +23,7 @@ static var save_dir := SaveGame.DIR
 var map: MapScreen
 var city_screen: CityScreen
 var flow_a: Button # the panel's first button: Fight, Continue or Main menu
-var flow_x: Button # its second button: Auto-resolve, shown only when it is offered
+var flow_x: Button # its second button: Auto-resolve before a battle, hidden on the summary
 var menu_open := false
 var ui_sound: UiSound
 var _layer: CanvasLayer
@@ -513,7 +513,7 @@ func _shots(prefix: String) -> void:
 	map.army_pin(army.id).pressed.emit()
 	map.node_buttons[2].grab_focus()
 	await _shot(prefix + "_siege_waiting.png")
-	army.moves_left = 3 # a prop: the lone besieger tries to march off, the confirm opens
+	army.moves_left = CampaignData.ARMY_MOVES # a prop: the lone besieger tries to march off, the confirm opens
 	map._activate(7)
 	await _shot(prefix + "_leave_siege.png")
 	map._no.pressed.emit()

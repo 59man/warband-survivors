@@ -754,7 +754,7 @@ static func unit_value(key: String) -> int:
 
 
 ## The strength of the person's side over the other's (AutoResolve.side_strength, campaign counts, gate included), a
-## ratio of squared (Lanchester) strengths: 4 x the troops is odds 16. The UI offers auto_resolve at AUTO_RESOLVE_ODDS or more. The person's side is the human faction in the battle;
+## ratio of squared (Lanchester) strengths: 4 x the troops is odds 16. The panel always offers auto_resolve; AUTO_RESOLVE_ODDS is only the scripted bot's threshold. The person's side is the human faction in the battle;
 ## with two human factions (or none) it is the attacker's. INF when the other side has no strength.
 func odds() -> float:
 	var st := _base_setup(1.0, NO_CAP)
