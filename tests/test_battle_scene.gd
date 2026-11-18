@@ -1156,6 +1156,27 @@ func test_selected_band_banner_is_gold_and_has_no_rings() -> void:
 	T.ok(b.view.renderer.ring_of(hero.id) != null, "the Captain keeps his ring")
 
 
+
+## A box that cuts a band selects only part of it: those units keep their rings and the band's banner is not gold.
+func test_part_of_a_band_shows_rings_not_gold() -> void:
+	var b := start_field(0.1)
+	press(KEY_1) # the infantry group
+	b._slow_tick()
+	var band_of := BattleSim.band_key(b.sim.units[b.selection[0]])
+	var part: Array[int] = []
+	for id in b.selection:
+		if BattleSim.band_key(b.sim.units[id]) == band_of:
+			part.append(id)
+	T.ok(part.size() > 1, "the band has more than one unit")
+	part.resize(part.size() / 2)
+	b.selection = part
+	b.selected_group = ""
+	b._slow_tick()
+	b.view.sync(1.0, 0.016) # the renderer makes rings when it draws
+	T.ok(b.view.banner_edge(band_of) != BattleView.BANNER_GOLD, "a cut band is not gold")
+	for id in part:
+		T.ok(b.view.renderer.ring_of(id) != null, "picked unit %d has its ring" % id)
+
 func test_morale_markers_and_hud_counts_follow_the_sim():
 	var b := start_field(0.1)
 	b._slow_tick()

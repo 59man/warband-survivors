@@ -725,7 +725,8 @@ func _check_end() -> bool:
 	return true
 
 
-## Selection (rings for the Captain, gold banners for bands), hold markers and band banners follow the sim; a few times a second and after each order. A group selection
+## Selection (gold banners for wholly selected bands, rings for the Captain and for the picked units of a band a box
+## cut), hold markers and band banners follow the sim; a few times a second and after each order. A group selection
 ## follows its group; a picked one drops its dead. While a box is drawn the rings show what it would select.
 func _slow_tick() -> void:
 	_tick = 0.0
@@ -744,13 +745,28 @@ func _slow_tick() -> void:
 		shown = units_in_box(_box.position, _box.end)
 		if _mouse_down and _drag_add: # a shift-drag adds to the selection
 			shown.append_array(selection)
-	var rings: Array[int] = [] # a band shows its selection on its banner, only the Captain gets a ring
-	var bands := { }
+	# A wholly selected band shows it on its banner (gold); the Captain, and the picked units of a band a box cut, get rings.
+	var picked := { } # band key -> its selected ids
+	var rings: Array[int] = []
 	for id in shown:
 		if sim.units[id].band == -1:
 			rings.append(id)
 		else:
-			bands[BattleSim.band_key(sim.units[id])] = true
+			var k = BattleSim.band_key(sim.units[id])
+			if not picked.has(k):
+				picked[k] = []
+			picked[k].append(id)
+	var alive := { } # band key -> how many of its units live
+	for u in sim.units:
+		var k := BattleSim.band_key(u)
+		if not u.dead and u.band != -1 and picked.has(k):
+			alive[k] = alive.get(k, 0) + 1
+	var bands := { }
+	for k in picked:
+		if alive[k] > picked[k].size():
+			rings.append_array(picked[k])
+		else:
+			bands[k] = true
 	view.renderer.set_selected(rings)
 	view.set_hold_marks(human, sim.hold_marks(human))
 	view.set_banners(sim.band_banners(human), bands)
