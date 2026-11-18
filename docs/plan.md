@@ -33,7 +33,7 @@ result, and checks the evidence itself before the next task starts (superpowers:
 | A. Fixes (owner's playtest list, 2026-11-16) | **built 2026-11-16**, merged to `main`; owner playtest open (`docs/user_task.md`) | `docs/plans/phase-a-fixes.md` |
 | B. Siege rework (2026-11-16) | **built 2026-11-17**, merged to `main`; owner playtest with task 17 (`docs/user_task.md`) | `docs/plans/phase-b-siege-rework.md` |
 | 3. Battle depth | **built 2026-11-17**, merged to `main`; owner playtest with tasks 17 and 19 (`docs/user_task.md`) | `docs/plans/phase-3-battle-depth.md` |
-| C. Owner fixes and UI pass (2026-11-17) | **approved 2026-11-17**, building on branch `phase-c` | `docs/plans/phase-c-fixes-and-ui.md` |
+| C. Owner fixes and UI pass (2026-11-17) | **built 2026-11-18**, merged to `main`; owner playtest task 21 (`docs/user_task.md`) | `docs/plans/phase-c-fixes-and-ui.md` |
 | 4. City depth | not planned | – |
 | 5. Research | not planned | – |
 | 6. Map depth | not planned | – |
@@ -162,7 +162,8 @@ computer researching.
 map sizes 8, 12 and 20; terrain between cities deciding the battlefield; faction behaviour on the map (expand,
 defend, pick targets, fight each other); growing pressure over time; visible enemy armies with rough strength.
 From phase 3 (2026-11-17): marches limited to bridges and fords where a road crosses a river (phase 3 built river
-grounds as a battle ground only, ruling 9 of its plan).
+grounds as a battle ground only, ruling 9 of its plan). Owner 2026-11-17 (task 19b): armies cannot swim; they cross a river only
+at a bridge or a ford.
 After this phase, saves are kept working across versions.
 
 **Exit test:** three generated maps in a row are playable and feel different; the owner loses a city to an attack

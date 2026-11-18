@@ -543,3 +543,27 @@ Planner rulings (made without the owner, `docs/plans/phase-3-battle-depth.md` "R
   siege. Auto-resolve: see "Auto-resolve (phase 3)".
 - Step cost (2000-unit field line, seed 1): 12.0 ms at the phase start, 9.3 ms at the end (the armies now form up first;
   engaged windows within about +/-10 %).
+
+## Phase C (2026-11-18)
+
+Owner's playtest fixes and the UI pass, `docs/plans/phase-c-fixes-and-ui.md`; per task `docs/plans/phase-c-notes.md`.
+Measured on `phase-c` after Task 12 (same machine as the Task 0 baseline):
+
+| Check | Task 0 (882be9f) | Close | Target |
+|---|---|---|---|
+| `auto_resolve_check.gd` AUTO | 22/24 | 22/24 (loss_err 0.161) | >= 20/24 |
+| AUTO_HOLDOUT | 28/32 | 29/32 (loss_err 0.160) | >= 28/32 |
+| AUTO_SIEGE | – | 21/24 (loss_err 0.139) | – |
+| `siege_balance.gd` walls_hold | 5/5 | 5/5 | >= 3/5 |
+| no_walls | 0/5 | 0/5 | 2 fewer than walls_hold |
+| assault | 0/5, gate 29.5 s | 0/5, gate 31.1 s, lost_whole 0 | <= 1/5, lost_whole 0 |
+| gate_time (0 ladders) | gate never breaks, 95.2 s | gate never breaks, 80.4 s | gate 30-120 s: **missed, as before phase C** (`docs/plans/phase-3-notes.md`) |
+| field `--size=1.99 --profile` step_avg | 9.01 ms | 10.36 ms | +10 % per task |
+
+- `CampaignData.AUTO_MORALE_POWER` re-fit 6 -> 1.0 for the calmer morale (Task 1).
+- step_avg is +15 % over Task 0, almost all from Task 1 (9.01 -> 10.09): with 35 % calmer morale fewer units rout, so
+  more are alive and fighting each step; `last_stand` (no morale) is unchanged. Every later task stayed within 10 % of
+  the one before it. Ruling recorded in the phase C ledger; if it is wrong, a hot-path cost hides in the morale code.
+- Rules changed (help pages updated in the same commits): morale losses x0.65, the Dead crumble (`breaks`), rallied units
+  take the current order, bows x1.5 with `min_reach` 4 m and `melee_dmg` 0.4 x, Charge uses ladders, 6 climbers open
+  the gate in 5 s, stair doors (3 s), auto-resolve before every battle, ladder ETA, leave-siege confirm.
