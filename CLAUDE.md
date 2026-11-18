@@ -73,7 +73,9 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   `battle_view.gd` (ground via `ground.gdshader`, hill/forest/marsh, the river via `water.gdshader` with bridge and ford,
   waver/rout markers, light, effects, ground height incl. wall-tops), `camera_rig.gd`,
   `city_view.gd` (the town from the kit), `battle_audio.gd`.
-- `ui/`: `battle_hud.gd` (status line, order menu, selection, deploy panel, help pages `help_pages()`),
+- `ui/`: `battle_hud.gd` (status line, selection, deploy panel, help pages `help_pages()`), `command_bar.gd` (the battle
+  command bar: unit cards per control group, order and formation plates; `Battle.run_order` is the one order path),
+  `unit_card.gd` (`UnitCard`, the troop card used on every screen),
   `map_screen.gd` (the drawn war map, army banner pins, the icon side panel, siege marks, Assault / Sally out),
   `city_screen.gd` (the inked town plan), `ink_icons.gd` (ink glyphs: one per troop type via `GameData.UNITS[k].icon`,
   food, ladder, banner, ground), `campaign_help.gd` (campaign help page), `ui_theme.gd`

@@ -187,3 +187,29 @@ func test_command_bar_fits() -> void:
 		T.ok(screen.encloses(rects[i]), "on screen: %s" % rects[i])
 		for j in range(i + 1, rects.size()):
 			T.ok(not rects[i].intersects(rects[j]), "no overlap: %s %s" % [rects[i], rects[j]])
+
+
+## The wheel over the bar still zooms (Control.mouse_force_pass_scroll_events, on by default); a right click on a card
+## gives no ground order.
+func test_wheel_passes_the_bar_right_click_does_not() -> void:
+	var b := start("skirmish")
+	b._slow_tick()
+	await settle()
+	var bar: CommandBar = b.hud.bar
+	for c: Control in [bar.card(1), bar.plates()[0]]:
+		var d := b.camera.distance
+		var w := InputEventMouseButton.new()
+		w.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		w.position = c.get_global_rect().get_center()
+		w.pressed = true
+		vp.push_input(w, true)
+		T.ok(b.camera.distance > d, "wheel over %s zooms" % c.get_class())
+	click(bar.card(1))
+	var bands := b.selection.map(func(i: int) -> int: return b.sim.units[i].band)
+	for down in [true, false]:
+		var r := InputEventMouseButton.new()
+		r.button_index = MOUSE_BUTTON_RIGHT
+		r.position = bar.card(2).get_global_rect().get_center()
+		r.pressed = down
+		vp.push_input(r, true)
+	T.eq(b.selection.map(func(i: int) -> int: return b.sim.units[i].band), bands, "no order from a right click on a card")
