@@ -12,6 +12,8 @@ var hp: float
 var max_hp: float
 var dmg: float
 var reach: float
+var min_reach := 0.0 # ranged units: a foe inside this (plus its radius) is hit as melee for melee_dmg (BattleSim.hits_melee)
+var melee_dmg := 0.0
 var attack_time: float
 var speed: float
 var radius: float
@@ -19,8 +21,13 @@ var charge: float = 1.0
 var ranged: bool
 var arc := false # shoots high: may shoot over a wall for GameData.ARC_DMG of its damage
 var structure := false # a gate: never moves or thinks, not a troop (GameData.UNITS.gate)
-var on_wall := false # on a wall-top: GameData.WALL_TOP mods, takes no orders, no band (-1); ranged ones never move
+var on_wall := false # on a wall-top: GameData.WALL_TOP mods; a defender's is in a band of its own (BattleSim._wall_band)
+var stair := 0.0 # seconds left on the stairs of door `door` (BattleSim._start_stair); 0 when not on them
+var door := -1 # the stair door (BattleSim.doors) the unit heads for or is on; -1 for none
+var up_to := Vector2.INF # a defender on its way up the stairs: the wall place it takes at the top (BattleSim.wall_order)
 var climb := 0.0 # seconds left on a ladder (a siege attacker climbing, see BattleSim); 0 when not on one
+var ladder := -1 # a siege attacker on its way to this ladder's foot holds one of its places (BattleSim._ladder_for)
+var went_down := false # a siege attacker that came down off the wall-top into the town (BattleSim._go_down)
 var cooldown := 0.0
 var blocked := false # a ranged unit whose shot a wall blocks and that has no other target: walks on towards its target
 var run := 0.0 # metres moved without stopping
@@ -35,6 +42,8 @@ var buff_time := 0.0
 var survived := 0
 var morale := 0.0 # field battles: falls to 0 and the unit routs (see GameData.MORALE); 0 max_morale = never routs
 var max_morale := 0.0
+var breaks := "rout" # at 0 morale: "rout" runs, "crumble" fights on and loses hit points (GameData.MORALE.crumble_rate)
+var crumbling := false # at 0 morale with breaks "crumble": keeps its order, loses hp until morale is above waver_at
 var routed := false # running from the field: no target, takes no order (BattleSim._update); rallies or has fled
 var fled := false # reached the arena edge while routed: left the field, dead = true for every loop, a survivor in the result
 var flee_dir := Vector2.LEFT # where a routed unit runs, set when it thinks
@@ -53,6 +62,8 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.max_hp = d.hp
 	u.dmg = d.dmg
 	u.reach = d.reach
+	u.min_reach = d.get("min_reach", 0.0)
+	u.melee_dmg = d.get("melee_dmg", 0.0)
 	u.attack_time = d.attack_time
 	u.speed = d.speed
 	u.radius = d.radius
@@ -63,6 +74,7 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	if not d.get("structure", false) and d.cls != "hero":
 		u.max_morale = d.get("morale", GameData.MORALE.default)
 		u.morale = u.max_morale
+		u.breaks = d.get("breaks", "rout")
 	u.structure = d.get("structure", false)
 	if u.structure:
 		u.mods = { ranged_in = d.get("ranged_in", 1.0), cav_in = d.get("cav_in", 1.0) } # Combat reads it like a terrain's

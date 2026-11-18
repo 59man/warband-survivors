@@ -3,6 +3,8 @@ extends RefCounted
 ## Small ink icons for the campaign map's side panel: one per kind of troop (GameData.UNITS[key].icon), plus food,
 ## ladder, banner (tinted by `colour`), march and the five grounds (plain, hills, forest, marsh, river). Drawn on a CanvasItem inside a square `rect`, in the same pen as
 ## Ink.symbol (which hands any kind it does not know to draw()). Unit coordinates run 0..1 over the square.
+## The battle orders (hold, follow, charge, halt, shape_<GameData.SHAPES key>, war_cry) sit on dark iron plates: they are
+## drawn in `colour` as the pen (ORDERS).
 
 const KINDS: Array[String] = [
 	"crown",
@@ -24,6 +26,24 @@ const KINDS: Array[String] = [
 	"forest",
 	"marsh",
 	"river",
+	"hold",
+	"follow",
+	"charge",
+	"halt",
+	"shape_line",
+	"shape_wall",
+	"shape_loose",
+	"war_cry",
+]
+const ORDERS: Array[String] = [
+	"hold",
+	"follow",
+	"charge",
+	"halt",
+	"shape_line",
+	"shape_wall",
+	"shape_loose",
+	"war_cry",
 ]
 const GOLD := Color("#c79b3b")
 const STEEL := Color("#8d8a7c")
@@ -35,7 +55,7 @@ static func has(kind: String) -> bool:
 	return kind in KINDS
 
 
-## Draws `kind` inside `rect`. `colour` tints the banner and nothing else.
+## Draws `kind` inside `rect`. `colour` tints the banner, and is the pen of the order icons (ORDERS).
 static func draw(ci: CanvasItem, rect: Rect2, kind: String, colour := Ink.INK, seed := 5) -> void:
 	var s := minf(rect.size.x, rect.size.y)
 	var o := rect.get_center() - Vector2(s, s) / 2.0
@@ -52,7 +72,53 @@ static func draw(ci: CanvasItem, rect: Rect2, kind: String, colour := Ink.INK, s
 			v.append(q)
 		ci.draw_colored_polygon(v, fill)
 		Ink.outline(ci, v, 1.8, Ink.INK, seed)
+	var pen := colour
+	var dot := func(x: float, y: float, r: float) -> void:
+		ci.draw_circle(p.call(x, y), r * s, pen, true, -1.0, true)
 	match kind:
+		"hold": # an arrow down onto a cross on the ground: stand there
+			ln.call([p.call(0.1, 0.9), p.call(0.9, 0.9)], pen, W)
+			ln.call([p.call(0.5, 0.08), p.call(0.5, 0.56)], pen, W + 1.0)
+			ln.call([p.call(0.32, 0.4), p.call(0.5, 0.6), p.call(0.68, 0.4)], pen, W + 1.0)
+			ln.call([p.call(0.38, 0.7), p.call(0.62, 0.84)], pen, W)
+			ln.call([p.call(0.62, 0.7), p.call(0.38, 0.84)], pen, W)
+		"follow": # the Captain (a ring) with two chevrons behind him
+			Ink.ring(ci, p.call(0.5, 0.18), 0.12 * s, pen, W, seed)
+			for y in [0.5, 0.78]:
+				ln.call(
+					[p.call(0.2, y + 0.14), p.call(0.5, y - 0.08), p.call(0.8, y + 0.14)],
+					pen,
+					W + 1.0,
+				)
+		"charge": # a thick arrow with speed lines
+			ln.call([p.call(0.3, 0.5), p.call(0.82, 0.5)], pen, W + 2.0)
+			ln.call([p.call(0.6, 0.26), p.call(0.88, 0.5), p.call(0.6, 0.74)], pen, W + 2.0)
+			for y in [0.3, 0.5, 0.7]:
+				ln.call([p.call(0.06, y), p.call(0.22, y)], pen, W)
+		"halt": # a raised hand's flat stop: a ring with a bar across
+			Ink.ring(ci, p.call(0.5, 0.5), 0.38 * s, pen, W + 0.6, seed)
+			ln.call([p.call(0.28, 0.5), p.call(0.72, 0.5)], pen, W + 2.0)
+		"shape_line": # two even ranks
+			for y in [0.38, 0.62]:
+				for x in [0.14, 0.32, 0.5, 0.68, 0.86]:
+					dot.call(x, y, 0.065)
+		"shape_wall": # shields edge to edge, a second rank close behind
+			for x in [0.14, 0.32, 0.5, 0.68, 0.86]:
+				ci.draw_rect(Rect2(p.call(x - 0.085, 0.3), Vector2(0.17, 0.26) * s), pen)
+				dot.call(x, 0.7, 0.06)
+		"shape_loose": # few men, far apart, staggered
+			for q: Vector2 in [
+				Vector2(0.14, 0.26),
+				Vector2(0.5, 0.26),
+				Vector2(0.86, 0.26),
+				Vector2(0.32, 0.74),
+				Vector2(0.68, 0.74),
+			]:
+				dot.call(q.x, q.y, 0.065)
+		"war_cry": # a horn with its blast
+			poly.call([p.call(0.08, 0.62), p.call(0.46, 0.4), p.call(0.46, 0.84)], pen)
+			for k in 3:
+				ci.draw_arc(p.call(0.46, 0.62), (0.16 + 0.15 * k) * s, -0.9, 0.9, 10, pen, W, true)
 		"crown":
 			poly.call(
 				[

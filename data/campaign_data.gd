@@ -10,7 +10,7 @@ const CITY_INCOME := 50 # gold per owned city per turn
 const ARMY_MOVES := 2 # road steps per turn
 const HERO_OUT_TURNS := 3 # a hero who falls in battle is back after this many turns
 const LOOT_SHARE := 0.25 # the winner gets this share of the gold value of the loser's losses
-const AUTO_RESOLVE_ODDS := 3.0 # a calculated battle is offered at this ratio of Lanchester strengths (squared: 3 is about 1.7 x the troops) or better
+const AUTO_RESOLVE_ODDS := 3.0 # only the scripted campaign bot (tests/scripted_campaign.gd) calculates at this ratio of squared (Lanchester) strengths or better (3 is about 1.7 x the troops); the panel offers Auto-resolve always
 const AUTO_JITTER := 0.2 # a calculated battle's strength varies by up to this share
 const AUTO_GATE_WEIGHT := 0.25 # in a calculated siege, each gate hit point counts this much among the defender's hit points
 const AUTO_TOWER_WEIGHT := 25.0 # ... and each tower this many times its own damage per second among its damage
@@ -28,7 +28,7 @@ const AUTO_CLASS_DPS := { "inf": 1.0, "rng": 6.0, "cav": 0.5 } # a troop's damag
 # campaign's field (a river ground gets its river, the defender holds). Sieges keep the numbers above.
 const AUTO_FIELD_CLASS_DPS := { "inf": 1.0, "rng": 6.0, "cav": 1.0 } # a field battle's class weights
 const AUTO_FIELD_LOSS := 1.0 # a calculated field battle's winner loses the square law's share to this power (under 1: flatter, a close winner pays more)
-const AUTO_MORALE_POWER := 6.0 # a field battle counts a troop's hit points (morale / MORALE.default) to this power (0: plain hit points; troops that break early count less, no morale in a siege)
+const AUTO_MORALE_POWER := 1.0 # a field battle counts a troop's hit points (morale / MORALE.default) to this power (0: plain hit points; troops that break early count less, no morale in a siege)
 const AUTO_ROUT_KEEP := 0.25 # a calculated field battle's loser keeps this share of its troops (rounded down) and retreats; fitted to the fought loser's surviving share
 const BATTLE_TERRAIN := 12 # terrain features around a siege (a field battle takes its node's GROUND instead)
 # What a field battle's ground is made of (MAP.nodes[].ground), see BattleSetup.ground_terrain: a few large features and smaller

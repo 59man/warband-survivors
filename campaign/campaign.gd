@@ -361,6 +361,41 @@ func ladders(city: int) -> int:
 	)
 
 
+## When the next ladder comes: `per_turn` ladders a round (the besiegers' troops now x LADDER_POINTS over LADDER_COST,
+## the same sum `_siege_round` adds) and `turns` rounds until the next one is built, with the siege attrition of each
+## round; -1 when none are coming (no siege, no men, or every ladder spot of the layout has one).
+func ladder_eta(city: int) -> Dictionary:
+	var s := siege_of(city)
+	if s.is_empty():
+		return { per_turn = 0.0, turns = -1 }
+	var men := 0
+	for id: int in s.armies:
+		for n: int in state.armies[army_index(id)].units.values():
+			men += n
+	var points := men * CampaignData.LADDER_POINTS
+	var spots: int = CityLayouts.BY_SIZE[state.cities[city].size].ladders.size()
+	var done := floori(s.ladder_points / CampaignData.LADDER_COST)
+	if points <= 0.0 or done >= spots:
+		return { per_turn = points / CampaignData.LADDER_COST, turns = -1 }
+	# The rounds as _siege_round plays them: count the men, then attrition takes its share.
+	var forces: Array[Dictionary] = []
+	for id: int in s.armies:
+		forces.append(state.armies[army_index(id)].units.duplicate())
+	var got: float = s.ladder_points
+	var turns := 0
+	while floori(got / CampaignData.LADDER_COST) <= done:
+		var n := 0
+		for f in forces:
+			for key: String in f.keys():
+				n += f[key]
+				_add(f, key, -roundi(f[key] * CampaignData.SIEGE_ATTRITION))
+		if n <= 0:
+			return { per_turn = points / CampaignData.LADDER_COST, turns = -1 }
+		got += n * CampaignData.LADDER_POINTS
+		turns += 1
+	return { per_turn = points / CampaignData.LADDER_COST, turns = turns }
+
+
 ## The besiegers may assault: enough ladders, or an army with a unit that breaks walls (also on the arrival turn).
 func can_assault(city: int) -> bool:
 	var s := siege_of(city)
@@ -544,10 +579,7 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 	var st := BattleSetup.new()
 	for p in _battle_sides():
 		var f: Dictionary = state.factions[p.faction]
-		var units := { }
-		for pool: Dictionary in p.pools:
-			for k: String in pool:
-				units[k] = units.get(k, 0) + pool[k]
+		var units := _merged(p.pools)
 		st.sides.append(
 			{
 				faction = f.key,
@@ -584,6 +616,24 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 func attacker_faction() -> int:
 	var pb := state.pending_battle
 	return pb.get("attacker_faction", state.armies[army_index(pb.attacker)].faction)
+
+
+## What each side of the pending battle brings, as {unit key: count} (side 0 attacks): its armies and the garrison that
+## fights with it, merged per type; the hero is not in it.
+func battle_units() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for p in _battle_sides():
+		out.append(_merged(p.pools))
+	return out
+
+
+## The unit dictionaries `pools` added up per type.
+static func _merged(pools: Array) -> Dictionary:
+	var units := { }
+	for pool: Dictionary in pools:
+		for k: String in pool:
+			units[k] = units.get(k, 0) + pool[k]
+	return units
 
 
 ## The two sides of the pending battle as campaign pieces: {faction (index), hero, hero_army (id), armies (ids),
@@ -734,7 +784,7 @@ static func unit_value(key: String) -> int:
 
 
 ## The strength of the person's side over the other's (AutoResolve.side_strength, campaign counts, gate included), a
-## ratio of squared (Lanchester) strengths: 4 x the troops is odds 16. The UI offers auto_resolve at AUTO_RESOLVE_ODDS or more. The person's side is the human faction in the battle;
+## ratio of squared (Lanchester) strengths: 4 x the troops is odds 16. The panel always offers auto_resolve; AUTO_RESOLVE_ODDS is only the scripted bot's threshold. The person's side is the human faction in the battle;
 ## with two human factions (or none) it is the attacker's. INF when the other side has no strength.
 func odds() -> float:
 	var st := _base_setup(1.0, NO_CAP)

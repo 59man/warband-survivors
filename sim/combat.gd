@@ -8,10 +8,10 @@ const FLANK := 1
 const REAR := 2
 
 
-## Where `a`'s hit lands on `t`: FRONT, FLANK or REAR (GameData.FLANK_COS / REAR_COS). Always FRONT for a ranged
-## attacker or a structure.
-static func hit_side(a: SimUnit, t: SimUnit) -> int:
-	if a.ranged or t.structure:
+## Where `a`'s hit lands on `t`: FRONT, FLANK or REAR (GameData.FLANK_COS / REAR_COS). Always FRONT for a shot (a
+## ranged attacker that is not `melee`: its target is inside min_reach, BattleSim.hits_melee) or a structure.
+static func hit_side(a: SimUnit, t: SimUnit, melee := false) -> int:
+	if (a.ranged and not melee) or t.structure:
 		return FRONT
 	var d := t.facing.dot(t.pos.direction_to(a.pos))
 	if d > GameData.FLANK_COS:
@@ -28,8 +28,8 @@ static func _guard(a: SimUnit, t: SimUnit, side: int) -> Dictionary:
 	return sh
 
 
-## `side` as in damage().
-static func hit_multiplier(a: SimUnit, t: SimUnit, side := -1) -> float:
+## `side` and `melee` as in damage().
+static func hit_multiplier(a: SimUnit, t: SimUnit, side := -1, melee := false) -> float:
 	var m := 1.0
 	if GameData.BEATS.get(a.cls) == t.cls:
 		m *= GameData.ADV
@@ -39,7 +39,7 @@ static func hit_multiplier(a: SimUnit, t: SimUnit, side := -1) -> float:
 		m *= a.mods.get("high_dmg", 1.0)
 	if a.cls == "cav":
 		m *= a.mods.get("cav_dmg", 1.0) * t.mods.get("cav_in", 1.0)
-	if a.ranged:
+	if a.ranged and not melee:
 		m *= t.mods.get("ranged_in", 1.0)
 		if t.shape != "line":
 			m *= _guard(a, t, side).get("ranged_in", 1.0)
@@ -59,10 +59,12 @@ static func charge_applies(a: SimUnit, t: SimUnit, side := -1) -> bool:
 	return (side if side >= 0 else hit_side(a, t)) != FRONT # standing infantry is braced from the front
 
 
-static func damage(a: SimUnit, t: SimUnit, side := -1) -> float:
-	var s := side if side >= 0 else hit_side(a, t)
-	var d := a.dmg * hit_multiplier(a, t, s)
-	if not a.ranged:
+## `melee`: a ranged attacker hitting a foe inside its min_reach does `melee_dmg` as a melee unit (flank and rear
+## rules, no charge); `side` is hit_side(a, t, melee) when the caller has it already (-1: worked out here).
+static func damage(a: SimUnit, t: SimUnit, side := -1, melee := false) -> float:
+	var s := side if side >= 0 else hit_side(a, t, melee)
+	var d := (a.melee_dmg if melee else a.dmg) * hit_multiplier(a, t, s, melee)
+	if melee or not a.ranged:
 		if s == FLANK:
 			d *= GameData.FLANK_DMG
 		elif s == REAR:

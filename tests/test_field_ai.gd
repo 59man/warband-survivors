@@ -260,7 +260,7 @@ func test_a_weak_side_outshot_advances_and_engages() -> void:
 
 
 func test_the_advancing_side_charges_in_range_while_its_ranged_hold_back() -> void:
-	# side 0's hunters (12.5) are outranged by side 1's archers (15.5); it is strong enough (not weak) but under the charge odds
+	# side 0's hunters (19) are outranged by side 1's archers (23); it is strong enough (not weak) but under the charge odds
 	var s := duel(
 		{ spearman = 40, hunter = 20 },
 		{ spearman = 30, archer = 14 },

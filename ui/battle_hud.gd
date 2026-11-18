@@ -1,10 +1,11 @@
 class_name BattleHud
 extends CanvasLayer
-## Status line, order menu (bottom left), help and pause panel, result panel. Built in code, reads the Battle it is
-## given; it never touches the sim. The always-on parts (status text, order menu) are light text on dark and have no
-## focus and no mouse, so clicks reach the battlefield. The panels (pause, result, garrison) are UiTheme parchment in
-## iron and take the focus while shown, so the D-pad, A and the mouse work: the pause panel has Continue and Leave
-## buttons, the result panel a Back button, the deployment panel (show_deploy, bottom centre) its Start button.
+## Top bar (TopBar), command bar (bottom centre, CommandBar: control groups as unit cards, order plates), help and pause
+## panel, result panel. Built in code, reads the Battle it is given; it never touches the sim. The top bar has no
+## focus and no mouse; the command bar takes clicks only on its cards and plates, so the rest reach the battlefield.
+## The panels (pause, result, garrison) are UiTheme parchment in iron and take the focus while shown, so the D-pad, A
+## and the mouse work: the pause panel has Continue and Leave buttons, the result panel a Back button, the deployment
+## panel (show_deploy, bottom centre, above the cards) its Start button.
 ## Also draws the selection box.
 
 signal deploy_done
@@ -13,20 +14,14 @@ const FONT := 18 # body text, readable at 1280x800
 const TITLE_FONT := 26
 const GOLD := UiTheme.GOLD
 const DIM := UiTheme.DIM
-const IRON := Color("#55585c") # frame of the always-on order menu
-const REFRESH := 0.25 # seconds between text updates
-const ORDER_NAMES := ["Follow", "Hold", "Charge"] # indexed by BattleSim.Order
+const REFRESH := 0.25 # seconds between text updates (the command bar follows the Battle's slow tick: refresh_bar)
+
+## The command bar; the Battle connects its signals.
+var bar: CommandBar
 
 var _battle: Battle
-var _status: Label
-var _row_on := { } # group to whether its row is drawn gold
-var _rows := { } # group (or "all") to Label
-var _sel: Label
-var _slots: PanelContainer # the control groups, bottom right: one chip per filled slot
-var _slot_chips: Array[Label] = []
-var _cmds: Label
+var top_bar: TopBar
 var _box: Panel
-var _menu: Control
 var _cross: Label
 var _theme: Theme
 var _help: Control
@@ -38,6 +33,7 @@ var _result_label: Label
 var _result_back: Button
 var _deploy: Control
 var _deploy_start: Button
+var _deploy_hint: Label
 var _pad := false
 var _since := REFRESH
 
@@ -45,39 +41,16 @@ var _since := REFRESH
 func setup(battle: Battle) -> void:
 	_battle = battle
 	_theme = UiTheme.make()
-	_status = _label(self, FONT)
-	_status.position = Vector2(16, 10)
-	var panel := _panel()
-	_menu = panel
-	add_child(panel)
-	panel.set_anchors_and_offsets_preset(
-		Control.PRESET_BOTTOM_LEFT,
-		Control.PRESET_MODE_MINSIZE,
-		12,
-	)
-	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	var box := VBoxContainer.new()
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(box)
-	for g: String in GameData.GROUPS + ["all"]:
-		_rows[g] = _label(box, FONT, false)
-	_sel = _label(box, FONT, false)
-	_cmds = _label(box, FONT, false)
-	_slots = _panel()
-	add_child(_slots)
-	_slots.set_anchors_and_offsets_preset(
-		Control.PRESET_BOTTOM_RIGHT,
-		Control.PRESET_MODE_MINSIZE,
-		12,
-	)
-	_slots.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_slots.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	var chips := HBoxContainer.new()
-	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chips.add_theme_constant_override("separation", 14)
-	_slots.add_child(chips)
-	for i in Controls.GROUP_SLOTS:
-		_slot_chips.append(_label(chips, FONT, false))
+	var colours: Array[Color] = []
+	for i in battle.sim.sides.size():
+		colours.append(battle.view.side_colour(i))
+	top_bar = TopBar.new(colours)
+	add_child(top_bar)
+	bar = CommandBar.new()
+	bar.theme = _theme
+	if battle.human >= 0:
+		bar.colour = battle.view.side_colour(battle.human)
+	add_child(bar)
 	_box = Panel.new()
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.visible = false
@@ -103,38 +76,9 @@ func refresh(dt := 0.0) -> void:
 	if _since < REFRESH:
 		return
 	_since = 0.0
-	_status.text = status_text_now()
-	var sim := _battle.sim
+	top_bar.update(top_info())
 	var h := _battle.human
-	var sel := _battle.selected_group
-	for i in _rows.size():
-		var g: String = (GameData.GROUPS + ["all"])[i]
-		var on := sel == g or sel == "all"
-		var l: Label = _rows[g]
-		if h < 0:
-			l.text = ""
-			continue
-		if g == "all":
-			l.text = "%s  %s" % [">" if on else " ", GameData.GROUP_NAMES[g]]
-		else:
-			var n := sim.group_count(h, g)
-			var o := sim.order_of(h, g) # -1: the group's units have different orders, or there are none
-			var shape := sim.shape_of(h, g) if o == BattleSim.Order.HOLD else "" # "Hold, Shield wall"; a line is the plain Hold
-			l.text = "%s  %s  %d  -  %s%s%s" % [
-				">" if on else " ",
-				GameData.GROUP_NAMES[g],
-				n,
-				ORDER_NAMES[o] if o >= 0 else ("Mixed" if n > 0 else "-"),
-				", " + GameData.SHAPES[shape].name if shape not in ["", "line"] else "",
-				_morale_text(sim.morale_counts(h, g)),
-			]
-		if _row_on.get(g) != on: # recolour only when the selection changed
-			_row_on[g] = on
-			l.add_theme_color_override("font_color", GOLD if on else DIM)
-	_refresh_slots()
-	_sel.text = selection_text() if h >= 0 else ""
-	_cmds.text = menu_commands() if h >= 0 else ""
-	_menu.visible = h >= 0 and not _battle.paused and not _battle.deploying
+	bar.visible = h >= 0 and not _battle.paused and not _battle.over
 	_cross.visible = _pad and h >= 0 and not _battle.paused
 	if _deploy != null and _deploy.visible == _battle.paused: # hidden under the help, back after it
 		_deploy.visible = not _battle.paused
@@ -142,76 +86,108 @@ func refresh(dt := 0.0) -> void:
 			_deploy_start.grab_focus()
 
 
-## Control group chips: the slot number and its living units, gold for the slot the selection came from. Empty slots
-## are hidden. The keys are in the help page, not here.
-func _refresh_slots() -> void:
-	var any := false
-	for i in _slot_chips.size():
-		var chip := _slot_chips[i]
-		chip.visible = _battle.human >= 0 and _battle.group_slots.has(i + 1)
-		if chip.visible:
-			any = true
-			chip.text = "%d - %d" % [i + 1, _battle.slot_ids(i + 1).size()]
-			chip.add_theme_color_override(
-				"font_color",
-				GOLD if _battle.selected_slot == i + 1 else DIM,
-			)
-	_slots.visible = any and not _battle.paused
+## The command bar's cards and plates from the battle now; the Battle calls it on its slow tick and after each
+## selection or order, so a press shows at once.
+func refresh_bar() -> void:
+	var h := _battle.human
+	if h < 0:
+		return
+	bar.refresh(card_groups())
+	var s := _battle.sim.sides[h]
+	bar.set_orders(
+		not _battle.selection.is_empty(),
+		_holds_selected(),
+		-1.0 if s.hero == null or s.hero.dead else s.ability_wait,
+		not _battle.deploying, # in deployment the cards select, the orders wait for Start
+	)
 
 
-## What the group chips show now, for tests: "| 1 - 10 | 5 - 3 |".
-func slots_text() -> String:
-	var t := "|"
-	for chip in _slot_chips:
-		if chip.visible:
-			t += " %s |" % chip.text
-	return t
+## One dict per filled control group for the command bar: {slot, icon, count, strength, state, selected, name}. count =
+## the living units the slot selects (Battle.slot_ids), strength = living / every unit it had (a class group: every unit of
+## its classes, the dead too), state 2 when at least a third of its living units run or crumble, 1 when a third waver
+## (the thresholds of BattleSim.morale_marks), icon = the ink icon of its most common unit type ("all" groups: the
+## banner). A slot that never had a unit (no cavalry in the army) gets no card.
+func card_groups() -> Array[Dictionary]:
+	var sim := _battle.sim
+	var h := _battle.human
+	var out: Array[Dictionary] = []
+	if h < 0:
+		return out
+	var by_cls := { } # class to the stats of its units on the person's side: one pass serves every class slot
+	for c: String in GameData.GROUPS:
+		by_cls[c] = _new_stats()
+	for u in sim.units:
+		if u.side == h and by_cls.has(u.cls):
+			_count(by_cls[u.cls], u)
+	for slot in range(1, Controls.GROUP_SLOTS + 1):
+		var g: Variant = _battle.group_slots.get(slot)
+		if g == null:
+			continue
+		var st := _new_stats()
+		if g is String:
+			for c: String in (GameData.GROUPS if g == "all" else [g]):
+				for k: String in st:
+					if k == "kinds":
+						for key: String in by_cls[c].kinds:
+							st.kinds[key] = st.kinds.get(key, 0) + by_cls[c].kinds[key]
+					else:
+						st[k] += by_cls[c][k]
+		else:
+			for id: int in g:
+				_count(st, sim.units[id])
+		if st.total == 0:
+			continue
+		var top := ""
+		for k: String in st.kinds:
+			if top == "" or st.kinds[k] > st.kinds[top]:
+				top = k
+		var live: int = st.live
+		out.append(
+			{
+				slot = slot,
+				icon = "banner" if g is String and g == "all" else GameData.UNITS[top].icon,
+				count = live - st.routed if g is String else live, # what Battle.slot_ids selects, without its own pass
+				strength = float(live) / st.total,
+				state = 2 if live > 0 and st.running * 3 >= live else (1 if live > 0 and st.wavering * 3 >= live else 0),
+				selected = _battle.selected_slot == slot,
+				name = GameData.GROUP_NAMES[g] if g is String else "Group %d" % slot,
+			}
+		)
+	return out
+
+
+static func _new_stats() -> Dictionary:
+	return { total = 0, live = 0, routed = 0, running = 0, wavering = 0, kinds = { } }
+
+
+## Adds unit `u` to the card stats `st` (_new_stats).
+func _count(st: Dictionary, u: SimUnit) -> void:
+	st.total += 1
+	st.kinds[u.key] = st.kinds.get(u.key, 0) + 1
+	if u.dead:
+		return
+	st.live += 1
+	if u.routed:
+		st.routed += 1
+	if u.routed or u.crumbling:
+		st.running += 1
+	elif _battle.sim.wavers(u):
+		st.wavering += 1
+
+
+## True when the selection has a living, unrouted unit whose band holds: the formation plates need one.
+func _holds_selected() -> bool:
+	var sim := _battle.sim
+	for id in _battle.selection:
+		var u := sim.units[id]
+		if not u.dead and not u.routed and u.band != -1:
+			if sim.sides[u.side].bands[u.band].order == BattleSim.Order.HOLD:
+				return true
+	return false
 
 
 func status_text() -> String:
-	return _status.text
-
-
-## What the order menu shows now, for tests.
-func menu_text() -> String:
-	var t := ""
-	for g: String in _rows:
-		t += _rows[g].text + "\n"
-	return t + _sel.text + _cmds.text
-
-
-## `Formation: Line / Shield wall / Loose`, the shapes the selection can take (the keys are on the help page).
-static func _shape_names() -> String:
-	var names: Array[String] = []
-	for k: String in GameData.SHAPES:
-		names.append(GameData.SHAPES[k].name)
-	return "Formation: " + " / ".join(names)
-
-
-## ` (14 wavering, 6 routing)` for the order menu row, empty when none.
-func _morale_text(c: Dictionary) -> String:
-	var parts: Array[String] = []
-	if c.waver > 0:
-		parts.append("%d wavering" % c.waver)
-	if c.rout > 0:
-		parts.append("%d routing" % c.rout)
-	return " (%s)" % ", ".join(parts) if not parts.is_empty() else ""
-
-
-## `Selected: 12 (Infantry 8, Ranged 4)`, the living units of the battle's selection.
-func selection_text() -> String:
-	var counts := { }
-	var n := 0
-	for id in _battle.selection:
-		var u := _battle.sim.units[id]
-		if not u.dead:
-			counts[u.cls] = counts.get(u.cls, 0) + 1
-			n += 1
-	var parts: Array[String] = []
-	for g: String in GameData.GROUPS:
-		if counts.has(g):
-			parts.append("%s %d" % [GameData.GROUP_NAMES[g], counts[g]])
-	return "Selected: %d%s" % [n, " (%s)" % ", ".join(parts) if n > 0 else ""]
+	return top_bar.text()
 
 
 ## The selection box on screen, in viewport pixels.
@@ -236,11 +212,13 @@ func show_deploy() -> void:
 	p.theme = _theme
 	var v := VBoxContainer.new()
 	p.add_child(v)
-	UiTheme.heading(v, "Deploy your army")
+	_deploy_hint = UiTheme.label(v, "Drag to place a group; start when ready", FONT, UiTheme.INK)
 	_deploy_start = UiTheme.button(v, "Start the battle") # not "Start": that is the pad button's name
 	_deploy_start.pressed.connect(deploy_done.emit)
 	add_child(p)
 	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 12)
+	p.offset_top -= UnitCard.SIZE.y + CommandBar.MARGIN # above the command bar's cards, which select in deployment too
+	p.offset_bottom -= UnitCard.SIZE.y + CommandBar.MARGIN
 	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	p.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_deploy = p
@@ -253,6 +231,17 @@ func hide_deploy() -> void:
 		_deploy.get_parent().remove_child(_deploy) # gone at once: tests and the next show_deploy look again
 	_deploy = null
 	_deploy_start = null
+	_deploy_hint = null
+
+
+## The first group is placed: the hint line has done its job (the Start button stays).
+func deploy_placed() -> void:
+	if _deploy_hint != null:
+		_deploy_hint.visible = false
+
+
+func deploy_hint_visible() -> bool:
+	return _deploy_hint != null and _deploy_hint.visible
 
 
 func deploy_visible() -> bool:
@@ -296,13 +285,39 @@ func help_page() -> int:
 func show_help_page(i: int) -> void:
 	var pages := help_pages()
 	_help_page = posmod(i, pages.size())
-	_help.get_meta("body").text = pages[_help_page]
+	var tables := help_tables()
+	var is_table := _help_page < tables.size()
+	var body: Label = _help.get_meta("body")
+	var table: VBoxContainer = _help.get_meta("table")
+	body.visible = not is_table
+	table.visible = is_table
+	body.text = "" if is_table else pages[_help_page]
+	if is_table:
+		_fill_table(table, tables[_help_page])
 	_help.get_meta("title").text = "Page %d / %d     next page: %s     previous page: Shift+%s" % [
 		_help_page + 1,
 		pages.size(),
 		UiTheme.hint(&"help_next"),
 		UiTheme.hint(&"help_prev"),
 	]
+
+
+## A control page: its title, a grid of action | keys rows, and the note under it.
+func _fill_table(table: VBoxContainer, t: Dictionary) -> void:
+	for ch in table.get_children():
+		table.remove_child(ch)
+		ch.queue_free()
+	UiTheme.label(table, t.title.to_upper(), FONT, UiTheme.BLOOD)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 28)
+	grid.add_theme_constant_override("v_separation", 6)
+	table.add_child(grid)
+	for r: Array in t.rows:
+		var what := UiTheme.label(grid, r[0], FONT, UiTheme.INK)
+		what.custom_minimum_size.x = 330
+		UiTheme.label(grid, r[1], FONT, UiTheme.INK_DIM)
+	UiTheme.label(table, t.note, FONT, UiTheme.INK)
 
 
 ## Next (+1) or previous (-1) help page.
@@ -345,39 +360,40 @@ func result_text() -> String:
 	return "%s\n%s\n%s" % [_result_head.text, _result_label.text, _result_back.text]
 
 
-func menu_commands() -> String:
-	return "\nLeft click a band, Shift add, drag a box\nClick empty ground: clear\n\nHold position\nFollow me\nCharge\nHalt (hold where they stand)\n" + _shape_names()
-
-
-func status_text_now() -> String:
+## What the top bar shows now, for TopBar.update (see there for the keys).
+func top_info() -> Dictionary:
 	var sim := _battle.sim
-	var t := "t %s" % _clock(sim.time)
+	var names: Array[String] = []
+	var counts: Array[int] = []
 	for i in sim.sides.size():
-		var n := 0
-		for u in sim.units:
-			if u.side == i and not u.dead and not u.structure:
-				n += 1
-		t += "    %s %d" % [_faction_name(i), n]
-	t += "    FPS %d\n" % Engine.get_frames_per_second()
-	t += siege_text()
+		names.append(_faction_name(i))
+		counts.append(0)
+	for u in sim.units:
+		if not u.dead and not u.structure:
+			counts[u.side] += 1
+	var d := {
+		names = names, counts = counts, time = "t %s" % _clock(sim.time), captain = "", cry = -1.0,
+		selected = _battle.selection.size(), mode = "", fps = Engine.get_frames_per_second(), siege = siege_text(),
+	}
 	var h := _battle.human
 	if h < 0:
-		return t + "Watching"
+		d.mode = "Watching"
+		return d
 	var s := sim.sides[h]
 	if s.hero == null:
-		t += "No Captain"
+		d.captain = "No Captain"
 	elif s.hero.dead:
-		t += "Captain fallen"
+		d.captain = "Captain fallen"
 	else:
-		var cry := "ready" if s.ability_wait <= 0.0 else "%d s" % ceili(s.ability_wait)
-		t += "Captain %d/%d    War cry %s" % [ceili(maxf(s.hero.hp, 0.0)), int(s.hero.max_hp), cry]
-	t += "    %s mode" % _battle.mode.capitalize()
+		d.captain = "Captain %d/%d" % [ceili(maxf(s.hero.hp, 0.0)), int(s.hero.max_hp)]
+		d.cry = maxf(s.ability_wait, 0.0)
+	d.mode = "%s mode" % _battle.mode.capitalize()
 	if _battle.paused:
-		t += "\nPAUSED"
-	return t
+		d.mode += "    PAUSED"
+	return d
 
 
-## The siege line (with its line break), "" in a field battle: the gate's strength, the time left and the keep clock
+## The siege line, "" in a field battle: the gate's strength, the time left and the keep clock
 ## while it runs.
 func siege_text() -> String:
 	var sim := _battle.sim
@@ -386,7 +402,7 @@ func siege_text() -> String:
 	var t := "Open town"
 	if sim.gate != null:
 		t = (
-			"Gate broken"
+			("Gate open" if sim.gate_opened else "Gate broken")
 			if sim.gate.dead
 			else "Gate %d/%d" % [ceili(sim.gate.hp), int(sim.gate.max_hp)]
 		)
@@ -397,7 +413,7 @@ func siege_text() -> String:
 			floori(sim.keep_hold),
 			int(GameData.KEEP_TAKE_TIME),
 		]
-	return t + "\n"
+	return t
 
 
 ## Seconds as m:ss, rounded up, never below 0:00.
@@ -428,36 +444,175 @@ func _clock(seconds: float) -> String:
 	return "%d:%02d" % [floori(seconds / 60.0), int(seconds) % 60]
 
 
-## The help in five pages, each short enough for the panel at 1280x800 with the 18 px font. Terrain rules come
-## from GameData.TERRAIN, numbers from GameData: the text follows the rules.
+## The help pages: the controls as tables (action | keys, mouse, pad), one page each for Camera, Select, Orders,
+## Formations and the Captain, then the rules as text pages. Every page fits the panel at 1280x800 with the 18 px font.
+## Keys come from the InputMap, numbers and terrain rules from GameData: the text follows the rules.
 static func help_pages() -> Array[String]:
-	var c := "CONTROLS   keyboard and mouse  /  gamepad\n"
-	c += "Captain mode: WASD / left stick moves the Captain, the camera follows.  Tab / right stick click: switch mode.\n"
-	c += "Command mode: WASD or the mouse at the screen edge / left stick moves the camera.\n"
-	c += "Camera: Q E or middle-mouse drag / right stick left-right turns, wheel / right stick up-down zooms.\n"
-	c += "Hold Space: shows on the ground how far your ranged troops and towers shoot (the selected troops, or all when none are), the\n"
-	c += "   enemy's reach darker, and the war cry's circle round the Captain. Keyboard only.\n"
-	c += "War cry: G / A. Troops within %d m of the Captain attack twice as fast for %d s (ready again after %d s).\n" % [
+	var pages: Array[String] = []
+	for t in help_tables():
+		var s: String = t.title.to_upper() + "\n"
+		for r: Array in t.rows:
+			s += "%s: %s\n" % [r[0], r[1]]
+		pages.append((s + t.note).strip_edges())
+	pages.append_array(
+		[
+			_counters_help(),
+			_terrain_help(),
+			_field_help(),
+			_field_help2(),
+			_siege_help().strip_edges(),
+			_siege_help2().strip_edges(),
+		]
+	)
+	return pages
+
+
+## The control pages as data: { title, rows: [[what, keys and mouse and pad, [Controls actions it covers]]], note }.
+## A test checks that every battle action of Controls is in some row.
+static func help_tables() -> Array[Dictionary]:
+	Controls.ensure()
+	var k := UiTheme.key_name
+	var h := UiTheme.hint
+	var wasd := " ".join(
+		[k.call(&"move_up"), k.call(&"move_left"), k.call(&"move_down"), k.call(&"move_right")]
+	)
+	var camera: Array = [
+		[
+			"Move the Captain (Captain mode)",
+			"%s · arrows · %s" % [wasd, UiTheme.pad_name(&"move_left")],
+			[&"move_left", &"move_right", &"move_up", &"move_down"],
+		],
+		[
+			"Move the camera (Command mode)",
+			"%s · arrows · mouse at the screen edge · %s" % [wasd, UiTheme.pad_name(&"move_left")],
+			[],
+		],
+		[
+			"Turn the camera",
+			"%s %s · middle-mouse drag · %s left-right"
+			% [k.call(&"cam_left"), k.call(&"cam_right"), UiTheme.pad_name(&"cam_left")],
+			[&"cam_left", &"cam_right"],
+		],
+		["Zoom", "mouse wheel · %s up-down" % UiTheme.pad_name(&"cam_in"), [&"cam_in", &"cam_out"]],
+		[
+			"Show how far shooters reach",
+			"hold %s (keyboard only)" % k.call(&"show_range"),
+			[&"show_range"],
+		],
+	]
+	var groups: Array[String] = []
+	var n := 1
+	for g: String in GameData.GROUPS + ["all"]:
+		groups.append("%d %s" % [n, GameData.GROUP_NAMES[g]])
+		n += 1
+	var pick := UiTheme.pad_name(&"pick")
+	var select: Array = [
+		["Select a band", "left click · %s" % pick, [&"pick"]],
+		[
+			"Add a band to the selection",
+			"Shift + left click · %s" % UiTheme.pad_name(&"pick_add"),
+			[&"pick_add"],
+		],
+		["Select with a box", "left drag · hold %s and move the camera" % pick, []],
+		[
+			"Select a group",
+			"keys 1 to 9 · the D-pad for the first four",
+			Controls.SELECT.duplicate(),
+		],
+		[
+			"Save the selection as a group",
+			"Ctrl + 1 to 9 (with nothing selected: empties it)",
+			Controls.GROUP_SET.duplicate(),
+		],
+		["Camera over a group", "press its number twice quickly", []],
+		[
+			"Clear the selection",
+			"click empty ground · %s" % UiTheme.pad_name(&"clear_pick"),
+			[&"clear_pick"],
+		],
+	]
+	var shapes: Array = []
+	var sh: Dictionary = GameData.SHAPES
+	var i := 0
+	var shape_note: String
+	for key: String in sh:
+		shapes.append(
+			[
+				sh[key].name,
+				OS.get_keycode_string(Controls.shape_keycode(i)) + " (keyboard only)",
+				[Controls.shape_action(key)],
+			]
+		)
+		i += 1
+	shape_note = "A band that holds stands in a shape; troops that do not hold are halted first. A unit whose type cannot take the shape\n"
+	shape_note += "stays in line, so a mixed selection changes only what can. Follow, Charge or Halt puts the band back in a line; a new\n"
+	shape_note += "Hold order (moving the band) keeps its shape. The plates above the cards set the shape of held troops too.\n"
+	shape_note += "The numbers of each shape are on the field rules page."
+	var captain: Array = [
+		["Switch Captain mode and Command mode", h.call(&"mode"), [&"mode"]],
+		["War cry", h.call(&"ability"), [&"ability"]],
+		["Pause and this help", h.call(&"pause"), [&"pause"]],
+		[
+			"Leave the battle",
+			"the Leave button · after the battle: %s · %s, or the Back button"
+			% [k.call(&"pause"), UiTheme.pad_name(&"leave")],
+			[&"leave"],
+		],
+		[
+			"Turn the help pages while paused",
+			"%s · %s next, Shift + %s · %s previous"
+			% [
+				k.call(&"help_next"),
+				UiTheme.pad_name(&"help_next"),
+				k.call(&"help_prev"),
+				UiTheme.pad_name(&"help_prev"),
+			],
+			[&"help_next", &"help_prev"],
+		],
+	]
+	var cry := "War cry: troops within %d m of the Captain attack twice as fast for %d s (ready again after %d s).\n" % [
 		GameData.WAR_CRY_RADIUS,
 		GameData.WAR_CRY_TIME,
 		GameData.WAR_CRY_WAIT,
 	]
-	c += "Control groups: 1 Infantry, 2 Ranged, 3 Cavalry, 4 All at the start  /  D-pad left, up, right, down. Keys 1 to 9 select a group;\n"
-	c += "   Ctrl + 1 to 9 saves the selected troops as that group (replacing it; Ctrl + number with nothing selected empties it). Press the\n"
-	c += "   number twice quickly to move the camera over the group. Groups are shown bottom right with their living troops; keyboard only.\n"
-	c += "Select troops: left click a band, Shift + click adds, left drag a box  /  X a band, Y adds, hold X and move the camera for a box.\n"
-	c += "Click empty ground / B clears the selection. Orders go to the selection.\n"
-	c += "Pause and this help: %s (B also closes it).   Leave the battle: the Leave button (Enter / A press it when focused).\n" % [
-		UiTheme.hint(&"pause"),
+	cry += "Enter never goes back, it only presses the focused button (Continue is focused while paused)."
+	return [
+		{
+			title = "Camera",
+			rows = camera,
+			note = "In Captain mode the camera follows the Captain; in Command mode you move the camera yourself. Holding %s draws on the\nground how far your shooters and towers reach (the selected troops, or all when none are), the foe's darker, and the war cry's circle."
+			% k.call(&"show_range"),
+		},
+		{
+			title = "Select troops",
+			rows = select,
+			note = "The first groups: %s. Each group is a card at the bottom: click selects it, Shift + click adds.\nOrders go to the selection."
+			% ", ".join(groups),
+		},
+		{
+			title = "Orders",
+			rows = [
+				[
+					"Hold position at the pointer",
+					"%s · right click · %s at the crosshair"
+					% [k.call(&"hold"), UiTheme.pad_name(&"hold")],
+					[&"hold"],
+				],
+				["Hold along a line", "right drag (as wide as the line, facing away from it)", []],
+				["Follow me", h.call(&"follow"), [&"follow"]],
+				["Charge", h.call(&"charge"), [&"charge"]],
+				["Halt where they stand", h.call(&"halt"), [&"halt"]],
+			],
+			note = "The iron plates above the group cards give the same orders (the Hold plate holds at the screen centre).\nHold: the line stays put, facing the nearest foe. Follow: keep formation around the Captain (no Captain: stand still).\nCharge: attack freely.",
+		},
+		{ title = "Formations", rows = shapes, note = shape_note },
+		{ title = "The Captain and the pause", rows = captain, note = cry },
 	]
-	c += "After the battle ends: Esc / B, or the Back button. Enter never goes back, it only presses the focused button.\n"
-	c += "Help pages, while paused: Tab / RB next page, Shift + Tab / LB previous page."
-	var o := "ORDERS to the selection (also listed bottom left):\n"
-	o += "   F1 or right click: Hold position at the mouse pointer  /  R1: hold at the crosshair in the screen centre\n"
-	o += "   Right drag: Hold along the dragged line, as wide as the line, facing away from it towards the foe\n"
-	o += "   F2 Follow me  /  L1        F3 Charge  /  R2        F4 Halt where they stand  /  L2\n"
-	o += "Hold = the line stays put, facing the nearest foe. Follow = keep formation around the Captain (no Captain: stand still).\n"
-	o += "Charge = attack freely.\n"
+
+
+## Counters, the charge bonus and the deployment, from GameData.
+static func _counters_help() -> String:
+	var o := "COUNTERS, CHARGES AND THE START\n"
 	var chain: Array[String] = [] # BEATS is one cycle: follow it round once
 	var g: String = GameData.BEATS.keys()[0]
 	for i in GameData.BEATS.size() + 1:
@@ -480,12 +635,16 @@ static func help_pages() -> Array[String]:
 	o += "No bonus against infantry that stands still and is hit from the front (braced), and none in forest or marsh. Pull back and charge again.\n"
 	o += "BEFORE THE BATTLE: it starts paused, the zone where you may stand is outlined. Select troops, then right click to place\n"
 	o += "them at the point or right drag a line to place them along it; Start begins the battle. Defending a town: a line\n"
-	o += "that starts on a wall or tower puts ranged troops and infantry on it, the rest stand inside behind it. Troops on walls take no orders."
+	o += "that starts on a wall or tower puts ranged troops and infantry on it, the rest stand inside behind it. In battle the same\n"
+	o += "orders take them up and down by the stair doors (see the siege page)."
+	return o
+
+
+static func _terrain_help() -> String:
 	var t := "TERRAIN   works the same for every side\n"
 	for k: String in GameData.TERRAIN:
 		t += "%s: %s\n" % [GameData.TERRAIN[k].name, GameData.TERRAIN[k].desc]
-	t += _siege_help()
-	return [c, o, t.strip_edges(), _field_help(), _field_help2()]
+	return t.strip_edges()
 
 
 ## All the pages as one text.
@@ -495,6 +654,11 @@ static func help_text() -> String:
 
 ## The field rules page, numbers from GameData. Page 4 is full at 18 px: later rules go on `_field_help2`.
 static func _field_help() -> String:
+	var shooter: Dictionary = { } # every shooter has the same close-in rule: the first one tells its numbers
+	for k: String in GameData.UNITS:
+		if GameData.UNITS[k].has("min_reach"):
+			shooter = GameData.UNITS[k]
+			break
 	var t := "FIELD RULES   the same for every side\n"
 	t += "FACING: a melee hit from within %d degrees of the front of the target is a front hit. From the sides (up to %d degrees round) it\n" % [
 		roundi(rad_to_deg(acos(GameData.FLANK_COS))),
@@ -505,7 +669,11 @@ static func _field_help() -> String:
 		GameData.REAR_DMG,
 	]
 	t += "fought; troops holding a line face the way the line faces. Infantry that stands still braces against a charge from the front\n"
-	t += "only: a charge into its side or back gets the full bonus.\n"
+	t += "only: a charge into its side or back gets the full bonus. A shooter with a foe within %d m hits it as weak melee (x%.1f damage,\n" % [
+		roundi(shooter.min_reach),
+		shooter.melee_dmg / shooter.dmg,
+	]
+	t += "the sides count, no charge); farther off it shoots as usual.\n"
 	var m: Dictionary = GameData.MORALE
 	t += "MORALE: every troop has morale (the Captain has none and never routs). It falls when an ally dies within %d m, when it is hit\n" % roundi(m.ally_death_r)
 	t += "from the side or behind, when a charge lands on it, when %d or more foes stand round it and outnumber its friends %s to 1, and when\n" % [
@@ -513,13 +681,30 @@ static func _field_help() -> String:
 		str(snappedf(m.outnumber_ratio, 0.1)),
 	]
 	t += "the Captain falls. It recovers with no foe within %d m, and near the Captain. At zero the unit routs: it ignores orders, runs from\n" % roundi(m.calm_r)
-	t += "the foe at x%.1f speed and is cut down from behind. A routed unit with no foe within %d m rallies and returns to its line; one that\n" % [
+	t += "the foe at x%.1f speed and is cut down from behind. A routed unit with no foe within %d m rallies and takes the order its band has\n" % [
 		m.rout_speed,
 		roundi(m.rally_safe),
 	]
-	t += "reaches the edge of the field has fled and survives. Markers over a band: amber chevron = wavering (morale low), red double chevron =\n"
-	t += "routing; the group rows of the order menu count them as \"(n wavering, n routing)\". A battle ends when a side has nobody left fighting: armies are beaten, not\n"
-	t += "killed. Humans and the Dead follow the same rules; only their units' numbers differ."
+	t += "now; one that reaches the edge of the field has fled and survives.\n"
+	var crumblers: Array[String] = [] # the factions whose units do not run (UNITS `breaks`)
+	for k: String in GameData.UNITS:
+		var u: Dictionary = GameData.UNITS[k]
+		if u.get("breaks", "rout") == "crumble" and GameData.FACTIONS.has(u.get("faction", "")):
+			var fname: String = GameData.FACTIONS[u.faction].name
+			if not crumblers.has(fname):
+				crumblers.append(fname)
+	if not crumblers.is_empty():
+		t += "%s do not run: at zero their units crumble, fighting on at their order while they lose %d%% of their hit points a\n" % [
+			" and ".join(crumblers),
+			roundi(m.crumble_rate * 100.0),
+		]
+		t += "second, until their morale is back above %d%% (their banner is red too).\n" % roundi(
+			m.waver_at * 100.0
+		)
+	t += "BANNERS: each band has a banner over it (its troop's picture on its side's colour). Its frame is amber when the band wavers (morale\n"
+	t += "low), red when it routs, gold when you have it selected; the Captain, alone, gets a gold ring. A group's card has an amber frame\n"
+	t += "when a third of it wavers, red when a third runs or crumbles. A battle ends when a side has nobody left fighting: armies are beaten, not\n"
+	t += "killed. Every side follows these rules; units differ in their numbers and in how they break (run or crumble)."
 	return t
 
 
@@ -527,15 +712,12 @@ static func _field_help() -> String:
 static func _field_help2() -> String:
 	var t := "FIELD RULES (continued)\n"
 	var sh: Dictionary = GameData.SHAPES
-	var keys: Array[String] = []
-	var i := 0
-	for k: String in sh:
-		keys.append("%s %s" % [OS.get_keycode_string(Controls.shape_keycode(i)), sh[k].name])
-		i += 1
-	t += "SHAPES: a band that holds stands in a shape. %s set the selection's shape (keyboard only; troops that do not hold are halted\n" % ", ".join(keys)
-	t += "first). A unit whose type cannot take the shape stays in line, so a mixed selection changes only what can. Follow, Charge or\n"
-	t += "Halt puts the band back in a line; a new Hold order (moving the band) keeps its shape.\n"
-	t += "%s: %.1f m between files, %.1f m between ranks.\n" % [sh.line.name, sh.line.file, sh.line.row]
+	t += "SHAPES: a band that holds stands in a shape (the Formations page tells how to set one).\n"
+	t += "%s: %.1f m between files, %.1f m between ranks.\n" % [
+		sh.line.name,
+		sh.line.file,
+		sh.line.row,
+	]
 	t += "%s (infantry only): %.1f m by %.1f m, walks at x%.1f speed. It takes x%.1f arrow damage and x%.1f of a charge bonus (never\n" % [
 		sh.wall.name,
 		sh.wall.file,
@@ -575,25 +757,12 @@ static func _siege_help() -> String:
 			("%d hit points at wall level %d" if n == 1 else "%d at level %d") % [hp[n], n]
 		)
 	t += "The gate has %s (times the battle size) and breaks for good.\n" % ", ".join(levels)
-	t += "Your own troops can pass your gate; the enemy must break it.\n"
+	t += "Your own troops can pass your gate; the enemy must break it or open it from inside.\n"
 	t += "Melee troops batter it, arrows do only %d %% damage and cavalry %d %%.\n" % [
 		roundi(gate.ranged_in * 100.0),
 		roundi(gate.cav_in * 100.0),
 	]
 	t += "%s: %s.\n" % [GameData.WALL_TOP.name, GameData.WALL_TOP.desc]
-	var climbers: Array[String] = []
-	for g: String in GameData.CLIMB_GROUPS:
-		climbers.append(GameData.GROUP_NAMES.get(g, "the hero").to_lower())
-	t += "Ladders: the attacker's %s climb them, %d s up, %d at once, fight on the wall-top, then go down into the town.\n" % [
-		" and ".join(climbers),
-		roundi(GameData.CLIMB_TIME),
-		GameData.LADDER_CLIMBERS,
-	]
-	t += "The computer's infantry uses the ladders only once the gate is down; your own units climb when you send them to a ladder.\n"
-	t += "Cavalry and ranged troops never climb. Infantry on a wall fights there within %d m and climbers in their last %d s up.\n" % [
-		roundi(GameData.WALL_FIGHT_R),
-		roundi(GameData.CLIMB_EXPOSED),
-	]
 	var arcs: Array[String] = []
 	for k: String in GameData.UNITS:
 		if GameData.UNITS[k].get("arc", false):
@@ -615,6 +784,34 @@ static func _siege_help() -> String:
 	return t
 
 
+## The siege's way up the wall: stair doors for the defenders, ladders for the attackers (numbers from GameData).
+static func _siege_help2() -> String:
+	var t := "SIEGE: STAIRS AND LADDERS\n"
+	t += "STAIR DOORS inside the wall: when you defend, right click or drag on the wall-top with troops selected.\n"
+	t += "The selected ranged troops and infantry walk to the nearest door, climb for %d s and take the places nearest the point (the rest wait by the door).\n" % roundi(
+		GameData.STAIR_TIME
+	)
+	t += "Follow, Charge or a Hold on the ground bring troops on the wall down by the nearest door; Halt keeps them up. Nobody passes a door with a foe standing on it.\n"
+	var climbers: Array[String] = []
+	for g: String in GameData.CLIMB_GROUPS:
+		climbers.append(GameData.GROUP_NAMES.get(g, "the hero").to_lower())
+	t += "Ladders: the attacker's %s climb them, %d s up, %d at once, fight on the wall-top, then go down a stair door into the town.\n" % [
+		" and ".join(climbers),
+		roundi(GameData.CLIMB_TIME),
+		GameData.LADDER_CLIMBERS,
+	]
+	t += "A charging one that cannot reach its foe goes to the nearer of the gate and a ladder with a free place; any one at a foot climbs.\n"
+	t += "%d climbers in the town who stand at the inner gate for %d s with no defender there open it for good.\n" % [
+		GameData.GATE_OPENERS,
+		roundi(GameData.GATE_OPEN_TIME),
+	]
+	t += "Cavalry and ranged troops never climb. Infantry on a wall fights there within %d m and climbers in their last %d s up.\n" % [
+		roundi(GameData.WALL_FIGHT_R),
+		roundi(GameData.CLIMB_EXPOSED),
+	]
+	return t
+
+
 ## Light text on the 3D view: the theme's body font, a dark outline to read over any ground.
 func _label(parent: Node, size: int, outline := true) -> Label:
 	var l := Label.new()
@@ -626,16 +823,6 @@ func _label(parent: Node, size: int, outline := true) -> Label:
 		l.add_theme_constant_override("outline_size", 6)
 	parent.add_child(l)
 	return l
-
-
-## The always-on order menu: dark iron plate with an iron frame, so the battlefield stays visible behind it.
-func _panel(alpha := 0.78) -> PanelContainer:
-	var p := PanelContainer.new()
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := UiTheme.box(Color(0.05, 0.05, 0.055, alpha), IRON, 3)
-	sb.set_content_margin_all(12)
-	p.add_theme_stylebox_override("panel", sb)
-	return p
 
 
 ## A hidden full-screen centring container holding a parchment panel (UiTheme) with a VBox, which is its meta "box".
@@ -662,6 +849,10 @@ func _build_help() -> void:
 	_help.set_meta("title", page)
 	var body := UiTheme.label(v, "", FONT)
 	_help.set_meta("body", body)
+	var table := VBoxContainer.new() # the control pages: a title, action | keys rows, a note
+	table.add_theme_constant_override("separation", 8)
+	v.add_child(table)
+	_help.set_meta("table", table)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	v.add_child(row)

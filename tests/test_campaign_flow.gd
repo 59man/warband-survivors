@@ -199,10 +199,14 @@ func test_a_stale_result_is_ignored_without_a_pending_battle() -> void:
 	T.ok(not s.flow_visible(), "no pending battle, no panel")
 
 
-func test_auto_resolve_only_with_the_odds() -> void:
+func test_auto_resolve_offered() -> void:
 	var even := _scene(_field(1))
 	T.near(even.current.odds(), 1.0, 0.001, "odds 1")
-	T.ok(not even.flow_x.visible, "not offered at odds 1")
+	T.ok(even.flow_x.visible, "offered at even odds too")
+	T.eq(even.flow_x.text, "Auto-resolve", "plain label")
+	var siege := _scene(_siege())
+	T.eq(siege.current.state.pending_battle.kind, "siege", "a siege battle")
+	T.ok(siege.flow_x.visible, "offered for a siege")
 	var strong := _scene(_field(4))
 	T.near(
 		strong.current.odds(),

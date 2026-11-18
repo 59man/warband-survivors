@@ -54,6 +54,12 @@ func test_siege_view_has_a_city() -> void:
 	T.eq(view.city.piece_count("house"), 4, "four houses")
 	T.eq(view.city.piece_count("barracks"), 1, "barracks")
 	T.eq(view.city.piece_count("market"), 1, "market")
+	T.eq(view.city.piece_count("door"), sim.doors.size(), "a door arch at every stair door")
+	T.ok(sim.doors.size() >= 2, "the town has stair doors")
+	for t: Transform3D in view.city.piece_transforms("door"):
+		var face := Vector2(t.origin.x, t.origin.z)
+		T.ok(absf(face.x - sim.gate_rect.end.x) < 0.01, "a door stands in the wall's inner face: %s" % face)
+		T.ok((t.basis * Vector3(-1, 0, 0)).x > 0.99, "its front looks into the town")
 
 
 func test_field_battle_has_no_city() -> void:
@@ -79,6 +85,16 @@ func test_gate_break_swaps_the_doors() -> void:
 	T.eq(view.city.piece_count("gate_broken"), 1, "broken gate shown")
 	view.city.break_gate() # a second call changes nothing
 	T.eq(view.city.piece_count("gate_broken"), 1, "still one")
+
+
+## The attacker's climbers opened the gate (BattleSim._open_gate): it is dead to the sim but drawn open, not broken.
+func test_opened_gate_drawn_open() -> void:
+	sim.gate_opened = true
+	sim._open_gate("gate_opened")
+	view.sync(1.0, 0.016)
+	T.eq(view.city.piece_count("gate_open"), 1, "drawn open")
+	T.eq(view.city.piece_count("gate_broken"), 0, "not broken")
+	T.eq(view.city.piece_count("gate"), 0, "shut gate hidden")
 
 
 func test_gate_opens_for_its_own_side() -> void:
@@ -138,7 +154,7 @@ func test_wall_pieces_tile_a_rect_end_to_end() -> void:
 
 
 func test_every_kit_piece_loads() -> void:
-	for p in ["wall", "gate", "gate_open", "gate_broken", "keep", "house", "barracks", "market"]:
+	for p in ["wall", "gate", "gate_open", "gate_broken", "keep", "house", "barracks", "market", "door"]:
 		var path := "res://assets/models/city/%s.glb" % p
 		T.ok(ResourceLoader.exists(path), "%s exists" % path)
 		var scene := load(path) as PackedScene

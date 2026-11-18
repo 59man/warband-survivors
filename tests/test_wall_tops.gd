@@ -1,6 +1,6 @@
 extends RefCounted
 ## Wall-tops and posts: the siege defender's ranged troops (and infantry it posts there) stand on the walls, take no
-## orders, and only ranged attacks (and climbers, test_ladders.gd) reach them. Needs the tree for the view check.
+## group orders of the computer, and only ranged attacks (and climbers, test_ladders.gd) reach them. Needs the tree for the view check.
 
 var tree: SceneTree
 
@@ -166,6 +166,8 @@ func test_wall_units_never_move() -> void:
 		T.eq(s.units[id].pos, at[id], "wall unit %d stayed" % id)
 
 
+## Group orders (give_order: the computer's) skip wall units; a person's order to them followed at once by Halt leaves
+## them on the wall where they stand (a ground order alone takes them down the stairs: test_stairs.gd).
 func test_orders_skip_wall_units() -> void:
 	var s := siege({ spearman = 10 }, { archer = 300 })
 	var wall: Array[int] = []

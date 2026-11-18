@@ -242,7 +242,12 @@ them.
   8 m wall across the whole map, the town behind it and the keep at the back; ladders stand at fixed spots, infantry
   climbs them and fights on the wall-top (the computer uses them only after the gate falls); infantry may stand on
   the walls. The computer besieges, assaults, sallies and lifts sieges by the same rules. How ladders should help
-  more is an open owner question (`docs/user_task.md` task 18).
+  more was an owner question, answered in phase C.
+- **Built in phase C (2026-11-18):** Charge sends free attacking infantry and the hero to the nearer of the gate and
+  a ladder with a free place, for every side; 6 climbers who stand at the inner gate for 5 s with no defender near open
+  it for good. Stair doors on the town side take troops up (3 s) and down the wall; attackers on the wall-top go down
+  into the town by them. On the map the ladder chip shows the ladders built per turn and when the next is ready,
+  leaving a siege asks first, and auto-resolve is offered before every battle.
 
 ### 10.4 Rosters: classes, subclasses, tiers
 
@@ -310,7 +315,7 @@ and will be tuned by playing; the mechanics are the design. They apply to every 
 | Size | Body radius, for crowding and formations |
 | Armour | Reduces damage taken (to be built) |
 | Armour piercing | Share of the unit's damage that ignores armour (to be built) |
-| Morale | How much it endures before it breaks and runs (built in phase 3; the Dead too, for now) |
+| Morale | How much it endures before it breaks and runs (built in phase 3; the Dead crumble instead, phase C) |
 | Tier, cost, upkeep | Place in the roster and price |
 | Promotes to | The next tier, after surviving enough battles |
 
@@ -446,6 +451,13 @@ rulings and measured results in `docs/plans/phase-3-notes.md` and `docs/decision
   crossings or covers them with archers and forces the bridge and the ford.
 - **After the battle.** The beaten side's surviving armies retreat to their home city and cannot move that round;
   auto-resolve lets the loser keep a quarter and counts morale.
+
+**Changed in phase C (2026-11-18, owner's playtest notes)**, `docs/plans/phase-c-fixes-and-ui.md`:
+- **Morale** losses count 35 % less (`MORALE.loss_scale`). A rallied unit joins its group's current order.
+- **The Dead crumble** instead of routing (unit field `breaks = "crumble"`): at morale zero they keep their order and
+  fight, losing 4 % of their max health a second until morale returns above the waver mark.
+- **Bows** reach 1.5 x further (hunter 19 m, archer 23 m, Hexer 17 m). A shooter with a foe inside `min_reach` (4 m)
+  fights it in melee at 0.4 x its damage (`melee_dmg`).
 
 ## 11. Controls
 
@@ -602,6 +614,10 @@ Detailed steps for each phase are in the implementation plan, written after this
 - Phase 2 (built 2026-11-15, owner's exit test pending): archers on wall-tops, towers that shoot, gate battering,
   garrison placement before a siege, siege plans for the computer and a 15-minute siege limit, gate damage that stays
   on the city and is repaired, village / town / city layouts. Numbers in `docs/decisions.md` "Siege balance (phase 2)".
+- Phases A, B, 3 and C (2026-11-16 to 2026-11-18): the owner's playtest fixes, the siege rework, battle depth (see
+  10.3 and 10.5) and a UI pass after `docs/plans/ui-design-pass.md`: a battle command bar with a unit card per group,
+  a top bar, banners over bands, unit cards in the battle, result, town and map panels, help as tables, a menu
+  backdrop.
 - A scripted Blender pipeline that builds the ten unit models and the city kit.
 - Measured: 400 units drawn at 330-450 fps on the desktop integrated GPU; the real game holds 60 fps (vsync cap)
   at the peak of `last_stand` (`docs/decisions.md`).

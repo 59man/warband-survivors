@@ -62,12 +62,13 @@ func follow(point: Vector2, dt: float) -> void:
 	focus = focus.lerp(point, 1.0 - exp(-FOLLOW_RATE * dt))
 
 
-func ground_point(screen_pos: Vector2) -> Vector2:
+## Where the ray through `screen_pos` meets the level plane `height` metres up (the ground by default), as a sim point.
+func ground_point(screen_pos: Vector2, height := 0.0) -> Vector2:
 	var o := camera.project_ray_origin(screen_pos)
 	var n := camera.project_ray_normal(screen_pos)
 	if n.y > -0.0001:
 		return focus # parallel or upward: cannot happen at pitch 55
-	var hit := o + n * (-o.y / n.y)
+	var hit := o + n * ((height - o.y) / n.y)
 	return Vector2(hit.x, hit.z)
 
 

@@ -1,0 +1,188 @@
+extends RefCounted
+## Task 12 (UI fixes 7 to 10): the help as tables that fit 1280x800 and list every battle action, the campaign help in
+## pages, the menu backdrop, town name bands that never meet, and the deploy hint that goes after the first placement.
+
+const SCREEN := Vector2(1280, 800)
+const NOT_BATTLE := ["map_city", "map_end_turn", "city_panel", "campaign_help", "reroll"] # campaign and menu actions
+
+var tree: SceneTree
+var vp: SubViewport
+var _size := Settings.battle_size # the quick battle menu loads the owner's settings into this static: put it back
+
+
+func needs_tree() -> bool:
+	return true
+
+
+func setup() -> void:
+	Controls.ensure()
+	vp = SubViewport.new()
+	vp.size = Vector2i(1280, 800)
+	tree.root.add_child(vp)
+
+
+func teardown() -> void:
+	Settings.battle_size = _size
+	vp.free()
+
+
+func _battle(preset := "skirmish") -> Battle:
+	var b: Battle = load("res://game/battle.tscn").instantiate()
+	vp.add_child(b)
+	b.start(Presets.make(preset, 1))
+	return b
+
+
+func _labels(root: Node, out: Array[Label] = []) -> Array[Label]:
+	for ch in root.get_children():
+		if ch is Label and (ch as Label).is_visible_in_tree():
+			out.append(ch)
+		_labels(ch, out)
+	return out
+
+
+func test_every_help_page_fits_the_screen_at_18_px() -> void:
+	var b := _battle()
+	b.set_paused(true)
+	var panel: Control = b.hud._help.get_child(0)
+	var n := BattleHud.help_pages().size()
+	T.ok(n >= 9, "five control pages and the rules pages: %d" % n)
+	for i in n:
+		b.hud.show_help_page(i)
+		var s := panel.get_combined_minimum_size()
+		T.ok(s.x <= SCREEN.x and s.y <= SCREEN.y, "page %d needs %s" % [i + 1, s])
+		for l in _labels(panel):
+			T.ok(
+				l.get_theme_font_size(&"font_size") >= 18,
+				"page %d: '%s' is 18 px or more" % [i + 1, l.text.left(20)],
+			)
+
+
+func test_the_control_pages_are_tables_and_list_every_battle_action() -> void:
+	var tables := BattleHud.help_tables()
+	T.eq(tables.size(), 5, "Camera, Select, Orders, Formations, Captain")
+	var listed := { }
+	for t in tables:
+		T.ok(t.rows.size() >= 3, "%s has rows" % t.title)
+		for r: Array in t.rows:
+			T.eq(r.size(), 3, "a row is what, keys, actions")
+			for a in r[2]:
+				listed[a] = true
+	for a in InputMap.get_actions():
+		if a.begins_with("ui_") or a.contains("/") or NOT_BATTLE.has(a):
+			continue
+		T.ok(listed.has(a), "the help lists %s" % a)
+	var b := _battle()
+	b.set_paused(true)
+	b.hud.show_help_page(0)
+	T.ok(
+		b.hud._help.get_meta("table").visible and not b.hud._help.get_meta("body").visible,
+		"a control page shows its table",
+	)
+	b.hud.show_help_page(tables.size())
+	T.ok(
+		not b.hud._help.get_meta("table").visible and b.hud._help.get_meta("body").visible,
+		"a rules page shows text",
+	)
+
+
+func test_the_rules_text_has_no_faction_or_unit_key() -> void:
+	var t := BattleHud.help_text()
+	T.ok(not t.contains("The Dead"), "no hard-coded Dead")
+	T.ok(not t.contains("Humans and"), "no Humans and ... line")
+	T.ok(t.contains("Every side follows these rules"), "the rules are the same for every side")
+	for f: String in GameData.FACTIONS:
+		var crumbles := GameData.UNITS.values().any(
+			func(u: Dictionary) -> bool:
+				return u.get("faction", "") == f and u.get("breaks", "rout") == "crumble",
+		)
+		T.eq(
+			t.contains(GameData.FACTIONS[f].name + " do not run"),
+			crumbles,
+			"crumble sentence for %s" % f,
+		)
+	T.ok(
+		t.contains("A shooter with a foe within 4 m"),
+		"the close-in rule from the shooters' min_reach",
+	)
+	T.ok(not t.contains("its ranged troops"), "the stair door sentence is clear")
+
+
+func test_the_campaign_help_has_pages_that_fit() -> void:
+	var h := CampaignHelp.new()
+	vp.add_child(h)
+	h.open()
+	var panel: Control = h.get_child(1).get_child(0)
+	var n := CampaignHelp.pages().size()
+	T.ok(n >= 2, "paged")
+	for i in n:
+		h.show_page(i)
+		var s := panel.get_combined_minimum_size()
+		T.ok(s.x <= SCREEN.x and s.y <= SCREEN.y, "campaign help page %d needs %s" % [i + 1, s])
+	h.show_page(1, true)
+	T.eq(h.page(), 0, "next wraps round")
+
+
+func test_the_menu_backdrop_exists_loads_and_fills_the_menus() -> void:
+	T.ok(ResourceLoader.exists(UiTheme.BACKDROP), "assets/ui/backdrop.png exists")
+	var tex := load(UiTheme.BACKDROP) as Texture2D
+	T.ok(
+		tex != null and tex.get_width() >= 1280 and tex.get_height() >= 800,
+		"it loads at 1280x800 or more",
+	)
+	for path in ["res://game/main_menu.tscn", "res://game/quick_battle.tscn"]:
+		var m: Control = load(path).instantiate()
+		vp.add_child(m)
+		var t := m.get_children().filter(
+			func(c: Node) -> bool:
+				return c is TextureRect,
+		)
+		T.eq(t.size(), 1, "%s has one backdrop" % path)
+		T.eq((t[0] as TextureRect).texture, tex, "it is the backdrop picture")
+		m.free()
+
+
+func test_quick_battle_describes_the_focused_preset() -> void:
+	var q: Control = load("res://game/quick_battle.tscn").instantiate()
+	vp.add_child(q)
+	for i in Presets.names().size():
+		q._describe(Presets.names()[i])
+		T.ok(q._desc.text != "", "%s has a description" % Presets.names()[i])
+	q.free()
+
+
+func test_town_name_bands_never_meet_in_any_size() -> void:
+	for size in ["village", "town", "city"]:
+		var c := Campaign.create(1)
+		c.state.cities[0].size = size
+		var s := CityScreen.new()
+		vp.add_child(s)
+		s.open(c, 0)
+		var rects := s.label_rects()
+		var keys := rects.keys()
+		for i in keys.size():
+			T.ok(CityScreen.PLAN_RECT.encloses(rects[keys[i]]), "%s: %s inside the plan"
+				% [size, keys[i]])
+			for j in range(i + 1, keys.size()):
+				T.ok(
+					not (rects[keys[i]] as Rect2).intersects(rects[keys[j]]),
+					"%s: the names of %s and %s meet" % [size, keys[i], keys[j]],
+				)
+		s.free()
+
+
+func test_the_deploy_hint_shows_and_goes_after_the_first_placement() -> void:
+	var b := _battle()
+	T.ok(b.hud.deploy_visible() and b.hud.deploy_hint_visible(), "the hint shows in deployment")
+	var l := _labels(b.hud._deploy).filter(
+		func(x: Label) -> bool:
+			return x.text.begins_with("Drag"),
+	)
+	T.eq(l.size(), 1, "one hint line")
+	T.eq((l[0] as Label).text, "Drag to place a group; start when ready", "the line")
+	b.select_group("all")
+	var zone := b.sim.deploy_zone(b.human)
+	var p := zone.get_center()
+	b.line_order(p - Vector2(10, 0), p + Vector2(10, 0))
+	T.ok(not b.hud.deploy_hint_visible(), "gone after the first placement")
+	T.ok(b.hud.deploy_visible(), "the Start button stays")

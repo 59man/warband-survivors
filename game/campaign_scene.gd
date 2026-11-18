@@ -2,11 +2,13 @@ class_name CampaignScene
 extends Node
 ## The campaign as a scene: owns the Campaign (static `current`, so it survives a battle scene), shows the map, saves
 ## slot "auto" at the start of every human turn, and has the in-game menu (Esc / Start): Save, Load, Quit to main menu.
-## A battle is handed over from here: the pre-battle panel (Fight, Auto-resolve when the odds allow) sets
-## Battle.pending and Battle.return_scene and changes scene; when the battle scene comes back, _ready applies
-## Battle.last_result with Battle.last_setup and shows what was lost. The same panel shows the end of the campaign.
-## Dev aid: `-- --campaign-shot=<prefix>` (given to the main menu) saves <prefix>_map.png, _path.png,
-## _city.png, _city_panel.png, _menu.png, _help.png, _siege_waiting.png, _siege_ready.png, _siege_own.png (the side panel in a
+## A battle is handed over from here: the pre-battle panel (both armies as UnitCards, one per troop type, a strength-balance
+## bar, the ground; Fight and Auto-resolve, always both) sets Battle.pending and Battle.return_scene and changes scene; when
+## the battle scene comes back, _ready applies Battle.last_result with Battle.last_setup and the result panel shows the same
+## cards with their losses under a gold (victory) or blood-red (defeat) heading. The same panel shows the end of the campaign.
+## Dev aid: `-- --campaign-shot=<prefix> [--battle-panels]` (given to the main menu; the flag adds _battle_field.png and the two
+## result panels _result_victory.png and _result_defeat.png) saves <prefix>_map.png, _path.png,
+## _city.png, _city_panel.png, _menu.png, _help.png (and _help2.png, _help3.png: the other help pages), _siege_waiting.png, _siege_ready.png, _siege_own.png (the side panel in a
 ## siege), _battle_sally.png and _battle.png (the pre-battle panel), then quits. It saves to
 ## user://shot_saves, never to the real slots. With `--shot=<prefix2>` as well it then fights that siege and Battle
 ## takes its pictures.
@@ -17,23 +19,50 @@ const BATTLE_SCENE := "res://game/battle.tscn"
 const SHOT_SAVES := "user://shot_saves"
 const SLOT_ROWS: Array[String] = ["slot1", "slot2", "slot3"]
 
+const CARDS_WIDTH := 800.0 # a row of cards wraps at this width
+
 static var current: Campaign
 static var save_dir := SaveGame.DIR
 
 var map: MapScreen
 var city_screen: CityScreen
 var flow_a: Button # the panel's first button: Fight, Continue or Main menu
-var flow_x: Button # its second button: Auto-resolve, shown only when it is offered
+var flow_x: Button # its second button: Auto-resolve before a battle, hidden on the summary
 var menu_open := false
 var ui_sound: UiSound
 var _layer: CanvasLayer
 var _flow: Control
 var _flow_mode := "" # "battle", "summary" or "over"
 var _flow_title: Label
+var _flow_plate: PanelContainer # the heading's plate: bare for a question, iron and gold for a victory, blood red for a defeat
+var _flow_tone := ""
+var _flow_panel: PanelContainer
 var _flow_body: Label
+var _flow_ground: HBoxContainer # the ground icon and its name, field battles only
+var _ground_icon: GroundIcon
+var _flow_sides: VBoxContainer # per side a heading and a flow of UnitCards; the balance bar sits between them
+var _side_heads: Array[Label] = []
+var _side_swatches: Array[ColorRect] = []
+var _side_cards: Array[HFlowContainer] = []
+var _balance_row: HBoxContainer
+var _balance: TopBar.Balance
 var _menu: Control
 var _menu_buttons := { }
 var _menu_msg: Label
+
+
+## An ink icon in pen colour on the parchment (the ground of a field battle).
+class GroundIcon:
+	extends Control
+	var kind := ""
+
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(36, 36)
+
+
+	func _draw() -> void:
+		InkIcons.draw(self, Rect2(Vector2.ZERO, size), kind)
 
 
 ## "turn 4, 2026-11-15 12:30" for a loadable save, a short reason for the others. `entry` is a SaveGame.slots() row.
@@ -120,6 +149,8 @@ func _advance() -> void:
 				"VICTORY" if won else "DEFEAT",
 				"%s now holds every city." % name if won else "%s has taken the home city." % name,
 				"Main menu",
+				"",
+				"victory" if won else "defeat",
 			)
 		_:
 			show_map()
@@ -127,7 +158,8 @@ func _advance() -> void:
 
 
 ## The pending battle as the person sees it: {kind (text), mine (the faction that is the person's side), city (name
-## or ""), roles (the two side names), factions: [attacker, defender], troops: [attacker, defender]}.
+## or ""), ground (an InkIcons kind, "" in a siege), roles (the two side names), factions: [attacker, defender],
+## troops: [attacker, defender] (counts), units: [{unit key: count}, ..] (what each side brings, Campaign.battle_units)}.
 func _battle_info() -> Dictionary:
 	var st := current.state
 	var pb := st.pending_battle
@@ -145,47 +177,123 @@ func _battle_info() -> Dictionary:
 		var from: String = CampaignData.MAP.nodes[pb.node].city
 		kind = "Sally from " + from if mine == att.faction else "Sally against you: " + from
 		roles = ["Sally", "Besiegers"]
-	var attackers := 0
-	for id: int in pb.get("attacker_armies", [pb.attacker]):
-		attackers += _count(st.armies[current.army_index(id)].units)
-	if pb.get("sally", false):
-		attackers += _count(st.cities[pb.city].garrison)
-	var defenders := 0
-	for id: int in pb.defender_armies:
-		defenders += _count(st.armies[current.army_index(id)].units)
-	if pb.kind == "siege":
-		defenders += _count(st.cities[pb.city].garrison)
+	var units := current.battle_units()
 	return {
 		kind = kind,
 		mine = mine,
 		city = city,
+		ground = "" if pb.kind == "siege" else CampaignData.MAP.nodes[pb.node].ground,
 		roles = roles,
 		factions = [att.faction, def],
-		troops = [attackers, defenders],
+		troops = [_count(units[0]), _count(units[1])],
+		units = units,
 	}
 
 
 func _show_battle_panel() -> void:
 	var info := _battle_info()
-	var body := ""
+	_show_flow("battle", info.kind, "", "Fight", "Auto-resolve")
+	_flow_sides.visible = true
+	_fill_sides(info, null)
+	if info.ground != "":
+		_ground_icon.kind = info.ground
+		_ground_icon.queue_redraw()
+		(_flow_ground.get_child(1) as Label).text = "Ground: " + CampaignData.GROUND[info.ground].name
+		_flow_ground.visible = true
+	var o := current.odds() # the person's side over the other
+	var mine_share := 1.0 if is_inf(o) else o / (1.0 + o)
+	var left := mine_share if info.mine == info.factions[0] else 1.0 - mine_share
+	_balance.shares = [left, 1.0 - left]
+	_balance.colours = [_colour(info.factions[0]), _colour(info.factions[1])]
+	_balance.tooltip_text = "Strength of the two armies: %s %d%%, %s %d%%" % [
+		_faction_name(info.factions[0]),
+		roundi(left * 100.0),
+		_faction_name(info.factions[1]),
+		roundi((1.0 - left) * 100.0),
+	]
+	_balance.queue_redraw()
+	_balance_row.visible = true
+
+
+## The cards of side `i` (0 attacks), in the order of GameData.UNITS.
+func cards(i: int) -> Array[UnitCard]:
+	var out: Array[UnitCard] = []
+	for c in _side_cards[i].get_children():
+		out.append(c)
+	return out
+
+
+## The balance bar's two shares (attacker, defender); the person's side is the odds' numerator.
+func balance_shares() -> Array[float]:
+	return _balance.shares
+
+
+## The InkIcons kind of the ground the pre-battle panel shows, "" when it shows none (a siege).
+func ground_kind() -> String:
+	return _ground_icon.kind if _flow_ground.visible else ""
+
+
+## "victory", "defeat", "draw" or "" (a question): the heading's tone.
+func title_tone() -> String:
+	return _flow_tone
+
+
+func title_plate_colour() -> Color:
+	return (_flow_plate.get_theme_stylebox(&"panel") as StyleBoxFlat).bg_color
+
+
+func flow_panel_rect() -> Rect2:
+	return _flow_panel.get_global_rect()
+
+
+## Fills both sides' heading and cards from `info`; with a result `res` the cards show the survivors and their losses.
+func _fill_sides(info: Dictionary, res: Variant) -> void:
 	for i in 2:
-		body += "%s: %s, %d troops\n" % [
-			info.roles[i],
-			_faction_name(info.factions[i]),
-			info.troops[i],
-		]
-	_show_flow(
-		"battle",
-		info.kind,
-		body.strip_edges(),
-		"Fight",
-		"Auto-resolve" if current.odds() >= CampaignData.AUTO_RESOLVE_ODDS else "",
-	)
+		var lost := 0
+		var row := _side_cards[i]
+		for c in row.get_children():
+			row.remove_child(c)
+			c.queue_free()
+		for k: String in GameData.UNITS:
+			var start: int = info.units[i].get(k, 0)
+			if start <= 0:
+				continue
+			var gone: int = res.lost[i].get(k, 0) if res != null else 0
+			lost += gone
+			var card := UnitCard.new()
+			card.mouse_filter = Control.MOUSE_FILTER_PASS
+			card.set_troop(
+				GameData.UNITS[k].icon,
+				start - gone,
+				(start - gone) / float(start),
+				0,
+				_colour(info.factions[i]),
+			)
+			var nm: String = GameData.UNITS[k].name
+			if res != null:
+				card.set_loss(gone)
+				card.tooltip_text = "%s: %d of %d left, %d lost" % [nm, start - gone, start, gone]
+			else:
+				card.tooltip_text = "%s: %d" % [nm, start]
+			row.add_child(card)
+		var head := "%s: %s, " % [info.roles[i], _faction_name(info.factions[i])]
+		if res == null:
+			head += "%d troops" % info.troops[i]
+		else:
+			head += "lost %s" % ("%d of %d troops" % [lost, info.troops[i]] if lost > 0 else "nobody")
+		_side_heads[i].text = head
+		_side_swatches[i].color = _colour(info.factions[i])
 
 
-## What the panel says now, title then body, for tests.
+## What the panel says now, title then body then each side's heading, for tests.
 func flow_text() -> String:
-	return _flow_title.text + "\n" + _flow_body.text
+	var t := _flow_title.text + "\n" + _flow_body.text
+	if _flow_sides.visible:
+		for h in _side_heads:
+			t += "\n" + h.text
+	if _flow_ground.visible:
+		t += "\n" + (_flow_ground.get_child(1) as Label).text
+	return t
 
 
 func flow_visible() -> bool:
@@ -210,33 +318,21 @@ func _apply_waiting_result() -> bool:
 func _show_summary(info: Dictionary, res: Dictionary) -> void:
 	map.refresh() # the armies and cities behind the panel changed
 	var title := "NO VICTOR"
+	var tone := "draw"
 	if res.winner_faction >= 0:
-		title = "VICTORY" if res.winner_faction == info.mine else "DEFEAT"
-	var lines: Array[String] = []
-	for i in 2:
-		var parts: Array[String] = []
-		var total := 0
-		var keys: Array = res.lost[i].keys()
-		keys.sort()
-		for k: String in keys:
-			parts.append("%s %d" % [GameData.UNITS[k].name, res.lost[i][k]])
-			total += res.lost[i][k]
-		lines.append(
-			"%s lost %s."
-			% [
-				_faction_name(info.factions[i]),
-				"%d troops (%s)" % [total, ", ".join(parts)] if total > 0 else "nobody",
-			]
-		)
+		var won: bool = res.winner_faction == info.mine
+		title = "VICTORY" if won else "DEFEAT"
+		tone = "victory" if won else "defeat"
+	var body := ""
 	if info.city != "":
-		lines.append(
-			(
-				"%s falls to %s." % [info.city, _faction_name(info.factions[0])]
-				if res.city_taken
-				else "%s holds." % info.city
-			)
+		body = (
+			"%s falls to %s." % [info.city, _faction_name(info.factions[0])]
+			if res.city_taken
+			else "%s holds." % info.city
 		)
-	_show_flow("summary", "%s  -  %s" % [title, info.kind], "\n".join(lines), "Continue")
+	_show_flow("summary", "%s  -  %s" % [title, info.kind], body, "Continue", "", tone)
+	_flow_sides.visible = true
+	_fill_sides(info, res)
 
 
 func _count(units: Dictionary) -> int:
@@ -248,6 +344,10 @@ func _count(units: Dictionary) -> int:
 
 func _faction_name(faction: int) -> String:
 	return GameData.FACTIONS[current.state.factions[faction].key].name
+
+
+func _colour(faction: int) -> Color:
+	return GameData.FACTIONS[current.state.factions[faction].key].colour
 
 
 ## Fight: the battle scene plays the pending battle and comes back here.
@@ -335,17 +435,59 @@ func _build_flow() -> void:
 	var centre := CenterContainer.new()
 	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_flow.add_child(centre)
-	var p := PanelContainer.new()
-	centre.add_child(p)
+	_flow_panel = PanelContainer.new()
+	centre.add_child(_flow_panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
-	p.add_child(box)
-	_flow_title = UiTheme.heading(box, "")
+	box.add_theme_constant_override("separation", 12)
+	_flow_panel.add_child(box)
+	_flow_plate = PanelContainer.new()
+	box.add_child(_flow_plate)
+	_flow_title = UiTheme.heading(_flow_plate, "")
+	_flow_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_flow_ground = HBoxContainer.new()
+	_flow_ground.add_theme_constant_override("separation", 10)
+	_flow_ground.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(_flow_ground)
+	_ground_icon = GroundIcon.new()
+	_flow_ground.add_child(_ground_icon)
+	UiTheme.label(_flow_ground, "")
 	_flow_body = UiTheme.label(box, "")
 	_flow_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_flow_body.custom_minimum_size.x = 720
+	_flow_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_flow_sides = VBoxContainer.new()
+	_flow_sides.add_theme_constant_override("separation", 10)
+	box.add_child(_flow_sides)
+	for i in 2:
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 10)
+		_flow_sides.add_child(head)
+		var sw := ColorRect.new()
+		sw.custom_minimum_size = Vector2(20, 20)
+		sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		head.add_child(sw)
+		_side_swatches.append(sw)
+		var l := UiTheme.label(head, "")
+		l.add_theme_font_override("font", UiTheme.font("bold"))
+		_side_heads.append(l)
+		var row := HFlowContainer.new()
+		row.custom_minimum_size.x = CARDS_WIDTH
+		row.add_theme_constant_override("h_separation", 8)
+		row.add_theme_constant_override("v_separation", 8)
+		_flow_sides.add_child(row)
+		_side_cards.append(row)
+		if i == 0: # the balance bar between the two armies
+			_balance_row = HBoxContainer.new()
+			_balance_row.add_theme_constant_override("separation", 12)
+			_flow_sides.add_child(_balance_row)
+			UiTheme.label(_balance_row, "Strength")
+			_balance = TopBar.Balance.new()
+			_balance.custom_minimum_size = Vector2(0, 18)
+			_balance.mouse_filter = Control.MOUSE_FILTER_STOP # for its tooltip
+			_balance_row.add_child(_balance)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_child(row)
 	flow_a = UiTheme.button(row, "", Vector2(240, 52))
 	flow_a.pressed.connect(_flow_a_pressed)
@@ -353,10 +495,39 @@ func _build_flow() -> void:
 	flow_x.pressed.connect(_auto_resolve)
 
 
-func _show_flow(mode: String, title: String, body: String, a_text: String, x_text := "") -> void:
+## `tone`: "" (a question: bare plate, blood heading), "victory" (iron plate, gold), "defeat" (blood plate, light text) or
+## "draw" (iron plate, light text). The sides, the ground and the balance bar stay hidden until the caller shows them.
+func _show_flow(
+		mode: String,
+		title: String,
+		body: String,
+		a_text: String,
+		x_text := "",
+		tone := "",
+) -> void:
 	_flow_mode = mode
 	_flow_title.text = title
 	_flow_body.text = body
+	_flow_body.visible = body != ""
+	_flow_tone = tone
+	var plate := UiTheme.box(Color.TRANSPARENT, Color.TRANSPARENT, 0, false)
+	var ink := UiTheme.BLOOD
+	match tone:
+		"victory":
+			plate = UiTheme.box(TopBar.IRON, UiTheme.GOLD, 3)
+			ink = UiTheme.GOLD
+		"defeat":
+			plate = UiTheme.box(UiTheme.BLOOD, UnitCard.RED, 3)
+			ink = UiTheme.TEXT
+		"draw":
+			plate = UiTheme.box(TopBar.IRON, TopBar.IRON_EDGE, 3)
+			ink = UiTheme.TEXT
+	plate.set_content_margin_all(8)
+	_flow_plate.add_theme_stylebox_override(&"panel", plate)
+	_flow_title.add_theme_color_override(&"font_color", ink)
+	_flow_sides.visible = false
+	_flow_ground.visible = false
+	_balance_row.visible = false
 	flow_a.text = a_text
 	flow_x.text = x_text
 	flow_x.visible = x_text != ""
@@ -472,6 +643,9 @@ func _shots(prefix: String) -> void:
 	current.add_army(1, 12, { swarm = 663 })
 	map.refresh()
 	await _shot(prefix + "_map.png")
+	await map.scroll_panel_to_end() # the bottom of an own city's list: its buildings
+	await _shot(prefix + "_map_bottom.png")
+	await map.scroll_panel_to_end(false)
 	if "--many-armies" in OS.get_cmdline_user_args():
 		# A prop for the picture only: 20 armies on the home node, to see the side panel scroll.
 		var own: int = current.state.current
@@ -502,6 +676,9 @@ func _shots(prefix: String) -> void:
 	close_menu()
 	map._help.open()
 	await _shot(prefix + "_help.png")
+	for i in range(1, CampaignHelp.pages().size()): # the other help pages: _help2.png, _help3.png
+		map._help.show_page(i)
+		await _shot("%s_help%d.png" % [prefix, i + 1])
 	map._help.close()
 	var army: Dictionary = current.state.armies[0]
 	army.node = 7 # a prop for the picture only: the army stands before Vellmoor
@@ -513,6 +690,10 @@ func _shots(prefix: String) -> void:
 	map.army_pin(army.id).pressed.emit()
 	map.node_buttons[2].grab_focus()
 	await _shot(prefix + "_siege_waiting.png")
+	army.moves_left = CampaignData.ARMY_MOVES # a prop: the lone besieger tries to march off, the confirm opens
+	map._activate(7)
+	await _shot(prefix + "_leave_siege.png")
+	map._no.pressed.emit()
 	current.state.cities[2].siege.ladder_points = CampaignData.LADDER_COST * CampaignData.LADDERS_TO_ASSAULT
 	map.refresh()
 	await _shot(prefix + "_siege_ready.png")
@@ -527,6 +708,27 @@ func _shots(prefix: String) -> void:
 	await _shot(prefix + "_battle_sally.png")
 	current.state.pending_battle = { } # the prop goes away: the assault below is the one fought
 	_hide_flow()
+	if "--battle-panels" in OS.get_cmdline_user_args():
+		# Props for the pictures only: two field battles on the forest stop, a victory and a defeat, with their results.
+		for won in [true, false]:
+			var ours := current.add_army(0, 5, { recruit = 40, hunter = 18, squire = 8 })
+			current.add_army(1, 4, { swarm = 120, shooter = 24, charger = 10 })
+			current.move_army(ours, 4)
+			_advance()
+			if won:
+				await _shot(prefix + "_battle_field.png")
+			var setup := current.battle_setup(1.0)
+			var r := BattleResult.new()
+			r.winner = 0 if won else 1
+			r.losses = [{ }, { }]
+			for i in 2:
+				var left := { }
+				for k: String in setup.sides[i].units:
+					left[k] = floori(setup.sides[i].units[k] * (0.7 if (i == 0) == won else 0.25))
+				r.survivors.append(left)
+			_show_summary(_battle_info(), current.apply_result(setup, r))
+			await _shot(prefix + ("_result_victory.png" if won else "_result_defeat.png"))
+			_hide_flow()
 	current.state.cities[2].siege.ladder_points = CampaignData.LADDER_COST * CampaignData.LADDERS_TO_ASSAULT
 	current.assault(2) # the prop: the besiegers storm at once
 	_advance()

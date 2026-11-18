@@ -20,6 +20,9 @@ const WARN := Color("#8c2208")
 const BODY_FONT := "res://assets/fonts/Alegreya.ttf"
 const HEAD_FONT := "res://assets/fonts/IMFeENsc28P.ttf"
 const PANEL_TEXTURE := "res://assets/ui/panel.png"
+## Behind the main menu and the quick battle menu: a siege picture, darkened with a vignette. Made once, see
+## docs/plans/phase-c-notes.md (Task 12) for the commands.
+const BACKDROP := "res://assets/ui/backdrop.png"
 const PLATE_TEXTURE := "res://assets/ui/iron_%s.png"
 const PANEL_MARGIN := 36 # the frame and the burnt paper edge in panel.png: the 9-slice border
 const PAD_NAMES := {
@@ -109,6 +112,10 @@ static func make() -> Theme:
 	p.set_texture_margin_all(PANEL_MARGIN)
 	p.set_content_margin_all(26)
 	t.set_stylebox(&"panel", &"PanelContainer", p)
+	# tooltips: ink on a parchment slip (without these the Label's ink colour lands on the engine's dark tooltip panel)
+	t.set_stylebox(&"panel", &"TooltipPanel", box(Color("#e6d6ae"), INK, 2))
+	t.set_color(&"font_color", &"TooltipLabel", INK)
+	t.set_font_size(&"font_size", &"TooltipLabel", 18)
 	return t
 
 
@@ -126,6 +133,46 @@ static func label(parent: Node, text: String, size := FONT, colour := INK) -> La
 ## A heading on parchment: IM Fell English SC, blood red.
 static func heading(parent: Node, text: String, size := TITLE) -> Label:
 	return label(parent, text, size, BLOOD)
+
+
+## The top bar of the campaign screens: an iron plate at `rect` (a Panel, so it is no PanelContainer) with a row of
+## widgets in it; returns the row. Iron is for actions, so the one action in it (Help) is a plate too.
+static func top_bar(parent: Control, rect: Rect2) -> HBoxContainer:
+	var bar := Control.new()
+	bar.name = "TopBar"
+	bar.position = rect.position
+	bar.size = rect.size
+	parent.add_child(bar)
+	var plate := Panel.new()
+	plate.name = "Plate"
+	plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var st := _plate("normal")
+	st.set_content_margin_all(0)
+	plate.add_theme_stylebox_override("panel", st)
+	bar.add_child(plate)
+	var row := HBoxContainer.new()
+	row.name = "Row"
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 16.0
+	row.offset_right = -10.0
+	row.offset_top = 6.0
+	row.offset_bottom = -6.0
+	row.add_theme_constant_override("separation", 14)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	bar.add_child(row)
+	return row
+
+
+## The menu backdrop: BACKDROP over the whole parent, covering it (cropped, never stretched), taking no clicks.
+static func backdrop(parent: Control) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = load(BACKDROP)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.set_anchors_preset(Control.PRESET_FULL_RECT)
+	parent.add_child(t)
+	return t
 
 
 static func button(parent: Node, text: String, min_size := Vector2(0, 48)) -> Button:

@@ -15,6 +15,7 @@ const GATE := "gate"
 const BROKEN := "gate_broken"
 const OPEN := "gate_open" # doors swung in while the defender's own troops pass (BattleSim.gate_open)
 const KEEP := "keep"
+const DOOR := "door" # a stair door in the wall's inner face; the model's origin is on the face, its front to the town
 const WALL_LENGTH := 4.0 # metres of one wall model
 const KIT_THICKNESS := 8.0 # metres thick the wall and gate models are (CityLayouts.WALL_T); stretched across if a rect differs
 const KIT_TOWER := 6.0 # metres square the tower model is; stretched sideways (not up: its deck is at TOWER_HEIGHT) to the block
@@ -37,8 +38,9 @@ var _broken := false
 
 
 ## `blocks` are the setup's {rect, piece}; `gate` is {rect, ...} or empty. The gate is drawn from `gate` (shut, with its
-## open and broken twins hidden), whatever block of the same piece there is.
-func setup(blocks: Array[Dictionary], gate: Dictionary) -> void:
+## open and broken twins hidden), whatever block of the same piece there is. `doors` are the stair doors' ground spots
+## (BattleSim.doors), CityLayouts.DOOR_IN in front of the wall's inner face: a door arch stands in the face behind each.
+func setup(blocks: Array[Dictionary], gate: Dictionary, doors := PackedVector2Array()) -> void:
 	var rects: Array[Dictionary] = []
 	rects.assign(
 		blocks.filter(
@@ -64,6 +66,14 @@ func setup(blocks: Array[Dictionary], gate: Dictionary) -> void:
 		_add(by_piece, BROKEN, gate.rect, from)
 		_add(by_piece, OPEN, gate.rect, from)
 		_gate_height = _lift(gate.rect.get_center(), gate.rect.size)
+	for p in doors:
+		var into := Vector2(1.0 if from.x > p.x else -1.0, 0.0) # towards the town
+		var face := p - into * CityLayouts.DOOR_IN
+		if not by_piece.has(DOOR):
+			by_piece[DOOR] = []
+		by_piece[DOOR].append(
+			Transform3D(Basis(Vector3.UP, atan2(into.y, -into.x)), Vector3(face.x, ground_height.call(face), face.y))
+		)
 	for piece: String in by_piece:
 		var mesh := _mesh_of(piece)
 		if mesh == null:

@@ -25,10 +25,7 @@ func _ready() -> void:
 	Controls.ensure()
 	Settings.load_settings(settings_path)
 	theme = UiTheme.make()
-	var bg := ColorRect.new()
-	bg.color = MapScreen.BACKDROP
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
+	UiTheme.backdrop(self)
 	var centre := CenterContainer.new()
 	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(centre)

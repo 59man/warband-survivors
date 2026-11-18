@@ -77,6 +77,35 @@ const CITY := {
 	attack_at = Vector2(-119, 0),
 }
 
+## Stair doors: a door's ground spot stands DOOR_IN metres in front of the wall's inner face (the door is in the face).
+## A wall stretch gets two doors when they stand at least DOOR_GAP metres apart, else one.
+const DOOR_IN := 1.5
+const DOOR_GAP := 6.0
+
+
+## The stair doors of layout `l`, relative to the city centre: on each side of the gate, every wall stretch between the
+## gateway, the tower places and the end of min_arena gets two doors at its thirds (one in its middle when the thirds are
+## under DOOR_GAP). Ground spots, DOOR_IN metres inside the wall's inner face (BattleSim: the stairs up and down).
+static func stair_spots(l: Dictionary) -> Array[Vector2]:
+	var x: float = l.wall_x + WALL_T / 2.0 + DOOR_IN
+	var out: Array[Vector2] = []
+	for side: float in [-1.0, 1.0]:
+		var stops: Array[float] = [] # tower places on this side, as distances from the gate, and the arena's end
+		for y: float in l.towers:
+			if signf(y - l.gate_y) == side:
+				stops.append(absf(y - l.gate_y))
+		stops.sort()
+		stops.append(l.min_arena.y / 2.0 + TOWER_SIZE / 2.0) # the end, as a tower place half a tower beyond it
+		var from := GATE_W / 2.0
+		for d: float in stops:
+			var to := d - TOWER_SIZE / 2.0
+			var n := 2 if (to - from) / 3.0 >= DOOR_GAP else 1
+			for i in n:
+				out.append(Vector2(x, l.gate_y + side * (from + (to - from) * (i + 1) / (n + 1))))
+			from = d + TOWER_SIZE / 2.0
+	return out
+
+
 ## The layout for a city size (CampaignData.START cities[].size).
 const BY_SIZE := { "village": VILLAGE, "town": TOWN, "city": CITY }
 

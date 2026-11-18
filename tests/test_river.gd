@@ -123,8 +123,8 @@ func test_random_terrain_skips_placed_kinds() -> void:
 
 func test_the_help_tells_the_river_and_the_ford() -> void:
 	var pages := BattleHud.help_pages()
-	T.ok(pages[4].contains(GameData.RIVER.desc), "page 5 has the river rule")
-	T.ok(pages[2].contains(GameData.TERRAIN.ford.desc), "the terrain page has the ford")
+	T.ok(pages.any(func(p: String) -> bool: return p.begins_with("FIELD RULES (continued)") and p.contains(GameData.RIVER.desc)), "a page has the river rule")
+	T.ok(pages.any(func(p: String) -> bool: return p.begins_with("TERRAIN") and p.contains(GameData.TERRAIN.ford.desc)), "the terrain page has the ford")
 
 
 func test_ground_terrain_keeps_off_the_river() -> void:

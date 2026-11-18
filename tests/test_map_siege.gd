@@ -1,7 +1,8 @@
 extends RefCounted
 ## The siege on the campaign map's side panel: the siege mark on the map, food / ladders / turns as icon chips, the
 ## Assault and Sally out buttons (shown for whichever faction a person controls and whose turn it is), and the owner's
-## 2026-11-16 ask: the panel's buildings and troops are icon rows (pictures, pips, unit icons with counts), not text.
+## 2026-11-16 ask: the panel's buildings and troops are pictures, not text (Task 11: building drawings with "level / max"
+## beside them, troops as compact unit cards, words and headings over the parts).
 
 const SCREEN := Rect2(0, 0, 1280, 800)
 const TOWN := 3 # Duskhallow: the Dead's walled town; the Humans' army (id 0) starts three steps away at node 9
@@ -152,7 +153,7 @@ func test_the_next_step_box_explains_the_siege() -> void:
 	T.ok(n.next_text().contains("Harrowgate"), "defender is told: " + n.next_text())
 
 
-func test_buildings_and_troops_are_icon_rows_not_text() -> void:
+func test_buildings_and_troops_are_pictures_not_text() -> void:
 	var c := Campaign.create(1)
 	var m := _map(c)
 	await _focus(m, HOME)
@@ -161,13 +162,13 @@ func test_buildings_and_troops_are_icon_rows_not_text() -> void:
 	T.eq(buildings.get_child_count(), CampaignData.BUILDINGS.size(), "one cell per building")
 	for cell in buildings.get_children():
 		T.ok(cell.find_child("Picture", true, false) is TextureRect, "a building picture")
-		T.ok(cell.find_child("Pips", true, false) is Ink.Pips, "level pips")
+		T.ok((cell.find_child("Level", true, false) as Label).text.contains(" / "), "level of max")
 		T.ok(cell.tooltip_text != "", "the words are in the tooltip")
 	var garrison := m.find_child("Garrison", true, false)
 	T.ok(garrison != null and garrison.get_child_count() > 0, "a row of troops")
-	for chip in garrison.get_children():
-		T.ok(chip.find_child("Icon", true, false) is Ink.Symbol, "a unit icon")
-		T.ok(int((chip.find_child("Count", true, false) as Label).text) > 0, "with a count")
+	for card in garrison.get_children():
+		T.ok(card is UnitCard, "a unit card")
+		T.ok(int((card.find_child("Count", true, false) as Label).text) > 0, "with a count")
 	for w in _widgets(m):
 		if w is Label:
 			var t: String = (w as Label).text
@@ -184,7 +185,7 @@ func test_the_army_on_the_node_shows_its_troops_as_icons() -> void:
 	T.ok(chips.size() >= 2, "its troop types are chips")
 
 
-func test_the_panel_shows_the_nodes_ground_as_a_glyph() -> void:
+func test_the_panel_shows_the_nodes_ground_as_a_glyph_and_a_word() -> void:
 	var c := Campaign.create(1)
 	var m := _map(c)
 	for n in CampaignData.MAP.nodes.size():
@@ -194,7 +195,9 @@ func test_the_panel_shows_the_nodes_ground_as_a_glyph() -> void:
 		T.ok(chip != null and chip.visible, "node %d shows its ground" % n)
 		T.eq(chip.tooltip_text, ground.name, "the name is the tooltip")
 		T.ok(chip.find_child("Icon", true, false) is Ink.Symbol, "a glyph")
-		T.eq(chip.find_children("*", "Label", true, false).size(), 0, "no words in the panel")
+		var words := chip.find_children("*", "Label", true, false)
+		T.eq(words.size(), 1, "one word: the ground")
+		T.eq((words[0] as Label).text, "Ground: " + ground.name, "the ground is named")
 	for k in ["plain", "hills", "forest", "marsh", "river"]:
 		T.ok(InkIcons.has(k), "glyph " + k)
 
@@ -214,13 +217,14 @@ func test_the_siege_panel_is_readable_and_on_screen() -> void:
 		var m := _map(case[0])
 		await _focus(m, case[1])
 		var seen := 0
+		var panel: Control = m.find_child("Panel", true, false)
+		var scroll := _first_scroll(panel)
 		for w in _widgets(m):
 			seen += 1
 			T.ok(w.get_theme_font_size(&"font_size") >= 18, "font size of '%s'" % w.get("text"))
-			T.ok(SCREEN.encloses(w.get_global_rect()), "'%s' on screen" % w.get("text"))
+			if not scroll.is_ancestor_of(w): # what is in the list scrolls and may lie below the screen
+				T.ok(SCREEN.encloses(w.get_global_rect()), "'%s' on screen" % w.get("text"))
 		T.ok(seen > 0, "has text")
-		var panel: Control = m.find_child("Panel", true, false)
-		var scroll := _first_scroll(panel)
 		for w in _widgets(panel):
 			var r := w.get_global_rect()
 			T.ok(
@@ -252,3 +256,46 @@ func test_a_river_node_names_its_ground_in_the_panel() -> void:
 	var chip := m.find_child("Ground", true, false)
 	T.eq(chip.tooltip_text, "River", "the chip reads River")
 	T.ok(InkIcons.has("river"), "a river glyph")
+
+
+func test_leave_siege_confirm() -> void:
+	var c := _besieging()
+	c.state.armies[0].moves_left = 5
+	c.siege_of(TOWN).ladder_points = CampaignData.LADDER_COST
+	var m := _map(c)
+	m.selected = 0
+	m._activate(9)
+	T.ok(m.confirm_open, "moving the only besieger off asks")
+	T.eq(c.state.armies[0].node, TOWN, "nothing moved yet")
+	m._no.pressed.emit()
+	T.ok(not m.confirm_open, "Stay closes it")
+	T.eq(c.state.armies[0].node, TOWN, "the army stays")
+	T.ok(not c.siege_of(TOWN).is_empty(), "the siege goes on")
+	m.selected = 0
+	m._activate(9)
+	m._yes.pressed.emit()
+	T.eq(c.state.armies[0].node, 9, "Leave marches")
+	T.ok(c.siege_of(TOWN).is_empty(), "the siege and its ladders are gone")
+
+
+func test_a_second_besieger_staying_asks_nothing() -> void:
+	var c := _besieging()
+	var id := c.add_army(0, 9, { swarm = 20 })
+	c.move_army(id, TOWN)
+	T.eq(c.siege_of(TOWN).armies.size(), 2, "setup: two besiegers")
+	c.state.armies[0].moves_left = 5
+	var m := _map(c)
+	m.selected = 0
+	m._activate(9)
+	T.ok(not m.confirm_open, "no confirm")
+	T.eq(c.state.armies[0].node, 9, "it left")
+	T.ok(not c.siege_of(TOWN).is_empty(), "the siege goes on")
+
+
+func test_ladder_chip_tooltip_and_eta_text() -> void:
+	var c := _besieging()
+	var m := _map(c)
+	await _focus(m, TOWN)
+	var tip := (m.find_child("Ladders", true, false) as Control).tooltip_text
+	T.ok(tip.contains("per turn") and tip.contains("next in"), "the tooltip says how fast: " + tip)
+	T.ok(m.ladder_eta_text(TOWN).contains("per turn"), "the siege line text")

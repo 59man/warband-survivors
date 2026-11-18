@@ -201,7 +201,7 @@ func test_defender_line_on_wall_fills_spots() -> void:
 		T.ok(not u.on_wall, "cavalry stays on the ground")
 		T.ok(s.inner.grow(0.001).has_point(u.pos), "rider %d inside: %s" % [id, u.pos])
 		T.ok(u.pos.x < s.inner.position.x + 10.0, "just behind the wall: %s" % u.pos)
-	T.ok(s.group_ids(1, "rng").is_empty(), "the archers take no orders up there")
+	T.ok(s.group_ids(1, "rng").is_empty(), "the computer's group orders pass the archers up there by")
 
 
 func test_tower_spots() -> void:
@@ -450,8 +450,18 @@ func test_orders_wait_until_the_battle_starts() -> void:
 	var before := b.sim.order_of(0, "inf")
 	_key(KEY_F3) # charge
 	T.eq(b.sim.order_of(0, "inf"), before, "no orders while placing the garrison")
-	b.hud.refresh(1.0)
-	T.ok(not b.hud._menu.visible, "the order menu waits too")
+	b._slow_tick()
+	_layout(b.hud.bar)
+	T.ok(not b.hud.bar.plate(&"charge").is_visible_in_tree(), "the order plates wait too")
+	T.ok(b.hud.bar.card(1).is_visible_in_tree(), "the group cards select in deployment")
+	for i in Controls.GROUP_SLOTS:
+		var c := b.hud.bar.card(i + 1)
+		T.ok(
+			not c.is_visible_in_tree() or not c.get_global_rect().intersects(
+				b.hud._deploy.get_global_rect()
+			),
+			"the Start panel sits above card %d" % [i + 1],
+		)
 
 
 func test_panel_is_readable_and_on_screen() -> void:
@@ -475,7 +485,7 @@ func test_every_hud_panel_is_readable_and_on_screen() -> void:
 	b.hud.set_pad(false)
 	b.set_paused(true)
 	b.hud.show_result(b.sim.result())
-	for panel: Control in [b.hud._menu, b.hud._help, b.hud._result, b.hud._deploy]:
+	for panel: Control in [b.hud.bar, b.hud._help, b.hud._result, b.hud._deploy]:
 		panel.visible = true
 		_layout(panel)
 		for w in _widgets(panel):

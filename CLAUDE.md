@@ -11,7 +11,7 @@ and `docs/design.md` (the approved design) when a task needs the why.
 
 - Play: `tools/play.sh` (imports first, then `godot --path .`; use it after a merge or a branch switch, or new
   fonts/models fail to load). It opens the main menu (new campaign, continue, load, quick battle, battle size). In a battle
-  Esc or Start shows all controls (five help pages). Dev: `godot --path . -- --preset=siege [--seed=N]` starts a
+  Esc or Start shows all controls (six help pages). Dev: `godot --path . -- --preset=siege [--seed=N]` starts a
   battle at once (presets in `game/presets.gd`: skirmish, last_stand, mirror, field, siege, defence, crossing).
 - Self-check, the one command to run before saying anything works: `tools/selfcheck.sh`. It parse-checks every
   `.gd`, runs the tests (`godot --headless --path . -s tests/run.gd`, last line `TESTS passed=N failed=M`), seven
@@ -29,11 +29,12 @@ and `docs/design.md` (the approved design) when a task needs the why.
   - battle view only: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/b.png [--preset=..] [--seconds=10] [--hold] [--hill] [--ladders=N] [--ground=plain|hills|forest|marsh] [--river]`
     (a siege needs the camera on the town: `--preset=siege [--size=village|town|city] [--towers=N] --watch --focus=200,80 --distance=70`)
   - campaign screens: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -- --campaign-shot=build/shots/c [--shot=build/shots/b]`
+  - menus: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_menu_shot.gd -- --out=build/shots/menu.png [--scene=quick_battle] [--focus=N]`
   - unit models: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_units_shot.gd -- --out=build/shots/units.png [--action]`
   - mouse picking in the real window: see the header of `tests/check_picking.gd`
 - After adding or renaming a script with `class_name`: `godot --headless --path . --import`
 - Parse check of one file: `godot --headless --path . --check-only -s file.gd`
-- City kit (wall, gate, tower, keep, buildings): `blender -b -P tools/blender/city.py` writes `assets/models/city/*.glb`.
+- City kit (wall, gate, tower, keep, stair door, buildings): `blender -b -P tools/blender/city.py` writes `assets/models/city/*.glb`.
 - Building pictures for the town screen (ink lines, light wash, transparent, 512 px; each building at levels 0 to last):
   `blender -b -P tools/blender/buildings.py -- [--only keep,wall] [--samples N]` writes `assets/ui/buildings/<key>_<level>.png`
   (about 8 s for all 16; contact sheet: `montage` them, see `docs/plans/phase-a-notes.md` Task 9).
@@ -71,21 +72,26 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   bridge and a ford, `holder` the side that waits), `nav_grid.gd` (blocked ground, paths).
 - `view/`: 3D pictures of the sim. `unit_renderer.gd` + `team_colour.gdshader` (approach B, `docs/decisions.md`),
   `battle_view.gd` (ground via `ground.gdshader`, hill/forest/marsh, the river via `water.gdshader` with bridge and ford,
-  waver/rout markers, light, effects, ground height incl. wall-tops), `camera_rig.gd`,
+  band banners (`set_banners`: one billboard per band from `BattleSim.band_banners`, troop icon on the side colour,
+  amber / red / gold frame; selected bands show gold there, only the Captain keeps a ring), light, effects, ground height incl. wall-tops), `camera_rig.gd`,
   `city_view.gd` (the town from the kit), `battle_audio.gd`.
-- `ui/`: `battle_hud.gd` (status line, order menu, selection, deploy panel, help pages `help_pages()`),
-  `map_screen.gd` (the drawn war map, army banner pins, the icon side panel, siege marks, Assault / Sally out),
-  `city_screen.gd` (the inked town plan), `ink_icons.gd` (ink glyphs: one per troop type via `GameData.UNITS[k].icon`,
-  food, ladder, banner, ground), `campaign_help.gd` (campaign help page), `ui_theme.gd`
-  (iron-and-parchment theme, fonts, `hint(action)` key + pad text), `ink.gd` (ink drawing kit: wobble lines,
+- `ui/`: `battle_hud.gd` (selection, deploy panel and hint, help pages `help_pages()` built from the control tables
+  `help_tables()`), `top_bar.gd` (`TopBar`, the battle top bar: sides, balance, time, Captain, war cry, siege line), `command_bar.gd` (the battle
+  command bar: unit cards per control group, order and formation plates; `Battle.run_order` is the one order path),
+  `unit_card.gd` (`UnitCard`, the troop card used on every screen; `set_loss(n)` adds the "-n" line of the result panel, `set_price(n, ok)` a coin and price; `compact` is the 48 x 64 card of the map panel),
+  `map_screen.gd` (the drawn war map, army banner pins, the iron top bar, the side panel with headings Siege / Garrison / Army / Buildings and compact unit cards, siege marks, Assault / Sally out),
+  `city_screen.gd` (the inked town plan; its X panel is recruit cards on top and garrison and army card strips), `ink_icons.gd` (ink glyphs: one per troop type via `GameData.UNITS[k].icon`,
+  food, ladder, banner, ground), `campaign_help.gd` (campaign help, three pages), `ui_theme.gd`
+  (iron-and-parchment theme, fonts, `top_bar` the iron top bar of the map and the town, `backdrop` the menu picture
+  `assets/ui/backdrop.png` (how it was made: `docs/plans/phase-c-notes.md` Task 12), `hint(action)` key + pad text), `ink.gd` (ink drawing kit: wobble lines,
   mountains, forests, castles, banner pins, buildings) + `parchment.gdshader`, `ui_sound.gd`. Fonts in `assets/fonts/`,
   UI textures in `assets/ui/` (made by `tools/make_ui_textures.gd`). The look and why: `docs/plans/look-pass.md`.
-- `game/`: `main_menu.tscn` (main scene), `campaign_scene.gd` (owns the campaign, screens, battle hand-over),
+- `game/`: `main_menu.tscn` (main scene), `campaign_scene.gd` (owns the campaign, screens, battle hand-over; the pre-battle and result panels with unit cards),
   `quick_battle.tscn` (preset menu), `settings.gd` (battle size), `battle.gd` / `battle.tscn` (owns sim, view, HUD; input
   to orders), `controls.gd` (every input action with its key and gamepad binding), `presets.gd` (ready battles).
 - `tests/`: `run.gd` runner, `t.gd` assertions, `test_*.gd` (phase 3: `test_morale`, `test_shapes`, `test_river`,
   `test_field_ai`, `test_flank_ai`, `test_river_ai`), `scripted_battle.gd`, `auto_resolve_check.gd` and its grid search
-  `auto_resolve_fit.gd`, and the dev shot scripts.
+  `auto_resolve_fit.gd`, and the dev shot scripts (`render_menu_shot.gd`: main menu and quick battle).
 - `assets/models/`: unit models built by `tools/blender/units.py`; `assets/models/city/` by `tools/blender/city.py`.
   `assets/sounds/` with `SOURCES.txt` (source and licence of every clip).
 

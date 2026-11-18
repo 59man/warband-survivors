@@ -171,17 +171,29 @@ func test_ground_height_follows_the_hill_mound():
 	v.free()
 
 
-func test_morale_markers_equal_the_marks_and_are_reused() -> void:
-	var marks: Array[Dictionary] = [
-		{ pos = Vector2(10, 10), state = "waver", side = 0, n = 5 },
-		{ pos = Vector2(30, 10), state = "rout", side = 1, n = 9 },
-	]
-	view.set_morale_marks(marks)
-	T.eq(view.morale_marker_count(), 2, "one per mark")
-	view.set_morale_marks([marks[0]] as Array[Dictionary])
-	T.eq(view.morale_marker_count(), 1, "extra hidden")
-	view.set_morale_marks([] as Array[Dictionary])
-	T.eq(view.morale_marker_count(), 0, "cleared")
+func banner(key: int, state := 0, side := 0, icon := "spear") -> Dictionary:
+	return { key = key, side = side, pos = Vector2(10 * key, 10), icon = icon, state = state }
+
+
+func test_banners_one_per_band_reused_hidden_and_coloured_by_state() -> void:
+	var list: Array[Dictionary] = [banner(1), banner(2, 1), banner(3, 2, 1, "bow")]
+	view.set_banners(list, { })
+	T.eq(view.banner_count(), 3, "one per band")
+	T.eq(view.banner_edge(1), BattleView.BANNER_EDGE, "calm edge")
+	T.eq(view.banner_edge(2), BattleView.WAVER_COLOUR, "amber when wavering")
+	T.eq(view.banner_edge(3), BattleView.ROUT_COLOUR, "red when routed")
+	var node: Node3D = view.banner_node(1)
+	view.set_banners(list, { 1: true, 3: true })
+	T.eq(view.banner_edge(1), BattleView.BANNER_GOLD, "gold when selected")
+	T.eq(view.banner_edge(3), BattleView.ROUT_COLOUR, "red outranks gold")
+	T.ok(view.banner_node(1) == node, "same node reused")
+	T.near(node.position.x, 10.0, 0.001, "at the band")
+	T.ok(view.banner_texture(1) != view.banner_texture(3), "icon and colour pick the picture")
+	T.ok(view.banner_texture(1) == view.banner_texture(2), "one picture per icon and colour")
+	view.set_banners([list[0]] as Array[Dictionary], { })
+	T.eq(view.banner_count(), 1, "banners of gone bands are dropped")
+	view.set_banners([] as Array[Dictionary], { })
+	T.eq(view.banner_count(), 0, "cleared")
 
 
 func make_view(preset: String) -> BattleView:

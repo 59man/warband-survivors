@@ -93,7 +93,11 @@ grey-rectangle town plan, plain battle ground).
   task 20 asks which fixes to build. UI skills `game-ui-ux` + `godot-ui-control` installed in `.claude/skills/`.
   Owner answered 19 (a crumble, b yes, c no, d auto-resolve in sieges, e current order) and 20 ("all in proposed order").
   Phase C plan written: `docs/plans/phase-c-fixes-and-ui.md` (0757dd2, 13 tasks + close).
-  **NEXT ACTION: owner approves the phase C plan; then build it (subagent per task, worktree `.claude/worktrees/phase-c`).**
+  Owner approved the phase C plan (882be9f) and said "continue, use auto approve": build without approval stops.
+  **Phase C BUILDING** on branch `phase-c`, worktree `.claude/worktrees/phase-c`, notes `docs/plans/phase-c-notes.md`,
+  ledger `.superpowers/sdd/phase-c-fixes-and-ui/progress.md` in that worktree (gitignored; resume from it).
+  Done and reviewed: Tasks 1-10 (last: d5838a4).
+  **NEXT ACTION:** Task 11 (map side panel), then 12 (UI pass), then Task 13 close + merge to `main`.
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
   `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
   `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`

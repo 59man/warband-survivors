@@ -64,7 +64,7 @@ func test_the_holder_holds_the_bridge_mouth_and_the_foe_stays_over_the_river() -
 		var k := bridge(s)
 		var mouth := s.crossing_mouth(k, -1, GameData.AI_BRIDGE_STANDOFF)
 		var held := 0
-		for t in [20.0, 60.0]:
+		for t in [20.0, 40.0]: # the Dead no longer run: from 40 s on the fight is over by 60 s (phase C, Task 1)
 			run_to(s, t)
 			held = 0
 			for u in living(s, 0, "inf"):

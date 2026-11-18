@@ -54,7 +54,9 @@ const UNITS := {
 		cls = "rng",
 		hp = 35.0,
 		dmg = 7.0,
-		reach = 12.5,
+		reach = 19.0,
+		min_reach = 4.0, # inside it (plus the foe's radius) a hit is a melee hit for melee_dmg (0.4 x dmg)
+		melee_dmg = 2.8,
 		arc = true,
 		attack_time = 1.1,
 		speed = 8.75,
@@ -71,7 +73,9 @@ const UNITS := {
 		cls = "rng",
 		hp = 50.0,
 		dmg = 13.0,
-		reach = 15.5,
+		reach = 23.0,
+		min_reach = 4.0, # inside it (plus the foe's radius) a hit is a melee hit for melee_dmg (0.4 x dmg)
+		melee_dmg = 5.2,
 		arc = true,
 		attack_time = 1.0,
 		speed = 8.75,
@@ -122,6 +126,7 @@ const UNITS := {
 		radius = 0.35,
 		cost = 8,
 		morale = 40.0,
+		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
 	"charger": {
 		name = "Charger",
@@ -138,6 +143,7 @@ const UNITS := {
 		breaks_walls = true, # an army with one can assault a walled city without ladders (campaign siege)
 		cost = 30,
 		morale = 50.0,
+		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
 	"shooter": {
 		name = "Hexer",
@@ -146,12 +152,15 @@ const UNITS := {
 		cls = "rng",
 		hp = 26.0,
 		dmg = 6.0,
-		reach = 11.5,
+		reach = 17.0,
+		min_reach = 4.0, # inside it (plus the foe's radius) a hit is a melee hit for melee_dmg (0.4 x dmg)
+		melee_dmg = 2.4,
 		attack_time = 1.5,
 		speed = 4.5,
 		radius = 0.4,
 		cost = 20,
 		morale = 30.0,
+		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
 	# A siege structure, not a troop: nobody recruits it, it never moves and the sim keeps it out of every count and
 	# group. BattleSetup.gate sets its hit points for a battle. ranged_in: arrows (ranged_in) and cavalry (cav_in) do this share of their damage to it.
@@ -215,6 +224,10 @@ const BEATS := { "inf": "cav", "cav": "rng", "rng": "inf" }
 ## the unit routs: it runs rout_speed times its speed away from the nearest foe within rout_look (else to the arena edge
 ## nearest its side's start) and has fled at the edge. A routed unit with no foe within rally_safe gains rally_rate per
 ## second and rallies at rally_at times its max. waver_at: below this share of max a unit shows as wavering (Task 3).
+## loss_scale: every loss above (not the gains) is multiplied by it (owner, phase C: 35 % calmer). A unit block with
+## `breaks = "crumble"` (the Dead) does not run at 0: it keeps its order and fights, but loses crumble_rate of its max hp
+## per second until its morale is back above waver_at times its max. A rallied unit takes the order its band's living
+## members have now (BattleSim._rally).
 const MORALE := {
 	default = 50.0,
 	ally_death = 6.0,
@@ -235,6 +248,8 @@ const MORALE := {
 	rally_rate = 5.0,
 	rally_at = 0.5,
 	waver_at = 0.5,
+	loss_scale = 0.65,
+	crumble_rate = 0.04,
 }
 const ADV := 1.5 # damage multiplier with advantage
 const DISADV := 0.7 # damage multiplier against your counter
@@ -315,15 +330,15 @@ const RIVER := {
 }
 
 ## A wall-top is a place, not a terrain: kept out of TERRAIN because random_terrain cycles through its keys. Troops on a
-## wall stand there with these modifiers (same keys as TERRAIN): ranged ones never move, melee ones walk along the
-## wall-top to fight wall-top enemies and climbers. Ground melee never reaches them. WALL_HEIGHT: the walkway of the
+## wall stand there with these modifiers (same keys as TERRAIN): ranged ones only walk to a new place (or a stair door),
+## melee ones walk along the wall-top to fight wall-top enemies and climbers. Ground melee never reaches them. WALL_HEIGHT: the walkway of the
 ## kit's 6 m wall (tools/blender/city.py), where the view stands them. WALL_SPACING: metres between wall places along a
 ## wall's length. WALL_RANKS: lines of places side by side across the wall's thickness (WALL_T, 8 m: two ranks).
 const WALL_TOP := {
 	name = "Wall-top",
 	range = 1.3,
 	ranged_in = 0.5,
-	desc = "ranged +30 % range, half damage from arrows; defenders posted here stay; attackers get up only by ladders; melee from the ground cannot reach it",
+	desc = "ranged +30 % range, half damage from arrows; defenders get up by stair doors, attackers by ladders; melee from the ground cannot reach it",
 }
 const WALL_HEIGHT := 5.3
 ## The deck of the kit's tower (tools/blender/city.py: the crown starts at 9.4 m), where the view stands troops on a tower.
@@ -343,8 +358,8 @@ const TOWER_SPOTS := 6 # places for WALL_GROUPS units on each tower's block (the
 ## way, wall-top melee near the top) and stands on the wall-top. There it fights wall-top enemies within WALL_FIGHT_R
 ## and, with none left, goes down into the town. A melee defender on the wall fights wall-top enemies and climbers
 ## within WALL_FIGHT_R of its post. LADDER_GUARDS: defender units posted on the wall next to each ladder at the start,
-## by class, on the wall places nearest the ladder's top. The computer's infantry batters the gate and climbs only once it is
-## down (BattleSim._ladder_for); a person's units climb whenever they stand at a foot.
+## by class, on the wall places nearest the ladder's top. A charging unit cut off from its foe goes to the nearer of the
+## gate and a ladder with a free place (BattleSim._ladder_for), whoever plays the side; any unit at a foot climbs.
 const CLIMB_TIME := 4.0
 const CLIMB_EXPOSED := 1.0 # wall-top melee reaches a climber only in the last this many seconds of its climb
 const CLIMB_GROUPS := ["inf", "hero"]
@@ -353,6 +368,13 @@ const LADDER_R := 2.5
 const LADDER_CLIMBERS := 2
 const WALL_FIGHT_R := 10.0
 const LADDER_GUARDS := { inf = 4 }
+## Stair doors (CityLayouts.stair_spots), on the town side of the wall: a unit within STAIR_R of a door's spot (on the
+## ground) or of its top (on the wall-top) takes the stairs for STAIR_TIME seconds, up or down, unless a foe stands on the
+## ground within STAIR_R of the spot (it waits there). A defender band ordered onto the wall in battle walks to the
+## nearest door (BattleSim.wall_order); an order to the ground brings it down by the nearest door; an attacker on the
+## wall-top with nobody to fight goes down by the nearest one. Deployment still puts troops on the wall at once.
+const STAIR_TIME := 3.0
+const STAIR_R := 2.5
 ## Deployment before the first step (BattleSim.deploy_zone): a field side's strip this deep (metres, east-west) round
 ## its start; a siege attacker stays this far west of the wall line.
 const DEPLOY_DEPTH := 60.0
@@ -454,4 +476,9 @@ const KEEP_TAKE_TIME := 10.0
 const SIEGE_TIME_LIMIT := 900.0
 ## The gate stands open to the defender's own units (they pass it, nobody else does); it is drawn open while one of
 ## them on the ground is within this many metres of its centre.
+## Climbers open it from inside (BattleSim._gate_phase): GATE_OPENERS attackers who came down off the wall-top into the
+## town, on the ground within GATE_OPEN_R of the inner gate point with no defender on the ground there, for
+## GATE_OPEN_TIME seconds, open it for good (the way is open as after a break; the gate keeps its hit points).
 const GATE_OPEN_R := 6.0
+const GATE_OPENERS := 6
+const GATE_OPEN_TIME := 5.0

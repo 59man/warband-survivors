@@ -9,29 +9,39 @@ extends Control
 ## lock and what it needs, or "Complete") and under it the focused building: its next level's picture, what that level
 ## gives, a Build button. A on a place builds its next level (a place that cannot be built is disabled but still takes
 ## the cursor, so its reason can be read). A row can be clicked to put the cursor on its place.
-## X opens the panel: recruiting, the garrison, moving troops between the garrison and the own army standing here,
-## promotion. B / Esc / Start closes the panel, then the screen (signal `closed`; the scene around it hides it).
+## X opens the panel (phase C Task 10): recruit cards with their price on top, under them the garrison strip (left) and the
+## army strip (right) of own troops standing here, all UnitCards. A click on a recruit card hires a batch; a click on a strip
+## card moves a batch to the other side, Shift-click all of that type (mouse only; the pad's A moves a batch); a small
+## Promote plate under a garrison card promotes a batch (price in its tooltip). B / Esc / Start closes the panel, then the screen (signal `closed`; the scene around it hides it).
 ## It changes the campaign only through Campaign's city actions. The scene calls MapScreen.refresh() on `closed`.
 
 signal closed
 
-const PLAN_RECT := Rect2(16, 68, 800, 640) # the town of any layout fits in it, at plan_scale
-const SIDE_RECT := Rect2(832, 68, 432, 640)
+const PLAN_RECT := Rect2(16, 68, 800, 716) # the town of any layout fits in it, at plan_scale
+const SIDE_RECT := Rect2(832, 68, 432, 716)
 const MAX_SCALE := 10.0 # pixels per metre; a bigger city is drawn smaller (plan_scale)
 const PLAN_MARGIN := 30.0 # the burnt edge of the parchment: the walls stay inside it
-const PLACE_SIZE := Vector2(150, 96)
-const PICTURE_PLAN := 132.0 # the picture on the plan is a square this big at most; it reaches up over the ground above its place
+const PLACE_SIZE := Vector2(180, 124)
+const NAME_WIDTH := 150.0 # a structure (wall, gate, towers) is only a name this wide
+const LABEL_GAP := 10.0 # at least this much paper between two name bands
+const PICTURE_PLAN := 164.0 # the picture on the plan is a square this big at most; it reaches up over the ground above its place
 const PICTURES := "res://assets/ui/buildings/%s_%d.png" # per building key and level, level 0 = the empty plot (tools/blender/buildings.py)
 const PICTURE_WASH := Color(0.86, 0.8, 0.74) # the light wash of the pictures is darkened a little to stand out on the parchment
 const PICTURE_CROP := Rect2(24, 24, 464, 464) # of the 512 px picture: the sixteen drawings fit in it
 const PLAN_WASH := Color(0.72, 0.64, 0.56) # darker still on the plan, where the pictures stand on stained paper
-const ROW_PICTURE := 64.0
+const ROW_PICTURE := 76.0
 const DETAIL_PICTURE := 128.0
-const DETAIL_HEIGHT := 168.0 # name, two lines of effect, a line of reason and the Build button
+const DETAIL_HEIGHT := 198.0 # name, two lines of effect, a line of reason and the Build button
 const RED := Color("#a3150c") # a cost the faction cannot pay, what a building needs: red ink readable on parchment
 const LABEL_H := 48.0 # the band at the bottom of a place that holds its name and level
 const NAME_FONT := 18
 const BACKDROP := Color("#14160f")
+const STRIP_MIN := 140.0 # a troop strip is as tall as its cards (and a Promote plate), up to STRIP_MAX, then it scrolls
+const STRIP_MAX := 280.0
+const PANEL_W := 1160.0
+const CELL_W := 106.0 # a garrison cell: wide enough for the Promote plate, every card centred in one
+const STRIP_PAD := 6 # room inside the scroll area for the focus outline of a card at its edge
+const DIM := Color(1, 1, 1, 0.55) # a card that cannot be used now
 const UNOWNED := Color("#6b6a5c")
 const WALL_FILL := Color("#8f7a55") # stone on the plan: a little darker than the paper
 
@@ -64,12 +74,13 @@ var _panel: Control
 var _panel_box: VBoxContainer
 var _panel_gold: Label
 var _panel_msg: Label
-var _recruit := { } # unit key to Button
-var _gar_label := { }
-var _army_label := { }
-var _to_army := { }
-var _to_garrison := { }
-var _promote := { }
+var _recruit := { } # unit key to its UnitCard (the price line shows the cost of a batch)
+var _gar_cards := { } # unit key to its UnitCard in the garrison strip (only types with troops)
+var _army_cards := { } # the same in the army strip
+var _promote := { } # unit key to the small Promote plate under its garrison card
+var _gar_strip: HFlowContainer
+var _army_strip: HFlowContainer
+var _army_head: Label
 
 
 ## Show city `idx` of campaign `camp`. Focus goes to the keep.
@@ -176,16 +187,20 @@ func focus_outlines() -> Array[Rect2]:
 	return out
 
 
-func recruit_button(key: String) -> Button:
+func recruit_card(key: String) -> UnitCard:
 	return _recruit.get(key)
 
 
-func transfer_button(key: String, to_army: bool) -> Button:
-	return (_to_army if to_army else _to_garrison).get(key)
+func garrison_card(key: String) -> UnitCard:
+	return _gar_cards.get(key)
 
 
-## Null when this troop cannot be promoted here (no next type, or the barracks is too low).
-func promote_button(key: String) -> Button:
+func army_card(key: String) -> UnitCard:
+	return _army_cards.get(key)
+
+
+## Null when this troop cannot be promoted here (no next type, or the barracks is too low, or none in the garrison).
+func promote_plate(key: String) -> Button:
 	return _promote.get(key)
 
 
@@ -206,8 +221,8 @@ func open_panel() -> void:
 	_build_panel_body()
 	_panel.visible = true
 	_update_panel()
-	var first: Button = null
-	for b: Button in _recruit.values():
+	var first: Control = null
+	for b: UnitCard in _recruit.values():
 		if not b.disabled:
 			first = b
 			break
@@ -294,25 +309,27 @@ func _build() -> void:
 	_panel_msg = null
 	theme = UiTheme.make()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT) # a CanvasLayer parent gives no size by itself
-	_bar_name = UiTheme.label(self, "", UiTheme.TITLE, UiTheme.TEXT)
-	_bar_name.position = Vector2(16, 12)
-	_bar_gold = UiTheme.label(self, "", 22, UiTheme.TEXT)
-	_bar_gold.position = Vector2(1000, 14)
-	_bar_gold.custom_minimum_size.x = 264
-	_bar_gold.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var bar := UiTheme.top_bar(self, MapScreen.TOP_RECT) # the same iron plate as the map's
+	_bar_name = UiTheme.label(bar, "", UiTheme.TITLE, UiTheme.TEXT)
+	_bar_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_summary = UiTheme.label(bar, "", UiTheme.FONT, UiTheme.TEXT) # garrison and army here
+	bar.add_child(Ink.Symbol.new("coin", UiTheme.TEXT, 26.0))
+	_bar_gold = UiTheme.label(bar, "", 22, UiTheme.TEXT)
+	var help := UiTheme.button(bar, "Help", Vector2(96, 40))
+	help.name = "Help"
+	help.focus_mode = Control.FOCUS_NONE # the plan keeps the focus; H opens it too
 	var layout: Dictionary = CityLayouts.BY_SIZE[c.state.cities[city].size]
 	_scale = plan_scale(layout)
 	_seed = int(c.state.cities[city].node) * 31 + 7
 	add_child(Ink.parchment(PLAN_RECT, _seed))
 	_ink = _layer(_draw_ink)
 	_ink.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS # the 512 px pictures are drawn at about 100 px
-	for key: String in CampaignData.BUILDINGS:
-		_add_place(key, layout)
+	for structure in [true, false]: # the wall and towers stand where they stand, the buildings give way to them
+		for key: String in CampaignData.BUILDINGS:
+			if _is_structure(key, layout) == structure:
+				_add_place(key, layout)
 	_top = _layer(_draw_top)
 	_build_side()
-	var help := UiTheme.button(self, "Help", Vector2(140, 48))
-	help.position = Vector2(16, 724)
-	help.focus_mode = Control.FOCUS_NONE # the plan keeps the focus; H opens it too
 	_build_panel()
 	_help = CampaignHelp.new() # last: over everything
 	add_child(_help)
@@ -335,13 +352,13 @@ func _add_place(key: String, layout: Dictionary) -> void:
 				metres = b.rect
 	var size := PLACE_SIZE.max(metres.size * _scale)
 	if _is_structure(key, layout): # only a name: the walls, gate and tower blocks are drawn where they stand
-		size = Vector2(PLACE_SIZE.x, LABEL_H)
+		size = Vector2(NAME_WIDTH, LABEL_H)
 	var pos := PLAN_RECT.get_center() + metres.get_center() * _scale - size / 2.0
 	if key == "wall" or key == "towers": # thin on the wall line: the button stands just inside it
 		pos.x = PLAN_RECT.get_center().x + metres.end.x * _scale
 	if key == "towers" and _places.has("wall"): # the gate's button stands on the same side: stack them
-		pos.y = _places.wall.position.y - size.y - 8.0
-	pos = pos.clamp(PLAN_RECT.position, PLAN_RECT.end - size)
+		pos.y = _places.wall.position.y - size.y - LABEL_GAP
+	pos = _clear_of_places(pos.clamp(PLAN_RECT.position, PLAN_RECT.end - size), size)
 	var b := Button.new()
 	b.size = size
 	b.custom_minimum_size = size
@@ -369,6 +386,38 @@ func _add_place(key: String, layout: Dictionary) -> void:
 	add_child(b)
 	_places[key] = b
 	_metres[key] = metres
+
+
+## The name band of a place (its button's bottom LABEL_H), in plan pixels.
+static func label_rect(pos: Vector2, size: Vector2) -> Rect2:
+	return Rect2(pos.x, pos.y + size.y - LABEL_H, size.x, LABEL_H)
+
+
+## Every place's name band by building key (a test hook: no two meet).
+func label_rects() -> Dictionary:
+	var out := { }
+	for key: String in _places:
+		var b: Button = _places[key]
+		out[key] = label_rect(b.position, b.size)
+	return out
+
+
+## `pos` moved up or down, the least that clears every earlier place by LABEL_GAP (so no two name bands meet).
+func _clear_of_places(pos: Vector2, size: Vector2) -> Vector2:
+	for i in 80:
+		for dir in [1.0, -1.0]:
+			var p := pos + Vector2(0.0, dir * 8.0 * i)
+			if PLAN_RECT.encloses(Rect2(p, size)) and not _hits(p, size):
+				return p
+	return pos
+
+
+func _hits(pos: Vector2, size: Vector2) -> bool:
+	var mine := Rect2(pos, size).grow(LABEL_GAP / 2.0)
+	for b: Button in _places.values():
+		if mine.intersects(b.get_rect().grow(LABEL_GAP / 2.0)):
+			return true
+	return false
 
 
 ## A plain Control over the plan that only draws (the parchment is a child, so the ink must be one after it).
@@ -406,8 +455,6 @@ func _build_side() -> void:
 	_back = UiTheme.button(buttons, "Back to the map", Vector2(0, 48))
 	_back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_back.pressed.connect(closed.emit)
-	_summary = UiTheme.label(self, "", UiTheme.FONT, UiTheme.TEXT) # in the top bar, between the name and the gold
-	_summary.position = Vector2(380, 16)
 
 
 ## A row of the list: the picture of the level, name, pips, then the next level's cost and turns (or what blocks it).
@@ -624,14 +671,16 @@ func _build_panel() -> void:
 	p.add_child(_panel_box)
 
 
-## Rows are fixed while the panel is open (focus stays where it is); only their numbers and states change.
+## The panel: recruit cards on top, the garrison strip on the left and the army strip on the right. The strips are
+## filled by `_update_panel` (a card per troop type that has troops); a strip scrolls when it is taller than STRIP_MAX.
 func _build_panel_body() -> void:
 	for ch in _panel_box.get_children():
 		_panel_box.remove_child(ch)
 		ch.queue_free()
-	for d: Dictionary in [_recruit, _gar_label, _army_label, _to_army, _to_garrison, _promote]:
+	for d: Dictionary in [_recruit, _gar_cards, _army_cards, _promote]:
 		d.clear()
 	var ct: Dictionary = c.state.cities[city]
+	_panel_box.custom_minimum_size.x = PANEL_W
 	var head := HBoxContainer.new()
 	_panel_box.add_child(head)
 	var title := UiTheme.heading(
@@ -646,71 +695,123 @@ func _build_panel_body() -> void:
 		UiTheme.FONT,
 		UiTheme.INK_DIM,
 	)
-	var recruits := GridContainer.new()
-	recruits.columns = 3
-	recruits.add_theme_constant_override("h_separation", 12)
-	recruits.add_theme_constant_override("v_separation", 8)
+	var recruits := HFlowContainer.new()
+	recruits.add_theme_constant_override("h_separation", 8)
 	_panel_box.add_child(recruits)
-	var keys: Array[String] = []
 	if ct.owner >= 0:
-		for tier: Array in GameData.FACTIONS[c.state.factions[ct.owner].key].recruits:
+		var fac: Dictionary = GameData.FACTIONS[c.state.factions[ct.owner].key]
+		for tier: Array in fac.recruits:
 			for key: String in tier:
-				var b := UiTheme.button(recruits, "", Vector2(392, 68))
-				b.pressed.connect(_recruit_pressed.bind(key))
-				_recruit[key] = b
-				keys.append(key)
-	_collect_keys(keys, ct.garrison)
-	var army := _army_here()
-	if army >= 0:
-		_collect_keys(keys, c.state.armies[c.army_index(army)].units)
-	var grid := GridContainer.new()
-	grid.columns = 6
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 6)
-	_panel_box.add_child(grid)
-	for h: String in ["Troop", "Garrison", "", "", "Army", ""]:
-		UiTheme.label(grid, h, UiTheme.FONT, UiTheme.INK_DIM)
-	var can_promote: bool = ct.buildings.get("barracks", 0) >= CampaignData.PROMOTE_BARRACKS
-	for key in keys:
-		_add_troop_row(grid, key, can_promote)
+				var card := _card(key, fac.colour)
+				card.count_label().text = "+%d" % CampaignData.RECRUIT_BATCH
+				card.pressed.connect(_recruit_pressed.bind(key))
+				recruits.add_child(card)
+				_recruit[key] = card
+	var strips := HBoxContainer.new()
+	strips.name = "Strips"
+	strips.add_theme_constant_override("separation", 24)
+	_panel_box.add_child(strips)
+	_gar_strip = _strip_column(strips, "Garrison")
+	_army_strip = _strip_column(strips, "Army")
 	_panel_msg = _wrapped(_panel_box, UiTheme.WARN)
-	_panel_msg.custom_minimum_size.x = 1000
+	_panel_msg.custom_minimum_size.x = PANEL_W
 	var close := UiTheme.button(_panel_box, "Close", Vector2(0, 48))
 	close.name = "Close"
 	close.pressed.connect(close_panel)
 
 
-func _add_troop_row(grid: GridContainer, key: String, can_promote: bool) -> void:
-	var info: Dictionary = GameData.UNITS[key]
-	var name := UiTheme.label(grid, info.name)
-	name.custom_minimum_size.x = 170
-	_gar_label[key] = UiTheme.label(grid, "")
-	(_gar_label[key] as Label).custom_minimum_size.x = 90
-	(_gar_label[key] as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_to_army[key] = UiTheme.button(grid, "To army >", Vector2(160, 44))
-	_to_army[key].pressed.connect(_transfer_pressed.bind(key, true))
-	_to_garrison[key] = UiTheme.button(grid, "< To garrison", Vector2(190, 44))
-	_to_garrison[key].pressed.connect(_transfer_pressed.bind(key, false))
-	_army_label[key] = UiTheme.label(grid, "")
-	(_army_label[key] as Label).custom_minimum_size.x = 80
-	(_army_label[key] as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	if can_promote and info.get("next", "") != "":
-		_promote[key] = UiTheme.button(grid, "", Vector2(250, 44))
-		_promote[key].pressed.connect(_promote_pressed.bind(key))
-	else:
-		var gap := Control.new()
-		grid.add_child(gap)
+## A UnitCard of troop `key` in faction colour `col` that the pad and keys can focus (battle cards cannot).
+func _card(key: String, col: Color) -> UnitCard:
+	var card := UnitCard.new()
+	card.focus_mode = Control.FOCUS_ALL
+	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN # a flow row must not stretch it to the tallest cell
+	card.set_troop(GameData.UNITS[key].icon, 0, 1.0, 0, col)
+	return card
 
 
-## Adds the unit keys of a count dictionary, and the types they promote to, to `keys` (each once).
-func _collect_keys(keys: Array[String], counts: Dictionary) -> void:
-	var found: Array = counts.keys()
-	found.sort()
-	for k: String in found:
-		var cur := k
-		while cur != "" and cur not in keys:
-			keys.append(cur)
-			cur = GameData.UNITS[cur].get("next", "")
+## A heading and under it a flow of cards in a scroll area that grows with its cards up to STRIP_MAX.
+func _strip_column(parent: Control, title: String) -> HFlowContainer:
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.size_flags_stretch_ratio = 1.0
+	parent.add_child(col)
+	var h := UiTheme.label(col, title, UiTheme.FONT, UiTheme.INK_DIM)
+	if title == "Army":
+		_army_head = h
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.follow_focus = true
+	col.add_child(sc)
+	var pad := MarginContainer.new()
+	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for side in ["left", "top", "right", "bottom"]:
+		pad.add_theme_constant_override("margin_" + side, STRIP_PAD)
+	sc.add_child(pad)
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 8)
+	flow.add_theme_constant_override("v_separation", 8)
+	pad.add_child(flow)
+	pad.minimum_size_changed.connect(
+		func() -> void:
+			sc.custom_minimum_size.y = clampf(pad.get_combined_minimum_size().y, STRIP_MIN, STRIP_MAX),
+	)
+	sc.custom_minimum_size.y = STRIP_MIN
+	return flow
+
+
+## Brings a strip in line with the troops in `counts`: a card (in the garrison strip with a Promote plate under it where
+## the barracks allows) per troop type that has troops, in the order of GameData.UNITS; cards of types that ran out are
+## freed, and focus that was on one of them moves to the first card left (or Close).
+func _sync_strip(strip: HFlowContainer, cards: Dictionary, counts: Dictionary, garrison: bool) -> void:
+	var keys: Array = GameData.UNITS.keys().filter(
+		func(k: String) -> bool:
+			return counts.get(k, 0) > 0,
+	)
+	var fac: Color = GameData.FACTIONS[c.state.factions[c.state.cities[city].owner].key].colour if c.state.cities[city].owner >= 0 else Color.GRAY
+	var lost_focus := false
+	var focus := get_viewport().gui_get_focus_owner()
+	for k: String in cards.keys():
+		if k in keys:
+			continue
+		var cell := _cell(cards[k], strip)
+		lost_focus = lost_focus or (focus != null and (cell == focus or cell.is_ancestor_of(focus)))
+		strip.remove_child(cell)
+		cell.queue_free()
+		cards.erase(k)
+		if garrison:
+			_promote.erase(k)
+	for i in keys.size():
+		var k: String = keys[i]
+		if not cards.has(k):
+			var card := _card(k, fac)
+			card.pressed.connect(_card_pressed.bind(k, garrison, card))
+			cards[k] = card
+			var cell: Control = card
+			if garrison and c.state.cities[city].buildings.get("barracks", 0) >= CampaignData.PROMOTE_BARRACKS:
+				# where promotion is open every garrison cell is as wide as the plate, so the gaps stay even
+				cell = VBoxContainer.new()
+				cell.custom_minimum_size.x = CELL_W
+				cell.add_theme_constant_override("separation", 4)
+				card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+				cell.add_child(card)
+				if GameData.UNITS[k].get("next", "") != "":
+					var plate := UiTheme.button(cell, "Promote", Vector2(CELL_W, 40))
+					plate.pressed.connect(_promote_pressed.bind(k))
+					_promote[k] = plate
+			strip.add_child(cell)
+		strip.move_child(_cell(cards[k], strip), i)
+	if lost_focus:
+		var next: Control = null
+		if not cards.is_empty():
+			next = cards[keys[0]]
+		else:
+			next = _panel_box.get_node("Close")
+		next.grab_focus()
+
+
+## What sits in the strip for a card: the card itself, or the box that holds it and its Promote plate.
+func _cell(card: UnitCard, strip: Control) -> Control:
+	return card if card.get_parent() == strip else card.get_parent()
 
 
 func _update_panel() -> void:
@@ -718,26 +819,51 @@ func _update_panel() -> void:
 	_panel_gold.text = "Gold %d" % _gold()
 	var army := _army_here()
 	for key: String in _recruit:
-		var b: Button = _recruit[key]
+		var card: UnitCard = _recruit[key]
 		var reason := c.can_recruit(city, key)
-		b.text = "%s x%d  -  %d g" % [
-			GameData.UNITS[key].name,
-			CampaignData.RECRUIT_BATCH,
-			GameData.UNITS[key].cost * CampaignData.RECRUIT_BATCH,
-		] + ("" if reason == "" else "\n" + reason)
-		b.disabled = reason != ""
-	for key: String in _gar_label:
+		var price: int = GameData.UNITS[key].cost * CampaignData.RECRUIT_BATCH
+		var nm: String = GameData.UNITS[key].name
+		card.set_price(price, _gold() >= price)
+		card.disabled = reason != ""
+		card.modulate = DIM if reason != "" else Color.WHITE
+		card.tooltip_text = (
+			"%s: %s" % [nm, reason] if reason != ""
+			else "Hire %d %s for %d g" % [CampaignData.RECRUIT_BATCH, nm, price]
+		)
+	var army_units: Dictionary = { } if army < 0 else c.state.armies[c.army_index(army)].units
+	_army_head.text = "Army here" if army >= 0 else "Army: none of yours stands here"
+	_sync_strip(_gar_strip, _gar_cards, ct.garrison, true)
+	_sync_strip(_army_strip, _army_cards, army_units, false)
+	for key: String in _gar_cards:
+		_set_troop_card(_gar_cards[key], key, ct.garrison[key], army >= 0, true)
+	for key: String in _army_cards:
+		_set_troop_card(_army_cards[key], key, army_units[key], true, false)
+	for key: String in _promote:
 		var g: int = ct.garrison.get(key, 0)
-		var a := army_count(key)
-		_gar_label[key].text = str(g)
-		_army_label[key].text = str(a) if army >= 0 else "-"
-		_to_army[key].disabled = army < 0 or g <= 0
-		_to_garrison[key].disabled = army < 0 or a <= 0
-		if _promote.has(key):
-			var n := mini(CampaignData.RECRUIT_BATCH, g)
-			var price: int = GameData.UNITS[key].up
-			_promote[key].text = "Promote %d: %d g" % [n, n * price] if n > 0 else "Promote"
-			_promote[key].disabled = n <= 0 or _gold() < price
+		var n := mini(CampaignData.RECRUIT_BATCH, g)
+		var price: int = GameData.UNITS[key].up
+		var plate: Button = _promote[key]
+		var next: String = GameData.UNITS[GameData.UNITS[key].next].name
+		plate.disabled = n <= 0 or _gold() < price
+		plate.tooltip_text = "Promote %d %s to %s: %d g" % [n, GameData.UNITS[key].name, next, n * price]
+		if n > 0 and _gold() < price:
+			plate.tooltip_text += " (not enough gold)"
+
+
+## Count, strength (a troop on the strip is at full strength), and the tooltip of a strip card. `can` false: no army to
+## move to or from, the card is dimmed and disabled and its tooltip says so.
+func _set_troop_card(card: UnitCard, key: String, n: int, can: bool, garrison: bool) -> void:
+	var fac: Color = card.colour
+	card.set_troop(GameData.UNITS[key].icon, n, 1.0, 0, fac)
+	card.disabled = not can
+	card.modulate = Color.WHITE if can else DIM
+	var where := "garrison" if garrison else "army"
+	var to := "the army" if garrison else "the garrison"
+	card.tooltip_text = "%s: %d in the %s" % [GameData.UNITS[key].name, n, where]
+	card.tooltip_text += (
+		". Click: move %d to %s. Shift-click: move all." % [CampaignData.RECRUIT_BATCH, to] if can
+		else ". No army of yours stands here to join."
+	)
 
 
 func _recruit_pressed(key: String) -> void:
@@ -749,11 +875,20 @@ func _recruit_pressed(key: String) -> void:
 	refresh()
 
 
-func _transfer_pressed(key: String, to_army: bool) -> void:
-	var n := c.transfer(_army_here(), key, CampaignData.RECRUIT_BATCH, to_army)
+## A click on a strip card moves a batch to the other side, a Shift-click all of that type; the pad's A moves a batch.
+func _card_pressed(key: String, garrison: bool, card: UnitCard) -> void:
+	var all := card.shift
+	card.shift = false
+	var counts: Dictionary = c.state.cities[city].garrison if garrison else c.state.armies[c.army_index(_army_here())].units
+	var n := c.transfer(
+		_army_here(),
+		key,
+		counts.get(key, 0) if all else CampaignData.RECRUIT_BATCH,
+		garrison,
+	)
 	say(
 		"Moved %d %s %s."
-		% [n, GameData.UNITS[key].name, "to the army" if to_army else "to the garrison"]
+		% [n, GameData.UNITS[key].name, "to the army" if garrison else "to the garrison"]
 	)
 	refresh()
 

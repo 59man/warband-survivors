@@ -1,0 +1,183 @@
+class_name CommandBar
+extends Control
+## The battle command bar (Total War style, docs/plans/ui-design-pass.md fix 1), bottom centre: a row of square iron
+## order plates (Hold, Follow, Charge, Halt, one per formation shape of GameData.SHAPES, War cry) above a row of unit
+## cards, one per filled control group. A card click emits group_pressed (Shift: add), a plate emits order_pressed with
+## its Controls action; the Battle runs both through the same code as the keys. Every node is made once (nine cards,
+## the plates) and only updated, a few times a second, by the HUD. The bar itself and its rows let clicks through to the
+## battlefield; only the cards and plates take them. Mouse and keyboard only: cards and plates take no focus.
+
+signal group_pressed(slot: int, add: bool)
+signal order_pressed(action: StringName)
+
+const PLATE := 56.0
+const GAP := 6
+const MARGIN := 12 # from the bottom of the screen
+
+## The faction colour of the cards' top strip.
+var colour := Color.GRAY
+
+var _cards: Array[UnitCard] = []
+var _plates := { } # action to Plate
+var _plate_row: HBoxContainer
+
+
+## A square iron order plate with its ink icon; `wait` (0..1) darkens it from the top, `seconds` is written over it.
+class Plate:
+	extends Button
+	var kind := ""
+	var wait := 0.0
+	var seconds: Label
+
+
+	func _init(k: String) -> void:
+		kind = k
+		custom_minimum_size = Vector2.ONE * PLATE
+		focus_mode = Control.FOCUS_NONE
+		seconds = Label.new()
+		seconds.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		seconds.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		seconds.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		seconds.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		seconds.add_theme_font_override("font", UiTheme.font("bold"))
+		seconds.add_theme_font_size_override("font_size", 20)
+		seconds.add_theme_color_override("font_color", UiTheme.TEXT)
+		seconds.add_theme_color_override("font_outline_color", Color.BLACK)
+		seconds.add_theme_constant_override("outline_size", 6)
+		add_child(seconds)
+
+
+	func _draw() -> void:
+		var pen := UiTheme.TEXT if not disabled else Color(UiTheme.TEXT, 0.35)
+		InkIcons.draw(self, Rect2(Vector2.ONE * 10.0, size - Vector2.ONE * 20.0), kind, pen)
+		if wait > 0.0:
+			draw_rect(Rect2(0, 0, size.x, size.y * wait), Color(0, 0, 0, 0.55))
+
+
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.alignment = BoxContainer.ALIGNMENT_END
+	box.add_theme_constant_override("separation", GAP + 2)
+	add_child(box)
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.offset_bottom = -MARGIN
+	_plate_row = _row(box)
+	var orders: Array = [
+		[&"hold", "hold", "Hold at the screen centre", "at the pointer"],
+		[&"follow", "follow", "Follow the Captain", ""],
+		[&"charge", "charge", "Charge", ""],
+		[&"halt", "halt", "Halt where they stand", ""],
+		[], # a gap: the shapes and the war cry each stand in their own group
+	]
+	for k: String in GameData.SHAPES:
+		orders.append([Controls.shape_action(k), "shape_" + k, GameData.SHAPES[k].name, ""])
+	orders.append_array([[], [&"ability", "war_cry", "War cry", ""]])
+	for o: Array in orders:
+		if o.is_empty():
+			_gap(_plate_row)
+			continue
+		var p := Plate.new(o[1])
+		var key := UiTheme.key_name(o[0])
+		p.tooltip_text = o[2] if key == "" else "%s (%s%s)" % [
+			o[2],
+			key,
+			" " + o[3] if o[3] != "" else "",
+		]
+		p.pressed.connect(order_pressed.emit.bind(o[0]))
+		_plate_row.add_child(p)
+		_plates[o[0]] = p
+	var cards := _row(box)
+	for i in Controls.GROUP_SLOTS:
+		var c := UnitCard.new()
+		c.visible = false
+		c.pressed.connect(
+			func() -> void:
+				group_pressed.emit(i + 1, c.shift),
+		)
+		cards.add_child(c)
+		_cards.append(c)
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _row(parent: Control) -> HBoxContainer:
+	var r := HBoxContainer.new()
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	r.add_theme_constant_override("separation", GAP)
+	parent.add_child(r)
+	return r
+
+
+func _gap(row: HBoxContainer) -> void:
+	var g := Control.new()
+	g.custom_minimum_size = Vector2(PLATE / 3.0, 0)
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(g)
+
+
+## One card per dict {slot, icon, count, strength, state, selected} (and an optional `name` for the tooltip); the
+## cards of other slots are hidden.
+func refresh(groups: Array[Dictionary]) -> void:
+	var shown := { }
+	for g in groups:
+		var c := _cards[g.slot - 1]
+		c.set_troop(g.icon, g.count, g.strength, g.state, colour)
+		c.selected = g.selected
+		var key := UiTheme.key_name(Controls.SELECT[g.slot - 1])
+		c.tooltip_text = "%s: %d (%s selects, Ctrl+%s saves the selection here; Shift+click adds)" % [
+			g.get("name", "Group %d" % g.slot),
+			g.count,
+			key,
+			key,
+		]
+		shown[g.slot] = true
+	for i in _cards.size():
+		_cards[i].visible = shown.has(i + 1)
+
+
+## Orders on or off: `orders` (anything selected), `shapes` (held troops selected, as the shape keys), `cry` the war
+## cry's seconds left (0 ready, -1 no Captain to cry). `plates` false hides the plate row (deployment).
+func set_orders(orders: bool, shapes: bool, cry: float, plates := true) -> void:
+	_plate_row.visible = plates
+	for a: StringName in _plates:
+		var p: Plate = _plates[a]
+		var on := orders
+		if a == &"ability":
+			on = cry == 0.0
+		elif String(a).begins_with("shape_"):
+			on = shapes
+		if p.disabled == on:
+			p.disabled = not on
+			p.queue_redraw()
+	var cp: Plate = _plates[&"ability"]
+	var w := clampf(cry / GameData.WAR_CRY_WAIT, 0.0, 1.0)
+	var t := str(ceili(cry)) if cry > 0.0 else ""
+	if not is_equal_approx(w, cp.wait) or cp.seconds.text != t:
+		cp.wait = w
+		cp.seconds.text = t
+		cp.queue_redraw()
+
+
+func card(slot: int) -> UnitCard:
+	return _cards[slot - 1]
+
+
+func plate(action: StringName) -> Button:
+	return _plates[action]
+
+
+func plates() -> Array[Button]:
+	var out: Array[Button] = []
+	for a: StringName in _plates:
+		out.append(_plates[a])
+	return out
+
+
+## The war cry plate's seconds, "" when ready.
+func cooldown_text() -> String:
+	return (_plates[&"ability"] as Plate).seconds.text

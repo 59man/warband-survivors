@@ -35,6 +35,7 @@ var defender := -1
 var inner := Rect2()
 var towers: Array[Vector2] = [] # centres of the defender's towers (a block "tower" each, see add_city)
 var ladder_spots := PackedVector2Array() # where a ladder can stand, on the wall's outer face (see add_city)
+var stair_spots := PackedVector2Array() # stair doors' ground spots, inside the wall (CityLayouts.stair_spots, see add_city)
 var ladders := 0 # ladders the besieger built: the first min(ladders, ladder_spots.size()) spots get one
 var _city_rect := Rect2() # everything the city is built of, for dropping terrain near it
 
@@ -136,6 +137,8 @@ func add_city(
 			towers.append(c + t.get_center())
 		for y: float in layout.ladders:
 			ladder_spots.append(c + Vector2(g.position.x, y))
+		for p in CityLayouts.stair_spots(layout):
+			stair_spots.append(c + p)
 	for b: Dictionary in layout.buildings:
 		_block(b.rect, c, b.piece)
 	_block(layout.keep.rect, c, "keep")

@@ -9,6 +9,7 @@ const FONT := 22
 const DESCRIPTIONS := {
 	"skirmish": "Captain and 20 troops against three waves of the dead. Short.",
 	"last_stand": "Captain and 60 veterans against six waves, hundreds of the dead at the peak.",
+	"field": "Your army and the dead meet in the open, about a thousand troops in all, among hills, forest and marsh.",
 	"mirror": "Two computer armies fight each other. You only watch.",
 	"crossing": "Your army faces twice its number of the dead across a river. They cross by the bridge or the ford.",
 	"siege": "Your army storms a walled town. Break the gate, then hold the yard in front of the keep for %d s."
@@ -20,6 +21,7 @@ var seed_value := 0
 var battle_size := Settings.battle_size
 var watch := false
 var _seed_button: Button
+var _name: Label
 var _desc: Label
 var _buttons: Array[Button] = []
 
@@ -61,10 +63,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _build() -> void:
 	theme = UiTheme.make()
-	var bg := ColorRect.new()
-	bg.color = Color("#14160f")
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
+	UiTheme.backdrop(self)
 	var c := CenterContainer.new()
 	c.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(c)
@@ -72,29 +71,46 @@ func _build() -> void:
 	col.add_theme_constant_override("separation", 8)
 	c.add_child(col)
 	_text(col, GameData.TITLE, 40, UiTheme.GOLD)
+	var row := HBoxContainer.new() # the presets on the left, what the focused one is on the right
+	row.add_theme_constant_override("separation", 16)
+	col.add_child(row)
 	var p := PanelContainer.new()
-	col.add_child(p)
+	row.add_child(p)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	p.add_child(box)
 	UiTheme.heading(box, "Quick battle").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var side := PanelContainer.new()
+	side.custom_minimum_size.x = 420
+	side.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(side)
+	var sv := VBoxContainer.new()
+	side.add_child(sv)
+	_name = UiTheme.heading(sv, "")
+	_desc = UiTheme.label(sv, "", FONT, UiTheme.INK)
+	_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_desc.custom_minimum_size = Vector2(380, 0)
 	for n in Presets.names():
-		var b := UiTheme.button(box, n.capitalize().replace("_", " "), Vector2(440, 44))
+		var b := UiTheme.button(box, _title(n), Vector2(440, 44))
 		b.pressed.connect(_start.bind(n))
-		b.focus_entered.connect(
-			func() -> void:
-				_desc.text = DESCRIPTIONS.get(n, ""),
-		)
+		b.focus_entered.connect(_describe.bind(n))
+		b.mouse_entered.connect(_describe.bind(n))
 		_buttons.append(b)
 	_seed_button = UiTheme.button(box, _seed_text(), Vector2(440, 44))
 	_seed_button.pressed.connect(_reroll)
-	_desc = _text(box, "", FONT, UiTheme.INK_DIM)
-	_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_desc.custom_minimum_size = Vector2(440, 64)
 	var q := UiTheme.button(box, "Back", Vector2(440, 44))
 	q.pressed.connect(get_tree().change_scene_to_file.bind(MAIN_MENU))
 	_buttons.append(q)
 	_buttons[0].grab_focus.call_deferred()
+
+
+func _title(preset: String) -> String:
+	return preset.capitalize().replace("_", " ")
+
+
+func _describe(preset: String) -> void:
+	_name.text = _title(preset)
+	_desc.text = DESCRIPTIONS.get(preset, "")
 
 
 func _seed_text() -> String:

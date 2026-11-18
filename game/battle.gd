@@ -12,7 +12,7 @@ extends Node
 ## the side's deploy_zone is drawn on the ground. Camera, selection and pause work, orders do not.
 ## Going back: Esc (the pause panel continues, the result panel leaves) and pad B (leaves from both), plus the panels'
 ## Leave / Back buttons that Enter or A press when focused. Enter itself never leaves.
-## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), _deploy_drag.png (a right drag in deployment), <prefix>_1s.png, _15s.png, _groups.png (control group chips), _ranges.png (Space held; in a siege also _ranges_towers.png), _drag.png (mid-drag) and _help.png, _help2.png, _help3.png, _help4.png, _help5.png (the help pages), then quits.
+## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), _deploy_drag.png (a right drag in deployment), <prefix>_1s.png, _15s.png, _groups.png (control groups as cards in the command bar), _ranges.png (Space held; in a siege also _ranges_towers.png), _drag.png (mid-drag), _tooltip.png (the pointer on the Charge plate) and _help.png, _help2.png, _help3.png, _help4.png, _help5.png, _help6.png (the help pages), then quits.
 ## Dev aid: `-- --vsync=off` removes the frame cap; `-- --measure=<s>` is the frame-rate test: command mode, camera at the
 ## highest point over the middle of the field, 3 s of warm-up, then `s` seconds (or to the battle's end) of frame
 ## times, one PERF line printed and appended to build/perf/game.txt, then quit.
@@ -149,10 +149,12 @@ func start(setup: BattleSetup) -> void:
 	hud = BattleHud.new()
 	add_child(hud)
 	hud.setup(self)
-	select_group("all")
+	hud.bar.group_pressed.connect(_bar_group)
+	hud.bar.order_pressed.connect(run_order.bind(true)) # Hold from a plate: the pointer is on the plate
 	var defaults: Array = GameData.GROUPS + ["all"]
 	for i in defaults.size():
 		group_slots[i + 1] = defaults[i]
+	select_group("all")
 	if human >= 0:
 		deploying = true
 		mode = "command" # captain mode follows the Captain, who stands still until Start: the camera would be stuck
@@ -283,34 +285,61 @@ func _unhandled_input(e: InputEvent) -> void:
 		if not e.button_mask & MOUSE_BUTTON_MASK_RIGHT: # released over a HUD panel: that release never got here
 			_end_right()
 		elif e.position.distance_to(_right_px) >= DRAG_PX:
-			view.show_drag_line(_right_from, camera.ground_point(e.position))
+			view.show_drag_line(_right_from, _point_at(e.position))
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT:
 		_right_button(e)
 	elif _pressed(e, &"hold"):
-		# F1 holds at the pointer, the pad's R1 at the crosshair in the screen centre
-		order(
-			BattleSim.Order.HOLD,
-			(
-				camera.centre_point()
-				if e is InputEventJoypadButton
-				else camera.ground_point(get_viewport().get_mouse_position())
-			),
-		)
-	if _pressed(e, &"follow"):
-		order(BattleSim.Order.FOLLOW)
-	if _pressed(e, &"charge"):
-		order(BattleSim.Order.CHARGE)
-	if _pressed(e, &"halt") and not deploying:
-		sim.halt_units(human, selection)
-		_slow_tick()
+		run_order(&"hold", e is InputEventJoypadButton) # F1 holds at the pointer, the pad's R1 at the crosshair
+	var actions: Array[StringName] = [&"follow", &"charge", &"halt"]
 	for k: String in GameData.SHAPES:
-		if _pressed(e, Controls.shape_action(k)):
-			set_shape(k)
+		actions.append(Controls.shape_action(k))
+	actions.append(&"ability")
+	for a in actions:
+		if _pressed(e, a):
+			run_order(a)
 	_pad_selection(e)
-	if _pressed(e, &"ability") and not deploying:
-		sim.use_ability(human)
 	if _pressed(e, &"mode") and not deploying: # the Captain cannot walk before Start, so the camera would not move
 		mode = "captain" if mode == "command" and _hero() != null else "command"
+
+
+## Runs order action `action` of Controls (hold, follow, charge, halt, shape_<GameData.SHAPES key>, ability) for the
+## person's selection: the one path for the keys, the pad and the command bar's plates. Hold stands at the mouse pointer,
+## or at the crosshair in the screen centre when `at_centre`. None of them runs in deployment.
+func run_order(action: StringName, at_centre := false) -> void:
+	if human < 0:
+		return
+	match action:
+		&"hold":
+			order(
+				BattleSim.Order.HOLD,
+				_point_at(
+					get_viewport().get_visible_rect().size / 2.0 if at_centre
+					else get_viewport().get_mouse_position()
+				),
+			)
+		&"follow":
+			order(BattleSim.Order.FOLLOW)
+		&"charge":
+			order(BattleSim.Order.CHARGE)
+		&"halt":
+			if not deploying:
+				sim.halt_units(human, selection)
+				_slow_tick()
+		&"ability":
+			if not deploying:
+				sim.use_ability(human)
+		_:
+			for k: String in GameData.SHAPES:
+				if action == Controls.shape_action(k):
+					set_shape(k)
+
+
+## A unit card of the command bar: a click selects its control group as the number key does, Shift adds it.
+func _bar_group(slot: int, add: bool) -> void:
+	if add:
+		select_units(slot_ids(slot), true)
+	else:
+		select_slot(slot)
 
 
 func _deploy_done() -> void:
@@ -323,16 +352,16 @@ func _deploy_done() -> void:
 
 
 ## Right button: a click puts the selection at the point (HOLD there, or in deployment one rank-width block); a drag
-## from a to b puts it along the line a-b. The points are the ground under the press and under the release (their own
-## viewport positions).
+## from a to b puts it along the line a-b. The points are the ground or wall-top under the press and under the release
+## (their own viewport positions, _point_at).
 func _right_button(e: InputEventMouseButton) -> void:
 	if e.pressed:
 		_right_down = true
 		_right_px = e.position
-		_right_from = camera.ground_point(e.position)
+		_right_from = _point_at(e.position)
 	elif _right_down:
 		var a := _right_from
-		var b := camera.ground_point(e.position)
+		var b := _point_at(e.position)
 		var dragged := e.position.distance_to(_right_px) >= DRAG_PX
 		_end_right()
 		if dragged:
@@ -342,7 +371,8 @@ func _right_button(e: InputEventMouseButton) -> void:
 
 
 ## The selection stands along a-b: a point (a == b) is one block at it. In deployment the units are placed at once;
-## in battle they get a HOLD order with the line's facing and width (a line shorter than one SPACING is a point).
+## in battle they get a HOLD order with the line's facing and width (a line shorter than one SPACING is a point). In
+## battle a line that starts on the town's wall-top is a wall order: troops go up by the stair doors (BattleSim.wall_order).
 func line_order(a: Vector2, b: Vector2) -> void:
 	if human < 0:
 		return
@@ -350,12 +380,24 @@ func line_order(a: Vector2, b: Vector2) -> void:
 	if deploying:
 		if sim.deploy_line(human, selection, a, b):
 			view.snap_units()
+			hud.deploy_placed()
 			audio.order_given()
 			_slow_tick()
+	elif sim.wall_order(human, selection, a, b):
+		audio.order_given()
+		_slow_tick()
 	elif width <= 0:
 		order(BattleSim.Order.HOLD, a)
 	else:
 		order(BattleSim.Order.HOLD, (a + b) / 2.0, sim.line_facing(human, a, b), width)
+
+
+## The sim point under the pointer `px`: on a wall-top or tower when the ray meets one at the wall's height, else on the
+## ground. ponytail: a tower is taken at the wall's height (its deck is higher), so a click on a tower lands a few metres
+## off; exact enough to pick the tower, the order takes the places nearest the point.
+func _point_at(px: Vector2) -> Vector2:
+	var top := camera.ground_point(px, GameData.WALL_HEIGHT)
+	return top if view.ground_height_at(top) >= GameData.WALL_HEIGHT else camera.ground_point(px)
 
 
 func _end_right() -> void:
@@ -364,10 +406,12 @@ func _end_right() -> void:
 
 
 ## Gives the selection an order and updates the markers at once. HOLD always needs its point; not in deployment
-## (units are placed there, see line_order). `facing` and `width` as in BattleSim.order_units.
+## (units are placed there, see line_order). `facing` and `width` as in BattleSim.order_units. A HOLD on the town's
+## wall-top is a wall order (BattleSim.wall_order).
 func order(kind: int, point := Vector2.ZERO, facing := Vector2.ZERO, width := 0) -> void:
 	if human >= 0 and not deploying:
-		sim.order_units(human, selection, kind, point, facing, width)
+		if kind != BattleSim.Order.HOLD or not sim.wall_order(human, selection, point, point):
+			sim.order_units(human, selection, kind, point, facing, width)
 		audio.order_given()
 		_slow_tick()
 
@@ -384,7 +428,7 @@ func set_shape(shape: String) -> void:
 func select_group(group: String) -> void:
 	selected_group = group
 	selected_slot = 0
-	selection.assign(sim.group_ids(human, group, deploying) if human >= 0 else [])
+	selection.assign(sim.group_ids(human, group, true) if human >= 0 else [])
 	_slow_tick()
 
 
@@ -411,13 +455,14 @@ func save_group(slot: int) -> void:
 	else:
 		group_slots[slot] = selection.duplicate()
 		selected_slot = slot
+	hud.refresh_bar()
 
 
 ## The living units of control group `slot` (a class group follows its class); empty for an unsaved slot.
 func slot_ids(slot: int) -> Array[int]:
 	var g: Variant = group_slots.get(slot)
 	if g is String:
-		return sim.group_ids(human, g, deploying)
+		return sim.group_ids(human, g, true)
 	var live: Array[int] = []
 	if g is Array:
 		for id: int in g:
@@ -458,7 +503,7 @@ func pick_band(screen_pos: Vector2, radius_px: float) -> Array[int]:
 			best = u.id
 			best_d = d
 	if best >= 0 and deploying and sim.units[best].on_wall:
-		return [best] # a wall unit is in no band; in deployment it can be picked alone
+		return [best] # in deployment a wall unit is picked alone (its band holds the whole wall)
 	return sim.band_ids(human, best) if best >= 0 else ([] as Array[int])
 
 
@@ -682,14 +727,15 @@ func _check_end() -> bool:
 	return true
 
 
-## Selection rings and hold markers follow the sim; a few times a second and after each order. A group selection
+## Selection (gold banners for wholly selected bands, rings for the Captain and for the picked units of a band a box
+## cut), hold markers and band banners follow the sim; a few times a second and after each order. A group selection
 ## follows its group; a picked one drops its dead. While a box is drawn the rings show what it would select.
 func _slow_tick() -> void:
 	_tick = 0.0
 	if human < 0:
 		return
 	if selected_group != "":
-		selection = sim.group_ids(human, selected_group, deploying)
+		selection = sim.group_ids(human, selected_group, true)
 	else:
 		var live: Array[int] = []
 		for id in selection:
@@ -700,11 +746,39 @@ func _slow_tick() -> void:
 	if _boxing:
 		shown = units_in_box(_box.position, _box.end)
 		if _mouse_down and _drag_add: # a shift-drag adds to the selection
-			shown.append_array(selection)
-	view.renderer.set_selected(shown)
+			var seen := { }
+			for id in shown:
+				seen[id] = true
+			for id in selection:
+				if not seen.has(id):
+					shown.append(id)
+	# A wholly selected band shows it on its banner (gold); the Captain, and the picked units of a band a box cut, get rings.
+	var picked := { } # band key -> its selected ids
+	var rings: Array[int] = []
+	for id in shown:
+		if sim.units[id].band == -1:
+			rings.append(id)
+		else:
+			var k = BattleSim.band_key(sim.units[id])
+			if not picked.has(k):
+				picked[k] = []
+			picked[k].append(id)
+	var alive := { } # band key -> how many of its units can be selected (living, not routed)
+	for u in sim.units:
+		var k := BattleSim.band_key(u)
+		if not u.dead and not u.routed and u.band != -1 and picked.has(k):
+			alive[k] = alive.get(k, 0) + 1
+	var bands := { }
+	for k in picked:
+		if alive[k] > picked[k].size():
+			rings.append_array(picked[k])
+		else:
+			bands[k] = true
+	view.renderer.set_selected(rings)
 	view.set_hold_marks(human, sim.hold_marks(human))
-	view.set_morale_marks(sim.morale_marks(human))
+	view.set_banners(sim.band_banners(human), bands)
 	_refresh_rings()
+	hud.refresh_bar()
 
 
 ## The rings Space shows, each {pos, r, kind, unit}: "own" = the reach of every ranged band of the selection (all own
@@ -845,6 +919,7 @@ func _shots(prefix: String) -> void:
 		await _shot_ranges(prefix + "_ranges.png")
 		await _shot_drag(prefix + "_drag.png")
 		await _shot_right_drag(prefix + "_rdrag.png")
+		await _shot_tooltip(prefix + "_tooltip.png")
 	set_paused(true)
 	await _shot_at(15.0, prefix + "_help.png")
 	for i in range(1, BattleHud.help_pages().size()):
@@ -875,7 +950,7 @@ func _shot_ranges(path: String) -> void:
 	camera.focus = at
 
 
-## Control groups: three own units saved as 5, ten as 7, then group 5 selected; the chips are bottom right.
+## Control groups: three own units saved as 5, ten as 7, then group 5 selected; the cards are in the command bar.
 func _shot_groups(path: String) -> void:
 	var ids := sim.group_ids(human, "all")
 	select_units(ids.slice(0, 10))
@@ -884,6 +959,19 @@ func _shot_groups(path: String) -> void:
 	save_group(5)
 	select_slot(5)
 	await _shot_at(sim.time, path)
+
+
+## The pointer on the command bar's Charge plate (a pushed motion, the real hover path) until its tooltip shows; then
+## away again.
+func _shot_tooltip(path: String) -> void:
+	var m := InputEventMouseMotion.new()
+	m.position = hud.bar.plate(&"charge").get_global_rect().get_center()
+	get_viewport().push_input(m)
+	await get_tree().create_timer(1.5).timeout
+	await _shot_at(sim.time, path)
+	m = InputEventMouseMotion.new()
+	m.position = get_viewport().get_visible_rect().size * Vector2(0.5, 0.3)
+	get_viewport().push_input(m)
 
 
 ## A left drag through the real input path, photographed while the button is still down: the box, and the rings of
