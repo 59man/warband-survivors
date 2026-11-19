@@ -95,6 +95,33 @@ func test_leader_names() -> void:
 	T.eq(c.state.armies[0].leader, "", "the start army has no captain")
 
 
+func test_empty_army_cannot_march() -> void:
+	var c := _rich(Campaign.create(1))
+	c.state.cities[1].owner = -1 # the ruin, empty: taken on arrival by any army that reaches it
+	var id := c.raise_army(0)
+	T.eq(c.can_march(id), "This army has nobody in it: move troops into it in a town first.", "the reason")
+	T.eq(c.move_army(id, 5), { }, "no battle")
+	var a: Dictionary = c.state.armies[c.army_index(id)]
+	T.eq(a.node, 0, "it stays in the town")
+	T.eq(a.moves_left, CampaignData.ARMY_MOVES, "no move spent")
+	T.eq(a.target, -1, "no march set")
+	c.transfer(id, "recruit", 10, true)
+	T.eq(c.can_march(id), "", "with troops it may")
+	c.move_army(id, 5)
+	T.eq(c.state.armies[c.army_index(id)].node, 5, "and marches")
+
+
+func test_computer_reserves_the_price_only_when_a_city_can_raise() -> void:
+	var c := Campaign.create(1)
+	for ci in [2, 3]:
+		c.state.cities[ci].buildings.barracks = 0 # no city of the Dead can raise
+	var batch: int = GameData.UNITS.swarm.cost * CampaignData.RECRUIT_BATCH
+	c.state.factions[1].gold = CampaignData.BUILDINGS.barracks.levels[0].cost + batch
+	c.state.turn = CampaignData.AI.first_attack_turn
+	CampaignAI.take_turn(c, 1)
+	T.eq(c.state.cities[2].building.get("key", ""), "barracks", "the gold goes to a barracks, none kept back")
+
+
 func test_empty_army_disbands_at_its_turn_end() -> void:
 	var c := _rich(Campaign.create(1))
 	var empty := c.raise_army(0)

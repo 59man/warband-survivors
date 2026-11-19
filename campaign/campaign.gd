@@ -111,6 +111,15 @@ func raise_army(city: int) -> int:
 	return add_army(owner, state.cities[city].node, { }, "", leader)
 
 
+## "" when the army may march, else the reason: an army with no troops and no hero (a raised army before troops move
+## in) stays where it is, so it cannot walk into an empty city and take it.
+func can_march(id: int) -> String:
+	var a: Dictionary = state.armies[army_index(id)]
+	if a.units.is_empty() and a.hero == "":
+		return "This army has nobody in it: move troops into it in a town first."
+	return ""
+
+
 ## What an army is called: its captain, else its hero's name, else its faction's army.
 func army_name(id: int) -> String:
 	var a: Dictionary = state.armies[army_index(id)]
@@ -271,10 +280,11 @@ func path(from_node: int, to_node: int) -> Array[int]:
 ## city it enters is taken. Returns { } or the battle, also put in state.pending_battle: {kind ("field"|"siege"),
 ## node, city (-1 for field), attacker (army id), attacker_armies (ids), defender_faction, defender_armies (ids)}. An
 ## army that has not arrived keeps `target`; arrival clears it. Sent to the node it stands on (the winner of a field
-## battle there keeps that node as its target), it arrives there again: it besieges or takes the city.
+## battle there keeps that node as its target), it arrives there again: it besieges or takes the city. An army that
+## may not march (can_march) does not move at all.
 func move_army(army: int, to_node: int) -> Dictionary:
 	var a: Dictionary = state.armies[army_index(army)]
-	if not state.pending_battle.is_empty():
+	if not state.pending_battle.is_empty() or can_march(army) != "":
 		return { }
 	_sync_sieges()
 	var steps := path(a.node, to_node)

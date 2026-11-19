@@ -61,7 +61,7 @@ var _locked := false
 var _glide := { } # army id to the marker's centre while it walks
 var _pins := { } # army id to its Button (own armies of the faction whose turn it is)
 var _pin_base := { } # army id to where its pin is stuck in the map
-var _stacks := { } # map node to the ids of its armies when more than RING_MAX stand there (they share one pin)
+var _stacks := { } # army id to the ids sharing its pin (one faction's armies on a place with more than RING_MAX)
 var _deco: Array[Dictionary] = []
 var _ground: Control
 var _top: Control
@@ -553,8 +553,8 @@ func _place_cities() -> void:
 
 
 ## One pin per army; own armies of the faction whose turn it is also get a focusable, clickable Button on it. One
-## army stands above its place; 2 to RING_MAX fan out in a ring round it; more share the one-army spot (one pin with a
-## count badge). Every pin is kept on the map.
+## army stands above its place, two side by side above it, 3 to RING_MAX fan out in a ring round it. With more, each
+## faction's armies there share one pin (with a count badge), laid out the same way. Every pin is kept on the map.
 func _sync_pins() -> void:
 	_pin_base.clear()
 	_stacks.clear()
@@ -568,19 +568,32 @@ func _sync_pins() -> void:
 			var h := Ink.castle_size(c.state.cities[city].buildings.get("keep", 1)).y
 			top = p.y + CASTLE_DROP - h - 2.0
 			mid.y = p.y + CASTLE_DROP - h / 2.0
-		if ids.size() > RING_MAX:
-			_stacks[n] = ids
+		var groups: Array = [] # the pins of the place: each an array of the ids sharing it
+		for id in ids:
+			var f: int = c.state.armies[c.army_index(id)].faction
+			var g: Array = groups.filter(
+				func(x: Array) -> bool:
+					return ids.size() > RING_MAX and c.state.armies[c.army_index(x[0])].faction == f,
+			)
+			if g.is_empty():
+				groups.append([id])
+			else:
+				g[0].append(id)
 		var all := Rect2()
-		for k in ids.size():
-			var w := _flag_w(ids[k])
+		for k in groups.size():
+			var g: Array = groups[k]
+			var w := _flag_w(g[0])
 			var base := Vector2(p.x - (w + 22.0) / 2.0 + 4.0, top)
-			if ids.size() > RING_MAX:
-				base.x = p.x - (_flag_w(ids[0]) + 22.0) / 2.0 + 4.0
-			elif ids.size() > 1:
-				var at := -PI / 2.0 + TAU * k / ids.size()
+			if groups.size() == 2: # a pair side by side above the place, 8 px apart, clear of its name
+				base.x = p.x - w - 22.0 if k == 0 else p.x + 16.0
+			elif groups.size() > 2:
+				var at := -PI / 2.0 + TAU * k / groups.size()
 				# the pin's middle is (w + 6) / 2 right of its pole and 25 above its foot
 				base = mid + Vector2(cos(at) * RING.x, sin(at) * RING.y) - Vector2((w + 6.0) / 2.0, -25.0)
-			_pin_base[ids[k]] = base
+			for id: int in g:
+				_pin_base[id] = base
+				if g.size() > 1:
+					_stacks[id] = g
 			all = _pin_rect(base, w) if k == 0 else all.merge(_pin_rect(base, w))
 		var shift := MAP_RECT.end.min(all.end) - all.end # the place's pins together pushed back onto the map
 		shift += MAP_RECT.position.max(all.position + shift) - (all.position + shift)
@@ -641,7 +654,14 @@ func pin_rect(army_id: int) -> Rect2:
 
 ## How many armies share this army's pin (more than RING_MAX on its place), 0 when it has its own.
 func stack_count(army_id: int) -> int:
-	return _stacks.get(c.state.armies[c.army_index(army_id)].node, []).size()
+	return _stacks.get(army_id, []).size()
+
+
+## The army's banner is drawn: it has its own pin, or it is the one shown on a shared pin (the selected army if it is
+## under it, else the first of them).
+func pin_shown(army_id: int) -> bool:
+	var stack: Array = _stacks.get(army_id, [])
+	return stack.is_empty() or army_id == (selected if selected in stack else stack[0])
 
 
 ## Mountain ranges and forests from the map's seed: clusters around random centres, each symbol kept clear of the
@@ -791,13 +811,9 @@ func _on_pin_focus(id: int) -> void:
 
 func _select(id: int) -> void:
 	say("")
-	var stack: Array = _stacks.get(c.state.armies[c.army_index(id)].node, [])
-	if selected in stack: # the shared pin of a crowded place: each click steps to the next own army under it
-		var own := stack.filter(
-			func(x: int) -> bool:
-				return c.state.armies[c.army_index(x)].faction == c.state.current,
-		)
-		id = own[(own.find(selected) + 1) % own.size()]
+	var stack: Array = _stacks.get(id, [])
+	if selected in stack: # the shared pin of a crowded place (one faction's): each click steps to the next under it
+		id = stack[(stack.find(selected) + 1) % stack.size()]
 	selected = id
 	refresh()
 
@@ -820,6 +836,9 @@ func _move_selected(n: int) -> void:
 		return
 	if a.moves_left <= 0:
 		say("This army has no moves left this turn.")
+		return
+	if c.can_march(selected) != "":
+		say(c.can_march(selected))
 		return
 	var steps := c.path(a.node, n)
 	if steps.is_empty():
@@ -998,10 +1017,9 @@ func _draw_top() -> void:
 	)
 	for id: int in order:
 		var a: Dictionary = c.state.armies[c.army_index(id)]
-		var stack: Array = _stacks.get(a.node, [])
-		var shown: int = selected if selected in stack else (stack[0] if not stack.is_empty() else id)
-		if id != shown and not _glide.has(id):
-			continue # one pin for a crowded place
+		var stack: Array = _stacks.get(id, [])
+		if not pin_shown(id) and not _glide.has(id):
+			continue # one pin per faction on a crowded place
 		var col := _colour(a.faction)
 		if a.faction == c.state.current and a.moves_left <= 0:
 			col = col.darkened(SPENT_DARKEN)

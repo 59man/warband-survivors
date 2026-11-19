@@ -83,3 +83,38 @@ func test_nine_share_one_pin_with_a_badge() -> void:
 			seen[m.selected] = true
 		T.eq(seen.size(), 9, "clicks step through all nine")
 		m.queue_free()
+
+
+func test_crowded_place_one_pin_per_faction() -> void:
+	var c := Campaign.create(1)
+	c.state.armies.clear()
+	var dead: Array[int] = [c.add_army(1, 1, { swarm = 50 }), c.add_army(1, 1, { swarm = 60 })]
+	var own: Array[int] = []
+	for i in 9:
+		own.append(c.add_army(0, 1, { recruit = 10 + i }))
+	var m := MapScreen.new()
+	vp.add_child(m)
+	m.size = Vector2(1280, 800)
+	m.open(c)
+	_on_map(m, own + dead, "nine and two")
+	T.eq(m.stack_count(own[0]), 9, "the own pin counts the own nine")
+	T.eq(m.stack_count(dead[0]), 2, "the Dead pin counts its two")
+	T.eq(m.pin_rect(own[8]), m.pin_rect(own[0]), "own armies share a pin")
+	T.ok(not m.pin_rect(own[0]).intersects(m.pin_rect(dead[0])), "the Dead pin stands apart")
+	T.ok(m.pin_shown(own[0]) and m.pin_shown(dead[0]), "each pin shows its faction's first army")
+	T.ok(not m.pin_shown(own[1]) and not m.pin_shown(dead[1]), "the others hide under it")
+	m.army_pin(own[8]).pressed.emit()
+	T.ok(m.pin_shown(m.selected), "the selected army is the one shown")
+	m.queue_free()
+
+
+func test_two_pins_stand_side_by_side() -> void:
+	var r := _map(2, 1)
+	var m: MapScreen = r[1]
+	var ids: Array[int] = r[2]
+	var a := m.pin_rect(ids[0])
+	var b := m.pin_rect(ids[1])
+	T.ok(absf(a.get_center().y - b.get_center().y) < 1.0, "same height")
+	T.ok(not a.intersects(b), "apart")
+	T.ok(a.end.y <= m.node_pos(1).y + 4.0 and b.end.y <= m.node_pos(1).y + 4.0, "clear of the name under the castle")
+	m.queue_free()

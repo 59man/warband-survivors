@@ -39,7 +39,7 @@ ladders 0 and 2 the same as phase C; scripted campaign seeds 1 to 3 end at turn 
 - The scripted bot raises an army on its march turns in a city with at least 2 x `HOME_GUARD` (200) men, fills it with
   the garrison above 200 men after hiring, and marches every army. A first try (all but keep_home of the garrison into
   it) lost Harrowgate on turn 18 in all three seeds.
-- Pins: one army as before; 2 to `MapScreen.RING_MAX` (6) on a ring (`RING` half-axes 112 x 94 px) round the castle or
+- Pins: one army as before; two side by side above the place (fix wave); 3 to `MapScreen.RING_MAX` (6) on a ring (`RING` half-axes 112 x 94 px) round the castle or
   stop, shifted together onto the map at its edge; more share the one-army spot with a count badge, and a click on that
   pin steps through the own armies under it (`_select`). `pin_rect(id)` and `stack_count(id)` for tests.
 - Town panel: "Raise an army 200 g" plate and an OptionButton picker (two or more own armies here) in the Army heading
@@ -52,3 +52,9 @@ Scripted campaign (`tests/scripted_campaign.gd`, new `CAMPAIGN_ARMIES` line: all
 | 1 | turn 81, no winner; Dead 5 armies, 1 at once; Humans 1/1 | turn 64, Humans win; Dead 3 armies, 1 at once; Humans 2/2 |
 | 2 | turn 81, no winner; Dead 5/1; Humans 3/1 | turn 64, Humans win; Dead 3/1; Humans 2/2 |
 | 3 | turn 81, no winner; Dead 4/1; Humans 3/1 | turn 64, Humans win; Dead 3/1; Humans 2/2 |
+- Review fixes: `Campaign.can_march(id)`: an army with no troops and no hero does not move (`move_army` returns
+  without moving, the map says why), so a raised army cannot take an empty city before troops move in. On a crowded
+  place (more than `RING_MAX` armies) each faction's armies share their own pin, laid out like single pins, the badge
+  counts that faction's; a shared pin shows the selected army under it, else its first. The computer keeps the
+  captain's price back only when a city of it could raise (`_sortie_due`: barracks, limit; gold aside). The picker's
+  popup list has the 20 px font too.

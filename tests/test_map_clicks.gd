@@ -151,3 +151,14 @@ func test_the_pad_still_marches_with_a_and_b_deselects() -> void:
 	e.pressed = true
 	_send(e)
 	T.eq(m.selected, -1, "B deselects")
+
+
+func test_empty_army_says_why_it_cannot_march() -> void:
+	var c := Campaign.create(1)
+	c.state.factions[0].gold = 1000
+	var id := c.raise_army(0)
+	var m := _map(c)
+	m.army_pin(id).pressed.emit()
+	m._move_selected(4)
+	T.eq(c.state.armies[c.army_index(id)].node, 0, "it stays")
+	T.ok("nobody" in m._msg.text, "the map says why: " + m._msg.text)

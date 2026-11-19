@@ -260,7 +260,8 @@ static func _sortie_units(garrison: Dictionary) -> Dictionary:
 	return units
 
 
-## A sortie is due: it is a turn of the schedule, no army of the faction is in the field and it may raise one more.
+## A sortie is due: it is a turn of the schedule, no army of the faction is in the field, it may have one more and a
+## city of it could raise it (barracks; gold aside, as the price is what take_turn keeps back for it).
 static func _sortie_due(c: Campaign, faction: int) -> bool:
 	var t: int = c.state.turn - CampaignData.AI.first_attack_turn
 	if t < 0 or t % CampaignData.AI.attack_every != 0:
@@ -271,7 +272,12 @@ static func _sortie_due(c: Campaign, faction: int) -> bool:
 			if _in_field(c, a):
 				return false
 			n += 1
-	return n < c.army_limit(faction)
+	if n >= c.army_limit(faction):
+		return false
+	for i in c.state.cities.size():
+		if c.state.cities[i].owner == faction and c.can_raise_army(i) in ["", "Not enough gold"]:
+			return true
+	return false
 
 
 ## When a sortie is due: the largest garrison among the faction's cities that may raise an army (Campaign.raise_army)

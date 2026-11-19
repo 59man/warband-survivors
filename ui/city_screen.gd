@@ -798,6 +798,7 @@ func _strip_column(parent: Control, title: String) -> HFlowContainer:
 		_army_head = h
 		_picker = OptionButton.new()
 		_picker.add_theme_font_size_override("font_size", UiTheme.FONT)
+		_picker.get_popup().add_theme_font_size_override("font_size", UiTheme.FONT) # its list too
 		_picker.custom_minimum_size = Vector2(0, 40)
 		_picker.item_selected.connect(_army_picked)
 		row.add_child(_picker)
