@@ -666,6 +666,9 @@ func _shots(prefix: String) -> void:
 	city_screen.refresh()
 	city_screen.build_button("barracks").grab_focus() # a disabled place: its reason shows
 	await _shot(prefix + "_city.png")
+	city_screen.build_button("keep").pressed.emit() # the build confirm (Task 1 of phase 4)
+	await _shot(prefix + "_build_confirm.png")
+	city_screen._confirm.no.pressed.emit()
 	home.buildings.barracks = 2 # a prop for the picture only: promote buttons and every recruit available
 	city_screen.refresh()
 	city_screen.open_panel()

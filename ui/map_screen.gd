@@ -10,8 +10,9 @@ extends Control
 ## Campaign.move_army; ending the turn and opening a city are signals for the scene around it.
 ## The top bar is an iron plate (faction, turn, gold, income, Help); the side panel has small headings (Siege, Army,
 ## Garrison, Buildings) over its parts and shows troops as compact UnitCards (`headings()` lists the ones showing).
-## A / Enter / left click on an army's banner (or on its node): select it. Then A / Enter on a place, or right click:
-## march there (it stops at a hostile army or city: a battle is pending). B, or Esc while an army is selected: clear.
+## A / Enter / left click on an army's banner (or on its node): select it. Then A / Enter on a place, or right click on
+## it: march there (it stops at a hostile army or city: a battle is pending). A left click never marches (no misclick):
+## on a place without the army, or on empty map, it clears the selection. B, or Esc while an army is selected: clear.
 ## Y / C / double click: open an own city. X: end the turn, after a confirm (A yes, B no). Esc / Start with nothing
 ## selected belong to the campaign scene (menu).
 
@@ -50,7 +51,9 @@ const DECO_EDGE := 34.0 # px kept free along the burnt edge of the map
 var c: Campaign
 var selected := -1 # army id, -1 = none
 var node_buttons: Array[Button] = []
-var confirm_open := false
+var confirm_open: bool:
+	get:
+		return _confirm != null and _confirm.is_open
 
 var _focus_node := -1
 var _locked := false
@@ -87,12 +90,9 @@ var _sally: Button
 var _scroll: ScrollContainer
 var _msg: Label
 var _open_city: Button
-var _confirm: Control
+var _confirm: ConfirmDialog
 var _yes: Button
 var _no: Button
-var _confirm_title: Label
-var _confirm_text: Label
-var _on_yes := Callable()
 var _help: CampaignHelp
 
 
@@ -104,7 +104,7 @@ func open(camp: Campaign) -> void:
 	selected = -1
 	_glide.clear()
 	say("")
-	_close_confirm()
+	_confirm.close()
 	lock(false)
 	refresh()
 	_focus_node = c.state.factions[c.state.current].home
@@ -313,6 +313,7 @@ func _build() -> void:
 		b.pressed.connect(_activate.bind(i))
 		b.focus_entered.connect(_on_focus.bind(i))
 		b.gui_input.connect(_node_input.bind(i))
+		b.mouse_entered.connect(_on_hover.bind(i))
 		add_child(b)
 		node_buttons.append(b)
 	_top = _layer(_draw_top)
@@ -526,33 +527,12 @@ func _panel_button(parent: Node, text: String, on_press: Callable) -> Button:
 
 
 func _build_confirm() -> void:
-	_confirm = ColorRect.new()
-	(_confirm as ColorRect).color = Color(0, 0, 0, 0.6)
-	_confirm.visible = false # sized to the viewport in ask(): the map has no size of its own in the scene
+	_confirm = ConfirmDialog.new()
+	_confirm.opened.connect(lock.bind(true))
+	_confirm.closed.connect(lock.bind(false))
 	add_child(_confirm)
-	var centre := CenterContainer.new()
-	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_confirm.add_child(centre)
-	var p := PanelContainer.new()
-	centre.add_child(p)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
-	p.add_child(box)
-	_confirm_title = UiTheme.heading(box, "End turn?")
-	_confirm_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_confirm_text = UiTheme.label(box, "")
-	_confirm_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_confirm_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_confirm_text.custom_minimum_size.x = 476
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	box.add_child(row)
-	_yes = UiTheme.button(row, "Yes", Vector2(230, 52))
-	_yes.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_yes.pressed.connect(_confirmed)
-	_no = UiTheme.button(row, "No", Vector2(230, 52))
-	_no.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_no.pressed.connect(_close_confirm)
+	_yes = _confirm.yes
+	_no = _confirm.no
 
 
 ## City buttons cover their castle (which grows with the keep) and the name under it.
@@ -707,12 +687,7 @@ static func _circle_hits_rect(centre: Vector2, radius: float, r: Rect2) -> bool:
 func _unhandled_input(e: InputEvent) -> void:
 	if c == null or not is_visible_in_tree():
 		return
-	if confirm_open:
-		if e.is_action_pressed(&"ui_cancel", false):
-			_close_confirm()
-			get_viewport().set_input_as_handled()
-		return
-	if _locked:
+	if confirm_open or _locked: # the dialog closes itself on Esc
 		return
 	if e.is_action_pressed(&"campaign_help", false):
 		_help.open()
@@ -736,13 +711,35 @@ func _node_input(e: InputEvent, n: int) -> void:
 		return
 	if e.button_index == MOUSE_BUTTON_RIGHT:
 		_move_selected(n)
-	elif e.button_index == MOUSE_BUTTON_LEFT and e.double_click:
-		_open(n)
+	elif e.button_index == MOUSE_BUTTON_LEFT:
+		# A left click never marches: the button's own press is swallowed, A / Enter (pad, keyboard) still marches.
+		get_viewport().set_input_as_handled()
+		if e.double_click:
+			_open(n)
+			return
+		say("")
+		var own := _own_army_at(n)
+		selected = own if own >= 0 else -1
+		refresh()
 
 
 func _pin_input(e: InputEvent, id: int) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
 		_move_selected(c.state.armies[c.army_index(id)].node)
+
+
+## A left click on empty map clears the selection; the places and pins take their own clicks.
+func _gui_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and selected >= 0 and not _locked:
+		selected = -1
+		refresh()
+		accept_event()
+
+
+## The pointer over a place with an army selected puts the cursor there, so the march path shows.
+func _on_hover(n: int) -> void:
+	if selected >= 0 and not _locked:
+		node_buttons[n].grab_focus()
 
 
 func _on_focus(n: int) -> void:
@@ -774,8 +771,8 @@ func _activate(n: int) -> void:
 
 
 func _move_selected(n: int) -> void:
-	if selected < 0 or c == null or not c.state.pending_battle.is_empty():
-		return
+	if selected < 0 or c == null or not c.state.pending_battle.is_empty() or not _glide.is_empty():
+		return # nothing selected, a battle pending, or a march still gliding: no double move
 	var a: Dictionary = c.state.armies[c.army_index(selected)]
 	if n == a.node and not _can_take_here(a):
 		return
@@ -832,34 +829,9 @@ func _ask_end_turn() -> void:
 	ask("End turn?", "", "Yes", "No", end_turn_pressed.emit)
 
 
-## The one confirm dialog: title, text, the yes and no buttons; `on_yes` runs on yes. Focus starts on `yes` unless
-## `safe` (a step that cannot be taken back starts on no).
+## The confirm dialog (ConfirmDialog): `on_yes` runs on yes; `safe` starts the focus on no.
 func ask(title: String, text: String, yes: String, no: String, on_yes: Callable, safe := false) -> void:
-	_confirm_title.text = title
-	_confirm_text.text = text
-	_confirm_text.visible = text != ""
-	_yes.text = yes
-	_no.text = no
-	_on_yes = on_yes
-	confirm_open = true
-	lock(true)
-	_confirm.position = Vector2.ZERO
-	_confirm.size = get_viewport_rect().size
-	_confirm.visible = true
-	(_no if safe else _yes).grab_focus()
-
-
-func _close_confirm() -> void:
-	if not confirm_open:
-		return
-	confirm_open = false
-	_confirm.visible = false
-	lock(false)
-
-
-func _confirmed() -> void:
-	_close_confirm()
-	_on_yes.call()
+	_confirm.open(title, text, yes, no, on_yes, safe)
 
 # ---- the markers' walk ----
 

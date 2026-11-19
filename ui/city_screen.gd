@@ -49,6 +49,7 @@ var c: Campaign
 var city := -1
 var panel_open := false
 var _help: CampaignHelp
+var _confirm: ConfirmDialog
 
 var _places := { } # building key to its Button on the plan
 var _rows := { } # building key to its row (a PanelContainer) in the list at the side
@@ -250,7 +251,7 @@ func say(text: String) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if c == null or not is_visible_in_tree():
+	if c == null or not is_visible_in_tree() or _confirm.is_open: # the dialog closes itself on Esc
 		return
 	if e.is_action_pressed(&"campaign_help", false):
 		_help.open()
@@ -278,13 +279,39 @@ func _on_place_focus(key: String) -> void:
 		_top.queue_redraw()
 
 
+## The Build button and a click on a place ask first (one click spends gold); a building that cannot be started says why.
 func _build_pressed(key: String) -> void:
+	var name: String = CampaignData.BUILDINGS[key].name
+	var reason := c.can_build(city, key)
+	if reason != "":
+		say("%s: %s" % [name, reason])
+		refresh()
+		return
+	var level: int = c.state.cities[city].buildings.get(key, 0)
+	var step: Dictionary = CampaignData.BUILDINGS[key].levels[level]
+	_confirm.open(
+		"Build %s level %d?" % [name, level + 1],
+		"%d gold, %s." % [step.cost, _turns(step.turns)],
+		"Build",
+		"Cancel",
+		_start_build.bind(key),
+		true,
+	)
+
+
+func _start_build(key: String) -> void:
 	var name: String = CampaignData.BUILDINGS[key].name
 	if c.start_build(city, key):
 		say("Started %s." % name)
 	else:
 		say("%s: %s" % [name, c.can_build(city, key)])
 	refresh()
+
+
+func _confirm_closed() -> void:
+	_set_plan_focus(true)
+	if _places.has(_focus_key):
+		_places[_focus_key].grab_focus()
 
 
 func _set_plan_focus(on: bool) -> void:
@@ -331,6 +358,10 @@ func _build() -> void:
 	_top = _layer(_draw_top)
 	_build_side()
 	_build_panel()
+	_confirm = ConfirmDialog.new()
+	_confirm.opened.connect(_set_plan_focus.bind(false))
+	_confirm.closed.connect(_confirm_closed)
+	add_child(_confirm)
 	_help = CampaignHelp.new() # last: over everything
 	add_child(_help)
 	help.pressed.connect(_help.open)
