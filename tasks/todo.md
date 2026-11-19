@@ -105,7 +105,10 @@ grey-rectangle town plan, plain battle ground).
   the computer attacker men; banners of class bands overlap near the Captain; pad cannot scroll the map panel.
   Owner played phase C (task 21, 2026-11-19) and asked to fold his notes into the next phase; answers: hire captains
   now, bows 50-90 m by tier, notes first then City depth in one phase. Plan `docs/plans/phase-4-notes-and-city.md`.
-  **NEXT ACTION: owner approves the phase 4 plan (task 22); then build it (worktree `.claude/worktrees/phase-4`).**
+  Owner 2026-11-19: "approved, continue with auto approve": build phase 4 without approval stops; Part 1 merges to
+  `main` at Task 8 so he can play it. Worktree `.claude/worktrees/phase-4`, notes `docs/plans/phase-4-notes.md`, ledger
+  `.claude/worktrees/phase-4/.superpowers/sdd/phase-4-notes-and-city/progress.md` (gitignored; resume from it).
+  **NEXT ACTION: build phase 4 task by task (see the ledger).**
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
   `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
   `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`
