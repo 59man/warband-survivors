@@ -707,7 +707,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func _node_input(e: InputEvent, n: int) -> void:
-	if not e is InputEventMouseButton or not e.pressed:
+	if not e is InputEventMouseButton or not e.pressed or _locked:
 		return
 	if e.button_index == MOUSE_BUTTON_RIGHT:
 		_move_selected(n)

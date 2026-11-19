@@ -309,6 +309,8 @@ func _start_build(key: String) -> void:
 
 
 func _confirm_closed() -> void:
+	if panel_open:
+		return
 	_set_plan_focus(true)
 	if _places.has(_focus_key):
 		_places[_focus_key].grab_focus()

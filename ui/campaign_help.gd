@@ -96,7 +96,7 @@ static func pages() -> Array[String]:
 	t += "A besieged city of yours has Sally out: a battle in the open against the besiegers, once per turn. If you destroy them the siege ends.\n"
 	var sieges := t
 	t = "THE TOWN\n"
-	t += "Arrows choose a place on the plan. %s (or a click) asks to build or upgrade it: the question shows the cost and the turns, only Build spends the gold.  %s opens the garrison and recruits, %s goes back to the map.\n" % [
+	t += "Arrows choose a place on the plan. %s (or a click) asks to build or upgrade it: the question shows the cost and the turns, only Build spends the gold. %s opens the garrison and recruits, %s goes back to the map.\n" % [
 		k.call(&"ui_accept"),
 		k.call(&"city_panel"),
 		k.call(&"ui_cancel"),

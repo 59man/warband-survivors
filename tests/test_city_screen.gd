@@ -560,6 +560,33 @@ func test_every_building_has_a_place_in_every_layout():
 			)
 
 
+func test_a_fast_second_click_cannot_hit_build() -> void:
+	var c := Campaign.create(1)
+	c.state.cities[0].buildings.keep = 2
+	var s := _screen(c)
+	s.build_button("market").pressed.emit()
+	await _settle() # the dialog lays out on the next frame, well inside the 0.25 s guard
+	var pos := s._confirm.yes.get_global_rect().get_center()
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = pos
+		e.global_position = pos
+		_send(e)
+	T.eq(c.state.factions[0].gold, 400, "a click right after the dialog opened builds nothing")
+	T.ok(s._confirm.is_open, "and the dialog stays")
+	await tree.create_timer(0.3).timeout
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = pos
+		e.global_position = pos
+		_send(e)
+	T.eq(c.state.factions[0].gold, 150, "after 0.25 s the same click builds")
+
+
 func test_esc_closes_the_build_confirm_first() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[0].buildings.keep = 2
