@@ -103,7 +103,9 @@ grey-rectangle town plan, plain battle ground).
   Deferred minors to tell the owner or fix later (ledger in the phase-c worktree): a ground order to a group with
   wall troops brings them down; the computer's crumbling side never reads as broken (`side_ai._broken`); ladders cost
   the computer attacker men; banners of class bands overlap near the Captain; pad cannot scroll the map panel.
-  **NEXT ACTION: wait for the owner's phase C playtest (task 21); do not start phase 4 before his comments.**
+  Owner played phase C (task 21, 2026-11-19) and asked to fold his notes into the next phase; answers: hire captains
+  now, bows 50-90 m by tier, notes first then City depth in one phase. Plan `docs/plans/phase-4-notes-and-city.md`.
+  **NEXT ACTION: owner approves the phase 4 plan (task 22); then build it (worktree `.claude/worktrees/phase-4`).**
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
   `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
   `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`

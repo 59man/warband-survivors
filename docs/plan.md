@@ -34,7 +34,7 @@ result, and checks the evidence itself before the next task starts (superpowers:
 | B. Siege rework (2026-11-16) | **built 2026-11-17**, merged to `main`; owner playtest with task 17 (`docs/user_task.md`) | `docs/plans/phase-b-siege-rework.md` |
 | 3. Battle depth | **built 2026-11-17**, merged to `main`; owner playtest with tasks 17 and 19 (`docs/user_task.md`) | `docs/plans/phase-3-battle-depth.md` |
 | C. Owner fixes and UI pass (2026-11-17) | **built 2026-11-18**, merged to `main`; owner playtest task 21 (`docs/user_task.md`) | `docs/plans/phase-c-fixes-and-ui.md` |
-| 4. City depth | not planned | – |
+| 4. Owner notes (task 21) + City depth | **plan written 2026-11-19**, waits for the owner (task 22) | `docs/plans/phase-4-notes-and-city.md` |
 | 5. Research | not planned | – |
 | 6. Map depth | not planned | – |
 | 7. Roster | not planned | – |
@@ -178,6 +178,9 @@ he saw coming and could have stopped.
 **Work:** subclasses for the Humans (spearman, swordsman, axeman; bowman, crossbowman, mage; light and heavy
 cavalry) with tiers and traits; choosing a subclass on promotion; command groups split by subclass, up to eight;
 hero abilities as data; models for all of it from the shared builder.
+Owner note 2026-11-19 (task 21): a quick battle builder: choose your army and the foe's by a gold budget (unit costs),
+siege equipment and towers included.
+Owner 2026-11-19: bows reach 50 to 90 m by tier (phase 4 sets hunter 50, Hexer 60, archer 75; 90 m is for a tier-3 shooter here).
 
 **Exit test:** the owner fields two armies of the same size that play differently because of their make-up.
 
