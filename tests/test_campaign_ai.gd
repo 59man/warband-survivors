@@ -39,7 +39,7 @@ func test_attack_schedule_and_first_sortie() -> void:
 	T.eq(CampaignData.AI.first_attack_turn, 3, "first sortie on turn 3")
 	T.eq(CampaignData.AI.attack_every, 2, "then every second turn")
 	var c := Campaign.create(1)
-	c.state.factions[1].gold = 0
+	c.state.factions[1].gold = CampaignData.CAPTAIN_COST # the price of the sortie's captain, nothing to hire with
 	c.state.turn = CampaignData.AI.first_attack_turn
 	CampaignAI.take_turn(c, 1)
 	var armies := dead_armies(c)
@@ -60,6 +60,7 @@ func test_attack_schedule_and_first_sortie() -> void:
 	# the army has arrived and joined the garrison of the ruin it took; the next attack turn sends a new one
 	c.state.armies.clear()
 	c.state.turn += 2
+	c.state.factions[1].gold = CampaignData.CAPTAIN_COST
 	CampaignAI.take_turn(c, 1)
 	T.eq(dead_armies(c).size(), 1, "a new sortie two turns later")
 
@@ -130,7 +131,7 @@ func test_ai_takes_buildings_into_its_turn() -> void:
 
 ## The Dead may attack from node 2 (garrison 600 swarm, 60 shooters, 40 chargers); Harrowgate is far, the ruin near.
 func sortie_turn(c: Campaign) -> void:
-	c.state.factions[1].gold = 0
+	c.state.factions[1].gold = CampaignData.CAPTAIN_COST # the price of the sortie's captain, nothing to hire with
 	c.state.turn = CampaignData.AI.first_attack_turn
 	CampaignAI.take_turn(c, 1)
 

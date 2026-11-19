@@ -1,0 +1,232 @@
+extends RefCounted
+## Phase 4 Task 2, Ruling 3 (owner: hire captains): a faction raises an army in a city with barracks for CAPTAIN_COST
+## gold, up to 1 + its cities armies; the army has a leader from CAPTAIN_NAMES, no hero and no troops, and goes at the
+## end of its faction's turn while it has nobody. The computer raises its sorties by the same action and price.
+## Harrowgate (city 0, node 0) is the Humans' (faction 0), Vellmoor (city 2) and Duskhallow (city 3) the Dead's.
+
+const DIR := "user://test_raise_saves"
+
+var tree: SceneTree
+var vp: SubViewport
+
+
+func needs_tree() -> bool:
+	return true
+
+
+func setup() -> void:
+	Controls.ensure()
+	vp = SubViewport.new()
+	vp.size = Vector2i(1280, 800)
+	tree.root.add_child(vp)
+	DirAccess.make_dir_recursive_absolute(DIR)
+
+
+func teardown() -> void:
+	vp.free()
+
+
+func _rich(c: Campaign) -> Campaign:
+	for f in c.state.factions:
+		f.gold = 5000
+	return c
+
+
+func test_price_barracks_and_the_new_army() -> void:
+	T.eq(CampaignData.CAPTAIN_COST, 200, "the price of a captain")
+	var c := Campaign.create(1)
+	c.state.factions[0].gold = 1000
+	T.eq(c.can_raise_army(0), "", "Harrowgate has barracks")
+	var id := c.raise_army(0)
+	T.ok(id >= 0, "raised")
+	T.eq(c.state.factions[0].gold, 800, "paid 200")
+	var a: Dictionary = c.state.armies[c.army_index(id)]
+	T.eq(a.faction, 0, "the city owner's army")
+	T.eq(a.node, c.state.cities[0].node, "on the city's node")
+	T.eq(a.units, { }, "no troops")
+	T.eq(a.hero, "", "no hero")
+	T.eq(a.moves_left, CampaignData.ARMY_MOVES, "may march this turn")
+	c.state.cities[0].buildings.barracks = 0
+	T.eq(c.can_raise_army(0), "Needs barracks level 1", "no barracks, no captain")
+	T.eq(c.raise_army(0), -1, "refused")
+	T.eq(c.can_raise_army(1), "Not available here", "nobody's ruin")
+
+
+func test_limit_is_one_plus_cities() -> void:
+	var c := Campaign.create(1)
+	T.eq(c.army_limit(0), 2, "one city")
+	T.eq(c.army_limit(1), 3, "two cities")
+	c.state.cities[1].owner = 0
+	T.eq(c.army_limit(0), 3, "the ruin taken")
+
+
+func test_raise_army_limits() -> void:
+	var c := _rich(Campaign.create(1))
+	T.ok(c.raise_army(0) >= 0, "second army (the Captain's is the first)")
+	var gold: int = c.state.factions[0].gold
+	var count := c.state.armies.size()
+	T.eq(c.can_raise_army(0), "At most 2 armies (1 + cities held)", "at the limit")
+	T.eq(c.raise_army(0), -1, "refused at the limit")
+	T.eq(c.state.factions[0].gold, gold, "nothing paid")
+	T.eq(c.state.armies.size(), count, "no army added")
+	# no gold: the Dead, the same rule
+	c.state.factions[1].gold = CampaignData.CAPTAIN_COST - 1
+	T.eq(c.can_raise_army(2), "Not enough gold", "199 gold")
+	T.eq(c.raise_army(2), -1, "refused")
+	T.eq(c.state.factions[1].gold, CampaignData.CAPTAIN_COST - 1, "gold kept")
+	c.state.factions[1].gold = CampaignData.CAPTAIN_COST
+	T.ok(c.raise_army(2) >= 0, "exactly the price")
+	T.eq(c.state.factions[1].gold, 0, "all spent")
+
+
+func test_leader_names() -> void:
+	for key: String in GameData.FACTIONS:
+		T.ok(CampaignData.CAPTAIN_NAMES.get(key, []).size() >= 3, "names for every faction: " + key)
+	var c := _rich(Campaign.create(1))
+	var a := c.raise_army(2)
+	var b := c.raise_army(3)
+	var names: Array = CampaignData.CAPTAIN_NAMES.dead
+	var la: String = c.state.armies[c.army_index(a)].leader
+	var lb: String = c.state.armies[c.army_index(b)].leader
+	T.ok(la in names and lb in names, "Dead names: %s, %s" % [la, lb])
+	T.ok(la != lb, "two living captains are not called the same")
+	T.eq(c.army_name(a), la, "an army is called by its leader")
+	T.eq(c.army_name(0), "Captain", "the hero's army by its hero")
+	T.eq(c.state.armies[0].leader, "", "the start army has no captain")
+
+
+func test_empty_army_disbands_at_its_turn_end() -> void:
+	var c := _rich(Campaign.create(1))
+	var empty := c.raise_army(0)
+	var dead_empty := c.raise_army(2)
+	var kept := c.raise_army(3)
+	c.transfer(kept, "swarm", 10, true)
+	var hero_only := c.add_army(0, 0, { }, "hero")
+	var gold: int = c.state.factions[0].gold
+	T.eq(c.state.current, 0, "the Humans' turn")
+	c.end_turn()
+	T.eq(c.army_index(empty), -1, "the empty army is gone")
+	T.ok(c.army_index(hero_only) >= 0, "a hero alone is an army")
+	T.ok(c.army_index(dead_empty) >= 0, "another faction's waits for its own turn end")
+	T.eq(c.state.factions[0].gold, gold, "the gold stays spent")
+	c.end_turn()
+	T.eq(c.army_index(dead_empty), -1, "gone at the Dead's turn end")
+	T.ok(c.army_index(kept) >= 0, "an army with troops stays")
+
+
+func test_empty_army_disbands_in_siege() -> void:
+	var c := _rich(Campaign.create(1))
+	c.state.armies.clear() # Harrowgate holds with its garrison alone
+	var dead := c.add_army(1, 4, { swarm = 300 })
+	c.state.current = 1
+	T.eq(c.move_army(dead, 0).get("kind", ""), "siege_started", "a siege, no battle")
+	T.eq(c.siege_of(0).armies, [dead], "Harrowgate besieged")
+	c.end_turn()
+	c.state.current = 0
+	var empty := c.raise_army(0)
+	T.ok(empty >= 0, "a besieged city with barracks may raise")
+	c.end_turn()
+	T.eq(c.army_index(empty), -1, "the empty army disbands")
+	T.eq(c.siege_of(0).armies, [dead], "the siege goes on, nobody joined it")
+	T.eq(c.state.cities[0].owner, 0, "the city is still held")
+	T.ok(c.state.pending_battle.is_empty(), "no battle")
+	c._new_round()
+	T.eq(c.state.cities[0].owner, 0, "held by its garrison at the round change")
+	T.eq(c.siege_of(0).armies, [dead], "not lifted")
+
+
+func test_old_save_loads_with_empty_leaders() -> void:
+	T.eq(CampaignData.SAVE_VERSION, 4, "raised for the leader field")
+	T.eq(CampaignData.SAVE_OLDEST, 3, "phase C saves still load")
+	var c := Campaign.create(1)
+	c.state.cities[0].buildings.market = 2
+	var d := c.state.to_dict()
+	for a: Dictionary in d.armies:
+		a.erase("leader")
+	var path := DIR.path_join("slot1.save")
+	var data := { version = 3, saved_at = 1.0, turn = 1, state = d }
+	T.eq(SaveGame.write_file(path, 3, data), OK, "a version 3 file")
+	var got := SaveGame.load_slot("slot1", DIR)
+	T.eq(got.error, "", "it loads")
+	T.eq(got.state.armies[0].leader, "", "armies get an empty leader")
+	T.eq(got.state.cities[0].buildings, c.state.cities[0].buildings, "buildings kept")
+	T.eq(SaveGame.write_file(path, 2, { version = 2 }), OK, "a version 2 file")
+	T.eq(SaveGame.load_slot("slot1", DIR).error, "old_version", "older ones are still refused")
+
+
+func test_computer_pays_for_its_sortie() -> void:
+	var c := Campaign.create(1)
+	c.state.turn = CampaignData.AI.first_attack_turn
+	c.state.factions[1].gold = 0
+	CampaignAI.take_turn(c, 1)
+	T.eq(c.state.armies.filter(func(a): return a.faction == 1).size(), 0, "no gold, no army")
+	T.eq(c.state.cities[2].garrison.swarm, 600, "garrison kept")
+	c = Campaign.create(1)
+	c.state.turn = CampaignData.AI.first_attack_turn
+	var batch: int = GameData.UNITS.swarm.cost * CampaignData.RECRUIT_BATCH
+	c.state.factions[1].gold = CampaignData.CAPTAIN_COST + 3 * batch
+	CampaignAI.take_turn(c, 1)
+	var dead := c.state.armies.filter(func(a): return a.faction == 1)
+	T.eq(dead.size(), 1, "the price kept back from hiring, then a sortie raised")
+	T.ok(dead[0].leader in CampaignData.CAPTAIN_NAMES.dead, "led by a captain")
+	T.ok(c.state.factions[1].gold < batch, "the rest hired")
+
+
+func test_computer_at_its_limit_raises_nothing() -> void:
+	var c := _rich(Campaign.create(1))
+	for i in c.army_limit(1):
+		c.add_army(1, 2, { swarm = 10 }) # idle at home: no sortie is out, but the limit is reached
+	c.state.turn = CampaignData.AI.first_attack_turn
+	var before := c.state.armies.size()
+	CampaignAI._sortie(c, 1)
+	T.eq(c.state.armies.size(), before, "no army over the limit")
+
+
+# ---- the town panel ----
+
+
+func _settle() -> void:
+	for i in 2:
+		await tree.process_frame
+
+
+func _click(ctl: Control) -> void:
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.position = ctl.get_global_rect().get_center()
+		e.pressed = down
+		vp.push_input(e, true)
+
+
+func test_town_panel_raises_an_army() -> void:
+	var c := Campaign.create(1)
+	c.state.factions[0].gold = 1000
+	var s := CityScreen.new()
+	vp.add_child(s)
+	s.open(c, 0)
+	s.open_panel()
+	await _settle()
+	var plate := s.raise_plate()
+	T.ok(plate != null and not plate.disabled, "a Raise plate")
+	T.ok(plate.text.contains("200"), "its price on it: " + plate.text)
+	T.ok(plate.tooltip_text.contains("200"), "and in its tooltip")
+	T.ok(not s.army_picker().visible, "one army here: no picker")
+	_click(plate)
+	await _settle()
+	T.eq(c.state.factions[0].gold, 800, "paid")
+	var id: int = c.state.armies[-1].id
+	T.eq(s.shown_army(), id, "the strip shows the new army")
+	T.ok(s.army_picker().visible, "two armies here: the picker")
+	T.eq(s.army_picker().item_count, 2, "both listed")
+	T.ok(s.army_picker().get_item_text(1).contains(c.state.armies[-1].leader), "by leader")
+	T.ok(s.army_card("spearman") == null, "the new army is empty")
+	_click(s.garrison_card("recruit"))
+	T.eq(c.state.armies[-1].units.get("recruit", 0), 10, "troops move into the shown army")
+	s.army_picker().select(0)
+	s.army_picker().item_selected.emit(0)
+	await _settle()
+	T.eq(s.shown_army(), 0, "the picker shows the Captain's army")
+	T.ok(s.army_card("spearman") != null, "with its troops")
+	T.ok(plate.disabled, "at the limit")
+	T.ok(plate.tooltip_text.contains("At most"), "the reason in the tooltip: " + plate.tooltip_text)

@@ -87,6 +87,7 @@ static func pages() -> Array[String]:
 	t += "%s clears the selection. %s opens the city at the cursor. %s ends the turn (it asks first). %s opens the menu (save, load).\n" % [k.call(&"ui_cancel"), k.call(&"map_city"), k.call(&"map_end_turn"), k.call(&"pause")]
 	t += "The side panel tells about the place you point at: Next step, the ground (a battle in the open there is fought on plain, hills, forest or marsh, or across a river with crossings to fight over; a sally uses the city's ground), then headings Siege, Garrison, Army and Buildings. Hover a card or a building for its name. The top bar shows the turn, gold and income, and the Help plate.\n"
 	t += "After a battle in the open the beaten army, if any troops are left, retreats to its faction's home city (or the first city it holds) and cannot march until the next turn; the winner keeps the ground.\n"
+	t += "Several armies on one place stand in a ring round it; more than six share one banner with a number, and each click on it selects the next of yours.\n"
 	t += "Before any battle, siege or field, the panel offers Auto-resolve: the game calculates the result instead of fighting it (even odds included).\n"
 	var map := t
 	t = "SIEGES\n"
@@ -101,7 +102,8 @@ static func pages() -> Array[String]:
 		k.call(&"city_panel"),
 		k.call(&"ui_cancel"),
 	]
-	t += "The garrison panel: the cards on top hire ten troops of that type for the price shown (a card that cannot be hired says why when you hover it). Under them the garrison is on the left and the army standing here on the right, one card per troop type. Click a card to move ten of that type to the other side, Shift-click to move all of them. A Promote plate under a garrison card turns ten of that type into the next type up (the price is in its tooltip; the barracks needs level 2). Without the mouse: arrows choose a card, %s uses it (ten at a time), %s or %s closes the panel.\n" % [
+	t += "The garrison panel: the cards on top hire ten troops of that type for the price shown (a card that cannot be hired says why when you hover it). Under them the garrison is on the left and the army standing here on the right, one card per troop type. Click a card to move ten of that type to the other side, Shift-click to move all of them. A Promote plate under a garrison card turns ten of that type into the next type up (the price is in its tooltip; the barracks needs level 2). Raise an army (%d gold, a city with barracks) puts a new army led by a captain in the town: move troops into it, or it disbands when your turn ends. A faction may have one army more than the cities it holds; every faction, the computer too, raises armies by the same rule. With several of your armies in the town, the list beside the Army heading picks the one shown. Without the mouse: arrows choose a card, %s uses it (ten at a time), %s or %s closes the panel.\n" % [
+		CampaignData.CAPTAIN_COST,
 		k.call(&"ui_accept"),
 		k.call(&"city_panel"),
 		k.call(&"ui_cancel"),

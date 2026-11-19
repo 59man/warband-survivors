@@ -2,12 +2,39 @@ class_name CampaignData
 ## Every campaign number: buildings, economy, the fixed map, the start, the computer's turn, the save version.
 ## All values are proposals, tuned by the owner playing.
 
-## Raise when the save format changes; older saves are then refused with a plain message.
-const SAVE_VERSION := 3
+## Raise when the save format changes. Saves from SAVE_OLDEST on still load (a field added since gets its default in
+## CampaignState.from_dict); older ones are refused with a plain message.
+const SAVE_VERSION := 4 # 4: armies have a `leader`
+const SAVE_OLDEST := 3
 
 const RECRUIT_BATCH := 10 # troops hired at once
 const CITY_INCOME := 50 # gold per owned city per turn
 const ARMY_MOVES := 2 # road steps per turn
+const CAPTAIN_COST := 200 # gold to raise an army in a city with barracks (Campaign.raise_army); 1 + cities held at most
+## Leaders of raised armies per faction key (GameData.FACTIONS): a living army of the faction never shares a name while
+## one is free. Our own names, grimdark in mood.
+const CAPTAIN_NAMES := {
+	"humans": [
+		"Aldric Vane",
+		"Osric Hale",
+		"Bertolf Grimm",
+		"Wendel Marsh",
+		"Corwin Ashby",
+		"Hadrian Stoke",
+		"Edric Thorne",
+		"Godwin Kell",
+	],
+	"dead": [
+		"Sexton Grael",
+		"Morrow the Pale",
+		"The Ashen Warden",
+		"Vigil Cairn",
+		"Old Mourn",
+		"The Rot Abbot",
+		"Gallow Kess",
+		"The Hollow Reeve",
+	],
+}
 const HERO_OUT_TURNS := 3 # a hero who falls in battle is back after this many turns
 const LOOT_SHARE := 0.25 # the winner gets this share of the gold value of the loser's losses
 const AUTO_RESOLVE_ODDS := 3.0 # only the scripted campaign bot (tests/scripted_campaign.gd) calculates at this ratio of squared (Lanchester) strengths or better (3 is about 1.7 x the troops); the panel offers Auto-resolve always

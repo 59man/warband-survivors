@@ -39,7 +39,8 @@ const HEADING_FONT := 20
 const RIVER_LENGTH := 84.0 # a river mark on the war map
 const COUNT_FONT := 20
 const BUILDING_PIC := 40.0 # a row of the Buildings list: drawing, name, "level / max"
-const PIN_GAP := 14.0 # between two banners on one place
+const RING := Vector2(112, 94) # half-axes of the ring of pin middles for 2 to RING_MAX armies on one place
+const RING_MAX := 6 # more armies than this on one place share one pin with a count badge
 const GLIDE_TIME := 0.4 # seconds an army marker takes to walk its road
 const ROUND := 100 # other factions' armies are shown rounded to this
 const BACKDROP := Color("#14160f")
@@ -60,6 +61,7 @@ var _locked := false
 var _glide := { } # army id to the marker's centre while it walks
 var _pins := { } # army id to its Button (own armies of the faction whose turn it is)
 var _pin_base := { } # army id to where its pin is stuck in the map
+var _stacks := { } # map node to the ids of its armies when more than RING_MAX stand there (they share one pin)
 var _deco: Array[Dictionary] = []
 var _ground: Control
 var _top: Control
@@ -550,28 +552,40 @@ func _place_cities() -> void:
 			(b.get_theme_stylebox(s) as StyleBoxEmpty).content_margin_top = r.size.y - NAME_H
 
 
-## One pin per army; own armies of the faction whose turn it is also get a focusable, clickable Button on it.
+## One pin per army; own armies of the faction whose turn it is also get a focusable, clickable Button on it. One
+## army stands above its place; 2 to RING_MAX fan out in a ring round it; more share the one-army spot (one pin with a
+## count badge). Every pin is kept on the map.
 func _sync_pins() -> void:
 	_pin_base.clear()
-	var font := UiTheme.font("bold")
+	_stacks.clear()
 	for n in CampaignData.MAP.nodes.size():
 		var ids := c.state.armies_at(n)
-		var widths: Array[float] = []
-		var total := 0.0
-		for id in ids:
-			widths.append(
-				font.get_string_size(marker_text(id), HORIZONTAL_ALIGNMENT_LEFT, -1, MARK_FONT).x
-			)
-			total += Ink.banner_rect(Vector2.ZERO, widths[-1]).size.x + PIN_GAP + 8.0
 		var p := node_pos(n)
 		var city := c.state.city_at(n)
-		var y := p.y
+		var top := p.y # one pin: above the castle, or on the stop
+		var mid := p # the ring's middle
 		if city >= 0:
-			y = p.y + CASTLE_DROP - Ink.castle_size(c.state.cities[city].buildings.get("keep", 1)).y - 2.0
-		var x := p.x - total / 2.0 + 4.0
+			var h := Ink.castle_size(c.state.cities[city].buildings.get("keep", 1)).y
+			top = p.y + CASTLE_DROP - h - 2.0
+			mid.y = p.y + CASTLE_DROP - h / 2.0
+		if ids.size() > RING_MAX:
+			_stacks[n] = ids
+		var all := Rect2()
 		for k in ids.size():
-			_pin_base[ids[k]] = Vector2(x, y)
-			x += Ink.banner_rect(Vector2.ZERO, widths[k]).size.x + PIN_GAP + 8.0
+			var w := _flag_w(ids[k])
+			var base := Vector2(p.x - (w + 22.0) / 2.0 + 4.0, top)
+			if ids.size() > RING_MAX:
+				base.x = p.x - (_flag_w(ids[0]) + 22.0) / 2.0 + 4.0
+			elif ids.size() > 1:
+				var at := -PI / 2.0 + TAU * k / ids.size()
+				# the pin's middle is (w + 6) / 2 right of its pole and 25 above its foot
+				base = mid + Vector2(cos(at) * RING.x, sin(at) * RING.y) - Vector2((w + 6.0) / 2.0, -25.0)
+			_pin_base[ids[k]] = base
+			all = _pin_rect(base, w) if k == 0 else all.merge(_pin_rect(base, w))
+		var shift := MAP_RECT.end.min(all.end) - all.end # the place's pins together pushed back onto the map
+		shift += MAP_RECT.position.max(all.position + shift) - (all.position + shift)
+		for id in ids:
+			_pin_base[id] += shift
 	for id in _pins.keys():
 		var i := c.army_index(id)
 		if i < 0 or c.state.armies[i].faction != c.state.current:
@@ -595,18 +609,39 @@ func _sync_pins() -> void:
 			add_child(b)
 			move_child(b, _top.get_index() + 1)
 			_pins[id] = b
-		var w := font.get_string_size(marker_text(id), HORIZONTAL_ALIGNMENT_LEFT, -1, MARK_FONT).x
-		var flag := Ink.banner_rect(_pin_base[id], w)
-		var r := Rect2(
-			flag.position.x - 12.0,
-			flag.position.y - 10.0,
-			flag.size.x + 30.0,
-			_pin_base[id].y - flag.position.y + 18.0,
-		)
+		var r := pin_rect(id)
 		var pin: Button = _pins[id]
 		pin.custom_minimum_size = r.size
 		pin.size = r.size
 		pin.position = r.position
+
+
+## The banner's width of an army's pin (its marker text and the flag round it).
+func _flag_w(id: int) -> float:
+	var font := UiTheme.font("bold")
+	var tw := font.get_string_size(marker_text(id), HORIZONTAL_ALIGNMENT_LEFT, -1, MARK_FONT).x
+	return Ink.banner_rect(Vector2.ZERO, tw).size.x
+
+
+## Where a pin stuck at `base` with a banner `w` wide takes clicks: flag, pole and foot.
+static func _pin_rect(base: Vector2, w: float) -> Rect2:
+	var flag := Rect2(base.x, base.y - 58.0, w, 30.0) # Ink.banner_rect
+	return Rect2(
+		flag.position.x - 12.0,
+		flag.position.y - 10.0,
+		flag.size.x + 30.0,
+		base.y - flag.position.y + 18.0,
+	)
+
+
+## Where an army's pin is, in this screen's coordinates.
+func pin_rect(army_id: int) -> Rect2:
+	return _pin_rect(_pin_base[army_id], _flag_w(army_id))
+
+
+## How many armies share this army's pin (more than RING_MAX on its place), 0 when it has its own.
+func stack_count(army_id: int) -> int:
+	return _stacks.get(c.state.armies[c.army_index(army_id)].node, []).size()
 
 
 ## Mountain ranges and forests from the map's seed: clusters around random centres, each symbol kept clear of the
@@ -756,6 +791,13 @@ func _on_pin_focus(id: int) -> void:
 
 func _select(id: int) -> void:
 	say("")
+	var stack: Array = _stacks.get(c.state.armies[c.army_index(id)].node, [])
+	if selected in stack: # the shared pin of a crowded place: each click steps to the next own army under it
+		var own := stack.filter(
+			func(x: int) -> bool:
+				return c.state.armies[c.army_index(x)].faction == c.state.current,
+		)
+		id = own[(own.find(selected) + 1) % own.size()]
 	selected = id
 	refresh()
 
@@ -956,12 +998,27 @@ func _draw_top() -> void:
 	)
 	for id: int in order:
 		var a: Dictionary = c.state.armies[c.army_index(id)]
+		var stack: Array = _stacks.get(a.node, [])
+		var shown: int = selected if selected in stack else (stack[0] if not stack.is_empty() else id)
+		if id != shown and not _glide.has(id):
+			continue # one pin for a crowded place
 		var col := _colour(a.faction)
 		if a.faction == c.state.current and a.moves_left <= 0:
 			col = col.darkened(SPENT_DARKEN)
 		var base: Vector2 = _glide.get(id, _pin_base[id])
-		Ink.banner_pin(ci, base, col, marker_text(id), font, MARK_FONT, id == selected, id)
+		var flag := Ink.banner_pin(ci, base, col, marker_text(id), font, MARK_FONT, id == selected, id)
+		if not stack.is_empty() and not _glide.has(id):
+			_draw_badge(ci, Vector2(flag.end.x + 10.0, flag.position.y), stack.size(), font)
 	_draw_focus(ci)
+
+
+## A count badge (how many armies share a pin) centred at `at`: a dark disc with the number in parchment colour.
+func _draw_badge(ci: CanvasItem, at: Vector2, n: int, font: Font) -> void:
+	ci.draw_circle(at, 15.0, Ink.INK, true, -1.0, true)
+	ci.draw_circle(at, 15.0, Ink.FRESH, false, 2.0, true)
+	var t := str(n)
+	var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, MARK_FONT).x
+	ci.draw_string(font, at + Vector2(-tw / 2.0, 6.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, MARK_FONT, UiTheme.TEXT)
 
 
 ## The gamepad cursor on a node or a pin: gold between two dark lines, so it shows on parchment and on dark flags.
@@ -1188,7 +1245,7 @@ func _siege_section(city: int) -> void:
 	_siege_note.text = ladder_eta_text(city)
 
 
-## One army of the Army section: its faction's banner and name, then (own army) its troops as cards and its moves left,
+## One army of the Army section: its faction's banner and name (leader, hero, or faction), then (own army) its troops as cards and its moves left,
 ## or (another faction's) the rough count. Shown for the armies on the focused node and for the selected one.
 func _army_block(id: int) -> void:
 	var a: Dictionary = c.state.armies[c.army_index(id)]
@@ -1196,9 +1253,9 @@ func _army_block(id: int) -> void:
 	block.name = "Army%d" % id
 	block.add_theme_constant_override("separation", 4)
 	_armies.add_child(block)
-	var tip := "%s army" % _faction_name(a.faction)
+	var tip := "%s, %s army" % [c.army_name(id), _faction_name(a.faction)]
 	var col := _colour(a.faction)
-	_chip(block, "banner", "", tip + (", selected" if id == selected else ""), col, UiTheme.INK, "", _faction_name(a.faction))
+	_chip(block, "banner", "", tip + (", selected" if id == selected else ""), col, UiTheme.INK, "", c.army_name(id))
 	var f := _flow(block, "Troops")
 	if a.faction != c.state.current:
 		_chip(f, "helm", marker_text(id), tip, Ink.INK, UiTheme.INK, "", "Troops")

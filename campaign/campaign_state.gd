@@ -8,7 +8,8 @@ extends RefCounted
 ##   siege ({} or {faction, armies (ids of the besieging armies, all standing on the city's node), turns, ladder_points, men (the besiegers' strength when it began)}),
 ##   sally_turn (the round the city last sallied, -1 = never: one sally per round)}.
 ## armies: {id, faction (factions index), hero (unit key or ""), hero_back (turn the fallen hero returns, 0 = none),
-##   units (unit key to count), node, moves_left, target (map node, -1 = none)}.
+##   units (unit key to count), node, moves_left, target (map node, -1 = none),
+##   leader (a raised army's captain, "" = none)}.
 ## Every script variable is saved: to_dict and from_dict walk them, so a new one is saved without more code.
 
 var turn := 1
@@ -43,6 +44,7 @@ static func create(campaign_seed: int) -> CampaignState:
 			hero_back = 0,
 			moves_left = CampaignData.ARMY_MOVES,
 			target = -1,
+			leader = "",
 		}
 		s.armies.append(a.duplicate(true).merged(fresh))
 		s.next_army_id += 1
@@ -57,7 +59,7 @@ func to_dict() -> Dictionary:
 	return d
 
 
-## Missing keys keep their defaults.
+## Missing keys keep their defaults; so do army fields added since CampaignData.SAVE_OLDEST.
 static func from_dict(d: Dictionary) -> CampaignState:
 	var s := CampaignState.new()
 	for k in s._fields():
@@ -68,6 +70,8 @@ static func from_dict(d: Dictionary) -> CampaignState:
 			(s.get(k) as Array).assign(v.duplicate(true)) # keeps the typed array
 		else:
 			s.set(k, v.duplicate(true) if v is Dictionary else v)
+	for a in s.armies:
+		a.merge({ leader = "" }) # version 3
 	return s
 
 

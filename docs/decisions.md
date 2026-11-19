@@ -201,6 +201,10 @@ Mouse/keyboard-only controls added since:
   `Controls.shape_action`) set the shape of the selection, keyboard only. A pad path needs a shape picker (for example a radial
   menu on a button) in phase 11.
 - Map clicks and the build confirm, phase 4 Task 1 (2026-11-19): right click on a place marches the selected army (path drawn while the pointer is over a place); mouse only. The pad keeps A on a place (march) and B (deselect). A left click on the map only selects or deselects; one `ConfirmDialog` serves End turn, leave a siege and Build (it has pad focus and B already).
+- Raise an army, phase 4 Task 2 (2026-11-19): the town panel's "Raise an army" plate and the army picker beside the Army
+  heading (an OptionButton, shown with two or more own armies in the town) are mouse only; a click on the shared pin
+  of a place with more than six armies steps to the next own army under it (the pad reaches the pin, but focus
+  between overlapping pins is not ordered). A pad path needs the plate and the picker in the panel's focus chain.
 - `campaign_help` (H, or the Help button): the campaign help page on the map and town screens (2026-11-16).
 - Map side panel, phase B (2026-11-16): the Assault and Sally out buttons are mouse-only panel buttons (no key, no focus); a pad path needs them reachable from the map cursor. The panel's icon rows only have tooltips (a mouse hover), which a pad cannot show.
 - Right-drag lines (2026-11-16): a right drag from a to b holds the selection along the line in battle and places it

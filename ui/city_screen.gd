@@ -12,7 +12,9 @@ extends Control
 ## X opens the panel (phase C Task 10): recruit cards with their price on top, under them the garrison strip (left) and the
 ## army strip (right) of own troops standing here, all UnitCards. A click on a recruit card hires a batch; a click on a strip
 ## card moves a batch to the other side, Shift-click all of that type (mouse only; the pad's A moves a batch); a small
-## Promote plate under a garrison card promotes a batch (price in its tooltip). B / Esc / Start closes the panel, then the screen (signal `closed`; the scene around it hides it).
+## Promote plate under a garrison card promotes a batch (price in its tooltip). Beside the army heading a "Raise an
+## army" plate raises a new, empty army here (Campaign.raise_army; price on it, the reason in its tooltip when it
+## cannot), and with several own armies here a picker chooses which one the strip shows (mouse only). B / Esc / Start closes the panel, then the screen (signal `closed`; the scene around it hides it).
 ## It changes the campaign only through Campaign's city actions. The scene calls MapScreen.refresh() on `closed`.
 
 signal closed
@@ -82,6 +84,9 @@ var _promote := { } # unit key to the small Promote plate under its garrison car
 var _gar_strip: HFlowContainer
 var _army_strip: HFlowContainer
 var _army_head: Label
+var _raise: Button # the "Raise an army" plate beside the army heading
+var _picker: OptionButton # which own army the strip shows, when several stand here
+var _army_pick := -1 # the army id the picker chose (-1: the first one here)
 
 
 ## Show city `idx` of campaign `camp`. Focus goes to the keep.
@@ -89,6 +94,7 @@ func open(camp: Campaign, idx: int) -> void:
 	c = camp
 	city = idx
 	panel_open = false
+	_army_pick = -1
 	_build()
 	_focus_key = "keep"
 	refresh()
@@ -207,6 +213,21 @@ func promote_plate(key: String) -> Button:
 
 func garrison_count(key: String) -> int:
 	return c.state.cities[city].garrison.get(key, 0)
+
+
+## The "Raise an army" plate of the panel (null while it is closed).
+func raise_plate() -> Button:
+	return _raise
+
+
+## The picker of the army the strip shows (hidden with fewer than two own armies here).
+func army_picker() -> OptionButton:
+	return _picker
+
+
+## The id of the own army the strip shows, -1 if none stands here.
+func shown_army() -> int:
+	return _army_here()
 
 
 func army_count(key: String) -> int:
@@ -768,9 +789,20 @@ func _strip_column(parent: Control, title: String) -> HFlowContainer:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.size_flags_stretch_ratio = 1.0
 	parent.add_child(col)
-	var h := UiTheme.label(col, title, UiTheme.FONT, UiTheme.INK_DIM)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	col.add_child(row)
+	var h := UiTheme.label(row, title, UiTheme.FONT, UiTheme.INK_DIM)
+	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if title == "Army":
 		_army_head = h
+		_picker = OptionButton.new()
+		_picker.add_theme_font_size_override("font_size", UiTheme.FONT)
+		_picker.custom_minimum_size = Vector2(0, 40)
+		_picker.item_selected.connect(_army_picked)
+		row.add_child(_picker)
+		_raise = UiTheme.button(row, "Raise an army  %d g" % CampaignData.CAPTAIN_COST, Vector2(0, 40))
+		_raise.pressed.connect(_raise_pressed)
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.follow_focus = true
@@ -865,6 +897,25 @@ func _update_panel() -> void:
 		)
 	var army_units: Dictionary = { } if army < 0 else c.state.armies[c.army_index(army)].units
 	_army_head.text = "Army here" if army >= 0 else "Army: none of yours stands here"
+	var reason := c.can_raise_army(city)
+	_raise.disabled = reason != ""
+	_raise.tooltip_text = (
+		"Raise an army here for %d g: a captain leads it, move troops into it below. It disbands at the end of the "
+		% CampaignData.CAPTAIN_COST
+		+ "turn if it has nobody in it."
+	)
+	if reason != "":
+		_raise.tooltip_text = "Raise an army (%d g): %s" % [CampaignData.CAPTAIN_COST, reason]
+	var here := _armies_here()
+	_picker.visible = here.size() > 1
+	_picker.clear()
+	for id in here:
+		_picker.add_item(
+			"%s (%d)" % [c.army_name(id), _count(c.state.armies[c.army_index(id)].units)],
+			id,
+		)
+	if army >= 0:
+		_picker.select(here.find(army))
 	_sync_strip(_gar_strip, _gar_cards, ct.garrison, true)
 	_sync_strip(_army_strip, _army_cards, army_units, false)
 	for key: String in _gar_cards:
@@ -926,6 +977,21 @@ func _card_pressed(key: String, garrison: bool, card: UnitCard) -> void:
 	refresh()
 
 
+func _raise_pressed() -> void:
+	var id := c.raise_army(city)
+	if id >= 0:
+		_army_pick = id
+		say("%s raises an army here." % c.army_name(id))
+	else:
+		say("Raise an army: %s" % c.can_raise_army(city))
+	refresh()
+
+
+func _army_picked(index: int) -> void:
+	_army_pick = _picker.get_item_id(index)
+	refresh()
+
+
 func _promote_pressed(key: String) -> void:
 	var n := c.promote(city, key, CampaignData.RECRUIT_BATCH)
 	say("Promoted %d %s." % [n, GameData.UNITS[key].name])
@@ -939,13 +1005,23 @@ func _gold() -> int:
 	return c.state.factions[owner].gold if owner >= 0 else 0
 
 
-## The id of an army of the city's owner standing in the city (the first, if several), -1 if none.
+## The id of the army of the city's owner standing in the city that the panel shows: the one the picker chose, else
+## the first; -1 if none.
 func _army_here() -> int:
+	var here := _armies_here()
+	if _army_pick in here:
+		return _army_pick
+	return here[0] if not here.is_empty() else -1
+
+
+## The ids of the city owner's armies standing in the city.
+func _armies_here() -> Array[int]:
 	var ct: Dictionary = c.state.cities[city]
+	var out: Array[int] = []
 	for a: Dictionary in c.state.armies:
 		if a.node == ct.node and a.faction == ct.owner:
-			return a.id
-	return -1
+			out.append(a.id)
+	return out
 
 
 func _count(units: Dictionary) -> int:
