@@ -35,12 +35,12 @@ result, and checks the evidence itself before the next task starts (superpowers:
 | 3. Battle depth | **built 2026-11-17**, merged to `main`; owner playtest with tasks 17 and 19 (`docs/user_task.md`) | `docs/plans/phase-3-battle-depth.md` |
 | C. Owner fixes and UI pass (2026-11-17) | **built 2026-11-18**, merged to `main`; owner playtest task 21 (`docs/user_task.md`) | `docs/plans/phase-c-fixes-and-ui.md` |
 | 4. Owner notes (task 21) + City depth | **approved 2026-11-19** (owner: auto approve), building on branch `phase-4` | `docs/plans/phase-4-notes-and-city.md` |
-| 5. Research | not planned | – |
 | 6. Map depth | not planned | – |
 | 7. Roster | not planned | – |
 | 8. Playable factions | not planned | – |
 | 9. Hero armies | not planned | – |
 | 10. Look and sound | not planned | – |
+| 5. Research (moved after 10 by the owner, 2026-11-19) | not planned | – |
 | 11. Steam Deck | not planned | – |
 
 Sizes below are rough guesses in work sessions (one session = one usage window), to be corrected as phases finish.
@@ -142,18 +142,6 @@ screen showing the real 3D city.
 
 **Depends on:** 1, and 2 for walls and towers. **Size:** 3 sessions.
 
-## Phase 5. Research
-
-**Goal:** a campaign has a direction you choose.
-
-**Work:** the research tree as data with four branches (Arms, Fortification, Command, Rule); war college and
-research speed; unlocks wired into recruitment, buildings, orders and abilities; the research screen; the
-computer researching.
-
-**Exit test:** the owner can name the research path he took and what it gave him in battle.
-
-**Depends on:** 4. **Size:** 2 sessions.
-
 ## Phase 6. Map depth
 
 **Goal:** every campaign is a new map, and the map is a real opponent.
@@ -184,7 +172,7 @@ Owner 2026-11-19: bows reach 50 to 90 m by tier (phase 4 sets hunter 50, Hexer 6
 
 **Exit test:** the owner fields two armies of the same size that play differently because of their make-up.
 
-**Depends on:** 3 and 4 (traits use armour and morale), 5 (unlocks). **Size:** 3 to 4 sessions.
+**Depends on:** 3 and 4 (traits use armour and morale); unlocks by buildings (research, phase 5, comes later). **Size:** 3 to 4 sessions.
 
 ## Phase 8. Playable factions
 
@@ -226,6 +214,21 @@ heavy art arrives here (owner asked 2026-11-14).
 
 **Owner decisions inside it:** where the music comes from.
 
+## Phase 5. Research
+
+**Goal:** a campaign has a direction you choose.
+
+**Work:** the research tree as data with four branches (Arms, Fortification, Command, Rule); war college and
+research speed; unlocks wired into recruitment, buildings, orders and abilities; the research screen; the
+computer researching.
+
+**Exit test:** the owner can name the research path he took and what it gave him in battle.
+
+**Depends on:** 4, 7 and 8 (a tree needs troops, buildings and factions deep enough to unlock). **Size:** 2 sessions.
+
+**Moved by the owner 2026-11-19:** research comes after phase 10, just before the Steam Deck, because the game is
+not deep enough yet for a proper research tree. Until then troops and upgrades unlock by buildings.
+
 ## Phase 11. Steam Deck
 
 **Goal:** it plays well on the Deck.
@@ -235,7 +238,7 @@ text size; frame rate at 400 units and whatever tuning that needs; battery and h
 
 **Exit test:** the owner plays a full evening on the Deck without touching a keyboard.
 
-**Depends on:** version one complete (phases 1 to 10). The owner decided on 2026-11-14 that the Deck is tested
+**Depends on:** version one complete (phases 1 to 10, research included). The owner decided on 2026-11-14 that the Deck is tested
 last, after everything else is done; no earlier Deck test. Owner 2026-11-16: new features get no gamepad path
 before this phase (`docs/decisions.md` "Gamepad deferred to phase 11"); this phase adds it for everything listed
 there. Text stays readable at 1280x800 meanwhile. **Size:** 1 to 2 sessions.

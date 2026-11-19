@@ -158,6 +158,9 @@ campaign and starts again with each new campaign; nothing carries over between c
 
 One research runs at a time and takes a number of turns.
 
+**Owner 2026-11-19:** research is built late (after phase 10), once troops, buildings and factions are deep enough for
+a tree worth choosing in; until then unlocks come from buildings.
+
 ## 8. The map
 
 - **(owner)** Turn-based. **(proposal)** Cities are joined by roads; an army moves a set distance per turn along
