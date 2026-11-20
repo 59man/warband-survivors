@@ -972,13 +972,74 @@ func income(faction: int) -> int:
 	return gold
 
 
+## Troops of a faction: unit key to count, over all its armies and garrisons (heroes are not in the counts).
+func troops(faction: int) -> Dictionary:
+	var all := { }
+	for a: Dictionary in state.armies:
+		if a.faction == faction:
+			for k: String in a.units:
+				all[k] = all.get(k, 0) + a.units[k]
+	for c: Dictionary in state.cities:
+		if c.owner == faction:
+			for k: String in c.garrison:
+				all[k] = all.get(k, 0) + c.garrison[k]
+	return all
+
+
+## How many troops a faction's cities support at the normal upkeep: SUPPORT_BASE each plus the farm's.
+func support(faction: int) -> int:
+	var n := 0
+	for c: Dictionary in state.cities:
+		if c.owner == faction:
+			n += CampaignData.SUPPORT_BASE + int(CampaignData.BUILDINGS.farm.support[c.buildings.get("farm", 0)])
+	return n
+
+
+## Gold a faction pays each round. Per troop type over the whole faction, ceil(count / 10) tens pay the type's `upkeep`;
+## troops above `support` pay OVER_SUPPORT_UPKEEP times (the types share the excess in proportion, rounded up in all).
+func upkeep(faction: int) -> int:
+	var all := troops(faction)
+	var n := men(all)
+	if n == 0:
+		return 0
+	var base := 0
+	for k: String in all:
+		base += ceili(all[k] / 10.0) * int(GameData.UNITS[k].get("upkeep", 0))
+	var over := maxi(0, n - support(faction))
+	return ceili(float(base) * (n + (CampaignData.OVER_SUPPORT_UPKEEP - 1) * over) / n)
+
+
+## Pays the round's upkeep from gold plus income. Short of it, gold goes to 0 and the troops desert.
+func _pay(faction: int) -> void:
+	var f: Dictionary = state.factions[faction]
+	f.gold += income(faction) - upkeep(faction)
+	if f.gold < 0:
+		f.gold = 0
+		_desert(faction)
+
+
+## Every army and garrison of the faction loses DESERT_SHARE of each troop type, rounded up (at least one troop of a
+## type that has any, so a small stack is not immortal; a stack of 20 or fewer loses one). Heroes are not in the counts.
+func _desert(faction: int) -> void:
+	var stacks: Array[Dictionary] = []
+	for a: Dictionary in state.armies:
+		if a.faction == faction:
+			stacks.append(a.units)
+	for c: Dictionary in state.cities:
+		if c.owner == faction:
+			stacks.append(c.garrison)
+	for units: Dictionary in stacks:
+		for k: String in units.keys():
+			_add(units, k, -ceili(units[k] * CampaignData.DESERT_SHARE))
+
+
 func _new_round() -> void:
 	_sync_sieges()
 	state.turn += 1
 	state.current = 0
 	for i in state.factions.size():
 		if state.factions[i].alive:
-			state.factions[i].gold += income(i)
+			_pay(i)
 	for c: Dictionary in state.cities:
 		var gate_max: float = CampaignData.BUILDINGS.wall.gate_hp[c.buildings.get("wall", 0)]
 		if c.siege.is_empty(): # no repair under siege

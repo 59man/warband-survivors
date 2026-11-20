@@ -1,7 +1,7 @@
 class_name GameData
 ## All balance numbers, in metres and seconds (legacy pixel values / 20). Change stats only here.
 ## cls: hero / inf / rng / cav. charge = first-hit multiplier after a run of CHARGE_RUN metres.
-## cost = hire price, recruit = the building and level that hire it ({ building, level }; none = not hired), up = promotion price, next = unit it promotes to, icon = its ink picture (InkIcons.KINDS).
+## cost = hire price, recruit = the building and level that hire it ({ building, level }; none = not hired), upkeep = gold a turn per 10 troops of the type (about 4 % of ten troops' hire price, rounded; every troop has it, the hero and the structures none; Campaign.upkeep), up = promotion price, next = unit it promotes to, icon = its ink picture (InkIcons.KINDS).
 
 const UNITS := {
 	"hero": {
@@ -26,6 +26,7 @@ const UNITS := {
 		reach = 1.5,
 		attack_time = 0.8,
 		speed = 8.75,
+		upkeep = 8,
 		radius = 0.45,
 		cost = 20,
 		recruit = { building = "barracks", level = 1 },
@@ -44,6 +45,7 @@ const UNITS := {
 		reach = 2.0,
 		attack_time = 0.75,
 		speed = 8.75,
+		upkeep = 8,
 		radius = 0.5,
 		charge = 1.4,
 		morale = 65.0,
@@ -61,6 +63,7 @@ const UNITS := {
 		arc = true,
 		attack_time = 2.2,
 		speed = 8.75,
+		upkeep = 10,
 		radius = 0.4,
 		cost = 25,
 		recruit = { building = "range", level = 1 },
@@ -81,6 +84,7 @@ const UNITS := {
 		arc = true,
 		attack_time = 2.0,
 		speed = 8.75,
+		upkeep = 10,
 		radius = 0.45,
 		morale = 45.0,
 	},
@@ -94,6 +98,7 @@ const UNITS := {
 		reach = 1.5,
 		attack_time = 0.6,
 		speed = 14.0,
+		upkeep = 12,
 		radius = 0.45,
 		cost = 30,
 		recruit = { building = "barracks", level = 2 },
@@ -112,6 +117,7 @@ const UNITS := {
 		reach = 1.6,
 		attack_time = 0.5,
 		speed = 15.5,
+		upkeep = 12,
 		radius = 0.5,
 		charge = 2.6,
 		morale = 60.0,
@@ -126,6 +132,7 @@ const UNITS := {
 		reach = 1.0,
 		attack_time = 0.8,
 		speed = 4.75,
+		upkeep = 3,
 		radius = 0.35,
 		cost = 8,
 		recruit = { building = "barracks", level = 1 },
@@ -142,6 +149,7 @@ const UNITS := {
 		reach = 1.2,
 		attack_time = 1.0,
 		speed = 10.75,
+		upkeep = 12,
 		radius = 0.5,
 		charge = 2.0,
 		breaks_walls = true, # an army with one can assault a walled city without ladders (campaign siege)
@@ -162,6 +170,7 @@ const UNITS := {
 		melee_dmg = 2.4,
 		attack_time = 3.0,
 		speed = 4.5,
+		upkeep = 8,
 		radius = 0.4,
 		cost = 20,
 		recruit = { building = "range", level = 1 },

@@ -32,9 +32,9 @@ const PICTURES := "res://assets/ui/buildings/%s_%d.png" # per building key and l
 const PICTURE_WASH := Color(0.86, 0.8, 0.74) # the light wash of the pictures is darkened a little to stand out on the parchment
 const PICTURE_CROP := Rect2(24, 24, 464, 464) # of the 512 px picture: the sixteen drawings fit in it
 const PLAN_WASH := Color(0.72, 0.64, 0.56) # darker still on the plan, where the pictures stand on stained paper
-const ROW_PICTURE := 56.0 # seven rows (range and stable since phase 4) and the detail must fit under the top bar at 1280x800
-const DETAIL_PICTURE := 128.0
-const DETAIL_HEIGHT := 198.0 # name, two lines of effect, a line of reason and the Build button
+const ROW_PICTURE := 44.0 # eight rows (range, stable and farm since phase 4) and the detail must fit under the top bar at 1280x800
+const DETAIL_PICTURE := 120.0
+const DETAIL_HEIGHT := 176.0 # name, two lines of effect, a line of reason and the Build button
 const RED := Color("#a3150c") # a cost the faction cannot pay, what a building needs: red ink readable on parchment
 const LABEL_H := 48.0 # the band at the bottom of a place that holds its name and level
 const FOOT_UP := 44.0 # how much of a picture's top two places keep clear of each other (see _clear_of_places)
@@ -83,6 +83,7 @@ var _top: Control # the red focus outline (redrawn when focus moves)
 var _back: Button
 var _bar_name: Label
 var _bar_gold: Label
+var _bar_upkeep: Label
 var _summary: Label
 var _msg: Label # under the effect: why the focused building cannot be built, or the message of the last action
 var _troops: Button
@@ -119,6 +120,7 @@ func refresh() -> void:
 	var ct: Dictionary = c.state.cities[city]
 	_bar_name.text = "%s  (%s)" % [CampaignData.MAP.nodes[ct.node].city, ct.size]
 	_bar_gold.text = "Gold %d" % _gold()
+	_bar_upkeep.text = _upkeep_text()
 	for key: String in _places:
 		var level: int = ct.buildings.get(key, 0)
 		var b: Button = _places[key]
@@ -380,6 +382,7 @@ func _build() -> void:
 	_summary = UiTheme.label(bar, "", UiTheme.FONT, UiTheme.TEXT) # garrison and army here
 	bar.add_child(Ink.Symbol.new("coin", UiTheme.TEXT, 26.0))
 	_bar_gold = UiTheme.label(bar, "", 22, UiTheme.TEXT)
+	_bar_upkeep = UiTheme.label(bar, "", UiTheme.FONT, UiTheme.DIM)
 	var help := UiTheme.button(bar, "Help", Vector2(96, 40))
 	help.name = "Help"
 	help.focus_mode = Control.FOCUS_NONE # the plan keeps the focus; H opens it too
@@ -589,6 +592,10 @@ func _build_side() -> void:
 	p.position = SIDE_RECT.position
 	p.custom_minimum_size = SIDE_RECT.size
 	p.size = SIDE_RECT.size
+	var frame: StyleBox = theme.get_stylebox(&"panel", &"PanelContainer").duplicate() # less paper above and below: eight rows (farm since phase 4) and the detail need the room
+	frame.content_margin_top = 14.0
+	frame.content_margin_bottom = 10.0
+	p.add_theme_stylebox_override(&"panel", frame)
 	add_child(p)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
@@ -1100,6 +1107,16 @@ func _promote_pressed(key: String) -> void:
 	refresh()
 
 # ---- helpers ----
+
+
+## "-upkeep" of the city's owner, red when the gold and income cannot pay it (the troops will desert).
+func _upkeep_text() -> String:
+	var owner: int = c.state.cities[city].owner
+	if owner < 0:
+		return ""
+	var up := c.upkeep(owner)
+	_bar_upkeep.add_theme_color_override("font_color", UiTheme.BAR_WARN if _gold() + c.income(owner) < up else UiTheme.DIM)
+	return "-%d upkeep" % up
 
 
 func _gold() -> int:

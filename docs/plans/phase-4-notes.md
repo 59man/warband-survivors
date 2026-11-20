@@ -321,3 +321,45 @@ the keep and `requires` checks, before the gold check, so the computer's "Needs 
 - Screenshots `build/shots/p4t10/`: `village.png`, `town.png`, `city.png` (barracks and market built, the rest empty plots),
   `village_full.png` (three buildings, stable focused: "No free place"), `town_stable.png` (the unbuilt stable focused: the
   first free plot is outlined), `c_city.png` (the real campaign's Harrowgate).
+
+## Task 11: upkeep, farms, desertion
+
+Ruling 13 as planned; the readings it left open:
+- `GameData.UNITS[k].upkeep` is gold a turn per 10 troops of the type, about 4 % of ten troops' hire price (recruit 8,
+  spearman 8, hunter 10, archer 10, squire 12, rider 12, swarm 3, charger 12, shooter 8; the hero and structures have none;
+  spearman, archer and rider are not hired, their value is by class). Rounded up per ten: `ceil(n / 10) * upkeep`, with n the
+  type's count over the whole faction (all armies and garrisons together, `Campaign.troops`), so 6 + 4 recruits are one ten.
+- Over-support: `Campaign.support(f)` = `SUPPORT_BASE` (150) per city held plus `farm.support[level]` (0, 100, 250, 400).
+  Troops above it pay `OVER_SUPPORT_UPKEEP` (3) times. The types share the excess in proportion:
+  `upkeep = ceil(base * (men + 2 * over) / men)`.
+- Farm: a building with a place (like barracks), 3 levels (120 / 200 / 300 gold, 2 / 3 / 3 turns), `effect` "Supports N more
+  troops". Needs the keep at its level like the others. No picture yet (the empty plot, `NO_DRAWING_YET`, Task 13).
+- Turn step (`Campaign._pay`, in `_new_round` for every living faction, the computer too): `gold += income - upkeep`. Below 0
+  gold becomes 0 and `_desert`: every army and garrison of the faction loses `ceil(count * DESERT_SHARE)` of each type
+  (at least one of a type that has any, so a small stack is not immortal and 20 or fewer lose exactly one; 100 lose 5; a
+  stack of 1 is gone). Heroes are not in the counts and never desert. An army emptied this way disbands at the end of its
+  faction's turn as before. A besieged garrison deserts too (no exception).
+- Top bars: map "+90 per turn, -628 upkeep" (iron-bar warning red when gold + income cannot pay it); town screen "-628 upkeep"
+  after the gold. `UiTheme.BAR_WARN` is the light red for the iron bars (`WARN` is the dark red for parchment).
+- Help: the town page has an Upkeep paragraph (numbers from the data); the map page names upkeep in the top bar.
+- No state shape change (a city without a `farm` key is level 0), so no SAVE_VERSION bump; `test_old_save_without_farm`.
+- Town screen: eight rows no longer fit under the top bar. The rows are text-bound (60 px), so `DETAIL_HEIGHT` 198 to 176,
+  `DETAIL_PICTURE` 128 to 120, `ROW_PICTURE` 56 to 44 and the side frame has less paper above and below (14 / 10 instead of 26).
+  The worst case (two-line effect and a reason) still fits: shots `build/shots/p4t11/town_try*.png`.
+- Tests: `tests/test_upkeep.gd` (sums, over-support x3, farm, desertion at 0 gold, the computer, `test_desertion_floor`, help).
+  Existing tests that assumed free troops got what they need: `test_campaign_siege` `besieging()` gives both factions gold,
+  `test_income` clears the troops, `test_dead_army_arrives` tops the Dead's gold up every turn (see the computer below).
+- `tests/scripted_campaign.gd` prints `CAMPAIGN_TROOPS` (men per faction every 10 turns).
+
+**The start state is far above what the rules support, and the computer goes broke.** Humans start with 330 troops in one
+city (support 150, base upkeep 300, with the excess at x3 about 628 a turn against an income of 90); the Dead 1300 in two
+cities (support 300, about 1400 a turn against 190). Both desert 5 % a turn until they fit. The scripted campaign shows it:
+troops (humans/dead) at turns 10, 20, 30, 40, 50: 200/882, 134/507, 122/359, 140/186, 180/117. The Dead never have
+`CAPTAIN_COST` in hand (the computer spends every coin on troops and `take_turn` only keeps the captain's price back on the
+turn the sortie is due), so they never raise an army and never attack. Both factions still field troops past turn 20. No guard
+added: the real fix is Task 14 (the computer's economy) or the numbers (`SUPPORT_BASE`, `upkeep`, the start garrisons).
+- Campaign before (de857b7) / after, seeds 1 2 3:
+  - before: s1 turns=81 none humans:690,dead:2200; s2 turns=65 win humans:730,dead:1270; s3 turns=65 win humans:710,dead:1310
+  - after: all three seeds: turns=56 win, battles=2 (both calculated), took humans:3, recruited humans:100,dead:90. The Dead do nothing, so the seeds no longer differ.
+- Screenshots `build/shots/p4t11/`: `c_map.png` (map top bar), `town_try.png` (town top bar, eight rows), `town_try2.png`
+  (a full village, farm: "No free place"), `c_help3.png` (the Upkeep paragraph).

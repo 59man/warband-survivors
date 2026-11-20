@@ -28,6 +28,7 @@ func _initialize() -> void:
 	var owners_seen: Array[int] = []
 	for city in c.state.cities:
 		owners_seen.append(city.owner)
+	var troops := [] # "turn:humans/dead" men (armies and garrisons) every 10 turns, to see whether upkeep bleeds a side dry
 	var army_ids := { } # faction -> {army id: true}, every army it had
 	var peak := { } # faction -> most armies at once
 	while true:
@@ -65,6 +66,11 @@ func _initialize() -> void:
 		elif r.kind == "turn":
 			if c.state.turn > max_turns:
 				break
+			if r.faction == 0 and c.state.turn % 10 == 0:
+				var by: Array[String] = []
+				for f in c.state.factions.size():
+					by.append(str(Campaign.men(c.troops(f))))
+				troops.append("%d:%s" % [c.state.turn, "/".join(by)])
 			if r.faction == 0:
 				shared += _hostile_on_one_node(c)
 			_bot_turn(c, r.faction)
@@ -90,6 +96,7 @@ func _initialize() -> void:
 			"%s:%d/%d" % [c.state.factions[f].key, army_ids.get(f, { }).size(), peak.get(f, 0)],
 		)
 	print("CAMPAIGN_ARMIES seed=%d armies=%s (all armies / most at once)" % [seed, ",".join(armies)])
+	print("CAMPAIGN_TROOPS seed=%d troops=%s (turn:humans/dead)" % [seed, " ".join(troops)])
 	print("CAMPAIGN_NODES seed=%d hostile_shared=%d field=%d" % [seed, shared, c.stats.fields])
 	print(
 		"CAMPAIGN_SIEGE seed=%d sieges=%d assaults=%d sallies=%d starved=%d"

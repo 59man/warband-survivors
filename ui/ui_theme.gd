@@ -12,6 +12,7 @@ const TITLE := 26
 const GOLD := Color("#e0b84a")
 const TEXT := Color("#e8e4d4")
 const DIM := Color("#a8a592")
+const BAR_WARN := Color("#ee8470") # a warning on the iron bars (upkeep the gold cannot pay); WARN is the dark red for parchment
 const PANEL := Color("#23261c")
 const INK := Color("#2a1c10")
 const INK_DIM := Color("#5a4630")

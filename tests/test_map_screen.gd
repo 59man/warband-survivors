@@ -373,6 +373,7 @@ func test_top_bar_and_income() -> void:
 		"Turn 1" in m.bar_text() and "400" in m.bar_text() and "+90" in m.bar_text(),
 		"turn, gold, income: " + m.bar_text(),
 	)
+	T.ok("-%d upkeep" % c.upkeep(0) in m.bar_text(), "and the upkeep: " + m.bar_text())
 
 
 func test_text_size_and_bounds() -> void:

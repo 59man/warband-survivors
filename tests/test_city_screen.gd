@@ -97,7 +97,7 @@ func test_a_row_and_a_place_per_building() -> void:
 	T.eq(vp.gui_get_focus_owner(), s.build_button("keep"), "focus starts on the keep")
 
 
-const NO_DRAWING_YET := ["range", "stable"] # no drawing yet (Task 13): the town screen shows the empty plot
+const NO_DRAWING_YET := ["range", "stable", "farm"] # no drawing yet (Task 13): the town screen shows the empty plot
 
 
 func _row(s: CityScreen, key: String, part: String) -> Control:

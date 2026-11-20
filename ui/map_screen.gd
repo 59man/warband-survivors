@@ -128,7 +128,9 @@ func refresh() -> void:
 	_bar_flag.queue_redraw()
 	_bar_turn.text = "Turn %d" % c.state.turn
 	_bar_gold.text = "Gold %d" % f.gold
-	_bar_income.text = "%+d per turn" % c.income(c.state.current)
+	var up := c.upkeep(c.state.current)
+	_bar_income.text = "%+d per turn, -%d upkeep" % [c.income(c.state.current), up]
+	_bar_income.add_theme_color_override("font_color", UiTheme.BAR_WARN if f.gold + c.income(c.state.current) < up else UiTheme.DIM)
 	_place_cities()
 	_sync_pins()
 	_ground.queue_redraw()
@@ -1244,7 +1246,7 @@ func _siege_section(city: int) -> void:
 		str(ct.food),
 		"Starving: the garrison loses men every turn" if hungry else "Food: %d turns left" % ct.food,
 		Ink.INK,
-		UiTheme.WARN if hungry else UiTheme.INK,
+		UiTheme.BAR_WARN if hungry else UiTheme.INK,
 		"Food",
 		"Food",
 	)

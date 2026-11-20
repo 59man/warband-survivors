@@ -13,6 +13,8 @@ func _init() -> void:
 ## The Humans' army (id 0) has marched onto Duskhallow and besieges it.
 func besieging() -> Campaign:
 	var c := Campaign.create(1)
+	for f: Dictionary in c.state.factions:
+		f.gold = 1000000 # the start armies are far above the support: with no gold to pay they would desert (test_upkeep)
 	c.state.armies[0].node = 9
 	var r := c.move_army(0, TOWN)
 	T.eq(r.get("kind"), "siege_started", "the march starts a siege")

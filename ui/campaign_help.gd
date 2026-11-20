@@ -85,7 +85,7 @@ static func pages() -> Array[String]:
 	t += "Arrows move between places. %s on a banner selects that army; %s on a place marches it there.\n" % [k.call(&"ui_accept"), k.call(&"ui_accept")]
 	t += "Mouse: left click a banner or its place to select the army (a left click never marches; a click on empty map or on another place clears the selection), right click a place to march there, double click a city to open it.\n"
 	t += "%s clears the selection. %s opens the city at the cursor. %s ends the turn (it asks first). %s opens the menu (save, load).\n" % [k.call(&"ui_cancel"), k.call(&"map_city"), k.call(&"map_end_turn"), k.call(&"pause")]
-	t += "The side panel tells about the place you point at: Next step, the ground (a battle in the open there is fought on plain, hills, forest or marsh, or across a river with crossings to fight over; a sally uses the city's ground), then headings Siege, Garrison, Army and Buildings. Hover a card or a building for its name. The top bar shows the turn, gold and income, and the Help plate.\n"
+	t += "The side panel tells about the place you point at: Next step, the ground (a battle in the open there is fought on plain, hills, forest or marsh, or across a river with crossings to fight over; a sally uses the city's ground), then headings Siege, Garrison, Army and Buildings. Hover a card or a building for its name. The top bar shows the turn, gold, income and upkeep (red when the gold and income cannot pay it), and the Help plate.\n"
 	t += "After a battle in the open the beaten army, if any troops are left, retreats to its faction's home city (or the first city it holds) and cannot march until the next turn; the winner keeps the ground.\n"
 	t += "Several armies on one place stand in a ring round it; with more than six, each faction's armies there share one banner with a number, and each click on yours selects the next.\n"
 	t += "Before any battle, siege or field, the panel offers Auto-resolve: the game calculates the result instead of fighting it (even odds included).\n"
@@ -106,6 +106,14 @@ static func pages() -> Array[String]:
 		CityLayouts.VILLAGE.places.size(),
 		CityLayouts.TOWN.places.size(),
 		CityLayouts.CITY.places.size(),
+	]
+	t += "Upkeep: every troop costs gold each turn (ten troops of a type cost the amount in the unit's data, rounded up per ten; the hero costs none). Each city supports %d troops and a Farm adds %d, %d or %d at its levels; troops above that number cost %d times as much. When the gold and income cannot pay the upkeep, gold falls to 0 and every army and garrison loses %d %% of each troop type (at least one troop of a type) each turn. The computer faction is under the same rule.\n" % [
+		CampaignData.SUPPORT_BASE,
+		CampaignData.BUILDINGS.farm.support[1],
+		CampaignData.BUILDINGS.farm.support[2],
+		CampaignData.BUILDINGS.farm.support[3],
+		CampaignData.OVER_SUPPORT_UPKEEP,
+		roundi(CampaignData.DESERT_SHARE * 100),
 	]
 	t += "The garrison panel: the cards on top hire ten troops of that type for the price shown (a card that cannot be hired says why when you hover it: the barracks hires infantry, the range ranged troops, the stable cavalry, each at the level the reason names). Under them the garrison is on the left and the army standing here on the right, one card per troop type. Click a card to move ten of that type to the other side, Shift-click to move all of them. A Promote plate under a garrison card turns ten of that type into the next type up (the price is in its tooltip; the barracks needs level 2). Raise an army (%d gold, a city with barracks) puts a new army led by a captain in the town: move troops into it (it cannot march empty), or it disbands when your turn ends. A faction may have one army more than the cities it holds; every faction, the computer too, raises armies by the same rule. With several of your armies in the town, the list beside the Army heading picks the one shown. Without the mouse: arrows choose a card, %s uses it (ten at a time), %s or %s closes the panel.\n" % [
 		CampaignData.CAPTAIN_COST,

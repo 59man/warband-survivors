@@ -126,6 +126,9 @@ func test_income() -> void:
 	for i in [2, 3]: # the computer would spend the Dead's gold in its turn on troops and buildings
 		for b in ["barracks", "range", "stable", "keep"]:
 			c.state.cities[i].buildings[b] = 0
+	for ct: Dictionary in c.state.cities:
+		ct.garrison = { } # no troops, no upkeep (test_upkeep has the sums)
+	c.state.armies[0].units = { }
 	next_turn(c)
 	T.eq(c.state.turn, 2, "new round")
 	T.eq(c.state.factions[0].gold, 400 + 50 + 40, "one city, market 1")

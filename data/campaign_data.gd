@@ -9,6 +9,13 @@ const SAVE_OLDEST := 3
 
 const RECRUIT_BATCH := 10 # troops hired at once
 const CITY_INCOME := 50 # gold per owned city per turn
+## Upkeep (Campaign.upkeep, GameData.UNITS `upkeep`): each round a faction pays it from its gold. Each city supports
+## SUPPORT_BASE troops, plus its farm's `support`; troops above the faction's total pay OVER_SUPPORT_UPKEEP times their
+## upkeep. When the gold would go below 0 it stays 0 and every army and garrison loses DESERT_SHARE of each troop type
+## (rounded up: a stack of 1 to 20 loses one troop).
+const SUPPORT_BASE := 150
+const OVER_SUPPORT_UPKEEP := 3
+const DESERT_SHARE := 0.05
 const ARMY_MOVES := 2 # road steps per turn
 const CAPTAIN_COST := 200 # gold to raise an army in a city with barracks (Campaign.raise_army); 1 + cities held at most
 ## Leaders of raised armies per faction key (GameData.FACTIONS): a living army of the faction never shares a name while
@@ -128,7 +135,7 @@ const LADDERS_TO_ASSAULT := 2 # ladders needed to assault (a unit with breaks_wa
 
 ## levels[n - 1] is the price of reaching level n, so levels.size() is the highest level; its `effect` is what level n
 ## gives, as shown in the town list (see effect_text). No building other than the keep may stand above the keep's level.
-## income[n]: market gold per turn at level n. gate_hp[n]: gate hit points at wall level n (0 = no wall).
+## income[n]: market gold per turn at level n. support[n]: troops a farm at level n supports besides SUPPORT_BASE. gate_hp[n]: gate hit points at wall level n (0 = no wall).
 ## count[n]: towers standing at level n. requires: building key to the level it needs first. place = false: the building
 ## stands on no building place (the keep, the wall and gate, the towers have their own spots in CityLayouts); every other
 ## building holds one place of the city (CityLayouts places).
@@ -170,6 +177,15 @@ const BUILDINGS := {
 			{ cost = 250, turns = 3, effect = "+{income} gold a turn" },
 		],
 	},
+	"farm": {
+		name = "Farm",
+		support = [0, 100, 250, 400],
+		levels = [
+			{ cost = 120, turns = 2, effect = "Supports {support} more troops" },
+			{ cost = 200, turns = 3, effect = "Supports {support} more troops" },
+			{ cost = 300, turns = 3, effect = "Supports {support} more troops" },
+		],
+	},
 	"wall": {
 		name = "Wall and gate",
 		place = false,
@@ -205,6 +221,7 @@ static func effect_text(key: String, level: int) -> String:
 		{
 			level = level,
 			income = _at(b.get("income", []), level),
+			support = _at(b.get("support", []), level),
 			gate_hp = _at(b.get("gate_hp", []), level),
 			count = _at(b.get("count", []), level),
 		}

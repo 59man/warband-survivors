@@ -234,6 +234,7 @@ func test_dead_army_arrives() -> void:
 	c.state.cities[0].garrison = { recruit = 10 }
 	var took_ruin := false
 	for i in 30:
+		c.state.factions[1].gold = 5000 # the computer spends all its gold on troops and their upkeep eats the income: it would never have the army's price (Task 14 gives it a real economy)
 		var r := c.advance()
 		if r.kind == "battle":
 			break
