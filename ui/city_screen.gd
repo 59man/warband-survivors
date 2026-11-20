@@ -692,12 +692,11 @@ static func picture_rect(side: float) -> TextureRect:
 	return t
 
 
-## The picture of a building at a level (0 = the empty plot); a level above the highest shows the highest. A building
-## with no drawing yet (range, stable: Task 13 of phase 4) shows the empty plot.
+## The picture of a building at a level (0 = the empty plot); a level above the highest shows the highest.
 static func picture(key: String, level: int) -> Texture2D:
 	var t := AtlasTexture.new() # without the empty border all sixteen pictures share
 	var path := PICTURES % [key, clampi(level, 0, CampaignData.BUILDINGS[key].levels.size())]
-	t.atlas = load(path if ResourceLoader.exists(path) else PICTURES % ["barracks", 0])
+	t.atlas = load(path)
 	t.region = PICTURE_CROP
 	return t
 

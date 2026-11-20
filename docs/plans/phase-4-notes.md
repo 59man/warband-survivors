@@ -447,3 +447,26 @@ Ruling 14 as planned; the readings it left open:
   found the list opened 58 px down: the deferred `ensure_control_visible` ran while the list still had height 0. Now
   `CityScreen._show_row` scrolls only once the list has its size and runs again on the list's first `resized`.
   Shots `build/shots/p4t12/town_keep.png` (keep at the top), `town_towers.png` (scrolled to the last row).
+
+## Task 13: city kit, drawings, captured cities
+
+Rulings 15 and 16 as planned; the readings it left open:
+- Kit (`tools/blender/city.py`): `range` 12x8 (firing shed, straw butts), `stable` 12x8 (four stalls, trough, rail), `smithy`
+  10x7 (forge, chimney, anvil), `farm` 12x8 (barn, furrows, scarecrow, hay) in `assets/models/city/`. Pictures
+  (`tools/blender/buildings.py`): range 0-1, stable 0-2, smithy 0-2, farm 0-3 (12 PNGs; the 16 old ones are untouched), mipmaps on
+  in their `.import`. `CityScreen.picture` no longer falls back to the empty plot; `NO_DRAWING_YET` is gone.
+- Siege map: `BattleSetup.add_city(..., standing)`, `standing` = building key to index in `CityLayouts.places`. Each is a block of
+  its key on its place; houses stay scenery from `layout.buildings` (its barracks and market entries are now only the town
+  plan's concern). `Campaign.standing_in(city)` (built, with a place) is passed by `_base_setup`, so an unbuilt building is no
+  block and its ground is open. Default `BattleSetup.DEFAULT_STANDING` = barracks on place 0, market on place 1: the same rects
+  as the old blocks, so presets, `siege_balance.gd` and `auto_resolve_check.gd` build the identical map (not re-run, nothing
+  they measure moved; only campaign sieges differ, by which buildings stand).
+- `CityView.KIT_FOOT`: a building model is stretched sideways (not up) to its place's rect, so the 14x8 barracks fits a 10x6 village place.
+- Dev flag `render_battle_shot.gd --all-buildings` (after `--size`): one building per place in `BUILDINGS` order.
+- Captured cities: nothing changed in the rule; `test_a_taken_city_keeps_its_buildings_and_gate_damage`, and a sentence on the
+  campaign help's siege page.
+- Tests: `test_city_view` (built range drawn and blocks, unbuilt not; every building in every city size; a campaign siege draws
+  what was built), `test_campaign_siege` (taken city), `test_city_screen` (pictures for all keys).
+- Screenshots `build/shots/p4t13/`: `siege_city.png`, `siege_city_close.png` (all buildings, dark like the other kit pieces),
+  `town_village|town|city.png` (the town plan fully built), `pictures.png` / `pictures2.png` (contact sheets).
+- Noticed, not changed: in the city plan the "Stable Level 2" label meets the keep's frame.

@@ -2,6 +2,7 @@ extends SceneTree
 ## Dev picture of BattleView, not a test. Run on a virtual display (never on the desktop):
 ## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/battle_10s.png [--seed=1] [--preset=skirmish] [--seconds=10] [--viewer=0|1 (whose wavering banners show)] [--select (gold banners for every band of side 0)] [--hold] [--hill] [--yaw=0] [--distance=45] [--focus=x,y] [--watch] [--size=village|town|city] [--towers=N] [--ladders=N] [--sally] [--battle-size=2.0] [--ground=plain|hills|forest|marsh] [--shape=<GameData.SHAPES key>] [--river] [--captain-wall]
 ## --ground (field preset): the terrain a campaign field battle on that ground gets (CampaignData.GROUND); use --distance=140 for the widest view.
+## --all-buildings (a siege preset, after --size): every building that holds a place stands, one on each place.
 ## --river: lays a river (bridge and ford) across any field preset; the view does not draw it until phase 3 Task 6.
 ## --sally (a siege preset): the defender is person-played and its infantry holds 12 m outside its gate; the camera looks at the gate.
 ## --shape: side 0 is 80 spearmen alone (no hero, no enemy) holding in that formation shape; use with --hold and --distance=60.
@@ -23,6 +24,7 @@ func _initialize() -> void:
 	var watch := false
 	var city := "town"
 	var towers := 2
+	var standing := { }
 	var ladders := -1 # -1: as the preset has them
 	var sally := false
 	var battle_size := 1.0
@@ -77,7 +79,11 @@ func _initialize() -> void:
 			sally = true
 		elif a == "--river":
 			river = true
-	var st := Presets.make(preset, seed_n, battle_size, city, towers, river)
+		elif a == "--all-buildings": # a siege city with every building that holds a place, one per place in order
+			var keys: Array = CampaignData.BUILDINGS.keys().filter(CampaignData.needs_place)
+			for i in mini(keys.size(), CityLayouts.BY_SIZE[city].places.size()):
+				standing[keys[i]] = i
+	var st := Presets.make(preset, seed_n, battle_size, city, towers, river, standing if not standing.is_empty() else BattleSetup.DEFAULT_STANDING)
 	if ladders >= 0:
 		st.ladders = ladders
 	if watch: # every side computer-played

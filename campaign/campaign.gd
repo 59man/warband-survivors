@@ -176,6 +176,15 @@ func place_of(city: int, key: String) -> int:
 	return c.slots.get(key, -1)
 
 
+## The buildings of the city that stand on a place, building key to place index: what the siege battle draws and blocks.
+func standing_in(city: int) -> Dictionary:
+	var out := { }
+	for key: String in CampaignData.BUILDINGS:
+		if CampaignData.needs_place(key) and state.cities[city].buildings.get(key, 0) > 0 and place_of(city, key) >= 0:
+			out[key] = place_of(city, key)
+	return out
+
+
 func _assign_places(c: Dictionary) -> void:
 	var slots: Dictionary = c.get_or_add("slots", { }) # saves before version 5 have none
 	var n: int = CityLayouts.BY_SIZE[c.size].places.size()
@@ -713,6 +722,7 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 			wall,
 			c.gate_hp * st.size, # the gate scales with the troops, so it holds as long at every battle size
 			CampaignData.BUILDINGS.towers.count[c.buildings.get("towers", 0)],
+			standing_in(pb.city),
 		)
 		if not st.gate.is_empty():
 			st.gate.max_hp = CampaignData.BUILDINGS.wall.gate_hp[wall] * st.size

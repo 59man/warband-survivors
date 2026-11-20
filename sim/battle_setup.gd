@@ -29,6 +29,8 @@ var holder := -1
 ## Siege (see add_city). kind "field" or "siege"; gate {rect, hp} (empty = none); keep {pos, r}, the yard in front of
 ## the keep; defender the side index that holds the city; inner the ground inside the walls (the town: everything east
 ## of the wall).
+const DEFAULT_STANDING := { barracks = 0, market = 1 }
+
 var kind := "field"
 var gate := { }
 var keep := { }
@@ -110,12 +112,16 @@ func start_zones() -> Array[Rect2]:
 ## tower places and the ladder spots only from `wall_level` 1. The defender starts inside at layout.defend_at, every
 ## other side at layout.attack_at. Terrain near the city is dropped (again with drop_terrain_near_city after terrain
 ## is made).
+## `standing` is the town's buildings that hold a place, building key to the index in layout.places (Campaign.place_of);
+## each is a block on its place, a building not in it is no block. The default is the barracks and the market on the
+## first two places (what presets and balance tools have always had). Houses are scenery from layout.buildings.
 func add_city(
 	layout: Dictionary,
 	defender_side: int,
 	wall_level: int,
 	gate_hp: float,
 	tower_count := 0,
+	standing: Dictionary = DEFAULT_STANDING,
 ) -> void:
 	kind = "siege"
 	defender = defender_side
@@ -141,7 +147,11 @@ func add_city(
 		for p in CityLayouts.stair_spots(layout):
 			stair_spots.append(c + p)
 	for b: Dictionary in layout.buildings:
-		_block(b.rect, c, b.piece)
+		if b.piece == "house":
+			_block(b.rect, c, "house")
+	for key: String in standing:
+		if standing[key] >= 0 and standing[key] < layout.places.size():
+			_block(layout.places[standing[key]], c, key)
 	_block(layout.keep.rect, c, "keep")
 	keep = { pos = c + layout.keep.zone, r = layout.keep.r }
 	_city_rect = Rect2()

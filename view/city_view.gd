@@ -5,6 +5,9 @@ extends Node3D
 ## MultiMeshInstance3D, so the whole town is a handful of draw calls however many wall segments it has. The sim only
 ## knows the blocked rects; this node is the picture of them and never writes to the sim.
 ##
+## A building of the town (CampaignData.BUILDINGS key) is a block of that piece on its place (BattleSetup.add_city), so
+## only a built one is drawn.
+##
 ## Kit conventions: a model stands centred on its rect with the ground at its origin, front towards -x. Pieces in
 ## LINEAR run along their z (long side) and are turned to the rect; a wall rect is tiled with ceili(length / 4) pieces
 ## stretched to fill it exactly, so corners and ends meet with no gap. A gate also faces away from the keep.
@@ -19,6 +22,15 @@ const DOOR := "door" # a stair door in the wall's inner face; the model's origin
 const WALL_LENGTH := 4.0 # metres of one wall model
 const KIT_THICKNESS := 8.0 # metres thick the wall and gate models are (CityLayouts.WALL_T); stretched across if a rect differs
 const KIT_TOWER := 6.0 # metres square the tower model is; stretched sideways (not up: its deck is at TOWER_HEIGHT) to the block
+## Metres (x by z) the footprint of each building model is; stretched sideways (not up) to the place's rect it stands on.
+const KIT_FOOT := {
+	"barracks": Vector2(14, 8),
+	"market": Vector2(12, 8),
+	"range": Vector2(12, 8),
+	"stable": Vector2(12, 8),
+	"smithy": Vector2(10, 7),
+	"farm": Vector2(12, 8),
+}
 const LINEAR: Array[String] = [WALL, GATE, BROKEN, OPEN]
 const BROKEN_DROP := 0.4 # metres the smashed doors fall
 const DROP_TIME := 0.3 # seconds
@@ -161,6 +173,8 @@ func _add(by_piece: Dictionary, piece: String, rect: Rect2, from: Vector2) -> vo
 	var basis := Basis(Vector3.UP, yaw)
 	if piece == "tower":
 		basis = basis.scaled_local(Vector3(rect.size.x / KIT_TOWER, 1, rect.size.y / KIT_TOWER))
+	if KIT_FOOT.has(piece):
+		basis = basis.scaled_local(Vector3(rect.size.x / KIT_FOOT[piece].x, 1, rect.size.y / KIT_FOOT[piece].y))
 	if piece in LINEAR: # the gate and its broken twin are as thick as the wall (the kit's x is the thickness)
 		basis = basis.scaled_local(Vector3(rect.size.x / KIT_THICKNESS, 1, 1))
 	list.append(Transform3D(basis, Vector3(c.x, _lift(c, rect.size), c.y)))

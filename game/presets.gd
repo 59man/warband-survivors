@@ -40,7 +40,8 @@ static func names() -> Array[String]:
 ## `size` multiplies every troop count exactly (no ceiling here, the measurement needs that); the game applies
 ## GameData.MAX_BATTLE_UNITS itself through BattleSetup.scale_units. `city` is the size of the city of a siege
 ## (a CityLayouts.BY_SIZE key) and `towers` how many of its tower places stand (dev pictures use both). `river` lays a
-## river across any field battle (the "crossing" preset always has one; a siege never).
+## river across any field battle (the "crossing" preset always has one; a siege never). `standing` is the town's buildings
+## on their places (BattleSetup.add_city; dev pictures give a city all of them).
 static func make(
 	name: String,
 	seed: int,
@@ -48,6 +49,7 @@ static func make(
 	city := "town",
 	towers := 2,
 	river := false,
+	standing: Dictionary = BattleSetup.DEFAULT_STANDING,
 ) -> BattleSetup:
 	var st := BattleSetup.new()
 	st.seed = seed
@@ -131,6 +133,7 @@ static func make(
 			1,
 			GameData.UNITS.gate.hp * st.size, # scaled with the troops (Campaign._base_setup does the same)
 			towers,
+			standing,
 		)
 		st.ladders = SIEGE_LADDERS
 		keep_clear = st.sides[0].at
