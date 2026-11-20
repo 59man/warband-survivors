@@ -91,6 +91,7 @@ Scripted campaign (`tests/scripted_campaign.gd`, new `CAMPAIGN_ARMIES` line: all
 - `siege_balance.gd` (ladders 0 and 2): walls_hold 5/5, no_walls 0/5, assault 0/5 with the gate down at 28.6 s;
   gate_time still missed (as since phase 3). walls_hold now runs to the time limit (144 s, was 80 s): the
   attackers stand and shoot instead of battering.
-- Profile, field at size 1.99 seed 1: `step_avg` 10.25 -> 11.36 ms (longer reach, more foes in each search; `think`
+- Profile, field at size 1.99 seed 1, base and Task 3 run in turn on an idle machine: `step_avg` 10.39 / 10.41 -> 11.45 / 11.28 ms
+  (+9.3 %, under the 10 % cap; longer reach, more foes in each search; `think`
   7.6 ms), `step_max` 63.6 -> 66.1. Scripted campaign seed 1 as after Task 2 (turn 64, Humans win).
 - Shot: `build/shots/p4t3/field_ranges.png` (Space held: the archers' ring, the foe's ring at the top).
