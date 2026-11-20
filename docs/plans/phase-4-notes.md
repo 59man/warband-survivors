@@ -527,3 +527,21 @@ Desertion rounds (`CAMPAIGN_DESERT`): 0 / 0 in all three seeds before and after.
 1148 1199 1314 1734 1014. Not met: "both factions at least two armies at once by turn 30". The Dead had two armies by turn 30
 (raised turns 3 and 19) but only one at once, because the only sortie with attack odds in the first 18 turns was the empty ruin
 and the first army was back home by then; the Humans' bot has one, its raising rule needs a 400-man garrison and its income is 90.
+
+### Task 14, fix round 1 (review)
+
+- `AI.save_max` is gone: the computer saves for any building `can_build` still allows (it skips a full city and a highest level
+  already), so keep 3 (600) and the farm 3 behind it are reachable (`test_ai_reaches_keep_3_when_it_is_wanted`). Once something is
+  saved for, no lower building starts out of that gold (`test_ai_saving_is_not_spent_on_a_lower_building`); saving never blocks
+  hiring when nothing can start (`test_ai_saving_never_deadlocks`: highest level, no free place).
+- `_wanted` puts `support` before `income` once the troops weigh `farm_near` of the support, so a 3-place village takes the farm
+  before the market (`test_ai_builds_a_farm_before_a_market_in_a_village_over_support`). Units without `recruit` are skipped
+  (`.get`, like `can_recruit`). The 200 reserve staying locked while an army may be raised is commented as intended.
+- Tests added: no cities (no crash, nothing spent), `troops/feed/upkeep(faction, extra)` equal the old sums with an empty extra and
+  count the extra men otherwise without touching state; the upkeep test asserts `upkeep <= income * upkeep_share`.
+- Scripted campaign after the fix round (recruited humans/dead; armies ever/most at once; by turn 30; desertion rounds 0/0):
+  - seed 1: turn 81, none; 410/1830; H 4/2, D 4/1; by 30 H 1/1, D 2/1
+  - seed 2: turn 81, none; 510/1720; H 2/2, D 5/1; by 30 H 1/1, D 2/1
+  - seed 3: turn 81, none; 420/1920; H 5/2, D 4/1; by 30 H 1/1, D 2/1
+  Saving for expensive buildings costs hires (dead 2010-2300 before, 1720-1920 now; humans 570-740 before, 410-510 now); both
+  sides keep fielding troops and nobody deserts.

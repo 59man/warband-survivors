@@ -160,9 +160,9 @@ func test_the_computer_keeps_upkeep_under_income() -> void:
 			CampaignAI.economy(c, f)
 			T.ok(c.state.factions[f].gold >= 0, "gold never below 0")
 			T.ok(
-				c.upkeep(f) <= c.income(f),
-				"faction %d turn %d: upkeep %d under income %d"
-				% [f, turn, c.upkeep(f), c.income(f)],
+				c.upkeep(f) <= c.income(f) * CampaignData.AI.upkeep_share,
+				"faction %d turn %d: upkeep %d under %s of income %d"
+				% [f, turn, c.upkeep(f), CampaignData.AI.upkeep_share, c.income(f)],
 			)
 		c.state.current = c.state.factions.size() # the round changes: income in, upkeep out
 		c.advance()
@@ -215,6 +215,7 @@ func test_ai_raises_no_army_it_cannot_fill() -> void:
 		ct.garrison = { swarm = CampaignData.AI.min_garrison - 1 }
 	sortie_turn(c)
 	T.eq(dead_armies(c).size(), 0, "garrisons under min_garrison send nobody")
+	# guard (green before this task too: the limit was already kept by _sortie_due)
 	var limit_c := Campaign.create(1)
 	limit_c.state.armies.clear()
 	var limit := limit_c.army_limit(1)
@@ -222,6 +223,118 @@ func test_ai_raises_no_army_it_cannot_fill() -> void:
 		limit_c.add_army(1, 6, { swarm = 10 }) # standing in the field
 	sortie_turn(limit_c)
 	T.eq(dead_armies(limit_c).size(), limit, "and none past the limit")
+
+
+## Saving is not capped by the price: the keep's third level (600) is built when the farm 3 behind it is wanted.
+func test_ai_reaches_keep_3_when_it_is_wanted() -> void:
+	var c := Campaign.create(1)
+	for i in [2, 3]:
+		c.state.cities[i].buildings = {
+			keep = 2,
+			barracks = 1,
+			range = 1,
+			stable = 2,
+			market = 2,
+			farm = 2,
+			smithy = 2,
+			wall = 2,
+		}
+	c.state.cities[3].garrison.swarm = 3000 # a quarter of a troop each: near the support of 1300
+	T.ok(c.feed(1) >= CampaignData.AI.farm_near * c.support(1), "setup: near the support")
+	for turn in 15:
+		CampaignAI.economy(c, 1)
+		c.state.current = c.state.factions.size()
+		c.advance()
+	T.ok(
+		c.state.cities[2].buildings.keep == 3 or c.state.cities[3].buildings.keep == 3,
+		"keep 3 within 15 turns",
+	)
+
+
+## Once it saves for a building, no lower one spends the savings.
+func test_ai_saving_is_not_spent_on_a_lower_building() -> void:
+	var c := builder(300, 1, 1, 0) # market 2 (250 and a batch) is out of reach, the wall (200) would fit
+	T.eq(CampaignAI.build(c, 1), 250 + 80, "saves price and a batch")
+	T.ok(c.state.cities[2].building.is_empty(), "no wall out of the savings")
+	T.eq(c.state.factions[1].gold, 300, "gold kept")
+
+
+## A 3-place village over its support gets the farm before the market.
+func test_ai_builds_a_farm_before_a_market_in_a_village_over_support() -> void:
+	var c := Campaign.create(1)
+	c.state.armies.clear()
+	c.state.cities[0].size = "village"
+	c.state.cities[0].buildings = { keep = 2, barracks = 2, range = 1, wall = 1 } # one place free
+	c.state.factions[0].gold = 1000
+	c.state.cities[0].garrison = { recruit = 100 }
+	T.ok(c.feed(0) < CampaignData.AI.farm_near * c.support(0), "setup: under the support")
+	CampaignAI.build(c, 0)
+	T.eq(c.state.cities[0].building.get("key"), "market", "under the support: the market")
+	c.state.cities[0].building = { }
+	c.state.factions[0].gold = 1000
+	c.state.cities[0].garrison = { recruit = 600 }
+	T.ok(c.feed(0) >= CampaignData.AI.farm_near * c.support(0), "setup: over the support")
+	CampaignAI.build(c, 0)
+	T.eq(c.state.cities[0].building.get("key"), "farm", "over the support: the farm takes the place")
+
+
+## Saving cannot deadlock: a city that cannot take the farm (no free place, highest level) saves nothing, and the gold hires.
+func test_ai_saving_never_deadlocks() -> void:
+	var c := builder(1000, 1, 2, 2)
+	T.eq(CampaignAI.build(c, 1), 0, "everything built: nothing to save for")
+	c.state.cities[2].buildings.farm = 3 # the highest level
+	c.state.cities[3].buildings = {
+		keep = 2,
+		barracks = 1,
+		range = 1,
+		stable = 2,
+		market = 2,
+		smithy = 2,
+		wall = 2,
+	} # five places, all held
+	c.state.cities[3].garrison.swarm = 3000
+	T.ok(c.feed(1) >= CampaignData.AI.farm_near * c.support(1), "setup: near the support")
+	T.ok(c.feed(1) < c.support(1), "setup: not over it")
+	T.eq(CampaignAI.build(c, 1), 0, "no farm can start: nothing to save for")
+	var before: int = Campaign.men(c.state.cities[2].garrison)
+	CampaignAI.economy(c, 1)
+	T.ok(Campaign.men(c.state.cities[2].garrison) > before, "and the gold hires")
+
+
+## A faction with no cities has no income: economy neither crashes nor hires nor spends.
+func test_economy_with_no_cities() -> void:
+	var c := Campaign.create(1)
+	for ct: Dictionary in c.state.cities:
+		if ct.owner == 1:
+			ct.owner = -1
+	c.state.factions[1].gold = 1000
+	CampaignAI.economy(c, 1)
+	T.eq(c.state.factions[1].gold, 1000, "nothing spent")
+	T.eq(c.income(1), 0, "no income")
+
+
+## troops / feed / upkeep with an `extra` count the extra men and leave the state alone; without it they are the old sums.
+func test_troops_feed_upkeep_with_extra() -> void:
+	var c := Campaign.create(1)
+	var base := 0.0
+	var load := 0.0
+	var all := c.troops(0)
+	for k: String in all:
+		base += ceili(all[k] / 10.0) * float(GameData.UNITS[k].upkeep)
+		load += all[k] * float(GameData.UNITS[k].get("food", 1.0))
+	T.eq(c.troops(0, { }), all, "empty extra: the same troops")
+	T.eq(c.feed(0), load, "feed is the sum of the food")
+	T.eq(c.feed(0, { }), load, "empty extra: the same feed")
+	T.ok(c.feed(0) <= c.support(0), "setup: under the support")
+	T.eq(c.upkeep(0), ceili(base - 0.000001), "upkeep is the sum of the tens")
+	T.eq(c.upkeep(0, { }), c.upkeep(0), "empty extra: the same upkeep")
+	var garrison: Dictionary = c.state.cities[0].garrison.duplicate()
+	var extra := { recruit = 100 }
+	T.eq(c.troops(0, extra).recruit, all.recruit + 100, "the extra men are counted")
+	T.eq(c.feed(0, extra), load + 100.0, "and weigh their food")
+	T.ok(c.upkeep(0, extra) > c.upkeep(0), "and cost upkeep")
+	T.eq(c.state.cities[0].garrison, garrison, "the state is untouched")
+	T.eq(extra, { recruit = 100 }, "so is the extra")
 
 
 ## The Dead hire ranged troops and cavalry too: after the barracks the computer builds the range and the stable.
