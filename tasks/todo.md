@@ -108,7 +108,12 @@ grey-rectangle town plan, plain battle ground).
   Owner 2026-11-19: "approved, continue with auto approve": build phase 4 without approval stops; Part 1 merges to
   `main` at Task 8 so he can play it. Worktree `.claude/worktrees/phase-4`, notes `docs/plans/phase-4-notes.md`, ledger
   `.claude/worktrees/phase-4/.superpowers/sdd/phase-4-notes-and-city/progress.md` (gitignored; resume from it).
-  **NEXT ACTION: build phase 4 task by task (see the ledger).**
+  **Phase 4 Part 1 BUILT and MERGED into `main` 2026-11-20** (2b54c2f): Tasks 1-7, whole-Part-1 review + fix wave
+  (5f33c2e); selfcheck on `main` 860 tests exit 0, `--import` no errors. Numbers `docs/decisions.md` "Phase 4 part 1";
+  owner playtest task 23. Misses told the owner: AUTO_HOLDOUT 27/32 (target 28), AUTO_SIEGE loss_err 0.168 (0.15);
+  defence quick battle at size 1 shows no climbing (80 wall archers kill the Dead first: balance call); bot campaign
+  seeds 1-2 no winner by turn 81 (Task 14 re-judges). `phase-4` fast-forwarded to `main`.
+  **NEXT ACTION: Part 2 (City depth), Task 9 onward, on `phase-4` (see the ledger).**
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
   `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
   `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`
