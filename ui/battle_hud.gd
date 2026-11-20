@@ -758,6 +758,10 @@ static func _field_help2() -> String:
 		sh.wedge.charge_out,
 		sh.wedge.flank_taken,
 	]
+	t += "\nARMOUR: each point of a troop's armour above the attacker's pierce takes %d %% off a hit on it. In a campaign a faction's best\n" % roundi(
+		GameData.ARMOUR_STEP * 100.0
+	)
+	t += "smithy adds its level to the armour of all its troops and its Captain."
 	var rv: Dictionary = GameData.RIVER
 	t += "\n%s: %s\nIt is %d m wide, the bridge %d m, the ford %d m. A band held in the water stands on the nearest bank." % [
 		rv.name.to_upper(),

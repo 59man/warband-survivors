@@ -5,7 +5,7 @@ extends RefCounted
 
 ## Fighting strength of an army by Lanchester's square law: (sum of count x dps) x (sum of count x hp) over its troops
 ## and hero, so doubling the numbers quadruples it. A troop's dps is dmg / attack_time, times its class's
-## AUTO_CLASS_DPS weight.
+## AUTO_CLASS_DPS weight; its hit points count divided by its Combat.armour_factor (armour against no pierce).
 static func strength(units: Dictionary, hero: String) -> float:
 	var t := _totals(units, hero)
 	return t.dps * t.hp
@@ -14,9 +14,16 @@ static func strength(units: Dictionary, hero: String) -> float:
 ## A side's strength in a setup. A siege defender's gate adds hit points (AUTO_GATE_WEIGHT each) and its towers add
 ## damage (AUTO_TOWER_WEIGHT x a tower's dps each) to the sums before they are multiplied; its wall multiplies its
 ## troops' hit points by 1 + AUTO_WALL_WEIGHT x wall_factor. A hungry side's whole dps is cut to GameData.HUNGRY_DMG.
+## Armour: each troop's and the hero's armour plus the side's `smithy`, against the other side's mean pierce.
 static func side_strength(setup: BattleSetup, side: int) -> float:
 	var d: Dictionary = setup.sides[side]
-	var t := _totals(d.units, d.get("hero", ""), _is_field(setup))
+	var t := _totals(
+		d.units,
+		d.get("hero", ""),
+		_is_field(setup),
+		d.get("smithy", 0),
+		_pierce(setup.sides[1 - side].units),
+	)
 	if side == setup.defender:
 		if not setup.gate.is_empty():
 			t.hp = t.hp * (1.0 + CampaignData.AUTO_WALL_WEIGHT * wall_factor(setup)) + setup.gate.hp * CampaignData.AUTO_GATE_WEIGHT
@@ -40,7 +47,23 @@ static func _is_field(setup: BattleSetup) -> bool:
 	return setup.defender < 0
 
 
-static func _totals(units: Dictionary, hero: String, field := false) -> Dictionary:
+## The count-weighted mean pierce of `units` (0 for none).
+static func _pierce(units: Dictionary) -> float:
+	var n := 0
+	var p := 0.0
+	for key: String in units:
+		n += units[key]
+		p += units[key] * GameData.UNITS[key].get("pierce", 0)
+	return p / n if n > 0 else 0.0
+
+
+static func _totals(
+	units: Dictionary,
+	hero: String,
+	field := false,
+	smithy := 0,
+	pierce := 0.0,
+) -> Dictionary:
 	var weights: Dictionary = CampaignData.AUTO_FIELD_CLASS_DPS if field else CampaignData.AUTO_CLASS_DPS
 	var all := units.duplicate()
 	if hero != "":
@@ -49,7 +72,10 @@ static func _totals(units: Dictionary, hero: String, field := false) -> Dictiona
 	for key: String in all:
 		var u: Dictionary = GameData.UNITS[key]
 		t.dps += all[key] * u.dmg / u.attack_time * weights.get(u.cls, 1.0)
-		t.hp += all[key] * u.hp * (_morale_factor(u) if field else 1.0)
+		t.hp += (
+			all[key] * u.hp * (_morale_factor(u) if field else 1.0)
+			/ Combat.armour_factor(u.get("armour", 0) + smithy, pierce)
+		)
 	return t
 
 

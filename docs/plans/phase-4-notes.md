@@ -388,3 +388,46 @@ the faction's emptied armies (`_disband_empty`, shared with `end_turn`) so an ar
 building's `support` list and the help builds its sentence from the data, no `farm` key in rule code; `test_old_save_without_farm`
 goes through `SaveGame` with a SAVE_OLDEST file; `scripted_campaign.gd` exits 1 when a faction is alive with no troops from turn 20 on
 or at the end. The computer building farms stays Task 14.
+
+## Task 12: armour, pierce and the smithy
+
+Ruling 14 as planned; the readings it left open:
+- Unit data: `armour` and `pierce` (0 to 3, default 0 through `get`, like `food`) are **0 for every unit for now**. The armour
+  comes from the smithy only, so no fought or calculated result without a smithy changes and nothing needed a re-fit
+  (HOLDOUT stays at its 27/32 of Task 5). Giving heavy troops armour and bows pierce by data is a balance change for the owner
+  to call; the fields, the help line and auto-resolve already count them.
+- `GameData.ARMOUR_STEP` 0.12. `Combat.damage` multiplies the hit, after every other factor (flank, rear, charge), by
+  `Combat.armour_factor(t.armour, a.pierce)` = `1 - ARMOUR_STEP * max(0, armour - pierce)`, exactly 1.0 at no armour, so the
+  same seed keeps its state hash (test pins test_sim_core's field hash with `smithy = 0` on both sides). `ARC_DMG` and
+  `HUNGRY_DMG` stay where they were (outside Combat); the order does not matter for a product.
+- Smithy: `CampaignData.BUILDINGS.smithy`, levels 1-2 (200 gold 3 turns / 400 gold 4 turns), `armour = [0, 1, 2]`, effect
+  "+N armour for all troops", holds a building place (the default), needs the keep at its level like the others.
+  `Campaign.armour(f)`: for each city of the faction the sum of every building's `armour` list at its level, the highest city
+  counts (no building key in rule code). `_base_setup` passes it as side field `smithy`; `BattleSim` adds it to every unit of
+  the side that is not a structure (gate and towers get none) after spawning, next to `hungry`. Units spawned later (waves)
+  get none: no campaign battle has waves.
+- The hero: armour applies to the Captain too (he is one of the faction's men; the smithy armours him and auto-resolve counts
+  him the same way). His own data armour is 0 like the rest.
+- Auto-resolve: a troop's hit points count divided by its armour factor (armour + the side's smithy against the other side's
+  count-weighted mean pierce), so the square-law strength and the odds rise with a smithy. `CampaignAI.sortie_odds` passes both
+  factions' smithy too, so the computer weighs it as `Campaign.odds` does. No smithy: hp / 1.0, unchanged.
+- No state shape change (a city without `smithy` is level 0), no SAVE_VERSION bump. The computer does not build it yet
+  (`CampaignAI._wanted` is Task 14), and no start city has one, so the scripted campaign is unchanged.
+- Town screen: nine rows no longer fit over the detail at 1280x800 (57 px over). The row list is now a `ScrollContainer`
+  (`CityScreen._list`) that takes the height the detail and the buttons leave and scrolls to the focused building
+  (`ensure_control_visible`, deferred: called at once it ran before the layout and did not scroll); the wheel scrolls it (rows pass wheel events on, the Control default). No more squeezing of
+  the rows; more buildings later just scroll. No picture yet (`NO_DRAWING_YET`, Task 13).
+- Help: the second field rules page has an ARMOUR line (step from data, the smithy in a campaign). The campaign help town page
+  no longer fitted with the smithy sentence (847 px), so the garrison panel paragraph is its own fourth page "THE GARRISON";
+  the smithy sentence is built from every building with an `armour` list.
+- Tests: `tests/test_armour.gd` (9: the factor 0..3 and pierce, a hit after the flank factor, data ranges, the smithy block,
+  smithy in battle from `Campaign.battle_setup` incl. the Captain and the highest city, no armour on gate/towers, the hash,
+  odds rise and the other side's smithy lowers them incl. `sortie_odds`, help). `test_city_screen`: NO_DRAWING_YET + smithy,
+  `test_the_list_scrolls_to_the_focused_row` (red without the scroll call).
+- Measured at acdb560 / after: field `--size=1.99 --profile` step_avg 11.81 / 11.85 ms (+0.3 %), same battle (winner 0, same
+  survivors). Scripted campaign seeds 1 2 3 identical before and after (turn 81, none; recruited humans 680 680 770, dead 1200
+  1230 1230). Fought results are unchanged without a smithy (hash test) and auto-resolve divides by exactly 1.0, so
+  `auto_resolve_check` and `siege_balance` were not re-run (nothing they measure can move).
+- Screenshots `build/shots/p4t12/`: `town_smithy.png` (smithy built on a place, focused, "+2 armour for all troops", list
+  scrolled), `town_towers.png` (towers focused: the list scrolled to the last row), `b_help9.png` (the ARMOUR line on the second
+  field rules page), `c_help3.png` / `c_help4.png` (the town page with the smithy sentence, the garrison page).

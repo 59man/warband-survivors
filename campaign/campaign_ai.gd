@@ -240,7 +240,10 @@ static func sortie_odds(c: Campaign, faction: int, units: Dictionary, city: int)
 			for k: String in a.units:
 				held[k] = held.get(k, 0) + a.units[k]
 			hero = hero if hero != "" else a.hero
-	st.sides = [{ units = units }, { units = held, hero = hero }]
+	st.sides = [
+		{ units = units, smithy = c.armour(faction) },
+		{ units = held, hero = hero, smithy = c.armour(ct.owner) },
+	]
 	var wall: int = ct.buildings.get("wall", 0)
 	if wall > 0 and ct.owner >= 0:
 		st.gate = { hp = ct.gate_hp }

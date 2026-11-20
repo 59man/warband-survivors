@@ -32,7 +32,7 @@ const PICTURES := "res://assets/ui/buildings/%s_%d.png" # per building key and l
 const PICTURE_WASH := Color(0.86, 0.8, 0.74) # the light wash of the pictures is darkened a little to stand out on the parchment
 const PICTURE_CROP := Rect2(24, 24, 464, 464) # of the 512 px picture: the sixteen drawings fit in it
 const PLAN_WASH := Color(0.72, 0.64, 0.56) # darker still on the plan, where the pictures stand on stained paper
-const ROW_PICTURE := 44.0 # eight rows (range, stable and farm since phase 4) and the detail must fit under the top bar at 1280x800
+const ROW_PICTURE := 44.0 # the rows are text-bound; the list scrolls when they do not all fit (_list)
 const DETAIL_PICTURE := 120.0
 const DETAIL_HEIGHT := 176.0 # name, two lines of effect, a line of reason and the Build button
 const RED := Color("#a3150c") # a cost the faction cannot pay, what a building needs: red ink readable on parchment
@@ -69,6 +69,7 @@ var _places := { } # building key to its Button on the plan
 var _plots: Array[Button] = [] # the Buttons of the free building places (empty plots, no building yet)
 var _rows := { } # building key to its row (a PanelContainer) in the list at the side
 var _side: PanelContainer # the side panel: it must not change size with the focused building
+var _list: ScrollContainer # holds the rows: nine (smithy since phase 4) no longer fit with the detail at 1280x800
 var _big: TextureRect # the focused building's picture under the list
 var _d_name: Label
 var _d_effect: Label
@@ -311,6 +312,8 @@ func _on_place_focus(key: String) -> void:
 	_focus_key = key
 	_said = false
 	_style_rows()
+	if _rows.has(key):
+		_list.ensure_control_visible.call_deferred(_rows[key]) # after the list has its layout
 	_update_detail()
 	if _top != null:
 		_top.queue_redraw()
@@ -600,9 +603,14 @@ func _build_side() -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	p.add_child(box)
+	_list = ScrollContainer.new() # the rows take the height the detail and the buttons leave; more rows scroll
+	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_list.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(_list)
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", 2)
-	box.add_child(list)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list.add_child(list)
 	for key: String in CampaignData.BUILDINGS:
 		_make_row(list, key)
 	_build_detail(box)

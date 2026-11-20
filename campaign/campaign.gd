@@ -698,6 +698,7 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 				hero = p.hero,
 				units = units,
 				at = Vector2.ZERO,
+				smithy = armour(p.faction),
 			}
 		)
 	st.holder = 1 if pb.kind != "siege" else -1 # a field battle: the army that stood on the node waits for the other
@@ -1003,6 +1004,21 @@ func support(faction: int) -> int:
 				if b.has("support"):
 					n += int(b.support[c.buildings.get(key, 0)])
 	return n
+
+
+## The armour a faction's buildings add to its troops in battle: the highest, over its cities, of what its buildings with
+## an `armour` list give at their levels (faction-wide, Ruling 14).
+func armour(faction: int) -> int:
+	var best := 0
+	for c: Dictionary in state.cities:
+		if c.owner == faction:
+			var n := 0
+			for key: String in CampaignData.BUILDINGS:
+				var b: Dictionary = CampaignData.BUILDINGS[key]
+				if b.has("armour"):
+					n += int(b.armour[c.buildings.get(key, 0)])
+			best = maxi(best, n)
+	return best
 
 
 ## What the faction's troops weigh against `support`: each counts its unit's `food` (default 1).

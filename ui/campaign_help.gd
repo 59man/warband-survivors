@@ -77,7 +77,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## The help is three pages (the map, the sieges, the town), each short enough for the panel at 1280x800. Keyboard keys and
+## The help is four pages (the map, the sieges, the town, the garrison), each short enough for the panel at 1280x800. Keyboard keys and
 ## the mouse only (the pad comes in phase 11), built from the InputMap so it follows the bindings.
 static func pages() -> Array[String]:
 	var k := UiTheme.key_name
@@ -124,13 +124,24 @@ static func pages() -> Array[String]:
 		CampaignData.OVER_SUPPORT_UPKEEP,
 		roundi(CampaignData.DESERT_SHARE * 100),
 	]
+	for key: String in CampaignData.BUILDINGS:
+		var b: Dictionary = CampaignData.BUILDINGS[key]
+		if b.has("armour"):
+			var levels: Array = b.armour.slice(1)
+			t += "A %s adds %s armour at its levels to every troop and the Captain of its faction in battle (the faction's best counts); each point takes %d %% off a hit.\n" % [
+				b.name,
+				" / ".join(levels.map(str)),
+				roundi(GameData.ARMOUR_STEP * 100.0),
+			]
+	var town := t
+	t = "THE GARRISON\n"
 	t += "The garrison panel: the cards on top hire ten troops of that type for the price shown (a card that cannot be hired says why when you hover it: the barracks hires infantry, the range ranged troops, the stable cavalry, each at the level the reason names). Under them the garrison is on the left and the army standing here on the right, one card per troop type. Click a card to move ten of that type to the other side, Shift-click to move all of them. A Promote plate under a garrison card turns ten of that type into the next type up (the price is in its tooltip; the barracks needs level 2). Raise an army (%d gold, a city with barracks) puts a new army led by a captain in the town: move troops into it (it cannot march empty), or it disbands when your turn ends. A faction may have one army more than the cities it holds; every faction, the computer too, raises armies by the same rule. With several of your armies in the town, the list beside the Army heading picks the one shown. Without the mouse: arrows choose a card, %s uses it (ten at a time), %s or %s closes the panel.\n" % [
 		CampaignData.CAPTAIN_COST,
 		k.call(&"ui_accept"),
 		k.call(&"city_panel"),
 		k.call(&"ui_cancel"),
 	]
-	return [map.strip_edges(), sieges.strip_edges(), t.strip_edges()]
+	return [map.strip_edges(), sieges.strip_edges(), town.strip_edges(), t.strip_edges()]
 
 
 static func footer() -> String:

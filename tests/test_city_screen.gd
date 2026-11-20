@@ -97,7 +97,7 @@ func test_a_row_and_a_place_per_building() -> void:
 	T.eq(vp.gui_get_focus_owner(), s.build_button("keep"), "focus starts on the keep")
 
 
-const NO_DRAWING_YET := ["range", "stable", "farm"] # no drawing yet (Task 13): the town screen shows the empty plot
+const NO_DRAWING_YET := ["range", "stable", "farm", "smithy"] # no drawing yet (Task 13): the town screen shows the empty plot
 
 
 func _row(s: CityScreen, key: String, part: String) -> Control:
@@ -193,6 +193,21 @@ func test_clicking_a_row_puts_the_cursor_on_its_place() -> void:
 	e.pressed = true
 	s._rows.market.gui_input.emit(e)
 	T.eq(s.focused_key(), "market", "the row's place has the cursor")
+
+
+## Nine rows do not fit over the detail: the list scrolls to the focused building's row (Task 12, the smithy).
+func test_the_list_scrolls_to_the_focused_row() -> void:
+	var s := _screen(Campaign.create(1))
+	await tree.process_frame
+	var last: String = CampaignData.BUILDINGS.keys()[-1]
+	s.build_button(last).grab_focus()
+	await tree.process_frame
+	await tree.process_frame
+	T.ok(s._list.get_global_rect().encloses(s._rows[last].get_global_rect()), "the %s row is in view" % last)
+	s.build_button("keep").grab_focus()
+	await tree.process_frame
+	await tree.process_frame
+	T.ok(s._list.get_global_rect().encloses(s._rows.keep.get_global_rect()), "and back up to the keep")
 
 
 func test_dpad_moves_between_places() -> void:

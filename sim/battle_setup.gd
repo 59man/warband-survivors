@@ -1,7 +1,8 @@
 class_name BattleSetup
 extends RefCounted
 ## What goes into a battle. Metres and seconds.
-## terrain: {kind, pos, r}. sides: {faction, controller ("human"|"ai"), hero (unit key or ""), units (key to count), at}.
+## terrain: {kind, pos, r}. sides: {faction, controller ("human"|"ai"), hero (unit key or ""), units (key to count), at; optional hungry (bool),
+## smithy (int: armour added to every troop and the hero, Campaign.armour)}.
 ## waves: {side, at_time, units (key to count), from_angle}.
 ## blocks: {rect: Rect2, piece: String}, ground nobody enters (walls, gate, buildings); piece names a kit model for the view.
 

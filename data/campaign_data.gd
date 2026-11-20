@@ -135,7 +135,7 @@ const LADDERS_TO_ASSAULT := 2 # ladders needed to assault (a unit with breaks_wa
 
 ## levels[n - 1] is the price of reaching level n, so levels.size() is the highest level; its `effect` is what level n
 ## gives, as shown in the town list (see effect_text). No building other than the keep may stand above the keep's level.
-## income[n]: market gold per turn at level n. support[n]: troops a farm at level n supports besides SUPPORT_BASE. gate_hp[n]: gate hit points at wall level n (0 = no wall).
+## income[n]: market gold per turn at level n. support[n]: troops a farm at level n supports besides SUPPORT_BASE. armour[n]: armour a smithy at level n adds to every troop of its faction in battle (Campaign.armour). gate_hp[n]: gate hit points at wall level n (0 = no wall).
 ## count[n]: towers standing at level n. requires: building key to the level it needs first. place = false: the building
 ## stands on no building place (the keep, the wall and gate, the towers have their own spots in CityLayouts); every other
 ## building holds one place of the city (CityLayouts places).
@@ -186,6 +186,14 @@ const BUILDINGS := {
 			{ cost = 300, turns = 3, effect = "Supports {support} more troops" },
 		],
 	},
+	"smithy": {
+		name = "Smithy",
+		armour = [0, 1, 2],
+		levels = [
+			{ cost = 200, turns = 3, effect = "+{armour} armour for all troops" },
+			{ cost = 400, turns = 4, effect = "+{armour} armour for all troops" },
+		],
+	},
 	"wall": {
 		name = "Wall and gate",
 		place = false,
@@ -222,6 +230,7 @@ static func effect_text(key: String, level: int) -> String:
 			level = level,
 			income = _at(b.get("income", []), level),
 			support = _at(b.get("support", []), level),
+			armour = _at(b.get("armour", []), level),
 			gate_hp = _at(b.get("gate_hp", []), level),
 			count = _at(b.get("count", []), level),
 		}

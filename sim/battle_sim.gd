@@ -226,6 +226,11 @@ func _init(setup: BattleSetup) -> void:
 			for u in units:
 				if u.side == i:
 					u.dmg *= GameData.HUNGRY_DMG
+		var smithy: int = setup.sides[i].get("smithy", 0) # every troop and the Captain, not the gate and towers (nor waves: no campaign battle has them)
+		if smithy > 0:
+			for u in units:
+				if u.side == i and not u.structure:
+					u.armour += smithy
 	ladder_spots = setup.ladder_spots.slice(0, mini(setup.ladders, setup.ladder_spots.size()))
 	doors = setup.stair_spots
 	if gate != null:

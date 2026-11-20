@@ -82,7 +82,7 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   `unit_card.gd` (`UnitCard`, the troop card used on every screen; `set_loss(n)` adds the "-n" line of the result panel, `set_price(n, ok)` a coin and price; `compact` is the 48 x 64 card of the map panel),
   `map_screen.gd` (the drawn war map, army banner pins, the iron top bar, the side panel with headings Siege / Garrison / Army / Buildings and compact unit cards, siege marks, Assault / Sally out),
   `city_screen.gd` (the inked town plan; its X panel is recruit cards on top and garrison and army card strips), `ink_icons.gd` (ink glyphs: one per troop type via `GameData.UNITS[k].icon`,
-  food, ladder, banner, ground), `campaign_help.gd` (campaign help, three pages), `ui_theme.gd`
+  food, ladder, banner, ground), `campaign_help.gd` (campaign help, four pages), `ui_theme.gd`
   (iron-and-parchment theme, fonts, `top_bar` the iron top bar of the map and the town, `backdrop` the menu picture
   `assets/ui/backdrop.png` (how it was made: `docs/plans/phase-c-notes.md` Task 12), `hint(action)` key + pad text), `ink.gd` (ink drawing kit: wobble lines,
   mountains, forests, castles, banner pins, buildings) + `parchment.gdshader`, `ui_sound.gd`, `confirm_dialog.gd` (`ConfirmDialog`, the one yes/no dialog: End turn, leave a siege, Build). Fonts in `assets/fonts/`,

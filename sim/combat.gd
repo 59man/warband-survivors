@@ -74,9 +74,15 @@ static func damage(a: SimUnit, t: SimUnit, side := -1, melee := false) -> float:
 				d *= GameData.SHAPES[t.shape].get("flank_taken", 1.0) # a wedge's open sides
 		elif s == REAR:
 			d *= GameData.REAR_DMG
-	if not charge_applies(a, t, s):
-		return d
-	var c := a.charge
-	if a.shape != "line":
-		c *= GameData.SHAPES[a.shape].get("charge_out", 1.0) # a wedge hits harder
-	return d * maxf(1.0, c * _guard(a, t, s).get("charge_taken", 1.0)) # a wall's front takes half of it
+	if charge_applies(a, t, s):
+		var c := a.charge
+		if a.shape != "line":
+			c *= GameData.SHAPES[a.shape].get("charge_out", 1.0) # a wedge hits harder
+		d *= maxf(1.0, c * _guard(a, t, s).get("charge_taken", 1.0)) # a wall's front takes half of it
+	return d * armour_factor(t.armour, a.pierce)
+
+
+## What a hit keeps of its damage against `armour` by an attacker with `pierce`: 1 - ARMOUR_STEP per point of armour
+## above the pierce, exactly 1 at none (floats: AutoResolve passes a side's mean pierce).
+static func armour_factor(armour: float, pierce: float) -> float:
+	return 1.0 - GameData.ARMOUR_STEP * maxf(0.0, armour - pierce)
