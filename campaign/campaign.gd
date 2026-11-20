@@ -1007,9 +1007,11 @@ func support(faction: int) -> int:
 
 
 ## The armour a faction's buildings add to its troops in battle: the highest, over its cities, of what its buildings with
-## an `armour` list give at their levels (faction-wide, Ruling 14).
+## an `armour` list give at their levels (faction-wide, Ruling 14). 0 for no faction (-1).
 func armour(faction: int) -> int:
 	var best := 0
+	if faction < 0: # an unowned city: no faction, no smithy
+		return 0
 	for c: Dictionary in state.cities:
 		if c.owner == faction:
 			var n := 0

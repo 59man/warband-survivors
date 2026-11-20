@@ -201,6 +201,7 @@ func _init(setup: BattleSetup) -> void:
 		s.index = i
 		s.faction = d.get("faction", "")
 		s.controller = d.get("controller", "ai")
+		s.smithy = d.get("smithy", 0)
 		sides.append(s)
 		var at: Vector2 = d.get("at", arena.get_center())
 		s.start = at
@@ -226,11 +227,6 @@ func _init(setup: BattleSetup) -> void:
 			for u in units:
 				if u.side == i:
 					u.dmg *= GameData.HUNGRY_DMG
-		var smithy: int = setup.sides[i].get("smithy", 0) # every troop and the Captain, not the gate and towers (nor waves: no campaign battle has them)
-		if smithy > 0:
-			for u in units:
-				if u.side == i and not u.structure:
-					u.armour += smithy
 	ladder_spots = setup.ladder_spots.slice(0, mini(setup.ladders, setup.ladder_spots.size()))
 	doors = setup.stair_spots
 	if gate != null:
@@ -307,6 +303,8 @@ func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 	var r: float = GameData.UNITS[key].radius
 	var p := pos.clamp(arena.position + Vector2(r, r), arena.end - Vector2(r, r))
 	var u := SimUnit.from_data(key, side, p, units.size())
+	if not u.structure and side < sides.size(): # its side's smithy armours every troop and the Captain, not a gate or tower
+		u.armour += sides[side].smithy
 	if nav != null and not u.structure and nav_for(side).is_blocked(p): # a gate stands in blocked ground on purpose
 		p = nav_for(side).nearest_free(p).clamp(
 			arena.position + Vector2(r, r),

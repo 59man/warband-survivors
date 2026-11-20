@@ -92,23 +92,38 @@ static func _sally(c: Campaign, faction: int) -> void:
 	for ci in c.state.cities.size():
 		if c.state.cities[ci].owner != faction or not c.can_sally(ci):
 			continue
-		var inside: Array[int] = []
-		inside.assign(
-			c.state.armies_at(c.state.cities[ci].node).filter(
-				func(id: int) -> bool:
-					return c.state.armies[c.army_index(id)].faction == faction,
-			)
-		)
-		var st := BattleSetup.new()
-		st.sides = [
-			{ units = _pool(c, inside, c.state.cities[ci].garrison), hero = _hero(c, inside) },
-			{ units = _pool(c, c.siege_of(ci).armies), hero = _hero(c, c.siege_of(ci).armies) },
-		]
-		var other := AutoResolve.side_strength(st, 1)
-		if other <= 0.0 or AutoResolve.side_strength(st, 0) / other >= CampaignData.AI.sally_odds:
+		if sally_odds(c, faction, ci) >= CampaignData.AI.sally_odds:
 			c.sally(ci)
 			if not c.state.pending_battle.is_empty():
 				return
+
+
+## Odds of a sally from besieged city `ci` of `faction`: its men in the open field (the garrison and its armies inside)
+## over the besiegers, each side with its faction's smithy (AutoResolve.side_strength). INF when the besiegers have none.
+static func sally_odds(c: Campaign, faction: int, ci: int) -> float:
+	var inside: Array[int] = []
+	inside.assign(
+		c.state.armies_at(c.state.cities[ci].node).filter(
+			func(id: int) -> bool:
+				return c.state.armies[c.army_index(id)].faction == faction,
+		)
+	)
+	var siege := c.siege_of(ci)
+	var st := BattleSetup.new()
+	st.sides = [
+		{
+			units = _pool(c, inside, c.state.cities[ci].garrison),
+			hero = _hero(c, inside),
+			smithy = c.armour(faction),
+		},
+		{
+			units = _pool(c, siege.armies),
+			hero = _hero(c, siege.armies),
+			smithy = c.armour(siege.get("faction", -1)),
+		},
+	]
+	var other := AutoResolve.side_strength(st, 1)
+	return INF if other <= 0.0 else AutoResolve.side_strength(st, 0) / other
 
 
 ## Starts buildings in this order of priority (_wanted: barracks, range and stable where the faction hires from them, market, wall; every city that can) when the gold left after

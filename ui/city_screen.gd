@@ -308,12 +308,18 @@ func _unhandled_input(e: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+## Scroll the list so the focused building's row is in view. Only once the list has its size (before it, a list of
+## height 0 would scroll to the row's bottom).
+func _show_row() -> void:
+	if _list != null and _list.size.y > 0.0 and _rows.has(_focus_key):
+		_list.ensure_control_visible(_rows[_focus_key])
+
+
 func _on_place_focus(key: String) -> void:
 	_focus_key = key
 	_said = false
 	_style_rows()
-	if _rows.has(key):
-		_list.ensure_control_visible.call_deferred(_rows[key]) # after the list has its layout
+	_show_row.call_deferred()
 	_update_detail()
 	if _top != null:
 		_top.queue_redraw()
@@ -606,6 +612,7 @@ func _build_side() -> void:
 	_list = ScrollContainer.new() # the rows take the height the detail and the buttons leave; more rows scroll
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_list.resized.connect(_show_row.call_deferred) # the first layout: the focused row in view
 	box.add_child(_list)
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", 2)
@@ -630,7 +637,7 @@ func _build_side() -> void:
 func _make_row(parent: Node, key: String) -> void:
 	var row := PanelContainer.new()
 	row.name = key
-	row.mouse_filter = Control.MOUSE_FILTER_STOP
+	row.mouse_filter = Control.MOUSE_FILTER_PASS # clicks reach _row_input, the wheel goes on to the list
 	row.gui_input.connect(_row_input.bind(key))
 	parent.add_child(row)
 	var h := HBoxContainer.new()

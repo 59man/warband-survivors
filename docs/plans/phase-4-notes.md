@@ -431,3 +431,19 @@ Ruling 14 as planned; the readings it left open:
 - Screenshots `build/shots/p4t12/`: `town_smithy.png` (smithy built on a place, focused, "+2 armour for all troops", list
   scrolled), `town_towers.png` (towers focused: the list scrolled to the last row), `b_help9.png` (the ARMOUR line on the second
   field rules page), `c_help3.png` / `c_help4.png` (the town page with the smithy sentence, the garrison page).
+
+## Task 12, fix round 1 (review)
+
+- `CampaignAI._sally` decides by the new `CampaignAI.sally_odds(c, faction, city)`, which passes both factions' smithy like
+  `sortie_odds` and `Campaign.odds` (`test_the_computer_counts_the_smithy_when_it_sallies`).
+- `Campaign.armour(-1)` is 0 (an unowned city in `sortie_odds`).
+- The smithy is stored per side (`SimSide.smithy`) and `BattleSim.spawn` adds it, so units spawned later (waves) get it too;
+  gate and towers never. The state hash at smithy 0 is unchanged (`test_no_smithy_keeps_the_same_battle`).
+- `test_each_side_gets_its_own_factions_smithy_when_sides_swap`: a siege (side 0 the besieger) and a sally (side 0 the
+  owner) each carry their own faction's smithy into the setup and onto the units.
+- `AutoResolve._pierce` counts the hero with the troops (his hits pierce in battle too).
+- Town list: rows are `MOUSE_FILTER_PASS` (clicks still reach `_row_input`). The wheel already scrolled with STOP (the
+  Control default `mouse_force_pass_scroll_events`); `test_the_wheel_over_a_row_scrolls_the_list` passes either way. That test
+  found the list opened 58 px down: the deferred `ensure_control_visible` ran while the list still had height 0. Now
+  `CityScreen._show_row` scrolls only once the list has its size and runs again on the list's first `resized`.
+  Shots `build/shots/p4t12/town_keep.png` (keep at the top), `town_towers.png` (scrolled to the last row).

@@ -138,3 +138,76 @@ func test_auto_resolve_odds_rise_with_a_smithy() -> void:
 func test_help_tells_armour_and_the_smithy() -> void:
 	T.ok(BattleHud.help_text().contains("ARMOUR"), "field rules: armour line")
 	T.ok(CampaignHelp.text().contains(CampaignData.BUILDINGS.smithy.name), "town help names the smithy")
+
+
+## Sides swap: in a siege side 0 is the besieger, side 1 the city's owner; in a sally side 0 is the owner. Each side
+## gets its own faction's smithy. Duskhallow (3) is the Dead's town the Humans' army can besiege.
+func test_each_side_gets_its_own_factions_smithy_when_sides_swap() -> void:
+	var c := Campaign.create(1)
+	for f: Dictionary in c.state.factions:
+		f.gold = 1000000
+	c.state.cities[0].buildings.smithy = 1 # the Humans'
+	c.state.cities[2].buildings.smithy = 2 # the Dead's
+	c.state.armies[0].node = 9
+	T.eq(c.move_army(0, 3).get("kind"), "siege_started", "the Humans besiege Duskhallow")
+	T.storm(c, 3)
+	var st := c.battle_setup(1.0)
+	T.eq(
+		[st.sides[0].faction, st.sides[0].smithy],
+		["humans", 1],
+		"side 0, the besieger: the Humans' smithy",
+	)
+	T.eq(
+		[st.sides[1].faction, st.sides[1].smithy],
+		["dead", 2],
+		"side 1, the city's owner: the Dead's",
+	)
+	var d := Campaign.create(1)
+	for f: Dictionary in d.state.factions:
+		f.gold = 1000000
+	d.state.cities[0].buildings.smithy = 1
+	d.state.cities[2].buildings.smithy = 2
+	d.state.armies[0].node = 9
+	d.move_army(0, 3)
+	d.add_army(1, 3, { swarm = 50 })
+	d.state.current = 1
+	d.sally(3)
+	T.eq(d.state.pending_battle.get("sally"), true, "a sally is pending")
+	var ss := d.battle_setup(1.0)
+	T.eq(
+		[ss.sides[0].faction, ss.sides[0].smithy],
+		["dead", 2],
+		"side 0, the sallying owner: the Dead's smithy",
+	)
+	T.eq(
+		[ss.sides[1].faction, ss.sides[1].smithy],
+		["humans", 1],
+		"side 1, the besieger: the Humans'",
+	)
+	var s := BattleSim.new(ss)
+	for u in s.units:
+		T.eq(u.armour, 2 if u.side == 0 else 1, "%s on side %d" % [u.key, u.side])
+
+
+func test_the_computer_counts_the_smithy_when_it_sallies() -> void:
+	var c := Campaign.create(1)
+	c.state.armies[0].node = 9
+	c.move_army(0, 3)
+	var plain := CampaignAI.sally_odds(c, 1, 3)
+	c.state.cities[2].buildings.smithy = 2 # the Dead, inside
+	var armoured := CampaignAI.sally_odds(c, 1, 3)
+	T.ok(
+		armoured > plain,
+		"the defender's smithy raises its sally odds: %f > %f" % [armoured, plain],
+	)
+	c.state.cities[0].buildings.smithy = 2 # the Humans, outside
+	T.ok(CampaignAI.sally_odds(c, 1, 3) < armoured, "the besieger's lowers them")
+
+
+func test_a_unit_spawned_later_gets_its_sides_smithy() -> void:
+	var st := Presets.make("field", 1, 1.0)
+	st.sides[0].smithy = 2
+	var s := BattleSim.new(st)
+	T.eq(s.spawn("recruit", 0, Vector2(20, 20)).armour, 2, "a later troop of side 0")
+	T.eq(s.spawn("recruit", 1, Vector2(20, 20)).armour, 0, "side 1 has none")
+	T.eq(s.spawn("tower", 0, Vector2(30, 30)).armour, 0, "a structure never")

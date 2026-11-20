@@ -22,7 +22,7 @@ static func side_strength(setup: BattleSetup, side: int) -> float:
 		d.get("hero", ""),
 		_is_field(setup),
 		d.get("smithy", 0),
-		_pierce(setup.sides[1 - side].units),
+		_pierce(setup.sides[1 - side].units, setup.sides[1 - side].get("hero", "")),
 	)
 	if side == setup.defender:
 		if not setup.gate.is_empty():
@@ -47,13 +47,16 @@ static func _is_field(setup: BattleSetup) -> bool:
 	return setup.defender < 0
 
 
-## The count-weighted mean pierce of `units` (0 for none).
-static func _pierce(units: Dictionary) -> float:
+## The count-weighted mean pierce of `units` and the hero (0 for none): the hero's hits pierce in battle too.
+static func _pierce(units: Dictionary, hero := "") -> float:
+	var all := units.duplicate()
+	if hero != "":
+		all[hero] = all.get(hero, 0) + 1
 	var n := 0
 	var p := 0.0
-	for key: String in units:
-		n += units[key]
-		p += units[key] * GameData.UNITS[key].get("pierce", 0)
+	for key: String in all:
+		n += all[key]
+		p += all[key] * GameData.UNITS[key].get("pierce", 0)
 	return p / n if n > 0 else 0.0
 
 

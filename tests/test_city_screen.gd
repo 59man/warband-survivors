@@ -210,6 +210,26 @@ func test_the_list_scrolls_to_the_focused_row() -> void:
 	T.ok(s._list.get_global_rect().encloses(s._rows.keep.get_global_rect()), "and back up to the keep")
 
 
+## The mouse wheel over a row scrolls the list (the rows pass it on).
+func test_the_wheel_over_a_row_scrolls_the_list() -> void:
+	var s := _screen(Campaign.create(1))
+	await tree.process_frame
+	await tree.process_frame
+	T.eq(s._list.scroll_vertical, 0, "starts at the top, the keep in view")
+	var at: Vector2 = s._rows.market.get_global_rect().get_center()
+	for i in 3:
+		for down in [true, false]:
+			var e := InputEventMouseButton.new()
+			e.button_index = MOUSE_BUTTON_WHEEL_DOWN
+			e.pressed = down
+			e.factor = 1.0
+			e.position = at
+			e.global_position = at
+			_send(e)
+	await tree.process_frame
+	T.ok(s._list.scroll_vertical > 0, "scrolled: %d" % s._list.scroll_vertical)
+
+
 func test_dpad_moves_between_places() -> void:
 	var s := _screen(Campaign.create(1))
 	_action(&"ui_left")
