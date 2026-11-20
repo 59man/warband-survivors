@@ -80,7 +80,8 @@ Scripted campaign (`tests/scripted_campaign.gd`, new `CAMPAIGN_ARMIES` line: all
   | AUTO_SIEGE | 21/24, 0.160 | 20/24, 0.340 | 23/24, 0.179 |
   | AUTO_LOSER | | 0.136 | 0.112 |
 
-  Target missed: AUTO_SIEGE loss_err 0.179 against 0.15. The fought defenders who hold now lose 15 to 65 % of
+  Targets missed: AUTO_HOLDOUT 27/32 against the plan's 28/32 (no siege-knob combination of the grid reached 28), and
+  AUTO_SIEGE loss_err 0.179 against 0.15. The fought defenders who hold now lose 15 to 65 % of
   their men to the long bows, while the calculated holder loses almost none; the siege knobs cannot both keep the
   winner right and give the holder those losses (best of 192 combinations).
 - Tests changed on purpose: state hashes (`test_morale`, `test_sim_core`), the flank-charge duel (foe 104 -> 96:
