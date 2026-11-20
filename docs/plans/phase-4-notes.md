@@ -58,3 +58,39 @@ Scripted campaign (`tests/scripted_campaign.gd`, new `CAMPAIGN_ARMIES` line: all
   counts that faction's; a shared pin shows the selected army under it, else its first. The computer keeps the
   captain's price back only when a city of it could raise (`_sortie_due`: barracks, limit; gold aside). The picker's
   popup list has the 20 px font too.
+
+## Task 3: bows 50-90 m
+
+- Numbers as Ruling 5: hunter 50 m (`attack_time` 1.1 -> 2.2), Hexer 60 m (1.5 -> 3.0), archer 75 m (1.0 -> 2.0), tower
+  45 -> 80 m. `min_reach` stays 4 m. The field deployment strips were already far enough apart: new test
+  `test_field_starts_out_of_bow_range` checks every battle size, so `GameData` deployment zones did not move.
+- `GameData.AI_CLASS_DPS.rng` 10 -> 20: a bow fires half as fast, so its damage per second halves; doubling the
+  weight keeps the computer's field odds as Tasks 7 to 9 of phase 3 tuned them.
+- Auto-resolve re-fit on the 12 shards fought with the new bows (`build/auto_fought_*.json`): sieges
+  `AUTO_CLASS_DPS.rng` 6 -> 48, `AUTO_WALL_WEIGHT` 1.5 -> 0.15, `AUTO_TOWER_WEIGHT` 25 -> 17, `AUTO_GATE_WEIGHT`
+  0.25 -> 0.1; field `AUTO_FIELD_CLASS_DPS.rng` 6 -> 12, `AUTO_FIELD_LOSS` 1.0 -> 0.8, `AUTO_ROUT_KEEP` 0.25 -> 0.15
+  (`tests/auto_resolve_fit.gd` for the field, a 4 x 4 x 3 x 4 grid for the siege knobs). Archers on the ground now
+  outshoot the defenders on a level 1 wall in the fought sieges (135 Humans take a Dead town of 600), so the walls
+  count far less than before.
+
+  | | baseline (Task 0) | new bows, old weights | re-fit |
+  |---|---|---|---|
+  | AUTO | 22/24, 0.177 | 20/24, 0.242 | 24/24, 0.143 |
+  | AUTO_HOLDOUT | 29/32, 0.186 | 27/32, 0.133 | 27/32, 0.092 |
+  | AUTO_SIEGE | 21/24, 0.160 | 20/24, 0.340 | 23/24, 0.179 |
+  | AUTO_LOSER | | 0.136 | 0.112 |
+
+  Target missed: AUTO_SIEGE loss_err 0.179 against 0.15. The fought defenders who hold now lose 15 to 65 % of
+  their men to the long bows, while the calculated holder loses almost none; the siege knobs cannot both keep the
+  winner right and give the holder those losses (best of 192 combinations).
+- Tests changed on purpose: state hashes (`test_morale`, `test_sim_core`), the flank-charge duel (foe 104 -> 96:
+  the archers lost more in the scrum), the river holder's line may thin after 20 s (the Hexers shoot across the river),
+  the siege march test measures from 0.8 x the archer's reach, the siege stalemate test uses a spearman (an archer's
+  arc now clears the wall), and the computer besieger waits against a garrison half as big again (the start army now
+  beats the start garrison of Duskhallow: odds 2.0).
+- `siege_balance.gd` (ladders 0 and 2): walls_hold 5/5, no_walls 0/5, assault 0/5 with the gate down at 28.6 s;
+  gate_time still missed (as since phase 3). walls_hold now runs to the time limit (144 s, was 80 s): the
+  attackers stand and shoot instead of battering.
+- Profile, field at size 1.99 seed 1: `step_avg` 10.25 -> 11.36 ms (longer reach, more foes in each search; `think`
+  7.6 ms), `step_max` 63.6 -> 66.1. Scripted campaign seed 1 as after Task 2 (turn 64, Humans win).
+- Shot: `build/shots/p4t3/field_ranges.png` (Space held: the archers' ring, the foe's ring at the top).

@@ -35,10 +35,37 @@ func pair(s: BattleSim, gap: float, facing: Vector2) -> Array[SimUnit]:
 
 
 func test_reach_values() -> void:
-	T.eq(GameData.UNITS.hunter.reach, 19.0, "hunter")
-	T.eq(GameData.UNITS.archer.reach, 23.0, "archer")
-	T.eq(GameData.UNITS.shooter.reach, 17.0, "hexer")
-	T.eq(GameData.UNITS.tower.reach, 45.0, "towers unchanged")
+	T.eq(GameData.UNITS.hunter.reach, 50.0, "hunter (tier 1)")
+	T.eq(GameData.UNITS.shooter.reach, 60.0, "hexer")
+	T.eq(GameData.UNITS.archer.reach, 75.0, "archer (tier 2)")
+	T.eq(GameData.UNITS.tower.reach, 80.0, "towers outrange every bow")
+
+
+func test_fire_is_half_as_fast() -> void:
+	T.near(GameData.UNITS.hunter.attack_time, 2.2, 0.0001, "hunter")
+	T.near(GameData.UNITS.archer.attack_time, 2.0, 0.0001, "archer")
+	T.near(GameData.UNITS.shooter.attack_time, 3.0, 0.0001, "hexer")
+
+
+func test_tower_outranges_every_bow() -> void:
+	for k: String in GameData.UNITS:
+		var d: Dictionary = GameData.UNITS[k]
+		if not d.get("structure", false) and d.get("min_reach", 0.0) > 0.0:
+			T.ok(GameData.UNITS.tower.reach > d.reach, "a tower outranges the " + k)
+
+
+## No shooter starts inside its reach of a foe: every battle size, and the smallest campaign field battle.
+func test_field_starts_out_of_bow_range() -> void:
+	for size: float in GameData.BATTLE_SIZES:
+		var s2 := BattleSim.new(Presets.make("field", 1, size))
+		var near := INF
+		for u in s2.units:
+			if u.structure or not u.ranged:
+				continue
+			for f in s2.units:
+				if f.side != u.side and not f.structure:
+					near = minf(near, u.pos.distance_to(f.pos) - u.reach)
+		T.ok(near > 0.0, "size %s: closest shooter-to-foe gap beyond reach is %.1f m" % [size, near])
 
 
 func test_ranged_units_have_min_reach_and_melee_dmg() -> void:

@@ -303,7 +303,10 @@ func test_computer_besieger_assaults_with_ladders_and_odds() -> void:
 
 func test_computer_besieger_waits_below_the_odds() -> void:
 	var c := besieging()
-	ladders_ready(c) # the garrison of 700 is far stronger than the 230 men
+	ladders_ready(c)
+	# Since phase 4 Task 3 (bows 50 to 90 m) the 230 men with 80 bows beat the start garrison of 700 (odds 2.0; fought: 135
+	# such men take a town of 600), so the garrison here is half as big again (odds 0.96).
+	c.state.cities[TOWN].garrison = { swarm = 900, shooter = 90, charger = 60 }
 	var odds := CampaignAI.sortie_odds(c, 0, c.state.armies[0].units, TOWN)
 	T.ok(odds < CampaignData.AI.assault_odds, "setup: odds %s are below the threshold" % odds)
 	CampaignAI.take_turn(c, 0)

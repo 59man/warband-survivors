@@ -176,9 +176,10 @@ func test_a_town_without_walls_charges() -> void:
 	T.eq(s.order_of(1, "rng"), BattleSim.Order.CHARGE, "archers charge")
 
 
-## One archer against one spearman in the keep's yard behind a closed gate: nobody can reach anybody.
+## One spearman against one spearman in the keep's yard behind a closed gate: nobody can reach anybody (an archer's arc
+## shot would clear the wall).
 func test_the_time_limit_ends_a_stalemate() -> void:
-	var s := siege({ archer = 1 }, { spearman = 1 })
+	var s := siege({ spearman = 1 }, { spearman = 1 })
 	s.sides[1].controller = "human" # stays in the keep's yard, where it was placed
 	T.ok(
 		s.deploy_line(1, s.group_ids(1, "inf"), s.keep.pos, s.keep.pos),

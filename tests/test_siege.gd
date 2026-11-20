@@ -106,10 +106,12 @@ func test_attackers_go_for_the_gate() -> void:
 		if i == 149: # 5 s: the army has marched to the gate, nobody idles far away
 			var near := 0
 			var n := 0
+			# the archers hold at 0.8 x their reach (75 m since phase 4 Task 3) from the gate, plus their ranks' depth
+			var close: float = SideAI.RANGE_FRACTION * GameData.UNITS.archer.reach + 12.0
 			for u in s.units:
 				if u.side == 0 and not u.dead:
 					n += 1
-					near += 1 if u.pos.distance_to(s.gate.pos) < 55.0 else 0
+					near += 1 if u.pos.distance_to(s.gate.pos) < close else 0
 			T.ok(near >= n * 0.9, "attackers at the gate: %d of %d" % [near, n])
 	T.ok(s.gate.hp < s.gate.max_hp, "battered")
 	T.ok(not through, "nobody through the wall")

@@ -2,8 +2,8 @@ extends RefCounted
 ## Morale, routing, rally and the end of a field battle (phase 3 Task 2). Direct calls of _hit, _shake and _think
 ## keep each rule on its own; the stepped tests run the whole sim.
 
-const MORALE_STATE_SKIRMISH := 3289519271 # state_hash after 300 steps, seed 1, before morale existed (phase 3 after Task 1)
-const MORALE_STATE_SIEGE := 1697559780
+const MORALE_STATE_SKIRMISH := 1359149996 # state_hash after 300 steps, seed 1, before morale existed (phase 3 after Task 1); 3289519271 -> 1359149996 and the siege hash 1697559780 -> 3216371890 by phase 4 Task 3 (bow reach and fire rate) on purpose
+const MORALE_STATE_SIEGE := 3216371890
 
 
 func side(faction: String, units: Dictionary, at: Vector2, hero := "") -> Dictionary:

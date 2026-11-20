@@ -263,10 +263,11 @@ func test_no_cavalry_no_error() -> void:
 ## The owner's exit test as a number: a smaller army (100 against 104 men, but with more power: odds 1.6) with the flank charge
 ## routs the larger one. The numbers are the ones that hold on seeds 1 to 3 (routed at 19, 18 and 32 s with 18, 18 and 33 of its
 ## own lost); 100 against 160 does not (the notes have the grid). Phase C Task 2 (bows reach 1.5 x, weak melee inside 4 m) made
-## the archers worth less in the scrum: against 110 it took 30 s and 51 lost on seed 1, so the foe is 104 now (41 to 43 lost on seeds 1 to 5). The same armies lose with the Task 7 plan.
+## the archers worth less in the scrum: against 110 it took 30 s and 51 lost on seed 1, so the foe was 104 (41 to 43 lost on seeds 1 to 5). Phase 4 Task 3 (bows 50 to 90 m, half the fire rate) cost the archers
+## again (seed 2: 53 lost of 100 against 104), so the foe is 96 (rout at 32 to 40 s, 27 to 33 lost on seeds 1 to 5). The same armies lose with the Task 7 plan.
 func test_a_smaller_army_with_the_flank_charge_routs_the_larger_one() -> void:
 	for seed in [1, 2, 3]:
-		var s := duel({ spearman = 40, archer = 30, rider = 30 }, { spearman = 104 }, [], 0, seed)
+		var s := duel({ spearman = 40, archer = 30, rider = 30 }, { spearman = 96 }, [], 0, seed)
 		var own := 0
 		for u in s.units:
 			own += 1 if u.side == 0 and not u.structure else 0

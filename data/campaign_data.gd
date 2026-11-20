@@ -39,24 +39,26 @@ const HERO_OUT_TURNS := 3 # a hero who falls in battle is back after this many t
 const LOOT_SHARE := 0.25 # the winner gets this share of the gold value of the loser's losses
 const AUTO_RESOLVE_ODDS := 3.0 # only the scripted campaign bot (tests/scripted_campaign.gd) calculates at this ratio of squared (Lanchester) strengths or better (3 is about 1.7 x the troops); the panel offers Auto-resolve always
 const AUTO_JITTER := 0.2 # a calculated battle's strength varies by up to this share
-const AUTO_GATE_WEIGHT := 0.25 # in a calculated siege, each gate hit point counts this much among the defender's hit points
-const AUTO_TOWER_WEIGHT := 25.0 # ... and each tower this many times its own damage per second among its damage
-const AUTO_WALL_WEIGHT := 1.5 # a walled defender's troop hit points count (1 + this x wall_factor) times
+const AUTO_GATE_WEIGHT := 0.1 # in a calculated siege, each gate hit point counts this much among the defender's hit points
+const AUTO_TOWER_WEIGHT := 17.0 # ... and each tower this many times its own damage per second among its damage
+const AUTO_WALL_WEIGHT := 0.15 # a walled defender's troop hit points count (1 + this x wall_factor) times
 const LADDER_WALL_SHARE := 0.3 # wall_factor = 1 - this x ladders / ladder spots: every ladder up takes that share of the wall's worth
+# Phase 4 Task 3 (bows 50 to 90 m, half the fire rate): re-fitted on the 12 shards re-fought: siege rng 6 -> 48, wall 1.5 -> 0.15,
+# tower 25 -> 17, gate 0.25 -> 0.1; field rng 6 -> 12, loss 1.0 -> 0.8, rout keep 0.25 -> 0.15. See docs/plans/phase-4-notes.md Task 3.
 # Phase B: the gate, tower and wall weights were re-fitted on 80 setups (the 56 below plus 24 sieges with ladders and a hungry
 # defender), see docs/decisions.md "Auto-resolve (phase B)".
 # The class weights below were fitted to 56 fought battle setups (tests/auto_resolve_check.gd, docs/decisions.md
 # "Auto-resolve (phase A)"): Humans and Dead only, six unit mixes (archer-, rider-, infantry-heavy Humans, three Dead mixes),
 # field and village/town sieges with a level 1 wall and 2 towers. Another faction, a mix of other types or other walls
 # need measuring again; pure ranged or pure cavalry armies are only covered by one mix each.
-const AUTO_CLASS_DPS := { "inf": 1.0, "rng": 6.0, "cav": 0.5 } # a troop's damage per second counts this much by class
+const AUTO_CLASS_DPS := { "inf": 1.0, "rng": 48.0, "cav": 0.5 } # a troop's damage per second counts this much by class
 # A field battle (no city attacked) has its own numbers (docs/decisions.md "Auto-resolve (phase A)" Task 15 and "Auto-resolve (phase 3)"):
 # the arena is twice as long and wide, and since phase 3 troops rout (morale), so they were re-fitted to 80 fought setups on the
 # campaign's field (a river ground gets its river, the defender holds). Sieges keep the numbers above.
-const AUTO_FIELD_CLASS_DPS := { "inf": 1.0, "rng": 6.0, "cav": 1.0 } # a field battle's class weights
-const AUTO_FIELD_LOSS := 1.0 # a calculated field battle's winner loses the square law's share to this power (under 1: flatter, a close winner pays more)
+const AUTO_FIELD_CLASS_DPS := { "inf": 1.0, "rng": 12.0, "cav": 1.0 } # a field battle's class weights
+const AUTO_FIELD_LOSS := 0.8 # a calculated field battle's winner loses the square law's share to this power (under 1: flatter, a close winner pays more)
 const AUTO_MORALE_POWER := 1.0 # a field battle counts a troop's hit points (morale / MORALE.default) to this power (0: plain hit points; troops that break early count less, no morale in a siege)
-const AUTO_ROUT_KEEP := 0.25 # a calculated field battle's loser keeps this share of its troops (rounded down) and retreats; fitted to the fought loser's surviving share
+const AUTO_ROUT_KEEP := 0.15 # a calculated field battle's loser keeps this share of its troops (rounded down) and retreats; fitted to the fought loser's surviving share
 const BATTLE_TERRAIN := 12 # terrain features around a siege (a field battle takes its node's GROUND instead)
 # What a field battle's ground is made of (MAP.nodes[].ground), see BattleSetup.ground_terrain: a few large features and smaller
 # copses beside them, never on a deploy strip, at most GROUND_MAX_FEATURES in all. `cover` is the share of the arena the features

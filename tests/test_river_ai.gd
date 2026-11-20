@@ -69,7 +69,9 @@ func test_the_holder_holds_the_bridge_mouth_and_the_foe_stays_over_the_river() -
 			held = 0
 			for u in living(s, 0, "inf"):
 				held += 1 if u.pos.distance_to(mouth) <= 10.0 else 0
-			T.ok(held >= 5, "seed %d, %d s: a line of %d at the bridge mouth" % [seed, t, held])
+			# Phase 4 Task 3: the Hexers (60 m) now shoot across the river at the line while the holder's archers (75 m, 6 m
+			# behind the line) stand just out of reach of them, so the line thins from 20 s on; it still stands at 20 s.
+			T.ok(held >= (5 if t <= 20.0 else 1), "seed %d, %d s: a line of %d at the bridge mouth" % [seed, t, held])
 			var crossed := 0
 			for u in living(s, 0, "inf") + living(s, 0, "rng") + living(s, 0, "cav"):
 				crossed += 1 if across(s, u) else 0

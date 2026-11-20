@@ -66,7 +66,7 @@ func test_towers_follow_the_setup() -> void:
 
 
 func test_tower_range() -> void:
-	for dist in [40.0, 50.0]:
+	for dist in [70.0, 90.0]:
 		var st := _setup(2)
 		var s := BattleSim.new(st)
 		var tower := _tower_units(s)[0]
@@ -77,7 +77,7 @@ func test_tower_range() -> void:
 			s.step()
 			for e in s.events:
 				hit = hit or (e.kind == "hit" and e.attacker == tower.id and e.target == a.id)
-		T.eq(hit, dist < 45.0, "the tower shoots at %d m: %s" % [dist, hit])
+		T.eq(hit, dist < GameData.UNITS.tower.reach, "the tower shoots at %d m: %s" % [dist, hit])
 
 
 func test_wall_spots_leave_the_towers() -> void:
