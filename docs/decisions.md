@@ -574,3 +574,30 @@ Measured on `phase-c` after Task 12 (same machine as the Task 0 baseline):
 - Rules changed (help pages updated in the same commits): morale losses x0.65, the Dead crumble (`breaks`), rallied units
   take the current order, bows x1.5 with `min_reach` 4 m and `melee_dmg` 0.4 x, Charge uses ladders, 6 climbers open
   the gate in 5 s, stair doors (3 s), auto-resolve before every battle, ladder ETA, leave-siege confirm.
+
+## Phase 4 part 1 (2026-11-20)
+
+The owner's notes of task 21, `docs/plans/phase-4-notes-and-city.md` Tasks 1 to 7; per task `docs/plans/phase-4-notes.md`.
+Measured on `phase-4` after the part 1 review fixes (5f33c2e):
+
+| Check | Task 0 (7718022) | Part 1 close | Target |
+|---|---|---|---|
+| `auto_resolve_check.gd` AUTO | 22/24 (loss_err 0.177) | 24/24 (0.143) | >= 20/24 |
+| AUTO_HOLDOUT | 29/32 (0.186) | 27/32 (0.092) | >= 28/32: **missed by one** since Task 3 (no siege-knob combination reached 28) |
+| AUTO_SIEGE | 21/24 (0.160) | 23/24 (0.168) | loss_err 0.15: **missed** (held walls now lose 15 to 65 % to long bows; the formula gives them almost none) |
+| `siege_balance.gd` walls_hold / no_walls | 5/5, 0/5 | 5/5, 0/5 | >= 3/5; 2 fewer |
+| assault, 0 ladders | 0/5, gate 31.1 s | 0/5, gate 28.6 s | <= 1/5, lost_whole 0 |
+| assault, 2 ladders (new) | – | 0/5, breaks 5/5, gate 28.5 s | <= 1/5, breaks >= 2 |
+| gate_time | gate never breaks | gate never breaks | **missed, as since phase 3** |
+| field `--size=1.99 --profile` step_avg | 10.25 ms (A/B: 10.40) | 11.87 ms | +10 % per task (Task 3 +9.3 %, the rest under 3 %) |
+| scripted campaign | seeds 1-3: turn 81, no winner | seed 1: turn 81, no winner; Task 5 run: seeds 1, 2 no winner, 3, 4 Humans win (66, 65) | balance is the owner's |
+
+- Bows 50 to 90 m by tier, fire half as fast; towers 80 m (Task 3). Auto-resolve re-fit: siege rng 48, wall 0.15, tower 17,
+  gate 0.1; field rng 12, loss 0.8, rout keep 0.15. `AI_CLASS_DPS.rng` 20.
+- Controller rulings (owner said auto approve; each is easy to undo): the Captain is never selectable, so in captain mode a
+  wall order takes him too, and he climbs a door when he stops in its spot 0.5 s (walking past does not); ladder columns
+  hold at most `AI_LADDER_COLUMN` 8 men each and are refilled, ranged troops stay at the gate; the ladder-cost test allows
+  1.25 x the loss without ladders (measured 1.18 x); the wedge keeps its shape on Charge.
+- Open for the owner: in the `defence` quick battle at size 1 nobody reaches a ladder (80 wall archers at 75 m kill 700
+  to 1200 Dead in about 25 s); at size 0.25 the columns climb. A fix is a balance choice (fewer wall archers, another Dead
+  mix). The bot campaign became harder for the Humans (ladder storms cost 14 to 44 men); Task 14 re-judges it.

@@ -461,6 +461,10 @@ rulings and measured results in `docs/plans/phase-3-notes.md` and `docs/decision
 
 **Changed in phase 4 (2026-11-19, owner)**: bows reach 50 to 90 m by tier (hunter 50 m, Hexer 60 m, archer 75 m, 90 m is
 kept for a tier-3 shooter) and fire half as fast (`attack_time` x2); towers reach 80 m so a wall still outranges the field.
+Also phase 4 part 1 (2026-11-20): three more formation shapes (hollow square and ring: every side a front; wedge: a
+harder charge, weaker flanks); the Captain takes stair doors; siege quick battles bring two ladders and the computer
+attacks with ladder columns (at most 8 men a ladder) beside the gate; any faction raises an army in a city with
+barracks (200 gold, at most 1 + cities held). Numbers in `docs/decisions.md` "Phase 4 part 1".
 
 ## 11. Controls
 

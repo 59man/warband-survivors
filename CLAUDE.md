@@ -60,14 +60,15 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   buildings, economy, the map, start state, the computer's turn, gate repair, save version) and `data/city_layouts.gd`
   (`CityLayouts`: village, town, city). Change balance only in `data/`.
 - `campaign/`: the campaign rules as plain objects, no drawing. `campaign_state.gd` (everything a campaign is, to and
-  from a Dictionary), `campaign.gd` (city actions, map movement, turn loop, battle hand-over), `auto_resolve.gd`,
+  from a Dictionary), `campaign.gd` (city actions incl. `raise_army` (limit `army_limit`, leader names `CampaignData.CAPTAIN_NAMES`), map movement, turn loop, battle hand-over), `auto_resolve.gd`,
   `campaign_ai.gd` (a computer faction's turn), `save_game.gd` (slots, version check).
 - `sim/`: the battle rules on a flat 2D plane, no drawing. `battle_sim.gd` (fixed 30 Hz step, deterministic from
   the seed; morale, rout, rally and the end-of-battle rule in field battles without waves (`morale_on`), band shapes
   `set_shape`, the river strip with its crossings), `sim_unit.gd`, `sim_side.gd` (`plan`: the computer's field plan
   state), `combat.gd` (damage rules incl. flank and rear hits, shape protection), `formations.gd` (line, shield wall,
-  loose), `side_ai.gd` (the computer side: field plan `_field` with stances hold / advance / engage / charge, the
-  riders' wing point `_wing_point`, the river plan `_river` hold / force; siege plans), `battle_setup.gd` /
+  loose, and the figures of `GameData.SHAPES`: hollow square, ring, wedge), `side_ai.gd` (the computer side: field plan `_field` with stances hold / advance / engage / charge, the
+  riders' wing point `_wing_point`, the river plan `_river` hold / force; siege plans incl. ladder columns `AI_LADDER_SHARE` / `AI_LADDER_COLUMN`
+  and the defender's ladder help), `battle_setup.gd` /
   `battle_result.gd` (what goes into and comes out of a battle; `add_city` builds a siege, `add_river` a river with a
   bridge and a ford, `holder` the side that waits), `nav_grid.gd` (blocked ground, paths).
 - `view/`: 3D pictures of the sim. `unit_renderer.gd` + `team_colour.gdshader` (approach B, `docs/decisions.md`),
@@ -84,7 +85,7 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   food, ladder, banner, ground), `campaign_help.gd` (campaign help, three pages), `ui_theme.gd`
   (iron-and-parchment theme, fonts, `top_bar` the iron top bar of the map and the town, `backdrop` the menu picture
   `assets/ui/backdrop.png` (how it was made: `docs/plans/phase-c-notes.md` Task 12), `hint(action)` key + pad text), `ink.gd` (ink drawing kit: wobble lines,
-  mountains, forests, castles, banner pins, buildings) + `parchment.gdshader`, `ui_sound.gd`. Fonts in `assets/fonts/`,
+  mountains, forests, castles, banner pins, buildings) + `parchment.gdshader`, `ui_sound.gd`, `confirm_dialog.gd` (`ConfirmDialog`, the one yes/no dialog: End turn, leave a siege, Build). Fonts in `assets/fonts/`,
   UI textures in `assets/ui/` (made by `tools/make_ui_textures.gd`). The look and why: `docs/plans/look-pass.md`.
 - `game/`: `main_menu.tscn` (main scene), `campaign_scene.gd` (owns the campaign, screens, battle hand-over; the pre-battle and result panels with unit cards),
   `quick_battle.tscn` (preset menu), `settings.gd` (battle size), `battle.gd` / `battle.tscn` (owns sim, view, HUD; input
