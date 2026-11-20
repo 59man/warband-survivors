@@ -24,14 +24,14 @@ func test_upkeep_rounds_up_per_ten_of_a_type() -> void:
 	var c := _camp({ recruit = 11, hunter = 1 })
 	T.eq(
 		c.upkeep(0),
-		2 * int(u.recruit.upkeep) + int(u.hunter.upkeep),
+		ceili(2 * u.recruit.upkeep + u.hunter.upkeep),
 		"11 recruits = 2 tens, 1 hunter = 1 ten",
 	)
 	T.eq(_camp({ }).upkeep(0), 0, "no troops, no upkeep")
 	# the same type in the army and the garrison counts together: 6 + 4 recruits are one ten
 	T.eq(
 		_camp({ recruit = 6 }, { recruit = 4 }).upkeep(0),
-		int(u.recruit.upkeep),
+		ceili(u.recruit.upkeep),
 		"6 + 4 = one ten",
 	)
 
@@ -40,27 +40,27 @@ func test_every_troop_has_upkeep_and_nothing_else_does() -> void:
 	for k: String in GameData.UNITS:
 		var b: Dictionary = GameData.UNITS[k]
 		var troop: bool = b.cls != "hero" and b.cls != "structure"
-		T.eq(int(b.get("upkeep", 0)) > 0, troop, "%s upkeep" % k)
+		T.eq(float(b.get("upkeep", 0.0)) > 0.0, troop, "%s upkeep" % k)
 		if b.has("cost"):
 			T.ok(
-				absf(b.upkeep * 0.1 / b.cost - 0.04) < 0.015,
-				"%s upkeep is about 4 %% of its cost" % k,
+				absf(b.upkeep * 0.1 / b.cost - 0.004) < 0.0015,
+				"%s upkeep is about 0.4 %% of its cost a turn" % k,
 			)
 
 
 func test_support_and_over_support_triple() -> void:
-	var c := _camp({ recruit = 300 })
+	var c := _camp({ recruit = 2 * CampaignData.SUPPORT_BASE })
 	T.eq(c.support(0), CampaignData.SUPPORT_BASE, "one city")
-	# 30 tens of recruits; 150 troops are supported, the other 150 pay three times
-	var base: int = 30 * int(GameData.UNITS.recruit.upkeep)
-	T.eq(c.upkeep(0), base / 2 + 3 * base / 2, "half at 1x, half at 3x")
-	c.state.armies[0].units = { recruit = 150 }
-	T.eq(c.upkeep(0), 15 * int(GameData.UNITS.recruit.upkeep), "exactly at the support: 1x")
+	# half the troops are supported, the other half pay three times: twice the plain upkeep
+	var plain: float = 2 * CampaignData.SUPPORT_BASE / 10 * GameData.UNITS.recruit.upkeep
+	T.eq(c.upkeep(0), ceili(2.0 * plain), "half at 1x, half at 3x")
+	c.state.armies[0].units = { recruit = CampaignData.SUPPORT_BASE }
+	T.eq(c.upkeep(0), ceili(plain / 2.0), "exactly at the support: 1x")
 	T.eq(c.support(1), 2 * CampaignData.SUPPORT_BASE, "the Dead hold two cities")
 
 
 func test_a_farm_raises_support() -> void:
-	var c := _camp({ recruit = 300 })
+	var c := _camp({ recruit = 2 * CampaignData.SUPPORT_BASE })
 	var before := c.upkeep(0)
 	for level in [1, 2, 3]:
 		c.state.cities[0].buildings.farm = level
@@ -72,8 +72,8 @@ func test_a_farm_raises_support() -> void:
 	T.ok(c.upkeep(0) < before, "more support, less upkeep")
 	T.eq(
 		c.upkeep(0),
-		30 * int(GameData.UNITS.recruit.upkeep),
-		"farm 3 (400 + 150) supports all 300: 1x",
+		ceili(2 * CampaignData.SUPPORT_BASE / 10 * GameData.UNITS.recruit.upkeep),
+		"farm 3 supports all of them: 1x",
 	)
 	T.eq(
 		CampaignData.effect_text("farm", 2),
@@ -99,14 +99,14 @@ func test_income_minus_upkeep() -> void:
 	_round(c)
 	T.eq(
 		c.state.factions[0].gold,
-		gold + c.income(0) - 10 * int(GameData.UNITS.recruit.upkeep),
+		gold + c.income(0) - ceili(10 * GameData.UNITS.recruit.upkeep),
 		"income minus upkeep",
 	)
 	T.eq(c.state.armies[0].units.recruit, 100, "nobody left: gold was enough")
 
 
 func test_desertion_at_zero_gold() -> void:
-	var c := _camp({ recruit = 200, hunter = 40 }, { recruit = 100 })
+	var c := _camp({ recruit = 200, hunter = 40 }, { recruit = 100, charger = 4000 }) # the chargers make it unaffordable
 	c.state.armies[0].hero = "hero"
 	c.state.factions[0].gold = 0
 	T.ok(c.upkeep(0) > c.income(0), "cannot pay")
@@ -120,15 +120,15 @@ func test_desertion_at_zero_gold() -> void:
 
 func test_the_computer_deserts_by_the_same_rule() -> void:
 	var c := _camp({ })
-	c.state.cities[2].garrison = { swarm = 1000 }
+	c.state.cities[2].garrison = { swarm = 20000 }
 	c.state.factions[1].gold = 0
 	_round(c)
 	T.eq(c.state.factions[1].gold, 0, "gold stays at 0")
-	T.eq(c.state.cities[2].garrison.swarm, 950, "5 % of 1000")
+	T.eq(c.state.cities[2].garrison.swarm, 19000, "5 % of 20000")
 
 
 func test_desertion_floor() -> void:
-	var c := _camp({ recruit = 1, hunter = 3, squire = 20 }, { recruit = 2, charger = 400 }) # the chargers make it unaffordable
+	var c := _camp({ recruit = 1, hunter = 3, squire = 20 }, { recruit = 2, charger = 4000 }) # the chargers make it unaffordable
 	c.state.armies[0].hero = "hero"
 	c.state.cities[0].buildings = { keep = 1 } # no market: income 50
 	c.state.factions[0].gold = 0
@@ -156,7 +156,7 @@ func test_desertion_floor() -> void:
 
 
 func test_an_army_of_ten_is_not_emptied_in_one_round() -> void:
-	var c := _camp({ recruit = 8, hunter = 8, squire = 8 }, { charger = 400 })
+	var c := _camp({ recruit = 8, hunter = 8, squire = 8 }, { charger = 4000 })
 	c.state.factions[0].gold = 0
 	c.state.cities[0].buildings = { keep = 1 }
 	_round(c)
@@ -183,4 +183,49 @@ func test_help_tells_the_upkeep_rule_from_the_data() -> void:
 	T.ok(
 		t.contains("%d %%" % roundi(CampaignData.DESERT_SHARE * 100)),
 		"desertion share from the data",
+	)
+
+
+func test_the_start_is_affordable() -> void:
+	var c := Campaign.create(1) # from CampaignData.START, the way a new campaign is made
+	for f in c.state.factions.size():
+		var name: String = c.state.factions[f].key
+		T.ok(
+			c.feed(f) <= c.support(f),
+			"%s: troops within the support at the start (%s of %d)"
+			% [name, c.feed(f), c.support(f)],
+		)
+		T.ok(
+			c.upkeep(f) <= 0.4 * c.income(f),
+			"%s: upkeep %d is at most 40 %% of the income %d" % [name, c.upkeep(f), c.income(f)],
+		)
+
+
+func test_a_doubled_army_needs_farms_or_gold() -> void:
+	var c := Campaign.create(1)
+	for ct: Dictionary in c.state.cities:
+		for k: String in ct.garrison:
+			ct.garrison[k] *= 2
+	for a: Dictionary in c.state.armies:
+		for k: String in a.units:
+			a.units[k] *= 2
+	for f in c.state.factions.size():
+		T.ok(c.feed(f) > c.support(f), "faction %d doubled: over the support" % f)
+		T.ok(
+			c.upkeep(f) > 0.5 * c.income(f),
+			"faction %d doubled: the upkeep is more than half the income" % f,
+		)
+	for ct: Dictionary in c.state.cities: # a level 3 farm in every city: the Humans' doubled army is fed again
+		ct.buildings.farm = 3
+	T.ok(c.feed(0) <= c.support(0), "farm 3 feeds the doubled Humans")
+	T.ok(c.upkeep(0) <= 0.8 * c.income(0), "and their upkeep is back under 80 % of the income")
+
+
+func test_light_eaters_count_less_for_the_support() -> void:
+	var c := _camp({ swarm = 4 * CampaignData.SUPPORT_BASE })
+	T.eq(c.feed(0), float(CampaignData.SUPPORT_BASE), "swarm count a quarter")
+	T.eq(
+		c.upkeep(0),
+		ceili(4 * CampaignData.SUPPORT_BASE / 10 * GameData.UNITS.swarm.upkeep),
+		"so no over-support",
 	)

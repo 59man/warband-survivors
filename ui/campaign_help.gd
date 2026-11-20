@@ -107,8 +107,13 @@ static func pages() -> Array[String]:
 		CityLayouts.TOWN.places.size(),
 		CityLayouts.CITY.places.size(),
 	]
-	t += "Upkeep: every troop costs gold each turn (ten troops of a type cost the amount in the unit's data, rounded up per ten; the hero costs none). Each city supports %d troops and a Farm adds %d, %d or %d at its levels; troops above that number cost %d times as much. When the gold and income cannot pay the upkeep, gold falls to 0 and every army and garrison loses %d %% of each troop type (at least one troop of a type) each turn. The computer faction is under the same rule.\n" % [
+	var light := ""
+	for u: String in GameData.UNITS:
+		if GameData.UNITS[u].has("food"):
+			light += " (a %s counts as %d %% of a troop)" % [GameData.UNITS[u].name, roundi(GameData.UNITS[u].food * 100)]
+	t += "Upkeep: every troop costs gold each turn (ten troops of a type cost the amount in the unit's data, rounded up per ten; the hero costs none). Each city supports %d troops%s and a Farm adds %d, %d or %d at its levels; troops above that number cost %d times as much. When the gold and income cannot pay the upkeep, gold falls to 0 and every army and garrison loses %d %% of each troop type (at least one troop of a type) each turn. The computer faction is under the same rule.\n" % [
 		CampaignData.SUPPORT_BASE,
+		light,
 		CampaignData.BUILDINGS.farm.support[1],
 		CampaignData.BUILDINGS.farm.support[2],
 		CampaignData.BUILDINGS.farm.support[3],

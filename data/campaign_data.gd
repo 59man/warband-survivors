@@ -10,10 +10,10 @@ const SAVE_OLDEST := 3
 const RECRUIT_BATCH := 10 # troops hired at once
 const CITY_INCOME := 50 # gold per owned city per turn
 ## Upkeep (Campaign.upkeep, GameData.UNITS `upkeep`): each round a faction pays it from its gold. Each city supports
-## SUPPORT_BASE troops, plus its farm's `support`; troops above the faction's total pay OVER_SUPPORT_UPKEEP times their
+## SUPPORT_BASE troops (a unit's `food` says how much of a troop it counts for), plus its farm's `support`; troops above the faction's total pay OVER_SUPPORT_UPKEEP times their
 ## upkeep. When the gold would go below 0 it stays 0 and every army and garrison loses DESERT_SHARE of each troop type
 ## (rounded up: a stack of 1 to 20 loses one troop).
-const SUPPORT_BASE := 150
+const SUPPORT_BASE := 400
 const OVER_SUPPORT_UPKEEP := 3
 const DESERT_SHARE := 0.05
 const ARMY_MOVES := 2 # road steps per turn

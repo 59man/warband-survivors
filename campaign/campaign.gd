@@ -7,7 +7,7 @@ extends RefCounted
 var state: CampaignState
 var rng := RandomNumberGenerator.new() # state kept in state.rng_state; call sync_rng() after drawing
 var recruited := { } # faction -> troops hired in this session (a measure for tests/scripted_campaign.gd, not saved)
-var stats := { sieges = 0, assaults = 0, sallies = 0, starved = 0, fields = 0 } # sieges begun, assaults, sallies, cities that fell to hunger, field battles queued (sallies too) (same use, not saved)
+var stats := { sieges = 0, assaults = 0, sallies = 0, starved = 0, fields = 0, deserted = { } } # sieges begun, assaults, sallies, cities that fell to hunger, field battles queued (sallies too), rounds a faction's troops deserted (faction index to count) (same use, not saved)
 
 
 static func create(campaign_seed: int) -> Campaign:
@@ -995,18 +995,27 @@ func support(faction: int) -> int:
 	return n
 
 
+## What the faction's troops weigh against `support`: each counts its unit's `food` (default 1).
+func feed(faction: int) -> float:
+	var f := 0.0
+	var all := troops(faction)
+	for k: String in all:
+		f += all[k] * float(GameData.UNITS[k].get("food", 1.0))
+	return f
+
+
 ## Gold a faction pays each round. Per troop type over the whole faction, ceil(count / 10) tens pay the type's `upkeep`;
-## troops above `support` pay OVER_SUPPORT_UPKEEP times (the types share the excess in proportion, rounded up in all).
+## what `feed` weighs above `support` pays OVER_SUPPORT_UPKEEP times (the types share the excess in proportion, rounded up in all).
 func upkeep(faction: int) -> int:
 	var all := troops(faction)
-	var n := men(all)
-	if n == 0:
+	var load := feed(faction)
+	if load <= 0.0:
 		return 0
-	var base := 0
+	var base := 0.0
 	for k: String in all:
-		base += ceili(all[k] / 10.0) * int(GameData.UNITS[k].get("upkeep", 0))
-	var over := maxi(0, n - support(faction))
-	return ceili(float(base) * (n + (CampaignData.OVER_SUPPORT_UPKEEP - 1) * over) / n)
+		base += ceili(all[k] / 10.0) * float(GameData.UNITS[k].get("upkeep", 0.0))
+	var over := maxf(0.0, load - support(faction))
+	return ceili(base * (load + (CampaignData.OVER_SUPPORT_UPKEEP - 1) * over) / load - 0.000001)
 
 
 ## Pays the round's upkeep from gold plus income. Short of it, gold goes to 0 and the troops desert.
@@ -1021,6 +1030,7 @@ func _pay(faction: int) -> void:
 ## Every army and garrison of the faction loses DESERT_SHARE of each troop type, rounded up (at least one troop of a
 ## type that has any, so a small stack is not immortal; a stack of 20 or fewer loses one). Heroes are not in the counts.
 func _desert(faction: int) -> void:
+	stats.deserted[faction] = stats.deserted.get(faction, 0) + 1
 	var stacks: Array[Dictionary] = []
 	for a: Dictionary in state.armies:
 		if a.faction == faction:

@@ -325,13 +325,14 @@ the keep and `requires` checks, before the gold check, so the computer's "Needs 
 ## Task 11: upkeep, farms, desertion
 
 Ruling 13 as planned; the readings it left open:
-- `GameData.UNITS[k].upkeep` is gold a turn per 10 troops of the type, about 4 % of ten troops' hire price (recruit 8,
-  spearman 8, hunter 10, archer 10, squire 12, rider 12, swarm 3, charger 12, shooter 8; the hero and structures have none;
-  spearman, archer and rider are not hired, their value is by class). Rounded up per ten: `ceil(n / 10) * upkeep`, with n the
-  type's count over the whole faction (all armies and garrisons together, `Campaign.troops`), so 6 + 4 recruits are one ten.
-- Over-support: `Campaign.support(f)` = `SUPPORT_BASE` (150) per city held plus `farm.support[level]` (0, 100, 250, 400).
-  Troops above it pay `OVER_SUPPORT_UPKEEP` (3) times. The types share the excess in proportion:
-  `upkeep = ceil(base * (men + 2 * over) / men)`.
+- `GameData.UNITS[k].upkeep` is gold a turn per 10 troops of the type (a float, about 0.4 % of a troop's hire price a turn:
+  recruit and spearman 0.8, hunter and archer 1.0, squire and rider 1.2, charger 1.2, shooter 0.8, swarm 0.3; the hero and
+  structures have none; spearman, archer and rider are not hired, their value is by class). Rounded up per ten:
+  `ceil(n / 10) * upkeep` summed over the types, n the type's count over the whole faction (all armies and garrisons together,
+  `Campaign.troops`), so 6 + 4 recruits are one ten; the total is rounded up once. (First version: 4 %, see Fix round 1.)
+- Over-support: `Campaign.support(f)` = `SUPPORT_BASE` (400; first version 150) per city held plus `farm.support[level]` (0, 100, 250, 400).
+  What the troops weigh (`Campaign.feed`: each counts its unit's `food`, default 1) above it pays
+  `OVER_SUPPORT_UPKEEP` (3) times. The types share the excess in proportion: `upkeep = ceil(base * (feed + 2 * over) / feed)`.
 - Farm: a building with a place (like barracks), 3 levels (120 / 200 / 300 gold, 2 / 3 / 3 turns), `effect` "Supports N more
   troops". Needs the keep at its level like the others. No picture yet (the empty plot, `NO_DRAWING_YET`, Task 13).
 - Turn step (`Campaign._pay`, in `_new_round` for every living faction, the computer too): `gold += income - upkeep`. Below 0
@@ -351,15 +352,32 @@ Ruling 13 as planned; the readings it left open:
   `test_income` clears the troops, `test_dead_army_arrives` tops the Dead's gold up every turn (see the computer below).
 - `tests/scripted_campaign.gd` prints `CAMPAIGN_TROOPS` (men per faction every 10 turns).
 
-**The start state is far above what the rules support, and the computer goes broke.** Humans start with 330 troops in one
-city (support 150, base upkeep 300, with the excess at x3 about 628 a turn against an income of 90); the Dead 1300 in two
-cities (support 300, about 1400 a turn against 190). Both desert 5 % a turn until they fit. The scripted campaign shows it:
-troops (humans/dead) at turns 10, 20, 30, 40, 50: 200/882, 134/507, 122/359, 140/186, 180/117. The Dead never have
-`CAPTAIN_COST` in hand (the computer spends every coin on troops and `take_turn` only keeps the captain's price back on the
-turn the sortie is due), so they never raise an army and never attack. Both factions still field troops past turn 20. No guard
-added: the real fix is Task 14 (the computer's economy) or the numbers (`SUPPORT_BASE`, `upkeep`, the start garrisons).
-- Campaign before (de857b7) / after, seeds 1 2 3:
-  - before: s1 turns=81 none humans:690,dead:2200; s2 turns=65 win humans:730,dead:1270; s3 turns=65 win humans:710,dead:1310
-  - after: all three seeds: turns=56 win, battles=2 (both calculated), took humans:3, recruited humans:100,dead:90. The Dead do nothing, so the seeds no longer differ.
-- Screenshots `build/shots/p4t11/`: `c_map.png` (map top bar), `town_try.png` (town top bar, eight rows), `town_try2.png`
+**First version (4 % upkeep, support 150 a city): the start state was far above the support and the computer went broke.**
+Humans paid 628 a turn against 90 income, the Dead 1400 against 190; both deserted 5 % a turn, the Dead never held the
+captain's price, all seeds ended turn 56 identical (humans 100 / dead 90 recruited). Replaced by Fix round 1 below.
+
+## Task 11, fix round 1: upkeep scaled to the start armies
+
+Data only (START troops unchanged). Knobs used: every unit's `upkeep` (4 % to about 0.4 %), `SUPPORT_BASE` 150 to 400, and the
+one new per-unit field `food` (default 1; swarm 0.25: the Dead's 1200 swarm cannot fit any head-count support that is also
+meaningful for the Humans' 330). Farm levels (100 / 250 / 400), x3, 5 % desertion and the readings are unchanged. Code:
+`Campaign.feed(f)` weighs the troops by `food` and `upkeep` / `support` use it; help says it from the data ("a Ghoul counts
+as 25 % of a troop").
+- Targets 1 and 2 (`test_the_start_is_affordable`, built by `Campaign.create` from START): Humans feed 330 of support 400,
+  upkeep 30 against income 90 (33 %); Dead feed 500 of 800, upkeep 56 against 180 (31 %).
+- Target 4 (`test_a_doubled_army_needs_farms_or_gold`): doubled start armies: Humans feed 660 against 400, upkeep 108 against
+  90 income (cannot pay: they would desert); Dead feed 1000 against 800, upkeep 155 against 180. With a level 3 farm in every
+  city: Humans support 800, upkeep 60; Dead support 1600, upkeep 111.
+- Target 3, scripted campaign seeds 1 2 3 (before de857b7 / first version / now):
+  - recruited humans 690 730 710 / 100 / 680 680 770; dead 2200 1270 1310 / 90 / 1200 1230 1230
+  - results: none (turns 81, cities 0,1,0,1), none (81, 0,1,0,1), none (81, 0,0,0,1); the seeds differ again
+    (all fought, 6-7 battles each, humans took 3 cities, dead 2, 2 and 1).
+  - The Dead raised armies in every seed (2 armies each, one at a time at most): the computer's gold is no longer eaten.
+  - Rounds a faction ended at gold 0 with desertion (`CAMPAIGN_DESERT`, new `stats.deserted`): humans 0 / dead 0 in all three
+    seeds. Troops (humans/dead) at turns 10, 20 ... 80, seed 1: 370/1540, 410/1690, 308/850, 433/756, 480/780, 352/468,
+    471/528, 531/488. Both factions field troops throughout.
+- Test changes: `test_upkeep.gd` reads floats and sizes its armies from the data; its desertion cases add 4000 chargers so the
+  faction cannot pay.
+
+- Screenshots `build/shots/p4t11/`: `c_map.png` (map top bar, now "+90 per turn, -30 upkeep"), `town_try.png` (town top bar, eight rows), `town_try2.png`
   (a full village, farm: "No free place"), `c_help3.png` (the Upkeep paragraph).

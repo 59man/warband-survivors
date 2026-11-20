@@ -97,6 +97,10 @@ func _initialize() -> void:
 		)
 	print("CAMPAIGN_ARMIES seed=%d armies=%s (all armies / most at once)" % [seed, ",".join(armies)])
 	print("CAMPAIGN_TROOPS seed=%d troops=%s (turn:humans/dead)" % [seed, " ".join(troops)])
+	var dry: Array[String] = []
+	for f in c.state.factions.size():
+		dry.append("%s:%d" % [c.state.factions[f].key, c.stats.deserted.get(f, 0)])
+	print("CAMPAIGN_DESERT seed=%d rounds_with_desertion=%s" % [seed, ",".join(dry)])
 	print("CAMPAIGN_NODES seed=%d hostile_shared=%d field=%d" % [seed, shared, c.stats.fields])
 	print(
 		"CAMPAIGN_SIEGE seed=%d sieges=%d assaults=%d sallies=%d starved=%d"
