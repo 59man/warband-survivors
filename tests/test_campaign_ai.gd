@@ -69,8 +69,8 @@ func test_attack_schedule_and_first_sortie() -> void:
 func builder(gold: int, barracks: int, market: int, wall: int) -> Campaign:
 	var c := Campaign.create(1)
 	c.state.factions[1].gold = gold
-	c.state.cities[3].buildings = { keep = 2, barracks = 2, market = 2, wall = 2 } # nothing left to build there
-	c.state.cities[2].buildings = { keep = 2, barracks = barracks, market = market, wall = wall }
+	c.state.cities[3].buildings = { keep = 2, barracks = 2, range = 1, stable = 2, market = 2, wall = 2 } # nothing left to build there
+	c.state.cities[2].buildings = { keep = 2, barracks = barracks, range = 1, stable = 2, market = market, wall = wall }
 	return c
 
 
@@ -89,6 +89,26 @@ func test_ai_builds_barracks_then_market_then_wall() -> void:
 	CampaignAI.build(c, 1)
 	T.ok(c.state.cities[2].building.is_empty(), "nothing left to build")
 	T.eq(c.state.factions[1].gold, 1000, "nothing spent")
+
+
+## The Dead hire ranged troops and cavalry too: after the barracks the computer builds the range and the stable.
+func test_ai_builds_range_and_stable_for_the_troops_it_hires() -> void:
+	var c := builder(1000, 2, 0, 0)
+	c.state.cities[2].buildings.erase("range")
+	c.state.cities[2].buildings.erase("stable")
+	CampaignAI.build(c, 1)
+	T.eq(c.state.cities[2].building.get("key"), "range", "range after the barracks")
+	c.state.cities[2].building = { }
+	c.state.cities[2].buildings.range = 1
+	CampaignAI.build(c, 1)
+	T.eq(c.state.cities[2].building.get("key"), "stable", "then the stable")
+	c = builder(1000, 2, 0, 0)
+	c.state.cities[2].buildings.range = 0
+	c.state.cities[2].garrison = { }
+	c.state.factions[1].gold = 100
+	CampaignAI.recruit(c, 1)
+	T.eq(c.state.cities[2].garrison.get("shooter", 0), 0, "no range, no shooters")
+	T.ok(c.state.cities[2].garrison.get("swarm", 0) > 0, "the barracks still hires")
 
 
 ## A city at keep 1 with every building at level 1 builds the keep, then (keep 2) the next level of the first building.

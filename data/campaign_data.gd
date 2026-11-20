@@ -142,8 +142,21 @@ const BUILDINGS := {
 	"barracks": {
 		name = "Barracks",
 		levels = [
-			{ cost = 150, turns = 2, effect = "Hire basic troops" },
-			{ cost = 300, turns = 3, effect = "Better troops, promotion" },
+			{ cost = 150, turns = 2, effect = "Hire basic infantry" },
+			{ cost = 300, turns = 3, effect = "Better infantry, promotion" },
+		],
+	},
+	"range": {
+		name = "Range",
+		levels = [
+			{ cost = 150, turns = 2, effect = "Hire ranged troops" },
+		],
+	},
+	"stable": {
+		name = "Stable",
+		levels = [
+			{ cost = 150, turns = 2, effect = "Stalls and horses" },
+			{ cost = 300, turns = 3, effect = "Hire cavalry" },
 		],
 	},
 	"market": {
@@ -244,7 +257,7 @@ const START := {
 			node = 0,
 			owner = 0,
 			size = "town",
-			buildings = { keep = 1, barracks = 1, market = 1, wall = 1 },
+			buildings = { keep = 1, barracks = 1, range = 1, market = 1, wall = 1 },
 			garrison = { recruit = 60, hunter = 40 },
 		},
 		{
@@ -258,14 +271,14 @@ const START := {
 			node = 2,
 			owner = 1,
 			size = "city",
-			buildings = { keep = 2, barracks = 2, market = 1, wall = 1 },
+			buildings = { keep = 2, barracks = 2, range = 1, stable = 2, market = 1, wall = 1 },
 			garrison = { swarm = 600, shooter = 60, charger = 40 },
 		},
 		{
 			node = 3,
 			owner = 1,
 			size = "town",
-			buildings = { keep = 2, barracks = 2, market = 1, wall = 1 },
+			buildings = { keep = 2, barracks = 2, range = 1, stable = 2, market = 1, wall = 1 },
 			garrison = { swarm = 600, shooter = 60, charger = 40 },
 		},
 	],

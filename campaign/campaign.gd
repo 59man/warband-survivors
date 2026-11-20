@@ -171,15 +171,20 @@ func can_recruit(city: int, key: String) -> String:
 	var c: Dictionary = state.cities[city]
 	if c.owner < 0:
 		return "Not available here"
-	var lists: Array = GameData.FACTIONS[state.factions[c.owner].key].recruits
-	for i in lists.size():
-		if key in lists[i]:
-			if c.buildings.get("barracks", 0) < i + 1:
-				return "Needs barracks level %d" % (i + 1)
-			if state.factions[c.owner].gold < GameData.UNITS[key].cost * CampaignData.RECRUIT_BATCH:
-				return "Not enough gold"
-			return ""
-	return "Not available here"
+	var hired := false
+	for tier: Array in GameData.FACTIONS[state.factions[c.owner].key].recruits:
+		hired = hired or key in tier
+	var need: Dictionary = GameData.UNITS[key].get("recruit", { })
+	if not hired or need.is_empty():
+		return "Not available here"
+	if c.buildings.get(need.building, 0) < need.level:
+		return "Needs %s level %d" % [
+			String(CampaignData.BUILDINGS[need.building].name).to_lower(),
+			need.level,
+		]
+	if state.factions[c.owner].gold < GameData.UNITS[key].cost * CampaignData.RECRUIT_BATCH:
+		return "Not enough gold"
+	return ""
 
 
 func recruit(city: int, key: String) -> bool:

@@ -31,7 +31,7 @@ const PICTURES := "res://assets/ui/buildings/%s_%d.png" # per building key and l
 const PICTURE_WASH := Color(0.86, 0.8, 0.74) # the light wash of the pictures is darkened a little to stand out on the parchment
 const PICTURE_CROP := Rect2(24, 24, 464, 464) # of the 512 px picture: the sixteen drawings fit in it
 const PLAN_WASH := Color(0.72, 0.64, 0.56) # darker still on the plan, where the pictures stand on stained paper
-const ROW_PICTURE := 76.0
+const ROW_PICTURE := 56.0 # seven rows (range and stable since phase 4) and the detail must fit under the top bar at 1280x800
 const DETAIL_PICTURE := 128.0
 const DETAIL_HEIGHT := 198.0 # name, two lines of effect, a line of reason and the Build button
 const RED := Color("#a3150c") # a cost the faction cannot pay, what a building needs: red ink readable on parchment
@@ -571,10 +571,12 @@ static func picture_rect(side: float) -> TextureRect:
 	return t
 
 
-## The picture of a building at a level (0 = the empty plot); a level above the highest shows the highest.
+## The picture of a building at a level (0 = the empty plot); a level above the highest shows the highest. A building
+## with no drawing yet (range, stable: Task 13 of phase 4) shows the empty plot.
 static func picture(key: String, level: int) -> Texture2D:
 	var t := AtlasTexture.new() # without the empty border all sixteen pictures share
-	t.atlas = load(PICTURES % [key, clampi(level, 0, CampaignData.BUILDINGS[key].levels.size())])
+	var path := PICTURES % [key, clampi(level, 0, CampaignData.BUILDINGS[key].levels.size())]
+	t.atlas = load(path if ResourceLoader.exists(path) else PICTURES % ["barracks", 0])
 	t.region = PICTURE_CROP
 	return t
 

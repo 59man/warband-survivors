@@ -111,12 +111,12 @@ static func _sally(c: Campaign, faction: int) -> void:
 				return
 
 
-## Starts buildings in this order of priority (barracks, market, wall, every city that can) when the gold left after
+## Starts buildings in this order of priority (_wanted: barracks, range and stable where the faction hires from them, market, wall; every city that can) when the gold left after
 ## it still pays for one batch of the cheapest troop and `keep`. Walls come last: they pay off only when attacked. A
 ## wanted building that waits for a higher keep starts that keep instead (on the same terms).
 static func build(c: Campaign, faction: int, keep := 0) -> void:
 	var batch := _cheapest_batch(faction, c) + keep
-	for key in ["barracks", "market", "wall"]:
+	for key in _wanted(c, faction):
 		for ci in c.state.cities.size():
 			if c.state.cities[ci].owner != faction:
 				continue
@@ -131,6 +131,19 @@ static func build(c: Campaign, faction: int, keep := 0) -> void:
 					.cost
 			if c.state.factions[faction].gold - cost >= batch:
 				c.start_build(ci, want)
+
+
+## Barracks first, then the building of each other class the faction hires (range, stable), then market and wall. A
+## minimal rule: Task 14 of phase 4 gives the computer real building logic.
+static func _wanted(c: Campaign, faction: int) -> Array[String]:
+	var keys: Array[String] = ["barracks"]
+	for tier: Array in GameData.FACTIONS[c.state.factions[faction].key].recruits:
+		for k: String in tier:
+			var b: String = GameData.UNITS[k].recruit.building
+			if b not in keys:
+				keys.append(b)
+	keys.append_array(["market", "wall"])
+	return keys
 
 
 ## What one batch of the faction's cheapest basic troop costs.
@@ -164,10 +177,11 @@ static func recruit(c: Campaign, faction: int, keep := 0) -> void:
 
 ## The troops a city may hire: first entry three times, then every other unlocked entry once.
 static func _cycle(c: Campaign, city: int) -> Array[String]:
-	var lists: Array = GameData.FACTIONS[c.state.factions[c.state.cities[city].owner].key].recruits
 	var keys: Array[String] = []
-	for i in mini(c.state.cities[city].buildings.get("barracks", 0), lists.size()):
-		keys.append_array(lists[i])
+	for tier: Array in GameData.FACTIONS[c.state.factions[c.state.cities[city].owner].key].recruits:
+		for k: String in tier:
+			if c.can_recruit(city, k) in ["", "Not enough gold"]: # the buildings allow it (gold is checked per batch)
+				keys.append(k)
 	if not keys.is_empty():
 		keys.insert(0, keys[0])
 		keys.insert(0, keys[0])

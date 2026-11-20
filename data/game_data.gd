@@ -1,7 +1,7 @@
 class_name GameData
 ## All balance numbers, in metres and seconds (legacy pixel values / 20). Change stats only here.
 ## cls: hero / inf / rng / cav. charge = first-hit multiplier after a run of CHARGE_RUN metres.
-## cost = hire price, up = promotion price, next = unit it promotes to, icon = its ink picture (InkIcons.KINDS).
+## cost = hire price, recruit = the building and level that hire it ({ building, level }; none = not hired), up = promotion price, next = unit it promotes to, icon = its ink picture (InkIcons.KINDS).
 
 const UNITS := {
 	"hero": {
@@ -28,6 +28,7 @@ const UNITS := {
 		speed = 8.75,
 		radius = 0.45,
 		cost = 20,
+		recruit = { building = "barracks", level = 1 },
 		up = 30,
 		next = "spearman",
 		charge = 1.3,
@@ -62,6 +63,7 @@ const UNITS := {
 		speed = 8.75,
 		radius = 0.4,
 		cost = 25,
+		recruit = { building = "range", level = 1 },
 		up = 35,
 		next = "archer",
 		morale = 35.0,
@@ -94,6 +96,7 @@ const UNITS := {
 		speed = 14.0,
 		radius = 0.45,
 		cost = 30,
+		recruit = { building = "barracks", level = 2 },
 		up = 40,
 		next = "rider",
 		charge = 2.2,
@@ -125,6 +128,7 @@ const UNITS := {
 		speed = 4.75,
 		radius = 0.35,
 		cost = 8,
+		recruit = { building = "barracks", level = 1 },
 		morale = 40.0,
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
@@ -142,6 +146,7 @@ const UNITS := {
 		charge = 2.0,
 		breaks_walls = true, # an army with one can assault a walled city without ladders (campaign siege)
 		cost = 30,
+		recruit = { building = "stable", level = 2 },
 		morale = 50.0,
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
@@ -159,6 +164,7 @@ const UNITS := {
 		speed = 4.5,
 		radius = 0.4,
 		cost = 20,
+		recruit = { building = "range", level = 1 },
 		morale = 30.0,
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
@@ -197,7 +203,7 @@ const UNITS := {
 
 ## Names of the game and the factions (owner's picks 2026-11-14, docs/decisions.md "Names and screens"). One place each.
 const TITLE := "Ashen Banners"
-## hero: the unit key of the faction's hero ("" = none). recruits[i]: unit keys unlocked at barracks level i + 1.
+## hero: the unit key of the faction's hero ("" = none). recruits: the unit keys it hires (the building each needs is the unit's `recruit`).
 const FACTIONS := {
 	"humans": {
 		name = "The Lantern Holds",

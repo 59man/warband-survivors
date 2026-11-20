@@ -44,6 +44,8 @@ func _initialize() -> void:
 		camp.state.factions[ct.owner].gold = gold
 	if full:
 		ct.buildings.barracks = 2
+		ct.buildings.range = 1
+		ct.buildings.stable = 2
 		for k: String in GameData.UNITS:
 			if k != "hero" and GameData.UNITS[k].has("icon"):
 				ct.garrison[k] = 1234

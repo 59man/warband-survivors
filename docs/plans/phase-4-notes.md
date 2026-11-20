@@ -248,3 +248,31 @@ screenshot (`build/shots/p4t7/battle_groups.png`).
    `test_army_tooltip_does_not_repeat_the_faction`.
 6. `test_river_ai`: checks at 20 / 30 / 40 s with `held >= 6 / 4 / 1`; measured seeds 1 to 4 (infantry within 10 m of the mouth)
    20 s 10/8/11/9, 30 s 7/5/7/5, 40 s 3/1/2/1 (the line thins, the Hexers shoot across).
+
+## Task 9: range and stable
+
+The barracks hires infantry, the new Range ranged troops, the new Stable cavalry. Each hired unit has
+`recruit = { building, level }` in `GameData.UNITS`; `Campaign.can_recruit` reads it ("Needs range level 1" and so on, the
+building name lower-cased). `FACTIONS[..].recruits` stays as the list of what a faction hires (the card order); its tiers
+no longer mean a barracks level. Promotion still needs barracks 2. Nothing else differs from the plan.
+- Levels: recruit, swarm barracks 1; squire barracks 2; hunter, shooter range 1; charger stable 2. Range has one level,
+  Stable two (level 1 "Stalls and horses" hires nothing yet; level 2 "Hire cavalry"), so each troop needs its class building
+  at the level it needed barracks before. Cost 150 / 150 + 300 and 2 / 2 + 3 turns like the barracks.
+- Start state: Harrowgate has range 1; the two Dead cities range 1 and stable 2, so what is hired at the start is as before.
+- Old saves: the shape is unchanged (building key to level), so no version bump; a save with barracks 2 and no range keeps
+  its troops and builds a range before it hires more hunters or shooters (`test_old_save_keeps_its_troops`, version 3 file).
+- The computer: `CampaignAI._wanted` builds barracks, then the building of every other class the faction hires, then market
+  and wall; `_cycle` hires what `can_recruit` allows. Minimal on purpose, Task 14 does the real logic. The scripted bot uses
+  `CampaignAI.recruit`, so it needed no change.
+- Town screen: a missing building picture falls back to the empty plot (`barracks_0.png`) in `CityScreen.picture`, no error;
+  Task 13 draws them. Range and stable have no place in `CityLayouts` yet (Task 10), so the plan shows them as name labels;
+  tests `NO_DRAWING_YET` skip the picture and layout-place checks for them. Seven rows no longer fit, so `ROW_PICTURE`
+  went 76 to 56 to keep the buttons inside 1280x800.
+- Help page text names the three buildings. Tests: `tests/test_recruit_buildings.gd`; `test_campaign_ai` (new range and
+  stable test, builder fixtures with range 1 and stable 2), `test_income` (clears range and stable so the Dead do not hire).
+- Campaign before (HEAD) / after, seeds 1 2 3:
+  - before: s1 turns=81 recruited=humans:810,dead:2570; s2 turns=81 humans:960,dead:2280; s3 turns=66 win humans:750,dead:1680
+  - after: s1 turns=81 humans:750,dead:2470; s2 turns=81 humans:910,dead:2240; s3 turns=59 win humans:700,dead:1310
+  - Same cities and winners; the numbers move because the computer now spends gold on range and stable in captured cities.
+- Screenshots `build/shots/p4t9/c_city.png` (seven rows, Range complete, Stable open, labels on the plan) and
+  `c_city_panel.png` (hunter card dimmed because the prop has no range).

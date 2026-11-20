@@ -672,7 +672,8 @@ func _shots(prefix: String) -> void:
 	city_screen.build_button("keep").pressed.emit() # the build confirm (Task 1 of phase 4)
 	await _shot(prefix + "_build_confirm.png")
 	city_screen._confirm.no.pressed.emit()
-	home.buildings.barracks = 2 # a prop for the picture only: promote buttons and every recruit available
+	home.buildings.range = 0
+	home.buildings.barracks = 2 # a prop for the picture only: promote buttons, the infantry open and (no range) the hunter dimmed
 	city_screen.refresh()
 	city_screen.open_panel()
 	await _shot(prefix + "_city_panel.png")
