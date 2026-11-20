@@ -37,7 +37,7 @@ const DETAIL_PICTURE := 120.0
 const DETAIL_HEIGHT := 176.0 # name, two lines of effect, a line of reason and the Build button
 const RED := Color("#a3150c") # a cost the faction cannot pay, what a building needs: red ink readable on parchment
 const LABEL_H := 48.0 # the band at the bottom of a place that holds its name and level
-const FOOT_UP := 44.0 # how much of a picture's top two places keep clear of each other (see _clear_of_places)
+const FOOT_UP := 64.0 # how much of a picture's top two places keep clear of each other (see _clear_of_places)
 const MIN_PICTURE := 120.0 # a picture on the plan is at least this tall (see _fits)
 const NAME_FONT := 18
 const BACKDROP := Color("#14160f")
@@ -692,13 +692,25 @@ static func picture_rect(side: float) -> TextureRect:
 	return t
 
 
-## The picture of a building at a level (0 = the empty plot); a level above the highest shows the highest.
+## The empty plot a free place shows: every building's level 0 is the same drawing.
+static func plot_picture() -> Texture2D:
+	return picture("barracks", 0)
+
+
+## The picture of a building at a level (0 = the empty plot); a level above the highest shows the highest. Kept in
+## `_pictures`: a draw command holds only the texture's RID, so an AtlasTexture that nobody keeps is freed after
+## the call and its picture draws as a flat square.
+static var _pictures := { }
+
+
 static func picture(key: String, level: int) -> Texture2D:
-	var t := AtlasTexture.new() # without the empty border all sixteen pictures share
 	var path := PICTURES % [key, clampi(level, 0, CampaignData.BUILDINGS[key].levels.size())]
-	t.atlas = load(path)
-	t.region = PICTURE_CROP
-	return t
+	if not _pictures.has(path):
+		var t := AtlasTexture.new() # without the empty border all sixteen pictures share
+		t.atlas = load(path)
+		t.region = PICTURE_CROP
+		_pictures[path] = t
+	return _pictures[path]
 
 
 ## The focused building under the list: the picture of its next level, what that level gives, why it cannot be built.
@@ -1214,7 +1226,7 @@ func _draw_ink() -> void:
 	for i in layout.towers.size():
 		_draw_tower(_px(CityLayouts.tower_rect(layout, layout.towers[i])), i < built, _seed + 200 + i)
 	for b in _plots: # the free places: the empty plot
-		_ink.draw_texture_rect(picture("barracks", 0), _picture_px(b), false, PLAN_WASH)
+		_ink.draw_texture_rect(plot_picture(), _picture_px(b), false, PLAN_WASH)
 	for key: String in _places:
 		if _is_structure(key) or _is_ghost(key):
 			continue

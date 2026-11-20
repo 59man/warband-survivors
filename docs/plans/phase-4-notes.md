@@ -470,3 +470,12 @@ Rulings 15 and 16 as planned; the readings it left open:
 - Screenshots `build/shots/p4t13/`: `siege_city.png`, `siege_city_close.png` (all buildings, dark like the other kit pieces),
   `town_village|town|city.png` (the town plan fully built), `pictures.png` / `pictures2.png` (contact sheets).
 - Noticed, not changed: in the city plan the "Stable Level 2" label meets the keep's frame.
+
+### Task 13, fix round 1
+- A free place drew as a flat pale square when a building with the same picture key was built. Cause: `CityScreen.picture` made
+  a new `AtlasTexture` on every call and nobody kept it; a canvas draw command holds only the texture's RID, so the freed
+  texture drew as a flat square. Now the textures are cached in `CityScreen._pictures`. Test: the empty plot picture is a real
+  drawing (clear ground, not a filled square) and `picture` returns the same texture twice. `plot_picture()` is the free place's picture.
+- `FOOT_UP` 44 to 64: the "Stable" name no longer sits under the keep's focus frame in the city plan (shots `town_*.png`).
+- For the owner: in the siege view the new buildings are dark grey blocks like the other kit pieces (the siege light is dim
+  and the kit is untextured vertex colour); no change made.

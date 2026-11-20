@@ -580,6 +580,19 @@ func test_in_the_campaign_scene() -> void:
 	)
 
 
+func test_the_empty_plot_picture_is_a_real_drawing() -> void:
+	var t := CityScreen.plot_picture() as AtlasTexture
+	T.ok(t != null and t.atlas != null and t.get_width() > 0, "the plot picture is a texture")
+	var im := t.atlas.get_image().get_region(t.region)
+	T.ok(not im.is_invisible(), "with pixels in it")
+	T.ok(CityScreen.picture("range", 1) == CityScreen.picture("range", 1), "kept, so a draw command's texture is never freed")
+	var opaque := 0
+	for x in range(0, im.get_width(), 8):
+		for y in range(0, im.get_height(), 8):
+			opaque += 1 if im.get_pixel(x, y).a > 0.5 else 0
+	T.ok(opaque > 100 and opaque < (im.get_width() / 8) * (im.get_height() / 8) * 0.8, "a drawing on a clear ground, not a filled square")
+
+
 ## Every layout size: a free place is an empty plot, a built building stands on its own place, and a building with no
 ## place (not built) has a ghost Button, which draws nothing and takes no click.
 func test_free_places_are_plots_and_buildings_stand_on_places() -> void:
