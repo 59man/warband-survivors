@@ -920,16 +920,21 @@ func auto_resolve() -> Dictionary:
 
 ## The current faction is done: its armies with nobody in them (no troops, no hero, none coming back) disband.
 func end_turn() -> void:
+	_disband_empty(state.current)
+	state.current += 1
+
+
+## The faction's armies with nobody in them (no troops, no hero, none coming back) disband.
+func _disband_empty(faction: int) -> void:
 	state.armies.assign(
 		state.armies.filter(
 			func(a: Dictionary) -> bool:
 				return (
-					a.faction != state.current
+					a.faction != faction
 					or not (a.units.is_empty() and a.hero == "" and a.hero_back <= 0)
 				),
 		)
 	)
-	state.current += 1
 
 
 ## Runs until a person is needed: { kind = "battle", battle }, { kind = "turn", faction }, { kind = "over", winner }.
@@ -986,12 +991,17 @@ func troops(faction: int) -> Dictionary:
 	return all
 
 
-## How many troops a faction's cities support at the normal upkeep: SUPPORT_BASE each plus the farm's.
+## How many troops a faction's cities support at the normal upkeep: SUPPORT_BASE each plus what its buildings with a
+## `support` list give at their levels.
 func support(faction: int) -> int:
 	var n := 0
 	for c: Dictionary in state.cities:
 		if c.owner == faction:
-			n += CampaignData.SUPPORT_BASE + int(CampaignData.BUILDINGS.farm.support[c.buildings.get("farm", 0)])
+			n += CampaignData.SUPPORT_BASE
+			for key: String in CampaignData.BUILDINGS:
+				var b: Dictionary = CampaignData.BUILDINGS[key]
+				if b.has("support"):
+					n += int(b.support[c.buildings.get(key, 0)])
 	return n
 
 
@@ -1041,6 +1051,7 @@ func _desert(faction: int) -> void:
 	for units: Dictionary in stacks:
 		for k: String in units.keys():
 			_add(units, k, -ceili(units[k] * CampaignData.DESERT_SHARE))
+	_disband_empty(faction) # an army deserted empty is no defender or besieger this round
 
 
 func _new_round() -> void:

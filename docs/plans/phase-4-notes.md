@@ -381,3 +381,10 @@ as 25 % of a troop").
 
 - Screenshots `build/shots/p4t11/`: `c_map.png` (map top bar, now "+90 per turn, -30 upkeep"), `town_try.png` (town top bar, eight rows), `town_try2.png`
   (a full village, farm: "No free place"), `c_help3.png` (the Upkeep paragraph).
+
+Task 11, fix round 2 (review): the siege food chip is `UiTheme.WARN` again (BAR_WARN is for the iron bars only); `_desert` now disbands
+the faction's emptied armies (`_disband_empty`, shared with `end_turn`) so an army deserted empty is no defender that round
+(`test_a_defender_army_emptied_by_desertion_no_longer_defends`, `test_desertion_in_a_besieged_garrison`); `support` sums every
+building's `support` list and the help builds its sentence from the data, no `farm` key in rule code; `test_old_save_without_farm`
+goes through `SaveGame` with a SAVE_OLDEST file; `scripted_campaign.gd` exits 1 when a faction is alive with no troops from turn 20 on
+or at the end. The computer building farms stays Task 14.

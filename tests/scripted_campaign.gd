@@ -28,6 +28,7 @@ func _initialize() -> void:
 	var owners_seen: Array[int] = []
 	for city in c.state.cities:
 		owners_seen.append(city.owner)
+	var empty: Array[String] = [] # factions alive with no troops anywhere from turn 20 on: a failure
 	var troops := [] # "turn:humans/dead" men (armies and garrisons) every 10 turns, to see whether upkeep bleeds a side dry
 	var army_ids := { } # faction -> {army id: true}, every army it had
 	var peak := { } # faction -> most armies at once
@@ -70,6 +71,8 @@ func _initialize() -> void:
 				var by: Array[String] = []
 				for f in c.state.factions.size():
 					by.append(str(Campaign.men(c.troops(f))))
+					if c.state.turn >= 20 and c.state.factions[f].alive and Campaign.men(c.troops(f)) == 0:
+						empty.append("%s at turn %d" % [c.state.factions[f].key, c.state.turn])
 				troops.append("%d:%s" % [c.state.turn, "/".join(by)])
 			if r.faction == 0:
 				shared += _hostile_on_one_node(c)
@@ -106,6 +109,13 @@ func _initialize() -> void:
 		"CAMPAIGN_SIEGE seed=%d sieges=%d assaults=%d sallies=%d starved=%d"
 		% [seed, c.stats.sieges, c.stats.assaults, c.stats.sallies, c.stats.starved]
 	)
+	for f in c.state.factions.size():
+		if c.state.factions[f].alive and Campaign.men(c.troops(f)) == 0:
+			empty.append("%s at the end" % c.state.factions[f].key)
+	if not empty.is_empty():
+		print("FAIL scripted campaign: a faction is alive with no troops anywhere: ", ", ".join(empty))
+		quit(1)
+		return
 	quit(0)
 
 

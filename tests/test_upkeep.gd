@@ -4,6 +4,10 @@ extends RefCounted
 
 
 ## Faction 0 with one army and no garrison, `units` in it; gold and every other city as given.
+func setup() -> void:
+	DirAccess.make_dir_recursive_absolute(SAVES)
+
+
 func _camp(units: Dictionary, garrison := { }) -> Campaign:
 	var c := Campaign.create(1)
 	c.state.armies[0].units = units
@@ -163,19 +167,89 @@ func test_an_army_of_ten_is_not_emptied_in_one_round() -> void:
 	T.eq(Campaign.men(c.state.armies[0].units), 21, "one of each type left it")
 
 
+const SAVES := "user://test_upkeep_saves"
+
+
+## A SAVE_OLDEST file (no `farm`, no `slots`) of a village with more buildings than places loads through SaveGame.
 func test_old_save_without_farm() -> void:
 	var c := Campaign.create(1)
-	for ct: Dictionary in c.state.cities:
+	c.state.cities[0].size = "village"
+	c.state.cities[0].buildings = {
+		keep = 3,
+		barracks = 1,
+		range = 1,
+		stable = 1,
+		market = 1,
+		wall = 1,
+	}
+	var d := c.state.to_dict()
+	for ct: Dictionary in d.cities:
 		ct.buildings.erase("farm")
-	var d := Campaign.from_state(CampaignState.from_dict(c.state.to_dict()))
-	T.eq(d.support(0), CampaignData.SUPPORT_BASE, "no farm key is level 0")
-	T.eq(d.can_build(0, "farm"), "", "and can be built")
+		ct.erase("slots")
+	T.eq(
+		SaveGame.write_file(
+			SAVES.path_join("slot1.save"),
+			CampaignData.SAVE_OLDEST,
+			{ version = CampaignData.SAVE_OLDEST, saved_at = 1.0, turn = 1, state = d },
+		),
+		OK,
+		"written",
+	)
+	var got := SaveGame.load_slot("slot1", SAVES)
+	T.eq(got.error, "", "loads")
+	var g := Campaign.new()
+	g.state = got.state
+	T.eq(g.support(0), CampaignData.SUPPORT_BASE, "no farm key is level 0")
+	T.eq(g.free_places(0), 0, "a village over its place limit has no free place")
+	T.eq(g.can_build(0, "farm"), "No free place", "so the farm cannot start there")
+	T.eq(g.can_build(0, "barracks"), "", "but what stands can be upgraded")
+	T.ok(g.upkeep(0) > 0, "upkeep counts")
+
+
+## The Humans besiege Duskhallow (city 3). The Dead's other city holds so many troops they cannot pay.
+func _siege_of_duskhallow() -> Campaign:
+	var c := Campaign.create(1)
+	c.state.armies[0].node = 9
+	c.state.cities[2].garrison = { swarm = 20000 }
+	c.state.cities[3].garrison = { swarm = 20000 }
+	c.state.factions[1].gold = 0
+	T.eq(c.move_army(0, 3).get("kind"), "siege_started", "the march starts a siege")
+	return c
+
+
+func test_desertion_in_a_besieged_garrison() -> void:
+	var c := _siege_of_duskhallow()
+	c.state.factions[0].gold = 100000 # the besiegers pay
+	_round(c)
+	T.eq(c.state.cities[3].garrison.swarm, 19000, "the besieged garrison deserts like any other")
+	T.eq(c.state.cities[3].owner, 1, "and holds")
+
+
+func test_a_defender_army_emptied_by_desertion_no_longer_defends() -> void:
+	var c := _siege_of_duskhallow()
+	c.state.cities[3].garrison = { }
+	var id := c.add_army(1, 3, { recruit = 1 })
+	c.state.factions[0].gold = 100000
+	_round(c)
+	T.eq(c.army_index(id), -1, "the army of one deserted and is gone")
+	T.eq(c.state.cities[3].owner, 0, "nobody defended the city this round: it fell")
 
 
 func test_help_tells_the_upkeep_rule_from_the_data() -> void:
 	var t := CampaignHelp.text()
-	T.ok(t.contains("Upkeep") and t.contains("Farm"), "the help has the upkeep paragraph")
+	T.ok(t.contains("Upkeep"), "the help has the upkeep paragraph")
 	T.ok(t.contains("supports %d troops" % CampaignData.SUPPORT_BASE), "support from the data")
+	var farms := 0
+	for key: String in CampaignData.BUILDINGS:
+		var b: Dictionary = CampaignData.BUILDINGS[key]
+		if b.has("support"):
+			farms += 1
+			var levels: Array = b.support.slice(1)
+			T.ok(
+				t.contains("A %s adds %s" % [b.name, " / ".join(levels.map(str))]),
+				"%s support levels from the data" % b.name,
+			)
+	T.ok(farms > 0, "a building gives support")
 	T.ok(
 		t.contains("%d times" % CampaignData.OVER_SUPPORT_UPKEEP),
 		"over-support factor from the data",

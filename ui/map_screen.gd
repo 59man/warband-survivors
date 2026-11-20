@@ -1246,7 +1246,7 @@ func _siege_section(city: int) -> void:
 		str(ct.food),
 		"Starving: the garrison loses men every turn" if hungry else "Food: %d turns left" % ct.food,
 		Ink.INK,
-		UiTheme.BAR_WARN if hungry else UiTheme.INK,
+		UiTheme.WARN if hungry else UiTheme.INK,
 		"Food",
 		"Food",
 	)
