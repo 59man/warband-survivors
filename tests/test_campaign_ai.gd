@@ -69,26 +69,159 @@ func test_attack_schedule_and_first_sortie() -> void:
 func builder(gold: int, barracks: int, market: int, wall: int) -> Campaign:
 	var c := Campaign.create(1)
 	c.state.factions[1].gold = gold
-	c.state.cities[3].buildings = { keep = 2, barracks = 2, range = 1, stable = 2, market = 2, wall = 2 } # nothing left to build there
-	c.state.cities[2].buildings = { keep = 2, barracks = barracks, range = 1, stable = 2, market = market, wall = wall }
+	c.state.cities[3].buildings = {
+		keep = 2,
+		barracks = 2,
+		range = 1,
+		stable = 2,
+		market = 2,
+		smithy = 2,
+		wall = 2,
+	} # nothing left to build there, and the best smithy for the faction
+	c.state.cities[2].buildings = {
+		keep = 2,
+		barracks = barracks,
+		range = 1,
+		stable = 2,
+		market = market,
+		wall = wall,
+	}
 	return c
 
 
-func test_ai_builds_barracks_then_market_then_wall() -> void:
-	var c := builder(1000, 1, 0, 0)
+func test_ai_builds_barracks_market_smithy_then_wall() -> void:
+	var c := builder(1000, 0, 0, 0)
 	CampaignAI.build(c, 1)
-	T.eq(c.state.cities[2].building.get("key"), "barracks", "barracks first")
-	T.eq(c.state.factions[1].gold, 1000 - 300, "paid level 2")
-	c = builder(1000, 2, 0, 0)
+	T.eq(c.state.cities[2].building.get("key"), "barracks", "barracks first: the Dead hire from it")
+	T.eq(c.state.factions[1].gold, 1000 - 150, "paid level 1")
+	c = builder(1000, 1, 0, 0)
 	CampaignAI.build(c, 1)
-	T.eq(c.state.cities[2].building.get("key"), "market", "then the market")
-	c = builder(1000, 2, 2, 0)
+	T.eq(
+		c.state.cities[2].building.get("key"),
+		"market",
+		"level 1 is all the Dead hire there: the market",
+	)
+	c = builder(1000, 1, 2, 0)
+	c.state.cities[3].buildings.erase("smithy")
+	c.state.cities[2].buildings.erase("smithy")
 	CampaignAI.build(c, 1)
-	T.eq(c.state.cities[2].building.get("key"), "wall", "then the wall")
-	c = builder(1000, 2, 2, 2)
+	T.eq(c.state.cities[2].building.get("key"), "smithy", "then the smithy (income first, wall last)")
+	T.ok(
+		c.state.cities[3].building.is_empty(),
+		"one smithy at a time: its armour is the faction's best",
+	)
+	c = builder(1000, 1, 2, 0)
+	CampaignAI.build(c, 1)
+	T.eq(
+		c.state.cities[2].building.get("key"),
+		"wall",
+		"a smithy elsewhere already gives the armour: the wall",
+	)
+	c = builder(1000, 1, 2, 2)
 	CampaignAI.build(c, 1)
 	T.ok(c.state.cities[2].building.is_empty(), "nothing left to build")
 	T.eq(c.state.factions[1].gold, 1000, "nothing spent")
+
+
+## A farm when the troops weigh near the support (CampaignData.AI.farm_near), not before.
+func test_ai_builds_a_farm_when_its_troops_near_the_support() -> void:
+	var c := builder(1000, 1, 2, 2)
+	T.ok(c.feed(1) < CampaignData.AI.farm_near * c.support(1), "setup: well under the support")
+	CampaignAI.build(c, 1)
+	T.ok(c.state.cities[2].building.is_empty(), "no farm while the support is plenty")
+	c.state.cities[3].garrison.swarm = int(CampaignData.AI.farm_near * c.support(1) * 4.0) # a quarter of a troop each
+	T.ok(c.feed(1) >= CampaignData.AI.farm_near * c.support(1), "setup: near the support")
+	CampaignAI.build(c, 1)
+	T.eq(c.state.cities[2].building.get("key"), "farm", "the farm")
+	var farms := 0
+	for ct: Dictionary in c.state.cities:
+		farms += 1 if ct.building.get("key", "") == "farm" else 0
+	T.eq(farms, 1, "one farm at a time")
+
+
+## The building it cannot pay yet is saved for: hiring leaves its price and a batch in the gold.
+func test_ai_saves_for_a_building_it_cannot_pay_yet() -> void:
+	var c := builder(450, 1, 1, 2) # market level 2: 250, and a batch of 80, and the captain's 200 kept back
+	var before: Dictionary = c.state.cities[2].garrison.duplicate()
+	CampaignAI.economy(c, 1)
+	T.ok(c.state.cities[2].building.is_empty(), "cannot build yet")
+	T.eq(c.state.factions[1].gold, 450, "and nothing is hired with the gold it needs")
+	T.eq(c.state.cities[2].garrison, before, "garrison unchanged")
+	c.state.factions[1].gold = 600
+	CampaignAI.economy(c, 1)
+	T.eq(c.state.cities[2].building.get("key"), "market", "now it builds")
+
+
+## It never hires past what the income pays: upkeep stays under income and no troops desert, over 60 turns.
+func test_the_computer_keeps_upkeep_under_income() -> void:
+	var c := Campaign.create(1)
+	for turn in 60:
+		for f in c.state.factions.size():
+			CampaignAI.economy(c, f)
+			T.ok(c.state.factions[f].gold >= 0, "gold never below 0")
+			T.ok(
+				c.upkeep(f) <= c.income(f),
+				"faction %d turn %d: upkeep %d under income %d"
+				% [f, turn, c.upkeep(f), c.income(f)],
+			)
+		c.state.current = c.state.factions.size() # the round changes: income in, upkeep out
+		c.advance()
+	T.eq(c.stats.deserted, { }, "nobody deserted")
+	for f in c.state.factions.size():
+		T.ok(Campaign.men(c.troops(f)) > 100, "faction %d still has troops" % f)
+
+
+## The captain's price is kept back on every turn a city could raise an army, so the due turn has it.
+func test_ai_keeps_the_captains_price_between_sorties() -> void:
+	var c := Campaign.create(1)
+	c.state.turn = CampaignData.AI.first_attack_turn + 1 # an off turn
+	c.state.factions[1].gold = CampaignData.CAPTAIN_COST + 50
+	CampaignAI.take_turn(c, 1)
+	T.ok(
+		c.state.factions[1].gold >= CampaignData.CAPTAIN_COST,
+		"kept: %d" % c.state.factions[1].gold,
+	)
+
+
+## With a hoard of gold (and Harrowgate's small support) it hires until the upkeep would pass its share of the income,
+## not until the gold is gone.
+func test_the_computer_does_not_spend_a_hoard_into_bankruptcy() -> void:
+	var c := Campaign.create(1)
+	c.state.factions[0].gold = 20000
+	CampaignAI.economy(c, 0)
+	T.ok(
+		c.upkeep(0) <= c.income(0) * CampaignData.AI.upkeep_share,
+		"upkeep %d, income %d" % [c.upkeep(0), c.income(0)],
+	)
+	T.ok(c.state.factions[0].gold > 5000, "gold is left: %d" % c.state.factions[0].gold)
+
+
+## A second army goes out while the first is in the field, from the other city, when a city can raise and fill it.
+func test_ai_raises_a_second_army_when_allowed() -> void:
+	var c := Campaign.create(1)
+	c.state.armies.clear()
+	c.add_army(1, 6, { swarm = 100 }) # a Dead army out in the field
+	c.state.factions[1].gold = CampaignData.CAPTAIN_COST
+	c.state.turn = CampaignData.AI.first_attack_turn
+	CampaignAI.take_turn(c, 1)
+	T.eq(dead_armies(c).size(), 2, "a second army is raised")
+	T.ok(c.state.factions[1].gold < CampaignData.CAPTAIN_COST, "and paid for")
+
+
+func test_ai_raises_no_army_it_cannot_fill() -> void:
+	var c := Campaign.create(1)
+	c.state.armies.clear()
+	for ct: Dictionary in c.state.cities:
+		ct.garrison = { swarm = CampaignData.AI.min_garrison - 1 }
+	sortie_turn(c)
+	T.eq(dead_armies(c).size(), 0, "garrisons under min_garrison send nobody")
+	var limit_c := Campaign.create(1)
+	limit_c.state.armies.clear()
+	var limit := limit_c.army_limit(1)
+	for i in limit:
+		limit_c.add_army(1, 6, { swarm = 10 }) # standing in the field
+	sortie_turn(limit_c)
+	T.eq(dead_armies(limit_c).size(), limit, "and none past the limit")
 
 
 ## The Dead hire ranged troops and cavalry too: after the barracks the computer builds the range and the stable.
@@ -111,16 +244,16 @@ func test_ai_builds_range_and_stable_for_the_troops_it_hires() -> void:
 	T.ok(c.state.cities[2].garrison.get("swarm", 0) > 0, "the barracks still hires")
 
 
-## A city at keep 1 with every building at level 1 builds the keep, then (keep 2) the next level of the first building.
+## A city at keep 1 with every building at level 1 builds the keep, then (keep 2) the next level of the market.
 func test_ai_builds_the_keep_when_it_gates_the_next_level() -> void:
 	var c := builder(1000, 1, 1, 1)
 	c.state.cities[2].buildings.keep = 1
 	CampaignAI.build(c, 1)
-	T.eq(c.state.cities[2].building.get("key"), "keep", "keep 1 caps barracks 2: the keep first")
+	T.eq(c.state.cities[2].building.get("key"), "keep", "keep 1 caps market 2: the keep first")
 	c.state.cities[2].building = { }
 	c.state.cities[2].buildings.keep = 2
 	CampaignAI.build(c, 1)
-	T.eq(c.state.cities[2].building.get("key"), "barracks", "keep 2: barracks 2")
+	T.eq(c.state.cities[2].building.get("key"), "market", "keep 2: market 2")
 	c = builder(1000, 1, 1, 1)
 	c.state.cities[2].buildings.keep = 1
 	c.state.cities[0].buildings = { keep = 1, barracks = 1, market = 1, wall = 1 } # the Humans, a computer for once
@@ -132,20 +265,20 @@ func test_ai_builds_the_keep_when_it_gates_the_next_level() -> void:
 
 func test_ai_keeps_a_recruit_batch_when_building() -> void:
 	var batch: int = GameData.UNITS.swarm.cost * CampaignData.RECRUIT_BATCH
-	var cost: int = CampaignData.BUILDINGS.barracks.levels[1].cost
-	var c := builder(cost + batch - 1, 1, 2, 2)
+	var cost: int = CampaignData.BUILDINGS.market.levels[0].cost
+	var c := builder(cost + batch - 1, 1, 0, 2)
 	CampaignAI.build(c, 1)
 	T.ok(c.state.cities[2].building.is_empty(), "one gold short of cost + a batch: no building")
-	c = builder(cost + batch, 1, 2, 2)
+	c = builder(cost + batch, 1, 0, 2)
 	CampaignAI.build(c, 1)
-	T.eq(c.state.cities[2].building.get("key"), "barracks", "cost + a batch: builds")
+	T.eq(c.state.cities[2].building.get("key"), "market", "cost + a batch: builds")
 	T.eq(c.state.factions[1].gold, batch, "one batch kept")
 
 
 func test_ai_takes_buildings_into_its_turn() -> void:
 	var c := builder(1000, 1, 0, 0)
 	CampaignAI.take_turn(c, 1)
-	T.eq(c.state.cities[2].building.get("key"), "barracks", "take_turn builds")
+	T.eq(c.state.cities[2].building.get("key"), "market", "take_turn builds")
 	T.ok(count(c.state.cities[2].garrison) > 640, "and still hires with the rest")
 
 
@@ -234,7 +367,6 @@ func test_dead_army_arrives() -> void:
 	c.state.cities[0].garrison = { recruit = 10 }
 	var took_ruin := false
 	for i in 30:
-		c.state.factions[1].gold = 5000 # the computer spends all its gold on troops and their upkeep eats the income: it would never have the army's price (Task 14 gives it a real economy)
 		var r := c.advance()
 		if r.kind == "battle":
 			break

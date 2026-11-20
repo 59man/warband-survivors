@@ -335,7 +335,15 @@ const START := {
 ## assaults at assault_odds or better (the odds of the army against the city with its walls, gate, towers and hunger),
 ## else waits; it lifts the siege and marches home when its army is below give_up_share of what it began with. A
 ## besieged city's computer owner sallies at sally_odds or better (the odds of its men in the open field).
+## Its economy (CampaignAI.economy): farm_near: it builds a farm (any building with `support`) once its troops weigh
+## this share of the support; save_max: it holds back the gold for the next building it cannot pay yet when that costs at
+## most this; upkeep_share: it hires no troops that would put its upkeep above this share of its income; min_garrison:
+## men a city needs to send an army out.
 const AI := {
+	farm_near = 0.8,
+	save_max = 400,
+	upkeep_share = 0.6,
+	min_garrison = 150,
 	first_attack_turn = 3,
 	attack_every = 2,
 	keep_home = 0.4,

@@ -4,12 +4,11 @@ extends RefCounted
 ## CampaignData.AI's schedule raise an army (Campaign.raise_army, the same price and limit as a person) in its biggest
 ## garrison and send it at the city it has the best odds against. It has no advantages: the same gold, buildings and
 ## battles as a person (it does read the other side's garrison counts, as the town plan shows them to a person too).
+## Its economy is `economy`: the building order is by need, read from the data fields of the buildings.
 
 
 static func take_turn(c: Campaign, faction: int) -> void:
-	var keep := CampaignData.CAPTAIN_COST if _sortie_due(c, faction) else 0 # the captain's price is kept from spending
-	build(c, faction, keep)
-	recruit(c, faction, keep)
+	economy(c, faction)
 	_sally(c, faction)
 	if not c.state.pending_battle.is_empty():
 		return # a person is needed: nothing else may move this turn
@@ -35,6 +34,14 @@ static func take_turn(c: Campaign, faction: int) -> void:
 			continue
 		_garrison_if_home(c, id)
 	_sortie(c, faction)
+
+
+## Builds and hires with the gold, in this order: the captain's price stays back while an army may still be raised, the
+## buildings it needs are started (`build`), the gold for the next one it cannot pay yet is held back, the rest hires.
+static func economy(c: Campaign, faction: int) -> void:
+	var reserve := CampaignData.CAPTAIN_COST if _may_raise(c, faction) else 0
+	var saved := build(c, faction, reserve)
+	recruit(c, faction, reserve + saved)
 
 
 ## A besieging army: lifts the siege when the besiegers are worn down, else storms when it can (ladders, or Chargers)
@@ -126,39 +133,79 @@ static func sally_odds(c: Campaign, faction: int, ci: int) -> float:
 	return INF if other <= 0.0 else AutoResolve.side_strength(st, 0) / other
 
 
-## Starts buildings in this order of priority (_wanted: barracks, range and stable where the faction hires from them, market, wall; every city that can) when the gold left after
-## it still pays for one batch of the cheapest troop and `keep`. Walls come last: they pay off only when attacked. A
-## wanted building that waits for a higher keep starts that keep instead (on the same terms).
-static func build(c: Campaign, faction: int, keep := 0) -> void:
-	var batch := _cheapest_batch(faction, c) + keep
+## Starts the buildings the faction needs (_wanted, every city that can) when the gold left after it still pays for one
+## batch of the cheapest troop and `keep`. A wanted building that waits for a higher keep starts that keep instead (on
+## the same terms). Returns the gold to hold back for the first wanted building it could not pay yet (its price and a
+## batch), 0 when none or when it costs more than CampaignData.AI.save_max.
+static func build(c: Campaign, faction: int, keep := 0) -> int:
+	var batch := _cheapest_batch(faction, c)
+	var saved := 0
 	for key in _wanted(c, faction):
 		for ci in c.state.cities.size():
-			if c.state.cities[ci].owner != faction:
+			if c.state.cities[ci].owner != faction or not _needed(c, faction, ci, key):
 				continue
 			var want: String = key
 			if c.can_build(ci, key).begins_with("Needs keep"):
 				want = "keep"
-			if c.can_build(ci, want) != "":
+			if c.can_build(ci, want) not in ["", "Not enough gold"]:
 				continue
 			var cost: int = CampaignData \
 					.BUILDINGS[want] \
 					.levels[c.state.cities[ci].buildings.get(want, 0)] \
 					.cost
-			if c.state.factions[faction].gold - cost >= batch:
+			if c.state.factions[faction].gold - cost >= batch + keep:
 				c.start_build(ci, want)
+			elif saved == 0 and cost <= CampaignData.AI.save_max:
+				saved = cost + batch
+	return saved
 
 
-## Barracks first, then the building of each other class the faction hires (range, stable), then market and wall. A
-## minimal rule: Task 14 of phase 4 gives the computer real building logic.
+## The building keys in order of need, read from the data: those that hire a troop of the faction, then those with an
+## `income` list, a `support` list (farms), an `armour` list (smithy), a `gate_hp` list (wall). _needed says per city
+## whether one is wanted now.
 static func _wanted(c: Campaign, faction: int) -> Array[String]:
-	var keys: Array[String] = ["barracks"]
+	var keys: Array[String] = []
 	for tier: Array in GameData.FACTIONS[c.state.factions[faction].key].recruits:
 		for k: String in tier:
 			var b: String = GameData.UNITS[k].recruit.building
 			if b not in keys:
 				keys.append(b)
-	keys.append_array(["market", "wall"])
+	for field: String in ["income", "support", "armour", "gate_hp"]:
+		for key: String in CampaignData.BUILDINGS:
+			if CampaignData.BUILDINGS[key].has(field) and key not in keys:
+				keys.append(key)
 	return keys
+
+
+## Whether the faction wants (the next level of) building `key` in city `ci` now. A building that hires: up to the level
+## its troops need. A farm: once the troops weigh `AI.farm_near` of the support, one at a time. A smithy: while its
+## armour beats the faction's best (the armour is faction-wide), one at a time. Everything else (market, wall): always.
+static func _needed(c: Campaign, faction: int, ci: int, key: String) -> bool:
+	var b: Dictionary = CampaignData.BUILDINGS[key]
+	var level: int = c.state.cities[ci].buildings.get(key, 0)
+	var hired := _hired_level(c, faction, key)
+	if hired > 0:
+		return level < hired
+	if b.has("support") or b.has("armour"):
+		for ct: Dictionary in c.state.cities:
+			if ct.owner == faction and ct.building.get("key", "") == key:
+				return false
+	if b.has("support"):
+		return c.feed(faction) >= CampaignData.AI.farm_near * c.support(faction)
+	if b.has("armour"):
+		return b.armour[mini(level + 1, b.armour.size() - 1)] > c.armour(faction)
+	return true
+
+
+## The highest level of building `key` that a troop the faction hires needs, 0 when none does.
+static func _hired_level(c: Campaign, faction: int, key: String) -> int:
+	var level := 0
+	for tier: Array in GameData.FACTIONS[c.state.factions[faction].key].recruits:
+		for k: String in tier:
+			var need: Dictionary = GameData.UNITS[k].recruit
+			if need.building == key:
+				level = maxi(level, need.level)
+	return level
 
 
 ## What one batch of the faction's cheapest basic troop costs.
@@ -170,7 +217,8 @@ static func _cheapest_batch(faction: int, c: Campaign) -> int:
 
 
 ## Spends the faction's gold down to `keep` on batches, one city after another, each city cycling through its unlocked
-## troops (the first three times, then each other once), until no city can afford any.
+## troops (the first three times, then each other once), until no city can afford any. It hires no batch that would put
+## the upkeep above CampaignData.AI.upkeep_share of the income.
 static func recruit(c: Campaign, faction: int, keep := 0) -> void:
 	var next := { } # city -> how many batches it has hired
 	var bought := true
@@ -185,9 +233,18 @@ static func recruit(c: Campaign, faction: int, keep := 0) -> void:
 				next[ci] = n + 1
 				var key := keys[n % keys.size()]
 				var price: int = GameData.UNITS[key].cost * CampaignData.RECRUIT_BATCH
-				if c.state.factions[faction].gold - price >= keep and c.recruit(ci, key):
+				if (
+					c.state.factions[faction].gold - price >= keep
+					and _affordable_upkeep(c, faction, key) and c.recruit(ci, key)
+				):
 					bought = true
 					break
+
+
+## Whether the upkeep after one more batch of `key` stays within the share of the income the computer allows itself.
+static func _affordable_upkeep(c: Campaign, faction: int, key: String) -> bool:
+	var after := c.upkeep(faction, { key: CampaignData.RECRUIT_BATCH })
+	return after <= c.income(faction) * CampaignData.AI.upkeep_share
 
 
 ## The troops a city may hire: first entry three times, then every other unlocked entry once.
@@ -235,11 +292,6 @@ static func _garrison_if_home(c: Campaign, id: int) -> void:
 	for k: String in a.units.keys():
 		c.transfer(id, k, a.units[k], false)
 	c.state.armies.remove_at(i)
-
-
-static func _in_field(c: Campaign, a: Dictionary) -> bool:
-	var city := c.state.city_at(a.node)
-	return a.target >= 0 or city < 0 or c.state.cities[city].owner != a.faction
 
 
 ## Odds of an army (unit counts) attacking a city: the strength of the army over that of the city's garrison and the
@@ -292,18 +344,12 @@ static func _sortie_units(garrison: Dictionary) -> Dictionary:
 	return units
 
 
-## A sortie is due: it is a turn of the schedule, no army of the faction is in the field, it may have one more and a
-## city of it could raise it (barracks; gold aside, as the price is what take_turn keeps back for it).
-static func _sortie_due(c: Campaign, faction: int) -> bool:
-	var t: int = c.state.turn - CampaignData.AI.first_attack_turn
-	if t < 0 or t % CampaignData.AI.attack_every != 0:
-		return false
+## An army may still be raised: the faction is under its limit and a city of it could raise one (barracks; gold aside,
+## as the price is what `economy` keeps back for it).
+static func _may_raise(c: Campaign, faction: int) -> bool:
 	var n := 0
 	for a: Dictionary in c.state.armies:
-		if a.faction == faction:
-			if _in_field(c, a):
-				return false
-			n += 1
+		n += 1 if a.faction == faction else 0
 	if n >= c.army_limit(faction):
 		return false
 	for i in c.state.cities.size():
@@ -312,20 +358,27 @@ static func _sortie_due(c: Campaign, faction: int) -> bool:
 	return false
 
 
-## When a sortie is due: the largest garrison among the faction's cities that may raise an army (Campaign.raise_army)
-## and have no enemy army near sends all but keep_home of every key as a new army at the city it has the best odds
+## A sortie is due: it is a turn of the schedule and an army may still be raised (armies already in the field do not
+## stop a second one).
+static func _sortie_due(c: Campaign, faction: int) -> bool:
+	var t: int = c.state.turn - CampaignData.AI.first_attack_turn
+	return t >= 0 and t % CampaignData.AI.attack_every == 0 and _may_raise(c, faction)
+
+
+## When a sortie is due: the largest garrison among the faction's cities that may raise an army (Campaign.raise_army),
+## hold AI.min_garrison men and have no enemy army near sends all but keep_home of every key as a new army at the city it has the best odds
 ## against (the nearer on a tie, then the lower index), if that is attack_odds or better, and it marches at once. It
 ## is the turn's last move.
 static func _sortie(c: Campaign, faction: int) -> void:
 	if not _sortie_due(c, faction) or not c.state.pending_battle.is_empty():
 		return
 	var from := -1
-	var most := 0
+	var most: int = CampaignData.AI.min_garrison - 1
 	for i in c.state.cities.size():
 		var n := Campaign.men(c.state.cities[i].garrison)
 		if (
-			c.state.cities[i].owner == faction and n > most and c.can_raise_army(i) == ""
-			and not _threatened(c, i, faction)
+			c.state.cities[i].owner == faction and n > most
+			and c.can_raise_army(i) == "" and not _threatened(c, i, faction)
 		):
 			from = i
 			most = n

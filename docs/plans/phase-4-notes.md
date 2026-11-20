@@ -479,3 +479,51 @@ Rulings 15 and 16 as planned; the readings it left open:
 - `FOOT_UP` 44 to 64: the "Stable" name no longer sits under the keep's focus frame in the city plan (shots `town_*.png`).
 - For the owner: in the siege view the new buildings are dark grey blocks like the other kit pieces (the siege light is dim
   and the kit is untextured vertex colour); no change made.
+
+## Task 14: the computer uses the new city
+
+The computer's turn is `CampaignAI.economy(c, faction)` (build, then hire; `take_turn` calls it, and so does the scripted bot).
+Same actions and prices as a person; nothing is free.
+- **Reserve.** The captain's price (`CAPTAIN_COST`) is kept back on every turn an army may still be raised (`_may_raise`: under the
+  limit, a city with barracks), not only on the schedule's due turn. Before, the computer spent its gold to the last batch each
+  off turn, so the due turn never had 200 (that is why `test_dead_army_arrives` topped the Dead's gold up: the top-up is gone, the
+  test passes honestly).
+- **Build order by need, from the data fields** (`_wanted`, `_needed`; no building key in the rules): buildings that hire a troop
+  the faction hires, only up to the level its troops need (`_hired_level`: the Dead need barracks 1, stable 2, range 1; the Humans
+  barracks 2), then `income` (market), `support` (farm), `armour` (smithy), `gate_hp` (wall). A farm only once the troops weigh
+  `AI.farm_near` (0.8) of the support, one at a time; a smithy only while its armour beats the faction's best (the armour is
+  faction-wide), one at a time. A full city gets nothing (`can_build`: "No free place"); the "Needs keep" fallback is as before.
+- **Saving.** `build` returns the gold to hold back (price of the first wanted building it could not pay yet plus a batch, only
+  when it costs at most `AI.save_max` 400); `recruit` leaves it in the gold. Without it the computer never built after turn 1
+  (it spent every gold on swarm and income 124 never reached 250 + a batch).
+- **Upkeep.** `recruit` hires no batch that puts the upkeep above `AI.upkeep_share` (0.6) of the income
+  (`Campaign.troops/feed/upkeep(faction, extra)`: the same sums with the batch added, no new rule). A 20000 gold hoard buys until
+  upkeep 52 of income 90, then stops (`test_the_computer_does_not_spend_a_hoard_into_bankruptcy`).
+- **Armies.** A sortie no longer waits for an empty field: any turn of the schedule with an army that may be raised (limit
+  1 + cities held) and a city with at least `AI.min_garrison` (150) men sends one, still only at `attack_odds` or better
+  (so a second army needs a worthwhile target). `_in_field` is gone.
+- Tests (`test_campaign_ai.gd`, red first): market before barracks 2 for the Dead, smithy one at a time, farm near the support,
+  saving, captain's price kept on an off turn, a second army, none under `min_garrison` or past the limit, the hoard.
+  `test_the_computer_keeps_upkeep_under_income` (60 turns, both factions, from `Campaign.create`) was green before the change too (the start
+  economy never reached the limit); the hoard test is the one that fails without the cap. Old expectations changed on purpose:
+  barracks 2 is no longer built for the Dead (nothing they hire needs it), `test_computer_pays_for_its_sortie` builds out the
+  cities first (otherwise the gold is saved for the smithy, as designed).
+- Scripted bot (`tests/scripted_campaign.gd`) now hires through `economy` too (it builds markets, farms, smithies like the
+  computer); its raising rule (garrison of 400 men, `HOME_GUARD`) is unchanged. New field `by_turn_30` on `CAMPAIGN_ARMIES`
+  (armies it had by turn 30 / most at once). Tried `HOME_GUARD` 100 (Humans win turn 66-70 in all three seeds, still one army
+  by turn 30) and 50 (Harrowgate lost on turn 8): left at 200.
+- No state shape change, no SAVE_VERSION bump. Campaign-only: fought battles and auto-resolve are untouched
+  (`auto_resolve_check` / `siege_balance` not re-run).
+
+Scripted campaign before (c4676d7) / after, seeds 1 2 3:
+
+| seed | before | after |
+|------|--------|-------|
+| 1 | turn 81, none; recruited humans 680 / dead 1200; armies H 5/2 D 2/1 | turn 81, none; humans 570 / dead 2240; H 3/2 D 6/1; by turn 30 H 1/1 D 2/1 |
+| 2 | turn 81, none; 680 / 1230; H 5/3 D 2/1 | turn 81, none; 600 / 2300; H 2/2 D 7/2; by turn 30 H 1/1 D 2/1 |
+| 3 | turn 81, none; 770 / 1230; H 6/3 D 2/1 | turn 81, none; 740 / 2010; H 3/2 D 5/1; by turn 30 H 1/1 D 2/1 |
+
+Desertion rounds (`CAMPAIGN_DESERT`): 0 / 0 in all three seeds before and after. Dead men at turns 10-80 (seed 1): 1430 1100 1416
+1148 1199 1314 1734 1014. Not met: "both factions at least two armies at once by turn 30". The Dead had two armies by turn 30
+(raised turns 3 and 19) but only one at once, because the only sortie with attack odds in the first 18 turns was the empty ruin
+and the first army was back home by then; the Humans' bot has one, its raising rule needs a 400-man garrison and its income is 90.

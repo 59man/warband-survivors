@@ -988,9 +988,10 @@ func income(faction: int) -> int:
 	return gold
 
 
-## Troops of a faction: unit key to count, over all its armies and garrisons (heroes are not in the counts).
-func troops(faction: int) -> Dictionary:
-	var all := { }
+## Troops of a faction: unit key to count, over all its armies and garrisons (heroes are not in the counts), plus the
+## `extra` ones (what the computer asks "what would the upkeep be if I hired these").
+func troops(faction: int, extra := { }) -> Dictionary:
+	var all := extra.duplicate()
 	for a: Dictionary in state.armies:
 		if a.faction == faction:
 			for k: String in a.units:
@@ -1034,9 +1035,9 @@ func armour(faction: int) -> int:
 
 
 ## What the faction's troops weigh against `support`: each counts its unit's `food` (default 1).
-func feed(faction: int) -> float:
+func feed(faction: int, extra := { }) -> float:
 	var f := 0.0
-	var all := troops(faction)
+	var all := troops(faction, extra)
 	for k: String in all:
 		f += all[k] * float(GameData.UNITS[k].get("food", 1.0))
 	return f
@@ -1044,9 +1045,9 @@ func feed(faction: int) -> float:
 
 ## Gold a faction pays each round. Per troop type over the whole faction, ceil(count / 10) tens pay the type's `upkeep`;
 ## what `feed` weighs above `support` pays OVER_SUPPORT_UPKEEP times (the types share the excess in proportion, rounded up in all).
-func upkeep(faction: int) -> int:
-	var all := troops(faction)
-	var load := feed(faction)
+func upkeep(faction: int, extra := { }) -> int:
+	var all := troops(faction, extra)
+	var load := feed(faction, extra)
 	if load <= 0.0:
 		return 0
 	var base := 0.0
