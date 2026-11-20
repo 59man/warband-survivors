@@ -156,6 +156,34 @@ func test_a_box_let_go_over_the_bar_still_selects() -> void:
 	T.ok(not b.hud.box_visible(), "box gone")
 
 
+## Ruling 10: each command bar card shows its control-group number in a dark tab; a card without one (0) has no tab.
+func test_card_group_number() -> void:
+	var c := UnitCard.new()
+	vp.add_child(c)
+	c.set_troop("sword", 3, 1.0, 0, Color.RED)
+	T.eq(c.group_tab_text(), "", "no tab unless a group number is set")
+	c.group_number = 7
+	T.eq(c.group_tab_text(), "7", "the tab shows the slot")
+	c.group_number = 0
+	T.eq(c.group_tab_text(), "", "0 means no tab again")
+
+
+## Each bar card shows its own slot number, 1 to 9.
+func test_bar_cards_show_their_slot() -> void:
+	var bar := CommandBar.new()
+	bar.theme = UiTheme.make()
+	vp.add_child(bar)
+	var groups: Array[Dictionary] = []
+	for i in Controls.GROUP_SLOTS:
+		groups.append(
+			{ slot = i + 1, icon = "sword", count = 5, strength = 1.0, state = 0, selected = false }
+		)
+	bar.refresh(groups)
+	await settle()
+	for i in Controls.GROUP_SLOTS:
+		T.eq(bar.card(i + 1).group_tab_text(), str(i + 1), "card %d shows its slot" % (i + 1))
+
+
 ## Review Focus 4: nine groups with four-digit counts fit 1280 px, nothing overlaps.
 func test_command_bar_fits() -> void:
 	var bar := CommandBar.new()

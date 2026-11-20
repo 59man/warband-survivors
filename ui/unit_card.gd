@@ -19,6 +19,8 @@ const STRIP := 7.0 # the faction colour along the top
 const COUNT_FONT := 20
 const COIN := 20.0 # the coin of the price line
 const LOSS_H := 28.0 # the extra height of the loss line, and of the price line
+const TAB := Vector2(26, 26) # the control-group tab in the top-left corner
+const TAB_FONT := 18
 
 var kind := "" # the ink icon (Button already has an `icon`)
 var count := 0
@@ -30,6 +32,14 @@ var selected := false:
 		if v != selected:
 			selected = v
 			queue_redraw()
+## The control-group number (1-9) of a command bar card, in a dark tab top left; 0 (the default) shows no tab.
+var group_number := 0:
+	set(v):
+		group_number = v
+		if _tab != null:
+			_tab.text = str(v) if v > 0 else ""
+			_tab.visible = v > 0
+		queue_redraw()
 var shift := false # Shift was down when the current click began
 var hover_light := true # the card brightens under the mouse; off for a card that does nothing on a click
 ## The small card of the map panel (48 x 64): the same drawing at a smaller scale. Set it before the loss or price line.
@@ -43,6 +53,7 @@ var _count: Label
 var _loss: Label
 var _price: Label
 var _priced := false
+var _tab: Label
 
 
 func _init() -> void:
@@ -58,6 +69,18 @@ func _init() -> void:
 	_count.add_theme_font_size_override("font_size", COUNT_FONT)
 	_count.add_theme_color_override("font_color", UiTheme.INK)
 	add_child(_count)
+	_tab = Label.new()
+	_tab.name = "GroupTab"
+	_tab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tab.visible = false
+	_tab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_tab.position = Vector2(BORDER, BORDER)
+	_tab.size = TAB
+	_tab.add_theme_font_override("font", UiTheme.font("bold"))
+	_tab.add_theme_font_size_override("font_size", TAB_FONT)
+	_tab.add_theme_color_override("font_color", UiTheme.TEXT)
+	add_child(_tab)
 	_layout()
 	focus_entered.connect(queue_redraw)
 	focus_exited.connect(
@@ -165,6 +188,10 @@ func count_label() -> Label:
 	return _count
 
 
+func group_tab_text() -> String:
+	return _tab.text
+
+
 func border_colour() -> Color:
 	return [STEADY, AMBER, RED][clampi(state, 0, 2)]
 
@@ -185,6 +212,8 @@ func _draw() -> void:
 	draw_rect(bar, Ink.PAPER_DARK)
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * strength, bar.size.y)), Ink.INK)
 	draw_rect(r.grow(-BORDER / 2.0), border_colour(), false, BORDER)
+	if group_number > 0:
+		draw_rect(Rect2(BORDER, BORDER, TAB.x, TAB.y), Ink.INK)
 	if _priced:
 		Ink.symbol(self, Rect2(5, b.y + 2, COIN, COIN), "coin")
 	if selected or has_focus():

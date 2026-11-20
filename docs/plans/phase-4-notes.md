@@ -223,3 +223,10 @@ Scripted campaign (`tests/scripted_campaign.gd`, new `CAMPAIGN_ARMIES` line: all
 - Shots: `build/shots/p4t6/square.png`, `circle.png`, `wedge.png`, `line.png` (`render_battle_shot.gd --shape=<key>
   --hold --distance=60`, 80 spearmen); `battle_groups.png` (the command bar with the six shape plates), `battle_help4.png`
   (Formations page, F5 to F10), `battle_help9.png` (field rules page with the new shapes).
+
+## Task 7: group number on the cards
+
+Each command bar card shows its control-group number (1 to 9) in a dark tab in the top-left corner, 18 px light text, via
+`UnitCard.group_number` (0 means no tab, so the map and town cards are unchanged); `CommandBar` sets the slot on each card.
+Nothing differs from the plan. The tab sits over the faction strip and clear of the icon and the count in the 1280x800
+screenshot (`build/shots/p4t7/battle_groups.png`).
