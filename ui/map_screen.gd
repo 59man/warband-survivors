@@ -10,8 +10,9 @@ extends Control
 ## Campaign.move_army; ending the turn and opening a city are signals for the scene around it.
 ## The top bar is an iron plate (faction, turn, gold, income, Help); the side panel has small headings (Siege, Army,
 ## Garrison, Buildings) over its parts and shows troops as compact UnitCards (`headings()` lists the ones showing).
-## A / Enter / left click on an army's banner (or on its node): select it. Then A / Enter on a place, or right click:
-## march there (it stops at a hostile army or city: a battle is pending). B, or Esc while an army is selected: clear.
+## A / Enter / left click on an army's banner (or on its node): select it. Then A / Enter on a place, or right click on
+## it: march there (it stops at a hostile army or city: a battle is pending). A left click never marches (no misclick):
+## on a place without the army, or on empty map, it clears the selection. B, or Esc while an army is selected: clear.
 ## Y / C / double click: open an own city. X: end the turn, after a confirm (A yes, B no). Esc / Start with nothing
 ## selected belong to the campaign scene (menu).
 
@@ -38,7 +39,8 @@ const HEADING_FONT := 20
 const RIVER_LENGTH := 84.0 # a river mark on the war map
 const COUNT_FONT := 20
 const BUILDING_PIC := 40.0 # a row of the Buildings list: drawing, name, "level / max"
-const PIN_GAP := 14.0 # between two banners on one place
+const RING := Vector2(112, 94) # half-axes of the ring of pin middles for 2 to RING_MAX armies on one place
+const RING_MAX := 6 # more armies than this on one place share one pin with a count badge
 const GLIDE_TIME := 0.4 # seconds an army marker takes to walk its road
 const ROUND := 100 # other factions' armies are shown rounded to this
 const BACKDROP := Color("#14160f")
@@ -50,13 +52,16 @@ const DECO_EDGE := 34.0 # px kept free along the burnt edge of the map
 var c: Campaign
 var selected := -1 # army id, -1 = none
 var node_buttons: Array[Button] = []
-var confirm_open := false
+var confirm_open: bool:
+	get:
+		return _confirm != null and _confirm.is_open
 
 var _focus_node := -1
 var _locked := false
 var _glide := { } # army id to the marker's centre while it walks
 var _pins := { } # army id to its Button (own armies of the faction whose turn it is)
 var _pin_base := { } # army id to where its pin is stuck in the map
+var _stacks := { } # army id to the ids sharing its pin (one faction's armies on a place with more than RING_MAX)
 var _deco: Array[Dictionary] = []
 var _ground: Control
 var _top: Control
@@ -87,12 +92,9 @@ var _sally: Button
 var _scroll: ScrollContainer
 var _msg: Label
 var _open_city: Button
-var _confirm: Control
+var _confirm: ConfirmDialog
 var _yes: Button
 var _no: Button
-var _confirm_title: Label
-var _confirm_text: Label
-var _on_yes := Callable()
 var _help: CampaignHelp
 
 
@@ -104,7 +106,7 @@ func open(camp: Campaign) -> void:
 	selected = -1
 	_glide.clear()
 	say("")
-	_close_confirm()
+	_confirm.close()
 	lock(false)
 	refresh()
 	_focus_node = c.state.factions[c.state.current].home
@@ -313,6 +315,7 @@ func _build() -> void:
 		b.pressed.connect(_activate.bind(i))
 		b.focus_entered.connect(_on_focus.bind(i))
 		b.gui_input.connect(_node_input.bind(i))
+		b.mouse_entered.connect(_on_hover.bind(i))
 		add_child(b)
 		node_buttons.append(b)
 	_top = _layer(_draw_top)
@@ -526,33 +529,12 @@ func _panel_button(parent: Node, text: String, on_press: Callable) -> Button:
 
 
 func _build_confirm() -> void:
-	_confirm = ColorRect.new()
-	(_confirm as ColorRect).color = Color(0, 0, 0, 0.6)
-	_confirm.visible = false # sized to the viewport in ask(): the map has no size of its own in the scene
+	_confirm = ConfirmDialog.new()
+	_confirm.opened.connect(lock.bind(true))
+	_confirm.closed.connect(lock.bind(false))
 	add_child(_confirm)
-	var centre := CenterContainer.new()
-	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_confirm.add_child(centre)
-	var p := PanelContainer.new()
-	centre.add_child(p)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
-	p.add_child(box)
-	_confirm_title = UiTheme.heading(box, "End turn?")
-	_confirm_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_confirm_text = UiTheme.label(box, "")
-	_confirm_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_confirm_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_confirm_text.custom_minimum_size.x = 476
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	box.add_child(row)
-	_yes = UiTheme.button(row, "Yes", Vector2(230, 52))
-	_yes.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_yes.pressed.connect(_confirmed)
-	_no = UiTheme.button(row, "No", Vector2(230, 52))
-	_no.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_no.pressed.connect(_close_confirm)
+	_yes = _confirm.yes
+	_no = _confirm.no
 
 
 ## City buttons cover their castle (which grows with the keep) and the name under it.
@@ -570,28 +552,53 @@ func _place_cities() -> void:
 			(b.get_theme_stylebox(s) as StyleBoxEmpty).content_margin_top = r.size.y - NAME_H
 
 
-## One pin per army; own armies of the faction whose turn it is also get a focusable, clickable Button on it.
+## One pin per army; own armies of the faction whose turn it is also get a focusable, clickable Button on it. One
+## army stands above its place, two side by side above it, 3 to RING_MAX fan out in a ring round it. With more, each
+## faction's armies there share one pin (with a count badge), laid out the same way. Every pin is kept on the map.
 func _sync_pins() -> void:
 	_pin_base.clear()
-	var font := UiTheme.font("bold")
+	_stacks.clear()
 	for n in CampaignData.MAP.nodes.size():
 		var ids := c.state.armies_at(n)
-		var widths: Array[float] = []
-		var total := 0.0
-		for id in ids:
-			widths.append(
-				font.get_string_size(marker_text(id), HORIZONTAL_ALIGNMENT_LEFT, -1, MARK_FONT).x
-			)
-			total += Ink.banner_rect(Vector2.ZERO, widths[-1]).size.x + PIN_GAP + 8.0
 		var p := node_pos(n)
 		var city := c.state.city_at(n)
-		var y := p.y
+		var top := p.y # one pin: above the castle, or on the stop
+		var mid := p # the ring's middle
 		if city >= 0:
-			y = p.y + CASTLE_DROP - Ink.castle_size(c.state.cities[city].buildings.get("keep", 1)).y - 2.0
-		var x := p.x - total / 2.0 + 4.0
-		for k in ids.size():
-			_pin_base[ids[k]] = Vector2(x, y)
-			x += Ink.banner_rect(Vector2.ZERO, widths[k]).size.x + PIN_GAP + 8.0
+			var h := Ink.castle_size(c.state.cities[city].buildings.get("keep", 1)).y
+			top = p.y + CASTLE_DROP - h - 2.0
+			mid.y = p.y + CASTLE_DROP - h / 2.0
+		var groups: Array = [] # the pins of the place: each an array of the ids sharing it
+		for id in ids:
+			var f: int = c.state.armies[c.army_index(id)].faction
+			var g: Array = groups.filter(
+				func(x: Array) -> bool:
+					return ids.size() > RING_MAX and c.state.armies[c.army_index(x[0])].faction == f,
+			)
+			if g.is_empty():
+				groups.append([id])
+			else:
+				g[0].append(id)
+		var all := Rect2()
+		for k in groups.size():
+			var g: Array = groups[k]
+			var w := _flag_w(g[0])
+			var base := Vector2(p.x - (w + 22.0) / 2.0 + 4.0, top)
+			if groups.size() == 2: # a pair side by side above the place, 8 px apart, clear of its name
+				base.x = p.x - w - 22.0 if k == 0 else p.x + 16.0
+			elif groups.size() > 2:
+				var at := -PI / 2.0 + TAU * k / groups.size()
+				# the pin's middle is (w + 6) / 2 right of its pole and 25 above its foot
+				base = mid + Vector2(cos(at) * RING.x, sin(at) * RING.y) - Vector2((w + 6.0) / 2.0, -25.0)
+			for id: int in g:
+				_pin_base[id] = base
+				if g.size() > 1:
+					_stacks[id] = g
+			all = _pin_rect(base, w) if k == 0 else all.merge(_pin_rect(base, w))
+		var shift := MAP_RECT.end.min(all.end) - all.end # the place's pins together pushed back onto the map
+		shift += MAP_RECT.position.max(all.position + shift) - (all.position + shift)
+		for id in ids:
+			_pin_base[id] += shift
 	for id in _pins.keys():
 		var i := c.army_index(id)
 		if i < 0 or c.state.armies[i].faction != c.state.current:
@@ -615,18 +622,46 @@ func _sync_pins() -> void:
 			add_child(b)
 			move_child(b, _top.get_index() + 1)
 			_pins[id] = b
-		var w := font.get_string_size(marker_text(id), HORIZONTAL_ALIGNMENT_LEFT, -1, MARK_FONT).x
-		var flag := Ink.banner_rect(_pin_base[id], w)
-		var r := Rect2(
-			flag.position.x - 12.0,
-			flag.position.y - 10.0,
-			flag.size.x + 30.0,
-			_pin_base[id].y - flag.position.y + 18.0,
-		)
+		var r := pin_rect(id)
 		var pin: Button = _pins[id]
 		pin.custom_minimum_size = r.size
 		pin.size = r.size
 		pin.position = r.position
+
+
+## The banner's width of an army's pin (its marker text and the flag round it).
+func _flag_w(id: int) -> float:
+	var font := UiTheme.font("bold")
+	var tw := font.get_string_size(marker_text(id), HORIZONTAL_ALIGNMENT_LEFT, -1, MARK_FONT).x
+	return Ink.banner_rect(Vector2.ZERO, tw).size.x
+
+
+## Where a pin stuck at `base` with a banner `w` wide takes clicks: flag, pole and foot.
+static func _pin_rect(base: Vector2, w: float) -> Rect2:
+	var flag := Rect2(base.x, base.y - 58.0, w, 30.0) # Ink.banner_rect
+	return Rect2(
+		flag.position.x - 12.0,
+		flag.position.y - 10.0,
+		flag.size.x + 30.0,
+		base.y - flag.position.y + 18.0,
+	)
+
+
+## Where an army's pin is, in this screen's coordinates.
+func pin_rect(army_id: int) -> Rect2:
+	return _pin_rect(_pin_base[army_id], _flag_w(army_id))
+
+
+## How many armies share this army's pin (more than RING_MAX on its place), 0 when it has its own.
+func stack_count(army_id: int) -> int:
+	return _stacks.get(army_id, []).size()
+
+
+## The army's banner is drawn: it has its own pin, or it is the one shown on a shared pin (the selected army if it is
+## under it, else the first of them).
+func pin_shown(army_id: int) -> bool:
+	var stack: Array = _stacks.get(army_id, [])
+	return stack.is_empty() or army_id == (selected if selected in stack else stack[0])
 
 
 ## Mountain ranges and forests from the map's seed: clusters around random centres, each symbol kept clear of the
@@ -707,12 +742,7 @@ static func _circle_hits_rect(centre: Vector2, radius: float, r: Rect2) -> bool:
 func _unhandled_input(e: InputEvent) -> void:
 	if c == null or not is_visible_in_tree():
 		return
-	if confirm_open:
-		if e.is_action_pressed(&"ui_cancel", false):
-			_close_confirm()
-			get_viewport().set_input_as_handled()
-		return
-	if _locked:
+	if confirm_open or _locked: # the dialog closes itself on Esc
 		return
 	if e.is_action_pressed(&"campaign_help", false):
 		_help.open()
@@ -732,17 +762,39 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func _node_input(e: InputEvent, n: int) -> void:
-	if not e is InputEventMouseButton or not e.pressed:
+	if not e is InputEventMouseButton or not e.pressed or _locked:
 		return
 	if e.button_index == MOUSE_BUTTON_RIGHT:
 		_move_selected(n)
-	elif e.button_index == MOUSE_BUTTON_LEFT and e.double_click:
-		_open(n)
+	elif e.button_index == MOUSE_BUTTON_LEFT:
+		# A left click never marches: the button's own press is swallowed, A / Enter (pad, keyboard) still marches.
+		get_viewport().set_input_as_handled()
+		if e.double_click:
+			_open(n)
+			return
+		say("")
+		var own := _own_army_at(n)
+		selected = own if own >= 0 else -1
+		refresh()
 
 
 func _pin_input(e: InputEvent, id: int) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
 		_move_selected(c.state.armies[c.army_index(id)].node)
+
+
+## A left click on empty map clears the selection; the places and pins take their own clicks.
+func _gui_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and selected >= 0 and not _locked:
+		selected = -1
+		refresh()
+		accept_event()
+
+
+## The pointer over a place with an army selected puts the cursor there, so the march path shows.
+func _on_hover(n: int) -> void:
+	if selected >= 0 and not _locked:
+		node_buttons[n].grab_focus()
 
 
 func _on_focus(n: int) -> void:
@@ -759,6 +811,9 @@ func _on_pin_focus(id: int) -> void:
 
 func _select(id: int) -> void:
 	say("")
+	var stack: Array = _stacks.get(id, [])
+	if selected in stack: # the shared pin of a crowded place (one faction's): each click steps to the next under it
+		id = stack[(stack.find(selected) + 1) % stack.size()]
 	selected = id
 	refresh()
 
@@ -774,13 +829,16 @@ func _activate(n: int) -> void:
 
 
 func _move_selected(n: int) -> void:
-	if selected < 0 or c == null or not c.state.pending_battle.is_empty():
-		return
+	if selected < 0 or c == null or not c.state.pending_battle.is_empty() or not _glide.is_empty():
+		return # nothing selected, a battle pending, or a march still gliding: no double move
 	var a: Dictionary = c.state.armies[c.army_index(selected)]
 	if n == a.node and not _can_take_here(a):
 		return
 	if a.moves_left <= 0:
 		say("This army has no moves left this turn.")
+		return
+	if c.can_march(selected) != "":
+		say(c.can_march(selected))
 		return
 	var steps := c.path(a.node, n)
 	if steps.is_empty():
@@ -832,34 +890,9 @@ func _ask_end_turn() -> void:
 	ask("End turn?", "", "Yes", "No", end_turn_pressed.emit)
 
 
-## The one confirm dialog: title, text, the yes and no buttons; `on_yes` runs on yes. Focus starts on `yes` unless
-## `safe` (a step that cannot be taken back starts on no).
+## The confirm dialog (ConfirmDialog): `on_yes` runs on yes; `safe` starts the focus on no.
 func ask(title: String, text: String, yes: String, no: String, on_yes: Callable, safe := false) -> void:
-	_confirm_title.text = title
-	_confirm_text.text = text
-	_confirm_text.visible = text != ""
-	_yes.text = yes
-	_no.text = no
-	_on_yes = on_yes
-	confirm_open = true
-	lock(true)
-	_confirm.position = Vector2.ZERO
-	_confirm.size = get_viewport_rect().size
-	_confirm.visible = true
-	(_no if safe else _yes).grab_focus()
-
-
-func _close_confirm() -> void:
-	if not confirm_open:
-		return
-	confirm_open = false
-	_confirm.visible = false
-	lock(false)
-
-
-func _confirmed() -> void:
-	_close_confirm()
-	_on_yes.call()
+	_confirm.open(title, text, yes, no, on_yes, safe)
 
 # ---- the markers' walk ----
 
@@ -984,12 +1017,26 @@ func _draw_top() -> void:
 	)
 	for id: int in order:
 		var a: Dictionary = c.state.armies[c.army_index(id)]
+		var stack: Array = _stacks.get(id, [])
+		if not pin_shown(id) and not _glide.has(id):
+			continue # one pin per faction on a crowded place
 		var col := _colour(a.faction)
 		if a.faction == c.state.current and a.moves_left <= 0:
 			col = col.darkened(SPENT_DARKEN)
 		var base: Vector2 = _glide.get(id, _pin_base[id])
-		Ink.banner_pin(ci, base, col, marker_text(id), font, MARK_FONT, id == selected, id)
+		var flag := Ink.banner_pin(ci, base, col, marker_text(id), font, MARK_FONT, id == selected, id)
+		if not stack.is_empty() and not _glide.has(id):
+			_draw_badge(ci, Vector2(flag.end.x + 10.0, flag.position.y), stack.size(), font)
 	_draw_focus(ci)
+
+
+## A count badge (how many armies share a pin) centred at `at`: a dark disc with the number in parchment colour.
+func _draw_badge(ci: CanvasItem, at: Vector2, n: int, font: Font) -> void:
+	ci.draw_circle(at, 15.0, Ink.INK, true, -1.0, true)
+	ci.draw_circle(at, 15.0, Ink.FRESH, false, 2.0, true)
+	var t := str(n)
+	var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, MARK_FONT).x
+	ci.draw_string(font, at + Vector2(-tw / 2.0, 6.0), t, HORIZONTAL_ALIGNMENT_LEFT, -1, MARK_FONT, UiTheme.TEXT)
 
 
 ## The gamepad cursor on a node or a pin: gold between two dark lines, so it shows on parchment and on dark flags.
@@ -1216,7 +1263,7 @@ func _siege_section(city: int) -> void:
 	_siege_note.text = ladder_eta_text(city)
 
 
-## One army of the Army section: its faction's banner and name, then (own army) its troops as cards and its moves left,
+## One army of the Army section: its faction's banner and name (leader, hero, or faction), then (own army) its troops as cards and its moves left,
 ## or (another faction's) the rough count. Shown for the armies on the focused node and for the selected one.
 func _army_block(id: int) -> void:
 	var a: Dictionary = c.state.armies[c.army_index(id)]
@@ -1224,9 +1271,11 @@ func _army_block(id: int) -> void:
 	block.name = "Army%d" % id
 	block.add_theme_constant_override("separation", 4)
 	_armies.add_child(block)
-	var tip := "%s army" % _faction_name(a.faction)
+	var tip := c.army_name(id)
+	if a.leader != "" or a.hero != "": # else the name already is "<faction> army"
+		tip += ", %s army" % _faction_name(a.faction)
 	var col := _colour(a.faction)
-	_chip(block, "banner", "", tip + (", selected" if id == selected else ""), col, UiTheme.INK, "", _faction_name(a.faction))
+	_chip(block, "banner", "", tip + (", selected" if id == selected else ""), col, UiTheme.INK, "", c.army_name(id))
 	var f := _flow(block, "Troops")
 	if a.faction != c.state.current:
 		_chip(f, "helm", marker_text(id), tip, Ink.INK, UiTheme.INK, "", "Troops")

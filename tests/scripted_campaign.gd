@@ -1,11 +1,12 @@
 extends SceneTree
 ## godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1 [--turns=80]
-## A bot plays every "human" faction (hires with all its gold; from turn 6, every 6 turns, marches its army at the
-## nearest city it does not own; a besieging army storms the city whenever it can, else waits); the computer plays the rest (CampaignAI: builds, picks its fights by odds, defends). A battle with a person is calculated when the odds
+## A bot plays every "human" faction (hires with all its gold; from turn 6, every 6 turns, raises an army where it may
+## and marches every army at the nearest city it does not own; a besieging army storms the city whenever it can, else waits); the computer plays the rest (CampaignAI: builds, picks its fights by odds, defends). A battle with a person is calculated when the odds
 ## are AUTO_RESOLVE_ODDS or better, else fought by BattleSim at size 0.25 with every side "ai". Prints a CAMPAIGN line (winner, battles, cities taken, troops hired per faction).
 
 const SIZE := 0.25
 const BATTLE_CAP := 20.0 * 60.0 # sim seconds
+const HOME_GUARD := 200 # men the bot keeps in a city's garrison when it raises an army there
 
 
 func _initialize() -> void:
@@ -27,8 +28,18 @@ func _initialize() -> void:
 	var owners_seen: Array[int] = []
 	for city in c.state.cities:
 		owners_seen.append(city.owner)
+	var army_ids := { } # faction -> {army id: true}, every army it had
+	var peak := { } # faction -> most armies at once
 	while true:
 		var r := c.advance()
+		var now := { }
+		for a: Dictionary in c.state.armies:
+			if not army_ids.has(a.faction):
+				army_ids[a.faction] = { }
+			army_ids[a.faction][a.id] = true
+			now[a.faction] = now.get(a.faction, 0) + 1
+		for f: int in now:
+			peak[f] = maxi(peak.get(f, 0), now[f])
 		for i in c.state.cities.size():
 			if c.state.cities[i].owner != owners_seen[i]:
 				changes += 1
@@ -73,6 +84,12 @@ func _initialize() -> void:
 			winner, changes, ",".join(took), ",".join(hired),
 		]
 	)
+	var armies: Array[String] = []
+	for f in c.state.factions.size():
+		armies.append(
+			"%s:%d/%d" % [c.state.factions[f].key, army_ids.get(f, { }).size(), peak.get(f, 0)],
+		)
+	print("CAMPAIGN_ARMIES seed=%d armies=%s (all armies / most at once)" % [seed, ",".join(armies)])
 	print("CAMPAIGN_NODES seed=%d hostile_shared=%d field=%d" % [seed, shared, c.stats.fields])
 	print(
 		"CAMPAIGN_SIEGE seed=%d sieges=%d assaults=%d sallies=%d starved=%d"
@@ -92,19 +109,36 @@ func _hostile_on_one_node(c: Campaign) -> int:
 	return n
 
 
+## On a march turn the bot first raises an army in every city that may (Campaign.raise_army) and holds at least
+## 2 x HOME_GUARD men, and fills it after hiring with the garrison above HOME_GUARD men; then every army of its marches.
 func _bot_turn(c: Campaign, faction: int) -> void:
+	var t := c.state.turn - 6
+	var march := t >= 0 and t % 6 == 0
+	var raised: Array[int] = []
+	for ci in c.state.cities.size():
+		var garrison: Dictionary = c.state.cities[ci].garrison
+		if (
+			march and c.state.cities[ci].owner == faction and Campaign.men(garrison) >= 2 * HOME_GUARD
+			and c.raise_army(ci) >= 0
+		):
+			raised.append(c.state.armies[-1].id)
 	CampaignAI.recruit(c, faction)
+	for id in raised:
+		var garrison: Dictionary = c.state.cities[c.state.city_at(c.state.armies[c.army_index(id)].node)].garrison
+		var share := 1.0 - float(HOME_GUARD) / Campaign.men(garrison)
+		for k: String in garrison.keys():
+			c.transfer(id, k, floori(garrison[k] * share), true)
 	for a: Dictionary in c.state.armies:
 		var besieged := c.besieged_city(a.id)
 		if a.faction == faction and besieged >= 0: # a besieger storms when it can, else waits
 			c.assault(besieged)
 			return
-	var t := c.state.turn - 6
-	if t < 0 or t % 6 != 0:
+	if not march:
 		return
-	for a: Dictionary in c.state.armies:
-		if a.faction == faction:
+	for a: Dictionary in c.state.armies.duplicate():
+		if a.faction == faction and c.army_index(a.id) >= 0:
 			var target := CampaignAI.target_city(c, faction, a.node)
 			if target >= 0:
 				c.move_army(a.id, c.state.cities[target].node)
-			return
+			if not c.state.pending_battle.is_empty():
+				return

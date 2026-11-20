@@ -9,9 +9,12 @@ const REAR := 2
 
 
 ## Where `a`'s hit lands on `t`: FRONT, FLANK or REAR (GameData.FLANK_COS / REAR_COS). Always FRONT for a shot (a
-## ranged attacker that is not `melee`: its target is inside min_reach, BattleSim.hits_melee) or a structure.
+## ranged attacker that is not `melee`: its target is inside min_reach, BattleSim.hits_melee), a structure or a target
+## in an `all_round` shape (a hollow square or ring: every side is a front).
 static func hit_side(a: SimUnit, t: SimUnit, melee := false) -> int:
 	if (a.ranged and not melee) or t.structure:
+		return FRONT
+	if t.shape != "line" and GameData.SHAPES[t.shape].get("all_round", false):
 		return FRONT
 	var d := t.facing.dot(t.pos.direction_to(a.pos))
 	if d > GameData.FLANK_COS:
@@ -67,8 +70,13 @@ static func damage(a: SimUnit, t: SimUnit, side := -1, melee := false) -> float:
 	if melee or not a.ranged:
 		if s == FLANK:
 			d *= GameData.FLANK_DMG
+			if t.shape != "line":
+				d *= GameData.SHAPES[t.shape].get("flank_taken", 1.0) # a wedge's open sides
 		elif s == REAR:
 			d *= GameData.REAR_DMG
 	if not charge_applies(a, t, s):
 		return d
-	return d * maxf(1.0, a.charge * _guard(a, t, s).get("charge_taken", 1.0)) # a wall's front takes half of it
+	var c := a.charge
+	if a.shape != "line":
+		c *= GameData.SHAPES[a.shape].get("charge_out", 1.0) # a wedge hits harder
+	return d * maxf(1.0, c * _guard(a, t, s).get("charge_taken", 1.0)) # a wall's front takes half of it

@@ -235,7 +235,7 @@ func test_old_save_version_is_refused() -> void:
 	T.ok(CampaignData.SAVE_VERSION >= 2, "version raised")
 	var path := DIR.path_join("old.save")
 	T.eq(
-		SaveGame.write_file(path, CampaignData.SAVE_VERSION - 1, { version = 1 }),
+		SaveGame.write_file(path, CampaignData.SAVE_OLDEST - 1, { version = 1 }),
 		OK,
 		"old file written",
 	)

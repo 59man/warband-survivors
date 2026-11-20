@@ -545,8 +545,8 @@ static func help_tables() -> Array[Dictionary]:
 		)
 		i += 1
 	shape_note = "A band that holds stands in a shape; troops that do not hold are halted first. A unit whose type cannot take the shape\n"
-	shape_note += "stays in line, so a mixed selection changes only what can. Follow, Charge or Halt puts the band back in a line; a new\n"
-	shape_note += "Hold order (moving the band) keeps its shape. The plates above the cards set the shape of held troops too.\n"
+	shape_note += "stays in line, so a mixed selection changes only what can. Follow, Charge or Halt puts the band back in a line (a wedge\n"
+	shape_note += "keeps its shape in a Charge); a new Hold order (moving the band) keeps its shape. The plates above the cards set it too.\n"
 	shape_note += "The numbers of each shape are on the field rules page."
 	var captain: Array = [
 		["Switch Captain mode and Command mode", h.call(&"mode"), [&"mode"]],
@@ -735,6 +735,29 @@ static func _field_help2() -> String:
 		sh.loose.ranged_in,
 		sh.loose.dmg_out,
 	]
+	var who := func(k: String) -> String: # "infantry and ranged"
+		var names: Array[String] = []
+		for c: String in sh[k].classes:
+			names.append(GameData.GROUP_NAMES[c].to_lower())
+		return " and ".join(names)
+	t += "\n%s and %s (%s): men on the edge of a hollow figure, facing out. Every hit on them is a front hit: no flank or rear damage,\n" % [
+		sh.square.name,
+		sh.circle.name,
+		who.call("square"),
+	]
+	t += "braced all round. The square walks at x%.1f speed and takes x%.1f of a charge bonus; the ring walks at x%.1f speed and takes x%.1f.\n" % [
+		sh.square.speed,
+		sh.square.charge_taken,
+		sh.circle.speed,
+		sh.circle.charge_taken,
+	]
+	t += "%s (%s): a triangle, point first, at x%.1f speed. Its charge bonus is x%.2f, flank hits on it do x%.1f; it keeps its shape in a Charge." % [
+		sh.wedge.name,
+		who.call("wedge"),
+		sh.wedge.speed,
+		sh.wedge.charge_out,
+		sh.wedge.flank_taken,
+	]
 	var rv: Dictionary = GameData.RIVER
 	t += "\n%s: %s\nIt is %d m wide, the bridge %d m, the ford %d m. A band held in the water stands on the nearest bank." % [
 		rv.name.to_upper(),
@@ -792,6 +815,9 @@ static func _siege_help2() -> String:
 		GameData.STAIR_TIME
 	)
 	t += "Follow, Charge or a Hold on the ground bring troops on the wall down by the nearest door; Halt keeps them up. Nobody passes a door with a foe standing on it.\n"
+	t += "The Captain uses the doors too: in Captain mode the same right click takes him up, and stopping him in a door's spot (on the wall-top, its top) for %s s climbs it.\n" % String.num(
+		GameData.STAIR_ENTER
+	)
 	var climbers: Array[String] = []
 	for g: String in GameData.CLIMB_GROUPS:
 		climbers.append(GameData.GROUP_NAMES.get(g, "the hero").to_lower())
@@ -801,6 +827,10 @@ static func _siege_help2() -> String:
 		GameData.LADDER_CLIMBERS,
 	]
 	t += "A charging one that cannot reach its foe goes to the nearer of the gate and a ladder with a free place; any one at a foot climbs.\n"
+	t += "The computer sends up to %d infantry a ladder from the start, the rest at the gate; holding a town, it sends %d infantry up the stairs to a ladder with foes at its foot.\n" % [
+		GameData.AI_LADDER_COLUMN,
+		GameData.AI_LADDER_HELP,
+	]
 	t += "%d climbers in the town who stand at the inner gate for %d s with no defender there open it for good.\n" % [
 		GameData.GATE_OPENERS,
 		roundi(GameData.GATE_OPEN_TIME),

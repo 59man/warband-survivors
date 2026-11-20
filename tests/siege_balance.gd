@@ -6,7 +6,8 @@ extends SceneTree
 ## SIEGE case=<name> wins=<defender wins>/<seeds> gate_break_s=<median over all seeds, a gate
 ## that held = never; - when that is never> time_s=<median> breaks=<n> lost_whole=<defender losses
 ## with the gate whole> attackers=<count> ratio=<x> target="<the case's target>"
-## gate_time is the walls_hold battles read for their gate break time (not run twice). Targets: docs/plans/phase-2-sieges.md.
+## gate_time is the walls_hold battles read for their gate break time (not run twice). Targets: docs/plans/phase-2-sieges.md;
+## the assault with --ladders above 0: LADDER_ASSAULT_TARGET (phase 4 Ruling 8).
 
 # About 105 units, so the assault's 2.5 x Dead army keeps the battle within GameData.MAX_BATTLE_UNITS, like a real one.
 # String keys, not `spearman = 21`: BattleSim._expand sorts the keys, and StringName keys sort by address, so the
@@ -25,6 +26,9 @@ const CASES := {
 	assault = { wall = 1, towers = 2, ratio = 2.5, target = "defender wins <= 1/5, lost_whole=0" },
 }
 const GATE_TIME_TARGET := "gate_break_s 30 to 120"
+# Phase 4 Ruling 8: with ladders the assault may also be won over the wall, so lost_whole is not asked; breaks counts a
+# gate opened from inside by climbers as well as one battered down.
+const LADDER_ASSAULT_TARGET := "defender wins <= 1/5, breaks >= 2"
 
 static var ladders := 0 # the attacker's ladders in every case (--ladders)
 
@@ -47,7 +51,10 @@ func _initialize() -> void:
 		var tc := Time.get_ticks_msec()
 		for s in range(1, seeds + 1):
 			runs.append(_run(CASES[name], s))
-		_print(name, runs, CASES[name], CASES[name].target)
+		var target: String = CASES[name].target
+		if name == "assault" and ladders > 0:
+			target = LADDER_ASSAULT_TARGET
+		_print(name, runs, CASES[name], target)
 		print(
 			"SIEGE_WALLCLOCK case=%s s_per_battle=%.1f"
 			% [name, (Time.get_ticks_msec() - tc) / 1000.0 / seeds]

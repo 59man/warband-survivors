@@ -2,7 +2,7 @@ class_name SaveGame
 extends RefCounted
 ## Campaign saves, one file per slot. A file is MAGIC, the version (32 bit), the SHA-256 of the body, then the body
 ## (var_to_bytes of {version, saved_at, turn, state}). Version and checksum are checked before the body is decoded,
-## so an old, cut-off or damaged file is refused with a plain message and the engine never decodes garbage.
+## so a too old, cut-off or damaged file is refused with a plain message and the engine never decodes garbage.
 ## error: "" (loaded), "missing", "damaged" or "old_version"; message(error) is what the person reads.
 
 const DIR := "user://saves"
@@ -94,10 +94,10 @@ static func _read(path: String) -> Dictionary:
 	if b.size() <= HEADER or b.slice(0, 4).get_string_from_ascii() != MAGIC:
 		return { error = "damaged", data = { } }
 	var version := b.decode_u32(4)
-	if version < CampaignData.SAVE_VERSION:
+	if version < CampaignData.SAVE_OLDEST:
 		return { error = "old_version", data = { } }
 	var body := b.slice(HEADER)
-	if version != CampaignData.SAVE_VERSION or b.slice(8, HEADER) != _checksum(body):
+	if version > CampaignData.SAVE_VERSION or b.slice(8, HEADER) != _checksum(body):
 		return { error = "damaged", data = { } }
 	var data: Variant = bytes_to_var(body)
 	if not (data is Dictionary and data.get("state") is Dictionary):

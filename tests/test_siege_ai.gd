@@ -10,6 +10,7 @@ func siege(
 	walls := 1,
 	a_at := Vector2(-75, 0),
 	gate_hp := 3000.0,
+	ladders := 0,
 ) -> BattleSim:
 	var st := BattleSetup.new()
 	st.seed = 5
@@ -18,6 +19,7 @@ func siege(
 		{ faction = "dead", controller = "ai", hero = "", units = defenders },
 	]
 	st.add_city(CityLayouts.TOWN, 1, walls, gate_hp)
+	st.ladders = ladders
 	st.sides[0].at = st.keep.pos + a_at
 	return BattleSim.new(st)
 
@@ -176,9 +178,10 @@ func test_a_town_without_walls_charges() -> void:
 	T.eq(s.order_of(1, "rng"), BattleSim.Order.CHARGE, "archers charge")
 
 
-## One archer against one spearman in the keep's yard behind a closed gate: nobody can reach anybody.
+## One spearman against one spearman in the keep's yard behind a closed gate: nobody can reach anybody (an archer's arc
+## shot would clear the wall).
 func test_the_time_limit_ends_a_stalemate() -> void:
-	var s := siege({ archer = 1 }, { spearman = 1 })
+	var s := siege({ spearman = 1 }, { spearman = 1 })
 	s.sides[1].controller = "human" # stays in the keep's yard, where it was placed
 	T.ok(
 		s.deploy_line(1, s.group_ids(1, "inf"), s.keep.pos, s.keep.pos),
@@ -226,4 +229,91 @@ func test_riders_batter_the_gate_when_no_infantry_is_left() -> void:
 	T.ok(
 		s.gate.hp < s.gate.max_hp,
 		"the gate took damage (%.0f / %.0f)" % [s.gate.hp, s.gate.max_hp],
+	)
+
+
+## Ruling 7 and 8 of phase 4: the defence preset brings two ladders, and the computer attacker sends column_men of its
+## infantry to them from the start (split evenly), so a man is on a ladder within 60 s.
+func test_defence_attacker_climbs_within_60_s() -> void:
+	var st := Presets.make("defence", 1, 0.25)
+	T.eq(st.ladders, 2, "the defence preset brings two ladders")
+	T.eq(Presets.make("siege", 1, 0.25).ladders, 2, "the siege preset too")
+	for d in st.sides:
+		d.controller = "ai"
+	var s := BattleSim.new(st)
+	var att := 1 - s.defender
+	var inf := s.group_ids(att, "inf").size()
+	s.step()
+	var at_foot: Array[int] = [0, 0]
+	for u in s.units: # the dead too: the wall's first volley falls in the same step
+		if u.side != att or u.cls != "inf" or u.band == -1:
+			continue
+		var b: Dictionary = s.sides[att].bands[u.band]
+		for k in 2:
+			if b.order == BattleSim.Order.HOLD and b.anchor.distance_to(s._foot(k)) < 1.0:
+				at_foot[k] += 1
+	T.eq(
+		at_foot[0] + at_foot[1],
+		SideAI.column_men(2, inf),
+		"the ladder columns of %d infantry" % inf,
+	)
+	T.ok(
+		SideAI.column_men(2, inf) < roundi(GameData.AI_LADDER_SHARE * inf),
+		"capped by AI_LADDER_COLUMN",
+	)
+	T.ok(absi(at_foot[0] - at_foot[1]) <= 1, "split evenly: %s" % [at_foot])
+	var climbed := false
+	while s.time < 60.0 and not climbed:
+		s.step()
+		for u in s.units:
+			if u.side == att and not u.dead and (u.climb > 0.0 or u.on_wall or u.went_down):
+				climbed = true
+				break
+	T.ok(climbed, "an attacker climbed by %.1f s" % s.time)
+
+
+## Ruling 8: attackers at the foot of ladder 0 (a person's, holding there): the computer defender sends infantry from the
+## ground up the stairs to that ladder's top, and none to ladder 1, where nobody stands.
+func test_defender_sends_wall_infantry_to_a_threatened_ladder() -> void:
+	var s := siege({ spearman = 10 }, { spearman = 30 }, 1, Vector2(-75, 0), 3000.0, 2)
+	s.sides[0].controller = "human"
+	iron_gate(s)
+	var ids := s.group_ids(0, "inf")
+	var at := s._foot(0) + s._out * 6.0 # outside LADDER_R: they wait at the foot, nobody climbs
+	for id in ids:
+		s.units[id].pos = at
+	s.order_units(0, ids, BattleSim.Order.HOLD, at)
+	var near := func(k: int) -> int:
+		var n := 0
+		for u in living(s, 1, "inf"):
+			var p := u.up_to if u.up_to != Vector2.INF else u.slot
+			if (
+				(u.on_wall or u.up_to != Vector2.INF)
+				and p.distance_to(s._top(k)) <= GameData.WALL_FIGHT_R
+			):
+				n += 1
+		return n
+	var guards: int = GameData.LADDER_GUARDS.inf
+	T.eq(near.call(0), guards, "only the guards at the start")
+	run(s, 15 * 30)
+	T.ok(near.call(0) > guards, "infantry sent to the threatened ladder: %d" % near.call(0))
+	var up := 0
+	for u in living(s, 1, "inf"):
+		up += 1 if u.on_wall and u.pos.distance_to(s._top(0)) <= GameData.WALL_FIGHT_R else 0
+	T.ok(up > guards, "and up there by the stairs: %d" % up)
+	T.eq(near.call(1), guards, "none to the quiet ladder")
+
+
+## Climbers in the town too few to open the gate are no batterers: with no attacking infantry left outside the walls,
+## the waiting riders batter the gate (the campaign siege that stood 900 s in phase 4 Task 5).
+func test_riders_batter_when_the_only_infantry_is_in_the_town() -> void:
+	var s := siege({ rider = 10, spearman = 2 }, { rider = 3 })
+	for u in living(s, 0, "inf"):
+		u.hp = 1.0e9
+		s._go_down(u, s.gate_inside(2.0))
+	run(s, 30 * 30)
+	T.eq(living(s, 0, "inf").size(), 2, "the two stay in the town")
+	T.ok(
+		s.gate.hp < s.gate.max_hp,
+		"the riders battered it (%.0f / %.0f)" % [s.gate.hp, s.gate.max_hp],
 	)

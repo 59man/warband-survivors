@@ -400,7 +400,7 @@ func test_a_computer_besieger_round_trips_through_a_save() -> void:
 
 
 func test_a_version_2_save_is_refused() -> void:
-	T.eq(CampaignData.SAVE_VERSION, 3, "version 3")
+	T.ok(CampaignData.SAVE_OLDEST > 2, "version 2 is too old")
 	var path := DIR.path_join("slot3.save")
 	T.eq(SaveGame.write_file(path, 2, { version = 2 }), OK, "old file written")
 	var got := SaveGame.load_slot("slot3", DIR)

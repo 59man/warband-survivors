@@ -44,7 +44,7 @@ func army_index(id: int) -> int:
 
 
 ## A new army on a node; returns its id.
-func add_army(faction: int, node: int, units: Dictionary, hero := "") -> int:
+func add_army(faction: int, node: int, units: Dictionary, hero := "", leader := "") -> int:
 	var id := state.next_army_id
 	state.next_army_id += 1
 	state.armies.append(
@@ -57,9 +57,79 @@ func add_army(faction: int, node: int, units: Dictionary, hero := "") -> int:
 			node = node,
 			moves_left = CampaignData.ARMY_MOVES,
 			target = -1,
+			leader = leader,
 		},
 	)
 	return id
+
+
+## How many armies a faction may have before it can raise no more: 1 + the cities it holds.
+func army_limit(faction: int) -> int:
+	return 1 + state.cities.filter(
+		func(ct: Dictionary) -> bool:
+			return ct.owner == faction,
+	).size()
+
+
+## "" when the city's owner may raise an army here, else the reason to show.
+func can_raise_army(city: int) -> String:
+	var owner: int = state.cities[city].owner
+	if owner < 0:
+		return "Not available here"
+	if state.cities[city].buildings.get("barracks", 0) < 1:
+		return "Needs barracks level 1"
+	var limit := army_limit(owner)
+	var have := state.armies.filter(
+		func(a: Dictionary) -> bool:
+			return a.faction == owner,
+	).size()
+	if have >= limit:
+		return "At most %d armies (1 + cities held)" % limit
+	if state.factions[owner].gold < CampaignData.CAPTAIN_COST:
+		return "Not enough gold"
+	return ""
+
+
+## The city's owner pays CAPTAIN_COST for a new army on the city's node: no hero, no troops (they move in from the
+## garrison), a captain from CAPTAIN_NAMES as its leader. It disbands at the end of its faction's turn while it has
+## nobody. Returns its id, -1 when not allowed (can_raise_army says why).
+func raise_army(city: int) -> int:
+	if can_raise_army(city) != "":
+		return -1
+	var owner: int = state.cities[city].owner
+	state.factions[owner].gold -= CampaignData.CAPTAIN_COST
+	var names: Array = CampaignData.CAPTAIN_NAMES.get(state.factions[owner].key, [])
+	var taken := state.armies.map(
+		func(a: Dictionary) -> String:
+			return a.leader if a.faction == owner else "",
+	)
+	var leader := "" # a faction with no names is called by its faction (army_name)
+	if not names.is_empty():
+		leader = names[state.next_army_id % names.size()]
+		for n: String in names:
+			if not n in taken:
+				leader = n
+				break
+	return add_army(owner, state.cities[city].node, { }, "", leader)
+
+
+## "" when the army may march, else the reason: an army with no troops and no hero (a raised army before troops move
+## in) stays where it is, so it cannot walk into an empty city and take it.
+func can_march(id: int) -> String:
+	var a: Dictionary = state.armies[army_index(id)]
+	if a.units.is_empty() and a.hero == "":
+		return "This army has nobody in it: move troops into it in a town first."
+	return ""
+
+
+## What an army is called: its captain, else its hero's name, else its faction's army.
+func army_name(id: int) -> String:
+	var a: Dictionary = state.armies[army_index(id)]
+	if a.leader != "":
+		return a.leader
+	if a.hero != "":
+		return GameData.UNITS[a.hero].name
+	return "%s army" % GameData.FACTIONS[state.factions[a.faction].key].name
 
 # ---- city actions ----
 
@@ -212,10 +282,11 @@ func path(from_node: int, to_node: int) -> Array[int]:
 ## city it enters is taken. Returns { } or the battle, also put in state.pending_battle: {kind ("field"|"siege"),
 ## node, city (-1 for field), attacker (army id), attacker_armies (ids), defender_faction, defender_armies (ids)}. An
 ## army that has not arrived keeps `target`; arrival clears it. Sent to the node it stands on (the winner of a field
-## battle there keeps that node as its target), it arrives there again: it besieges or takes the city.
+## battle there keeps that node as its target), it arrives there again: it besieges or takes the city. An army that
+## may not march (can_march) does not move at all.
 func move_army(army: int, to_node: int) -> Dictionary:
 	var a: Dictionary = state.armies[army_index(army)]
-	if not state.pending_battle.is_empty():
+	if not state.pending_battle.is_empty() or can_march(army) != "":
 		return { }
 	_sync_sieges()
 	var steps := path(a.node, to_node)
@@ -807,8 +878,17 @@ func auto_resolve() -> Dictionary:
 # ---- the turn loop ----
 
 
-## The current faction is done.
+## The current faction is done: its armies with nobody in them (no troops, no hero, none coming back) disband.
 func end_turn() -> void:
+	state.armies.assign(
+		state.armies.filter(
+			func(a: Dictionary) -> bool:
+				return (
+					a.faction != state.current
+					or not (a.units.is_empty() and a.hero == "" and a.hero_back <= 0)
+				),
+		)
+	)
 	state.current += 1
 
 

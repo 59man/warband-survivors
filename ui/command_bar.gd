@@ -91,6 +91,7 @@ func _init() -> void:
 	var cards := _row(box)
 	for i in Controls.GROUP_SLOTS:
 		var c := UnitCard.new()
+		c.group_number = i + 1
 		c.visible = false
 		c.pressed.connect(
 			func() -> void:

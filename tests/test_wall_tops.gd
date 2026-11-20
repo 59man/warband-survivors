@@ -169,7 +169,8 @@ func test_wall_units_never_move() -> void:
 ## Group orders (give_order: the computer's) skip wall units; a person's order to them followed at once by Halt leaves
 ## them on the wall where they stand (a ground order alone takes them down the stairs: test_stairs.gd).
 func test_orders_skip_wall_units() -> void:
-	var s := siege({ spearman = 10 }, { archer = 300 })
+	# the foe stands beyond bow reach (75 m), else a charging archer is already in range and stays put
+	var s := siege({ spearman = 10 }, { archer = 300 }, "human", 1, Vector2(-200, 0))
 	var wall: Array[int] = []
 	var at := { }
 	for u in on_wall(s):

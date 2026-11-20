@@ -9,7 +9,8 @@ extends Node
 ## Dev aid: `-- --campaign-shot=<prefix> [--battle-panels]` (given to the main menu; the flag adds _battle_field.png and the two
 ## result panels _result_victory.png and _result_defeat.png) saves <prefix>_map.png, _path.png,
 ## _city.png, _city_panel.png, _menu.png, _help.png (and _help2.png, _help3.png: the other help pages), _siege_waiting.png, _siege_ready.png, _siege_own.png (the side panel in a
-## siege), _battle_sally.png and _battle.png (the pre-battle panel), then quits. It saves to
+## siege), _battle_sally.png and _battle.png (the pre-battle panel), with `--raise` also _raise_panel.png,
+## _raise_picker.png, _raise_map2.png and _raise_map.png, then quits. It saves to
 ## user://shot_saves, never to the real slots. With `--shot=<prefix2>` as well it then fights that siege and Battle
 ## takes its pictures.
 
@@ -656,6 +657,8 @@ func _shots(prefix: String) -> void:
 		map.army_pin(current.state.armies[-1].id).pressed.emit()
 		await _shot(prefix + "_many_selected.png")
 		map.selected = -1
+	if "--raise" in OS.get_cmdline_user_args():
+		await _raise_shots(prefix)
 	map.army_pin(current.state.armies[0].id).pressed.emit() # select the army by its banner, as A does
 	map.node_buttons[5].grab_focus()
 	await _shot(prefix + "_path.png")
@@ -666,6 +669,9 @@ func _shots(prefix: String) -> void:
 	city_screen.refresh()
 	city_screen.build_button("barracks").grab_focus() # a disabled place: its reason shows
 	await _shot(prefix + "_city.png")
+	city_screen.build_button("keep").pressed.emit() # the build confirm (Task 1 of phase 4)
+	await _shot(prefix + "_build_confirm.png")
+	city_screen._confirm.no.pressed.emit()
 	home.buildings.barracks = 2 # a prop for the picture only: promote buttons and every recruit available
 	city_screen.refresh()
 	city_screen.open_panel()
@@ -738,6 +744,36 @@ func _shots(prefix: String) -> void:
 			_fight() # Battle reads --shot itself
 			return
 	get_tree().quit()
+
+
+## `--raise` (phase 4 Task 2): the town panel after raising an army (_raise_panel.png) and its army picker open
+## (_raise_picker.png), the map with two own armies in Harrowgate (_raise_map2.png), then with three and one in the
+## field (_raise_map.png). Props for the pictures only: gold, the ruin held (room for a third army), the army in the
+## field.
+func _raise_shots(prefix: String) -> void:
+	var own: int = current.state.current
+	current.state.factions[own].gold = 2000
+	current.state.cities[1].owner = own
+	show_city(0)
+	city_screen.open_panel()
+	city_screen.raise_plate().pressed.emit()
+	city_screen.garrison_card("recruit").pressed.emit()
+	city_screen.garrison_card("hunter").pressed.emit()
+	await _shot(prefix + "_raise_panel.png")
+	city_screen.army_picker().show_popup()
+	await _shot(prefix + "_raise_picker.png")
+	city_screen.army_picker().get_popup().hide()
+	_close_city()
+	map.refresh()
+	await _shot(prefix + "_raise_map2.png")
+	show_city(0)
+	city_screen.open_panel()
+	city_screen.raise_plate().pressed.emit()
+	city_screen.garrison_card("recruit").pressed.emit()
+	_close_city()
+	current.add_army(own, 5, { spearman = 30, archer = 20 })
+	map.refresh()
+	await _shot(prefix + "_raise_map.png")
 
 
 func _shot(path: String) -> void:

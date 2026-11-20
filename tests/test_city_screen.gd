@@ -163,7 +163,14 @@ func test_detail_follows_the_focus_and_builds() -> void:
 	T.eq((s._big.texture as AtlasTexture).atlas.resource_path, CityScreen.PICTURES % ["market", 2], "next level's picture")
 	T.eq(s._d_build.text, "Build level 2", "Build button")
 	s._d_build.pressed.emit()
-	T.eq(c.state.factions[0].gold, 150, "the Build button builds: 400 - 250")
+	T.ok(s._confirm.is_open, "the Build button asks first")
+	T.eq(c.state.factions[0].gold, 400, "and has spent nothing")
+	T.ok(s._confirm.no.has_focus(), "Cancel is focused")
+	s._confirm.no.pressed.emit()
+	T.ok(not s._confirm.is_open and c.state.factions[0].gold == 400, "Cancel builds nothing")
+	s._d_build.pressed.emit()
+	s._confirm.yes.pressed.emit()
+	T.eq(c.state.factions[0].gold, 150, "Build builds: 400 - 250")
 	T.eq(s._d_build.text, "Building...", "and shows it")
 	s.build_button("barracks").grab_focus()
 	T.eq(s._msg.text, "Already building", "a blocked building says why under its effect")
@@ -244,6 +251,10 @@ func test_market_build_costs_gold_and_shows_turns() -> void:
 	)
 	T.ok(not s.build_button("market").disabled, "market may be built")
 	s.build_button("market").pressed.emit()
+	T.ok(s._confirm.is_open, "a click on a place asks first")
+	T.eq(s._confirm._title.text, "Build Market level 2?", "the title names the building and level")
+	T.eq(s._confirm._text.text, "250 gold, 3 turns.", "the text gives cost and turns")
+	s._confirm.yes.pressed.emit()
 	T.eq(c.state.factions[0].gold, 150, "gold 400 - 250")
 	T.ok(
 		"Building: 3 turns" in s.row_text("market"),
@@ -507,6 +518,8 @@ func test_text_size_and_bounds() -> void:
 	_check_text_and_bounds(s, "panel")
 	s.close_panel()
 	s.build_button("market").pressed.emit()
+	_check_text_and_bounds(s, "the build confirm")
+	s._confirm.yes.pressed.emit()
 	_check_text_and_bounds(s, "plan while building")
 
 
@@ -545,3 +558,44 @@ func test_every_building_has_a_place_in_every_layout():
 				key in ["keep", "wall", "towers"] or key in pieces,
 				"%s has a place in a %s" % [key, size],
 			)
+
+
+func test_a_fast_second_click_cannot_hit_build() -> void:
+	var c := Campaign.create(1)
+	c.state.cities[0].buildings.keep = 2
+	var s := _screen(c)
+	s.build_button("market").pressed.emit()
+	await _settle() # the dialog lays out on the next frame, well inside the 0.25 s guard
+	var pos := s._confirm.yes.get_global_rect().get_center()
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = pos
+		e.global_position = pos
+		_send(e)
+	T.eq(c.state.factions[0].gold, 400, "a click right after the dialog opened builds nothing")
+	T.ok(s._confirm.is_open, "and the dialog stays")
+	await tree.create_timer(0.3).timeout
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = pos
+		e.global_position = pos
+		_send(e)
+	T.eq(c.state.factions[0].gold, 150, "after 0.25 s the same click builds")
+
+
+func test_esc_closes_the_build_confirm_first() -> void:
+	var c := Campaign.create(1)
+	c.state.cities[0].buildings.keep = 2
+	var s := _screen(c)
+	var closed := [false]
+	s.closed.connect(func() -> void: closed[0] = true)
+	s.build_button("market").pressed.emit()
+	T.ok(s._confirm.is_open, "the confirm is open")
+	_key(KEY_ESCAPE)
+	T.ok(not s._confirm.is_open, "Esc closes the confirm")
+	T.ok(not closed[0], "and not the town")
+	T.eq(c.state.factions[0].gold, 400, "nothing was built")

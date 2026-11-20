@@ -33,6 +33,9 @@ const KINDS: Array[String] = [
 	"shape_line",
 	"shape_wall",
 	"shape_loose",
+	"shape_square",
+	"shape_circle",
+	"shape_wedge",
 	"war_cry",
 ]
 const ORDERS: Array[String] = [
@@ -43,6 +46,9 @@ const ORDERS: Array[String] = [
 	"shape_line",
 	"shape_wall",
 	"shape_loose",
+	"shape_square",
+	"shape_circle",
+	"shape_wedge",
 	"war_cry",
 ]
 const GOLD := Color("#c79b3b")
@@ -115,6 +121,26 @@ static func draw(ci: CanvasItem, rect: Rect2, kind: String, colour := Ink.INK, s
 				Vector2(0.68, 0.74),
 			]:
 				dot.call(q.x, q.y, 0.065)
+		"shape_square": # men on the four sides of an empty square
+			for q: Vector2 in [
+				Vector2(0.16, 0.16),
+				Vector2(0.5, 0.16),
+				Vector2(0.84, 0.16),
+				Vector2(0.84, 0.5),
+				Vector2(0.84, 0.84),
+				Vector2(0.5, 0.84),
+				Vector2(0.16, 0.84),
+				Vector2(0.16, 0.5),
+			]:
+				dot.call(q.x, q.y, 0.065)
+		"shape_circle": # men round an empty ring
+			for k in 8:
+				var q := Vector2(0.5, 0.5) + Vector2.from_angle(k * TAU / 8.0) * 0.36
+				dot.call(q.x, q.y, 0.065)
+		"shape_wedge": # one man at the point, each rank behind one wider
+			for r in 4:
+				for j in r + 1:
+					dot.call(0.5 + (j - r / 2.0) * 0.24, 0.16 + r * 0.22, 0.065)
 		"war_cry": # a horn with its blast
 			poly.call([p.call(0.08, 0.62), p.call(0.46, 0.4), p.call(0.46, 0.84)], pen)
 			for k in 3:

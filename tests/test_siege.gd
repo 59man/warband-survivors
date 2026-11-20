@@ -6,8 +6,11 @@ const WALL_T := CityLayouts.WALL_T
 var _events: Array[String] = []
 
 
+## The siege preset with every side computer-played and no ladders (these tests are about the gate and the walls; the
+## ladders have test_ladders.gd and test_siege_ai.gd).
 func ai_siege(seed_n := 1, size := 1.0) -> BattleSim:
 	var st := Presets.make("siege", seed_n, size)
+	st.ladders = 0
 	for d in st.sides:
 		d.controller = "ai"
 	return BattleSim.new(st)
@@ -106,10 +109,12 @@ func test_attackers_go_for_the_gate() -> void:
 		if i == 149: # 5 s: the army has marched to the gate, nobody idles far away
 			var near := 0
 			var n := 0
+			# the archers hold at 0.8 x their reach (75 m since phase 4 Task 3) from the gate, plus their ranks' depth
+			var close: float = SideAI.RANGE_FRACTION * GameData.UNITS.archer.reach + 12.0
 			for u in s.units:
 				if u.side == 0 and not u.dead:
 					n += 1
-					near += 1 if u.pos.distance_to(s.gate.pos) < 55.0 else 0
+					near += 1 if u.pos.distance_to(s.gate.pos) < close else 0
 			T.ok(near >= n * 0.9, "attackers at the gate: %d of %d" % [near, n])
 	T.ok(s.gate.hp < s.gate.max_hp, "battered")
 	T.ok(not through, "nobody through the wall")
@@ -365,6 +370,7 @@ func test_nobody_holds_in_the_gate_cells() -> void:
 ## never orders them out (SideAI._defend holds inside: measured 0 out of the walls in 1800 steps).
 func test_attackers_never_pass_a_standing_gate() -> void:
 	var st := Presets.make("siege", 1)
+	st.ladders = 0 # the gate is under test: climbers would come down inside
 	st.sides[0].controller = "ai"
 	st.sides[1].controller = "human"
 	st.gate.hp = 1.0e9

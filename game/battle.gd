@@ -383,13 +383,23 @@ func line_order(a: Vector2, b: Vector2) -> void:
 			hud.deploy_placed()
 			audio.order_given()
 			_slow_tick()
-	elif sim.wall_order(human, selection, a, b):
+	elif sim.wall_order(human, _wall_ids(), a, b):
 		audio.order_given()
 		_slow_tick()
 	elif width <= 0:
 		order(BattleSim.Order.HOLD, a)
 	else:
 		order(BattleSim.Order.HOLD, (a + b) / 2.0, sim.line_facing(human, a, b), width)
+
+
+## Who a wall order takes up: the selection, and in captain mode the Captain too (he is never in a selection; the
+## sim sends him up by a door, then the person walks him on the wall-top).
+func _wall_ids() -> Array[int]:
+	var ids := selection.duplicate()
+	var hero := _hero()
+	if mode == "captain" and hero != null:
+		ids.append(hero.id)
+	return ids
 
 
 ## The sim point under the pointer `px`: on a wall-top or tower when the ray meets one at the wall's height, else on the
@@ -410,7 +420,7 @@ func _end_right() -> void:
 ## wall-top is a wall order (BattleSim.wall_order).
 func order(kind: int, point := Vector2.ZERO, facing := Vector2.ZERO, width := 0) -> void:
 	if human >= 0 and not deploying:
-		if kind != BattleSim.Order.HOLD or not sim.wall_order(human, selection, point, point):
+		if kind != BattleSim.Order.HOLD or not sim.wall_order(human, _wall_ids(), point, point):
 			sim.order_units(human, selection, kind, point, facing, width)
 		audio.order_given()
 		_slow_tick()

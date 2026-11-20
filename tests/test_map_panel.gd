@@ -95,6 +95,19 @@ func test_headings_of_an_army_and_of_a_road() -> void:
 	T.eq(m.headings(), PackedStringArray(["Army"]), "the selected army shows while another place is focused")
 
 
+## An army with no leader and no hero is called "<faction> army" already: its tooltip does not say it twice.
+func test_army_tooltip_does_not_repeat_the_faction() -> void:
+	var c := Campaign.create(1)
+	var bare := c.add_army(1, 12, { swarm = 663 })
+	var led := c.add_army(1, 12, { swarm = 5 }, "", "Osric Hale")
+	var m := _map(c)
+	await _focus(m, 12)
+	var bare_tip := (m.find_child("Army%d" % bare, true, false).get_child(0) as Control).tooltip_text
+	var led_tip := (m.find_child("Army%d" % led, true, false).get_child(0) as Control).tooltip_text
+	T.eq(bare_tip, "The Hollow Host army", "no leader, no hero")
+	T.eq(led_tip, "Osric Hale, The Hollow Host army", "a leader and his faction")
+
+
 func test_headings_of_a_siege() -> void:
 	var m := _map(_besieging())
 	await _focus(m, TOWN)

@@ -39,7 +39,7 @@ func test_attack_schedule_and_first_sortie() -> void:
 	T.eq(CampaignData.AI.first_attack_turn, 3, "first sortie on turn 3")
 	T.eq(CampaignData.AI.attack_every, 2, "then every second turn")
 	var c := Campaign.create(1)
-	c.state.factions[1].gold = 0
+	c.state.factions[1].gold = CampaignData.CAPTAIN_COST # the price of the sortie's captain, nothing to hire with
 	c.state.turn = CampaignData.AI.first_attack_turn
 	CampaignAI.take_turn(c, 1)
 	var armies := dead_armies(c)
@@ -60,6 +60,7 @@ func test_attack_schedule_and_first_sortie() -> void:
 	# the army has arrived and joined the garrison of the ruin it took; the next attack turn sends a new one
 	c.state.armies.clear()
 	c.state.turn += 2
+	c.state.factions[1].gold = CampaignData.CAPTAIN_COST
 	CampaignAI.take_turn(c, 1)
 	T.eq(dead_armies(c).size(), 1, "a new sortie two turns later")
 
@@ -130,7 +131,7 @@ func test_ai_takes_buildings_into_its_turn() -> void:
 
 ## The Dead may attack from node 2 (garrison 600 swarm, 60 shooters, 40 chargers); Harrowgate is far, the ruin near.
 func sortie_turn(c: Campaign) -> void:
-	c.state.factions[1].gold = 0
+	c.state.factions[1].gold = CampaignData.CAPTAIN_COST # the price of the sortie's captain, nothing to hire with
 	c.state.turn = CampaignData.AI.first_attack_turn
 	CampaignAI.take_turn(c, 1)
 
@@ -302,7 +303,10 @@ func test_computer_besieger_assaults_with_ladders_and_odds() -> void:
 
 func test_computer_besieger_waits_below_the_odds() -> void:
 	var c := besieging()
-	ladders_ready(c) # the garrison of 700 is far stronger than the 230 men
+	ladders_ready(c)
+	# Since phase 4 Task 3 (bows 50 to 90 m) the 230 men with 80 bows beat the start garrison of 700 (odds 2.0; fought: 135
+	# such men take a town of 600), so the garrison here is half as big again (odds 0.96).
+	c.state.cities[TOWN].garrison = { swarm = 900, shooter = 90, charger = 60 }
 	var odds := CampaignAI.sortie_odds(c, 0, c.state.armies[0].units, TOWN)
 	T.ok(odds < CampaignData.AI.assault_odds, "setup: odds %s are below the threshold" % odds)
 	CampaignAI.take_turn(c, 0)

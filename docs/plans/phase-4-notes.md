@@ -1,0 +1,250 @@
+# Phase 4 notes: what differs from the plan, per task
+
+## Task 0: baseline
+
+Numbers in the ledger (`.superpowers/sdd/phase-4-notes-and-city/`): field `step_avg` 10.25 ms at size 1.99; siege with
+ladders 0 and 2 the same as phase C; scripted campaign seeds 1 to 3 end at turn 81 with no winner.
+
+## Task 1: map clicks and the build confirm
+
+- Left click on a place or pin never marches: `MapScreen._node_input` swallows the button's own press (so `pressed`
+  and `_activate` only come from A / Enter) and selects the army on that place or clears the selection. A left click
+  on empty map (`MapScreen._gui_input`) clears it. Right click marches (it did before); new guards: no march while a
+  pin still glides (`_glide`), and the pointer over a place moves the cursor there while an army is selected, so the
+  path shows.
+- `ui/confirm_dialog.gd` (`ConfirmDialog`) is the one dialog; `MapScreen.ask` delegates to it (`confirm_open`,
+  `_yes`, `_no` are kept for the scene and tests). The town asks "Build <name> level <n>?" with "<cost> gold,
+  <turns>." and Build / Cancel (Cancel focused, Esc closes the dialog before the town).
+- A building that cannot be started still says why under the effect text and opens no dialog.
+
+## Task 2: raise an army
+
+- `Campaign.raise_army(city)` / `can_raise_army(city)` / `army_limit(faction)` as planned. The limit counts every
+  army of the faction (the Captain's army too, also armies standing in their own cities), so the Humans start with room
+  for one raised army; reasons: "Not available here", "Needs barracks level 1", "At most N armies (1 + cities held)",
+  "Not enough gold". A besieged city with barracks may raise; the empty army goes at its turn end like any other.
+- The leader is the first name of `CampaignData.CAPTAIN_NAMES[faction key]` no living army of that faction carries
+  (all taken: by army id). `Campaign.army_name(id)`: leader, else the hero's name, else "<faction> army"; the map's
+  Army section and the town's army picker use it.
+- End-of-turn disband is in `Campaign.end_turn` (the current faction's armies with no troops, no hero and no hero
+  coming back), so the computer's turn (advance calls end_turn after `CampaignAI.take_turn`) gets it too.
+- Saves: `SAVE_VERSION` 4 and new `SAVE_OLDEST` 3. `SaveGame` now loads any version from `SAVE_OLDEST` to
+  `SAVE_VERSION` (before, only the current one); `CampaignState.from_dict` gives armies `leader = ""`. Version 2 and
+  older are still refused. `test_city_damage.gd` writes `SAVE_OLDEST - 1` for its refused file now.
+- The computer: `CampaignAI._sortie` raises its sortie with `raise_army` in the biggest garrison that may raise (same
+  schedule, odds and keep_home share as before) and moves the troops in with `transfer`. On a turn a sortie is due
+  (`_sortie_due`: schedule, no army in the field, under the limit) `build` and `recruit` keep `CAPTAIN_COST` back. The
+  idle heroless army at home still empties into the garrison (`_garrison_if_home`), so the next sortie pays again.
+  Raising a second army at once is Task 14.
+- The scripted bot raises an army on its march turns in a city with at least 2 x `HOME_GUARD` (200) men, fills it with
+  the garrison above 200 men after hiring, and marches every army. A first try (all but keep_home of the garrison into
+  it) lost Harrowgate on turn 18 in all three seeds.
+- Pins: one army as before; two side by side above the place (fix wave); 3 to `MapScreen.RING_MAX` (6) on a ring (`RING` half-axes 112 x 94 px) round the castle or
+  stop, shifted together onto the map at its edge; more share the one-army spot with a count badge, and a click on that
+  pin steps through the own armies under it (`_select`). `pin_rect(id)` and `stack_count(id)` for tests.
+- Town panel: "Raise an army 200 g" plate and an OptionButton picker (two or more own armies here) in the Army heading
+  row; the picked army is what the strip shows and what cards move troops to and from.
+
+Scripted campaign (`tests/scripted_campaign.gd`, new `CAMPAIGN_ARMIES` line: all armies a faction had / most at once):
+
+| seed | before | after |
+|------|--------|-------|
+| 1 | turn 81, no winner; Dead 5 armies, 1 at once; Humans 1/1 | turn 64, Humans win; Dead 3 armies, 1 at once; Humans 2/2 |
+| 2 | turn 81, no winner; Dead 5/1; Humans 3/1 | turn 64, Humans win; Dead 3/1; Humans 2/2 |
+| 3 | turn 81, no winner; Dead 4/1; Humans 3/1 | turn 64, Humans win; Dead 3/1; Humans 2/2 |
+- Review fixes: `Campaign.can_march(id)`: an army with no troops and no hero does not move (`move_army` returns
+  without moving, the map says why), so a raised army cannot take an empty city before troops move in. On a crowded
+  place (more than `RING_MAX` armies) each faction's armies share their own pin, laid out like single pins, the badge
+  counts that faction's; a shared pin shows the selected army under it, else its first. The computer keeps the
+  captain's price back only when a city of it could raise (`_sortie_due`: barracks, limit; gold aside). The picker's
+  popup list has the 20 px font too.
+
+## Task 3: bows 50-90 m
+
+- Numbers as Ruling 5: hunter 50 m (`attack_time` 1.1 -> 2.2), Hexer 60 m (1.5 -> 3.0), archer 75 m (1.0 -> 2.0), tower
+  45 -> 80 m. `min_reach` stays 4 m. The field deployment strips were already far enough apart: new test
+  `test_field_starts_out_of_bow_range` checks every battle size, so `GameData` deployment zones did not move.
+- `GameData.AI_CLASS_DPS.rng` 10 -> 20: a bow fires half as fast, so its damage per second halves; doubling the
+  weight keeps the computer's field odds as Tasks 7 to 9 of phase 3 tuned them.
+- Auto-resolve re-fit on the 12 shards fought with the new bows (`build/auto_fought_*.json`): sieges
+  `AUTO_CLASS_DPS.rng` 6 -> 48, `AUTO_WALL_WEIGHT` 1.5 -> 0.15, `AUTO_TOWER_WEIGHT` 25 -> 17, `AUTO_GATE_WEIGHT`
+  0.25 -> 0.1; field `AUTO_FIELD_CLASS_DPS.rng` 6 -> 12, `AUTO_FIELD_LOSS` 1.0 -> 0.8, `AUTO_ROUT_KEEP` 0.25 -> 0.15
+  (`tests/auto_resolve_fit.gd` for the field, a 4 x 4 x 3 x 4 grid for the siege knobs). Archers on the ground now
+  outshoot the defenders on a level 1 wall in the fought sieges (135 Humans take a Dead town of 600), so the walls
+  count far less than before.
+
+  | | baseline (Task 0) | new bows, old weights | re-fit |
+  |---|---|---|---|
+  | AUTO | 22/24, 0.177 | 20/24, 0.242 | 24/24, 0.143 |
+  | AUTO_HOLDOUT | 29/32, 0.186 | 27/32, 0.133 | 27/32, 0.092 |
+  | AUTO_SIEGE | 21/24, 0.160 | 20/24, 0.340 | 23/24, 0.179 |
+  | AUTO_LOSER | | 0.136 | 0.112 |
+
+  Targets missed: AUTO_HOLDOUT 27/32 against the plan's 28/32 (no siege-knob combination of the grid reached 28), and
+  AUTO_SIEGE loss_err 0.179 against 0.15. The fought defenders who hold now lose 15 to 65 % of
+  their men to the long bows, while the calculated holder loses almost none; the siege knobs cannot both keep the
+  winner right and give the holder those losses (best of 192 combinations).
+- Tests changed on purpose: state hashes (`test_morale`, `test_sim_core`), the flank-charge duel (foe 104 -> 96:
+  the archers lost more in the scrum), the river holder's line may thin after 20 s (the Hexers shoot across the river),
+  the siege march test measures from 0.8 x the archer's reach, the siege stalemate test uses a spearman (an archer's
+  arc now clears the wall), and the computer besieger waits against a garrison half as big again (the start army now
+  beats the start garrison of Duskhallow: odds 2.0).
+- `siege_balance.gd` (ladders 0 and 2): walls_hold 5/5, no_walls 0/5, assault 0/5 with the gate down at 28.6 s;
+  gate_time still missed (as since phase 3). walls_hold now runs to the time limit (144 s, was 80 s): the
+  attackers stand and shoot instead of battering.
+- Profile, field at size 1.99 seed 1, base and Task 3 run in turn on an idle machine: `step_avg` 10.39 / 10.41 -> 11.45 / 11.28 ms
+  (+9.3 %, under the 10 % cap; longer reach, more foes in each search; `think`
+  7.6 ms), `step_max` 63.6 -> 66.1. Scripted campaign seed 1 as after Task 2 (turn 64, Humans win).
+- Shot: `build/shots/p4t3/field_ranges.png` (Space held: the archers' ring, the foe's ring at the top).
+
+## Task 4: the Captain on the stairs
+
+- `GameData.STAIR_GROUPS = ["rng", "inf", "hero"]` and `STAIR_ENTER = 0.5`; wall orders (`BattleSim.wall_order`) read
+  `STAIR_GROUPS`, `WALL_GROUPS` stays the deployment posts'. The Captain is in no band, so `order_units` still leaves
+  him out; `wall_order` handles him by hand: he is taken up when his id is in `ids`, he is on the ground, and a place
+  is free (he takes the place after the troops'), he gets `up_to` and the existing `_think` walks him to the nearest
+  clear door and up. One already on the wall is left alone (the person walks him).
+- Differs from the plan: the plan says "a wall order with the Captain selected", but the Captain is never in the
+  selection (box, click and groups all skip him). `Battle._wall_ids()` adds him to the wall order in captain mode, so
+  the same right click takes up the troops and the Captain; in command mode he stays below.
+- Captain mode: `BattleSim._enter_door`, every step for a person's Captain not on a ladder or on the stairs: within
+  `STAIR_R` of a door's spot (ground) or its top (wall-top) with no foe on the door (`_door_free`), `door_wait` counts
+  up; at `STAIR_ENTER` the stairs start (`STAIR_TIME`). A foe on the door resets the count. After a ride the count is
+  -1 until he leaves the spot, else he would ride back at once (he comes out standing in the spot).
+- On the wall-top the person walks him with `hero_move` (`_walk_wall`, mode HERO) and he hits what is in reach; the
+  Captain's reach (6.5 m) counts as ranged, so `_update_up` sends him to `_walk_wall` by his mode, not by `ranged`.
+  He keeps `band == -1` up there, so `_wants_wall` is false for him and `_stair_end` lands him on the ground at the
+  door's spot after a ride down. The wall-top strip is 8 m (x 172.65 to 179.35), the top spot in the middle, so a
+  Captain who hugs the wall's edge is 3.35 m off it and passes the door.
+- A computer side's Captain never takes the stairs: only a person's one is steered, and the computer gives no wall
+  orders to the hero.
+- No new control: the wall order is the existing right click (and the pad's Hold, same path), the doors use the
+  existing walk. Nothing new for the "Gamepad deferred to phase 11" list.
+- Help: the siege stairs page (`_siege_help2`) has a line for it.
+- Tests (`tests/test_stairs.gd`): `test_stair_groups`, `test_captain_wall_order` (up in `STAIR_TIME`, at the door's
+  top, in no band), `test_captain_wall_order_does_not_move_him_on_the_wall`, `test_captain_mode_climbs_and_descends`
+  (enter, `STAIR_ENTER`, `STAIR_TIME`, up and down, no ride back at the top), `test_foe_at_the_door_stops_the_captain`.
+  Red first: all but the two trivial ones failed before the sim change.
+- Profile, field at size 1.99 seed 1: `step_avg` 11.66 ms (Task 3: 11.37, +2.6 %), `think` 7.59 ms. Selfcheck exit 0, `TESTS
+  passed=840 failed=0`, scripted campaign seed 1 unchanged (turn 64, Humans win).
+- Shot: `build/shots/p4t4/captain_wall.png` (`render_battle_shot.gd --preset=siege --captain-wall --seconds=4.5
+  --distance=20 --yaw=0.4`, new flag: a person's Captain on the defender's side takes a wall order up the nearest
+  door). He stands on the wall-top at the door's top, 3 s after the order. Left up there he dies in a few seconds: the
+  attackers' bows reach the wall, as for any wall unit.
+
+## Task 5: siege quick battles with ladders
+
+- `Presets.SIEGE_LADDERS = 2`: the `siege` and `defence` presets bring two ladders; the quick battle text says so.
+  The quick battle builder (Ruling 7) was already in `docs/plan.md` phase 7 as the owner's note of 2026-11-19 (task
+  21), so `docs/plan.md` did not change.
+- The computer attacker (`SideAI._attack`, `_columns`): while the gate stands, a column 2 wide (LADDER_CLIMBERS)
+  stands at each ladder's foot facing the wall, the front men climb and the column closes up. Every second the
+  columns are kept at `SideAI.column_men` of the infantry on the ground, evenly over the ladders: too many and the men
+  farthest from their foot go to the gate, too few and the men nearest the foot of the shortest column join it.
+- Differs from Ruling 8 (decided by the main session after the first measurement):
+  - `AI_LADDER_SHARE = 0.4` is an upper limit: each column holds at most `GameData.AI_LADDER_COLUMN = 8` men. A
+    ladder feeds about one man every 2 s, so a longer column only waits under tower fire. With 0.4 in uncapped
+    columns, the 599 Dead against 41 Humans of `test_ladders_do_not_cost_the_attacker_the_siege` lost all 599 and the
+    siege on seeds 1 to 3 (they win without ladders, losing 314/311/316). Shares of 0.2 lost too; 0.1 won slowly.
+  - The ranged troops stay at the gate, not at the ladders: covering the ladders left the wall archers free to shoot
+    the men at the gate (127 kills against 51 in that battle).
+  - The columns are refilled. Without it, the wall's first volley kills the column men (the nearest to the wall), and
+    nobody climbed even at battle size 0.25.
+  - `test_ladders_do_not_cost_the_attacker_the_siege`: the limit went from 1.15 to 1.25 x the loss without ladders.
+    Lost with 4 ladders: before Task 5 326/325/329, now 376/379/358 (1.18 x). Losing the siege still fails it.
+- Riders batter the gate when no attacking infantry is left outside the walls (it was: no infantry at all). Two
+  climbers who came down into the town, too few to open the gate (GATE_OPENERS 6), kept the riders waiting and a
+  campaign siege stood to the 900 s limit. Test `test_riders_batter_when_the_only_infantry_is_in_the_town` (red before).
+- The computer defender (`SideAI._help_ladders`): once per ladder, when a foe stands on the ground within
+  `AI_LADDER_ALERT = 10` m of its foot, `AI_LADDER_HELP = 6` ground infantry (the highest ids, so the gate post's band
+  stays put; one man always stays below) take a wall order (`BattleSim.wall_order`, the person's path) to its top.
+- Defence preset at battle size 1, every side computer-played, seeds 1 to 3: nobody climbs. The 80 Human archers on the
+  wall one-shot the Dead swarm (hp 18) at 40 arrows a second and all 700 Dead die in 24 to 28 s, the swarm before
+  it gets within 20 m of a foot; the men walking to a ladder are the nearest foes for the archers beside it and die
+  first. Raising the Dead to 900 or 1200 swarm (with chargers and Hexers in proportion) did not help: no climb within
+  60 s on any seed, the columns die on the way and the rest crowd at the gate. So `DEFENCE_DEAD` stays as it was.
+  At battle size 0.25 the first climb comes at 10.9 s (seed 1) and 11.5 s (seed 2), none on seed 3;
+  `test_defence_attacker_climbs_within_60_s` uses size 0.25, seed 1. No size 1 check (none climbs).
+- Help: the siege stairs and ladders page has a line on the computer's ladder plan (numbers from `GameData`).
+- Tests (`tests/test_siege_ai.gd`): `test_defence_attacker_climbs_within_60_s` (also the column count and the even
+  split), `test_defender_sends_wall_infantry_to_a_threatened_ladder`. Both red before the change. Changed on purpose:
+  the siege preset's state hash in `test_morale`; `test_siege`'s gate tests run without ladders (`ai_siege`,
+  `test_attackers_never_pass_a_standing_gate`); the wall-order scene test counts the ladder guards already up.
+  `render_battle_shot.gd` keeps the preset's ladders unless `--ladders` is given.
+- `siege_balance.gd`: new target for the assault with ladders, "defender wins <= 1/5, breaks >= 2" (breaks counts a gate
+  opened from inside). ladders=0: walls_hold 5/5, no_walls 0/5, assault 0/5 with the gate down at 28.6 s (as Task 3);
+  gate_time still missed. ladders=2: walls_hold 5/5, no_walls 0/5, assault 0/5, breaks 5/5, gate down at 28.5 s.
+- Auto-resolve on 12 new shards: AUTO 24/24 0.143, AUTO_HOLDOUT 27/32 0.092, AUTO_SIEGE 23/24 0.168 (was 0.179),
+  AUTO_LOSER 0.112. HOLDOUT misses 28/32 as it did since Task 3, unchanged by this task. A 3 x 3 x 3 x 3 grid over the
+  siege knobs (`AUTO_CLASS_DPS.rng` 36/48/60, `AUTO_WALL_WEIGHT` 0.1/0.15/0.25, `AUTO_TOWER_WEIGHT` 12/17/22,
+  `AUTO_GATE_WEIGHT` 0.05/0.1/0.15) never reached 28 (26 or 27 everywhere), so the knobs stay.
+- Scripted campaign: the bot's Humans now storm with ladder columns and lose 14 to 44 men a storm where they lost 0 or 1
+  before (storms took 51 to 74 s, now 47 to 380 s; the climbers die on the wall-top or in the town). Seed 1: turn 81, no
+  winner (was turn 64, Humans win); seed 2: turn 81, no winner (was 59, win); seeds 3 and 4 still win (66 and 65, were
+  59 and 59). For the owner to judge: the ladder columns cost a strong attacker men that battering alone did not.
+- Profile, field at size 1.99 seed 1: `step_avg` 11.65 / 11.83 ms (Task 4: 11.66), `think` 7.55 / 7.72 ms. Selfcheck
+  exit 0, `TESTS passed=843 failed=0`.
+- Shots (`render_battle_shot.gd --preset=defence --battle-size=0.25 --watch`): `build/shots/p4t5/defence_columns_8s.png`
+  (the two Dead columns heading for the ladders north and south of the gate, the gate group under the wall's arrows, the
+  Hexers behind), `build/shots/p4t5/defence_climb_11s.png` (a ladder on the wall, a Dead climber at its foot, four
+  Human guards on the wall-top at its top).
+
+## Task 6: hollow square, ring, wedge
+
+- `GameData.SHAPES` has `square` "Hollow square", `circle` "Ring" and `wedge` "Wedge" with the Ruling 9 numbers, keys
+  F8, F9, F10 (by index, as before). New fields: `figure` (how `Formations` lays the band out: "square", "ring",
+  "wedge"; absent = ranks), `all_round`, `charge_out`, `flank_taken`, `in_charge`. Combat reads the fields, no shape key.
+- Hollow layout (`Formations._hollow`): `max(1, round(sqrt(n) x GameData.HOLLOW_DEPTH))` nested ranks (`HOLLOW_DEPTH =
+  0.25`: 80 men stand 2 deep, 500 men 6 deep), `row` apart, each with units in proportion to its length, `file` apart
+  along it, centred on the hold point. Never under half a file across, so 1 to 7 men do not stand on each other. Each
+  unit gets `SimUnit.slot_face` (out of the figure); at its slot with no foe it turns that way (`BattleSim._think`).
+- Wedge (`Formations._wedge`): one man at the hold point, each rank behind one wider, the last rank centred.
+- A mixed band: every unit of the shape's classes stands in the one figure; the others (riders in a square, archers in
+  a wedge) stand in line `HOLD_MARGIN` behind it. The band's `width` (a right-drag line) does not apply to a figure.
+- `all_round` works in `Combat.hit_side`: every melee hit on a square or ring is a front hit, so there is no flank or
+  rear damage and standing infantry in it is braced against a charge from any side. `flank_taken` multiplies flank hits,
+  `charge_out` the attacker's own charge multiplier (`max(1, charge x charge_out x charge_taken)`).
+- Differs from the plan: the wedge keeps its shape in a Charge order (`in_charge = true`). Without it, Charge put every
+  band back in line, so the wedge's charge bonus only counted on a Hold move into the foe, never on the Charge order.
+  Follow and Halt still reset it; the square and ring reset on Charge as the other shapes do. Help says so.
+- Help: the field rules page (continued) has two lines on the hollow shapes and one on the wedge, numbers and classes
+  from `SHAPES`; the Formations page lists F8 to F10 from the data and says the wedge keeps its shape in a Charge.
+- Command bar: three new plates from the data, ink icons `shape_square` (eight men round an empty square),
+  `shape_circle` (eight round a ring), `shape_wedge` (ranks of 1 to 4, point up). The plate row now holds 12 plates and
+  spans about 725 px; `test_command_bar_fits` (nine cards and every plate) still passes.
+- The computer does not pick the new shapes, and wall/loose/line have none of the new fields, so fought results do not
+  move: state hashes unchanged, profile battle result the same as Task 5 (winner 0 at 22.3 s, same survivors).
+- Profile, field at size 1.99 seed 1: `step_avg` 11.70 / 11.69 ms (Task 5: 11.65 / 11.83). Selfcheck exit 0,
+  `TESTS passed=852 failed=0` (state hash tests unchanged and passing).
+- Tests (`tests/test_shapes.gd`, red before): the data, slots of each shape for 80 men (every unit once, 1 m apart,
+  hollow ones facing out and empty inside), the wedge point, `test_hollow_small_bands` (1 to 7 men and a band of
+  spearmen, archers and chargers in each new shape: no slot within 1 m of another, no NaN facing), no flank or rear on
+  hollow shapes, the hollow charge guard from behind, the wedge charge and flank factors, the wedge keeping its shape in
+  a Charge, the hollow speeds, F8 to F10, the help numbers, a command bar plate and order icon per shape.
+- Shots: `build/shots/p4t6/square.png`, `circle.png`, `wedge.png`, `line.png` (`render_battle_shot.gd --shape=<key>
+  --hold --distance=60`, 80 spearmen); `battle_groups.png` (the command bar with the six shape plates), `battle_help4.png`
+  (Formations page, F5 to F10), `battle_help9.png` (field rules page with the new shapes).
+
+## Task 7: group number on the cards
+
+Each command bar card shows its control-group number (1 to 9) in a dark tab in the top-left corner, 18 px light text, via
+`UnitCard.group_number` (0 means no tab, so the map and town cards are unchanged); `CommandBar` sets the slot on each card.
+Nothing differs from the plan. The tab sits over the faction strip and clear of the icon and the count in the 1280x800
+screenshot (`build/shots/p4t7/battle_groups.png`).
+
+## Part 1 review fixes
+
+1. Captain on a wall order (`BattleSim.set_hero_move`, `_think`): steering ends `up_to` at once (a ride already begun
+   finishes); on the way to the door he targets what is in reach and hits it. Tests `test_steering_frees_the_captain_from_a_wall_order`,
+   `test_captain_hits_a_foe_on_his_way_up`.
+2. Stairs by walking (`_enter_door`): `door_wait` counts only while `hero_move` is about zero (`STILL_MOVE` 0.05), walking resets
+   it; "walk into a door's spot and stop there `STAIR_ENTER` s". Help line ("stopping him in a door's spot") and the `STAIR_ENTER` comment say so. Test
+   `test_captain_walking_past_a_door_does_not_take_the_stairs` (ground and wall-top, offsets 0 and 0.8 m); the climb and foe tests stop him in the spot.
+3. `_door_free(k, side, on_wall)`: a Captain going down also stops for a foe on the wall-top within `STAIR_R` of the door's top
+   (only `_enter_door` asks, so other units behave as before). Test `test_foe_on_the_door_top_stops_the_captain_going_down`.
+4. `Campaign.raise_army`: `CAPTAIN_NAMES.get(key, [])`; no names means no leader, so `army_name` gives "<faction> army". Test
+   `test_a_faction_without_captain_names_raises_an_army` (the tables are constants, so a key in neither stands in for a new faction).
+5. `MapScreen._army_block`: the tooltip adds ", <faction> army" only for an army with a leader or hero. Test
+   `test_army_tooltip_does_not_repeat_the_faction`.
+6. `test_river_ai`: checks at 20 / 30 / 40 s with `held >= 6 / 4 / 1`; measured seeds 1 to 4 (infantry within 10 m of the mouth)
+   20 s 10/8/11/9, 30 s 7/5/7/5, 40 s 3/1/2/1 (the line thins, the Hexers shoot across).

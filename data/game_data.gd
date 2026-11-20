@@ -54,11 +54,11 @@ const UNITS := {
 		cls = "rng",
 		hp = 35.0,
 		dmg = 7.0,
-		reach = 19.0,
+		reach = 50.0,
 		min_reach = 4.0, # inside it (plus the foe's radius) a hit is a melee hit for melee_dmg (0.4 x dmg)
 		melee_dmg = 2.8,
 		arc = true,
-		attack_time = 1.1,
+		attack_time = 2.2,
 		speed = 8.75,
 		radius = 0.4,
 		cost = 25,
@@ -73,11 +73,11 @@ const UNITS := {
 		cls = "rng",
 		hp = 50.0,
 		dmg = 13.0,
-		reach = 23.0,
+		reach = 75.0,
 		min_reach = 4.0, # inside it (plus the foe's radius) a hit is a melee hit for melee_dmg (0.4 x dmg)
 		melee_dmg = 5.2,
 		arc = true,
-		attack_time = 1.0,
+		attack_time = 2.0,
 		speed = 8.75,
 		radius = 0.45,
 		morale = 45.0,
@@ -152,10 +152,10 @@ const UNITS := {
 		cls = "rng",
 		hp = 26.0,
 		dmg = 6.0,
-		reach = 17.0,
+		reach = 60.0,
 		min_reach = 4.0, # inside it (plus the foe's radius) a hit is a melee hit for melee_dmg (0.4 x dmg)
 		melee_dmg = 2.4,
-		attack_time = 1.5,
+		attack_time = 3.0,
 		speed = 4.5,
 		radius = 0.4,
 		cost = 20,
@@ -186,7 +186,7 @@ const UNITS := {
 		cls = "structure",
 		hp = 1.0,
 		dmg = 20.0,
-		reach = 45.0,
+		reach = 80.0,
 		attack_time = 0.55,
 		speed = 0.0,
 		radius = 3.0,
@@ -373,8 +373,14 @@ const LADDER_GUARDS := { inf = 4 }
 ## ground within STAIR_R of the spot (it waits there). A defender band ordered onto the wall in battle walks to the
 ## nearest door (BattleSim.wall_order); an order to the ground brings it down by the nearest door; an attacker on the
 ## wall-top with nobody to fight goes down by the nearest one. Deployment still puts troops on the wall at once.
+## The Captain uses them too (STAIR_GROUPS, wall orders and the stairs; WALL_GROUPS stays the deployment posts'): a wall order
+## that has him takes him up, and a person's Captain who walks into a door's spot (on the wall-top its top) and stops there
+## STAIR_ENTER seconds takes the stairs by himself (walking on resets the count, so he can pass a door); after a ride he must
+## leave the spot before the next one.
 const STAIR_TIME := 3.0
 const STAIR_R := 2.5
+const STAIR_ENTER := 0.5
+const STAIR_GROUPS := ["rng", "inf", "hero"]
 ## Deployment before the first step (BattleSim.deploy_zone): a field side's strip this deep (metres, east-west) round
 ## its start; a siege attacker stays this far west of the wall line.
 const DEPLOY_DEPTH := 60.0
@@ -400,7 +406,12 @@ const FORMATION_ROW := 1.4
 ## behind. speed: walking speed multiplier. ranged_in: arrow damage taken. charge_taken: a charge multiplier c becomes
 ## max(1, c x this). dmg_out: the shape's own melee damage. front_only: ranged_in and charge_taken protect against hits
 ## from the front arc only (Combat.hit_side), so a hit in the flank or the rear gets none of it. The order is the key
-## order: F5, F6, F7 (Controls). The help page reads these numbers.
+## order: F5 to F10 (Controls). The help page reads these numbers.
+## Phase 4 (Ruling 9): figure: how Formations lays the band out ("square" and "ring": hollow, every unit on the edge
+## facing out, HOLLOW_DEPTH ranks; "wedge": a triangle, point at the hold point; absent: ranks). all_round: every hit
+## is a front hit (no flank or rear damage, standing infantry braced all round). charge_out: the unit's own charge
+## multiplier is multiplied by this. flank_taken: flank hits on it do this much more. in_charge: a Charge order keeps
+## the shape (the others go back to line).
 const SHAPES := {
 	"line": { name = "Line", file = FORMATION_FILE, row = FORMATION_ROW },
 	"wall": {
@@ -414,7 +425,40 @@ const SHAPES := {
 		front_only = true,
 	},
 	"loose": { name = "Loose", file = 3.0, row = 2.4, ranged_in = 0.6, dmg_out = 0.8 },
+	"square": {
+		name = "Hollow square",
+		classes = ["inf", "rng"],
+		figure = "square",
+		file = FORMATION_FILE,
+		row = FORMATION_ROW,
+		speed = 0.4,
+		charge_taken = 0.6,
+		ranged_in = 1.0,
+		all_round = true,
+	},
+	"circle": {
+		name = "Ring",
+		classes = ["inf", "rng"],
+		figure = "ring",
+		file = FORMATION_FILE,
+		row = FORMATION_ROW,
+		speed = 0.5,
+		charge_taken = 0.7,
+		all_round = true,
+	},
+	"wedge": {
+		name = "Wedge",
+		classes = ["inf", "cav"],
+		figure = "wedge",
+		file = FORMATION_FILE,
+		row = FORMATION_ROW,
+		speed = 1.0,
+		charge_out = 1.25,
+		flank_taken = 1.2,
+		in_charge = true,
+	},
 }
+const HOLLOW_DEPTH := 0.25 # a hollow square or ring of n units stands max(1, round(sqrt(n) x this)) ranks deep (80: 2, 500: 6)
 const FLANK_MARGIN := 3.5 # flank units stand this far outside the widest rank
 const FLANK_STEP := 1.6 # spacing of flank units
 const FLANK_FILES := 3 # flank units stand this many files deep before starting a new rank
@@ -425,7 +469,7 @@ const HOLD_MARGIN := 9.0 # a hold point is kept this far inside the arena edge (
 const WAR_CRY_TIME := 5.0 # attack speed doubled for this long
 const WAR_CRY_RADIUS := 20.0
 const WAR_CRY_WAIT := 20.0
-const AI_CLASS_DPS := { "inf": 1.0, "rng": 10.0, "cav": 0.5 } # a troop's damage per second counts this much by class in the computer's odds (the weights Tasks 7 to 9 were tuned with; auto-resolve's own field weights, CampaignData.AUTO_FIELD_CLASS_DPS, are fitted to fought battles and moved in Task 11)
+const AI_CLASS_DPS := { "inf": 1.0, "rng": 20.0, "cav": 0.5 } # a troop's damage per second counts this much by class in the computer's odds (the weights Tasks 7 to 9 were tuned with, rng doubled in phase 4 Task 3 because bows fire half as fast: a bow counts what it did; auto-resolve's own field weights, CampaignData.AUTO_FIELD_CLASS_DPS, are fitted to fought battles and moved in Task 11)
 const AI_THINK_EVERY := 1.0 # seconds of sim time between a computer side's decisions
 ## The computer's field plan (phase 3, SideAI._field): it forms a line, shoots first and holds good ground. odds = its power over
 ## its foes' (SideAI.odds, Lanchester with AI_CLASS_DPS).
@@ -453,6 +497,15 @@ const AI_COVER_TIME := 10.0 # seconds the forcing side's archers cover the cross
 const AI_FORD_SHARE := 0.25 # share of the forcing infantry that takes the ford with the riders
 const AI_BANK_EDGE := 1.5 # metres from the water's edge to the front rank of the archers on the bank (the slots stay dry)
 const AI_BRIDGE_CAV_BACK := 25.0 # metres behind the holder's infantry posts where its riders wait
+## The computer's siege plan with ladders (phase 4 Ruling 8, SideAI._attack and _defend): the attacker sends this share of
+## its infantry to the ladders from the start, at most AI_LADDER_COLUMN a ladder (a ladder feeds about one man every 2 s, a
+## longer column only waits under tower fire), split evenly, a column LADDER_CLIMBERS wide at each foot; the rest and the
+## ranged troops go for the gate. The defender sends AI_LADDER_HELP infantry from the ground up the stairs to a ladder
+## once attackers stand within AI_LADDER_ALERT metres of its foot.
+const AI_LADDER_SHARE := 0.4
+const AI_LADDER_COLUMN := 8
+const AI_LADDER_HELP := 6
+const AI_LADDER_ALERT := 10.0
 
 ## Battle size (owner, 2026-11-14: 500 to 3000 units on the desktop, fallback about 1000). The setting multiplies every
 ## troop count; MAX_BATTLE_UNITS is the measured ceiling (docs/decisions.md "Battle size (phase 1)"), no battle ever

@@ -5,7 +5,7 @@ extends RefCounted
 ## Back / leave: Esc (continues from the pause panel, leaves from the result panel) and pad B; Enter only presses the focused button.
 ## Actions: move_*, select_1..9 (keys 1..9; the D-pad also takes 1..4), group_set_1..9 (Ctrl + 1..9, keyboard only), pick (X), pick_add (Y), clear_pick (B), hold, follow, charge, halt, ability (G, A), show_range (hold Space, keyboard only), mode, pause, leave, reroll, cam_left/right (Q E and
 ## right stick x), cam_in/out (right stick y).
-## shape_<key> (F5, F6, F7: line, shield wall, loose; keyboard only).
+## shape_<key> (F5 to F10: line, shield wall, loose, hollow square, ring, wedge; keyboard only).
 ## help_next / help_prev (Tab, Shift+Tab, RB, LB): turn the help pages while paused.
 ## Campaign map: map_city (Y, C), map_end_turn (X, key X). A / B / D-pad come from Godot's own ui_accept, ui_cancel,
 ## ui_left/right/up/down (A and B are added here); pause (Start, Esc) opens the campaign menu too.
@@ -42,7 +42,7 @@ static func shape_action(key: String) -> StringName:
 	return StringName("shape_" + key)
 
 
-## The key of the `i`-th shape of GameData.SHAPES: F5, F6, F7 ... (the help page names it from here too).
+## The key of the `i`-th shape of GameData.SHAPES: F5, F6, F7 ... F10 (the help page names it from here too).
 static func shape_keycode(i: int) -> Key:
 	return (KEY_F5 + i) as Key
 
