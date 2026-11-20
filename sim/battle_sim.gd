@@ -17,6 +17,7 @@ enum Mode {
 } # how a unit moves: after its nearest enemy, to its slot, by its side's hero_move
 
 const THINK_EVERY := 6 # steps between re-thinks (0.2 s), staggered by unit id
+const STILL_MOVE := 0.05 # hero_move at most this long counts as standing still (_enter_door, set_hero_move)
 const CELL := 2.4 # crowd grid cell, >= 2 x biggest unit radius
 const TARGET_CELL := 8.0 # coarse per-side grid for the nearest-enemy search
 const PUSH := 3.0 # metres per second per overlapping same-side neighbour
@@ -751,6 +752,10 @@ func _join_class_band(u: SimUnit) -> void:
 ## `dir` (length 0 to 1) times the hero's speed; read for a "human" side only.
 func set_hero_move(side: int, dir: Vector2) -> void:
 	sides[side].hero_move = dir.limit_length(1.0)
+	var h := sides[side].hero
+	if h != null and h.up_to != Vector2.INF and h.stair <= 0.0 and dir.length_squared() > STILL_MOVE * STILL_MOVE:
+		h.up_to = Vector2.INF # steering ends a wall order's way up the stairs (a ride already begun finishes)
+		h.door = -1
 
 
 ## War cry: own units within WAR_CRY_RADIUS of the hero attack twice as fast for WAR_CRY_TIME.
@@ -1656,11 +1661,16 @@ func _door_for(from: Vector2, side: int) -> int:
 	return best if best >= 0 else near
 
 
-## No living foe of `side` on the ground within GameData.STAIR_R of door `k`'s spot.
-func _door_free(k: int, side: int) -> bool:
+## No living foe of `side` on the ground within GameData.STAIR_R of door `k`'s spot (`on_wall`: nor on the wall-top
+## within it of the door's top).
+func _door_free(k: int, side: int, on_wall := false) -> bool:
 	for o in _ids_near(doors[k], GameData.STAIR_R):
 		if _side[o] != side and not _wall[o]:
 			return false
+	if on_wall: # going down: a foe on the wall-top at the door's top stops him too
+		for o in _ids_near(_door_top(k), GameData.STAIR_R):
+			if _side[o] != side and _wall[o] == 1:
+				return false
 	return true
 
 
@@ -1694,9 +1704,10 @@ func _steered(u: SimUnit) -> bool:
 	return u == sides[u.side].hero and sides[u.side].controller == "human" and u.up_to == Vector2.INF
 
 
-## Captain mode: a steered Captain within STAIR_R of a door's spot (on the ground) or its top (on the wall-top) for
-## STAIR_ENTER seconds, with no foe on the door (_door_free), takes the stairs. Every step; after a ride he has to
-## leave the spot first (`door_wait` is negative till then).
+## Captain mode: a steered Captain who stands still (hero_move about zero, walking resets the count) within STAIR_R of a
+## door's spot (on the ground) or its top (on the wall-top) for STAIR_ENTER seconds, with no foe on the door
+## (_door_free), takes the stairs. Every step; after a ride he has to leave the spot first (`door_wait` is negative
+## till then).
 func _enter_door(u: SimUnit) -> void:
 	var k := -1
 	for i in doors.size():
@@ -1706,7 +1717,8 @@ func _enter_door(u: SimUnit) -> void:
 	if k < 0:
 		u.door_wait = 0.0
 	elif u.door_wait >= 0.0:
-		u.door_wait = u.door_wait + STEP if _door_free(k, u.side) else 0.0
+		var still := sides[u.side].hero_move.length_squared() <= STILL_MOVE * STILL_MOVE
+		u.door_wait = u.door_wait + STEP if still and _door_free(k, u.side, u.on_wall) else 0.0
 		if u.door_wait >= GameData.STAIR_ENTER - STEP * 0.5:
 			u.door = k
 			if not u.on_wall:
@@ -2122,13 +2134,11 @@ func _think(u: SimUnit) -> void:
 	_set_mods(u)
 	var s := sides[u.side]
 	var rch := _reach[u.id]
-	if steered:
-		u.mode = Mode.HERO
+	if steered or (u == s.hero and u.up_to != Vector2.INF):
+		# the person's Captain, or one on a wall order's way to the door (steering ends it, set_hero_move): hits what is in reach
+		u.mode = Mode.HERO if steered else Mode.FORMATION # FORMATION: he is ranged, keeps walking to his slot, the door
 		var t := _nearest(u, u.pos)
 		u.target = t if t != null and u.pos.distance_to(t.pos) <= rch + t.radius else null
-	elif u == s.hero and u.up_to != Vector2.INF: # the Captain on a wall order's way to the door: walks there, fights nobody
-		u.mode = Mode.FORMATION
-		u.target = null
 	elif u.went_down and gate != null and not gate.dead:
 		# in the town with the gate shut: fights the foe nearest the inner gate point within GATE_OPEN_R of it (or within
 		# its own distance from it, on the way there), else goes there to open it

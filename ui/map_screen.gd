@@ -1271,7 +1271,9 @@ func _army_block(id: int) -> void:
 	block.name = "Army%d" % id
 	block.add_theme_constant_override("separation", 4)
 	_armies.add_child(block)
-	var tip := "%s, %s army" % [c.army_name(id), _faction_name(a.faction)]
+	var tip := c.army_name(id)
+	if a.leader != "" or a.hero != "": # else the name already is "<faction> army"
+		tip += ", %s army" % _faction_name(a.faction)
 	var col := _colour(a.faction)
 	_chip(block, "banner", "", tip + (", selected" if id == selected else ""), col, UiTheme.INK, "", c.army_name(id))
 	var f := _flow(block, "Troops")

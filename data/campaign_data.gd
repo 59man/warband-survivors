@@ -12,7 +12,7 @@ const CITY_INCOME := 50 # gold per owned city per turn
 const ARMY_MOVES := 2 # road steps per turn
 const CAPTAIN_COST := 200 # gold to raise an army in a city with barracks (Campaign.raise_army); 1 + cities held at most
 ## Leaders of raised armies per faction key (GameData.FACTIONS): a living army of the faction never shares a name while
-## one is free. Our own names, grimdark in mood.
+## one is free. Our own names, grimdark in mood. A faction with no entry here raises unnamed armies (Campaign.army_name).
 const CAPTAIN_NAMES := {
 	"humans": [
 		"Aldric Vane",

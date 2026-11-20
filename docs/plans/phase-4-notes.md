@@ -231,3 +231,20 @@ Each command bar card shows its control-group number (1 to 9) in a dark tab in t
 `UnitCard.group_number` (0 means no tab, so the map and town cards are unchanged); `CommandBar` sets the slot on each card.
 Nothing differs from the plan. The tab sits over the faction strip and clear of the icon and the count in the 1280x800
 screenshot (`build/shots/p4t7/battle_groups.png`).
+
+## Part 1 review fixes
+
+1. Captain on a wall order (`BattleSim.set_hero_move`, `_think`): steering ends `up_to` at once (a ride already begun
+   finishes); on the way to the door he targets what is in reach and hits it. Tests `test_steering_frees_the_captain_from_a_wall_order`,
+   `test_captain_hits_a_foe_on_his_way_up`.
+2. Stairs by walking (`_enter_door`): `door_wait` counts only while `hero_move` is about zero (`STILL_MOVE` 0.05), walking resets
+   it; "walk into a door's spot and stop there `STAIR_ENTER` s". Help line ("stopping him in a door's spot") and the `STAIR_ENTER` comment say so. Test
+   `test_captain_walking_past_a_door_does_not_take_the_stairs` (ground and wall-top, offsets 0 and 0.8 m); the climb and foe tests stop him in the spot.
+3. `_door_free(k, side, on_wall)`: a Captain going down also stops for a foe on the wall-top within `STAIR_R` of the door's top
+   (only `_enter_door` asks, so other units behave as before). Test `test_foe_on_the_door_top_stops_the_captain_going_down`.
+4. `Campaign.raise_army`: `CAPTAIN_NAMES.get(key, [])`; no names means no leader, so `army_name` gives "<faction> army". Test
+   `test_a_faction_without_captain_names_raises_an_army` (the tables are constants, so a key in neither stands in for a new faction).
+5. `MapScreen._army_block`: the tooltip adds ", <faction> army" only for an army with a leader or hero. Test
+   `test_army_tooltip_does_not_repeat_the_faction`.
+6. `test_river_ai`: checks at 20 / 30 / 40 s with `held >= 6 / 4 / 1`; measured seeds 1 to 4 (infantry within 10 m of the mouth)
+   20 s 10/8/11/9, 30 s 7/5/7/5, 40 s 3/1/2/1 (the line thins, the Hexers shoot across).

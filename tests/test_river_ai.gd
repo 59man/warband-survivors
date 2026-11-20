@@ -64,14 +64,19 @@ func test_the_holder_holds_the_bridge_mouth_and_the_foe_stays_over_the_river() -
 		var k := bridge(s)
 		var mouth := s.crossing_mouth(k, -1, GameData.AI_BRIDGE_STANDOFF)
 		var held := 0
-		for t in [20.0, 40.0]: # the Dead no longer run: from 40 s on the fight is over by 60 s (phase C, Task 1)
+		for t in [20.0, 30.0, 40.0]: # the Dead no longer run: from 40 s on the fight is over by 60 s (phase C, Task 1)
 			run_to(s, t)
 			held = 0
 			for u in living(s, 0, "inf"):
 				held += 1 if u.pos.distance_to(mouth) <= 10.0 else 0
 			# Phase 4 Task 3: the Hexers (60 m) now shoot across the river at the line while the holder's archers (75 m, 6 m
-			# behind the line) stand just out of reach of them, so the line thins from 20 s on; it still stands at 20 s.
-			T.ok(held >= (5 if t <= 20.0 else 1), "seed %d, %d s: a line of %d at the bridge mouth" % [seed, t, held])
+			# behind the line) stand just out of reach of them, so the line thins steadily. Measured (seeds 1 to 4, of 60
+			# infantry within 10 m of the mouth): 20 s 10/8/11/9, 30 s 7/5/7/5, 40 s 3/1/2/1; the line still stands at 20 s.
+			var want := 6 if t <= 20.0 else (4 if t <= 30.0 else 1)
+			T.ok(
+				held >= want,
+				"seed %d, %d s: a line of %d (want %d) at the bridge mouth" % [seed, t, held, want],
+			)
 			var crossed := 0
 			for u in living(s, 0, "inf") + living(s, 0, "rng") + living(s, 0, "cav"):
 				crossed += 1 if across(s, u) else 0

@@ -98,16 +98,18 @@ func raise_army(city: int) -> int:
 		return -1
 	var owner: int = state.cities[city].owner
 	state.factions[owner].gold -= CampaignData.CAPTAIN_COST
-	var names: Array = CampaignData.CAPTAIN_NAMES[state.factions[owner].key]
+	var names: Array = CampaignData.CAPTAIN_NAMES.get(state.factions[owner].key, [])
 	var taken := state.armies.map(
 		func(a: Dictionary) -> String:
 			return a.leader if a.faction == owner else "",
 	)
-	var leader: String = names[state.next_army_id % names.size()]
-	for n: String in names:
-		if not n in taken:
-			leader = n
-			break
+	var leader := "" # a faction with no names is called by its faction (army_name)
+	if not names.is_empty():
+		leader = names[state.next_army_id % names.size()]
+		for n: String in names:
+			if not n in taken:
+				leader = n
+				break
 	return add_army(owner, state.cities[city].node, { }, "", leader)
 
 

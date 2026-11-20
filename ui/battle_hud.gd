@@ -815,7 +815,7 @@ static func _siege_help2() -> String:
 		GameData.STAIR_TIME
 	)
 	t += "Follow, Charge or a Hold on the ground bring troops on the wall down by the nearest door; Halt keeps them up. Nobody passes a door with a foe standing on it.\n"
-	t += "The Captain uses the doors too: in Captain mode the same right click takes him up, and walking him into a door's spot (on the wall-top, its top) for %s s climbs it.\n" % String.num(
+	t += "The Captain uses the doors too: in Captain mode the same right click takes him up, and stopping him in a door's spot (on the wall-top, its top) for %s s climbs it.\n" % String.num(
 		GameData.STAIR_ENTER
 	)
 	var climbers: Array[String] = []

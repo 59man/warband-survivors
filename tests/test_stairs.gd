@@ -332,6 +332,7 @@ func test_captain_mode_climbs_and_descends() -> void:
 		s.step()
 		if enter < 0.0 and h.pos.distance_to(s.doors[k]) <= GameData.STAIR_R:
 			enter = s.time
+			s.set_hero_move(1, Vector2.ZERO) # stops in the spot: the stairs count only while he stands still
 		if started < 0.0 and h.stair > 0.0:
 			started = s.time
 		if h.on_wall:
@@ -340,7 +341,7 @@ func test_captain_mode_climbs_and_descends() -> void:
 	T.ok(absf(started - enter - GameData.STAIR_ENTER) <= 0.1, "%.2f s at the door before the stairs" % (started - enter))
 	T.ok(absf(up - started - GameData.STAIR_TIME) <= 0.1, "%.2f s on the stairs" % (up - started))
 	T.ok(h.pos.distance_to(s._door_top(k)) < 0.5, "at the door's top: %s" % h.pos)
-	# still steering into the wall: he stands on the top spot and does not go straight down again
+	# he stands on the top spot and does not go straight down again
 	for i in 60:
 		s.step()
 	T.ok(h.on_wall and h.stair <= 0.0, "he does not ride back down while still at the top")
@@ -382,7 +383,11 @@ func test_foe_at_the_door_stops_the_captain() -> void:
 	foe.pos = s.doors[k] + Vector2(0.0, 1.0)
 	s.order_units(0, [foe.id] as Array[int], BattleSim.Order.HOLD, foe.pos)
 	s.set_hero_move(1, Vector2.LEFT)
-	while s.time < 6.0:
+	while h.pos.distance_to(s.doors[k]) > GameData.STAIR_R and s.time < 6.0:
+		s.step()
+	s.set_hero_move(1, Vector2.ZERO) # stands in the spot
+	var end0 := s.time + 6.0
+	while s.time < end0:
 		s.step()
 		T.ok(not h.on_wall and h.stair <= 0.0, "no stairs with a foe on the door at %.1f s" % s.time)
 	T.ok(h.pos.distance_to(s.doors[k]) <= GameData.STAIR_R, "he waits in the door's spot: %s" % h.pos)
@@ -391,3 +396,104 @@ func test_foe_at_the_door_stops_the_captain() -> void:
 	while s.time < end and not h.on_wall:
 		s.step()
 	T.ok(h.on_wall, "up once the door is clear")
+
+
+## Walking past a door at full speed does not take the stairs (they count only while he stands still in the spot), on
+## the ground and on the wall-top, through the middle of the spot and 0.8 m beside it.
+func test_captain_walking_past_a_door_does_not_take_the_stairs() -> void:
+	for on_wall in [false, true]:
+		for off: float in [0.0, 0.8]:
+			var s := captain_siege()
+			var h: SimUnit = s.sides[1].hero
+			var spot: Vector2 = s._door_top(0) if on_wall else s.doors[0]
+			var from := spot + Vector2(off, -8.0)
+			if on_wall:
+				s._put_on_wall(h, from)
+			else:
+				s._teleport(h, from)
+			s.set_hero_move(1, Vector2.DOWN)
+			var passed := false
+			for i in 60: # 2 s at 9.5 m/s: through the spot and out of it
+				s.step()
+				passed = passed or h.pos.y > spot.y + 3.0
+				T.ok(
+					h.stair <= 0.0 and h.on_wall == on_wall,
+					"wall %s offset %.1f: no stairs at %.2f s, at %s" % [on_wall, off, s.time, h.pos],
+				)
+			T.ok(passed, "wall %s offset %.1f: he walked through the spot (%s)" % [on_wall, off, h.pos])
+
+
+## A siege where side 0 has a foe (unkillable, harmless) standing on every door's spot and the Captain has a wall order
+## to the nearest door; every door is blocked, so he waits in the spot of one.
+func blocked_wall_order() -> Array:
+	var s := captain_siege()
+	var h: SimUnit = s.sides[1].hero
+	var foes: Array[SimUnit] = []
+	for k in s.doors.size():
+		var foe := s.units[ids_of(s, 0)[k]]
+		foe.hp = 1.0e9
+		foe.max_hp = 1.0e9
+		foe.dmg = 0.0
+		s._teleport(foe, s.doors[k] + Vector2(0.0, 1.0))
+		s.order_units(0, [foe.id] as Array[int], BattleSim.Order.HOLD, foe.pos)
+		foes.append(foe)
+	var p := wall_point(s)
+	T.ok(s.wall_order(1, [h.id] as Array[int], p, p), "a wall order with the Captain")
+	var end := s.time + 8.0
+	while s.time < end:
+		for k in foes.size():
+			s._teleport(foes[k], s.doors[k] + Vector2(0.0, 1.0)) # the Captain's push would shove them off the spots
+		s.step()
+	T.ok(not h.on_wall and h.stair <= 0.0 and h.up_to != Vector2.INF, "stuck at a blocked door on his way up")
+	return [s, foes]
+
+
+## A Captain on his way up a wall order can be steered at once: the order ends, he moves.
+func test_steering_frees_the_captain_from_a_wall_order() -> void:
+	var r := blocked_wall_order()
+	var s: BattleSim = r[0]
+	var h: SimUnit = s.sides[1].hero
+	var before := h.pos
+	s.set_hero_move(1, Vector2.RIGHT)
+	T.ok(h.up_to == Vector2.INF, "steering ends the wall order")
+	for i in 30:
+		s.step()
+	T.ok(h.pos.x > before.x + 5.0, "he walks where he is steered: %s from %s" % [h.pos, before])
+	s.set_hero_move(1, Vector2.ZERO)
+	var at := h.pos
+	for i in 60:
+		s.step()
+	T.ok(h.pos.distance_to(at) < 0.5 and not h.on_wall, "and is not pulled back to the door: %s" % h.pos)
+
+
+## On his way up a wall order the Captain hits a foe in reach (the foe on the door blocks the stairs).
+func test_captain_hits_a_foe_on_his_way_up() -> void:
+	var r := blocked_wall_order()
+	var dealt := 0.0
+	for foe: SimUnit in r[1]:
+		dealt += 1.0e9 - foe.hp
+	# 8 s next to the foes: about 525 damage dealt; the one opening hit before the order's walk takes hold is 195
+	T.ok(dealt > 300.0, "the Captain kept hitting foes in reach while waiting at the door: %.0f damage" % dealt)
+
+
+## A foe standing on the wall-top at a door's top stops the Captain going down, as one on the ground does.
+func test_foe_on_the_door_top_stops_the_captain_going_down() -> void:
+	var s := captain_siege()
+	var h: SimUnit = s.sides[1].hero
+	var k := 0
+	var foe := s.units[ids_of(s, 0)[0]]
+	foe.hp = 1.0e9
+	foe.max_hp = 1.0e9
+	foe.dmg = 0.0
+	s._put_on_wall(foe, s._door_top(k) + Vector2(0.0, 1.0))
+	s._put_on_wall(h, s._door_top(k) + Vector2(0.0, -1.0))
+	T.ok(foe.on_wall and h.on_wall, "both on the wall-top")
+	var end := s.time + 4.0
+	while s.time < end:
+		s.step()
+		T.ok(h.on_wall and h.stair <= 0.0, "no stairs with a foe on the door's top at %.1f s" % s.time)
+	s._die(foe)
+	end = s.time + 5.0
+	while s.time < end and h.on_wall:
+		s.step()
+	T.ok(not h.on_wall, "down once the top is clear")

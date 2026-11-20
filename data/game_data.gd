@@ -374,8 +374,9 @@ const LADDER_GUARDS := { inf = 4 }
 ## nearest door (BattleSim.wall_order); an order to the ground brings it down by the nearest door; an attacker on the
 ## wall-top with nobody to fight goes down by the nearest one. Deployment still puts troops on the wall at once.
 ## The Captain uses them too (STAIR_GROUPS, wall orders and the stairs; WALL_GROUPS stays the deployment posts'): a wall order
-## that has him takes him up, and a person's Captain who stays in a door's spot (on the wall-top its top) STAIR_ENTER seconds
-## takes the stairs by himself; after a ride he must leave the spot before the next one.
+## that has him takes him up, and a person's Captain who walks into a door's spot (on the wall-top its top) and stops there
+## STAIR_ENTER seconds takes the stairs by himself (walking on resets the count, so he can pass a door); after a ride he must
+## leave the spot before the next one.
 const STAIR_TIME := 3.0
 const STAIR_R := 2.5
 const STAIR_ENTER := 0.5

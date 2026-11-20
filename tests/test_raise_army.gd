@@ -52,6 +52,19 @@ func test_price_barracks_and_the_new_army() -> void:
 	T.eq(c.can_raise_army(1), "Not available here", "nobody's ruin")
 
 
+## A faction with no entry in CAPTAIN_NAMES (a new one) still raises an army: no leader, so it is called by its faction
+## (Campaign.army_name). The tables are constants, so a key that is in neither stands in for the new faction.
+func test_a_faction_without_captain_names_raises_an_army() -> void:
+	var c := Campaign.create(1)
+	c.state.factions[0].gold = 1000
+	c.state.factions[0].key = "wanderers"
+	T.ok(not CampaignData.CAPTAIN_NAMES.has("wanderers"), "no captain names")
+	var id := c.raise_army(0)
+	T.ok(id >= 0, "raised")
+	T.eq(c.state.armies[c.army_index(id)].leader, "", "no leader to name")
+	T.eq(c.state.factions[0].gold, 800, "paid 200")
+
+
 func test_limit_is_one_plus_cities() -> void:
 	var c := Campaign.create(1)
 	T.eq(c.army_limit(0), 2, "one city")
