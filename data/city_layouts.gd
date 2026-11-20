@@ -11,8 +11,9 @@ class_name CityLayouts
 ## and of the others. Tower centres are odd, so the 6 x 6 m block stays on the 2 m grid.
 ## places: the building places of the town plan (village 3, town 5, city 7), for every building but the keep, the wall
 ## and the towers. A place holds one building; which one is the campaign's business (Campaign.place_of). The first two
-## of each layout stand where the siege battle puts the barracks and market blocks; the battle's blocks (`buildings`)
-## do not follow the places yet (the 3D kit does, phase 4 Task 13).
+## of each layout are the barracks and market rects of `buildings`. The siege battle's blocks follow the places
+## (BattleSetup.add_city `standing`: a block on the place of every built building); `buildings` keeps the barracks and
+## market entries only as legacy plan data (the town plan's scale and tests read them), its houses are the scenery.
 
 ## Thickness of the wall, the gate and the wall-top, metres.
 const WALL_T := 8.0 # the owner, 2026-11-16: thick enough to put troops on it (two ranks)

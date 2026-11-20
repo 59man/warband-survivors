@@ -1211,7 +1211,7 @@ func _draw_ink() -> void:
 		8.0,
 		7.0,
 	)
-	for i in layout.buildings.size(): # scenery: the houses (the battle's barracks and market blocks stand on places here)
+	for i in layout.buildings.size(): # scenery: the houses (the buildings stand on the places)
 		var b: Dictionary = layout.buildings[i]
 		var px := _px(b.rect)
 		if CampaignData.BUILDINGS.has(b.piece) or _hits(px.position, px.size, FOOT_UP):

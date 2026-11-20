@@ -222,3 +222,36 @@ func test_a_campaign_siege_draws_what_the_city_has_built() -> void:
 		pieces.append(b.piece)
 	T.ok("stable" in pieces and "barracks" in pieces, "the built ones are blocks")
 	T.ok(not ("range" in pieces) and not ("market" in pieces) and not ("smithy" in pieces), "the unbuilt ones are not")
+
+
+func test_the_default_standing_is_the_barracks_and_market_rects() -> void:
+	var st := Presets.make("siege", 1)
+	var rects := { }
+	for b: Dictionary in st.blocks:
+		rects[b.piece] = b.rect
+	var c: Vector2 = st.keep.pos - CityLayouts.TOWN.keep.zone # the town's centre
+	T.eq(rects.barracks, Rect2(CityLayouts.TOWN.places[0].position + c, CityLayouts.TOWN.places[0].size), "barracks on place 0")
+	T.eq(rects.market, Rect2(CityLayouts.TOWN.places[1].position + c, CityLayouts.TOWN.places[1].size), "market on place 1")
+
+
+func test_standing_in_skips_level_0_and_a_build_in_progress() -> void:
+	var c := Campaign.create(1)
+	c.state.factions[0].gold = 100000
+	c.state.cities[0].buildings = { keep = 3, barracks = 1, stable = 0 }
+	T.ok(c.start_build(0, "range"), "a range is started (the way production starts it)")
+	T.eq(c.standing_in(0).keys(), ["barracks"], "only the standing one: not the level 0 stable, not the range still being built")
+
+
+func test_an_old_save_with_more_buildings_than_places_blocks_only_the_placed_ones() -> void:
+	var c := Campaign.create(1)
+	c.state.cities[0].size = "village"
+	c.state.cities[0].buildings = { keep = 3, barracks = 1, range = 1, stable = 1, market = 1, wall = 1 }
+	c.state.cities[0].erase("slots") # a version 4 save has none
+	var standing := c.standing_in(0)
+	T.eq(standing.size(), 3, "three places, three buildings")
+	var pair := city_of("village", standing)
+	var drawn := 0
+	for key in ["barracks", "range", "stable", "market"]:
+		drawn += pair[1].piece_count(key)
+	T.eq(drawn, 3, "the fourth has no place and is neither blocked nor drawn")
+	pair[1].free()
