@@ -1224,14 +1224,17 @@ func test_right_click_on_the_wall_top_is_a_wall_order():
 	right_click(px)
 	var going := 0
 	var by_door := 0
+	var up := 0 # the ladder guards (GameData.LADDER_GUARDS) stand on the wall from the start
 	for id in ids:
 		var u: SimUnit = s.units[id]
 		if u.up_to != Vector2.INF:
 			going += 1
+		elif u.on_wall:
+			up += 1
 		elif s.sides[s.defender].bands[u.band].anchor in s.doors:
 			by_door += 1
 	T.ok(going > 0, "infantry bound for the wall: %d" % going)
-	T.eq(going + by_door, ids.size(), "the rest hold by a door: %d" % by_door)
+	T.eq(going + up + by_door, ids.size(), "the rest hold by a door: %d" % by_door)
 	b.select_group("rng")
 	var wall := b.selection.filter(func(id: int) -> bool: return s.units[id].on_wall)
 	T.ok(wall.size() > 0, "the wall archers are in the selection")

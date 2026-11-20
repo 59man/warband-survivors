@@ -23,7 +23,7 @@ func _initialize() -> void:
 	var watch := false
 	var city := "town"
 	var towers := 2
-	var ladders := 0
+	var ladders := -1 # -1: as the preset has them
 	var sally := false
 	var battle_size := 1.0
 	var ground := ""
@@ -78,7 +78,8 @@ func _initialize() -> void:
 		elif a == "--river":
 			river = true
 	var st := Presets.make(preset, seed_n, battle_size, city, towers, river)
-	st.ladders = ladders
+	if ladders >= 0:
+		st.ladders = ladders
 	if watch: # every side computer-played
 		for d in st.sides:
 			d.controller = "ai"

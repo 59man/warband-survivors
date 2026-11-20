@@ -6,8 +6,11 @@ const WALL_T := CityLayouts.WALL_T
 var _events: Array[String] = []
 
 
+## The siege preset with every side computer-played and no ladders (these tests are about the gate and the walls; the
+## ladders have test_ladders.gd and test_siege_ai.gd).
 func ai_siege(seed_n := 1, size := 1.0) -> BattleSim:
 	var st := Presets.make("siege", seed_n, size)
+	st.ladders = 0
 	for d in st.sides:
 		d.controller = "ai"
 	return BattleSim.new(st)
@@ -367,6 +370,7 @@ func test_nobody_holds_in_the_gate_cells() -> void:
 ## never orders them out (SideAI._defend holds inside: measured 0 out of the walls in 1800 steps).
 func test_attackers_never_pass_a_standing_gate() -> void:
 	var st := Presets.make("siege", 1)
+	st.ladders = 0 # the gate is under test: climbers would come down inside
 	st.sides[0].controller = "ai"
 	st.sides[1].controller = "human"
 	st.gate.hp = 1.0e9

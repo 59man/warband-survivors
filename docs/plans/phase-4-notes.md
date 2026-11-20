@@ -130,3 +130,60 @@ Scripted campaign (`tests/scripted_campaign.gd`, new `CAMPAIGN_ARMIES` line: all
   --distance=20 --yaw=0.4`, new flag: a person's Captain on the defender's side takes a wall order up the nearest
   door). He stands on the wall-top at the door's top, 3 s after the order. Left up there he dies in a few seconds: the
   attackers' bows reach the wall, as for any wall unit.
+
+## Task 5: siege quick battles with ladders
+
+- `Presets.SIEGE_LADDERS = 2`: the `siege` and `defence` presets bring two ladders; the quick battle text says so.
+  The quick battle builder (Ruling 7) was already in `docs/plan.md` phase 7 as the owner's note of 2026-11-19 (task
+  21), so `docs/plan.md` did not change.
+- The computer attacker (`SideAI._attack`, `_columns`): while the gate stands, a column 2 wide (LADDER_CLIMBERS)
+  stands at each ladder's foot facing the wall, the front men climb and the column closes up. Every second the
+  columns are kept at `SideAI.column_men` of the infantry on the ground, evenly over the ladders: too many and the men
+  farthest from their foot go to the gate, too few and the men nearest the foot of the shortest column join it.
+- Differs from Ruling 8 (decided by the main session after the first measurement):
+  - `AI_LADDER_SHARE = 0.4` is an upper limit: each column holds at most `GameData.AI_LADDER_COLUMN = 8` men. A
+    ladder feeds about one man every 2 s, so a longer column only waits under tower fire. With 0.4 in uncapped
+    columns, the 599 Dead against 41 Humans of `test_ladders_do_not_cost_the_attacker_the_siege` lost all 599 and the
+    siege on seeds 1 to 3 (they win without ladders, losing 314/311/316). Shares of 0.2 lost too; 0.1 won slowly.
+  - The ranged troops stay at the gate, not at the ladders: covering the ladders left the wall archers free to shoot
+    the men at the gate (127 kills against 51 in that battle).
+  - The columns are refilled. Without it, the wall's first volley kills the column men (the nearest to the wall), and
+    nobody climbed even at battle size 0.25.
+  - `test_ladders_do_not_cost_the_attacker_the_siege`: the limit went from 1.15 to 1.25 x the loss without ladders.
+    Lost with 4 ladders: before Task 5 326/325/329, now 376/379/358 (1.18 x). Losing the siege still fails it.
+- Riders batter the gate when no attacking infantry is left outside the walls (it was: no infantry at all). Two
+  climbers who came down into the town, too few to open the gate (GATE_OPENERS 6), kept the riders waiting and a
+  campaign siege stood to the 900 s limit. Test `test_riders_batter_when_the_only_infantry_is_in_the_town` (red before).
+- The computer defender (`SideAI._help_ladders`): once per ladder, when a foe stands on the ground within
+  `AI_LADDER_ALERT = 10` m of its foot, `AI_LADDER_HELP = 6` ground infantry (the highest ids, so the gate post's band
+  stays put; one man always stays below) take a wall order (`BattleSim.wall_order`, the person's path) to its top.
+- Defence preset at battle size 1, every side computer-played, seeds 1 to 3: nobody climbs. The 80 Human archers on the
+  wall one-shot the Dead swarm (hp 18) at 40 arrows a second and all 700 Dead die in 24 to 28 s, the swarm before
+  it gets within 20 m of a foot; the men walking to a ladder are the nearest foes for the archers beside it and die
+  first. Raising the Dead to 900 or 1200 swarm (with chargers and Hexers in proportion) did not help: no climb within
+  60 s on any seed, the columns die on the way and the rest crowd at the gate. So `DEFENCE_DEAD` stays as it was.
+  At battle size 0.25 the first climb comes at 10.9 s (seed 1) and 11.5 s (seed 2), none on seed 3;
+  `test_defence_attacker_climbs_within_60_s` uses size 0.25, seed 1. No size 1 check (none climbs).
+- Help: the siege stairs and ladders page has a line on the computer's ladder plan (numbers from `GameData`).
+- Tests (`tests/test_siege_ai.gd`): `test_defence_attacker_climbs_within_60_s` (also the column count and the even
+  split), `test_defender_sends_wall_infantry_to_a_threatened_ladder`. Both red before the change. Changed on purpose:
+  the siege preset's state hash in `test_morale`; `test_siege`'s gate tests run without ladders (`ai_siege`,
+  `test_attackers_never_pass_a_standing_gate`); the wall-order scene test counts the ladder guards already up.
+  `render_battle_shot.gd` keeps the preset's ladders unless `--ladders` is given.
+- `siege_balance.gd`: new target for the assault with ladders, "defender wins <= 1/5, breaks >= 2" (breaks counts a gate
+  opened from inside). ladders=0: walls_hold 5/5, no_walls 0/5, assault 0/5 with the gate down at 28.6 s (as Task 3);
+  gate_time still missed. ladders=2: walls_hold 5/5, no_walls 0/5, assault 0/5, breaks 5/5, gate down at 28.5 s.
+- Auto-resolve on 12 new shards: AUTO 24/24 0.143, AUTO_HOLDOUT 27/32 0.092, AUTO_SIEGE 23/24 0.168 (was 0.179),
+  AUTO_LOSER 0.112. HOLDOUT misses 28/32 as it did since Task 3, unchanged by this task. A 3 x 3 x 3 x 3 grid over the
+  siege knobs (`AUTO_CLASS_DPS.rng` 36/48/60, `AUTO_WALL_WEIGHT` 0.1/0.15/0.25, `AUTO_TOWER_WEIGHT` 12/17/22,
+  `AUTO_GATE_WEIGHT` 0.05/0.1/0.15) never reached 28 (26 or 27 everywhere), so the knobs stay.
+- Scripted campaign: the bot's Humans now storm with ladder columns and lose 14 to 44 men a storm where they lost 0 or 1
+  before (storms took 51 to 74 s, now 47 to 380 s; the climbers die on the wall-top or in the town). Seed 1: turn 81, no
+  winner (was turn 64, Humans win); seed 2: turn 81, no winner (was 59, win); seeds 3 and 4 still win (66 and 65, were
+  59 and 59). For the owner to judge: the ladder columns cost a strong attacker men that battering alone did not.
+- Profile, field at size 1.99 seed 1: `step_avg` 11.65 / 11.83 ms (Task 4: 11.66), `think` 7.55 / 7.72 ms. Selfcheck
+  exit 0, `TESTS passed=843 failed=0`.
+- Shots (`render_battle_shot.gd --preset=defence --battle-size=0.25 --watch`): `build/shots/p4t5/defence_columns_8s.png`
+  (the two Dead columns heading for the ladders north and south of the gate, the gate group under the wall's arrows, the
+  Hexers behind), `build/shots/p4t5/defence_climb_11s.png` (a ladder on the wall, a Dead climber at its foot, four
+  Human guards on the wall-top at its top).

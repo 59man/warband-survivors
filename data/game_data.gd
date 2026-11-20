@@ -458,6 +458,15 @@ const AI_COVER_TIME := 10.0 # seconds the forcing side's archers cover the cross
 const AI_FORD_SHARE := 0.25 # share of the forcing infantry that takes the ford with the riders
 const AI_BANK_EDGE := 1.5 # metres from the water's edge to the front rank of the archers on the bank (the slots stay dry)
 const AI_BRIDGE_CAV_BACK := 25.0 # metres behind the holder's infantry posts where its riders wait
+## The computer's siege plan with ladders (phase 4 Ruling 8, SideAI._attack and _defend): the attacker sends this share of
+## its infantry to the ladders from the start, at most AI_LADDER_COLUMN a ladder (a ladder feeds about one man every 2 s, a
+## longer column only waits under tower fire), split evenly, a column LADDER_CLIMBERS wide at each foot; the rest and the
+## ranged troops go for the gate. The defender sends AI_LADDER_HELP infantry from the ground up the stairs to a ladder
+## once attackers stand within AI_LADDER_ALERT metres of its foot.
+const AI_LADDER_SHARE := 0.4
+const AI_LADDER_COLUMN := 8
+const AI_LADDER_HELP := 6
+const AI_LADDER_ALERT := 10.0
 
 ## Battle size (owner, 2026-11-14: 500 to 3000 units on the desktop, fallback about 1000). The setting multiplies every
 ## troop count; MAX_BATTLE_UNITS is the measured ceiling (docs/decisions.md "Battle size (phase 1)"), no battle ever

@@ -27,7 +27,8 @@ static func think(sim: BattleSim, side: int) -> void:
 ## Behind walls the defenders never charge out. The computer leaves its wall posts alone; every ground group follows its post
 ## (GameData.DEFAULT_POSTS): the keep post holds the keep's yard, any other the gate post, just inside the gate (GATE_PLUG
 ## once it is broken). When the attackers inside the walls outnumber the ground defenders, or already hold the
-## keep's yard (the clock runs), every group holds the keep's yard. Without walls everybody charges.
+## keep's yard (the clock runs), every group holds the keep's yard. Without walls everybody charges. While the gate
+## stands, infantry goes up the stairs to a ladder with attackers at its foot (_help_ladders).
 ## ponytail: no hysteresis at the keep fall-back; a fight at parity inside can flip it every second.
 static func _defend(sim: BattleSim, side: int) -> void:
 	if sim.gate == null and sim.wall_spots.is_empty():
@@ -49,11 +50,44 @@ static func _defend(sim: BattleSim, side: int) -> void:
 	for g: String in GameData.GROUPS:
 		var keep: bool = fall_back or GameData.DEFAULT_POSTS.get(g, "gate") == "keep"
 		_hold(sim, side, g, sim.keep.pos if keep else gate_post)
+	if not fall_back and sim.gate != null and not sim.gate.dead:
+		_help_ladders(sim, side)
 
 
-## While the gate stands: infantry charges (cut off, it climbs the ladders or batters the gate, see
+## Once per ladder, when an attacker stands on the ground within AI_LADDER_ALERT of its foot: AI_LADDER_HELP of the ground
+## infantry go up the stairs to the places nearest its top (BattleSim.wall_order, as a person's wall order). The highest
+## ids go, so the gate post's band (anchor_of reads the lowest id) stays where it is; one man always stays below.
+static func _help_ladders(sim: BattleSim, side: int) -> void:
+	var s := sim.sides[side]
+	if s.plan.is_empty():
+		s.plan = { helped = { } }
+	var r2 := GameData.AI_LADDER_ALERT * GameData.AI_LADDER_ALERT
+	for k in sim.ladder_spots.size():
+		if s.plan.helped.has(k):
+			continue
+		var foot := sim._foot(k)
+		var threat := false
+		for u in sim.units:
+			if (
+				u.side != side and not u.dead and not u.structure
+				and not u.on_wall and u.pos.distance_squared_to(foot) <= r2
+			):
+				threat = true
+				break
+		if not threat:
+			continue
+		var inf := sim.group_ids(side, "inf")
+		var n := mini(GameData.AI_LADDER_HELP, inf.size() - 1)
+		if n <= 0:
+			return
+		s.plan.helped[k] = true
+		sim.wall_order(side, inf.slice(inf.size() - n), sim._top(k), sim._top(k))
+
+
+## While the gate stands: with ladders some of the infantry stands in a column at each ladder's foot and climbs
+## (_columns); the rest of the infantry charges (cut off, it climbs the ladders or batters the gate, see
 ## BattleSim._ladder_for), ranged troops hold outside at a share of their reach from the gate and shoot the wall,
-## cavalry waits CAV_WAIT metres out (with no infantry left it batters the gate itself). Once it is broken or there is
+## cavalry waits CAV_WAIT metres out (with no infantry left outside the walls it batters the gate itself). Once it is broken or there is
 ## none: infantry and cavalry charge (through the gap) while defenders stand on the ground, then hold the keep's yard
 ## (holding it beside the defenders' own hold stalled a 2000-man siege for 15 minutes); ranged troops charge. With no
 ## melee troops left the ranged troops charge too.
@@ -79,10 +113,24 @@ static func _attack(sim: BattleSim, side: int) -> void:
 				_hold(sim, side, g, sim.keep.pos)
 		sim.give_order(side, "rng", BattleSim.Order.CHARGE)
 	else:
-		sim.give_order(side, "inf", BattleSim.Order.CHARGE)
-		if sim.group_count(side, "inf") > 0:
+		var s := sim.sides[side]
+		if s.plan.is_empty():
+			s.plan = { ladder = { } }
+		var party: Dictionary = s.plan.ladder
+		var rest: Array[int] = [] # at the gate: all but the ladder columns (a climber back in the town counts again)
+		var cols: Array[int] = []
+		var outside := 0 # infantry that can still batter the gate: not on a wall, not come down into the town
+		for id in sim.group_ids(side, "inf"):
+			if not party.has(id) or sim.units[id].went_down:
+				rest.append(id)
+			else:
+				cols.append(id)
+			outside += 0 if sim.units[id].went_down else 1
+		_columns(sim, side, party, cols, rest)
+		sim.order_units(side, rest, BattleSim.Order.CHARGE)
+		if outside > 0:
 			_hold(sim, side, "cav", sim.gate_outside(CAV_WAIT))
-		else: # nobody left to batter the gate: the riders do it
+		else: # nobody left outside to batter the gate (climbers in the town too few to open it): the riders do it
 			sim.give_order(side, "cav", BattleSim.Order.CHARGE)
 		if melee == 0:
 			sim.give_order(side, "rng", BattleSim.Order.CHARGE)
@@ -93,6 +141,79 @@ static func _attack(sim: BattleSim, side: int) -> void:
 				"rng",
 				sim.gate_outside(RANGE_FRACTION * reach - CityLayouts.WALL_T * 0.5),
 			) # reach is to the wall-top, the middle of the wall
+
+
+## Men the ladder columns of `ladders` ladders take out of `inf` infantry on the ground: AI_LADDER_SHARE of them, at most
+## AI_LADDER_COLUMN a ladder (a ladder feeds about one man every 2 s; a longer column only waits under fire).
+static func column_men(ladders: int, inf: int) -> int:
+	return mini(roundi(GameData.AI_LADDER_SHARE * inf), ladders * GameData.AI_LADDER_COLUMN)
+
+
+## The ladder columns, every second while the gate stands: `party` (id to its ladder) keeps column_men of the infantry on
+## the ground (`cols`, the rest are `rest`) at the ladders, evenly. Too many (the gate's men die faster), and the column men
+## farthest from their foot go to `rest`; too few (the wall shoots the front men first, and the front ones climb), and
+## the men of `rest` nearest the foot of the shortest column join it (never one already in the town). A column that
+## grew stands at its foot again as one HOLD band LADDER_CLIMBERS wide facing the wall: the front ones climb
+## (BattleSim._think) and the column closes up as they go.
+static func _columns(
+	sim: BattleSim,
+	side: int,
+	party: Dictionary,
+	cols: Array[int],
+	rest: Array[int],
+) -> void:
+	var n := sim.ladder_spots.size()
+	var extra := cols.size() - column_men(n, cols.size() + rest.size())
+	var far := func(id: int) -> float:
+		return sim.units[id].pos.distance_squared_to(sim._foot(party[id]))
+	if extra > 0:
+		cols.sort_custom(
+			func(a: int, b: int) -> bool:
+				return far.call(a) > far.call(b) or (far.call(a) == far.call(b) and a < b),
+		)
+		for i in extra:
+			party.erase(cols[i])
+			rest.append(cols[i])
+		rest.sort()
+		return
+	var by: Array = []
+	for k in n:
+		by.append([] as Array[int])
+	for id in cols:
+		by[party[id]].append(id)
+	var grew := { }
+	for i in -extra:
+		var k := 0
+		for j in range(1, n):
+			if by[j].size() < by[k].size():
+				k = j
+		var foot := sim._foot(k)
+		var best := -1
+		var best_d := INF
+		for j in rest.size():
+			var u := sim.units[rest[j]]
+			if u.went_down:
+				continue
+			var d := u.pos.distance_squared_to(foot)
+			if best < 0 or d < best_d:
+				best = j
+				best_d = d
+		if best < 0:
+			break
+		party[rest[best]] = k
+		by[k].append(rest[best])
+		rest.remove_at(best)
+		grew[k] = true
+	for k: int in grew:
+		by[k].sort()
+		sim.order_units(
+			side,
+			by[k],
+			BattleSim.Order.HOLD,
+			sim._foot(k),
+			sim._foot(k).direction_to(sim._top(k)),
+			GameData.LADDER_CLIMBERS,
+		)
 
 
 ## HOLD at `point` once: a repeated HOLD would make a new band, and every unit would re-think, each second.

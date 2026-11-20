@@ -28,6 +28,7 @@ const SIEGE_HUMANS := { spearman = 150, recruit = 100, archer = 100, rider = 50 
 const SIEGE_DEAD := { swarm = 300, shooter = 40, charger = 20 }
 const DEFENCE_HUMANS := { spearman = 100, recruit = 60, archer = 80 }
 const DEFENCE_DEAD := { swarm = 600, charger = 60, shooter = 40 }
+const SIEGE_LADDERS := 2 # the attacker of siege and defence brings this many ladders (phase 4 Ruling 7)
 const HUMANS_AT := Vector2(40, 50)
 const MIRROR_AT := Vector2(120, 50)
 
@@ -131,6 +132,7 @@ static func make(
 			GameData.UNITS.gate.hp * st.size, # scaled with the troops (Campaign._base_setup does the same)
 			towers,
 		)
+		st.ladders = SIEGE_LADDERS
 		keep_clear = st.sides[0].at
 	var clear: Array[Rect2] = []
 	if name == "field" or name == "crossing": # both armies start on open ground

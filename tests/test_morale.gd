@@ -3,7 +3,7 @@ extends RefCounted
 ## keep each rule on its own; the stepped tests run the whole sim.
 
 const MORALE_STATE_SKIRMISH := 1359149996 # state_hash after 300 steps, seed 1, before morale existed (phase 3 after Task 1); 3289519271 -> 1359149996 and the siege hash 1697559780 -> 3216371890 by phase 4 Task 3 (bow reach and fire rate) on purpose
-const MORALE_STATE_SIEGE := 3216371890
+const MORALE_STATE_SIEGE := 2836829270 # 3216371890 -> 2836829270 by phase 4 Task 5 on purpose: the siege preset brings 2 ladders
 
 
 func side(faction: String, units: Dictionary, at: Vector2, hero := "") -> Dictionary:

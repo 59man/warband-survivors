@@ -12,9 +12,10 @@ const DESCRIPTIONS := {
 	"field": "Your army and the dead meet in the open, about a thousand troops in all, among hills, forest and marsh.",
 	"mirror": "Two computer armies fight each other. You only watch.",
 	"crossing": "Your army faces twice its number of the dead across a river. They cross by the bridge or the ford.",
-	"siege": "Your army storms a walled town. Break the gate, then hold the yard in front of the keep for %d s."
-	% GameData.KEEP_TAKE_TIME,
-	"defence": "Your Captain and his men hold a walled town against the dead. Keep the gate shut and the keep yard clear.",
+	"siege": "Your army storms a walled town with %d ladders. Break the gate or climb, then hold the yard in front of the keep for %d s."
+	% [Presets.SIEGE_LADDERS, GameData.KEEP_TAKE_TIME],
+	"defence": "Your Captain and his men hold a walled town against the dead, who bring %d ladders. Keep the gate shut, the walls clear and the keep yard free."
+	% Presets.SIEGE_LADDERS,
 }
 
 var seed_value := 0
