@@ -1,8 +1,9 @@
 extends SceneTree
 ## Dev picture of the city screen, not a test: any layout size, optionally fully built. Run on a virtual display:
 ## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_city_shot.gd -- --out=build/shots/t4/town.png
-##   [--size=village|town|city] [--built] [--focus=<building key>] [--city=<index>] [--gold=N] [--panel [--full]]
+##   [--size=village|town|city] [--have=barracks,market] [--built] [--focus=<building key>] [--city=<index>] [--gold=N] [--panel [--full]]
 ## --panel opens the garrison and recruits panel; --full puts every troop type at 4 digits in the garrison and the army.
+## --have=a,b keeps the keep and the wall and gives exactly these buildings level 1 (empty places stay empty).
 ## --built gives every building its highest level (and the faction's gold), --focus puts the cursor on that place.
 
 
@@ -12,6 +13,7 @@ func _initialize() -> void:
 	var size := ""
 	var focus := "keep"
 	var built := false
+	var have := ""
 	var idx := 0
 	var gold := -1
 	var panel := false
@@ -27,6 +29,8 @@ func _initialize() -> void:
 			idx = int(a.get_slice("=", 1))
 		elif a.begins_with("--gold="):
 			gold = int(a.get_slice("=", 1))
+		elif a.begins_with("--have="):
+			have = a.get_slice("=", 1)
 		elif a == "--built":
 			built = true
 		elif a == "--panel":
@@ -37,6 +41,10 @@ func _initialize() -> void:
 	var ct: Dictionary = camp.state.cities[idx]
 	if size != "":
 		ct.size = size
+	if have != "":
+		ct.buildings = { keep = 1, wall = 1 }
+		for key in have.split(","):
+			ct.buildings[key] = 1
 	if built:
 		for key: String in CampaignData.BUILDINGS:
 			ct.buildings[key] = CampaignData.BUILDINGS[key].levels.size()

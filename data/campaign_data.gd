@@ -4,7 +4,7 @@ class_name CampaignData
 
 ## Raise when the save format changes. Saves from SAVE_OLDEST on still load (a field added since gets its default in
 ## CampaignState.from_dict); older ones are refused with a plain message.
-const SAVE_VERSION := 4 # 4: armies have a `leader`
+const SAVE_VERSION := 5 # 4: armies have a `leader`; 5: cities have `slots` (building places)
 const SAVE_OLDEST := 3
 
 const RECRUIT_BATCH := 10 # troops hired at once
@@ -129,10 +129,13 @@ const LADDERS_TO_ASSAULT := 2 # ladders needed to assault (a unit with breaks_wa
 ## levels[n - 1] is the price of reaching level n, so levels.size() is the highest level; its `effect` is what level n
 ## gives, as shown in the town list (see effect_text). No building other than the keep may stand above the keep's level.
 ## income[n]: market gold per turn at level n. gate_hp[n]: gate hit points at wall level n (0 = no wall).
-## count[n]: towers standing at level n. requires: building key to the level it needs first.
+## count[n]: towers standing at level n. requires: building key to the level it needs first. place = false: the building
+## stands on no building place (the keep, the wall and gate, the towers have their own spots in CityLayouts); every other
+## building holds one place of the city (CityLayouts places).
 const BUILDINGS := {
 	"keep": {
 		name = "Keep",
+		place = false,
 		levels = [
 			{ cost = 0, turns = 0, effect = "Other buildings up to level {level}" },
 			{ cost = 300, turns = 3, effect = "Other buildings up to level {level}" },
@@ -169,6 +172,7 @@ const BUILDINGS := {
 	},
 	"wall": {
 		name = "Wall and gate",
+		place = false,
 		gate_hp = [0.0, 30000.0, 60000.0],
 		levels = [
 			{ cost = 200, turns = 3, effect = "Gate with {gate_hp} hp" },
@@ -177,6 +181,7 @@ const BUILDINGS := {
 	},
 	"towers": {
 		name = "Towers",
+		place = false,
 		count = [0, 2, 4],
 		requires = { wall = 1 },
 		levels = [
@@ -185,6 +190,11 @@ const BUILDINGS := {
 		],
 	},
 }
+
+
+## Whether building `key` holds one of the city's building places.
+static func needs_place(key: String) -> bool:
+	return BUILDINGS[key].get("place", true)
 
 
 ## What `key` gives at `level` (1 to its highest) in one short line: the effect template with the numbers of that level

@@ -2,8 +2,9 @@ class_name CityScreen
 extends Control
 ## The city screen: the town as an inked plan on stained parchment (ui/ink.gd; the same look as the campaign map). The
 ## fixed layout from CityLayouts is drawn in ink: the wall across the plan, gate and towers (dashed before they are
-## built), the keep and every building by kind and level (Ink.building), scenery houses. Each building of the faction is
-## a Button on the plan (it draws nothing but its name and level, over the building's picture of its level; the focused
+## built), the keep and every building by kind and level (Ink.building), scenery houses. A building stands on one of the
+## city's building places (CityLayouts places; Campaign.place_of), a free place is an empty plot ("Free place"). Each
+## building of the faction is a Button on the plan (it draws nothing but its name and level, over the building's picture of its level; the focused
 ## place gets a red ink outline), so the D-pad moves between places with Godot's focus. At the side the buildings are a
 ## list of rows (the picture of its level, name, level pips, coin and cost and hourglass and turns of the next level, or a
 ## lock and what it needs, or "Complete") and under it the focused building: its next level's picture, what that level
@@ -36,8 +37,19 @@ const DETAIL_PICTURE := 128.0
 const DETAIL_HEIGHT := 198.0 # name, two lines of effect, a line of reason and the Build button
 const RED := Color("#a3150c") # a cost the faction cannot pay, what a building needs: red ink readable on parchment
 const LABEL_H := 48.0 # the band at the bottom of a place that holds its name and level
+const FOOT_UP := 44.0 # how much of a picture's top two places keep clear of each other (see _clear_of_places)
+const MIN_PICTURE := 120.0 # a picture on the plan is at least this tall (see _fits)
 const NAME_FONT := 18
 const BACKDROP := Color("#14160f")
+const GHOST_COLOURS := [
+	"font_color",
+	"font_hover_color",
+	"font_focus_color",
+	"font_pressed_color",
+	"font_hover_pressed_color",
+	"font_disabled_color",
+	"font_outline_color",
+]
 const STRIP_MIN := 140.0 # a troop strip is as tall as its cards (and a Promote plate), up to STRIP_MAX, then it scrolls
 const STRIP_MAX := 280.0
 const PANEL_W := 1160.0
@@ -54,6 +66,7 @@ var _help: CampaignHelp
 var _confirm: ConfirmDialog
 
 var _places := { } # building key to its Button on the plan
+var _plots: Array[Button] = [] # the Buttons of the free building places (empty plots, no building yet)
 var _rows := { } # building key to its row (a PanelContainer) in the list at the side
 var _side: PanelContainer # the side panel: it must not change size with the focused building
 var _big: TextureRect # the focused building's picture under the list
@@ -175,15 +188,16 @@ func back_button() -> Button:
 
 
 ## The rects (screen pixels) the red ink outline is drawn around: the focused place, and for the wall and towers also
-## the gate and the tower blocks they stand for. Empty when no place has the cursor.
+## the gate and the tower blocks they stand for. A building that is not built yet has the first free plot outlined
+## (where it would stand). Empty when no place has the cursor.
 func focus_outlines() -> Array[Rect2]:
 	var out: Array[Rect2] = []
-	if not _places.has(_focus_key):
-		return out
+	if not _places.has(_focus_key) or _is_ghost(_focus_key) and _plots.is_empty():
+		return out # a building with no place and no free plot to show it on
 	var b: Button = _places[_focus_key]
 	var own := Rect2(b.position, b.size)
-	if not _is_structure(_focus_key, CityLayouts.BY_SIZE[c.state.cities[city].size]):
-		own = own.merge(_picture_px(_focus_key)) # the outline holds the picture too
+	if not _is_structure(_focus_key):
+		own = own.merge(_picture_px(b)) # the outline holds the picture too
 	out.append(own.grow(3.0))
 	var layout: Dictionary = CityLayouts.BY_SIZE[c.state.cities[city].size]
 	if _focus_key == "wall":
@@ -353,6 +367,7 @@ func _build() -> void:
 		remove_child(ch)
 		ch.queue_free()
 	_places.clear()
+	_plots.clear()
 	_metres.clear()
 	_rows.clear()
 	_recruit.clear()
@@ -374,10 +389,11 @@ func _build() -> void:
 	add_child(Ink.parchment(PLAN_RECT, _seed))
 	_ink = _layer(_draw_ink)
 	_ink.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS # the 512 px pictures are drawn at about 100 px
-	for structure in [true, false]: # the wall and towers stand where they stand, the buildings give way to them
-		for key: String in CampaignData.BUILDINGS:
-			if _is_structure(key, layout) == structure:
-				_add_place(key, layout)
+	for key: String in CampaignData.BUILDINGS: # the wall and towers stand where they stand, the buildings give way to them
+		if _is_structure(key):
+			_add_place(key, layout)
+	_add_place("keep", layout)
+	_add_building_places(layout)
 	_top = _layer(_draw_top)
 	_build_side()
 	_build_panel()
@@ -390,22 +406,41 @@ func _build() -> void:
 	help.pressed.connect(_help.open)
 
 
-## The place of a building on the plan: the keep, the gate (the wall and gate building), the first tower place or a
-## piece of the layout named after the building key.
+## The places of the buildings on the plan: every place of the layout is the Button of the building that stands on it,
+## or an empty plot (a free place). A building with no place (not built yet, or over the limit of an old save) gets a
+## ghost Button on the first free plot, so the cursor, the D-pad and the build confirm work for it as before: it draws
+## nothing and takes no mouse click, the rows at the side start it.
+func _add_building_places(layout: Dictionary) -> void:
+	var by_place := { }
+	for key: String in CampaignData.BUILDINGS:
+		if CampaignData.needs_place(key) and c.place_of(city, key) >= 0:
+			by_place[c.place_of(city, key)] = key
+	for i in layout.places.size():
+		if by_place.has(i):
+			_add_place(by_place[i], layout)
+		else:
+			_add_plot(layout.places[i])
+	for key: String in CampaignData.BUILDINGS:
+		if CampaignData.needs_place(key) and c.place_of(city, key) < 0:
+			_add_place(key, layout)
+
+
+## The place of a building on the plan: the keep, the gate (the wall and gate building), the first tower place, the
+## place a building stands on, or (a ghost) the first free plot.
 func _add_place(key: String, layout: Dictionary) -> void:
 	var metres := Rect2()
+	var slot := c.place_of(city, key) if CampaignData.needs_place(key) else -1
+	var ghost := CampaignData.needs_place(key) and slot < 0
 	if key == "keep":
 		metres = layout.keep.rect
 	elif key == "wall":
 		metres = CityLayouts.gate_rect(layout)
 	elif key == "towers": # the tower place nearest the gate
 		metres = CityLayouts.tower_rect(layout, layout.towers[0])
-	else:
-		for b: Dictionary in layout.buildings:
-			if b.piece == key:
-				metres = b.rect
+	elif slot >= 0:
+		metres = layout.places[slot]
 	var size := PLACE_SIZE.max(metres.size * _scale)
-	if _is_structure(key, layout): # only a name: the walls, gate and tower blocks are drawn where they stand
+	if _is_structure(key): # only a name: the walls, gate and tower blocks are drawn where they stand
 		size = Vector2(NAME_WIDTH, LABEL_H)
 	var pos := PLAN_RECT.get_center() + metres.get_center() * _scale - size / 2.0
 	if key == "wall" or key == "towers": # thin on the wall line: the button stands just inside it
@@ -413,6 +448,36 @@ func _add_place(key: String, layout: Dictionary) -> void:
 	if key == "towers" and _places.has("wall"): # the gate's button stands on the same side: stack them
 		pos.y = _places.wall.position.y - size.y - LABEL_GAP
 	pos = _clear_of_places(pos.clamp(PLAN_RECT.position, PLAN_RECT.end - size), size)
+	if ghost: # on the first free plot, else on the keep's place (a full city: nothing is drawn for it anyway)
+		var spot: Button = _plots[0] if not _plots.is_empty() else _places.keep
+		pos = spot.position
+		size = spot.size
+	var b := _new_place_button(pos, size)
+	if ghost:
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for col in GHOST_COLOURS:
+			b.add_theme_color_override(col, Color(0, 0, 0, 0))
+	b.pressed.connect(_build_pressed.bind(key))
+	b.focus_entered.connect(_on_place_focus.bind(key))
+	_places[key] = b
+	_metres[key] = metres
+
+
+## A free building place: an empty plot with the words "Free place". A click only says what to do.
+func _add_plot(metres: Rect2) -> void:
+	var size := PLACE_SIZE.max(metres.size * _scale)
+	var pos := PLAN_RECT.get_center() + metres.get_center() * _scale - size / 2.0
+	pos = _clear_of_places(pos.clamp(PLAN_RECT.position, PLAN_RECT.end - size), size)
+	var b := _new_place_button(pos, size)
+	b.text = "Free place"
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(say.bind("A free place: pick a building in the list to build on it."))
+	_plots.append(b)
+
+
+## A Button over the plan that draws nothing but its name at the bottom (the pictures and the focus are drawn by the ink
+## layers), added to the screen.
+func _new_place_button(pos: Vector2, size: Vector2) -> Button:
 	var b := Button.new()
 	b.size = size
 	b.custom_minimum_size = size
@@ -435,11 +500,8 @@ func _add_place(key: String, layout: Dictionary) -> void:
 		e.content_margin_top = maxf(0.0, size.y - LABEL_H)
 		e.content_margin_bottom = 2.0
 		b.add_theme_stylebox_override(st, e)
-	b.pressed.connect(_build_pressed.bind(key))
-	b.focus_entered.connect(_on_place_focus.bind(key))
 	add_child(b)
-	_places[key] = b
-	_metres[key] = metres
+	return b
 
 
 ## The name band of a place (its button's bottom LABEL_H), in plan pixels.
@@ -452,24 +514,61 @@ func label_rects() -> Dictionary:
 	var out := { }
 	for key: String in _places:
 		var b: Button = _places[key]
-		out[key] = label_rect(b.position, b.size)
+		if not _is_ghost(key):
+			out[key] = label_rect(b.position, b.size)
+	for i in _plots.size():
+		out["plot%d" % i] = label_rect(_plots[i].position, _plots[i].size)
 	return out
 
 
-## `pos` moved up or down, the least that clears every earlier place by LABEL_GAP (so no two name bands meet).
+## `pos` moved up or down, the least that clears every earlier place by LABEL_GAP (so no two name bands meet); in a
+## crowded plan, when no spot straight above or below is free, the nearest free spot on an 8 px grid. The tops of the
+## pictures are kept clear too (FOOT_UP) unless the plan is too crowded for that, then only the buttons are.
 func _clear_of_places(pos: Vector2, size: Vector2) -> Vector2:
-	for i in 80:
-		for dir in [1.0, -1.0]:
-			var p := pos + Vector2(0.0, dir * 8.0 * i)
-			if PLAN_RECT.encloses(Rect2(p, size)) and not _hits(p, size):
-				return p
+	for up in [FOOT_UP, 0.0]:
+		for i in 80:
+			for dir in [1.0, -1.0]:
+				var p := pos + Vector2(0.0, dir * 8.0 * i)
+				if _fits(p, size) and not _hits(p, size, up):
+					return p
+		var best := Vector2.INF
+		var best_d := INF
+		var inside := PLAN_RECT.position.x # town side of the wall: no place stands outside it
+		if _places.has("wall"):
+			inside = maxf(inside, (_places.wall as Button).position.x)
+		var xs := range(int(inside), int(PLAN_RECT.end.x - size.x), 8)
+		xs.append(int(PLAN_RECT.end.x - size.x)) # the grid reaches the plan's edge too
+		for x in xs:
+			for y in range(int(PLAN_RECT.position.y), int(PLAN_RECT.end.y - size.y) + 1, 8):
+				var d := Vector2(x, y).distance_squared_to(pos)
+				if d < best_d and _fits(Vector2(x, y), size) and not _hits(Vector2(x, y), size, up):
+					best = Vector2(x, y)
+					best_d = d
+		if best.is_finite():
+			return best
 	return pos
 
 
-func _hits(pos: Vector2, size: Vector2) -> bool:
-	var mine := Rect2(pos, size).grow(LABEL_GAP / 2.0)
-	for b: Button in _places.values():
-		if mine.intersects(b.get_rect().grow(LABEL_GAP / 2.0)):
+## The ground a place keeps free: its button, and for a building place `up` px of the top of its picture, which reaches
+## up over the ground above the button (the empty top of the drawing may lie under the name of the place above).
+func _footprint(r: Rect2, up: float) -> Rect2:
+	if r.size.y <= LABEL_H:
+		return r
+	return Rect2(r.position.x, r.position.y - up, r.size.x, r.size.y + up)
+
+
+## The place is inside the plan and, for a building place, its picture is not squeezed small by the burnt edge.
+func _fits(pos: Vector2, size: Vector2) -> bool:
+	var room := pos.y + size.y - LABEL_H + 14.0 - (PLAN_RECT.position.y + PLAN_MARGIN) # the picture's height there
+	return PLAN_RECT.encloses(Rect2(pos, size)) and (size.y <= LABEL_H or room >= MIN_PICTURE)
+
+
+## A place at `pos` runs into an earlier one (names and pictures; sideways they may touch, the buttons are wider than the drawing).
+func _hits(pos: Vector2, size: Vector2, up: float) -> bool:
+	var gap := LABEL_GAP / 2.0
+	var mine := _footprint(Rect2(pos, size), up).grow_individual(0.0, gap, 0.0, gap)
+	for b: Button in _places.values() + _plots:
+		if mine.intersects(_footprint(b.get_rect(), up).grow_individual(0.0, gap, 0.0, gap)):
 			return true
 	return false
 
@@ -1069,12 +1168,12 @@ func _draw_ink() -> void:
 		8.0,
 		7.0,
 	)
-	for i in layout.buildings.size(): # scenery, and any building a place does not stand for
+	for i in layout.buildings.size(): # scenery: the houses (the battle's barracks and market blocks stand on places here)
 		var b: Dictionary = layout.buildings[i]
-		if _metres.get(b.piece) == b.rect:
+		var px := _px(b.rect)
+		if CampaignData.BUILDINGS.has(b.piece) or _hits(px.position, px.size, FOOT_UP):
 			continue
-		var level: int = ct.buildings.get(b.piece, 1)
-		Ink.building(_ink, _px(b.rect), b.piece, level, Ink.PAPER_DARK, _seed + i)
+		Ink.building(_ink, _px(b.rect), b.piece, 1, Ink.PAPER_DARK, _seed + i)
 	var reach := (PLAN_RECT.size.y / 2.0 - PLAN_MARGIN) / _scale # the wall runs across the whole plan, as across the field
 	var walls := CityLayouts.wall_rects(layout, -reach, reach)
 	for i in walls.size():
@@ -1083,11 +1182,12 @@ func _draw_ink() -> void:
 	var built: int = _tower_count(ct)
 	for i in layout.towers.size():
 		_draw_tower(_px(CityLayouts.tower_rect(layout, layout.towers[i])), i < built, _seed + 200 + i)
+	for b in _plots: # the free places: the empty plot
+		_ink.draw_texture_rect(picture("barracks", 0), _picture_px(b), false, PLAN_WASH)
 	for key: String in _places:
-		if _is_structure(key, layout):
+		if _is_structure(key) or _is_ghost(key):
 			continue
-		var b: Button = _places[key]
-		var pic := _picture_px(key)
+		var pic := _picture_px(_places[key])
 		var side := pic.size.x
 		_ink.draw_texture_rect(picture(key, ct.buildings.get(key, 0)), pic, false, PLAN_WASH)
 		if key == "keep": # the faction's pennant on the keep, as the plan's colour mark
@@ -1100,8 +1200,7 @@ func _draw_ink() -> void:
 
 ## Where a place's picture is drawn: a square over the place, reaching up over the ground above it (not past the plan's
 ## edge) and a little into its name band, where the drawing's own foot is empty.
-func _picture_px(key: String) -> Rect2:
-	var b: Button = _places[key]
+func _picture_px(b: Button) -> Rect2:
 	var foot := b.position.y + b.size.y - LABEL_H + 14.0
 	var head := maxf(PLAN_RECT.position.y + PLAN_MARGIN, foot - PICTURE_PLAN)
 	var side := minf(foot - head, b.size.x)
@@ -1109,11 +1208,14 @@ func _picture_px(key: String) -> Rect2:
 
 
 ## A place that is no building of the layout (the wall and the towers): drawn as walls, gate and tower blocks.
-func _is_structure(key: String, layout: Dictionary) -> bool:
-	return key != "keep" and not layout.buildings.any(
-			func(x: Dictionary) -> bool:
-				return x.piece == key,
-		)
+func _is_structure(key: String) -> bool:
+	return key != "keep" and not CampaignData.needs_place(key)
+
+
+## A building with no place of its own on the plan (not built, or an old save's building over the places): its Button
+## only carries the cursor.
+func _is_ghost(key: String) -> bool:
+	return CampaignData.needs_place(key) and c.place_of(city, key) < 0
 
 
 func _tower_count(ct: Dictionary) -> int:
@@ -1217,6 +1319,7 @@ static func plan_scale(layout: Dictionary) -> float:
 		rects.append(CityLayouts.tower_rect(layout, y))
 	for b: Dictionary in layout.buildings:
 		rects.append(b.rect)
+	rects.append_array(layout.places)
 	var half := Vector2.ZERO
 	for r in rects:
 		half = half.max(r.position.abs()).max(r.end.abs())

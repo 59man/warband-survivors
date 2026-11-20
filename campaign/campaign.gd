@@ -151,9 +151,44 @@ func can_build(city: int, key: String) -> String:
 	for need: String in requires:
 		if c.buildings.get(need, 0) < requires[need]:
 			return "Needs %s level %d" % [CampaignData.BUILDINGS[need].name, requires[need]]
+	if next == 1 and CampaignData.needs_place(key) and free_places(city) <= 0:
+		return "No free place"
 	if c.owner < 0 or state.factions[c.owner].gold < levels[next - 1].cost:
 		return "Not enough gold"
 	return ""
+
+
+## How many of the city's building places hold no building. A city with more buildings than places (an old save) has 0.
+func free_places(city: int) -> int:
+	var built := 0
+	for key: String in CampaignData.BUILDINGS:
+		if CampaignData.needs_place(key) and state.cities[city].buildings.get(key, 0) > 0:
+			built += 1
+	return maxi(0, CityLayouts.BY_SIZE[state.cities[city].size].places.size() - built)
+
+
+## The index in CityLayouts places of the place building `key` stands on, -1 when it is not built or the city has more
+## buildings than places (an old save: it keeps the building, which has no place). A building takes the first free
+## place when first asked and keeps it, so nothing moves when another one is built.
+func place_of(city: int, key: String) -> int:
+	var c: Dictionary = state.cities[city]
+	_assign_places(c)
+	return c.slots.get(key, -1)
+
+
+func _assign_places(c: Dictionary) -> void:
+	var slots: Dictionary = c.get_or_add("slots", { }) # saves before version 5 have none
+	var n: int = CityLayouts.BY_SIZE[c.size].places.size()
+	for key: String in slots.keys():
+		if c.buildings.get(key, 0) <= 0: # no longer standing: its place is free
+			slots.erase(key)
+	for key: String in CampaignData.BUILDINGS:
+		if not CampaignData.needs_place(key) or c.buildings.get(key, 0) <= 0 or slots.has(key):
+			continue
+		for i in n:
+			if not i in slots.values():
+				slots[key] = i
+				break
 
 
 func start_build(city: int, key: String) -> bool:
@@ -955,6 +990,7 @@ func _new_round() -> void:
 			c.buildings[c.building.key] = c.buildings.get(c.building.key, 0) + 1
 			if c.building.key == "wall": # a new gate at the new level's full strength
 				c.gate_hp = CampaignData.BUILDINGS.wall.gate_hp[c.buildings.wall]
+			_assign_places(c)
 			c.building = { }
 	_siege_round()
 	for a: Dictionary in state.armies:

@@ -9,6 +9,10 @@ class_name CityLayouts
 ## gate first. Towers and ladders take turns, evenly spaced along each stretch from the gate to min_arena's edge (a
 ## tower first), so the towers cover the whole wall, not the gate; each is at least one gate width clear of the gate
 ## and of the others. Tower centres are odd, so the 6 x 6 m block stays on the 2 m grid.
+## places: the building places of the town plan (village 3, town 5, city 7), for every building but the keep, the wall
+## and the towers. A place holds one building; which one is the campaign's business (Campaign.place_of). The first two
+## of each layout stand where the siege battle puts the barracks and market blocks; the battle's blocks (`buildings`)
+## do not follow the places yet (the 3D kit does, phase 4 Task 13).
 
 ## Thickness of the wall, the gate and the wall-top, metres.
 const WALL_T := 8.0 # the owner, 2026-11-16: thick enough to put troops on it (two ranks)
@@ -28,6 +32,7 @@ const VILLAGE := {
 		{ piece = "house", rect = Rect2(0, -16, 6, 4) },
 		{ piece = "house", rect = Rect2(0, 12, 6, 4) },
 	],
+	places = [Rect2(-14, -16, 10, 6), Rect2(-14, 10, 10, 6), Rect2(6, -26, 10, 6)],
 	min_arena = Vector2(200, 120),
 	defend_at = Vector2(-12, 0),
 	attack_at = Vector2(-82, 0),
@@ -47,6 +52,13 @@ const TOWN := {
 		{ piece = "house", rect = Rect2(0, 18, 6, 5) },
 		{ piece = "house", rect = Rect2(20, -26, 6, 5) },
 		{ piece = "house", rect = Rect2(20, 20, 6, 5) },
+	],
+	places = [
+		Rect2(-20, -40, 14, 8),
+		Rect2(-20, 32, 12, 8),
+		Rect2(15, -40, 10, 8),
+		Rect2(15, 32, 10, 8),
+		Rect2(-18, -18, 10, 8),
 	],
 	min_arena = Vector2(260, 160),
 	defend_at = Vector2(-14, 0),
@@ -71,6 +83,15 @@ const CITY := {
 		{ piece = "house", rect = Rect2(8, 32, 6, 6) },
 		{ piece = "house", rect = Rect2(24, 32, 6, 6) },
 		{ piece = "house", rect = Rect2(40, 32, 6, 6) },
+	],
+	places = [
+		Rect2(-44, -52, 16, 10),
+		Rect2(-44, 42, 14, 10),
+		Rect2(31, -52, 12, 10),
+		Rect2(31, 42, 12, 10),
+		Rect2(-6, -96, 12, 8),
+		Rect2(-6, 88, 12, 8),
+		Rect2(-18, -5, 12, 10),
 	],
 	min_arena = Vector2(300, 200),
 	defend_at = Vector2(-32, 0),

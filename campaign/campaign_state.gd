@@ -4,6 +4,7 @@ extends RefCounted
 ## factions: {key (GameData.FACTIONS), controller ("human"|"ai"), gold, home (map node), alive}.
 ## cities: {node (map node), owner (factions index, -1 = nobody), size, buildings (key to level), gate_hp (gate hit points,
 ##   kept between battles, repaired each round),
+##   slots (building key to the index of its place in CityLayouts places, given when first asked: Campaign.place_of),
 ##   building ({key, turns_left} or {}), garrison (unit key to count), food (rounds of food left, CampaignData.FOOD at most),
 ##   siege ({} or {faction, armies (ids of the besieging armies, all standing on the city's node), turns, ladder_points, men (the besiegers' strength when it began)}),
 ##   sally_turn (the round the city last sallied, -1 = never: one sally per round)}.
@@ -36,7 +37,14 @@ static func create(campaign_seed: int) -> CampaignState:
 	for c: Dictionary in CampaignData.START.cities:
 		var gate_hp: float = CampaignData.BUILDINGS.wall.gate_hp[c.buildings.get("wall", 0)]
 		s.cities.append(c.duplicate(true).merged(
-				{ building = { }, gate_hp = gate_hp, food = CampaignData.FOOD[c.size], siege = { }, sally_turn = -1 }
+				{
+					building = { },
+					slots = { },
+					gate_hp = gate_hp,
+					food = CampaignData.FOOD[c.size],
+					siege = { },
+					sally_turn = -1,
+				}
 			))
 	for a: Dictionary in CampaignData.START.armies:
 		var fresh := {

@@ -276,3 +276,48 @@ no longer mean a barracks level. Promotion still needs barracks 2. Nothing else 
   - Same cities and winners; the numbers move because the computer now spends gold on range and stable in captured cities.
 - Screenshots `build/shots/p4t9/c_city.png` (seven rows, Range complete, Stable open, labels on the plan) and
   `c_city_panel.png` (hunter card dimmed because the prop has no range).
+
+## Task 10: building places
+
+`CityLayouts` has `places` (village 3, town 5, city 7 rects in metres). Every building except the keep, the wall and the
+towers holds one place (`CampaignData.needs_place(key)`, a `place = false` field on those three). Starting a NEW building
+(level 0 to 1) needs a free place, upgrading one that stands does not. `Campaign.can_build` answers "No free place" (after
+the keep and `requires` checks, before the gold check, so the computer's "Needs keep" fallback still works).
+- `Campaign.free_places(city)` and `Campaign.place_of(city, key)` (index into `places`, -1 when not built or over the limit).
+  A building takes the first free place when first asked and keeps it, so nothing moves when another is built. The
+  assignment is saved in the city as `slots` (key to place index); a city dict without it gets it on first use, and
+  `_new_round` assigns when a build finishes. A slot of a building that no longer stands is dropped.
+- Save: SAVE_VERSION 5 (was 4). Saves of version 3 and 4 load as before; the old save test is in
+  `tests/test_building_places.gd` (a version 4 file with four buildings in a village: all four keep their levels, three
+  stand on places, the fourth has none, all may be upgraded, `free_places` is 0). The two tests that assert the version
+  number (`test_handover`, `test_raise_army`) read 5 now.
+- Not testable with another new building: there are only four building kinds that need a place (barracks, range, stable,
+  market), so "cannot start another" on an over-the-limit save is covered by `free_places == 0` and the village test.
+- The siege battle is unchanged. `BattleSetup.add_city` still turns `layout.buildings` (barracks, market, houses) into 3D
+  blocks and `places` does not drive them; the plan and the battle disagree until Task 13 places the kit by `places`.
+  The first two places of each layout stand where the barracks and market blocks are.
+- Town plan (`ui/city_screen.gd`): a free place is a "Free place" plot with the empty-plot picture (its click says to pick a
+  building in the list); a built building is a Button on its place. A building with no place (not built, or over the limit
+  of an old save) keeps its Button for the cursor, the build confirm and the list rows, but as a ghost: it sits on the
+  first free plot, draws nothing and takes no mouse click; focused, it outlines that plot ("here it would go"). With no
+  free plot the ghost sits on the keep's place and nothing is outlined. A building over the limit of an old save is listed
+  at the side but not drawn on the plan.
+- Place rects in metres are for the battle later; the plan (180 x 124 px places on 800 x 716 px) is crowded in a city, so
+  `_clear_of_places` now also searches a free spot on an 8 px grid east of the wall when no spot straight above or below is
+  free, and keeps the top of each picture clear (`FOOT_UP`) unless that cannot be done. Scenery houses are drawn only
+  where they touch no place. `tests/test_city_screen.gd`: name bands never meet for every size and building set,
+  `test_free_places_are_plots_and_buildings_stand_on_places`, `test_a_full_village_says_no_free_place`. `NO_DRAWING_YET`
+  stays for the pictures only (Task 13).
+- Help: the town page has the places sentence (numbers read from `CityLayouts`).
+- Dev shot: `tests/render_city_shot.gd --have=barracks,market` gives exactly those buildings level 1.
+- The computer: `CampaignAI.build` already skips a building `can_build` refuses, so a full city gets nothing and nothing
+  loops (`test_the_computer_skips_a_full_city`). Its order (barracks, range, stable, market, wall) now starves the market
+  in a village that holds the first three; Task 14 does the real building logic.
+- Campaign before (HEAD 7abf2d6) / after, seeds 1 2 3:
+  - before: s1 turns=81 none humans:750,dead:2470; s2 turns=81 none humans:910,dead:2240; s3 turns=59 win humans:700,dead:1310
+  - after: s1 turns=81 none humans:690,dead:2200; s2 turns=65 win humans:730,dead:1270; s3 turns=65 win humans:710,dead:1310
+  - The numbers move because captured villages (3 places) cannot hold all four building kinds; seed 2 now ends in a Humans'
+    win at turn 65 instead of no result at turn 81. No errors, same winners where there was one.
+- Screenshots `build/shots/p4t10/`: `village.png`, `town.png`, `city.png` (barracks and market built, the rest empty plots),
+  `village_full.png` (three buildings, stable focused: "No free place"), `town_stable.png` (the unbuilt stable focused: the
+  first free plot is outlined), `c_city.png` (the real campaign's Harrowgate).

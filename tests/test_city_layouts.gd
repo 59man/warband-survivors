@@ -352,6 +352,8 @@ func test_the_plan_fits_the_panel() -> void:
 				% [size, keys[i]])
 			for j in range(i + 1, keys.size()):
 				var o := s.build_button(keys[j])
+				if s._is_ghost(keys[i]) or s._is_ghost(keys[j]): # a building with no place of its own only carries the cursor
+					continue
 				T.ok(
 					not b.get_global_rect().intersects(o.get_global_rect()),
 					"%s: places %s and %s overlap" % [size, keys[i], keys[j]],

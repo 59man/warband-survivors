@@ -97,7 +97,7 @@ func test_a_row_and_a_place_per_building() -> void:
 	T.eq(vp.gui_get_focus_owner(), s.build_button("keep"), "focus starts on the keep")
 
 
-const NO_DRAWING_YET := ["range", "stable"] # no drawing (Task 13) and no place in the layouts (Task 10) yet: the town screen shows the empty plot
+const NO_DRAWING_YET := ["range", "stable"] # no drawing yet (Task 13): the town screen shows the empty plot
 
 
 func _row(s: CityScreen, key: String, part: String) -> Control:
@@ -550,20 +550,69 @@ func test_in_the_campaign_scene() -> void:
 	)
 
 
-## A building key without a layout piece would be placed in the middle of the plan, over the keep: every key needs a
-## place in every city size (keep, gate and towers have their own; the rest a piece named after the key).
-func test_every_building_has_a_place_in_every_layout():
+## Every layout size: a free place is an empty plot, a built building stands on its own place, and a building with no
+## place (not built) has a ghost Button, which draws nothing and takes no click.
+func test_free_places_are_plots_and_buildings_stand_on_places() -> void:
 	for size: String in CityLayouts.BY_SIZE:
+		var c := Campaign.create(1)
+		c.state.cities[0].size = size
+		c.state.cities[0].buildings = { keep = 1, barracks = 1, market = 1, wall = 1 }
+		var s := _screen(c)
 		var layout: Dictionary = CityLayouts.BY_SIZE[size]
-		var pieces: Array = layout.buildings.map(
-			func(b: Dictionary) -> String:
-				return b.piece,
-		)
+		var stand := []
 		for key: String in CampaignData.BUILDINGS:
-			T.ok(
-				key in ["keep", "wall", "towers"] or key in NO_DRAWING_YET or key in pieces,
-				"%s has a place in a %s" % [key, size],
-			)
+			if CampaignData.needs_place(key) and c.state.cities[0].buildings.get(key, 0) > 0:
+				stand.append(key)
+		T.eq(s._plots.size(), layout.places.size() - stand.size(), size + ": a plot per free place")
+		for key: String in stand:
+			T.ok(not s._is_ghost(key), "%s: %s stands on a place" % [size, key])
+			T.ok(s.build_button(key).mouse_filter != Control.MOUSE_FILTER_IGNORE, "%s: %s takes clicks" % [size, key])
+		T.ok(s._is_ghost("stable"), size + ": the unbuilt stable is a ghost")
+		T.eq(s.build_button("stable").mouse_filter, Control.MOUSE_FILTER_IGNORE, size + ": which takes no click")
+		T.eq(s.build_button("stable").get_rect(), s._plots[0].get_rect(), size + ": on the first free plot")
+		T.ok(not s.label_rects().has("stable"), size + ": and has no name band of its own")
+		s.build_button("stable").grab_focus()
+		T.eq(s.focus_outlines().size(), 1, size + ": the unbuilt stable has the first free plot outlined")
+		T.ok(s.focus_outlines()[0].encloses(s._plots[0].get_rect()), size + ": that plot")
+		s._plots[0].pressed.emit()
+		T.ok("free place" in s._msg.text.to_lower(), "a click on a plot says what to do: " + s._msg.text)
+		s.free()
+
+
+## Whichever buildings stand (none, one, three, all four: more than a village has places for, as an old save can have),
+## no two name bands meet and every band is inside the plan, in every layout size.
+func test_name_bands_never_meet_whatever_stands() -> void:
+	for size: String in CityLayouts.BY_SIZE:
+		for have: Array in [[], ["market"], ["barracks", "range", "stable"], ["barracks", "range", "stable", "market"]]:
+			var c := Campaign.create(1)
+			c.state.cities[0].size = size
+			c.state.cities[0].buildings = { keep = 1, wall = 1 }
+			for key: String in have:
+				c.state.cities[0].buildings[key] = 1
+			var s := _screen(c)
+			var rects := s.label_rects()
+			var keys := rects.keys()
+			for i in keys.size():
+				T.ok(CityScreen.PLAN_RECT.encloses(rects[keys[i]]), "%s %s: %s inside the plan" % [size, have, keys[i]])
+				for j in range(i + 1, keys.size()):
+					T.ok(
+						not (rects[keys[i]] as Rect2).intersects(rects[keys[j]]),
+						"%s %s: the names of %s and %s meet" % [size, have, keys[i], keys[j]],
+					)
+			s.free()
+
+
+func test_a_full_village_says_no_free_place() -> void:
+	var c := Campaign.create(1)
+	c.state.cities[0].size = "village"
+	var s := _screen(c) # Harrowgate has barracks, range and market: a village holds three
+	T.eq(s._plots.size(), 0, "no empty plot")
+	T.ok("No free place" in s.row_text("stable"), "the row says why: " + s.row_text("stable"))
+	T.ok(s.build_button("stable").disabled, "the place is disabled")
+	s.build_button("stable").pressed.emit()
+	T.ok(not s._confirm.is_open, "and asks nothing")
+	T.ok("No free place" in s._msg.text, "the message says why: " + s._msg.text)
+	s.free()
 
 
 func test_a_fast_second_click_cannot_hit_build() -> void:
