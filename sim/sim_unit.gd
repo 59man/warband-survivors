@@ -24,6 +24,7 @@ var structure := false # a gate: never moves or thinks, not a troop (GameData.UN
 var on_wall := false # on a wall-top: GameData.WALL_TOP mods; a defender's is in a band of its own (BattleSim._wall_band)
 var stair := 0.0 # seconds left on the stairs of door `door` (BattleSim._start_stair); 0 when not on them
 var door := -1 # the stair door (BattleSim.doors) the unit heads for or is on; -1 for none
+var door_wait := 0.0 # a person's Captain in a door's spot: seconds there (BattleSim._enter_door); negative after a ride until he leaves it
 var up_to := Vector2.INF # a defender on its way up the stairs: the wall place it takes at the top (BattleSim.wall_order)
 var climb := 0.0 # seconds left on a ladder (a siege attacker climbing, see BattleSim); 0 when not on one
 var ladder := -1 # a siege attacker on its way to this ladder's foot holds one of its places (BattleSim._ladder_for)

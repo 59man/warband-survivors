@@ -95,3 +95,38 @@ Scripted campaign (`tests/scripted_campaign.gd`, new `CAMPAIGN_ARMIES` line: all
   (+9.3 %, under the 10 % cap; longer reach, more foes in each search; `think`
   7.6 ms), `step_max` 63.6 -> 66.1. Scripted campaign seed 1 as after Task 2 (turn 64, Humans win).
 - Shot: `build/shots/p4t3/field_ranges.png` (Space held: the archers' ring, the foe's ring at the top).
+
+## Task 4: the Captain on the stairs
+
+- `GameData.STAIR_GROUPS = ["rng", "inf", "hero"]` and `STAIR_ENTER = 0.5`; wall orders (`BattleSim.wall_order`) read
+  `STAIR_GROUPS`, `WALL_GROUPS` stays the deployment posts'. The Captain is in no band, so `order_units` still leaves
+  him out; `wall_order` handles him by hand: he is taken up when his id is in `ids`, he is on the ground, and a place
+  is free (he takes the place after the troops'), he gets `up_to` and the existing `_think` walks him to the nearest
+  clear door and up. One already on the wall is left alone (the person walks him).
+- Differs from the plan: the plan says "a wall order with the Captain selected", but the Captain is never in the
+  selection (box, click and groups all skip him). `Battle._wall_ids()` adds him to the wall order in captain mode, so
+  the same right click takes up the troops and the Captain; in command mode he stays below.
+- Captain mode: `BattleSim._enter_door`, every step for a person's Captain not on a ladder or on the stairs: within
+  `STAIR_R` of a door's spot (ground) or its top (wall-top) with no foe on the door (`_door_free`), `door_wait` counts
+  up; at `STAIR_ENTER` the stairs start (`STAIR_TIME`). A foe on the door resets the count. After a ride the count is
+  -1 until he leaves the spot, else he would ride back at once (he comes out standing in the spot).
+- On the wall-top the person walks him with `hero_move` (`_walk_wall`, mode HERO) and he hits what is in reach; the
+  Captain's reach (6.5 m) counts as ranged, so `_update_up` sends him to `_walk_wall` by his mode, not by `ranged`.
+  He keeps `band == -1` up there, so `_wants_wall` is false for him and `_stair_end` lands him on the ground at the
+  door's spot after a ride down. The wall-top strip is 8 m (x 172.65 to 179.35), the top spot in the middle, so a
+  Captain who hugs the wall's edge is 3.35 m off it and passes the door.
+- A computer side's Captain never takes the stairs: only a person's one is steered, and the computer gives no wall
+  orders to the hero.
+- No new control: the wall order is the existing right click (and the pad's Hold, same path), the doors use the
+  existing walk. Nothing new for the "Gamepad deferred to phase 11" list.
+- Help: the siege stairs page (`_siege_help2`) has a line for it.
+- Tests (`tests/test_stairs.gd`): `test_stair_groups`, `test_captain_wall_order` (up in `STAIR_TIME`, at the door's
+  top, in no band), `test_captain_wall_order_does_not_move_him_on_the_wall`, `test_captain_mode_climbs_and_descends`
+  (enter, `STAIR_ENTER`, `STAIR_TIME`, up and down, no ride back at the top), `test_foe_at_the_door_stops_the_captain`.
+  Red first: all but the two trivial ones failed before the sim change.
+- Profile, field at size 1.99 seed 1: `step_avg` 11.66 ms (Task 3: 11.37, +2.6 %), `think` 7.59 ms. Selfcheck exit 0, `TESTS
+  passed=840 failed=0`, scripted campaign seed 1 unchanged (turn 64, Humans win).
+- Shot: `build/shots/p4t4/captain_wall.png` (`render_battle_shot.gd --preset=siege --captain-wall --seconds=4.5
+  --distance=20 --yaw=0.4`, new flag: a person's Captain on the defender's side takes a wall order up the nearest
+  door). He stands on the wall-top at the door's top, 3 s after the order. Left up there he dies in a few seconds: the
+  attackers' bows reach the wall, as for any wall unit.

@@ -373,8 +373,13 @@ const LADDER_GUARDS := { inf = 4 }
 ## ground within STAIR_R of the spot (it waits there). A defender band ordered onto the wall in battle walks to the
 ## nearest door (BattleSim.wall_order); an order to the ground brings it down by the nearest door; an attacker on the
 ## wall-top with nobody to fight goes down by the nearest one. Deployment still puts troops on the wall at once.
+## The Captain uses them too (STAIR_GROUPS, wall orders and the stairs; WALL_GROUPS stays the deployment posts'): a wall order
+## that has him takes him up, and a person's Captain who stays in a door's spot (on the wall-top its top) STAIR_ENTER seconds
+## takes the stairs by himself; after a ride he must leave the spot before the next one.
 const STAIR_TIME := 3.0
 const STAIR_R := 2.5
+const STAIR_ENTER := 0.5
+const STAIR_GROUPS := ["rng", "inf", "hero"]
 ## Deployment before the first step (BattleSim.deploy_zone): a field side's strip this deep (metres, east-west) round
 ## its start; a siege attacker stays this far west of the wall line.
 const DEPLOY_DEPTH := 60.0

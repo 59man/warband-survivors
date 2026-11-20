@@ -254,3 +254,140 @@ func test_no_shape_on_the_wall_top() -> void:
 	for id in ids:
 		T.ok(s.units[id].on_wall, "unit %d up" % id)
 		T.eq(s.units[id].shape, "line", "unit %d stays in line on the wall-top" % id)
+
+
+## A siege of the TOWN where side 1 (the defenders) has a person's Captain (`controller` "human"), standing on the ground
+## in the town, 8 m east of the door `k`; the attackers (side 0) are `foes` far outside.
+func captain_siege(k := 0) -> BattleSim:
+	var st := BattleSetup.new()
+	st.seed = 5
+	st.sides = [
+		{ faction = "dead", controller = "human", hero = "", units = { spearman = 40 } },
+		{ faction = "humans", controller = "human", hero = "hero", units = { archer = 2 } },
+	]
+	st.add_city(CityLayouts.TOWN, 1, 1, 3000.0)
+	st.sides[0].at = st.keep.pos + Vector2(-75, 0)
+	var s := BattleSim.new(st)
+	var h: SimUnit = s.sides[1].hero
+	T.ok(h != null and not h.on_wall, "the Captain starts on the ground")
+	s._teleport(h, s.doors[k] + Vector2(8.0, 0.0))
+	return s
+
+
+## Ruling 6: the Captain is in STAIR_GROUPS (and the posts' WALL_GROUPS leave him out).
+func test_stair_groups() -> void:
+	T.eq(GameData.STAIR_GROUPS, ["rng", "inf", "hero"], "stair groups")
+	T.ok(not ("hero" in GameData.WALL_GROUPS), "the deployment posts do not take the Captain")
+	T.near(GameData.STAIR_ENTER, 0.5, 0.001, "half a second at a door")
+
+
+## A wall order that has the Captain walks him to the door nearest the point and up it in STAIR_TIME; he stands on the
+## wall-top at the door's top.
+func test_captain_wall_order() -> void:
+	var s := captain_siege()
+	var h: SimUnit = s.sides[1].hero
+	var p := wall_point(s)
+	var k := nearest_door(s, p)
+	T.ok(s.wall_order(1, [h.id] as Array[int], p, p), "a wall order with the Captain")
+	var at_door := -1.0
+	var up := -1.0
+	while s.time < 40.0 and up < 0.0:
+		s.step()
+		if at_door < 0.0 and h.stair > 0.0:
+			at_door = s.time
+			T.ok(h.pos.distance_to(s.doors[k]) <= GameData.STAIR_R, "at the door: %s" % h.pos)
+		if h.on_wall:
+			up = s.time
+	T.ok(up > 0.0, "the Captain is up within 40 s")
+	T.ok(at_door > 0.0, "he used the door")
+	T.ok(absf(up - at_door - GameData.STAIR_TIME) <= 0.1, "%.2f s on the stairs" % (up - at_door))
+	T.ok(h.pos.distance_to(s._door_top(k)) < 0.5, "he comes out at the door's top: %s" % h.pos)
+	T.ok(h.band == -1, "the Captain stays in no band")
+	for i in 60: # nobody pulls him down again, and without steering he stays put
+		s.step()
+	T.ok(h.on_wall and h.stair <= 0.0, "still up")
+
+
+## A wall order of only a Captain already on the wall changes nothing and says so.
+func test_captain_wall_order_does_not_move_him_on_the_wall() -> void:
+	var s := captain_siege()
+	var h: SimUnit = s.sides[1].hero
+	s._put_on_wall(h, s._door_top(0))
+	var p := wall_point(s)
+	T.ok(not s.wall_order(1, [h.id] as Array[int], p, p), "nothing to order")
+	T.ok(h.on_wall and h.up_to == Vector2.INF, "he stays")
+
+
+## Captain mode: steering him into a door's spot climbs after STAIR_ENTER (not before), STAIR_TIME later he is on the
+## wall-top at the door's top; steering him onto the top spot climbs down the same way, onto the door's spot.
+func test_captain_mode_climbs_and_descends() -> void:
+	var s := captain_siege()
+	var h: SimUnit = s.sides[1].hero
+	var k := 0
+	s.set_hero_move(1, Vector2.LEFT) # west, to the door
+	var enter := -1.0
+	var started := -1.0
+	var up := -1.0
+	while s.time < 20.0 and up < 0.0:
+		s.step()
+		if enter < 0.0 and h.pos.distance_to(s.doors[k]) <= GameData.STAIR_R:
+			enter = s.time
+		if started < 0.0 and h.stair > 0.0:
+			started = s.time
+		if h.on_wall:
+			up = s.time
+	T.ok(enter > 0.0 and started > 0.0, "he walked into the door's spot and the stairs began")
+	T.ok(absf(started - enter - GameData.STAIR_ENTER) <= 0.1, "%.2f s at the door before the stairs" % (started - enter))
+	T.ok(absf(up - started - GameData.STAIR_TIME) <= 0.1, "%.2f s on the stairs" % (up - started))
+	T.ok(h.pos.distance_to(s._door_top(k)) < 0.5, "at the door's top: %s" % h.pos)
+	# still steering into the wall: he stands on the top spot and does not go straight down again
+	for i in 60:
+		s.step()
+	T.ok(h.on_wall and h.stair <= 0.0, "he does not ride back down while still at the top")
+	# walks away along the wall-top, then back onto the top spot: down after STAIR_ENTER
+	s.set_hero_move(1, Vector2.DOWN)
+	for i in 45: # 1.5 s at 9.5 m/s: well past STAIR_R
+		s.step()
+	T.ok(h.on_wall and h.stair <= 0.0 and h.pos.distance_to(s._door_top(k)) > GameData.STAIR_R, "away on the wall")
+	T.ok(h.pos.x > s.gate_rect.position.x and h.pos.x < s.gate_rect.end.x, "on the wall-top: %s" % h.pos)
+	enter = -1.0
+	started = -1.0
+	var down := -1.0
+	while s.time < 40.0 and down < 0.0:
+		if enter < 0.0:
+			s.set_hero_move(1, h.pos.direction_to(s._door_top(k))) # steers at the top spot
+		s.step()
+		if enter < 0.0 and h.pos.distance_to(s._door_top(k)) <= GameData.STAIR_R:
+			enter = s.time
+			s.set_hero_move(1, Vector2.ZERO) # stands on the spot
+		if started < 0.0 and h.stair > 0.0:
+			started = s.time
+		if not h.on_wall:
+			down = s.time
+	T.ok(enter > 0.0 and started > 0.0 and down > 0.0, "he walked onto the top spot and came down")
+	T.ok(absf(started - enter - GameData.STAIR_ENTER) <= 0.1, "%.2f s at the top spot" % (started - enter))
+	T.ok(absf(down - started - GameData.STAIR_TIME) <= 0.1, "%.2f s on the stairs down" % (down - started))
+	T.ok(h.pos.distance_to(s.doors[k]) < 0.5, "on the door's spot: %s" % h.pos)
+
+
+## A foe on the ground at the door stops him (up and down): he waits, and goes when it is gone.
+func test_foe_at_the_door_stops_the_captain() -> void:
+	var s := captain_siege()
+	var h: SimUnit = s.sides[1].hero
+	var k := 0
+	var foe := s.units[ids_of(s, 0)[0]]
+	foe.hp = 1.0e9
+	foe.max_hp = 1.0e9
+	foe.dmg = 0.0
+	foe.pos = s.doors[k] + Vector2(0.0, 1.0)
+	s.order_units(0, [foe.id] as Array[int], BattleSim.Order.HOLD, foe.pos)
+	s.set_hero_move(1, Vector2.LEFT)
+	while s.time < 6.0:
+		s.step()
+		T.ok(not h.on_wall and h.stair <= 0.0, "no stairs with a foe on the door at %.1f s" % s.time)
+	T.ok(h.pos.distance_to(s.doors[k]) <= GameData.STAIR_R, "he waits in the door's spot: %s" % h.pos)
+	s._die(foe)
+	var end := s.time + 5.0
+	while s.time < end and not h.on_wall:
+		s.step()
+	T.ok(h.on_wall, "up once the door is clear")
