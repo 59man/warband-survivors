@@ -153,7 +153,7 @@ const BUILDINGS := {
 		name = "Barracks",
 		levels = [
 			{ cost = 150, turns = 2, effect = "Hire basic infantry" },
-			{ cost = 300, turns = 3, effect = "Better infantry, promotion" },
+			{ cost = 300, turns = 3, effect = "Promote troops to the next type" },
 		],
 	},
 	"range": {

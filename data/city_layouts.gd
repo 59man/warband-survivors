@@ -15,6 +15,9 @@ class_name CityLayouts
 ## (BattleSetup.add_city `standing`: a block on the place of every built building); `buildings` keeps the barracks and
 ## market entries only as legacy plan data (the town plan's scale and tests read them), its houses are the scenery.
 
+## The buildings a siege blocks when it is not told which stand (BattleSetup.add_city `standing`): building key to place index.
+const DEFAULT_STANDING := { barracks = 0, market = 1 }
+
 ## Thickness of the wall, the gate and the wall-top, metres.
 const WALL_T := 8.0 # the owner, 2026-11-16: thick enough to put troops on it (two ranks)
 const GATE_W := 6.0 # the gate's width along the wall, like the kit's gate piece
@@ -57,8 +60,8 @@ const TOWN := {
 	places = [
 		Rect2(-20, -40, 14, 8),
 		Rect2(-20, 32, 12, 8),
-		Rect2(15, -40, 10, 8),
-		Rect2(15, 32, 10, 8),
+		Rect2(16, -40, 10, 8),
+		Rect2(16, 32, 10, 8),
 		Rect2(-18, -18, 10, 8),
 	],
 	min_arena = Vector2(260, 160),
@@ -88,11 +91,11 @@ const CITY := {
 	places = [
 		Rect2(-44, -52, 16, 10),
 		Rect2(-44, 42, 14, 10),
-		Rect2(31, -52, 12, 10),
-		Rect2(31, 42, 12, 10),
+		Rect2(32, -52, 12, 10),
+		Rect2(32, 42, 12, 10),
 		Rect2(-6, -96, 12, 8),
 		Rect2(-6, 88, 12, 8),
-		Rect2(-18, -5, 12, 10),
+		Rect2(-18, -6, 12, 10),
 	],
 	min_arena = Vector2(300, 200),
 	defend_at = Vector2(-32, 0),

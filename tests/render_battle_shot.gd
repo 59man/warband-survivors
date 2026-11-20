@@ -83,7 +83,7 @@ func _initialize() -> void:
 			var keys: Array = CampaignData.BUILDINGS.keys().filter(CampaignData.needs_place)
 			for i in mini(keys.size(), CityLayouts.BY_SIZE[city].places.size()):
 				standing[keys[i]] = i
-	var st := Presets.make(preset, seed_n, battle_size, city, towers, river, standing if not standing.is_empty() else BattleSetup.DEFAULT_STANDING)
+	var st := Presets.make(preset, seed_n, battle_size, city, towers, river, standing if not standing.is_empty() else CityLayouts.DEFAULT_STANDING)
 	if ladders >= 0:
 		st.ladders = ladders
 	if watch: # every side computer-played

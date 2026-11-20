@@ -376,6 +376,15 @@ func test_top_bar_and_income() -> void:
 	T.ok("-%d upkeep" % c.upkeep(0) in m.bar_text(), "and the upkeep: " + m.bar_text())
 
 
+func test_the_upkeep_label_explains_support_in_its_tooltip() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	var tip: String = m._bar_income.tooltip_text
+	T.ok("troops %d / support %d" % [roundi(c.feed(0)), c.support(0)] in tip, "troops over support: " + tip)
+	T.ok("x%d" % CampaignData.OVER_SUPPORT_UPKEEP in tip, "says what is above the support costs: " + tip)
+	T.eq(m._bar_income.mouse_filter, Control.MOUSE_FILTER_STOP, "the label takes the pointer, or no tooltip shows")
+
+
 func test_text_size_and_bounds() -> void:
 	var s := _scene()
 	_check_text_and_bounds(s, "map")

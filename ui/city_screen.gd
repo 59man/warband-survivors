@@ -392,6 +392,7 @@ func _build() -> void:
 	bar.add_child(Ink.Symbol.new("coin", UiTheme.TEXT, 26.0))
 	_bar_gold = UiTheme.label(bar, "", 22, UiTheme.TEXT)
 	_bar_upkeep = UiTheme.label(bar, "", UiTheme.FONT, UiTheme.DIM)
+	_bar_upkeep.mouse_filter = Control.MOUSE_FILTER_STOP # a Label ignores the pointer, and then shows no tooltip
 	var help := UiTheme.button(bar, "Help", Vector2(96, 40))
 	help.name = "Help"
 	help.focus_mode = Control.FOCUS_NONE # the plan keeps the focus; H opens it too
@@ -449,7 +450,7 @@ func _add_place(key: String, layout: Dictionary) -> void:
 		metres = CityLayouts.gate_rect(layout)
 	elif key == "towers": # the tower place nearest the gate
 		metres = CityLayouts.tower_rect(layout, layout.towers[0])
-	elif slot >= 0:
+	elif slot >= 0 and slot < layout.places.size():
 		metres = layout.places[slot]
 	var size := PLACE_SIZE.max(metres.size * _scale)
 	if _is_structure(key): # only a name: the walls, gate and tower blocks are drawn where they stand
@@ -1028,7 +1029,7 @@ func _update_panel() -> void:
 		card.modulate = DIM if reason != "" else Color.WHITE
 		card.tooltip_text = (
 			"%s: %s" % [nm, reason] if reason != ""
-			else "Hire %d %s for %d g" % [CampaignData.RECRUIT_BATCH, nm, price]
+			else "Hire %d %s for %d g (upkeep %.1f g a turn per ten)" % [CampaignData.RECRUIT_BATCH, nm, price, GameData.UNITS[key].get("upkeep", 0.0)]
 		)
 	var army_units: Dictionary = { } if army < 0 else c.state.armies[c.army_index(army)].units
 	_army_head.text = "Army here" if army >= 0 else "Army: none of yours stands here"
@@ -1141,6 +1142,7 @@ func _upkeep_text() -> String:
 	if owner < 0:
 		return ""
 	var up := c.upkeep(owner)
+	_bar_upkeep.tooltip_text = UiTheme.upkeep_tip(c, owner)
 	_bar_upkeep.add_theme_color_override("font_color", UiTheme.BAR_WARN if _gold() + c.income(owner) < up else UiTheme.DIM)
 	return "-%d upkeep" % up
 

@@ -26,7 +26,6 @@ var size := 1.0 # the battle size multiplier the counts were scaled by (see scal
 var rivers: Array[Rect2] = []
 var crossings: Array[Dictionary] = []
 var holder := -1
-const DEFAULT_STANDING := { barracks = 0, market = 1 } # the buildings add_city blocks when it is not told (see `standing`)
 
 ## Siege (see add_city). kind "field" or "siege"; gate {rect, hp} (empty = none); keep {pos, r}, the yard in front of
 ## the keep; defender the side index that holds the city; inner the ground inside the walls (the town: everything east
@@ -121,7 +120,7 @@ func add_city(
 	wall_level: int,
 	gate_hp: float,
 	tower_count := 0,
-	standing: Dictionary = DEFAULT_STANDING,
+	standing: Dictionary = CityLayouts.DEFAULT_STANDING,
 ) -> void:
 	kind = "siege"
 	defender = defender_side

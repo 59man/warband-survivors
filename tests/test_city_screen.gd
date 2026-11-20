@@ -346,8 +346,8 @@ func test_x_opens_the_panel_and_a_click_on_a_recruit_card_adds_ten() -> void:
 	var card := s.recruit_card("recruit")
 	T.ok(not card.disabled, "recruit may be hired")
 	T.eq(card.price_text(), "200", "the card shows the price of ten")
-	T.ok(s.recruit_card("squire").disabled, "squire needs barracks level 2")
-	T.ok("Needs barracks level 2" in s.recruit_card("squire").tooltip_text, "reason in the tooltip")
+	T.ok(s.recruit_card("squire").disabled, "squire needs stable level 2")
+	T.ok("Needs stable level 2" in s.recruit_card("squire").tooltip_text, "reason in the tooltip")
 	_click(card)
 	T.eq(c.state.cities[0].garrison.recruit, 70, "10 recruits joined the garrison")
 	T.eq(c.state.factions[0].gold, 200, "for 200 g")
@@ -600,6 +600,7 @@ func test_free_places_are_plots_and_buildings_stand_on_places() -> void:
 		var c := Campaign.create(1)
 		c.state.cities[0].size = size
 		c.state.cities[0].buildings = { keep = 1, barracks = 1, market = 1, wall = 1 }
+		c.assign_places()
 		var s := _screen(c)
 		var layout: Dictionary = CityLayouts.BY_SIZE[size]
 		var stand := []
@@ -622,6 +623,33 @@ func test_free_places_are_plots_and_buildings_stand_on_places() -> void:
 		s.free()
 
 
+func test_upkeep_is_explained_in_tooltips() -> void:
+	var c := Campaign.create(1)
+	var s := _screen(c)
+	var tip: String = s._bar_upkeep.tooltip_text
+	T.ok("troops %d / support %d" % [roundi(c.feed(0)), c.support(0)] in tip, "the bar: " + tip)
+	T.ok("x%d" % CampaignData.OVER_SUPPORT_UPKEEP in tip, "x3 above the support: " + tip)
+	T.eq(s._bar_upkeep.mouse_filter, Control.MOUSE_FILTER_STOP, "the label takes the pointer")
+	s.open_panel()
+	var card := s.recruit_card("recruit")
+	T.ok("upkeep %.1f" % GameData.UNITS.recruit.upkeep in card.tooltip_text, "the card: " + card.tooltip_text)
+	T.ok("per ten" in card.tooltip_text, "per ten troops: " + card.tooltip_text)
+	s.free()
+
+
+## A state with a slot past the layout's places (nothing tidied it): the plan opens, the building is a ghost.
+func test_the_plan_opens_with_a_slot_past_the_places() -> void:
+	var c := Campaign.create(1)
+	c.state.cities[0].size = "village"
+	c.state.cities[0].buildings = { keep = 1, barracks = 1, market = 1, wall = 1 }
+	c.state.cities[0].slots = { barracks = 9, market = 1 }
+	var s := _screen(c)
+	T.ok(s._is_ghost("barracks"), "the building without a place is a ghost")
+	T.ok(not s._is_ghost("market"), "the other stands on its place")
+	T.eq(s._plots.size(), 2, "two free plots of three places")
+	s.free()
+
+
 ## Whichever buildings stand (none, one, three, all four: more than a village has places for, as an old save can have),
 ## no two name bands meet and every band is inside the plan, in every layout size.
 func test_name_bands_never_meet_whatever_stands() -> void:
@@ -632,6 +660,7 @@ func test_name_bands_never_meet_whatever_stands() -> void:
 			c.state.cities[0].buildings = { keep = 1, wall = 1 }
 			for key: String in have:
 				c.state.cities[0].buildings[key] = 1
+			c.assign_places()
 			var s := _screen(c)
 			var rects := s.label_rects()
 			var keys := rects.keys()

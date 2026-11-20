@@ -184,6 +184,13 @@ func test_a_built_range_is_drawn_and_an_unbuilt_one_is_not() -> void:
 	var t: Transform3D = with[1].piece_transforms("range")[0]
 	var spot := Vector2(t.origin.x, t.origin.z)
 	T.ok(with[0].nav.is_blocked(spot), "and it blocks the ground like the old blocks")
+	var rect := Rect2()
+	for b: Dictionary in with[0].blocks:
+		if b.piece == "range":
+			rect = b.rect
+	var foot: Vector3 = with[1]._mesh_of("range").get_aabb().size # no table of footprints: the model says
+	T.near(t.basis.get_scale().x * foot.x, rect.size.x, 0.001, "the model is stretched to its place, along x")
+	T.near(t.basis.get_scale().z * foot.z, rect.size.y, 0.001, "and along z")
 	var without := city_of("town", { barracks = 0 })
 	T.eq(without[1].piece_count("range"), 0, "an unbuilt range is not drawn")
 	T.ok(not without[0].nav.is_blocked(spot), "and its place is open ground")
@@ -212,6 +219,7 @@ func test_a_campaign_siege_draws_what_the_city_has_built() -> void:
 		f.gold = 1000000
 	var town := 3
 	c.state.cities[town].buildings = { keep = 1, wall = 1, barracks = 1, stable = 2 }
+	c.assign_places()
 	c.state.armies[0].node = 9
 	c.move_army(0, town)
 	c.state.cities[town].siege.ladder_points = 1000.0
@@ -238,6 +246,7 @@ func test_standing_in_skips_level_0_and_a_build_in_progress() -> void:
 	var c := Campaign.create(1)
 	c.state.factions[0].gold = 100000
 	c.state.cities[0].buildings = { keep = 3, barracks = 1, stable = 0 }
+	c.assign_places()
 	T.ok(c.start_build(0, "range"), "a range is started (the way production starts it)")
 	T.eq(c.standing_in(0).keys(), ["barracks"], "only the standing one: not the level 0 stable, not the range still being built")
 
@@ -247,6 +256,7 @@ func test_an_old_save_with_more_buildings_than_places_blocks_only_the_placed_one
 	c.state.cities[0].size = "village"
 	c.state.cities[0].buildings = { keep = 3, barracks = 1, range = 1, stable = 1, market = 1, wall = 1 }
 	c.state.cities[0].erase("slots") # a version 4 save has none
+	c.assign_places() # as from_state does on load
 	var standing := c.standing_in(0)
 	T.eq(standing.size(), 3, "three places, three buildings")
 	var pair := city_of("village", standing)

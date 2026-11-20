@@ -49,7 +49,7 @@ static func make(
 	city := "town",
 	towers := 2,
 	river := false,
-	standing: Dictionary = BattleSetup.DEFAULT_STANDING,
+	standing: Dictionary = CityLayouts.DEFAULT_STANDING,
 ) -> BattleSetup:
 	var st := BattleSetup.new()
 	st.seed = seed

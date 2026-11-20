@@ -19,6 +19,7 @@ static func from_state(s: CampaignState) -> Campaign:
 	c.state = s
 	c.rng.seed = s.seed
 	c.rng.state = s.rng_state
+	c.assign_places()
 	return c
 
 
@@ -167,13 +168,13 @@ func free_places(city: int) -> int:
 	return maxi(0, CityLayouts.BY_SIZE[state.cities[city].size].places.size() - built)
 
 
-## The index in CityLayouts places of the place building `key` stands on, -1 when it is not built or the city has more
-## buildings than places (an old save: it keeps the building, which has no place). A building takes the first free
-## place when first asked and keeps it, so nothing moves when another one is built.
+## The index in CityLayouts places of the place building `key` stands on, -1 when it is not built, has no place (a city
+## with more buildings than places: an old save keeps the building) or its slot is past the layout. Read only: slots are
+## filled by assign_places (a new campaign, a loaded one, a finished build).
 func place_of(city: int, key: String) -> int:
 	var c: Dictionary = state.cities[city]
-	_assign_places(c)
-	return c.slots.get(key, -1)
+	var i: int = c.get("slots", { }).get(key, -1)
+	return i if i < CityLayouts.BY_SIZE[c.size].places.size() else -1
 
 
 ## The buildings of the city that stand on a place, building key to place index: what the siege battle draws and blocks.
@@ -185,19 +186,27 @@ func standing_in(city: int) -> Dictionary:
 	return out
 
 
-func _assign_places(c: Dictionary) -> void:
-	var slots: Dictionary = c.get_or_add("slots", { }) # saves before version 5 have none
-	var n: int = CityLayouts.BY_SIZE[c.size].places.size()
-	for key: String in slots.keys():
-		if c.buildings.get(key, 0) <= 0: # no longer standing: its place is free
-			slots.erase(key)
-	for key: String in CampaignData.BUILDINGS:
-		if not CampaignData.needs_place(key) or c.buildings.get(key, 0) <= 0 or slots.has(key):
-			continue
-		for i in n:
-			if not i in slots.values():
-				slots[key] = i
-				break
+## Gives every built building that needs a place the first free place of its city and keeps it there, so nothing moves
+## when another one is built. A slot of a building that is not built, past the city's places or already taken is dropped.
+## Called for every city by from_state and by a finished build; a test that sets `buildings` calls it too.
+func assign_places() -> void:
+	for c: Dictionary in state.cities:
+		var slots: Dictionary = c.get_or_add("slots", { }) # saves before version 5 have none
+		var n: int = CityLayouts.BY_SIZE[c.size].places.size()
+		var taken := []
+		for key: String in slots.keys():
+			if c.buildings.get(key, 0) <= 0 or slots[key] < 0 or slots[key] >= n or slots[key] in taken:
+				slots.erase(key)
+			else:
+				taken.append(slots[key])
+		for key: String in CampaignData.BUILDINGS:
+			if not CampaignData.needs_place(key) or c.buildings.get(key, 0) <= 0 or slots.has(key):
+				continue
+			for i in n:
+				if not i in taken:
+					slots[key] = i
+					taken.append(i)
+					break
 
 
 func start_build(city: int, key: String) -> bool:
@@ -1101,8 +1110,8 @@ func _new_round() -> void:
 			c.buildings[c.building.key] = c.buildings.get(c.building.key, 0) + 1
 			if c.building.key == "wall": # a new gate at the new level's full strength
 				c.gate_hp = CampaignData.BUILDINGS.wall.gate_hp[c.buildings.wall]
-			_assign_places(c)
 			c.building = { }
+			assign_places()
 	_siege_round()
 	for a: Dictionary in state.armies:
 		a.moves_left = CampaignData.ARMY_MOVES

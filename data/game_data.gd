@@ -2,7 +2,7 @@ class_name GameData
 ## All balance numbers, in metres and seconds (legacy pixel values / 20). Change stats only here.
 ## cls: hero / inf / rng / cav. charge = first-hit multiplier after a run of CHARGE_RUN metres.
 ## cost = hire price, recruit = the building and level that hire it ({ building, level }; none = not hired), upkeep = gold a turn per 10 troops of the type (about 0.4 % of a troop's hire price a turn; every troop has it, the hero and the structures none; Campaign.upkeep), food = how much of a troop it counts for the support (default 1; Campaign.feed), up = promotion price, next = unit it promotes to, icon = its ink picture (InkIcons.KINDS).
-## armour = 0 to 3, pierce = 0 to 3 (default 0 both; Combat.armour_factor, ARMOUR_STEP). All 0 for now: armour comes from the smithy
+## armour = 0 to 3, pierce = 0 to 3 (default 0 both; GameData.armour_factor, ARMOUR_STEP). All 0 for now: armour comes from the smithy
 ## (CampaignData.BUILDINGS.smithy.armour, added in battle to every troop and the Captain of its faction).
 
 const UNITS := {
@@ -103,7 +103,7 @@ const UNITS := {
 		upkeep = 1.2,
 		radius = 0.45,
 		cost = 30,
-		recruit = { building = "barracks", level = 2 },
+		recruit = { building = "stable", level = 2 },
 		up = 40,
 		next = "rider",
 		charge = 2.2,
@@ -273,6 +273,13 @@ const ADV := 1.5 # damage multiplier with advantage
 const DISADV := 0.7 # damage multiplier against your counter
 ## A hit's damage is multiplied by 1 - ARMOUR_STEP x max(0, the target's armour - the attacker's pierce), after the other factors.
 const ARMOUR_STEP := 0.12
+
+
+## What a hit keeps of its damage against `armour` by an attacker with `pierce`: 1 - ARMOUR_STEP per point of armour
+## above the pierce, exactly 1 at none (floats: AutoResolve passes a side's mean pierce). Used by Combat and AutoResolve.
+static func armour_factor(armour: float, pierce: float) -> float:
+	return 1.0 - ARMOUR_STEP * maxf(0.0, armour - pierce)
+
 
 ## A melee unit that ran at least this many metres without stopping multiplies its first hit by its charge stat.
 const CHARGE_RUN := 6.0

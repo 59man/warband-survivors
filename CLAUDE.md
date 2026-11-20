@@ -56,20 +56,20 @@ Layers talk downward only: `game/` drives `campaign/`, `sim/` and `view/`; `camp
 battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read the sim and never write to it.
 
 - `data/game_data.gd` (`GameData`): every balance number (unit stats, class counters, charge, terrain with its help
-  `desc`, groups, factions, wall-top, towers, siege posts, deployment zones, field arena scale and time limit). `data/campaign_data.gd` (`CampaignData`:
-  buildings, economy, the map, start state, the computer's turn, gate repair, save version) and `data/city_layouts.gd`
-  (`CityLayouts`: village, town, city). Change balance only in `data/`.
+  `desc`, groups, factions, wall-top, towers, siege posts, deployment zones, field arena scale and time limit, unit `recruit` / `upkeep` / `armour` / `pierce`, `armour_factor`). `data/campaign_data.gd` (`CampaignData`:
+  buildings with `place` / `income` / `support` / `armour` lists, upkeep and desertion numbers, the map, start state, the computer's turn `AI`, gate repair, save version) and `data/city_layouts.gd`
+  (`CityLayouts`: village, town, city; `places` for the buildings on even metres, `DEFAULT_STANDING`). Change balance only in `data/`.
 - `campaign/`: the campaign rules as plain objects, no drawing. `campaign_state.gd` (everything a campaign is, to and
-  from a Dictionary), `campaign.gd` (city actions incl. `raise_army` (limit `army_limit`, leader names `CampaignData.CAPTAIN_NAMES`), map movement, turn loop, battle hand-over), `auto_resolve.gd`,
-  `campaign_ai.gd` (a computer faction's turn), `save_game.gd` (slots, version check).
+  from a Dictionary), `campaign.gd` (upkeep / support / feed / desertion, `free_places` / `place_of` (read only) / `standing_in` / `assign_places`, `armour` (the smithy), city actions incl. `raise_army` (limit `army_limit`, leader names `CampaignData.CAPTAIN_NAMES`), map movement, turn loop, battle hand-over), `auto_resolve.gd`,
+  `campaign_ai.gd` (a computer faction's turn; `economy`: build by `_wanted` / `_needed` from the data fields, then hire), `save_game.gd` (slots, version check).
 - `sim/`: the battle rules on a flat 2D plane, no drawing. `battle_sim.gd` (fixed 30 Hz step, deterministic from
   the seed; morale, rout, rally and the end-of-battle rule in field battles without waves (`morale_on`), band shapes
   `set_shape`, the river strip with its crossings), `sim_unit.gd`, `sim_side.gd` (`plan`: the computer's field plan
-  state), `combat.gd` (damage rules incl. flank and rear hits, shape protection), `formations.gd` (line, shield wall,
+  state), `combat.gd` (damage rules incl. flank and rear hits, shape protection, armour), `formations.gd` (line, shield wall,
   loose, and the figures of `GameData.SHAPES`: hollow square, ring, wedge), `side_ai.gd` (the computer side: field plan `_field` with stances hold / advance / engage / charge, the
   riders' wing point `_wing_point`, the river plan `_river` hold / force; siege plans incl. ladder columns `AI_LADDER_SHARE` / `AI_LADDER_COLUMN`
   and the defender's ladder help), `battle_setup.gd` /
-  `battle_result.gd` (what goes into and comes out of a battle; `add_city` builds a siege, `add_river` a river with a
+  `battle_result.gd` (what goes into and comes out of a battle; side `smithy`; `add_city` builds a siege, `standing` says which buildings stand on which place, `add_river` a river with a
   bridge and a ford, `holder` the side that waits), `nav_grid.gd` (blocked ground, paths).
 - `view/`: 3D pictures of the sim. `unit_renderer.gd` + `team_colour.gdshader` (approach B, `docs/decisions.md`),
   `battle_view.gd` (ground via `ground.gdshader`, hill/forest/marsh, the river via `water.gdshader` with bridge and ford,
@@ -91,7 +91,7 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   `quick_battle.tscn` (preset menu), `settings.gd` (battle size), `battle.gd` / `battle.tscn` (owns sim, view, HUD; input
   to orders), `controls.gd` (every input action with its key and gamepad binding), `presets.gd` (ready battles).
 - `tests/`: `run.gd` runner, `t.gd` assertions, `test_*.gd` (phase 3: `test_morale`, `test_shapes`, `test_river`,
-  `test_field_ai`, `test_flank_ai`, `test_river_ai`), `scripted_battle.gd`, `auto_resolve_check.gd` and its grid search
+  `test_field_ai`, `test_flank_ai`, `test_river_ai`; phase 4: `test_recruit_buildings`, `test_building_places`, `test_upkeep`, `test_armour`), `scripted_battle.gd`, `auto_resolve_check.gd` and its grid search
   `auto_resolve_fit.gd`, and the dev shot scripts (`render_menu_shot.gd`: main menu and quick battle).
 - `assets/models/`: unit models built by `tools/blender/units.py`; `assets/models/city/` by `tools/blender/city.py`.
   `assets/sounds/` with `SOURCES.txt` (source and licence of every clip).

@@ -761,7 +761,13 @@ static func _field_help2() -> String:
 	t += "\nARMOUR: each point of a troop's armour above the attacker's pierce takes %d %% off a hit on it. In a campaign a faction's best\n" % roundi(
 		GameData.ARMOUR_STEP * 100.0
 	)
-	t += "smithy adds its level to the armour of all its troops and its Captain."
+	for key: String in CampaignData.BUILDINGS:
+		var b: Dictionary = CampaignData.BUILDINGS[key]
+		if b.has("armour"):
+			t += "%s adds %s armour at its levels to all its troops and its Captain." % [
+				String(b.name).to_lower(),
+				" / ".join(b.armour.slice(1).map(str)),
+			]
 	var rv: Dictionary = GameData.RIVER
 	t += "\n%s: %s\nIt is %d m wide, the bridge %d m, the ford %d m. A band held in the water stands on the nearest bank." % [
 		rv.name.to_upper(),

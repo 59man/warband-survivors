@@ -15,6 +15,7 @@ func _village(buildings: Dictionary) -> Campaign:
 	var c := Campaign.create(1)
 	c.state.cities[0].size = "village"
 	c.state.cities[0].buildings = { keep = 3 }.merged(buildings)
+	c.assign_places()
 	c.state.factions[0].gold = 100000
 	return c
 
@@ -79,6 +80,7 @@ func test_a_building_keeps_its_place() -> void:
 	T.ok(market >= 0 and barracks >= 0 and market != barracks, "two built, two places")
 	T.eq(c.place_of(0, "range"), -1, "an unbuilt one has none")
 	c.state.cities[0].buildings.range = 1 # built later, although it comes before the market in the list
+	c.assign_places()
 	var range_at := c.place_of(0, "range")
 	T.ok(
 		range_at >= 0 and range_at != market and range_at != barracks,
@@ -115,8 +117,7 @@ func test_old_save_over_the_limit_keeps_everything() -> void:
 	)
 	var got := SaveGame.load_slot("slot1", DIR)
 	T.eq(got.error, "", "loads")
-	var g := Campaign.new()
-	g.state = got.state
+	var g := Campaign.from_state(got.state)
 	T.eq(g.state.cities[0].buildings, c.state.cities[0].buildings, "every building and level kept")
 	T.eq(g.free_places(0), 0, "no place free")
 	var placed := 0
@@ -129,14 +130,41 @@ func test_old_save_over_the_limit_keeps_everything() -> void:
 	T.eq(g.can_build(0, "towers"), "", "towers need no place")
 
 
+## A file whose slot is past the village's three places (a hand-edited or damaged save, a layout that shrank): it loads,
+## the slot is dropped and the building takes a free place; place_of itself only reads, and says "no place" for it.
+func test_a_slot_past_the_places_is_dropped() -> void:
+	var c := _village({ barracks = 1, market = 1 })
+	var d := c.state.to_dict()
+	d.cities[0].slots = { barracks = 9, market = 1 }
+	T.eq(
+		SaveGame.write_file(
+			DIR.path_join("slot1.save"),
+			CampaignData.SAVE_VERSION,
+			{ version = CampaignData.SAVE_VERSION, saved_at = 1.0, turn = 1, state = d },
+		),
+		OK,
+		"written",
+	)
+	var got := SaveGame.load_slot("slot1", DIR)
+	T.eq(got.error, "", "loads")
+	var raw := Campaign.new() # not through from_state: nothing has tidied the slots
+	raw.state = got.state
+	T.eq(raw.place_of(0, "barracks"), -1, "read only: a slot past the layout is no place")
+	T.eq(raw.state.cities[0].slots.barracks, 9, "and place_of changed nothing")
+	var g := Campaign.from_state(got.state)
+	var at := g.place_of(0, "barracks")
+	T.ok(at >= 0 and at < 3 and at != g.place_of(0, "market"), "from_state gives it a free place: %d" % at)
+	T.eq(g.place_of(0, "market"), 1, "the market kept its own")
+
+
 func test_slots_survive_a_save() -> void:
 	var c := _village({ barracks = 1, market = 1 })
 	var market := c.place_of(0, "market")
 	var d := c.state.to_dict()
 	T.eq(CampaignState.from_dict(d).to_dict(), d, "round trip")
-	var g := Campaign.new()
-	g.state = CampaignState.from_dict(d)
+	var g := Campaign.from_state(CampaignState.from_dict(d))
 	g.state.cities[0].buildings.range = 1
+	g.assign_places()
 	T.eq(g.place_of(0, "market"), market, "the market is still where it was")
 
 

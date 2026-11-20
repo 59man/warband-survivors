@@ -15,15 +15,15 @@ func _field(dead := { swarm = 100 }) -> Campaign:
 func test_the_factor_by_armour_over_pierce() -> void:
 	for gap in 4:
 		T.near(
-			Combat.armour_factor(gap, 0),
+			GameData.armour_factor(gap, 0),
 			1.0 - GameData.ARMOUR_STEP * gap,
 			0.0001,
 			"armour %d over pierce" % gap,
 		)
-	T.eq(Combat.armour_factor(2, 2), 1.0, "pierce equal to armour: no protection")
-	T.eq(Combat.armour_factor(1, 3), 1.0, "pierce above armour: no protection and no bonus")
+	T.eq(GameData.armour_factor(2, 2), 1.0, "pierce equal to armour: no protection")
+	T.eq(GameData.armour_factor(1, 3), 1.0, "pierce above armour: no protection and no bonus")
 	T.eq(
-		Combat.armour_factor(0, 0),
+		GameData.armour_factor(0, 0),
 		1.0,
 		"none: exactly 1, so a battle without armour is unchanged",
 	)

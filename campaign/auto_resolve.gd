@@ -5,7 +5,7 @@ extends RefCounted
 
 ## Fighting strength of an army by Lanchester's square law: (sum of count x dps) x (sum of count x hp) over its troops
 ## and hero, so doubling the numbers quadruples it. A troop's dps is dmg / attack_time, times its class's
-## AUTO_CLASS_DPS weight; its hit points count divided by its Combat.armour_factor (armour against no pierce).
+## AUTO_CLASS_DPS weight; its hit points count divided by its GameData.armour_factor (armour against no pierce).
 static func strength(units: Dictionary, hero: String) -> float:
 	var t := _totals(units, hero)
 	return t.dps * t.hp
@@ -77,7 +77,7 @@ static func _totals(
 		t.dps += all[key] * u.dmg / u.attack_time * weights.get(u.cls, 1.0)
 		t.hp += (
 			all[key] * u.hp * (_morale_factor(u) if field else 1.0)
-			/ Combat.armour_factor(u.get("armour", 0) + smithy, pierce)
+			/ GameData.armour_factor(u.get("armour", 0) + smithy, pierce)
 		)
 	return t
 

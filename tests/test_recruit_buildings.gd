@@ -40,7 +40,7 @@ func test_the_class_building_recruits_the_class() -> void:
 	T.eq(c.can_recruit(0, "hunter"), "Needs range level 1", "barracks does not hire ranged troops")
 	T.eq(c.can_recruit(2, "shooter"), "Needs range level 1", "nor the Dead's")
 	T.eq(c.can_recruit(2, "charger"), "Needs stable level 2", "nor cavalry")
-	T.eq(c.can_recruit(0, "squire"), "", "barracks 2: the squire")
+	T.eq(c.can_recruit(0, "squire"), "Needs stable level 2", "barracks 2 does not hire the squire")
 	c = _rich({ range = 1, stable = 1 })
 	T.eq(c.can_recruit(0, "hunter"), "", "range 1: the hunter")
 	T.eq(c.can_recruit(2, "shooter"), "", "range 1: the shooter")
@@ -92,4 +92,4 @@ func test_old_save_keeps_its_troops() -> void:
 	var g := Campaign.new()
 	g.state = got.state
 	T.eq(g.can_recruit(0, "hunter"), "Needs range level 1", "it must build a range to hire more")
-	T.eq(g.can_recruit(0, "squire"), "", "barracks 2 still hires the squire")
+	T.eq(g.can_recruit(0, "squire"), "Needs stable level 2", "the squire needs a stable now")

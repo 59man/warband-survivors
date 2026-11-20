@@ -54,9 +54,9 @@ func test_recruit_batch() -> void:
 	T.eq(c.state.factions[0].gold, 200, "400 - 200")
 
 
-func test_recruit_needs_barracks_level() -> void:
+func test_recruit_needs_stable_level() -> void:
 	var c := fresh()
-	T.eq(c.can_recruit(0, "squire"), "Needs barracks level 2", "squire needs barracks 2")
+	T.eq(c.can_recruit(0, "squire"), "Needs stable level 2", "squire needs stable 2")
 	T.ok(not c.recruit(0, "squire"), "refused")
 	T.eq(c.can_recruit(0, "swarm"), "Not available here", "not a Humans troop")
 

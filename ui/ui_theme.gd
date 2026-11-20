@@ -136,6 +136,15 @@ static func heading(parent: Node, text: String, size := TITLE) -> Label:
 	return label(parent, text, size, BLOOD)
 
 
+## The tooltip of the upkeep label on the top bars: what the faction's troops weigh against what its cities support.
+static func upkeep_tip(c: Campaign, faction: int) -> String:
+	return "Upkeep: troops %d / support %d. Troops above the support cost x%d upkeep." % [
+		roundi(c.feed(faction)),
+		c.support(faction),
+		CampaignData.OVER_SUPPORT_UPKEEP,
+	]
+
+
 ## The top bar of the campaign screens: an iron plate at `rect` (a Panel, so it is no PanelContainer) with a row of
 ## widgets in it; returns the row. Iron is for actions, so the one action in it (Help) is a plate too.
 static func top_bar(parent: Control, rect: Rect2) -> HBoxContainer:

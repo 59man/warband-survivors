@@ -102,7 +102,7 @@ static func pages() -> Array[String]:
 		k.call(&"city_panel"),
 		k.call(&"ui_cancel"),
 	]
-	t += "A town has a set number of building places (a village %d, a town %d, a city %d); the keep, the wall and the towers take none. A new building needs a free place (shown as an empty plot, a building that cannot start says \"No free place\"), upgrading one that stands does not. A building keeps its place.\n" % [
+	t += "A town has a set number of building places (a village %d, a town %d, a city %d; a city's last place has no building of its own yet, it is room for later ones); the keep, the wall and the towers take none. A new building needs a free place (shown as an empty plot, a building that cannot start says \"No free place\"), upgrading one that stands does not. A building keeps its place.\n" % [
 		CityLayouts.VILLAGE.places.size(),
 		CityLayouts.TOWN.places.size(),
 		CityLayouts.CITY.places.size(),
@@ -135,7 +135,17 @@ static func pages() -> Array[String]:
 			]
 	var town := t
 	t = "THE GARRISON\n"
-	t += "The garrison panel: the cards on top hire ten troops of that type for the price shown (a card that cannot be hired says why when you hover it: the barracks hires infantry, the range ranged troops, the stable cavalry, each at the level the reason names). Under them the garrison is on the left and the army standing here on the right, one card per troop type. Click a card to move ten of that type to the other side, Shift-click to move all of them. A Promote plate under a garrison card turns ten of that type into the next type up (the price is in its tooltip; the barracks needs level 2). Raise an army (%d gold, a city with barracks) puts a new army led by a captain in the town: move troops into it (it cannot march empty), or it disbands when your turn ends. A faction may have one army more than the cities it holds; every faction, the computer too, raises armies by the same rule. With several of your armies in the town, the list beside the Army heading picks the one shown. Without the mouse: arrows choose a card, %s uses it (ten at a time), %s or %s closes the panel.\n" % [
+	var hires: Array[String] = [] # "the barracks hires infantry troops", from the units' `recruit`
+	for key: String in CampaignData.BUILDINGS:
+		var classes: Array[String] = []
+		for u: Dictionary in GameData.UNITS.values():
+			var cls: String = GameData.GROUP_NAMES.get(u.cls, "").to_lower()
+			if u.get("recruit", { }).get("building", "") == key and cls != "" and cls not in classes:
+				classes.append(cls)
+		if not classes.is_empty():
+			hires.append("the %s hires %s troops" % [String(CampaignData.BUILDINGS[key].name).to_lower(), " and ".join(classes)])
+	t += "The garrison panel: the cards on top hire ten troops of that type for the price shown (a card that cannot be hired says why when you hover it: %s; each at the level the reason names). Under them the garrison is on the left and the army standing here on the right, one card per troop type. Click a card to move ten of that type to the other side, Shift-click to move all of them. A Promote plate under a garrison card turns ten of that type into the next type up (the price is in its tooltip; the barracks needs level 2). Raise an army (%d gold, a city with barracks) puts a new army led by a captain in the town: move troops into it (it cannot march empty), or it disbands when your turn ends. A faction may have one army more than the cities it holds; every faction, the computer too, raises armies by the same rule. With several of your armies in the town, the list beside the Army heading picks the one shown. Without the mouse: arrows choose a card, %s uses it (ten at a time), %s or %s closes the panel.\n" % [
+		", ".join(hires),
 		CampaignData.CAPTAIN_COST,
 		k.call(&"ui_accept"),
 		k.call(&"city_panel"),

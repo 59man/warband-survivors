@@ -494,7 +494,7 @@ Same actions and prices as a person; nothing is free.
   `AI.farm_near` (0.8) of the support, one at a time; a smithy only while its armour beats the faction's best (the armour is
   faction-wide), one at a time. A full city gets nothing (`can_build`: "No free place"); the "Needs keep" fallback is as before.
 - **Saving.** `build` returns the gold to hold back (price of the first wanted building it could not pay yet plus a batch, only
-  when it costs at most `AI.save_max` 400); `recruit` leaves it in the gold. Without it the computer never built after turn 1
+  when it costs at most `AI.save_max` 400, SUPERSEDED: `save_max` is gone, see "Task 14, fix round 1" below); `recruit` leaves it in the gold. Without it the computer never built after turn 1
   (it spent every gold on swarm and income 124 never reached 250 + a batch).
 - **Upkeep.** `recruit` hires no batch that puts the upkeep above `AI.upkeep_share` (0.6) of the income
   (`Campaign.troops/feed/upkeep(faction, extra)`: the same sums with the batch added, no new rule). A 20000 gold hoard buys until
@@ -535,7 +535,7 @@ and the first army was back home by then; the Humans' bot has one, its raising r
   saved for, no lower building starts out of that gold (`test_ai_saving_is_not_spent_on_a_lower_building`); saving never blocks
   hiring when nothing can start (`test_ai_saving_never_deadlocks`: highest level, no free place).
 - `_wanted` puts `support` before `income` once the troops weigh `farm_near` of the support, so a 3-place village takes the farm
-  before the market (`test_ai_builds_a_farm_before_a_market_in_a_village_over_support`). Units without `recruit` are skipped
+  before the market (`test_ai_builds_a_farm_before_a_market_over_support`, renamed in the Part 2 review fix wave: in a town, a village has no free place left once the stable is needed). Units without `recruit` are skipped
   (`.get`, like `can_recruit`). The 200 reserve staying locked while an army may be raised is commented as intended.
 - Tests added: no cities (no crash, nothing spent), `troops/feed/upkeep(faction, extra)` equal the old sums with an empty extra and
   count the extra men otherwise without touching state; the upkeep test asserts `upkeep <= income * upkeep_share`.
@@ -545,3 +545,49 @@ and the first army was back home by then; the Humans' bot has one, its raising r
   - seed 3: turn 81, none; 420/1920; H 5/2, D 4/1; by 30 H 1/1, D 2/1
   Saving for expensive buildings costs hires (dead 2010-2300 before, 1720-1920 now; humans 570-740 before, 410-510 now); both
   sides keep fielding troops and nobody deserts.
+
+## Part 2 review fix wave
+
+Review of 905d3c2..9ebd0d9 (one Important, twelve minors). All fixed; red test first where behaviour changed.
+
+1. **The squire needs the stable** (Ruling 11: the Stable recruits cavalry for every faction). `squire.recruit` is now
+   `{ building = "stable", level = 2 }`, like the Dead's charger. Stable level 1 ("Stalls and horses") hires nothing, level 2
+   "Hire cavalry". Barracks level 2 hires nothing new either, so its effect text is "Promote troops to the next type".
+   The Humans start with barracks 1, range 1 and no stable: a squire needs keep 2 (300 g, 3 turns), stable 1 (150 g, 2),
+   stable 2 (300 g, 3). Tests changed: `test_recruit_buildings`, `test_campaign_turns`, `test_city_screen`; `test_campaign_ai`
+   (a Humans computer now wants the stable before a farm or market; the farm test runs in a town, the keep test gives it
+   stable 1). Scripted campaign, seeds 1 2 3, after: all turn 81, no winner; recruited humans 470 / 570 / 430 and dead
+   1790 / 1650 / 1930 (before 410 / 510 / 420 and 1830 / 1720 / 1920); armies H 4/2, 2/2, 5/2, D 5/1, 6/1, 4/1; by turn 30
+   H 1/1 and D 2/1 in all; desertion rounds 0 / 0; no bankrupt side.
+2. `CampaignHelp` builds "the barracks hires infantry troops, the range ranged troops, the stable cavalry troops" from the units' `recruit`.
+3. `BattleHud` armour line reads the `armour` list of every building that has one (1 / 2 for the smithy), not "its level".
+4. `DEFAULT_STANDING` moved to `CityLayouts`; `BattleSetup.add_city` keeps only the `standing` parameter (default is the data constant).
+5. The armour formula is `GameData.armour_factor(armour, pierce)`, used by `Combat.damage` and `AutoResolve._totals`
+   (`Combat.armour_factor` is gone, `AutoResolve` no longer reaches into `sim/`).
+6. `Campaign.place_of` only reads (a slot past the layout reads as -1). `Campaign.assign_places()` fills and tidies every
+   city's `slots` (drops a slot of an unbuilt building, past the places, or taken twice); `from_state` calls it (new and
+   loaded campaigns) and so does a finished build. A test that sets `buildings` by hand calls it too (the existing ones do now).
+   `CityScreen._add_place` guards `layout.places[slot]`. Tests: `test_a_slot_past_the_places_is_dropped` (save with slot 9
+   loads, `place_of` read-only, `from_state` repairs), `test_the_plan_opens_with_a_slot_past_the_places`.
+7. Place rects on even metres: town places 2 and 3 x 15 -> 16, city places 2 and 3 x 31 -> 32, city place 6 y -5 -> -6
+   (places 0 and 1, the default barracks and market, did not move, so no fought siege result changes and neither
+   `siege_balance` nor `auto_resolve_check` was re-run; the armour formula is the same arithmetic). `places` is in
+   `_all_rects`, so `test_metres_are_even` and `test_the_plan_fits_the_panel` cover them; new inside-the-town and
+   apart-from-each-other checks for the places.
+8. `test_nobody_spawns_in_blocked_ground` and `test_a_battle_ends` also run every place built on (`_full`: the building
+   keys in order, then "reserve" for spare places; a city's 7th place has no building yet and is room for later ones, said in
+   the town help). Test time of `test_city_layouts` 62 s.
+9. `CityView` no longer has `KIT_FOOT`: a building model is stretched to its place by its own mesh AABB footprint (any
+   `CampaignData.BUILDINGS` key that takes a place), so a new building needs no code entry. The AABB is a little bigger than
+   the old table (barracks 14.9 x 8.8, not 14 x 8: the roof overhang), so the models fit their places slightly tighter.
+   Test: the range's scale times its AABB is its place's size.
+10. Upkeep tooltips: the upkeep label on the map and the town top bars (`UiTheme.upkeep_tip`: "troops N / support M ... above
+    the support cost x3") and the recruit card ("upkeep 1.2 g a turn per ten"). The labels take the pointer now (a Label
+    ignores it, so it showed no tooltip). Tooltips only; no key text.
+11. The Task 14 `AI.save_max 400` line is marked superseded.
+12. The four untracked `.uid` files are committed (no other new script of the phase lacked one).
+13. `CLAUDE.md` file list updated.
+
+Screenshots (all three town plans with every building, looked at): `build/shots/p4fix/town_village.png`, `town_town.png`,
+`town_city.png` (the city's 7th place shows as "Free place"; the village shows the three it holds, the other buildings
+are ghosts as for an old save). A tooltip cannot be shot on the virtual display; the tests read its text.

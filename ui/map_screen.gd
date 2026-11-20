@@ -131,6 +131,7 @@ func refresh() -> void:
 	var up := c.upkeep(c.state.current)
 	_bar_income.text = "%+d per turn, -%d upkeep" % [c.income(c.state.current), up]
 	_bar_income.add_theme_color_override("font_color", UiTheme.BAR_WARN if f.gold + c.income(c.state.current) < up else UiTheme.DIM)
+	_bar_income.tooltip_text = UiTheme.upkeep_tip(c, c.state.current)
 	_place_cities()
 	_sync_pins()
 	_ground.queue_redraw()
@@ -287,6 +288,7 @@ func _build() -> void:
 	bar.add_child(Ink.Symbol.new("coin", UiTheme.TEXT, 26.0))
 	_bar_gold = UiTheme.label(bar, "", 22, UiTheme.TEXT)
 	_bar_income = UiTheme.label(bar, "", UiTheme.FONT, UiTheme.DIM)
+	_bar_income.mouse_filter = Control.MOUSE_FILTER_STOP # a Label ignores the pointer, and then shows no tooltip
 	var help := UiTheme.button(bar, "Help", Vector2(96, 40))
 	help.name = "Help"
 	help.focus_mode = Control.FOCUS_NONE # the map keeps the focus; H opens it too

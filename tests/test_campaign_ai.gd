@@ -260,11 +260,11 @@ func test_ai_saving_is_not_spent_on_a_lower_building() -> void:
 
 
 ## A 3-place village over its support gets the farm before the market.
-func test_ai_builds_a_farm_before_a_market_in_a_village_over_support() -> void:
+func test_ai_builds_a_farm_before_a_market_over_support() -> void:
 	var c := Campaign.create(1)
 	c.state.armies.clear()
-	c.state.cities[0].size = "village"
-	c.state.cities[0].buildings = { keep = 2, barracks = 2, range = 1, wall = 1 } # one place free
+	c.state.cities[0].buildings = { keep = 2, barracks = 1, range = 1, stable = 2, wall = 1 } # a town: two places free
+	c.assign_places()
 	c.state.factions[0].gold = 1000
 	c.state.cities[0].garrison = { recruit = 100 }
 	T.ok(c.feed(0) < CampaignData.AI.farm_near * c.support(0), "setup: under the support")
@@ -369,7 +369,7 @@ func test_ai_builds_the_keep_when_it_gates_the_next_level() -> void:
 	T.eq(c.state.cities[2].building.get("key"), "market", "keep 2: market 2")
 	c = builder(1000, 1, 1, 1)
 	c.state.cities[2].buildings.keep = 1
-	c.state.cities[0].buildings = { keep = 1, barracks = 1, market = 1, wall = 1 } # the Humans, a computer for once
+	c.state.cities[0].buildings = { keep = 1, barracks = 1, range = 1, stable = 1, market = 1, wall = 1 } # the Humans, a computer for once (stable 2 wants keep 2)
 	c.state.factions[0].controller = "ai"
 	c.state.factions[0].gold = 1000
 	CampaignAI.build(c, 0)
