@@ -277,7 +277,58 @@ def towers(level):
     return ob
 
 
-BUILDINGS = {"keep": (keep, 3), "barracks": (barracks, 2), "market": (market, 2), "wall": (wall, 2), "towers": (towers, 2)}
+def range_(level):
+    if level == 0:
+        return [part(stakes(12, 8))]
+    return [part(slab(21, 12), 0, 0), part(city.range_, 3, 0), part(rack, -5, 4.2), part(dummy, -6.5, -2.5)]
+
+
+def stable(level):
+    if level == 0:
+        return [part(stakes(12, 8))]
+    ob = [part(slab(30, 17), 0, 0), part(city.stable, 4, 0), part(fence(10, 12), -9, 0)]
+    if level == 2:  # a second long hall behind it and a taller banner
+        ob = [part(slab(32, 27), 0, -4), part(city.stable, 4, 0), part(city.stable, 4, -11, s=0.9),
+              part(fence(10, 12), -9, -4)]
+    return ob
+
+
+def smithy(level):
+    if level == 0:
+        return [part(stakes(10, 7))]
+    ob = [part(slab(24, 16), 0, 0), part(city.smithy, 2, 0)]
+    if level == 2:  # a second forge shed and stacked ingots and charcoal
+        ob = [part(slab(28, 22), 0, -3), part(city.smithy, 2, 0), part(city.smithy, 2, -8.5, s=0.8), part(barrels, -8, 3)]
+    return ob
+
+
+def furrows(w, d):
+    def f(m):
+        m.box((0, 0, 0.0), (w, d, 0.16), "mud")
+        for i in range(int(d // 1.5)):
+            m.box((0, -d / 2 + 1.0 + i * 1.5, 0.28), (w - 1, 0.5, 0.26), "thatch")
+    return f
+
+
+def stack(m):
+    m.box((0, 0, 0.8), (1.8, 1.8, 1.6), "thatch", taper=0.6)
+    m.box((0, 0, 1.7), (1.0, 1.0, 0.6), "thatch", taper=0.4)
+
+
+def farm(level):
+    if level == 0:
+        return [part(stakes(12, 8))]
+    if level == 1:  # one field and a small barn
+        return [part(slab(26, 16), 0, 0), part(city.farm, 5, 0), part(furrows(8, 12), -8, 0), part(stack, -11, 5)]
+    if level == 2:  # two fields, the barn, hay
+        return [part(slab(30, 26), 0, 0), part(city.farm, 6, 0), part(furrows(8, 12), -8, -5), part(furrows(8, 8), -8, 5),
+                part(stack, -11, 6), part(stack, 0, 8)]
+    return [part(slab(42, 28), -3, 0), part(city.farm, 7, 0), part(city.farm, 7, -9.5, s=0.8), part(furrows(8, 12), -8, -4),
+            part(furrows(8, 8), -8, 6), part(furrows(8, 6), -17, 0), part(stack, -11, 6), part(stack, 0, 8)]
+
+
+BUILDINGS = {"keep": (keep, 3), "barracks": (barracks, 2), "market": (market, 2), "wall": (wall, 2), "towers": (towers, 2),
+             "range": (range_, 1), "stable": (stable, 2), "farm": (farm, 3), "smithy": (smithy, 2)}
 
 
 # ================================================================ render
