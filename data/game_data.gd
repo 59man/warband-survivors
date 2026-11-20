@@ -405,7 +405,12 @@ const FORMATION_ROW := 1.4
 ## behind. speed: walking speed multiplier. ranged_in: arrow damage taken. charge_taken: a charge multiplier c becomes
 ## max(1, c x this). dmg_out: the shape's own melee damage. front_only: ranged_in and charge_taken protect against hits
 ## from the front arc only (Combat.hit_side), so a hit in the flank or the rear gets none of it. The order is the key
-## order: F5, F6, F7 (Controls). The help page reads these numbers.
+## order: F5 to F10 (Controls). The help page reads these numbers.
+## Phase 4 (Ruling 9): figure: how Formations lays the band out ("square" and "ring": hollow, every unit on the edge
+## facing out, HOLLOW_DEPTH ranks; "wedge": a triangle, point at the hold point; absent: ranks). all_round: every hit
+## is a front hit (no flank or rear damage, standing infantry braced all round). charge_out: the unit's own charge
+## multiplier is multiplied by this. flank_taken: flank hits on it do this much more. in_charge: a Charge order keeps
+## the shape (the others go back to line).
 const SHAPES := {
 	"line": { name = "Line", file = FORMATION_FILE, row = FORMATION_ROW },
 	"wall": {
@@ -419,7 +424,40 @@ const SHAPES := {
 		front_only = true,
 	},
 	"loose": { name = "Loose", file = 3.0, row = 2.4, ranged_in = 0.6, dmg_out = 0.8 },
+	"square": {
+		name = "Hollow square",
+		classes = ["inf", "rng"],
+		figure = "square",
+		file = FORMATION_FILE,
+		row = FORMATION_ROW,
+		speed = 0.4,
+		charge_taken = 0.6,
+		ranged_in = 1.0,
+		all_round = true,
+	},
+	"circle": {
+		name = "Ring",
+		classes = ["inf", "rng"],
+		figure = "ring",
+		file = FORMATION_FILE,
+		row = FORMATION_ROW,
+		speed = 0.5,
+		charge_taken = 0.7,
+		all_round = true,
+	},
+	"wedge": {
+		name = "Wedge",
+		classes = ["inf", "cav"],
+		figure = "wedge",
+		file = FORMATION_FILE,
+		row = FORMATION_ROW,
+		speed = 1.0,
+		charge_out = 1.25,
+		flank_taken = 1.2,
+		in_charge = true,
+	},
 }
+const HOLLOW_DEPTH := 0.25 # a hollow square or ring of n units stands max(1, round(sqrt(n) x this)) ranks deep (80: 2, 500: 6)
 const FLANK_MARGIN := 3.5 # flank units stand this far outside the widest rank
 const FLANK_STEP := 1.6 # spacing of flank units
 const FLANK_FILES := 3 # flank units stand this many files deep before starting a new rank

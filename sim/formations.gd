@@ -57,7 +57,10 @@ static func assign(sim: BattleSim, side: SimSide) -> void:
 static func hold(sim: BattleSim, side: SimSide, b: int, list: Array) -> void:
 	var band: Dictionary = side.bands[b]
 	var w: int = band.get("width", 0)
-	if band.layout == "army":
+	var fig: String = GameData.SHAPES[band.get("shape", "line")].get("figure", "")
+	if fig != "":
+		_figure(sim, list, band, fig)
+	elif band.layout == "army":
 		var m := Vector2(GameData.HOLD_MARGIN, GameData.HOLD_MARGIN)
 		var lists := { }
 		for g: String in GameData.GROUPS:
@@ -74,6 +77,102 @@ static func hold(sim: BattleSim, side: SimSide, b: int, list: Array) -> void:
 	else:
 		_block(list, band.anchor, band.facing, w)
 	_keep_inside(sim, list, band.anchor)
+
+
+## A band in a figure shape (GameData.SHAPES `figure`): the units of the shape's classes, of every class together, as
+## one hollow square, ring or wedge round the anchor; the rest (classes it does not take) in line behind it. The band's
+## `width` does not apply.
+static func _figure(sim: BattleSim, list: Array, band: Dictionary, fig: String) -> void:
+	var shaped := []
+	var rest := { }
+	for g: String in GameData.GROUPS:
+		rest[g] = []
+	for u: SimUnit in list:
+		if u.shape == band.shape:
+			shaped.append(u)
+		else:
+			rest[u.cls].append(u)
+	var sh: Dictionary = GameData.SHAPES[band.shape]
+	var back := 0.0 # metres the figure reaches behind the anchor
+	if not shaped.is_empty():
+		if fig == "wedge":
+			back = _wedge(shaped, band.anchor, band.facing, sh)
+		else:
+			back = _hollow(shaped, band.anchor, band.facing, sh, fig == "square")
+	var m := Vector2(GameData.HOLD_MARGIN, GameData.HOLD_MARGIN)
+	_classes(
+		rest,
+		band.anchor - band.facing * (back + GameData.HOLD_MARGIN), # clear of the figure and of any class offset
+		band.facing,
+		Rect2(sim.arena.position + m, sim.arena.size - m * 2.0),
+	)
+
+
+## `list` on the edge of a hollow square (`square`) or ring centred on `c`, turned along `f`: R = max(1, round(sqrt(n)
+## x HOLLOW_DEPTH)) nested ranks `row` apart, each with units in proportion to its length, `file` apart along it, the
+## first one in the middle of the front; each unit's slot_face points out. Returns the outer half size.
+static func _hollow(list: Array, c: Vector2, f: Vector2, sh: Dictionary, square: bool) -> float:
+	var n := list.size()
+	var file: float = sh.file
+	var row: float = sh.row
+	var ranks := maxi(1, roundi(sqrt(n) * GameData.HOLLOW_DEPTH))
+	var k := 8.0 if square else TAU # perimeter per unit of half size (half side or radius)
+	# outer half size so that the ranks' perimeters hold n units `file` apart; never under half a file
+	var h0 := maxf((n * file / k + row * ranks * (ranks - 1) / 2.0) / ranks, file * 0.5)
+	var total := 0.0
+	for j in ranks:
+		total += h0 - j * row
+	var across := f.orthogonal()
+	var done := 0 # units placed in the outer ranks
+	var sum := 0.0
+	for j in ranks:
+		var h := h0 - j * row
+		sum += h
+		var count := roundi(n * sum / total) - done
+		for i in count:
+			var t := float(i) / count # 0..1 round the rank, from the front middle
+			var p: Vector2 # local: x forward, y across
+			var out: Vector2
+			if square:
+				var a := t * 8.0 * h # metres along the edge: front half, left side, back, right side, front half
+				if a < h:
+					p = Vector2(h, a)
+					out = Vector2.RIGHT
+				elif a < 3.0 * h:
+					p = Vector2(h - (a - h), h)
+					out = Vector2.DOWN
+				elif a < 5.0 * h:
+					p = Vector2(-h, h - (a - 3.0 * h))
+					out = Vector2.LEFT
+				elif a < 7.0 * h:
+					p = Vector2(-h + (a - 5.0 * h), -h)
+					out = Vector2.UP
+				else:
+					p = Vector2(h, -h + (a - 7.0 * h))
+					out = Vector2.RIGHT
+			else:
+				out = Vector2.from_angle(t * TAU)
+				p = out * h
+			var u: SimUnit = list[done + i]
+			u.slot = c + f * p.x + across * p.y
+			u.slot_face = f * out.x + across * out.y
+		done += count
+	return h0
+
+
+## `list` as a wedge turned along `f`: one unit at `c` (the point), each rank behind it one wider (`file` apart, `row`
+## behind), the last rank centred. Returns how far it reaches behind `c`.
+static func _wedge(list: Array, c: Vector2, f: Vector2, sh: Dictionary) -> float:
+	var across := f.orthogonal()
+	var i := 0
+	var rank := 0
+	while i < list.size():
+		var count := mini(rank + 1, list.size() - i)
+		for j in count:
+			list[i + j].slot = c + across * (j - (count - 1) / 2.0) * sh.file - f * rank * sh.row
+		i += count
+		rank += 1
+	return (rank - 1) * sh.row
 
 
 ## A formation centred inside the walls keeps its slots inside them: a slot beyond a wall would send its unit out

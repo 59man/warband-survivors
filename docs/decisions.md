@@ -200,6 +200,8 @@ Mouse/keyboard-only controls added since:
 - Formation shapes, phase 3 Task 4 (2026-11-17): F5, F6 and F7 (line, shield wall, loose; one `shape_<key>` action per `GameData.SHAPES` key,
   `Controls.shape_action`) set the shape of the selection, keyboard only. A pad path needs a shape picker (for example a radial
   menu on a button) in phase 11.
+- Three more formation shapes, phase 4 Task 6 (2026-11-20): F8, F9 and F10 (hollow square, ring, wedge) and their three
+  command bar plates, keyboard and mouse only like the first three; the same phase 11 shape picker covers them.
 - Map clicks and the build confirm, phase 4 Task 1 (2026-11-19): right click on a place marches the selected army (path drawn while the pointer is over a place); mouse only. The pad keeps A on a place (march) and B (deselect). A left click on the map only selects or deselects; one `ConfirmDialog` serves End turn, leave a siege and Build (it has pad focus and B already).
 - Raise an army, phase 4 Task 2 (2026-11-19): the town panel's "Raise an army" plate and the army picker beside the Army
   heading (an OptionButton, shown with two or more own armies in the town) are mouse only; a click on the shared pin

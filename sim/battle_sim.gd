@@ -377,7 +377,11 @@ func order_units(
 			f = facing.normalized()
 		elif t != null:
 			f = p.direction_to(t.pos)
-	_new_band(side, own, order, p, f, width, _common_shape(own) if order == Order.HOLD else "line")
+	var shape := _common_shape(own) # a new Hold keeps it, a Charge only an `in_charge` shape (the wedge)
+	var in_charge: bool = GameData.SHAPES[shape].get("in_charge", false)
+	if order != Order.HOLD and not (order == Order.CHARGE and in_charge):
+		shape = "line"
+	_new_band(side, own, order, p, f, width, shape)
 
 
 ## Give `order` to a group ("inf", "rng", "cav" or "all"): order_units on its living units.
@@ -683,7 +687,7 @@ func _common_shape(ids: Array[int]) -> String:
 
 
 ## `ids` (own, living, sorted) become band `next_band` in formation shape `shape` (Follow, Charge and Halt leave it
-## "line"); new units of their classes join it; bands left without a living unit go.
+## "line", but a Charge keeps an `in_charge` shape); new units of their classes join it; bands left without a living unit go.
 func _new_band(
 	side: int,
 	ids: Array[int],
@@ -2144,6 +2148,8 @@ func _think(u: SimUnit) -> void:
 		if u.target == null and u.pos.distance_to(u.slot) <= GameData.SLOT_TOLERANCE:
 			var b: Dictionary = s.bands[u.band] # at its slot with nothing to fight: faces the way its formation does
 			u.facing = s.facing if b.order == Order.FOLLOW else b.facing
+			if u.shape != "line" and GameData.SHAPES[u.shape].get("all_round", false):
+				u.facing = u.slot_face # a hollow square or ring faces out (Formations)
 	else:
 		u.mode = Mode.FREE
 		u.target = _nearest(u, u.pos)

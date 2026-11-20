@@ -187,3 +187,39 @@ Scripted campaign (`tests/scripted_campaign.gd`, new `CAMPAIGN_ARMIES` line: all
   (the two Dead columns heading for the ladders north and south of the gate, the gate group under the wall's arrows, the
   Hexers behind), `build/shots/p4t5/defence_climb_11s.png` (a ladder on the wall, a Dead climber at its foot, four
   Human guards on the wall-top at its top).
+
+## Task 6: hollow square, ring, wedge
+
+- `GameData.SHAPES` has `square` "Hollow square", `circle` "Ring" and `wedge` "Wedge" with the Ruling 9 numbers, keys
+  F8, F9, F10 (by index, as before). New fields: `figure` (how `Formations` lays the band out: "square", "ring",
+  "wedge"; absent = ranks), `all_round`, `charge_out`, `flank_taken`, `in_charge`. Combat reads the fields, no shape key.
+- Hollow layout (`Formations._hollow`): `max(1, round(sqrt(n) x GameData.HOLLOW_DEPTH))` nested ranks (`HOLLOW_DEPTH =
+  0.25`: 80 men stand 2 deep, 500 men 6 deep), `row` apart, each with units in proportion to its length, `file` apart
+  along it, centred on the hold point. Never under half a file across, so 1 to 7 men do not stand on each other. Each
+  unit gets `SimUnit.slot_face` (out of the figure); at its slot with no foe it turns that way (`BattleSim._think`).
+- Wedge (`Formations._wedge`): one man at the hold point, each rank behind one wider, the last rank centred.
+- A mixed band: every unit of the shape's classes stands in the one figure; the others (riders in a square, archers in
+  a wedge) stand in line `HOLD_MARGIN` behind it. The band's `width` (a right-drag line) does not apply to a figure.
+- `all_round` works in `Combat.hit_side`: every melee hit on a square or ring is a front hit, so there is no flank or
+  rear damage and standing infantry in it is braced against a charge from any side. `flank_taken` multiplies flank hits,
+  `charge_out` the attacker's own charge multiplier (`max(1, charge x charge_out x charge_taken)`).
+- Differs from the plan: the wedge keeps its shape in a Charge order (`in_charge = true`). Without it, Charge put every
+  band back in line, so the wedge's charge bonus only counted on a Hold move into the foe, never on the Charge order.
+  Follow and Halt still reset it; the square and ring reset on Charge as the other shapes do. Help says so.
+- Help: the field rules page (continued) has two lines on the hollow shapes and one on the wedge, numbers and classes
+  from `SHAPES`; the Formations page lists F8 to F10 from the data and says the wedge keeps its shape in a Charge.
+- Command bar: three new plates from the data, ink icons `shape_square` (eight men round an empty square),
+  `shape_circle` (eight round a ring), `shape_wedge` (ranks of 1 to 4, point up). The plate row now holds 12 plates and
+  spans about 725 px; `test_command_bar_fits` (nine cards and every plate) still passes.
+- The computer does not pick the new shapes, and wall/loose/line have none of the new fields, so fought results do not
+  move: state hashes unchanged, profile battle result the same as Task 5 (winner 0 at 22.3 s, same survivors).
+- Profile, field at size 1.99 seed 1: `step_avg` 11.70 / 11.69 ms (Task 5: 11.65 / 11.83). Selfcheck exit 0,
+  `TESTS passed=852 failed=0` (state hash tests unchanged and passing).
+- Tests (`tests/test_shapes.gd`, red before): the data, slots of each shape for 80 men (every unit once, 1 m apart,
+  hollow ones facing out and empty inside), the wedge point, `test_hollow_small_bands` (1 to 7 men and a band of
+  spearmen, archers and chargers in each new shape: no slot within 1 m of another, no NaN facing), no flank or rear on
+  hollow shapes, the hollow charge guard from behind, the wedge charge and flank factors, the wedge keeping its shape in
+  a Charge, the hollow speeds, F8 to F10, the help numbers, a command bar plate and order icon per shape.
+- Shots: `build/shots/p4t6/square.png`, `circle.png`, `wedge.png`, `line.png` (`render_battle_shot.gd --shape=<key>
+  --hold --distance=60`, 80 spearmen); `battle_groups.png` (the command bar with the six shape plates), `battle_help4.png`
+  (Formations page, F5 to F10), `battle_help9.png` (field rules page with the new shapes).

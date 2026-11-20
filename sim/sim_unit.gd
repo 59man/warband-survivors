@@ -35,6 +35,7 @@ var run := 0.0 # metres moved without stopping
 var dead := false
 var target: SimUnit
 var slot := Vector2.ZERO
+var slot_face := Vector2.RIGHT # the way it faces at its slot in a hollow shape (out of it), set by Formations
 var band := -1 # SimSide.bands id; -1 for the hero
 var terrain := ""
 var mods := { }
