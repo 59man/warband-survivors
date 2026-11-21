@@ -65,7 +65,8 @@ func test_charge_needs_run():
 	T.ok(not Combat.charge_applies(r, u("shooter")), "short run")
 	r.run = 6.0
 	T.ok(Combat.charge_applies(r, u("shooter")), "full run")
-
+	r.rest = 0.1 # it hit something less than CHARGE_REST s ago: no fresh charge
+	T.ok(not Combat.charge_applies(r, u("shooter")), "no rest since its last hit")
 
 func test_braced_infantry_ignores_charge():
 	var f := hit_from("rider", 0.0) # in front of the spearman

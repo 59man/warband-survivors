@@ -281,8 +281,13 @@ static func armour_factor(armour: float, pierce: float) -> float:
 	return 1.0 - ARMOUR_STEP * maxf(0.0, armour - pierce)
 
 
-## A melee unit that ran at least this many metres without stopping multiplies its first hit by its charge stat.
+## A melee unit that ran at least CHARGE_RUN metres without stopping, and has not hit anything for CHARGE_REST seconds,
+## charges: its first hit does 1 + (charge - 1) x BATTLE_PACE times the damage, so the charge's extra takes the same share
+## of a target as it did before the battle pace. The rest keeps it to a fresh charge: a unit that hits, runs a few metres
+## to its next foe and hits again has none (in a fight BATTLE_PACE times longer there would be that many more re-charges),
+## a rider that pulls out of the fight and comes back has one.
 const CHARGE_RUN := 6.0
+const CHARGE_REST := 3.0
 ## Facing: where a melee hit lands, by d = (target facing . direction from the target to the attacker). d > FLANK_COS
 ## (within 60 degrees of its front) is a front hit, d < REAR_COS (more than 120 degrees round) a rear hit, else a flank
 ## hit. A flank hit does FLANK_DMG times the damage, a rear hit REAR_DMG. Arrows and hits on structures are always front.
@@ -380,10 +385,10 @@ const DEFAULT_POSTS := { rng = "walls", inf = "gate", cav = "keep" }
 ## the Captain (not a gate or tower) has TROOP_HP_SCALE x its `hp` and deals TROOP_DMG_SCALE x its `dmg` and `melee_dmg`,
 ## so troops kill each other 1 / (HP x DMG scale) times as fast; towers keep their damage and gates their hit points.
 ## The owner chose health x4 with damage x0.4 over health alone. Read through hp_of and dmg_of, in battle and calculated.
-const TROOP_HP_SCALE := 10.0
+const TROOP_HP_SCALE := 9.0
 const TROOP_DMG_SCALE := 0.2
 ## Troops kill each other BATTLE_PACE times slower than before the pace change; morale's in-combat losses and rates (flank_hit,
-## rear_hit, charged: riders charge again and again in a longer fight; outnumber_rate, hero_aura_rate, crumble_rate) are divided
+## rear_hit, outnumber_rate, hero_aura_rate, crumble_rate) are divided
 ## by it so a fight breaks at the same share of its losses. The out-of-combat rates (recover_rate, rally_rate) and the losses
 ## that come with a death (ally_death, hero_fall) are not: deaths are already that much slower, and marching is as fast.
 const BATTLE_PACE := TROOP_HP_SCALE / TROOP_DMG_SCALE
@@ -526,9 +531,9 @@ const AI_THINK_EVERY := 1.0 # seconds of sim time between a computer side's deci
 const AI_FORM_TIME := 6.0 # seconds before a strong side (odds >= AI_CHARGE_ODDS) closes: it forms up first
 const AI_CHARGE_ODDS := 1.5 # at this odds, and after AI_FORM_TIME, every group charges
 const AI_BROKEN := 0.35 # a foe with this routed share (or nobody fighting) is broken: every group charges
-const AI_STALL := 30.0 # seconds with almost no deaths (AI_STALL_SHARE) after which a waiting side closes anyway (two sides that both wait)
+const AI_STALL := 60.0 # 30 before the battle pace (2026-11-21): the first half minute is forming up and long-range shooting now; seconds with almost no deaths (AI_STALL_SHARE) after which a waiting side closes anyway (two sides that both wait)
 const AI_HOLDER_STALL := 120.0 # the same for a strong holder at a river: it waits longer for the foe to come, but not for ever (a person may sit)
-## The stall rule counts a window as quiet when fewer than this share of the living troops died in it (not "nobody died": at
+## The stall rule counts a window as quiet for a side when fewer than this share of its living foes died in it (not "nobody died": at
 ## the battle pace a trickle of arrows kills a man every half minute and would keep two waiting sides waiting for ever).
 const AI_STALL_SHARE := 0.03
 const AI_RANGED_BEHIND := 6.0 # metres the ranged group stands behind the infantry's rear rank

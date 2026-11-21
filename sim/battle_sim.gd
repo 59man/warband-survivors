@@ -89,7 +89,7 @@ var prof_us := { grid = 0, orders = 0, think = 0, move = 0 }
 ## Field battles without waves only: units have morale and rout (see GameData.MORALE). Sieges and wave battles run none of it.
 var morale_on := false
 var last_death := 0.0 # sim time of the latest death (a gate's too)
-var _death_times: Array[float] = [] # sim times of the deaths of the last AI_HOLDER_STALL seconds (stalled)
+var _deaths: Array[Vector2] = [] # (sim time, side) of every death of the last AI_HOLDER_STALL seconds (stalled)
 
 var _step_index := 0
 var _ai_steps := roundi(GameData.AI_THINK_EVERY / STEP)
@@ -982,6 +982,7 @@ func state_hash() -> int:
 func _update(u: SimUnit) -> void:
 	u.cooldown -= STEP
 	u.buff_time -= STEP
+	u.rest -= STEP
 	var think := _rethink or (_step_index + u.id) % THINK_EVERY == 0
 	if u.target != null and u.target.dead:
 		u.target = null
@@ -1175,6 +1176,7 @@ func _hit(u: SimUnit, t: SimUnit) -> void:
 		dmg *= GameData.ARC_DMG
 	u.cooldown = u.attack_time * (0.5 if u.buff_time > 0.0 else 1.0)
 	u.run = 0.0
+	u.rest = GameData.CHARGE_REST
 	events.append(
 		{
 			kind = "hit",
@@ -1200,18 +1202,19 @@ func _hit(u: SimUnit, t: SimUnit) -> void:
 			_shake(t, cost)
 
 
-## True when the last `window` seconds were quiet: the battle has run that long and fewer than AI_STALL_SHARE of the living
-## troops (gates and the dead not counted) died in them. With few troops that is "nobody died". window <= AI_HOLDER_STALL.
-func stalled(window: float) -> bool:
+## True when the last `window` seconds were quiet for `side`: the battle has run that long and fewer than AI_STALL_SHARE of
+## its living foes (troops, not gates) died in them, so waiting gains it nothing (both sides waiting, or it is outshot).
+## With few foes that is "none of them died". window <= AI_HOLDER_STALL.
+func stalled(window: float, side: int) -> bool:
 	if time < window:
 		return false
 	var n := 0
-	for d in _death_times:
-		n += 1 if d > time - window else 0
-	var living := 0
+	for d in _deaths:
+		n += 1 if d.x > time - window and int(d.y) != side else 0
+	var foes := 0
 	for u in units:
-		living += 1 if not u.dead and not u.structure else 0
-	return n < maxf(1.0, GameData.AI_STALL_SHARE * living)
+		foes += 1 if u.side != side and not u.dead and not u.structure else 0
+	return n < maxf(1.0, GameData.AI_STALL_SHARE * foes)
 
 
 ## `t` is out of hit points: dead for every loop and grid, and what its death does to the others.
@@ -1219,9 +1222,10 @@ func _die(t: SimUnit) -> void:
 	t.dead = true
 	_dead[t.id] = 1
 	last_death = time
-	_death_times.append(time)
-	while _death_times[0] < time - GameData.AI_HOLDER_STALL:
-		_death_times.pop_front()
+	if not t.structure:
+		_deaths.append(Vector2(time, t.side))
+	while not _deaths.is_empty() and _deaths[0].x < time - GameData.AI_HOLDER_STALL:
+		_deaths.pop_front()
 	events.append({ kind = "death", id = t.id })
 	if morale_on:
 		_death_shock(t)

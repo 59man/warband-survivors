@@ -424,7 +424,7 @@ static func _stance(
 ) -> String:
 	if plan.stance == "charge":
 		return "charge"
-	if _broken(sim, side) or melee == 0 or sim.stalled(GameData.AI_STALL):
+	if _broken(sim, side) or melee == 0 or sim.stalled(GameData.AI_STALL, side):
 		return "charge" # a broken foe, no infantry left (riders and shooters alone), or two sides that both wait
 	if strength >= GameData.AI_CHARGE_ODDS:
 		return "charge" if sim.time >= GameData.AI_FORM_TIME else "advance"
@@ -672,7 +672,7 @@ static func _hold_ids(
 
 ## The next stance of the river plan (a river with a crossing between the sides): charge (final), hold or force. A side holds
 ## when it is the holder or weak (odds < AI_HILL_ODDS), and forces (sticky) otherwise. It charges when the foe is broken, it
-## has no infantry, or almost nothing has died for AI_STALL (BattleSim.stalled), except a strong holder, which waits on its bank for the foe to come.
+## has no infantry, or almost none of its foes died for AI_STALL (BattleSim.stalled), except a strong holder, which waits on its bank for the foe to come.
 static func _river_stance(
 	sim: BattleSim,
 	side: int,
@@ -685,7 +685,7 @@ static func _river_stance(
 	var holds := sim.holder == side or strength < GameData.AI_HILL_ODDS
 	var strong_holder := sim.holder == side and strength >= GameData.AI_HILL_ODDS
 	var stall := GameData.AI_HOLDER_STALL if strong_holder else GameData.AI_STALL
-	if sim.stalled(stall):
+	if sim.stalled(stall, side):
 		return "charge"
 	if plan.stance == "force" or not holds:
 		return "force"

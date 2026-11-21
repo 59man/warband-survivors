@@ -630,11 +630,12 @@ static func _counters_help() -> String:
 	for k: String in GameData.UNITS:
 		if GameData.UNITS[k].cls == "cav":
 			best_cav_charge = maxf(best_cav_charge, GameData.UNITS[k].get("charge", 0.0))
-	o += "CHARGE BONUS: a melee unit that has run %d+ m hits much harder on impact (a cavalry charge's first hit: up to %d normal hits).\n" % [
+	o += "CHARGE BONUS: a melee unit that has run %d+ m and hit nothing for %d s hits much harder on impact (a cavalry charge's first hit: up to %d normal hits).\n" % [
 		GameData.CHARGE_RUN,
+		GameData.CHARGE_REST,
 		roundi(1.0 + (best_cav_charge - 1.0) * GameData.BATTLE_PACE),
 	]
-	o += "No bonus against infantry that stands still and is hit from the front (braced), and none in forest or marsh. Pull back and charge again.\n"
+	o += "No bonus against infantry that stands still and is hit from the front (braced), and none in forest or marsh. Pull back, then charge again.\n"
 	o += "BEFORE THE BATTLE: it starts paused, the zone where you may stand is outlined. Select troops, then right click to place\n"
 	o += "them at the point or right drag a line to place them along it; the formation keys and plates work too. Start begins\n"
 	o += "the battle. Defending a town: a line\n"
