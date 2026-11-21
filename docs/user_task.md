@@ -14,30 +14,31 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
-### 23. Play phase 4 Part 1 (your notes of task 21) on `main`
+### 24. Play phase 4 (City depth and your task 23 notes) on `main`
 
-Part 1 is merged into `main`; Part 2 (City depth) is being built meanwhile. Start with `tools/play.sh`, play a
-campaign and a few quick battles (a siege and the defence), and say under **Your comments:** what feels wrong.
-New since your last playtest:
+Phase 4 is finished and merged into `main`. Start with `tools/play.sh`. The phase's own test: **play two campaigns and
+build differently in each; at the end the cities should look clearly different.** Then say under **Your comments:** what
+feels wrong. New since task 23:
 
-1. Map: a left click only selects; a right click on a place marches the selected army (its path shows under the
-   pointer). Building in the town asks first ("Build ... ?").
-2. Raise an army: a town with barracks has a "Raise an army" plate (200 gold), at most 1 + cities held armies. A new
-   army is empty; move troops in with the cards; an empty army with no Captain is gone at the end of the turn. Many
-   armies on one place spread round it.
-3. Bows: hunter 50 m, Hexer 60 m, archer 75 m, and they shoot half as fast; towers 80 m. Auto-resolve was re-fitted to
-   it. Your start army now beats the Dead town next to you, and archers count for much more in sieges.
-4. The Captain on the stairs: in captain mode stop him in a stair door's spot (on the wall-top: at the door's top) for
-   half a second and he climbs up or down; a right click on the wall-top also takes him up with the selection. My
-   choice, because he cannot be selected: tell me if that is wrong.
-5. Siege and defence quick battles bring 2 ladders. The computer sends ladder columns (at most 8 men each, refilled)
-   and the rest at the gate; its archers stay at the gate. A computer defender sends wall infantry to a ladder that is
-   attacked. **Known:** in the defence quick battle at normal size your 80 wall archers kill all the Dead before any
-   reaches a ladder, so you will not see much climbing there (at a small battle size you do). Fewer archers or another
-   Dead mix would change that: your call.
-6. New formations on F8, F9, F10 and their plates: hollow square and ring (no flank or rear hits, slow, steady against a
-   charge) and wedge (charge hits x1.25, takes x1.2 flank hits; it keeps its shape when you order Charge).
-7. Each card on the battle command bar shows its group number.
+1. Your notes: a **Game menu** plate in the campaign map's top bar (same menu as Esc); hunters shoot every 3.3 s and
+   archers every 3.0 s (was 2.2 / 2.0); while placing your army before a battle the formation plates (above the cards)
+   and F5 to F10 work, and the band stands in that shape at once.
+2. Building places: a village has 3, a town 5, a city 7. Every building but the keep, walls, gate and towers takes a free
+   place; with none free you cannot start a new one.
+3. Range hires ranged troops, the stable (level 2) hires cavalry, barracks level 2 promotes. **Old saves have no range:
+   build one before hiring more archers.**
+4. Upkeep and farms: you support 400 troops plus what farms add (100 / 250 / 400); troops above that cost 3 x upkeep.
+   If gold would go below 0, every army loses 5 % of each troop type (desertion). Tooltips on the upkeep number explain it.
+5. Smithy: +1 / +2 armour for all your troops and the Captain. Units have no armour of their own yet, so armour comes only
+   from the smithy (your call whether troops should have their own).
+6. Captured cities keep their buildings; a siege shows each building in its place (still plain grey blocks until the art
+   phase).
+
+**Known, your call:** auto-resolve fits a little worse after the slower bows (it is re-fitted after the battle-length
+change); the computer's bot campaign ends with no winner by turn 81; the computer never has two armies out at once by
+turn 30; the smithy's label touches the edge of the city plan.
+
+**Next (your note, being built now):** longer battles, 3 to 5 minutes when the armies are about even.
 
 **Your comments:**
 

@@ -113,7 +113,15 @@ grey-rectangle town plan, plain battle ground).
   owner playtest task 23. Misses told the owner: AUTO_HOLDOUT 27/32 (target 28), AUTO_SIEGE loss_err 0.168 (0.15);
   defence quick battle at size 1 shows no climbing (80 wall archers kill the Dead first: balance call); bot campaign
   seeds 1-2 no winner by turn 81 (Task 14 re-judges). `phase-4` fast-forwarded to `main`.
-  **NEXT ACTION: Part 2 (City depth), Task 9 onward, on `phase-4` (see the ledger).**
+  **Phase 4 BUILT and MERGED into `main` 2026-11-21** (23fc870): Part 2 Tasks 9-14, whole-Part-2 review + fix wave
+  (0987529), and the owner's task 23 notes (adc1fca: Game menu plate, bows 3.3 / 3.0 s, formations while placing the
+  army, river riders no longer chase across). Numbers `docs/decisions.md` "Phase 4 (2026-11-21, close)". Owner playtest
+  task 24 (exit test: two campaigns, visibly different cities). Misses told the owner: AUTO_HOLDOUT 25/32, AUTO_SIEGE
+  0.179, two armies at once by turn 30, bot campaign no winner by turn 81.
+  **NEXT ACTION (owner 2026-11-21): longer battles.** "3 to 5 min" for a normal-size battle between about EVEN armies
+  (mirror-like), like Total War / Bannerlord; lopsided battles may stay short. Today: mirror 13.6 s, field 16.6 s, siege
+  20 s, defence 39 s (scripted, size 1). His idea: more health per unit. Then re-fight and re-fit auto-resolve (the
+  slower bows already moved it), re-check siege_balance, gate times, morale, the scripted campaign; tell him the numbers.
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
   `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
   `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`
