@@ -74,9 +74,9 @@ static func _totals(
 	var t := { dps = 0.0, hp = 0.0 }
 	for key: String in all:
 		var u: Dictionary = GameData.UNITS[key]
-		t.dps += all[key] * u.dmg / u.attack_time * weights.get(u.cls, 1.0)
+		t.dps += all[key] * GameData.dmg_of(u) / u.attack_time * weights.get(u.cls, 1.0)
 		t.hp += (
-			all[key] * u.hp * (_morale_factor(u) if field else 1.0)
+			all[key] * GameData.hp_of(u) * (_morale_factor(u) if field else 1.0)
 			/ GameData.armour_factor(u.get("armour", 0) + smithy, pierce)
 		)
 	return t

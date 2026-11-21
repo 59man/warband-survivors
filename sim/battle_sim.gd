@@ -1190,11 +1190,11 @@ func _hit(u: SimUnit, t: SimUnit) -> void:
 	if t.hp <= 0.0:
 		_die(t)
 	elif morale_on and t.max_morale > 0.0:
-		var cost: float = GameData.MORALE.charged if charged else 0.0
+		var cost: float = GameData.MORALE.charged / GameData.BATTLE_PACE if charged else 0.0
 		if side == Combat.FLANK: # a ranged attacker's hit is always front
-			cost += GameData.MORALE.flank_hit
+			cost += GameData.MORALE.flank_hit / GameData.BATTLE_PACE
 		elif side == Combat.REAR:
-			cost += GameData.MORALE.rear_hit
+			cost += GameData.MORALE.rear_hit / GameData.BATTLE_PACE
 		if cost > 0.0:
 			_shake(t, cost)
 
@@ -1264,7 +1264,7 @@ func _death_shock(t: SimUnit) -> void:
 func _morale_step(u: SimUnit) -> void:
 	var rate := 0.0
 	if _near_foes >= GameData.MORALE.outnumber_min and _near_foes >= GameData.MORALE.outnumber_ratio * _near_friends:
-		rate -= GameData.MORALE.outnumber_rate * GameData.MORALE.loss_scale
+		rate -= GameData.MORALE.outnumber_rate * GameData.MORALE.loss_scale / GameData.BATTLE_PACE
 	if u.morale < u.max_morale:
 		if _calm(u):
 			rate += GameData.MORALE.recover_rate
@@ -1273,7 +1273,7 @@ func _morale_step(u: SimUnit) -> void:
 			h != null and not h.dead
 			and u.pos.distance_squared_to(h.pos) <= GameData.WAR_CRY_RADIUS * GameData.WAR_CRY_RADIUS
 		):
-			rate += GameData.MORALE.hero_aura_rate
+			rate += GameData.MORALE.hero_aura_rate / GameData.BATTLE_PACE
 	if rate != 0.0:
 		u.morale = clampf(u.morale + rate * THINK_EVERY * STEP, 0.0, u.max_morale)
 		if u.morale <= 0.0:
@@ -1298,7 +1298,7 @@ func _crumble(u: SimUnit) -> void:
 	if u.morale > GameData.MORALE.waver_at * u.max_morale:
 		u.crumbling = false
 		return
-	u.hp -= GameData.MORALE.crumble_rate * u.max_hp * THINK_EVERY * STEP
+	u.hp -= GameData.MORALE.crumble_rate / GameData.BATTLE_PACE * u.max_hp * THINK_EVERY * STEP
 	if u.hp <= 0.0:
 		_die(u)
 

@@ -62,12 +62,12 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.side = side
 	u.pos = pos
 	u.cls = d.cls
-	u.hp = d.hp
-	u.max_hp = d.hp
-	u.dmg = d.dmg
+	u.hp = GameData.hp_of(d) # battle pace scales troops, not structures
+	u.max_hp = u.hp
+	u.dmg = GameData.dmg_of(d)
 	u.reach = d.reach
 	u.min_reach = d.get("min_reach", 0.0)
-	u.melee_dmg = d.get("melee_dmg", 0.0)
+	u.melee_dmg = GameData.dmg_of(d, "melee_dmg")
 	u.attack_time = d.attack_time
 	u.speed = d.speed
 	u.radius = d.radius

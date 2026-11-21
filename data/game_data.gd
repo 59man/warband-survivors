@@ -376,6 +376,29 @@ const WALL_RANKS := 2
 ## (only WALL_GROUPS; the rest, or with no walls, take "gate"), "gate" (hold just inside the gate) or "keep" (hold the
 ## keep's yard). A person's defender starts the same and moves them with BattleSim.deploy_line.
 const DEFAULT_POSTS := { rng = "walls", inf = "gate", cav = "keep" }
+## Battle pace (owner 2026-11-21: an even battle of normal size should last 3 to 5 minutes, not under one). Every troop and
+## the Captain (not a gate or tower) has TROOP_HP_SCALE x its `hp` and deals TROOP_DMG_SCALE x its `dmg` and `melee_dmg`,
+## so troops kill each other 1 / (HP x DMG scale) times as fast; towers keep their damage and gates their hit points.
+## The owner chose health x4 with damage x0.4 over health alone. Read through hp_of and dmg_of, in battle and calculated.
+const TROOP_HP_SCALE := 10.0
+const TROOP_DMG_SCALE := 0.2
+## Troops kill each other BATTLE_PACE times slower than before the pace change; morale's in-combat losses and rates (flank_hit,
+## rear_hit, charged: riders charge again and again in a longer fight; outnumber_rate, hero_aura_rate, crumble_rate) are divided
+## by it so a fight breaks at the same share of its losses. The out-of-combat rates (recover_rate, rally_rate) and the losses
+## that come with a death (ally_death, hero_fall) are not: deaths are already that much slower, and marching is as fast.
+const BATTLE_PACE := TROOP_HP_SCALE / TROOP_DMG_SCALE
+
+
+## Hit points of a unit of data block `d` (GameData.UNITS) in battle: its `hp`, times TROOP_HP_SCALE unless a structure.
+static func hp_of(d: Dictionary) -> float:
+	return d.hp * (1.0 if d.get("structure", false) else TROOP_HP_SCALE)
+
+
+## Damage per hit of data block `d` in battle (`field` "dmg" or "melee_dmg"), times TROOP_DMG_SCALE unless a structure.
+static func dmg_of(d: Dictionary, field := "dmg") -> float:
+	return d.get(field, 0.0) * (1.0 if d.get("structure", false) else TROOP_DMG_SCALE)
+
+
 const HUNGRY_DMG := 0.75 # a starving side (a besieged city at food 0) deals this share of its damage, calculated and fought
 const WALL_GROUPS := ["rng", "inf"]
 const TOWER_SPOTS := 6 # places for WALL_GROUPS units on each tower's block (they count as on a wall)
