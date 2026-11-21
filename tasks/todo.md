@@ -136,6 +136,13 @@ grey-rectangle town plan, plain battle ground).
   180-300 s). Reference old-pace flank duel: side 1 routs 0.38 at 22 s. Then: auto-resolve re-fit (shards re-fought at
   pace 50: AUTO 22/24 0.246, HOLDOUT 22/32, SIEGE 17/24 0.250; field fit found rng 2, cav 0.5, loss 2.0, jitter 0.3:
   12/12 + 15/16; siege knobs need a hand grid), siege_balance, scripted campaign, docs, merge, owner task.
+  Owner 2026-11-21 (asked in session): "Accept, fresh charges": in long battles a flank charge hurts but no longer
+  decides alone. Built 72f2776: pace 45 (hp x9, dmg x0.2; mirror 204-236 s, field 73 s), CHARGE_REST 3 s (a charge's extra
+  x BATTLE_PACE only after a run and 3 s without hitting), stall per side ("few of MY foes died in the window", AI_STALL
+  60 s), test_flank_ai rout test rewritten as "a flank charge does real damage". OPEN: riders' first ten hits are flank or
+  rear 11 of 33 (test wants half; passes with AI_STALL 30, but then the Dead flood the bridge at 32 s). Next: one
+  coherent pass of the AI timing numbers at the new pace (AI_STALL, AI_FLANK_ENGAGED, AI_COVER_TIME, AI_FORM_TIME) by a
+  tier-deep agent against all AI tests, then the auto-resolve re-fit (re-fight shards again: the pace moved to 45).
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
   `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
   `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`
