@@ -1,7 +1,9 @@
 class_name GameData
 ## All balance numbers, in metres and seconds (legacy pixel values / 20). Change stats only here.
 ## cls: hero / inf / rng / cav. charge = first-hit multiplier after a run of CHARGE_RUN metres.
-## cost = hire price, up = promotion price, next = unit it promotes to, icon = its ink picture (InkIcons.KINDS).
+## cost = hire price, recruit = the building and level that hire it ({ building, level }; none = not hired), upkeep = gold a turn per 10 troops of the type (about 0.4 % of a troop's hire price a turn; every troop has it, the hero and the structures none; Campaign.upkeep), food = how much of a troop it counts for the support (default 1; Campaign.feed), up = promotion price, next = unit it promotes to, icon = its ink picture (InkIcons.KINDS).
+## armour = 0 to 3, pierce = 0 to 3 (default 0 both; GameData.armour_factor, ARMOUR_STEP). All 0 for now: armour comes from the smithy
+## (CampaignData.BUILDINGS.smithy.armour, added in battle to every troop and the Captain of its faction).
 
 const UNITS := {
 	"hero": {
@@ -26,8 +28,10 @@ const UNITS := {
 		reach = 1.5,
 		attack_time = 0.8,
 		speed = 8.75,
+		upkeep = 0.8,
 		radius = 0.45,
 		cost = 20,
+		recruit = { building = "barracks", level = 1 },
 		up = 30,
 		next = "spearman",
 		charge = 1.3,
@@ -43,6 +47,7 @@ const UNITS := {
 		reach = 2.0,
 		attack_time = 0.75,
 		speed = 8.75,
+		upkeep = 0.8,
 		radius = 0.5,
 		charge = 1.4,
 		morale = 65.0,
@@ -58,10 +63,12 @@ const UNITS := {
 		min_reach = 4.0, # inside it (plus the foe's radius) a hit is a melee hit for melee_dmg (0.4 x dmg)
 		melee_dmg = 2.8,
 		arc = true,
-		attack_time = 2.2,
+		attack_time = 3.3, # owner 2026-11-21: bows shoot slower (was 2.2)
 		speed = 8.75,
+		upkeep = 1.0,
 		radius = 0.4,
 		cost = 25,
+		recruit = { building = "range", level = 1 },
 		up = 35,
 		next = "archer",
 		morale = 35.0,
@@ -77,8 +84,9 @@ const UNITS := {
 		min_reach = 4.0, # inside it (plus the foe's radius) a hit is a melee hit for melee_dmg (0.4 x dmg)
 		melee_dmg = 5.2,
 		arc = true,
-		attack_time = 2.0,
+		attack_time = 3.0, # owner 2026-11-21: bows shoot slower (was 2.0)
 		speed = 8.75,
+		upkeep = 1.0,
 		radius = 0.45,
 		morale = 45.0,
 	},
@@ -92,8 +100,10 @@ const UNITS := {
 		reach = 1.5,
 		attack_time = 0.6,
 		speed = 14.0,
+		upkeep = 1.2,
 		radius = 0.45,
 		cost = 30,
+		recruit = { building = "stable", level = 2 },
 		up = 40,
 		next = "rider",
 		charge = 2.2,
@@ -109,6 +119,7 @@ const UNITS := {
 		reach = 1.6,
 		attack_time = 0.5,
 		speed = 15.5,
+		upkeep = 1.2,
 		radius = 0.5,
 		charge = 2.6,
 		morale = 60.0,
@@ -123,8 +134,11 @@ const UNITS := {
 		reach = 1.0,
 		attack_time = 0.8,
 		speed = 4.75,
+		food = 0.25, # counts as a quarter of a troop for the support (CampaignData.SUPPORT_BASE): the Dead eat little
+		upkeep = 0.3,
 		radius = 0.35,
 		cost = 8,
+		recruit = { building = "barracks", level = 1 },
 		morale = 40.0,
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
@@ -138,10 +152,12 @@ const UNITS := {
 		reach = 1.2,
 		attack_time = 1.0,
 		speed = 10.75,
+		upkeep = 1.2,
 		radius = 0.5,
 		charge = 2.0,
 		breaks_walls = true, # an army with one can assault a walled city without ladders (campaign siege)
 		cost = 30,
+		recruit = { building = "stable", level = 2 },
 		morale = 50.0,
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
@@ -157,8 +173,10 @@ const UNITS := {
 		melee_dmg = 2.4,
 		attack_time = 3.0,
 		speed = 4.5,
+		upkeep = 0.8,
 		radius = 0.4,
 		cost = 20,
+		recruit = { building = "range", level = 1 },
 		morale = 30.0,
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
@@ -197,7 +215,7 @@ const UNITS := {
 
 ## Names of the game and the factions (owner's picks 2026-11-14, docs/decisions.md "Names and screens"). One place each.
 const TITLE := "Ashen Banners"
-## hero: the unit key of the faction's hero ("" = none). recruits[i]: unit keys unlocked at barracks level i + 1.
+## hero: the unit key of the faction's hero ("" = none). recruits: the unit keys it hires (the building each needs is the unit's `recruit`).
 const FACTIONS := {
 	"humans": {
 		name = "The Lantern Holds",
@@ -253,6 +271,15 @@ const MORALE := {
 }
 const ADV := 1.5 # damage multiplier with advantage
 const DISADV := 0.7 # damage multiplier against your counter
+## A hit's damage is multiplied by 1 - ARMOUR_STEP x max(0, the target's armour - the attacker's pierce), after the other factors.
+const ARMOUR_STEP := 0.12
+
+
+## What a hit keeps of its damage against `armour` by an attacker with `pierce`: 1 - ARMOUR_STEP per point of armour
+## above the pierce, exactly 1 at none (floats: AutoResolve passes a side's mean pierce). Used by Combat and AutoResolve.
+static func armour_factor(armour: float, pierce: float) -> float:
+	return 1.0 - ARMOUR_STEP * maxf(0.0, armour - pierce)
+
 
 ## A melee unit that ran at least this many metres without stopping multiplies its first hit by its charge stat.
 const CHARGE_RUN := 6.0

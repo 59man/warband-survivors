@@ -19,6 +19,8 @@ var speed: float
 var radius: float
 var charge: float = 1.0
 var ranged: bool
+var armour := 0 # GameData.UNITS armour plus its side's smithy (BattleSim); GameData.armour_factor
+var pierce := 0
 var arc := false # shoots high: may shoot over a wall for GameData.ARC_DMG of its damage
 var structure := false # a gate: never moves or thinks, not a troop (GameData.UNITS.gate)
 var on_wall := false # on a wall-top: GameData.WALL_TOP mods; a defender's is in a band of its own (BattleSim._wall_band)
@@ -72,6 +74,8 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.charge = d.get("charge", 1.0)
 	u.ranged = u.reach >= GameData.RANGED_REACH
 	u.arc = d.get("arc", false)
+	u.armour = d.get("armour", 0)
+	u.pierce = d.get("pierce", 0)
 	u.slot = pos
 	if not d.get("structure", false) and d.cls != "hero":
 		u.max_morale = d.get("morale", GameData.MORALE.default)

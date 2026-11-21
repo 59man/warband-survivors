@@ -5,6 +5,9 @@ extends Node3D
 ## MultiMeshInstance3D, so the whole town is a handful of draw calls however many wall segments it has. The sim only
 ## knows the blocked rects; this node is the picture of them and never writes to the sim.
 ##
+## A building of the town (CampaignData.BUILDINGS key) is a block of that piece on its place (BattleSetup.add_city), so
+## only a built one is drawn.
+##
 ## Kit conventions: a model stands centred on its rect with the ground at its origin, front towards -x. Pieces in
 ## LINEAR run along their z (long side) and are turned to the rect; a wall rect is tiled with ceili(length / 4) pieces
 ## stretched to fill it exactly, so corners and ends meet with no gap. A gate also faces away from the keep.
@@ -29,6 +32,7 @@ const DUST_COLOUR := Color(0.42, 0.39, 0.34, 0.7)
 var ground_height := func(_p: Vector2) -> float:
 	return 0.0
 
+var _meshes := { } # piece to its model's mesh, loaded once
 var _nodes := { } # piece to its MultiMeshInstance3D
 var _transforms := { } # piece to the Array[Transform3D] given to its MultiMesh (the headless renderer cannot read them back)
 var _material: StandardMaterial3D
@@ -161,6 +165,11 @@ func _add(by_piece: Dictionary, piece: String, rect: Rect2, from: Vector2) -> vo
 	var basis := Basis(Vector3.UP, yaw)
 	if piece == "tower":
 		basis = basis.scaled_local(Vector3(rect.size.x / KIT_TOWER, 1, rect.size.y / KIT_TOWER))
+	if CampaignData.BUILDINGS.has(piece) and CampaignData.needs_place(piece): # stretched sideways (not up) to its place
+		var mesh := _mesh_of(piece)
+		if mesh != null:
+			var foot := mesh.get_aabb().size # the model's own footprint, so a new building needs no table here
+			basis = basis.scaled_local(Vector3(rect.size.x / foot.x, 1, rect.size.y / foot.z))
 	if piece in LINEAR: # the gate and its broken twin are as thick as the wall (the kit's x is the thickness)
 		basis = basis.scaled_local(Vector3(rect.size.x / KIT_THICKNESS, 1, 1))
 	list.append(Transform3D(basis, Vector3(c.x, _lift(c, rect.size), c.y)))
@@ -177,6 +186,8 @@ func _lift(c: Vector2, size: Vector2) -> float:
 
 
 func _mesh_of(piece: String) -> Mesh:
+	if _meshes.has(piece):
+		return _meshes[piece]
 	var path := KIT % piece
 	var mesh: Mesh = null
 	if ResourceLoader.exists(path):
@@ -187,6 +198,7 @@ func _mesh_of(piece: String) -> Mesh:
 		root.free()
 	if mesh == null:
 		push_error("CityView: no model for piece '%s' (%s)" % [piece, path])
+	_meshes[piece] = mesh
 	return mesh
 
 

@@ -142,9 +142,14 @@ func refresh(groups: Array[Dictionary]) -> void:
 
 
 ## Orders on or off: `orders` (anything selected), `shapes` (held troops selected, as the shape keys), `cry` the war
-## cry's seconds left (0 ready, -1 no Captain to cry). `plates` false hides the plate row (deployment).
-func set_orders(orders: bool, shapes: bool, cry: float, plates := true) -> void:
-	_plate_row.visible = plates
+## cry's seconds left (0 ready, -1 no Captain to cry). `deploying` shows only the formation plates (the other orders
+## wait for Start).
+func set_orders(orders: bool, shapes: bool, cry: float, deploying := false) -> void:
+	for c in _plate_row.get_children(): # the gaps too: in deployment the formation plates stand as one group
+		c.visible = not deploying
+	for a: StringName in _plates:
+		if String(a).begins_with("shape_"):
+			_plates[a].visible = true
 	for a: StringName in _plates:
 		var p: Plate = _plates[a]
 		var on := orders

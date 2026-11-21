@@ -233,6 +233,9 @@ Mouse/keyboard-only controls added since:
   type (mouse only; a plain click moves a batch). The cards, the recruit cards and the Promote plates do take focus, so the pad
   keeps what it had (arrows choose, A hires, moves a batch or promotes, B closes); phase 11 needs a pad path for "move all"
   (e.g. a button held with A). The price of a Promote is only in its tooltip (a pad cannot show it).
+- Owner notes of task 23 (2026-11-21): the campaign map's "Game menu" plate in the top bar opens the in-game menu (mouse
+  only; Start opens it as before). Formations while placing the army (formation plates and F5 to F10 before Start) are
+  keyboard and mouse, as the shapes in battle.
 
 ## Gameplay phases A and B (2026-11-16)
 
@@ -601,3 +604,37 @@ Measured on `phase-4` after the part 1 review fixes (5f33c2e):
 - Open for the owner: in the `defence` quick battle at size 1 nobody reaches a ladder (80 wall archers at 75 m kill 700
   to 1200 Dead in about 25 s); at size 0.25 the columns climb. A fix is a balance choice (fewer wall archers, another Dead
   mix). The bot campaign became harder for the Humans (ladder storms cost 14 to 44 men); Task 14 re-judges it.
+
+## Phase 4 (2026-11-21, close)
+
+Part 2 (City depth, Tasks 9 to 14), the whole-Part-2 review and its fix wave (0987529), then the owner's notes of task 23
+(slower bows, Game menu plate, formations while placing the army). Per task: `docs/plans/phase-4-notes.md`.
+Measured on `phase-4` at the close:
+
+| Check | Part 1 close | Phase 4 close | Target |
+|---|---|---|---|
+| selfcheck tests | 860 | 936, exit 0 | all pass |
+| `auto_resolve_check.gd` AUTO (12 shards re-fought) | 24/24 (0.143) | 23/24 (0.130) | >= 20/24 |
+| AUTO_HOLDOUT | 27/32 (0.092) | 25/32 (0.101) | >= 28/32: **missed** (slower bows; re-fit after the battle-length change) |
+| AUTO_SIEGE | 23/24 (0.168) | 23/24 (0.179) | loss_err 0.15: **missed**, as at Part 1 |
+| `siege_balance.gd` walls_hold / no_walls | 5/5, 0/5 | 5/5, 0/5 | >= 3/5; 2 fewer |
+| assault, 0 ladders | 0/5, gate 28.6 s | 0/5, gate 28.7 s, lost_whole 0 | <= 1/5, lost_whole 0 |
+| gate_time | gate never breaks | gate never breaks | **missed, as since phase 3** |
+| field `--size=1.99 --profile` step_avg | 11.87 ms | 11.80 ms | +10 % per task |
+| scripted campaign seed 1 | turn 81, no winner | turn 81, no winner (Humans 2 cities taken, Dead 3; recruited 410 / 1900) | balance is the owner's |
+| scripted battle times (size 1) | – | mirror 13.6 s, field 16.6 s, siege 20.0 s, defence 39.1 s | owner 2026-11-21: 3 to 5 min for even armies (next task) |
+
+- City depth as built: places 3 / 5 / 7 by city size (save version 5, city `slots`); range recruits ranged, stable level 2
+  cavalry (a squire needs the stable, review ruling), barracks level 2 promotes; upkeep with `SUPPORT_BASE` 400 troops,
+  farms +100 / 250 / 400, `OVER_SUPPORT_UPKEEP` x3, desertion `DESERT_SHARE` 5 % when gold would go below 0; smithy +1 / +2
+  armour for the whole faction (the Captain too, not gates or towers), damage x (1 - 0.12 x (armour - pierce)); every unit's
+  own armour and pierce is 0, so armour comes only from the smithy (a balance call for the owner). The computer builds
+  barracks, range, stable, farm when over support, smithy and keep, and keeps `HOME_GUARD` 200 at home.
+- Controller rulings (owner said auto approve): HOME_GUARD stays 200 (100: the Humans' bot wins by turn 66-70; 50: Harrowgate
+  falls by turn 8), so the plan's "two armies at once by turn 30" is **missed** (Humans 1, Dead 1 at once); the hunter
+  and archer shoot every 3.3 / 3.0 s (owner: slower; x1.5 was my pick, the Hexer kept 3.0); the "Game menu" plate (not
+  "Menu", a pad button's name); in deployment a formation halts unplaced troops where they stand, as placing them does.
+- AI fix found by the slower bows: at a river the holder's riders charge only while a foe stands on their own bank, and
+  no longer chase across the water.
+- Open for the owner: the smithy's label on the city plan touches the plan's edge (needs a packing change); the new 3D
+  buildings in a siege are dark grey blocks until the art phase; old saves have no range, so ranged troops need one built.

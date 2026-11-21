@@ -77,7 +77,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## The help is three pages (the map, the sieges, the town), each short enough for the panel at 1280x800. Keyboard keys and
+## The help is four pages (the map, the sieges, the town, the garrison), each short enough for the panel at 1280x800. Keyboard keys and
 ## the mouse only (the pad comes in phase 11), built from the InputMap so it follows the bindings.
 static func pages() -> Array[String]:
 	var k := UiTheme.key_name
@@ -85,7 +85,7 @@ static func pages() -> Array[String]:
 	t += "Arrows move between places. %s on a banner selects that army; %s on a place marches it there.\n" % [k.call(&"ui_accept"), k.call(&"ui_accept")]
 	t += "Mouse: left click a banner or its place to select the army (a left click never marches; a click on empty map or on another place clears the selection), right click a place to march there, double click a city to open it.\n"
 	t += "%s clears the selection. %s opens the city at the cursor. %s ends the turn (it asks first). %s opens the menu (save, load).\n" % [k.call(&"ui_cancel"), k.call(&"map_city"), k.call(&"map_end_turn"), k.call(&"pause")]
-	t += "The side panel tells about the place you point at: Next step, the ground (a battle in the open there is fought on plain, hills, forest or marsh, or across a river with crossings to fight over; a sally uses the city's ground), then headings Siege, Garrison, Army and Buildings. Hover a card or a building for its name. The top bar shows the turn, gold and income, and the Help plate.\n"
+	t += "The side panel tells about the place you point at: Next step, the ground (a battle in the open there is fought on plain, hills, forest or marsh, or across a river with crossings to fight over; a sally uses the city's ground), then headings Siege, Garrison, Army and Buildings. Hover a card or a building for its name. The top bar shows the turn, gold, income and upkeep (red when the gold and income cannot pay it), and the Help plate.\n"
 	t += "After a battle in the open the beaten army, if any troops are left, retreats to its faction's home city (or the first city it holds) and cannot march until the next turn; the winner keeps the ground.\n"
 	t += "Several armies on one place stand in a ring round it; with more than six, each faction's armies there share one banner with a number, and each click on yours selects the next.\n"
 	t += "Before any battle, siege or field, the panel offers Auto-resolve: the game calculates the result instead of fighting it (even odds included).\n"
@@ -93,7 +93,7 @@ static func pages() -> Array[String]:
 	t = "SIEGES\n"
 	t += "An army that marches onto a walled enemy city camps before it: tents show on the map. Each turn the siege builds ladders (the more troops besiege, the faster: the panel shows the rate and when the next one is done), the city eats its food (the garrison starves when it runs out) and the besiegers lose men.\n"
 	t += "Click the besieged city: the panel shows the turns of the siege, the food left and the ladders built over the ladders needed. Assault storms the walls once the ladders are ready, or at once with an army that breaks walls; End turn keeps waiting.\n"
-	t += "An enemy city with no garrison and no army is taken on arrival, walled or not; one with no men and no defending army falls at the next round. An unwalled city with defenders is attacked at once. Marching the last besieging army away ends the siege and loses its ladders; the game asks first (Leave or Stay). A second army that stays keeps the siege.\n"
+	t += "An enemy city with no garrison and no army is taken on arrival, walled or not; one with no men and no defending army falls at the next round. An unwalled city with defenders is attacked at once. Marching the last besieging army away ends the siege and loses its ladders; the game asks first (Leave or Stay). A second army that stays keeps the siege. A city you take keeps its buildings and the damage to its gate.\n"
 	t += "A besieged city of yours has Sally out: a battle in the open against the besiegers, once per turn. If you destroy them the siege ends.\n"
 	var sieges := t
 	t = "THE TOWN\n"
@@ -102,13 +102,56 @@ static func pages() -> Array[String]:
 		k.call(&"city_panel"),
 		k.call(&"ui_cancel"),
 	]
-	t += "The garrison panel: the cards on top hire ten troops of that type for the price shown (a card that cannot be hired says why when you hover it). Under them the garrison is on the left and the army standing here on the right, one card per troop type. Click a card to move ten of that type to the other side, Shift-click to move all of them. A Promote plate under a garrison card turns ten of that type into the next type up (the price is in its tooltip; the barracks needs level 2). Raise an army (%d gold, a city with barracks) puts a new army led by a captain in the town: move troops into it (it cannot march empty), or it disbands when your turn ends. A faction may have one army more than the cities it holds; every faction, the computer too, raises armies by the same rule. With several of your armies in the town, the list beside the Army heading picks the one shown. Without the mouse: arrows choose a card, %s uses it (ten at a time), %s or %s closes the panel.\n" % [
+	t += "A town has a set number of building places (a village %d, a town %d, a city %d; a city's last place has no building of its own yet, it is room for later ones); the keep, the wall and the towers take none. A new building needs a free place (shown as an empty plot, a building that cannot start says \"No free place\"), upgrading one that stands does not. A building keeps its place.\n" % [
+		CityLayouts.VILLAGE.places.size(),
+		CityLayouts.TOWN.places.size(),
+		CityLayouts.CITY.places.size(),
+	]
+	var light := ""
+	for u: String in GameData.UNITS:
+		if GameData.UNITS[u].has("food"):
+			light += " (a %s counts as %d %% of a troop)" % [GameData.UNITS[u].name, roundi(GameData.UNITS[u].food * 100)]
+	var gives := ""
+	for key: String in CampaignData.BUILDINGS:
+		var b: Dictionary = CampaignData.BUILDINGS[key]
+		if b.has("support"):
+			var levels: Array = b.support.slice(1)
+			gives += " A %s adds %s troops at its levels." % [b.name, " / ".join(levels.map(str))]
+	t += "Upkeep: every troop costs gold each turn (ten troops of a type cost the amount in the unit's data, rounded up per ten; the hero costs none). Each city supports %d troops%s.%s Troops above that number cost %d times as much. When the gold and income cannot pay the upkeep, gold falls to 0 and every army and garrison loses %d %% of each troop type (at least one troop of a type) each turn. The computer faction is under the same rule.\n" % [
+		CampaignData.SUPPORT_BASE,
+		light,
+		gives,
+		CampaignData.OVER_SUPPORT_UPKEEP,
+		roundi(CampaignData.DESERT_SHARE * 100),
+	]
+	for key: String in CampaignData.BUILDINGS:
+		var b: Dictionary = CampaignData.BUILDINGS[key]
+		if b.has("armour"):
+			var levels: Array = b.armour.slice(1)
+			t += "A %s adds %s armour at its levels to every troop and the Captain of its faction in battle (the faction's best counts); each point takes %d %% off a hit.\n" % [
+				b.name,
+				" / ".join(levels.map(str)),
+				roundi(GameData.ARMOUR_STEP * 100.0),
+			]
+	var town := t
+	t = "THE GARRISON\n"
+	var hires: Array[String] = [] # "the barracks hires infantry troops", from the units' `recruit`
+	for key: String in CampaignData.BUILDINGS:
+		var classes: Array[String] = []
+		for u: Dictionary in GameData.UNITS.values():
+			var cls: String = GameData.GROUP_NAMES.get(u.cls, "").to_lower()
+			if u.get("recruit", { }).get("building", "") == key and cls != "" and cls not in classes:
+				classes.append(cls)
+		if not classes.is_empty():
+			hires.append("the %s hires %s troops" % [String(CampaignData.BUILDINGS[key].name).to_lower(), " and ".join(classes)])
+	t += "The garrison panel: the cards on top hire ten troops of that type for the price shown (a card that cannot be hired says why when you hover it: %s; each at the level the reason names). Under them the garrison is on the left and the army standing here on the right, one card per troop type. Click a card to move ten of that type to the other side, Shift-click to move all of them. A Promote plate under a garrison card turns ten of that type into the next type up (the price is in its tooltip; the barracks needs level 2). Raise an army (%d gold, a city with barracks) puts a new army led by a captain in the town: move troops into it (it cannot march empty), or it disbands when your turn ends. A faction may have one army more than the cities it holds; every faction, the computer too, raises armies by the same rule. With several of your armies in the town, the list beside the Army heading picks the one shown. Without the mouse: arrows choose a card, %s uses it (ten at a time), %s or %s closes the panel.\n" % [
+		", ".join(hires),
 		CampaignData.CAPTAIN_COST,
 		k.call(&"ui_accept"),
 		k.call(&"city_panel"),
 		k.call(&"ui_cancel"),
 	]
-	return [map.strip_edges(), sieges.strip_edges(), t.strip_edges()]
+	return [map.strip_edges(), sieges.strip_edges(), town.strip_edges(), t.strip_edges()]
 
 
 static func footer() -> String:

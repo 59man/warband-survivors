@@ -696,7 +696,8 @@ static func _river_stance(
 ## river lies `toward` it. Holding (and the first AI_COVER_TIME of forcing): the infantry hold a block in front of every crossing
 ## on dry ground AI_BRIDGE_STANDOFF from its edge, as wide as the crossing, shared by the crossings' widths; the archers stand on
 ## the bank beside the first crossing, as far back as 0.8 x their reach from the foe (never in the water); the riders wait
-## AI_BRIDGE_CAV_BACK behind the infantry and charge as in _flank. Forcing after the cover time: _river_cross.
+## AI_BRIDGE_CAV_BACK behind the infantry and charge as in _flank while a foe stands on their bank (never across the water,
+## owner's slower bows 2026-11-21 showed them chasing over). Forcing after the cover time: _river_cross.
 static func _river(
 	sim: BattleSim,
 	side: int,
@@ -732,7 +733,22 @@ static func _river(
 			maxi(1, floori(gap.size.y / GameData.SHAPES.line.file)),
 		)
 	_hold_ids(sim, side, sim.group_ids(side, "rng"), plan.bank, toward)
-	_flank(sim, side, plan, inf, "line", plan.rest)
+	if _foe_on_bank(sim, side, b):
+		_flank(sim, side, plan, inf, "line", plan.rest)
+	else: # nobody has come over: the riders never chase across the water, they go back to wait
+		plan.flank = false
+		var cav := sim.group_ids(side, "cav")
+		if not cav.is_empty():
+			_hold_ids(sim, side, cav, plan.rest, toward)
+
+
+## True when a living foe of `side` (not a structure) stands on the dry ground of bank `b` (-1 west, +1 east of the river).
+static func _foe_on_bank(sim: BattleSim, side: int, b: int) -> bool:
+	for u in sim.units:
+		if u.side != side and not u.dead and not u.structure:
+			if (u.pos.x < sim.river.position.x) if b < 0 else (u.pos.x > sim.river.end.x):
+				return true
+	return false
 
 
 ## The infantry's share of each crossing, {k, ids}, made once: the infantry sorted by y and cut into runs as long as the

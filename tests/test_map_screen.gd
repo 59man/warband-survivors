@@ -373,6 +373,16 @@ func test_top_bar_and_income() -> void:
 		"Turn 1" in m.bar_text() and "400" in m.bar_text() and "+90" in m.bar_text(),
 		"turn, gold, income: " + m.bar_text(),
 	)
+	T.ok("-%d upkeep" % c.upkeep(0) in m.bar_text(), "and the upkeep: " + m.bar_text())
+
+
+func test_the_upkeep_label_explains_support_in_its_tooltip() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	var tip: String = m._bar_income.tooltip_text
+	T.ok("troops %d / support %d" % [roundi(c.feed(0)), c.support(0)] in tip, "troops over support: " + tip)
+	T.ok("x%d" % CampaignData.OVER_SUPPORT_UPKEEP in tip, "says what is above the support costs: " + tip)
+	T.eq(m._bar_income.mouse_filter, Control.MOUSE_FILTER_STOP, "the label takes the pointer, or no tooltip shows")
 
 
 func test_text_size_and_bounds() -> void:
@@ -405,6 +415,8 @@ func test_ingame_menu_saves_and_loads() -> void:
 	_key(KEY_ESCAPE)
 	_key(KEY_ESCAPE)
 	T.ok(not s.menu_open, "Esc again closes it")
+	(s.map.find_child("Menu", true, false) as Button).pressed.emit()
+	T.ok(s.menu_open, "the Game menu plate in the map's top bar opens it too")
 
 
 func test_main_menu_buttons_and_continue() -> void:

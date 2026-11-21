@@ -20,6 +20,7 @@ signal end_turn_pressed
 signal city_opened(city: int)
 ## An army was moved by the person; the scene asks the campaign what comes next (a battle may be pending).
 signal army_moved
+signal menu_pressed # the Menu plate in the top bar (the scene opens its in-game menu, as Esc does)
 
 const TOP_RECT := Rect2(16, 8, 1248, 52) # the iron top bar
 const MAP_RECT := Rect2(16, 68, 930, 716)
@@ -128,7 +129,10 @@ func refresh() -> void:
 	_bar_flag.queue_redraw()
 	_bar_turn.text = "Turn %d" % c.state.turn
 	_bar_gold.text = "Gold %d" % f.gold
-	_bar_income.text = "%+d per turn" % c.income(c.state.current)
+	var up := c.upkeep(c.state.current)
+	_bar_income.text = "%+d per turn, -%d upkeep" % [c.income(c.state.current), up]
+	_bar_income.add_theme_color_override("font_color", UiTheme.BAR_WARN if f.gold + c.income(c.state.current) < up else UiTheme.DIM)
+	_bar_income.tooltip_text = UiTheme.upkeep_tip(c, c.state.current)
 	_place_cities()
 	_sync_pins()
 	_ground.queue_redraw()
@@ -285,9 +289,14 @@ func _build() -> void:
 	bar.add_child(Ink.Symbol.new("coin", UiTheme.TEXT, 26.0))
 	_bar_gold = UiTheme.label(bar, "", 22, UiTheme.TEXT)
 	_bar_income = UiTheme.label(bar, "", UiTheme.FONT, UiTheme.DIM)
+	_bar_income.mouse_filter = Control.MOUSE_FILTER_STOP # a Label ignores the pointer, and then shows no tooltip
 	var help := UiTheme.button(bar, "Help", Vector2(96, 40))
 	help.name = "Help"
 	help.focus_mode = Control.FOCUS_NONE # the map keeps the focus; H opens it too
+	var menu := UiTheme.button(bar, "Game menu", Vector2(96, 40)) # not "Menu": that is the pad button's name
+	menu.name = "Menu"
+	menu.focus_mode = Control.FOCUS_NONE # Esc / Start open it too
+	menu.pressed.connect(menu_pressed.emit)
 	add_child(Ink.parchment(MAP_RECT, CampaignData.MAP.seed))
 	_ground = _layer(_draw_ground)
 	var nodes: Array = CampaignData.MAP.nodes

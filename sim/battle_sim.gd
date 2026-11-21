@@ -201,6 +201,7 @@ func _init(setup: BattleSetup) -> void:
 		s.index = i
 		s.faction = d.get("faction", "")
 		s.controller = d.get("controller", "ai")
+		s.smithy = d.get("smithy", 0)
 		sides.append(s)
 		var at: Vector2 = d.get("at", arena.get_center())
 		s.start = at
@@ -302,6 +303,8 @@ func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 	var r: float = GameData.UNITS[key].radius
 	var p := pos.clamp(arena.position + Vector2(r, r), arena.end - Vector2(r, r))
 	var u := SimUnit.from_data(key, side, p, units.size())
+	if not u.structure and side < sides.size(): # its side's smithy armours every troop and the Captain, not a gate or tower
+		u.armour += sides[side].smithy
 	if nav != null and not u.structure and nav_for(side).is_blocked(p): # a gate stands in blocked ground on purpose
 		p = nav_for(side).nearest_free(p).clamp(
 			arena.position + Vector2(r, r),
@@ -1791,6 +1794,32 @@ func deploy_line(side: int, ids: Array[int], a: Vector2, b: Vector2) -> bool:
 		own = _deploy_on_wall(own, a, b)
 	if not own.is_empty():
 		_deploy_ground(side, own, a, b)
+	return true
+
+
+## Before the first step: `side`'s units `ids` take formation shape `shape` as set_shape and stand in it at once (their
+## band laid out from its anchor by Formations.hold, every unit kept in deploy_zone and on free ground, as deploy_line).
+## Units on a wall stay on their spots. False, and nothing changes, once the battle has stepped, for an unknown shape or
+## when none of `ids` is the side's. Draws no random numbers.
+func deploy_shape(side: int, ids: Array[int], shape: String) -> bool:
+	var own := _own_ids(side, ids)
+	if time > 0.0 or not GameData.SHAPES.has(shape) or own.is_empty():
+		return false
+	set_shape(side, own, shape)
+	var zone := deploy_zone(side)
+	var bands := { }
+	for id in own:
+		if not units[id].on_wall:
+			bands[units[id].band] = true
+	for bid: int in bands:
+		var list := []
+		for u in units:
+			if u.side == side and not u.dead and u.band == bid and not u.on_wall:
+				list.append(u)
+		Formations.hold(self, sides[side], bid, list)
+		for u: SimUnit in list:
+			_teleport(u, _deploy_point(u.slot, zone))
+			u.facing = sides[side].bands[bid].facing
 	return true
 
 

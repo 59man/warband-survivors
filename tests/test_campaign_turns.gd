@@ -54,9 +54,9 @@ func test_recruit_batch() -> void:
 	T.eq(c.state.factions[0].gold, 200, "400 - 200")
 
 
-func test_recruit_needs_barracks_level() -> void:
+func test_recruit_needs_stable_level() -> void:
 	var c := fresh()
-	T.eq(c.can_recruit(0, "squire"), "Needs barracks level 2", "squire needs barracks 2")
+	T.eq(c.can_recruit(0, "squire"), "Needs stable level 2", "squire needs stable 2")
 	T.ok(not c.recruit(0, "squire"), "refused")
 	T.eq(c.can_recruit(0, "swarm"), "Not available here", "not a Humans troop")
 
@@ -124,8 +124,11 @@ func test_take_the_empty_ruin() -> void:
 func test_income() -> void:
 	var c := fresh()
 	for i in [2, 3]: # the computer would spend the Dead's gold in its turn on troops and buildings
-		c.state.cities[i].buildings.barracks = 0
-		c.state.cities[i].buildings.keep = 0
+		for b in ["barracks", "range", "stable", "keep"]:
+			c.state.cities[i].buildings[b] = 0
+	for ct: Dictionary in c.state.cities:
+		ct.garrison = { } # no troops, no upkeep (test_upkeep has the sums)
+	c.state.armies[0].units = { }
 	next_turn(c)
 	T.eq(c.state.turn, 2, "new round")
 	T.eq(c.state.factions[0].gold, 400 + 50 + 40, "one city, market 1")

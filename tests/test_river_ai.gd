@@ -163,10 +163,12 @@ func test_the_attacker_covers_the_crossing_then_infantry_takes_the_bridge_and_ri
 func test_a_holder_makes_no_new_band_for_the_same_point() -> void:
 	var s := crossing(1, 0)
 	run_to(s, 12.0) # the posts are held
-	var bands := { }
-	for u in s.units:
-		if u.side == 0 and not u.dead and u.band != -1:
-			bands[u.id] = u.band
+	var bands := { } # the post holders only: the riders may leave for a flank charge (plan.flank), a new order, not a re-band
+	for post: Dictionary in s.sides[0].plan.posts:
+		for id: int in post.ids:
+			if not s.units[id].dead and s.units[id].band != -1:
+				bands[id] = s.units[id].band
+	T.ok(bands.size() > 0, "the posts are held")
 	run_to(s, 24.0)
 	var moved := 0
 	for u in s.units:

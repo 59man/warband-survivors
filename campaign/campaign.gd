@@ -7,7 +7,7 @@ extends RefCounted
 var state: CampaignState
 var rng := RandomNumberGenerator.new() # state kept in state.rng_state; call sync_rng() after drawing
 var recruited := { } # faction -> troops hired in this session (a measure for tests/scripted_campaign.gd, not saved)
-var stats := { sieges = 0, assaults = 0, sallies = 0, starved = 0, fields = 0 } # sieges begun, assaults, sallies, cities that fell to hunger, field battles queued (sallies too) (same use, not saved)
+var stats := { sieges = 0, assaults = 0, sallies = 0, starved = 0, fields = 0, deserted = { } } # sieges begun, assaults, sallies, cities that fell to hunger, field battles queued (sallies too), rounds a faction's troops deserted (faction index to count) (same use, not saved)
 
 
 static func create(campaign_seed: int) -> Campaign:
@@ -19,6 +19,7 @@ static func from_state(s: CampaignState) -> Campaign:
 	c.state = s
 	c.rng.seed = s.seed
 	c.rng.state = s.rng_state
+	c.assign_places()
 	return c
 
 
@@ -151,9 +152,61 @@ func can_build(city: int, key: String) -> String:
 	for need: String in requires:
 		if c.buildings.get(need, 0) < requires[need]:
 			return "Needs %s level %d" % [CampaignData.BUILDINGS[need].name, requires[need]]
+	if next == 1 and CampaignData.needs_place(key) and free_places(city) <= 0:
+		return "No free place"
 	if c.owner < 0 or state.factions[c.owner].gold < levels[next - 1].cost:
 		return "Not enough gold"
 	return ""
+
+
+## How many of the city's building places hold no building. A city with more buildings than places (an old save) has 0.
+func free_places(city: int) -> int:
+	var built := 0
+	for key: String in CampaignData.BUILDINGS:
+		if CampaignData.needs_place(key) and state.cities[city].buildings.get(key, 0) > 0:
+			built += 1
+	return maxi(0, CityLayouts.BY_SIZE[state.cities[city].size].places.size() - built)
+
+
+## The index in CityLayouts places of the place building `key` stands on, -1 when it is not built, has no place (a city
+## with more buildings than places: an old save keeps the building) or its slot is past the layout. Read only: slots are
+## filled by assign_places (a new campaign, a loaded one, a finished build).
+func place_of(city: int, key: String) -> int:
+	var c: Dictionary = state.cities[city]
+	var i: int = c.get("slots", { }).get(key, -1)
+	return i if i < CityLayouts.BY_SIZE[c.size].places.size() else -1
+
+
+## The buildings of the city that stand on a place, building key to place index: what the siege battle draws and blocks.
+func standing_in(city: int) -> Dictionary:
+	var out := { }
+	for key: String in CampaignData.BUILDINGS:
+		if CampaignData.needs_place(key) and state.cities[city].buildings.get(key, 0) > 0 and place_of(city, key) >= 0:
+			out[key] = place_of(city, key)
+	return out
+
+
+## Gives every built building that needs a place the first free place of its city and keeps it there, so nothing moves
+## when another one is built. A slot of a building that is not built, past the city's places or already taken is dropped.
+## Called for every city by from_state and by a finished build; a test that sets `buildings` calls it too.
+func assign_places() -> void:
+	for c: Dictionary in state.cities:
+		var slots: Dictionary = c.get_or_add("slots", { }) # saves before version 5 have none
+		var n: int = CityLayouts.BY_SIZE[c.size].places.size()
+		var taken := []
+		for key: String in slots.keys():
+			if c.buildings.get(key, 0) <= 0 or slots[key] < 0 or slots[key] >= n or slots[key] in taken:
+				slots.erase(key)
+			else:
+				taken.append(slots[key])
+		for key: String in CampaignData.BUILDINGS:
+			if not CampaignData.needs_place(key) or c.buildings.get(key, 0) <= 0 or slots.has(key):
+				continue
+			for i in n:
+				if not i in taken:
+					slots[key] = i
+					taken.append(i)
+					break
 
 
 func start_build(city: int, key: String) -> bool:
@@ -171,15 +224,20 @@ func can_recruit(city: int, key: String) -> String:
 	var c: Dictionary = state.cities[city]
 	if c.owner < 0:
 		return "Not available here"
-	var lists: Array = GameData.FACTIONS[state.factions[c.owner].key].recruits
-	for i in lists.size():
-		if key in lists[i]:
-			if c.buildings.get("barracks", 0) < i + 1:
-				return "Needs barracks level %d" % (i + 1)
-			if state.factions[c.owner].gold < GameData.UNITS[key].cost * CampaignData.RECRUIT_BATCH:
-				return "Not enough gold"
-			return ""
-	return "Not available here"
+	var hired := false
+	for tier: Array in GameData.FACTIONS[state.factions[c.owner].key].recruits:
+		hired = hired or key in tier
+	var need: Dictionary = GameData.UNITS[key].get("recruit", { })
+	if not hired or need.is_empty():
+		return "Not available here"
+	if c.buildings.get(need.building, 0) < need.level:
+		return "Needs %s level %d" % [
+			String(CampaignData.BUILDINGS[need.building].name).to_lower(),
+			need.level,
+		]
+	if state.factions[c.owner].gold < GameData.UNITS[key].cost * CampaignData.RECRUIT_BATCH:
+		return "Not enough gold"
+	return ""
 
 
 func recruit(city: int, key: String) -> bool:
@@ -658,6 +716,7 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 				hero = p.hero,
 				units = units,
 				at = Vector2.ZERO,
+				smithy = armour(p.faction),
 			}
 		)
 	st.holder = 1 if pb.kind != "siege" else -1 # a field battle: the army that stood on the node waits for the other
@@ -672,6 +731,7 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 			wall,
 			c.gate_hp * st.size, # the gate scales with the troops, so it holds as long at every battle size
 			CampaignData.BUILDINGS.towers.count[c.buildings.get("towers", 0)],
+			standing_in(pb.city),
 		)
 		if not st.gate.is_empty():
 			st.gate.max_hp = CampaignData.BUILDINGS.wall.gate_hp[wall] * st.size
@@ -880,16 +940,21 @@ func auto_resolve() -> Dictionary:
 
 ## The current faction is done: its armies with nobody in them (no troops, no hero, none coming back) disband.
 func end_turn() -> void:
+	_disband_empty(state.current)
+	state.current += 1
+
+
+## The faction's armies with nobody in them (no troops, no hero, none coming back) disband.
+func _disband_empty(faction: int) -> void:
 	state.armies.assign(
 		state.armies.filter(
 			func(a: Dictionary) -> bool:
 				return (
-					a.faction != state.current
+					a.faction != faction
 					or not (a.units.is_empty() and a.hero == "" and a.hero_back <= 0)
 				),
 		)
 	)
-	state.current += 1
 
 
 ## Runs until a person is needed: { kind = "battle", battle }, { kind = "turn", faction }, { kind = "over", winner }.
@@ -932,13 +997,108 @@ func income(faction: int) -> int:
 	return gold
 
 
+## Troops of a faction: unit key to count, over all its armies and garrisons (heroes are not in the counts), plus the
+## `extra` ones (what the computer asks "what would the upkeep be if I hired these").
+func troops(faction: int, extra := { }) -> Dictionary:
+	var all := extra.duplicate()
+	for a: Dictionary in state.armies:
+		if a.faction == faction:
+			for k: String in a.units:
+				all[k] = all.get(k, 0) + a.units[k]
+	for c: Dictionary in state.cities:
+		if c.owner == faction:
+			for k: String in c.garrison:
+				all[k] = all.get(k, 0) + c.garrison[k]
+	return all
+
+
+## How many troops a faction's cities support at the normal upkeep: SUPPORT_BASE each plus what its buildings with a
+## `support` list give at their levels.
+func support(faction: int) -> int:
+	var n := 0
+	for c: Dictionary in state.cities:
+		if c.owner == faction:
+			n += CampaignData.SUPPORT_BASE
+			for key: String in CampaignData.BUILDINGS:
+				var b: Dictionary = CampaignData.BUILDINGS[key]
+				if b.has("support"):
+					n += int(b.support[c.buildings.get(key, 0)])
+	return n
+
+
+## The armour a faction's buildings add to its troops in battle: the highest, over its cities, of what its buildings with
+## an `armour` list give at their levels (faction-wide, Ruling 14). 0 for no faction (-1).
+func armour(faction: int) -> int:
+	var best := 0
+	if faction < 0: # an unowned city: no faction, no smithy
+		return 0
+	for c: Dictionary in state.cities:
+		if c.owner == faction:
+			var n := 0
+			for key: String in CampaignData.BUILDINGS:
+				var b: Dictionary = CampaignData.BUILDINGS[key]
+				if b.has("armour"):
+					n += int(b.armour[c.buildings.get(key, 0)])
+			best = maxi(best, n)
+	return best
+
+
+## What the faction's troops weigh against `support`: each counts its unit's `food` (default 1).
+func feed(faction: int, extra := { }) -> float:
+	var f := 0.0
+	var all := troops(faction, extra)
+	for k: String in all:
+		f += all[k] * float(GameData.UNITS[k].get("food", 1.0))
+	return f
+
+
+## Gold a faction pays each round. Per troop type over the whole faction, ceil(count / 10) tens pay the type's `upkeep`;
+## what `feed` weighs above `support` pays OVER_SUPPORT_UPKEEP times (the types share the excess in proportion, rounded up in all).
+func upkeep(faction: int, extra := { }) -> int:
+	var all := troops(faction, extra)
+	var load := feed(faction, extra)
+	if load <= 0.0:
+		return 0
+	var base := 0.0
+	for k: String in all:
+		base += ceili(all[k] / 10.0) * float(GameData.UNITS[k].get("upkeep", 0.0))
+	var over := maxf(0.0, load - support(faction))
+	return ceili(base * (load + (CampaignData.OVER_SUPPORT_UPKEEP - 1) * over) / load - 0.000001)
+
+
+## Pays the round's upkeep from gold plus income. Short of it, gold goes to 0 and the troops desert.
+func _pay(faction: int) -> void:
+	var f: Dictionary = state.factions[faction]
+	f.gold += income(faction) - upkeep(faction)
+	if f.gold < 0:
+		f.gold = 0
+		_desert(faction)
+
+
+## Every army and garrison of the faction loses DESERT_SHARE of each troop type, rounded up (at least one troop of a
+## type that has any, so a small stack is not immortal; a stack of 20 or fewer loses one). Heroes are not in the counts.
+func _desert(faction: int) -> void:
+	stats.deserted[faction] = stats.deserted.get(faction, 0) + 1
+	var stacks: Array[Dictionary] = []
+	for a: Dictionary in state.armies:
+		if a.faction == faction:
+			stacks.append(a.units)
+	for c: Dictionary in state.cities:
+		if c.owner == faction:
+			stacks.append(c.garrison)
+	for units: Dictionary in stacks:
+		for k: String in units.keys():
+			_add(units, k, -ceili(units[k] * CampaignData.DESERT_SHARE))
+	_disband_empty(faction) # an army deserted empty is no defender or besieger this round
+
+
 func _new_round() -> void:
 	_sync_sieges()
 	state.turn += 1
 	state.current = 0
 	for i in state.factions.size():
 		if state.factions[i].alive:
-			state.factions[i].gold += income(i)
+			_pay(i)
 	for c: Dictionary in state.cities:
 		var gate_max: float = CampaignData.BUILDINGS.wall.gate_hp[c.buildings.get("wall", 0)]
 		if c.siege.is_empty(): # no repair under siege
@@ -951,6 +1111,7 @@ func _new_round() -> void:
 			if c.building.key == "wall": # a new gate at the new level's full strength
 				c.gate_hp = CampaignData.BUILDINGS.wall.gate_hp[c.buildings.wall]
 			c.building = { }
+			assign_places()
 	_siege_round()
 	for a: Dictionary in state.armies:
 		a.moves_left = CampaignData.ARMY_MOVES

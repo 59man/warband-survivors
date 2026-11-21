@@ -96,9 +96,9 @@ func refresh_bar() -> void:
 	var s := _battle.sim.sides[h]
 	bar.set_orders(
 		not _battle.selection.is_empty(),
-		_holds_selected(),
+		_holds_selected() or (_battle.deploying and not _battle.selection.is_empty()), # placing: a shape halts them there
 		-1.0 if s.hero == null or s.hero.dead else s.ability_wait,
-		not _battle.deploying, # in deployment the cards select, the orders wait for Start
+		_battle.deploying, # in deployment the cards select and the formations work, the other orders wait for Start
 	)
 
 
@@ -217,8 +217,10 @@ func show_deploy() -> void:
 	_deploy_start.pressed.connect(deploy_done.emit)
 	add_child(p)
 	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 12)
-	p.offset_top -= UnitCard.SIZE.y + CommandBar.MARGIN # above the command bar's cards, which select in deployment too
-	p.offset_bottom -= UnitCard.SIZE.y + CommandBar.MARGIN
+	# above the command bar's cards (they select in deployment too) and its formation plates (they work there too)
+	var up := UnitCard.SIZE.y + CommandBar.PLATE + CommandBar.GAP + 2 + CommandBar.MARGIN
+	p.offset_top -= up
+	p.offset_bottom -= up
 	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	p.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_deploy = p
@@ -634,7 +636,8 @@ static func _counters_help() -> String:
 	]
 	o += "No bonus against infantry that stands still and is hit from the front (braced), and none in forest or marsh. Pull back and charge again.\n"
 	o += "BEFORE THE BATTLE: it starts paused, the zone where you may stand is outlined. Select troops, then right click to place\n"
-	o += "them at the point or right drag a line to place them along it; Start begins the battle. Defending a town: a line\n"
+	o += "them at the point or right drag a line to place them along it; the formation keys and plates work too. Start begins\n"
+	o += "the battle. Defending a town: a line\n"
 	o += "that starts on a wall or tower puts ranged troops and infantry on it, the rest stand inside behind it. In battle the same\n"
 	o += "orders take them up and down by the stair doors (see the siege page)."
 	return o
@@ -758,6 +761,16 @@ static func _field_help2() -> String:
 		sh.wedge.charge_out,
 		sh.wedge.flank_taken,
 	]
+	t += "\nARMOUR: each point of a troop's armour above the attacker's pierce takes %d %% off a hit on it. In a campaign a faction's best\n" % roundi(
+		GameData.ARMOUR_STEP * 100.0
+	)
+	for key: String in CampaignData.BUILDINGS:
+		var b: Dictionary = CampaignData.BUILDINGS[key]
+		if b.has("armour"):
+			t += "%s adds %s armour at its levels to all its troops and its Captain." % [
+				String(b.name).to_lower(),
+				" / ".join(b.armour.slice(1).map(str)),
+			]
 	var rv: Dictionary = GameData.RIVER
 	t += "\n%s: %s\nIt is %d m wide, the bridge %d m, the ford %d m. A band held in the water stands on the nearest bank." % [
 		rv.name.to_upper(),

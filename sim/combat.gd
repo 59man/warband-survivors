@@ -74,9 +74,9 @@ static func damage(a: SimUnit, t: SimUnit, side := -1, melee := false) -> float:
 				d *= GameData.SHAPES[t.shape].get("flank_taken", 1.0) # a wedge's open sides
 		elif s == REAR:
 			d *= GameData.REAR_DMG
-	if not charge_applies(a, t, s):
-		return d
-	var c := a.charge
-	if a.shape != "line":
-		c *= GameData.SHAPES[a.shape].get("charge_out", 1.0) # a wedge hits harder
-	return d * maxf(1.0, c * _guard(a, t, s).get("charge_taken", 1.0)) # a wall's front takes half of it
+	if charge_applies(a, t, s):
+		var c := a.charge
+		if a.shape != "line":
+			c *= GameData.SHAPES[a.shape].get("charge_out", 1.0) # a wedge hits harder
+		d *= maxf(1.0, c * _guard(a, t, s).get("charge_taken", 1.0)) # a wall's front takes half of it
+	return d * GameData.armour_factor(t.armour, a.pierce)

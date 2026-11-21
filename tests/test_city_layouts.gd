@@ -27,7 +27,13 @@ func teardown() -> void:
 	vp.free()
 
 
-func _setup(layout: Dictionary, attackers: int, defenders: int, controller := "ai") -> BattleSetup:
+func _setup(
+	layout: Dictionary,
+	attackers: int,
+	defenders: int,
+	controller := "ai",
+	standing: Dictionary = CityLayouts.DEFAULT_STANDING,
+) -> BattleSetup:
 	var st := BattleSetup.new()
 	st.seed = 5
 	st.sides = [
@@ -47,7 +53,7 @@ func _setup(layout: Dictionary, attackers: int, defenders: int, controller := "a
 		},
 	]
 	st.arena = BattleSetup.arena_for(attackers + defenders)
-	st.add_city(layout, 1, 1, 3000.0, 9)
+	st.add_city(layout, 1, 1, 3000.0, 9, standing)
 	return st
 
 
@@ -58,10 +64,24 @@ func _grid(st: BattleSetup) -> NavGrid:
 	return n
 
 
+## Every place built on: the building keys that take a place in order, then "reserve" for a city's spare places (the
+## 7th place of a city has no building yet, it is room for later ones).
+func _full(l: Dictionary) -> Dictionary:
+	var keys: Array[String] = []
+	for key: String in CampaignData.BUILDINGS:
+		if CampaignData.needs_place(key):
+			keys.append(key)
+	var out := { }
+	for i in l.places.size():
+		out[keys[i] if i < keys.size() else "reserve%d" % i] = i
+	return out
+
+
 func _all_rects(l: Dictionary) -> Array[Rect2]:
 	var rects: Array[Rect2] = [CityLayouts.gate_rect(l), l.keep.rect]
 	for b: Dictionary in l.buildings:
 		rects.append(b.rect)
+	rects.append_array(l.places)
 	for y: float in l.towers:
 		rects.append(CityLayouts.tower_rect(l, y))
 	return rects
@@ -245,6 +265,12 @@ func test_buildings_and_keep_inside_and_apart() -> void:
 		for i in rects.size():
 			for j in range(i + 1, rects.size()):
 				T.ok(not rects[i].intersects(rects[j]), "%s: blocks %d and %d apart" % [size, i, j])
+		var places: Array[Rect2] = [l.keep.rect]
+		places.append_array(l.places)
+		for i in places.size():
+			T.ok(i == 0 or town.encloses(places[i]), "%s: place %d inside the town" % [size, i])
+			for j in range(i + 1, places.size()):
+				T.ok(not places[i].intersects(places[j]), "%s: place blocks %d and %d apart" % [size, i, j])
 
 
 func test_keep_zone_is_free() -> void:
@@ -291,29 +317,38 @@ func test_the_city_fits_the_arena() -> void:
 
 func test_nobody_spawns_in_blocked_ground() -> void:
 	for size: String in CityLayouts.BY_SIZE:
+		var l: Dictionary = CityLayouts.BY_SIZE[size]
 		for n: int in COUNTS:
-			var s := BattleSim.new(_setup(CityLayouts.BY_SIZE[size], n / 2, n / 2))
-			var bad := 0
-			var troops := 0
-			for u in s.units:
-				if not u.structure:
-					troops += 1
-					bad += 1 if s.nav_for(u.side).is_blocked(u.pos) else 0
-			T.eq(troops, n, "%s: %d troops" % [size, n])
-			T.eq(bad, 0, "%s, %d troops: nobody in blocked ground" % [size, n])
+			for full: bool in [false, true]: # the default two buildings, then every place built on
+				var s := BattleSim.new(_setup(l, n / 2, n / 2, "ai", _stand(l, full)))
+				var bad := 0
+				var troops := 0
+				for u in s.units:
+					if not u.structure:
+						troops += 1
+						bad += 1 if s.nav_for(u.side).is_blocked(u.pos) else 0
+				var tag := "%s%s, %d troops" % [size, " all places" if full else "", n]
+				T.eq(troops, n, tag + ": all there")
+				T.eq(bad, 0, tag + ": nobody in blocked ground")
+
+
+func _stand(l: Dictionary, full: bool) -> Dictionary:
+	return _full(l) if full else CityLayouts.DEFAULT_STANDING
 
 
 ## Every size at 20 and at 2000 troops (the 2000-troop town and city stalled to the time limit until the attackers
 ## inside charged instead of holding the keep's yard, Phase B Task 2; about 10 s of wall clock each now).
 func test_a_battle_ends() -> void:
 	for size: String in CityLayouts.BY_SIZE:
+		var l: Dictionary = CityLayouts.BY_SIZE[size]
 		for n: int in COUNTS:
-			var s := BattleSim.new(_setup(CityLayouts.BY_SIZE[size], n / 2, n / 2))
-			var steps := 0
-			while not s.over() and steps < STEP_CAP:
-				s.step()
-				steps += 1
-			T.ok(s.over(), "%s, %d troops: ended after %.0f s" % [size, n, s.time])
+			for full: bool in [false, true]:
+				var s := BattleSim.new(_setup(l, n / 2, n / 2, "ai", _stand(l, full)))
+				var steps := 0
+				while not s.over() and steps < STEP_CAP:
+					s.step()
+					steps += 1
+				T.ok(s.over(), "%s%s, %d troops: ended after %.0f s" % [size, " all places" if full else "", n, s.time])
 
 
 func test_the_start_cities_use_the_sizes() -> void:
@@ -352,6 +387,8 @@ func test_the_plan_fits_the_panel() -> void:
 				% [size, keys[i]])
 			for j in range(i + 1, keys.size()):
 				var o := s.build_button(keys[j])
+				if s._is_ghost(keys[i]) or s._is_ghost(keys[j]): # a building with no place of its own only carries the cursor
+					continue
 				T.ok(
 					not b.get_global_rect().intersects(o.get_global_rect()),
 					"%s: places %s and %s overlap" % [size, keys[i], keys[j]],

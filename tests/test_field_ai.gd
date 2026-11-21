@@ -240,7 +240,7 @@ func test_a_weak_side_that_is_not_outshot_forms_a_shield_wall_against_archers() 
 func test_a_weak_side_outshot_advances_and_engages() -> void:
 	var s := duel(
 		{ spearman = 60 },
-		{ spearman = 20, archer = 20 },
+		{ spearman = 20, archer = 28 }, # 28, not 20, since the owner's slower bows (2026-11-21): odds 0.83 / 1.21
 		[],
 		-1,
 		Vector2(100, 100),

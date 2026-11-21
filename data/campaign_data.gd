@@ -4,11 +4,18 @@ class_name CampaignData
 
 ## Raise when the save format changes. Saves from SAVE_OLDEST on still load (a field added since gets its default in
 ## CampaignState.from_dict); older ones are refused with a plain message.
-const SAVE_VERSION := 4 # 4: armies have a `leader`
+const SAVE_VERSION := 5 # 4: armies have a `leader`; 5: cities have `slots` (building places)
 const SAVE_OLDEST := 3
 
 const RECRUIT_BATCH := 10 # troops hired at once
 const CITY_INCOME := 50 # gold per owned city per turn
+## Upkeep (Campaign.upkeep, GameData.UNITS `upkeep`): each round a faction pays it from its gold. Each city supports
+## SUPPORT_BASE troops (a unit's `food` says how much of a troop it counts for), plus its farm's `support`; troops above the faction's total pay OVER_SUPPORT_UPKEEP times their
+## upkeep. When the gold would go below 0 it stays 0 and every army and garrison loses DESERT_SHARE of each troop type
+## (rounded up: a stack of 1 to 20 loses one troop).
+const SUPPORT_BASE := 400
+const OVER_SUPPORT_UPKEEP := 3
+const DESERT_SHARE := 0.05
 const ARMY_MOVES := 2 # road steps per turn
 const CAPTAIN_COST := 200 # gold to raise an army in a city with barracks (Campaign.raise_army); 1 + cities held at most
 ## Leaders of raised armies per faction key (GameData.FACTIONS): a living army of the faction never shares a name while
@@ -128,11 +135,14 @@ const LADDERS_TO_ASSAULT := 2 # ladders needed to assault (a unit with breaks_wa
 
 ## levels[n - 1] is the price of reaching level n, so levels.size() is the highest level; its `effect` is what level n
 ## gives, as shown in the town list (see effect_text). No building other than the keep may stand above the keep's level.
-## income[n]: market gold per turn at level n. gate_hp[n]: gate hit points at wall level n (0 = no wall).
-## count[n]: towers standing at level n. requires: building key to the level it needs first.
+## income[n]: market gold per turn at level n. support[n]: troops a farm at level n supports besides SUPPORT_BASE. armour[n]: armour a smithy at level n adds to every troop of its faction in battle (Campaign.armour). gate_hp[n]: gate hit points at wall level n (0 = no wall).
+## count[n]: towers standing at level n. requires: building key to the level it needs first. place = false: the building
+## stands on no building place (the keep, the wall and gate, the towers have their own spots in CityLayouts); every other
+## building holds one place of the city (CityLayouts places).
 const BUILDINGS := {
 	"keep": {
 		name = "Keep",
+		place = false,
 		levels = [
 			{ cost = 0, turns = 0, effect = "Other buildings up to level {level}" },
 			{ cost = 300, turns = 3, effect = "Other buildings up to level {level}" },
@@ -142,8 +152,21 @@ const BUILDINGS := {
 	"barracks": {
 		name = "Barracks",
 		levels = [
-			{ cost = 150, turns = 2, effect = "Hire basic troops" },
-			{ cost = 300, turns = 3, effect = "Better troops, promotion" },
+			{ cost = 150, turns = 2, effect = "Hire basic infantry" },
+			{ cost = 300, turns = 3, effect = "Promote troops to the next type" },
+		],
+	},
+	"range": {
+		name = "Range",
+		levels = [
+			{ cost = 150, turns = 2, effect = "Hire ranged troops" },
+		],
+	},
+	"stable": {
+		name = "Stable",
+		levels = [
+			{ cost = 150, turns = 2, effect = "Stalls and horses" },
+			{ cost = 300, turns = 3, effect = "Hire cavalry" },
 		],
 	},
 	"market": {
@@ -154,8 +177,26 @@ const BUILDINGS := {
 			{ cost = 250, turns = 3, effect = "+{income} gold a turn" },
 		],
 	},
+	"farm": {
+		name = "Farm",
+		support = [0, 100, 250, 400],
+		levels = [
+			{ cost = 120, turns = 2, effect = "Supports {support} more troops" },
+			{ cost = 200, turns = 3, effect = "Supports {support} more troops" },
+			{ cost = 300, turns = 3, effect = "Supports {support} more troops" },
+		],
+	},
+	"smithy": {
+		name = "Smithy",
+		armour = [0, 1, 2],
+		levels = [
+			{ cost = 200, turns = 3, effect = "+{armour} armour for all troops" },
+			{ cost = 400, turns = 4, effect = "+{armour} armour for all troops" },
+		],
+	},
 	"wall": {
 		name = "Wall and gate",
+		place = false,
 		gate_hp = [0.0, 30000.0, 60000.0],
 		levels = [
 			{ cost = 200, turns = 3, effect = "Gate with {gate_hp} hp" },
@@ -164,6 +205,7 @@ const BUILDINGS := {
 	},
 	"towers": {
 		name = "Towers",
+		place = false,
 		count = [0, 2, 4],
 		requires = { wall = 1 },
 		levels = [
@@ -174,6 +216,11 @@ const BUILDINGS := {
 }
 
 
+## Whether building `key` holds one of the city's building places.
+static func needs_place(key: String) -> bool:
+	return BUILDINGS[key].get("place", true)
+
+
 ## What `key` gives at `level` (1 to its highest) in one short line: the effect template with the numbers of that level
 ## from the building's own arrays, so the text cannot drift from the rules.
 static func effect_text(key: String, level: int) -> String:
@@ -182,6 +229,8 @@ static func effect_text(key: String, level: int) -> String:
 		{
 			level = level,
 			income = _at(b.get("income", []), level),
+			support = _at(b.get("support", []), level),
+			armour = _at(b.get("armour", []), level),
 			gate_hp = _at(b.get("gate_hp", []), level),
 			count = _at(b.get("count", []), level),
 		}
@@ -244,7 +293,7 @@ const START := {
 			node = 0,
 			owner = 0,
 			size = "town",
-			buildings = { keep = 1, barracks = 1, market = 1, wall = 1 },
+			buildings = { keep = 1, barracks = 1, range = 1, market = 1, wall = 1 },
 			garrison = { recruit = 60, hunter = 40 },
 		},
 		{
@@ -258,14 +307,14 @@ const START := {
 			node = 2,
 			owner = 1,
 			size = "city",
-			buildings = { keep = 2, barracks = 2, market = 1, wall = 1 },
+			buildings = { keep = 2, barracks = 2, range = 1, stable = 2, market = 1, wall = 1 },
 			garrison = { swarm = 600, shooter = 60, charger = 40 },
 		},
 		{
 			node = 3,
 			owner = 1,
 			size = "town",
-			buildings = { keep = 2, barracks = 2, market = 1, wall = 1 },
+			buildings = { keep = 2, barracks = 2, range = 1, stable = 2, market = 1, wall = 1 },
 			garrison = { swarm = 600, shooter = 60, charger = 40 },
 		},
 	],
@@ -286,7 +335,13 @@ const START := {
 ## assaults at assault_odds or better (the odds of the army against the city with its walls, gate, towers and hunger),
 ## else waits; it lifts the siege and marches home when its army is below give_up_share of what it began with. A
 ## besieged city's computer owner sallies at sally_odds or better (the odds of its men in the open field).
+## Its economy (CampaignAI.economy): farm_near: it builds a farm (any building with `support`) once its troops weigh
+## this share of the support (and then before a market); upkeep_share: it hires no troops that would put its upkeep above this share of its income; min_garrison:
+## men a city needs to send an army out.
 const AI := {
+	farm_near = 0.8,
+	upkeep_share = 0.6,
+	min_garrison = 150,
 	first_attack_turn = 3,
 	attack_every = 2,
 	keep_home = 0.4,

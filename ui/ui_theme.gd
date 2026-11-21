@@ -12,6 +12,7 @@ const TITLE := 26
 const GOLD := Color("#e0b84a")
 const TEXT := Color("#e8e4d4")
 const DIM := Color("#a8a592")
+const BAR_WARN := Color("#ee8470") # a warning on the iron bars (upkeep the gold cannot pay); WARN is the dark red for parchment
 const PANEL := Color("#23261c")
 const INK := Color("#2a1c10")
 const INK_DIM := Color("#5a4630")
@@ -133,6 +134,15 @@ static func label(parent: Node, text: String, size := FONT, colour := INK) -> La
 ## A heading on parchment: IM Fell English SC, blood red.
 static func heading(parent: Node, text: String, size := TITLE) -> Label:
 	return label(parent, text, size, BLOOD)
+
+
+## The tooltip of the upkeep label on the top bars: what the faction's troops weigh against what its cities support.
+static func upkeep_tip(c: Campaign, faction: int) -> String:
+	return "Upkeep: troops %d / support %d. Troops above the support cost x%d upkeep." % [
+		roundi(c.feed(faction)),
+		c.support(faction),
+		CampaignData.OVER_SUPPORT_UPKEEP,
+	]
 
 
 ## The top bar of the campaign screens: an iron plate at `rect` (a Panel, so it is no PanelContainer) with a row of

@@ -1,8 +1,11 @@
 extends SceneTree
 ## godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1 [--turns=80]
-## A bot plays every "human" faction (hires with all its gold; from turn 6, every 6 turns, raises an army where it may
-## and marches every army at the nearest city it does not own; a besieging army storms the city whenever it can, else waits); the computer plays the rest (CampaignAI: builds, picks its fights by odds, defends). A battle with a person is calculated when the odds
-## are AUTO_RESOLVE_ODDS or better, else fought by BattleSim at size 0.25 with every side "ai". Prints a CAMPAIGN line (winner, battles, cities taken, troops hired per faction).
+## A bot plays every "human" faction: it builds and hires as the computer does (CampaignAI.economy); from turn 6, every
+## 6 turns, it raises an army where it may and marches every army at the nearest city it does not own; a besieging army
+## storms the city whenever it can, else waits. The computer plays the rest (CampaignAI: builds, picks its fights by
+## odds, defends). A battle with a person is calculated when the odds are AUTO_RESOLVE_ODDS or better, else fought by
+## BattleSim at size 0.25 with every side "ai". Prints a CAMPAIGN line (winner, battles, cities taken, troops hired per
+## faction).
 
 const SIZE := 0.25
 const BATTLE_CAP := 20.0 * 60.0 # sim seconds
@@ -28,8 +31,12 @@ func _initialize() -> void:
 	var owners_seen: Array[int] = []
 	for city in c.state.cities:
 		owners_seen.append(city.owner)
+	var empty: Array[String] = [] # factions alive with no troops anywhere from turn 20 on: a failure
+	var troops := [] # "turn:humans/dead" men (armies and garrisons) every 10 turns, to see whether upkeep bleeds a side dry
 	var army_ids := { } # faction -> {army id: true}, every army it had
 	var peak := { } # faction -> most armies at once
+	var peak30 := { } # the same up to turn 30
+	var ids30 := { } # faction -> all armies it had up to turn 30
 	while true:
 		var r := c.advance()
 		var now := { }
@@ -38,8 +45,13 @@ func _initialize() -> void:
 				army_ids[a.faction] = { }
 			army_ids[a.faction][a.id] = true
 			now[a.faction] = now.get(a.faction, 0) + 1
+			if c.state.turn <= 30:
+				ids30[a.faction] = ids30.get(a.faction, { })
+				ids30[a.faction][a.id] = true
 		for f: int in now:
 			peak[f] = maxi(peak.get(f, 0), now[f])
+			if c.state.turn <= 30:
+				peak30[f] = maxi(peak30.get(f, 0), now[f])
 		for i in c.state.cities.size():
 			if c.state.cities[i].owner != owners_seen[i]:
 				changes += 1
@@ -65,6 +77,13 @@ func _initialize() -> void:
 		elif r.kind == "turn":
 			if c.state.turn > max_turns:
 				break
+			if r.faction == 0 and c.state.turn % 10 == 0:
+				var by: Array[String] = []
+				for f in c.state.factions.size():
+					by.append(str(Campaign.men(c.troops(f))))
+					if c.state.turn >= 20 and c.state.factions[f].alive and Campaign.men(c.troops(f)) == 0:
+						empty.append("%s at turn %d" % [c.state.factions[f].key, c.state.turn])
+				troops.append("%d:%s" % [c.state.turn, "/".join(by)])
 			if r.faction == 0:
 				shared += _hostile_on_one_node(c)
 			_bot_turn(c, r.faction)
@@ -85,16 +104,33 @@ func _initialize() -> void:
 		]
 	)
 	var armies: Array[String] = []
+	var by30: Array[String] = []
 	for f in c.state.factions.size():
 		armies.append(
 			"%s:%d/%d" % [c.state.factions[f].key, army_ids.get(f, { }).size(), peak.get(f, 0)],
 		)
-	print("CAMPAIGN_ARMIES seed=%d armies=%s (all armies / most at once)" % [seed, ",".join(armies)])
+		by30.append("%s:%d/%d" % [c.state.factions[f].key, ids30.get(f, { }).size(), peak30.get(f, 0)])
+	print(
+		"CAMPAIGN_ARMIES seed=%d armies=%s by_turn_30=%s (all armies / most at once)"
+		% [seed, ",".join(armies), ",".join(by30)]
+	)
+	print("CAMPAIGN_TROOPS seed=%d troops=%s (turn:humans/dead)" % [seed, " ".join(troops)])
+	var dry: Array[String] = []
+	for f in c.state.factions.size():
+		dry.append("%s:%d" % [c.state.factions[f].key, c.stats.deserted.get(f, 0)])
+	print("CAMPAIGN_DESERT seed=%d rounds_with_desertion=%s" % [seed, ",".join(dry)])
 	print("CAMPAIGN_NODES seed=%d hostile_shared=%d field=%d" % [seed, shared, c.stats.fields])
 	print(
 		"CAMPAIGN_SIEGE seed=%d sieges=%d assaults=%d sallies=%d starved=%d"
 		% [seed, c.stats.sieges, c.stats.assaults, c.stats.sallies, c.stats.starved]
 	)
+	for f in c.state.factions.size():
+		if c.state.factions[f].alive and Campaign.men(c.troops(f)) == 0:
+			empty.append("%s at the end" % c.state.factions[f].key)
+	if not empty.is_empty():
+		print("FAIL scripted campaign: a faction is alive with no troops anywhere: ", ", ".join(empty))
+		quit(1)
+		return
 	quit(0)
 
 
@@ -122,7 +158,7 @@ func _bot_turn(c: Campaign, faction: int) -> void:
 			and c.raise_army(ci) >= 0
 		):
 			raised.append(c.state.armies[-1].id)
-	CampaignAI.recruit(c, faction)
+	CampaignAI.economy(c, faction)
 	for id in raised:
 		var garrison: Dictionary = c.state.cities[c.state.city_at(c.state.armies[c.army_index(id)].node)].garrison
 		var share := 1.0 - float(HOME_GUARD) / Campaign.men(garrison)

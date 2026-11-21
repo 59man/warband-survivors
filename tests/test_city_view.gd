@@ -154,7 +154,7 @@ func test_wall_pieces_tile_a_rect_end_to_end() -> void:
 
 
 func test_every_kit_piece_loads() -> void:
-	for p in ["wall", "gate", "gate_open", "gate_broken", "keep", "house", "barracks", "market", "door"]:
+	for p in ["wall", "gate", "gate_open", "gate_broken", "keep", "house", "barracks", "market", "range", "stable", "smithy", "farm", "door"]:
 		var path := "res://assets/models/city/%s.glb" % p
 		T.ok(ResourceLoader.exists(path), "%s exists" % path)
 		var scene := load(path) as PackedScene
@@ -166,3 +166,102 @@ func test_every_kit_piece_loads() -> void:
 				found = found or (n as MeshInstance3D).mesh != null
 			T.ok(found, "%s has a mesh" % p)
 			root.free()
+
+
+## A siege of `city` where only the buildings in `standing` (key to place index) stand, drawn by a CityView of its own.
+func city_of(city: String, standing: Dictionary) -> Array:
+	var sm := BattleSim.new(Presets.make("siege", 1, 1.0, city, 2, false, standing))
+	var cv := CityView.new()
+	var blocks: Array[Dictionary] = []
+	blocks.assign(sm.blocks)
+	cv.setup(blocks, { rect = sm.gate_rect })
+	return [sm, cv]
+
+
+func test_a_built_range_is_drawn_and_an_unbuilt_one_is_not() -> void:
+	var with := city_of("town", { barracks = 0, range = 2 })
+	T.eq(with[1].piece_count("range"), 1, "a built range appears in the siege map")
+	var t: Transform3D = with[1].piece_transforms("range")[0]
+	var spot := Vector2(t.origin.x, t.origin.z)
+	T.ok(with[0].nav.is_blocked(spot), "and it blocks the ground like the old blocks")
+	var rect := Rect2()
+	for b: Dictionary in with[0].blocks:
+		if b.piece == "range":
+			rect = b.rect
+	var foot: Vector3 = with[1]._mesh_of("range").get_aabb().size # no table of footprints: the model says
+	T.near(t.basis.get_scale().x * foot.x, rect.size.x, 0.001, "the model is stretched to its place, along x")
+	T.near(t.basis.get_scale().z * foot.z, rect.size.y, 0.001, "and along z")
+	var without := city_of("town", { barracks = 0 })
+	T.eq(without[1].piece_count("range"), 0, "an unbuilt range is not drawn")
+	T.ok(not without[0].nav.is_blocked(spot), "and its place is open ground")
+	T.eq(without[1].piece_count("market"), 0, "no market where none is built")
+	for pair in [with, without]:
+		pair[1].free()
+
+
+func test_every_new_building_stands_on_its_place_in_every_city() -> void:
+	var keys := ["barracks", "market", "range", "stable", "smithy", "farm"]
+	for size: String in CityLayouts.BY_SIZE:
+		var standing := { }
+		for i in mini(keys.size(), CityLayouts.BY_SIZE[size].places.size()):
+			standing[keys[i]] = i
+		var pair := city_of(size, standing)
+		for key: String in standing:
+			T.eq(pair[1].piece_count(key), 1, "%s: %s drawn once" % [size, key])
+		var houses: Array = CityLayouts.BY_SIZE[size].buildings.filter(func(b: Dictionary) -> bool: return b.piece == "house")
+		T.eq(pair[1].piece_count("house"), houses.size(), "%s: the houses stay" % size)
+		pair[1].free()
+
+
+func test_a_campaign_siege_draws_what_the_city_has_built() -> void:
+	var c := Campaign.create(1)
+	for f: Dictionary in c.state.factions:
+		f.gold = 1000000
+	var town := 3
+	c.state.cities[town].buildings = { keep = 1, wall = 1, barracks = 1, stable = 2 }
+	c.assign_places()
+	c.state.armies[0].node = 9
+	c.move_army(0, town)
+	c.state.cities[town].siege.ladder_points = 1000.0
+	c.assault(town)
+	var st := c.battle_setup(0.25)
+	var pieces: Array[String] = []
+	for b: Dictionary in st.blocks:
+		pieces.append(b.piece)
+	T.ok("stable" in pieces and "barracks" in pieces, "the built ones are blocks")
+	T.ok(not ("range" in pieces) and not ("market" in pieces) and not ("smithy" in pieces), "the unbuilt ones are not")
+
+
+func test_the_default_standing_is_the_barracks_and_market_rects() -> void:
+	var st := Presets.make("siege", 1)
+	var rects := { }
+	for b: Dictionary in st.blocks:
+		rects[b.piece] = b.rect
+	var c: Vector2 = st.keep.pos - CityLayouts.TOWN.keep.zone # the town's centre
+	T.eq(rects.barracks, Rect2(CityLayouts.TOWN.places[0].position + c, CityLayouts.TOWN.places[0].size), "barracks on place 0")
+	T.eq(rects.market, Rect2(CityLayouts.TOWN.places[1].position + c, CityLayouts.TOWN.places[1].size), "market on place 1")
+
+
+func test_standing_in_skips_level_0_and_a_build_in_progress() -> void:
+	var c := Campaign.create(1)
+	c.state.factions[0].gold = 100000
+	c.state.cities[0].buildings = { keep = 3, barracks = 1, stable = 0 }
+	c.assign_places()
+	T.ok(c.start_build(0, "range"), "a range is started (the way production starts it)")
+	T.eq(c.standing_in(0).keys(), ["barracks"], "only the standing one: not the level 0 stable, not the range still being built")
+
+
+func test_an_old_save_with_more_buildings_than_places_blocks_only_the_placed_ones() -> void:
+	var c := Campaign.create(1)
+	c.state.cities[0].size = "village"
+	c.state.cities[0].buildings = { keep = 3, barracks = 1, range = 1, stable = 1, market = 1, wall = 1 }
+	c.state.cities[0].erase("slots") # a version 4 save has none
+	c.assign_places() # as from_state does on load
+	var standing := c.standing_in(0)
+	T.eq(standing.size(), 3, "three places, three buildings")
+	var pair := city_of("village", standing)
+	var drawn := 0
+	for key in ["barracks", "range", "stable", "market"]:
+		drawn += pair[1].piece_count(key)
+	T.eq(drawn, 3, "the fourth has no place and is neither blocked nor drawn")
+	pair[1].free()

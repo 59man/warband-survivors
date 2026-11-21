@@ -7,6 +7,7 @@ extends RefCounted
 var index: int
 var faction: String
 var controller: String
+var smithy := 0 # armour BattleSim.spawn adds to every troop and the hero of this side (BattleSetup side `smithy`)
 var hero: SimUnit # null for a side without a hero
 ## band id to {order: BattleSim.Order, anchor: Vector2 (HOLD), facing: Vector2 (HOLD), layout: "army" when it holds
 ## more than one class, else "block", width: units per rank, 0 = Formations.rank_width, shape: GameData.SHAPES key, absent

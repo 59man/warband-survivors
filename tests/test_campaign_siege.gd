@@ -13,6 +13,8 @@ func _init() -> void:
 ## The Humans' army (id 0) has marched onto Duskhallow and besieges it.
 func besieging() -> Campaign:
 	var c := Campaign.create(1)
+	for f: Dictionary in c.state.factions:
+		f.gold = 1000000 # the start armies are far above the support: with no gold to pay they would desert (test_upkeep)
 	c.state.armies[0].node = 9
 	var r := c.move_army(0, TOWN)
 	T.eq(r.get("kind"), "siege_started", "the march starts a siege")
@@ -300,6 +302,28 @@ func test_a_won_assault_takes_the_city_and_ends_the_siege() -> void:
 	c.apply_result(st, r)
 	T.eq(c.state.cities[TOWN].owner, 0, "taken")
 	T.eq(c.state.cities[TOWN].siege, { }, "siege over")
+
+
+func test_a_taken_city_keeps_its_buildings_and_gate_damage() -> void:
+	var c := besieging()
+	var ct: Dictionary = c.state.cities[TOWN]
+	ct.buildings = { keep = 1, wall = 1, barracks = 1, range = 1, stable = 2, smithy = 1 }
+	var kept: Dictionary = ct.buildings.duplicate()
+	ct.siege.ladder_points = 1000.0
+	c.assault(TOWN)
+	var st := c.battle_setup(0.25)
+	var r := BattleResult.new()
+	r.winner = 0
+	for d in st.sides:
+		r.survivors.append(d.units.duplicate())
+		r.losses.append({ })
+	r.gate_hp = 20.0 * st.size # the gate came out of the battle at 20 hit points
+	c.apply_result(st, r)
+	T.eq(ct.owner, 0, "taken")
+	T.eq(ct.buildings, kept, "every building stands as it did")
+	T.near(ct.gate_hp, 20.0, 0.01, "the gate stays as damaged as the battle left it")
+	T.ok(c.place_of(TOWN, "range") >= 0 and c.place_of(TOWN, "stable") >= 0, "and they keep their places")
+	T.ok(CampaignHelp.text().contains("keeps its buildings and the damage to its gate"), "the campaign help says so")
 
 
 func test_computers_besieger_assaults_when_it_can_and_waits_when_not() -> void:

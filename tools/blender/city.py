@@ -8,7 +8,7 @@ town. Wall and gate are "linear": their long side runs along Y and their thickne
 x is turned a quarter. One mesh per piece, flat shaded, colours as vertex colours (one surface), no textures.
 Blender (x, y, z) arrives in Godot as (x, z, -y), so the sim plane (x, y) is Blender (x, -y).
 
-Piece sizes (x by y by z): wall 8x4x6, gate 8x6x7 (8 m thick like CityLayouts.WALL_T), tower 6x6x10, keep 16x16x14, house 6x5, barracks 14x8, market 12x8,
+Piece sizes (x by y by z): wall 8x4x6, gate 8x6x7 (8 m thick like CityLayouts.WALL_T), tower 6x6x10, keep 16x16x14, house 6x5, barracks 14x8, market 12x8, range 12x8, stable 12x8, smithy 10x7, farm 12x8,
 door 2.6x3.2x3.8 (origin on the wall's inner face, not the footprint's middle, see door()).
 Adding a piece: write a function with the @piece decorator, add its block key to the layout data.
 """
@@ -329,6 +329,112 @@ def market(m):
     for s in (-1, 1):
         m.box((0, s * 0.8, 1.4), (0.12, 0.12, 1.4), "timber")
     m.box((0, 0, 2.15), (0.2, 1.8, 0.14), "timber")
+
+
+@piece("range")
+def range_(m):
+    """12 x 8 x 4: a practice range. A covered firing shed (open front, thatch roof) at the back (+x), a mud lane with
+    three straw butts on posts at the -x end, a rack of bows and a banner pole."""
+    m.box((0, 0, 0.0), (12.0, 8.0, 0.2), "mud")
+    for y in (-3.4, 3.4):  # shed: back wall, posts, roof
+        m.box((3.4, y, 1.5), (0.3, 0.3, 3.0), "timber")
+    m.box((5.3, 0, 1.5), (0.4, 7.2, 3.0), "timber_light")
+    m.box((1.8, 0, 3.05), (4.4, 7.4, 0.2), "timber")
+    gable(m, 2.2, 3.7, 3.1, 1.2, 0.3, "thatch", x_over=0.3)
+    for y in (-2.2, 0.0, 2.2):  # the butts
+        m.box((-5.2, y, 0.9), (0.2, 0.2, 1.8), "timber", taper=0.9)
+        m.box((-5.0, y, 1.5), (0.6, 1.5, 1.5), "thatch", taper=0.85)
+        m.box((-5.35, y, 1.5), (0.1, 0.9, 0.9), "bone")
+        m.box((-5.4, y, 1.5), (0.08, 0.35, 0.35), "team")
+    for y in (-2.2, 0.0, 2.2):  # arrows in the ground along the lane
+        m.box((-1.0, y + 0.5, 0.3), (0.05, 0.05, 0.6), "timber_light", rot=(0, 15, 0))
+    m.box((1.2, 3.8, 0.7), (0.2, 1.6, 0.14), "timber")  # bow rack
+    for y in (3.1, 3.5, 3.9):
+        m.box((1.2, y, 0.9), (0.05, 0.05, 1.5), "timber_light")
+    m.box((-1.0, -2.9, 1.8), (0.14, 0.14, 3.6), "timber_light")  # banner pole and banner
+    m.panel(-1.0, [(-2.9 - 0.07, 3.5), (-2.9 - 1.0, 3.5), (-2.9 - 1.0, 2.3), (-2.9 - 0.55, 2.7), (-2.9 - 0.07, 2.3)], 0.06, "team")
+
+
+@piece("stable")
+def stable(m):
+    """12 x 8 x 5: a long plaster stable with a tiled roof, four stalls with half doors on the -y side, a hay loft
+    door on the -x end, a trough and a hitching rail in front of the stalls."""
+    m.box((0, 0.6, 0.4), (12.0, 6.0, 1.6), "stone_dark")
+    m.box((0, 0.6, 2.2), (11.6, 5.6, 2.4), "plaster")
+    for x in (-5.5, -2.75, 0.0, 2.75, 5.5):
+        for y in (-2.2, 3.4):
+            m.box((x, y, 2.2), (0.3, 0.3, 2.4), "timber")
+    for i, x in enumerate((-4.1, -1.4, 1.4, 4.1)):  # four stalls: dark openings with half doors on the front (-y) side
+        m.box((x, -2.25, 1.9), (2.0, 0.12, 1.8), "dark")
+        m.box((x, -2.35, 1.3), (2.0, 0.12, 0.9), "timber_light")
+    m.prism_x([(-2.9 + 0.6, 3.4), (3.5 + 0.6, 3.4), (0.6, 5.2)], -6.2, 6.2, "tile")
+    m.box((-5.95, 0.6, 2.2), (0.12, 1.6, 1.6), "dark")  # loft door in the end
+    m.box((-5.95, 0.6, 3.5), (0.14, 1.8, 0.2), "timber")
+    m.box((0, -3.0, 0.35), (8.0, 0.5, 0.5), "timber")  # trough
+    m.box((0, -3.0, 0.15), (8.0, 0.2, 0.3), "timber_light")
+    for x in (-3.5, 0.0, 3.5):  # hitching rail
+        m.box((x, -3.8, 0.8), (0.18, 0.18, 1.6), "timber")
+    m.box((0, -3.8, 1.4), (8.0, 0.14, 0.14), "timber")
+    m.box((4.3, 2.0, 4.7), (0.9, 0.9, 1.4), "stone_light")  # chimney
+    m.box((-5.9, 3.0, 4.0), (0.14, 0.14, 2.0), "timber_light")  # banner on the end
+    m.panel(-5.9, [(3.0 - 0.07, 5.0), (3.0 - 1.1, 5.0), (3.0 - 1.1, 3.7), (3.0 - 0.6, 4.1), (3.0 - 0.07, 3.7)], 0.06, "team")
+
+
+@piece("smithy")
+def smithy(m):
+    """10 x 7 x 6: a low stone forge with a slate roof, a big stone chimney on the back, an open front (-x) with the
+    forge, an anvil on a stump, a water barrel and a heap of ingots and charcoal."""
+    m.box((0, 0, 0.4), (10.0, 7.0, 1.6), "stone_dark")
+    m.box((1.0, 0, 2.4), (8.0, 6.6, 2.4), "stone")
+    for y in (-3.3, 3.3):  # open lean-to front: posts and roof
+        m.box((-4.4, y, 1.7), (0.3, 0.3, 3.0), "timber")
+    m.box((-3.4, 0, 3.15), (3.6, 7.0, 0.2), "timber")
+    m.prism_x([(-3.5, 3.1), (3.5, 3.1), (0, 4.6)], -4.6, -2.2, "slate")
+    gable(m, 4.0, 3.3, 3.6, 1.9, 0.5, "slate", x_over=0.4)
+    m.box((3.4, 0, 4.7), (1.6, 1.8, 5.4), "stone_dark", taper=0.8)  # chimney
+    m.box((3.4, 0, 7.4), (1.4, 1.6, 0.3), "stone_light")
+    m.box((-2.9, 0, 2.2), (0.12, 2.2, 1.9), "dark")  # the forge mouth
+    m.box((-3.0, 0, 1.3), (0.5, 2.6, 0.5), "rust")  # glow bed
+    m.box((-5.2, -1.6, 0.4), (0.9, 0.5, 0.5), "iron")  # anvil on a stump
+    m.box((-5.2, -1.6, 0.0), (0.8, 0.8, 0.5), "timber", taper=0.85)
+    m.box((-5.2, -1.6, 0.8), (1.2, 0.45, 0.25), "iron")
+    for (x, y, r) in ((-5.3, 1.6, 0.45), (-4.4, 2.4, 0.4)):  # barrel and crate
+        m.box((x, y, r), (r * 2, r * 2, r * 2), "timber")
+        m.box((x, y, r), (r * 2.15, r * 2.15, 0.1), "iron")
+    for i in range(3):  # ingots
+        m.box((-5.0 + i * 0.3, 0.6, 0.2 + 0.0), (0.5, 0.2, 0.2), "iron")
+    m.box((-5.0, 0.6, 0.4), (0.5, 0.2, 0.2), "iron")
+    m.box((-4.9, 3.0, 1.6), (0.14, 0.14, 3.2), "timber_light")  # banner pole and banner
+    m.panel(-4.9, [(3.0 - 0.07, 3.2), (3.0 - 1.0, 3.2), (3.0 - 1.0, 2.0), (3.0 - 0.55, 2.4), (3.0 - 0.07, 2.0)], 0.06, "team")
+
+
+@piece("farm")
+def farm(m):
+    """12 x 8 x 5: a barn with a thatch roof at the back (+x), a plot of furrows with a scarecrow in front, a haystack
+    and a fence post run along the -y edge."""
+    m.box((0, 0, 0.0), (12.0, 8.0, 0.16), "mud")
+    m.box((3.5, 0, 0.5), (5.0, 7.0, 1.0), "stone_dark")  # barn
+    m.box((3.5, 0, 2.0), (4.8, 6.8, 2.2), "timber_light")
+    for y in (-3.2, 3.2):
+        for x in (1.3, 3.5, 5.7):
+            m.box((x, y, 2.0), (0.25, 0.25, 2.2), "timber")
+    m.prism_x([(-4.0, 3.1), (4.0, 3.1), (0, 5.4)], 1.0, 6.0, "thatch")
+    m.box((1.05, 0, 1.6), (0.12, 2.4, 2.6), "timber")  # big door
+    m.box((1.0, 0, 1.6), (0.08, 0.1, 2.6), "iron")
+    for i in range(5):  # furrows
+        m.box((-3.2, -3.0 + i * 1.5, 0.28), (5.2, 0.45, 0.25), "thatch")
+        m.box((-3.2, -2.25 + i * 1.5, 0.2), (5.2, 0.3, 0.1), "mud")
+    m.box((-1.0, 0.0, 0.85), (0.14, 0.14, 1.7), "timber_light")  # scarecrow
+    m.box((-1.0, 0.0, 1.35), (0.1, 1.3, 0.12), "timber_light")
+    m.box((-1.0, 0.0, 1.85), (0.4, 0.4, 0.4), "cloth")
+    m.box((-1.0, 0.0, 1.5), (0.3, 0.5, 0.7), "cloth_dark", taper=0.8)
+    m.box((-4.8, 2.9, 0.7), (1.8, 1.8, 1.4), "thatch", taper=0.6)  # haystacks
+    m.box((-4.8, 2.9, 1.5), (1.0, 1.0, 0.6), "thatch", taper=0.4)
+    m.box((-4.6, -3.2, 0.5), (1.0, 1.0, 0.8), "thatch", taper=0.6)
+    for x in (-5.5, -3.0, -0.5):  # fence along the -y edge
+        m.box((x, -3.9, 0.6), (0.14, 0.14, 1.2), "timber")
+    m.box((-3.0, -3.9, 0.7), (5.4, 0.1, 0.1), "timber")
+    m.box((-3.0, -3.9, 1.0), (5.4, 0.1, 0.1), "timber")
 
 
 @piece("door")
