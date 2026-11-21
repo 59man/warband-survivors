@@ -143,6 +143,12 @@ grey-rectangle town plan, plain battle ground).
   rear 11 of 33 (test wants half; passes with AI_STALL 30, but then the Dead flood the bridge at 32 s). Next: one
   coherent pass of the AI timing numbers at the new pace (AI_STALL, AI_FLANK_ENGAGED, AI_COVER_TIME, AI_FORM_TIME) by a
   tier-deep agent against all AI tests, then the auto-resolve re-fit (re-fight shards again: the pace moved to 45).
+  Later: 045685e (agent) "a man fighting in the line keeps his foe" (the riders' front hits came from line men re-picking
+  the nearest foe every 0.2 s; 31/31 flank or rear now), suite 936/0; dff215b auto-resolve re-fit (AUTO 23/24, HOLDOUT
+  28/32 met, SIEGE 19/24 0.241). Then siege_balance showed walls_hold 0/5 (gate breaks at 256 s) and the scripted campaign
+  lost at turn 8: gates and towers were unscaled. UNCOMMITTED fix in the worktree: hp_of/dmg_of scale structures too, the
+  gate's hp is x TROOP_HP_SCALE inside BattleSim (r.gate_hp scaled back; HUD shows campaign units). Measuring siege_balance;
+  then re-fight shards + siege grid again ($CLAUDE_JOB_DIR/tmp/siege_grid.sh), selfcheck, docs, merge, owner task.
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
   `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
   `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`
