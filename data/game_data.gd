@@ -526,8 +526,11 @@ const AI_THINK_EVERY := 1.0 # seconds of sim time between a computer side's deci
 const AI_FORM_TIME := 6.0 # seconds before a strong side (odds >= AI_CHARGE_ODDS) closes: it forms up first
 const AI_CHARGE_ODDS := 1.5 # at this odds, and after AI_FORM_TIME, every group charges
 const AI_BROKEN := 0.35 # a foe with this routed share (or nobody fighting) is broken: every group charges
-const AI_STALL := 30.0 # seconds without a death after which a waiting side closes anyway (two sides that both wait)
+const AI_STALL := 30.0 # seconds with almost no deaths (AI_STALL_SHARE) after which a waiting side closes anyway (two sides that both wait)
 const AI_HOLDER_STALL := 120.0 # the same for a strong holder at a river: it waits longer for the foe to come, but not for ever (a person may sit)
+## The stall rule counts a window as quiet when fewer than this share of the living troops died in it (not "nobody died": at
+## the battle pace a trickle of arrows kills a man every half minute and would keep two waiting sides waiting for ever).
+const AI_STALL_SHARE := 0.03
 const AI_RANGED_BEHIND := 6.0 # metres the ranged group stands behind the infantry's rear rank
 const AI_WING_BEHIND := 10.0 # metres the cavalry's two wings stand behind the line's front when no wing point is free
 const AI_ADVANCE_STEP := 8.0 # metres the infantry's anchor moves towards the foe each second while advancing
