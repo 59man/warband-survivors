@@ -223,8 +223,12 @@ func test_hold_engages_near_enemy_then_returns():
 	var u := s.units[0]
 	var g := s.units[1]
 	var p0 := u.pos
-	run(s, 240)
+	var steps := 0
+	while not g.dead and steps < 30 * 120: # the kill takes 45 s at the battle pace
+		s.step()
+		steps += 1
 	T.ok(g.dead, "enemy within 8 m engaged")
+	run(s, 240)
 	T.ok(u.pos.distance_to(p0) < 0.5, "back on its slot")
 
 

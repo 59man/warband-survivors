@@ -95,7 +95,7 @@ func test_damage_with_charge():
 	f[0].run = 10.0
 	var s := u("shooter") # a shooter facing the rider: a front hit
 	s.facing = Vector2.RIGHT
-	T.near(Combat.damage(f[0], s), 66.3, 0.01, "charged hit")
+	T.near(Combat.damage(f[0], s), 66.3 * GameData.TROOP_DMG_SCALE, 0.01, "charged hit") # 66.3 before the battle pace
 
 
 ## A spearman at the origin facing +x and `key` standing `deg` degrees round from its front, 10 m away.

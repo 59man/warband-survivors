@@ -123,9 +123,9 @@ func test_attackers_go_for_the_gate() -> void:
 
 func test_arrows_barely_hurt_the_gate() -> void:
 	var archer := SimUnit.from_data("archer", 0, Vector2.ZERO, 1)
-	T.near(Combat.damage(archer, gate_unit()), 13.0 * 0.1, 0.001, "x0.1")
+	T.near(Combat.damage(archer, gate_unit()), GameData.dmg_of(GameData.UNITS.archer) * 0.1, 0.001, "x0.1")
 	var spear := SimUnit.from_data("spearman", 0, Vector2.ZERO, 1)
-	T.near(Combat.damage(spear, gate_unit()), 15.0, 0.001, "melee in full")
+	T.near(Combat.damage(spear, gate_unit()), GameData.dmg_of(GameData.UNITS.spearman), 0.001, "melee in full")
 
 
 func test_city_falls_when_the_keep_is_held() -> void:

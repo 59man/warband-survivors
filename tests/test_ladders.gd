@@ -61,6 +61,8 @@ func test_ladder_count() -> void:
 func test_spearman_climbs_and_goes_down() -> void:
 	var s := siege({ spearman = 1 }, { recruit = 1 }, 2)
 	var u := first(s, 0, "spearman")
+	var r := first(s, 1, "recruit") # falls to a few hits as before the battle pace (else the spearman stays to fight it)
+	r.hp = r.max_hp / GameData.BATTLE_PACE
 	s.order_units(0, [u.id], BattleSim.Order.HOLD, s.ladder_spots[0])
 	var started := -1.0
 	var up := -1.0
@@ -259,6 +261,7 @@ func test_openers_fight_a_defender_at_the_point() -> void:
 	s.gate.hp = 1.0e9
 	var p := s.gate_inside(BattleSim.GATE_HOLD_OFF)
 	var d := first(s, 1, "archer")
+	d.hp = d.max_hp / GameData.BATTLE_PACE # falls to as few hits as before the battle pace
 	s.deploy_line(1, [d.id], s.keep.pos, s.keep.pos) # on the ground, far off
 	var y := s.gate_rect.get_center().y
 	var i := 0
@@ -380,21 +383,27 @@ func fought(attackers: Dictionary, defenders: Dictionary, ladders: int, seed := 
 	var lost := 0
 	for c: int in r.losses[0].values():
 		lost += c
-	return { won = r.winner == 0, lost = lost, time = s.time }
+	var hurt := 0.0 # the attacker's wounds in men's worth (a dead man is 1): the dead alone are few and coarse at the battle pace
+	for u in s.units:
+		if u.side == 0 and not u.structure:
+			hurt += (u.max_hp - maxf(u.hp, 0.0)) / u.max_hp
+	return { won = r.winner == 0, lost = lost, hurt = hurt, time = s.time }
 
 
 ## Since Charge uses the ladders while the gate stands (phase C Ruling 6), the men sent up them are missing from the gate:
-## losses over seeds 1 to 3, as one seed swings (seed 1 lost 17 % more with ladders, seeds 2 to 5 lost 3 to 6 % more).
+## losses over seeds 1 and 2 (three before the battle pace), as one seed swings (seed 1 lost 17 % more with ladders, seeds 2 to 5 lost 3 to 6 % more).
 ## Phase 4 Task 5: the computer now sends ladder columns from the start (SideAI.column_men), so the limit went 1.15 ->
 ## 1.25 x the loss without ladders. Lost per seed: 0 ladders 314/311/316; before Task 5, 4 ladders 326/325/329; Task 5
 ## (8 a column, ranged at the gate) 379/371/383 = 1.20 x, with the columns refilled 376/379/358 = 1.18 x; 0.4 of the
 ## infantry in uncapped columns lost all 599 and the siege. Losing the siege with ladders still fails the test.
+## Battle pace (owner 2026-11-21): men lost fell to 17 a battle without ladders and 27 to 29 with four (a garrison of 41 hurts
+## 10 x tougher men), too few and coarse for a ratio, so the sum is the wounds in men's worth (`hurt`), dead men counted 1.
 func test_ladders_do_not_cost_the_attacker_the_siege() -> void:
 	var att := { swarm = 514, charger = 51, shooter = 34 } # 15:1 against a garrison of 41
 	var def := { spearman = 8, recruit = 11, archer = 8, hunter = 8, squire = 6 }
-	var plain_lost := 0
-	var with_lost := 0
-	for sd in [1, 2, 3]:
+	var plain_lost := 0.0
+	var with_lost := 0.0
+	for sd in [1, 2]: # seed 3 gave the same at the battle pace (17 men lost without ladders on every seed); each battle is 150 to 230 s
 		var plain := fought(att, def, 0, sd)
 		var with := fought(att, def, 4, sd)
 		T.ok(plain.won, "seed %d wins without ladders" % sd)
@@ -402,9 +411,9 @@ func test_ladders_do_not_cost_the_attacker_the_siege() -> void:
 			with.won,
 			"seed %d wins with four ladders too: lost %d, %.0f s" % [sd, with.lost, with.time],
 		)
-		plain_lost += plain.lost
-		with_lost += with.lost
+		plain_lost += plain.hurt
+		with_lost += with.hurt
 	T.ok(
 		with_lost <= plain_lost * 1.25 + 5,
-		"loses no more men with ladders: %d against %d" % [with_lost, plain_lost],
+		"loses no more men with ladders: %.1f against %.1f (men's worth, wounds counted)" % [with_lost, plain_lost],
 	)

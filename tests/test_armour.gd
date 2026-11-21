@@ -99,6 +99,7 @@ func test_a_siege_gate_and_towers_get_no_smithy() -> void:
 
 
 ## Ruling: armour - pierce <= 0 gives exactly 1.0, so the field preset with smithy 0 keeps the hash test_sim_core pins.
+## (The pin follows test_sim_core: the battle pace changed it on purpose.)
 func test_no_smithy_keeps_the_same_battle() -> void:
 	var st := Presets.make("field", 1, 1.0)
 	for d in st.sides:
@@ -106,13 +107,13 @@ func test_no_smithy_keeps_the_same_battle() -> void:
 	var s := BattleSim.new(st)
 	for i in 900:
 		s.step()
-	T.eq(s.state_hash(), 3481769580, "same field result as before armour")
+	T.eq(s.state_hash(), 267023263, "same field result as before armour")
 	var st2 := Presets.make("field", 1, 1.0)
 	st2.sides[0].smithy = 1
 	var s2 := BattleSim.new(st2)
 	for i in 900:
 		s2.step()
-	T.ok(s2.state_hash() != 3481769580, "a smithy changes the battle")
+	T.ok(s2.state_hash() != 267023263, "a smithy changes the battle")
 
 
 func test_auto_resolve_odds_rise_with_a_smithy() -> void:

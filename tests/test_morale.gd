@@ -2,8 +2,8 @@ extends RefCounted
 ## Morale, routing, rally and the end of a field battle (phase 3 Task 2). Direct calls of _hit, _shake and _think
 ## keep each rule on its own; the stepped tests run the whole sim.
 
-const MORALE_STATE_SKIRMISH := 714866701 # 1359149996 -> 714866701 and siege 2836829270 -> 516847146 by the owner's slower bows (2026-11-21) on purpose; state_hash after 300 steps, seed 1, before morale existed (phase 3 after Task 1); 3289519271 -> 1359149996 and the siege hash 1697559780 -> 3216371890 by phase 4 Task 3 (bow reach and fire rate) on purpose
-const MORALE_STATE_SIEGE := 516847146 # 3216371890 -> 2836829270 by phase 4 Task 5 on purpose: the siege preset brings 2 ladders
+const MORALE_STATE_SKIRMISH := 2271303924 # battle pace (owner 2026-11-21: troop hp x10, dmg x0.2) changed it on purpose: 714866701 -> 2271303924 and siege 516847146 -> 1691041733; 1359149996 -> 714866701 and siege 2836829270 -> 516847146 by the owner's slower bows (2026-11-21) on purpose; state_hash after 300 steps, seed 1, before morale existed (phase 3 after Task 1); 3289519271 -> 1359149996 and the siege hash 1697559780 -> 3216371890 by phase 4 Task 3 (bow reach and fire rate) on purpose
+const MORALE_STATE_SIEGE := 1691041733 # 3216371890 -> 2836829270 by phase 4 Task 5 on purpose: the siege preset brings 2 ladders
 
 
 func side(faction: String, units: Dictionary, at: Vector2, hero := "") -> Dictionary:
@@ -92,8 +92,8 @@ func test_flank_rear_and_front_hits() -> void:
 	for v: SimUnit in [front, flank, rear]:
 		s._hit(att, v)
 	T.eq(front.morale, front.max_morale, "front hit costs nothing")
-	T.near(flank.morale, flank.max_morale - GameData.MORALE.flank_hit * GameData.MORALE.loss_scale, 0.001, "flank hit")
-	T.near(rear.morale, rear.max_morale - GameData.MORALE.rear_hit * GameData.MORALE.loss_scale, 0.001, "rear hit")
+	T.near(flank.morale, flank.max_morale - GameData.MORALE.flank_hit / GameData.BATTLE_PACE * GameData.MORALE.loss_scale, 0.001, "flank hit")
+	T.near(rear.morale, rear.max_morale - GameData.MORALE.rear_hit / GameData.BATTLE_PACE * GameData.MORALE.loss_scale, 0.001, "rear hit")
 
 
 func test_an_arrow_never_costs_morale_by_side() -> void:
@@ -114,7 +114,7 @@ func test_a_charge_that_lands_costs_charged() -> void:
 	att.run = 10.0
 	T.ok(Combat.charge_applies(att, v), "the charge applies (archers do not brace)")
 	s._hit(att, v)
-	T.near(v.morale, v.max_morale - GameData.MORALE.charged * GameData.MORALE.loss_scale, 0.001, "charged, front hit")
+	T.near(v.morale, v.max_morale - GameData.MORALE.charged / GameData.BATTLE_PACE * GameData.MORALE.loss_scale, 0.001, "charged, front hit")
 
 
 func test_outnumbered_unit_loses_morale_per_second() -> void:
@@ -129,7 +129,7 @@ func test_outnumbered_unit_loses_morale_per_second() -> void:
 	for i in 6:
 		put(s, s.units[3 + i], Vector2(50.4 + 0.4 * i, 50.8 + 0.2 * (i % 2)))
 	think_now(s, u)
-	T.near(u.morale, u.max_morale - GameData.MORALE.outnumber_rate * GameData.MORALE.loss_scale * 0.2, 0.001, "6 foes against 2 friends for 0.2 s")
+	T.near(u.morale, u.max_morale - GameData.MORALE.outnumber_rate / GameData.BATTLE_PACE * GameData.MORALE.loss_scale * 0.2, 0.001, "6 foes against 2 friends for 0.2 s")
 
 
 func test_evenly_matched_unit_loses_nothing() -> void:
@@ -165,7 +165,7 @@ func test_calm_unit_recovers_and_the_hero_helps() -> void:
 	think_now(s, u)
 	T.near(
 		u.morale,
-		10.0 + (GameData.MORALE.recover_rate + GameData.MORALE.hero_aura_rate) * 0.2,
+		10.0 + (GameData.MORALE.recover_rate + GameData.MORALE.hero_aura_rate / GameData.BATTLE_PACE) * 0.2,
 		0.001,
 		"calm and by the hero",
 	)
@@ -192,7 +192,7 @@ func test_hero_fall_shakes_every_own_unit_and_the_hero_never_routs() -> void:
 	put(s, s.units[1], Vector2(10, 10)) # far from the hero: still shaken
 	put(s, s.units[2], Vector2(31, 50))
 	s._build_grids()
-	hero.hp = 1.0
+	hero.hp = 0.01 # a swarm hit is below 1 hit point at the battle pace
 	s._hit(s.units[3], hero)
 	T.ok(hero.dead, "hero died")
 	for i in [1, 2]:
@@ -208,7 +208,7 @@ func test_last_death_is_the_time_of_the_latest_death() -> void:
 	T.eq(s.last_death, 0.0, "none yet")
 	s.time = 5.0
 	put(s, s.units[1], Vector2(61, 50))
-	s.units[0].hp = 1.0
+	s.units[0].hp = 0.01 # a swarm hit is below 1 hit point at the battle pace
 	s._hit(s.units[1], s.units[0])
 	T.eq(s.last_death, 5.0, "latest death")
 
@@ -276,9 +276,9 @@ func test_loss_scale() -> void:
 	put(s, v, Vector2(50, 50), Vector2.UP)
 	put(s, s.units[1], Vector2(52, 50))
 	s._hit(s.units[1], v)
-	T.near(v.max_morale - v.morale, GameData.MORALE.flank_hit * 0.65, 0.001, "a flank hit costs flank_hit x 0.65")
+	T.near(v.max_morale - v.morale, GameData.MORALE.flank_hit / GameData.BATTLE_PACE * 0.65, 0.001, "a flank hit costs flank_hit x 0.65 / BATTLE_PACE")
 	s._shake(v, 10.0)
-	T.near(v.max_morale - v.morale, (GameData.MORALE.flank_hit + 10.0) * 0.65, 0.001, "every _shake is scaled")
+	T.near(v.max_morale - v.morale, (GameData.MORALE.flank_hit / GameData.BATTLE_PACE + 10.0) * 0.65, 0.001, "every _shake is scaled")
 
 
 ## A Dead ghoul and a human spearman 8 m off (inside calm_r, so nothing recovers); the ghoul is the unit under test.
@@ -304,7 +304,7 @@ func test_dead_crumble() -> void:
 	T.eq(s.sides[1].bands[g.band].order, BattleSim.Order.CHARGE, "it takes orders and keeps its order")
 	var hp0 := g.hp
 	s._morale_step(g)
-	T.near(hp0 - g.hp, GameData.MORALE.crumble_rate * g.max_hp * BattleSim.THINK_EVERY * BattleSim.STEP, 0.0001, "loses crumble_rate x max_hp per second")
+	T.near(hp0 - g.hp, GameData.MORALE.crumble_rate / GameData.BATTLE_PACE * g.max_hp * BattleSim.THINK_EVERY * BattleSim.STEP, 0.0001, "loses crumble_rate x max_hp per second")
 	T.ok(g.crumbling, "still crumbling at 0 morale")
 	g.morale = GameData.MORALE.waver_at * g.max_morale + 1.0
 	hp0 = g.hp
@@ -328,14 +328,15 @@ func test_crumble_ends() -> void:
 	f.hp = 1.0e9
 	s._shake(g, g.max_morale * 10.0)
 	var steps := 0
-	while not s.over() and steps < 60 * 30:
+	var secs := 1.0 / (GameData.MORALE.crumble_rate / GameData.BATTLE_PACE) # 1250 s at the battle pace
+	while not s.over() and steps < (secs + 30.0) * 30:
 		s.step()
 		steps += 1
 	T.ok(g.dead, "the crumbling ghoul died")
 	T.ok(not g.fled, "it did not run")
 	T.ok(s.over(), "the battle ended")
 	T.eq(s.winner(), 0, "the other side won")
-	T.near(steps / 30.0, 1.0 / GameData.MORALE.crumble_rate, 1.5, "in max_hp / (crumble_rate x max_hp) seconds")
+	T.near(steps / 30.0, secs, 1.5, "in max_hp / (crumble_rate / BATTLE_PACE x max_hp) seconds")
 	T.eq(events_of(s, "death").size(), 1, "one death event")
 
 

@@ -169,7 +169,7 @@ func test_a_fought_battle_scales_a_hungry_sides_damage() -> void:
 	st.sides[1].hungry = true
 	var sim := BattleSim.new(st)
 	for u in sim.units:
-		var want: float = GameData.UNITS[u.key].dmg * (GameData.HUNGRY_DMG if u.side == 1 else 1.0)
+		var want: float = GameData.dmg_of(GameData.UNITS[u.key]) * (GameData.HUNGRY_DMG if u.side == 1 else 1.0)
 		T.near(u.dmg, want, 0.0001, "%s of side %d" % [u.key, u.side])
 
 

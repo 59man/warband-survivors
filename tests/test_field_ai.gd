@@ -55,10 +55,11 @@ func hill(at: Vector2, r := 12.0) -> Array[Dictionary]:
 func test_power_counts_fighting_units_only() -> void:
 	var s := duel({ spearman = 20 }, { spearman = 10, archer = 4 })
 	var d: Dictionary = GameData.UNITS.spearman
-	var one: float = d.dmg / d.attack_time * GameData.AI_CLASS_DPS.inf
+	var one: float = GameData.dmg_of(d) / d.attack_time * GameData.AI_CLASS_DPS.inf
+	var hp := GameData.hp_of(d)
 	T.near(
 		SideAI.power(s, 0),
-		20.0 * one * 20.0 * d.hp,
+		20.0 * one * 20.0 * hp,
 		1.0,
 		"Lanchester: summed dps x summed hit points",
 	)
@@ -70,7 +71,7 @@ func test_power_counts_fighting_units_only() -> void:
 	for i in 10:
 		s.units[i].routed = false
 		s.units[i].dead = true
-	T.near(SideAI.power(s, 0), 10.0 * one * 10.0 * d.hp, 1.0, "dead units do not count")
+	T.near(SideAI.power(s, 0), 10.0 * one * 10.0 * hp, 1.0, "dead units do not count")
 	var gone := duel({ spearman = 1 }, { })
 	T.eq(SideAI.power(gone, 1), 0.0, "no units, no power")
 	T.ok(SideAI.odds(gone, 0) > 1000.0, "against nobody the odds are huge")
@@ -370,9 +371,9 @@ func test_two_sides_that_both_wait_close_by_the_stall_rule() -> void:
 	run_to(s, GameData.AI_STALL + 2.0)
 	T.eq(s.sides[0].plan.stance, "charge", "closes after the stall")
 	T.eq(s.sides[1].plan.stance, "charge", "both close")
-	run_to(s, 600.0)
+	run_to(s, 1500.0) # 349 s at the battle pace
 	T.ok(s.over(), "the battle ends")
-	T.ok(s.time < 300.0, "long before the cap (%.0f s)" % s.time)
+	T.ok(s.time < 900.0, "long before the cap (%.0f s)" % s.time)
 
 
 func test_a_broken_foe_makes_every_group_charge() -> void:
@@ -409,12 +410,12 @@ func test_odd_armies_do_not_error() -> void:
 	]
 	for c: Array in cases:
 		var s := duel(c[0], c[1])
-		for i in 30 * 400:
+		for i in 30 * 1500: # at the battle pace the longest (12 archers a side) ends at 862 s
 			if s.over():
 				break
 			s.step()
 		T.ok(s.over(), "ends: %s against %s" % [str(c[0]), str(c[1])])
-		T.ok(s.time < 400.0, "and not at the cap (%.0f s): %s" % [s.time, str(c[0])])
+		T.ok(s.time < 1500.0, "and not at the cap (%.0f s): %s" % [s.time, str(c[0])])
 
 
 func test_a_side_with_no_foe_in_sight_does_nothing_odd() -> void:

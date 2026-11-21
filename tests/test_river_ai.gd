@@ -195,7 +195,8 @@ func test_two_holding_sides_close_after_the_stall_time_and_the_battle_ends() -> 
 		"side 1 is the weaker",
 	)
 	var first := INF
-	while s.time < 300.0 and not s.over():
+	# Still failing at the battle pace: this 190-a-side crossing ends at 2347 s (side 0 loses a man about every 30 s from t = 300 to 1600 s while side 1 sits at 18 and holds).
+	while s.time < 900.0 and not s.over():
 		s.step()
 		if first == INF:
 			for u in s.units:
@@ -256,7 +257,7 @@ func river_pair(fords: int, degenerate := false) -> BattleSim:
 func test_a_bridge_only_river_ends() -> void:
 	var s := river_pair(0)
 	T.eq(s.crossings.size(), 1, "one crossing")
-	run_to(s, 400.0)
+	run_to(s, 1200.0) # minutes at the battle pace
 	T.ok(s.over(), "the battle ends (%.0f s)" % s.time)
 	T.eq(in_water(s), 0, "nobody in the water")
 

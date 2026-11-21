@@ -76,7 +76,7 @@ func test_ranged_units_have_min_reach_and_melee_dmg() -> void:
 		var u := SimUnit.from_data(k, 0, Vector2.ZERO, 0)
 		if u.ranged:
 			T.eq(u.min_reach, 4.0, k + " min_reach")
-			T.near(u.melee_dmg, 0.4 * d.dmg, 0.0001, k + " melee_dmg is 0.4 x dmg")
+			T.near(u.melee_dmg, 0.4 * GameData.dmg_of(d), 0.0001, k + " melee_dmg is 0.4 x dmg")
 		else:
 			T.eq(u.min_reach, 0.0, k + " melee has no min_reach")
 
