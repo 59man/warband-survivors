@@ -129,6 +129,13 @@ grey-rectangle town plan, plain battle ground).
   sides computer: pace 10 -> mirror 45-54 s (whole armies get into contact, so time grows less than the pace); pace 40 ->
   186-189 s; pace 50 (hp x10, dmg x0.2, chosen) -> mirror 199-215 s, field (lopsided) 91 s. Next: tests, sieges (gate
   ~5x slower, towers relatively stronger, SIEGE_TIME_LIMIT 900 s), auto-resolve re-fight + re-fit, campaign, docs, merge.
+  2026-11-21 evening: tests re-timed (ce531d6, 934/936); stall rule now "deaths in the window < AI_STALL_SHARE 3 % of
+  living troops" (bd18045; a trickle of arrow deaths kept two waiting sides waiting, 2347 s). OPEN: cavalry charges decide
+  nothing at the new pace (one first-hit multiplier is ~1/300 of a kill); pace-scaling the bonus makes every 6 m melee
+  re-run a x21 hit. A tier-deep agent is designing a "fresh charge" rule (targets: test_flank_ai as written, mirror
+  180-300 s). Reference old-pace flank duel: side 1 routs 0.38 at 22 s. Then: auto-resolve re-fit (shards re-fought at
+  pace 50: AUTO 22/24 0.246, HOLDOUT 22/32, SIEGE 17/24 0.250; field fit found rng 2, cav 0.5, loss 2.0, jitter 0.3:
+  12/12 + 15/16; siege knobs need a hand grid), siege_balance, scripted campaign, docs, merge, owner task.
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
   `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
   `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`
