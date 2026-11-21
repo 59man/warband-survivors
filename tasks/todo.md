@@ -122,6 +122,13 @@ grey-rectangle town plan, plain battle ground).
   (mirror-like), like Total War / Bannerlord; lopsided battles may stay short. Today: mirror 13.6 s, field 16.6 s, siege
   20 s, defence 39 s (scripted, size 1). His idea: more health per unit. Then re-fight and re-fit auto-resolve (the
   slower bows already moved it), re-check siege_balance, gate times, morale, the scripted campaign; tell him the numbers.
+  Owner's pick (2026-11-21, asked in session): "Health + less damage mix", speeds unchanged. IN PROGRESS on branch
+  `battle-pace` (worktree `.claude/worktrees/phase-4`): `GameData.TROOP_HP_SCALE` / `TROOP_DMG_SCALE` (troops and Captain,
+  not gates or towers; read through `hp_of` / `dmg_of` in `SimUnit.from_data` and `AutoResolve._totals`), `BATTLE_PACE` =
+  their ratio divides morale's in-combat costs and rates (flank, rear, charged, outnumbered, aura, crumble). Measured, all
+  sides computer: pace 10 -> mirror 45-54 s (whole armies get into contact, so time grows less than the pace); pace 40 ->
+  186-189 s; pace 50 (hp x10, dmg x0.2, chosen) -> mirror 199-215 s, field (lopsided) 91 s. Next: tests, sieges (gate
+  ~5x slower, towers relatively stronger, SIEGE_TIME_LIMIT 900 s), auto-resolve re-fight + re-fit, campaign, docs, merge.
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
   `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
   `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`
