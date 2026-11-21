@@ -591,3 +591,31 @@ Review of 905d3c2..9ebd0d9 (one Important, twelve minors). All fixed; red test f
 Screenshots (all three town plans with every building, looked at): `build/shots/p4fix/town_village.png`, `town_town.png`,
 `town_city.png` (the city's 7th place shows as "Free place"; the village shows the three it holds, the other buildings
 are ghosts as for an old save). A tooltip cannot be shot on the virtual display; the tests read its text.
+
+## Owner notes of task 23 (2026-11-21, main session)
+
+The owner played Part 1 on `main` and wrote three notes; built on `phase-4` before the close:
+
+1. "Button for menu in campaign map": a "Game menu" plate beside Help in the map's top bar (`MapScreen.menu_pressed`,
+   `CampaignScene.open_menu`, as Esc / Start). Not "Menu": that is the pad button's name, and `test_no_key_hints` rejects a
+   label that reads as a key. Test: `test_ingame_menu_saves_and_loads` presses the plate.
+2. "Archer should take longer between shots": hunter `attack_time` 2.2 -> 3.3 s, archer 2.0 -> 3.0 s (x1.5; the Hexer stays
+   3.0, it is the Dead's and the owner named archers). Pinned hashes moved on purpose (field, skirmish, siege);
+   `test_a_weak_side_outshot_advances_and_engages` needs 28 archers, not 20, to keep its odds (0.83 / 1.21).
+   It also showed an AI gap: at a river the holder's riders, once two Dead stepped onto their bank, charged and chased
+   across the water for good. `SideAI._river` now lets them charge only while a foe stands on their own bank's dry ground,
+   else they go back to their rest point (`_foe_on_bank`). `test_a_holder_makes_no_new_band_for_the_same_point` now checks
+   the post holders only (a flank charge is a new order, not a re-band).
+3. "Formation availability in pre battle stage": the formation plates and F5 to F10 work while placing the army.
+   `BattleSim.deploy_shape` (before the first step only) runs `set_shape` and stands the band in its figure at once
+   (`Formations.hold`, kept in the deploy zone); `Battle.set_shape` uses it in deployment. In deployment the command bar
+   shows only the formation plates, enabled for any selection (a shape halts unplaced troops where they stand, as placing
+   them does), and the Start panel moved up above them. Tests: `test_a_shape_before_the_start_stands_at_once`,
+   `test_formation_plates_and_keys_work_in_deployment` (the overlap check failed before the panel moved). Help text:
+   "the formation keys and plates work too".
+
+Checks: selfcheck exit 0, 936 tests; mirror 13.6 s, field 16.6 s (the owner's next note: battles too short).
+Auto-resolve on 12 re-fought shards: AUTO 23/24 (0.130), AUTO_HOLDOUT 25/32 (0.101, was 27), AUTO_SIEGE 23/24 (0.179,
+was 0.168), AUTO_LOSER 0.115. Not re-fitted: the battle-length change (owner, same day) changes every fight again and
+re-fits after it. Screenshots: `build/shots/n23/c_map.png` (Game menu plate), `b_deploy.png`, `deploy_shapes.png`
+(plates under the Start panel; a headless print showed the wedge 1 to 15 wide, point to the foe, at t = 0).

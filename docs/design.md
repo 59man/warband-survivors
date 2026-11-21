@@ -125,27 +125,32 @@ comparison of army strength with some chance; it is refined only if its results 
 **(owner)** Each city has set places for its walls, gate, towers and buildings. You decide what to build and
 upgrade, not where. What is built is really there in 3D when the city is fought over.
 
-**(proposal)** A city has a size class (village, town, city) that sets how many building places it has. The home
-city starts as a town. Cities you conquer keep their layout and whatever survived the assault.
+**(built, phase 4)** A city has a size class (village, town, city) that sets how many building places it has:
+3, 5 and 7 (`CityLayouts` `places`). The keep, wall, gate and towers have their own spots; every other building takes
+a free place when first built, in build order, and a town with no free place cannot start a new building. A
+captured city keeps its buildings and their places, and the siege battle stands each one in its place in 3D.
 
-### 7.2 Buildings, first set (proposal)
+### 7.2 Buildings, first set (built in phase 4 but for the war college)
 | Building | Effect in the campaign | Effect in battle |
 |---|---|---|
 | Keep | City level; unlocks building places and higher building levels | The last strongpoint; if it falls, the city falls |
 | Walls | Level sets wall strength | Wall sections block the way and carry your ranged troops |
 | Gate | Level sets gate strength | The weak point attackers go for |
 | Towers | Number and level | Shoot attackers within range |
-| Barracks | Recruit and promote infantry | – |
-| Range | Recruit and promote ranged troops | – |
-| Stable | Recruit and promote cavalry | – |
-| Smithy | Better weapons and armour for troops recruited here | – |
+| Barracks | Recruit infantry; level 2 promotes troops | – |
+| Range | Recruit ranged troops | – |
+| Stable | Level 2 recruits cavalry | – |
+| Smithy | – | +1 / +2 armour for every troop of the faction, the Captain too |
 | Market | Gold per turn | – |
 | War college | Enables research; level sets research speed | – |
 | Farms | Raise the number of troops the city can support | – |
 
-### 7.3 Economy (proposal)
+### 7.3 Economy (built, phase 4)
 - One currency, **gold**: from markets, from owned cities, and from battles won.
-- Troops cost gold to recruit and a small upkeep each turn. Farms set how many troops a city can support.
+- Troops cost gold to recruit and a small upkeep each turn (`upkeep` per unit type). A faction supports
+  `CampaignData.SUPPORT_BASE` troops plus what its farms add (a unit's `food` says how much of a troop it counts for);
+  troops above that pay `OVER_SUPPORT_UPKEEP` times their upkeep. When gold would go below 0 every army and garrison
+  loses `DESERT_SHARE` of each troop type (desertion).
 - Deliberately simple. More resources can be added later if the city feels thin.
 
 ### 7.4 Research
@@ -316,14 +321,14 @@ and will be tuned by playing; the mechanics are the design. They apply to every 
 | Speed | Movement on open ground |
 | Charge | Multiplier on the first hit after a run (melee units only) |
 | Size | Body radius, for crowding and formations |
-| Armour | Reduces damage taken (to be built) |
-| Armour piercing | Share of the unit's damage that ignores armour (to be built) |
+| Armour | Reduces damage taken: x (1 - 0.12 x (armour - pierce)), from the smithy (phase 4) |
+| Armour piercing | Armour points the unit's hits ignore (phase 4; all units 0 for now) |
 | Morale | How much it endures before it breaks and runs (built in phase 3; the Dead crumble instead, phase C) |
 | Tier, cost, upkeep | Place in the roster and price |
 | Promotes to | The next tier, after surviving enough battles |
 
 A final hit is: damage x class counter x charge bonus x terrain modifiers x flank or rear bonus (built in phase 3)
-x the target's shape protection, and once built, reduced by the target's armour.
+x the target's shape protection x the armour factor (phase 4).
 
 **Class counters (rock-paper-scissors).** Infantry beats Cavalry beats Ranged beats Infantry.
 - With the advantage: x1.5 damage. Against your counter: x0.7.
@@ -410,8 +415,15 @@ rules below are proposals and will be tuned by playing.
 *Formation shapes*
 - A group can be told its shape as well as its order: **line** (the default), **shield wall** (close ranks, slow,
   better against arrows and charges, infantry only), **loose** (spread out, safer from arrows, weak in melee).
-- More shapes (square against cavalry, wedge for cavalry) can come with research.
-- Chosen from the order menu; keys in the Bannerlord manner.
+- Built in phase 4: **hollow square** and **ring** (every man on the edge facing out: no flank or rear hits, slow,
+  steady against a charge) and **wedge** (point first: charge hits x1.25, takes x1.2 flank hits, keeps its shape on
+  Charge). Research may gate them later.
+- Chosen from the command bar's plates or the keys (F5 to F10), in battle and while placing the army before it starts
+  (owner 2026-11-21: there the band stands in the shape at once).
+
+*Bows* (phase 4): hunter 50 m, Hexer 60 m, archer 75 m, towers 80 m; 90 m is kept for a tier-3 shooter. Inside 4 m a
+bowman fights in melee at 0.4 x damage. Seconds between shots: hunter 3.3, archer 3.0, Hexer 3.0 (owner 2026-11-21:
+bows shoot slower than the phase 4 Part 1 2.2 / 2.0).
 
 *Armour and weapon types*
 - Armour reduces damage taken. Each unit's damage has a share that pierces armour.

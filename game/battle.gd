@@ -9,7 +9,7 @@ extends Node
 ## PAD_BOX_HOLD seconds while the camera moves, draws a box from the crosshair's first ground point; Y adds; B clears.
 ## A battle with a human side starts with `deploying`: the sim waits until the HUD's Start button (deploy_start) begins
 ## the battle; the selection is placed with a right click (a point) or a right drag (a line) through sim.deploy_line,
-## the side's deploy_zone is drawn on the ground. Camera, selection and pause work, orders do not.
+## the side's deploy_zone is drawn on the ground. Camera, selection, pause and formations work, other orders do not.
 ## Going back: Esc (the pause panel continues, the result panel leaves) and pad B (leaves from both), plus the panels'
 ## Leave / Back buttons that Enter or A press when focused. Enter itself never leaves.
 ## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), _deploy_drag.png (a right drag in deployment), <prefix>_1s.png, _15s.png, _groups.png (control groups as cards in the command bar), _ranges.png (Space held; in a siege also _ranges_towers.png), _drag.png (mid-drag), _tooltip.png (the pointer on the Charge plate) and _help.png, _help2.png, _help3.png, _help4.png, _help5.png, _help6.png (the help pages), then quits.
@@ -304,7 +304,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 ## Runs order action `action` of Controls (hold, follow, charge, halt, shape_<GameData.SHAPES key>, ability) for the
 ## person's selection: the one path for the keys, the pad and the command bar's plates. Hold stands at the mouse pointer,
-## or at the crosshair in the screen centre when `at_centre`. None of them runs in deployment.
+## or at the crosshair in the screen centre when `at_centre`. In deployment only the shapes run (set_shape).
 func run_order(action: StringName, at_centre := false) -> void:
 	if human < 0:
 		return
@@ -426,12 +426,19 @@ func order(kind: int, point := Vector2.ZERO, facing := Vector2.ZERO, width := 0)
 		_slow_tick()
 
 
-## Gives the selection formation shape `shape` (GameData.SHAPES key), as BattleSim.set_shape.
+## Gives the selection formation shape `shape` (GameData.SHAPES key), as BattleSim.set_shape; in deployment the
+## units stand in it at once (BattleSim.deploy_shape).
 func set_shape(shape: String) -> void:
-	if human >= 0 and not deploying:
+	if human < 0:
+		return
+	if deploying:
+		if not sim.deploy_shape(human, selection, shape):
+			return
+		view.snap_units()
+	else:
 		sim.set_shape(human, selection, shape)
-		audio.order_given()
-		_slow_tick()
+	audio.order_given()
+	_slow_tick()
 
 
 ## Selects a whole group of GameData.GROUPS, or "all". It follows the group (units that join later too).

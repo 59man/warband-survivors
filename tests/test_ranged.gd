@@ -41,9 +41,9 @@ func test_reach_values() -> void:
 	T.eq(GameData.UNITS.tower.reach, 80.0, "towers outrange every bow")
 
 
-func test_fire_is_half_as_fast() -> void:
-	T.near(GameData.UNITS.hunter.attack_time, 2.2, 0.0001, "hunter")
-	T.near(GameData.UNITS.archer.attack_time, 2.0, 0.0001, "archer")
+func test_bows_shoot_slowly() -> void: # owner 2026-11-21: slower than phase 4's 2.2 / 2.0
+	T.near(GameData.UNITS.hunter.attack_time, 3.3, 0.0001, "hunter")
+	T.near(GameData.UNITS.archer.attack_time, 3.0, 0.0001, "archer")
 	T.near(GameData.UNITS.shooter.attack_time, 3.0, 0.0001, "hexer")
 
 

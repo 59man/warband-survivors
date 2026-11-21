@@ -100,6 +100,7 @@ func _ready() -> void:
 	map.end_turn_pressed.connect(_end_turn)
 	map.city_opened.connect(show_city)
 	map.army_moved.connect(_after_move)
+	map.menu_pressed.connect(open_menu)
 	city_screen = CityScreen.new()
 	city_screen.visible = false
 	_layer.add_child(city_screen)

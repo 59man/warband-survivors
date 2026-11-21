@@ -34,7 +34,7 @@ result, and checks the evidence itself before the next task starts (superpowers:
 | B. Siege rework (2026-11-16) | **built 2026-11-17**, merged to `main`; owner playtest with task 17 (`docs/user_task.md`) | `docs/plans/phase-b-siege-rework.md` |
 | 3. Battle depth | **built 2026-11-17**, merged to `main`; owner playtest with tasks 17 and 19 (`docs/user_task.md`) | `docs/plans/phase-3-battle-depth.md` |
 | C. Owner fixes and UI pass (2026-11-17) | **built 2026-11-18**, merged to `main`; owner playtest task 21 (`docs/user_task.md`) | `docs/plans/phase-c-fixes-and-ui.md` |
-| 4. Owner notes (task 21) + City depth | **approved 2026-11-19** (owner: auto approve); Part 1 (owner notes) built and merged to `main` 2026-11-20, owner playtest task 23; Part 2 (City depth) building on branch `phase-4` | `docs/plans/phase-4-notes-and-city.md` |
+| 4. Owner notes (task 21) + City depth | **built and merged to `main` 2026-11-21** (Part 1 2026-11-20; Part 2 City depth and the owner's task 23 notes 2026-11-21); owner playtest task 24 | `docs/plans/phase-4-notes-and-city.md` |
 | 6. Map depth | not planned | – |
 | 7. Roster | not planned | – |
 | 8. Playable factions | not planned | – |

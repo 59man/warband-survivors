@@ -415,6 +415,8 @@ func test_ingame_menu_saves_and_loads() -> void:
 	_key(KEY_ESCAPE)
 	_key(KEY_ESCAPE)
 	T.ok(not s.menu_open, "Esc again closes it")
+	(s.map.find_child("Menu", true, false) as Button).pressed.emit()
+	T.ok(s.menu_open, "the Game menu plate in the map's top bar opens it too")
 
 
 func test_main_menu_buttons_and_continue() -> void:

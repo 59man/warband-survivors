@@ -1797,6 +1797,32 @@ func deploy_line(side: int, ids: Array[int], a: Vector2, b: Vector2) -> bool:
 	return true
 
 
+## Before the first step: `side`'s units `ids` take formation shape `shape` as set_shape and stand in it at once (their
+## band laid out from its anchor by Formations.hold, every unit kept in deploy_zone and on free ground, as deploy_line).
+## Units on a wall stay on their spots. False, and nothing changes, once the battle has stepped, for an unknown shape or
+## when none of `ids` is the side's. Draws no random numbers.
+func deploy_shape(side: int, ids: Array[int], shape: String) -> bool:
+	var own := _own_ids(side, ids)
+	if time > 0.0 or not GameData.SHAPES.has(shape) or own.is_empty():
+		return false
+	set_shape(side, own, shape)
+	var zone := deploy_zone(side)
+	var bands := { }
+	for id in own:
+		if not units[id].on_wall:
+			bands[units[id].band] = true
+	for bid: int in bands:
+		var list := []
+		for u in units:
+			if u.side == side and not u.dead and u.band == bid and not u.on_wall:
+				list.append(u)
+		Formations.hold(self, sides[side], bid, list)
+		for u: SimUnit in list:
+			_teleport(u, _deploy_point(u.slot, zone))
+			u.facing = sides[side].bands[bid].facing
+	return true
+
+
 func _on_wall_block(p: Vector2) -> bool:
 	for b: Dictionary in blocks:
 		if (b.piece == "wall" or b.piece == "tower") and b.rect.has_point(p):

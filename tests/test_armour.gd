@@ -106,13 +106,13 @@ func test_no_smithy_keeps_the_same_battle() -> void:
 	var s := BattleSim.new(st)
 	for i in 900:
 		s.step()
-	T.eq(s.state_hash(), 709677197, "same field result as before armour")
+	T.eq(s.state_hash(), 3481769580, "same field result as before armour")
 	var st2 := Presets.make("field", 1, 1.0)
 	st2.sides[0].smithy = 1
 	var s2 := BattleSim.new(st2)
 	for i in 900:
 		s2.step()
-	T.ok(s2.state_hash() != 709677197, "a smithy changes the battle")
+	T.ok(s2.state_hash() != 3481769580, "a smithy changes the battle")
 
 
 func test_auto_resolve_odds_rise_with_a_smithy() -> void:

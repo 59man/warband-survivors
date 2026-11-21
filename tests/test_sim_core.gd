@@ -256,12 +256,12 @@ func test_random_terrain_is_seeded_and_apart():
 			T.ok(f[i].pos.distance_to(f[j].pos) >= f[i].r + f[j].r, "no overlap")
 
 
-func test_field_hash_unchanged(): # recorded before the Task 2 speed-ups; a pure speed-up keeps it. Task 15 (the field arena twice as big) changed it on purpose: 370813494 -> 613130864; phase B Task 9 (both deploy strips kept clear of terrain) changed it on purpose: 613130864 -> 3875844776; phase 3 Task 1 (facing hits, idle formation units turn to their band) changed it on purpose: 3875844776 -> 2354434292; phase 3 Task 2 (morale and routing in field battles) changed it on purpose: 2354434292 -> 4129782303; morale review fix (the morale searches no longer prefer ranged foes for cavalry, a routing unit loses its stale push) changed it on purpose: 4129782303 -> 399031827; phase 3 Task 7 (the computer's field plan: the armies form up and hold instead of charging at once) changed it on purpose: 399031827 -> 3591800975; phase 3 Task 7 fix (an outshot weak side and the attacker advance) changed it on purpose: 3591800975 -> 3353342400; phase 3 Task 8 (the computer's riders go to a wing point and charge the flank) changed it on purpose: 3353342400 -> 4114271224; phase 4 Task 3 (bows reach 50 to 90 m and fire half as fast) changed it on purpose: 4114271224 -> 709677197
+func test_field_hash_unchanged(): # recorded before the Task 2 speed-ups; a pure speed-up keeps it. Task 15 (the field arena twice as big) changed it on purpose: 370813494 -> 613130864; phase B Task 9 (both deploy strips kept clear of terrain) changed it on purpose: 613130864 -> 3875844776; phase 3 Task 1 (facing hits, idle formation units turn to their band) changed it on purpose: 3875844776 -> 2354434292; phase 3 Task 2 (morale and routing in field battles) changed it on purpose: 2354434292 -> 4129782303; morale review fix (the morale searches no longer prefer ranged foes for cavalry, a routing unit loses its stale push) changed it on purpose: 4129782303 -> 399031827; phase 3 Task 7 (the computer's field plan: the armies form up and hold instead of charging at once) changed it on purpose: 399031827 -> 3591800975; phase 3 Task 7 fix (an outshot weak side and the attacker advance) changed it on purpose: 3591800975 -> 3353342400; phase 3 Task 8 (the computer's riders go to a wing point and charge the flank) changed it on purpose: 3353342400 -> 4114271224; phase 4 Task 3 (bows reach 50 to 90 m and fire half as fast) changed it on purpose: 4114271224 -> 709677197; owner 2026-11-21 (hunter and archer shoot every 3.3 / 3.0 s) changed it on purpose: 709677197 -> 3481769580
 	var s := BattleSim.new(Presets.make("field", 1, 1.0))
 	for i in 900:
 		s.step()
 	print("SIM field hash: %d" % s.state_hash())
-	T.eq(s.state_hash(), 709677197, "same field result")
+	T.eq(s.state_hash(), 3481769580, "same field result")
 
 
 func test_step_cost_at_3000_units(): # field x3, armies engaged: measure steps 300 to 600

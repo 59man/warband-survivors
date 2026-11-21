@@ -20,6 +20,7 @@ signal end_turn_pressed
 signal city_opened(city: int)
 ## An army was moved by the person; the scene asks the campaign what comes next (a battle may be pending).
 signal army_moved
+signal menu_pressed # the Menu plate in the top bar (the scene opens its in-game menu, as Esc does)
 
 const TOP_RECT := Rect2(16, 8, 1248, 52) # the iron top bar
 const MAP_RECT := Rect2(16, 68, 930, 716)
@@ -292,6 +293,10 @@ func _build() -> void:
 	var help := UiTheme.button(bar, "Help", Vector2(96, 40))
 	help.name = "Help"
 	help.focus_mode = Control.FOCUS_NONE # the map keeps the focus; H opens it too
+	var menu := UiTheme.button(bar, "Game menu", Vector2(96, 40)) # not "Menu": that is the pad button's name
+	menu.name = "Menu"
+	menu.focus_mode = Control.FOCUS_NONE # Esc / Start open it too
+	menu.pressed.connect(menu_pressed.emit)
 	add_child(Ink.parchment(MAP_RECT, CampaignData.MAP.seed))
 	_ground = _layer(_draw_ground)
 	var nodes: Array = CampaignData.MAP.nodes

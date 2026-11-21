@@ -332,6 +332,44 @@ func test_no_deploy_after_start() -> void:
 	T.eq(s.units[ids[0]].pos, at, "nothing moved")
 
 
+func test_a_shape_before_the_start_stands_at_once() -> void:
+	var s := _field({ spearman = 40 })
+	var ids := s.group_ids(0, "inf")
+	T.ok(s.deploy_shape(0, ids, "square"), "shape taken before the first step")
+	T.eq(_band(s, 0, ids[0]).shape, "square", "the band is a hollow square")
+	var zone := s.deploy_zone(0)
+	for id in ids:
+		var u := s.units[id]
+		T.eq(u.shape, "square", "unit %d in the square" % id)
+		T.eq(u.pos, u.slot, "unit %d stands on its place, not walking there" % id)
+		T.ok(zone.grow(0.01).has_point(u.pos), "unit %d in the deploy zone" % id)
+	s.deploy_line(0, ids, Vector2(50, 40), Vector2(50, 60))
+	T.eq(_band(s, 0, ids[0]).shape, "square", "placed again: still a square")
+	T.ok(not s.deploy_shape(0, ids, "nonsense"), "unknown shape: nothing")
+	s.step()
+	T.ok(not s.deploy_shape(0, ids, "wedge"), "refused after one step")
+
+
+func test_formation_plates_and_keys_work_in_deployment() -> void:
+	var b := _start("field")
+	T.ok(b.deploying, "placing the army")
+	b.select_group("inf")
+	b._slow_tick()
+	_layout(b.hud.bar)
+	var plate := b.hud.bar.plate(Controls.shape_action("wedge"))
+	T.ok(plate.is_visible_in_tree() and not plate.disabled, "the formation plates show in deployment")
+	_layout(b.hud._deploy)
+	for a: StringName in [Controls.shape_action("line"), Controls.shape_action("wedge")]:
+		T.ok(
+			not b.hud.bar.plate(a).get_global_rect().intersects(b.hud._deploy.get_global_rect()),
+			"the Start panel sits above the formation plate %s" % a,
+		)
+	T.ok(not b.hud.bar.plate(&"charge").is_visible_in_tree(), "the order plates still wait")
+	b.run_order(Controls.shape_action("wedge"))
+	T.eq(b.sim.shape_of(b.human, "inf"), "wedge", "a formation is taken before Start")
+	T.eq(b.sim.time, 0.0, "and the battle has not begun")
+
+
 func test_order_units_width_facing() -> void:
 	var s := _field()
 	var ids := s.group_ids(0, "inf")
