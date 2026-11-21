@@ -90,13 +90,15 @@ func test_walls_add_strength() -> void:
 func test_winner_loss_share_follows_the_square_law() -> void:
 	# 100 against 50 spearmen: strengths 4 : 1, the winner keeps sqrt(1 - 1/4) = 87 %. The jitter (0.2) moves the
 	# ratio between 1/6 and 3/8, so the share is 8.7 to 20.9 %; a field battle's winner pays that to the power
-	# AUTO_FIELD_LOSS (1.0 since Task 11: the share as it is), so its loss is 8 to 21 of 100.
+	# AUTO_FIELD_LOSS (2.0 since the battle pace, 2026-11-21: 1 to 5 of 100).
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1
 	var r := AutoResolve.resolve(_setup({ spearman = 100 }, { spearman = 50 }), rng)
 	T.eq(r.winner, 0, "the bigger army wins")
 	var lost: int = r.losses[0].get("spearman", 0)
-	T.ok(lost >= 8 and lost <= 21, "lost %d of 100 in a field battle" % lost)
+	var lo := floori(100.0 * pow(0.087, CampaignData.AUTO_FIELD_LOSS))
+	var hi := ceili(100.0 * pow(0.209, CampaignData.AUTO_FIELD_LOSS))
+	T.ok(lost >= lo and lost <= hi, "lost %d of 100 in a field battle (%d to %d)" % [lost, lo, hi])
 	T.eq(
 		r.losses[1],
 		{ spearman = 50 - floori(50 * CampaignData.AUTO_ROUT_KEEP) },
