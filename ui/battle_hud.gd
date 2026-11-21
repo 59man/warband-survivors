@@ -697,11 +697,11 @@ static func _field_help() -> String:
 			if not crumblers.has(fname):
 				crumblers.append(fname)
 	if not crumblers.is_empty():
-		t += "%s do not run: at zero their units crumble, fighting on at their order while they lose %d%% of their hit points a\n" % [
+		t += "%s do not run: at zero their units crumble, fighting on at their order while they lose %.1f%% of their hit points a\n" % [
 			" and ".join(crumblers),
-			roundi(m.crumble_rate * 100.0),
+			m.crumble_rate / GameData.BATTLE_PACE * 6000.0, # per minute, at the battle pace
 		]
-		t += "second, until their morale is back above %d%% (their banner is red too).\n" % roundi(
+		t += "minute, until their morale is back above %d%% (their banner is red too).\n" % roundi(
 			m.waver_at * 100.0
 		)
 	t += "BANNERS: each band has a banner over it (its troop's picture on its side's colour). Its frame is amber when the band wavers (morale\n"
