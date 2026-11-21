@@ -2,8 +2,8 @@ extends RefCounted
 ## Morale, routing, rally and the end of a field battle (phase 3 Task 2). Direct calls of _hit, _shake and _think
 ## keep each rule on its own; the stepped tests run the whole sim.
 
-const MORALE_STATE_SKIRMISH := 2271303924 # battle pace (owner 2026-11-21: troop hp x10, dmg x0.2) changed it on purpose: 714866701 -> 2271303924 and siege 516847146 -> 1691041733; 1359149996 -> 714866701 and siege 2836829270 -> 516847146 by the owner's slower bows (2026-11-21) on purpose; state_hash after 300 steps, seed 1, before morale existed (phase 3 after Task 1); 3289519271 -> 1359149996 and the siege hash 1697559780 -> 3216371890 by phase 4 Task 3 (bow reach and fire rate) on purpose
-const MORALE_STATE_SIEGE := 1691041733 # 3216371890 -> 2836829270 by phase 4 Task 5 on purpose: the siege preset brings 2 ladders
+const MORALE_STATE_SKIRMISH := 146621716 # battle pace 45 and fresh charges (owner 2026-11-21) changed it on purpose: 2271303924 -> 146621716 and siege 1691041733 -> 3458582643; battle pace (owner 2026-11-21: troop hp x10, dmg x0.2) changed it on purpose: 714866701 -> 2271303924 and siege 516847146 -> 1691041733; 1359149996 -> 714866701 and siege 2836829270 -> 516847146 by the owner's slower bows (2026-11-21) on purpose; state_hash after 300 steps, seed 1, before morale existed (phase 3 after Task 1); 3289519271 -> 1359149996 and the siege hash 1697559780 -> 3216371890 by phase 4 Task 3 (bow reach and fire rate) on purpose
+const MORALE_STATE_SIEGE := 3458582643 # 3216371890 -> 2836829270 by phase 4 Task 5 on purpose: the siege preset brings 2 ladders
 
 
 func side(faction: String, units: Dictionary, at: Vector2, hero := "") -> Dictionary:
@@ -114,7 +114,7 @@ func test_a_charge_that_lands_costs_charged() -> void:
 	att.run = 10.0
 	T.ok(Combat.charge_applies(att, v), "the charge applies (archers do not brace)")
 	s._hit(att, v)
-	T.near(v.morale, v.max_morale - GameData.MORALE.charged / GameData.BATTLE_PACE * GameData.MORALE.loss_scale, 0.001, "charged, front hit")
+	T.near(v.morale, v.max_morale - GameData.MORALE.charged * GameData.MORALE.loss_scale, 0.001, "charged, front hit") # not divided by the pace: a charge is fresh
 
 
 func test_outnumbered_unit_loses_morale_per_second() -> void:

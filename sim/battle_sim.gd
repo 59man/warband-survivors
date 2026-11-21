@@ -2204,8 +2204,13 @@ func _think(u: SimUnit) -> void:
 	elif u.band != -1 and s.bands[u.band].order != Order.CHARGE:
 		u.mode = Mode.FORMATION
 		var lim := maxf(rch, GameData.HOLD_ENGAGE)
-		var t := _nearest(u, u.slot, lim)
-		u.target = t if t != null and u.slot.distance_squared_to(t.pos) <= lim * lim else null
+		var t := u.target
+		if ( # a melee man fighting a foe in his reach keeps it: a newcomer at his flank or rear is not met (shooters take the nearest)
+			u.ranged or t == null or t.dead or t.routed or u.pos.distance_to(t.pos) > rch + t.radius
+			or u.slot.distance_squared_to(t.pos) > lim * lim
+		):
+			t = _nearest(u, u.slot, lim)
+			u.target = t if t != null and u.slot.distance_squared_to(t.pos) <= lim * lim else null
 		if u.target == null and u.pos.distance_to(u.slot) <= GameData.SLOT_TOLERANCE:
 			var b: Dictionary = s.bands[u.band] # at its slot with nothing to fight: faces the way its formation does
 			u.facing = s.facing if b.order == Order.FOLLOW else b.facing

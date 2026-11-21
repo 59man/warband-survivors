@@ -672,7 +672,8 @@ static func _field_help() -> String:
 		GameData.FLANK_DMG,
 		GameData.REAR_DMG,
 	]
-	t += "fought; troops holding a line face the way the line faces. Infantry that stands still braces against a charge from the front\n"
+	t += "fought; troops holding a line face the way the line faces, and a man in the line who is fighting a foe within reach keeps\n"
+	t += "fighting it: a new foe at his side or back is not met until that fight ends. Infantry that stands still braces against a charge from the front\n"
 	t += "only: a charge into its side or back gets the full bonus. A shooter with a foe within %d m hits it as weak melee (x%.1f damage,\n" % [
 		roundi(shooter.min_reach),
 		shooter.melee_dmg / shooter.dmg,

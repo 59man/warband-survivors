@@ -137,7 +137,8 @@ func test_the_riders_charge_when_the_infantry_is_engaged_and_hit_the_flank() -> 
 		for h: int in r[2]:
 			behind += 1 if h >= Combat.FLANK else 0
 			all += 1
-	# which unit the riders strike first decides it (an end unit already turned to them is a front hit): per seed 4 to 9 of ten
+	# which unit the riders strike first decides it (an end unit already turned to them is a front hit); a man fighting our
+	# infantry keeps that foe and does not turn (BattleSim._think), so at the battle pace nearly all of them land behind
 	T.ok(
 		behind * 2 >= all,
 		"at least half of their first ten hits are flank or rear (%d of %d)" % [behind, all],
