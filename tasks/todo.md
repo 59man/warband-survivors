@@ -156,7 +156,10 @@ grey-rectangle town plan, plain battle ground).
   **Owner 2026-11-22: wrote task 25 notes, "continue with the next phase".** Plan `docs/plans/phase-6-notes-and-map.md`
   (Part 1 = his six notes, Tasks 1-7, merge to `main` at Task 7; Part 2 = roadmap phase 6 Map depth, Tasks 8-15), built
   without an approval stop; rulings open to his veto in owner task 26. Branch `phase-6`, worktree
-  `.claude/worktrees/phase-6`, notes `docs/plans/phase-6-notes.md`. **NEXT ACTION:** Task 0 (worktree, baseline), then Task 1.
+  `.claude/worktrees/phase-6`, notes `docs/plans/phase-6-notes.md`. Tasks 1-4 (+ 3b stat panel, review fix round) committed on
+  `phase-6` (5d94169). 2026-11-22 late: Task 5 (pace 8.5, rout spread, gate x3.75) resumed by an agent in the `phase-6`
+  worktree; Task 6 (ladder columns) by an agent in `.claude/worktrees/p6-t6` (branch `p6-t6`, merge into `phase-6` after).
+  **NEXT ACTION:** check both commits, merge `p6-t6`, then Task 7 (Part 1 close).
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
   `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
   `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`
