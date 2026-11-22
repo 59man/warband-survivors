@@ -37,6 +37,7 @@ const PAD_BOX_HOLD := 0.3 # seconds X is held before it draws a box
 const DOUBLE_PRESS_MS := 400 # a second press of a group key within this moves the camera to the group
 const WALL_CELL := 20.0 # metres: wall troops (no band) share a range ring per cell this wide
 const HOVER_PX := 36.0 # how near the pointer must be to a unit for Space to list its type
+const RANGE_ZOOM_FIT := 1.3 # Space backs the camera off to this times the longest own reach (75 m archers: 97.5 m), see _zoom_to_reach
 const TICK := 0.2 # seconds between selection, marker and group-count updates
 
 ## The setup the next battle scene starts with (set by the start menu before switching scenes).
@@ -66,6 +67,8 @@ var group_slots := { }
 var selected_slot := 0 # the slot the selection was last taken from, 0 after any other pick
 var _pointer := Vector2.ZERO # where the last mouse motion put the pointer (viewport pixels): Space lists the type under it
 var ranges_held := false # Space is down: the ground shows the reach of ranged troops and towers
+var _range_zoom := -1.0 # camera distance Space zoomed out to (restored on release if nobody zoomed since), -1 = none
+var _range_zoom_from := 0.0
 
 var _slot_press := 0 # the slot pressed last and when, for the double press that moves the camera to it
 var _slot_press_ms := 0
@@ -236,10 +239,14 @@ func _input(e: InputEvent) -> void:
 		# here, so the deployment's focused Start button never gets this Space; paused or over, the panels keep it
 		if e.pressed and human >= 0 and not paused and not over:
 			ranges_held = true
+			_zoom_to_reach()
 			_refresh_rings()
 			get_viewport().set_input_as_handled()
 		elif not e.pressed and ranges_held:
 			ranges_held = false
+			if _range_zoom >= 0.0 and is_equal_approx(camera.distance, _range_zoom):
+				camera.distance = _range_zoom_from
+			_range_zoom = -1.0
 			_refresh_rings()
 			get_viewport().set_input_as_handled()
 	if paused and not over: # here, not in _unhandled_input: a focused button would take Tab for focus movement
@@ -872,6 +879,7 @@ func _refresh_stats() -> void:
 		var u := sim.units[id]
 		if not u.dead:
 			men[u.key] = men.get(u.key, 0) + 1
+	var picked := men.duplicate() # the Men row: selected over the army; empty for a hovered type
 	if men.is_empty():
 		var u := unit_under_pointer()
 		if u != null:
@@ -880,7 +888,23 @@ func _refresh_stats() -> void:
 	var keys: Array[String] = []
 	keys.assign(men.keys())
 	keys.sort_custom(func(a: String, b: String) -> bool: return men[a] > men[b] or (men[a] == men[b] and a < b))
-	hud.show_stats(keys.slice(0, UnitStats.MAX_COLUMNS), side)
+	hud.show_stats(keys.slice(0, UnitStats.MAX_COLUMNS), side, picked)
+
+
+## Space pressed: the camera backs off (never closer) until the longest own reach of the selection (every own ranged
+## band with nothing selected) fits the view, so the zone edge is on screen at the play distance (owner: "don't see the
+## range of archers"). Release puts the distance back unless the person zoomed while holding.
+func _zoom_to_reach() -> void:
+	var reach := 0.0
+	for g: Dictionary in range_rings():
+		if g.kind == "own" and not sim.units[g.unit].structure:
+			reach = maxf(reach, g.r)
+	var want := minf(reach * RANGE_ZOOM_FIT, CameraRig.MAX_DISTANCE)
+	if want <= camera.distance:
+		return
+	_range_zoom_from = camera.distance
+	camera.distance = want
+	_range_zoom = camera.distance
 
 
 ## The living unit of either side (the Captain too, never a structure) nearest the pointer within HOVER_PX, or null.
@@ -893,6 +917,8 @@ func unit_under_pointer() -> SimUnit:
 	for u in sim.units:
 		if u.dead or u.structure:
 			continue
+		if camera.camera.is_position_behind(Vector3(u.pos.x, view.ground_height_at(u.pos) + 1.0, u.pos.y)):
+			continue # unproject mirrors a point behind the camera onto the screen
 		var d := _screen_of(u).distance_to(p)
 		if d <= best_d:
 			best = u
@@ -1001,6 +1027,7 @@ func _shot_ranges(path: String) -> void:
 	select_group("rng") # at the play distance first: an archer band selected, the way the owner holds Space
 	ranges_held = true
 	camera.distance = 40.0
+	_zoom_to_reach() # what pressing Space at the play distance does
 	await get_tree().create_timer(TICK * 2.0).timeout
 	await _shot_at(sim.time, path.replace(".png", "_near.png"))
 	select_group("all")

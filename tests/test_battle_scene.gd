@@ -1114,6 +1114,28 @@ func test_rings_follow():
 	T.ok(not b.view.rings_visible(), "gone on release")
 
 
+func test_space_backs_the_camera_off_to_the_reach():
+	var b := start("field")
+	b.select_group("rng")
+	b.camera.distance = 40.0
+	hold(KEY_SPACE, true)
+	var reach := 0.0
+	for r: Dictionary in rings_of(b, "own"):
+		reach = maxf(reach, r.r)
+	T.ok(reach > 40.0, "archers reach past the play distance")
+	T.ok(
+		b.camera.distance >= minf(reach * Battle.RANGE_ZOOM_FIT, CameraRig.MAX_DISTANCE) - 0.01,
+		"held: the camera backs off so the edge is on screen (%.1f)" % b.camera.distance,
+	)
+	hold(KEY_SPACE, false)
+	T.eq(b.camera.distance, 40.0, "released: back to the play distance")
+	b.camera.distance = 130.0
+	hold(KEY_SPACE, true)
+	T.eq(b.camera.distance, 130.0, "already far enough: Space never zooms in")
+	hold(KEY_SPACE, false)
+	T.eq(b.camera.distance, 130.0, "and leaves it there")
+
+
 func test_a_watched_battle_has_no_overlay():
 	var b := start("skirmish", true)
 	hold(KEY_SPACE, true)
