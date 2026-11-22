@@ -100,6 +100,8 @@ var _push := PackedVector2Array() # per unit id, crowd push from the last think
 var _via := PackedVector2Array() # per unit id, the waypoint round a wall from the last think; INF = straight
 var _near_foes := 0 # the last _crowd_push: foes and friends (not itself) in the unit's 3x3 crowd cells
 var _near_friends := 0
+var _spread: Array[SimUnit] = [] # routs whose shock has not reached their allies yet (_rout)
+var _spreading := false
 var _edge_dir: Array[Vector2] = [] # per side, the way a routed unit with no foe in sight runs: to the edge nearest its start
 var _cut_off := false # _way found no path to the unit's target at all
 # Per unit id copies of what the searches read, as packed arrays (much faster to scan than the SimUnit objects).
@@ -1268,17 +1270,30 @@ func _death_shock(t: SimUnit) -> void:
 				if u.side == t.side:
 					_shake(u, GameData.MORALE.hero_fall)
 		return
-	var r: float = GameData.MORALE.ally_death_r
-	var a := _cell(t.pos - Vector2(r, r), CELL)
-	var b := _cell(t.pos + Vector2(r, r), CELL)
+	_shake_near(t.side, t.pos, GameData.MORALE.ally_death_r, GameData.MORALE.ally_death, false)
+
+
+## Every living troop of `side` within `r` of `at` loses `by` (through _shake), found on the crowd grid. A rout
+## spreading (`rout`) spares troops that crumble and shakes a troop no lower than MORALE.ally_rout_floor of its max: the
+## fight breaks it, not the crowd, so a chain never runs through a whole dense army in a second.
+func _shake_near(side: int, at: Vector2, r: float, by: float, rout: bool) -> void:
+	var a := _cell(at - Vector2(r, r), CELL)
+	var b := _cell(at + Vector2(r, r), CELL)
 	for x in range(maxi(a.x, 0), mini(b.x + 1, _gw)):
 		for y in range(maxi(a.y, 0), mini(b.y + 1, _gh)):
 			var i := _ghead[y * _gw + x]
 			while i != -1:
 				var o := i
 				i = _gnext[i]
-				if _side[o] == t.side and not _dead[o] and _pos[o].distance_squared_to(t.pos) <= r * r:
-					_shake(units[o], GameData.MORALE.ally_death)
+				if _side[o] != side or _dead[o] or _pos[o].distance_squared_to(at) > r * r:
+					continue
+				var u := units[o]
+				if not rout:
+					_shake(u, by)
+				elif u.breaks != "crumble":
+					var room := (u.morale - GameData.MORALE.ally_rout_floor * u.max_morale) / GameData.MORALE.loss_scale
+					if room > 0.0:
+						_shake(u, minf(by, room))
 
 
 ## The morale step of a unit that is fighting, on its own think (every 0.2 s): outnumbered drains, calm and the hero's
@@ -1343,6 +1358,16 @@ func _rout(u: SimUnit) -> void:
 	_push[u.id] = Vector2.ZERO # the crush it routed in must not carry it: only the think of a fighting unit refreshes it
 	events.append({ kind = "rout", id = u.id })
 	_run_from_foe(u)
+	# The rout spreads (phase 6): allies within ally_rout_r lose ally_rout. A rout it causes queues here instead of
+	# recursing, so a chain through a crowd stays one loop.
+	_spread.append(u)
+	if _spreading:
+		return
+	_spreading = true
+	while not _spread.is_empty():
+		var w: SimUnit = _spread.pop_back()
+		_shake_near(w.side, w.pos, GameData.MORALE.ally_rout_r, GameData.MORALE.ally_rout, true)
+	_spreading = false
 
 
 ## A routed unit thinks (every 0.2 s): picks where to run and, with no foe within rally_safe, gains rally_rate per second

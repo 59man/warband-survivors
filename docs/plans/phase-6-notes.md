@@ -154,3 +154,34 @@ types, bonus numbers instead of "strong / weak against".
 - Screenshots: `build/shots/t3b/f_stats_archers.png` (Captain + Archer), `f_stats_mixed.png` (Captain + Spearman),
   `f_stats_foe.png` (pointer on a Charger: the Dead have no Captain). Two cards end at x = 614, above the plates, the
   centre of the screen is clear.
+
+## Task 5: Shorter battles, stronger morale
+
+**Root causes.** (1) At `TROOP_HP_SCALE` 9 an even mirror took 160 to 187 s and the loser ran in only 18 to 42 % of its lost men:
+a rout cost the neighbours nothing, so a beaten line was ground down man by man (killed 47 of 60 in mirror seed 1). (2) The first
+spreading rout (6 morale to every ally within 8 m) collapsed a size-4 mirror in a chain in 15 to 60 s: in a dense line each unit
+has about ten allies inside 8 m, so one rout took 60 morale off the line in one step. Fixed with a floor, not a smaller number:
+`ally_rout_floor` 0.15 stops the shock at 15 % of a unit's max morale, so only fighting can break a unit.
+
+**Built.** `BattleSim._shake_near(side, at, r, by, rout)` is the old grid walk of `_death_shock`, shared; `_rout` spreads
+through it and queues a rout the spread causes (`_spread`, `_spreading`) so a chain is one loop, not recursion. Units with
+`breaks = "crumble"` are skipped (they neither take nor, since they never `_rout`, spread). Data: `MORALE.ally_rout` 6,
+`ally_rout_r` 8, `ally_rout_floor` 0.15, `loss_scale` 0.95, `TROOP_HP_SCALE` 8.5, `GATE_HP_SCALE` 3.75, `AUTO_ROUT_KEEP` 0.25.
+Help (Field page) says a rout spreads and the floor.
+
+**Differs from the plan.** `loss_scale` 0.95, not 0.8 (0.8 left the mirror at 150 to 170 s). The floor is new. The plan's
+"mirror 130 to 150 s" holds as a 10-seed mean (134 s); seeds 1 to 3 are 143 / 92 / 110 s. The morale targets (>= 40 % of the
+loser ran, battle ends before the last 20 % are killed) hold in mirror; field, crossing, siege and defence have the Dead as the
+loser, who crumble and never rout, so they are not a morale case. Auto-resolve: only the field rout keep moved (0.2 -> 0.25);
+320 siege and 36 field weight sets found no better one; `loss_err <= 0.15` stays missed (0.171 / 0.177 / 0.224).
+
+**Tests.** `tests/test_morale.gd`: a rout costs allies within `ally_rout_r` `ally_rout` and nobody beyond it or on the other
+side, the runner is not shaken again; a crumbling ghoul neither spreads nor takes a rout; no one is shaken below the floor and
+a 200-man crowd at the floor does not chain. Re-timed: `test_presets` (mirror's loser ran: a rout that spreads empties the
+field before the end, so "survivors that ran" counts fled units too), the hashes of `test_sim_core` / `test_armour` /
+`test_morale` (rules changed on purpose, comments say so), `test_help_pages`. The two step-cost tests failed once only while 12
+shards and two other agents' runs shared the CPU (24.6 ms against the limit) and pass alone.
+
+**Evidence.** Full suite 972 tests; before / after table, siege_balance, AUTO and campaign lines in `docs/decisions.md` "Battle
+pace 2 (phase 6)". `siege_balance` 3164 s runtime: walls_hold 5/5, no_walls 0/5, assault 2.5 x 0/5 with the gate at 316 s.
+Baseline numbers came from a detached worktree at HEAD `5d94169` with the same measuring script.

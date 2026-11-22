@@ -242,7 +242,11 @@ const BEATS := { "inf": "cav", "cav": "rng", "rng": "inf" }
 ## the unit routs: it runs rout_speed times its speed away from the nearest foe within rout_look (else to the arena edge
 ## nearest its side's start) and has fled at the edge. A routed unit with no foe within rally_safe gains rally_rate per
 ## second and rallies at rally_at times its max. waver_at: below this share of max a unit shows as wavering (Task 3).
-## loss_scale: every loss above (not the gains) is multiplied by it (owner, phase C: 35 % calmer). A unit block with
+## A rout spreads (phase 6, owner 2026-11-22): when a unit starts to rout, every own troop within ally_rout_r loses
+## ally_rout (not paced), but never below ally_rout_floor of its max, so the fight breaks it, not the crowd (with no floor a
+## size-4 mirror collapsed in a chain in 15 to 60 s); units that crumble neither spread it nor take it.
+## loss_scale: every loss above (not the gains) is multiplied by it (owner, phase C: 0.65, 35 % calmer; phase 6: 0.95 so
+## morale decides more battles, measured in docs/decisions.md "Battle pace 2"). A unit block with
 ## `breaks = "crumble"` (the Dead) does not run at 0: it keeps its order and fights, but loses crumble_rate of its max hp
 ## per second until its morale is back above waver_at times its max. A rallied unit takes the order its band's living
 ## members have now (BattleSim._rally).
@@ -250,6 +254,9 @@ const MORALE := {
 	default = 50.0,
 	ally_death = 6.0,
 	ally_death_r = 7.0,
+	ally_rout = 6.0,
+	ally_rout_r = 8.0,
+	ally_rout_floor = 0.15,
 	flank_hit = 2.5,
 	rear_hit = 5.0,
 	charged = 12.0,
@@ -266,7 +273,7 @@ const MORALE := {
 	rally_rate = 5.0,
 	rally_at = 0.5,
 	waver_at = 0.5,
-	loss_scale = 0.65,
+	loss_scale = 0.95,
 	crumble_rate = 0.04,
 }
 const ADV := 1.5 # damage multiplier with advantage
@@ -384,8 +391,9 @@ const DEFAULT_POSTS := { rng = "walls", inf = "gate", cav = "keep" }
 ## Battle pace (owner 2026-11-21: an even battle of normal size should last 3 to 5 minutes, not under one). Every unit,
 ## structures too, has TROOP_HP_SCALE x its `hp` and deals TROOP_DMG_SCALE x its `dmg` and `melee_dmg` in battle, and a
 ## siege gate is tougher too (GATE_HP_SCALE), so everything in a battle happens about BATTLE_PACE times slower. The owner chose health with less damage over health
-## alone. Read through hp_of and dmg_of, in battle and calculated.
-const TROOP_HP_SCALE := 9.0
+## alone. Read through hp_of and dmg_of, in battle and calculated. Phase 6 (owner 2026-11-22: 20 to 40 % shorter): 9 -> 8.5,
+## with the rout spread and loss_scale 0.95 an even mirror is 209 -> 134 s (seeds 1 to 10).
+const TROOP_HP_SCALE := 8.5
 const TROOP_DMG_SCALE := 0.2
 ## Troops kill each other BATTLE_PACE times slower than before the pace change; morale's in-combat losses and rates (flank_hit,
 ## rear_hit, outnumber_rate, hero_aura_rate, crumble_rate) are divided
@@ -394,8 +402,9 @@ const TROOP_DMG_SCALE := 0.2
 const BATTLE_PACE := TROOP_HP_SCALE / TROOP_DMG_SCALE
 ## A siege gate's hit points in battle are GATE_HP_SCALE x the campaign's (BattleSim scales them in and back out). Owner
 ## 2026-11-21: a strong storm in about 5 to 7 minutes; x4 (x3 broke a 1.5 x attacker's gate at 733 s, x9 made a 2.5 x storm take 13 min; x1 let a
-## 1.5 x attacker through every wall).
-const GATE_HP_SCALE := 4.0
+## 1.5 x attacker through every wall). Phase 6 (with TROOP_HP_SCALE 8.5): x3.75, a 2.5 x storm breaks the gate at 316 s
+## (336 s before) and walls still hold 5/5; x3.5 broke it at 296 s but walls held only 4/5, x3 0/5.
+const GATE_HP_SCALE := 3.75
 
 
 ## Hit points of a unit of data block `d` (GameData.UNITS) in battle: its `hp` times TROOP_HP_SCALE.

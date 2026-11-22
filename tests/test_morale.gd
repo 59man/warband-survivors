@@ -2,8 +2,8 @@ extends RefCounted
 ## Morale, routing, rally and the end of a field battle (phase 3 Task 2). Direct calls of _hit, _shake and _think
 ## keep each rule on its own; the stepped tests run the whole sim.
 
-const MORALE_STATE_SKIRMISH := 146621716 # battle pace 45 and fresh charges (owner 2026-11-21) changed it on purpose: 2271303924 -> 146621716 and siege 1691041733 -> 3458582643; battle pace (owner 2026-11-21: troop hp x10, dmg x0.2) changed it on purpose: 714866701 -> 2271303924 and siege 516847146 -> 1691041733; 1359149996 -> 714866701 and siege 2836829270 -> 516847146 by the owner's slower bows (2026-11-21) on purpose; state_hash after 300 steps, seed 1, before morale existed (phase 3 after Task 1); 3289519271 -> 1359149996 and the siege hash 1697559780 -> 3216371890 by phase 4 Task 3 (bow reach and fire rate) on purpose
-const MORALE_STATE_SIEGE := 1372694149 # 3458582643 -> 1372694149 by the scaled towers and gate x4 (2026-11-22) on purpose; 3216371890 -> 2836829270 by phase 4 Task 5 on purpose: the siege preset brings 2 ladders
+const MORALE_STATE_SKIRMISH := 2345268417 # phase 6 Task 5 (TROOP_HP_SCALE 8.5) changed it on purpose: 146621716 -> 2345268417; battle pace 45 and fresh charges (owner 2026-11-21) changed it on purpose: 2271303924 -> 146621716 and siege 1691041733 -> 3458582643; battle pace (owner 2026-11-21: troop hp x10, dmg x0.2) changed it on purpose: 714866701 -> 2271303924 and siege 516847146 -> 1691041733; 1359149996 -> 714866701 and siege 2836829270 -> 516847146 by the owner's slower bows (2026-11-21) on purpose; state_hash after 300 steps, seed 1, before morale existed (phase 3 after Task 1); 3289519271 -> 1359149996 and the siege hash 1697559780 -> 3216371890 by phase 4 Task 3 (bow reach and fire rate) on purpose
+const MORALE_STATE_SIEGE := 2063900317 # phase 6 Task 5 (TROOP_HP_SCALE 8.5, GATE_HP_SCALE 3.75) changed it on purpose: 1372694149 -> 2063900317; 3458582643 -> 1372694149 by the scaled towers and gate x4 (2026-11-22) on purpose; 3216371890 -> 2836829270 by phase 4 Task 5 on purpose: the siege preset brings 2 ladders
 
 
 func side(faction: String, units: Dictionary, at: Vector2, hero := "") -> Dictionary:
@@ -270,15 +270,15 @@ func rout_far_from_foes() -> BattleSim: # a big arena: the runner has a long way
 
 
 func test_loss_scale() -> void:
-	T.near(GameData.MORALE.loss_scale, 0.65, 0.0001, "owner: morale losses 35 % smaller")
+	T.near(GameData.MORALE.loss_scale, 0.95, 0.0001, "phase 6 Task 5: morale losses 5 % smaller (0.65 before, owner phase C)")
 	var s := field(side("humans", { spearman = 1 }, Vector2(60, 50)), side("dead", { swarm = 1 }, Vector2(90, 50)))
 	var v := s.units[0]
 	put(s, v, Vector2(50, 50), Vector2.UP)
 	put(s, s.units[1], Vector2(52, 50))
 	s._hit(s.units[1], v)
-	T.near(v.max_morale - v.morale, GameData.MORALE.flank_hit / GameData.BATTLE_PACE * 0.65, 0.001, "a flank hit costs flank_hit x 0.65 / BATTLE_PACE")
+	T.near(v.max_morale - v.morale, GameData.MORALE.flank_hit / GameData.BATTLE_PACE * 0.95, 0.001, "a flank hit costs flank_hit x 0.95 / BATTLE_PACE")
 	s._shake(v, 10.0)
-	T.near(v.max_morale - v.morale, (GameData.MORALE.flank_hit / GameData.BATTLE_PACE + 10.0) * 0.65, 0.001, "every _shake is scaled")
+	T.near(v.max_morale - v.morale, (GameData.MORALE.flank_hit / GameData.BATTLE_PACE + 10.0) * 0.95, 0.001, "every _shake is scaled")
 
 
 ## A Dead ghoul and a human spearman 8 m off (inside calm_r, so nothing recovers); the ghoul is the unit under test.
@@ -739,3 +739,73 @@ func test_band_banners_one_per_living_band_with_icon_and_state() -> void:
 		u.dead = true
 	T.eq(s.band_banners(0).size(), 1, "a band with no living unit has no banner")
 
+
+
+## Phase 6 Task 5: a rout spreads. Three spearmen of one side: the runner, one within ally_rout_r and one beyond it.
+func test_a_rout_costs_allies_within_ally_rout_r_only() -> void:
+	var s := field(side("humans", { spearman = 3 }, Vector2(60, 50)), side("dead", { swarm = 1 }, Vector2(140, 50)))
+	var v := s.units[0]
+	var near := s.units[1]
+	var far := s.units[2]
+	var foe := s.units[3]
+	var r: float = GameData.MORALE.ally_rout_r
+	put(s, v, Vector2(50, 50))
+	put(s, near, Vector2(50 + r - 1.0, 50))
+	put(s, far, Vector2(50, 50 + r + 3.0))
+	put(s, foe, Vector2(140, 50))
+	s._build_grids()
+	s._shake(v, v.max_morale * 10.0)
+	T.ok(v.routed, "the runner routs")
+	T.near(near.morale, near.max_morale - GameData.MORALE.ally_rout * GameData.MORALE.loss_scale, 0.001, "an ally within ally_rout_r loses ally_rout")
+	T.eq(far.morale, far.max_morale, "an ally beyond ally_rout_r loses nothing")
+	T.eq(foe.morale, foe.max_morale, "the foe loses nothing")
+	T.eq(v.morale, 0.0, "the runner itself is not shaken again")
+
+
+## A crumbling unit (the Dead) neither spreads a rout nor takes one: a ghoul next to a routing spearman of its own side
+## keeps its morale, and a ghoul that crumbles shakes no ally.
+func test_a_crumbling_unit_neither_spreads_nor_takes_a_rout() -> void:
+	var s := field(side("humans", { "spearman": 2, "swarm": 2 }, Vector2(60, 50)), side("dead", { swarm = 1 }, Vector2(140, 50)))
+	var spears: Array[SimUnit] = []
+	var ghouls: Array[SimUnit] = []
+	for u in s.units:
+		if u.side == 0:
+			(spears if u.key == "spearman" else ghouls).append(u)
+	put(s, spears[0], Vector2(50, 50))
+	put(s, spears[1], Vector2(51.5, 50))
+	put(s, ghouls[0], Vector2(50, 51.5))
+	put(s, ghouls[1], Vector2(51.5, 51.5))
+	put(s, s.units[4], Vector2(140, 50))
+	s._build_grids()
+	s._shake(ghouls[1], ghouls[1].max_morale * 10.0)
+	T.ok(ghouls[1].crumbling and not ghouls[1].routed, "the ghoul crumbles")
+	T.eq(spears[0].morale, spears[0].max_morale, "a crumbling ghoul spreads nothing")
+	T.eq(ghouls[0].morale, ghouls[0].max_morale, "not even to a ghoul")
+	s._shake(spears[0], spears[0].max_morale * 10.0)
+	T.ok(spears[0].routed, "the spearman routs")
+	T.eq(ghouls[0].morale, ghouls[0].max_morale, "a ghoul does not take a rout")
+	T.near(spears[1].morale, spears[1].max_morale - GameData.MORALE.ally_rout * GameData.MORALE.loss_scale, 0.001, "a spearman does")
+
+
+## A rout shakes an ally no lower than ally_rout_floor of its max: in a crowd of 200 already at that floor one rout
+## breaks nobody (no chain through a dense army in one step), and an ally just above it stops at it.
+func test_a_rout_shakes_no_lower_than_the_floor() -> void:
+	var s := field(side("humans", { spearman = 200 }, Vector2(60, 50)), side("dead", { swarm = 1 }, Vector2(150, 90)))
+	var fl: float = GameData.MORALE.ally_rout_floor
+	var i := 0
+	for u in s.units:
+		if u.side == 0:
+			put(s, u, Vector2(10 + (i % 20) * 1.5, 20 + (i / 20) * 1.5))
+			u.morale = fl * u.max_morale
+			i += 1
+	var above := s.units[1]
+	above.morale = fl * above.max_morale + 1.0
+	s._build_grids()
+	s._shake(s.units[0], 1000.0)
+	var n := 0
+	for u in s.units:
+		if u.side == 0 and u.routed:
+			n += 1
+	T.eq(n, 1, "only the first runner routs")
+	T.near(above.morale, fl * above.max_morale, 0.001, "an ally just above the floor stops at it")
+	T.near(s.units[2].morale, fl * s.units[2].max_morale, 0.001, "an ally at the floor keeps it")

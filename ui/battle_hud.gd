@@ -716,7 +716,10 @@ static func _field_help() -> String:
 		m.rout_speed,
 		roundi(m.rally_safe),
 	]
-	t += "now; one that reaches the edge of the field has fled and survives.\n"
+	t += "now; one that reaches the edge of the field has fled and survives. A rout spreads: every ally within %d m of a unit that\n" % roundi(m.ally_rout_r)
+	t += "routs loses morale, but never below %d%% of its full morale (units that crumble neither spread nor take it).\n" % roundi(
+		m.ally_rout_floor * 100.0
+	)
 	var crumblers: Array[String] = [] # the factions whose units do not run (UNITS `breaks`)
 	for k: String in GameData.UNITS:
 		var u: Dictionary = GameData.UNITS[k]

@@ -61,6 +61,8 @@ const LADDER_WALL_SHARE := 0.3 # wall_factor = 1 - this x ladders / ladder spots
 # Battle pace (owner 2026-11-21: troops hp x9, dmg x0.2, fresh charges, a man in the line keeps his foe): re-fitted on the
 # 12 shards re-fought (gate x4 in battle): siege rng 48 -> 4, tower 17 -> 4, gate 0.1 -> 2.0 (grids); field rng 12 -> 2, cav 1 -> 0.5,
 # loss 0.8 -> 2.0, rout keep 0.15 -> 0.2 (tests/auto_resolve_fit.gd). AUTO 23/24, AUTO_HOLDOUT 29/32, AUTO_SIEGE 14/24 (0.217: ladders and hunger it cannot read).
+# Phase 6 Task 5 (troops hp x8.5, routs spread, loss_scale 0.95; fights re-run): only the field rout keep 0.2 -> 0.25 (loser_err 0.170 -> 0.134); a grid of
+# 320 siege weight sets and 36 field sets found nothing better. AUTO 23/24 (0.171), AUTO_HOLDOUT 29/32 (0.177), AUTO_SIEGE 14/24 (0.224).
 const AUTO_CLASS_DPS := { "inf": 1.0, "rng": 4.0, "cav": 0.5 } # a troop's damage per second counts this much by class
 # A field battle (no city attacked) has its own numbers (docs/decisions.md "Auto-resolve (phase A)" Task 15 and "Auto-resolve (phase 3)"):
 # the arena is twice as long and wide, and since phase 3 troops rout (morale), so they were re-fitted to 80 fought setups on the
@@ -68,7 +70,7 @@ const AUTO_CLASS_DPS := { "inf": 1.0, "rng": 4.0, "cav": 0.5 } # a troop's damag
 const AUTO_FIELD_CLASS_DPS := { "inf": 1.0, "rng": 2.0, "cav": 0.5 } # a field battle's class weights
 const AUTO_FIELD_LOSS := 2.0 # a calculated field battle's winner loses the square law's share to this power (under 1: flatter, a close winner pays more)
 const AUTO_MORALE_POWER := 1.0 # a field battle counts a troop's hit points (morale / MORALE.default) to this power (0: plain hit points; troops that break early count less, no morale in a siege)
-const AUTO_ROUT_KEEP := 0.2 # a calculated field battle's loser keeps this share of its troops (rounded down) and retreats; fitted to the fought loser's surviving share
+const AUTO_ROUT_KEEP := 0.25 # a calculated field battle's loser keeps this share of its troops (rounded down) and retreats; fitted to the fought loser's surviving share
 const BATTLE_TERRAIN := 12 # terrain features around a siege (a field battle takes its node's GROUND instead)
 # What a field battle's ground is made of (MAP.nodes[].ground), see BattleSetup.ground_terrain: a few large features and smaller
 # copses beside them, never on a deploy strip, at most GROUND_MAX_FEATURES in all. `cover` is the share of the arena the features
