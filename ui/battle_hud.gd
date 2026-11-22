@@ -406,7 +406,7 @@ func siege_text() -> String:
 		t = (
 			("Gate open" if sim.gate_opened else "Gate broken")
 			if sim.gate.dead
-			else "Gate %d/%d" % [ceili(sim.gate.hp), int(sim.gate.max_hp)]
+			else "Gate %d/%d" % [ceili(sim.gate.hp / GameData.GATE_HP_SCALE), int(sim.gate.max_hp / GameData.GATE_HP_SCALE)] # campaign units, as the help and the town
 		)
 	t += "    Time left %s" % clock_text(GameData.SIEGE_TIME_LIMIT - sim.time)
 	if sim.keep_hold > 0.0:

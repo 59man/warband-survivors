@@ -381,10 +381,10 @@ const WALL_RANKS := 2
 ## (only WALL_GROUPS; the rest, or with no walls, take "gate"), "gate" (hold just inside the gate) or "keep" (hold the
 ## keep's yard). A person's defender starts the same and moves them with BattleSim.deploy_line.
 const DEFAULT_POSTS := { rng = "walls", inf = "gate", cav = "keep" }
-## Battle pace (owner 2026-11-21: an even battle of normal size should last 3 to 5 minutes, not under one). Every troop and
-## the Captain (not a gate or tower) has TROOP_HP_SCALE x its `hp` and deals TROOP_DMG_SCALE x its `dmg` and `melee_dmg`,
-## so troops kill each other 1 / (HP x DMG scale) times as fast; towers keep their damage and gates their hit points.
-## The owner chose health x4 with damage x0.4 over health alone. Read through hp_of and dmg_of, in battle and calculated.
+## Battle pace (owner 2026-11-21: an even battle of normal size should last 3 to 5 minutes, not under one). Every unit,
+## structures too, has TROOP_HP_SCALE x its `hp` and deals TROOP_DMG_SCALE x its `dmg` and `melee_dmg` in battle, and a
+## siege gate is tougher too (GATE_HP_SCALE), so everything in a battle happens about BATTLE_PACE times slower. The owner chose health with less damage over health
+## alone. Read through hp_of and dmg_of, in battle and calculated.
 const TROOP_HP_SCALE := 9.0
 const TROOP_DMG_SCALE := 0.2
 ## Troops kill each other BATTLE_PACE times slower than before the pace change; morale's in-combat losses and rates (flank_hit,
@@ -392,16 +392,20 @@ const TROOP_DMG_SCALE := 0.2
 ## by it so a fight breaks at the same share of its losses. The out-of-combat rates (recover_rate, rally_rate) and the losses
 ## that come with a death (ally_death, hero_fall) are not: deaths are already that much slower, and marching is as fast.
 const BATTLE_PACE := TROOP_HP_SCALE / TROOP_DMG_SCALE
+## A siege gate's hit points in battle are GATE_HP_SCALE x the campaign's (BattleSim scales them in and back out). Owner
+## 2026-11-21: a strong storm in about 5 to 7 minutes; x4 (x3 broke a 1.5 x attacker's gate at 733 s, x9 made a 2.5 x storm take 13 min; x1 let a
+## 1.5 x attacker through every wall).
+const GATE_HP_SCALE := 4.0
 
 
-## Hit points of a unit of data block `d` (GameData.UNITS) in battle: its `hp`, times TROOP_HP_SCALE unless a structure.
+## Hit points of a unit of data block `d` (GameData.UNITS) in battle: its `hp` times TROOP_HP_SCALE.
 static func hp_of(d: Dictionary) -> float:
-	return d.hp * (1.0 if d.get("structure", false) else TROOP_HP_SCALE)
+	return d.hp * TROOP_HP_SCALE
 
 
-## Damage per hit of data block `d` in battle (`field` "dmg" or "melee_dmg"), times TROOP_DMG_SCALE unless a structure.
+## Damage per hit of data block `d` in battle (`field` "dmg" or "melee_dmg") times TROOP_DMG_SCALE.
 static func dmg_of(d: Dictionary, field := "dmg") -> float:
-	return d.get(field, 0.0) * (1.0 if d.get("structure", false) else TROOP_DMG_SCALE)
+	return d.get(field, 0.0) * TROOP_DMG_SCALE
 
 
 const HUNGRY_DMG := 0.75 # a starving side (a besieged city at food 0) deals this share of its damage, calculated and fought

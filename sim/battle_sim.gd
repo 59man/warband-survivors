@@ -215,8 +215,8 @@ func _init(setup: BattleSetup) -> void:
 	if not setup.gate.is_empty():
 		gate_rect = setup.gate.rect
 		gate = spawn("gate", defender, gate_rect.get_center())
-		gate.hp = setup.gate.hp
-		gate.max_hp = setup.gate.get("max_hp", gate.hp)
+		gate.hp = setup.gate.hp * GameData.GATE_HP_SCALE # the battle pace; r.gate_hp scales it back to the campaign's
+		gate.max_hp = setup.gate.get("max_hp", setup.gate.hp) * GameData.GATE_HP_SCALE
 		if gate.hp <= 0.0: # broken in an earlier battle: starts dead, cells open, no gate_break event
 			gate.dead = true
 			_dead[gate.id] = 1
@@ -941,7 +941,7 @@ func result() -> BattleResult:
 		r.survivors.append({ })
 		r.losses.append({ })
 	if gate != null:
-		r.gate_hp = maxf(gate.hp, 0.0) # 0 once broken; an opened gate was not
+		r.gate_hp = maxf(gate.hp, 0.0) / GameData.GATE_HP_SCALE # 0 once broken; an opened gate was not; campaign units
 	for u in units:
 		if u.structure:
 			continue

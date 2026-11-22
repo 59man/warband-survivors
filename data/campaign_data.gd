@@ -46,7 +46,7 @@ const HERO_OUT_TURNS := 3 # a hero who falls in battle is back after this many t
 const LOOT_SHARE := 0.25 # the winner gets this share of the gold value of the loser's losses
 const AUTO_RESOLVE_ODDS := 3.0 # only the scripted campaign bot (tests/scripted_campaign.gd) calculates at this ratio of squared (Lanchester) strengths or better (3 is about 1.7 x the troops); the panel offers Auto-resolve always
 const AUTO_JITTER := 0.2 # a calculated battle's strength varies by up to this share
-const AUTO_GATE_WEIGHT := 0.5 # in a calculated siege, each gate hit point counts this much among the defender's hit points
+const AUTO_GATE_WEIGHT := 2.0 # in a calculated siege, each gate hit point counts this much among the defender's hit points
 const AUTO_TOWER_WEIGHT := 4.0 # ... and each tower this many times its own damage per second among its damage
 const AUTO_WALL_WEIGHT := 0.15 # a walled defender's troop hit points count (1 + this x wall_factor) times
 const LADDER_WALL_SHARE := 0.3 # wall_factor = 1 - this x ladders / ladder spots: every ladder up takes that share of the wall's worth
@@ -59,8 +59,8 @@ const LADDER_WALL_SHARE := 0.3 # wall_factor = 1 - this x ladders / ladder spots
 # field and village/town sieges with a level 1 wall and 2 towers. Another faction, a mix of other types or other walls
 # need measuring again; pure ranged or pure cavalry armies are only covered by one mix each.
 # Battle pace (owner 2026-11-21: troops hp x9, dmg x0.2, fresh charges, a man in the line keeps his foe): re-fitted on the
-# 12 shards re-fought: siege rng 48 -> 4, tower 17 -> 4, gate 0.1 -> 0.5 (128-combination grid); field rng 12 -> 2, cav 1 -> 0.5,
-# loss 0.8 -> 2.0, rout keep 0.15 -> 0.2 (tests/auto_resolve_fit.gd). AUTO 23/24, AUTO_HOLDOUT 28/32, AUTO_SIEGE 19/24 (0.241).
+# 12 shards re-fought (gate x4 in battle): siege rng 48 -> 4, tower 17 -> 4, gate 0.1 -> 2.0 (grids); field rng 12 -> 2, cav 1 -> 0.5,
+# loss 0.8 -> 2.0, rout keep 0.15 -> 0.2 (tests/auto_resolve_fit.gd). AUTO 23/24, AUTO_HOLDOUT 29/32, AUTO_SIEGE 14/24 (0.217: ladders and hunger it cannot read).
 const AUTO_CLASS_DPS := { "inf": 1.0, "rng": 4.0, "cav": 0.5 } # a troop's damage per second counts this much by class
 # A field battle (no city attacked) has its own numbers (docs/decisions.md "Auto-resolve (phase A)" Task 15 and "Auto-resolve (phase 3)"):
 # the arena is twice as long and wide, and since phase 3 troops rout (morale), so they were re-fitted to 80 fought setups on the
