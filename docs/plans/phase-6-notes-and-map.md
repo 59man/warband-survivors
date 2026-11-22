@@ -67,6 +67,15 @@ The owner's notes (2026-11-22, his words):
    minimum reach), speed, armour (with the smithy), morale (not for units that crumble: "crumbles"), charge bonus,
    class with "strong against" / "weak against" from `GameData.BEATS`, and the band's current formation. Nothing
    selected: the troop type under the pointer, else no panel. Values in battle units (the TROOP scales applied).
+3b. **Stat panel, owner's look at it** (2026-11-22, his words: "it should show stat of only selected unit not all units;
+   also there should be stat for the commander / hero; make symbols for damage melee and ranged and damage types; strong
+   against / weak against remove, instead show the bonuses like +5 damage against cavalry"): the panel shows **one troop
+   card** (the type under the pointer; else the selected type with the most men), plus **a Captain card** beside it
+   whenever the side's hero lives (the hovered side's hero when hovering a foe). Each row has an ink **symbol** instead of
+   (or before) its label: melee damage (sword), ranged damage (bow), damage type / armour piercing, health, armour, speed,
+   reach, attack time, morale, charge. The "Strong against" / "Weak against" rows go; instead **bonus rows** computed from
+   `GameData.ADV` / `DISADV` and the unit's damage: "+1.3 damage vs Cavalry" (and the penalty "-0.9 damage vs Ranged" in
+   red), so a new class or multiplier shows without code.
 4. **Formation keys before the battle** (note 5): reproduced first through the real input path (`push_input` of F5..F10)
    in the quick battle and in a campaign battle's deployment, with a band selected and with nothing selected. Phase 4
    said they work; find where they are eaten (a focused deploy button, an empty selection, the campaign scene) and fix
