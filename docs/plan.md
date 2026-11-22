@@ -35,7 +35,7 @@ result, and checks the evidence itself before the next task starts (superpowers:
 | 3. Battle depth | **built 2026-11-17**, merged to `main`; owner playtest with tasks 17 and 19 (`docs/user_task.md`) | `docs/plans/phase-3-battle-depth.md` |
 | C. Owner fixes and UI pass (2026-11-17) | **built 2026-11-18**, merged to `main`; owner playtest task 21 (`docs/user_task.md`) | `docs/plans/phase-c-fixes-and-ui.md` |
 | 4. Owner notes (task 21) + City depth | **built and merged to `main` 2026-11-21** (Part 1 2026-11-20; Part 2 City depth and the owner's task 23 notes 2026-11-21); owner playtest task 24 | `docs/plans/phase-4-notes-and-city.md` |
-| 6. Map depth | not planned | – |
+| 6. Owner notes (task 25) + Map depth | **building** (2026-11-22, no approval stop: owner "continue with the next phase") | `docs/plans/phase-6-notes-and-map.md` |
 | 7. Roster | not planned | – |
 | 8. Playable factions | not planned | – |
 | 9. Hero armies | not planned | – |

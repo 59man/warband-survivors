@@ -153,6 +153,10 @@ grey-rectangle town plan, plain battle ground).
   structures scale too, auto-resolve gate weight 2.0 (AUTO 23/24, HOLDOUT 29/32, SIEGE 14/24 missed). Numbers
   `docs/decisions.md` "Battle pace (2026-11-22)". Owner playtest task 25 (plus 24). **NEXT ACTION: wait for the owner's
   comments on tasks 24 and 25.**
+  **Owner 2026-11-22: wrote task 25 notes, "continue with the next phase".** Plan `docs/plans/phase-6-notes-and-map.md`
+  (Part 1 = his six notes, Tasks 1-7, merge to `main` at Task 7; Part 2 = roadmap phase 6 Map depth, Tasks 8-15), built
+  without an approval stop; rulings open to his veto in owner task 26. Branch `phase-6`, worktree
+  `.claude/worktrees/phase-6`, notes `docs/plans/phase-6-notes.md`. **NEXT ACTION:** Task 0 (worktree, baseline), then Task 1.
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
   `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
   `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`
