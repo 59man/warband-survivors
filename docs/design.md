@@ -330,6 +330,11 @@ and will be tuned by playing; the mechanics are the design. They apply to every 
 A final hit is: damage x class counter x charge bonus x terrain modifiers x flank or rear bonus (built in phase 3)
 x the target's shape protection x the armour factor (phase 4).
 
+**Battle pace** (owner 2026-11-21, `docs/decisions.md` "Battle pace"): an even battle of normal size lasts 3 to 5 minutes.
+In battle every unit has 9 x the `hp` in the table data and deals 0.2 x its `dmg`; a siege gate is 4 x tougher; morale's
+in-combat rates follow the same pace. A charge needs a fresh run (6 m, and 3 s without fighting) and then takes about the
+same share of a target as before; a man fighting in the line keeps his foe.
+
 **Class counters (rock-paper-scissors).** Infantry beats Cavalry beats Ranged beats Infantry.
 - With the advantage: x1.5 damage. Against your counter: x0.7.
 - Same class, or the hero: no modifier.
