@@ -406,7 +406,7 @@ func siege_text() -> String:
 		t = (
 			("Gate open" if sim.gate_opened else "Gate broken")
 			if sim.gate.dead
-			else "Gate %d/%d" % [ceili(sim.gate.hp), int(sim.gate.max_hp)]
+			else "Gate %d/%d" % [ceili(sim.gate.hp / GameData.GATE_HP_SCALE), int(sim.gate.max_hp / GameData.GATE_HP_SCALE)] # campaign units, as the help and the town
 		)
 	t += "    Time left %s" % clock_text(GameData.SIEGE_TIME_LIMIT - sim.time)
 	if sim.keep_hold > 0.0:
@@ -630,11 +630,12 @@ static func _counters_help() -> String:
 	for k: String in GameData.UNITS:
 		if GameData.UNITS[k].cls == "cav":
 			best_cav_charge = maxf(best_cav_charge, GameData.UNITS[k].get("charge", 0.0))
-	o += "CHARGE BONUS: a melee unit that has run %d+ m hits much harder on impact (cavalry up to x%.1f).\n" % [
+	o += "CHARGE BONUS: a melee unit that has run %d+ m and hit nothing for %d s hits much harder on impact (a cavalry charge's first hit: up to %d normal hits).\n" % [
 		GameData.CHARGE_RUN,
-		best_cav_charge,
+		GameData.CHARGE_REST,
+		roundi(1.0 + (best_cav_charge - 1.0) * GameData.BATTLE_PACE),
 	]
-	o += "No bonus against infantry that stands still and is hit from the front (braced), and none in forest or marsh. Pull back and charge again.\n"
+	o += "No bonus against infantry that stands still and is hit from the front (braced), and none in forest or marsh. Pull back, then charge again.\n"
 	o += "BEFORE THE BATTLE: it starts paused, the zone where you may stand is outlined. Select troops, then right click to place\n"
 	o += "them at the point or right drag a line to place them along it; the formation keys and plates work too. Start begins\n"
 	o += "the battle. Defending a town: a line\n"
@@ -671,7 +672,8 @@ static func _field_help() -> String:
 		GameData.FLANK_DMG,
 		GameData.REAR_DMG,
 	]
-	t += "fought; troops holding a line face the way the line faces. Infantry that stands still braces against a charge from the front\n"
+	t += "fought; troops holding a line face the way the line faces, and a man in the line who is fighting a foe within reach keeps\n"
+	t += "fighting it: a new foe at his side or back is not met until that fight ends. Infantry that stands still braces against a charge from the front\n"
 	t += "only: a charge into its side or back gets the full bonus. A shooter with a foe within %d m hits it as weak melee (x%.1f damage,\n" % [
 		roundi(shooter.min_reach),
 		shooter.melee_dmg / shooter.dmg,
@@ -697,11 +699,11 @@ static func _field_help() -> String:
 			if not crumblers.has(fname):
 				crumblers.append(fname)
 	if not crumblers.is_empty():
-		t += "%s do not run: at zero their units crumble, fighting on at their order while they lose %d%% of their hit points a\n" % [
+		t += "%s do not run: at zero their units crumble, fighting on at their order while they lose %.1f%% of their hit points a\n" % [
 			" and ".join(crumblers),
-			roundi(m.crumble_rate * 100.0),
+			m.crumble_rate / GameData.BATTLE_PACE * 6000.0, # per minute, at the battle pace
 		]
-		t += "second, until their morale is back above %d%% (their banner is red too).\n" % roundi(
+		t += "minute, until their morale is back above %d%% (their banner is red too).\n" % roundi(
 			m.waver_at * 100.0
 		)
 	t += "BANNERS: each band has a banner over it (its troop's picture on its side's colour). Its frame is amber when the band wavers (morale\n"

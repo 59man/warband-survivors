@@ -473,7 +473,8 @@ func test_captain_hits_a_foe_on_his_way_up() -> void:
 	for foe: SimUnit in r[1]:
 		dealt += 1.0e9 - foe.hp
 	# 8 s next to the foes: about 525 damage dealt; the one opening hit before the order's walk takes hold is 195
-	T.ok(dealt > 300.0, "the Captain kept hitting foes in reach while waiting at the door: %.0f damage" % dealt)
+	# (both times TROOP_DMG_SCALE at the battle pace: 105 and 39, 89 measured)
+	T.ok(dealt > 300.0 * GameData.TROOP_DMG_SCALE, "the Captain kept hitting foes in reach while waiting at the door: %.0f damage" % dealt)
 
 
 ## A foe standing on the wall-top at a door's top stops the Captain going down, as one on the ground does.

@@ -638,3 +638,40 @@ Measured on `phase-4` at the close:
   no longer chase across the water.
 - Open for the owner: the smithy's label on the city plan touches the plan's edge (needs a packing change); the new 3D
   buildings in a siege are dark grey blocks until the art phase; old saves have no range, so ranged troops need one built.
+
+## Battle pace (2026-11-22)
+
+Owner 2026-11-21: "the battles are over way to fast ... at least for normally sized battle reach cca 3 to 5 minutes"
+(for armies of about equal strength; a lopsided battle may stay short). His picks, asked in the session: "Health + less
+damage mix" (speeds unchanged), "Accept, fresh charges", and for sieges "Gate x3: ~5-7 min storm" (built as x4, see below).
+Branch `battle-pace`.
+
+- `GameData.TROOP_HP_SCALE` 9 and `TROOP_DMG_SCALE` 0.2 for every unit, towers too (`hp_of`, `dmg_of`); `BATTLE_PACE` 45 =
+  their ratio. A siege gate is `GATE_HP_SCALE` 4 x the campaign's hit points in battle (scaled in and out by `BattleSim`;
+  the HUD, help and town show campaign numbers).
+- Morale's in-combat costs and rates (flank_hit, rear_hit, outnumber_rate, hero_aura_rate, crumble_rate) are divided by
+  `BATTLE_PACE`; `charged`, ally_death, hero_fall, recover and rally are not.
+- Fresh charges: a charge's extra is `(charge - 1) x BATTLE_PACE`, only after a run of `CHARGE_RUN` 6 m and `CHARGE_REST`
+  3 s without hitting. A fresh rider charge into a flank takes 0.19 of a spearman (0.24 before). In a 3-minute battle the
+  larger army wraps round the smaller, so one flank charge no longer routs it (test rewritten as "a flank charge does
+  real damage").
+- A man fighting in a formation band keeps his foe while it is alive, not routed and within reach; before, he turned to the
+  nearest newcomer every 0.2 s, so riders always met his front (riders' first hits flank or rear: 11/33 -> 31/31).
+- Stall rule per side: a side closes when fewer than `AI_STALL_SHARE` 3 % of its living foes died in the last `AI_STALL`
+  (30 -> 60 s) or `AI_HOLDER_STALL`; "no death for N s" kept two waiting sides waiting for 2347 s at the new pace.
+- Gate x4, not the x3 the owner picked: x3 let a 1.5 x attacker break a level 1 gate at 733 s (defender 0/5); x9 made a
+  2.5 x storm take 13 min. x4: walls hold 5/5 (to the 900 s limit), a 2.5 x storm breaks the gate at 336 s and wins at 378 s.
+
+| Check (all sides computer) | Before | Battle pace |
+|---|---|---|
+| mirror size 1 / 4 | 13.6 / 17.9 s | 187 / 199 s |
+| field size 1 (lopsided) | 16.6 s | 73 s |
+| defence / crossing | 39 / 88 s | 346 / 184 s |
+| `siege_balance` walls_hold / no_walls | 5/5, 0/5 | 5/5, 0/5 |
+| assault 2.5 x | 0/5, gate 28.7 s | 0/5, gate 336 s, 378 s |
+| AUTO / AUTO_HOLDOUT / AUTO_SIEGE | 23/24, 25/32, 23/24 (0.179) | 23/24, 29/32, 14/24 (0.217): **sieges missed** (ladders and hunger the formula cannot read) |
+
+Auto-resolve re-fit on 12 re-fought shards: siege rng 4, tower 4, gate 2.0, wall 0.15; field rng 2, cav 0.5, loss 2.0,
+rout keep 0.2. Open for the owner: a shape's charge factor (wall x0.5, square x0.6, wedge x1.25) now scales the charge's
+extra, so a shield wall's front takes about a fifth of a line's charge damage and a wedge's charge does about 1.4 x a
+line's; the war cry (attack speed x2 for 5 s) counts for less in a longer fight.

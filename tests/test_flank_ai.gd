@@ -102,7 +102,7 @@ func flank_run(seed: int) -> Array:
 	var engaged_at := -1.0
 	var hits: Array[int] = []
 	var early := false
-	while s.time < 45.0 and not s.over() and hits.size() < 10:
+	while s.time < GameData.AI_STALL + 15.0 and not s.over() and hits.size() < 10: # both hold until the stall time, then close (45 s when AI_STALL was 30)
 		s.step()
 		var inf := living(s, 0, "inf")
 		var touching := 0
@@ -137,7 +137,8 @@ func test_the_riders_charge_when_the_infantry_is_engaged_and_hit_the_flank() -> 
 		for h: int in r[2]:
 			behind += 1 if h >= Combat.FLANK else 0
 			all += 1
-	# which unit the riders strike first decides it (an end unit already turned to them is a front hit): per seed 4 to 9 of ten
+	# which unit the riders strike first decides it (an end unit already turned to them is a front hit); a man fighting our
+	# infantry keeps that foe and does not turn (BattleSim._think), so at the battle pace nearly all of them land behind
 	T.ok(
 		behind * 2 >= all,
 		"at least half of their first ten hits are flank or rear (%d of %d)" % [behind, all],
@@ -265,28 +266,27 @@ func test_no_cavalry_no_error() -> void:
 ## own lost); 100 against 160 does not (the notes have the grid). Phase C Task 2 (bows reach 1.5 x, weak melee inside 4 m) made
 ## the archers worth less in the scrum: against 110 it took 30 s and 51 lost on seed 1, so the foe was 104 (41 to 43 lost on seeds 1 to 5). Phase 4 Task 3 (bows 50 to 90 m, half the fire rate) cost the archers
 ## again (seed 2: 53 lost of 100 against 104), so the foe is 96 (rout at 32 to 40 s, 27 to 33 lost on seeds 1 to 5). The same armies lose with the Task 7 plan.
-func test_a_smaller_army_with_the_flank_charge_routs_the_larger_one() -> void:
+## Owner 2026-11-21 (battle pace): in a 3 to 5 minute battle the larger army has time to wrap round the smaller, so one
+## flank charge no longer routs it (it did when battles took 15 s); a fresh charge still does real damage. The riders land
+## charged hits, and a fresh charge's flank hit takes 0.19 of a spearman (0.24 before the pace: the plain hit inside it is
+## tiny now, the charge's extra keeps its share).
+func test_a_flank_charge_does_real_damage() -> void:
 	for seed in [1, 2, 3]:
 		var s := duel({ spearman = 40, archer = 30, rider = 30 }, { spearman = 96 }, [], 0, seed)
-		var own := 0
-		for u in s.units:
-			own += 1 if u.side == 0 and not u.structure else 0
-		var foe_routed := 0.0
-		var lost := 0
-		while s.time < 120.0 and not s.over() and foe_routed < 0.35:
+		var charged := 0
+		while s.time < 120.0 and not s.over():
 			s.step()
-			foe_routed = s.routed_share(1)
-			lost = 0
-			for u in s.units:
-				lost += 1 if u.side == 0 and u.dead and not u.fled else 0
-		T.ok(
-			foe_routed >= 0.35,
-			"seed %d: the larger army routs (%.2f at %.0f s)" % [seed, foe_routed, s.time],
-		)
-		T.ok(
-			lost < own / 2,
-			"seed %d: before the smaller has lost half (%d of %d)" % [seed, lost, own],
-		)
+			for e in s.events:
+				if e.kind == "hit" and e.charged and s.units[e.attacker].side == 0 and s.units[e.attacker].cls == "cav":
+					charged += 1
+		T.ok(charged >= 5, "seed %d: the riders land charged hits (%d)" % [seed, charged])
+	var probe := duel({ rider = 1 }, { spearman = 1 })
+	var r: SimUnit = probe.group_ids(0, "cav").map(func(id: int) -> SimUnit: return probe.units[id])[0]
+	var sp: SimUnit = probe.group_ids(1, "inf").map(func(id: int) -> SimUnit: return probe.units[id])[0]
+	r.run = GameData.CHARGE_RUN
+	r.rest = 0.0
+	sp.facing = sp.pos.direction_to(r.pos).rotated(PI / 2.0) # hit in the flank, not braced
+	T.ok(Combat.damage(r, sp) / sp.max_hp >= 0.15, "a fresh flank charge takes a big share of a spearman (%.2f)" % [Combat.damage(r, sp) / sp.max_hp])
 
 
 ## A large foe that charges early reaches the riders at W first: they must charge as it comes, not stand to be ridden down.

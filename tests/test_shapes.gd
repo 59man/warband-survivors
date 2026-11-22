@@ -157,6 +157,11 @@ func test_a_wall_takes_half_an_arrow() -> void:
 	T.near(Combat.damage(a, t), line * GameData.SHAPES.loose.ranged_in, 0.0001, "loose x0.6")
 
 
+## A charge multiplier `c` (after the shapes) as Combat.damage applies it: its extra is scaled by the battle pace.
+func charged(c: float) -> float:
+	return 1.0 + (c - 1.0) * GameData.BATTLE_PACE
+
+
 ## `t` at the origin facing +x, `a` hits it from `from`, having run.
 func charge_into(t: SimUnit, from: Vector2, charge := 2.6) -> float:
 	var a := unit("charger")
@@ -178,8 +183,8 @@ func test_a_wall_halves_the_charge_bonus_from_the_front_only() -> void:
 	var rear := Vector2(-2, 0)
 	var base := Combat.hit_multiplier(unit("charger"), line) # same for both
 	var dmg: float = unit("charger").dmg
-	T.near(charge_into(line, front), dmg * base * 2.6, 0.0001, "line, front: x2.6")
-	T.near(charge_into(wall, front), dmg * base * 1.3, 0.0001, "wall, front: x1.3")
+	T.near(charge_into(line, front), dmg * base * charged(2.6), 0.0001, "line, front: x2.6")
+	T.near(charge_into(wall, front), dmg * base * charged(1.3), 0.0001, "wall, front: x1.3")
 	T.near(charge_into(wall, flank), charge_into(line, flank), 0.0001, "wall, flank: unprotected")
 	T.near(charge_into(wall, rear), charge_into(line, rear), 0.0001, "wall, rear: unprotected")
 	T.near(charge_into(wall, front, 1.4), dmg * base * 1.0, 0.0001, "never below x1: max(1, c x 0.5)")
@@ -618,7 +623,7 @@ func test_a_hollow_shape_braces_every_side_and_takes_less_charge() -> void:
 		var ct: float = GameData.SHAPES[k].charge_taken
 		T.near(
 			charge_into(unit("spearman", k), Vector2(-2, 0)),
-			dmg * base * 2.6 * ct,
+			dmg * base * charged(2.6 * ct),
 			0.0001,
 			k + ": rear charge x" + str(ct),
 		)
@@ -644,9 +649,9 @@ func test_a_wedge_charges_harder_and_takes_more_in_the_flank() -> void:
 	wedged.run = 10.0
 	T.near(
 		hit.call(wedged, Vector2(2, 0)),
-		hit.call(line, Vector2(2, 0)) * wedge.charge_out,
+		hit.call(line, Vector2(2, 0)) / charged(line.charge) * charged(line.charge * wedge.charge_out),
 		0.0001,
-		"charge x1.25",
+		"charge multiplier x1.25",
 	)
 	wedged.run = 0.0
 	line.run = 0.0

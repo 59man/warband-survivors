@@ -213,7 +213,7 @@ func test_wall_top_mods() -> void:
 	T.near(s._reach[w.id], GameData.UNITS.archer.reach * 1.3, 0.001, "reach +30 %")
 	T.eq(w.mods, GameData.WALL_TOP, "wall-top mods")
 	var a := SimUnit.from_data("archer", 0, Vector2.ZERO, 99)
-	T.near(Combat.damage(a, w), GameData.UNITS.archer.dmg * 0.5, 0.001, "arrows do half")
+	T.near(Combat.damage(a, w), GameData.dmg_of(GameData.UNITS.archer) * 0.5, 0.001, "arrows do half")
 	for i in 30:
 		s.step()
 	T.eq(w.mods, GameData.WALL_TOP, "kept after thinking")

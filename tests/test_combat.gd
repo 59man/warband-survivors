@@ -65,7 +65,8 @@ func test_charge_needs_run():
 	T.ok(not Combat.charge_applies(r, u("shooter")), "short run")
 	r.run = 6.0
 	T.ok(Combat.charge_applies(r, u("shooter")), "full run")
-
+	r.rest = 0.1 # it hit something less than CHARGE_REST s ago: no fresh charge
+	T.ok(not Combat.charge_applies(r, u("shooter")), "no rest since its last hit")
 
 func test_braced_infantry_ignores_charge():
 	var f := hit_from("rider", 0.0) # in front of the spearman
@@ -95,7 +96,14 @@ func test_damage_with_charge():
 	f[0].run = 10.0
 	var s := u("shooter") # a shooter facing the rider: a front hit
 	s.facing = Vector2.RIGHT
-	T.near(Combat.damage(f[0], s), 66.3, 0.01, "charged hit")
+	# 66.3 before the battle pace = 25.5 x charge 2.6; now the hit is x TROOP_DMG_SCALE and the charge's extra x BATTLE_PACE
+	var c: float = GameData.UNITS.rider.charge
+	T.near(
+		Combat.damage(f[0], s),
+		66.3 / c * GameData.TROOP_DMG_SCALE * (1.0 + (c - 1.0) * GameData.BATTLE_PACE),
+		0.01,
+		"charged hit",
+	)
 
 
 ## A spearman at the origin facing +x and `key` standing `deg` degrees round from its front, 10 m away.

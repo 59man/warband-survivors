@@ -34,6 +34,7 @@ var went_down := false # a siege attacker that came down off the wall-top into t
 var cooldown := 0.0
 var blocked := false # a ranged unit whose shot a wall blocks and that has no other target: walks on towards its target
 var run := 0.0 # metres moved without stopping
+var rest := 0.0 # seconds until a charge counts again after the unit's last hit (GameData.CHARGE_REST); counts down
 var dead := false
 var target: SimUnit
 var slot := Vector2.ZERO
@@ -62,12 +63,12 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.side = side
 	u.pos = pos
 	u.cls = d.cls
-	u.hp = d.hp
-	u.max_hp = d.hp
-	u.dmg = d.dmg
+	u.hp = GameData.hp_of(d) # battle pace scales troops, not structures
+	u.max_hp = u.hp
+	u.dmg = GameData.dmg_of(d)
 	u.reach = d.reach
 	u.min_reach = d.get("min_reach", 0.0)
-	u.melee_dmg = d.get("melee_dmg", 0.0)
+	u.melee_dmg = GameData.dmg_of(d, "melee_dmg")
 	u.attack_time = d.attack_time
 	u.speed = d.speed
 	u.radius = d.radius

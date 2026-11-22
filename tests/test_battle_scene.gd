@@ -414,7 +414,10 @@ func test_the_leave_button_leaves_a_paused_battle():
 
 func test_a_right_after_the_result_does_not_leave():
 	var b := start("skirmish", true)
-	advance_seconds(b, 400.0)
+	var steps := 0
+	while not b.over and steps < 400 * 30: # stop at the result: the lock runs on the real clock from there
+		b._process(BattleSim.STEP)
+		steps += 1
 	T.ok(b.over, "battle is over")
 	pad(JOY_BUTTON_B)
 	press(KEY_ESCAPE)

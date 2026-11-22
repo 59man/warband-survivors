@@ -35,7 +35,7 @@ func test_mirror_is_deterministic() -> void:
 
 func test_mirror_ends_with_the_loser_routed_not_killed() -> void:
 	var s := BattleSim.new(Presets.make("mirror", 1))
-	while not s.over() and s.time < 120.0:
+	while not s.over() and s.time < 600.0: # 199 to 215 s at the battle pace
 		s.step()
 	T.ok(s.over(), "the battle ended")
 	var loser := 1 - s.winner()
