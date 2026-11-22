@@ -102,13 +102,18 @@ The owner's notes (2026-11-22, his words):
    `MAP_HOME_GAP` road steps apart (4 small, 5 medium, 6 large) and as far apart as the map allows; every home has at
    least one neutral city within 2 steps and no other faction's city within 3 steps (room to start); no two nodes closer
    than the gap; no roads crossing; same seed and size, same map.
-9. **Factions on a generated map**: the person's pick and every other faction of `GameData.FACTIONS` with a full roster
-   (today: the Humans and the Dead). Medium and large maps add **a rival of the computer's kind** (a second faction of
-   the same key with its own name and colour from a new `FACTIONS[k].rivals` list: invented names, grimdark), so three
-   factions fight each other; small has two. Each faction starts with its home city (town, the START buildings and
-   garrison of its kind) and one army with its hero (or captain); every other city is neutral (owner -1, size by
-   distance from homes: village near, town mid, city far; garrison grows with distance, `CampaignData.NEUTRAL_GARRISON`).
-10. **New campaign screen**: map size (small, medium, large; medium default), a seed shown as a number with a "New map"
+9. **Factions on a generated map** (owner 2026-11-22: "option to choose the size of the map and how many factions"):
+   the number of factions is a setting, `CampaignData.MAP_SIZES[size].factions` = [min, max, default]: small 2-3
+   (default 2), medium 2-4 (default 3), large 2-6 (default 4), limited so the home gap guarantee still holds. The first
+   factions are the person's pick and every other faction of `GameData.FACTIONS` with a full roster (today: the Humans
+   and the Dead); more factions are **rivals**, taken in turn from each kind (the other kinds first, then the person's
+   own), each with its own name and colour from a new `FACTIONS[k].rivals` list (invented, grimdark; at least 2 per
+   kind). Every faction is a foe of every other, so the computer factions fight each other. Each faction starts with
+   its home city (town, the START buildings and garrison of its kind) and one army with its hero (or captain); every
+   other city is neutral (owner -1, size by distance from homes: village near, town mid, city far; garrison grows with
+   distance, `CampaignData.NEUTRAL_GARRISON`).
+10. **New campaign screen**: map size (small, medium, large; medium default), number of factions (from the size's
+    range, default as above), a seed shown as a number with a "New map"
     plate that rerolls it, and a small preview of the generated map (the map screen's drawing scaled down). Quick
     tests and old saves keep the fixed map.
 11. **The computer on the map** (`CampaignAI`, every faction the same): each turn it scores targets: neutral cities
@@ -125,6 +130,11 @@ The owner's notes (2026-11-22, his words):
 13. **Saves across versions** (design 6.1, `docs/plan.md` phase 6): `SaveGame.migrate(data, from_version)` runs one step
     per version from the oldest kept one (`CampaignData.SAVE_OLDEST`); a test loads a saved Dictionary of each version
     since phase 4. A save too old says so in the load menu, it does not crash.
+
+Later, not this phase (owner 2026-11-22): **neutral camps** on some map stops, like the jungle camps in Dota or League of
+Legends: a neutral army guards the stop and beating it gives better gear for heroes. Goes to phase 9 (Hero armies),
+when heroes and gear exist; noted in `docs/plan.md` phase 9. The generator of this phase needs nothing for it now
+(phase 9 picks camp stops from the generated map).
 
 ## Review Focus
 
@@ -260,7 +270,7 @@ old-version save loads with the fixed map; no `CampaignData.MAP` read outside `c
 **Files:** new `campaign/map_gen.gd` (`MapGen`), `data/campaign_data.gd` (`MAP_SIZES`, `MAP_STOP_LEN`, `MAP_HOME_GAP`,
 `MAP_MIN_GAP`, `NEUTRAL_GARRISON`).
 Interfaces: `MapGen.make(seed: int, size: String, factions: int) -> Dictionary` returns `{ seed, size, rect, nodes, roads,
-rivers, homes }` (`homes`: one node index per faction, farthest apart first).
+rivers, homes }` (`homes`: one node index per faction, farthest apart first; `factions` up to the size's maximum).
 Tests: `tests/test_map_gen.gd`: Ruling 8's guarantees on 200 seeds per size (connected, home gap, room to start, no road
 crossings, node gap, every river crossing has a river stop), deterministic, cities count per size. A timing line:
 make() under 200 ms for large.
@@ -283,8 +293,9 @@ Tests: the map screen builds for each size without error and every node sits ins
 **Files:** `campaign/campaign.gd` (`Campaign.generated(seed, size, faction_key) -> CampaignState` builds the start from
 the map), `data/game_data.gd` (`FACTIONS[k].rivals`), `data/campaign_data.gd` (`NEUTRAL_GARRISON`, start per faction
 kind), the new campaign menu (`game/main_menu.tscn` scripts), `game/campaign_scene.gd`.
-Tests: `tests/test_generated_start.gd`: each faction has one home and one army, the rival on medium / large has its own
-name and colour, neutral garrisons grow with distance, the person's faction is any of the playable ones.
+Tests: `tests/test_generated_start.gd`: each faction has one home and one army; every faction count of every size's range
+gives that many factions (2 to 6 on large) with distinct names and colours and the home gap held; rivals are taken from
+the other kinds first; neutral garrisons grow with distance, the person's faction is any of the playable ones.
 Screenshots: the new campaign screen with the preview, the first turn on a medium map.
 
 - [ ] Tests red, implement, green; screenshots looked at.
