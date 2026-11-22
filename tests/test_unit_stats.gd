@@ -1,0 +1,301 @@
+extends RefCounted
+## Phase 6 Task 3 (owner, 2026-11-22): hold Space and a stat panel stands above the command bar for the selected troop
+## types (UnitStats.rows is the data, the panel draws it). Needs the tree for the panel tests.
+
+var tree: SceneTree
+var vp: SubViewport
+
+const LABELS := [
+	"Men",
+	"Health",
+	"Damage",
+	"Attacks every",
+	"Reach",
+	"Speed",
+	"Armour",
+	"Charge",
+	"Class",
+	"Strong against",
+	"Weak against",
+]
+
+
+func needs_tree() -> bool:
+	return true
+
+
+func setup() -> void:
+	vp = SubViewport.new()
+	vp.size = Vector2i(1280, 800)
+	tree.root.add_child(vp)
+
+
+func teardown() -> void:
+	vp.free()
+
+
+func _sim(smithy := 0) -> BattleSim:
+	var st := Presets.make("field", 1)
+	st.sides[0].smithy = smithy
+	return BattleSim.new(st)
+
+
+func _row(rows: Array, label: String) -> String:
+	for r: Array in rows:
+		if r[0] == label:
+			return r[1]
+	return "<missing %s>" % label
+
+
+func _labels(rows: Array) -> Array:
+	return rows.map(
+		func(r: Array) -> String:
+			return r[0],
+	)
+
+
+func test_rows_for_every_unit_key_have_every_field() -> void:
+	var sim := _sim()
+	for k: String in GameData.UNITS:
+		var rows := UnitStats.rows(k, 0, sim)
+		T.ok(rows.size() > 0, "%s has rows" % k)
+		for r: Array in rows:
+			T.eq(r.size(), 2, "%s: a [label, value] pair" % k)
+			T.ok(
+				str(r[0]) != "" and str(r[1]) != "" and not str(r[0]).contains("null")
+				and not str(r[1]).contains("null"),
+				"%s: row %s has text" % [k, r],
+			)
+		if GameData.UNITS[k].get("structure", false):
+			continue
+		for l: String in LABELS:
+			if k == "hero" and l in ["Strong against", "Weak against"]:
+				continue
+			T.ok(_labels(rows).has(l), "%s has the row %s" % [k, l])
+
+
+func test_values_are_what_applies_in_battle() -> void:
+	var sim := _sim()
+	var d: Dictionary = GameData.UNITS.spearman
+	var rows := UnitStats.rows("spearman", 0, sim)
+	T.eq(_row(rows, "Health"), str(int(GameData.hp_of(d))), "health is the battle one, scaled")
+	T.eq(
+		_row(rows, "Damage"),
+		String.num(GameData.dmg_of(d), 1),
+		"damage per hit is the battle one, scaled",
+	)
+	T.ok(
+		_row(rows, "Men").begins_with("160 / 160"),
+		"men alive over men at the start (field preset)",
+	)
+	T.eq(_row(rows, "Class"), "Infantry", "the class by its group name")
+	T.ok(
+		_row(rows, "Strong against").contains("Cavalry"),
+		"infantry beats cavalry (GameData.BEATS)",
+	)
+	T.ok(_row(rows, "Weak against").contains("Ranged"), "and loses to ranged")
+	T.ok(_row(rows, "Charge").contains(String.num(d.charge, 1)), "the charge bonus")
+	var arch := UnitStats.rows("archer", 0, sim)
+	T.ok(
+		_row(arch, "Reach").contains(String.num(GameData.UNITS.archer.reach, 0)),
+		"an archer's reach",
+	)
+	var hex := UnitStats.rows("shooter", 1, sim)
+	T.ok(_row(hex, "Reach").contains("min 4"), "min reach shown: %s" % _row(hex, "Reach"))
+	T.ok(
+		_row(hex, "Damage").contains("melee"),
+		"a unit with a melee damage shows it: %s" % _row(hex, "Damage"),
+	)
+
+
+func test_smithy_armour_shows() -> void:
+	var plain := UnitStats.rows("spearman", 0, _sim())
+	var smith := UnitStats.rows("spearman", 0, _sim(2))
+	T.ok(not _row(plain, "Armour").contains("smithy"), "no smithy, no mention")
+	T.ok(
+		_row(smith, "Armour").contains("smithy") and _row(smith, "Armour").begins_with("2"),
+		"smithy 2: %s" % _row(smith, "Armour"),
+	)
+	T.eq(
+		_row(UnitStats.rows("swarm", 1, _sim(2)), "Armour").contains("smithy"),
+		false,
+		"the other side has no smithy",
+	)
+
+
+func test_a_crumbling_unit_says_so() -> void:
+	var sim := _sim()
+	T.ok(_row(UnitStats.rows("swarm", 1, sim), "Morale").contains("crumbles"), "the Dead crumble")
+	T.ok(
+		not _row(UnitStats.rows("spearman", 0, sim), "Morale").contains("crumbles"),
+		"the Humans run",
+	)
+	T.ok(
+		_row(UnitStats.rows("spearman", 0, sim), "Morale").begins_with(
+			str(int(GameData.UNITS.spearman.morale))
+		),
+		"morale number",
+	)
+
+
+func test_hero_rows() -> void:
+	var rows := UnitStats.rows("hero", 0, _sim())
+	var d: Dictionary = GameData.UNITS.hero
+	T.eq(_row(rows, "Health"), str(int(GameData.hp_of(d))), "hero health")
+	T.eq(_row(rows, "Class"), "Captain", "hero class")
+	T.ok(not _labels(rows).has("Morale"), "the Captain never breaks, no morale row")
+	T.ok(not _labels(rows).has("Strong against"), "no counter chain for a hero")
+	T.ok(_row(rows, "Men").begins_with("1 / 1"), "one Captain")
+
+
+func test_formation_is_the_bands_current_shape() -> void:
+	var sim := _sim()
+	T.eq(_row(UnitStats.rows("spearman", 0, sim), "Formation"), "Line", "a band starts in a line")
+	var ids := sim.group_ids(0, "inf")
+	sim.set_shape(0, ids, "wall")
+	T.eq(
+		_row(UnitStats.rows("spearman", 0, sim), "Formation"),
+		GameData.SHAPES.wall.name,
+		"after set_shape",
+	)
+
+# ---------- the panel in a battle ----------
+
+
+func _battle(extra := { }) -> Battle:
+	var st := Presets.make("field", 1)
+	for k in extra:
+		st.sides[0].units[k] = extra[k]
+	var b: Battle = load("res://game/battle.tscn").instantiate()
+	vp.add_child(b)
+	b.start(st)
+	b._deploy_done()
+	return b
+
+
+func _hold(key: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = key
+	e.keycode = key
+	e.pressed = down
+	vp.push_input(e, true)
+
+
+func _pointer_at(p: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = p
+	e.global_position = p
+	vp.push_input(e, true)
+
+
+func _screen(b: Battle, u: SimUnit) -> Vector2:
+	return b._screen_of(u)
+
+
+func test_space_panel_follows_space_and_the_selection() -> void:
+	var b := _battle()
+	b.select_group("rng")
+	T.ok(not b.hud.stats_visible(), "hidden until Space")
+	_hold(KEY_SPACE, true)
+	T.ok(b.hud.stats_visible(), "Space shows it")
+	T.eq(b.hud.stats_keys(), ["archer"], "one column: archers")
+	_hold(KEY_SPACE, false)
+	T.ok(not b.hud.stats_visible(), "release hides it")
+
+
+func test_space_panel_mixed_selection_is_four_columns_by_most_men() -> void:
+	var b := _battle({ hunter = 4, squire = 6 }) # six types: spearman 160, archer 120, recruit 80, rider 80, squire 6, hunter 4
+	b.select_group("all")
+	_hold(KEY_SPACE, true)
+	T.eq(b.hud.stats_keys().size(), 4, "at most four columns")
+	T.eq(b.hud.stats_keys(), ["spearman", "archer", "recruit", "rider"], "the four with most men")
+	_hold(KEY_SPACE, false)
+
+
+func test_space_panel_hero_hover_and_nothing_selected() -> void:
+	var b := _battle()
+	b.selection.assign([] as Array[int])
+	b.selected_group = ""
+	_hold(KEY_SPACE, true)
+	T.ok(not b.hud.stats_visible(), "nothing selected and no pointer on a unit: no panel")
+	var foe: SimUnit
+	for u in b.sim.units:
+		if u.side == 1 and not u.dead and u.key == "charger":
+			foe = u
+			break
+	b.camera.focus = foe.pos
+	b._slow_tick()
+	_pointer_at(_screen(b, foe))
+	b._slow_tick()
+	T.ok(b.hud.stats_visible(), "the pointer on a foe shows its type")
+	T.eq(b.hud.stats_keys().size(), 1, "one column")
+	T.ok(
+		b.hud.stats_keys()[0] in ["swarm", "charger", "shooter"],
+		"a foe type: %s" % b.hud.stats_keys(),
+	)
+	var hero := b.sim.sides[0].hero
+	b.camera.focus = hero.pos
+	b._slow_tick()
+	_pointer_at(_screen(b, hero))
+	b._slow_tick()
+	T.eq(b.hud.stats_keys(), ["hero"], "the Captain has his own column")
+	_pointer_at(Vector2(2, 2)) # a corner: no unit there
+	b._slow_tick()
+	T.ok(not b.hud.stats_visible(), "pointer off every unit: hidden again")
+	_hold(KEY_SPACE, false)
+
+
+func test_space_panel_hidden_on_pause_and_end() -> void:
+	var b := _battle()
+	b.select_group("inf")
+	_hold(KEY_SPACE, true)
+	T.ok(b.hud.stats_visible(), "shown")
+	b.set_paused(true)
+	T.ok(not b.hud.stats_visible(), "pause hides it")
+	_hold(KEY_SPACE, false)
+	b.set_paused(false)
+	T.ok(not b.hud.stats_visible(), "and it stays hidden after the release")
+	_hold(KEY_SPACE, true)
+	T.ok(b.hud.stats_visible(), "held again: back")
+	b.over = true
+	b._slow_tick()
+	T.ok(not b.hud.stats_visible(), "the end hides it")
+	_hold(KEY_SPACE, false)
+
+
+func test_space_panel_shows_wall_troops_by_type() -> void:
+	var st := Presets.make("defence", 1)
+	var b: Battle = load("res://game/battle.tscn").instantiate()
+	vp.add_child(b)
+	b.start(st)
+	b._deploy_done()
+	var ids: Array[int] = []
+	for u in b.sim.units:
+		if u.side == b.human and u.on_wall and not u.dead:
+			ids.append(u.id)
+	T.ok(ids.size() > 0, "the defender has troops on the wall")
+	b.selected_group = ""
+	b.selection.assign(ids)
+	_hold(KEY_SPACE, true)
+	T.ok(b.hud.stats_visible() and b.hud.stats_keys().size() >= 1, "wall troops show by type")
+	_hold(KEY_SPACE, false)
+
+
+func test_panel_is_readable_and_clear_of_the_command_bar() -> void:
+	var b := _battle({ hunter = 4, squire = 6 })
+	b.select_group("all")
+	_hold(KEY_SPACE, true)
+	var p := b.hud.stats_panel()
+	await tree.process_frame
+	await tree.process_frame
+	var r := p.get_global_rect()
+	var screen := Rect2(Vector2.ZERO, Vector2(1280, 800))
+	T.ok(screen.encloses(r), "the panel is on the screen at 1280x800: %s" % r)
+	var plates: Rect2 = b.hud.bar.plates()[0].get_global_rect() # the plates are the top row of the bar
+	T.ok(
+		r.end.y <= plates.position.y,
+		"it ends above the plates and the cards: %s vs %s" % [r, plates],
+	)
+	for l: Label in p.find_children("*", "Label", true, false):
+		T.ok(l.get_theme_font_size("font_size") >= 18, "text 18 px or more: %s" % l.text)
+	_hold(KEY_SPACE, false)

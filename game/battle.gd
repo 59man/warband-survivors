@@ -12,7 +12,7 @@ extends Node
 ## the side's deploy_zone is drawn on the ground. Camera, selection, pause and formations work, other orders do not.
 ## Going back: Esc (the pause panel continues, the result panel leaves) and pad B (leaves from both), plus the panels'
 ## Leave / Back buttons that Enter or A press when focused. Enter itself never leaves.
-## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), _deploy_drag.png (a right drag in deployment), <prefix>_1s.png, _15s.png, _groups.png (control groups as cards in the command bar), _ranges_near.png (Space held at the play distance, archers selected), _ranges.png (Space held from 80 m; in a siege also _ranges_towers.png), _drag.png (mid-drag), _tooltip.png (the pointer on the Charge plate) and _help.png, _help2.png, _help3.png, _help4.png, _help5.png, _help6.png (the help pages), then quits.
+## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), _deploy_drag.png (a right drag in deployment), <prefix>_1s.png, _15s.png, _groups.png (control groups as cards in the command bar), _ranges_near.png (Space held at the play distance, archers selected), _ranges.png (Space held from 80 m; in a siege also _ranges_towers.png), _stats_archers.png, _stats_mixed.png and _stats_foe.png (the Space stat panel: archers selected, the whole army, nothing selected and the pointer on a foe), _drag.png (mid-drag), _tooltip.png (the pointer on the Charge plate) and _help.png, _help2.png, _help3.png, _help4.png, _help5.png, _help6.png (the help pages), then quits.
 ## Dev aid: `-- --vsync=off` removes the frame cap; `-- --measure=<s>` is the frame-rate test: command mode, camera at the
 ## highest point over the middle of the field, 3 s of warm-up, then `s` seconds (or to the battle's end) of frame
 ## times, one PERF line printed and appended to build/perf/game.txt, then quit.
@@ -36,6 +36,7 @@ const PAD_PICK_PX := 60.0 # the crosshair is less exact than the mouse
 const PAD_BOX_HOLD := 0.3 # seconds X is held before it draws a box
 const DOUBLE_PRESS_MS := 400 # a second press of a group key within this moves the camera to the group
 const WALL_CELL := 20.0 # metres: wall troops (no band) share a range ring per cell this wide
+const HOVER_PX := 36.0 # how near the pointer must be to a unit for Space to list its type
 const TICK := 0.2 # seconds between selection, marker and group-count updates
 
 ## The setup the next battle scene starts with (set by the start menu before switching scenes).
@@ -63,6 +64,7 @@ var selected_group := "all" # a group of GameData.GROUPS or "all" while the sele
 ## with Ctrl+number). Slots 1..4 start as today's fixed groups; Ctrl+number overwrites them. Per battle, a view concept.
 var group_slots := { }
 var selected_slot := 0 # the slot the selection was last taken from, 0 after any other pick
+var _pointer := Vector2.ZERO # where the last mouse motion put the pointer (viewport pixels): Space lists the type under it
 var ranges_held := false # Space is down: the ground shows the reach of ranged troops and towers
 
 var _slot_press := 0 # the slot pressed last and when, for the double press that moves the camera to it
@@ -225,6 +227,7 @@ func _input(e: InputEvent) -> void:
 		return
 	if e is InputEventMouseMotion:
 		_mouse_seen = true
+		_pointer = e.position
 	elif e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.5):
 		hud.set_pad(true) # told apart by event type, not device id
 	elif e is InputEventKey or e is InputEventMouseButton:
@@ -846,12 +849,54 @@ func range_rings() -> Array[Dictionary]:
 	return out
 
 
-## Draws or hides the rings: only while Space is held, in a battle with a person, not paused or over.
+## Draws or hides the rings and the stat panel: only while Space is held, in a battle with a person, not paused or over.
 func _refresh_rings() -> void:
 	if ranges_held and human >= 0 and not paused and not over:
 		view.show_rings(range_rings())
 	else:
 		view.hide_rings()
+	_refresh_stats()
+
+
+## The stat panel's columns (Space held): the troop types of the selection (own side, the four with most men, hero and
+## wall troops by type like the rest); with nothing selected, the type of the unit under the pointer, either side.
+func _refresh_stats() -> void:
+	if not (ranges_held and human >= 0 and not paused and not over):
+		hud.hide_stats()
+		return
+	var side := human
+	var men := { } # type key to living men of the selection
+	for id in selection:
+		var u := sim.units[id]
+		if not u.dead:
+			men[u.key] = men.get(u.key, 0) + 1
+	if men.is_empty():
+		var u := unit_under_pointer()
+		if u != null:
+			side = u.side
+			men[u.key] = 1
+	var keys: Array[String] = []
+	keys.assign(men.keys())
+	keys.sort_custom(func(a: String, b: String) -> bool: return men[a] > men[b] or (men[a] == men[b] and a < b))
+	hud.show_stats(keys.slice(0, UnitStats.MAX_COLUMNS), side)
+
+
+## The living unit of either side (the Captain too, never a structure) nearest the pointer within HOVER_PX, or null.
+func unit_under_pointer() -> SimUnit:
+	if not _mouse_seen:
+		return null
+	var p := _pointer
+	var best: SimUnit = null
+	var best_d := HOVER_PX
+	for u in sim.units:
+		if u.dead or u.structure:
+			continue
+		var d := _screen_of(u).distance_to(p)
+		if d <= best_d:
+			best = u
+			best_d = d
+	return best
+
 
 # ---------- dev aid: --measure ----------
 
@@ -934,6 +979,7 @@ func _shots(prefix: String) -> void:
 	if human >= 0:
 		await _shot_groups(prefix + "_groups.png")
 		await _shot_ranges(prefix + "_ranges.png")
+		await _shot_stats(prefix + "_stats")
 		await _shot_drag(prefix + "_drag.png")
 		await _shot_right_drag(prefix + "_rdrag.png")
 		await _shot_tooltip(prefix + "_tooltip.png")
@@ -965,6 +1011,37 @@ func _shot_ranges(path: String) -> void:
 		camera.focus = sim.towers[0].pos
 		camera.distance = 110.0
 		await _shot_at(sim.time, path.replace(".png", "_towers.png"))
+	ranges_held = false
+	_refresh_rings()
+	camera.distance = near
+	camera.focus = at
+
+
+## Space held at the play distance: the stat panel for the archers, for the whole army, and, with nothing selected,
+## for the foe band under the pointer (a pushed motion, the real hover path).
+func _shot_stats(prefix: String) -> void:
+	var near := camera.distance
+	var at := camera.focus
+	camera.distance = 40.0
+	ranges_held = true
+	for pick in ["rng", "all"]:
+		select_group(pick)
+		await get_tree().create_timer(TICK * 2.0).timeout
+		await _shot_at(sim.time, "%s_%s.png" % [prefix, "archers" if pick == "rng" else "mixed"])
+	selected_group = ""
+	selection.clear()
+	camera.distance = 90.0 # the foes stand further off than the play distance shows
+	var foe: SimUnit = null # the foe nearest the screen centre (the camera follows the Captain, so it is not moved)
+	var mid := get_viewport().get_visible_rect().size / 2.0
+	for u in sim.units:
+		if u.side != human and not u.dead and not u.structure and (foe == null or _screen_of(u).distance_to(mid) < _screen_of(foe).distance_to(mid)):
+			foe = u
+	if foe != null:
+		var m := InputEventMouseMotion.new()
+		m.position = _screen_of(foe)
+		get_viewport().push_input(m)
+		await get_tree().create_timer(TICK * 2.0).timeout
+		await _shot_at(sim.time, prefix + "_foe.png")
 	ranges_held = false
 	_refresh_rings()
 	camera.distance = near

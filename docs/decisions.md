@@ -207,6 +207,7 @@ Mouse/keyboard-only controls added since:
   heading (an OptionButton, shown with two or more own armies in the town) are mouse only; a click on the shared pin
   of a place with more than six armies steps to the next own army under it (the pad reaches the pin, but focus
   between overlapping pins is not ordered). A pad path needs the plate and the picker in the panel's focus chain.
+- Unit stats on Space, phase 6 Task 3 (2026-11-22): while Space is held the stat panel (`UnitStats`) lists the selected troop types, or the type under the mouse pointer when nothing is selected; the pointer part is mouse only (the pad has no pointer in battle; it gets the selection's columns only once Space has a pad key in phase 11).
 - `campaign_help` (H, or the Help button): the campaign help page on the map and town screens (2026-11-16).
 - Map side panel, phase B (2026-11-16): the Assault and Sally out buttons are mouse-only panel buttons (no key, no focus); a pad path needs them reachable from the map cursor. The panel's icon rows only have tooltips (a mouse hover), which a pad cannot show.
 - Right-drag lines (2026-11-16): a right drag from a to b holds the selection along the line in battle and places it

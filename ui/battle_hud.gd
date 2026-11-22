@@ -22,6 +22,7 @@ var bar: CommandBar
 var _battle: Battle
 var top_bar: TopBar
 var _box: Panel
+var _stats: UnitStats
 var _cross: Label
 var _theme: Theme
 var _help: Control
@@ -51,6 +52,8 @@ func setup(battle: Battle) -> void:
 	if battle.human >= 0:
 		bar.colour = battle.view.side_colour(battle.human)
 	add_child(bar)
+	_stats = UnitStats.new()
+	add_child(_stats)
 	_box = Panel.new()
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.visible = false
@@ -188,6 +191,31 @@ func _holds_selected() -> bool:
 
 func status_text() -> String:
 	return top_bar.text()
+
+
+## Shows the Space stat panel: one column per troop type of `keys` (at most UnitStats.MAX_COLUMNS), of side `side`
+## (-1: the person's own). An empty list hides it.
+func show_stats(keys: Array[String], side := -1) -> void:
+	side = _battle.human if side < 0 else side
+	_stats.show_columns(
+		keys.slice(0, UnitStats.MAX_COLUMNS), side, _battle.sim, _battle.view.side_colour(side)
+	)
+
+
+func hide_stats() -> void:
+	_stats.hide_columns()
+
+
+func stats_visible() -> bool:
+	return _stats.visible
+
+
+func stats_keys() -> Array[String]:
+	return _stats.keys()
+
+
+func stats_panel() -> UnitStats:
+	return _stats
 
 
 ## The selection box on screen, in viewport pixels.
@@ -582,7 +610,7 @@ static func help_tables() -> Array[Dictionary]:
 		{
 			title = "Camera",
 			rows = camera,
-			note = "In Captain mode the camera follows the Captain; in Command mode you move the camera yourself. Holding %s tints the\nground inside how far your shooters and towers reach (the selected troops, or all when none are) and rings its edge, the foe's darker; the war cry is a ring."
+			note = "In Captain mode the camera follows the Captain; in Command mode you move the camera yourself. Holding %s tints the\nground inside how far your shooters and towers reach (the selected troops, or all when none are) and rings its edge, the foe's darker; the war cry is a ring.\nIt also lists the stats of the selected troop types (the most numerous four), or of the one under the pointer when nothing is selected."
 			% k.call(&"show_range"),
 		},
 		{

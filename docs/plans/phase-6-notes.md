@@ -26,3 +26,33 @@ in a corner or on zoom-out; the tint says "everything you see is in reach".
 **Evidence.** Screenshots in `build/shots/t2/`: `before_ranges_near.png`, `before_ranges.png`, `after_ranges_near.png` (alpha
 0.12), `after2_ranges_near.png` (alpha 0.2, final), `after_ranges.png`. Tests: `test_rings_have_a_filled_zone_under_them`,
 `test_rings_follow` in `tests/test_battle_scene.gd`.
+
+## Task 3: Unit stats on Space
+
+**Built.** `ui/unit_stats.gd` (`UnitStats`, a `PanelContainer`): `static rows(key, side, sim)` gives [label, value] pairs and
+the panel draws one column per troop type (icon in the side colour, name, rows). Values are what applies in battle: a
+`SimUnit.from_data` (so `GameData.hp_of` / `dmg_of` scales apply) plus the side's smithy in the armour ("2 (smithy +2)").
+Rows: Men (alive / ever on that side), Health, Damage (a shooter: "2.6, melee 1.0"; "shot" only for class rng, the Captain's
+reach is over RANGED_REACH but he is no shooter), Attacks every, Reach (", min 4.0"), Speed, Armour, Morale ("50, crumbles"
+for `breaks = "crumble"`; none for the Captain and structures), Charge, Class, Strong / Weak against (from `GameData.BEATS`,
+none for the Captain) and Formation (the most common shape among the type's living banded units). `BattleHud.show_stats(keys,
+side := -1)`, `hide_stats()`, `stats_visible()`, `stats_keys()`, `stats_panel()`. `Battle._refresh_stats()` runs from
+`_refresh_rings()` (so Space press / release, the 0.2 s slow tick, pause and the end all update it): columns = the types
+of the selection, the four with most men; with nothing selected the type of the unit nearest the pointer within `HOVER_PX`
+(36 px, either side, the Captain too). The pointer comes from the last mouse-motion event (`_pointer`), not
+`get_mouse_position()`, which a pushed event does not move in the root window.
+
+**Differs from the plan.** `show_stats` takes an optional `side` (a hovered foe is not the person's side). The Captain is never
+in a selection, so his column shows only when the pointer is on him. Help: the Camera page note says Space also lists the
+stats (the table row label is unchanged, so the older help test still holds). `docs/decisions.md` mouse list: the pointer part
+is mouse only. Panel: parchment with the iron frame, 18 px labels and bold values, ends 190 px above the screen bottom (clear
+of the plates); four columns of 292 px are 1252 px wide at 1280x800, which is the limit (a fifth would not fit, hence the cap).
+
+**Evidence.** `tests/test_unit_stats.gd`, 12 tests, red first for the panel part (stub off: 5 failures; a 5-column cap: 2
+failures), green after: rows for every `GameData.UNITS` key (no empty or "null" text), scaled health / damage, smithy, crumble,
+hero, formation after `set_shape`, `test_space_panel_*` (follows Space and the selection; a six-type army gives 4 columns,
+the four with most men; the hero by hover; nothing selected with the pointer on a foe, off it hidden; hidden on pause and at
+the end; wall troops of a defence by type; on screen at 1280x800, above the plates, every label 18 px or more). Screenshots in
+`build/shots/t3/` (`--preset=field --shot=build/shots/t3/b`, new `_stats_archers.png`, `_stats_mixed.png`, `_stats_foe.png`
+in `Battle._shot_stats`): archers selected (one column), the whole army (four columns, nothing over the command bar), nothing
+selected with the pointer on a foe cavalry band (Charger, "50, crumbles").
