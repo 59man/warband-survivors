@@ -430,12 +430,14 @@ func order(kind: int, point := Vector2.ZERO, facing := Vector2.ZERO, width := 0)
 
 
 ## Gives the selection formation shape `shape` (GameData.SHAPES key), as BattleSim.set_shape; in deployment the
-## units stand in it at once (BattleSim.deploy_shape).
+## units stand in it at once (BattleSim.deploy_shape), and with nothing selected the whole army does, so the key always
+## does something.
 func set_shape(shape: String) -> void:
 	if human < 0:
 		return
 	if deploying:
-		if not sim.deploy_shape(human, selection, shape):
+		var ids := selection if not selection.is_empty() else sim.group_ids(human, "all")
+		if not sim.deploy_shape(human, ids, shape):
 			return
 		view.snap_units()
 	else:

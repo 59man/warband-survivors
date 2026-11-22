@@ -69,6 +69,35 @@ Differs from plan: none beyond the rule above. Old `test_map_screen` right-click
 Evidence: `tools/selfcheck.sh` exit 0, `TESTS passed=937 failed=0`; screenshot `build/shots/t1/c_map.png` (map, side panel
 "Select an army: click its banner").
 
+## Task 4: Formation keys before the battle
+
+Owner: "shortcut for formation should be usable in prebattle phase". Reproduced through `Viewport.push_input` (F5 to F10,
+pressed then released) with the new `tests/test_deploy_shapes.gd`, in a quick battle (`field`) and in a campaign battle (the
+setup of `Campaign.battle_setup`, Humans on a Dead army), each with a band selected, nothing selected, the Start button
+focused, after a left click on empty ground (selection cleared) and after a card click (`_bar_group`).
+
+**Root cause.** The keys reach `Battle._unhandled_input` -> `run_order` -> `set_shape` in every case (the focused Start
+button and the plates do not eat F-keys; the campaign battle is the same scene and path as a quick one). What failed was
+the selection: `set_shape` shaped `selection`, and a deployment starts with "all" selected but an empty selection is one
+click away (a left click on bare ground clears it), and then `deploy_shape` returned false and the key did nothing; the
+plates were disabled too (`set_orders` got `shapes = false` when nothing was selected). Red before the fix: 15 failures,
+all in the nothing-selected cases (campaign, quick, quick after a ground click); the band-selected, Start-focused and
+card-click cases were already green. So the earlier "works" (task 23) was true for a selected band only.
+
+**Fix.** `Battle.set_shape`: in deployment with an empty selection the shape goes to the whole army (`sim.group_ids(human,
+"all")`; the hero is in no group and is never shaped, as before). `BattleHud.refresh_bar`: the formation plates stay on in
+deployment whatever is selected. Help page 6 ("BEFORE THE BATTLE") says "with nothing selected they shape the whole army"
+(still 5 lines, fits the page, `build/shots/t4/help_before_battle.png`). A class a shape does not take stays in line (wall:
+infantry only), so "the whole army" means every band that can take it; the tests compare against `GameData.SHAPES[k].classes`.
+
+Not fixable here: on a laptop keyboard F5 to F10 usually need Fn (or the Fn lock); the plates in the command bar do the
+same and are one click. Not a pad change (pad bindings untouched, the shape keys stay keyboard only).
+
+Tests (`test_deploy_shapes.gd`, 9): the six keys with inf selected (only inf changes, the others stay line) / nothing
+selected (every band) / Start focused / after a ground click / after a card click, quick and campaign; the plate on with
+nothing selected. Screenshot `build/shots/t4/deploy_wedge_key_nothing_selected.png` (F10 pushed with nothing selected, the
+whole army stands in the wedge, Start panel and enabled plates beneath).
+
 ## Fix round (Tasks 1-3 review)
 
 1. **Range zones by their edge.** `BattleView.show_rings` no longer draws a full disc per zone. Each own / foe zone is a
