@@ -18,6 +18,9 @@ and `docs/design.md` (the approved design) when a task needs the why.
   scripted battles with every side computer-played (`BATTLE preset=... step_avg=... peak_units=...` lines) and one
   scripted campaign (`CAMPAIGN ...` line), checks `assets/sounds/SOURCES.txt`, and exits non-zero on the first
   failure, a `SCRIPT ERROR`, or `last_stand` peaking under 300 units.
+- Self-check for agents and long waits: `tools/selfcheck_logged.sh [log]` (default `build/selfcheck.log`; the log always
+  ends with `exit=N`, also on a crash) and `tools/wait_log.sh <log> [timeout_s]` (waits for that line, prints the result
+  lines, exits with N). See "Agents" below.
 - One scripted battle: `godot --headless --path . -s tests/scripted_battle.gd -- --preset=last_stand --seed=1 [--size=N] [--profile] [--river]`
 - Scripted campaign (a bot plays the Humans): `godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1`
 - Siege balance measurement (about 2.5 min, `SIEGE` lines with targets): `godot --headless --path . -s tests/siege_balance.gd [-- --ladders=N]`
@@ -95,6 +98,20 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   `auto_resolve_fit.gd`, and the dev shot scripts (`render_menu_shot.gd`: main menu and quick battle).
 - `assets/models/`: unit models built by `tools/blender/units.py`; `assets/models/city/` by `tools/blender/city.py`.
   `assets/sounds/` with `SOURCES.txt` (source and licence of every clip).
+
+## Agents (subagents building a task)
+
+Agents stalled for hours on 2026-11-20 and 2026-11-22 waiting for test runs that had already ended. Every brief follows this:
+- **While working, run only your own tests:** `godot --headless --path . -s tests/run.gd -- --only=<file part>` (minutes, fits
+  in one Bash call of 600000 ms). The full self-check runs once at the end of the task.
+- **The full self-check:** `tools/selfcheck_logged.sh build/sc_<task>.log` with `run_in_background`, then
+  `tools/wait_log.sh build/sc_<task>.log` in the foreground (repeat it if it times out). Never wait with
+  `until ! pgrep -f "<text>"` (the waiting shell's command line contains the text, so it finds itself and never ends), and
+  never go idle "waiting for a notification": keep calling `wait_log.sh` until it prints `exit=`, then commit.
+- **One worktree per agent** when agents run at the same time: `git worktree add .claude/worktrees/<task> -b <task>
+  <phase branch>`, then `godot --headless --path .claude/worktrees/<task> --import`; the main session merges the task branch
+  into the phase branch. Two agents in one worktree break each other's runs with their half-done tests.
+- Commit only named files (`git add <files>`, never `-A` / `-a`), never `git stash`.
 
 ## Rules
 
