@@ -170,6 +170,16 @@ Owner note 2026-11-19 (task 21): a quick battle builder: choose your army and th
 siege equipment and towers included.
 Owner 2026-11-19: bows reach 50 to 90 m by tier (phase 4 sets hunter 50, Hexer 60, archer 75; 90 m is for a tier-3 shooter here).
 
+**Owner 2026-11-22 (scope widened): rosters for ALL factions in this phase** (not only the Humans), and two new
+classes beside infantry, ranged and cavalry:
+- **Siege**: troops and engines whose job is breaking walls, gates and towers.
+- **Mages**, with subclasses: **healer** (heals units), **support** (boosts the stats of units), and **damage mages**
+  that differ: some make area (AoE) attacks, some single-target attacks with debuffs. Which mages a faction has, and
+  how they look and work, depends on the faction.
+Both classes need a place in rock-paper-scissors (`GameData.BEATS`), formation position, command group, help text and
+auto-resolve weight; decided with the owner when this phase is planned. Phase 8 then makes the remaining factions
+playable on top of these rosters.
+
 **Exit test:** the owner fields two armies of the same size that play differently because of their make-up.
 
 **Depends on:** 3 and 4 (traits use armour and morale); unlocks by buildings (research, phase 5, comes later). **Size:** 3 to 4 sessions.

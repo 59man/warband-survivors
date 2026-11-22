@@ -35,3 +35,12 @@ heroes will be created".
 **Where it went:** map size was already in the plan; the number of factions is now a setting too (Ruling 9: small 2-3,
 medium 2-4, large 2-6, extra factions are rivals with their own names and colours). Neutral camps with hero gear are
 noted for phase 9 (Hero armies) in `docs/plan.md` and in the plan's "Later" note.
+
+**Your comment (in the session, 2026-11-22):** "also the next phase we will create roster for all factions and there
+should be other classes which will be siege and mages; mages could have subclasses like healer which would heal units and
+then support which would boost stats of units, then the normal damage mage which could be different in that some are
+creating aoe attacks or individual attacks with debuffs, also dependable on factions".
+
+**Where it went:** `docs/plan.md` phase 7 (Roster, the phase after this one) now covers rosters for all factions and the
+two new classes, siege and mages (healer, support, area and single-target damage with debuffs, per faction);
+`docs/design.md` 10.4 says the same. The details (what beats what, numbers) get decided with you when phase 7 is planned.
