@@ -426,14 +426,20 @@ const TOWER_SPOTS := 6 # places for WALL_GROUPS units on each tower's block (the
 ## way, wall-top melee near the top) and stands on the wall-top. There it fights wall-top enemies within WALL_FIGHT_R
 ## and, with none left, goes down into the town. A melee defender on the wall fights wall-top enemies and climbers
 ## within WALL_FIGHT_R of its post. LADDER_GUARDS: defender units posted on the wall next to each ladder at the start,
-## by class, on the wall places nearest the ladder's top. A charging unit cut off from its foe goes to the nearer of the
-## gate and a ladder with a free place (BattleSim._ladder_for), whoever plays the side; any unit at a foot climbs.
+## by class, on the wall places nearest the ladder's top. A besieger's Charge while the gate stands puts some of its
+## infantry in a column at each ladder (BattleSim._ladder_columns, LADDER_QUEUE_GAP, AI_LADDER_SHARE, AI_LADDER_COLUMN);
+## a charging unit cut off from its foe goes to the nearer of the gate and a ladder with a free place (a column holds
+## its places, BattleSim._ladder_for), whoever plays the side. Any unit at a foot climbs while the gate stands; once it
+## is down only one sent there by _ladder_for does.
 const CLIMB_TIME := 4.0
 const CLIMB_EXPOSED := 1.0 # wall-top melee reaches a climber only in the last this many seconds of its climb
 const CLIMB_GROUPS := ["inf", "hero"]
 const LADDER_FOOT := 2.0
 const LADDER_R := 2.5
 const LADDER_CLIMBERS := 2
+## A ladder column (a besieger's Charge or the computer's ladder plan, BattleSim._ladder_columns) waits in a file
+## straight out from the foot, one man every LADDER_QUEUE_GAP metres, the first at the foot.
+const LADDER_QUEUE_GAP := 1.2
 const WALL_FIGHT_R := 10.0
 const LADDER_GUARDS := { inf = 4 }
 ## Stair doors (CityLayouts.stair_spots), on the town side of the wall: a unit within STAIR_R of a door's spot (on the
@@ -568,10 +574,11 @@ const AI_COVER_TIME := 10.0 # seconds the forcing side's archers cover the cross
 const AI_FORD_SHARE := 0.25 # share of the forcing infantry that takes the ford with the riders
 const AI_BANK_EDGE := 1.5 # metres from the water's edge to the front rank of the archers on the bank (the slots stay dry)
 const AI_BRIDGE_CAV_BACK := 25.0 # metres behind the holder's infantry posts where its riders wait
-## The computer's siege plan with ladders (phase 4 Ruling 8, SideAI._attack and _defend): the attacker sends this share of
-## its infantry to the ladders from the start, at most AI_LADDER_COLUMN a ladder (a ladder feeds about one man every 2 s, a
-## longer column only waits under tower fire), split evenly, a column LADDER_CLIMBERS wide at each foot; the rest and the
-## ranged troops go for the gate. The defender sends AI_LADDER_HELP infantry from the ground up the stairs to a ladder
+## Ladder columns of a besieger's Charge (phase 4 Ruling 8, phase 6 Ruling 6; BattleSim._ladder_columns for a person's
+## Charge and the computer's, SideAI._attack, from the start): this share of the charging infantry goes to the ladders,
+## at most AI_LADDER_COLUMN a ladder (a ladder feeds about one man every 2 s, a longer column only waits under tower
+## fire), split evenly, a file out from each foot (LADDER_QUEUE_GAP); the rest and the computer's ranged troops go for
+## the gate. The defender sends AI_LADDER_HELP infantry from the ground up the stairs to a ladder
 ## once attackers stand within AI_LADDER_ALERT metres of its foot.
 const AI_LADDER_SHARE := 0.4
 const AI_LADDER_COLUMN := 8

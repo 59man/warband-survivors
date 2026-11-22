@@ -185,3 +185,41 @@ shards and two other agents' runs shared the CPU (24.6 ms against the limit) and
 **Evidence.** Full suite 972 tests; before / after table, siege_balance, AUTO and campaign lines in `docs/decisions.md` "Battle
 pace 2 (phase 6)". `siege_balance` 3164 s runtime: walls_hold 5/5, no_walls 0/5, assault 2.5 x 0/5 with the gate at 316 s.
 Baseline numbers came from a detached worktree at HEAD `5d94169` with the same measuring script.
+
+## Task 6: Ladders on Charge
+
+- **One function for both:** `BattleSim._ladder_columns(side, ids)`, called by `order_units` for every `CHARGE` of the
+  besieger while the gate and ladders stand. The computer's `SideAI._attack` now just charges all its infantry each second
+  (the old `SideAI._columns` and `plan.ladder` are gone). `SideAI.column_men` still sets the size: `AI_LADDER_SHARE` (0.4)
+  of the charging infantry, at most `AI_LADDER_COLUMN` (8) a ladder, evenly, the first ladders one more.
+- **The share counts** the men of the order, the side's men already in a column and its other men already charging on the
+  ground. Column men from any earlier Charge stay in their column (one column a ladder, even when a person charges two
+  groups one after the other); a column too long sends its men farthest from the foot to charge; a column too short
+  takes the free men of the order nearest the foot. A column that grew is one new HOLD band with `ladder = k`.
+- **The file** (`Formations.hold`, band with `ladder`): slot i at `_foot(k) + _out x LADDER_QUEUE_GAP x i`
+  (`LADDER_QUEUE_GAP` 1.2 m, the first at the foot, `LADDER_FOOT` 2 m out from the wall face), men in the order they
+  stand from the foot, so nobody walks back past another. The front man climbs (`_think`), the rest step up.
+- **Places:** a column man holds a place at his foot (`_ladder_want`), so `_ladder_for` sends no charging man to a
+  ladder that has a column; a man who routs, dies, climbs or gets another order frees it at his next think.
+- **Gate falls** (`_open_gate`): every column band loses `ladder` and becomes a CHARGE band, the places are freed, and a
+  man still standing at a foot does not climb any more (only one that `_ladder_for` sent there, `was == k` in `_think`).
+- **Help:** siege page 2 says what Charge does with ladders (share, column size, the file, the gate) and that the
+  computer charges so too.
+- **Tests** (`tests/test_ladder_queue.gd`, 6): the split and the rest at the gate, nobody of the rest climbs; the file
+  (gaps > 0.96 m, none within 1 m of the wall face, at least 5 climbed a ladder in 50 s); two Charges of different men
+  keep one column a ladder (red before the fix in this task: two bands, two files on one foot); gate falls: no column
+  left, no waiting man climbs, 80 % are inside the town; a routed column man frees his place and never climbs; a foot
+  under 20 wall archers: columns hurt, empty by the end, none within 1 m of the wall (Review Focus 3).
+- **siege_balance `--ladders=2`** (5 seeds each; walls_hold was 0/5 before this task too, not chased here):
+
+| case | before | after |
+|------|--------|-------|
+| walls_hold | 0/5, gate 207.1 s, 255.1 s | 0/5, gate 208.5 s, 257.3 s |
+| no_walls | 0/5, 58.9 s, lost_whole 5 | 0/5, 58.9 s, lost_whole 5 |
+| assault | 0/5, gate 191.3 s, breaks 5 | 0/5, gate 191.0 s, breaks 5 |
+
+  The computer already used ladder columns, so the numbers barely move; the file only changes where the column men
+  stand (out in a line instead of a block at the foot).
+- **Screenshots:** `build/shots/t6_ladders_both_22s.png` (siege, `--ladders=2 --watch`, 22 s: a sword banner and a
+  file at each foot), `build/shots/t6_ladder0_25s.png` (closer on ladder 0: the file straight out from the foot, the
+  first men up on the wall).

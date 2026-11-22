@@ -870,11 +870,12 @@ static func _siege_help2() -> String:
 		roundi(GameData.CLIMB_TIME),
 		GameData.LADDER_CLIMBERS,
 	]
-	t += "A charging one that cannot reach its foe goes to the nearer of the gate and a ladder with a free place; any one at a foot climbs.\n"
-	t += "The computer sends up to %d infantry a ladder from the start, the rest at the gate; holding a town, it sends %d infantry up the stairs to a ladder with foes at its foot.\n" % [
+	t += "Charge while the gate stands: %d %% of the infantry (up to %d a ladder) wait in a file at the ladders and climb in turn.\n" % [
+		roundi(GameData.AI_LADDER_SHARE * 100.0),
 		GameData.AI_LADDER_COLUMN,
-		GameData.AI_LADDER_HELP,
 	]
+	t += "The rest batter the gate; when it falls, the men still waiting at a ladder go through it. The computer charges so too.\n"
+	t += "Holding a town, the computer sends %d infantry up the stairs to a ladder with foes at its foot.\n" % GameData.AI_LADDER_HELP
 	t += "%d climbers in the town who stand at the inner gate for %d s with no defender there open it for good.\n" % [
 		GameData.GATE_OPENERS,
 		roundi(GameData.GATE_OPEN_TIME),
