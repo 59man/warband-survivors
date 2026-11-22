@@ -270,6 +270,11 @@ A troop type is placed by three things:
 | **Subclass** | Its weapon and its job inside the class: what it is especially good and bad at | Spearman, Axeman, Bowman, Crossbowman, Mage |
 | **Tier** | How strong and expensive it is within its subclass | Recruit, veteran, elite |
 
+**(owner, 2026-11-22)** Two more classes come with the rosters of phase 7: **siege** (breaks walls, gates and towers)
+and **mages**, with subclasses healer (heals units), support (boosts units' stats) and damage mages (area attacks, or
+single-target attacks with debuffs). Which mages a faction has depends on the faction. Every faction gets a full
+roster in phase 7.
+
 **(proposal)** First subclasses for the Humans. Other factions get their own lists with the same structure.
 
 | Class | Subclass | Good at | Weak at |
