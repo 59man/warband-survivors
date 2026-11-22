@@ -122,3 +122,35 @@ whole army stands in the wedge, Start panel and enabled plates beneath).
    army), switching to another own army's place and leaving a siege (the dialog opens first; No keeps, Leave marches).
 6. `tests/test_battle_scene.gd::test_rings_follow` keeps the archers selected and compares the ring mesh centre before and
    after five seconds, so it fails if the 0.2 s refresh breaks.
+
+## Task 3b: stat panel (owner's notes)
+
+Owner (2026-11-22, on the 4-column screenshot): one unit not all, a Captain card, symbols for the damages and damage
+types, bonus numbers instead of "strong / weak against".
+
+- `UnitStats` is now an HBox of two compact parchment cards (300 px each, 6 px apart, left edge, 190 px above the bottom,
+  alpha 0.88, text 18 px and up): the Captain's first, then one troop card. `rows(key, side, sim, selected)` returns
+  `[label, value, symbol]`; the symbol is an `InkIcons` kind. Rows: men (not for the Captain), health, ranged damage (bow,
+  ranged units only), melee damage (sword), pierce ("0" / "pierces N"), armour (+ smithy), reach, speed, "every" (attack
+  time), morale, charge, class, then the bonus rows, then the formation (its own `shape_<key>` symbol).
+- **Bonus rows** come from `GameData.BEATS` / `ADV` / `DISADV` and `GROUP_NAMES`: "Dmg vs <class>" with `+dmg x (ADV - 1)`
+  for the class this one beats (green up arrow) and `-dmg x (1 - DISADV)` for the class that beats it (red down arrow,
+  value in the theme's red), on the damage it deals in battle (the shot for a ranged unit, melee otherwise). A new class
+  or multiplier shows without code. The Captain (class "hero") has none.
+- **Which cards** (`Battle._refresh_stats`): the troop card is the type under the pointer (either side); else the selected
+  type with most men (the Captain is never the troop card). The Captain card is the pointed-at side's hero, else the
+  person's own, only while that hero lives and exists (the Dead have none: hovering them shows the troop card only).
+  Nothing selected and nothing hovered: the own Captain alone, so Space shows something while he lives. The men row of a
+  troop card is "selected / army" when the person's own type is shown with a selection, else "alive / start". The hover now
+  wins over the selection (before: the selection did).
+- New symbols in `ink_icons.gd`: heart, shield, boots, reach, clock, flame, pierce, up, down (same pen: Ink.line / poly,
+  wobble, steel / blood / faded fills). The existing sword, bow, charge, crown, helm and the shape icons are reused.
+- API: `BattleHud.show_stats(troop, side, picked, captain_side)`, `stats_keys()` (Captain "hero" first),
+  `UnitStats.captain_side()`. The help text (Camera page) says "one troop type and the Captain".
+- Tests (`tests/test_unit_stats.gd`, 18): one troop card for a mixed selection (spearmen, 160), hover over selection,
+  Captain card present / absent when dead / the foe's when hovering a foe side that has a hero (test sets `hero = "hero"`
+  on side 1) / none for the Dead, spearman "+1.5 vs Cavalry" and "-0.9 vs Ranged" against the formula, no "Strong
+  against" left, every row has a symbol `InkIcons.has` knows.
+- Screenshots: `build/shots/t3b/f_stats_archers.png` (Captain + Archer), `f_stats_mixed.png` (Captain + Spearman),
+  `f_stats_foe.png` (pointer on a Charger: the Dead have no Captain). Two cards end at x = 614, above the plates, the
+  centre of the screen is clear.

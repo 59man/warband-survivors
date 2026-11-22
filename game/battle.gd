@@ -12,7 +12,7 @@ extends Node
 ## the side's deploy_zone is drawn on the ground. Camera, selection, pause and formations work, other orders do not.
 ## Going back: Esc (the pause panel continues, the result panel leaves) and pad B (leaves from both), plus the panels'
 ## Leave / Back buttons that Enter or A press when focused. Enter itself never leaves.
-## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), _deploy_drag.png (a right drag in deployment), <prefix>_1s.png, _15s.png, _groups.png (control groups as cards in the command bar), _ranges_near.png (Space held at the play distance, archers selected), _ranges.png (Space held from 80 m; in a siege also _ranges_towers.png), _stats_archers.png, _stats_mixed.png and _stats_foe.png (the Space stat panel: archers selected, the whole army, nothing selected and the pointer on a foe), _drag.png (mid-drag), _tooltip.png (the pointer on the Charge plate) and _help.png, _help2.png, _help3.png, _help4.png, _help5.png, _help6.png (the help pages), then quits.
+## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), _deploy_drag.png (a right drag in deployment), <prefix>_1s.png, _15s.png, _groups.png (control groups as cards in the command bar), _ranges_near.png (Space held at the play distance, archers selected), _ranges.png (Space held from 80 m; in a siege also _ranges_towers.png), _stats_archers.png, _stats_mixed.png and _stats_foe.png (the Space stat cards, Captain first: archers selected, the whole army selected, the pointer on a foe), _drag.png (mid-drag), _tooltip.png (the pointer on the Charge plate) and _help.png, _help2.png, _help3.png, _help4.png, _help5.png, _help6.png (the help pages), then quits.
 ## Dev aid: `-- --vsync=off` removes the frame cap; `-- --measure=<s>` is the frame-rate test: command mode, camera at the
 ## highest point over the middle of the field, 3 s of warm-up, then `s` seconds (or to the battle's end) of frame
 ## times, one PERF line printed and appended to build/perf/game.txt, then quit.
@@ -867,28 +867,29 @@ func _refresh_rings() -> void:
 	_refresh_stats()
 
 
-## The stat panel's columns (Space held): the troop types of the selection (own side, the four with most men, hero and
-## wall troops by type like the rest); with nothing selected, the type of the unit under the pointer, either side.
+## The stat cards (Space held): the troop type under the pointer (either side), else the type with most men in the
+## selection; plus the Captain's card of the pointed-at side, else of the person's own. The Captain is never the troop
+## card (his own card is the Captain's).
 func _refresh_stats() -> void:
 	if not (ranges_held and human >= 0 and not paused and not over):
 		hud.hide_stats()
 		return
-	var side := human
 	var men := { } # type key to living men of the selection
 	for id in selection:
 		var u := sim.units[id]
-		if not u.dead:
+		if not u.dead and u.key != "hero":
 			men[u.key] = men.get(u.key, 0) + 1
-	var picked := men.duplicate() # the Men row: selected over the army; empty for a hovered type
-	if men.is_empty():
-		var u := unit_under_pointer()
-		if u != null:
-			side = u.side
-			men[u.key] = 1
-	var keys: Array[String] = []
-	keys.assign(men.keys())
-	keys.sort_custom(func(a: String, b: String) -> bool: return men[a] > men[b] or (men[a] == men[b] and a < b))
-	hud.show_stats(keys.slice(0, UnitStats.MAX_COLUMNS), side, picked)
+	var side := human
+	var troop := ""
+	var under := unit_under_pointer()
+	if under != null:
+		side = under.side
+		troop = "" if under.key == "hero" else under.key
+	else:
+		for k: String in men:
+			if troop == "" or men[k] > men[troop] or (men[k] == men[troop] and k < troop):
+				troop = k
+	hud.show_stats(troop, side, men.get(troop, 0) if side == human and not selection.is_empty() else -1, side)
 
 
 ## Space pressed: the camera backs off (never closer) until the longest own reach of the selection (every own ranged
