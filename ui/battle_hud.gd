@@ -638,9 +638,8 @@ static func _counters_help() -> String:
 	o += "No bonus against infantry that stands still and is hit from the front (braced), and none in forest or marsh. Pull back, then charge again.\n"
 	o += "BEFORE THE BATTLE: it starts paused, the zone where you may stand is outlined. Select troops, then right click to place\n"
 	o += "them at the point or right drag a line to place them along it; the formation keys and plates work too. Start begins\n"
-	o += "the battle. Defending a town: a line\n"
-	o += "that starts on a wall or tower puts ranged troops and infantry on it, the rest stand inside behind it. In battle the same\n"
-	o += "orders take them up and down by the stair doors (see the siege page)."
+	o += "the battle. Defending a town: a line that starts on a wall or tower puts ranged troops and infantry on it, the rest\n"
+	o += "stand inside behind it. In battle the same orders take them up and down by the stair doors (see the siege page)."
 	return o
 
 
