@@ -149,6 +149,10 @@ grey-rectangle town plan, plain battle ground).
   lost at turn 8: gates and towers were unscaled. UNCOMMITTED fix in the worktree: hp_of/dmg_of scale structures too, the
   gate's hp is x TROOP_HP_SCALE inside BattleSim (r.gate_hp scaled back; HUD shows campaign units). Measuring siege_balance;
   then re-fight shards + siege grid again ($CLAUDE_JOB_DIR/tmp/siege_grid.sh), selfcheck, docs, merge, owner task.
+  **BATTLE PACE MERGED into `main` 2026-11-22** (0827cde): gate x4 (owner picked x3; x3 let 1.5 x attackers in at 733 s),
+  structures scale too, auto-resolve gate weight 2.0 (AUTO 23/24, HOLDOUT 29/32, SIEGE 14/24 missed). Numbers
+  `docs/decisions.md` "Battle pace (2026-11-22)". Owner playtest task 25 (plus 24). **NEXT ACTION: wait for the owner's
+  comments on tasks 24 and 25.**
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
   `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
   `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`

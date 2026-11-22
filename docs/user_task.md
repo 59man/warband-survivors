@@ -38,7 +38,26 @@ feels wrong. New since task 23:
 change); the computer's bot campaign ends with no winner by turn 81; the computer never has two armies out at once by
 turn 30; the smithy's label touches the edge of the city plan.
 
-**Next (your note, being built now):** longer battles, 3 to 5 minutes when the armies are about even.
+**Also on `main` now:** longer battles (task 25 below); play task 24 with them.
+
+**Your comments:**
+
+### 25. Play the longer battles on `main`
+
+Your note: battles 3 to 5 minutes when the armies are about even. Built with your picks (more health, less damage; fresh
+charges; gate x4 for 5-7 min storms). Start with `tools/play.sh`, play a quick battle "mirror" and "field", one siege
+and one defence, and say under **Your comments:** how long they felt and what feels wrong.
+
+1. Troops have 9 x health and do 0.2 x damage. Computer-played: even armies (mirror) 3.1 to 3.3 min, a lopsided field 73 s,
+   a 2.5 x siege storm about 6 min.
+2. A charge counts after a run of 6 m and 3 s without fighting: pull riders out, then charge again. A fresh flank charge
+   takes about a fifth of a spearman. One flank charge no longer routs a bigger army on its own.
+3. A man fighting in the line keeps his foe (riders hitting a busy line now strike its flank and rear).
+4. The gate is 4 x tougher in battle (the screens still show the campaign's numbers). Against a garrison behind walls a
+   1.5 x attacker no longer gets in within the 15 minute limit.
+5. Known, your call: the defence quick battle now runs to the 15 minute limit (you win on time); a shield wall now cuts a
+   charge to about a fifth, not half, and the wedge charges about 1.4 x; the war cry counts for less in a long fight;
+   auto-resolve matches fought sieges worse (14 of 24) because it cannot read ladders and hunger.
 
 **Your comments:**
 
