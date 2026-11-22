@@ -342,8 +342,9 @@ func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 
 
 ## Give `order` to the units `ids` of `side`; they become one new band. Ids that are dead, of another side, the hero
-## or in no band are ignored; with none left this does nothing. Repeating a band's own order (other than HOLD) to
-## exactly that band does nothing either (the computer repeats CHARGE every second). `point` is where HOLD stands
+## or in no band are ignored; with none left this does nothing. A besieger's CHARGE first sends some of its infantry to
+## the ladder columns (_ladder_columns). Repeating a band's own order (other than HOLD) to exactly that band does
+## nothing either (the computer repeats CHARGE every second). `point` is where HOLD stands
 ## (moved inside the arena), facing `facing` (the nearest enemy when zero), `width` units per rank (0 =
 ## Formations.rank_width).
 func order_units(
@@ -356,6 +357,8 @@ func order_units(
 ) -> void:
 	var s := sides[side]
 	var own := _own_ids(side, ids)
+	if order == Order.CHARGE:
+		own = _ladder_columns(side, own)
 	if own.is_empty():
 		return
 	if order != Order.HOLD:
@@ -1242,6 +1245,15 @@ func _die(t: SimUnit) -> void:
 func _open_gate(cause: String) -> void:
 	gate.dead = true
 	_dead[gate.id] = 1
+	for u in units: # the ladder columns charge through the gate; nobody waiting at a foot climbs any more (_think)
+		if not u.dead and _column(u) >= 0:
+			_leave_ladder_place(u)
+	for s in sides:
+		for b: Dictionary in s.bands.values():
+			if b.has("ladder"):
+				b.erase("ladder")
+				b.order = Order.CHARGE
+				_orders_dirty = true
 	nav.set_blocked(gate_rect, false)
 	_nav_own = null
 	events.append({ kind = cause })
@@ -1530,15 +1542,100 @@ func _ladder_for(u: SimUnit) -> int:
 	return best
 
 
-## `u` gives up the place it took at a ladder's foot (_ladder_for), if any.
+## `u` gives up the place it took at a ladder's foot (_ladder_for, or its column), if any.
 func _leave_ladder_place(u: SimUnit) -> void:
 	if u.ladder >= 0:
 		_ladder_want[u.ladder] -= 1
 		u.ladder = -1
 
 
+## `u` holds a place at ladder `k`'s foot (charging men cut off pass a ladder with no free place by, _ladder_for).
+func _take_ladder_place(u: SimUnit, k: int) -> void:
+	u.ladder = k
+	_ladder_want[k] += 1
+
+
+## The ladder whose column `u` waits in (its band's `ladder`), -1 for none.
+func _column(u: SimUnit) -> int:
+	return sides[u.side].bands[u.band].get("ladder", -1) if u.band != -1 else -1
+
+
+## A besieger's CHARGE of `ids` (own, living, sorted; a person's order or the computer's, SideAI._attack) while the
+## gate and ladders stand: SideAI.column_men of its CLIMB_GROUPS men on the ground (with the side's column men and its
+## other charging men) wait in the ladder columns, evenly over the ladders (the first ones one more). Column men stay,
+## from any earlier Charge (the farthest from the foot leave a column too long and charge with `ids`), the free men of
+## `ids` nearest the foot fill a column too short, and a column that grew is one new HOLD band
+## with `ladder` = k, which Formations lays out as a file out from the foot. The front men climb (_think) and the file
+## steps up; a man who routs or dies frees his place; when the gate falls the columns charge (_open_gate). Returns the
+## rest of `ids` (with the column men cut from a column too long), who charge (the gate while it stands). `ids` itself
+## without ladders, gate or for the defender.
+func _ladder_columns(side: int, ids: Array[int]) -> Array[int]:
+	if ladder_spots.is_empty() or side == defender or gate == null or gate.dead:
+		return ids
+	var n := ladder_spots.size()
+	var by: Array = [] # per ladder, the men of `ids` already in its column
+	for k in n:
+		by.append([] as Array[int])
+	var asked := { }
+	for id in ids:
+		asked[id] = true
+	var want := 0 # the side's men on the ground already charging, outside `ids`, count towards the share
+	for u in units: # every column man, from any earlier Charge: one column a ladder
+		if (
+			u.side != side or u.dead or u.routed or u.band == -1 or u.went_down or u.on_wall
+			or not (u.cls in GameData.CLIMB_GROUPS)
+		):
+			continue
+		if _column(u) >= 0:
+			by[_column(u)].append(u.id)
+		elif not asked.has(u.id) and sides[side].bands[u.band].order == Order.CHARGE:
+			want += 1
+	var free: Array[int] = []
+	var rest: Array[int] = []
+	for id in ids:
+		var u := units[id]
+		if not (u.cls in GameData.CLIMB_GROUPS) or u.went_down or u.on_wall:
+			rest.append(id)
+		elif _column(u) < 0:
+			free.append(id)
+	want += free.size()
+	for k in n:
+		want += by[k].size()
+	want = SideAI.column_men(n, want)
+	var keep: Dictionary = sides[side].class_band.duplicate() # new men of a class join the rest's band, never a column
+	for k in n:
+		var cap := want / n + (1 if k < want % n else 0)
+		var foot := _foot(k)
+		var nearer := func(a: int, b: int) -> bool:
+			var da := units[a].pos.distance_squared_to(foot)
+			var db := units[b].pos.distance_squared_to(foot)
+			return da < db or (da == db and a < b)
+		var col: Array[int] = by[k]
+		if col.size() > cap:
+			col.sort_custom(nearer)
+			for id in col.slice(cap):
+				_leave_ladder_place(units[id])
+				rest.append(id)
+		elif col.size() < cap and not free.is_empty():
+			free.sort_custom(nearer)
+			var take := mini(cap - col.size(), free.size())
+			col.append_array(free.slice(0, take))
+			free = free.slice(take)
+			col.sort()
+			_new_band(side, col, Order.HOLD, foot, -_out)
+			sides[side].bands[sides[side].next_band - 1].ladder = k
+			for id in col:
+				_leave_ladder_place(units[id])
+				_take_ladder_place(units[id], k)
+	sides[side].class_band = keep
+	rest.append_array(free)
+	rest.sort()
+	return rest
+
+
 ## `u` steps onto ladder `k`: out of every band (orders and selections pass it by) until it is down in the town.
 func _start_climb(u: SimUnit, k: int) -> void:
+	_leave_ladder_place(u)
 	_ladder_of[u.id] = k
 	_ladder_load[k] += 1
 	_wall[u.id] = 2
@@ -2121,6 +2218,7 @@ func _ids_near(c: Vector2, r: float) -> PackedInt32Array:
 ## Target by mode: a human side's hero hits the nearest enemy in reach and never walks to it; a unit in formation
 ## (FOLLOW or HOLD) only fights enemies near its slot; everyone else takes the nearest enemy anywhere.
 func _think(u: SimUnit) -> void:
+	var was := u.ladder # the ladder it was heading for (its column's, or _ladder_for's)
 	_leave_ladder_place(u)
 	if u.routed: # runs: no target, no order; looks again for the foe and a way to rally every 0.2 s
 		if (_step_index + u.id) % THINK_EVERY == 0:
@@ -2162,9 +2260,12 @@ func _think(u: SimUnit) -> void:
 		not ladder_spots.is_empty() and u.side != defender
 		and u.cls in GameData.CLIMB_GROUPS and not steered
 	):
+		if _column(u) >= 0: # waiting in a column: keeps its place there
+			_take_ladder_place(u, _column(u))
 		for k in ladder_spots.size():
 			if (
 				_ladder_load[k] < GameData.LADDER_CLIMBERS
+				and (gate == null or not gate.dead or was == k) # gate down: only one cut off and sent there
 				and u.pos.distance_squared_to(_foot(k)) <= GameData.LADDER_R * GameData.LADDER_R
 			):
 				_start_climb(u, k)
