@@ -377,7 +377,7 @@ func fought(attackers: Dictionary, defenders: Dictionary, ladders: int, seed := 
 	st.add_city(CityLayouts.TOWN, 1, 1, 30000.0, 2)
 	st.ladders = ladders
 	var s := BattleSim.new(st)
-	while not s.over() and s.time < 400.0:
+	while not s.over() and s.time < GameData.SIEGE_TIME_LIMIT: # 400 s before the gate became x4 tougher in battle
 		s.step()
 	var r := s.result()
 	var lost := 0

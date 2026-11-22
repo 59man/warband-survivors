@@ -212,7 +212,7 @@ func test_sim_result_reports_the_gate() -> void:
 	var c := with_siege()
 	var sim := BattleSim.new(c.battle_setup(1.0))
 	T.near(sim.result().gate_hp, gate(1), 0.001, "whole")
-	sim.gate.hp = 1234.5
+	sim.gate.hp = 1234.5 * GameData.GATE_HP_SCALE # battle units; the result is in the campaign's
 	T.near(sim.result().gate_hp, 1234.5, 0.001, "damaged")
 	sim.gate.hp = -40.0
 	sim.gate.dead = true
@@ -226,8 +226,8 @@ func test_partly_damaged_gate_starts_at_that_strength() -> void:
 	c.state.cities[0].gate_hp = 1200.0
 	var sim := BattleSim.new(c.battle_setup(1.0))
 	T.ok(not sim.gate.dead, "standing")
-	T.near(sim.gate.hp, 1200.0, 0.001, "at 1200")
-	T.near(sim.gate.max_hp, gate(1), 0.001, "of the level 1 maximum")
+	T.near(sim.gate.hp, 1200.0 * GameData.GATE_HP_SCALE, 0.001, "at 1200 (x GATE_HP_SCALE in battle)")
+	T.near(sim.gate.max_hp, gate(1) * GameData.GATE_HP_SCALE, 0.001, "of the level 1 maximum")
 	T.ok(sim.nav.is_blocked(sim.gate_rect.get_center()), "still shut")
 
 
