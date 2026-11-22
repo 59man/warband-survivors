@@ -69,7 +69,8 @@ const RING_LIFT := 0.15 # above the ground, over the zone wash
 const RING_OWN_LIGHTEN := 0.45 # own reach: the side colour, light
 const RING_FOE_DARKEN := 0.35 # the enemy's reach: the side colour, dark
 const RING_AURA := Color("#e6c36a") # a Captain's war cry radius
-const RING_FILL := 0.2 # alpha of the zone under a reach ring: at the play distance the line is off screen, the tint is not
+const RING_FILL := 0.3 # alpha of a zone's band at the ring line (at the play distance the line is off screen, the band is not)
+const RING_BAND := 12.0 # metres: the band inside the line fades from RING_FILL to clear over this width
 const RING_FILL_LIFT := 0.10 # the zone lies under the ring line
 const RING_SEGMENT := 2.0 # metres of arc per segment, at least 24 segments per ring
 const RIBBON_STEP := 3.0 # metres between the height samples of a ribbon
@@ -444,9 +445,11 @@ func drag_line_visible() -> bool:
 
 
 ## Draws `rings` ({pos, r, kind, unit}, see Battle.range_rings) as thin rings on the ground, all in one mesh that is
-## replaced on every call: own = the unit's side colour light, foe = dark, aura = gold. Own and foe rings get a faint
-## filled zone (a triangle fan, drawn first so the lines lie over it); the war cry stays a ring.
-## ponytail: the fan has one centre height, so a hill inside a zone shows through it; add inner rings if that matters.
+## replaced on every call: own = the unit's side colour light, foe = dark, aura = gold. Own and foe rings also get a
+## gradient band just inside the line (RING_BAND m wide, clear at the inner edge), so a zone reads by its edge and the
+## middle of the ground stays visible; the war cry stays a ring. Two surfaces: the bands, then the lines over them.
+## Stacking is capped by the shape, not by a stencil (BaseMaterial3D stencil does nothing in the Compatibility renderer,
+## measured on 4.7.2): only the thin bands can overlap, each at most RING_FILL, and the ground between them stays bare.
 func show_rings(rings: Array[Dictionary]) -> void:
 	hide_rings()
 	if rings.is_empty():
@@ -454,7 +457,9 @@ func show_rings(rings: Array[Dictionary]) -> void:
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
 	var idx := PackedInt32Array()
-	var fill := PackedInt32Array() # zone triangles, drawn before the lines (no depth write: index order is draw order)
+	var fverts := PackedVector3Array()
+	var fcols := PackedColorArray()
+	var fidx := PackedInt32Array()
 	for ring: Dictionary in rings:
 		var c := RING_AURA
 		var zone: bool = ring.kind != "aura"
@@ -465,15 +470,17 @@ func show_rings(rings: Array[Dictionary]) -> void:
 			)
 		var n := maxi(ceili(TAU * ring.r / RING_SEGMENT), 24)
 		if zone:
-			var centre := verts.size()
-			var fc := Color(c, RING_FILL)
-			verts.append(Vector3(ring.pos.x, _land_height_at(ring.pos) + RING_FILL_LIFT, ring.pos.y))
-			cols.append(fc)
+			var inner: float = maxf(ring.r - RING_BAND, 0.0)
+			var fbase := fverts.size()
 			for i in n:
-				var p: Vector2 = ring.pos + Vector2.from_angle(TAU * i / n) * ring.r
-				verts.append(Vector3(p.x, _land_height_at(p) + RING_FILL_LIFT, p.y))
-				cols.append(fc)
-				fill.append_array([centre, centre + 1 + i, centre + 1 + (i + 1) % n])
+				var dir := Vector2.from_angle(TAU * i / n)
+				for e in [[inner, 0.0], [ring.r, RING_FILL]]:
+					var p: Vector2 = ring.pos + dir * e[0]
+					fverts.append(Vector3(p.x, _land_height_at(p) + RING_FILL_LIFT, p.y))
+					fcols.append(Color(c, e[1]))
+				var j := fbase + i * 2
+				var k := fbase + ((i + 1) % n) * 2
+				fidx.append_array([j, j + 1, k, j + 1, k + 1, k])
 		var base := verts.size()
 		for i in n:
 			var dir := Vector2.from_angle(TAU * i / n)
@@ -484,23 +491,33 @@ func show_rings(rings: Array[Dictionary]) -> void:
 			var j := base + i * 2
 			var k := base + ((i + 1) % n) * 2
 			idx.append_array([j, j + 1, k, j + 1, k + 1, k])
+	var mesh := ArrayMesh.new()
+	if not fidx.is_empty():
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _ring_arrays(fverts, fcols, fidx))
+		var fm := _flat(Color.WHITE)
+		fm.vertex_color_use_as_albedo = true
+		fm.render_priority = 0
+		mesh.surface_set_material(0, fm)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _ring_arrays(verts, cols, idx))
+	var lm := _flat(Color.WHITE)
+	lm.vertex_color_use_as_albedo = true
+	lm.render_priority = 1
+	mesh.surface_set_material(mesh.get_surface_count() - 1, lm)
+	_rings = MeshInstance3D.new()
+	_rings.mesh = mesh
+	_rings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_rings)
+	_ring_count = rings.size()
+	_ring_fill_tris = fidx.size() / 3
+
+
+func _ring_arrays(verts: PackedVector3Array, cols: PackedColorArray, idx: PackedInt32Array) -> Array:
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts
 	arr[Mesh.ARRAY_COLOR] = cols
-	fill.append_array(idx)
-	arr[Mesh.ARRAY_INDEX] = fill
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	_rings = MeshInstance3D.new()
-	_rings.mesh = mesh
-	var mat := _flat(Color.WHITE)
-	mat.vertex_color_use_as_albedo = true
-	_rings.material_override = mat
-	_rings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_rings)
-	_ring_count = rings.size()
-	_ring_fill_tris = (fill.size() - idx.size()) / 3
+	arr[Mesh.ARRAY_INDEX] = idx
+	return arr
 
 
 func hide_rings() -> void:

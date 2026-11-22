@@ -1106,11 +1106,10 @@ func test_rings_follow():
 	b.select_group("rng")
 	hold(KEY_SPACE, true)
 	var before := b.view.rings_centre()
-	b.select_group("all")
-	b.order(BattleSim.Order.CHARGE)
+	b.order(BattleSim.Order.CHARGE) # the selection stays the archers: only the bands move
 	advance_seconds(b, 5.0)
 	T.ok(b.view.rings_visible(), "still shown while held")
-	T.ok(b.view.rings_centre() != before, "the drawn mesh moved with the bands, not only the data")
+	T.ok(b.view.rings_centre() != before, "the drawn mesh moved with the bands (the 0.2 s refresh), not only the data")
 	hold(KEY_SPACE, false)
 	T.ok(not b.view.rings_visible(), "gone on release")
 

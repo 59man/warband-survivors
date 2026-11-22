@@ -77,7 +77,7 @@ func test_left_click_on_a_banner_selects_and_on_an_own_army_place_selects() -> v
 	T.eq(m.selected, c.state.armies[0].id, "left click on the army's place selects the army")
 	T.eq(c.state.armies[0].node, 0, "and moves nothing")
 	m.selected = -1
-	m.army_pin(c.state.armies[0].id).pressed.emit()
+	_click(m.army_pin(c.state.armies[0].id).get_global_rect().get_center())
 	T.eq(m.selected, c.state.armies[0].id, "a click on the banner selects it")
 
 
@@ -160,3 +160,65 @@ func test_empty_army_says_why_it_cannot_march() -> void:
 	m._move_selected(4)
 	T.eq(c.state.armies[c.army_index(id)].node, 0, "it stays")
 	T.ok("nobody" in m._msg.text, "the map says why: " + m._msg.text)
+
+
+func test_a_pending_battle_blocks_a_left_click_march() -> void:
+	var c := Campaign.create(1)
+	c.state.armies[0].node = 5
+	c.add_army(1, 6, { swarm = 100 })
+	c.move_army(c.state.armies[0].id, 6) # the way a battle comes about: the march meets a hostile army
+	T.ok(not c.state.pending_battle.is_empty(), "a battle is pending")
+	var m := _map(c)
+	m.selected = c.state.armies[0].id
+	var node: int = c.state.armies[0].node
+	var left: int = c.state.armies[0].moves_left
+	_click(_at(m, 4))
+	T.eq(c.state.armies[0].node, node, "a left click marches nothing while a battle is pending")
+	T.eq(c.state.armies[0].moves_left, left, "and costs nothing")
+
+
+func test_a_crowded_pin_steps_through_its_armies_on_each_click() -> void:
+	var c := Campaign.create(1)
+	var ids: Array[int] = [c.state.armies[0].id]
+	for i in MapScreen.RING_MAX: # one more than RING_MAX: they share one pin
+		ids.append(c.add_army(0, 0, { recruit = 10 + i }))
+	var m := _map(c)
+	T.ok(m.stack_count(ids[0]) > 1, "the armies share a pin")
+	var seen := { }
+	var last := -1
+	for i in ids.size():
+		_click(m.army_pin(ids[0]).get_global_rect().get_center())
+		T.ok(m.selected in ids, "a click on the shared pin selects one of its armies")
+		T.ok(m.selected != last, "each click steps to another army")
+		last = m.selected
+		seen[m.selected] = true
+	T.eq(seen.size(), ids.size(), "after one click per army every army has been selected")
+
+
+func test_a_left_click_on_another_own_armys_place_switches_the_selection() -> void:
+	var c := Campaign.create(1)
+	var other: int = c.add_army(0, 5, { recruit = 20 })
+	var m := _map(c)
+	m.selected = c.state.armies[0].id
+	_click(_at(m, 5))
+	T.eq(m.selected, other, "the click selected the army standing there")
+	T.eq(c.state.armies[0].node, 0, "the first army did not march")
+	T.eq(c.state.armies[c.army_index(other)].node, 5, "nor the second")
+
+
+func test_leaving_a_siege_by_left_click_asks_first() -> void:
+	var c := Campaign.create(1)
+	c.state.armies[0].node = 9
+	c.move_army(0, 3) # Duskhallow: the army besieges it
+	T.eq(c.besieged_city(0), 3, "the army besieges the town")
+	c.state.armies[0].moves_left = 6 # the march used them up; a new turn gives them back
+	var m := _map(c)
+	m.selected = 0
+	_click(_at(m, 9))
+	T.ok(m._confirm.is_open, "a left click on another place asks before leaving the siege")
+	T.eq(c.state.armies[0].node, 3, "nothing moved yet")
+	m._confirm.no.pressed.emit()
+	T.eq(c.state.armies[0].node, 3, "No keeps the siege")
+	_click(_at(m, 9))
+	m._confirm.yes.pressed.emit()
+	T.eq(c.state.armies[0].node, 9, "Leave marches")

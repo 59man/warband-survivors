@@ -6,7 +6,7 @@ var tree: SceneTree
 var vp: SubViewport
 
 const LABELS := [
-	"Men",
+	"Alive / start",
 	"Health",
 	"Damage",
 	"Attacks every",
@@ -85,7 +85,7 @@ func test_values_are_what_applies_in_battle() -> void:
 		"damage per hit is the battle one, scaled",
 	)
 	T.ok(
-		_row(rows, "Men").begins_with("160 / 160"),
+		_row(rows, "Alive / start").begins_with("160 / 160"),
 		"men alive over men at the start (field preset)",
 	)
 	T.eq(_row(rows, "Class"), "Infantry", "the class by its group name")
@@ -145,7 +145,7 @@ func test_hero_rows() -> void:
 	T.eq(_row(rows, "Class"), "Captain", "hero class")
 	T.ok(not _labels(rows).has("Morale"), "the Captain never breaks, no morale row")
 	T.ok(not _labels(rows).has("Strong against"), "no counter chain for a hero")
-	T.ok(_row(rows, "Men").begins_with("1 / 1"), "one Captain")
+	T.ok(_row(rows, "Alive / start").begins_with("1 / 1"), "one Captain")
 
 
 func test_formation_is_the_bands_current_shape() -> void:
@@ -296,6 +296,19 @@ func test_panel_is_readable_and_clear_of_the_command_bar() -> void:
 		r.end.y <= plates.position.y,
 		"it ends above the plates and the cards: %s vs %s" % [r, plates],
 	)
+	T.eq(b.hud.stats_keys().size(), 4, "four troop types shown")
+	T.ok(r.size.x <= 620.0, "a compact card, 620 px wide at most: %s" % r.size.x)
+	T.ok(r.position.x < 20.0, "at the left edge: %s" % r)
+	T.ok(not r.has_point(Vector2(640, 400)), "the centre of the screen stays clear: %s" % r)
 	for l: Label in p.find_children("*", "Label", true, false):
 		T.ok(l.get_theme_font_size("font_size") >= 18, "text 18 px or more: %s" % l.text)
 	_hold(KEY_SPACE, false)
+
+
+func test_men_row_says_selected_over_army() -> void:
+	var sim := _sim()
+	var hover := UnitStats.rows("spearman", 0, sim)
+	T.eq(_row(hover, "Alive / start"), "160 / 160", "a hovered type: alive over the start")
+	var picked := UnitStats.rows("spearman", 0, sim, 3)
+	T.eq(_row(picked, "Selected / army"), "3 / 160", "a selection: selected over the men in the army")
+	T.ok(not _labels(picked).has("Alive / start"), "one men row only")

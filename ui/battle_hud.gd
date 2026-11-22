@@ -194,11 +194,12 @@ func status_text() -> String:
 
 
 ## Shows the Space stat panel: one column per troop type of `keys` (at most UnitStats.MAX_COLUMNS), of side `side`
-## (-1: the person's own). An empty list hides it.
-func show_stats(keys: Array[String], side := -1) -> void:
+## (-1: the person's own). `picked` is the selection's men per type key (empty when a hovered type is shown). An empty
+## list hides it.
+func show_stats(keys: Array[String], side := -1, picked := { }) -> void:
 	side = _battle.human if side < 0 else side
 	_stats.show_columns(
-		keys.slice(0, UnitStats.MAX_COLUMNS), side, _battle.sim, _battle.view.side_colour(side)
+		keys.slice(0, UnitStats.MAX_COLUMNS), side, _battle.sim, _battle.view.side_colour(side), picked
 	)
 
 

@@ -68,3 +68,28 @@ Left click on empty map no longer deselects (plan: right click unclicks). Pad un
 Differs from plan: none beyond the rule above. Old `test_map_screen` right-click march tests became left-click tests.
 Evidence: `tools/selfcheck.sh` exit 0, `TESTS passed=937 failed=0`; screenshot `build/shots/t1/c_map.png` (map, side panel
 "Select an army: click its banner").
+
+## Fix round (Tasks 1-3 review)
+
+1. **Range zones by their edge.** `BattleView.show_rings` no longer draws a full disc per zone. Each own / foe zone is a
+   gradient band 12 m wide just inside its ring (alpha 0 at r - 12 m, 0.3 at r), the ring line drawn over it; the middle of
+   the ground stays bare, so a siege or defence with many overlapping zones keeps its terrain readable
+   (`build/shots/fix1/d_ranges*.png`, field: `f_ranges*.png`). Still one mesh, two surfaces (bands, then lines, fixed by
+   `render_priority`), rebuilt on the same slow tick. **Stacking:** a stencil (`stencil_mode` CUSTOM, read+write, NOT_EQUAL)
+   was tried first and measured with a two-quad test on 4.7.2: it has no effect in the Compatibility renderer this project
+   uses (overlap stacked exactly as without it), so it is not in the code. Stacking is capped by the shape instead: only
+   the 12 m bands can overlap, each at most 0.3. At the play distance (40 m) an archer's 75 m edge is off screen, as it
+   should be: the band shows when the reach edge is within view.
+2. **Compact stat panel.** `UnitStats` is one shared label column and a 84 px value column per type (at most four) in a
+   grid, icon over name in the header, anchored at the left edge (8 px) with its bottom 190 px above the screen's bottom
+   (clear of the plates and cards), parchment alpha 0.88, text 18 px and up. Four types are 525 px wide; the centre of
+   the screen is clear (`f_stats_mixed.png`). Values drop a trailing ".0" for width (display only; `rows` is unchanged).
+3. **Men row.** `UnitStats.rows(key, side, sim, selected := -1)`: with `selected >= 0` the row is "Selected / army" = "3 / 120"
+   (selected of the men alive); without it "Alive / start" as before. `show_columns(..., picked := {})` and
+   `BattleHud.show_stats(keys, side := -1, picked := {})` carry the selection's men per type. `Battle._refresh_stats` must
+   pass them (a one-line change in `game/battle.gd`, see the commit report).
+4. `docs/decisions.md`: the stale "A left click on the map only selects or deselects" removed, the amendment kept.
+5. `tests/test_map_clicks.gd`: real clicks (`push_input`) for the banner, a pending battle, a crowded pin (steps through every
+   army), switching to another own army's place and leaving a siege (the dialog opens first; No keeps, Leave marches).
+6. `tests/test_battle_scene.gd::test_rings_follow` keeps the archers selected and compares the ring mesh centre before and
+   after five seconds, so it fails if the 0.2 s refresh breaks.
