@@ -27,4 +27,11 @@ have full rosters, so there is no third kind yet); computer income growing 3 % a
 arrows for a foe army marching on your land. Write under **Your comments:** what to change; no answer means "go on".
 
 **Your comments:**
+**Your comment (in the session, 2026-11-22):** "there should be option to choose the size of the map and how many
+factions are there; also there could be additional things like Dota or LoL has where on some tiles there would be
+neutral army and if you defeated them you could get better gear for heroes; this part probably should be done when the
+heroes will be created".
 
+**Where it went:** map size was already in the plan; the number of factions is now a setting too (Ruling 9: small 2-3,
+medium 2-4, large 2-6, extra factions are rivals with their own names and colours). Neutral camps with hero gear are
+noted for phase 9 (Hero armies) in `docs/plan.md` and in the plan's "Later" note.

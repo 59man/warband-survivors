@@ -193,6 +193,9 @@ Beasts, then the Cult, each complete and playable when added.
 **Work:** more hero types as data; several field armies on the map, with split and merge; choosing which battle
 to fight yourself; hero stories as data (text, choices, lasting effects); a hero being out of action for turns.
 
+Owner 2026-11-22: **neutral camps** on some map stops (like the jungle camps in Dota or League of Legends): a neutral
+army guards the stop, and beating it gives better gear for heroes. Placed on stops of the generated map (phase 6).
+
 **Exit test:** the owner runs two armies in one campaign and meets a hero's story along the way.
 
 **Depends on:** 6, 7. **Size:** 3 sessions.
