@@ -193,18 +193,15 @@ func status_text() -> String:
 	return top_bar.text()
 
 
-## Shows the Space stat panel: one column per troop type of `keys` (at most UnitStats.MAX_COLUMNS), of side `side`
-## (-1: the person's own). `picked` is the selection's men per type key (empty when a hovered type is shown). An empty
-## list hides it.
-func show_stats(keys: Array[String], side := -1, picked := { }) -> void:
-	side = _battle.human if side < 0 else side
-	_stats.show_columns(
-		keys.slice(0, UnitStats.MAX_COLUMNS), side, _battle.sim, _battle.view.side_colour(side), picked
-	)
+## Shows the Space stat cards: the troop card of type `troop` (empty: none) of side `side` with `picked` of its men
+## selected (-1: alive / start), and the Captain's card of side `captain_side` (-1: none; none either when he is dead).
+## With neither it hides.
+func show_stats(troop: String, side: int, picked: int, captain_side: int) -> void:
+	_stats.show_cards(troop, side, picked, captain_side, _battle.sim, _battle.view.side_colour(side if troop != "" else captain_side))
 
 
 func hide_stats() -> void:
-	_stats.hide_columns()
+	_stats.hide_cards()
 
 
 func stats_visible() -> bool:
@@ -611,7 +608,7 @@ static func help_tables() -> Array[Dictionary]:
 		{
 			title = "Camera",
 			rows = camera,
-			note = "In Captain mode the camera follows the Captain; in Command mode you move the camera yourself. Holding %s tints the\nground inside how far your shooters and towers reach (the selected troops, or all when none are) and rings its edge, the foe's darker; the war cry is a ring.\nIt also lists the stats of the selected troop types (the most numerous four), or of the one under the pointer when nothing is selected."
+			note = "In Captain mode the camera follows the Captain; in Command mode you move the camera yourself. Holding %s tints the\nground inside how far your shooters and towers reach (the selected troops, or all when none are) and rings its edge, the foe's darker; the war cry is a ring.\nIt also shows the stats of one troop type (under the pointer, else your most numerous selected) and of the Captain."
 			% k.call(&"show_range"),
 		},
 		{
