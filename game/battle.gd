@@ -12,7 +12,7 @@ extends Node
 ## the side's deploy_zone is drawn on the ground. Camera, selection, pause and formations work, other orders do not.
 ## Going back: Esc (the pause panel continues, the result panel leaves) and pad B (leaves from both), plus the panels'
 ## Leave / Back buttons that Enter or A press when focused. Enter itself never leaves.
-## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), _deploy_drag.png (a right drag in deployment), <prefix>_1s.png, _15s.png, _groups.png (control groups as cards in the command bar), _ranges.png (Space held; in a siege also _ranges_towers.png), _drag.png (mid-drag), _tooltip.png (the pointer on the Charge plate) and _help.png, _help2.png, _help3.png, _help4.png, _help5.png, _help6.png (the help pages), then quits.
+## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), _deploy_drag.png (a right drag in deployment), <prefix>_1s.png, _15s.png, _groups.png (control groups as cards in the command bar), _ranges_near.png (Space held at the play distance, archers selected), _ranges.png (Space held from 80 m; in a siege also _ranges_towers.png), _drag.png (mid-drag), _tooltip.png (the pointer on the Charge plate) and _help.png, _help2.png, _help3.png, _help4.png, _help5.png, _help6.png (the help pages), then quits.
 ## Dev aid: `-- --vsync=off` removes the frame cap; `-- --measure=<s>` is the frame-rate test: command mode, camera at the
 ## highest point over the middle of the field, 3 s of warm-up, then `s` seconds (or to the battle's end) of frame
 ## times, one PERF line printed and appended to build/perf/game.txt, then quit.
@@ -950,8 +950,12 @@ func _shots(prefix: String) -> void:
 func _shot_ranges(path: String) -> void:
 	var near := camera.distance
 	var at := camera.focus
-	select_group("all")
+	select_group("rng") # at the play distance first: an archer band selected, the way the owner holds Space
 	ranges_held = true
+	camera.distance = 40.0
+	await get_tree().create_timer(TICK * 2.0).timeout
+	await _shot_at(sim.time, path.replace(".png", "_near.png"))
+	select_group("all")
 	camera.distance = 80.0
 	await get_tree().create_timer(TICK * 2.0).timeout
 	_refresh_rings()

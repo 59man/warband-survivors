@@ -582,7 +582,7 @@ static func help_tables() -> Array[Dictionary]:
 		{
 			title = "Camera",
 			rows = camera,
-			note = "In Captain mode the camera follows the Captain; in Command mode you move the camera yourself. Holding %s draws on the\nground how far your shooters and towers reach (the selected troops, or all when none are), the foe's darker, and the war cry's circle."
+			note = "In Captain mode the camera follows the Captain; in Command mode you move the camera yourself. Holding %s tints the\nground inside how far your shooters and towers reach (the selected troops, or all when none are) and rings its edge, the foe's darker; the war cry is a ring."
 			% k.call(&"show_range"),
 		},
 		{

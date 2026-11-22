@@ -69,6 +69,8 @@ const RING_LIFT := 0.15 # above the ground, over the zone wash
 const RING_OWN_LIGHTEN := 0.45 # own reach: the side colour, light
 const RING_FOE_DARKEN := 0.35 # the enemy's reach: the side colour, dark
 const RING_AURA := Color("#e6c36a") # a Captain's war cry radius
+const RING_FILL := 0.2 # alpha of the zone under a reach ring: at the play distance the line is off screen, the tint is not
+const RING_FILL_LIFT := 0.10 # the zone lies under the ring line
 const RING_SEGMENT := 2.0 # metres of arc per segment, at least 24 segments per ring
 const RIBBON_STEP := 3.0 # metres between the height samples of a ribbon
 
@@ -112,6 +114,7 @@ var _zone: Node3D # the deployment zone (outline + wash), null when not shown
 var _drag_line: MeshInstance3D # the ghost line of a right drag, null when not shown
 var _rings: MeshInstance3D # every range ring in one mesh (Space), null when not shown
 var _ring_count := 0
+var _ring_fill_tris := 0 # triangles of the zone fans in the ring mesh
 var _colours: Array[Color] = []
 var _last_sim_time := -1.0
 var _tracers: Array[Tracer] = []
@@ -441,7 +444,9 @@ func drag_line_visible() -> bool:
 
 
 ## Draws `rings` ({pos, r, kind, unit}, see Battle.range_rings) as thin rings on the ground, all in one mesh that is
-## replaced on every call: own = the unit's side colour light, foe = dark, aura = gold.
+## replaced on every call: own = the unit's side colour light, foe = dark, aura = gold. Own and foe rings get a faint
+## filled zone (a triangle fan, drawn first so the lines lie over it); the war cry stays a ring.
+## ponytail: the fan has one centre height, so a hill inside a zone shows through it; add inner rings if that matters.
 func show_rings(rings: Array[Dictionary]) -> void:
 	hide_rings()
 	if rings.is_empty():
@@ -449,14 +454,26 @@ func show_rings(rings: Array[Dictionary]) -> void:
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
 	var idx := PackedInt32Array()
+	var fill := PackedInt32Array() # zone triangles, drawn before the lines (no depth write: index order is draw order)
 	for ring: Dictionary in rings:
 		var c := RING_AURA
-		if ring.kind != "aura":
+		var zone: bool = ring.kind != "aura"
+		if zone:
 			var side_col := _colours[_sim.units[ring.unit].side] if _sim.units[ring.unit].side < _colours.size() else Color.GRAY
 			c = side_col.lightened(RING_OWN_LIGHTEN) if ring.kind == "own" else side_col.darkened(
 				RING_FOE_DARKEN
 			)
 		var n := maxi(ceili(TAU * ring.r / RING_SEGMENT), 24)
+		if zone:
+			var centre := verts.size()
+			var fc := Color(c, RING_FILL)
+			verts.append(Vector3(ring.pos.x, _land_height_at(ring.pos) + RING_FILL_LIFT, ring.pos.y))
+			cols.append(fc)
+			for i in n:
+				var p: Vector2 = ring.pos + Vector2.from_angle(TAU * i / n) * ring.r
+				verts.append(Vector3(p.x, _land_height_at(p) + RING_FILL_LIFT, p.y))
+				cols.append(fc)
+				fill.append_array([centre, centre + 1 + i, centre + 1 + (i + 1) % n])
 		var base := verts.size()
 		for i in n:
 			var dir := Vector2.from_angle(TAU * i / n)
@@ -471,7 +488,8 @@ func show_rings(rings: Array[Dictionary]) -> void:
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts
 	arr[Mesh.ARRAY_COLOR] = cols
-	arr[Mesh.ARRAY_INDEX] = idx
+	fill.append_array(idx)
+	arr[Mesh.ARRAY_INDEX] = fill
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	_rings = MeshInstance3D.new()
@@ -482,6 +500,7 @@ func show_rings(rings: Array[Dictionary]) -> void:
 	_rings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_rings)
 	_ring_count = rings.size()
+	_ring_fill_tris = (fill.size() - idx.size()) / 3
 
 
 func hide_rings() -> void:
@@ -490,6 +509,7 @@ func hide_rings() -> void:
 		_rings.queue_free()
 		_rings = null
 		_ring_count = 0
+		_ring_fill_tris = 0
 
 
 func rings_visible() -> bool:
@@ -498,6 +518,15 @@ func rings_visible() -> bool:
 
 func ring_count() -> int:
 	return _ring_count
+
+
+func ring_fill_triangles() -> int:
+	return _ring_fill_tris
+
+
+## Centre of the drawn rings' bounding box (test aid: the mesh follows the bands, not only the data).
+func rings_centre() -> Vector3:
+	return _rings.mesh.get_aabb().get_center() if _rings != null else Vector3.ZERO
 
 
 ## `pts` (a polyline) with a point at least every RIBBON_STEP metres, so a ribbon follows hills and wall-tops.

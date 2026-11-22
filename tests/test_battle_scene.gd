@@ -1089,6 +1089,32 @@ func test_rings_follow_the_units_on_the_slow_tick():
 	hold(KEY_SPACE, false)
 
 
+func test_rings_have_a_filled_zone_under_them():
+	var b := start("field")
+	b.select_group("rng")
+	hold(KEY_SPACE, true)
+	var zones := rings_of(b, "own").size() + rings_of(b, "foe").size()
+	T.ok(zones > 0, "ranged bands have reach rings")
+	T.ok(b.view.ring_fill_triangles() >= zones * 24, "a triangle fan of at least 24 per reach ring")
+	b.view.show_rings(b.range_rings().filter(func(r: Dictionary) -> bool: return r.kind == "aura"))
+	T.eq(b.view.ring_fill_triangles(), 0, "the war cry stays a ring, no disc")
+	hold(KEY_SPACE, false)
+
+
+func test_rings_follow():
+	var b := start("field")
+	b.select_group("rng")
+	hold(KEY_SPACE, true)
+	var before := b.view.rings_centre()
+	b.select_group("all")
+	b.order(BattleSim.Order.CHARGE)
+	advance_seconds(b, 5.0)
+	T.ok(b.view.rings_visible(), "still shown while held")
+	T.ok(b.view.rings_centre() != before, "the drawn mesh moved with the bands, not only the data")
+	hold(KEY_SPACE, false)
+	T.ok(not b.view.rings_visible(), "gone on release")
+
+
 func test_a_watched_battle_has_no_overlay():
 	var b := start("skirmish", true)
 	hold(KEY_SPACE, true)
