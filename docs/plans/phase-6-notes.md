@@ -56,3 +56,15 @@ the end; wall troops of a defence by type; on screen at 1280x800, above the plat
 `build/shots/t3/` (`--preset=field --shot=build/shots/t3/b`, new `_stats_archers.png`, `_stats_mixed.png`, `_stats_foe.png`
 in `Battle._shot_stats`): archers selected (one column), the whole army (four columns, nothing over the command bar), nothing
 selected with the pointer on a foe cavalry band (Charger, "50, crumbles").
+
+## Task 1: Map clicks
+
+Rule (mouse): left click on an army banner selects that army (crowded pins still step). Left click on a place: if an own
+army other than the selected one stands there, select it; else with an army selected, march there (all `_move_selected`
+guards: glide, pending battle, 0 moves, no road, siege-leave confirm; on the selected army's own node only a besiegeable
+enemy city does anything); with nothing selected, nothing happens (the cursor/side panel still follows). Double click
+opens the city as before. Right click anywhere (place, banner, empty map) and Esc deselect; right click never marches.
+Left click on empty map no longer deselects (plan: right click unclicks). Pad unchanged (A selects/marches, B deselects).
+Differs from plan: none beyond the rule above. Old `test_map_screen` right-click march tests became left-click tests.
+Evidence: `tools/selfcheck.sh` exit 0, `TESTS passed=937 failed=0`; screenshot `build/shots/t1/c_map.png` (map, side panel
+"Select an army: click its banner").

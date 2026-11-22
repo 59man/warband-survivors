@@ -10,9 +10,10 @@ extends Control
 ## Campaign.move_army; ending the turn and opening a city are signals for the scene around it.
 ## The top bar is an iron plate (faction, turn, gold, income, Help); the side panel has small headings (Siege, Army,
 ## Garrison, Buildings) over its parts and shows troops as compact UnitCards (`headings()` lists the ones showing).
-## A / Enter / left click on an army's banner (or on its node): select it. Then A / Enter on a place, or right click on
-## it: march there (it stops at a hostile army or city: a battle is pending). A left click never marches (no misclick):
-## on a place without the army, or on empty map, it clears the selection. B, or Esc while an army is selected: clear.
+## A / Enter / left click on an army's banner (or on the node of an own army): select it. Then A / Enter or left click on
+## a place: march there (it stops at a hostile army or city: a battle is pending). A click on a place with an own army
+## selects that army instead; on the selected army's own node it does nothing. Right click anywhere, B, or Esc while an
+## army is selected: clear. A right click never marches.
 ## Y / C / double click: open an own city. X: end the turn, after a confirm (A yes, B no). Esc / Start with nothing
 ## selected belong to the campaign scene (menu).
 
@@ -773,30 +774,38 @@ func _unhandled_input(e: InputEvent) -> void:
 func _node_input(e: InputEvent, n: int) -> void:
 	if not e is InputEventMouseButton or not e.pressed or _locked:
 		return
+	get_viewport().set_input_as_handled() # the button's own press is swallowed: the click rule below is the only one
 	if e.button_index == MOUSE_BUTTON_RIGHT:
-		_move_selected(n)
+		_deselect()
 	elif e.button_index == MOUSE_BUTTON_LEFT:
-		# A left click never marches: the button's own press is swallowed, A / Enter (pad, keyboard) still marches.
-		get_viewport().set_input_as_handled()
 		if e.double_click:
 			_open(n)
 			return
 		say("")
 		var own := _own_army_at(n)
-		selected = own if own >= 0 else -1
+		if own >= 0 and own != selected:
+			selected = own # an own army standing there: select it
+		elif selected >= 0:
+			_move_selected(n) # march (guards inside); on the army's own node only a besiegeable enemy city does anything
 		refresh()
 
 
-func _pin_input(e: InputEvent, id: int) -> void:
-	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
-		_move_selected(c.state.armies[c.army_index(id)].node)
+func _pin_input(e: InputEvent, _id: int) -> void:
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT and not _locked:
+		_deselect()
+		get_viewport().set_input_as_handled()
 
 
-## A left click on empty map clears the selection; the places and pins take their own clicks.
-func _gui_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and selected >= 0 and not _locked:
+func _deselect() -> void:
+	if selected >= 0:
 		selected = -1
 		refresh()
+
+
+## A right click on empty map deselects; the places and pins take their own clicks. Left click on empty map does nothing.
+func _gui_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT and not _locked:
+		_deselect()
 		accept_event()
 
 
@@ -1361,7 +1370,7 @@ func _next_text() -> String:
 	var a: Dictionary = c.state.armies[c.army_index(selected)]
 	if a.moves_left <= 0:
 		return "This army has marched this turn."
-	return "Choose where to march: right click a place."
+	return "Choose where to march: left click a place."
 
 
 func _action_lines(n: int, city: int) -> Array[String]:
