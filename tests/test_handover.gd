@@ -396,10 +396,11 @@ func test_river_ground_never_in_a_siege_or_sally() -> void: # the battle is move
 
 
 func test_river_ground_save_unchanged() -> void:
-	T.eq(CampaignData.SAVE_VERSION, 5, "save version")
+	T.eq(CampaignData.SAVE_VERSION, 6, "save version")
 	var c := Campaign.create(1)
 	var d := c.state.to_dict()
 	T.eq(CampaignState.from_dict(d).to_dict(), d, "round trip")
+	d.erase("map") # the map's node grounds are named "river"; the battle itself is not saved
 	T.ok(not JSON.stringify(d).contains("river"), "the save names no river")
 
 

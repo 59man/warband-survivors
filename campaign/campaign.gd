@@ -300,10 +300,15 @@ func _add(counts: Dictionary, key: String, n: int) -> void:
 # ---- the map ----
 
 
+## The campaign's map: nodes, roads, seed (state.map).
+func map() -> Dictionary:
+	return state.map
+
+
 ## The nodes joined to this one by a road, lowest index first.
 func _neighbours(node: int) -> Array[int]:
 	var out: Array[int] = []
-	for r: Array in CampaignData.MAP.roads:
+	for r: Array in state.map.roads:
 		if r[0] == node:
 			out.append(r[1])
 		elif r[1] == node:
@@ -690,7 +695,7 @@ func battle_setup(size: float, cap := GameData.MAX_BATTLE_UNITS) -> BattleSetup:
 		)
 	else: # a field battle (a sally too: its node is the city's) is fought on the node's ground
 		var g: Dictionary = CampaignData.GROUND[
-			CampaignData.MAP.nodes[state.pending_battle.node].ground
+			state.map.nodes[state.pending_battle.node].ground
 		]
 		var clear := st.start_zones()
 		if g.get("river", false) and not state.pending_battle.get("sally", false): # a sally is a field too, but fought at the city: the river is on the open road

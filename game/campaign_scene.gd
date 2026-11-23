@@ -170,13 +170,13 @@ func _battle_info() -> Dictionary:
 	var is_human := func(f: int) -> bool:
 		return st.factions[f].controller == "human"
 	var mine: int = def if is_human.call(def) and not is_human.call(att.faction) else att.faction
-	var city: String = CampaignData.MAP.nodes[pb.node].city if pb.kind == "siege" else ""
+	var city: String = current.map().nodes[pb.node].city if pb.kind == "siege" else ""
 	var kind := "Field battle"
 	var roles: Array[String] = ["Attackers", "Defenders"]
 	if pb.kind == "siege":
 		kind = ("City defence: " if mine == def else "City assault: ") + city
 	elif pb.get("sally", false):
-		var from: String = CampaignData.MAP.nodes[pb.node].city
+		var from: String = current.map().nodes[pb.node].city
 		kind = "Sally from " + from if mine == att.faction else "Sally against you: " + from
 		roles = ["Sally", "Besiegers"]
 	var units := current.battle_units()
@@ -184,7 +184,7 @@ func _battle_info() -> Dictionary:
 		kind = kind,
 		mine = mine,
 		city = city,
-		ground = "" if pb.kind == "siege" else CampaignData.MAP.nodes[pb.node].ground,
+		ground = "" if pb.kind == "siege" else current.map().nodes[pb.node].ground,
 		roles = roles,
 		factions = [att.faction, def],
 		troops = [_count(units[0]), _count(units[1])],

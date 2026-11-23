@@ -11,6 +11,8 @@ extends RefCounted
 ## armies: {id, faction (factions index), hero (unit key or ""), hero_back (turn the fallen hero returns, 0 = none),
 ##   units (unit key to count), node, moves_left, target (map node, -1 = none),
 ##   leader (a raised army's captain, "" = none)}.
+## map: the fixed CampaignData.MAP for now (nodes with pos / city / ground, roads, seed); a save from before it existed loads
+##   with it, because a missing key keeps this default.
 ## Every script variable is saved: to_dict and from_dict walk them, so a new one is saved without more code.
 
 var turn := 1
@@ -21,6 +23,7 @@ var factions: Array[Dictionary] = []
 var cities: Array[Dictionary] = []
 var armies: Array[Dictionary] = []
 var next_army_id := 0
+var map: Dictionary = CampaignData.MAP.duplicate(true)
 var pending_battle := { }
 var heroes_out: Array[Dictionary] = [] # {faction, hero, back}: fallen heroes whose army is gone, back on turn `back`
 

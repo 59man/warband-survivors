@@ -119,7 +119,7 @@ func open(camp: Campaign, idx: int) -> void:
 ## Redraw everything from the campaign state.
 func refresh() -> void:
 	var ct: Dictionary = c.state.cities[city]
-	_bar_name.text = "%s  (%s)" % [CampaignData.MAP.nodes[ct.node].city, ct.size]
+	_bar_name.text = "%s  (%s)" % [c.map().nodes[ct.node].city, ct.size]
 	_bar_gold.text = "Gold %d" % _gold()
 	_bar_upkeep.text = _upkeep_text()
 	for key: String in _places:
@@ -874,7 +874,7 @@ func _build_panel_body() -> void:
 	_panel_box.add_child(head)
 	var title := UiTheme.heading(
 		head,
-		"%s: garrison and recruits" % CampaignData.MAP.nodes[ct.node].city,
+		"%s: garrison and recruits" % c.map().nodes[ct.node].city,
 	)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_panel_gold = UiTheme.label(head, "", 22)

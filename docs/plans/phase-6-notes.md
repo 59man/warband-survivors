@@ -264,3 +264,24 @@ One fix round after the whole-Part-1 review (branch `p6-fix`). Reviewer probes: 
    green).
 9. **`_mouse_seen`** is now cleared when a pad event arrives (one line in `Battle._input`); the next pointer motion sets
    it again. It also stops edge pan while the pad is in use.
+
+## Task 8: The map in the campaign state
+
+- `CampaignState.map` (a Dictionary, default `CampaignData.MAP.duplicate(true)`) is saved and loaded with the other
+  script variables. A START campaign therefore has the fixed map; a save from before it existed has no `map` key, and
+  `from_dict` keeps the default, so it loads with the fixed map (no migrate chain; Task 14 builds that).
+  `SAVE_VERSION` 5 -> 6 (`SAVE_OLDEST` stays 3).
+- `Campaign.map()` returns `state.map`. Readers changed: `campaign/campaign.gd` (`_neighbours`, ground in
+  `battle_setup`: `state.map`), `game/campaign_scene.gd` (3 places), `ui/city_screen.gd` (2), `ui/map_screen.gd` (all
+  the rest): 30 uses in all. Only `campaign/campaign_state.gd` and `data/` name `CampaignData.MAP` now; tests still
+  read the fixed map for their expectations.
+- Tests `tests/test_campaign_map.gd` (4, red first: no `map` on the state): START map equals `CampaignData.MAP` and is a
+  deep copy; a moved node and an extra road survive a save, and `_neighbours` reads the state's road; a version 5 save
+  without `map` loads the fixed map; a grep test that no `.gd` in `campaign game ui view sim data` outside
+  `campaign_state.gd` and `campaign_data.gd` contains `CampaignData.MAP.`.
+- Test fixes: `SAVE_VERSION` expected 6 (`test_handover`, `test_raise_army`); `test_river_ground_save_unchanged` erases
+  `map` before checking the save names no river (the map's node grounds are called "river").
+- Scripted campaign before and after, identical (all six `CAMPAIGN*` lines):
+  `CAMPAIGN seed=1 turns=81 result=none battles=15 fought=14 calculated=1 cities=0,0,1,1 winner=-1 changes=10 took=humans:5,dead:5 recruited=humans:590,dead:1630`;
+  `CAMPAIGN seed=2 turns=81 result=none battles=9 fought=8 calculated=1 cities=0,0,0,1 winner=-1 changes=9 took=humans:5,dead:4 recruited=humans:810,dead:1040`.
+- Self-check (`build/sc_t8.log`): `TESTS passed=985 failed=0`, seven battles as before, exit=0.

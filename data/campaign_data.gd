@@ -4,7 +4,7 @@ class_name CampaignData
 
 ## Raise when the save format changes. Saves from SAVE_OLDEST on still load (a field added since gets its default in
 ## CampaignState.from_dict); older ones are refused with a plain message.
-const SAVE_VERSION := 5 # 4: armies have a `leader`; 5: cities have `slots` (building places)
+const SAVE_VERSION := 6 # 4: armies have a `leader`; 5: cities have `slots` (building places); 6: the state has `map`
 const SAVE_OLDEST := 3
 
 const RECRUIT_BATCH := 10 # troops hired at once

@@ -217,7 +217,7 @@ func reachable() -> Array[int]:
 	if selected < 0:
 		return out
 	var a: Dictionary = c.state.armies[c.army_index(selected)]
-	for n in CampaignData.MAP.nodes.size():
+	for n in c.map().nodes.size():
 		var steps := c.path(a.node, n)
 		if n != a.node and not steps.is_empty() and steps.size() - 1 <= a.moves_left:
 			out.append(n)
@@ -234,11 +234,11 @@ func decoration() -> Array[Dictionary]:
 ## runs: square to the road through the node), length, seed}.
 func river_marks() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for n in CampaignData.MAP.nodes.size():
-		if not CampaignData.GROUND[CampaignData.MAP.nodes[n].ground].get("river", false):
+	for n in c.map().nodes.size():
+		if not CampaignData.GROUND[c.map().nodes[n].ground].get("river", false):
 			continue
 		var ends: Array[int] = []
-		for r: Array in CampaignData.MAP.roads:
+		for r: Array in c.map().roads:
 			if r[0] == n:
 				ends.append(r[1])
 			elif r[1] == n:
@@ -252,7 +252,7 @@ func river_marks() -> Array[Dictionary]:
 				at = node_pos(n),
 				along = road.orthogonal(),
 				length = RIVER_LENGTH,
-				seed = CampaignData.MAP.seed + n,
+				seed = c.map().seed + n,
 			}
 		)
 	return out
@@ -261,7 +261,7 @@ func river_marks() -> Array[Dictionary]:
 ## The screen rect a city's castle and name take at a keep level (the focus box of its button).
 func city_plate(n: int, level: int) -> Rect2:
 	var cs := Ink.castle_size(level)
-	var city: String = CampaignData.MAP.nodes[n].city
+	var city: String = c.map().nodes[n].city
 	var head := UiTheme.font("head")
 	var name_w := head.get_string_size(city, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_FONT).x
 	var w := maxf(cs.x, name_w) + 20.0
@@ -272,7 +272,7 @@ func city_plate(n: int, level: int) -> Rect2:
 
 func node_pos(n: int) -> Vector2:
 	var offset := Vector2(0, (MAP_RECT.size.y - 600.0 * MAP_SCALE) / 2.0)
-	return MAP_RECT.position + offset + CampaignData.MAP.nodes[n].pos * MAP_SCALE
+	return MAP_RECT.position + offset + c.map().nodes[n].pos * MAP_SCALE
 
 # ---- building ----
 
@@ -298,9 +298,9 @@ func _build() -> void:
 	menu.name = "Menu"
 	menu.focus_mode = Control.FOCUS_NONE # Esc / Start open it too
 	menu.pressed.connect(menu_pressed.emit)
-	add_child(Ink.parchment(MAP_RECT, CampaignData.MAP.seed))
+	add_child(Ink.parchment(MAP_RECT, c.map().seed))
 	_ground = _layer(_draw_ground)
-	var nodes: Array = CampaignData.MAP.nodes
+	var nodes: Array = c.map().nodes
 	for i in nodes.size():
 		var b := Button.new()
 		b.text = nodes[i].city
@@ -568,7 +568,7 @@ func _place_cities() -> void:
 func _sync_pins() -> void:
 	_pin_base.clear()
 	_stacks.clear()
-	for n in CampaignData.MAP.nodes.size():
+	for n in c.map().nodes.size():
 		var ids := c.state.armies_at(n)
 		var p := node_pos(n)
 		var city := c.state.city_at(n)
@@ -679,10 +679,10 @@ func pin_shown(army_id: int) -> bool:
 ## burnt edge, and each other.
 func _place_decoration() -> Array[Dictionary]:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = CampaignData.MAP.seed
+	rng.seed = c.map().seed
 	var top_keep: int = CampaignData.BUILDINGS.keep.levels.size()
 	var blocked: Array[Rect2] = []
-	var nodes: Array = CampaignData.MAP.nodes
+	var nodes: Array = c.map().nodes
 	for n in nodes.size():
 		if nodes[n].city != "":
 			var r := city_plate(n, top_keep)
@@ -729,11 +729,11 @@ func _deco_clear(
 	for r in blocked:
 		if _circle_hits_rect(ctr, rad + DECO_MARGIN, r):
 			return false
-	for road: Array in CampaignData.MAP.roads:
+	for road: Array in c.map().roads:
 		var q := Geometry2D.get_closest_point_to_segment(ctr, node_pos(road[0]), node_pos(road[1]))
 		if q.distance_to(ctr) < rad + DECO_MARGIN:
 			return false
-	for n in CampaignData.MAP.nodes.size():
+	for n in c.map().nodes.size():
 		if node_pos(n).distance_to(ctr) < rad + STOP_SIZE.x:
 			return false
 	for o in placed:
@@ -866,7 +866,7 @@ func _move_selected(n: int) -> void:
 		return
 	var city := c.besieged_city(selected)
 	if city >= 0 and n != a.node and c.siege_of(city).armies == [selected]:
-		var name: String = CampaignData.MAP.nodes[c.state.cities[city].node].city
+		var name: String = c.map().nodes[c.state.cities[city].node].city
 		var id := selected
 		ask(
 			"Leave the siege of %s?" % name,
@@ -962,9 +962,9 @@ func _draw_ground() -> void:
 	if c == null:
 		return
 	var ci := _ground
-	var seed: int = CampaignData.MAP.seed
-	for k in CampaignData.MAP.roads.size():
-		var r: Array = CampaignData.MAP.roads[k]
+	var seed: int = c.map().seed
+	for k in c.map().roads.size():
+		var r: Array = c.map().roads[k]
 		Ink.dotted(
 			ci,
 			PackedVector2Array([node_pos(r[0]), node_pos(r[1])]),
@@ -981,7 +981,7 @@ func _draw_ground() -> void:
 			Ink.mountain(ci, d.pos, d.size, d.seed)
 		else:
 			Ink.forest(ci, d.pos, d.size, d.seed)
-	var nodes: Array = CampaignData.MAP.nodes
+	var nodes: Array = c.map().nodes
 	for n in nodes.size():
 		var city := c.state.city_at(n)
 		if city < 0:
@@ -1117,7 +1117,7 @@ func _update_panel() -> void:
 	_clear(_garrison)
 	_clear(_siege)
 	_clear(_terrain_row)
-	var ground: String = CampaignData.MAP.nodes[n].ground
+	var ground: String = c.map().nodes[n].ground
 	_chip(
 		_terrain_row,
 		ground,
@@ -1136,7 +1136,7 @@ func _update_panel() -> void:
 	_building_row.visible = false
 	if has_city:
 		var ct: Dictionary = c.state.cities[city]
-		_title.text = CampaignData.MAP.nodes[n].city
+		_title.text = c.map().nodes[n].city
 		_sub.text = _faction_name(ct.owner)
 		_sub.add_theme_color_override("font_color", _colour(ct.owner).darkened(0.45))
 		_update_buildings(ct)
@@ -1360,14 +1360,14 @@ func _next_text() -> String:
 	if selected >= 0:
 		var besieged := c.besieged_city(selected)
 		if besieged >= 0:
-			var name: String = CampaignData.MAP.nodes[c.state.cities[besieged].node].city
+			var name: String = c.map().nodes[c.state.cities[besieged].node].city
 			if c.can_assault(besieged):
 				return "%s: the siege is ready. Assault now, or wait." % name
 			return "Besieging %s. Ladders: %s." % [name, ladder_eta_text(besieged)]
 	else:
 		for i in c.state.cities.size():
 			if c.state.cities[i].owner == c.state.current and not c.siege_of(i).is_empty():
-				var name: String = CampaignData.MAP.nodes[c.state.cities[i].node].city
+				var name: String = c.map().nodes[c.state.cities[i].node].city
 				return "%s is besieged: sally out, or hold." % name
 	if selected < 0:
 		for a: Dictionary in c.state.armies:
