@@ -66,11 +66,12 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   from a Dictionary), `campaign.gd` (upkeep / support / feed / desertion, `free_places` / `place_of` (read only) / `standing_in` / `assign_places`, `armour` (the smithy), city actions incl. `raise_army` (limit `army_limit`, leader names `CampaignData.CAPTAIN_NAMES`), map movement, turn loop, battle hand-over), `auto_resolve.gd`,
   `campaign_ai.gd` (a computer faction's turn; `economy`: build by `_wanted` / `_needed` from the data fields, then hire), `save_game.gd` (slots, version check).
 - `sim/`: the battle rules on a flat 2D plane, no drawing. `battle_sim.gd` (fixed 30 Hz step, deterministic from
-  the seed; morale, rout, rally and the end-of-battle rule in field battles without waves (`morale_on`), band shapes
-  `set_shape`, the river strip with its crossings), `sim_unit.gd`, `sim_side.gd` (`plan`: the computer's field plan
+  the seed; morale, rout (it spreads to allies near, `MORALE.ally_rout*`), rally and the end-of-battle rule in field battles without waves (`morale_on`), band shapes
+  `set_shape`, the river strip with its crossings, `_ladder_columns`: a Charge sends columns of at most
+  `AI_LADDER_COLUMN` to each ladder, waiting in file `LADDER_QUEUE_GAP` apart, the rest to the gate; person and computer alike), `sim_unit.gd`, `sim_side.gd` (`plan`: the computer's field plan
   state), `combat.gd` (damage rules incl. flank and rear hits, shape protection, armour), `formations.gd` (line, shield wall,
   loose, and the figures of `GameData.SHAPES`: hollow square, ring, wedge), `side_ai.gd` (the computer side: field plan `_field` with stances hold / advance / engage / charge, the
-  riders' wing point `_wing_point`, the river plan `_river` hold / force; siege plans incl. ladder columns `AI_LADDER_SHARE` / `AI_LADDER_COLUMN`
+  riders' wing point `_wing_point`, the river plan `_river` hold / force; siege plans (the attacker charges, `BattleSim._ladder_columns` splits it)
   and the defender's ladder help), `battle_setup.gd` /
   `battle_result.gd` (what goes into and comes out of a battle; side `smithy`; `add_city` builds a siege, `standing` says which buildings stand on which place, `add_river` a river with a
   bridge and a ford, `holder` the side that waits), `nav_grid.gd` (blocked ground, paths).
@@ -82,8 +83,9 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
 - `ui/`: `battle_hud.gd` (selection, deploy panel and hint, help pages `help_pages()` built from the control tables
   `help_tables()`), `top_bar.gd` (`TopBar`, the battle top bar: sides, balance, time, Captain, war cry, siege line), `command_bar.gd` (the battle
   command bar: unit cards per control group, order and formation plates; `Battle.run_order` is the one order path),
-  `unit_card.gd` (`UnitCard`, the troop card used on every screen; `set_loss(n)` adds the "-n" line of the result panel, `set_price(n, ok)` a coin and price; `compact` is the 48 x 64 card of the map panel),
-  `map_screen.gd` (the drawn war map, army banner pins, the iron top bar, the side panel with headings Siege / Garrison / Army / Buildings and compact unit cards, siege marks, Assault / Sally out),
+  `unit_stats.gd` (`UnitStats`, the hold-Space panel: the Captain's card and one troop card, rows with ink symbols and
+  bonus numbers from `GameData.BEATS` / `ADV` / `DISADV`), `unit_card.gd` (`UnitCard`, the troop card used on every screen; `set_loss(n)` adds the "-n" line of the result panel, `set_price(n, ok)` a coin and price; `compact` is the 48 x 64 card of the map panel),
+  `map_screen.gd` (the drawn war map; left click selects or marches, Shift + click marches into an own city, double click opens it, right click deselects; army banner pins, the iron top bar, the side panel with headings Siege / Garrison / Army / Buildings and compact unit cards, siege marks, Assault / Sally out),
   `city_screen.gd` (the inked town plan; its X panel is recruit cards on top and garrison and army card strips), `ink_icons.gd` (ink glyphs: one per troop type via `GameData.UNITS[k].icon`,
   food, ladder, banner, ground), `campaign_help.gd` (campaign help, four pages), `ui_theme.gd`
   (iron-and-parchment theme, fonts, `top_bar` the iron top bar of the map and the town, `backdrop` the menu picture
@@ -94,7 +96,7 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   `quick_battle.tscn` (preset menu), `settings.gd` (battle size), `battle.gd` / `battle.tscn` (owns sim, view, HUD; input
   to orders), `controls.gd` (every input action with its key and gamepad binding), `presets.gd` (ready battles).
 - `tests/`: `run.gd` runner, `t.gd` assertions, `test_*.gd` (phase 3: `test_morale`, `test_shapes`, `test_river`,
-  `test_field_ai`, `test_flank_ai`, `test_river_ai`; phase 4: `test_recruit_buildings`, `test_building_places`, `test_upkeep`, `test_armour`), `scripted_battle.gd`, `auto_resolve_check.gd` and its grid search
+  `test_field_ai`, `test_flank_ai`, `test_river_ai`; phase 4: `test_recruit_buildings`, `test_building_places`, `test_upkeep`, `test_armour`; phase 6: `test_map_clicks`, `test_unit_stats`, `test_deploy_shapes`, `test_ladder_queue`), `scripted_battle.gd`, `auto_resolve_check.gd` and its grid search
   `auto_resolve_fit.gd`, and the dev shot scripts (`render_menu_shot.gd`: main menu and quick battle).
 - `assets/models/`: unit models built by `tools/blender/units.py`; `assets/models/city/` by `tools/blender/city.py`.
   `assets/sounds/` with `SOURCES.txt` (source and licence of every clip).

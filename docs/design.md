@@ -650,6 +650,10 @@ Detailed steps for each phase are in the implementation plan, written after this
   10.3 and 10.5) and a UI pass after `docs/plans/ui-design-pass.md`: a battle command bar with a unit card per group,
   a top bar, banners over bands, unit cards in the battle, result, town and map panels, help as tables, a menu
   backdrop.
+- Phase 4 (2026-11-19 to 2026-11-21): the owner's task 21 notes and City depth (building places, upkeep, the smithy,
+  hired captains). Battle pace (2026-11-22): even battles last minutes, not seconds.
+- Phase 6 Part 1 (2026-11-23): the owner's task 25 notes: left click marches on the map, range zones, unit stats on
+  Space, formation keys while placing the army, shorter battles with routs that spread, Charge that uses the ladders.
 - A scripted Blender pipeline that builds the ten unit models and the city kit.
 - Measured: 400 units drawn at 330-450 fps on the desktop integrated GPU; the real game holds 60 fps (vsync cap)
   at the peak of `last_stand` (`docs/decisions.md`).
