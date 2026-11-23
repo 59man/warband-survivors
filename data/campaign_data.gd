@@ -286,6 +286,55 @@ const MAP := {
 	],
 }
 
+## Generated maps (campaign/map_gen.gd, phase 6 Ruling 8). Per size: `cities`, the map `rect` size, `city_gap` (no two
+## cities closer), `rivers` across the map, `factions` [min, max, default] (Ruling 9) and `features`: how many drawn
+## features of each GROUND kind lie on it (a node inside one fights on that ground, else on plain).
+const MAP_SIZES := {
+	"small": {
+		name = "Small",
+		cities = 8,
+		rect = Vector2(1000, 600),
+		city_gap = 170.0,
+		rivers = 1,
+		factions = [2, 3, 2],
+		features = { hills = 3, forest = 3, marsh = 1 },
+	},
+	"medium": {
+		name = "Medium",
+		cities = 12,
+		rect = Vector2(1000, 600),
+		city_gap = 140.0,
+		rivers = 2,
+		factions = [2, 4, 3],
+		features = { hills = 3, forest = 4, marsh = 2 },
+	},
+	"large": {
+		name = "Large",
+		cities = 20,
+		rect = Vector2(1400, 840),
+		city_gap = 160.0,
+		rivers = 2,
+		factions = [2, 6, 4],
+		features = { hills = 6, forest = 6, marsh = 3 },
+	},
+}
+const MAP_MIN_GAP := 55.0 # no two map nodes closer; cities keep this far from a river too
+const MAP_STOP_LEN := 120.0 # a road (or its piece between river crossings) longer than this gets one stop halfway
+const MAP_HOME_GAP := { small = 4, medium = 5, large = 6 } # road steps at least between two factions' home cities
+## Names for a generated map's cities, drawn by its seed (the first four are the owner's placeholders, see MAP).
+const MAP_CITY_NAMES := [
+	"Harrowgate", "Saint Orrin's Ruin", "Vellmoor", "Duskhallow", "Gallowmere", "Ashenford", "Mourncliff", "Thornwold",
+	"Saltmarrow", "Wraithmoor", "Emberfall", "Cinderhold", "Rookhaven", "Bleakstone", "Hollowmere", "Weeping Cross",
+	"Graveholm", "Sorrowgate", "Ironmarch", "Blackwater Keep", "Corvin's Rest", "Lanternfall", "Mirehollow",
+	"Saint Vey's Hold",
+]
+## A neutral city's garrison by its size (Ruling 9: village near the homes, town mid, city far).
+const NEUTRAL_GARRISON := {
+	village = { recruit = 40, hunter = 20 },
+	town = { recruit = 80, spearman = 40, hunter = 40 },
+	city = { spearman = 120, archer = 60, squire = 30 },
+}
+
 ## A new campaign. factions[i].home and cities[].node are map node indices; cities[].owner is a factions index
 ## (-1 = nobody). A battle with the starting army is about 1000 units at battle size 1.
 const START := {
