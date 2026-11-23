@@ -358,3 +358,29 @@ func test_men_row_says_selected_over_army() -> void:
 	var picked := UnitStats.rows("spearman", 0, sim, 3)
 	T.eq(_row(picked, "Selected / army"), "3 / 160", "a selection: selected over the men in the army")
 	T.ok(not _labels(picked).has("Alive / start"), "one men row only")
+
+
+func _texts(n: Node, out: Array) -> Array:
+	if n is Label:
+		out.append(n.text)
+	for ch in n.get_children():
+		_texts(ch, out)
+	return out
+
+
+## Part 1 review: hovering an own type that is not in the selection shows the plain "Alive / start" row, not "0 / N".
+func test_hovered_own_type_outside_the_selection_shows_alive_over_start() -> void:
+	var b := _battle()
+	b.select_group("rng") # archers selected
+	_hold(KEY_SPACE, true)
+	var own: SimUnit = null
+	for u in b.sim.units:
+		if u.side == 0 and not u.dead and u.key == "spearman":
+			own = u
+			break
+	_hover(b, own)
+	T.eq(b.hud.stats_keys(), ["hero", "spearman"], "the Captain and the hovered own type")
+	var t := _texts(b.hud.stats_panel(), [])
+	T.ok("Alive / start" in t, "alive over start: %s" % [t])
+	T.ok(not ("Selected / army" in t), "no selected row for a type outside the selection")
+	_hold(KEY_SPACE, false)

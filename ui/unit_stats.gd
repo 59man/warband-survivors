@@ -71,7 +71,7 @@ static func rows(key: String, side: int, sim: BattleSim, selected := -1) -> Arra
 				if o.band != -1:
 					shapes[o.shape] = shapes.get(o.shape, 0) + 1
 	var out: Array = []
-	if key != "hero":
+	if u.cls != "hero":
 		out.append(
 			["Selected / army", "%d / %d" % [selected, alive], "shape_line"] if selected >= 0
 			else ["Alive / start", "%d / %d" % [alive, total], "shape_line"]

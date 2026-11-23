@@ -785,6 +785,8 @@ func _node_input(e: InputEvent, n: int) -> void:
 		var own := _own_army_at(n)
 		if own >= 0 and own != selected:
 			selected = own # an own army standing there: select it
+		elif selected >= 0 and _is_own_city(n) and not e.shift_pressed and c.state.armies[c.army_index(selected)].node != n:
+			say("Shift + click marches into your own city; double click opens it.") # the first press of a double click must not march
 		elif selected >= 0:
 			_move_selected(n) # march (guards inside); on the army's own node only a besiegeable enemy city does anything
 		refresh()
@@ -899,9 +901,14 @@ func _can_take_here(a: Dictionary) -> bool:
 
 
 func _open(n: int) -> void:
+	if _is_own_city(n):
+		city_opened.emit(c.state.city_at(n))
+
+
+## A city of the faction whose turn it is stands on node `n`.
+func _is_own_city(n: int) -> bool:
 	var city := c.state.city_at(n) if n >= 0 else -1
-	if city >= 0 and c.state.cities[city].owner == c.state.current:
-		city_opened.emit(city)
+	return city >= 0 and c.state.cities[city].owner == c.state.current
 
 
 func _ask_end_turn() -> void:

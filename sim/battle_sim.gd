@@ -100,8 +100,6 @@ var _push := PackedVector2Array() # per unit id, crowd push from the last think
 var _via := PackedVector2Array() # per unit id, the waypoint round a wall from the last think; INF = straight
 var _near_foes := 0 # the last _crowd_push: foes and friends (not itself) in the unit's 3x3 crowd cells
 var _near_friends := 0
-var _spread: Array[SimUnit] = [] # routs whose shock has not reached their allies yet (_rout)
-var _spreading := false
 var _edge_dir: Array[Vector2] = [] # per side, the way a routed unit with no foe in sight runs: to the edge nearest its start
 var _cut_off := false # _way found no path to the unit's target at all
 # Per unit id copies of what the searches read, as packed arrays (much faster to scan than the SimUnit objects).
@@ -1370,16 +1368,9 @@ func _rout(u: SimUnit) -> void:
 	_push[u.id] = Vector2.ZERO # the crush it routed in must not carry it: only the think of a fighting unit refreshes it
 	events.append({ kind = "rout", id = u.id })
 	_run_from_foe(u)
-	# The rout spreads (phase 6): allies within ally_rout_r lose ally_rout. A rout it causes queues here instead of
-	# recursing, so a chain through a crowd stays one loop.
-	_spread.append(u)
-	if _spreading:
-		return
-	_spreading = true
-	while not _spread.is_empty():
-		var w: SimUnit = _spread.pop_back()
-		_shake_near(w.side, w.pos, GameData.MORALE.ally_rout_r, GameData.MORALE.ally_rout, true)
-	_spreading = false
+	# The rout spreads (phase 6): allies within ally_rout_r lose ally_rout. _shake_near never takes one below
+	# MORALE.ally_rout_floor of his max, so no ally breaks from it and no chain can start: a direct call is enough.
+	_shake_near(u.side, u.pos, GameData.MORALE.ally_rout_r, GameData.MORALE.ally_rout, true)
 
 
 ## A routed unit thinks (every 0.2 s): picks where to run and, with no foe within rally_safe, gains rally_rate per second
@@ -1588,11 +1579,12 @@ func _column(u: SimUnit) -> int:
 ## A besieger's CHARGE of `ids` (own, living, sorted; a person's order or the computer's, SideAI._attack) while the
 ## gate and ladders stand: SideAI.column_men of its CLIMB_GROUPS men on the ground (with the side's column men and its
 ## other charging men) wait in the ladder columns, evenly over the ladders (the first ones one more). Column men stay,
-## from any earlier Charge (the farthest from the foot leave a column too long and charge with `ids`), the free men of
+## from any earlier Charge (the farthest from the foot leave a column too long and charge with `ids`, only those of
+## `ids` themselves, and only while `ids` holds a free climber; with none the columns are left as they are), the free men of
 ## `ids` nearest the foot fill a column too short, and a column that grew is one new HOLD band
 ## with `ladder` = k, which Formations lays out as a file out from the foot. The front men climb (_think) and the file
 ## steps up; a man who routs or dies frees his place; when the gate falls the columns charge (_open_gate). Returns the
-## rest of `ids` (with the column men cut from a column too long), who charge (the gate while it stands). `ids` itself
+## rest of `ids` (with the `ids` men cut from a column too long), who charge (the gate while it stands). `ids` itself
 ## without ladders, gate or for the defender.
 func _ladder_columns(side: int, ids: Array[int]) -> Array[int]:
 	if ladder_spots.is_empty() or side == defender or gate == null or gate.dead:
@@ -1623,6 +1615,8 @@ func _ladder_columns(side: int, ids: Array[int]) -> Array[int]:
 			rest.append(id)
 		elif _column(u) < 0:
 			free.append(id)
+	if free.is_empty():
+		return rest # no free climber to place: the columns stay as they are, whatever else is charging
 	want += free.size()
 	for k in n:
 		want += by[k].size()
@@ -1631,21 +1625,32 @@ func _ladder_columns(side: int, ids: Array[int]) -> Array[int]:
 	for k in n:
 		var cap := want / n + (1 if k < want % n else 0)
 		var foot := _foot(k)
-		var nearer := func(a: int, b: int) -> bool:
-			var da := units[a].pos.distance_squared_to(foot)
-			var db := units[b].pos.distance_squared_to(foot)
-			return da < db or (da == db and a < b)
 		var col: Array[int] = by[k]
-		if col.size() > cap:
-			col.sort_custom(nearer)
-			for id in col.slice(cap):
+		if col.size() > cap: # only men of `ids` leave a column; the others of an earlier Charge stay
+			var mine := col.filter(func(id: int) -> bool: return asked.has(id))
+			mine.sort_custom(
+				func(a: int, b: int) -> bool:
+					var da := units[a].pos.distance_squared_to(foot)
+					var db := units[b].pos.distance_squared_to(foot)
+					return da < db or (da == db and a < b)
+			)
+			for id: int in mine.slice(maxi(cap - (col.size() - mine.size()), 0)):
 				_leave_ladder_place(units[id])
 				rest.append(id)
 		elif col.size() < cap and not free.is_empty():
-			free.sort_custom(nearer)
-			var take := mini(cap - col.size(), free.size())
-			col.append_array(free.slice(0, take))
-			free = free.slice(take)
+			# the nearest free men to the foot, one linear scan a man (take is 1 or 2 a second); `free` is sorted by id,
+			# so the first of equal distances is the lowest id
+			var d := PackedFloat32Array()
+			for id in free:
+				d.append(units[id].pos.distance_squared_to(foot))
+			for i in mini(cap - col.size(), free.size()):
+				var best := 0
+				for j in range(1, d.size()):
+					if d[j] < d[best]:
+						best = j
+				col.append(free[best])
+				free.remove_at(best)
+				d.remove_at(best)
 			col.sort()
 			_new_band(side, col, Order.HOLD, foot, -_out)
 			sides[side].bands[sides[side].next_band - 1].ladder = k

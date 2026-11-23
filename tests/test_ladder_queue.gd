@@ -226,3 +226,28 @@ func test_columns_under_the_wall_archers_empty() -> void:
 	T.ok(hurt > 0, "the wall's archers shot the columns: %d hurt" % hurt)
 	T.eq(left, 0, "nobody waits at a foot by %.0f s" % s.time)
 	T.eq(too_close, 0, "column sightings within 1 m of the wall face")
+
+
+## Part 1 review: a Charge of other men (the riders) leaves the columns and the gate men alone: no column man is pulled
+## into the riders' band, and the columns keep their size.
+func test_charge_of_other_men_leaves_the_columns_alone() -> void:
+	var s := siege({ spearman = 40, rider = 4, archer = 4 }, { rider = 1 })
+	charge(s)
+	var before := columns(s)
+	var sizes := [before[0].size(), before[1].size()]
+	T.ok(sizes[0] > 0 and sizes[1] > 0, "columns exist: %s" % [sizes])
+	var gate_men: Array[int] = []
+	for u in s.units:
+		if u.side == 0 and u.cls == "inf" and column(s, u) < 0:
+			gate_men.append(u.id)
+	s.order_units(0, gate_men, BattleSim.Order.HOLD, s.gate.pos + s._out * 40.0)
+	var cav := s.group_ids(0, "cav")
+	s.order_units(0, cav, BattleSim.Order.CHARGE)
+	var after := columns(s)
+	T.eq([after[0].size(), after[1].size()], sizes, "column sizes unchanged by the riders' Charge")
+	var cav_band: int = s.units[cav[0]].band
+	var inf_in_cav := 0
+	for u in s.units:
+		if u.side == 0 and u.cls == "inf" and u.band == cav_band:
+			inf_in_cav += 1
+	T.eq(inf_in_cav, 0, "no infantry in the riders' band")

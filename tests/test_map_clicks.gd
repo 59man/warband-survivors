@@ -222,3 +222,35 @@ func test_leaving_a_siege_by_left_click_asks_first() -> void:
 	_click(_at(m, 9))
 	m._confirm.yes.pressed.emit()
 	T.eq(c.state.armies[0].node, 9, "Leave marches")
+
+
+## Part 1 review: the first press of a double click on an own city must not march the army (a march spends the move and
+## cannot be undone). A plain left click on an own city only says how; Shift + left click marches into it.
+func test_double_click_on_an_own_city_opens_it_without_marching() -> void:
+	var c := Campaign.create(1)
+	c.state.armies[0].node = 4
+	var m := _map(c)
+	var opened := []
+	m.city_opened.connect(opened.append)
+	m.selected = c.state.armies[0].id
+	var left: int = c.state.armies[0].moves_left
+	var p := _at(m, 0) # Harrowgate, the human's own city
+	for double in [false, true]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = true
+		e.position = p
+		e.global_position = p
+		e.double_click = double
+		_send(e)
+	T.eq(opened, [0], "the double click opened the city")
+	T.eq(c.state.armies[0].node, 4, "and the army did not march")
+	T.eq(c.state.armies[0].moves_left, left, "no move spent")
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = true
+	e.shift_pressed = true
+	e.position = p
+	e.global_position = p
+	_send(e)
+	T.eq(c.state.armies[0].node, 0, "Shift + left click marches into an own city")

@@ -223,3 +223,44 @@ Baseline numbers came from a detached worktree at HEAD `5d94169` with the same m
 - **Screenshots:** `build/shots/t6_ladders_both_22s.png` (siege, `--ladders=2 --watch`, 22 s: a sword banner and a
   file at each foot), `build/shots/t6_ladder0_25s.png` (closer on ladder 0: the file straight out from the foot, the
   first men up on the wall).
+
+
+## Part 1 review fixes
+
+One fix round after the whole-Part-1 review (branch `p6-fix`). Reviewer probes: `build/probe.gd` (finding 1),
+`build/perf.gd` (finding 2).
+
+1. **Charge of other men pulled men out of the ladder columns** (`BattleSim._ladder_columns`). Now: with no free climber
+   in the order it returns at once (`rest`, the columns are left as they are); a column too long only gives up men that
+   are in `ids` themselves (and the nearest of those stay), never the men of an earlier Charge; a long column is left
+   alone otherwise. The computer passes all its infantry, so every column man is in `ids` and, while any free man exists,
+   the old trim runs as before. Evidence: probe before `columns after cav charge: 3 3 ... infantry in the riders' charge
+   band: 10`, after `8 8 ... 0`. Test `test_charge_of_other_men_leaves_the_columns_alone` (red: sizes `[3, 3]` want
+   `[8, 8]`, 10 infantry in the riders' band; green now). Computer siege unchanged: `--preset=siege --seed=1` before and
+   after both `winner=0 time=151.3 survivors=0{hero:1,archer:100,recruit:100,rider:50,spearman:150};1{}`.
+2. **Refill cost.** Per ladder the free men's distance to the foot is computed once (one `PackedFloat32Array`) and each
+   missing man is the first minimum of one linear scan (`free` is sorted by id, so ties take the lowest id: the same
+   men as the sort picked). `perf.gd` (800 spearmen, 6 ladders, each column one short): first Charge 12.1 ms -> 3.8 ms,
+   refill Charge 11.0 ms -> 2.4 ms (same machine state, two runs before agreed to 0.1 ms). What is left is `_new_band`
+   (it walks every unit to drop empty bands, once a column that grew) plus laying out the 6 new bands; 2.4 ms once a
+   second is below the step budget, so not changed.
+3. **Double click on a place marched the army first.** Rule chosen: a plain left click on an own city that the selected
+   army is not standing on does not march; it only says "Shift + click marches into your own city; double click opens
+   it." (`MapScreen._node_input`, `_is_own_city`). Shift + left click marches into it; every other place still marches on
+   a plain left click, Ruling 1 unchanged there. Help text in `campaign_help.gd` says so. Test
+   `test_double_click_on_an_own_city_opens_it_without_marching` (red: the army marched to node 0; green: opened `[0]`,
+   army still on node 4, no move spent, Shift + click marches). The pad is untouched (A marches).
+4. **Dead rout queue** (`_rout`): `_shake_near` never takes a man below `ally_rout_floor` of his max, so nobody breaks
+   from it and no chain starts. `_spread` / `_spreading` removed, `_shake_near` called directly with the comment fixed.
+   Behaviour identical (test hashes and scripted battles did not move).
+5. **Help line back** (`_siege_help2`): "A charging man cut off from his foe goes to the nearer of the gate and a ladder
+   with a free place; once the gate is down only such a man climbs." `test_help_pages` still passes (page size).
+6. **`docs/decisions.md`** Gamepad deferred, Unit stats on Space: reworded for the Task 3 panel (pointer picks the troop
+   card and, on a foe, that side's Captain, mouse only; pad gets the most numerous selected type).
+7. **Hard-coded hero**: `game/battle.gd` (`_refresh_stats`) and `ui/unit_stats.gd` use `cls == "hero"` instead of
+   `key == "hero"`.
+8. **"Selected / army 0 / N"**: `_refresh_stats` passes `men.get(troop, -1) if side == human else -1`; test
+   `test_hovered_own_type_outside_the_selection_shows_alive_over_start` (red with the old line: "Selected / army", "0 / 160";
+   green).
+9. **`_mouse_seen`** is now cleared when a pad event arrives (one line in `Battle._input`); the next pointer motion sets
+   it again. It also stops edge pan while the pad is in use.

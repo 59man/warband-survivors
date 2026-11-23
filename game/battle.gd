@@ -233,6 +233,7 @@ func _input(e: InputEvent) -> void:
 		_pointer = e.position
 	elif e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.5):
 		hud.set_pad(true) # told apart by event type, not device id
+		_mouse_seen = false # the pointer is idle until it moves again: no stats under it, no edge pan
 	elif e is InputEventKey or e is InputEventMouseButton:
 		hud.set_pad(false)
 	if e is InputEventKey and e.is_action(&"show_range") and not e.echo and sim != null:
@@ -877,19 +878,19 @@ func _refresh_stats() -> void:
 	var men := { } # type key to living men of the selection
 	for id in selection:
 		var u := sim.units[id]
-		if not u.dead and u.key != "hero":
+		if not u.dead and u.cls != "hero":
 			men[u.key] = men.get(u.key, 0) + 1
 	var side := human
 	var troop := ""
 	var under := unit_under_pointer()
 	if under != null:
 		side = under.side
-		troop = "" if under.key == "hero" else under.key
+		troop = "" if under.cls == "hero" else under.key
 	else:
 		for k: String in men:
 			if troop == "" or men[k] > men[troop] or (men[k] == men[troop] and k < troop):
 				troop = k
-	hud.show_stats(troop, side, men.get(troop, 0) if side == human and not selection.is_empty() else -1, side)
+	hud.show_stats(troop, side, men.get(troop, -1) if side == human else -1, side)
 
 
 ## Space pressed: the camera backs off (never closer) until the longest own reach of the selection (every own ranged

@@ -83,7 +83,7 @@ static func pages() -> Array[String]:
 	var k := UiTheme.key_name
 	var t := "THE MAP\n"
 	t += "Arrows move between places. %s on a banner selects that army; %s on a place marches it there.\n" % [k.call(&"ui_accept"), k.call(&"ui_accept")]
-	t += "Mouse: left click a banner to select the army, then left click a place to march there; right click anywhere clears the selection (a right click never marches); double click a city to open it.\n"
+	t += "Mouse: left click a banner to select the army, then left click a place to march there (into your own city: Shift + left click, a plain click would start the double click that opens it); right click anywhere clears the selection (a right click never marches); double click a city to open it.\n"
 	t += "%s clears the selection. %s opens the city at the cursor. %s ends the turn (it asks first). %s opens the menu (save, load).\n" % [k.call(&"ui_cancel"), k.call(&"map_city"), k.call(&"map_end_turn"), k.call(&"pause")]
 	t += "The side panel tells about the place you point at: Next step, the ground (a battle in the open there is fought on plain, hills, forest or marsh, or across a river with crossings to fight over; a sally uses the city's ground), then headings Siege, Garrison, Army and Buildings. Hover a card or a building for its name. The top bar shows the turn, gold, income and upkeep (red when the gold and income cannot pay it), and the Help plate.\n"
 	t += "After a battle in the open the beaten army, if any troops are left, retreats to its faction's home city (or the first city it holds) and cannot march until the next turn; the winner keeps the ground.\n"
