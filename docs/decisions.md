@@ -202,11 +202,12 @@ Mouse/keyboard-only controls added since:
   menu on a button) in phase 11.
 - Three more formation shapes, phase 4 Task 6 (2026-11-20): F8, F9 and F10 (hollow square, ring, wedge) and their three
   command bar plates, keyboard and mouse only like the first three; the same phase 11 shape picker covers them.
-- Map clicks and the build confirm, phase 4 Task 1 (2026-11-19): right click on a place marches the selected army (path drawn while the pointer is over a place); mouse only. The pad keeps A on a place (march) and B (deselect). A left click on the map only selects or deselects; one `ConfirmDialog` serves End turn, leave a siege and Build (it has pad focus and B already).
+- Map clicks and the build confirm, phase 4 Task 1 (2026-11-19): (amended by phase 6 Task 1: left click on a place marches the selected army, right click deselects and never marches) (path drawn while the pointer is over a place); mouse only. The pad keeps A on a place (march) and B (deselect). One `ConfirmDialog` serves End turn, leave a siege and Build (it has pad focus and B already).
 - Raise an army, phase 4 Task 2 (2026-11-19): the town panel's "Raise an army" plate and the army picker beside the Army
   heading (an OptionButton, shown with two or more own armies in the town) are mouse only; a click on the shared pin
   of a place with more than six armies steps to the next own army under it (the pad reaches the pin, but focus
   between overlapping pins is not ordered). A pad path needs the plate and the picker in the panel's focus chain.
+- Unit stats on Space, phase 6 Task 3 (2026-11-22): while Space is held the stat panel (`UnitStats`) shows the troop card of the type under the mouse pointer (a foe too) and, on a foe, that side's Captain; with nothing under it, the selection's most numerous type. Picking by the pointer is mouse only; the pad (no pointer in battle) gets the most numerous selected type, and gets Space itself in phase 11.
 - `campaign_help` (H, or the Help button): the campaign help page on the map and town screens (2026-11-16).
 - Map side panel, phase B (2026-11-16): the Assault and Sally out buttons are mouse-only panel buttons (no key, no focus); a pad path needs them reachable from the map cursor. The panel's icon rows only have tooltips (a mouse hover), which a pad cannot show.
 - Right-drag lines (2026-11-16): a right drag from a to b holds the selection along the line in battle and places it
@@ -675,3 +676,56 @@ Auto-resolve re-fit on 12 re-fought shards: siege rng 4, tower 4, gate 2.0, wall
 rout keep 0.2. Open for the owner: a shape's charge factor (wall x0.5, square x0.6, wedge x1.25) now scales the charge's
 extra, so a shield wall's front takes about a fifth of a line's charge damage and a wedge's charge does about 1.4 x a
 line's; the war cry (attack speed x2 for 5 s) counts for less in a longer fight.
+
+
+## Battle pace 2 (phase 6, 2026-11-23)
+
+Owner 2026-11-22: battles 20 to 40 % shorter, and morale should decide more of them (phase 6 Ruling 5).
+
+- `TROOP_HP_SCALE` 9 -> 8.5 (`TROOP_DMG_SCALE` 0.2 kept, so `BATTLE_PACE` 42.5), `GATE_HP_SCALE` 4 -> 3.75.
+- A rout spreads: when a unit starts to rout, every own troop within `MORALE.ally_rout_r` 8 m loses `ally_rout` 6 (not pace-scaled,
+  like `ally_death`), but never below `ally_rout_floor` 0.15 of its max morale. Units that crumble (the Dead) neither spread it nor
+  take it. A rout that this causes is queued, not recursed (`BattleSim._rout`, `_shake_near`).
+- `MORALE.loss_scale` 0.65 -> 0.95 (the plan said 0.8; at 0.8 an even mirror was still 150 to 170 s).
+- Why the floor: without it a size-4 mirror collapsed in a chain in 15 to 60 s (every unit in a dense line is inside 8 m of ten
+  others, and each rout takes 6 from all of them). With it only the fight itself can break a unit.
+- Gate x3.75: with the lower troop hp a 2.5 x storm breaks the gate at 316 s (x4: 336 s) and walls still hold 5/5; x3.5 broke it at
+  296 s but walls held 4/5, x3 0/5.
+- Auto-resolve: fights re-run (12 shards), only the field rout keep moved, 0.2 -> 0.25 (`AUTO_LOSER` 0.170 -> 0.134). A grid of 320
+  siege weight sets (rng, gate, tower, wall) and 36 field sets (loss, keep, cav) found nothing that helps both `AUTO_HOLDOUT` and
+  `AUTO_SIEGE`; the siege formula still cannot read ladders and hunger.
+
+Scripted battles, every side computer-played, seeds 1 to 3 (`tests/scripted_battle.gd` rules; "ran" = the loser's men routed or
+fled off the field, "killed" = dead; before = HEAD `5d94169`, measured the same way):
+
+| Check | Before | After |
+|---|---|---|
+| mirror size 1 (s, seeds 1/2/3) | 187 / 160 / 187 | 143 / 92 / 110 (mean 115; seeds 1 to 10: 134 against 209) |
+| mirror size 1, loser ran / lost | 13, 25, 11 of 60 (22 %, 42 %, 18 %) | 24, 33, 25 of 60 (40 %, 55 %, 42 %) |
+| mirror size 4 (s) | 198 / 181 / 306 | 98 / 221 / 290 |
+| mirror size 4, loser ran | 63, 100, 77 of 240 (26 to 42 %) | 150, 155, 159 of 240 (62 to 66 %) |
+| field size 1 (Humans against the Dead, who never rout) | 73 / 68 / 67 s | 69 / 64 / 69 s |
+| skirmish | 151 / 144 / 145 s | 147 / 140 / 140 s |
+| crossing | 184 / 184 / 180 s | 174 / 175 / 187 s |
+| siege size 1 | 158 / 158 / 159 s | 156 / 155 / 155 s |
+| defence size 1 | 900 s (time limit), defender wins | 900 s, defender wins (unchanged, see "Open for the owner" in Phase 4 close) |
+| `siege_balance` walls_hold / no_walls | 5/5, 0/5 | 5/5, 0/5 |
+| assault 2.5 x | 0/5, gate 336 s, won at 378 s | 0/5, gate 316 s, won at 358 s |
+| AUTO | 23/24 | 23/24 (0.171) |
+| AUTO_HOLDOUT | 29/32 | 29/32 (0.177) |
+| AUTO_SIEGE | 14/24 (0.217) | 14/24 (0.224) |
+| AUTO_LOSER | 0.170 (calc with keep 0.2 on the new fights) | 0.134 |
+| `scripted_campaign` seed 1 | turns=81 result=none battles=18 fought=17 | turns=81 result=none battles=9 fought=8 |
+| `scripted_campaign` seed 2 | turns=63 result=win battles=9 | turns=81 result=none battles=9 fought=8 |
+
+Targets: mirror size 1 at 130 to 150 s is met on the 10-seed mean (134 s), not on seeds 1 to 3 (92 to 143 s, mean 115 s: three
+seeds are too few to say 130 to 150, but none is above it); the loser ends with at least 40 % of its men routed or fled, not
+killed (mirror size 1: 40 to 55 %, size 4: 62 to 66 %): met; the battle ends before the last 20 % of the loser's men are killed:
+met (mirror size 1: killed 45 to 60 %, size 4: 34 to 38 %, the rest ran). **Not a morale case:** the field preset (Dead as the loser) and crossing, defence and
+siege never end by rout, because the Dead crumble, they do not run. Mirror size 4 seed 3 is still 290 s (before 306 s), a few
+long fights are left. Auto-resolve: `loss_err <= 0.15` is **missed** (0.171 / 0.177 / 0.224), as it was at the battle pace; the
+sieges are the cause (see above), the 12 fitted field matchups alone are 0.087 on the winner's share (`auto_resolve_fit.gd` FIT_CHECK).
+
+Open for the owner: `scripted_campaign` seed 2 used to win at turn 63 and now ends at the turn limit (81) with no winner, as
+seed 1 does. The bot's result is not a balance judgement, but a shorter, morale-driven battle changes how many troops a winner
+keeps, so the campaign's pace changed too; worth watching when he plays.

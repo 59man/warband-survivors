@@ -242,7 +242,11 @@ const BEATS := { "inf": "cav", "cav": "rng", "rng": "inf" }
 ## the unit routs: it runs rout_speed times its speed away from the nearest foe within rout_look (else to the arena edge
 ## nearest its side's start) and has fled at the edge. A routed unit with no foe within rally_safe gains rally_rate per
 ## second and rallies at rally_at times its max. waver_at: below this share of max a unit shows as wavering (Task 3).
-## loss_scale: every loss above (not the gains) is multiplied by it (owner, phase C: 35 % calmer). A unit block with
+## A rout spreads (phase 6, owner 2026-11-22): when a unit starts to rout, every own troop within ally_rout_r loses
+## ally_rout (not paced), but never below ally_rout_floor of its max, so the fight breaks it, not the crowd (with no floor a
+## size-4 mirror collapsed in a chain in 15 to 60 s); units that crumble neither spread it nor take it.
+## loss_scale: every loss above (not the gains) is multiplied by it (owner, phase C: 0.65, 35 % calmer; phase 6: 0.95 so
+## morale decides more battles, measured in docs/decisions.md "Battle pace 2"). A unit block with
 ## `breaks = "crumble"` (the Dead) does not run at 0: it keeps its order and fights, but loses crumble_rate of its max hp
 ## per second until its morale is back above waver_at times its max. A rallied unit takes the order its band's living
 ## members have now (BattleSim._rally).
@@ -250,6 +254,9 @@ const MORALE := {
 	default = 50.0,
 	ally_death = 6.0,
 	ally_death_r = 7.0,
+	ally_rout = 6.0,
+	ally_rout_r = 8.0,
+	ally_rout_floor = 0.15,
 	flank_hit = 2.5,
 	rear_hit = 5.0,
 	charged = 12.0,
@@ -266,7 +273,7 @@ const MORALE := {
 	rally_rate = 5.0,
 	rally_at = 0.5,
 	waver_at = 0.5,
-	loss_scale = 0.65,
+	loss_scale = 0.95,
 	crumble_rate = 0.04,
 }
 const ADV := 1.5 # damage multiplier with advantage
@@ -384,8 +391,9 @@ const DEFAULT_POSTS := { rng = "walls", inf = "gate", cav = "keep" }
 ## Battle pace (owner 2026-11-21: an even battle of normal size should last 3 to 5 minutes, not under one). Every unit,
 ## structures too, has TROOP_HP_SCALE x its `hp` and deals TROOP_DMG_SCALE x its `dmg` and `melee_dmg` in battle, and a
 ## siege gate is tougher too (GATE_HP_SCALE), so everything in a battle happens about BATTLE_PACE times slower. The owner chose health with less damage over health
-## alone. Read through hp_of and dmg_of, in battle and calculated.
-const TROOP_HP_SCALE := 9.0
+## alone. Read through hp_of and dmg_of, in battle and calculated. Phase 6 (owner 2026-11-22: 20 to 40 % shorter): 9 -> 8.5,
+## with the rout spread and loss_scale 0.95 an even mirror is 209 -> 134 s (seeds 1 to 10).
+const TROOP_HP_SCALE := 8.5
 const TROOP_DMG_SCALE := 0.2
 ## Troops kill each other BATTLE_PACE times slower than before the pace change; morale's in-combat losses and rates (flank_hit,
 ## rear_hit, outnumber_rate, hero_aura_rate, crumble_rate) are divided
@@ -394,8 +402,9 @@ const TROOP_DMG_SCALE := 0.2
 const BATTLE_PACE := TROOP_HP_SCALE / TROOP_DMG_SCALE
 ## A siege gate's hit points in battle are GATE_HP_SCALE x the campaign's (BattleSim scales them in and back out). Owner
 ## 2026-11-21: a strong storm in about 5 to 7 minutes; x4 (x3 broke a 1.5 x attacker's gate at 733 s, x9 made a 2.5 x storm take 13 min; x1 let a
-## 1.5 x attacker through every wall).
-const GATE_HP_SCALE := 4.0
+## 1.5 x attacker through every wall). Phase 6 (with TROOP_HP_SCALE 8.5): x3.75, a 2.5 x storm breaks the gate at 316 s
+## (336 s before) and walls still hold 5/5; x3.5 broke it at 296 s but walls held only 4/5, x3 0/5.
+const GATE_HP_SCALE := 3.75
 
 
 ## Hit points of a unit of data block `d` (GameData.UNITS) in battle: its `hp` times TROOP_HP_SCALE.
@@ -417,14 +426,20 @@ const TOWER_SPOTS := 6 # places for WALL_GROUPS units on each tower's block (the
 ## way, wall-top melee near the top) and stands on the wall-top. There it fights wall-top enemies within WALL_FIGHT_R
 ## and, with none left, goes down into the town. A melee defender on the wall fights wall-top enemies and climbers
 ## within WALL_FIGHT_R of its post. LADDER_GUARDS: defender units posted on the wall next to each ladder at the start,
-## by class, on the wall places nearest the ladder's top. A charging unit cut off from its foe goes to the nearer of the
-## gate and a ladder with a free place (BattleSim._ladder_for), whoever plays the side; any unit at a foot climbs.
+## by class, on the wall places nearest the ladder's top. A besieger's Charge while the gate stands puts some of its
+## infantry in a column at each ladder (BattleSim._ladder_columns, LADDER_QUEUE_GAP, AI_LADDER_SHARE, AI_LADDER_COLUMN);
+## a charging unit cut off from its foe goes to the nearer of the gate and a ladder with a free place (a column holds
+## its places, BattleSim._ladder_for), whoever plays the side. Any unit at a foot climbs while the gate stands; once it
+## is down only one sent there by _ladder_for does.
 const CLIMB_TIME := 4.0
 const CLIMB_EXPOSED := 1.0 # wall-top melee reaches a climber only in the last this many seconds of its climb
 const CLIMB_GROUPS := ["inf", "hero"]
 const LADDER_FOOT := 2.0
 const LADDER_R := 2.5
 const LADDER_CLIMBERS := 2
+## A ladder column (a besieger's Charge or the computer's ladder plan, BattleSim._ladder_columns) waits in a file
+## straight out from the foot, one man every LADDER_QUEUE_GAP metres, the first at the foot.
+const LADDER_QUEUE_GAP := 1.2
 const WALL_FIGHT_R := 10.0
 const LADDER_GUARDS := { inf = 4 }
 ## Stair doors (CityLayouts.stair_spots), on the town side of the wall: a unit within STAIR_R of a door's spot (on the
@@ -559,10 +574,11 @@ const AI_COVER_TIME := 10.0 # seconds the forcing side's archers cover the cross
 const AI_FORD_SHARE := 0.25 # share of the forcing infantry that takes the ford with the riders
 const AI_BANK_EDGE := 1.5 # metres from the water's edge to the front rank of the archers on the bank (the slots stay dry)
 const AI_BRIDGE_CAV_BACK := 25.0 # metres behind the holder's infantry posts where its riders wait
-## The computer's siege plan with ladders (phase 4 Ruling 8, SideAI._attack and _defend): the attacker sends this share of
-## its infantry to the ladders from the start, at most AI_LADDER_COLUMN a ladder (a ladder feeds about one man every 2 s, a
-## longer column only waits under tower fire), split evenly, a column LADDER_CLIMBERS wide at each foot; the rest and the
-## ranged troops go for the gate. The defender sends AI_LADDER_HELP infantry from the ground up the stairs to a ladder
+## Ladder columns of a besieger's Charge (phase 4 Ruling 8, phase 6 Ruling 6; BattleSim._ladder_columns for a person's
+## Charge and the computer's, SideAI._attack, from the start): this share of the charging infantry goes to the ladders,
+## at most AI_LADDER_COLUMN a ladder (a ladder feeds about one man every 2 s, a longer column only waits under tower
+## fire), split evenly, a file out from each foot (LADDER_QUEUE_GAP); the rest and the computer's ranged troops go for
+## the gate. The defender sends AI_LADDER_HELP infantry from the ground up the stairs to a ladder
 ## once attackers stand within AI_LADDER_ALERT metres of its foot.
 const AI_LADDER_SHARE := 0.4
 const AI_LADDER_COLUMN := 8

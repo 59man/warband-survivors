@@ -1,0 +1,266 @@
+# Phase 6 notes
+
+## Task 2: Ranges you can see
+
+**Root cause (verified by screenshot).** `build/shots/t2/before_ranges_near.png` (`--preset=field`, archers selected, Space
+held, camera distance 40 = the play distance): only the gold war cry ring (30 m) is on screen. The archers' reach is 75 m, so
+its thin ring line lies outside the 40 m view; every pixel on screen is inside the reach and nothing marks that. At distance 80
+(`before_ranges.png`, the old `--shot`) the ring is on screen, which is why the shot always looked fine. The main session's
+second suspicion, rings built once and not following the bands, was wrong: `_slow_tick` already calls `_refresh_rings()` every
+`TICK` (0.2 s) and `test_rings_follow_the_units_on_the_slow_tick` covers the data; it only lacked a check of the drawn mesh.
+
+**Built.** `BattleView.show_rings`: each own/foe reach ring gets a filled zone under it, a triangle fan in the same single mesh
+(same segment count as the ring, drawn first by index order, no depth write, lifted 0.10 m on `_land_height_at`; the war cry
+stays a ring). New helpers `ring_fill_triangles()` and `rings_centre()` (mesh AABB centre) for the tests. Help note in
+`ui/battle_hud.gd` says Space tints the zone and rings its edge. `--shot` now also takes `<prefix>_ranges_near.png` (archers
+selected, distance 40) before the old distance-80 `_ranges.png`.
+
+**Differs from the plan.** Alpha 0.2, not 0.12: at 0.12 the whole-screen wash was barely distinguishable from no overlay at
+distance 40 (`after_ranges_near.png`); at 0.2 it reads (`after2_ranges_near.png`). Refresh stays on the existing 0.2 s slow
+tick (the plan said 0.25 s; same mechanism, nothing new to add). Limit: the fan has one centre height, so a hill inside a zone
+shows through it (`ponytail:` comment in `show_rings`).
+
+**What the owner will see at distance 40.** A uniform tint over the whole screen (blue-grey for own archers) and the ring's edge
+in a corner or on zoom-out; the tint says "everything you see is in reach".
+
+**Evidence.** Screenshots in `build/shots/t2/`: `before_ranges_near.png`, `before_ranges.png`, `after_ranges_near.png` (alpha
+0.12), `after2_ranges_near.png` (alpha 0.2, final), `after_ranges.png`. Tests: `test_rings_have_a_filled_zone_under_them`,
+`test_rings_follow` in `tests/test_battle_scene.gd`.
+
+## Task 3: Unit stats on Space
+
+**Built.** `ui/unit_stats.gd` (`UnitStats`, a `PanelContainer`): `static rows(key, side, sim)` gives [label, value] pairs and
+the panel draws one column per troop type (icon in the side colour, name, rows). Values are what applies in battle: a
+`SimUnit.from_data` (so `GameData.hp_of` / `dmg_of` scales apply) plus the side's smithy in the armour ("2 (smithy +2)").
+Rows: Men (alive / ever on that side), Health, Damage (a shooter: "2.6, melee 1.0"; "shot" only for class rng, the Captain's
+reach is over RANGED_REACH but he is no shooter), Attacks every, Reach (", min 4.0"), Speed, Armour, Morale ("50, crumbles"
+for `breaks = "crumble"`; none for the Captain and structures), Charge, Class, Strong / Weak against (from `GameData.BEATS`,
+none for the Captain) and Formation (the most common shape among the type's living banded units). `BattleHud.show_stats(keys,
+side := -1)`, `hide_stats()`, `stats_visible()`, `stats_keys()`, `stats_panel()`. `Battle._refresh_stats()` runs from
+`_refresh_rings()` (so Space press / release, the 0.2 s slow tick, pause and the end all update it): columns = the types
+of the selection, the four with most men; with nothing selected the type of the unit nearest the pointer within `HOVER_PX`
+(36 px, either side, the Captain too). The pointer comes from the last mouse-motion event (`_pointer`), not
+`get_mouse_position()`, which a pushed event does not move in the root window.
+
+**Differs from the plan.** `show_stats` takes an optional `side` (a hovered foe is not the person's side). The Captain is never
+in a selection, so his column shows only when the pointer is on him. Help: the Camera page note says Space also lists the
+stats (the table row label is unchanged, so the older help test still holds). `docs/decisions.md` mouse list: the pointer part
+is mouse only. Panel: parchment with the iron frame, 18 px labels and bold values, ends 190 px above the screen bottom (clear
+of the plates); four columns of 292 px are 1252 px wide at 1280x800, which is the limit (a fifth would not fit, hence the cap).
+
+**Evidence.** `tests/test_unit_stats.gd`, 12 tests, red first for the panel part (stub off: 5 failures; a 5-column cap: 2
+failures), green after: rows for every `GameData.UNITS` key (no empty or "null" text), scaled health / damage, smithy, crumble,
+hero, formation after `set_shape`, `test_space_panel_*` (follows Space and the selection; a six-type army gives 4 columns,
+the four with most men; the hero by hover; nothing selected with the pointer on a foe, off it hidden; hidden on pause and at
+the end; wall troops of a defence by type; on screen at 1280x800, above the plates, every label 18 px or more). Screenshots in
+`build/shots/t3/` (`--preset=field --shot=build/shots/t3/b`, new `_stats_archers.png`, `_stats_mixed.png`, `_stats_foe.png`
+in `Battle._shot_stats`): archers selected (one column), the whole army (four columns, nothing over the command bar), nothing
+selected with the pointer on a foe cavalry band (Charger, "50, crumbles").
+
+## Task 1: Map clicks
+
+Rule (mouse): left click on an army banner selects that army (crowded pins still step). Left click on a place: if an own
+army other than the selected one stands there, select it; else with an army selected, march there (all `_move_selected`
+guards: glide, pending battle, 0 moves, no road, siege-leave confirm; on the selected army's own node only a besiegeable
+enemy city does anything); with nothing selected, nothing happens (the cursor/side panel still follows). Double click
+opens the city as before. Right click anywhere (place, banner, empty map) and Esc deselect; right click never marches.
+Left click on empty map no longer deselects (plan: right click unclicks). Pad unchanged (A selects/marches, B deselects).
+Differs from plan: none beyond the rule above. Old `test_map_screen` right-click march tests became left-click tests.
+Evidence: `tools/selfcheck.sh` exit 0, `TESTS passed=937 failed=0`; screenshot `build/shots/t1/c_map.png` (map, side panel
+"Select an army: click its banner").
+
+## Task 4: Formation keys before the battle
+
+Owner: "shortcut for formation should be usable in prebattle phase". Reproduced through `Viewport.push_input` (F5 to F10,
+pressed then released) with the new `tests/test_deploy_shapes.gd`, in a quick battle (`field`) and in a campaign battle (the
+setup of `Campaign.battle_setup`, Humans on a Dead army), each with a band selected, nothing selected, the Start button
+focused, after a left click on empty ground (selection cleared) and after a card click (`_bar_group`).
+
+**Root cause.** The keys reach `Battle._unhandled_input` -> `run_order` -> `set_shape` in every case (the focused Start
+button and the plates do not eat F-keys; the campaign battle is the same scene and path as a quick one). What failed was
+the selection: `set_shape` shaped `selection`, and a deployment starts with "all" selected but an empty selection is one
+click away (a left click on bare ground clears it), and then `deploy_shape` returned false and the key did nothing; the
+plates were disabled too (`set_orders` got `shapes = false` when nothing was selected). Red before the fix: 15 failures,
+all in the nothing-selected cases (campaign, quick, quick after a ground click); the band-selected, Start-focused and
+card-click cases were already green. So the earlier "works" (task 23) was true for a selected band only.
+
+**Fix.** `Battle.set_shape`: in deployment with an empty selection the shape goes to the whole army (`sim.group_ids(human,
+"all")`; the hero is in no group and is never shaped, as before). `BattleHud.refresh_bar`: the formation plates stay on in
+deployment whatever is selected. Help page 6 ("BEFORE THE BATTLE") says "with nothing selected they shape the whole army"
+(still 5 lines, fits the page, `build/shots/t4/help_before_battle.png`). A class a shape does not take stays in line (wall:
+infantry only), so "the whole army" means every band that can take it; the tests compare against `GameData.SHAPES[k].classes`.
+
+Not fixable here: on a laptop keyboard F5 to F10 usually need Fn (or the Fn lock); the plates in the command bar do the
+same and are one click. Not a pad change (pad bindings untouched, the shape keys stay keyboard only).
+
+Tests (`test_deploy_shapes.gd`, 9): the six keys with inf selected (only inf changes, the others stay line) / nothing
+selected (every band) / Start focused / after a ground click / after a card click, quick and campaign; the plate on with
+nothing selected. Screenshot `build/shots/t4/deploy_wedge_key_nothing_selected.png` (F10 pushed with nothing selected, the
+whole army stands in the wedge, Start panel and enabled plates beneath).
+
+## Fix round (Tasks 1-3 review)
+
+1. **Range zones by their edge.** `BattleView.show_rings` no longer draws a full disc per zone. Each own / foe zone is a
+   gradient band 12 m wide just inside its ring (alpha 0 at r - 12 m, 0.3 at r), the ring line drawn over it; the middle of
+   the ground stays bare, so a siege or defence with many overlapping zones keeps its terrain readable
+   (`build/shots/fix1/d_ranges*.png`, field: `f_ranges*.png`). Still one mesh, two surfaces (bands, then lines, fixed by
+   `render_priority`), rebuilt on the same slow tick. **Stacking:** a stencil (`stencil_mode` CUSTOM, read+write, NOT_EQUAL)
+   was tried first and measured with a two-quad test on 4.7.2: it has no effect in the Compatibility renderer this project
+   uses (overlap stacked exactly as without it), so it is not in the code. Stacking is capped by the shape instead: only
+   the 12 m bands can overlap, each at most 0.3. At the play distance (40 m) an archer's 75 m edge is off screen, as it
+   should be: the band shows when the reach edge is within view.
+2. **Compact stat panel.** `UnitStats` is one shared label column and a 84 px value column per type (at most four) in a
+   grid, icon over name in the header, anchored at the left edge (8 px) with its bottom 190 px above the screen's bottom
+   (clear of the plates and cards), parchment alpha 0.88, text 18 px and up. Four types are 525 px wide; the centre of
+   the screen is clear (`f_stats_mixed.png`). Values drop a trailing ".0" for width (display only; `rows` is unchanged).
+3. **Men row.** `UnitStats.rows(key, side, sim, selected := -1)`: with `selected >= 0` the row is "Selected / army" = "3 / 120"
+   (selected of the men alive); without it "Alive / start" as before. `show_columns(..., picked := {})` and
+   `BattleHud.show_stats(keys, side := -1, picked := {})` carry the selection's men per type. `Battle._refresh_stats` must
+   pass them (a one-line change in `game/battle.gd`, see the commit report).
+4. `docs/decisions.md`: the stale "A left click on the map only selects or deselects" removed, the amendment kept.
+5. `tests/test_map_clicks.gd`: real clicks (`push_input`) for the banner, a pending battle, a crowded pin (steps through every
+   army), switching to another own army's place and leaving a siege (the dialog opens first; No keeps, Leave marches).
+6. `tests/test_battle_scene.gd::test_rings_follow` keeps the archers selected and compares the ring mesh centre before and
+   after five seconds, so it fails if the 0.2 s refresh breaks.
+
+## Task 3b: stat panel (owner's notes)
+
+Owner (2026-11-22, on the 4-column screenshot): one unit not all, a Captain card, symbols for the damages and damage
+types, bonus numbers instead of "strong / weak against".
+
+- `UnitStats` is now an HBox of two compact parchment cards (300 px each, 6 px apart, left edge, 190 px above the bottom,
+  alpha 0.88, text 18 px and up): the Captain's first, then one troop card. `rows(key, side, sim, selected)` returns
+  `[label, value, symbol]`; the symbol is an `InkIcons` kind. Rows: men (not for the Captain), health, ranged damage (bow,
+  ranged units only), melee damage (sword), pierce ("0" / "pierces N"), armour (+ smithy), reach, speed, "every" (attack
+  time), morale, charge, class, then the bonus rows, then the formation (its own `shape_<key>` symbol).
+- **Bonus rows** come from `GameData.BEATS` / `ADV` / `DISADV` and `GROUP_NAMES`: "Dmg vs <class>" with `+dmg x (ADV - 1)`
+  for the class this one beats (green up arrow) and `-dmg x (1 - DISADV)` for the class that beats it (red down arrow,
+  value in the theme's red), on the damage it deals in battle (the shot for a ranged unit, melee otherwise). A new class
+  or multiplier shows without code. The Captain (class "hero") has none.
+- **Which cards** (`Battle._refresh_stats`): the troop card is the type under the pointer (either side); else the selected
+  type with most men (the Captain is never the troop card). The Captain card is the pointed-at side's hero, else the
+  person's own, only while that hero lives and exists (the Dead have none: hovering them shows the troop card only).
+  Nothing selected and nothing hovered: the own Captain alone, so Space shows something while he lives. The men row of a
+  troop card is "selected / army" when the person's own type is shown with a selection, else "alive / start". The hover now
+  wins over the selection (before: the selection did).
+- New symbols in `ink_icons.gd`: heart, shield, boots, reach, clock, flame, pierce, up, down (same pen: Ink.line / poly,
+  wobble, steel / blood / faded fills). The existing sword, bow, charge, crown, helm and the shape icons are reused.
+- API: `BattleHud.show_stats(troop, side, picked, captain_side)`, `stats_keys()` (Captain "hero" first),
+  `UnitStats.captain_side()`. The help text (Camera page) says "one troop type and the Captain".
+- Tests (`tests/test_unit_stats.gd`, 18): one troop card for a mixed selection (spearmen, 160), hover over selection,
+  Captain card present / absent when dead / the foe's when hovering a foe side that has a hero (test sets `hero = "hero"`
+  on side 1) / none for the Dead, spearman "+1.5 vs Cavalry" and "-0.9 vs Ranged" against the formula, no "Strong
+  against" left, every row has a symbol `InkIcons.has` knows.
+- Screenshots: `build/shots/t3b/f_stats_archers.png` (Captain + Archer), `f_stats_mixed.png` (Captain + Spearman),
+  `f_stats_foe.png` (pointer on a Charger: the Dead have no Captain). Two cards end at x = 614, above the plates, the
+  centre of the screen is clear.
+
+## Task 5: Shorter battles, stronger morale
+
+**Root causes.** (1) At `TROOP_HP_SCALE` 9 an even mirror took 160 to 187 s and the loser ran in only 18 to 42 % of its lost men:
+a rout cost the neighbours nothing, so a beaten line was ground down man by man (killed 47 of 60 in mirror seed 1). (2) The first
+spreading rout (6 morale to every ally within 8 m) collapsed a size-4 mirror in a chain in 15 to 60 s: in a dense line each unit
+has about ten allies inside 8 m, so one rout took 60 morale off the line in one step. Fixed with a floor, not a smaller number:
+`ally_rout_floor` 0.15 stops the shock at 15 % of a unit's max morale, so only fighting can break a unit.
+
+**Built.** `BattleSim._shake_near(side, at, r, by, rout)` is the old grid walk of `_death_shock`, shared; `_rout` spreads
+through it and queues a rout the spread causes (`_spread`, `_spreading`) so a chain is one loop, not recursion. Units with
+`breaks = "crumble"` are skipped (they neither take nor, since they never `_rout`, spread). Data: `MORALE.ally_rout` 6,
+`ally_rout_r` 8, `ally_rout_floor` 0.15, `loss_scale` 0.95, `TROOP_HP_SCALE` 8.5, `GATE_HP_SCALE` 3.75, `AUTO_ROUT_KEEP` 0.25.
+Help (Field page) says a rout spreads and the floor.
+
+**Differs from the plan.** `loss_scale` 0.95, not 0.8 (0.8 left the mirror at 150 to 170 s). The floor is new. The plan's
+"mirror 130 to 150 s" holds as a 10-seed mean (134 s); seeds 1 to 3 are 143 / 92 / 110 s. The morale targets (>= 40 % of the
+loser ran, battle ends before the last 20 % are killed) hold in mirror; field, crossing, siege and defence have the Dead as the
+loser, who crumble and never rout, so they are not a morale case. Auto-resolve: only the field rout keep moved (0.2 -> 0.25);
+320 siege and 36 field weight sets found no better one; `loss_err <= 0.15` stays missed (0.171 / 0.177 / 0.224).
+
+**Tests.** `tests/test_morale.gd`: a rout costs allies within `ally_rout_r` `ally_rout` and nobody beyond it or on the other
+side, the runner is not shaken again; a crumbling ghoul neither spreads nor takes a rout; no one is shaken below the floor and
+a 200-man crowd at the floor does not chain. Re-timed: `test_presets` (mirror's loser ran: a rout that spreads empties the
+field before the end, so "survivors that ran" counts fled units too), the hashes of `test_sim_core` / `test_armour` /
+`test_morale` (rules changed on purpose, comments say so), `test_help_pages`. The two step-cost tests failed once only while 12
+shards and two other agents' runs shared the CPU (24.6 ms against the limit) and pass alone.
+
+**Evidence.** Full suite 972 tests; before / after table, siege_balance, AUTO and campaign lines in `docs/decisions.md` "Battle
+pace 2 (phase 6)". `siege_balance` 3164 s runtime: walls_hold 5/5, no_walls 0/5, assault 2.5 x 0/5 with the gate at 316 s.
+Baseline numbers came from a detached worktree at HEAD `5d94169` with the same measuring script.
+
+## Task 6: Ladders on Charge
+
+- **One function for both:** `BattleSim._ladder_columns(side, ids)`, called by `order_units` for every `CHARGE` of the
+  besieger while the gate and ladders stand. The computer's `SideAI._attack` now just charges all its infantry each second
+  (the old `SideAI._columns` and `plan.ladder` are gone). `SideAI.column_men` still sets the size: `AI_LADDER_SHARE` (0.4)
+  of the charging infantry, at most `AI_LADDER_COLUMN` (8) a ladder, evenly, the first ladders one more.
+- **The share counts** the men of the order, the side's men already in a column and its other men already charging on the
+  ground. Column men from any earlier Charge stay in their column (one column a ladder, even when a person charges two
+  groups one after the other); a column too long sends its men farthest from the foot to charge; a column too short
+  takes the free men of the order nearest the foot. A column that grew is one new HOLD band with `ladder = k`.
+- **The file** (`Formations.hold`, band with `ladder`): slot i at `_foot(k) + _out x LADDER_QUEUE_GAP x i`
+  (`LADDER_QUEUE_GAP` 1.2 m, the first at the foot, `LADDER_FOOT` 2 m out from the wall face), men in the order they
+  stand from the foot, so nobody walks back past another. The front man climbs (`_think`), the rest step up.
+- **Places:** a column man holds a place at his foot (`_ladder_want`), so `_ladder_for` sends no charging man to a
+  ladder that has a column; a man who routs, dies, climbs or gets another order frees it at his next think.
+- **Gate falls** (`_open_gate`): every column band loses `ladder` and becomes a CHARGE band, the places are freed, and a
+  man still standing at a foot does not climb any more (only one that `_ladder_for` sent there, `was == k` in `_think`).
+- **Help:** siege page 2 says what Charge does with ladders (share, column size, the file, the gate) and that the
+  computer charges so too.
+- **Tests** (`tests/test_ladder_queue.gd`, 6): the split and the rest at the gate, nobody of the rest climbs; the file
+  (gaps > 0.96 m, none within 1 m of the wall face, at least 5 climbed a ladder in 50 s); two Charges of different men
+  keep one column a ladder (red before the fix in this task: two bands, two files on one foot); gate falls: no column
+  left, no waiting man climbs, 80 % are inside the town; a routed column man frees his place and never climbs; a foot
+  under 20 wall archers: columns hurt, empty by the end, none within 1 m of the wall (Review Focus 3).
+- **siege_balance `--ladders=2`** (5 seeds each; walls_hold was 0/5 before this task too, not chased here):
+
+| case | before | after |
+|------|--------|-------|
+| walls_hold | 0/5, gate 207.1 s, 255.1 s | 0/5, gate 208.5 s, 257.3 s |
+| no_walls | 0/5, 58.9 s, lost_whole 5 | 0/5, 58.9 s, lost_whole 5 |
+| assault | 0/5, gate 191.3 s, breaks 5 | 0/5, gate 191.0 s, breaks 5 |
+
+  The computer already used ladder columns, so the numbers barely move; the file only changes where the column men
+  stand (out in a line instead of a block at the foot).
+- **Screenshots:** `build/shots/t6_ladders_both_22s.png` (siege, `--ladders=2 --watch`, 22 s: a sword banner and a
+  file at each foot), `build/shots/t6_ladder0_25s.png` (closer on ladder 0: the file straight out from the foot, the
+  first men up on the wall).
+
+
+## Part 1 review fixes
+
+One fix round after the whole-Part-1 review (branch `p6-fix`). Reviewer probes: `build/probe.gd` (finding 1),
+`build/perf.gd` (finding 2).
+
+1. **Charge of other men pulled men out of the ladder columns** (`BattleSim._ladder_columns`). Now: with no free climber
+   in the order it returns at once (`rest`, the columns are left as they are); a column too long only gives up men that
+   are in `ids` themselves (and the nearest of those stay), never the men of an earlier Charge; a long column is left
+   alone otherwise. The computer passes all its infantry, so every column man is in `ids` and, while any free man exists,
+   the old trim runs as before. Evidence: probe before `columns after cav charge: 3 3 ... infantry in the riders' charge
+   band: 10`, after `8 8 ... 0`. Test `test_charge_of_other_men_leaves_the_columns_alone` (red: sizes `[3, 3]` want
+   `[8, 8]`, 10 infantry in the riders' band; green now). Computer siege unchanged: `--preset=siege --seed=1` before and
+   after both `winner=0 time=151.3 survivors=0{hero:1,archer:100,recruit:100,rider:50,spearman:150};1{}`.
+2. **Refill cost.** Per ladder the free men's distance to the foot is computed once (one `PackedFloat32Array`) and each
+   missing man is the first minimum of one linear scan (`free` is sorted by id, so ties take the lowest id: the same
+   men as the sort picked). `perf.gd` (800 spearmen, 6 ladders, each column one short): first Charge 12.1 ms -> 3.8 ms,
+   refill Charge 11.0 ms -> 2.4 ms (same machine state, two runs before agreed to 0.1 ms). What is left is `_new_band`
+   (it walks every unit to drop empty bands, once a column that grew) plus laying out the 6 new bands; 2.4 ms once a
+   second is below the step budget, so not changed.
+3. **Double click on a place marched the army first.** Rule chosen: a plain left click on an own city that the selected
+   army is not standing on does not march; it only says "Shift + click marches into your own city; double click opens
+   it." (`MapScreen._node_input`, `_is_own_city`). Shift + left click marches into it; every other place still marches on
+   a plain left click, Ruling 1 unchanged there. Help text in `campaign_help.gd` says so. Test
+   `test_double_click_on_an_own_city_opens_it_without_marching` (red: the army marched to node 0; green: opened `[0]`,
+   army still on node 4, no move spent, Shift + click marches). The pad is untouched (A marches).
+4. **Dead rout queue** (`_rout`): `_shake_near` never takes a man below `ally_rout_floor` of his max, so nobody breaks
+   from it and no chain starts. `_spread` / `_spreading` removed, `_shake_near` called directly with the comment fixed.
+   Behaviour identical (test hashes and scripted battles did not move).
+5. **Help line back** (`_siege_help2`): "A charging man cut off from his foe goes to the nearer of the gate and a ladder
+   with a free place; once the gate is down only such a man climbs." `test_help_pages` still passes (page size).
+6. **`docs/decisions.md`** Gamepad deferred, Unit stats on Space: reworded for the Task 3 panel (pointer picks the troop
+   card and, on a foe, that side's Captain, mouse only; pad gets the most numerous selected type).
+7. **Hard-coded hero**: `game/battle.gd` (`_refresh_stats`) and `ui/unit_stats.gd` use `cls == "hero"` instead of
+   `key == "hero"`.
+8. **"Selected / army 0 / N"**: `_refresh_stats` passes `men.get(troop, -1) if side == human else -1`; test
+   `test_hovered_own_type_outside_the_selection_shows_alive_over_start` (red with the old line: "Selected / army", "0 / 160";
+   green).
+9. **`_mouse_seen`** is now cleared when a pad event arrives (one line in `Battle._input`); the next pointer motion sets
+   it again. It also stops edge pan while the pad is in use.

@@ -1089,6 +1089,53 @@ func test_rings_follow_the_units_on_the_slow_tick():
 	hold(KEY_SPACE, false)
 
 
+func test_rings_have_a_filled_zone_under_them():
+	var b := start("field")
+	b.select_group("rng")
+	hold(KEY_SPACE, true)
+	var zones := rings_of(b, "own").size() + rings_of(b, "foe").size()
+	T.ok(zones > 0, "ranged bands have reach rings")
+	T.ok(b.view.ring_fill_triangles() >= zones * 24, "a triangle fan of at least 24 per reach ring")
+	b.view.show_rings(b.range_rings().filter(func(r: Dictionary) -> bool: return r.kind == "aura"))
+	T.eq(b.view.ring_fill_triangles(), 0, "the war cry stays a ring, no disc")
+	hold(KEY_SPACE, false)
+
+
+func test_rings_follow():
+	var b := start("field")
+	b.select_group("rng")
+	hold(KEY_SPACE, true)
+	var before := b.view.rings_centre()
+	b.order(BattleSim.Order.CHARGE) # the selection stays the archers: only the bands move
+	advance_seconds(b, 5.0)
+	T.ok(b.view.rings_visible(), "still shown while held")
+	T.ok(b.view.rings_centre() != before, "the drawn mesh moved with the bands (the 0.2 s refresh), not only the data")
+	hold(KEY_SPACE, false)
+	T.ok(not b.view.rings_visible(), "gone on release")
+
+
+func test_space_backs_the_camera_off_to_the_reach():
+	var b := start("field")
+	b.select_group("rng")
+	b.camera.distance = 40.0
+	hold(KEY_SPACE, true)
+	var reach := 0.0
+	for r: Dictionary in rings_of(b, "own"):
+		reach = maxf(reach, r.r)
+	T.ok(reach > 40.0, "archers reach past the play distance")
+	T.ok(
+		b.camera.distance >= minf(reach * Battle.RANGE_ZOOM_FIT, CameraRig.MAX_DISTANCE) - 0.01,
+		"held: the camera backs off so the edge is on screen (%.1f)" % b.camera.distance,
+	)
+	hold(KEY_SPACE, false)
+	T.eq(b.camera.distance, 40.0, "released: back to the play distance")
+	b.camera.distance = 130.0
+	hold(KEY_SPACE, true)
+	T.eq(b.camera.distance, 130.0, "already far enough: Space never zooms in")
+	hold(KEY_SPACE, false)
+	T.eq(b.camera.distance, 130.0, "and leaves it there")
+
+
 func test_a_watched_battle_has_no_overlay():
 	var b := start("skirmish", true)
 	hold(KEY_SPACE, true)

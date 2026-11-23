@@ -126,6 +126,8 @@ func test_field_rules_page_states_the_morale_rules() -> void:
 	T.ok(page.contains("x%.1f speed" % GameData.MORALE.rout_speed), "rout speed from GameData")
 	T.ok(page.contains("rallies"), "rally")
 	T.ok(page.contains("has fled"), "fled")
+	T.ok(page.contains("A rout spreads: every ally within %d m" % roundi(GameData.MORALE.ally_rout_r)), "rout spread radius from GameData")
+	T.ok(page.contains("never below %d%%" % roundi(GameData.MORALE.ally_rout_floor * 100.0)), "rout spread floor from GameData")
 	T.ok(page.contains("BANNERS") and page.contains("amber when the band wavers") and page.contains("gold when you have it selected"), "the banners")
 	T.ok(page.contains("card has an amber frame"), "the group cards")
 	var wall := _page("FIELD RULES (continued)")

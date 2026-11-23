@@ -22,6 +22,7 @@ var bar: CommandBar
 var _battle: Battle
 var top_bar: TopBar
 var _box: Panel
+var _stats: UnitStats
 var _cross: Label
 var _theme: Theme
 var _help: Control
@@ -51,6 +52,8 @@ func setup(battle: Battle) -> void:
 	if battle.human >= 0:
 		bar.colour = battle.view.side_colour(battle.human)
 	add_child(bar)
+	_stats = UnitStats.new()
+	add_child(_stats)
 	_box = Panel.new()
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.visible = false
@@ -96,7 +99,7 @@ func refresh_bar() -> void:
 	var s := _battle.sim.sides[h]
 	bar.set_orders(
 		not _battle.selection.is_empty(),
-		_holds_selected() or (_battle.deploying and not _battle.selection.is_empty()), # placing: a shape halts them there
+		_holds_selected() or _battle.deploying, # placing: a shape halts them there, and with nothing selected shapes the whole army
 		-1.0 if s.hero == null or s.hero.dead else s.ability_wait,
 		_battle.deploying, # in deployment the cards select and the formations work, the other orders wait for Start
 	)
@@ -188,6 +191,29 @@ func _holds_selected() -> bool:
 
 func status_text() -> String:
 	return top_bar.text()
+
+
+## Shows the Space stat cards: the troop card of type `troop` (empty: none) of side `side` with `picked` of its men
+## selected (-1: alive / start), and the Captain's card of side `captain_side` (-1: none; none either when he is dead).
+## With neither it hides.
+func show_stats(troop: String, side: int, picked: int, captain_side: int) -> void:
+	_stats.show_cards(troop, side, picked, captain_side, _battle.sim, _battle.view.side_colour(side if troop != "" else captain_side))
+
+
+func hide_stats() -> void:
+	_stats.hide_cards()
+
+
+func stats_visible() -> bool:
+	return _stats.visible
+
+
+func stats_keys() -> Array[String]:
+	return _stats.keys()
+
+
+func stats_panel() -> UnitStats:
+	return _stats
 
 
 ## The selection box on screen, in viewport pixels.
@@ -582,7 +608,7 @@ static func help_tables() -> Array[Dictionary]:
 		{
 			title = "Camera",
 			rows = camera,
-			note = "In Captain mode the camera follows the Captain; in Command mode you move the camera yourself. Holding %s draws on the\nground how far your shooters and towers reach (the selected troops, or all when none are), the foe's darker, and the war cry's circle."
+			note = "In Captain mode the camera follows the Captain; in Command mode you move the camera yourself. Holding %s tints the\nground inside how far your shooters and towers reach (the selected troops, or all when none are) and rings its edge, the foe's darker; the war cry is a ring.\nIt also shows the stats of one troop type (under the pointer, else your most numerous selected) and of the Captain."
 			% k.call(&"show_range"),
 		},
 		{
@@ -637,9 +663,10 @@ static func _counters_help() -> String:
 	]
 	o += "No bonus against infantry that stands still and is hit from the front (braced), and none in forest or marsh. Pull back, then charge again.\n"
 	o += "BEFORE THE BATTLE: it starts paused, the zone where you may stand is outlined. Select troops, then right click to place\n"
-	o += "them at the point or right drag a line to place them along it; the formation keys and plates work too. Start begins\n"
-	o += "the battle. Defending a town: a line that starts on a wall or tower puts ranged troops and infantry on it, the rest\n"
-	o += "stand inside behind it. In battle the same orders take them up and down by the stair doors (see the siege page)."
+	o += "them at the point or right drag a line to place them along it; the formation keys and plates work too (with nothing\n"
+	o += "selected they shape the whole army). Start begins the battle. Defending a town: a line that starts on a wall or tower\n"
+	o += "puts ranged troops and infantry on it, the rest stand inside behind it. In battle the same orders take them up and\n"
+	o += "down by the stair doors (see the siege page)."
 	return o
 
 
@@ -689,7 +716,10 @@ static func _field_help() -> String:
 		m.rout_speed,
 		roundi(m.rally_safe),
 	]
-	t += "now; one that reaches the edge of the field has fled and survives.\n"
+	t += "now; one that reaches the edge of the field has fled and survives. A rout spreads: every ally within %d m of a unit that\n" % roundi(m.ally_rout_r)
+	t += "routs loses morale, but never below %d%% of its full morale (units that crumble neither spread nor take it).\n" % roundi(
+		m.ally_rout_floor * 100.0
+	)
 	var crumblers: Array[String] = [] # the factions whose units do not run (UNITS `breaks`)
 	for k: String in GameData.UNITS:
 		var u: Dictionary = GameData.UNITS[k]
@@ -840,11 +870,13 @@ static func _siege_help2() -> String:
 		roundi(GameData.CLIMB_TIME),
 		GameData.LADDER_CLIMBERS,
 	]
-	t += "A charging one that cannot reach its foe goes to the nearer of the gate and a ladder with a free place; any one at a foot climbs.\n"
-	t += "The computer sends up to %d infantry a ladder from the start, the rest at the gate; holding a town, it sends %d infantry up the stairs to a ladder with foes at its foot.\n" % [
+	t += "Charge while the gate stands: %d %% of the infantry (up to %d a ladder) wait in a file at the ladders and climb in turn.\n" % [
+		roundi(GameData.AI_LADDER_SHARE * 100.0),
 		GameData.AI_LADDER_COLUMN,
-		GameData.AI_LADDER_HELP,
 	]
+	t += "The rest batter the gate; when it falls, the men still waiting at a ladder go through it. The computer charges so too.\n"
+	t += "A charging man cut off from his foe goes to the nearer of the gate and a ladder with a free place; once the gate is down only such a man climbs.\n"
+	t += "Holding a town, the computer sends %d infantry up the stairs to a ladder with foes at its foot.\n" % GameData.AI_LADDER_HELP
 	t += "%d climbers in the town who stand at the inner gate for %d s with no defender there open it for good.\n" % [
 		GameData.GATE_OPENERS,
 		roundi(GameData.GATE_OPEN_TIME),

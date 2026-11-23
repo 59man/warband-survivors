@@ -35,10 +35,19 @@ func test_mirror_is_deterministic() -> void:
 
 func test_mirror_ends_with_the_loser_routed_not_killed() -> void:
 	var s := BattleSim.new(Presets.make("mirror", 1))
-	while not s.over() and s.time < 600.0: # 199 to 215 s at the battle pace
+	while not s.over() and s.time < 600.0: # 143 s (phase 6 Task 5; 187 s at the battle pace)
 		s.step()
 	T.ok(s.over(), "the battle ended")
 	var loser := 1 - s.winner()
-	T.ok(s.routed_share(loser) > 0.5, "the loser's survivors are routed: %.2f" % s.routed_share(loser))
+	# Survivors that ran: routed on the field or fled off it (a rout that spreads empties the field before the end).
+	var ran := 0
+	var kept := 0
+	for u in s.units:
+		if u.side == loser and u.max_morale > 0.0 and (u.fled or not u.dead):
+			if u.fled or u.routed:
+				ran += 1
+			else:
+				kept += 1
+	T.ok(ran > kept, "the loser's survivors ran: %d ran, %d did not" % [ran, kept])
 	T.ok(not s.result().survivors[loser].is_empty(), "the loser has survivors")
 	T.eq(s.fighting(loser), 0, "none of them fighting")

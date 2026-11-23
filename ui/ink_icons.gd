@@ -3,6 +3,8 @@ extends RefCounted
 ## Small ink icons for the campaign map's side panel: one per kind of troop (GameData.UNITS[key].icon), plus food,
 ## ladder, banner (tinted by `colour`), march and the five grounds (plain, hills, forest, marsh, river). Drawn on a CanvasItem inside a square `rect`, in the same pen as
 ## Ink.symbol (which hands any kind it does not know to draw()). Unit coordinates run 0..1 over the square.
+## The stat panel's row symbols: heart (health), shield (armour), boots (speed), reach, clock (attack time), flame (morale),
+## pierce (armour piercing), up / down (a damage bonus / malus); the damage rows use sword and bow, charge and the shapes the orders' icons.
 ## The battle orders (hold, follow, charge, halt, shape_<GameData.SHAPES key>, war_cry) sit on dark iron plates: they are
 ## drawn in `colour` as the pen (ORDERS).
 
@@ -37,6 +39,15 @@ const KINDS: Array[String] = [
 	"shape_circle",
 	"shape_wedge",
 	"war_cry",
+	"heart",
+	"shield",
+	"boots",
+	"reach",
+	"clock",
+	"flame",
+	"pierce",
+	"up",
+	"down",
 ]
 const ORDERS: Array[String] = [
 	"hold",
@@ -145,6 +156,50 @@ static func draw(ci: CanvasItem, rect: Rect2, kind: String, colour := Ink.INK, s
 			poly.call([p.call(0.08, 0.62), p.call(0.46, 0.4), p.call(0.46, 0.84)], pen)
 			for k in 3:
 				ci.draw_arc(p.call(0.46, 0.62), (0.16 + 0.15 * k) * s, -0.9, 0.9, 10, pen, W, true)
+		"heart":
+			var pts: Array = []
+			for k in 24:
+				var t := TAU * k / 24.0
+				var hx := 16.0 * pow(sin(t), 3)
+				var hy := 13.0 * cos(t) - 5.0 * cos(2.0 * t) - 2.0 * cos(3.0 * t) - cos(4.0 * t)
+				pts.append(p.call(0.5 + hx / 36.0, 0.46 - hy / 36.0))
+			poly.call(pts, Ink.BLOOD)
+		"shield":
+			var sh: Array = [p.call(0.14, 0.1), p.call(0.86, 0.1), p.call(0.86, 0.5), p.call(0.5, 0.94), p.call(0.14, 0.5)]
+			poly.call(sh, STEEL)
+			ln.call([p.call(0.5, 0.16), p.call(0.5, 0.84)], Ink.INK, 1.6)
+			ln.call([p.call(0.2, 0.4), p.call(0.8, 0.4)], Ink.INK, 1.6)
+		"boots":
+			poly.call(
+				[p.call(0.28, 0.08), p.call(0.6, 0.08), p.call(0.6, 0.5), p.call(0.92, 0.68), p.call(0.92, 0.92), p.call(0.28, 0.92)],
+				Ink.FADED,
+			)
+			ln.call([p.call(0.28, 0.76), p.call(0.92, 0.76)], Ink.INK, 1.6)
+		"reach":
+			ln.call([p.call(0.12, 0.5), p.call(0.88, 0.5)], Ink.INK, W + 0.4)
+			for x in [0.1, 0.9]:
+				ln.call([p.call(x, 0.28), p.call(x, 0.72)], Ink.INK, W + 0.4)
+			ln.call([p.call(0.3, 0.34), p.call(0.12, 0.5), p.call(0.3, 0.66)], Ink.INK, W)
+			ln.call([p.call(0.7, 0.34), p.call(0.88, 0.5), p.call(0.7, 0.66)], Ink.INK, W)
+		"clock":
+			Ink.ring(ci, p.call(0.5, 0.5), 0.4 * s, Ink.INK, W, seed)
+			ln.call([p.call(0.5, 0.5), p.call(0.5, 0.22)], Ink.INK, W + 0.4)
+			ln.call([p.call(0.5, 0.5), p.call(0.7, 0.6)], Ink.INK, W + 0.4)
+		"flame":
+			poly.call(
+				[p.call(0.5, 0.04), p.call(0.74, 0.38), p.call(0.84, 0.64), p.call(0.7, 0.9), p.call(0.3, 0.9), p.call(0.16, 0.64), p.call(0.3, 0.46), p.call(0.4, 0.56)],
+				Ink.BLOOD,
+			)
+			poly.call([p.call(0.5, 0.5), p.call(0.62, 0.72), p.call(0.5, 0.88), p.call(0.38, 0.72)], GOLD)
+		"pierce": # a head going through a plate
+			ci.draw_rect(Rect2(p.call(0.58, 0.14), Vector2(0.14, 0.72) * s), STEEL)
+			ln.call([p.call(0.06, 0.5), p.call(0.7, 0.5)], Ink.INK, W + 0.4)
+			poly.call([p.call(0.96, 0.5), p.call(0.66, 0.32), p.call(0.66, 0.68)], Ink.INK)
+		"up", "down":
+			var dir := -1.0 if kind == "up" else 1.0
+			var col := Color("#3a5a1e") if kind == "up" else Ink.BLOOD
+			ln.call([p.call(0.5, 0.5 - dir * 0.36), p.call(0.5, 0.5 + dir * 0.3)], col, W + 1.6)
+			ln.call([p.call(0.24, 0.5 + dir * 0.04), p.call(0.5, 0.5 + dir * 0.34), p.call(0.76, 0.5 + dir * 0.04)], col, W + 1.6)
 		"crown":
 			poly.call(
 				[

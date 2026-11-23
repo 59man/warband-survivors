@@ -2,7 +2,7 @@ class_name Formations
 extends RefCounted
 ## Slot positions for a side's bands. FOLLOW: every following unit in one formation around the hero, by class,
 ## turned towards the hero's nearest enemy. HOLD: each band at its anchor, turned as ordered ("army": by class,
-## "block": one block), its `width` units per rank (0 = rank_width), spaced by the band's shape (GameData.SHAPES). CHARGE: no slots. Call once per think cycle, not
+## "block": one block; a ladder column a file out from its foot), its `width` units per rank (0 = rank_width), spaced by the band's shape (GameData.SHAPES). CHARGE: no slots. Call once per think cycle, not
 ## per unit.
 
 
@@ -58,7 +58,18 @@ static func hold(sim: BattleSim, side: SimSide, b: int, list: Array) -> void:
 	var band: Dictionary = side.bands[b]
 	var w: int = band.get("width", 0)
 	var fig: String = GameData.SHAPES[band.get("shape", "line")].get("figure", "")
-	if fig != "":
+	if band.has("ladder"): # a ladder column (BattleSim._ladder_columns): a file straight out from the foot, the first at it,
+		# in the order the men stand from the foot (a newcomer joins at the back, nobody walks back past another)
+		var foot := sim._foot(band.ladder)
+		list.sort_custom(
+			func(a: SimUnit, b: SimUnit) -> bool:
+				var da := a.pos.distance_squared_to(foot)
+				var db := b.pos.distance_squared_to(foot)
+				return da < db or (da == db and a.id < b.id),
+		)
+		for i in list.size():
+			list[i].slot = foot + sim._out * GameData.LADDER_QUEUE_GAP * i
+	elif fig != "":
 		_figure(sim, list, band, fig)
 	elif band.layout == "army":
 		var m := Vector2(GameData.HOLD_MARGIN, GameData.HOLD_MARGIN)

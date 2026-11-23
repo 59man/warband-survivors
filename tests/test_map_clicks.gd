@@ -1,7 +1,7 @@
 extends RefCounted
-## Phase 4 Task 1 (owner: no misclick marches): on the campaign map a left click selects and never moves anything, a
-## right click on a place marches the selected army, a left click on empty map, on a place without the army, or Esc
-## deselects. The pad keeps A (march) and B (deselect). Input goes through the viewport like real input.
+## Phase 6 Task 1 (owner: left click selects and marches, right click unselects): on the campaign map a left click on an
+## army selects it, a left click on a place with an army selected marches there, a right click anywhere or Esc deselects
+## and a right click never marches. The pad keeps A (march) and B (deselect). Input goes through the viewport like real input.
 
 const SCREEN := Rect2(0, 0, 1280, 800)
 const EMPTY := Vector2(900, 700) # inside the map, on no place
@@ -60,80 +60,78 @@ func _key(key: Key) -> void:
 		_send(e)
 
 
-func test_left_click_on_a_place_does_not_march_the_selected_army() -> void:
-	var c := Campaign.create(1)
-	var m := _map(c)
-	m.selected = c.state.armies[0].id
-	_click(_at(m, 5))
-	T.eq(c.state.armies[0].node, 0, "the army did not move")
-	T.eq(c.state.armies[0].moves_left, CampaignData.ARMY_MOVES, "and spent nothing")
-	T.eq(m.selected, -1, "a left click on a place without the army deselects")
-	T.eq(vp.gui_get_focus_owner(), m.node_buttons[5], "and puts the cursor on that place")
-
-
-func test_left_click_on_the_place_of_an_own_army_selects_it() -> void:
-	var c := Campaign.create(1)
-	var m := _map(c)
-	_click(_at(m, 0))
-	T.eq(m.selected, c.state.armies[0].id, "left click on the army's place selects the army")
-	T.eq(c.state.armies[0].node, 0, "and moves nothing")
-
-
-func test_right_click_marches_and_the_path_follows_the_pointer() -> void:
+func test_left_click_on_a_place_marches_the_selected_army_and_the_path_follows_the_pointer() -> void:
 	var c := Campaign.create(1)
 	var m := _map(c)
 	m.selected = c.state.armies[0].id
 	m.node_buttons[4].mouse_entered.emit()
 	T.ok(not m.path_points().is_empty(), "the path is drawn while the pointer is over a place")
-	_click(_at(m, 4), MOUSE_BUTTON_RIGHT)
-	T.eq(c.state.armies[0].node, 4, "right click marched the army")
+	_click(_at(m, 4))
+	T.eq(c.state.armies[0].node, 4, "left click marched the army")
 
 
-func test_right_click_with_no_moves_left_says_so() -> void:
-	var c := Campaign.create(1)
-	c.state.armies[0].moves_left = 0
-	var m := _map(c)
-	m.selected = c.state.armies[0].id
-	_click(_at(m, 4), MOUSE_BUTTON_RIGHT)
-	T.eq(c.state.armies[0].node, 0, "nothing moved")
-	T.ok("no moves" in m._msg.text, "it says why: " + m._msg.text)
-
-
-func test_right_click_without_a_selection_does_nothing() -> void:
+func test_left_click_on_a_banner_selects_and_on_an_own_army_place_selects() -> void:
 	var c := Campaign.create(1)
 	var m := _map(c)
-	_click(_at(m, 4), MOUSE_BUTTON_RIGHT)
+	_click(_at(m, 0))
+	T.eq(m.selected, c.state.armies[0].id, "left click on the army's place selects the army")
+	T.eq(c.state.armies[0].node, 0, "and moves nothing")
+	m.selected = -1
+	_click(m.army_pin(c.state.armies[0].id).get_global_rect().get_center())
+	T.eq(m.selected, c.state.armies[0].id, "a click on the banner selects it")
+
+
+func test_left_click_with_nothing_selected_marches_nothing() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	_click(_at(m, 4))
 	T.eq(c.state.armies[0].node, 0, "an unselected army stays")
+	T.eq(m.selected, -1, "and nothing got selected")
 
 
-func test_esc_and_a_left_click_on_empty_map_deselect() -> void:
+func test_right_click_deselects_and_never_marches() -> void:
 	var c := Campaign.create(1)
 	var m := _map(c)
 	m.selected = c.state.armies[0].id
-	_key(KEY_ESCAPE)
-	T.eq(m.selected, -1, "Esc deselects")
+	_click(_at(m, 4), MOUSE_BUTTON_RIGHT)
+	T.eq(c.state.armies[0].node, 0, "a right click on a place moves nothing")
+	T.eq(m.selected, -1, "it deselects")
+	m.selected = c.state.armies[0].id
+	_click(EMPTY, MOUSE_BUTTON_RIGHT)
+	T.eq(m.selected, -1, "a right click on empty map deselects")
+	m.selected = c.state.armies[0].id
+	_click(m.army_pin(c.state.armies[0].id).get_global_rect().get_center(), MOUSE_BUTTON_RIGHT)
+	T.eq(m.selected, -1, "a right click on the banner deselects")
+	T.eq(c.state.armies[0].node, 0, "still home")
+
+
+func test_esc_deselects_and_a_left_click_on_empty_map_does_nothing() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
 	m.selected = c.state.armies[0].id
 	_click(EMPTY)
-	T.eq(m.selected, -1, "a left click on empty map deselects")
-	T.eq(c.state.armies[0].node, 0, "and moves nothing")
+	T.eq(m.selected, c.state.armies[0].id, "a left click on empty map keeps the selection")
+	_key(KEY_ESCAPE)
+	T.eq(m.selected, -1, "Esc deselects")
 
 
-func test_right_click_march_guards() -> void:
+func test_left_click_march_guards() -> void:
 	var c := Campaign.create(1)
 	var m := _map(c)
 	m.selected = c.state.armies[0].id
-	_click(_at(m, 4), MOUSE_BUTTON_RIGHT)
+	_click(_at(m, 4))
 	T.eq(c.state.armies[0].node, 4, "marched")
 	var left: int = c.state.armies[0].moves_left
 	T.ok(not m._glide.is_empty(), "the pin is gliding")
-	_click(_at(m, 5), MOUSE_BUTTON_RIGHT)
-	T.eq(c.state.armies[0].node, 4, "a right click while the march glides moves nothing")
+	_click(_at(m, 5))
+	T.eq(c.state.armies[0].node, 4, "a left click while the march glides moves nothing")
 	T.eq(c.state.armies[0].moves_left, left, "and costs nothing")
 	m._glide.clear()
-	_click(_at(m, 4), MOUSE_BUTTON_RIGHT)
-	T.eq(c.state.armies[0].moves_left, left, "a right click on the army's own place costs nothing")
+	_click(_at(m, 4))
+	T.eq(c.state.armies[0].moves_left, left, "a left click on the army's own place costs nothing")
+	m.selected = c.state.armies[0].id
 	c.state.armies[0].moves_left = 0
-	_click(_at(m, 5), MOUSE_BUTTON_RIGHT)
+	_click(_at(m, 5))
 	T.eq(c.state.armies[0].node, 4, "no move with 0 moves left")
 
 
@@ -162,3 +160,97 @@ func test_empty_army_says_why_it_cannot_march() -> void:
 	m._move_selected(4)
 	T.eq(c.state.armies[c.army_index(id)].node, 0, "it stays")
 	T.ok("nobody" in m._msg.text, "the map says why: " + m._msg.text)
+
+
+func test_a_pending_battle_blocks_a_left_click_march() -> void:
+	var c := Campaign.create(1)
+	c.state.armies[0].node = 5
+	c.add_army(1, 6, { swarm = 100 })
+	c.move_army(c.state.armies[0].id, 6) # the way a battle comes about: the march meets a hostile army
+	T.ok(not c.state.pending_battle.is_empty(), "a battle is pending")
+	var m := _map(c)
+	m.selected = c.state.armies[0].id
+	var node: int = c.state.armies[0].node
+	var left: int = c.state.armies[0].moves_left
+	_click(_at(m, 4))
+	T.eq(c.state.armies[0].node, node, "a left click marches nothing while a battle is pending")
+	T.eq(c.state.armies[0].moves_left, left, "and costs nothing")
+
+
+func test_a_crowded_pin_steps_through_its_armies_on_each_click() -> void:
+	var c := Campaign.create(1)
+	var ids: Array[int] = [c.state.armies[0].id]
+	for i in MapScreen.RING_MAX: # one more than RING_MAX: they share one pin
+		ids.append(c.add_army(0, 0, { recruit = 10 + i }))
+	var m := _map(c)
+	T.ok(m.stack_count(ids[0]) > 1, "the armies share a pin")
+	var seen := { }
+	var last := -1
+	for i in ids.size():
+		_click(m.army_pin(ids[0]).get_global_rect().get_center())
+		T.ok(m.selected in ids, "a click on the shared pin selects one of its armies")
+		T.ok(m.selected != last, "each click steps to another army")
+		last = m.selected
+		seen[m.selected] = true
+	T.eq(seen.size(), ids.size(), "after one click per army every army has been selected")
+
+
+func test_a_left_click_on_another_own_armys_place_switches_the_selection() -> void:
+	var c := Campaign.create(1)
+	var other: int = c.add_army(0, 5, { recruit = 20 })
+	var m := _map(c)
+	m.selected = c.state.armies[0].id
+	_click(_at(m, 5))
+	T.eq(m.selected, other, "the click selected the army standing there")
+	T.eq(c.state.armies[0].node, 0, "the first army did not march")
+	T.eq(c.state.armies[c.army_index(other)].node, 5, "nor the second")
+
+
+func test_leaving_a_siege_by_left_click_asks_first() -> void:
+	var c := Campaign.create(1)
+	c.state.armies[0].node = 9
+	c.move_army(0, 3) # Duskhallow: the army besieges it
+	T.eq(c.besieged_city(0), 3, "the army besieges the town")
+	c.state.armies[0].moves_left = 6 # the march used them up; a new turn gives them back
+	var m := _map(c)
+	m.selected = 0
+	_click(_at(m, 9))
+	T.ok(m._confirm.is_open, "a left click on another place asks before leaving the siege")
+	T.eq(c.state.armies[0].node, 3, "nothing moved yet")
+	m._confirm.no.pressed.emit()
+	T.eq(c.state.armies[0].node, 3, "No keeps the siege")
+	_click(_at(m, 9))
+	m._confirm.yes.pressed.emit()
+	T.eq(c.state.armies[0].node, 9, "Leave marches")
+
+
+## Part 1 review: the first press of a double click on an own city must not march the army (a march spends the move and
+## cannot be undone). A plain left click on an own city only says how; Shift + left click marches into it.
+func test_double_click_on_an_own_city_opens_it_without_marching() -> void:
+	var c := Campaign.create(1)
+	c.state.armies[0].node = 4
+	var m := _map(c)
+	var opened := []
+	m.city_opened.connect(opened.append)
+	m.selected = c.state.armies[0].id
+	var left: int = c.state.armies[0].moves_left
+	var p := _at(m, 0) # Harrowgate, the human's own city
+	for double in [false, true]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = true
+		e.position = p
+		e.global_position = p
+		e.double_click = double
+		_send(e)
+	T.eq(opened, [0], "the double click opened the city")
+	T.eq(c.state.armies[0].node, 4, "and the army did not march")
+	T.eq(c.state.armies[0].moves_left, left, "no move spent")
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = true
+	e.shift_pressed = true
+	e.position = p
+	e.global_position = p
+	_send(e)
+	T.eq(c.state.armies[0].node, 0, "Shift + left click marches into an own city")
