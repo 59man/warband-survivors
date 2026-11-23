@@ -14,6 +14,36 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
+### 27. Play phase 6 Part 1 (your task 25 notes)
+
+Run `tools/play.sh` on `main` (it imports first). What changed, one line each, then what to try:
+
+1. **Map clicks:** left click a banner selects an army, left click a place marches there, right click deselects. Into your
+   own city: Shift + left click (a plain click would be the first half of the double click that opens the city).
+   Is Shift + click fine, or do you want something else?
+2. **Ranges:** hold Space with archers selected: the edge of their reach shows as a tinted band with a ring.
+3. **Unit stats:** hold Space: the Captain's card and one troop card (the type under the pointer, else the selected type
+   with most men), with symbols and "+N dmg vs cavalry" style bonus rows.
+4. **Formation keys before the battle:** F5 to F10 work while placing the army; with nothing selected they shape the
+   whole army.
+5. **Shorter battles, routs spread:** when a unit routs, allies within 8 m lose morale (never below 15 % of full; the
+   Dead never run). An even mirror now takes about 90 to 145 s (seeds 1-3; 10-seed mean 134 s), was about 190 s.
+   You asked for 20 to 40 % shorter: tell me if it is now too short or too long.
+6. **Charge uses the ladders:** in a siege, Charge sends columns of up to 8 men to each ladder, the rest waits in a file
+   at the foot; the rest of the infantry goes to the gate.
+
+Measured, open for you: with 2 ladders a 1.5 x attacker takes the walls in all 5 test battles (it did before this phase
+too); without ladders the walls hold 5/5. Auto-resolve's loss guess is still off by about 0.17 to 0.22 (target 0.15),
+worst in sieges. The bot campaign on seed 2 no longer wins by turn 63; it ends at turn 81 with no winner. Numbers:
+`docs/decisions.md` "Battle pace 2 (phase 6, 2026-11-23)".
+
+Meanwhile I build Part 2 (Map depth). Write under **Your comments:** what feels wrong.
+
+**Your comments:**
+
+
+---
+
 ### 26. Phase 6 plan: your notes, then Map depth (being built)
 
 Your task 25 notes and the next roadmap phase (Map depth: a new generated map every campaign, computer factions that

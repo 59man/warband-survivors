@@ -159,7 +159,10 @@ grey-rectangle town plan, plain battle ground).
   `.claude/worktrees/phase-6`, notes `docs/plans/phase-6-notes.md`. Tasks 1-4 (+ 3b stat panel, review fix round) committed on
   `phase-6` (5d94169). 2026-11-22 late: Task 5 (pace 8.5, rout spread, gate x3.75) resumed by an agent in the `phase-6`
   worktree; Task 6 (ladder columns) by an agent in `.claude/worktrees/p6-t6` (branch `p6-t6`, merge into `phase-6` after).
-  **NEXT ACTION:** check both commits, merge `p6-t6`, then Task 7 (Part 1 close).
+  **Phase 6 Part 1 MERGED into `main` 2026-11-23** (492b48b): Tasks 1-6, whole-Part-1 review + fix round (495219a: ladder
+  columns kept on other Charges, refill 11 -> 2.4 ms, map Shift+click into own city); selfcheck on `main` 981 tests exit 0,
+  `--import` 0 errors. siege_balance --ladders=2: walls_hold 0/5 (as before the phase). Owner playtest task 27.
+  **NEXT ACTION:** Part 2 (Map depth), Task 8 on branch `phase-6` (worktree `.claude/worktrees/phase-6`).
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
   `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
   `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`
