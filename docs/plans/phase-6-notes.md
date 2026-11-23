@@ -285,3 +285,61 @@ One fix round after the whole-Part-1 review (branch `p6-fix`). Reviewer probes: 
   `CAMPAIGN seed=1 turns=81 result=none battles=15 fought=14 calculated=1 cities=0,0,1,1 winner=-1 changes=10 took=humans:5,dead:5 recruited=humans:590,dead:1630`;
   `CAMPAIGN seed=2 turns=81 result=none battles=9 fought=8 calculated=1 cities=0,0,0,1 winner=-1 changes=9 took=humans:5,dead:4 recruited=humans:810,dead:1040`.
 - Self-check (`build/sc_t8.log`): `TESTS passed=985 failed=0`, seven battles as before, exit=0.
+
+## Task 9: The generator
+
+`campaign/map_gen.gd` (`MapGen.make(seed, size, factions)`), data in `CampaignData` (one block after `MAP`): `MAP_SIZES`,
+`MAP_MIN_GAP` 55, `MAP_STOP_LEN` 120, `MAP_HOME_GAP` 4 / 5 / 6, `MAP_CITY_NAMES`, `NEUTRAL_GARRISON`. Not wired into the
+campaign (Task 11).
+
+**How it works** (one attempt; an attempt that breaks a guarantee is dropped and the next draws on from the same
+`RandomNumberGenerator`, seeded by `hash("map <seed> <size>")`, never the global one):
+1. Rivers first: a drifting line plus two sine swings (at most 40 px sideways), running off both map edges. Two rivers
+   run top to bottom in their own thirds, so they never meet; a single river (small) runs either way by seed.
+2. Cities by best-candidate sampling (60 random points per city, the one farthest from the cities so far: a Poisson-disc
+   approximation), 70 px inside the edge and `MAP_MIN_GAP` from a river; the attempt fails if a city comes closer than
+   the size's `city_gap` (170 / 140 / 160).
+3. Roads: the cities' Delaunay triangulation (`Geometry2D.triangulate_delaunay`) kept as a relative neighbourhood graph
+   (contains the minimum spanning tree, so connected; a subgraph of Delaunay, so no crossings), then the shortest other
+   Delaunay edges for a city with fewer than 2 roads (not past 4, not passing another city closer than the gap).
+4. Each road crossing a river gets a stop on the crossing, ground `river`; each piece of road (between its ends and
+   crossings) longer than `MAP_STOP_LEN` gets one stop halfway. Stops sit exactly on the straight road, so the pieces
+   never cross either.
+5. Ground: drawn features per size (`MAP_SIZES[size].features`, e.g. large hills 6, forest 6, marsh 3; circles 80-140 px);
+   a node inside one takes its ground (the one it lies deepest in), else plain; river stops stay river.
+6. Homes: from every city with another city within 2 steps, farthest-point choice on road steps; the set with the
+   largest closest pair (then the largest sum) wins; ordered with the farthest pair first. Fails if the closest pair is
+   under `MAP_HOME_GAP`.
+
+**What differs from the plan**
+- One stop per road longer than `MAP_STOP_LEN` became one per piece between river crossings (a crossing near the middle
+  is the road's only stop; a long road with a crossing gets the crossing plus a stop on each long piece).
+- "2-4 roads a city": every city has at least 2; the neighbourhood graph itself gave 5 roads to 2 of 2400 medium cities
+  and 4 of 4000 large ones (200 seeds); left alone (cutting one could break connection). Not a tested guarantee.
+- Bridge or ford is not stored: the river stop's ground is `river`, as on the fixed map; Task 10 can pick the mark by
+  `(seed + node) % 2` like `MapScreen.river_marks` seeds its marks. The drawn feature circles are not returned either
+  (the plan's return keys); Task 10 draws from the grounds, or `MapGen` can return them if the drawing wants the same
+  shapes.
+- New in data: `MAP_CITY_NAMES` (24 names, the owner's four placeholders first, shuffled by seed), and `MAP_SIZES` carries
+  `name`, `rect`, `city_gap`, `rivers`, `features` besides `cities` and `factions` [min, max, default].
+  `NEUTRAL_GARRISON` is a garrison per city size (village / town / city, human troops); Task 11 picks the size by
+  distance from the homes.
+- `factions` is clamped to the size's range. The map does not depend on the faction count unless the home gap rejects
+  an attempt, so the preview (Task 11) usually keeps its map when the count changes.
+- "No other faction's city within 3 steps" follows from the home gap (4 or more); the test checks it anyway.
+
+**Evidence**
+- `tests/test_map_gen.gd` (6 tests, 4.7 s for the file): 200 seeds per size at the size's most factions (3 / 4 / 6):
+  city count, nodes inside the rect, known grounds, distinct names, node gap, valid roads, connected, no two roads
+  crossing (`segment_intersects_segment` on every pair not sharing a node), river count, every road / river meeting is a
+  river stop at the road's end, every river stop on a river, homes distinct cities, the first two the farthest apart,
+  home gap, a neutral city within 2 steps, no other home within 3; every faction count of every size on 5 seeds; same
+  seed same Dictionary, other seed other nodes. Red first (no `MapGen`), then green. The checks were shown to bite on
+  broken maps (two nodes 10 px apart, three added cross-roads, a doubled home: each fails).
+- Timing (`MAPGEN` lines, 20 seeds at the most factions): small 0.7 ms avg / 1.6 max, medium 2.9 / 10.1, large
+  16.3 / 51.9 (limit 200).
+- Attempts per map over the 200 test seeds: small avg 1.05 max 2, medium 1.83 max 8, large 3.69 max 17 (`TRIES` 100).
+  What rejects an attempt (2000 large attempts, 6 factions): city spacing 423, node gap 35 (mostly two crossings of
+  roads from one city), home gap 979, kept 563. With 30 candidates a city instead of 60, large needed avg 7.2 max 31.
+- One map per size drawn from the output (seed 7, most factions; `build/map_{small,medium,large}.png`, not committed):
+  rivers cut the map, every crossing has its stop, homes at the far ends.
