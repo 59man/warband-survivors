@@ -6,6 +6,11 @@ extends Control
 ## and castles are drawn on one layer (redrawn on refresh), the march path, the marks on reachable places and the
 ## banner pins on another (redrawn when focus moves). Mountains and forests are placed from the map data and its seed,
 ## away from roads and cities, so a generated map gets them too.
+## A generated map (it has a `rect`, `rivers` and `features`) is drawn with its rivers as ink lines, a bridge or a ford
+## mark at each river stop, and mountains, woods and marsh inside its feature circles. It is larger than the frame at the
+## zoom where it covers the frame, so it pans and zooms inside it: the wheel zooms about the pointer, a drag on empty
+## map pans (left or middle button), and the focus moving to a place brings it into the frame. The fixed hand-made map
+## keeps its old fixed view.
 ## It shows the faction whose turn it is (state.current), never "the player", and changes the campaign only through
 ## Campaign.move_army; ending the turn and opening a city are signals for the scene around it.
 ## The top bar is an iron plate (faction, turn, gold, income, Help); the side panel has small headings (Siege, Army,
@@ -50,6 +55,16 @@ const UNOWNED := Color("#6b6a5c")
 const SPENT_DARKEN := 0.5 # an own army with no moves left: its flag is darker
 const DECO_MARGIN := 12.0 # px kept free between decoration and roads, cities or each other
 const DECO_EDGE := 34.0 # px kept free along the burnt edge of the map
+const ZOOM_MIN := 1.0 # px per map unit, the farthest a generated map zooms out (less and the city labels run together)
+const ZOOM_MAX := 1.8 # px per map unit, the closest a generated map zooms in
+const ZOOM_STEP := 1.15 # one wheel notch
+const REVEAL_MARGIN := 80.0 # px a place focused by key or pad is kept from the frame edge (room for its castle)
+const FEATURE_STOP_GAP := 14.0 # px a drawn feature keeps from a stop (the hand-made map's scatter keeps STOP_SIZE.x)
+const FEATURE_SIZE := Vector2(11.0, 20.0) # drawings in a generated map's features: smaller, the roads are dense
+const FEATURE_MARGIN := 4.0 # px they keep from roads and rivers
+const FEATURE_KEEP := 2 # keep level whose castle they keep clear of
+const FEATURE_HEAD := 64.0 # px kept clear above a castle (a banner stands there)
+const CROSSING_LEN := 34.0 # px a bridge or ford mark runs along the road
 
 var c: Campaign
 var selected := -1 # army id, -1 = none
@@ -65,6 +80,13 @@ var _pins := { } # army id to its Button (own armies of the faction whose turn i
 var _pin_base := { } # army id to where its pin is stuck in the map
 var _stacks := { } # army id to the ids sharing its pin (one faction's armies on a place with more than RING_MAX)
 var _deco: Array[Dictionary] = []
+var _deco_base: Array[Dictionary] = [] # a generated map's decoration at the first view, with `map` (map units)
+var _zoom := MAP_SCALE # px per map unit
+var _ref_zoom := MAP_SCALE # the zoom the decoration was laid out at
+var _origin := Vector2.ZERO # where map point (0, 0) is on screen
+var _hovering := false # focus is moving because of the pointer
+var _pannable := false # a generated map: pans and zooms, drawing clipped to the frame
+var _plane: Control # everything that moves with the map, in screen coordinates (clipped to the frame when pannable)
 var _ground: Control
 var _top: Control
 var _bar_flag: Ink.Symbol
@@ -110,6 +132,10 @@ func open(camp: Campaign) -> void:
 	say("")
 	_confirm.close()
 	lock(false)
+	if _pannable:
+		var home: int = c.state.factions[c.state.current].home
+		_origin = MAP_RECT.get_center() - (c.map().nodes[home].pos as Vector2) * _zoom
+		_apply_view()
 	refresh()
 	_focus_node = c.state.factions[c.state.current].home
 	node_buttons[_focus_node].grab_focus()
@@ -234,6 +260,8 @@ func decoration() -> Array[Dictionary]:
 ## runs: square to the road through the node), length, seed}.
 func river_marks() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	if c.map().has("rivers"):
+		return out # a generated map draws whole rivers (river_lines) and a bridge or ford at each stop (crossings)
 	for n in c.map().nodes.size():
 		if not CampaignData.GROUND[c.map().nodes[n].ground].get("river", false):
 			continue
@@ -271,13 +299,150 @@ func city_plate(n: int, level: int) -> Rect2:
 
 
 func node_pos(n: int) -> Vector2:
-	var offset := Vector2(0, (MAP_RECT.size.y - 600.0 * MAP_SCALE) / 2.0)
-	return MAP_RECT.position + offset + c.map().nodes[n].pos * MAP_SCALE
+	return node_pos_at(c.map().nodes[n].pos)
+
+
+## Where a point of the map (map units) is on screen.
+func node_pos_at(p: Vector2) -> Vector2:
+	return _origin + p * _zoom
+
+
+## Px per map unit now.
+func view_zoom() -> float:
+	return _zoom
+
+
+## The generated map's rivers as screen polylines (none on the hand-made map).
+func river_lines() -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for line: PackedVector2Array in c.map().get("rivers", []):
+		var pts := PackedVector2Array()
+		for p in line:
+			pts.append(node_pos_at(p))
+		out.append(pts)
+	return out
+
+
+## A bridge or a ford at every river stop of a generated map: {node, at, bridge (by (seed + node) % 2), river (unit
+## vector the river runs there), road (unit vector the road runs through the stop), seed}.
+func crossings() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var lines := river_lines()
+	for k in river_marks_nodes():
+		var at := node_pos(k)
+		var ends: Array[int] = []
+		for r: Array in c.map().roads:
+			if r[0] == k:
+				ends.append(r[1])
+			elif r[1] == k:
+				ends.append(r[0])
+		var river := Vector2.DOWN
+		var best := INF
+		for line in lines:
+			for i in line.size() - 1:
+				var d := at.distance_to(
+					Geometry2D.get_closest_point_to_segment(at, line[i], line[i + 1])
+				)
+				if d < best:
+					best = d
+					river = (line[i + 1] - line[i]).normalized()
+		var road := river.orthogonal()
+		if ends.size() > 1:
+			road = (node_pos(ends[ends.size() - 1]) - node_pos(ends[0])).normalized()
+		out.append(
+			{
+				node = k,
+				at = at,
+				bridge = (int(c.map().seed) + k) % 2 == 0,
+				river = river,
+				road = road,
+				seed = c.map().seed + k,
+			}
+		)
+	return out
+
+
+## The nodes whose ground is a river, on a generated map only.
+func river_marks_nodes() -> Array[int]:
+	var out: Array[int] = []
+	if not c.map().has("rivers"):
+		return out
+	for n in c.map().nodes.size():
+		if CampaignData.GROUND[c.map().nodes[n].ground].get("river", false):
+			out.append(n)
+	return out
+
+
+## Zoom by `factor` about the screen point `pivot` (stops at the whole map covering the frame, and at ZOOM_MAX).
+func zoom_at(pivot: Vector2, factor: float) -> void:
+	if not _pannable:
+		return
+	var z := clampf(_zoom * factor, _min_zoom(), ZOOM_MAX)
+	_origin = pivot - (pivot - _origin) * (z / _zoom)
+	_zoom = z
+	_apply_view()
+
+
+## Drag the map by `delta` px (it never leaves the frame).
+func pan_by(delta: Vector2) -> void:
+	if not _pannable:
+		return
+	_origin += delta
+	_apply_view()
+
+
+func _map_size() -> Vector2:
+	return (c.map().get("rect", Rect2(0, 0, 1000, 600)) as Rect2).size
+
+
+## The farthest out a map zooms: not less than ZOOM_MIN, and always the zoom at which it covers the frame, so the
+## backdrop never shows.
+func _min_zoom() -> float:
+	return maxf(ZOOM_MIN, maxf(MAP_RECT.size.x / _map_size().x, MAP_RECT.size.y / _map_size().y))
+
+
+## The first view: the hand-made map at its fixed scale; a generated map at its covering zoom, centred.
+func _reset_view() -> void:
+	_pannable = c.map().has("rect")
+	if _pannable:
+		_zoom = _min_zoom()
+		_origin = MAP_RECT.get_center() - _map_size() * _zoom / 2.0
+	else:
+		_zoom = MAP_SCALE
+		_origin = MAP_RECT.position + Vector2(0, (MAP_RECT.size.y - 600.0 * MAP_SCALE) / 2.0)
+	_ref_zoom = _zoom
+
+
+## Keep the map over the whole frame, then put everything that stands on it back where it belongs.
+func _apply_view() -> void:
+	var size := _map_size() * _zoom
+	_origin.x = clampf(_origin.x, MAP_RECT.end.x - size.x, MAP_RECT.position.x)
+	_origin.y = clampf(_origin.y, MAP_RECT.end.y - size.y, MAP_RECT.position.y)
+	for n in node_buttons.size():
+		if c.map().nodes[n].city == "":
+			node_buttons[n].position = node_pos(n) - STOP_SIZE / 2
+	_deco = _project_deco()
+	_place_cities()
+	_sync_pins()
+	_ground.queue_redraw()
+	_top.queue_redraw()
+
+
+## Brings the place `n` into the frame, away from its edge by REVEAL_MARGIN, when it is outside that.
+func _reveal(n: int) -> void:
+	if not _pannable:
+		return
+	var p := node_pos(n)
+	var inner := MAP_RECT.grow(-REVEAL_MARGIN)
+	var d := p.clamp(inner.position, inner.end) - p
+	if d != Vector2.ZERO:
+		pan_by(d)
 
 # ---- building ----
 
 
 func _build() -> void:
+	_reset_view()
 	theme = UiTheme.make()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var bar := UiTheme.top_bar(self, TOP_RECT)
@@ -299,6 +464,19 @@ func _build() -> void:
 	menu.focus_mode = Control.FOCUS_NONE # Esc / Start open it too
 	menu.pressed.connect(menu_pressed.emit)
 	add_child(Ink.parchment(MAP_RECT, c.map().seed))
+	# What moves with the map lives in a plane in screen coordinates; on a generated map the frame clips it, so a
+	# river or a name that runs off the map never paints over the bar or the panel.
+	var clip := Control.new()
+	clip.position = MAP_RECT.position
+	clip.size = MAP_RECT.size
+	clip.clip_contents = _pannable
+	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(clip)
+	_plane = Control.new()
+	_plane.position = -MAP_RECT.position
+	_plane.size = Vector2(1280, 800)
+	_plane.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clip.add_child(_plane)
 	_ground = _layer(_draw_ground)
 	var nodes: Array = c.map().nodes
 	for i in nodes.size():
@@ -326,10 +504,14 @@ func _build() -> void:
 		b.focus_entered.connect(_on_focus.bind(i))
 		b.gui_input.connect(_node_input.bind(i))
 		b.mouse_entered.connect(_on_hover.bind(i))
-		add_child(b)
+		_plane.add_child(b)
 		node_buttons.append(b)
 	_top = _layer(_draw_top)
-	_deco = _place_decoration()
+	if _pannable:
+		_place_feature_decoration()
+		_deco = _project_deco()
+	else:
+		_deco = _place_decoration()
 	_build_panel()
 	_build_confirm()
 	_help = CampaignHelp.new() # last: over everything
@@ -343,7 +525,7 @@ func _layer(painter: Callable) -> Control:
 	l.set_anchors_preset(Control.PRESET_FULL_RECT)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.draw.connect(painter)
-	add_child(l)
+	_plane.add_child(l)
 	return l
 
 
@@ -564,7 +746,8 @@ func _place_cities() -> void:
 
 ## One pin per army; own armies of the faction whose turn it is also get a focusable, clickable Button on it. One
 ## army stands above its place, two side by side above it, 3 to RING_MAX fan out in a ring round it. With more, each
-## faction's armies there share one pin (with a count badge), laid out the same way. Every pin is kept on the map.
+## faction's armies there share one pin (with a count badge), laid out the same way. Every pin is kept on the map (a generated map's pins stay on their places instead, and the
+## frame clips them).
 func _sync_pins() -> void:
 	_pin_base.clear()
 	_stacks.clear()
@@ -605,6 +788,8 @@ func _sync_pins() -> void:
 				if g.size() > 1:
 					_stacks[id] = g
 			all = _pin_rect(base, w) if k == 0 else all.merge(_pin_rect(base, w))
+		if _pannable:
+			continue # a generated map's pins stay on their places: the frame clips them with the rest
 		var shift := MAP_RECT.end.min(all.end) - all.end # the place's pins together pushed back onto the map
 		shift += MAP_RECT.position.max(all.position + shift) - (all.position + shift)
 		for id in ids:
@@ -629,8 +814,8 @@ func _sync_pins() -> void:
 			b.pressed.connect(_select.bind(id))
 			b.focus_entered.connect(_on_pin_focus.bind(id))
 			b.gui_input.connect(_pin_input.bind(id))
-			add_child(b)
-			move_child(b, _top.get_index() + 1)
+			_plane.add_child(b)
+			_plane.move_child(b, _top.get_index() + 1)
 			_pins[id] = b
 		var r := pin_rect(id)
 		var pin: Button = _pins[id]
@@ -680,15 +865,7 @@ func pin_shown(army_id: int) -> bool:
 func _place_decoration() -> Array[Dictionary]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = c.map().seed
-	var top_keep: int = CampaignData.BUILDINGS.keep.levels.size()
-	var blocked: Array[Rect2] = []
-	var nodes: Array = c.map().nodes
-	for n in nodes.size():
-		if nodes[n].city != "":
-			var r := city_plate(n, top_keep)
-			blocked.append(
-				Rect2(r.position.x, r.position.y - 92.0, r.size.x + 60.0, r.size.y + 92.0)
-			)
+	var blocked := _deco_blocked()
 	var inner := MAP_RECT.grow(-DECO_EDGE)
 	var out: Array[Dictionary] = []
 	for cluster in 22:
@@ -698,15 +875,11 @@ func _place_decoration() -> Array[Dictionary]:
 			rng.randf_range(inner.position.y, inner.end.y),
 		)
 		for k in 22:
-			var pos := centre + Vector2(rng.randfn(0.0, 60.0), rng.randfn(0.0, 36.0))
-			var size := rng.randf_range(16.0, 30.0)
-			var item := { kind = kind, pos = pos, size = size, seed = rng.randi() }
-			if kind == "mountain":
-				item.centre = pos + Vector2(size * 0.3, -size * 0.55)
-				item.radius = size * 1.45
-			else:
-				item.centre = pos + Vector2(0, -6.0)
-				item.radius = size + 12.0
+			var item := _deco_item(
+				rng,
+				kind,
+				centre + Vector2(rng.randfn(0.0, 60.0), rng.randfn(0.0, 36.0)),
+			)
 			if _deco_clear(item, inner, blocked, out):
 				out.append(item)
 	out.sort_custom(
@@ -716,26 +889,118 @@ func _place_decoration() -> Array[Dictionary]:
 	return out
 
 
+## A generated map's mountains, woods and marsh: scattered inside the feature circles the map's grounds came from (hills
+## draw mountains), laid out at the first view into `_deco_base` (and kept in map units, for _project_deco).
+func _place_feature_decoration() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = c.map().seed
+	var blocked := _deco_blocked(FEATURE_KEEP, FEATURE_HEAD)
+	var inner := Rect2(node_pos_at(Vector2.ZERO), _map_size() * _zoom).grow(-DECO_EDGE)
+	var placed: Array[Dictionary] = []
+	for f: Dictionary in c.map().get("features", []):
+		var kind: String = { hills = "mountain", forest = "forest", marsh = "marsh" }[f.ground]
+		var at := node_pos_at(f.at)
+		var rad: float = f.radius * _zoom
+		for k in 120:
+			var p := at + Vector2.from_angle(rng.randf() * TAU) * rad * sqrt(rng.randf())
+			var item := _deco_item(rng, kind, p, FEATURE_SIZE)
+			if _deco_clear(item, inner, blocked, placed, FEATURE_STOP_GAP, FEATURE_MARGIN):
+				placed.append(item)
+	for item in placed:
+		item.map = (item.pos - _origin) / _zoom
+	placed.sort_custom(
+		func(a: Dictionary, b: Dictionary) -> bool:
+			return a.pos.y < b.pos.y,
+	)
+	_deco_base = placed
+
+
+## The base decoration at the present view: positions follow the map, sizes the zoom.
+func _project_deco() -> Array[Dictionary]:
+	if not _pannable:
+		return _deco
+	var out: Array[Dictionary] = []
+	var k := _zoom / _ref_zoom
+	for b in _deco_base:
+		var pos := node_pos_at(b.map)
+		out.append(
+			{
+				kind = b.kind,
+				pos = pos,
+				size = b.size * k,
+				seed = b.seed,
+				centre = pos + (b.centre - b.pos) * k,
+				radius = b.radius * k,
+			},
+		)
+	return out
+
+
+## One drawing: its foot or middle `pos`, a size and the circle that holds it.
+func _deco_item(
+	rng: RandomNumberGenerator,
+	kind: String,
+	pos: Vector2,
+	sizes := Vector2(16.0, 30.0),
+) -> Dictionary:
+	var size := rng.randf_range(sizes.x, sizes.y)
+	var item := { kind = kind, pos = pos, size = size, seed = rng.randi() }
+	if kind == "mountain":
+		item.centre = pos + Vector2(size * 0.3, -size * 0.55)
+		item.radius = size * 1.45
+	elif kind == "marsh":
+		item.size = size * 0.8
+		item.centre = pos
+		item.radius = item.size + 10.0
+	else:
+		item.centre = pos + Vector2(0, -6.0)
+		item.radius = size + 12.0
+	return item
+
+
+## The rects the decoration keeps out of: every city's plate at the highest keep level, with room above for banners.
+func _deco_blocked(
+	top_keep := CampaignData.BUILDINGS.keep.levels.size(),
+	head := 92.0,
+) -> Array[Rect2]:
+	var blocked: Array[Rect2] = []
+	var nodes: Array = c.map().nodes
+	for n in nodes.size():
+		if nodes[n].city != "":
+			var r := city_plate(n, top_keep)
+			blocked.append(
+				Rect2(r.position.x, r.position.y - head, r.size.x + 60.0, r.size.y + head)
+			)
+	return blocked
+
+
 func _deco_clear(
 	item: Dictionary,
 	inner: Rect2,
 	blocked: Array[Rect2],
 	placed: Array[Dictionary],
+	stop_gap := STOP_SIZE.x,
+	margin := DECO_MARGIN,
 ) -> bool:
 	var ctr: Vector2 = item.centre
 	var rad: float = item.radius
 	if not inner.grow(-rad).has_point(ctr):
 		return false
 	for r in blocked:
-		if _circle_hits_rect(ctr, rad + DECO_MARGIN, r):
+		if _circle_hits_rect(ctr, rad + margin, r):
 			return false
 	for road: Array in c.map().roads:
 		var q := Geometry2D.get_closest_point_to_segment(ctr, node_pos(road[0]), node_pos(road[1]))
-		if q.distance_to(ctr) < rad + DECO_MARGIN:
+		if q.distance_to(ctr) < rad + margin:
 			return false
 	for n in c.map().nodes.size():
-		if node_pos(n).distance_to(ctr) < rad + STOP_SIZE.x:
+		if node_pos(n).distance_to(ctr) < rad + stop_gap:
 			return false
+	for line in river_lines():
+		for i in line.size() - 1:
+			var q := Geometry2D.get_closest_point_to_segment(ctr, line[i], line[i + 1])
+			if q.distance_to(ctr) < rad + Ink.RIVER_WIDTH:
+				return false
 	for o in placed:
 		if (o.centre as Vector2).distance_to(ctr) < rad + o.radius:
 			return false
@@ -774,6 +1039,9 @@ func _unhandled_input(e: InputEvent) -> void:
 func _node_input(e: InputEvent, n: int) -> void:
 	if not e is InputEventMouseButton or not e.pressed or _locked:
 		return
+	if e.button_index != MOUSE_BUTTON_LEFT and e.button_index != MOUSE_BUTTON_RIGHT:
+		_wheel(e) # the wheel zooms over a place too
+		return
 	get_viewport().set_input_as_handled() # the button's own press is swallowed: the click rule below is the only one
 	if e.button_index == MOUSE_BUTTON_RIGHT:
 		_deselect()
@@ -809,16 +1077,44 @@ func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT and not _locked:
 		_deselect()
 		accept_event()
+	elif e is InputEventMouseButton and e.pressed and not _locked:
+		_wheel(e)
+	elif (
+		e is InputEventMouseMotion
+		and _pannable
+		and not _locked
+		and (e.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_MIDDLE)) != 0
+		and MAP_RECT.has_point(e.position)
+	):
+		pan_by(e.relative) # a drag on empty map (a place or a pin takes its own clicks)
+		accept_event()
+
+
+## The wheel zooms a generated map about the pointer.
+func _wheel(e: InputEventMouseButton) -> void:
+	if not _pannable or not MAP_RECT.has_point(e.global_position):
+		return
+	if e.button_index == MOUSE_BUTTON_WHEEL_UP:
+		zoom_at(e.global_position, ZOOM_STEP)
+	elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		zoom_at(e.global_position, 1.0 / ZOOM_STEP)
+	else:
+		return
+	get_viewport().set_input_as_handled()
 
 
 ## The pointer over a place with an army selected puts the cursor there, so the march path shows.
 func _on_hover(n: int) -> void:
 	if selected >= 0 and not _locked:
+		_hovering = true # the pointer is already there: the map must not move under it
 		node_buttons[n].grab_focus()
+		_hovering = false
 
 
 func _on_focus(n: int) -> void:
 	_focus_node = n
+	if not _hovering:
+		_reveal(n)
 	say("")
 	_scroll.scroll_vertical = 0
 	_top.queue_redraw()
@@ -963,6 +1259,9 @@ func _draw_ground() -> void:
 		return
 	var ci := _ground
 	var seed: int = c.map().seed
+	var rivers := river_lines()
+	for k in rivers.size():
+		Ink.river_line(ci, rivers[k], seed + k * 11)
 	for k in c.map().roads.size():
 		var r: Array = c.map().roads[k]
 		Ink.dotted(
@@ -976,11 +1275,19 @@ func _draw_ground() -> void:
 		)
 	for k in river_marks():
 		Ink.river(ci, k.at, k.along, k.length, k.seed)
-	for d in _deco:
-		if d.kind == "mountain":
-			Ink.mountain(ci, d.pos, d.size, d.seed)
+	for k in crossings():
+		if k.bridge:
+			Ink.bridge(ci, k.at, k.road, k.river, CROSSING_LEN, k.seed)
 		else:
-			Ink.forest(ci, d.pos, d.size, d.seed)
+			Ink.ford(ci, k.at, k.road, CROSSING_LEN, k.seed)
+	for d in _deco:
+		match d.kind:
+			"mountain":
+				Ink.mountain(ci, d.pos, d.size, d.seed)
+			"marsh":
+				Ink.marsh(ci, d.pos, d.size, d.seed)
+			_:
+				Ink.forest(ci, d.pos, d.size, d.seed)
 	var nodes: Array = c.map().nodes
 	for n in nodes.size():
 		var city := c.state.city_at(n)

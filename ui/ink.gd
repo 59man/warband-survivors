@@ -345,6 +345,91 @@ static func river(ci: CanvasItem, at: Vector2, along: Vector2, length: float, se
 		)
 
 
+## A whole river across the war map: a pale wash `RIVER_WIDTH` wide along `points` (screen points, the middle of the
+## river) between two wavering banks, and short ripple strokes here and there. Deterministic from `seed`.
+static func river_line(ci: CanvasItem, points: PackedVector2Array, seed: int) -> void:
+	if points.size() < 2:
+		return
+	ci.draw_polyline(points, RIVER_WASH, RIVER_WIDTH, true)
+	var banks := [PackedVector2Array(), PackedVector2Array()]
+	for i in points.size():
+		var tangent := (points[mini(i + 1, points.size() - 1)] - points[maxi(i - 1, 0)]).normalized()
+		var across := tangent.orthogonal() * RIVER_WIDTH * 0.5
+		banks[0].append(points[i] - across)
+		banks[1].append(points[i] + across)
+	for k in 2:
+		line(ci, banks[k], 2.4, INK, seed + k * 5, 0.5)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var i := 2
+	while i < points.size() - 2:
+		var across := (points[i + 1] - points[i - 1]).normalized().orthogonal() * 3.5
+		var m := points[i] + across.orthogonal() * rng.randf_range(-3.0, 3.0)
+		line(ci, PackedVector2Array([m - across, m + across]), 1.5, FADED, seed + 20 + i, 0.4)
+		i += rng.randi_range(3, 5)
+
+
+## A bridge where a road crosses a river at `at`: two rails running `length` px along the unit vector `road`, planks
+## between them, the rails spread along the unit vector `river`.
+static func bridge(
+	ci: CanvasItem,
+	at: Vector2,
+	road: Vector2,
+	river: Vector2,
+	length: float,
+	seed: int,
+) -> void:
+	var side := river * 5.5
+	var back := road * length * 0.5
+	ci.draw_colored_polygon(
+		PackedVector2Array([at - back - side, at + back - side, at + back + side, at - back + side]),
+		Color(PAPER, 0.9),
+	)
+	for sgn in [-1.0, 1.0]:
+		var rail := PackedVector2Array([at - back + side * sgn, at + back + side * sgn])
+		line(ci, rail, 2.4, INK, seed + int(sgn), 0.4)
+	for k in 5:
+		var m := at + road * length * (k / 4.0 - 0.5)
+		line(ci, PackedVector2Array([m - side, m + side]), 1.6, FADED, seed + 3 + k, 0.3)
+
+
+## A ford where a road crosses a river at `at`: stepping stones in a row along the unit vector `road`.
+static func ford(ci: CanvasItem, at: Vector2, road: Vector2, length: float, seed: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var side := road.orthogonal()
+	for k in 5:
+		var m := at + road * length * (k / 4.0 - 0.5) + side * rng.randf_range(-2.5, 2.5)
+		var r := rng.randf_range(3.2, 4.6)
+		ci.draw_circle(m, r, PAPER, true, -1.0, true)
+		ci.draw_arc(m, r, 0.0, TAU, 12, INK, 1.8, true)
+
+
+## A patch of marsh in a disc of `radius`: a pale wash, a few ripple strokes and reed tufts. `centre` is its middle.
+static func marsh(ci: CanvasItem, centre: Vector2, radius: float, seed: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var poly := PackedVector2Array()
+	for i in 14:
+		var a := TAU * i / 14.0
+		poly.append(centre + Vector2(cos(a), sin(a) * 0.55) * radius * rng.randf_range(0.8, 1.05))
+	ci.draw_colored_polygon(poly, Color(RIVER_WASH, 0.38))
+	for k in 3:
+		var m := centre + Vector2(rng.randf_range(-0.6, 0.6) * radius, rng.randf_range(-0.2, 0.2) * radius)
+		line(ci, PackedVector2Array([m - Vector2(7, 0), m + Vector2(7, 0)]), 1.5, FADED, seed + k, 0.4)
+	for k in 5:
+		var foot := centre + Vector2(rng.randf_range(-0.7, 0.7) * radius, rng.randf_range(-0.25, 0.3) * radius)
+		for blade in [-3.0, 0.0, 3.0]:
+			line(
+				ci,
+				PackedVector2Array([foot, foot + Vector2(blade, -rng.randf_range(7.0, 11.0))]),
+				1.6,
+				INK,
+				seed + 10 + k,
+				0.3,
+			)
+
+
 ## A clump of trees in a disc, drawn back to front.
 static func forest(ci: CanvasItem, centre: Vector2, radius: float, seed: int) -> void:
 	var rng := RandomNumberGenerator.new()
