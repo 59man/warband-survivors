@@ -202,6 +202,8 @@ func test_hero_of_a_lost_army_comes_home() -> void:
 	r.survivors[0] = { }
 	c.apply_result(st, r)
 	T.eq(c.army_index(0), -1, "army gone")
+	# since phase 6 Ruling 11 the winning Dead army re-plans and would storm a weak Harrowgate (the campaign is then lost)
+	c.state.cities[0].garrison = { spearman = 2000, archer = 1000 }
 	for i in 3:
 		c.end_turn()
 		c.advance()

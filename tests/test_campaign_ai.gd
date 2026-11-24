@@ -200,7 +200,9 @@ func test_the_computer_does_not_spend_a_hoard_into_bankruptcy() -> void:
 func test_ai_raises_a_second_army_when_allowed() -> void:
 	var c := Campaign.create(1)
 	c.state.armies.clear()
-	c.add_army(1, 6, { swarm = 100 }) # a Dead army out in the field
+	c.add_army(1, 6, { swarm = 300 }) # a Dead army out in the field, strong enough for walled Harrowgate
+	c.state.cities[0].garrison = { recruit = 10 } # a target for both, so neither stops and joins a garrison
+	c.state.cities[1].owner = 1 # the ruin is theirs already
 	c.state.factions[1].gold = CampaignData.CAPTAIN_COST
 	c.state.turn = CampaignData.AI.first_attack_turn
 	CampaignAI.take_turn(c, 1)
@@ -221,8 +223,9 @@ func test_ai_raises_no_army_it_cannot_fill() -> void:
 	var limit := limit_c.army_limit(1)
 	for i in limit:
 		limit_c.add_army(1, 6, { swarm = 10 }) # standing in the field
+	var next_id := limit_c.state.next_army_id
 	sortie_turn(limit_c)
-	T.eq(dead_armies(limit_c).size(), limit, "and none past the limit")
+	T.eq(limit_c.state.next_army_id, next_id, "and none past the limit")
 
 
 ## Saving is not capped by the price: the keep's third level (600) is built when the farm 3 behind it is wanted.
@@ -408,6 +411,8 @@ func test_ai_picks_the_best_odds_not_the_nearest() -> void:
 	c.state.cities[1].garrison = { spearman = 1500, archer = 500 }
 	c.state.armies.clear()
 	c.state.cities[0].garrison = { recruit = 10 } # weak
+	# from Duskhallow: Vellmoor's road to Harrowgate runs through the ruin, which a march would have to fight first
+	c.state.cities[2].garrison = { swarm = 200 }
 	sortie_turn(c)
 	var armies := dead_armies(c)
 	T.eq(armies.size(), 1, "attacks")
@@ -441,9 +446,20 @@ func test_ai_odds_use_the_attack_odds_of_the_data() -> void:
 	)
 
 
+## Phase 6 Ruling 11: a threat is a foe army whose odds against the city are AI.threat_odds or better; the Humans' start
+## army is one against Vellmoor, 60 spearmen are not.
 func test_ai_keeps_a_threatened_garrison_home() -> void:
 	var c := Campaign.create(1)
-	c.add_army(0, 7, { spearman = 60 }) # one road step from Vellmoor (node 2)
+	var start: Dictionary = CampaignData.START.armies[0]
+	T.ok(
+		CampaignAI.sortie_odds(c, 0, start.units, 2, start.hero) >= CampaignData.AI.threat_odds,
+		"setup: a threat",
+	)
+	T.ok(
+		CampaignAI.sortie_odds(c, 0, { spearman = 60 }, 2) < CampaignData.AI.threat_odds,
+		"setup: no threat",
+	)
+	c.state.armies[0].node = 7 # one road step from Vellmoor (node 2)
 	sortie_turn(c)
 	T.eq(
 		c.state.cities[2].garrison.swarm,
@@ -454,15 +470,20 @@ func test_ai_keeps_a_threatened_garrison_home() -> void:
 	T.eq(armies.size(), 1, "the other city sends")
 	T.eq(armies[0].node != 2, true, "from Duskhallow")
 	T.ok(c.state.cities[3].garrison.swarm < 600, "its garrison dropped")
-	# two steps away still counts, three do not
+	# two steps away still counts, three do not, and a weak army at the gate does not
 	c = Campaign.create(1)
-	c.add_army(0, 6, { spearman = 60 }) # 6 -> 7 -> 2
+	c.state.armies[0].node = 6 # 6 -> 7 -> 2
 	sortie_turn(c)
 	T.eq(c.state.cities[2].garrison.swarm, 600, "two road steps: threatened")
 	c = Campaign.create(1)
-	c.add_army(0, 1, { spearman = 60 }) # 1 -> 6 -> 7 -> 2
+	c.state.armies[0].node = 9 # 9 -> 3 -> 12 -> 2 (Duskhallow, one step off, keeps its garrison)
 	sortie_turn(c)
 	T.ok(c.state.cities[2].garrison.swarm < 600, "three road steps: free to send")
+	c = Campaign.create(1)
+	c.state.armies.clear()
+	c.add_army(0, 7, { spearman = 60 })
+	sortie_turn(c)
+	T.ok(c.state.cities[2].garrison.swarm < 600, "a weak army at the gate: free to send")
 
 
 func test_human_city_wins_a_tie() -> void:
@@ -542,6 +563,8 @@ func test_ai_data_for_sieges() -> void:
 
 func test_computer_army_besieges_a_walled_city_without_a_battle() -> void:
 	var c := computer_siege()
+	# since phase 6 Ruling 11 an army re-plans each turn and goes only at attack_odds: a garrison it may attack
+	c.state.cities[TOWN].garrison = { swarm = 200, shooter = 20 }
 	CampaignAI.take_turn(c, 0)
 	T.eq(c.state.pending_battle, { }, "no battle")
 	T.eq(c.siege_of(TOWN).get("faction"), 0, "the Humans (as computer) besiege the town")

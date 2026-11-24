@@ -746,3 +746,33 @@ garrison, the one army, per faction kind; rivals start as their kind does), `NEU
   against a garrison that fights under the key `neutral` (the computer plays it); winning takes the city, losing leaves it
   neutral. A neutral city with no garrison is taken on entering, as an enemy one is.
 - The first faction is `human`, the rest `ai`; the rules only ask `Campaign.is_human(faction)`, never a faction index.
+
+## Computer on the map (phase 6, 2026-11-24)
+
+Ruling 11, built in Task 12 (`CampaignAI`, the same for every faction; numbers in `CampaignData.AI`). Every army that is not
+besieging plans each turn: defend a threatened own city it reaches no later than the foe, else its best target, else go to its
+nearest own city. The plan is the army's saved `target` (Task 13 draws it).
+- Target score: `city_value` (village 1, town 2, city 3) x the odds (`sortie_odds`, the army's hero counted) up to `odds_cap` 4 /
+  (1 + road steps) ^ `step_power` 1.5; only cities at `attack_odds` (1.3 x 1.3) or better and with no defended foe or neutral city
+  on the road. Every other faction counts alike; the person's cities are no preferred target.
+- Threat: a foe army within `threat_steps` 2 with odds against the city as it stands of `threat_odds` 0.5 x 0.5 (half the
+  strength) or better. The city sends no sortie; an army standing in it stays (does not join the garrison).
+- Pressure: from turn `pressure_turn` 15 a computer faction's income is x (1 + `pressure_rate` 0.03 x (turn - 14)), linear, at
+  most `pressure_cap` 2 (reached at turn 48); a person's faction never.
+
+Scripted campaigns after it (`--seed=1`, f0 the bot's Humans; cities held at turn 30 / at the end, -1 unclaimed):
+- fixed map: `turns=81 result=none battles=14 cities=0,1,1,1 recruited=humans:500,dead:3390` (before: battles=15
+  cities=0,0,1,1 recruited=humans:590,dead:1630; the Dead hire twice as much under pressure).
+- small 1: turn 81, none, 30: -1:2 f0:3 f1:3, end -1:1 f0:4 f1:3
+- small 2: turn 81, none, 30: -1:4 f0:2 f1:2, end -1:2 f0:2 f1:4
+- small 3: turn 81, none, 30: -1:2 f0:3 f1:3, end -1:1 f0:1 f1:6
+- medium 1: turn 81, none, 30: -1:3 f0:2 f1:3 f2:4, end the same
+- medium 2: turn 81, none, 30: -1:4 f0:2 f1:3 f2:3, end -1:3 f0:2 f1:3 f2:4
+- medium 3: turn 81, none, 30: -1:5 f0:2 f1:2 f2:3, end -1:3 f0:3 f1:3 f2:3
+- large 1: turn 81, none, 30: -1:6 f0:2 f1:3 f2:3 f3:6, end -1:2 f0:1 f1:5 f2:3 f3:9
+- large 2: turn 81, none, 30: -1:9 f0:2 f1:3 f2:3 f3:3, end -1:8 f0:1 f1:3 f2:3 f3:5
+- large 3: turn 17, f3 took the bot's home, end -1:5 f0:2 f1:3 f2:3 f3:7
+
+Open for the owner: generated campaigns mostly stall at the turn limit (one sortie is 60 % of one garrison, too weak for neutral
+towns and cities or a walled home); see `docs/plans/phase-6-notes.md` Task 12. Not tuned further: no `AI` number within reason
+closes a gap of 3 to 5 times in odds.

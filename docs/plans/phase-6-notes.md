@@ -434,3 +434,80 @@ of who starts. The main menu's New campaign opens it. Dev: `tests/render_menu_sh
   factions, seed 4: six legend rows, panels still inside the screen), `first_medium.png` (turn 1 of a generated medium map,
   the army selected: own banner, two computer homes with "about 400" strength flags, grey neutral cities).
 
+
+## Task 12: The computer on the map
+
+**What was built.** `CampaignAI` (`campaign/campaign_ai.gd`), the same code for every faction; numbers in
+`CampaignData.AI` (`threat_odds`, `odds_cap`, `city_value`, `step_power`, `pressure_turn`, `pressure_rate`, `pressure_cap`).
+- Every army that is not besieging plans afresh each turn (`_plan`): first `_defend` (an own city threatened, that it reaches
+  no later than the foe: ceil(steps / ARMY_MOVES) turns each, it moves first), else `best_target`, else back to its nearest own
+  city (where an army with no hero joins the garrison, as before). The plan is written to `army.target` (move_army keeps it
+  until arrival), so `target` is the real destination for Task 13; -1 means it holds. It is saved with the army (it already was).
+- `best_target(c, faction, from_node, units, hero)`: every city the faction does not own (neutral or any other faction's; the
+  person is not preferred, so two computer factions attack each other), only at `attack_odds` or better (`sortie_odds`, which
+  now counts the attacker's hero too), score `city_value[size] x min(odds, odds_cap) / (1 + steps) ^ step_power`, and not
+  behind a defended foe or neutral city on the road (`_in_the_way`: move_army would stop and fight that one first, and it is
+  scored as a target itself). The scheduled sortie (`_sortie`) picks its target with it too.
+- A threat (`_threat_steps`) is a foe army within `threat_steps` (2) whose odds against the city as it stands (garrison and
+  armies in it, walls) are `threat_odds` (0.5 x 0.5) or better. A threatened city sends no sortie; an army with no hero that
+  stands in it stays an army instead of joining the garrison.
+- Income pressure: `Campaign.pressure(faction)`, 1 for a person's faction and before turn 15, then `1 + 0.03 x (turn - 14)`
+  (linear, not compounded), at most 2; `Campaign.income` multiplies by it (the map's income line shows it for the computer too).
+- Help page "The town" (upkeep part): one line on the pressure.
+- `tests/scripted_campaign.gd`: `--size=small|medium|large` plays `Campaign.generated(--map-seed (default --seed), size, "humans",
+  the size's default factions)` with the campaign generator reseeded from `--seed`; a new `CAMPAIGN_MAP` line (size, map seed,
+  factions, turn, winner, cities per faction at turn 30 and at the end, `-1` unclaimed). The troops line's label now says "men
+  of each faction".
+
+**What differs from the plan**
+- Foe armies near own cities are not targets of their own (Ruling 11 lists them under "defend"): defending is bringing the army
+  home (`_defend`) and keeping the garrison; an army is never sent at a moving army. `target` stays a map node of a city.
+- "Cost by garrison and distance": the garrison enters through the odds (capped), the distance through `step_power`; there is
+  no separate garrison cost.
+- New, not in the plan: `_in_the_way` (without it an army planned a far city and died on a neutral town on its road), and
+  armies re-plan every turn (an army no longer marches on at a target whose odds fell below `attack_odds`).
+- Old tests changed with the rule (`tests/test_campaign_ai.gd`, `tests/test_handover.gd`: the winning Dead army now storms a weak Harrowgate before the hero is back, so Harrowgate gets a strong garrison there): the threatened-garrison test uses the Humans' start army (a
+  threat by odds) and adds a weak army at the gate (no threat); the three-steps case stands on node 9; the walled-siege test
+  gives Duskhallow a garrison the army may attack; the best-odds test sends from Duskhallow (Vellmoor's road to Harrowgate runs
+  through the ruin); the second-army test gives the first army 300 swarm and the ruin to the Dead so it keeps a target; the
+  limit test counts raised ids (an idle army now goes home and joins the garrison).
+- Tried and dropped: hiring before building up to half the allowed upkeep (a probe at turn 40 of an all-computer medium map showed
+  computer factions building keep, wall and stable in every taken village while their garrisons stayed at 0 to 700 men). One
+  probe only, the stall below remained, so it was reverted; not measured on the 9 campaigns.
+
+**Evidence**
+- `tests/test_campaign_ai_map.gd` (6 tests, medium map seed 5, three factions; red first: no `best_target`, `sortie_odds` took 4
+  arguments): a weak near neutral before a far stronger one the army could also take; the garrison and the army stay home under a
+  strong foe 2 steps away, a quarter-strength foe does not hold the sortie; the army 2 steps out marches home when a strong foe
+  stands 2 steps from home on another road, not for a weak one; faction 1 marches on faction 2's weak home (the person's home is
+  no target); `target` survives a save round trip; pressure none at turn 14, 3 % at 15, 30 % at 24, x2 cap, none for a person.
+- `--only=campaign`: 149 passed; `upkeep`, `armour`, `generated_start`, `map_panel`, `map_screen`, `campaign_flow`, `help`,
+  `no_key_hints`: all passed.
+- Self-check (`build/sc_t12.log`): `TESTS passed=1009 failed=0`, seven battles, the campaign line below, exit=0.
+- Fixed map, `--seed=1`, before / after (all `CAMPAIGN` lines from `build/t12/r1/fixed.txt`):
+  before `CAMPAIGN seed=1 turns=81 result=none battles=15 fought=14 calculated=1 cities=0,0,1,1 winner=-1 changes=10 took=humans:5,dead:5 recruited=humans:590,dead:1630`;
+  after `CAMPAIGN seed=1 turns=81 result=none battles=14 fought=13 calculated=1 cities=0,1,1,1 winner=-1 changes=9 took=humans:4,dead:5 recruited=humans:500,dead:3390`.
+  Why: the Dead's income pressure from turn 15 (twice the troops hired), armies re-plan and go only at `attack_odds`, and a threat
+  is now by odds (a small army at the gate no longer keeps a garrison home). The ruin ends with the Dead.
+- Generated maps, `--seed=1 --size=S --map-seed=M` (`CAMPAIGN_MAP` lines; every run exit 0, no SCRIPT ERROR; f0 is the bot's Humans):
+
+| size | map seed | factions | turn | winner | cities at turn 30 (-1 unclaimed) | cities at the end |
+|---|---|---|---|---|---|---|
+| small | 1 | 2 | 81 | none | -1:2 f0:3 f1:3 | -1:1 f0:4 f1:3 |
+| small | 2 | 2 | 81 | none | -1:4 f0:2 f1:2 | -1:2 f0:2 f1:4 |
+| small | 3 | 2 | 81 | none | -1:2 f0:3 f1:3 | -1:1 f0:1 f1:6 |
+| medium | 1 | 3 | 81 | none | -1:3 f0:2 f1:3 f2:4 | -1:3 f0:2 f1:3 f2:4 |
+| medium | 2 | 3 | 81 | none | -1:4 f0:2 f1:3 f2:3 | -1:3 f0:2 f1:3 f2:4 |
+| medium | 3 | 3 | 81 | none | -1:5 f0:2 f1:2 f2:3 | -1:3 f0:3 f1:3 f2:3 |
+| large | 1 | 4 | 81 | none | -1:6 f0:2 f1:3 f2:3 f3:6 | -1:2 f0:1 f1:5 f2:3 f3:9 |
+| large | 2 | 4 | 81 | none | -1:9 f0:2 f1:3 f2:3 f3:3 | -1:8 f0:1 f1:3 f2:3 f3:5 |
+| large | 3 | 4 | 17 | f3 (bot lost its home) | - | -1:5 f0:2 f1:3 f2:3 f3:7 |
+
+**Open (for Task 15 and the owner):** 8 of 9 generated campaigns reach the turn limit with no winner and unclaimed cities left;
+no faction wins by turn 20 except large map 3, where a computer rival took the bot's home at turn 17 (the bot is not the computer:
+it marches every 6 turns at the nearest city). Every size "never ends" in 80 turns. Cause seen in a turn-40 probe: a sortie is
+60 % of one garrison, and against neutral towns and cities (160-210 men) or another faction's walled home it stays under
+`attack_odds` (odds 0.3 to 0.6), while computer factions of one strength grow at the same pace under pressure; taken villages
+stay empty and gather buildings. No `AI` number within reason changes that (the odds are short by a factor of 3 to 5); it needs
+an economy or army-gathering rule (armies that join up, building fewer things in villages), which is past Ruling 11. Balance is
+the owner's call.

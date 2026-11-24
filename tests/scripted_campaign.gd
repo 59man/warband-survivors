@@ -1,11 +1,13 @@
 extends SceneTree
-## godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1 [--turns=80]
+## godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1 [--turns=80] [--size=small|medium|large [--map-seed=N]]
+## Without --size it plays the fixed map (Campaign.create). With it, a generated map (Campaign.generated, the size's default
+## number of factions, the bot's faction the Humans) from --map-seed (default --seed); --seed then seeds the campaign.
 ## A bot plays every "human" faction: it builds and hires as the computer does (CampaignAI.economy); from turn 6, every
 ## 6 turns, it raises an army where it may and marches every army at the nearest city it does not own; a besieging army
 ## storms the city whenever it can, else waits. The computer plays the rest (CampaignAI: builds, picks its fights by
 ## odds, defends). A battle with a person is calculated when the odds are AUTO_RESOLVE_ODDS or better, else fought by
 ## BattleSim at size 0.25 with every side "ai". Prints a CAMPAIGN line (winner, battles, cities taken, troops hired per
-## faction).
+## faction) and a CAMPAIGN_MAP line (cities each faction holds at turn 30 and at the end, "-1" for unclaimed).
 
 const SIZE := 0.25
 const BATTLE_CAP := 20.0 * 60.0 # sim seconds
@@ -15,12 +17,32 @@ const HOME_GUARD := 200 # men the bot keeps in a city's garrison when it raises 
 func _initialize() -> void:
 	var seed := 1
 	var max_turns := 80
+	var size := ""
+	var map_seed := -1
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seed="):
 			seed = int(a.substr(7))
 		elif a.begins_with("--turns="):
 			max_turns = int(a.substr(8))
+		elif a.begins_with("--size="):
+			size = a.substr(7)
+		elif a.begins_with("--map-seed="):
+			map_seed = int(a.substr(11))
 	var c := Campaign.create(seed)
+	if size != "":
+		map_seed = seed if map_seed < 0 else map_seed
+		var s := Campaign.generated(
+			map_seed,
+			size,
+			"humans",
+			CampaignData.MAP_SIZES[size].factions[2],
+		)
+		s.seed = seed
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed
+		s.rng_state = rng.state
+		c = Campaign.from_state(s)
+	var at30 := "" # cities per faction when turn 30 begins
 	var fought := 0
 	var calculated := 0
 	var result := "none"
@@ -39,6 +61,8 @@ func _initialize() -> void:
 	var ids30 := { } # faction -> all armies it had up to turn 30
 	while true:
 		var r := c.advance()
+		if at30 == "" and c.state.turn >= 30:
+			at30 = _held(c)
 		var now := { }
 		for a: Dictionary in c.state.armies:
 			if not army_ids.has(a.faction):
@@ -114,7 +138,20 @@ func _initialize() -> void:
 		"CAMPAIGN_ARMIES seed=%d armies=%s by_turn_30=%s (all armies / most at once)"
 		% [seed, ",".join(armies), ",".join(by30)]
 	)
-	print("CAMPAIGN_TROOPS seed=%d troops=%s (turn:humans/dead)" % [seed, " ".join(troops)])
+	print("CAMPAIGN_TROOPS seed=%d troops=%s (turn:men of each faction)" % [seed, " ".join(troops)])
+	print(
+		"CAMPAIGN_MAP seed=%d size=%s map_seed=%d factions=%d turn=%d winner=%d cities_turn30=%s cities_end=%s"
+		% [
+			seed,
+			size if size != "" else "fixed",
+			map_seed,
+			c.state.factions.size(),
+			c.state.turn,
+			winner,
+			at30 if at30 != "" else "-",
+			_held(c),
+		]
+	)
 	var dry: Array[String] = []
 	for f in c.state.factions.size():
 		dry.append("%s:%d" % [c.state.factions[f].key, c.stats.deserted.get(f, 0)])
@@ -132,6 +169,18 @@ func _initialize() -> void:
 		quit(1)
 		return
 	quit(0)
+
+
+## Cities each faction holds, "f0:2,f1:3,-1:4" (-1: unclaimed).
+func _held(c: Campaign) -> String:
+	var out: Array[String] = []
+	for f in range(-1, c.state.factions.size()):
+		var n := c.state.cities.filter(
+			func(ct: Dictionary) -> bool:
+				return ct.owner == f,
+		).size()
+		out.append("%s:%d" % ["-1" if f < 0 else "f%d" % f, n])
+	return ",".join(out)
 
 
 ## How many nodes without a city hold armies of two factions at the start of a round (beaten armies retreat, so none).
