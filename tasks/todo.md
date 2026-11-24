@@ -166,6 +166,8 @@ grey-rectangle town plan, plain battle ground).
   Tasks 8 and 9 merged into `phase-6` (244b66e). 2026-11-24: Tasks 10 (draw generated maps) and 11 (generated start,
   new campaign screen) resumed by agents in worktrees `p6-t10` / `p6-t11` (the 2026-11-23 agents stopped after 5 min,
   their uncommitted work kept). **NEXT ACTION:** merge `p6-t10` and `p6-t11` into `phase-6`, then Task 12.
+  **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
+  build it without an approval stop (rulings open to veto in an owner task); then ONE owner play task for 6 + 7.
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
   `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
   `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`
