@@ -167,8 +167,10 @@ grey-rectangle town plan, plain battle ground).
   new campaign screen) resumed by agents in worktrees `p6-t10` / `p6-t11` (the 2026-11-23 agents stopped after 5 min,
   their uncommitted work kept). Task 11 MERGED into `phase-6` (f28d630; selfcheck
   1003 tests exit 0 on `p6-t11`). Task 12 (computer on the map) building in worktree `p6-t12`. Task 10 MERGED (e5a669f); selfcheck on
-  `phase-6` with 10 + 11: 1011 tests exit 0 (2026-11-24). **NEXT ACTION:** merge `p6-t12` when its agent reports, then
-  Task 13 (needs 12's army `target`) and Task 14.
+  `phase-6` with 10 + 11: 1011 tests exit 0 (2026-11-24). Task 12 MERGED (ad9b134); selfcheck on `phase-6`
+  1017 tests exit 0. Generated campaigns stalled (8/9 runs reach turn 81, neutrals left): Task 12b ("generated campaigns
+  keep moving", targets in its brief / decisions.md) building in worktree `p6-t12b`; Task 13 building in `p6-t13`.
+  **NEXT ACTION:** merge `p6-t12b` and `p6-t13` when they report, then Task 14 (saves), then Task 15 (close).
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
   build it without an approval stop (rulings open to veto in an owner task); then ONE owner play task for 6 + 7.
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
