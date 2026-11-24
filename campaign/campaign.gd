@@ -1074,14 +1074,23 @@ func advance() -> Dictionary:
 	return { } # unreachable, keeps the parser content
 
 
-## Gold a faction earns at the start of each round: every owned city and its market.
+## Gold a faction earns at the start of each round: every owned city and its market, times its `pressure`.
 func income(faction: int) -> int:
 	var gold := 0
 	for c: Dictionary in state.cities:
 		if c.owner == faction:
 			var market: int = c.buildings.get("market", 0)
 			gold += CampaignData.CITY_INCOME + CampaignData.BUILDINGS.market.income[market]
-	return gold
+	return roundi(gold * pressure(faction))
+
+
+## The computer's income factor (Ruling 11, design 8): 1 for a person's faction and before AI.pressure_turn, then
+## AI.pressure_rate more each turn from that turn on, at most AI.pressure_cap.
+func pressure(faction: int) -> float:
+	var ai: Dictionary = CampaignData.AI
+	if faction < 0 or is_human(faction) or state.turn < ai.pressure_turn:
+		return 1.0
+	return minf(1.0 + ai.pressure_rate * (state.turn - ai.pressure_turn + 1), ai.pressure_cap)
 
 
 ## Troops of a faction: unit key to count, over all its armies and garrisons (heroes are not in the counts), plus the

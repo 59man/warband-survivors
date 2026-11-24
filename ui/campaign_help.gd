@@ -125,6 +125,11 @@ static func pages() -> Array[String]:
 		CampaignData.OVER_SUPPORT_UPKEEP,
 		roundi(CampaignData.DESERT_SHARE * 100),
 	]
+	t += "Waiting is not safe: from turn %d every computer faction's income grows by %d %% a turn, up to %d times what it was.\n" % [
+		CampaignData.AI.pressure_turn,
+		roundi(CampaignData.AI.pressure_rate * 100),
+		roundi(CampaignData.AI.pressure_cap),
+	]
 	for key: String in CampaignData.BUILDINGS:
 		var b: Dictionary = CampaignData.BUILDINGS[key]
 		if b.has("armour"):

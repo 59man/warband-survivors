@@ -1,9 +1,11 @@
 class_name CampaignAI
 extends RefCounted
-## The computer's campaign turn for any faction (the Humans too): build, hire troops, march the armies it has, and on
-## CampaignData.AI's schedule raise an army (Campaign.raise_army, the same price and limit as a person) in its biggest
-## garrison and send it at the city it has the best odds against. It has no advantages: the same gold, buildings and
-## battles as a person (it does read the other side's garrison counts, as the town plan shows them to a person too).
+## The computer's campaign turn for any faction (the Humans too): build, hire troops, plan and march every army it has
+## (_plan: defend a threatened city, else the best target, best_target), and on CampaignData.AI's schedule raise an army
+## (Campaign.raise_army, the same price and limit as a person) in its biggest garrison and send it at its best target.
+## Every other faction is a foe, computer or person alike. Its plan is the army's `target` (saved; the map shows it).
+## Its only advantage is the income pressure from AI.pressure_turn on (Campaign.pressure); otherwise the same gold,
+## buildings and battles as a person (it does read the other side's garrison counts, as the town plan shows them too).
 ## Its economy is `economy`: the building order is by need, read from the data fields of the buildings.
 
 
@@ -22,8 +24,11 @@ static func take_turn(c: Campaign, faction: int) -> void:
 		if i < 0:
 			continue # lost in a calculated battle earlier this turn
 		var a: Dictionary = c.state.armies[i]
-		if a.target >= 0 and c.besieged_city(id) < 0:
-			c.move_army(id, a.target)
+		if c.besieged_city(id) < 0:
+			var to := _plan(c, a)
+			a.target = to # -1: it holds where it stands (move_army sets it again and clears it on arrival)
+			if to >= 0:
+				c.move_army(id, to)
 			if not c.state.pending_battle.is_empty():
 				return
 		var besieged := c.besieged_city(id) # also an army that has just arrived (a Charger army storms at once)
@@ -44,6 +49,92 @@ static func economy(c: Campaign, faction: int) -> void:
 	var reserve := CampaignData.CAPTAIN_COST if _may_raise(c, faction) else 0
 	var saved := build(c, faction, reserve)
 	recruit(c, faction, reserve + saved)
+
+
+## Where an army that is not besieging goes this turn, planned afresh each turn, -1 to hold where it stands (Ruling 11):
+## an own city under threat that it reaches no later than the foe (_defend), else its best target (best_target), else its
+## nearest own city (where an army with no hero then joins the garrison, _garrison_if_home).
+static func _plan(c: Campaign, a: Dictionary) -> int:
+	if c.can_march(a.id) != "":
+		return -1
+	var to := _defend(c, a)
+	if to < 0:
+		to = best_target(c, a.faction, a.node, a.units, a.hero)
+	if to < 0:
+		to = _nearest_own_city(c, a.faction, a.node)
+	if to < 0:
+		return -1
+	var node: int = c.state.cities[to].node
+	return -1 if node == a.node and c.state.cities[to].owner == a.faction else node
+
+
+## The city the faction's army (units, hero) at `from_node` should attack, -1 when none: of every city the faction does
+## not own (neutral, or any other faction's: the person's is no better a target than a computer's) only those at
+## AI.attack_odds or better (sortie_odds) and with no defended foe city on the way (_in_the_way: the march would fight
+## that one first, and it is a target of its own), the best by AI.city_value of its size x the odds (up to
+## AI.odds_cap) / (1 + road steps) ^ AI.step_power: a weak near city before a far strong one. A tie: the lower index.
+static func best_target(
+	c: Campaign,
+	faction: int,
+	from_node: int,
+	units: Dictionary,
+	hero := "",
+) -> int:
+	var ai: Dictionary = CampaignData.AI
+	var best := -1
+	var best_score := 0.0
+	for i in c.state.cities.size():
+		var ct: Dictionary = c.state.cities[i]
+		var way := c.path(from_node, ct.node)
+		var steps := way.size() - 1
+		if ct.owner == faction or steps < 0 or _in_the_way(c, faction, way):
+			continue
+		var odds := sortie_odds(c, faction, units, i, hero)
+		if odds < ai.attack_odds:
+			continue
+		var score: float = ai.city_value[ct.size] * minf(odds, ai.odds_cap) / pow(
+			1.0 + steps,
+			ai.step_power,
+		)
+		if score > best_score:
+			best = i
+			best_score = score
+	return best
+
+
+## Whether a march along `way` (Campaign.path) meets a defended city of another faction or a neutral one (a garrison or
+## an army of another faction on its node) before its last node: move_army would stop and fight there.
+static func _in_the_way(c: Campaign, faction: int, way: Array[int]) -> bool:
+	for n in range(1, way.size() - 1):
+		var ci := c.state.city_at(way[n])
+		if ci < 0 or c.state.cities[ci].owner == faction:
+			continue
+		if not c.state.cities[ci].garrison.is_empty():
+			return true
+		for id in c.state.armies_at(way[n]):
+			if c.state.armies[c.army_index(id)].faction != faction:
+				return true
+	return false
+
+
+## The faction's threatened city (_threat_steps) nearest the army that it reaches no later than the threatening foe (it
+## moves first: each needs ceil(steps / ARMY_MOVES) turns), -1 when none.
+static func _defend(c: Campaign, a: Dictionary) -> int:
+	var best := -1
+	var best_steps := 1 << 30
+	for ci in c.state.cities.size():
+		if c.state.cities[ci].owner != a.faction:
+			continue
+		var foe := _threat_steps(c, ci, a.faction)
+		var steps := c.path(a.node, c.state.cities[ci].node).size() - 1
+		if foe < 0 or steps < 0 or steps >= best_steps:
+			continue
+		if ceili(steps / float(CampaignData.ARMY_MOVES)) <= ceili(
+			foe / float(CampaignData.ARMY_MOVES)
+		):
+			best = ci
+			best_steps = steps
+	return best
 
 
 ## A besieging army: lifts the siege when the besiegers are worn down, else storms when it can (ladders, or Chargers)
@@ -292,7 +383,8 @@ static func target_city(c: Campaign, faction: int, from_node: int) -> int:
 	return best
 
 
-## An army with no hero that stands idle in a city of its faction joins the garrison.
+## An army with no hero that stands idle in a city of its faction joins the garrison (its troops go out again with the
+## next sortie); one that stays to defend a threatened city (_threat_steps) stays an army.
 static func _garrison_if_home(c: Campaign, id: int) -> void:
 	var i := c.army_index(id)
 	if i < 0:
@@ -301,27 +393,35 @@ static func _garrison_if_home(c: Campaign, id: int) -> void:
 	var city := c.state.city_at(a.node)
 	if a.target >= 0 or a.hero != "" or city < 0 or c.state.cities[city].owner != a.faction:
 		return
+	if _threat_steps(c, city, a.faction) >= 0:
+		return
 	for k: String in a.units.keys():
 		c.transfer(id, k, a.units[k], false)
 	c.state.armies.remove_at(i)
 
 
-## Odds of an army (unit counts) attacking a city: the strength of the army over that of the city's garrison and the
-## armies standing in it, with gate and towers (AutoResolve.side_strength, as Campaign.odds). INF when it has none.
-static func sortie_odds(c: Campaign, faction: int, units: Dictionary, city: int) -> float:
+## Odds of an army (unit counts, its hero) attacking a city: the strength of the army over that of the city's garrison
+## and the armies standing in it, with gate and towers (AutoResolve.side_strength, as Campaign.odds). INF when it has none.
+static func sortie_odds(
+	c: Campaign,
+	faction: int,
+	units: Dictionary,
+	city: int,
+	hero := "",
+) -> float:
 	var ct: Dictionary = c.state.cities[city]
 	var st := BattleSetup.new()
 	st.defender = 1
 	var held: Dictionary = ct.garrison.duplicate()
-	var hero := ""
+	var held_hero := ""
 	for a: Dictionary in c.state.armies:
 		if a.node == ct.node and a.faction != faction:
 			for k: String in a.units:
 				held[k] = held.get(k, 0) + a.units[k]
-			hero = hero if hero != "" else a.hero
+			held_hero = held_hero if held_hero != "" else a.hero
 	st.sides = [
-		{ units = units, smithy = c.armour(faction) },
-		{ units = held, hero = hero, smithy = c.armour(ct.owner) },
+		{ units = units, hero = hero, smithy = c.armour(faction) },
+		{ units = held, hero = held_hero, smithy = c.armour(ct.owner) },
 	]
 	var wall: int = ct.buildings.get("wall", 0)
 	if wall > 0 and ct.owner >= 0:
@@ -336,14 +436,19 @@ static func sortie_odds(c: Campaign, faction: int, units: Dictionary, city: int)
 	return INF if other <= 0.0 else AutoResolve.side_strength(st, 0) / other
 
 
-## An enemy army within threat_steps road steps of the city.
-static func _threatened(c: Campaign, city: int, faction: int) -> bool:
+## Road steps of the nearest foe army (any other faction) within AI.threat_steps of the city whose odds against it
+## (sortie_odds: the city's defence as it stands, armies in it included) are AI.threat_odds or better; -1 when none.
+static func _threat_steps(c: Campaign, city: int, faction: int) -> int:
+	var nearest := -1
 	for a: Dictionary in c.state.armies:
-		if a.faction != faction:
-			var steps := c.path(a.node, c.state.cities[city].node).size() - 1
-			if steps >= 0 and steps <= CampaignData.AI.threat_steps:
-				return true
-	return false
+		if a.faction == faction:
+			continue
+		var steps := c.path(a.node, c.state.cities[city].node).size() - 1
+		if steps < 0 or steps > CampaignData.AI.threat_steps or (nearest >= 0 and steps >= nearest):
+			continue
+		if sortie_odds(c, a.faction, a.units, city, a.hero) >= CampaignData.AI.threat_odds:
+			nearest = steps
+	return nearest
 
 
 ## The units a sortie from this garrison takes: all but keep_home of every key.
@@ -378,9 +483,8 @@ static func _sortie_due(c: Campaign, faction: int) -> bool:
 
 
 ## When a sortie is due: the largest garrison among the faction's cities that may raise an army (Campaign.raise_army),
-## hold AI.min_garrison men and have no enemy army near sends all but keep_home of every key as a new army. It goes at
-## the city it has the best odds against (the nearer on a tie, then the lower index) if that is attack_odds or better,
-## and marches at once. It is the turn's last move.
+## hold AI.min_garrison men and are not threatened (_threat_steps) sends all but keep_home of every key as a new army. It
+## goes at the best target of those troops (best_target) if there is one, and marches at once. It is the turn's last move.
 static func _sortie(c: Campaign, faction: int) -> void:
 	if not _sortie_due(c, faction) or not c.state.pending_battle.is_empty():
 		return
@@ -390,25 +494,14 @@ static func _sortie(c: Campaign, faction: int) -> void:
 		var n := Campaign.men(c.state.cities[i].garrison)
 		if (
 			c.state.cities[i].owner == faction and n > most
-			and c.can_raise_army(i) == "" and not _threatened(c, i, faction)
+			and c.can_raise_army(i) == "" and _threat_steps(c, i, faction) < 0
 		):
 			from = i
 			most = n
 	if from < 0:
 		return
 	var units := _sortie_units(c.state.cities[from].garrison)
-	var target := -1
-	var best := CampaignData.AI.attack_odds
-	var best_steps := 0
-	for i in c.state.cities.size():
-		var steps := c.path(c.state.cities[from].node, c.state.cities[i].node).size()
-		if c.state.cities[i].owner == faction or steps == 0:
-			continue
-		var odds := sortie_odds(c, faction, units, i)
-		if odds > best or (odds == best and target >= 0 and steps < best_steps):
-			target = i
-			best = odds
-			best_steps = steps
+	var target := best_target(c, faction, c.state.cities[from].node, units)
 	if target < 0:
 		return
 	var id := c.raise_army(from)

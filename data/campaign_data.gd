@@ -405,9 +405,15 @@ const START := {
 }
 
 ## The computer's campaign turn: first attack on this turn, then every attack_every turns, keeping keep_home of
-## each garrison at home. It attacks the city it has the best odds against, and only at attack_odds or better: odds
-## are a ratio of Lanchester (squared) strengths (Campaign.odds), so 1.3 x the strength is 1.3 x 1.3. A city with an
-## enemy army within threat_steps road steps keeps its garrison home. A besieger (it has the ladders, or Chargers)
+## each garrison at home. Every army plans each turn (CampaignAI.best_target, phase 6 Ruling 11): of the cities it does
+## not own (neutral or any other faction's, the person's no more than a computer's) it attacks only one at attack_odds or
+## better: odds are a ratio of Lanchester (squared) strengths (Campaign.odds), so 1.3 x the strength is 1.3 x 1.3. It
+## picks the best score: city_value of the city's size x the odds (counted up to odds_cap: a sure win is a sure win) /
+## (1 + road steps) ^ step_power, so a weak near city comes before a far strong one. A foe army within threat_steps road
+## steps whose odds against a city (its defence as it stands) are threat_odds or better threatens it: the city keeps its
+## garrison home, and an army of the city's faction that gets there no later than the foe marches back. Pressure: from
+## turn pressure_turn a computer faction's income grows by pressure_rate of itself a turn (linear), up to pressure_cap
+## times (design 8: waiting is not safe). A besieger (it has the ladders, or Chargers)
 ## assaults at assault_odds or better (the odds of the army against the city with its walls, gate, towers and hunger),
 ## else waits; it lifts the siege and marches home when its army is below give_up_share of what it began with. A
 ## besieged city's computer owner sallies at sally_odds or better (the odds of its men in the open field).
@@ -423,6 +429,13 @@ const AI := {
 	keep_home = 0.4,
 	attack_odds = 1.3 * 1.3,
 	threat_steps = 2,
+	threat_odds = 0.5 * 0.5,
+	odds_cap = 4.0,
+	city_value = { village = 1.0, town = 2.0, city = 3.0 },
+	step_power = 1.5,
+	pressure_turn = 15,
+	pressure_rate = 0.03,
+	pressure_cap = 2.0,
 	assault_odds = 1.3 * 1.3,
 	sally_odds = 1.5 * 1.5,
 	give_up_share = 0.5,
