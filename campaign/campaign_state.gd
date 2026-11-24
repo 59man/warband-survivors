@@ -38,28 +38,40 @@ static func create(campaign_seed: int) -> CampaignState:
 	for f: Dictionary in CampaignData.START.factions:
 		s.factions.append(f.merged({ alive = true }))
 	for c: Dictionary in CampaignData.START.cities:
-		var gate_hp: float = CampaignData.BUILDINGS.wall.gate_hp[c.buildings.get("wall", 0)]
-		s.cities.append(c.duplicate(true).merged(
-				{
-					building = { },
-					slots = { },
-					gate_hp = gate_hp,
-					food = CampaignData.FOOD[c.size],
-					siege = { },
-					sally_turn = -1,
-				}
-			))
+		s.add_city(c)
 	for a: Dictionary in CampaignData.START.armies:
-		var fresh := {
-			id = s.next_army_id,
-			hero_back = 0,
-			moves_left = CampaignData.ARMY_MOVES,
-			target = -1,
-			leader = "",
-		}
-		s.armies.append(a.duplicate(true).merged(fresh))
-		s.next_army_id += 1
+		s.add_army(a)
 	return s
+
+
+## Adds a city from {node, owner, size, buildings, garrison} with the fields every city starts with.
+func add_city(c: Dictionary) -> void:
+	var gate_hp: float = CampaignData.BUILDINGS.wall.gate_hp[c.buildings.get("wall", 0)]
+	cities.append(
+		c.duplicate(true).merged(
+			{
+				building = { },
+				slots = { },
+				gate_hp = gate_hp,
+				food = CampaignData.FOOD[c.size],
+				siege = { },
+				sally_turn = -1,
+			}
+		)
+	)
+
+
+## Adds an army from {faction, hero, node, units} (and `leader` if it has one) with the fields every army starts with.
+func add_army(a: Dictionary) -> void:
+	var fresh := {
+		id = next_army_id,
+		hero_back = 0,
+		moves_left = CampaignData.ARMY_MOVES,
+		target = -1,
+		leader = "",
+	}
+	armies.append(fresh.merged(a.duplicate(true), true))
+	next_army_id += 1
 
 
 func to_dict() -> Dictionary:

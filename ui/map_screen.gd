@@ -123,10 +123,10 @@ func refresh() -> void:
 		if i < 0 or c.state.armies[i].faction != c.state.current:
 			selected = -1
 	var f: Dictionary = c.state.factions[c.state.current]
-	var info: Dictionary = GameData.FACTIONS[f.key]
-	_bar_faction.text = info.name
-	_bar_faction.add_theme_color_override("font_color", info.colour.lightened(0.35))
-	_bar_flag.colour = info.colour
+	var colour := c.faction_colour(c.state.current)
+	_bar_faction.text = c.faction_name(c.state.current)
+	_bar_faction.add_theme_color_override("font_color", colour.lightened(0.35))
+	_bar_flag.colour = colour
 	_bar_flag.queue_redraw()
 	_bar_turn.text = "Turn %d" % c.state.turn
 	_bar_gold.text = "Gold %d" % f.gold
@@ -1429,11 +1429,11 @@ func _own_army_at(n: int) -> int:
 
 
 func _colour(faction: int) -> Color:
-	return UNOWNED if faction < 0 else GameData.FACTIONS[c.state.factions[faction].key].colour
+	return c.faction_colour(faction)
 
 
 func _faction_name(faction: int) -> String:
-	return "Unclaimed" if faction < 0 else GameData.FACTIONS[c.state.factions[faction].key].name
+	return c.faction_name(faction)
 
 
 func _count(units: Dictionary) -> int:

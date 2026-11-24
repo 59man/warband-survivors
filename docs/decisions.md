@@ -208,6 +208,7 @@ Mouse/keyboard-only controls added since:
   of a place with more than six armies steps to the next own army under it (the pad reaches the pin, but focus
   between overlapping pins is not ordered). A pad path needs the plate and the picker in the panel's focus chain.
 - Unit stats on Space, phase 6 Task 3 (2026-11-22): while Space is held the stat panel (`UnitStats`) shows the troop card of the type under the mouse pointer (a foe too) and, on a foe, that side's Captain; with nothing under it, the selection's most numerous type. Picking by the pointer is mouse only; the pad (no pointer in battle) gets the most numerous selected type, and gets Space itself in phase 11.
+- New campaign screen, phase 6 Task 11 (2026-11-24): the map size, number of factions and "You play" buttons step on a click or with left / right, "New map" rerolls the seed, the preview is a picture only. All are focusable buttons, so a pad reaches them with D-pad left / right already; no pad-only path is missing, but the screen was only tried with mouse and keyboard.
 - `campaign_help` (H, or the Help button): the campaign help page on the map and town screens (2026-11-16).
 - Map side panel, phase B (2026-11-16): the Assault and Sally out buttons are mouse-only panel buttons (no key, no focus); a pad path needs them reachable from the map cursor. The panel's icon rows only have tooltips (a mouse hover), which a pad cannot show.
 - Right-drag lines (2026-11-16): a right drag from a to b holds the selection along the line in battle and places it
@@ -729,3 +730,18 @@ sieges are the cause (see above), the 12 fitted field matchups alone are 0.087 o
 Open for the owner: `scripted_campaign` seed 2 used to win at turn 63 and now ends at the turn limit (81) with no winner, as
 seed 1 does. The bot's result is not a balance judgement, but a shorter, morale-driven battle changes how many troops a winner
 keeps, so the campaign's pace changed too; worth watching when he plays.
+
+## Generated campaigns (phase 6 Task 11, 2026-11-24)
+
+New campaigns start on a generated map (`Campaign.generated(seed, size, kind, count)`); the fixed map stays for tests, the
+scripted campaign (`Campaign.create`) and old saves. Numbers in `CampaignData`: `HOME` (gold, home town buildings and
+garrison, the one army, per faction kind; rivals start as their kind does), `NEUTRAL_GARRISON` (village / town / city),
+`NEUTRAL_BUILDINGS`. Names and colours of rivals in `GameData.FACTIONS[k].rivals`.
+- Faction count: the size's range (small 2 to 3, medium 2 to 4, large 2 to 6; defaults 2, 3, 4). The first faction is the
+  person's pick; the others are every other kind once, then rivals drawn in turn from each kind (other kinds first, the
+  person's own last), so four factions with the Humans picked are Humans, Dead, a Dead rival, a Human rival.
+- Neutral cities: owner -1 ("Unclaimed", grey). Their size by road steps from the nearest home, split in thirds from the
+  nearest to the farthest (village, town, city), garrison from `NEUTRAL_GARRISON` by size. Attacking one is a siege battle
+  against a garrison that fights under the key `neutral` (the computer plays it); winning takes the city, losing leaves it
+  neutral. A neutral city with no garrison is taken on entering, as an enemy one is.
+- The first faction is `human`, the rest `ai`; the rules only ask `Campaign.is_human(faction)`, never a faction index.

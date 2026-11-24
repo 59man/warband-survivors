@@ -335,6 +335,28 @@ const NEUTRAL_GARRISON := {
 	city = { spearman = 120, archer = 60, squire = 30 },
 }
 
+## A neutral city's buildings and the key its garrison fights under (a battle side's `faction`; not in GameData.FACTIONS, so it
+## takes the plain side colour and the name "Neutral").
+const NEUTRAL_BUILDINGS := { keep = 1, barracks = 0, market = 0, wall = 0 }
+const NEUTRAL_KEY := "neutral"
+const UNOWNED := Color("#6b6a5c") # the colour of a city and a side that no faction holds
+## What a faction of each kind starts a generated campaign with (Ruling 9): gold, its home town's buildings and garrison, and
+## its one army (with the kind's hero, else a captain from CAPTAIN_NAMES). Rivals of a kind start as the kind does.
+const HOME := {
+	"humans": {
+		gold = 400,
+		buildings = { keep = 1, barracks = 1, range = 1, market = 1, wall = 1 },
+		garrison = { recruit = 60, hunter = 40 },
+		army = { spearman = 60, recruit = 60, archer = 40, hunter = 40, squire = 30 },
+	},
+	"dead": {
+		gold = 300,
+		buildings = { keep = 2, barracks = 2, range = 1, stable = 2, market = 1, wall = 1 },
+		garrison = { swarm = 300, shooter = 30, charger = 20 },
+		army = { swarm = 300, shooter = 30, charger = 20 },
+	},
+}
+
 ## A new campaign. factions[i].home and cities[].node are map node indices; cities[].owner is a factions index
 ## (-1 = nobody). A battle with the starting army is about 1000 units at battle size 1.
 const START := {
