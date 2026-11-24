@@ -165,7 +165,9 @@ grey-rectangle town plan, plain battle ground).
   (done) Part 2 (Map depth), Task 8 on branch `phase-6` (worktree `.claude/worktrees/phase-6`).
   Tasks 8 and 9 merged into `phase-6` (244b66e). 2026-11-24: Tasks 10 (draw generated maps) and 11 (generated start,
   new campaign screen) resumed by agents in worktrees `p6-t10` / `p6-t11` (the 2026-11-23 agents stopped after 5 min,
-  their uncommitted work kept). **NEXT ACTION:** merge `p6-t10` and `p6-t11` into `phase-6`, then Task 12.
+  their uncommitted work kept). Task 11 MERGED into `phase-6` (f28d630; selfcheck
+  1003 tests exit 0 on `p6-t11`). Task 12 (computer on the map) building in worktree `p6-t12`. **NEXT ACTION:** merge
+  `p6-t10` (map_screen conflict expected, small), then `p6-t12`; selfcheck on `phase-6`; then Tasks 13, 14.
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
   build it without an approval stop (rulings open to veto in an owner task); then ONE owner play task for 6 + 7.
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
