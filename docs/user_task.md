@@ -40,6 +40,12 @@ worst in sieges. The bot campaign on seed 2 no longer wins by turn 63; it ends a
 Meanwhile I build Part 2 (Map depth). Write under **Your comments:** what feels wrong.
 
 **Your comments:**
+**Your comment (in the session, 2026-11-24):** "i will give feedback after next phase together so after this phase do one
+more and then i will properly test with full feedback".
+
+**Where it went:** after phase 6 (Map depth) is merged, Claude writes and builds phase 7 (Roster) without an approval
+stop, its rulings open to your veto as usual; then one play task covers phases 6 and 7 together. This task stays open
+until then.
 
 
 ---
