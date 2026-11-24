@@ -343,3 +343,57 @@ campaign (Task 11).
   roads from one city), home gap 979, kept 563. With 30 candidates a city instead of 60, large needed avg 7.2 max 31.
 - One map per size drawn from the output (seed 7, most factions; `build/map_{small,medium,large}.png`, not committed):
   rivers cut the map, every crossing has its stop, homes at the far ends.
+
+## Task 10: Drawing a generated map
+
+`ui/map_screen.gd` draws a map with a `rect` (every `MapGen` map) as a generated one; the fixed hand-made map
+(`CampaignData.MAP`, no `rect`) keeps its fixed view. New glyphs in `ui/ink.gd`: `river_line`, `bridge`, `ford`, `marsh`.
+`MapGen.make` also returns `features` ({ground, at, radius}, the circles `_grounds` drew from) so the screen draws the
+same shapes the grounds came from (the Task 9 notes left that choice open).
+
+**What it does**
+- Rivers: each `rivers` line is an ink river (pale wash `RIVER_WIDTH` wide between two wobbled banks, ripple strokes),
+  drawn under the roads. `river_lines()` gives them as screen polylines.
+- Crossings: `crossings()` gives one mark per river stop: bridge (planked rails) when `(seed + node) % 2 == 0`, else a
+  ford (stepping stones), along the road through the stop, across the river. `river_marks()` (the fixed map's short
+  river pieces) returns nothing on a generated map, which has whole rivers instead.
+- Features: mountains in hills circles, woods in forest circles, reed tufts on a pale wash in marsh circles, scattered
+  by the map's seed, clear of roads, rivers, stops, castles (at keep level 2, with room for a banner) and each other.
+  Smaller drawings than the fixed map's (11-20 against 16-30): generated roads are dense.
+- View: `_origin` and `_zoom` (px per map unit) replace the fixed `MAP_SCALE` offset in `node_pos`; `node_pos_at(p)`
+  maps a point. Zoom runs from `ZOOM_MIN` 1.0 (or the zoom at which the map covers the frame, if larger) to `ZOOM_MAX` 1.8,
+  and the origin is clamped so the map always covers the frame: the backdrop never shows. Small and medium (1000 x 600)
+  open at 1.19, large (1400 x 840) at 1.0. The first view is centred on the home city. Wheel: zoom about the pointer
+  (also over a place). A drag on empty map, left or middle button: pan. Focus moving to a place by key (not by the
+  pointer) brings it at least `REVEAL_MARGIN` 80 px inside the frame. Mouse and keyboard only (listed in `decisions.md`).
+- Everything that moves with the map (the two ink layers, the place buttons, the pins) sits in a plane under a Control
+  that clips to the frame (only on a generated map), so a river, a name or a pin never paints over the bar or the panel.
+  Decoration is laid out once at the first view and kept in map units; positions follow the map, sizes the zoom.
+
+**What differs from the plan**
+- ZOOM_MIN 1.0 (not "fit the whole map"): at the large map's covering zoom 0.85 the labels of two cities 160 units apart
+  ran together (5 of 8 seeds failed the label test); at 1.0 and above none does. The whole map is therefore never on
+  one screen; the home city is the first view.
+- A generated map's pins are not pushed back onto the frame (the fixed map's are): an army in a place that is off the
+  frame is off the frame, instead of a banner stuck at the edge covering another place.
+- Known limit, not fixed here: `MapGen` keeps cities 70 units from the map edge; at the pan limit a long name
+  ("Saint Orrin's Ruin", about 190 px) at the edge loses 5 to 15 px of its end to the frame. A bigger `EDGE` in `MapGen`
+  would cure it; left to the main session (it changes Task 9's numbers).
+- The parchment stains and the burnt edge are the frame's, they do not move with a pan.
+
+**Evidence**
+- `tests/test_map_draw.gd` (8 tests, 8 of 8 green; red first: no `river_lines`, `crossings`, `view_zoom` ...): the
+  screen builds for the fixed map and every size on 3 seeds (a button per node, every node inside the map rect); city
+  plates do not overlap (3 sizes x 8 seeds); the fixed map's nodes are where they were and it has its two river marks and
+  no crossing marks; river lines and crossing marks (one per river stop, bridge or ford by `(seed + node) % 2`, unit
+  directions); all three kinds drawn per size, only where the map has such a feature, clear of every node; pan and zoom
+  of a large map keep the frame covered (huge pans, zoom out to the floor, zoom in to `ZOOM_MAX`); wheel zooms and a
+  middle drag pans through the viewport; focusing every node of a large map leaves it in the frame.
+- Fixed map unchanged: `fixed.png` (this branch) and `fixed_before.png` (`phase-6` code, same script) are byte
+  identical (`cmp`).
+- `--only=map` (all the map screen tests): `TESTS passed=92 failed=0`.
+- Timing (headless, large, 4 factions): `open()` 58 ms, one pan step 1.2 ms of layout (drawing is the GPU's).
+- Screenshots (`build/shots/t10/`, not committed; each looked at): `small_{1,2,3}`, `medium_{1,2,3}`, `large_{1,2,3}`,
+  `fixed`, `fixed_before`, `large_2_zoom_select` (zoom 1.6 with an army selected: the march path, the clip at the frame,
+  glyphs scaled). Rivers, bridges, fords and the three kinds read well; the marsh tufts look like dark grass clumps at
+  a glance (the pale wash is faint); a city beside a river puts its name over the water (legible, outlined).

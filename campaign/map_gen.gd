@@ -2,7 +2,8 @@ class_name MapGen
 extends RefCounted
 ## A generated campaign map (phase 6 Ruling 8): the shape of CampaignData.MAP (nodes {pos, city, ground}, cities first,
 ## then the road stops; roads as node pairs) plus `rect`, `rivers` (one PackedVector2Array each, running off the map
-## edges) and `homes` (one city per faction, the farthest apart first). Same seed and size, same map: it draws only on
+## edges), `features` ({ground, at, radius}: the circles the grounds came from) and `homes` (one city per faction, the
+## farthest apart first). Same seed and size, same map: it draws only on
 ## its own RandomNumberGenerator. The number of factions only picks the homes (and, rarely, needs a further attempt).
 ##
 ## How: rivers first (smooth wobbly lines across the short way); cities by best-candidate sampling (a Poisson-disc
@@ -63,11 +64,18 @@ static func _attempt(
 		for j in range(i + 1, nodes.size()):
 			if nodes[i].pos.distance_to(nodes[j].pos) < CampaignData.MAP_MIN_GAP:
 				return { }
-	_grounds(rng, nodes, rect, spec.features)
+	var features := _grounds(rng, nodes, rect, spec.features)
 	var homes := _homes(nodes.size(), roads, cities.size(), factions, home_gap)
 	if homes.is_empty():
 		return { }
-	return { rect = rect, nodes = nodes, roads = roads, rivers = rivers, homes = homes }
+	return {
+		rect = rect,
+		nodes = nodes,
+		roads = roads,
+		rivers = rivers,
+		features = features,
+		homes = homes,
+	}
 
 
 ## `count` rivers across the short way of the map (one river: either way, by seed), each in its own band, so they never
@@ -221,13 +229,14 @@ static func _lay_road(nodes: Array, roads: Array, a: int, b: int, rivers: Array)
 
 
 ## Drawn features (a mountain range, a wood, a marsh: circles of FEATURE_RADIUS) give the ground of every node not on a
-## river: the feature it lies deepest in, else plain.
+## river: the feature it lies deepest in, else plain. Returns the features ({ground, at, radius}) for the map screen
+## to draw mountains, woods and marsh in the same circles.
 static func _grounds(
 	rng: RandomNumberGenerator,
 	nodes: Array,
 	rect: Rect2,
 	features: Dictionary,
-) -> void:
+) -> Array:
 	var drawn: Array = []
 	for ground: String in features:
 		for i in features[ground]:
@@ -249,6 +258,7 @@ static func _grounds(
 			if depth < deepest:
 				deepest = depth
 				n.ground = f.ground
+	return drawn
 
 
 ## Road steps from `from` to every node.
