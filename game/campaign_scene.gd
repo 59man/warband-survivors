@@ -167,9 +167,7 @@ func _battle_info() -> Dictionary:
 	var pb := st.pending_battle
 	var att := { faction = current.attacker_faction() }
 	var def: int = pb.defender_faction
-	var is_human := func(f: int) -> bool:
-		return st.factions[f].controller == "human"
-	var mine: int = def if is_human.call(def) and not is_human.call(att.faction) else att.faction
+	var mine: int = def if current.is_human(def) and not current.is_human(att.faction) else att.faction
 	var city: String = current.map().nodes[pb.node].city if pb.kind == "siege" else ""
 	var kind := "Field battle"
 	var roles: Array[String] = ["Attackers", "Defenders"]
@@ -321,7 +319,7 @@ func _show_summary(info: Dictionary, res: Dictionary) -> void:
 	map.refresh() # the armies and cities behind the panel changed
 	var title := "NO VICTOR"
 	var tone := "draw"
-	if res.winner_faction >= 0:
+	if res.winner_side >= 0: # a neutral garrison's win has no faction (winner_faction -1) but is a win
 		var won: bool = res.winner_faction == info.mine
 		title = "VICTORY" if won else "DEFEAT"
 		tone = "victory" if won else "defeat"
@@ -345,11 +343,11 @@ func _count(units: Dictionary) -> int:
 
 
 func _faction_name(faction: int) -> String:
-	return GameData.FACTIONS[current.state.factions[faction].key].name
+	return current.faction_name(faction)
 
 
 func _colour(faction: int) -> Color:
-	return GameData.FACTIONS[current.state.factions[faction].key].colour
+	return current.faction_colour(faction)
 
 
 ## Fight: the battle scene plays the pending battle and comes back here.

@@ -23,6 +23,92 @@ static func from_state(s: CampaignState) -> Campaign:
 	return c
 
 
+## A new campaign on a generated map (Ruling 9, 10): MapGen.make(seed, size, count) and one faction per home. The first
+## faction is the person's (`kind`, a GameData.FACTIONS key); the others are computer-played. Each starts in a town (its kind's
+## CampaignData.HOME) with one army; every other city is neutral (owner -1) and its size and garrison grow with its road
+## steps from the nearest home (CampaignData.NEUTRAL_GARRISON). The map brings its own seed; the campaign's generator starts
+## from the same number.
+static func generated(seed: int, size: String, kind: String, count: int) -> CampaignState:
+	var m := MapGen.make(seed, size, count)
+	var s := CampaignState.new()
+	s.seed = seed
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	s.rng_state = rng.state
+	s.map = m
+	var made := { } # kind -> factions made so far, to give each army of a kind without a hero its own captain
+	var kinds := faction_kinds(kind, m.homes.size())
+	for i in kinds.size():
+		var key: String = kinds[i].key
+		var start: Dictionary = CampaignData.HOME[key]
+		var f := { key = key, controller = "human" if i == 0 else "ai", gold = start.gold, home = m.homes[i], alive = true }
+		if kinds[i].has("name"):
+			f.merge({ name = kinds[i].name, colour = kinds[i].colour })
+		s.factions.append(f)
+		s.add_city({ node = f.home, owner = i, size = "town", buildings = start.buildings, garrison = start.garrison })
+		var hero: String = GameData.FACTIONS[key].hero
+		var captains: Array = CampaignData.CAPTAIN_NAMES.get(key, [])
+		var leader: String = captains[made.get(key, 0) % captains.size()] if hero == "" and not captains.is_empty() else ""
+		made[key] = made.get(key, 0) + 1
+		s.add_army({ faction = i, hero = hero, leader = leader, node = f.home, units = start.army })
+	var homes := s.cities.size()
+	var near := { } # neutral city index -> road steps to the nearest home
+	var c := Campaign.new()
+	c.state = s
+	for node in m.nodes.size():
+		if m.nodes[node].city == "" or node in m.homes:
+			continue
+		var d := 1 << 30
+		for h: int in m.homes:
+			d = mini(d, c.path(node, h).size() - 1)
+		near[node] = d
+	var lo: int = near.values().min() if not near.is_empty() else 0
+	var hi: int = near.values().max() if not near.is_empty() else 0
+	var sizes := CampaignData.NEUTRAL_GARRISON.keys() # village, town, city: nearest third to the farthest
+	for node: int in near: # (cities come first among the nodes, so the order is the map's)
+		var tier := floori(float((near[node] - lo) * sizes.size()) / (hi - lo + 1))
+		s.add_city({ node = node, owner = -1, size = sizes[tier], buildings = CampaignData.NEUTRAL_BUILDINGS, garrison = CampaignData.NEUTRAL_GARRISON[sizes[tier]] })
+	return s
+
+
+## The factions of a generated campaign, `count` of them: {key} for the person's kind first, then each other kind (a kind
+## with a full roster is every GameData.FACTIONS entry); more are rivals {key, name, colour} drawn in turn from every kind's
+## `rivals` (the other kinds first, the person's own last), each kind's first rival before any kind's second.
+static func faction_kinds(kind: String, count: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = [{ key = kind }]
+	var others: Array = GameData.FACTIONS.keys().filter(func(k: String) -> bool: return k != kind)
+	for k: String in others:
+		out.append({ key = k })
+	out.resize(mini(count, out.size()))
+	var order := others + [kind]
+	for n in 8: # rivals of each kind in turn; it ends when the count is met or the rivals are used up
+		for k: String in order:
+			var rivals: Array = GameData.FACTIONS[k].rivals
+			if out.size() < count and n < rivals.size():
+				out.append({ key = k, name = rivals[n].name, colour = rivals[n].colour })
+	return out
+
+
+## The faction's name as the person reads it: a rival's own, else its kind's; "Unclaimed" for no faction (-1).
+func faction_name(faction: int) -> String:
+	if faction < 0:
+		return "Unclaimed"
+	var f: Dictionary = state.factions[faction]
+	return f.get("name", GameData.FACTIONS[f.key].name)
+
+
+func faction_colour(faction: int) -> Color:
+	if faction < 0:
+		return CampaignData.UNOWNED
+	var f: Dictionary = state.factions[faction]
+	return f.get("colour", GameData.FACTIONS[f.key].colour)
+
+
+## Whether a person plays the faction (-1, nobody's, is not).
+func is_human(faction: int) -> bool:
+	return faction >= 0 and state.factions[faction].controller == "human"
+
+
 func sync_rng() -> void:
 	state.rng_state = rng.state
 
@@ -130,7 +216,7 @@ func army_name(id: int) -> String:
 		return a.leader
 	if a.hero != "":
 		return GameData.UNITS[a.hero].name
-	return "%s army" % GameData.FACTIONS[state.factions[a.faction].key].name
+	return "%s army" % faction_name(a.faction)
 
 # ---- city actions ----
 
@@ -364,7 +450,9 @@ func move_army(army: int, to_node: int) -> Dictionary:
 			if state.armies[army_index(id)].faction != a.faction:
 				hostile.append(id)
 		var owner: int = state.cities[city].owner if city >= 0 else -1
-		var enemy_city: bool = city >= 0 and owner >= 0 and owner != a.faction
+		var enemy_city: bool = ( # a neutral city is one only while a garrison holds it: an empty one is taken on entering
+			city >= 0 and owner != a.faction and (owner >= 0 or not state.cities[city].garrison.is_empty())
+		)
 		var foes := hostile.duplicate() # who meets it in the field: in an enemy city not the owner's own armies, they defend it
 		if enemy_city:
 			foes.assign(
@@ -458,10 +546,7 @@ func _queue_battle(pb: Dictionary) -> Dictionary:
 	state.pending_battle = pb
 	if pb.kind == "field":
 		stats.fields += 1
-	if (
-		state.factions[pb.attacker_faction].controller != "human"
-		and state.factions[pb.defender_faction].controller != "human"
-	):
+	if not is_human(pb.attacker_faction) and not is_human(pb.defender_faction):
 		auto_resolve()
 	return state.pending_battle
 
@@ -712,12 +797,11 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 	var pb := state.pending_battle
 	var st := BattleSetup.new()
 	for p in _battle_sides():
-		var f: Dictionary = state.factions[p.faction]
 		var units := _merged(p.pools)
 		st.sides.append(
 			{
-				faction = f.key,
-				controller = f.controller,
+				faction = state.factions[p.faction].key if p.faction >= 0 else CampaignData.NEUTRAL_KEY,
+				controller = "human" if is_human(p.faction) else "ai",
 				hero = p.hero,
 				units = units,
 				at = Vector2.ZERO,
@@ -816,7 +900,7 @@ func _battle_sides() -> Array[Dictionary]:
 ## or comes back in a new army at his faction's home city if it is gone. An assault won takes the city: owner changes,
 ## garrison and defending armies go (their troops count as lost), the attacker moves in. The winner gets LOOT_SHARE
 ## of the gold value of the loser's losses. Returns {winner_faction (-1 = nobody), lost: [{key: n}, {key: n}],
-## city_taken}. After a field battle the loser's armies retreat (_retreat).
+## city_taken, winner_side (0 attacks, -1 a draw; a neutral garrison's win is winner_faction -1 with side 1)}. After a field battle the loser's armies retreat (_retreat).
 func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 	var pb := state.pending_battle
 	var parts := _battle_sides()
@@ -888,7 +972,7 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 		state.factions[winner_faction].gold += floori(value * CampaignData.LOOT_SHARE)
 	state.pending_battle = { }
 	_sync_sieges()
-	return { winner_faction = winner_faction, lost = lost, city_taken = taken }
+	return { winner_faction = winner_faction, winner_side = r.winner, lost = lost, city_taken = taken }
 
 
 ## The beaten armies of a field battle (both sides after a draw) that are still there go to their faction's rally city and have no moves left
@@ -926,9 +1010,7 @@ func odds() -> float:
 	var st := _base_setup(1.0, NO_CAP)
 	var pb := state.pending_battle
 	var attacker := attacker_faction()
-	var human := func(f: int) -> bool:
-		return state.factions[f].controller == "human"
-	var mine := 1 if human.call(pb.defender_faction) and not human.call(attacker) else 0
+	var mine := 1 if is_human(pb.defender_faction) and not is_human(attacker) else 0
 	var other := AutoResolve.side_strength(st, 1 - mine)
 	return INF if other <= 0.0 else AutoResolve.side_strength(st, mine) / other
 

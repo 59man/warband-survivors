@@ -216,18 +216,28 @@ const UNITS := {
 ## Names of the game and the factions (owner's picks 2026-11-14, docs/decisions.md "Names and screens"). One place each.
 const TITLE := "Ashen Banners"
 ## hero: the unit key of the faction's hero ("" = none). recruits: the unit keys it hires (the building each needs is the unit's `recruit`).
+## rivals: more factions of this kind on a generated map (Campaign.generated), each with its own invented name and colour; at
+## least 2 a kind, so the largest map (6 factions) can hold every kind twice.
 const FACTIONS := {
 	"humans": {
 		name = "The Lantern Holds",
 		colour = Color("#3f5f9e"),
 		hero = "hero",
 		recruits = [["recruit", "hunter"], ["squire"]],
+		rivals = [
+			{ name = "The Ember Throne", colour = Color("#c97a2b") },
+			{ name = "The Ninefold Oath", colour = Color("#6a8f2f") },
+		],
 	},
 	"dead": {
 		name = "The Hollow Host",
 		colour = Color("#a63a34"),
 		hero = "",
 		recruits = [["swarm", "shooter"], ["charger"]],
+		rivals = [
+			{ name = "The Ashen Choir", colour = Color("#8a4b8f") },
+			{ name = "The Pale Procession", colour = Color("#2f8f83") },
+		],
 	},
 }
 

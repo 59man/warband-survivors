@@ -343,3 +343,40 @@ campaign (Task 11).
   roads from one city), home gap 979, kept 563. With 30 candidates a city instead of 60, large needed avg 7.2 max 31.
 - One map per size drawn from the output (seed 7, most factions; `build/map_{small,medium,large}.png`, not committed):
   rivers cut the map, every crossing has its stop, homes at the far ends.
+
+## Task 11: Factions and neutral cities; new campaign screen
+
+**What was built.** `Campaign.generated(seed, size, kind, count) -> CampaignState` (`campaign/campaign.gd`): `MapGen.make`,
+one faction per home (`faction_kinds(kind, count)`: the person's kind, every other kind once, then rivals from each kind's
+`GameData.FACTIONS[k].rivals`, other kinds first), each with its home town (`CampaignData.HOME`: gold, buildings, garrison,
+one army with the kind's hero or a captain), every other city neutral: size in thirds by road steps from the nearest home
+(village / town / city), garrison from `NEUTRAL_GARRISON`, buildings `NEUTRAL_BUILDINGS`. `CampaignState.add_city` /
+`add_army` build the records for both `create` and `generated`. Rival names and colours reach the screens through
+`Campaign.faction_name` / `faction_colour` (map screen, town screen, campaign scene); `Campaign.is_human(f)` replaces the
+`controller == "human"` reads. A neutral garrison fights as side key `neutral` (the computer plays it, `winner_faction` -1,
+`apply_result` returns `winner_side`, the result panel reads it); an empty neutral city is taken on entering.
+New screen `game/new_campaign.tscn` (`NewCampaign`): buttons for map size, factions (the size's range), "You play", "New map"
+(seed), Start, Back; a `MapPreview` (`ui/map_preview.gd`: rivers, roads, cities, homes in the faction colours) and a legend
+of who starts. The main menu's New campaign opens it. Dev: `tests/render_menu_shot.gd --scene=new_campaign [--size= --factions=
+--seed= --faction=]`; `tests/render_generated_start_shot.gd` (first turn); `--campaign-shot` with `--map=<size>
+[--map-seed=N]` starts a generated map.
+
+**What differs from the plan**
+- The preview is a small own drawing, not the map screen's drawing scaled down (Task 10 is rewriting that drawing at the same
+  time and it carries names and grounds a preview does not need). It shows what matters for choosing: rivers, roads, homes.
+- Ruling 10's seed is shown as "New map (now N)" on the plate that rerolls it; there is no number entry.
+- `generated` takes the faction count as a fourth argument (the plan had three); the screen's default is the size's.
+- The scripted campaign and `Campaign.create` stay on the fixed map; the faction colours of the fixed map are unchanged.
+- Help page "Sieges": one line on unclaimed cities (their garrison fights like an enemy's, stronger the farther from the homes).
+
+**Evidence**
+- `tests/test_generated_start.gd` (8 tests): one home and one army a faction, every count of every size (2 to 6 on large) with
+  distinct names and colours and the home gap, rivals from the other kinds first, neutral garrisons by size and growing with
+  distance, either kind playable, same seed same campaign, a neutral garrison fights (auto-resolve both ways) and an empty
+  city is taken, 10 turns with every faction computer-played on small / medium / large with a save round trip.
+- `tests/test_new_campaign.gd` (4 tests): defaults, stepping within range and wrapping, left / right keys, preview and Start follow the
+  choices, every label and button inside 1280x800 at 18 px or more.
+- Screenshots (`build/shots/t11/`, not committed): `new_medium.png` (medium, 3 factions, seed 11), `new_large.png` (large, 6
+  factions, seed 4: six legend rows, panels still inside the screen), `first_medium.png` (turn 1 of a generated medium map,
+  the army selected: own banner, two computer homes with "about 400" strength flags, grey neutral cities).
+
