@@ -14,6 +14,37 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
+### 28. Phase 7 plan: Roster (being built, your veto)
+
+You asked to give feedback on phases 6 and 7 together, so phase 7 is being built now without stopping:
+`docs/plans/phase-7-roster.md`. Read the "Rulings" list when you have time; no answer means "go on". The ones that are my
+guesses:
+
+1. **Factions:** the Humans and the Dead get full rosters now. The Beasts (**The Briarhorn Kin**) and the Cult (**The
+   Sallow Covenant**) get four troops each and fight in quick battles only; they join the campaign in phase 8 with a hero
+   and buildings. Rename them if you like.
+2. **Humans:** Recruit becomes Spearman or Swordsman (then Halberdier); Hunter becomes Archer or Crossbowman (then
+   Longbowman, 90 m); Squire becomes Rider or Outrider (then Knight). Each promotion asks which.
+3. **Dead:** Ghoul -> Ossuary Guard, Hexer -> Gravebow, Charger -> Barrow Rider. The Charger and the Hexer stay the Dead's.
+4. **Mages:** the Humans heal (Lamp Sister) and steady (Lantern Chaplain: +1 armour, half morale loss); the Dead burn an
+   area (Corpse-Candle) and curse the strongest foe, your Captain first (Rot Cantor); the Beasts drum their charge; the
+   Cult burns an area that also hits its own men and blinds shooters. Spells ignore armour and class counters; cavalry
+   hunts mages; loose formation and forest blunt area spells. Hired in a new **Sanctum**, 2 at a time, costly.
+5. **Siege:** the Humans' **Ram** (one ram breaks a gate in about 3 minutes, an army with one assaults at once) and, later
+   in the phase, the **Mangonel** that breaks towers; the Dead's **Gravediggers** batter gates and build ladders three
+   times faster. Built in a new **Siege workshop**. Walls themselves stay unbreakable for now.
+6. **Groups:** 1 Infantry, 2 Ranged, 3 Cavalry, 4 All (as now), 5 Mages, 6 Siege; a **Split** plate splits a selected
+   group by subclass into 7, 8, 9. Eight groups at most, as in Bannerlord.
+7. **Tiers:** tier 3 needs barracks level 3 (so keep level 3).
+8. **Quick battle builder:** pick both factions and spend a gold budget on troops, walls, towers and ladders.
+
+Write under **Your comments:** what to change.
+
+**Your comments:**
+
+
+---
+
 ### 27. Play phase 6 Part 1 (your task 25 notes)
 
 Run `tools/play.sh` on `main` (it imports first). What changed, one line each, then what to try:
