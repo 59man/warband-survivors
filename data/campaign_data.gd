@@ -331,8 +331,8 @@ const MAP_CITY_NAMES := [
 ## A neutral city's garrison by its size (Ruling 9: village near the homes, town mid, city far).
 const NEUTRAL_GARRISON := {
 	village = { recruit = 40, hunter = 20 },
-	town = { recruit = 80, spearman = 40, hunter = 40 },
-	city = { spearman = 120, archer = 60, squire = 30 },
+	town = { recruit = 60, spearman = 20, hunter = 20 },
+	city = { recruit = 20, spearman = 50, archer = 20, squire = 10 },
 }
 
 ## A neutral city's buildings and the key its garrison fights under (a battle side's `faction`; not in GameData.FACTIONS, so it
@@ -426,7 +426,7 @@ const AI := {
 	min_garrison = 150,
 	first_attack_turn = 3,
 	attack_every = 2,
-	keep_home = 0.4,
+	keep_home = 0.25,
 	attack_odds = 1.3 * 1.3,
 	threat_steps = 2,
 	threat_odds = 0.5 * 0.5,

@@ -7,7 +7,7 @@ extends RefCounted
 var state: CampaignState
 var rng := RandomNumberGenerator.new() # state kept in state.rng_state; call sync_rng() after drawing
 var recruited := { } # faction -> troops hired in this session (a measure for tests/scripted_campaign.gd, not saved)
-var stats := { sieges = 0, assaults = 0, sallies = 0, starved = 0, fields = 0, deserted = { } } # sieges begun, assaults, sallies, cities that fell to hunger, field battles queued (sallies too), rounds a faction's troops deserted (faction index to count) (same use, not saved)
+var stats := { sieges = 0, assaults = 0, sallies = 0, starved = 0, fields = 0, deserted = { }, attacks = [] } # sieges begun, assaults, sallies, cities that fell to hunger, field battles queued (sallies too), rounds a faction's troops deserted (faction index to count), attacks on another faction's defended city ({turn, by, on}: a siege begun or a battle at an unwalled city) (same use, not saved)
 
 
 static func create(campaign_seed: int) -> Campaign:
@@ -492,6 +492,8 @@ func move_army(army: int, to_node: int) -> Dictionary:
 ## from outside the city. Walled: it stops on the node and begins or joins the siege.
 func _approach_city(a: Dictionary, node: int, city: int, defenders: Array[int]) -> Dictionary:
 	var ct: Dictionary = state.cities[city]
+	if ct.owner >= 0:
+		stats.attacks.append({ turn = state.turn, by = a.faction, on = ct.owner })
 	if ct.buildings.get("wall", 0) <= 0:
 		return _start_battle("siege", node, city, [a.id], ct.owner, defenders)
 	a.node = node

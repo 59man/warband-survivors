@@ -7,7 +7,9 @@ extends SceneTree
 ## storms the city whenever it can, else waits. The computer plays the rest (CampaignAI: builds, picks its fights by
 ## odds, defends). A battle with a person is calculated when the odds are AUTO_RESOLVE_ODDS or better, else fought by
 ## BattleSim at size 0.25 with every side "ai". Prints a CAMPAIGN line (winner, battles, cities taken, troops hired per
-## faction) and a CAMPAIGN_MAP line (cities each faction holds at turn 30 and at the end, "-1" for unclaimed).
+## faction) and a CAMPAIGN_MAP line (cities each faction holds at turn 30 and at the end, "-1" for unclaimed; unclaimed
+## cities at turns 40 and 60, the first turn a computer faction attacked or took another faction's city, cities that
+## changed hands after turn 30, the first turn a faction was out).
 
 const SIZE := 0.25
 const BATTLE_CAP := 20.0 * 60.0 # sim seconds
@@ -43,6 +45,10 @@ func _initialize() -> void:
 		s.rng_state = rng.state
 		c = Campaign.from_state(s)
 	var at30 := "" # cities per faction when turn 30 begins
+	var neutral := { } # turn (40, 60) -> unclaimed cities when it begins
+	var first_attack := -1 # first turn a computer faction attacked (Campaign.stats.attacks) or took another faction's city
+	var late := 0 # cities that changed hands after turn 30
+	var first_out := -1 # first turn a faction was out (no city)
 	var fought := 0
 	var calculated := 0
 	var result := "none"
@@ -53,7 +59,8 @@ func _initialize() -> void:
 	var owners_seen: Array[int] = []
 	for city in c.state.cities:
 		owners_seen.append(city.owner)
-	var empty: Array[String] = [] # factions alive with no troops anywhere from turn 20 on: a failure
+	var empty: Array[String] = [] # factions stuck alive with no troops: a failure (see below)
+	var was_empty := { } # faction -> true when it had no troops at the last 10-turn sample
 	var troops := [] # "turn:humans/dead" men (armies and garrisons) every 10 turns, to see whether upkeep bleeds a side dry
 	var army_ids := { } # faction -> {army id: true}, every army it had
 	var peak := { } # faction -> most armies at once
@@ -63,6 +70,14 @@ func _initialize() -> void:
 		var r := c.advance()
 		if at30 == "" and c.state.turn >= 30:
 			at30 = _held(c)
+		for t: int in [40, 60]:
+			if not neutral.has(t) and c.state.turn >= t:
+				neutral[t] = c.state.cities.filter(func(ct: Dictionary) -> bool: return ct.owner < 0).size()
+		for at: Dictionary in c.stats.attacks:
+			if first_attack < 0 and not c.is_human(at.by):
+				first_attack = at.turn
+		if first_out < 0 and c.state.factions.any(func(f: Dictionary) -> bool: return not f.alive):
+			first_out = c.state.turn
 		var now := { }
 		for a: Dictionary in c.state.armies:
 			if not army_ids.has(a.faction):
@@ -79,6 +94,12 @@ func _initialize() -> void:
 		for i in c.state.cities.size():
 			if c.state.cities[i].owner != owners_seen[i]:
 				changes += 1
+				late += 1 if c.state.turn > 30 else 0
+				if (
+					first_attack < 0 and owners_seen[i] >= 0 and c.state.cities[i].owner >= 0
+					and not c.is_human(c.state.cities[i].owner)
+				):
+					first_attack = c.state.turn
 				taken[c.state.cities[i].owner] = taken.get(c.state.cities[i].owner, 0) + 1
 				owners_seen[i] = c.state.cities[i].owner
 		if r.kind == "over":
@@ -105,8 +126,12 @@ func _initialize() -> void:
 				var by: Array[String] = []
 				for f in c.state.factions.size():
 					by.append(str(Campaign.men(c.troops(f))))
-					if c.state.turn >= 20 and c.state.factions[f].alive and Campaign.men(c.troops(f)) == 0:
+					# Stuck: alive with no troops at two samples in a row from turn 20 on. One sample is a faction that lost
+					# its garrison and its barracks and is building and hiring again.
+					var none: bool = c.state.factions[f].alive and Campaign.men(c.troops(f)) == 0
+					if c.state.turn >= 20 and none and was_empty.get(f, false):
 						empty.append("%s at turn %d" % [c.state.factions[f].key, c.state.turn])
+					was_empty[f] = none
 				troops.append("%d:%s" % [c.state.turn, "/".join(by)])
 			if r.faction == 0:
 				shared += _hostile_on_one_node(c)
@@ -140,7 +165,10 @@ func _initialize() -> void:
 	)
 	print("CAMPAIGN_TROOPS seed=%d troops=%s (turn:men of each faction)" % [seed, " ".join(troops)])
 	print(
-		"CAMPAIGN_MAP seed=%d size=%s map_seed=%d factions=%d turn=%d winner=%d cities_turn30=%s cities_end=%s"
+		(
+			"CAMPAIGN_MAP seed=%d size=%s map_seed=%d factions=%d turn=%d winner=%d cities_turn30=%s cities_end=%s"
+			+ " neutral_t40=%s neutral_t60=%s first_attack=%d changes_after30=%d first_out=%d"
+		)
 		% [
 			seed,
 			size if size != "" else "fixed",
@@ -150,6 +178,11 @@ func _initialize() -> void:
 			winner,
 			at30 if at30 != "" else "-",
 			_held(c),
+			neutral.get(40, "-"),
+			neutral.get(60, "-"),
+			first_attack,
+			late,
+			first_out,
 		]
 	)
 	var dry: Array[String] = []
@@ -162,7 +195,9 @@ func _initialize() -> void:
 		% [seed, c.stats.sieges, c.stats.assaults, c.stats.sallies, c.stats.starved]
 	)
 	for f in c.state.factions.size():
-		if c.state.factions[f].alive and Campaign.men(c.troops(f)) == 0:
+		# The person's faction that just lost its home (result loss) may hold a city with no troops: that is how it lost.
+		var lost: bool = result == "loss" and c.state.factions[f].controller == "human"
+		if c.state.factions[f].alive and Campaign.men(c.troops(f)) == 0 and not lost:
 			empty.append("%s at the end" % c.state.factions[f].key)
 	if not empty.is_empty():
 		print("FAIL scripted campaign: a faction is alive with no troops anywhere: ", ", ".join(empty))
