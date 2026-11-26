@@ -460,12 +460,15 @@ func strength_pips(army: int) -> int:
 ## person's) with a `target` (the plan it marches to, kept until it arrives) at most CampaignData.ATTACK_WARN_STEPS road
 ## steps from one of the viewer's cities. Each is {army (id), faction, target (node), city (the target's name, "the
 ## road" for a node with none), path (nodes, from the army to the target: the road it marches), pips, turns (turns to
-## get there, ARMY_MOVES steps a turn)}.
+## get there, ARMY_MOVES steps a turn)}. A march to one of its own cities is no attack.
 func attack_marks(viewer: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for a: Dictionary in state.armies:
 		if a.faction == viewer or a.target < 0:
 			continue
+		var own := state.city_at(a.target)
+		if own >= 0 and state.cities[own].owner == a.faction:
+			continue # a march to one of its own cities is no attack
 		var road := path(a.node, a.target)
 		if road.size() < 2:
 			continue # it is there, or no road leads there

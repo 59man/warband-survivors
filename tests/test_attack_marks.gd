@@ -144,6 +144,36 @@ func test_arrow_only_for_a_foe_army_near_a_viewer_city() -> void:
 	T.eq(c.attack_marks(0).size(), 0, "the viewer's own army marching home has no arrow")
 
 
+func test_no_arrow_for_a_march_to_its_own_city() -> void:
+	var c := _bare()
+	var home: int = c.state.factions[0].home
+	var city := -1
+	for i in c.state.cities.size():
+		if (
+			c.state.cities[i].node != home
+			and _near(c, c.state.cities[i].node, 0) <= CampaignData.ATTACK_WARN_STEPS
+		):
+			city = i
+			break
+	T.ok(city >= 0, "the map has a city within %d steps of the viewer's home" % CampaignData.ATTACK_WARN_STEPS)
+	c.state.cities[city].owner = 1
+	var target: int = c.state.cities[city].node
+	var from := -1
+	for n in c.map().nodes.size():
+		if c.path(n, target).size() >= 3:
+			from = n
+			break
+	T.ok(from >= 0, "the map has a node 2 or more steps from the city")
+	var id := c.add_army(1, from, _men(100))
+	c.state.armies[c.army_index(id)].target = target
+	T.eq(c.attack_marks(0).size(), 0, "a march to its own city is no attack")
+	T.eq(c.turn_report(0), [], "and no report line")
+	c.state.cities[city].owner = -1
+	var marks := c.attack_marks(0)
+	T.eq(marks.size(), 1, "the same march on an unclaimed city is an attack")
+	T.eq(marks[0].army, id, "it is that army's")
+
+
 func test_arrow_for_an_army_that_stands_on_its_target_is_none() -> void:
 	var c := _bare()
 	var home: int = c.state.factions[0].home
