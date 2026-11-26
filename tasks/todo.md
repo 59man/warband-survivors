@@ -186,7 +186,14 @@ grey-rectangle town plan, plain battle ground).
   and colours in battle, map marks computed once, map view kept, unknown ground kinds). Selfcheck on `phase-6` 1046 tests
   exit 0. All 9 generated scripted campaigns end with a winner (turns 26-61); the fixed map: the Dead take the bot's home
   at turn 7 (balance question for the owner's 6 + 7 play task). Numbers `docs/decisions.md` "Muster, attack marks and
-  saves". **NEXT ACTION:** write the phase 7 (Roster) plan and build it without an approval stop.
+  saves".
+  **Phase 7 (Roster) BUILDING 2026-11-26**: plan `docs/plans/phase-7-roster.md` (f680c89, 17 tasks, Part 1 Tasks 0-12, Part 2
+  13-16), owner veto task 28. Branch `phase-7`, worktree `.claude/worktrees/phase-7`, notes `docs/plans/phase-7-notes.md`.
+  Task 0 baselines being recorded (preset state hashes at 600 steps, seed 1: skirmish 1801860059, last_stand 2598739633,
+  mirror 1487702040, field 1497786011, siege 1262627781, defence 154240179, crossing 1077944523). Tasks 7 (Human models,
+  worktree `p7-t7`) and 8 (Dead models + building pictures, `p7-t8`) building with tier-careful agents. **NEXT ACTION:**
+  finish Task 0 notes, then Task 1 (classes as data, tier-deep) in its own worktree; merge 7 and 8 when they report.
+  Use `or-agent` for the plan's "Delegation: yes" pieces.
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
   build it without an approval stop (rulings open to veto in an owner task); then ONE owner play task for 6 + 7.
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
