@@ -17,6 +17,11 @@ const SUPPORT_BASE := 400
 const OVER_SUPPORT_UPKEEP := 3
 const DESERT_SHARE := 0.05
 const ARMY_MOVES := 2 # road steps per turn
+## Strength pips on an army's pin (Campaign.strength_pips): its Lanchester strength over the median army's, under
+## PIP_EDGES[0] is one pip, then one more at each edge, so the median army (ratio 1) has three and 5 is over the last
+## edge. Strength is squared in the numbers: 0.35 is 0.6 of the median army's men, 2.8 is 1.7 times.
+const PIP_EDGES := [0.35, 0.7, 1.4, 2.8]
+const ATTACK_WARN_STEPS := 3 # a foe army whose target is this many road steps (or fewer) from one of your cities is drawn and reported
 const CAPTAIN_COST := 200 # gold to raise an army in a city with barracks (Campaign.raise_army); 1 + cities held at most
 ## Leaders of raised armies per faction key (GameData.FACTIONS): a living army of the faction never shares a name while
 ## one is free. Our own names, grimdark in mood. A faction with no entry here raises unnamed armies (Campaign.army_name).

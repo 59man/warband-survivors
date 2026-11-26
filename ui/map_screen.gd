@@ -64,6 +64,7 @@ const FEATURE_SIZE := Vector2(11.0, 20.0) # drawings in a generated map's featur
 const FEATURE_MARGIN := 4.0 # px they keep from roads and rivers
 const FEATURE_KEEP := 2 # keep level whose castle they keep clear of
 const FEATURE_HEAD := 64.0 # px kept clear above a castle (a banner stands there)
+const PIP_STEP := 11.0 # px between strength pips under a banner
 const CROSSING_LEN := 34.0 # px a bridge or ford mark runs along the road
 
 var c: Campaign
@@ -117,6 +118,11 @@ var _scroll: ScrollContainer
 var _msg: Label
 var _open_city: Button
 var _confirm: ConfirmDialog
+var _report: PanelContainer # the start-of-turn list of foe armies marching on you (Campaign.turn_report)
+var _report_lines: VBoxContainer
+var _report_close: Button
+var _report_camp: Campaign # the campaign and turn it was last shown for: open() shows it once a turn, Close keeps it shut
+var _report_key := ""
 var _yes: Button
 var _no: Button
 var _help: CampaignHelp
@@ -140,6 +146,7 @@ func open(camp: Campaign) -> void:
 	_focus_node = c.state.factions[c.state.current].home
 	node_buttons[_focus_node].grab_focus()
 	_update_panel()
+	_show_report()
 
 
 ## Redraw everything from the campaign state.
@@ -513,6 +520,7 @@ func _build() -> void:
 	else:
 		_deco = _place_decoration()
 	_build_panel()
+	_build_report()
 	_build_confirm()
 	_help = CampaignHelp.new() # last: over everything
 	add_child(_help)
@@ -727,6 +735,78 @@ func _build_confirm() -> void:
 	add_child(_confirm)
 	_yes = _confirm.yes
 	_no = _confirm.no
+
+
+## The foe armies' marches on the faction whose turn it is, as screen points along the roads they will take (the same
+## nodes as Campaign.path from the army to its target); one arrow each.
+func attack_arrows() -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for m: Dictionary in c.attack_marks(c.state.current):
+		var pts := PackedVector2Array()
+		for n: int in m.path:
+			pts.append(node_pos(n))
+		out.append(pts)
+	return out
+
+
+func report_open() -> bool:
+	return _report.visible
+
+
+func report_lines() -> PackedStringArray:
+	var out := PackedStringArray()
+	for l: Label in report_labels():
+		out.append(l.text)
+	return out
+
+
+func report_labels() -> Array[Label]:
+	var out: Array[Label] = []
+	for l in _report_lines.get_children():
+		out.append(l)
+	return out
+
+
+func report_close_button() -> Button:
+	return _report_close
+
+
+func report_rect() -> Rect2:
+	return Rect2(_report.global_position, _report.size)
+
+
+## A dismissable parchment panel in the corner of the map: who marches on you, one line each.
+func _build_report() -> void:
+	_report = PanelContainer.new()
+	_report.name = "Report"
+	_report.visible = false
+	_report.position = MAP_RECT.position + Vector2(14, 14)
+	add_child(_report)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	_report.add_child(box)
+	UiTheme.heading(box, "Marching on you")
+	_report_lines = VBoxContainer.new()
+	box.add_child(_report_lines)
+	_report_close = UiTheme.button(box, "Close", Vector2(120, 44))
+	_report_close.focus_mode = Control.FOCUS_NONE # the map keeps the focus; Esc closes it too
+	_report_close.pressed.connect(func() -> void: _report.visible = false)
+
+
+## At the start of a turn (open), once for each campaign and turn: lists the foe armies marching on this faction's cities.
+func _show_report() -> void:
+	var key := "%d/%d" % [c.state.turn, c.state.current]
+	if _report_camp == c and key == _report_key:
+		return
+	_report_camp = c
+	_report_key = key
+	_clear(_report_lines)
+	for line in c.turn_report(c.state.current):
+		var l := UiTheme.label(_report_lines, line)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 380
+	_report.visible = _report_lines.get_child_count() > 0
+	_report.reset_size()
 
 
 ## City buttons cover their castle (which grows with the keep) and the name under it.
@@ -1025,6 +1105,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		_ask_end_turn()
 	elif e.is_action_pressed(&"map_city", false):
 		_open(_focus_node)
+	elif e.is_action_pressed(&"ui_cancel", false) and _report.visible:
+		_report.visible = false # Esc closes the report first
 	elif (
 		e.is_action_pressed(&"ui_cancel", false)
 		and (selected >= 0 or not e.is_action_pressed(&"pause", false))
@@ -1338,6 +1420,12 @@ func _draw_top() -> void:
 				n + 1,
 			)
 	_draw_path(ci)
+	var seed: int = c.map().seed
+	var arrows := attack_arrows()
+	for k in arrows.size():
+		var pts := arrows[k]
+		Ink.line(ci, pts, 5.0, Color(Ink.FRESH, 0.9), seed + k * 17, 1.4)
+		_arrow_head(ci, pts)
 	var font := UiTheme.font("bold")
 	var order: Array = _pin_base.keys()
 	order.sort_custom(
@@ -1357,6 +1445,7 @@ func _draw_top() -> void:
 			col = col.darkened(SPENT_DARKEN)
 		var base: Vector2 = _glide.get(id, _pin_base[id])
 		var flag := Ink.banner_pin(ci, base, col, marker_text(id), font, MARK_FONT, id == selected, id)
+		_draw_pips(ci, flag, c.strength_pips(id))
 		if not stack.is_empty() and not _glide.has(id):
 			_draw_badge(ci, Vector2(flag.end.x + 10.0, flag.position.y), stack.size(), font)
 	_draw_focus(ci)
@@ -1400,6 +1489,11 @@ func _draw_path(ci: CanvasItem) -> void:
 		Ink.line(ci, reach, 6.0, Ink.FRESH, selected * 31 + _focus_node, 1.4)
 	if rest.size() > 1:
 		Ink.dotted(ci, rest, Color(Ink.FRESH, 0.7), selected + _focus_node, 4.0, 10.0, 8.0)
+	_arrow_head(ci, pts)
+
+
+## The arrowhead at the end of a march drawn as the points `pts`, in fresh red ink.
+func _arrow_head(ci: CanvasItem, pts: PackedVector2Array) -> void:
 	var tip := pts[pts.size() - 1]
 	var dir := (tip - pts[pts.size() - 2]).normalized()
 	tip -= dir * 10.0
@@ -1408,6 +1502,16 @@ func _draw_path(ci: CanvasItem) -> void:
 		PackedVector2Array([tip + dir * 6.0, tip - dir * 12.0 + side, tip - dir * 12.0 - side]),
 		Ink.FRESH,
 	)
+
+
+## A strength mark under a banner's flag `flag`: a small parchment tag with `pips` ink dots (Campaign.strength_pips).
+func _draw_pips(ci: CanvasItem, flag: Rect2, pips: int) -> void:
+	var tag := Rect2(0.0, flag.end.y + 3.0, pips * PIP_STEP + 6.0, 14.0)
+	tag.position.x = flag.get_center().x - tag.size.x / 2.0
+	ci.draw_rect(tag, Color(Ink.PAPER, 0.95))
+	ci.draw_rect(tag, Ink.INK, false, 1.5)
+	for k in pips:
+		ci.draw_circle(tag.position + Vector2(3.0 + PIP_STEP * (k + 0.5), 7.0), 3.6, Ink.INK, true, -1.0, true)
 
 # ---- the side panel ----
 

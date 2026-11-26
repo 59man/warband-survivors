@@ -511,3 +511,60 @@ it marches every 6 turns at the nearest city). Every size "never ends" in 80 tur
 stay empty and gather buildings. No `AI` number within reason changes that (the odds are short by a factor of 3 to 5); it needs
 an economy or army-gathering rule (armies that join up, building fewer things in villages), which is past Ruling 11. Balance is
 the owner's call.
+
+
+## Task 13: Seeing an attack coming
+
+**What was built.**
+- `Campaign.median_strength()`, `Campaign.pips_for(ratio)` (static) and `Campaign.strength_pips(army_id) -> int` (`campaign/campaign.gd`).
+  Strength is `AutoResolve.strength(units, hero)` (Lanchester, no field or morale weights). The **median army** is the median of
+  the strength of every army on the map now, of every faction (the mean of the middle two when the count is even); a lone
+  army is its own median. Pips: the army's strength over the median's, one pip under `CampaignData.PIP_EDGES[0]` and one more at
+  each edge reached, edges `[0.35, 0.7, 1.4, 2.8]`: the median army has 3, over 2.8 is 5 (strength is squared in the men: 0.35 is
+  0.59 of the median's men, 2.8 is 1.67 times). No army to compare (all empty): ratio 1, 3 pips.
+- `Campaign.attack_marks(viewer) -> Array[Dictionary]`: every army of another faction (computer or person: the viewer is any
+  faction, never "the" human) with a `target` >= 0 that is not on its own node, whose target is at most
+  `CampaignData.ATTACK_WARN_STEPS` (3) road steps from one of the viewer's cities (a target that is the city itself is 0
+  steps). Each: `{army, faction, target, city (the target's name, "the road" for a node with none), path, pips, turns}`;
+  `path` is `Campaign.path(army node, target)`, the road `move_army` walks; `turns` is `ceil(steps / ARMY_MOVES)`. Sorted by
+  turns, then army id. It only reads `target`; the AI is untouched.
+- `Campaign.turn_report(viewer) -> Array[String]`: one line per mark, `"<faction> (<pips>) marches on <city>, about N turns"`
+  ("about 1 turn" for one).
+- `ui/map_screen.gd`: every banner pin (own and foe) gets a small parchment tag under the flag with 1 to 5 ink dots
+  (`_draw_pips`); each mark is a red ink arrow along its path (`attack_arrows()`, screen points of the path nodes; the same
+  wobble line and arrowhead as the selected army's march, now `_arrow_head`), drawn under the pins. The report is a dismissable
+  parchment panel "Marching on you" in the top left of the map frame (`_build_report`, `_show_report`): `open()` shows it
+  once for each campaign and turn (`"turn/faction"` key), so a return from a battle or a town does not open it again; Close
+  or Esc dismisses it (Esc closes it before it clears a selection). No panel when no army marches on you.
+- `ui/campaign_help.gd`: a paragraph on the dots, the arrow and the panel, on the second page, renamed "SIEGES AND MARCHES".
+  Dev: `tests/render_map_shot.gd --attack` sends every other faction's first army at the viewer's home from 4 or 5 steps off
+  (the first twice the men, the second half), for the shots.
+
+**What differs from the plan**
+- The help paragraph is on the sieges page, not the map page: the map page was 16 px too tall for 1280x800 with it
+  (`test_the_campaign_help_has_pages_that_fit`).
+- `strength_pips` takes an army id (like `army_name` and `can_march`), not the Dictionary.
+- A target that is not a city (a person's foe in hot seat may march anywhere) reads "marches on the road"; the computer's
+  targets are always cities.
+- The report is not repeated on a return to the map within the same turn, and is not saved (it is recomputed on the next `open`).
+- `tests/render_map_shot.gd` builds generated maps with `Campaign.generated` (the real generator) instead of the old
+  `tests/gen_campaign.gd` helper: that helper repeats the START factions (Humans, Dead, Humans), so a third faction showed as a
+  second "Lantern Holds" in the viewer's colour in the attack shot. Edit made by `or-agent` (OpenRouter, particle-1, free),
+  checked by the main session; the shot was re-taken and looked at (the rival is now the purple Ashen Choir).
+
+**Evidence**
+- `tests/test_attack_marks.gd` (15 tests, red first: no `strength_pips`, `attack_marks`, `PIP_EDGES`; green): pip edges
+  (just under and at each), weak (20 men) / median (100) / strong (500) armies give 1 / 3 / 5, median of one and of two armies,
+  a hero never lowers the pips; arrow only for a foe army whose target is 3 steps from a viewer city (not 4), none for the
+  viewer's own army, an army with no target, or one standing on its target; a third faction counts; the arrow's nodes equal
+  `Campaign.path` and the screen's points equal `node_pos` of them; the report line text and its "turn" / "turns", soonest
+  first; the panel opens at the turn start, Close shuts it, it stays shut for that turn and opens on the next; none without
+  an attack; inside the frame and at 18 px or more. States are `Campaign.generated(5, "medium", "humans", 3)` with armies
+  added by `add_army` and `target` set to a city node, as the AI stores it.
+- `--only=attack_marks`: `TESTS passed=15 failed=0`; `--only=map`: `passed=98 failed=0`; `--only=help`: `passed=17 failed=0`.
+- Screenshots (`build/shots/t13/`, not committed, each looked at): `attack_medium.png` (medium map seed 5, three factions, the
+  viewer's Gallowmere with two foe armies marching on it: the Hollow Host with 5 dots (twice the men) from the north, a
+  1-dot army from Lanternfall; red arrows along the roads, arrowheads at Gallowmere, the report panel with both lines, "about 2
+  turns" and "about 3 turns", the own 160-man army with 3 dots), `fixed.png` (fixed map, turn 1: unchanged but for the 3-dot tag
+  under the Humans' banner; no report). Seen: dots and tags read at 1280x800; the report panel covers the top left of the map
+  (it can be closed) and may hide a pin there.

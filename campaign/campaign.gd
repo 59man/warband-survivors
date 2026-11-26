@@ -423,6 +423,89 @@ func path(from_node: int, to_node: int) -> Array[int]:
 	return out
 
 
+# ---- seeing an attack coming ----
+
+
+## The Lanchester strength (AutoResolve.strength) of the median army on the map now: every faction's armies, troops and
+## hero, sorted; the middle one, or the mean of the middle two when there are an even number. 0 with no army.
+func median_strength() -> float:
+	var all: Array[float] = []
+	for a: Dictionary in state.armies:
+		all.append(AutoResolve.strength(a.units, a.hero))
+	if all.is_empty():
+		return 0.0
+	all.sort()
+	var mid := all.size() >> 1
+	return all[mid] if all.size() % 2 == 1 else (all[mid - 1] + all[mid]) / 2.0
+
+
+## 1 to 5 pips for a strength over the median's (CampaignData.PIP_EDGES): one, and one more at each edge it reaches.
+static func pips_for(ratio: float) -> int:
+	var pips := 1
+	for edge: float in CampaignData.PIP_EDGES:
+		if ratio >= edge:
+			pips += 1
+	return pips
+
+
+## The strength mark of an army (by id): 1 to 5 pips, 3 for the median army. Strength is squared in the troops, so 5 is
+## about 1.7 times the median's men and 1 is under 0.6 of them. With no army to compare (all of them empty) it is 3.
+func strength_pips(army: int) -> int:
+	var a: Dictionary = state.armies[army_index(army)]
+	var median := median_strength()
+	return pips_for(AutoResolve.strength(a.units, a.hero) / median if median > 0.0 else 1.0)
+
+
+## The foe armies marching on `viewer`'s cities, soonest first: every army of another faction (a computer's or a
+## person's) with a `target` (the plan it marches to, kept until it arrives) at most CampaignData.ATTACK_WARN_STEPS road
+## steps from one of the viewer's cities. Each is {army (id), faction, target (node), city (the target's name, "the
+## road" for a node with none), path (nodes, from the army to the target: the road it marches), pips, turns (turns to
+## get there, ARMY_MOVES steps a turn)}.
+func attack_marks(viewer: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for a: Dictionary in state.armies:
+		if a.faction == viewer or a.target < 0:
+			continue
+		var road := path(a.node, a.target)
+		if road.size() < 2:
+			continue # it is there, or no road leads there
+		var near := false
+		for ct: Dictionary in state.cities:
+			var gap := path(a.target, ct.node).size() - 1
+			if ct.owner == viewer and gap >= 0 and gap <= CampaignData.ATTACK_WARN_STEPS:
+				near = true
+				break
+		if near:
+			out.append(
+				{
+					army = a.id,
+					faction = a.faction,
+					target = a.target,
+					city = state.map.nodes[a.target].city if state.map.nodes[a.target].city != "" else "the road",
+					path = road,
+					pips = strength_pips(a.id),
+					turns = ceili((road.size() - 1) / float(CampaignData.ARMY_MOVES)),
+				},
+			)
+	out.sort_custom(
+		func(x: Dictionary, y: Dictionary) -> bool:
+			return x.turns < y.turns or (x.turns == y.turns and x.army < y.army),
+	)
+	return out
+
+
+## The start-of-turn report for `viewer`: one line a foe army marching on it ("<faction> (<pips>) marches on <city>,
+## about N turns"), soonest first. Empty when none.
+func turn_report(viewer: int) -> Array[String]:
+	var out: Array[String] = []
+	for m: Dictionary in attack_marks(viewer):
+		out.append(
+			"%s (%d) marches on %s, about %d %s"
+			% [faction_name(m.faction), m.pips, m.city, m.turns, "turn" if m.turns == 1 else "turns"],
+		)
+	return out
+
+
 ## Walks an army up to its moves_left steps towards a node. Stops on a hostile army (field battle). Onto a walled
 ## enemy city it stops on the node and besieges it (returns {kind = "siege_started"|"siege_joined", city}, no battle);
 ## the siege is advanced by _new_round and fought by assault(). An enemy city with no garrison and no defending army on
