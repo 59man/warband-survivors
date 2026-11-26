@@ -651,3 +651,39 @@ army-gathering rule that note asked for.
 **Evidence**
 - Before the test: a probe on `phase-6` loaded each of v3 to v6 and played a turn (turn 6 to 7) with no error.
 - `--only=save_versions`: `TESTS passed=3 failed=0`; with v4.save moved away and a garbage v9.save added: 2 failed, as meant.
+
+## Fix round (Part 2 review): findings 1, 2, 4, 5
+
+Whole-Part-2 review by a fresh `tier-deep` reviewer (2026-11-26): 3 confirmed bugs, 3 smaller findings, nits. Findings 3 and 6
+and the map-screen nits: next section. These four were written by `or-agent` (OpenRouter: deepseek-v4.1-flash for 1 and 2,
+particle-1 free for 4 and 5; about $0.01 in all) from briefs by the main session, which reviewed every diff and checked that
+each new regression test fails without its fix.
+- **1. A conquering army stranded in a village** (`CampaignAI._garrison_if_home`): an army with no hero that took an empty
+  village merged into its garrison at once, and a garrison without barracks never sends a sortie, so the men stayed there for
+  good (large map 3 at turn 81: about 3500 of one faction's men in villages with barracks 0, its muster 505). Now an army joins
+  a garrison only in its faction's muster city (any own city while it has none); elsewhere it stays an army and `_plan` sends it
+  to the muster. Test `test_a_conquering_army_does_not_stay_in_a_village_without_barracks` (red without the fix: 3 failures).
+- **2. Attack warning for a march home** (`Campaign.attack_marks`): `target` is also the muster or an own city, so a foe army
+  walking home near your border got a red arrow and "marches on <its own city>". Such a march is skipped now. Test
+  `test_no_arrow_for_a_march_to_its_own_city` (red without the fix; it also checks that the same march on an unclaimed city
+  still warns).
+- **4.** The campaign help's map page names the wheel zoom and drag pan of a generated map.
+- **5.** The victory panel said "<faction> now holds every city", false on a generated map where unclaimed cities may remain
+  (`_check_over`); now "<faction> has beaten every other faction".
+- Nit: `test_pips_follow_the_hero` also asserts that the hero adds strength (its `>=` alone passed with the hero ignored).
+- Not fixed, listed for later: `sortie_odds` counts a third faction's besiegers on the node as defenders; `Campaign.generated`
+  crashes if `MapGen.make` fails 100 tries (never seen, at most 17); two factions of one kind may share captain names;
+  `UNOWNED` is defined three times. Dropped: "a negative map seed always gives fords" (wrong: `-2 % 2 == 0` in GDScript).
+
+**Evidence (scripted campaigns, `--seed=1`, after fix 1)**: every run exit 0, no SCRIPT ERROR.
+
+| map | winner, turn | before fix 1 (Task 12b) |
+|---|---|---|
+| fixed | f1 (the Dead), 7 | f1, 8 |
+| small 1 / 2 / 3 | f1 46 / f0 30 / f1 39 | f1 49 / f0 30 / f1 49 |
+| medium 1 / 2 / 3 | f1 38 / f1 26 / f1 35 | f2 61 / f1 56 / f1 64 |
+| large 1 / 2 / 3 | f3 61 / f3 60 / f2 50 | f3 61 / f3 69 / none, 81 |
+
+9 of 9 generated campaigns end with a winner (was 8). Campaigns are shorter: the freed men fight. The computer beats the
+scripted bot (f0) in 8 of 9 and on the fixed map at turn 7; the bot hoards gold and marches every 6 turns, so this says the
+computer is hard on a passive player, not how a person fares. Balance is the owner's call (his play task).
