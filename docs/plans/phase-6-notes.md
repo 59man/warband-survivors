@@ -511,3 +511,30 @@ it marches every 6 turns at the nearest city). Every size "never ends" in 80 tur
 stay empty and gather buildings. No `AI` number within reason changes that (the odds are short by a factor of 3 to 5); it needs
 an economy or army-gathering rule (armies that join up, building fewer things in villages), which is past Ruling 11. Balance is
 the owner's call.
+
+## Task 14: Saves across versions
+
+**What was built.**
+- `tests/saves/v3.save` to `v6.save`: real save files, one per kept version (`CampaignData.SAVE_OLDEST` 3 to `SAVE_VERSION` 6), each
+  written by the game at that version (a detached checkout of the last commit before the next version bump, running the same
+  script): a new campaign `Campaign.create(1)` after five rounds, on the person's turn 6.
+- `tests/test_save_versions.gd` (3 tests): every version from `SAVE_OLDEST` to `SAVE_VERSION` has its file (so raising the version
+  without a new file fails the self-check); each file loads with no error, at turn 6, with cities, armies and a map; each plays
+  one turn (turn 7, the person's turn again) and has the fields added since (`leader` on armies, `slots` on cities).
+- `tests/make_save_fixture.gd`: dev script that writes `tests/saves/v<SAVE_VERSION>.save`; run it after raising the version.
+
+**What differs from the plan**
+- No `SaveGame.migrate(data, from_version)`: every kept version already loads and plays through `CampaignState.from_dict`, which
+  gives each field missing in an older save its default (versions 4 `leader`, 5 `slots`, 6 `map`: an old save gets the fixed map).
+  A migration step is added when a change cannot be expressed as a default.
+- The saves are the binary files the game writes (what a player has on disk), not JSON of the Dictionary: the test loads them
+  through the same `SaveGame.load_slot` path as the load menu, with no conversion step that could hide a difference.
+- "Too old gives the message, no crash" was already tested (`tests/test_campaign_state.gd::test_old_version_refused`, the load
+  menu shows `SaveGame.message("old_version")`); not duplicated.
+- `tests/test_save_versions.gd` was written by `or-agent` (OpenRouter, deepseek-v4.1-flash, about $0.002, 33 s; the free model was
+  rate-limited upstream) from a brief by the main session, which reviewed it and checked it fails with a save file missing (v4)
+  and with a damaged file present.
+
+**Evidence**
+- Before the test: a probe on `phase-6` loaded each of v3 to v6 and played a turn (turn 6 to 7) with no error.
+- `--only=save_versions`: `TESTS passed=3 failed=0`; with v4.save moved away and a garbage v9.save added: 2 failed, as meant.
