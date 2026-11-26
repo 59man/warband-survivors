@@ -175,6 +175,12 @@ grey-rectangle town plan, plain battle ground).
   campaign.gd, campaign_help, test_attack_marks.gd, notes). **NEXT ACTION:** resume Task 12b and Task 13 with agents in
   those worktrees (review the diff first, keep what is right), merge both, then Task 14 (saves), then Task 15 (close);
   then phase 7 (Roster) without an approval stop; then ONE owner play task for phases 6 + 7.
+  2026-11-26: Tasks 12b (de801b1: muster city, the muster -1 bug fixed, 6 AI tests updated, 8 of 9 generated campaigns end
+  with a winner), 13 (ae0aa4d: pips, arrows, report) and 14 (da4f0e6: real save files v3-v6 in `tests/saves`, no migrate
+  step needed) committed and MERGED into `phase-6` (944ac4f). Coding jobs now go partly to cheap OpenRouter models via
+  `or-agent` (model-router skill, section "OpenRouter workers"). For the owner's play task: on the FIXED map the bot's
+  Humans now lose their home at turn 8 (was: no winner at turn 81), most likely the bigger sorties (`AI.keep_home` 0.25);
+  a balance call for him. **NEXT ACTION:** Task 15 (close): whole-Part-2 review, docs, merge to `main`; then phase 7.
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
   build it without an approval stop (rulings open to veto in an owner task); then ONE owner play task for 6 + 7.
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
