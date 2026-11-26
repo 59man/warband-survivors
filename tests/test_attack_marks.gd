@@ -119,6 +119,10 @@ func test_pips_follow_the_hero() -> void:
 	c.add_army(2, 0, _men(100))
 	var led := c.add_army(2, 0, _men(100), "hero")
 	T.ok(c.strength_pips(led) >= c.strength_pips(plain), "a hero never makes an army weaker")
+	T.ok(
+		AutoResolve.strength({ spearman = 100 }, "hero") > AutoResolve.strength({ spearman = 100 }, ""),
+		"the hero adds strength",
+	)
 
 
 func test_arrow_only_for_a_foe_army_near_a_viewer_city() -> void:
