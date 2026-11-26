@@ -394,7 +394,7 @@ func order_units(
 	_new_band(side, own, order, p, f, width, shape)
 
 
-## Give `order` to a group ("inf", "rng", "cav" or "all"): order_units on its living units.
+## Give `order` to a group (a GameData.CLASSES key or "all"): order_units on its living units.
 func give_order(side: int, group: String, order: int, point := Vector2.ZERO) -> void:
 	order_units(side, group_ids(side, group), order, point)
 
@@ -403,7 +403,15 @@ func give_order(side: int, group: String, order: int, point := Vector2.ZERO) -> 
 ## on a wall unless `with_wall`: a person's selection has them (they take orders: wall_order, or down the stairs), the
 ## computer's group orders leave its wall posts alone.
 func group_ids(side: int, group: String, with_wall := false) -> Array[int]:
-	var gs := _groups(group)
+	return _class_ids(side, _groups(group), with_wall)
+
+
+## Living units of every class of `place` (GameData.class_of_place: "front", "back", "flank", "rear"), as group_ids.
+func place_ids(side: int, place: String, with_wall := false) -> Array[int]:
+	return _class_ids(side, GameData.class_of_place(place), with_wall)
+
+
+func _class_ids(side: int, gs: Array, with_wall: bool) -> Array[int]:
 	var out: Array[int] = []
 	for u in units:
 		if u.side == side and not u.dead and not u.routed and (with_wall or not _wall[u.id]) and u.cls in gs:

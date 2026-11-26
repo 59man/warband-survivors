@@ -351,6 +351,21 @@ func test_panel_is_readable_and_clear_of_the_command_bar() -> void:
 	_hold(KEY_SPACE, false)
 
 
+## Phase 7 Task 1: riders beat three classes now (BEATS lists), so theirs is the longest troop card; it still fits.
+func test_rider_card_fits_above_the_command_bar() -> void:
+	var b := _battle() # the field preset's riders
+	b.select_group("cav")
+	_hold(KEY_SPACE, true)
+	var p := b.hud.stats_panel()
+	await tree.process_frame
+	await tree.process_frame
+	var r := p.get_global_rect()
+	T.eq(b.hud.stats_keys(), ["hero", "rider"], "the rider's card")
+	T.ok(Rect2(Vector2.ZERO, Vector2(1280, 800)).encloses(r), "on the screen at 1280x800: %s" % r)
+	T.ok(r.end.y <= b.hud.bar.plates()[0].get_global_rect().position.y, "above the plates: %s" % r)
+	_hold(KEY_SPACE, false)
+
+
 func test_men_row_says_selected_over_army() -> void:
 	var sim := _sim()
 	var hover := UnitStats.rows("spearman", 0, sim)

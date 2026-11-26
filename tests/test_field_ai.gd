@@ -160,7 +160,7 @@ func test_three_times_the_power_charges_after_the_form_time() -> void:
 	T.ok(s.sides[0].plan.stance != "charge", "stance before")
 	run_to(s, GameData.AI_FORM_TIME + 2.0)
 	T.eq(s.sides[0].plan.stance, "charge", "stance after")
-	for g: String in GameData.GROUPS:
+	for g: String in ["inf", "rng", "cav"]: # the classes in these armies
 		T.eq(s.order_of(0, g), BattleSim.Order.CHARGE, g + " charges")
 
 
@@ -387,7 +387,7 @@ func test_a_broken_foe_makes_every_group_charge() -> void:
 			n += 1
 	T.ok(s.routed_share(1) >= GameData.AI_BROKEN, "the foe is broken")
 	SideAI.think(s, 0)
-	for g: String in GameData.GROUPS:
+	for g: String in ["inf", "rng", "cav"]: # the classes in these armies
 		T.eq(s.order_of(0, g), BattleSim.Order.CHARGE, g + " charges at a broken foe")
 
 

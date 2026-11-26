@@ -93,10 +93,10 @@ static func rows(key: String, side: int, sim: BattleSim, selected := -1) -> Arra
 		out.append(["Morale", str(roundi(u.max_morale)) + (", crumbles" if u.breaks == "crumble" else ""), "flame"])
 	out.append(["Charge", "x" + _n(u.charge) if u.charge > 1.0 else "none", "charge"])
 	out.append(["Class", GameData.GROUP_NAMES.get(u.cls, "Captain" if u.cls == "hero" else u.cls.capitalize()), "crown" if u.cls == "hero" else "helm"])
-	if GameData.BEATS.has(u.cls):
-		out.append(["Dmg vs " + GameData.GROUP_NAMES[GameData.BEATS[u.cls]], "+" + _n(u.dmg * (GameData.ADV - 1.0)), "up"])
+	for c: String in GameData.BEATS.get(u.cls, []):
+		out.append(["Dmg vs " + GameData.GROUP_NAMES[c], "+" + _n(u.dmg * (GameData.ADV - 1.0)), "up"])
 	for c: String in GameData.BEATS:
-		if GameData.BEATS[c] == u.cls:
+		if u.cls in GameData.BEATS[c]:
 			out.append(["Dmg vs " + GameData.GROUP_NAMES[c], "-" + _n(u.dmg * (1.0 - GameData.DISADV)), "down"])
 	var best := ""
 	for s: String in shapes:

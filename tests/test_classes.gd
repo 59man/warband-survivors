@@ -1,0 +1,137 @@
+extends RefCounted
+## Phase 7 Task 1 (Rulings 3, 4): troop classes as data (GameData.CLASSES) and counters as lists (GameData.BEATS). The
+## refactor changes nothing for today's troops: every preset's state hash after 600 steps equals the Task 0 value.
+
+## BattleSim.state_hash() after 600 steps of Presets.make(name, 1), taken before Task 1 (docs/plans/phase-7-notes.md "Task 0").
+const HASHES := {
+	skirmish = 1801860059,
+	last_stand = 2598739633,
+	mirror = 1487702040,
+	field = 1497786011,
+	siege = 1262627781,
+	defence = 154240179,
+	crossing = 1077944523,
+}
+
+
+func test_every_troop_class_is_a_class() -> void:
+	for k: String in GameData.UNITS:
+		var c: String = GameData.UNITS[k].cls
+		if c == "hero" or c == "structure":
+			continue
+		T.ok(GameData.CLASSES.has(c), "%s: class %s is in CLASSES" % [k, c])
+
+
+func test_every_class_has_its_fields() -> void:
+	var slots := { GameData.GROUP_ALL_SLOT: true }
+	for c: String in GameData.CLASSES:
+		var d: Dictionary = GameData.CLASSES[c]
+		for f in ["name", "place", "offset", "slot", "post"]:
+			T.ok(d.has(f), "%s has %s" % [c, f])
+		T.ok(d.place in ["front", "back", "flank", "rear"], c + " place")
+		T.ok(d.post in ["walls", "gate", "keep"], c + " post")
+		T.ok(not slots.has(d.slot), "%s: slot %d is its own" % [c, d.slot])
+		T.ok(d.slot >= 1 and d.slot <= Controls.GROUP_SLOTS, c + " slot in range")
+		slots[d.slot] = true
+
+
+## Ruling 3's table: the place and default slot of each class.
+func test_class_table() -> void:
+	var want := {
+		"inf": ["front", 1, "gate"],
+		"rng": ["back", 2, "walls"],
+		"cav": ["flank", 3, "keep"],
+		"mage": ["back", 5, "walls"],
+		"siege": ["rear", 6, "keep"],
+	}
+	T.eq(GameData.CLASSES.keys(), want.keys(), "the classes, old ones first")
+	for c: String in want:
+		var d: Dictionary = GameData.CLASSES[c]
+		T.eq([d.place, d.slot, d.post], want[c], c)
+	T.eq(GameData.GROUP_ALL_SLOT, 4, "slot 4 is every group")
+	T.eq(
+		GameData.default_slots(),
+		{ 1: "inf", 2: "rng", 3: "cav", 4: "all", 5: "mage", 6: "siege" },
+		"default slots",
+	)
+	T.eq(GameData.CLASSES.mage.behind, GameData.AI_MAGE_BEHIND, "mages behind the ranged")
+	T.eq(GameData.CLASSES.siege.behind, GameData.AI_SIEGE_BEHIND, "engines behind the line")
+
+
+## The constants built from CLASSES hold what the old literals held for the old classes.
+func test_derived_constants_keep_the_old_classes() -> void:
+	T.eq(GameData.GROUPS, GameData.CLASSES.keys(), "GROUPS are the classes")
+	T.eq(GameData.GROUPS.slice(0, 3), ["inf", "rng", "cav"], "old order first")
+	var names := { "inf": "Infantry", "rng": "Ranged", "cav": "Cavalry", "all": "All groups" }
+	for g: String in names:
+		T.eq(GameData.GROUP_NAMES[g], names[g], "name of " + g)
+	var posts := { rng = "walls", inf = "gate", cav = "keep" }
+	for g: String in posts:
+		T.eq(GameData.DEFAULT_POSTS[g], posts[g], "post of " + g)
+	for g in ["rng", "inf"]:
+		T.ok(g in GameData.WALL_GROUPS, g + " may stand on walls")
+		T.ok(g in GameData.STAIR_GROUPS, g + " takes the stairs")
+	T.ok(
+		not ("cav" in GameData.WALL_GROUPS) and not ("cav" in GameData.STAIR_GROUPS),
+		"riders stay off the walls",
+	)
+	T.ok(
+		"hero" in GameData.STAIR_GROUPS and not ("hero" in GameData.WALL_GROUPS),
+		"the Captain takes the stairs",
+	)
+	for g in ["inf", "hero"]:
+		T.ok(g in GameData.CLIMB_GROUPS, g + " climbs")
+	for g in ["rng", "cav", "mage", "siege"]:
+		T.ok(not (g in GameData.CLIMB_GROUPS), g + " does not climb")
+	T.eq(GameData.CLASSES.inf.offset, 3.5, "infantry ahead of the Captain")
+	T.eq(GameData.CLASSES.rng.offset, -3.0, "ranged behind")
+	T.eq(
+		[GameData.CLASSES.cav.offset, GameData.CLASSES.cav.get("flank", false)],
+		[0.0, true],
+		"riders on the flanks",
+	)
+
+
+func test_class_of_place() -> void:
+	T.eq(GameData.class_of_place("front"), ["inf"], "front")
+	T.eq(GameData.class_of_place("back"), ["rng", "mage"], "back")
+	T.eq(GameData.class_of_place("flank"), ["cav"], "flank")
+	T.eq(GameData.class_of_place("rear"), ["siege"], "rear")
+	T.eq(GameData.class_of_place("nowhere"), [], "none")
+
+
+## Ruling 4: infantry beats cavalry; cavalry beats ranged, mages and siege; ranged beats infantry; mages and siege beat
+## nobody. x ADV with the advantage, x DISADV against your counter, 1 otherwise; the hero has no class counter.
+func test_hit_multiplier_for_every_class_pair() -> void:
+	var wins := {
+		"inf>cav": true,
+		"cav>rng": true,
+		"cav>mage": true,
+		"cav>siege": true,
+		"rng>inf": true,
+	}
+	var classes: Array = GameData.CLASSES.keys() + ["hero"]
+	for a: String in classes:
+		for t: String in classes:
+			var want := 1.0
+			if wins.has(a + ">" + t):
+				want = GameData.ADV
+			elif wins.has(t + ">" + a):
+				want = GameData.DISADV
+			T.near(Combat.hit_multiplier(_unit(a), _unit(t)), want, 0.0001, "%s hits %s" % [a, t])
+
+
+## The refactor changes nothing for today's troops (Ruling 3).
+func test_presets_unchanged() -> void:
+	for p: String in HASHES:
+		var sim := BattleSim.new(Presets.make(p, 1))
+		for i in 600:
+			sim.step()
+		T.eq(sim.state_hash(), HASHES[p], p + " state after 600 steps")
+
+
+## A bare unit of class `c`: a melee troop (so no ranged protection enters the multiplier) with that class.
+func _unit(c: String) -> SimUnit:
+	var u := SimUnit.from_data("spearman", 0, Vector2.ZERO, 0)
+	u.cls = c
+	return u

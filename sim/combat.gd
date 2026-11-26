@@ -6,6 +6,7 @@ extends RefCounted
 const FRONT := 0
 const FLANK := 1
 const REAR := 2
+const NONE: Array = [] # the counters of a unit of no class (the hero, a structure)
 
 
 ## Where `a`'s hit lands on `t`: FRONT, FLANK or REAR (GameData.FLANK_COS / REAR_COS). Always FRONT for a shot (a
@@ -34,9 +35,9 @@ static func _guard(a: SimUnit, t: SimUnit, side: int) -> Dictionary:
 ## `side` and `melee` as in damage().
 static func hit_multiplier(a: SimUnit, t: SimUnit, side := -1, melee := false) -> float:
 	var m := 1.0
-	if GameData.BEATS.get(a.cls) == t.cls:
+	if t.cls in GameData.BEATS.get(a.cls, NONE):
 		m *= GameData.ADV
-	elif GameData.BEATS.get(t.cls) == a.cls:
+	elif a.cls in GameData.BEATS.get(t.cls, NONE):
 		m *= GameData.DISADV
 	if not t.mods.has("high_dmg"):
 		m *= a.mods.get("high_dmg", 1.0)

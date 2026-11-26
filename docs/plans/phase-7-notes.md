@@ -101,3 +101,49 @@ models came out byte-identical (git shows no change to them).
 - `godot --headless --path . -s tests/run.gd -- --only=test_unit_models`: `TESTS passed=3 failed=0`.
 - `tools/selfcheck_logged.sh build/sc_p7t7.log`: `TESTS passed=1049 failed=0`, seven scripted battles and the campaign
   line as before, last line `exit=0`.
+
+## Task 1: Classes as data
+
+**Built** (worktree `p7-t1`):
+- `GameData.CLASSES` (Ruling 3): `inf`, `rng`, `cav`, `mage`, `siege`, each with `name`, `place` (front / back / flank /
+  rear), `behind` (mage `AI_MAGE_BEHIND` 4 m, siege `AI_SIEGE_BEHIND` 12 m), follow `offset` (and `flank` for riders),
+  default `slot` (1, 2, 3, 5, 6; `GROUP_ALL_SLOT` 4), siege `post`, `walls`, `climbs`. `GROUPS`, `GROUP_NAMES`,
+  `DEFAULT_POSTS`, `WALL_GROUPS`, `STAIR_GROUPS`, `CLIMB_GROUPS` are built from it (read-only `static var`s: a GDScript
+  `const` cannot call a function). `FORMATION` is gone: `Formations` reads `CLASSES[g].offset` / `flank`. Helpers
+  `class_of_place(place)`, `place_of(cls)`, `default_slots()`.
+- `BEATS` as lists (Ruling 4): infantry beats cavalry; cavalry beats ranged, mages and siege; ranged beats infantry; mages
+  and siege beat nobody. `Combat.hit_multiplier` checks the lists.
+- `BattleSim.place_ids(side, place)` (as `group_ids`, over the place's classes). `SideAI` stands classes by place: the line
+  is `place_ids("front")`, the riders `place_ids("flank")`, and `_hold_back` holds every "back" and "rear" class at the
+  ranged point, each its own band `behind` metres further back (ranged 0, so their call is the old one). Siege
+  `_attack` orders the front + flank classes, then the back classes, as it did inf + cav, then rng. Every "inf" / "rng" /
+  "cav" literal in `side_ai.gd` is now a place lookup.
+- `Battle.group_slots` start as `GameData.default_slots()`: 1 Infantry, 2 Ranged, 3 Cavalry, 4 All, 5 Mages, 6 Siege
+  (5 and 6 have no men yet, so they show no card and select nothing).
+- `UnitStats.rows`: a "Dmg vs" row per class in the lists, so a rider shows "+ vs Ranged / Mages / Siege" (16 rows, the
+  longest troop card now; new test `test_rider_card_fits_above_the_command_bar` checks it fits at 1280x800 above the plates).
+- Battle help: the group list comes from `default_slots()` ("5 Mages, 6 Siege" added); the counter line reads
+  "Infantry beats Cavalry beats Ranged beats Infantry; Cavalry also beats Mages and Siege".
+
+**Differs from the plan**
+- `FORMATION` was removed rather than rebuilt (its two fields live in `CLASSES`).
+- Class rules that are not positions keep their literals for the tasks that own them: `combat.gd` "cav" charge mods
+  and "inf" braced (Task 3 traits), `battle_sim.gd` `_is_rng` and `CAV_PREFERS_RANGED` (Task 4), "cav_speed"; the help's
+  best cavalry charge; the dev shot picks in `battle.gd`. `AI_CLASS_DPS` / `AUTO_*_CLASS_DPS` have no mage/siege weights
+  yet (Task 11).
+- Tests that looped `GameData.GROUPS` and expected an order for every group now loop only groups with men
+  (`test_battle_scene`, `test_field_ai`); `test_stairs` checks membership instead of the exact old list order (the
+  derived list is in `CLASSES` order).
+
+**Evidence**
+- `tests/test_classes.gd` (red first: the script did not load without `CLASSES`; then `TESTS passed=7 failed=0`): every
+  troop's `cls` is a class, the class table, the derived constants hold the old literals for the old classes,
+  `class_of_place`, `hit_multiplier` for every class pair (and the hero) against Ruling 4, and every preset's `state_hash`
+  after 600 steps at seed 1 equal to Task 0: skirmish 1801860059, last_stand 2598739633, mirror 1487702040, field
+  1497786011, siege 1262627781, defence 154240179, crossing 1077944523 (the same numbers re-measured on the unchanged code
+  first, so the test reads them the way Task 0 took them).
+- Frame time, alone: `tests/scripted_battle.gd -- --preset=field --seed=1 --size=1.99 --profile` step_avg 12.52 and 12.50 ms
+  (baseline 12.4, limit 13.6; PROFILE think 8.5, move 2.8, grid 0.8, orders 0.4 as before).
+- `tools/selfcheck_logged.sh build/sc_p7t1.log`: `TESTS passed=1059 failed=0`, the seven scripted battles with the same
+  winners and times as Task 0 (mirror 142.8 s, field 69.4 s, siege 151.3 s, defence 900.0 s), the campaign line as before
+  (turns=7 result=loss winner=1), last line `exit=0`.

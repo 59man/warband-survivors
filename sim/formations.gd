@@ -211,7 +211,7 @@ static func _members(sim: BattleSim, side: int, b: int) -> Array[int]:
 static func _classes(lists: Dictionary, c: Vector2, f: Vector2, inside: Rect2, w := 0) -> void:
 	var half_w := 0.0 # half the width of the widest rank; flank groups stand outside it
 	for g: String in GameData.GROUPS:
-		if not GameData.FORMATION[g].get("flank", false):
+		if not GameData.CLASSES[g].get("flank", false):
 			half_w = maxf(
 				half_w,
 				minf(lists[g].size(), w if w > 0 else rank_width(lists[g].size()))
@@ -223,10 +223,10 @@ static func _classes(lists: Dictionary, c: Vector2, f: Vector2, inside: Rect2, w
 		var list: Array = lists[g]
 		if list.is_empty():
 			continue
-		var gc: Vector2 = c + f * GameData.FORMATION[g].offset
+		var gc: Vector2 = c + f * GameData.CLASSES[g].offset
 		if inside.has_area():
 			gc = gc.clamp(inside.position, inside.end)
-		if GameData.FORMATION[g].get("flank", false):
+		if GameData.CLASSES[g].get("flank", false):
 			for i in list.size():
 				var j := i >> 1
 				var lr := 1.0 if i % 2 == 0 else -1.0

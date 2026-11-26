@@ -1,6 +1,6 @@
 class_name GameData
 ## All balance numbers, in metres and seconds (legacy pixel values / 20). Change stats only here.
-## cls: hero / inf / rng / cav. charge = first-hit multiplier after a run of CHARGE_RUN metres.
+## cls: hero / structure / a CLASSES key. charge = first-hit multiplier after a run of CHARGE_RUN metres.
 ## cost = hire price, recruit = the building and level that hire it ({ building, level }; none = not hired), upkeep = gold a turn per 10 troops of the type (about 0.4 % of a troop's hire price a turn; every troop has it, the hero and the structures none; Campaign.upkeep), food = how much of a troop it counts for the support (default 1; Campaign.feed), up = promotion price, next = unit it promotes to, icon = its ink picture (InkIcons.KINDS).
 ## armour = 0 to 3, pierce = 0 to 3 (default 0 both; GameData.armour_factor, ARMOUR_STEP). All 0 for now: armour comes from the smithy
 ## (CampaignData.BUILDINGS.smithy.armour, added in battle to every troop and the Captain of its faction).
@@ -241,8 +241,15 @@ const FACTIONS := {
 	},
 }
 
-## Rock-paper-scissors: key class beats value class. Same rule for every side.
-const BEATS := { "inf": "cav", "cav": "rng", "rng": "inf" }
+## Rock-paper-scissors (phase 7 Ruling 4): the key class beats every class in its list (x ADV, and x DISADV the other way).
+## Same rule for every side. Mages and engines are soft targets that riders hunt; they beat nobody.
+const BEATS := {
+	"inf": ["cav"],
+	"cav": ["rng", "mage", "siege"],
+	"rng": ["inf"],
+	"mage": [],
+	"siege": [],
+}
 ## Morale (phase 3, field battles without waves only; BattleSim.morale_on). Every troop has `morale` in its UNITS block
 ## (MORALE.default if it has none); the hero and structures have none and never rout. It falls by ally_death for each
 ## own unit that dies within ally_death_r metres, flank_hit / rear_hit per melee hit from that side, charged when a
@@ -296,6 +303,60 @@ const ARMOUR_STEP := 0.12
 ## above the pierce, exactly 1 at none (floats: AutoResolve passes a side's mean pierce). Used by Combat and AutoResolve.
 static func armour_factor(armour: float, pierce: float) -> float:
 	return 1.0 - ARMOUR_STEP * maxf(0.0, armour - pierce)
+
+
+## The classes whose CLASSES `place` is `place`, in CLASSES order.
+static func class_of_place(place: String) -> Array[String]:
+	var out: Array[String] = []
+	for c: String in CLASSES:
+		if CLASSES[c].place == place:
+			out.append(c)
+	return out
+
+
+## The CLASSES `place` of class `cls`; "" for the hero, a structure or anything else.
+static func place_of(cls: String) -> String:
+	return CLASSES[cls].place if CLASSES.has(cls) else ""
+
+
+## The classes with the true CLASSES field `field` (every class for ""), then `extra`; read-only.
+static func _classes_with(field: String, extra := []) -> Array:
+	var out := []
+	for c: String in CLASSES:
+		if field == "" or CLASSES[c].get(field, false):
+			out.append(c)
+	out.append_array(extra)
+	out.make_read_only()
+	return out
+
+
+## Class to its CLASSES `field`; read-only.
+static func _by_class(field: String) -> Dictionary:
+	var out := { }
+	for c: String in CLASSES:
+		out[c] = CLASSES[c][field]
+	out.make_read_only()
+	return out
+
+
+## The control groups at the start, slot to group (each class at its CLASSES `slot`, "all" at GROUP_ALL_SLOT), in slot order.
+static func default_slots() -> Dictionary:
+	var by := { GROUP_ALL_SLOT: "all" }
+	for c: String in CLASSES:
+		by[CLASSES[c].slot] = c
+	var out := { }
+	var slots := by.keys()
+	slots.sort()
+	for k: int in slots:
+		out[k] = by[k]
+	return out
+
+
+static func _group_names() -> Dictionary:
+	var out := _by_class("name").duplicate()
+	out["all"] = "All groups"
+	out.make_read_only()
+	return out
 
 
 ## A melee unit that ran at least CHARGE_RUN metres without stopping, and has not hit anything for CHARGE_REST seconds,
@@ -397,7 +458,7 @@ const WALL_RANKS := 2
 ## Where a siege defender's groups start (BattleSim._take_posts) and where the computer defender keeps them: "walls"
 ## (only WALL_GROUPS; the rest, or with no walls, take "gate"), "gate" (hold just inside the gate) or "keep" (hold the
 ## keep's yard). A person's defender starts the same and moves them with BattleSim.deploy_line.
-const DEFAULT_POSTS := { rng = "walls", inf = "gate", cav = "keep" }
+static var DEFAULT_POSTS := _by_class("post")
 ## Battle pace (owner 2026-11-21: an even battle of normal size should last 3 to 5 minutes, not under one). Every unit,
 ## structures too, has TROOP_HP_SCALE x its `hp` and deals TROOP_DMG_SCALE x its `dmg` and `melee_dmg` in battle, and a
 ## siege gate is tougher too (GATE_HP_SCALE), so everything in a battle happens about BATTLE_PACE times slower. The owner chose health with less damage over health
@@ -428,7 +489,7 @@ static func dmg_of(d: Dictionary, field := "dmg") -> float:
 
 
 const HUNGRY_DMG := 0.75 # a starving side (a besieged city at food 0) deals this share of its damage, calculated and fought
-const WALL_GROUPS := ["rng", "inf"]
+static var WALL_GROUPS := _classes_with("walls")
 const TOWER_SPOTS := 6 # places for WALL_GROUPS units on each tower's block (they count as on a wall)
 ## Ladders of a siege attacker (BattleSetup.ladders): one stands at each of the first `ladders` ladder spots, its foot
 ## LADDER_FOOT metres out from the wall. An attacker's unit of a CLIMB_GROUPS class that comes within LADDER_R of a
@@ -443,7 +504,7 @@ const TOWER_SPOTS := 6 # places for WALL_GROUPS units on each tower's block (the
 ## is down only one sent there by _ladder_for does.
 const CLIMB_TIME := 4.0
 const CLIMB_EXPOSED := 1.0 # wall-top melee reaches a climber only in the last this many seconds of its climb
-const CLIMB_GROUPS := ["inf", "hero"]
+static var CLIMB_GROUPS := _classes_with("climbs", ["hero"])
 const LADDER_FOOT := 2.0
 const LADDER_R := 2.5
 const LADDER_CLIMBERS := 2
@@ -464,22 +525,69 @@ const LADDER_GUARDS := { inf = 4 }
 const STAIR_TIME := 3.0
 const STAIR_R := 2.5
 const STAIR_ENTER := 0.5
-const STAIR_GROUPS := ["rng", "inf", "hero"]
+static var STAIR_GROUPS := _classes_with("walls", ["hero"])
 ## Deployment before the first step (BattleSim.deploy_zone): a field side's strip this deep (metres, east-west) round
 ## its start; a siege attacker stays this far west of the wall line.
 const DEPLOY_DEPTH := 60.0
 const DEPLOY_WALL_GAP := 20.0
 
-## Formations and orders (legacy px / 20). Groups are the unit classes that take orders; the hero belongs to none.
-## offset: metres along the facing from the hero when following (negative = behind). flank: split left and right
-## of the other groups. A rank holds FORMATION_RANK units, FORMATION_FILE apart sideways, FORMATION_ROW apart in depth.
-const GROUPS := ["inf", "rng", "cav"]
-const GROUP_NAMES := { "inf": "Infantry", "rng": "Ranged", "cav": "Cavalry", "all": "All groups" } # "all": every group
-const FORMATION := {
-	"inf": { offset = 3.5 },
-	"rng": { offset = -3.0 },
-	"cav": { offset = 0.0, flank = true },
+## Troop classes (phase 7 Ruling 3): every troop's `cls` is a key here (the hero's "hero" and the structures' are not).
+## The groups that take orders are the classes; the hero belongs to none. name: the group's name. place: where the
+## computer stands the class (SideAI): "front" the line, "back" behind it (shooting), "flank" the riders' wings, "rear"
+## behind the back; behind: metres it stands behind its place's point (default 0). offset: metres along the facing from
+## the hero when following (negative = behind); flank: split left and right of the other groups. slot: its control group
+## at the start (Battle.group_slots; GROUP_ALL_SLOT is every group). post: a siege defender's start post (DEFAULT_POSTS).
+## walls: may stand on the wall-tops (WALL_GROUPS, STAIR_GROUPS); climbs: climbs ladders (CLIMB_GROUPS). The old three
+## come first: every loop over GROUPS keeps their order.
+const CLASSES := {
+	"inf": {
+		name = "Infantry",
+		place = "front",
+		offset = 3.5,
+		slot = 1,
+		post = "gate",
+		walls = true,
+		climbs = true,
+	},
+	"rng": {
+		name = "Ranged",
+		place = "back",
+		offset = -3.0,
+		slot = 2,
+		post = "walls",
+		walls = true,
+	},
+	"cav": {
+		name = "Cavalry",
+		place = "flank",
+		offset = 0.0,
+		flank = true,
+		slot = 3,
+		post = "keep",
+	},
+	"mage": {
+		name = "Mages",
+		place = "back",
+		behind = AI_MAGE_BEHIND,
+		offset = -7.0,
+		slot = 5,
+		post = "walls",
+		walls = true,
+	},
+	"siege": {
+		name = "Siege",
+		place = "rear",
+		behind = AI_SIEGE_BEHIND,
+		offset = -12.0,
+		slot = 6,
+		post = "keep",
+	},
 }
+const GROUP_ALL_SLOT := 4 # the control group of every class
+## Built from CLASSES (a const cannot call a function): the class keys in order, and each group's name ("all": every group).
+static var GROUPS: Array = _classes_with("")
+static var GROUP_NAMES: Dictionary = _group_names()
+## A rank holds FORMATION_RANK units, FORMATION_FILE apart sideways, FORMATION_ROW apart in depth.
 const FORMATION_RANK := 12 # the narrowest rank
 const FORMATION_ASPECT := 4.0 # a big block is about this much wider than deep: width = sqrt(n x aspect)
 const FORMATION_RANK_MAX := 60 # the widest rank, so 1500 men stand 60 wide, not 125 deep
@@ -566,6 +674,8 @@ const AI_HOLDER_STALL := 120.0 # the same for a strong holder at a river: it wai
 ## the battle pace a trickle of arrows kills a man every half minute and would keep two waiting sides waiting for ever).
 const AI_STALL_SHARE := 0.03
 const AI_RANGED_BEHIND := 6.0 # metres the ranged group stands behind the infantry's rear rank
+const AI_MAGE_BEHIND := 4.0 # metres mages stand behind the ranged (CLASSES.mage.behind)
+const AI_SIEGE_BEHIND := 12.0 # metres engines stand behind the ranged (CLASSES.siege.behind)
 const AI_WING_BEHIND := 10.0 # metres the cavalry's two wings stand behind the line's front when no wing point is free
 const AI_ADVANCE_STEP := 8.0 # metres the infantry's anchor moves towards the foe each second while advancing
 const AI_CHARGE_RANGE := 30.0 # an advancing side's infantry charge once its nearest foe is this close (the run-up)

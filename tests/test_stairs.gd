@@ -276,7 +276,9 @@ func captain_siege(k := 0) -> BattleSim:
 
 ## Ruling 6: the Captain is in STAIR_GROUPS (and the posts' WALL_GROUPS leave him out).
 func test_stair_groups() -> void:
-	T.eq(GameData.STAIR_GROUPS, ["rng", "inf", "hero"], "stair groups")
+	for g in ["rng", "inf", "hero"]:
+		T.ok(g in GameData.STAIR_GROUPS, g + " takes the stairs")
+	T.ok(not ("cav" in GameData.STAIR_GROUPS), "riders do not")
 	T.ok(not ("hero" in GameData.WALL_GROUPS), "the deployment posts do not take the Captain")
 	T.near(GameData.STAIR_ENTER, 0.5, 0.001, "half a second at a door")
 

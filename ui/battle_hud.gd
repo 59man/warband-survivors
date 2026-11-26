@@ -531,10 +531,9 @@ static func help_tables() -> Array[Dictionary]:
 		],
 	]
 	var groups: Array[String] = []
-	var n := 1
-	for g: String in GameData.GROUPS + ["all"]:
-		groups.append("%d %s" % [n, GameData.GROUP_NAMES[g]])
-		n += 1
+	var slots := GameData.default_slots()
+	for n: int in slots:
+		groups.append("%d %s" % [n, GameData.GROUP_NAMES[slots[n]]])
 	var pick := UiTheme.pad_name(&"pick")
 	var select: Array = [
 		["Select a band", "left click · %s" % pick, [&"pick"]],
@@ -643,13 +642,21 @@ static func help_tables() -> Array[Dictionary]:
 ## Counters, the charge bonus and the deployment, from GameData.
 static func _counters_help() -> String:
 	var o := "COUNTERS, CHARGES AND THE START\n"
-	var chain: Array[String] = [] # BEATS is one cycle: follow it round once
+	var chain: Array[String] = [] # the first of each BEATS list makes one cycle: follow it round once
 	var g: String = GameData.BEATS.keys()[0]
-	for i in GameData.BEATS.size() + 1:
+	while chain.size() < 2 or chain[0] != chain[-1]:
 		chain.append(GameData.GROUP_NAMES[g])
-		g = GameData.BEATS[g]
-	o += "COUNTERS   %s: x%.2f damage, and x%.2f the other way.\n" % [
+		g = GameData.BEATS[g][0]
+	var also: Array[String] = [] # the rest of each list: "Cavalry also beats Mages and Siege"
+	for c: String in GameData.BEATS:
+		var more: Array[String] = []
+		for t: String in GameData.BEATS[c].slice(1):
+			more.append(GameData.GROUP_NAMES[t])
+		if not more.is_empty():
+			also.append("%s also beats %s" % [GameData.GROUP_NAMES[c], " and ".join(more)])
+	o += "COUNTERS   %s%s: x%.2f damage, and x%.2f the other way.\n" % [
 		" beats ".join(chain),
+		"; " + "; ".join(also) if not also.is_empty() else "",
 		GameData.ADV,
 		GameData.DISADV,
 	]

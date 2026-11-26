@@ -247,11 +247,16 @@ func test_watched_battle_ignores_orders():
 
 func test_halt_follow_and_default_selection_is_all():
 	var b := start("skirmish")
+	var groups := GameData.GROUPS.filter(
+		func(g: String) -> bool:
+			return b.sim.group_count(0, g) > 0,
+	)
+	T.eq(groups, ["inf", "rng", "cav"], "the skirmish has the old three")
 	press(KEY_F4)
-	for g in GameData.GROUPS:
+	for g in groups:
 		T.eq(b.sim.order_of(0, g), BattleSim.Order.HOLD, "halted " + g)
 	press(KEY_F2)
-	for g in GameData.GROUPS:
+	for g in groups:
 		T.eq(b.sim.order_of(0, g), BattleSim.Order.FOLLOW, "following " + g)
 
 
@@ -693,10 +698,11 @@ func test_a_dead_unit_drops_out_of_a_group():
 
 func test_default_groups_are_the_class_groups():
 	var b := start("skirmish")
-	var names: Array = GameData.GROUPS + ["all"]
-	for i in 4:
-		press(KEY_1 + i)
-		T.eq(b.selection, b.sim.group_ids(0, names[i]), "key %d is %s" % [i + 1, names[i]])
+	var names := GameData.default_slots()
+	for n: int in names:
+		press(KEY_0 + n)
+		T.eq(b.selection, b.sim.group_ids(0, names[n]), "key %d is %s" % [n, names[n]])
+	press(KEY_4)
 	T.eq(b.selected_group, "all", "key 4 follows all")
 
 

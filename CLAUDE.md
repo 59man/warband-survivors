@@ -60,8 +60,10 @@ Godot 4.5 to 4.7 came out after the models' training data: before writing Godot 
 Layers talk downward only: `game/` drives `campaign/`, `sim/` and `view/`; `campaign/` uses `sim/` types only for the
 battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read the sim and never write to it.
 
-- `data/game_data.gd` (`GameData`): every balance number (unit stats, class counters, charge, terrain with its help
-  `desc`, groups, factions, wall-top, towers, siege posts, deployment zones, field arena scale and time limit, unit `recruit` / `upkeep` / `armour` / `pierce`, `armour_factor`). `data/campaign_data.gd` (`CampaignData`:
+- `data/game_data.gd` (`GameData`): every balance number (unit stats, the troop classes `CLASSES` (name, `place`
+  front / back / flank / rear, follow offset, default `slot`, siege `post`, `walls`, `climbs`; `GROUPS`, `GROUP_NAMES`,
+  `DEFAULT_POSTS`, `WALL_GROUPS`, `STAIR_GROUPS`, `CLIMB_GROUPS` are built from it, `class_of_place`, `place_of`,
+  `default_slots`), class counters `BEATS` (a list per class), charge, terrain with its help `desc`, factions, wall-top, towers, siege posts, deployment zones, field arena scale and time limit, unit `recruit` / `upkeep` / `armour` / `pierce`, `armour_factor`). `data/campaign_data.gd` (`CampaignData`:
   buildings with `place` / `income` / `support` / `armour` lists, upkeep and desertion numbers, the map, start state, the computer's turn `AI`, gate repair, save version) and `data/city_layouts.gd`
   (`CityLayouts`: village, town, city; `places` for the buildings on even metres, `DEFAULT_STANDING`). Change balance only in `data/`.
 - `campaign/`: the campaign rules as plain objects, no drawing. `campaign_state.gd` (everything a campaign is, to and
@@ -72,7 +74,7 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   `set_shape`, the river strip with its crossings, `_ladder_columns`: a Charge sends columns of at most
   `AI_LADDER_COLUMN` to each ladder, waiting in file `LADDER_QUEUE_GAP` apart, the rest to the gate; person and computer alike), `sim_unit.gd`, `sim_side.gd` (`plan`: the computer's field plan
   state), `combat.gd` (damage rules incl. flank and rear hits, shape protection, armour), `formations.gd` (line, shield wall,
-  loose, and the figures of `GameData.SHAPES`: hollow square, ring, wedge), `side_ai.gd` (the computer side: field plan `_field` with stances hold / advance / engage / charge, the
+  loose, and the figures of `GameData.SHAPES`: hollow square, ring, wedge), `side_ai.gd` (the computer side, standing classes by their `place` (`BattleSim.place_ids`, `_hold_back`): field plan `_field` with stances hold / advance / engage / charge, the
   riders' wing point `_wing_point`, the river plan `_river` hold / force; siege plans (the attacker charges, `BattleSim._ladder_columns` splits it)
   and the defender's ladder help), `battle_setup.gd` /
   `battle_result.gd` (what goes into and comes out of a battle; side `smithy`; `add_city` builds a siege, `standing` says which buildings stand on which place, `add_river` a river with a
@@ -123,9 +125,10 @@ Agents stalled for hours on 2026-11-20 and 2026-11-22 waiting for test runs that
   on a flat 2D plane with `Vector2` positions and no drawing code; the view turns it into 3D.
 - More troop types and hero types will be added (decided 2026-11-13). Keep units data-driven: a new type should
   be a new block in `GameData.UNITS`, not new branches in code. Do not hard-code troops, classes or the single
-  hero where a loop over `GameData` works. Known hard-coded spots to fix when the roster grows: the war cry in
-  `BattleSim.use_ability` and `GameData.GROUP_NAMES`. (Control groups: `Controls.SELECT` / `GROUP_SET` are nine slots, key N
-  selects, Ctrl+N saves, `Battle.group_slots`; slots 1..4 start as the class groups and Ctrl+N overwrites them.)
+  hero where a loop over `GameData` works. Known hard-coded spot to fix when the roster grows: the war cry in
+  `BattleSim.use_ability`. (Control groups: `Controls.SELECT` / `GROUP_SET` are nine slots, key N
+  selects, Ctrl+N saves, `Battle.group_slots`; they start as `GameData.default_slots()` (each class at its `CLASSES` slot,
+  All at 4) and Ctrl+N overwrites them.)
 - Setting is medieval grimdark fantasy with Warhammer Fantasy as the mood reference (decided 2026-11-13, see
   `docs/design.md` "Setting and tone"). Names, models and colours follow it. Mood only: invent our own factions,
   names, symbols and unit designs, never reuse theirs.

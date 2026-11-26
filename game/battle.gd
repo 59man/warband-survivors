@@ -62,7 +62,8 @@ var human := -1 # side index of the person playing, -1 = watching
 var selection: Array[int] = [] # the units orders go to (own, living, never the hero)
 var selected_group := "all" # a group of GameData.GROUPS or "all" while the selection is that group; "" after a pick
 ## Control groups: slot 1..GROUP_SLOTS to a GameData group name (follows its class) or an Array[int] of unit ids (saved
-## with Ctrl+number). Slots 1..4 start as today's fixed groups; Ctrl+number overwrites them. Per battle, a view concept.
+## with Ctrl+number). They start as GameData.default_slots() (each class at its CLASSES slot, every group at 4);
+## Ctrl+number overwrites them. Per battle, a view concept.
 var group_slots := { }
 var selected_slot := 0 # the slot the selection was last taken from, 0 after any other pick
 var _pointer := Vector2.ZERO # where the last mouse motion put the pointer (viewport pixels): Space lists the type under it
@@ -158,9 +159,7 @@ func start(setup: BattleSetup) -> void:
 	hud.setup(self)
 	hud.bar.group_pressed.connect(_bar_group)
 	hud.bar.order_pressed.connect(run_order.bind(true)) # Hold from a plate: the pointer is on the plate
-	var defaults: Array = GameData.GROUPS + ["all"]
-	for i in defaults.size():
-		group_slots[i + 1] = defaults[i]
+	group_slots = GameData.default_slots()
 	select_group("all")
 	if human >= 0:
 		deploying = true
