@@ -189,10 +189,10 @@ grey-rectangle town plan, plain battle ground).
   saves".
   **Phase 7 (Roster) BUILDING 2026-11-26**: plan `docs/plans/phase-7-roster.md` (f680c89, 17 tasks, Part 1 Tasks 0-12, Part 2
   13-16), owner veto task 28. Branch `phase-7`, worktree `.claude/worktrees/phase-7`, notes `docs/plans/phase-7-notes.md`.
-  Task 0 baselines being recorded (preset state hashes at 600 steps, seed 1: skirmish 1801860059, last_stand 2598739633,
-  mirror 1487702040, field 1497786011, siege 1262627781, defence 154240179, crossing 1077944523). Tasks 7 (Human models,
-  worktree `p7-t7`) and 8 (Dead models + building pictures, `p7-t8`) building with tier-careful agents. **NEXT ACTION:**
-  finish Task 0 notes, then Task 1 (classes as data, tier-deep) in its own worktree; merge 7 and 8 when they report.
+  Task 0 done (3bf4ea2; baselines in `docs/plans/phase-7-notes.md`: field profile step_avg 12.4 ms alone, limit 13.6).
+  Tasks 7 (8a31a9a) and 8 (a379303) MERGED into `phase-7` (10e17bf). Task 1 (classes as data, tier-deep) building in
+  worktree `p7-t1`. **NEXT ACTION:** merge Task 1 when it reports (hashes equal, selfcheck exit 0), then Tasks 2, 3, 4, 5,
+  6 in order, then 9, 10 + 11 side by side, 12 close (merge to `main`).
   Use `or-agent` for the plan's "Delegation: yes" pieces.
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
   build it without an approval stop (rulings open to veto in an owner task); then ONE owner play task for 6 + 7.
