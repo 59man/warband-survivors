@@ -202,6 +202,8 @@ func test_hero_of_a_lost_army_comes_home() -> void:
 	r.survivors[0] = { }
 	c.apply_result(st, r)
 	T.eq(c.army_index(0), -1, "army gone")
+	# since phase 6 Ruling 11 the winning Dead army re-plans and would storm a weak Harrowgate (the campaign is then lost)
+	c.state.cities[0].garrison = { spearman = 2000, archer = 1000 }
 	for i in 3:
 		c.end_turn()
 		c.advance()
@@ -396,10 +398,11 @@ func test_river_ground_never_in_a_siege_or_sally() -> void: # the battle is move
 
 
 func test_river_ground_save_unchanged() -> void:
-	T.eq(CampaignData.SAVE_VERSION, 5, "save version")
+	T.eq(CampaignData.SAVE_VERSION, 6, "save version")
 	var c := Campaign.create(1)
 	var d := c.state.to_dict()
 	T.eq(CampaignState.from_dict(d).to_dict(), d, "round trip")
+	d.erase("map") # the map's node grounds are named "river"; the battle itself is not saved
 	T.ok(not JSON.stringify(d).contains("river"), "the save names no river")
 
 

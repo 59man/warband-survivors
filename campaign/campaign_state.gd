@@ -11,6 +11,8 @@ extends RefCounted
 ## armies: {id, faction (factions index), hero (unit key or ""), hero_back (turn the fallen hero returns, 0 = none),
 ##   units (unit key to count), node, moves_left, target (map node, -1 = none),
 ##   leader (a raised army's captain, "" = none)}.
+## map: the fixed CampaignData.MAP for now (nodes with pos / city / ground, roads, seed); a save from before it existed loads
+##   with it, because a missing key keeps this default.
 ## Every script variable is saved: to_dict and from_dict walk them, so a new one is saved without more code.
 
 var turn := 1
@@ -21,6 +23,7 @@ var factions: Array[Dictionary] = []
 var cities: Array[Dictionary] = []
 var armies: Array[Dictionary] = []
 var next_army_id := 0
+var map: Dictionary = CampaignData.MAP.duplicate(true)
 var pending_battle := { }
 var heroes_out: Array[Dictionary] = [] # {faction, hero, back}: fallen heroes whose army is gone, back on turn `back`
 
@@ -35,28 +38,40 @@ static func create(campaign_seed: int) -> CampaignState:
 	for f: Dictionary in CampaignData.START.factions:
 		s.factions.append(f.merged({ alive = true }))
 	for c: Dictionary in CampaignData.START.cities:
-		var gate_hp: float = CampaignData.BUILDINGS.wall.gate_hp[c.buildings.get("wall", 0)]
-		s.cities.append(c.duplicate(true).merged(
-				{
-					building = { },
-					slots = { },
-					gate_hp = gate_hp,
-					food = CampaignData.FOOD[c.size],
-					siege = { },
-					sally_turn = -1,
-				}
-			))
+		s.add_city(c)
 	for a: Dictionary in CampaignData.START.armies:
-		var fresh := {
-			id = s.next_army_id,
-			hero_back = 0,
-			moves_left = CampaignData.ARMY_MOVES,
-			target = -1,
-			leader = "",
-		}
-		s.armies.append(a.duplicate(true).merged(fresh))
-		s.next_army_id += 1
+		s.add_army(a)
 	return s
+
+
+## Adds a city from {node, owner, size, buildings, garrison} with the fields every city starts with.
+func add_city(c: Dictionary) -> void:
+	var gate_hp: float = CampaignData.BUILDINGS.wall.gate_hp[c.buildings.get("wall", 0)]
+	cities.append(
+		c.duplicate(true).merged(
+			{
+				building = { },
+				slots = { },
+				gate_hp = gate_hp,
+				food = CampaignData.FOOD[c.size],
+				siege = { },
+				sally_turn = -1,
+			}
+		)
+	)
+
+
+## Adds an army from {faction, hero, node, units} (and `leader` if it has one) with the fields every army starts with.
+func add_army(a: Dictionary) -> void:
+	var fresh := {
+		id = next_army_id,
+		hero_back = 0,
+		moves_left = CampaignData.ARMY_MOVES,
+		target = -1,
+		leader = "",
+	}
+	armies.append(fresh.merged(a.duplicate(true), true))
+	next_army_id += 1
 
 
 func to_dict() -> Dictionary:

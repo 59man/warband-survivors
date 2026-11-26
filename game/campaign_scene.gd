@@ -149,7 +149,7 @@ func _advance() -> void:
 			_show_flow(
 				"over",
 				"VICTORY" if won else "DEFEAT",
-				"%s now holds every city." % name if won else "%s has taken the home city." % name,
+				"%s has beaten every other faction." % name if won else "%s has taken the home city." % name,
 				"Main menu",
 				"",
 				"victory" if won else "defeat",
@@ -167,16 +167,14 @@ func _battle_info() -> Dictionary:
 	var pb := st.pending_battle
 	var att := { faction = current.attacker_faction() }
 	var def: int = pb.defender_faction
-	var is_human := func(f: int) -> bool:
-		return st.factions[f].controller == "human"
-	var mine: int = def if is_human.call(def) and not is_human.call(att.faction) else att.faction
-	var city: String = CampaignData.MAP.nodes[pb.node].city if pb.kind == "siege" else ""
+	var mine: int = def if current.is_human(def) and not current.is_human(att.faction) else att.faction
+	var city: String = current.map().nodes[pb.node].city if pb.kind == "siege" else ""
 	var kind := "Field battle"
 	var roles: Array[String] = ["Attackers", "Defenders"]
 	if pb.kind == "siege":
 		kind = ("City defence: " if mine == def else "City assault: ") + city
 	elif pb.get("sally", false):
-		var from: String = CampaignData.MAP.nodes[pb.node].city
+		var from: String = current.map().nodes[pb.node].city
 		kind = "Sally from " + from if mine == att.faction else "Sally against you: " + from
 		roles = ["Sally", "Besiegers"]
 	var units := current.battle_units()
@@ -184,7 +182,7 @@ func _battle_info() -> Dictionary:
 		kind = kind,
 		mine = mine,
 		city = city,
-		ground = "" if pb.kind == "siege" else CampaignData.MAP.nodes[pb.node].ground,
+		ground = "" if pb.kind == "siege" else current.map().nodes[pb.node].ground,
 		roles = roles,
 		factions = [att.faction, def],
 		troops = [_count(units[0]), _count(units[1])],
@@ -321,7 +319,7 @@ func _show_summary(info: Dictionary, res: Dictionary) -> void:
 	map.refresh() # the armies and cities behind the panel changed
 	var title := "NO VICTOR"
 	var tone := "draw"
-	if res.winner_faction >= 0:
+	if res.winner_side >= 0: # a neutral garrison's win has no faction (winner_faction -1) but is a win
 		var won: bool = res.winner_faction == info.mine
 		title = "VICTORY" if won else "DEFEAT"
 		tone = "victory" if won else "defeat"
@@ -345,11 +343,11 @@ func _count(units: Dictionary) -> int:
 
 
 func _faction_name(faction: int) -> String:
-	return GameData.FACTIONS[current.state.factions[faction].key].name
+	return current.faction_name(faction)
 
 
 func _colour(faction: int) -> Color:
-	return GameData.FACTIONS[current.state.factions[faction].key].colour
+	return current.faction_colour(faction)
 
 
 ## Fight: the battle scene plays the pending battle and comes back here.

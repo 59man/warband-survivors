@@ -119,7 +119,7 @@ func open(camp: Campaign, idx: int) -> void:
 ## Redraw everything from the campaign state.
 func refresh() -> void:
 	var ct: Dictionary = c.state.cities[city]
-	_bar_name.text = "%s  (%s)" % [CampaignData.MAP.nodes[ct.node].city, ct.size]
+	_bar_name.text = "%s  (%s)" % [c.map().nodes[ct.node].city, ct.size]
 	_bar_gold.text = "Gold %d" % _gold()
 	_bar_upkeep.text = _upkeep_text()
 	for key: String in _places:
@@ -874,7 +874,7 @@ func _build_panel_body() -> void:
 	_panel_box.add_child(head)
 	var title := UiTheme.heading(
 		head,
-		"%s: garrison and recruits" % CampaignData.MAP.nodes[ct.node].city,
+		"%s: garrison and recruits" % c.map().nodes[ct.node].city,
 	)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_panel_gold = UiTheme.label(head, "", 22)
@@ -891,7 +891,7 @@ func _build_panel_body() -> void:
 		var fac: Dictionary = GameData.FACTIONS[c.state.factions[ct.owner].key]
 		for tier: Array in fac.recruits:
 			for key: String in tier:
-				var card := _card(key, fac.colour)
+				var card := _card(key, c.faction_colour(ct.owner))
 				card.count_label().text = "+%d" % CampaignData.RECRUIT_BATCH
 				card.pressed.connect(_recruit_pressed.bind(key))
 				recruits.add_child(card)
@@ -968,7 +968,7 @@ func _sync_strip(strip: HFlowContainer, cards: Dictionary, counts: Dictionary, g
 		func(k: String) -> bool:
 			return counts.get(k, 0) > 0,
 	)
-	var fac: Color = GameData.FACTIONS[c.state.factions[c.state.cities[city].owner].key].colour if c.state.cities[city].owner >= 0 else Color.GRAY
+	var fac: Color = c.faction_colour(c.state.cities[city].owner) if c.state.cities[city].owner >= 0 else Color.GRAY
 	var lost_focus := false
 	var focus := get_viewport().gui_get_focus_owner()
 	for k: String in cards.keys():
@@ -1196,7 +1196,7 @@ func _draw_ink() -> void:
 	var layout: Dictionary = CityLayouts.BY_SIZE[ct.size]
 	_scale = plan_scale(layout)
 	var wall_level: int = ct.buildings.get("wall", 0)
-	var col: Color = GameData.FACTIONS[c.state.factions[ct.owner].key].colour if ct.owner >= 0 else UNOWNED
+	var col: Color = c.faction_colour(ct.owner) if ct.owner >= 0 else UNOWNED
 	var gate := _px(CityLayouts.gate_rect(layout))
 	var kp := _px(layout.keep.rect)
 	var road_from: float = gate.end.x # the road runs from the gate to the keep, past the wall's name

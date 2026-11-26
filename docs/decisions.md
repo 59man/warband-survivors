@@ -208,6 +208,8 @@ Mouse/keyboard-only controls added since:
   of a place with more than six armies steps to the next own army under it (the pad reaches the pin, but focus
   between overlapping pins is not ordered). A pad path needs the plate and the picker in the panel's focus chain.
 - Unit stats on Space, phase 6 Task 3 (2026-11-22): while Space is held the stat panel (`UnitStats`) shows the troop card of the type under the mouse pointer (a foe too) and, on a foe, that side's Captain; with nothing under it, the selection's most numerous type. Picking by the pointer is mouse only; the pad (no pointer in battle) gets the most numerous selected type, and gets Space itself in phase 11.
+- New campaign screen, phase 6 Task 11 (2026-11-24): the map size, number of factions and "You play" buttons step on a click or with left / right, "New map" rerolls the seed, the preview is a picture only. All are focusable buttons, so a pad reaches them with D-pad left / right already; no pad-only path is missing, but the screen was only tried with mouse and keyboard.
+- Pan and zoom of a generated map, phase 6 Task 10 (2026-11-24): the wheel zooms about the pointer, a drag on empty map (left or middle button) pans. Mouse only; the pad has no pointer. What the pad keeps: moving the cursor to a place brings it into the frame (the D-pad already works on a generated map); phase 11 needs a pad zoom (shoulder buttons) and a pan (right stick) for the overview.
 - `campaign_help` (H, or the Help button): the campaign help page on the map and town screens (2026-11-16).
 - Map side panel, phase B (2026-11-16): the Assault and Sally out buttons are mouse-only panel buttons (no key, no focus); a pad path needs them reachable from the map cursor. The panel's icon rows only have tooltips (a mouse hover), which a pad cannot show.
 - Right-drag lines (2026-11-16): a right drag from a to b holds the selection along the line in battle and places it
@@ -729,3 +731,66 @@ sieges are the cause (see above), the 12 fitted field matchups alone are 0.087 o
 Open for the owner: `scripted_campaign` seed 2 used to win at turn 63 and now ends at the turn limit (81) with no winner, as
 seed 1 does. The bot's result is not a balance judgement, but a shorter, morale-driven battle changes how many troops a winner
 keeps, so the campaign's pace changed too; worth watching when he plays.
+
+## Generated campaigns (phase 6 Task 11, 2026-11-24)
+
+New campaigns start on a generated map (`Campaign.generated(seed, size, kind, count)`); the fixed map stays for tests, the
+scripted campaign (`Campaign.create`) and old saves. Numbers in `CampaignData`: `HOME` (gold, home town buildings and
+garrison, the one army, per faction kind; rivals start as their kind does), `NEUTRAL_GARRISON` (village / town / city),
+`NEUTRAL_BUILDINGS`. Names and colours of rivals in `GameData.FACTIONS[k].rivals`.
+- Faction count: the size's range (small 2 to 3, medium 2 to 4, large 2 to 6; defaults 2, 3, 4). The first faction is the
+  person's pick; the others are every other kind once, then rivals drawn in turn from each kind (other kinds first, the
+  person's own last), so four factions with the Humans picked are Humans, Dead, a Dead rival, a Human rival.
+- Neutral cities: owner -1 ("Unclaimed", grey). Their size by road steps from the nearest home, split in thirds from the
+  nearest to the farthest (village, town, city), garrison from `NEUTRAL_GARRISON` by size. Attacking one is a siege battle
+  against a garrison that fights under the key `neutral` (the computer plays it); winning takes the city, losing leaves it
+  neutral. A neutral city with no garrison is taken on entering, as an enemy one is.
+- The first faction is `human`, the rest `ai`; the rules only ask `Campaign.is_human(faction)`, never a faction index.
+
+## Computer on the map (phase 6, 2026-11-24)
+
+Ruling 11, built in Task 12 (`CampaignAI`, the same for every faction; numbers in `CampaignData.AI`). Every army that is not
+besieging plans each turn: defend a threatened own city it reaches no later than the foe, else its best target, else go to its
+nearest own city. The plan is the army's saved `target` (Task 13 draws it).
+- Target score: `city_value` (village 1, town 2, city 3) x the odds (`sortie_odds`, the army's hero counted) up to `odds_cap` 4 /
+  (1 + road steps) ^ `step_power` 1.5; only cities at `attack_odds` (1.3 x 1.3) or better and with no defended foe or neutral city
+  on the road. Every other faction counts alike; the person's cities are no preferred target.
+- Threat: a foe army within `threat_steps` 2 with odds against the city as it stands of `threat_odds` 0.5 x 0.5 (half the
+  strength) or better. The city sends no sortie; an army standing in it stays (does not join the garrison).
+- Pressure: from turn `pressure_turn` 15 a computer faction's income is x (1 + `pressure_rate` 0.03 x (turn - 14)), linear, at
+  most `pressure_cap` 2 (reached at turn 48); a person's faction never.
+
+Scripted campaigns after it (`--seed=1`, f0 the bot's Humans; cities held at turn 30 / at the end, -1 unclaimed):
+- fixed map: `turns=81 result=none battles=14 cities=0,1,1,1 recruited=humans:500,dead:3390` (before: battles=15
+  cities=0,0,1,1 recruited=humans:590,dead:1630; the Dead hire twice as much under pressure).
+- small 1: turn 81, none, 30: -1:2 f0:3 f1:3, end -1:1 f0:4 f1:3
+- small 2: turn 81, none, 30: -1:4 f0:2 f1:2, end -1:2 f0:2 f1:4
+- small 3: turn 81, none, 30: -1:2 f0:3 f1:3, end -1:1 f0:1 f1:6
+- medium 1: turn 81, none, 30: -1:3 f0:2 f1:3 f2:4, end the same
+- medium 2: turn 81, none, 30: -1:4 f0:2 f1:3 f2:3, end -1:3 f0:2 f1:3 f2:4
+- medium 3: turn 81, none, 30: -1:5 f0:2 f1:2 f2:3, end -1:3 f0:3 f1:3 f2:3
+- large 1: turn 81, none, 30: -1:6 f0:2 f1:3 f2:3 f3:6, end -1:2 f0:1 f1:5 f2:3 f3:9
+- large 2: turn 81, none, 30: -1:9 f0:2 f1:3 f2:3 f3:3, end -1:8 f0:1 f1:3 f2:3 f3:5
+- large 3: turn 17, f3 took the bot's home, end -1:5 f0:2 f1:3 f2:3 f3:7
+
+Superseded 2026-11-26: the muster (next section) ends the stall; every generated campaign now has a winner.
+
+## Muster, attack marks and saves (phase 6, 2026-11-26)
+
+- Muster (Task 12b, `CampaignAI.muster`): a computer faction's city with barracks 1 or more and the largest garrison. Hiring
+  buildings (barracks, range, stable) and the wall are built only there (in any city while it has none); it hires there first;
+  idle armies march there; an army with no hero joins a garrison only there (elsewhere it stays an army). A sortie fills an
+  idle army standing in the city instead of raising a new one. `AI.keep_home` 0.4 -> 0.25 (a sortie takes 75 % of the
+  garrison). `NEUTRAL_GARRISON`: town 160 -> 100 men, city 210 -> 100.
+- Attack marks (Task 13): 1 to 5 strength dots per army, its strength over the median army's, edges `PIP_EDGES`
+  [0.35, 0.7, 1.4, 2.8]; a red arrow and a report line for a foe army whose target is within `ATTACK_WARN_STEPS` 3 road steps
+  of one of your cities, never for a march to one of its own cities.
+- Saves (Task 14): one real save file per kept version in `tests/saves/` (v3 to v6), each loaded and played a turn by
+  `tests/test_save_versions.gd`; raising `SAVE_VERSION` needs a new file (`tests/make_save_fixture.gd`). No migrate step:
+  `CampaignState.from_dict` gives a field missing from an older save its default.
+
+Scripted campaigns after the Part 2 review fixes (`--seed=1`, winner and turn; f0 is the scripted bot):
+- small 1 / 2 / 3: f1 46 / f0 30 / f1 39; medium 1 / 2 / 3: f1 38 / f1 26 / f1 35; large 1 / 2 / 3: f3 61 / f3 60 / f2 50.
+- fixed map: the Dead take the bot's home at turn 7 (after Task 12: no winner at turn 81).
+- The bot hoards gold and marches every 6 turns, so this says the computer is hard on a passive player, not how a person fares.
+  Balance is the owner's call (his play task for phases 6 and 7).

@@ -165,7 +165,28 @@ grey-rectangle town plan, plain battle ground).
   (done) Part 2 (Map depth), Task 8 on branch `phase-6` (worktree `.claude/worktrees/phase-6`).
   Tasks 8 and 9 merged into `phase-6` (244b66e). 2026-11-24: Tasks 10 (draw generated maps) and 11 (generated start,
   new campaign screen) resumed by agents in worktrees `p6-t10` / `p6-t11` (the 2026-11-23 agents stopped after 5 min,
-  their uncommitted work kept). **NEXT ACTION:** merge `p6-t10` and `p6-t11` into `phase-6`, then Task 12.
+  their uncommitted work kept). Task 11 MERGED into `phase-6` (f28d630; selfcheck
+  1003 tests exit 0 on `p6-t11`). Task 12 (computer on the map) building in worktree `p6-t12`. Task 10 MERGED (e5a669f); selfcheck on
+  `phase-6` with 10 + 11: 1011 tests exit 0 (2026-11-24). Task 12 MERGED (ad9b134); selfcheck on `phase-6`
+  1017 tests exit 0. Generated campaigns stalled (8/9 runs reach turn 81, neutrals left): Task 12b ("generated campaigns
+  keep moving", targets in its brief / decisions.md) building in worktree `p6-t12b`; Task 13 building in `p6-t13`.
+  2026-11-24 evening: owner said "stop for now"; both agents stopped mid-task, their uncommitted work kept in the
+  worktrees (`p6-t12b`: campaign.gd, campaign_ai.gd, campaign_data.gd, scripted_campaign.gd; `p6-t13`: map_screen,
+  campaign.gd, campaign_help, test_attack_marks.gd, notes). **NEXT ACTION:** resume Task 12b and Task 13 with agents in
+  those worktrees (review the diff first, keep what is right), merge both, then Task 14 (saves), then Task 15 (close);
+  then phase 7 (Roster) without an approval stop; then ONE owner play task for phases 6 + 7.
+  2026-11-26: Tasks 12b (de801b1: muster city, the muster -1 bug fixed, 6 AI tests updated, 8 of 9 generated campaigns end
+  with a winner), 13 (ae0aa4d: pips, arrows, report) and 14 (da4f0e6: real save files v3-v6 in `tests/saves`, no migrate
+  step needed) committed and MERGED into `phase-6` (944ac4f). Coding jobs now go partly to cheap OpenRouter models via
+  `or-agent` (model-router skill, section "OpenRouter workers"). For the owner's play task: on the FIXED map the bot's
+  Humans now lose their home at turn 8 (was: no winner at turn 81), most likely the bigger sorties (`AI.keep_home` 0.25);
+  a balance call for him.
+  **Phase 6 BUILT and MERGED into `main` 2026-11-26**: Tasks 8-14 + 12b, whole-Part-2 review (tier-deep) and one fix round
+  (p6-fix2: stranded conquering armies, attack warning for marches home, help zoom/pan, victory text; p6-fix3: rival names
+  and colours in battle, map marks computed once, map view kept, unknown ground kinds). Selfcheck on `phase-6` 1046 tests
+  exit 0. All 9 generated scripted campaigns end with a winner (turns 26-61); the fixed map: the Dead take the bot's home
+  at turn 7 (balance question for the owner's 6 + 7 play task). Numbers `docs/decisions.md` "Muster, attack marks and
+  saves". **NEXT ACTION:** write the phase 7 (Roster) plan and build it without an approval stop.
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
   build it without an approval stop (rulings open to veto in an owner task); then ONE owner play task for 6 + 7.
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan

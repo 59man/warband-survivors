@@ -7,6 +7,8 @@ extends RefCounted
 var index: int
 var faction: String
 var controller: String
+var title := "" # the side's own name (BattleSetup side `name`); "" = name it by its faction kind
+var colour := Color(0, 0, 0, 0) # the side's own colour (side `colour`); alpha 0 = none, colour it by its faction kind
 var smithy := 0 # armour BattleSim.spawn adds to every troop and the hero of this side (BattleSetup side `smithy`)
 var hero: SimUnit # null for a side without a hero
 ## band id to {order: BattleSim.Order, anchor: Vector2 (HOLD), facing: Vector2 (HOLD), layout: "army" when it holds

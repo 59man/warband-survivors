@@ -264,3 +264,454 @@ One fix round after the whole-Part-1 review (branch `p6-fix`). Reviewer probes: 
    green).
 9. **`_mouse_seen`** is now cleared when a pad event arrives (one line in `Battle._input`); the next pointer motion sets
    it again. It also stops edge pan while the pad is in use.
+
+## Task 8: The map in the campaign state
+
+- `CampaignState.map` (a Dictionary, default `CampaignData.MAP.duplicate(true)`) is saved and loaded with the other
+  script variables. A START campaign therefore has the fixed map; a save from before it existed has no `map` key, and
+  `from_dict` keeps the default, so it loads with the fixed map (no migrate chain; Task 14 builds that).
+  `SAVE_VERSION` 5 -> 6 (`SAVE_OLDEST` stays 3).
+- `Campaign.map()` returns `state.map`. Readers changed: `campaign/campaign.gd` (`_neighbours`, ground in
+  `battle_setup`: `state.map`), `game/campaign_scene.gd` (3 places), `ui/city_screen.gd` (2), `ui/map_screen.gd` (all
+  the rest): 30 uses in all. Only `campaign/campaign_state.gd` and `data/` name `CampaignData.MAP` now; tests still
+  read the fixed map for their expectations.
+- Tests `tests/test_campaign_map.gd` (4, red first: no `map` on the state): START map equals `CampaignData.MAP` and is a
+  deep copy; a moved node and an extra road survive a save, and `_neighbours` reads the state's road; a version 5 save
+  without `map` loads the fixed map; a grep test that no `.gd` in `campaign game ui view sim data` outside
+  `campaign_state.gd` and `campaign_data.gd` contains `CampaignData.MAP.`.
+- Test fixes: `SAVE_VERSION` expected 6 (`test_handover`, `test_raise_army`); `test_river_ground_save_unchanged` erases
+  `map` before checking the save names no river (the map's node grounds are called "river").
+- Scripted campaign before and after, identical (all six `CAMPAIGN*` lines):
+  `CAMPAIGN seed=1 turns=81 result=none battles=15 fought=14 calculated=1 cities=0,0,1,1 winner=-1 changes=10 took=humans:5,dead:5 recruited=humans:590,dead:1630`;
+  `CAMPAIGN seed=2 turns=81 result=none battles=9 fought=8 calculated=1 cities=0,0,0,1 winner=-1 changes=9 took=humans:5,dead:4 recruited=humans:810,dead:1040`.
+- Self-check (`build/sc_t8.log`): `TESTS passed=985 failed=0`, seven battles as before, exit=0.
+
+## Task 9: The generator
+
+`campaign/map_gen.gd` (`MapGen.make(seed, size, factions)`), data in `CampaignData` (one block after `MAP`): `MAP_SIZES`,
+`MAP_MIN_GAP` 55, `MAP_STOP_LEN` 120, `MAP_HOME_GAP` 4 / 5 / 6, `MAP_CITY_NAMES`, `NEUTRAL_GARRISON`. Not wired into the
+campaign (Task 11).
+
+**How it works** (one attempt; an attempt that breaks a guarantee is dropped and the next draws on from the same
+`RandomNumberGenerator`, seeded by `hash("map <seed> <size>")`, never the global one):
+1. Rivers first: a drifting line plus two sine swings (at most 40 px sideways), running off both map edges. Two rivers
+   run top to bottom in their own thirds, so they never meet; a single river (small) runs either way by seed.
+2. Cities by best-candidate sampling (60 random points per city, the one farthest from the cities so far: a Poisson-disc
+   approximation), 70 px inside the edge and `MAP_MIN_GAP` from a river; the attempt fails if a city comes closer than
+   the size's `city_gap` (170 / 140 / 160).
+3. Roads: the cities' Delaunay triangulation (`Geometry2D.triangulate_delaunay`) kept as a relative neighbourhood graph
+   (contains the minimum spanning tree, so connected; a subgraph of Delaunay, so no crossings), then the shortest other
+   Delaunay edges for a city with fewer than 2 roads (not past 4, not passing another city closer than the gap).
+4. Each road crossing a river gets a stop on the crossing, ground `river`; each piece of road (between its ends and
+   crossings) longer than `MAP_STOP_LEN` gets one stop halfway. Stops sit exactly on the straight road, so the pieces
+   never cross either.
+5. Ground: drawn features per size (`MAP_SIZES[size].features`, e.g. large hills 6, forest 6, marsh 3; circles 80-140 px);
+   a node inside one takes its ground (the one it lies deepest in), else plain; river stops stay river.
+6. Homes: from every city with another city within 2 steps, farthest-point choice on road steps; the set with the
+   largest closest pair (then the largest sum) wins; ordered with the farthest pair first. Fails if the closest pair is
+   under `MAP_HOME_GAP`.
+
+**What differs from the plan**
+- One stop per road longer than `MAP_STOP_LEN` became one per piece between river crossings (a crossing near the middle
+  is the road's only stop; a long road with a crossing gets the crossing plus a stop on each long piece).
+- "2-4 roads a city": every city has at least 2; the neighbourhood graph itself gave 5 roads to 2 of 2400 medium cities
+  and 4 of 4000 large ones (200 seeds); left alone (cutting one could break connection). Not a tested guarantee.
+- Bridge or ford is not stored: the river stop's ground is `river`, as on the fixed map; Task 10 can pick the mark by
+  `(seed + node) % 2` like `MapScreen.river_marks` seeds its marks. The drawn feature circles are not returned either
+  (the plan's return keys); Task 10 draws from the grounds, or `MapGen` can return them if the drawing wants the same
+  shapes.
+- New in data: `MAP_CITY_NAMES` (24 names, the owner's four placeholders first, shuffled by seed), and `MAP_SIZES` carries
+  `name`, `rect`, `city_gap`, `rivers`, `features` besides `cities` and `factions` [min, max, default].
+  `NEUTRAL_GARRISON` is a garrison per city size (village / town / city, human troops); Task 11 picks the size by
+  distance from the homes.
+- `factions` is clamped to the size's range. The map does not depend on the faction count unless the home gap rejects
+  an attempt, so the preview (Task 11) usually keeps its map when the count changes.
+- "No other faction's city within 3 steps" follows from the home gap (4 or more); the test checks it anyway.
+
+**Evidence**
+- `tests/test_map_gen.gd` (6 tests, 4.7 s for the file): 200 seeds per size at the size's most factions (3 / 4 / 6):
+  city count, nodes inside the rect, known grounds, distinct names, node gap, valid roads, connected, no two roads
+  crossing (`segment_intersects_segment` on every pair not sharing a node), river count, every road / river meeting is a
+  river stop at the road's end, every river stop on a river, homes distinct cities, the first two the farthest apart,
+  home gap, a neutral city within 2 steps, no other home within 3; every faction count of every size on 5 seeds; same
+  seed same Dictionary, other seed other nodes. Red first (no `MapGen`), then green. The checks were shown to bite on
+  broken maps (two nodes 10 px apart, three added cross-roads, a doubled home: each fails).
+- Timing (`MAPGEN` lines, 20 seeds at the most factions): small 0.7 ms avg / 1.6 max, medium 2.9 / 10.1, large
+  16.3 / 51.9 (limit 200).
+- Attempts per map over the 200 test seeds: small avg 1.05 max 2, medium 1.83 max 8, large 3.69 max 17 (`TRIES` 100).
+  What rejects an attempt (2000 large attempts, 6 factions): city spacing 423, node gap 35 (mostly two crossings of
+  roads from one city), home gap 979, kept 563. With 30 candidates a city instead of 60, large needed avg 7.2 max 31.
+- One map per size drawn from the output (seed 7, most factions; `build/map_{small,medium,large}.png`, not committed):
+  rivers cut the map, every crossing has its stop, homes at the far ends.
+
+## Task 10: Drawing a generated map
+
+`ui/map_screen.gd` draws a map with a `rect` (every `MapGen` map) as a generated one; the fixed hand-made map
+(`CampaignData.MAP`, no `rect`) keeps its fixed view. New glyphs in `ui/ink.gd`: `river_line`, `bridge`, `ford`, `marsh`.
+`MapGen.make` also returns `features` ({ground, at, radius}, the circles `_grounds` drew from) so the screen draws the
+same shapes the grounds came from (the Task 9 notes left that choice open).
+
+**What it does**
+- Rivers: each `rivers` line is an ink river (pale wash `RIVER_WIDTH` wide between two wobbled banks, ripple strokes),
+  drawn under the roads. `river_lines()` gives them as screen polylines.
+- Crossings: `crossings()` gives one mark per river stop: bridge (planked rails) when `(seed + node) % 2 == 0`, else a
+  ford (stepping stones), along the road through the stop, across the river. `river_marks()` (the fixed map's short
+  river pieces) returns nothing on a generated map, which has whole rivers instead.
+- Features: mountains in hills circles, woods in forest circles, reed tufts on a pale wash in marsh circles, scattered
+  by the map's seed, clear of roads, rivers, stops, castles (at keep level 2, with room for a banner) and each other.
+  Smaller drawings than the fixed map's (11-20 against 16-30): generated roads are dense.
+- View: `_origin` and `_zoom` (px per map unit) replace the fixed `MAP_SCALE` offset in `node_pos`; `node_pos_at(p)`
+  maps a point. Zoom runs from `ZOOM_MIN` 1.0 (or the zoom at which the map covers the frame, if larger) to `ZOOM_MAX` 1.8,
+  and the origin is clamped so the map always covers the frame: the backdrop never shows. Small and medium (1000 x 600)
+  open at 1.19, large (1400 x 840) at 1.0. The first view is centred on the home city. Wheel: zoom about the pointer
+  (also over a place). A drag on empty map, left or middle button: pan. Focus moving to a place by key (not by the
+  pointer) brings it at least `REVEAL_MARGIN` 80 px inside the frame. Mouse and keyboard only (listed in `decisions.md`).
+- Everything that moves with the map (the two ink layers, the place buttons, the pins) sits in a plane under a Control
+  that clips to the frame (only on a generated map), so a river, a name or a pin never paints over the bar or the panel.
+  Decoration is laid out once at the first view and kept in map units; positions follow the map, sizes the zoom.
+
+**What differs from the plan**
+- ZOOM_MIN 1.0 (not "fit the whole map"): at the large map's covering zoom 0.85 the labels of two cities 160 units apart
+  ran together (5 of 8 seeds failed the label test); at 1.0 and above none does. The whole map is therefore never on
+  one screen; the home city is the first view.
+- A generated map's pins are not pushed back onto the frame (the fixed map's are): an army in a place that is off the
+  frame is off the frame, instead of a banner stuck at the edge covering another place.
+- Known limit, not fixed here: `MapGen` keeps cities 70 units from the map edge; at the pan limit a long name
+  ("Saint Orrin's Ruin", about 190 px) at the edge loses 5 to 15 px of its end to the frame. A bigger `EDGE` in `MapGen`
+  would cure it; left to the main session (it changes Task 9's numbers).
+- The parchment stains and the burnt edge are the frame's, they do not move with a pan.
+
+**Evidence**
+- `tests/test_map_draw.gd` (8 tests, 8 of 8 green; red first: no `river_lines`, `crossings`, `view_zoom` ...): the
+  screen builds for the fixed map and every size on 3 seeds (a button per node, every node inside the map rect); city
+  plates do not overlap (3 sizes x 8 seeds); the fixed map's nodes are where they were and it has its two river marks and
+  no crossing marks; river lines and crossing marks (one per river stop, bridge or ford by `(seed + node) % 2`, unit
+  directions); all three kinds drawn per size, only where the map has such a feature, clear of every node; pan and zoom
+  of a large map keep the frame covered (huge pans, zoom out to the floor, zoom in to `ZOOM_MAX`); wheel zooms and a
+  middle drag pans through the viewport; focusing every node of a large map leaves it in the frame.
+- Fixed map unchanged: `fixed.png` (this branch) and `fixed_before.png` (`phase-6` code, same script) are byte
+  identical (`cmp`).
+- `--only=map` (all the map screen tests): `TESTS passed=92 failed=0`.
+- Timing (headless, large, 4 factions): `open()` 58 ms, one pan step 1.2 ms of layout (drawing is the GPU's).
+- Screenshots (`build/shots/t10/`, not committed; each looked at): `small_{1,2,3}`, `medium_{1,2,3}`, `large_{1,2,3}`,
+  `fixed`, `fixed_before`, `large_2_zoom_select` (zoom 1.6 with an army selected: the march path, the clip at the frame,
+  glyphs scaled). Rivers, bridges, fords and the three kinds read well; the marsh tufts look like dark grass clumps at
+  a glance (the pale wash is faint); a city beside a river puts its name over the water (legible, outlined).
+
+## Task 11: Factions and neutral cities; new campaign screen
+
+**What was built.** `Campaign.generated(seed, size, kind, count) -> CampaignState` (`campaign/campaign.gd`): `MapGen.make`,
+one faction per home (`faction_kinds(kind, count)`: the person's kind, every other kind once, then rivals from each kind's
+`GameData.FACTIONS[k].rivals`, other kinds first), each with its home town (`CampaignData.HOME`: gold, buildings, garrison,
+one army with the kind's hero or a captain), every other city neutral: size in thirds by road steps from the nearest home
+(village / town / city), garrison from `NEUTRAL_GARRISON`, buildings `NEUTRAL_BUILDINGS`. `CampaignState.add_city` /
+`add_army` build the records for both `create` and `generated`. Rival names and colours reach the screens through
+`Campaign.faction_name` / `faction_colour` (map screen, town screen, campaign scene); `Campaign.is_human(f)` replaces the
+`controller == "human"` reads. A neutral garrison fights as side key `neutral` (the computer plays it, `winner_faction` -1,
+`apply_result` returns `winner_side`, the result panel reads it); an empty neutral city is taken on entering.
+New screen `game/new_campaign.tscn` (`NewCampaign`): buttons for map size, factions (the size's range), "You play", "New map"
+(seed), Start, Back; a `MapPreview` (`ui/map_preview.gd`: rivers, roads, cities, homes in the faction colours) and a legend
+of who starts. The main menu's New campaign opens it. Dev: `tests/render_menu_shot.gd --scene=new_campaign [--size= --factions=
+--seed= --faction=]`; `tests/render_generated_start_shot.gd` (first turn); `--campaign-shot` with `--map=<size>
+[--map-seed=N]` starts a generated map.
+
+**What differs from the plan**
+- The preview is a small own drawing, not the map screen's drawing scaled down (Task 10 is rewriting that drawing at the same
+  time and it carries names and grounds a preview does not need). It shows what matters for choosing: rivers, roads, homes.
+- Ruling 10's seed is shown as "New map (now N)" on the plate that rerolls it; there is no number entry.
+- `generated` takes the faction count as a fourth argument (the plan had three); the screen's default is the size's.
+- The scripted campaign and `Campaign.create` stay on the fixed map; the faction colours of the fixed map are unchanged.
+- Help page "Sieges": one line on unclaimed cities (their garrison fights like an enemy's, stronger the farther from the homes).
+
+**Evidence**
+- `tests/test_generated_start.gd` (8 tests): one home and one army a faction, every count of every size (2 to 6 on large) with
+  distinct names and colours and the home gap, rivals from the other kinds first, neutral garrisons by size and growing with
+  distance, either kind playable, same seed same campaign, a neutral garrison fights (auto-resolve both ways) and an empty
+  city is taken, 10 turns with every faction computer-played on small / medium / large with a save round trip.
+- `tests/test_new_campaign.gd` (4 tests): defaults, stepping within range and wrapping, left / right keys, preview and Start follow the
+  choices, every label and button inside 1280x800 at 18 px or more.
+- Screenshots (`build/shots/t11/`, not committed): `new_medium.png` (medium, 3 factions, seed 11), `new_large.png` (large, 6
+  factions, seed 4: six legend rows, panels still inside the screen), `first_medium.png` (turn 1 of a generated medium map,
+  the army selected: own banner, two computer homes with "about 400" strength flags, grey neutral cities).
+
+
+## Task 12: The computer on the map
+
+**What was built.** `CampaignAI` (`campaign/campaign_ai.gd`), the same code for every faction; numbers in
+`CampaignData.AI` (`threat_odds`, `odds_cap`, `city_value`, `step_power`, `pressure_turn`, `pressure_rate`, `pressure_cap`).
+- Every army that is not besieging plans afresh each turn (`_plan`): first `_defend` (an own city threatened, that it reaches
+  no later than the foe: ceil(steps / ARMY_MOVES) turns each, it moves first), else `best_target`, else back to its nearest own
+  city (where an army with no hero joins the garrison, as before). The plan is written to `army.target` (move_army keeps it
+  until arrival), so `target` is the real destination for Task 13; -1 means it holds. It is saved with the army (it already was).
+- `best_target(c, faction, from_node, units, hero)`: every city the faction does not own (neutral or any other faction's; the
+  person is not preferred, so two computer factions attack each other), only at `attack_odds` or better (`sortie_odds`, which
+  now counts the attacker's hero too), score `city_value[size] x min(odds, odds_cap) / (1 + steps) ^ step_power`, and not
+  behind a defended foe or neutral city on the road (`_in_the_way`: move_army would stop and fight that one first, and it is
+  scored as a target itself). The scheduled sortie (`_sortie`) picks its target with it too.
+- A threat (`_threat_steps`) is a foe army within `threat_steps` (2) whose odds against the city as it stands (garrison and
+  armies in it, walls) are `threat_odds` (0.5 x 0.5) or better. A threatened city sends no sortie; an army with no hero that
+  stands in it stays an army instead of joining the garrison.
+- Income pressure: `Campaign.pressure(faction)`, 1 for a person's faction and before turn 15, then `1 + 0.03 x (turn - 14)`
+  (linear, not compounded), at most 2; `Campaign.income` multiplies by it (the map's income line shows it for the computer too).
+- Help page "The town" (upkeep part): one line on the pressure.
+- `tests/scripted_campaign.gd`: `--size=small|medium|large` plays `Campaign.generated(--map-seed (default --seed), size, "humans",
+  the size's default factions)` with the campaign generator reseeded from `--seed`; a new `CAMPAIGN_MAP` line (size, map seed,
+  factions, turn, winner, cities per faction at turn 30 and at the end, `-1` unclaimed). The troops line's label now says "men
+  of each faction".
+
+**What differs from the plan**
+- Foe armies near own cities are not targets of their own (Ruling 11 lists them under "defend"): defending is bringing the army
+  home (`_defend`) and keeping the garrison; an army is never sent at a moving army. `target` stays a map node of a city.
+- "Cost by garrison and distance": the garrison enters through the odds (capped), the distance through `step_power`; there is
+  no separate garrison cost.
+- New, not in the plan: `_in_the_way` (without it an army planned a far city and died on a neutral town on its road), and
+  armies re-plan every turn (an army no longer marches on at a target whose odds fell below `attack_odds`).
+- Old tests changed with the rule (`tests/test_campaign_ai.gd`, `tests/test_handover.gd`: the winning Dead army now storms a weak Harrowgate before the hero is back, so Harrowgate gets a strong garrison there): the threatened-garrison test uses the Humans' start army (a
+  threat by odds) and adds a weak army at the gate (no threat); the three-steps case stands on node 9; the walled-siege test
+  gives Duskhallow a garrison the army may attack; the best-odds test sends from Duskhallow (Vellmoor's road to Harrowgate runs
+  through the ruin); the second-army test gives the first army 300 swarm and the ruin to the Dead so it keeps a target; the
+  limit test counts raised ids (an idle army now goes home and joins the garrison).
+- Tried and dropped: hiring before building up to half the allowed upkeep (a probe at turn 40 of an all-computer medium map showed
+  computer factions building keep, wall and stable in every taken village while their garrisons stayed at 0 to 700 men). One
+  probe only, the stall below remained, so it was reverted; not measured on the 9 campaigns.
+
+**Evidence**
+- `tests/test_campaign_ai_map.gd` (6 tests, medium map seed 5, three factions; red first: no `best_target`, `sortie_odds` took 4
+  arguments): a weak near neutral before a far stronger one the army could also take; the garrison and the army stay home under a
+  strong foe 2 steps away, a quarter-strength foe does not hold the sortie; the army 2 steps out marches home when a strong foe
+  stands 2 steps from home on another road, not for a weak one; faction 1 marches on faction 2's weak home (the person's home is
+  no target); `target` survives a save round trip; pressure none at turn 14, 3 % at 15, 30 % at 24, x2 cap, none for a person.
+- `--only=campaign`: 149 passed; `upkeep`, `armour`, `generated_start`, `map_panel`, `map_screen`, `campaign_flow`, `help`,
+  `no_key_hints`: all passed.
+- Self-check (`build/sc_t12.log`): `TESTS passed=1009 failed=0`, seven battles, the campaign line below, exit=0.
+- Fixed map, `--seed=1`, before / after (all `CAMPAIGN` lines from `build/t12/r1/fixed.txt`):
+  before `CAMPAIGN seed=1 turns=81 result=none battles=15 fought=14 calculated=1 cities=0,0,1,1 winner=-1 changes=10 took=humans:5,dead:5 recruited=humans:590,dead:1630`;
+  after `CAMPAIGN seed=1 turns=81 result=none battles=14 fought=13 calculated=1 cities=0,1,1,1 winner=-1 changes=9 took=humans:4,dead:5 recruited=humans:500,dead:3390`.
+  Why: the Dead's income pressure from turn 15 (twice the troops hired), armies re-plan and go only at `attack_odds`, and a threat
+  is now by odds (a small army at the gate no longer keeps a garrison home). The ruin ends with the Dead.
+- Generated maps, `--seed=1 --size=S --map-seed=M` (`CAMPAIGN_MAP` lines; every run exit 0, no SCRIPT ERROR; f0 is the bot's Humans):
+
+| size | map seed | factions | turn | winner | cities at turn 30 (-1 unclaimed) | cities at the end |
+|---|---|---|---|---|---|---|
+| small | 1 | 2 | 81 | none | -1:2 f0:3 f1:3 | -1:1 f0:4 f1:3 |
+| small | 2 | 2 | 81 | none | -1:4 f0:2 f1:2 | -1:2 f0:2 f1:4 |
+| small | 3 | 2 | 81 | none | -1:2 f0:3 f1:3 | -1:1 f0:1 f1:6 |
+| medium | 1 | 3 | 81 | none | -1:3 f0:2 f1:3 f2:4 | -1:3 f0:2 f1:3 f2:4 |
+| medium | 2 | 3 | 81 | none | -1:4 f0:2 f1:3 f2:3 | -1:3 f0:2 f1:3 f2:4 |
+| medium | 3 | 3 | 81 | none | -1:5 f0:2 f1:2 f2:3 | -1:3 f0:3 f1:3 f2:3 |
+| large | 1 | 4 | 81 | none | -1:6 f0:2 f1:3 f2:3 f3:6 | -1:2 f0:1 f1:5 f2:3 f3:9 |
+| large | 2 | 4 | 81 | none | -1:9 f0:2 f1:3 f2:3 f3:3 | -1:8 f0:1 f1:3 f2:3 f3:5 |
+| large | 3 | 4 | 17 | f3 (bot lost its home) | - | -1:5 f0:2 f1:3 f2:3 f3:7 |
+
+**Open (for Task 15 and the owner):** 8 of 9 generated campaigns reach the turn limit with no winner and unclaimed cities left;
+no faction wins by turn 20 except large map 3, where a computer rival took the bot's home at turn 17 (the bot is not the computer:
+it marches every 6 turns at the nearest city). Every size "never ends" in 80 turns. Cause seen in a turn-40 probe: a sortie is
+60 % of one garrison, and against neutral towns and cities (160-210 men) or another faction's walled home it stays under
+`attack_odds` (odds 0.3 to 0.6), while computer factions of one strength grow at the same pace under pressure; taken villages
+stay empty and gather buildings. No `AI` number within reason changes that (the odds are short by a factor of 3 to 5); it needs
+an economy or army-gathering rule (armies that join up, building fewer things in villages), which is past Ruling 11. Balance is
+the owner's call.
+
+
+## Task 12b: generated campaigns keep moving
+
+Task 12 left 8 of 9 generated campaigns at turn 81 with no winner and unclaimed cities (see its "Open"). This task is the
+army-gathering rule that note asked for.
+
+**What was built.** In `campaign/campaign_ai.gd` and `data/campaign_data.gd`:
+- `CampaignAI.muster(c, faction)`: of the faction's cities with barracks >= 1 the one with the largest garrison (the lower index
+  on a tie), -1 when none. Buildings that hire troops (barracks, range, stable) and the wall are built only in the muster city
+  (`_needed`); `recruit` hires in the muster city first, then in the others (`_recruit_in`). Taken villages no longer fill up
+  with buildings while they stay empty.
+- An idle army (target -1, no better plan) marches to the muster city (`_plan`); an army with no hero joins the garrison when it
+  is home. `_defend` ignores a threatened city with no garrison (the troops gather at the muster instead of standing guard in an
+  empty village).
+- A sortie (`_sortie`) fills an idle army standing in the chosen city (`_idle_army`) instead of raising a new one, and
+  `_sortie_due` no longer requires `_may_raise` (raising is checked where it happens: `can_raise_army`).
+- `CampaignData.AI.keep_home` 0.4 -> 0.25: a sortie takes 1 - keep_home of the garrison. Neutral town and city garrisons are
+  smaller (`NEUTRAL_GARRISON`: town 100 men, city 100 men, was 160 and 210).
+- `Campaign.stats.attacks` ({turn, by, on}) and new fields on the `CAMPAIGN_MAP` line (`neutral_t40`, `neutral_t60`,
+  `first_attack`, `changes_after30`, `first_out`) in `tests/scripted_campaign.gd`.
+
+**What differs from the plan**
+- (a) Bug found and fixed while building it: `_needed` refused the hiring buildings in every city when the faction had no muster
+  (no barracks at all), so a faction that lost its last barracks could never build one again. The guard is now
+  `m >= 0 and ci != m`: with no muster any city may build a barracks. Regression test
+  `test_ai_wants_a_barracks_when_it_has_no_muster` (generated medium map, faction 1 with the barracks erased; red with the guard
+  without `m >= 0`, green with it).
+- (b) `tests/scripted_campaign.gd`'s no-troops check fails a faction only when it is alive and empty at two 10-turn samples in a
+  row (from turn 20): one sample is a faction rebuilding after its barracks were razed (seen on large map 2, a Dead rival at turn
+  20). At the end it skips the person's faction that just lost its home (result loss; seen on medium map 2): it holds a city with
+  no troops, that is how it lost.
+- Six tests of `tests/test_campaign_ai.gd` encoded the old rules and changed (recruit with the gold, the build order, range and
+  stable, the army limit, saving never deadlocks, the first sortie); the builder helper gives city 3 the smaller garrison so
+  city 2 is the muster. The army-limit test now counts the faction's armies against `army_limit` (idle armies go home and a new
+  one may be raised in their place, so `next_army_id` grows). (c) The update was tried first with two cheap OpenRouter models
+  (particle-1, free: token limit; deepseek-v4.1-flash: no edit made), then done by hand.
+
+**Evidence**
+- `--only=campaign`: 150 passed, 0 failed (`test_campaign_ai.gd` 42).
+- Generated maps, `--seed=1 --size=S --map-seed=M` (`CAMPAIGN_MAP`; f0 is the bot's Humans), against Task 12 (8 of 9 at turn 81
+  with no winner):
+
+| size | map seed | winner | turn |
+|---|---|---|---|
+| small | 1 | f1 | 49 |
+| small | 2 | f0 (the bot) | 30 |
+| small | 3 | f1 | 49 |
+| medium | 1 | f2 | 61 |
+| medium | 2 | f1 | 56 |
+| medium | 3 | f1 | 64 |
+| large | 1 | f3 | 61 |
+| large | 2 | f3 | 69 |
+| large | 3 | none | 81 (f3 15 cities, f2 4) |
+
+- Unclaimed cities: 0 by turn 40 in 8 of 9 campaigns (large map 1: 1 at turn 40, 0 at turn 60).
+- 8 of 9 campaigns now end with a winner before turn 81; the one that does not is a two-faction end game (f3 against f2).
+
+## Task 13: Seeing an attack coming
+
+**What was built.**
+- `Campaign.median_strength()`, `Campaign.pips_for(ratio)` (static) and `Campaign.strength_pips(army_id) -> int` (`campaign/campaign.gd`).
+  Strength is `AutoResolve.strength(units, hero)` (Lanchester, no field or morale weights). The **median army** is the median of
+  the strength of every army on the map now, of every faction (the mean of the middle two when the count is even); a lone
+  army is its own median. Pips: the army's strength over the median's, one pip under `CampaignData.PIP_EDGES[0]` and one more at
+  each edge reached, edges `[0.35, 0.7, 1.4, 2.8]`: the median army has 3, over 2.8 is 5 (strength is squared in the men: 0.35 is
+  0.59 of the median's men, 2.8 is 1.67 times). No army to compare (all empty): ratio 1, 3 pips.
+- `Campaign.attack_marks(viewer) -> Array[Dictionary]`: every army of another faction (computer or person: the viewer is any
+  faction, never "the" human) with a `target` >= 0 that is not on its own node, whose target is at most
+  `CampaignData.ATTACK_WARN_STEPS` (3) road steps from one of the viewer's cities (a target that is the city itself is 0
+  steps). Each: `{army, faction, target, city (the target's name, "the road" for a node with none), path, pips, turns}`;
+  `path` is `Campaign.path(army node, target)`, the road `move_army` walks; `turns` is `ceil(steps / ARMY_MOVES)`. Sorted by
+  turns, then army id. It only reads `target`; the AI is untouched.
+- `Campaign.turn_report(viewer) -> Array[String]`: one line per mark, `"<faction> (<pips>) marches on <city>, about N turns"`
+  ("about 1 turn" for one).
+- `ui/map_screen.gd`: every banner pin (own and foe) gets a small parchment tag under the flag with 1 to 5 ink dots
+  (`_draw_pips`); each mark is a red ink arrow along its path (`attack_arrows()`, screen points of the path nodes; the same
+  wobble line and arrowhead as the selected army's march, now `_arrow_head`), drawn under the pins. The report is a dismissable
+  parchment panel "Marching on you" in the top left of the map frame (`_build_report`, `_show_report`): `open()` shows it
+  once for each campaign and turn (`"turn/faction"` key), so a return from a battle or a town does not open it again; Close
+  or Esc dismisses it (Esc closes it before it clears a selection). No panel when no army marches on you.
+- `ui/campaign_help.gd`: a paragraph on the dots, the arrow and the panel, on the second page, renamed "SIEGES AND MARCHES".
+  Dev: `tests/render_map_shot.gd --attack` sends every other faction's first army at the viewer's home from 4 or 5 steps off
+  (the first twice the men, the second half), for the shots.
+
+**What differs from the plan**
+- The help paragraph is on the sieges page, not the map page: the map page was 16 px too tall for 1280x800 with it
+  (`test_the_campaign_help_has_pages_that_fit`).
+- `strength_pips` takes an army id (like `army_name` and `can_march`), not the Dictionary.
+- A target that is not a city (a person's foe in hot seat may march anywhere) reads "marches on the road"; the computer's
+  targets are always cities.
+- The report is not repeated on a return to the map within the same turn, and is not saved (it is recomputed on the next `open`).
+- `tests/render_map_shot.gd` builds generated maps with `Campaign.generated` (the real generator) instead of the old
+  `tests/gen_campaign.gd` helper: that helper repeats the START factions (Humans, Dead, Humans), so a third faction showed as a
+  second "Lantern Holds" in the viewer's colour in the attack shot. Edit made by `or-agent` (OpenRouter, particle-1, free),
+  checked by the main session; the shot was re-taken and looked at (the rival is now the purple Ashen Choir).
+
+**Evidence**
+- `tests/test_attack_marks.gd` (15 tests, red first: no `strength_pips`, `attack_marks`, `PIP_EDGES`; green): pip edges
+  (just under and at each), weak (20 men) / median (100) / strong (500) armies give 1 / 3 / 5, median of one and of two armies,
+  a hero never lowers the pips; arrow only for a foe army whose target is 3 steps from a viewer city (not 4), none for the
+  viewer's own army, an army with no target, or one standing on its target; a third faction counts; the arrow's nodes equal
+  `Campaign.path` and the screen's points equal `node_pos` of them; the report line text and its "turn" / "turns", soonest
+  first; the panel opens at the turn start, Close shuts it, it stays shut for that turn and opens on the next; none without
+  an attack; inside the frame and at 18 px or more. States are `Campaign.generated(5, "medium", "humans", 3)` with armies
+  added by `add_army` and `target` set to a city node, as the AI stores it.
+- `--only=attack_marks`: `TESTS passed=15 failed=0`; `--only=map`: `passed=98 failed=0`; `--only=help`: `passed=17 failed=0`.
+- Screenshots (`build/shots/t13/`, not committed, each looked at): `attack_medium.png` (medium map seed 5, three factions, the
+  viewer's Gallowmere with two foe armies marching on it: the Hollow Host with 5 dots (twice the men) from the north, a
+  1-dot army from Lanternfall; red arrows along the roads, arrowheads at Gallowmere, the report panel with both lines, "about 2
+  turns" and "about 3 turns", the own 160-man army with 3 dots), `fixed.png` (fixed map, turn 1: unchanged but for the 3-dot tag
+  under the Humans' banner; no report). Seen: dots and tags read at 1280x800; the report panel covers the top left of the map
+  (it can be closed) and may hide a pin there.
+
+## Task 14: Saves across versions
+
+**What was built.**
+- `tests/saves/v3.save` to `v6.save`: real save files, one per kept version (`CampaignData.SAVE_OLDEST` 3 to `SAVE_VERSION` 6), each
+  written by the game at that version (a detached checkout of the last commit before the next version bump, running the same
+  script): a new campaign `Campaign.create(1)` after five rounds, on the person's turn 6.
+- `tests/test_save_versions.gd` (3 tests): every version from `SAVE_OLDEST` to `SAVE_VERSION` has its file (so raising the version
+  without a new file fails the self-check); each file loads with no error, at turn 6, with cities, armies and a map; each plays
+  one turn (turn 7, the person's turn again) and has the fields added since (`leader` on armies, `slots` on cities).
+- `tests/make_save_fixture.gd`: dev script that writes `tests/saves/v<SAVE_VERSION>.save`; run it after raising the version.
+
+**What differs from the plan**
+- No `SaveGame.migrate(data, from_version)`: every kept version already loads and plays through `CampaignState.from_dict`, which
+  gives each field missing in an older save its default (versions 4 `leader`, 5 `slots`, 6 `map`: an old save gets the fixed map).
+  A migration step is added when a change cannot be expressed as a default.
+- The saves are the binary files the game writes (what a player has on disk), not JSON of the Dictionary: the test loads them
+  through the same `SaveGame.load_slot` path as the load menu, with no conversion step that could hide a difference.
+- "Too old gives the message, no crash" was already tested (`tests/test_campaign_state.gd::test_old_version_refused`, the load
+  menu shows `SaveGame.message("old_version")`); not duplicated.
+- `tests/test_save_versions.gd` was written by `or-agent` (OpenRouter, deepseek-v4.1-flash, about $0.002, 33 s; the free model was
+  rate-limited upstream) from a brief by the main session, which reviewed it and checked it fails with a save file missing (v4)
+  and with a damaged file present.
+
+**Evidence**
+- Before the test: a probe on `phase-6` loaded each of v3 to v6 and played a turn (turn 6 to 7) with no error.
+- `--only=save_versions`: `TESTS passed=3 failed=0`; with v4.save moved away and a garbage v9.save added: 2 failed, as meant.
+
+## Fix round (Part 2 review): findings 1, 2, 4, 5
+
+Whole-Part-2 review by a fresh `tier-deep` reviewer (2026-11-26): 3 confirmed bugs, 3 smaller findings, nits. Findings 3 and 6
+and the map-screen nits: next section. These four were written by `or-agent` (OpenRouter: deepseek-v4.1-flash for 1 and 2,
+particle-1 free for 4 and 5; about $0.01 in all) from briefs by the main session, which reviewed every diff and checked that
+each new regression test fails without its fix.
+- **1. A conquering army stranded in a village** (`CampaignAI._garrison_if_home`): an army with no hero that took an empty
+  village merged into its garrison at once, and a garrison without barracks never sends a sortie, so the men stayed there for
+  good (large map 3 at turn 81: about 3500 of one faction's men in villages with barracks 0, its muster 505). Now an army joins
+  a garrison only in its faction's muster city (any own city while it has none); elsewhere it stays an army and `_plan` sends it
+  to the muster. Test `test_a_conquering_army_does_not_stay_in_a_village_without_barracks` (red without the fix: 3 failures).
+- **2. Attack warning for a march home** (`Campaign.attack_marks`): `target` is also the muster or an own city, so a foe army
+  walking home near your border got a red arrow and "marches on <its own city>". Such a march is skipped now. Test
+  `test_no_arrow_for_a_march_to_its_own_city` (red without the fix; it also checks that the same march on an unclaimed city
+  still warns).
+- **4.** The campaign help's map page names the wheel zoom and drag pan of a generated map.
+- **5.** The victory panel said "<faction> now holds every city", false on a generated map where unclaimed cities may remain
+  (`_check_over`); now "<faction> has beaten every other faction".
+- Nit: `test_pips_follow_the_hero` also asserts that the hero adds strength (its `>=` alone passed with the hero ignored).
+- Not fixed, listed for later: `sortie_odds` counts a third faction's besiegers on the node as defenders; `Campaign.generated`
+  crashes if `MapGen.make` fails 100 tries (never seen, at most 17); two factions of one kind may share captain names;
+  `UNOWNED` is defined three times. Dropped: "a negative map seed always gives fords" (wrong: `-2 % 2 == 0` in GDScript).
+
+**Evidence (scripted campaigns, `--seed=1`, after fix 1)**: every run exit 0, no SCRIPT ERROR.
+
+| map | winner, turn | before fix 1 (Task 12b) |
+|---|---|---|
+| fixed | f1 (the Dead), 7 | f1, 8 |
+| small 1 / 2 / 3 | f1 46 / f0 30 / f1 39 | f1 49 / f0 30 / f1 49 |
+| medium 1 / 2 / 3 | f1 38 / f1 26 / f1 35 | f2 61 / f1 56 / f1 64 |
+| large 1 / 2 / 3 | f3 61 / f3 60 / f2 50 | f3 61 / f3 69 / none, 81 |
+
+9 of 9 generated campaigns end with a winner (was 8). Campaigns are shorter: the freed men fight. The computer beats the
+scripted bot (f0) in 8 of 9 and on the fixed map at turn 7; the bot hoards gold and marches every 6 turns, so this says the
+computer is hard on a passive player, not how a person fares. Balance is the owner's call (his play task).
+
+## Fix round (Part 2 review): findings 3 and 6
+
+**Finding 3, rival factions in battle.** `Campaign._base_setup` now puts `name` and `colour` on each `BattleSetup` side from
+`faction_name(f)` / `faction_colour(f)` (a rival's own; "Unclaimed" and `CampaignData.UNOWNED` for an unclaimed city, as on the
+map). `BattleSim` copies them to `SimSide.title` / `colour` (data only). `Battle.start` uses a side's colour when it has one,
+`BattleHud._faction_name` its name (top bar, result head, result lines); a side without them (presets, quick battles) is named
+and coloured by its kind exactly as before, including "<name> 1 / 2" for two sides of one kind. Test `tests/test_rival_names.gd`
+(generated campaign seed 5, three factions: 1 the Dead, 2 the Ashen Choir, both Dead-kind): setup, HUD names, view colours, top
+bar, result text, an unclaimed siege garrison, and the skirmish preset keeping its kind's names. Red first (4 of 5 checks failed),
+green after. Picture: a scripted Hollow Host against Ashen Choir battle shows "The Hollow Host 40 | The Ashen Choir 30" with the
+Choir's purple, where by the code it read "The Hollow Host 1 / 2" in the side colours blue and red.
+
+**Finding 6, map redraw.** `MapScreen._sync_marks` (called from `refresh()`) works out `Campaign.attack_marks` and every army's
+pips (one median for all) once; `_draw_top` and `attack_arrows()` read `_marks` and `pips_of`. Pan and zoom still map the cached
+node paths to the screen at draw time. Measured with a scratch script (large map, seed 5, 7 factions, 9 armies, 8 marks, headless
+debug build, mean of 20): what one top-layer redraw computed, `attack_arrows()` plus a `strength_pips` per army, took 1.18 ms
+before and 0.021 ms after (about 56 times less); `refresh()`, which now pays it once, takes 3.8 ms (2.8 ms before). The review's
+9 to 11 ms was not reproduced on this machine; the saving is in proportion either way.
+
+**Map-screen nits.** (a) `open()` centres a generated map on the home only the first time it opens a given campaign
+(`_centred_on`), so a view panned or zoomed before a battle or a town visit is kept. (b) `_place_feature_decoration` skips a
+feature whose ground kind has no picture instead of indexing a fixed dictionary. (c) A shared pin (more than `RING_MAX` armies of
+a faction on a place) draws the pips of the strongest army under it (`pin_pips`). Tests: `tests/test_map_view_keep.gd` (the
+reopen test fails without the `_centred_on` check); `tests/test_attack_marks.gd` unchanged and green.
+
+Picture: `render_map_shot.gd --size=medium --seed=5 --factions=3 --attack` at 1280x800: red arrows along the roads into
+Gallowmere, the "Marching on you" report, the blue banner with its pips, the purple Ashen Choir banner with one pip.

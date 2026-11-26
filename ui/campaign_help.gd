@@ -83,18 +83,20 @@ static func pages() -> Array[String]:
 	var k := UiTheme.key_name
 	var t := "THE MAP\n"
 	t += "Arrows move between places. %s on a banner selects that army; %s on a place marches it there.\n" % [k.call(&"ui_accept"), k.call(&"ui_accept")]
-	t += "Mouse: left click a banner to select the army, then left click a place to march there (into your own city: Shift + left click, a plain click would start the double click that opens it); right click anywhere clears the selection (a right click never marches); double click a city to open it.\n"
+	t += "Mouse: left click a banner to select the army, then left click a place to march there (into your own city: Shift + left click, a plain click would start the double click that opens it); right click anywhere clears the selection (a right click never marches); double click a city to open it. On a generated map the wheel zooms about the pointer and a drag on empty map (left or middle button) pans it.\n"
 	t += "%s clears the selection. %s opens the city at the cursor. %s ends the turn (it asks first). %s opens the menu (save, load).\n" % [k.call(&"ui_cancel"), k.call(&"map_city"), k.call(&"map_end_turn"), k.call(&"pause")]
 	t += "The side panel tells about the place you point at: Next step, the ground (a battle in the open there is fought on plain, hills, forest or marsh, or across a river with crossings to fight over; a sally uses the city's ground), then headings Siege, Garrison, Army and Buildings. Hover a card or a building for its name. The top bar shows the turn, gold, income and upkeep (red when the gold and income cannot pay it), and the Help plate.\n"
 	t += "After a battle in the open the beaten army, if any troops are left, retreats to its faction's home city (or the first city it holds) and cannot march until the next turn; the winner keeps the ground.\n"
 	t += "Several armies on one place stand in a ring round it; with more than six, each faction's armies there share one banner with a number, and each click on yours selects the next.\n"
 	t += "Before any battle, siege or field, the panel offers Auto-resolve: the game calculates the result instead of fighting it (even odds included).\n"
 	var map := t
-	t = "SIEGES\n"
+	t = "SIEGES AND MARCHES\n"
 	t += "An army that marches onto a walled enemy city camps before it: tents show on the map. Each turn the siege builds ladders (the more troops besiege, the faster: the panel shows the rate and when the next one is done), the city eats its food (the garrison starves when it runs out) and the besiegers lose men.\n"
 	t += "Click the besieged city: the panel shows the turns of the siege, the food left and the ladders built over the ladders needed. Assault storms the walls once the ladders are ready, or at once with an army that breaks walls; End turn keeps waiting.\n"
-	t += "An enemy city with no garrison and no army is taken on arrival, walled or not; one with no men and no defending army falls at the next round. An unwalled city with defenders is attacked at once. Marching the last besieging army away ends the siege and loses its ladders; the game asks first (Leave or Stay). A second army that stays keeps the siege. A city you take keeps its buildings and the damage to its gate.\n"
+	t += "A city no faction holds (grey, \"Unclaimed\") has a garrison that fights like an enemy's, stronger the farther it lies from the homes; winning makes the city yours.\n"
+	t += "An enemy or unclaimed city with no garrison and no army is taken on arrival, walled or not; one with no men and no defending army falls at the next round. An unwalled city with defenders is attacked at once. Marching the last besieging army away ends the siege and loses its ladders; the game asks first (Leave or Stay). A second army that stays keeps the siege. A city you take keeps its buildings and the damage to its gate.\n"
 	t += "A besieged city of yours has Sally out: a battle in the open against the besiegers, once per turn. If you destroy them the siege ends.\n"
+	t += "A tag of one to five dots under each banner is the army's strength against the median army on the map (three dots is the median; strength grows with the square of the men, so five dots is about 1.7 times its men, one under 0.6 of them). A red arrow along the road from a foe's banner shows an army marching on a place within %d steps of one of your cities, and at the start of your turn the panel Marching on you lists each, with its dots and the turns it needs (Close or %s dismisses it).\n" % [CampaignData.ATTACK_WARN_STEPS, k.call(&"ui_cancel")]
 	var sieges := t
 	t = "THE TOWN\n"
 	t += "Arrows choose a place on the plan. %s (or a click) asks to build or upgrade it: the question shows the cost and the turns, only Build spends the gold. %s opens the garrison and recruits, %s goes back to the map.\n" % [
@@ -123,6 +125,11 @@ static func pages() -> Array[String]:
 		gives,
 		CampaignData.OVER_SUPPORT_UPKEEP,
 		roundi(CampaignData.DESERT_SHARE * 100),
+	]
+	t += "Waiting is not safe: from turn %d every computer faction's income grows by %d %% a turn, up to %d times what it was.\n" % [
+		CampaignData.AI.pressure_turn,
+		roundi(CampaignData.AI.pressure_rate * 100),
+		roundi(CampaignData.AI.pressure_cap),
 	]
 	for key: String in CampaignData.BUILDINGS:
 		var b: Dictionary = CampaignData.BUILDINGS[key]

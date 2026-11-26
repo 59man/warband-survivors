@@ -130,7 +130,9 @@ func start(setup: BattleSetup) -> void:
 				return s.index != i and s.faction == f,
 		)
 		var col := COLOURS[i % COLOURS.size()]
-		if not shared and GameData.FACTIONS.has(f):
+		if sim.sides[i].colour.a > 0.0: # the campaign's own (a rival's, an unclaimed city's)
+			col = sim.sides[i].colour
+		elif not shared and GameData.FACTIONS.has(f):
 			col = GameData.FACTIONS[f].colour
 		cols.append(col)
 	view = BattleView.new()

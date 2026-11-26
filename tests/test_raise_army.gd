@@ -176,7 +176,7 @@ func test_empty_army_disbands_in_siege() -> void:
 
 
 func test_old_save_loads_with_empty_leaders() -> void:
-	T.eq(CampaignData.SAVE_VERSION, 5, "raised for the leader field, then the building places")
+	T.eq(CampaignData.SAVE_VERSION, 6, "raised for the leader field, then the building places")
 	T.eq(CampaignData.SAVE_OLDEST, 3, "phase C saves still load")
 	var c := Campaign.create(1)
 	c.state.cities[0].buildings.market = 2
