@@ -458,8 +458,10 @@ func _keep_holder(sim: BattleSim) -> int:
 	return -1
 
 
-## The faction's name as the person knows it (GameData.FACTIONS name); "<name> 1" / "<name> 2" when two sides share one.
+## The side's own name if it has one, else the faction's as the person knows it (GameData.FACTIONS name); "<name> 1" / "<name> 2" when two sides share one.
 func _faction_name(i: int) -> String:
+	if _battle.sim.sides[i].title != "": # the campaign's own name for the side (a rival, an unclaimed city)
+		return _battle.sim.sides[i].title
 	var f: String = _battle.sim.sides[i].faction
 	var n: String = GameData.FACTIONS[f].name if GameData.FACTIONS.has(f) else f.capitalize()
 	for j in _battle.sim.sides.size():
