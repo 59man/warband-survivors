@@ -654,6 +654,10 @@ Detailed steps for each phase are in the implementation plan, written after this
   hired captains). Battle pace (2026-11-22): even battles last minutes, not seconds.
 - Phase 6 Part 1 (2026-11-23): the owner's task 25 notes: left click marches on the map, range zones, unit stats on
   Space, formation keys while placing the army, shorter battles with routs that spread, Charge that uses the ladders.
+- Phase 6 Part 2 (2026-11-26): a new generated map every campaign (small, medium or large, 2 to 6 factions, rivals with their
+  own names and colours, unclaimed cities to take); computer factions that expand, defend, fight each other and gather at a
+  muster city; their income grows from turn 15; strength dots on every banner, red arrows and a turn report for an army
+  marching on you; saves that keep loading across versions.
 - A scripted Blender pipeline that builds the ten unit models and the city kit.
 - Measured: 400 units drawn at 330-450 fps on the desktop integrated GPU; the real game holds 60 fps (vsync cap)
   at the peak of `last_stand` (`docs/decisions.md`).

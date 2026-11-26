@@ -773,6 +773,24 @@ Scripted campaigns after it (`--seed=1`, f0 the bot's Humans; cities held at tur
 - large 2: turn 81, none, 30: -1:9 f0:2 f1:3 f2:3 f3:3, end -1:8 f0:1 f1:3 f2:3 f3:5
 - large 3: turn 17, f3 took the bot's home, end -1:5 f0:2 f1:3 f2:3 f3:7
 
-Open for the owner: generated campaigns mostly stall at the turn limit (one sortie is 60 % of one garrison, too weak for neutral
-towns and cities or a walled home); see `docs/plans/phase-6-notes.md` Task 12. Not tuned further: no `AI` number within reason
-closes a gap of 3 to 5 times in odds.
+Superseded 2026-11-26: the muster (next section) ends the stall; every generated campaign now has a winner.
+
+## Muster, attack marks and saves (phase 6, 2026-11-26)
+
+- Muster (Task 12b, `CampaignAI.muster`): a computer faction's city with barracks 1 or more and the largest garrison. Hiring
+  buildings (barracks, range, stable) and the wall are built only there (in any city while it has none); it hires there first;
+  idle armies march there; an army with no hero joins a garrison only there (elsewhere it stays an army). A sortie fills an
+  idle army standing in the city instead of raising a new one. `AI.keep_home` 0.4 -> 0.25 (a sortie takes 75 % of the
+  garrison). `NEUTRAL_GARRISON`: town 160 -> 100 men, city 210 -> 100.
+- Attack marks (Task 13): 1 to 5 strength dots per army, its strength over the median army's, edges `PIP_EDGES`
+  [0.35, 0.7, 1.4, 2.8]; a red arrow and a report line for a foe army whose target is within `ATTACK_WARN_STEPS` 3 road steps
+  of one of your cities, never for a march to one of its own cities.
+- Saves (Task 14): one real save file per kept version in `tests/saves/` (v3 to v6), each loaded and played a turn by
+  `tests/test_save_versions.gd`; raising `SAVE_VERSION` needs a new file (`tests/make_save_fixture.gd`). No migrate step:
+  `CampaignState.from_dict` gives a field missing from an older save its default.
+
+Scripted campaigns after the Part 2 review fixes (`--seed=1`, winner and turn; f0 is the scripted bot):
+- small 1 / 2 / 3: f1 46 / f0 30 / f1 39; medium 1 / 2 / 3: f1 38 / f1 26 / f1 35; large 1 / 2 / 3: f3 61 / f3 60 / f2 50.
+- fixed map: the Dead take the bot's home at turn 7 (after Task 12: no winner at turn 81).
+- The bot hoards gold and marches every 6 turns, so this says the computer is hard on a passive player, not how a person fares.
+  Balance is the owner's call (his play task for phases 6 and 7).
