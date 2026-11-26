@@ -1,5 +1,22 @@
 # Phase 7 notes (Roster)
 
+## Task 0: Worktree and baselines (main session, 2026-11-26)
+
+Branch `phase-7` from `main` (f680c89), worktree `.claude/worktrees/phase-7`; model tasks in `p7-t7` / `p7-t8`.
+- Frame time: `tests/scripted_battle.gd -- --preset=field --seed=1 --size=1.99 --profile`, measured alone (no other Godot
+  process): step_avg 12.33 and 12.47 ms (peak 1988 units; PROFILE think 8.4, move 2.8, grid 0.8, orders 0.4). **Baseline
+  12.4 ms, limit +10 % = 13.6 ms.** (A run beside nine others gave 13.63: measure alone.)
+- Durations, size 1, seed 1: mirror 142.8 s, field 69.4 s, siege 151.3 s, defence 900.0 s (time limit, defender holds).
+- `tests/auto_resolve_check.gd`: AUTO 23/24 loss_err 0.171; AUTO_HOLDOUT 29/32 loss_err 0.177; AUTO_SIEGE 14/24 loss_err
+  0.226 (missed since the battle pace, as before); AUTO_LOSER loser_err 0.134.
+- `tests/siege_balance.gd` (ladders 0): walls_hold 5/5, gate_time 5/5 with no gate break in 900 s (missed, as before),
+  no_walls 0/5.
+- `tests/scripted_campaign.gd -- --seed=1`: turns=7 result=loss winner=1 (the Dead take the bot's home);
+  `--size=medium --map-seed=1`: turns=38 result=loss winner=1.
+- `BattleSim.state_hash()` after 600 steps, seed 1, size 1 (`Presets.make(name, 1)`), for Task 1's equality test:
+  skirmish 1801860059, last_stand 2598739633, mirror 1487702040, field 1497786011, siege 1262627781, defence 154240179,
+  crossing 1077944523.
+
 
 ## Task 8: Models: the Dead's new types, building pictures
 
