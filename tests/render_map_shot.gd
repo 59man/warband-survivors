@@ -1,9 +1,10 @@
 extends SceneTree
 ## Dev picture of the campaign war map, not a test. Run on a virtual display (never on the desktop):
-## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_map_shot.gd -- --out=build/shots/m.png [--size=fixed|small|medium|large] [--seed=N] [--factions=N] [--zoom=F] [--pan=X,Y] [--select]
-## `fixed` is the hand-made map of a new campaign; the others are MapGen maps (tests/gen_campaign.gd). --zoom=F zooms
+## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_map_shot.gd -- --out=build/shots/m.png [--size=fixed|small|medium|large] [--seed=N] [--factions=N] [--zoom=F] [--pan=X,Y] [--select] [--attack]
+## `fixed` is the hand-made map of a new campaign; the others are Campaign.generated maps with the Humans as faction 0. --zoom=F zooms
 ## about the middle of the map frame by F, --pan=X,Y drags the map by X,Y pixels, --select selects the first army and
-## puts the cursor on the farthest place.
+## puts the cursor on the farthest place. --attack sends every other faction's army (the first one twice as strong, the second
+## half as strong) at the viewer's home from 4 or 5 road steps off, so the arrows, pips and the turn report show.
 
 
 func _initialize() -> void:
@@ -14,6 +15,7 @@ func _initialize() -> void:
 	var zoom := 1.0
 	var pan := Vector2.ZERO
 	var select := false
+	var attack := false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.get_slice("=", 1)
@@ -29,13 +31,17 @@ func _initialize() -> void:
 			pan = Vector2(float(a.get_slice(",", 0).get_slice("=", 1)), float(a.get_slice(",", 1)))
 		elif a == "--select":
 			select = true
+		elif a == "--attack":
+			attack = true
 	await process_frame
 	Controls.ensure()
 	var camp: Campaign = (
 		Campaign.create(map_seed)
 		if size == "fixed"
-		else load("res://tests/gen_campaign.gd").campaign(map_seed, size, factions)
+		else Campaign.from_state(Campaign.generated(map_seed, size, "humans", factions))
 	)
+	if attack:
+		_send_foes(camp)
 	var m := MapScreen.new()
 	root.add_child(m)
 	m.open(camp)
@@ -54,3 +60,23 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
 	print("SHOT ", out, " err=", root.get_texture().get_image().save_png(out))
 	quit()
+
+
+## Every faction but the viewer's (0) sends its first army at the viewer's home, standing 4 or 5 road steps from it (the
+## target is what the computer stores: a city node); the first army has twice the men, the second half.
+func _send_foes(camp: Campaign) -> void:
+	var home: int = camp.state.factions[0].home
+	var starts: Array[int] = []
+	for n in camp.map().nodes.size():
+		var steps := camp.path(n, home).size() - 1
+		if steps == 4 or steps == 5:
+			starts.append(n)
+	var k := 0
+	for a: Dictionary in camp.state.armies:
+		if a.faction == 0:
+			continue
+		a.node = starts[(k * 2) % starts.size()]
+		a.target = home
+		for u: String in a.units:
+			a.units[u] = roundi(a.units[u] * (2.0 if k == 0 else 0.5))
+		k += 1
