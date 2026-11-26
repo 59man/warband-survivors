@@ -713,3 +713,46 @@ func test_siege_remembers_what_it_started_with() -> void:
 	for k: String in c.state.armies[0].units:
 		n += c.state.armies[0].units[k]
 	T.eq(c.siege_of(TOWN).men, n, "the siege keeps the starting strength")
+
+
+## A computer army that takes an empty village without barracks stays an army (it does not join the village's garrison,
+## where it would be stranded: _sortie needs barracks and _plan only moves armies) and marches on to the muster.
+func test_a_conquering_army_does_not_stay_in_a_village_without_barracks() -> void:
+	var c := Campaign.from_state(Campaign.generated(5, "medium", "humans", 3))
+	var dead := dead_armies(c)
+	T.ok(not dead.is_empty(), "setup: faction 1 has an army")
+	var a: Dictionary = dead[0]
+	var best := -1
+	var best_steps := 1 << 30
+	for i in c.state.cities.size():
+		if c.state.cities[i].owner != -1:
+			continue
+		var steps := c.path(a.node, c.state.cities[i].node).size() - 1
+		if steps >= 0 and steps < best_steps:
+			best = i
+			best_steps = steps
+	T.ok(best >= 0, "setup: a neutral city")
+	for i in c.state.cities.size():
+		if c.state.cities[i].owner == -1:
+			c.state.cities[i].garrison = { } if i == best else { spearman = 5000 }
+	a.node = c._neighbours(c.state.cities[best].node)[0]
+	var men := Campaign.men(a.units)
+	CampaignAI.take_turn(c, 1)
+	T.eq(c.state.cities[best].owner, 1, "the army took the village")
+	T.ok(c.army_index(a.id) >= 0, "the army is still an army")
+	T.eq(Campaign.men(c.state.cities[best].garrison), 0, "it did not join the village's garrison")
+	T.ok(CampaignAI.muster(c, 1) != best, "the village is not the muster")
+	for i in 6:
+		c.state.turn += 1
+		for army: Dictionary in c.state.armies:
+			army.moves_left = CampaignData.ARMY_MOVES
+		CampaignAI.take_turn(c, 1)
+	T.ok(Campaign.men(c.state.cities[best].garrison) < men, "the men did not get stuck in the village")
+	var held := 0
+	var m := CampaignAI.muster(c, 1)
+	if m >= 0:
+		held = Campaign.men(c.state.cities[m].garrison)
+	for army: Dictionary in c.state.armies:
+		if army.faction == 1:
+			held += Campaign.men(army.units)
+	T.ok(held >= men, "the muster and the armies hold the men")

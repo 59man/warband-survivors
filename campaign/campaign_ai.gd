@@ -399,8 +399,11 @@ static func target_city(c: Campaign, faction: int, from_node: int) -> int:
 	return best
 
 
-## An army with no hero that stands idle in a city of its faction joins the garrison (its troops go out again with the
-## next sortie); one that stays to defend a threatened city (_threat_steps) stays an army.
+## An army with no hero that stands idle in its faction's muster city joins the garrison (its troops go out again with
+## the next sortie); one that stays to defend a threatened city (_threat_steps) stays an army, and so does one in any
+## other city (a village it has just taken, say: a garrison without barracks never sends a sortie, so the army would be
+## stranded there; next turn _plan marches it on to the muster). While the faction has no muster (no barracks) it joins
+## any own city, as before.
 static func _garrison_if_home(c: Campaign, id: int) -> void:
 	var i := c.army_index(id)
 	if i < 0:
@@ -410,6 +413,9 @@ static func _garrison_if_home(c: Campaign, id: int) -> void:
 	if a.target >= 0 or a.hero != "" or city < 0 or c.state.cities[city].owner != a.faction:
 		return
 	if _threat_steps(c, city, a.faction) >= 0:
+		return
+	var m := muster(c, a.faction)
+	if m >= 0 and city != m:
 		return
 	for k: String in a.units.keys():
 		c.transfer(id, k, a.units[k], false)
