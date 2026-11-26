@@ -511,3 +511,60 @@ it marches every 6 turns at the nearest city). Every size "never ends" in 80 tur
 stay empty and gather buildings. No `AI` number within reason changes that (the odds are short by a factor of 3 to 5); it needs
 an economy or army-gathering rule (armies that join up, building fewer things in villages), which is past Ruling 11. Balance is
 the owner's call.
+
+
+## Task 12b: generated campaigns keep moving
+
+Task 12 left 8 of 9 generated campaigns at turn 81 with no winner and unclaimed cities (see its "Open"). This task is the
+army-gathering rule that note asked for.
+
+**What was built.** In `campaign/campaign_ai.gd` and `data/campaign_data.gd`:
+- `CampaignAI.muster(c, faction)`: of the faction's cities with barracks >= 1 the one with the largest garrison (the lower index
+  on a tie), -1 when none. Buildings that hire troops (barracks, range, stable) and the wall are built only in the muster city
+  (`_needed`); `recruit` hires in the muster city first, then in the others (`_recruit_in`). Taken villages no longer fill up
+  with buildings while they stay empty.
+- An idle army (target -1, no better plan) marches to the muster city (`_plan`); an army with no hero joins the garrison when it
+  is home. `_defend` ignores a threatened city with no garrison (the troops gather at the muster instead of standing guard in an
+  empty village).
+- A sortie (`_sortie`) fills an idle army standing in the chosen city (`_idle_army`) instead of raising a new one, and
+  `_sortie_due` no longer requires `_may_raise` (raising is checked where it happens: `can_raise_army`).
+- `CampaignData.AI.keep_home` 0.4 -> 0.25: a sortie takes 1 - keep_home of the garrison. Neutral town and city garrisons are
+  smaller (`NEUTRAL_GARRISON`: town 100 men, city 100 men, was 160 and 210).
+- `Campaign.stats.attacks` ({turn, by, on}) and new fields on the `CAMPAIGN_MAP` line (`neutral_t40`, `neutral_t60`,
+  `first_attack`, `changes_after30`, `first_out`) in `tests/scripted_campaign.gd`.
+
+**What differs from the plan**
+- (a) Bug found and fixed while building it: `_needed` refused the hiring buildings in every city when the faction had no muster
+  (no barracks at all), so a faction that lost its last barracks could never build one again. The guard is now
+  `m >= 0 and ci != m`: with no muster any city may build a barracks. Regression test
+  `test_ai_wants_a_barracks_when_it_has_no_muster` (generated medium map, faction 1 with the barracks erased; red with the guard
+  without `m >= 0`, green with it).
+- (b) `tests/scripted_campaign.gd`'s no-troops check fails a faction only when it is alive and empty at two 10-turn samples in a
+  row (from turn 20): one sample is a faction rebuilding after its barracks were razed (seen on large map 2, a Dead rival at turn
+  20). At the end it skips the person's faction that just lost its home (result loss; seen on medium map 2): it holds a city with
+  no troops, that is how it lost.
+- Six tests of `tests/test_campaign_ai.gd` encoded the old rules and changed (recruit with the gold, the build order, range and
+  stable, the army limit, saving never deadlocks, the first sortie); the builder helper gives city 3 the smaller garrison so
+  city 2 is the muster. The army-limit test now counts the faction's armies against `army_limit` (idle armies go home and a new
+  one may be raised in their place, so `next_army_id` grows). (c) The update was tried first with two cheap OpenRouter models
+  (particle-1, free: token limit; deepseek-v4.1-flash: no edit made), then done by hand.
+
+**Evidence**
+- `--only=campaign`: 150 passed, 0 failed (`test_campaign_ai.gd` 42).
+- Generated maps, `--seed=1 --size=S --map-seed=M` (`CAMPAIGN_MAP`; f0 is the bot's Humans), against Task 12 (8 of 9 at turn 81
+  with no winner):
+
+| size | map seed | winner | turn |
+|---|---|---|---|
+| small | 1 | f1 | 49 |
+| small | 2 | f0 (the bot) | 30 |
+| small | 3 | f1 | 49 |
+| medium | 1 | f2 | 61 |
+| medium | 2 | f1 | 56 |
+| medium | 3 | f1 | 64 |
+| large | 1 | f3 | 61 |
+| large | 2 | f3 | 69 |
+| large | 3 | none | 81 (f3 15 cities, f2 4) |
+
+- Unclaimed cities: 0 by turn 40 in 8 of 9 campaigns (large map 1: 1 at turn 40, 0 at turn 60).
+- 8 of 9 campaigns now end with a winner before turn 81; the one that does not is a two-faction end game (f3 against f2).

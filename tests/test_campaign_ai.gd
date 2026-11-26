@@ -20,8 +20,9 @@ func test_ai_recruits_with_its_gold() -> void:
 	var c := Campaign.create(1)
 	var before := [count(c.state.cities[2].garrison), count(c.state.cities[3].garrison)]
 	CampaignAI.recruit(c, 1)
-	T.ok(count(c.state.cities[2].garrison) > before[0], "first city grew")
-	T.ok(count(c.state.cities[3].garrison) > before[1], "second city grew")
+	T.eq(CampaignAI.muster(c, 1), 2, "setup: city 2 is the muster (equal garrisons, the lower index)")
+	T.ok(count(c.state.cities[2].garrison) > before[0], "the muster city grew")
+	T.eq(count(c.state.cities[3].garrison), before[1], "it takes the gold first: the second city did not grow")
 	var cheapest: int = GameData.UNITS.swarm.cost * CampaignData.RECRUIT_BATCH
 	T.ok(c.state.factions[1].gold < cheapest, "gold below the cheapest batch (%d)" % cheapest)
 	T.ok(c.state.factions[1].gold >= 0, "never overspent")
@@ -47,9 +48,10 @@ func test_attack_schedule_and_first_sortie() -> void:
 	var a: Dictionary = armies[0]
 	T.eq(a.target, 1, "the empty ruin: the best odds there are")
 	T.eq(a.node, 6, "moved two steps at once")
-	T.eq(a.units.swarm, 360, "60 % of 600 left")
-	T.eq(c.state.cities[2].garrison.swarm, 240, "garrison dropped by 60 %")
-	T.eq(c.state.cities[2].garrison.shooter, 24, "every key")
+	var keep: float = CampaignData.AI.keep_home
+	T.eq(a.units.swarm, 600 - roundi(600 * keep), "all but keep_home of 600 sent")
+	T.eq(c.state.cities[2].garrison.swarm, roundi(600 * keep), "garrison dropped by 1 - keep_home")
+	T.eq(c.state.cities[2].garrison.shooter, roundi(60 * keep), "every key")
 	# not on the off turn, and not while an army is out
 	c.state.turn += 1
 	CampaignAI.take_turn(c, 1)
@@ -65,7 +67,8 @@ func test_attack_schedule_and_first_sortie() -> void:
 	T.eq(dead_armies(c).size(), 1, "a new sortie two turns later")
 
 
-## Dead city 2 (node 2) with a barracks, a market and a wall to build; keep 2; gold given.
+## Dead city 2 (node 2) with a barracks, a market and a wall to build; keep 2; gold given. City 2 is the muster
+## (barracks 1 at least, the larger garrison), where the hiring buildings and the wall are built.
 func builder(gold: int, barracks: int, market: int, wall: int) -> Campaign:
 	var c := Campaign.create(1)
 	c.state.factions[1].gold = gold
@@ -78,6 +81,7 @@ func builder(gold: int, barracks: int, market: int, wall: int) -> Campaign:
 		smithy = 2,
 		wall = 2,
 	} # nothing left to build there, and the best smithy for the faction
+	c.state.cities[3].garrison = { swarm = 100 } # the smaller garrison: city 2 is the muster once it has a barracks
 	c.state.cities[2].buildings = {
 		keep = 2,
 		barracks = barracks,
@@ -91,9 +95,10 @@ func builder(gold: int, barracks: int, market: int, wall: int) -> Campaign:
 
 func test_ai_builds_barracks_market_smithy_then_wall() -> void:
 	var c := builder(1000, 0, 0, 0)
+	c.state.cities[3].buildings.erase("barracks") # no barracks anywhere: no muster, so any city may build one
 	CampaignAI.build(c, 1)
 	T.eq(c.state.cities[2].building.get("key"), "barracks", "barracks first: the Dead hire from it")
-	T.eq(c.state.factions[1].gold, 1000 - 150, "paid level 1")
+	T.eq(c.state.factions[1].gold, 1000 - 150 - 150, "paid level 1 in both cities (no muster yet)")
 	c = builder(1000, 1, 0, 0)
 	CampaignAI.build(c, 1)
 	T.eq(
@@ -223,9 +228,9 @@ func test_ai_raises_no_army_it_cannot_fill() -> void:
 	var limit := limit_c.army_limit(1)
 	for i in limit:
 		limit_c.add_army(1, 6, { swarm = 10 }) # standing in the field
-	var next_id := limit_c.state.next_army_id
 	sortie_turn(limit_c)
-	T.eq(limit_c.state.next_army_id, next_id, "and none past the limit")
+	# idle armies go home and join the muster garrison, so a new army may take their place: the count is what is capped
+	T.ok(dead_armies(limit_c).size() <= limit, "and none past the limit (%d)" % limit)
 
 
 ## Saving is not capped by the price: the keep's third level (600) is built when the farm 3 behind it is wanted.
@@ -299,9 +304,27 @@ func test_ai_saving_never_deadlocks() -> void:
 	T.ok(c.feed(1) >= CampaignData.AI.farm_near * c.support(1), "setup: near the support")
 	T.ok(c.feed(1) < c.support(1), "setup: not over it")
 	T.eq(CampaignAI.build(c, 1), 0, "no farm can start: nothing to save for")
-	var before: int = Campaign.men(c.state.cities[2].garrison)
+	var muster := CampaignAI.muster(c, 1)
+	T.eq(muster, 3, "setup: the 3000 swarm city is the muster")
+	var before: int = Campaign.men(c.state.cities[muster].garrison)
 	CampaignAI.economy(c, 1)
-	T.ok(Campaign.men(c.state.cities[2].garrison) > before, "and the gold hires")
+	T.ok(Campaign.men(c.state.cities[muster].garrison) > before, "and the gold hires")
+
+
+## No barracks anywhere (no muster, CampaignAI.muster is -1): the faction still wants one, or it could never hire again.
+func test_ai_wants_a_barracks_when_it_has_no_muster() -> void:
+	var c := Campaign.from_state(Campaign.generated(5, "medium", "humans", 3))
+	for ct: Dictionary in c.state.cities:
+		if ct.owner == 1:
+			ct.buildings.erase("barracks")
+	T.eq(CampaignAI.muster(c, 1), -1, "setup: no muster")
+	var home := -1
+	for i in c.state.cities.size():
+		if c.state.cities[i].owner == 1:
+			home = i
+			break
+	T.ok(home >= 0, "setup: faction 1 owns a city")
+	T.ok(CampaignAI._needed(c, 1, home, "barracks"), "it wants a barracks again")
 
 
 ## A faction with no cities has no income: economy neither crashes nor hires nor spends.
@@ -354,6 +377,7 @@ func test_ai_builds_range_and_stable_for_the_troops_it_hires() -> void:
 	c = builder(1000, 2, 0, 0)
 	c.state.cities[2].buildings.range = 0
 	c.state.cities[2].garrison = { }
+	c.state.cities[3].buildings.erase("barracks") # so city 2 is the muster (the only city with a barracks)
 	c.state.factions[1].gold = 100
 	CampaignAI.recruit(c, 1)
 	T.eq(c.state.cities[2].garrison.get("shooter", 0), 0, "no range, no shooters")

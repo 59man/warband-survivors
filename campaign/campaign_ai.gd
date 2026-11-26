@@ -61,6 +61,8 @@ static func _plan(c: Campaign, a: Dictionary) -> int:
 	if to < 0:
 		to = best_target(c, a.faction, a.node, a.units, a.hero)
 	if to < 0:
+		to = muster(c, a.faction)
+	if to < 0:
 		to = _nearest_own_city(c, a.faction, a.node)
 	if to < 0:
 		return -1
@@ -117,13 +119,14 @@ static func _in_the_way(c: Campaign, faction: int, way: Array[int]) -> bool:
 	return false
 
 
-## The faction's threatened city (_threat_steps) nearest the army that it reaches no later than the threatening foe (it
-## moves first: each needs ceil(steps / ARMY_MOVES) turns), -1 when none.
+## The faction's threatened city (_threat_steps) with a garrison nearest the army that it reaches no later than the
+## threatening foe (it moves first: each needs ceil(steps / ARMY_MOVES) turns), -1 when none. A city with no garrison
+## is not held: the troops gather at the muster (an army standing guard in an empty village is no sortie).
 static func _defend(c: Campaign, a: Dictionary) -> int:
 	var best := -1
 	var best_steps := 1 << 30
 	for ci in c.state.cities.size():
-		if c.state.cities[ci].owner != a.faction:
+		if c.state.cities[ci].owner != a.faction or c.state.cities[ci].garrison.is_empty():
 			continue
 		var foe := _threat_steps(c, ci, a.faction)
 		var steps := c.path(a.node, c.state.cities[ci].node).size() - 1
@@ -275,13 +278,18 @@ static func _wanted(c: Campaign, faction: int) -> Array[String]:
 	return keys
 
 
-## Whether the faction wants (the next level of) building `key` in city `ci` now. A building that hires: up to the level
-## its troops need. A farm: once the troops weigh `AI.farm_near` of the support, one at a time. A smithy: while its
+## Whether the faction wants (the next level of) building `key` in city `ci` now. A building that hires, and a wall: only
+## in the muster city (it hires there and its troops stand there; muster), or anywhere while the faction has no muster
+## (no barracks left: it must be able to build one again), a building that hires up to the level its
+## troops need. A farm: once the troops weigh `AI.farm_near` of the support, one at a time. A smithy: while its
 ## armour beats the faction's best (the armour is faction-wide), one at a time. Everything else (market, wall): always.
 static func _needed(c: Campaign, faction: int, ci: int, key: String) -> bool:
 	var b: Dictionary = CampaignData.BUILDINGS[key]
 	var level: int = c.state.cities[ci].buildings.get(key, 0)
 	var hired := _hired_level(c, faction, key)
+	var m := muster(c, faction)
+	if (hired > 0 or b.has("gate_hp")) and m >= 0 and ci != m:
+		return false
 	if hired > 0:
 		return level < hired
 	if b.has("support") or b.has("armour"):
@@ -324,10 +332,18 @@ static func _cheapest_batch(faction: int, c: Campaign) -> int:
 ## the upkeep above CampaignData.AI.upkeep_share of the income.
 static func recruit(c: Campaign, faction: int, keep := 0) -> void:
 	var next := { } # city -> how many batches it has hired
+	var cities: Array = range(c.state.cities.size())
+	var m := muster(c, faction)
+	for pass_cities: Array in ([[m], cities] if m >= 0 else [cities]):
+		_recruit_in(c, faction, keep, pass_cities, next)
+
+
+## recruit's loop over these cities (indices; those of other owners are skipped).
+static func _recruit_in(c: Campaign, faction: int, keep: int, cities: Array, next: Dictionary) -> void:
 	var bought := true
 	while bought:
 		bought = false
-		for ci in c.state.cities.size():
+		for ci: int in cities:
 			if c.state.cities[ci].owner != faction:
 				continue
 			var keys := _cycle(c, ci)
@@ -479,7 +495,7 @@ static func _may_raise(c: Campaign, faction: int) -> bool:
 ## stop a second one).
 static func _sortie_due(c: Campaign, faction: int) -> bool:
 	var t: int = c.state.turn - CampaignData.AI.first_attack_turn
-	return t >= 0 and t % CampaignData.AI.attack_every == 0 and _may_raise(c, faction)
+	return t >= 0 and t % CampaignData.AI.attack_every == 0
 
 
 ## When a sortie is due: the largest garrison among the faction's cities that may raise an army (Campaign.raise_army),
@@ -494,19 +510,51 @@ static func _sortie(c: Campaign, faction: int) -> void:
 		var n := Campaign.men(c.state.cities[i].garrison)
 		if (
 			c.state.cities[i].owner == faction and n > most
-			and c.can_raise_army(i) == "" and _threat_steps(c, i, faction) < 0
+			and (_idle_army(c, i) >= 0 or c.can_raise_army(i) == "") and _threat_steps(c, i, faction) < 0
 		):
 			from = i
 			most = n
 	if from < 0:
 		return
+	var id := _idle_army(c, from)
 	var units := _sortie_units(c.state.cities[from].garrison)
-	var target := best_target(c, faction, c.state.cities[from].node, units)
+	var hero := ""
+	var all := units.duplicate()
+	if id >= 0:
+		hero = c.state.armies[c.army_index(id)].hero
+		all = _pool(c, [id], units)
+	var target := best_target(c, faction, c.state.cities[from].node, all, hero)
 	if target < 0:
 		return
-	var id := c.raise_army(from)
+	if id < 0:
+		id = c.raise_army(from)
 	if id < 0:
 		return # cannot happen: `from` was picked by can_raise_army and nothing was spent since
 	for k: String in units:
 		c.transfer(id, k, units[k], true)
 	c.move_army(id, c.state.cities[target].node)
+
+
+## An army of the city's owner that stands in the city with no plan (target -1), -1 when none: a sortie fills it
+## instead of raising a new one.
+static func _idle_army(c: Campaign, city: int) -> int:
+	for id in c.state.armies_at(c.state.cities[city].node):
+		var a: Dictionary = c.state.armies[c.army_index(id)]
+		if a.faction == c.state.cities[city].owner and a.target < 0:
+			return id
+	return -1
+
+
+## The faction's muster city, where it gathers its strength: of its cities with barracks (where an army can be raised)
+## the one with the largest garrison, the lower index on a tie; -1 when it has none. The computer hires there first
+## (recruit) and its idle armies go there (_plan), so its sorties come out of one large garrison (square law: one
+## stack of 2n is worth two of n twice over).
+static func muster(c: Campaign, faction: int) -> int:
+	var best := -1
+	var most := -1
+	for i in c.state.cities.size():
+		var ct: Dictionary = c.state.cities[i]
+		if ct.owner == faction and ct.buildings.get("barracks", 0) >= 1 and Campaign.men(ct.garrison) > most:
+			best = i
+			most = Campaign.men(ct.garrison)
+	return best
