@@ -2,9 +2,19 @@ extends SceneTree
 ## Dev picture of UnitRenderer, not a test. Run on a virtual display (never on the desktop):
 ## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_units_shot.gd -- --out=build/shots/units.png [--action]
 ## Default: 60 units, all ten kinds, side 0 blue facing +X (left), side 1 red facing -X (right).
+## Models of NEW_MODELS that GameData.UNITS does not know yet (phase 7 until Task 6) are drawn too, from a stand-in unit
+## of the same class. With more than ten kinds the picture has two columns and four units per kind.
 ## --action: a few units mid-lunge, flashing and mid-death, plus selection rings.
 ## --keys=a,b,c: only these kinds, one row each (a key whose model exists but that is not in GameData.UNITS yet is
 ## drawn with the Recruit's numbers).
+
+
+## model key to the GameData.UNITS key whose stats stand in for it until the data has the new key
+const NEW_MODELS := {
+	swordsman = "recruit", halberdier = "spearman", crossbowman = "hunter", longbowman = "archer", outrider = "squire",
+	knight = "rider", lamp_sister = "hunter", chaplain = "hunter", ram = "spearman",
+}
+const PER_COLUMN := 10
 
 
 func _initialize() -> void:
@@ -40,14 +50,29 @@ func _initialize() -> void:
 	r.setup([Color("#27365a"), Color("#62191a")] as Array[Color])
 	var units: Array[SimUnit] = []
 	var keys: Array = GameData.UNITS.keys().filter(func(k: String) -> bool: return not GameData.UNITS[k].get("structure", false))
+	for k in NEW_MODELS:
+		if not GameData.UNITS.has(k):
+			keys.append(k)
 	if not only.is_empty():
 		keys = Array(only)
+	var wide := keys.size() > PER_COLUMN
 	var id := 0
 	for k in keys.size():
+		var col := k / PER_COLUMN
 		for i in 6:
 			var side := i / 3
 			var x := (-9.0 + i * 2.0) if side == 0 else (9.0 - (5 - i) * 2.0)
-			var u := SimUnit.from_data(keys[k] if GameData.UNITS.has(keys[k]) else "recruit", side, Vector2(x, (k - (keys.size() - 1) / 2.0) * 2.2), id)
+			var y := (k % PER_COLUMN - 4.5) * 2.2
+			if wide: # two blue and two red per kind (the others wait far off the picture), a wide engine only one per side
+				x = (-6.0 if i == 0 else -4.0 if i == 1 else 4.0 if i == 3 else 6.0 if i == 4 else 500.0) + (col - 0.5) * 17.0
+				if keys[k] == "ram" and (i == 1 or i == 4):
+					x = 500.0
+				if keys[k] == "ram":
+					x += -1.0 if i == 0 else 1.0
+			var stat: String = NEW_MODELS.get(keys[k], keys[k])
+			if not GameData.UNITS.has(stat): # a new key with no stand-in yet: the Recruit's numbers
+				stat = "recruit"
+			var u := SimUnit.from_data(stat, side, Vector2(x, y), id)
 			u.key = keys[k]
 			u.facing = Vector2.RIGHT if side == 0 else Vector2.LEFT
 			units.append(u)

@@ -1,3 +1,5 @@
+# Phase 7 notes (Roster)
+
 
 ## Task 8: Models: the Dead's new types, building pictures
 
@@ -33,3 +35,52 @@ Built in worktree `p7-t8`; all new code is appended (units.py: one block before 
   `p7t8_new6.png`, `p7t8_buildings_sheet.png`, `p7t8_nw.png`, `p7t8_ink_marks.png`.
 - **Build order note**: `units.py` needs two runs per key, `--no-render` (the plain `.glb`) and `--single-surface` (`_ss.glb`,
   the one the game draws), then `godot --headless --path . --import`.
+
+Per task: what was built, what differs from `docs/plans/phase-7-roster.md`, evidence. Each task appends its own section.
+
+## Task 7: Models: the Humans' new types
+
+**Built** (`tools/blender/units.py`, `assets/models/<key>.glb` and `<key>_ss.glb` for swordsman, halberdier, crossbowman,
+longbowman, outrider, knight, lamp_sister, chaplain, ram). Built with
+`blender -b -P tools/blender/units.py -- --only <keys> --no-render` and the same with `--single-surface`; the ten old
+models came out byte-identical (git shows no change to them).
+
+- Shared parts only for the bodies (`legs`, `torso`, `padded_torso`, `skirt`, `tabard`, `arm`, `kettle`, `cap`, `hood`,
+  `shield_round`, `shield_heater`, `sword`, `bow`, `quiver`, `horse`, `barrel_cloth`, `seat`, `polearm`). New parts, as
+  Ruling 21 allows: `polearm(head="halberd")` (spike, axe blade, beak), `crossbow`, `lantern` + `lantern_pole`, `censer`,
+  `wheel`, and a new palette entry `lamp` (warm emissive amber; the Dead's `glow` stays green).
+- Swordsman: mail, steel greaves, round team shield, sword raised. Halberdier: steel cuirass, both pauldrons, plume,
+  long tabard, two-handed halberd. Crossbowman: leather and mail, crossbow at the shoulder, bolt case. Longbowman: leather
+  jerkin, bare cap with a feather, team mantle, a 1.95 m bow, six arrows on the back. Outrider: light horse at the gallop,
+  hood, sabre up, buckler, team cloak streaming back. Knight: heavy rider on a horse with steel chest and chanfron, team
+  trapper behind, tall plumes, bigger shield, longer lance (model scale 1.05). Lamp Sister: plain wool robe, team hood and
+  mantle, lantern on a pole. Chaplain: dark cassock, mail, steel cap, long team surcoat and cape, a censer on chains, a
+  book. Ram: roofed shed on four wheels, the roof hide in the team colour, a beam on chains with an iron ram's head, a
+  crew of two (padded jack, team tabard) pushing at the rear bar.
+- Team colour from above: after the first look the halberdier, crossbowman and chaplain got a short team mantle (their
+  tabards alone read too thin from above); every new model now shows team on a shield, hood, mantle, cloak, trapper or roof.
+
+**Differs from the plan**
+- `tests/test_unit_models.gd` also has a third test (`test_every_unit_key_has_a_model`, every non-structure `UNITS` key has
+  its `_ss.glb`); it is green today because the ten old keys have theirs and `UNITS` has no new keys yet. It already
+  reads `UNITS`, so Task 6 only has to drop the `HUMANS_NEW` tests when it adds the keys (the first two then duplicate it).
+- `tests/render_units_shot.gd` draws models that `GameData.UNITS` does not know yet (`NEW_MODELS`, each with a stand-in
+  `UNITS` key for the stats; the key of the unit is the model key). With more than ten kinds it uses two columns, two
+  blue and two red units per kind, and one per side for the ram (6 m long). Once Task 6 adds the keys to `UNITS` the
+  stand-ins are ignored for them and `NEW_MODELS` can go.
+- The ram is 5.9 m long with its crew, 2.5 m high and 2.3 m wide (a real siege shed is this big). Its size, and the sim
+  radius Task 5 gives it, can be traded off later by scaling `m.scale` in `ram()`; the crew scales with it.
+- The ram's crew is part of the one mesh (no separate crew units), as the plan says.
+
+**Evidence** (screenshots under `build/shots/`, not committed)
+- `build/shots/p7t7_units.png` and `build/shots/p7t7_units_action.png` (1280x800): old ten on the left, the new nine
+  (swordsman, halberdier, crossbowman, longbowman, outrider, knight, lamp sister, chaplain, ram top to bottom) on the right.
+  Looked at: foot types are the same height as the old ones; the halberd, bow and lance reach past the body as the
+  spear does; both riders are readable as horse types and the knight's blue trapper and steel chest set it apart from the
+  outrider's streaming cloak; the Lamp Sister's lantern glows; the ram reads as a roofed engine with the team-coloured roof.
+- Blender close-ups in `build/preview/` (`<key>_close.png`, `_side.png`, `_top.png`).
+- Build output: tris per model (swordsman 604, halberdier 632, crossbowman 690, longbowman 586, outrider 900, knight 1178,
+  lamp_sister 438, chaplain 660, ram 2168).
+- `godot --headless --path . -s tests/run.gd -- --only=test_unit_models`: `TESTS passed=3 failed=0`.
+- `tools/selfcheck_logged.sh build/sc_p7t7.log`: `TESTS passed=1049 failed=0`, seven scripted battles and the campaign
+  line as before, last line `exit=0`.
