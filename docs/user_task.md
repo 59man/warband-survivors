@@ -47,6 +47,12 @@ more and then i will properly test with full feedback".
 stop, its rulings open to your veto as usual; then one play task covers phases 6 and 7 together. This task stays open
 until then.
 
+**Status 2026-11-26:** phase 6 Part 2 (Map depth) is built and merged into `main`: a new generated map every campaign (pick
+the size and the number of factions), rival factions with their own names and colours, unclaimed cities, computer factions
+that expand, defend and fight each other, strength dots and red arrows for armies marching on you. Phase 7 (Roster) is
+next; your play task for phases 6 and 7 comes when it is done. One thing already to look at then: in the scripted test
+campaigns the computer now wins often (on the old fixed map it takes a passive bot's home by turn 7).
+
 
 ---
 
