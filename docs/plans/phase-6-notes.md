@@ -651,3 +651,31 @@ army-gathering rule that note asked for.
 **Evidence**
 - Before the test: a probe on `phase-6` loaded each of v3 to v6 and played a turn (turn 6 to 7) with no error.
 - `--only=save_versions`: `TESTS passed=3 failed=0`; with v4.save moved away and a garbage v9.save added: 2 failed, as meant.
+
+## Fix round (Part 2 review): findings 3 and 6
+
+**Finding 3, rival factions in battle.** `Campaign._base_setup` now puts `name` and `colour` on each `BattleSetup` side from
+`faction_name(f)` / `faction_colour(f)` (a rival's own; "Unclaimed" and `CampaignData.UNOWNED` for an unclaimed city, as on the
+map). `BattleSim` copies them to `SimSide.title` / `colour` (data only). `Battle.start` uses a side's colour when it has one,
+`BattleHud._faction_name` its name (top bar, result head, result lines); a side without them (presets, quick battles) is named
+and coloured by its kind exactly as before, including "<name> 1 / 2" for two sides of one kind. Test `tests/test_rival_names.gd`
+(generated campaign seed 5, three factions: 1 the Dead, 2 the Ashen Choir, both Dead-kind): setup, HUD names, view colours, top
+bar, result text, an unclaimed siege garrison, and the skirmish preset keeping its kind's names. Red first (4 of 5 checks failed),
+green after. Picture: a scripted Hollow Host against Ashen Choir battle shows "The Hollow Host 40 | The Ashen Choir 30" with the
+Choir's purple, where by the code it read "The Hollow Host 1 / 2" in the side colours blue and red.
+
+**Finding 6, map redraw.** `MapScreen._sync_marks` (called from `refresh()`) works out `Campaign.attack_marks` and every army's
+pips (one median for all) once; `_draw_top` and `attack_arrows()` read `_marks` and `pips_of`. Pan and zoom still map the cached
+node paths to the screen at draw time. Measured with a scratch script (large map, seed 5, 7 factions, 9 armies, 8 marks, headless
+debug build, mean of 20): what one top-layer redraw computed, `attack_arrows()` plus a `strength_pips` per army, took 1.18 ms
+before and 0.021 ms after (about 56 times less); `refresh()`, which now pays it once, takes 3.8 ms (2.8 ms before). The review's
+9 to 11 ms was not reproduced on this machine; the saving is in proportion either way.
+
+**Map-screen nits.** (a) `open()` centres a generated map on the home only the first time it opens a given campaign
+(`_centred_on`), so a view panned or zoomed before a battle or a town visit is kept. (b) `_place_feature_decoration` skips a
+feature whose ground kind has no picture instead of indexing a fixed dictionary. (c) A shared pin (more than `RING_MAX` armies of
+a faction on a place) draws the pips of the strongest army under it (`pin_pips`). Tests: `tests/test_map_view_keep.gd` (the
+reopen test fails without the `_centred_on` check); `tests/test_attack_marks.gd` unchanged and green.
+
+Picture: `render_map_shot.gd --size=medium --seed=5 --factions=3 --attack` at 1280x800: red arrows along the roads into
+Gallowmere, the "Marching on you" report, the blue banner with its pips, the purple Ashen Choir banner with one pip.

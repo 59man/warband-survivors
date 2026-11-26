@@ -886,6 +886,8 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 		st.sides.append(
 			{
 				faction = state.factions[p.faction].key if p.faction >= 0 else CampaignData.NEUTRAL_KEY,
+				name = faction_name(p.faction), # as on the map: a rival's own, "Unclaimed" for no faction
+				colour = faction_colour(p.faction),
 				controller = "human" if is_human(p.faction) else "ai",
 				hero = p.hero,
 				units = units,

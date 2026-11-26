@@ -79,6 +79,9 @@ var _locked := false
 var _glide := { } # army id to the marker's centre while it walks
 var _pins := { } # army id to its Button (own armies of the faction whose turn it is)
 var _pin_base := { } # army id to where its pin is stuck in the map
+var _marks: Array[Dictionary] = [] # Campaign.attack_marks of the faction whose turn it is, worked out in refresh (a path search per army)
+var _pips := { } # army id to its strength pips, worked out in refresh (one median for all)
+var _centred_on: Campaign # the campaign the generated map was centred for: reopening it (after a battle, a town visit) keeps the view
 var _stacks := { } # army id to the ids sharing its pin (one faction's armies on a place with more than RING_MAX)
 var _deco: Array[Dictionary] = []
 var _deco_base: Array[Dictionary] = [] # a generated map's decoration at the first view, with `map` (map units)
@@ -138,7 +141,8 @@ func open(camp: Campaign) -> void:
 	say("")
 	_confirm.close()
 	lock(false)
-	if _pannable:
+	if _pannable and _centred_on != camp: # only the first open of a campaign
+		_centred_on = camp
 		var home: int = c.state.factions[c.state.current].home
 		_origin = MAP_RECT.get_center() - (c.map().nodes[home].pos as Vector2) * _zoom
 		_apply_view()
@@ -169,9 +173,34 @@ func refresh() -> void:
 	_bar_income.tooltip_text = UiTheme.upkeep_tip(c, c.state.current)
 	_place_cities()
 	_sync_pins()
+	_sync_marks()
 	_ground.queue_redraw()
 	_top.queue_redraw()
 	_update_panel()
+
+
+## The red-ink marks and the strength pips, worked out once per state change instead of on every redraw of the top layer
+## (hover and focus changes, every frame of a march).
+func _sync_marks() -> void:
+	_marks = c.attack_marks(c.state.current)
+	_pips.clear()
+	var median := c.median_strength()
+	for a: Dictionary in c.state.armies:
+		_pips[a.id] = Campaign.pips_for(AutoResolve.strength(a.units, a.hero) / median if median > 0.0 else 1.0)
+
+
+## An army's strength pips as last worked out (see _sync_marks).
+func pips_of(id: int) -> int:
+	return _pips.get(id, 3)
+
+
+## The pips drawn under an army's pin. A shared pin (more than RING_MAX armies of a faction on a place) shows one army's
+## banner (pin_shown), so its pips are those of the strongest army under it.
+func pin_pips(id: int) -> int:
+	var best := pips_of(id)
+	for other: int in _stacks.get(id, []):
+		best = maxi(best, pips_of(other))
+	return best
 
 
 func bar_text() -> String:
@@ -741,7 +770,7 @@ func _build_confirm() -> void:
 ## nodes as Campaign.path from the army to its target); one arrow each.
 func attack_arrows() -> Array[PackedVector2Array]:
 	var out: Array[PackedVector2Array] = []
-	for m: Dictionary in c.attack_marks(c.state.current):
+	for m: Dictionary in _marks:
 		var pts := PackedVector2Array()
 		for n: int in m.path:
 			pts.append(node_pos(n))
@@ -978,7 +1007,9 @@ func _place_feature_decoration() -> void:
 	var inner := Rect2(node_pos_at(Vector2.ZERO), _map_size() * _zoom).grow(-DECO_EDGE)
 	var placed: Array[Dictionary] = []
 	for f: Dictionary in c.map().get("features", []):
-		var kind: String = { hills = "mountain", forest = "forest", marsh = "marsh" }[f.ground]
+		var kind: String = { hills = "mountain", forest = "forest", marsh = "marsh" }.get(f.ground, "")
+		if kind == "": # a ground kind with no picture yet: no decoration, not a crash
+			continue
 		var at := node_pos_at(f.at)
 		var rad: float = f.radius * _zoom
 		for k in 120:
@@ -1445,7 +1476,7 @@ func _draw_top() -> void:
 			col = col.darkened(SPENT_DARKEN)
 		var base: Vector2 = _glide.get(id, _pin_base[id])
 		var flag := Ink.banner_pin(ci, base, col, marker_text(id), font, MARK_FONT, id == selected, id)
-		_draw_pips(ci, flag, c.strength_pips(id))
+		_draw_pips(ci, flag, pin_pips(id))
 		if not stack.is_empty() and not _glide.has(id):
 			_draw_badge(ci, Vector2(flag.end.x + 10.0, flag.position.y), stack.size(), font)
 	_draw_focus(ci)
