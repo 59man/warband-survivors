@@ -571,7 +571,8 @@ static func _closed(poly: PackedVector2Array) -> PackedVector2Array:
 
 
 ## A building of the town plan drawn inside `rect`, growing with `level`; level 0 = not built yet (a dashed plan).
-## `kind` adds its mark (keep and towers: a tower; barracks: crossed spears; market: an awning; wall: battlements); any other
+## `kind` adds its mark (keep and towers: a tower; barracks: crossed spears; sanctum: a candle; workshop: a cart wheel;
+## market: an awning; wall: battlements); any other
 ## kind is drawn as a plain house, so a new building needs no new drawing code.
 static func building(
 	ci: CanvasItem,
@@ -676,6 +677,27 @@ static func building(
 				INK,
 				seed + 6,
 			)
+		"sanctum": # a candle with its flame, on the wall where the barracks has its spears
+			var c := Vector2(body.position.x + 12.0, body.position.y + body_h * 0.45)
+			ci.draw_rect(Rect2(c.x - 3.0, c.y - 2.0, 6.0, 14.0), PAPER)
+			ci.draw_rect(Rect2(c.x - 3.0, c.y - 2.0, 6.0, 14.0), INK, false, 1.5)
+			ci.draw_colored_polygon(
+				PackedVector2Array([c + Vector2(0, -12), c + Vector2(-4, -5), c + Vector2(0, -2), c + Vector2(4, -5)]),
+				Color("#c79b3b"),
+			)
+			outline(
+				ci,
+				PackedVector2Array([c + Vector2(0, -12), c + Vector2(-4, -5), c + Vector2(0, -2), c + Vector2(4, -5)]),
+				1.4,
+				INK,
+				seed + 5,
+			)
+		"workshop": # a cart wheel: a ring with spokes
+			var c := Vector2(body.position.x + 12.0, body.position.y + body_h * 0.35)
+			ring(ci, c, 9.0, INK, 1.8, seed + 5)
+			for a in 3:
+				var d := Vector2.from_angle(a * PI / 3.0) * 9.0
+				line(ci, PackedVector2Array([c - d, c + d]), 1.4, INK, seed + 6 + a)
 		"market":
 			var y0 := body.position.y + 6.0
 			for k in 5:

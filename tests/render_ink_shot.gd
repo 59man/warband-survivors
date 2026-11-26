@@ -65,14 +65,14 @@ func _paint() -> void:
 	Ink.banner_pin(ci, Vector2(220, 470), blue, "1900", UiTheme.font("bold"), 18, true)
 	Ink.banner_pin(ci, Vector2(380, 470), red, "about 700", UiTheme.font("bold"))
 	Ink.ring(ci, Vector2(600, 450), 18.0, Ink.FRESH, 3.0, 4)
-	var kinds := ["keep", "barracks", "market", "wall", "towers"]
+	var kinds := ["keep", "barracks", "market", "wall", "towers", "sanctum", "workshop"]
 	for k in kinds.size():
 		for level in 3:
-			var r := Rect2(60 + k * 240 + level * 74, 560, 64, 70)
+			var r := Rect2(40 + k * 176 + level * 56, 560, 50, 60)
 			Ink.building(ci, r, kinds[k], level, Ink.PAPER_DARK, k * 10 + level)
 		ci.draw_string(
 			font,
-			Vector2(60 + k * 240, 670),
+			Vector2(40 + k * 176, 670),
 			kinds[k] + " 0-2",
 			HORIZONTAL_ALIGNMENT_LEFT,
 			-1,

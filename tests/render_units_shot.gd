@@ -3,16 +3,21 @@ extends SceneTree
 ## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_units_shot.gd -- --out=build/shots/units.png [--action]
 ## Default: 60 units, all ten kinds, side 0 blue facing +X (left), side 1 red facing -X (right).
 ## --action: a few units mid-lunge, flashing and mid-death, plus selection rings.
+## --keys=a,b,c: only these kinds, one row each (a key whose model exists but that is not in GameData.UNITS yet is
+## drawn with the Recruit's numbers).
 
 
 func _initialize() -> void:
 	var out := "build/shots/units.png"
 	var action := false
+	var only: PackedStringArray = []
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.get_slice("=", 1)
 		elif a == "--action":
 			action = true
+		elif a.begins_with("--keys="):
+			only = a.get_slice("=", 1).split(",")
 	var cam := Camera3D.new()
 	cam.fov = 55.0
 	cam.rotation_degrees = Vector3(-55, 0, 0)
@@ -35,12 +40,15 @@ func _initialize() -> void:
 	r.setup([Color("#27365a"), Color("#62191a")] as Array[Color])
 	var units: Array[SimUnit] = []
 	var keys: Array = GameData.UNITS.keys().filter(func(k: String) -> bool: return not GameData.UNITS[k].get("structure", false))
+	if not only.is_empty():
+		keys = Array(only)
 	var id := 0
 	for k in keys.size():
 		for i in 6:
 			var side := i / 3
 			var x := (-9.0 + i * 2.0) if side == 0 else (9.0 - (5 - i) * 2.0)
-			var u := SimUnit.from_data(keys[k], side, Vector2(x, (k - 4.5) * 2.2), id)
+			var u := SimUnit.from_data(keys[k] if GameData.UNITS.has(keys[k]) else "recruit", side, Vector2(x, (k - (keys.size() - 1) / 2.0) * 2.2), id)
+			u.key = keys[k]
 			u.facing = Vector2.RIGHT if side == 0 else Vector2.LEFT
 			units.append(u)
 			id += 1

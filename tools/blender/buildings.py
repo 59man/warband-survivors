@@ -205,13 +205,16 @@ def barracks(level):
         return [part(stakes(12, 8))]
     ob = [part(slab(32, 17), -2, 0), part(city.barracks, 6, 0), part(fence(12, 12), -9, 0)]
     ob += [part(rack, -6, 4.5, rz=0), part(rack, -6, -4.5, rz=0), part(dummy, -11, -2), part(dummy, -11, 2.5)]
-    if level == 2:  # a second wing, a taller banner, more racks
+    if level >= 2:  # a second wing, a taller banner, more racks
         ob = [part(slab(36, 24), -2, 2), part(city.barracks, 6, 0, sx=1.0), part(city.barracks, 6 - 4.0, -9.5, rz=0, s=1.0),
               part(fence(12, 14), -9, 0), part(rack, -6, 5.5), part(rack, -6, -5.5), part(dummy, -11, -3),
               part(dummy, -11, 3), part(dummy, -8, 0)]
         tall = lambda m: (m.box((0, 0, 4.0), (0.3, 0.3, 8.0), "timber_light"),
                           m.panel(0, [(-0.15, 7.8), (-2.6, 7.8), (-2.6, 3.8), (-1.4, 4.7), (-0.15, 3.8)], 0.08, "team"))
         ob.append(part(tall, -1, 6.5))
+    if level == 3:  # veteran halls: a third wing closing the yard, a keep-like tower, more racks, banners and a palisade
+        ob += [part(city.barracks, 6, 9.5), part(city.tower, -4.0, -9.5, s=1.1), part(rack, -6, 0), part(dummy, -8, -5.5),
+               part(palisade(-12, 12, -15.5)), part(tall, -4, -6.5), part(tall, 2, -6.5)]
     return ob
 
 
@@ -327,8 +330,165 @@ def farm(level):
             part(furrows(8, 8), -8, 6), part(furrows(8, 6), -17, 0), part(stack, -11, 6), part(stack, 0, 8)]
 
 
-BUILDINGS = {"keep": (keep, 3), "barracks": (barracks, 2), "market": (market, 2), "wall": (wall, 2), "towers": (towers, 2),
-             "range": (range_, 1), "stable": (stable, 2), "farm": (farm, 3), "smithy": (smithy, 2)}
+# ---- the sanctum (the Dead's candles and the Humans' lamps are the same house: a chapel yard) and the siege workshop
+def chapel(m, long=12.0, wide=7.0, h=4.0, spire=5.0):
+    """A stone chapel, ridge along X, door and a round window on the -x gable, a bell tower with a slate spire at the +x end."""
+    hx, hy = long / 2, wide / 2
+    m.box((0, 0, 0.3), (long, wide, 0.6), "stone_dark")
+    m.box((0, 0, 0.6 + h / 2), (long - 0.4, wide - 0.4, h), "stone")
+    for x in (-hx + 0.9, -hx / 3, hx / 3):  # buttresses
+        for sy in (-1, 1):
+            m.box((x, sy * (hy - 0.1), 0.6 + h / 2), (0.7, 0.7, h), "stone_light", taper=0.8)
+    for x in (-hx * 0.55, 0.0, hx * 0.45):  # pointed windows
+        for sy in (-1, 1):
+            y0, y1 = sorted((sy * (hy - 0.25), sy * (hy + 0.05)))
+            m.box((x, sy * (hy - 0.15), 2.9), (0.8, 0.14, 1.6), "dark")
+            m.prism_y([(x - 0.4, 3.7), (x + 0.4, 3.7), (x, 4.5)], y0, y1, "dark")
+    city.gable(m, hx - 0.2, hy - 0.2, 0.6 + h, 3.0, 0.6, "slate", x_over=0.6)
+    m.box((-hx - 0.05, 0, 2.0), (0.2, 1.8, 2.8), "timber")                     # door
+    m.box((-hx - 0.06, 0, 0.6 + h + 1.3), (0.12, 1.1, 1.1), "dark")             # round window
+    tx = hx - 1.4
+    m.box((tx, 0, 0.6 + (h + 4.4) / 2), (3.0, 3.0, h + 4.4), "stone_dark")       # bell tower
+    for sy in (-1, 1):
+        m.box((tx, sy * 1.52, h + 3.4), (0.9, 0.1, 1.4), "dark")
+        m.box((tx + sy * 1.52, 0, h + 3.4), (0.1, 0.9, 1.4), "dark")
+    m.pyramid((tx, 0, h + 5.0), (3.5, 3.5), spire, "slate")
+    m.box((-hx - 0.9, -hy + 0.4, 2.4), (0.14, 0.14, 4.8), "timber_light")          # banner on a pole by the door
+    m.panel(-hx - 0.9, [(-hy + 0.33, 4.7), (-hy - 0.95, 4.7), (-hy - 0.95, 3.0), (-hy - 0.3, 3.5), (-hy + 0.33, 3.0)], 0.06, "team")
+
+
+def gravestone(m):
+    m.box((0, 0, 0.5), (0.25, 0.9, 1.0), "stone_light")
+    m.box((0, 0, 1.15), (0.25, 0.9, 0.3), "stone_light", taper=0.55)
+
+
+def candle_stand(m):
+    """A tall iron stand with a dish and three candles."""
+    m.box((0, 0, 0.8), (0.14, 0.14, 1.6), "iron")
+    m.box((0, 0, 1.65), (0.9, 0.9, 0.12), "iron")
+    for (x, y, hh) in ((0.0, 0.0, 0.9), (0.28, 0.2, 0.6), (-0.25, -0.2, 0.7)):
+        m.box((x, y, 1.7 + hh / 2), (0.14, 0.14, hh), "bone")
+        m.box((x, y, 1.7 + hh + 0.1), (0.1, 0.1, 0.2), "team")
+
+
+def skulls(m):
+    """A heap of bones and skulls beside the chapel (the Dead's sanctum keeps its dead)."""
+    for (x, y, z, r) in ((0, 0, 0.4, 0.5), (0.8, 0.3, 0.35, 0.45), (-0.7, 0.4, 0.35, 0.45), (0.3, -0.7, 0.35, 0.45), (0.1, 0.1, 0.95, 0.42), (0.6, -0.4, 0.8, 0.38)):
+        m.box((x, y, z), (r * 1.6, r * 1.5, r * 1.5), "bone", taper=0.75)
+    m.box((0.1, -0.1, 1.5), (0.5, 0.3, 0.4), "bone", rot=(0, 0, 20))
+
+
+def ram_frame(m):
+    """A ram under a short pitched roof on four wheels: a long log slung beneath it, the iron head sticking out at the -x end."""
+    m.box((-0.8, 0, 1.45), (9.0, 0.8, 0.8), "timber_light")
+    m.box((-5.6, 0, 1.45), (1.0, 1.15, 1.15), "iron", taper=0.7)
+    m.box((-5.0, 0, 1.45), (0.35, 1.25, 1.25), "iron")                         # the iron band behind the head
+    for x in (-1.9, 1.9):
+        for sy in (-1, 1):
+            m.box((x, sy * 1.2, 1.9), (0.25, 0.25, 3.3), "timber")
+            m.box((x, sy * 1.55, 0.7), (1.1, 0.3, 1.4), "timber_light")        # wheel
+    m.prism_x([(-1.7, 3.4), (1.7, 3.4), (0.0, 4.6)], -2.7, 2.7, "timber")
+    m.prism_x([(-1.6, 3.4), (1.6, 3.4), (0.0, 4.5)], -2.75, 2.75, "cloth")     # hide covering on the roof
+    for x in (-1.9, 1.9):
+        m.box((x, 0, 2.7), (0.12, 0.12, 0.9), "cloth_dark")                    # sling ropes
+
+
+def sawyer_shed(m):
+    """An open timber shed with a long bench and a stack of beams."""
+    for x in (-3.5, 3.5):
+        for sy in (-1, 1):
+            m.box((x, sy * 2.2, 1.6), (0.3, 0.3, 3.2), "timber")
+    city.gable(m, 3.5, 2.2, 3.2, 1.6, 0.5, "thatch", x_over=0.5)
+    m.box((0, 0, 0.55), (6.0, 1.2, 0.2), "timber_light")
+    for x in (-2.5, 2.5):
+        m.box((x, 0, 0.3), (0.3, 1.0, 0.6), "timber")
+    for i in range(3):
+        m.box((-1.0 + i * 1.2, 0, 0.8), (1.0, 0.5, 0.3), "timber_light", rot=(0, 0, 8 * i))
+
+
+def log_pile(m, n=3):
+    for row in range(n):
+        for i in range(n - row):
+            m.box((0, (i - (n - row - 1) / 2) * 0.62, 0.3 + row * 0.5), (2.8, 0.55, 0.5), "timber_light" if (i + row) % 2 else "timber")
+
+
+def ladders(m):
+    """Siege ladders stacked against a rack: two rails and rungs, leaning."""
+    for k, y in enumerate((-0.6, 0.0, 0.6)):
+        for sx in (-0.45, 0.45):
+            m.box((sx, y, 1.9), (0.1, 0.12, 3.9), "timber_light", rot=(0, 14, 0), pivot=(sx, y, 0.0))
+        for z in (0.7, 1.5, 2.3, 3.1):
+            m.box((0, y, z), (0.95, 0.1, 0.08), "timber", rot=(0, 14, 0), pivot=(0, y, 0.0))
+
+
+def mangonel(m):
+    """A throwing engine: two skids, an A-frame, an axle, a long arm with a bucket and a counterweight box."""
+    for sy in (-1, 1):
+        m.box((0, sy * 1.3, 0.3), (5.2, 0.5, 0.6), "timber")
+        m.box((0, sy * 1.3, 1.5), (0.45, 0.45, 2.4), "timber_light")
+        for sx in (-1, 1):
+            m.box((sx * 0.9, sy * 1.3, 1.0), (0.3, 0.3, 2.4), "timber", rot=(0, -sx * 22, 0), pivot=(sx * 0.9, sy * 1.3, 1.0))
+    m.box((0, 0, 2.75), (0.35, 3.2, 0.35), "iron")
+    a = (0, 0, 2.75)
+    m.box((-2.2, 0, 3.6), (6.4, 0.4, 0.4), "timber_light", rot=(0, 24, 0), pivot=a)           # the arm, throwing end to -x
+    m.box((-4.3, 0, 4.6), (1.4, 1.4, 0.5), "stone_dark")                                      # sling bucket
+    m.box((1.7, 0, 1.75), (1.5, 1.5, 1.7), "stone_dark")                                      # counterweight box
+
+
+def workshop_hall(m):
+    """14 x 8: a long timber-framed workshop, tile roof, the -x gable open with a hoist beam over the doorway, a forge chimney."""
+    m.box((0, 0, 0.4), (14.0, 8.0, 0.8), "stone_dark")
+    m.box((0, 0, 2.55), (13.6, 7.6, 3.5), "plaster")
+    for x in (-6.5, -3.25, 0.0, 3.25, 6.5):
+        for y in (-3.8, 3.8):
+            m.box((x, y, 2.55), (0.32, 0.32, 3.5), "timber")
+    for z in (1.3, 3.6):
+        for y in (-3.8, 3.8):
+            m.box((0, y, z), (13.6, 0.18, 0.2), "timber")
+    for x in (-1.6, 1.6, 4.8):
+        for y in (-3.85, 3.85):
+            m.box((x, y, 2.6), (1.1, 0.12, 1.0), "dark")
+    m.box((-6.85, 0, 2.2), (0.2, 4.6, 3.0), "dark")                     # the wide open doorway
+    m.box((-7.3, 0, 4.5), (1.8, 0.3, 0.3), "timber")                   # hoist beam
+    m.box((-7.9, 0, 3.7), (0.1, 0.1, 1.6), "cloth_dark")
+    m.box((-7.9, 0, 2.8), (0.5, 0.5, 0.4), "iron")
+    city.gable(m, 6.8, 3.8, 4.3, 2.4, 0.6, "tile", x_over=0.5)
+    m.box((3.0, 2.0, 7.2), (1.2, 1.2, 2.6), "stone_light")              # forge chimney
+    for k in range(3):
+        m.box((4.5 + k * 0.4, -5.2 + k * 0.1, 0.35 + k * 0.4), (3.2, 0.5, 0.4), "timber_light")
+
+
+def sanctum(level):
+    if level == 0:
+        return [part(stakes(14, 12))]
+    if level == 1:  # a small chapel in a fenced yard with a few graves and a candle stand
+        return [part(slab(28, 18), 0, 0), part(chapel, 4, 0, s=1.0), part(fence(10, 14), -8, 0),
+                part(gravestone, -10.5, -4.5, rz=90, s=1.5), part(gravestone, -10.5, 4.5, rz=90, s=1.5),
+                part(gravestone, -7.5, 1.0, rz=90, s=1.5), part(candle_stand, -2.2, -5.5, s=1.6), part(skulls, 9.5, -6.5, s=1.3)]
+    ob = [part(slab(36, 28), -1, 0), part(lambda m: chapel(m, 16.0, 9.0, 5.0, 8.0), 5, 2, s=1.1),
+          part(lambda m: chapel(m, 8.0, 5.5, 3.6, 0.0), 0.5, -9, rz=90, s=1.1)]  # a side chapel: a cross-shaped church
+    for y in (-2.5, 6.5):
+        ob.append(part(candle_stand, -6.5, y, s=1.8))
+    for (x, y) in ((-13, -7), (-13, 7), (-16, 0), (-10, 9.5), (-10, -9.5), (-12.5, 0)):
+        ob.append(part(gravestone, x, y, rz=90, s=1.6))
+    ob += [part(skulls, 12, -8, s=1.5), part(fence(9, 22), -13.5, 0)]
+    return ob
+
+
+def workshop(level):
+    if level == 0:
+        return [part(stakes(14, 10))]
+    if level == 1:  # a workshop hall, a ram in the yard before it, logs and ladders
+        return [part(slab(32, 18), 0, 0), part(workshop_hall, 8, 0, s=1.0), part(ram_frame, -5.5, 1, s=1.2),
+                part(log_pile, 4, -7.2, rz=90, s=1.2), part(ladders, -12, -6.5, rz=90, s=1.4)]
+    return [part(slab(40, 26), 0, 0), part(workshop_hall, 12, -6, s=1.0), part(workshop_hall, 12, 6.5, s=1.0),
+            part(ram_frame, -9, -7, s=1.15), part(mangonel, -1, 6.8, s=1.45),
+            part(log_pile, 3, -2, rz=0, s=1.2), part(ladders, -15, 0, rz=90, s=1.4), part(ladders, -15, 3, rz=90, s=1.4)]
+
+
+BUILDINGS = {"keep": (keep, 3), "barracks": (barracks, 3), "market": (market, 2), "wall": (wall, 2), "towers": (towers, 2),
+             "range": (range_, 1), "stable": (stable, 2), "farm": (farm, 3), "smithy": (smithy, 2),
+             "sanctum": (sanctum, 2), "workshop": (workshop, 2)}
 
 
 # ================================================================ render
