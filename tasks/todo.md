@@ -197,6 +197,11 @@ grey-rectangle town plan, plain battle ground).
   29/32). Task 4 (mages in the sim + `roster` preset, tier-deep) building in worktree `p7-t4`. **NEXT ACTION:** merge
   Task 4 when it reports, then Tasks 5, 6 in order, then 9, 10 + 11 side by side, 12 close (merge to `main`).
   Use `or-agent` for the plan's "Delegation: yes" pieces.
+  **2026-11-27: PAUSED by the owner** for a war-map design pass (brainstorming with him). Task 4 saved as WIP commit
+  a470462 on `p7-t4`: 20 mage tests green, mage_check each spell 3-4/5 wins (target met); left: write the measured
+  `ai_dps` into `SPELLS` (measured mend 11.8, rot 3.3, grave_fire 43 incl. the swarm match; data has 6 / 1 / 3), rerun
+  mage_check, profile, spell screenshots, selfcheck, notes, squash into `feat: mages heal, steady, burn and curse`.
+  Owner note task 29 (wheel scrolls the map) in `docs/user_task.md`.
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
   build it without an approval stop (rulings open to veto in an owner task); then ONE owner play task for 6 + 7.
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
