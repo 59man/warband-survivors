@@ -206,9 +206,10 @@ grey-rectangle town plan, plain battle ground).
   **Owner 2026-11-27: order = phase 7, then D Living map, then E Regiments (`docs/plan.md`), then 8, 9, 10 (5 Research and 11 Steam Deck deferred, dropped for now). He playtests
   properly after phase 10 (Look and sound); before each new phase plan, ask him clarification questions first.**
   **2026-11-27 later:** Task 4 FINISHED on `p7-t4` (42134fd, squashed; selfcheck 1101 tests exit 0; mage_check mend 4/5,
-  steadfast 3/5, grave_fire 4/5, rot 4/5; ai_dps measured, mend counts half; roster baseline 12.20 ms). Review by a
-  tier-careful agent running. **NEXT ACTION:** act on the review, merge `p7-t4` into `phase-7`, then Task 5 (tier-deep,
-  worktree `p7-t5`), 6, 9, 10 + 11, 12. Part 2 now 13 (Beasts), 13d (Cult), 13b/13c models, 14, 15, 16.
+  steadfast 3/5, grave_fire 4/5, rot 4/5; ai_dps measured, mend counts half; roster baseline 12.20 ms). Review fix
+  37459e5 (mage casts before it stabs; no spell through a wall; steadfast 9 m, grave_fire 3.25 m; selfcheck 1103 exit 0).
+  **Task 4 MERGED into `phase-7` (1e77ca8).** **NEXT ACTION:** Task 5 (tier-deep) building in worktree `p7-t5`; then 6, 9,
+  10 + 11, 12. Part 2 now 13 (Beasts), 13d (Cult), 13b/13c models, 14, 15, 16.
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
   build it without an approval stop (rulings open to veto in an owner task); then ONE owner play task for 6 + 7.
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
