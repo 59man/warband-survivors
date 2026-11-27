@@ -92,3 +92,12 @@ static func damage(a: SimUnit, t: SimUnit, side := -1, melee := false) -> float:
 		c = maxf(1.0, c * _guard(a, t, s).get("charge_taken", 1.0)) # a wall's front takes half of it
 		d *= 1.0 + (c - 1.0) * GameData.BATTLE_PACE # the extra keeps its share of a target at the battle pace
 	return d * GameData.armour_factor(t.armour + t.fx_armour, a.pierce)
+
+
+## A spell's `power` on `t` from `a` (phase 7 Ruling 4): no class counter, no armour, never a flank or rear hit, but the
+## ground and the shape guard as against an arrow from the front (forest, wall-top, loose order, a shield wall), and the
+## live effects of both (a rotting caster deals less, a rotting target takes more).
+static func spell_damage(a: SimUnit, t: SimUnit, power: float) -> float:
+	return (
+		power * t.mods.get("ranged_in", 1.0) * GameData.SHAPES[t.shape].get("ranged_in", 1.0) * a.fx_dmg * t.fx_taken
+	)

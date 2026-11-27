@@ -1,6 +1,8 @@
 extends SceneTree
 ## Dev picture of BattleView, not a test. Run on a virtual display (never on the desktop):
-## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/battle_10s.png [--seed=1] [--preset=skirmish] [--seconds=10] [--viewer=0|1 (whose wavering banners show)] [--select (gold banners for every band of side 0)] [--hold] [--hill] [--yaw=0] [--distance=45] [--focus=x,y] [--watch] [--size=village|town|city] [--towers=N] [--ladders=N] [--sally] [--battle-size=2.0] [--ground=plain|hills|forest|marsh] [--shape=<GameData.SHAPES key>] [--river] [--captain-wall]
+## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/battle_10s.png [--seed=1] [--preset=skirmish] [--seconds=10] [--viewer=0|1 (whose wavering banners show)] [--select (gold banners for every band of side 0)] [--hold] [--hill] [--yaw=0] [--distance=45] [--focus=x,y] [--watch] [--size=village|town|city] [--towers=N] [--ladders=N] [--sally] [--battle-size=2.0] [--ground=plain|hills|forest|marsh] [--shape=<GameData.SHAPES key>] [--river] [--captain-wall] [--spell=<GameData.SPELLS key>|any]
+## --spell: after --seconds the sim steps on with the view drawing every step until that spell is cast (at most 20 s more), and
+## the camera looks at its ring (a spell's ring shows 0.6 s, BattleView._show_spell).
 ## --ground (field preset): the terrain a campaign field battle on that ground gets (CampaignData.GROUND); use --distance=140 for the widest view.
 ## --all-buildings (a siege preset, after --size): every building that holds a place stands, one on each place.
 ## --river: lays a river (bridge and ford) across any field preset; the view does not draw it until phase 3 Task 6.
@@ -15,6 +17,7 @@ func _initialize() -> void:
 	var seed_n := 1
 	var preset := "skirmish"
 	var seconds := 10.0
+	var spell := ""
 	var viewer := 0
 	var hold := false
 	var hill := false
@@ -44,6 +47,8 @@ func _initialize() -> void:
 			preset = a.get_slice("=", 1)
 		elif a.begins_with("--viewer="):
 			viewer = int(a.substr(9))
+		elif a.begins_with("--spell="):
+			spell = a.get_slice("=", 1)
 		elif a.begins_with("--seconds="):
 			seconds = float(a.get_slice("=", 1))
 		elif a.begins_with("--yaw="):
@@ -141,6 +146,21 @@ func _initialize() -> void:
 		rig.focus = focus
 	rig.yaw = yaw
 	rig.distance = distance
+	if spell != "":
+		var seen := Vector2.INF
+		var end := sim.time + 20.0
+		while seen == Vector2.INF and sim.time < end:
+			sim.step()
+			view.sync(1.0, BattleSim.STEP)
+			for e in sim.events:
+				if e.kind == "spell" and (spell == "any" or e.spell == spell):
+					seen = e.at
+		for i in 6: # a few more steps: the ring grows, others may join it
+			sim.step()
+			view.sync(1.0, BattleSim.STEP)
+		print("SPELL ", spell, " at ", seen, " rings ", view.visible_spell_rings(), " t=", sim.time)
+		if seen != Vector2.INF and focus == Vector2.INF:
+			rig.focus = seen
 	if hold:
 		var centre: Vector2 = rig.focus
 		var marks: Array[Dictionary] = []

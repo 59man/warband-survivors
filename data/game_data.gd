@@ -7,6 +7,7 @@ class_name GameData
 ## sub = the troop's job inside its class (levy, spear, bow, horse, heavy ...), tier = 1 hired, 2 and 3 by promotion (phase 7 Rulings 5 and 6; rule code asks the trait fields below, never `sub`).
 ## Traits (phase 7 Ruling 5, all optional): brace = braced against a charge into its front also while walking (standing infantry is braced anyway; Combat.charge_applies);
 ## shield = arrows into its front do SHIELD_RANGED_IN of their damage (Combat.hit_multiplier); vs = { class: multiplier } extra damage against that class, on top of the class counters; arc (below) = shoots over a wall.
+## spell = a SPELLS key: the troop is a mage (cls "mage") that casts it every attack_time instead of shooting (BattleSim._cast); its dmg is the spell's power (damage, or health for a heal), melee_dmg its dagger inside min_reach. batch = troops hired at once (default CampaignData.RECRUIT_BATCH).
 
 const UNITS := {
 	"hero": {
@@ -203,6 +204,95 @@ const UNITS := {
 		recruit = { building = "range", level = 1 },
 		morale = 30.0,
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
+	},
+	"lamp_sister": {
+		name = "Lamp Sister",
+		icon = "heart",
+		faction = "humans",
+		cls = "mage",
+		sub = "healer",
+		tier = 1, # hired (Ruling 6: tier 1 is hired); mages are never promoted
+		spell = "mend",
+		hp = 40.0,
+		dmg = 40.0,
+		reach = 25.0,
+		min_reach = 4.0,
+		melee_dmg = 2.0,
+		attack_time = 2.0,
+		speed = 8.0,
+		upkeep = 6.0,
+		radius = 0.4,
+		cost = 60,
+		batch = 2,
+		morale = 40.0,
+	},
+	"chaplain": {
+		name = "Lantern Chaplain",
+		icon = "shield",
+		faction = "humans",
+		cls = "mage",
+		sub = "support",
+		tier = 1, # hired (Ruling 6: tier 1 is hired); mages are never promoted
+		spell = "steadfast",
+		hp = 45.0,
+		dmg = 0.0,
+		reach = 25.0,
+		min_reach = 4.0,
+		melee_dmg = 2.0,
+		attack_time = 8.0,
+		speed = 8.0,
+		armour = 1,
+		upkeep = 6.0,
+		radius = 0.45,
+		cost = 90,
+		batch = 2,
+		morale = 60.0,
+	},
+	"corpse_candle": {
+		name = "Corpse-Candle",
+		icon = "flame",
+		faction = "dead",
+		cls = "mage",
+		sub = "area",
+		tier = 1, # hired (Ruling 6: tier 1 is hired); mages are never promoted
+		spell = "grave_fire",
+		hp = 30.0,
+		dmg = 35.0,
+		reach = 40.0,
+		min_reach = 4.0,
+		melee_dmg = 2.0,
+		attack_time = 6.0,
+		speed = 4.5,
+		food = 0.25,
+		upkeep = 6.0,
+		radius = 0.4,
+		cost = 90,
+		batch = 2,
+		morale = 40.0,
+		breaks = "crumble",
+	},
+	"rot_cantor": {
+		name = "Rot Cantor",
+		icon = "eye",
+		faction = "dead",
+		cls = "mage",
+		sub = "curse",
+		tier = 1, # hired (Ruling 6: tier 1 is hired); mages are never promoted
+		spell = "rot",
+		hp = 30.0,
+		dmg = 80.0,
+		reach = 45.0,
+		min_reach = 4.0,
+		melee_dmg = 2.0,
+		attack_time = 5.0,
+		speed = 4.5,
+		food = 0.25,
+		upkeep = 6.0,
+		radius = 0.4,
+		cost = 80,
+		batch = 2,
+		morale = 40.0,
+		breaks = "crumble",
 	},
 	# A siege structure, not a troop: nobody recruits it, it never moves and the sim keeps it out of every count and
 	# group. BattleSetup.gate sets its hit points for a battle. ranged_in: arrows (ranged_in) and cavalry (cav_in) do this share of their damage to it.
@@ -688,6 +778,8 @@ const HOLD_MARGIN := 9.0 # a hold point is kept this far inside the arena edge (
 ## time: seconds it lasts. Fields (absent = no change): attack_speed (x, 2.0 = attacks twice as fast), dmg (x damage dealt), dmg_taken (x damage taken), armour (+ armour), speed (x), reach (x), morale_loss (x every morale loss).
 const EFFECTS := {
 	"war_cry": { time = 5.0, attack_speed = 2.0 },
+	"steadfast": { time = 8.0, armour = 2.0, morale_loss = 0.5 },
+	"rot": { time = 12.0, dmg = 0.6, dmg_taken = 1.4 },
 }
 ## Hero abilities (a hero block lists its keys in `abilities`). name, icon (InkIcons key), radius: own units within it of the hero get `effect` (EFFECTS key), wait: seconds until the ability is ready again, desc: the help page's words, with the same numbers.
 const ABILITIES := {
@@ -698,6 +790,63 @@ const ABILITIES := {
 		wait = 20.0,
 		effect = "war_cry",
 		desc = "troops within 20 m of the Captain attack twice as fast for 5 s (ready again after 20 s).",
+	},
+}
+
+const SPELL_WAIT := 0.5 # seconds a mage waits before it looks again when its spell has no target (or a blast would hit as many own troops as foes)
+## Spells (phase 7 Ruling 10), cast by a troop whose UNITS block has `spell`. kind: "heal" | "buff" | "area" | "curse". targets: how many own troops a heal mends; below: only troops under this health share; radius: metres of a buff or blast round its target; effect: an EFFECTS key it puts on; friendly: share of a blast's damage own troops take; morale: morale each foe hit loses; colour: the view's ring; ai_dps: what a cast gives on average per second (the computer's odds); desc: the help page's words.
+const SPELLS := {
+	"mend": {
+		name = "Mend",
+		kind = "heal",
+		targets = 3,
+		below = 0.95,
+		radius = 0.0,
+		effect = "",
+		friendly = 0.0,
+		morale = 0.0,
+		colour = Color("#ffd47a"),
+		ai_dps = 6.0, # half the measured 11-12 health/s: counted in full, the healers' side closes too early (mage_check 1/5, at 6.0 4/5)
+		desc = "heals the 3 most wounded own troops in reach (the Captain too, below 95 % health) by its power each, never above full health.",
+	},
+	"steadfast": {
+		name = "Steadfast",
+		kind = "buff",
+		targets = 1,
+		below = 1.0,
+		radius = 9.0,
+		effect = "steadfast",
+		friendly = 0.0,
+		morale = 0.0,
+		colour = Color("#9fc3ff"),
+		ai_dps = 0.0,
+		desc = "own troops within 9 m of the own troop nearest the foe get +2 armour and lose half as much morale for 8 s.",
+	},
+	"grave_fire": {
+		name = "Grave-fire",
+		kind = "area",
+		targets = 0,
+		below = 1.0,
+		radius = 3.25,
+		effect = "",
+		friendly = 0.5,
+		morale = 3.0,
+		colour = Color("#7fe05a"),
+		ai_dps = 7.0,
+		desc = "burns everyone within 3.25 m of a point just beyond the nearest foe in reach for its power (own troops x0.5) and shakes each foe hit (-3 morale); it waits while as many own troops stand there as foes.",
+	},
+	"rot": {
+		name = "Rot",
+		kind = "curse",
+		targets = 1,
+		below = 1.0,
+		radius = 0.0,
+		effect = "rot",
+		friendly = 0.0,
+		morale = 0.0,
+		colour = Color("#c27ee8"),
+		ai_dps = 3.5,
+		desc = "strikes the foe in reach with the most health (the Captain first, one not rotting yet) for its power; it then deals x0.6 and takes x1.4 damage for 12 s.",
 	},
 }
 
@@ -736,7 +885,7 @@ static func effect_sum(keys: Array, field: String, table := EFFECTS) -> float:
 	for k: String in keys:
 		m += table[k].get(field, 0.0)
 	return m
-const AI_CLASS_DPS := { "inf": 1.0, "rng": 20.0, "cav": 0.5 } # a troop's damage per second counts this much by class in the computer's odds (the weights Tasks 7 to 9 were tuned with, rng doubled in phase 4 Task 3 because bows fire half as fast: a bow counts what it did; auto-resolve's own field weights, CampaignData.AUTO_FIELD_CLASS_DPS, are fitted to fought battles and moved in Task 11)
+const AI_CLASS_DPS := { "inf": 1.0, "rng": 20.0, "cav": 0.5, "mage": 1.0 } # a troop's damage per second counts this much by class in the computer's odds (the weights Tasks 7 to 9 were tuned with, rng doubled in phase 4 Task 3 because bows fire half as fast: a bow counts what it did; auto-resolve's own field weights, CampaignData.AUTO_FIELD_CLASS_DPS, are fitted to fought battles and moved in Task 11)
 const AI_THINK_EVERY := 1.0 # seconds of sim time between a computer side's decisions
 ## The computer's field plan (phase 3, SideAI._field): it forms a line, shoots first and holds good ground. odds = its power over
 ## its foes' (SideAI.odds, Lanchester with AI_CLASS_DPS).

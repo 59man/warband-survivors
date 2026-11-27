@@ -33,6 +33,8 @@ const PLACE_JITTER := 0.2
 const PLACE_EDGE := 0.7 # metres kept free along the walls when a siege garrison is laid out
 const GATE_HOLD_OFF := 3.0 # metres inside the gate a hold ordered into its cells stands (so the band is not shoved back into them)
 const MIN_PLACE_SPACING := 0.9 # closest a siege garrison is packed inside the walls, metres
+const OWN_SPELLS: Array[String] = ["heal", "buff"] # spell kinds aimed at own troops: under Charge their mage follows the fight (_follow_fight)
+const SPELL_EDGE := 1.0 # metres added to a spell's search round its centre, so a unit whose edge is in reach is found (no unit is wider)
 
 var units: Array[SimUnit] = []
 var sides: Array[SimSide] = []
@@ -332,7 +334,7 @@ func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 	_pos.append(u.pos)
 	_dead.append(0)
 	_side.append(side)
-	_is_rng.append(1 if u.cls == "rng" else 0)
+	_is_rng.append(1 if u.cls == "rng" or u.spell != "" else 0) # cavalry hunts shooters and mages (CAV_PREFERS_RANGED)
 	_rad.append(u.radius)
 	_wall.append(0)
 	if u.cls in GameData.GROUPS:
@@ -1097,11 +1099,15 @@ func _update(u: SimUnit) -> void:
 			and (u.mode == Mode.FREE or (u.mode == Mode.FORMATION and not u.ranged))
 		):
 			vel = u.pos.direction_to(t.pos if via == Vector2.INF else via) * speed
-		if u.cooldown <= 0.0 and dist <= rch + t.radius:
+		if u.cooldown <= 0.0 and dist <= rch + t.radius and u.spell == "":
 			if not u.ranged or can_shoot(u, t):
 				_hit(u, t)
 			else:
 				_reshoot(u)
+	if u.spell != "" and u.cooldown <= 0.0:
+		var cast := not u.routed and _cast(u) # a mage casts first; it stabs only when it has nothing to cast
+		if not cast and t != null and hits_melee(u, t):
+			_hit(u, t)
 	if vel != Vector2.ZERO:
 		u.facing = vel.normalized()
 	elif t != null and t.pos != u.pos:
@@ -1133,6 +1139,11 @@ func _update_up(u: SimUnit, t: SimUnit) -> void:
 		_walk_wall(u, t)
 	elif u.pos.distance_to(u.slot) > GameData.SLOT_TOLERANCE:
 		_walk_wall(u, null)
+	elif u.spell != "": # a mage casts from its wall place
+		if t != null and t.pos != u.pos:
+			u.facing = u.pos.direction_to(t.pos)
+		if u.cooldown <= 0.0 and not u.routed:
+			_cast(u)
 	elif t != null:
 		if t.pos != u.pos:
 			u.facing = u.pos.direction_to(t.pos)
@@ -2423,6 +2434,8 @@ func _think(u: SimUnit) -> void:
 			and not inner.has_point(t.pos) and u.pos.distance_to(t.pos) > rch + t.radius
 		):
 			u.target = null
+		if u.target != null and u.spell != "" and GameData.SPELLS[u.spell].kind in OWN_SPELLS:
+			_follow_fight(u)
 	_push[u.id] = _crowd_push(u)
 	if morale_on and u.max_morale > 0.0 and (_step_index + u.id) % THINK_EVERY == 0:
 		_morale_step(u)
@@ -2445,6 +2458,181 @@ func _think(u: SimUnit) -> void:
 				u.target = gate
 				w = _way(u)
 		_via[u.id] = w
+
+
+## A healer or support mage under Charge (phase 7 Ruling 10) follows the fight but never charges: it walks to half its
+## reach of the own troop nearest its nearest foe (`u.target`, kept for its dagger) and stands there.
+func _follow_fight(u: SimUnit) -> void:
+	var a := _nearest_foe(u.target, u.target.pos) # ponytail: the foe's nearest foe; with three or more sides it may be a third side's troop
+	if a == null:
+		return
+	var r := _reach[u.id] * 0.5
+	u.mode = Mode.FORMATION # walks to its slot as a ranged unit holding does
+	u.slot = u.pos if u.pos.distance_to(a.pos) <= r else a.pos + a.pos.direction_to(u.pos) * r
+
+# ---------- spells ----------
+
+
+## Casts `u`'s spell (GameData.SPELLS, phase 7 Ruling 10) if it has a target now: at once, as an arrow lands, then it
+## waits its attack_time (times its effects, as a shot). With no target, or a blast that would hit as many own troops
+## as foes, it looks again after GameData.SPELL_WAIT. Targets are chosen and hit in id order. Each cast adds `spell`
+## events {kind, spell, at, radius, side, caster, target, amount (damage done to foes or health given), harm (a blast's damage to own troops)}: one per mended troop,
+## else one. False when it did not cast.
+func _cast(u: SimUnit) -> bool:
+	var sp: Dictionary = GameData.SPELLS[u.spell]
+	var rch := _reach[u.id]
+	var done := false
+	match sp.kind:
+		"heal":
+			done = _cast_heal(u, sp, rch)
+		"buff":
+			done = _cast_buff(u, sp, rch)
+		"area":
+			done = _cast_area(u, sp, rch)
+		"curse":
+			done = _cast_curse(u, sp, rch)
+	u.cooldown = u.attack_time * u.fx_attack if done else GameData.SPELL_WAIT
+	return done
+
+
+## Living units whose edge is within `r` of `c`, in id order: `which` 1 own troops of `side`, -1 its foes, 0 everyone.
+## Never a structure (the crowd grid holds none).
+func _spell_ids(c: Vector2, r: float, side: int, which: int) -> Array[int]:
+	var out: Array[int] = []
+	for i in _ids_near(c, r + SPELL_EDGE):
+		if (which == 0 or (_side[i] == side) == (which > 0)) and _pos[i].distance_to(c) <= r + _rad[i]:
+			out.append(i)
+	out.sort()
+	return out
+
+
+## Heal: the `targets` own troops in reach under `below` of their health (the Captain too; never an engine) with the
+## lowest health share get the mage's power back each, never above full.
+func _cast_heal(u: SimUnit, sp: Dictionary, rch: float) -> bool:
+	var hurt: Array[SimUnit] = []
+	for i in _spell_ids(u.pos, rch, u.side, 1):
+		var t := units[i]
+		if not t.engine and t.hp < t.max_hp * sp.below:
+			hurt.append(t)
+	if hurt.is_empty():
+		return false
+	hurt.sort_custom(
+		func(a: SimUnit, b: SimUnit) -> bool:
+			var sa := a.hp / a.max_hp
+			var sb := b.hp / b.max_hp
+			return sa < sb or (sa == sb and a.id < b.id)
+	)
+	for t in hurt.slice(0, sp.targets):
+		var gain := minf(u.dmg, t.max_hp - t.hp)
+		t.hp += gain
+		_spell_event(u, t, 0.0, gain)
+	return true
+
+
+## Buff: the own troop in reach nearest the mage's nearest foe, and every own troop within `radius` of it, get `effect`.
+func _cast_buff(u: SimUnit, sp: Dictionary, rch: float) -> bool:
+	var f := _nearest_foe(u, u.pos)
+	if f == null:
+		return false
+	var best: SimUnit = null
+	var bd := INF
+	for i in _spell_ids(u.pos, rch, u.side, 1):
+		var d := _pos[i].distance_squared_to(f.pos)
+		if d < bd:
+			bd = d
+			best = units[i]
+	if best == null:
+		return false
+	for i in _spell_ids(best.pos, sp.radius, u.side, 1):
+		apply_effect(units[i], sp.effect)
+	_spell_event(u, best, sp.radius, 0.0)
+	return true
+
+
+## Area: the blast lands `radius` beyond the nearest foe in reach, seen from the mage (that foe on its near edge, the rest
+## in the foe's ranks behind it: centred on the foe itself a blast in a melee would mostly find own men, measured in Task 4).
+## Everyone within `radius` of that point on the foe's level (ground, wall-top or ladder) takes the power (own troops x
+## `friendly`), each foe hit loses `morale`; skipped while own troops there are as many as foes.
+func _cast_area(u: SimUnit, sp: Dictionary, rch: float) -> bool:
+	var f := _nearest_foe(u, u.pos, rch + CELL)
+	if f == null or u.pos.distance_to(f.pos) > rch + f.radius or not can_shoot(u, f): # never through a standing wall
+		return false
+	var c: Vector2 = f.pos + u.pos.direction_to(f.pos) * sp.radius
+	var ids: Array[int] = []
+	var own := 0
+	for i in _spell_ids(c, sp.radius, u.side, 0):
+		if _wall[i] == _wall[f.id]:
+			ids.append(i)
+			own += 1 if _side[i] == u.side else 0
+	if own * 2 >= ids.size():
+		return false
+	var done := 0.0
+	var harm := 0.0
+	for i in ids:
+		var t := units[i]
+		var foe := t.side != u.side
+		var d := Combat.spell_damage(u, t, u.dmg * (1.0 if foe else sp.friendly))
+		if foe:
+			done += d
+		else:
+			harm += d
+		t.hp -= d
+		if t.hp <= 0.0:
+			_die(t)
+		elif foe and morale_on and sp.morale > 0.0:
+			_shake(t, sp.morale)
+	_spell_event(u, f, sp.radius, done, harm, c)
+	return true
+
+
+## Curse: the foe in reach not yet under `effect` (all are: the best of them again) with the most health, the Captain
+## first, the nearest of equals, takes the power and then the effect.
+func _cast_curse(u: SimUnit, sp: Dictionary, rch: float) -> bool:
+	var best: SimUnit = null
+	for i in _spell_ids(u.pos, rch, u.side, -1):
+		var t := units[i]
+		if can_shoot(u, t) and (best == null or _cursed_before(t, best, sp.effect, u.pos)): # never through a standing wall
+			best = t
+	if best == null:
+		return false
+	var d := Combat.spell_damage(u, best, u.dmg)
+	best.hp -= d
+	_spell_event(u, best, 0.0, d)
+	if best.hp <= 0.0:
+		_die(best)
+	else:
+		apply_effect(best, sp.effect)
+	return true
+
+
+## Whether a curse from `from` takes `a` before `b`: not yet cursed, then the Captain, then more max health, then nearer.
+static func _cursed_before(a: SimUnit, b: SimUnit, effect: String, from: Vector2) -> bool:
+	if a.fx.has(effect) != b.fx.has(effect):
+		return not a.fx.has(effect)
+	if (a.cls == "hero") != (b.cls == "hero"):
+		return a.cls == "hero"
+	if a.max_hp != b.max_hp:
+		return a.max_hp > b.max_hp
+	var da := from.distance_squared_to(a.pos)
+	var db := from.distance_squared_to(b.pos)
+	return da < db or (da == db and a.id < b.id)
+
+
+## `at`: where the ring is drawn (INF: on the target).
+func _spell_event(u: SimUnit, t: SimUnit, radius: float, amount: float, harm := 0.0, at := Vector2.INF) -> void:
+	events.append(
+		{
+			kind = "spell",
+			spell = u.spell,
+			at = t.pos if at == Vector2.INF else at,
+			radius = radius,
+			side = u.side,
+			caster = u.id,
+			target = t.id,
+			amount = amount,
+			harm = harm,
+		}
+	)
 
 
 ## Push away from the overlapping units of `u`'s side on the same level (the ground, a wall-top or a ladder). Also

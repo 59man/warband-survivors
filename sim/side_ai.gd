@@ -173,9 +173,10 @@ static func power(sim: BattleSim, side: int) -> float:
 	return dps * hp
 
 
-## One unit's damage per second times its class weight (GameData.AI_CLASS_DPS).
+## One unit's damage per second times its class weight (GameData.AI_CLASS_DPS); a mage counts its spell's `ai_dps`.
 static func _dps(u: SimUnit) -> float:
-	return u.dmg / u.attack_time * GameData.AI_CLASS_DPS.get(u.cls, 1.0)
+	var dps: float = GameData.SPELLS[u.spell].ai_dps if u.spell != "" else u.dmg / u.attack_time
+	return dps * GameData.AI_CLASS_DPS.get(u.cls, 1.0)
 
 
 ## `side`'s power over every other side's; INF against nobody (0 for a side with no power).

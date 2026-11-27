@@ -20,6 +20,12 @@ const MIRROR_ARMY := { spearman = 20, archer = 20, rider = 20 }
 # field: army against army, both in full at t = 0 (owner, 2026-11-14). 1001 units at size 1, the measuring battle.
 const FIELD_HUMANS := { spearman = 160, recruit = 80, archer = 120, rider = 80 }
 const FIELD_DEAD := { swarm = 460, charger = 60, shooter = 40 }
+# roster: every troop type of each side, mages too, in the open (phase 7 Task 4; 1001 units at size 1 with the Captain).
+# The measuring battle for spells (frame time: --preset=roster --size=1.99 --profile). Task 6 adds the new types.
+const ROSTER_HUMANS := {
+	recruit = 60, spearman = 120, hunter = 40, archer = 80, squire = 30, rider = 50, lamp_sister = 12, chaplain = 8,
+}
+const ROSTER_DEAD := { swarm = 460, charger = 50, shooter = 50, corpse_candle = 24, rot_cantor = 16 }
 # crossing: the humans (200, holding) against 2.1 times as many dead, across a river with a bridge and a ford.
 const CROSSING_HUMANS := { spearman = 80, recruit = 40, archer = 60, rider = 20 }
 const CROSSING_DEAD := { swarm = 360, charger = 30, shooter = 30 }
@@ -34,7 +40,7 @@ const MIRROR_AT := Vector2(120, 50)
 
 
 static func names() -> Array[String]:
-	return ["skirmish", "last_stand", "mirror", "field", "siege", "defence", "crossing"]
+	return ["skirmish", "last_stand", "mirror", "field", "siege", "defence", "crossing", "roster"]
 
 
 ## `size` multiplies every troop count exactly (no ceiling here, the measurement needs that); the game applies
@@ -90,6 +96,11 @@ static func make(
 				_side("humans", "human", "hero", FIELD_HUMANS.duplicate(), Vector2.ZERO),
 				_side("dead", "ai", "", FIELD_DEAD.duplicate(), Vector2.ZERO),
 			]
+		"roster":
+			st.sides = [
+				_side("humans", "human", "hero", ROSTER_HUMANS.duplicate(), Vector2.ZERO),
+				_side("dead", "ai", "", ROSTER_DEAD.duplicate(), Vector2.ZERO),
+			]
 		"crossing":
 			st.sides = [
 				_side("humans", "human", "hero", CROSSING_HUMANS.duplicate(), Vector2.ZERO),
@@ -119,7 +130,7 @@ static func make(
 	st.scale_units(size, 1000000)
 	var keep_clear := HUMANS_AT
 	var terrain_count := 12
-	if name == "field" or name == "crossing":
+	if name == "field" or name == "crossing" or name == "roster":
 		st.arena = BattleSetup.arena_for(st.total_units(), true)
 		terrain_count = BattleSetup.field_terrain_count(terrain_count)
 		st.sides[0].at = Vector2(0.3 * st.arena.size.x, st.arena.size.y / 2.0)
@@ -138,7 +149,7 @@ static func make(
 		st.ladders = SIEGE_LADDERS
 		keep_clear = st.sides[0].at
 	var clear: Array[Rect2] = []
-	if name == "field" or name == "crossing": # both armies start on open ground
+	if name == "field" or name == "crossing" or name == "roster": # both armies start on open ground
 		clear = st.start_zones()
 	if (river or name == "crossing") and st.kind == "field":
 		st.add_river(rng)

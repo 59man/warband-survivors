@@ -274,3 +274,50 @@ models came out byte-identical (git shows no change to them).
   crossing 174.4 s), `CAMPAIGN seed=1 turns=7 result=loss winner=1` as before, last line `exit=0`.
 - For Task 10: the counters help page is now full (one line is left above the Continue button at 1280x800). Each new troop
   with a trait adds a line to "TRAITS"; Task 10 should move that block to its own page before the rosters grow.
+
+## Task 4: Mages in the sim
+
+**Built** (worktree `p7-t4`; a tier-deep agent wrote the code on 2026-11-27 and stopped before the end; the main session
+finished it the same day):
+- Data: `GameData.SPELLS` mend, steadfast, grave_fire, rot (kind, targets, below, radius, effect, friendly, morale, colour,
+  ai_dps, desc), `SPELL_WAIT` 0.5 s, the four mage blocks (Lamp Sister, Lantern Chaplain, Corpse-Candle, Rot Cantor) with
+  `spell`, `melee_dmg` 2 and `min_reach` 4, `EFFECTS` steadfast and rot.
+- `BattleSim._cast(u)` with `_cast_heal`, `_cast_buff`, `_cast_area`, `_cast_curse`; a mage casts at its `attack_time` when
+  its cooldown is up and it is not routed, also from a wall place; it only stabs in melee. Under Charge a healer or
+  support mage follows the fight (`_follow_fight`: half its reach from the own troop nearest the foe). `spell` events
+  (amount, harm, caster, target). Cavalry hunts mages as it hunts shooters. `Combat.spell_damage`: no counter, no armour,
+  never flank or rear, ground and shape guard as an arrow from the front, live effects of both.
+- `SideAI._dps` counts a mage's spell `ai_dps`. View: a ring per cast in the spell's colour, the band banner flashes.
+  Help page lines per spell. New preset `roster` (every type of both sides, 1001 units at size 1), the eighth scripted
+  battle in `tools/selfcheck.sh`. `tests/test_mages.gd` (20 tests), `tests/mage_check.gd`,
+  `tests/render_battle_shot.gd --spell=<key>|any`.
+
+**Differs from the plan**
+- Spell power tuned up for the balance target: Lamp Sister 40 (plan 20), Corpse-Candle 35 (20), Rot Cantor 80 (25).
+- grave_fire lands `radius` beyond the nearest foe, seen from the mage (that foe on its near edge): centred on the foe, a
+  blast in a melee mostly found own men and was skipped.
+- `ai_dps` measured with `mage_check.gd` (battle units, same scale as a troop's dmg / attack_time): mend 11.8 health/s,
+  grave_fire 7.3 against spearmen (9.9 minus the harm to its own side; 43 with the Ghoul-swarm match in the mix), rot 3.3.
+  Data: grave_fire 7.0, rot 3.5, **mend 6.0 = half**: counted in full the healers' side closed too early and won 1/5
+  (at 6.0 4/5). steadfast 0 (no damage).
+
+**Balance** (`tests/mage_check.gd`, 5 seeds, field, every side computer-played, 120 spearmen + 6 mages against spearmen
+of the same gold; final data):
+- MAGE mend 4/5, steadfast 3/5, grave_fire 4/5, rot 4/5 (all within the 3 to 4 target).
+- MATCH grave_fire, 750 Ghouls + 6 Corpse-Candles against 818 Ghouls: 3/5. Curse against knights waits for Task 6's Knight.
+
+**Frame time** (alone, only the LSP editor running): field `--size=1.99 --profile` step_avg 13.18 and 12.87 ms (baseline
+12.4, limit 13.6: within); **roster baseline** `--preset=roster --seed=1 --size=1.99 --profile` step_avg 12.20 ms (peak 1983,
+think 7.4, move 3.5).
+
+**Screenshots** looked at: `build/shots/spells_sheet.png` (one ring per spell in the `roster` battle at 40 s): mend's small
+gold rings on the healed men, steadfast's pale rings on the line, grave_fire's green ring past the foe's front, rot's small
+ring on its target. Real spell effects wait for phase 10.
+
+**Review** (tier-careful, 2026-11-27): no determinism or double-death bugs. Fixed: (Medium) a mage with a foe inside
+`min_reach` only stabbed (the stab set its cooldown first, so it never cast); now it casts first and stabs only when it has
+nothing to cast. (Low) a blast or a curse passed a standing wall; now both need `can_shoot` (flat, as a Hexer); help says
+so. (Low) the curse's tie-break ends on the unit id. Two tests added (`test_mages` 22).
+Re-tuned after the fix (mages in melee now cast): steadfast radius 8 -> **9 m** (8: 2/5, 10: 5/5), grave_fire radius
+3.5 -> **3.25 m** (3.5: swarm match 5/5, 3.0: 2/5). Final `mage_check.gd`: mend 4/5, steadfast 3/5, grave_fire 4/5, rot
+4/5, MATCH grave_fire against the swarm 3/5.
