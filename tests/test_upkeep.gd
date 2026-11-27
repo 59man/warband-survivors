@@ -45,7 +45,9 @@ func test_every_troop_has_upkeep_and_nothing_else_does() -> void:
 		var b: Dictionary = GameData.UNITS[k]
 		var troop: bool = b.cls != "hero" and b.cls != "structure"
 		T.eq(float(b.get("upkeep", 0.0)) > 0.0, troop, "%s upkeep" % k)
-		if b.has("cost"):
+		if b.has("cost") and b.cls == "mage": # phase 7 Ruling 8: a mage costs 6 a turn per 10, about 1 % of its price
+			T.eq(b.upkeep, 6.0, "%s mage upkeep" % k)
+		elif b.has("cost"):
 			T.ok(
 				absf(b.upkeep * 0.1 / b.cost - 0.004) < 0.0015,
 				"%s upkeep is about 0.4 %% of its cost a turn" % k,

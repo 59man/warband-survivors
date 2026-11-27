@@ -498,6 +498,7 @@ static func help_pages() -> Array[String]:
 	pages.append_array(
 		[
 			_counters_help(),
+			_mages_help(),
 			_terrain_help(),
 			_field_help(),
 			_field_help2(),
@@ -670,7 +671,7 @@ static func _counters_help() -> String:
 		GameData.ADV,
 		GameData.DISADV,
 	]
-	o += "Cavalry prefers ranged targets, on every side.\n"
+	o += "Cavalry prefers ranged targets and mages, on every side.\n"
 	var best_cav_charge := 0.0
 	for k: String in GameData.UNITS:
 		if GameData.UNITS[k].cls == "cav":
@@ -681,13 +682,56 @@ static func _counters_help() -> String:
 		roundi(1.0 + (best_cav_charge - 1.0) * GameData.BATTLE_PACE),
 	]
 	o += "No bonus against infantry that stands still and is hit from the front (braced), and none in forest or marsh. Pull back, then charge again.\n"
-	o += _traits_help()
 	o += "BEFORE THE BATTLE: it starts paused, the zone where you may stand is outlined. Select troops, then right click to place\n"
 	o += "them at the point or right drag a line to place them along it; the formation keys and plates work too (with nothing\n"
 	o += "selected they shape the whole army). Start begins the battle. Defending a town: a line that starts on a wall or tower\n"
 	o += "puts ranged troops and infantry on it, the rest stand inside behind it. In battle the same orders take them up and\n"
 	o += "down by the stair doors (see the siege page)."
 	return o
+
+
+## Mages (phase 7 Ruling 10) and the troop traits, from GameData: one line per spell (its mage, its `desc`), how mages
+## stand and move, and what beats them.
+static func _mages_help() -> String:
+	var o := "MAGES AND TRAITS\n"
+	var shooter := 0.0
+	for k: String in GameData.UNITS:
+		if GameData.UNITS[k].has("spell"):
+			shooter = GameData.UNITS[k].get("min_reach", 0.0)
+			var sp: Dictionary = GameData.SPELLS[GameData.UNITS[k].spell]
+			var power := GameData.dmg_of(GameData.UNITS[k])
+			o += _wrap(
+				"%s (%s%s): %s"
+				% [GameData.UNITS[k].name, sp.name, ", power %s" % ("%d" % power if power == floorf(power) else "%.1f" % power) if power > 0.0 else "", sp.desc]
+			)
+	o += _wrap(
+		(
+			"A mage casts its spell at its attack time when it has a target in reach, instead of shooting; a foe within %d m it stabs."
+			% roundi(shooter)
+		)
+		+ " Spells pass armour and the class counters, but forest, a wall-top, loose order and a shield wall's front blunt them as"
+		+ " they blunt arrows. Holding, mages stand behind the shooters; in a Charge a mage that hurts walks into reach, a healer"
+		+ " or a support mage follows the fight at half its reach and never charges."
+	)
+	o += _wrap(
+		"Against mages: cavalry (x%.1f, and they are soft; riders go for them as for shooters), loose order and forest against a blast, the Captain kept back from a curse."
+		% GameData.ADV
+	)
+	return (o + _traits_help()).strip_edges()
+
+
+## `text` broken into lines of at most `width` characters at spaces (the help body does not wrap by itself), with a
+## final newline.
+static func _wrap(text: String, width := 125) -> String:
+	var out := ""
+	var line := ""
+	for w in text.split(" "):
+		if line != "" and line.length() + 1 + w.length() > width:
+			out += line + "\n"
+			line = w
+		else:
+			line = w if line == "" else line + " " + w
+	return out + line + "\n"
 
 
 ## One line a troop type with a trait (brace, shield, vs), from GameData.UNITS: what it does that the others do not.
