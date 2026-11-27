@@ -18,6 +18,12 @@ Phase 0 has its plan already: `docs/plans/phase-0-foundations.md`.
 
 A phase is finished only when its **exit test** is met and the owner has played the result.
 
+**Owner 2026-11-27: playtests and questions.** The owner plays the game properly once phase 10 (Look and sound) is
+finished; until then a built phase goes on to the next without waiting for his playtest (the exit tests are checked by
+Claude with tests, scripted runs and screenshots, and listed for his play then). But **at the start of every new phase,
+before its plan is written, ask him the clarification questions** that would make it better (one at a time, the
+brainstorming way), then write the plan.
+
 **How tasks are run (owner's choice, 2026-11-13):** subagent per task. The main session (Opus, high effort) reads
 the plan, briefs a fresh agent for each task at the tier the plan names, has a second fresh agent review the
 result, and checks the evidence itself before the next task starts (superpowers:subagent-driven-development).
@@ -36,7 +42,9 @@ result, and checks the evidence itself before the next task starts (superpowers:
 | C. Owner fixes and UI pass (2026-11-17) | **built 2026-11-18**, merged to `main`; owner playtest task 21 (`docs/user_task.md`) | `docs/plans/phase-c-fixes-and-ui.md` |
 | 4. Owner notes (task 21) + City depth | **built and merged to `main` 2026-11-21** (Part 1 2026-11-20; Part 2 City depth and the owner's task 23 notes 2026-11-21); owner playtest task 24 | `docs/plans/phase-4-notes-and-city.md` |
 | 6. Owner notes (task 25) + Map depth | **built** 2026-11-26: Part 1 merged to `main` 2026-11-23, Part 2 (Map depth) merged to `main` 2026-11-26; the owner plays phases 6 and 7 together | `docs/plans/phase-6-notes-and-map.md` |
-| 7. Roster | not planned | – |
+| 7. Roster | **building** 2026-11-26 (paused 2026-11-27 at Task 4 for the owner's map and battle talk) | `docs/plans/phase-7-roster.md` |
+| D. Living map (owner 2026-11-27) | not planned; notes `docs/plans/living-map-brainstorm.md` | – |
+| E. Regiments (owner 2026-11-27) | not planned; notes `docs/plans/regiments-brainstorm.md` | – |
 | 8. Playable factions | not planned | – |
 | 9. Hero armies | not planned | – |
 | 10. Look and sound | not planned | – |
@@ -183,6 +191,42 @@ playable on top of these rosters.
 **Exit test:** the owner fields two armies of the same size that play differently because of their make-up.
 
 **Depends on:** 3 and 4 (traits use armour and morale); unlocks by buildings (research, phase 5, comes later). **Size:** 3 to 4 sessions.
+
+## Phase D. Living map (owner 2026-11-27)
+
+**Goal:** a campaign map that feels alive: free movement, a varied landscape, and things worth a detour.
+
+**Work** (brainstorm notes with his words: `docs/plans/living-map-brainstorm.md`): free movement like Heroes of Might
+and Magic 3 or a Total War campaign map instead of 2 road steps a turn, with the reach for the turn shown and the ground
+affecting movement; colour and landscape instead of black ink on parchment, different each campaign; towns about 2 turns
+apart and fewer neutral towns; neutral armies guarding places, beaten for loot; the hero levels up and wears equipment
+(like Heroes 3 artifacts) that boosts him and his army (pulled forward from phase 9's neutral camps); better control for
+moving troops between garrison and army; mouse-wheel scrolling. Our own names and look (genre conventions are fine,
+one-to-one copies are not).
+
+**Owner decisions inside it:** the look (painted top-down like Heroes 3, or a 3D landscape like Total War); the way to
+build free movement (a real free-movement map, or a Heroes-3-like feel on top of the road net).
+
+**Exit test:** the owner says the map feels alive: he walks his hero across it, beats a neutral army, and equips what it
+dropped.
+
+**Depends on:** 7. **Size:** not yet estimated (a large rebuild of `campaign/`, `campaign_ai.gd`, `map_gen.gd`, saves).
+
+## Phase E. Regiments (owner 2026-11-27)
+
+**Goal:** battles decided by tactics, as in Medieval and Rome Total War.
+
+**Work** (notes with his words: `docs/plans/regiments-brainstorm.md`): the army is made of regiments (about 40 to 80 men,
+a single figure for the hero or a special troop such as an ogre), each with its own card, banner, formation, facing and
+morale; flanking and rear hits that matter; cavalry charge bonus with **charge damage growing with charge speed**; mass
+routing that can collapse a line; hill advantage; no cap on regiments in an army or a garrison for now; the battle UI
+redone like Total War's (a clickable card per regiment with a proper regiment icon); a little variety among the men
+inside a regiment; recruiting whole regiments that refill in own towns (proposal); battle length set once regiments
+exist (it was made long on 2026-11-21 and the owner now finds it long and boring without tactics).
+
+**Exit test:** the owner wins a battle by a flank or a charge he planned, and sees a line break and run.
+
+**Depends on:** 7 (its troop types become regiments), D (neutral armies fought as regiments). **Size:** not yet estimated.
 
 ## Phase 8. Playable factions
 
