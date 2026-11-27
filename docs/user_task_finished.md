@@ -1,3 +1,18 @@
+## 29. Your notes 2026-11-27: the campaign map — moved 2026-11-27
+
+**Your notes (verbatim):**
+
+> Notes coments 
+> The map shoudl be more varied there could / shoul be distance only 2 between each towns there should be less neutral towns
+> we should create another things on map like netreal armises which could be deafefet for for qeupment for hero - this part will be when will create that the hero could have qeimentp whihc would boost him and his army the equeimeot would work like herouse of mihg and magic 3 find it no and map 
+> better contorul for moving units betwen garriosn and amry
+
+Also in the session: "maps should be scrollable through mouse, you should be able to scroll up and down through mouse"
+(task 29 about the wheel was removed by you).
+
+**Where it went:** `docs/plans/living-map-brainstorm.md` (brainstorm with you, 2026-11-27: lifeless map, dull
+movement, no neutral armies or loot for hero levels; a new "Living map" phase is proposed after phase 7).
+
 ## 23. Play phase 4 Part 1 (your notes of task 21) on `main` — done 2026-11-21
 
 Part 1 is merged into `main`; Part 2 (City depth) is being built meanwhile. Start with `tools/play.sh`, play a
