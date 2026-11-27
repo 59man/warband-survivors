@@ -14,6 +14,19 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
+### 29. Your note 2026-11-27: scroll the map with the mouse wheel
+
+Your words: "maps should be scrollable through mouse, you should be able to scroll up and down through mouse".
+
+Now the wheel zooms the war map about the pointer (generated maps only; the fixed map does not move at all), and a drag
+on empty map pans it. Planned fix, built after phase 7 Task 4 (no answer means "go on"):
+- the wheel scrolls the map up and down, Shift + wheel left and right, Ctrl + wheel zooms about the pointer;
+- the fixed map scrolls too when it is bigger than the frame.
+
+- [ ] Tell me if the wheel should keep zooming instead (and scroll some other way), or if you meant another screen.
+
+**Your comments:**
+
 ### 28. Phase 7 plan: Roster (being built, your veto)
 
 You asked to give feedback on phases 6 and 7 together, so phase 7 is being built now without stopping:
