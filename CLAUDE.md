@@ -63,7 +63,7 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
 - `data/game_data.gd` (`GameData`): every balance number (unit stats, the troop classes `CLASSES` (name, `place`
   front / back / flank / rear, follow offset, default `slot`, siege `post`, `walls`, `climbs`; `GROUPS`, `GROUP_NAMES`,
   `DEFAULT_POSTS`, `WALL_GROUPS`, `STAIR_GROUPS`, `CLIMB_GROUPS` are built from it, `class_of_place`, `place_of`,
-  `default_slots`), class counters `BEATS` (a list per class), charge, terrain with its help `desc`, factions, wall-top, towers, siege posts, deployment zones, field arena scale and time limit, unit `recruit` / `upkeep` / `armour` / `pierce`, `armour_factor`). `data/campaign_data.gd` (`CampaignData`:
+  `default_slots`), class counters `BEATS` (a list per class), timed effects `EFFECTS` (time, attack_speed, dmg, dmg_taken, armour, speed, reach, morale_loss) and hero abilities `ABILITIES` (name, icon, radius, wait, effect, desc; the hero block's `abilities` lists them; `effect_product` / `effect_sum`, `abilities_of`, `hero_abilities`), charge, terrain with its help `desc`, factions, wall-top, towers, siege posts, deployment zones, field arena scale and time limit, unit `recruit` / `upkeep` / `armour` / `pierce`, `armour_factor`). `data/campaign_data.gd` (`CampaignData`:
   buildings with `place` / `income` / `support` / `armour` lists, upkeep and desertion numbers, the map, start state, the computer's turn `AI`, gate repair, save version) and `data/city_layouts.gd`
   (`CityLayouts`: village, town, city; `places` for the buildings on even metres, `DEFAULT_STANDING`). Change balance only in `data/`.
 - `campaign/`: the campaign rules as plain objects, no drawing. `campaign_state.gd` (everything a campaign is, to and
@@ -72,8 +72,8 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
 - `sim/`: the battle rules on a flat 2D plane, no drawing. `battle_sim.gd` (fixed 30 Hz step, deterministic from
   the seed; morale, rout (it spreads to allies near, `MORALE.ally_rout*`), rally and the end-of-battle rule in field battles without waves (`morale_on`), band shapes
   `set_shape`, the river strip with its crossings, `_ladder_columns`: a Charge sends columns of at most
-  `AI_LADDER_COLUMN` to each ladder, waiting in file `LADDER_QUEUE_GAP` apart, the rest to the gate; person and computer alike), `sim_unit.gd`, `sim_side.gd` (`plan`: the computer's field plan
-  state), `combat.gd` (damage rules incl. flank and rear hits, shape protection, armour), `formations.gd` (line, shield wall,
+  `AI_LADDER_COLUMN` to each ladder, waiting in file `LADDER_QUEUE_GAP` apart, the rest to the gate; person and computer alike), `sim_unit.gd` (`fx` live effects, cached `fx_*` multipliers from `refresh_fx`), `sim_side.gd` (`plan`: the computer's field plan
+  state; `ability_waits`), `combat.gd` (damage rules incl. flank and rear hits, shape protection, armour, effect multipliers; `BattleSim.apply_effect` / `_fx_step` / `_fx_units` / `ability_wait(side, k)`), `formations.gd` (line, shield wall,
   loose, and the figures of `GameData.SHAPES`: hollow square, ring, wedge), `side_ai.gd` (the computer side, standing classes by their `place` (`BattleSim.place_ids`, `_hold_back`): field plan `_field` with stances hold / advance / engage / charge, the
   riders' wing point `_wing_point`, the river plan `_river` hold / force; siege plans (the attacker charges, `BattleSim._ladder_columns` splits it)
   and the defender's ladder help), `battle_setup.gd` /
@@ -85,8 +85,8 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   amber / red / gold frame; selected bands show gold there, only the Captain keeps a ring), light, effects, ground height incl. wall-tops), `camera_rig.gd`,
   `city_view.gd` (the town from the kit), `battle_audio.gd`.
 - `ui/`: `battle_hud.gd` (selection, deploy panel and hint, help pages `help_pages()` built from the control tables
-  `help_tables()`), `top_bar.gd` (`TopBar`, the battle top bar: sides, balance, time, Captain, war cry, siege line), `command_bar.gd` (the battle
-  command bar: unit cards per control group, order and formation plates; `Battle.run_order` is the one order path),
+  `help_tables()`), `top_bar.gd` (`TopBar`, the battle top bar: sides, balance, time, Captain, his ability, siege line), `command_bar.gd` (the battle
+  command bar: unit cards per control group, order and formation plates and the Captain's ability plate from his `abilities`; `Battle.run_order` is the one order path),
   `unit_stats.gd` (`UnitStats`, the hold-Space panel: the Captain's card and one troop card, rows with ink symbols and
   bonus numbers from `GameData.BEATS` / `ADV` / `DISADV`), `unit_card.gd` (`UnitCard`, the troop card used on every screen; `set_loss(n)` adds the "-n" line of the result panel, `set_price(n, ok)` a coin and price; `compact` is the 48 x 64 card of the map panel),
   `map_screen.gd` (the drawn war map; left click selects or marches, Shift + click marches into an own city, double click opens it, right click deselects; army banner pins, the iron top bar, the side panel with headings Siege / Garrison / Army / Buildings and compact unit cards, siege marks, Assault / Sally out, strength dots on the pins, red attack arrows and the Marching on you panel from `Campaign.attack_marks` / `turn_report`),
@@ -125,8 +125,8 @@ Agents stalled for hours on 2026-11-20 and 2026-11-22 waiting for test runs that
   on a flat 2D plane with `Vector2` positions and no drawing code; the view turns it into 3D.
 - More troop types and hero types will be added (decided 2026-11-13). Keep units data-driven: a new type should
   be a new block in `GameData.UNITS`, not new branches in code. Do not hard-code troops, classes or the single
-  hero where a loop over `GameData` works. Known hard-coded spot to fix when the roster grows: the war cry in
-  `BattleSim.use_ability`. (Control groups: `Controls.SELECT` / `GROUP_SET` are nine slots, key N
+  hero where a loop over `GameData` works. The Captain's war cry is data (`ABILITIES.war_cry`, `EFFECTS.war_cry`, listed in
+  the hero block's `abilities`; `BattleSim.use_ability(side, k)`): a new ability or timed effect is a block, not a branch. (Control groups: `Controls.SELECT` / `GROUP_SET` are nine slots, key N
   selects, Ctrl+N saves, `Battle.group_slots`; they start as `GameData.default_slots()` (each class at its `CLASSES` slot,
   All at 4) and Ctrl+N overwrites them.)
 - Setting is medieval grimdark fantasy with Warhammer Fantasy as the mood reference (decided 2026-11-13, see

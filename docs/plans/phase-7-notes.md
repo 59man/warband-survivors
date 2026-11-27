@@ -147,3 +147,55 @@ models came out byte-identical (git shows no change to them).
 - `tools/selfcheck_logged.sh build/sc_p7t1.log`: `TESTS passed=1059 failed=0`, the seven scripted battles with the same
   winners and times as Task 0 (mirror 142.8 s, field 69.4 s, siege 151.3 s, defence 900.0 s), the campaign line as before
   (turns=7 result=loss winner=1), last line `exit=0`.
+
+## Task 2: Effects and hero abilities as data
+
+**Built** (worktree `p7-t2`):
+- `GameData.EFFECTS` (`time`, `attack_speed`, `dmg`, `dmg_taken`, `armour`, `speed`, `reach`, `morale_loss`; `war_cry` = time 5,
+  attack_speed 2) and `GameData.ABILITIES` (`war_cry` = name, icon, radius 20, wait 20, effect, `desc`); the hero block has
+  `abilities = ["war_cry"]`. `WAR_CRY_TIME / RADIUS / WAIT` are gone. Helpers `effect_product` / `effect_sum` (an optional
+  `table` argument lets a test use a made-up table), `abilities_of(key)`, `hero_abilities()`.
+- `SimUnit.fx` (key to seconds left, one entry per kind) and the cached multipliers `fx_attack` (1 / attack_speed), `fx_dmg`,
+  `fx_taken`, `fx_armour`, `fx_speed`, `fx_reach`, `fx_morale`, recomputed by `refresh_fx()`. `BattleSim.apply_effect(u, key)`
+  (new kind added, same kind refreshed, never stacks, `_set_mods` re-run), `_fx_step()` at the start of every step (only
+  carriers, kept in id order; an effect ends on the step its time is up; the dead drop out), `use_ability(side, k := 0)`,
+  `ability_wait(side, k)`; `SimSide.ability_waits` replaces `ability_wait` (one wait per ability). `_hit` reads `fx_attack`,
+  `Combat.damage` reads `fx_dmg`, `fx_taken` and `fx_armour`, `_set_mods` reads `fx_speed` / `fx_reach`, `_shake` and the
+  outnumber drain read `fx_morale`. `u.buff_time` is gone.
+- UI: the command bar's ability plate (icon, tooltip, cool-down scale) and the top bar's glyph and tooltip come from the
+  human Captain's first ability (`BattleHud._ability`; they start from `GameData.hero_abilities()[0]`); the help page lists
+  every hero ability as `name: desc` (`ABILITIES[].desc`, the same words as before). `Battle.run_order(&"ability")` still
+  calls `use_ability(human)` (ability 0): one plate and one key, as Ruling 11 says (the Captain keeps one ability).
+- or-agent (deepseek/deepseek-v4.1-flash, about 0.2 cent) wrote the `EFFECTS` / `ABILITIES` blocks, the hero `abilities` line,
+  the two helpers and the first version of `tests/test_effects.gd` (four helper / data tests). Both came out right at the first
+  try (checked with `git diff`; the test file only needed the formatter and a `var inside: bool` fix in my later tests). The
+  sim code, the UI, the `table` argument and the sim tests are mine.
+
+**Differs from the plan**
+- The morale aura radius was `WAR_CRY_RADIUS` (20 m) by coincidence of use; it is now `MORALE.hero_aura_radius` 20.0, so the
+  aura no longer depends on an ability. `Battle.range_rings` and two tests read it there.
+- A bug of the old code goes: a tower on the Captain's side within the war cry radius got `buff_time = 5` but `_update_tower`
+  never counted it down, so that tower shot twice as fast for ever. Towers now carry the effect for 5 s like everyone. Only a
+  person's defending Captain can trigger it (the computer never uses the cry), so no preset hash moves.
+- Effect times run on the repeated float subtraction of the old `buff_time`: 5 s ends on the 151st step (150 x 1/30 is a hair
+  under 5), exactly as before (the test computes it the same way).
+- The effect rules for spells (Task 4) are not in this task: only `war_cry` exists as an effect, so "each effect field changes
+  exactly its stat" is tested on a made-up table through the helpers, and the sim reads of the multipliers are covered by the
+  war cry (`attack_speed`) plus the identity of every hash.
+
+**Evidence**
+- War cry hash, recorded on the unchanged code first (side 0 uses the cry at steps 100, 140 (not ready), 800, side 1 at 400,
+  1300 steps, preset seed 1 size 1): last_stand 279666267, field 512137972 (mirror has no Captain). After the change the same
+  script gives the same two numbers (`tests/test_effects.gd::test_war_cry_hash_equals_before_the_change`, which holds them).
+  The seven preset hashes after 600 steps (`tests/test_classes.gd`) are unchanged.
+- `tests/test_effects.gd` `TESTS passed=12 failed=0`: effect fields, no stacking on refresh, expiry on the due step, a dead unit
+  leaves `_fx_units`, id order, the war cry as before (attack time x0.5, radius, 20 s wait, one wait per ability), same seed
+  twice. Also `test_orders`, `test_command_bar`, `test_top_bar_text`, `test_morale`, `test_battle_scene`, `test_classes` green.
+- Frame time alone (a headless editor for the LSP was running): `--preset=field --seed=1 --size=1.99 --profile` step_avg 12.32
+  and 12.52 ms (baseline 12.4, limit 13.6).
+- Screenshot `build/shots/p7t2_15s.png` and `p7t2_tooltip.png` (1280x800): the command bar with the horn plate after the
+  formation plates, and the top bar showing "ready" beside the horn.
+- `tools/selfcheck_logged.sh build/sc_p7t2.log`: `TESTS passed=1071 failed=0`, the seven scripted battles with the winners and
+  times of Task 0 (mirror 142.8 s, field 69.4 s, siege 151.3 s, defence 900.0 s), the campaign line as before (turns=7
+  result=loss winner=1), last line `exit=0`. (The first run found `BattleHud._ability` assigning an untyped array to an
+  `Array[Dictionary]`, four `test_deploy_shapes` failures; fixed, `test_deploy_shapes` green, the full run restarted.)

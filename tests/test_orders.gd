@@ -140,7 +140,7 @@ func test_war_cry():
 	var s := army_with_hero()
 	T.ok(s.use_ability(0), "first use")
 	T.ok(not s.use_ability(0), "not ready again")
-	T.ok(s.alive(0)[1].buff_time > 4.9, "buffed")
+	T.ok(s.alive(0)[1].fx.get("war_cry", 0.0) > 4.9, "buffed")
 
 
 func test_war_cry_without_hero():

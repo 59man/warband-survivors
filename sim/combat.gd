@@ -67,7 +67,7 @@ static func charge_applies(a: SimUnit, t: SimUnit, side := -1) -> bool:
 ## rules, no charge); `side` is hit_side(a, t, melee) when the caller has it already (-1: worked out here).
 static func damage(a: SimUnit, t: SimUnit, side := -1, melee := false) -> float:
 	var s := side if side >= 0 else hit_side(a, t, melee)
-	var d := (a.melee_dmg if melee else a.dmg) * hit_multiplier(a, t, s, melee)
+	var d := (a.melee_dmg if melee else a.dmg) * hit_multiplier(a, t, s, melee) * a.fx_dmg * t.fx_taken
 	if melee or not a.ranged:
 		if s == FLANK:
 			d *= GameData.FLANK_DMG
@@ -81,4 +81,4 @@ static func damage(a: SimUnit, t: SimUnit, side := -1, melee := false) -> float:
 			c *= GameData.SHAPES[a.shape].get("charge_out", 1.0) # a wedge hits harder
 		c = maxf(1.0, c * _guard(a, t, s).get("charge_taken", 1.0)) # a wall's front takes half of it
 		d *= 1.0 + (c - 1.0) * GameData.BATTLE_PACE # the extra keeps its share of a target at the battle pace
-	return d * GameData.armour_factor(t.armour, a.pierce)
+	return d * GameData.armour_factor(t.armour + t.fx_armour, a.pierce)

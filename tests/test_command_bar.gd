@@ -96,12 +96,12 @@ func test_bar_orders() -> void:
 	click(bar.plate(&"halt"))
 	T.eq(s.order_of(0, "inf"), BattleSim.Order.HOLD, "Halt holds where they stand")
 	click(bar.plate(&"ability"))
-	T.ok(s.sides[0].ability_wait > 0.0, "war cry used")
+	T.ok(s.ability_wait(0, 0) > 0.0, "war cry used")
 	b._slow_tick()
 	T.ok(bar.plate(&"ability").disabled, "war cry waits")
 	T.eq(
 		bar.cooldown_text(),
-		str(ceili(s.sides[0].ability_wait)),
+		str(ceili(s.ability_wait(0, 0))),
 		"the plate shows the seconds left",
 	)
 

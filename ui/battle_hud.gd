@@ -100,9 +100,19 @@ func refresh_bar() -> void:
 	bar.set_orders(
 		not _battle.selection.is_empty(),
 		_holds_selected() or _battle.deploying, # placing: a shape halts them there, and with nothing selected shapes the whole army
-		-1.0 if s.hero == null or s.hero.dead else s.ability_wait,
+		-1.0 if s.hero == null or s.hero.dead else _battle.sim.ability_wait(h, 0),
 		_battle.deploying, # in deployment the cards select and the formations work, the other orders wait for Start
+		_ability(h),
 	)
+
+
+## The first ability of side `h`'s Captain (GameData.ABILITIES block; empty with no Captain).
+func _ability(h: int) -> Dictionary:
+	var hero := _battle.sim.sides[h].hero
+	if hero == null:
+		return { }
+	var a := GameData.abilities_of(hero.key)
+	return a[0] if not a.is_empty() else { }
 
 
 ## One dict per filled control group for the command bar: {slot, icon, count, strength, state, selected, name}. count =
@@ -414,7 +424,8 @@ func top_info() -> Dictionary:
 		d.captain = "Captain fallen"
 	else:
 		d.captain = "Captain %d/%d" % [ceili(maxf(s.hero.hp, 0.0)), int(s.hero.max_hp)]
-		d.cry = maxf(s.ability_wait, 0.0)
+		d.cry = maxf(_battle.sim.ability_wait(h, 0), 0.0)
+		d.ability = _ability(h)
 	d.mode = "%s mode" % _battle.mode.capitalize()
 	if _battle.paused:
 		d.mode += "    PAUSED"
@@ -577,9 +588,10 @@ static func help_tables() -> Array[Dictionary]:
 	shape_note += "stays in line, so a mixed selection changes only what can. Follow, Charge or Halt puts the band back in a line (a wedge\n"
 	shape_note += "keeps its shape in a Charge); a new Hold order (moving the band) keeps its shape. The plates above the cards set it too.\n"
 	shape_note += "The numbers of each shape are on the field rules page."
+	var abilities := GameData.hero_abilities() # the first one is the key's
 	var captain: Array = [
 		["Switch Captain mode and Command mode", h.call(&"mode"), [&"mode"]],
-		["War cry", h.call(&"ability"), [&"ability"]],
+		[abilities[0].name if not abilities.is_empty() else "Ability", h.call(&"ability"), [&"ability"]],
 		["Pause and this help", h.call(&"pause"), [&"pause"]],
 		[
 			"Leave the battle",
@@ -599,11 +611,9 @@ static func help_tables() -> Array[Dictionary]:
 			[&"help_next", &"help_prev"],
 		],
 	]
-	var cry := "War cry: troops within %d m of the Captain attack twice as fast for %d s (ready again after %d s).\n" % [
-		GameData.WAR_CRY_RADIUS,
-		GameData.WAR_CRY_TIME,
-		GameData.WAR_CRY_WAIT,
-	]
+	var cry := ""
+	for a in abilities:
+		cry += "%s: %s\n" % [a.name, a.desc]
 	cry += "Enter never goes back, it only presses the focused button (Continue is focused while paused)."
 	return [
 		{

@@ -93,6 +93,7 @@ var _deaths: Array[Vector2] = [] # (sim time, side) of every death of the last A
 
 var _step_index := 0
 var _ai_steps := roundi(GameData.AI_THINK_EVERY / STEP)
+var _fx_units: Array[SimUnit] = [] # the units that carry a timed effect, in id order (apply_effect, _fx_step)
 var _orders_dirty := false # an order changed: slots are recomputed and every unit re-thinks in the next step
 var _rethink := false
 var _ai_due := { } # side index to true: a unit spawned for a computer side, which decides again this step
@@ -273,6 +274,7 @@ func _notification(what: int) -> void:
 
 func step() -> void:
 	events.clear()
+	_fx_step()
 	_spawn_waves()
 	var t0 := Time.get_ticks_usec() if profile else 0
 	_build_grids()
@@ -775,18 +777,70 @@ func set_hero_move(side: int, dir: Vector2) -> void:
 		h.door = -1
 
 
-## War cry: own units within WAR_CRY_RADIUS of the hero attack twice as fast for WAR_CRY_TIME.
-## False if the side has no living hero or the cry is not ready.
-func use_ability(side: int) -> bool:
+## The hero's ability `k` (GameData.ABILITIES, listed in its unit block's `abilities`): own units within its `radius` of the
+## hero get its `effect` (the war cry: they attack twice as fast for 5 s). False if the side has no living hero, has no
+## ability `k` or it is not ready (one wait per ability).
+func use_ability(side: int, k := 0) -> bool:
 	var s := sides[side]
-	if s.hero == null or s.hero.dead or s.ability_wait > 0.0:
+	if s.hero == null or s.hero.dead or ability_wait(side, k) > 0.0:
 		return false
-	s.ability_wait = GameData.WAR_CRY_WAIT
-	var r2 := GameData.WAR_CRY_RADIUS * GameData.WAR_CRY_RADIUS
+	var keys: Array = GameData.UNITS[s.hero.key].get("abilities", [])
+	if k < 0 or k >= keys.size():
+		return false
+	var a: Dictionary = GameData.ABILITIES[keys[k]]
+	if s.ability_waits.size() <= k:
+		s.ability_waits.resize(k + 1)
+		s.ability_waits.fill(0.0)
+	s.ability_waits[k] = a.wait
+	var r2: float = a.radius * a.radius
 	for u in units:
 		if u.side == side and not u.dead and u.pos.distance_squared_to(s.hero.pos) < r2:
-			u.buff_time = GameData.WAR_CRY_TIME
+			apply_effect(u, a.effect)
 	return true
+
+
+## Seconds until ability `k` of `side`'s hero is ready (0 when ready or when there is no such ability).
+func ability_wait(side: int, k: int) -> float:
+	var w: Array = sides[side].ability_waits
+	return w[k] if k >= 0 and k < w.size() else 0.0
+
+
+## Puts effect `key` (GameData.EFFECTS) on `u`: a new kind is added, one it already carries gets its time refreshed (no
+## stacking); different kinds multiply (SimUnit.refresh_fx). `_fx_units` keeps the carriers in id order.
+func apply_effect(u: SimUnit, key: String) -> void:
+	if u.dead:
+		return
+	if u.fx.is_empty():
+		_fx_units.append(u)
+		if _fx_units.size() > 1 and _fx_units[-2].id > u.id:
+			_fx_units.sort_custom(func(a: SimUnit, b: SimUnit) -> bool: return a.id < b.id)
+	u.fx[key] = GameData.EFFECTS[key].time
+	u.refresh_fx()
+	_set_mods(u)
+
+
+## One step of every live effect, in id order: time runs down, an effect whose time is up ends on this step (its
+## multipliers are gone before the unit acts), the dead drop theirs. Only carriers are visited.
+func _fx_step() -> void:
+	if _fx_units.is_empty():
+		return
+	var live: Array[SimUnit] = []
+	for u in _fx_units:
+		if u.dead:
+			u.fx.clear()
+			continue
+		var ended := false
+		for k: String in u.fx.keys():
+			u.fx[k] -= STEP
+			if u.fx[k] <= 0.0:
+				u.fx.erase(k)
+				ended = true
+		if ended:
+			u.refresh_fx()
+			_set_mods(u)
+		if not u.fx.is_empty():
+			live.append(u)
+	_fx_units = live
 
 
 func group_count(side: int, group: String) -> int:
@@ -828,7 +882,8 @@ func _group_counts(side: int) -> Dictionary:
 ## Computer sides decide once per AI_THINK_EVERY; slots are refreshed every think cycle and when an order changed.
 func _orders_phase() -> void:
 	for s in sides:
-		s.ability_wait = maxf(s.ability_wait - STEP, 0.0)
+		for k in s.ability_waits.size():
+			s.ability_waits[k] = maxf(s.ability_waits[k] - STEP, 0.0)
 	var every := _step_index % _ai_steps == 0
 	for s in sides:
 		if s.controller == "ai" and (every or _ai_due.has(s.index)):
@@ -994,7 +1049,6 @@ func state_hash() -> int:
 
 func _update(u: SimUnit) -> void:
 	u.cooldown -= STEP
-	u.buff_time -= STEP
 	u.rest -= STEP
 	var think := _rethink or (_step_index + u.id) % THINK_EVERY == 0
 	if u.target != null and u.target.dead:
@@ -1138,7 +1192,8 @@ func _set_mods(u: SimUnit) -> void:
 	)
 	if u.shape != "line":
 		_speed[u.id] *= GameData.SHAPES[u.shape].get("speed", 1.0)
-	_reach[u.id] = u.reach * (u.mods.get("range", 1.0) if u.ranged else 1.0)
+	_speed[u.id] *= u.fx_speed
+	_reach[u.id] = u.reach * (u.mods.get("range", 1.0) if u.ranged else 1.0) * u.fx_reach
 
 
 ## A shot is ready but its line is blocked by a wall: aim at the nearest enemy it can shoot instead (fires next step), or,
@@ -1187,7 +1242,7 @@ func _hit(u: SimUnit, t: SimUnit) -> void:
 	u.blocked = false
 	if u.ranged and not melee and over_wall(u, t):
 		dmg *= GameData.ARC_DMG
-	u.cooldown = u.attack_time * (0.5 if u.buff_time > 0.0 else 1.0)
+	u.cooldown = u.attack_time * u.fx_attack
 	u.run = 0.0
 	u.rest = GameData.CHARGE_REST
 	events.append(
@@ -1277,7 +1332,7 @@ func _open_gate(cause: String) -> void:
 func _shake(u: SimUnit, by: float) -> void:
 	if u.dead or u.routed or u.max_morale <= 0.0:
 		return
-	u.morale = maxf(u.morale - by * GameData.MORALE.loss_scale, 0.0)
+	u.morale = maxf(u.morale - by * GameData.MORALE.loss_scale * u.fx_morale, 0.0)
 	if u.morale <= 0.0:
 		_break(u)
 
@@ -1321,14 +1376,14 @@ func _shake_near(side: int, at: Vector2, r: float, by: float, rout: bool) -> voi
 func _morale_step(u: SimUnit) -> void:
 	var rate := 0.0
 	if _near_foes >= GameData.MORALE.outnumber_min and _near_foes >= GameData.MORALE.outnumber_ratio * _near_friends:
-		rate -= GameData.MORALE.outnumber_rate * GameData.MORALE.loss_scale / GameData.BATTLE_PACE
+		rate -= GameData.MORALE.outnumber_rate * GameData.MORALE.loss_scale / GameData.BATTLE_PACE * u.fx_morale
 	if u.morale < u.max_morale:
 		if _calm(u):
 			rate += GameData.MORALE.recover_rate
 		var h := sides[u.side].hero
 		if (
 			h != null and not h.dead
-			and u.pos.distance_squared_to(h.pos) <= GameData.WAR_CRY_RADIUS * GameData.WAR_CRY_RADIUS
+			and u.pos.distance_squared_to(h.pos) <= GameData.MORALE.hero_aura_radius * GameData.MORALE.hero_aura_radius
 		):
 			rate += GameData.MORALE.hero_aura_rate / GameData.BATTLE_PACE
 	if rate != 0.0:

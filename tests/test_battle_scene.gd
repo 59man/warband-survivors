@@ -309,10 +309,10 @@ func test_gamepad_hold_at_crosshair():
 func test_ability_key():
 	var b := start("skirmish")
 	press(KEY_G)
-	T.ok(b.sim.sides[0].ability_wait > 0.0, "war cry used")
+	T.ok(b.sim.ability_wait(0, 0) > 0.0, "war cry used")
 	var c := start("skirmish")
 	press(KEY_SPACE)
-	T.eq(c.sim.sides[0].ability_wait, 0.0, "Space is the range overlay now, not the war cry")
+	T.eq(c.sim.ability_wait(0, 0), 0.0, "Space is the range overlay now, not the war cry")
 
 
 func test_hud_status_and_menu_text():
@@ -1035,7 +1035,7 @@ func test_the_foes_ranged_reach_is_shown_apart_and_the_hero_aura_too():
 		T.ok(b.sim.units[r.unit].side != 0, "a foe ring belongs to another side")
 	var aura := rings_of(b, "aura")
 	T.eq(aura.size(), 1, "one war cry ring")
-	T.eq(aura[0].r, GameData.WAR_CRY_RADIUS, "of the war cry radius")
+	T.eq(aura[0].r, GameData.MORALE.hero_aura_radius, "of the war cry radius")
 
 
 func test_no_hero_no_aura():

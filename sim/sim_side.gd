@@ -20,7 +20,7 @@ var next_band := 0
 var class_band := { } # class to the band its new units join (recreated with FOLLOW if gone)
 var facing := Vector2.RIGHT
 var hero_move := Vector2.ZERO # length 0 to 1, times the hero's speed; used for a "human" side only
-var ability_wait := 0.0 # seconds until the war cry is ready
+var ability_waits := [] # seconds until each of the hero's abilities (GameData.UNITS[hero].abilities) is ready; read BattleSim.ability_wait
 var start := Vector2.ZERO # where the setup placed the side (its `at`); a field side deploys round it (BattleSim.deploy_zone)
 ## The computer's field plan (SideAI._field), empty until its first think. Keys: stance ("hold" | "advance" | "engage" |
 ## "charge"; with a river also "force", see SideAI._river_stance), anchor (Vector2, the infantry's hold point), axis

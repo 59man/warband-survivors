@@ -101,8 +101,9 @@ func _init(colours: Array[Color] = []) -> void:
 	_captain = _label(info)
 	var cry := _row(info, 4)
 	cry.mouse_filter = Control.MOUSE_FILTER_PASS # for its tooltip; clicks still reach the battle
-	cry.tooltip_text = "War cry"
-	_cry = Glyph.new("war_cry")
+	var first := GameData.hero_abilities()[0] # until a Captain's own is known (update)
+	cry.tooltip_text = first.name
+	_cry = Glyph.new(first.icon)
 	cry.add_child(_cry)
 	_cry_text = _label(cry)
 	_cry_text.custom_minimum_size.x = 56 # "ready" and "12 s" take the same room: the row does not jump
@@ -145,7 +146,7 @@ static func _put(l: Label, t: String) -> void:
 
 
 ## `d`: names, counts (Arrays by side), time, captain (""= none to show), cry (seconds left, 0 ready, -1 no Captain),
-## selected (count), mode (""= watching), fps, siege ("" in a field battle).
+## ability (the Captain's first ability block: its icon and name), selected (count), mode (""= watching), fps, siege ("" in a field battle).
 func update(d: Dictionary) -> void:
 	var total := 0
 	for c: int in d.counts:
@@ -163,6 +164,11 @@ func update(d: Dictionary) -> void:
 	_captain.visible = d.captain != ""
 	var cry: float = d.cry
 	_cry.get_parent().visible = cry >= 0.0
+	var a: Dictionary = d.get("ability", { })
+	if not a.is_empty() and _cry.kind != a.icon: # the Captain's own ability
+		_cry.kind = a.icon
+		_cry.get_parent().tooltip_text = a.name
+		_cry.queue_redraw()
 	_put(_cry_text, "ready" if cry <= 0.0 else "%d s" % ceili(cry))
 	if _cry.dim != (cry > 0.0):
 		_cry.dim = cry > 0.0
@@ -199,7 +205,7 @@ func text() -> String:
 	for i in _names.size():
 		t += "%s %s    " % [_names[i].text, _counts[i].text]
 	t += "\n%s    %s    %s %s    %s    %s    %s\n%s" % [
-		_time.text, _captain.text, "War cry" if _cry.get_parent().visible else "", _cry_text.text,
+		_time.text, _captain.text, _cry.get_parent().tooltip_text if _cry.get_parent().visible else "", _cry_text.text,
 		_sel_text.text if _sel.visible else "", _mode.text, _fps.text, _siege.text,
 	]
 	return t

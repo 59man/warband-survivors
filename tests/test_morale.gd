@@ -160,7 +160,7 @@ func test_calm_unit_recovers_and_the_hero_helps() -> void:
 	u.morale = 10.0
 	think_now(s, u)
 	T.near(u.morale, 10.0 + GameData.MORALE.recover_rate * 0.2, 0.001, "calm: recover_rate")
-	put(s, s.units[0], Vector2(60 + GameData.WAR_CRY_RADIUS - 1.0, 50))
+	put(s, s.units[0], Vector2(60 + GameData.MORALE.hero_aura_radius - 1.0, 50))
 	u.morale = 10.0
 	think_now(s, u)
 	T.near(

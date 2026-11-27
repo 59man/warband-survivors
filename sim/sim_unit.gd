@@ -43,7 +43,14 @@ var band := -1 # SimSide.bands id; -1 for the hero
 var terrain := ""
 var mods := { }
 var shape := "line" # its band's formation shape if its class may take it (GameData.SHAPES), set by BattleSim._unit_shape
-var buff_time := 0.0
+var fx := { } # live timed effects (GameData.EFFECTS): key to seconds left, one entry per kind (BattleSim.apply_effect, _fx_step)
+var fx_attack := 1.0 # cached from fx by refresh_fx: x attack time (1 / attack_speed), damage dealt, damage taken, armour added, speed, reach, morale lost
+var fx_dmg := 1.0
+var fx_taken := 1.0
+var fx_armour := 0.0
+var fx_speed := 1.0
+var fx_reach := 1.0
+var fx_morale := 1.0
 var survived := 0
 var morale := 0.0 # field battles: falls to 0 and the unit routs (see GameData.MORALE); 0 max_morale = never routs
 var max_morale := 0.0
@@ -53,6 +60,18 @@ var routed := false # running from the field: no target, takes no order (BattleS
 var fled := false # reached the arena edge while routed: left the field, dead = true for every loop, a survivor in the result
 var flee_dir := Vector2.LEFT # where a routed unit runs, set when it thinks
 var mode: BattleSim.Mode = BattleSim.Mode.FREE # set when the unit thinks
+
+
+## Recomputes the cached multipliers from `fx` (call after it changed).
+func refresh_fx() -> void:
+	var keys := fx.keys()
+	fx_attack = 1.0 / GameData.effect_product(keys, "attack_speed")
+	fx_dmg = GameData.effect_product(keys, "dmg")
+	fx_taken = GameData.effect_product(keys, "dmg_taken")
+	fx_armour = GameData.effect_sum(keys, "armour")
+	fx_speed = GameData.effect_product(keys, "speed")
+	fx_reach = GameData.effect_product(keys, "reach")
+	fx_morale = GameData.effect_product(keys, "morale_loss")
 
 
 static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:

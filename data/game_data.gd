@@ -11,6 +11,7 @@ const UNITS := {
 		icon = "crown",
 		faction = "humans",
 		cls = "hero",
+		abilities = ["war_cry"],
 		hp = 700.0,
 		dmg = 22.0,
 		reach = 6.5,
@@ -255,7 +256,7 @@ const BEATS := {
 ## own unit that dies within ally_death_r metres, flank_hit / rear_hit per melee hit from that side, charged when a
 ## charge bonus lands, outnumber_rate per second while at least outnumber_min foes stand in its 3x3 crowd cells and they
 ## are outnumber_ratio times its friends there, and hero_fall for every unit of a side whose hero dies. It recovers
-## recover_rate per second with no foe within calm_r, plus hero_aura_rate within WAR_CRY_RADIUS of its living hero. At 0
+## recover_rate per second with no foe within calm_r, plus hero_aura_rate within hero_aura_radius of its living hero. At 0
 ## the unit routs: it runs rout_speed times its speed away from the nearest foe within rout_look (else to the arena edge
 ## nearest its side's start) and has fled at the edge. A routed unit with no foe within rally_safe gains rally_rate per
 ## second and rallies at rally_at times its max. waver_at: below this share of max a unit shows as wavering (Task 3).
@@ -284,6 +285,7 @@ const MORALE := {
 	recover_rate = 2.0,
 	calm_r = 12.0,
 	hero_aura_rate = 2.0,
+	hero_aura_radius = 20.0,
 	rout_speed = 1.3,
 	rout_look = 30.0,
 	rally_safe = 25.0,
@@ -658,9 +660,58 @@ const FORMATION_TURN := 0.8 # share of the way the follow formation turns to the
 const SLOT_TOLERANCE := 0.3 # a unit this close to its slot is there
 const HOLD_ENGAGE := 8.0 # in formation a unit fights enemies within max(reach, this) of its slot
 const HOLD_MARGIN := 9.0 # a hold point is kept this far inside the arena edge (half a full rank)
-const WAR_CRY_TIME := 5.0 # attack speed doubled for this long
-const WAR_CRY_RADIUS := 20.0
-const WAR_CRY_WAIT := 20.0
+## Timed effects (phase 7 Ruling 11). A unit carries its live effects, one entry per kind; applying one again refreshes its time, different kinds multiply (armour adds).
+## time: seconds it lasts. Fields (absent = no change): attack_speed (x, 2.0 = attacks twice as fast), dmg (x damage dealt), dmg_taken (x damage taken), armour (+ armour), speed (x), reach (x), morale_loss (x every morale loss).
+const EFFECTS := {
+	"war_cry": { time = 5.0, attack_speed = 2.0 },
+}
+## Hero abilities (a hero block lists its keys in `abilities`). name, icon (InkIcons key), radius: own units within it of the hero get `effect` (EFFECTS key), wait: seconds until the ability is ready again, desc: the help page's words, with the same numbers.
+const ABILITIES := {
+	"war_cry": {
+		name = "War cry",
+		icon = "war_cry",
+		radius = 20.0,
+		wait = 20.0,
+		effect = "war_cry",
+		desc = "troops within 20 m of the Captain attack twice as fast for 5 s (ready again after 20 s).",
+	},
+}
+
+
+## The ABILITIES blocks of unit block `key`, in the order its `abilities` lists them (none for a troop).
+static func abilities_of(key: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for a: String in UNITS[key].get("abilities", []):
+		out.append(ABILITIES[a])
+	return out
+
+
+## Every hero block's abilities, one entry each, in UNITS order (what the help page lists; the plates' first look).
+static func hero_abilities() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for u: String in UNITS:
+		if UNITS[u].cls == "hero":
+			for a in abilities_of(u):
+				if not out.has(a):
+					out.append(a)
+	return out
+
+
+## The product of `field` over the effects `keys` (keys of `table`, EFFECTS unless a test passes its own); an effect without
+## the field counts 1.0.
+static func effect_product(keys: Array, field: String, table := EFFECTS) -> float:
+	var m := 1.0
+	for k: String in keys:
+		m *= table[k].get(field, 1.0)
+	return m
+
+
+## The sum of `field` over the effects `keys`; an effect without the field counts 0.0.
+static func effect_sum(keys: Array, field: String, table := EFFECTS) -> float:
+	var m := 0.0
+	for k: String in keys:
+		m += table[k].get(field, 0.0)
+	return m
 const AI_CLASS_DPS := { "inf": 1.0, "rng": 20.0, "cav": 0.5 } # a troop's damage per second counts this much by class in the computer's odds (the weights Tasks 7 to 9 were tuned with, rng doubled in phase 4 Task 3 because bows fire half as fast: a bow counts what it did; auto-resolve's own field weights, CampaignData.AUTO_FIELD_CLASS_DPS, are fitted to fought battles and moved in Task 11)
 const AI_THINK_EVERY := 1.0 # seconds of sim time between a computer side's decisions
 ## The computer's field plan (phase 3, SideAI._field): it forms a line, shoots first and holds good ground. odds = its power over
