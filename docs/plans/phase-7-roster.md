@@ -70,13 +70,68 @@ for the main session to paste into `docs/user_task.md`).
 Numbers are starting values. Where a ruling gives a measured target, the task tunes the data until the target holds and
 writes the final numbers in the notes and `docs/decisions.md`.
 
-1. **Which factions get what.** The Humans (The Lantern Holds) and the Dead (The Hollow Host) get **full rosters** in
-   Part 1: every class, subclasses, tiers, mages and siege. The Beasts and the Cult (`docs/design.md` 9) get **starter
-   rosters** in Part 2 (4 troop types each) and enter `GameData.FACTIONS` with `campaign = false`: they fight in quick
-   battles and the builder, but the generator, the "You play" list and rivals skip them until phase 8 gives them a hero,
-   buildings, a home start (`CampaignData.HOME`) and research names. Why: two full rosters plus two starters is about 25
-   models, the most that fits 3 to 4 sessions; phase 8 is the faction phase anyway. Names (ours, grimdark, owner may
-   rename as he named the first two): the Beasts are **The Briarhorn Kin**, the Cult **The Sallow Covenant**.
+1. **Which factions get what.** **Owner 2026-11-27 (veto of the first ruling): full rosters for ALL four factions in
+   this phase**, at the same depth as the Humans (subclasses, tiers by promotion with a choice, two mages), keeping each
+   faction's gaps (`docs/design.md` 9): the Beasts have no siege (they break a line with brutes and charges), the Cult no
+   cavalry. The Humans (The Lantern Holds) and the Dead (The Hollow Host) get theirs in Part 1; the Beasts (**The
+   Briarhorn Kin**) and the Cult (**The Sallow Covenant**) in Part 2 (Ruling 1b). The Beasts and the Cult still enter
+   `GameData.FACTIONS` with `campaign = false` (owner 2026-11-27: quick battles and the builder only until phase 8 gives
+   them a hero, buildings, a home start (`CampaignData.HOME`) and research names); the generator, the "You play" list and
+   rivals skip them. Their troops carry `recruit` lists already, so phase 8 only adds the buildings.
+1b. **The Beasts' and the Cult's rosters** (Part 2). **Owner 2026-11-27: the other factions must differ from the Humans
+   and the Dead in the roster itself, not only in names**: "the beasts don't have mages but they have centaurs and so on";
+   "the cult have summoning mages which could summon creatures, demons, on the battlefield". Numbers are starting points
+   by analogy with Ruling 8; Task 13 / 13d tune them (`mage_check.gd`, `starters` preset). Names ours; the owner may rename.
+
+   **The Beasts (The Briarhorn Kin): no mages, no siege.** Fast hybrids and monsters that hit hard and break when a charge
+   fails (low morale). Centaurs take the place of both archers and riders.
+
+   | Key | Name | Class / sub | Tier | From | hp | dmg | s/hit | reach | speed | armour / pierce | charge | morale | Hire | Traits |
+   |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+   | brute | Tusk Brute | inf / beast | 1 | - | 90 | 12 | 0.9 | 1.5 | 9.5 | 0 / 0 | 1.8 | 35 | 25, up 35 | next: gorehorn, bramblehide |
+   | gorehorn | Gorehorn | inf / shock | 2 | brute | 140 | 18 | 0.85 | 1.6 | 10.5 | 0 / 0 | 2.4 | 45 | - | the only infantry with a rider's charge; vs inf 1.2 |
+   | bramblehide | Bramblehide | inf / guard | 2 | brute | 160 | 12 | 0.8 | 1.8 | 9.0 | 2 / 0 | 1.4 | 50 | - | brace, vs cav 1.25 |
+   | colossus | Horned Colossus | inf / monster | - | - | 1800 | 60 | 1.5 | 2.5 | 8.0 | 2 / 2 | 2.5 | 70 | 300, batch 1 | one huge creature (radius 1.6, about 20 men's health); hits up to 3 foes in front per blow (`cleave` 3) |
+   | centaur | Centaur Skirmisher | cav / centaur | 1 | - | 80 | 12 | 2.5 | 35 | 16.0 | 0 / 1 | 2.0 | 40 | 45, up 60 | mounted shooter (javelins, flat): shoots and moves at horse speed; next: centaur_lancer, centaur_bow |
+   | centaur_lancer | Centaur Lancer | cav / heavy | 2 | centaur | 130 | 20 | 0.7 | 1.8 | 15.0 | 1 / 1 | 3.0 | 50 | up 80 | melee only; next: stampede_lord |
+   | centaur_bow | Centaur Bowman | cav / centaur | 2 | centaur | 90 | 12 | 3.0 | 65 | 16.0 | 0 / 0 | 1.8 | 45 | - | mounted shooter (bow, arc) |
+   | stampede_lord | Stampede Lord | cav / heavy | 3 | centaur_lancer | 190 | 26 | 0.7 | 1.8 | 14.5 | 2 / 1 | 3.3 | 60 | - | - |
+   | war_hound | War-Hound | cav / pack | 1 | - | 35 | 8 | 0.5 | 1.0 | 19.0 | 0 / 0 | 1.6 | 30 | 12 | cheap fast packs; vs rng 1.4, vs mage 1.4 |
+   | horn_caller | Horn-Caller | inf / horn | - | - | 70 | 8 | 10.0 | 25 | 9.5 | 0 / 0 | 1.3 | 45 | 70, batch 2 | not a mage: blows `war_horn` (the old war_drum: own troops in 10 m get frenzy, speed x1.2, damage x1.15, 8 s) |
+
+   Hired: `[["brute", "war_hound"], ["centaur"], ["horn_caller"], ["colossus"]]`. The Horn-Caller is my call (the owner
+   asked whether they should have support at all; open to veto).
+
+   **The Cult (The Sallow Covenant): no cavalry, magic-heavy.** Weak, fanatical foot (high morale, fragile up close)
+   carried by many priests, among them **summoners** who call demons onto the field.
+
+   | Key | Name | Class / sub | Tier | From | hp | dmg | s/hit | reach | speed | armour / pierce | charge | morale | Hire | Traits |
+   |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+   | zealot | Zealot | inf / fanatic | 1 | - | 55 | 14 | 0.6 | 1.5 | 10.0 | 0 / 0 | 1.4 | 80 | 25, up 35 | next: flagellant, ashguard |
+   | flagellant | Flagellant | inf / fanatic | 2 | zealot | 80 | 20 | 0.55 | 1.5 | 10.0 | 0 / 0 | 1.5 | 95 | up 60 | vs inf 1.2; next: pyre_warden |
+   | ashguard | Ashguard | inf / sword | 2 | zealot | 95 | 14 | 0.7 | 1.5 | 9.5 | 1 / 0 | 1.3 | 75 | - | shield |
+   | pyre_warden | Pyre Warden | inf / fanatic | 3 | flagellant | 110 | 24 | 0.55 | 1.6 | 10.0 | 1 / 1 | 1.6 | 100 | - | vs inf 1.2 |
+   | slinger | Ash Slinger | rng / sling | 1 | - | 30 | 8 | 2.5 | 45 | 9.0 | 0 / 0 | - | 40 | 18, up 30 | arc; next: penitent_xbow |
+   | penitent_xbow | Penitent Crossbow | rng / crossbow | 2 | slinger | 45 | 20 | 4.5 | 60 | 8.5 | 0 / 2 | - | 50 | - | flat |
+   | pyre_priest | Pyre Priest | mage / area | - | - | 35 | 12 | 7.0 | 40 | 8.0 | 0 / 0 | - | 60 | 90, batch 2 | spell ash_storm (burns own men too) |
+   | veiled_seer | Veiled Seer | mage / curse | - | - | 30 | 10 | 5.0 | 45 | 8.0 | 0 / 0 | - | 50 | 80, batch 2 | spell blind |
+   | ember_mother | Ember Mother | mage / healer | - | - | 35 | 25 | 3.0 | 25 | 8.0 | 0 / 0 | - | 60 | 80, batch 2 | spell ember_mend: heals as mend, but each heal takes half its amount from the nearest own Zealot-line troop (a sacrifice) |
+   | fiend_caller | Fiend-Caller | mage / summoner | - | - | 35 | 0 | 15.0 | 30 | 8.0 | 0 / 0 | - | 55 | 100, batch 2 | spell call_fiends: 4 Ash Fiends beside it, at most 8 of its own alive |
+   | horror_binder | Horror-Binder | mage / summoner | - | - | 40 | 0 | 30.0 | 30 | 8.0 | 0 / 0 | - | 60 | 200, batch 1 | spell bind_horror: one Bound Horror, once per battle (`uses` 1) |
+   | ash_fiend | Ash Fiend | inf / demon | - | - | 45 | 12 | 0.6 | 1.2 | 12.0 | 0 / 0 | 1.6 | - | never hired | summoned; crumbles (never routs) |
+   | bound_horror | Bound Horror | inf / demon | - | - | 1500 | 50 | 1.4 | 2.4 | 9.0 | 1 / 2 | 2.4 | - | never hired | summoned; one huge demon, `cleave` 3, crumbles |
+   | martyr_ram | Martyr Ram | siege / engine | - | - | 300 | (as ram) | 3.0 | 2.0 | 3.5 | 2 / 0 | - | - | 130, batch 1 | engine |
+
+   Hired: `[["zealot", "slinger"], ["pyre_priest", "veiled_seer", "ember_mother"], ["fiend_caller", "horror_binder"],
+   ["martyr_ram"]]`.
+
+   **New rules this needs** (Task 13 / 13d, each with tests): a **mounted shooter** (a `cav` troop with a bow or javelins
+   shoots like `rng` and moves like `cav`; the plan's "Later: horse archers" comes in here); **`cleave`** (a blow hits up to
+   N foes in front); **summon spells** (`kind = "summon"`, `unit`, `count`, `max_alive`, `uses`): summoned troops appear
+   beside the caster on its side, carry `summoned = true`, never join an army after the battle, never count as losses or
+   for auto-resolve, and a side with only summoned troops (and engines) left is beaten, its demons vanish; **sacrifice
+   heal** (ember_mend). The computer: summoners cast when foes are within 60 m; the Colossus and the Horror go with the
+   infantry. The Dead and the Humans stay as built.
 2. **The Charger and the Hexer stay with the Dead.** `docs/design.md` 9's table once listed them as the Beasts' and the
    Cult's first units, but their models are a dead warhorse and a hooded corpse-witch, and the presets, the auto-resolve
    fits and every save hold them as the Dead's. The design table is corrected in the close.
@@ -302,14 +357,19 @@ Captain ability and more hero types (phase 9), unlocks by research (phase 5), a 
 | 10 | Stat panel, icons, help pages (Ruling 19) | tier-standard |
 | 11 | Auto-resolve and the computer's odds for the new classes; re-fit (Rulings 17, 18) | tier-deep |
 | 12 | Part 1 close: review, docs, merge to `main` (main session) | main |
-| 13 | Beasts and Cult starter rosters with models (Ruling 1) | tier-careful |
+| 13 | The Beasts: data, mounted shooters, `cleave`, Horn-Caller, `starters` preset, balance (Rulings 1, 1b) | tier-deep |
+| 13d | The Cult: data, summon spells, sacrifice heal, balance (Ruling 1b) | tier-deep |
+| 13b | Models: the Beasts' 10 types (Ruling 1b) | tier-careful |
+| 13c | Models: the Cult's 14 types incl. the two demons (Ruling 1b) | tier-careful |
 | 14 | Mangonel and breakable towers (Ruling 13) | tier-deep |
 | 15 | Quick battle builder (Ruling 20) | tier-careful |
 | 16 | Close: exit test measured, review, docs, merge, owner play task (main session) | main |
 
 Order: 7 and 8 touch only `tools/blender/` and `assets/` and start beside Task 1 in their own worktrees; both are merged
 before Task 4 (its screenshots need the mage models). Then 1, 2, 3, 4, 5, 6 in order (each builds on the last), then 9, 10,
-11 (10 and 11 may run side by side in two worktrees). Part 2: 13, then 14 and 15 side by side, then 16.
+11 (10 and 11 may run side by side in two worktrees). Part 2: 13b and 13c (models only, own worktrees) beside 13, merged before 13's screenshots; 13, then 13d; then 14 and
+15 side by side, then 16. Owner 2026-11-27: Part 2 grows by about 2 sessions (24 Beasts and Cult models instead of 8, and
+new rules: mounted shooters, cleave, summoning).
 
 Each task: tests first (red, then green), `tools/selfcheck.sh` exit 0, screenshots for anything visible, notes section,
 one commit (plus review fix commits).
@@ -507,34 +567,49 @@ Delegation: no (fitting).
   `main`.
 - [ ] No owner play task yet (he plays phases 6 and 7 together after Task 16).
 
-## Part 2: Beasts and Cult starters, towers, the builder
+## Part 2: Beasts and Cult rosters, towers, the builder
 
-### Task 13: Beasts and Cult starter rosters
+### Task 13: The Beasts
 
-**Files:** `data/game_data.gd` (`FACTIONS.beasts`, `FACTIONS.cult` with `campaign = false`; units and spells below),
-`campaign/campaign.gd` and `game/new_campaign.gd` (skip `campaign = false` kinds), `tools/blender/units.py` (8 models),
-`assets/models/`, `ui/ink_icons.gd` (reuse glyphs), help.
+**Files:** `data/game_data.gd` (`FACTIONS.beasts` with `campaign = false` and `recruits`; the Beasts' blocks of Ruling 1b;
+`SPELLS.war_horn`, `EFFECTS.frenzy`; `cleave`), `sim/battle_sim.gd` (mounted shooters: a `cav` troop with a ranged
+weapon shoots as `rng` and moves as `cav`; `cleave`), `sim/side_ai.gd` (centaurs on the wings, shooting first; the
+Colossus with the infantry), `campaign/campaign.gd` and `game/new_campaign.gd` (skip `campaign = false` kinds),
+`game/presets.gd` (dev preset `starters`: Beasts against Cult, every type, not in selfcheck), help.
+Tests: every new block passes `test_classes`, `test_unit_stats`, `test_unit_models`; promotion lists resolve
+(`Campaign.unit_value`); a centaur shoots while it keeps riding range; `cleave` hits at most N foes in front, never one
+behind; `tests/test_generated_start.gd`: no generated campaign has a Beasts or Cult faction; `mage_check.gd` for war_horn
+(3 or 4 of 5). Profile: field step_avg within 10 %. Screenshots: a `starters` battle (after 13b, 13c).
+Delegation: the data blocks suit `or-agent`; the sim rules do not.
 
-| Key | Name | Faction | Class / sub | hp | dmg | s/hit | reach | speed | armour / pierce | charge | morale | cost | Traits |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| brute | Tusk Brute | beasts | inf / beast | 90 | 12 | 0.9 | 1.5 | 9.5 | 0 / 0 | 1.8 | 35 | 25 | - |
-| flinger | Spine-Flinger | beasts | rng / javelin | 45 | 14 | 2.5 | 30 | 9.5 | 0 / 1 | - | 35 | 25 | arc |
-| tusk_rider | Tusk Rider | beasts | cav / beast | 90 | 15 | 0.7 | 1.4 | 16.0 | 1 / 0 | 2.8 | 40 | 45 | - |
-| drum_shaman | Drum-Shaman | beasts | mage / support | 45 | 0 | 8.0 | 25 | 9.0 | 0 / 0 | - | 45 | 80 (batch 2) | spell war_drum |
-| zealot | Zealot | cult | inf / fanatic | 55 | 14 | 0.6 | 1.5 | 10.0 | 0 / 0 | 1.4 | 80 | 25 | - |
-| slinger | Ash Slinger | cult | rng / sling | 30 | 8 | 2.5 | 45 | 9.0 | 0 / 0 | - | 40 | 18 | arc |
-| pyre_priest | Pyre Priest | cult | mage / area | 35 | 12 | 7.0 | 40 | 8.0 | 0 / 0 | - | 60 | 90 (batch 2) | spell ash_storm |
-| veiled_seer | Veiled Seer | cult | mage / curse | 30 | 10 | 5.0 | 45 | 8.0 | 0 / 0 | - | 50 | 80 (batch 2) | spell blind |
+- [ ] Tests red, implement, green; balance lines in the notes.
+- [ ] Selfcheck, notes, commit `feat: the Beasts' roster: centaurs, hounds, the Colossus`.
 
-The Beasts break fast when a charge fails (low morale), have no siege; the Cult has no cavalry and no siege (design 9:
-"fragile up close"). No `recruit` field yet (phase 8 gives them buildings); the builder prices them by `cost`.
-Tests: their blocks pass `test_classes`, `test_unit_stats`, `test_unit_models`; `tests/test_generated_start.gd` extended:
-no generated campaign of any size and count has a Beasts or Cult faction; `mage_check.gd` for war_drum, ash_storm and blind
-(3 or 4 of 5). Screenshots: units sheet; a quick Beasts against Cult battle (a dev preset `starters`, not in selfcheck).
-Delegation: the data blocks from the table suit `or-agent`; models do not.
+### Task 13d: The Cult
 
-- [ ] Tests red, implement, green; models looked at.
-- [ ] Selfcheck, notes, commit `feat: starter rosters for the Beasts and the Cult`.
+**Files:** `data/game_data.gd` (`FACTIONS.cult`, the Cult's blocks of Ruling 1b, `SPELLS` ash_storm, blind, ember_mend,
+call_fiends, bind_horror, `EFFECTS.blind`), `sim/battle_sim.gd` (`summon` kind: spawn beside the caster, `max_alive`,
+`uses`, `summoned` troops leave no losses and vanish when only they are left; sacrifice heal), `sim/battle_result.gd` and
+`campaign/auto_resolve.gd` (summoned troops never counted), `view/battle_view.gd` (a summon ring), help.
+Tests (`test_mages.gd` extended): a Fiend-Caller never has more than 8 of its own alive; the Horror-Binder casts once; a
+side with only demons left is beaten; summoned troops are not in `BattleResult` losses or the army after; ember_mend takes
+its share from the nearest own zealot-line troop and never kills it; same seed twice gives the same `state_hash` with
+summons. `mage_check.gd` for ash_storm, blind, ember_mend, call_fiends, bind_horror (3 or 4 of 5).
+Delegation: the data blocks suit `or-agent`; the summon rules do not.
+
+- [ ] Tests red, implement, green; balance lines in the notes; summon screenshots looked at.
+- [ ] Selfcheck, notes, commit `feat: the Cult's roster: priests and summoned demons`.
+
+### Task 13b: Models: the Beasts' types
+
+As Task 7 (`tools/blender/units.py`, `assets/models/`): 10 models, a horned hide-and-bone look; centaurs (horse body,
+horned upper body), lean war-hounds, the Horned Colossus about three men tall. Contact sheet looked at. Commit
+`feat: models for the Beasts`.
+
+### Task 13c: Models: the Cult's types
+
+As Task 7: 14 models, sallow robes, ash and fire, penitent chains; the Ash Fiend small, burning and clawed, the Bound Horror
+huge and chained; the Martyr Ram a burning covered ram. Contact sheet looked at. Commit `feat: models for the Cult`.
 
 ### Task 14: Mangonel and breakable towers
 

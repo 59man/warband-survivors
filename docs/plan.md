@@ -169,7 +169,8 @@ he saw coming and could have stopped.
 
 ## Phase 7. Roster
 
-**Goal:** the Human army is a tree of choices.
+**Goal:** every faction's army is a tree of choices (owner 2026-11-27: full rosters for all four factions; the Beasts
+and the Cult fight in quick battles until phase 8 makes them playable in the campaign).
 
 **Work:** subclasses for the Humans (spearman, swordsman, axeman; bowman, crossbowman, mage; light and heavy
 cavalry) with tiers and traits; choosing a subclass on promotion; command groups split by subclass, up to eight;

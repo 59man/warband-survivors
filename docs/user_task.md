@@ -20,9 +20,11 @@ You asked to give feedback on phases 6 and 7 together, so phase 7 is being built
 `docs/plans/phase-7-roster.md`. Read the "Rulings" list when you have time; no answer means "go on". The ones that are my
 guesses:
 
-1. **Factions:** the Humans and the Dead get full rosters now. The Beasts (**The Briarhorn Kin**) and the Cult (**The
-   Sallow Covenant**) get four troops each and fight in quick battles only; they join the campaign in phase 8 with a hero
-   and buildings. Rename them if you like.
+1. **Factions:** ~~the Beasts and the Cult get four troops each~~ **changed by you 2026-11-27: full rosters for all four
+   factions**, each different in its roster: the Beasts (**The Briarhorn Kin**) have no mages and no siege but centaurs,
+   war-hounds, a Horned Colossus and a Horn-Caller (my guess: veto if they should have no support at all); the Cult (**The
+   Sallow Covenant**) has no cavalry but many priests, among them summoners who call Ash Fiends and a Bound Horror onto
+   the field. Both fight in quick battles until phase 8. Their troops: Ruling 1b of the plan. Rename them if you like.
 2. **Humans:** Recruit becomes Spearman or Swordsman (then Halberdier); Hunter becomes Archer or Crossbowman (then
    Longbowman, 90 m); Squire becomes Rider or Outrider (then Knight). Each promotion asks which.
 3. **Dead:** Ghoul -> Ossuary Guard, Hexer -> Gravebow, Charger -> Barrow Rider. The Charger and the Hexer stay the Dead's.
