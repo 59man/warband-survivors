@@ -22,6 +22,9 @@ var ranged: bool
 var armour := 0 # GameData.UNITS armour plus its side's smithy (BattleSim); GameData.armour_factor
 var pierce := 0
 var arc := false # shoots high: may shoot over a wall for GameData.ARC_DMG of its damage
+var brace := false # braced against a charge into its front also while walking (GameData.UNITS brace; Combat.charge_applies)
+var shield := false # arrows into its front do GameData.SHIELD_RANGED_IN of their damage (Combat.hit_multiplier)
+var vs := { } # extra damage multiplier against a class (class key to x); the class counters come on top (Combat.hit_multiplier)
 var structure := false # a gate: never moves or thinks, not a troop (GameData.UNITS.gate)
 var on_wall := false # on a wall-top: GameData.WALL_TOP mods; a defender's is in a band of its own (BattleSim._wall_band)
 var stair := 0.0 # seconds left on the stairs of door `door` (BattleSim._start_stair); 0 when not on them
@@ -94,6 +97,9 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.charge = d.get("charge", 1.0)
 	u.ranged = u.reach >= GameData.RANGED_REACH
 	u.arc = d.get("arc", false)
+	u.brace = d.get("brace", false)
+	u.shield = d.get("shield", false)
+	u.vs = d.get("vs", { })
 	u.armour = d.get("armour", 0)
 	u.pierce = d.get("pierce", 0)
 	u.slot = pos

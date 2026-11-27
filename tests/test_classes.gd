@@ -3,10 +3,12 @@ extends RefCounted
 ## refactor changes nothing for today's troops: every preset's state hash after 600 steps equals the Task 0 value.
 
 ## BattleSim.state_hash() after 600 steps of Presets.make(name, 1), taken before Task 1 (docs/plans/phase-7-notes.md "Task 0").
+## Task 3 moved two of them on purpose (the Spearman's `vs cav 1.25` and `brace`: last_stand and mirror have cavalry meeting
+## Spearmen inside 20 s; was last_stand 2598739633, mirror 1487702040); the others have no Spearman hit by then, or no Spearman.
 const HASHES := {
 	skirmish = 1801860059,
-	last_stand = 2598739633,
-	mirror = 1487702040,
+	last_stand = 3239453484,
+	mirror = 3381193736,
 	field = 1497786011,
 	siege = 1262627781,
 	defence = 154240179,
@@ -132,6 +134,6 @@ func test_presets_unchanged() -> void:
 
 ## A bare unit of class `c`: a melee troop (so no ranged protection enters the multiplier) with that class.
 func _unit(c: String) -> SimUnit:
-	var u := SimUnit.from_data("spearman", 0, Vector2.ZERO, 0)
+	var u := SimUnit.from_data("recruit", 0, Vector2.ZERO, 0) # no traits
 	u.cls = c
 	return u

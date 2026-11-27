@@ -681,12 +681,30 @@ static func _counters_help() -> String:
 		roundi(1.0 + (best_cav_charge - 1.0) * GameData.BATTLE_PACE),
 	]
 	o += "No bonus against infantry that stands still and is hit from the front (braced), and none in forest or marsh. Pull back, then charge again.\n"
+	o += _traits_help()
 	o += "BEFORE THE BATTLE: it starts paused, the zone where you may stand is outlined. Select troops, then right click to place\n"
 	o += "them at the point or right drag a line to place them along it; the formation keys and plates work too (with nothing\n"
 	o += "selected they shape the whole army). Start begins the battle. Defending a town: a line that starts on a wall or tower\n"
 	o += "puts ranged troops and infantry on it, the rest stand inside behind it. In battle the same orders take them up and\n"
 	o += "down by the stair doors (see the siege page)."
 	return o
+
+
+## One line a troop type with a trait (brace, shield, vs), from GameData.UNITS: what it does that the others do not.
+static func _traits_help() -> String:
+	var o := ""
+	for k: String in GameData.UNITS:
+		var d: Dictionary = GameData.UNITS[k]
+		var parts: Array[String] = []
+		if d.get("brace", false):
+			parts.append("braced against a charge into its front even while walking")
+		if d.get("shield", false):
+			parts.append("arrows into its front do x%.1f damage (not stacked with a shield wall)" % GameData.SHIELD_RANGED_IN)
+		for c: String in d.get("vs", { }):
+			parts.append("x%.2f damage against %s" % [d.vs[c], GameData.GROUP_NAMES[c]])
+		if not parts.is_empty():
+			o += "%s: %s.\n" % [d.name, ", ".join(parts)]
+	return ("TRAITS   " + o) if o != "" else ""
 
 
 static func _terrain_help() -> String:

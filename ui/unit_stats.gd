@@ -55,7 +55,8 @@ func _init() -> void:
 ## symbol is an InkIcons kind. The first row is the men (not for the Captain): "Selected / army" (`selected` of them
 ## picked, of those alive) when `selected` is 0 or more, else "Alive / start". Melee and ranged damage are separate rows
 ## (ranged only for a ranged unit), then "Dmg vs <class>" for every class this one beats ("+") or is beaten by ("-"),
-## from GameData.BEATS, on the damage the unit deals (the shot for a ranged unit). The formation row is there for a type
+## from GameData.BEATS and the unit's own `vs`, on the damage the unit deals (the shot for a ranged unit); then a "Brace"
+## and a "Shield" row for a unit with that trait. The formation row is there for a type
 ## that stands in a band.
 static func rows(key: String, side: int, sim: BattleSim, selected := -1) -> Array:
 	var u := SimUnit.from_data(key, side, Vector2.ZERO, 0)
@@ -93,11 +94,22 @@ static func rows(key: String, side: int, sim: BattleSim, selected := -1) -> Arra
 		out.append(["Morale", str(roundi(u.max_morale)) + (", crumbles" if u.breaks == "crumble" else ""), "flame"])
 	out.append(["Charge", "x" + _n(u.charge) if u.charge > 1.0 else "none", "charge"])
 	out.append(["Class", GameData.GROUP_NAMES.get(u.cls, "Captain" if u.cls == "hero" else u.cls.capitalize()), "crown" if u.cls == "hero" else "helm"])
-	for c: String in GameData.BEATS.get(u.cls, []):
-		out.append(["Dmg vs " + GameData.GROUP_NAMES[c], "+" + _n(u.dmg * (GameData.ADV - 1.0)), "up"])
+	var vs_rows: Array[String] = []
+	vs_rows.assign(GameData.BEATS.get(u.cls, [])) # classes it beats, then the ones that beat it, then the rest of its `vs`
 	for c: String in GameData.BEATS:
 		if u.cls in GameData.BEATS[c]:
-			out.append(["Dmg vs " + GameData.GROUP_NAMES[c], "-" + _n(u.dmg * (1.0 - GameData.DISADV)), "down"])
+			vs_rows.append(c)
+	for c: String in u.vs:
+		if not c in vs_rows:
+			vs_rows.append(c)
+	for c in vs_rows:
+		var m: float = GameData.ADV if c in GameData.BEATS.get(u.cls, []) else (GameData.DISADV if u.cls in GameData.BEATS.get(c, []) else 1.0)
+		var gain: float = u.dmg * (m * u.vs.get(c, 1.0) - 1.0)
+		out.append(["Dmg vs " + GameData.GROUP_NAMES[c], ("+" if gain > 0.0 else "-") + _n(absf(gain)), "up" if gain > 0.0 else "down"])
+	if u.brace:
+		out.append(["Brace", "on the move", "hold"])
+	if u.shield:
+		out.append(["Shield", "arrows x" + _n(GameData.SHIELD_RANGED_IN), "shield"])
 	var best := ""
 	for s: String in shapes:
 		if best == "" or shapes[s] > shapes[best]:

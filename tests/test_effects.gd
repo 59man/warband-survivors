@@ -173,8 +173,9 @@ func test_fx_units_stay_in_id_order() -> void:
 
 
 ## The war cry is used at fixed steps (side 0 at 100, 140 (not ready) and 800, side 1 at 400) and the state compared with
-## the hash recorded on the code before this task (the cry as `buff_time`).
-const CRY_HASHES := { last_stand = 279666267, field = 512137972 }
+## the hash recorded on the code before Task 2 (the cry as `buff_time`). last_stand was 279666267 until Task 3 gave the
+## Spearman `vs cav 1.25` (its Spearmen meet the Dead's riders in these 43 s); field has no such hit in that time and kept its number.
+const CRY_HASHES := { last_stand = 3939083426, field = 512137972 }
 
 
 func test_war_cry_hash_equals_before_the_change() -> void:

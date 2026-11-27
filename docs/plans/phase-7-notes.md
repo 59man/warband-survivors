@@ -199,3 +199,78 @@ models came out byte-identical (git shows no change to them).
   times of Task 0 (mirror 142.8 s, field 69.4 s, siege 151.3 s, defence 900.0 s), the campaign line as before (turns=7
   result=loss winner=1), last line `exit=0`. (The first run found `BattleHud._ability` assigning an untyped array to an
   `Array[Dictionary]`, four `test_deploy_shapes` failures; fixed, `test_deploy_shapes` green, the full run restarted.)
+
+## Task 3: Troop traits
+
+**Built** (worktree `p7-t3`):
+- Data (`GameData.UNITS`): `sub` and `tier` on every troop (recruit levy 1, spearman spear 2, hunter bow 1, archer bow 2,
+  squire horse 1, rider heavy 2; the Dead: swarm swarm 1, charger horse 1, shooter bolt 1; Task 6 may rename the Dead's),
+  the Spearman gets `brace = true` and `vs = { cav = 1.25 }`. New `GameData.SHIELD_RANGED_IN` 0.6. The header comment
+  explains `sub`, `tier`, `brace`, `shield`, `vs`.
+- `SimUnit`: fields `brace`, `shield`, `vs` read from the block in `from_data` (no Dictionary lookup per hit beyond
+  `vs.get(t.cls, 1.0)`).
+- `Combat`: `charge_applies` treats a `brace` unit as braced against the front also while walking (standing infantry stays
+  braced, class rule unchanged); `hit_multiplier` multiplies `a.vs.get(t.cls, 1.0)` on top of the class counters; a target
+  with `shield` takes `SHIELD_RANGED_IN` from arrows that arrive in its front. New `Combat.arrival_side(a, t)` (geometry only;
+  `hit_side` calls it for melee).
+- Per-unit `armour` / `pierce` and `arc = false` needed no sim change: `from_data` already read the block's armour and
+  pierce and `BattleSim.spawn` already adds the smithy; `can_shoot` already stops a flat shooter at a wall (tests in
+  `test_armour` and `test_siege`, and `test_traits` re-checks both).
+- UI: the stat panel's "Dmg vs <class>" rows include `vs` (the Spearman's card: "Dmg vs Cavalry +2.6", was +1.5), plus a
+  "Brace" row ("on the move") and a "Shield" row ("arrows x0.6") for a unit with the trait. The battle help's counters page
+  gets one "TRAITS" line per troop with a trait, built from `GameData.UNITS` (today: the Spearman's brace and x1.25).
+
+**Differs from the plan**
+- Shield and arrows: a shot is always a front hit in `hit_side` (Task 1 and earlier), so "arrows into its front" could not
+  use it; `arrival_side` reads the geometry (the target's facing against the shooter's position) so a flank or rear arrow is
+  not cut. The shield wall's own arrow guard still counts every arrow as a front hit (unchanged, the help says so).
+- A shield does not stack with a shape's arrow guard: the lower of the two applies (shield wall 0.5 stays 0.5, not 0.3).
+  Nothing has `shield` yet (the Swordsman comes with Task 6), so this is tested on a made-up unit.
+- `vs` multiplies the counter (spear on riders: 1.5 x 1.25 = 1.875); it also applies to a ranged unit's melee hit.
+- Tests that used the Spearman as "walking infantry a charge lands on" now use the Recruit (`test_combat`: counter, moving
+  infantry, standing braced; `test_shapes`: the wall and the hollow shapes' charge numbers); the Spearman's own case is in
+  `test_combat::test_moving_infantry_is_not_braced_unless_it_has_brace` and `test_traits`. The first self-check run found
+  these five (`TESTS passed=1075 failed=5`, log `build/sc_p7t3_first.log`), the one below is the second.
+- `tests/test_classes.gd::_unit` is built from the Recruit (no traits) instead of the Spearman, so the class-pair test still
+  reads the bare counter.
+
+**Hashes moved** (only because of the Spearman's traits; `BattleSim.state_hash()` after 600 steps, seed 1, size 1):
+- Presets with Spearmen: last_stand (20), mirror (40), field (160), siege (150), defence (100), crossing (80); skirmish has none
+  and kept 1801860059.
+- Moved: last_stand 2598739633 to 3239453484, mirror 1487702040 to 3381193736 (the Spearmen meet cavalry inside 20 s).
+  Unmoved although they have Spearmen: field 1497786011, siege 1262627781, defence 154240179, crossing 1077944523 (no
+  Spearman is in contact with a rider by step 600, so neither trait is used yet).
+- War cry hash (`tests/test_effects.gd`, 1300 steps): last_stand 279666267 to 3939083426; field 512137972 unchanged.
+
+**Evidence**
+- `godot --headless --path . -s tests/run.gd -- --only=test_traits`: `TESTS passed=9 failed=0` (red first: the
+  fields did not exist). Also green: `test_classes`, `test_effects`, `test_unit_stats`, `test_armour`, `test_help`,
+  `test_no_key_hints`, `test_battle_scene`.
+- Scripted battles, size 1, before / after (winner, seconds, survivors of the human side):
+
+  | Battle | Before | After |
+  |---|---|---|
+  | mirror seed 1 | winner 1, 142.8 s | winner 1, 139.1 s |
+  | mirror seed 2 | winner 1, 92.3 s | winner 1, 74.6 s |
+  | mirror seed 3 | winner 0, 110.2 s | winner 0, 118.8 s |
+  | field seed 1 | winner 0, 69.4 s, 74 riders left | winner 0, 69.2 s, 73 riders left |
+  | field seed 2 | winner 0, 64.5 s, 76 riders left | winner 0, 64.6 s, 77 riders left |
+  | field seed 3 | winner 0, 69.3 s, 76 riders left | winner 0, 70.7 s, 75 riders left |
+
+  Every battle has the same winner; the times move by chance of contact (mirror seed 2 lost 18 s, the others a few seconds).
+  Field: the Humans lose no Spearman before or after (160 left in all six).
+- `tests/auto_resolve_check.gd` (8 shards, then the plain run): AUTO 23/24 loss_err 0.168 (before 23/24, 0.171),
+  AUTO_HOLDOUT 29/32 loss_err 0.185 (29/32, 0.177), AUTO_SIEGE 14/24 loss_err 0.226 (14/24, 0.226), AUTO_LOSER loser_err 0.157
+  (0.134). Targets (20/24, 28/32) hold: `CampaignData.AUTO_*` not re-fitted.
+- Frame time alone (only the LSP editor running): `--preset=field --seed=1 --size=1.99 --profile` step_avg 12.67 and 12.51 ms
+  (baseline 12.4, limit 13.6; PROFILE think 8.5, move 2.8, grid 0.8, orders 0.4).
+- Screenshot `build/shots/p7t3f_stats_mixed.png` (1280x800, `--preset=field --shot=build/shots/p7t3f`, Space with the whole
+  army selected: the largest type, the Spearman): the card shows "Dmg vs Cavalry +2.6" (green up arrow), "Dmg vs Ranged -0.9"
+  and a "Brace  on the move" row above "Formation"; 14 rows, the card ends above the plates as the Captain's does.
+  `p7t3f_help6.png`: the counters page with the new TRAITS line "Spearman: braced against a charge into its front even while
+  walking, x1.25 damage against Cavalry."
+- `tools/selfcheck_logged.sh build/sc_p7t3.log` (second run, after the test fixes above): `TESTS passed=1080 failed=0`, the
+  seven scripted battles (skirmish 147.3 s, last_stand 65.7 s, mirror 139.1 s, field 69.2 s, siege 151.3 s, defence 900.0 s,
+  crossing 174.4 s), `CAMPAIGN seed=1 turns=7 result=loss winner=1` as before, last line `exit=0`.
+- For Task 10: the counters help page is now full (one line is left above the Continue button at 1280x800). Each new troop
+  with a trait adds a line to "TRAITS"; Task 10 should move that block to its own page before the rosters grow.

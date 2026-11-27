@@ -15,6 +15,11 @@ const NONE: Array = [] # the counters of a unit of no class (the hero, a structu
 static func hit_side(a: SimUnit, t: SimUnit, melee := false) -> int:
 	if (a.ranged and not melee) or t.structure:
 		return FRONT
+	return arrival_side(a, t)
+
+
+## Where `a` stands round `t`, whatever `a` does: the side an arrow from it comes in at (a `shield` guards the front only).
+static func arrival_side(a: SimUnit, t: SimUnit) -> int:
 	if t.shape != "line" and GameData.SHAPES[t.shape].get("all_round", false):
 		return FRONT
 	var d := t.facing.dot(t.pos.direction_to(a.pos))
@@ -39,14 +44,19 @@ static func hit_multiplier(a: SimUnit, t: SimUnit, side := -1, melee := false) -
 		m *= GameData.ADV
 	elif a.cls in GameData.BEATS.get(t.cls, NONE):
 		m *= GameData.DISADV
+	m *= a.vs.get(t.cls, 1.0)
 	if not t.mods.has("high_dmg"):
 		m *= a.mods.get("high_dmg", 1.0)
 	if a.cls == "cav":
 		m *= a.mods.get("cav_dmg", 1.0) * t.mods.get("cav_in", 1.0)
 	if a.ranged and not melee:
 		m *= t.mods.get("ranged_in", 1.0)
+		var guard := 1.0
 		if t.shape != "line":
-			m *= _guard(a, t, side).get("ranged_in", 1.0)
+			guard = _guard(a, t, side).get("ranged_in", 1.0)
+		if t.shield and arrival_side(a, t) == FRONT:
+			guard = minf(guard, GameData.SHIELD_RANGED_IN)
+		m *= guard
 	else:
 		m *= a.mods.get("dmg_out", 1.0) # wading
 		if a.shape != "line":
@@ -58,9 +68,9 @@ static func hit_multiplier(a: SimUnit, t: SimUnit, side := -1, melee := false) -
 static func charge_applies(a: SimUnit, t: SimUnit, side := -1) -> bool:
 	if a.ranged or a.charge <= 1.0 or a.run < GameData.CHARGE_RUN or a.rest > 0.0 or a.mods.has("no_charge"):
 		return false
-	if t.cls != "inf" or t.run != 0.0:
+	if not t.brace and (t.cls != "inf" or t.run != 0.0):
 		return true
-	return (side if side >= 0 else hit_side(a, t)) != FRONT # standing infantry is braced from the front
+	return (side if side >= 0 else hit_side(a, t)) != FRONT # standing infantry (and a `brace` unit, walking or not) is braced from the front
 
 
 ## `melee`: a ranged attacker hitting a foe inside its min_reach does `melee_dmg` as a melee unit (flank and rear

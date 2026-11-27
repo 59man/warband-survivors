@@ -4,6 +4,9 @@ class_name GameData
 ## cost = hire price, recruit = the building and level that hire it ({ building, level }; none = not hired), upkeep = gold a turn per 10 troops of the type (about 0.4 % of a troop's hire price a turn; every troop has it, the hero and the structures none; Campaign.upkeep), food = how much of a troop it counts for the support (default 1; Campaign.feed), up = promotion price, next = unit it promotes to, icon = its ink picture (InkIcons.KINDS).
 ## armour = 0 to 3, pierce = 0 to 3 (default 0 both; GameData.armour_factor, ARMOUR_STEP). All 0 for now: armour comes from the smithy
 ## (CampaignData.BUILDINGS.smithy.armour, added in battle to every troop and the Captain of its faction).
+## sub = the troop's job inside its class (levy, spear, bow, horse, heavy ...), tier = 1 hired, 2 and 3 by promotion (phase 7 Rulings 5 and 6; rule code asks the trait fields below, never `sub`).
+## Traits (phase 7 Ruling 5, all optional): brace = braced against a charge into its front also while walking (standing infantry is braced anyway; Combat.charge_applies);
+## shield = arrows into its front do SHIELD_RANGED_IN of their damage (Combat.hit_multiplier); vs = { class: multiplier } extra damage against that class, on top of the class counters; arc (below) = shoots over a wall.
 
 const UNITS := {
 	"hero": {
@@ -24,6 +27,8 @@ const UNITS := {
 		icon = "sword",
 		faction = "humans",
 		cls = "inf",
+		sub = "levy",
+		tier = 1,
 		hp = 70.0,
 		dmg = 8.0,
 		reach = 1.5,
@@ -43,6 +48,10 @@ const UNITS := {
 		icon = "spear",
 		faction = "humans",
 		cls = "inf",
+		sub = "spear",
+		tier = 2,
+		brace = true,
+		vs = { cav = 1.25 },
 		hp = 130.0,
 		dmg = 15.0,
 		reach = 2.0,
@@ -58,6 +67,8 @@ const UNITS := {
 		icon = "bow",
 		faction = "humans",
 		cls = "rng",
+		sub = "bow",
+		tier = 1,
 		hp = 35.0,
 		dmg = 7.0,
 		reach = 50.0,
@@ -79,6 +90,8 @@ const UNITS := {
 		icon = "arrows",
 		faction = "humans",
 		cls = "rng",
+		sub = "bow",
+		tier = 2,
 		hp = 50.0,
 		dmg = 13.0,
 		reach = 75.0,
@@ -96,6 +109,8 @@ const UNITS := {
 		icon = "helm",
 		faction = "humans",
 		cls = "cav",
+		sub = "horse",
+		tier = 1,
 		hp = 60.0,
 		dmg = 10.0,
 		reach = 1.5,
@@ -115,6 +130,8 @@ const UNITS := {
 		icon = "lance",
 		faction = "humans",
 		cls = "cav",
+		sub = "heavy",
+		tier = 2,
 		hp = 100.0,
 		dmg = 17.0,
 		reach = 1.6,
@@ -130,6 +147,8 @@ const UNITS := {
 		icon = "skull",
 		faction = "dead",
 		cls = "inf",
+		sub = "swarm",
+		tier = 1,
 		hp = 18.0,
 		dmg = 4.0,
 		reach = 1.0,
@@ -148,6 +167,8 @@ const UNITS := {
 		icon = "tusks",
 		faction = "dead",
 		cls = "cav",
+		sub = "horse",
+		tier = 1,
 		hp = 50.0,
 		dmg = 14.0,
 		reach = 1.2,
@@ -167,6 +188,8 @@ const UNITS := {
 		icon = "eye",
 		faction = "dead",
 		cls = "rng",
+		sub = "bolt",
+		tier = 1,
 		hp = 26.0,
 		dmg = 6.0,
 		reach = 60.0,
@@ -380,6 +403,7 @@ const RANGED_REACH := 5.0
 ## A ranged shot may not cross a wall unless the shooter or its target stands on a wall-top, or the shooter has `arc`
 ## (a bow, shooting high: Hunter, Archer; not the Hexer's bolts). Arcing fire over a wall does this share of its damage.
 const ARC_DMG := 0.6
+const SHIELD_RANGED_IN := 0.6 # arrows into the front of a unit with `shield` keep this share (a shield wall's 0.5 is better: they do not stack)
 ## A flat shooter whose line is walled off and that finds nothing it may shoot waits this many seconds before it
 ## searches again (the search costs a line test per enemy in reach: 1500 blocked Hexers cost 90 ms a step at 0.2 s,
 ## 26 ms at 2 s).
