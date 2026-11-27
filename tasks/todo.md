@@ -192,9 +192,10 @@ grey-rectangle town plan, plain battle ground).
   Task 0 done (3bf4ea2; baselines in `docs/plans/phase-7-notes.md`: field profile step_avg 12.4 ms alone, limit 13.6).
   Tasks 7 (8a31a9a) and 8 (a379303) MERGED into `phase-7` (10e17bf). Task 1 MERGED (9c9199f: GameData.CLASSES, BEATS lists;
   hashes equal, 1059 tests exit 0, step_avg 12.5). Task 2 MERGED (8e7b941: EFFECTS, ABILITIES, war cry as data, a
-  tower war-cry bug fixed; 1071 tests exit 0, hashes equal; or-agent wrote the data blocks). Task 3 (troop traits,
-  tier-careful; moves the hashes of presets with spearmen) building in worktree `p7-t3`. **NEXT ACTION:** merge Task 3
-  when it reports, then Tasks 4, 5, 6 in order, then 9, 10 + 11 side by side, 12 close (merge to `main`).
+  tower war-cry bug fixed; 1071 tests exit 0, hashes equal; or-agent wrote the data blocks). Task 3 MERGED (c9ddab5: brace, shield, vs; Spearman
+  brace + x1.25 vs cavalry; last_stand / mirror hashes moved, winners unchanged; 1080 tests exit 0; AUTO 23/24 HOLDOUT
+  29/32). Task 4 (mages in the sim + `roster` preset, tier-deep) building in worktree `p7-t4`. **NEXT ACTION:** merge
+  Task 4 when it reports, then Tasks 5, 6 in order, then 9, 10 + 11 side by side, 12 close (merge to `main`).
   Use `or-agent` for the plan's "Delegation: yes" pieces.
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
   build it without an approval stop (rulings open to veto in an owner task); then ONE owner play task for 6 + 7.
