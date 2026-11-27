@@ -99,8 +99,8 @@ writes the final numbers in the notes and `docs/decisions.md`.
    | war_hound | War-Hound | cav / pack | 1 | - | 35 | 8 | 0.5 | 1.0 | 19.0 | 0 / 0 | 1.6 | 30 | 12 | cheap fast packs; vs rng 1.4, vs mage 1.4 |
    | horn_caller | Horn-Caller | inf / horn | - | - | 70 | 8 | 10.0 | 25 | 9.5 | 0 / 0 | 1.3 | 45 | 70, batch 2 | not a mage: blows `war_horn` (the old war_drum: own troops in 10 m get frenzy, speed x1.2, damage x1.15, 8 s) |
 
-   Hired: `[["brute", "war_hound"], ["centaur"], ["horn_caller"], ["colossus"]]`. The Horn-Caller is my call (the owner
-   asked whether they should have support at all; open to veto).
+   Hired: `[["brute", "war_hound"], ["centaur"], ["horn_caller"], ["colossus"]]`. The Horn-Caller stays (owner 2026-11-27:
+   "yes keep the horn caller").
 
    **The Cult (The Sallow Covenant): no cavalry, magic-heavy.** Weak, fanatical foot (high morale, fragile up close)
    carried by many priests, among them **summoners** who call demons onto the field.
