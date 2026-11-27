@@ -202,7 +202,7 @@ grey-rectangle town plan, plain battle ground).
   `ai_dps` into `SPELLS` (measured mend 11.8, rot 3.3, grave_fire 43 incl. the swarm match; data has 6 / 1 / 3), rerun
   mage_check, profile, spell screenshots, selfcheck, notes, squash into `feat: mages heal, steady, burn and curse`.
   Owner wants a new campaign map ("lifeless"; free movement like Heroes 3 / Total War, neutral armies, loot, hero levels
-  and gear): notes `docs/plans/living-map-brainstorm.md`, proposed as a new phase after phase 7. Next in the talk: battles.
+  and gear): notes `docs/plans/living-map-brainstorm.md`, proposed as a new phase after phase 7. Battles: regiments like Total War, notes `docs/plans/regiments-brainstorm.md`.
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
   build it without an approval stop (rulings open to veto in an owner task); then ONE owner play task for 6 + 7.
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
