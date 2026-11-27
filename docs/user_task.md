@@ -22,7 +22,7 @@ guesses:
 
 1. **Factions:** ~~the Beasts and the Cult get four troops each~~ **changed by you 2026-11-27: full rosters for all four
    factions**, each different in its roster: the Beasts (**The Briarhorn Kin**) have no mages and no siege but centaurs,
-   war-hounds, a Horned Colossus and a Horn-Caller (my guess: veto if they should have no support at all); the Cult (**The
+   war-hounds, a Horned Colossus and a Horn-Caller (you said keep it); the Cult (**The
    Sallow Covenant**) has no cavalry but many priests, among them summoners who call Ash Fiends and a Bound Horror onto
    the field. Both fight in quick battles until phase 8. Their troops: Ruling 1b of the plan. Rename them if you like.
 2. **Humans:** Recruit becomes Spearman or Swordsman (then Halberdier); Hunter becomes Archer or Crossbowman (then
