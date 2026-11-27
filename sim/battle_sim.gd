@@ -1099,13 +1099,15 @@ func _update(u: SimUnit) -> void:
 			and (u.mode == Mode.FREE or (u.mode == Mode.FORMATION and not u.ranged))
 		):
 			vel = u.pos.direction_to(t.pos if via == Vector2.INF else via) * speed
-		if u.cooldown <= 0.0 and dist <= rch + t.radius and (u.spell == "" or hits_melee(u, t)): # a mage only stabs
+		if u.cooldown <= 0.0 and dist <= rch + t.radius and u.spell == "":
 			if not u.ranged or can_shoot(u, t):
 				_hit(u, t)
 			else:
 				_reshoot(u)
-	if u.spell != "" and u.cooldown <= 0.0 and not u.routed:
-		_cast(u)
+	if u.spell != "" and u.cooldown <= 0.0:
+		var cast := not u.routed and _cast(u) # a mage casts first; it stabs only when it has nothing to cast
+		if not cast and t != null and hits_melee(u, t):
+			_hit(u, t)
 	if vel != Vector2.ZERO:
 		u.facing = vel.normalized()
 	elif t != null and t.pos != u.pos:
@@ -2553,7 +2555,7 @@ func _cast_buff(u: SimUnit, sp: Dictionary, rch: float) -> bool:
 ## `friendly`), each foe hit loses `morale`; skipped while own troops there are as many as foes.
 func _cast_area(u: SimUnit, sp: Dictionary, rch: float) -> bool:
 	var f := _nearest_foe(u, u.pos, rch + CELL)
-	if f == null or u.pos.distance_to(f.pos) > rch + f.radius:
+	if f == null or u.pos.distance_to(f.pos) > rch + f.radius or not can_shoot(u, f): # never through a standing wall
 		return false
 	var c: Vector2 = f.pos + u.pos.direction_to(f.pos) * sp.radius
 	var ids: Array[int] = []
@@ -2589,7 +2591,7 @@ func _cast_curse(u: SimUnit, sp: Dictionary, rch: float) -> bool:
 	var best: SimUnit = null
 	for i in _spell_ids(u.pos, rch, u.side, -1):
 		var t := units[i]
-		if best == null or _cursed_before(t, best, sp.effect, u.pos):
+		if can_shoot(u, t) and (best == null or _cursed_before(t, best, sp.effect, u.pos)): # never through a standing wall
 			best = t
 	if best == null:
 		return false
@@ -2611,7 +2613,9 @@ static func _cursed_before(a: SimUnit, b: SimUnit, effect: String, from: Vector2
 		return a.cls == "hero"
 	if a.max_hp != b.max_hp:
 		return a.max_hp > b.max_hp
-	return from.distance_squared_to(a.pos) < from.distance_squared_to(b.pos)
+	var da := from.distance_squared_to(a.pos)
+	var db := from.distance_squared_to(b.pos)
+	return da < db or (da == db and a.id < b.id)
 
 
 ## `at`: where the ring is drawn (INF: on the target).

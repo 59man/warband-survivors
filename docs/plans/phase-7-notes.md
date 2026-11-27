@@ -313,3 +313,11 @@ think 7.4, move 3.5).
 **Screenshots** looked at: `build/shots/spells_sheet.png` (one ring per spell in the `roster` battle at 40 s): mend's small
 gold rings on the healed men, steadfast's pale rings on the line, grave_fire's green ring past the foe's front, rot's small
 ring on its target. Real spell effects wait for phase 10.
+
+**Review** (tier-careful, 2026-11-27): no determinism or double-death bugs. Fixed: (Medium) a mage with a foe inside
+`min_reach` only stabbed (the stab set its cooldown first, so it never cast); now it casts first and stabs only when it has
+nothing to cast. (Low) a blast or a curse passed a standing wall; now both need `can_shoot` (flat, as a Hexer); help says
+so. (Low) the curse's tie-break ends on the unit id. Two tests added (`test_mages` 22).
+Re-tuned after the fix (mages in melee now cast): steadfast radius 8 -> **9 m** (8: 2/5, 10: 5/5), grave_fire radius
+3.5 -> **3.25 m** (3.5: swarm match 5/5, 3.0: 2/5). Final `mage_check.gd`: mend 4/5, steadfast 3/5, grave_fire 4/5, rot
+4/5, MATCH grave_fire against the swarm 3/5.

@@ -139,11 +139,11 @@ func test_steadfast_reaches_only_own_troops_in_the_circle() -> void:
 func test_grave_fire_hits_both_sides_in_the_circle_own_at_half() -> void:
 	var s := _sim()
 	var m := _at(s, "corpse_candle", 1, 100)
-	var f1 := _at(s, "spearman", 0, 70) # the nearest foe: the blast lands 3.5 m beyond it, at x 66.5
+	var f1 := _at(s, "spearman", 0, 70) # the nearest foe: the blast lands its radius (3.25 m) beyond it, at x 66.75
 	var f2 := _at(s, "spearman", 0, 68)
 	var f3 := _at(s, "spearman", 0, 69, 52.0)
 	var own := _at(s, "swarm", 1, 64.5)
-	var out := _at(s, "spearman", 0, 60) # 6.5 m off the centre
+	var out := _at(s, "spearman", 0, 60) # 6.75 m off the centre
 	var behind := _at(s, "swarm", 1, 72) # own, between the mage and the foe: outside
 	var hp := [f1.hp, f2.hp, f3.hp, own.hp, out.hp, behind.hp]
 	var mo := f2.morale
@@ -347,3 +347,35 @@ func test_a_rotting_unit_that_dies_leaves_the_effect_list() -> void:
 	s._die(t)
 	s.step()
 	T.ok(not s._fx_units.has(t), "gone after its death")
+
+
+## Review of Task 4: a foe inside min_reach must not stop a mage's spell (it stabbed for 2 forever before).
+func test_a_mage_in_melee_casts_before_it_stabs() -> void:
+	var s := _sim()
+	var m := _at(s, "rot_cantor", 1, 100)
+	var foe := _at(s, "spearman", 0, 102)
+	foe.speed = 0.0
+	var cast := false
+	for i in 30:
+		s.step()
+		for e in s.events:
+			cast = cast or (e.kind == "spell" and e.caster == m.id)
+	T.ok(cast, "the cantor curses the man beside it")
+	T.ok(foe.fx.has("rot"), "the man rots")
+
+
+## Review of Task 4: an area or curse spell from the ground never reaches through a standing wall (flat, as a Hexer).
+func test_area_and_curse_do_not_pass_a_standing_wall() -> void:
+	var siege := preload("res://tests/test_siege.gd")
+	for key in ["corpse_candle", "rot_cantor"]:
+		var s: BattleSim = siege.new().custom({ key: 1 }, { swarm = 1 }, Vector2.ZERO, Vector2.ZERO)
+		var m := s.units[0]
+		var t := s.units[1]
+		var x := s.inner.position.x
+		var y := s.gate_rect.get_center().y - 30.0
+		m.pos = Vector2(x - siege.WALL_T - 10.0, y)
+		t.pos = Vector2(x + 10.0, y)
+		var before := t.hp
+		T.ok(s.over_wall(m, t), "%s: the wall stands between them" % key)
+		T.ok(not _cast(s, m), "%s does not cast through the wall" % key)
+		T.eq(t.hp, before, "%s: the man inside is untouched" % key)

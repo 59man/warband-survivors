@@ -706,7 +706,7 @@ static func _mages_help() -> String:
 			)
 	o += _wrap(
 		(
-			"A mage casts its spell at its attack time when it has a target in reach, instead of shooting; a foe within %d m it stabs."
+			"A mage casts its spell at its attack time when it has a target in reach, instead of shooting; with nothing to cast it stabs a foe within %d m. A blast or a curse never passes a standing wall."
 			% roundi(shooter)
 		)
 		+ " Spells pass armour and the class counters, but forest, a wall-top, loose order and a shield wall's front blunt them as"
