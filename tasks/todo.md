@@ -203,7 +203,7 @@ grey-rectangle town plan, plain battle ground).
   mage_check, profile, spell screenshots, selfcheck, notes, squash into `feat: mages heal, steady, burn and curse`.
   Owner wants a new campaign map ("lifeless"; free movement like Heroes 3 / Total War, neutral armies, loot, hero levels
   and gear): notes `docs/plans/living-map-brainstorm.md`, proposed as a new phase after phase 7. Battles: regiments like Total War, notes `docs/plans/regiments-brainstorm.md`.
-  **Owner 2026-11-27: order = phase 7, then D Living map, then E Regiments (`docs/plan.md`), then 8, 9, 10. He playtests
+  **Owner 2026-11-27: order = phase 7, then D Living map, then E Regiments (`docs/plan.md`), then 8, 9, 10 (5 Research and 11 Steam Deck deferred, dropped for now). He playtests
   properly after phase 10 (Look and sound); before each new phase plan, ask him clarification questions first.**
   **NEXT ACTION:** resume phase 7 Task 4 (see above), then Tasks 5, 6, 9, 10, 11, 12.
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and

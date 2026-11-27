@@ -48,8 +48,8 @@ result, and checks the evidence itself before the next task starts (superpowers:
 | 8. Playable factions | not planned | – |
 | 9. Hero armies | not planned | – |
 | 10. Look and sound | not planned | – |
-| 5. Research (moved after 10 by the owner, 2026-11-19) | not planned | – |
-| 11. Steam Deck | not planned | – |
+| 5. Research (moved after 10 by the owner, 2026-11-19) | **deferred** (owner 2026-11-27: dropped for now) | – |
+| 11. Steam Deck | **deferred** (owner 2026-11-27: dropped for now) | – |
 
 Sizes below are rough guesses in work sessions (one session = one usage window), to be corrected as phases finish.
 
@@ -273,6 +273,8 @@ heavy art arrives here (owner asked 2026-11-14).
 
 ## Phase 5. Research
 
+**Deferred (owner 2026-11-27): dropped for now; not planned or built until he brings it back.**
+
 **Goal:** a campaign has a direction you choose.
 
 **Work:** the research tree as data with four branches (Arms, Fortification, Command, Rule); war college and
@@ -287,6 +289,9 @@ computer researching.
 not deep enough yet for a proper research tree. Until then troops and upgrades unlock by buildings.
 
 ## Phase 11. Steam Deck
+
+**Deferred (owner 2026-11-27): dropped for now; not planned or built until he brings it back.** The rule that new features
+get no gamepad path still holds (keep the existing pad bindings working).
 
 **Goal:** it plays well on the Deck.
 
