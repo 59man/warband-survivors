@@ -238,7 +238,10 @@ grey-rectangle town plan, plain battle ground).
   (computer holds shooters/mages back): look at it in Task 16. Now 13d (Cult, worktree `p7-t13d`) and 14 (Mangonel,
   `p7-t14`, also finds why full siege_balance prints nothing) run SIDE BY SIDE (both tier-deep; 15 needs the Cult, so it
   follows 13d).
-  **Owner 2026-11-28: stop after the running tasks (13d, 14) are merged; do not start 15 until he says.**
+  **Owner 2026-11-28: "stop right now".** Agents 13d and 14 STOPPED mid-task (nothing committed); their half-done work is
+  UNCOMMITTED in worktrees `p7-t13d` and `p7-t14` (both from 47d319d), with notes in each worktree's
+  docs/plans/phase-7-notes.md if written. To resume: read each `git diff`, then restart the task in the same worktree
+  (brief: continue from the diff) or reset it. Do not start 15 until the owner says.
   **NEXT ACTION:** check + merge 13d and 14 into `phase-7`; then 15 quick battle builder (tier-careful); then 16 close
   (Part 2 review, merge, owner play task for phase 7).
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
