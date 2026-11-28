@@ -1467,6 +1467,514 @@ def gravedigger(m):
     shovel(m, hr, V((.12, -.55, .82)), back=.30, front=.62)
 
 
+# ---------------- The Cult (phase 7 Task 13c)
+# Sallow robes, ash and fire, penitent chains. Everything lives in this block: the palette entries, the emissive
+# hook for "ember", the helpers (all named cult_*) and the 14 models. The Cult is drawn as "enemy" art like the Dead.
+PALETTE.update({
+    "sallow": ("#a39650", 1.0, 0.0),       # sickly yellow-ochre wool, the Covenant's robe
+    "sallow_dark": ("#6b6235", 1.0, 0.0),  # the same, soot-stained
+    "ash": ("#9b9791", 1.0, 0.0),          # grey ash, plate rubbed with it
+    "char": ("#2b2623", 0.9, 0.1),         # burnt black cloth and iron
+    "ember": ("#ff6a1c", 0.5, 0.0),        # fire (emissive in the previews)
+    "ember_hot": ("#ffc23a", 0.5, 0.0),    # the white-yellow heart of a flame
+    "demon": ("#7a3022", 0.9, 0.0),        # scorched red-brown demon hide
+    "horror": ("#6a5362", 0.9, 0.0),       # bruise-purple hide of the Bound Horror
+})
+_mat_plain = mat
+
+
+def mat(name):
+    fresh = name not in _mats
+    m = _mat_plain(name)
+    if fresh and name in ("ember", "ember_hot"):
+        for n in m.node_tree.nodes:
+            if n.type == "BSDF_PRINCIPLED":
+                n.inputs["Emission Color"].default_value = (*lin(PALETTE[name][0]), 1.0)
+                n.inputs["Emission Strength"].default_value = 3.0
+    return m
+
+
+def cult_flame(m, c, h=.30, r=.07):
+    """A small flame standing at c: an orange cone with a yellow heart."""
+    c = V(c)
+    m.lathe([(0, -.02), (r, 0), (r * .8, h * .35), (r * .4, h * .7), (0, h)], 5, "ember", X(c))
+    m.lathe([(r * .5, 0), (r * .35, h * .3), (0, h * .62)], 5, "ember_hot", X(c + V((0, 0, .01))))
+
+
+def cult_chain(m, a, b, sag=.10, n=7, r=.012, mat_="steel"):
+    """A chain hanging between a and b: short links along a sagging curve."""
+    a, b = V(a), V(b)
+    pts = [a + (b - a) * (i / n) - V((0, 0, sag * 4 * (i / n) * (1 - i / n))) for i in range(n + 1)]
+    for p, q in zip(pts, pts[1:]):
+        m.limb(p, q, r, r, mat_, n=4)
+
+
+def cult_robe(m, robe="sallow", hem=.30, waist=.15, sh=.20, stoop=0.0, hemmat="ash", n=8, top=1.42):
+    """A long robe with a ragged hem and an ash-stained band, shoulders pitched forward by `stoop`."""
+    jit = (0, .10, .03, .16, .05, .12, .0, .08)
+    bot = [p + V((0, 0, jit[i % len(jit)])) for i, p in enumerate(ring(0, .02, 0, hem, hem * .86, n))]
+    mid = ring(0, .02, .16, hem * .9, hem * .78, n)
+    m.loft([bot, mid, ring(0, -stoop * .2, .85, waist, waist * .75, n), ring(0, -stoop * .6, 1.28, sh, sh * .62, n),
+            ring(0, -stoop, top, .09, .08, n)], [hemmat, robe, robe, robe])
+
+
+def cult_staff(m, base, top, mat_="wood", r=.026):
+    m.limb(base, top, r, r * .8, mat_, n=6)
+
+
+def cult_brazier(m, top, s=1.0):
+    """An iron fire-bowl on three claws, burning, with its centre at `top`."""
+    t = V(top)
+    m.lathe([(.05 * s, -.12 * s), (.15 * s, -.04 * s), (.19 * s, .03 * s), (.16 * s, .04 * s)], 8, "rust", X(t))
+    for a in (0, 2.1, 4.2):
+        p = V((.17 * s * cos(a), .17 * s * sin(a), 0))
+        m.limb(t + p * .8 + V((0, 0, .02 * s)), t + p * 1.25 + V((0, 0, .22 * s)), .022 * s, .01 * s, "rust", n=3)
+    cult_flame(m, t + V((0, 0, .03 * s)), h=.46 * s, r=.15 * s)
+    cult_flame(m, t + V((.08 * s, .04 * s, .03 * s)), h=.30 * s, r=.08 * s)
+
+
+def cult_torch(m, hand, d, length=.55):
+    """A torch held in the fist along d: wood, a pitch-black wrapped head and a flame."""
+    g, d = V(hand), V(d).normalized()
+    m.limb(g - d * .12, g + d * length, .022, .02, "wood", n=5)
+    top = g + d * length
+    m.limb(top - d * .04, top + d * .13, .045, .06, "char", n=5)
+    cult_flame(m, top + d * .12, h=.34, r=.075)
+
+
+def cult_spikeball(m, c, r=.085):
+    c = V(c)
+    m.blob(c, r, "steel", n=6, flat=.8)
+    for d in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)):
+        m.limb(c + V(d) * r * .8, c + V(d) * r * 1.9, .028, 0, "rust", n=3)
+
+
+def cult_horns(m, c, sx_out=.12, up=.30, r=.035, mat_="bone"):
+    """A pair of horns curving up and out from c."""
+    c = V(c)
+    for sx in (L, R):
+        a = c + V((sx * .05, 0, 0))
+        b = c + V((sx * sx_out, .0, up * .5))
+        t = c + V((sx * sx_out * 1.4, -.03, up))
+        m.limb(a, b, r, r * .7, mat_, n=4)
+        m.limb(b, t, r * .7, 0, mat_, n=4)
+
+
+def cult_ring(m, r=.55, bars=6, mat_="char"):
+    """A summoning circle on the ground: a low iron ring with lit rune bars, seen from above like a coin."""
+    seg = 16
+    for i in range(seg):  # boxes along the circle (a lathe would close the middle with a disc)
+        a = (i + .5) * 2 * pi / seg
+        m.box(V(((r - .035) * cos(a), (r - .035) * sin(a), .011)), (2 * pi * r / seg * 1.05, .07, .022), mat_, rot=(0, 0, a + pi / 2))
+    for i in range(bars):
+        a = i * 2 * pi / bars
+        c = V(((r - .035) * cos(a), (r - .035) * sin(a), .024))
+        m.box(c, (.035, .06, .012), "ember", rot=(0, 0, a + pi / 2))
+
+
+# ---------------------------------------------------------------- the foot
+@unit("zealot", "Zealot", "enemy")
+def zealot(m):
+    m.scale = FOOT
+    # a frenzied levy in a sallow smock to the shin, a burlap hood, a cleaver and a torch, a team sash across the chest
+    legs(m, trousers=("sallow_dark", "sallow"), boots=("cloth_dark", "mud"), stance=.16, fy=(-.11, .11), r=.066)
+    torso(m, ["sallow", "sallow", "sallow"], bulk=.98)
+    skirt(m, "sallow", 1.02, .46, .16, .12, flare=1.3, jit=(0, .09, .02, .13, .04, .10, .01, .07))
+    belt(m, "leather", w=.31, d=.21)
+    m.limb((.17, -.12, 1.43), (-.14, -.13, .99), .045, .045, "team", wide=(1.2, .35))
+    skirt(m, "team", 1.52, 1.28, .17, .12, flare=1.55, mud=None, jit=(0, .06, .02, .09, .0, .05, .08, .03))
+    head(m, 1.60)
+    hood(m, "sallow_dark", 1.61)
+    m.box((0, -.105, 1.60), (.13, .02, .03), "mud")  # eye slit
+    hand = arm(m, R, (-.28, -.20, 1.14), "sallow", "bone", "skin", r=.05)
+    m.limb(hand - V((0, 0, .06)), hand + V((0, -.05, .42)), .02, .018, "wood", n=4)  # cleaver haft
+    m.plate([(0, .0), (-.02, .26), (.12, .30), (.20, .22), (.18, .0)], .02, "steel", X(hand + V((0, -.06, .30))) @ RZ)
+    hl = arm(m, L, (.27, -.32, 1.34), "sallow", "bone", "skin", r=.05, hint=(.5, .2, -1))
+    cult_torch(m, hl, V((0, -.10, 1)), length=.50)
+
+
+@unit("flagellant", "Flagellant", "enemy")
+def flagellant(m):
+    m.scale = FOOT
+    # half naked and scarred, chains wound round the chest, a spiked flail on a chain; a team rag round the hips and head
+    legs(m, trousers=("sallow_dark", "sallow_dark"), boots=("mud", "cloth_dark"), stance=.17, fy=(-.12, .11), r=.07)
+    torso(m, ["sallow_dark", "skin", "skin"], bulk=1.02)
+    for z, a in ((1.18, .2), (1.30, -.2), (1.40, .15)):  # scars
+        m.box((0, -.125, z), (.24, .02, .02), "demon", rot=(0, a, 0))
+    cult_chain(m, (.18, -.12, 1.44), (-.16, -.13, 1.04), sag=.0, n=5, r=.016)
+    cult_chain(m, (-.18, -.12, 1.44), (.16, -.13, 1.04), sag=.0, n=5, r=.016)
+    belt(m, "steel", w=.34, d=.23)
+    skirt(m, "team", 1.00, .52, .16, .12, flare=1.35, jit=(0, .10, .03, .15, .05, .12, .0, .08))  # loincloth
+    skirt(m, "team", 1.54, 1.34, .16, .11, flare=1.5, mud=None, jit=(0, .05, .02, .08, .0, .04, .06, .02))
+    head(m, 1.60)
+    m.lathe([(.12, -.03), (.125, .03), (.08, .09), (0, .11)], 6, "team", X((0, -.01, 1.65)))  # headcloth
+    m.limb((0, .10, 1.68), (0, .26, 1.45), .05, 0, "team", n=4)
+    m.limb((0, -.01, 1.62), (0, -.01, 1.72), .12, .10, "steel", n=6)  # spiked iron band
+    for a in range(5):
+        m.limb((.11 * cos(a * 1.26), -.01 + .11 * sin(a * 1.26), 1.70), (.15 * cos(a * 1.26), -.01 + .15 * sin(a * 1.26), 1.80), .015, 0, "rust", n=3)
+    hand = arm(m, R, (-.26, -.22, 1.46), "skin", "skin", "steel", r=.052, hint=(-.5, .2, -1))  # whirling the flail overhead
+    m.limb(hand, hand + V((-.02, -.04, .30)), .022, .02, "wood", n=4)
+    cult_chain(m, hand + V((-.02, -.04, .30)), (.05, -.60, 1.95), sag=.0, n=5, r=.012)
+    cult_spikeball(m, (.05, -.66, 1.95))
+    arm(m, L, (.30, -.22, 1.12), "skin", "steel", "steel", r=.052, hint=(.5, .2, -1))
+    m.limb((.20, -.15, 1.05), (.34, -.12, .55), .012, .012, "steel", n=3)  # a loose chain from the left fist
+
+
+@unit("ashguard", "Ashguard", "enemy")
+def ashguard(m):
+    m.scale = FOOT
+    # plate rubbed with ash under a sallow tabard, a closed bucket helm with bone horns, a tall team shield with a lit sigil
+    legs(m, trousers=("sallow_dark", "sallow_dark"), shin=("ash", "ash"), boots=("char", "char"), stance=.18, fy=(-.13, .11))
+    torso(m, ["ash", "ash", "ash"], bulk=1.10, d=.13)
+    skirt(m, "sallow_dark", 1.03, .66, .18, .13, n=6, flare=1.22, jit=(0, .06, .02, .08, .01, .05))
+    tabard(m, "sallow", zt=1.46, zb=.58, w=.16)
+    skirt(m, "team", 1.52, 1.30, .20, .14, n=8, flare=1.45, mud=None, jit=(0, .06, .02, .08, .0, .05, .03, .06))
+    belt(m, "leather", w=.37, d=.25)
+    m.limb((0, 0, 1.47), (0, 0, 1.58), .17, .13, "ash", n=6)
+    head(m, 1.62)
+    m.lathe([(.15, -.10), (.155, .05), (.13, .13), (.07, .19), (0, .20)], 6, "char", X((0, -.01, 1.65)))  # bucket helm
+    m.box((0, -.155, 1.66), (.15, .02, .03), "mud")
+    cult_horns(m, (0, -.01, 1.80), sx_out=.14, up=.22, r=.03)
+    m.blob((-.32, 0, 1.47), (.14, .12, .09), "ash", n=6)
+    hand = arm(m, R, (-.27, -.30, 1.20), "ash", "char", "char", r=.056)
+    sword(m, hand, V((0, -.45, .90)), blade=.74, mat_="char")
+    arm(m, L, (.28, -.30, 1.08), "ash", "char", "char", r=.056)
+    shield_heater(m, (.31, -.38, 1.04), w=.26, h=.42, rim="char")
+    m.plate([(0, .20), (.07, .0), (0, -.20), (-.07, .0)], .02, "ember", X((.31, -.43, 1.06)))  # the sigil
+
+
+@unit("pyre_warden", "Pyre Warden", "enemy")
+def pyre_warden(m):
+    m.scale = FOOT * 1.07
+    # the Covenant's champion: burnt black plate, spiked pauldrons, a flaming crest, a pyre-hook with a burning cage
+    legs(m, trousers=("char", "char"), shin=("char", "char"), boots=("char", "rust"), stance=.19, fy=(-.13, .12), r=.084)
+    torso(m, ["char", "char", "char"], bulk=1.18, d=.135)
+    cult_chain(m, (.20, -.14, 1.44), (-.18, -.15, 1.06), sag=.0, n=5, r=.02)
+    skirt(m, "char", 1.03, .58, .19, .14, n=6, flare=1.25, jit=(0, .05, .02, .07, .0, .06))
+    tabard(m, "sallow_dark", zt=1.47, zb=.44, w=.17)
+    skirt(m, "team", 1.50, 1.18, .22, .15, n=8, flare=1.6, mud=None, jit=(0, .06, .02, .08, .0, .05, .03, .06))
+    belt(m, "leather", w=.40, d=.26)
+    m.limb((0, 0, 1.47), (0, 0, 1.60), .18, .14, "char", n=6)
+    head(m, 1.63)
+    m.lathe([(.15, -.10), (.16, .04), (.13, .13), (0, .20)], 6, "char", X((0, -.01, 1.65)))
+    m.box((0, -.155, 1.66), (.16, .02, .03), "ember")
+    cult_flame(m, (0, -.01, 1.84), h=.34, r=.08)  # the crest burns
+    for sx in (L, R):
+        m.blob((sx * .34, 0, 1.47), (.16, .14, .10), "char", n=6)
+        m.limb((sx * .36, 0, 1.52), (sx * .44, -.02, 1.76), .045, 0, "rust", n=4)
+    d = V((0, -.26, .96)).normalized()
+    p0 = V((-.04, -.20, .90))
+    arm(m, R, p0 + d * .15, "char", "char", "steel", r=.058)
+    arm(m, L, p0 + d * .45, "char", "char", "steel", r=.058)
+    cult_staff(m, p0 - d * .70, p0 + d * 1.75, "wood", .03)
+    cult_brazier(m, p0 + d * 1.85, s=.85)
+
+
+@unit("slinger", "Ash Slinger", "enemy")
+def slinger(m):
+    m.scale = FOOT * .97
+    # a ragged skirmisher with a team hood, a sling whirling over his head, a bag of ash-pots on the hip
+    legs(m, trousers=("sallow", "sallow_dark"), boots=("leather", "cloth_dark"), stance=.15, fy=(-.10, .12), r=.064)
+    torso(m, ["sallow", "sallow", "sallow"], bulk=.92)
+    belt(m, "cloth_dark", w=.30, d=.20)
+    skirt(m, "sallow", 1.0, .62, .14, .10, flare=1.25, jit=(0, .08, .02, .06, .1, .01, .05, .09))
+    skirt(m, "team", 1.52, 1.24, .17, .12, flare=1.6, mud=None, jit=(0, .1, .03, .12, .05, .09, .02, .07))
+    head(m, 1.60)
+    hood(m, "team", 1.62)
+    m.blob((.20, -.12, .86), (.09, .07, .10), "leather", n=5)  # pouch of ash-pots
+    for k in range(3):
+        m.blob((.20 + (k - 1) * .04, -.14, .98 + (k % 2) * .02), .03, "char", n=4)
+    hand = arm(m, R, (-.22, -.10, 1.94), "sallow", "bone", "skin", r=.046, hint=(-.3, .2, 1))
+    top = hand + V((.0, -.02, .02))
+    pouch = V((.30, -.18, 2.14))
+    cult_chain(m, top, pouch, sag=.0, n=3, r=.008, mat_="leather")
+    cult_chain(m, top + V((-.02, 0, .03)), pouch + V((.02, .02, .0)), sag=.06, n=3, r=.008, mat_="leather")
+    m.blob(pouch, (.05, .045, .035), "leather", n=5)
+    m.blob(pouch + V((0, -.02, .0)), .03, "char", n=4)
+    arm(m, L, (.20, -.30, 1.16), "sallow", "cloth_dark", "skin", r=.046, hint=(.5, .2, -1))
+    m.blob((.20, -.32, 1.18), .035, "char", n=4)  # a stone ready in the left hand
+
+
+@unit("penitent_xbow", "Penitent Crossbow", "enemy")
+def penitent_xbow(m):
+    m.scale = FOOT
+    # a penitent: the tall pointed hood with eye slits in the band's colour, chains hung over a padded sallow coat
+    legs(m, trousers=("sallow_dark", "sallow_dark"), shin=("leather", "leather"), boots=("leather", "leather"), stance=.17, fy=(-.11, .11))
+    torso(m, ["padded", "sallow", "sallow"], bulk=1.06)
+    skirt(m, "sallow", 1.04, .54, .17, .125, n=6, flare=1.24, jit=(0, .05, .1, .02, .07, .0))
+    cult_chain(m, (.17, -.12, 1.43), (.06, -.13, 1.0), sag=.04, n=4, r=.016)
+    cult_chain(m, (-.17, -.12, 1.43), (-.06, -.13, 1.0), sag=.04, n=4, r=.016)
+    cult_chain(m, (-.18, -.13, 1.30), (.18, -.13, 1.30), sag=.08, n=6, r=.016)
+    skirt(m, "team", 1.50, 1.24, .20, .13, n=8, flare=1.5, mud=None, jit=(0, .06, .02, .08, .0, .05, .03, .06))
+    belt(m, "leather", w=.35, d=.24)
+    head(m, 1.62)
+    m.lathe([(.125, -.06), (.13, .02), (.09, .14), (.04, .34), (0, .50)], 6, "team", X((0, -.01, 1.64)))  # the tall hood
+    m.box((0, -.115, 1.63), (.13, .02, .03), "mud")
+    m.limb((0, -.01, 1.43), (0, -.01, 1.60), .15, .12, "team", n=6)
+    quiver(m, (.20, .14, .78), (.14, .10, 1.10), r=.065, arrows=3)
+    crossbow(m, (-.12, .06, 1.37), V((0, -1, -.02)))
+    arm(m, R, (-.12, -.16, 1.31), "sallow", "padded", "leather", r=.05)
+    arm(m, L, (.10, -.52, 1.30), "sallow", "padded", "leather", r=.05, hint=(0, .3, -1))
+
+
+# ---------------------------------------------------------------- the priests
+@unit("pyre_priest", "Pyre Priest", "enemy")
+def pyre_priest(m):
+    m.scale = FOOT * 1.03
+    # a tall robed priest: a charred hem, a team mantle, a staff with a roaring brazier held high, a flame in the free palm
+    cult_robe(m, "sallow", .31, .16, .21, stoop=.04, hemmat="char")
+    m.box((0, -.150, .74), (.16, .02, .64), "team", rot=(.06, 0, 0))
+    skirt(m, "team", 1.42, 1.04, .22, .15, cy=-.05, n=8, flare=1.6, mud=None, jit=(0, .08, .02, .1, .04, .09, .0, .06))
+    with m.at((0, -.04, 0)):
+        head(m, 1.60)
+        hood(m, "char", 1.61)
+    m.box((0, -.145, 1.60), (.10, .02, .03), "ember")
+    hand = V((-.27, -.34, 1.18))
+    arm(m, R, hand, "sallow", "ash", "skin", r=.05, hint=(-.5, .4, -1))
+    cult_staff(m, (-.27, -.30, 0), (-.27, -.38, 2.30))
+    cult_brazier(m, (-.27, -.38, 2.36), s=1.15)
+    hl = V((.26, -.44, 1.34))
+    arm(m, L, hl, "sallow", "ash", "skin", r=.05, hint=(.5, .4, -1))
+    cult_flame(m, hl + V((0, -.02, .08)), h=.26, r=.06)
+    m.blob((.18, -.16, .90), (.05, .045, .055), "bone", n=5)
+
+
+@unit("veiled_seer", "Veiled Seer", "enemy")
+def veiled_seer(m):
+    m.scale = FOOT
+    # a seer in a dark robe, the face lost behind a long veil in the band's colour; a short staff with a staring eye
+    cult_robe(m, "sallow_dark", .30, .15, .20, stoop=.02, hemmat="char")
+    m.box((0, -.145, .78), (.12, .02, .68), "sallow", rot=(.05, 0, 0))
+    skirt(m, "sallow", 1.44, 1.08, .21, .14, n=8, flare=1.5, mud=None, jit=(0, .08, .02, .1, .04, .09, .0, .06))
+    head(m, 1.60)
+    hood(m, "sallow_dark", 1.61)
+    m.plate([(-.13, .14), (.13, .14), (.18, -.30), (.09, -.34), (0, -.26), (-.09, -.35), (-.18, -.28)], .02, "team", X((0, -.135, 1.57)))  # veil
+    m.plate([(-.20, .0), (.20, .0), (.26, -.42), (0, -.34), (-.26, -.40)], .02, "team", X((0, .08, 1.50)))  # veil behind
+    hand = V((-.28, -.30, 1.10))
+    arm(m, R, hand, "sallow_dark", "bone", "bone", r=.05, hint=(-.5, .4, -1))
+    cult_staff(m, (-.28, -.26, .42), (-.28, -.32, 1.78))
+    eye = V((-.28, -.32, 1.88))
+    m.blob(eye, .10, "bone", n=6)
+    m.blob(eye + V((0, -.085, 0)), (.045, .02, .045), "char", n=5)
+    for a in (0, 2.1, 4.2):
+        m.limb(eye - V((0, 0, .06)), eye + V((.10 * cos(a), .10 * sin(a), -.16)), .02, 0, "rust", n=3)
+    hl = V((.24, -.48, 1.32))
+    arm(m, L, hl, "sallow_dark", "bone", "bone", r=.05, hint=(.5, .4, -1))
+    for k in (-1, 0, 1):  # an open hand, fingers spread to curse
+        m.limb(hl, hl + V((k * .04, -.10, .08)), .012, 0, "bone", n=3)
+
+
+@unit("ember_mother", "Ember Mother", "enemy")
+def ember_mother(m):
+    m.scale = FOOT * .96
+    # a bent old woman in a huge team shawl, grey hair loose, cradling a bowl of embers in both hands, charms on a cord
+    cult_robe(m, "sallow", .33, .17, .22, stoop=.12, hemmat="ash")
+    skirt(m, "team", 1.44, .84, .26, .18, cy=-.10, n=8, flare=1.55, mud=None, jit=(0, .10, .02, .14, .05, .12, .0, .09))
+    with m.at((0, -.12, 0)):
+        head(m, 1.56, "skin")
+        m.lathe([(.12, -.05), (.125, .02), (.09, .09), (0, .12)], 6, "ash", X((0, -.01, 1.60)))  # grey hair
+        m.plate([(-.10, .0), (.10, .0), (.09, -.42), (0, -.34), (-.09, -.44)], .02, "ash", X((0, .09, 1.58)))
+    hl, hr = V((.15, -.44, 1.08)), V((-.15, -.44, 1.08))
+    arm(m, L, hl, "sallow", "skin", "skin", r=.048, hint=(.5, .4, -1))
+    arm(m, R, hr, "sallow", "skin", "skin", r=.048, hint=(-.5, .4, -1))
+    m.lathe([(.04, -.07), (.12, -.03), (.15, .03), (.13, .05)], 8, "rust", X((0, -.46, 1.10)))
+    m.blob((0, -.46, 1.14), (.12, .12, .06), "ember", n=6)
+    cult_flame(m, (0, -.46, 1.14), h=.24, r=.07)
+    cult_chain(m, (.14, -.19, 1.40), (-.14, -.19, 1.40), sag=.14, n=6, r=.012, mat_="bone")
+    for k in range(3):
+        m.blob((-.07 + k * .07, -.20, 1.24 + (k % 2) * .03), .03, "bone", n=4)
+
+
+@unit("fiend_caller", "Fiend-Caller", "enemy")
+def fiend_caller(m):
+    m.scale = FOOT
+    # a summoner on a lit circle: black robe with sallow trim, a horned skull mask, one hand up with a hooked bone staff
+    cult_ring(m, r=.62)
+    cult_robe(m, "char", .30, .15, .20, stoop=.03, hemmat="sallow_dark")
+    m.box((0, -.145, .78), (.13, .02, .66), "sallow", rot=(.05, 0, 0))
+    skirt(m, "team", 1.43, 1.10, .22, .15, cy=-.03, n=8, flare=1.55, mud=None, jit=(0, .08, .02, .1, .04, .09, .0, .06))
+    head(m, 1.60, "bone")
+    m.lathe([(.125, -.08), (.13, 0), (.10, .10), (0, .15)], 6, "char", X((0, 0, 1.60)))  # hood behind the mask
+    m.box((0, -.105, 1.60), (.10, .02, .035), "ember")
+    cult_horns(m, (0, -.03, 1.70), sx_out=.20, up=.40, r=.035)
+    hand = V((-.28, -.36, 1.50))
+    arm(m, R, hand, "char", "sallow_dark", "bone", r=.05, hint=(-.5, .4, -1))
+    cult_staff(m, (-.28, -.32, .30), (-.28, -.40, 2.15), "bone")
+    m.limb((-.28, -.40, 2.15), (-.16, -.46, 2.34), .03, 0, "bone", n=3)
+    m.limb((-.28, -.40, 2.15), (-.40, -.46, 2.34), .03, 0, "bone", n=3)
+    m.blob((-.28, -.40, 2.12), .06, "ember", n=5)
+    hl = V((.34, -.36, 1.22))
+    arm(m, L, hl, "char", "sallow_dark", "bone", r=.05, hint=(.5, .4, -1))
+    cult_chain(m, hl, (.46, -.55, .03), sag=.10, n=6, r=.012)  # a leash trailing to the circle
+    m.blob((.46, -.55, .05), (.05, .05, .04), "rust", n=4)
+
+
+@unit("horror_binder", "Horror-Binder", "enemy")
+def horror_binder(m):
+    m.scale = FOOT * 1.08
+    # a heavy bound-iron summoner: a spiked crown, chains in both fists running taut to stakes in a wide lit circle
+    cult_ring(m, r=.95, bars=8)
+    cult_robe(m, "char", .34, .18, .24, stoop=.04, hemmat="sallow_dark")
+    m.box((0, -.165, .78), (.16, .02, .66), "sallow", rot=(.05, 0, 0))
+    skirt(m, "team", 1.44, 1.02, .25, .17, cy=-.04, n=8, flare=1.6, mud=None, jit=(0, .08, .02, .1, .04, .09, .0, .06))
+    cult_chain(m, (-.20, -.15, 1.38), (.20, -.15, 1.0), sag=.0, n=5, r=.02)
+    for sx in (L, R):
+        m.blob((sx * .34, 0, 1.46), (.16, .14, .10), "rust", n=6)
+        m.limb((sx * .36, 0, 1.52), (sx * .42, -.02, 1.72), .04, 0, "rust", n=4)
+    head(m, 1.60, "skin")
+    m.lathe([(.14, -.10), (.15, .02), (.12, .12), (.06, .17), (0, .18)], 6, "char", X((0, -.01, 1.62)))
+    m.box((0, -.15, 1.62), (.13, .02, .03), "ember")
+    for a in range(7):  # the iron crown
+        ca = a * 2 * pi / 7
+        m.limb((.14 * cos(ca), -.01 + .14 * sin(ca), 1.76), (.17 * cos(ca), -.01 + .17 * sin(ca), 1.98), .03, 0, "rust", n=3)
+    sx_hands = ((R, (-.46, -.48, 1.12)), (L, (.46, -.48, 1.12)))
+    for sx, h in sx_hands:
+        arm(m, sx, h, "char", "rust", "rust", r=.058, hint=(sx * .5, .4, -1))
+        stake = V((sx * .86, -.50, .02))
+        cult_chain(m, h, stake + V((0, 0, .1)), sag=.04, n=7, r=.016)
+        m.limb(stake, stake + V((0, 0, .34)), .04, .025, "rust", n=4)
+        m.blob(stake + V((0, 0, .34)), .05, "ember", n=5)
+    m.box((0, -.36, .98), (.18, .05, .22), "leather", rot=(.2, 0, 0))  # a chained tome at the belt
+    m.box((0, -.39, .98), (.04, .02, .20), "steel")
+
+
+# ---------------------------------------------------------------- the demons and the engine
+@unit("ash_fiend", "Ash Fiend", "enemy")
+def ash_fiend(m):
+    # a small burning clawed demon: hunched on bent legs, long arms, horns, a mane of fire along the spine, a team sash
+    for sx, fy in ((L, -.12), (R, .08)):
+        hip, ank = V((sx * .10, .10, .62)), V((sx * .14, fy, .05))
+        kn, _ = ik(hip, ank, .34, .34, (0, -1, 0))
+        m.limb(hip, kn, .075, .055, "demon")
+        m.limb(kn, ank, .055, .035, "char")
+        for k in (-1, 0, 1):
+            m.limb(ank, ank + V((sx * .02 + k * .035, -.15, -.04)), .025, 0, "bone", n=3)  # clawed toes
+    m.loft([ring(0, .12, .62, .12, .10, 6), ring(0, .02, .84, .13, .10, 6), ring(0, -.10, 1.02, .19, .12, 6), ring(0, -.20, 1.08, .15, .10, 6)],
+           ["demon", "demon", "char"])
+    m.blob((0, .02, 1.10), (.15, .13, .10), "char", n=5)  # hump
+    for i, (y, z) in enumerate(((.10, 1.18), (.0, 1.20), (.16, 1.00))):  # the flame mane
+        cult_flame(m, (0, y, z), h=.30 - i * .04, r=.07)
+    m.blob((0, -.32, .98), (.10, .12, .10), "demon", n=6)  # head
+    m.blob((0, -.38, .94), (.07, .07, .045), "ember", n=5)   # the burning maw
+    m.blob((.05, -.42, 1.02), .02, "ember_hot", n=4)
+    m.blob((-.05, -.42, 1.02), .02, "ember_hot", n=4)
+    cult_horns(m, (0, -.30, 1.04), sx_out=.12, up=.26, r=.03, mat_="char")
+    skirt(m, "team", .80, .50, .12, .10, cy=.10, n=6, flare=1.3, mud=None, jit=(0, .12, .03, .09, .05, .1))  # rag loincloth
+    m.limb((.15, -.20, 1.08), (-.12, .0, .74), .04, .04, "team", wide=(1, .4))  # sash across the chest
+    m.limb((-.16, .0, .76), (-.30, .20, .30), .03, 0, "demon", n=4)  # tail
+    for sx in (L, R):
+        sh = V((sx * .21, -.14, 1.00))
+        el, hand = ik(sh, V((sx * .22, -.50, .50)), .30, .32, (sx * .8, .4, -.5))
+        m.limb(sh, el, .06, .045, "demon")
+        m.limb(el, hand, .045, .035, "char")
+        m.limb(el - V((0, 0, .0)) + V((sx * .02, 0, 0)), el + V((sx * .02, 0, 0)), .052, .052, "team", n=4)  # cloth wrap on the arm
+        for k in (-1, 0, 1):
+            m.limb(hand, hand + V((k * .035, -.17, -.06)), .022, 0, "bone", n=3)  # claws
+
+
+@unit("bound_horror", "Bound Horror", "enemy")
+def bound_horror(m):
+    # a huge bruise-hided demon in iron: a horned skull, burning eyes and chest, arms to the knees in shackles trailing
+    # chains, a team-coloured harness across the chest and cloth wrapped round the arms; about 3.7 m at the horns
+    for sx, fy in ((L, -.25), (R, .10)):
+        hip, ank = V((sx * .42, .10, 1.50)), V((sx * .50, fy, .16))
+        kn, _ = ik(hip, ank, .85, .85, (0, -1, 0))
+        m.limb(hip, kn, .30, .22, "horror")
+        m.limb(kn, ank, .22, .17, "horror")
+        m.box(ank + V((0, -.12, -.06)), (.42, .60, .20), "char")
+        for k in (-1, 0, 1):
+            m.limb(ank + V((k * .12, -.30, -.04)), ank + V((k * .14, -.52, -.10)), .05, 0, "bone", n=3)
+    m.loft([ring(0, .10, 1.45, .46, .34, 8), ring(0, .0, 1.95, .55, .38, 8), ring(0, -.14, 2.55, .80, .46, 8), ring(0, -.30, 2.95, .62, .40, 8)],
+           ["horror", "horror", "horror"])
+    m.blob((0, .22, 2.70), (.60, .42, .40), "horror", n=6)  # hunched back
+    for k, (x, z) in enumerate(((-.3, 3.04), (0, 3.18), (.3, 3.04))):
+        m.limb((x, .28, z - .35), (x, .34, z + .35), .10, 0, "char", n=4)  # spines
+    m.blob((0, -.50, 2.62), (.34, .08, .30), "ember", n=6)  # burning chest
+    # head: horned skull, jaw, burning eyes
+    m.blob((0, -.58, 3.05), (.26, .30, .26), "bone", n=6)
+    m.limb((0, -.74, 2.92), (0, -.92, 2.68), .15, .09, "bone", n=5)
+    for sx in (L, R):
+        m.blob((sx * .11, -.82, 3.10), .05, "ember", n=4)
+        m.limb((sx * .18, -.52, 3.20), (sx * .52, -.56, 3.50), .09, .05, "bone", n=4)
+        m.limb((sx * .52, -.56, 3.50), (sx * .38, -.74, 3.88), .05, 0, "bone", n=4)
+    m.limb((0, -.45, 2.95), (0, -.62, 2.72), .30, .2, "rust", n=8)  # iron collar
+    cult_chain(m, (.0, -.62, 2.68), (.0, -.68, 1.60), sag=.12, n=6, r=.04)
+    # team harness and loincloth
+    m.limb((.62, -.30, 2.85), (-.34, -.42, 1.70), .08, .08, "team", wide=(1, .4))
+    m.limb((-.62, -.30, 2.85), (.34, -.42, 1.70), .08, .08, "team", wide=(1, .4))
+    skirt(m, "team", 1.70, .90, .46, .34, cy=-.04, n=8, flare=1.4, mud=None, jit=(0, .2, .06, .26, .1, .22, .02, .16))
+    skirt(m, "team", 3.00, 2.30, .62, .42, cy=-.06, n=8, flare=1.55, mud=None, jit=(0, .12, .04, .16, .06, .14, .02, .1))  # a ragged mantle over the shoulders: team colour from above
+    for sx in (L, R):
+        sh = V((sx * .98, -.10, 2.72))
+        el, hand = ik(sh, V((sx * 1.05, -.62, .70)), 1.05, 1.05, (sx * .9, .5, -.3))
+        m.blob(sh, (.30, .28, .26), "horror", n=6)
+        m.limb(sh, el, .26, .19, "horror")
+        m.limb(el, hand, .19, .15, "horror")
+        m.limb(sh + (el - sh) * .35, sh + (el - sh) * .55, .30, .30, "team", n=6)  # cloth wrap round the upper arm
+        wr = hand + (el - hand).normalized() * .20
+        m.limb(wr, hand + (hand - wr).normalized() * .02, .21, .19, "rust", n=6)  # shackle
+        cult_chain(m, wr, wr + V((sx * .30, .20, -wr.z + .02)), sag=.0, n=4, r=.03)
+        m.box(hand, (.26, .26, .22), "horror")
+        for k in (-1, 0, 1):
+            m.limb(hand + V((k * .08, -.08, -.04)), hand + V((k * .10, -.46, -.18)), .05, 0, "bone", n=3)  # claws
+
+
+@unit("martyr_ram", "Martyr Ram", "enemy")
+def martyr_ram(m):
+    # the Humans' ram in shape and size, but burning: a charred shed with a team hide roof scorched in patches and
+    # fire along the ridge, a beam ending in a horned iron skull that burns, a crew of two hooded zealots behind
+    for sx in (L, R):
+        m.box((sx * .80, .10, .70), (.16, 4.3, .18), "wood")
+        for y in (-1.3, 1.2):
+            wheel(m, (sx * 1.02, y, .46))
+            m.box((sx * .84, y, .55), (.18, .5, .12), "wood")
+        for y in (-1.5, -.2, 1.0):
+            m.box((sx * .86, y, 1.30), (.10, .10, 1.20), "char")
+            m.box((sx * .90, y, 1.05), (.04, 1.1, .46), "char")
+    for y in (-1.3, 1.2):
+        m.limb((-1.02, y, .46), (1.02, y, .46), .05, .05, "rust", n=6)
+    for y in (-1.8, -.6, .6, 1.8):
+        m.box((0, y, .70), (1.7, .14, .12), "wood")
+    m.box((0, 2.15, 1.06), (1.7, .10, .10), "wood")
+    rise, run = .55, 1.15
+    ang = math.atan2(rise, run)
+    ln = sqrt(run * run + rise * rise)
+    for sx in (L, R):
+        c = (sx * run / 2, -.10, 1.83 + rise / 2 + .03)
+        m.box(c, (ln, 3.5, .07), "team", rot=(0, sx * ang, 0))
+        for y in (-1.7, -.9, -.1, .7, 1.5):
+            m.box((c[0], y, c[2] + .05), (ln, .07, .06), "char", rot=(0, sx * ang, 0))
+        for y, w in ((-1.2, .7), (.3, .9), (1.3, .5)):  # scorch patches on the hide
+            m.box((c[0] + sx * .1, y, c[2] + .045), (ln * .5, w, .03), "char", rot=(0, sx * ang, 0))
+    m.limb((0, -1.85, 2.40), (0, 1.65, 2.40), .06, .06, "char", n=4)
+    for y in (-1.85, 1.65):
+        m.plate([(-run, 1.83), (run, 1.83), (0, 2.38)], .05, "char", X((0, y, 0)))
+    for y, s in ((-1.2, .9), (-.3, 1.15), (.5, .8), (1.3, 1.0)):  # fire along the ridge
+        cult_flame(m, (0, y, 2.42), h=.55 * s, r=.18 * s)
+    for y in (-.9, .5):
+        for sx in (L, R):
+            m.limb((sx * .12, y, 2.30), (sx * .10, y, 1.50), .012, .012, "steel", n=3)
+    m.limb((0, 1.30, 1.38), (0, -2.35, 1.38), .17, .16, "char", n=6)
+    for y in (-1.9, -.6, .6):
+        m.limb((0, y + .06, 1.38), (0, y - .06, 1.38), .185, .185, "rust", n=6)
+    m.limb((0, -2.30, 1.38), (0, -2.52, 1.38), .20, .20, "steel", n=6)
+    m.limb((0, -2.50, 1.38), (0, -2.84, 1.38), .20, .11, "steel", n=6)
+    m.blob((0, -2.86, 1.38), (.17, .12, .15), "bone", n=6)  # a skull on the iron head
+    cult_horns(m, (0, -2.72, 1.50), sx_out=.20, up=.42, r=.05, mat_="rust")
+    cult_flame(m, (0, -2.70, 1.60), h=.5, r=.14)
+    for x in (-.42, .42):  # the crew: hooded zealots in sallow, a team sash each
+        with m.at((x, 2.55, 0)):
+            legs(m, trousers=("sallow_dark", "sallow"), boots=("cloth_dark", "mud"), stance=.17, fy=(-.16, .08), r=.068)
+            torso(m, ["sallow", "sallow", "sallow"], bulk=1.0)
+            skirt(m, "sallow", .98, .50, .16, .12, flare=1.25)
+            m.limb((.17, -.12, 1.43), (-.14, -.13, .99), .045, .045, "team", wide=(1.2, .35))
+            skirt(m, "team", 1.52, 1.28, .17, .12, flare=1.55, mud=None)
+            head(m, 1.60)
+            hood(m, "sallow_dark", 1.61)
+            arm(m, R, (-.26, -.40, 1.06), "sallow", "bone", "skin", r=.05)
+            arm(m, L, (.26, -.40, 1.06), "sallow", "bone", "skin", r=.05)
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     ap = argparse.ArgumentParser()
