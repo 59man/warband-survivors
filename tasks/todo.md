@@ -226,10 +226,15 @@ grey-rectangle town plan, plain battle ground).
   13c Cult (`p7-t13c`), both tier-careful, code in separate end-of-file blocks of units.py.
   13c Cult models MERGED (aab36ac), 13b Beasts models MERGED (2b0770f): 49 `_ss.glb` models in all. Fix 248ea7b: the
   Dead's `censer` hid the Chaplain's in units.py (rebuild TypeError), renamed `rot_censer`.
-  **NEXT ACTION:** check + merge `p7-fix`, re-measure frame time alone, merge `phase-7` into main, plan.md status,
-  --import, selfcheck on main; then 13 (Beasts data, tier-deep), 13d, 14, 15, 16. Then Part 2 (13, 13d, 13b/13c, 14, 15, 16). Was: Task 11 building; then 12 (Part 1 close: whole-branch review, docs, merge to main, owner
-  task). Owner question raised in user_task 28: the Longbowman (90 m) outranges a tower (80 m). Part 2: 13 (Beasts), 13d (Cult), 13b/13c models, 14,
-  15, 16.
+  Part 1 review fixes MERGED (441b4da; field 12.99/13.26 ms alone, roster 11.98 ms). **Phase 7 Part 1 MERGED into
+  `main` (54bc10a)**; owner answered user_task 28: towers reach 90 m like the Longbowman (e8e5e8d, merged 506de98), every
+  other ruling OK; owner played task 27; tasks 26, 27, 28 moved to finished. Main: --import 0 ERROR, selfcheck 1183 tests
+  exit 0 (2026-11-28).
+  Open: `tests/siege_balance.gd` (all cases) gave no SIEGE line in 21 min (CLAUDE.md says about 2.5 min); the rams case
+  alone ran fine. Find out why in Task 14 (it re-measures sieges, now also with 90 m towers) and re-run auto_resolve_check.
+  **NEXT ACTION:** Part 2 on `phase-7`: 13 Beasts data/rules (tier-deep), then 13d Cult (tier-deep), then 14 Mangonel +
+  breakable towers (tier-deep) beside 15 quick battle builder (tier-careful), then 16 close (Part 2 review, merge, owner
+  play task for phase 7).
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
   build it without an approval stop (rulings open to veto in an owner task); then ONE owner play task for 6 + 7.
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
