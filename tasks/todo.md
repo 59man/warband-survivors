@@ -221,8 +221,11 @@ grey-rectangle town plan, plain battle ground).
   **MERGED into `phase-7` (05f0432).** Task 11 built (f0a7a62, selfcheck 1166 exit 0; AUTO 23/24, HOLDOUT 29/32,
   AUTO_ROSTER 4/8 target 6/8 missed, explained in decisions; setup 85 zero losses probed: balance, not a bug),
   **MERGED (cc9874a).** Task 12 started: close docs on `phase-7` (b1a12dd); whole Part 1 review (tier-deep) running.
-  **NEXT ACTION:** one fix round with every finding, selfcheck, merge `phase-7` into main, plan.md status, --import,
-  selfcheck on main; then Part 2 (13, 13d, 13b/13c, 14, 15, 16). Was: Task 11 building; then 12 (Part 1 close: whole-branch review, docs, merge to main, owner
+  Part 1 review done (1 High: mages pull the computer's siege archers to the wall; 1 Medium: war cry buffs engines; 6
+  Low). Fix round running in worktree `p7-fix` (tier-careful). Part 2 models started beside it: 13b Beasts (`p7-t13b`),
+  13c Cult (`p7-t13c`), both tier-careful, code in separate end-of-file blocks of units.py.
+  **NEXT ACTION:** check + merge `p7-fix`, re-measure frame time alone, merge `phase-7` into main, plan.md status,
+  --import, selfcheck on main; merge 13b/13c into phase-7; then 13 (Beasts data, tier-deep), 13d, 14, 15, 16. Then Part 2 (13, 13d, 13b/13c, 14, 15, 16). Was: Task 11 building; then 12 (Part 1 close: whole-branch review, docs, merge to main, owner
   task). Owner question raised in user_task 28: the Longbowman (90 m) outranges a tower (80 m). Part 2: 13 (Beasts), 13d (Cult), 13b/13c models, 14,
   15, 16.
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
