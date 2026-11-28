@@ -232,6 +232,8 @@ grey-rectangle town plan, plain battle ground).
   exit 0 (2026-11-28).
   Open: `tests/siege_balance.gd` (all cases) gave no SIEGE line in 21 min (CLAUDE.md says about 2.5 min); the rams case
   alone ran fine. Find out why in Task 14 (it re-measures sieges, now also with 90 m towers) and re-run auto_resolve_check.
+  Owner 2026-11-28: lower mend's rate, no cap: Lamp Sister heals 20 a target (was 40), mage_check mend 4/5, on `phase-7`
+  (bdc4ae2), reaches main with Part 2. Task 13 agent (tier-deep) building in worktree `p7-t13`.
   **NEXT ACTION:** Part 2 on `phase-7`: 13 Beasts data/rules (tier-deep), then 13d Cult (tier-deep), then 14 Mangonel +
   breakable towers (tier-deep) beside 15 quick battle builder (tier-careful), then 16 close (Part 2 review, merge, owner
   play task for phase 7).
