@@ -385,3 +385,15 @@ Re-tuned after the fix (mages in melee now cast): steadfast radius 8 -> **9 m** 
   times of Task 4 (skirmish 147.3 s, last_stand 65.7 s, mirror 139.1 s, field 69.2 s, siege 151.3 s, defence 900.0 s,
   crossing 174.4 s, roster 103.4 s), `CAMPAIGN seed=1 turns=7 result=loss winner=1`, last line `exit=0`. (The first run
   stopped on `test_upkeep`, fixed as above.)
+
+**Review (2026-11-28).** No High findings, no crash or determinism break (all presets with rams and diggers on both
+sides, run twice: same `state_hash`). Fixed in one round:
+- Medium: engines scaled by count (`maxi(1, floor(n x size))`) while the gate's hp scales by the size, so one ram took
+  about 290 s at size 1.5 and was up to 4 x too fast under 1.0. Now `BattleSetup._scaled` keeps an engine's count and
+  `BattleSim.spawn` multiplies its `gate_mult` by the size: one ram takes as long at every battle size.
+- `Campaign.can_assault`: a ram needs men or a Captain beside it (alone it was lost on step 0). A ram has `ladder_work`
+  0. `AutoResolve._pierce` skips engines like `_totals`. `SideAI._defend` no longer counts an engine at the keep as
+  ground troops. The gate-first check tests the class before the costlier `_charging`.
+- Tests: the roof test compared a value with itself (now against the bare ram in melee); the garrison test now puts a
+  foe beside the ram; new: a ram alone may not assault, a ram builds no ladders, engines keep their count and their blow
+  scales with the size (0.25 to 3.0). Left: the field-odds test checks `SideAI.power` only (`_field` skips engines too).

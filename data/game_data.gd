@@ -305,6 +305,7 @@ const UNITS := {
 		tier = 1, # hired; engines are never promoted
 		engine = true,
 		breaks_walls = true,
+		ladder_work = 0.0, # its crew pushes the ram, not ladders (Campaign.ladder_men)
 		ranged_in = 0.25, # its roof
 		hp = 400.0,
 		dmg = 9375.0, # on a gate only: one ram breaks a level 1 gate in 150 to 210 s (Ruling 12, tests/test_siege_class.gd)

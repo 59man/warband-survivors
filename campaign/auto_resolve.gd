@@ -55,6 +55,8 @@ static func _pierce(units: Dictionary, hero := "") -> float:
 	var n := 0
 	var p := 0.0
 	for key: String in all:
+		if GameData.UNITS[key].get("engine", false):
+			continue # engines are no fighters (_totals); Task 11 gives them their siege worth
 		n += all[key]
 		p += all[key] * GameData.UNITS[key].get("pierce", 0)
 	return p / n if n > 0 else 0.0

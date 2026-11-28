@@ -126,7 +126,9 @@ func test_a_ram_takes_a_quarter_of_an_arrow() -> void:
 	ram.ranged_in = 1.0
 	T.near(roofed, 0.25 * Combat.damage(a, ram), 0.0001, "x0.25")
 	var m := SimUnit.from_data("recruit", 0, Vector2(1.0, 0.0), 3)
-	T.near(Combat.damage(m, ram), Combat.damage(m, ram), 0.0001, "melee unchanged")
+	var bare := Combat.damage(m, ram)
+	ram.ranged_in = 0.25
+	T.near(Combat.damage(m, ram), bare, 0.0001, "melee unchanged by the roof")
 
 
 func test_siege_troops_go_for_the_gate_first_under_a_persons_charge() -> void:
@@ -177,6 +179,7 @@ func test_a_ram_at_a_broken_gate_stops() -> void:
 func test_an_engine_in_a_defending_garrison_stays_at_the_keep() -> void:
 	var s := siege({ spearman = 30 }, { ram = 1, swarm = 10 }, "ai")
 	var ram := first(s, "ram", 1)
+	s.spawn("spearman", 0, ram.pos + Vector2(3.0, 0.0)) # a foe beside it from the start
 	for i in 30 * 40:
 		s.step()
 	T.ok(not ram.dead, "alive")
@@ -248,3 +251,33 @@ func test_gravediggers_build_ladders_three_times_faster() -> void:
 		0.0001,
 		"a digger counts 3",
 	)
+
+
+func test_a_ram_alone_may_not_assault() -> void:
+	var c := Campaign.create(1)
+	c.state.armies.clear()
+	var id := c.add_army(0, 9, { ram = 1 })
+	T.eq(c.move_army(id, TOWN).get("kind"), "siege_started", "a siege")
+	T.ok(not c.can_assault(TOWN), "no men beside it")
+	c.state.armies[c.army_index(id)].units["spearman"] = 1
+	T.ok(c.can_assault(TOWN), "one man is enough")
+
+
+func test_a_ram_builds_no_ladders() -> void:
+	T.near(Campaign.ladder_men({ ram = 2, spearman = 5 }), 5.0, 0.0001, "only the men")
+
+
+func test_engines_keep_their_count_and_their_blow_scales_with_the_battle_size() -> void:
+	for size: float in [0.25, 0.5, 1.5, 3.0]:
+		var st := BattleSetup.new()
+		st.sides = [{ units = { ram = 1, spearman = 100 } }, { units = { spearman = 100 } }]
+		var got := st.scale_units(size, 100000)
+		T.eq(st.sides[0].units.ram, 1, "one ram at size %.2f" % got)
+		T.eq(st.sides[0].units.spearman, maxi(1, floori(100 * got)), "men scale")
+		var s := siege({ ram = 1 }, { swarm = 1 }, "ai")
+		var bare := first(s, "ram").gate_mult
+		st = BattleSetup.new()
+		st.size = got
+		st.sides = [{ faction = "humans", controller = "ai", hero = "", units = { }, at = Vector2.ZERO }]
+		var sim := BattleSim.new(st)
+		T.near(sim.spawn("ram", 0, Vector2(5.0, 5.0)).gate_mult, bare * got, 0.0001, "blow x%.2f" % got)

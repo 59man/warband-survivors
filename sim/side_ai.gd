@@ -37,7 +37,7 @@ static func _defend(sim: BattleSim, side: int) -> void:
 	var ground := 0
 	var inner := 0
 	for u in sim.units:
-		if u.dead or u.structure:
+		if u.dead or u.structure or u.engine: # an engine at the keep holds no ground
 			continue
 		if u.side == side:
 			ground += 0 if u.on_wall else 1

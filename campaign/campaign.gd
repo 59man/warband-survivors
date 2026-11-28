@@ -710,18 +710,25 @@ static func ladder_men(units: Dictionary) -> float:
 	return n
 
 
-## The besiegers may assault: enough ladders, or an army with a unit that breaks walls (also on the arrival turn).
+## The besiegers may assault: enough ladders, or a unit that breaks walls with men or a Captain beside it (also on the
+## arrival turn).
 func can_assault(city: int) -> bool:
 	var s := siege_of(city)
 	if s.is_empty() or not state.pending_battle.is_empty():
 		return false
 	if ladders(city) >= CampaignData.LADDERS_TO_ASSAULT:
 		return true
+	var ram := false
+	var men := false # someone to fight beside it: alone, an engine is lost at once (BattleSim._sides_in_play)
 	for id: int in s.armies:
-		for key: String in state.armies[army_index(id)].units:
-			if GameData.UNITS[key].get("breaks_walls", false):
-				return true
-	return false
+		var a: Dictionary = state.armies[army_index(id)]
+		men = men or a.get("hero", "") != ""
+		for key: String in a.units:
+			if a.units[key] <= 0:
+				continue
+			ram = ram or GameData.UNITS[key].get("breaks_walls", false)
+			men = men or not GameData.UNITS[key].get("engine", false)
+	return ram and men
 
 
 ## The besiegers storm the city: a pending "siege" battle with the besieging armies as attackers (calculated at once

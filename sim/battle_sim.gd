@@ -42,6 +42,7 @@ var arena: Rect2
 var terrain: Array[Dictionary] = []
 var time := 0.0
 var rng := RandomNumberGenerator.new()
+var _size := 1.0 # BattleSetup.size: an engine's blow on a gate scales with it, its count does not (BattleSetup._scaled)
 ## Filled during a step, emptied at the start of the next. Spawn events from _init and from spawn() calls
 ## between steps are cleared by the next step() unseen, so a view builds its first picture from `units`.
 var events: Array[Dictionary] = []
@@ -164,6 +165,7 @@ var _plain := false # set by _nearest_foe: _nearest does not prefer ranged foes 
 
 func _init(setup: BattleSetup) -> void:
 	rng.seed = setup.seed
+	_size = setup.size
 	var ats: Array[Vector2] = []
 	arena = setup.arena
 	blocks = setup.blocks
@@ -310,6 +312,8 @@ func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 	var r: float = GameData.UNITS[key].radius
 	var p := pos.clamp(arena.position + Vector2(r, r), arena.end - Vector2(r, r))
 	var u := SimUnit.from_data(key, side, p, units.size())
+	if u.engine:
+		u.gate_mult *= _size # the gate's hp is the campaign's times the size, so one ram takes as long at every size
 	if not u.structure and side < sides.size(): # its side's smithy armours every troop and the Captain, not a gate or tower
 		u.armour += sides[side].smithy
 	if nav != null and not u.structure and nav_for(side).is_blocked(p): # a gate stands in blocked ground on purpose
@@ -2401,8 +2405,8 @@ func _think(u: SimUnit) -> void:
 		var t := _nearest(u, u.pos)
 		u.target = t if t != null and u.pos.distance_to(t.pos) <= rch + t.radius else null
 	elif (
-		gate != null and not gate.dead and u.side != defender and _charging(u)
-		and GameData.CLASSES.get(u.cls, { }).get("gate_first", false)
+		gate != null and not gate.dead and u.side != defender
+		and GameData.CLASSES.get(u.cls, { }).get("gate_first", false) and _charging(u)
 	): # phase 7 Ruling 12: under Charge a besieger's siege troops go for the standing gate first
 		u.mode = Mode.FREE
 		u.target = gate
