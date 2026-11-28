@@ -238,6 +238,7 @@ grey-rectangle town plan, plain battle ground).
   (computer holds shooters/mages back): look at it in Task 16. Now 13d (Cult, worktree `p7-t13d`) and 14 (Mangonel,
   `p7-t14`, also finds why full siege_balance prints nothing) run SIDE BY SIDE (both tier-deep; 15 needs the Cult, so it
   follows 13d).
+  **Owner 2026-11-28: stop after the running tasks (13d, 14) are merged; do not start 15 until he says.**
   **NEXT ACTION:** check + merge 13d and 14 into `phase-7`; then 15 quick battle builder (tier-careful); then 16 close
   (Part 2 review, merge, owner play task for phase 7).
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
