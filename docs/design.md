@@ -466,7 +466,7 @@ rules below are proposals and will be tuned by playing.
 - Chosen from the command bar's plates or the keys (F5 to F10), in battle and while placing the army before it starts
   (owner 2026-11-21: there the band stands in the shape at once).
 
-*Bows* (phase 4): hunter 50 m, Hexer 60 m, archer 75 m, towers 80 m; 90 m is kept for a tier-3 shooter. Inside 4 m a
+*Bows* (phase 4): hunter 50 m, Hexer 60 m, archer 75 m, towers 90 m (80 m until 2026-11-28; owner: no bow outranges a tower, the tier-3 Longbowman ties it). Inside 4 m a
 bowman fights in melee at 0.4 x damage. Seconds between shots: hunter 3.3, archer 3.0, Hexer 3.0 (owner 2026-11-21:
 bows shoot slower than the phase 4 Part 1 2.2 / 2.0).
 
@@ -520,7 +520,7 @@ rulings and measured results in `docs/plans/phase-3-notes.md` and `docs/decision
   fights it in melee at 0.4 x its damage (`melee_dmg`).
 
 **Changed in phase 4 (2026-11-19, owner)**: bows reach 50 to 90 m by tier (hunter 50 m, Hexer 60 m, archer 75 m, 90 m is
-kept for a tier-3 shooter) and fire half as fast (`attack_time` x2); towers reach 80 m so a wall still outranges the field.
+kept for a tier-3 shooter) and fire half as fast (`attack_time` x2); towers reach 80 m so a wall still outranges the field (90 m from 2026-11-28, as far as the Longbowman).
 Also phase 4 part 1 (2026-11-20): three more formation shapes (hollow square and ring: every side a front; wedge: a
 harder charge, weaker flanks); the Captain takes stair doors; siege quick battles bring two ladders and the computer
 attacks with ladder columns (at most 8 men a ladder) beside the gate; any faction raises an army in a city with

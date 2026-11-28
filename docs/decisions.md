@@ -871,7 +871,8 @@ Built on `phase-7` (plan `docs/plans/phase-7-roster.md`, notes `docs/plans/phase
 - **Campaign**: fixed map seed 1 unchanged (`turns=7 result=loss`, the bot loses its home at turn 7, an open balance
   question); medium map seed 1 runs to turn 50 (the Dead win). The computer builds barracks 2 to promote, a sanctum and a
   workshop in its muster city, mages up to 5 % of its men (`AI.mage_share`), siege troops up to 2 batches per city.
-- Open for the owner: the Longbowman (90 m) outranges a tower (80 m) (`docs/user_task.md` 28 item 9); a 150-man Humans
+- Answered by the owner 2026-11-28: towers reach 90 m, as far as the Longbowman (was 80 m; `docs/user_task.md` 28 item 9).
+- Open for the owner: a 150-man Humans
   army with 3 Lamp Sisters and 2 rams took a 300-Dead town losing no men in all 3 auto-resolve seeds (setup 85). Probed:
   not a bug (the Dead engage at the gate and in the yard, 24,446 hits land) but balance: a Ghoul's hit is about 1 health
   against a Spearman's 1105, spread over the whole line, and the three sisters heal about 80 health/s in that long melee

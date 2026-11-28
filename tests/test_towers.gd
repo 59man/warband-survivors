@@ -66,7 +66,7 @@ func test_towers_follow_the_setup() -> void:
 
 
 func test_tower_range() -> void:
-	for dist in [70.0, 90.0]:
+	for dist in [70.0, 100.0]:
 		var st := _setup(2)
 		var s := BattleSim.new(st)
 		var tower := _tower_units(s)[0]
