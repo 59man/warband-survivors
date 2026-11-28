@@ -254,6 +254,8 @@ grey-rectangle town plan, plain battle ground).
   Owner asked how animations will be done: answered (units = scripted Blender skeletons baked to vertex-animation
   textures via OpenVAT in phase 10, design.md 12.2; map/UI = Godot tweens and shaders; effects = particles). Ask him
   in the phase D questions: map animations (marching pins, banners, smoke) in D, and an early unit-animation test?
+  Owner 2026-11-28: no parry / block mechanic for now; shields stay a stat bonus (rule unchanged: front arrows reduced).
+  Animations (phase 10): timed hit reactions, no physics collision, no shield-facing block animations for now.
   **NEXT ACTION:** check + merge 13d and 14 into `phase-7`; then 15 quick battle builder (tier-careful); then 16 close
   (Part 2 review, merge, owner play task for phase 7).
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
