@@ -177,3 +177,10 @@ func test_the_computer_skips_a_full_city() -> void:
 	T.ok(c.state.cities[0].building.get("key", "") != "stable", "no stable in a full village")
 	c.state.cities[0].building = { }
 	T.eq(c.can_build(0, "stable"), "No free place", "still refused")
+
+
+## Every building that stands on a place has a city kit model, or a siege draws nothing there (CityView._mesh_of).
+func test_every_placed_building_has_a_kit_model() -> void:
+	for key: String in CampaignData.BUILDINGS:
+		if CampaignData.needs_place(key):
+			T.ok(ResourceLoader.exists("res://assets/models/city/%s.glb" % key), "%s has a model" % key)

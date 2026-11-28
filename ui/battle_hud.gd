@@ -920,9 +920,10 @@ static func _siege_help() -> String:
 	var arcs: Array[String] = []
 	for k: String in GameData.UNITS:
 		if GameData.UNITS[k].get("arc", false):
-			arcs.append(GameData.UNITS[k].name + "s")
+			var nm: String = GameData.UNITS[k].name
+			arcs.append(nm.trim_suffix("man") + "men" if nm.ends_with("man") else nm + "s")
 	t += "%s shoot over walls for %d %% damage; other shooters need a clear line (from or at the wall-top, towers always shoot).\n" % [
-		" and ".join(arcs),
+		(", ".join(arcs.slice(0, -1)) + " and " + arcs[-1]) if arcs.size() > 1 else ", ".join(arcs),
 		roundi(GameData.ARC_DMG * 100.0),
 	]
 	var tower: Dictionary = GameData.UNITS.tower

@@ -305,6 +305,11 @@ func start_build(city: int, key: String) -> bool:
 	return true
 
 
+## Troops hired at once: the unit block's `batch` (mages 2, engines 1), else CampaignData.RECRUIT_BATCH.
+static func batch(key: String) -> int:
+	return GameData.UNITS[key].get("batch", CampaignData.RECRUIT_BATCH)
+
+
 ## "" when one batch of this troop may be hired here, else the reason.
 func can_recruit(city: int, key: String) -> String:
 	var c: Dictionary = state.cities[city]
@@ -321,7 +326,7 @@ func can_recruit(city: int, key: String) -> String:
 			String(CampaignData.BUILDINGS[need.building].name).to_lower(),
 			need.level,
 		]
-	if state.factions[c.owner].gold < GameData.UNITS[key].cost * CampaignData.RECRUIT_BATCH:
+	if state.factions[c.owner].gold < GameData.UNITS[key].cost * batch(key):
 		return "Not enough gold"
 	return ""
 
@@ -330,17 +335,19 @@ func recruit(city: int, key: String) -> bool:
 	if can_recruit(city, key) != "":
 		return false
 	var c: Dictionary = state.cities[city]
-	state.factions[c.owner].gold -= GameData.UNITS[key].cost * CampaignData.RECRUIT_BATCH
-	_add(c.garrison, key, CampaignData.RECRUIT_BATCH)
-	recruited[c.owner] = recruited.get(c.owner, 0) + CampaignData.RECRUIT_BATCH
+	state.factions[c.owner].gold -= GameData.UNITS[key].cost * batch(key)
+	_add(c.garrison, key, batch(key))
+	recruited[c.owner] = recruited.get(c.owner, 0) + batch(key)
 	return true
 
 
-## Garrison troops of a type become the next type up, `up` gold each. Returns how many were promoted.
-func promote(city: int, key: String, count: int) -> int:
+## Garrison troops of a type become the unit `to`, one of its `next` choices (the first when `to` is ""), `up` gold each
+## whichever choice. The target's tier needs a barracks of that level (Ruling 6). Returns how many were promoted.
+func promote(city: int, key: String, count: int, to := "") -> int:
 	var c: Dictionary = state.cities[city]
-	var next: String = GameData.UNITS[key].get("next", "")
-	if c.owner < 0 or next == "" or c.buildings.get("barracks", 0) < CampaignData.PROMOTE_BARRACKS:
+	var choices: Array = GameData.UNITS[key].get("next", [])
+	var next: String = to if to != "" else (choices[0] if not choices.is_empty() else "")
+	if c.owner < 0 or next not in choices or c.buildings.get("barracks", 0) < GameData.UNITS[next].tier:
 		return 0
 	var price: int = GameData.UNITS[key].up
 	var affordable := floori(state.factions[c.owner].gold / float(price))
@@ -1096,13 +1103,14 @@ func _retreat(ids: Array) -> void:
 		a.target = -1
 
 
-## Gold a troop is worth: its hire price, or for a promoted type the value of the type below plus the promotion.
+## Gold a troop is worth: its hire price, or for a promoted type the value of the type below plus the promotion (the
+## parent is the unit that lists it in its `next`).
 static func unit_value(key: String) -> int:
 	var u: Dictionary = GameData.UNITS[key]
 	if u.has("cost"):
 		return u.cost
 	for k: String in GameData.UNITS:
-		if GameData.UNITS[k].get("next", "") == key:
+		if key in GameData.UNITS[k].get("next", []):
 			return unit_value(k) + GameData.UNITS[k].up
 	return 0
 

@@ -104,7 +104,7 @@ func test_terrain_descs_are_on_the_terrain_page() -> void:
 	var siege := _page("SIEGE")
 	T.ok(siege.begins_with("SIEGE"), "page 6 is the siege rules")
 	T.ok(siege.contains(GameData.WALL_TOP.desc), "siege page has the wall-top rule")
-	T.ok(siege.contains("Hunters and Archers shoot over walls for 60 %"), "siege page has the arcing-fire rule")
+	T.ok(siege.contains("Hunters, Archers, Longbowmen and Gravebows shoot over walls for 60 %"), "siege page has the arcing-fire rule")
 	var ways := _page("SIEGE: STAIRS")
 	T.ok(ways.contains("STAIR DOORS") and ways.contains("climb for %d s" % roundi(GameData.STAIR_TIME)), "stairs")
 	T.ok(ways.contains("Ladders:") and ways.contains("open it for good"), "ladders and openers")

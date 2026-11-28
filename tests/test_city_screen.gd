@@ -439,8 +439,59 @@ func test_promote_needs_barracks_two() -> void:
 	T.eq(c.state.cities[0].garrison.recruit, 50, "10 recruits promoted")
 	T.eq(c.state.cities[0].garrison.spearman, 10, "to spearmen")
 	T.eq(c.state.factions[0].gold, 100, "at 30 g each")
-	T.ok(s.promote_plate("spearman") == null, "spearmen go no further")
+	var sword := s.promote_plate("recruit", "swordsman")
+	T.ok(sword != null and not sword.disabled, "the second choice has its own plate")
 	T.ok(s.promote_plate("squire") == null, "an army-only type has no plate")
+	c.state.cities[0].garrison.knight = 5
+	s.refresh()
+	T.ok(s.promote_plate("knight") == null, "a type with no next has no plate")
+
+
+## Phase 7 Ruling 7: one Promote plate per choice, named after the target; a tier 3 plate waits for barracks 3.
+func test_two_promote_plates_and_the_tier_rule() -> void:
+	var c := Campaign.create(1)
+	c.state.cities[0].buildings = { keep = 3, barracks = 2 }
+	c.state.cities[0].garrison = { recruit = 20, spearman = 20, hunter = 20 }
+	c.state.factions[0].gold = 100000
+	var s := _screen(c)
+	s.open_panel()
+	await _settle()
+	var spear := s.promote_plate("recruit", "spearman")
+	var sword := s.promote_plate("recruit", "swordsman")
+	T.ok(spear != null and sword != null and spear != sword, "two plates under the recruit")
+	T.eq(spear.text, "Spearman", "named after its target")
+	T.eq(sword.text, "Swordsman", "both")
+	T.ok("Swordsman" in sword.tooltip_text and "300 g" in sword.tooltip_text, "price and target in the tooltip: " + sword.tooltip_text)
+	T.eq(s.promote_plate("spearman").text, "Promote", "one choice: the plain word")
+	T.ok(s.promote_plate("spearman").disabled, "a tier 3 target needs barracks 3 at barracks 2")
+	T.ok("barracks level 3" in s.promote_plate("spearman").tooltip_text, "and says so: " + s.promote_plate("spearman").tooltip_text)
+	_click(sword)
+	T.eq(c.state.cities[0].garrison.get("swordsman", 0), 10, "the click promotes ten into the swordsman")
+	T.eq(c.state.cities[0].garrison.get("spearman", 0), 20, "not into the spearman")
+	T.eq(c.state.factions[0].gold, 100000 - 300, "the source's price")
+	s.close_panel()
+	c.state.cities[0].buildings.barracks = 3
+	s.open_panel()
+	await _settle()
+	T.ok(not s.promote_plate("spearman").disabled, "barracks 3 opens it")
+	_click(s.promote_plate("spearman"))
+	T.eq(c.state.cities[0].garrison.get("halberdier", 0), 10, "ten halberdiers")
+
+
+func test_recruit_cards_show_the_batch_and_the_price_times_it() -> void:
+	var c := Campaign.create(1)
+	c.state.cities[0].buildings = { keep = 3, barracks = 1, sanctum = 2, workshop = 1 }
+	c.state.factions[0].gold = 10000
+	var s := _screen(c)
+	s.open_panel()
+	await _settle()
+	var card := s.recruit_card("lamp_sister")
+	T.ok(card != null and "+2" == card.count_label().text, "a mage card says +2")
+	T.ok("120 g" in card.tooltip_text, "2 x 60 g in the tooltip: " + card.tooltip_text)
+	T.ok("+1" == s.recruit_card("ram").count_label().text, "the ram card says +1")
+	T.ok("+10" == s.recruit_card("recruit").count_label().text, "a troop card +10")
+	_click(card)
+	T.eq(c.state.cities[0].garrison.get("lamp_sister", 0), 2, "the click hires two")
 
 
 ## Review fix: the army card of a type going away must not drop the garrison's Promote plate from the panel's bookkeeping.
@@ -479,7 +530,7 @@ func test_shift_does_not_stick_to_a_disabled_card() -> void:
 func test_even_cells_and_an_unclipped_focus_outline() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[0].buildings.barracks = 2
-	c.state.cities[0].garrison.spearman = 5 # a type with no next: no plate
+	c.state.cities[0].garrison.knight = 5 # a type with no next: no plate
 	var s := _screen(c)
 	s.open_panel()
 	await _settle()
