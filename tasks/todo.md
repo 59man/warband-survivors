@@ -208,8 +208,13 @@ grey-rectangle town plan, plain battle ground).
   **2026-11-27 later:** Task 4 FINISHED on `p7-t4` (42134fd, squashed; selfcheck 1101 tests exit 0; mage_check mend 4/5,
   steadfast 3/5, grave_fire 4/5, rot 4/5; ai_dps measured, mend counts half; roster baseline 12.20 ms). Review fix
   37459e5 (mage casts before it stabs; no spell through a wall; steadfast 9 m, grave_fire 3.25 m; selfcheck 1103 exit 0).
-  **Task 4 MERGED into `phase-7` (1e77ca8).** **NEXT ACTION:** Task 5 (tier-deep) building in worktree `p7-t5`; then 6, 9,
-  10 + 11, 12. Part 2 now 13 (Beasts), 13d (Cult), 13b/13c models, 14, 15, 16.
+  **Task 4 MERGED into `phase-7` (1e77ca8).**
+  **2026-11-28:** Task 5 (siege class) built on `p7-t5` (565c792; selfcheck 1118 exit 0; one ram vs level 1 gate 193.6 s;
+  siege_balance walls_hold 5/5, no_walls 0/5, rams 5/5; field 13.26-13.45 ms, roster 12.07 ms). Review fix 488690c (ram
+  count kept and its blow x battle size; a ram alone may not assault; ram ladder_work 0; tests made real; selfcheck 1121
+  exit 0). **Task 5 MERGED into `phase-7` (0bde2d3).** **NEXT ACTION:** Task 6 (tier-careful, or-agent allowed for the
+  data blocks) building in worktree `p7-t6`; then 9, 10 + 11, 12. Part 2: 13 (Beasts), 13d (Cult), 13b/13c models, 14,
+  15, 16.
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
   build it without an approval stop (rulings open to veto in an owner task); then ONE owner play task for 6 + 7.
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
