@@ -14,6 +14,11 @@ const NEW_MODELS := {
 	swordsman = "recruit", halberdier = "spearman", crossbowman = "hunter", longbowman = "archer", outrider = "squire",
 	knight = "rider", lamp_sister = "hunter", chaplain = "hunter", ram = "spearman",
 }
+## The Beasts' ten models (phase 7 Task 13b), drawn only with --keys=... until their data blocks arrive (Task 13)
+const BEASTS := {
+	brute = "recruit", gorehorn = "recruit", bramblehide = "spearman", colossus = "spearman", horn_caller = "recruit",
+	centaur = "squire", centaur_lancer = "rider", centaur_bow = "squire", stampede_lord = "rider", war_hound = "squire",
+}
 const PER_COLUMN := 10
 
 
@@ -69,7 +74,9 @@ func _initialize() -> void:
 					x = 500.0
 				if keys[k] in ["ram", "martyr_ram"]:
 					x += -1.0 if i == 0 else 1.0
-			var stat: String = NEW_MODELS.get(keys[k], keys[k])
+			if keys[k] == "colossus" and not wide and i % 3 != 0: # one huge creature per side, not three on top of each other
+				x = 500.0
+			var stat: String = NEW_MODELS.get(keys[k], BEASTS.get(keys[k], keys[k]))
 			if not GameData.UNITS.has(stat): # a new key with no stand-in yet: the Recruit's numbers
 				stat = "recruit"
 			var u := SimUnit.from_data(stat, side, Vector2(x, y), id)

@@ -79,3 +79,23 @@ func test_new_types_have_the_plain_model_too():
 func test_new_building_pictures_exist():
 	for n in BUILDING_PICTURES:
 		T.ok(ResourceLoader.exists("res://assets/ui/buildings/%s.png" % n), "picture %s" % n)
+
+
+## The Beasts' ten models (phase 7 Task 13b); their data blocks come with Task 13, so this is a fixed list, not GameData.UNITS.
+const BEASTS := [
+	"brute", "gorehorn", "bramblehide", "colossus", "centaur", "centaur_lancer", "centaur_bow", "stampede_lord", "war_hound",
+	"horn_caller",
+]
+
+
+func test_beasts_models_exist():
+	for key in BEASTS:
+		T.ok(ResourceLoader.exists("res://assets/models/%s.glb" % key), "%s.glb" % key)
+		var mi := _mesh_of(key)
+		T.ok(mi != null, "%s_ss.glb has a mesh" % key)
+		if mi != null:
+			T.eq(mi.mesh.get_surface_count(), 1, "%s_ss.glb is one surface" % key)
+			var box := mi.mesh.get_aabb()
+			T.near(box.position.y, 0.0, 0.01, "%s stands on y = 0" % key)
+			T.ok(box.size.y > 1.0 and box.size.y < 7.0, "%s is %.2f m high" % [key, box.size.y])
+			mi.free()

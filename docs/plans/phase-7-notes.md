@@ -669,3 +669,39 @@ green (8 passed).
 **For the merge with 13b**: both blocks sit before `def main()`, so git will show one conflict there; keep both blocks. The
 Dead's section also redefines `censer(m, c, r)`, which hides the Humans' `censer(m, top, drop, s)` the Chaplain calls (not
 touched here, worth a look in Task 6/16).
+
+## Task 13b: Models: the Beasts' types
+
+Built in worktree `p7-t13b`. All new code is one block at the end of `tools/blender/units.py` under
+`# ---------------- The Beasts (phase 7 Task 13b)`, placed just above the final `main()` call (the call must stay last, the
+`@unit` functions have to exist before it runs). No existing helper was changed. Build: `blender -b -P tools/blender/units.py --
+--only <keys> --no-render`, again with `--single-surface`, then `godot --headless --path . --import`. Side "enemy" (the
+Dead's convention for non-Human factions); the team colour is recoloured per side in game anyway.
+
+- New parts: palette entries `pelt`, `fur_pale`, `horn`, `briar` (added with `PALETTE.update`), helpers `horn`, `beast_head`,
+  `beast_torso`, `hoof_legs` (digitigrade, cloven hooves), `barm`, `thorns`, `bone_spear`, `spiked_club`, `centaur_body`
+  (horse body without neck and head, a chest blob and a ragged dorsal ridge; the horned man-half is placed with `m.at`).
+  Reused: `ik`, `legs`-style limbs, `torso`, `arm`, `skirt`, `tabard`, `hood`, `bow`, `quiver`, `barrel_cloth`, `shield_round`,
+  `BARREL`, `GALLOP`.
+- `brute` (2.5 m with club): tusked boar-man, fur kilt, team mantle and sash, spiked club. `gorehorn` (2.2 m): head down
+  between wide horns, humped, big team back cape, bone axe. `bramblehide` (2.3 m): green bark armour with thorn spikes, big
+  team shield with a thorn rim, 2.3 m bone spear with a team pennant. `colossus` (6.3 m with the club raised, body about 5 m,
+  scale 2.4): hunched, great horns, team cloak and loin hide, spiked trunk of a club, skulls on the belt.
+  `horn_caller` (2.3 m): goat-horned, swept-back horns, long team tabard and shoulder cloth, huge war-horn with a bone bell and
+  a team pennant.
+- `centaur` (2.5 m, gallop): lean, sash and flank cloth in team colour, javelin cocked, three spare javelins on the flank.
+  `centaur_lancer` (2.7 m): bone-banded pelt barding, team caparison, skull helm with great horns, team round shield, couched
+  lance with a pennant. `centaur_bow` (2.9 m, striding): swept-back horns, hood, team cloak flaps, great bow, quiver.
+  `stampede_lord` (4.2 m with banner, scale 1.16): fur mantle, bone chest plate, antler crown, tall team war-banner on a pole,
+  spiked maul. `war_hound` (1.2 m long-legged, 1.75 m long): bristled spine, team war-coat, fangs, bounding legs.
+- Triangles 370 to 1010 per model (`MODEL` lines of the build).
+- Contact sheet (Blender close-ups of all ten): `build/shots/beasts_contact_sheet.png`; game-camera views beside a Recruit and a
+  Rider: `build/shots/beasts_inf.png`, `build/shots/beasts_cav.png` (`tests/render_units_shot.gd --keys=...`).
+- Fixed after looking: the man-half of the centaurs was tiny and sunk into the horse (raised, bigger torso, head and arms, a
+  smaller chest blob); the Colossus was 7.2 m (now scale 2.4) and dark with its team cloak hidden under the fur hump (hump
+  lowered, cloak widened); the fur was too dark from the game camera (`pelt` lightened); brute and horn-caller team cloth was
+  too small from above (mantle and shoulder cloth enlarged); the war-horn read as a club (flared bone bell).
+- Dev tools: `tests/render_units_shot.gd` has a `BEASTS` map of stand-in stats, so `--keys=brute,...` draws the ten models
+  before their data exists (one Colossus per side). `tests/test_unit_models.gd`: `test_beasts_models_exist` over a fixed list
+  of the ten keys (plain and `_ss` model, one surface, on the ground, 1 to 7 m high). Task 13 switches to `GameData.UNITS`.
+- Merge note: Task 13c adds its block in the same spot (above the final `main()`); keep both blocks.
