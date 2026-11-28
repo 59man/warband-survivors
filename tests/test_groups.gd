@@ -56,7 +56,8 @@ func shown(b: Battle) -> Array:
 func subs_of(b: Battle, slot: int) -> Dictionary:
 	var out := { }
 	for id: int in b.slot_ids(slot):
-		var s: String = GameData.UNITS[b.sim.units[id].key].sub
+		var d: Dictionary = GameData.UNITS[b.sim.units[id].key]
+		var s: String = d.get("sub", d.cls)
 		out[s] = out.get(s, 0) + 1
 	return out
 
@@ -190,3 +191,16 @@ func test_ctrl_number_over_a_default_slot_replaces_it() -> void:
 	T.eq(b.selection, ids, "5 selects them")
 	b.hud.refresh_bar()
 	T.eq(shown(b), [1, 2, 4, 5], "the card of 5 shows them")
+
+
+func test_split_of_a_saved_group_with_the_captain() -> void:
+	var b := start({ recruit = 20, spearman = 10 })
+	var ids: Array[int] = b.sim.group_ids(0, "inf").duplicate()
+	ids.append(b.sim.sides[0].hero.id)
+	b.select_units(ids)
+	press(KEY_7, true)
+	press(KEY_7)
+	press(KEY_F11)
+	T.eq(subs_of(b, 7), { levy = 20 }, "the largest keeps 7")
+	T.eq(b.slot_ids(8).size(), 10, "the spears in 8")
+	T.eq(b.slot_ids(9), [b.sim.sides[0].hero.id] as Array[int], "the Captain in 9")

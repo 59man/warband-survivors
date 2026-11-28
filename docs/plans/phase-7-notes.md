@@ -442,3 +442,8 @@ slot (every man stays), a split slot whose men die shows no card, Ctrl+N over a 
 at 26 min by mistake: `test_siege` alone takes 220 s, `test_river_ai` 60 s, `test_presets` 48 s): `TESTS passed=1133 failed=0`, the eight
 scripted battles with the winners and times of Task 5 (skirmish 147.3 s, last_stand 65.7 s, mirror 139.1 s, field 69.2 s, siege
 151.3 s, defence 900.0 s, crossing 174.4 s, roster 103.4 s), `CAMPAIGN seed=1 turns=7 result=loss winner=1`, last line `exit=0`.
+
+**Review (main session, 2026-11-28).** One bug: a saved group (Ctrl+N) that holds the Captain crashed Split, since the
+`hero` block has no `sub`. `split_group` now takes the class when a block has no subclass, so the Captain splits off into
+a slot of his own; test `test_split_of_a_saved_group_with_the_captain` (red first, then 13/13). command_bar 8,
+battle_scene 86, help 17, no_key_hints 7 green.

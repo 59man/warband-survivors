@@ -507,7 +507,8 @@ func split_group() -> void:
 	var by_sub := { }
 	var counts := { }
 	for id in ids:
-		var sub: String = GameData.UNITS[sim.units[id].key].sub
+		var d: Dictionary = GameData.UNITS[sim.units[id].key]
+		var sub: String = d.get("sub", d.cls) # the Captain has no subclass: he splits off as his own
 		if not by_sub.has(sub):
 			by_sub[sub] = []
 		by_sub[sub].append(id)
