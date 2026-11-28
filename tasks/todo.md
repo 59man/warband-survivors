@@ -242,6 +242,11 @@ grey-rectangle town plan, plain battle ground).
   UNCOMMITTED in worktrees `p7-t13d` and `p7-t14` (both from 47d319d), with notes in each worktree's
   docs/plans/phase-7-notes.md if written. To resume: read each `git diff`, then restart the task in the same worktree
   (brief: continue from the diff) or reset it. Do not start 15 until the owner says.
+  **Owner 2026-11-28 later: "continue".** 13d's diff was complete (notes written): main session runs its selfcheck and
+  commits it. 14 resumed by a tier-deep agent in `p7-t14` (continue from the diff; also the siege_balance hang).
+  **Task 13d MERGED into `phase-7` (a595ff1)**: selfcheck first found 2 help faults (Cult in campaign help, "Sallow
+  Covenant do not run"), fixed in the same commit; selfcheck 1202 tests exit 0. No per-task review: Task 16's Part 2
+  review covers it. 14 told to merge `phase-7` into `p7-t14` before reporting.
   **NEXT ACTION:** check + merge 13d and 14 into `phase-7`; then 15 quick battle builder (tier-careful); then 16 close
   (Part 2 review, merge, owner play task for phase 7).
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
