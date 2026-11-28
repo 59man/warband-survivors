@@ -26,7 +26,9 @@ var brace := false # braced against a charge into its front also while walking (
 var shield := false # arrows into its front do GameData.SHIELD_RANGED_IN of their damage (Combat.hit_multiplier)
 var vs := { } # extra damage multiplier against a class (class key to x); the class counters come on top (Combat.hit_multiplier)
 var spell := "" # a mage: its GameData.SPELLS key, cast every attack_time instead of a shot (BattleSim._cast); "" for every other troop
-var engine := false # a siege engine (GameData.UNITS engine): never healed
+var engine := false # a siege engine (GameData.UNITS engine): hits only structures, not fighting, no morale, never healed
+var gate_mult := 1.0 # x its damage on a structure (GameData.UNITS gate_mult: a sapper's blow on a gate; Combat.hit_multiplier)
+var ranged_in := 1.0 # arrow damage it takes (GameData.UNITS ranged_in: an engine's roof, a gate's planks; Combat.hit_multiplier)
 var structure := false # a gate: never moves or thinks, not a troop (GameData.UNITS.gate)
 var on_wall := false # on a wall-top: GameData.WALL_TOP mods; a defender's is in a band of its own (BattleSim._wall_band)
 var stair := 0.0 # seconds left on the stairs of door `door` (BattleSim._start_stair); 0 when not on them
@@ -104,14 +106,16 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.vs = d.get("vs", { })
 	u.spell = d.get("spell", "")
 	u.engine = d.get("engine", false)
+	u.gate_mult = d.get("gate_mult", 1.0)
+	u.ranged_in = d.get("ranged_in", 1.0)
 	u.armour = d.get("armour", 0)
 	u.pierce = d.get("pierce", 0)
 	u.slot = pos
-	if not d.get("structure", false) and d.cls != "hero":
+	if not d.get("structure", false) and d.cls != "hero" and not u.engine:
 		u.max_morale = d.get("morale", GameData.MORALE.default)
 		u.morale = u.max_morale
 		u.breaks = d.get("breaks", "rout")
 	u.structure = d.get("structure", false)
 	if u.structure:
-		u.mods = { ranged_in = d.get("ranged_in", 1.0), cav_in = d.get("cav_in", 1.0) } # Combat reads it like a terrain's
+		u.mods = { cav_in = d.get("cav_in", 1.0) } # Combat reads it like a terrain's (its ranged_in is the field above)
 	return u

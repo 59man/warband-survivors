@@ -7,6 +7,8 @@ class_name GameData
 ## sub = the troop's job inside its class (levy, spear, bow, horse, heavy ...), tier = 1 hired, 2 and 3 by promotion (phase 7 Rulings 5 and 6; rule code asks the trait fields below, never `sub`).
 ## Traits (phase 7 Ruling 5, all optional): brace = braced against a charge into its front also while walking (standing infantry is braced anyway; Combat.charge_applies);
 ## shield = arrows into its front do SHIELD_RANGED_IN of their damage (Combat.hit_multiplier); vs = { class: multiplier } extra damage against that class, on top of the class counters; arc (below) = shoots over a wall.
+## Siege (phase 7 Ruling 12): engine = hits only structures (a gate), not fighting (a side with only engines left is beaten and loses them), no morale, stays at the keep in a garrison, counts 0 in the field odds;
+## ranged_in = arrow damage it takes (an engine's roof); gate_mult = its damage on a structure is this many times its blow on a man; ladder_work = how many men it counts for the campaign's ladder points; breaks_walls = an army with one may assault a walled city at once.
 ## spell = a SPELLS key: the troop is a mage (cls "mage") that casts it every attack_time instead of shooting (BattleSim._cast); its dmg is the spell's power (damage, or health for a heal), melee_dmg its dagger inside min_reach. batch = troops hired at once (default CampaignData.RECRUIT_BATCH).
 
 const UNITS := {
@@ -292,6 +294,50 @@ const UNITS := {
 		cost = 80,
 		batch = 2,
 		morale = 40.0,
+		breaks = "crumble",
+	},
+	"ram": {
+		name = "Ram",
+		icon = "ladder", # until Task 10 draws its own glyph
+		faction = "humans",
+		cls = "siege",
+		sub = "engine",
+		tier = 1, # hired; engines are never promoted
+		engine = true,
+		breaks_walls = true,
+		ladder_work = 0.0, # its crew pushes the ram, not ladders (Campaign.ladder_men)
+		ranged_in = 0.25, # its roof
+		hp = 400.0,
+		dmg = 9375.0, # on a gate only: one ram breaks a level 1 gate in 150 to 210 s (Ruling 12, tests/test_siege_class.gd)
+		reach = 2.0,
+		attack_time = 3.0,
+		speed = 3.5,
+		armour = 3,
+		upkeep = 15.0,
+		food = 4.0,
+		radius = 1.2, # the crowd grid's largest (BattleSim.CELL); the model is longer
+		cost = 150,
+		batch = 1,
+	},
+	"gravedigger": {
+		name = "Gravedigger",
+		icon = "skull", # until Task 10 draws its own glyph
+		faction = "dead",
+		cls = "siege",
+		sub = "sapper",
+		tier = 1,
+		gate_mult = 6.0,
+		ladder_work = 3.0,
+		hp = 25.0,
+		dmg = 3.0,
+		reach = 1.0,
+		attack_time = 1.0,
+		speed = 4.75,
+		upkeep = 0.3,
+		food = 0.25,
+		radius = 0.4,
+		cost = 12,
+		morale = 30.0,
 		breaks = "crumble",
 	},
 	# A siege structure, not a troop: nobody recruits it, it never moves and the sim keeps it out of every count and
@@ -653,7 +699,8 @@ const DEPLOY_WALL_GAP := 20.0
 ## behind the back; behind: metres it stands behind its place's point (default 0). offset: metres along the facing from
 ## the hero when following (negative = behind); flank: split left and right of the other groups. slot: its control group
 ## at the start (Battle.group_slots; GROUP_ALL_SLOT is every group). post: a siege defender's start post (DEFAULT_POSTS).
-## walls: may stand on the wall-tops (WALL_GROUPS, STAIR_GROUPS); climbs: climbs ladders (CLIMB_GROUPS). The old three
+## walls: may stand on the wall-tops (WALL_GROUPS, STAIR_GROUPS); climbs: climbs ladders (CLIMB_GROUPS); gate_first: a besieger's
+## troop of the class under Charge goes for the standing gate before any foe (BattleSim._think, Ruling 12). The old three
 ## come first: every loop over GROUPS keeps their order.
 const CLASSES := {
 	"inf": {
@@ -697,6 +744,7 @@ const CLASSES := {
 		offset = -12.0,
 		slot = 6,
 		post = "keep",
+		gate_first = true,
 	},
 }
 const GROUP_ALL_SLOT := 4 # the control group of every class

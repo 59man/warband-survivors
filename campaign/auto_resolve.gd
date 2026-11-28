@@ -55,6 +55,8 @@ static func _pierce(units: Dictionary, hero := "") -> float:
 	var n := 0
 	var p := 0.0
 	for key: String in all:
+		if GameData.UNITS[key].get("engine", false):
+			continue # engines are no fighters (_totals); Task 11 gives them their siege worth
 		n += all[key]
 		p += all[key] * GameData.UNITS[key].get("pierce", 0)
 	return p / n if n > 0 else 0.0
@@ -74,6 +76,8 @@ static func _totals(
 	var t := { dps = 0.0, hp = 0.0 }
 	for key: String in all:
 		var u: Dictionary = GameData.UNITS[key]
+		if u.get("engine", false):
+			continue # an engine does not fight (phase 7 Ruling 12); Task 11 gives it its siege worth (AUTO_RAM_GATE)
 		t.dps += all[key] * GameData.dmg_of(u) / u.attack_time * weights.get(u.cls, 1.0)
 		t.hp += (
 			all[key] * GameData.hp_of(u) * (_morale_factor(u) if field else 1.0)

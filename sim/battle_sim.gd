@@ -42,6 +42,7 @@ var arena: Rect2
 var terrain: Array[Dictionary] = []
 var time := 0.0
 var rng := RandomNumberGenerator.new()
+var _size := 1.0 # BattleSetup.size: an engine's blow on a gate scales with it, its count does not (BattleSetup._scaled)
 ## Filled during a step, emptied at the start of the next. Spawn events from _init and from spawn() calls
 ## between steps are cleared by the next step() unseen, so a view builds its first picture from `units`.
 var events: Array[Dictionary] = []
@@ -164,6 +165,7 @@ var _plain := false # set by _nearest_foe: _nearest does not prefer ranged foes 
 
 func _init(setup: BattleSetup) -> void:
 	rng.seed = setup.seed
+	_size = setup.size
 	var ats: Array[Vector2] = []
 	arena = setup.arena
 	blocks = setup.blocks
@@ -310,6 +312,8 @@ func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 	var r: float = GameData.UNITS[key].radius
 	var p := pos.clamp(arena.position + Vector2(r, r), arena.end - Vector2(r, r))
 	var u := SimUnit.from_data(key, side, p, units.size())
+	if u.engine:
+		u.gate_mult *= _size # the gate's hp is the campaign's times the size, so one ram takes as long at every size
 	if not u.structure and side < sides.size(): # its side's smithy armours every troop and the Captain, not a gate or tower
 		u.armour += sides[side].smithy
 	if nav != null and not u.structure and nav_for(side).is_blocked(p): # a gate stands in blocked ground on purpose
@@ -937,11 +941,11 @@ func alive(side: int) -> Array[SimUnit]:
 	)
 
 
-## Sides that still count: units still fighting (not dead, routed or a gate) or wave units still to spawn.
+## Sides that still count: units still fighting (not dead, routed, a gate or an engine) or wave units still to spawn.
 func _sides_in_play() -> Dictionary:
 	var in_play := { }
 	for u in units:
-		if not u.dead and not u.structure and not u.routed:
+		if not u.dead and not u.structure and not u.routed and not u.engine:
 			in_play[u.side] = true
 	for w in _waves:
 		if not w.keys.is_empty():
@@ -1015,16 +1019,17 @@ func result() -> BattleResult:
 	for u in units:
 		if u.structure:
 			continue
-		var d: Dictionary = r.losses[u.side] if u.dead and not u.fled else r.survivors[u.side] # fled and routed units survive
+		var lost := (u.dead and not u.fled) or (u.engine and r.winner != u.side) # fled and routed units survive; a beaten side's engines do not
+		var d: Dictionary = r.losses[u.side] if lost else r.survivors[u.side]
 		d[u.key] = d.get(u.key, 0) + 1
 	return r
 
 
-## Units of `side` still fighting: not dead, routed or a structure (the hero counts).
+## Units of `side` still fighting: not dead, routed, a structure or an engine (the hero counts).
 func fighting(side: int) -> int:
 	var n := 0
 	for u in units:
-		if u.side == side and not u.dead and not u.structure and not u.routed:
+		if u.side == side and not u.dead and not u.structure and not u.routed and not u.engine:
 			n += 1
 	return n
 
@@ -1094,8 +1099,10 @@ func _update(u: SimUnit) -> void:
 	if t != null:
 		var rch := _reach[u.id]
 		var dist := u.pos.distance_to(t.pos)
+		# an engine stops with the gate's edge in reach: no crowd presses it on, and a second one finds room beside it
+		var stop := (rch + t.radius) * STOP_AT if u.engine else rch * STOP_AT
 		if (
-			(dist > rch * STOP_AT or u.blocked)
+			(dist > stop or u.blocked)
 			and (u.mode == Mode.FREE or (u.mode == Mode.FORMATION and not u.ranged))
 		):
 			vel = u.pos.direction_to(t.pos if via == Vector2.INF else via) * speed
@@ -2397,6 +2404,17 @@ func _think(u: SimUnit) -> void:
 		u.mode = Mode.HERO if steered else Mode.FORMATION # FORMATION: he is ranged, keeps walking to his slot, the door
 		var t := _nearest(u, u.pos)
 		u.target = t if t != null and u.pos.distance_to(t.pos) <= rch + t.radius else null
+	elif (
+		gate != null and not gate.dead and u.side != defender
+		and GameData.CLASSES.get(u.cls, { }).get("gate_first", false) and _charging(u)
+	): # phase 7 Ruling 12: under Charge a besieger's siege troops go for the standing gate first
+		u.mode = Mode.FREE
+		u.target = gate
+	elif u.engine: # hits only structures: holds its slot, and under Charge with no gate to batter stands where it is
+		u.mode = Mode.FORMATION
+		u.target = null
+		if _charging(u):
+			u.slot = u.pos
 	elif u.went_down and gate != null and not gate.dead:
 		# in the town with the gate shut: fights the foe nearest the inner gate point within GATE_OPEN_R of it (or within
 		# its own distance from it, on the way there), else goes there to open it
@@ -2458,6 +2476,11 @@ func _think(u: SimUnit) -> void:
 				u.target = gate
 				w = _way(u)
 		_via[u.id] = w
+
+
+## True when `u` is in no band or its band charges.
+func _charging(u: SimUnit) -> bool:
+	return u.band == -1 or sides[u.side].bands[u.band].order == Order.CHARGE
 
 
 ## A healer or support mage under Charge (phase 7 Ruling 10) follows the fight but never charges: it walks to half its
@@ -2646,6 +2669,7 @@ func _crowd_push(u: SimUnit) -> Vector2:
 	var rad := u.radius
 	var level := _wall[id]
 	var walled := _walled # locals: the loop below is hot
+	var heavy := u.engine # own troops smaller than an engine make way for it (they are pushed off it); it rolls on
 	var foes := 0
 	var friends := 0
 	for x in range(maxi(c.x - 1, 0), mini(c.x + 2, _gw)):
@@ -2662,7 +2686,7 @@ func _crowd_push(u: SimUnit) -> Vector2:
 				friends += 1
 				var d := pos - _pos[o]
 				var m := rad + _rad[o]
-				if d.length_squared() < m * m:
+				if d.length_squared() < m * m and (not heavy or _rad[o] >= rad):
 					push += (d.normalized()
 						if d != Vector2.ZERO
 						else Vector2.RIGHT.rotated(rng.randf() * TAU))

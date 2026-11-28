@@ -53,7 +53,7 @@ func test_every_troop_has_morale_and_the_hero_none() -> void:
 	for k: String in GameData.UNITS:
 		var d: Dictionary = GameData.UNITS[k]
 		var u := SimUnit.from_data(k, 0, Vector2.ZERO, 0)
-		if d.get("structure", false) or d.cls == "hero":
+		if d.get("structure", false) or d.cls == "hero" or d.get("engine", false): # an engine never routs (Ruling 12)
 			T.eq(u.max_morale, 0.0, k + " has no morale")
 		else:
 			T.ok(u.max_morale > 0.0, k + " has morale")

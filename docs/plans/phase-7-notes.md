@@ -321,3 +321,79 @@ so. (Low) the curse's tie-break ends on the unit id. Two tests added (`test_mage
 Re-tuned after the fix (mages in melee now cast): steadfast radius 8 -> **9 m** (8: 2/5, 10: 5/5), grave_fire radius
 3.5 -> **3.25 m** (3.5: swarm match 5/5, 3.0: 2/5). Final `mage_check.gd`: mend 4/5, steadfast 3/5, grave_fire 4/5, rot
 4/5, MATCH grave_fire against the swarm 3/5.
+
+## Task 5: Siege class
+
+**Built** (worktree `p7-t5`):
+- Data: `GameData.UNITS.ram` (siege / engine: `engine`, `breaks_walls`, `ranged_in` 0.25 (its roof), hp 400, dmg 9375 on
+  the gate only, 3.0 s, reach 2, speed 3.5, armour 3, upkeep 15, food 4, cost 150, batch 1, radius 1.2) and
+  `GameData.UNITS.gravedigger` (siege / sapper: `gate_mult` 6, `ladder_work` 3, hp 25, dmg 3, 1.0 s, reach 1, speed 4.75,
+  upkeep 0.3, food 0.25, cost 12, morale 30, crumbles). `CLASSES.siege.gate_first`. The header explains the new fields.
+- `SimUnit.gate_mult` and `SimUnit.ranged_in` (from the block; the gate's 0.1 moved from its `mods` to the field, same
+  numbers). `Combat.hit_multiplier`: x `gate_mult` on a structure, x the target's `ranged_in` on an arrow. An engine has
+  no morale (never routs).
+- `BattleSim`: an engine is not fighting (`_sides_in_play`, `fighting`): a side with only engines left is beaten, and in
+  `result()` the engines of a side that did not win are losses. `_think`: under Charge (or in no band) a besieger's troop
+  of a `gate_first` class targets the standing gate before any foe (person and computer alike); an engine otherwise has no
+  target: it holds its slot, and under Charge with no gate to batter it stands where it is (a ram at a broken gate stops).
+  An engine stops once the gate's edge is in reach, and own troops smaller than it do not push it (`_crowd_push`): they are
+  pushed off it, so a ram rolls through its own crowd to the gate; two rams push each other and stand side by side.
+- `SideAI._attack` orders the "rear" place (siege) to Charge from the first second; `power` (field odds), `_field`,
+  `_nearest_line` and `_wing_point` skip engines (no line, no target of the plan; troops still hit one that is nearest).
+  The defender's garrison posts siege at the keep (`CLASSES.siege.post`, Task 1), so its engines stay there.
+- Campaign: `Campaign.ladder_men(units)` (each troop its `ladder_work`, else 1) in the siege round and `ladder_eta`;
+  `breaks_walls` on the ram lets its army assault on arrival (the old `can_assault` rule). `AutoResolve._totals` skips
+  engines until Task 11 gives them their siege worth (`AUTO_RAM_GATE`).
+- Help: battle siege page gets a line built from `UNITS` (engines with their arrow share, `gate_mult` troops, gate first
+  under Charge, engines hold the keep); the campaign's Sieges page names the troops that break walls and the
+  Gravedigger's ladder work.
+- `tests/siege_balance.gd --rams=N`: case `rams` (walls_hold's town, wall 2 and 4 towers, 1.5 x attacker plus N Rams; runs
+  only with N > 0); every SIEGE line now has `rams=` and `breaks_600=` (gates broken within 600 s).
+  `tests/render_battle_shot.gd --rams=N` gives a siege preset's attacker N Rams.
+
+**Differs from the plan**
+- Not in this task: `recruit` (the workshop is Task 6), the factions' hire lists, the stat panel rows and own glyphs (Task
+  10; the ram shows the `ladder` glyph, the Gravedigger the `skull`). The ram's battle damage (1875 a blow) is what the
+  stat panel shows until Task 10 says "gate only".
+- Two sim rules the plan does not name, needed for the rams target: own smaller troops make way for an engine (without it
+  the 1000-strong storm at the gate kept both rams 12 m out and they never hit it), and an engine stops with the gate's edge
+  in reach (else two rams pressed into one spot, drawn as one).
+- `tests/test_upkeep.gd`: siege troops checked against Rulings 8 and 9 (engine 15, sapper 0.3 per 10), like the mages;
+  `tests/test_morale.gd`: an engine has no morale.
+
+**Measurements**
+- One ram alone against a level 1 gate (112500 battle hit points), march included: **193.6 s** (target 150 to 210;
+  `tests/test_siege_class.gd` prints `RAM_GATE`). Damage 9375 x 0.2 = 1875 a blow every 3 s (625 a second), set from it.
+- `tests/siege_balance.gd -- --rams=2 --cases=rams`: `case=rams wins=0/5 gate_break_s=167.6 time_s=221.6 breaks=5
+  breaks_600=5` (target breaks_600 >= 3/5).
+- `tests/siege_balance.gd -- --cases=walls_hold,no_walls`: `walls_hold wins=5/5` (gate_break_s -, breaks=1, after 600 s),
+  `no_walls wins=0/5`. These battles have no siege troops; every changed rule is a no-op for them (the seven preset hashes
+  of `test_classes` are unchanged).
+- Frame time alone (only the LSP editor running): field `--size=1.99 --profile` step_avg 13.45, 13.32, 13.26 ms (limit
+  13.6; think 9.1 to 9.2); roster 12.07 ms (limit 13.4).
+- `tests/test_siege_class.gd` (red first: the blocks did not exist): `TESTS passed=15 failed=0`: data blocks, a ram ignores
+  a man beside it and hits the gate, the 150 to 210 s gate, only engines left ends the battle and loses them, a winner keeps
+  its ram, the digger's x6, the ram's roof x0.25, a person's Charge sends siege troops to the gate, the computer sends them
+  at once, a ram at a broken gate stops and hits nobody, an engine in a garrison stays at the keep, engines have no field
+  power, a ram holds behind the line in a field battle, an army with a ram assaults on arrival, diggers' ladder points.
+- Screenshots (1280x800): `build/shots/rams_march.png` (`--preset=siege --watch --rams=2 --seconds=10 --focus=152,80
+  --distance=18`): the two rams side by side on the way to the gate, blue roofs, the iron heads forward, the crew pushing
+  at the rear bar, one band banner (ladder glyph) over them. `build/shots/rams.png` (`--seconds=40 --focus=168,80
+  --distance=28`) and `rams_close.png`: the rams at the gate in the shadow of the wall and the tower, under the storming
+  infantry: there they are hard to pick out.
+- `tools/selfcheck_logged.sh build/sc_t5.log`: `TESTS passed=1118 failed=0`, the eight scripted battles with the winners and
+  times of Task 4 (skirmish 147.3 s, last_stand 65.7 s, mirror 139.1 s, field 69.2 s, siege 151.3 s, defence 900.0 s,
+  crossing 174.4 s, roster 103.4 s), `CAMPAIGN seed=1 turns=7 result=loss winner=1`, last line `exit=0`. (The first run
+  stopped on `test_upkeep`, fixed as above.)
+
+**Review (2026-11-28).** No High findings, no crash or determinism break (all presets with rams and diggers on both
+sides, run twice: same `state_hash`). Fixed in one round:
+- Medium: engines scaled by count (`maxi(1, floor(n x size))`) while the gate's hp scales by the size, so one ram took
+  about 290 s at size 1.5 and was up to 4 x too fast under 1.0. Now `BattleSetup._scaled` keeps an engine's count and
+  `BattleSim.spawn` multiplies its `gate_mult` by the size: one ram takes as long at every battle size.
+- `Campaign.can_assault`: a ram needs men or a Captain beside it (alone it was lost on step 0). A ram has `ladder_work`
+  0. `AutoResolve._pierce` skips engines like `_totals`. `SideAI._defend` no longer counts an engine at the keep as
+  ground troops. The gate-first check tests the class before the costlier `_charging`.
+- Tests: the roof test compared a value with itself (now against the bare ram in melee); the garrison test now puts a
+  foe beside the ram; new: a ram alone may not assault, a ram builds no ladders, engines keep their count and their blow
+  scales with the size (0.25 to 3.0). Left: the field-odds test checks `SideAI.power` only (`_field` skips engines too).

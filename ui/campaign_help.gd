@@ -93,6 +93,7 @@ static func pages() -> Array[String]:
 	t = "SIEGES AND MARCHES\n"
 	t += "An army that marches onto a walled enemy city camps before it: tents show on the map. Each turn the siege builds ladders (the more troops besiege, the faster: the panel shows the rate and when the next one is done), the city eats its food (the garrison starves when it runs out) and the besiegers lose men.\n"
 	t += "Click the besieged city: the panel shows the turns of the siege, the food left and the ladders built over the ladders needed. Assault storms the walls once the ladders are ready, or at once with an army that breaks walls; End turn keeps waiting.\n"
+	t += _siege_units()
 	t += "A city no faction holds (grey, \"Unclaimed\") has a garrison that fights like an enemy's, stronger the farther it lies from the homes; winning makes the city yours.\n"
 	t += "An enemy or unclaimed city with no garrison and no army is taken on arrival, walled or not; one with no men and no defending army falls at the next round. An unwalled city with defenders is attacked at once. Marching the last besieging army away ends the siege and loses its ladders; the game asks first (Leave or Stay). A second army that stays keeps the siege. A city you take keeps its buildings and the damage to its gate.\n"
 	t += "A besieged city of yours has Sally out: a battle in the open against the besiegers, once per turn. If you destroy them the siege ends.\n"
@@ -171,3 +172,20 @@ static func footer() -> String:
 ## All the pages as one text.
 static func text() -> String:
 	return "\n".join(pages()) + "\n" + footer()
+
+
+## The troops that change a siege on the map (phase 7 Ruling 12), from GameData.UNITS: those that break walls, and those
+## whose ladder work counts more than one man's.
+static func _siege_units() -> String:
+	var walls: Array[String] = []
+	var work: Array[String] = []
+	for k: String in GameData.UNITS:
+		var d: Dictionary = GameData.UNITS[k]
+		if d.get("breaks_walls", false):
+			walls.append(d.name)
+		if d.get("ladder_work", 1.0) != 1.0:
+			work.append("a %s counts as %s men" % [d.name, String.num(d.ladder_work)])
+	var t := "Troops that break walls: %s." % ", ".join(walls) if not walls.is_empty() else ""
+	if not work.is_empty():
+		t += " For the ladders %s." % ", ".join(work)
+	return t + "\n" if t != "" else ""

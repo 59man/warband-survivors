@@ -45,12 +45,14 @@ static func hit_multiplier(a: SimUnit, t: SimUnit, side := -1, melee := false) -
 	elif a.cls in GameData.BEATS.get(t.cls, NONE):
 		m *= GameData.DISADV
 	m *= a.vs.get(t.cls, 1.0)
+	if t.structure:
+		m *= a.gate_mult # a sapper's blow on a gate (phase 7 Ruling 12)
 	if not t.mods.has("high_dmg"):
 		m *= a.mods.get("high_dmg", 1.0)
 	if a.cls == "cav":
 		m *= a.mods.get("cav_dmg", 1.0) * t.mods.get("cav_in", 1.0)
 	if a.ranged and not melee:
-		m *= t.mods.get("ranged_in", 1.0)
+		m *= t.mods.get("ranged_in", 1.0) * t.ranged_in # the ground's, then its own (a gate, an engine's roof)
 		var guard := 1.0
 		if t.shape != "line":
 			guard = _guard(a, t, side).get("ranged_in", 1.0)

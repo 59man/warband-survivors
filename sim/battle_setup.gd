@@ -57,7 +57,7 @@ func total_units() -> int:
 
 
 ## Multiplies every count in `sides` and `waves` by min(want, cap / total_units()); a count never drops under 1 and
-## heroes are never scaled. Stores and returns the multiplier used.
+## heroes and engines are never scaled (an engine's blow is: BattleSim.spawn, as the gate's hp scales with the size). Stores and returns the multiplier used.
 func scale_units(want: float, cap: int) -> float:
 	var s := minf(want, cap / float(maxi(total_units(), 1)))
 	for d in sides:
@@ -72,7 +72,10 @@ func scale_units(want: float, cap: int) -> float:
 static func _scaled(units: Dictionary, s: float) -> Dictionary:
 	var out := { }
 	for k: String in units:
-		out[k] = maxi(1, floori(units[k] * s)) if units[k] > 0 else units[k]
+		if units[k] <= 0 or GameData.UNITS.get(k, { }).get("engine", false):
+			out[k] = units[k]
+		else:
+			out[k] = maxi(1, floori(units[k] * s))
 	return out
 
 
