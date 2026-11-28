@@ -148,7 +148,7 @@ func card_groups() -> Array[Dictionary]:
 		else:
 			for id: int in g:
 				_count(st, sim.units[id])
-		if st.total == 0:
+		if st.total == 0 or (g is Array and st.live == 0): # a saved group whose men are all dead shows no card
 			continue
 		var top := ""
 		for k: String in st.kinds:
@@ -559,6 +559,11 @@ static func help_tables() -> Array[Dictionary]:
 			"Select a group",
 			"keys 1 to 9 · the D-pad for the first four",
 			Controls.SELECT.duplicate(),
+		],
+		[
+			"Split the selected group by troop type",
+			"%s (keyboard only) · the Split plate" % k.call(&"split"),
+			[&"split"],
 		],
 		[
 			"Save the selection as a group",

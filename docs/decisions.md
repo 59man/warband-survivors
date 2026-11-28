@@ -218,6 +218,10 @@ Mouse/keyboard-only controls added since:
 - Control groups (2026-11-17): Ctrl+1..9 saves the selection as group N and 1..9 selects it (double press: the camera
   moves over it). Keyboard only; the pad keeps the D-pad's select 1..4 (the four starting groups) and gets a way to
   save and recall groups in phase 11 (e.g. a modifier button plus the D-pad, and a group wheel for 5..9).
+- Split, phase 7 Task 9 (2026-11-28, Ruling 16): F11 and the Split plate (right of the formation plates) split the selected control
+  group by subclass (`Battle.split_group`, `Battle.split_slots`): the largest subclass keeps the slot, each other takes
+  the next free slot of 7, 8, 9, 5, 6 (5 and 6 only while their class has no men). Keyboard and mouse only (action `split`, no pad
+  button); phase 11 needs it on the pad (for example the same modifier button as saving a group, or a group wheel entry).
 - Town screen (2026-11-16): clicking a building row puts the cursor on its place, and the Build button under the list
   builds the focused building; both mouse-only (the pad's A on a place already builds, so nothing is lost).
 - Hold Space for ranges (2026-11-17): `show_range` is a key-only action (the war cry moved from Space to G; its pad A stays). A
