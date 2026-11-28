@@ -460,6 +460,59 @@ odds still count plain hit points (no morale term), so what it thinks is stronge
 `scripted_campaign --seed=1`: unchanged (`turns=81 battles=8 fought=8`): all its battles are assaults (the bot marches at cities), so it never fights a field battle
 and the retreat is covered by `test_handover` and `test_campaign_turns` (40 all-computer rounds: no two hostile armies on one bare node; selfcheck reads `CAMPAIGN_NODES hostile_shared=0`).
 
+## Auto-resolve (phase 7)
+
+2026-11-28, phase 7 Task 11 (Rulings 17 and 18). Calculated battles now count the new classes:
+- **A mage** counts its spell's `ai_dps` (battle units, `GameData.SPELLS`, measured in Task 4) instead of dmg / attack_time, times the
+  class weight `mage`: `AUTO_CLASS_DPS.mage` 3 (sieges), `AUTO_FIELD_CLASS_DPS.mage` 1 (field). The computer's odds
+  (`SideAI.power`) already counted `ai_dps` x `AI_CLASS_DPS.mage` 1.0 since Task 4.
+- **A sapper** (Gravedigger) counts its dmg / attack_time times the class weight `siege`: 1 in both tables, and
+  `AI_CLASS_DPS.siege` 1 (= infantry, Ruling 17).
+- **An engine** counts nothing, in the field and in a siege (no dps, no hit points). Instead each of the attacker's **rams**
+  (engines that break walls; the Charger breaks walls in the campaign but is no ram) takes `AUTO_RAM_GATE` 0.25 of the gate's
+  counted hit points, `AUTO_RAM_GATE_MAX` 0.75 at most (3 rams). A fraction, so it holds at every battle size (a ram's blow
+  scales with the size since Task 5).
+
+Measured as in phase 3: `tests/auto_resolve_check.gd`, all 88 matchups re-fought with the phase 7 sim (12 shards), and a new line
+`AUTO_ROSTER` over 8 roster setups (80 to 87): a Humans mix of the new types (swordsmen, halberdiers, crossbows, longbows,
+outriders, knights), the Humans' main mix with Lamp Sisters and Chaplains, the Dead's main mix with Corpse-Candles and Rot
+Cantors, and a Dead tier-2 mix (Ossuary Guard, Gravebow, Barrow Rider), each attacking the other faction's main mix (300
+Dead, a town) in the field and in a siege, where the attacker brings 2 rams or 20 Gravediggers on top. Sizes by the check's
+old linear strength: the Humans x3, the Dead x1 (a pilot at Humans x1 / Dead x3 had the Dead win all 8: no test). The fit:
+`tests/auto_resolve_fit.gd -- --roster` (calls `AutoResolve.resolve` with a `tune`, so it scores exactly as the report).
+
+| line | before (Task 0 code: mages by dmg, engines 0, no ram rule) | after |
+| --- | --- | --- |
+| AUTO | 23/24 (0.168) | 23/24 (0.168) |
+| AUTO_HOLDOUT | 29/32 (0.185) | 29/32 (0.185) |
+| AUTO_SIEGE | 14/24 (0.226) | 14/24 (0.226) |
+| AUTO_ROSTER | 4/8 (0.181) | **4/8** (0.182) |
+| AUTO_LOSER | 0.157 | 0.157 |
+
+(The first 80 have no mage, sapper or ram, so they cannot move; on the phase 7 sim they read 23/24 0.168 and 29/32 0.185 against
+Task 0's 0.171 and 0.177, the sim's small changes since.) Targets: AUTO >= 20/24 and AUTO_HOLDOUT >= 28/32 met; AUTO_ROSTER
+loss_err <= 0.20 met; **AUTO_ROSTER >= 6/8 missed** (4/8), and out of reach of these knobs:
+- The four misses are a field battle without any new class (65 elite Humans lose to 300 Dead; the field weights rate them 1.18 to 1)
+  and three sieges the attacker wins (2 rams + 67 or 150 Humans against 300 Dead; 300 Dead tier 2 + 20 diggers against 245
+  Humans), which the formula holds by its walls: the old miss of phases A and B (no gate-breaking time; AUTO_SIEGE 14/24).
+- With every siege knob in the grid (siege rng 1 to 16, cav, gate 0 to 4, tower 0 to 8, wall 0 to 1, mage 0 to 8, siege 0.25 to
+  8, ram gate 0 to 0.375) the best that keeps AUTO and AUTO_HOLDOUT is roster sieges 1/4 (so 4/8); the best at all is 3/4
+  (so 6/8) at siege rng 16, gate 0, wall 0, which drops AUTO_HOLDOUT to 6 or 7 of its 16 sieges. Not taken.
+- Even with the rams at the cap (0.75 of the gate gone) and siege mage 3 the 150 Humans stand at 0.89 of the town (towers, wall);
+  20 diggers are too few men for any `siege` weight to move a 320-strong army.
+- How each value was picked: siege `mage` 3 is the fit's best with the old siege knobs kept (the Dead's mages against a town:
+  fought defender loss 0.53, calculated 0.33 at 1, 0.59 at 3, the attacker would win at 4; the Humans' healers point the same
+  way); field `mage` 1 (the fit is flat from 0 to 1: 3/4 and loss 0.059 to 0.067; 1 keeps one meaning with the computer's odds);
+  `siege` 1 (no setup moves with it); `AUTO_RAM_GATE` stays at the ruling's 0.25: no value flips a setup, both ram setups move
+  toward the fought result as it rises (0.21 -> 0.28 -> 0.33 and 0.56 -> 0.74 of the defender at 0, 0.25, 0.5), and the fit's
+  loss preference for 0 comes only from the missed cases, where it compares a different winner.
+- Side finding: siege rng 1 and wall 0 (instead of 4 and 0.15) lower the winner loss error of every siege group by about 0.02
+  with the same agreements. Not changed (it moves the campaign's siege odds beyond this task).
+
+Owner's call: a calculated siege of a strong attacker still says the walls hold where the fought battle is won; fighting such
+a siege, or a later gate-time term, is the fix. The 85 setup (150 Humans with 3 Lamp Sisters, 2 rams) takes the town losing
+no man in all 3 seeds (the same army in the field loses 8 to 29 %): a sim result worth a look in the mage balance.
+
 ## Campaign difficulty (phase A)
 
 2026-11-16, phase A Task 12. The owner won a campaign with one manual battle and two auto-resolves without recruiting: the

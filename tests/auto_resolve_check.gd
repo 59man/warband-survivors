@@ -42,6 +42,60 @@ const HELD_OUT_MIXES := [
 		dead = { "swarm": 4.0, "charger": 4.0, "shooter": 4.0 },
 	},
 ]
+# Phase 7 Task 11 (Ruling 18): 8 roster setups (matchups 80 to 87), `AUTO_ROSTER agree=N/8 loss_err=X`. Each mix attacks
+# the other faction's main mix (a Dead army of 300, a town in a siege), field and siege; in the siege the attacker brings
+# `extra` (two rams or twenty gravediggers, as CampaignData.AI.rams batches) on top of the mix, which the sizing ignores.
+const ROSTER_MIXES := [
+	{
+		name = "h-new",
+		att = "humans",
+		ratio = 3.0,
+		units = {
+			"swordsman": 20,
+			"halberdier": 10,
+			"crossbowman": 15,
+			"longbowman": 15,
+			"outrider": 10,
+			"knight": 5,
+		},
+		extra = { "ram": 2 },
+	},
+	{
+		name = "h-mages",
+		att = "humans",
+		ratio = 3.0,
+		units = {
+			"spearman": 21,
+			"recruit": 28,
+			"archer": 21,
+			"hunter": 21,
+			"squire": 14,
+			"lamp_sister": 6,
+			"chaplain": 4,
+		},
+		extra = { "ram": 2 },
+	},
+	{
+		name = "d-mages",
+		att = "dead",
+		ratio = 1.0,
+		units = {
+			"swarm": 15.0,
+			"charger": 1.5,
+			"shooter": 1.0,
+			"corpse_candle": 0.5,
+			"rot_cantor": 0.5,
+		},
+		extra = { "gravedigger": 20 },
+	},
+	{
+		name = "d-tier2",
+		att = "dead",
+		ratio = 1.0,
+		units = { "ossuary_guard": 6.0, "gravebow": 3.0, "barrow_rider": 1.5 },
+		extra = { "gravedigger": 20 },
+	},
+]
 const HELD_OUT_SIZES := [300]
 const HELD_OUT_RATIOS := [1.0, 2.0]
 const CAP := 20.0 * 60.0 * 60.0 # sim seconds
@@ -87,6 +141,26 @@ static func matchups() -> Array[Dictionary]:
 	out.append_array(_build([{ humans = HUMANS, dead = DEAD }], SIZES, RATIOS, false))
 	out.append_array(_build(HELD_OUT_MIXES, HELD_OUT_SIZES, HELD_OUT_RATIOS, true))
 	out.append_array(_siege_variants())
+	out.append_array(_roster())
+	return out
+
+
+## Phase 7 Task 11: the roster setups (see ROSTER_MIXES), each field and siege, the mix attacking.
+static func _roster() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for kind in ["field", "siege"]:
+		for r: Dictionary in ROSTER_MIXES:
+			var mix := { name = r.name, humans = HUMANS, dead = DEAD }
+			mix[r.att] = r.units
+			var m: Dictionary = _build([mix], HELD_OUT_SIZES, [r.ratio], true).filter(
+				func(x: Dictionary) -> bool:
+					return x.kind == kind and x.att == r.att,
+			)[0]
+			if kind == "siege":
+				m.att_units.merge(r.extra)
+			m.roster = true
+			m.label = "%s +%s" % [m.label, ",".join(r.extra.keys())] if kind == "siege" else m.label
+			out.append(m)
 	return out
 
 
@@ -151,7 +225,8 @@ static func _old_strength(units: Dictionary) -> float:
 	var s := 0.0
 	for key: String in units:
 		var u: Dictionary = GameData.UNITS[key]
-		s += units[key] * u.hp * u.dmg / u.attack_time
+		if not u.get("engine", false): # a ram's dmg is on the gate only
+			s += units[key] * u.hp * u.dmg / u.attack_time
 	return s
 
 
@@ -237,9 +312,9 @@ func _report() -> void:
 			break
 		fought.merge(JSON.parse_string(FileAccess.get_file_as_string(path)))
 	var all := matchups()
-	var agree := [0, 0, 0] # fitted, held out, siege variants
-	var err := [0.0, 0.0, 0.0]
-	var n := [0, 0, 0]
+	var agree := [0, 0, 0, 0] # fitted, held out, siege variants, roster (phase 7)
+	var err := [0.0, 0.0, 0.0, 0.0]
+	var n := [0, 0, 0, 0]
 	var loser := { err = 0.0, fought = 0.0, calc = 0.0, n = 0 } # the beaten side of the field battles (Task 11)
 	for m in all.size():
 		if not fought.has(str(m)):
@@ -258,11 +333,13 @@ func _report() -> void:
 		var ok := (fw * 2 > SEEDS.size()) == (cw * 2 > SEEDS.size())
 		var fl := _winner_loss(f)
 		var cl := _winner_loss(c)
-		var g: int = 2 if all[m].get("siege_set", false) else (1 if all[m].held_out else 0)
+		var g: int = 3 if all[m].get("roster", false) else (
+			2 if all[m].get("siege_set", false) else (1 if all[m].held_out else 0)
+		)
 		agree[g] += 1 if ok else 0
 		err[g] += absf(fl - cl)
 		n[g] += 1
-		if all[m].kind == "field":
+		if all[m].kind == "field" and g < 3: # AUTO_LOSER stays over the 28 field matchups it was made for
 			var fl2 := _loser_loss(f)
 			var cl2 := _loser_loss(c)
 			loser.err += absf(fl2 - cl2)
@@ -272,7 +349,7 @@ func _report() -> void:
 		var st0 := setup(all[m], 1)
 		print(
 			(
-				"MATCH %2d %-34s units=%d/%d att_wins fought=%d/3 calc=%d/3 winner_loss fought=%.2f calc=%.2f %s"
+				"MATCH %2d %-46s units=%d/%d att_wins fought=%d/3 calc=%d/3 winner_loss fought=%.2f calc=%.2f %s"
 				% [
 					m,
 					all[m].label,
@@ -289,6 +366,7 @@ func _report() -> void:
 	print("AUTO agree=%d/%d loss_err=%.3f" % [agree[0], n[0], err[0] / n[0]])
 	print("AUTO_HOLDOUT agree=%d/%d loss_err=%.3f" % [agree[1], n[1], err[1] / n[1]])
 	print("AUTO_SIEGE agree=%d/%d loss_err=%.3f" % [agree[2], n[2], err[2] / n[2]])
+	print("AUTO_ROSTER agree=%d/%d loss_err=%.3f" % [agree[3], n[3], err[3] / n[3]])
 	print(
 		"AUTO_LOSER loser_err=%.3f fought_loss=%.3f calc_loss=%.3f n=%d"
 		% [loser.err / loser.n, loser.fought / loser.n, loser.calc / loser.n, loser.n]

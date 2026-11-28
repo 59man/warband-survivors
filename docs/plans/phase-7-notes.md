@@ -538,3 +538,51 @@ battle_scene 86, help 17, no_key_hints 7 green.
   each hired type whose batch differs ("Lamp Sister 2 ... Ram 1").
 - Left (Low, noted): promotion gets only the gold left after hiring (`keep` + 300); the Promote plate is enabled by one
   troop's price while its tooltip shows ten; `_tiers()` words stop at tier 3.
+
+## Task 11: Auto-resolve and the computer's odds
+
+**Built** (worktree `p7-t11`):
+- `AutoResolve._totals`: a mage counts its spell's `ai_dps` (not dmg / attack_time) times the class weight; engines still count
+  nothing. `side_strength`: each of the attacker's rams (`engine` and `breaks_walls`; the Charger has `breaks_walls` but is no
+  ram) takes `AUTO_RAM_GATE` of the counted gate, `AUTO_RAM_GATE_MAX` in all. `side_strength` and `resolve` take an optional
+  `tune` (class weights, ram_gate, gate, tower, wall) for the fit only.
+- Data: `AUTO_CLASS_DPS` + `mage` 3, `siege` 1; `AUTO_FIELD_CLASS_DPS` + `mage` 1, `siege` 1; `AUTO_RAM_GATE` 0.25,
+  `AUTO_RAM_GATE_MAX` 0.75; `GameData.AI_CLASS_DPS.siege` 1 (sappers as infantry). `SideAI.power` already met Ruling 17
+  (mage `ai_dps` x 1.0 since Task 4, engines skipped since Task 5): unchanged.
+- `tests/auto_resolve_check.gd`: `ROSTER_MIXES`, matchups 80 to 87, line `AUTO_ROSTER` (`AUTO_LOSER` stays over its 28 field
+  matchups); `_old_strength` skips engines (a ram's dmg is the gate's). `tests/auto_resolve_fit.gd -- --roster`: the field
+  mage scan, a two-stage siege grid (old knobs, then mage / siege / ram_gate) scored through `AutoResolve.resolve` with `tune`,
+  `SIEGE_BEST_WITH_CURRENT_OLD_KNOBS`, `SIEGE_BEST_ROSTER`, `ROSTER_CHECK`; the old field grid skips the roster setups.
+- `tests/test_auto_resolve.gd` (red first: `AUTO_RAM_GATE_MAX` missing): a mage counts its `ai_dps` (4 mages, field and siege),
+  a sapper its siege weight and the computer's infantry weight, an engine counts nothing in the field (own strength and the
+  foe's armour), rams lower the counted gate (one ram, the cap, the attacker unchanged), a Charger is no ram. 17 tests.
+
+**Before / after** (all 88 re-fought on this branch; "before" = the Task 0 `auto_resolve.gd` run on the same fights):
+
+| line | before | after | target |
+| --- | --- | --- | --- |
+| AUTO | 23/24 (0.168) | 23/24 (0.168) | >= 20/24 |
+| AUTO_HOLDOUT | 29/32 (0.185) | 29/32 (0.185) | >= 28/32 |
+| AUTO_SIEGE | 14/24 (0.226) | 14/24 (0.226) | none |
+| AUTO_ROSTER | 4/8 (0.181) | 4/8 (0.182) | >= 6/8, loss_err <= 0.20: **agreement missed** |
+| AUTO_LOSER | 0.157 | 0.157 | none |
+
+Why 6/8 is out of reach, and how the values were picked: `docs/decisions.md` "Auto-resolve (phase 7)". In short, the misses are
+one field battle with no new class and three sieges the attacker wins that the formula's walls hold (the phase A/B miss); the
+whole siege grid gets roster sieges to 3/4 only by dropping AUTO_HOLDOUT's sieges to 6 or 7 of 16.
+
+**Differs from the plan**
+- The roster setups' sizes: Humans x3 and Dead x1 by the check's old linear strength (a pilot at Humans x1 / Dead x3 gave Dead
+  wins in all 8). The siege attacker brings 2 rams or 20 Gravediggers on top (the sizing ignores them).
+- `tune` on `side_strength` / `resolve` (not in the plan): the fit calls the real formula, so `ROSTER_CHECK` equals the report
+  by construction (the old field grid's `_raw` still has no armour term; not touched).
+- A first version counted every `breaks_walls` troop as a ram, so the Dead's Chargers lowered the gate and AUTO_HOLDOUT fell to
+  23/32; the rule is engines only, with a test.
+
+**Frame time**: field `--size=1.99 --profile` step_avg 13.15 ms (limit 13.6; another agent's Godot was running). No sim code
+changed (`AI_CLASS_DPS.siege` 1.0 is what `get(cls, 1.0)` gave).
+
+**Self-check** `tools/selfcheck_logged.sh build/sc_t11.log`: `TESTS passed=1166 failed=0`, the eight scripted battles with the
+winners and times of Task 6 (skirmish 147.3 s, last_stand 65.7 s, mirror 139.1 s, field 69.2 s, siege 151.3 s, defence 900.0
+s, crossing 174.4 s, roster 123.3 s), `CAMPAIGN seed=1 turns=7 result=loss battles=1 fought=1 calculated=0 cities=1,1,1,1
+winner=1 changes=2 took=humans:0,dead:2 recruited=humans:10,dead:0`, last line `exit=0`.
