@@ -72,11 +72,11 @@ static func generated(seed: int, size: String, kind: String, count: int) -> Camp
 
 
 ## The factions of a generated campaign, `count` of them: {key} for the person's kind first, then each other kind (a kind
-## with a full roster is every GameData.FACTIONS entry); more are rivals {key, name, colour} drawn in turn from every kind's
+## with a full roster is every GameData.campaign_factions() entry); more are rivals {key, name, colour} drawn in turn from every kind's
 ## `rivals` (the other kinds first, the person's own last), each kind's first rival before any kind's second.
 static func faction_kinds(kind: String, count: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = [{ key = kind }]
-	var others: Array = GameData.FACTIONS.keys().filter(func(k: String) -> bool: return k != kind)
+	var others: Array = GameData.campaign_factions().filter(func(k: String) -> bool: return k != kind)
 	for k: String in others:
 		out.append({ key = k })
 	out.resize(mini(count, out.size()))

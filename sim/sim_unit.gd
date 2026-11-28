@@ -24,6 +24,7 @@ var pierce := 0
 var arc := false # shoots high: may shoot over a wall for GameData.ARC_DMG of its damage
 var brace := false # braced against a charge into its front also while walking (GameData.UNITS brace; Combat.charge_applies)
 var shield := false # arrows into its front do GameData.SHIELD_RANGED_IN of their damage (Combat.hit_multiplier)
+var cleave := 1 # a melee blow hits up to this many foes in all, the target first (GameData.UNITS cleave; BattleSim._hit)
 var vs := { } # extra damage multiplier against a class (class key to x); the class counters come on top (Combat.hit_multiplier)
 var spell := "" # a mage: its GameData.SPELLS key, cast every attack_time instead of a shot (BattleSim._cast); "" for every other troop
 var mage := false # spell != "", cached for the per-step loops
@@ -105,6 +106,7 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.brace = d.get("brace", false)
 	u.shield = d.get("shield", false)
 	u.vs = d.get("vs", { })
+	u.cleave = d.get("cleave", 1)
 	u.spell = d.get("spell", "")
 	u.mage = u.spell != ""
 	u.engine = d.get("engine", false)

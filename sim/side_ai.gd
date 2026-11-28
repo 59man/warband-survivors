@@ -175,10 +175,14 @@ static func power(sim: BattleSim, side: int) -> float:
 	return dps * hp
 
 
-## One unit's damage per second times its class weight (GameData.AI_CLASS_DPS); a mage counts its spell's `ai_dps`.
+## One unit's damage per second times its class weight (GameData.AI_CLASS_DPS); a mage counts its spell's `ai_dps`, a
+## mounted shooter the ranged weight.
 static func _dps(u: SimUnit) -> float:
 	var dps: float = GameData.SPELLS[u.spell].ai_dps if u.mage else u.dmg / u.attack_time
-	return dps * GameData.AI_CLASS_DPS.get(u.cls, 1.0)
+	var cls := u.cls
+	if u.ranged and not u.mage and GameData.place_of(cls) == "flank":
+		cls = "rng" # a mounted shooter (a centaur) counts as the shooter it is
+	return dps * GameData.AI_CLASS_DPS.get(cls, 1.0)
 
 
 ## One unit's ranged damage per second for the outshot rule: a heal or a buff (BattleSim.OWN_SPELLS) hurts nobody.
@@ -526,7 +530,7 @@ static func _foe_near(sim: BattleSim, side: int, cav: Array[int]) -> bool:
 	return near != null and near.pos.distance_to(c) - spread <= GameData.AI_FLANK_CONTACT
 
 
-## The riders of `side` in hold, advance or engage (see _field): wait at the wing point W, facing the foe, until
+## The riders of `side` in hold, advance or engage (see _field): mounted shooters skirmish (_skirmish); the others wait at the wing point W, facing the foe, until
 ## AI_FLANK_ENGAGED of the infantry (`inf`) has a foe in contact (then they charge, and keep charging); W is only sent
 ## again once it has moved AI_FLANK_STEADY. With no free wing they hold behind the line (_wings), in engage they charge.
 ## `rest` (the river plan): they wait there instead of at a wing point.
@@ -539,6 +543,8 @@ static func _flank(
 	rest := Vector2.INF,
 ) -> void:
 	var cav := sim.place_ids(side, "flank")
+	if rest == Vector2.INF:
+		cav = _skirmish(sim, side, cav)
 	if cav.is_empty():
 		return
 	if not plan.flank:
@@ -550,7 +556,7 @@ static func _flank(
 				touching += 1 if gap <= GameData.AI_ENGAGED_GAP else 0
 		plan.flank = touching >= GameData.AI_FLANK_ENGAGED * inf.size() or _foe_near(sim, side, cav)
 	if plan.flank:
-		_order_place(sim, side, "flank", BattleSim.Order.CHARGE)
+		sim.order_units(side, cav, BattleSim.Order.CHARGE)
 		return
 	if rest != Vector2.INF: # a river: no wing across the water, the riders wait where they are told
 		_hold_ids(sim, side, cav, rest, plan.axis)
@@ -559,9 +565,9 @@ static func _flank(
 	if w == Vector2.INF:
 		plan.wing = Vector2.INF
 		if plan.stance == "engage":
-			_order_place(sim, side, "flank", BattleSim.Order.CHARGE)
+			sim.order_units(side, cav, BattleSim.Order.CHARGE)
 		else:
-			_wings(sim, side, plan, inf.size(), shape)
+			_wings(sim, side, plan, cav, inf.size(), shape)
 		return
 	var prev: Vector2 = plan.wing
 	if prev != Vector2.INF and w.distance_to(prev) <= GameData.AI_FLANK_STEADY:
@@ -570,12 +576,25 @@ static func _flank(
 	_hold_ids(sim, side, cav, w, w.direction_to(sim.nearest_enemy(side, w).pos))
 
 
+## Mounted shooters (ranged troops of the flank place: centaurs) do not wait at the wing: they charge from the first second,
+## and a shooter's Charge rides until its target is in reach and shoots from there (Ruling 1b: shooting first). Returns
+## the other riders of `cav`, for the wing plan.
+static func _skirmish(sim: BattleSim, side: int, cav: Array[int]) -> Array[int]:
+	var riders: Array[int] = []
+	var shooters: Array[int] = []
+	for id in cav:
+		if sim.units[id].ranged:
+			shooters.append(id)
+		else:
+			riders.append(id)
+	if not shooters.is_empty():
+		sim.order_units(side, shooters, BattleSim.Order.CHARGE) # a repeat to the same band does nothing
+	return riders
+
+
 ## No free wing point: the riders hold as two wings, split by the side of the line they stand on, outside the line's ends
 ## and AI_WING_BEHIND behind its front.
-static func _wings(sim: BattleSim, side: int, plan: Dictionary, inf_n: int, shape: String) -> void:
-	var cav := sim.place_ids(side, "flank")
-	if cav.is_empty():
-		return
+static func _wings(sim: BattleSim, side: int, plan: Dictionary, cav: Array[int], inf_n: int, shape: String) -> void:
 	var axis: Vector2 = plan.axis
 	var across := axis.orthogonal()
 	var wings: Array[Array] = [[], []]

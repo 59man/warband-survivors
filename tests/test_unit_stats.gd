@@ -430,6 +430,7 @@ func test_trait_rows_where_the_block_has_the_trait() -> void:
 		var rows := UnitStats.rows(k, 0, sim)
 		T.eq(_labels(rows).has("Brace"), d.get("brace", false), "%s: Brace row iff brace" % k)
 		T.eq(_labels(rows).has("Shield"), d.get("shield", false), "%s: Shield row iff shield" % k)
+		T.eq(_labels(rows).has("Cleave"), d.get("cleave", 1) > 1, "%s: Cleave row iff cleave" % k)
 		T.eq(_labels(rows).has("Spell"), d.has("spell"), "%s: Spell row iff spell" % k)
 		T.eq(_labels(rows).has("Engine"), d.get("engine", false), "%s: Engine row iff engine" % k)
 		T.eq(_labels(rows).has("Gate dmg"), d.get("gate_mult", 1.0) != 1.0, "%s: Gate dmg row iff gate_mult" % k)
@@ -440,6 +441,7 @@ func test_trait_rows_where_the_block_has_the_trait() -> void:
 	T.eq(_row(UnitStats.rows("halberdier", 0, sim), "Brace"), "also while walking", "plain words for brace")
 	T.eq(_row(UnitStats.rows("swordsman", 0, sim), "Shield"), "arrows from the front x%s" % String.num(GameData.SHIELD_RANGED_IN, 1), "plain words for shield")
 	T.eq(_row(UnitStats.rows("ram", 0, sim), "Engine"), "hits gates only", "the ram")
+	T.eq(_row(UnitStats.rows("colossus", 0, sim), "Cleave"), "hits up to 3 foes", "plain words for cleave")
 	T.eq(_row(UnitStats.rows("ram", 0, sim), "Roof"), "arrows x0.25", "the roof reads its own number")
 	T.eq(UnitStats.vs_text("halberdier", sim, "Cavalry"), "+%s dmg vs Cavalry" % _row(UnitStats.rows("halberdier", 0, sim), "Dmg vs Cavalry").substr(1), "the sentence form")
 

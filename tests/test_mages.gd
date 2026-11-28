@@ -49,7 +49,7 @@ func test_every_spell_is_whole_and_has_its_mage() -> void:
 		var b: Dictionary = GameData.UNITS[u]
 		if b.has("spell"):
 			T.ok(GameData.SPELLS.has(b.spell), "%s spell exists" % u)
-			T.eq(b.cls, "mage", "%s is a mage" % u)
+			T.ok(b.cls == "mage" or b.sub == "horn", "%s is a mage (or the Beasts' Horn-Caller, an infantry troop with a horn)" % u)
 	T.ok(GameData.SPELLS.mend.desc.contains("%d " % GameData.SPELLS.mend.targets), "mend desc names its targets")
 	T.ok(GameData.SPELLS.grave_fire.desc.contains("x%s" % _num(GameData.SPELLS.grave_fire.friendly)), "own share")
 	T.ok(GameData.SPELLS.grave_fire.desc.contains("-%d morale" % GameData.SPELLS.grave_fire.morale), "morale")
@@ -334,7 +334,12 @@ func test_the_roster_battle_casts_every_spell() -> void:
 		for e in sim.events:
 			if e.kind == "spell":
 				seen[e.spell] = true
-	for k: String in GameData.SPELLS:
+	var cast := { } # the spells of the troops in the battle (the roster preset holds the Humans and the Dead)
+	for u in sim.units:
+		if u.mage:
+			cast[u.spell] = true
+	T.ok(cast.size() >= 4, "the roster's mages: %s" % str(cast.keys()))
+	for k: String in cast:
 		T.ok(seen.has(k), "%s was cast in 80 s" % k)
 
 

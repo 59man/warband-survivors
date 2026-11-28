@@ -1250,17 +1250,20 @@ func hits_melee(u: SimUnit, t: SimUnit) -> bool:
 	)
 
 
-func _hit(u: SimUnit, t: SimUnit) -> void:
-	var melee := hits_melee(u, t)
+## One blow or shot of `u` at `t`. A melee blow of a troop with `cleave` also sweeps up to cleave - 1 foes beside the
+## target (_cleaved; `swept`: one of those, after the blow, so its charge bonus lands on the target only).
+func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
+	var melee := not swept and hits_melee(u, t)
 	var side := Combat.hit_side(u, t, melee)
 	var charged := Combat.charge_applies(u, t, side)
 	var dmg := Combat.damage(u, t, side, melee)
-	u.blocked = false
 	if u.ranged and not melee and over_wall(u, t):
 		dmg *= GameData.ARC_DMG
-	u.cooldown = u.attack_time * u.fx_attack
-	u.run = 0.0
-	u.rest = GameData.CHARGE_REST
+	if not swept:
+		u.blocked = false
+		u.cooldown = u.attack_time * u.fx_attack
+		u.run = 0.0
+		u.rest = GameData.CHARGE_REST
 	events.append(
 		{
 			kind = "hit",
@@ -1284,6 +1287,31 @@ func _hit(u: SimUnit, t: SimUnit) -> void:
 			cost += GameData.MORALE.rear_hit / GameData.BATTLE_PACE
 		if cost > 0.0:
 			_shake(t, cost)
+	if u.cleave > 1 and not swept and not u.ranged and not t.structure:
+		for o in _cleaved(u, t):
+			if not o.dead:
+				_hit(u, o, true)
+
+
+## Up to `u.cleave` - 1 more foes for a melee blow on `t`: living, on u's level (ground, wall-top or ladder), their edge
+## within u's reach, in front of u (towards `t`, within the front arc GameData.FLANK_COS: never one behind), nearest first.
+func _cleaved(u: SimUnit, t: SimUnit) -> Array[SimUnit]:
+	var front := u.pos.direction_to(t.pos)
+	var rch := _reach[u.id]
+	var found: Array[SimUnit] = []
+	for i in _ids_near(u.pos, rch + CELL * 0.5): # CELL is twice the largest radius
+		if i == t.id or _side[i] == u.side or _wall[i] != _wall[u.id]:
+			continue
+		var d := _pos[i] - u.pos
+		if d.length() <= rch + _rad[i] and front.dot(d.normalized()) > GameData.FLANK_COS:
+			found.append(units[i])
+	found.sort_custom(
+		func(a: SimUnit, b: SimUnit) -> bool:
+			var da := u.pos.distance_squared_to(a.pos)
+			var db := u.pos.distance_squared_to(b.pos)
+			return da < db or (da == db and a.id < b.id)
+	)
+	return found.slice(0, u.cleave - 1)
 
 
 ## True when the last `window` seconds were quiet for `side`: the battle has run that long and fewer than AI_STALL_SHARE of

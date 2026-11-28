@@ -753,3 +753,117 @@ have no mages or buffs, so none of the fixes touches them): `SIEGE ladders=0 ram
 breaks=5 breaks_600=5 lost_whole=0 attackers=1010 ratio=1.50`, the same as at Task 5. Self-check `build/sc_fix.log`: `TESTS passed=1180
 failed=0`, the eight scripted battles with the winners and times of Task 11 (skirmish 147.3 s, last_stand 65.7 s, mirror 139.1 s,
 field 69.2 s, siege 151.3 s, defence 900.0 s, crossing 174.4 s, roster 123.3 s), the same `CAMPAIGN` line, `exit=0`.
+
+## Task 13: The Beasts
+
+**Built** (worktree `p7-t13`):
+- Data (`GameData.UNITS`): the ten Beasts blocks of Ruling 1b (keys of the Task 13b models): Tusk Brute, Gorehorn,
+  Bramblehide, Horned Colossus, Centaur Skirmisher, Centaur Lancer, Centaur Bowman, Stampede Lord, War-Hound, Horn-Caller.
+  Promotion: brute -> gorehorn / bramblehide (up 35), centaur -> centaur_lancer / centaur_bow (up 60), centaur_lancer ->
+  stampede_lord (up 80). `FACTIONS.beasts` "The Briarhorn Kin" (colour #8b6a3e, `campaign = false`, no hero, no rivals,
+  recruits `[[brute, war_hound], [centaur], [horn_caller], [colossus]]`). `SPELLS.war_horn` (buff, as steadfast) and
+  `EFFECTS.frenzy` (speed x1.2, damage x1.2, 8 s). New field `cleave` (header comment); `GameData.campaign_factions()`.
+- Mounted shooter: no new sim rule was needed. A unit with reach >= `RANGED_REACH` is `ranged` already, so a `cav` troop
+  with reach 35 / 65 shoots as a shooter (min_reach 4, melee_dmg 0.4 x dmg as the bows) and keeps its class: horse speed,
+  the cavalry terrain mods, the class counters of cavalry (its shots do x1.5 to shooters and mages, x0.7 to infantry;
+  archers do x0.7 to it). The two places that needed it: `SideAI._dps` counts a mounted shooter with the ranged weight
+  (`AI_CLASS_DPS.rng`, as the shooter it is; else 50 centaurs counted like 2 archers in the odds and the outshot rule),
+  and `SideAI._flank` -> new `_skirmish`: a side's mounted shooters (ranged troops of the "flank" place) get Charge from
+  the first second (a shooter's Charge rides until its target is in reach and shoots from there); the other riders keep
+  the wing plan, and `_flank` / `_wings` now order only those riders (an all-cavalry order would have re-banded the
+  shooters every second). Not in the river plan (riders wait at `rest` there, as before).
+- `cleave` (`BattleSim._hit`, `_cleaved`): a melee blow of a troop with `cleave` N also strikes up to N - 1 more foes:
+  living, on the striker's level, their edge within its reach, in front of it (towards the target, inside the front arc
+  `FLANK_COS`; never one behind), nearest first then id. Each is a full hit (own event, flank / rear rules, death, morale)
+  after the target's, so the charge bonus lands on the target only. `_hit` keeps its old order of writes for every
+  other troop (state hashes of all seven presets unchanged, `test_classes`).
+- Campaign: `Campaign.faction_kinds` and the new-campaign screen (`_step_kind`, `--faction=`) take only
+  `campaign_factions()`, so no generated map, rival or "You play" pick holds the Beasts.
+- Preset `starters` (in `Presets.names()` and the quick battle menu, with a description; not in the self-check): every
+  Beasts type (person's side, no Captain, 440 troops, 24330 gold) against the Humans' roster without Captain and ram (398,
+  23250 gold). Task 13d puts the Cult on side 1.
+- Stat panel: a "Cleave" row ("hits up to 3 foes"). Help: the traits page has a line for the Colossus ("each blow hits up
+  to 3 foes in front of it") and for each mounted shooter; the classes-and-mages page lists the Horn-Caller's war horn from
+  `SPELLS`; the siege page's arcing-shooter sentence now wraps (the Centaur Bowman made it 1355 px wide).
+- `tests/render_units_shot.gd`: the Beasts stand-in map is gone (their data exists).
+
+**Differs from the plan**
+- Colossus radius 1.2, not 1.6: `BattleSim.CELL` (2.4) must stay twice the largest radius (the crowd push only looks at
+  the 3 x 3 cells); a bigger cell changes every preset's hash. 1.2 is the ram's.
+- Horn-Caller: `cls` inf with `spell` war_horn as the plan says, so it stands in the infantry line and is no mage
+  (`test_mages` now allows a spell troop of sub `horn`). Its `dmg` is 0 (a buff has no power, as the Chaplain), its 8 is
+  `melee_dmg` (inside min_reach 4). attack_time 8, not 10 (tuning, below). The table's charge 1.3 on it and the
+  centaurs' charge 2.0 / 1.8 are left out: a ranged troop never gets a charge bonus (`Combat.charge_applies`).
+- Brute charge 1.5, not 1.8 (tuning, below).
+- Hiring buildings are stand-ins until phase 8: brute and war_hound barracks 1, centaur stable 2, horn_caller barracks 2,
+  colossus barracks 3 (batch 1). Upkeep 0.4 % of the hire price (brute 1.0, hound 0.5, centaur 1.8, horn 2.8, Colossus 12),
+  tier 2 as the source, tier 3 x1.5 (stampede_lord 2.7); Colossus food 4.
+- Icons reuse glyphs: brute sword, gorehorn charge, bramblehide spear, Colossus skull, horn_caller war_cry, centaur arrows,
+  centaur_lancer lance, centaur_bow bow, stampede_lord banner, war_hound tusks.
+- `starters` fights the Humans until 13d (the Cult has no data yet).
+- Tests that looped every faction now loop `campaign_factions()` (`test_generated_start`, `test_new_campaign`,
+  `test_raise_army` captain names); `test_promotion` counts 17 pairs; `test_traits` lists the Beasts' traited types;
+  `test_mages`' roster test checks the spells of the troops in the roster battle (it has no Beasts).
+
+**Tests** `tests/test_beasts.gd` (red first: the script did not load), 8 tests: the roster as data (ten keys, recruits,
+`campaign = false`, no mage or siege class), promotion lists resolve (targets exist, one tier up, same faction, `up` on
+the source; `Campaign.unit_value`: gorehorn 60, centaur_lancer / centaur_bow 105, stampede_lord 185, Colossus 300), a
+centaur shoots while it keeps riding range (Charge at a holding recruit 100 m off: > 27 m in 2 s, only shots, never
+closer than 0.8 x reach), cleave hits the target and the two nearest in front, not a fourth, never one behind, never an
+own troop; no cleave hits one; the war horn's frenzy on the troops within 12 m of the one nearest the foe; the computer's
+centaurs shoot before its brutes strike; `campaign_factions()` and `faction_kinds` never give the Beasts. Plus
+`test_generated_start::test_no_generated_campaign_has_a_faction_kept_out_of_the_campaign` (every campaign kind, every map
+size at its most factions), `test_unit_models::test_beasts_models_exist` now over `GameData.UNITS` (10 types),
+`test_unit_stats` (Cleave row iff `cleave`, plain words), and the blocks pass `test_classes`, `test_unit_stats`,
+`test_unit_models`, `test_upkeep`, `test_recruit_buildings`, `test_campaign_state`, `test_promotion`.
+
+**Balance** (every side computer-played, field arena as `Presets.make("field")` lays it out)
+- `tests/mage_check.gd -- --only=war_horn` (120 spearmen + 6 Horn-Callers against 128 spearmen): plan numbers (10 m,
+  damage x1.15, every 10 s) **0/5**; 12 m, x1.15, every 8 s 2/5; 10 m, x1.3, every 8 s 2/5; 12 m, x1.25, every 8 s 2/5;
+  **12 m, x1.2, every 8 s 3/5** (final: `MAGE spell=war_horn ... wins=3/5 (0:266s 0:290s 0:332s 0:336s 0:458s)`). The
+  Horn-Callers stand in the line, so 4 of 6 die by 110 s (seed 1); every 8 s keeps frenzy up all the time.
+- Brutes against recruits of the same gold (120 against 150, seeds 1 to 4): charge 1.8 (plan) **4/4, the brutes losing
+  1 to 20 men**; 1.3: 0/4 (they rout, morale 35); 1.5: **2/4** (final); 1.6: 4/4.
+- Same gold, one class each (seeds 1 to 4): gorehorn 60 + bramblehide 60 against swordsman 72 + spearman 72: Beasts 0/4;
+  centaur_lancer 30 + stampede_lord 20 against rider 45 + knight 28: 1/4; centaur 50 + centaur_bow 30 against hunter 90 +
+  archer 60 + crossbowman 30: draws at the 600 s cap (only shooters on both sides).
+- `starters` (seeds 1 to 4, size 1): the Beasts win every time and lose 28 to 70 of 440, the Humans 288 to 359 of 398
+  (most of them run). **This is not the Beasts' numbers**: a same-gold Humans army of only swordsmen and spearmen (465)
+  beats the same Humans roster just as badly (31 and 34 lost against 285 and 326, seeds 1 and 2), and swordsmen +
+  spearmen + riders + knights (360) too (32 and 35 against 366 and 354). The computer's mixed, shooter-heavy roster loses
+  to a melee army of the same gold. Open for the owner (or Task 16's exit test, which compares make-ups).
+- Scripted `starters` seed 1 at size 1: `winner=0 time=152.7`, step_avg about 4 ms.
+
+**Frame time** (alone; old and new sim files run in turns on the same build):
+- field `--size=1.99 --profile`: before 12.91 / 12.95 / 12.99 / 13.08 ms, after 12.96 / 13.05 ms (limit 13.6). A first
+  version that split `_hit` into a `_strike` call per hit cost +0.3 ms (13.23 / 13.32); the cleave loop now sits inside
+  `_hit` (a `swept` flag), which is within the noise.
+- roster `--size=1.99 --profile`: before 11.88 ms, after 11.86 ms. starters at size 1.99: 8.62 ms (1651 units).
+
+**Screenshots** (1280x800, `build/shots/t13/`): `starters_watch_7s.png` (`render_battle_shot.gd --preset=starters --watch
+--seconds=7 --distance=50`): the Beasts' infantry block (sword banner) marching, the two Horned Colossi beside it as big
+hunched blue figures with clubs, the centaur bands (bow and arrows banners) already ridden out to the Humans' red riders
+by the forest. `starters_watch_16s.png`: the centaurs on the left wing shooting (a javelin trace line to the foe), the
+Beasts' infantry wheeling onto the Humans' line by the forest (a red-framed, wavering spear banner), the Colossi in the
+middle. `b_stats_colossus.png` / `b_stats_centaur.png` / `b_stats_horn_caller.png` (`--preset=starters --shot=...
+--stats-keys=...`): the Colossus card (Health 15300, Kind Monster, "Cleave hits up to 3 foes"), the centaur card
+(Ranged 2.4, Reach 35 m min 4, Speed 16 m/s, Class Cavalry, "+1.2 vs Ranged / Mages / Siege", "-0.7 vs Infantry"); the top
+bar reads "The Briarhorn Kin 440 / The Lantern Holds 398" (the Horn-Caller card: Class Infantry, Kind Horn, Spell War horn
+and its words, "Ranged 0" as the Chaplain's card shows), "No Captain", "Command mode"; the command bar after the shot's
+Split shows the Beasts' subclasses in slots 1, 3, 5 to 9. `b_help8.png`: the traits page with the Beasts' six lines fits
+(11 lines; the Cult will fill it: 13d may need a second traits page). `quick_battle.png`: "Starters" fits as the ninth
+plate with its description.
+
+**Self-check** `tools/selfcheck_logged.sh build/sc_t13.log`: `TESTS passed=1192 failed=0`, the eight scripted battles with
+the winners and times of Task 11 and the Part 1 fixes (skirmish 147.3 s, last_stand 65.7 s, mirror 139.1 s, field 69.2 s,
+siege 151.3 s, defence 900.0 s, crossing 174.4 s, roster 123.3 s: no BATTLE line changed), `CAMPAIGN seed=1 turns=7
+result=loss ... winner=1`, last line `exit=0`.
+
+**For the owner / open**
+- The Beasts are quick-battle only: Quick battle -> Starters (the person leads the Beasts, no Captain, Command mode).
+- The mixed Humans roster losing to any same-gold melee army is a computer-plan matter (it holds its shooters and mages
+  back while the melee closes), not this task's; Task 16's exit test should look at it.
+- Riders do not hunt mounted shooters as they hunt archers (`_is_rng` stays shooters and mages); a centaur charged by a
+  rider stands and shoots (no kiting). Later, if the owner wants horse archers to skirmish away.
+- `gdscript-formatter` on a whole existing file re-wraps many untouched lines (1092 lines of diff instead of 393 here); it
+  was run and then undone, only the new `tests/test_beasts.gd` is formatted.

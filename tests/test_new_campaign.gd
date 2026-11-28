@@ -68,7 +68,8 @@ func test_defaults_and_stepping() -> void:
 	for i in GameData.FACTIONS.size():
 		n._step_kind(1)
 		kinds[n.kind] = true
-	T.eq(kinds.size(), GameData.FACTIONS.size(), "the person may pick every faction")
+	T.eq(kinds.size(), GameData.campaign_factions().size(), "the person may pick every campaign faction")
+	T.ok(not kinds.has("beasts"), "never the Beasts (campaign = false until phase 8)")
 
 
 func test_left_and_right_keys_step() -> void:

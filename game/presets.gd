@@ -30,6 +30,17 @@ const ROSTER_DEAD := {
 	swarm = 354, ossuary_guard = 60, shooter = 40, gravebow = 30, charger = 40, barrow_rider = 30, corpse_candle = 24,
 	rot_cantor = 16, gravedigger = 6,
 }
+# starters (phase 7 Task 13, a dev preset, not in the self-check): every type of the Beasts (the person's side, no Captain)
+# against the Humans' roster without the Captain and the ram, about the same gold (24330 against 23250). Task 13d puts the
+# Cult on the other side.
+const STARTERS_BEASTS := {
+	brute = 120, gorehorn = 60, bramblehide = 60, colossus = 2, centaur = 50, centaur_lancer = 30, centaur_bow = 30,
+	stampede_lord = 20, war_hound = 60, horn_caller = 8,
+}
+const STARTERS_FOE := {
+	recruit = 48, spearman = 60, swordsman = 40, halberdier = 20, hunter = 30, archer = 40, crossbowman = 30, longbowman = 20,
+	squire = 20, rider = 30, outrider = 20, knight = 20, lamp_sister = 12, chaplain = 8,
+}
 # crossing: the humans (200, holding) against 2.1 times as many dead, across a river with a bridge and a ford.
 const CROSSING_HUMANS := { spearman = 80, recruit = 40, archer = 60, rider = 20 }
 const CROSSING_DEAD := { swarm = 360, charger = 30, shooter = 30 }
@@ -39,12 +50,13 @@ const SIEGE_DEAD := { swarm = 300, shooter = 40, charger = 20 }
 const DEFENCE_HUMANS := { spearman = 100, recruit = 60, archer = 80 }
 const DEFENCE_DEAD := { swarm = 600, charger = 60, shooter = 40 }
 const SIEGE_LADDERS := 2 # the attacker of siege and defence brings this many ladders (phase 4 Ruling 7)
+const OPEN_FIELD := ["field", "crossing", "roster", "starters"] # army against army in a field arena, both on open ground
 const HUMANS_AT := Vector2(40, 50)
 const MIRROR_AT := Vector2(120, 50)
 
 
 static func names() -> Array[String]:
-	return ["skirmish", "last_stand", "mirror", "field", "siege", "defence", "crossing", "roster"]
+	return ["skirmish", "last_stand", "mirror", "field", "siege", "defence", "crossing", "roster", "starters"]
 
 
 ## `size` multiplies every troop count exactly (no ceiling here, the measurement needs that); the game applies
@@ -105,6 +117,11 @@ static func make(
 				_side("humans", "human", "hero", ROSTER_HUMANS.duplicate(), Vector2.ZERO),
 				_side("dead", "ai", "", ROSTER_DEAD.duplicate(), Vector2.ZERO),
 			]
+		"starters":
+			st.sides = [
+				_side("beasts", "human", "", STARTERS_BEASTS.duplicate(), Vector2.ZERO),
+				_side("humans", "ai", "", STARTERS_FOE.duplicate(), Vector2.ZERO),
+			]
 		"crossing":
 			st.sides = [
 				_side("humans", "human", "hero", CROSSING_HUMANS.duplicate(), Vector2.ZERO),
@@ -134,7 +151,7 @@ static func make(
 	st.scale_units(size, 1000000)
 	var keep_clear := HUMANS_AT
 	var terrain_count := 12
-	if name == "field" or name == "crossing" or name == "roster":
+	if name in OPEN_FIELD:
 		st.arena = BattleSetup.arena_for(st.total_units(), true)
 		terrain_count = BattleSetup.field_terrain_count(terrain_count)
 		st.sides[0].at = Vector2(0.3 * st.arena.size.x, st.arena.size.y / 2.0)
@@ -153,7 +170,7 @@ static func make(
 		st.ladders = SIEGE_LADDERS
 		keep_clear = st.sides[0].at
 	var clear: Array[Rect2] = []
-	if name == "field" or name == "crossing" or name == "roster": # both armies start on open ground
+	if name in OPEN_FIELD: # both armies start on open ground
 		clear = st.start_zones()
 	if (river or name == "crossing") and st.kind == "field":
 		st.add_river(rng)

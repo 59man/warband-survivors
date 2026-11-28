@@ -55,8 +55,8 @@ func _init() -> void:
 ## symbol is an InkIcons kind. The first row is the men (not for the Captain): "Selected / army" (`selected` of them
 ## picked, of those alive) when `selected` is 0 or more, else "Alive / start". Melee and ranged damage are separate rows
 ## (ranged only for a ranged unit), then "Dmg vs <class>" for every class this one beats ("+") or is beaten by ("-"),
-## from GameData.BEATS and the unit's own `vs`, on the damage the unit deals (the shot for a ranged unit); then a "Brace"
-## and a "Shield" row for a unit with that trait, then "Spell" (a mage), "Engine", "Walls", "Roof", "Gate dmg" and "Ladders"
+## from GameData.BEATS and the unit's own `vs`, on the damage the unit deals (the shot for a ranged unit); then a "Brace",
+## a "Shield" and a "Cleave" row for a unit with that trait, then "Spell" (a mage), "Engine", "Walls", "Roof", "Gate dmg" and "Ladders"
 ## rows for a siege troop; "Tier" and "Kind" (its subclass) follow the Class row. The formation row is there for a type
 ## that stands in a band.
 static func rows(key: String, side: int, sim: BattleSim, selected := -1) -> Array:
@@ -118,6 +118,8 @@ static func rows(key: String, side: int, sim: BattleSim, selected := -1) -> Arra
 		out.append(["Brace", "also while walking", "hold"])
 	if u.shield:
 		out.append(["Shield", "arrows from the front x" + _n(GameData.SHIELD_RANGED_IN), "shield"])
+	if u.cleave > 1:
+		out.append(["Cleave", "hits up to %d foes" % u.cleave, "sword"])
 	if d.has("spell"):
 		out.append(["Spell", GameData.SPELLS[d.spell].name, d.get("icon", "flame")])
 	if d.get("engine", false):
