@@ -204,6 +204,7 @@ func test_computer_pays_for_its_sortie() -> void:
 	c = Campaign.create(1)
 	for i in [2, 3]: # everything built: nothing to save for, so the rest is hired
 		c.state.cities[i].buildings = { keep = 2, barracks = 2, range = 1, stable = 2, market = 2, smithy = 2, wall = 2 }
+	c.state.cities[2].buildings.merge({ sanctum = 2, workshop = 1 }) # the muster city's hiring buildings (phase 7), a city of seven places
 	c.state.turn = CampaignData.AI.first_attack_turn
 	var batch: int = GameData.UNITS.swarm.cost * CampaignData.RECRUIT_BATCH
 	c.state.factions[1].gold = CampaignData.CAPTAIN_COST + 3 * batch

@@ -13,7 +13,7 @@ extends Control
 ## X opens the panel (phase C Task 10): recruit cards with their price on top, under them the garrison strip (left) and the
 ## army strip (right) of own troops standing here, all UnitCards. A click on a recruit card hires a batch; a click on a strip
 ## card moves a batch to the other side, Shift-click all of that type (mouse only; the pad's A moves a batch); a small
-## Promote plate under a garrison card promotes a batch (price in its tooltip). Beside the army heading a "Raise an
+## Promote plate under a garrison card promotes a batch (price in its tooltip; one plate per choice of the type's `next`, named after the target when there are several). Beside the army heading a "Raise an
 ## army" plate raises a new, empty army here (Campaign.raise_army; price on it, the reason in its tooltip when it
 ## cannot), and with several own armies here a picker chooses which one the strip shows (mouse only). B / Esc / Start closes the panel, then the screen (signal `closed`; the scene around it hides it).
 ## It changes the campaign only through Campaign's city actions. The scene calls MapScreen.refresh() on `closed`.
@@ -53,7 +53,7 @@ const GHOST_COLOURS := [
 const STRIP_MIN := 140.0 # a troop strip is as tall as its cards (and a Promote plate), up to STRIP_MAX, then it scrolls
 const STRIP_MAX := 280.0
 const PANEL_W := 1160.0
-const CELL_W := 106.0 # a garrison cell: wide enough for the Promote plate, every card centred in one
+const CELL_W := 156.0 # a garrison cell: wide enough for the widest Promote plate (a choice shows its target's name, "Crossbowman"), every card centred in one
 const STRIP_PAD := 6 # room inside the scroll area for the focus outline of a card at its edge
 const DIM := Color(1, 1, 1, 0.55) # a card that cannot be used now
 const UNOWNED := Color("#6b6a5c")
@@ -95,7 +95,7 @@ var _panel_msg: Label
 var _recruit := { } # unit key to its UnitCard (the price line shows the cost of a batch)
 var _gar_cards := { } # unit key to its UnitCard in the garrison strip (only types with troops)
 var _army_cards := { } # the same in the army strip
-var _promote := { } # unit key to the small Promote plate under its garrison card
+var _promote := { } # "key>target" to the small Promote plate under the garrison card of `key`, one per choice
 var _gar_strip: HFlowContainer
 var _army_strip: HFlowContainer
 var _army_head: Label
@@ -223,9 +223,11 @@ func army_card(key: String) -> UnitCard:
 	return _army_cards.get(key)
 
 
-## Null when this troop cannot be promoted here (no next type, or the barracks is too low, or none in the garrison).
-func promote_plate(key: String) -> Button:
-	return _promote.get(key)
+## Null when this troop has no such promotion here (no next type, or the barracks is under every tier, or none in the
+## garrison). `to` names the choice, "" the first one.
+func promote_plate(key: String, to := "") -> Button:
+	var choices: Array = GameData.UNITS[key].get("next", [])
+	return _promote.get("%s>%s" % [key, to if to != "" else (choices[0] if not choices.is_empty() else "")])
 
 
 func garrison_count(key: String) -> int:
@@ -880,7 +882,7 @@ func _build_panel_body() -> void:
 	_panel_gold = UiTheme.label(head, "", 22)
 	UiTheme.label(
 		_panel_box,
-		"Recruit (%d at a time)" % CampaignData.RECRUIT_BATCH,
+		"Recruit (a batch at a time)",
 		UiTheme.FONT,
 		UiTheme.INK_DIM,
 	)
@@ -892,7 +894,7 @@ func _build_panel_body() -> void:
 		for tier: Array in fac.recruits:
 			for key: String in tier:
 				var card := _card(key, c.faction_colour(ct.owner))
-				card.count_label().text = "+%d" % CampaignData.RECRUIT_BATCH
+				card.count_label().text = "+%d" % Campaign.batch(key)
 				card.pressed.connect(_recruit_pressed.bind(key))
 				recruits.add_child(card)
 				_recruit[key] = card
@@ -980,7 +982,8 @@ func _sync_strip(strip: HFlowContainer, cards: Dictionary, counts: Dictionary, g
 		cell.queue_free()
 		cards.erase(k)
 		if garrison:
-			_promote.erase(k)
+			for to: String in GameData.UNITS[k].get("next", []):
+				_promote.erase("%s>%s" % [k, to])
 	for i in keys.size():
 		var k: String = keys[i]
 		if not cards.has(k):
@@ -988,17 +991,19 @@ func _sync_strip(strip: HFlowContainer, cards: Dictionary, counts: Dictionary, g
 			card.pressed.connect(_card_pressed.bind(k, garrison, card))
 			cards[k] = card
 			var cell: Control = card
-			if garrison and c.state.cities[city].buildings.get("barracks", 0) >= CampaignData.PROMOTE_BARRACKS:
+			if garrison and c.state.cities[city].buildings.get("barracks", 0) >= 2: # tier 2 is the lowest promotion
 				# where promotion is open every garrison cell is as wide as the plate, so the gaps stay even
 				cell = VBoxContainer.new()
 				cell.custom_minimum_size.x = CELL_W
 				cell.add_theme_constant_override("separation", 4)
 				card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 				cell.add_child(card)
-				if GameData.UNITS[k].get("next", "") != "":
-					var plate := UiTheme.button(cell, "Promote", Vector2(CELL_W, 40))
-					plate.pressed.connect(_promote_pressed.bind(k))
-					_promote[k] = plate
+				var choices: Array = GameData.UNITS[k].get("next", [])
+				for to: String in choices:
+					var label: String = "Promote" if choices.size() == 1 else GameData.UNITS[to].name
+					var plate := UiTheme.button(cell, label, Vector2(CELL_W, 40))
+					plate.pressed.connect(_promote_pressed.bind(k, to))
+					_promote["%s>%s" % [k, to]] = plate
 			strip.add_child(cell)
 		strip.move_child(_cell(cards[k], strip), i)
 	if lost_focus:
@@ -1022,14 +1027,15 @@ func _update_panel() -> void:
 	for key: String in _recruit:
 		var card: UnitCard = _recruit[key]
 		var reason := c.can_recruit(city, key)
-		var price: int = GameData.UNITS[key].cost * CampaignData.RECRUIT_BATCH
+		var batch := Campaign.batch(key)
+		var price: int = GameData.UNITS[key].cost * batch
 		var nm: String = GameData.UNITS[key].name
 		card.set_price(price, _gold() >= price)
 		card.disabled = reason != ""
 		card.modulate = DIM if reason != "" else Color.WHITE
 		card.tooltip_text = (
 			"%s: %s" % [nm, reason] if reason != ""
-			else "Hire %d %s for %d g (upkeep %.1f g a turn per ten)" % [CampaignData.RECRUIT_BATCH, nm, price, GameData.UNITS[key].get("upkeep", 0.0)]
+			else "Hire %d %s for %d g (upkeep %.1f g a turn per ten)" % [batch, nm, price, GameData.UNITS[key].get("upkeep", 0.0)]
 		)
 	var army_units: Dictionary = { } if army < 0 else c.state.armies[c.army_index(army)].units
 	_army_head.text = "Army here" if army >= 0 else "Army: none of yours stands here"
@@ -1058,15 +1064,20 @@ func _update_panel() -> void:
 		_set_troop_card(_gar_cards[key], key, ct.garrison[key], army >= 0, true)
 	for key: String in _army_cards:
 		_set_troop_card(_army_cards[key], key, army_units[key], true, false)
-	for key: String in _promote:
+	for id: String in _promote:
+		var key := id.get_slice(">", 0)
+		var to := id.get_slice(">", 1)
 		var g: int = ct.garrison.get(key, 0)
 		var n := mini(CampaignData.RECRUIT_BATCH, g)
 		var price: int = GameData.UNITS[key].up
-		var plate: Button = _promote[key]
-		var next: String = GameData.UNITS[GameData.UNITS[key].next].name
-		plate.disabled = n <= 0 or _gold() < price
-		plate.tooltip_text = "Promote %d %s to %s: %d g" % [n, GameData.UNITS[key].name, next, n * price]
-		if n > 0 and _gold() < price:
+		var plate: Button = _promote[id]
+		var tier: int = GameData.UNITS[to].tier
+		var low: bool = ct.buildings.get("barracks", 0) < tier # tier t needs barracks level t
+		plate.disabled = n <= 0 or _gold() < price or low
+		plate.tooltip_text = "Promote %d %s to %s: %d g" % [n, GameData.UNITS[key].name, GameData.UNITS[to].name, n * price]
+		if low:
+			plate.tooltip_text += " (needs barracks level %d)" % tier
+		elif n > 0 and _gold() < price:
 			plate.tooltip_text += " (not enough gold)"
 
 
@@ -1089,7 +1100,7 @@ func _set_troop_card(card: UnitCard, key: String, n: int, can: bool, garrison: b
 func _recruit_pressed(key: String) -> void:
 	var name: String = GameData.UNITS[key].name
 	if c.recruit(city, key):
-		say("Hired %d %s." % [CampaignData.RECRUIT_BATCH, name])
+		say("Hired %d %s." % [Campaign.batch(key), name])
 	else:
 		say("%s: %s" % [name, c.can_recruit(city, key)])
 	refresh()
@@ -1128,9 +1139,9 @@ func _army_picked(index: int) -> void:
 	refresh()
 
 
-func _promote_pressed(key: String) -> void:
-	var n := c.promote(city, key, CampaignData.RECRUIT_BATCH)
-	say("Promoted %d %s." % [n, GameData.UNITS[key].name])
+func _promote_pressed(key: String, to: String) -> void:
+	var n := c.promote(city, key, CampaignData.RECRUIT_BATCH, to)
+	say("Promoted %d %s to %s." % [n, GameData.UNITS[key].name, GameData.UNITS[to].name])
 	refresh()
 
 # ---- helpers ----

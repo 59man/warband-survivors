@@ -397,3 +397,79 @@ sides, run twice: same `state_hash`). Fixed in one round:
 - Tests: the roof test compared a value with itself (now against the bare ram in melee); the garrison test now puts a
   foe beside the ram; new: a ram alone may not assault, a ram builds no ladders, engines keep their count and their blow
   scales with the size (0.25 to 3.0). Left: the field-odds test checks `SideAI.power` only (`_field` skips engines too).
+
+## Task 6: The two rosters, buildings, tiers, promotion choice, the computer's hiring
+
+**Built** (worktree `p7-t6`):
+- Data (`GameData.UNITS`): the Humans' Swordsman, Halberdier, Crossbowman, Longbowman, Outrider, Knight and the Dead's Ossuary
+  Guard, Gravebow, Barrow Rider (Rulings 8 and 9, numbers as the tables; traits `shield`, `brace`, `vs`, `arc = false` for
+  the crossbow). `next` is now a list on every promoted type (Recruit: Spearman / Swordsman, Hunter: Archer / Crossbowman,
+  Squire: Rider / Outrider, Spearman: Halberdier, Archer: Longbowman, Rider: Knight, Ghoul: Ossuary Guard, Hexer: Gravebow,
+  Charger: Barrow Rider) with `up` on every source (Spearman 50, Archer 50, Rider 60 were missing). `recruit` on the mages
+  (sanctum 1 / 2) and on the Ram and the Gravedigger (workshop 1). `FACTIONS.humans.recruits` =
+  `[[recruit, hunter], [squire], [lamp_sister, chaplain], [ram]]`, `dead` = `[[swarm, shooter], [charger], [corpse_candle,
+  rot_cantor], [gravedigger]]` (the Mangonel is Part 2).
+- `CampaignData`: barracks level 3 (500 g, 4 turns, "Promote to veteran troops"), `sanctum` (250 / 3 and 450 / 4), `workshop`
+  (200 / 3 and 400 / 3), `AI.mage_share` 0.05, `AI.rams` 2, `AI.promote_keep` 300; `PROMOTE_BARRACKS` is gone. No state
+  field changed, so `SAVE_VERSION` stays 6 and no fixture is written (all four kept saves load and play a turn).
+- `Campaign`: `batch(key)` (the block's `batch`, else `RECRUIT_BATCH`; `can_recruit`, `recruit`, the computer and the town
+  screen use it), `promote(city, key, count, to := "")` (`to` one of the type's `next`, the first when empty; the target's
+  `tier` needs barracks level `tier`), `unit_value` finds the parent through the lists.
+- `CampaignAI`: `_capped` (mages stop at `mage_share` of the faction's men, siege troops at `rams` batches in the city's
+  garrison: 2 rams or 20 sappers), `promote(c, faction, city, keep)` called by `economy` in the muster city after hiring with
+  `keep = reserve + saved + promote_keep` (batches of ten into the choice the faction has the fewest men of, among those the
+  barracks allows), a sortie takes every siege troop of the garrison (`_sortie_units`). The sanctum and the workshop enter
+  `_wanted` through the units' `recruit` field, after the other hiring buildings and before market and farm.
+- `ui/city_screen.gd`: one Promote plate per choice (the plain word when there is one choice, the target's name when there
+  are several; disabled with "(needs barracks level N)" in its tooltip while the barracks is under the target's tier),
+  `promote_plate(key, to := "")`, recruit cards show `+batch` and price x batch, `CELL_W` 106 to 156 (a plate reads
+  "Crossbowman"). `ui/campaign_help.gd`: the garrison page names the batch sizes, the choice and the tier rule, all from data.
+- `game/presets.gd` `roster` now holds every type of both sides (400 + 600 + the Captain, rams and diggers included); the
+  campaign shot script has props for the sanctum, the workshop and a spearman stack (`_city_roster.png`).
+- Written by hand (no `or-agent`): the blocks were quicker to type from the tables than to review a model's copy.
+
+**Differs from the plan**
+- The Longbowman (90 m) outranges a tower (80 m): `test_tower_outranges_every_bow` now exempts tier 3 (design.md keeps 90 m
+  "for a tier-3 shooter"), and checks the Longbowman's edge. Task 14 may lift the towers' reach; owner's call.
+- The computer builds no barracks level for promotion: it promotes where the barracks already allows (the Dead start with
+  barracks 2: Ossuary Guard, Gravebow, Barrow Rider; a Humans computer on a generated map starts with barracks 1 and gets
+  promotion only if it builds barracks 2 by other means, i.e. never today). Open for the owner or Task 11/12: one line in
+  `_hired_level` would make it want barracks 2.
+- `promote`'s fourth argument has a default (the first choice) so the old callers and tests stay as they were.
+- Help text: the siege page's list of arcing shooters is built with plurals ("Hunters, Archers, Longbowmen and Gravebows").
+- The pre-battle panel test now gives each side its own faction's types (15 and 9) instead of all 24 on both sides, which is
+  not a real army and no longer fit 1280x800.
+- `test_campaign_ai`: the tests that expect the market (or the farm) as the first build now start from a muster city that
+  already has the sanctum and the workshop; the Dead's town (5 places) holds neither (the AI only wants them in the muster).
+  A town of five places can no longer hold every hiring building plus a market; the AI's economy buildings go to other cities.
+- `Campaign.promote` ignores `count` beyond the garrison and gold as before; the plate always promotes 10.
+
+**Evidence**
+- Red first: `test_promotion` (script did not load: no `Campaign.batch`, `next` was a string), then green. Own tests:
+  `test_promotion` 14 (data pairs, every choice at the source's `up`, every pair at barracks 1 to 3, a made-up target
+  refused, no `next` no promotion, `unit_value` against an independent walk and four worked sums, batches, the computer's
+  100 promotions split 50 / 50 (the test allows 10 % between the two), the floor `promote_keep`, tier rule, the Dead,
+  `economy`), `test_recruit_buildings` 10 (sanctum and workshop prices, the lists, a `recruit` field exactly on hired
+  types, the sanctum's two levels and batch of 2, the workshop's ram x1 and diggers x10, a mage batch needs 2 x its price),
+  `test_unit_models` 6 (now over `GameData.UNITS`), `test_city_screen` 36 (two plates, tier 3 disabled with its reason,
+  recruit card batch), `test_campaign_ai` 52 (sanctum and workshop order, mage and ram caps, sortie takes siege whole),
+  `test_battle_panel` 9, `test_help` 17, `test_ranged` 9, `test_raise_army` 13, `test_save_versions` 3, `test_upkeep` 17.
+- Scripted campaigns (they end without errors): fixed map `CAMPAIGN seed=1 turns=7 result=loss battles=1 fought=1
+  calculated=0 cities=1,1,1,1 winner=1 changes=2 took=humans:0,dead:2 recruited=humans:10,dead:0` (as before Task 6);
+  medium map seed 1 `CAMPAIGN seed=1 turns=50 result=loss battles=6 fought=4 calculated=2 cities=1,1,1,1,1,1,1,1,0,1,1,1
+  winner=1 changes=62 took=humans:8,dead:31,dead:23 recruited=humans:612,dead:2914,dead:838` (`CAMPAIGN_DESERT` all 0).
+- Frame time (another agent's tests were running on the machine): field `--size=1.99 --profile` step_avg 13.00 and 13.17
+  ms (limit 13.6); roster (now with every type, 1973 units) 12.16 and 12.08 ms (limit 13.4); roster at size 1: winner 0,
+  123.3 s (before the new types 103.4 s).
+- Screenshots (1280x800, `--campaign-shot=build/shots/t6c`): `t6c_city_panel.png`: the town X panel at barracks 2 with six recruit
+  cards (Recruit +10 200 g, Lamp Sister +2 120 g, Ram +1 150 g enabled, Hunter / Squire / Chaplain dimmed), and under the
+  garrison cards Recruit and Hunter two stacked plates each ("Spearman" / "Swordsman", "Archer" / "Crossbowman"), the
+  Spearman stack a dimmed "Promote" plate (tier 3 needs barracks 3). `t6c_city_roster.png`: the town plan with Barracks level 3,
+  the Sanctum (a small chapel with a spire) and the Siege workshop (a long shed with a ladder and a beam) beside Range,
+  Market and the Keep; the list on the right shows Sanctum "Hire the second mage" and Siege workshop "Build mangonels".
+- `test_traits`: "no other troop has a trait yet" now lists the traited types (Swordsman, Halberdier, Outrider, Ossuary
+  Guard); the first self-check run found it (`TESTS passed=1145 failed=1`, log `build/sc_t6.log`), the one below is the second.
+- `tools/selfcheck_logged.sh build/sc_t6b.log`: `TESTS passed=1146 failed=0`, the eight scripted battles (skirmish 147.3 s,
+  last_stand 65.7 s, mirror 139.1 s, field 69.2 s, siege 151.3 s, defence 900.0 s, crossing 174.4 s, roster 123.3 s: the
+  first seven as at Task 5), `CAMPAIGN seed=1 turns=7 result=loss battles=1 fought=1 calculated=0 cities=1,1,1,1 winner=1
+  changes=2 took=humans:0,dead:2 recruited=humans:10,dead:0`, last line `exit=0`.

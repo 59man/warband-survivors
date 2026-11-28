@@ -671,8 +671,15 @@ func _shots(prefix: String) -> void:
 	city_screen.build_button("keep").pressed.emit() # the build confirm (Task 1 of phase 4)
 	await _shot(prefix + "_build_confirm.png")
 	city_screen._confirm.no.pressed.emit()
+	home.buildings.sanctum = 1 # props for the picture only (phase 7): the sanctum and the workshop on the plan, barracks level 3
+	home.buildings.workshop = 1
+	home.buildings.barracks = 3
+	current.assign_places()
+	show_city(0)
+	await _shot(prefix + "_city_roster.png")
 	home.buildings.range = 0
 	home.buildings.barracks = 2 # a prop for the picture only: promote buttons, the infantry open and (no range) the hunter dimmed
+	home.garrison.spearman = 20 # a prop: its Promote plate waits for barracks 3 (tier 3)
 	city_screen.refresh()
 	city_screen.open_panel()
 	await _shot(prefix + "_city_panel.png")

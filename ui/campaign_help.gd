@@ -152,8 +152,10 @@ static func pages() -> Array[String]:
 				classes.append(cls)
 		if not classes.is_empty():
 			hires.append("the %s hires %s troops" % [String(CampaignData.BUILDINGS[key].name).to_lower(), " and ".join(classes)])
-	t += "The garrison panel: the cards on top hire ten troops of that type for the price shown (a card that cannot be hired says why when you hover it: %s; each at the level the reason names). Under them the garrison is on the left and the army standing here on the right, one card per troop type. Click a card to move ten of that type to the other side, Shift-click to move all of them. A Promote plate under a garrison card turns ten of that type into the next type up (the price is in its tooltip; the barracks needs level 2). Raise an army (%d gold, a city with barracks) puts a new army led by a captain in the town: move troops into it (it cannot march empty), or it disbands when your turn ends. A faction may have one army more than the cities it holds; every faction, the computer too, raises armies by the same rule. With several of your armies in the town, the list beside the Army heading picks the one shown. Without the mouse: arrows choose a card, %s uses it (ten at a time), %s or %s closes the panel.\n" % [
+	t += "The garrison panel: the cards on top hire a batch of that type for the price shown (%s; a card that cannot be hired says why when you hover it: %s; each at the level the reason names). Under them the garrison is on the left and the army standing here on the right, one card per troop type. Click a card to move ten of that type to the other side, Shift-click to move all of them. A Promote plate under a garrison card turns ten of that type into the type above it; a type with two choices has a plate for each, named after its target, at the same price (it is in the tooltip), so you choose how the army grows. %s Raise an army (%d gold, a city with barracks) puts a new army led by a captain in the town: move troops into it (it cannot march empty), or it disbands when your turn ends. A faction may have one army more than the cities it holds; every faction, the computer too, raises armies by the same rule. With several of your armies in the town, the list beside the Army heading picks the one shown. Without the mouse: arrows choose a card, %s uses it (ten at a time), %s or %s closes the panel.\n" % [
+		_batches(),
 		", ".join(hires),
+		_tiers(),
 		CampaignData.CAPTAIN_COST,
 		k.call(&"ui_accept"),
 		k.call(&"city_panel"),
@@ -189,3 +191,26 @@ static func _siege_units() -> String:
 	if not work.is_empty():
 		t += " For the ladders %s." % ", ".join(work)
 	return t + "\n" if t != "" else ""
+
+
+## The batch sizes that differ from CampaignData.RECRUIT_BATCH, from the units' `batch` ("mages two at a time ...").
+static func _batches() -> String:
+	var by_class := { }
+	for u: Dictionary in GameData.UNITS.values():
+		if u.has("batch") and u.has("recruit"):
+			by_class[GameData.GROUP_NAMES.get(u.cls, u.cls).to_lower()] = u.batch
+	var parts: Array[String] = ["troops %d at a time" % CampaignData.RECRUIT_BATCH]
+	for cls: String in by_class:
+		parts.append("%s %d" % [cls, by_class[cls]])
+	return ", ".join(parts)
+
+
+## The tier rule (phase 7 Ruling 6): a promotion to tier t needs a barracks of level t.
+static func _tiers() -> String:
+	var top := 1
+	for u: Dictionary in GameData.UNITS.values():
+		top = maxi(top, u.get("tier", 1))
+	var lvl: Array[String] = []
+	for t in range(2, top + 1):
+		lvl.append("level %d for the %s tier" % [t, ["", "first", "second", "third"][t]])
+	return "A promotion needs the barracks at the level of the new type's tier: %s." % ", ".join(lvl)

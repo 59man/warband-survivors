@@ -7,7 +7,7 @@ class_name CampaignData
 const SAVE_VERSION := 6 # 4: armies have a `leader`; 5: cities have `slots` (building places); 6: the state has `map`
 const SAVE_OLDEST := 3
 
-const RECRUIT_BATCH := 10 # troops hired at once
+const RECRUIT_BATCH := 10 # troops hired at once (a unit block's `batch` overrides it: mages 2, engines 1; Campaign.batch)
 const CITY_INCOME := 50 # gold per owned city per turn
 ## Upkeep (Campaign.upkeep, GameData.UNITS `upkeep`): each round a faction pays it from its gold. Each city supports
 ## SUPPORT_BASE troops (a unit's `food` says how much of a troop it counts for), plus its farm's `support`; troops above the faction's total pay OVER_SUPPORT_UPKEEP times their
@@ -133,7 +133,6 @@ const GROUND := {
 		copse_reach = 6.0,
 	},
 }
-const PROMOTE_BARRACKS := 2 # barracks level needed to promote troops
 const GATE_REPAIR := 5000.0 # gate hit points a city repairs each round, up to its wall level's maximum
 # A siege (docs/plans/phase-b-siege-rework.md Task 3): the army stands on the city's node, rounds pass, the assault comes when it likes.
 const FOOD := { "village": 4, "town": 6, "city": 8 } # rounds of food a city holds; a siege uses one per round, no siege refills one
@@ -164,6 +163,7 @@ const BUILDINGS := {
 		levels = [
 			{ cost = 150, turns = 2, effect = "Hire basic infantry" },
 			{ cost = 300, turns = 3, effect = "Promote troops to the next type" },
+			{ cost = 500, turns = 4, effect = "Promote to veteran troops" },
 		],
 	},
 	"range": {
@@ -177,6 +177,20 @@ const BUILDINGS := {
 		levels = [
 			{ cost = 150, turns = 2, effect = "Stalls and horses" },
 			{ cost = 300, turns = 3, effect = "Hire cavalry" },
+		],
+	},
+	"sanctum": {
+		name = "Sanctum",
+		levels = [
+			{ cost = 250, turns = 3, effect = "Hire the first mage" },
+			{ cost = 450, turns = 4, effect = "Hire the second mage" },
+		],
+	},
+	"workshop": {
+		name = "Siege workshop",
+		levels = [
+			{ cost = 200, turns = 3, effect = "Build rams and sappers" },
+			{ cost = 400, turns = 3, effect = "Build mangonels" },
 		],
 	},
 	"market": {
@@ -424,11 +438,16 @@ const START := {
 ## besieged city's computer owner sallies at sally_odds or better (the odds of its men in the open field).
 ## Its economy (CampaignAI.economy): farm_near: it builds a farm (any building with `support`) once its troops weigh
 ## this share of the support (and then before a market); upkeep_share: it hires no troops that would put its upkeep above this share of its income; min_garrison:
-## men a city needs to send an army out.
+## men a city needs to send an army out. mage_share: it hires no mage once its mages are this share of its men. rams:
+## it hires siege troops (rams, sappers) while its muster city holds fewer than this many batches of them (a batch is
+## one ram or ten sappers); a sortie takes them all. promote_keep: gold it keeps back from promotions (Ruling 7).
 const AI := {
 	farm_near = 0.8,
 	upkeep_share = 0.6,
 	min_garrison = 150,
+	mage_share = 0.05,
+	rams = 2,
+	promote_keep = 300,
 	first_attack_turn = 3,
 	attack_every = 2,
 	keep_home = 0.25,

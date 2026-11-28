@@ -80,17 +80,59 @@ func builder(gold: int, barracks: int, market: int, wall: int) -> Campaign:
 		market = 2,
 		smithy = 2,
 		wall = 2,
-	} # nothing left to build there, and the best smithy for the faction
+	} # nothing left to build there (a town of five places: the sanctum and workshop are only wanted in the muster), and the best smithy for the faction
 	c.state.cities[3].garrison = { swarm = 100 } # the smaller garrison: city 2 is the muster once it has a barracks
 	c.state.cities[2].buildings = {
 		keep = 2,
 		barracks = barracks,
 		range = 1,
 		stable = 2,
+		sanctum = 2, # phase 7: the mage and siege buildings are wanted after the other hiring buildings; done here
+		workshop = 1,
 		market = market,
 		wall = wall,
 	}
 	return c
+
+
+## Phase 7 Ruling 15: the sanctum (to level 2, for the second mage) and the workshop (level 1, rams) come with the other
+## hiring buildings, before the market.
+func test_ai_builds_the_sanctum_and_workshop_with_the_hiring_buildings() -> void:
+	var c := builder(5000, 1, 0, 1)
+	c.state.cities[2].buildings.erase("sanctum")
+	c.state.cities[2].buildings.erase("workshop")
+	CampaignAI.build(c, 1)
+	T.eq(c.state.cities[2].building.get("key"), "sanctum", "the sanctum before the market")
+	c.state.cities[2].building = { }
+	c.state.cities[2].buildings.sanctum = 2
+	CampaignAI.build(c, 1)
+	T.eq(c.state.cities[2].building.get("key"), "workshop", "then the workshop")
+	c.state.cities[2].building = { }
+	c.state.cities[2].buildings.workshop = 1
+	CampaignAI.build(c, 1)
+	T.eq(c.state.cities[2].building.get("key"), "market", "then the rest")
+
+
+## Mages stop at AI.mage_share of the men, siege troops at AI.rams batches in the city (Ruling 15).
+func test_ai_caps_its_mages_and_its_rams() -> void:
+	var c := builder(100000, 1, 1, 1)
+	c.state.cities[2].garrison = { swarm = 400 }
+	c.state.cities[2].buildings.sanctum = 2
+	c.state.cities[2].buildings.workshop = 1
+	CampaignAI.recruit(c, 1)
+	var all := c.troops(1)
+	var mages: int = all.get("corpse_candle", 0) + all.get("rot_cantor", 0)
+	T.ok(mages > 0, "it hires some mages")
+	T.ok(mages <= CampaignData.AI.mage_share * Campaign.men(all) + 1, "but no more than %s of its men: %d of %d" % [CampaignData.AI.mage_share, mages, Campaign.men(all)])
+	T.ok(c.state.cities[2].garrison.get("gravedigger", 0) <= CampaignData.AI.rams * CampaignData.RECRUIT_BATCH, "at most two batches of sappers: %s" % [c.state.cities[2].garrison])
+	T.ok(c.state.cities[2].garrison.get("gravedigger", 0) > 0, "and some")
+
+
+## A sortie takes every engine and sapper of the garrison (and all but keep_home of the rest).
+func test_a_sortie_takes_the_siege_troops_whole() -> void:
+	var units := CampaignAI._sortie_units({ swarm = 100, gravedigger = 20, rot_cantor = 2 })
+	T.eq(units.gravedigger, 20, "all the diggers")
+	T.eq(units.swarm, 75, "a quarter of the rest stays")
 
 
 func test_ai_builds_barracks_market_smithy_then_wall() -> void:
@@ -271,7 +313,8 @@ func test_ai_saving_is_not_spent_on_a_lower_building() -> void:
 func test_ai_builds_a_farm_before_a_market_over_support() -> void:
 	var c := Campaign.create(1)
 	c.state.armies.clear()
-	c.state.cities[0].buildings = { keep = 2, barracks = 1, range = 1, stable = 2, wall = 1 } # a town: two places free
+	c.state.cities[0].size = "city" # seven places: the hiring buildings (sanctum and workshop too) take five, two are free
+	c.state.cities[0].buildings = { keep = 2, barracks = 1, range = 1, stable = 2, sanctum = 2, workshop = 1, wall = 1 }
 	c.assign_places()
 	c.state.factions[0].gold = 1000
 	c.state.cities[0].garrison = { recruit = 100 }

@@ -1,13 +1,21 @@
 extends RefCounted
 ## Every troop has its model: assets/models/<key>_ss.glb, one mesh with one surface (what UnitRenderer draws).
-## Phase 7 Tasks 7 and 8 check the Humans' and the Dead's new keys of Rulings 8 and 9 by list; Task 6 adds them to
-## GameData.UNITS (the lists then only have to stay a subset of it). The new buildings have their town pictures.
+## Phase 7 Task 6 switched the checks from a fixed list of new keys to every non-structure key of GameData.UNITS (the
+## rosters of Rulings 8 and 9 are in it now), so a type added later is checked too. The new buildings have their town pictures.
 
-const HUMANS_NEW := [
+## Troop keys: everything in GameData.UNITS that is not a structure (the gate and the towers have no model of their own).
+static func troop_keys() -> Array[String]:
+	var out: Array[String] = []
+	for k: String in GameData.UNITS:
+		if not GameData.UNITS[k].get("structure", false):
+			out.append(k)
+	return out
+
+
+const MUST_HAVE := [
 	"swordsman", "halberdier", "crossbowman", "longbowman", "outrider", "knight", "lamp_sister", "chaplain", "ram",
+	"ossuary_guard", "gravebow", "barrow_rider", "corpse_candle", "rot_cantor", "gravedigger",
 ]
-const DEAD_NEW := ["ossuary_guard", "gravebow", "barrow_rider", "corpse_candle", "rot_cantor", "gravedigger"]
-const NEW := HUMANS_NEW + DEAD_NEW
 const BUILDING_PICTURES := [
 	"sanctum_0", "sanctum_1", "sanctum_2", "workshop_0", "workshop_1", "workshop_2", "barracks_3",
 ]
@@ -32,7 +40,7 @@ func _mesh_of(key: String) -> MeshInstance3D:
 
 
 func test_new_types_have_single_surface_models():
-	for key in NEW:
+	for key in troop_keys():
 		var mi := _mesh_of(key)
 		T.ok(mi != null, "%s_ss.glb has a mesh" % key)
 		if mi != null:
@@ -41,7 +49,7 @@ func test_new_types_have_single_surface_models():
 
 
 func test_models_stand_on_the_ground_and_are_human_sized():
-	for key in NEW:
+	for key in MUST_HAVE: # the new types; the Captain on his horse (4.3 m) and the hunched Ghoul (1.2 m) are older art
 		var mi := _mesh_of(key)
 		if mi == null:
 			continue
@@ -49,6 +57,11 @@ func test_models_stand_on_the_ground_and_are_human_sized():
 		T.near(box.position.y, 0.0, 0.01, "%s stands on y = 0" % key)
 		T.ok(box.size.y > 1.5 and box.size.y < 4.0, "%s is %.2f m high" % [key, box.size.y])
 		mi.free()
+
+
+func test_the_new_types_are_in_the_roster():
+	for key in MUST_HAVE:
+		T.ok(GameData.UNITS.has(key), key + " is in GameData.UNITS")
 
 
 func test_every_unit_key_has_a_model():
@@ -59,7 +72,7 @@ func test_every_unit_key_has_a_model():
 
 
 func test_new_types_have_the_plain_model_too():
-	for key in NEW:
+	for key in troop_keys():
 		T.ok(ResourceLoader.exists("res://assets/models/%s.glb" % key), "%s.glb" % key)
 
 

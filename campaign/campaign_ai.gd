@@ -42,13 +42,17 @@ static func take_turn(c: Campaign, faction: int) -> void:
 
 
 ## Builds and hires with the gold, in this order: the captain's price stays back while an army may still be raised, the
-## buildings it needs are started (`build`), the gold for the next one it cannot pay yet is held back, the rest hires.
+## buildings it needs are started (`build`), the gold for the next one it cannot pay yet is held back, the rest hires, and
+## what is left above AI.promote_keep promotes the muster city's troops (`promote`).
 static func economy(c: Campaign, faction: int) -> void:
 	# The captain's price stays locked in the gold for as long as an army may still be raised (limit, barracks): the
 	# computer holds a war chest on purpose, so the schedule's due turn always has it.
 	var reserve := CampaignData.CAPTAIN_COST if _may_raise(c, faction) else 0
 	var saved := build(c, faction, reserve)
 	recruit(c, faction, reserve + saved)
+	var m := muster(c, faction)
+	if m >= 0:
+		promote(c, faction, m, reserve + saved + CampaignData.AI.promote_keep)
 
 
 ## Where an army that is not besieging goes this turn, planned afresh each turn, -1 to hold where it stands (Ruling 11):
@@ -351,9 +355,10 @@ static func _recruit_in(c: Campaign, faction: int, keep: int, cities: Array, nex
 				var n: int = next.get(ci, 0)
 				next[ci] = n + 1
 				var key := keys[n % keys.size()]
-				var price: int = GameData.UNITS[key].cost * CampaignData.RECRUIT_BATCH
+				var price: int = GameData.UNITS[key].cost * Campaign.batch(key)
 				if (
 					c.state.factions[faction].gold - price >= keep
+					and not _capped(c, faction, ci, key)
 					and _affordable_upkeep(c, faction, key) and c.recruit(ci, key)
 				):
 					bought = true
@@ -362,8 +367,62 @@ static func _recruit_in(c: Campaign, faction: int, keep: int, cities: Array, nex
 
 ## Whether the upkeep after one more batch of `key` stays within the share of the income the computer allows itself.
 static func _affordable_upkeep(c: Campaign, faction: int, key: String) -> bool:
-	var after := c.upkeep(faction, { key: CampaignData.RECRUIT_BATCH })
+	var after := c.upkeep(faction, { key: Campaign.batch(key) })
 	return after <= c.income(faction) * CampaignData.AI.upkeep_share
+
+
+## Whether one more batch of `key` is more than the faction wants: mages (a troop with a spell) stop at AI.mage_share of
+## its men, siege troops at AI.rams batches (one ram, ten sappers) in the city's garrison (Ruling 15).
+static func _capped(c: Campaign, faction: int, city: int, key: String) -> bool:
+	var u: Dictionary = GameData.UNITS[key]
+	if u.has("spell"):
+		var all := c.troops(faction)
+		var mages := 0
+		for k: String in all:
+			mages += all[k] if GameData.UNITS[k].has("spell") else 0
+		return mages + Campaign.batch(key) > CampaignData.AI.mage_share * Campaign.men(all)
+	if u.cls == "siege":
+		var held := 0
+		for k: String in c.state.cities[city].garrison:
+			held += c.state.cities[city].garrison[k] if GameData.UNITS[k].cls == "siege" else 0
+		return held >= CampaignData.AI.rams * Campaign.batch(key)
+	return false
+
+
+## Promotes troops of the garrison of `city` (the muster city) in batches while the faction's gold stays at `keep` or
+## above, each batch into the choice the faction has the fewest men of (its army stays mixed; the first listed on a tie)
+## among those the barracks allows. Returns how many troops were promoted.
+static func promote(c: Campaign, faction: int, city: int, keep: int) -> int:
+	var done := 0
+	var again := true
+	while again:
+		again = false
+		for key: String in GameData.UNITS:
+			var have: int = c.state.cities[city].garrison.get(key, 0)
+			var to := _thinnest(c, faction, city, key)
+			if have <= 0 or to == "":
+				continue
+			var n := mini(CampaignData.RECRUIT_BATCH, have)
+			if c.state.factions[faction].gold - n * GameData.UNITS[key].up < keep:
+				continue
+			var got := c.promote(city, key, n, to)
+			done += got
+			again = got > 0
+			if again:
+				break # the counts changed: choose afresh
+	return done
+
+
+## The choice of `key`'s `next` that the faction has the fewest men of among those `city`'s barracks allows, "" when none.
+static func _thinnest(c: Campaign, faction: int, city: int, key: String) -> String:
+	var best := ""
+	var fewest := 1 << 30
+	var all := c.troops(faction)
+	for to: String in GameData.UNITS[key].get("next", []):
+		if c.state.cities[city].buildings.get("barracks", 0) >= GameData.UNITS[to].tier and all.get(to, 0) < fewest:
+			best = to
+			fewest = all.get(to, 0)
+	return best
 
 
 ## The troops a city may hire: first entry three times, then every other unlocked entry once.
@@ -477,7 +536,8 @@ static func _threat_steps(c: Campaign, city: int, faction: int) -> int:
 static func _sortie_units(garrison: Dictionary) -> Dictionary:
 	var units := { }
 	for k: String in garrison.keys():
-		var sent: int = garrison[k] - roundi(garrison[k] * CampaignData.AI.keep_home)
+		var home := 0 if GameData.UNITS[k].cls == "siege" else roundi(garrison[k] * CampaignData.AI.keep_home) # engines and sappers go with the army
+		var sent: int = garrison[k] - home
 		if sent > 0:
 			units[k] = sent
 	return units

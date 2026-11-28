@@ -20,12 +20,16 @@ const MIRROR_ARMY := { spearman = 20, archer = 20, rider = 20 }
 # field: army against army, both in full at t = 0 (owner, 2026-11-14). 1001 units at size 1, the measuring battle.
 const FIELD_HUMANS := { spearman = 160, recruit = 80, archer = 120, rider = 80 }
 const FIELD_DEAD := { swarm = 460, charger = 60, shooter = 40 }
-# roster: every troop type of each side, mages too, in the open (phase 7 Task 4; 1001 units at size 1 with the Captain).
-# The measuring battle for spells (frame time: --preset=roster --size=1.99 --profile). Task 6 adds the new types.
+# roster: every troop type of each side, mages and siege troops too, in the open (phase 7 Tasks 4 and 6; 1001 units at size 1
+# with the Captain). The measuring battle for spells (frame time: --preset=roster --size=1.99 --profile).
 const ROSTER_HUMANS := {
-	recruit = 60, spearman = 120, hunter = 40, archer = 80, squire = 30, rider = 50, lamp_sister = 12, chaplain = 8,
+	recruit = 48, spearman = 60, swordsman = 40, halberdier = 20, hunter = 30, archer = 40, crossbowman = 30, longbowman = 20,
+	squire = 20, rider = 30, outrider = 20, knight = 20, lamp_sister = 12, chaplain = 8, ram = 2,
 }
-const ROSTER_DEAD := { swarm = 460, charger = 50, shooter = 50, corpse_candle = 24, rot_cantor = 16 }
+const ROSTER_DEAD := {
+	swarm = 354, ossuary_guard = 60, shooter = 40, gravebow = 30, charger = 40, barrow_rider = 30, corpse_candle = 24,
+	rot_cantor = 16, gravedigger = 6,
+}
 # crossing: the humans (200, holding) against 2.1 times as many dead, across a river with a bridge and a ford.
 const CROSSING_HUMANS := { spearman = 80, recruit = 40, archer = 60, rider = 20 }
 const CROSSING_DEAD := { swarm = 360, charger = 30, shooter = 30 }

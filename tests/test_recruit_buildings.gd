@@ -54,7 +54,7 @@ func test_the_class_building_recruits_the_class() -> void:
 func test_same_sets_at_equivalent_buildings() -> void:
 	# a city that had barracks level n now needs barracks, range and stable at n, so every troop of before is open
 	for f in [0, 1]:
-		var c := _rich({ barracks = 2, range = 1, stable = 2 })
+		var c := _rich({ barracks = 2, range = 1, stable = 2, sanctum = 2, workshop = 2 })
 		var ci := 0 if f == 0 else 2
 		for tier: Array in GameData.FACTIONS[c.state.factions[f].key].recruits:
 			for k: String in tier:
@@ -93,3 +93,84 @@ func test_old_save_keeps_its_troops() -> void:
 	g.state = got.state
 	T.eq(g.can_recruit(0, "hunter"), "Needs range level 1", "it must build a range to hire more")
 	T.eq(g.can_recruit(0, "squire"), "Needs stable level 2", "the squire needs a stable now")
+
+
+# ---- phase 7 Task 6: sanctum and workshop, batches of 2 and 1, the full lists ----
+
+
+func test_sanctum_and_workshop_exist_with_their_prices() -> void:
+	var s: Dictionary = CampaignData.BUILDINGS.sanctum
+	T.eq(s.levels.size(), 2, "sanctum: two levels")
+	T.eq([s.levels[0].cost, s.levels[0].turns, s.levels[1].cost, s.levels[1].turns], [250, 3, 450, 4], "sanctum 250/3, 450/4")
+	var w: Dictionary = CampaignData.BUILDINGS.workshop
+	T.eq(w.levels.size(), 2, "workshop: two levels")
+	T.eq([w.levels[0].cost, w.levels[0].turns, w.levels[1].cost, w.levels[1].turns], [200, 3, 400, 3], "workshop 200/3, 400/3")
+	T.ok(CampaignData.needs_place("sanctum") and CampaignData.needs_place("workshop"), "both stand on a building place")
+
+
+func test_the_lists_hold_the_rosters_and_every_troop_has_a_building() -> void:
+	T.eq(
+		GameData.FACTIONS.humans.recruits,
+		[["recruit", "hunter"], ["squire"], ["lamp_sister", "chaplain"], ["ram"]],
+		"Humans hired lists (the mangonel is Part 2)",
+	)
+	T.eq(
+		GameData.FACTIONS.dead.recruits,
+		[["swarm", "shooter"], ["charger"], ["corpse_candle", "rot_cantor"], ["gravedigger"]],
+		"Dead hired lists",
+	)
+	for k: String in GameData.UNITS: # tier 2 and 3 are never hired
+		var hired := false
+		for f in GameData.FACTIONS:
+			for tier: Array in GameData.FACTIONS[f].recruits:
+				hired = hired or k in tier
+		T.eq(GameData.UNITS[k].has("recruit"), hired, k + ": a `recruit` field exactly when hired")
+
+
+func test_sanctum_hires_the_mages_by_level() -> void:
+	var c := _rich({ })
+	T.eq(c.can_recruit(0, "lamp_sister"), "Needs sanctum level 1", "no sanctum")
+	T.eq(c.can_recruit(2, "corpse_candle"), "Needs sanctum level 1", "the Dead too")
+	c = _rich({ sanctum = 1 })
+	T.eq(c.can_recruit(0, "lamp_sister"), "", "sanctum 1: the Lamp Sister")
+	T.eq(c.can_recruit(0, "chaplain"), "Needs sanctum level 2", "chaplain needs 2")
+	T.eq(c.can_recruit(2, "corpse_candle"), "", "sanctum 1: the Corpse-Candle")
+	T.eq(c.can_recruit(2, "rot_cantor"), "Needs sanctum level 2", "rot cantor needs 2")
+	c = _rich({ sanctum = 2 })
+	T.eq(c.can_recruit(0, "chaplain"), "", "sanctum 2: the chaplain")
+	T.eq(c.can_recruit(2, "rot_cantor"), "", "and the Rot Cantor")
+	T.eq(c.can_recruit(0, "ram"), "Needs siege workshop level 1", "the sanctum builds no rams")
+	var gold: int = c.state.factions[0].gold
+	T.ok(c.recruit(0, "lamp_sister"), "hired")
+	T.eq(c.state.cities[0].garrison.lamp_sister, 2, "a batch of 2")
+	T.eq(gold - c.state.factions[0].gold, 120, "2 x 60 g")
+	gold = c.state.factions[1].gold
+	T.ok(c.recruit(2, "rot_cantor"), "the Dead hire too")
+	T.eq(c.state.cities[2].garrison.rot_cantor, 2, "a batch of 2")
+	T.eq(gold - c.state.factions[1].gold, 160, "2 x 80 g")
+
+
+func test_workshop_hires_rams_one_at_a_time_and_sappers_by_ten() -> void:
+	var c := _rich({ })
+	T.eq(c.can_recruit(0, "ram"), "Needs siege workshop level 1", "no workshop")
+	T.eq(c.can_recruit(2, "gravedigger"), "Needs siege workshop level 1", "the Dead's")
+	c = _rich({ workshop = 1 })
+	T.eq(c.can_recruit(0, "ram"), "", "workshop 1: the ram")
+	T.eq(c.can_recruit(2, "gravedigger"), "", "workshop 1: the Gravedigger")
+	T.eq(c.can_recruit(2, "ram"), "Not available here", "the Dead have no ram")
+	var gold: int = c.state.factions[0].gold
+	T.ok(c.recruit(0, "ram"), "ram hired")
+	T.eq(c.state.cities[0].garrison.ram, 1, "a batch of 1")
+	T.eq(gold - c.state.factions[0].gold, 150, "150 g")
+	gold = c.state.factions[1].gold
+	T.ok(c.recruit(2, "gravedigger"), "diggers hired")
+	T.eq(c.state.cities[2].garrison.gravedigger, CampaignData.RECRUIT_BATCH, "a batch of ten")
+	T.eq(gold - c.state.factions[1].gold, 120, "10 x 12 g")
+
+
+func test_a_mage_batch_needs_the_gold_of_the_batch() -> void:
+	var c := _rich({ sanctum = 1 })
+	c.state.factions[0].gold = 119
+	T.eq(c.can_recruit(0, "lamp_sister"), "Not enough gold", "2 x 60 = 120")
+	c.state.factions[0].gold = 120
+	T.eq(c.can_recruit(0, "lamp_sister"), "", "120 is enough")

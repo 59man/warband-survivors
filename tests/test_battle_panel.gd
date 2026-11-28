@@ -168,16 +168,18 @@ func _fight_result_for(c: Campaign, keep: float, winner: int) -> Campaign:
 	return c
 
 
-## Every troop type (and 5-digit counts) on both sides, on a 1280x800 screen: nothing leaves it.
+## Every troop type of each side's own faction (and 5-digit counts), on a 1280x800 screen: nothing leaves it. (Phase 7: the
+## two rosters have 15 and 9 types; an army never holds the other faction's types.)
 func test_the_panel_fits_with_every_type_on_both_sides() -> void:
 	var c := Campaign.create(1)
-	var all := { }
+	var mine := { }
+	var theirs := { }
 	for k: String in GameData.UNITS:
 		if k != "hero" and GameData.UNITS[k].has("icon"): # not the gate or the towers
-			all[k] = 12345
-	c.state.armies[0].units = all.duplicate()
+			(mine if GameData.UNITS[k].faction == "humans" else theirs)[k] = 12345
+	c.state.armies[0].units = mine
 	c.state.armies[0].hero = ""
-	c.add_army(1, 4, all.duplicate())
+	c.add_army(1, 4, theirs)
 	c.move_army(c.state.armies[0].id, 4)
 	var s := _scene(c)
 	for i in 3:
