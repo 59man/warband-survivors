@@ -65,9 +65,9 @@ func _initialize() -> void:
 			var y := (k % PER_COLUMN - 4.5) * 2.2
 			if wide: # two blue and two red per kind (the others wait far off the picture), a wide engine only one per side
 				x = (-6.0 if i == 0 else -4.0 if i == 1 else 4.0 if i == 3 else 6.0 if i == 4 else 500.0) + (col - 0.5) * 17.0
-				if keys[k] == "ram" and (i == 1 or i == 4):
+				if keys[k] in ["ram", "martyr_ram"] and (i == 1 or i == 4):
 					x = 500.0
-				if keys[k] == "ram":
+				if keys[k] in ["ram", "martyr_ram"]:
 					x += -1.0 if i == 0 else 1.0
 			var stat: String = NEW_MODELS.get(keys[k], keys[k])
 			if not GameData.UNITS.has(stat): # a new key with no stand-in yet: the Recruit's numbers

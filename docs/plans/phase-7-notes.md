@@ -624,3 +624,48 @@ changed (`AI_CLASS_DPS.siege` 1.0 is what `get(cls, 1.0)` gave).
 winners and times of Task 6 (skirmish 147.3 s, last_stand 65.7 s, mirror 139.1 s, field 69.2 s, siege 151.3 s, defence 900.0
 s, crossing 174.4 s, roster 123.3 s), `CAMPAIGN seed=1 turns=7 result=loss battles=1 fought=1 calculated=0 cities=1,1,1,1
 winner=1 changes=2 took=humans:0,dead:2 recruited=humans:10,dead:0`, last line `exit=0`.
+
+## Task 13c: Models: the Cult's 14 types
+
+**Built** (`tools/blender/units.py`, one new block before `def main()` under `# ---------------- The Cult (phase 7 Task 13c)`;
+`main()` runs at the end of the file, so the units have to be registered above it). Built with `--no-render` and
+`--single-surface` per key, then `godot --headless --path . --import`. All 14 are `enemy` art like the Dead. Nothing above the
+block was edited: the emissive "ember" is hooked by a `mat()` wrapper in the block, new palette entries come from
+`PALETTE.update(...)` (`sallow`, `sallow_dark`, `ash`, `char`, `ember`, `ember_hot`, `demon`, `horror`). New helpers all start
+with `cult_` (`cult_flame`, `cult_chain`, `cult_robe`, `cult_staff`, `cult_brazier`, `cult_torch`, `cult_spikeball`,
+`cult_horns`, `cult_ring`); the bodies use `legs`, `torso`, `skirt`, `tabard`, `arm`, `hood`, `head`, `crossbow`, `quiver`,
+`sword`, `shield_heater`, `wheel`, `ik`.
+
+- zealot: sallow smock, burlap hood, cleaver, a torch in the left fist, team sash and mantle.
+- flagellant: bare scarred chest with crossed chains, spiked iron band, flail overhead, team loincloth and headcloth.
+- ashguard: ash-grey plate, bucket helm with bone horns, sallow tabard, tall team shield with a lit sigil, sword.
+- pyre_warden: burnt black plate, spiked pauldrons, burning crest, pyre-hook with a burning cage, team mantle (model scale 1.07).
+- slinger: team hood and mantle, sling whirling over the head, ash-pot pouch.
+- penitent_xbow: tall pointed team hood with eye slit, chains over a padded coat, crossbow, bolt case.
+- pyre_priest: charred hem, team mantle, 2.3 m staff with a big brazier, a flame in the free palm.
+- veiled_seer: dark robe, long team veil over the face, staff with a staring bone eye, open cursing hand.
+- ember_mother: bent, huge team shawl, grey hair, a bowl of embers in both hands, bone charms.
+- fiend_caller: black robe with sallow trim, horned skull mask, hooked bone staff, leash chain, on a lit iron ring.
+- horror_binder: heavier, spiked iron crown, chains in both fists taut to stakes on a wide lit ring, chained tome.
+- ash_fiend: 1.5 m hunched, scorched hide, horns, fire mane along the spine, long claws, team sash and arm wraps.
+- bound_horror: 3.9 m, bruise-purple hide, bone horned skull with burning eyes, iron collar and shackles with trailing
+  chains, team harness, loincloth and a team mantle over the shoulders.
+- martyr_ram: the Humans' ram in size (shed on four wheels), char frame, team hide roof with scorch patches, fire along the
+  ridge, a horned skull on the iron head, burning; crew of two hooded zealots.
+Heights 1.5 to 3.9 m, 400 to 2450 triangles.
+
+**Looked at** (not committed): `build/shots/cult_contact_sheet.png` (Blender close-ups of all 14, 5 x 3),
+`build/shots/cult_a.png`, `cult_b.png`, `cult_c2.png` (game camera, `render_units_shot.gd --keys=...`, side by side with a Recruit).
+Fixed after looking: the first Bound Horror was dark and showed almost no team colour from above, so it got a team mantle
+over the shoulders and a lighter hide; `cult_ring` first used a lathe that closed the middle with a black disc under the
+summoners, now it is 16 boxes round the circle; the Veiled Seer's veil moved forward so it shows on the face.
+Known: flames come out bright red in the game's lighting (the previews show orange); the Ash Fiend's team colour is small
+(sash and arm wraps) because the body is 1.5 m.
+
+**Tests**: `tests/test_unit_models_cult.gd` (fixed list of the 14 keys: both files exist, one surface, stands on y = 0,
+1.3 to 4.2 m). `tests/render_units_shot.gd`: the wide-engine special case also covers `martyr_ram`. `--only=unit_models`
+green (8 passed).
+
+**For the merge with 13b**: both blocks sit before `def main()`, so git will show one conflict there; keep both blocks. The
+Dead's section also redefines `censer(m, c, r)`, which hides the Humans' `censer(m, top, drop, s)` the Chaplain calls (not
+touched here, worth a look in Task 6/16).
