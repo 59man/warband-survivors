@@ -2623,14 +2623,16 @@ func _think(u: SimUnit) -> void:
 
 
 ## A shooting engine's mark (phase 7 Ruling 13, Task 14b): the foe's standing tower nearest `u`; else, while no breach is
-## open, the standing wall section nearest it; else the standing gate; else the nearest standing section; else none.
-## (Phase E lets the person pick the mark.)
+## open, the standing wall section nearest it (kept once marked: its stand beside it is up to 6 m off the line of fire, as
+## far as half a section, so a fresh "nearest" every think walked engines along the wall); else the standing gate; else
+## the nearest standing section; else none. (Phase E lets the person pick the mark.)
 func _engine_mark(u: SimUnit) -> SimUnit:
 	if u.side == defender:
 		return null
 	var best := _nearest_standing(towers, u.pos)
 	if best == null and breaches.is_empty():
-		best = _nearest_standing(sections, u.pos)
+		var kept := u.target
+		best = kept if kept != null and not kept.dead and kept.key == "section" else _nearest_standing(sections, u.pos)
 	if best == null and gate != null and not gate.dead:
 		best = gate
 	if best == null:
@@ -2863,6 +2865,8 @@ func _cast_summon(u: SimUnit, sp: Dictionary) -> bool:
 	var n := mini(sp.count, sp.max_alive - u.called)
 	var ahead := u.pos.direction_to(f.pos)
 	var at: Vector2 = u.pos + ahead * sp.radius * 2.0 / 3.0
+	if _wall[u.id] == 1 and inner.has_area(): # a caster on the wall-top calls them into the town, never outside the wall
+		at = at.clamp(inner.position + Vector2(CELL, CELL), inner.end - Vector2(CELL, CELL))
 	for i in n:
 		_summons.append({ key = sp.unit, side = u.side, pos = at + ahead.orthogonal() * (i - (n - 1) * 0.5) * SUMMON_GAP, by = u.id })
 	u.called += n

@@ -1188,3 +1188,40 @@ the first men at it.
   sections at once (first breach at 128 s, not about 55 s with all on one). The owner's rule taken as written; phase E's
   click-to-target fixes it. The south-most section can be the one that falls, at the arena's edge.
 - Walls are whole again after the battle, like towers (Ruling 13).
+
+## Task 16: Close
+
+**Exit test** (Ruling 22, `tests/exit_test_p7.gd`, `Presets.built`, every side computer-played, seeds 1 to 3). Humans
+"Shield and shot" (200 swordsmen, 125 crossbowmen, 30 lamp sisters, 7 chaplains, 19930 gold, 362 men) and "Horse and
+bow" (60 knights, 40 outriders, 55 longbowmen, 66 spearmen, 19950 gold, 221 men), each against 1000 ghouls, 150
+chargers, 200 hexers, 20 corpse-candles, 20 rot cantors (19900 gold, 1390 men). Left = troops alive or fled at the end
+over troops brought; routed = Humans fled or routing at the end.
+
+| Army | Ground | Humans win | Mean time | Humans left | Dead left | Routed |
+|---|---|---|---|---|---|---|
+| Shield and shot | plain | 2/3 | 433 s (317, 285, 698) | 0.56 | 0.02 | 0.06 |
+| Shield and shot | forest | 3/3 | 311 s | 0.93 | 0.00 | 0.00 |
+| Horse and bow | plain | 0/3 | 233 s | 0.04 | 0.76 | 0.04 |
+| Horse and bow | forest | 0/3 | 226 s | 0.01 | 0.90 | 0.01 |
+
+The two make-ups play very differently (the Ruling 22 test is met: far more than 10 % apart), but the gap is a balance
+question for the owner: at the same gold the elite riders and longbowmen (221 men) are crushed by 1390 Dead, while the
+cheaper shield line with healers wins almost whole in forest.
+
+**Whole-Part-2 review** (tier-deep, fresh reviewer, Review Focus 3 and 6; determinism, engines, breaches, summons,
+cleave, `campaign = false` factions, builder prices, help text, saves checked clean). Fixed in one round:
+1. Mangonels walked along the wall: the section mark was re-picked every think from a stand up to 6 m beside the line of
+   fire (half a section), so ties flipped it and the engine moved 12 m, again and again (5 mangonels hit 11 sections).
+   Now the marked section is kept until it falls or a breach opens. Test `test_each_mangonel_keeps_its_section` (red
+   before: one mangonel hit 5 sections).
+2. A summoner on the wall-top called its fiends outside the wall (the point ahead of it lay in the wall block, the
+   nearest free cell was outside). Now a wall-top caster calls into the town (`inner`). Test
+   `test_a_summoner_on_the_wall_calls_into_the_town` (red before: fiends at x 171, the wall face at 172).
+3. Builder: a side with only engines could start (it loses at once); a faction with a Captain picked after the other
+   side filled the battle went one over `MAX_BATTLE_UNITS`. Both refused by `ArmyBuilder.start_problem()`, two tests.
+4. Owner question, not changed: an army with mangonels but no ram or ladders cannot assault on the map (`can_assault`
+   counts `breaks_walls`), though in battle it can breach.
+
+After the fixes: `siege_balance --cases=mangonels --mangonels=2` breaches 5/5 at 631.4 s, defender 0/5; auto-resolve
+mangonel set re-fought: AUTO_MANGONEL 4/4 0.163, `AUTO_MANGONEL_TOWER` 0.5 and `AUTO_MANGONEL_WALL` 0.5 still the lowest;
+self-check `TESTS passed=1245 failed=0`, BATTLE lines unchanged, `CAMPAIGN seed=1 turns=7 result=loss`, `exit=0`.

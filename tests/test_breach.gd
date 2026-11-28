@@ -294,3 +294,35 @@ class StubRenderer extends Node3D:
 
 	func play(_event: Dictionary) -> void:
 		pass
+
+
+## Part 2 review: each engine keeps the section it marked; a fresh "nearest" from its stand (up to 6 m beside the line
+## of fire, half a section) walked engines along the wall and spread their blows over many sections.
+func test_each_mangonel_keeps_its_section() -> void:
+	var s := _siege({ mangonel = 5 })
+	var hit := { } # mangonel id -> { section id: true }
+	while s.time < 400.0 and s.breaches.is_empty():
+		s.step()
+		for e in s.events:
+			if e.kind == "hit" and s.units[e.target].key == "section":
+				var m: Dictionary = hit.get(e.attacker, { })
+				m[e.target] = true
+				hit[e.attacker] = m
+	T.ok(not s.breaches.is_empty(), "a breach within 400 s (%.1f s)" % s.time)
+	T.eq(hit.size(), 5, "all five shot")
+	for id: int in hit:
+		T.eq(hit[id].size(), 1, "mangonel %d hit one section: %s" % [id, hit[id].keys()])
+
+
+## Part 2 review: a summoner on the wall-top calls its troops into the town, not outside the wall.
+func test_a_summoner_on_the_wall_calls_into_the_town() -> void:
+	var s := _siege({ recruit = 30 }, { fiend_caller = 2 })
+	var called: Array[SimUnit] = []
+	while s.time < 180.0 and called.is_empty():
+		s.step()
+		for u in s.units:
+			if u.summoner >= 0 and not u.dead:
+				called.append(u)
+	T.ok(not called.is_empty(), "the callers called (%.1f s)" % s.time)
+	for f in called:
+		T.ok(s.inner.has_point(f.pos), "%s at %s is in the town %s" % [f.key, f.pos, s.inner])

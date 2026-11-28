@@ -244,3 +244,30 @@ func _sides(units: Array, f0 := "beasts", f1 := "cult") -> Array[Dictionary]:
 		{ faction = f0, controller = "human", units = units[0] },
 		{ faction = f1, controller = "ai", units = units[1] },
 	]
+
+
+## Part 2 review: a side with only engines cannot start (they never fight, it would lose at once).
+func test_engines_alone_cannot_start() -> void:
+	var b := ArmyBuilder.new()
+	b.set_budget(CampaignData.QUICK_BUDGETS[-1])
+	b.set_faction(0, "humans")
+	b.set_faction(1, "dead")
+	T.eq(b.buy(0, "mangonel"), "", "a mangonel bought")
+	T.eq(b.buy(1, "swarm"), "", "the other side has troops")
+	T.ok(b.start_problem() != "", "only engines: no start")
+	T.eq(b.buy(0, "recruit"), "", "recruits bought")
+	T.eq(b.start_problem(), "", "now it starts")
+	b.free()
+
+
+## Part 2 review: picking a faction with a Captain after the other side filled the battle puts it one over the cap.
+func test_a_captain_past_the_cap_cannot_start() -> void:
+	var b := ArmyBuilder.new()
+	b.set_faction(0, "beasts")
+	b.set_faction(1, "dead")
+	b.sides[1].units = { "swarm": GameData.MAX_BATTLE_UNITS - 1 } # as filled while side 0 had no Captain
+	b.set_faction(0, "humans")
+	b.sides[0].units = { "recruit": 1 }
+	T.eq(b.men(), GameData.MAX_BATTLE_UNITS + 1, "one over, the Captain counted")
+	T.ok(b.start_problem().begins_with("A battle holds"), "over the cap: no start")
+	b.free()

@@ -454,10 +454,24 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_tree().change_scene_to_file(QUICK_BATTLE)
 
 
-func _start() -> void:
+## Why the battle cannot start yet, or "": each side needs a troop that fights (engines do not), and both armies with
+## their Captains must fit GameData.MAX_BATTLE_UNITS (a faction picked after the other side filled up can bring one more).
+func start_problem() -> String:
 	for i in sides.size():
-		if troops(i) == 0:
-			_say("The %s army has no troops yet." % ("left" if i == 0 else "right"))
-			return
+		var fighting := 0
+		for k: String in sides[i].units:
+			fighting += 0 if GameData.UNITS[k].get("engine", false) else int(sides[i].units[k])
+		if fighting == 0:
+			return "The %s army has no fighting troops yet." % ("left" if i == 0 else "right")
+	if men() > GameData.MAX_BATTLE_UNITS:
+		return "A battle holds %d troops at most." % GameData.MAX_BATTLE_UNITS
+	return ""
+
+
+func _start() -> void:
+	var why := start_problem()
+	if why != "":
+		_say(why)
+		return
 	Battle.pending = make_setup(seed_value)
 	get_tree().change_scene_to_file(BATTLE_SCENE)

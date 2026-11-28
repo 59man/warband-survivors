@@ -889,3 +889,20 @@ Built on `phase-7` (plan `docs/plans/phase-7-roster.md`, notes `docs/plans/phase
   Dead's strength) loses 0 / 0.7 / 0 % (was 0 / 0 / 0); at 10 a target it lost 0 / 1.9 / 2.6 % and mage_check fell to
   0/5, so 20 is kept; without the sisters it loses 6 to 9 %. The zero losses come mostly from the 3 x strength and the
   Ghouls' spread hits, not from the heal alone.
+
+## Roster (phase 7 Part 2, 2026-11-28)
+
+Built on `phase-7` (notes `docs/plans/phase-7-notes.md` Tasks 13 to 16): the Beasts and the Cult (quick battle only,
+`campaign = false`), the Mangonel (towers, then wall sections, then the gate; a broken section is a breach), the quick
+battle army builder by gold.
+- **Mangonel:** one breaks a level 1 tower in 120.5 s, a level 1 wall section (`section_hp` [0, 6000, 9000]) in 216.9 s.
+  Two against wall 2 with four towers and a 1.5 x attacker: towers all down at 366 s, a breach in 5/5 at 631 s, the
+  defender wins 0/5 (it held 5/5 without them). Each engine keeps the section it marked (review fix).
+- **Auto-resolve:** `AUTO_MANGONEL_TOWER` 0.5 and `AUTO_MANGONEL_WALL` 0.5 (each mangonel removes half the towers' counted
+  damage and half the wall's worth); AUTO 23/24, HOLDOUT 29/32, SIEGE 14/24, ROSTER 4/8, MANGONEL 4/4 loss_err 0.163.
+- **Exit test** (Ruling 22, `tests/exit_test_p7.gd`): Shield and shot wins 2/3 on plain and 3/3 in forest (93 % left);
+  Horse and bow loses 0/3 on both (1 to 4 % left) against the same 20000-gold Dead army. Different, as wanted; whether
+  the elite riders are worth their price is the owner's call after playing.
+- **Open for the owner:** mangonels without ladders or a ram cannot assault on the map; engines in a wide line each mark
+  their own section (phase E: click to aim).
+
