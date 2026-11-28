@@ -1281,7 +1281,7 @@ def candle(m, base, h=.5, r=.04, flame=True):
         m.blob(b + V((0, 0, h + .07)), (r * 1.1, r * 1.1, .085), "glow", n=5)
 
 
-def censer(m, c, r=.085):
+def rot_censer(m, c, r=.085):
     """A rusted censer ball (two halves with a band between) hanging at c."""
     c = V(c)
     m.blob(c, r, "rust", n=6, flat=.6)
@@ -1435,7 +1435,7 @@ def rot_cantor(m):
     arm(m, R, hr, "cloth", "bone", "bone", r=.05, hint=(-.5, .4, -1))
     cc = V((-.34, -.46, .66))
     m.limb(hr, cc + V((0, 0, .10)), .008, .008, "mud", n=3)
-    censer(m, cc)
+    rot_censer(m, cc)
     for i, (dx, dz, rr) in enumerate(((0, .18, .06), (.03, .30, .07), (-.02, .43, .08))):
         m.blob(cc + V((dx, 0, dz)), rr, "rot", n=5)
     # left hand holds the book
