@@ -45,7 +45,10 @@ guesses:
 Write under **Your comments:** what to change.
 
 **Your comments:**
+no tower should shoot have bigger range than longobanma or at least same so give otewr aslo 90
 
+**Where it went (2026-11-28):** towers now reach 90 m, as far as the Longbowman (was 80 m); a test keeps every
+shooter at or under a tower's reach.
 
 ---
 
