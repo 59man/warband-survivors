@@ -75,6 +75,8 @@ const LADDER_WALL_SHARE := 0.3 # wall_factor = 1 - this x ladders / ladder spots
 const AUTO_CLASS_DPS := { "inf": 1.0, "rng": 4.0, "cav": 0.5, "mage": 3.0, "siege": 1.0 } # a troop's damage per second counts this much by class
 const AUTO_RAM_GATE := 0.25 # in a calculated siege each of the attacker's rams (engines that break walls) takes this share of the gate's counted hit points ...
 const AUTO_RAM_GATE_MAX := 0.75 # ... and all of them together at most this share
+const AUTO_MANGONEL_TOWER := 0.5 # in a calculated siege each of the attacker's mangonels (engines that shoot) takes this share of the towers' counted damage (all of it at most); fitted in phase 7 Task 14 (tests/auto_resolve_check.gd AUTO_MANGONEL_FIT: 0, 0.125 ... 0.5, the lowest loss_err)
+const AUTO_MANGONEL_WALL := 0.5 # ... and this share of the wall's worth (its breaches, phase 7 Task 14b; all of it at most); fitted against tests/auto_resolve_check.gd AUTO_MANGONEL_WALL_FIT: 0 -> 0.158, 0.25 -> 0.156, 0.5 and 1 -> 0.155 (all 4/4)
 # A field battle (no city attacked) has its own numbers (docs/decisions.md "Auto-resolve (phase A)" Task 15 and "Auto-resolve (phase 3)"):
 # the arena is twice as long and wide, and since phase 3 troops rout (morale), so they were re-fitted to 80 fought setups on the
 # campaign's field (a river ground gets its river, the defender holds). Sieges keep the numbers above.
@@ -139,6 +141,11 @@ const GROUND := {
 		copse_reach = 6.0,
 	},
 }
+# The quick battle builder (phase 7 Ruling 20, game/army_builder.gd): each side's gold budget to pick from (the default is about the
+# `field` preset's armies), and what a ladder costs the besieger there (a wall and towers cost their BUILDINGS levels).
+const QUICK_BUDGETS: Array[int] = [5000, 10000, 20000, 40000]
+const QUICK_BUDGET_DEFAULT := 20000
+const QUICK_LADDER_PRICE := 40
 const GATE_REPAIR := 5000.0 # gate hit points a city repairs each round, up to its wall level's maximum
 # A siege (docs/plans/phase-b-siege-rework.md Task 3): the army stands on the city's node, rounds pass, the assault comes when it likes.
 const FOOD := { "village": 4, "town": 6, "city": 8 } # rounds of food a city holds; a siege uses one per round, no siege refills one
@@ -228,6 +235,7 @@ const BUILDINGS := {
 		name = "Wall and gate",
 		place = false,
 		gate_hp = [0.0, 30000.0, 60000.0],
+		section_hp = [0.0, 6000.0, 9000.0], # a wall section's hit points by the wall level (x GameData.GATE_HP_SCALE and the size in battle; only a Mangonel breaks one, phase 7 Task 14b)
 		levels = [
 			{ cost = 200, turns = 3, effect = "Gate with {gate_hp} hp" },
 			{ cost = 400, turns = 4, effect = "Gate with {gate_hp} hp" },
@@ -237,6 +245,7 @@ const BUILDINGS := {
 		name = "Towers",
 		place = false,
 		count = [0, 2, 4],
+		tower_hp = [0.0, 4000.0, 6000.0], # a tower's hit points by the WALL's level (x GameData.GATE_HP_SCALE and the size in battle; phase 7 Ruling 13)
 		requires = { wall = 1 },
 		levels = [
 			{ cost = 250, turns = 3, effect = "{count} towers shoot attackers" },

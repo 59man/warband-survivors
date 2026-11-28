@@ -8,7 +8,7 @@ town. Wall and gate are "linear": their long side runs along Y and their thickne
 x is turned a quarter. One mesh per piece, flat shaded, colours as vertex colours (one surface), no textures.
 Blender (x, y, z) arrives in Godot as (x, z, -y), so the sim plane (x, y) is Blender (x, -y).
 
-Piece sizes (x by y by z): wall 8x4x6, gate 8x6x7 (8 m thick like CityLayouts.WALL_T), tower 6x6x10, keep 16x16x14, house 6x5, barracks 14x8, market 12x8, range 12x8, stable 12x8, smithy 10x7, farm 12x8, sanctum 12x8, workshop 12x8,
+Piece sizes (x by y by z): wall 8x4x6, wall_broken 8x4x1.3, gate 8x6x7 (8 m thick like CityLayouts.WALL_T), tower 6x6x10, keep 16x16x14, house 6x5, barracks 14x8, market 12x8, range 12x8, stable 12x8, smithy 10x7, farm 12x8, sanctum 12x8, workshop 12x8,
 door 2.6x3.2x3.8 (origin on the wall's inner face, not the footprint's middle, see door()).
 Adding a piece: write a function with the @piece decorator, add its block key to the layout data.
 """
@@ -160,6 +160,20 @@ def wall(m):
             m.box((x, y, 5.6), (1.0, 1.2, 0.8), "stone_light")
 
 
+@piece("wall_broken")
+def wall_broken(m):
+    """8 x 4 x 1.3: a wall piece a mangonel broke (phase 7 Task 14b), a breach: the battered footing cut low and a heap
+    of fallen blocks across the whole thickness, low enough that troops walking through it stay in sight."""
+    m.prism_y([(-4.0, -0.5), (4.0, -0.5), (3.9, 0.35), (-3.9, 0.35)], -2, 2, "stone_dark")
+    for (x, y, rz, sx, sz, col) in (
+        (-2.9, -1.2, 15, 1.3, 0.8, "stone"), (-1.6, 0.9, 40, 1.1, 1.0, "stone_light"), (-0.3, -0.6, 70, 1.4, 0.7, "stone"),
+        (1.0, 1.3, 25, 1.0, 0.9, "stone_light"), (2.3, -1.0, 55, 1.2, 1.1, "stone"), (3.2, 0.8, 5, 0.9, 0.6, "stone_wet"),
+        (-3.4, 1.4, 80, 0.8, 0.5, "stone_wet"), (0.6, -1.6, 35, 0.9, 0.5, "stone_light"), (-1.0, 1.7, 60, 0.7, 0.4, "stone"),
+    ):
+        m.box((x, y, 0.35 + sz / 2), (sx, sx * 0.8, sz), col, rot=(0, 8, rz))
+    m.box((-4.4, -0.3, 0.2), (1.0, 2.6, 0.4), "stone_wet", rot=(0, 0, 10))  # spilt out on the attackers' side
+
+
 def door_leaf(m, c, size, pivot=None, rot=(0, 0, 0), straps=True):
     """A timber door leaf (plane YZ, thickness X) with two iron straps."""
     kw = {"pivot": pivot, "rot": rot} if pivot else {}
@@ -256,6 +270,23 @@ def tower(m):
             m.box((0, s * 2.64, z), (0.3, 0.2, 1.3), "dark")
     m.box((-2.8, 0, 3.4), (0.12, 3.0, 0.12), "iron")  # banner pole and banner
     m.panel(-2.85, [(-0.7, 3.35), (0.7, 3.35), (0.7, 1.4), (0.0, 1.9), (-0.7, 1.4)], 0.06, "team")
+
+
+@piece("tower_broken")
+def tower_broken(m):
+    """The same tower broken by a mangonel (phase 7 Ruling 13): its crown is gone, a few merlon stumps and a cracked deck
+    left (still at 9.4 m: the men on its block stay there), a scar down the outer face and rubble at its foot."""
+    m.box((0, 0, 0.45), (6.0, 6.0, 1.9), "stone_dark", taper=0.97)
+    m.box((0, 0, 5.0), (5.4, 5.4, 7.2), "stone", taper=0.95)
+    m.box((0.3, 0.2, 9.0), (5.6, 5.8, 0.8), "stone_dark", rot=(2, -3, 0))  # the deck, cracked and sagging
+    for (x, y, h) in ((-2.6, -2.6, 0.5), (2.6, -2.6, 0.3), (2.6, 2.6, 0.6)):
+        m.box((x, y, 9.4 + h / 2), (1.0, 1.0, h), "stone_light", rot=(0, 0, 12))  # merlon stumps
+    m.box((-2.72, 0.6, 6.4), (0.12, 1.6, 4.0), "dark", rot=(8, 0, 0))  # a scar down the outer face
+    for z in (4.2, 7.0):
+        for s in (-1, 1):
+            m.box((0, s * 2.64, z), (0.3, 0.2, 1.3), "dark")
+    for (x, y, rz, sz) in ((-3.6, -1.0, 20, 0.9), (-3.9, 1.2, 55, 0.7), (-3.3, 2.6, 10, 0.6), (-4.2, -2.4, 70, 0.8)):
+        m.box((x, y, sz / 2), (sz, sz * 0.8, sz), "stone_light", rot=(0, 0, rz))  # fallen crown stones on the outer side
 
 
 def gable(m, hx, hy, z0, ridge, over, col, x_over=0.5):

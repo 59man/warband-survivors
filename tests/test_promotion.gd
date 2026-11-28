@@ -24,7 +24,7 @@ func _pairs() -> Array:
 
 
 func test_next_is_a_list_of_units_one_tier_up() -> void:
-	T.ok(_pairs().size() == 12, "the two rosters have their promotions: %d" % _pairs().size())
+	T.ok(_pairs().size() == 21, "the four rosters have their promotions (the Beasts 5, the Cult 4): %d" % _pairs().size())
 	for p in _pairs():
 		var src: Dictionary = GameData.UNITS[p[0]]
 		var dst: Dictionary = GameData.UNITS[p[1]]
@@ -102,8 +102,8 @@ func _walk(key: String) -> Array:
 
 func test_unit_value_is_hire_plus_the_promotions_on_the_path() -> void:
 	for k: String in GameData.UNITS:
-		if GameData.UNITS[k].get("structure", false) or k == "hero":
-			continue
+		if GameData.UNITS[k].get("structure", false) or k == "hero" or GameData.UNITS[k].get("summoned", false):
+			continue # a summoned troop is never hired, so it has no value
 		var w := _walk(k)
 		T.eq(Campaign.unit_value(k), w[0] + w[1], k + " is worth its hire plus its steps")
 		T.ok(Campaign.unit_value(k) > 0, k + " is worth something")

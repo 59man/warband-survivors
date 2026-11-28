@@ -37,8 +37,12 @@ func test_the_spearman_has_brace_and_vs_cav() -> void:
 		var u: Dictionary = GameData.UNITS[k]
 		if k != "spearman" and (u.has("brace") or u.has("shield") or u.has("vs")):
 			traited.append(k)
-	# phase 7 Task 6: the new troops of Rulings 8 and 9 carry theirs, the six old types and the mages none
-	T.eq(traited, ["swordsman", "halberdier", "outrider", "ossuary_guard"], "only the new troops have traits")
+	# phase 7 Task 6: the new troops of Rulings 8 and 9 carry theirs, the six old types and the mages none; Task 13: the Beasts'; Task 13d: the Cult's
+	T.eq(
+		traited,
+		["swordsman", "halberdier", "outrider", "ossuary_guard", "gorehorn", "bramblehide", "war_hound", "flagellant", "ashguard", "pyre_warden"],
+		"only the new troops have traits",
+	)
 
 
 func test_a_walking_braced_spearman_takes_no_charge_bonus_from_the_front() -> void:

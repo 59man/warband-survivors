@@ -1241,7 +1241,7 @@ def previews(objs, args):
     spots = []
     for k in order:
         w = 1.9 if k not in ("squire", "rider", "charger", "outrider", "knight") else 2.8
-        w = 6.0 if k == "ram" else w
+        w = 6.0 if k in ("ram", "mangonel") else w
         spots.append((k, x + w / 2))
         x += w
     mid = x / 2
@@ -2346,6 +2346,39 @@ def war_hound(m):
         m.limb(ft, ft + V((0, -.07, -.05)), .035, 0, "bone", n=3)  # paw and claws
     m.limb((0, .66, .74), (0, .98, .80), .04, .025, "pelt", n=4)  # tail
     m.limb((0, .98, .80), (0, 1.18, .98), .025, 0, "pelt", n=4)
+
+
+# ---------------------------------------------------------------- the mangonel (phase 7 Task 14)
+@unit("mangonel", "Mangonel", "player")
+def mangonel(m):
+    # a torsion stone-thrower on four wheels, cocked: the arm laid back with a stone in its cup, a padded stop beam in the
+    # band's colour up front, a twisted rope skein at the pivot, a windlass at the rear and a crew of two
+    for sx in (L, R):
+        m.box((sx * .78, .30, .66), (.20, 3.8, .22), "wood")                 # side beams
+        for y in (-1.2, 1.5):
+            wheel(m, (sx * 1.00, y, .46))
+        m.limb((sx * .78, -.75, .70), (sx * .52, -.55, 2.15), .09, .08, "wood", n=4)  # uprights
+        m.limb((sx * .78, .45, .70), (sx * .60, -.45, 1.85), .07, .06, "wood", n=4)   # braces
+        m.box((sx * .78, .85, .95), (.26, .34, .40), "wood")                 # skein housings
+    for y in (-1.2, 1.5):
+        m.limb((-1.0, y, .46), (1.0, y, .46), .05, .05, "rust", n=6)         # axles
+    for y in (-1.6, -.4, .85, 2.05):
+        m.box((0, y, .70), (1.5, .16, .14), "wood")                          # cross beams
+    m.box((0, -.55, 2.18), (1.25, .22, .22), "wood")                          # stop beam ...
+    m.box((0, -.42, 2.12), (1.0, .14, .30), "team")                          # ... and its padding
+    m.limb((-.66, .85, .95), (.66, .85, .95), .16, .16, "leather", n=6)      # the twisted rope skein
+    for x in (-.4, 0.0, .4):
+        m.limb((x, .79, .95), (x, .91, .95), .175, .175, "rust", n=6)        # iron bands on it
+    m.limb((0, .85, .95), (0, 2.55, 1.30), .10, .07, "wood", n=5)            # the arm, laid back
+    m.blob((0, 2.70, 1.38), (.26, .26, .12), "leather", n=6)                 # the cup ...
+    m.blob((0, 2.70, 1.52), .19, "mail", n=6)                                # ... and its stone
+    m.limb((-.78, 2.05, .95), (.78, 2.05, .95), .09, .09, "wood", n=6)       # windlass
+    for sx in (L, R):
+        m.box((sx * .86, 2.05, .95), (.06, .06, .55), "wood")                # its handles
+    m.limb((0, 2.05, .95), (0, 2.55, 1.28), .015, .015, "cloth", n=3)        # the pull rope
+    ram_crew(m, (-1.25, 2.30, 0))
+    ram_crew(m, (1.25, 2.30, 0))
+
 
 
 main()

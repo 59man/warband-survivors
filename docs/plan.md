@@ -42,7 +42,7 @@ result, and checks the evidence itself before the next task starts (superpowers:
 | C. Owner fixes and UI pass (2026-11-17) | **built 2026-11-18**, merged to `main`; owner playtest task 21 (`docs/user_task.md`) | `docs/plans/phase-c-fixes-and-ui.md` |
 | 4. Owner notes (task 21) + City depth | **built and merged to `main` 2026-11-21** (Part 1 2026-11-20; Part 2 City depth and the owner's task 23 notes 2026-11-21); owner playtest task 24 | `docs/plans/phase-4-notes-and-city.md` |
 | 6. Owner notes (task 25) + Map depth | **built** 2026-11-26: Part 1 merged to `main` 2026-11-23, Part 2 (Map depth) merged to `main` 2026-11-26; the owner plays phases 6 and 7 together | `docs/plans/phase-6-notes-and-map.md` |
-| 7. Roster | **building**: Part 1 (Humans and Dead tiers, mages, siege engines, groups) merged 2026-11-28; Part 2 (Beasts, Cult, Mangonel, quick battle builder) next | `docs/plans/phase-7-roster.md` |
+| 7. Roster | **built 2026-11-28**, merged to `main`: Part 1 (Humans and Dead tiers, mages, siege engines, groups), Part 2 (Beasts, Cult, Mangonel with wall breaches, quick battle builder); exit test measured; owner plays phases 6 and 7 (task 29) | `docs/plans/phase-7-roster.md` |
 | D. Living map (owner 2026-11-27) | not planned; notes `docs/plans/living-map-brainstorm.md` | – |
 | E. Regiments (owner 2026-11-27) | not planned; notes `docs/plans/regiments-brainstorm.md` | – |
 | 8. Playable factions | not planned | – |

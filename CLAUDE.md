@@ -25,9 +25,12 @@ and `docs/design.md` (the approved design) when a task needs the why.
 - Scripted campaign (a bot plays the Humans): `godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1`
 - Mage balance (phase 7 Ruling 10, about 8 min; `MAGE spell=... wins=N/5` lines, target 3 or 4 each, plus `MATCH` and
   `SPELL` lines, the measured `ai_dps`): `godot --headless --path . -s tests/mage_check.gd [-- --seeds=N] [--only=<spell>]`
-- Siege balance measurement (about 2.5 min, `SIEGE` lines with targets): `godot --headless --path . -s tests/siege_balance.gd [-- --ladders=N] [--rams=N]`
-- Auto-resolve against fought battles (about 75 s, `AUTO` and `AUTO_HOLDOUT` lines, targets in `docs/decisions.md`
-  "Auto-resolve (phase A)"): `godot --headless --path . -s tests/auto_resolve_check.gd`
+- Siege balance measurement (`SIEGE` lines with targets; each battle runs in its own process, `--jobs=6` at once; all cases
+  about 15 min, walls_hold runs to the 900 s siege limit): `godot --headless --path . -s tests/siege_balance.gd [-- --ladders=N] [--rams=N] [--mangonels=N] [--cases=..] [--jobs=N]`
+- Auto-resolve against fought battles (`AUTO`, `AUTO_HOLDOUT`, `AUTO_SIEGE`, `AUTO_ROSTER`, `AUTO_MANGONEL` lines, targets in
+  `docs/decisions.md` "Auto-resolve (phase A)" and "Roster"): fight the shards as parallel processes
+  (`godot --headless --path . -s tests/auto_resolve_check.gd -- --fight=I/8` for I = 0..7, about 15 min), then the report
+  `godot --headless --path . -s tests/auto_resolve_check.gd`
 - Frame rate of the real game at three battle sizes (opens a window, owner runs it): `tools/perf_game.sh`
 - Screenshots on a virtual display, so the desktop is not touched (look at them for anything visible):
   - whole battle with HUD, real input path: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -- --shot=build/shots/battle`
@@ -74,7 +77,7 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
 - `sim/`: the battle rules on a flat 2D plane, no drawing. `battle_sim.gd` (fixed 30 Hz step, deterministic from
   the seed; morale, rout (it spreads to allies near, `MORALE.ally_rout*`), rally and the end-of-battle rule in field battles without waves (`morale_on`), band shapes
   `set_shape`, the river strip with its crossings, `_ladder_columns`: a Charge sends columns of at most
-  `AI_LADDER_COLUMN` to each ladder, waiting in file `LADDER_QUEUE_GAP` apart, the rest to the gate; person and computer alike), `_cast`: a mage's spell every attack_time (`_cast_heal` / `_cast_buff` / `_cast_area` / `_cast_curse`, `spell` events; a healer or support mage under Charge `_follow_fight`s), `sim_unit.gd` (`fx` live effects, cached `fx_*` multipliers from `refresh_fx`), `sim_side.gd` (`plan`: the computer's field plan
+  `AI_LADDER_COLUMN` to each ladder, waiting in file `LADDER_QUEUE_GAP` apart, the rest to the gate; person and computer alike), `_cast`: a mage's spell every attack_time (`_cast_heal` / `_cast_buff` / `_cast_area` / `_cast_curse`, `spell` events; a healer or support mage under Charge `_follow_fight`s), towers with hit points (`BattleSetup.tower_hp`; a broken one stops shooting, `tower_break` event) and the Mangonel's `_engine_mark` (the nearest tower, then the wall section nearest it, then the gate; under Charge it stands at `STOP_AT` x reach, person and computer alike); wall sections (`BattleSetup.sections`, `CityLayouts.section_rects`) are structure units, a broken one is a breach (`_breach`, `breaches`, `town_shut()`: gate standing and no breach; men on it `_fall`, a ladder on it is `ladder_down`), `sim_unit.gd` (`fx` live effects, cached `fx_*` multipliers from `refresh_fx`), `sim_side.gd` (`plan`: the computer's field plan
   state; `ability_waits`), `combat.gd` (damage rules incl. flank and rear hits, shape protection, armour, effect multipliers; `BattleSim.apply_effect` / `_fx_step` / `_fx_units` / `ability_wait(side, k)`), `formations.gd` (line, shield wall,
   loose, and the figures of `GameData.SHAPES`: hollow square, ring, wedge), `side_ai.gd` (the computer side, standing classes by their `place` (`BattleSim.place_ids`, `_hold_back`; odds `power` count a mage by its spell's `ai_dps`): field plan `_field` with stances hold / advance / engage / charge, the
   riders' wing point `_wing_point`, the river plan `_river` hold / force; siege plans (the attacker charges, `BattleSim._ladder_columns` splits it)
@@ -99,10 +102,10 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   mountains, forests, castles, banner pins, buildings) + `parchment.gdshader`, `ui_sound.gd`, `confirm_dialog.gd` (`ConfirmDialog`, the one yes/no dialog: End turn, leave a siege, Build). Fonts in `assets/fonts/`,
   UI textures in `assets/ui/` (made by `tools/make_ui_textures.gd`). The look and why: `docs/plans/look-pass.md`.
 - `game/`: `main_menu.tscn` (main scene), `campaign_scene.gd` (owns the campaign, screens, battle hand-over; the pre-battle and result panels with unit cards),
-  `quick_battle.tscn` (preset menu), `settings.gd` (battle size), `battle.gd` / `battle.tscn` (owns sim, view, HUD; input
-  to orders), `controls.gd` (every input action with its key and gamepad binding), `presets.gd` (ready battles; `roster`: every troop type of both sides).
+  `quick_battle.tscn` (preset menu and the "Build armies" plate), `army_builder.gd` / `.tscn` (`ArmyBuilder`: the quick battle army builder by gold, any faction incl. those with `campaign = false`; `price`, `siege_price`), `settings.gd` (battle size), `battle.gd` / `battle.tscn` (owns sim, view, HUD; input
+  to orders), `controls.gd` (every input action with its key and gamepad binding), `presets.gd` (ready battles; `roster`: every troop type of both sides; `Presets.built` makes the builder's battle).
 - `tests/`: `run.gd` runner, `t.gd` assertions, `test_*.gd` (phase 3: `test_morale`, `test_shapes`, `test_river`,
-  `test_field_ai`, `test_flank_ai`, `test_river_ai`; phase 4: `test_recruit_buildings`, `test_building_places`, `test_upkeep`, `test_armour`; phase 6: `test_map_clicks`, `test_unit_stats`, `test_deploy_shapes`, `test_ladder_queue`, `test_campaign_ai_map`, `test_attack_marks`, `test_save_versions` with the real save files in `tests/saves/`; phase 7: `test_classes`, `test_effects`, `test_traits`, `test_mages`, `test_siege_class`, `test_promotion`, `test_groups`, `test_unit_models`), `mage_check.gd` (mage balance), `scripted_battle.gd`, `auto_resolve_check.gd` and its grid search
+  `test_field_ai`, `test_flank_ai`, `test_river_ai`; phase 4: `test_recruit_buildings`, `test_building_places`, `test_upkeep`, `test_armour`; phase 6: `test_map_clicks`, `test_unit_stats`, `test_deploy_shapes`, `test_ladder_queue`, `test_campaign_ai_map`, `test_attack_marks`, `test_save_versions` with the real save files in `tests/saves/`; phase 7: `test_classes`, `test_effects`, `test_traits`, `test_mages`, `test_siege_class`, `test_promotion`, `test_groups`, `test_unit_models`, `test_beasts`, `test_unit_models_cult`, `test_towers`, `test_breach`, `test_army_builder`), `mage_check.gd` (mage balance), `exit_test_p7.gd` (phase 7 exit test, Ruling 22: two 20000-gold Humans armies against the same Dead army, `EXIT` lines), `scripted_battle.gd`, `auto_resolve_check.gd` and its grid search
   `auto_resolve_fit.gd`, and the dev shot scripts (`render_menu_shot.gd`: main menu and quick battle).
 - `assets/models/`: unit models built by `tools/blender/units.py`; `assets/models/city/` by `tools/blender/city.py`.
   `assets/sounds/` with `SOURCES.txt` (source and licence of every clip).

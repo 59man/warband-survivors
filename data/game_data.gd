@@ -7,9 +7,11 @@ class_name GameData
 ## sub = the troop's job inside its class (levy, spear, bow, horse, heavy ...), tier = 1 hired, 2 and 3 by promotion (phase 7 Rulings 5 and 6; rule code asks the trait fields below, never `sub`).
 ## Traits (phase 7 Ruling 5, all optional): brace = braced against a charge into its front also while walking (standing infantry is braced anyway; Combat.charge_applies);
 ## shield = arrows into its front do SHIELD_RANGED_IN of their damage (Combat.hit_multiplier); vs = { class: multiplier } extra damage against that class, on top of the class counters; arc (below) = shoots over a wall.
-## Siege (phase 7 Ruling 12): engine = hits only structures (a gate), not fighting (a side with only engines left is beaten and loses them), no morale, stays at the keep in a garrison, counts 0 in the field odds;
+## Siege (phase 7 Rulings 12 and 13): engine = hits only structures (a gate; one that shoots, the Mangonel, the foe's towers first), not fighting (a side with only engines left is beaten and loses them), no morale, stays at the keep in a garrison, counts 0 in the field odds;
 ## ranged_in = arrow damage it takes (an engine's roof); gate_mult = its damage on a structure is this many times its blow on a man; ladder_work = how many men it counts for the campaign's ladder points; breaks_walls = an army with one may assault a walled city at once.
-## spell = a SPELLS key: the troop is a mage (cls "mage") that casts it every attack_time instead of shooting (BattleSim._cast); its dmg is the spell's power (damage, or health for a heal), melee_dmg its dagger inside min_reach. batch = troops hired at once (default CampaignData.RECRUIT_BATCH).
+## summoned = called onto the field by a summon spell (SPELLS kind "summon"), never hired: no army, no loss, vanishes when only summoned troops (and engines) of its side are left. martyr = an ember_mend heal takes its share (SPELLS sacrifice) from the nearest one.
+## cleave = a melee blow also hits up to this many foes in all (the target first, then the nearest others in reach in front of the troop; BattleSim._hit). A cav troop with a reach of RANGED_REACH or more is a mounted shooter: it shoots as a shooter and rides as cavalry.
+## spell = a SPELLS key: the troop is a mage (cls "mage"; the Beasts' Horn-Caller is infantry with a horn) that casts it every attack_time instead of shooting (BattleSim._cast); its dmg is the spell's power (damage, or health for a heal), melee_dmg its dagger inside min_reach. batch = troops hired at once (default CampaignData.RECRUIT_BATCH).
 
 const UNITS := {
 	"hero": {
@@ -410,7 +412,7 @@ const UNITS := {
 		tier = 1, # hired (Ruling 6: tier 1 is hired); mages are never promoted
 		spell = "mend",
 		hp = 40.0,
-		dmg = 40.0,
+		dmg = 20.0, # mend's heal per target (owner 2026-11-28: lower the rate, no cap; was 40)
 		reach = 25.0,
 		min_reach = 4.0,
 		melee_dmg = 2.0,
@@ -518,6 +520,27 @@ const UNITS := {
 		recruit = { building = "workshop", level = 1 },
 		batch = 1,
 	},
+	"mangonel": { # phase 7 Ruling 13: shoots only the foe's towers (the nearest first), then its gate; never a troop
+		name = "Mangonel",
+		icon = "ram",
+		faction = "humans",
+		cls = "siege",
+		sub = "engine",
+		tier = 1,
+		engine = true,
+		hp = 200.0,
+		dmg = 5000.0, # on a structure only: one mangonel breaks a level 1 wall's tower in 90 to 150 s (tests/test_towers.gd)
+		reach = 120.0, # beyond a tower's: it never shoots troops (tests/test_ranged.gd leaves engines out)
+		attack_time = 8.0,
+		speed = 3.0,
+		armour = 1,
+		upkeep = 20.0,
+		food = 4.0,
+		radius = 1.2, # the crowd grid's largest (BattleSim.CELL); the model is longer
+		cost = 250,
+		recruit = { building = "workshop", level = 2 },
+		batch = 1,
+	},
 	"gravedigger": {
 		name = "Gravedigger",
 		icon = "shovel",
@@ -540,6 +563,519 @@ const UNITS := {
 		morale = 30.0,
 		breaks = "crumble",
 	},
+	# The Beasts (The Briarhorn Kin, phase 7 Ruling 1b): no mages, no siege. Quick battles only until phase 8 (FACTIONS.beasts
+	# campaign = false); their `recruit` buildings are stand-ins until phase 8 gives them their own.
+	"brute": {
+		name = "Tusk Brute",
+		icon = "sword",
+		faction = "beasts",
+		cls = "inf",
+		sub = "beast",
+		tier = 1,
+		hp = 90.0,
+		dmg = 12.0,
+		reach = 1.5,
+		attack_time = 0.9,
+		speed = 9.5,
+		upkeep = 1.0,
+		radius = 0.5,
+		cost = 25,
+		recruit = { building = "barracks", level = 1 },
+		up = 35,
+		next = ["gorehorn", "bramblehide"],
+		charge = 1.5, # Ruling 1b 1.8: 120 brutes beat 150 recruits (the same gold) 4/4 losing 1 %; 1.5: 2/4 (Task 13)
+		morale = 35.0,
+	},
+	"gorehorn": {
+		name = "Gorehorn",
+		icon = "charge",
+		faction = "beasts",
+		cls = "inf",
+		sub = "shock",
+		tier = 2,
+		vs = { inf = 1.2 },
+		hp = 140.0,
+		dmg = 18.0,
+		reach = 1.6,
+		attack_time = 0.85,
+		speed = 10.5,
+		upkeep = 1.0,
+		radius = 0.55,
+		charge = 2.4, # the only infantry with a rider's charge
+		morale = 45.0,
+	},
+	"bramblehide": {
+		name = "Bramblehide",
+		icon = "spear",
+		faction = "beasts",
+		cls = "inf",
+		sub = "guard",
+		tier = 2,
+		brace = true,
+		vs = { cav = 1.25 },
+		hp = 160.0,
+		dmg = 12.0,
+		reach = 1.8,
+		attack_time = 0.8,
+		speed = 9.0,
+		armour = 2,
+		upkeep = 1.0,
+		radius = 0.5,
+		charge = 1.4,
+		morale = 50.0,
+	},
+	"colossus": {
+		name = "Horned Colossus",
+		icon = "skull",
+		faction = "beasts",
+		cls = "inf",
+		sub = "monster",
+		tier = 1, # hired; never promoted
+		cleave = 3,
+		hp = 1800.0,
+		dmg = 60.0,
+		reach = 2.5,
+		attack_time = 1.5,
+		speed = 8.0,
+		armour = 2,
+		pierce = 2,
+		upkeep = 12.0,
+		food = 4.0,
+		radius = 1.2, # the crowd grid's largest (BattleSim.CELL = 2 x it, as the ram's); the model is about 5 m tall
+		cost = 300,
+		recruit = { building = "barracks", level = 3 },
+		batch = 1,
+		charge = 2.5,
+		morale = 70.0,
+	},
+	"centaur": {
+		name = "Centaur Skirmisher",
+		icon = "arrows",
+		faction = "beasts",
+		cls = "cav",
+		sub = "centaur",
+		tier = 1,
+		hp = 80.0,
+		dmg = 12.0,
+		reach = 35.0, # javelins, flat (no arc): a mounted shooter
+		min_reach = 4.0,
+		melee_dmg = 4.8,
+		attack_time = 2.5,
+		speed = 16.0,
+		pierce = 1,
+		upkeep = 1.8,
+		radius = 0.5,
+		cost = 45,
+		recruit = { building = "stable", level = 2 },
+		up = 60,
+		next = ["centaur_lancer", "centaur_bow"],
+		morale = 40.0,
+	},
+	"centaur_lancer": {
+		name = "Centaur Lancer",
+		icon = "lance",
+		faction = "beasts",
+		cls = "cav",
+		sub = "heavy",
+		tier = 2,
+		hp = 130.0,
+		dmg = 20.0,
+		reach = 1.8,
+		attack_time = 0.7,
+		speed = 15.0,
+		armour = 1,
+		pierce = 1,
+		upkeep = 1.8,
+		radius = 0.5,
+		charge = 3.0,
+		morale = 50.0,
+		up = 80,
+		next = ["stampede_lord"],
+	},
+	"centaur_bow": {
+		name = "Centaur Bowman",
+		icon = "bow",
+		faction = "beasts",
+		cls = "cav",
+		sub = "centaur",
+		tier = 2,
+		hp = 90.0,
+		dmg = 12.0,
+		reach = 65.0, # a mounted shooter
+		min_reach = 4.0,
+		melee_dmg = 4.8,
+		arc = true,
+		attack_time = 3.0,
+		speed = 16.0,
+		upkeep = 1.8,
+		radius = 0.5,
+		morale = 45.0,
+	},
+	"stampede_lord": {
+		name = "Stampede Lord",
+		icon = "banner",
+		faction = "beasts",
+		cls = "cav",
+		sub = "heavy",
+		tier = 3,
+		hp = 190.0,
+		dmg = 26.0,
+		reach = 1.8,
+		attack_time = 0.7,
+		speed = 14.5,
+		armour = 2,
+		pierce = 1,
+		upkeep = 2.7,
+		radius = 0.55,
+		charge = 3.3,
+		morale = 60.0,
+	},
+	"war_hound": {
+		name = "War-Hound",
+		icon = "tusks",
+		faction = "beasts",
+		cls = "cav",
+		sub = "pack",
+		tier = 1,
+		vs = { rng = 1.4, mage = 1.4 },
+		hp = 35.0,
+		dmg = 8.0,
+		reach = 1.0,
+		attack_time = 0.5,
+		speed = 19.0,
+		upkeep = 0.5,
+		radius = 0.4,
+		cost = 12,
+		recruit = { building = "barracks", level = 1 },
+		charge = 1.6,
+		morale = 30.0,
+	},
+	"horn_caller": {
+		name = "Horn-Caller",
+		icon = "war_cry",
+		faction = "beasts",
+		cls = "inf", # not a mage: it stands in the line and blows its horn (`spell` war_horn, a buff)
+		sub = "horn",
+		tier = 1, # hired; never promoted
+		spell = "war_horn",
+		hp = 70.0,
+		dmg = 0.0,
+		reach = 25.0,
+		min_reach = 4.0,
+		melee_dmg = 8.0,
+		attack_time = 8.0,
+		speed = 9.5,
+		upkeep = 2.8,
+		radius = 0.45,
+		cost = 70,
+		recruit = { building = "barracks", level = 2 },
+		batch = 2,
+		morale = 45.0,
+	},
+	# The Cult (The Sallow Covenant, phase 7 Ruling 1b): no cavalry, many priests, summoners that call demons. Quick battles only
+	# until phase 8 (FACTIONS.cult campaign = false); their `recruit` buildings are stand-ins until phase 8 gives them their own.
+	# martyr = a Zealot-line troop: an Ember Mother's heal takes its share from the nearest one (SPELLS.ember_mend sacrifice).
+	"zealot": {
+		name = "Zealot",
+		icon = "sword",
+		faction = "cult",
+		cls = "inf",
+		sub = "fanatic",
+		tier = 1,
+		martyr = true,
+		hp = 55.0,
+		dmg = 14.0,
+		reach = 1.5,
+		attack_time = 0.6,
+		speed = 10.0,
+		upkeep = 1.0,
+		radius = 0.45,
+		cost = 25,
+		recruit = { building = "barracks", level = 1 },
+		up = 35,
+		next = ["flagellant", "ashguard"],
+		charge = 1.4,
+		morale = 80.0,
+	},
+	"flagellant": {
+		name = "Flagellant",
+		icon = "charge",
+		faction = "cult",
+		cls = "inf",
+		sub = "fanatic",
+		tier = 2,
+		martyr = true,
+		vs = { inf = 1.2 },
+		hp = 80.0,
+		dmg = 20.0,
+		reach = 1.5,
+		attack_time = 0.55,
+		speed = 10.0,
+		upkeep = 1.0,
+		radius = 0.45,
+		up = 60,
+		next = ["pyre_warden"],
+		charge = 1.5,
+		morale = 95.0,
+	},
+	"ashguard": {
+		name = "Ashguard",
+		icon = "shield",
+		faction = "cult",
+		cls = "inf",
+		sub = "sword",
+		tier = 2,
+		martyr = true,
+		shield = true,
+		hp = 95.0,
+		dmg = 14.0,
+		reach = 1.5,
+		attack_time = 0.7,
+		speed = 9.5,
+		armour = 1,
+		upkeep = 1.0,
+		radius = 0.45,
+		charge = 1.3,
+		morale = 75.0,
+	},
+	"pyre_warden": {
+		name = "Pyre Warden",
+		icon = "halberd",
+		faction = "cult",
+		cls = "inf",
+		sub = "fanatic",
+		tier = 3,
+		martyr = true,
+		vs = { inf = 1.2 },
+		hp = 110.0,
+		dmg = 24.0,
+		reach = 1.6,
+		attack_time = 0.55,
+		speed = 10.0,
+		armour = 1,
+		pierce = 1,
+		upkeep = 1.5,
+		radius = 0.5,
+		charge = 1.6,
+		morale = 100.0,
+	},
+	"slinger": {
+		name = "Ash Slinger",
+		icon = "arrows",
+		faction = "cult",
+		cls = "rng",
+		sub = "sling",
+		tier = 1,
+		arc = true,
+		hp = 30.0,
+		dmg = 8.0,
+		reach = 45.0, # a sling reaches less than any bow (Ruling 6)
+		min_reach = 4.0,
+		melee_dmg = 3.2,
+		attack_time = 2.5,
+		speed = 9.0,
+		upkeep = 0.7,
+		radius = 0.4,
+		cost = 18,
+		recruit = { building = "range", level = 1 },
+		up = 30,
+		next = ["penitent_xbow"],
+		morale = 40.0,
+	},
+	"penitent_xbow": {
+		name = "Penitent Crossbow",
+		icon = "crossbow",
+		faction = "cult",
+		cls = "rng",
+		sub = "crossbow",
+		tier = 2,
+		hp = 45.0,
+		dmg = 20.0,
+		reach = 60.0, # flat
+		min_reach = 4.0,
+		melee_dmg = 8.0,
+		attack_time = 4.5,
+		speed = 8.5,
+		pierce = 2,
+		upkeep = 0.7,
+		radius = 0.4,
+		morale = 50.0,
+	},
+	"pyre_priest": {
+		name = "Pyre Priest",
+		icon = "flame",
+		faction = "cult",
+		cls = "mage",
+		sub = "area",
+		tier = 1, # hired; mages are never promoted
+		spell = "ash_storm",
+		hp = 35.0,
+		dmg = 16.0, # ash_storm's power (Ruling 1b 12; Task 13d mage_check: 12 won 1/5, 20 0/5 (more power burns more own men), 16 with morale 3: 3/5)
+		reach = 40.0,
+		min_reach = 4.0,
+		melee_dmg = 2.0,
+		attack_time = 7.0,
+		speed = 8.0,
+		upkeep = 6.0,
+		radius = 0.4,
+		cost = 90,
+		recruit = { building = "sanctum", level = 1 },
+		batch = 2,
+		morale = 60.0,
+	},
+	"veiled_seer": {
+		name = "Veiled Seer",
+		icon = "eye",
+		faction = "cult",
+		cls = "mage",
+		sub = "curse",
+		tier = 1,
+		spell = "blind",
+		hp = 30.0,
+		dmg = 120.0, # blind's power (Ruling 1b 10; Task 13d mage_check with EFFECTS.blind: 80 0/5, 100 2/5, 120 3/5, 140 1/5: noisy)
+		reach = 45.0,
+		min_reach = 4.0,
+		melee_dmg = 2.0,
+		attack_time = 5.0,
+		speed = 8.0,
+		upkeep = 6.0,
+		radius = 0.4,
+		cost = 80,
+		recruit = { building = "sanctum", level = 2 },
+		batch = 2,
+		morale = 50.0,
+	},
+	"ember_mother": {
+		name = "Ember Mother",
+		icon = "heart",
+		faction = "cult",
+		cls = "mage",
+		sub = "healer",
+		tier = 1,
+		spell = "ember_mend",
+		hp = 35.0,
+		dmg = 25.0, # ember_mend's heal per target; each heal costs the nearest martyr troop SPELLS.ember_mend.sacrifice of it
+		reach = 25.0,
+		min_reach = 4.0,
+		melee_dmg = 2.0,
+		attack_time = 3.0,
+		speed = 8.0,
+		upkeep = 6.0,
+		radius = 0.4,
+		cost = 80,
+		recruit = { building = "sanctum", level = 1 },
+		batch = 2,
+		morale = 60.0,
+	},
+	"fiend_caller": {
+		name = "Fiend-Caller",
+		icon = "skull",
+		faction = "cult",
+		cls = "mage",
+		sub = "summoner",
+		tier = 1,
+		spell = "call_fiends",
+		hp = 35.0,
+		dmg = 0.0, # a summon has no power: its troops fight
+		reach = 30.0,
+		min_reach = 4.0,
+		melee_dmg = 2.0,
+		attack_time = 15.0,
+		speed = 8.0,
+		upkeep = 6.0,
+		radius = 0.4,
+		cost = 100,
+		recruit = { building = "sanctum", level = 2 },
+		batch = 2,
+		morale = 55.0,
+	},
+	"horror_binder": {
+		name = "Horror-Binder",
+		icon = "crown",
+		faction = "cult",
+		cls = "mage",
+		sub = "summoner",
+		tier = 1,
+		spell = "bind_horror",
+		hp = 40.0,
+		dmg = 0.0,
+		reach = 30.0,
+		min_reach = 4.0,
+		melee_dmg = 2.0,
+		attack_time = 30.0,
+		speed = 8.0,
+		upkeep = 6.0,
+		radius = 0.45,
+		cost = 200,
+		recruit = { building = "sanctum", level = 2 },
+		batch = 1,
+		morale = 60.0,
+	},
+	# Summoned (SPELLS kind "summon"): never hired, never in an army, never a loss; they crumble, never rout, and vanish when
+	# only summoned troops (and engines) of their side are left (BattleSim._vanish_summons).
+	"ash_fiend": {
+		name = "Ash Fiend",
+		icon = "tusks",
+		faction = "cult",
+		cls = "inf",
+		sub = "demon",
+		tier = 1,
+		summoned = true,
+		hp = 30.0, # Ruling 1b 45: 6 Fiend-Callers won 5/5 (mage_check), 30: 3/5
+		dmg = 12.0,
+		reach = 1.2,
+		attack_time = 0.6,
+		speed = 12.0,
+		radius = 0.4,
+		charge = 1.6,
+		morale = 60.0,
+		breaks = "crumble",
+	},
+	"bound_horror": {
+		name = "Bound Horror",
+		icon = "skull",
+		faction = "cult",
+		cls = "inf",
+		sub = "demon",
+		tier = 1,
+		summoned = true,
+		cleave = 3,
+		hp = 1500.0,
+		dmg = 50.0,
+		reach = 2.4,
+		attack_time = 1.4,
+		speed = 9.0,
+		armour = 1,
+		pierce = 2,
+		radius = 1.2, # the crowd grid's largest (BattleSim.CELL), as the Colossus; the model is 3.9 m tall
+		charge = 2.4,
+		morale = 100.0,
+		breaks = "crumble",
+	},
+	"martyr_ram": {
+		name = "Martyr Ram",
+		icon = "ram",
+		faction = "cult",
+		cls = "siege",
+		sub = "engine",
+		tier = 1,
+		engine = true,
+		breaks_walls = true,
+		ladder_work = 0.0,
+		ranged_in = 0.25,
+		hp = 300.0,
+		dmg = 9375.0, # as the ram's: on a gate only
+		reach = 2.0,
+		attack_time = 3.0,
+		speed = 3.5,
+		armour = 2,
+		upkeep = 15.0,
+		food = 4.0,
+		radius = 1.2,
+		cost = 130,
+		recruit = { building = "workshop", level = 1 },
+		batch = 1,
+	},
 	# A siege structure, not a troop: nobody recruits it, it never moves and the sim keeps it out of every count and
 	# group. BattleSetup.gate sets its hit points for a battle. ranged_in: arrows (ranged_in) and cavalry (cav_in) do this share of their damage to it.
 	"gate": {
@@ -557,7 +1093,8 @@ const UNITS := {
 		cav_in = 0.3,
 	},
 	# A siege tower: a structure like the gate that also shoots the nearest enemy within reach of its centre. It is in no
-	# grid (nobody targets it), no count, group or result. top: the height in metres its shots leave from.
+	# grid (only a Mangonel aims at it), no count, group or result; its hit points are CampaignData.BUILDINGS.towers.tower_hp
+	# (BattleSim sets them; a broken one stops shooting). top: the height in metres its shots leave from.
 	"tower": {
 		name = "Tower",
 		faction = "",
@@ -571,11 +1108,25 @@ const UNITS := {
 		structure = true,
 		top = 10.0,
 	},
+	# A wall section (phase 7 Task 14b): a structure like a tower that never shoots; only a Mangonel hits it
+	# (BattleSim._engine_mark). Its hit points are CampaignData.BUILDINGS.wall.section_hp; broken, it is a breach.
+	"section": {
+		name = "Wall section",
+		faction = "",
+		cls = "structure",
+		hp = 1.0,
+		dmg = 0.0,
+		reach = 0.0,
+		attack_time = 1.0,
+		speed = 0.0,
+		radius = CityLayouts.WALL_T / 2.0, # a boulder lands within the wall's thickness of its middle
+		structure = true,
+	},
 }
 
 ## Names of the game and the factions (owner's picks 2026-11-14, docs/decisions.md "Names and screens"). One place each.
 const TITLE := "Ashen Banners"
-## hero: the unit key of the faction's hero ("" = none). recruits: the unit keys it hires (the building each needs is the unit's `recruit`).
+## hero: the unit key of the faction's hero ("" = none). campaign = false: quick battles only (campaign_factions). recruits: the unit keys it hires (the building each needs is the unit's `recruit`).
 ## rivals: more factions of this kind on a generated map (Campaign.generated), each with its own invented name and colour; at
 ## least 2 a kind, so the largest map (6 factions) can hold every kind twice.
 const FACTIONS := {
@@ -583,7 +1134,7 @@ const FACTIONS := {
 		name = "The Lantern Holds",
 		colour = Color("#3f5f9e"),
 		hero = "hero",
-		recruits = [["recruit", "hunter"], ["squire"], ["lamp_sister", "chaplain"], ["ram"]],
+		recruits = [["recruit", "hunter"], ["squire"], ["lamp_sister", "chaplain"], ["ram", "mangonel"]],
 		rivals = [
 			{ name = "The Ember Throne", colour = Color("#c97a2b") },
 			{ name = "The Ninefold Oath", colour = Color("#6a8f2f") },
@@ -599,7 +1150,33 @@ const FACTIONS := {
 			{ name = "The Pale Procession", colour = Color("#2f8f83") },
 		],
 	},
+	"beasts": {
+		name = "The Briarhorn Kin",
+		colour = Color("#8b6a3e"),
+		campaign = false, # quick battles only until phase 8 gives them a hero, buildings and a home (campaign_factions)
+		hero = "",
+		recruits = [["brute", "war_hound"], ["centaur"], ["horn_caller"], ["colossus"]],
+		rivals = [],
+	},
+	"cult": {
+		name = "The Sallow Covenant",
+		colour = Color("#7a6a9e"),
+		campaign = false, # quick battles only until phase 8 gives them a hero, buildings and a home (campaign_factions)
+		hero = "",
+		recruits = [["zealot", "slinger"], ["pyre_priest", "veiled_seer", "ember_mother"], ["fiend_caller", "horror_binder"], ["martyr_ram"]],
+		rivals = [],
+	},
 }
+
+
+## The FACTIONS a campaign may hold (the generator, the "You play" list, rivals): every one without `campaign = false`.
+static func campaign_factions() -> Array[String]:
+	var out: Array[String] = []
+	for k: String in FACTIONS:
+		if FACTIONS[k].get("campaign", true):
+			out.append(k)
+	return out
+
 
 ## Rock-paper-scissors (phase 7 Ruling 4): the key class beats every class in its list (x ADV, and x DISADV the other way).
 ## Same rule for every side. Mages and engines are soft targets that riders hunt; they beat nobody.
@@ -817,6 +1394,10 @@ const WALL_HEIGHT := 5.3
 const TOWER_HEIGHT := 9.4
 const WALL_SPACING := 1.2
 const WALL_RANKS := 2
+## Phase 7 Task 14b: a wall stretch is cut into breakable sections about WALL_SECTION metres long (CityLayouts.section_rects);
+## a defender standing on a section when it breaks drops into the rubble and loses BREACH_FALL of its hit points (never dies of it).
+const WALL_SECTION := 12.0
+const BREACH_FALL := 0.25
 ## Where a siege defender's groups start (BattleSim._take_posts) and where the computer defender keeps them: "walls"
 ## (only WALL_GROUPS; the rest, or with no walls, take "gate"), "gate" (hold just inside the gate) or "keep" (hold the
 ## keep's yard). A person's defender starts the same and moves them with BattleSim.deploy_line.
@@ -1028,6 +1609,8 @@ const EFFECTS := {
 	"war_cry": { time = 5.0, attack_speed = 2.0 },
 	"steadfast": { time = 8.0, armour = 2.0, morale_loss = 0.5 },
 	"rot": { time = 12.0, dmg = 0.6, dmg_taken = 1.4 },
+	"frenzy": { time = 8.0, speed = 1.2, dmg = 1.2 }, # the war horn's (Task 13 mage_check: dmg 1.15, radius 10, every 10 s won 0/5; 1.2, 12 m, every 8 s 3/5)
+	"blind": { time = 20.0, reach = 0.6, attack_speed = 0.5 }, # the Veiled Seer's (Task 13d mage_check: the plan's x1.5 attack time for 10 s won 0/5 or 1/5 at any power; x2 for 20 s: see the Seer's dmg)
 }
 ## Hero abilities (a hero block lists its keys in `abilities`). name, icon (InkIcons key), radius: own units within it of the hero get `effect` (EFFECTS key), wait: seconds until the ability is ready again, desc: the help page's words, with the same numbers.
 const ABILITIES := {
@@ -1042,7 +1625,9 @@ const ABILITIES := {
 }
 
 const SPELL_WAIT := 0.5 # seconds a mage waits before it looks again when its spell has no target (or a blast would hit as many own troops as foes)
-## Spells (phase 7 Ruling 10), cast by a troop whose UNITS block has `spell`. kind: "heal" | "buff" | "area" | "curse". targets: how many own troops a heal mends; below: only troops under this health share; radius: metres of a buff or blast round its target; effect: an EFFECTS key it puts on; friendly: share of a blast's damage own troops take; morale: morale each foe hit loses; colour: the view's ring; ai_dps: what a cast gives on average per second (the computer's odds); desc: the help page's words.
+## Spells (phase 7 Ruling 10), cast by a troop whose UNITS block has `spell`. kind: "heal" | "buff" | "area" | "curse" | "summon".
+## Summon (Task 13d): unit (a `summoned` UNITS key), count called per cast within radius of the caster, max_alive of the caster's own at once, uses (0 = no limit), near (casts only with a foe this close).
+## pick "shooter": a curse takes the nearest foe shooter or mage first. sacrifice: a heal takes this share of each heal from the nearest own `martyr` troop in reach. targets: how many own troops a heal mends; below: only troops under this health share; radius: metres of a buff or blast round its target; effect: an EFFECTS key it puts on; friendly: share of a blast's damage own troops take; morale: morale each foe hit loses; colour: the view's ring; ai_dps: what a cast gives on average per second (the computer's odds); desc: the help page's words.
 const SPELLS := {
 	"mend": {
 		name = "Mend",
@@ -1054,7 +1639,7 @@ const SPELLS := {
 		friendly = 0.0,
 		morale = 0.0,
 		colour = Color("#ffd47a"),
-		ai_dps = 6.0, # half the measured 11-12 health/s: counted in full, the healers' side closes too early (mage_check 1/5, at 6.0 4/5)
+		ai_dps = 6.0, # measured 5.84 health/s at the Lamp Sister's 20 a target (mage_check 4/5)
 		desc = "heals the 3 most wounded own troops in reach (the Captain too, below 95 % health) by its power each, never above full health.",
 	},
 	"steadfast": {
@@ -1095,6 +1680,94 @@ const SPELLS := {
 		colour = Color("#c27ee8"),
 		ai_dps = 3.5,
 		desc = "strikes the foe in reach with the most health (the Captain first, one not rotting yet) for its power; it then deals x0.6 and takes x1.4 damage for 12 s.",
+	},
+	"war_horn": {
+		name = "War horn",
+		kind = "buff",
+		targets = 1,
+		below = 1.0,
+		radius = 12.0,
+		effect = "frenzy",
+		friendly = 0.0,
+		morale = 0.0,
+		colour = Color("#e0a050"),
+		ai_dps = 0.0,
+		desc = "own troops within 12 m of the own troop nearest the foe move x1.2 as fast and deal x1.2 damage for 8 s.",
+	},
+	"ash_storm": {
+		name = "Ash storm",
+		kind = "area",
+		targets = 0,
+		below = 1.0,
+		radius = 5.0,
+		effect = "",
+		friendly = 1.0, # the Cult burns its own as hard
+		morale = 3.0, # shakes each foe hit, as grave_fire (Task 13d tuning)
+		colour = Color("#ff7a2a"),
+		ai_dps = 4.5, # measured 4.55 (mage_check)
+		desc = "burns everyone within 5 m of a point just beyond the nearest foe in reach for its power, own troops x1 as hard, and shakes each foe hit (-3 morale); it waits while as many own troops stand there as foes.",
+	},
+	"blind": {
+		name = "Blind",
+		kind = "curse",
+		pick = "shooter", # the nearest foe shooter or mage first (BattleSim._cursed_before), not the most health
+		targets = 1,
+		below = 1.0,
+		radius = 0.0,
+		effect = "blind",
+		friendly = 0.0,
+		morale = 0.0,
+		colour = Color("#d8d0a8"),
+		ai_dps = 4.0, # measured 3.97 (mage_check)
+		desc = "strikes the nearest foe shooter or mage in reach (else the nearest foe; one not blind yet) for its power; it then reaches x0.6 as far and attacks half as fast for 20 s.",
+	},
+	"ember_mend": {
+		name = "Ember mend",
+		kind = "heal",
+		targets = 3,
+		below = 0.95,
+		radius = 0.0,
+		effect = "",
+		friendly = 0.0,
+		morale = 0.0,
+		sacrifice = 0.5, # share of each heal taken from the nearest own martyr troop in reach (UNITS martyr), never below 1 health
+		colour = Color("#ff9a5a"),
+		ai_dps = 5.0, # measured 4.89 health/s (mage_check, spearmen and zealots)
+		desc = "heals the 3 most wounded own troops in reach (below 95 %) by its power, never above full; half of each heal is taken from the nearest own Zealot, Flagellant, Ashguard or Pyre Warden in reach (none: no heal) and never kills it.",
+	},
+	"call_fiends": {
+		name = "Call fiends",
+		kind = "summon",
+		unit = "ash_fiend",
+		count = 4,
+		max_alive = 8, # of this caster's own at once
+		uses = 0, # 0 = every attack_time for the whole battle
+		near = 60.0, # casts only with a foe this close
+		targets = 0,
+		radius = 3.0,
+		effect = "",
+		friendly = 0.0,
+		morale = 0.0,
+		colour = Color("#e04a2a"),
+		ai_dps = 8.0, # a guess: the fiends it keeps alive count in the odds themselves once called
+		desc = "with a foe within 60 m, calls 4 Ash Fiends within 3 m, at most 8 of its own alive.",
+	},
+	"bind_horror": {
+		name = "Bind horror",
+		kind = "summon",
+		unit = "bound_horror",
+		count = 1,
+		max_alive = 1,
+		uses = 1, # once per battle
+		near = 60.0,
+		targets = 0,
+		radius = 3.0,
+		effect = "",
+		friendly = 0.0,
+		morale = 0.0,
+		colour = Color("#a04ae0"),
+		ai_dps = 10.0, # a guess, as call_fiends
+		desc = "once per battle, with a foe within 60 m, binds one Bound Horror within 3 m of the caster: a huge demon whose blows hit up to 3 foes.",
 	},
 }
 

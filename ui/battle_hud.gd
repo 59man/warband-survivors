@@ -499,6 +499,7 @@ static func help_pages() -> Array[String]:
 		[
 			_counters_help(),
 			_mages_help(),
+			_spells_help(),
 			_traits_help().strip_edges(),
 			_terrain_help(),
 			_field_help(),
@@ -701,8 +702,8 @@ static func _counters_help() -> String:
 	return o
 
 
-## The classes, mages (phase 7 Ruling 10) and the troop traits, from GameData: one line per spell (its mage, its `desc`), how mages
-## stand and move, and what beats them.
+## The classes and mages (phase 7 Ruling 10) from GameData: how bands stand, how mages cast and move, called troops
+## (Task 13d), and what beats mages. The spells themselves are the next page (_spells_help).
 static func _mages_help() -> String:
 	var o := "CLASSES AND MAGES\n"
 	var stand: Array[String] = [] # one clause per class, from CLASSES: where its band stands when the army forms up
@@ -710,15 +711,12 @@ static func _mages_help() -> String:
 		stand.append("%s %s" % [GameData.CLASSES[c].name, GameData.CLASSES[c].place])
 	o += _wrap("Bands stand by class (front, back, flank, rear): " + ", ".join(stand) + ". Hold Space over a band for its tier, kind, traits and spell.")
 	var shooter := 0.0
+	var called: Array[String] = [] # the troops a summon calls
 	for k: String in GameData.UNITS:
 		if GameData.UNITS[k].has("spell"):
 			shooter = GameData.UNITS[k].get("min_reach", 0.0)
-			var sp: Dictionary = GameData.SPELLS[GameData.UNITS[k].spell]
-			var power := GameData.dmg_of(GameData.UNITS[k])
-			o += _wrap(
-				"%s (%s%s): %s"
-				% [GameData.UNITS[k].name, sp.name, ", power %s" % ("%d" % power if power == floorf(power) else "%.1f" % power) if power > 0.0 else "", sp.desc]
-			)
+		if GameData.UNITS[k].get("summoned", false):
+			called.append(GameData.UNITS[k].name)
 	o += _wrap(
 		(
 			"A mage casts its spell at its attack time when it has a target in reach, instead of shooting; with nothing to cast it stabs a foe within %d m. A blast or a curse never passes a standing wall."
@@ -728,10 +726,29 @@ static func _mages_help() -> String:
 		+ " they blunt arrows. Holding, mages stand behind the shooters; in a Charge a mage that hurts walks into reach, a healer"
 		+ " or a support mage follows the fight at half its reach and never charges."
 	)
+	if not called.is_empty():
+		o += _wrap(
+			"Called troops (%s) appear beside their summoner and fight with the infantry; they never rout, never count as losses or join an army, and vanish when only called troops of their side are left: that side is beaten."
+			% ", ".join(called)
+		)
 	o += _wrap(
 		"Against mages: cavalry (x%.1f, and they are soft; riders go for them as for shooters), loose order and forest against a blast, the Captain kept back from a curse."
 		% GameData.ADV
 	)
+	return o.strip_edges()
+
+
+## One line per spell troop (its name, its spell's name and power, its `desc`), from GameData.
+static func _spells_help() -> String:
+	var o := "SPELLS\n"
+	for k: String in GameData.UNITS:
+		if GameData.UNITS[k].has("spell"):
+			var sp: Dictionary = GameData.SPELLS[GameData.UNITS[k].spell]
+			var power := GameData.dmg_of(GameData.UNITS[k])
+			o += _wrap(
+				"%s (%s%s): %s"
+				% [GameData.UNITS[k].name, sp.name, ", power %s" % ("%d" % power if power == floorf(power) else "%.1f" % power) if power > 0.0 else "", sp.desc]
+			)
 	return o.strip_edges()
 
 
@@ -749,7 +766,7 @@ static func _wrap(text: String, width := 125) -> String:
 	return out + line + "\n"
 
 
-## One line a troop type with a trait (brace, shield, vs), from GameData.UNITS: what it does that the others do not.
+## One line a troop type with a trait (brace, shield, vs, cleave, a mounted shooter, martyr, summoned), from GameData.UNITS: what it does that the others do not.
 static func _traits_help() -> String:
 	var o := ""
 	for k: String in GameData.UNITS:
@@ -761,6 +778,14 @@ static func _traits_help() -> String:
 			parts.append("arrows into its front do x%.1f damage (not stacked with a shield wall)" % GameData.SHIELD_RANGED_IN)
 		for c: String in d.get("vs", { }):
 			parts.append("x%.2f damage against %s" % [d.vs[c], GameData.GROUP_NAMES[c]])
+		if d.get("cleave", 1) > 1:
+			parts.append("each blow hits up to %d foes in front of it" % d.cleave)
+		if GameData.place_of(d.cls) == "flank" and d.reach >= GameData.RANGED_REACH:
+			parts.append("a mounted shooter: shoots as a shooter, rides as cavalry (the computer's ride out and shoot at once)")
+		if d.get("martyr", false):
+			parts.append("an Ember Mother's heal takes its share from it")
+		if d.get("summoned", false):
+			parts.append("called by a summoner, never routs (it crumbles)")
 		if not parts.is_empty():
 			o += "%s: %s.\n" % [d.name, ", ".join(parts)]
 	return ("TRAITS   " + o) if o != "" else ""
@@ -819,7 +844,10 @@ static func _field_help() -> String:
 	var crumblers: Array[String] = [] # the factions whose units do not run (UNITS `breaks`)
 	for k: String in GameData.UNITS:
 		var u: Dictionary = GameData.UNITS[k]
-		if u.get("breaks", "rout") == "crumble" and GameData.FACTIONS.has(u.get("faction", "")):
+		if (
+			u.get("breaks", "rout") == "crumble" and not u.get("summoned", false) # called troops: the mages page says they crumble
+			and GameData.FACTIONS.has(u.get("faction", ""))
+		):
 			var fname: String = GameData.FACTIONS[u.faction].name
 			if not crumblers.has(fname):
 				crumblers.append(fname)
@@ -932,16 +960,21 @@ static func _siege_help() -> String:
 		if GameData.UNITS[k].get("arc", false):
 			var nm: String = GameData.UNITS[k].name
 			arcs.append(nm.trim_suffix("man") + "men" if nm.ends_with("man") else nm + "s")
-	t += "%s shoot over walls for %d %% damage; other shooters need a clear line (from or at the wall-top, towers always shoot).\n" % [
-		(", ".join(arcs.slice(0, -1)) + " and " + arcs[-1]) if arcs.size() > 1 else ", ".join(arcs),
-		roundi(GameData.ARC_DMG * 100.0),
-	]
+	t += _wrap( # the list grows with the rosters
+		"%s shoot over walls for %d %% damage; other shooters need a clear line (from or at the wall-top, towers always shoot)." % [
+			(", ".join(arcs.slice(0, -1)) + " and " + arcs[-1]) if arcs.size() > 1 else ", ".join(arcs),
+			roundi(GameData.ARC_DMG * 100.0),
+		]
+	)
 	var tower: Dictionary = GameData.UNITS.tower
-	t += "Towers on the wall shoot the nearest enemy within %d m, %d damage every %s s; nobody can hit them.\n" % [
-		tower.reach,
-		tower.dmg,
-		str(tower.attack_time),
-	]
+	t += _wrap(
+		"Towers on the wall shoot the nearest enemy within %d m, %d damage every %s s; only an engine that shoots breaks one: it shoots no more, its men stay, and it stands whole again after the battle, as the walls do."
+		% [
+			tower.reach,
+			tower.dmg,
+			str(tower.attack_time),
+		]
+	)
 	t += "The city falls when attackers of one side alone stand in the yard before the keep for %d s, or when the defenders are all dead.\n" % GameData.KEEP_TAKE_TIME
 	t += "A siege not decided after %d minutes ends with the defenders as winners.\n" % roundi(
 		GameData.SIEGE_TIME_LIMIT / 60.0
@@ -953,15 +986,21 @@ static func _siege_help() -> String:
 static func _siege_troops_help() -> String:
 	var engines: Array[String] = []
 	var sappers: Array[String] = []
+	var throwers: Array[String] = []
 	for k: String in GameData.UNITS:
 		var d: Dictionary = GameData.UNITS[k]
 		if d.get("engine", false):
 			engines.append("%s (arrows x%s)" % [d.name, String.num(d.get("ranged_in", 1.0))])
+			if d.reach >= GameData.RANGED_REACH:
+				throwers.append("%s (%d m)" % [d.name, d.reach])
 		elif d.get("gate_mult", 1.0) != 1.0:
 			sappers.append("%s x%s" % [d.name, String.num(d.gate_mult)])
 	var t := ""
 	if not engines.is_empty():
-		t += "Engines: %s hit only the gate and do not fight: a side with only engines left is beaten and loses them. " % ", ".join(engines)
+		t += "Engines: %s hit only towers, walls and gates and do not fight: a side with only engines left is beaten and loses them. " % ", ".join(engines)
+	if not throwers.is_empty():
+		t += "Shooting engines, %s: the nearest tower first, then the wall section nearest them, then the gate; under Charge they stand just beyond a tower's reach. " % ", ".join(throwers)
+		t += "A broken section is a breach, a way in for both sides like an open gate: men on it drop into the rubble and lose %d %% of their health, a ladder on it falls. " % roundi(GameData.BREACH_FALL * 100.0)
 	if not sappers.is_empty():
 		t += "Blows on the gate: %s. " % ", ".join(sappers)
 	return _wrap(t + "Under Charge siege troops go for the standing gate first; then engines stand still, and defending engines hold the keep.")

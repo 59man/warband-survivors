@@ -181,12 +181,12 @@ a tree worth choosing in; until then unlocks come from buildings.
 campaign the player chooses which one to play.** The Humans are a faction like the others. **(proposal)** The
 first four:
 
-| Faction | How it fights | Units today (phase 7 Part 1) |
+| Faction | How it fights | Units today (phase 7) |
 |---|---|---|
-| The Humans | Balanced, disciplined lines, strong walls, few but solid troops | Captain; Recruit, Spearman, Swordsman, Halberdier; Hunter, Archer, Crossbowman, Longbowman; Squire, Rider, Outrider, Knight; Lamp Sister, Lantern Chaplain; Ram |
+| The Humans | Balanced, disciplined lines, strong walls, few but solid troops | Captain; Recruit, Spearman, Swordsman, Halberdier; Hunter, Archer, Crossbowman, Longbowman; Squire, Rider, Outrider, Knight; Lamp Sister, Lantern Chaplain; Ram, Mangonel |
 | The Dead | Slow, endless numbers, never routs | Ghoul, Ossuary Guard; Hexer, Gravebow; Charger, Barrow Rider; Corpse-Candle, Rot Cantor; Gravedigger |
-| The Beasts | Fast, hard charges, weak in sieges; no mages, no siege | Planned (phase 7 Part 2): brutes, centaurs, war-hounds, a Horned Colossus, the Horn-Caller |
-| The Cult | Ranged and sorcery, fragile up close; no cavalry | Planned (phase 7 Part 2): zealots, slingers, many priests, summoners of Ash Fiends and a Bound Horror |
+| The Beasts | Fast, hard charges, weak in sieges; no mages, no siege | Tusk Brute, Gorehorn, Bramblehide, Horned Colossus; Centaur Skirmisher, Centaur Lancer, Centaur Bowman, Stampede Lord; War-Hound; Horn-Caller (war horn). Quick battle only until phase 8 |
+| The Cult | Ranged and sorcery, fragile up close; no cavalry | Zealot, Flagellant, Ashguard, Pyre Warden; Ash Slinger, Penitent Crossbow; Pyre Priest, Veiled Seer, Ember Mother, Fiend-Caller (Ash Fiends), Horror-Binder (a Bound Horror); Martyr Ram. Quick battle only until phase 8 |
 
 The Charger and the Hexer belong to the Dead (a dead warhorse, a hooded corpse-witch); this table once listed them as the
 Beasts' and the Cult's first units (phase 7 Ruling 2). **(owner, 2026-11-27)** Every faction gets a roster of its own
@@ -246,7 +246,8 @@ them.
   types) built by Blender scripts, and one layout per city size written as data that says which piece stands
   where. All cities of a size share that layout at first; more layouts and a look per faction come later.
   The ground around the city is part of the layout, with terrain features placed by rule.
-- Later additions: rams and other siege engines, breaches in walls, defensive works such as stakes and ditches, fire.
+- Later additions: defensive works such as stakes and ditches, fire. (Rams came in phase B and 7, the Mangonel and wall
+  breaches in phase 7 Task 14 and 14b.)
 - **Built in Phase B (2026-11-17, `docs/plans/phase-b-siege-rework.md`):** a siege lasts several turns on the map
   (an army that marches onto a walled enemy city stops and besieges it; ladders are built each turn, more men build
   faster; food runs out, then the garrison starves; both sides lose men; the owner may sally out once a round, a
@@ -315,11 +316,14 @@ barracks level t.
 
 | Faction | Tier 1 (hired) | Tier 2 (promoted) | Tier 3 | Mages (sanctum) | Siege (workshop) |
 |---|---|---|---|---|---|
-| Humans | Recruit, Hunter, Squire | Spearman or Swordsman; Archer or Crossbowman; Rider or Outrider | Halberdier (from Spearman), Longbowman (from Archer), Knight (from Rider) | Lamp Sister (heals), Lantern Chaplain (steadies) | Ram (breaks the gate) |
+| Humans | Recruit, Hunter, Squire | Spearman or Swordsman; Archer or Crossbowman; Rider or Outrider | Halberdier (from Spearman), Longbowman (from Archer), Knight (from Rider) | Lamp Sister (heals), Lantern Chaplain (steadies) | Ram (breaks the gate), Mangonel (towers, wall sections, gate) |
 | Dead | Ghoul, Hexer, Charger | Ossuary Guard, Gravebow, Barrow Rider | none | Corpse-Candle (area fire), Rot Cantor (curse) | Gravedigger (gate x6, ladders x3) |
+| Beasts | Tusk Brute, Centaur Skirmisher, War-Hound, Horned Colossus, Horn-Caller | Gorehorn or Bramblehide; Centaur Lancer or Centaur Bowman | Stampede Lord (from Lancer) | none (the Horn-Caller's war horn is an infantry trait) | none |
+| Cult | Zealot, Ash Slinger | Flagellant or Ashguard; Penitent Crossbow | Pyre Warden (from Flagellant) | Pyre Priest, Veiled Seer, Ember Mother, Fiend-Caller, Horror-Binder | Martyr Ram |
 
-Mages and siege troops are hired, not promoted, in small batches (mages 2, a ram 1). The Beasts and the Cult follow in
-Part 2 with their own kinds (`docs/plans/phase-7-roster.md` Ruling 1b). Hero types grow the same way: a hero type is
+Mages and siege troops are hired, not promoted, in small batches (mages 2, a ram 1). The Beasts and the Cult (Part 2)
+have their own kinds (`docs/plans/phase-7-roster.md` Ruling 1b); they are in the quick battle builder only (`campaign =
+false`) until phase 8 puts them on the campaign map. Hero types grow the same way: a hero type is
 data (stats, abilities) plus a model.
 
 ### 10.5 Battlefield systems in detail
@@ -373,8 +377,10 @@ same share of a target as before; a man fighting in the line keeps his foe.
   loss; never stacked, the same kind refreshed. The war cry, the Chaplain's steadfast and the Rot Cantor's rot are
   effects.
 - **Hero abilities** (`GameData.ABILITIES`): the hero block lists them; the Captain keeps one, the war cry.
-- **Siege troops:** an engine (the Ram) hits only the gate, takes a quarter of arrow damage, never fights or routs and
-  is lost with a beaten side; a sapper (the Gravedigger) hits a gate six times harder and builds ladders three times
+- **Siege troops:** an engine hits only structures, never fights or routs and is lost with a beaten side: the Ram
+  batters only the gate and takes a quarter of arrow damage; a shooting engine (the Mangonel) breaks the nearest tower,
+  then the wall section nearest it (a breach, a way in for both sides like an open gate; men on it drop into the rubble,
+  hurt), then the gate; a sapper (the Gravedigger) hits a gate six times harder and builds ladders three times
   faster. Under Charge siege troops go for the standing gate first.
 
 **Charge bonus.**
@@ -696,7 +702,10 @@ Detailed steps for each phase are in the implementation plan, written after this
 - Phase 7 Part 1 (2026-11-26 to 2026-11-28): full rosters for the Humans and the Dead (section 10.4), mages and siege
   troops, classes, traits, effects, spells and hero abilities as data, promotion with a choice and three tiers, the
   sanctum and the siege workshop, up to eight control groups with Split, stat rows and glyphs for the new types, and an
-  auto-resolve that counts mages and rams. Part 2 (the Beasts, the Cult, the mangonel, the quick battle builder) follows.
+  auto-resolve that counts mages and rams.
+- Phase 7 Part 2 (2026-11-28): the Beasts and the Cult with rosters of their own (quick battle only until phase 8), the
+  Mangonel that breaks towers and wall sections (a breach is a way in for both sides), and the quick battle army builder
+  by gold for any two factions.
 - A scripted Blender pipeline that builds the unit models (Humans and Dead, 25 models) and the city kit.
 - Measured: 400 units drawn at 330-450 fps on the desktop integrated GPU; the real game holds 60 fps (vsync cap)
   at the peak of `last_stand` (`docs/decisions.md`).

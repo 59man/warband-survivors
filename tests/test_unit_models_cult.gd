@@ -1,5 +1,5 @@
 extends RefCounted
-## The Cult's 14 models (phase 7 Task 13c), a fixed list: the keys are not in GameData.UNITS until Task 13d.
+## The Cult's 14 models (phase 7 Task 13c), a fixed list (written before Task 13d put the keys in GameData.UNITS).
 ## Each has assets/models/<key>.glb and <key>_ss.glb (one mesh, one surface) standing on y = 0.
 
 const CULT := [

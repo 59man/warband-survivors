@@ -94,7 +94,10 @@ func test_the_rules_text_has_no_faction_or_unit_key() -> void:
 	for f: String in GameData.FACTIONS:
 		var crumbles := GameData.UNITS.values().any(
 			func(u: Dictionary) -> bool:
-				return u.get("faction", "") == f and u.get("breaks", "rout") == "crumble",
+				return (
+					u.get("faction", "") == f and u.get("breaks", "rout") == "crumble"
+					and not u.get("summoned", false)
+				),
 		)
 		T.eq(
 			t.contains(GameData.FACTIONS[f].name + " do not run"),

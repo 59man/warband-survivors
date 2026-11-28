@@ -28,7 +28,9 @@ static func think(sim: BattleSim, side: int) -> void:
 ## (GameData.DEFAULT_POSTS): the keep post holds the keep's yard, any other the gate post, just inside the gate (GATE_PLUG
 ## once it is broken). When the attackers inside the walls outnumber the ground defenders, or already hold the
 ## keep's yard (the clock runs), every group holds the keep's yard. Without walls everybody charges. While the gate
-## stands, infantry goes up the stairs to a ladder with attackers at its foot (_help_ladders).
+## stands, a breach (phase 7 Task 14b) takes the gate post's place, just inside the first one (ponytail: the first
+## breach only; a second one is left open). While the town is shut, infantry goes up the stairs to a ladder with
+## attackers at its foot (_help_ladders).
 ## ponytail: no hysteresis at the keep fall-back; a fight at parity inside can flip it every second.
 static func _defend(sim: BattleSim, side: int) -> void:
 	if sim.gate == null and sim.wall_spots.is_empty():
@@ -47,10 +49,13 @@ static func _defend(sim: BattleSim, side: int) -> void:
 	var gate_post := sim.gate_inside(
 		GATE_PLUG if sim.gate != null and sim.gate.dead else GATE_INFANTRY
 	)
+	if sim.gate != null and not sim.gate.dead and not sim.breaches.is_empty(): # the gate holds: plug the first breach
+		var b: Rect2 = sim.breaches[0]
+		gate_post = b.get_center() + Vector2(signf(sim.keep.pos.x - b.get_center().x), 0.0) * (b.size.x * 0.5 + GATE_PLUG)
 	for g: String in GameData.GROUPS:
 		var keep: bool = fall_back or GameData.DEFAULT_POSTS.get(g, "gate") == "keep"
 		_hold(sim, side, g, sim.keep.pos if keep else gate_post)
-	if not fall_back and sim.gate != null and not sim.gate.dead:
+	if not fall_back and sim.town_shut():
 		_help_ladders(sim, side)
 
 
@@ -86,7 +91,7 @@ static func _help_ladders(sim: BattleSim, side: int) -> void:
 
 ## While the gate stands: the infantry charges, which with ladders puts column_men of it in a file at each ladder's
 ## foot to climb (BattleSim._ladder_columns, refilled every second); the rest batters the gate (BattleSim._ladder_for),
-## ranged troops hold outside at a share of their reach from the gate and shoot the wall, cavalry waits CAV_WAIT metres out (with no infantry left outside the walls it batters the gate itself). Once it is broken or there is
+## ranged troops hold outside at a share of their reach from the gate and shoot the wall, cavalry waits CAV_WAIT metres out (with no infantry left outside the walls it batters the gate itself). Once it is broken, a breach is open or there is
 ## none: infantry and cavalry charge (through the gap) while defenders stand on the ground, then hold the keep's yard
 ## (holding it beside the defenders' own hold stalled a 2000-man siege for 15 minutes); ranged troops charge. With no
 ## melee troops left the ranged troops charge too. Siege troops (place "rear") charge from the start: they go for the standing
@@ -106,7 +111,7 @@ static func _attack(sim: BattleSim, side: int) -> void:
 				melee += 1
 		elif u.side == sim.defender and not u.on_wall:
 			ground += 1
-	if sim.gate == null or sim.gate.dead:
+	if not sim.town_shut(): # no gate, or it is down, or a breach is open
 		for g: String in GameData.class_of_place("front") + GameData.class_of_place("flank"):
 			if ground > 0:
 				sim.give_order(side, g, BattleSim.Order.CHARGE)
@@ -175,10 +180,14 @@ static func power(sim: BattleSim, side: int) -> float:
 	return dps * hp
 
 
-## One unit's damage per second times its class weight (GameData.AI_CLASS_DPS); a mage counts its spell's `ai_dps`.
+## One unit's damage per second times its class weight (GameData.AI_CLASS_DPS); a mage counts its spell's `ai_dps`, a
+## mounted shooter the ranged weight.
 static func _dps(u: SimUnit) -> float:
 	var dps: float = GameData.SPELLS[u.spell].ai_dps if u.mage else u.dmg / u.attack_time
-	return dps * GameData.AI_CLASS_DPS.get(u.cls, 1.0)
+	var cls := u.cls
+	if u.ranged and not u.mage and GameData.place_of(cls) == "flank":
+		cls = "rng" # a mounted shooter (a centaur) counts as the shooter it is
+	return dps * GameData.AI_CLASS_DPS.get(cls, 1.0)
 
 
 ## One unit's ranged damage per second for the outshot rule: a heal or a buff (BattleSim.OWN_SPELLS) hurts nobody.
@@ -526,7 +535,7 @@ static func _foe_near(sim: BattleSim, side: int, cav: Array[int]) -> bool:
 	return near != null and near.pos.distance_to(c) - spread <= GameData.AI_FLANK_CONTACT
 
 
-## The riders of `side` in hold, advance or engage (see _field): wait at the wing point W, facing the foe, until
+## The riders of `side` in hold, advance or engage (see _field): mounted shooters skirmish (_skirmish); the others wait at the wing point W, facing the foe, until
 ## AI_FLANK_ENGAGED of the infantry (`inf`) has a foe in contact (then they charge, and keep charging); W is only sent
 ## again once it has moved AI_FLANK_STEADY. With no free wing they hold behind the line (_wings), in engage they charge.
 ## `rest` (the river plan): they wait there instead of at a wing point.
@@ -539,6 +548,8 @@ static func _flank(
 	rest := Vector2.INF,
 ) -> void:
 	var cav := sim.place_ids(side, "flank")
+	if rest == Vector2.INF:
+		cav = _skirmish(sim, side, cav)
 	if cav.is_empty():
 		return
 	if not plan.flank:
@@ -550,7 +561,7 @@ static func _flank(
 				touching += 1 if gap <= GameData.AI_ENGAGED_GAP else 0
 		plan.flank = touching >= GameData.AI_FLANK_ENGAGED * inf.size() or _foe_near(sim, side, cav)
 	if plan.flank:
-		_order_place(sim, side, "flank", BattleSim.Order.CHARGE)
+		sim.order_units(side, cav, BattleSim.Order.CHARGE)
 		return
 	if rest != Vector2.INF: # a river: no wing across the water, the riders wait where they are told
 		_hold_ids(sim, side, cav, rest, plan.axis)
@@ -559,9 +570,9 @@ static func _flank(
 	if w == Vector2.INF:
 		plan.wing = Vector2.INF
 		if plan.stance == "engage":
-			_order_place(sim, side, "flank", BattleSim.Order.CHARGE)
+			sim.order_units(side, cav, BattleSim.Order.CHARGE)
 		else:
-			_wings(sim, side, plan, inf.size(), shape)
+			_wings(sim, side, plan, cav, inf.size(), shape)
 		return
 	var prev: Vector2 = plan.wing
 	if prev != Vector2.INF and w.distance_to(prev) <= GameData.AI_FLANK_STEADY:
@@ -570,12 +581,25 @@ static func _flank(
 	_hold_ids(sim, side, cav, w, w.direction_to(sim.nearest_enemy(side, w).pos))
 
 
+## Mounted shooters (ranged troops of the flank place: centaurs) do not wait at the wing: they charge from the first second,
+## and a shooter's Charge rides until its target is in reach and shoots from there (Ruling 1b: shooting first). Returns
+## the other riders of `cav`, for the wing plan.
+static func _skirmish(sim: BattleSim, side: int, cav: Array[int]) -> Array[int]:
+	var riders: Array[int] = []
+	var shooters: Array[int] = []
+	for id in cav:
+		if sim.units[id].ranged:
+			shooters.append(id)
+		else:
+			riders.append(id)
+	if not shooters.is_empty():
+		sim.order_units(side, shooters, BattleSim.Order.CHARGE) # a repeat to the same band does nothing
+	return riders
+
+
 ## No free wing point: the riders hold as two wings, split by the side of the line they stand on, outside the line's ends
 ## and AI_WING_BEHIND behind its front.
-static func _wings(sim: BattleSim, side: int, plan: Dictionary, inf_n: int, shape: String) -> void:
-	var cav := sim.place_ids(side, "flank")
-	if cav.is_empty():
-		return
+static func _wings(sim: BattleSim, side: int, plan: Dictionary, cav: Array[int], inf_n: int, shape: String) -> void:
 	var axis: Vector2 = plan.axis
 	var across := axis.orthogonal()
 	var wings: Array[Array] = [[], []]

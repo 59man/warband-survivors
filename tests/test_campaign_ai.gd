@@ -316,8 +316,8 @@ func test_ai_saving_is_not_spent_on_a_lower_building() -> void:
 func test_ai_builds_a_farm_before_a_market_over_support() -> void:
 	var c := Campaign.create(1)
 	c.state.armies.clear()
-	c.state.cities[0].size = "city" # seven places: the hiring buildings (sanctum and workshop too) take five, two are free
-	c.state.cities[0].buildings = { keep = 2, barracks = 2, range = 1, stable = 2, sanctum = 2, workshop = 1, wall = 1 }
+	c.state.cities[0].size = "city" # seven places: the hiring buildings (sanctum and workshop too, the workshop at 2 for the Mangonel) take five, two are free
+	c.state.cities[0].buildings = { keep = 2, barracks = 2, range = 1, stable = 2, sanctum = 2, workshop = 2, wall = 1 }
 	c.assign_places()
 	c.state.factions[0].gold = 1000
 	c.state.cities[0].garrison = { recruit = 100 }

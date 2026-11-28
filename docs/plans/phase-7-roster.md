@@ -678,12 +678,12 @@ Delegation: `price`, `siege_price` and their tests suit `or-agent`; the screen d
 
 ### Task 16: Close (main session)
 
-- [ ] Exit test measured (Ruling 22): `Presets` "shield_shot" and "horse_bow" (20000 gold each) against "dead_20k",
+- [x] Exit test measured (Ruling 22): `Presets` "shield_shot" and "horse_bow" (20000 gold each) against "dead_20k",
   plain and forest, seeds 1 to 3; the table in the notes and `docs/decisions.md`.
-- [ ] Whole-Part-2 review (fresh reviewer, tier-deep) with Review Focus 3 and 6; one fix round.
-- [ ] `CLAUDE.md`, `docs/plan.md` status, `docs/design.md` 9, 10.4, 16, `docs/decisions.md`; merge into `main`,
+- [x] Whole-Part-2 review (fresh reviewer, tier-deep) with Review Focus 3 and 6; one fix round.
+- [x] `CLAUDE.md`, `docs/plan.md` status, `docs/design.md` 9, 10.4, 16, `docs/decisions.md`; merge into `main`,
   `--import`, selfcheck on `main`.
-- [ ] Owner play task for phases 6 and 7 together in `docs/user_task.md` (task 27 closes into it): the exit test (two
+- [x] Owner play task for phases 6 and 7 together in `docs/user_task.md` (task 27 closes into it): the exit test (two
   armies of the same gold that play differently), the six task 27 points, the generated maps, the new roster.
 
 ---

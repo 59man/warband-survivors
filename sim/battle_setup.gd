@@ -37,6 +37,11 @@ var keep := { }
 var defender := -1
 var inner := Rect2()
 var towers: Array[Vector2] = [] # centres of the defender's towers (a block "tower" each, see add_city)
+var tower_hp := 0.0 # each tower's hit points, campaign units (CampaignData.BUILDINGS.towers.tower_hp of the wall level; add_city)
+## The wall's breakable sections (CityLayouts.section_rects, add_city) and each one's hit points in campaign units
+## (CampaignData.BUILDINGS.wall.section_hp of the wall level); only a Mangonel breaks one (phase 7 Task 14b).
+var sections: Array[Rect2] = []
+var section_hp := 0.0
 var ladder_spots := PackedVector2Array() # where a ladder can stand, on the wall's outer face (see add_city)
 var stair_spots := PackedVector2Array() # stair doors' ground spots, inside the wall (CityLayouts.stair_spots, see add_city)
 var ladders := 0 # ladders the besieger built: the first min(ladders, ladder_spots.size()) spots get one
@@ -112,9 +117,9 @@ func start_zones() -> Array[Rect2]:
 ## at least layout.min_arena; the wall runs north-south across the whole arena, its inner face layout.depth metres
 ## (rounded up to the nav grid, so the wall fills whole cells) in from the east edge, and everything east of it is
 ## `inner`, the town. Buildings and the keep always block; the wall, the gate, the first `tower_count` of the layout's
-## tower places and the ladder spots only from `wall_level` 1. The defender starts inside at layout.defend_at, every
-## other side at layout.attack_at. Terrain near the city is dropped (again with drop_terrain_near_city after terrain
-## is made).
+## tower places, the wall sections between them (`sections`) and the ladder spots only from `wall_level` 1. The
+## defender starts inside at layout.defend_at, every other side at layout.attack_at. Terrain near the city is dropped
+## (again with drop_terrain_near_city after terrain is made).
 ## `standing` is the town's buildings that hold a place, building key to the index in layout.places (Campaign.place_of);
 ## each is a block on its place, a building not in it is no block. The default is the barracks and the market on the
 ## first two places (what presets and balance tools have always had). Houses are scenery from layout.buildings.
@@ -141,10 +146,14 @@ func add_city(
 		var g := CityLayouts.gate_rect(layout)
 		_block(g, c, "gate")
 		gate = { rect = Rect2(g.position + c, g.size), hp = gate_hp }
+		tower_hp = CampaignData.BUILDINGS.towers.tower_hp[wall_level]
 		for y: float in layout.towers.slice(0, tower_count): # a tower stands on a wall: none without one
 			var t := CityLayouts.tower_rect(layout, y)
 			_block(t, c, "tower")
 			towers.append(c + t.get_center())
+		section_hp = CampaignData.BUILDINGS.wall.section_hp[wall_level]
+		for r in CityLayouts.section_rects(layout, arena.position.y - c.y, arena.end.y - c.y, towers.size()):
+			sections.append(Rect2(r.position + c, r.size))
 		for y: float in layout.ladders:
 			ladder_spots.append(c + Vector2(g.position.x, y))
 		for p in CityLayouts.stair_spots(layout):

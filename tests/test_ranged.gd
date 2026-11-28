@@ -48,10 +48,11 @@ func test_bows_shoot_slowly() -> void: # owner 2026-11-21: slower than phase 4's
 
 
 ## Owner 2026-11-28 (phase 7 user task 28 item 9): no shooter outranges a tower; the tier 3 Longbowman ties it.
+## Engines are left out: they never shoot troops (the Mangonel outranges a tower on purpose, phase 7 Ruling 13).
 func test_tower_outranges_every_bow() -> void:
 	for k: String in GameData.UNITS:
 		var d: Dictionary = GameData.UNITS[k]
-		if not d.get("structure", false):
+		if not d.get("structure", false) and not d.get("engine", false):
 			T.ok(d.get("reach", 0.0) <= GameData.UNITS.tower.reach, "no further than a tower: " + k)
 	T.eq(GameData.UNITS.longbowman.reach, GameData.UNITS.tower.reach, "the Longbowman ties a tower")
 
@@ -73,7 +74,7 @@ func test_field_starts_out_of_bow_range() -> void:
 func test_ranged_units_have_min_reach_and_melee_dmg() -> void:
 	for k: String in GameData.UNITS:
 		var d: Dictionary = GameData.UNITS[k]
-		if d.get("structure", false) or d.cls == "hero": # the Captain's reach 6.5 is a sweep, not a bow
+		if d.get("structure", false) or d.cls == "hero" or d.get("engine", false): # the Captain's reach 6.5 is a sweep, not a bow; an engine never shoots a troop
 			continue
 		var u := SimUnit.from_data(k, 0, Vector2.ZERO, 0)
 		if u.ranged:

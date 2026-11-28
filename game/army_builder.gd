@@ -1,0 +1,477 @@
+class_name ArmyBuilder
+extends Control
+## The quick battle builder (phase 7 Ruling 20), opened from the quick battle menu: each of two sides picks a faction (all of
+## them), who plays it (a person on one side at most, or the computer) and spends its own gold budget on troop cards. A click
+## buys one batch (Campaign.batch: 10, mages 2, engines 1) at Campaign.unit_value a troop; a right click (or Delete on a
+## focused card) sells one. Ground is a CampaignData.GROUND kind or a siege: the second side holds a town and pays its wall
+## and towers (CampaignData.BUILDINGS levels), the first pays its ladders (QUICK_LADDER_PRICE). A battle holds at most
+## GameData.MAX_BATTLE_UNITS men (a Captain counts). The state and its rules are plain members, the screen follows them.
+## Mouse and keyboard only (docs/decisions.md "Gamepad deferred to phase 11").
+
+const QUICK_BATTLE := "res://game/quick_battle.tscn"
+const BATTLE_SCENE := "res://game/battle.tscn"
+const GROUNDS: Array[String] = ["plain", "hills", "forest", "marsh", "river", "siege"]
+const ATTACKER := 0 # in a siege: this side brings the ladders,
+const DEFENDER := 1 # and this one holds the town and pays its wall and towers
+const SIDE_W := 612.0
+const STEP_W := 48.0
+
+var sides: Array[Dictionary] = [
+	{ faction = "", controller = "human", units = { } },
+	{ faction = "", controller = "ai", units = { } },
+]
+var budget := CampaignData.QUICK_BUDGET_DEFAULT # gold each
+var ground := "plain"
+var wall := 0 # wall level of the town (a siege only; 0 = none), its tower level and the ladders brought
+var towers := 0
+var ladders := 0
+var seed_value := 1
+
+var _built := false
+var _ui: Array[Dictionary] = [{ }, { }] # per side: head, faction, who, gold, flow, cards (key to UnitCard)
+var _siege_rows: Array[Control] = []
+var _wall_l: Label
+var _towers_l: Label
+var _ladders_l: Label
+var _ground_b: Button
+var _budget_b: Button
+var _seed_b: Button
+var _msg: Label
+var _info: Label # what the card under the pointer (or focus) is
+var _pointed := [] # that card's [side, key]
+
+
+func _init() -> void:
+	var keys := factions()
+	sides[0].faction = keys[0]
+	sides[1].faction = keys[1 % keys.size()]
+
+
+func _ready() -> void:
+	Controls.ensure()
+	seed_value = randi() % 100000 # menu only; the sim has its own seeded generator
+	build_ui()
+
+
+# ---- prices, pure ----
+
+## Every faction the builder offers: all of them, those without a campaign too.
+static func factions() -> Array:
+	return GameData.FACTIONS.keys()
+
+
+## What `faction` can buy: the types it hires and, down each one's `next`, what they are promoted to. Never a called
+## (summoned) troop, never the Captain.
+static func buyable(faction: String) -> Array[String]:
+	var out: Array[String] = []
+	for tier: Array in GameData.FACTIONS[faction].recruits:
+		for k: String in tier:
+			_add_line(k, out)
+	return out
+
+
+static func _add_line(key: String, out: Array[String]) -> void:
+	if key in out:
+		return
+	out.append(key)
+	for n: String in GameData.UNITS[key].get("next", []):
+		_add_line(n, out)
+
+
+## Gold of an army: Campaign.unit_value (hire plus promotions) for every troop.
+static func price(units: Dictionary) -> int:
+	var n := 0
+	for k: String in units:
+		n += Campaign.unit_value(k) * units[k]
+	return n
+
+
+## One click: a batch of `key`.
+static func batch_price(key: String) -> int:
+	return Campaign.unit_value(key) * Campaign.batch(key)
+
+
+## The defender's wall of level `wall` and towers of level `towers`: every BUILDINGS level up to it.
+static func wall_price(wall_level: int, tower_level: int) -> int:
+	var n := 0
+	for i in wall_level:
+		n += CampaignData.BUILDINGS.wall.levels[i].cost
+	for i in tower_level:
+		n += CampaignData.BUILDINGS.towers.levels[i].cost
+	return n
+
+
+static func siege_price(wall_level: int, tower_level: int, ladder_count: int) -> int:
+	return wall_price(wall_level, tower_level) + ladder_count * CampaignData.QUICK_LADDER_PRICE
+
+
+# ---- the state ----
+
+## Men in the battle, both sides, a Captain counted.
+func men() -> int:
+	var n := 0
+	for d in sides:
+		n += 1 if GameData.FACTIONS[d.faction].hero != "" else 0
+		for c: int in d.units.values():
+			n += c
+	return n
+
+
+func troops(side: int) -> int:
+	var n := 0
+	for c: int in sides[side].units.values():
+		n += c
+	return n
+
+
+## Gold `side` has left: its budget less its troops and, in a siege, what it pays for the town (the defender) or the ladders.
+func left(side: int) -> int:
+	var n := budget - price(sides[side].units)
+	if ground == "siege":
+		n -= wall_price(wall, towers) if side == DEFENDER else ladders * CampaignData.QUICK_LADDER_PRICE
+	return n
+
+
+## "" when it bought one batch of `key` for `side`, else why not.
+func buy(side: int, key: String) -> String:
+	var cost := batch_price(key)
+	if cost > left(side):
+		return "Not enough gold: %d g for a batch of %s." % [cost, GameData.UNITS[key].name]
+	if men() + Campaign.batch(key) > GameData.MAX_BATTLE_UNITS:
+		return "A battle holds %d troops at most." % GameData.MAX_BATTLE_UNITS
+	var units: Dictionary = sides[side].units
+	units[key] = units.get(key, 0) + Campaign.batch(key)
+	_refresh()
+	return ""
+
+
+## Sells one batch of `key` back; false when the side has none.
+func sell(side: int, key: String) -> bool:
+	var units: Dictionary = sides[side].units
+	if units.get(key, 0) <= 0:
+		return false
+	units[key] = maxi(units[key] - Campaign.batch(key), 0)
+	if units[key] == 0:
+		units.erase(key)
+	_refresh()
+	return true
+
+
+func set_faction(side: int, key: String) -> void:
+	if sides[side].faction == key:
+		return
+	sides[side].faction = key
+	sides[side].units = { }
+	if _built:
+		_rebuild_cards(side)
+	_refresh()
+
+
+## "human" (a person plays it) or "ai". A person plays one side at most: giving it to a side takes it from the other.
+func set_controller(side: int, controller: String) -> void:
+	sides[side].controller = controller
+	if controller == "human":
+		for i in sides.size():
+			if i != side and sides[i].controller == "human":
+				sides[i].controller = "ai"
+	_refresh()
+
+
+## A new budget starts both armies empty (and a siege at its defaults).
+func set_budget(gold: int) -> void:
+	budget = gold
+	for d in sides:
+		d.units = { }
+	_siege_defaults()
+	_refresh()
+
+
+func set_ground(g: String) -> void:
+	ground = g
+	_siege_defaults()
+	_refresh()
+
+
+## A siege starts with the wall at level 1 and Presets.SIEGE_LADDERS ladders, as far as the gold goes.
+func _siege_defaults() -> void:
+	wall = 0
+	towers = 0
+	ladders = 0
+	if ground == "siege":
+		step_wall(1)
+		for i in Presets.SIEGE_LADDERS:
+			step_ladders(1)
+
+
+## "" when the wall of the town moved `d` levels; no wall takes the towers and the ladders with it.
+func step_wall(d: int) -> String:
+	var to := wall + d
+	if ground != "siege" or to < 0 or to > CampaignData.BUILDINGS.wall.levels.size():
+		return "No such wall."
+	if d > 0 and CampaignData.BUILDINGS.wall.levels[wall].cost > left(DEFENDER):
+		return "Not enough gold for the wall."
+	wall = to
+	if wall == 0:
+		towers = 0
+		ladders = 0
+	_refresh()
+	return ""
+
+
+func step_towers(d: int) -> String:
+	var to := towers + d
+	if ground != "siege" or to < 0 or to > CampaignData.BUILDINGS.towers.levels.size():
+		return "No such tower level."
+	if d > 0 and wall < CampaignData.BUILDINGS.towers.requires.wall:
+		return "Towers stand on a wall."
+	if d > 0 and CampaignData.BUILDINGS.towers.levels[towers].cost > left(DEFENDER):
+		return "Not enough gold for the towers."
+	towers = to
+	_refresh()
+	return ""
+
+
+func step_ladders(d: int) -> String:
+	var to := ladders + d
+	if ground != "siege" or to < 0 or to > CityLayouts.BY_SIZE.town.ladders.size():
+		return "No room for more ladders."
+	if d > 0 and wall == 0:
+		return "A ladder needs a wall."
+	if d > 0 and CampaignData.QUICK_LADDER_PRICE > left(ATTACKER):
+		return "Not enough gold for a ladder."
+	ladders = to
+	_refresh()
+	return ""
+
+
+func make_setup(seed: int) -> BattleSetup:
+	return Presets.built(sides, ground, { wall = wall, towers = towers, ladders = ladders }, seed)
+
+
+# ---- the screen ----
+
+func build_ui() -> void:
+	theme = UiTheme.make()
+	UiTheme.backdrop(self)
+	var margin := MarginContainer.new()
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for m in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + m, 10)
+	add_child(margin)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	margin.add_child(col)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_child(row)
+	for i in sides.size():
+		_build_side(row, i)
+	_info = UiTheme.label(col, "Click a troop to hire a batch, right click to sell one.", UiTheme.FONT, UiTheme.TEXT)
+	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_msg = UiTheme.label(col, " ", UiTheme.FONT, UiTheme.BAR_WARN)
+	_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var bottom := HBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 10)
+	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_child(bottom)
+	_ground_b = UiTheme.button(bottom, "", Vector2(250, 48))
+	_ground_b.pressed.connect(func() -> void: set_ground(GROUNDS[(GROUNDS.find(ground) + 1) % GROUNDS.size()]))
+	_budget_b = UiTheme.button(bottom, "", Vector2(250, 48))
+	_budget_b.pressed.connect(_next_budget)
+	_seed_b = UiTheme.button(bottom, "", Vector2(250, 48))
+	_seed_b.pressed.connect(
+		func() -> void:
+			seed_value = randi() % 100000
+			_refresh(),
+	)
+	var go := UiTheme.button(bottom, "Fight", Vector2(150, 48))
+	go.pressed.connect(_start)
+	var back := UiTheme.button(bottom, "Back", Vector2(110, 48))
+	back.pressed.connect(func() -> void: get_tree().change_scene_to_file(QUICK_BATTLE))
+	_built = true
+	_refresh()
+	go.grab_focus.call_deferred()
+
+
+func _build_side(parent: Control, side: int) -> void:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size.x = SIDE_W
+	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	parent.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	panel.add_child(box)
+	var ui: Dictionary = _ui[side]
+	ui.head = UiTheme.heading(box, "")
+	var pick := HBoxContainer.new()
+	pick.add_theme_constant_override("separation", 8)
+	box.add_child(pick)
+	ui.faction = UiTheme.button(pick, "", Vector2(0, 44))
+	ui.faction.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ui.faction.tooltip_text = "Click for the next faction. Its army starts again."
+	ui.faction.pressed.connect(
+		func() -> void:
+			var keys := factions()
+			set_faction(side, keys[(keys.find(sides[side].faction) + 1) % keys.size()]),
+	)
+	ui.who = UiTheme.button(pick, "", Vector2(150, 44))
+	ui.who.tooltip_text = "Who plays this side: a person (one side at most) or the computer."
+	ui.who.pressed.connect(func() -> void: set_controller(side, "ai" if sides[side].controller == "human" else "human"))
+	ui.gold = UiTheme.label(box, "", UiTheme.FONT, UiTheme.INK)
+	ui.flow = HFlowContainer.new()
+	ui.flow.add_theme_constant_override("h_separation", 6)
+	ui.flow.add_theme_constant_override("v_separation", 6)
+	ui.flow.custom_minimum_size.y = 3 * (UnitCard.SIZE.y + UnitCard.LOSS_H + 6)
+	box.add_child(ui.flow)
+	ui.cards = { }
+	_rebuild_cards(side)
+	var siege := HBoxContainer.new()
+	siege.add_theme_constant_override("separation", 6)
+	box.add_child(siege)
+	if side == DEFENDER:
+		_wall_l = _stepper(siege, step_wall, 150)
+		_towers_l = _stepper(siege, step_towers, 150)
+	else:
+		_ladders_l = _stepper(siege, step_ladders, 280)
+	_siege_rows.append(siege)
+
+
+## [-] text [+] in `row`: the buttons call `step` with -1 and 1 and show what it refuses; returns the text.
+func _stepper(row: Control, step: Callable, text_w: float) -> Label:
+	var minus := UiTheme.button(row, "-", Vector2(STEP_W, 44))
+	minus.pressed.connect(func() -> void: _say(step.call(-1)))
+	var l := UiTheme.label(row, "", UiTheme.FONT, UiTheme.INK)
+	l.custom_minimum_size.x = text_w
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var plus := UiTheme.button(row, "+", Vector2(STEP_W, 44))
+	plus.pressed.connect(func() -> void: _say(step.call(1)))
+	return l
+
+
+func _rebuild_cards(side: int) -> void:
+	var ui: Dictionary = _ui[side]
+	_pointed = []
+	for c in ui.flow.get_children():
+		c.queue_free()
+		ui.flow.remove_child(c)
+	ui.cards = { }
+	var col: Color = GameData.FACTIONS[sides[side].faction].colour
+	for key in buyable(sides[side].faction):
+		var card := UnitCard.new()
+		card.focus_mode = Control.FOCUS_ALL
+		card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN # a flow row must not stretch it to the tallest card
+		card.set_troop(GameData.UNITS[key].icon, 0, 1.0, 0, col)
+		card.pressed.connect(func() -> void: _say(buy(side, key)))
+		card.mouse_entered.connect(_describe.bind(side, key))
+		card.focus_entered.connect(_describe.bind(side, key))
+		card.gui_input.connect(_card_input.bind(side, key, card))
+		ui.flow.add_child(card)
+		ui.cards[key] = card
+
+
+## A right click or Delete on a card sells one batch.
+func _card_input(e: InputEvent, side: int, key: String, c: UnitCard) -> void:
+	var sells := false
+	if e is InputEventMouseButton:
+		var m := e as InputEventMouseButton
+		sells = m.pressed and m.button_index == MOUSE_BUTTON_RIGHT
+	elif e is InputEventKey:
+		var k := e as InputEventKey
+		sells = k.pressed and k.keycode in [KEY_DELETE, KEY_BACKSPACE]
+	if sells:
+		_say("" if sell(side, key) else "No %s to sell." % GameData.UNITS[key].name)
+		c.accept_event()
+
+
+## The card of `key` on `side`, and how many cards that side shows.
+func card(side: int, key: String) -> UnitCard:
+	return _ui[side].cards[key]
+
+
+func card_count(side: int) -> int:
+	return _ui[side].cards.size()
+
+
+func _say(text: String) -> void:
+	if _msg != null:
+		_msg.text = text if text != "" else " "
+
+
+## The info line: the troop's name and class, one batch and its price, how many are bought.
+func _describe(side: int, key: String) -> void:
+	_pointed = [side, key]
+	var u: Dictionary = GameData.UNITS[key]
+	_info.text = "%s, %s tier %d: %d for %d g (%d g each), %d bought. Right click sells one batch." % [
+		u.name, GameData.CLASSES[u.cls].name.to_lower(), u.get("tier", 1), Campaign.batch(key), batch_price(key),
+		Campaign.unit_value(key), sides[side].units.get(key, 0),
+	]
+
+
+func _next_budget() -> void:
+	var list := CampaignData.QUICK_BUDGETS
+	set_budget(list[(list.find(budget) + 1) % list.size()])
+
+
+func _refresh() -> void:
+	if not _built:
+		return
+	var siege := ground == "siege"
+	for i in sides.size():
+		var d: Dictionary = sides[i]
+		var f: Dictionary = GameData.FACTIONS[d.faction]
+		var ui: Dictionary = _ui[i]
+		var role := ("Left army" if i == 0 else "Right army") if not siege else ("Attacks the town" if i == ATTACKER else "Holds the town")
+		ui.head.text = role
+		ui.faction.text = f.name
+		ui.who.text = "Person" if d.controller == "human" else "Computer"
+		var gold := left(i)
+		ui.gold.text = "Gold left %d of %d, %d troops%s" % [gold, budget, troops(i), ", a Captain" if f.hero != "" else ""]
+		for key: String in ui.cards:
+			var c: UnitCard = ui.cards[key]
+			var cost := batch_price(key)
+			var n: int = d.units.get(key, 0)
+			var ok := cost <= gold and men() + Campaign.batch(key) <= GameData.MAX_BATTLE_UNITS
+			c.set_troop(GameData.UNITS[key].icon, n, 1.0, 0, f.colour)
+			c.set_price(cost, ok)
+	if not _pointed.is_empty():
+		_describe(_pointed[0], _pointed[1])
+	for row in _siege_rows:
+		row.visible = siege
+	if siege:
+		var wall_cap: Array = CampaignData.BUILDINGS.towers.count
+		_wall_l.text = "Wall: " + (str("level ", wall) if wall > 0 else "none")
+		_towers_l.text = "Towers: %d" % wall_cap[towers]
+		_ladders_l.text = "Ladders: %d (%d g each)" % [ladders, CampaignData.QUICK_LADDER_PRICE]
+	_ground_b.text = "Ground: " + ("Siege of a town" if siege else CampaignData.GROUND[ground].name)
+	_budget_b.text = "Gold each: %d" % budget
+	_seed_b.text = "New map (seed %d)" % seed_value
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed(&"ui_cancel", false):
+		get_tree().change_scene_to_file(QUICK_BATTLE)
+
+
+## Why the battle cannot start yet, or "": each side needs a troop that fights (engines do not), and both armies with
+## their Captains must fit GameData.MAX_BATTLE_UNITS (a faction picked after the other side filled up can bring one more).
+func start_problem() -> String:
+	for i in sides.size():
+		var fighting := 0
+		for k: String in sides[i].units:
+			fighting += 0 if GameData.UNITS[k].get("engine", false) else int(sides[i].units[k])
+		if fighting == 0:
+			return "The %s army has no fighting troops yet." % ("left" if i == 0 else "right")
+	if men() > GameData.MAX_BATTLE_UNITS:
+		return "A battle holds %d troops at most." % GameData.MAX_BATTLE_UNITS
+	return ""
+
+
+func _start() -> void:
+	var why := start_problem()
+	if why != "":
+		_say(why)
+		return
+	Battle.pending = make_setup(seed_value)
+	get_tree().change_scene_to_file(BATTLE_SCENE)

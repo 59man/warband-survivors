@@ -1,7 +1,7 @@
 extends SceneTree
 ## Dev picture of BattleView, not a test. Run on a virtual display (never on the desktop):
-## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/battle_10s.png [--seed=1] [--preset=skirmish] [--seconds=10] [--viewer=0|1 (whose wavering banners show)] [--select (gold banners for every band of side 0)] [--hold] [--hill] [--yaw=0] [--distance=45] [--focus=x,y] [--watch] [--size=village|town|city] [--towers=N] [--ladders=N] [--sally] [--battle-size=2.0] [--ground=plain|hills|forest|marsh] [--shape=<GameData.SHAPES key>] [--river] [--captain-wall] [--spell=<GameData.SPELLS key>|any] [--rams=N]
-## --rams=N (a siege preset): the attacker brings N Rams (phase 7 Ruling 12).
+## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/battle_10s.png [--seed=1] [--preset=skirmish] [--seconds=10] [--viewer=0|1 (whose wavering banners show)] [--select (gold banners for every band of side 0)] [--hold] [--hill] [--yaw=0] [--distance=45] [--focus=x,y] [--watch] [--size=village|town|city] [--towers=N] [--ladders=N] [--sally] [--battle-size=2.0] [--ground=plain|hills|forest|marsh] [--shape=<GameData.SHAPES key>] [--river] [--captain-wall] [--spell=<GameData.SPELLS key>|any] [--rams=N] [--mangonels=N]
+## --rams=N (a siege preset): the attacker brings N Rams (phase 7 Ruling 12); --mangonels=N: N Mangonels (Ruling 13).
 ## --spell: after --seconds the sim steps on with the view drawing every step until that spell is cast (at most 20 s more), and
 ## the camera looks at its ring (a spell's ring shows 0.6 s, BattleView._show_spell).
 ## --ground (field preset): the terrain a campaign field battle on that ground gets (CampaignData.GROUND); use --distance=140 for the widest view.
@@ -38,6 +38,7 @@ func _initialize() -> void:
 	var select := false
 	var captain_wall := false
 	var rams := 0
+	var mangonels := 0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.get_slice("=", 1)
@@ -82,6 +83,8 @@ func _initialize() -> void:
 			hill = true
 		elif a.begins_with("--rams="):
 			rams = int(a.get_slice("=", 1))
+		elif a.begins_with("--mangonels="):
+			mangonels = int(a.get_slice("=", 1))
 		elif a == "--captain-wall":
 			captain_wall = true
 		elif a == "--sally":
@@ -113,6 +116,8 @@ func _initialize() -> void:
 		st.sides[1].units = { }
 	if rams > 0 and st.defender >= 0:
 		st.sides[1 - st.defender].units["ram"] = rams
+	if mangonels > 0 and st.defender >= 0:
+		st.sides[1 - st.defender].units["mangonel"] = mangonels
 	if captain_wall:
 		st.sides[st.defender].hero = "hero"
 		st.sides[st.defender].controller = "human"
@@ -148,6 +153,9 @@ func _initialize() -> void:
 			sum += u.pos
 			n += 1
 	rig.focus = sum / maxf(n, 1)
+	if not sim.breaches.is_empty(): # phase 7 Task 14b: a breach is what such a shot is for
+		print("BREACHES ", sim.breaches)
+		rig.focus = sim.breaches[0].get_center()
 	if focus != Vector2.INF:
 		rig.focus = focus
 	rig.yaw = yaw

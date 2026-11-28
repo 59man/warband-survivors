@@ -416,7 +416,7 @@ func test_tier_and_subclass_rows_for_every_troop() -> void:
 		if d.cls == "hero" or d.cls == "structure":
 			continue
 		var rows := UnitStats.rows(k, 0, sim)
-		T.eq(_row(rows, "Tier"), str(d.tier) + (", hired" if d.tier == 1 else ", promoted"), "%s: its tier" % k)
+		T.eq(_row(rows, "Tier"), str(d.tier) + (", called" if d.get("summoned", false) else ", hired" if d.tier == 1 else ", promoted"), "%s: its tier" % k)
 		T.eq(_row(rows, "Kind"), String(d.sub).capitalize(), "%s: its subclass" % k)
 	T.ok(not _labels(UnitStats.rows("hero", 0, sim)).has("Tier"), "the Captain has no tier")
 
@@ -430,6 +430,9 @@ func test_trait_rows_where_the_block_has_the_trait() -> void:
 		var rows := UnitStats.rows(k, 0, sim)
 		T.eq(_labels(rows).has("Brace"), d.get("brace", false), "%s: Brace row iff brace" % k)
 		T.eq(_labels(rows).has("Shield"), d.get("shield", false), "%s: Shield row iff shield" % k)
+		T.eq(_labels(rows).has("Cleave"), d.get("cleave", 1) > 1, "%s: Cleave row iff cleave" % k)
+		T.eq(_labels(rows).has("Called"), d.get("summoned", false), "%s: Called row iff summoned" % k)
+		T.eq(_labels(rows).has("Martyr"), d.get("martyr", false), "%s: Martyr row iff martyr" % k)
 		T.eq(_labels(rows).has("Spell"), d.has("spell"), "%s: Spell row iff spell" % k)
 		T.eq(_labels(rows).has("Engine"), d.get("engine", false), "%s: Engine row iff engine" % k)
 		T.eq(_labels(rows).has("Gate dmg"), d.get("gate_mult", 1.0) != 1.0, "%s: Gate dmg row iff gate_mult" % k)
@@ -440,6 +443,10 @@ func test_trait_rows_where_the_block_has_the_trait() -> void:
 	T.eq(_row(UnitStats.rows("halberdier", 0, sim), "Brace"), "also while walking", "plain words for brace")
 	T.eq(_row(UnitStats.rows("swordsman", 0, sim), "Shield"), "arrows from the front x%s" % String.num(GameData.SHIELD_RANGED_IN, 1), "plain words for shield")
 	T.eq(_row(UnitStats.rows("ram", 0, sim), "Engine"), "hits gates only", "the ram")
+	T.eq(_row(UnitStats.rows("mangonel", 0, sim), "Engine"), "hits towers, walls, then gates", "the mangonel")
+	T.eq(_row(UnitStats.rows("colossus", 0, sim), "Cleave"), "hits up to 3 foes", "plain words for cleave")
+	T.eq(_row(UnitStats.rows("ash_fiend", 0, sim), "Called"), "never a loss, never routs", "plain words for a summoned troop")
+	T.eq(_row(UnitStats.rows("zealot", 0, sim), "Martyr"), "heals cost it health", "plain words for a martyr")
 	T.eq(_row(UnitStats.rows("ram", 0, sim), "Roof"), "arrows x0.25", "the roof reads its own number")
 	T.eq(UnitStats.vs_text("halberdier", sim, "Cavalry"), "+%s dmg vs Cavalry" % _row(UnitStats.rows("halberdier", 0, sim), "Dmg vs Cavalry").substr(1), "the sentence form")
 

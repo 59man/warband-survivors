@@ -197,6 +197,9 @@ func ground_height_at(p: Vector2) -> float:
 	for r in _towers:
 		if r.has_point(p):
 			return GameData.TOWER_HEIGHT
+	for r in _sim.breaches if _sim != null else []: # the rubble of a breach is ground
+		if r.has_point(p):
+			return _land_height_at(p)
 	for r in _walls:
 		if r.has_point(p):
 			return GameData.WALL_HEIGHT
@@ -232,6 +235,14 @@ func sync(blend: float, dt: float) -> void:
 			if t.life <= 0.0:
 				t.life = 0.0
 				t.node.visible = false
+	if city != null:
+		for i in _sim.towers.size():
+			if _sim.towers[i].dead: # state, as the gate below
+				city.break_tower(i)
+		for r in _sim.breaches:
+			city.break_section(r)
+		for k in ladders.size():
+			ladders[k].visible = _sim.ladder_down[k] == 0
 	if city != null and _sim.gate != null:
 		if _sim.gate.dead and not _sim.gate_opened: # an opened gate is dead to the sim too, but drawn open
 			city.break_gate() # state, not the gate_break event: a frame of several steps keeps only the last step's events

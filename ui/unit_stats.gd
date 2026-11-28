@@ -55,8 +55,8 @@ func _init() -> void:
 ## symbol is an InkIcons kind. The first row is the men (not for the Captain): "Selected / army" (`selected` of them
 ## picked, of those alive) when `selected` is 0 or more, else "Alive / start". Melee and ranged damage are separate rows
 ## (ranged only for a ranged unit), then "Dmg vs <class>" for every class this one beats ("+") or is beaten by ("-"),
-## from GameData.BEATS and the unit's own `vs`, on the damage the unit deals (the shot for a ranged unit); then a "Brace"
-## and a "Shield" row for a unit with that trait, then "Spell" (a mage), "Engine", "Walls", "Roof", "Gate dmg" and "Ladders"
+## from GameData.BEATS and the unit's own `vs`, on the damage the unit deals (the shot for a ranged unit); then a "Brace",
+## a "Shield", a "Cleave", a "Called" (summoned) and a "Martyr" row for a unit with that trait, then "Spell" (a mage), "Engine", "Walls", "Roof", "Gate dmg" and "Ladders"
 ## rows for a siege troop; "Tier" and "Kind" (its subclass) follow the Class row. The formation row is there for a type
 ## that stands in a band.
 static func rows(key: String, side: int, sim: BattleSim, selected := -1) -> Array:
@@ -100,7 +100,7 @@ static func rows(key: String, side: int, sim: BattleSim, selected := -1) -> Arra
 	out.append(["Class", GameData.GROUP_NAMES.get(u.cls, "Captain" if u.cls == "hero" else u.cls.capitalize()), "crown" if u.cls == "hero" else "helm"])
 	var d: Dictionary = GameData.UNITS[key]
 	if d.has("tier"):
-		out.append(["Tier", "%d, %s" % [d.tier, "hired" if d.tier == 1 else "promoted"], "banner"])
+		out.append(["Tier", "%d, %s" % [d.tier, "called" if d.get("summoned", false) else "hired" if d.tier == 1 else "promoted"], "banner"])
 		out.append(["Kind", String(d.get("sub", "")).capitalize(), "helm"])
 	var vs_rows: Array[String] = []
 	vs_rows.assign(GameData.BEATS.get(u.cls, [])) # classes it beats, then the ones that beat it, then the rest of its `vs`
@@ -118,10 +118,16 @@ static func rows(key: String, side: int, sim: BattleSim, selected := -1) -> Arra
 		out.append(["Brace", "also while walking", "hold"])
 	if u.shield:
 		out.append(["Shield", "arrows from the front x" + _n(GameData.SHIELD_RANGED_IN), "shield"])
+	if u.cleave > 1:
+		out.append(["Cleave", "hits up to %d foes" % u.cleave, "sword"])
+	if u.summoned:
+		out.append(["Called", "never a loss, never routs", "skull"])
+	if u.martyr:
+		out.append(["Martyr", "heals cost it health", "heart"])
 	if d.has("spell"):
 		out.append(["Spell", GameData.SPELLS[d.spell].name, d.get("icon", "flame")])
 	if d.get("engine", false):
-		out.append(["Engine", "hits gates only", "ram"])
+		out.append(["Engine", "hits towers, walls, then gates" if u.ranged else "hits gates only", "ram"])
 	if d.get("breaks_walls", false):
 		out.append(["Walls", "breaks them", "ram"])
 	if d.get("ranged_in", 1.0) != 1.0:

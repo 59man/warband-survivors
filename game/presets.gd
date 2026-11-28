@@ -30,6 +30,17 @@ const ROSTER_DEAD := {
 	swarm = 354, ossuary_guard = 60, shooter = 40, gravebow = 30, charger = 40, barrow_rider = 30, corpse_candle = 24,
 	rot_cantor = 16, gravedigger = 6,
 }
+# starters (phase 7 Tasks 13 and 13d, a dev preset, not in the self-check): every type of the Beasts (the person's side, no
+# Captain) against every hired type of the Cult but the Martyr Ram (a field battle; its summoners call the demons), about the
+# same gold (24330 against 24280, Campaign.unit_value).
+const STARTERS_BEASTS := {
+	brute = 120, gorehorn = 60, bramblehide = 60, colossus = 2, centaur = 50, centaur_lancer = 30, centaur_bow = 30,
+	stampede_lord = 20, war_hound = 60, horn_caller = 8,
+}
+const STARTERS_FOE := {
+	zealot = 200, flagellant = 70, ashguard = 60, pyre_warden = 25, slinger = 80, penitent_xbow = 50, pyre_priest = 12,
+	veiled_seer = 10, ember_mother = 12, fiend_caller = 12, horror_binder = 3,
+}
 # crossing: the humans (200, holding) against 2.1 times as many dead, across a river with a bridge and a ford.
 const CROSSING_HUMANS := { spearman = 80, recruit = 40, archer = 60, rider = 20 }
 const CROSSING_DEAD := { swarm = 360, charger = 30, shooter = 30 }
@@ -39,12 +50,13 @@ const SIEGE_DEAD := { swarm = 300, shooter = 40, charger = 20 }
 const DEFENCE_HUMANS := { spearman = 100, recruit = 60, archer = 80 }
 const DEFENCE_DEAD := { swarm = 600, charger = 60, shooter = 40 }
 const SIEGE_LADDERS := 2 # the attacker of siege and defence brings this many ladders (phase 4 Ruling 7)
+const OPEN_FIELD := ["field", "crossing", "roster", "starters"] # army against army in a field arena, both on open ground
 const HUMANS_AT := Vector2(40, 50)
 const MIRROR_AT := Vector2(120, 50)
 
 
 static func names() -> Array[String]:
-	return ["skirmish", "last_stand", "mirror", "field", "siege", "defence", "crossing", "roster"]
+	return ["skirmish", "last_stand", "mirror", "field", "siege", "defence", "crossing", "roster", "starters"]
 
 
 ## `size` multiplies every troop count exactly (no ceiling here, the measurement needs that); the game applies
@@ -105,6 +117,11 @@ static func make(
 				_side("humans", "human", "hero", ROSTER_HUMANS.duplicate(), Vector2.ZERO),
 				_side("dead", "ai", "", ROSTER_DEAD.duplicate(), Vector2.ZERO),
 			]
+		"starters":
+			st.sides = [
+				_side("beasts", "human", "", STARTERS_BEASTS.duplicate(), Vector2.ZERO),
+				_side("cult", "ai", "", STARTERS_FOE.duplicate(), Vector2.ZERO),
+			]
 		"crossing":
 			st.sides = [
 				_side("humans", "human", "hero", CROSSING_HUMANS.duplicate(), Vector2.ZERO),
@@ -134,7 +151,7 @@ static func make(
 	st.scale_units(size, 1000000)
 	var keep_clear := HUMANS_AT
 	var terrain_count := 12
-	if name == "field" or name == "crossing" or name == "roster":
+	if name in OPEN_FIELD:
 		st.arena = BattleSetup.arena_for(st.total_units(), true)
 		terrain_count = BattleSetup.field_terrain_count(terrain_count)
 		st.sides[0].at = Vector2(0.3 * st.arena.size.x, st.arena.size.y / 2.0)
@@ -153,7 +170,7 @@ static func make(
 		st.ladders = SIEGE_LADDERS
 		keep_clear = st.sides[0].at
 	var clear: Array[Rect2] = []
-	if name == "field" or name == "crossing" or name == "roster": # both armies start on open ground
+	if name in OPEN_FIELD: # both armies start on open ground
 		clear = st.start_zones()
 	if (river or name == "crossing") and st.kind == "field":
 		st.add_river(rng)
@@ -161,6 +178,45 @@ static func make(
 	st.terrain = BattleSetup.random_terrain(rng, st.arena, terrain_count, keep_clear, clear)
 	if st.kind == "siege":
 		st.drop_terrain_near_city()
+	return st
+
+
+## A battle from the quick battle builder (game/army_builder.gd): `sides` are {faction, controller, units} (the first "human"
+## one is the person's, any other becomes "ai"; a faction's Captain, if it has one, comes along), `ground` a
+## CampaignData.GROUND key or "siege" (the second side holds a "town" with `siege` = {wall, towers, ladders}: the wall level,
+## the tower level and the ladders the first side brings, as ArmyBuilder prices them). The counts are used as given: no battle
+## size, no cap (the builder keeps to GameData.MAX_BATTLE_UNITS). The terrain is drawn from `seed`.
+static func built(sides: Array[Dictionary], ground: String, siege: Dictionary, seed: int) -> BattleSetup:
+	var st := BattleSetup.new()
+	st.seed = seed
+	var person := false
+	for d in sides:
+		var human: bool = d.controller == "human" and not person
+		person = person or human
+		st.sides.append(_side(d.faction, "human" if human else "ai", GameData.FACTIONS[d.faction].hero, d.units.duplicate(), Vector2.ZERO))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	if ground == "siege":
+		var wall: int = siege.get("wall", 0)
+		var gate_hp: float = CampaignData.BUILDINGS.wall.gate_hp[wall]
+		st.arena = BattleSetup.arena_for(st.total_units())
+		st.add_city(CityLayouts.BY_SIZE.town, 1, wall, gate_hp, CampaignData.BUILDINGS.towers.count[siege.get("towers", 0)])
+		if not st.gate.is_empty():
+			st.gate.max_hp = gate_hp
+		st.ladders = siege.get("ladders", 0)
+		st.terrain = BattleSetup.random_terrain(rng, st.arena, CampaignData.BATTLE_TERRAIN, st.sides[0].at)
+		st.drop_terrain_near_city()
+		return st
+	st.arena = BattleSetup.arena_for(st.total_units(), true)
+	st.sides[0].at = Vector2(0.3 * st.arena.size.x, st.arena.size.y / 2.0)
+	st.sides[1].at = Vector2(0.7 * st.arena.size.x, st.arena.size.y / 2.0)
+	st.holder = 1 # the army that stood on the ground waits for the other, as in a campaign field battle
+	var g: Dictionary = CampaignData.GROUND[ground]
+	var clear := st.start_zones()
+	if g.get("river", false):
+		st.add_river(rng)
+		clear.append_array(st.river_clear())
+	st.terrain = BattleSetup.ground_terrain(rng, st.arena, g, clear)
 	return st
 
 

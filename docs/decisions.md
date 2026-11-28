@@ -222,6 +222,10 @@ Mouse/keyboard-only controls added since:
   group by subclass (`Battle.split_group`, `Battle.split_slots`): the largest subclass keeps the slot, each other takes
   the next free slot of 7, 8, 9, 5, 6 (5 and 6 only while their class has no men). Keyboard and mouse only (action `split`, no pad
   button); phase 11 needs it on the pad (for example the same modifier button as saving a group, or a group wheel entry).
+- Quick battle builder, phase 7 Task 15 (2026-11-28, Ruling 20): the cards (a click buys a batch, a right click or Delete on a
+  focused card sells one), the faction and "Person / Computer" plates, the wall, tower and ladder steppers and the ground, gold
+  and map plates are mouse-first. Cards and plates do take focus, so the pad's A presses them and moves between them, but selling
+  needs a right click or Delete (phase 11 needs a sell path for the pad: a sell button, or a held button with A).
 - Town screen (2026-11-16): clicking a building row puts the cursor on its place, and the Build button under the list
   builds the focused building; both mouse-only (the pad's A on a place already builds, so nothing is lost).
 - Hold Space for ranges (2026-11-17): `show_range` is a key-only action (the war cry moved from Space to G; its pad A stays). A
@@ -872,10 +876,33 @@ Built on `phase-7` (plan `docs/plans/phase-7-roster.md`, notes `docs/plans/phase
   question); medium map seed 1 runs to turn 50 (the Dead win). The computer builds barracks 2 to promote, a sanctum and a
   workshop in its muster city, mages up to 5 % of its men (`AI.mage_share`), siege troops up to 2 batches per city.
 - Answered by the owner 2026-11-28: towers reach 90 m, as far as the Longbowman (was 80 m; `docs/user_task.md` 28 item 9).
-- Open for the owner: a 150-man Humans
+- Was open for the owner: a 150-man Humans
   army with 3 Lamp Sisters and 2 rams took a 300-Dead town losing no men in all 3 auto-resolve seeds (setup 85). Probed:
   not a bug (the Dead engage at the gate and in the yard, 24,446 hits land) but balance: a Ghoul's hit is about 1 health
   against a Spearman's 1105, spread over the whole line, and the three sisters heal about 80 health/s in that long melee
   (26 each, twice the 11.8 measured in an open fight), 61 % of the damage taken; the lowest man stays above 60 %. Without
   the sisters the same army loses 31 men (21 %). Mend's `ai_dps` undercounts it in a long siege melee. If that is
   unwanted: a cap or falling return on mend, or Ghouls that focus their hits (owner's call, after playing).
+- **Mend lowered (owner 2026-11-28: "lower the heal rate instead of capping it"):** the Lamp Sister heals 20 a target
+  (was 40), every 2 s, up to 3 targets; no cap. Measured: `mage_check --only=mend` 4/5 (was 4/5), 5.84 health/s per
+  sister in battle, so `ai_dps` 6.0 now counts it in full. Setup 85 (151 men with 8 sisters and 5 chaplains, 3 x the
+  Dead's strength) loses 0 / 0.7 / 0 % (was 0 / 0 / 0); at 10 a target it lost 0 / 1.9 / 2.6 % and mage_check fell to
+  0/5, so 20 is kept; without the sisters it loses 6 to 9 %. The zero losses come mostly from the 3 x strength and the
+  Ghouls' spread hits, not from the heal alone.
+
+## Roster (phase 7 Part 2, 2026-11-28)
+
+Built on `phase-7` (notes `docs/plans/phase-7-notes.md` Tasks 13 to 16): the Beasts and the Cult (quick battle only,
+`campaign = false`), the Mangonel (towers, then wall sections, then the gate; a broken section is a breach), the quick
+battle army builder by gold.
+- **Mangonel:** one breaks a level 1 tower in 120.5 s, a level 1 wall section (`section_hp` [0, 6000, 9000]) in 216.9 s.
+  Two against wall 2 with four towers and a 1.5 x attacker: towers all down at 366 s, a breach in 5/5 at 631 s, the
+  defender wins 0/5 (it held 5/5 without them). Each engine keeps the section it marked (review fix).
+- **Auto-resolve:** `AUTO_MANGONEL_TOWER` 0.5 and `AUTO_MANGONEL_WALL` 0.5 (each mangonel removes half the towers' counted
+  damage and half the wall's worth); AUTO 23/24, HOLDOUT 29/32, SIEGE 14/24, ROSTER 4/8, MANGONEL 4/4 loss_err 0.163.
+- **Exit test** (Ruling 22, `tests/exit_test_p7.gd`): Shield and shot wins 2/3 on plain and 3/3 in forest (93 % left);
+  Horse and bow loses 0/3 on both (1 to 4 % left) against the same 20000-gold Dead army. Different, as wanted; whether
+  the elite riders are worth their price is the owner's call after playing.
+- **Open for the owner:** mangonels without ladders or a ram cannot assault on the map; engines in a wide line each mark
+  their own section (phase E: click to aim).
+
