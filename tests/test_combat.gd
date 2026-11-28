@@ -13,7 +13,8 @@ func on(key: String, terrain: String) -> SimUnit:
 
 
 func test_counter_advantage():
-	T.near(Combat.hit_multiplier(u("spearman"), u("charger")), 1.5, 0.001, "inf beats cav")
+	T.near(Combat.hit_multiplier(u("recruit"), u("charger")), 1.5, 0.001, "inf beats cav")
+	T.near(Combat.hit_multiplier(u("spearman"), u("charger")), 1.5 * 1.25, 0.001, "a Spearman: the counter and its vs cav 1.25")
 
 
 func test_counter_disadvantage():
@@ -69,7 +70,7 @@ func test_charge_needs_run():
 	T.ok(not Combat.charge_applies(r, u("shooter")), "no rest since its last hit")
 
 func test_braced_infantry_ignores_charge():
-	var f := hit_from("rider", 0.0) # in front of the spearman
+	var f := hit_from("rider", 0.0, "recruit") # in front of a recruit (no brace: only standing)
 	var r := f[0]
 	var s := f[1]
 	r.run = 10.0
@@ -107,8 +108,8 @@ func test_damage_with_charge():
 
 
 ## A spearman at the origin facing +x and `key` standing `deg` degrees round from its front, 10 m away.
-func hit_from(key: String, deg: float) -> Array[SimUnit]:
-	var t := u("spearman")
+func hit_from(key: String, deg: float, target := "spearman") -> Array[SimUnit]:
+	var t := u(target)
 	t.facing = Vector2.RIGHT
 	var a := u(key)
 	a.pos = Vector2.RIGHT.rotated(deg_to_rad(deg)) * 10.0
@@ -175,11 +176,15 @@ func test_charge_is_braced_from_the_front_only():
 		T.eq(Combat.charge_applies(f[0], f[1]), deg != 0.0, "charge from %d degrees" % deg)
 
 
-func test_moving_spearman_is_never_braced():
-	var f := hit_from("rider", 0.0)
+func test_moving_infantry_is_not_braced_unless_it_has_brace():
+	var f := hit_from("rider", 0.0, "recruit")
 	f[0].run = 10.0
 	f[1].run = 1.0
 	T.ok(Combat.charge_applies(f[0], f[1]), "moving infantry from the front")
+	f = hit_from("rider", 0.0) # the Spearman has brace (Task 3, test_traits)
+	f[0].run = 10.0
+	f[1].run = 1.0
+	T.ok(not Combat.charge_applies(f[0], f[1]), "a moving Spearman from the front is braced")
 
 
 func test_a_side_given_to_damage_and_charge_changes_nothing():

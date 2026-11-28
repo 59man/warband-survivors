@@ -6,6 +6,7 @@ extends RefCounted
 const FRONT := 0
 const FLANK := 1
 const REAR := 2
+const NONE: Array = [] # the counters of a unit of no class (the hero, a structure)
 
 
 ## Where `a`'s hit lands on `t`: FRONT, FLANK or REAR (GameData.FLANK_COS / REAR_COS). Always FRONT for a shot (a
@@ -14,6 +15,11 @@ const REAR := 2
 static func hit_side(a: SimUnit, t: SimUnit, melee := false) -> int:
 	if (a.ranged and not melee) or t.structure:
 		return FRONT
+	return arrival_side(a, t)
+
+
+## Where `a` stands round `t`, whatever `a` does: the side an arrow from it comes in at (a `shield` guards the front only).
+static func arrival_side(a: SimUnit, t: SimUnit) -> int:
 	if t.shape != "line" and GameData.SHAPES[t.shape].get("all_round", false):
 		return FRONT
 	var d := t.facing.dot(t.pos.direction_to(a.pos))
@@ -34,18 +40,25 @@ static func _guard(a: SimUnit, t: SimUnit, side: int) -> Dictionary:
 ## `side` and `melee` as in damage().
 static func hit_multiplier(a: SimUnit, t: SimUnit, side := -1, melee := false) -> float:
 	var m := 1.0
-	if GameData.BEATS.get(a.cls) == t.cls:
+	if t.cls in GameData.BEATS.get(a.cls, NONE):
 		m *= GameData.ADV
-	elif GameData.BEATS.get(t.cls) == a.cls:
+	elif a.cls in GameData.BEATS.get(t.cls, NONE):
 		m *= GameData.DISADV
+	m *= a.vs.get(t.cls, 1.0)
+	if t.structure:
+		m *= a.gate_mult # a sapper's blow on a gate (phase 7 Ruling 12)
 	if not t.mods.has("high_dmg"):
 		m *= a.mods.get("high_dmg", 1.0)
 	if a.cls == "cav":
 		m *= a.mods.get("cav_dmg", 1.0) * t.mods.get("cav_in", 1.0)
 	if a.ranged and not melee:
-		m *= t.mods.get("ranged_in", 1.0)
+		m *= t.mods.get("ranged_in", 1.0) * t.ranged_in # the ground's, then its own (a gate, an engine's roof)
+		var guard := 1.0
 		if t.shape != "line":
-			m *= _guard(a, t, side).get("ranged_in", 1.0)
+			guard = _guard(a, t, side).get("ranged_in", 1.0)
+		if t.shield and arrival_side(a, t) == FRONT:
+			guard = minf(guard, GameData.SHIELD_RANGED_IN)
+		m *= guard
 	else:
 		m *= a.mods.get("dmg_out", 1.0) # wading
 		if a.shape != "line":
@@ -57,16 +70,16 @@ static func hit_multiplier(a: SimUnit, t: SimUnit, side := -1, melee := false) -
 static func charge_applies(a: SimUnit, t: SimUnit, side := -1) -> bool:
 	if a.ranged or a.charge <= 1.0 or a.run < GameData.CHARGE_RUN or a.rest > 0.0 or a.mods.has("no_charge"):
 		return false
-	if t.cls != "inf" or t.run != 0.0:
+	if not t.brace and (t.cls != "inf" or t.run != 0.0):
 		return true
-	return (side if side >= 0 else hit_side(a, t)) != FRONT # standing infantry is braced from the front
+	return (side if side >= 0 else hit_side(a, t)) != FRONT # standing infantry (and a `brace` unit, walking or not) is braced from the front
 
 
 ## `melee`: a ranged attacker hitting a foe inside its min_reach does `melee_dmg` as a melee unit (flank and rear
 ## rules, no charge); `side` is hit_side(a, t, melee) when the caller has it already (-1: worked out here).
 static func damage(a: SimUnit, t: SimUnit, side := -1, melee := false) -> float:
 	var s := side if side >= 0 else hit_side(a, t, melee)
-	var d := (a.melee_dmg if melee else a.dmg) * hit_multiplier(a, t, s, melee)
+	var d := (a.melee_dmg if melee else a.dmg) * hit_multiplier(a, t, s, melee) * a.fx_dmg * t.fx_taken
 	if melee or not a.ranged:
 		if s == FLANK:
 			d *= GameData.FLANK_DMG
@@ -80,4 +93,13 @@ static func damage(a: SimUnit, t: SimUnit, side := -1, melee := false) -> float:
 			c *= GameData.SHAPES[a.shape].get("charge_out", 1.0) # a wedge hits harder
 		c = maxf(1.0, c * _guard(a, t, s).get("charge_taken", 1.0)) # a wall's front takes half of it
 		d *= 1.0 + (c - 1.0) * GameData.BATTLE_PACE # the extra keeps its share of a target at the battle pace
-	return d * GameData.armour_factor(t.armour, a.pierce)
+	return d * GameData.armour_factor(t.armour + t.fx_armour, a.pierce)
+
+
+## A spell's `power` on `t` from `a` (phase 7 Ruling 4): no class counter, no armour, never a flank or rear hit, but the
+## ground and the shape guard as against an arrow from the front (forest, wall-top, loose order, a shield wall), and the
+## live effects of both (a rotting caster deals less, a rotting target takes more).
+static func spell_damage(a: SimUnit, t: SimUnit, power: float) -> float:
+	return (
+		power * t.mods.get("ranged_in", 1.0) * GameData.SHAPES[t.shape].get("ranged_in", 1.0) * a.fx_dmg * t.fx_taken
+	)

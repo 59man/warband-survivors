@@ -305,6 +305,11 @@ func start_build(city: int, key: String) -> bool:
 	return true
 
 
+## Troops hired at once: the unit block's `batch` (mages 2, engines 1), else CampaignData.RECRUIT_BATCH.
+static func batch(key: String) -> int:
+	return GameData.UNITS[key].get("batch", CampaignData.RECRUIT_BATCH)
+
+
 ## "" when one batch of this troop may be hired here, else the reason.
 func can_recruit(city: int, key: String) -> String:
 	var c: Dictionary = state.cities[city]
@@ -321,7 +326,7 @@ func can_recruit(city: int, key: String) -> String:
 			String(CampaignData.BUILDINGS[need.building].name).to_lower(),
 			need.level,
 		]
-	if state.factions[c.owner].gold < GameData.UNITS[key].cost * CampaignData.RECRUIT_BATCH:
+	if state.factions[c.owner].gold < GameData.UNITS[key].cost * batch(key):
 		return "Not enough gold"
 	return ""
 
@@ -330,17 +335,19 @@ func recruit(city: int, key: String) -> bool:
 	if can_recruit(city, key) != "":
 		return false
 	var c: Dictionary = state.cities[city]
-	state.factions[c.owner].gold -= GameData.UNITS[key].cost * CampaignData.RECRUIT_BATCH
-	_add(c.garrison, key, CampaignData.RECRUIT_BATCH)
-	recruited[c.owner] = recruited.get(c.owner, 0) + CampaignData.RECRUIT_BATCH
+	state.factions[c.owner].gold -= GameData.UNITS[key].cost * batch(key)
+	_add(c.garrison, key, batch(key))
+	recruited[c.owner] = recruited.get(c.owner, 0) + batch(key)
 	return true
 
 
-## Garrison troops of a type become the next type up, `up` gold each. Returns how many were promoted.
-func promote(city: int, key: String, count: int) -> int:
+## Garrison troops of a type become the unit `to`, one of its `next` choices (the first when `to` is ""), `up` gold each
+## whichever choice. The target's tier needs a barracks of that level (Ruling 6). Returns how many were promoted.
+func promote(city: int, key: String, count: int, to := "") -> int:
 	var c: Dictionary = state.cities[city]
-	var next: String = GameData.UNITS[key].get("next", "")
-	if c.owner < 0 or next == "" or c.buildings.get("barracks", 0) < CampaignData.PROMOTE_BARRACKS:
+	var choices: Array = GameData.UNITS[key].get("next", [])
+	var next: String = to if to != "" else (choices[0] if not choices.is_empty() else "")
+	if c.owner < 0 or next not in choices or c.buildings.get("barracks", 0) < GameData.UNITS[next].tier:
 		return 0
 	var price: int = GameData.UNITS[key].up
 	var affordable := floori(state.factions[c.owner].gold / float(price))
@@ -675,10 +682,9 @@ func ladder_eta(city: int) -> Dictionary:
 	var s := siege_of(city)
 	if s.is_empty():
 		return { per_turn = 0.0, turns = -1 }
-	var men := 0
+	var men := 0.0
 	for id: int in s.armies:
-		for n: int in state.armies[army_index(id)].units.values():
-			men += n
+		men += ladder_men(state.armies[army_index(id)].units)
 	var points := men * CampaignData.LADDER_POINTS
 	var spots: int = CityLayouts.BY_SIZE[state.cities[city].size].ladders.size()
 	var done := floori(s.ladder_points / CampaignData.LADDER_COST)
@@ -691,30 +697,45 @@ func ladder_eta(city: int) -> Dictionary:
 	var got: float = s.ladder_points
 	var turns := 0
 	while floori(got / CampaignData.LADDER_COST) <= done:
-		var n := 0
+		var n := 0.0
 		for f in forces:
+			n += ladder_men(f)
 			for key: String in f.keys():
-				n += f[key]
 				_add(f, key, -roundi(f[key] * CampaignData.SIEGE_ATTRITION))
-		if n <= 0:
+		if n <= 0.0:
 			return { per_turn = points / CampaignData.LADDER_COST, turns = -1 }
 		got += n * CampaignData.LADDER_POINTS
 		turns += 1
 	return { per_turn = points / CampaignData.LADDER_COST, turns = turns }
 
 
-## The besiegers may assault: enough ladders, or an army with a unit that breaks walls (also on the arrival turn).
+## The men `units` count for the ladder work: each troop its `ladder_work` (a Gravedigger 3, phase 7 Ruling 12), else 1.
+static func ladder_men(units: Dictionary) -> float:
+	var n := 0.0
+	for key: String in units:
+		n += units[key] * GameData.UNITS[key].get("ladder_work", 1.0)
+	return n
+
+
+## The besiegers may assault: enough ladders, or a unit that breaks walls with men or a Captain beside it (also on the
+## arrival turn).
 func can_assault(city: int) -> bool:
 	var s := siege_of(city)
 	if s.is_empty() or not state.pending_battle.is_empty():
 		return false
 	if ladders(city) >= CampaignData.LADDERS_TO_ASSAULT:
 		return true
+	var ram := false
+	var men := false # someone to fight beside it: alone, an engine is lost at once (BattleSim._sides_in_play)
 	for id: int in s.armies:
-		for key: String in state.armies[army_index(id)].units:
-			if GameData.UNITS[key].get("breaks_walls", false):
-				return true
-	return false
+		var a: Dictionary = state.armies[army_index(id)]
+		men = men or a.get("hero", "") != ""
+		for key: String in a.units:
+			if a.units[key] <= 0:
+				continue
+			ram = ram or GameData.UNITS[key].get("breaks_walls", false)
+			men = men or not GameData.UNITS[key].get("engine", false)
+	return ram and men
 
 
 ## The besiegers storm the city: a pending "siege" battle with the besieging armies as attackers (calculated at once
@@ -826,11 +847,11 @@ func _siege_round() -> void:
 			c.siege = { }
 			continue
 		s.turns += 1
-		var men := 0
+		var men := 0.0
 		for id: int in s.armies:
 			var a: Dictionary = state.armies[army_index(id)]
+			men += ladder_men(a.units)
 			for key: String in a.units.keys():
-				men += a.units[key]
 				_add(a.units, key, -roundi(a.units[key] * CampaignData.SIEGE_ATTRITION))
 			if a.units.is_empty() and a.hero == "" and a.hero_back <= 0:
 				wiped.append(id)
@@ -1082,13 +1103,14 @@ func _retreat(ids: Array) -> void:
 		a.target = -1
 
 
-## Gold a troop is worth: its hire price, or for a promoted type the value of the type below plus the promotion.
+## Gold a troop is worth: its hire price, or for a promoted type the value of the type below plus the promotion (the
+## parent is the unit that lists it in its `next`).
 static func unit_value(key: String) -> int:
 	var u: Dictionary = GameData.UNITS[key]
 	if u.has("cost"):
 		return u.cost
 	for k: String in GameData.UNITS:
-		if GameData.UNITS[k].get("next", "") == key:
+		if key in GameData.UNITS[k].get("next", []):
 			return unit_value(k) + GameData.UNITS[k].up
 	return 0
 

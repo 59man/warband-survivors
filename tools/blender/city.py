@@ -8,7 +8,7 @@ town. Wall and gate are "linear": their long side runs along Y and their thickne
 x is turned a quarter. One mesh per piece, flat shaded, colours as vertex colours (one surface), no textures.
 Blender (x, y, z) arrives in Godot as (x, z, -y), so the sim plane (x, y) is Blender (x, -y).
 
-Piece sizes (x by y by z): wall 8x4x6, gate 8x6x7 (8 m thick like CityLayouts.WALL_T), tower 6x6x10, keep 16x16x14, house 6x5, barracks 14x8, market 12x8, range 12x8, stable 12x8, smithy 10x7, farm 12x8,
+Piece sizes (x by y by z): wall 8x4x6, gate 8x6x7 (8 m thick like CityLayouts.WALL_T), tower 6x6x10, keep 16x16x14, house 6x5, barracks 14x8, market 12x8, range 12x8, stable 12x8, smithy 10x7, farm 12x8, sanctum 12x8, workshop 12x8,
 door 2.6x3.2x3.8 (origin on the wall's inner face, not the footprint's middle, see door()).
 Adding a piece: write a function with the @piece decorator, add its block key to the layout data.
 """
@@ -353,6 +353,52 @@ def range_(m):
         m.box((1.2, y, 0.9), (0.05, 0.05, 1.5), "timber_light")
     m.box((-1.0, -2.9, 1.8), (0.14, 0.14, 3.6), "timber_light")  # banner pole and banner
     m.panel(-1.0, [(-2.9 - 0.07, 3.5), (-2.9 - 1.0, 3.5), (-2.9 - 1.0, 2.3), (-2.9 - 0.55, 2.7), (-2.9 - 0.07, 2.3)], 0.06, "team")
+
+
+@piece("sanctum")
+def sanctum(m):
+    """12 x 8 x 9: a small stone chapel. A nave with a steep slate roof, a square bell tower at the +x end with a pyramid
+    cap, a pointed door and a lamp over it on the -x end, narrow dark windows, the faction banner on the tower."""
+    m.box((0, 0, 0.4), (10.0, 6.4, 1.6), "stone_dark")
+    m.box((-0.8, 0, 2.6), (8.4, 6.0, 3.6), "stone")
+    gable(m, 4.2, 3.0, 4.4, 2.8, 0.4, "slate", x_over=0.3)
+    for x in (-3.4, -1.0, 1.4):  # narrow windows
+        for y in (-3.02, 3.02):
+            m.box((x, y, 3.0), (0.5, 0.1, 1.5), "dark")
+    m.box((4.3, 0, 3.9), (2.8, 2.8, 7.8), "stone_light")  # bell tower
+    m.box((4.3, 0, 7.0), (2.9, 2.9, 0.3), "stone_dark")
+    for y in (-1.41, 1.41):
+        m.box((4.3, y, 6.3), (0.9, 0.08, 1.0), "dark")  # bell openings
+    m.pyramid((4.3, 0, 7.8), (3.2, 3.2), 2.2, "slate")
+    m.box((-5.05, 0, 1.6), (0.12, 1.4, 2.4), "timber")  # door with a pointed head
+    m.box((-5.12, 0, 3.4), (0.2, 0.4, 0.4), "bone")  # the lamp
+    m.panel(5.75, [(0.5, 5.9), (-0.5, 5.9), (-0.5, 4.3), (0.0, 4.7), (0.5, 4.3)], 0.06, "team")  # banner on the tower
+
+
+@piece("workshop")
+def workshop(m):
+    """12 x 8 x 5: a siege workshop. An open timber shed with a plank roof over a half-built ram (frame, wheels, log), a
+    pile of logs, a ladder against the shed, a banner pole."""
+    m.box((0, 0, 0.0), (12.0, 8.0, 0.2), "mud")
+    for x in (-1.0, 2.0, 5.0):  # shed posts
+        for y in (-3.4, 3.4):
+            m.box((x, y, 1.8), (0.3, 0.3, 3.6), "timber")
+    m.box((2.0, 3.6, 1.8), (6.4, 0.3, 3.6), "timber_light")  # back wall
+    m.box((2.0, 0, 3.7), (6.8, 7.6, 0.2), "timber")
+    gable(m, 3.2, 3.6, 3.7, 1.3, 0.3, "tile", x_over=0.3)
+    for x in (0.6, 3.4):  # the ram on the floor: frame, wheels, log
+        for y in (-1.2, 1.2):
+            m.box((x, y, 0.45), (0.25, 0.9, 0.9), "timber_light")
+    m.box((2.0, 0, 1.1), (3.6, 2.2, 0.2), "timber")
+    m.box((2.0, 0, 1.6), (4.6, 0.5, 0.5), "timber_light")
+    m.box((4.4, 0, 1.6), (0.5, 0.6, 0.6), "iron")
+    for y in (-2.6, -2.0, -1.4):  # log pile in the yard
+        m.box((-4.0, y, 0.3), (3.0, 0.5, 0.5), "timber_light")
+    m.box((-4.0, -2.0, 0.75), (3.0, 0.5, 0.5), "timber")
+    for y in (-0.4, 0.4):  # a ladder leaning on the shed
+        m.box((-1.4, 2.4 + y, 1.6), (0.1, 0.1, 3.4), "timber_light", rot=(0, -12, 0), pivot=(-1.4, 2.4, 0))
+    m.box((-4.8, 3.0, 1.8), (0.14, 0.14, 3.6), "timber_light")  # banner pole and banner
+    m.panel(-4.8, [(3.0 - 0.07, 3.5), (3.0 - 1.0, 3.5), (3.0 - 1.0, 2.3), (3.0 - 0.55, 2.7), (3.0 - 0.07, 2.3)], 0.06, "team")
 
 
 @piece("stable")

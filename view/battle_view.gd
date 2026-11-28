@@ -74,6 +74,10 @@ const RING_BAND := 12.0 # metres: the band inside the line fades from RING_FILL 
 const RING_FILL_LIFT := 0.10 # the zone lies under the ring line
 const RING_SEGMENT := 2.0 # metres of arc per segment, at least 24 segments per ring
 const RIBBON_STEP := 3.0 # metres between the height samples of a ribbon
+const SPELL_TIME := 0.6 # seconds a spell's ring grows and fades, and its target's banner flashes (GameData.SPELLS colour)
+const SPELL_RING_MIN := 2.0 # metres: the ring round one target (a heal, a curse)
+const SPELL_RING_START := 0.3 # share of its radius a ring starts at
+const SPELL_RING_LIFT := 0.2 # metres above the ground
 
 
 class Banner extends RefCounted:
@@ -87,10 +91,19 @@ class Banner extends RefCounted:
 	var edge := Color.WHITE
 	var seen := 0
 	var fresh := false
+	var flash := 0.0 # seconds left of a spell's flash on the frame
+	var flash_colour := Color.WHITE
 
 
 class Tracer extends RefCounted:
 	var node: MeshInstance3D
+	var life := 0.0 # seconds left, 0 = hidden and free
+
+
+class SpellRing extends RefCounted:
+	var node: MeshInstance3D
+	var mat: StandardMaterial3D
+	var radius := 1.0
 	var life := 0.0 # seconds left, 0 = hidden and free
 
 
@@ -121,6 +134,8 @@ var _last_sim_time := -1.0
 var _tracers: Array[Tracer] = []
 var _tracer_mesh: BoxMesh
 var _tracer_material: StandardMaterial3D
+var _spell_rings: Array[SpellRing] = []
+var _spell_mesh: TorusMesh
 var _markers := { } # side to its pooled MeshInstance3D markers
 var _banners := { } # band key to its Banner
 var _banner_stamp := 0
@@ -210,6 +225,7 @@ func sync(blend: float, dt: float) -> void:
 	_last_sim_time = _sim.time
 	renderer.sync(_sim.units, blend, dt, _sim.time) # first, so units of this step have their slots when events arrive
 	_follow_banners(dt)
+	_grow_spell_rings(dt)
 	for t in _tracers:
 		if t.life > 0.0:
 			t.life -= dt
@@ -227,6 +243,8 @@ func sync(blend: float, dt: float) -> void:
 			if e.kind == "hit" and e.ranged:
 				var from := _sim.units[e.attacker]
 				_show_tracer(from.pos, shot_height(from), _sim.units[e.target].pos)
+			elif e.kind == "spell":
+				_show_spell(e)
 
 
 ## Draws the units where the sim put them now, without the slide of a step (see UnitRenderer.snap).
@@ -313,6 +331,9 @@ func _follow_banners(dt: float) -> void:
 	var t := 1.0 - exp(-BANNER_FOLLOW * dt)
 	for b: Banner in _banners.values():
 		b.root.position = b.root.position.lerp(b.target, t)
+		if b.flash > 0.0:
+			b.flash = maxf(b.flash - dt, 0.0)
+			b.frame.modulate = b.edge.lerp(b.flash_colour, b.flash / SPELL_TIME)
 
 
 ## A billboard that shows over units and ground alike; `priority` orders the frame behind its plate.
@@ -584,6 +605,69 @@ func _ribbon_node(pts: PackedVector2Array, width: float, c: Color) -> MeshInstan
 ## Test hook: the side's pooled marker nodes, shown or not (shown ones first, in mark order).
 func hold_markers(side: int) -> Array:
 	return _markers.get(side, [])
+
+
+## A spell event (BattleSim._cast): a flat ring in the spell's colour round `at` that grows to its radius and fades over
+## SPELL_TIME, and the target's band banner flashes that colour. Rings are pooled. Real spell effects wait for phase 10.
+func _show_spell(e: Dictionary) -> void:
+	var colour: Color = GameData.SPELLS[e.spell].colour
+	var t := _sim.units[e.target]
+	var b: Banner = _banners.get(BattleSim.band_key(t)) if t.band != -1 else null
+	if b != null:
+		b.flash = SPELL_TIME
+		b.flash_colour = colour
+		b.frame.modulate = colour
+	var r: SpellRing
+	for c in _spell_rings:
+		if c.life <= 0.0:
+			r = c
+			break
+	if r == null:
+		if _spell_mesh == null:
+			_spell_mesh = TorusMesh.new()
+			_spell_mesh.inner_radius = 0.75
+			_spell_mesh.outer_radius = 1.0
+			_spell_mesh.rings = 48
+			_spell_mesh.ring_segments = 6
+		r = SpellRing.new()
+		r.mat = StandardMaterial3D.new()
+		r.mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		r.mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		r.node = MeshInstance3D.new()
+		r.node.mesh = _spell_mesh
+		r.node.material_override = r.mat
+		r.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(r.node)
+		_spell_rings.append(r)
+	var at: Vector2 = e.at
+	r.radius = maxf(e.radius, SPELL_RING_MIN)
+	r.mat.albedo_color = colour
+	r.node.position = Vector3(at.x, ground_height_at(at) + SPELL_RING_LIFT, at.y)
+	r.life = SPELL_TIME
+	r.node.visible = true
+	_grow_spell_rings(0.0)
+
+
+## Rings grow from SPELL_RING_START of their radius to all of it and fade out; a finished one hides.
+func _grow_spell_rings(dt: float) -> void:
+	for r in _spell_rings:
+		if r.life <= 0.0:
+			continue
+		r.life = maxf(r.life - dt, 0.0)
+		var k := 1.0 - r.life / SPELL_TIME
+		var s := r.radius * lerpf(SPELL_RING_START, 1.0, k)
+		r.node.scale = Vector3(s, 0.3, s)
+		r.mat.albedo_color.a = 1.0 - k
+		r.node.visible = r.life > 0.0
+
+
+## Test hook: spell rings on screen now.
+func visible_spell_rings() -> int:
+	var n := 0
+	for r in _spell_rings:
+		if r.life > 0.0:
+			n += 1
+	return n
 
 
 ## Test hook: tracers on screen now.

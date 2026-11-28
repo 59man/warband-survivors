@@ -199,3 +199,130 @@ func test_the_loser_of_a_siege_loses_everything() -> void:
 	var r := AutoResolve.resolve(st, rng)
 	T.eq(r.winner, 0, "the bigger army wins")
 	T.eq(r.survivors[1], { }, "a siege's loser keeps nothing")
+
+
+## Phase 7 Task 11 (Rulings 17, 18): a mage counts its spell's ai_dps times the mage weight, in the field and in a siege.
+func test_a_mage_counts_its_ai_dps() -> void:
+	for key: String in ["lamp_sister", "chaplain", "corpse_candle", "rot_cantor"]:
+		var u: Dictionary = GameData.UNITS[key]
+		var want: float = GameData.SPELLS[u.spell].ai_dps
+		T.near(
+			AutoResolve._totals({ key: 2 }, "").dps,
+			2.0 * want * CampaignData.AUTO_CLASS_DPS.mage,
+			0.0001,
+			"%s in a siege" % key,
+		)
+		T.near(
+			AutoResolve._totals({ key: 2 }, "", true).dps,
+			2.0 * want * CampaignData.AUTO_FIELD_CLASS_DPS.mage,
+			0.0001,
+			"%s in the field" % key,
+		)
+
+
+## A sapper fights with the siege weight; the computer's odds count it as infantry (Ruling 17).
+func test_a_sapper_counts_with_the_siege_weight() -> void:
+	var u: Dictionary = GameData.UNITS.gravedigger
+	var one: float = GameData.dmg_of(u) / u.attack_time
+	T.near(
+		AutoResolve._totals({ gravedigger = 10 }, "").dps,
+		10.0 * one * CampaignData.AUTO_CLASS_DPS.siege,
+		0.0001,
+		"siege",
+	)
+	T.near(
+		AutoResolve._totals({ gravedigger = 10 }, "", true).dps,
+		10.0 * one * CampaignData.AUTO_FIELD_CLASS_DPS.siege,
+		0.0001,
+		"field",
+	)
+	T.eq(
+		GameData.AI_CLASS_DPS.siege,
+		GameData.AI_CLASS_DPS.inf,
+		"the computer's odds: a sapper is infantry",
+	)
+
+
+func test_an_engine_counts_nothing_in_the_field() -> void:
+	var plain := _setup({ spearman = 10 }, { spearman = 10 })
+	var rams := _setup({ spearman = 10, ram = 2 }, { spearman = 10 })
+	T.near(
+		AutoResolve.side_strength(rams, 0),
+		AutoResolve.side_strength(plain, 0),
+		0.0001,
+		"own strength",
+	)
+	T.near(
+		AutoResolve.side_strength(rams, 1),
+		AutoResolve.side_strength(plain, 1),
+		0.0001,
+		"nor the foe's armour",
+	)
+
+
+func _rammed(rams: int) -> BattleSetup:
+	var a := { spearman = 40 }
+	if rams > 0:
+		a.ram = rams
+	var st := _setup(a, { spearman = 40, archer = 10 }, true)
+	st.defender = 1
+	return st
+
+
+## Each ram takes AUTO_RAM_GATE of the gate's counted hit points, AUTO_RAM_GATE_MAX at most; the attacker's own strength
+## does not change (an engine is no fighter).
+func test_rams_lower_the_counted_gate() -> void:
+	var s0 := AutoResolve.side_strength(_rammed(0), 1)
+	var s1 := AutoResolve.side_strength(_rammed(1), 1)
+	var s9 := AutoResolve.side_strength(_rammed(9), 1)
+	T.ok(s0 > s1 and s1 > s9, "0 > 1 > 9 rams: %f %f %f" % [s0, s1, s9])
+	var st := _rammed(0)
+	st.gate.hp *= 1.0 - CampaignData.AUTO_RAM_GATE
+	T.near(
+		s1,
+		AutoResolve.side_strength(st, 1),
+		s1 * 0.0001,
+		"one ram = the gate x (1 - AUTO_RAM_GATE)",
+	)
+	var capped := ceili(CampaignData.AUTO_RAM_GATE_MAX / CampaignData.AUTO_RAM_GATE)
+	T.near(
+		s9,
+		AutoResolve.side_strength(_rammed(capped), 1),
+		s9 * 0.0001,
+		"capped at AUTO_RAM_GATE_MAX",
+	)
+	st = _rammed(0)
+	st.gate.hp *= 1.0 - CampaignData.AUTO_RAM_GATE_MAX
+	T.near(
+		s9,
+		AutoResolve.side_strength(st, 1),
+		s9 * 0.0001,
+		"the cap leaves 1 - AUTO_RAM_GATE_MAX",
+	)
+	T.ok(CampaignData.AUTO_RAM_GATE_MAX < 1.0, "a gate is never rammed to nothing in the count")
+	T.near(
+		AutoResolve.side_strength(_rammed(2), 0),
+		AutoResolve.side_strength(_rammed(0), 0),
+		0.0001,
+		"the rams add nothing to the attacker's own strength",
+	)
+
+
+## A Charger breaks walls in the campaign but is no ram: it leaves the counted gate alone.
+func test_a_charger_is_no_ram() -> void:
+	var st := _setup({ charger = 10 }, { spearman = 40 }, true)
+	st.defender = 1
+	var with_chargers := AutoResolve.side_strength(st, 1)
+	st.sides[0].units = { spearman = 1 }
+	T.near(AutoResolve.side_strength(st, 1), with_chargers, with_chargers * 0.0001, "same gate")
+
+
+## Review fix L4: a beaten side loses its engines in a calculated field battle too (a fought one does: BattleSim.result).
+func test_the_loser_of_a_field_battle_loses_its_engines() -> void:
+	var st := _setup({ spearman = 100 }, { spearman = 40, ram = 8 })
+	for seed in range(1, 6):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed
+		var r := AutoResolve.resolve(st, rng)
+		T.eq(r.winner, 0, "the spearmen win")
+		T.eq(r.survivors[1].get("ram", 0), 0, "no ram survives the loss")

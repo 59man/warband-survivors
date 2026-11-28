@@ -22,6 +22,14 @@ var ranged: bool
 var armour := 0 # GameData.UNITS armour plus its side's smithy (BattleSim); GameData.armour_factor
 var pierce := 0
 var arc := false # shoots high: may shoot over a wall for GameData.ARC_DMG of its damage
+var brace := false # braced against a charge into its front also while walking (GameData.UNITS brace; Combat.charge_applies)
+var shield := false # arrows into its front do GameData.SHIELD_RANGED_IN of their damage (Combat.hit_multiplier)
+var vs := { } # extra damage multiplier against a class (class key to x); the class counters come on top (Combat.hit_multiplier)
+var spell := "" # a mage: its GameData.SPELLS key, cast every attack_time instead of a shot (BattleSim._cast); "" for every other troop
+var mage := false # spell != "", cached for the per-step loops
+var engine := false # a siege engine (GameData.UNITS engine): hits only structures, not fighting, no morale, never healed
+var gate_mult := 1.0 # x its damage on a structure (GameData.UNITS gate_mult: a sapper's blow on a gate; Combat.hit_multiplier)
+var ranged_in := 1.0 # arrow damage it takes (GameData.UNITS ranged_in: an engine's roof, a gate's planks; Combat.hit_multiplier)
 var structure := false # a gate: never moves or thinks, not a troop (GameData.UNITS.gate)
 var on_wall := false # on a wall-top: GameData.WALL_TOP mods; a defender's is in a band of its own (BattleSim._wall_band)
 var stair := 0.0 # seconds left on the stairs of door `door` (BattleSim._start_stair); 0 when not on them
@@ -43,7 +51,14 @@ var band := -1 # SimSide.bands id; -1 for the hero
 var terrain := ""
 var mods := { }
 var shape := "line" # its band's formation shape if its class may take it (GameData.SHAPES), set by BattleSim._unit_shape
-var buff_time := 0.0
+var fx := { } # live timed effects (GameData.EFFECTS): key to seconds left, one entry per kind (BattleSim.apply_effect, _fx_step)
+var fx_attack := 1.0 # cached from fx by refresh_fx: x attack time (1 / attack_speed), damage dealt, damage taken, armour added, speed, reach, morale lost
+var fx_dmg := 1.0
+var fx_taken := 1.0
+var fx_armour := 0.0
+var fx_speed := 1.0
+var fx_reach := 1.0
+var fx_morale := 1.0
 var survived := 0
 var morale := 0.0 # field battles: falls to 0 and the unit routs (see GameData.MORALE); 0 max_morale = never routs
 var max_morale := 0.0
@@ -53,6 +68,18 @@ var routed := false # running from the field: no target, takes no order (BattleS
 var fled := false # reached the arena edge while routed: left the field, dead = true for every loop, a survivor in the result
 var flee_dir := Vector2.LEFT # where a routed unit runs, set when it thinks
 var mode: BattleSim.Mode = BattleSim.Mode.FREE # set when the unit thinks
+
+
+## Recomputes the cached multipliers from `fx` (call after it changed).
+func refresh_fx() -> void:
+	var keys := fx.keys()
+	fx_attack = 1.0 / GameData.effect_product(keys, "attack_speed")
+	fx_dmg = GameData.effect_product(keys, "dmg")
+	fx_taken = GameData.effect_product(keys, "dmg_taken")
+	fx_armour = GameData.effect_sum(keys, "armour")
+	fx_speed = GameData.effect_product(keys, "speed")
+	fx_reach = GameData.effect_product(keys, "reach")
+	fx_morale = GameData.effect_product(keys, "morale_loss")
 
 
 static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
@@ -75,14 +102,22 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.charge = d.get("charge", 1.0)
 	u.ranged = u.reach >= GameData.RANGED_REACH
 	u.arc = d.get("arc", false)
+	u.brace = d.get("brace", false)
+	u.shield = d.get("shield", false)
+	u.vs = d.get("vs", { })
+	u.spell = d.get("spell", "")
+	u.mage = u.spell != ""
+	u.engine = d.get("engine", false)
+	u.gate_mult = d.get("gate_mult", 1.0)
+	u.ranged_in = d.get("ranged_in", 1.0)
 	u.armour = d.get("armour", 0)
 	u.pierce = d.get("pierce", 0)
 	u.slot = pos
-	if not d.get("structure", false) and d.cls != "hero":
+	if not d.get("structure", false) and d.cls != "hero" and not u.engine:
 		u.max_morale = d.get("morale", GameData.MORALE.default)
 		u.morale = u.max_morale
 		u.breaks = d.get("breaks", "rout")
 	u.structure = d.get("structure", false)
 	if u.structure:
-		u.mods = { ranged_in = d.get("ranged_in", 1.0), cav_in = d.get("cav_in", 1.0) } # Combat reads it like a terrain's
+		u.mods = { cav_in = d.get("cav_in", 1.0) } # Combat reads it like a terrain's (its ranged_in is the field above)
 	return u

@@ -1,8 +1,9 @@
 extends SceneTree
 ## Dev picture of the ink kit, not a test: every symbol on the parchment shader. Run on a virtual display:
-## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_ink_shot.gd -- [--out=build/shots/t2/ink_kit.png]
+## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_ink_shot.gd -- [--out=build/shots/t2/ink_kit.png] [--glyphs]
 
 var _canvas: Control
+var _glyphs := false # `--glyphs`: only the InkIcons kinds, at 48 px and at 18 px (what the stat panel and the cards use)
 
 
 func _initialize() -> void:
@@ -10,6 +11,8 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.get_slice("=", 1)
+		if a == "--glyphs":
+			_glyphs = true
 	root.add_child(Ink.parchment(Rect2(0, 0, 1280, 800), 3))
 	_canvas = Control.new()
 	_canvas.size = Vector2(1280, 800)
@@ -26,6 +29,15 @@ func _initialize() -> void:
 func _paint() -> void:
 	var ci := _canvas
 	var font := UiTheme.font("head")
+	if _glyphs:
+		var small := UiTheme.font("body")
+		for i in InkIcons.KINDS.size():
+			var k: String = InkIcons.KINDS[i]
+			var at := Vector2(30 + (i % 12) * 100, 40 + (i / 12) * 150)
+			InkIcons.draw(ci, Rect2(at, Vector2(48, 48)), k)
+			InkIcons.draw(ci, Rect2(at + Vector2(54, 15), Vector2(18, 18)), k)
+			ci.draw_string(small, at + Vector2(0, 76), k, HORIZONTAL_ALIGNMENT_LEFT, 96, 15, Ink.INK)
+		return
 	var blue := Color("#27365a")
 	var red := Color("#62191a")
 	ci.draw_string(font, Vector2(40, 50), "Ink kit", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Ink.BLOOD)
@@ -65,14 +77,14 @@ func _paint() -> void:
 	Ink.banner_pin(ci, Vector2(220, 470), blue, "1900", UiTheme.font("bold"), 18, true)
 	Ink.banner_pin(ci, Vector2(380, 470), red, "about 700", UiTheme.font("bold"))
 	Ink.ring(ci, Vector2(600, 450), 18.0, Ink.FRESH, 3.0, 4)
-	var kinds := ["keep", "barracks", "market", "wall", "towers"]
+	var kinds := ["keep", "barracks", "market", "wall", "towers", "sanctum", "workshop"]
 	for k in kinds.size():
 		for level in 3:
-			var r := Rect2(60 + k * 240 + level * 74, 560, 64, 70)
+			var r := Rect2(40 + k * 176 + level * 56, 560, 50, 60)
 			Ink.building(ci, r, kinds[k], level, Ink.PAPER_DARK, k * 10 + level)
 		ci.draw_string(
 			font,
-			Vector2(60 + k * 240, 670),
+			Vector2(40 + k * 176, 670),
 			kinds[k] + " 0-2",
 			HORIZONTAL_ALIGNMENT_LEFT,
 			-1,

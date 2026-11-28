@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Parse-check every .gd (except .godot/), then run the tests and seven scripted battles. Stops at the first failure.
+# Parse-check every .gd (except .godot/), then run the tests and eight scripted battles. Stops at the first failure.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 while IFS= read -r f; do
@@ -15,7 +15,7 @@ while IFS='|' read -r name _; do
 	[ -z "$name" ] || [ -f "assets/sounds/$name" ] || { echo "SOURCES FAIL: $name listed but missing"; exit 1; }
 done < assets/sounds/SOURCES.txt
 godot --headless --path . -s tests/run.gd
-for p in skirmish last_stand mirror field siege defence crossing; do
+for p in skirmish last_stand mirror field siege defence crossing roster; do
 	out=$(godot --headless --path . -s tests/scripted_battle.gd -- --preset=$p --seed=1 2>&1) || { echo "$out"; echo "BATTLE FAIL: $p"; exit 1; }
 	if grep -q "SCRIPT ERROR" <<<"$out"; then echo "$out"; echo "BATTLE FAIL: SCRIPT ERROR in $p"; exit 1; fi
 	line=$(grep "^BATTLE preset=$p " <<<"$out") && echo "$line" || { echo "$out"; echo "BATTLE FAIL: no line for $p"; exit 1; }

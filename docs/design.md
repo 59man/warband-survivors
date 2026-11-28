@@ -181,12 +181,16 @@ a tree worth choosing in; until then unlocks come from buildings.
 campaign the player chooses which one to play.** The Humans are a faction like the others. **(proposal)** The
 first four:
 
-| Faction | How it fights | Units today |
+| Faction | How it fights | Units today (phase 7 Part 1) |
 |---|---|---|
-| The Humans | Balanced, disciplined lines, strong walls, few but solid troops | Captain, Recruit, Spearman, Hunter, Archer, Squire, Rider |
-| The Dead | Slow, endless numbers, never routs | Ghoul, plus new ranged and mounted dead |
-| The Beasts | Fast, hard charges, weak in sieges | Charger, plus beast infantry |
-| The Cult | Ranged and sorcery, fragile up close | Hexer, plus fanatics |
+| The Humans | Balanced, disciplined lines, strong walls, few but solid troops | Captain; Recruit, Spearman, Swordsman, Halberdier; Hunter, Archer, Crossbowman, Longbowman; Squire, Rider, Outrider, Knight; Lamp Sister, Lantern Chaplain; Ram |
+| The Dead | Slow, endless numbers, never routs | Ghoul, Ossuary Guard; Hexer, Gravebow; Charger, Barrow Rider; Corpse-Candle, Rot Cantor; Gravedigger |
+| The Beasts | Fast, hard charges, weak in sieges; no mages, no siege | Planned (phase 7 Part 2): brutes, centaurs, war-hounds, a Horned Colossus, the Horn-Caller |
+| The Cult | Ranged and sorcery, fragile up close; no cavalry | Planned (phase 7 Part 2): zealots, slingers, many priests, summoners of Ash Fiends and a Bound Horror |
+
+The Charger and the Hexer belong to the Dead (a dead warhorse, a hooded corpse-witch); this table once listed them as the
+Beasts' and the Cult's first units (phase 7 Ruling 2). **(owner, 2026-11-27)** Every faction gets a roster of its own
+kinds, not a renamed Humans tree.
 
 What "all playable" means for how the game is built:
 
@@ -303,9 +307,20 @@ How it fits the other rules **(proposal)**:
   model builder already assembles units from parts (body, helmet, shield, weapon), so a new subclass is mostly a
   different weapon and gear on the same body.
 
-Today the Humans have one hero (Captain) and six troop types: Recruit and Spearman, Hunter and Archer, Squire and
-Rider. In the terms above these are tier 1 and one subclass per class. Hero types grow the same way: a hero type
-is data (stats, abilities) plus a model.
+**As built (phase 7 Part 1, 2026-11-28).** Five classes in `GameData.CLASSES` (infantry, ranged, cavalry, mages,
+siege), each with its place in the line, its default control group and its wall and ladder rules. A troop type is a
+block in `GameData.UNITS` with `cls`, `sub` (subclass), `tier`, `next` (the promotion choices, a list) and `up` (the
+price of one promotion). Promotion is done in a town: a plate per choice, ten men at a time; a target of tier t needs
+barracks level t.
+
+| Faction | Tier 1 (hired) | Tier 2 (promoted) | Tier 3 | Mages (sanctum) | Siege (workshop) |
+|---|---|---|---|---|---|
+| Humans | Recruit, Hunter, Squire | Spearman or Swordsman; Archer or Crossbowman; Rider or Outrider | Halberdier (from Spearman), Longbowman (from Archer), Knight (from Rider) | Lamp Sister (heals), Lantern Chaplain (steadies) | Ram (breaks the gate) |
+| Dead | Ghoul, Hexer, Charger | Ossuary Guard, Gravebow, Barrow Rider | none | Corpse-Candle (area fire), Rot Cantor (curse) | Gravedigger (gate x6, ladders x3) |
+
+Mages and siege troops are hired, not promoted, in small batches (mages 2, a ram 1). The Beasts and the Cult follow in
+Part 2 with their own kinds (`docs/plans/phase-7-roster.md` Ruling 1b). Hero types grow the same way: a hero type is
+data (stats, abilities) plus a model.
 
 ### 10.5 Battlefield systems in detail
 
@@ -344,6 +359,23 @@ same share of a target as before; a man fighting in the line keeps his foe.
 - With the advantage: x1.5 damage. Against your counter: x0.7.
 - Same class, or the hero: no modifier.
 - Cavalry of every faction goes for ranged units first. Protecting your shooters is a job for your line.
+- **(phase 7, as built)** The counters are lists in `GameData.CLASSES` (`beats`), so mages and siege fit in: cavalry
+  beats mages too (x1.5, and riders hunt them as they hunt shooters); siege troops are nobody's counter.
+
+**Traits, spells, abilities (phase 7, as built).** All are data, so a new troop is a new block:
+- **Traits** on a troop block: `brace` (spears hit a charging rider harder, halberds also while walking), `shield`
+  (arrows from the front x0.5), `vs` (bonus damage against one class, shown as "+N dmg vs Cavalry"), own `armour`, and
+  `pierce`; tier-3 shooters shoot flat and far (the Longbowman 90 m).
+- **Spells** (`GameData.SPELLS`, kinds heal, buff, area, curse): a mage casts at its attack time instead of shooting;
+  spells pass armour and the class counters, never through a standing wall; forest, a wall-top, loose order and a
+  shield wall's front blunt them as they blunt arrows.
+- **Effects** (`GameData.EFFECTS`): timed changes to attack speed, damage, damage taken, armour, speed, reach and morale
+  loss; never stacked, the same kind refreshed. The war cry, the Chaplain's steadfast and the Rot Cantor's rot are
+  effects.
+- **Hero abilities** (`GameData.ABILITIES`): the hero block lists them; the Captain keeps one, the war cry.
+- **Siege troops:** an engine (the Ram) hits only the gate, takes a quarter of arrow damage, never fights or routs and
+  is lost with a beaten side; a sapper (the Gravedigger) hits a gate six times harder and builds ladders three times
+  faster. Under Charge siege troops go for the standing gate first.
 
 **Charge bonus.**
 - A melee unit that has run 6 m without stopping multiplies its next hit by its charge stat, then the run
@@ -376,6 +408,8 @@ together.
 | Action | Keyboard and mouse | Gamepad |
 |---|---|---|
 | Select Infantry / Ranged / Cavalry / All | 1 / 2 / 3 / 4 | D-pad left / up / right / down |
+| Select Mages / Siege, a split group (phase 7) | 5 / 6, 7 to 9 | |
+| Split the selected group by subclass (phase 7) | F11 or the Split plate | |
 | Select the band under the pointer / crosshair | Left click | X (tap) |
 | Add it to the selection | Shift + left click | Y |
 | Select every own unit in a box | Left drag | Hold X and move the camera, release |
@@ -399,7 +433,8 @@ together.
 **Formation.** Infantry in front in ranks of 12, ranged behind, cavalry on both flanks. A group holding alone
 forms its own block.
 
-**Hero ability.** Today one: war cry, troops near the hero attack twice as fast for 5 seconds, 20 second wait.
+**Hero ability.** Today one: war cry, troops near the hero attack twice as fast for 5 seconds, 20 second wait (data in
+`GameData.ABILITIES` since phase 7).
 
 **Experience.** A troop that survives enough battles can be promoted to its next tier for gold. Dead troops are
 gone for good.
@@ -658,7 +693,11 @@ Detailed steps for each phase are in the implementation plan, written after this
   own names and colours, unclaimed cities to take); computer factions that expand, defend, fight each other and gather at a
   muster city; their income grows from turn 15; strength dots on every banner, red arrows and a turn report for an army
   marching on you; saves that keep loading across versions.
-- A scripted Blender pipeline that builds the ten unit models and the city kit.
+- Phase 7 Part 1 (2026-11-26 to 2026-11-28): full rosters for the Humans and the Dead (section 10.4), mages and siege
+  troops, classes, traits, effects, spells and hero abilities as data, promotion with a choice and three tiers, the
+  sanctum and the siege workshop, up to eight control groups with Split, stat rows and glyphs for the new types, and an
+  auto-resolve that counts mages and rams. Part 2 (the Beasts, the Cult, the mangonel, the quick battle builder) follows.
+- A scripted Blender pipeline that builds the unit models (Humans and Dead, 25 models) and the city kit.
 - Measured: 400 units drawn at 330-450 fps on the desktop integrated GPU; the real game holds 60 fps (vsync cap)
   at the peak of `last_stand` (`docs/decisions.md`).
 - Not tested by anyone: a real gamepad, the Steam Deck, frame rate with vsync off.

@@ -1,9 +1,15 @@
 class_name GameData
 ## All balance numbers, in metres and seconds (legacy pixel values / 20). Change stats only here.
-## cls: hero / inf / rng / cav. charge = first-hit multiplier after a run of CHARGE_RUN metres.
-## cost = hire price, recruit = the building and level that hire it ({ building, level }; none = not hired), upkeep = gold a turn per 10 troops of the type (about 0.4 % of a troop's hire price a turn; every troop has it, the hero and the structures none; Campaign.upkeep), food = how much of a troop it counts for the support (default 1; Campaign.feed), up = promotion price, next = unit it promotes to, icon = its ink picture (InkIcons.KINDS).
-## armour = 0 to 3, pierce = 0 to 3 (default 0 both; GameData.armour_factor, ARMOUR_STEP). All 0 for now: armour comes from the smithy
+## cls: hero / structure / a CLASSES key. charge = first-hit multiplier after a run of CHARGE_RUN metres.
+## cost = hire price, recruit = the building and level that hire it ({ building, level }; none = not hired), upkeep = gold a turn per 10 troops of the type (about 0.4 % of a troop's hire price a turn; every troop has it, the hero and the structures none; Campaign.upkeep), food = how much of a troop it counts for the support (default 1; Campaign.feed), up = promotion price per troop (the same for every choice), next = the units it promotes to, a list: one Promote plate per choice (phase 7 Ruling 7; the target's `tier` decides the barracks level it needs, Campaign.promote), icon = its ink picture (InkIcons.KINDS).
+## armour = 0 to 3, pierce = 0 to 3 (default 0 both; GameData.armour_factor, ARMOUR_STEP): the troop's own, the smithy adds to it
 ## (CampaignData.BUILDINGS.smithy.armour, added in battle to every troop and the Captain of its faction).
+## sub = the troop's job inside its class (levy, spear, bow, horse, heavy ...), tier = 1 hired, 2 and 3 by promotion (phase 7 Rulings 5 and 6; rule code asks the trait fields below, never `sub`).
+## Traits (phase 7 Ruling 5, all optional): brace = braced against a charge into its front also while walking (standing infantry is braced anyway; Combat.charge_applies);
+## shield = arrows into its front do SHIELD_RANGED_IN of their damage (Combat.hit_multiplier); vs = { class: multiplier } extra damage against that class, on top of the class counters; arc (below) = shoots over a wall.
+## Siege (phase 7 Ruling 12): engine = hits only structures (a gate), not fighting (a side with only engines left is beaten and loses them), no morale, stays at the keep in a garrison, counts 0 in the field odds;
+## ranged_in = arrow damage it takes (an engine's roof); gate_mult = its damage on a structure is this many times its blow on a man; ladder_work = how many men it counts for the campaign's ladder points; breaks_walls = an army with one may assault a walled city at once.
+## spell = a SPELLS key: the troop is a mage (cls "mage") that casts it every attack_time instead of shooting (BattleSim._cast); its dmg is the spell's power (damage, or health for a heal), melee_dmg its dagger inside min_reach. batch = troops hired at once (default CampaignData.RECRUIT_BATCH).
 
 const UNITS := {
 	"hero": {
@@ -11,6 +17,7 @@ const UNITS := {
 		icon = "crown",
 		faction = "humans",
 		cls = "hero",
+		abilities = ["war_cry"],
 		hp = 700.0,
 		dmg = 22.0,
 		reach = 6.5,
@@ -23,6 +30,8 @@ const UNITS := {
 		icon = "sword",
 		faction = "humans",
 		cls = "inf",
+		sub = "levy",
+		tier = 1,
 		hp = 70.0,
 		dmg = 8.0,
 		reach = 1.5,
@@ -33,7 +42,7 @@ const UNITS := {
 		cost = 20,
 		recruit = { building = "barracks", level = 1 },
 		up = 30,
-		next = "spearman",
+		next = ["spearman", "swordsman"],
 		charge = 1.3,
 		morale = 45.0,
 	},
@@ -42,6 +51,10 @@ const UNITS := {
 		icon = "spear",
 		faction = "humans",
 		cls = "inf",
+		sub = "spear",
+		tier = 2,
+		brace = true,
+		vs = { cav = 1.25 },
 		hp = 130.0,
 		dmg = 15.0,
 		reach = 2.0,
@@ -51,12 +64,16 @@ const UNITS := {
 		radius = 0.5,
 		charge = 1.4,
 		morale = 65.0,
+		up = 50,
+		next = ["halberdier"],
 	},
 	"hunter": {
 		name = "Hunter",
 		icon = "bow",
 		faction = "humans",
 		cls = "rng",
+		sub = "bow",
+		tier = 1,
 		hp = 35.0,
 		dmg = 7.0,
 		reach = 50.0,
@@ -70,7 +87,7 @@ const UNITS := {
 		cost = 25,
 		recruit = { building = "range", level = 1 },
 		up = 35,
-		next = "archer",
+		next = ["archer", "crossbowman"],
 		morale = 35.0,
 	},
 	"archer": {
@@ -78,6 +95,8 @@ const UNITS := {
 		icon = "arrows",
 		faction = "humans",
 		cls = "rng",
+		sub = "bow",
+		tier = 2,
 		hp = 50.0,
 		dmg = 13.0,
 		reach = 75.0,
@@ -89,12 +108,16 @@ const UNITS := {
 		upkeep = 1.0,
 		radius = 0.45,
 		morale = 45.0,
+		up = 50,
+		next = ["longbowman"],
 	},
 	"squire": {
 		name = "Squire",
 		icon = "helm",
 		faction = "humans",
 		cls = "cav",
+		sub = "horse",
+		tier = 1,
 		hp = 60.0,
 		dmg = 10.0,
 		reach = 1.5,
@@ -105,7 +128,7 @@ const UNITS := {
 		cost = 30,
 		recruit = { building = "stable", level = 2 },
 		up = 40,
-		next = "rider",
+		next = ["rider", "outrider"],
 		charge = 2.2,
 		morale = 45.0,
 	},
@@ -114,6 +137,8 @@ const UNITS := {
 		icon = "lance",
 		faction = "humans",
 		cls = "cav",
+		sub = "heavy",
+		tier = 2,
 		hp = 100.0,
 		dmg = 17.0,
 		reach = 1.6,
@@ -123,12 +148,135 @@ const UNITS := {
 		radius = 0.5,
 		charge = 2.6,
 		morale = 60.0,
+		up = 60,
+		next = ["knight"],
+	},
+	"swordsman": {
+		name = "Swordsman",
+		icon = "sword",
+		faction = "humans",
+		cls = "inf",
+		sub = "sword",
+		tier = 2,
+		shield = true,
+		vs = { inf = 1.2 },
+		hp = 120.0,
+		dmg = 16.0,
+		reach = 1.5,
+		attack_time = 0.7,
+		speed = 8.75,
+		armour = 1,
+		upkeep = 0.8,
+		radius = 0.5,
+		charge = 1.4,
+		morale = 65.0,
+	},
+	"halberdier": {
+		name = "Halberdier",
+		icon = "halberd",
+		faction = "humans",
+		cls = "inf",
+		sub = "spear",
+		tier = 3,
+		brace = true,
+		vs = { cav = 1.25 },
+		hp = 150.0,
+		dmg = 20.0,
+		reach = 2.4,
+		attack_time = 0.9,
+		speed = 8.25,
+		armour = 1,
+		pierce = 2,
+		upkeep = 1.2,
+		radius = 0.5,
+		charge = 1.3,
+		morale = 75.0,
+	},
+	"crossbowman": {
+		name = "Crossbowman",
+		icon = "crossbow",
+		faction = "humans",
+		cls = "rng",
+		sub = "crossbow",
+		tier = 2,
+		hp = 60.0,
+		dmg = 22.0,
+		reach = 60.0,
+		min_reach = 4.0,
+		melee_dmg = 8.8,
+		arc = false, # flat: cannot shoot over a wall from the ground
+		attack_time = 4.5,
+		speed = 8.5,
+		armour = 1,
+		pierce = 2,
+		upkeep = 1.0,
+		radius = 0.45,
+		morale = 50.0,
+	},
+	"longbowman": {
+		name = "Longbowman",
+		icon = "arrows",
+		faction = "humans",
+		cls = "rng",
+		sub = "bow",
+		tier = 3,
+		hp = 60.0,
+		dmg = 15.0,
+		reach = 90.0,
+		min_reach = 4.0,
+		melee_dmg = 6.0,
+		arc = true,
+		attack_time = 3.0,
+		speed = 8.75,
+		pierce = 1,
+		upkeep = 1.5,
+		radius = 0.45,
+		morale = 55.0,
+	},
+	"outrider": {
+		name = "Outrider",
+		icon = "helm",
+		faction = "humans",
+		cls = "cav",
+		sub = "light",
+		tier = 2,
+		vs = { rng = 1.3, mage = 1.3 },
+		hp = 75.0,
+		dmg = 12.0,
+		reach = 1.5,
+		attack_time = 0.5,
+		speed = 18.0,
+		upkeep = 1.2,
+		radius = 0.45,
+		charge = 2.0,
+		morale = 50.0,
+	},
+	"knight": {
+		name = "Knight",
+		icon = "lance",
+		faction = "humans",
+		cls = "cav",
+		sub = "heavy",
+		tier = 3,
+		hp = 140.0,
+		dmg = 22.0,
+		reach = 1.6,
+		attack_time = 0.5,
+		speed = 14.0,
+		armour = 3,
+		pierce = 1,
+		upkeep = 1.8,
+		radius = 0.55,
+		charge = 2.8,
+		morale = 80.0,
 	},
 	"swarm": {
 		name = "Ghoul",
 		icon = "skull",
 		faction = "dead",
 		cls = "inf",
+		sub = "swarm",
+		tier = 1,
 		hp = 18.0,
 		dmg = 4.0,
 		reach = 1.0,
@@ -139,6 +287,8 @@ const UNITS := {
 		radius = 0.35,
 		cost = 8,
 		recruit = { building = "barracks", level = 1 },
+		up = 12,
+		next = ["ossuary_guard"],
 		morale = 40.0,
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
@@ -147,6 +297,8 @@ const UNITS := {
 		icon = "tusks",
 		faction = "dead",
 		cls = "cav",
+		sub = "horse",
+		tier = 1,
 		hp = 50.0,
 		dmg = 14.0,
 		reach = 1.2,
@@ -158,6 +310,8 @@ const UNITS := {
 		breaks_walls = true, # an army with one can assault a walled city without ladders (campaign siege)
 		cost = 30,
 		recruit = { building = "stable", level = 2 },
+		up = 40,
+		next = ["barrow_rider"],
 		morale = 50.0,
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
@@ -166,6 +320,8 @@ const UNITS := {
 		icon = "eye",
 		faction = "dead",
 		cls = "rng",
+		sub = "bolt",
+		tier = 1,
 		hp = 26.0,
 		dmg = 6.0,
 		reach = 60.0,
@@ -177,8 +333,212 @@ const UNITS := {
 		radius = 0.4,
 		cost = 20,
 		recruit = { building = "range", level = 1 },
+		up = 25,
+		next = ["gravebow"],
 		morale = 30.0,
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
+	},
+	"ossuary_guard": {
+		name = "Ossuary Guard",
+		icon = "shield",
+		faction = "dead",
+		cls = "inf",
+		sub = "sword",
+		tier = 2,
+		shield = true,
+		hp = 60.0,
+		dmg = 9.0,
+		reach = 1.5,
+		attack_time = 0.9,
+		speed = 4.5,
+		armour = 2,
+		food = 0.25,
+		upkeep = 0.6,
+		radius = 0.4,
+		charge = 1.2,
+		morale = 50.0,
+		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
+	},
+	"gravebow": {
+		name = "Gravebow",
+		icon = "bow",
+		faction = "dead",
+		cls = "rng",
+		sub = "bow",
+		tier = 2,
+		hp = 35.0,
+		dmg = 11.0,
+		reach = 75.0,
+		min_reach = 4.0,
+		melee_dmg = 4.4,
+		arc = true,
+		attack_time = 3.0,
+		speed = 4.5,
+		armour = 1,
+		food = 0.25,
+		upkeep = 1.0,
+		radius = 0.4,
+		morale = 35.0,
+		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
+	},
+	"barrow_rider": {
+		name = "Barrow Rider",
+		icon = "tusks",
+		faction = "dead",
+		cls = "cav",
+		sub = "heavy",
+		tier = 2,
+		hp = 110.0,
+		dmg = 18.0,
+		reach = 1.6,
+		attack_time = 0.8,
+		speed = 10.5,
+		armour = 2,
+		pierce = 1,
+		upkeep = 1.2,
+		radius = 0.5,
+		charge = 2.4,
+		morale = 60.0,
+		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
+	},
+	"lamp_sister": {
+		name = "Lamp Sister",
+		icon = "lantern",
+		faction = "humans",
+		cls = "mage",
+		sub = "healer",
+		tier = 1, # hired (Ruling 6: tier 1 is hired); mages are never promoted
+		spell = "mend",
+		hp = 40.0,
+		dmg = 40.0,
+		reach = 25.0,
+		min_reach = 4.0,
+		melee_dmg = 2.0,
+		attack_time = 2.0,
+		speed = 8.0,
+		upkeep = 6.0,
+		radius = 0.4,
+		cost = 60,
+		recruit = { building = "sanctum", level = 1 },
+		batch = 2,
+		morale = 40.0,
+	},
+	"chaplain": {
+		name = "Lantern Chaplain",
+		icon = "candle",
+		faction = "humans",
+		cls = "mage",
+		sub = "support",
+		tier = 1, # hired (Ruling 6: tier 1 is hired); mages are never promoted
+		spell = "steadfast",
+		hp = 45.0,
+		dmg = 0.0,
+		reach = 25.0,
+		min_reach = 4.0,
+		melee_dmg = 2.0,
+		attack_time = 8.0,
+		speed = 8.0,
+		armour = 1,
+		upkeep = 6.0,
+		radius = 0.45,
+		cost = 90,
+		recruit = { building = "sanctum", level = 2 },
+		batch = 2,
+		morale = 60.0,
+	},
+	"corpse_candle": {
+		name = "Corpse-Candle",
+		icon = "flame",
+		faction = "dead",
+		cls = "mage",
+		sub = "area",
+		tier = 1, # hired (Ruling 6: tier 1 is hired); mages are never promoted
+		spell = "grave_fire",
+		hp = 30.0,
+		dmg = 35.0,
+		reach = 40.0,
+		min_reach = 4.0,
+		melee_dmg = 2.0,
+		attack_time = 6.0,
+		speed = 4.5,
+		food = 0.25,
+		upkeep = 6.0,
+		radius = 0.4,
+		cost = 90,
+		recruit = { building = "sanctum", level = 1 },
+		batch = 2,
+		morale = 40.0,
+		breaks = "crumble",
+	},
+	"rot_cantor": {
+		name = "Rot Cantor",
+		icon = "roteye",
+		faction = "dead",
+		cls = "mage",
+		sub = "curse",
+		tier = 1, # hired (Ruling 6: tier 1 is hired); mages are never promoted
+		spell = "rot",
+		hp = 30.0,
+		dmg = 80.0,
+		reach = 45.0,
+		min_reach = 4.0,
+		melee_dmg = 2.0,
+		attack_time = 5.0,
+		speed = 4.5,
+		food = 0.25,
+		upkeep = 6.0,
+		radius = 0.4,
+		cost = 80,
+		recruit = { building = "sanctum", level = 2 },
+		batch = 2,
+		morale = 40.0,
+		breaks = "crumble",
+	},
+	"ram": {
+		name = "Ram",
+		icon = "ram",
+		faction = "humans",
+		cls = "siege",
+		sub = "engine",
+		tier = 1, # hired; engines are never promoted
+		engine = true,
+		breaks_walls = true,
+		ladder_work = 0.0, # its crew pushes the ram, not ladders (Campaign.ladder_men)
+		ranged_in = 0.25, # its roof
+		hp = 400.0,
+		dmg = 9375.0, # on a gate only: one ram breaks a level 1 gate in 150 to 210 s (Ruling 12, tests/test_siege_class.gd)
+		reach = 2.0,
+		attack_time = 3.0,
+		speed = 3.5,
+		armour = 3,
+		upkeep = 15.0,
+		food = 4.0,
+		radius = 1.2, # the crowd grid's largest (BattleSim.CELL); the model is longer
+		cost = 150,
+		recruit = { building = "workshop", level = 1 },
+		batch = 1,
+	},
+	"gravedigger": {
+		name = "Gravedigger",
+		icon = "shovel",
+		faction = "dead",
+		cls = "siege",
+		sub = "sapper",
+		tier = 1,
+		gate_mult = 6.0,
+		ladder_work = 3.0,
+		hp = 25.0,
+		dmg = 3.0,
+		reach = 1.0,
+		attack_time = 1.0,
+		speed = 4.75,
+		upkeep = 0.3,
+		food = 0.25,
+		radius = 0.4,
+		cost = 12,
+		recruit = { building = "workshop", level = 1 },
+		morale = 30.0,
+		breaks = "crumble",
 	},
 	# A siege structure, not a troop: nobody recruits it, it never moves and the sim keeps it out of every count and
 	# group. BattleSetup.gate sets its hit points for a battle. ranged_in: arrows (ranged_in) and cavalry (cav_in) do this share of their damage to it.
@@ -223,7 +583,7 @@ const FACTIONS := {
 		name = "The Lantern Holds",
 		colour = Color("#3f5f9e"),
 		hero = "hero",
-		recruits = [["recruit", "hunter"], ["squire"]],
+		recruits = [["recruit", "hunter"], ["squire"], ["lamp_sister", "chaplain"], ["ram"]],
 		rivals = [
 			{ name = "The Ember Throne", colour = Color("#c97a2b") },
 			{ name = "The Ninefold Oath", colour = Color("#6a8f2f") },
@@ -233,7 +593,7 @@ const FACTIONS := {
 		name = "The Hollow Host",
 		colour = Color("#a63a34"),
 		hero = "",
-		recruits = [["swarm", "shooter"], ["charger"]],
+		recruits = [["swarm", "shooter"], ["charger"], ["corpse_candle", "rot_cantor"], ["gravedigger"]],
 		rivals = [
 			{ name = "The Ashen Choir", colour = Color("#8a4b8f") },
 			{ name = "The Pale Procession", colour = Color("#2f8f83") },
@@ -241,14 +601,21 @@ const FACTIONS := {
 	},
 }
 
-## Rock-paper-scissors: key class beats value class. Same rule for every side.
-const BEATS := { "inf": "cav", "cav": "rng", "rng": "inf" }
+## Rock-paper-scissors (phase 7 Ruling 4): the key class beats every class in its list (x ADV, and x DISADV the other way).
+## Same rule for every side. Mages and engines are soft targets that riders hunt; they beat nobody.
+const BEATS := {
+	"inf": ["cav"],
+	"cav": ["rng", "mage", "siege"],
+	"rng": ["inf"],
+	"mage": [],
+	"siege": [],
+}
 ## Morale (phase 3, field battles without waves only; BattleSim.morale_on). Every troop has `morale` in its UNITS block
 ## (MORALE.default if it has none); the hero and structures have none and never rout. It falls by ally_death for each
 ## own unit that dies within ally_death_r metres, flank_hit / rear_hit per melee hit from that side, charged when a
 ## charge bonus lands, outnumber_rate per second while at least outnumber_min foes stand in its 3x3 crowd cells and they
 ## are outnumber_ratio times its friends there, and hero_fall for every unit of a side whose hero dies. It recovers
-## recover_rate per second with no foe within calm_r, plus hero_aura_rate within WAR_CRY_RADIUS of its living hero. At 0
+## recover_rate per second with no foe within calm_r, plus hero_aura_rate within hero_aura_radius of its living hero. At 0
 ## the unit routs: it runs rout_speed times its speed away from the nearest foe within rout_look (else to the arena edge
 ## nearest its side's start) and has fled at the edge. A routed unit with no foe within rally_safe gains rally_rate per
 ## second and rallies at rally_at times its max. waver_at: below this share of max a unit shows as wavering (Task 3).
@@ -277,6 +644,7 @@ const MORALE := {
 	recover_rate = 2.0,
 	calm_r = 12.0,
 	hero_aura_rate = 2.0,
+	hero_aura_radius = 20.0,
 	rout_speed = 1.3,
 	rout_look = 30.0,
 	rally_safe = 25.0,
@@ -298,6 +666,60 @@ static func armour_factor(armour: float, pierce: float) -> float:
 	return 1.0 - ARMOUR_STEP * maxf(0.0, armour - pierce)
 
 
+## The classes whose CLASSES `place` is `place`, in CLASSES order.
+static func class_of_place(place: String) -> Array[String]:
+	var out: Array[String] = []
+	for c: String in CLASSES:
+		if CLASSES[c].place == place:
+			out.append(c)
+	return out
+
+
+## The CLASSES `place` of class `cls`; "" for the hero, a structure or anything else.
+static func place_of(cls: String) -> String:
+	return CLASSES[cls].place if CLASSES.has(cls) else ""
+
+
+## The classes with the true CLASSES field `field` (every class for ""), then `extra`; read-only.
+static func _classes_with(field: String, extra := []) -> Array:
+	var out := []
+	for c: String in CLASSES:
+		if field == "" or CLASSES[c].get(field, false):
+			out.append(c)
+	out.append_array(extra)
+	out.make_read_only()
+	return out
+
+
+## Class to its CLASSES `field`; read-only.
+static func _by_class(field: String) -> Dictionary:
+	var out := { }
+	for c: String in CLASSES:
+		out[c] = CLASSES[c][field]
+	out.make_read_only()
+	return out
+
+
+## The control groups at the start, slot to group (each class at its CLASSES `slot`, "all" at GROUP_ALL_SLOT), in slot order.
+static func default_slots() -> Dictionary:
+	var by := { GROUP_ALL_SLOT: "all" }
+	for c: String in CLASSES:
+		by[CLASSES[c].slot] = c
+	var out := { }
+	var slots := by.keys()
+	slots.sort()
+	for k: int in slots:
+		out[k] = by[k]
+	return out
+
+
+static func _group_names() -> Dictionary:
+	var out := _by_class("name").duplicate()
+	out["all"] = "All groups"
+	out.make_read_only()
+	return out
+
+
 ## A melee unit that ran at least CHARGE_RUN metres without stopping, and has not hit anything for CHARGE_REST seconds,
 ## charges: its first hit does 1 + (charge - 1) x BATTLE_PACE times the damage, so the charge's extra takes the same share
 ## of a target as it did before the battle pace. The rest keeps it to a fresh charge: a unit that hits, runs a few metres
@@ -317,6 +739,7 @@ const RANGED_REACH := 5.0
 ## A ranged shot may not cross a wall unless the shooter or its target stands on a wall-top, or the shooter has `arc`
 ## (a bow, shooting high: Hunter, Archer; not the Hexer's bolts). Arcing fire over a wall does this share of its damage.
 const ARC_DMG := 0.6
+const SHIELD_RANGED_IN := 0.6 # arrows into the front of a unit with `shield` keep this share (a shield wall's 0.5 is better: they do not stack)
 ## A flat shooter whose line is walled off and that finds nothing it may shoot waits this many seconds before it
 ## searches again (the search costs a line test per enemy in reach: 1500 blocked Hexers cost 90 ms a step at 0.2 s,
 ## 26 ms at 2 s).
@@ -397,7 +820,7 @@ const WALL_RANKS := 2
 ## Where a siege defender's groups start (BattleSim._take_posts) and where the computer defender keeps them: "walls"
 ## (only WALL_GROUPS; the rest, or with no walls, take "gate"), "gate" (hold just inside the gate) or "keep" (hold the
 ## keep's yard). A person's defender starts the same and moves them with BattleSim.deploy_line.
-const DEFAULT_POSTS := { rng = "walls", inf = "gate", cav = "keep" }
+static var DEFAULT_POSTS := _by_class("post")
 ## Battle pace (owner 2026-11-21: an even battle of normal size should last 3 to 5 minutes, not under one). Every unit,
 ## structures too, has TROOP_HP_SCALE x its `hp` and deals TROOP_DMG_SCALE x its `dmg` and `melee_dmg` in battle, and a
 ## siege gate is tougher too (GATE_HP_SCALE), so everything in a battle happens about BATTLE_PACE times slower. The owner chose health with less damage over health
@@ -428,7 +851,7 @@ static func dmg_of(d: Dictionary, field := "dmg") -> float:
 
 
 const HUNGRY_DMG := 0.75 # a starving side (a besieged city at food 0) deals this share of its damage, calculated and fought
-const WALL_GROUPS := ["rng", "inf"]
+static var WALL_GROUPS := _classes_with("walls")
 const TOWER_SPOTS := 6 # places for WALL_GROUPS units on each tower's block (they count as on a wall)
 ## Ladders of a siege attacker (BattleSetup.ladders): one stands at each of the first `ladders` ladder spots, its foot
 ## LADDER_FOOT metres out from the wall. An attacker's unit of a CLIMB_GROUPS class that comes within LADDER_R of a
@@ -443,7 +866,7 @@ const TOWER_SPOTS := 6 # places for WALL_GROUPS units on each tower's block (the
 ## is down only one sent there by _ladder_for does.
 const CLIMB_TIME := 4.0
 const CLIMB_EXPOSED := 1.0 # wall-top melee reaches a climber only in the last this many seconds of its climb
-const CLIMB_GROUPS := ["inf", "hero"]
+static var CLIMB_GROUPS := _classes_with("climbs", ["hero"])
 const LADDER_FOOT := 2.0
 const LADDER_R := 2.5
 const LADDER_CLIMBERS := 2
@@ -464,22 +887,71 @@ const LADDER_GUARDS := { inf = 4 }
 const STAIR_TIME := 3.0
 const STAIR_R := 2.5
 const STAIR_ENTER := 0.5
-const STAIR_GROUPS := ["rng", "inf", "hero"]
+static var STAIR_GROUPS := _classes_with("walls", ["hero"])
 ## Deployment before the first step (BattleSim.deploy_zone): a field side's strip this deep (metres, east-west) round
 ## its start; a siege attacker stays this far west of the wall line.
 const DEPLOY_DEPTH := 60.0
 const DEPLOY_WALL_GAP := 20.0
 
-## Formations and orders (legacy px / 20). Groups are the unit classes that take orders; the hero belongs to none.
-## offset: metres along the facing from the hero when following (negative = behind). flank: split left and right
-## of the other groups. A rank holds FORMATION_RANK units, FORMATION_FILE apart sideways, FORMATION_ROW apart in depth.
-const GROUPS := ["inf", "rng", "cav"]
-const GROUP_NAMES := { "inf": "Infantry", "rng": "Ranged", "cav": "Cavalry", "all": "All groups" } # "all": every group
-const FORMATION := {
-	"inf": { offset = 3.5 },
-	"rng": { offset = -3.0 },
-	"cav": { offset = 0.0, flank = true },
+## Troop classes (phase 7 Ruling 3): every troop's `cls` is a key here (the hero's "hero" and the structures' are not).
+## The groups that take orders are the classes; the hero belongs to none. name: the group's name. place: where the
+## computer stands the class (SideAI): "front" the line, "back" behind it (shooting), "flank" the riders' wings, "rear"
+## behind the back; behind: metres it stands behind its place's point (default 0). offset: metres along the facing from
+## the hero when following (negative = behind); flank: split left and right of the other groups. slot: its control group
+## at the start (Battle.group_slots; GROUP_ALL_SLOT is every group). post: a siege defender's start post (DEFAULT_POSTS).
+## walls: may stand on the wall-tops (WALL_GROUPS, STAIR_GROUPS); climbs: climbs ladders (CLIMB_GROUPS); gate_first: a besieger's
+## troop of the class under Charge goes for the standing gate before any foe (BattleSim._think, Ruling 12). The old three
+## come first: every loop over GROUPS keeps their order.
+const CLASSES := {
+	"inf": {
+		name = "Infantry",
+		place = "front",
+		offset = 3.5,
+		slot = 1,
+		post = "gate",
+		walls = true,
+		climbs = true,
+	},
+	"rng": {
+		name = "Ranged",
+		place = "back",
+		offset = -3.0,
+		slot = 2,
+		post = "walls",
+		walls = true,
+	},
+	"cav": {
+		name = "Cavalry",
+		place = "flank",
+		offset = 0.0,
+		flank = true,
+		slot = 3,
+		post = "keep",
+	},
+	"mage": {
+		name = "Mages",
+		place = "back",
+		behind = AI_MAGE_BEHIND,
+		offset = -7.0,
+		slot = 5,
+		post = "walls",
+		walls = true,
+	},
+	"siege": {
+		name = "Siege",
+		place = "rear",
+		behind = AI_SIEGE_BEHIND,
+		offset = -12.0,
+		slot = 6,
+		post = "keep",
+		gate_first = true,
+	},
 }
+const GROUP_ALL_SLOT := 4 # the control group of every class
+## Built from CLASSES (a const cannot call a function): the class keys in order, and each group's name ("all": every group).
+static var GROUPS: Array = _classes_with("")
+static var GROUP_NAMES: Dictionary = _group_names()
+## A rank holds FORMATION_RANK units, FORMATION_FILE apart sideways, FORMATION_ROW apart in depth.
 const FORMATION_RANK := 12 # the narrowest rank
 const FORMATION_ASPECT := 4.0 # a big block is about this much wider than deep: width = sqrt(n x aspect)
 const FORMATION_RANK_MAX := 60 # the widest rank, so 1500 men stand 60 wide, not 125 deep
@@ -550,10 +1022,118 @@ const FORMATION_TURN := 0.8 # share of the way the follow formation turns to the
 const SLOT_TOLERANCE := 0.3 # a unit this close to its slot is there
 const HOLD_ENGAGE := 8.0 # in formation a unit fights enemies within max(reach, this) of its slot
 const HOLD_MARGIN := 9.0 # a hold point is kept this far inside the arena edge (half a full rank)
-const WAR_CRY_TIME := 5.0 # attack speed doubled for this long
-const WAR_CRY_RADIUS := 20.0
-const WAR_CRY_WAIT := 20.0
-const AI_CLASS_DPS := { "inf": 1.0, "rng": 20.0, "cav": 0.5 } # a troop's damage per second counts this much by class in the computer's odds (the weights Tasks 7 to 9 were tuned with, rng doubled in phase 4 Task 3 because bows fire half as fast: a bow counts what it did; auto-resolve's own field weights, CampaignData.AUTO_FIELD_CLASS_DPS, are fitted to fought battles and moved in Task 11)
+## Timed effects (phase 7 Ruling 11). A unit carries its live effects, one entry per kind; applying one again refreshes its time, different kinds multiply (armour adds).
+## time: seconds it lasts. Fields (absent = no change): attack_speed (x, 2.0 = attacks twice as fast), dmg (x damage dealt), dmg_taken (x damage taken), armour (+ armour), speed (x), reach (x), morale_loss (x every morale loss).
+const EFFECTS := {
+	"war_cry": { time = 5.0, attack_speed = 2.0 },
+	"steadfast": { time = 8.0, armour = 2.0, morale_loss = 0.5 },
+	"rot": { time = 12.0, dmg = 0.6, dmg_taken = 1.4 },
+}
+## Hero abilities (a hero block lists its keys in `abilities`). name, icon (InkIcons key), radius: own units within it of the hero get `effect` (EFFECTS key), wait: seconds until the ability is ready again, desc: the help page's words, with the same numbers.
+const ABILITIES := {
+	"war_cry": {
+		name = "War cry",
+		icon = "war_cry",
+		radius = 20.0,
+		wait = 20.0,
+		effect = "war_cry",
+		desc = "troops within 20 m of the Captain attack twice as fast for 5 s (ready again after 20 s).",
+	},
+}
+
+const SPELL_WAIT := 0.5 # seconds a mage waits before it looks again when its spell has no target (or a blast would hit as many own troops as foes)
+## Spells (phase 7 Ruling 10), cast by a troop whose UNITS block has `spell`. kind: "heal" | "buff" | "area" | "curse". targets: how many own troops a heal mends; below: only troops under this health share; radius: metres of a buff or blast round its target; effect: an EFFECTS key it puts on; friendly: share of a blast's damage own troops take; morale: morale each foe hit loses; colour: the view's ring; ai_dps: what a cast gives on average per second (the computer's odds); desc: the help page's words.
+const SPELLS := {
+	"mend": {
+		name = "Mend",
+		kind = "heal",
+		targets = 3,
+		below = 0.95,
+		radius = 0.0,
+		effect = "",
+		friendly = 0.0,
+		morale = 0.0,
+		colour = Color("#ffd47a"),
+		ai_dps = 6.0, # half the measured 11-12 health/s: counted in full, the healers' side closes too early (mage_check 1/5, at 6.0 4/5)
+		desc = "heals the 3 most wounded own troops in reach (the Captain too, below 95 % health) by its power each, never above full health.",
+	},
+	"steadfast": {
+		name = "Steadfast",
+		kind = "buff",
+		targets = 1,
+		below = 1.0,
+		radius = 9.0,
+		effect = "steadfast",
+		friendly = 0.0,
+		morale = 0.0,
+		colour = Color("#9fc3ff"),
+		ai_dps = 0.0,
+		desc = "own troops within 9 m of the own troop nearest the foe get +2 armour and lose half as much morale for 8 s.",
+	},
+	"grave_fire": {
+		name = "Grave-fire",
+		kind = "area",
+		targets = 0,
+		below = 1.0,
+		radius = 3.25,
+		effect = "",
+		friendly = 0.5,
+		morale = 3.0,
+		colour = Color("#7fe05a"),
+		ai_dps = 7.0,
+		desc = "burns everyone within 3.25 m of a point just beyond the nearest foe in reach for its power (own troops x0.5) and shakes each foe hit (-3 morale); it waits while as many own troops stand there as foes.",
+	},
+	"rot": {
+		name = "Rot",
+		kind = "curse",
+		targets = 1,
+		below = 1.0,
+		radius = 0.0,
+		effect = "rot",
+		friendly = 0.0,
+		morale = 0.0,
+		colour = Color("#c27ee8"),
+		ai_dps = 3.5,
+		desc = "strikes the foe in reach with the most health (the Captain first, one not rotting yet) for its power; it then deals x0.6 and takes x1.4 damage for 12 s.",
+	},
+}
+
+
+## The ABILITIES blocks of unit block `key`, in the order its `abilities` lists them (none for a troop).
+static func abilities_of(key: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for a: String in UNITS[key].get("abilities", []):
+		out.append(ABILITIES[a])
+	return out
+
+
+## Every hero block's abilities, one entry each, in UNITS order (what the help page lists; the plates' first look).
+static func hero_abilities() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for u: String in UNITS:
+		if UNITS[u].cls == "hero":
+			for a in abilities_of(u):
+				if not out.has(a):
+					out.append(a)
+	return out
+
+
+## The product of `field` over the effects `keys` (keys of `table`, EFFECTS unless a test passes its own); an effect without
+## the field counts 1.0.
+static func effect_product(keys: Array, field: String, table := EFFECTS) -> float:
+	var m := 1.0
+	for k: String in keys:
+		m *= table[k].get(field, 1.0)
+	return m
+
+
+## The sum of `field` over the effects `keys`; an effect without the field counts 0.0.
+static func effect_sum(keys: Array, field: String, table := EFFECTS) -> float:
+	var m := 0.0
+	for k: String in keys:
+		m += table[k].get(field, 0.0)
+	return m
+const AI_CLASS_DPS := { "inf": 1.0, "rng": 20.0, "cav": 0.5, "mage": 1.0, "siege": 1.0 } # (phase 7 Ruling 17: a mage counts its spell's ai_dps, a sapper as infantry, an engine not at all: SideAI.power skips it) a troop's damage per second counts this much by class in the computer's odds (the weights Tasks 7 to 9 were tuned with, rng doubled in phase 4 Task 3 because bows fire half as fast: a bow counts what it did; auto-resolve's own field weights, CampaignData.AUTO_FIELD_CLASS_DPS, are fitted to fought battles and moved in Task 11)
 const AI_THINK_EVERY := 1.0 # seconds of sim time between a computer side's decisions
 ## The computer's field plan (phase 3, SideAI._field): it forms a line, shoots first and holds good ground. odds = its power over
 ## its foes' (SideAI.odds, Lanchester with AI_CLASS_DPS).
@@ -566,6 +1146,8 @@ const AI_HOLDER_STALL := 120.0 # the same for a strong holder at a river: it wai
 ## the battle pace a trickle of arrows kills a man every half minute and would keep two waiting sides waiting for ever).
 const AI_STALL_SHARE := 0.03
 const AI_RANGED_BEHIND := 6.0 # metres the ranged group stands behind the infantry's rear rank
+const AI_MAGE_BEHIND := 4.0 # metres mages stand behind the ranged (CLASSES.mage.behind)
+const AI_SIEGE_BEHIND := 12.0 # metres engines stand behind the ranged (CLASSES.siege.behind)
 const AI_WING_BEHIND := 10.0 # metres the cavalry's two wings stand behind the line's front when no wing point is free
 const AI_ADVANCE_STEP := 8.0 # metres the infantry's anchor moves towards the foe each second while advancing
 const AI_CHARGE_RANGE := 30.0 # an advancing side's infantry charge once its nearest foe is this close (the run-up)

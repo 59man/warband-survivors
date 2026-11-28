@@ -2,17 +2,37 @@ extends SceneTree
 ## Dev picture of UnitRenderer, not a test. Run on a virtual display (never on the desktop):
 ## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_units_shot.gd -- --out=build/shots/units.png [--action]
 ## Default: 60 units, all ten kinds, side 0 blue facing +X (left), side 1 red facing -X (right).
+## Models of NEW_MODELS that GameData.UNITS does not know yet (phase 7 until Task 6) are drawn too, from a stand-in unit
+## of the same class. With more than ten kinds the picture has two columns and four units per kind.
 ## --action: a few units mid-lunge, flashing and mid-death, plus selection rings.
+## --keys=a,b,c: only these kinds, one row each (a key whose model exists but that is not in GameData.UNITS yet is
+## drawn with the Recruit's numbers).
+
+
+## model key to the GameData.UNITS key whose stats stand in for it until the data has the new key
+const NEW_MODELS := {
+	swordsman = "recruit", halberdier = "spearman", crossbowman = "hunter", longbowman = "archer", outrider = "squire",
+	knight = "rider", lamp_sister = "hunter", chaplain = "hunter", ram = "spearman",
+}
+## The Beasts' ten models (phase 7 Task 13b), drawn only with --keys=... until their data blocks arrive (Task 13)
+const BEASTS := {
+	brute = "recruit", gorehorn = "recruit", bramblehide = "spearman", colossus = "spearman", horn_caller = "recruit",
+	centaur = "squire", centaur_lancer = "rider", centaur_bow = "squire", stampede_lord = "rider", war_hound = "squire",
+}
+const PER_COLUMN := 10
 
 
 func _initialize() -> void:
 	var out := "build/shots/units.png"
 	var action := false
+	var only: PackedStringArray = []
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.get_slice("=", 1)
 		elif a == "--action":
 			action = true
+		elif a.begins_with("--keys="):
+			only = a.get_slice("=", 1).split(",")
 	var cam := Camera3D.new()
 	cam.fov = 55.0
 	cam.rotation_degrees = Vector3(-55, 0, 0)
@@ -35,12 +55,32 @@ func _initialize() -> void:
 	r.setup([Color("#27365a"), Color("#62191a")] as Array[Color])
 	var units: Array[SimUnit] = []
 	var keys: Array = GameData.UNITS.keys().filter(func(k: String) -> bool: return not GameData.UNITS[k].get("structure", false))
+	for k in NEW_MODELS:
+		if not GameData.UNITS.has(k):
+			keys.append(k)
+	if not only.is_empty():
+		keys = Array(only)
+	var wide := keys.size() > PER_COLUMN
 	var id := 0
 	for k in keys.size():
+		var col := k / PER_COLUMN
 		for i in 6:
 			var side := i / 3
 			var x := (-9.0 + i * 2.0) if side == 0 else (9.0 - (5 - i) * 2.0)
-			var u := SimUnit.from_data(keys[k], side, Vector2(x, (k - 4.5) * 2.2), id)
+			var y := (k % PER_COLUMN - 4.5) * 2.2
+			if wide: # two blue and two red per kind (the others wait far off the picture), a wide engine only one per side
+				x = (-6.0 if i == 0 else -4.0 if i == 1 else 4.0 if i == 3 else 6.0 if i == 4 else 500.0) + (col - 0.5) * 17.0
+				if keys[k] in ["ram", "martyr_ram"] and (i == 1 or i == 4):
+					x = 500.0
+				if keys[k] in ["ram", "martyr_ram"]:
+					x += -1.0 if i == 0 else 1.0
+			if keys[k] == "colossus" and not wide and i % 3 != 0: # one huge creature per side, not three on top of each other
+				x = 500.0
+			var stat: String = NEW_MODELS.get(keys[k], BEASTS.get(keys[k], keys[k]))
+			if not GameData.UNITS.has(stat): # a new key with no stand-in yet: the Recruit's numbers
+				stat = "recruit"
+			var u := SimUnit.from_data(stat, side, Vector2(x, y), id)
+			u.key = keys[k]
 			u.facing = Vector2.RIGHT if side == 0 else Vector2.LEFT
 			units.append(u)
 			id += 1

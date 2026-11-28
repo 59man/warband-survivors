@@ -247,11 +247,16 @@ func test_watched_battle_ignores_orders():
 
 func test_halt_follow_and_default_selection_is_all():
 	var b := start("skirmish")
+	var groups := GameData.GROUPS.filter(
+		func(g: String) -> bool:
+			return b.sim.group_count(0, g) > 0,
+	)
+	T.eq(groups, ["inf", "rng", "cav"], "the skirmish has the old three")
 	press(KEY_F4)
-	for g in GameData.GROUPS:
+	for g in groups:
 		T.eq(b.sim.order_of(0, g), BattleSim.Order.HOLD, "halted " + g)
 	press(KEY_F2)
-	for g in GameData.GROUPS:
+	for g in groups:
 		T.eq(b.sim.order_of(0, g), BattleSim.Order.FOLLOW, "following " + g)
 
 
@@ -304,10 +309,10 @@ func test_gamepad_hold_at_crosshair():
 func test_ability_key():
 	var b := start("skirmish")
 	press(KEY_G)
-	T.ok(b.sim.sides[0].ability_wait > 0.0, "war cry used")
+	T.ok(b.sim.ability_wait(0, 0) > 0.0, "war cry used")
 	var c := start("skirmish")
 	press(KEY_SPACE)
-	T.eq(c.sim.sides[0].ability_wait, 0.0, "Space is the range overlay now, not the war cry")
+	T.eq(c.sim.ability_wait(0, 0), 0.0, "Space is the range overlay now, not the war cry")
 
 
 func test_hud_status_and_menu_text():
@@ -693,10 +698,11 @@ func test_a_dead_unit_drops_out_of_a_group():
 
 func test_default_groups_are_the_class_groups():
 	var b := start("skirmish")
-	var names: Array = GameData.GROUPS + ["all"]
-	for i in 4:
-		press(KEY_1 + i)
-		T.eq(b.selection, b.sim.group_ids(0, names[i]), "key %d is %s" % [i + 1, names[i]])
+	var names := GameData.default_slots()
+	for n: int in names:
+		press(KEY_0 + n)
+		T.eq(b.selection, b.sim.group_ids(0, names[n]), "key %d is %s" % [n, names[n]])
+	press(KEY_4)
 	T.eq(b.selected_group, "all", "key 4 follows all")
 
 
@@ -1029,7 +1035,7 @@ func test_the_foes_ranged_reach_is_shown_apart_and_the_hero_aura_too():
 		T.ok(b.sim.units[r.unit].side != 0, "a foe ring belongs to another side")
 	var aura := rings_of(b, "aura")
 	T.eq(aura.size(), 1, "one war cry ring")
-	T.eq(aura[0].r, GameData.WAR_CRY_RADIUS, "of the war cry radius")
+	T.eq(aura[0].r, GameData.MORALE.hero_aura_radius, "of the war cry radius")
 
 
 func test_no_hero_no_aura():

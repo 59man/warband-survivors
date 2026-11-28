@@ -47,11 +47,13 @@ func test_bows_shoot_slowly() -> void: # owner 2026-11-21: slower than phase 4's
 	T.near(GameData.UNITS.shooter.attack_time, 3.0, 0.0001, "hexer")
 
 
+## A tier 3 shooter is the exception by design (design.md: "90 m is kept for a tier-3 shooter"; phase 7 Ruling 6, the Longbowman).
 func test_tower_outranges_every_bow() -> void:
 	for k: String in GameData.UNITS:
 		var d: Dictionary = GameData.UNITS[k]
-		if not d.get("structure", false) and d.get("min_reach", 0.0) > 0.0:
+		if not d.get("structure", false) and d.get("min_reach", 0.0) > 0.0 and d.get("tier", 1) < 3:
 			T.ok(GameData.UNITS.tower.reach > d.reach, "a tower outranges the " + k)
+	T.ok(GameData.UNITS.longbowman.reach > GameData.UNITS.tower.reach, "the tier 3 Longbowman outranges a tower (Ruling 6)")
 
 
 ## No shooter starts inside its reach of a foe: every battle size, and the smallest campaign field battle.
@@ -76,7 +78,10 @@ func test_ranged_units_have_min_reach_and_melee_dmg() -> void:
 		var u := SimUnit.from_data(k, 0, Vector2.ZERO, 0)
 		if u.ranged:
 			T.eq(u.min_reach, 4.0, k + " min_reach")
-			T.near(u.melee_dmg, 0.4 * GameData.dmg_of(d), 0.0001, k + " melee_dmg is 0.4 x dmg")
+			if u.spell != "": # a mage's dmg is its spell's power; its melee is a dagger of its own (phase 7 Ruling 8)
+				T.ok(u.melee_dmg > 0.0, k + " has a dagger")
+			else:
+				T.near(u.melee_dmg, 0.4 * GameData.dmg_of(d), 0.0001, k + " melee_dmg is 0.4 x dmg")
 		else:
 			T.eq(u.min_reach, 0.0, k + " melee has no min_reach")
 

@@ -33,6 +33,8 @@ const PLACE_JITTER := 0.2
 const PLACE_EDGE := 0.7 # metres kept free along the walls when a siege garrison is laid out
 const GATE_HOLD_OFF := 3.0 # metres inside the gate a hold ordered into its cells stands (so the band is not shoved back into them)
 const MIN_PLACE_SPACING := 0.9 # closest a siege garrison is packed inside the walls, metres
+const OWN_SPELLS: Array[String] = ["heal", "buff"] # spell kinds aimed at own troops: under Charge their mage follows the fight (_follow_fight)
+const SPELL_EDGE := 1.0 # metres added to a spell's search round its centre, so a unit whose edge is in reach is found (no unit is wider)
 
 var units: Array[SimUnit] = []
 var sides: Array[SimSide] = []
@@ -40,6 +42,7 @@ var arena: Rect2
 var terrain: Array[Dictionary] = []
 var time := 0.0
 var rng := RandomNumberGenerator.new()
+var _size := 1.0 # BattleSetup.size: an engine's blow on a gate scales with it, its count does not (BattleSetup._scaled)
 ## Filled during a step, emptied at the start of the next. Spawn events from _init and from spawn() calls
 ## between steps are cleared by the next step() unseen, so a view builds its first picture from `units`.
 var events: Array[Dictionary] = []
@@ -93,6 +96,7 @@ var _deaths: Array[Vector2] = [] # (sim time, side) of every death of the last A
 
 var _step_index := 0
 var _ai_steps := roundi(GameData.AI_THINK_EVERY / STEP)
+var _fx_units: Array[SimUnit] = [] # the units that carry a timed effect, in id order (apply_effect, _fx_step)
 var _orders_dirty := false # an order changed: slots are recomputed and every unit re-thinks in the next step
 var _rethink := false
 var _ai_due := { } # side index to true: a unit spawned for a computer side, which decides again this step
@@ -161,6 +165,7 @@ var _plain := false # set by _nearest_foe: _nearest does not prefer ranged foes 
 
 func _init(setup: BattleSetup) -> void:
 	rng.seed = setup.seed
+	_size = setup.size
 	var ats: Array[Vector2] = []
 	arena = setup.arena
 	blocks = setup.blocks
@@ -273,6 +278,7 @@ func _notification(what: int) -> void:
 
 func step() -> void:
 	events.clear()
+	_fx_step()
 	_spawn_waves()
 	var t0 := Time.get_ticks_usec() if profile else 0
 	_build_grids()
@@ -306,6 +312,8 @@ func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 	var r: float = GameData.UNITS[key].radius
 	var p := pos.clamp(arena.position + Vector2(r, r), arena.end - Vector2(r, r))
 	var u := SimUnit.from_data(key, side, p, units.size())
+	if u.engine:
+		u.gate_mult *= _size # the gate's hp is the campaign's times the size, so one ram takes as long at every size
 	if not u.structure and side < sides.size(): # its side's smithy armours every troop and the Captain, not a gate or tower
 		u.armour += sides[side].smithy
 	if nav != null and not u.structure and nav_for(side).is_blocked(p): # a gate stands in blocked ground on purpose
@@ -330,7 +338,7 @@ func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 	_pos.append(u.pos)
 	_dead.append(0)
 	_side.append(side)
-	_is_rng.append(1 if u.cls == "rng" else 0)
+	_is_rng.append(1 if u.cls == "rng" or u.mage else 0) # cavalry hunts shooters and mages (CAV_PREFERS_RANGED)
 	_rad.append(u.radius)
 	_wall.append(0)
 	if u.cls in GameData.GROUPS:
@@ -394,7 +402,7 @@ func order_units(
 	_new_band(side, own, order, p, f, width, shape)
 
 
-## Give `order` to a group ("inf", "rng", "cav" or "all"): order_units on its living units.
+## Give `order` to a group (a GameData.CLASSES key or "all"): order_units on its living units.
 func give_order(side: int, group: String, order: int, point := Vector2.ZERO) -> void:
 	order_units(side, group_ids(side, group), order, point)
 
@@ -403,7 +411,15 @@ func give_order(side: int, group: String, order: int, point := Vector2.ZERO) -> 
 ## on a wall unless `with_wall`: a person's selection has them (they take orders: wall_order, or down the stairs), the
 ## computer's group orders leave its wall posts alone.
 func group_ids(side: int, group: String, with_wall := false) -> Array[int]:
-	var gs := _groups(group)
+	return _class_ids(side, _groups(group), with_wall)
+
+
+## Living units of every class of `place` (GameData.class_of_place: "front", "back", "flank", "rear"), as group_ids.
+func place_ids(side: int, place: String, with_wall := false) -> Array[int]:
+	return _class_ids(side, GameData.class_of_place(place), with_wall)
+
+
+func _class_ids(side: int, gs: Array, with_wall: bool) -> Array[int]:
 	var out: Array[int] = []
 	for u in units:
 		if u.side == side and not u.dead and not u.routed and (with_wall or not _wall[u.id]) and u.cls in gs:
@@ -767,18 +783,69 @@ func set_hero_move(side: int, dir: Vector2) -> void:
 		h.door = -1
 
 
-## War cry: own units within WAR_CRY_RADIUS of the hero attack twice as fast for WAR_CRY_TIME.
-## False if the side has no living hero or the cry is not ready.
-func use_ability(side: int) -> bool:
+## The hero's ability `k` (GameData.ABILITIES, listed in its unit block's `abilities`): own units within its `radius` of the
+## hero get its `effect` (the war cry: they attack twice as fast for 5 s). False if the side has no living hero, has no
+## ability `k` or it is not ready (one wait per ability).
+func use_ability(side: int, k := 0) -> bool:
 	var s := sides[side]
-	if s.hero == null or s.hero.dead or s.ability_wait > 0.0:
+	if s.hero == null or s.hero.dead or ability_wait(side, k) > 0.0:
 		return false
-	s.ability_wait = GameData.WAR_CRY_WAIT
-	var r2 := GameData.WAR_CRY_RADIUS * GameData.WAR_CRY_RADIUS
+	var keys: Array = GameData.UNITS[s.hero.key].get("abilities", [])
+	if k < 0 or k >= keys.size():
+		return false
+	var a: Dictionary = GameData.ABILITIES[keys[k]]
+	while s.ability_waits.size() <= k: # a new ability starts ready; the others keep their waits
+		s.ability_waits.append(0.0)
+	s.ability_waits[k] = a.wait
+	var r2: float = a.radius * a.radius
 	for u in units:
 		if u.side == side and not u.dead and u.pos.distance_squared_to(s.hero.pos) < r2:
-			u.buff_time = GameData.WAR_CRY_TIME
+			apply_effect(u, a.effect)
 	return true
+
+
+## Seconds until ability `k` of `side`'s hero is ready (0 when ready or when there is no such ability).
+func ability_wait(side: int, k: int) -> float:
+	var w: Array = sides[side].ability_waits
+	return w[k] if k >= 0 and k < w.size() else 0.0
+
+
+## Puts effect `key` (GameData.EFFECTS) on `u`: a new kind is added, one it already carries gets its time refreshed (no
+## stacking); different kinds multiply (SimUnit.refresh_fx). `_fx_units` keeps the carriers in id order.
+func apply_effect(u: SimUnit, key: String) -> void:
+	if u.dead or u.engine or u.structure: # engines and gates are never buffed (the war cry, a mage's spell, a rot)
+		return
+	if u.fx.is_empty():
+		_fx_units.append(u)
+		if _fx_units.size() > 1 and _fx_units[-2].id > u.id:
+			_fx_units.sort_custom(func(a: SimUnit, b: SimUnit) -> bool: return a.id < b.id)
+	u.fx[key] = GameData.EFFECTS[key].time
+	u.refresh_fx()
+	_set_mods(u)
+
+
+## One step of every live effect, in id order: time runs down, an effect whose time is up ends on this step (its
+## multipliers are gone before the unit acts), the dead drop theirs. Only carriers are visited.
+func _fx_step() -> void:
+	if _fx_units.is_empty():
+		return
+	var live: Array[SimUnit] = []
+	for u in _fx_units:
+		if u.dead:
+			u.fx.clear()
+			continue
+		var ended := false
+		for k: String in u.fx.keys():
+			u.fx[k] -= STEP
+			if u.fx[k] <= 0.0:
+				u.fx.erase(k)
+				ended = true
+		if ended:
+			u.refresh_fx()
+			_set_mods(u)
+		if not u.fx.is_empty():
+			live.append(u)
+	_fx_units = live
 
 
 func group_count(side: int, group: String) -> int:
@@ -820,7 +887,8 @@ func _group_counts(side: int) -> Dictionary:
 ## Computer sides decide once per AI_THINK_EVERY; slots are refreshed every think cycle and when an order changed.
 func _orders_phase() -> void:
 	for s in sides:
-		s.ability_wait = maxf(s.ability_wait - STEP, 0.0)
+		for k in s.ability_waits.size():
+			s.ability_waits[k] = maxf(s.ability_waits[k] - STEP, 0.0)
 	var every := _step_index % _ai_steps == 0
 	for s in sides:
 		if s.controller == "ai" and (every or _ai_due.has(s.index)):
@@ -872,11 +940,11 @@ func alive(side: int) -> Array[SimUnit]:
 	)
 
 
-## Sides that still count: units still fighting (not dead, routed or a gate) or wave units still to spawn.
+## Sides that still count: units still fighting (not dead, routed, a gate or an engine) or wave units still to spawn.
 func _sides_in_play() -> Dictionary:
 	var in_play := { }
 	for u in units:
-		if not u.dead and not u.structure and not u.routed:
+		if not u.dead and not u.structure and not u.routed and not u.engine:
 			in_play[u.side] = true
 	for w in _waves:
 		if not w.keys.is_empty():
@@ -950,16 +1018,17 @@ func result() -> BattleResult:
 	for u in units:
 		if u.structure:
 			continue
-		var d: Dictionary = r.losses[u.side] if u.dead and not u.fled else r.survivors[u.side] # fled and routed units survive
+		var lost := (u.dead and not u.fled) or (u.engine and r.winner != u.side) # fled and routed units survive; a beaten side's engines do not
+		var d: Dictionary = r.losses[u.side] if lost else r.survivors[u.side]
 		d[u.key] = d.get(u.key, 0) + 1
 	return r
 
 
-## Units of `side` still fighting: not dead, routed or a structure (the hero counts).
+## Units of `side` still fighting: not dead, routed, a structure or an engine (the hero counts).
 func fighting(side: int) -> int:
 	var n := 0
 	for u in units:
-		if u.side == side and not u.dead and not u.structure and not u.routed:
+		if u.side == side and not u.dead and not u.structure and not u.routed and not u.engine:
 			n += 1
 	return n
 
@@ -986,7 +1055,6 @@ func state_hash() -> int:
 
 func _update(u: SimUnit) -> void:
 	u.cooldown -= STEP
-	u.buff_time -= STEP
 	u.rest -= STEP
 	var think := _rethink or (_step_index + u.id) % THINK_EVERY == 0
 	if u.target != null and u.target.dead:
@@ -1030,16 +1098,22 @@ func _update(u: SimUnit) -> void:
 	if t != null:
 		var rch := _reach[u.id]
 		var dist := u.pos.distance_to(t.pos)
+		# an engine stops with the gate's edge in reach: no crowd presses it on, and a second one finds room beside it
+		var stop := (rch + t.radius) * STOP_AT if u.engine else rch * STOP_AT
 		if (
-			(dist > rch * STOP_AT or u.blocked)
+			(dist > stop or u.blocked)
 			and (u.mode == Mode.FREE or (u.mode == Mode.FORMATION and not u.ranged))
 		):
 			vel = u.pos.direction_to(t.pos if via == Vector2.INF else via) * speed
-		if u.cooldown <= 0.0 and dist <= rch + t.radius:
+		if u.cooldown <= 0.0 and dist <= rch + t.radius and not u.mage:
 			if not u.ranged or can_shoot(u, t):
 				_hit(u, t)
 			else:
 				_reshoot(u)
+	if u.mage and u.cooldown <= 0.0:
+		var cast := not u.routed and _cast(u) # a mage casts first; it stabs only when it has nothing to cast
+		if not cast and t != null and hits_melee(u, t):
+			_hit(u, t)
 	if vel != Vector2.ZERO:
 		u.facing = vel.normalized()
 	elif t != null and t.pos != u.pos:
@@ -1071,6 +1145,11 @@ func _update_up(u: SimUnit, t: SimUnit) -> void:
 		_walk_wall(u, t)
 	elif u.pos.distance_to(u.slot) > GameData.SLOT_TOLERANCE:
 		_walk_wall(u, null)
+	elif u.mage: # a mage casts from its wall place
+		if t != null and t.pos != u.pos:
+			u.facing = u.pos.direction_to(t.pos)
+		if u.cooldown <= 0.0 and not u.routed:
+			_cast(u)
 	elif t != null:
 		if t.pos != u.pos:
 			u.facing = u.pos.direction_to(t.pos)
@@ -1125,12 +1204,12 @@ func _update_tower(t: SimUnit) -> void:
 
 
 func _set_mods(u: SimUnit) -> void:
-	_speed[u.id] = u.speed * u.mods.get("speed", 1.0) * (
-		u.mods.get("cav_speed", 1.0) if u.cls == "cav" else 1.0
-	)
+	var m := u.mods # locals and one write each: this runs at every think of every unit
+	var sp: float = u.speed * m.get("speed", 1.0) * (m.get("cav_speed", 1.0) if u.cls == "cav" else 1.0)
 	if u.shape != "line":
-		_speed[u.id] *= GameData.SHAPES[u.shape].get("speed", 1.0)
-	_reach[u.id] = u.reach * (u.mods.get("range", 1.0) if u.ranged else 1.0)
+		sp *= GameData.SHAPES[u.shape].get("speed", 1.0)
+	_speed[u.id] = sp * u.fx_speed
+	_reach[u.id] = u.reach * (m.get("range", 1.0) if u.ranged else 1.0) * u.fx_reach
 
 
 ## A shot is ready but its line is blocked by a wall: aim at the nearest enemy it can shoot instead (fires next step), or,
@@ -1179,7 +1258,7 @@ func _hit(u: SimUnit, t: SimUnit) -> void:
 	u.blocked = false
 	if u.ranged and not melee and over_wall(u, t):
 		dmg *= GameData.ARC_DMG
-	u.cooldown = u.attack_time * (0.5 if u.buff_time > 0.0 else 1.0)
+	u.cooldown = u.attack_time * u.fx_attack
 	u.run = 0.0
 	u.rest = GameData.CHARGE_REST
 	events.append(
@@ -1269,7 +1348,7 @@ func _open_gate(cause: String) -> void:
 func _shake(u: SimUnit, by: float) -> void:
 	if u.dead or u.routed or u.max_morale <= 0.0:
 		return
-	u.morale = maxf(u.morale - by * GameData.MORALE.loss_scale, 0.0)
+	u.morale = maxf(u.morale - by * GameData.MORALE.loss_scale * u.fx_morale, 0.0)
 	if u.morale <= 0.0:
 		_break(u)
 
@@ -1313,14 +1392,14 @@ func _shake_near(side: int, at: Vector2, r: float, by: float, rout: bool) -> voi
 func _morale_step(u: SimUnit) -> void:
 	var rate := 0.0
 	if _near_foes >= GameData.MORALE.outnumber_min and _near_foes >= GameData.MORALE.outnumber_ratio * _near_friends:
-		rate -= GameData.MORALE.outnumber_rate * GameData.MORALE.loss_scale / GameData.BATTLE_PACE
+		rate -= GameData.MORALE.outnumber_rate * GameData.MORALE.loss_scale / GameData.BATTLE_PACE * u.fx_morale
 	if u.morale < u.max_morale:
 		if _calm(u):
 			rate += GameData.MORALE.recover_rate
 		var h := sides[u.side].hero
 		if (
 			h != null and not h.dead
-			and u.pos.distance_squared_to(h.pos) <= GameData.WAR_CRY_RADIUS * GameData.WAR_CRY_RADIUS
+			and u.pos.distance_squared_to(h.pos) <= GameData.MORALE.hero_aura_radius * GameData.MORALE.hero_aura_radius
 		):
 			rate += GameData.MORALE.hero_aura_rate / GameData.BATTLE_PACE
 	if rate != 0.0:
@@ -2323,6 +2402,17 @@ func _think(u: SimUnit) -> void:
 		u.mode = Mode.HERO if steered else Mode.FORMATION # FORMATION: he is ranged, keeps walking to his slot, the door
 		var t := _nearest(u, u.pos)
 		u.target = t if t != null and u.pos.distance_to(t.pos) <= rch + t.radius else null
+	elif (
+		gate != null and not gate.dead and u.side != defender
+		and GameData.CLASSES.get(u.cls, { }).get("gate_first", false) and _charging(u)
+	): # phase 7 Ruling 12: under Charge a besieger's siege troops go for the standing gate first
+		u.mode = Mode.FREE
+		u.target = gate
+	elif u.engine: # hits only structures: holds its slot, and under Charge with no gate to batter stands where it is
+		u.mode = Mode.FORMATION
+		u.target = null
+		if _charging(u):
+			u.slot = u.pos
 	elif u.went_down and gate != null and not gate.dead:
 		# in the town with the gate shut: fights the foe nearest the inner gate point within GATE_OPEN_R of it (or within
 		# its own distance from it, on the way there), else goes there to open it
@@ -2360,6 +2450,8 @@ func _think(u: SimUnit) -> void:
 			and not inner.has_point(t.pos) and u.pos.distance_to(t.pos) > rch + t.radius
 		):
 			u.target = null
+		if u.target != null and u.mage and GameData.SPELLS[u.spell].kind in OWN_SPELLS:
+			_follow_fight(u)
 	_push[u.id] = _crowd_push(u)
 	if morale_on and u.max_morale > 0.0 and (_step_index + u.id) % THINK_EVERY == 0:
 		_morale_step(u)
@@ -2384,9 +2476,191 @@ func _think(u: SimUnit) -> void:
 		_via[u.id] = w
 
 
+## True when `u` is in no band or its band charges.
+func _charging(u: SimUnit) -> bool:
+	return u.band == -1 or sides[u.side].bands[u.band].order == Order.CHARGE
+
+
+## A healer or support mage under Charge (phase 7 Ruling 10) follows the fight but never charges: it walks to half its
+## reach of the own troop nearest its nearest foe (`u.target`, kept for its dagger) and stands there.
+func _follow_fight(u: SimUnit) -> void:
+	var a := _nearest_foe(u.target, u.target.pos) # ponytail: the foe's nearest foe; with three or more sides it may be a third side's troop
+	if a == null:
+		return
+	var r := _reach[u.id] * 0.5
+	u.mode = Mode.FORMATION # walks to its slot as a ranged unit holding does
+	u.slot = u.pos if u.pos.distance_to(a.pos) <= r else a.pos + a.pos.direction_to(u.pos) * r
+
+# ---------- spells ----------
+
+
+## Casts `u`'s spell (GameData.SPELLS, phase 7 Ruling 10) if it has a target now: at once, as an arrow lands, then it
+## waits its attack_time (times its effects, as a shot). With no target, or a blast that would hit as many own troops
+## as foes, it looks again after GameData.SPELL_WAIT. Targets are chosen and hit in id order. Each cast adds `spell`
+## events {kind, spell, at, radius, side, caster, target, amount (damage done to foes or health given), harm (a blast's damage to own troops)}: one per mended troop,
+## else one. False when it did not cast.
+func _cast(u: SimUnit) -> bool:
+	var sp: Dictionary = GameData.SPELLS[u.spell]
+	var rch := _reach[u.id]
+	var done := false
+	match sp.kind:
+		"heal":
+			done = _cast_heal(u, sp, rch)
+		"buff":
+			done = _cast_buff(u, sp, rch)
+		"area":
+			done = _cast_area(u, sp, rch)
+		"curse":
+			done = _cast_curse(u, sp, rch)
+	u.cooldown = u.attack_time * u.fx_attack if done else GameData.SPELL_WAIT
+	return done
+
+
+## Living units whose edge is within `r` of `c`, in id order: `which` 1 own troops of `side`, -1 its foes, 0 everyone.
+## Never a structure (the crowd grid holds none).
+func _spell_ids(c: Vector2, r: float, side: int, which: int) -> Array[int]:
+	var out: Array[int] = []
+	for i in _ids_near(c, r + SPELL_EDGE):
+		if (which == 0 or (_side[i] == side) == (which > 0)) and _pos[i].distance_to(c) <= r + _rad[i]:
+			out.append(i)
+	out.sort()
+	return out
+
+
+## Heal: the `targets` own troops in reach under `below` of their health (the Captain too; never an engine) with the
+## lowest health share get the mage's power back each, never above full.
+func _cast_heal(u: SimUnit, sp: Dictionary, rch: float) -> bool:
+	var hurt: Array[SimUnit] = []
+	for i in _spell_ids(u.pos, rch, u.side, 1):
+		var t := units[i]
+		if not t.engine and t.hp < t.max_hp * sp.below:
+			hurt.append(t)
+	if hurt.is_empty():
+		return false
+	hurt.sort_custom(
+		func(a: SimUnit, b: SimUnit) -> bool:
+			var sa := a.hp / a.max_hp
+			var sb := b.hp / b.max_hp
+			return sa < sb or (sa == sb and a.id < b.id)
+	)
+	for t in hurt.slice(0, sp.targets):
+		var gain := minf(u.dmg, t.max_hp - t.hp)
+		t.hp += gain
+		_spell_event(u, t, 0.0, gain)
+	return true
+
+
+## Buff: the own troop in reach nearest the mage's nearest foe, and every own troop within `radius` of it, get `effect`.
+func _cast_buff(u: SimUnit, sp: Dictionary, rch: float) -> bool:
+	var f := _nearest_foe(u, u.pos)
+	if f == null:
+		return false
+	var best: SimUnit = null
+	var bd := INF
+	for i in _spell_ids(u.pos, rch, u.side, 1):
+		var d := _pos[i].distance_squared_to(f.pos)
+		if d < bd:
+			bd = d
+			best = units[i]
+	if best == null:
+		return false
+	for i in _spell_ids(best.pos, sp.radius, u.side, 1):
+		apply_effect(units[i], sp.effect)
+	_spell_event(u, best, sp.radius, 0.0)
+	return true
+
+
+## Area: the blast lands `radius` beyond the nearest foe in reach, seen from the mage (that foe on its near edge, the rest
+## in the foe's ranks behind it: centred on the foe itself a blast in a melee would mostly find own men, measured in Task 4).
+## Everyone within `radius` of that point on the foe's level (ground, wall-top or ladder) takes the power (own troops x
+## `friendly`), each foe hit loses `morale`; skipped while own troops there are as many as foes.
+func _cast_area(u: SimUnit, sp: Dictionary, rch: float) -> bool:
+	var f := _nearest_foe(u, u.pos, rch + CELL)
+	if f == null or u.pos.distance_to(f.pos) > rch + f.radius or not can_shoot(u, f): # never through a standing wall
+		return false
+	var c: Vector2 = f.pos + u.pos.direction_to(f.pos) * sp.radius
+	var ids: Array[int] = []
+	var own := 0
+	for i in _spell_ids(c, sp.radius, u.side, 0):
+		if _wall[i] == _wall[f.id]:
+			ids.append(i)
+			own += 1 if _side[i] == u.side else 0
+	if own * 2 >= ids.size():
+		return false
+	var done := 0.0
+	var harm := 0.0
+	for i in ids:
+		var t := units[i]
+		var foe := t.side != u.side
+		var d := Combat.spell_damage(u, t, u.dmg * (1.0 if foe else sp.friendly))
+		if foe:
+			done += d
+		else:
+			harm += d
+		t.hp -= d
+		if t.hp <= 0.0:
+			_die(t)
+		elif foe and morale_on and sp.morale > 0.0:
+			_shake(t, sp.morale)
+	_spell_event(u, f, sp.radius, done, harm, c)
+	return true
+
+
+## Curse: the foe in reach not yet under `effect` (all are: the best of them again) with the most health, the Captain
+## first, the nearest of equals, takes the power and then the effect.
+func _cast_curse(u: SimUnit, sp: Dictionary, rch: float) -> bool:
+	var best: SimUnit = null
+	for i in _spell_ids(u.pos, rch, u.side, -1):
+		var t := units[i]
+		if can_shoot(u, t) and (best == null or _cursed_before(t, best, sp.effect, u.pos)): # never through a standing wall
+			best = t
+	if best == null:
+		return false
+	var d := Combat.spell_damage(u, best, u.dmg)
+	best.hp -= d
+	_spell_event(u, best, 0.0, d)
+	if best.hp <= 0.0:
+		_die(best)
+	else:
+		apply_effect(best, sp.effect)
+	return true
+
+
+## Whether a curse from `from` takes `a` before `b`: not yet cursed, then the Captain, then more max health, then nearer.
+static func _cursed_before(a: SimUnit, b: SimUnit, effect: String, from: Vector2) -> bool:
+	if a.fx.has(effect) != b.fx.has(effect):
+		return not a.fx.has(effect)
+	if (a.cls == "hero") != (b.cls == "hero"):
+		return a.cls == "hero"
+	if a.max_hp != b.max_hp:
+		return a.max_hp > b.max_hp
+	var da := from.distance_squared_to(a.pos)
+	var db := from.distance_squared_to(b.pos)
+	return da < db or (da == db and a.id < b.id)
+
+
+## `at`: where the ring is drawn (INF: on the target).
+func _spell_event(u: SimUnit, t: SimUnit, radius: float, amount: float, harm := 0.0, at := Vector2.INF) -> void:
+	events.append(
+		{
+			kind = "spell",
+			spell = u.spell,
+			at = t.pos if at == Vector2.INF else at,
+			radius = radius,
+			side = u.side,
+			caster = u.id,
+			target = t.id,
+			amount = amount,
+			harm = harm,
+		}
+	)
+
+
 ## Push away from the overlapping units of `u`'s side on the same level (the ground, a wall-top or a ladder). Also
 ## counts the foes and friends (not itself) in the 3x3 cells round it into _near_foes / _near_friends.
 func _crowd_push(u: SimUnit) -> Vector2:
+	if u.engine:
+		return _engine_push(u)
 	var push := Vector2.ZERO
 	var c := _cell(u.pos, CELL)
 	var id := u.id
@@ -2412,6 +2686,42 @@ func _crowd_push(u: SimUnit) -> Vector2:
 				var d := pos - _pos[o]
 				var m := rad + _rad[o]
 				if d.length_squared() < m * m:
+					push += (d.normalized()
+						if d != Vector2.ZERO
+						else Vector2.RIGHT.rotated(rng.randf() * TAU))
+	_near_foes = foes
+	_near_friends = friends
+	return push
+
+
+## _crowd_push for an engine: own troops smaller than it make way for it (they are pushed off it); it rolls on. A copy of
+## the loop of _crowd_push with that one extra test, so the hot loop of every other unit does not carry it.
+func _engine_push(u: SimUnit) -> Vector2:
+	var push := Vector2.ZERO
+	var c := _cell(u.pos, CELL)
+	var id := u.id
+	var side := u.side
+	var pos := u.pos
+	var rad := u.radius
+	var level := _wall[id]
+	var walled := _walled # locals: the loop below is hot
+	var foes := 0
+	var friends := 0
+	for x in range(maxi(c.x - 1, 0), mini(c.x + 2, _gw)):
+		for y in range(maxi(c.y - 1, 0), mini(c.y + 2, _gh)):
+			var i := _ghead[y * _gw + x]
+			while i != -1:
+				var o := i
+				i = _gnext[i]
+				if o == id or _dead[o] or (walled and _wall[o] != level):
+					continue
+				if _side[o] != side:
+					foes += 1
+					continue
+				friends += 1
+				var d := pos - _pos[o]
+				var m := rad + _rad[o]
+				if d.length_squared() < m * m and _rad[o] >= rad:
 					push += (d.normalized()
 						if d != Vector2.ZERO
 						else Vector2.RIGHT.rotated(rng.randf() * TAU))

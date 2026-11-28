@@ -37,7 +37,7 @@ static func _defend(sim: BattleSim, side: int) -> void:
 	var ground := 0
 	var inner := 0
 	for u in sim.units:
-		if u.dead or u.structure:
+		if u.dead or u.structure or u.engine: # an engine at the keep holds no ground
 			continue
 		if u.side == side:
 			ground += 0 if u.on_wall else 1
@@ -76,7 +76,7 @@ static func _help_ladders(sim: BattleSim, side: int) -> void:
 				break
 		if not threat:
 			continue
-		var inf := sim.group_ids(side, "inf")
+		var inf := sim.place_ids(side, "front")
 		var n := mini(GameData.AI_LADDER_HELP, inf.size() - 1)
 		if n <= 0:
 			return
@@ -89,48 +89,52 @@ static func _help_ladders(sim: BattleSim, side: int) -> void:
 ## ranged troops hold outside at a share of their reach from the gate and shoot the wall, cavalry waits CAV_WAIT metres out (with no infantry left outside the walls it batters the gate itself). Once it is broken or there is
 ## none: infantry and cavalry charge (through the gap) while defenders stand on the ground, then hold the keep's yard
 ## (holding it beside the defenders' own hold stalled a 2000-man siege for 15 minutes); ranged troops charge. With no
-## melee troops left the ranged troops charge too.
+## melee troops left the ranged troops charge too. Siege troops (place "rear") charge from the start: they go for the standing
+## gate first (BattleSim._think), the engines stop when it is down (phase 7 Ruling 12).
 static func _attack(sim: BattleSim, side: int) -> void:
+	_order_place(sim, side, "rear", BattleSim.Order.CHARGE)
 	var melee := 0
-	var reach := INF # the shortest reach in the ranged group
+	var reach := { } # class to the shortest reach of its units, for the classes that stand back (the ranged, the mages)
 	var ground := 0 # living defenders not on a wall
 	for u in sim.units:
 		if u.dead or u.structure:
 			continue
 		if u.side == side:
-			if u.cls == "rng":
-				reach = minf(reach, u.reach)
-			elif u.cls != "hero":
+			if GameData.place_of(u.cls) == "back":
+				reach[u.cls] = minf(reach.get(u.cls, INF), u.reach)
+			elif u.cls != "hero" and not u.engine:
 				melee += 1
 		elif u.side == sim.defender and not u.on_wall:
 			ground += 1
 	if sim.gate == null or sim.gate.dead:
-		for g: String in ["inf", "cav"]:
+		for g: String in GameData.class_of_place("front") + GameData.class_of_place("flank"):
 			if ground > 0:
 				sim.give_order(side, g, BattleSim.Order.CHARGE)
 			else:
 				_hold(sim, side, g, sim.keep.pos)
-		sim.give_order(side, "rng", BattleSim.Order.CHARGE)
+		_order_place(sim, side, "back", BattleSim.Order.CHARGE)
 	else:
 		# the ladder columns and the rest at the gate: the same split as a person's Charge (BattleSim._ladder_columns)
-		var inf := sim.group_ids(side, "inf")
+		var inf := sim.place_ids(side, "front")
 		sim.order_units(side, inf, BattleSim.Order.CHARGE)
 		var outside := 0 # infantry that can still batter the gate: not on a wall, not come down into the town
 		for id in inf:
 			outside += 0 if sim.units[id].went_down else 1
 		if outside > 0:
-			_hold(sim, side, "cav", sim.gate_outside(CAV_WAIT))
+			for g: String in GameData.class_of_place("flank"):
+				_hold(sim, side, g, sim.gate_outside(CAV_WAIT))
 		else: # nobody left outside to batter the gate (climbers in the town too few to open it): the riders do it
-			sim.give_order(side, "cav", BattleSim.Order.CHARGE)
+			_order_place(sim, side, "flank", BattleSim.Order.CHARGE)
 		if melee == 0:
-			sim.give_order(side, "rng", BattleSim.Order.CHARGE)
-		elif reach < INF:
-			_hold(
-				sim,
-				side,
-				"rng",
-				sim.gate_outside(RANGE_FRACTION * reach - CityLayouts.WALL_T * 0.5),
-			) # reach is to the wall-top, the middle of the wall
+			_order_place(sim, side, "back", BattleSim.Order.CHARGE)
+		else:
+			for g: String in reach: # each class at a share of its own reach (to the wall-top, the middle of the wall)
+				_hold(
+					sim,
+					side,
+					g,
+					sim.gate_outside(RANGE_FRACTION * reach[g] - CityLayouts.WALL_T * 0.5),
+				)
 
 
 ## Men the ladder columns of `ladders` ladders take out of `inf` infantry on the ground: AI_LADDER_SHARE of them, at most
@@ -145,21 +149,41 @@ static func _hold(sim: BattleSim, side: int, group: String, point: Vector2) -> v
 		sim.give_order(side, group, BattleSim.Order.HOLD, point)
 
 
+## Every class of `place` (GameData.class_of_place) gets `order` as its own group.
+static func _order_place(sim: BattleSim, side: int, place: String, order: int) -> void:
+	for g: String in GameData.class_of_place(place):
+		sim.give_order(side, g, order)
+
+
+## Every class that stands behind the line (places "back" and "rear") holds at `point` facing `facing`, each class its own
+## band `behind` metres (GameData.CLASSES) further back: the ranged at the point, mages and engines behind them.
+static func _hold_back(sim: BattleSim, side: int, point: Vector2, facing: Vector2) -> void:
+	for g: String in GameData.class_of_place("back") + GameData.class_of_place("rear"):
+		var behind: float = GameData.CLASSES[g].get("behind", 0.0)
+		_hold_ids(sim, side, sim.group_ids(side, g), point - facing * behind, facing)
+
+
 ## Lanchester strength of `side` (the class weights GameData.AI_CLASS_DPS): summed damage per second
-## times summed hit points of its fighting units (not dead, routed, fled or a structure). 0 with none.
+## times summed hit points of its fighting units (not dead, routed, fled, a structure or an engine). 0 with none.
 static func power(sim: BattleSim, side: int) -> float:
 	var dps := 0.0
 	var hp := 0.0
 	for u in sim.units:
-		if u.side == side and not u.dead and not u.routed and not u.structure:
+		if u.side == side and not u.dead and not u.routed and not u.structure and not u.engine:
 			dps += _dps(u)
 			hp += u.hp
 	return dps * hp
 
 
-## One unit's damage per second times its class weight (GameData.AI_CLASS_DPS).
+## One unit's damage per second times its class weight (GameData.AI_CLASS_DPS); a mage counts its spell's `ai_dps`.
 static func _dps(u: SimUnit) -> float:
-	return u.dmg / u.attack_time * GameData.AI_CLASS_DPS.get(u.cls, 1.0)
+	var dps: float = GameData.SPELLS[u.spell].ai_dps if u.mage else u.dmg / u.attack_time
+	return dps * GameData.AI_CLASS_DPS.get(u.cls, 1.0)
+
+
+## One unit's ranged damage per second for the outshot rule: a heal or a buff (BattleSim.OWN_SPELLS) hurts nobody.
+static func _shots(u: SimUnit) -> float:
+	return 0.0 if u.mage and GameData.SPELLS[u.spell].kind in BattleSim.OWN_SPELLS else _dps(u)
 
 
 ## `side`'s power over every other side's; INF against nobody (0 for a side with no power).
@@ -198,7 +222,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 	var foe_reach := 0.0
 	var foe_shots := 0.0
 	for u in sim.units:
-		if u.dead or u.routed or u.structure:
+		if u.dead or u.routed or u.structure or u.engine: # engines are no line and no target of the plan (Ruling 12)
 			continue
 		if u.side == side:
 			if u.cls in GameData.GROUPS:
@@ -206,15 +230,15 @@ static func _field(sim: BattleSim, side: int) -> void:
 				own_c += u.pos
 				if u.ranged:
 					own_reach = maxf(own_reach, u.reach)
-					own_shots += _dps(u)
-				elif u.cls == "inf": # riders alone cannot hold a line: with no infantry the side charges
+					own_shots += _shots(u)
+				elif GameData.place_of(u.cls) == "front": # riders alone cannot hold a line: with no infantry the side charges
 					melee += 1
 		else:
 			foe_n += 1
 			foe_c += u.pos
 			if u.ranged:
 				foe_reach = maxf(foe_reach, u.reach)
-				foe_shots += _dps(u)
+				foe_shots += _shots(u)
 	if own_n == 0:
 		return # nobody to steer (the hero is not)
 	var s := sim.sides[side]
@@ -275,7 +299,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 			plan.hill = true
 			plan.axis = best.pos.direction_to(foe_c)
 			plan.anchor = best.pos + plan.axis * 0.5 * best.r
-	var inf := sim.group_ids(side, "inf")
+	var inf := sim.place_ids(side, "front")
 	var shape := "wall" if weak and foe_reach > 0.0 and stance == "hold" else "line"
 	var depth := _depth(inf.size(), shape)
 	if stance == "advance" and not inf.is_empty():
@@ -294,7 +318,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 	var axis: Vector2 = plan.axis
 	var rear: Vector2 = plan.anchor - axis * (depth + GameData.AI_RANGED_BEHIND)
 	if stance == "engage":
-		sim.give_order(side, "inf", BattleSim.Order.CHARGE)
+		_order_place(sim, side, "front", BattleSim.Order.CHARGE)
 		_flank(sim, side, plan, inf, shape)
 		if not inf.is_empty(): # the ranged keep pace, behind the foremost of the infantry
 			var front := plan.anchor as Vector2
@@ -305,12 +329,14 @@ static func _field(sim: BattleSim, side: int) -> void:
 					best = d
 					front = sim.units[id].pos
 			rear = front - axis * GameData.AI_RANGED_BEHIND
-		_hold_ids(sim, side, sim.group_ids(side, "rng"), rear, axis)
+		_hold_back(sim, side, rear, axis)
 		return
 	_hold_ids(sim, side, inf, plan.anchor, axis)
-	if sim.shape_of(side, "inf") != shape and not inf.is_empty():
-		sim.set_shape(side, inf, shape)
-	_hold_ids(sim, side, sim.group_ids(side, "rng"), rear, axis)
+	for g: String in GameData.class_of_place("front"):
+		var ids := sim.group_ids(side, g)
+		if sim.shape_of(side, g) != shape and not ids.is_empty():
+			sim.set_shape(side, ids, shape)
+	_hold_back(sim, side, rear, axis)
 	_flank(sim, side, plan, inf, shape)
 
 
@@ -322,10 +348,10 @@ static func _nearest_line(sim: BattleSim, side: int, p: Vector2) -> SimUnit:
 	var rider: SimUnit = null
 	var rider_d := INF
 	for u in sim.units:
-		if u.dead or u.side == side or u.structure:
+		if u.dead or u.side == side or u.structure or u.engine:
 			continue
 		var d := p.distance_squared_to(u.pos)
-		if u.cls == "cav":
+		if GameData.place_of(u.cls) == "flank":
 			if d < rider_d:
 				rider = u
 				rider_d = d
@@ -412,17 +438,19 @@ static func _wing_point(sim: BattleSim, side: int) -> Vector2:
 	var foe_cav: Array[Vector2] = []
 	var reach := 0.0
 	for u in sim.units:
-		if u.dead or u.routed or u.structure:
+		if u.dead or u.routed or u.structure or u.engine:
 			continue
 		if u.side == side:
-			if u.cls in GameData.GROUPS and u.cls != "cav":
+			var own_place := GameData.place_of(u.cls)
+			if own_place != "" and own_place != "flank":
 				own += u.pos
 				own_n += 1
 			continue
 		foe_all.append(u.pos)
-		if u.cls == "inf":
+		var place := GameData.place_of(u.cls)
+		if place == "front":
 			foe_inf.append(u.pos)
-		elif u.cls == "cav":
+		elif place == "flank":
 			foe_cav.append(u.pos)
 		if u.ranged:
 			foe_rng.append(u)
@@ -510,7 +538,7 @@ static func _flank(
 	shape: String,
 	rest := Vector2.INF,
 ) -> void:
-	var cav := sim.group_ids(side, "cav")
+	var cav := sim.place_ids(side, "flank")
 	if cav.is_empty():
 		return
 	if not plan.flank:
@@ -522,7 +550,7 @@ static func _flank(
 				touching += 1 if gap <= GameData.AI_ENGAGED_GAP else 0
 		plan.flank = touching >= GameData.AI_FLANK_ENGAGED * inf.size() or _foe_near(sim, side, cav)
 	if plan.flank:
-		sim.give_order(side, "cav", BattleSim.Order.CHARGE)
+		_order_place(sim, side, "flank", BattleSim.Order.CHARGE)
 		return
 	if rest != Vector2.INF: # a river: no wing across the water, the riders wait where they are told
 		_hold_ids(sim, side, cav, rest, plan.axis)
@@ -531,7 +559,7 @@ static func _flank(
 	if w == Vector2.INF:
 		plan.wing = Vector2.INF
 		if plan.stance == "engage":
-			sim.give_order(side, "cav", BattleSim.Order.CHARGE)
+			_order_place(sim, side, "flank", BattleSim.Order.CHARGE)
 		else:
 			_wings(sim, side, plan, inf.size(), shape)
 		return
@@ -545,7 +573,7 @@ static func _flank(
 ## No free wing point: the riders hold as two wings, split by the side of the line they stand on, outside the line's ends
 ## and AI_WING_BEHIND behind its front.
 static func _wings(sim: BattleSim, side: int, plan: Dictionary, inf_n: int, shape: String) -> void:
-	var cav := sim.group_ids(side, "cav")
+	var cav := sim.place_ids(side, "flank")
 	if cav.is_empty():
 		return
 	var axis: Vector2 = plan.axis
@@ -631,7 +659,7 @@ static func _river(
 	var b := sim.bank_of(own_c)
 	var toward := Vector2(-b, 0.0)
 	plan.axis = toward
-	var inf := sim.group_ids(side, "inf")
+	var inf := sim.place_ids(side, "front")
 	var posts := _posts(sim, plan, b, inf)
 	if plan.bank == Vector2.INF:
 		_bank_points(sim, side, plan, b, reach)
@@ -655,12 +683,12 @@ static func _river(
 			toward,
 			maxi(1, floori(gap.size.y / GameData.SHAPES.line.file)),
 		)
-	_hold_ids(sim, side, sim.group_ids(side, "rng"), plan.bank, toward)
+	_hold_back(sim, side, plan.bank, toward)
 	if _foe_on_bank(sim, side, b):
 		_flank(sim, side, plan, inf, "line", plan.rest)
 	else: # nobody has come over: the riders never chase across the water, they go back to wait
 		plan.flank = false
-		var cav := sim.group_ids(side, "cav")
+		var cav := sim.place_ids(side, "flank")
 		if not cav.is_empty():
 			_hold_ids(sim, side, cav, plan.rest, toward)
 
@@ -722,7 +750,9 @@ static func _bank_points(sim: BattleSim, side: int, plan: Dictionary, b: int, re
 		if sim.crossings[k].rect.size.y < sim.crossings[ref].rect.size.y:
 			ref = k
 	var gap: Rect2 = sim.crossings[ref].rect
-	var n := sim.group_count(side, "rng")
+	var n := 0 # the block that stands back
+	for g: String in GameData.class_of_place("back"):
+		n += sim.group_count(side, g)
 	var half_rng := minf(n, Formations.rank_width(n)) * GameData.FORMATION_FILE * 0.5
 	var off := gap.size.y * 0.5 + half_rng + 2.0
 	var y := gap.get_center().y
@@ -768,7 +798,7 @@ static func _river_cross(
 	inf: Array[int],
 ) -> void:
 	var toward := Vector2(-b, 0.0)
-	var cav := sim.group_ids(side, "cav")
+	var cav := sim.place_ids(side, "flank")
 	if plan.cross.is_empty():
 		plan.cross = { groups = _cross_groups(sim, plan, cav) }
 	var live := { }
@@ -797,7 +827,7 @@ static func _river_cross(
 		var rear := front.pos - toward * GameData.AI_RANGED_BEHIND
 		if not sim.river.grow(1.0).has_point(rear):
 			point = rear
-	_hold_ids(sim, side, sim.group_ids(side, "rng"), point, toward)
+	_hold_back(sim, side, point, toward)
 
 
 ## The forcing side's posts: the AI_FORD_SHARE of the infantry that stands nearest the ford holds at the ford's mouth, the rest at

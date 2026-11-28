@@ -11,6 +11,7 @@ const DESCRIPTIONS := {
 	"last_stand": "Captain and 60 veterans against six waves, hundreds of the dead at the peak.",
 	"field": "Your army and the dead meet in the open, about a thousand troops in all, among hills, forest and marsh.",
 	"mirror": "Two computer armies fight each other. You only watch.",
+	"roster": "Every troop type of both sides in the open, mages too: lamp sisters mend, chaplains steady, corpse-candles burn and rot cantors curse.",
 	"crossing": "Your army faces twice its number of the dead across a river. They cross by the bridge or the ford.",
 	"siege": "Your army storms a walled town with %d ladders. Break the gate or climb, then hold the yard in front of the keep for %d s."
 	% [Presets.SIEGE_LADDERS, GameData.KEEP_TAKE_TIME],

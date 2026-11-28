@@ -12,10 +12,10 @@ and `docs/design.md` (the approved design) when a task needs the why.
 - Play: `tools/play.sh` (imports first, then `godot --path .`; use it after a merge or a branch switch, or new
   fonts/models fail to load). It opens the main menu (new campaign, continue, load, quick battle, battle size). In a battle
   Esc or Start shows all controls (six help pages). Dev: `godot --path . -- --preset=siege [--seed=N]` starts a
-  battle at once (presets in `game/presets.gd`: skirmish, last_stand, mirror, field, siege, defence, crossing).
+  battle at once (presets in `game/presets.gd`: skirmish, last_stand, mirror, field, siege, defence, crossing, roster).
 - Self-check, the one command to run before saying anything works: `tools/selfcheck.sh`. It parse-checks every
-  `.gd`, runs the tests (`godot --headless --path . -s tests/run.gd`, last line `TESTS passed=N failed=M`), seven
-  scripted battles with every side computer-played (`BATTLE preset=... step_avg=... peak_units=...` lines) and one
+  `.gd`, runs the tests (`godot --headless --path . -s tests/run.gd`, last line `TESTS passed=N failed=M`), eight
+  scripted battles (the eighth, `roster`, has every troop type and the mages) with every side computer-played (`BATTLE preset=... step_avg=... peak_units=...` lines) and one
   scripted campaign (`CAMPAIGN ...` line), checks `assets/sounds/SOURCES.txt`, and exits non-zero on the first
   failure, a `SCRIPT ERROR`, or `last_stand` peaking under 300 units.
 - Self-check for agents and long waits: `tools/selfcheck_logged.sh [log]` (default `build/selfcheck.log`; the log always
@@ -23,7 +23,9 @@ and `docs/design.md` (the approved design) when a task needs the why.
   lines, exits with N). See "Agents" below.
 - One scripted battle: `godot --headless --path . -s tests/scripted_battle.gd -- --preset=last_stand --seed=1 [--size=N] [--profile] [--river]`
 - Scripted campaign (a bot plays the Humans): `godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1`
-- Siege balance measurement (about 2.5 min, `SIEGE` lines with targets): `godot --headless --path . -s tests/siege_balance.gd [-- --ladders=N]`
+- Mage balance (phase 7 Ruling 10, about 8 min; `MAGE spell=... wins=N/5` lines, target 3 or 4 each, plus `MATCH` and
+  `SPELL` lines, the measured `ai_dps`): `godot --headless --path . -s tests/mage_check.gd [-- --seeds=N] [--only=<spell>]`
+- Siege balance measurement (about 2.5 min, `SIEGE` lines with targets): `godot --headless --path . -s tests/siege_balance.gd [-- --ladders=N] [--rams=N]`
 - Auto-resolve against fought battles (about 75 s, `AUTO` and `AUTO_HOLDOUT` lines, targets in `docs/decisions.md`
   "Auto-resolve (phase A)"): `godot --headless --path . -s tests/auto_resolve_check.gd`
 - Frame rate of the real game at three battle sizes (opens a window, owner runs it): `tools/perf_game.sh`
@@ -60,19 +62,21 @@ Godot 4.5 to 4.7 came out after the models' training data: before writing Godot 
 Layers talk downward only: `game/` drives `campaign/`, `sim/` and `view/`; `campaign/` uses `sim/` types only for the
 battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read the sim and never write to it.
 
-- `data/game_data.gd` (`GameData`): every balance number (unit stats, class counters, charge, terrain with its help
-  `desc`, groups, factions, wall-top, towers, siege posts, deployment zones, field arena scale and time limit, unit `recruit` / `upkeep` / `armour` / `pierce`, `armour_factor`). `data/campaign_data.gd` (`CampaignData`:
+- `data/game_data.gd` (`GameData`): every balance number (unit stats, the troop classes `CLASSES` (name, `place`
+  front / back / flank / rear, follow offset, default `slot`, siege `post`, `walls`, `climbs`; `GROUPS`, `GROUP_NAMES`,
+  `DEFAULT_POSTS`, `WALL_GROUPS`, `STAIR_GROUPS`, `CLIMB_GROUPS` are built from it, `class_of_place`, `place_of`,
+  `default_slots`), class counters `BEATS` (a list per class), timed effects `EFFECTS` (time, attack_speed, dmg, dmg_taken, armour, speed, reach, morale_loss), spells `SPELLS` (kind heal / buff / area / curse, targets, radius, effect, friendly, morale, colour, `ai_dps`, desc; a mage's unit block names its `spell`, its `dmg` is the power; `SPELL_WAIT`) and hero abilities `ABILITIES` (name, icon, radius, wait, effect, desc; the hero block's `abilities` lists them; `effect_product` / `effect_sum`, `abilities_of`, `hero_abilities`), charge, terrain with its help `desc`, factions, wall-top, towers, siege posts, deployment zones, field arena scale and time limit, unit `recruit` / `upkeep` / `armour` / `pierce`, `armour_factor`; a troop block's `cls`, `sub` (subclass), `tier`, `next` (promotion choices, a list), `up` (one promotion's price), `batch`, traits `brace` / `shield` / `vs`, siege fields `engine` / `breaks_walls` / `gate_mult` / `ladder_work` / `ranged_in`; `FACTIONS[].recruits` lists what each faction hires). `data/campaign_data.gd` (`CampaignData`:
   buildings with `place` / `income` / `support` / `armour` lists, upkeep and desertion numbers, the map, start state, the computer's turn `AI`, gate repair, save version) and `data/city_layouts.gd`
   (`CityLayouts`: village, town, city; `places` for the buildings on even metres, `DEFAULT_STANDING`). Change balance only in `data/`.
 - `campaign/`: the campaign rules as plain objects, no drawing. `campaign_state.gd` (everything a campaign is, to and
-  from a Dictionary), `campaign.gd` (upkeep / support / feed / desertion, `free_places` / `place_of` (read only) / `standing_in` / `assign_places`, `armour` (the smithy), city actions incl. `raise_army` (limit `army_limit`, leader names `CampaignData.CAPTAIN_NAMES`), map movement, turn loop, battle hand-over), `auto_resolve.gd`,
-  `campaign_ai.gd` (a computer faction's turn; `economy`: build by `_wanted` / `_needed` from the data fields, then hire; `muster`: the city a faction gathers in, builds its hiring buildings in and hires in first; `best_target`), `save_game.gd` (slots, version check).
+  from a Dictionary), `campaign.gd` (upkeep / support / feed / desertion, `free_places` / `place_of` (read only) / `standing_in` / `assign_places`, `armour` (the smithy), city actions incl. `raise_army` (limit `army_limit`, leader names `CampaignData.CAPTAIN_NAMES`), `promote(city, key, count, to)` (a target of tier t needs barracks t), `batch`, `ladder_men`, `can_assault` (ladders, or a ram with men beside it), map movement, turn loop, battle hand-over), `auto_resolve.gd`,
+  `campaign_ai.gd` (a computer faction's turn; `economy`: build by `_wanted` / `_needed` from the data fields, then hire; `muster`: the city a faction gathers in, builds its hiring buildings in and hires in first; mage and ram caps, `promote` into the thinnest choice; `best_target`), `save_game.gd` (slots, version check).
 - `sim/`: the battle rules on a flat 2D plane, no drawing. `battle_sim.gd` (fixed 30 Hz step, deterministic from
   the seed; morale, rout (it spreads to allies near, `MORALE.ally_rout*`), rally and the end-of-battle rule in field battles without waves (`morale_on`), band shapes
   `set_shape`, the river strip with its crossings, `_ladder_columns`: a Charge sends columns of at most
-  `AI_LADDER_COLUMN` to each ladder, waiting in file `LADDER_QUEUE_GAP` apart, the rest to the gate; person and computer alike), `sim_unit.gd`, `sim_side.gd` (`plan`: the computer's field plan
-  state), `combat.gd` (damage rules incl. flank and rear hits, shape protection, armour), `formations.gd` (line, shield wall,
-  loose, and the figures of `GameData.SHAPES`: hollow square, ring, wedge), `side_ai.gd` (the computer side: field plan `_field` with stances hold / advance / engage / charge, the
+  `AI_LADDER_COLUMN` to each ladder, waiting in file `LADDER_QUEUE_GAP` apart, the rest to the gate; person and computer alike), `_cast`: a mage's spell every attack_time (`_cast_heal` / `_cast_buff` / `_cast_area` / `_cast_curse`, `spell` events; a healer or support mage under Charge `_follow_fight`s), `sim_unit.gd` (`fx` live effects, cached `fx_*` multipliers from `refresh_fx`), `sim_side.gd` (`plan`: the computer's field plan
+  state; `ability_waits`), `combat.gd` (damage rules incl. flank and rear hits, shape protection, armour, effect multipliers; `BattleSim.apply_effect` / `_fx_step` / `_fx_units` / `ability_wait(side, k)`), `formations.gd` (line, shield wall,
+  loose, and the figures of `GameData.SHAPES`: hollow square, ring, wedge), `side_ai.gd` (the computer side, standing classes by their `place` (`BattleSim.place_ids`, `_hold_back`; odds `power` count a mage by its spell's `ai_dps`): field plan `_field` with stances hold / advance / engage / charge, the
   riders' wing point `_wing_point`, the river plan `_river` hold / force; siege plans (the attacker charges, `BattleSim._ladder_columns` splits it)
   and the defender's ladder help), `battle_setup.gd` /
   `battle_result.gd` (what goes into and comes out of a battle; side `smithy`; `add_city` builds a siege, `standing` says which buildings stand on which place, `add_river` a river with a
@@ -80,11 +84,11 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
 - `view/`: 3D pictures of the sim. `unit_renderer.gd` + `team_colour.gdshader` (approach B, `docs/decisions.md`),
   `battle_view.gd` (ground via `ground.gdshader`, hill/forest/marsh, the river via `water.gdshader` with bridge and ford,
   band banners (`set_banners`: one billboard per band from `BattleSim.band_banners`, troop icon on the side colour,
-  amber / red / gold frame; selected bands show gold there, only the Captain keeps a ring), light, effects, ground height incl. wall-tops), `camera_rig.gd`,
+  amber / red / gold frame; selected bands show gold there, only the Captain keeps a ring), light, effects, ground height incl. wall-tops, spell rings from `spell` events (`_show_spell`, the target's banner flashes)), `camera_rig.gd`,
   `city_view.gd` (the town from the kit), `battle_audio.gd`.
 - `ui/`: `battle_hud.gd` (selection, deploy panel and hint, help pages `help_pages()` built from the control tables
-  `help_tables()`), `top_bar.gd` (`TopBar`, the battle top bar: sides, balance, time, Captain, war cry, siege line), `command_bar.gd` (the battle
-  command bar: unit cards per control group, order and formation plates; `Battle.run_order` is the one order path),
+  `help_tables()`), `top_bar.gd` (`TopBar`, the battle top bar: sides, balance, time, Captain, his ability, siege line), `command_bar.gd` (the battle
+  command bar: unit cards per control group, order and formation plates and the Captain's ability plate from his `abilities`; `Battle.run_order` is the one order path),
   `unit_stats.gd` (`UnitStats`, the hold-Space panel: the Captain's card and one troop card, rows with ink symbols and
   bonus numbers from `GameData.BEATS` / `ADV` / `DISADV`), `unit_card.gd` (`UnitCard`, the troop card used on every screen; `set_loss(n)` adds the "-n" line of the result panel, `set_price(n, ok)` a coin and price; `compact` is the 48 x 64 card of the map panel),
   `map_screen.gd` (the drawn war map; left click selects or marches, Shift + click marches into an own city, double click opens it, right click deselects; army banner pins, the iron top bar, the side panel with headings Siege / Garrison / Army / Buildings and compact unit cards, siege marks, Assault / Sally out, strength dots on the pins, red attack arrows and the Marching on you panel from `Campaign.attack_marks` / `turn_report`),
@@ -96,9 +100,9 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   UI textures in `assets/ui/` (made by `tools/make_ui_textures.gd`). The look and why: `docs/plans/look-pass.md`.
 - `game/`: `main_menu.tscn` (main scene), `campaign_scene.gd` (owns the campaign, screens, battle hand-over; the pre-battle and result panels with unit cards),
   `quick_battle.tscn` (preset menu), `settings.gd` (battle size), `battle.gd` / `battle.tscn` (owns sim, view, HUD; input
-  to orders), `controls.gd` (every input action with its key and gamepad binding), `presets.gd` (ready battles).
+  to orders), `controls.gd` (every input action with its key and gamepad binding), `presets.gd` (ready battles; `roster`: every troop type of both sides).
 - `tests/`: `run.gd` runner, `t.gd` assertions, `test_*.gd` (phase 3: `test_morale`, `test_shapes`, `test_river`,
-  `test_field_ai`, `test_flank_ai`, `test_river_ai`; phase 4: `test_recruit_buildings`, `test_building_places`, `test_upkeep`, `test_armour`; phase 6: `test_map_clicks`, `test_unit_stats`, `test_deploy_shapes`, `test_ladder_queue`, `test_campaign_ai_map`, `test_attack_marks`, `test_save_versions` with the real save files in `tests/saves/`), `scripted_battle.gd`, `auto_resolve_check.gd` and its grid search
+  `test_field_ai`, `test_flank_ai`, `test_river_ai`; phase 4: `test_recruit_buildings`, `test_building_places`, `test_upkeep`, `test_armour`; phase 6: `test_map_clicks`, `test_unit_stats`, `test_deploy_shapes`, `test_ladder_queue`, `test_campaign_ai_map`, `test_attack_marks`, `test_save_versions` with the real save files in `tests/saves/`; phase 7: `test_classes`, `test_effects`, `test_traits`, `test_mages`, `test_siege_class`, `test_promotion`, `test_groups`, `test_unit_models`), `mage_check.gd` (mage balance), `scripted_battle.gd`, `auto_resolve_check.gd` and its grid search
   `auto_resolve_fit.gd`, and the dev shot scripts (`render_menu_shot.gd`: main menu and quick battle).
 - `assets/models/`: unit models built by `tools/blender/units.py`; `assets/models/city/` by `tools/blender/city.py`.
   `assets/sounds/` with `SOURCES.txt` (source and licence of every clip).
@@ -123,9 +127,10 @@ Agents stalled for hours on 2026-11-20 and 2026-11-22 waiting for test runs that
   on a flat 2D plane with `Vector2` positions and no drawing code; the view turns it into 3D.
 - More troop types and hero types will be added (decided 2026-11-13). Keep units data-driven: a new type should
   be a new block in `GameData.UNITS`, not new branches in code. Do not hard-code troops, classes or the single
-  hero where a loop over `GameData` works. Known hard-coded spots to fix when the roster grows: the war cry in
-  `BattleSim.use_ability` and `GameData.GROUP_NAMES`. (Control groups: `Controls.SELECT` / `GROUP_SET` are nine slots, key N
-  selects, Ctrl+N saves, `Battle.group_slots`; slots 1..4 start as the class groups and Ctrl+N overwrites them.)
+  hero where a loop over `GameData` works. The Captain's war cry is data (`ABILITIES.war_cry`, `EFFECTS.war_cry`, listed in
+  the hero block's `abilities`; `BattleSim.use_ability(side, k)`): a new ability or timed effect is a block, not a branch. (Control groups: `Controls.SELECT` / `GROUP_SET` are nine slots, key N
+  selects, Ctrl+N saves, `Battle.group_slots`; they start as `GameData.default_slots()` (each class at its `CLASSES` slot,
+  All at 4) and Ctrl+N overwrites them.)
 - Setting is medieval grimdark fantasy with Warhammer Fantasy as the mood reference (decided 2026-11-13, see
   `docs/design.md` "Setting and tone"). Names, models and colours follow it. Mood only: invent our own factions,
   names, symbols and unit designs, never reuse theirs.

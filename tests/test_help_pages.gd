@@ -1,7 +1,7 @@
 extends RefCounted
 ## The help panel in pages (the control tables, then the rules) that each fit 1280x800, Tab / Shift+Tab / LB / RB turn them.
 
-const PAGES := 11 # Camera, Select, Orders, Formations, Captain, counters, terrain, field rules x2, siege x2
+const PAGES := 13 # Camera, Select, Orders, Formations, Captain, counters, classes and mages, traits, terrain, field rules x2, siege x2
 
 var tree: SceneTree
 var vp: SubViewport
@@ -104,7 +104,7 @@ func test_terrain_descs_are_on_the_terrain_page() -> void:
 	var siege := _page("SIEGE")
 	T.ok(siege.begins_with("SIEGE"), "page 6 is the siege rules")
 	T.ok(siege.contains(GameData.WALL_TOP.desc), "siege page has the wall-top rule")
-	T.ok(siege.contains("Hunters and Archers shoot over walls for 60 %"), "siege page has the arcing-fire rule")
+	T.ok(siege.contains("Hunters, Archers, Longbowmen and Gravebows shoot over walls for 60 %"), "siege page has the arcing-fire rule")
 	var ways := _page("SIEGE: STAIRS")
 	T.ok(ways.contains("STAIR DOORS") and ways.contains("climb for %d s" % roundi(GameData.STAIR_TIME)), "stairs")
 	T.ok(ways.contains("Ladders:") and ways.contains("open it for good"), "ladders and openers")
@@ -158,3 +158,33 @@ func test_siege_line_shows_the_time_left() -> void:
 
 func test_help_names_the_time_limit() -> void:
 	T.ok(BattleHud.help_text().contains("not decided after 15 minutes"), "one help line")
+
+
+## Phase 7 Task 10: the page "Classes and mages" is built from CLASSES and SPELLS, the campaign help names the new buildings.
+func test_the_classes_and_mages_page_is_built_from_data() -> void:
+	var page := ""
+	for p in BattleHud.help_pages():
+		if p.begins_with("CLASSES AND MAGES"):
+			page = p
+	T.ok(page != "", "the page exists")
+	for c: String in GameData.CLASSES:
+		T.ok(page.contains(GameData.CLASSES[c].name), "names the class %s" % c)
+	for k: String in GameData.UNITS:
+		if GameData.UNITS[k].has("spell"):
+			T.ok(page.replace("\n", " ").contains(GameData.SPELLS[GameData.UNITS[k].spell].desc), "the words of %s's spell" % k)
+
+
+func test_the_campaign_help_names_the_roster_buildings_and_units() -> void:
+	var t := CampaignHelp.text()
+	for b in ["sanctum", "workshop"]:
+		T.ok(t.contains(String(CampaignData.BUILDINGS[b].name).to_lower()) or t.contains(CampaignData.BUILDINGS[b].name), "names the %s" % b)
+	for w in ["Promote", "Ram", "Gravedigger"]:
+		T.ok(t.contains(w), "mentions " + w)
+
+
+## Review fix L2: the town-defence sentence of the help names every class of GameData.WALL_GROUPS.
+func test_the_wall_sentence_names_every_wall_group() -> void:
+	var t := BattleHud.help_text().replace("\n", " ")
+	t = t.substr(t.find("Defending a town:"), 200)
+	for g: String in GameData.WALL_GROUPS:
+		T.ok(t.contains(GameData.GROUP_NAMES[g].to_lower()), "the help names the wall group %s" % g)

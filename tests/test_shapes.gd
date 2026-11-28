@@ -162,7 +162,7 @@ func charged(c: float) -> float:
 	return 1.0 + (c - 1.0) * GameData.BATTLE_PACE
 
 
-## `t` at the origin facing +x, `a` hits it from `from`, having run.
+## `t` at the origin facing +x, `a` hits it from `from`, having run. (Not a Spearman: it has `brace`, so a charge into its front never lands.)
 func charge_into(t: SimUnit, from: Vector2, charge := 2.6) -> float:
 	var a := unit("charger")
 	a.charge = charge
@@ -176,8 +176,8 @@ func charge_into(t: SimUnit, from: Vector2, charge := 2.6) -> float:
 
 
 func test_a_wall_halves_the_charge_bonus_from_the_front_only() -> void:
-	var line := unit("spearman")
-	var wall := unit("spearman", "wall")
+	var line := unit("recruit")
+	var wall := unit("recruit", "wall")
 	var front := Vector2(2, 0)
 	var flank := Vector2(0, 2)
 	var rear := Vector2(-2, 0)
@@ -617,17 +617,17 @@ func test_a_hollow_shape_has_no_flank_or_rear() -> void:
 
 
 func test_a_hollow_shape_braces_every_side_and_takes_less_charge() -> void:
-	var base := Combat.hit_multiplier(unit("charger"), unit("spearman"))
+	var base := Combat.hit_multiplier(unit("charger"), unit("recruit"))
 	var dmg: float = unit("charger").dmg
 	for k: String in ["square", "circle"]:
 		var ct: float = GameData.SHAPES[k].charge_taken
 		T.near(
-			charge_into(unit("spearman", k), Vector2(-2, 0)),
+			charge_into(unit("recruit", k), Vector2(-2, 0)),
 			dmg * base * charged(2.6 * ct),
 			0.0001,
 			k + ": rear charge x" + str(ct),
 		)
-		var still := unit("spearman", k) # standing infantry in a hollow shape is braced all round
+		var still := unit("recruit", k) # standing infantry in a hollow shape is braced all round
 		still.facing = Vector2.RIGHT
 		var c := unit("charger")
 		c.run = 10.0

@@ -93,6 +93,7 @@ static func pages() -> Array[String]:
 	t = "SIEGES AND MARCHES\n"
 	t += "An army that marches onto a walled enemy city camps before it: tents show on the map. Each turn the siege builds ladders (the more troops besiege, the faster: the panel shows the rate and when the next one is done), the city eats its food (the garrison starves when it runs out) and the besiegers lose men.\n"
 	t += "Click the besieged city: the panel shows the turns of the siege, the food left and the ladders built over the ladders needed. Assault storms the walls once the ladders are ready, or at once with an army that breaks walls; End turn keeps waiting.\n"
+	t += _siege_units()
 	t += "A city no faction holds (grey, \"Unclaimed\") has a garrison that fights like an enemy's, stronger the farther it lies from the homes; winning makes the city yours.\n"
 	t += "An enemy or unclaimed city with no garrison and no army is taken on arrival, walled or not; one with no men and no defending army falls at the next round. An unwalled city with defenders is attacked at once. Marching the last besieging army away ends the siege and loses its ladders; the game asks first (Leave or Stay). A second army that stays keeps the siege. A city you take keeps its buildings and the damage to its gate.\n"
 	t += "A besieged city of yours has Sally out: a battle in the open against the besiegers, once per turn. If you destroy them the siege ends.\n"
@@ -151,8 +152,10 @@ static func pages() -> Array[String]:
 				classes.append(cls)
 		if not classes.is_empty():
 			hires.append("the %s hires %s troops" % [String(CampaignData.BUILDINGS[key].name).to_lower(), " and ".join(classes)])
-	t += "The garrison panel: the cards on top hire ten troops of that type for the price shown (a card that cannot be hired says why when you hover it: %s; each at the level the reason names). Under them the garrison is on the left and the army standing here on the right, one card per troop type. Click a card to move ten of that type to the other side, Shift-click to move all of them. A Promote plate under a garrison card turns ten of that type into the next type up (the price is in its tooltip; the barracks needs level 2). Raise an army (%d gold, a city with barracks) puts a new army led by a captain in the town: move troops into it (it cannot march empty), or it disbands when your turn ends. A faction may have one army more than the cities it holds; every faction, the computer too, raises armies by the same rule. With several of your armies in the town, the list beside the Army heading picks the one shown. Without the mouse: arrows choose a card, %s uses it (ten at a time), %s or %s closes the panel.\n" % [
+	t += "The garrison panel: the cards on top hire a batch of that type for the price shown (%s; a card that cannot be hired says why when you hover it: %s; each at the level the reason names). Under them the garrison is on the left and the army standing here on the right, one card per troop type. Click a card to move ten of that type to the other side, Shift-click to move all of them. A Promote plate under a garrison card turns ten of that type into the type above it; a type with two choices has a plate for each, named after its target, at the same price (it is in the tooltip), so you choose how the army grows. %s Raise an army (%d gold, a city with barracks) puts a new army led by a captain in the town: move troops into it (it cannot march empty), or it disbands when your turn ends. A faction may have one army more than the cities it holds; every faction, the computer too, raises armies by the same rule. With several of your armies in the town, the list beside the Army heading picks the one shown. Without the mouse: arrows choose a card, %s uses it (ten at a time), %s or %s closes the panel.\n" % [
+		_batches(),
 		", ".join(hires),
+		_tiers(),
 		CampaignData.CAPTAIN_COST,
 		k.call(&"ui_accept"),
 		k.call(&"city_panel"),
@@ -171,3 +174,40 @@ static func footer() -> String:
 ## All the pages as one text.
 static func text() -> String:
 	return "\n".join(pages()) + "\n" + footer()
+
+
+## The troops that change a siege on the map (phase 7 Ruling 12), from GameData.UNITS: those that break walls, and those
+## whose ladder work counts more than one man's.
+static func _siege_units() -> String:
+	var walls: Array[String] = []
+	var work: Array[String] = []
+	for k: String in GameData.UNITS:
+		var d: Dictionary = GameData.UNITS[k]
+		if d.get("breaks_walls", false):
+			walls.append(d.name)
+		if d.get("ladder_work", 1.0) != 1.0:
+			work.append("a %s counts as %s men" % [d.name, String.num(d.ladder_work)])
+	var t := "Troops that break walls: %s." % ", ".join(walls) if not walls.is_empty() else ""
+	if not work.is_empty():
+		t += " For the ladders %s." % ", ".join(work)
+	return t + "\n" if t != "" else ""
+
+
+## The batch sizes that differ from CampaignData.RECRUIT_BATCH, per hired type from its `batch` ("Ram 1").
+static func _batches() -> String:
+	var parts: Array[String] = ["troops %d at a time" % CampaignData.RECRUIT_BATCH]
+	for u: Dictionary in GameData.UNITS.values():
+		if u.has("recruit") and u.get("batch", CampaignData.RECRUIT_BATCH) != CampaignData.RECRUIT_BATCH:
+			parts.append("%s %d" % [u.name, u.batch]) # per type: a class may mix batches (Ram 1, Gravedigger 10)
+	return ", ".join(parts)
+
+
+## The tier rule (phase 7 Ruling 6): a promotion to tier t needs a barracks of level t.
+static func _tiers() -> String:
+	var top := 1
+	for u: Dictionary in GameData.UNITS.values():
+		top = maxi(top, u.get("tier", 1))
+	var lvl: Array[String] = []
+	for t in range(2, top + 1):
+		lvl.append("level %d for the %s tier" % [t, ["", "first", "second", "third"][t]])
+	return "A promotion needs the barracks at the level of the new type's tier: %s." % ", ".join(lvl)

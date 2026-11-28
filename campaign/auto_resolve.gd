@@ -5,7 +5,8 @@ extends RefCounted
 
 ## Fighting strength of an army by Lanchester's square law: (sum of count x dps) x (sum of count x hp) over its troops
 ## and hero, so doubling the numbers quadruples it. A troop's dps is dmg / attack_time, times its class's
-## AUTO_CLASS_DPS weight; its hit points count divided by its GameData.armour_factor (armour against no pierce).
+## AUTO_CLASS_DPS weight (a mage's dps is its spell's `ai_dps`, an engine counts nothing); its hit points count divided by
+## its GameData.armour_factor (armour against no pierce).
 static func strength(units: Dictionary, hero: String) -> float:
 	var t := _totals(units, hero)
 	return t.dps * t.hp
@@ -13,9 +14,12 @@ static func strength(units: Dictionary, hero: String) -> float:
 
 ## A side's strength in a setup. A siege defender's gate adds hit points (AUTO_GATE_WEIGHT each) and its towers add
 ## damage (AUTO_TOWER_WEIGHT x a tower's dps each) to the sums before they are multiplied; its wall multiplies its
-## troops' hit points by 1 + AUTO_WALL_WEIGHT x wall_factor. A hungry side's whole dps is cut to GameData.HUNGRY_DMG.
+## troops' hit points by 1 + AUTO_WALL_WEIGHT x wall_factor. Each of the attacker's rams takes AUTO_RAM_GATE of the
+## counted gate (AUTO_RAM_GATE_MAX at most). A hungry side's whole dps is cut to GameData.HUNGRY_DMG.
 ## Armour: each troop's and the hero's armour plus the side's `smithy`, against the other side's mean pierce.
-static func side_strength(setup: BattleSetup, side: int) -> float:
+## `tune` is for tests/auto_resolve_fit.gd only: any of { weights (class weights), ram_gate, gate, tower, wall } in place of
+## the data's AUTO_* values.
+static func side_strength(setup: BattleSetup, side: int, tune := { }) -> float:
 	var d: Dictionary = setup.sides[side]
 	var t := _totals(
 		d.units,
@@ -23,15 +27,34 @@ static func side_strength(setup: BattleSetup, side: int) -> float:
 		_is_field(setup),
 		d.get("smithy", 0),
 		_pierce(setup.sides[1 - side].units, setup.sides[1 - side].get("hero", "")),
+		tune.get("weights", { }),
 	)
 	if side == setup.defender:
 		if not setup.gate.is_empty():
-			t.hp = t.hp * (1.0 + CampaignData.AUTO_WALL_WEIGHT * wall_factor(setup)) + setup.gate.hp * CampaignData.AUTO_GATE_WEIGHT
+			var rammed := minf(
+				CampaignData.AUTO_RAM_GATE_MAX,
+				tune.get("ram_gate", CampaignData.AUTO_RAM_GATE)
+				* _rams(setup.sides[1 - side].units),
+			)
+			t.hp = (
+				t.hp * (1.0 + tune.get("wall", CampaignData.AUTO_WALL_WEIGHT) * wall_factor(setup))
+				+ setup.gate.hp * tune.get("gate", CampaignData.AUTO_GATE_WEIGHT) * (1.0 - rammed)
+			)
 		var tower: Dictionary = GameData.UNITS.tower
-		t.dps += setup.towers.size() * CampaignData.AUTO_TOWER_WEIGHT * tower.dmg / tower.attack_time
+		t.dps += setup.towers.size() * tune.get("tower", CampaignData.AUTO_TOWER_WEIGHT) * tower.dmg / tower.attack_time
 	if d.get("hungry", false):
 		t.dps *= GameData.HUNGRY_DMG
 	return t.dps * t.hp
+
+
+## How many rams are in `units`: engines that break walls (the Charger breaks walls too, but is no engine).
+static func _rams(units: Dictionary) -> int:
+	var n := 0
+	for key: String in units:
+		var u: Dictionary = GameData.UNITS[key]
+		if u.get("engine", false) and u.get("breaks_walls", false):
+			n += units[key]
+	return n
 
 
 ## What is left of a wall's worth against the ladders put up: 1 with none, 1 - LADDER_WALL_SHARE with every ladder spot taken.
@@ -55,6 +78,8 @@ static func _pierce(units: Dictionary, hero := "") -> float:
 	var n := 0
 	var p := 0.0
 	for key: String in all:
+		if GameData.UNITS[key].get("engine", false):
+			continue # engines are no fighters (_totals)
 		n += all[key]
 		p += all[key] * GameData.UNITS[key].get("pierce", 0)
 	return p / n if n > 0 else 0.0
@@ -66,15 +91,20 @@ static func _totals(
 	field := false,
 	smithy := 0,
 	pierce := 0.0,
+	weights := { },
 ) -> Dictionary:
-	var weights: Dictionary = CampaignData.AUTO_FIELD_CLASS_DPS if field else CampaignData.AUTO_CLASS_DPS
+	if weights.is_empty():
+		weights = CampaignData.AUTO_FIELD_CLASS_DPS if field else CampaignData.AUTO_CLASS_DPS
 	var all := units.duplicate()
 	if hero != "":
 		all[hero] = all.get(hero, 0) + 1
 	var t := { dps = 0.0, hp = 0.0 }
 	for key: String in all:
 		var u: Dictionary = GameData.UNITS[key]
-		t.dps += all[key] * GameData.dmg_of(u) / u.attack_time * weights.get(u.cls, 1.0)
+		if u.get("engine", false):
+			continue # an engine does not fight (phase 7 Ruling 12); a ram lowers the counted gate instead (side_strength)
+		var dps: float = GameData.SPELLS[u.spell].ai_dps if u.has("spell") else GameData.dmg_of(u) / u.attack_time # a mage: its spell (Ruling 17)
+		t.dps += all[key] * dps * weights.get(u.cls, 1.0)
 		t.hp += (
 			all[key] * GameData.hp_of(u) * (_morale_factor(u) if field else 1.0)
 			/ GameData.armour_factor(u.get("armour", 0) + smithy, pierce)
@@ -82,10 +112,10 @@ static func _totals(
 	return t
 
 
-## What the loser of a battle keeps of `n` troops of one type: in a field battle AUTO_ROUT_KEEP of them, rounded down
-## (the routed army marches off, Campaign._retreat); in a siege none.
-static func keep_of(n: int, field: bool) -> int:
-	return floori(n * CampaignData.AUTO_ROUT_KEEP) if field else 0
+## What the loser of a battle keeps of `n` troops of type `key`: in a field battle AUTO_ROUT_KEEP of them, rounded down
+## (the routed army marches off, Campaign._retreat); in a siege none; engines are always lost (BattleSim.result).
+static func keep_of(key: String, n: int, field: bool) -> int:
+	return floori(n * CampaignData.AUTO_ROUT_KEEP) if field and not GameData.UNITS[key].get("engine", false) else 0
 
 
 ## A troop's hit points count (morale / MORALE.default) to AUTO_MORALE_POWER in a field battle: troops that rout early (the Dead's
@@ -99,11 +129,11 @@ static func _morale_factor(u: Dictionary) -> float:
 ## sqrt(1 - weaker / stronger) of every troop type (the loss rounded down, the hero never lost), the loser of a
 ## field battle keeps AUTO_ROUT_KEEP of its troops (see keep_of) and loses the hero, the loser of a siege loses
 ## everything. Two sides only.
-static func resolve(setup: BattleSetup, rng: RandomNumberGenerator) -> BattleResult:
+static func resolve(setup: BattleSetup, rng: RandomNumberGenerator, tune := { }) -> BattleResult:
 	var s: Array[float] = []
 	for i in 2:
 		s.append(
-			side_strength(setup, i)
+			side_strength(setup, i, tune)
 			* (1.0 + rng.randf_range(-CampaignData.AUTO_JITTER, CampaignData.AUTO_JITTER))
 		)
 	var r := BattleResult.new()
@@ -118,7 +148,7 @@ static func resolve(setup: BattleSetup, rng: RandomNumberGenerator) -> BattleRes
 		var dead := { }
 		for key: String in d.units:
 			var n: int = d.units[key]
-			var lost: int = floori(n * share) if i == r.winner else n - keep_of(n, field)
+			var lost: int = floori(n * share) if i == r.winner else n - keep_of(key, n, field)
 			if lost > 0:
 				dead[key] = lost
 			if d.units[key] - lost > 0:

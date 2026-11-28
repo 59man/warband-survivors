@@ -1,7 +1,7 @@
 class_name CommandBar
 extends Control
 ## The battle command bar (Total War style, docs/plans/ui-design-pass.md fix 1), bottom centre: a row of square iron
-## order plates (Hold, Follow, Charge, Halt, one per formation shape of GameData.SHAPES, War cry) above a row of unit
+## order plates (Hold, Follow, Charge, Halt, one per formation shape of GameData.SHAPES, Split, War cry) above a row of unit
 ## cards, one per filled control group. A card click emits group_pressed (Shift: add), a plate emits order_pressed with
 ## its Controls action; the Battle runs both through the same code as the keys. Every node is made once (nine cards,
 ## the plates) and only updated, a few times a second, by the HUD. The bar itself and its rows let clicks through to the
@@ -73,7 +73,8 @@ func _init() -> void:
 	]
 	for k: String in GameData.SHAPES:
 		orders.append([Controls.shape_action(k), "shape_" + k, GameData.SHAPES[k].name, ""])
-	orders.append_array([[], [&"ability", "war_cry", "War cry", ""]])
+	var first := GameData.hero_abilities()[0] # until a Captain's own is known (set_orders)
+	orders.append_array([[], [&"split", "split", "Split the group by troop type", ""], [], [&"ability", first.icon, first.name, ""]])
 	for o: Array in orders:
 		if o.is_empty():
 			_gap(_plate_row)
@@ -142,9 +143,9 @@ func refresh(groups: Array[Dictionary]) -> void:
 
 
 ## Orders on or off: `orders` (anything selected), `shapes` (held troops selected, as the shape keys), `cry` the war
-## cry's seconds left (0 ready, -1 no Captain to cry). `deploying` shows only the formation plates (the other orders
+## cry's seconds left (0 ready, -1 no Captain to cry); `ability` the Captain's ability block (GameData.ABILITIES). `deploying` shows only the formation plates (the other orders
 ## wait for Start).
-func set_orders(orders: bool, shapes: bool, cry: float, deploying := false) -> void:
+func set_orders(orders: bool, shapes: bool, cry: float, deploying := false, ability := { }) -> void:
 	for c in _plate_row.get_children(): # the gaps too: in deployment the formation plates stand as one group
 		c.visible = not deploying
 	for a: StringName in _plates:
@@ -161,7 +162,12 @@ func set_orders(orders: bool, shapes: bool, cry: float, deploying := false) -> v
 			p.disabled = not on
 			p.queue_redraw()
 	var cp: Plate = _plates[&"ability"]
-	var w := clampf(cry / GameData.WAR_CRY_WAIT, 0.0, 1.0)
+	if not ability.is_empty() and cp.kind != ability.icon: # the Captain's own ability: its icon and name
+		cp.kind = ability.icon
+		var key := UiTheme.key_name(&"ability")
+		cp.tooltip_text = ability.name if key == "" else "%s (%s)" % [ability.name, key]
+		cp.queue_redraw()
+	var w := clampf(cry / ability.get("wait", 1.0), 0.0, 1.0)
 	var t := str(ceili(cry)) if cry > 0.0 else ""
 	if not is_equal_approx(w, cp.wait) or cp.seconds.text != t:
 		cp.wait = w

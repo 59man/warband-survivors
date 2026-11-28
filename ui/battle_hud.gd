@@ -100,9 +100,19 @@ func refresh_bar() -> void:
 	bar.set_orders(
 		not _battle.selection.is_empty(),
 		_holds_selected() or _battle.deploying, # placing: a shape halts them there, and with nothing selected shapes the whole army
-		-1.0 if s.hero == null or s.hero.dead else s.ability_wait,
+		-1.0 if s.hero == null or s.hero.dead else _battle.sim.ability_wait(h, 0),
 		_battle.deploying, # in deployment the cards select and the formations work, the other orders wait for Start
+		_ability(h),
 	)
+
+
+## The first ability of side `h`'s Captain (GameData.ABILITIES block; empty with no Captain).
+func _ability(h: int) -> Dictionary:
+	var hero := _battle.sim.sides[h].hero
+	if hero == null:
+		return { }
+	var a := GameData.abilities_of(hero.key)
+	return a[0] if not a.is_empty() else { }
 
 
 ## One dict per filled control group for the command bar: {slot, icon, count, strength, state, selected, name}. count =
@@ -138,7 +148,7 @@ func card_groups() -> Array[Dictionary]:
 		else:
 			for id: int in g:
 				_count(st, sim.units[id])
-		if st.total == 0:
+		if st.total == 0 or (g is Array and st.live == 0): # a saved group whose men are all dead shows no card
 			continue
 		var top := ""
 		for k: String in st.kinds:
@@ -414,7 +424,8 @@ func top_info() -> Dictionary:
 		d.captain = "Captain fallen"
 	else:
 		d.captain = "Captain %d/%d" % [ceili(maxf(s.hero.hp, 0.0)), int(s.hero.max_hp)]
-		d.cry = maxf(s.ability_wait, 0.0)
+		d.cry = maxf(_battle.sim.ability_wait(h, 0), 0.0)
+		d.ability = _ability(h)
 	d.mode = "%s mode" % _battle.mode.capitalize()
 	if _battle.paused:
 		d.mode += "    PAUSED"
@@ -487,6 +498,8 @@ static func help_pages() -> Array[String]:
 	pages.append_array(
 		[
 			_counters_help(),
+			_mages_help(),
+			_traits_help().strip_edges(),
 			_terrain_help(),
 			_field_help(),
 			_field_help2(),
@@ -531,10 +544,9 @@ static func help_tables() -> Array[Dictionary]:
 		],
 	]
 	var groups: Array[String] = []
-	var n := 1
-	for g: String in GameData.GROUPS + ["all"]:
-		groups.append("%d %s" % [n, GameData.GROUP_NAMES[g]])
-		n += 1
+	var slots := GameData.default_slots()
+	for n: int in slots:
+		groups.append("%d %s" % [n, GameData.GROUP_NAMES[slots[n]]])
 	var pick := UiTheme.pad_name(&"pick")
 	var select: Array = [
 		["Select a band", "left click · %s" % pick, [&"pick"]],
@@ -548,6 +560,11 @@ static func help_tables() -> Array[Dictionary]:
 			"Select a group",
 			"keys 1 to 9 · the D-pad for the first four",
 			Controls.SELECT.duplicate(),
+		],
+		[
+			"Split the selected group by troop type",
+			"%s (keyboard only) · the Split plate" % k.call(&"split"),
+			[&"split"],
 		],
 		[
 			"Save the selection as a group",
@@ -578,9 +595,10 @@ static func help_tables() -> Array[Dictionary]:
 	shape_note += "stays in line, so a mixed selection changes only what can. Follow, Charge or Halt puts the band back in a line (a wedge\n"
 	shape_note += "keeps its shape in a Charge); a new Hold order (moving the band) keeps its shape. The plates above the cards set it too.\n"
 	shape_note += "The numbers of each shape are on the field rules page."
+	var abilities := GameData.hero_abilities() # the first one is the key's
 	var captain: Array = [
 		["Switch Captain mode and Command mode", h.call(&"mode"), [&"mode"]],
-		["War cry", h.call(&"ability"), [&"ability"]],
+		[abilities[0].name if not abilities.is_empty() else "Ability", h.call(&"ability"), [&"ability"]],
 		["Pause and this help", h.call(&"pause"), [&"pause"]],
 		[
 			"Leave the battle",
@@ -600,11 +618,9 @@ static func help_tables() -> Array[Dictionary]:
 			[&"help_next", &"help_prev"],
 		],
 	]
-	var cry := "War cry: troops within %d m of the Captain attack twice as fast for %d s (ready again after %d s).\n" % [
-		GameData.WAR_CRY_RADIUS,
-		GameData.WAR_CRY_TIME,
-		GameData.WAR_CRY_WAIT,
-	]
+	var cry := ""
+	for a in abilities:
+		cry += "%s: %s\n" % [a.name, a.desc]
 	cry += "Enter never goes back, it only presses the focused button (Continue is focused while paused)."
 	return [
 		{
@@ -643,17 +659,25 @@ static func help_tables() -> Array[Dictionary]:
 ## Counters, the charge bonus and the deployment, from GameData.
 static func _counters_help() -> String:
 	var o := "COUNTERS, CHARGES AND THE START\n"
-	var chain: Array[String] = [] # BEATS is one cycle: follow it round once
+	var chain: Array[String] = [] # the first of each BEATS list makes one cycle: follow it round once
 	var g: String = GameData.BEATS.keys()[0]
-	for i in GameData.BEATS.size() + 1:
+	while chain.size() < 2 or chain[0] != chain[-1]:
 		chain.append(GameData.GROUP_NAMES[g])
-		g = GameData.BEATS[g]
-	o += "COUNTERS   %s: x%.2f damage, and x%.2f the other way.\n" % [
+		g = GameData.BEATS[g][0]
+	var also: Array[String] = [] # the rest of each list: "Cavalry also beats Mages and Siege"
+	for c: String in GameData.BEATS:
+		var more: Array[String] = []
+		for t: String in GameData.BEATS[c].slice(1):
+			more.append(GameData.GROUP_NAMES[t])
+		if not more.is_empty():
+			also.append("%s also beats %s" % [GameData.GROUP_NAMES[c], " and ".join(more)])
+	o += "COUNTERS   %s%s: x%.2f damage, and x%.2f the other way.\n" % [
 		" beats ".join(chain),
+		"; " + "; ".join(also) if not also.is_empty() else "",
 		GameData.ADV,
 		GameData.DISADV,
 	]
-	o += "Cavalry prefers ranged targets, on every side.\n"
+	o += "Cavalry prefers ranged targets and mages, on every side.\n"
 	var best_cav_charge := 0.0
 	for k: String in GameData.UNITS:
 		if GameData.UNITS[k].cls == "cav":
@@ -667,9 +691,79 @@ static func _counters_help() -> String:
 	o += "BEFORE THE BATTLE: it starts paused, the zone where you may stand is outlined. Select troops, then right click to place\n"
 	o += "them at the point or right drag a line to place them along it; the formation keys and plates work too (with nothing\n"
 	o += "selected they shape the whole army). Start begins the battle. Defending a town: a line that starts on a wall or tower\n"
-	o += "puts ranged troops and infantry on it, the rest stand inside behind it. In battle the same orders take them up and\n"
+	var wall_names: Array[String] = []
+	for wg: String in GameData.WALL_GROUPS:
+		wall_names.append(GameData.GROUP_NAMES[wg].to_lower())
+	o += "puts %s on it, the rest stand inside behind it. In battle the same orders take them up and\n" % (
+		(", ".join(wall_names.slice(0, -1)) + " and " + wall_names[-1]) if wall_names.size() > 1 else wall_names[0]
+	)
 	o += "down by the stair doors (see the siege page)."
 	return o
+
+
+## The classes, mages (phase 7 Ruling 10) and the troop traits, from GameData: one line per spell (its mage, its `desc`), how mages
+## stand and move, and what beats them.
+static func _mages_help() -> String:
+	var o := "CLASSES AND MAGES\n"
+	var stand: Array[String] = [] # one clause per class, from CLASSES: where its band stands when the army forms up
+	for c: String in GameData.CLASSES:
+		stand.append("%s %s" % [GameData.CLASSES[c].name, GameData.CLASSES[c].place])
+	o += _wrap("Bands stand by class (front, back, flank, rear): " + ", ".join(stand) + ". Hold Space over a band for its tier, kind, traits and spell.")
+	var shooter := 0.0
+	for k: String in GameData.UNITS:
+		if GameData.UNITS[k].has("spell"):
+			shooter = GameData.UNITS[k].get("min_reach", 0.0)
+			var sp: Dictionary = GameData.SPELLS[GameData.UNITS[k].spell]
+			var power := GameData.dmg_of(GameData.UNITS[k])
+			o += _wrap(
+				"%s (%s%s): %s"
+				% [GameData.UNITS[k].name, sp.name, ", power %s" % ("%d" % power if power == floorf(power) else "%.1f" % power) if power > 0.0 else "", sp.desc]
+			)
+	o += _wrap(
+		(
+			"A mage casts its spell at its attack time when it has a target in reach, instead of shooting; with nothing to cast it stabs a foe within %d m. A blast or a curse never passes a standing wall."
+			% roundi(shooter)
+		)
+		+ " Spells pass armour and the class counters, but forest, a wall-top, loose order and a shield wall's front blunt them as"
+		+ " they blunt arrows. Holding, mages stand behind the shooters; in a Charge a mage that hurts walks into reach, a healer"
+		+ " or a support mage follows the fight at half its reach and never charges."
+	)
+	o += _wrap(
+		"Against mages: cavalry (x%.1f, and they are soft; riders go for them as for shooters), loose order and forest against a blast, the Captain kept back from a curse."
+		% GameData.ADV
+	)
+	return o.strip_edges()
+
+
+## `text` broken into lines of at most `width` characters at spaces (the help body does not wrap by itself), with a
+## final newline.
+static func _wrap(text: String, width := 125) -> String:
+	var out := ""
+	var line := ""
+	for w in text.split(" "):
+		if line != "" and line.length() + 1 + w.length() > width:
+			out += line + "\n"
+			line = w
+		else:
+			line = w if line == "" else line + " " + w
+	return out + line + "\n"
+
+
+## One line a troop type with a trait (brace, shield, vs), from GameData.UNITS: what it does that the others do not.
+static func _traits_help() -> String:
+	var o := ""
+	for k: String in GameData.UNITS:
+		var d: Dictionary = GameData.UNITS[k]
+		var parts: Array[String] = []
+		if d.get("brace", false):
+			parts.append("braced against a charge into its front even while walking")
+		if d.get("shield", false):
+			parts.append("arrows into its front do x%.1f damage (not stacked with a shield wall)" % GameData.SHIELD_RANGED_IN)
+		for c: String in d.get("vs", { }):
+			parts.append("x%.2f damage against %s" % [d.vs[c], GameData.GROUP_NAMES[c]])
+		if not parts.is_empty():
+			o += "%s: %s.\n" % [d.name, ", ".join(parts)]
+	return ("TRAITS   " + o) if o != "" else ""
 
 
 static func _terrain_help() -> String:
@@ -831,13 +925,15 @@ static func _siege_help() -> String:
 		roundi(gate.ranged_in * 100.0),
 		roundi(gate.cav_in * 100.0),
 	]
+	t += _siege_troops_help()
 	t += "%s: %s.\n" % [GameData.WALL_TOP.name, GameData.WALL_TOP.desc]
 	var arcs: Array[String] = []
 	for k: String in GameData.UNITS:
 		if GameData.UNITS[k].get("arc", false):
-			arcs.append(GameData.UNITS[k].name + "s")
+			var nm: String = GameData.UNITS[k].name
+			arcs.append(nm.trim_suffix("man") + "men" if nm.ends_with("man") else nm + "s")
 	t += "%s shoot over walls for %d %% damage; other shooters need a clear line (from or at the wall-top, towers always shoot).\n" % [
-		" and ".join(arcs),
+		(", ".join(arcs.slice(0, -1)) + " and " + arcs[-1]) if arcs.size() > 1 else ", ".join(arcs),
 		roundi(GameData.ARC_DMG * 100.0),
 	]
 	var tower: Dictionary = GameData.UNITS.tower
@@ -851,6 +947,24 @@ static func _siege_help() -> String:
 		GameData.SIEGE_TIME_LIMIT / 60.0
 	)
 	return t
+
+
+## The siege class (phase 7 Ruling 12), from GameData.UNITS: engines and the troops whose blows count more on a gate.
+static func _siege_troops_help() -> String:
+	var engines: Array[String] = []
+	var sappers: Array[String] = []
+	for k: String in GameData.UNITS:
+		var d: Dictionary = GameData.UNITS[k]
+		if d.get("engine", false):
+			engines.append("%s (arrows x%s)" % [d.name, String.num(d.get("ranged_in", 1.0))])
+		elif d.get("gate_mult", 1.0) != 1.0:
+			sappers.append("%s x%s" % [d.name, String.num(d.gate_mult)])
+	var t := ""
+	if not engines.is_empty():
+		t += "Engines: %s hit only the gate and do not fight: a side with only engines left is beaten and loses them. " % ", ".join(engines)
+	if not sappers.is_empty():
+		t += "Blows on the gate: %s. " % ", ".join(sappers)
+	return _wrap(t + "Under Charge siege troops go for the standing gate first; then engines stand still, and defending engines hold the keep.")
 
 
 ## The siege's way up the wall: stair doors for the defenders, ladders for the attackers (numbers from GameData).

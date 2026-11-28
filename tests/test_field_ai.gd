@@ -160,7 +160,7 @@ func test_three_times_the_power_charges_after_the_form_time() -> void:
 	T.ok(s.sides[0].plan.stance != "charge", "stance before")
 	run_to(s, GameData.AI_FORM_TIME + 2.0)
 	T.eq(s.sides[0].plan.stance, "charge", "stance after")
-	for g: String in GameData.GROUPS:
+	for g: String in ["inf", "rng", "cav"]: # the classes in these armies
 		T.eq(s.order_of(0, g), BattleSim.Order.CHARGE, g + " charges")
 
 
@@ -387,7 +387,7 @@ func test_a_broken_foe_makes_every_group_charge() -> void:
 			n += 1
 	T.ok(s.routed_share(1) >= GameData.AI_BROKEN, "the foe is broken")
 	SideAI.think(s, 0)
-	for g: String in GameData.GROUPS:
+	for g: String in ["inf", "rng", "cav"]: # the classes in these armies
 		T.eq(s.order_of(0, g), BattleSim.Order.CHARGE, g + " charges at a broken foe")
 
 
@@ -452,3 +452,11 @@ func test_holder_is_carried_from_the_setup_and_the_campaign() -> void:
 	c.add_army(1, 4, { swarm = 100 })
 	c.move_army(0, 4)
 	T.eq(c.battle_setup(1.0).holder, 1, "a field battle: the army that stood on the node holds")
+
+
+## Review fix L3: a healer's spell is no shooting power: a side of healers against archers is outshot and advances.
+func test_a_healers_spell_is_no_shots_in_the_outshot_rule() -> void:
+	var s := duel({ spearman = 30, lamp_sister = 30 }, { spearman = 60, archer = 2 })
+	T.ok(SideAI.odds(s, 0) < GameData.AI_HILL_ODDS, "weak: %.2f" % SideAI.odds(s, 0))
+	run_to(s, 4.0)
+	T.eq(s.sides[0].plan.stance, "advance", "outshot by the archers: it advances")

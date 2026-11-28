@@ -53,7 +53,7 @@ func test_every_troop_has_morale_and_the_hero_none() -> void:
 	for k: String in GameData.UNITS:
 		var d: Dictionary = GameData.UNITS[k]
 		var u := SimUnit.from_data(k, 0, Vector2.ZERO, 0)
-		if d.get("structure", false) or d.cls == "hero":
+		if d.get("structure", false) or d.cls == "hero" or d.get("engine", false): # an engine never routs (Ruling 12)
 			T.eq(u.max_morale, 0.0, k + " has no morale")
 		else:
 			T.ok(u.max_morale > 0.0, k + " has morale")
@@ -160,7 +160,7 @@ func test_calm_unit_recovers_and_the_hero_helps() -> void:
 	u.morale = 10.0
 	think_now(s, u)
 	T.near(u.morale, 10.0 + GameData.MORALE.recover_rate * 0.2, 0.001, "calm: recover_rate")
-	put(s, s.units[0], Vector2(60 + GameData.WAR_CRY_RADIUS - 1.0, 50))
+	put(s, s.units[0], Vector2(60 + GameData.MORALE.hero_aura_radius - 1.0, 50))
 	u.morale = 10.0
 	think_now(s, u)
 	T.near(
