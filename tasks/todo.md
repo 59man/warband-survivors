@@ -233,10 +233,13 @@ grey-rectangle town plan, plain battle ground).
   Open: `tests/siege_balance.gd` (all cases) gave no SIEGE line in 21 min (CLAUDE.md says about 2.5 min); the rams case
   alone ran fine. Find out why in Task 14 (it re-measures sieges, now also with 90 m towers) and re-run auto_resolve_check.
   Owner 2026-11-28: lower mend's rate, no cap: Lamp Sister heals 20 a target (was 40), mage_check mend 4/5, on `phase-7`
-  (bdc4ae2), reaches main with Part 2. Task 13 agent (tier-deep) building in worktree `p7-t13`.
-  **NEXT ACTION:** Part 2 on `phase-7`: 13 Beasts data/rules (tier-deep), then 13d Cult (tier-deep), then 14 Mangonel +
-  breakable towers (tier-deep) beside 15 quick battle builder (tier-careful), then 16 close (Part 2 review, merge, owner
-  play task for phase 7).
+  (bdc4ae2), reaches main with Part 2. Task 13 Beasts built (d438ad3, selfcheck 1192 exit 0, war_horn 3/5, field
+  13.0 ms) **MERGED into `phase-7` (47d319d)**. Open from 13: a mixed Humans roster loses to any same-gold melee army
+  (computer holds shooters/mages back): look at it in Task 16. Now 13d (Cult, worktree `p7-t13d`) and 14 (Mangonel,
+  `p7-t14`, also finds why full siege_balance prints nothing) run SIDE BY SIDE (both tier-deep; 15 needs the Cult, so it
+  follows 13d).
+  **NEXT ACTION:** check + merge 13d and 14 into `phase-7`; then 15 quick battle builder (tier-careful); then 16 close
+  (Part 2 review, merge, owner play task for phase 7).
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
   build it without an approval stop (rulings open to veto in an owner task); then ONE owner play task for 6 + 7.
 - (history) Phase B building (2026-11-16): owner said continue with the next phase (no approval stop). Plan
