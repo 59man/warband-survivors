@@ -68,11 +68,17 @@ const LADDER_WALL_SHARE := 0.3 # wall_factor = 1 - this x ladders / ladder spots
 # loss 0.8 -> 2.0, rout keep 0.15 -> 0.2 (tests/auto_resolve_fit.gd). AUTO 23/24, AUTO_HOLDOUT 29/32, AUTO_SIEGE 14/24 (0.217: ladders and hunger it cannot read).
 # Phase 6 Task 5 (troops hp x8.5, routs spread, loss_scale 0.95; fights re-run): only the field rout keep 0.2 -> 0.25 (loser_err 0.170 -> 0.134); a grid of
 # 320 siege weight sets and 36 field sets found nothing better. AUTO 23/24 (0.171), AUTO_HOLDOUT 29/32 (0.177), AUTO_SIEGE 14/24 (0.224).
-const AUTO_CLASS_DPS := { "inf": 1.0, "rng": 4.0, "cav": 0.5 } # a troop's damage per second counts this much by class
+# Phase 7 Task 11 (Ruling 18, docs/decisions.md "Auto-resolve (phase 7)"): a mage counts its spell's ai_dps times `mage`, a sapper
+# its dmg / attack_time times `siege`; an engine counts nothing (each ram lowers the counted gate instead, AUTO_RAM_GATE). Fitted on
+# 8 roster setups (tests/auto_resolve_fit.gd -- --roster): siege mage 3 (the Corpse-Candles' siege loss), field mage 1 (flat from
+# 0 to 1), siege 1 both (sappers as infantry: no setup moves with it), AUTO_RAM_GATE 0.25 (no value flips a setup; rams point that way).
+const AUTO_CLASS_DPS := { "inf": 1.0, "rng": 4.0, "cav": 0.5, "mage": 3.0, "siege": 1.0 } # a troop's damage per second counts this much by class
+const AUTO_RAM_GATE := 0.25 # in a calculated siege each of the attacker's rams (engines that break walls) takes this share of the gate's counted hit points ...
+const AUTO_RAM_GATE_MAX := 0.75 # ... and all of them together at most this share
 # A field battle (no city attacked) has its own numbers (docs/decisions.md "Auto-resolve (phase A)" Task 15 and "Auto-resolve (phase 3)"):
 # the arena is twice as long and wide, and since phase 3 troops rout (morale), so they were re-fitted to 80 fought setups on the
 # campaign's field (a river ground gets its river, the defender holds). Sieges keep the numbers above.
-const AUTO_FIELD_CLASS_DPS := { "inf": 1.0, "rng": 2.0, "cav": 0.5 } # a field battle's class weights
+const AUTO_FIELD_CLASS_DPS := { "inf": 1.0, "rng": 2.0, "cav": 0.5, "mage": 1.0, "siege": 1.0 } # a field battle's class weights
 const AUTO_FIELD_LOSS := 2.0 # a calculated field battle's winner loses the square law's share to this power (under 1: flatter, a close winner pays more)
 const AUTO_MORALE_POWER := 1.0 # a field battle counts a troop's hit points (morale / MORALE.default) to this power (0: plain hit points; troops that break early count less, no morale in a siege)
 const AUTO_ROUT_KEEP := 0.25 # a calculated field battle's loser keeps this share of its troops (rounded down) and retreats; fitted to the fought loser's surviving share
