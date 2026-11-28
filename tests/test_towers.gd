@@ -1,6 +1,7 @@
 extends RefCounted
-## Towers: structure units on the wall line that shoot the nearest enemy in reach and cannot be hit; built by the city's
-## Towers building (needs a wall), counted in a calculated siege, drawn by CityView from their blocks.
+## Towers: structure units on the wall line that shoot the nearest enemy in reach; only a Mangonel hits one (phase 7
+## Ruling 13: hit points from the wall level, a broken tower stops shooting); built by the city's Towers building (needs a
+## wall), counted in a calculated siege, drawn by CityView from their blocks.
 
 var tree: SceneTree
 
@@ -171,6 +172,198 @@ func test_a_tower_shot_starts_at_the_tower_top() -> void:
 	)
 	T.ok(view.shot_height(s.alive(0)[0]) < 3.0, "a soldier's shot leaves near the ground")
 	view.free()
+
+
+## A siege of the town (wall `walls`, `towers` towers) by side 0 (`attackers`, computer-played), side 1 holding it with
+## `defenders`; both start where the layout puts them.
+func _mangonel_siege(attackers: Dictionary, defenders := { }, walls := 1, towers := 2) -> BattleSim:
+	var st := BattleSetup.new()
+	st.seed = 3
+	st.sides = [
+		{ faction = "humans", controller = "ai", hero = "", units = attackers, at = Vector2.ZERO },
+		{ faction = "dead", controller = "ai", hero = "", units = defenders, at = Vector2.ZERO },
+	]
+	st.add_city(CityLayouts.TOWN, 1, walls, CampaignData.BUILDINGS.wall.gate_hp[walls], towers)
+	return BattleSim.new(st)
+
+
+func _first(s: BattleSim, key: String) -> SimUnit:
+	for u in s.units:
+		if u.key == key:
+			return u
+	return null
+
+
+func test_tower_hit_points_from_the_wall_level() -> void:
+	for walls in [1, 2]:
+		var s := _mangonel_siege({ recruit = 1 }, { }, walls)
+		var want: float = CampaignData.BUILDINGS.towers.tower_hp[walls] * GameData.GATE_HP_SCALE
+		for t in _tower_units(s):
+			T.near(t.hp, want, 0.01, "wall %d: a tower's battle hit points" % walls)
+			T.near(t.max_hp, want, 0.01, "wall %d: its max" % walls)
+	T.ok(
+		CampaignData.BUILDINGS.towers.tower_hp[2] > CampaignData.BUILDINGS.towers.tower_hp[1],
+		"a level 2 wall's towers are stronger",
+	)
+
+
+func test_tower_hit_points_scale_with_the_battle_size() -> void:
+	var st := BattleSetup.new()
+	st.sides = [
+		{ faction = "humans", controller = "ai", hero = "", units = { recruit = 100 }, at = Vector2.ZERO },
+		{ faction = "dead", controller = "ai", hero = "", units = { }, at = Vector2.ZERO },
+	]
+	st.scale_units(2.0, 1000000)
+	st.add_city(CityLayouts.TOWN, 1, 1, 30000.0, 2)
+	var s := BattleSim.new(st)
+	T.near(
+		s.towers[0].hp,
+		CampaignData.BUILDINGS.towers.tower_hp[1] * GameData.GATE_HP_SCALE * 2.0,
+		0.01,
+		"x the size, as the mangonel's blow",
+	)
+
+
+func test_the_mangonel_block() -> void:
+	var m: Dictionary = GameData.UNITS.mangonel
+	T.eq([m.cls, m.engine], ["siege", true], "a siege engine")
+	T.ok(m.reach >= GameData.RANGED_REACH, "it shoots")
+	T.ok(m.reach > GameData.UNITS.tower.reach, "out of a tower's reach (it never shoots troops)")
+	T.eq(m.recruit, { building = "workshop", level = 2 }, "a level 2 workshop hires it")
+	T.ok(m.radius * 2.0 <= BattleSim.CELL, "fits the crowd grid")
+	T.ok("mangonel" in GameData.FACTIONS.humans.recruits.back(), "the Humans hire it with the ram")
+
+
+## Ruling 13's target: one mangonel alone breaks a tower (wall level 1) in 90 to 150 s, its march included.
+func test_one_mangonel_alone_breaks_a_tower_in_90_to_150_s() -> void:
+	var s := _mangonel_siege({ mangonel = 1 })
+	while s.time < 300.0 and _tower_units(s).all(func(t: SimUnit) -> bool: return not t.dead):
+		s.step()
+	print("MANGONEL_TOWER level=1 s=%.1f" % s.time)
+	T.ok(s.time >= 90.0 and s.time <= 150.0, "one tower broken in %.1f s" % s.time)
+	T.ok(not s.gate.dead, "the gate still stands")
+
+
+func test_a_mangonel_breaks_the_towers_first_then_batters_the_gate() -> void:
+	var s := _mangonel_siege({ mangonel = 1 })
+	var m := _first(s, "mangonel")
+	var order: Array[String] = []
+	while s.time < 900.0 and order.size() < 3:
+		s.step()
+		for e in s.events:
+			if e.kind == "hit" and e.attacker == m.id:
+				var k: String = s.units[e.target].key
+				if order.is_empty() or order.back() != k:
+					order.append(k)
+	T.eq(order.slice(0, 2), ["tower", "gate"] as Array[String], "towers first, then the gate: %s" % [order])
+	for t in _tower_units(s):
+		T.ok(t.dead, "both towers broken before the gate is hit")
+
+
+## The computer's besieger charges its siege troops at once; a mangonel under Charge takes its stand at STOP_AT x its reach
+## from its tower, out of the tower's reach, and shoots from there.
+func test_the_computers_mangonel_stands_beyond_a_towers_reach() -> void:
+	var s := _mangonel_siege({ mangonel = 1, spearman = 10 }, { archer = 5 })
+	var m := _first(s, "mangonel")
+	for i in 30 * 40:
+		s.step()
+	T.eq(s.order_of(0, "siege"), BattleSim.Order.CHARGE, "siege charges")
+	T.ok(m.target != null and m.target.key == "tower", "aims at a tower")
+	var d := m.pos.distance_to(m.target.pos)
+	T.ok(absf(d - m.reach * BattleSim.STOP_AT) <= 4.0, "stands at %.1f m (want %.1f)" % [d, m.reach * BattleSim.STOP_AT])
+	T.ok(d > GameData.UNITS.tower.reach + m.radius, "beyond the tower's reach")
+
+
+func test_a_mangonel_never_shoots_troops() -> void:
+	var s := _mangonel_siege({ mangonel = 1, spearman = 10 }, { archer = 20, spearman = 20 })
+	var m := _first(s, "mangonel")
+	var bad := 0
+	for i in 30 * 200:
+		s.step()
+		for e in s.events:
+			if e.kind == "hit" and e.attacker == m.id and not s.units[e.target].structure:
+				bad += 1
+		if s.over():
+			break
+	T.eq(bad, 0, "no shot at a troop")
+	# a field battle: no structure at all, so it never shoots
+	var st := BattleSetup.new()
+	st.seed = 2
+	st.sides = [
+		{ faction = "humans", controller = "ai", hero = "", units = { mangonel = 1, spearman = 5 }, at = Vector2(40, 40) },
+		{ faction = "dead", controller = "ai", hero = "", units = { swarm = 30 }, at = Vector2(60, 40) },
+	]
+	st.arena = Rect2(0, 0, 120, 80)
+	var f := BattleSim.new(st)
+	var fm := _first(f, "mangonel")
+	var shots := 0
+	for i in 30 * 30:
+		f.step()
+		for e in f.events:
+			shots += 1 if e.kind == "hit" and e.attacker == fm.id else 0
+	T.eq(shots, 0, "no shot in a field battle")
+
+
+func test_a_broken_tower_stops_shooting_and_its_men_stay() -> void:
+	var s := _mangonel_siege({ mangonel = 1, spearman = 40 }, { archer = 30 })
+	s.sides[1].controller = "human" # holds where it is put
+	var tower := _tower_units(s)[0]
+	var rect := Rect2()
+	for b: Dictionary in s.blocks:
+		if b.piece == "tower" and b.rect.has_point(tower.pos):
+			rect = b.rect
+	var ids: Array[int] = []
+	for u in s.alive(1):
+		ids.append(u.id)
+	T.ok(s.deploy_line(1, ids, tower.pos + Vector2(0, -2), tower.pos + Vector2(0, 2)), "archers put on the tower")
+	var men: Array[SimUnit] = []
+	for u in s.alive(1):
+		if rect.has_point(u.pos):
+			men.append(u)
+	T.ok(not men.is_empty(), "archers stand on the tower")
+	tower.hp = 1.0 # the next boulder breaks it
+	var broke := false
+	var shots_after := 0
+	for i in 30 * 120:
+		s.step()
+		for e in s.events:
+			if e.kind == "tower_break" and e.id == tower.id:
+				broke = true
+			elif broke and e.kind == "hit" and e.attacker == tower.id:
+				shots_after += 1
+		if broke and i > 30 * 100:
+			break
+	T.ok(tower.dead and broke, "broken, with its event")
+	T.eq(shots_after, 0, "a broken tower shoots no more")
+	for u in men:
+		T.ok(u.dead or rect.has_point(u.pos), "its men stay on its block")
+
+
+func test_a_broken_tower_is_drawn_without_its_crown() -> void:
+	T.ok(ResourceLoader.exists("res://assets/models/city/tower_broken.glb"), "the broken piece exists")
+	var s := _mangonel_siege({ recruit = 1 })
+	var view := BattleView.new()
+	view.renderer = StubRenderer.new()
+	tree.root.add_child(view)
+	view.setup(s, [Color.BLUE, Color.RED] as Array[Color])
+	T.eq([view.city.piece_count("tower"), view.city.piece_count("tower_broken")], [2, 0], "both whole")
+	s.towers[1].hp = 0.0
+	s.towers[1].dead = true
+	view.sync(0.0, 0.1)
+	T.eq([view.city.piece_count("tower"), view.city.piece_count("tower_broken")], [1, 1], "one broken")
+	view.free()
+
+
+func test_mangonels_lower_the_counted_tower_damage() -> void:
+	var st := _setup(2)
+	var base := AutoResolve.side_strength(st, 1)
+	st.sides[0].units = { recruit = 1, mangonel = 1 }
+	var one := AutoResolve.side_strength(st, 1)
+	st.sides[0].units = { recruit = 1, mangonel = 8 }
+	var many := AutoResolve.side_strength(st, 1)
+	T.ok(one < base, "one mangonel lowers the defender's strength")
+	T.ok(many < one, "more lower it more")
+	T.ok(many >= AutoResolve.side_strength(_setup(0), 1), "never below no towers at all")
 
 
 class StubRenderer extends Node3D:

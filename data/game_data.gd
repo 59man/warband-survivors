@@ -7,7 +7,7 @@ class_name GameData
 ## sub = the troop's job inside its class (levy, spear, bow, horse, heavy ...), tier = 1 hired, 2 and 3 by promotion (phase 7 Rulings 5 and 6; rule code asks the trait fields below, never `sub`).
 ## Traits (phase 7 Ruling 5, all optional): brace = braced against a charge into its front also while walking (standing infantry is braced anyway; Combat.charge_applies);
 ## shield = arrows into its front do SHIELD_RANGED_IN of their damage (Combat.hit_multiplier); vs = { class: multiplier } extra damage against that class, on top of the class counters; arc (below) = shoots over a wall.
-## Siege (phase 7 Ruling 12): engine = hits only structures (a gate), not fighting (a side with only engines left is beaten and loses them), no morale, stays at the keep in a garrison, counts 0 in the field odds;
+## Siege (phase 7 Rulings 12 and 13): engine = hits only structures (a gate; one that shoots, the Mangonel, the foe's towers first), not fighting (a side with only engines left is beaten and loses them), no morale, stays at the keep in a garrison, counts 0 in the field odds;
 ## ranged_in = arrow damage it takes (an engine's roof); gate_mult = its damage on a structure is this many times its blow on a man; ladder_work = how many men it counts for the campaign's ladder points; breaks_walls = an army with one may assault a walled city at once.
 ## summoned = called onto the field by a summon spell (SPELLS kind "summon"), never hired: no army, no loss, vanishes when only summoned troops (and engines) of its side are left. martyr = an ember_mend heal takes its share (SPELLS sacrifice) from the nearest one.
 ## cleave = a melee blow also hits up to this many foes in all (the target first, then the nearest others in reach in front of the troop; BattleSim._hit). A cav troop with a reach of RANGED_REACH or more is a mounted shooter: it shoots as a shooter and rides as cavalry.
@@ -518,6 +518,27 @@ const UNITS := {
 		radius = 1.2, # the crowd grid's largest (BattleSim.CELL); the model is longer
 		cost = 150,
 		recruit = { building = "workshop", level = 1 },
+		batch = 1,
+	},
+	"mangonel": { # phase 7 Ruling 13: shoots only the foe's towers (the nearest first), then its gate; never a troop
+		name = "Mangonel",
+		icon = "ram",
+		faction = "humans",
+		cls = "siege",
+		sub = "engine",
+		tier = 1,
+		engine = true,
+		hp = 200.0,
+		dmg = 5000.0, # on a structure only: one mangonel breaks a level 1 wall's tower in 90 to 150 s (tests/test_towers.gd)
+		reach = 120.0, # beyond a tower's: it never shoots troops (tests/test_ranged.gd leaves engines out)
+		attack_time = 8.0,
+		speed = 3.0,
+		armour = 1,
+		upkeep = 20.0,
+		food = 4.0,
+		radius = 1.2, # the crowd grid's largest (BattleSim.CELL); the model is longer
+		cost = 250,
+		recruit = { building = "workshop", level = 2 },
 		batch = 1,
 	},
 	"gravedigger": {
@@ -1072,7 +1093,8 @@ const UNITS := {
 		cav_in = 0.3,
 	},
 	# A siege tower: a structure like the gate that also shoots the nearest enemy within reach of its centre. It is in no
-	# grid (nobody targets it), no count, group or result. top: the height in metres its shots leave from.
+	# grid (only a Mangonel aims at it), no count, group or result; its hit points are CampaignData.BUILDINGS.towers.tower_hp
+	# (BattleSim sets them; a broken one stops shooting). top: the height in metres its shots leave from.
 	"tower": {
 		name = "Tower",
 		faction = "",
@@ -1098,7 +1120,7 @@ const FACTIONS := {
 		name = "The Lantern Holds",
 		colour = Color("#3f5f9e"),
 		hero = "hero",
-		recruits = [["recruit", "hunter"], ["squire"], ["lamp_sister", "chaplain"], ["ram"]],
+		recruits = [["recruit", "hunter"], ["squire"], ["lamp_sister", "chaplain"], ["ram", "mangonel"]],
 		rivals = [
 			{ name = "The Ember Throne", colour = Color("#c97a2b") },
 			{ name = "The Ninefold Oath", colour = Color("#6a8f2f") },

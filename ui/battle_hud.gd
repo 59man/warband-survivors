@@ -967,11 +967,14 @@ static func _siege_help() -> String:
 		]
 	)
 	var tower: Dictionary = GameData.UNITS.tower
-	t += "Towers on the wall shoot the nearest enemy within %d m, %d damage every %s s; nobody can hit them.\n" % [
-		tower.reach,
-		tower.dmg,
-		str(tower.attack_time),
-	]
+	t += _wrap(
+		"Towers on the wall shoot the nearest enemy within %d m, %d damage every %s s; only an engine that shoots breaks one: it shoots no more, its men stay, and it stands whole again after the battle."
+		% [
+			tower.reach,
+			tower.dmg,
+			str(tower.attack_time),
+		]
+	)
 	t += "The city falls when attackers of one side alone stand in the yard before the keep for %d s, or when the defenders are all dead.\n" % GameData.KEEP_TAKE_TIME
 	t += "A siege not decided after %d minutes ends with the defenders as winners.\n" % roundi(
 		GameData.SIEGE_TIME_LIMIT / 60.0
@@ -983,15 +986,20 @@ static func _siege_help() -> String:
 static func _siege_troops_help() -> String:
 	var engines: Array[String] = []
 	var sappers: Array[String] = []
+	var throwers: Array[String] = []
 	for k: String in GameData.UNITS:
 		var d: Dictionary = GameData.UNITS[k]
 		if d.get("engine", false):
 			engines.append("%s (arrows x%s)" % [d.name, String.num(d.get("ranged_in", 1.0))])
+			if d.reach >= GameData.RANGED_REACH:
+				throwers.append("%s (%d m)" % [d.name, d.reach])
 		elif d.get("gate_mult", 1.0) != 1.0:
 			sappers.append("%s x%s" % [d.name, String.num(d.gate_mult)])
 	var t := ""
 	if not engines.is_empty():
-		t += "Engines: %s hit only the gate and do not fight: a side with only engines left is beaten and loses them. " % ", ".join(engines)
+		t += "Engines: %s hit only towers and gates and do not fight: a side with only engines left is beaten and loses them. " % ", ".join(engines)
+	if not throwers.is_empty():
+		t += "Shooting engines, %s: the nearest tower first, then the gate; under Charge they stand just beyond a tower's reach. " % ", ".join(throwers)
 	if not sappers.is_empty():
 		t += "Blows on the gate: %s. " % ", ".join(sappers)
 	return _wrap(t + "Under Charge siege troops go for the standing gate first; then engines stand still, and defending engines hold the keep.")

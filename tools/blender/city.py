@@ -258,6 +258,23 @@ def tower(m):
     m.panel(-2.85, [(-0.7, 3.35), (0.7, 3.35), (0.7, 1.4), (0.0, 1.9), (-0.7, 1.4)], 0.06, "team")
 
 
+@piece("tower_broken")
+def tower_broken(m):
+    """The same tower broken by a mangonel (phase 7 Ruling 13): its crown is gone, a few merlon stumps and a cracked deck
+    left (still at 9.4 m: the men on its block stay there), a scar down the outer face and rubble at its foot."""
+    m.box((0, 0, 0.45), (6.0, 6.0, 1.9), "stone_dark", taper=0.97)
+    m.box((0, 0, 5.0), (5.4, 5.4, 7.2), "stone", taper=0.95)
+    m.box((0.3, 0.2, 9.0), (5.6, 5.8, 0.8), "stone_dark", rot=(2, -3, 0))  # the deck, cracked and sagging
+    for (x, y, h) in ((-2.6, -2.6, 0.5), (2.6, -2.6, 0.3), (2.6, 2.6, 0.6)):
+        m.box((x, y, 9.4 + h / 2), (1.0, 1.0, h), "stone_light", rot=(0, 0, 12))  # merlon stumps
+    m.box((-2.72, 0.6, 6.4), (0.12, 1.6, 4.0), "dark", rot=(8, 0, 0))  # a scar down the outer face
+    for z in (4.2, 7.0):
+        for s in (-1, 1):
+            m.box((0, s * 2.64, z), (0.3, 0.2, 1.3), "dark")
+    for (x, y, rz, sz) in ((-3.6, -1.0, 20, 0.9), (-3.9, 1.2, 55, 0.7), (-3.3, 2.6, 10, 0.6), (-4.2, -2.4, 70, 0.8)):
+        m.box((x, y, sz / 2), (sz, sz * 0.8, sz), "stone_light", rot=(0, 0, rz))  # fallen crown stones on the outer side
+
+
 def gable(m, hx, hy, z0, ridge, over, col, x_over=0.5):
     """Roof with the ridge along X over a footprint hx by hy (half sizes), eaves at z0, ridge `ridge` above."""
     ex, ey = hx + x_over, hy + over

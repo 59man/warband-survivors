@@ -127,7 +127,7 @@ static func rows(key: String, side: int, sim: BattleSim, selected := -1) -> Arra
 	if d.has("spell"):
 		out.append(["Spell", GameData.SPELLS[d.spell].name, d.get("icon", "flame")])
 	if d.get("engine", false):
-		out.append(["Engine", "hits gates only", "ram"])
+		out.append(["Engine", "hits towers, then gates" if u.ranged else "hits gates only", "ram"])
 	if d.get("breaks_walls", false):
 		out.append(["Walls", "breaks them", "ram"])
 	if d.get("ranged_in", 1.0) != 1.0:

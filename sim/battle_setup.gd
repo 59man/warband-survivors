@@ -37,6 +37,7 @@ var keep := { }
 var defender := -1
 var inner := Rect2()
 var towers: Array[Vector2] = [] # centres of the defender's towers (a block "tower" each, see add_city)
+var tower_hp := 0.0 # each tower's hit points, campaign units (CampaignData.BUILDINGS.towers.tower_hp of the wall level; add_city)
 var ladder_spots := PackedVector2Array() # where a ladder can stand, on the wall's outer face (see add_city)
 var stair_spots := PackedVector2Array() # stair doors' ground spots, inside the wall (CityLayouts.stair_spots, see add_city)
 var ladders := 0 # ladders the besieger built: the first min(ladders, ladder_spots.size()) spots get one
@@ -141,6 +142,7 @@ func add_city(
 		var g := CityLayouts.gate_rect(layout)
 		_block(g, c, "gate")
 		gate = { rect = Rect2(g.position + c, g.size), hp = gate_hp }
+		tower_hp = CampaignData.BUILDINGS.towers.tower_hp[wall_level]
 		for y: float in layout.towers.slice(0, tower_count): # a tower stands on a wall: none without one
 			var t := CityLayouts.tower_rect(layout, y)
 			_block(t, c, "tower")

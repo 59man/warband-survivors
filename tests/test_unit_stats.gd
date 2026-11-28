@@ -443,6 +443,7 @@ func test_trait_rows_where_the_block_has_the_trait() -> void:
 	T.eq(_row(UnitStats.rows("halberdier", 0, sim), "Brace"), "also while walking", "plain words for brace")
 	T.eq(_row(UnitStats.rows("swordsman", 0, sim), "Shield"), "arrows from the front x%s" % String.num(GameData.SHIELD_RANGED_IN, 1), "plain words for shield")
 	T.eq(_row(UnitStats.rows("ram", 0, sim), "Engine"), "hits gates only", "the ram")
+	T.eq(_row(UnitStats.rows("mangonel", 0, sim), "Engine"), "hits towers, then gates", "the mangonel")
 	T.eq(_row(UnitStats.rows("colossus", 0, sim), "Cleave"), "hits up to 3 foes", "plain words for cleave")
 	T.eq(_row(UnitStats.rows("ash_fiend", 0, sim), "Called"), "never a loss, never routs", "plain words for a summoned troop")
 	T.eq(_row(UnitStats.rows("zealot", 0, sim), "Martyr"), "heals cost it health", "plain words for a martyr")

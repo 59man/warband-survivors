@@ -96,6 +96,12 @@ const ROSTER_MIXES := [
 		extra = { "gravedigger": 20 },
 	},
 ]
+# Phase 7 Task 14 (Ruling 13): 4 mangonel setups (matchups 88 to 91), `AUTO_MANGONEL agree=N/4 loss_err=X`: the main Humans mix
+# attacks a Dead town of 300 with four towers at 1 and 1.5 x, each without and with two Mangonels (which the sizing ignores);
+# `AUTO_MANGONEL_FIT` lines score other AUTO_MANGONEL_TOWER values on them (AutoResolve's `tune`).
+const MANGONEL_TOWERS := 4
+const MANGONEL_EXTRA := { "mangonel": 2 }
+const MANGONEL_FIT := [0.0, 0.125, 0.25, 0.375, 0.5]
 const HELD_OUT_SIZES := [300]
 const HELD_OUT_RATIOS := [1.0, 2.0]
 const CAP := 20.0 * 60.0 * 60.0 # sim seconds
@@ -142,6 +148,24 @@ static func matchups() -> Array[Dictionary]:
 	out.append_array(_build(HELD_OUT_MIXES, HELD_OUT_SIZES, HELD_OUT_RATIOS, true))
 	out.append_array(_siege_variants())
 	out.append_array(_roster())
+	out.append_array(_mangonel_set())
+	return out
+
+
+## Phase 7 Task 14: the mangonel setups (see MANGONEL_TOWERS).
+static func _mangonel_set() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for m: Dictionary in _build([{ humans = HUMANS, dead = DEAD }], HELD_OUT_SIZES, [1.0, 1.5], true):
+		if m.kind != "siege" or m.att != "humans":
+			continue
+		for with in [false, true]:
+			var x := m.duplicate(true)
+			x.mangonel_set = true
+			x.towers = MANGONEL_TOWERS
+			x.label = "%s towers=%d%s" % [m.label, MANGONEL_TOWERS, " +mangonel" if with else ""]
+			if with:
+				x.att_units.merge(MANGONEL_EXTRA)
+			out.append(x)
 	return out
 
 
@@ -252,7 +276,7 @@ static func setup(m: Dictionary, seed: int) -> BattleSetup:
 	st.arena = BattleSetup.arena_for(st.total_units(), m.kind != "siege")
 	if m.kind == "siege":
 		var wall_hp: float = CampaignData.BUILDINGS.wall.gate_hp[WALL]
-		st.add_city(CityLayouts.BY_SIZE[m.city], 1, WALL, wall_hp, TOWERS)
+		st.add_city(CityLayouts.BY_SIZE[m.city], 1, WALL, wall_hp, m.get("towers", TOWERS))
 		st.ladders = m.get("ladders", 0)
 		st.sides[1].hungry = m.get("hungry", false)
 	else:
@@ -312,9 +336,10 @@ func _report() -> void:
 			break
 		fought.merge(JSON.parse_string(FileAccess.get_file_as_string(path)))
 	var all := matchups()
-	var agree := [0, 0, 0, 0] # fitted, held out, siege variants, roster (phase 7)
-	var err := [0.0, 0.0, 0.0, 0.0]
-	var n := [0, 0, 0, 0]
+	var agree := [0, 0, 0, 0, 0] # fitted, held out, siege variants, roster (phase 7), mangonel (Task 14)
+	var err := [0.0, 0.0, 0.0, 0.0, 0.0]
+	var n := [0, 0, 0, 0, 0]
+	var fit := { } # AUTO_MANGONEL_TOWER candidate -> [agreements, summed winner loss error] over the mangonel set
 	var loser := { err = 0.0, fought = 0.0, calc = 0.0, n = 0 } # the beaten side of the field battles (Task 11)
 	for m in all.size():
 		if not fought.has(str(m)):
@@ -333,9 +358,21 @@ func _report() -> void:
 		var ok := (fw * 2 > SEEDS.size()) == (cw * 2 > SEEDS.size())
 		var fl := _winner_loss(f)
 		var cl := _winner_loss(c)
-		var g: int = 3 if all[m].get("roster", false) else (
+		var g: int = 4 if all[m].get("mangonel_set", false) else (3 if all[m].get("roster", false) else (
 			2 if all[m].get("siege_set", false) else (1 if all[m].held_out else 0)
-		)
+		))
+		if g == 4:
+			for w: float in MANGONEL_FIT:
+				var cw2: Array[Dictionary] = []
+				for s: int in SEEDS:
+					var rng2 := RandomNumberGenerator.new()
+					rng2.seed = s
+					var st2 := setup(all[m], s)
+					cw2.append(_summary(st2, AutoResolve.resolve(st2, rng2, { mangonel_tower = w })))
+				var r: Array = fit.get(w, [0, 0.0])
+				r[0] += 1 if (fw * 2 > SEEDS.size()) == (_att_wins(cw2) * 2 > SEEDS.size()) else 0
+				r[1] += absf(fl - _winner_loss(cw2))
+				fit[w] = r
 		agree[g] += 1 if ok else 0
 		err[g] += absf(fl - cl)
 		n[g] += 1
@@ -367,6 +404,9 @@ func _report() -> void:
 	print("AUTO_HOLDOUT agree=%d/%d loss_err=%.3f" % [agree[1], n[1], err[1] / n[1]])
 	print("AUTO_SIEGE agree=%d/%d loss_err=%.3f" % [agree[2], n[2], err[2] / n[2]])
 	print("AUTO_ROSTER agree=%d/%d loss_err=%.3f" % [agree[3], n[3], err[3] / n[3]])
+	print("AUTO_MANGONEL agree=%d/%d loss_err=%.3f" % [agree[4], n[4], err[4] / n[4]])
+	for w: float in MANGONEL_FIT:
+		print("AUTO_MANGONEL_FIT mangonel_tower=%.3f agree=%d/%d loss_err=%.3f" % [w, fit[w][0], n[4], fit[w][1] / n[4]])
 	print(
 		"AUTO_LOSER loser_err=%.3f fought_loss=%.3f calc_loss=%.3f n=%d"
 		% [loser.err / loser.n, loser.fought / loser.n, loser.calc / loser.n, loser.n]

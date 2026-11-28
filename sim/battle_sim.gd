@@ -22,6 +22,7 @@ const CELL := 2.4 # crowd grid cell, >= 2 x biggest unit radius
 const TARGET_CELL := 8.0 # coarse per-side grid for the nearest-enemy search
 const PUSH := 3.0 # metres per second per overlapping same-side neighbour
 const STOP_AT := 0.9 # a unit stops at reach x this from its target
+const ENGINE_GAP := 3.0 # metres between shooting engines standing side by side (a mangonel's model is 2.3 m wide)
 const CAV_PREFERS_RANGED := 0.2 # cavalry scales squared distance to ranged units by this
 const SPAWN_GROUP := 8
 const WAVE_TIME := 25.0 # a wave's groups arrive spread over this many seconds
@@ -233,7 +234,10 @@ func _init(setup: BattleSetup) -> void:
 			_dead[gate.id] = 1
 			nav.set_blocked(gate_rect, false)
 	for p in setup.towers:
-		towers.append(spawn("tower", defender, p))
+		var t := spawn("tower", defender, p)
+		t.hp = setup.tower_hp * GameData.GATE_HP_SCALE * _size # as the gate's (scaled by the caller); a mangonel's blow scales too
+		t.max_hp = t.hp
+		towers.append(t)
 	for i in sides.size(): # a starving side's whole damage is cut, towers included (AutoResolve does the same)
 		if setup.sides[i].get("hungry", false):
 			for u in units:
@@ -298,7 +302,8 @@ func step() -> void:
 		if not u.dead and not u.structure:
 			_update(u)
 	for t in towers:
-		_update_tower(t)
+		if not t.dead: # a broken tower shoots no more (phase 7 Ruling 13); its men stay on its block
+			_update_tower(t)
 	if not keep.is_empty() and keep_taken_by < 0:
 		_keep_phase()
 	if gate != null and not gate.dead:
@@ -1200,7 +1205,7 @@ func _walk_wall(u: SimUnit, t: SimUnit) -> void:
 	_pos[u.id] = u.pos
 
 
-## A tower shoots the nearest enemy within reach of its centre; it never moves and nobody can hit it.
+## A tower shoots the nearest enemy within reach of its centre; it never moves and only a mangonel hits it (_engine_mark).
 func _update_tower(t: SimUnit) -> void:
 	t.cooldown -= STEP
 	if t.target != null and t.target.dead:
@@ -1358,6 +1363,8 @@ func _die(t: SimUnit) -> void:
 		_ladder_of.erase(t.id)
 	if t == gate:
 		_open_gate("gate_break")
+	elif t.structure:
+		events.append({ kind = "tower_break", id = t.id })
 
 
 ## The way through the gate is open for good, to everyone on one grid: battered down ("gate_break", from _die) or opened
@@ -2441,6 +2448,17 @@ func _think(u: SimUnit) -> void:
 		u.mode = Mode.HERO if steered else Mode.FORMATION # FORMATION: he is ranged, keeps walking to his slot, the door
 		var t := _nearest(u, u.pos)
 		u.target = t if t != null and u.pos.distance_to(t.pos) <= rch + t.radius else null
+	elif u.engine and u.ranged:
+		# a mangonel (Ruling 13) shoots the foe's towers, then its gate, never a troop; under Charge it takes its stand
+		# at STOP_AT x its reach from that mark (out of a tower's reach), with none left it stands where it is
+		var t := _engine_mark(u)
+		u.target = t
+		u.mode = Mode.FORMATION
+		if _charging(u) and t == null:
+			u.slot = u.pos
+		elif _charging(u): # side by side across the line of fire, ENGINE_GAP apart (ponytail: by id, 5 lanes; ids of one block are consecutive)
+			var d := t.pos.direction_to(u.pos)
+			u.slot = t.pos + d * rch * STOP_AT + d.orthogonal() * ENGINE_GAP * (u.id % 5 - 2)
 	elif (
 		gate != null and not gate.dead and u.side != defender
 		and GameData.CLASSES.get(u.cls, { }).get("gate_first", false) and _charging(u)
@@ -2513,6 +2531,19 @@ func _think(u: SimUnit) -> void:
 				u.target = gate
 				w = _way(u)
 		_via[u.id] = w
+
+
+## A shooting engine's mark (phase 7 Ruling 13): the foe's standing tower nearest `u`, else its standing gate, else none.
+func _engine_mark(u: SimUnit) -> SimUnit:
+	if u.side == defender:
+		return null
+	var best: SimUnit = null
+	for t in towers:
+		if not t.dead and (best == null or u.pos.distance_squared_to(t.pos) < u.pos.distance_squared_to(best.pos)):
+			best = t
+	if best == null and gate != null and not gate.dead:
+		best = gate
+	return best
 
 
 ## True when `u` is in no band or its band charges.
