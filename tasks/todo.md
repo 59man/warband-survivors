@@ -266,7 +266,11 @@ grey-rectangle town plan, plain battle ground).
   mangonel breaks a level 1 tower in 120.5 s; mangonels=2 SIEGE: towers all down, defender 1/5; AUTO 23/24, HOLDOUT
   29/32, AUTO_MANGONEL_TOWER 0.5 (4 setups only); field 13.03 ms, roster 12.08 ms. siege_balance never hung: walls_hold
   battles run to 900 s, now one process per battle (--jobs=6), ~15-37 min. Open for 16: roster preset has no mangonel.
-  **Task 14b building** (tier-deep, worktree `p7-t14b` from 1c1d324; or-agent for the data pieces).
+  **Task 14b MERGED into `phase-7` (c02d9c7, fast-forward)**: the agent stopped mid-task, the main session finished it
+  from its diff. Sections are structure units, a broken one is a breach; one mangonel breaks a level 1 section in 216.9 s;
+  2 mangonels vs wall 2: breaches 5/5 at 634.7 s, defender 0/5; AUTO_MANGONEL_WALL 0.5; selfcheck 1241 exit 0; shot
+  `build/shots/t14b/breach.png` in `p7-t14b`. Open for the owner: engines in a line each hit their nearest section (fire
+  split until phase E click-to-target). **NEXT ACTION: Task 16 close** (exit test, Part 2 review, docs, merge, owner task).
   **NEXT ACTION:** check + merge 13d and 14 into `phase-7`; then 15 quick battle builder (tier-careful); then 16 close
   (Part 2 review, merge, owner play task for phase 7).
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and

@@ -656,8 +656,8 @@ Frame time: siege preset and field limits as in Task 14.
 Delegation: `section_hp` / `WALL_SECTION` data and the CityLayouts section list with its test suit `or-agent`; the sim
 rules do not.
 
-- [ ] Tests red, implement, green; screenshot looked at.
-- [ ] Selfcheck, notes, commit `feat: mangonels breach walls`.
+- [x] Tests red, implement, green; screenshot looked at.
+- [x] Selfcheck, notes, commit `feat: mangonels breach walls` (c02d9c7, 2026-11-28).
 
 ### Task 15: Quick battle builder
 
