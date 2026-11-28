@@ -410,7 +410,7 @@ const UNITS := {
 		tier = 1, # hired (Ruling 6: tier 1 is hired); mages are never promoted
 		spell = "mend",
 		hp = 40.0,
-		dmg = 40.0,
+		dmg = 20.0, # mend's heal per target (owner 2026-11-28: lower the rate, no cap; was 40)
 		reach = 25.0,
 		min_reach = 4.0,
 		melee_dmg = 2.0,
@@ -1054,7 +1054,7 @@ const SPELLS := {
 		friendly = 0.0,
 		morale = 0.0,
 		colour = Color("#ffd47a"),
-		ai_dps = 6.0, # half the measured 11-12 health/s: counted in full, the healers' side closes too early (mage_check 1/5, at 6.0 4/5)
+		ai_dps = 6.0, # measured 5.84 health/s at the Lamp Sister's 20 a target (mage_check 4/5)
 		desc = "heals the 3 most wounded own troops in reach (the Captain too, below 95 % health) by its power each, never above full health.",
 	},
 	"steadfast": {

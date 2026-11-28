@@ -872,10 +872,16 @@ Built on `phase-7` (plan `docs/plans/phase-7-roster.md`, notes `docs/plans/phase
   question); medium map seed 1 runs to turn 50 (the Dead win). The computer builds barracks 2 to promote, a sanctum and a
   workshop in its muster city, mages up to 5 % of its men (`AI.mage_share`), siege troops up to 2 batches per city.
 - Answered by the owner 2026-11-28: towers reach 90 m, as far as the Longbowman (was 80 m; `docs/user_task.md` 28 item 9).
-- Open for the owner: a 150-man Humans
+- Was open for the owner: a 150-man Humans
   army with 3 Lamp Sisters and 2 rams took a 300-Dead town losing no men in all 3 auto-resolve seeds (setup 85). Probed:
   not a bug (the Dead engage at the gate and in the yard, 24,446 hits land) but balance: a Ghoul's hit is about 1 health
   against a Spearman's 1105, spread over the whole line, and the three sisters heal about 80 health/s in that long melee
   (26 each, twice the 11.8 measured in an open fight), 61 % of the damage taken; the lowest man stays above 60 %. Without
   the sisters the same army loses 31 men (21 %). Mend's `ai_dps` undercounts it in a long siege melee. If that is
   unwanted: a cap or falling return on mend, or Ghouls that focus their hits (owner's call, after playing).
+- **Mend lowered (owner 2026-11-28: "lower the heal rate instead of capping it"):** the Lamp Sister heals 20 a target
+  (was 40), every 2 s, up to 3 targets; no cap. Measured: `mage_check --only=mend` 4/5 (was 4/5), 5.84 health/s per
+  sister in battle, so `ai_dps` 6.0 now counts it in full. Setup 85 (151 men with 8 sisters and 5 chaplains, 3 x the
+  Dead's strength) loses 0 / 0.7 / 0 % (was 0 / 0 / 0); at 10 a target it lost 0 / 1.9 / 2.6 % and mage_check fell to
+  0/5, so 20 is kept; without the sisters it loses 6 to 9 %. The zero losses come mostly from the 3 x strength and the
+  Ghouls' spread hits, not from the heal alone.
