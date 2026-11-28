@@ -868,6 +868,184 @@ result=loss ... winner=1`, last line `exit=0`.
 - `gdscript-formatter` on a whole existing file re-wraps many untouched lines (1092 lines of diff instead of 393 here); it
   was run and then undone, only the new `tests/test_beasts.gd` is formatted.
 
+## Task 13d: The Cult
+
+**Built** (worktree `p7-t13d`):
+- Data (`GameData.UNITS`, after the Beasts' blocks): the fourteen Cult blocks of Ruling 1b with the Task 13c model keys:
+  Zealot, Flagellant, Ashguard, Pyre Warden, Ash Slinger, Penitent Crossbow, Pyre Priest, Veiled Seer, Ember Mother,
+  Fiend-Caller, Horror-Binder, Ash Fiend, Bound Horror, Martyr Ram. Promotion: zealot -> flagellant / ashguard (up 35),
+  flagellant -> pyre_warden (up 60), slinger -> penitent_xbow (up 30). `FACTIONS.cult` "The Sallow Covenant" (colour
+  #7a6a9e, `campaign = false`, no hero, no rivals, recruits `[[zealot, slinger], [pyre_priest, veiled_seer, ember_mother],
+  [fiend_caller, horror_binder], [martyr_ram]]`). `SPELLS` ash_storm, blind, ember_mend, call_fiends, bind_horror;
+  `EFFECTS.blind`. New fields (header comments): `summoned` and `martyr` on units; `kind = "summon"` with `unit`, `count`,
+  `max_alive`, `uses` (0 = no limit), `near`; `pick = "shooter"` (a curse) and `sacrifice` (a heal) on spells.
+- Summon rule (`BattleSim._cast_summon`, `_spawn_summons`, `_unsummoned`, `_vanish_summons`): a summoner casts with a foe
+  within `near` (60 m) and fewer than `max_alive` of its own called troops alive or on their way (`SimUnit.called`), while
+  it has uses left (`casts_left`). The troops are queued and spawn at the start of the next step (before the grids, as
+  wave units), side by side 1.2 m apart, 2 m in front of the caster towards the foe, in casting (id) order; they join the
+  infantry band like any new troop, so the computer's line takes them in ("the Horror goes with the infantry"). Summoned
+  troops (`SimUnit.summoned`) count for nothing that ends a battle (`_sides_in_play`, `fighting`), never appear in
+  `result()` (no loss, no survivor, so never in the army after), and auto-resolve skips them (`_totals`, `_pierce`). While
+  any live, `_vanish_summons` runs each step: a side with nothing else fighting and no waves to come has its summoned
+  troops vanish (dead, a `death` event, no death shock). They crumble, never rout (`breaks = "crumble"`).
+- Sacrifice heal (`_cast_heal` with `sacrifice`, `_sacrifice`): ember_mend heals as mend; each heal takes half of it from
+  the nearest own `martyr` troop (Zealot, Flagellant, Ashguard, Pyre Warden) in the mother's reach other than the one
+  healed; the donor keeps at least `SACRIFICE_KEEP` (0.05) health and the heal shrinks to what it could pay; with no donor
+  that troop gets no heal.
+- blind: a curse with `pick = "shooter"` (`_cursed_before` gains a `shooters` flag): not yet blind first, then a foe
+  shooter or mage (not the Captain), then the nearest. ash_storm is a plain area spell with `friendly` 1.0 (no new code).
+- Preset `starters`: the Beasts (person's side) against every hired Cult type but the Martyr Ram (534 troops, 24280 gold
+  by `Campaign.unit_value`, the Beasts 24330); the quick battle menu's description says so.
+- Help: the "Classes and mages" page lost its spell lines to a new page "SPELLS" (one line per spell troop; with five
+  more spells the old page needed 1068 px) and gained a sentence on called troops (names from the `summoned` blocks); the
+  traits page has lines for the martyrs and the summoned. 14 help pages now. Stat panel: "Called" (never a loss, never
+  routs) and "Martyr" (heals cost it health) rows; a summoned troop's Tier row reads "1, called".
+- View: no change. A summon is a `spell` event like any other, so the existing ring (spell colour, `radius` 3 m) is drawn
+  where the troops arrive and the caster's own banner flashes.
+
+**Differs from the plan**
+- Tuned for `mage_check.gd` (below): Ash Fiend hp 30 (plan 45); Pyre Priest power 16 (12) and ash_storm `morale` 3 (none
+  in the plan; more power alone made it worse, it burns more of its own); Veiled Seer power 120 (10) and `EFFECTS.blind`
+  attack time x2 for 20 s (plan x1.5 for 10 s: 0/5 or 1/5 at every power tried). Ember Mother and Horror-Binder keep the
+  plan's numbers.
+- ember_mend's MAGE line is not "spearmen + mothers": with no Zealot-line troop the mothers heal nothing. `mage_check.gd`
+  has `MIX_OF`: 100 spearmen + 40 zealots + 6 mothers against the same mix with the mothers' gold in 10 more spearmen. A
+  pure-Zealot base (240 + 6 against 259) lost 1/5 or 2/5 at every heal power up to 100 every 1.5 s: Zealot fights end in
+  a morale cascade in 60 to 250 s, heals do not help there.
+- Summoned troops get a `tier` (1, "called" on the card): `test_traits` wants a tier on every troop.
+- `ai_dps` of the two summons (8 and 10) are guesses, not measurements: what a summon gives is the troops it keeps alive,
+  and those count in the odds themselves once called. mage_check's SPELL line for them prints troops per cast, not dps.
+- Summoner on a wall-top (a Cult garrison): the troops spawn at the nearest free ground to their place, which may be
+  outside the wall. Not handled (the Cult is quick-battle only; Task 15's built sieges can show it).
+- Test adaptations: `test_upkeep` (a summoned troop has no upkeep), `test_promotion` (21 pairs; summoned troops have no
+  value), `test_traits` (three Cult traited types), `test_battle_panel` (the foe army is the Dead's types only: an army
+  never holds another faction's), `test_help_pages` (14 pages, the spells page, the arcing-fire list wraps now that Ash
+  Slingers are in it), `test_unit_stats` (Called / Martyr rows, the Tier word).
+
+**Tests** (`tests/test_mages.gd`, red first: 10 failed, then 32 passed): the roster as data (fourteen keys, recruits,
+`campaign = false`, no cavalry, only the demons summoned and never hired, promotions one tier up, `unit_value` of the
+hired types, ash_storm burns its own at x1), a Fiend-Caller never has more than 8 of its own alive (4, 8, a third call
+gives nothing, one dies, the next call brings it back to 8), a summoner waits for a foe within 60 m, the Horror-Binder
+casts once, a side with only demons left is beaten and they vanish, summoned troops are never losses or survivors and
+auto-resolve skips them, ember_mend takes its share from the nearest Zealot-line troop (not a nearer spearman, not a
+farther flagellant), it never kills its sacrifice and heals nothing with none in reach, blind takes the shooter first and
+slows it, the same seed twice gives the same `state_hash` with summons (a 47 + 50 battle, 900 steps). Every spell is
+whole (`summon` kind: what it calls exists and is `summoned`, numbers, its desc names its 60 m).
+
+**Balance** (`tests/mage_check.gd`, 5 seeds, field, every side computer-played; final data)
+- `MAGE spell=ash_storm army=120xspearman+6xpyre_priest foe=131xspearman wins=3/5` (power 12: 1/5, 20: 0/5, 16 + morale 3: 3/5)
+- `MAGE spell=blind ... foe=130xspearman wins=3/5` (power 10 / 60 / 100 with x1.5 for 10 s: 0/5, 0/5, 0/5; x2 for 10 s at
+  80: 1/5; x2 for 20 s: power 80 0/5, 100 2/5 (4/5 once with ai_dps 2.0), 120 3/5, 140 1/5. This line is noise-bound:
+  the curse hardly matters against spearmen, the seed decides. The Seer's job is shooters.)
+- `MAGE spell=ember_mend army={spearman 100, zealot 40, ember_mother 6} foe={spearman 110, zealot 40} wins=3/5`, 4.89
+  health/s per mother (ai_dps 5.0).
+- `MAGE spell=call_fiends army=120xspearman+6xfiend_caller foe=132xspearman wins=3/5` (fiend hp 45: 5/5; 30: 3/5)
+- `MAGE spell=bind_horror army=120xspearman+6xhorror_binder foe=144xspearman wins=4/5` (plan numbers)
+- A side bias shows in some lines: ash_storm's five battles were all won by side 0 (the mage side on seeds 1, 3, 5).
+- `starters` (seed 1, size 1, all computer-played): the Cult wins at 228 to 288 s; at size 1.99 the Beasts won (343.9 s).
+  Summons start at 5.9 s (the centaurs ride within 60 m of the mages at once); 239 troops called in a 229 s battle.
+
+**Frame time** (old and new sim in turns, the base files copied to the scratchpad):
+- field `--size=1.99 --profile`: before 13.03 / 12.92 ms, after 13.15 / 13.12 ms (limit 13.6). No summon code runs
+  there but two checks per step (`_summons`, `_summoned_alive`) and `not u.summoned` in the end-of-battle loops.
+- roster `--size=1.99 --profile`: before 12.15 / 11.94 ms, after 12.12 / 12.11 ms (limit 13.4).
+- starters `--size=1.99 --profile`: 6.84 ms (peak 2022 units: called troops come on top of MAX_BATTLE_UNITS; nothing
+  caps them but `max_alive` per caster), step_max 124.9 ms (the old Beasts-against-Humans starters: 159.5).
+
+**Screenshots** (1280x800, `build/shots/t13d/`, looked at):
+- `starters_bind_horror.png` (`render_battle_shot.gd --preset=starters --watch --seconds=5 --spell=bind_horror
+  --distance=30`): the Cult army in its block, the mages behind the shooters with their banners, purple bind_horror rings and
+  red call_fiends rings among them at 6 s; the troops arrive the step after.
+- `starters_demons_close.png` (`--seconds=9 --focus=302,156 --distance=16`): three Bound Horrors (big hunched purple
+  bodies, bone horns, team-red harness) and small burning Ash Fiends pushing forward through their own shooters, the
+  summoners standing on their lit rings, the Ember Mothers' heart banner.
+- `starters_call_fiends.png` (at 21 s, `--distance=40`): the melee, ash_storm and call_fiends rings in orange and red; a
+  stack of summon rings where the callers stand. The rings of ash_storm, ember_mend and call_fiends are all orange-red
+  and hard to tell apart; real spell looks are phase 10.
+- `b_stats_bound_horror.png`, `b_stats_ember_mother.png`, `b_stats_fiend_caller.png`, `b_stats_zealot.png`,
+  `b_stats_ash_fiend.png` (`godot --path . -- --preset=starters --shot=... --stats-keys=...`): the Horror's card (Health
+  12750, Kind Demon, "Cleave hits up to 3 foes", "Called never a loss, never routs"), the Ember Mother's card with its
+  spell words (fits), the top bar "The Briarhorn Kin 432 / The Sallow Covenant 574". `b_help8.png`: the SPELLS page fits
+  (its last line ends just above the buttons).
+
+**For the owner / open**
+- The Cult is quick-battle only: Quick battle -> Starters (you lead the Beasts against it).
+- Summoned demons walk from behind the shooters to the front (they spawn beside their summoner); they push through their
+  own ranks on the way.
+- The blind line of `mage_check` is noise: against spearmen the Seer barely matters. If the owner wants it to pay off
+  only against shooters, its power can go back down (a MATCH line against an archer army would show it).
+- Final numbers for `docs/decisions.md` wait for Task 16's close, as Task 13's did.
+- Finished by the main session after the owner's stop (2026-11-28): the self-check found two help faults, fixed. The
+  campaign help listed the Cult's troops (Martyr Ram, its batches and tiers; page 2 needed 816 px): `CampaignHelp`
+  now skips troops of a faction with `campaign = false` (`_in_campaign`). The battle help said "... and The Sallow
+  Covenant do not run": only its called troops crumble, so the crumble sentence leaves `summoned` blocks out (the mages
+  page says it). Selfcheck 1202 tests exit 0.
+
+
+## Task 15: Quick battle builder
+
+**Built** (worktree `p7-t15`):
+- `game/army_builder.gd` + `.tscn` (`ArmyBuilder`, a Control; the state and the rules are plain members, the screen follows
+  them, so the tests drive it without a window): two sides, each a faction (a plate cycles through all four, `GameData.FACTIONS`
+  keys, the Beasts and the Cult too), who plays it (a plate, "Person" / "Computer", a person on one side at most: giving it to a
+  side takes it from the other), and its own gold budget (`CampaignData.QUICK_BUDGETS` 5000 / 10000 / 20000 / 40000, default
+  20000, one plate cycles it; a new budget empties both armies). Cards are `UnitCard`s with `set_price` (the price of one
+  batch, red when it cannot be paid): a click buys a batch (`Campaign.batch`: 10, mages 2, engines 1), a right click or Delete
+  on a focused card sells one. An info line under the panels names the card under the pointer or focus (name, class, tier,
+  batch, price, price each, bought). Refusals (gold, cap) show in a red line under it.
+- What a faction offers (`ArmyBuilder.buyable`): its `recruits` and, down each type's `next`, what they promote to, so every
+  type that exists as an army troop; never a summoned type (Ash Fiend, Bound Horror) and never the Captain (comes free with the
+  Humans, `FACTIONS.humans.hero`, and counts as one man against the cap). Price = `Campaign.unit_value` (hire plus the
+  promotions), `ArmyBuilder.price(units)`; `batch_price(key)`.
+- Cap: both sides together at most `GameData.MAX_BATTLE_UNITS` men, the Captain counted; a buy past it is refused.
+- Ground plate cycles plain, hills, forest, marsh, river (`CampaignData.GROUND`) and siege. In a siege the left side attacks
+  and pays its ladders (`CampaignData.QUICK_LADDER_PRICE` 40 each, up to the town's four ladder spots), the right side holds the
+  town and pays its wall and towers: `ArmyBuilder.wall_price(wall, towers)` is every `BUILDINGS.wall` and `BUILDINGS.towers`
+  level up to the level chosen (towers need wall 1, `requires`); `siege_price(wall, towers, ladders)` is all three. Steppers
+  (-/+) set the wall level (0 to 2), the tower level (0 to 2, 0 / 2 / 4 towers) and the ladders; a siege starts with wall level 1
+  and `Presets.SIEGE_LADDERS` ladders as far as the gold goes; no wall takes towers and ladders with it.
+- `Presets.built(sides, ground, siege, seed) -> BattleSetup`: the sides' units as given (no battle size, no cap, `size` 1.0),
+  the faction's own hero, at most one "human" side (the first; any other becomes "ai"), a field battle on the ground's terrain
+  (`BattleSetup.ground_terrain`, the river from `add_river`, the second side the `holder` as in a campaign field battle), a
+  siege of the `town` layout with the gate hit points of the wall level (`BUILDINGS.wall.gate_hp`) and `ladders` of
+  `siege.ladders`. `ArmyBuilder.make_setup(seed)` is the builder's own call to it.
+- The quick battle menu has a "Build armies" plate after Starters (its description in the side panel); Esc or Back return
+  to the menu. "New map" rerolls the seed (the terrain). "Fight" refuses a side with no troops.
+- `docs/decisions.md`: the builder under the mouse-first list for phase 11.
+
+**Differs from the plan**
+- A siege is always the `town` layout, the right side always holds it (to defend with a faction, put it on the right and
+  set who plays it). No village or city size, no choice of defender: neither is in Ruling 20.
+- An info line instead of tooltips for the card text (a tooltip lags and the pad cannot show one); the cards have no name on
+  them, as everywhere in the game.
+- Extra API beyond the plan's `price` and `siege_price`: `buyable`, `batch_price`, `wall_price`, `factions` (statics) and
+  `buy`, `sell`, `left`, `men`, `set_*`, `step_*`, `make_setup` (instance) so the tests do not need a window.
+
+**Tests** (`tests/test_army_builder.gd`, red first: script did not load, then 14 passed): price of a mix is the sum of
+`unit_value` times count; every faction is offered with its hired types and what they promote to, never a called troop or
+the Captain; a click buys a batch (10, 2, 1) and a right click sells one; a buy past the gold is refused (knights until the
+gold runs out); a buy past `MAX_BATTLE_UNITS` is refused for both sides and a sell makes room; the Captain counts; siege prices
+from `BUILDINGS`; the right side pays the right part and the wall takes towers and ladders with it; ladders stop at the spots;
+`Presets.built` gives the counts exactly (900 + 1500 with no cap) and one person at most; a river and a siege (tower count,
+ladders, gate hit points of the level, no wall no gate); a Beasts against Cult built battle runs 60 s (116 men, every side
+computer-played) without errors; the screen builds one card per type, counts follow a buy, a right click and Delete sell.
+Also run by hand: a Beasts against Cult siege and river battle loaded into `battle.tscn` for 90 frames, no errors.
+
+**Screenshots** (1280x800, `build/shots/t15/`, looked at; `render_menu_shot.gd --scene=army_builder [--faction0= --faction1=
+--ground= --wall= --towers= --ladders= --budget= --spend=<share> --hover=<key>]`):
+- `empty.png`: Humans against the Dead, 20000 each, plain: 15 cards in three rows on the left (batch prices 80 to 1300), 9 on
+  the right, "Gold left 20000 of 20000, 0 troops, a Captain", ground / gold / map / Fight / Back plates under the panels.
+- `half.png`: both about half spent (9600 and 9960 left, 165 and 326 troops), the info line reading "Spearman, infantry tier
+  2: 10 for 500 g (50 g each), 20 bought. Right click sells one batch."
+- `siege.png`: Beasts attacking, the Cult holding: headings "Attacks the town" / "Holds the town", Ladders 4 (40 g each) under
+  the left panel, Wall level 1 and Towers 4 steppers under the right one, 11980 left each.
+- `menu.png`: the quick battle menu with the new plate focused; 12 plates still fit at 800 px.
+
+**For the owner / open**
+- Balance of a built army is not judged here: Task 16 measures the exit test (Ruling 22) from this builder.
+- Not tested: pad use of the screen (cards and plates take focus, selling needs a right click or Delete), the Deck.
+- The called troops (Cult summons) come on top of the cap, as in `starters`.
+
 ## Task 14: Mangonel and breakable towers
 
 **Built** (worktree `p7-t14`; started by one agent, stopped by the owner, finished by a second from its uncommitted diff):

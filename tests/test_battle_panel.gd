@@ -176,7 +176,10 @@ func test_the_panel_fits_with_every_type_on_both_sides() -> void:
 	var theirs := { }
 	for k: String in GameData.UNITS:
 		if k != "hero" and GameData.UNITS[k].has("icon"): # not the gate or the towers
-			(mine if GameData.UNITS[k].faction == "humans" else theirs)[k] = 12345
+			if GameData.UNITS[k].faction == "humans":
+				mine[k] = 12345
+			elif GameData.UNITS[k].faction == "dead": # the other campaign faction (the Beasts and the Cult are quick battles only)
+				theirs[k] = 12345
 	c.state.armies[0].units = mine
 	c.state.armies[0].hero = ""
 	c.add_army(1, 4, theirs)

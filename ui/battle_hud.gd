@@ -499,6 +499,7 @@ static func help_pages() -> Array[String]:
 		[
 			_counters_help(),
 			_mages_help(),
+			_spells_help(),
 			_traits_help().strip_edges(),
 			_terrain_help(),
 			_field_help(),
@@ -701,8 +702,8 @@ static func _counters_help() -> String:
 	return o
 
 
-## The classes, mages (phase 7 Ruling 10) and the troop traits, from GameData: one line per spell (its mage, its `desc`), how mages
-## stand and move, and what beats them.
+## The classes and mages (phase 7 Ruling 10) from GameData: how bands stand, how mages cast and move, called troops
+## (Task 13d), and what beats mages. The spells themselves are the next page (_spells_help).
 static func _mages_help() -> String:
 	var o := "CLASSES AND MAGES\n"
 	var stand: Array[String] = [] # one clause per class, from CLASSES: where its band stands when the army forms up
@@ -710,15 +711,12 @@ static func _mages_help() -> String:
 		stand.append("%s %s" % [GameData.CLASSES[c].name, GameData.CLASSES[c].place])
 	o += _wrap("Bands stand by class (front, back, flank, rear): " + ", ".join(stand) + ". Hold Space over a band for its tier, kind, traits and spell.")
 	var shooter := 0.0
+	var called: Array[String] = [] # the troops a summon calls
 	for k: String in GameData.UNITS:
 		if GameData.UNITS[k].has("spell"):
 			shooter = GameData.UNITS[k].get("min_reach", 0.0)
-			var sp: Dictionary = GameData.SPELLS[GameData.UNITS[k].spell]
-			var power := GameData.dmg_of(GameData.UNITS[k])
-			o += _wrap(
-				"%s (%s%s): %s"
-				% [GameData.UNITS[k].name, sp.name, ", power %s" % ("%d" % power if power == floorf(power) else "%.1f" % power) if power > 0.0 else "", sp.desc]
-			)
+		if GameData.UNITS[k].get("summoned", false):
+			called.append(GameData.UNITS[k].name)
 	o += _wrap(
 		(
 			"A mage casts its spell at its attack time when it has a target in reach, instead of shooting; with nothing to cast it stabs a foe within %d m. A blast or a curse never passes a standing wall."
@@ -728,10 +726,29 @@ static func _mages_help() -> String:
 		+ " they blunt arrows. Holding, mages stand behind the shooters; in a Charge a mage that hurts walks into reach, a healer"
 		+ " or a support mage follows the fight at half its reach and never charges."
 	)
+	if not called.is_empty():
+		o += _wrap(
+			"Called troops (%s) appear beside their summoner and fight with the infantry; they never rout, never count as losses or join an army, and vanish when only called troops of their side are left: that side is beaten."
+			% ", ".join(called)
+		)
 	o += _wrap(
 		"Against mages: cavalry (x%.1f, and they are soft; riders go for them as for shooters), loose order and forest against a blast, the Captain kept back from a curse."
 		% GameData.ADV
 	)
+	return o.strip_edges()
+
+
+## One line per spell troop (its name, its spell's name and power, its `desc`), from GameData.
+static func _spells_help() -> String:
+	var o := "SPELLS\n"
+	for k: String in GameData.UNITS:
+		if GameData.UNITS[k].has("spell"):
+			var sp: Dictionary = GameData.SPELLS[GameData.UNITS[k].spell]
+			var power := GameData.dmg_of(GameData.UNITS[k])
+			o += _wrap(
+				"%s (%s%s): %s"
+				% [GameData.UNITS[k].name, sp.name, ", power %s" % ("%d" % power if power == floorf(power) else "%.1f" % power) if power > 0.0 else "", sp.desc]
+			)
 	return o.strip_edges()
 
 
@@ -749,7 +766,7 @@ static func _wrap(text: String, width := 125) -> String:
 	return out + line + "\n"
 
 
-## One line a troop type with a trait (brace, shield, vs, cleave, a mounted shooter), from GameData.UNITS: what it does that the others do not.
+## One line a troop type with a trait (brace, shield, vs, cleave, a mounted shooter, martyr, summoned), from GameData.UNITS: what it does that the others do not.
 static func _traits_help() -> String:
 	var o := ""
 	for k: String in GameData.UNITS:
@@ -765,6 +782,10 @@ static func _traits_help() -> String:
 			parts.append("each blow hits up to %d foes in front of it" % d.cleave)
 		if GameData.place_of(d.cls) == "flank" and d.reach >= GameData.RANGED_REACH:
 			parts.append("a mounted shooter: shoots as a shooter, rides as cavalry (the computer's ride out and shoot at once)")
+		if d.get("martyr", false):
+			parts.append("an Ember Mother's heal takes its share from it")
+		if d.get("summoned", false):
+			parts.append("called by a summoner, never routs (it crumbles)")
 		if not parts.is_empty():
 			o += "%s: %s.\n" % [d.name, ", ".join(parts)]
 	return ("TRAITS   " + o) if o != "" else ""
@@ -823,7 +844,10 @@ static func _field_help() -> String:
 	var crumblers: Array[String] = [] # the factions whose units do not run (UNITS `breaks`)
 	for k: String in GameData.UNITS:
 		var u: Dictionary = GameData.UNITS[k]
-		if u.get("breaks", "rout") == "crumble" and GameData.FACTIONS.has(u.get("faction", "")):
+		if (
+			u.get("breaks", "rout") == "crumble" and not u.get("summoned", false) # called troops: the mages page says they crumble
+			and GameData.FACTIONS.has(u.get("faction", ""))
+		):
 			var fname: String = GameData.FACTIONS[u.faction].name
 			if not crumblers.has(fname):
 				crumblers.append(fname)

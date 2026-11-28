@@ -5,6 +5,7 @@ extends Control
 
 const BATTLE_SCENE := "res://game/battle.tscn"
 const MAIN_MENU := "res://game/main_menu.tscn"
+const BUILDER := "res://game/army_builder.tscn"
 const FONT := 22
 const DESCRIPTIONS := {
 	"skirmish": "Captain and 20 troops against three waves of the dead. Short.",
@@ -12,8 +13,9 @@ const DESCRIPTIONS := {
 	"field": "Your army and the dead meet in the open, about a thousand troops in all, among hills, forest and marsh.",
 	"mirror": "Two computer armies fight each other. You only watch.",
 	"roster": "Every troop type of both sides in the open, mages too: lamp sisters mend, chaplains steady, corpse-candles burn and rot cantors curse.",
-	"starters": "You lead the Beasts, every type of them: brutes, centaurs, hounds, horn-callers and two Horned Colossi, against a Humans army.",
+	"starters": "You lead the Beasts, every type of them: brutes, centaurs, hounds, horn-callers and two Horned Colossi, against the Cult and its summoned demons.",
 	"crossing": "Your army faces twice its number of the dead across a river. They cross by the bridge or the ford.",
+	"build": "Pick two factions of the four, each side's gold (5000 to 40000) and who plays it, then buy troops by the batch. A siege prices the wall, the towers and the ladders too.",
 	"siege": "Your army storms a walled town with %d ladders. Break the gate or climb, then hold the yard in front of the keep for %d s."
 	% [Presets.SIEGE_LADDERS, GameData.KEEP_TAKE_TIME],
 	"defence": "Your Captain and his men hold a walled town against the dead, who bring %d ladders. Keep the gate shut, the walls clear and the keep yard free."
@@ -99,6 +101,11 @@ func _build() -> void:
 		b.focus_entered.connect(_describe.bind(n))
 		b.mouse_entered.connect(_describe.bind(n))
 		_buttons.append(b)
+	var build := UiTheme.button(box, "Build armies", Vector2(440, 44))
+	build.pressed.connect(get_tree().change_scene_to_file.bind(BUILDER))
+	build.focus_entered.connect(_describe.bind("build"))
+	build.mouse_entered.connect(_describe.bind("build"))
+	_buttons.append(build)
 	_seed_button = UiTheme.button(box, _seed_text(), Vector2(440, 44))
 	_seed_button.pressed.connect(_reroll)
 	var q := UiTheme.button(box, "Back", Vector2(440, 44))
@@ -108,6 +115,8 @@ func _build() -> void:
 
 
 func _title(preset: String) -> String:
+	if preset == "build":
+		return "Build armies"
 	return preset.capitalize().replace("_", " ")
 
 

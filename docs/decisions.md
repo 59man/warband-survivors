@@ -222,6 +222,10 @@ Mouse/keyboard-only controls added since:
   group by subclass (`Battle.split_group`, `Battle.split_slots`): the largest subclass keeps the slot, each other takes
   the next free slot of 7, 8, 9, 5, 6 (5 and 6 only while their class has no men). Keyboard and mouse only (action `split`, no pad
   button); phase 11 needs it on the pad (for example the same modifier button as saving a group, or a group wheel entry).
+- Quick battle builder, phase 7 Task 15 (2026-11-28, Ruling 20): the cards (a click buys a batch, a right click or Delete on a
+  focused card sells one), the faction and "Person / Computer" plates, the wall, tower and ladder steppers and the ground, gold
+  and map plates are mouse-first. Cards and plates do take focus, so the pad's A presses them and moves between them, but selling
+  needs a right click or Delete (phase 11 needs a sell path for the pad: a sell button, or a held button with A).
 - Town screen (2026-11-16): clicking a building row puts the cursor on its place, and the Build button under the list
   builds the focused building; both mouse-only (the pad's A on a place already builds, so nothing is lost).
 - Hold Space for ranges (2026-11-17): `show_range` is a key-only action (the war cry moved from Space to G; its pad A stays). A

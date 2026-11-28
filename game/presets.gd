@@ -30,16 +30,16 @@ const ROSTER_DEAD := {
 	swarm = 354, ossuary_guard = 60, shooter = 40, gravebow = 30, charger = 40, barrow_rider = 30, corpse_candle = 24,
 	rot_cantor = 16, gravedigger = 6,
 }
-# starters (phase 7 Task 13, a dev preset, not in the self-check): every type of the Beasts (the person's side, no Captain)
-# against the Humans' roster without the Captain and the ram, about the same gold (24330 against 23250). Task 13d puts the
-# Cult on the other side.
+# starters (phase 7 Tasks 13 and 13d, a dev preset, not in the self-check): every type of the Beasts (the person's side, no
+# Captain) against every hired type of the Cult but the Martyr Ram (a field battle; its summoners call the demons), about the
+# same gold (24330 against 24280, Campaign.unit_value).
 const STARTERS_BEASTS := {
 	brute = 120, gorehorn = 60, bramblehide = 60, colossus = 2, centaur = 50, centaur_lancer = 30, centaur_bow = 30,
 	stampede_lord = 20, war_hound = 60, horn_caller = 8,
 }
 const STARTERS_FOE := {
-	recruit = 48, spearman = 60, swordsman = 40, halberdier = 20, hunter = 30, archer = 40, crossbowman = 30, longbowman = 20,
-	squire = 20, rider = 30, outrider = 20, knight = 20, lamp_sister = 12, chaplain = 8,
+	zealot = 200, flagellant = 70, ashguard = 60, pyre_warden = 25, slinger = 80, penitent_xbow = 50, pyre_priest = 12,
+	veiled_seer = 10, ember_mother = 12, fiend_caller = 12, horror_binder = 3,
 }
 # crossing: the humans (200, holding) against 2.1 times as many dead, across a river with a bridge and a ford.
 const CROSSING_HUMANS := { spearman = 80, recruit = 40, archer = 60, rider = 20 }
@@ -120,7 +120,7 @@ static func make(
 		"starters":
 			st.sides = [
 				_side("beasts", "human", "", STARTERS_BEASTS.duplicate(), Vector2.ZERO),
-				_side("humans", "ai", "", STARTERS_FOE.duplicate(), Vector2.ZERO),
+				_side("cult", "ai", "", STARTERS_FOE.duplicate(), Vector2.ZERO),
 			]
 		"crossing":
 			st.sides = [
@@ -178,6 +178,45 @@ static func make(
 	st.terrain = BattleSetup.random_terrain(rng, st.arena, terrain_count, keep_clear, clear)
 	if st.kind == "siege":
 		st.drop_terrain_near_city()
+	return st
+
+
+## A battle from the quick battle builder (game/army_builder.gd): `sides` are {faction, controller, units} (the first "human"
+## one is the person's, any other becomes "ai"; a faction's Captain, if it has one, comes along), `ground` a
+## CampaignData.GROUND key or "siege" (the second side holds a "town" with `siege` = {wall, towers, ladders}: the wall level,
+## the tower level and the ladders the first side brings, as ArmyBuilder prices them). The counts are used as given: no battle
+## size, no cap (the builder keeps to GameData.MAX_BATTLE_UNITS). The terrain is drawn from `seed`.
+static func built(sides: Array[Dictionary], ground: String, siege: Dictionary, seed: int) -> BattleSetup:
+	var st := BattleSetup.new()
+	st.seed = seed
+	var person := false
+	for d in sides:
+		var human: bool = d.controller == "human" and not person
+		person = person or human
+		st.sides.append(_side(d.faction, "human" if human else "ai", GameData.FACTIONS[d.faction].hero, d.units.duplicate(), Vector2.ZERO))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	if ground == "siege":
+		var wall: int = siege.get("wall", 0)
+		var gate_hp: float = CampaignData.BUILDINGS.wall.gate_hp[wall]
+		st.arena = BattleSetup.arena_for(st.total_units())
+		st.add_city(CityLayouts.BY_SIZE.town, 1, wall, gate_hp, CampaignData.BUILDINGS.towers.count[siege.get("towers", 0)])
+		if not st.gate.is_empty():
+			st.gate.max_hp = gate_hp
+		st.ladders = siege.get("ladders", 0)
+		st.terrain = BattleSetup.random_terrain(rng, st.arena, CampaignData.BATTLE_TERRAIN, st.sides[0].at)
+		st.drop_terrain_near_city()
+		return st
+	st.arena = BattleSetup.arena_for(st.total_units(), true)
+	st.sides[0].at = Vector2(0.3 * st.arena.size.x, st.arena.size.y / 2.0)
+	st.sides[1].at = Vector2(0.7 * st.arena.size.x, st.arena.size.y / 2.0)
+	st.holder = 1 # the army that stood on the ground waits for the other, as in a campaign field battle
+	var g: Dictionary = CampaignData.GROUND[ground]
+	var clear := st.start_zones()
+	if g.get("river", false):
+		st.add_river(rng)
+		clear.append_array(st.river_clear())
+	st.terrain = BattleSetup.ground_terrain(rng, st.arena, g, clear)
 	return st
 
 

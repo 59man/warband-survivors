@@ -1,7 +1,7 @@
 extends RefCounted
 ## The help panel in pages (the control tables, then the rules) that each fit 1280x800, Tab / Shift+Tab / LB / RB turn them.
 
-const PAGES := 13 # Camera, Select, Orders, Formations, Captain, counters, classes and mages, traits, terrain, field rules x2, siege x2
+const PAGES := 14 # Camera, Select, Orders, Formations, Captain, counters, classes and mages, spells, traits, terrain, field rules x2, siege x2
 
 var tree: SceneTree
 var vp: SubViewport
@@ -104,7 +104,7 @@ func test_terrain_descs_are_on_the_terrain_page() -> void:
 	var siege := _page("SIEGE")
 	T.ok(siege.begins_with("SIEGE"), "page 6 is the siege rules")
 	T.ok(siege.contains(GameData.WALL_TOP.desc), "siege page has the wall-top rule")
-	T.ok(siege.contains("Hunters, Archers, Longbowmen, Gravebows and Centaur Bowmen shoot over walls for 60 %"), "siege page has the arcing-fire rule")
+	T.ok(siege.replace("\n", " ").contains("Hunters, Archers, Longbowmen, Gravebows, Centaur Bowmen and Ash Slingers shoot over walls for 60 %"), "siege page has the arcing-fire rule")
 	var ways := _page("SIEGE: STAIRS")
 	T.ok(ways.contains("STAIR DOORS") and ways.contains("climb for %d s" % roundi(GameData.STAIR_TIME)), "stairs")
 	T.ok(ways.contains("Ladders:") and ways.contains("open it for good"), "ladders and openers")
@@ -169,9 +169,12 @@ func test_the_classes_and_mages_page_is_built_from_data() -> void:
 	T.ok(page != "", "the page exists")
 	for c: String in GameData.CLASSES:
 		T.ok(page.contains(GameData.CLASSES[c].name), "names the class %s" % c)
+	var spells := _page("SPELLS") # Task 13d: the spells moved to a page of their own
 	for k: String in GameData.UNITS:
 		if GameData.UNITS[k].has("spell"):
-			T.ok(page.replace("\n", " ").contains(GameData.SPELLS[GameData.UNITS[k].spell].desc), "the words of %s's spell" % k)
+			T.ok(spells.replace("\n", " ").contains(GameData.SPELLS[GameData.UNITS[k].spell].desc), "the words of %s's spell" % k)
+		if GameData.UNITS[k].get("summoned", false):
+			T.ok(page.contains(GameData.UNITS[k].name), "the classes page names the called %s" % k)
 
 
 func test_the_campaign_help_names_the_roster_buildings_and_units() -> void:

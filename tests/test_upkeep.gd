@@ -43,7 +43,7 @@ func test_upkeep_rounds_up_per_ten_of_a_type() -> void:
 func test_every_troop_has_upkeep_and_nothing_else_does() -> void:
 	for k: String in GameData.UNITS:
 		var b: Dictionary = GameData.UNITS[k]
-		var troop: bool = b.cls != "hero" and b.cls != "structure"
+		var troop: bool = b.cls != "hero" and b.cls != "structure" and not b.get("summoned", false) # a summoned troop is never hired
 		T.eq(float(b.get("upkeep", 0.0)) > 0.0, troop, "%s upkeep" % k)
 		if b.has("cost") and b.cls == "mage": # phase 7 Ruling 8: a mage costs 6 a turn per 10, about 1 % of its price
 			T.eq(b.upkeep, 6.0, "%s mage upkeep" % k)

@@ -39,7 +39,11 @@ func test_every_spell_is_whole_and_has_its_mage() -> void:
 		var d: Dictionary = GameData.SPELLS[k]
 		for f in ["name", "kind", "targets", "radius", "effect", "friendly", "morale", "colour", "ai_dps", "desc"]:
 			T.ok(d.has(f), "%s has %s" % [k, f])
-		T.ok(d.kind in ["heal", "buff", "area", "curse"], "%s kind" % k)
+		T.ok(d.kind in ["heal", "buff", "area", "curse", "summon"], "%s kind" % k)
+		if d.kind == "summon": # Task 13d: what it calls, how many, how often
+			T.ok(GameData.UNITS.get(d.unit, { }).get("summoned", false), "%s calls a summoned troop" % k)
+			T.ok(d.count >= 1 and d.max_alive >= d.count and d.uses >= 0 and d.near > 0.0, "%s numbers" % k)
+			T.ok(d.desc.contains("%d m" % d.near), "%s desc names its distance" % k)
 		T.ok(d.effect == "" or GameData.EFFECTS.has(d.effect), "%s effect exists" % k)
 		if d.radius > 0.0:
 			T.ok(d.desc.contains("%s m" % _num(d.radius)), "%s desc names its radius" % k)
@@ -384,3 +388,220 @@ func test_area_and_curse_do_not_pass_a_standing_wall() -> void:
 		T.ok(s.over_wall(m, t), "%s: the wall stands between them" % key)
 		T.ok(not _cast(s, m), "%s does not cast through the wall" % key)
 		T.eq(t.hp, before, "%s: the man inside is untouched" % key)
+
+
+# ---------- phase 7 Task 13d: the Cult (The Sallow Covenant, Ruling 1b) ----------
+
+const CULT := [
+	"zealot",
+	"flagellant",
+	"ashguard",
+	"pyre_warden",
+	"slinger",
+	"penitent_xbow",
+	"pyre_priest",
+	"veiled_seer",
+	"ember_mother",
+	"fiend_caller",
+	"horror_binder",
+	"ash_fiend",
+	"bound_horror",
+	"martyr_ram",
+]
+
+
+## The summoned troops of `s` alive now that `caster` called.
+static func _called(s: BattleSim, caster: SimUnit) -> Array[SimUnit]:
+	var out: Array[SimUnit] = []
+	for u in s.units:
+		if u.summoned and u.summoner == caster.id and not u.dead:
+			out.append(u)
+	return out
+
+
+## Casts now and steps once, so the called troops stand on the field (they arrive at the start of the next step).
+func _cast_and_step(s: BattleSim, m: SimUnit) -> bool:
+	var done := _cast(s, m)
+	s.step()
+	m.cooldown = 99.0 # the test casts by hand, the sim must not cast again meanwhile
+	return done
+
+
+func test_the_cult_roster_is_data() -> void:
+	var f: Dictionary = GameData.FACTIONS.cult
+	T.eq(f.name, "The Sallow Covenant", "name")
+	T.eq(f.campaign, false, "quick battles only until phase 8")
+	T.eq(
+		f.recruits,
+		[["zealot", "slinger"], ["pyre_priest", "veiled_seer", "ember_mother"], ["fiend_caller", "horror_binder"], ["martyr_ram"]],
+		"hired lists (Ruling 1b)",
+	)
+	var mine: Array[String] = []
+	for k: String in GameData.UNITS:
+		if GameData.UNITS[k].get("faction", "") == "cult":
+			mine.append(k)
+	mine.sort()
+	var want: Array[String] = []
+	want.assign(CULT)
+	want.sort()
+	T.eq(mine, want, "the fourteen types")
+	for k: String in CULT:
+		var d: Dictionary = GameData.UNITS[k]
+		T.ok(d.cls != "cav", "%s: no cavalry" % k)
+		T.eq(d.get("summoned", false), k in ["ash_fiend", "bound_horror"], "%s: summoned only the demons" % k)
+		if d.get("summoned", false):
+			T.ok(not d.has("recruit") and not d.has("cost"), "%s is never hired" % k)
+		for n: String in d.get("next", []):
+			T.eq(GameData.UNITS[n].faction, "cult", "%s: same faction" % n)
+			T.eq(GameData.UNITS[n].tier, d.tier + 1, "%s: one tier up from %s" % [n, k])
+	var value := {
+		zealot = 25, flagellant = 60, ashguard = 60, pyre_warden = 120, slinger = 18, penitent_xbow = 48,
+		pyre_priest = 90, veiled_seer = 80, ember_mother = 80, fiend_caller = 100, horror_binder = 200, martyr_ram = 130,
+	}
+	for k: String in value:
+		T.eq(Campaign.unit_value(k), value[k], "%s value" % k)
+	T.eq(GameData.SPELLS.ash_storm.friendly, 1.0, "the Cult burns its own")
+	T.ok(not GameData.campaign_factions().has("cult"), "no campaign holds the Cult")
+
+
+func test_a_fiend_caller_never_has_more_than_eight_of_its_own_alive() -> void:
+	var s := _sim()
+	var m := _at(s, "fiend_caller", 0, 50)
+	_at(s, "spearman", 1, 100) # 50 m off: within the 60 m a summoner waits for
+	var sp: Dictionary = GameData.SPELLS.call_fiends
+	T.ok(_cast_and_step(s, m), "first call")
+	T.eq(_called(s, m).size(), sp.count, "four fiends")
+	for f in _called(s, m):
+		T.eq(f.side, 0, "on its side")
+		T.eq(f.key, sp.unit, "Ash Fiends")
+		T.ok(f.pos.distance_to(m.pos) <= sp.radius + 2.0, "beside the caster")
+	T.ok(_cast_and_step(s, m), "second call")
+	T.eq(_called(s, m).size(), sp.max_alive, "eight")
+	T.ok(not _cast_and_step(s, m), "a third call finds eight alive: nothing")
+	T.eq(_called(s, m).size(), sp.max_alive, "still eight")
+	s._die(_called(s, m)[0])
+	T.ok(_cast_and_step(s, m), "one fell: it calls again")
+	T.eq(_called(s, m).size(), sp.max_alive, "back to eight, never more")
+
+
+func test_a_summoner_waits_for_a_foe_within_its_distance() -> void:
+	var s := _sim()
+	var m := _at(s, "fiend_caller", 0, 20)
+	_at(s, "spearman", 1, 20.0 + GameData.SPELLS.call_fiends.near + 10.0)
+	T.ok(not _cast_and_step(s, m), "the foe is too far: no call")
+	T.eq(_called(s, m).size(), 0, "nobody")
+
+
+func test_the_horror_binder_casts_once() -> void:
+	var s := _sim()
+	var m := _at(s, "horror_binder", 0, 50)
+	_at(s, "spearman", 1, 100)
+	T.ok(_cast_and_step(s, m), "the binding")
+	T.eq(_called(s, m).size(), 1, "one Bound Horror")
+	T.eq(_called(s, m)[0].key, "bound_horror", "the Horror")
+	s._die(_called(s, m)[0])
+	T.ok(not _cast_and_step(s, m), "once per battle: never again")
+	T.eq(_called(s, m).size(), 0, "no second Horror")
+
+
+func test_a_side_with_only_demons_left_is_beaten_and_they_vanish() -> void:
+	var s := _sim()
+	var m := _at(s, "fiend_caller", 0, 50)
+	var foe := _at(s, "spearman", 1, 100)
+	_cast_and_step(s, m)
+	T.ok(not s.over(), "the caller and its fiends fight on")
+	s._die(m)
+	s.step()
+	T.ok(s.over(), "only demons left: the battle is over")
+	T.eq(s.winner(), foe.side, "their side is beaten")
+	T.eq(_called(s, m).size(), 0, "the demons vanish")
+	T.eq(s.fighting(0), 0, "nothing of side 0 fights")
+
+
+func test_summoned_troops_are_never_losses_or_survivors() -> void:
+	var s := _sim()
+	var m := _at(s, "fiend_caller", 0, 50)
+	_at(s, "spearman", 1, 100)
+	_cast_and_step(s, m)
+	var fiends := _called(s, m)
+	s._die(fiends[0])
+	var r := s.result()
+	for d: Dictionary in r.losses + r.survivors:
+		T.ok(not d.has("ash_fiend"), "no Ash Fiend in the result: %s" % str(d))
+	T.eq(r.survivors[0].get("fiend_caller", 0), 1, "the caller counts as ever")
+	# the army after the battle is its survivors (Campaign), so no demon joins it; auto-resolve never counts one
+	var army := { fiend_caller = 2, ash_fiend = 8 }
+	T.eq(AutoResolve.strength(army, ""), AutoResolve.strength({ fiend_caller = 2 }, ""), "auto-resolve skips demons")
+
+
+func test_ember_mend_takes_its_share_from_the_nearest_zealot_line_troop() -> void:
+	var s := _sim()
+	var m := _at(s, "ember_mother", 0, 50)
+	var hurt := _at(s, "spearman", 0, 55, 50.0, 0.5)
+	var near := _at(s, "zealot", 0, 52) # the nearest Zealot-line troop to the mother
+	var far := _at(s, "flagellant", 0, 60)
+	var other := _at(s, "spearman", 0, 51) # nearer, but not of the Zealot line
+	var hp := [hurt.hp, near.hp, far.hp, other.hp]
+	T.ok(_cast(s, m), "cast")
+	var p := _power("ember_mother")
+	var share: float = GameData.SPELLS.ember_mend.sacrifice
+	T.near(hurt.hp, hp[0] + p, 0.001, "mended by its power")
+	T.near(near.hp, hp[1] - p * share, 0.001, "the nearest zealot gives its share")
+	T.eq(far.hp, hp[2], "the far one gives nothing")
+	T.eq(other.hp, hp[3], "a spearman is no sacrifice")
+
+
+func test_ember_mend_never_kills_its_sacrifice() -> void:
+	var s := _sim()
+	var m := _at(s, "ember_mother", 0, 50)
+	var hurt := _at(s, "spearman", 0, 55, 50.0, 0.2)
+	var z := _at(s, "zealot", 0, 52)
+	z.hp = 0.25 * _power("ember_mother") * GameData.SPELLS.ember_mend.sacrifice # a quarter of one share left
+	var hp := hurt.hp
+	_cast(s, m)
+	T.ok(not z.dead and z.hp > 0.0, "the sacrifice lives: %.3f" % z.hp)
+	T.ok(hurt.hp > hp and hurt.hp < hp + _power("ember_mother"), "the heal is as much as it could give")
+	var s2 := _sim()
+	var m2 := _at(s2, "ember_mother", 0, 50)
+	var lone := _at(s2, "spearman", 0, 55, 50.0, 0.2)
+	hp = lone.hp
+	T.ok(not _cast(s2, m2), "no Zealot-line troop in reach: no heal")
+	T.eq(lone.hp, hp, "untouched")
+
+
+func test_blind_takes_a_shooter_or_mage_first_and_slows_it() -> void:
+	var s := _sim()
+	var m := _at(s, "veiled_seer", 1, 100)
+	var spear := _at(s, "spearman", 0, 80) # nearer
+	var archer := _at(s, "archer", 0, 70)
+	var rch: float = s._reach[archer.id]
+	T.ok(_cast(s, m), "cast")
+	T.ok(archer.fx.has("blind") and not spear.fx.has("blind"), "the shooter first")
+	T.near(s._reach[archer.id], rch * GameData.EFFECTS.blind.reach, 0.001, "reach x0.6")
+	T.near(archer.fx_attack, 1.0 / GameData.EFFECTS.blind.attack_speed, 0.001, "attacks x1.5 slower")
+	_cast(s, m)
+	T.ok(spear.fx.has("blind"), "the shooter is blind already: the nearest foe next")
+
+
+## Review Focus 1 with summons: the same seed twice gives the same state.
+func test_same_seed_with_summons_is_the_same() -> void:
+	var h := []
+	var n := []
+	for r in 2:
+		var st := BattleSetup.new()
+		st.seed = 3
+		st.sides = [
+			{ faction = "cult", controller = "ai", hero = "", units = { zealot = 40, fiend_caller = 4, horror_binder = 1, ember_mother = 2 }, at = Vector2(50, 50) },
+			{ faction = "humans", controller = "ai", hero = "", units = { spearman = 40, archer = 10 }, at = Vector2(110, 50) },
+		]
+		var sim := BattleSim.new(st)
+		for i in 900:
+			sim.step()
+		h.append(sim.state_hash())
+		var called := 0
+		for u in sim.units:
+			called += 1 if u.summoned else 0
+		n.append(called)
+	T.ok(n[0] > 0, "demons were called: %d" % n[0])
+	T.eq(n[0], n[1], "as many both times")
+	T.eq(h[0], h[1], "same seed, same state")

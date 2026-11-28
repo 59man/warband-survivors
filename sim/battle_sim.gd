@@ -36,6 +36,8 @@ const GATE_HOLD_OFF := 3.0 # metres inside the gate a hold ordered into its cell
 const MIN_PLACE_SPACING := 0.9 # closest a siege garrison is packed inside the walls, metres
 const OWN_SPELLS: Array[String] = ["heal", "buff"] # spell kinds aimed at own troops: under Charge their mage follows the fight (_follow_fight)
 const SPELL_EDGE := 1.0 # metres added to a spell's search round its centre, so a unit whose edge is in reach is found (no unit is wider)
+const SUMMON_GAP := 1.2 # metres between troops called side by side (_cast_summon)
+const SACRIFICE_KEEP := 0.05 # health a sacrifice of a heal always keeps (_sacrifice: it never dies of it)
 
 var units: Array[SimUnit] = []
 var sides: Array[SimSide] = []
@@ -98,6 +100,8 @@ var _deaths: Array[Vector2] = [] # (sim time, side) of every death of the last A
 var _step_index := 0
 var _ai_steps := roundi(GameData.AI_THINK_EVERY / STEP)
 var _fx_units: Array[SimUnit] = [] # the units that carry a timed effect, in id order (apply_effect, _fx_step)
+var _summons: Array[Dictionary] = [] # troops called this step, {key, side, pos, by}: they arrive at the start of the next (_spawn_summons)
+var _summoned_alive := 0 # living summoned troops; while any live, _vanish_summons looks every step
 var _orders_dirty := false # an order changed: slots are recomputed and every unit re-thinks in the next step
 var _rethink := false
 var _ai_due := { } # side index to true: a unit spawned for a computer side, which decides again this step
@@ -284,6 +288,7 @@ func step() -> void:
 	events.clear()
 	_fx_step()
 	_spawn_waves()
+	_spawn_summons()
 	var t0 := Time.get_ticks_usec() if profile else 0
 	_build_grids()
 	var t1 := Time.get_ticks_usec() if profile else 0
@@ -303,6 +308,8 @@ func step() -> void:
 		_keep_phase()
 	if gate != null and not gate.dead:
 		_gate_phase()
+	if _summoned_alive > 0:
+		_vanish_summons()
 	if profile:
 		var t3 := Time.get_ticks_usec()
 		prof_us.grid += t1 - t0
@@ -348,6 +355,8 @@ func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 	_wall.append(0)
 	if u.cls in GameData.GROUPS:
 		_join_class_band(u)
+	if u.summoned:
+		_summoned_alive += 1
 	events.append({ kind = "spawn", id = u.id })
 	if sides[side].controller == "ai":
 		_ai_due[side] = true
@@ -945,11 +954,11 @@ func alive(side: int) -> Array[SimUnit]:
 	)
 
 
-## Sides that still count: units still fighting (not dead, routed, a gate or an engine) or wave units still to spawn.
+## Sides that still count: units still fighting (not dead, routed, a gate, an engine or summoned) or wave units still to spawn.
 func _sides_in_play() -> Dictionary:
 	var in_play := { }
 	for u in units:
-		if not u.dead and not u.structure and not u.routed and not u.engine:
+		if not u.dead and not u.structure and not u.routed and not u.engine and not u.summoned:
 			in_play[u.side] = true
 	for w in _waves:
 		if not w.keys.is_empty():
@@ -1021,7 +1030,7 @@ func result() -> BattleResult:
 	if gate != null:
 		r.gate_hp = maxf(gate.hp, 0.0) / GameData.GATE_HP_SCALE # 0 once broken; an opened gate was not; campaign units
 	for u in units:
-		if u.structure:
+		if u.structure or u.summoned: # summoned troops are never a loss and never join an army (phase 7 Ruling 1b)
 			continue
 		var lost := (u.dead and not u.fled) or (u.engine and r.winner != u.side) # fled and routed units survive; a beaten side's engines do not
 		var d: Dictionary = r.losses[u.side] if lost else r.survivors[u.side]
@@ -1029,11 +1038,11 @@ func result() -> BattleResult:
 	return r
 
 
-## Units of `side` still fighting: not dead, routed, a structure or an engine (the hero counts).
+## Units of `side` still fighting: not dead, routed, a structure, an engine or summoned (the hero counts).
 func fighting(side: int) -> int:
 	var n := 0
 	for u in units:
-		if u.side == side and not u.dead and not u.structure and not u.routed and not u.engine:
+		if u.side == side and not u.dead and not u.structure and not u.routed and not u.engine and not u.summoned:
 			n += 1
 	return n
 
@@ -1344,6 +1353,8 @@ func _die(t: SimUnit) -> void:
 	while not _deaths.is_empty() and _deaths[0].x < time - GameData.AI_HOLDER_STALL:
 		_deaths.pop_front()
 	events.append({ kind = "death", id = t.id })
+	if t.summoned:
+		_unsummoned(t)
 	if morale_on:
 		_death_shock(t)
 	_leave_ladder_place(t)
@@ -2571,6 +2582,8 @@ func _cast(u: SimUnit) -> bool:
 			done = _cast_area(u, sp, rch)
 		"curse":
 			done = _cast_curse(u, sp, rch)
+		"summon":
+			done = _cast_summon(u, sp)
 	u.cooldown = u.attack_time * u.fx_attack if done else GameData.SPELL_WAIT
 	return done
 
@@ -2587,13 +2600,19 @@ func _spell_ids(c: Vector2, r: float, side: int, which: int) -> Array[int]:
 
 
 ## Heal: the `targets` own troops in reach under `below` of their health (the Captain too; never an engine) with the
-## lowest health share get the mage's power back each, never above full.
+## lowest health share get the mage's power back each, never above full. A heal with `sacrifice` (ember_mend) takes that
+## share of each heal from the nearest own `martyr` troop in reach other than the one healed (_sacrifice); with none, that
+## troop gets nothing.
 func _cast_heal(u: SimUnit, sp: Dictionary, rch: float) -> bool:
+	var share: float = sp.get("sacrifice", 0.0)
 	var hurt: Array[SimUnit] = []
+	var martyrs: Array[SimUnit] = []
 	for i in _spell_ids(u.pos, rch, u.side, 1):
 		var t := units[i]
 		if not t.engine and t.hp < t.max_hp * sp.below:
 			hurt.append(t)
+		if share > 0.0 and t.martyr:
+			martyrs.append(t)
 	if hurt.is_empty():
 		return false
 	hurt.sort_custom(
@@ -2602,11 +2621,36 @@ func _cast_heal(u: SimUnit, sp: Dictionary, rch: float) -> bool:
 			var sb := b.hp / b.max_hp
 			return sa < sb or (sa == sb and a.id < b.id)
 	)
+	if share > 0.0:
+		martyrs.sort_custom(
+			func(a: SimUnit, b: SimUnit) -> bool:
+				var da := u.pos.distance_squared_to(a.pos)
+				var db := u.pos.distance_squared_to(b.pos)
+				return da < db or (da == db and a.id < b.id)
+		)
+	var done := false
 	for t in hurt.slice(0, sp.targets):
 		var gain := minf(u.dmg, t.max_hp - t.hp)
+		if share > 0.0:
+			gain = _sacrifice(t, martyrs, gain, share)
+		if gain <= 0.0:
+			continue
 		t.hp += gain
 		_spell_event(u, t, 0.0, gain)
-	return true
+		done = true
+	return done
+
+
+## The nearest of `martyrs` (sorted, nearest the mage first) that is not `t` and has health to give pays `share` of the
+## heal `gain` of `t`, keeping SACRIFICE_KEEP: the heal shrinks to what it could pay. Returns the heal paid for (0: none).
+func _sacrifice(t: SimUnit, martyrs: Array[SimUnit], gain: float, share: float) -> float:
+	for d in martyrs:
+		if d == t or d.dead or d.hp <= SACRIFICE_KEEP:
+			continue
+		var cost := minf(gain * share, d.hp - SACRIFICE_KEEP)
+		d.hp -= cost
+		return cost / share
+	return 0.0
 
 
 ## Buff: the own troop in reach nearest the mage's nearest foe, and every own troop within `radius` of it, get `effect`.
@@ -2666,12 +2710,14 @@ func _cast_area(u: SimUnit, sp: Dictionary, rch: float) -> bool:
 
 
 ## Curse: the foe in reach not yet under `effect` (all are: the best of them again) with the most health, the Captain
-## first, the nearest of equals, takes the power and then the effect.
+## first, the nearest of equals, takes the power and then the effect. With `pick` "shooter" (blind): the nearest foe shooter
+## or mage not yet under it, else the nearest foe.
 func _cast_curse(u: SimUnit, sp: Dictionary, rch: float) -> bool:
+	var shooters: bool = sp.get("pick", "") == "shooter"
 	var best: SimUnit = null
 	for i in _spell_ids(u.pos, rch, u.side, -1):
 		var t := units[i]
-		if can_shoot(u, t) and (best == null or _cursed_before(t, best, sp.effect, u.pos)): # never through a standing wall
+		if can_shoot(u, t) and (best == null or _cursed_before(t, best, sp.effect, u.pos, shooters)): # never through a standing wall
 			best = t
 	if best == null:
 		return false
@@ -2686,16 +2732,79 @@ func _cast_curse(u: SimUnit, sp: Dictionary, rch: float) -> bool:
 
 
 ## Whether a curse from `from` takes `a` before `b`: not yet cursed, then the Captain, then more max health, then nearer.
-static func _cursed_before(a: SimUnit, b: SimUnit, effect: String, from: Vector2) -> bool:
+## `shooters`: not yet cursed, then a shooter or mage (not the Captain), then nearer.
+static func _cursed_before(a: SimUnit, b: SimUnit, effect: String, from: Vector2, shooters := false) -> bool:
 	if a.fx.has(effect) != b.fx.has(effect):
 		return not a.fx.has(effect)
-	if (a.cls == "hero") != (b.cls == "hero"):
+	if shooters:
+		var sa := a.ranged and a.cls != "hero"
+		if sa != (b.ranged and b.cls != "hero"):
+			return sa
+	elif (a.cls == "hero") != (b.cls == "hero"):
 		return a.cls == "hero"
-	if a.max_hp != b.max_hp:
+	elif a.max_hp != b.max_hp:
 		return a.max_hp > b.max_hp
 	var da := from.distance_squared_to(a.pos)
 	var db := from.distance_squared_to(b.pos)
 	return da < db or (da == db and a.id < b.id)
+
+
+## Summon (phase 7 Ruling 1b): with a foe within `near` and fewer than `max_alive` of its own called troops alive (and a
+## use left), `count` of `unit` (at most up to max_alive) are called side by side SUMMON_GAP apart, `radius` x 2/3 in front
+## of the caster towards the foe. They arrive at the start of the next step (_spawn_summons), on its side, in the class
+## band as any new troop. The event's amount is how many were called; its ring is drawn where they arrive.
+func _cast_summon(u: SimUnit, sp: Dictionary) -> bool:
+	if u.casts_left == 0 or u.called >= sp.max_alive:
+		return false
+	var f := _nearest_foe(u, u.pos, sp.near + CELL)
+	if f == null or u.pos.distance_to(f.pos) > sp.near + f.radius:
+		return false
+	var n := mini(sp.count, sp.max_alive - u.called)
+	var ahead := u.pos.direction_to(f.pos)
+	var at: Vector2 = u.pos + ahead * sp.radius * 2.0 / 3.0
+	for i in n:
+		_summons.append({ key = sp.unit, side = u.side, pos = at + ahead.orthogonal() * (i - (n - 1) * 0.5) * SUMMON_GAP, by = u.id })
+	u.called += n
+	if u.casts_left > 0:
+		u.casts_left -= 1
+	_spell_event(u, u, sp.radius, n, 0.0, at)
+	return true
+
+
+## The troops called in the last step take the field, in the order they were called (casters in id order).
+func _spawn_summons() -> void:
+	for c in _summons:
+		spawn(c.key, c.side, c.pos).summoner = c.by
+	_summons.clear()
+
+
+## A summoned troop is gone (died or vanished): its caster may call another.
+func _unsummoned(t: SimUnit) -> void:
+	_summoned_alive -= 1
+	if t.summoner >= 0:
+		units[t.summoner].called -= 1
+
+
+## Summoned troops of a side with nothing else fighting (only they and engines left, no waves to come) vanish: dead, no
+## death shock, never a loss (result). Looks from the first unit and stops once every side is seen fighting.
+func _vanish_summons() -> void:
+	var out := { }
+	for s in sides:
+		out[s.index] = true
+	for w in _waves:
+		if not w.keys.is_empty():
+			out.erase(w.side)
+	for u in units:
+		if out.has(u.side) and not u.dead and not u.structure and not u.routed and not u.engine and not u.summoned:
+			out.erase(u.side)
+			if out.is_empty():
+				return
+	for u in units:
+		if u.summoned and not u.dead and out.has(u.side):
+			u.dead = true
+			_dead[u.id] = 1
+			events.append({ kind = "death", id = u.id })
+			_unsummoned(u)
 
 
 ## `at`: where the ring is drawn (INF: on the target).
