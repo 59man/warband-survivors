@@ -93,7 +93,7 @@ func test_raise_army_limits() -> void:
 
 
 func test_leader_names() -> void:
-	for key: String in GameData.FACTIONS:
+	for key: String in GameData.campaign_factions():
 		T.ok(CampaignData.CAPTAIN_NAMES.get(key, []).size() >= 3, "names for every faction: " + key)
 	var c := _rich(Campaign.create(1))
 	var a := c.raise_army(2)

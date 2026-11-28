@@ -24,7 +24,7 @@ func _pairs() -> Array:
 
 
 func test_next_is_a_list_of_units_one_tier_up() -> void:
-	T.ok(_pairs().size() == 12, "the two rosters have their promotions: %d" % _pairs().size())
+	T.ok(_pairs().size() == 17, "the three rosters have their promotions (the Beasts 5): %d" % _pairs().size())
 	for p in _pairs():
 		var src: Dictionary = GameData.UNITS[p[0]]
 		var dst: Dictionary = GameData.UNITS[p[1]]

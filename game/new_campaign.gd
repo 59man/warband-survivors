@@ -32,7 +32,7 @@ func _ready() -> void:
 			count = _range()[2]
 		elif a.begins_with("--factions="):
 			count = clampi(int(a.get_slice("=", 1)), _range()[0], _range()[1])
-		elif a.begins_with("--faction=") and GameData.FACTIONS.has(a.get_slice("=", 1)):
+		elif a.begins_with("--faction=") and a.get_slice("=", 1) in GameData.campaign_factions():
 			kind = a.get_slice("=", 1)
 		elif a == "--start":
 			start = true
@@ -135,7 +135,7 @@ func _step_count(dir: int) -> void:
 
 
 func _step_kind(dir: int) -> void:
-	var keys := GameData.FACTIONS.keys()
+	var keys := GameData.campaign_factions()
 	kind = keys[posmod(keys.find(kind) + dir, keys.size())]
 	_refresh()
 

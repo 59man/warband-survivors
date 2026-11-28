@@ -749,7 +749,7 @@ static func _wrap(text: String, width := 125) -> String:
 	return out + line + "\n"
 
 
-## One line a troop type with a trait (brace, shield, vs), from GameData.UNITS: what it does that the others do not.
+## One line a troop type with a trait (brace, shield, vs, cleave, a mounted shooter), from GameData.UNITS: what it does that the others do not.
 static func _traits_help() -> String:
 	var o := ""
 	for k: String in GameData.UNITS:
@@ -761,6 +761,10 @@ static func _traits_help() -> String:
 			parts.append("arrows into its front do x%.1f damage (not stacked with a shield wall)" % GameData.SHIELD_RANGED_IN)
 		for c: String in d.get("vs", { }):
 			parts.append("x%.2f damage against %s" % [d.vs[c], GameData.GROUP_NAMES[c]])
+		if d.get("cleave", 1) > 1:
+			parts.append("each blow hits up to %d foes in front of it" % d.cleave)
+		if GameData.place_of(d.cls) == "flank" and d.reach >= GameData.RANGED_REACH:
+			parts.append("a mounted shooter: shoots as a shooter, rides as cavalry (the computer's ride out and shoot at once)")
 		if not parts.is_empty():
 			o += "%s: %s.\n" % [d.name, ", ".join(parts)]
 	return ("TRAITS   " + o) if o != "" else ""
@@ -932,10 +936,12 @@ static func _siege_help() -> String:
 		if GameData.UNITS[k].get("arc", false):
 			var nm: String = GameData.UNITS[k].name
 			arcs.append(nm.trim_suffix("man") + "men" if nm.ends_with("man") else nm + "s")
-	t += "%s shoot over walls for %d %% damage; other shooters need a clear line (from or at the wall-top, towers always shoot).\n" % [
-		(", ".join(arcs.slice(0, -1)) + " and " + arcs[-1]) if arcs.size() > 1 else ", ".join(arcs),
-		roundi(GameData.ARC_DMG * 100.0),
-	]
+	t += _wrap( # the list grows with the rosters
+		"%s shoot over walls for %d %% damage; other shooters need a clear line (from or at the wall-top, towers always shoot)." % [
+			(", ".join(arcs.slice(0, -1)) + " and " + arcs[-1]) if arcs.size() > 1 else ", ".join(arcs),
+			roundi(GameData.ARC_DMG * 100.0),
+		]
+	)
 	var tower: Dictionary = GameData.UNITS.tower
 	t += "Towers on the wall shoot the nearest enemy within %d m, %d damage every %s s; nobody can hit them.\n" % [
 		tower.reach,

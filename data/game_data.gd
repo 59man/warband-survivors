@@ -9,7 +9,8 @@ class_name GameData
 ## shield = arrows into its front do SHIELD_RANGED_IN of their damage (Combat.hit_multiplier); vs = { class: multiplier } extra damage against that class, on top of the class counters; arc (below) = shoots over a wall.
 ## Siege (phase 7 Ruling 12): engine = hits only structures (a gate), not fighting (a side with only engines left is beaten and loses them), no morale, stays at the keep in a garrison, counts 0 in the field odds;
 ## ranged_in = arrow damage it takes (an engine's roof); gate_mult = its damage on a structure is this many times its blow on a man; ladder_work = how many men it counts for the campaign's ladder points; breaks_walls = an army with one may assault a walled city at once.
-## spell = a SPELLS key: the troop is a mage (cls "mage") that casts it every attack_time instead of shooting (BattleSim._cast); its dmg is the spell's power (damage, or health for a heal), melee_dmg its dagger inside min_reach. batch = troops hired at once (default CampaignData.RECRUIT_BATCH).
+## cleave = a melee blow also hits up to this many foes in all (the target first, then the nearest others in reach in front of the troop; BattleSim._hit). A cav troop with a reach of RANGED_REACH or more is a mounted shooter: it shoots as a shooter and rides as cavalry.
+## spell = a SPELLS key: the troop is a mage (cls "mage"; the Beasts' Horn-Caller is infantry with a horn) that casts it every attack_time instead of shooting (BattleSim._cast); its dmg is the spell's power (damage, or health for a heal), melee_dmg its dagger inside min_reach. batch = troops hired at once (default CampaignData.RECRUIT_BATCH).
 
 const UNITS := {
 	"hero": {
@@ -540,6 +541,215 @@ const UNITS := {
 		morale = 30.0,
 		breaks = "crumble",
 	},
+	# The Beasts (The Briarhorn Kin, phase 7 Ruling 1b): no mages, no siege. Quick battles only until phase 8 (FACTIONS.beasts
+	# campaign = false); their `recruit` buildings are stand-ins until phase 8 gives them their own.
+	"brute": {
+		name = "Tusk Brute",
+		icon = "sword",
+		faction = "beasts",
+		cls = "inf",
+		sub = "beast",
+		tier = 1,
+		hp = 90.0,
+		dmg = 12.0,
+		reach = 1.5,
+		attack_time = 0.9,
+		speed = 9.5,
+		upkeep = 1.0,
+		radius = 0.5,
+		cost = 25,
+		recruit = { building = "barracks", level = 1 },
+		up = 35,
+		next = ["gorehorn", "bramblehide"],
+		charge = 1.5, # Ruling 1b 1.8: 120 brutes beat 150 recruits (the same gold) 4/4 losing 1 %; 1.5: 2/4 (Task 13)
+		morale = 35.0,
+	},
+	"gorehorn": {
+		name = "Gorehorn",
+		icon = "charge",
+		faction = "beasts",
+		cls = "inf",
+		sub = "shock",
+		tier = 2,
+		vs = { inf = 1.2 },
+		hp = 140.0,
+		dmg = 18.0,
+		reach = 1.6,
+		attack_time = 0.85,
+		speed = 10.5,
+		upkeep = 1.0,
+		radius = 0.55,
+		charge = 2.4, # the only infantry with a rider's charge
+		morale = 45.0,
+	},
+	"bramblehide": {
+		name = "Bramblehide",
+		icon = "spear",
+		faction = "beasts",
+		cls = "inf",
+		sub = "guard",
+		tier = 2,
+		brace = true,
+		vs = { cav = 1.25 },
+		hp = 160.0,
+		dmg = 12.0,
+		reach = 1.8,
+		attack_time = 0.8,
+		speed = 9.0,
+		armour = 2,
+		upkeep = 1.0,
+		radius = 0.5,
+		charge = 1.4,
+		morale = 50.0,
+	},
+	"colossus": {
+		name = "Horned Colossus",
+		icon = "skull",
+		faction = "beasts",
+		cls = "inf",
+		sub = "monster",
+		tier = 1, # hired; never promoted
+		cleave = 3,
+		hp = 1800.0,
+		dmg = 60.0,
+		reach = 2.5,
+		attack_time = 1.5,
+		speed = 8.0,
+		armour = 2,
+		pierce = 2,
+		upkeep = 12.0,
+		food = 4.0,
+		radius = 1.2, # the crowd grid's largest (BattleSim.CELL = 2 x it, as the ram's); the model is about 5 m tall
+		cost = 300,
+		recruit = { building = "barracks", level = 3 },
+		batch = 1,
+		charge = 2.5,
+		morale = 70.0,
+	},
+	"centaur": {
+		name = "Centaur Skirmisher",
+		icon = "arrows",
+		faction = "beasts",
+		cls = "cav",
+		sub = "centaur",
+		tier = 1,
+		hp = 80.0,
+		dmg = 12.0,
+		reach = 35.0, # javelins, flat (no arc): a mounted shooter
+		min_reach = 4.0,
+		melee_dmg = 4.8,
+		attack_time = 2.5,
+		speed = 16.0,
+		pierce = 1,
+		upkeep = 1.8,
+		radius = 0.5,
+		cost = 45,
+		recruit = { building = "stable", level = 2 },
+		up = 60,
+		next = ["centaur_lancer", "centaur_bow"],
+		morale = 40.0,
+	},
+	"centaur_lancer": {
+		name = "Centaur Lancer",
+		icon = "lance",
+		faction = "beasts",
+		cls = "cav",
+		sub = "heavy",
+		tier = 2,
+		hp = 130.0,
+		dmg = 20.0,
+		reach = 1.8,
+		attack_time = 0.7,
+		speed = 15.0,
+		armour = 1,
+		pierce = 1,
+		upkeep = 1.8,
+		radius = 0.5,
+		charge = 3.0,
+		morale = 50.0,
+		up = 80,
+		next = ["stampede_lord"],
+	},
+	"centaur_bow": {
+		name = "Centaur Bowman",
+		icon = "bow",
+		faction = "beasts",
+		cls = "cav",
+		sub = "centaur",
+		tier = 2,
+		hp = 90.0,
+		dmg = 12.0,
+		reach = 65.0, # a mounted shooter
+		min_reach = 4.0,
+		melee_dmg = 4.8,
+		arc = true,
+		attack_time = 3.0,
+		speed = 16.0,
+		upkeep = 1.8,
+		radius = 0.5,
+		morale = 45.0,
+	},
+	"stampede_lord": {
+		name = "Stampede Lord",
+		icon = "banner",
+		faction = "beasts",
+		cls = "cav",
+		sub = "heavy",
+		tier = 3,
+		hp = 190.0,
+		dmg = 26.0,
+		reach = 1.8,
+		attack_time = 0.7,
+		speed = 14.5,
+		armour = 2,
+		pierce = 1,
+		upkeep = 2.7,
+		radius = 0.55,
+		charge = 3.3,
+		morale = 60.0,
+	},
+	"war_hound": {
+		name = "War-Hound",
+		icon = "tusks",
+		faction = "beasts",
+		cls = "cav",
+		sub = "pack",
+		tier = 1,
+		vs = { rng = 1.4, mage = 1.4 },
+		hp = 35.0,
+		dmg = 8.0,
+		reach = 1.0,
+		attack_time = 0.5,
+		speed = 19.0,
+		upkeep = 0.5,
+		radius = 0.4,
+		cost = 12,
+		recruit = { building = "barracks", level = 1 },
+		charge = 1.6,
+		morale = 30.0,
+	},
+	"horn_caller": {
+		name = "Horn-Caller",
+		icon = "war_cry",
+		faction = "beasts",
+		cls = "inf", # not a mage: it stands in the line and blows its horn (`spell` war_horn, a buff)
+		sub = "horn",
+		tier = 1, # hired; never promoted
+		spell = "war_horn",
+		hp = 70.0,
+		dmg = 0.0,
+		reach = 25.0,
+		min_reach = 4.0,
+		melee_dmg = 8.0,
+		attack_time = 8.0,
+		speed = 9.5,
+		upkeep = 2.8,
+		radius = 0.45,
+		cost = 70,
+		recruit = { building = "barracks", level = 2 },
+		batch = 2,
+		morale = 45.0,
+	},
 	# A siege structure, not a troop: nobody recruits it, it never moves and the sim keeps it out of every count and
 	# group. BattleSetup.gate sets its hit points for a battle. ranged_in: arrows (ranged_in) and cavalry (cav_in) do this share of their damage to it.
 	"gate": {
@@ -575,7 +785,7 @@ const UNITS := {
 
 ## Names of the game and the factions (owner's picks 2026-11-14, docs/decisions.md "Names and screens"). One place each.
 const TITLE := "Ashen Banners"
-## hero: the unit key of the faction's hero ("" = none). recruits: the unit keys it hires (the building each needs is the unit's `recruit`).
+## hero: the unit key of the faction's hero ("" = none). campaign = false: quick battles only (campaign_factions). recruits: the unit keys it hires (the building each needs is the unit's `recruit`).
 ## rivals: more factions of this kind on a generated map (Campaign.generated), each with its own invented name and colour; at
 ## least 2 a kind, so the largest map (6 factions) can hold every kind twice.
 const FACTIONS := {
@@ -599,7 +809,25 @@ const FACTIONS := {
 			{ name = "The Pale Procession", colour = Color("#2f8f83") },
 		],
 	},
+	"beasts": {
+		name = "The Briarhorn Kin",
+		colour = Color("#8b6a3e"),
+		campaign = false, # quick battles only until phase 8 gives them a hero, buildings and a home (campaign_factions)
+		hero = "",
+		recruits = [["brute", "war_hound"], ["centaur"], ["horn_caller"], ["colossus"]],
+		rivals = [],
+	},
 }
+
+
+## The FACTIONS a campaign may hold (the generator, the "You play" list, rivals): every one without `campaign = false`.
+static func campaign_factions() -> Array[String]:
+	var out: Array[String] = []
+	for k: String in FACTIONS:
+		if FACTIONS[k].get("campaign", true):
+			out.append(k)
+	return out
+
 
 ## Rock-paper-scissors (phase 7 Ruling 4): the key class beats every class in its list (x ADV, and x DISADV the other way).
 ## Same rule for every side. Mages and engines are soft targets that riders hunt; they beat nobody.
@@ -1028,6 +1256,7 @@ const EFFECTS := {
 	"war_cry": { time = 5.0, attack_speed = 2.0 },
 	"steadfast": { time = 8.0, armour = 2.0, morale_loss = 0.5 },
 	"rot": { time = 12.0, dmg = 0.6, dmg_taken = 1.4 },
+	"frenzy": { time = 8.0, speed = 1.2, dmg = 1.2 }, # the war horn's (Task 13 mage_check: dmg 1.15, radius 10, every 10 s won 0/5; 1.2, 12 m, every 8 s 3/5)
 }
 ## Hero abilities (a hero block lists its keys in `abilities`). name, icon (InkIcons key), radius: own units within it of the hero get `effect` (EFFECTS key), wait: seconds until the ability is ready again, desc: the help page's words, with the same numbers.
 const ABILITIES := {
@@ -1095,6 +1324,19 @@ const SPELLS := {
 		colour = Color("#c27ee8"),
 		ai_dps = 3.5,
 		desc = "strikes the foe in reach with the most health (the Captain first, one not rotting yet) for its power; it then deals x0.6 and takes x1.4 damage for 12 s.",
+	},
+	"war_horn": {
+		name = "War horn",
+		kind = "buff",
+		targets = 1,
+		below = 1.0,
+		radius = 12.0,
+		effect = "frenzy",
+		friendly = 0.0,
+		morale = 0.0,
+		colour = Color("#e0a050"),
+		ai_dps = 0.0,
+		desc = "own troops within 12 m of the own troop nearest the foe move x1.2 as fast and deal x1.2 damage for 8 s.",
 	},
 }
 

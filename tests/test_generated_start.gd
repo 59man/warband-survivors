@@ -90,7 +90,7 @@ func test_every_faction_count_of_every_size() -> void:
 
 
 func test_rivals_come_from_the_other_kinds_first() -> void:
-	var kinds := GameData.FACTIONS.keys()
+	var kinds := GameData.campaign_factions()
 	for kind: String in kinds:
 		var got := Campaign.faction_kinds(kind, 6)
 		T.eq(got[0].key, kind, "%s: the person's kind first" % kind)
@@ -195,7 +195,7 @@ func test_neutral_garrisons_grow_with_distance() -> void:
 
 
 func test_the_person_may_pick_any_faction() -> void:
-	for kind: String in GameData.FACTIONS:
+	for kind: String in GameData.campaign_factions():
 		var c := _made(5, "medium", kind, 3)
 		T.eq(c.state.factions[0].key, kind, "%s: first faction" % kind)
 		T.eq(c.state.factions[0].controller, "human", "%s: the person's" % kind)
@@ -304,3 +304,18 @@ func test_ten_turns_with_every_faction_computer_played() -> void:
 			Campaign.from_state(got.state).faction_name(c.state.factions.size() - 1),
 			"%s: rival names survive" % spec[0],
 		)
+
+
+## Phase 7 Task 13: a faction with `campaign = false` (the Beasts, the Cult until phase 8) is never on a generated map.
+func test_no_generated_campaign_has_a_faction_kept_out_of_the_campaign() -> void:
+	var out: Array[String] = []
+	for k: String in GameData.FACTIONS:
+		if not GameData.FACTIONS[k].get("campaign", true):
+			out.append(k)
+	T.ok("beasts" in out, "the Beasts are kept out")
+	for kind: String in GameData.campaign_factions():
+		for size: String in CampaignData.MAP_SIZES:
+			var most: int = CampaignData.MAP_SIZES[size].factions[1]
+			var c := _made(3, size, kind, most)
+			for f: Dictionary in c.state.factions:
+				T.ok(not (f.key in out), "%s %s: %s is a campaign faction" % [kind, size, f.key])
