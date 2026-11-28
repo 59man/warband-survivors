@@ -312,7 +312,8 @@ static func _near_support(c: Campaign, faction: int) -> bool:
 	return c.feed(faction) >= CampaignData.AI.farm_near * c.support(faction)
 
 
-## The highest level of building `key` that a troop the faction hires needs, 0 when none does.
+## The highest level of building `key` that a troop the faction hires needs, 0 when none does; the barracks at least 2
+## when a troop it hires can be promoted.
 static func _hired_level(c: Campaign, faction: int, key: String) -> int:
 	var level := 0
 	for tier: Array in GameData.FACTIONS[c.state.factions[faction].key].recruits:
@@ -320,6 +321,8 @@ static func _hired_level(c: Campaign, faction: int, key: String) -> int:
 			var need: Dictionary = GameData.UNITS[k].get("recruit", { })
 			if need.get("building", "") == key:
 				level = maxi(level, need.level)
+			if key == "barracks" and not GameData.UNITS[k].get("next", []).is_empty():
+				level = maxi(level, 2) # the first promotion (Campaign.promote: tier t needs barracks t); level 3 is not chased
 	return level
 
 

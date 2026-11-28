@@ -193,15 +193,12 @@ static func _siege_units() -> String:
 	return t + "\n" if t != "" else ""
 
 
-## The batch sizes that differ from CampaignData.RECRUIT_BATCH, from the units' `batch` ("mages two at a time ...").
+## The batch sizes that differ from CampaignData.RECRUIT_BATCH, per hired type from its `batch` ("Ram 1").
 static func _batches() -> String:
-	var by_class := { }
-	for u: Dictionary in GameData.UNITS.values():
-		if u.has("batch") and u.has("recruit"):
-			by_class[GameData.GROUP_NAMES.get(u.cls, u.cls).to_lower()] = u.batch
 	var parts: Array[String] = ["troops %d at a time" % CampaignData.RECRUIT_BATCH]
-	for cls: String in by_class:
-		parts.append("%s %d" % [cls, by_class[cls]])
+	for u: Dictionary in GameData.UNITS.values():
+		if u.has("recruit") and u.get("batch", CampaignData.RECRUIT_BATCH) != CampaignData.RECRUIT_BATCH:
+			parts.append("%s %d" % [u.name, u.batch]) # per type: a class may mix batches (Ram 1, Gravedigger 10)
 	return ", ".join(parts)
 
 

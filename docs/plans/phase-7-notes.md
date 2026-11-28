@@ -473,3 +473,18 @@ sides, run twice: same `state_hash`). Fixed in one round:
   last_stand 65.7 s, mirror 139.1 s, field 69.2 s, siege 151.3 s, defence 900.0 s, crossing 174.4 s, roster 123.3 s: the
   first seven as at Task 5), `CAMPAIGN seed=1 turns=7 result=loss battles=1 fought=1 calculated=0 cities=1,1,1,1 winner=1
   changes=2 took=humans:0,dead:2 recruited=humans:10,dead:0`, last line `exit=0`.
+
+**Review (2026-11-28).** No High findings. Fixed in one round:
+- Medium: the sanctum and the workshop had no city kit model, so a besieged town with them drew nothing there (and logged
+  `CityView: no model for piece`) while the block still stood in the nav grid. New pieces in `tools/blender/city.py`:
+  `sanctum` (12 x 8: a stone chapel with a slate roof and a bell tower) and `workshop` (12 x 8: an open shed over a
+  half-built ram, logs, a ladder); new test `test_every_placed_building_has_a_kit_model` (`test_building_places`).
+- Medium: the computer never built barracks 2, so a Humans computer never promoted. `CampaignAI._hired_level` now wants
+  barracks 2 when a hired troop has a `next` (level 3 is not chased). Test `test_ai_wants_the_barracks_for_the_first_promotion`
+  (red first); the AI test fixtures that meant "barracks done" now start at level 2, and one assert checks barracks 1 -> 2.
+  Medium map seed 1 after it: `CAMPAIGN seed=1 turns=50 result=loss battles=6 ... took=humans:8,dead:31,dead:24
+  recruited=humans:578,dead:2898,dead:770` (before: dead:23, recruited 612/2914/838).
+- Low: `campaign_help._batches` keyed on the class and printed "siege 1" though the Gravedigger hires 10; it now lists
+  each hired type whose batch differs ("Lamp Sister 2 ... Ram 1").
+- Left (Low, noted): promotion gets only the gold left after hiring (`keep` + 300); the Promote plate is enabled by one
+  troop's price while its tooltip shows ten; `_tiers()` words stop at tier 3.
