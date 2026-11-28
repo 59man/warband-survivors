@@ -910,6 +910,7 @@ static func _siege_help() -> String:
 		roundi(gate.ranged_in * 100.0),
 		roundi(gate.cav_in * 100.0),
 	]
+	t += _siege_troops_help()
 	t += "%s: %s.\n" % [GameData.WALL_TOP.name, GameData.WALL_TOP.desc]
 	var arcs: Array[String] = []
 	for k: String in GameData.UNITS:
@@ -930,6 +931,24 @@ static func _siege_help() -> String:
 		GameData.SIEGE_TIME_LIMIT / 60.0
 	)
 	return t
+
+
+## The siege class (phase 7 Ruling 12), from GameData.UNITS: engines and the troops whose blows count more on a gate.
+static func _siege_troops_help() -> String:
+	var engines: Array[String] = []
+	var sappers: Array[String] = []
+	for k: String in GameData.UNITS:
+		var d: Dictionary = GameData.UNITS[k]
+		if d.get("engine", false):
+			engines.append("%s (arrows x%s)" % [d.name, String.num(d.get("ranged_in", 1.0))])
+		elif d.get("gate_mult", 1.0) != 1.0:
+			sappers.append("%s x%s" % [d.name, String.num(d.gate_mult)])
+	var t := ""
+	if not engines.is_empty():
+		t += "Engines: %s hit only the gate and do not fight: a side with only engines left is beaten and loses them. " % ", ".join(engines)
+	if not sappers.is_empty():
+		t += "Blows on the gate: %s. " % ", ".join(sappers)
+	return _wrap(t + "Under Charge siege troops go for the standing gate first; then engines stand still, and defending engines hold the keep.")
 
 
 ## The siege's way up the wall: stair doors for the defenders, ladders for the attackers (numbers from GameData).

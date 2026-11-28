@@ -89,8 +89,10 @@ static func _help_ladders(sim: BattleSim, side: int) -> void:
 ## ranged troops hold outside at a share of their reach from the gate and shoot the wall, cavalry waits CAV_WAIT metres out (with no infantry left outside the walls it batters the gate itself). Once it is broken or there is
 ## none: infantry and cavalry charge (through the gap) while defenders stand on the ground, then hold the keep's yard
 ## (holding it beside the defenders' own hold stalled a 2000-man siege for 15 minutes); ranged troops charge. With no
-## melee troops left the ranged troops charge too.
+## melee troops left the ranged troops charge too. Siege troops (place "rear") charge from the start: they go for the standing
+## gate first (BattleSim._think), the engines stop when it is down (phase 7 Ruling 12).
 static func _attack(sim: BattleSim, side: int) -> void:
+	_order_place(sim, side, "rear", BattleSim.Order.CHARGE)
 	var melee := 0
 	var reach := INF # the shortest reach of the classes that stand back (the ranged)
 	var ground := 0 # living defenders not on a wall
@@ -100,7 +102,7 @@ static func _attack(sim: BattleSim, side: int) -> void:
 		if u.side == side:
 			if GameData.place_of(u.cls) == "back":
 				reach = minf(reach, u.reach)
-			elif u.cls != "hero":
+			elif u.cls != "hero" and not u.engine:
 				melee += 1
 		elif u.side == sim.defender and not u.on_wall:
 			ground += 1
@@ -162,12 +164,12 @@ static func _hold_back(sim: BattleSim, side: int, point: Vector2, facing: Vector
 
 
 ## Lanchester strength of `side` (the class weights GameData.AI_CLASS_DPS): summed damage per second
-## times summed hit points of its fighting units (not dead, routed, fled or a structure). 0 with none.
+## times summed hit points of its fighting units (not dead, routed, fled, a structure or an engine). 0 with none.
 static func power(sim: BattleSim, side: int) -> float:
 	var dps := 0.0
 	var hp := 0.0
 	for u in sim.units:
-		if u.side == side and not u.dead and not u.routed and not u.structure:
+		if u.side == side and not u.dead and not u.routed and not u.structure and not u.engine:
 			dps += _dps(u)
 			hp += u.hp
 	return dps * hp
@@ -215,7 +217,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 	var foe_reach := 0.0
 	var foe_shots := 0.0
 	for u in sim.units:
-		if u.dead or u.routed or u.structure:
+		if u.dead or u.routed or u.structure or u.engine: # engines are no line and no target of the plan (Ruling 12)
 			continue
 		if u.side == side:
 			if u.cls in GameData.GROUPS:
@@ -341,7 +343,7 @@ static func _nearest_line(sim: BattleSim, side: int, p: Vector2) -> SimUnit:
 	var rider: SimUnit = null
 	var rider_d := INF
 	for u in sim.units:
-		if u.dead or u.side == side or u.structure:
+		if u.dead or u.side == side or u.structure or u.engine:
 			continue
 		var d := p.distance_squared_to(u.pos)
 		if GameData.place_of(u.cls) == "flank":
@@ -431,7 +433,7 @@ static func _wing_point(sim: BattleSim, side: int) -> Vector2:
 	var foe_cav: Array[Vector2] = []
 	var reach := 0.0
 	for u in sim.units:
-		if u.dead or u.routed or u.structure:
+		if u.dead or u.routed or u.structure or u.engine:
 			continue
 		if u.side == side:
 			var own_place := GameData.place_of(u.cls)

@@ -675,10 +675,9 @@ func ladder_eta(city: int) -> Dictionary:
 	var s := siege_of(city)
 	if s.is_empty():
 		return { per_turn = 0.0, turns = -1 }
-	var men := 0
+	var men := 0.0
 	for id: int in s.armies:
-		for n: int in state.armies[army_index(id)].units.values():
-			men += n
+		men += ladder_men(state.armies[army_index(id)].units)
 	var points := men * CampaignData.LADDER_POINTS
 	var spots: int = CityLayouts.BY_SIZE[state.cities[city].size].ladders.size()
 	var done := floori(s.ladder_points / CampaignData.LADDER_COST)
@@ -691,16 +690,24 @@ func ladder_eta(city: int) -> Dictionary:
 	var got: float = s.ladder_points
 	var turns := 0
 	while floori(got / CampaignData.LADDER_COST) <= done:
-		var n := 0
+		var n := 0.0
 		for f in forces:
+			n += ladder_men(f)
 			for key: String in f.keys():
-				n += f[key]
 				_add(f, key, -roundi(f[key] * CampaignData.SIEGE_ATTRITION))
-		if n <= 0:
+		if n <= 0.0:
 			return { per_turn = points / CampaignData.LADDER_COST, turns = -1 }
 		got += n * CampaignData.LADDER_POINTS
 		turns += 1
 	return { per_turn = points / CampaignData.LADDER_COST, turns = turns }
+
+
+## The men `units` count for the ladder work: each troop its `ladder_work` (a Gravedigger 3, phase 7 Ruling 12), else 1.
+static func ladder_men(units: Dictionary) -> float:
+	var n := 0.0
+	for key: String in units:
+		n += units[key] * GameData.UNITS[key].get("ladder_work", 1.0)
+	return n
 
 
 ## The besiegers may assault: enough ladders, or an army with a unit that breaks walls (also on the arrival turn).
@@ -826,11 +833,11 @@ func _siege_round() -> void:
 			c.siege = { }
 			continue
 		s.turns += 1
-		var men := 0
+		var men := 0.0
 		for id: int in s.armies:
 			var a: Dictionary = state.armies[army_index(id)]
+			men += ladder_men(a.units)
 			for key: String in a.units.keys():
-				men += a.units[key]
 				_add(a.units, key, -roundi(a.units[key] * CampaignData.SIEGE_ATTRITION))
 			if a.units.is_empty() and a.hero == "" and a.hero_back <= 0:
 				wiped.append(id)

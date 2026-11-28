@@ -74,6 +74,8 @@ static func _totals(
 	var t := { dps = 0.0, hp = 0.0 }
 	for key: String in all:
 		var u: Dictionary = GameData.UNITS[key]
+		if u.get("engine", false):
+			continue # an engine does not fight (phase 7 Ruling 12); Task 11 gives it its siege worth (AUTO_RAM_GATE)
 		t.dps += all[key] * GameData.dmg_of(u) / u.attack_time * weights.get(u.cls, 1.0)
 		t.hp += (
 			all[key] * GameData.hp_of(u) * (_morale_factor(u) if field else 1.0)

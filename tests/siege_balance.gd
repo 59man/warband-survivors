@@ -1,5 +1,5 @@
 extends SceneTree
-## godot --headless --path . -s tests/siege_balance.gd -- [--seeds=5] [--cases=walls_hold,no_walls,assault] [--ladders=N]
+## godot --headless --path . -s tests/siege_balance.gd -- [--seeds=5] [--cases=walls_hold,no_walls,assault,rams] [--ladders=N] [--rams=N]
 ## Phase 2 Task 9: do walls matter? The Humans hold a town with their phase 1 mix, the Dead attack with theirs, scaled
 ## so the attacker's linear strength (`_linear`, troops only; what AutoResolve.strength was before phase A Task 11) is the case's multiple of the defender's. Every side
 ## computer-played, battle size 1. One line per case:
@@ -7,7 +7,8 @@ extends SceneTree
 ## that held = never; - when that is never> time_s=<median> breaks=<n> lost_whole=<defender losses
 ## with the gate whole> attackers=<count> ratio=<x> target="<the case's target>"
 ## gate_time is the walls_hold battles read for their gate break time (not run twice). Targets: docs/plans/phase-2-sieges.md;
-## the assault with --ladders above 0: LADDER_ASSAULT_TARGET (phase 4 Ruling 8).
+## the assault with --ladders above 0: LADDER_ASSAULT_TARGET (phase 4 Ruling 8). rams (only with --rams above 0, phase 7 Ruling 12):
+## walls_hold's town and 1.5 x attacker with N Rams on top; breaks_600 counts the gates broken within 600 s.
 
 # About 105 units, so the assault's 2.5 x Dead army keeps the battle within GameData.MAX_BATTLE_UNITS, like a real one.
 # String keys, not `spearman = 21`: BattleSim._expand sorts the keys, and StringName keys sort by address, so the
@@ -24,6 +25,7 @@ const CASES := {
 		target = "defender wins >= 2 fewer than walls_hold",
 	},
 	assault = { wall = 1, towers = 2, ratio = 2.5, target = "defender wins <= 1/5, lost_whole=0" },
+	rams = { wall = 2, towers = 4, ratio = 1.5, rams = true, target = "breaks_600 >= 3/5" },
 }
 const GATE_TIME_TARGET := "gate_break_s 30 to 120"
 # Phase 4 Ruling 8: with ladders the assault may also be won over the wall, so lost_whole is not asked; breaks counts a
@@ -31,6 +33,7 @@ const GATE_TIME_TARGET := "gate_break_s 30 to 120"
 const LADDER_ASSAULT_TARGET := "defender wins <= 1/5, breaks >= 2"
 
 static var ladders := 0 # the attacker's ladders in every case (--ladders)
+static var rams := 0 # Rams added to the attacker of the rams case (--rams; the case runs only with some)
 
 
 func _initialize() -> void:
@@ -43,9 +46,11 @@ func _initialize() -> void:
 			only = a.substr(8).split(",")
 		elif a.begins_with("--ladders="):
 			ladders = int(a.substr(10))
+		elif a.begins_with("--rams="):
+			rams = int(a.substr(7))
 	var t0 := Time.get_ticks_msec()
 	for name: String in CASES:
-		if not only.has(name):
+		if not only.has(name) or (name == "rams" and rams <= 0):
 			continue
 		var runs: Array[Dictionary] = []
 		var tc := Time.get_ticks_msec()
@@ -74,6 +79,12 @@ static func attacker(ratio: float) -> Dictionary:
 	return out
 
 
+static func _with_rams(units: Dictionary, n: int) -> Dictionary:
+	if n > 0:
+		units["ram"] = n
+	return units
+
+
 ## Sum of count x hp x dmg / attack_time, the rule AutoResolve used until phase A Task 11 (the ratios below are in it).
 static func _linear(units: Dictionary, _hero: String) -> float:
 	var s := 0.0
@@ -99,7 +110,7 @@ static func _run(c: Dictionary, seed: int) -> Dictionary:
 			faction = "dead",
 			controller = "ai",
 			hero = "",
-			units = attacker(c.ratio),
+			units = _with_rams(attacker(c.ratio), rams if c.get("rams", false) else 0),
 			at = Vector2.ZERO,
 		},
 	]
@@ -126,27 +137,31 @@ static func _print(name: String, runs: Array[Dictionary], c: Dictionary, target:
 	var breaks: Array[float] = []
 	var times: Array[float] = []
 	var n_broke := 0
+	var by600 := 0
 	var lost_whole := 0 # defender losses with the gate never broken
 	for r in runs:
 		wins += 1 if r.defender_won else 0
 		lost_whole += 1 if not r.defender_won and r.gate_break < 0.0 else 0
 		breaks.append(r.gate_break if r.gate_break >= 0.0 else INF) # a gate that held counts as never
 		n_broke += 1 if r.gate_break >= 0.0 else 0
+		by600 += 1 if r.gate_break >= 0.0 and r.gate_break <= 600.0 else 0
 		times.append(r.time)
 	var att := attacker(c.ratio)
 	var n := 0
 	for v: int in att.values():
 		n += v
 	print(
-		"SIEGE ladders=%d case=%s wins=%d/%d gate_break_s=%s time_s=%.1f breaks=%d lost_whole=%d attackers=%d ratio=%.2f target=\"%s\""
+		"SIEGE ladders=%d rams=%d case=%s wins=%d/%d gate_break_s=%s time_s=%.1f breaks=%d breaks_600=%d lost_whole=%d attackers=%d ratio=%.2f target=\"%s\""
 		% [
 			ladders,
+			rams if c.get("rams", false) else 0,
 			name,
 			wins,
 			runs.size(),
 			"-" if _median(breaks) == INF else "%.1f" % _median(breaks),
 			_median(times),
 			n_broke,
+			by600,
 			lost_whole,
 			n,
 			_linear(att, "") / _linear(DEFENDER, ""),
