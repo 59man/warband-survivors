@@ -224,8 +224,10 @@ grey-rectangle town plan, plain battle ground).
   Part 1 review done (1 High: mages pull the computer's siege archers to the wall; 1 Medium: war cry buffs engines; 6
   Low). Fix round running in worktree `p7-fix` (tier-careful). Part 2 models started beside it: 13b Beasts (`p7-t13b`),
   13c Cult (`p7-t13c`), both tier-careful, code in separate end-of-file blocks of units.py.
+  13c Cult models MERGED (aab36ac), 13b Beasts models MERGED (2b0770f): 49 `_ss.glb` models in all. Fix 248ea7b: the
+  Dead's `censer` hid the Chaplain's in units.py (rebuild TypeError), renamed `rot_censer`.
   **NEXT ACTION:** check + merge `p7-fix`, re-measure frame time alone, merge `phase-7` into main, plan.md status,
-  --import, selfcheck on main; merge 13b/13c into phase-7; then 13 (Beasts data, tier-deep), 13d, 14, 15, 16. Then Part 2 (13, 13d, 13b/13c, 14, 15, 16). Was: Task 11 building; then 12 (Part 1 close: whole-branch review, docs, merge to main, owner
+  --import, selfcheck on main; then 13 (Beasts data, tier-deep), 13d, 14, 15, 16. Then Part 2 (13, 13d, 13b/13c, 14, 15, 16). Was: Task 11 building; then 12 (Part 1 close: whole-branch review, docs, merge to main, owner
   task). Owner question raised in user_task 28: the Longbowman (90 m) outranges a tower (80 m). Part 2: 13 (Beasts), 13d (Cult), 13b/13c models, 14,
   15, 16.
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
