@@ -38,7 +38,7 @@ func test_reach_values() -> void:
 	T.eq(GameData.UNITS.hunter.reach, 50.0, "hunter (tier 1)")
 	T.eq(GameData.UNITS.shooter.reach, 60.0, "hexer")
 	T.eq(GameData.UNITS.archer.reach, 75.0, "archer (tier 2)")
-	T.eq(GameData.UNITS.tower.reach, 80.0, "towers outrange every bow")
+	T.eq(GameData.UNITS.tower.reach, 90.0, "towers (owner 2026-11-28)")
 
 
 func test_bows_shoot_slowly() -> void: # owner 2026-11-21: slower than phase 4's 2.2 / 2.0
@@ -47,13 +47,13 @@ func test_bows_shoot_slowly() -> void: # owner 2026-11-21: slower than phase 4's
 	T.near(GameData.UNITS.shooter.attack_time, 3.0, 0.0001, "hexer")
 
 
-## A tier 3 shooter is the exception by design (design.md: "90 m is kept for a tier-3 shooter"; phase 7 Ruling 6, the Longbowman).
+## Owner 2026-11-28 (phase 7 user task 28 item 9): no shooter outranges a tower; the tier 3 Longbowman ties it.
 func test_tower_outranges_every_bow() -> void:
 	for k: String in GameData.UNITS:
 		var d: Dictionary = GameData.UNITS[k]
-		if not d.get("structure", false) and d.get("min_reach", 0.0) > 0.0 and d.get("tier", 1) < 3:
-			T.ok(GameData.UNITS.tower.reach > d.reach, "a tower outranges the " + k)
-	T.ok(GameData.UNITS.longbowman.reach > GameData.UNITS.tower.reach, "the tier 3 Longbowman outranges a tower (Ruling 6)")
+		if not d.get("structure", false):
+			T.ok(d.get("reach", 0.0) <= GameData.UNITS.tower.reach, "no further than a tower: " + k)
+	T.eq(GameData.UNITS.longbowman.reach, GameData.UNITS.tower.reach, "the Longbowman ties a tower")
 
 
 ## No shooter starts inside its reach of a foe: every battle size, and the smallest campaign field battle.
