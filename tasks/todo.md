@@ -262,6 +262,11 @@ grey-rectangle town plan, plain battle ground).
   **Owner 2026-11-28: mangonels break walls too.** New Task 14b in `docs/plans/phase-7-roster.md` (breach gap, only
   shooting siege units break walls, order tower -> section -> gate until phase E brings click-to-target, noted in
   `docs/plans/regiments-brainstorm.md`). Order now: 14 merge, 14b (tier-deep, worktree from phase-7), then 16.
+  **Task 14 MERGED into `phase-7` (1c1d324)**: f3338d8 + merge 702f439 + test fix 6503a90; selfcheck 1226 exit 0; one
+  mangonel breaks a level 1 tower in 120.5 s; mangonels=2 SIEGE: towers all down, defender 1/5; AUTO 23/24, HOLDOUT
+  29/32, AUTO_MANGONEL_TOWER 0.5 (4 setups only); field 13.03 ms, roster 12.08 ms. siege_balance never hung: walls_hold
+  battles run to 900 s, now one process per battle (--jobs=6), ~15-37 min. Open for 16: roster preset has no mangonel.
+  **Task 14b building** (tier-deep, worktree `p7-t14b` from 1c1d324; or-agent for the data pieces).
   **NEXT ACTION:** check + merge 13d and 14 into `phase-7`; then 15 quick battle builder (tier-careful); then 16 close
   (Part 2 review, merge, owner play task for phase 7).
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
