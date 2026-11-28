@@ -247,6 +247,10 @@ grey-rectangle town plan, plain battle ground).
   **Task 13d MERGED into `phase-7` (a595ff1)**: selfcheck first found 2 help faults (Cult in campaign help, "Sallow
   Covenant do not run"), fixed in the same commit; selfcheck 1202 tests exit 0. No per-task review: Task 16's Part 2
   review covers it. 14 told to merge `phase-7` into `p7-t14` before reporting.
+  **Owner 2026-11-28 evening: "continue until you finish this phase", then start the next one (D Living map) by asking
+  him the clarification questions first.** Task 15 started (tier-careful, worktree `p7-t15` from a595ff1) beside 14.
+  Owner asked if AniCraft (2D vector animation, Adobe Animate clone, Rust) helps animate map/UI: answer given, Godot
+  tweens/shaders first; AniCraft only for hand-drawn frame effects later.
   **NEXT ACTION:** check + merge 13d and 14 into `phase-7`; then 15 quick battle builder (tier-careful); then 16 close
   (Part 2 review, merge, owner play task for phase 7).
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
