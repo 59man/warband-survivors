@@ -44,3 +44,8 @@ dragged band. Regiments with a front, a facing and their own morale are what mak
 - Order against the living map (`docs/plans/living-map-brainstorm.md`) and phase 7.
 - The look of the new battle UI (mockups).
 - Approaches (how to build regiments on top of the current sim) not yet laid out.
+
+## Owner 2026-11-28: siege engines aim where you click
+With regiments, control should be Total War style: the person clicks a tower, a wall section or the gate and the
+selected siege engines (Mangonel and later shooting engines) aim to destroy it. Until then (phase 7 Task 14b) they use a
+fixed order: nearest tower, then the nearest wall section, then the gate.

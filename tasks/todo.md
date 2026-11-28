@@ -259,6 +259,9 @@ grey-rectangle town plan, plain battle ground).
   **Task 15 MERGED into `phase-7` (788c1a9)**: quick battle army builder (14 tests, selfcheck 1216 exit 0; shots
   `build/shots/t15/` in `p7-t15`, looked at). Differs: info line instead of tooltips; a built siege is always the
   town layout, right side holds. 14 still finishing in `p7-t14` (told to merge phase-7 788c1a9 before reporting).
+  **Owner 2026-11-28: mangonels break walls too.** New Task 14b in `docs/plans/phase-7-roster.md` (breach gap, only
+  shooting siege units break walls, order tower -> section -> gate until phase E brings click-to-target, noted in
+  `docs/plans/regiments-brainstorm.md`). Order now: 14 merge, 14b (tier-deep, worktree from phase-7), then 16.
   **NEXT ACTION:** check + merge 13d and 14 into `phase-7`; then 15 quick battle builder (tier-careful); then 16 close
   (Part 2 review, merge, owner play task for phase 7).
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and

@@ -626,6 +626,39 @@ Delegation: no.
 - [ ] Tests red, implement, green; screenshot looked at.
 - [ ] Selfcheck, notes, commit `feat: mangonels break towers`.
 
+### Task 14b: Mangonels breach walls (owner 2026-11-28, added after Task 14)
+
+Owner: "the towers and walls also should be breakable by mangonels". His answers (2026-11-28):
+- A broken wall section is a **breach**: a gap both sides walk through, like an open gate. Defenders standing on that
+  section drop into the rubble, hurt but not killed.
+- Only **recruitable siege units that shoot** break walls (the Mangonel now, any later engine with `engine` and a reach of
+  `RANGED_REACH` or more): data, not a unit key. Rams, the Martyr Ram and the Dead's Charger keep hitting the gate only.
+- Aim: in phase E (Regiments) the person clicks a tower, wall section or gate and the engines aim at it, Total War style.
+  Until then the default order for person and computer alike: the nearest standing tower, then the wall section nearest
+  the engine, then the gate.
+
+**Files:** `data/campaign_data.gd` (`BUILDINGS.wall.section_hp` by wall level, like `towers.tower_hp`),
+`data/game_data.gd` (`WALL_SECTION` length, `BREACH_FALL` share of hit points a dropped defender loses),
+`data/city_layouts.gd` (sections along each wall line, outside the gate and tower blocks), `sim/battle_setup.gd`
+(sections in `add_city`), `sim/battle_sim.gd` (sections as structures with hit points like the gate and towers; a broken
+section: its cells unblocked on every nav grid as `_open_gate` does, its wall-top troops dropped beside the rubble with
+`BREACH_FALL`, ladders on it removed and their climbers dropped; `_engine_mark` order above; a breach counts as an open way
+for `_ladder_columns` and the Charge, the defender's gate plan covers breaches too), `campaign/auto_resolve.gd` (a
+shooting engine lowers the wall's worth, weight fitted against `auto_resolve_check.gd`), `view/city_view.gd` +
+`tools/blender/city.py` (`wall_broken` rubble piece), `view/battle_view.gd` / `battle_audio.gd` (`wall_break` event: dust
+and the gate-break sound), help (battle help siege lines, campaign help), stat panel line of the Mangonel.
+Tests (`tests/test_towers.gd` or a new `tests/test_breach.gd`): section hit points from the wall level; one mangonel
+breaks a level 1 section in a measured time (write it in the notes); a path through the breach exists once it falls and
+not before; a wall-top archer on the section lands on the ground alive with `BREACH_FALL` taken; a ladder on it is gone;
+a ram never damages a section; the order tower -> section -> gate; the same seed twice gives the same `state_hash`.
+`siege_balance.gd --mangonels=N` gains a breach time line. Screenshot: a breached wall with troops going through.
+Frame time: siege preset and field limits as in Task 14.
+Delegation: `section_hp` / `WALL_SECTION` data and the CityLayouts section list with its test suit `or-agent`; the sim
+rules do not.
+
+- [ ] Tests red, implement, green; screenshot looked at.
+- [ ] Selfcheck, notes, commit `feat: mangonels breach walls`.
+
 ### Task 15: Quick battle builder
 
 **Files:** new `game/army_builder.gd` + `.tscn` (the screen), `game/quick_battle.tscn` scripts (the "Build armies"
