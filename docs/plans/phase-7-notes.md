@@ -980,3 +980,68 @@ whole (`summon` kind: what it calls exists and is `summoned`, numbers, its desc 
   now skips troops of a faction with `campaign = false` (`_in_campaign`). The battle help said "... and The Sallow
   Covenant do not run": only its called troops crumble, so the crumble sentence leaves `summoned` blocks out (the mages
   page says it). Selfcheck 1202 tests exit 0.
+
+
+## Task 15: Quick battle builder
+
+**Built** (worktree `p7-t15`):
+- `game/army_builder.gd` + `.tscn` (`ArmyBuilder`, a Control; the state and the rules are plain members, the screen follows
+  them, so the tests drive it without a window): two sides, each a faction (a plate cycles through all four, `GameData.FACTIONS`
+  keys, the Beasts and the Cult too), who plays it (a plate, "Person" / "Computer", a person on one side at most: giving it to a
+  side takes it from the other), and its own gold budget (`CampaignData.QUICK_BUDGETS` 5000 / 10000 / 20000 / 40000, default
+  20000, one plate cycles it; a new budget empties both armies). Cards are `UnitCard`s with `set_price` (the price of one
+  batch, red when it cannot be paid): a click buys a batch (`Campaign.batch`: 10, mages 2, engines 1), a right click or Delete
+  on a focused card sells one. An info line under the panels names the card under the pointer or focus (name, class, tier,
+  batch, price, price each, bought). Refusals (gold, cap) show in a red line under it.
+- What a faction offers (`ArmyBuilder.buyable`): its `recruits` and, down each type's `next`, what they promote to, so every
+  type that exists as an army troop; never a summoned type (Ash Fiend, Bound Horror) and never the Captain (comes free with the
+  Humans, `FACTIONS.humans.hero`, and counts as one man against the cap). Price = `Campaign.unit_value` (hire plus the
+  promotions), `ArmyBuilder.price(units)`; `batch_price(key)`.
+- Cap: both sides together at most `GameData.MAX_BATTLE_UNITS` men, the Captain counted; a buy past it is refused.
+- Ground plate cycles plain, hills, forest, marsh, river (`CampaignData.GROUND`) and siege. In a siege the left side attacks
+  and pays its ladders (`CampaignData.QUICK_LADDER_PRICE` 40 each, up to the town's four ladder spots), the right side holds the
+  town and pays its wall and towers: `ArmyBuilder.wall_price(wall, towers)` is every `BUILDINGS.wall` and `BUILDINGS.towers`
+  level up to the level chosen (towers need wall 1, `requires`); `siege_price(wall, towers, ladders)` is all three. Steppers
+  (-/+) set the wall level (0 to 2), the tower level (0 to 2, 0 / 2 / 4 towers) and the ladders; a siege starts with wall level 1
+  and `Presets.SIEGE_LADDERS` ladders as far as the gold goes; no wall takes towers and ladders with it.
+- `Presets.built(sides, ground, siege, seed) -> BattleSetup`: the sides' units as given (no battle size, no cap, `size` 1.0),
+  the faction's own hero, at most one "human" side (the first; any other becomes "ai"), a field battle on the ground's terrain
+  (`BattleSetup.ground_terrain`, the river from `add_river`, the second side the `holder` as in a campaign field battle), a
+  siege of the `town` layout with the gate hit points of the wall level (`BUILDINGS.wall.gate_hp`) and `ladders` of
+  `siege.ladders`. `ArmyBuilder.make_setup(seed)` is the builder's own call to it.
+- The quick battle menu has a "Build armies" plate after Starters (its description in the side panel); Esc or Back return
+  to the menu. "New map" rerolls the seed (the terrain). "Fight" refuses a side with no troops.
+- `docs/decisions.md`: the builder under the mouse-first list for phase 11.
+
+**Differs from the plan**
+- A siege is always the `town` layout, the right side always holds it (to defend with a faction, put it on the right and
+  set who plays it). No village or city size, no choice of defender: neither is in Ruling 20.
+- An info line instead of tooltips for the card text (a tooltip lags and the pad cannot show one); the cards have no name on
+  them, as everywhere in the game.
+- Extra API beyond the plan's `price` and `siege_price`: `buyable`, `batch_price`, `wall_price`, `factions` (statics) and
+  `buy`, `sell`, `left`, `men`, `set_*`, `step_*`, `make_setup` (instance) so the tests do not need a window.
+
+**Tests** (`tests/test_army_builder.gd`, red first: script did not load, then 14 passed): price of a mix is the sum of
+`unit_value` times count; every faction is offered with its hired types and what they promote to, never a called troop or
+the Captain; a click buys a batch (10, 2, 1) and a right click sells one; a buy past the gold is refused (knights until the
+gold runs out); a buy past `MAX_BATTLE_UNITS` is refused for both sides and a sell makes room; the Captain counts; siege prices
+from `BUILDINGS`; the right side pays the right part and the wall takes towers and ladders with it; ladders stop at the spots;
+`Presets.built` gives the counts exactly (900 + 1500 with no cap) and one person at most; a river and a siege (tower count,
+ladders, gate hit points of the level, no wall no gate); a Beasts against Cult built battle runs 60 s (116 men, every side
+computer-played) without errors; the screen builds one card per type, counts follow a buy, a right click and Delete sell.
+Also run by hand: a Beasts against Cult siege and river battle loaded into `battle.tscn` for 90 frames, no errors.
+
+**Screenshots** (1280x800, `build/shots/t15/`, looked at; `render_menu_shot.gd --scene=army_builder [--faction0= --faction1=
+--ground= --wall= --towers= --ladders= --budget= --spend=<share> --hover=<key>]`):
+- `empty.png`: Humans against the Dead, 20000 each, plain: 15 cards in three rows on the left (batch prices 80 to 1300), 9 on
+  the right, "Gold left 20000 of 20000, 0 troops, a Captain", ground / gold / map / Fight / Back plates under the panels.
+- `half.png`: both about half spent (9600 and 9960 left, 165 and 326 troops), the info line reading "Spearman, infantry tier
+  2: 10 for 500 g (50 g each), 20 bought. Right click sells one batch."
+- `siege.png`: Beasts attacking, the Cult holding: headings "Attacks the town" / "Holds the town", Ladders 4 (40 g each) under
+  the left panel, Wall level 1 and Towers 4 steppers under the right one, 11980 left each.
+- `menu.png`: the quick battle menu with the new plate focused; 12 plates still fit at 800 px.
+
+**For the owner / open**
+- Balance of a built army is not judged here: Task 16 measures the exit test (Ruling 22) from this builder.
+- Not tested: pad use of the screen (cards and plates take focus, selling needs a right click or Delete), the Deck.
+- The called troops (Cult summons) come on top of the cap, as in `starters`.

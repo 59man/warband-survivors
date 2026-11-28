@@ -139,6 +139,11 @@ const GROUND := {
 		copse_reach = 6.0,
 	},
 }
+# The quick battle builder (phase 7 Ruling 20, game/army_builder.gd): each side's gold budget to pick from (the default is about the
+# `field` preset's armies), and what a ladder costs the besieger there (a wall and towers cost their BUILDINGS levels).
+const QUICK_BUDGETS: Array[int] = [5000, 10000, 20000, 40000]
+const QUICK_BUDGET_DEFAULT := 20000
+const QUICK_LADDER_PRICE := 40
 const GATE_REPAIR := 5000.0 # gate hit points a city repairs each round, up to its wall level's maximum
 # A siege (docs/plans/phase-b-siege-rework.md Task 3): the army stands on the city's node, rounds pass, the assault comes when it likes.
 const FOOD := { "village": 4, "town": 6, "city": 8 } # rounds of food a city holds; a siege uses one per round, no siege refills one
