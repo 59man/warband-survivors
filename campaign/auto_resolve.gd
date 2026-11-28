@@ -5,7 +5,7 @@ extends RefCounted
 
 ## Fighting strength of an army by Lanchester's square law: (sum of count x dps) x (sum of count x hp) over its troops
 ## and hero, so doubling the numbers quadruples it. A troop's dps is dmg / attack_time, times its class's
-## AUTO_CLASS_DPS weight (a mage's dps is its spell's `ai_dps`, an engine counts nothing); its hit points count divided by
+## AUTO_CLASS_DPS weight (a mage's dps is its spell's `ai_dps`, an engine or a summoned troop counts nothing); its hit points count divided by
 ## its GameData.armour_factor (armour against no pierce).
 static func strength(units: Dictionary, hero: String) -> float:
 	var t := _totals(units, hero)
@@ -78,8 +78,8 @@ static func _pierce(units: Dictionary, hero := "") -> float:
 	var n := 0
 	var p := 0.0
 	for key: String in all:
-		if GameData.UNITS[key].get("engine", false):
-			continue # engines are no fighters (_totals)
+		if GameData.UNITS[key].get("engine", false) or GameData.UNITS[key].get("summoned", false):
+			continue # engines and summoned troops are no fighters here (_totals)
 		n += all[key]
 		p += all[key] * GameData.UNITS[key].get("pierce", 0)
 	return p / n if n > 0 else 0.0
@@ -101,8 +101,8 @@ static func _totals(
 	var t := { dps = 0.0, hp = 0.0 }
 	for key: String in all:
 		var u: Dictionary = GameData.UNITS[key]
-		if u.get("engine", false):
-			continue # an engine does not fight (phase 7 Ruling 12); a ram lowers the counted gate instead (side_strength)
+		if u.get("engine", false) or u.get("summoned", false):
+			continue # an engine does not fight (phase 7 Ruling 12; a ram lowers the counted gate instead, side_strength), a summoned troop is never in an army (Ruling 1b)
 		var dps: float = GameData.SPELLS[u.spell].ai_dps if u.has("spell") else GameData.dmg_of(u) / u.attack_time # a mage: its spell (Ruling 17)
 		t.dps += all[key] * dps * weights.get(u.cls, 1.0)
 		t.hp += (

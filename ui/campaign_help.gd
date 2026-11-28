@@ -112,7 +112,7 @@ static func pages() -> Array[String]:
 	]
 	var light := ""
 	for u: String in GameData.UNITS:
-		if GameData.UNITS[u].has("food"):
+		if GameData.UNITS[u].has("food") and _in_campaign(GameData.UNITS[u]):
 			light += " (a %s counts as %d %% of a troop)" % [GameData.UNITS[u].name, roundi(GameData.UNITS[u].food * 100)]
 	var gives := ""
 	for key: String in CampaignData.BUILDINGS:
@@ -176,6 +176,12 @@ static func text() -> String:
 	return "\n".join(pages()) + "\n" + footer()
 
 
+## True when troop block `d` belongs to a faction of the campaign (GameData.campaign_factions; a quick-battle-only
+## faction such as the Cult stays out of the campaign help), or to none.
+static func _in_campaign(d: Dictionary) -> bool:
+	return GameData.FACTIONS.get(d.get("faction", ""), { }).get("campaign", true)
+
+
 ## The troops that change a siege on the map (phase 7 Ruling 12), from GameData.UNITS: those that break walls, and those
 ## whose ladder work counts more than one man's.
 static func _siege_units() -> String:
@@ -183,6 +189,8 @@ static func _siege_units() -> String:
 	var work: Array[String] = []
 	for k: String in GameData.UNITS:
 		var d: Dictionary = GameData.UNITS[k]
+		if not _in_campaign(d):
+			continue
 		if d.get("breaks_walls", false):
 			walls.append(d.name)
 		if d.get("ladder_work", 1.0) != 1.0:
@@ -197,7 +205,7 @@ static func _siege_units() -> String:
 static func _batches() -> String:
 	var parts: Array[String] = ["troops %d at a time" % CampaignData.RECRUIT_BATCH]
 	for u: Dictionary in GameData.UNITS.values():
-		if u.has("recruit") and u.get("batch", CampaignData.RECRUIT_BATCH) != CampaignData.RECRUIT_BATCH:
+		if u.has("recruit") and _in_campaign(u) and u.get("batch", CampaignData.RECRUIT_BATCH) != CampaignData.RECRUIT_BATCH:
 			parts.append("%s %d" % [u.name, u.batch]) # per type: a class may mix batches (Ram 1, Gravedigger 10)
 	return ", ".join(parts)
 
@@ -206,7 +214,8 @@ static func _batches() -> String:
 static func _tiers() -> String:
 	var top := 1
 	for u: Dictionary in GameData.UNITS.values():
-		top = maxi(top, u.get("tier", 1))
+		if _in_campaign(u):
+			top = maxi(top, u.get("tier", 1))
 	var lvl: Array[String] = []
 	for t in range(2, top + 1):
 		lvl.append("level %d for the %s tier" % [t, ["", "first", "second", "third"][t]])

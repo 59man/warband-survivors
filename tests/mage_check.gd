@@ -14,6 +14,9 @@ const CAP := 20.0 * 60.0
 # spell, base troop, base count. Curse against knights waits for Task 6's Knight: riders against riders end at the first
 # clash (5 to 110 s, side 0 or 1 by the seed), before a curse can matter.
 const MATCHES := [["grave_fire", "swarm", 750]]
+# Task 13d: a spell whose side needs more than spearmen: ember_mend takes its heals from Zealot-line troops, so its MAGE line is
+# this mix (the spearmen's gold) plus the mothers, against the same mix with the mothers' gold in more spearmen.
+const MIX_OF := { "ember_mend": { "spearman": 100, "zealot": 40 } }
 
 var _casts := { } # spell to [casts, amount]
 
@@ -41,7 +44,10 @@ func _initialize() -> void:
 			return
 	for spell: String in GameData.SPELLS:
 		if (only == "" or only == spell) and _mage_of(spell) != "":
-			_line("MAGE", spell, BASE, BASE_N, seeds)
+			if MIX_OF.has(spell):
+				_mix_line(spell, MIX_OF[spell], seeds)
+			else:
+				_line("MAGE", spell, BASE, BASE_N, seeds)
 	for m: Array in MATCHES:
 		if only == "" or only == m[0]:
 			_line("MATCH", m[0], m[1], m[2], seeds)
@@ -90,6 +96,24 @@ func _line(tag: String, spell: String, base: String, n: int, seeds: int) -> void
 		"%s spell=%s army=%dx%s+%dx%s foe=%dx%s wins=%d/%d (%s)"
 		% [tag, spell, n, base, MAGES, mage, foe_n, base, wins, seeds, " ".join(times)]
 	)
+
+
+## As _line with a mix of base troops: the foe has the mix plus the mages' gold in more of its first troop.
+func _mix_line(spell: String, mix: Dictionary, seeds: int) -> void:
+	var mage := _mage_of(spell)
+	var army := mix.duplicate()
+	army[mage] = MAGES
+	var foe := mix.duplicate()
+	var first: String = mix.keys()[0]
+	foe[first] += roundi(float(MAGES * Campaign.unit_value(mage)) / Campaign.unit_value(first))
+	var wins := 0
+	var times: Array[String] = []
+	for seed in range(1, seeds + 1):
+		var side := 0 if seed % 2 == 1 else 1
+		var r := _fight(seed, army if side == 0 else foe, foe if side == 0 else army, mage)
+		wins += 1 if r.winner == side else 0
+		times.append("%d:%.0fs" % [r.winner, r.duration])
+	print("MAGE spell=%s army=%s foe=%s wins=%d/%d (%s)" % [spell, str(army), str(foe), wins, seeds, " ".join(times)])
 
 
 ## One field battle (as Presets.make "field" lays it out), every side computer-played; counts the casts.

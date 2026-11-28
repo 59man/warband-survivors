@@ -28,6 +28,11 @@ var cleave := 1 # a melee blow hits up to this many foes in all, the target firs
 var vs := { } # extra damage multiplier against a class (class key to x); the class counters come on top (Combat.hit_multiplier)
 var spell := "" # a mage: its GameData.SPELLS key, cast every attack_time instead of a shot (BattleSim._cast); "" for every other troop
 var mage := false # spell != "", cached for the per-step loops
+var summoned := false # called by a summon spell (GameData.UNITS summoned): no loss, no survivor, not fighting for the end of a battle
+var summoner := -1 # a summoned troop: its caster's id
+var called := 0 # a summoner: its summoned troops alive or on their way (max_alive counts these)
+var casts_left := -1 # a summoner with `uses`: casts left this battle; -1 = no limit
+var martyr := false # a Zealot-line troop: an ember_mend heal takes its share from it (GameData.SPELLS sacrifice)
 var engine := false # a siege engine (GameData.UNITS engine): hits only structures, not fighting, no morale, never healed
 var gate_mult := 1.0 # x its damage on a structure (GameData.UNITS gate_mult: a sapper's blow on a gate; Combat.hit_multiplier)
 var ranged_in := 1.0 # arrow damage it takes (GameData.UNITS ranged_in: an engine's roof, a gate's planks; Combat.hit_multiplier)
@@ -109,6 +114,11 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.cleave = d.get("cleave", 1)
 	u.spell = d.get("spell", "")
 	u.mage = u.spell != ""
+	u.casts_left = GameData.SPELLS[u.spell].get("uses", 0) if u.mage else 0
+	if u.casts_left <= 0:
+		u.casts_left = -1
+	u.summoned = d.get("summoned", false)
+	u.martyr = d.get("martyr", false)
 	u.engine = d.get("engine", false)
 	u.gate_mult = d.get("gate_mult", 1.0)
 	u.ranged_in = d.get("ranged_in", 1.0)
