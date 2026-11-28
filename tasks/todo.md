@@ -214,8 +214,12 @@ grey-rectangle town plan, plain battle ground).
   count kept and its blow x battle size; a ram alone may not assault; ram ladder_work 0; tests made real; selfcheck 1121
   exit 0). **Task 5 MERGED into `phase-7` (0bde2d3).** Task 9 (eight groups, Split) built beside it on `p7-t9`
   (91b00ce, selfcheck 1133 exit 0), review fix 001b62b (Split of a saved group with the Captain), **MERGED into `phase-7`
-  (70c1fbd).** **NEXT ACTION:** Task 6 (tier-careful, or-agent allowed for the data blocks) building in worktree `p7-t6`;
-  merge it (phase-7 now has Task 9: merge conflicts possible in notes), then 10 + 11 side by side, 12. Part 2: 13 (Beasts), 13d (Cult), 13b/13c models, 14,
+  (70c1fbd).** Task 6 built on `p7-t6` (2a30ed0, selfcheck 1146 exit 0), review fix 696bd36 (sanctum
+  and workshop kit models; the computer builds barracks 2 to promote; help batches per type; selfcheck 1148 exit 0;
+  medium map seed 1 runs to turn 50), **MERGED into `phase-7` (5e337fb).** Frame time on phase-7 alone: field 13.18 /
+  13.22 ms, roster 12.12 ms. **NEXT ACTION:** Task 10 (tier-standard, `p7-t10`) and Task 11 (tier-deep, `p7-t11`)
+  building side by side; review, merge both, then 12 (Part 1 close: whole-branch review, docs, merge to main, owner
+  task). Owner question raised in user_task 28: the Longbowman (90 m) outranges a tower (80 m). Part 2: 13 (Beasts), 13d (Cult), 13b/13c models, 14,
   15, 16.
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
   build it without an approval stop (rulings open to veto in an owner task); then ONE owner play task for 6 + 7.

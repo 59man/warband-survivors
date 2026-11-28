@@ -39,6 +39,8 @@ guesses:
    group by subclass into 7, 8, 9. Eight groups at most, as in Bannerlord.
 7. **Tiers:** tier 3 needs barracks level 3 (so keep level 3).
 8. **Quick battle builder:** pick both factions and spend a gold budget on troops, walls, towers and ladders.
+9. **New, 2026-11-28:** the Longbowman shoots 90 m and a tower 80 m, so longbowmen can shoot a tower's crew without
+   being shot back. Keep it (a reward for tier 3), or give towers 90 m too? No answer means "keep it".
 
 Write under **Your comments:** what to change.
 
