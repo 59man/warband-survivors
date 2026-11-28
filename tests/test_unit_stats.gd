@@ -61,6 +61,8 @@ func test_rows_for_every_unit_key_have_every_field() -> void:
 		for l: String in LABELS:
 			if k == "hero" and l == "Alive / start":
 				continue
+			if GameData.UNITS[k].has("spell") and l in ["Pierce", "Charge"]:
+				continue # a spell passes armour and the class counters
 			T.ok(_labels(rows).has(l), "%s has the row %s" % [k, l])
 		T.ok(_labels(rows).has("Melee") or _labels(rows).has("Ranged"), "%s has a damage row" % k)
 
@@ -400,3 +402,102 @@ func test_hovered_own_type_outside_the_selection_shows_alive_over_start() -> voi
 	T.ok("Alive / start" in t, "alive over start: %s" % [t])
 	T.ok(not ("Selected / army" in t), "no selected row for a type outside the selection")
 	_hold(KEY_SPACE, false)
+
+
+# ---------- phase 7 Task 10: tier, subclass, traits, spell, glyphs ----------
+
+const NEW_GLYPHS := ["crossbow", "halberd", "lantern", "candle", "roteye", "ram", "shovel"]
+
+
+func test_tier_and_subclass_rows_for_every_troop() -> void:
+	var sim := _sim()
+	for k: String in GameData.UNITS:
+		var d: Dictionary = GameData.UNITS[k]
+		if d.cls == "hero" or d.cls == "structure":
+			continue
+		var rows := UnitStats.rows(k, 0, sim)
+		T.eq(_row(rows, "Tier"), str(d.tier) + (", hired" if d.tier == 1 else ", promoted"), "%s: its tier" % k)
+		T.eq(_row(rows, "Kind"), String(d.sub).capitalize(), "%s: its subclass" % k)
+	T.ok(not _labels(UnitStats.rows("hero", 0, sim)).has("Tier"), "the Captain has no tier")
+
+
+func test_trait_rows_where_the_block_has_the_trait() -> void:
+	var sim := _sim()
+	for k: String in GameData.UNITS:
+		var d: Dictionary = GameData.UNITS[k]
+		if d.cls == "structure":
+			continue
+		var rows := UnitStats.rows(k, 0, sim)
+		T.eq(_labels(rows).has("Brace"), d.get("brace", false), "%s: Brace row iff brace" % k)
+		T.eq(_labels(rows).has("Shield"), d.get("shield", false), "%s: Shield row iff shield" % k)
+		T.eq(_labels(rows).has("Spell"), d.has("spell"), "%s: Spell row iff spell" % k)
+		T.eq(_labels(rows).has("Engine"), d.get("engine", false), "%s: Engine row iff engine" % k)
+		T.eq(_labels(rows).has("Gate dmg"), d.get("gate_mult", 1.0) != 1.0, "%s: Gate dmg row iff gate_mult" % k)
+		T.eq(_labels(rows).has("Ladders"), d.get("ladder_work", 1.0) != 1.0, "%s: Ladders row iff ladder_work" % k)
+		for c: String in d.get("vs", { }):
+			var v := _row(rows, "Dmg vs " + GameData.GROUP_NAMES[c])
+			T.ok(v.begins_with("+") and v.substr(1).is_valid_float(), "%s: a vs row reads +N (%s)" % [k, v])
+	T.eq(_row(UnitStats.rows("halberdier", 0, sim), "Brace"), "also while walking", "plain words for brace")
+	T.eq(_row(UnitStats.rows("swordsman", 0, sim), "Shield"), "arrows from the front x%s" % String.num(GameData.SHIELD_RANGED_IN, 1), "plain words for shield")
+	T.eq(_row(UnitStats.rows("ram", 0, sim), "Engine"), "hits gates only", "the ram")
+	T.eq(_row(UnitStats.rows("ram", 0, sim), "Roof"), "arrows x0.25", "the roof reads its own number")
+	T.eq(UnitStats.vs_text("halberdier", sim, "Cavalry"), "+%s dmg vs Cavalry" % _row(UnitStats.rows("halberdier", 0, sim), "Dmg vs Cavalry").substr(1), "the sentence form")
+
+
+func test_spell_row_and_text_come_from_the_spell() -> void:
+	var sim := _sim()
+	for k: String in GameData.UNITS:
+		var d: Dictionary = GameData.UNITS[k]
+		if not d.has("spell"):
+			continue
+		var sp: Dictionary = GameData.SPELLS[d.spell]
+		T.eq(_row(UnitStats.rows(k, 0, sim), "Spell"), sp.name, "%s: the spell's name" % k)
+		T.ok(UnitStats.spell_text(k).contains(sp.desc), "%s: the spell's words" % k)
+		T.ok(not _labels(UnitStats.rows(k, 0, sim)).any(func(l: String) -> bool: return l.begins_with("Dmg vs") or l == "Pierce"), "%s: a spell passes armour and the class counters" % k)
+	T.eq(UnitStats.spell_text("spearman"), "", "no spell, no text")
+
+
+func test_every_unit_icon_is_its_own_glyph_where_the_silhouette_needs_one() -> void:
+	var want := { halberdier = "halberd", crossbowman = "crossbow", lamp_sister = "lantern", chaplain = "candle", rot_cantor = "roteye", ram = "ram", gravedigger = "shovel", corpse_candle = "flame" }
+	for k: String in want:
+		T.eq(GameData.UNITS[k].icon, want[k], "%s draws %s" % [k, want[k]])
+	for k: String in GameData.UNITS:
+		if GameData.UNITS[k].cls != "structure":
+			T.ok(InkIcons.has(GameData.UNITS[k].get("icon", "")), "%s has an icon" % k)
+
+
+## Draws every InkIcons kind (headless has no pixels to read: this checks each draw call runs through).
+class Sheet:
+	extends Control
+	var drawn: Array[String] = []
+
+
+	func _draw() -> void:
+		for i in InkIcons.KINDS.size():
+			InkIcons.draw(self, Rect2(Vector2(i % 16, i / 16) * 40.0, Vector2(40, 40)), InkIcons.KINDS[i])
+			drawn.append(InkIcons.KINDS[i])
+
+
+func test_every_ink_icon_kind_draws() -> void:
+	for g: String in NEW_GLYPHS:
+		T.ok(InkIcons.has(g), "kind %s exists" % g)
+	var sheet := Sheet.new()
+	sheet.size = Vector2(640, 400)
+	vp.add_child(sheet)
+	await tree.process_frame
+	await tree.process_frame
+	T.eq(sheet.drawn.size(), InkIcons.KINDS.size(), "every kind drew (see tests/render_ink_shot.gd for the picture)")
+	sheet.queue_free()
+
+
+func test_the_longest_cards_fit_above_the_command_bar() -> void:
+	var b := _battle({ crossbowman = 4, lamp_sister = 2 })
+	for cls in ["rng", "mage"]:
+		b.select_group(cls)
+		_hold(KEY_SPACE, true)
+		await tree.process_frame
+		await tree.process_frame
+		var r := b.hud.stats_panel().get_global_rect()
+		T.ok(Rect2(Vector2.ZERO, Vector2(1280, 800)).encloses(r), "%s: on the screen: %s" % [cls, r])
+		T.ok(r.end.y <= b.hud.bar.plates()[0].get_global_rect().position.y, "%s: above the plates: %s" % [cls, r])
+		_hold(KEY_SPACE, false)

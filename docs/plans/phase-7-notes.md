@@ -538,3 +538,41 @@ battle_scene 86, help 17, no_key_hints 7 green.
   each hired type whose batch differs ("Lamp Sister 2 ... Ram 1").
 - Left (Low, noted): promotion gets only the gold left after hiring (`keep` + 300); the Promote plate is enabled by one
   troop's price while its tooltip shows ten; `_tiers()` words stop at tier 3.
+
+## Task 10: Stat panel, icons, help pages
+
+**Built**
+- `ui/ink_icons.gd`: seven new glyphs (`crossbow`, `halberd`, `lantern`, `candle`, `roteye`, `ram`, `shovel`; Ruling 19 allowed
+  eight, `flame` already existed for the area mage). `data/game_data.gd` `icon`: Halberdier `halberd`, Crossbowman `crossbow`,
+  Lamp Sister `lantern`, Lantern Chaplain `candle`, Rot Cantor `roteye`, Ram `ram`, Gravedigger `shovel` (Corpse-Candle keeps `flame`).
+- `ui/unit_stats.gd`: rows `Tier` ("2, promoted") and `Kind` (the subclass) after Class; `Brace` ("also while walking") and
+  `Shield` ("arrows from the front x0.6") in plain words; `Spell` (name, drawn with the unit's glyph) plus the spell's `desc`
+  as a wrapped text under the rows (`UnitStats.spell_text`); siege rows `Engine`, `Walls`, `Roof`, `Gate dmg`, `Ladders` from
+  the trait fields; `UnitStats.vs_text` gives "+N dmg vs Cavalry".
+- Help: the mages page is now "CLASSES AND MAGES" (a line from `CLASSES` on where each class stands, then the spells);
+  the traits moved to their own page (the joined page was 836 px high), so the battle help has 13 pages. The campaign help
+  already named the sanctum, workshop, promotion, rams and gravediggers from data (Task 6): only a test was added.
+- Dev: `--stats-keys=a,b` on `--shot` (Battle `shot_unit`) photographs the Space card of a type; `render_ink_shot.gd --glyphs`.
+
+**Deviations**
+- A troop with a `spell` shows no Pierce, Charge or "Dmg vs" rows (spells pass armour and the class counters; without this the
+  Lamp Sister card ran into the top bar). An engine shows no "Dmg vs" rows (it hits gates only; the row said -562.5).
+- "Every `InkIcons` kind draws" is checked by running every draw call in a Control (headless has no pixels); the picture is
+  `render_ink_shot.gd --glyphs`.
+
+**Tests** `test_unit_stats` 26 (tier and kind for every troop, trait rows iff the block has the trait, `vs` rows read "+N",
+spell rows and text, new icons, every kind draws, mage and crossbow cards above the command bar), `test_help_pages` 19
+(13 pages, the classes page from data, campaign help names), `test_no_key_hints` 7, `test_map_siege` 16. Red first (the script
+did not load: no `spell_text`).
+
+**Screenshots** (`build/shots/t10/`, 1280x800): `b_stats_crossbowman.png` Captain card left and Crossbowman card: Tier "2,
+promoted", Kind "Crossbow", pierces 2, Dmg vs Infantry +2.2 green, vs Cavalry -1.3 red, nothing over the command bar.
+`b_stats_lamp_sister.png`: lantern glyph, rows down to Spell "Mend" and the four-line Mend words, top below the top bar.
+`b_stats_rot_cantor.png`: purple eye glyph, Spell "Rot" and its words. `b_stats_ram.png`: ram glyph, Engine / Walls / Roof x0.2 /
+Ladders "counts as 0 men". `b_help7.png`: the Classes and mages page fits. `glyphs.png`: all 47 kinds at 48 and 18 px, the new
+ones read at 18 px (the crossbow is the least clear: a bow with a bolt).
+- Selfcheck `build/sc_t10.log`: TESTS passed=1169 failed=0, eight scripted battles as at Task 6 (roster 123.3 s, field 69.2 s), CAMPAIGN seed=1 as at Task 6, last line `exit=0`.
+
+**Review (main session, 2026-11-28).** Screenshots looked at (Lamp Sister card under the top bar, help page 7 fits).
+One fix: the Ram's Roof row read "arrows x0.2" (one decimal of 0.25); it now prints two decimals, test in
+`test_unit_stats` (26/26).

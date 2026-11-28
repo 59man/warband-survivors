@@ -12,7 +12,7 @@ extends Node
 ## the side's deploy_zone is drawn on the ground. Camera, selection, pause and formations work, other orders do not.
 ## Going back: Esc (the pause panel continues, the result panel leaves) and pad B (leaves from both), plus the panels'
 ## Leave / Back buttons that Enter or A press when focused. Enter itself never leaves.
-## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), _deploy_drag.png (a right drag in deployment), <prefix>_1s.png, _15s.png, _groups.png (control groups as cards in the command bar), _split_before.png and _split_after.png (the default groups, then Split on the infantry and the cavalry), _ranges_near.png (Space held at the play distance, archers selected), _ranges.png (Space held from 80 m; in a siege also _ranges_towers.png), _stats_archers.png, _stats_mixed.png and _stats_foe.png (the Space stat cards, Captain first: archers selected, the whole army selected, the pointer on a foe), _drag.png (mid-drag), _tooltip.png (the pointer on the Charge plate) and _help.png, _help2.png, _help3.png, _help4.png, _help5.png, _help6.png (the help pages), then quits.
+## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), _deploy_drag.png (a right drag in deployment), <prefix>_1s.png, _15s.png, _groups.png (control groups as cards in the command bar), _split_before.png and _split_after.png (the default groups, then Split on the infantry and the cavalry), _ranges_near.png (Space held at the play distance, archers selected), _ranges.png (Space held from 80 m; in a siege also _ranges_towers.png), _stats_archers.png, _stats_mixed.png and _stats_foe.png (the Space stat cards, Captain first: archers selected, the whole army selected, the pointer on a foe; with `--stats-keys=a,b` also _stats_a.png ...), _drag.png (mid-drag), _tooltip.png (the pointer on the Charge plate) and _help.png, _help2.png, _help3.png, _help4.png, _help5.png, _help6.png (the help pages), then quits.
 ## Dev aid: `-- --vsync=off` removes the frame cap; `-- --measure=<s>` is the frame-rate test: command mode, camera at the
 ## highest point over the middle of the field, 3 s of warm-up, then `s` seconds (or to the battle's end) of frame
 ## times, one PERF line printed and appended to build/perf/game.txt, then quit.
@@ -932,6 +932,9 @@ func _refresh_rings() -> void:
 ## The stat cards (Space held): the troop type under the pointer (either side), else the type with most men in the
 ## selection; plus the Captain's card of the pointed-at side, else of the person's own. The Captain is never the troop
 ## card (his own card is the Captain's).
+var shot_unit: SimUnit = null # dev aid (`--stats-keys`): the unit whose card the Space panel shows instead of the pointer's
+
+
 func _refresh_stats() -> void:
 	if not (ranges_held and human >= 0 and not paused and not over):
 		hud.hide_stats()
@@ -943,7 +946,7 @@ func _refresh_stats() -> void:
 			men[u.key] = men.get(u.key, 0) + 1
 	var side := human
 	var troop := ""
-	var under := unit_under_pointer()
+	var under := shot_unit if shot_unit != null else unit_under_pointer()
 	if under != null:
 		side = under.side
 		troop = "" if under.cls == "hero" else under.key
@@ -1104,6 +1107,7 @@ func _shot_ranges(path: String) -> void:
 		camera.focus = sim.towers[0].pos
 		camera.distance = 110.0
 		await _shot_at(sim.time, path.replace(".png", "_towers.png"))
+	shot_unit = null
 	ranges_held = false
 	_refresh_rings()
 	camera.distance = near
@@ -1135,6 +1139,20 @@ func _shot_stats(prefix: String) -> void:
 		get_viewport().push_input(m)
 		await get_tree().create_timer(TICK * 2.0).timeout
 		await _shot_at(sim.time, prefix + "_foe.png")
+	for a in OS.get_cmdline_user_args(): # `--stats-keys=crossbowman,rot_cantor`: the card of those types, pointer on one such unit
+		if a.begins_with("--stats-keys="):
+			for key in a.get_slice("=", 1).split(","):
+				var tgt: SimUnit = null
+				for u in sim.units:
+					if u.key == key and not u.dead:
+						tgt = u
+						break
+				if tgt == null:
+					continue
+				shot_unit = tgt
+				_refresh_stats()
+				await get_tree().create_timer(TICK * 2.0).timeout
+				await _shot_at(sim.time, "%s_%s.png" % [prefix, key])
 	ranges_held = false
 	_refresh_rings()
 	camera.distance = near

@@ -1,8 +1,9 @@
 extends SceneTree
 ## Dev picture of the ink kit, not a test: every symbol on the parchment shader. Run on a virtual display:
-## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_ink_shot.gd -- [--out=build/shots/t2/ink_kit.png]
+## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_ink_shot.gd -- [--out=build/shots/t2/ink_kit.png] [--glyphs]
 
 var _canvas: Control
+var _glyphs := false # `--glyphs`: only the InkIcons kinds, at 48 px and at 18 px (what the stat panel and the cards use)
 
 
 func _initialize() -> void:
@@ -10,6 +11,8 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.get_slice("=", 1)
+		if a == "--glyphs":
+			_glyphs = true
 	root.add_child(Ink.parchment(Rect2(0, 0, 1280, 800), 3))
 	_canvas = Control.new()
 	_canvas.size = Vector2(1280, 800)
@@ -26,6 +29,15 @@ func _initialize() -> void:
 func _paint() -> void:
 	var ci := _canvas
 	var font := UiTheme.font("head")
+	if _glyphs:
+		var small := UiTheme.font("body")
+		for i in InkIcons.KINDS.size():
+			var k: String = InkIcons.KINDS[i]
+			var at := Vector2(30 + (i % 12) * 100, 40 + (i / 12) * 150)
+			InkIcons.draw(ci, Rect2(at, Vector2(48, 48)), k)
+			InkIcons.draw(ci, Rect2(at + Vector2(54, 15), Vector2(18, 18)), k)
+			ci.draw_string(small, at + Vector2(0, 76), k, HORIZONTAL_ALIGNMENT_LEFT, 96, 15, Ink.INK)
+		return
 	var blue := Color("#27365a")
 	var red := Color("#62191a")
 	ci.draw_string(font, Vector2(40, 50), "Ink kit", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Ink.BLOOD)
