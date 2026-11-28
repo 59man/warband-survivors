@@ -212,8 +212,10 @@ grey-rectangle town plan, plain battle ground).
   **2026-11-28:** Task 5 (siege class) built on `p7-t5` (565c792; selfcheck 1118 exit 0; one ram vs level 1 gate 193.6 s;
   siege_balance walls_hold 5/5, no_walls 0/5, rams 5/5; field 13.26-13.45 ms, roster 12.07 ms). Review fix 488690c (ram
   count kept and its blow x battle size; a ram alone may not assault; ram ladder_work 0; tests made real; selfcheck 1121
-  exit 0). **Task 5 MERGED into `phase-7` (0bde2d3).** **NEXT ACTION:** Task 6 (tier-careful, or-agent allowed for the
-  data blocks) building in worktree `p7-t6`; then 9, 10 + 11, 12. Part 2: 13 (Beasts), 13d (Cult), 13b/13c models, 14,
+  exit 0). **Task 5 MERGED into `phase-7` (0bde2d3).** Task 9 (eight groups, Split) built beside it on `p7-t9`
+  (91b00ce, selfcheck 1133 exit 0), review fix 001b62b (Split of a saved group with the Captain), **MERGED into `phase-7`
+  (70c1fbd).** **NEXT ACTION:** Task 6 (tier-careful, or-agent allowed for the data blocks) building in worktree `p7-t6`;
+  merge it (phase-7 now has Task 9: merge conflicts possible in notes), then 10 + 11 side by side, 12. Part 2: 13 (Beasts), 13d (Cult), 13b/13c models, 14,
   15, 16.
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
   build it without an approval stop (rulings open to veto in an owner task); then ONE owner play task for 6 + 7.
