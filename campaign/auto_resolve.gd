@@ -15,9 +15,10 @@ static func strength(units: Dictionary, hero: String) -> float:
 ## A side's strength in a setup. A siege defender's gate adds hit points (AUTO_GATE_WEIGHT each) and its towers add
 ## damage (AUTO_TOWER_WEIGHT x a tower's dps each) to the sums before they are multiplied; its wall multiplies its
 ## troops' hit points by 1 + AUTO_WALL_WEIGHT x wall_factor. Each of the attacker's rams takes AUTO_RAM_GATE of the
-## counted gate (AUTO_RAM_GATE_MAX at most). A hungry side's whole dps is cut to GameData.HUNGRY_DMG.
+## counted gate (AUTO_RAM_GATE_MAX at most); each of its mangonels AUTO_MANGONEL_TOWER of the counted tower damage (all of it at
+## most). A hungry side's whole dps is cut to GameData.HUNGRY_DMG.
 ## Armour: each troop's and the hero's armour plus the side's `smithy`, against the other side's mean pierce.
-## `tune` is for tests/auto_resolve_fit.gd only: any of { weights (class weights), ram_gate, gate, tower, wall } in place of
+## `tune` is for tests/auto_resolve_fit.gd only: any of { weights (class weights), ram_gate, mangonel_tower, gate, tower, wall } in place of
 ## the data's AUTO_* values.
 static func side_strength(setup: BattleSetup, side: int, tune := { }) -> float:
 	var d: Dictionary = setup.sides[side]
@@ -41,7 +42,14 @@ static func side_strength(setup: BattleSetup, side: int, tune := { }) -> float:
 				+ setup.gate.hp * tune.get("gate", CampaignData.AUTO_GATE_WEIGHT) * (1.0 - rammed)
 			)
 		var tower: Dictionary = GameData.UNITS.tower
-		t.dps += setup.towers.size() * tune.get("tower", CampaignData.AUTO_TOWER_WEIGHT) * tower.dmg / tower.attack_time
+		var broken := minf(
+			1.0,
+			tune.get("mangonel_tower", CampaignData.AUTO_MANGONEL_TOWER) * _mangonels(setup.sides[1 - side].units),
+		)
+		t.dps += (
+			setup.towers.size() * tune.get("tower", CampaignData.AUTO_TOWER_WEIGHT) * tower.dmg / tower.attack_time
+			* (1.0 - broken)
+		)
 	if d.get("hungry", false):
 		t.dps *= GameData.HUNGRY_DMG
 	return t.dps * t.hp
@@ -53,6 +61,16 @@ static func _rams(units: Dictionary) -> int:
 	for key: String in units:
 		var u: Dictionary = GameData.UNITS[key]
 		if u.get("engine", false) and u.get("breaks_walls", false):
+			n += units[key]
+	return n
+
+
+## How many mangonels are in `units`: engines that shoot (phase 7 Ruling 13).
+static func _mangonels(units: Dictionary) -> int:
+	var n := 0
+	for key: String in units:
+		var u: Dictionary = GameData.UNITS[key]
+		if u.get("engine", false) and u.reach >= GameData.RANGED_REACH:
 			n += units[key]
 	return n
 

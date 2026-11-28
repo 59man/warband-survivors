@@ -32,7 +32,7 @@ var _rng := RandomNumberGenerator.new()
 
 
 ## Hits (and gate events) the person hears: within HEAR_RADIUS of `focus`, nearest first, at most MAX_VOICES.
-## A gate_break is always heard and comes first, then at most one gate_hit (also always heard: the battering is
+## A gate_break (and a tower_break, the same crash) is always heard and comes first, then at most one gate_hit (also always heard: the battering is
 ## the siege's sound). The distance of a hit is its target's.
 static func pick(events: Array[Dictionary], sim: BattleSim, focus: Vector2) -> Array[Dictionary]:
 	var breaks: Array[Dictionary] = []
@@ -41,7 +41,7 @@ static func pick(events: Array[Dictionary], sim: BattleSim, focus: Vector2) -> A
 	var dist := { } # the event dictionary to its distance
 	for e in events:
 		match e.get("kind", ""):
-			"gate_break":
+			"gate_break", "tower_break":
 				breaks.append(e)
 			"gate_hit":
 				if not has_gate_hit:
@@ -95,7 +95,7 @@ func play_events(events: Array[Dictionary], sim: BattleSim) -> void:
 		match e.kind:
 			"hit":
 				key = "arrow" if e.get("ranged", false) else CLASH[_rng.randi() % CLASH.size()]
-			"gate_break":
+			"gate_break", "tower_break":
 				key = "gate_break"
 		_play(key)
 

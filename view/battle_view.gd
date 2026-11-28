@@ -232,6 +232,10 @@ func sync(blend: float, dt: float) -> void:
 			if t.life <= 0.0:
 				t.life = 0.0
 				t.node.visible = false
+	if city != null:
+		for i in _sim.towers.size():
+			if _sim.towers[i].dead: # state, as the gate below
+				city.break_tower(i)
 	if city != null and _sim.gate != null:
 		if _sim.gate.dead and not _sim.gate_opened: # an opened gate is dead to the sim too, but drawn open
 			city.break_gate() # state, not the gate_break event: a frame of several steps keeps only the last step's events

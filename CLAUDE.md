@@ -25,9 +25,12 @@ and `docs/design.md` (the approved design) when a task needs the why.
 - Scripted campaign (a bot plays the Humans): `godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1`
 - Mage balance (phase 7 Ruling 10, about 8 min; `MAGE spell=... wins=N/5` lines, target 3 or 4 each, plus `MATCH` and
   `SPELL` lines, the measured `ai_dps`): `godot --headless --path . -s tests/mage_check.gd [-- --seeds=N] [--only=<spell>]`
-- Siege balance measurement (about 2.5 min, `SIEGE` lines with targets): `godot --headless --path . -s tests/siege_balance.gd [-- --ladders=N] [--rams=N]`
-- Auto-resolve against fought battles (about 75 s, `AUTO` and `AUTO_HOLDOUT` lines, targets in `docs/decisions.md`
-  "Auto-resolve (phase A)"): `godot --headless --path . -s tests/auto_resolve_check.gd`
+- Siege balance measurement (`SIEGE` lines with targets; each battle runs in its own process, `--jobs=6` at once; all cases
+  about 15 min, walls_hold runs to the 900 s siege limit): `godot --headless --path . -s tests/siege_balance.gd [-- --ladders=N] [--rams=N] [--mangonels=N] [--cases=..] [--jobs=N]`
+- Auto-resolve against fought battles (`AUTO`, `AUTO_HOLDOUT`, `AUTO_SIEGE`, `AUTO_ROSTER`, `AUTO_MANGONEL` lines, targets in
+  `docs/decisions.md` "Auto-resolve (phase A)" and "Roster"): fight the shards as parallel processes
+  (`godot --headless --path . -s tests/auto_resolve_check.gd -- --fight=I/8` for I = 0..7, about 15 min), then the report
+  `godot --headless --path . -s tests/auto_resolve_check.gd`
 - Frame rate of the real game at three battle sizes (opens a window, owner runs it): `tools/perf_game.sh`
 - Screenshots on a virtual display, so the desktop is not touched (look at them for anything visible):
   - whole battle with HUD, real input path: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -- --shot=build/shots/battle`
@@ -74,7 +77,7 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
 - `sim/`: the battle rules on a flat 2D plane, no drawing. `battle_sim.gd` (fixed 30 Hz step, deterministic from
   the seed; morale, rout (it spreads to allies near, `MORALE.ally_rout*`), rally and the end-of-battle rule in field battles without waves (`morale_on`), band shapes
   `set_shape`, the river strip with its crossings, `_ladder_columns`: a Charge sends columns of at most
-  `AI_LADDER_COLUMN` to each ladder, waiting in file `LADDER_QUEUE_GAP` apart, the rest to the gate; person and computer alike), `_cast`: a mage's spell every attack_time (`_cast_heal` / `_cast_buff` / `_cast_area` / `_cast_curse`, `spell` events; a healer or support mage under Charge `_follow_fight`s), `sim_unit.gd` (`fx` live effects, cached `fx_*` multipliers from `refresh_fx`), `sim_side.gd` (`plan`: the computer's field plan
+  `AI_LADDER_COLUMN` to each ladder, waiting in file `LADDER_QUEUE_GAP` apart, the rest to the gate; person and computer alike), `_cast`: a mage's spell every attack_time (`_cast_heal` / `_cast_buff` / `_cast_area` / `_cast_curse`, `spell` events; a healer or support mage under Charge `_follow_fight`s), towers with hit points (`BattleSetup.tower_hp`; a broken one stops shooting, `tower_break` event) and the Mangonel's `_engine_mark` (the nearest tower, then the gate; under Charge it stands at `STOP_AT` x reach, person and computer alike), `sim_unit.gd` (`fx` live effects, cached `fx_*` multipliers from `refresh_fx`), `sim_side.gd` (`plan`: the computer's field plan
   state; `ability_waits`), `combat.gd` (damage rules incl. flank and rear hits, shape protection, armour, effect multipliers; `BattleSim.apply_effect` / `_fx_step` / `_fx_units` / `ability_wait(side, k)`), `formations.gd` (line, shield wall,
   loose, and the figures of `GameData.SHAPES`: hollow square, ring, wedge), `side_ai.gd` (the computer side, standing classes by their `place` (`BattleSim.place_ids`, `_hold_back`; odds `power` count a mage by its spell's `ai_dps`): field plan `_field` with stances hold / advance / engage / charge, the
   riders' wing point `_wing_point`, the river plan `_river` hold / force; siege plans (the attacker charges, `BattleSim._ladder_columns` splits it)

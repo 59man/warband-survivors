@@ -441,6 +441,7 @@ func test_trait_rows_where_the_block_has_the_trait() -> void:
 	T.eq(_row(UnitStats.rows("halberdier", 0, sim), "Brace"), "also while walking", "plain words for brace")
 	T.eq(_row(UnitStats.rows("swordsman", 0, sim), "Shield"), "arrows from the front x%s" % String.num(GameData.SHIELD_RANGED_IN, 1), "plain words for shield")
 	T.eq(_row(UnitStats.rows("ram", 0, sim), "Engine"), "hits gates only", "the ram")
+	T.eq(_row(UnitStats.rows("mangonel", 0, sim), "Engine"), "hits towers, then gates", "the mangonel")
 	T.eq(_row(UnitStats.rows("colossus", 0, sim), "Cleave"), "hits up to 3 foes", "plain words for cleave")
 	T.eq(_row(UnitStats.rows("ram", 0, sim), "Roof"), "arrows x0.25", "the roof reads its own number")
 	T.eq(UnitStats.vs_text("halberdier", sim, "Cavalry"), "+%s dmg vs Cavalry" % _row(UnitStats.rows("halberdier", 0, sim), "Dmg vs Cavalry").substr(1), "the sentence form")

@@ -867,3 +867,86 @@ result=loss ... winner=1`, last line `exit=0`.
   rider stands and shoots (no kiting). Later, if the owner wants horse archers to skirmish away.
 - `gdscript-formatter` on a whole existing file re-wraps many untouched lines (1092 lines of diff instead of 393 here); it
   was run and then undone, only the new `tests/test_beasts.gd` is formatted.
+
+## Task 14: Mangonel and breakable towers
+
+**Built** (worktree `p7-t14`; started by one agent, stopped by the owner, finished by a second from its uncommitted diff):
+- Data: `GameData.UNITS.mangonel` (Humans, siege / engine, hp 200, reach 120 m, 5000 on a structure every 8 s, speed 3,
+  armour 1, upkeep 20, food 4, radius 1.2, cost 250, workshop level 2, batch 1; `FACTIONS.humans.recruits` last list
+  `["ram", "mangonel"]`). `CampaignData.BUILDINGS.towers.tower_hp` [0, 4000, 6000] by the wall level, `BattleSetup.tower_hp`
+  (set by `add_city`), `CampaignData.AUTO_MANGONEL_TOWER` 0.5.
+- Sim: towers get `tower_hp x GATE_HP_SCALE x size` hit points; a dead tower is skipped in `step` (no shots), its men stay
+  where they stand (the block is still wall-top); `_die` of a structure other than the gate sends a `tower_break` event.
+  `_engine_mark`: a shooting engine's mark is the foe's nearest standing tower, then the standing gate, never a troop (a
+  defending mangonel has none). Under Charge it stands at `STOP_AT` x reach (108 m, out of a tower's 90 m) from its mark,
+  side by side `ENGINE_GAP` 3 m apart across the line of fire.
+- View: `CityView` draws a `tower_broken` twin for each tower (hidden), `break_tower(i)` swaps them with a dust puff;
+  `BattleView.sync` calls it from the sim's state (as the gate). `BattleAudio` plays the gate crash for `tower_break`.
+  Models: `tools/blender/city.py` piece `tower_broken` (no crown, stubs and a fallen block), `tools/blender/units.py`
+  `mangonel` (`assets/models/mangonel.glb` / `_ss.glb`).
+- Auto-resolve: each of the attacker's mangonels takes `AUTO_MANGONEL_TOWER` of the counted tower damage (all of it at
+  most), `AutoResolve._mangonels` (engines with reach >= `RANGED_REACH`).
+- Help: the siege page says only an engine that shoots breaks a tower (it shoots no more, its men stay, whole again after
+  the battle); the siege troops page lists the shooting engines with their reach and their order (towers, then the gate,
+  they stand beyond a tower's reach under Charge). Stat panel: "Engine: hits towers, then gates" for the Mangonel.
+- `tests/siege_balance.gd`: case `mangonels` (`--mangonels=N`, walls_hold's town, wall 2, 4 towers, 1.5 x attacker plus N
+  Mangonels), `towers_down` / `towers_s` on every SIEGE line; each battle in its own process (`--jobs=N`, default 6).
+  `tests/auto_resolve_check.gd`: matchups 88 to 91 (`AUTO_MANGONEL`, `AUTO_MANGONEL_FIT`). `tests/render_battle_shot.gd
+  --mangonels=N`.
+
+**Differs from the plan**
+- The besieger's stand is in `BattleSim._think` (the `u.engine and u.ranged` branch), not `sim/side_ai.gd`: the stand
+  is a rule of the unit under Charge, so the person's mangonels get it too, as `_ladder_columns` does for ladders. The
+  computer's siege plan already gives its siege class Charge at once; side_ai needed no change.
+- The stand is 0.9 x reach from the mark (`STOP_AT`, the stop every shooter uses), the plan's number.
+
+**The siege_balance "no SIEGE line in 21 minutes" bug**: no hang. Lines were printed only after all five seeds of a case,
+walls_hold comes first, and its battles run to the 900 s siege limit (the defender holds the gate since phase 6's battle
+pace) with 1010 attackers: one battle took 390.8 s alone (`build/t14/sb1_walls_hold.log`), so the first line came after
+about 33 min. CLAUDE.md's "about 2.5 min" was from phase 2 (battles of 42 to 72 s); phase 6 already measured 3164 s.
+Fix: each battle runs as a child process (`--run=<case>:<seed>`, result in `build/siege_runs/`), six at a time; CLAUDE.md
+updated. Measured: all cases with `--rams=2 --mangonels=2` **2219 s** (37 min) with `--jobs=6` while the eight
+auto-resolve shards and another worktree's self-check ran beside it (load 17 on 12 threads); alone it should be about
+three walls_hold battles' length, 15 to 20 min (not measured alone).
+
+**Tests** `tests/test_towers.gd` (19 tests, 10 new): tower hit points from the wall level (and x the battle size), the
+mangonel block, **one mangonel alone breaks a level 1 tower in 120.5 s** (`MANGONEL_TOWER level=1 s=120.5`, target 90 to
+150, march included) with the gate standing, towers first then the gate, the computer's mangonel stands at 108 m +- 4
+beyond the tower's reach, a mangonel never shoots a troop (siege 200 s with foes in reach, and a field battle: no shot at
+all), a broken tower stops shooting and its archers stay on its block, the view draws it broken (piece counts 1 / 1),
+mangonels lower the counted tower damage and never below no towers. Also `test_ranged` (engines are not bows),
+`test_classes` (siege and defence hashes moved by the towers' hit points only), `test_upkeep`, `test_recruit_buildings`,
+`test_unit_stats`, `test_morale` (its siege hash 2063900317 -> 2220296395, only the towers' hit points: with the old
+8.5 written back the hash is the old one), `test_campaign_ai` (the farm-before-market setup has workshop 2 now: the
+computer builds its hiring buildings up to the level its troops need, and the Mangonel needs workshop 2).
+
+**Balance** (`tests/siege_balance.gd -- --rams=2 --mangonels=2`, 5 seeds):
+- walls_hold 5/5 (gate never broken in 900 s), gate_time missed as before, no_walls 0/5, assault 2.5 x 0/5 gate 316.4 s,
+  rams breaks_600 5/5 gate 167.6 s: the same as before this task (no case without mangonels changed).
+- `case=mangonels wins=1/5 gate_break_s=836.3 time_s=891.1 breaks=4 towers_down=20 towers_s=366.2`: two Mangonels break
+  all four level 2 towers in every battle (the last at 366 s median), then the gate in 4 of 5, and the 1.5 x attacker that
+  loses walls_hold 5/5 wins 4/5.
+- `tests/auto_resolve_check.gd` (8 shards, 2772 s beside the siege run): AUTO 23/24 loss_err 0.168, AUTO_HOLDOUT 29/32
+  0.185, AUTO_SIEGE 14/24 0.226, AUTO_ROSTER 4/8 0.171 (Task 11: 0.182), AUTO_MANGONEL 4/4 0.067, AUTO_LOSER 0.157.
+  Fit of `AUTO_MANGONEL_TOWER` (all 4/4): 0 -> 0.090, 0.125 -> 0.088, 0.25 -> 0.084, 0.375 -> 0.079, **0.5 -> 0.067**
+  (taken; two mangonels then count the towers as gone, which the fights show).
+
+**Frame time** (`scripted_battle.gd --size=1.99 --profile`, seed 1; another worktree's test run beside it): field 13.03 /
+13.04 ms (limit 13.6), roster 12.08 / 12.15 ms (limit 13.4; Task 13: 11.86). The roster preset has no mangonel.
+
+**Screenshots** (1280x800, `build/shots/t14/`): `tower_broken.png` (`--preset=siege --mangonels=1 --seconds=118 --watch
+--focus=175,75 --distance=60`): the town wall from above, the far tower flat-topped with its crown gone, the near tower
+with its full ring of merlons, the gate between them with a spear band on it, the Dead's skull band at the wall, the
+mangonel's banner far out on the left. `tower_broken_close.png` (`--focus=175,80 --distance=30`): the broken tower shows
+merlon stubs and a fallen block on its top; the whole tower in front keeps every merlon. (The siege preset's first tower
+falls at 112.5 s, the second at 233.0 s.)
+
+**Self-check** `tools/selfcheck_logged.sh build/sc_t14.log`: `TESTS passed=1202 failed=0`; BATTLE lines as Task 13's (skirmish
+147.3 s, last_stand 65.7 s, mirror 139.1 s, field 69.2 s, siege 151.3 s, defence 900.0 s, crossing 174.4 s) except roster
+125.8 s (Task 13: 123.3 s; this branch is on phase-7 at 47d319d); `CAMPAIGN seed=1 turns=7 result=loss ... winner=1`, `exit=0`.
+
+**For the owner / open**
+- Towers are whole again after the battle (Ruling 13); lasting damage is later.
+- The roster preset and `docs/design.md` 376 ("an engine (the Ram) hits only the gate") do not name the Mangonel yet (Task
+  16's docs pass).
+- The Dead, Beasts and Cult have no mangonel; the Humans' computer hires it within its siege-class cap (`AI.rams`).

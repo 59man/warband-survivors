@@ -18,6 +18,8 @@ const GATE := "gate"
 const BROKEN := "gate_broken"
 const OPEN := "gate_open" # doors swung in while the defender's own troops pass (BattleSim.gate_open)
 const KEEP := "keep"
+const TOWER := "tower"
+const TOWER_BROKEN := "tower_broken" # a tower a mangonel broke: no crown (BattleSim.towers, phase 7 Ruling 13)
 const DOOR := "door" # a stair door in the wall's inner face; the model's origin is on the face, its front to the town
 const WALL_LENGTH := 4.0 # metres of one wall model
 const KIT_THICKNESS := 8.0 # metres thick the wall and gate models are (CityLayouts.WALL_T); stretched across if a rect differs
@@ -27,6 +29,7 @@ const BROKEN_DROP := 0.4 # metres the smashed doors fall
 const DROP_TIME := 0.3 # seconds
 const DUST_TIME := 1.6 # seconds
 const DUST_COLOUR := Color(0.42, 0.39, 0.34, 0.7)
+const HIDE_DROP := 100.0 # metres an instance out of sight is sunk under the ground
 
 ## Height of the drawn ground at a sim point; BattleView hands over its own.
 var ground_height := func(_p: Vector2) -> float:
@@ -39,6 +42,7 @@ var _material: StandardMaterial3D
 var _gate_rect := Rect2()
 var _gate_height := 0.0
 var _broken := false
+var _hidden := { } # piece to { instance index: true } of instances moved out of sight (a broken tower and its whole twin)
 
 
 ## `blocks` are the setup's {rect, piece}; `gate` is {rect, ...} or empty. The gate is drawn from `gate` (shut, with its
@@ -64,6 +68,8 @@ func setup(blocks: Array[Dictionary], gate: Dictionary, doors := PackedVector2Ar
 	var by_piece := { }
 	for b: Dictionary in rects:
 		_add(by_piece, b.piece, b.rect, from)
+		if b.piece == TOWER:
+			_add(by_piece, TOWER_BROKEN, b.rect, from)
 	if not gate.is_empty():
 		_gate_rect = gate.rect
 		_add(by_piece, GATE, gate.rect, from)
@@ -90,6 +96,9 @@ func setup(blocks: Array[Dictionary], gate: Dictionary, doors := PackedVector2Ar
 		mm.instance_count = list.size()
 		for i in list.size():
 			mm.set_instance_transform(i, list[i])
+		if piece == TOWER_BROKEN: # each shows when its tower breaks
+			for i in list.size():
+				_hide(mm, piece, i)
 		var mi := MultiMeshInstance3D.new()
 		mi.name = piece
 		mi.multimesh = mm
@@ -113,7 +122,27 @@ func break_gate() -> void:
 		return
 	n.position.y = BROKEN_DROP
 	create_tween().tween_property(n, "position:y", 0.0, DROP_TIME).set_ease(Tween.EASE_IN)
-	_dust(_gate_rect.get_center())
+	_dust(_gate_rect.get_center(), _gate_height + 1.0)
+
+
+## Swaps tower `i` (BattleSim.towers order, which is the setup's tower blocks' order) for its broken twin with a puff of
+## dust. Does nothing twice.
+func break_tower(i: int) -> void:
+	if not _nodes.has(TOWER_BROKEN) or _hidden.get(TOWER, { }).has(i):
+		return
+	_hide(_nodes[TOWER].multimesh, TOWER, i)
+	var t: Transform3D = _transforms[TOWER_BROKEN][i]
+	(_nodes[TOWER_BROKEN] as MultiMeshInstance3D).multimesh.set_instance_transform(i, t)
+	_hidden[TOWER_BROKEN].erase(i)
+	if is_inside_tree():
+		_dust(Vector2(t.origin.x, t.origin.z), t.origin.y + GameData.TOWER_HEIGHT)
+
+
+func _hide(mm: MultiMesh, piece: String, i: int) -> void:
+	if not _hidden.has(piece):
+		_hidden[piece] = { }
+	_hidden[piece][i] = true
+	mm.set_instance_transform(i, _transforms[piece][i].translated(Vector3.DOWN * HIDE_DROP))
 
 
 ## Shows the standing gate with its doors open (`on`) or shut. Does nothing once it is broken.
@@ -125,10 +154,10 @@ func set_gate_open(on: bool) -> void:
 
 
 ## How many pieces of this kind are on show: wall segments, houses, the shut gate (1 until it breaks, 0 while open),
-## the open gate (1 while open), the broken gate (0 until it breaks).
+## the open gate (1 while open), the broken gate (0 until it breaks), towers whole and broken.
 func piece_count(piece: String) -> int:
 	var n: MultiMeshInstance3D = _nodes.get(piece)
-	return n.multimesh.instance_count if n != null and n.visible else 0
+	return n.multimesh.instance_count - _hidden.get(piece, { }).size() if n != null and n.visible else 0
 
 
 ## Test hook: where each instance of a piece stands, in the order they were placed.
@@ -163,7 +192,7 @@ func _add(by_piece: Dictionary, piece: String, rect: Rect2, from: Vector2) -> vo
 		var out := Vector2(-1.0 if c.x < from.x else 1.0, 0.0)
 		yaw = atan2(out.y, -out.x)
 	var basis := Basis(Vector3.UP, yaw)
-	if piece == "tower":
+	if piece == TOWER or piece == TOWER_BROKEN:
 		basis = basis.scaled_local(Vector3(rect.size.x / KIT_TOWER, 1, rect.size.y / KIT_TOWER))
 	if CampaignData.BUILDINGS.has(piece) and CampaignData.needs_place(piece): # stretched sideways (not up) to its place
 		var mesh := _mesh_of(piece)
@@ -210,8 +239,8 @@ func _get_material() -> StandardMaterial3D:
 	return _material
 
 
-## One puff of dust over the gate, gone by itself.
-func _dust(at: Vector2) -> void:
+## One puff of dust at sim point `at`, `height` metres up, gone by itself.
+func _dust(at: Vector2, height: float) -> void:
 	var p := CPUParticles3D.new()
 	p.one_shot = true
 	p.amount = 28
@@ -241,7 +270,7 @@ func _dust(at: Vector2) -> void:
 	sphere.material = mat
 	p.mesh = sphere
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	p.position = Vector3(at.x, _gate_height + 1.0, at.y)
+	p.position = Vector3(at.x, height, at.y)
 	add_child(p)
 	p.emitting = true
 	get_tree().create_timer(DUST_TIME + 0.5).timeout.connect(p.queue_free)
