@@ -244,7 +244,8 @@ func test_one_mangonel_alone_breaks_a_tower_in_90_to_150_s() -> void:
 	T.ok(not s.gate.dead, "the gate still stands")
 
 
-func test_a_mangonel_breaks_the_towers_first_then_batters_the_gate() -> void:
+## Then one wall section and the gate: tests/test_breach.gd (phase 7 Task 14b).
+func test_a_mangonel_breaks_the_towers_first() -> void:
 	var s := _mangonel_siege({ mangonel = 1 })
 	var m := _first(s, "mangonel")
 	var order: Array[String] = []
@@ -255,9 +256,9 @@ func test_a_mangonel_breaks_the_towers_first_then_batters_the_gate() -> void:
 				var k: String = s.units[e.target].key
 				if order.is_empty() or order.back() != k:
 					order.append(k)
-	T.eq(order.slice(0, 2), ["tower", "gate"] as Array[String], "towers first, then the gate: %s" % [order])
+	T.eq(order.slice(0, 2), ["tower", "section"] as Array[String], "towers first, then a wall section: %s" % [order])
 	for t in _tower_units(s):
-		T.ok(t.dead, "both towers broken before the gate is hit")
+		T.ok(t.dead, "both towers broken before anything else is hit")
 
 
 ## The computer's besieger charges its siege troops at once; a mangonel under Charge takes its stand at STOP_AT x its reach

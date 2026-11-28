@@ -12,8 +12,8 @@ const HASHES := {
 	last_stand = 3239453484,
 	mirror = 3381193736,
 	field = 1497786011,
-	siege = 3471698295,
-	defence = 1943424876,
+	siege = 485202619, # phase 7 Task 14b: the wall sections are structure units (same battle, BATTLE line unchanged)
+	defence = 3417787678, # phase 7 Task 14b, as siege
 	crossing = 1077944523,
 }
 

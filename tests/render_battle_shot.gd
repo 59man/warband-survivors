@@ -153,6 +153,9 @@ func _initialize() -> void:
 			sum += u.pos
 			n += 1
 	rig.focus = sum / maxf(n, 1)
+	if not sim.breaches.is_empty(): # phase 7 Task 14b: a breach is what such a shot is for
+		print("BREACHES ", sim.breaches)
+		rig.focus = sim.breaches[0].get_center()
 	if focus != Vector2.INF:
 		rig.focus = focus
 	rig.yaw = yaw

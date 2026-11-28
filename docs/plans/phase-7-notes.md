@@ -1128,3 +1128,63 @@ falls at 112.5 s, the second at 233.0 s.)
 - The roster preset and `docs/design.md` 376 ("an engine (the Ram) hits only the gate") do not name the Mangonel yet (Task
   16's docs pass).
 - The Dead, Beasts and Cult have no mangonel; the Humans' computer hires it within its siege-class cap (`AI.rams`).
+
+## Task 14b: Mangonels breach walls
+
+**Built** (worktree `p7-t14b`; started by a tier-deep agent that stopped mid-task, finished by the main session from its
+uncommitted diff):
+- Data: `CampaignData.BUILDINGS.wall.section_hp` [0, 6000, 9000] by the wall level, `GameData.WALL_SECTION` 12 m,
+  `GameData.BREACH_FALL` 0.25, `GameData.UNITS.section` (a structure that never shoots), `CampaignData.AUTO_MANGONEL_WALL`
+  0.5. `CityLayouts.section_rects(layout, top, bottom, tower_count)` cuts each wall stretch between the arena ends, the
+  gate and the tower blocks into sections of about 12 m (cuts on even metres); `BattleSetup.sections` / `section_hp` from
+  `add_city`.
+- Sim: sections are structure units (in no grid, only a shooting engine aims at one) with `section_hp x GATE_HP_SCALE x
+  size` hit points. A dead section is a breach (`_breach`): its rect goes to `BattleSim.breaches`, its cells open on both
+  nav grids, its wall-top troops and the climbers of a ladder on it fall (`_fall`: to the nearest free ground spot, in
+  their class band, `BREACH_FALL` of their hit points lost, never the last one), that ladder is down for good
+  (`ladder_down`), its wall places go, the ladder columns charge (`_columns_charge`, shared with `_open_gate`) and a
+  `wall_break` event fires. `town_shut()` (gate standing and no breach) replaces "gate stands" in the ladder columns, the
+  climbing, the men in the town opening the gate, the Captain's hold and `SideAI` (the attacker charges through a breach;
+  the defender's gate post moves just inside the first breach while the gate stands). A wall-top man who walks onto
+  rubble falls; a stair door whose top is in a breach is shut. `_engine_mark`: nearest standing tower, then (while no
+  breach is open) the section nearest the engine, then the gate, then any section.
+- View: `CityView` draws a `wall_broken` twin of every wall piece (hidden); `break_section(rect)` swaps the pieces in a
+  breach and puffs dust; `BattleView` keeps breach ground at land height and hides fallen ladders. `BattleAudio` plays
+  the gate crash for `wall_break`. Model: `tools/blender/city.py` piece `wall_broken` (`assets/models/city/wall_broken.glb`).
+- Auto-resolve: the attacker's mangonels take `AUTO_MANGONEL_WALL` each of the wall's worth (all of it at most).
+- Help: battle siege troops page (order tower, section, gate; a breach, men on it lose 25 %, a ladder on it falls), the
+  tower line ("whole again after the battle, as the walls do"), campaign help page 2 ("In battle also Mangonel (a
+  breach)"; the ladder work part shortened to "Ladder work in men: Ram 0, Gravedigger 3." so the page still fits 800 px).
+  Stat panel: "Engine: hits towers, walls, then gates".
+- Tests: new `tests/test_breach.gd` (15: section hp by level, sections cover the wall, lengths, fewer towers longer
+  stretches, sections in the battle, one mangonel breaks a level 1 section, a path through the breach only once it
+  falls, a wall-top archer drops alive with 25 % lost, a ladder on it falls with its climber, a ram never damages a
+  section, the order tower -> section -> gate, the computer storms the breach, same seed same breach, rubble drawn,
+  the counted wall drops). `test_towers` order test now expects tower then section. Hashes: `test_classes` siege /
+  defence and `test_morale` siege changed on purpose (the sections are extra structure units; the scripted siege and
+  defence BATTLE lines are the same as before to the digit). `tests/siege_balance.gd` prints `breaches` / `breach_s`;
+  `tests/auto_resolve_check.gd --only=mangonel` re-fights only the mangonel set into the shard files already there;
+  `tests/render_battle_shot.gd` prints `BREACHES` and centres on the first one.
+
+**Measured**
+- One Mangonel alone breaks a level 1 section in 216.9 s (in range from the start; Task 14: a level 1 tower 120.5 s).
+- `siege_balance.gd --cases=mangonels --mangonels=2` (wall 2, 4 towers, 1.5 x attacker): towers_down 20/20 at 366.2 s,
+  breaches 5/5, breach_s 634.7 s, defender wins 0/5, gate never broken (they go in through the breach), time 691 s.
+  Task 14: wins 1/5, gate broken 4/5 at 836 s.
+- `auto_resolve_check.gd` (Task 14's shards, the mangonel set 88-91 re-fought): AUTO 23/24, HOLDOUT 29/32, SIEGE 14/24,
+  ROSTER 4/8, AUTO_MANGONEL 4/4 loss_err 0.156 (Task 14: 0.067; the fights changed: breaches make the attacker's win
+  cheaper). Fit of `AUTO_MANGONEL_WALL`: 0 -> 0.158, 0.125 -> 0.157, 0.25 -> 0.156, **0.5 -> 0.155** (taken), 1 -> 0.155;
+  `AUTO_MANGONEL_TOWER` stays 0.5 (still the lowest, 0.156).
+- Frame time (`--size=1.99 --profile`, seed 1): field 13.09 ms (limit 13.6), siege 11.65 ms (phase-7 before: 11.60).
+- Self-check `build/sc_t14b.log`: `TESTS passed=1241 failed=0`, BATTLE lines the same as Task 14's, `CAMPAIGN seed=1
+  turns=7 result=loss`, `exit=0`.
+
+**Screenshot** `build/shots/t14b/breach.png` (`--preset=siege --towers=0 --mangonels=4 --seconds=140 --watch --distance=50
+--yaw=60`): the wall's south end is a heap of rubble, the Humans' file walks along the wall's outer face into the gap,
+the first men at it.
+
+**For the owner / open**
+- Engines in a line each pick the section nearest themselves, so four mangonels spread over a wide line hit three
+  sections at once (first breach at 128 s, not about 55 s with all on one). The owner's rule taken as written; phase E's
+  click-to-target fixes it. The south-most section can be the one that falls, at the arena's edge.
+- Walls are whole again after the battle, like towers (Ruling 13).

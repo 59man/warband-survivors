@@ -80,6 +80,13 @@ var wall_spots := PackedVector2Array()
 var tower_spots := PackedVector2Array()
 ## The defender's towers (structure units, also in `units`): they shoot but are in no grid, so nobody targets them.
 var towers: Array[SimUnit] = []
+## The wall's sections (phase 7 Task 14b; structure units like the towers, in no grid, only a Mangonel aims at one) and
+## their rects (BattleSetup.sections, same order). A broken one is a breach (_breach): its rect is in `breaches`.
+var sections: Array[SimUnit] = []
+var section_rects: Array[Rect2] = []
+var breaches: Array[Rect2] = []
+## Per ladder of ladder_spots, 1 once a breach took it down (_breach): nobody climbs it, the view hides it.
+var ladder_down := PackedByteArray()
 ## The besieger's ladders (BattleSetup.ladders): the first of the setup's ladder spots, on the wall's outer face. See
 ## GameData.CLIMB_TIME for the rules.
 var ladder_spots := PackedVector2Array()
@@ -238,12 +245,19 @@ func _init(setup: BattleSetup) -> void:
 		t.hp = setup.tower_hp * GameData.GATE_HP_SCALE * _size # as the gate's (scaled by the caller); a mangonel's blow scales too
 		t.max_hp = t.hp
 		towers.append(t)
+	for r in setup.sections:
+		var w := spawn("section", defender, r.get_center())
+		w.hp = setup.section_hp * GameData.GATE_HP_SCALE * _size # as a tower's
+		w.max_hp = w.hp
+		sections.append(w)
+		section_rects.append(r)
 	for i in sides.size(): # a starving side's whole damage is cut, towers included (AutoResolve does the same)
 		if setup.sides[i].get("hungry", false):
 			for u in units:
 				if u.side == i:
 					u.dmg *= GameData.HUNGRY_DMG
 	ladder_spots = setup.ladder_spots.slice(0, mini(setup.ladders, setup.ladder_spots.size()))
+	ladder_down.resize(ladder_spots.size())
 	doors = setup.stair_spots
 	if gate != null:
 		_out = Vector2(signf(gate_rect.get_center().x - keep.pos.x), 0.0)
@@ -1363,6 +1377,8 @@ func _die(t: SimUnit) -> void:
 		_ladder_of.erase(t.id)
 	if t == gate:
 		_open_gate("gate_break")
+	elif t.key == "section":
+		_breach(t)
 	elif t.structure:
 		events.append({ kind = "tower_break", id = t.id })
 
@@ -1372,7 +1388,15 @@ func _die(t: SimUnit) -> void:
 func _open_gate(cause: String) -> void:
 	gate.dead = true
 	_dead[gate.id] = 1
-	for u in units: # the ladder columns charge through the gate; nobody waiting at a foot climbs any more (_think)
+	_columns_charge()
+	nav.set_blocked(gate_rect, false)
+	_nav_own = null
+	events.append({ kind = cause })
+
+
+## The ladder columns charge through the way that just opened; nobody waiting at a foot climbs any more (_think).
+func _columns_charge() -> void:
+	for u in units:
 		if not u.dead and _column(u) >= 0:
 			_leave_ladder_place(u)
 	for s in sides:
@@ -1381,9 +1405,69 @@ func _open_gate(cause: String) -> void:
 				b.erase("ladder")
 				b.order = Order.CHARGE
 				_orders_dirty = true
-	nav.set_blocked(gate_rect, false)
-	_nav_own = null
-	events.append({ kind = cause })
+
+
+## True while the town is shut: its gate stands and no wall section is broken. Without walls false.
+func town_shut() -> bool:
+	return gate != null and not gate.dead and breaches.is_empty()
+
+
+## Wall section `w` broke (phase 7 Task 14b): a breach, open ground to everyone as an open gate. Its cells open on both
+## grids (a cell it shares with the gate or a tower stays blocked: NavGrid counts blocks), the troops on its wall-top
+## and on a ladder against it fall (_fall), that ladder is down for good, its wall places are gone and the ladder
+## columns charge.
+func _breach(w: SimUnit) -> void:
+	var r := section_rects[sections.find(w)]
+	breaches.append(r)
+	nav.set_blocked(r, false)
+	if _nav_own != null:
+		_nav_own.set_blocked(r, false)
+	for k in ladder_spots.size():
+		if ladder_down[k] == 0 and ladder_spots[k].y >= r.position.y and ladder_spots[k].y <= r.end.y:
+			ladder_down[k] = 1
+	for u in units:
+		if u.dead:
+			continue
+		if _wall[u.id] == 1 and r.has_point(u.pos):
+			_fall(u)
+		elif _wall[u.id] == 2 and ladder_down[_ladder_of[u.id]] == 1:
+			_ladder_load[_ladder_of[u.id]] -= 1
+			_ladder_of.erase(u.id)
+			u.climb = 0.0
+			_fall(u)
+	var spots := PackedVector2Array()
+	for p in wall_spots:
+		if not r.has_point(p):
+			spots.append(p)
+	wall_spots = spots
+	_columns_charge()
+	events.append({ kind = "wall_break", id = w.id })
+
+
+## `u` falls off the wall-top or its ladder (a breach, _breach): it stands on the ground where it was (the nearest free
+## spot), in its class's band (a besieger off the wall-top is in the town, _go_down), and loses GameData.BREACH_FALL of
+## its hit points, never its last one.
+func _fall(u: SimUnit) -> void:
+	var g := nav_for(u.side)
+	var p := g.nearest_free(u.pos) if g.is_blocked(u.pos) else u.pos
+	u.stair = 0.0
+	u.door = -1
+	u.up_to = Vector2.INF
+	if _wall[u.id] == 1 and u.side != defender:
+		_go_down(u, p)
+	else:
+		_land(u, p)
+		if u.cls in GameData.GROUPS:
+			_join_class_band(u)
+	u.hp = maxf(u.hp - GameData.BREACH_FALL * u.max_hp, minf(u.hp, 1.0))
+
+
+## True if `p` lies in a breach.
+func _in_breach(p: Vector2) -> bool:
+	for r in breaches:
+		if r.has_point(p):
+			return true
+	return false
 
 
 # ---------- morale ----------
@@ -1677,7 +1761,7 @@ func _ladder_for(u: SimUnit) -> int:
 	var bd := INF
 	for k in ladder_spots.size():
 		var d := u.pos.distance_squared_to(_foot(k))
-		if _ladder_load[k] + _ladder_want[k] < GameData.LADDER_CLIMBERS and d < bd:
+		if _ladder_load[k] + _ladder_want[k] < GameData.LADDER_CLIMBERS and ladder_down[k] == 0 and d < bd:
 			best = k
 			bd = d
 	if gate != null and not gate.dead and u.pos.distance_squared_to(gate_outside(0.0)) < bd:
@@ -1704,17 +1788,17 @@ func _column(u: SimUnit) -> int:
 
 
 ## A besieger's CHARGE of `ids` (own, living, sorted; a person's order or the computer's, SideAI._attack) while the
-## gate and ladders stand: SideAI.column_men of its CLIMB_GROUPS men on the ground (with the side's column men and its
+## town is shut (town_shut) and it has ladders: SideAI.column_men of its CLIMB_GROUPS men on the ground (with the side's column men and its
 ## other charging men) wait in the ladder columns, evenly over the ladders (the first ones one more). Column men stay,
 ## from any earlier Charge (the farthest from the foot leave a column too long and charge with `ids`, only those of
 ## `ids` themselves, and only while `ids` holds a free climber; with none the columns are left as they are), the free men of
 ## `ids` nearest the foot fill a column too short, and a column that grew is one new HOLD band
 ## with `ladder` = k, which Formations lays out as a file out from the foot. The front men climb (_think) and the file
-## steps up; a man who routs or dies frees his place; when the gate falls the columns charge (_open_gate). Returns the
-## rest of `ids` (with the `ids` men cut from a column too long), who charge (the gate while it stands). `ids` itself
-## without ladders, gate or for the defender.
+## steps up; a man who routs or dies frees his place; when the gate falls or a breach opens the columns charge
+## (_columns_charge). Returns the rest of `ids` (with the `ids` men cut from a column too long), who charge (the gate
+## while it stands). `ids` itself without ladders, with a way in open or for the defender.
 func _ladder_columns(side: int, ids: Array[int]) -> Array[int]:
-	if ladder_spots.is_empty() or side == defender or gate == null or gate.dead:
+	if ladder_spots.is_empty() or side == defender or not town_shut():
 		return ids
 	var n := ladder_spots.size()
 	var by: Array = [] # per ladder, the men of `ids` already in its column
@@ -1941,8 +2025,10 @@ func _door_for(from: Vector2, side: int) -> int:
 
 
 ## No living foe of `side` on the ground within GameData.STAIR_R of door `k`'s spot (`on_wall`: nor on the wall-top
-## within it of the door's top).
+## within it of the door's top), and its top is not in a breach.
 func _door_free(k: int, side: int, on_wall := false) -> bool:
+	if not breaches.is_empty() and _in_breach(_door_top(k)): # its stairs end on the rubble
+		return false
 	for o in _ids_near(doors[k], GameData.STAIR_R):
 		if _side[o] != side and not _wall[o]:
 			return false
@@ -2384,6 +2470,9 @@ func _think(u: SimUnit) -> void:
 	if _wall[u.id] == 2 or u.stair > 0.0: # on a ladder or the stairs: climbs, looks for nobody
 		return
 	if _wall[u.id]: # keeps its WALL_TOP mods
+		if not breaches.is_empty() and _in_breach(u.pos): # walked onto the rubble of a breach
+			_fall(u)
+			return
 		if _steered(u): # the person walks the Captain on the wall-top (_walk_wall); he hits what is in reach
 			u.mode = Mode.HERO
 			var e := _nearest(u, u.pos, _reach[u.id] + CELL)
@@ -2421,8 +2510,8 @@ func _think(u: SimUnit) -> void:
 			_take_ladder_place(u, _column(u))
 		for k in ladder_spots.size():
 			if (
-				_ladder_load[k] < GameData.LADDER_CLIMBERS
-				and (gate == null or not gate.dead or was == k) # gate down: only one cut off and sent there
+				_ladder_load[k] < GameData.LADDER_CLIMBERS and ladder_down[k] == 0
+				and (gate == null or town_shut() or was == k) # a way in open: only one cut off and sent there
 				and u.pos.distance_squared_to(_foot(k)) <= GameData.LADDER_R * GameData.LADDER_R
 			):
 				_start_climb(u, k)
@@ -2470,7 +2559,7 @@ func _think(u: SimUnit) -> void:
 		u.target = null
 		if _charging(u):
 			u.slot = u.pos
-	elif u.went_down and gate != null and not gate.dead:
+	elif u.went_down and town_shut():
 		# in the town with the gate shut: fights the foe nearest the inner gate point within GATE_OPEN_R of it (or within
 		# its own distance from it, on the way there), else goes there to open it
 		var p := gate_inside(GATE_HOLD_OFF)
@@ -2503,7 +2592,7 @@ func _think(u: SimUnit) -> void:
 		# only enemies inside the walls or within its reach, else it holds where it is
 		var t := u.target
 		if (
-			u == s.hero and u.side == defender and gate != null and not gate.dead and t != null
+			u == s.hero and u.side == defender and town_shut() and t != null
 			and not inner.has_point(t.pos) and u.pos.distance_to(t.pos) > rch + t.radius
 		):
 			u.target = null
@@ -2533,16 +2622,28 @@ func _think(u: SimUnit) -> void:
 		_via[u.id] = w
 
 
-## A shooting engine's mark (phase 7 Ruling 13): the foe's standing tower nearest `u`, else its standing gate, else none.
+## A shooting engine's mark (phase 7 Ruling 13, Task 14b): the foe's standing tower nearest `u`; else, while no breach is
+## open, the standing wall section nearest it; else the standing gate; else the nearest standing section; else none.
+## (Phase E lets the person pick the mark.)
 func _engine_mark(u: SimUnit) -> SimUnit:
 	if u.side == defender:
 		return null
-	var best: SimUnit = null
-	for t in towers:
-		if not t.dead and (best == null or u.pos.distance_squared_to(t.pos) < u.pos.distance_squared_to(best.pos)):
-			best = t
+	var best := _nearest_standing(towers, u.pos)
+	if best == null and breaches.is_empty():
+		best = _nearest_standing(sections, u.pos)
 	if best == null and gate != null and not gate.dead:
 		best = gate
+	if best == null:
+		best = _nearest_standing(sections, u.pos)
+	return best
+
+
+## The living unit of `list` nearest `p` (the first of equals), or null.
+func _nearest_standing(list: Array[SimUnit], p: Vector2) -> SimUnit:
+	var best: SimUnit = null
+	for t in list:
+		if not t.dead and (best == null or p.distance_squared_to(t.pos) < p.distance_squared_to(best.pos)):
+			best = t
 	return best
 
 

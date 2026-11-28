@@ -16,9 +16,9 @@ static func strength(units: Dictionary, hero: String) -> float:
 ## damage (AUTO_TOWER_WEIGHT x a tower's dps each) to the sums before they are multiplied; its wall multiplies its
 ## troops' hit points by 1 + AUTO_WALL_WEIGHT x wall_factor. Each of the attacker's rams takes AUTO_RAM_GATE of the
 ## counted gate (AUTO_RAM_GATE_MAX at most); each of its mangonels AUTO_MANGONEL_TOWER of the counted tower damage (all of it at
-## most). A hungry side's whole dps is cut to GameData.HUNGRY_DMG.
+## most) and AUTO_MANGONEL_WALL of the wall's worth (all of it at most). A hungry side's whole dps is cut to GameData.HUNGRY_DMG.
 ## Armour: each troop's and the hero's armour plus the side's `smithy`, against the other side's mean pierce.
-## `tune` is for tests/auto_resolve_fit.gd only: any of { weights (class weights), ram_gate, mangonel_tower, gate, tower, wall } in place of
+## `tune` is for tests/auto_resolve_fit.gd only: any of { weights (class weights), ram_gate, mangonel_tower, mangonel_wall, gate, tower, wall } in place of
 ## the data's AUTO_* values.
 static func side_strength(setup: BattleSetup, side: int, tune := { }) -> float:
 	var d: Dictionary = setup.sides[side]
@@ -37,8 +37,12 @@ static func side_strength(setup: BattleSetup, side: int, tune := { }) -> float:
 				tune.get("ram_gate", CampaignData.AUTO_RAM_GATE)
 				* _rams(setup.sides[1 - side].units),
 			)
+			var breached := minf( # a mangonel breaks the wall too (phase 7 Task 14b)
+				1.0,
+				tune.get("mangonel_wall", CampaignData.AUTO_MANGONEL_WALL) * _mangonels(setup.sides[1 - side].units),
+			)
 			t.hp = (
-				t.hp * (1.0 + tune.get("wall", CampaignData.AUTO_WALL_WEIGHT) * wall_factor(setup))
+				t.hp * (1.0 + tune.get("wall", CampaignData.AUTO_WALL_WEIGHT) * wall_factor(setup) * (1.0 - breached))
 				+ setup.gate.hp * tune.get("gate", CampaignData.AUTO_GATE_WEIGHT) * (1.0 - rammed)
 			)
 		var tower: Dictionary = GameData.UNITS.tower

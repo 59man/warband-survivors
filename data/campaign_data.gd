@@ -76,6 +76,7 @@ const AUTO_CLASS_DPS := { "inf": 1.0, "rng": 4.0, "cav": 0.5, "mage": 3.0, "sieg
 const AUTO_RAM_GATE := 0.25 # in a calculated siege each of the attacker's rams (engines that break walls) takes this share of the gate's counted hit points ...
 const AUTO_RAM_GATE_MAX := 0.75 # ... and all of them together at most this share
 const AUTO_MANGONEL_TOWER := 0.5 # in a calculated siege each of the attacker's mangonels (engines that shoot) takes this share of the towers' counted damage (all of it at most); fitted in phase 7 Task 14 (tests/auto_resolve_check.gd AUTO_MANGONEL_FIT: 0, 0.125 ... 0.5, the lowest loss_err)
+const AUTO_MANGONEL_WALL := 0.5 # ... and this share of the wall's worth (its breaches, phase 7 Task 14b; all of it at most); fitted against tests/auto_resolve_check.gd AUTO_MANGONEL_WALL_FIT: 0 -> 0.158, 0.25 -> 0.156, 0.5 and 1 -> 0.155 (all 4/4)
 # A field battle (no city attacked) has its own numbers (docs/decisions.md "Auto-resolve (phase A)" Task 15 and "Auto-resolve (phase 3)"):
 # the arena is twice as long and wide, and since phase 3 troops rout (morale), so they were re-fitted to 80 fought setups on the
 # campaign's field (a river ground gets its river, the defender holds). Sieges keep the numbers above.
@@ -234,6 +235,7 @@ const BUILDINGS := {
 		name = "Wall and gate",
 		place = false,
 		gate_hp = [0.0, 30000.0, 60000.0],
+		section_hp = [0.0, 6000.0, 9000.0], # a wall section's hit points by the wall level (x GameData.GATE_HP_SCALE and the size in battle; only a Mangonel breaks one, phase 7 Task 14b)
 		levels = [
 			{ cost = 200, turns = 3, effect = "Gate with {gate_hp} hp" },
 			{ cost = 400, turns = 4, effect = "Gate with {gate_hp} hp" },

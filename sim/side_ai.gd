@@ -28,7 +28,9 @@ static func think(sim: BattleSim, side: int) -> void:
 ## (GameData.DEFAULT_POSTS): the keep post holds the keep's yard, any other the gate post, just inside the gate (GATE_PLUG
 ## once it is broken). When the attackers inside the walls outnumber the ground defenders, or already hold the
 ## keep's yard (the clock runs), every group holds the keep's yard. Without walls everybody charges. While the gate
-## stands, infantry goes up the stairs to a ladder with attackers at its foot (_help_ladders).
+## stands, a breach (phase 7 Task 14b) takes the gate post's place, just inside the first one (ponytail: the first
+## breach only; a second one is left open). While the town is shut, infantry goes up the stairs to a ladder with
+## attackers at its foot (_help_ladders).
 ## ponytail: no hysteresis at the keep fall-back; a fight at parity inside can flip it every second.
 static func _defend(sim: BattleSim, side: int) -> void:
 	if sim.gate == null and sim.wall_spots.is_empty():
@@ -47,10 +49,13 @@ static func _defend(sim: BattleSim, side: int) -> void:
 	var gate_post := sim.gate_inside(
 		GATE_PLUG if sim.gate != null and sim.gate.dead else GATE_INFANTRY
 	)
+	if sim.gate != null and not sim.gate.dead and not sim.breaches.is_empty(): # the gate holds: plug the first breach
+		var b: Rect2 = sim.breaches[0]
+		gate_post = b.get_center() + Vector2(signf(sim.keep.pos.x - b.get_center().x), 0.0) * (b.size.x * 0.5 + GATE_PLUG)
 	for g: String in GameData.GROUPS:
 		var keep: bool = fall_back or GameData.DEFAULT_POSTS.get(g, "gate") == "keep"
 		_hold(sim, side, g, sim.keep.pos if keep else gate_post)
-	if not fall_back and sim.gate != null and not sim.gate.dead:
+	if not fall_back and sim.town_shut():
 		_help_ladders(sim, side)
 
 
@@ -86,7 +91,7 @@ static func _help_ladders(sim: BattleSim, side: int) -> void:
 
 ## While the gate stands: the infantry charges, which with ladders puts column_men of it in a file at each ladder's
 ## foot to climb (BattleSim._ladder_columns, refilled every second); the rest batters the gate (BattleSim._ladder_for),
-## ranged troops hold outside at a share of their reach from the gate and shoot the wall, cavalry waits CAV_WAIT metres out (with no infantry left outside the walls it batters the gate itself). Once it is broken or there is
+## ranged troops hold outside at a share of their reach from the gate and shoot the wall, cavalry waits CAV_WAIT metres out (with no infantry left outside the walls it batters the gate itself). Once it is broken, a breach is open or there is
 ## none: infantry and cavalry charge (through the gap) while defenders stand on the ground, then hold the keep's yard
 ## (holding it beside the defenders' own hold stalled a 2000-man siege for 15 minutes); ranged troops charge. With no
 ## melee troops left the ranged troops charge too. Siege troops (place "rear") charge from the start: they go for the standing
@@ -106,7 +111,7 @@ static func _attack(sim: BattleSim, side: int) -> void:
 				melee += 1
 		elif u.side == sim.defender and not u.on_wall:
 			ground += 1
-	if sim.gate == null or sim.gate.dead:
+	if not sim.town_shut(): # no gate, or it is down, or a breach is open
 		for g: String in GameData.class_of_place("front") + GameData.class_of_place("flank"):
 			if ground > 0:
 				sim.give_order(side, g, BattleSim.Order.CHARGE)

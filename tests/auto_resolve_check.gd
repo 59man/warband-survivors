@@ -1,7 +1,8 @@
 extends SceneTree
 ## Phase A Task 11: does a calculated battle (AutoResolve) match a fought one? Not part of the test run or selfcheck.
 ##   godot --headless --path . -s tests/auto_resolve_check.gd -- --fight=I/N     fights shard I of N (0-based) and
-##       writes build/auto_fought_I.json; run the N shards as parallel processes (a siege takes 10 to 20 s)
+##       writes build/auto_fought_I.json; run the N shards as parallel processes (a siege takes 10 to 20 s);
+##       with --only=mangonel it re-fights only the mangonel set into the shard files already there (phase 7 Task 14b)
 ##   godot --headless --path . -s tests/auto_resolve_check.gd                     reads those files, auto-resolves
 ##       the same matchups with the same seeds, prints one MATCH line each and `AUTO agree=N/24 loss_err=X`
 ## Phase B Task 5: 24 more siege matchups (56 to 79), `AUTO_SIEGE agree=N/24 loss_err=X`: village (180 Dead) and town
@@ -102,6 +103,8 @@ const ROSTER_MIXES := [
 const MANGONEL_TOWERS := 4
 const MANGONEL_EXTRA := { "mangonel": 2 }
 const MANGONEL_FIT := [0.0, 0.125, 0.25, 0.375, 0.5]
+## Task 14b: `AUTO_MANGONEL_WALL_FIT` lines score AUTO_MANGONEL_WALL values on the same set (the mangonels breach the wall).
+const MANGONEL_WALL_FIT := [0.0, 0.125, 0.25, 0.5, 1.0]
 const HELD_OUT_SIZES := [300]
 const HELD_OUT_RATIOS := [1.0, 2.0]
 const CAP := 20.0 * 60.0 * 60.0 # sim seconds
@@ -111,17 +114,23 @@ const TOWERS := 2
 
 func _initialize() -> void:
 	var fight := ""
+	var only := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--fight="):
 			fight = a.substr(8)
+		elif a.begins_with("--only="):
+			only = a.substr(7)
 	DirAccess.make_dir_recursive_absolute("build")
 	if fight != "":
 		var i := int(fight.get_slice("/", 0))
 		var n := int(fight.get_slice("/", 1))
 		var out := { }
+		var path := "build/auto_fought_%d.json" % i
+		if only == "mangonel" and FileAccess.file_exists(path): # re-fight only the mangonel set, keep the rest of the shard
+			out = JSON.parse_string(FileAccess.get_file_as_string(path))
 		var all := matchups()
 		for m in all.size():
-			if m % n != i:
+			if m % n != i or (only == "mangonel" and not all[m].get("mangonel_set", false)):
 				continue
 			var t0 := Time.get_ticks_msec()
 			out[str(m)] = SEEDS.map(
@@ -131,7 +140,7 @@ func _initialize() -> void:
 			print(
 				"fought %d %s (%.1f s)" % [m, all[m].label, (Time.get_ticks_msec() - t0) / 1000.0]
 			)
-		var f := FileAccess.open("build/auto_fought_%d.json" % i, FileAccess.WRITE)
+		var f := FileAccess.open(path, FileAccess.WRITE)
 		f.store_string(JSON.stringify(out))
 		f.close()
 		quit(0)
@@ -340,6 +349,7 @@ func _report() -> void:
 	var err := [0.0, 0.0, 0.0, 0.0, 0.0]
 	var n := [0, 0, 0, 0, 0]
 	var fit := { } # AUTO_MANGONEL_TOWER candidate -> [agreements, summed winner loss error] over the mangonel set
+	var fit_wall := { } # the same for AUTO_MANGONEL_WALL
 	var loser := { err = 0.0, fought = 0.0, calc = 0.0, n = 0 } # the beaten side of the field battles (Task 11)
 	for m in all.size():
 		if not fought.has(str(m)):
@@ -373,6 +383,17 @@ func _report() -> void:
 				r[0] += 1 if (fw * 2 > SEEDS.size()) == (_att_wins(cw2) * 2 > SEEDS.size()) else 0
 				r[1] += absf(fl - _winner_loss(cw2))
 				fit[w] = r
+			for w: float in MANGONEL_WALL_FIT:
+				var cw3: Array[Dictionary] = []
+				for s: int in SEEDS:
+					var rng3 := RandomNumberGenerator.new()
+					rng3.seed = s
+					var st3 := setup(all[m], s)
+					cw3.append(_summary(st3, AutoResolve.resolve(st3, rng3, { mangonel_wall = w })))
+				var r: Array = fit_wall.get(w, [0, 0.0])
+				r[0] += 1 if (fw * 2 > SEEDS.size()) == (_att_wins(cw3) * 2 > SEEDS.size()) else 0
+				r[1] += absf(fl - _winner_loss(cw3))
+				fit_wall[w] = r
 		agree[g] += 1 if ok else 0
 		err[g] += absf(fl - cl)
 		n[g] += 1
@@ -407,6 +428,11 @@ func _report() -> void:
 	print("AUTO_MANGONEL agree=%d/%d loss_err=%.3f" % [agree[4], n[4], err[4] / n[4]])
 	for w: float in MANGONEL_FIT:
 		print("AUTO_MANGONEL_FIT mangonel_tower=%.3f agree=%d/%d loss_err=%.3f" % [w, fit[w][0], n[4], fit[w][1] / n[4]])
+	for w: float in MANGONEL_WALL_FIT:
+		print(
+			"AUTO_MANGONEL_WALL_FIT mangonel_wall=%.3f agree=%d/%d loss_err=%.3f"
+			% [w, fit_wall[w][0], n[4], fit_wall[w][1] / n[4]]
+		)
 	print(
 		"AUTO_LOSER loser_err=%.3f fought_loss=%.3f calc_loss=%.3f n=%d"
 		% [loser.err / loser.n, loser.fought / loser.n, loser.calc / loser.n, loser.n]

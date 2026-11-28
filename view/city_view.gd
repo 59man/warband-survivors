@@ -20,11 +20,12 @@ const OPEN := "gate_open" # doors swung in while the defender's own troops pass 
 const KEEP := "keep"
 const TOWER := "tower"
 const TOWER_BROKEN := "tower_broken" # a tower a mangonel broke: no crown (BattleSim.towers, phase 7 Ruling 13)
+const WALL_BROKEN := "wall_broken" # rubble of a wall piece in a breach (BattleSim.breaches, phase 7 Task 14b)
 const DOOR := "door" # a stair door in the wall's inner face; the model's origin is on the face, its front to the town
 const WALL_LENGTH := 4.0 # metres of one wall model
 const KIT_THICKNESS := 8.0 # metres thick the wall and gate models are (CityLayouts.WALL_T); stretched across if a rect differs
 const KIT_TOWER := 6.0 # metres square the tower model is; stretched sideways (not up: its deck is at TOWER_HEIGHT) to the block
-const LINEAR: Array[String] = [WALL, GATE, BROKEN, OPEN]
+const LINEAR: Array[String] = [WALL, WALL_BROKEN, GATE, BROKEN, OPEN]
 const BROKEN_DROP := 0.4 # metres the smashed doors fall
 const DROP_TIME := 0.3 # seconds
 const DUST_TIME := 1.6 # seconds
@@ -42,7 +43,8 @@ var _material: StandardMaterial3D
 var _gate_rect := Rect2()
 var _gate_height := 0.0
 var _broken := false
-var _hidden := { } # piece to { instance index: true } of instances moved out of sight (a broken tower and its whole twin)
+var _hidden := { } # piece to { instance index: true } of instances moved out of sight (a broken tower or wall piece and its whole twin)
+var _breached: Array[Rect2] = [] # the breaches drawn (break_section)
 
 
 ## `blocks` are the setup's {rect, piece}; `gate` is {rect, ...} or empty. The gate is drawn from `gate` (shut, with its
@@ -70,6 +72,8 @@ func setup(blocks: Array[Dictionary], gate: Dictionary, doors := PackedVector2Ar
 		_add(by_piece, b.piece, b.rect, from)
 		if b.piece == TOWER:
 			_add(by_piece, TOWER_BROKEN, b.rect, from)
+		elif b.piece == WALL:
+			_add(by_piece, WALL_BROKEN, b.rect, from)
 	if not gate.is_empty():
 		_gate_rect = gate.rect
 		_add(by_piece, GATE, gate.rect, from)
@@ -96,7 +100,7 @@ func setup(blocks: Array[Dictionary], gate: Dictionary, doors := PackedVector2Ar
 		mm.instance_count = list.size()
 		for i in list.size():
 			mm.set_instance_transform(i, list[i])
-		if piece == TOWER_BROKEN: # each shows when its tower breaks
+		if piece == TOWER_BROKEN or piece == WALL_BROKEN: # each shows when its tower or section breaks
 			for i in list.size():
 				_hide(mm, piece, i)
 		var mi := MultiMeshInstance3D.new()
@@ -138,6 +142,24 @@ func break_tower(i: int) -> void:
 		_dust(Vector2(t.origin.x, t.origin.z), t.origin.y + GameData.TOWER_HEIGHT)
 
 
+## Swaps the wall pieces whose middle lies in `rect` (a breach, BattleSim.breaches) for rubble with a puff of dust.
+## Does nothing twice for one rect.
+func break_section(rect: Rect2) -> void:
+	if not _nodes.has(WALL_BROKEN) or rect in _breached:
+		return
+	_breached.append(rect)
+	var whole: Array = _transforms[WALL]
+	for i in whole.size():
+		var t: Transform3D = whole[i]
+		if rect.has_point(Vector2(t.origin.x, t.origin.z)):
+			_hide(_nodes[WALL].multimesh, WALL, i)
+			(_nodes[WALL_BROKEN] as MultiMeshInstance3D).multimesh.set_instance_transform(i, _transforms[WALL_BROKEN][i])
+			_hidden[WALL_BROKEN].erase(i)
+	if is_inside_tree():
+		var c := rect.get_center()
+		_dust(c, ground_height.call(c) + GameData.WALL_HEIGHT)
+
+
 func _hide(mm: MultiMesh, piece: String, i: int) -> void:
 	if not _hidden.has(piece):
 		_hidden[piece] = { }
@@ -170,7 +192,7 @@ func _add(by_piece: Dictionary, piece: String, rect: Rect2, from: Vector2) -> vo
 		by_piece[piece] = []
 	var list: Array = by_piece[piece]
 	var c := rect.get_center()
-	if piece == WALL:
+	if piece == WALL or piece == WALL_BROKEN:
 		var horizontal := rect.size.x > rect.size.y
 		var length := maxf(rect.size.x, rect.size.y)
 		var n := ceili(length / WALL_LENGTH)

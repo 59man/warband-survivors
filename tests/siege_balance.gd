@@ -14,6 +14,7 @@ extends SceneTree
 ## walls_hold's town and 1.5 x attacker with N Rams on top; breaks_600 counts the gates broken within 600 s. mangonels (only
 ## with --mangonels above 0, Ruling 13): the same with N Mangonels on top; towers_down = towers broken (all seeds),
 ## towers_s = median time the last tower fell (a battle that kept one counts as never; - when that is the median).
+## Task 14b: breaches = battles with a wall section broken, breach_s = median time of the first one (never as above).
 
 # About 105 units, so the assault's 2.5 x Dead army keeps the battle within GameData.MAX_BATTLE_UNITS, like a real one.
 # String keys, not `spearman = 21`: BattleSim._expand sorts the keys, and StringName keys sort by address, so the
@@ -31,7 +32,7 @@ const CASES := {
 	},
 	assault = { wall = 1, towers = 2, ratio = 2.5, target = "defender wins <= 1/5, lost_whole=0" },
 	rams = { wall = 2, towers = 4, ratio = 1.5, rams = true, target = "breaks_600 >= 3/5" },
-	mangonels = { wall = 2, towers = 4, ratio = 1.5, mangonels = true, target = "measured: towers_down, towers_s" },
+	mangonels = { wall = 2, towers = 4, ratio = 1.5, mangonels = true, target = "measured: towers_down, towers_s, breach_s" },
 }
 const GATE_TIME_TARGET := "gate_break_s 30 to 120"
 # Phase 4 Ruling 8: with ladders the assault may also be won over the wall, so lost_whole is not asked; breaks counts a
@@ -159,7 +160,7 @@ static func _linear(units: Dictionary, _hero: String) -> float:
 
 
 ## One battle: {defender_won, gate_break (seconds, -1 = never), time, towers_down, towers_s (the last tower's fall, -1 =
-## some stood)}.
+## some stood), breach (the first wall section's fall, -1 = never)}.
 static func _run(c: Dictionary, seed: int) -> Dictionary:
 	var st := BattleSetup.new()
 	st.seed = seed
@@ -196,6 +197,7 @@ static func _run(c: Dictionary, seed: int) -> Dictionary:
 	var broke := -1.0
 	var down := 0
 	var all_down := -1.0
+	var breach := -1.0
 	while not sim.over():
 		sim.step()
 		if broke < 0.0 and sim.gate != null and sim.gate.dead:
@@ -204,12 +206,15 @@ static func _run(c: Dictionary, seed: int) -> Dictionary:
 			if e.kind == "tower_break":
 				down += 1
 				all_down = sim.time if down == sim.towers.size() else -1.0
+			elif e.kind == "wall_break" and breach < 0.0:
+				breach = sim.time
 	return {
 		defender_won = sim.winner() == 0,
 		gate_break = broke,
 		time = sim.time,
 		towers_down = down,
 		towers_s = all_down,
+		breach = breach,
 	}
 
 
@@ -222,7 +227,11 @@ static func _print(name: String, runs: Array[Dictionary], c: Dictionary, target:
 	var lost_whole := 0 # defender losses with the gate never broken
 	var towers_down := 0
 	var towers_s: Array[float] = []
+	var breaches := 0
+	var breach_s: Array[float] = []
 	for r in runs:
+		breaches += 1 if r.get("breach", -1.0) >= 0.0 else 0
+		breach_s.append(r.breach if r.get("breach", -1.0) >= 0.0 else INF)
 		towers_down += int(r.towers_down)
 		towers_s.append(r.towers_s if r.towers_s >= 0.0 else INF)
 		wins += 1 if r.defender_won else 0
@@ -236,7 +245,7 @@ static func _print(name: String, runs: Array[Dictionary], c: Dictionary, target:
 	for v: int in att.values():
 		n += v
 	print(
-		"SIEGE ladders=%d rams=%d mangonels=%d case=%s wins=%d/%d gate_break_s=%s time_s=%.1f breaks=%d breaks_600=%d lost_whole=%d towers_down=%d towers_s=%s attackers=%d ratio=%.2f target=\"%s\""
+		"SIEGE ladders=%d rams=%d mangonels=%d case=%s wins=%d/%d gate_break_s=%s time_s=%.1f breaks=%d breaks_600=%d lost_whole=%d towers_down=%d towers_s=%s breaches=%d breach_s=%s attackers=%d ratio=%.2f target=\"%s\""
 		% [
 			ladders,
 			rams if c.get("rams", false) else 0,
@@ -251,6 +260,8 @@ static func _print(name: String, runs: Array[Dictionary], c: Dictionary, target:
 			lost_whole,
 			towers_down,
 			"-" if _median(towers_s) == INF else "%.1f" % _median(towers_s),
+			breaches,
+			"-" if _median(breach_s) == INF else "%.1f" % _median(breach_s),
 			n,
 			_linear(att, "") / _linear(DEFENDER, ""),
 			target,

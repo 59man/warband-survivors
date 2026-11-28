@@ -373,8 +373,10 @@ same share of a target as before; a man fighting in the line keeps his foe.
   loss; never stacked, the same kind refreshed. The war cry, the Chaplain's steadfast and the Rot Cantor's rot are
   effects.
 - **Hero abilities** (`GameData.ABILITIES`): the hero block lists them; the Captain keeps one, the war cry.
-- **Siege troops:** an engine (the Ram) hits only the gate, takes a quarter of arrow damage, never fights or routs and
-  is lost with a beaten side; a sapper (the Gravedigger) hits a gate six times harder and builds ladders three times
+- **Siege troops:** an engine hits only structures, never fights or routs and is lost with a beaten side: the Ram
+  batters only the gate and takes a quarter of arrow damage; a shooting engine (the Mangonel) breaks the nearest tower,
+  then the wall section nearest it (a breach, a way in for both sides like an open gate; men on it drop into the rubble,
+  hurt), then the gate; a sapper (the Gravedigger) hits a gate six times harder and builds ladders three times
   faster. Under Charge siege troops go for the standing gate first.
 
 **Charge bonus.**

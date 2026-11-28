@@ -150,6 +150,35 @@ static func wall_rects(l: Dictionary, top: float, bottom: float) -> Array[Rect2]
 	]
 
 
+## The breakable sections of the wall of layout `l` from y `top` to y `bottom` (relative to the city centre, as
+## wall_rects), sorted by y (phase 7 Task 14b). Each stretch of wall between the ends, the gate and the blocks of the
+## first `tower_count` tower places (only their y extent counts) is cut into maxi(1, roundi(length /
+## GameData.WALL_SECTION)) sections of near equal length, the cuts inside a stretch on even metres (the 2 m nav grid).
+## A section is as thick as the wall.
+static func section_rects(l: Dictionary, top: float, bottom: float, tower_count: int) -> Array[Rect2]:
+	var g := gate_rect(l)
+	var stops: Array[float] = [top, g.position.y, g.end.y, bottom]
+	for y: float in l.towers.slice(0, tower_count):
+		stops.append(y - TOWER_SIZE / 2.0)
+		stops.append(y + TOWER_SIZE / 2.0)
+	stops.sort()
+	var out: Array[Rect2] = []
+	var i := 0
+	while i + 1 < stops.size():
+		var a := stops[i]
+		var b := stops[i + 1]
+		if b - a > 0.0:
+			var n := maxi(1, roundi((b - a) / GameData.WALL_SECTION))
+			var from := a
+			for k in range(1, n):
+				var cut := snappedf(a + (b - a) * k / n, 2.0)
+				out.append(Rect2(g.position.x, from, WALL_T, cut - from))
+				from = cut
+			out.append(Rect2(g.position.x, from, WALL_T, b - from))
+		i += 2
+	return out
+
+
 ## The block of the tower at `y` along the wall of layout `l`: its inner face lines up with the wall's, it juts
 ## TOWER_SIZE - WALL_T metres out west.
 static func tower_rect(l: Dictionary, y: float) -> Rect2:

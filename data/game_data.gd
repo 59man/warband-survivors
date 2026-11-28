@@ -1108,6 +1108,20 @@ const UNITS := {
 		structure = true,
 		top = 10.0,
 	},
+	# A wall section (phase 7 Task 14b): a structure like a tower that never shoots; only a Mangonel hits it
+	# (BattleSim._engine_mark). Its hit points are CampaignData.BUILDINGS.wall.section_hp; broken, it is a breach.
+	"section": {
+		name = "Wall section",
+		faction = "",
+		cls = "structure",
+		hp = 1.0,
+		dmg = 0.0,
+		reach = 0.0,
+		attack_time = 1.0,
+		speed = 0.0,
+		radius = CityLayouts.WALL_T / 2.0, # a boulder lands within the wall's thickness of its middle
+		structure = true,
+	},
 }
 
 ## Names of the game and the factions (owner's picks 2026-11-14, docs/decisions.md "Names and screens"). One place each.
@@ -1380,6 +1394,10 @@ const WALL_HEIGHT := 5.3
 const TOWER_HEIGHT := 9.4
 const WALL_SPACING := 1.2
 const WALL_RANKS := 2
+## Phase 7 Task 14b: a wall stretch is cut into breakable sections about WALL_SECTION metres long (CityLayouts.section_rects);
+## a defender standing on a section when it breaks drops into the rubble and loses BREACH_FALL of its hit points (never dies of it).
+const WALL_SECTION := 12.0
+const BREACH_FALL := 0.25
 ## Where a siege defender's groups start (BattleSim._take_posts) and where the computer defender keeps them: "walls"
 ## (only WALL_GROUPS; the rest, or with no walls, take "gate"), "gate" (hold just inside the gate) or "keep" (hold the
 ## keep's yard). A person's defender starts the same and moves them with BattleSim.deploy_line.

@@ -968,7 +968,7 @@ static func _siege_help() -> String:
 	)
 	var tower: Dictionary = GameData.UNITS.tower
 	t += _wrap(
-		"Towers on the wall shoot the nearest enemy within %d m, %d damage every %s s; only an engine that shoots breaks one: it shoots no more, its men stay, and it stands whole again after the battle."
+		"Towers on the wall shoot the nearest enemy within %d m, %d damage every %s s; only an engine that shoots breaks one: it shoots no more, its men stay, and it stands whole again after the battle, as the walls do."
 		% [
 			tower.reach,
 			tower.dmg,
@@ -997,9 +997,10 @@ static func _siege_troops_help() -> String:
 			sappers.append("%s x%s" % [d.name, String.num(d.gate_mult)])
 	var t := ""
 	if not engines.is_empty():
-		t += "Engines: %s hit only towers and gates and do not fight: a side with only engines left is beaten and loses them. " % ", ".join(engines)
+		t += "Engines: %s hit only towers, walls and gates and do not fight: a side with only engines left is beaten and loses them. " % ", ".join(engines)
 	if not throwers.is_empty():
-		t += "Shooting engines, %s: the nearest tower first, then the gate; under Charge they stand just beyond a tower's reach. " % ", ".join(throwers)
+		t += "Shooting engines, %s: the nearest tower first, then the wall section nearest them, then the gate; under Charge they stand just beyond a tower's reach. " % ", ".join(throwers)
+		t += "A broken section is a breach, a way in for both sides like an open gate: men on it drop into the rubble and lose %d %% of their health, a ladder on it falls. " % roundi(GameData.BREACH_FALL * 100.0)
 	if not sappers.is_empty():
 		t += "Blows on the gate: %s. " % ", ".join(sappers)
 	return _wrap(t + "Under Charge siege troops go for the standing gate first; then engines stand still, and defending engines hold the keep.")
