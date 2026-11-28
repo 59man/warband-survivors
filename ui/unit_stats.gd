@@ -125,7 +125,7 @@ static func rows(key: String, side: int, sim: BattleSim, selected := -1) -> Arra
 	if d.get("breaks_walls", false):
 		out.append(["Walls", "breaks them", "ram"])
 	if d.get("ranged_in", 1.0) != 1.0:
-		out.append(["Roof", "arrows x" + _n(d.ranged_in), "shield"])
+		out.append(["Roof", "arrows x" + String.num(d.ranged_in, 2), "shield"])
 	if d.get("gate_mult", 1.0) != 1.0:
 		out.append(["Gate dmg", "x" + _n(d.gate_mult), "sword"])
 	if d.get("ladder_work", 1.0) != 1.0:

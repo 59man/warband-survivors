@@ -572,3 +572,7 @@ promoted", Kind "Crossbow", pierces 2, Dmg vs Infantry +2.2 green, vs Cavalry -1
 Ladders "counts as 0 men". `b_help7.png`: the Classes and mages page fits. `glyphs.png`: all 47 kinds at 48 and 18 px, the new
 ones read at 18 px (the crossbow is the least clear: a bow with a bolt).
 - Selfcheck `build/sc_t10.log`: TESTS passed=1169 failed=0, eight scripted battles as at Task 6 (roster 123.3 s, field 69.2 s), CAMPAIGN seed=1 as at Task 6, last line `exit=0`.
+
+**Review (main session, 2026-11-28).** Screenshots looked at (Lamp Sister card under the top bar, help page 7 fits).
+One fix: the Ram's Roof row read "arrows x0.2" (one decimal of 0.25); it now prints two decimals, test in
+`test_unit_stats` (26/26).
