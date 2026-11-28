@@ -851,3 +851,30 @@ Scripted campaigns after the Part 2 review fixes (`--seed=1`, winner and turn; f
 - fixed map: the Dead take the bot's home at turn 7 (after Task 12: no winner at turn 81).
 - The bot hoards gold and marches every 6 turns, so this says the computer is hard on a passive player, not how a person fares.
   Balance is the owner's call (his play task for phases 6 and 7).
+
+## Roster (phase 7 Part 1, 2026-11-28)
+
+Built on `phase-7` (plan `docs/plans/phase-7-roster.md`, notes `docs/plans/phase-7-notes.md`). Measured numbers:
+
+- **Mages** (`tests/mage_check.gd`, target 3 or 4 wins of 5 per mage): mend 4/5, steadfast 3/5, grave_fire 4/5, rot 4/5;
+  grave_fire against the Ghoul swarm 3/5. `ai_dps` measured in battle units; mend counts half (6.0 of a measured 11 to 12
+  health/s), or the healers' side closes too early (1/5 at full). Steadfast radius 9 m, grave_fire 3.25 m.
+- **Rams** (`tests/siege_balance.gd --rams=2`): one ram breaks a level 1 gate in 193.6 s including the march (target 150
+  to 210 s); 1.5 x attacker with 2 rams breaks the gate 5/5 (median 167.6 s); walls_hold 5/5, no_walls 0/5 unchanged.
+  A ram's count is never scaled with the battle size; its blow is (the gate's hp is), so one ram takes as long at every
+  size.
+- **Auto-resolve** (Task 11, section "Auto-resolve (phase 7)" above): AUTO 23/24, AUTO_HOLDOUT 29/32, AUTO_ROSTER 4/8
+  (target 6/8 missed: three of the four misses are sieges the attacker wins where the formula has the walls hold, the
+  miss phases A and B had; loss_err 0.18 meets <= 0.20).
+- **Frame time** (`--size=1.99 --profile`, nothing else running): field 13.18 / 13.22 ms (limit 13.6, baseline 12.4);
+  the `roster` preset with every type of both sides 12.12 ms (limit 13.4).
+- **Campaign**: fixed map seed 1 unchanged (`turns=7 result=loss`, the bot loses its home at turn 7, an open balance
+  question); medium map seed 1 runs to turn 50 (the Dead win). The computer builds barracks 2 to promote, a sanctum and a
+  workshop in its muster city, mages up to 5 % of its men (`AI.mage_share`), siege troops up to 2 batches per city.
+- Open for the owner: the Longbowman (90 m) outranges a tower (80 m) (`docs/user_task.md` 28 item 9); a 150-man Humans
+  army with 3 Lamp Sisters and 2 rams took a 300-Dead town losing no men in all 3 auto-resolve seeds (setup 85). Probed:
+  not a bug (the Dead engage at the gate and in the yard, 24,446 hits land) but balance: a Ghoul's hit is about 1 health
+  against a Spearman's 1105, spread over the whole line, and the three sisters heal about 80 health/s in that long melee
+  (26 each, twice the 11.8 measured in an open fight), 61 % of the damage taken; the lowest man stays above 60 %. Without
+  the sisters the same army loses 31 men (21 %). Mend's `ai_dps` undercounts it in a long siege melee. If that is
+  unwanted: a cap or falling return on mend, or Ghouls that focus their hits (owner's call, after playing).
