@@ -251,6 +251,9 @@ grey-rectangle town plan, plain battle ground).
   him the clarification questions first.** Task 15 started (tier-careful, worktree `p7-t15` from a595ff1) beside 14.
   Owner asked if AniCraft (2D vector animation, Adobe Animate clone, Rust) helps animate map/UI: answer given, Godot
   tweens/shaders first; AniCraft only for hand-drawn frame effects later.
+  Owner asked how animations will be done: answered (units = scripted Blender skeletons baked to vertex-animation
+  textures via OpenVAT in phase 10, design.md 12.2; map/UI = Godot tweens and shaders; effects = particles). Ask him
+  in the phase D questions: map animations (marching pins, banners, smoke) in D, and an early unit-animation test?
   **NEXT ACTION:** check + merge 13d and 14 into `phase-7`; then 15 quick battle builder (tier-careful); then 16 close
   (Part 2 review, merge, owner play task for phase 7).
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
