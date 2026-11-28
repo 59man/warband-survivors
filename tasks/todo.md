@@ -256,6 +256,9 @@ grey-rectangle town plan, plain battle ground).
   in the phase D questions: map animations (marching pins, banners, smoke) in D, and an early unit-animation test?
   Owner 2026-11-28: no parry / block mechanic for now; shields stay a stat bonus (rule unchanged: front arrows reduced).
   Animations (phase 10): timed hit reactions, no physics collision, no shield-facing block animations for now.
+  **Task 15 MERGED into `phase-7` (788c1a9)**: quick battle army builder (14 tests, selfcheck 1216 exit 0; shots
+  `build/shots/t15/` in `p7-t15`, looked at). Differs: info line instead of tooltips; a built siege is always the
+  town layout, right side holds. 14 still finishing in `p7-t14` (told to merge phase-7 788c1a9 before reporting).
   **NEXT ACTION:** check + merge 13d and 14 into `phase-7`; then 15 quick battle builder (tier-careful); then 16 close
   (Part 2 review, merge, owner play task for phase 7).
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
