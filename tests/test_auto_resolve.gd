@@ -315,3 +315,14 @@ func test_a_charger_is_no_ram() -> void:
 	var with_chargers := AutoResolve.side_strength(st, 1)
 	st.sides[0].units = { spearman = 1 }
 	T.near(AutoResolve.side_strength(st, 1), with_chargers, with_chargers * 0.0001, "same gate")
+
+
+## Review fix L4: a beaten side loses its engines in a calculated field battle too (a fought one does: BattleSim.result).
+func test_the_loser_of_a_field_battle_loses_its_engines() -> void:
+	var st := _setup({ spearman = 100 }, { spearman = 40, ram = 8 })
+	for seed in range(1, 6):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = seed
+		var r := AutoResolve.resolve(st, rng)
+		T.eq(r.winner, 0, "the spearmen win")
+		T.eq(r.survivors[1].get("ram", 0), 0, "no ram survives the loss")

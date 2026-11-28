@@ -384,10 +384,10 @@ static func _capped(c: Campaign, faction: int, city: int, key: String) -> bool:
 		for k: String in all:
 			mages += all[k] if GameData.UNITS[k].has("spell") else 0
 		return mages + Campaign.batch(key) > CampaignData.AI.mage_share * Campaign.men(all)
-	if u.cls == "siege":
+	if GameData.place_of(u.cls) == "rear": # the siege class
 		var held := 0
 		for k: String in c.state.cities[city].garrison:
-			held += c.state.cities[city].garrison[k] if GameData.UNITS[k].cls == "siege" else 0
+			held += c.state.cities[city].garrison[k] if GameData.place_of(GameData.UNITS[k].cls) == "rear" else 0
 		return held >= CampaignData.AI.rams * Campaign.batch(key)
 	return false
 
@@ -539,7 +539,7 @@ static func _threat_steps(c: Campaign, city: int, faction: int) -> int:
 static func _sortie_units(garrison: Dictionary) -> Dictionary:
 	var units := { }
 	for k: String in garrison.keys():
-		var home := 0 if GameData.UNITS[k].cls == "siege" else roundi(garrison[k] * CampaignData.AI.keep_home) # engines and sappers go with the army
+		var home := 0 if GameData.place_of(GameData.UNITS[k].cls) == "rear" else roundi(garrison[k] * CampaignData.AI.keep_home) # engines and sappers go with the army
 		var sent: int = garrison[k] - home
 		if sent > 0:
 			units[k] = sent

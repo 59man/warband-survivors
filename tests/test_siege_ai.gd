@@ -317,3 +317,23 @@ func test_riders_batter_when_the_only_infantry_is_in_the_town() -> void:
 		s.gate.hp < s.gate.max_hp,
 		"the riders battered it (%.0f / %.0f)" % [s.gate.hp, s.gate.max_hp],
 	)
+
+
+## Review fix H1: mages stand in the "back" place, but one Lamp Sister's short reach must not pull every bow to the wall:
+## each class holds at RANGE_FRACTION of its own reach.
+func test_mages_do_not_pull_the_archers_to_the_wall() -> void:
+	var dist := []
+	for mages in [0, 4]:
+		var army := { archer = 40, spearman = 10 }
+		if mages > 0:
+			army["lamp_sister"] = mages
+		var s := siege(army, { archer = 8, spearman = 10 })
+		iron_gate(s)
+		run(s, 150)
+		var c := s.gate_rect.get_center()
+		var sum := 0.0
+		var archers := living(s, 0, "rng")
+		for u in archers:
+			sum += u.slot.distance_to(c)
+		dist.append(sum / maxf(archers.size(), 1))
+	T.near(dist[0], dist[1], 3.0, "archers' slots with / without mages: %.1f / %.1f m from the gate" % [dist[0], dist[1]])

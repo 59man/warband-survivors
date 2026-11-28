@@ -705,3 +705,51 @@ Dead's convention for non-Human factions); the team colour is recoloured per sid
   before their data exists (one Colossus per side). `tests/test_unit_models.gd`: `test_beasts_models_exist` over a fixed list
   of the ten keys (plain and `_ss` model, one surface, on the ground, 1 to 7 m high). Task 13 switches to `GameData.UNITS`.
 - Merge note: Task 13c adds its block in the same spot (above the final `main()`); keep both blocks.
+
+
+## Part 1 review fixes
+
+Findings of the whole-Part-1 review, fixed on branch `p7-fix`. Each has a test written red first (L1 and L6 excepted, below).
+
+- **H1 Mages pulled the computer's siege archers to the wall.** `SideAI._attack` took `reach` as the shortest reach of every
+  "back" class; mages (reach 25) set where every bow stood. Now `reach` is a dictionary class to shortest reach, and each
+  class holds at `RANGE_FRACTION * reach[class]`. Test `test_siege_ai.gd::test_mages_do_not_pull_the_archers_to_the_wall`
+  (siege preset set-up, attacker computer, 5 s): archers' slots from the gate **61.7 m with no mages / 22.1 m with 4 Lamp Sisters
+  before**, equal after (tolerance 3 m).
+- **M1 The war cry (and Steadfast, Rot) sped up engines.** `BattleSim.apply_effect` now returns at once for `u.engine` and
+  `u.structure`, so every source respects "engines are never buffed". Test `test_effects.gd::test_no_effect_reaches_an_engine_or_a_structure`
+  (ram `fx` empty, `fx_attack` 1.0 instead of 0.5; a spearman still gets it).
+- **L1 `ability_waits` reset.** `use_ability` appended with `resize(k + 1); fill(0.0)`, which zeroed the other abilities' waits.
+  Now `while size <= k: append(0.0)`. The only hero has one ability, so the bug cannot be reached with real data (a test of
+  `k` >= size needs a second ability, and `GameData.UNITS` is a const): `test_using_an_ability_keeps_the_other_waits` guards the
+  neighbouring case (waits `[0, 9]`, use ability 0, ability 1 keeps 9). It was green before, too.
+- **L2 Help sentence.** "Defending a town: a line that starts on a wall or tower puts ..." is built from `GameData.WALL_GROUPS`
+  and `GROUP_NAMES` (now "infantry, ranged and mages"). Test `test_help_pages.gd::test_the_wall_sentence_names_every_wall_group`
+  (the sentence after "Defending a town:" names every wall group; red: "mage").
+- **L3 A healer's spell counted as shooting power** in `_field`'s outshot rule. New `SideAI._shots(u)`: 0 for a mage whose
+  spell kind is in `BattleSim.OWN_SPELLS` (heal, buff), else `_dps(u)` (a grave fire or a rot hurts, so it counts). Test
+  `test_field_ai.gd::test_a_healers_spell_is_no_shots_in_the_outshot_rule` (30 spearmen + 30 Lamp Sisters against 60
+  spearmen + 2 archers: stance "hold" before, "advance" after).
+- **L4 Auto-resolve kept engines.** `AutoResolve.keep_of(key, n, field)` is 0 for an engine, as in `BattleSim.result` (a beaten
+  side's engines are lost). Test `test_auto_resolve.gd::test_the_loser_of_a_field_battle_loses_its_engines` (8 rams, 2 survived
+  before, 0 after, five seeds).
+- **L5 Frame time.** `SimUnit.mage` (`spell != ""`, set in `from_data`) replaces the string compares in `_update` (twice per unit
+  per step), `_think`, `_update_up`, `_is_rng` and `SideAI._dps`; `_set_mods` uses locals and writes `_speed` once; the engine's
+  "only push off smaller own troops" test left the shared `_crowd_push` hot loop for its own copy `_engine_push` (the loop is the
+  inner loop of every think). The bool alone changed nothing measurable (the compare was cheap); the crowd loop was worth about
+  0.15 ms. `--profile` field, `--size=1.99 --seed=1`, run in turns on a machine with other Godot jobs (noise about 0.2 ms):
+  phase-6 code (`9a00148`) 12.5 to 12.8 ms, Part 1 head before the fix 13.0 to 13.3 ms, after 12.85 to 13.15 ms (limit 13.6);
+  roster 11.9 to 12.0 ms before and after. Not all of the +0.5 ms drift is recovered: `think` 8.55 to 8.95 ms, `orders` 0.36
+  to 0.43 ms, `move` 2.85 to 2.96 ms (class and place lookups per AI think, `fx_*` multiplies, the engine branches). A skip of
+  `_set_mods` in `_think` when ground and shape are unchanged was rejected: `_rout` and the rally change `u.shape` without it, so
+  the result would not be bit-identical. Bit-identical check: `BATTLE` lines of field and roster (winner, time, survivors)
+  are the same before and after.
+- **L6 Hard-coded `"siege"` in `CampaignAI`.** `_capped` (twice) and `_sortie_units`
+  ask `GameData.place_of(cls) == "rear"` (the siege class's place) instead of `cls == "siege"`. Behaviour unchanged (covered by
+  `test_ai_caps_its_mages_and_its_rams`, `test_a_sortie_takes_the_siege_troops_whole`); no extra test. `AutoResolve`'s `tune` stays.
+
+**After the fixes**: `tests/siege_balance.gd -- --rams=2 --cases=rams` (the other cases take over 3 min a battle on this machine, and
+have no mages or buffs, so none of the fixes touches them): `SIEGE ladders=0 rams=2 case=rams wins=0/5 gate_break_s=167.6 time_s=221.6
+breaks=5 breaks_600=5 lost_whole=0 attackers=1010 ratio=1.50`, the same as at Task 5. Self-check `build/sc_fix.log`: `TESTS passed=1180
+failed=0`, the eight scripted battles with the winners and times of Task 11 (skirmish 147.3 s, last_stand 65.7 s, mirror 139.1 s,
+field 69.2 s, siege 151.3 s, defence 900.0 s, crossing 174.4 s, roster 123.3 s), the same `CAMPAIGN` line, `exit=0`.

@@ -112,10 +112,10 @@ static func _totals(
 	return t
 
 
-## What the loser of a battle keeps of `n` troops of one type: in a field battle AUTO_ROUT_KEEP of them, rounded down
-## (the routed army marches off, Campaign._retreat); in a siege none.
-static func keep_of(n: int, field: bool) -> int:
-	return floori(n * CampaignData.AUTO_ROUT_KEEP) if field else 0
+## What the loser of a battle keeps of `n` troops of type `key`: in a field battle AUTO_ROUT_KEEP of them, rounded down
+## (the routed army marches off, Campaign._retreat); in a siege none; engines are always lost (BattleSim.result).
+static func keep_of(key: String, n: int, field: bool) -> int:
+	return floori(n * CampaignData.AUTO_ROUT_KEEP) if field and not GameData.UNITS[key].get("engine", false) else 0
 
 
 ## A troop's hit points count (morale / MORALE.default) to AUTO_MORALE_POWER in a field battle: troops that rout early (the Dead's
@@ -148,7 +148,7 @@ static func resolve(setup: BattleSetup, rng: RandomNumberGenerator, tune := { })
 		var dead := { }
 		for key: String in d.units:
 			var n: int = d.units[key]
-			var lost: int = floori(n * share) if i == r.winner else n - keep_of(n, field)
+			var lost: int = floori(n * share) if i == r.winner else n - keep_of(key, n, field)
 			if lost > 0:
 				dead[key] = lost
 			if d.units[key] - lost > 0:

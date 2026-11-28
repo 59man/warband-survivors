@@ -94,14 +94,14 @@ static func _help_ladders(sim: BattleSim, side: int) -> void:
 static func _attack(sim: BattleSim, side: int) -> void:
 	_order_place(sim, side, "rear", BattleSim.Order.CHARGE)
 	var melee := 0
-	var reach := INF # the shortest reach of the classes that stand back (the ranged)
+	var reach := { } # class to the shortest reach of its units, for the classes that stand back (the ranged, the mages)
 	var ground := 0 # living defenders not on a wall
 	for u in sim.units:
 		if u.dead or u.structure:
 			continue
 		if u.side == side:
 			if GameData.place_of(u.cls) == "back":
-				reach = minf(reach, u.reach)
+				reach[u.cls] = minf(reach.get(u.cls, INF), u.reach)
 			elif u.cls != "hero" and not u.engine:
 				melee += 1
 		elif u.side == sim.defender and not u.on_wall:
@@ -127,13 +127,13 @@ static func _attack(sim: BattleSim, side: int) -> void:
 			_order_place(sim, side, "flank", BattleSim.Order.CHARGE)
 		if melee == 0:
 			_order_place(sim, side, "back", BattleSim.Order.CHARGE)
-		elif reach < INF:
-			for g: String in GameData.class_of_place("back"): # reach is to the wall-top, the middle of the wall
+		else:
+			for g: String in reach: # each class at a share of its own reach (to the wall-top, the middle of the wall)
 				_hold(
 					sim,
 					side,
 					g,
-					sim.gate_outside(RANGE_FRACTION * reach - CityLayouts.WALL_T * 0.5),
+					sim.gate_outside(RANGE_FRACTION * reach[g] - CityLayouts.WALL_T * 0.5),
 				)
 
 
@@ -177,8 +177,13 @@ static func power(sim: BattleSim, side: int) -> float:
 
 ## One unit's damage per second times its class weight (GameData.AI_CLASS_DPS); a mage counts its spell's `ai_dps`.
 static func _dps(u: SimUnit) -> float:
-	var dps: float = GameData.SPELLS[u.spell].ai_dps if u.spell != "" else u.dmg / u.attack_time
+	var dps: float = GameData.SPELLS[u.spell].ai_dps if u.mage else u.dmg / u.attack_time
 	return dps * GameData.AI_CLASS_DPS.get(u.cls, 1.0)
+
+
+## One unit's ranged damage per second for the outshot rule: a heal or a buff (BattleSim.OWN_SPELLS) hurts nobody.
+static func _shots(u: SimUnit) -> float:
+	return 0.0 if u.mage and GameData.SPELLS[u.spell].kind in BattleSim.OWN_SPELLS else _dps(u)
 
 
 ## `side`'s power over every other side's; INF against nobody (0 for a side with no power).
@@ -225,7 +230,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 				own_c += u.pos
 				if u.ranged:
 					own_reach = maxf(own_reach, u.reach)
-					own_shots += _dps(u)
+					own_shots += _shots(u)
 				elif GameData.place_of(u.cls) == "front": # riders alone cannot hold a line: with no infantry the side charges
 					melee += 1
 		else:
@@ -233,7 +238,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 			foe_c += u.pos
 			if u.ranged:
 				foe_reach = maxf(foe_reach, u.reach)
-				foe_shots += _dps(u)
+				foe_shots += _shots(u)
 	if own_n == 0:
 		return # nobody to steer (the hero is not)
 	var s := sim.sides[side]

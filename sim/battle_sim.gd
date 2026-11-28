@@ -338,7 +338,7 @@ func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 	_pos.append(u.pos)
 	_dead.append(0)
 	_side.append(side)
-	_is_rng.append(1 if u.cls == "rng" or u.spell != "" else 0) # cavalry hunts shooters and mages (CAV_PREFERS_RANGED)
+	_is_rng.append(1 if u.cls == "rng" or u.mage else 0) # cavalry hunts shooters and mages (CAV_PREFERS_RANGED)
 	_rad.append(u.radius)
 	_wall.append(0)
 	if u.cls in GameData.GROUPS:
@@ -794,9 +794,8 @@ func use_ability(side: int, k := 0) -> bool:
 	if k < 0 or k >= keys.size():
 		return false
 	var a: Dictionary = GameData.ABILITIES[keys[k]]
-	if s.ability_waits.size() <= k:
-		s.ability_waits.resize(k + 1)
-		s.ability_waits.fill(0.0)
+	while s.ability_waits.size() <= k: # a new ability starts ready; the others keep their waits
+		s.ability_waits.append(0.0)
 	s.ability_waits[k] = a.wait
 	var r2: float = a.radius * a.radius
 	for u in units:
@@ -814,7 +813,7 @@ func ability_wait(side: int, k: int) -> float:
 ## Puts effect `key` (GameData.EFFECTS) on `u`: a new kind is added, one it already carries gets its time refreshed (no
 ## stacking); different kinds multiply (SimUnit.refresh_fx). `_fx_units` keeps the carriers in id order.
 func apply_effect(u: SimUnit, key: String) -> void:
-	if u.dead:
+	if u.dead or u.engine or u.structure: # engines and gates are never buffed (the war cry, a mage's spell, a rot)
 		return
 	if u.fx.is_empty():
 		_fx_units.append(u)
@@ -1106,12 +1105,12 @@ func _update(u: SimUnit) -> void:
 			and (u.mode == Mode.FREE or (u.mode == Mode.FORMATION and not u.ranged))
 		):
 			vel = u.pos.direction_to(t.pos if via == Vector2.INF else via) * speed
-		if u.cooldown <= 0.0 and dist <= rch + t.radius and u.spell == "":
+		if u.cooldown <= 0.0 and dist <= rch + t.radius and not u.mage:
 			if not u.ranged or can_shoot(u, t):
 				_hit(u, t)
 			else:
 				_reshoot(u)
-	if u.spell != "" and u.cooldown <= 0.0:
+	if u.mage and u.cooldown <= 0.0:
 		var cast := not u.routed and _cast(u) # a mage casts first; it stabs only when it has nothing to cast
 		if not cast and t != null and hits_melee(u, t):
 			_hit(u, t)
@@ -1146,7 +1145,7 @@ func _update_up(u: SimUnit, t: SimUnit) -> void:
 		_walk_wall(u, t)
 	elif u.pos.distance_to(u.slot) > GameData.SLOT_TOLERANCE:
 		_walk_wall(u, null)
-	elif u.spell != "": # a mage casts from its wall place
+	elif u.mage: # a mage casts from its wall place
 		if t != null and t.pos != u.pos:
 			u.facing = u.pos.direction_to(t.pos)
 		if u.cooldown <= 0.0 and not u.routed:
@@ -1205,13 +1204,12 @@ func _update_tower(t: SimUnit) -> void:
 
 
 func _set_mods(u: SimUnit) -> void:
-	_speed[u.id] = u.speed * u.mods.get("speed", 1.0) * (
-		u.mods.get("cav_speed", 1.0) if u.cls == "cav" else 1.0
-	)
+	var m := u.mods # locals and one write each: this runs at every think of every unit
+	var sp: float = u.speed * m.get("speed", 1.0) * (m.get("cav_speed", 1.0) if u.cls == "cav" else 1.0)
 	if u.shape != "line":
-		_speed[u.id] *= GameData.SHAPES[u.shape].get("speed", 1.0)
-	_speed[u.id] *= u.fx_speed
-	_reach[u.id] = u.reach * (u.mods.get("range", 1.0) if u.ranged else 1.0) * u.fx_reach
+		sp *= GameData.SHAPES[u.shape].get("speed", 1.0)
+	_speed[u.id] = sp * u.fx_speed
+	_reach[u.id] = u.reach * (m.get("range", 1.0) if u.ranged else 1.0) * u.fx_reach
 
 
 ## A shot is ready but its line is blocked by a wall: aim at the nearest enemy it can shoot instead (fires next step), or,
@@ -2452,7 +2450,7 @@ func _think(u: SimUnit) -> void:
 			and not inner.has_point(t.pos) and u.pos.distance_to(t.pos) > rch + t.radius
 		):
 			u.target = null
-		if u.target != null and u.spell != "" and GameData.SPELLS[u.spell].kind in OWN_SPELLS:
+		if u.target != null and u.mage and GameData.SPELLS[u.spell].kind in OWN_SPELLS:
 			_follow_fight(u)
 	_push[u.id] = _crowd_push(u)
 	if morale_on and u.max_morale > 0.0 and (_step_index + u.id) % THINK_EVERY == 0:
@@ -2661,6 +2659,8 @@ func _spell_event(u: SimUnit, t: SimUnit, radius: float, amount: float, harm := 
 ## Push away from the overlapping units of `u`'s side on the same level (the ground, a wall-top or a ladder). Also
 ## counts the foes and friends (not itself) in the 3x3 cells round it into _near_foes / _near_friends.
 func _crowd_push(u: SimUnit) -> Vector2:
+	if u.engine:
+		return _engine_push(u)
 	var push := Vector2.ZERO
 	var c := _cell(u.pos, CELL)
 	var id := u.id
@@ -2669,7 +2669,6 @@ func _crowd_push(u: SimUnit) -> Vector2:
 	var rad := u.radius
 	var level := _wall[id]
 	var walled := _walled # locals: the loop below is hot
-	var heavy := u.engine # own troops smaller than an engine make way for it (they are pushed off it); it rolls on
 	var foes := 0
 	var friends := 0
 	for x in range(maxi(c.x - 1, 0), mini(c.x + 2, _gw)):
@@ -2686,7 +2685,43 @@ func _crowd_push(u: SimUnit) -> Vector2:
 				friends += 1
 				var d := pos - _pos[o]
 				var m := rad + _rad[o]
-				if d.length_squared() < m * m and (not heavy or _rad[o] >= rad):
+				if d.length_squared() < m * m:
+					push += (d.normalized()
+						if d != Vector2.ZERO
+						else Vector2.RIGHT.rotated(rng.randf() * TAU))
+	_near_foes = foes
+	_near_friends = friends
+	return push
+
+
+## _crowd_push for an engine: own troops smaller than it make way for it (they are pushed off it); it rolls on. A copy of
+## the loop of _crowd_push with that one extra test, so the hot loop of every other unit does not carry it.
+func _engine_push(u: SimUnit) -> Vector2:
+	var push := Vector2.ZERO
+	var c := _cell(u.pos, CELL)
+	var id := u.id
+	var side := u.side
+	var pos := u.pos
+	var rad := u.radius
+	var level := _wall[id]
+	var walled := _walled # locals: the loop below is hot
+	var foes := 0
+	var friends := 0
+	for x in range(maxi(c.x - 1, 0), mini(c.x + 2, _gw)):
+		for y in range(maxi(c.y - 1, 0), mini(c.y + 2, _gh)):
+			var i := _ghead[y * _gw + x]
+			while i != -1:
+				var o := i
+				i = _gnext[i]
+				if o == id or _dead[o] or (walled and _wall[o] != level):
+					continue
+				if _side[o] != side:
+					foes += 1
+					continue
+				friends += 1
+				var d := pos - _pos[o]
+				var m := rad + _rad[o]
+				if d.length_squared() < m * m and _rad[o] >= rad:
 					push += (d.normalized()
 						if d != Vector2.ZERO
 						else Vector2.RIGHT.rotated(rng.randf() * TAU))
