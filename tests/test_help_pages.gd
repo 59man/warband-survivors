@@ -180,3 +180,11 @@ func test_the_campaign_help_names_the_roster_buildings_and_units() -> void:
 		T.ok(t.contains(String(CampaignData.BUILDINGS[b].name).to_lower()) or t.contains(CampaignData.BUILDINGS[b].name), "names the %s" % b)
 	for w in ["Promote", "Ram", "Gravedigger"]:
 		T.ok(t.contains(w), "mentions " + w)
+
+
+## Review fix L2: the town-defence sentence of the help names every class of GameData.WALL_GROUPS.
+func test_the_wall_sentence_names_every_wall_group() -> void:
+	var t := BattleHud.help_text().replace("\n", " ")
+	t = t.substr(t.find("Defending a town:"), 200)
+	for g: String in GameData.WALL_GROUPS:
+		T.ok(t.contains(GameData.GROUP_NAMES[g].to_lower()), "the help names the wall group %s" % g)

@@ -691,7 +691,12 @@ static func _counters_help() -> String:
 	o += "BEFORE THE BATTLE: it starts paused, the zone where you may stand is outlined. Select troops, then right click to place\n"
 	o += "them at the point or right drag a line to place them along it; the formation keys and plates work too (with nothing\n"
 	o += "selected they shape the whole army). Start begins the battle. Defending a town: a line that starts on a wall or tower\n"
-	o += "puts ranged troops and infantry on it, the rest stand inside behind it. In battle the same orders take them up and\n"
+	var wall_names: Array[String] = []
+	for wg: String in GameData.WALL_GROUPS:
+		wall_names.append(GameData.GROUP_NAMES[wg].to_lower())
+	o += "puts %s on it, the rest stand inside behind it. In battle the same orders take them up and\n" % (
+		(", ".join(wall_names.slice(0, -1)) + " and " + wall_names[-1]) if wall_names.size() > 1 else wall_names[0]
+	)
 	o += "down by the stair doors (see the siege page)."
 	return o
 

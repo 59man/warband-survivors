@@ -200,3 +200,31 @@ func test_same_seed_with_the_cry_is_the_same() -> void:
 			sim.step()
 		h.append(sim.state_hash())
 	T.eq(h[0], h[1], "same seed, same state")
+
+
+## Review fix M1: an engine (and a gate) is never buffed, whatever the source: apply_effect is the one place.
+func test_no_effect_reaches_an_engine_or_a_structure() -> void:
+	var st := BattleSetup.new()
+	st.seed = 1
+	st.sides = [
+		{ faction = "humans", controller = "human", hero = "", units = { }, at = Vector2(40, 50) },
+		{ faction = "dead", controller = "human", hero = "", units = { }, at = Vector2(120, 50) },
+	]
+	var s := BattleSim.new(st)
+	var ram := s.spawn("ram", 0, Vector2(50, 50))
+	var man := s.spawn("spearman", 0, Vector2(51, 50))
+	s.apply_effect(ram, "war_cry")
+	s.apply_effect(man, "war_cry")
+	T.ok(ram.fx.is_empty(), "the ram carries no effect")
+	T.near(ram.fx_attack, 1.0, 0.0001, "its attack time is unchanged")
+	T.ok(not man.fx.is_empty(), "a spearman does")
+	T.ok(not s._fx_units.has(ram), "the ram is not an effect carrier")
+
+
+## Review fix L1: using one ability leaves the wait of every other ability alone.
+func test_using_an_ability_keeps_the_other_waits() -> void:
+	var s := BattleSim.new(Presets.make("skirmish", 1))
+	s.sides[0].ability_waits = [0.0, 9.0]
+	T.ok(s.use_ability(0), "ability 0 is used")
+	T.near(s.ability_wait(0, 0), GameData.ABILITIES.war_cry.wait, 0.0001, "its wait is set")
+	T.near(s.ability_wait(0, 1), 9.0, 0.0001, "ability 1 keeps its wait")

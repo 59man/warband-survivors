@@ -452,3 +452,11 @@ func test_holder_is_carried_from_the_setup_and_the_campaign() -> void:
 	c.add_army(1, 4, { swarm = 100 })
 	c.move_army(0, 4)
 	T.eq(c.battle_setup(1.0).holder, 1, "a field battle: the army that stood on the node holds")
+
+
+## Review fix L3: a healer's spell is no shooting power: a side of healers against archers is outshot and advances.
+func test_a_healers_spell_is_no_shots_in_the_outshot_rule() -> void:
+	var s := duel({ spearman = 30, lamp_sister = 30 }, { spearman = 60, archer = 2 })
+	T.ok(SideAI.odds(s, 0) < GameData.AI_HILL_ODDS, "weak: %.2f" % SideAI.odds(s, 0))
+	run_to(s, 4.0)
+	T.eq(s.sides[0].plan.stance, "advance", "outshot by the archers: it advances")

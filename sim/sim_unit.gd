@@ -26,6 +26,7 @@ var brace := false # braced against a charge into its front also while walking (
 var shield := false # arrows into its front do GameData.SHIELD_RANGED_IN of their damage (Combat.hit_multiplier)
 var vs := { } # extra damage multiplier against a class (class key to x); the class counters come on top (Combat.hit_multiplier)
 var spell := "" # a mage: its GameData.SPELLS key, cast every attack_time instead of a shot (BattleSim._cast); "" for every other troop
+var mage := false # spell != "", cached for the per-step loops
 var engine := false # a siege engine (GameData.UNITS engine): hits only structures, not fighting, no morale, never healed
 var gate_mult := 1.0 # x its damage on a structure (GameData.UNITS gate_mult: a sapper's blow on a gate; Combat.hit_multiplier)
 var ranged_in := 1.0 # arrow damage it takes (GameData.UNITS ranged_in: an engine's roof, a gate's planks; Combat.hit_multiplier)
@@ -105,6 +106,7 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.shield = d.get("shield", false)
 	u.vs = d.get("vs", { })
 	u.spell = d.get("spell", "")
+	u.mage = u.spell != ""
 	u.engine = d.get("engine", false)
 	u.gate_mult = d.get("gate_mult", 1.0)
 	u.ranged_in = d.get("ranged_in", 1.0)
