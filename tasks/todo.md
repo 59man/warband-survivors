@@ -218,7 +218,11 @@ grey-rectangle town plan, plain battle ground).
   and workshop kit models; the computer builds barracks 2 to promote; help batches per type; selfcheck 1148 exit 0;
   medium map seed 1 runs to turn 50), **MERGED into `phase-7` (5e337fb).** Frame time on phase-7 alone: field 13.18 /
   13.22 ms, roster 12.12 ms. Task 10 built (81ee707, selfcheck 1169 exit 0), review fix (Ram roof row x0.25),
-  **MERGED into `phase-7` (05f0432).** **NEXT ACTION:** Task 11 (tier-deep, `p7-t11`) building; review, merge, then 12 (Part 1 close: whole-branch review, docs, merge to main, owner
+  **MERGED into `phase-7` (05f0432).** Task 11 built (f0a7a62, selfcheck 1166 exit 0; AUTO 23/24, HOLDOUT 29/32,
+  AUTO_ROSTER 4/8 target 6/8 missed, explained in decisions; setup 85 zero losses probed: balance, not a bug),
+  **MERGED (cc9874a).** Task 12 started: close docs on `phase-7` (b1a12dd); whole Part 1 review (tier-deep) running.
+  **NEXT ACTION:** one fix round with every finding, selfcheck, merge `phase-7` into main, plan.md status, --import,
+  selfcheck on main; then Part 2 (13, 13d, 13b/13c, 14, 15, 16). Was: Task 11 building; then 12 (Part 1 close: whole-branch review, docs, merge to main, owner
   task). Owner question raised in user_task 28: the Longbowman (90 m) outranges a tower (80 m). Part 2: 13 (Beasts), 13d (Cult), 13b/13c models, 14,
   15, 16.
   **Owner 2026-11-24: feedback for phases 6 and 7 together.** After phase 6 merges, write the phase 7 (Roster) plan and
