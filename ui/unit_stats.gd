@@ -56,7 +56,8 @@ func _init() -> void:
 ## picked, of those alive) when `selected` is 0 or more, else "Alive / start". Melee and ranged damage are separate rows
 ## (ranged only for a ranged unit), then "Dmg vs <class>" for every class this one beats ("+") or is beaten by ("-"),
 ## from GameData.BEATS and the unit's own `vs`, on the damage the unit deals (the shot for a ranged unit); then a "Brace"
-## and a "Shield" row for a unit with that trait. The formation row is there for a type
+## and a "Shield" row for a unit with that trait, then "Spell" (a mage), "Engine", "Walls", "Roof", "Gate dmg" and "Ladders"
+## rows for a siege troop; "Tier" and "Kind" (its subclass) follow the Class row. The formation row is there for a type
 ## that stands in a band.
 static func rows(key: String, side: int, sim: BattleSim, selected := -1) -> Array:
 	var u := SimUnit.from_data(key, side, Vector2.ZERO, 0)
@@ -84,7 +85,9 @@ static func rows(key: String, side: int, sim: BattleSim, selected := -1) -> Arra
 			out.append(["Melee", _n(u.melee_dmg), "sword"])
 	else:
 		out.append(["Melee", _n(u.dmg), "sword"])
-	out.append(["Pierce", "pierces %d" % u.pierce if u.pierce > 0 else "0", "pierce"])
+	var casts: bool = GameData.UNITS[key].has("spell") # a spell passes armour and the class counters: those rows would only mislead, and its words need the room
+	if not casts:
+		out.append(["Pierce", "pierces %d" % u.pierce if u.pierce > 0 else "0", "pierce"])
 	var armour := str(u.armour + smithy) + (" (smithy +%d)" % smithy if smithy > 0 else "")
 	out.append(["Armour", armour, "shield"])
 	out.append(["Reach", _n(u.reach) + " m" + (", min " + _n(u.min_reach) if u.min_reach > 0.0 else ""), "reach"])
@@ -92,8 +95,13 @@ static func rows(key: String, side: int, sim: BattleSim, selected := -1) -> Arra
 	out.append(["Every", _n(u.attack_time) + " s", "clock"])
 	if u.max_morale > 0.0:
 		out.append(["Morale", str(roundi(u.max_morale)) + (", crumbles" if u.breaks == "crumble" else ""), "flame"])
-	out.append(["Charge", "x" + _n(u.charge) if u.charge > 1.0 else "none", "charge"])
+	if not casts:
+		out.append(["Charge", "x" + _n(u.charge) if u.charge > 1.0 else "none", "charge"])
 	out.append(["Class", GameData.GROUP_NAMES.get(u.cls, "Captain" if u.cls == "hero" else u.cls.capitalize()), "crown" if u.cls == "hero" else "helm"])
+	var d: Dictionary = GameData.UNITS[key]
+	if d.has("tier"):
+		out.append(["Tier", "%d, %s" % [d.tier, "hired" if d.tier == 1 else "promoted"], "banner"])
+		out.append(["Kind", String(d.get("sub", "")).capitalize(), "helm"])
 	var vs_rows: Array[String] = []
 	vs_rows.assign(GameData.BEATS.get(u.cls, [])) # classes it beats, then the ones that beat it, then the rest of its `vs`
 	for c: String in GameData.BEATS:
@@ -102,14 +110,26 @@ static func rows(key: String, side: int, sim: BattleSim, selected := -1) -> Arra
 	for c: String in u.vs:
 		if not c in vs_rows:
 			vs_rows.append(c)
-	for c in vs_rows:
+	for c in [] if casts or u.engine else vs_rows: # a spell passes the class counters, an engine hits gates only
 		var m: float = GameData.ADV if c in GameData.BEATS.get(u.cls, []) else (GameData.DISADV if u.cls in GameData.BEATS.get(c, []) else 1.0)
 		var gain: float = u.dmg * (m * u.vs.get(c, 1.0) - 1.0)
 		out.append(["Dmg vs " + GameData.GROUP_NAMES[c], ("+" if gain > 0.0 else "-") + _n(absf(gain)), "up" if gain > 0.0 else "down"])
 	if u.brace:
-		out.append(["Brace", "on the move", "hold"])
+		out.append(["Brace", "also while walking", "hold"])
 	if u.shield:
-		out.append(["Shield", "arrows x" + _n(GameData.SHIELD_RANGED_IN), "shield"])
+		out.append(["Shield", "arrows from the front x" + _n(GameData.SHIELD_RANGED_IN), "shield"])
+	if d.has("spell"):
+		out.append(["Spell", GameData.SPELLS[d.spell].name, d.get("icon", "flame")])
+	if d.get("engine", false):
+		out.append(["Engine", "hits gates only", "ram"])
+	if d.get("breaks_walls", false):
+		out.append(["Walls", "breaks them", "ram"])
+	if d.get("ranged_in", 1.0) != 1.0:
+		out.append(["Roof", "arrows x" + _n(d.ranged_in), "shield"])
+	if d.get("gate_mult", 1.0) != 1.0:
+		out.append(["Gate dmg", "x" + _n(d.gate_mult), "sword"])
+	if d.get("ladder_work", 1.0) != 1.0:
+		out.append(["Ladders", "counts as %s men" % _n(d.ladder_work), "ladder"])
 	var best := ""
 	for s: String in shapes:
 		if best == "" or shapes[s] > shapes[best]:
@@ -117,6 +137,20 @@ static func rows(key: String, side: int, sim: BattleSim, selected := -1) -> Arra
 	if best != "":
 		out.append(["Formation", GameData.SHAPES[best].name, "shape_" + best])
 	return out
+
+
+## "+5.0 dmg vs Cavalry": the "Dmg vs" row of `key` for class name `cls_name` as a sentence ("" when it has none).
+static func vs_text(key: String, sim: BattleSim, cls_name: String) -> String:
+	for r: Array in rows(key, 0, sim):
+		if r[0] == "Dmg vs " + cls_name:
+			return "%s%s dmg vs %s" % [r[1].substr(0, 1), r[1].substr(1), cls_name]
+	return ""
+
+
+## The words of the spell of `key` (its SPELLS desc, capitalised), "" for a troop without one: the card prints them under the rows.
+static func spell_text(key: String) -> String:
+	var sp: String = GameData.UNITS[key].get("spell", "")
+	return "" if sp == "" else GameData.SPELLS[sp].name + ": " + GameData.SPELLS[sp].desc
 
 
 static func _n(v: float) -> String:
@@ -214,6 +248,12 @@ func _card(key: String, rs: Array, colour: Color) -> Control:
 		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		row.add_child(val)
 		col.add_child(row)
+	var words := spell_text(key)
+	if words != "":
+		var w := _text(words, FONT, UiTheme.INK_DIM)
+		w.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		w.custom_minimum_size = Vector2(CARD_W - 16.0, 0)
+		col.add_child(w)
 	return card
 
 

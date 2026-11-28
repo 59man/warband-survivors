@@ -1,7 +1,7 @@
 class_name InkIcons
 extends RefCounted
 ## Small ink icons for the campaign map's side panel: one per kind of troop (GameData.UNITS[key].icon), plus food,
-## ladder, banner (tinted by `colour`), march and the five grounds (plain, hills, forest, marsh, river). Drawn on a CanvasItem inside a square `rect`, in the same pen as
+## ladder, banner (tinted by `colour`), the phase 7 troop glyphs (crossbow, halberd, lantern, candle, roteye, ram, shovel), march and the five grounds (plain, hills, forest, marsh, river). Drawn on a CanvasItem inside a square `rect`, in the same pen as
 ## Ink.symbol (which hands any kind it does not know to draw()). Unit coordinates run 0..1 over the square.
 ## The stat panel's row symbols: heart (health), shield (armour), boots (speed), reach, clock (attack time), flame (morale),
 ## pierce (armour piercing), up / down (a damage bonus / malus); the damage rows use sword and bow, charge and the shapes the orders' icons.
@@ -19,6 +19,13 @@ const KINDS: Array[String] = [
 	"skull",
 	"tusks",
 	"eye",
+	"crossbow",
+	"halberd",
+	"lantern",
+	"candle",
+	"roteye",
+	"ram",
+	"shovel",
 	"food",
 	"ladder",
 	"banner",
@@ -328,6 +335,50 @@ static func draw(ci: CanvasItem, rect: Rect2, kind: String, colour := Ink.INK, s
 			poly.call(lens, BONE)
 			ci.draw_circle(p.call(0.5, 0.5), 0.15 * s, Ink.BLOOD, true, -1.0, true)
 			ci.draw_circle(p.call(0.5, 0.5), 0.06 * s, Ink.INK, true, -1.0, true)
+		"crossbow": # a stock with the bow across its front and a bolt laid on it
+			ln.call([p.call(0.06, 0.5), p.call(0.82, 0.5)], Ink.FADED, W + 1.4)
+			ln.call([p.call(0.5, 0.1), p.call(0.76, 0.3), p.call(0.76, 0.7), p.call(0.5, 0.9)], Ink.INK, W + 0.6)
+			ln.call([p.call(0.5, 0.1), p.call(0.5, 0.9)], Ink.INK, 1.4)
+			poly.call([p.call(0.98, 0.5), p.call(0.8, 0.4), p.call(0.8, 0.6)], STEEL)
+		"halberd": # a long shaft with an axe blade and a spike
+			ln.call([p.call(0.14, 0.96), p.call(0.66, 0.2)], Ink.FADED, W + 0.6)
+			poly.call([p.call(0.6, 0.16), p.call(0.96, 0.2), p.call(0.9, 0.52), p.call(0.64, 0.36)], STEEL)
+			poly.call([p.call(0.66, 0.2), p.call(0.56, 0.02), p.call(0.5, 0.2)], STEEL)
+		"lantern": # a ring handle, a glass case and its light
+			ci.draw_arc(p.call(0.5, 0.3), 0.18 * s, PI, TAU, 10, Ink.INK, W, true)
+			poly.call([p.call(0.28, 0.3), p.call(0.72, 0.3), p.call(0.78, 0.84), p.call(0.22, 0.84)], STEEL)
+			poly.call([p.call(0.5, 0.4), p.call(0.62, 0.6), p.call(0.5, 0.78), p.call(0.38, 0.6)], GOLD)
+			ln.call([p.call(0.2, 0.9), p.call(0.8, 0.9)], Ink.INK, W + 0.6)
+		"candle": # a stub of wax with its flame
+			poly.call([p.call(0.34, 0.42), p.call(0.66, 0.42), p.call(0.66, 0.92), p.call(0.34, 0.92)], BONE)
+			ln.call([p.call(0.5, 0.42), p.call(0.5, 0.34)], Ink.INK, 1.6)
+			poly.call([p.call(0.5, 0.04), p.call(0.62, 0.2), p.call(0.5, 0.36), p.call(0.38, 0.2)], GOLD)
+			ln.call([p.call(0.42, 0.52), p.call(0.42, 0.66)], Ink.FADED, 1.4)
+		"roteye": # an eye with a slit pupil and rot dripping from it
+			var lens: Array = []
+			for k in 9:
+				var t := k / 8.0
+				lens.append(p.call(0.06 + 0.88 * t, 0.36 - 0.26 * sin(PI * t)))
+			for k in range(7, 0, -1):
+				var t := k / 8.0
+				lens.append(p.call(0.06 + 0.88 * t, 0.36 + 0.26 * sin(PI * t)))
+			poly.call(lens, Color("#cbb5dc"))
+			ci.draw_circle(p.call(0.5, 0.36), 0.13 * s, Color("#6a2a8a"), true, -1.0, true)
+			ln.call([p.call(0.5, 0.26), p.call(0.5, 0.46)], Ink.INK, 2.0)
+			for x in [0.3, 0.5, 0.7]:
+				ln.call([p.call(x, 0.66), p.call(x, 0.76 + 0.1 * absf(x - 0.5) * 2.0 + 0.1)], Color("#6a2a8a"), W + 0.6)
+				ci.draw_circle(p.call(x, 0.9), 0.05 * s, Color("#6a2a8a"), true, -1.0, true)
+		"ram": # a roofed frame on wheels, a log with an iron head under it
+			var wood := Color("#6a4a2a")
+			poly.call([p.call(0.1, 0.4), p.call(0.5, 0.08), p.call(0.9, 0.4)], wood)
+			poly.call([p.call(0.06, 0.54), p.call(0.72, 0.54), p.call(0.72, 0.68), p.call(0.06, 0.68)], wood)
+			poly.call([p.call(0.72, 0.48), p.call(0.97, 0.61), p.call(0.72, 0.74)], STEEL)
+			for x in [0.24, 0.56]:
+				ci.draw_circle(p.call(x, 0.86), 0.09 * s, Ink.INK, true, -1.0, true)
+		"shovel": # a spade with a grip
+			ln.call([p.call(0.5, 0.1), p.call(0.5, 0.6)], Ink.FADED, W + 0.8)
+			ln.call([p.call(0.36, 0.1), p.call(0.64, 0.1)], Ink.INK, W + 0.8)
+			poly.call([p.call(0.3, 0.58), p.call(0.7, 0.58), p.call(0.64, 0.9), p.call(0.5, 0.98), p.call(0.36, 0.9)], STEEL)
 		"food":
 			ln.call([p.call(0.5, 0.96), p.call(0.5, 0.2)], Ink.FADED, W)
 			for k in 4:

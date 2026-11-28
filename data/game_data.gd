@@ -173,7 +173,7 @@ const UNITS := {
 	},
 	"halberdier": {
 		name = "Halberdier",
-		icon = "spear", # until Task 10 draws its own glyph
+		icon = "halberd",
 		faction = "humans",
 		cls = "inf",
 		sub = "spear",
@@ -194,7 +194,7 @@ const UNITS := {
 	},
 	"crossbowman": {
 		name = "Crossbowman",
-		icon = "bow", # until Task 10 draws its own glyph
+		icon = "crossbow",
 		faction = "humans",
 		cls = "rng",
 		sub = "crossbow",
@@ -403,7 +403,7 @@ const UNITS := {
 	},
 	"lamp_sister": {
 		name = "Lamp Sister",
-		icon = "heart",
+		icon = "lantern",
 		faction = "humans",
 		cls = "mage",
 		sub = "healer",
@@ -425,7 +425,7 @@ const UNITS := {
 	},
 	"chaplain": {
 		name = "Lantern Chaplain",
-		icon = "shield",
+		icon = "candle",
 		faction = "humans",
 		cls = "mage",
 		sub = "support",
@@ -472,7 +472,7 @@ const UNITS := {
 	},
 	"rot_cantor": {
 		name = "Rot Cantor",
-		icon = "eye",
+		icon = "roteye",
 		faction = "dead",
 		cls = "mage",
 		sub = "curse",
@@ -496,7 +496,7 @@ const UNITS := {
 	},
 	"ram": {
 		name = "Ram",
-		icon = "ladder", # until Task 10 draws its own glyph
+		icon = "ram",
 		faction = "humans",
 		cls = "siege",
 		sub = "engine",
@@ -520,7 +520,7 @@ const UNITS := {
 	},
 	"gravedigger": {
 		name = "Gravedigger",
-		icon = "skull", # until Task 10 draws its own glyph
+		icon = "shovel",
 		faction = "dead",
 		cls = "siege",
 		sub = "sapper",

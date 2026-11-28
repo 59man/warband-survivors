@@ -1,7 +1,7 @@
 extends RefCounted
 ## The help panel in pages (the control tables, then the rules) that each fit 1280x800, Tab / Shift+Tab / LB / RB turn them.
 
-const PAGES := 12 # Camera, Select, Orders, Formations, Captain, counters, mages and traits, terrain, field rules x2, siege x2
+const PAGES := 13 # Camera, Select, Orders, Formations, Captain, counters, classes and mages, traits, terrain, field rules x2, siege x2
 
 var tree: SceneTree
 var vp: SubViewport
@@ -158,3 +158,25 @@ func test_siege_line_shows_the_time_left() -> void:
 
 func test_help_names_the_time_limit() -> void:
 	T.ok(BattleHud.help_text().contains("not decided after 15 minutes"), "one help line")
+
+
+## Phase 7 Task 10: the page "Classes and mages" is built from CLASSES and SPELLS, the campaign help names the new buildings.
+func test_the_classes_and_mages_page_is_built_from_data() -> void:
+	var page := ""
+	for p in BattleHud.help_pages():
+		if p.begins_with("CLASSES AND MAGES"):
+			page = p
+	T.ok(page != "", "the page exists")
+	for c: String in GameData.CLASSES:
+		T.ok(page.contains(GameData.CLASSES[c].name), "names the class %s" % c)
+	for k: String in GameData.UNITS:
+		if GameData.UNITS[k].has("spell"):
+			T.ok(page.replace("\n", " ").contains(GameData.SPELLS[GameData.UNITS[k].spell].desc), "the words of %s's spell" % k)
+
+
+func test_the_campaign_help_names_the_roster_buildings_and_units() -> void:
+	var t := CampaignHelp.text()
+	for b in ["sanctum", "workshop"]:
+		T.ok(t.contains(String(CampaignData.BUILDINGS[b].name).to_lower()) or t.contains(CampaignData.BUILDINGS[b].name), "names the %s" % b)
+	for w in ["Promote", "Ram", "Gravedigger"]:
+		T.ok(t.contains(w), "mentions " + w)

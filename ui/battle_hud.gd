@@ -499,6 +499,7 @@ static func help_pages() -> Array[String]:
 		[
 			_counters_help(),
 			_mages_help(),
+			_traits_help().strip_edges(),
 			_terrain_help(),
 			_field_help(),
 			_field_help2(),
@@ -695,10 +696,14 @@ static func _counters_help() -> String:
 	return o
 
 
-## Mages (phase 7 Ruling 10) and the troop traits, from GameData: one line per spell (its mage, its `desc`), how mages
+## The classes, mages (phase 7 Ruling 10) and the troop traits, from GameData: one line per spell (its mage, its `desc`), how mages
 ## stand and move, and what beats them.
 static func _mages_help() -> String:
-	var o := "MAGES AND TRAITS\n"
+	var o := "CLASSES AND MAGES\n"
+	var stand: Array[String] = [] # one clause per class, from CLASSES: where its band stands when the army forms up
+	for c: String in GameData.CLASSES:
+		stand.append("%s %s" % [GameData.CLASSES[c].name, GameData.CLASSES[c].place])
+	o += _wrap("Bands stand by class (front, back, flank, rear): " + ", ".join(stand) + ". Hold Space over a band for its tier, kind, traits and spell.")
 	var shooter := 0.0
 	for k: String in GameData.UNITS:
 		if GameData.UNITS[k].has("spell"):
@@ -722,7 +727,7 @@ static func _mages_help() -> String:
 		"Against mages: cavalry (x%.1f, and they are soft; riders go for them as for shooters), loose order and forest against a blast, the Captain kept back from a curse."
 		% GameData.ADV
 	)
-	return (o + _traits_help()).strip_edges()
+	return o.strip_edges()
 
 
 ## `text` broken into lines of at most `width` characters at spaces (the help body does not wrap by itself), with a
