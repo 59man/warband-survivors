@@ -1,7 +1,7 @@
 class_name CommandBar
 extends Control
 ## The battle command bar (Total War style, docs/plans/ui-design-pass.md fix 1), bottom centre: a row of square iron
-## order plates (Hold, Follow, Charge, Halt, one per formation shape of GameData.SHAPES, War cry) above a row of unit
+## order plates (Hold, Follow, Charge, Halt, one per formation shape of GameData.SHAPES, Split, War cry) above a row of unit
 ## cards, one per filled control group. A card click emits group_pressed (Shift: add), a plate emits order_pressed with
 ## its Controls action; the Battle runs both through the same code as the keys. Every node is made once (nine cards,
 ## the plates) and only updated, a few times a second, by the HUD. The bar itself and its rows let clicks through to the
@@ -74,7 +74,7 @@ func _init() -> void:
 	for k: String in GameData.SHAPES:
 		orders.append([Controls.shape_action(k), "shape_" + k, GameData.SHAPES[k].name, ""])
 	var first := GameData.hero_abilities()[0] # until a Captain's own is known (set_orders)
-	orders.append_array([[], [&"ability", first.icon, first.name, ""]])
+	orders.append_array([[], [&"split", "split", "Split the group by troop type", ""], [], [&"ability", first.icon, first.name, ""]])
 	for o: Array in orders:
 		if o.is_empty():
 			_gap(_plate_row)

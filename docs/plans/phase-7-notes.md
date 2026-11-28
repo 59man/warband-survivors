@@ -397,3 +397,53 @@ sides, run twice: same `state_hash`). Fixed in one round:
 - Tests: the roof test compared a value with itself (now against the bare ram in melee); the garrison test now puts a
   foe beside the ram; new: a ram alone may not assault, a ram builds no ladders, engines keep their count and their blow
   scales with the size (0.25 to 3.0). Left: the field-odds test checks `SideAI.power` only (`_field` skips engines too).
+
+## Task 9: Control groups up to eight
+
+**Built** (Ruling 16)
+- The default slots already came from `GameData.CLASSES` (1 Infantry, 2 Ranged, 3 Cavalry, 4 All, 5 Mages, 6 Siege), so
+  that part needed no change; 7 to 9 start empty. A card shows only for a slot that has men: the class slots already hid a
+  class the army never had, and `BattleHud.card_groups` now also hides a saved (id list) slot whose men are all dead.
+- `Battle.split_slots(groups, sub_counts) -> Dictionary` (static, pure): `groups` is slot to group for the slots that have
+  men, `sub_counts` subclass to men in the group being split; returns subclass to slot for the ones that move. The largest
+  subclass keeps the slot (a tie: the first name), the others, largest first, take the next free slot of
+  `Battle.SPLIT_SLOTS` = 7, 8, 9, 5, 6 (5 and 6 are free only when their class has no men, so they count as taken
+  while they have). Without a free slot a subclass is left out and stays in the kept slot.
+- `Battle.split_group()`: acts on the slot last selected (or the slot that follows the selected class group); not on All,
+  a box selection or a single subclass. The moved subclasses become id lists (they follow their men, as a Ctrl+N group);
+  the kept slot becomes an id list too (the largest plus the men who found no slot) and is selected. If nothing moves the
+  slot is untouched and keeps following its class.
+- `Controls`: action `split`, F11, keyboard only (listed in `docs/decisions.md` under "Gamepad deferred to phase 11").
+  `CommandBar`: the Split plate (`split` glyph in `InkIcons`, a stem forking into three) between the shapes and the war
+  cry; `Battle.run_order(&"split")` is its path and the key's. The help table "Select" has the row "Split the selected group
+  by troop type".
+- Dev shot: `--shot=` now also writes `<prefix>_split_before.png` and `_split_after.png` (`Battle._shot_split`).
+
+**Deviations**
+- No separate "Split" for All (it is the one group of every class; splitting it would only duplicate the class slots).
+- The Split plate is shown but not greyed when the group has one subclass (it only checks that something is selected).
+- The plan said the kept slot is "kept" (still follows its class); it becomes an id list as soon as men move out, since a
+  class slot cannot exclude the subclass that moved.
+
+**Tests** `tests/test_groups.gd` (red first: `split_slots` and the `split` action did not exist), 12 tests,
+`TESTS passed=12 failed=0`: the slot assignment (7 and 8, ties, order 7 8 9 5 6, taken slots, none free, one subclass),
+default cards for an army with every class and for infantry only, the D-pad keeps select 1 to 4 and Split has no pad button,
+Split of three infantry subclasses (1 keeps the largest, 7 and 8 filled, selected, cards), the plate, no-op cases, no free
+slot (every man stays), a split slot whose men die shows no card, Ctrl+N over a default slot (Review Focus 5). Also green:
+`command_bar` 8, `battle_scene` 86, `help` 17, `no_key_hints` 7, `shapes` 38, `deploy` 29, `selection_orders` 10, `unit_stats` 20.
+
+**Screenshots** (`xvfb-run ... godot --path . -- --preset=roster --shot=build/shots/t9`, 1280x800)
+- `t9_split_before.png`: plates Hold, Follow, Charge, Halt, six shapes, then the new Split plate (a fork) and the war cry;
+  cards 1 infantry 180 (gold), 2 ranged 120, 3 cavalry 80, 4 All 400, 5 mages 20.
+- `t9_split_after.png`: after Split on 1 and 3: card 1 spearmen 120, 3 squires 50 (gold), 7 recruits 60, 8 riders 30; 2, 4
+  and 5 unchanged; no card for 6 (no siege). Everything readable, nothing over the plates.
+
+**Self-check** `tools/selfcheck_logged.sh build/sc_t9.log` (about 35 min on the loaded machine; the first run was stopped by hand
+at 26 min by mistake: `test_siege` alone takes 220 s, `test_river_ai` 60 s, `test_presets` 48 s): `TESTS passed=1133 failed=0`, the eight
+scripted battles with the winners and times of Task 5 (skirmish 147.3 s, last_stand 65.7 s, mirror 139.1 s, field 69.2 s, siege
+151.3 s, defence 900.0 s, crossing 174.4 s, roster 103.4 s), `CAMPAIGN seed=1 turns=7 result=loss winner=1`, last line `exit=0`.
+
+**Review (main session, 2026-11-28).** One bug: a saved group (Ctrl+N) that holds the Captain crashed Split, since the
+`hero` block has no `sub`. `split_group` now takes the class when a block has no subclass, so the Captain splits off into
+a slot of his own; test `test_split_of_a_saved_group_with_the_captain` (red first, then 13/13). command_bar 8,
+battle_scene 86, help 17, no_key_hints 7 green.

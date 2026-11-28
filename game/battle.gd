@@ -12,7 +12,7 @@ extends Node
 ## the side's deploy_zone is drawn on the ground. Camera, selection, pause and formations work, other orders do not.
 ## Going back: Esc (the pause panel continues, the result panel leaves) and pad B (leaves from both), plus the panels'
 ## Leave / Back buttons that Enter or A press when focused. Enter itself never leaves.
-## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), _deploy_drag.png (a right drag in deployment), <prefix>_1s.png, _15s.png, _groups.png (control groups as cards in the command bar), _ranges_near.png (Space held at the play distance, archers selected), _ranges.png (Space held from 80 m; in a siege also _ranges_towers.png), _stats_archers.png, _stats_mixed.png and _stats_foe.png (the Space stat cards, Captain first: archers selected, the whole army selected, the pointer on a foe), _drag.png (mid-drag), _tooltip.png (the pointer on the Charge plate) and _help.png, _help2.png, _help3.png, _help4.png, _help5.png, _help6.png (the help pages), then quits.
+## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), _deploy_drag.png (a right drag in deployment), <prefix>_1s.png, _15s.png, _groups.png (control groups as cards in the command bar), _split_before.png and _split_after.png (the default groups, then Split on the infantry and the cavalry), _ranges_near.png (Space held at the play distance, archers selected), _ranges.png (Space held from 80 m; in a siege also _ranges_towers.png), _stats_archers.png, _stats_mixed.png and _stats_foe.png (the Space stat cards, Captain first: archers selected, the whole army selected, the pointer on a foe), _drag.png (mid-drag), _tooltip.png (the pointer on the Charge plate) and _help.png, _help2.png, _help3.png, _help4.png, _help5.png, _help6.png (the help pages), then quits.
 ## Dev aid: `-- --vsync=off` removes the frame cap; `-- --measure=<s>` is the frame-rate test: command mode, camera at the
 ## highest point over the middle of the field, 3 s of warm-up, then `s` seconds (or to the battle's end) of frame
 ## times, one PERF line printed and appended to build/perf/game.txt, then quit.
@@ -62,9 +62,10 @@ var human := -1 # side index of the person playing, -1 = watching
 var selection: Array[int] = [] # the units orders go to (own, living, never the hero)
 var selected_group := "all" # a group of GameData.GROUPS or "all" while the selection is that group; "" after a pick
 ## Control groups: slot 1..GROUP_SLOTS to a GameData group name (follows its class) or an Array[int] of unit ids (saved
-## with Ctrl+number). They start as GameData.default_slots() (each class at its CLASSES slot, every group at 4);
+## with Ctrl+number). They start as GameData.default_slots() (each class at its CLASSES slot, every group at 4; 7 to 9 empty, Split fills them);
 ## Ctrl+number overwrites them. Per battle, a view concept.
 var group_slots := { }
+const SPLIT_SLOTS: Array[int] = [7, 8, 9, 5, 6] # the slots a Split takes, in order (Ruling 16)
 var selected_slot := 0 # the slot the selection was last taken from, 0 after any other pick
 var _pointer := Vector2.ZERO # where the last mouse motion put the pointer (viewport pixels): Space lists the type under it
 var ranges_held := false # Space is down: the ground shows the reach of ranged troops and towers
@@ -302,7 +303,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		_right_button(e)
 	elif _pressed(e, &"hold"):
 		run_order(&"hold", e is InputEventJoypadButton) # F1 holds at the pointer, the pad's R1 at the crosshair
-	var actions: Array[StringName] = [&"follow", &"charge", &"halt"]
+	var actions: Array[StringName] = [&"follow", &"charge", &"halt", &"split"]
 	for k: String in GameData.SHAPES:
 		actions.append(Controls.shape_action(k))
 	actions.append(&"ability")
@@ -340,6 +341,8 @@ func run_order(action: StringName, at_centre := false) -> void:
 		&"ability":
 			if not deploying:
 				sim.use_ability(human)
+		&"split":
+			split_group()
 		_:
 			for k: String in GameData.SHAPES:
 				if action == Controls.shape_action(k):
@@ -476,6 +479,63 @@ func select_units(ids: Array[int], add := false) -> void:
 	selection.assign(set.keys())
 	selection.sort()
 	_slow_tick()
+
+
+## Which slot each subclass of a group being split moves to (Ruling 16). `groups`: slot to group for every slot that has men
+## (the others are free); `sub_counts`: subclass to its men in the group. The largest subclass (a tie: the first name) keeps
+## the group's slot; each other, largest first, takes the next free slot of SPLIT_SLOTS. Returns subclass to slot for the
+## ones that move; those without a free slot are left out and stay.
+static func split_slots(groups: Dictionary, sub_counts: Dictionary) -> Dictionary:
+	var subs: Array = sub_counts.keys()
+	subs.sort_custom(func(a: String, b: String) -> bool: return sub_counts[a] > sub_counts[b] or (sub_counts[a] == sub_counts[b] and a < b))
+	var free: Array = SPLIT_SLOTS.filter(func(s: int) -> bool: return not groups.has(s))
+	var out := { }
+	for i in mini(subs.size() - 1, free.size()):
+		out[subs[i + 1]] = free[i]
+	return out
+
+
+## Splits the control group last selected by subclass (the Split plate, F11): see split_slots. The kept slot, now holding the
+## largest subclass and any men that found no slot, is selected. Nothing happens for All, a box selection or one subclass.
+func split_group() -> void:
+	var slot := selected_slot
+	if slot == 0 and selected_group != "":
+		slot = group_slots.find_key(selected_group) if selected_group != "all" else 0
+	if human < 0 or slot <= 0 or not group_slots.has(slot) or group_slots[slot] is String and group_slots[slot] == "all":
+		return
+	var ids := slot_ids(slot)
+	var by_sub := { }
+	var counts := { }
+	for id in ids:
+		var d: Dictionary = GameData.UNITS[sim.units[id].key]
+		var sub: String = d.get("sub", d.cls) # the Captain has no subclass: he splits off as his own
+		if not by_sub.has(sub):
+			by_sub[sub] = []
+		by_sub[sub].append(id)
+		counts[sub] = by_sub[sub].size()
+	var taken := { }
+	for s: int in group_slots:
+		if _slot_has_men(s):
+			taken[s] = group_slots[s]
+	var moved := split_slots(taken, counts)
+	if moved.is_empty():
+		return
+	var kept := ids.duplicate()
+	for sub: String in moved:
+		group_slots[moved[sub]] = by_sub[sub]
+		for id: int in by_sub[sub]:
+			kept.erase(id)
+	group_slots[slot] = kept
+	select_units(kept)
+	selected_slot = slot
+	hud.refresh_bar()
+
+
+func _slot_has_men(slot: int) -> bool:
+	var g: Variant = group_slots[slot]
+	if g is String:
+		return sim.group_count(human, g) > 0
+	return not slot_ids(slot).is_empty()
 
 
 ## Saves the selection as control group `slot` (an empty selection clears the slot).
@@ -1009,6 +1069,7 @@ func _shots(prefix: String) -> void:
 	await _shot_at(15.0, prefix + "_15s.png")
 	if human >= 0:
 		await _shot_groups(prefix + "_groups.png")
+		await _shot_split(prefix + "_split")
 		await _shot_ranges(prefix + "_ranges.png")
 		await _shot_stats(prefix + "_stats")
 		await _shot_drag(prefix + "_drag.png")
@@ -1089,6 +1150,18 @@ func _shot_groups(path: String) -> void:
 	save_group(5)
 	select_slot(5)
 	await _shot_at(sim.time, path)
+
+
+## The default groups (after _shot_groups changed two), photographed with the infantry selected, then again after Split on the
+## infantry and the cavalry: <prefix>_before.png and <prefix>_after.png.
+func _shot_split(prefix: String) -> void:
+	group_slots = GameData.default_slots()
+	select_slot(1)
+	await _shot_at(sim.time, prefix + "_before.png")
+	split_group()
+	select_slot(3)
+	split_group()
+	await _shot_at(sim.time, prefix + "_after.png")
 
 
 ## The pointer on the command bar's Charge plate (a pushed motion, the real hover path) until its tooltip shows; then
