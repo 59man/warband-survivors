@@ -76,14 +76,21 @@ The owner chose 2.
 - **Melee (owner: rigid ranks):** a man fights only foes within reach of his slot (a small slack, about half a slot,
   lets the front line close up). The first rank fights; a second rank with a long weapon (spears, halberds: troop
   `reach`) fights over it. When a front man dies, the man behind him steps up; the regiment loses depth before width.
+- **Contact (Claude's call):** men still collide with foes and friends one by one (today's separation), so two
+  regiments meet front to front and stop each other; a regiment's advance halts when its front rank is in contact.
+- **Who strikes whom (Claude's call):** the regiment picks its target regiment (where it moves and faces); each man in
+  reach strikes the nearest foe within reach of his slot, of any regiment, in unit-id order as today (deterministic).
 - **Flank and rear:** a hit's side is judged against the regiment's facing, not the man's. Men on an attacked side
   file may turn to fight back, but hits still count as flank or rear. Flank and rear charges hit morale hard.
 - **Ranged:** a shooting regiment shoots at its target regiment (or the nearest in range); its men stay in ranks.
 - **Where ranks cannot hold (proposal):** on a wall-top, on a ladder, in a breach, in a gate and while routing, men go
   loose as today; they re-form when the regiment is on open ground again and not routing. A defender's wall regiment
-  stands as a line along the wall-top.
+  stands as a line along the wall-top. Today's per-man movement code stays for these loose cases (sieges and routs need
+  it); only the open-field movement and fighting move to slots (Claude's call).
 - **Single figures:** the Captain and monsters (for example the Horned Colossus) are regiments of one.
-- **Mages and siege engines (proposal):** a regiment of a few figures, in loose order.
+- **Mages and siege engines (proposal):** a regiment of a few figures, in loose order. Each mage still casts its own
+  spell (as today, so `ai_dps` odds stay per figure); the regiment chooses the target. A siege-engine regiment is one
+  engine (and its crew drawn), with one target.
 - **Shapes:** today's shapes (line, shield wall, loose, hollow square, ring, wedge; `GameData.SHAPES`) become regiment
   formations, as available per class.
 
@@ -108,10 +115,12 @@ The owner chose 2.
 ### 5.5 Reinforcements (owner)
 - Regiments keep their real size. At deployment each side fields regiments until its share of the 2000-man limit is
   full; the person picks which regiments start, the computer picks by its plan. The rest wait off the field.
-- When men die or flee, waiting regiments march in from their own side's edge (in a siege the attacker from its edge,
+- When men die or flee, waiting regiments march in from their own side's edge, one at a time in the order the person
+  set (the computer: its plan's order), as soon as the free room under the limit holds the next one's men (Claude's call) (in a siege the attacker from its edge,
   the defender from the keep side of the town, proposal). The top bar shows how many wait.
 - The battle-size setting keeps its meaning (men drawn = real men x size, losses scaled back after the battle), so a
-  slow machine can still play big armies (proposal).
+  slow machine can still play big armies (proposal): it scales the men in each regiment (60 men at 0.5 are drawn as
+  30), never the number of regiments, so the cards always match the army.
 
 ### 5.6 Controls (owner: Total War conventions)
 - Left click a regiment or its card selects it; Shift adds; a dragged box selects several.
@@ -163,14 +172,17 @@ The owner chose 2.
 - Battle hand-over: `BattleSetup` sides carry regiments; `BattleResult` gives men lost per regiment.
 - The computer's turn hires, refills, merges and promotes regiments.
 - The quick battle builder buys regiments.
-- Saves: old `{key: count}` armies and garrisons convert to regiments of full size plus one with the remainder.
+- Saves: an old `{key: count}` converts to the fewest regiments that hold it, the men spread evenly (75 spearmen with a
+  full size of 60 become 38 and 37), so no tiny leftover regiments (Claude's call).
 
 ## 7. Exit test (from `docs/plan.md`)
 
 The owner wins a battle by a flank or a charge he planned and sees a line break and run. Claude's stand-in before he
 plays: scripted battles where the same army wins clearly more often with a flank or rear charge than with a frontal
 attack, a charge from distance kills more than one from standing, a routing regiment sets off a neighbour, plus
-screenshots of a line in ranks, a flank charge and the card bar.
+screenshots of a line in ranks, a flank charge and the card bar. Thresholds (Claude's call): over 12 seeds the flank or
+rear plan wins at least 9 while the frontal plan with the same troops wins at most 6; a charge from at least 30 m kills
+at least 1.5 times what one from 5 m kills.
 
 ## 8. Left to the builder
 
