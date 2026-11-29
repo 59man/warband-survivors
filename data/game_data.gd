@@ -180,6 +180,7 @@ const UNITS := {
 		cls = "inf",
 		sub = "spear",
 		tier = 3,
+		regiment = 40, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		brace = true,
 		vs = { cav = 1.25 },
 		hp = 150.0,
@@ -222,6 +223,7 @@ const UNITS := {
 		cls = "rng",
 		sub = "bow",
 		tier = 3,
+		regiment = 40, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		hp = 60.0,
 		dmg = 15.0,
 		reach = 90.0,
@@ -260,6 +262,7 @@ const UNITS := {
 		cls = "cav",
 		sub = "heavy",
 		tier = 3,
+		regiment = 30, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		hp = 140.0,
 		dmg = 22.0,
 		reach = 1.6,
@@ -279,6 +282,7 @@ const UNITS := {
 		cls = "inf",
 		sub = "swarm",
 		tier = 1,
+		regiment = 120, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		hp = 18.0,
 		dmg = 4.0,
 		reach = 1.0,
@@ -631,6 +635,7 @@ const UNITS := {
 		cls = "inf",
 		sub = "monster",
 		tier = 1, # hired; never promoted
+		regiment = 1, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		cleave = 3,
 		hp = 1800.0,
 		dmg = 60.0,
@@ -718,6 +723,7 @@ const UNITS := {
 		cls = "cav",
 		sub = "heavy",
 		tier = 3,
+		regiment = 30, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		hp = 190.0,
 		dmg = 26.0,
 		reach = 1.8,
@@ -845,6 +851,7 @@ const UNITS := {
 		cls = "inf",
 		sub = "fanatic",
 		tier = 3,
+		regiment = 40, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		martyr = true,
 		vs = { inf = 1.2 },
 		hp = 110.0,
@@ -1038,6 +1045,7 @@ const UNITS := {
 		cls = "inf",
 		sub = "demon",
 		tier = 1,
+		regiment = 1, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		summoned = true,
 		cleave = 3,
 		hp = 1500.0,
@@ -1214,6 +1222,7 @@ const MORALE := {
 	flank_hit = 2.5,
 	rear_hit = 5.0,
 	charged = 12.0,
+	impact_shock = 6.0, # phase E Ruling 7: per impacting man, to the band hit
 	outnumber_rate = 6.0,
 	outnumber_min = 3,
 	outnumber_ratio = 1.5,
@@ -1486,6 +1495,8 @@ const DEPLOY_WALL_GAP := 20.0
 const CLASSES := {
 	"inf": {
 		name = "Infantry",
+		regiment = 60, # men in one regiment (phase E Ruling 1)
+		impact = 0.25, # charge impact weight (Ruling 7)
 		place = "front",
 		offset = 3.5,
 		slot = 1,
@@ -1495,6 +1506,8 @@ const CLASSES := {
 	},
 	"rng": {
 		name = "Ranged",
+		regiment = 60, # men in one regiment (phase E Ruling 1)
+		impact = 0.0, # charge impact weight (Ruling 7)
 		place = "back",
 		offset = -3.0,
 		slot = 2,
@@ -1503,6 +1516,8 @@ const CLASSES := {
 	},
 	"cav": {
 		name = "Cavalry",
+		regiment = 40, # men in one regiment (phase E Ruling 1)
+		impact = 1.0, # charge impact weight (Ruling 7)
 		place = "flank",
 		offset = 0.0,
 		flank = true,
@@ -1511,6 +1526,8 @@ const CLASSES := {
 	},
 	"mage": {
 		name = "Mages",
+		regiment = 4, # men in one regiment (phase E Ruling 1)
+		impact = 0.0, # charge impact weight (Ruling 7)
 		place = "back",
 		behind = AI_MAGE_BEHIND,
 		offset = -7.0,
@@ -1520,6 +1537,8 @@ const CLASSES := {
 	},
 	"siege": {
 		name = "Siege",
+		regiment = 1, # men in one regiment (phase E Ruling 1)
+		impact = 0.0, # charge impact weight (Ruling 7)
 		place = "rear",
 		behind = AI_SIEGE_BEHIND,
 		offset = -12.0,
@@ -1528,6 +1547,15 @@ const CLASSES := {
 		gate_first = true,
 	},
 }
+## Phase E (Rulings 4 to 7): regiments in the sim. Starting values, tuned by measure.
+const WHEEL_RATE := 1.2 # rad/s a band's facing turns
+const WHEEL_WIDTH := 12 # men wide that turn at WHEEL_RATE; wider turns slower
+const RANK_SLACK_MAX := 4.0 # m a man may fall behind his slot before the anchor slows
+const SLOT_SLACK := 0.6 # m beyond his reach a man in ranks may strike from his slot
+const SECOND_RANK_REACH := 2.2 # reach at which rank 2 strikes too (spears, pikes, halberds)
+const CONTACT_GAP := 1.2 # m an attacking band's goal stops short of the foe's front
+const IMPACT_DMG := 2.0 # extra damage of a full-speed charge blow, times dmg x class impact
+const IMPACT_MIN := 1.5 # m/s below which a blow has no impact
 const GROUP_ALL_SLOT := 4 # the control group of every class
 ## Built from CLASSES (a const cannot call a function): the class keys in order, and each group's name ("all": every group).
 static var GROUPS: Array = _classes_with("")
