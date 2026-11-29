@@ -2377,7 +2377,12 @@ def stampede_lord(m):
     centaur_body(m, "pelt", "pelt", feet=GALLOP, barrel_mats=["pelt", "horn", "pelt", "horn"])
     barrel_cloth(m, "team", 1.0, -.22, k=1.16, steps=6, drops=(.05, .24, .08, .28, .12, .22))
     m.blob((0, -.70, 1.36), (.37, .32, .38), "horn", n=6)
-    thorns(m, [(x, y, 1.62) for x in (-.15, 0, .15) for y in (-.35, .1, .55)], (0, 0, 1), .14, .03, "bone")  # spine spikes
+    spine = []  # spine spikes, rooted .04 into the cloth (its top is an 8-sided ring of k=1.16: apex at x=0, shoulder at .707)
+    for x, ys in ((0, (.05, .27, .49, .71, .90)), (.13, (.16, .60)), (-.13, (.38, .82))):
+        for y in ys:
+            zc, rx, rz = barrel_at(y)
+            spine.append((x, y, zc + 1.16 * rz * (1 - .293 * abs(x) / (1.16 * rx * .707)) - .04))
+    thorns(m, spine, (0, .25, 1), .18, .035, "bone")
     with m.at((0, -.64, .56)):
         beast_torso(m, ["pelt", "fur_pale", "pelt"], bulk=1.6, lean=.08, d=.17)
         skirt(m, "pelt", 1.62, 1.14, .28, .19, flare=1.5, mud=None, jit=(0, .1, .02, .12, .0, .08, .1, .03))  # shaggy mantle
@@ -2394,11 +2399,30 @@ def stampede_lord(m):
         m.blob((.12, .26, 3.05), (.07, .07, .09), "bone", n=5)
         arm(m, L, (.40, -.38, 1.28), "pelt", "horn", "horn", r=.08, hint=(0, .3, -1), sw=.36)
         hand = arm(m, R, (-.38, -.40, 1.40), "pelt", "horn", "horn", r=.08, sw=.36)
-        d = V((.02, -.55, 1))  # the maul: a long haft, a block of rusted iron and bone spikes
-        c = V(hand) + d.normalized() * .95
-        m.limb(V(hand) - d.normalized() * .30, c, .03, .035, "wood", n=5)
-        m.box(c, (.24, .22, .30), "rust")
-        thorns(m, [c + V(v) for v in ((.12, 0, .1), (-.12, 0, .1), (0, -.12, .1), (0, .12, .1), (0, 0, .15))], (0, -.3, 1), .10, .03, "bone")
+        iron_mace(m, hand, V((.02, -.55, 1)))
+
+
+def iron_mace(m, hand, d, reach=1.0):
+    """A big flanged mace: a long wooden haft with a leather grip wrap, a steel pommel, a heavy head of eight flanges round an
+    iron core with rusted collars and a top spike, all on the haft line from the hand. Returns the head centre."""
+    d = V(d).normalized()
+    c = V(hand) + d * reach
+    m.limb(V(hand) - d * .32, c, .03, .036, "wood", n=5)
+    m.limb(V(hand) - d * .12, V(hand) + d * .26, .043, .043, "leather", n=5)  # grip wrap
+    m.blob(V(hand) - d * .34, .055, "steel", n=5)  # pommel
+    m.limb(c - d * .30, c - d * .12, .04, .10, "steel", n=6)  # socket
+    m.blob(c, (.13, .13, .16), "steel", n=6)  # core
+    for z in (-.15, .15):  # rusted collars
+        m.limb(c + d * z, c + d * (z + .04 * (1 if z > 0 else -1)), .12, .12, "rust", n=8)
+    ref = V((1, 0, 0)) if abs(d.x) < .9 else V((0, 1, 0))
+    side = d.cross(ref).normalized()
+    for k in range(8):  # flanges
+        a = k * pi / 4
+        v = (side * cos(a) + d.cross(side) * sin(a)).normalized()
+        M = Matrix.Translation(c) @ Matrix((v, d.cross(v), d)).transposed().to_4x4()
+        m.plate([(.07, -.14), (.21, -.09), (.27, 0), (.21, .09), (.07, .14)], .035, "steel" if k % 2 else "rust", M)
+    m.limb(c + d * .15, c + d * .42, .06, 0, "steel", n=6)  # top spike
+    return c
 
 
 # ---------------------------------------------------------------- the hound
