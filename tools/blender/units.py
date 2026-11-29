@@ -995,8 +995,8 @@ def outrider(m):
         for sx in (L, R):  # the cloak: two flaps blown back and out
             m.plate([(0, 0), (.45, -.04), (.95, -.20), (1.12, -.42), (.80, -.52), (.30, -.34), (0, -.20)], .03, "team",
                     X((sx * .13, .10, 1.47)) @ Matrix.Rotation(sx * .55, 4, "Y") @ RZ)
-        arm(m, L, (.14, -.52, 1.14), "leather", "cloth_dark", "leather", r=.046, hint=(0, .2, -1))
-        shield_round(m, (.24, -.40, 1.14), r=.15, face="team", yaw=-.3, boss="steel")
+        hl = arm(m, L, (.14, -.52, 1.14), "leather", "cloth_dark", "leather", r=.046, hint=(0, .2, -1))
+        shield_round(m, hl + V((.03, -.11, 0)), r=.15, face="team", yaw=-.3, boss="steel")  # the fist grips behind it, face outward
         hand = arm(m, R, (-.26, -.30, 1.30), "leather", "bone", "leather", r=.046)
         sword(m, hand, V((-.05, -.50, .75)), blade=.80)
 
