@@ -44,7 +44,7 @@ result, and checks the evidence itself before the next task starts (superpowers:
 | 6. Owner notes (task 25) + Map depth | **built** 2026-11-26: Part 1 merged to `main` 2026-11-23, Part 2 (Map depth) merged to `main` 2026-11-26; the owner plays phases 6 and 7 together | `docs/plans/phase-6-notes-and-map.md` |
 | 7. Roster | **built 2026-11-28**, merged to `main`: Part 1 (Humans and Dead tiers, mages, siege engines, groups), Part 2 (Beasts, Cult, Mangonel with wall breaches, quick battle builder); exit test measured; owner plays phases 6 and 7 (task 29) | `docs/plans/phase-7-roster.md` |
 | D. Living map (owner 2026-11-27) | not planned; notes `docs/plans/living-map-brainstorm.md` | – |
-| E. Regiments (owner 2026-11-27) | not planned; notes `docs/plans/regiments-brainstorm.md` | – |
+| E. Regiments (owner 2026-11-27) | **planned 2026-11-29**, design approved; plan waiting for the owner | `docs/plans/phase-e-regiments.md` (design `phase-e-regiments-design.md`) |
 | 8. Playable factions | not planned | – |
 | 9. Hero armies | not planned | – |
 | 10. Look and sound | not planned | – |
