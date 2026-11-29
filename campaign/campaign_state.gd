@@ -98,6 +98,34 @@ static func from_dict(d: Dictionary) -> CampaignState:
 	return s
 
 
+## Converts a whole saved state Dictionary (as to_dict makes and SaveGame._read returns) from the old unit-count maps
+## to regiments: every army's `units` becomes `regiments`, every city's `garrison` becomes `garrison_regiments`, each
+## regiment `{id, key, men}` from Regiments.from_counts, ids counted once over the armies then the cities. Erases the
+## old key and sets `d.next_regiment` to the next free id (1 when there are none). An entry that already has its new
+## key is left as it is, so running this again on a converted state changes nothing.
+static func migrate_regiments(d: Dictionary) -> void:
+	var next_id: int = d.get("next_regiment", 1)
+	for a: Dictionary in d.get("armies", []):
+		next_id = _to_regiments(a, "units", "regiments", next_id)
+	for c: Dictionary in d.get("cities", []):
+		next_id = _to_regiments(c, "garrison", "garrison_regiments", next_id)
+	d.next_regiment = next_id
+
+
+## Gives `entry` the new key built from the old one (only when the old key is there and the new one is not), numbering
+## its regiments from `next_id` on; returns the new next free id.
+static func _to_regiments(entry: Dictionary, old_key: String, new_key: String, next_id: int) -> int:
+	if not entry.has(old_key) or entry.has(new_key):
+		return next_id
+	var regs: Array[Dictionary] = Regiments.from_counts(entry[old_key])
+	for r: Dictionary in regs:
+		r.id = next_id
+		next_id += 1
+	entry[new_key] = regs
+	entry.erase(old_key)
+	return next_id
+
+
 ## The cities index at a map node, -1 if none.
 func city_at(node: int) -> int:
 	for i in cities.size():
