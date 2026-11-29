@@ -367,3 +367,32 @@ Screenshots: `docs/reference_screenshots/2026-11-15_*.png`.
   rigid ranks) in `docs/plans/regiments-brainstorm.md`; design `docs/plans/phase-e-regiments-design.md` (builder check
   answered, 9805950) APPROVED by the owner 2026-11-29. Task plan `docs/plans/phase-e-regiments.md` (86891a4) sent to him. Owner OK'd the plan 2026-11-29. **BUILDING**: worktree `.claude/worktrees/phase-e` (branch `phase-e`), subagent-driven; ledger `.claude/worktrees/phase-e/.superpowers/sdd/phase-e-regiments/progress.md` (read it first after a break, trust it + `git log phase-e`). Plan written
   (superpowers:writing-plans, mark Delegation per task for or-agent), get it approved, build. Task 29 still unanswered.
+- **STOPPED by the owner 2026-11-29 ~18:10 ("stop all work and note everything"). NEXT SESSION START HERE.**
+  Read the phase E ledger first: `.claude/worktrees/phase-e/.superpowers/sdd/phase-e-regiments/progress.md` (bottom lines).
+  - Crash 14:15 explained: systemd-oomd killed the VSCodium scope (Claude Code + all agents + OpenCode) because 4-5 full
+    selfchecks ran at once; one `tests/run.gd` alone peaks ~7.6 GB. Guard on main 21dde6d (also on phase-e, e-t10, e-t9b):
+    `tools/selfcheck.sh` takes a global flock and runs in a `systemd-run --scope` with MemoryMax=12G (verified: 2nd run
+    waits; a 16 GB writer is OOM-killed inside its scope, editor survives). OPEN: why the suite needs ~8 GB (my per-file
+    RSS run under `systemd-run --pipe` hung at test_battle_scene; try `--scope` and print VmRSS per file).
+  - Branch state (all in `.claude/worktrees/<name>`, none merged into `phase-e` yet; no process left running):
+    - `phase-e` f6705ce: Task 2 WIP 0bb88a1 (built + notes written by the dead agent, unreviewed). Open:
+      `test_deploy.gd::test_defender_line_on_wall_fills_spots` fails ("just behind the wall"); then selfcheck, field
+      screenshot, final commit `feat: regiments in the sim, ranks and march`. A finisher agent was stopped before any edit.
+    - `e-t10` 9542046: Task 10 WIP 59d265d (variants, 54 glb). Selfcheck never completed (stopped). Needs selfcheck + review.
+    - `e-stampede` 3037444 (= e-t10 + owner model fixes 4636a15 Stampede Lord spikes + mace, 19a8d9b Zealot cleaver,
+      3037444 Outrider shield). Owner saw the pictures: "they look better now". Merge e-stampede instead of e-t10.
+    - `e-t9b` 28bcfd5: Task 9b WIP dff2b18 (icon per troop). Full selfcheck: 1252 passed, 1 failed = timing test
+      test_sim_core step_cost_at_3000 under load 11 (passes alone 19/19); rerun was stopped. Icon sheets sent to the owner's
+      phone, no answer yet. Needs selfcheck + review.
+    - `e-pure` c3de930: or-agent pieces Battle.line_slots + CommandBar.layout (for Tasks 8/9), done.
+    - `e-oc4` 57637ab: oc-agent piece Combat.impact + SimUnit.speed_now + tests/test_impact.gd (2/2 green, diff reviewed
+      OK). For Task 4.
+    - `e-oc13` 25f3019: oc-agent piece CampaignState.migrate_regiments + tests/test_save_regiments.gd (5/5 green, diff
+      reviewed OK). For Task 13.
+    - `e-bench-oc` / `e-bench-or` / `e-bench`: benchmark leftovers, can be removed (result in memory + model-router skill).
+  - Order next: finish Task 2 (tier-deep) -> merge into phase-e; merge e-pure, e-stampede (Task 10), e-t9b; ONE selfcheck
+    on phase-e; then Task 3, 4 (+ e-oc4), 5, ... per the plan. Selfchecks one at a time (the lock enforces it).
+  - OpenCode (`oc-agent`) rules learned today: run jobs ONE AT A TIME (two started together hung at init 27 min); it
+    beat or-agent/Aider on a whole task (Task 1 bench). Owner wants OpenRouter/OpenCode used for every fitting piece:
+    next ones are Task 14 (whole), Task 16 `ArmyBuilder.price`; briefs must say never run the full suite.
+  - Owner notes 2026-11-29 in `docs/user_task.md` task 29 (Stampede Lord, Zealot, Outrider) are answered there.
