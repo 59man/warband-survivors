@@ -363,3 +363,7 @@ Screenshots: `docs/reference_screenshots/2026-11-15_*.png`.
 ## Model fixes noted by the owner (do in the art phase, not before)
 - [ ] Archer: quiver is in the wrong place (on the hip). It should be on his back. Noted 2026-11-13, owner said not to fix now.
       Where: `tools/blender/units.py`, the archer builder and the shared `quiver` part. Check the Hunter's quiver at the same time.
+- **Owner 2026-11-29: "next phase" = E. Regiments.** Answers (regiments everywhere, reinforcements past 2000, card layout B,
+  rigid ranks) in `docs/plans/regiments-brainstorm.md`; design `docs/plans/phase-e-regiments-design.md` (builder check
+  answered, 9805950) sent to the owner. **NEXT ACTION: wait for his approval of the design**, then write the task plan
+  (superpowers:writing-plans, mark Delegation per task for or-agent), get it approved, build. Task 29 still unanswered.
