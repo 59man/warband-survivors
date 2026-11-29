@@ -119,6 +119,9 @@ Agents stalled for hours on 2026-11-20 and 2026-11-22 waiting for test runs that
   `tools/wait_log.sh build/sc_<task>.log` in the foreground (repeat it if it times out). Never wait with
   `until ! pgrep -f "<text>"` (the waiting shell's command line contains the text, so it finds itself and never ends), and
   never go idle "waiting for a notification": keep calling `wait_log.sh` until it prints `exit=`, then commit.
+  `tools/selfcheck.sh` runs one at a time across all worktrees (a lock; a second run waits) inside a 12 GB memory cap:
+  the test suite peaks near 8 GB, and five at once on 2026-11-29 filled RAM and swap until systemd-oomd killed the
+  editor with every agent. A run killed at the cap ends with a non-zero `exit=`. Never start test suites past it in parallel.
 - **One worktree per agent** when agents run at the same time: `git worktree add .claude/worktrees/<task> -b <task>
   <phase branch>`, then `godot --headless --path .claude/worktrees/<task> --import`; the main session merges the task branch
   into the phase branch. Two agents in one worktree break each other's runs with their half-done tests.
