@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
 # Parse-check every .gd (except .godot/), then run the tests and eight scripted battles. Stops at the first failure.
 set -euo pipefail
+# One run at a time across all worktrees, each in its own memory-capped scope: the test suite peaks near 8 GB, and five
+# runs at once (agents, 2026-11-29) filled RAM and swap until systemd-oomd killed the editor with every agent in it.
+# Over the cap only this run dies (non-zero exit). A second run waits here for the lock.
+if [ -z "${SELFCHECK_GUARDED:-}" ] && command -v systemd-run >/dev/null && command -v flock >/dev/null; then
+	export SELFCHECK_GUARDED=1
+	echo "selfcheck: one run at a time (lock ${XDG_RUNTIME_DIR:-/tmp}/warband_selfcheck.lock), memory cap 12G"
+	exec flock "${XDG_RUNTIME_DIR:-/tmp}/warband_selfcheck.lock" \
+		systemd-run --user --scope --quiet -p MemoryMax=12G -p MemorySwapMax=2G "$(realpath "$0")" "$@"
+fi
 cd "$(dirname "$0")/.."
 while IFS= read -r f; do
 	out=$(godot --headless --path . --check-only -s "$f" 2>&1) || { echo "$out"; echo "PARSE FAIL: $f"; exit 1; }
