@@ -133,11 +133,55 @@ own. Part 2 changes the campaign state to lists of regiments.
 | 17 | Close: exit stand-in, review, docs, merge, owner play task (main session) | main |
 
 Order: 1, then 2, 3, 4, 5 in order (each builds on the last). Then 6 and 10 side by side (10 touches only
-`tools/blender/`, `assets/`, `view/unit_renderer.gd`), then 7, then 8 and 9 side by side, then 11, 12. Part 2: 13, then 14
+`tools/blender/`, `assets/`, `view/unit_renderer.gd`), then 7, then 8 and 9 side by side, then 9b, then 11, 12 (Amendment 1). Part 2: 13, then 14
 and 15 side by side, then 16, 17.
 
 Each task: tests first (red, then green), selfcheck exit 0, screenshots for anything visible, a notes section, one commit
 (plus review fix commits).
+
+## Amendment 1 (owner 2026-11-29, task 29 comments)
+
+Owner's words in `docs/user_task.md` task 29. Where each went:
+- a) "they should have better stats the elites": Task 11 raises the tier-3 stats (not their price). Target:
+  `tests/exit_test_p7.gd` Horse and bow wins at least 2 of 6, Shield and shot stays at 4 of 6 or more; every faction's
+  tier-3 blocks get the same pass (a tier-3 regiment beats the same gold of its own tier-1 line in 2 of 3 seeds).
+- b) "mangonel ... yes": Task 11, data only: the Mangonel gets `breaks_walls = true` (an army with one may assault at once);
+  `Campaign.can_assault` already reads it. Re-fit `AUTO_SIEGE` in the same task (`campaign/auto_resolve.gd` counts
+  engines with `breaks_walls`).
+- Rout "more final ... when units break they will definitely rout and not return, maybe in some cases yes, like routing
+  in Total War" (owner, in the session): Task 5 changes `test_band_rallies` into this rule (Claude's numbers, data in
+  `MORALE`): a routing band rallies **at most once per battle**, and only while it still has at least half the men it
+  started the battle with and no foe within 40 m for 10 s; a band that breaks a second time, or with under half its men,
+  is **shattered**: it runs to the field's edge and leaves (counted as fled), never rallies. Tests `test_rally_once`,
+  `test_shattered_never_returns`, `test_weak_band_shatters`. The help page says it.
+- c) "yes": as planned, Task 8 (engines aim where clicked).
+- Horned Colossus "also a siege unit ... big bonus against gate destroying": Task 11, data only: `breaks_walls = true` and
+  a `gate_mult` so one Colossus breaks a level 1 gate in 90 to 130 s (a ram takes 150 to 210 s); test in
+  `tests/test_siege_class.gd`. It keeps its infantry class and fights men as now.
+- Victory panel "icon table like format instead of texts": Task 9 adds it: the battle end panel shows per side one row of
+  `UnitCard`s (one per troop type: icon, survivors, `set_loss(n)` "-n"), no survivor sentence; title, sides and time stay.
+  Test `test_end_panel_cards`; screenshot sent to the owner.
+- Stat card "health bar with current health as number inside": Task 9: the Health row of `ui/unit_stats.gd` becomes a bar
+  filled to the selected men's average current health over full health, "current / full" written inside it (per man,
+  as the 765 shown now). Test `test_health_bar_current`.
+- "every unit must have a distinct unique icon ... similar for the units which are then upgraded ... tell what this unit is
+  and what it does": new Task 9b.
+
+### Task 9b: A unique icon per troop type (tier-careful, after 9, beside 10)
+
+**Files:** `ui/ink_icons.gd` (a glyph per `GameData.UNITS` key), `data/game_data.gd` (each block's `icon` names its own
+glyph), `tests/test_icons.gd`.
+**Rules (Claude's calls):** a promotion line (a key and every key reachable through `next`) shares one base silhouette
+that says what it is and does: the weapon or tool it fights with (spear, sword, axe, bow, crossbow, sling, javelin, staff
+or lamp for a mage, engine shape), a horse or beast head added for riders, a shield added for shield troops. Each
+promotion step adds detail on that base (a crest, a second blade, a banner tip, gold edge for tier 3), so the family is
+recognisable and each step distinct. The Dead, Beasts and Cult draw in their own manner (bone, horn, flame) on the same
+rule. Single-figure monsters get their own silhouette.
+**Tests:** `test_icons_unique` (no two keys share an `icon`), `test_every_icon_draws` (each glyph draws without error),
+`test_line_shares_base` (each key's glyph names the same base as its `next` keys).
+**Owner look:** a contact sheet of every icon at card size, by faction and promotion line, sent to the owner's phone
+before wiring them in; build on, adjust to his answer when it comes.
+Delegation: no (drawing judgement).
 
 ---
 

@@ -51,5 +51,31 @@ what feels wrong, too strong, too weak or confusing.
 Open, not changed: the computer often wins the scripted test campaigns; balance is judged by your playing.
 
 **Your comments:**
+a - yeah they should have beetter stats the elites
+b - yes uts an siege uniuts so yes
+c yes
+![alt text](image.png)
+the ui if vicroty should cahnges again use icina table liie format instead of texts
+horned colososus should be also an siege unit whihc can faster - have big oinus againt gate destroying
+![alt text](image-1.png)
+this menu shoudl show how much active healtmake it an healthi bar with currnect health as number inside the bar
+![alt text](image-2.png)
+every unit must have distinct unique icon icon should be simmillar for the units whhci are then being upgraded so user player recognize only formm looking at the icons
+icnos hsould also be able to tell what this iunt is and what it does
 
+**Where it went (Claude, 2026-11-29):** all of it is now in phase E (`docs/plans/phase-e-regiments.md`, Amendment 1).
+- a) Elites get better stats, not a lower price (Task 11): target, Horse and bow wins at least 2 of 6 in the 20000-gold
+  test, and a tier-3 regiment beats the same gold of its own tier-1 line, in every faction.
+- b) A Mangonel lets an army assault at once, like a ram (Task 11).
+- c) Kept; clicking a target for engines is Task 8.
+- Horned Colossus: also a gate breaker; one breaks a level 1 gate in about 90 to 130 s (a ram 150 to 210 s), and an army
+  with one may assault at once (Task 11). It still fights men as now.
+- Victory panel: unit cards per side (icon, survivors, "-lost") instead of the sentence (Task 9).
+- Stat card: Health becomes a bar, the men's current health over full health, the number written inside (Task 9).
+- Icons: a new Task 9b gives every troop type its own icon; a promotion line shares one base shape that shows its weapon
+  and role (riders get a horse, shield troops a shield), each step adds detail, tier 3 a gold edge. A sheet of all icons
+  comes to your phone before they go in.
+- Rout (your message in the session): a broken regiment rallies at most once per battle, and only with half its men or
+  more and no foe near for 10 s; a second break, or one with under half its men, is shattered and leaves the field (Task 5).
 
+This task stays open for more comments while you play; it moves to the finished list when phase E is merged.
