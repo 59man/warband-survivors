@@ -49,3 +49,19 @@ dragged band. Regiments with a front, a facing and their own morale are what mak
 With regiments, control should be Total War style: the person clicks a tower, a wall section or the gate and the
 selected siege engines (Mangonel and later shooting engines) aim to destroy it. Until then (phase 7 Task 14b) they use a
 fixed order: nearest tower, then the nearest wall section, then the gate.
+
+## Owner 2026-11-29: Regiments is the next phase (after phase 7)
+Answers in the session (clarification questions before the plan):
+- **Next phase: E. Regiments** (picked over D. Living map and 8. Playable factions; reason given: regiments change what an
+  army is made of, so the map's armies are built on them once, and neutral armies are worth fighting only once battles
+  have tactics).
+- **Regiments everywhere**, not battle-only: the campaign army is a list of regiments; recruit a whole regiment; losses
+  shrink it; it refills slowly in own towns; promotion upgrades the whole regiment.
+- **Over the 2000-man battle limit: reinforcements** (Total War): regiments keep their real size, the first ones fill the
+  field, the rest wait off it and march in from the edge as regiments die or flee; the person picks who starts at deployment.
+- Proposals played back, not objected to ("Ok continue"): a regiment fights as a block, engages one foe regiment and keeps
+  its front to it; Total War controls (click card or regiment, right-click move or attack, right-drag width and facing);
+  sizes per troop type in data (about 60 foot, 30 to 40 riders, fewer elites, a few mage figures, 1 for a monster).
+- Battle card layout mockups sent to his phone (`build/shots/regi/mock_A|B|C.png`, not in git): A one row, B grouped by
+  class, C small cards in two rows for big armies; Claude's pick B turning into C past about 12 regiments. **Waiting for
+  his pick.**
