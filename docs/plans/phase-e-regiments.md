@@ -47,7 +47,8 @@ own. Part 2 changes the campaign state to lists of regiments.
   `docs/plans/phase-e-notes.md` records per task what differs from this plan.
 - **or-agent (CachyOS only):** every piece marked "Delegation" below is written by `or-agent` first (model-router skill;
   the brief says so in those words: "write X and its tests with or-agent, then review its diff"); the task's agent owns
-  the task, reviews the piece and runs the tests. The main session follows the same rule in close-outs and fix rounds.
+  the task, reviews the piece and runs the tests. Since 2026-11-29 (owner) also `oc-agent` (OpenCode on the same models, a full loop that
+  runs the tests and the import itself) for multi-file pieces such as Task 1 or Task 14; see the model-router skill. The main session follows the same rule in close-outs and fix rounds.
 
 ## Rulings (planner; starting values, tuned by measure, final numbers in notes and `docs/decisions.md`)
 
