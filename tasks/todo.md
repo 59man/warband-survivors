@@ -365,5 +365,5 @@ Screenshots: `docs/reference_screenshots/2026-11-15_*.png`.
       Where: `tools/blender/units.py`, the archer builder and the shared `quiver` part. Check the Hunter's quiver at the same time.
 - **Owner 2026-11-29: "next phase" = E. Regiments.** Answers (regiments everywhere, reinforcements past 2000, card layout B,
   rigid ranks) in `docs/plans/regiments-brainstorm.md`; design `docs/plans/phase-e-regiments-design.md` (builder check
-  answered, 9805950) sent to the owner. **NEXT ACTION: wait for his approval of the design**, then write the task plan
+  answered, 9805950) APPROVED by the owner 2026-11-29. Task plan `docs/plans/phase-e-regiments.md` (86891a4) sent to him. **NEXT ACTION: wait for his OK of the plan, then Task 0** (worktree `phase-e`). Plan written
   (superpowers:writing-plans, mark Delegation per task for or-agent), get it approved, build. Task 29 still unanswered.
