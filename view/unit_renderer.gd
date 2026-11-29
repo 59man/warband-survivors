@@ -20,6 +20,11 @@ const DEATH_TIP := 0.4 # fraction of DEATH_TIME spent tipping
 const DEATH_SINK := 0.6 # metres
 const FALLBACK_COLOUR := Color(0.5, 0.5, 0.5)
 const RING_COLOUR := Color(1.0, 0.8, 0.2)
+## Variety inside a regiment (phase E Task 10, view only): a unit draws look id % count of its troop (<key>_ss.glb, then
+## <key>_v1_ss.glb ...), is SIZE_JITTER larger or smaller and TINT_JITTER lighter or darker, all from its id.
+const SIZE_JITTER := 0.04 # fraction of its size
+const TINT_JITTER := 0.06 # fraction of its brightness
+const TINTS := 5 # shared materials per side, evenly from 1 - TINT_JITTER to 1 + TINT_JITTER
 const MOVE_EPS := 0.0005 # metres per step that count as moving
 
 
@@ -31,6 +36,7 @@ class Slot extends RefCounted:
 	var prev_yaw := 0.0
 	var cur_yaw := 0.0
 	var scale := 1.0
+	var tint := TINTS / 2 # index into the side's tint materials
 	var phase := 0.0
 	var seen := -1 # sync stamp
 	var lunge := 0.0 # seconds left
@@ -42,9 +48,9 @@ class Slot extends RefCounted:
 
 
 var _colours: Array[Color] = []
-var _materials: Array[ShaderMaterial] = []
+var _materials: Array[ShaderMaterial] = [] # side * TINTS + tint
 var _flash_material: StandardMaterial3D # shared white overlay for every hit unit
-var _meshes := { } # key to Mesh (null when the model could not be loaded)
+var _meshes := { } # key to Array[Mesh]: the looks of that troop (empty when the model could not be loaded)
 var _slots := { } # unit id to Slot
 var _free: Array[MeshInstance3D] = []
 var _rings := { } # unit id to ring MeshInstance3D, only for selected living units
@@ -65,7 +71,7 @@ func setup(side_colours: Array[Color]) -> void:
 	_colours = side_colours
 	_materials.clear()
 	for s: Slot in _slots.values(): # a second setup recolours what is already drawn
-		s.node.material_override = _material_of(s.side)
+		s.node.material_override = _material_of(s.side, s.tint)
 
 
 ## Places every living unit (and every unit whose death animation is still running) between its previous and its
@@ -155,6 +161,11 @@ func set_selected(ids: Array[int]) -> void:
 		_selected[id] = true
 
 
+## Test hook: how many looks (model variants) a troop key has.
+func variant_count(key: String) -> int:
+	return _meshes_of(key).size()
+
+
 ## Test hook, approach B only: number of unit nodes currently drawn (visible).
 func visible_count() -> int:
 	var n := 0
@@ -233,8 +244,8 @@ func snap(units: Array[SimUnit]) -> void:
 
 ## Null when the unit's model is missing (reported once, the unit is not drawn).
 func _new_slot(u: SimUnit) -> Slot:
-	var mesh := _mesh_of(u.key)
-	if mesh == null:
+	var meshes := _meshes_of(u.key)
+	if meshes.is_empty():
 		return null
 	var s := Slot.new()
 	s.side = u.side
@@ -242,12 +253,16 @@ func _new_slot(u: SimUnit) -> Slot:
 	s.cur_pos = u.pos
 	s.prev_yaw = atan2(u.facing.x, u.facing.y)
 	s.cur_yaw = s.prev_yaw
-	s.scale = HERO_SCALE if u.cls == "hero" else 1.0
+	if u.cls == "hero":
+		s.scale = HERO_SCALE
+	else:
+		s.scale = 1.0 + (_noise(u.id, 1) * 2.0 - 1.0) * SIZE_JITTER
+		s.tint = mini(int(_noise(u.id, 2) * TINTS), TINTS - 1)
 	s.phase = fmod(u.id * 0.7, TAU)
 	s.radius = u.radius
 	var n: MeshInstance3D = _free.pop_back() if not _free.is_empty() else MeshInstance3D.new()
-	n.mesh = mesh
-	n.material_override = _material_of(u.side)
+	n.mesh = meshes[u.id % meshes.size()]
+	n.material_override = _material_of(u.side, s.tint)
 	n.material_overlay = null
 	n.visible = true
 	if n.get_parent() == null:
@@ -273,8 +288,14 @@ func _flash_overlay() -> StandardMaterial3D:
 	return _flash_material
 
 
-func _material_of(side: int) -> ShaderMaterial:
-	while _materials.size() <= side:
+## Deterministic 0..1 noise from a unit id (same on every run); k picks which of the independent values.
+func _noise(id: int, k: int) -> float:
+	return float(hash(id * 7919 + k * 104729) & 0xFFFF) / 65535.0
+
+
+func _material_of(side: int, tint := TINTS / 2) -> ShaderMaterial:
+	var at := side * TINTS + tint
+	while _materials.size() <= at:
 		var i := _materials.size()
 		if _shader == null:
 			_shader = load("res://view/team_colour.gdshader")
@@ -282,29 +303,42 @@ func _material_of(side: int) -> ShaderMaterial:
 		m.shader = _shader
 		m.set_shader_parameter(
 			"side_color",
-			_colours[i] if i < _colours.size() else FALLBACK_COLOUR,
+			_colours[i / TINTS] if i / TINTS < _colours.size() else FALLBACK_COLOUR,
 		)
+		m.set_shader_parameter("tint", 1.0 + ((i % TINTS) / float(TINTS - 1) * 2.0 - 1.0) * TINT_JITTER)
 		_materials.append(m)
-	return _materials[side]
+	return _materials[at]
 
 
-func _mesh_of(key: String) -> Mesh:
+func _meshes_of(key: String) -> Array[Mesh]:
 	if _meshes.has(key):
 		return _meshes[key]
+	var out: Array[Mesh] = []
+	var i := 0
+	while true:
+		var path := "res://assets/models/%s%s_ss.glb" % [key, "" if i == 0 else "_v%d" % i]
+		if not ResourceLoader.exists(path):
+			break
+		var mesh := _load_mesh(path)
+		if mesh != null:
+			out.append(mesh)
+		i += 1
+	if out.is_empty():
+		push_error("UnitRenderer: no model mesh for unit key '%s'" % key)
+	_meshes[key] = out
+	return out
+
+
+func _load_mesh(path: String) -> Mesh:
 	var mesh: Mesh = null
-	var path := "res://assets/models/%s_ss.glb" % key
-	if ResourceLoader.exists(path):
-		var root: Node = (load(path) as PackedScene).instantiate()
-		var stack: Array[Node] = [root]
-		while not stack.is_empty() and mesh == null:
-			var c: Node = stack.pop_back()
-			if c is MeshInstance3D:
-				mesh = c.mesh
-			stack.append_array(c.get_children())
-		root.free()
-	if mesh == null:
-		push_error("UnitRenderer: no model mesh for unit key '%s' (%s)" % [key, path])
-	_meshes[key] = mesh
+	var root: Node = (load(path) as PackedScene).instantiate()
+	var stack: Array[Node] = [root]
+	while not stack.is_empty() and mesh == null:
+		var c: Node = stack.pop_back()
+		if c is MeshInstance3D:
+			mesh = c.mesh
+		stack.append_array(c.get_children())
+	root.free()
 	return mesh
 
 

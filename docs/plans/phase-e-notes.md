@@ -25,3 +25,22 @@
   `IMPACT_DMG`, `IMPACT_MIN`, `MORALE.impact_shock`. No `RUN_MULT` exists in GameData; none added (Task 2 decides).
 - `split` spreads evenly, so 90 recruits are 45 + 45 (not 60 + 30).
 - Nothing uses any of it yet; the state hashes are unchanged.
+
+## Task 10: variety inside a regiment (view only)
+
+- `tools/blender/units.py --variants 3` writes `<key>_v1_ss.glb` and `<key>_v2_ss.glb` (variant 0 is the plain `<key>_ss.glb`,
+  not rebuilt, so the old files are byte-identical). The shared builders look at the module global `VARIANT`: `head` (v1 dark
+  beard, v2 headband and grey stubble; human heads only), `kettle` (nasal bar / rust crest), `cap` (felt brim / feather),
+  `hood` (cowl / scarf), `sword` (longer blade / shorter rusty blade), `polearm` spear (broad blade / team pennon). A troop
+  none of them changed has no variants (`write_variants` skips it). `NO_VARIANTS`: the Captain, the three engines, `centaur_bow`.
+- 27 troops have three looks (list `VARIED` in `tests/test_unit_models.gd`): every human-headed troop of the Humans and the
+  Dead, the Cult's human troops. One look: monsters, the Beasts, `swarm`, `charger`, `shooter`, `corpse_candle`, `rot_cantor`,
+  `gravedigger`, `fiend_caller`, `ash_fiend`, `bound_horror`, engines, Captain. 54 new `.glb` plus their `.import`.
+- `UnitRenderer`: look = `id % count` (it probes `<key>_v<i>_ss.glb` until one is missing), size +-4 % (`SIZE_JITTER`), tint
+  +-6 % brightness (`TINT_JITTER`), both from a hash of the id; the Captain has no jitter. The tint is a `tint` uniform in
+  `view/team_colour.gdshader` (touched beside the task's list) and `TINTS` = 5 shared materials per side, not an
+  instance uniform: the shader's own comment says instance variables are limited to 4096 slots and a siege has about 2000 units.
+- Render cost (llvmpipe, xvfb, field `--battle-size=1.99`, static frame): draw calls 2018 before and after (still one
+  MeshInstance3D per unit, no multimesh); verts 1 391 164 to 1 449 606 (+4 %, the variants carry 5 to 40 triangles more);
+  distinct meshes 50 to 104, materials 2 to 10. No sim change, so `step_avg` is unchanged. Frame time on software rendering
+  is noise (102 to 112 ms either way); the owner's `tools/perf_game.sh` on the real GPU stays the final word.

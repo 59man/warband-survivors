@@ -1,10 +1,15 @@
 """Builds every unit model of Warband Survivors from primitives, exports one .glb each and renders previews.
 
-Run:  blender -b -P tools/blender/units.py -- [--only key1,key2] [--samples N] [--no-render] [--single-surface]
+Run:  blender -b -P tools/blender/units.py -- [--only key1,key2] [--samples N] [--no-render] [--single-surface] [--variants N]
 
 --single-surface writes only <key>_ss.glb (one material, colours baked to a vertex colour with dirt and wear, alpha
 0.45 to 1 on the "team" faces (lower where mud stains the cloth), 0 elsewhere) beside the normal files and skips the
 normal export and the previews. The wear is only in _ss.glb, so the Cycles previews show clean colours.
+
+--variants N writes the variants 1 to N-1 of every human-sized troop as <key>_v<i>_ss.glb (variant 0 is the plain
+<key>_ss.glb and is not rebuilt): the shared builders head, kettle, cap, hood, sword and polearm look at VARIANT and
+change a detail (beard, headband, nasal bar, crest, hat brim, feather, blade, spear head). A troop none of them changed
+has no variants, nor does the Captain. UnitRenderer draws a unit with variant id % count.
 
 Conventions: metres, Z up, the model faces -Y (-Y in Blender is +Z in Godot), origin on the ground between the feet.
 One joined mesh per model, named after the display name. The material called "team" is recoloured per side in game
@@ -52,7 +57,10 @@ PALETTE = {
     "hide": ("#6e4f38", 0.9, 0.0),
     "glow": ("#a8e63a", 0.5, 0.0),
     "lamp": ("#e9b04c", 0.5, 0.0),        # warm lantern light of the Humans
+    "hair": ("#33291f", 1.0, 0.0),        # dark beard
+    "grey": ("#8c8a84", 1.0, 0.0),        # grey beard and feather
 }
+VARIANT = 0  # which look of a troop is built (0 = the plain model); see the module docstring
 _mats = {}
 
 
@@ -125,6 +133,7 @@ class Model:
         self.slots = []
         self.off = V((0, 0, 0))
         self.scale = 1.0
+        self.varied = False  # a shared builder changed something because VARIANT is not 0
 
     @contextmanager
     def at(self, offset):
@@ -311,22 +320,47 @@ def arm(m, sx, hand, sleeve, forearm, glove="leather", hint=(0, .4, -1), r=.052,
 
 def head(m, z=1.61, mat_="skin", s=1.0):
     m.blob((0, -.01, z), (.088 * s, .10 * s, .11 * s), mat_)
+    if VARIANT and mat_ == "skin":  # human heads only
+        m.varied = True
+        if VARIANT == 1:  # dark full beard
+            m.blob((0, -.05, z - .075), (.075 * s, .07 * s, .075 * s), "hair", n=5)
+        else:  # headband and grey stubble
+            m.lathe([(.093 * s, -.015), (.093 * s, .02)], 6, "padded", X((0, -.01, z + .045)))
+            m.blob((0, -.06, z - .06), (.06 * s, .05 * s, .05 * s), "grey", n=5)
 
 
 def kettle(m, z=1.66, s=1.0, mat_="steel", dome="steel"):
     """Wide-brimmed kettle helmet; the brim makes a clear ring from above."""
     m.lathe([(.30 * s, 0), (.17 * s, .05)], 8, mat_, X((0, -.01, z - .02)))
     m.lathe([(.165 * s, .03), (.162 * s, .10), (.12 * s, .17), (0, .21)], 8, dome, X((0, -.01, z - .02), (0, 0, 0), (1, 1, s)))
+    if VARIANT:
+        m.varied = True
+        if VARIANT == 1:  # nasal bar
+            m.limb((0, -.115, z + .02), (0, -.125, z - .10), .014, .011, mat_, n=4)
+        else:  # ridge crest of rust-red cloth front to back
+            m.limb((0, -.12, z + .165), (0, .12, z + .15), .03, .02, "rust", n=4, wide=(.4, 1))
 
 
 def cap(m, z=1.66, mat_="cloth_dark", s=1.0):
     m.lathe([(.12 * s, -.02), (.125 * s, .03), (.085 * s, .085), (0, .10)], 6, mat_, X((0, -.01, z - .04)))
+    if VARIANT:
+        m.varied = True
+        if VARIANT == 1:  # broad felt brim
+            m.lathe([(.22 * s, 0), (.14 * s, .02)], 8, "cloth_dark", X((0, -.01, z - .035)))
+        else:  # a grey feather
+            m.limb((.09 * s, -.02, z + .02), (.15 * s, .10, z + .12), .02, 0, "grey", n=4, wide=(.3, 1))
 
 
 def hood(m, mat_="cloth_dark", z=1.61, peak=-1):
     """Pulled-up hood with a drooping point at the back."""
     m.lathe([(.125, -.10), (.13, .0), (.105, .09), (0, .15)], 6, mat_, X((0, -.01, z)))
     m.limb((0, .10, z + .06), (0, .22 * -peak, z - .12), .07, 0, mat_, n=4)
+    if VARIANT:
+        m.varied = True
+        if VARIANT == 1:  # a cowl over the shoulders
+            m.blob((0, .0, z - .20), (.23, .15, .08), mat_, n=6)
+        else:  # a knotted scarf
+            m.limb((-.09, -.08, z - .12), (.09, -.08, z - .12), .045, .045, "padded", n=4)
 
 
 def shield_heater(m, c, face="team", rim="steel", w=.20, h=.32, yaw=-.20, notch=True, patch=True):
@@ -356,6 +390,12 @@ def polearm(m, hand, d, back=.9, front=1.7, head="spear", r=.022):
     if head == "spear":
         m.limb(b - d * .04, b + d * .10, r * 1.7, r * 1.7, "steel")
         m.limb(b + d * .10, b + d * .40, .05, 0, "steel", wide=(1, .3))
+        if VARIANT:
+            m.varied = True
+            if VARIANT == 1:  # a broader blade
+                m.limb(b + d * .10, b + d * .36, .075, 0, "steel", wide=(1, .3))
+            else:  # a pennon under the head
+                m.plate([(0, 0), (.20, -.03), (.02, -.11)], .01, "team", Matrix.Translation(b - d * .06))
         return b + d * .40
     if head == "billhook":
         side = d.cross(V((1, 0, 0))).normalized()
@@ -404,6 +444,10 @@ def sword(m, grip, d, blade=.75, mat_="steel"):
     g, d = V(grip), V(d).normalized()
     m.limb(g, g + d * .10, .02, .02, "leather", n=4)
     m.limb(g + d * .10 - V((.07, 0, 0)), g + d * .10 + V((.07, 0, 0)), .016, .016, "steel", n=4)
+    if VARIANT:
+        m.varied = True
+        blade *= 1.15 if VARIANT == 1 else .85  # a longer or a shorter, rustier blade
+        mat_ = mat_ if VARIANT == 1 else "rust"
     m.limb(g + d * .11, g + d * (.11 + blade), 1, .75, mat_, wide=(.032, .010))
     m.limb(g + d * (.11 + blade), g + d * (.11 + blade + .12), .75, 0, mat_, wide=(.032, .010))
 
@@ -1975,6 +2019,38 @@ def martyr_ram(m):
             arm(m, L, (.26, -.40, 1.06), "sallow", "bone", "skin", r=.05)
 
 
+NO_VARIANTS = ("hero", "ram", "martyr_ram", "mangonel", "centaur_bow")  # one look only: the Captain, engines (their crew are tiny), a horned half-man
+
+
+def write_variants(keys, n):
+    """Builds variants 1..n-1 of every key and writes <key>_v<i>_ss.glb for those a shared builder changed."""
+    global VARIANT
+    for k in keys:
+        if k in NO_VARIANTS:
+            continue
+        for i in range(1, n):
+            VARIANT = i
+            ob = build_variant(k)
+            if ob is None:
+                print("VARIANT %-14s v%d none" % (k, i))
+                break
+            export_single_surface(ob)
+            print("VARIANT %-14s v%d tris=%d" % (k, i, sum(len(p.vertices) - 2 for p in ob.data.polygons)))
+    VARIANT = 0
+
+
+def build_variant(k):
+    name, side, fn = UNITS[k]
+    m = Model(k, name, side)
+    fn(m)
+    if not m.varied:
+        m.bm.free()
+        return None
+    ob = m.finish()
+    ob["key"] = "%s_v%d" % (k, VARIANT)
+    return ob
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     ap = argparse.ArgumentParser()
@@ -1982,6 +2058,7 @@ def main():
     ap.add_argument("--samples", type=int, default=32)
     ap.add_argument("--no-render", action="store_true")
     ap.add_argument("--single-surface", action="store_true")
+    ap.add_argument("--variants", type=int, default=1, help="also write variants 1..N-1 as <key>_v<i>_ss.glb (see the docstring)")
     ap.add_argument("--extra-views", action="store_true", help="also render _side and _top pictures per model")
     args = ap.parse_args(argv)
     keys = [k for k in UNITS if not args.only or k in args.only.split(",")]
@@ -1989,6 +2066,9 @@ def main():
     _mats.clear()
     os.makedirs(OUT_DIR, exist_ok=True)
     objs = {}
+    if args.variants > 1:
+        write_variants(keys, args.variants)
+        return
     for k in keys:
         ob = build(k)
         ob["key"] = k

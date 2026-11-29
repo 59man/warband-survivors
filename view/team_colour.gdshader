@@ -4,8 +4,10 @@ shader_type spatial;
 // The hit flash is a shared white material_overlay on the node (UnitRenderer), not a per-instance shader variable:
 // Godot allows only 4096 instance variable slots and a siege has about 2000 units.
 uniform vec3 side_color : source_color;
+// Brightness factor of one tint material (UnitRenderer.TINTS of them per side): the small per-man jitter of a regiment.
+uniform float tint = 1.0;
 
 void fragment() {
-	ALBEDO = mix(COLOR.rgb, side_color, COLOR.a);
+	ALBEDO = mix(COLOR.rgb, side_color, COLOR.a) * tint;
 	ROUGHNESS = 0.9;
 }
