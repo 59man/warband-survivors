@@ -91,4 +91,6 @@ als othe wapen of stameped horn has incoretle placed hornos on the weapon instea
 
   (Claude 2026-11-29: taken. Stampede Lord fix in phase E beside Task 10 (`tools/blender/units.py`): the spine spikes sit
   on the horse's back (they float about 0.4 m above it now) and the maul with bone spikes becomes a big flanged iron
-  mace; front view and close-up go to your phone before it merges.) 
+  mace; front view and close-up go to your phone before it merges.)
+  Owner 2026-11-29: "also zealot.glb have axe backwards so change it". (Claude: taken, same fix branch: the Zealot's
+  cleaver edge turns to face the foe, in all three of its looks.) 
