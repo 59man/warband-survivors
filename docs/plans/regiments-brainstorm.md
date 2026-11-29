@@ -63,5 +63,7 @@ Answers in the session (clarification questions before the plan):
   its front to it; Total War controls (click card or regiment, right-click move or attack, right-drag width and facing);
   sizes per troop type in data (about 60 foot, 30 to 40 riders, fewer elites, a few mage figures, 1 for a monster).
 - Battle card layout mockups sent to his phone (`build/shots/regi/mock_A|B|C.png`, not in git): A one row, B grouped by
-  class, C small cards in two rows for big armies; Claude's pick B turning into C past about 12 regiments. **Waiting for
-  his pick.**
+  class, C small cards in two rows for big armies; Claude's pick B turning into C past about 12 regiments. **Owner picked B.**
+- **Approach: 2, rigid ranks** (owner, over Claude's pick 1, a regiment layer over loose men; 3, regiments as single
+  blocks, also offered). Claude's call: ranks go loose on wall-tops, ladders, breaches, gates and while routing.
+- Design draft: `docs/plans/phase-e-regiments-design.md` (builder check running, then owner approval).
