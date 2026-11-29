@@ -1631,8 +1631,9 @@ def zealot(m):
     hood(m, "sallow_dark", 1.61)
     m.box((0, -.105, 1.60), (.13, .02, .03), "mud")  # eye slit
     hand = arm(m, R, (-.28, -.20, 1.14), "sallow", "bone", "skin", r=.05)
-    m.limb(hand - V((0, 0, .06)), hand + V((0, -.05, .42)), .02, .018, "wood", n=4)  # cleaver haft
-    m.plate([(0, .0), (-.02, .26), (.12, .30), (.20, .22), (.18, .0)], .02, "steel", X(hand + V((0, -.06, .30))) @ RZ)
+    m.limb(hand - V((0, 0, .06)), hand + V((0, -.05, .50)), .02, .018, "wood", n=4)  # cleaver haft, ending inside the blade
+    # the blade grows from the haft towards the foe (-Y): the edge is its far side, u = .18 to .20 (RZ would send u backwards)
+    m.plate([(0, .0), (-.02, .26), (.12, .30), (.20, .22), (.18, .0)], .02, "steel", X(hand + V((0, -.03, .26))) @ Matrix.Rotation(-pi / 2, 4, "Z"))
     hl = arm(m, L, (.27, -.32, 1.34), "sallow", "bone", "skin", r=.05, hint=(.5, .2, -1))
     cult_torch(m, hl, V((0, -.10, 1)), length=.50)
 
