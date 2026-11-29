@@ -95,4 +95,6 @@ als othe wapen of stameped horn has incoretle placed hornos on the weapon instea
   Owner 2026-11-29: "also zealot.glb have axe backwards so change it". (Claude: taken, same fix branch: the Zealot's
   cleaver edge turns to face the foe, in all three of its looks.)
   Owner 2026-11-29: "outrider.glb outrider has incorrectly placed shield, he has it inside his hand instead of holding it
-  normally". (Claude: taken, same fix branch: the shield goes on his forearm like the other shield troops, all three looks.) 
+  normally". (Claude: taken, same fix branch: the shield goes on his forearm like the other shield troops, all three looks.)
+  Owner 2026-11-29, on the pictures of all three fixes: "they look better now". (Fixes on branch `e-stampede`, merged with
+  Task 10.) 
