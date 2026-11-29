@@ -22,7 +22,7 @@ func test_layout_one_row() -> void:
 		T.ok(out[i].x > out[i - 1].x, "cards laid left to right")
 	T.ok(out[0].x >= 0.0, "the first card is on screen")
 	T.ok(out[-1].x + out[-1].w <= 1280.0, "the last card is on screen")
-	var gap := out[5].x - (out[4].x + out[4].w) # last inf (index 4) to first rng (index 5)
+	var gap: float = out[5].x - (out[4].x + out[4].w) # last inf (index 4) to first rng (index 5)
 	T.ok(gap > CommandBar.CARD_GAP, "a box gap between classes")
 
 

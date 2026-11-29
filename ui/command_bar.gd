@@ -43,32 +43,19 @@ static func layout(cards: Array[Dictionary], width: float) -> Array[Dictionary]:
 			counts.append(1)
 	var w := CARD_W
 	var h := CARD_H
-	var cols: Array[int] = []
-	var total := 0.0
-	for i in counts.size():
-		cols.append(counts[i])
-		total += cols[i] * w + (cols[i] - 1) * CARD_GAP + 2.0 * BOX_PAD
-	total += BOX_GAP * (counts.size() - 1)
-	if total > width:
+	var rows := 1
+	if _boxes_width(counts, 1, CARD_W) > width:
 		w = SMALL_W
 		h = SMALL_H
-		var rows := MAX_ROWS
+		rows = MAX_ROWS
 		for r in range(1, MAX_ROWS + 1):
-			var t := 0.0
-			for i in counts.size():
-				var c := maxi(1, ceili(counts[i] / float(r)))
-				t += c * w + (c - 1) * CARD_GAP + 2.0 * BOX_PAD
-			t += BOX_GAP * (counts.size() - 1)
-			if t <= width:
+			if _boxes_width(counts, r, SMALL_W) <= width:
 				rows = r
 				break
-		cols.clear()
-		total = 0.0
-		for i in counts.size():
-			var c := maxi(1, ceili(counts[i] / float(rows)))
-			cols.append(c)
-			total += c * w + (c - 1) * CARD_GAP + 2.0 * BOX_PAD
-		total += BOX_GAP * (counts.size() - 1)
+	var total := _boxes_width(counts, rows, w)
+	var cols: Array[int] = []
+	for n in counts:
+		cols.append(maxi(1, ceili(n / float(rows))))
 	var left := (width - total) / 2.0
 	for i in counts.size():
 		var c: int = cols[i]
@@ -82,6 +69,15 @@ static func layout(cards: Array[Dictionary], width: float) -> Array[Dictionary]:
 			})
 		left += c * w + (c - 1) * CARD_GAP + 2.0 * BOX_PAD + BOX_GAP
 	return out
+
+
+## The width of the boxes holding `counts` cards each, in `rows` rows of cards `w` wide (layout).
+static func _boxes_width(counts: Array[int], rows: int, w: float) -> float:
+	var total := BOX_GAP * (counts.size() - 1)
+	for n in counts:
+		var c := maxi(1, ceili(n / float(rows)))
+		total += c * w + (c - 1) * CARD_GAP + 2.0 * BOX_PAD
+	return total
 
 
 ## The faction colour of the cards' top strip.
