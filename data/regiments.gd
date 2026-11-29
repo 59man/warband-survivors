@@ -8,8 +8,8 @@ extends RefCounted
 static func size_of(key: String) -> int:
 	var u: Dictionary = GameData.UNITS.get(key, { })
 	if u.has("regiment"):
-		return u.regiment
-	return GameData.CLASSES.get(u.get("cls", ""), { }).get("regiment", 1)
+		return maxi(1, u.regiment)
+	return maxi(1, GameData.CLASSES.get(u.get("cls", ""), { }).get("regiment", 1))
 
 
 ## `count` men as the fewest regiments that hold them, spread evenly, larger first (75 at 60: 38, 37).

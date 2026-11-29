@@ -49,6 +49,9 @@ func test_take_losses_spreads() -> void:
 	T.eq(_men(regs), [25, 25], "40 losses spread")
 	Regiments.take_losses(regs, "recruit", 90)
 	T.eq(_men(regs), [], "all gone")
+	var uneven: Array = [{ key = "recruit", men = 60 }, { key = "recruit", men = 30 }]
+	Regiments.take_losses(uneven, "recruit", 40)
+	T.eq(_men(uneven), [25, 25], "the fullest loses first: [60, 30] minus 40")
 
 
 func test_fit_first_always() -> void:
