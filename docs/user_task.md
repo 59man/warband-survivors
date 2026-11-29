@@ -79,3 +79,16 @@ icnos hsould also be able to tell what this iunt is and what it does
   more and no foe near for 10 s; a second break, or one with under half its men, is shattered and leaves the field (Task 5).
 
 This task stays open for more comments while you play; it moves to the finished list when phase E is merged.
+
+
+
+
+❯ stampede_lord.glb stampede_lord_ss.glb 
+![alt text](image-3.png)
+![](image-4.png)
+tey have incorectly done horn on their horse back they are not direclty on their back they are flotting 
+als othe wapen of stameped horn has incoretle placed hornos on the weapon instead of this change weapaon to deatilesc big mace or double wielded axe
+
+  (Claude 2026-11-29: taken. Stampede Lord fix in phase E beside Task 10 (`tools/blender/units.py`): the spine spikes sit
+  on the horse's back (they float about 0.4 m above it now) and the maul with bone spikes becomes a big flanged iron
+  mace; front view and close-up go to your phone before it merges.) 
