@@ -1,7 +1,7 @@
 class_name GameData
 ## All balance numbers, in metres and seconds (legacy pixel values / 20). Change stats only here.
 ## cls: hero / structure / a CLASSES key. charge = first-hit multiplier after a run of CHARGE_RUN metres.
-## cost = hire price, recruit = the building and level that hire it ({ building, level }; none = not hired), upkeep = gold a turn per 10 troops of the type (about 0.4 % of a troop's hire price a turn; every troop has it, the hero and the structures none; Campaign.upkeep), food = how much of a troop it counts for the support (default 1; Campaign.feed), up = promotion price per troop (the same for every choice), next = the units it promotes to, a list: one Promote plate per choice (phase 7 Ruling 7; the target's `tier` decides the barracks level it needs, Campaign.promote), icon = its ink picture (InkIcons.KINDS).
+## cost = hire price, recruit = the building and level that hire it ({ building, level }; none = not hired), upkeep = gold a turn per 10 troops of the type (about 0.4 % of a troop's hire price a turn; every troop has it, the hero and the structures none; Campaign.upkeep), food = how much of a troop it counts for the support (default 1; Campaign.feed), up = promotion price per troop (the same for every choice), next = the units it promotes to, a list: one Promote plate per choice (phase 7 Ruling 7; the target's `tier` decides the barracks level it needs, Campaign.promote), icon = its ink picture, "<base>_<detail>" (UnitIcons.BASES: a promotion shares the base of the troop it comes from, every troop has its own detail).
 ## armour = 0 to 3, pierce = 0 to 3 (default 0 both; GameData.armour_factor, ARMOUR_STEP): the troop's own, the smithy adds to it
 ## (CampaignData.BUILDINGS.smithy.armour, added in battle to every troop and the Captain of its faction).
 ## sub = the troop's job inside its class (levy, spear, bow, horse, heavy ...), tier = 1 hired, 2 and 3 by promotion (phase 7 Rulings 5 and 6; rule code asks the trait fields below, never `sub`).
@@ -29,7 +29,7 @@ const UNITS := {
 	},
 	"recruit": {
 		name = "Recruit",
-		icon = "sword",
+		icon = "helm_cap",
 		faction = "humans",
 		cls = "inf",
 		sub = "levy",
@@ -50,7 +50,7 @@ const UNITS := {
 	},
 	"spearman": {
 		name = "Spearman",
-		icon = "spear",
+		icon = "helm_spear",
 		faction = "humans",
 		cls = "inf",
 		sub = "spear",
@@ -71,7 +71,7 @@ const UNITS := {
 	},
 	"hunter": {
 		name = "Hunter",
-		icon = "bow",
+		icon = "bow_short",
 		faction = "humans",
 		cls = "rng",
 		sub = "bow",
@@ -94,7 +94,7 @@ const UNITS := {
 	},
 	"archer": {
 		name = "Archer",
-		icon = "arrows",
+		icon = "bow_quiver",
 		faction = "humans",
 		cls = "rng",
 		sub = "bow",
@@ -115,7 +115,7 @@ const UNITS := {
 	},
 	"squire": {
 		name = "Squire",
-		icon = "helm",
+		icon = "horse_plain",
 		faction = "humans",
 		cls = "cav",
 		sub = "horse",
@@ -136,7 +136,7 @@ const UNITS := {
 	},
 	"rider": {
 		name = "Rider",
-		icon = "lance",
+		icon = "horse_lance",
 		faction = "humans",
 		cls = "cav",
 		sub = "heavy",
@@ -155,7 +155,7 @@ const UNITS := {
 	},
 	"swordsman": {
 		name = "Swordsman",
-		icon = "sword",
+		icon = "helm_sword",
 		faction = "humans",
 		cls = "inf",
 		sub = "sword",
@@ -175,7 +175,7 @@ const UNITS := {
 	},
 	"halberdier": {
 		name = "Halberdier",
-		icon = "halberd",
+		icon = "helm_halberd",
 		faction = "humans",
 		cls = "inf",
 		sub = "spear",
@@ -197,7 +197,7 @@ const UNITS := {
 	},
 	"crossbowman": {
 		name = "Crossbowman",
-		icon = "crossbow",
+		icon = "bow_cross",
 		faction = "humans",
 		cls = "rng",
 		sub = "crossbow",
@@ -218,7 +218,7 @@ const UNITS := {
 	},
 	"longbowman": {
 		name = "Longbowman",
-		icon = "arrows",
+		icon = "bow_long",
 		faction = "humans",
 		cls = "rng",
 		sub = "bow",
@@ -239,7 +239,7 @@ const UNITS := {
 	},
 	"outrider": {
 		name = "Outrider",
-		icon = "helm",
+		icon = "horse_javelin",
 		faction = "humans",
 		cls = "cav",
 		sub = "light",
@@ -257,7 +257,7 @@ const UNITS := {
 	},
 	"knight": {
 		name = "Knight",
-		icon = "lance",
+		icon = "horse_barded",
 		faction = "humans",
 		cls = "cav",
 		sub = "heavy",
@@ -277,7 +277,7 @@ const UNITS := {
 	},
 	"swarm": {
 		name = "Ghoul",
-		icon = "skull",
+		icon = "skull_ghoul",
 		faction = "dead",
 		cls = "inf",
 		sub = "swarm",
@@ -300,7 +300,7 @@ const UNITS := {
 	},
 	"charger": {
 		name = "Charger",
-		icon = "tusks",
+		icon = "bonehorse_bare",
 		faction = "dead",
 		cls = "cav",
 		sub = "horse",
@@ -323,7 +323,7 @@ const UNITS := {
 	},
 	"shooter": {
 		name = "Hexer",
-		icon = "eye",
+		icon = "ribbow_hex",
 		faction = "dead",
 		cls = "rng",
 		sub = "bolt",
@@ -346,7 +346,7 @@ const UNITS := {
 	},
 	"ossuary_guard": {
 		name = "Ossuary Guard",
-		icon = "shield",
+		icon = "skull_shield",
 		faction = "dead",
 		cls = "inf",
 		sub = "sword",
@@ -367,7 +367,7 @@ const UNITS := {
 	},
 	"gravebow": {
 		name = "Gravebow",
-		icon = "bow",
+		icon = "ribbow_tall",
 		faction = "dead",
 		cls = "rng",
 		sub = "bow",
@@ -389,7 +389,7 @@ const UNITS := {
 	},
 	"barrow_rider": {
 		name = "Barrow Rider",
-		icon = "tusks",
+		icon = "bonehorse_lance",
 		faction = "dead",
 		cls = "cav",
 		sub = "heavy",
@@ -409,7 +409,7 @@ const UNITS := {
 	},
 	"lamp_sister": {
 		name = "Lamp Sister",
-		icon = "lantern",
+		icon = "staff_lamp",
 		faction = "humans",
 		cls = "mage",
 		sub = "healer",
@@ -431,7 +431,7 @@ const UNITS := {
 	},
 	"chaplain": {
 		name = "Lantern Chaplain",
-		icon = "candle",
+		icon = "staff_candle",
 		faction = "humans",
 		cls = "mage",
 		sub = "support",
@@ -454,7 +454,7 @@ const UNITS := {
 	},
 	"corpse_candle": {
 		name = "Corpse-Candle",
-		icon = "flame",
+		icon = "staff_grave",
 		faction = "dead",
 		cls = "mage",
 		sub = "area",
@@ -478,7 +478,7 @@ const UNITS := {
 	},
 	"rot_cantor": {
 		name = "Rot Cantor",
-		icon = "roteye",
+		icon = "staff_rot",
 		faction = "dead",
 		cls = "mage",
 		sub = "curse",
@@ -502,7 +502,7 @@ const UNITS := {
 	},
 	"ram": {
 		name = "Ram",
-		icon = "ram",
+		icon = "engine_ram",
 		faction = "humans",
 		cls = "siege",
 		sub = "engine",
@@ -526,7 +526,7 @@ const UNITS := {
 	},
 	"mangonel": { # phase 7 Ruling 13: shoots only the foe's towers (the nearest first), then its gate; never a troop
 		name = "Mangonel",
-		icon = "ram",
+		icon = "engine_catapult",
 		faction = "humans",
 		cls = "siege",
 		sub = "engine",
@@ -547,7 +547,7 @@ const UNITS := {
 	},
 	"gravedigger": {
 		name = "Gravedigger",
-		icon = "shovel",
+		icon = "spade_grave",
 		faction = "dead",
 		cls = "siege",
 		sub = "sapper",
@@ -571,7 +571,7 @@ const UNITS := {
 	# campaign = false); their `recruit` buildings are stand-ins until phase 8 gives them their own.
 	"brute": {
 		name = "Tusk Brute",
-		icon = "sword",
+		icon = "boar_plain",
 		faction = "beasts",
 		cls = "inf",
 		sub = "beast",
@@ -592,7 +592,7 @@ const UNITS := {
 	},
 	"gorehorn": {
 		name = "Gorehorn",
-		icon = "charge",
+		icon = "boar_horned",
 		faction = "beasts",
 		cls = "inf",
 		sub = "shock",
@@ -610,7 +610,7 @@ const UNITS := {
 	},
 	"bramblehide": {
 		name = "Bramblehide",
-		icon = "spear",
+		icon = "boar_thorn",
 		faction = "beasts",
 		cls = "inf",
 		sub = "guard",
@@ -630,7 +630,7 @@ const UNITS := {
 	},
 	"colossus": {
 		name = "Horned Colossus",
-		icon = "skull",
+		icon = "giant_horned",
 		faction = "beasts",
 		cls = "inf",
 		sub = "monster",
@@ -655,7 +655,7 @@ const UNITS := {
 	},
 	"centaur": {
 		name = "Centaur Skirmisher",
-		icon = "arrows",
+		icon = "centaur_javelin",
 		faction = "beasts",
 		cls = "cav",
 		sub = "centaur",
@@ -678,7 +678,7 @@ const UNITS := {
 	},
 	"centaur_lancer": {
 		name = "Centaur Lancer",
-		icon = "lance",
+		icon = "centaur_lance",
 		faction = "beasts",
 		cls = "cav",
 		sub = "heavy",
@@ -699,7 +699,7 @@ const UNITS := {
 	},
 	"centaur_bow": {
 		name = "Centaur Bowman",
-		icon = "bow",
+		icon = "centaur_bow",
 		faction = "beasts",
 		cls = "cav",
 		sub = "centaur",
@@ -718,7 +718,7 @@ const UNITS := {
 	},
 	"stampede_lord": {
 		name = "Stampede Lord",
-		icon = "banner",
+		icon = "centaur_banner",
 		faction = "beasts",
 		cls = "cav",
 		sub = "heavy",
@@ -738,7 +738,7 @@ const UNITS := {
 	},
 	"war_hound": {
 		name = "War-Hound",
-		icon = "tusks",
+		icon = "hound_war",
 		faction = "beasts",
 		cls = "cav",
 		sub = "pack",
@@ -758,7 +758,7 @@ const UNITS := {
 	},
 	"horn_caller": {
 		name = "Horn-Caller",
-		icon = "war_cry",
+		icon = "horn_blast",
 		faction = "beasts",
 		cls = "inf", # not a mage: it stands in the line and blows its horn (`spell` war_horn, a buff)
 		sub = "horn",
@@ -783,7 +783,7 @@ const UNITS := {
 	# martyr = a Zealot-line troop: an Ember Mother's heal takes its share from the nearest one (SPELLS.ember_mend sacrifice).
 	"zealot": {
 		name = "Zealot",
-		icon = "sword",
+		icon = "cowl_torch",
 		faction = "cult",
 		cls = "inf",
 		sub = "fanatic",
@@ -805,7 +805,7 @@ const UNITS := {
 	},
 	"flagellant": {
 		name = "Flagellant",
-		icon = "charge",
+		icon = "cowl_scourge",
 		faction = "cult",
 		cls = "inf",
 		sub = "fanatic",
@@ -826,7 +826,7 @@ const UNITS := {
 	},
 	"ashguard": {
 		name = "Ashguard",
-		icon = "shield",
+		icon = "cowl_shield",
 		faction = "cult",
 		cls = "inf",
 		sub = "sword",
@@ -846,7 +846,7 @@ const UNITS := {
 	},
 	"pyre_warden": {
 		name = "Pyre Warden",
-		icon = "halberd",
+		icon = "cowl_pyre",
 		faction = "cult",
 		cls = "inf",
 		sub = "fanatic",
@@ -868,7 +868,7 @@ const UNITS := {
 	},
 	"slinger": {
 		name = "Ash Slinger",
-		icon = "arrows",
+		icon = "cowl_sling",
 		faction = "cult",
 		cls = "rng",
 		sub = "sling",
@@ -891,7 +891,7 @@ const UNITS := {
 	},
 	"penitent_xbow": {
 		name = "Penitent Crossbow",
-		icon = "crossbow",
+		icon = "cowl_cross",
 		faction = "cult",
 		cls = "rng",
 		sub = "crossbow",
@@ -910,7 +910,7 @@ const UNITS := {
 	},
 	"pyre_priest": {
 		name = "Pyre Priest",
-		icon = "flame",
+		icon = "staff_brazier",
 		faction = "cult",
 		cls = "mage",
 		sub = "area",
@@ -932,7 +932,7 @@ const UNITS := {
 	},
 	"veiled_seer": {
 		name = "Veiled Seer",
-		icon = "eye",
+		icon = "staff_veil",
 		faction = "cult",
 		cls = "mage",
 		sub = "curse",
@@ -954,7 +954,7 @@ const UNITS := {
 	},
 	"ember_mother": {
 		name = "Ember Mother",
-		icon = "heart",
+		icon = "staff_ember",
 		faction = "cult",
 		cls = "mage",
 		sub = "healer",
@@ -976,7 +976,7 @@ const UNITS := {
 	},
 	"fiend_caller": {
 		name = "Fiend-Caller",
-		icon = "skull",
+		icon = "staff_fiend",
 		faction = "cult",
 		cls = "mage",
 		sub = "summoner",
@@ -998,7 +998,7 @@ const UNITS := {
 	},
 	"horror_binder": {
 		name = "Horror-Binder",
-		icon = "crown",
+		icon = "staff_binder",
 		faction = "cult",
 		cls = "mage",
 		sub = "summoner",
@@ -1022,7 +1022,7 @@ const UNITS := {
 	# only summoned troops (and engines) of their side are left (BattleSim._vanish_summons).
 	"ash_fiend": {
 		name = "Ash Fiend",
-		icon = "tusks",
+		icon = "imp_ash",
 		faction = "cult",
 		cls = "inf",
 		sub = "demon",
@@ -1040,7 +1040,7 @@ const UNITS := {
 	},
 	"bound_horror": {
 		name = "Bound Horror",
-		icon = "skull",
+		icon = "imp_bound",
 		faction = "cult",
 		cls = "inf",
 		sub = "demon",
@@ -1062,7 +1062,7 @@ const UNITS := {
 	},
 	"martyr_ram": {
 		name = "Martyr Ram",
-		icon = "ram",
+		icon = "engine_martyr",
 		faction = "cult",
 		cls = "siege",
 		sub = "engine",
