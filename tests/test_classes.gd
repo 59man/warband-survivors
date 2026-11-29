@@ -7,14 +7,17 @@ extends RefCounted
 ## Spearmen inside 20 s; was last_stand 2598739633, mirror 1487702040); the others have no Spearman hit by then, or no Spearman.
 ## Task 14 gave towers hit points (Ruling 13): siege and defence moved only by the towers' hp in the hash (with the old hp
 ## written back both give the same value before and after); were siege 1262627781, defence 154240179.
+## Phase E Task 2 (regiments: a band per regiment at spawn, ranks that march and wheel, Hold walks) changed every one on
+## purpose; they were skirmish 1801860059, last_stand 3239453484, mirror 3381193736, field 1497786011, siege 485202619,
+## defence 3417787678, crossing 1077944523.
 const HASHES := {
-	skirmish = 1801860059,
-	last_stand = 3239453484,
-	mirror = 3381193736,
-	field = 1497786011,
-	siege = 485202619, # phase 7 Task 14b: the wall sections are structure units (same battle, BATTLE line unchanged)
-	defence = 3417787678, # phase 7 Task 14b, as siege
-	crossing = 1077944523,
+	skirmish = 2160148354,
+	last_stand = 2320565347,
+	mirror = 2264181111,
+	field = 3612095543,
+	siege = 3782221037,
+	defence = 2870118630,
+	crossing = 2844477419,
 }
 
 

@@ -1556,6 +1556,8 @@ const SECOND_RANK_REACH := 2.2 # reach at which rank 2 strikes too (spears, pike
 const CONTACT_GAP := 1.2 # m an attacking band's goal stops short of the foe's front
 const IMPACT_DMG := 2.0 # extra damage of a full-speed charge blow, times dmg x class impact
 const IMPACT_MIN := 1.5 # m/s below which a blow has no impact
+const WALK_MULT := 0.6 # a walking band marches at its slowest man's speed x this; a running one (bands[b].run) at full speed
+const BAND_GAP := 3.0 # m between regiments standing side by side in one order (Formations.lay_bands)
 const GROUP_ALL_SLOT := 4 # the control group of every class
 ## Built from CLASSES (a const cannot call a function): the class keys in order, and each group's name ("all": every group).
 static var GROUPS: Array = _classes_with("")

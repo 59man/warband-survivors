@@ -177,7 +177,7 @@ func test_orders_skip_wall_units() -> void:
 		wall.append(u.id)
 		at[u.id] = u.pos
 	s.give_order(1, "rng", BattleSim.Order.CHARGE)
-	s.order_units(1, wall, BattleSim.Order.HOLD, s.keep.pos)
+	# phase E Task 2: no Hold of the wall men to the keep first: it would reach their whole regiments, ground men too
 	s.halt_units(1, wall)
 	T.eq(s.order_of(1, "rng"), BattleSim.Order.CHARGE, "ground archers charge")
 	var ground := s.group_ids(1, "rng")

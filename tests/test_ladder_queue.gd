@@ -32,7 +32,7 @@ func charge(s: BattleSim) -> void:
 func column(s: BattleSim, u: SimUnit) -> int:
 	if u.dead or u.band == -1:
 		return -1
-	return s.sides[u.side].bands[u.band].get("ladder", -1)
+	return u.column # phase E Task 2: a column is per man, the man stays in his regiment
 
 
 func columns(s: BattleSim) -> Array:
@@ -117,7 +117,9 @@ func test_columns_wait_in_a_file_and_step_up() -> void:
 				last[u.id] = u.pos
 			still.sort_custom(func(a: SimUnit, b: SimUnit) -> bool: return off_wall(s, a.pos) < off_wall(s, b.pos))
 			for j in range(1, still.size()):
-				if still[j].pos.distance_to(still[j - 1].pos) <= GameData.LADDER_QUEUE_GAP * 0.8:
+				# phase E Task 2: each man stops within SLOT_TOLERANCE of his slot, so two neighbours can stand GAP - 2 x that
+				# apart (a man 0.298 m short of his slot was seen after the regiments changed the march)
+				if still[j].pos.distance_to(still[j - 1].pos) < GameData.LADDER_QUEUE_GAP - 2.0 * GameData.SLOT_TOLERANCE:
 					bad_gap += 1
 			settled_most = maxi(settled_most, still.size())
 		for k in 2:
@@ -127,7 +129,7 @@ func test_columns_wait_in_a_file_and_step_up() -> void:
 					up[k] += 1
 	T.ok(settled_most >= 4, "a file of at least 4 stood waiting: %d" % settled_most)
 	T.eq(too_close, 0, "column sightings within 1 m of the wall face")
-	T.eq(bad_gap, 0, "neighbours in a file closer than LADDER_QUEUE_GAP x 0.8")
+	T.eq(bad_gap, 0, "neighbours in a file closer than LADDER_QUEUE_GAP - 2 x SLOT_TOLERANCE")
 	for k in 2:
 		T.ok(up[k] >= 5, "ladder %d: the file stepped up, %d climbed" % [k, up[k]])
 
@@ -236,11 +238,7 @@ func test_charge_of_other_men_leaves_the_columns_alone() -> void:
 	var before := columns(s)
 	var sizes := [before[0].size(), before[1].size()]
 	T.ok(sizes[0] > 0 and sizes[1] > 0, "columns exist: %s" % [sizes])
-	var gate_men: Array[int] = []
-	for u in s.units:
-		if u.side == 0 and u.cls == "inf" and column(s, u) < 0:
-			gate_men.append(u.id)
-	s.order_units(0, gate_men, BattleSim.Order.HOLD, s.gate.pos + s._out * 40.0)
+	# phase E Task 2: no HOLD of the gate men first: they are of the column men's regiment, and an order reaches it whole
 	var cav := s.group_ids(0, "cav")
 	s.order_units(0, cav, BattleSim.Order.CHARGE)
 	var after := columns(s)

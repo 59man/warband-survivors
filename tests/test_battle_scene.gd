@@ -513,28 +513,33 @@ func test_tiny_drag_is_a_click():
 	T.eq(b.selection, b.sim.band_ids(0, u.id), "treated as a click")
 
 
+## Band ids of side 0's infantry, each once, in id order (phase E: a band is a regiment).
+func inf_bands(b) -> Array[int]:
+	var out: Array[int] = []
+	for id in b.sim.group_ids(0, "inf"):
+		if not b.sim.units[id].band in out:
+			out.append(b.sim.units[id].band)
+	return out
+
+
 func test_orders_go_to_a_box_selection():
 	var b := start("skirmish")
 	var inf := first_of(b, "inf")
 	var p := screen_of(b, inf)
 	drag(p - Vector2(40, 40), p + Vector2(40, 40))
 	T.ok(b.selection.size() > 0 and b.selection.size() < b.sim.group_count(0, "inf"), "part of the infantry")
-	press(KEY_F3)
+	var boxed := { } # phase E Task 2: an order reaches the whole regiments (bands) of the box, no band is split
 	for id in b.selection:
-		T.eq(b.sim.units[id].band, b.sim.units[b.selection[0]].band, "one new band")
-	T.eq(b.sim.order_of(0, "inf"), -1, "the group is now mixed")
+		boxed[b.sim.units[id].band] = true
+	press(KEY_F3)
 	for u in b.sim.alive(0):
-		if u.band != -1 and not b.selection.has(u.id):
-			T.eq(
-				b.sim.sides[0].bands[u.band].order,
-				BattleSim.Order.FOLLOW,
-				"the others are untouched",
-			)
-	T.eq(
-		b.sim.sides[0].bands[b.sim.units[b.selection[0]].band].order,
-		BattleSim.Order.CHARGE,
-		"the box charges",
-	)
+		if u.band == -1:
+			continue
+		var o: int = b.sim.sides[0].bands[u.band].order
+		if boxed.has(u.band):
+			T.eq(o, BattleSim.Order.CHARGE, "the box's regiments charge, all of them")
+		else:
+			T.eq(o, BattleSim.Order.FOLLOW, "the others are untouched")
 
 
 func test_click_on_empty_ground_clears():
@@ -867,11 +872,17 @@ func test_right_drag_in_deployment_places_the_selection_along_the_line():
 	T.ok(seen[0], "a ghost line while dragging")
 	T.ok(not b.view.drag_line_visible(), "gone after the release")
 	T.eq(b.sim.time, 0.0, "still before the first step")
-	var u: SimUnit = first_of(b, "inf")
-	var band: Dictionary = b.sim.sides[0].bands[u.band]
-	T.eq(band.width, floori(ga.distance_to(gb) / BattleSim.SPACING), "as wide as the line")
-	T.ok(band.anchor.distance_to((ga + gb) / 2.0) < 0.01, "centred on the line")
-	T.ok(absf(band.facing.x) > 0.9, "facing across the line, east or west")
+	# phase E Task 2: the infantry's regiments stand side by side along the line, their files together as wide as it
+	var files := 0
+	var regs := 0
+	for bid: int in inf_bands(b):
+		var band: Dictionary = b.sim.sides[0].bands[bid]
+		files += band.width
+		regs += 1
+		T.ok(band.point.distance_to((ga + gb) / 2.0) < 0.01, "centred on the line")
+		T.ok(absf(band.facing.x) > 0.9, "facing across the line, east or west")
+	var want := floori(ga.distance_to(gb) / BattleSim.SPACING)
+	T.ok(absi(files + roundi((regs - 1) * GameData.BAND_GAP / GameData.FORMATION_FILE) - want) <= regs, "as wide as the line: %d files, %d regiments, want %d" % [files, regs, want])
 	var near := 0
 	var inf := b.sim.group_ids(0, "inf") # the cavalry stands beside the ranks, outside the span
 	for id in inf:
@@ -918,8 +929,8 @@ func test_right_click_in_deployment_places_a_block():
 	right_click(p)
 	var u: SimUnit = first_of(b, "inf")
 	var band: Dictionary = b.sim.sides[0].bands[u.band]
-	T.eq(band.width, 0, "a point: rank width")
-	T.ok(band.anchor.distance_to(b.camera.ground_point(p)) < 0.01, "at the click")
+	T.eq(band.width, Formations.rank_width(b.sim.band_ids(0, u.id).size()), "a point: each regiment keeps its width") # phase E Task 2
+	T.ok(band.point.distance_to(b.camera.ground_point(p)) < 0.01, "at the click")
 
 
 func test_no_orders_while_deploying():
@@ -940,16 +951,17 @@ func test_right_drag_in_battle_holds_along_the_line():
 	var ga: Vector2 = b.camera.ground_point(pa)
 	var gb: Vector2 = b.camera.ground_point(pb)
 	right_drag(pa, pb)
-	var u: SimUnit = first_of(b, "inf")
-	var band: Dictionary = b.sim.sides[0].bands[u.band]
 	T.eq(b.sim.order_of(0, "inf"), BattleSim.Order.HOLD, "holds")
-	T.eq(
-		band.width,
-		floori(ga.distance_to(gb) / BattleSim.SPACING),
-		"the band has the dragged width",
-	)
-	T.ok(band.anchor.distance_to((ga + gb) / 2.0) < 0.01, "centred on the line")
-	T.ok(absf(band.facing.y) > 0.9, "facing across a line along x")
+	var files := 0 # phase E Task 2: the regiments side by side, their files together the dragged width
+	var regs := 0
+	for bid: int in inf_bands(b):
+		var band: Dictionary = b.sim.sides[0].bands[bid]
+		files += band.width
+		regs += 1
+		T.ok(band.point.distance_to((ga + gb) / 2.0) < 0.01, "centred on the line")
+		T.ok(absf(band.goal_facing.y) > 0.9, "facing across a line along x")
+	var want := floori(ga.distance_to(gb) / BattleSim.SPACING)
+	T.ok(absi(files + roundi((regs - 1) * GameData.BAND_GAP / GameData.FORMATION_FILE) - want) <= regs, "the dragged width: %d files, %d regiments, want %d" % [files, regs, want])
 
 
 func test_a_tiny_right_drag_is_a_click_in_battle():
@@ -957,9 +969,10 @@ func test_a_tiny_right_drag_is_a_click_in_battle():
 	press(KEY_1)
 	var p := Vector2(900, 250)
 	right_drag(p, p + Vector2(3, 0))
-	var band: Dictionary = b.sim.sides[0].bands[first_of(b, "inf").band]
-	T.eq(band.width, 0, "a plain hold at the point")
-	T.ok(band.anchor.distance_to(b.camera.ground_point(p)) < 0.5, "at the press")
+	var u: SimUnit = first_of(b, "inf")
+	var band: Dictionary = b.sim.sides[0].bands[u.band]
+	T.eq(band.width, Formations.rank_width(b.sim.band_ids(0, u.id).size()), "a plain hold at the point: its own width") # phase E Task 2
+	T.ok(band.point.distance_to(b.camera.ground_point(p)) < 0.5, "at the press")
 
 
 func test_placed_units_are_drawn_at_once():
@@ -1287,7 +1300,7 @@ func test_right_click_on_the_wall_top_is_a_wall_order():
 			going += 1
 		elif u.on_wall:
 			up += 1
-		elif s.sides[s.defender].bands[u.band].anchor in s.doors:
+		elif s.sides[s.defender].bands[u.band].point in s.doors: # phase E Task 2: the order's point (the anchor marches)
 			by_door += 1
 	T.ok(going > 0, "infantry bound for the wall: %d" % going)
 	T.eq(going + up + by_door, ids.size(), "the rest hold by a door: %d" % by_door)

@@ -120,7 +120,7 @@ func test_point_uses_rank_width() -> void:
 	var p := Vector2(50, 50)
 	T.ok(s.deploy_line(0, ids, p, p), "a point")
 	var band := _band(s, 0, ids[0])
-	T.eq(band.width, 0, "width 0: rank_width")
+	T.eq(band.width, Formations.rank_width(40), "a point: the regiment keeps its width, rank_width of its men") # phase E Task 2
 	var first := 0
 	for id in ids:
 		first += 1 if absf((s.units[id].pos - p).dot(band.facing)) < 0.1 else 0
@@ -264,8 +264,7 @@ func test_mixed_classes_on_a_field_line() -> void:
 		seen[u.pos.snapped(Vector2(0.05, 0.05))] = true
 	T.eq(seen.size(), ids.size(), "nobody shares a spot")
 	var band := _band(s, 0, ids[0])
-	T.eq(band.layout, "army", "three classes: an army layout")
-	T.eq(band.width, 20, "the dragged width")
+	T.eq(band.width, 20, "the dragged width, for each class's row") # phase E Task 2: no "army" layout, a band is a regiment
 	for cls in ["inf", "rng", "cav"]:
 		T.eq(s.order_of(0, cls), BattleSim.Order.HOLD, "%s holds" % cls)
 	var inf_x := 0.0
@@ -315,7 +314,13 @@ func test_a_deep_block_fits_the_zone() -> void:
 		T.ok(zone.has_point(s.units[id].pos), "unit %d inside the zone: %s" % [id, s.units[id].pos])
 		seen[s.units[id].pos.snapped(Vector2(0.05, 0.05))] = true
 	T.eq(seen.size(), ids.size(), "nobody piles up at the zone edge")
-	T.ok(_band(s, 0, ids[0]).width > 4, "the ranks were widened")
+	var files := 0 # phase E Task 2: 400 men are seven regiments side by side; their files together were widened
+	var seen_b := { }
+	for id in ids:
+		if not seen_b.has(s.units[id].band):
+			seen_b[s.units[id].band] = true
+			files += _band(s, 0, id).width
+	T.ok(files > 4, "the ranks were widened (%d files)" % files)
 
 
 func test_no_deploy_after_start() -> void:
@@ -376,15 +381,16 @@ func test_order_units_width_facing() -> void:
 	var p := Vector2(60, 50)
 	s.order_units(0, ids, BattleSim.Order.HOLD, p, Vector2(0, 2), 5)
 	var band := _band(s, 0, ids[0])
-	T.eq(band.facing, Vector2(0, 1), "the given facing")
+	T.eq(band.goal_facing, Vector2(0, 1), "the given facing") # phase E Task 2: the band wheels to it, marches to p
+	T.eq(band.goal, p, "at the point")
 	T.eq(band.width, 5, "the given width")
 	s.step()
 	var first := 0
 	for id in ids:
-		first += 1 if absf((s.units[id].slot - p).dot(band.facing)) < 0.1 else 0
+		first += 1 if s.units[id].rank == 0 else 0
 	T.eq(first, 5, "5 per rank")
 	s.order_units(0, ids, BattleSim.Order.HOLD, p)
-	T.eq(_band(s, 0, ids[0]).width, 0, "no width: rank_width as before")
+	T.eq(_band(s, 0, ids[0]).width, 5, "no width: the regiment keeps its files")
 
 # ---------- the garrison panel (game/battle.gd, ui/battle_hud.gd) ----------
 

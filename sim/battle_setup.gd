@@ -3,8 +3,10 @@ extends RefCounted
 ## What goes into a battle. Metres and seconds.
 ## terrain: {kind, pos, r}. sides: {faction, controller ("human"|"ai"), hero (unit key or ""), units (key to count), at; optional hungry (bool),
 ## smithy (int: armour added to every troop and the hero, Campaign.armour); optional name and colour: what the side is called and
-## drawn as when it is not its faction kind's (a campaign rival, an unclaimed city), absent in presets and quick battles}.
-## waves: {side, at_time, units (key to count), from_angle}.
+## drawn as when it is not its faction kind's (a campaign rival, an unclaimed city), absent in presets and quick battles;
+## optional regiments: [{key, men, id}] (phase E; id the campaign regiment's, -1 none), used while they hold the men of
+## `units` (regiments_of); without them the sim cuts `units` with Regiments.from_counts}.
+## waves: {side, at_time, units (key to count), from_angle; regiments as a side's, set by scale_units}.
 ## blocks: {rect: Rect2, piece: String}, ground nobody enters (walls, gate, buildings); piece names a kit model for the view.
 
 # Random terrain shape (legacy px / 20): radius range, clear zone around keep_clear, gap between features.
@@ -53,35 +55,58 @@ func total_units() -> int:
 	var n := 0
 	for d in sides:
 		n += 1 if d.get("hero", "") != "" else 0
-		for c: int in d.get("units", { }).values():
-			n += c
+		n += Regiments.men(regiments_of(d))
 	for w in waves:
-		for c: int in w.units.values():
-			n += c
+		n += Regiments.men(regiments_of(w))
 	return n
 
 
-## Multiplies every count in `sides` and `waves` by min(want, cap / total_units()); a count never drops under 1 and
-## heroes and engines are never scaled (an engine's blow is: BattleSim.spawn, as the gate's hp scales with the size). Stores and returns the multiplier used.
+## Scales every regiment of `sides` and `waves` (a side's `regiments`, else Regiments.from_counts of its `units`) by
+## min(want, cap / total_units()): each keeps at least 1 man and the number of regiments never changes (phase E Ruling 10);
+## heroes and engines are never scaled (an engine's blow is: BattleSim.spawn, as the gate's hp scales with the size).
+## Each side and wave gets its scaled `regiments` and `units` = their counts. Stores and returns the multiplier used.
 func scale_units(want: float, cap: int) -> float:
 	var s := minf(want, cap / float(maxi(total_units(), 1)))
 	for d in sides:
-		if d.has("units"):
-			d.units = _scaled(d.units, s) # new dictionaries: a preset's constants are read-only and shared
+		if d.has("units") or d.has("regiments"):
+			d.regiments = _scaled(regiments_of(d), s) # new dictionaries: a preset's constants are read-only and shared
+			d.units = Regiments.counts(d.regiments)
 	for w in waves:
-		w.units = _scaled(w.units, s)
+		w.regiments = _scaled(regiments_of(w), s)
+		w.units = Regiments.counts(w.regiments)
 	size = s
 	return s
 
 
-static func _scaled(units: Dictionary, s: float) -> Dictionary:
-	var out := { }
-	for k: String in units:
-		if units[k] <= 0 or GameData.UNITS.get(k, { }).get("engine", false):
-			out[k] = units[k]
-		else:
-			out[k] = maxi(1, floori(units[k] * s))
+## A side's (or wave's) regiments, each {key, men, id}: its `regiments` while they hold the men of its `units` (a caller
+## that edits `units` after scale_units gets them cut afresh), else its `units` cut by Regiments.from_counts, id -1.
+static func regiments_of(d: Dictionary) -> Array[Dictionary]:
+	var units: Dictionary = d.get("units", { })
+	var regs: Array = d.get("regiments", [])
+	if regs.is_empty() or (d.has("units") and not _same_men(Regiments.counts(regs), units)):
+		regs = Regiments.from_counts(units)
+	var out: Array[Dictionary] = []
+	for r: Dictionary in regs:
+		out.append({ key = r.key, men = r.men, id = r.get("id", -1) })
 	return out
+
+
+## True when `a` and `b` (key to men) hold the same men of every key (String and StringName keys alike; 0 = none).
+static func _same_men(a: Dictionary, b: Dictionary) -> bool:
+	var n := 0
+	for k in b:
+		if b[k] > 0:
+			n += 1
+			if a.get(String(k), a.get(StringName(k), 0)) != b[k]:
+				return false
+	return n == a.size()
+
+
+static func _scaled(regs: Array[Dictionary], s: float) -> Array[Dictionary]:
+	for r in regs:
+		if r.men > 0 and not GameData.UNITS.get(r.key, { }).get("engine", false):
+			r.men = maxi(1, floori(r.men * s))
+	return regs
 
 
 ## The arena for a battle of `units`: the base arena, grown in area in proportion to the units above the base, and for

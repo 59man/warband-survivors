@@ -2,8 +2,8 @@ extends RefCounted
 ## Morale, routing, rally and the end of a field battle (phase 3 Task 2). Direct calls of _hit, _shake and _think
 ## keep each rule on its own; the stepped tests run the whole sim.
 
-const MORALE_STATE_SKIRMISH := 2345268417 # phase 6 Task 5 (TROOP_HP_SCALE 8.5) changed it on purpose: 146621716 -> 2345268417; battle pace 45 and fresh charges (owner 2026-11-21) changed it on purpose: 2271303924 -> 146621716 and siege 1691041733 -> 3458582643; battle pace (owner 2026-11-21: troop hp x10, dmg x0.2) changed it on purpose: 714866701 -> 2271303924 and siege 516847146 -> 1691041733; 1359149996 -> 714866701 and siege 2836829270 -> 516847146 by the owner's slower bows (2026-11-21) on purpose; state_hash after 300 steps, seed 1, before morale existed (phase 3 after Task 1); 3289519271 -> 1359149996 and the siege hash 1697559780 -> 3216371890 by phase 4 Task 3 (bow reach and fire rate) on purpose
-const MORALE_STATE_SIEGE := 2921230849 # phase 7 Task 14b (wall sections are structure units) changed it on purpose: 2220296395 -> 2921230849, the BATTLE line stays the same; phase 7 Task 14 (towers get hit points, Ruling 13) changed it on purpose: 2063900317 -> 2220296395, only the towers' hp (with the old hp written back the hash is the old one); phase 6 Task 5 (TROOP_HP_SCALE 8.5, GATE_HP_SCALE 3.75) changed it on purpose: 1372694149 -> 2063900317; 3458582643 -> 1372694149 by the scaled towers and gate x4 (2026-11-22) on purpose; 3216371890 -> 2836829270 by phase 4 Task 5 on purpose: the siege preset brings 2 ladders
+const MORALE_STATE_SKIRMISH := 1045805931 # phase E Task 2 (regiments: a band per regiment at spawn, ranks that march and wheel, walking orders) changed it on purpose: 2345268417 -> 1045805931 and siege 2921230849 -> 493692735; phase 6 Task 5 (TROOP_HP_SCALE 8.5) changed it on purpose: 146621716 -> 2345268417; battle pace 45 and fresh charges (owner 2026-11-21) changed it on purpose: 2271303924 -> 146621716 and siege 1691041733 -> 3458582643; battle pace (owner 2026-11-21: troop hp x10, dmg x0.2) changed it on purpose: 714866701 -> 2271303924 and siege 516847146 -> 1691041733; 1359149996 -> 714866701 and siege 2836829270 -> 516847146 by the owner's slower bows (2026-11-21) on purpose; state_hash after 300 steps, seed 1, before morale existed (phase 3 after Task 1); 3289519271 -> 1359149996 and the siege hash 1697559780 -> 3216371890 by phase 4 Task 3 (bow reach and fire rate) on purpose
+const MORALE_STATE_SIEGE := 493692735 # phase E Task 2 (regiments: a band per regiment at spawn, ranks that march and wheel, walking orders) changed it on purpose: 2921230849 -> 493692735; phase 7 Task 14b (wall sections are structure units) changed it on purpose: 2220296395 -> 2921230849, the BATTLE line stays the same; phase 7 Task 14 (towers get hit points, Ruling 13) changed it on purpose: 2063900317 -> 2220296395, only the towers' hp (with the old hp written back the hash is the old one); phase 6 Task 5 (TROOP_HP_SCALE 8.5, GATE_HP_SCALE 3.75) changed it on purpose: 1372694149 -> 2063900317; 3458582643 -> 1372694149 by the scaled towers and gate x4 (2026-11-22) on purpose; 3216371890 -> 2836829270 by phase 4 Task 5 on purpose: the siege preset brings 2 ladders
 
 
 func side(faction: String, units: Dictionary, at: Vector2, hero := "") -> Dictionary:
@@ -440,15 +440,16 @@ func steps_to_rally(s: BattleSim, u: SimUnit) -> void:
 	T.ok(not u.routed, "rallied")
 
 
+## Phase E Task 2: a runner stays in his regiment; an order given while he runs reaches the band, and he takes it on rally.
 func test_rally_current_order() -> void:
 	var s := rout_two_far_from_foes()
 	var u := troops(s, 0)[0]
 	var mate := troops(s, 0)[1]
 	T.eq(s.sides[0].bands[u.band].order, BattleSim.Order.FOLLOW, "it started with the default order")
-	s.give_order(0, "inf", BattleSim.Order.CHARGE) # the routed one is skipped
-	T.ok(u.band != mate.band, "the order did not reach the runner")
+	s.give_order(0, "inf", BattleSim.Order.CHARGE) # the routed one is skipped, his band is not
+	T.eq(u.band, mate.band, "the runner is still in his regiment")
 	steps_to_rally(s, u)
-	T.eq(u.band, mate.band, "it joined the band its class has now")
+	T.eq(u.band, mate.band, "still with his mate")
 	T.eq(s.sides[0].bands[u.band].order, BattleSim.Order.CHARGE, "its order is Charge, not the old one")
 
 

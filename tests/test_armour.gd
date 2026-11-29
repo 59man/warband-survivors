@@ -107,13 +107,16 @@ func test_no_smithy_keeps_the_same_battle() -> void:
 	var s := BattleSim.new(st)
 	for i in 900:
 		s.step()
-	T.eq(s.state_hash(), 1885484682, "same field result as before armour")
+	# phase E Task 2 (regiments in the sim) changed it on purpose: 1885484682 -> 2781843018 (test_sim_core's field hash)
+	T.eq(s.state_hash(), 2781843018, "same field result as before armour")
 	var st2 := Presets.make("field", 1, 1.0)
 	st2.sides[0].smithy = 1
 	var s2 := BattleSim.new(st2)
-	for i in 900:
+	for i in 1800: # phase E Task 2: the walking regiments meet later (no smithy difference by 30 s), so compare at 60 s
 		s2.step()
-	T.ok(s2.state_hash() != 1885484682, "a smithy changes the battle")
+	for i in 900:
+		s.step()
+	T.ok(s2.state_hash() != s.state_hash(), "a smithy changes the battle")
 
 
 func test_auto_resolve_odds_rise_with_a_smithy() -> void:

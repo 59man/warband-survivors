@@ -236,7 +236,8 @@ func test_the_computer_storms_the_breach() -> void:
 func test_the_same_seed_gives_the_same_breach() -> void:
 	var h: Array[int] = []
 	for run in 2:
-		var s := _siege({ mangonel = 2, spearman = 30 }, { archer = 10, spearman = 10 }, 1, 0, 2)
+		# phase E Task 2: 30 defending spearmen, not 10 (with regiments the ladders took the town at 118 s, before a breach)
+		var s := _siege({ mangonel = 2, spearman = 30 }, { archer = 10, spearman = 30 }, 1, 0, 2)
 		while s.time < 400.0 and not s.over():
 			s.step()
 		T.ok(not s.breaches.is_empty(), "run %d: a breach" % run)

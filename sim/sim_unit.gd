@@ -53,7 +53,12 @@ var dead := false
 var target: SimUnit
 var slot := Vector2.ZERO
 var slot_face := Vector2.RIGHT # the way it faces at its slot in a hollow shape (out of it), set by Formations
-var band := -1 # SimSide.bands id; -1 for the hero
+var band := -1 # SimSide.bands id: its regiment, from spawn to the end; -1 for the hero and structures
+var rank := -1 # phase E: its rank in its band's ranks (0 = the front), -1 while loose (Formations.in_ranks)
+var file := -1 # and its file, counted from one end of the rank; -1 while loose
+var rank_face := Vector2.ZERO # its band's facing while it stands in ranks, else ZERO (Ruling 6; Combat reads it from Task 3)
+var column := -1 # a besieger waiting in a ladder column: the ladder (BattleSim._ladder_columns); -1 for none
+var wall_post := false # its place is on the wall-top (BattleSim._wants_wall): a wall order, a post or a halt up there
 var terrain := ""
 var mods := { }
 var shape := "line" # its band's formation shape if its class may take it (GameData.SHAPES), set by BattleSim._unit_shape

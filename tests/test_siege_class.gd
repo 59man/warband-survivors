@@ -273,7 +273,10 @@ func test_engines_keep_their_count_and_their_blow_scales_with_the_battle_size() 
 		st.sides = [{ units = { ram = 1, spearman = 100 } }, { units = { spearman = 100 } }]
 		var got := st.scale_units(size, 100000)
 		T.eq(st.sides[0].units.ram, 1, "one ram at size %.2f" % got)
-		T.eq(st.sides[0].units.spearman, maxi(1, floori(100 * got)), "men scale")
+		var men := 0 # phase E Task 2 (Ruling 10): each regiment scales, at least 1 man (100 are two of 50)
+		for r in Regiments.split("spearman", 100):
+			men += maxi(1, floori(r.men * got))
+		T.eq(st.sides[0].units.spearman, men, "men scale")
 		var s := siege({ ram = 1 }, { swarm = 1 }, "ai")
 		var bare := first(s, "ram").gate_mult
 		st = BattleSetup.new()

@@ -112,7 +112,8 @@ func waypoint(from: Vector2, to: Vector2) -> Vector2:
 	var a := _cell(nearest_free(from) if is_blocked(from) else from)
 	var r := _region[a.y * _w + a.x]
 	var b := _cell(to)
-	if _count[b.y * _w + b.x] > 0: # a goal in blocked ground: back from it towards `from`, the first cell of r
+	var wet := _count[b.y * _w + b.x] > 0
+	if wet: # a goal in blocked ground: back from it towards `from`, the first cell of r
 		var n := maxi(ceili(to.distance_to(from) / (CELL * 0.5)), 1)
 		for i in n + 1:
 			b = _cell(to.lerp(from, i / float(n)))
@@ -123,14 +124,14 @@ func waypoint(from: Vector2, to: Vector2) -> Vector2:
 		return Vector2.INF
 	var tc := _path_cell(to)
 	var fc := _path_cell(from)
-	var path = _path(_key(fc.y * _pw + fc.x, tc, false), a, b)
+	var path = _path(_key(fc.y * _pw + fc.x, tc, false, wet), a, b)
 	if path == null:
 		return to
 	var w := _visible(path, from)
 	if w != Vector2.INF or path.is_empty():
 		return w
 	# `from` sees none of the shared path (it came from across a wall in the same PATH_CELL cell): a path of its own
-	path = _path(_key(a.y * _w + a.x, tc, true), a, b)
+	path = _path(_key(a.y * _w + a.x, tc, true, wet), a, b)
 	if path == null:
 		return to
 	w = _visible(path, from)
@@ -238,9 +239,11 @@ func _nearest_index(path: PackedVector2Array, p: Vector2) -> int:
 	return best
 
 
-## Shared paths are keyed by the PATH_CELL cells of both ends; a unit's own path by its CELL cell instead.
-func _key(from_cell: int, to: Vector2i, own: bool) -> int:
-	return ((from_cell * _pw * _ph + to.y * _pw + to.x) << 1) | (1 if own else 0)
+## Shared paths are keyed by the PATH_CELL cells of both ends; a unit's own path by its CELL cell instead. A goal in
+## blocked ground (`wet`) has keys of its own: its path stops short on this side, and one cached for it must never
+## serve a free goal in the same PATH_CELL cell (phase E: a slot walking off a river left a man on the bank for good).
+func _key(from_cell: int, to: Vector2i, own: bool, wet := false) -> int:
+	return ((from_cell * _pw * _ph + to.y * _pw + to.x) << 2) | (2 if wet else 0) | (1 if own else 0)
 
 
 func _index(p: Vector2) -> int:

@@ -148,7 +148,7 @@ static func column_men(ladders: int, inf: int) -> int:
 	return mini(roundi(GameData.AI_LADDER_SHARE * inf), ladders * GameData.AI_LADDER_COLUMN)
 
 
-## HOLD at `point` once: a repeated HOLD would make a new band, and every unit would re-think, each second.
+## HOLD at `point` once: a repeated HOLD would lay the bands out again, and every unit would re-think, each second.
 static func _hold(sim: BattleSim, side: int, group: String, point: Vector2) -> void:
 	if sim.group_count(side, group) > 0 and sim.anchor_of(side, group).distance_to(point) > 0.5:
 		sim.give_order(side, group, BattleSim.Order.HOLD, point)
@@ -579,6 +579,7 @@ static func _flank(
 		w = prev
 	plan.wing = w
 	_hold_ids(sim, side, cav, w, w.direction_to(sim.nearest_enemy(side, w).pos))
+	sim.set_run(side, cav, true) # phase E: bands walk by default; the riders ride round to the wing
 
 
 ## Mounted shooters (ranged troops of the flank place: centaurs) do not wait at the wing: they charge from the first second,
@@ -623,8 +624,8 @@ static func _wings(sim: BattleSim, side: int, plan: Dictionary, cav: Array[int],
 		)
 
 
-## HOLD `ids` at `point` facing `facing`, unless every one of them already holds there (a repeated HOLD would make a new
-## band and every unit would re-think, each second).
+## HOLD `ids` at `point` facing `facing`, unless every one of them already holds there (a repeated HOLD would lay the
+## bands out again and every unit would re-think, each second).
 static func _hold_ids(
 	sim: BattleSim,
 	side: int,
@@ -640,7 +641,7 @@ static func _hold_ids(
 	var bands := sim.sides[side].bands
 	for id in ids:
 		var b: Dictionary = bands[sim.units[id].band]
-		if b.order != BattleSim.Order.HOLD or b.anchor.distance_to(p) > 0.5:
+		if b.order != BattleSim.Order.HOLD or b.point.distance_to(p) > 0.5:
 			sim.order_units(side, ids, BattleSim.Order.HOLD, point, facing, width)
 			return
 
@@ -708,6 +709,8 @@ static func _river(
 			maxi(1, floori(gap.size.y / GameData.SHAPES.line.file)),
 		)
 	_hold_back(sim, side, plan.bank, toward)
+	if plan.stance == "force": # phase E: bands walk by default; the archers run to the bank to cover the crossing in time
+		sim.set_run(side, sim.place_ids(side, "back"), true)
 	if _foe_on_bank(sim, side, b):
 		_flank(sim, side, plan, inf, "line", plan.rest)
 	else: # nobody has come over: the riders never chase across the water, they go back to wait
@@ -753,7 +756,39 @@ static func _posts(sim: BattleSim, plan: Dictionary, b: int, inf: Array[int]) ->
 		)
 		plan.posts.append({ k = k, ids = sorted.slice(from, to) })
 		from = to
+	_whole_bands(sim, plan.posts)
 	return plan.posts
+
+
+## Phase E: an order moves whole regiments, so each band goes wholly to the post ({k, ids}) that drew most of its men (the
+## first on a tie); a post may end up with none. ponytail: Task 7 gives the computer its regiment plans.
+static func _whole_bands(sim: BattleSim, posts: Array) -> void:
+	var count := { } # band to [men per post]
+	for i in posts.size():
+		for id: int in posts[i].ids:
+			var b := sim.units[id].band
+			if not count.has(b):
+				count[b] = []
+				count[b].resize(posts.size())
+				count[b].fill(0)
+			count[b][i] += 1
+	var post_of := { }
+	for b: int in count:
+		var best := 0
+		for i in posts.size():
+			if count[b][i] > count[b][best]:
+				best = i
+		post_of[b] = best
+	var all: Array[int] = []
+	for p: Dictionary in posts:
+		all.append_array(p.ids)
+	all.sort()
+	for i in posts.size():
+		var ids: Array[int] = []
+		for id in all:
+			if post_of[sim.units[id].band] == i:
+				ids.append(id)
+		posts[i].ids = ids
 
 
 ## `plan.bank` (the archers' block) and `plan.rest` (the riders), made once. The archers stand 0.8 x `reach` back from the
@@ -833,9 +868,14 @@ static func _river_cross(
 	for g: Dictionary in plan.cross.groups:
 		var going: Array[int] = []
 		var over: Array[int] = []
+		var wet := { } # phase E: a band (a regiment) is over once most of its men are; band to men across minus not
 		for id: int in g.ids:
 			if live.has(id) and not g.done.has(id):
-				if _across(sim, sim.units[id], b):
+				var bd := sim.units[id].band
+				wet[bd] = wet.get(bd, 0) + (1 if _across(sim, sim.units[id], b) else -1)
+		for id: int in g.ids:
+			if live.has(id) and not g.done.has(id):
+				if wet[sim.units[id].band] > 0:
 					g.done[id] = true
 					over.append(id)
 				else:
@@ -881,6 +921,7 @@ static func _force_posts(sim: BattleSim, plan: Dictionary, b: int, inf: Array[in
 	var n := floori(inf.size() * GameData.AI_FORD_SHARE)
 	plan.posts.append({ k = k_ford, ids = sorted.slice(0, n) })
 	plan.posts.append({ k = k_bridge, ids = sorted.slice(n) })
+	_whole_bands(sim, plan.posts)
 	return plan.posts
 
 
