@@ -13,6 +13,72 @@ signal order_pressed(action: StringName)
 const PLATE := 56.0
 const GAP := 6
 const MARGIN := 12 # from the bottom of the screen
+const CARD_W := 74.0 # phase E Task 9: a regiment card, full size
+const CARD_H := 100.0
+const SMALL_W := 50.0 # the small card of a big army
+const SMALL_H := 70.0
+const CARD_GAP := 4.0 # between cards in a box
+const BOX_GAP := 18.0 # between class boxes
+const BOX_PAD := 3.0 # inside a box's frame, each side
+const MAX_ROWS := 3
+
+
+## Phase E Task 9 (layout B): regiment cards grouped in boxes by class. `cards` are dictionaries with at least
+## `box` (the class box they belong to, any value; cards of one box are consecutive, boxes in the order they first appear).
+## Returns, in the same order as `cards`, one {box, x, y, w, h} per card: x and y are the card's top-left within the bar,
+## the boxes laid left to right centred in `width`. One row of full cards while it fits; else small cards that wrap
+## inside their box into the fewest rows (up to MAX_ROWS) that fit, each box using ceil(n / rows) columns.
+static func layout(cards: Array[Dictionary], width: float) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if cards.is_empty():
+		return out
+	var keys: Array = []
+	var counts: Array[int] = []
+	for card in cards:
+		var k: Variant = card.get("box")
+		if not keys.is_empty() and keys[-1] == k:
+			counts[-1] += 1
+		else:
+			keys.append(k)
+			counts.append(1)
+	var w := CARD_W
+	var h := CARD_H
+	var rows := 1
+	if _boxes_width(counts, 1, CARD_W) > width:
+		w = SMALL_W
+		h = SMALL_H
+		rows = MAX_ROWS
+		for r in range(1, MAX_ROWS + 1):
+			if _boxes_width(counts, r, SMALL_W) <= width:
+				rows = r
+				break
+	var total := _boxes_width(counts, rows, w)
+	var cols: Array[int] = []
+	for n in counts:
+		cols.append(maxi(1, ceili(n / float(rows))))
+	var left := (width - total) / 2.0
+	for i in counts.size():
+		var c: int = cols[i]
+		for k in counts[i]:
+			out.append({
+				box = keys[i],
+				x = left + BOX_PAD + (k % c) * (w + CARD_GAP),
+				y = BOX_PAD + (k / c) * (h + CARD_GAP),
+				w = w,
+				h = h,
+			})
+		left += c * w + (c - 1) * CARD_GAP + 2.0 * BOX_PAD + BOX_GAP
+	return out
+
+
+## The width of the boxes holding `counts` cards each, in `rows` rows of cards `w` wide (layout).
+static func _boxes_width(counts: Array[int], rows: int, w: float) -> float:
+	var total := BOX_GAP * (counts.size() - 1)
+	for n in counts:
+		var c := maxi(1, ceili(n / float(rows)))
+		total += c * w + (c - 1) * CARD_GAP + 2.0 * BOX_PAD
+	return total
+
 
 ## The faction colour of the cards' top strip.
 var colour := Color.GRAY

@@ -407,6 +407,34 @@ func line_order(a: Vector2, b: Vector2) -> void:
 		order(BattleSim.Order.HOLD, (a + b) / 2.0, sim.line_facing(human, a, b), width)
 
 
+## Phase E Task 8: regiments side by side along a-b, each taking a share of the line in proportion to its men. Returns
+## one {anchor: Vector2, facing: Vector2, width: int} per entry of men, in order from a to b. facing =
+## (b - a).orthogonal().normalized() (the caller turns it towards the foe); width = maxi(1, floori(share_length /
+## BattleSim.SPACING)). When a == b (or the total men is 0) every regiment gets anchor a, facing Vector2.ZERO, width 1.
+static func line_slots(men: Array[int], a: Vector2, b: Vector2) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var total := 0
+	for n in men:
+		total += n
+	if a == b or total <= 0:
+		for n in men:
+			out.append({ anchor = a, facing = Vector2.ZERO, width = 1 })
+		return out
+	var span := a.distance_to(b)
+	var dir := (b - a).normalized()
+	var facing := (b - a).orthogonal().normalized()
+	var at := 0.0
+	for n in men:
+		var share := span * n / total
+		out.append({
+			anchor = a + dir * (at + share / 2.0),
+			facing = facing,
+			width = maxi(1, floori(share / BattleSim.SPACING)),
+		})
+		at += share
+	return out
+
+
 ## Who a wall order takes up: the selection, and in captain mode the Captain too (he is never in a selection; the
 ## sim sends him up by a door, then the person walks him on the wall-top).
 func _wall_ids() -> Array[int]:
