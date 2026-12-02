@@ -367,6 +367,8 @@ Screenshots: `docs/reference_screenshots/2026-11-15_*.png`.
   rigid ranks) in `docs/plans/regiments-brainstorm.md`; design `docs/plans/phase-e-regiments-design.md` (builder check
   answered, 9805950) APPROVED by the owner 2026-11-29. Task plan `docs/plans/phase-e-regiments.md` (86891a4) sent to him. Owner OK'd the plan 2026-11-29. **BUILDING**: worktree `.claude/worktrees/phase-e` (branch `phase-e`), subagent-driven; ledger `.claude/worktrees/phase-e/.superpowers/sdd/phase-e-regiments/progress.md` (read it first after a break, trust it + `git log phase-e`). Plan written
   (superpowers:writing-plans, mark Delegation per task for or-agent), get it approved, build. Task 29 still unanswered.
+- **Resumed 2026-12-02** (owner: "continue", use model-router + OpenRouter workers): Task 2 finisher in `phase-e`, Task 13 in
+  new worktree `e-t13` (from `e-oc13`) in parallel, both tier-deep; e-stampede selfcheck; ledger has the live state.
 - **STOPPED by the owner 2026-11-29 ~18:10 ("stop all work and note everything"). NEXT SESSION START HERE.**
   Read the phase E ledger first: `.claude/worktrees/phase-e/.superpowers/sdd/phase-e-regiments/progress.md` (bottom lines).
   - Crash 14:15 explained: systemd-oomd killed the VSCodium scope (Claude Code + all agents + OpenCode) because 4-5 full
