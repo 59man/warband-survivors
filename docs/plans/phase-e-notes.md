@@ -83,3 +83,20 @@
 - Battles, seed 1, size 1: mirror 95.6 s (was 139.1), field 60.2 (69.2), siege 131.7 (151.3), defence 900 (900, the
   defender's archers all died, were 10 left), crossing 191.3 (174.4), skirmish and last_stand as before; Task 11 tunes
   length.
+- Review and completion (2026-12-02, after the WIP commit 0bb88a1 whose agent was OOM-killed): the WIP matched the spec
+  (spawn by regiment, whole-band orders, `_march` per band in id order, `step_up` from `_die`, the loose exceptions incl.
+  Charge, `band_of_regiment`, `set_run`); two changes. `order_units`: a repeated order (every band already under it) now
+  returns before it clears anyone's errand (ladder column, wall post, way up the stairs), and only when nobody of them has
+  one; the WIP cleared those first and then returned without re-thinking. `test_step_up` checks SLOT_TOLERANCE (the plan's
+  bound) instead of the looser SLOT_SLACK; it passes.
+- `test_deploy.gd::test_defender_line_on_wall_fills_spots` ("just behind the wall", reported failing by the killed agent)
+  passes at 0bb88a1 alone and in the full suite; the riders stand at x 180.7, inner wall face 180.0 (limit 190), also with
+  120 and 300 spearmen (infantry left on the ground beside the riders) and with the town-loose rule taken out. No root
+  cause to fix in the committed code: the failure belonged to a state before the agent's last edits. The test is unchanged.
+- Self-check (2026-12-02): TESTS passed=1265 failed=0; step_avg size 1: skirmish 0.92, last_stand 5.98 (peak 1351), mirror
+  0.50, field 5.17 (peak 1001), siege 4.95, defence 4.88, crossing 3.01, roster 4.99; campaign seed 1 as before; exit=0.
+- Profile size 1.99 seed 1, with another worktree's self-check running (load 2.6 to 3.5): field step_avg 11.75 ms (limit
+  14.34), roster 11.54 ms (limit 13.66).
+- Screenshot `build/shots/t2_field.png` (field, 10 s, --watch): side 0 stands as separate rectangular blocks, one banner
+  each; at 10 s all 9 side-0 regiments are fully in ranks (0 to 6 men of each more than 2 m off their slot, none lagging
+  past RANK_SLACK_MAX).

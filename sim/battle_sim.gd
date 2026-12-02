@@ -421,6 +421,15 @@ func order_units(
 	var bs: Array[int] = []
 	bs.assign(men.keys())
 	bs.sort()
+	if order != Order.HOLD: # a repeat changes nothing, not even a man's errand (checked before the loop below clears it)
+		var same := true
+		for b in bs:
+			same = same and s.bands[b].order == order
+		for id in own:
+			var u := units[id]
+			same = same and u.column < 0 and not u.wall_post and u.up_to == Vector2.INF and (u.door < 0 or u.stair > 0.0)
+		if same:
+			return
 	for id in own: # nobody of them waits in a ladder column any more, heads up the stairs or keeps a wall post
 		var u := units[id]
 		if u.column >= 0:
@@ -430,12 +439,6 @@ func order_units(
 		u.up_to = Vector2.INF # a new order ends a way up the stairs (wall_order sets it again)
 		if u.stair <= 0.0: # one already on the stairs finishes them (_stair_end)
 			u.door = -1
-	if order != Order.HOLD:
-		var same := true
-		for b in bs:
-			same = same and s.bands[b].order == order
-		if same:
-			return
 	var f := s.facing
 	var p := Vector2.ZERO
 	if order == Order.HOLD:

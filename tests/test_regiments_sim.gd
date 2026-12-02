@@ -168,8 +168,8 @@ func test_step_up() -> void:
 	var ok := false
 	for i in 30:
 		s.step()
-		ok = ok or behind.pos.distance_to(slot) <= GameData.SLOT_SLACK
-	T.ok(ok, "within 1 s he stands within SLOT_SLACK of the dead man's slot")
+		ok = ok or behind.pos.distance_to(slot) <= GameData.SLOT_TOLERANCE
+	T.ok(ok, "within 1 s he stands within SLOT_TOLERANCE of the dead man's slot")
 	var ranks := { }
 	for u in members(s, b):
 		ranks[u.rank] = ranks.get(u.rank, 0) + 1
