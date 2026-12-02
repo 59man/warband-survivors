@@ -10,11 +10,33 @@ func setup() -> void:
 
 func _camp(units: Dictionary, garrison := { }) -> Campaign:
 	var c := Campaign.create(1)
-	c.state.armies[0].units = units
-	c.state.cities[0].garrison = garrison
+	_army(c, 0, units)
+	_garrison(c, 0, garrison)
 	for i in [2, 3]: # the Dead: nothing, so their gold does not matter here
-		c.state.cities[i].garrison = { }
+		_garrison(c, i, { })
 	return c
+
+
+## Sets army `i` / city `city` from unit counts (phase E: the counts become regiments).
+func _army(c: Campaign, i: int, counts: Dictionary) -> void:
+	c.state.armies[i].regiments = c.state.new_regiments(counts)
+
+
+func _garrison(c: Campaign, city: int, counts: Dictionary) -> void:
+	c.state.cities[city].garrison_regiments = c.state.new_regiments(counts)
+
+
+## The men per key of a regiment list.
+func _counts(regs: Array) -> Dictionary:
+	return Regiments.counts(regs)
+
+
+## Every count of `counts` doubled.
+func _doubled(counts: Dictionary) -> Dictionary:
+	var out := { }
+	for k: String in counts:
+		out[k] = counts[k] * 2
+	return out
 
 
 ## Runs the round change (no turn of the computer in between) and returns.
@@ -62,7 +84,7 @@ func test_support_and_over_support_triple() -> void:
 	# half the troops are supported, the other half pay three times: twice the plain upkeep
 	var plain: float = 2 * CampaignData.SUPPORT_BASE / 10 * GameData.UNITS.recruit.upkeep
 	T.eq(c.upkeep(0), ceili(2.0 * plain), "half at 1x, half at 3x")
-	c.state.armies[0].units = { recruit = CampaignData.SUPPORT_BASE }
+	_army(c, 0, { recruit = CampaignData.SUPPORT_BASE })
 	T.eq(c.upkeep(0), ceili(plain / 2.0), "exactly at the support: 1x")
 	T.eq(c.support(1), 2 * CampaignData.SUPPORT_BASE, "the Dead hold two cities")
 
@@ -110,7 +132,7 @@ func test_income_minus_upkeep() -> void:
 		gold + c.income(0) - ceili(10 * GameData.UNITS.recruit.upkeep),
 		"income minus upkeep",
 	)
-	T.eq(c.state.armies[0].units.recruit, 100, "nobody left: gold was enough")
+	T.eq(_counts(c.state.armies[0].regiments).recruit, 100, "nobody left: gold was enough")
 
 
 func test_desertion_at_zero_gold() -> void:
@@ -120,19 +142,19 @@ func test_desertion_at_zero_gold() -> void:
 	T.ok(c.upkeep(0) > c.income(0), "cannot pay")
 	_round(c)
 	T.eq(c.state.factions[0].gold, 0, "gold stays at 0")
-	T.eq(c.state.armies[0].units.recruit, 190, "5 % of 200 leave")
-	T.eq(c.state.armies[0].units.hunter, 38, "5 % of 40 leave")
-	T.eq(c.state.cities[0].garrison.recruit, 95, "the garrison loses 5 % too")
+	T.eq(_counts(c.state.armies[0].regiments).recruit, 190, "5 % of 200 leave")
+	T.eq(_counts(c.state.armies[0].regiments).hunter, 38, "5 % of 40 leave")
+	T.eq(_counts(c.state.cities[0].garrison_regiments).recruit, 95, "the garrison loses 5 % too")
 	T.eq(c.state.armies[0].hero, "hero", "the hero stays")
 
 
 func test_the_computer_deserts_by_the_same_rule() -> void:
 	var c := _camp({ })
-	c.state.cities[2].garrison = { swarm = 20000 }
+	_garrison(c, 2, { swarm = 20000 })
 	c.state.factions[1].gold = 0
 	_round(c)
 	T.eq(c.state.factions[1].gold, 0, "gold stays at 0")
-	T.eq(c.state.cities[2].garrison.swarm, 19000, "5 % of 20000")
+	T.eq(_counts(c.state.cities[2].garrison_regiments).swarm, 19000, "5 % of 20000")
 
 
 func test_desertion_floor() -> void:
@@ -143,18 +165,18 @@ func test_desertion_floor() -> void:
 	_round(c)
 	var a: Dictionary = c.state.armies[0]
 	# a stack loses ceil(5 %): at least one troop, so a small stack is not immortal and a big one is not wiped
-	T.ok(not a.units.has("recruit"), "the single recruit is gone (and its key with it)")
-	T.eq(a.units.hunter, 2, "3 lose 1")
-	T.eq(a.units.squire, 19, "20 lose 1")
-	T.eq(c.state.cities[0].garrison.recruit, 1, "2 lose 1")
+	T.ok(not _counts(a.regiments).has("recruit"), "the single recruit is gone (and its key with it)")
+	T.eq(_counts(a.regiments).hunter, 2, "3 lose 1")
+	T.eq(_counts(a.regiments).squire, 19, "20 lose 1")
+	T.eq(_counts(c.state.cities[0].garrison_regiments).recruit, 1, "2 lose 1")
 	T.eq(a.hero, "hero", "the hero stays")
 	# many rounds: never a negative count, never a zero kept, the hero survives
 	for i in 60:
 		c.state.factions[0].gold = 0
 		_round(c)
-		for units: Dictionary in [a.units, c.state.cities[0].garrison]:
-			for k: String in units:
-				T.ok(units[k] > 0, "round %d: %s count %d" % [i, k, units[k]])
+		for regs: Array in [a.regiments, c.state.cities[0].garrison_regiments]:
+			for k: String in _counts(regs):
+				T.ok(_counts(regs)[k] > 0, "round %d: %s count %d" % [i, k, _counts(regs)[k]])
 		T.eq(a.hero, "hero", "round %d: the hero stays" % i)
 	# a hero is never in the unit counts and never deserts, even when only he is left
 	T.ok(
@@ -168,7 +190,7 @@ func test_an_army_of_ten_is_not_emptied_in_one_round() -> void:
 	c.state.factions[0].gold = 0
 	c.state.cities[0].buildings = { keep = 1 }
 	_round(c)
-	T.eq(Campaign.men(c.state.armies[0].units), 21, "one of each type left it")
+	T.eq(Regiments.men(c.state.armies[0].regiments), 21, "one of each type left it")
 
 
 const SAVES := "user://test_upkeep_saves"
@@ -214,8 +236,8 @@ func test_old_save_without_farm() -> void:
 func _siege_of_duskhallow() -> Campaign:
 	var c := Campaign.create(1)
 	c.state.armies[0].node = 9
-	c.state.cities[2].garrison = { swarm = 20000 }
-	c.state.cities[3].garrison = { swarm = 20000 }
+	_garrison(c, 2, { swarm = 20000 })
+	_garrison(c, 3, { swarm = 20000 })
 	c.state.factions[1].gold = 0
 	T.eq(c.move_army(0, 3).get("kind"), "siege_started", "the march starts a siege")
 	return c
@@ -225,13 +247,13 @@ func test_desertion_in_a_besieged_garrison() -> void:
 	var c := _siege_of_duskhallow()
 	c.state.factions[0].gold = 100000 # the besiegers pay
 	_round(c)
-	T.eq(c.state.cities[3].garrison.swarm, 19000, "the besieged garrison deserts like any other")
+	T.eq(_counts(c.state.cities[3].garrison_regiments).swarm, 19000, "the besieged garrison deserts like any other")
 	T.eq(c.state.cities[3].owner, 1, "and holds")
 
 
 func test_a_defender_army_emptied_by_desertion_no_longer_defends() -> void:
 	var c := _siege_of_duskhallow()
-	c.state.cities[3].garrison = { }
+	_garrison(c, 3, { })
 	var id := c.add_army(1, 3, { recruit = 1 })
 	c.state.factions[0].gold = 100000
 	_round(c)
@@ -282,11 +304,9 @@ func test_the_start_is_affordable() -> void:
 func test_a_doubled_army_needs_farms_or_gold() -> void:
 	var c := Campaign.create(1)
 	for ct: Dictionary in c.state.cities:
-		for k: String in ct.garrison:
-			ct.garrison[k] *= 2
+		ct.garrison_regiments = c.state.new_regiments(_doubled(_counts(ct.garrison_regiments)))
 	for a: Dictionary in c.state.armies:
-		for k: String in a.units:
-			a.units[k] *= 2
+		a.regiments = c.state.new_regiments(_doubled(_counts(a.regiments)))
 	for f in c.state.factions.size():
 		T.ok(c.feed(f) > c.support(f), "faction %d doubled: over the support" % f)
 		T.ok(

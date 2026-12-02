@@ -61,6 +61,26 @@ static func take_losses(regs: Array, key: String, n: int) -> void:
 			regs.remove_at(best)
 
 
+## Men lost per regiment, id to men, when the men of each key not in `survivors` (key to men) are taken from `regs`
+## ({id, key, men}) with take_losses: the fullest first (phase E Task 13: auto-resolve, and a result with no
+## regiment_losses).
+static func losses_of(regs: Array, survivors: Dictionary) -> Dictionary:
+	var left := []
+	for r: Dictionary in regs:
+		left.append(r.duplicate())
+	var all := counts(regs)
+	for k: String in all:
+		take_losses(left, k, all[k] - survivors.get(k, 0))
+	var kept := { }
+	for r: Dictionary in left:
+		kept[r.id] = r.men
+	var out := { }
+	for r: Dictionary in regs:
+		if r.men > kept.get(r.id, 0):
+			out[r.id] = r.men - kept.get(r.id, 0)
+	return out
+
+
 ## `[field, waiting]`: regiments in order go onto the field while their men fit under `cap`, the first always (Ruling 9).
 static func fit(regs: Array, cap: int) -> Array:
 	var field := []

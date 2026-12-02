@@ -679,7 +679,7 @@ func _shots(prefix: String) -> void:
 	await _shot(prefix + "_city_roster.png")
 	home.buildings.range = 0
 	home.buildings.barracks = 2 # a prop for the picture only: promote buttons, the infantry open and (no range) the hunter dimmed
-	home.garrison.spearman = 20 # a prop: its Promote plate waits for barracks 3 (tier 3)
+	home.garrison_regiments.append_array(current.state.new_regiments({ spearman = 20 })) # a prop: its Promote plate waits for barracks 3 (tier 3)
 	city_screen.refresh()
 	city_screen.open_panel()
 	await _shot(prefix + "_city_panel.png")

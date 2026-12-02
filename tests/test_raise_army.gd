@@ -32,6 +32,19 @@ func _rich(c: Campaign) -> Campaign:
 	return c
 
 
+## The men per key of a regiment list (phase E: campaign armies and garrisons hold regiments).
+func _counts(regs: Array) -> Dictionary:
+	return Regiments.counts(regs)
+
+
+## The id of the first regiment of `key` in `regs`, -1 when there is none.
+func _rid(regs: Array, key: String) -> int:
+	for g: Dictionary in regs:
+		if g.key == key:
+			return g.id
+	return -1
+
+
 func test_price_barracks_and_the_new_army() -> void:
 	T.eq(CampaignData.CAPTAIN_COST, 200, "the price of a captain")
 	var c := Campaign.create(1)
@@ -43,7 +56,7 @@ func test_price_barracks_and_the_new_army() -> void:
 	var a: Dictionary = c.state.armies[c.army_index(id)]
 	T.eq(a.faction, 0, "the city owner's army")
 	T.eq(a.node, c.state.cities[0].node, "on the city's node")
-	T.eq(a.units, { }, "no troops")
+	T.ok(a.regiments.is_empty(), "no troops")
 	T.eq(a.hero, "", "no hero")
 	T.eq(a.moves_left, CampaignData.ARMY_MOVES, "may march this turn")
 	c.state.cities[0].buildings.barracks = 0
@@ -118,7 +131,7 @@ func test_empty_army_cannot_march() -> void:
 	T.eq(a.node, 0, "it stays in the town")
 	T.eq(a.moves_left, CampaignData.ARMY_MOVES, "no move spent")
 	T.eq(a.target, -1, "no march set")
-	c.transfer(id, "recruit", 10, true)
+	c.transfer(id, _rid(c.state.cities[0].garrison_regiments, "recruit"), true) # a whole recruit regiment moves in
 	T.eq(c.can_march(id), "", "with troops it may")
 	c.move_army(id, 5)
 	T.eq(c.state.armies[c.army_index(id)].node, 5, "and marches")
@@ -128,7 +141,7 @@ func test_computer_reserves_the_price_only_when_a_city_can_raise() -> void:
 	var c := Campaign.create(1)
 	for ci in [2, 3]:
 		c.state.cities[ci].buildings.barracks = 0 # no city of the Dead can raise
-	var batch: int = GameData.UNITS.swarm.cost * CampaignData.RECRUIT_BATCH
+	var batch: int = CampaignAI._cheapest_batch(1, c) # a whole regiment now (was a batch of 10)
 	c.state.factions[1].gold = CampaignData.BUILDINGS.barracks.levels[0].cost + batch
 	c.state.turn = CampaignData.AI.first_attack_turn
 	CampaignAI.take_turn(c, 1)
@@ -140,7 +153,7 @@ func test_empty_army_disbands_at_its_turn_end() -> void:
 	var empty := c.raise_army(0)
 	var dead_empty := c.raise_army(2)
 	var kept := c.raise_army(3)
-	c.transfer(kept, "swarm", 10, true)
+	c.transfer(kept, _rid(c.state.cities[3].garrison_regiments, "swarm"), true) # a whole swarm regiment moves in
 	var hero_only := c.add_army(0, 0, { }, "hero")
 	var gold: int = c.state.factions[0].gold
 	T.eq(c.state.current, 0, "the Humans' turn")
@@ -176,7 +189,7 @@ func test_empty_army_disbands_in_siege() -> void:
 
 
 func test_old_save_loads_with_empty_leaders() -> void:
-	T.eq(CampaignData.SAVE_VERSION, 6, "raised for the leader field, then the building places")
+	T.eq(CampaignData.SAVE_VERSION, 7, "raised for the leader field, then the building places, then regiments")
 	T.eq(CampaignData.SAVE_OLDEST, 3, "phase C saves still load")
 	var c := Campaign.create(1)
 	c.state.cities[0].buildings.market = 2
@@ -200,13 +213,13 @@ func test_computer_pays_for_its_sortie() -> void:
 	c.state.factions[1].gold = 0
 	CampaignAI.take_turn(c, 1)
 	T.eq(c.state.armies.filter(func(a): return a.faction == 1).size(), 0, "no gold, no army")
-	T.eq(c.state.cities[2].garrison.swarm, 600, "garrison kept")
+	T.eq(_counts(c.state.cities[2].garrison_regiments).swarm, 600, "garrison kept")
 	c = Campaign.create(1)
 	for i in [2, 3]: # everything built: nothing to save for, so the rest is hired
 		c.state.cities[i].buildings = { keep = 2, barracks = 2, range = 1, stable = 2, market = 2, smithy = 2, wall = 2 }
 	c.state.cities[2].buildings.merge({ sanctum = 2, workshop = 1 }) # the muster city's hiring buildings (phase 7), a city of seven places
 	c.state.turn = CampaignData.AI.first_attack_turn
-	var batch: int = GameData.UNITS.swarm.cost * CampaignData.RECRUIT_BATCH
+	var batch: int = CampaignAI._cheapest_batch(1, c) # a whole regiment now (was a batch of 10)
 	c.state.factions[1].gold = CampaignData.CAPTAIN_COST + 3 * batch
 	CampaignAI.take_turn(c, 1)
 	var dead := c.state.armies.filter(func(a): return a.faction == 1)
@@ -265,7 +278,7 @@ func test_town_panel_raises_an_army() -> void:
 	T.ok(s.army_picker().get_item_text(1).contains(c.state.armies[-1].leader), "by leader")
 	T.ok(s.army_card("spearman") == null, "the new army is empty")
 	_click(s.garrison_card("recruit"))
-	T.eq(c.state.armies[-1].units.get("recruit", 0), 10, "troops move into the shown army")
+	T.eq(_counts(c.state.armies[-1].regiments).get("recruit", 0), Regiments.size_of("recruit"), "a whole regiment moves into the shown army")
 	s.army_picker().select(0)
 	s.army_picker().item_selected.emit(0)
 	await _settle()

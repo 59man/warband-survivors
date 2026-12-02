@@ -132,10 +132,10 @@ func refresh() -> void:
 		]
 		b.disabled = c.can_build(city, key) != ""
 		_update_row(key, ct, level)
-	var garrison := _count(ct.garrison)
+	var garrison := Regiments.men(ct.garrison_regiments)
 	var army := _army_here()
 	_summary.text = "Garrison: %d" % garrison + (
-		"" if army < 0 else "     Army here: %d" % _count(c.state.armies[c.army_index(army)].units)
+		"" if army < 0 else "     Army here: %d" % Regiments.men(c.state.armies[c.army_index(army)].regiments)
 	)
 	_style_rows()
 	_update_detail()
@@ -231,7 +231,7 @@ func promote_plate(key: String, to := "") -> Button:
 
 
 func garrison_count(key: String) -> int:
-	return c.state.cities[city].garrison.get(key, 0)
+	return Regiments.counts(c.state.cities[city].garrison_regiments).get(key, 0)
 
 
 ## The "Raise an army" plate of the panel (null while it is closed).
@@ -251,7 +251,7 @@ func shown_army() -> int:
 
 func army_count(key: String) -> int:
 	var id := _army_here()
-	return 0 if id < 0 else c.state.armies[c.army_index(id)].units.get(key, 0)
+	return 0 if id < 0 else Regiments.counts(c.state.armies[c.army_index(id)].regiments).get(key, 0)
 
 
 func open_panel() -> void:
@@ -882,7 +882,7 @@ func _build_panel_body() -> void:
 	_panel_gold = UiTheme.label(head, "", 22)
 	UiTheme.label(
 		_panel_box,
-		"Recruit (a batch at a time)",
+		"Recruit (a regiment at a time)",
 		UiTheme.FONT,
 		UiTheme.INK_DIM,
 	)
@@ -894,7 +894,7 @@ func _build_panel_body() -> void:
 		for tier: Array in fac.recruits:
 			for key: String in tier:
 				var card := _card(key, c.faction_colour(ct.owner))
-				card.count_label().text = "+%d" % Campaign.batch(key)
+				card.count_label().text = "+%d" % Regiments.size_of(key)
 				card.pressed.connect(_recruit_pressed.bind(key))
 				recruits.add_child(card)
 				_recruit[key] = card
@@ -1027,7 +1027,7 @@ func _update_panel() -> void:
 	for key: String in _recruit:
 		var card: UnitCard = _recruit[key]
 		var reason := c.can_recruit(city, key)
-		var batch := Campaign.batch(key)
+		var batch := Regiments.size_of(key)
 		var price: int = GameData.UNITS[key].cost * batch
 		var nm: String = GameData.UNITS[key].name
 		card.set_price(price, _gold() >= price)
@@ -1035,9 +1035,11 @@ func _update_panel() -> void:
 		card.modulate = DIM if reason != "" else Color.WHITE
 		card.tooltip_text = (
 			"%s: %s" % [nm, reason] if reason != ""
-			else "Hire %d %s for %d g (upkeep %.1f g a turn per ten)" % [batch, nm, price, GameData.UNITS[key].get("upkeep", 0.0)]
+			else "Hire a regiment of %d %s for %d g (upkeep %.1f g a turn per ten)" % [batch, nm, price, GameData.UNITS[key].get("upkeep", 0.0)]
 		)
-	var army_units: Dictionary = { } if army < 0 else c.state.armies[c.army_index(army)].units
+	# ponytail: the strips show one card per troop key (a counts view) until Task 16 shows one per regiment
+	var army_units: Dictionary = { } if army < 0 else Regiments.counts(c.state.armies[c.army_index(army)].regiments)
+	var gar := Regiments.counts(ct.garrison_regiments)
 	_army_head.text = "Army here" if army >= 0 else "Army: none of yours stands here"
 	var reason := c.can_raise_army(city)
 	_raise.disabled = reason != ""
@@ -1053,28 +1055,28 @@ func _update_panel() -> void:
 	_picker.clear()
 	for id in here:
 		_picker.add_item(
-			"%s (%d)" % [c.army_name(id), _count(c.state.armies[c.army_index(id)].units)],
+			"%s (%d)" % [c.army_name(id), Regiments.men(c.state.armies[c.army_index(id)].regiments)],
 			id,
 		)
 	if army >= 0:
 		_picker.select(here.find(army))
-	_sync_strip(_gar_strip, _gar_cards, ct.garrison, true)
+	_sync_strip(_gar_strip, _gar_cards, gar, true)
 	_sync_strip(_army_strip, _army_cards, army_units, false)
 	for key: String in _gar_cards:
-		_set_troop_card(_gar_cards[key], key, ct.garrison[key], army >= 0, true)
+		_set_troop_card(_gar_cards[key], key, gar[key], army >= 0, true)
 	for key: String in _army_cards:
 		_set_troop_card(_army_cards[key], key, army_units[key], true, false)
 	for id: String in _promote:
 		var key := id.get_slice(">", 0)
 		var to := id.get_slice(">", 1)
-		var g: int = ct.garrison.get(key, 0)
-		var n := mini(CampaignData.RECRUIT_BATCH, g)
-		var price: int = GameData.UNITS[key].up
+		var first := _first_regiment(ct.garrison_regiments, key)
+		var n: int = first.get("men", 0)
+		var price: int = GameData.UNITS[key].up * n # a whole regiment, up a man
 		var plate: Button = _promote[id]
 		var tier: int = GameData.UNITS[to].tier
 		var low: bool = ct.buildings.get("barracks", 0) < tier # tier t needs barracks level t
 		plate.disabled = n <= 0 or _gold() < price or low
-		plate.tooltip_text = "Promote %d %s to %s: %d g" % [n, GameData.UNITS[key].name, GameData.UNITS[to].name, n * price]
+		plate.tooltip_text = "Promote a regiment of %d %s to %s: %d g" % [n, GameData.UNITS[key].name, GameData.UNITS[to].name, price]
 		if low:
 			plate.tooltip_text += " (needs barracks level %d)" % tier
 		elif n > 0 and _gold() < price:
@@ -1092,7 +1094,7 @@ func _set_troop_card(card: UnitCard, key: String, n: int, can: bool, garrison: b
 	var to := "the army" if garrison else "the garrison"
 	card.tooltip_text = "%s: %d in the %s" % [GameData.UNITS[key].name, n, where]
 	card.tooltip_text += (
-		". Click: move %d to %s. Shift-click: move all." % [CampaignData.RECRUIT_BATCH, to] if can
+		". Click: move a regiment to %s. Shift-click: move all." % to if can
 		else ". No army of yours stands here to join."
 	)
 
@@ -1100,23 +1102,24 @@ func _set_troop_card(card: UnitCard, key: String, n: int, can: bool, garrison: b
 func _recruit_pressed(key: String) -> void:
 	var name: String = GameData.UNITS[key].name
 	if c.recruit(city, key):
-		say("Hired %d %s." % [Campaign.batch(key), name])
+		say("Hired %d %s." % [Regiments.size_of(key), name])
 	else:
 		say("%s: %s" % [name, c.can_recruit(city, key)])
 	refresh()
 
 
-## A click on a strip card moves a batch to the other side, a Shift-click all of that type; the pad's A moves a batch.
+## A click on a strip card moves one regiment of its type to the other side, a Shift-click all of that type; the pad's
+## A moves one regiment.
 func _card_pressed(key: String, garrison: bool, card: UnitCard) -> void:
 	var all := card.shift
 	card.shift = false
-	var counts: Dictionary = c.state.cities[city].garrison if garrison else c.state.armies[c.army_index(_army_here())].units
-	var n := c.transfer(
-		_army_here(),
-		key,
-		counts.get(key, 0) if all else CampaignData.RECRUIT_BATCH,
-		garrison,
+	var regs: Array = (
+		c.state.cities[city].garrison_regiments if garrison else c.state.armies[c.army_index(_army_here())].regiments
 	)
+	var n := 0
+	for g: Dictionary in regs.filter(func(r: Dictionary) -> bool: return r.key == key).slice(0, regs.size() if all else 1):
+		if c.transfer(_army_here(), g.id, garrison):
+			n += g.men
 	say(
 		"Moved %d %s %s."
 		% [n, GameData.UNITS[key].name, "to the army" if garrison else "to the garrison"]
@@ -1140,7 +1143,8 @@ func _army_picked(index: int) -> void:
 
 
 func _promote_pressed(key: String, to: String) -> void:
-	var n := c.promote(city, key, CampaignData.RECRUIT_BATCH, to)
+	var first := _first_regiment(c.state.cities[city].garrison_regiments, key)
+	var n: int = first.men if not first.is_empty() and c.promote(city, first.id, to) else 0
 	say("Promoted %d %s to %s." % [n, GameData.UNITS[key].name, GameData.UNITS[to].name])
 	refresh()
 
@@ -1182,11 +1186,12 @@ func _armies_here() -> Array[int]:
 	return out
 
 
-func _count(units: Dictionary) -> int:
-	var n := 0
-	for v: int in units.values():
-		n += v
-	return n
+## The first regiment of `key` in `regs`, { } when there is none.
+static func _first_regiment(regs: Array, key: String) -> Dictionary:
+	for g: Dictionary in regs:
+		if g.key == key:
+			return g
+	return { }
 
 
 func _turns(n: int) -> String:

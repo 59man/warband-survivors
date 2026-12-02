@@ -5,12 +5,13 @@ extends RefCounted
 ## cities: {node (map node), owner (factions index, -1 = nobody), size, buildings (key to level), gate_hp (gate hit points,
 ##   kept between battles, repaired each round),
 ##   slots (building key to the index of its place in CityLayouts places, given when first asked: Campaign.place_of),
-##   building ({key, turns_left} or {}), garrison (unit key to count), food (rounds of food left, CampaignData.FOOD at most),
+##   building ({key, turns_left} or {}), garrison_regiments (regiments {id, key, men}, phase E), food (rounds of food left, CampaignData.FOOD at most),
 ##   siege ({} or {faction, armies (ids of the besieging armies, all standing on the city's node), turns, ladder_points, men (the besiegers' strength when it began)}),
 ##   sally_turn (the round the city last sallied, -1 = never: one sally per round)}.
 ## armies: {id, faction (factions index), hero (unit key or ""), hero_back (turn the fallen hero returns, 0 = none),
-##   units (unit key to count), node, moves_left, target (map node, -1 = none),
+##   regiments (regiments {id, key, men}, phase E: men of one troop key, at most Regiments.size_of), node, moves_left, target (map node, -1 = none),
 ##   leader (a raised army's captain, "" = none)}.
+## next_regiment: the id the next new regiment gets (ids are unique over every army and garrison).
 ## map: the fixed CampaignData.MAP for now (nodes with pos / city / ground, roads, seed); a save from before it existed loads
 ##   with it, because a missing key keeps this default.
 ## Every script variable is saved: to_dict and from_dict walk them, so a new one is saved without more code.
@@ -23,6 +24,7 @@ var factions: Array[Dictionary] = []
 var cities: Array[Dictionary] = []
 var armies: Array[Dictionary] = []
 var next_army_id := 0
+var next_regiment := 1
 var map: Dictionary = CampaignData.MAP.duplicate(true)
 var pending_battle := { }
 var heroes_out: Array[Dictionary] = [] # {faction, hero, back}: fallen heroes whose army is gone, back on turn `back`
@@ -44,11 +46,15 @@ static func create(campaign_seed: int) -> CampaignState:
 	return s
 
 
-## Adds a city from {node, owner, size, buildings, garrison} with the fields every city starts with.
+## Adds a city from {node, owner, size, buildings, garrison (unit key to count)} with the fields every city starts with;
+## the garrison becomes its regiments.
 func add_city(c: Dictionary) -> void:
 	var gate_hp: float = CampaignData.BUILDINGS.wall.gate_hp[c.buildings.get("wall", 0)]
+	var city := c.duplicate(true)
+	city.garrison_regiments = new_regiments(city.get("garrison", { }))
+	city.erase("garrison")
 	cities.append(
-		c.duplicate(true).merged(
+		city.merged(
 			{
 				building = { },
 				slots = { },
@@ -61,7 +67,8 @@ func add_city(c: Dictionary) -> void:
 	)
 
 
-## Adds an army from {faction, hero, node, units} (and `leader` if it has one) with the fields every army starts with.
+## Adds an army from {faction, hero, node, units (unit key to count)} (and `leader` if it has one) with the fields every
+## army starts with; the units become its regiments.
 func add_army(a: Dictionary) -> void:
 	var fresh := {
 		id = next_army_id,
@@ -70,8 +77,20 @@ func add_army(a: Dictionary) -> void:
 		target = -1,
 		leader = "",
 	}
-	armies.append(fresh.merged(a.duplicate(true), true))
+	var army := fresh.merged(a.duplicate(true), true)
+	army.regiments = new_regiments(army.get("units", { }))
+	army.erase("units")
+	armies.append(army)
 	next_army_id += 1
+
+
+## `counts` (unit key to men) as new regiments (Regiments.from_counts), each with the next free id.
+func new_regiments(counts: Dictionary) -> Array[Dictionary]:
+	var regs := Regiments.from_counts(counts)
+	for r in regs:
+		r.id = next_regiment
+		next_regiment += 1
+	return regs
 
 
 func to_dict() -> Dictionary:
@@ -82,8 +101,10 @@ func to_dict() -> Dictionary:
 	return d
 
 
-## Missing keys keep their defaults; so do army fields added since CampaignData.SAVE_OLDEST.
+## Missing keys keep their defaults; so do army fields added since CampaignData.SAVE_OLDEST. A state from before
+## regiments (save version 6 and older) is converted first (migrate_regiments, in `d` itself).
 static func from_dict(d: Dictionary) -> CampaignState:
+	migrate_regiments(d)
 	var s := CampaignState.new()
 	for k in s._fields():
 		if not d.has(k):

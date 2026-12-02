@@ -41,6 +41,9 @@ func test_each_old_save_plays_a_turn() -> void:
 			T.ok(a.leader is String, "%s army has a leader" % file)
 		for city in c.state.cities:
 			T.ok(city.slots is Dictionary, "%s city has slots" % file)
+			T.ok(not city.has("garrison"), "%s city has regiments, not counts" % file)
+			for g: Dictionary in city.garrison_regiments:
+				T.ok(g.men > 0 and g.id < c.state.next_regiment, "%s garrison regiment %s" % [file, g])
 
 
 func _save_files() -> Array[String]:

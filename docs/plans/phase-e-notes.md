@@ -83,3 +83,39 @@
 - Battles, seed 1, size 1: mirror 95.6 s (was 139.1), field 60.2 (69.2), siege 131.7 (151.3), defence 900 (900, the
   defender's archers all died, were 10 left), crossing 191.3 (174.4), skirmish and last_stand as before; Task 11 tunes
   length.
+
+## Task 13: campaign state as regiments, save conversion
+
+- State: an army's `regiments` and a city's `garrison_regiments` are lists of `{id, key, men}`; `CampaignState.next_regiment`
+  numbers them over every army and garrison; `new_regiments(counts)` cuts counts with `Regiments.from_counts` and gives
+  ids. `add_city` / `add_army` (state and `Campaign.add_army`) still take counts (START, HOME, NEUTRAL_GARRISON, tests) and
+  convert them. `from_dict` runs `migrate_regiments` first, so saves 3 to 6 load as regiments. `SAVE_VERSION` 7, fixture
+  `tests/saves/v7.save`.
+- Recruit: one full regiment (`Regiments.size_of`) at cost x size. `Campaign.batch` and `RECRUIT_BATCH` stay only for the
+  quick battle army builder until Task 16 (it still buys batches). The help lists the men a regiment of every hired type.
+- `transfer(army, rid, to_army) -> bool` and `promote(city, rid, to) -> bool` move or promote one whole regiment; promote
+  costs up x men, all or nothing. A target with smaller regiments (tier 3: 40 or 30) cuts the men into the fewest that
+  hold them (`Regiments.split`); the first keeps the id. The plan did not say; this keeps every regiment within its size.
+- Upkeep, feed, support and troops sum the regiments per key (same numbers as before for the same men:
+  `test_upkeep_unchanged_for_same_men`). Desertion, siege attrition and starvation keep their per-key amounts and take
+  them with `Regiments.take_losses` (from the fullest regiment of the key).
+- Battle hand-over: `_base_setup` gives each side `regiments` with the campaign ids (and `units` = their counts);
+  `BattleSim.result()` fills `BattleResult.regiment_losses` (per side, id to men lost; the only sim edit: three lines), and
+  `AutoResolve.resolve` fills it with `Regiments.losses_of` (the per-key losses taken from the fullest regiments).
+  `apply_result` maps back per regiment id: men x (shown - shown lost) / shown, a regiment at 0 is gone. A result without
+  `regiment_losses` (hand-built in tests, the campaign shot props) gets them from its survivors with `losses_of`.
+- Computer (minimum until Task 15): counts read through `Regiments.counts`; it promotes whole regiments, garrisons an idle
+  army regiment by regiment, and a sortie takes whole regiments while keep_home of each key stays (`_sortie_regiments`),
+  so it sends a little less than before. Its hire price is a regiment's.
+- Screens (minimum until Task 16): the city strips and map panel show one card per key (a counts view); a strip click
+  moves the first regiment of that key, Shift-click all of them; a Promote plate promotes the first garrison regiment of
+  the key; recruit cards show "+size" and the regiment's price.
+- Open for Task 15: a regiment costs 60 x the hire price (a swarm regiment 960 g, recruits 1200 g), so in the scripted
+  campaign seed 1 neither side hires in its 10 turns (`recruited=humans:0,dead:0`; Dead win on turn 10, baseline 7). The
+  computer's build reserve (`_cheapest_batch`) is now a whole regiment, so it builds slower: `test_ai_reaches_keep_3` was
+  given 40 turns instead of 15. Refill (Task 14) and the regiment AI (Task 15) are where this gets tuned.
+- Tests: new `tests/test_campaign_regiments.gd` (5: recruit, transfer, promote, battle losses per regiment incl. the sim's
+  per-id dead, upkeep unchanged for the same men); `test_old_saves_become_regiments` (test_save_regiments) skips v7 on;
+  test_save_versions checks loaded garrisons are regiments. 18 campaign test files moved to regiments by `oc-agent`
+  (OpenCode + deepseek-v4.1-flash, one run, all green, reviewed): counts read through `Regiments.counts`, hire, move and
+  promote checks by whole regiment.

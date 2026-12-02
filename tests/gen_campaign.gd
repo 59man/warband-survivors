@@ -27,32 +27,7 @@ static func campaign(seed: int, size: String, factions: int) -> Campaign:
 		)
 		city.node = n
 		city.owner = owner
-		var gate_hp: float = CampaignData.BUILDINGS.wall.gate_hp[city.buildings.get("wall", 0)]
-		s.cities.append(
-			city.merged(
-				{
-					building = { },
-					slots = { },
-					gate_hp = gate_hp,
-					food = CampaignData.FOOD[city.size],
-					siege = { },
-					sally_turn = -1,
-				},
-			),
-		)
+		s.add_city(city)
 	for i in m.homes.size():
-		s.armies.append(
-			{
-				id = s.next_army_id,
-				faction = i,
-				hero = "hero",
-				node = m.homes[i],
-				units = { spearman = 60, recruit = 60, archer = 40 },
-				hero_back = 0,
-				moves_left = CampaignData.ARMY_MOVES,
-				target = -1,
-				leader = "",
-			},
-		)
-		s.next_army_id += 1
+		s.add_army({ faction = i, hero = "hero", node = m.homes[i], units = { spearman = 60, recruit = 60, archer = 40 } })
 	return Campaign.from_state(s)

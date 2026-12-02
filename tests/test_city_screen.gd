@@ -35,6 +35,29 @@ func _screen(c: Campaign, city := 0) -> CityScreen:
 	return s
 
 
+## The men per key of a regiment list (phase E: campaign armies and garrisons hold regiments).
+func _counts(regs: Array) -> Dictionary:
+	return Regiments.counts(regs)
+
+
+## Sets city `city`'s whole garrison / army `i` from unit counts (they become regiments).
+func _garrison(c: Campaign, city: int, units: Dictionary) -> void:
+	c.state.cities[city].garrison_regiments = c.state.new_regiments(units)
+
+
+func _army(c: Campaign, i: int, units: Dictionary) -> void:
+	c.state.armies[i].regiments = c.state.new_regiments(units)
+
+
+## Sets one key's men of a city's garrison, keeping the others.
+func _set_garrison(c: Campaign, city: int, key: String, n: int) -> void:
+	var u := Regiments.counts(c.state.cities[city].garrison_regiments)
+	u[key] = n
+	if n <= 0:
+		u.erase(key)
+	c.state.cities[city].garrison_regiments = c.state.new_regiments(u)
+
+
 func _send(e: InputEvent) -> void:
 	vp.push_input(e, true)
 
@@ -335,8 +358,11 @@ func _click(c: Control, shift := false) -> void:
 		_send(e)
 
 
-func test_x_opens_the_panel_and_a_click_on_a_recruit_card_adds_ten() -> void:
+func test_x_opens_the_panel_and_a_click_on_a_recruit_card_adds_a_regiment() -> void:
 	var c := Campaign.create(1)
+	var size := Regiments.size_of("recruit")
+	var price: int = GameData.UNITS.recruit.cost * size
+	c.state.factions[0].gold = price # exactly one whole regiment
 	var s := _screen(c)
 	T.ok(not s.panel_open, "plan first")
 	_pad(JOY_BUTTON_X)
@@ -345,20 +371,19 @@ func test_x_opens_the_panel_and_a_click_on_a_recruit_card_adds_ten() -> void:
 	T.ok(s.is_ancestor_of(vp.gui_get_focus_owner()), "focus inside")
 	var card := s.recruit_card("recruit")
 	T.ok(not card.disabled, "recruit may be hired")
-	T.eq(card.price_text(), "200", "the card shows the price of ten")
+	T.eq(card.price_text(), str(price), "the card shows the price of a whole regiment of %d" % size)
 	T.ok(s.recruit_card("squire").disabled, "squire needs stable level 2")
 	T.ok("Needs stable level 2" in s.recruit_card("squire").tooltip_text, "reason in the tooltip")
 	_click(card)
-	T.eq(c.state.cities[0].garrison.recruit, 70, "10 recruits joined the garrison")
-	T.eq(c.state.factions[0].gold, 200, "for 200 g")
-	T.eq(s.garrison_count("recruit"), 70, "and the panel shows it")
-	T.eq(s.garrison_card("recruit").count_text(), "70", "on the garrison card")
+	T.eq(_counts(c.state.cities[0].garrison_regiments).get("recruit", 0), 60 + size, "a whole regiment joined the garrison")
+	T.eq(c.state.factions[0].gold, 0, "for cost x size")
+	T.eq(s.garrison_count("recruit"), 60 + size, "and the panel shows it")
+	T.eq(s.garrison_card("recruit").count_text(), str(60 + size), "on the garrison card")
 	_click(s.recruit_card("recruit"))
-	T.eq(c.state.factions[0].gold, 0, "a second batch")
 	T.ok(s.recruit_card("recruit").disabled, "no gold left, no hiring")
 	T.ok("Not enough gold" in s.recruit_card("recruit").tooltip_text, "and the card says why")
 	_click(s.recruit_card("recruit"))
-	T.eq(c.state.cities[0].garrison.recruit, 80, "a click on a card that cannot be hired does nothing")
+	T.eq(_counts(c.state.cities[0].garrison_regiments).get("recruit", 0), 60 + size, "a click on a card that cannot be hired does nothing")
 
 
 func test_recruit_list_follows_the_faction() -> void:
@@ -370,43 +395,48 @@ func test_recruit_list_follows_the_faction() -> void:
 	T.ok(s.recruit_card("recruit") == null, "and only those")
 
 
-func test_click_moves_ten_and_shift_click_moves_all() -> void:
+func test_click_moves_a_regiment_and_shift_click_moves_all() -> void:
 	var c := Campaign.create(1)
+	var size := Regiments.size_of("hunter")
+	_garrison(c, 0, { recruit = 2 * size })
+	_army(c, 0, { hunter = 2 * size }) # two hunter regiments in the army
 	var s := _screen(c)
 	s.open_panel()
 	await _settle()
-	var army: Dictionary = c.state.armies[0]
-	var before: int = army.units.spearman
-	_click(s.army_card("spearman")) # army to garrison
-	T.eq(army.units.spearman, before - 10, "10 left the army")
-	T.eq(c.state.cities[0].garrison.spearman, 10, "10 joined the garrison")
-	T.eq(s.army_count("spearman"), before - 10, "the panel shows it")
+	var army: Array = c.state.armies[0].regiments
+	var gar: Array = c.state.cities[0].garrison_regiments
+	_click(s.army_card("hunter")) # army to garrison: one whole regiment
+	T.eq(_counts(army).get("hunter", 0), size, "one hunter regiment left the army")
+	T.eq(_counts(gar).get("hunter", 0), size, "one joined the garrison")
+	T.eq(s.army_count("hunter"), size, "the panel shows it")
 	await _settle()
-	_click(s.garrison_card("spearman"))
-	T.eq(army.units.spearman, before, "and back")
-	T.ok(not c.state.cities[0].garrison.has("spearman"), "garrison key gone at zero")
-	T.ok(s.garrison_card("spearman") == null, "and its card with it")
-	_click(s.garrison_card("recruit")) # garrison to army
-	T.eq(c.state.cities[0].garrison.recruit, 50, "ten at a time")
-	T.eq(s.garrison_count("recruit"), 50, "the panel follows")
+	_click(s.garrison_card("hunter"), true) # Shift: every hunter regiment back
+	T.eq(_counts(army).get("hunter", 0), 2 * size, "Shift moved all of them back")
+	T.ok(not _counts(gar).has("hunter"), "garrison key gone at zero")
+	T.ok(s.garrison_card("hunter") == null, "and its card with it")
+	_click(s.garrison_card("recruit")) # garrison to army: one whole regiment
+	T.eq(_counts(gar).get("recruit", 0), size, "one regiment at a time")
+	T.eq(s.garrison_count("recruit"), size, "the panel follows")
 	await _settle()
 	_click(s.garrison_card("recruit"), true)
-	T.ok(not c.state.cities[0].garrison.has("recruit"), "Shift moves all of them")
-	T.eq(army.units.recruit, 120, "60 + 10 + 50 in the army")
+	T.ok(not _counts(gar).has("recruit"), "Shift moves all of them")
+	T.eq(_counts(army).get("recruit", 0), 2 * size, "2 x size in the army")
 	await _settle()
-	_click(s.army_card("hunter"), true)
-	T.eq(c.state.cities[0].garrison.hunter, 80, "Shift moves the whole army type to the garrison")
-	T.ok(not army.units.has("hunter"), "army key gone")
+	_click(s.army_card("recruit"), true)
+	T.eq(_counts(gar).get("recruit", 0), 2 * size, "Shift moves the whole army type to the garrison")
+	T.ok(not _counts(army).has("recruit"), "army key gone")
 
 
 func test_a_card_takes_the_pad_button_too() -> void:
 	var c := Campaign.create(1)
+	var size := Regiments.size_of("recruit")
+	_garrison(c, 0, { recruit = 2 * size })
 	var s := _screen(c)
 	s.open_panel()
 	await _settle()
 	s.garrison_card("recruit").grab_focus()
 	_pad(JOY_BUTTON_A)
-	T.eq(c.state.cities[0].garrison.recruit, 50, "A on a focused card moves ten")
+	T.eq(_counts(c.state.cities[0].garrison_regiments).get("recruit", 0), size, "A on a focused card moves one regiment")
 
 
 func test_no_army_no_transfer() -> void:
@@ -420,11 +450,14 @@ func test_no_army_no_transfer() -> void:
 	T.ok(card.disabled, "nothing to move to")
 	T.ok("army" in card.tooltip_text.to_lower(), "the tooltip says why: " + card.tooltip_text)
 	_click(card)
-	T.eq(c.state.cities[0].garrison.recruit, 60, "nothing moved")
+	T.eq(_counts(c.state.cities[0].garrison_regiments).get("recruit", 0), 60, "nothing moved")
 
 
 func test_promote_needs_barracks_two() -> void:
 	var c := Campaign.create(1)
+	var size := Regiments.size_of("recruit")
+	c.state.factions[0].gold = 100000
+	_garrison(c, 0, { recruit = 2 * size }) # two whole recruit regiments
 	var s := _screen(c)
 	s.open_panel()
 	T.ok(s.promote_plate("recruit") == null, "no promote plate at barracks level 1")
@@ -434,15 +467,16 @@ func test_promote_needs_barracks_two() -> void:
 	await _settle()
 	var b := s.promote_plate("recruit")
 	T.ok(b != null and not b.disabled, "promote offered at barracks level 2")
-	T.ok("300 g" in b.tooltip_text, "the price is in the tooltip: " + b.tooltip_text)
+	var price: int = GameData.UNITS.recruit.up * size
+	T.ok("%d g" % price in b.tooltip_text, "the price of a whole regiment is in the tooltip: " + b.tooltip_text)
 	_click(b)
-	T.eq(c.state.cities[0].garrison.recruit, 50, "10 recruits promoted")
-	T.eq(c.state.cities[0].garrison.spearman, 10, "to spearmen")
-	T.eq(c.state.factions[0].gold, 100, "at 30 g each")
+	T.eq(_counts(c.state.cities[0].garrison_regiments).get("recruit", 0), size, "one whole regiment promoted")
+	T.eq(_counts(c.state.cities[0].garrison_regiments).get("spearman", 0), size, "to spearmen")
+	T.eq(c.state.factions[0].gold, 100000 - price, "at up x men")
 	var sword := s.promote_plate("recruit", "swordsman")
 	T.ok(sword != null and not sword.disabled, "the second choice has its own plate")
 	T.ok(s.promote_plate("squire") == null, "an army-only type has no plate")
-	c.state.cities[0].garrison.knight = 5
+	_set_garrison(c, 0, "knight", 5)
 	s.refresh()
 	T.ok(s.promote_plate("knight") == null, "a type with no next has no plate")
 
@@ -451,7 +485,7 @@ func test_promote_needs_barracks_two() -> void:
 func test_two_promote_plates_and_the_tier_rule() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[0].buildings = { keep = 3, barracks = 2 }
-	c.state.cities[0].garrison = { recruit = 20, spearman = 20, hunter = 20 }
+	_garrison(c, 0, { recruit = 20, spearman = 20, hunter = 20 })
 	c.state.factions[0].gold = 100000
 	var s := _screen(c)
 	s.open_panel()
@@ -461,37 +495,40 @@ func test_two_promote_plates_and_the_tier_rule() -> void:
 	T.ok(spear != null and sword != null and spear != sword, "two plates under the recruit")
 	T.eq(spear.text, "Spearman", "named after its target")
 	T.eq(sword.text, "Swordsman", "both")
-	T.ok("Swordsman" in sword.tooltip_text and "300 g" in sword.tooltip_text, "price and target in the tooltip: " + sword.tooltip_text)
+	var price: int = 20 * GameData.UNITS.recruit.up
+	T.ok("Swordsman" in sword.tooltip_text and "%d g" % price in sword.tooltip_text, "price and target in the tooltip: " + sword.tooltip_text)
 	T.eq(s.promote_plate("spearman").text, "Promote", "one choice: the plain word")
 	T.ok(s.promote_plate("spearman").disabled, "a tier 3 target needs barracks 3 at barracks 2")
 	T.ok("barracks level 3" in s.promote_plate("spearman").tooltip_text, "and says so: " + s.promote_plate("spearman").tooltip_text)
 	_click(sword)
-	T.eq(c.state.cities[0].garrison.get("swordsman", 0), 10, "the click promotes ten into the swordsman")
-	T.eq(c.state.cities[0].garrison.get("spearman", 0), 20, "not into the spearman")
-	T.eq(c.state.factions[0].gold, 100000 - 300, "the source's price")
+	T.eq(_counts(c.state.cities[0].garrison_regiments).get("swordsman", 0), 20, "the click promotes the whole regiment into the swordsman")
+	T.eq(_counts(c.state.cities[0].garrison_regiments).get("spearman", 0), 20, "not into the spearman")
+	T.eq(c.state.factions[0].gold, 100000 - price, "up x the regiment's men")
 	s.close_panel()
 	c.state.cities[0].buildings.barracks = 3
 	s.open_panel()
 	await _settle()
 	T.ok(not s.promote_plate("spearman").disabled, "barracks 3 opens it")
 	_click(s.promote_plate("spearman"))
-	T.eq(c.state.cities[0].garrison.get("halberdier", 0), 10, "ten halberdiers")
+	T.eq(_counts(c.state.cities[0].garrison_regiments).get("halberdier", 0), 20, "twenty halberdiers")
 
 
-func test_recruit_cards_show_the_batch_and_the_price_times_it() -> void:
+func test_recruit_cards_show_the_regiment_and_the_price_times_it() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[0].buildings = { keep = 3, barracks = 1, sanctum = 2, workshop = 1 }
 	c.state.factions[0].gold = 10000
 	var s := _screen(c)
 	s.open_panel()
 	await _settle()
+	var mage: int = Regiments.size_of("lamp_sister")
 	var card := s.recruit_card("lamp_sister")
-	T.ok(card != null and "+2" == card.count_label().text, "a mage card says +2")
-	T.ok("120 g" in card.tooltip_text, "2 x 60 g in the tooltip: " + card.tooltip_text)
-	T.ok("+1" == s.recruit_card("ram").count_label().text, "the ram card says +1")
-	T.ok("+10" == s.recruit_card("recruit").count_label().text, "a troop card +10")
+	T.ok(card != null and "+%d" % mage == card.count_label().text, "a mage card says +%d" % mage)
+	var mage_price: int = mage * GameData.UNITS.lamp_sister.cost
+	T.ok("%d g" % mage_price in card.tooltip_text, "%d x %d g in the tooltip: %s" % [mage, GameData.UNITS.lamp_sister.cost, card.tooltip_text])
+	T.ok("+%d" % Regiments.size_of("ram") == s.recruit_card("ram").count_label().text, "the ram card says +%d" % Regiments.size_of("ram"))
+	T.ok("+%d" % Regiments.size_of("recruit") == s.recruit_card("recruit").count_label().text, "a troop card +%d" % Regiments.size_of("recruit"))
 	_click(card)
-	T.eq(c.state.cities[0].garrison.get("lamp_sister", 0), 2, "the click hires two")
+	T.eq(_counts(c.state.cities[0].garrison_regiments).get("lamp_sister", 0), mage, "the click hires a whole regiment")
 
 
 ## Review fix: the army card of a type going away must not drop the garrison's Promote plate from the panel's bookkeeping.
@@ -513,6 +550,8 @@ func test_promote_plate_survives_the_army_card_going() -> void:
 ## Review fix: a Shift press that never became a click (a disabled card) must not make a later pad press move all.
 func test_shift_does_not_stick_to_a_disabled_card() -> void:
 	var c := Campaign.create(1)
+	var size := Regiments.size_of("recruit")
+	_garrison(c, 0, { recruit = 2 * size })
 	c.state.armies[0].node = 4 # no army here: the garrison cards are disabled
 	var s := _screen(c)
 	s.open_panel()
@@ -522,7 +561,7 @@ func test_shift_does_not_stick_to_a_disabled_card() -> void:
 	s.refresh()
 	s.garrison_card("recruit").grab_focus()
 	_pad(JOY_BUTTON_A)
-	T.eq(c.state.cities[0].garrison.recruit, 50, "A moves ten, not all")
+	T.eq(_counts(c.state.cities[0].garrison_regiments).get("recruit", 0), size, "A moves one regiment, not all")
 
 
 ## Review fix: the garrison cells are all as wide, with or without a Promote plate; the focus outline of the first card
@@ -530,7 +569,7 @@ func test_shift_does_not_stick_to_a_disabled_card() -> void:
 func test_even_cells_and_an_unclipped_focus_outline() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[0].buildings.barracks = 2
-	c.state.cities[0].garrison.knight = 5 # a type with no next: no plate
+	_set_garrison(c, 0, "knight", 5) # a type with no next: no plate
 	var s := _screen(c)
 	s.open_panel()
 	await _settle()
@@ -552,11 +591,15 @@ func test_cards_fit_with_every_troop_at_four_digits() -> void:
 	c.state.cities[0].buildings.barracks = 2
 	c.state.factions[0].gold = 9999
 	var types: Array[String] = []
+	var gar := { }
+	var army := { }
 	for k: String in GameData.UNITS:
 		if k != "hero" and GameData.UNITS[k].has("icon"): # not the Captain, the gate or the towers (they have no icon)
 			types.append(k)
-			c.state.cities[0].garrison[k] = 1234
-			c.state.armies[0].units[k] = 4321
+			gar[k] = 1234
+			army[k] = 4321
+	_garrison(c, 0, gar)
+	_army(c, 0, army)
 	var s := _screen(c)
 	s.open_panel()
 	await _settle()
@@ -612,6 +655,7 @@ func test_text_size_and_bounds() -> void:
 
 func test_in_the_campaign_scene() -> void:
 	CampaignScene.current = Campaign.create(1)
+	CampaignScene.current.state.factions[0].gold = 2000 # a whole regiment of recruits costs 1200
 	var scene: CampaignScene = load("res://game/campaign_scene.tscn").instantiate()
 	vp.add_child(scene)
 	_pad(JOY_BUTTON_Y)
@@ -626,7 +670,7 @@ func test_in_the_campaign_scene() -> void:
 	T.ok(not scene.menu_open, "and does not also open the menu")
 	T.eq(vp.gui_get_focus_owner(), scene.map.node_buttons[0], "map focus back")
 	T.ok(
-		"Gold 200" in scene.map.bar_text(),
+		"Gold %d" % (2000 - GameData.UNITS.recruit.cost * Regiments.size_of("recruit")) in scene.map.bar_text(),
 		"the map shows the gold spent: " + scene.map.bar_text(),
 	)
 
@@ -676,6 +720,7 @@ func test_free_places_are_plots_and_buildings_stand_on_places() -> void:
 
 func test_upkeep_is_explained_in_tooltips() -> void:
 	var c := Campaign.create(1)
+	c.state.factions[0].gold = 10000 # enough to hire, so the recruit card shows its upkeep hint
 	var s := _screen(c)
 	var tip: String = s._bar_upkeep.tooltip_text
 	T.ok("troops %d / support %d" % [roundi(c.feed(0)), c.support(0)] in tip, "the bar: " + tip)

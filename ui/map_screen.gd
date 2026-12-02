@@ -186,7 +186,7 @@ func _sync_marks() -> void:
 	_pips.clear()
 	var median := c.median_strength()
 	for a: Dictionary in c.state.armies:
-		_pips[a.id] = Campaign.pips_for(AutoResolve.strength(a.units, a.hero) / median if median > 0.0 else 1.0)
+		_pips[a.id] = Campaign.pips_for(AutoResolve.strength(Regiments.counts(a.regiments), a.hero) / median if median > 0.0 else 1.0)
 
 
 ## An army's strength pips as last worked out (see _sync_marks).
@@ -249,7 +249,7 @@ func lock(on: bool) -> void:
 ## What an army's marker says: exact for the faction whose turn it is, rounded ("about 700") for the others.
 func marker_text(army_id: int) -> String:
 	var a: Dictionary = c.state.armies[c.army_index(army_id)]
-	var n := _count(a.units)
+	var n := Regiments.men(a.regiments)
 	if a.faction == c.state.current:
 		return str(n)
 	return "about %d" % _rough(n)
@@ -1582,10 +1582,10 @@ func _update_panel() -> void:
 		_sub.text = _faction_name(ct.owner)
 		_sub.add_theme_color_override("font_color", _colour(ct.owner).darkened(0.45))
 		_update_buildings(ct)
-		var g := _count(ct.garrison)
-		if ct.owner == me:
-			_troop_cards(_garrison, ct.garrison, "", _colour(ct.owner))
-			_garrison_empty.visible = ct.garrison.is_empty()
+		var g := Regiments.men(ct.garrison_regiments)
+		if ct.owner == me: # ponytail: one card per troop key until Task 16 shows one per regiment
+			_troop_cards(_garrison, Regiments.counts(ct.garrison_regiments), "", _colour(ct.owner))
+			_garrison_empty.visible = ct.garrison_regiments.is_empty()
 		else:
 			_garrison_empty.visible = false
 			_chip(
@@ -1747,7 +1747,7 @@ func _army_block(id: int) -> void:
 	if a.faction != c.state.current:
 		_chip(f, "helm", marker_text(id), tip, Ink.INK, UiTheme.INK, "", "Troops")
 		return
-	_troop_cards(f, a.units, a.hero, col)
+	_troop_cards(f, Regiments.counts(a.regiments), a.hero, col)
 	_chip(
 		f,
 		"march",
@@ -1876,13 +1876,6 @@ func _colour(faction: int) -> Color:
 
 func _faction_name(faction: int) -> String:
 	return c.faction_name(faction)
-
-
-func _count(units: Dictionary) -> int:
-	var n := 0
-	for k in units:
-		n += units[k]
-	return n
 
 
 func _rough(n: int) -> int:

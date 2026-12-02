@@ -236,18 +236,19 @@ func _bot_turn(c: Campaign, faction: int) -> void:
 	var march := t >= 0 and t % 6 == 0
 	var raised: Array[int] = []
 	for ci in c.state.cities.size():
-		var garrison: Dictionary = c.state.cities[ci].garrison
+		var garrison: Array = c.state.cities[ci].garrison_regiments
 		if (
-			march and c.state.cities[ci].owner == faction and Campaign.men(garrison) >= 2 * HOME_GUARD
+			march and c.state.cities[ci].owner == faction and Regiments.men(garrison) >= 2 * HOME_GUARD
 			and c.raise_army(ci) >= 0
 		):
 			raised.append(c.state.armies[-1].id)
 	CampaignAI.economy(c, faction)
 	for id in raised:
-		var garrison: Dictionary = c.state.cities[c.state.city_at(c.state.armies[c.army_index(id)].node)].garrison
-		var share := 1.0 - float(HOME_GUARD) / Campaign.men(garrison)
-		for k: String in garrison.keys():
-			c.transfer(id, k, floori(garrison[k] * share), true)
+		var garrison: Array = c.state.cities[c.state.city_at(c.state.armies[c.army_index(id)].node)].garrison_regiments
+		var left := Regiments.men(garrison)
+		for g: Dictionary in garrison.duplicate(): # whole regiments while HOME_GUARD men stay
+			if left - g.men >= HOME_GUARD and c.transfer(id, g.id, true):
+				left -= g.men
 	for a: Dictionary in c.state.armies:
 		var besieged := c.besieged_city(a.id)
 		if a.faction == faction and besieged >= 0: # a besieger storms when it can, else waits

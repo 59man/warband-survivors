@@ -1103,6 +1103,7 @@ func result() -> BattleResult:
 	for i in sides.size():
 		r.survivors.append({ })
 		r.losses.append({ })
+		r.regiment_losses.append({ })
 	if gate != null:
 		r.gate_hp = maxf(gate.hp, 0.0) / GameData.GATE_HP_SCALE # 0 once broken; an opened gate was not; campaign units
 	for u in units:
@@ -1111,6 +1112,9 @@ func result() -> BattleResult:
 		var lost := (u.dead and not u.fled) or (u.engine and r.winner != u.side) # fled and routed units survive; a beaten side's engines do not
 		var d: Dictionary = r.losses[u.side] if lost else r.survivors[u.side]
 		d[u.key] = d.get(u.key, 0) + 1
+		var rid: int = sides[u.side].bands[u.band].rid if lost and u.band >= 0 else -1
+		if rid >= 0:
+			r.regiment_losses[u.side][rid] = r.regiment_losses[u.side].get(rid, 0) + 1
 	return r
 
 

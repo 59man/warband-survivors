@@ -38,7 +38,7 @@ func _reset_statics() -> void:
 ## The human army (mixed types, no hero) attacks a Dead army of two types on node 4 (a forest).
 func _field() -> Campaign:
 	var c := Campaign.create(1)
-	c.state.armies[0].units = { recruit = 30, hunter = 12, squire = 5 }
+	c.state.armies[0].regiments = c.state.new_regiments({ recruit = 30, hunter = 12, squire = 5 })
 	c.state.armies[0].hero = ""
 	c.add_army(1, 4, { swarm = 100, shooter = 20 })
 	c.move_army(c.state.armies[0].id, 4)
@@ -82,9 +82,9 @@ func test_a_siege_defender_counts_army_and_garrison() -> void:
 	c.move_army(c.add_army(1, 4, { swarm = 300 }), 0)
 	T.storm(c, 0)
 	var want := { }
-	for pool: Dictionary in c._battle_sides()[1].pools:
-		for k: String in pool:
-			want[GameData.UNITS[k].icon] = want.get(GameData.UNITS[k].icon, 0) + pool[k]
+	for pool: Array in c._battle_sides()[1].pools:
+		for g: Dictionary in pool:
+			want[GameData.UNITS[g.key].icon] = want.get(GameData.UNITS[g.key].icon, 0) + g.men
 	var s := _scene(c)
 	T.eq(_shown(s, 1), want, "army plus garrison, merged per type")
 	T.eq(_shown(s, 0), _icons({ swarm = 300 }), "the besiegers")
@@ -180,7 +180,7 @@ func test_the_panel_fits_with_every_type_on_both_sides() -> void:
 				mine[k] = 12345
 			elif GameData.UNITS[k].faction == "dead": # the other campaign faction (the Beasts and the Cult are quick battles only)
 				theirs[k] = 12345
-	c.state.armies[0].units = mine
+	c.state.armies[0].regiments = c.state.new_regiments(mine)
 	c.state.armies[0].hero = ""
 	c.add_army(1, 4, theirs)
 	c.move_army(c.state.armies[0].id, 4)

@@ -41,6 +41,11 @@ func _strong(units: Dictionary, times: float) -> Dictionary:
 	return out
 
 
+## The men per key of a regiment list (phase E: armies and garrisons hold regiments).
+func _counts(regs: Array) -> Dictionary:
+	return Regiments.counts(regs)
+
+
 func test_a_weak_near_neutral_before_a_far_strong_one() -> void:
 	var c := _made()
 	c.state.factions[0].controller = "ai" # the computer may play any faction
@@ -49,20 +54,20 @@ func test_a_weak_near_neutral_before_a_far_strong_one() -> void:
 	for i in c.state.cities.size():
 		if (
 			c.state.cities[i].owner == -1
-			and CampaignAI.sortie_odds(c, 0, a.units, i, a.hero) >= CampaignData.AI.attack_odds
+			and CampaignAI.sortie_odds(c, 0, _counts(a.regiments), i, a.hero) >= CampaignData.AI.attack_odds
 		):
 			near_steps = mini(near_steps, _steps(c, a.node, c.state.cities[i].node))
 	var far := -1 # a bigger neutral farther off that the army could still take, at lower odds
 	for i in c.state.cities.size():
 		var ct: Dictionary = c.state.cities[i]
-		var odds := CampaignAI.sortie_odds(c, 0, a.units, i, a.hero)
+		var odds := CampaignAI.sortie_odds(c, 0, _counts(a.regiments), i, a.hero)
 		if (
 			ct.owner == -1 and ct.size != "village" and odds >= CampaignData.AI.attack_odds
 			and _steps(c, a.node, ct.node) > near_steps
 		):
 			far = i
 	T.ok(far >= 0, "setup: a far, stronger neutral the army could take")
-	var best := CampaignAI.best_target(c, 0, a.node, a.units, a.hero)
+	var best := CampaignAI.best_target(c, 0, a.node, _counts(a.regiments), a.hero)
 	T.ok(best >= 0, "a target")
 	T.eq(_steps(c, a.node, c.state.cities[best].node), near_steps, "the nearest weak neutral")
 	T.ok(best != far, "not the far strong one")
@@ -80,7 +85,7 @@ func _threat_turn(times: float) -> Campaign:
 	var home: int = c.state.factions[1].home
 	var foe := _army_of(c, 2)
 	foe.node = _node_at(c, home, 2)
-	foe.units = _strong(foe.units, times)
+	foe.regiments = c.state.new_regiments(_strong(_counts(foe.regiments), times)) # whole regiments now
 	c.state.factions[1].gold = CampaignData.CAPTAIN_COST
 	c.state.turn = CampaignData.AI.first_attack_turn
 	return c
@@ -92,12 +97,12 @@ func test_the_garrison_stays_when_a_strong_foe_stands_two_steps_away() -> void:
 	var city := c.state.city_at(home)
 	var foe := _army_of(c, 2)
 	T.ok(
-		CampaignAI.sortie_odds(c, 2, foe.units, city, foe.hero) >= CampaignData.AI.threat_odds,
+		CampaignAI.sortie_odds(c, 2, _counts(foe.regiments), city, foe.hero) >= CampaignData.AI.threat_odds,
 		"setup: the foe's odds against the city are a threat",
 	)
-	var before: Dictionary = c.state.cities[city].garrison.duplicate()
+	var before: Dictionary = _counts(c.state.cities[city].garrison_regiments)
 	CampaignAI.take_turn(c, 1)
-	T.eq(c.state.cities[city].garrison, before, "the garrison stays home")
+	T.eq(_counts(c.state.cities[city].garrison_regiments), before, "the garrison stays home")
 	var own := c.state.armies.filter(
 		func(x: Dictionary) -> bool:
 			return x.faction == 1,
@@ -108,12 +113,12 @@ func test_the_garrison_stays_when_a_strong_foe_stands_two_steps_away() -> void:
 	c = _threat_turn(0.25)
 	foe = _army_of(c, 2)
 	T.ok(
-		CampaignAI.sortie_odds(c, 2, foe.units, city, foe.hero) < CampaignData.AI.threat_odds,
+		CampaignAI.sortie_odds(c, 2, _counts(foe.regiments), city, foe.hero) < CampaignData.AI.threat_odds,
 		"setup: the weak foe's odds are below the threat",
 	)
 	CampaignAI.take_turn(c, 1)
 	T.ok(
-		Campaign.men(c.state.cities[city].garrison) < Campaign.men(before),
+		Campaign.men(_counts(c.state.cities[city].garrison_regiments)) < Campaign.men(before),
 		"a weak foe does not hold the garrison",
 	)
 
@@ -126,7 +131,7 @@ func _away_from_home(times: float) -> Campaign:
 	own.node = _node_at(c, home, 2)
 	var foe := _army_of(c, 2)
 	foe.node = _node_at(c, home, 2, c.path(own.node, home))
-	foe.units = _strong(foe.units, times)
+	foe.regiments = c.state.new_regiments(_strong(_counts(foe.regiments), times))
 	return c
 
 
@@ -153,9 +158,9 @@ func _rival_weak() -> Campaign:
 	for ct: Dictionary in c.state.cities:
 		if ct.owner == -1:
 			ct.owner = 1
-			ct.garrison = { }
+			ct.garrison_regiments = c.state.new_regiments({ })
 	c.state.armies.erase(_army_of(c, 2))
-	c.state.cities[c.state.city_at(c.state.factions[2].home)].garrison = { swarm = 20 }
+	c.state.cities[c.state.city_at(c.state.factions[2].home)].garrison_regiments = c.state.new_regiments({ swarm = 20 })
 	return c
 
 

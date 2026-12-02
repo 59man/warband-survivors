@@ -130,23 +130,10 @@ func army_index(id: int) -> int:
 	return -1
 
 
-## A new army on a node; returns its id.
+## A new army on a node with `units` (unit key to men) cut into new regiments; returns its id.
 func add_army(faction: int, node: int, units: Dictionary, hero := "", leader := "") -> int:
 	var id := state.next_army_id
-	state.next_army_id += 1
-	state.armies.append(
-		{
-			id = id,
-			faction = faction,
-			hero = hero,
-			hero_back = 0,
-			units = units.duplicate(),
-			node = node,
-			moves_left = CampaignData.ARMY_MOVES,
-			target = -1,
-			leader = leader,
-		},
-	)
+	state.add_army({ faction = faction, node = node, units = units, hero = hero, leader = leader })
 	return id
 
 
@@ -204,7 +191,7 @@ func raise_army(city: int) -> int:
 ## in) stays where it is, so it cannot walk into an empty city and take it.
 func can_march(id: int) -> String:
 	var a: Dictionary = state.armies[army_index(id)]
-	if a.units.is_empty() and a.hero == "":
+	if a.regiments.is_empty() and a.hero == "":
 		return "This army has nobody in it: move troops into it in a town first."
 	return ""
 
@@ -305,12 +292,14 @@ func start_build(city: int, key: String) -> bool:
 	return true
 
 
-## Troops hired at once: the unit block's `batch` (mages 2, engines 1), else CampaignData.RECRUIT_BATCH.
+## Troops the quick battle's army builder buys at once: the unit block's `batch` (mages 2, engines 1), else
+## CampaignData.RECRUIT_BATCH. The campaign hires whole regiments (recruit). ponytail: Task 16 makes the builder buy
+## regiments too, then this goes.
 static func batch(key: String) -> int:
 	return GameData.UNITS[key].get("batch", CampaignData.RECRUIT_BATCH)
 
 
-## "" when one batch of this troop may be hired here, else the reason.
+## "" when one regiment of this troop may be hired here, else the reason.
 func can_recruit(city: int, key: String) -> String:
 	var c: Dictionary = state.cities[city]
 	if c.owner < 0:
@@ -326,57 +315,71 @@ func can_recruit(city: int, key: String) -> String:
 			String(CampaignData.BUILDINGS[need.building].name).to_lower(),
 			need.level,
 		]
-	if state.factions[c.owner].gold < GameData.UNITS[key].cost * batch(key):
+	if state.factions[c.owner].gold < GameData.UNITS[key].cost * Regiments.size_of(key):
 		return "Not enough gold"
 	return ""
 
 
+## Hires one full regiment of `key` into the city's garrison at the hire price x its size.
 func recruit(city: int, key: String) -> bool:
 	if can_recruit(city, key) != "":
 		return false
 	var c: Dictionary = state.cities[city]
-	state.factions[c.owner].gold -= GameData.UNITS[key].cost * batch(key)
-	_add(c.garrison, key, batch(key))
-	recruited[c.owner] = recruited.get(c.owner, 0) + batch(key)
+	var n := Regiments.size_of(key)
+	state.factions[c.owner].gold -= GameData.UNITS[key].cost * n
+	c.garrison_regiments.append_array(state.new_regiments({ key: n }))
+	recruited[c.owner] = recruited.get(c.owner, 0) + n
 	return true
 
 
-## Garrison troops of a type become the unit `to`, one of its `next` choices (the first when `to` is ""), `up` gold each
-## whichever choice. The target's tier needs a barracks of that level (Ruling 6). Returns how many were promoted.
-func promote(city: int, key: String, count: int, to := "") -> int:
+## The garrison regiment `rid` becomes the unit `to`, one of its `next` choices (the first when `to` is ""), `up` gold a
+## man whichever choice, the whole regiment or nothing. The target's tier needs a barracks of that level (Ruling 6). Men
+## over the target's regiment size are cut into the fewest regiments that hold them (Regiments.split); the first keeps
+## the id.
+func promote(city: int, rid: int, to := "") -> bool:
 	var c: Dictionary = state.cities[city]
-	var choices: Array = GameData.UNITS[key].get("next", [])
+	var i := _regiment_index(c.garrison_regiments, rid)
+	if c.owner < 0 or i < 0:
+		return false
+	var reg: Dictionary = c.garrison_regiments[i]
+	var choices: Array = GameData.UNITS[reg.key].get("next", [])
 	var next: String = to if to != "" else (choices[0] if not choices.is_empty() else "")
-	if c.owner < 0 or next not in choices or c.buildings.get("barracks", 0) < GameData.UNITS[next].tier:
-		return 0
-	var price: int = GameData.UNITS[key].up
-	var affordable := floori(state.factions[c.owner].gold / float(price))
-	var n := mini(mini(count, c.garrison.get(key, 0)), affordable)
-	if n <= 0:
-		return 0
-	state.factions[c.owner].gold -= n * price
-	_add(c.garrison, key, -n)
-	_add(c.garrison, next, n)
-	return n
+	if next not in choices or c.buildings.get("barracks", 0) < GameData.UNITS[next].tier:
+		return false
+	var price: int = GameData.UNITS[reg.key].up * reg.men
+	if state.factions[c.owner].gold < price:
+		return false
+	state.factions[c.owner].gold -= price
+	var parts := Regiments.split(next, reg.men)
+	reg.key = next
+	reg.men = parts[0].men
+	for j in range(1, parts.size()):
+		c.garrison_regiments.insert(i + j, state.new_regiments({ next: parts[j].men })[0])
+	return true
 
 
-## Move troops between an army and the garrison of the city it stands in (its own faction's). Returns how many moved.
-func transfer(army: int, key: String, count: int, to_army: bool) -> int:
+## Moves regiment `rid` between an army and the garrison of the city it stands in (its own faction's).
+func transfer(army: int, rid: int, to_army: bool) -> bool:
 	var a: Dictionary = state.armies[army_index(army)]
 	var city := state.city_at(a.node)
 	if city < 0 or state.cities[city].owner != a.faction:
-		return 0
-	var from: Dictionary = state.cities[city].garrison if to_army else a.units
-	var to: Dictionary = a.units if to_army else state.cities[city].garrison
-	var n := mini(count, from.get(key, 0))
-	if n <= 0:
-		return 0
-	_add(from, key, -n)
-	_add(to, key, n)
-	return n
+		return false
+	var from: Array = state.cities[city].garrison_regiments if to_army else a.regiments
+	var i := _regiment_index(from, rid)
+	if i < 0:
+		return false
+	(a.regiments if to_army else state.cities[city].garrison_regiments).append(from.pop_at(i))
+	return true
 
 
-## Adds to a count, dropping the key at zero.
+## The index of regiment `rid` in `regs`, -1 if it is not there.
+static func _regiment_index(regs: Array, rid: int) -> int:
+	for i in regs.size():
+		if regs[i].id == rid:
+			return i
+	return -1
+
+
 ## Soldiers in a unit-count dictionary.
 static func men(units: Dictionary) -> int:
 	var n := 0
@@ -385,6 +388,7 @@ static func men(units: Dictionary) -> int:
 	return n
 
 
+## Adds to a count, dropping the key at zero.
 func _add(counts: Dictionary, key: String, n: int) -> void:
 	counts[key] = counts.get(key, 0) + n
 	if counts[key] <= 0:
@@ -438,7 +442,7 @@ func path(from_node: int, to_node: int) -> Array[int]:
 func median_strength() -> float:
 	var all: Array[float] = []
 	for a: Dictionary in state.armies:
-		all.append(AutoResolve.strength(a.units, a.hero))
+		all.append(AutoResolve.strength(Regiments.counts(a.regiments), a.hero))
 	if all.is_empty():
 		return 0.0
 	all.sort()
@@ -460,7 +464,7 @@ static func pips_for(ratio: float) -> int:
 func strength_pips(army: int) -> int:
 	var a: Dictionary = state.armies[army_index(army)]
 	var median := median_strength()
-	return pips_for(AutoResolve.strength(a.units, a.hero) / median if median > 0.0 else 1.0)
+	return pips_for(AutoResolve.strength(Regiments.counts(a.regiments), a.hero) / median if median > 0.0 else 1.0)
 
 
 ## The foe armies marching on `viewer`'s cities, soonest first: every army of another faction (a computer's or a
@@ -544,7 +548,7 @@ func move_army(army: int, to_node: int) -> Dictionary:
 				hostile.append(id)
 		var owner: int = state.cities[city].owner if city >= 0 else -1
 		var enemy_city: bool = ( # a neutral city is one only while a garrison holds it: an empty one is taken on entering
-			city >= 0 and owner != a.faction and (owner >= 0 or not state.cities[city].garrison.is_empty())
+			city >= 0 and owner != a.faction and (owner >= 0 or not state.cities[city].garrison_regiments.is_empty())
 		)
 		var foes := hostile.duplicate() # who meets it in the field: in an enemy city not the owner's own armies, they defend it
 		if enemy_city:
@@ -556,7 +560,7 @@ func move_army(army: int, to_node: int) -> Dictionary:
 			)
 			if (
 				foes.is_empty()
-				and not (state.cities[city].garrison.is_empty() and hostile.is_empty())
+				and not (state.cities[city].garrison_regiments.is_empty() and hostile.is_empty())
 			):
 				return _approach_city(a, node, city, hostile)
 		if not foes.is_empty():
@@ -596,7 +600,7 @@ func _approach_city(a: Dictionary, node: int, city: int, defenders: Array[int]) 
 		if a.id in ct.siege.armies: # already besieging: nothing to add
 			return { }
 		ct.siege.armies.append(a.id)
-		ct.siege.men += men(a.units)
+		ct.siege.men += Regiments.men(a.regiments)
 		return { kind = "siege_joined", city = city }
 	stats.sieges += 1
 	ct.siege = {
@@ -604,7 +608,7 @@ func _approach_city(a: Dictionary, node: int, city: int, defenders: Array[int]) 
 		armies = [a.id],
 		turns = 0,
 		ladder_points = 0.0,
-		men = men(a.units),
+		men = Regiments.men(a.regiments),
 	}
 	return { kind = "siege_started", city = city }
 
@@ -684,7 +688,7 @@ func ladder_eta(city: int) -> Dictionary:
 		return { per_turn = 0.0, turns = -1 }
 	var men := 0.0
 	for id: int in s.armies:
-		men += ladder_men(state.armies[army_index(id)].units)
+		men += ladder_men(Regiments.counts(state.armies[army_index(id)].regiments))
 	var points := men * CampaignData.LADDER_POINTS
 	var spots: int = CityLayouts.BY_SIZE[state.cities[city].size].ladders.size()
 	var done := floori(s.ladder_points / CampaignData.LADDER_COST)
@@ -693,7 +697,7 @@ func ladder_eta(city: int) -> Dictionary:
 	# The rounds as _siege_round plays them: count the men, then attrition takes its share.
 	var forces: Array[Dictionary] = []
 	for id: int in s.armies:
-		forces.append(state.armies[army_index(id)].units.duplicate())
+		forces.append(Regiments.counts(state.armies[army_index(id)].regiments))
 	var got: float = s.ladder_points
 	var turns := 0
 	while floori(got / CampaignData.LADDER_COST) <= done:
@@ -730,11 +734,9 @@ func can_assault(city: int) -> bool:
 	for id: int in s.armies:
 		var a: Dictionary = state.armies[army_index(id)]
 		men = men or a.get("hero", "") != ""
-		for key: String in a.units:
-			if a.units[key] <= 0:
-				continue
-			ram = ram or GameData.UNITS[key].get("breaks_walls", false)
-			men = men or not GameData.UNITS[key].get("engine", false)
+		for r: Dictionary in a.regiments:
+			ram = ram or GameData.UNITS[r.key].get("breaks_walls", false)
+			men = men or not GameData.UNITS[r.key].get("engine", false)
 	return ram and men
 
 
@@ -767,7 +769,7 @@ func can_sally(city: int) -> bool:
 		or state.cities[city].get("sally_turn", -1) == state.turn
 	):
 		return false
-	return not (state.cities[city].garrison.is_empty() and _owner_armies(city).is_empty())
+	return not (state.cities[city].garrison_regiments.is_empty() and _owner_armies(city).is_empty())
 
 
 ## The sally: a pending "field" battle (sally = true, city, attacker = -1) on open ground. Side 0 is the city's owner:
@@ -837,7 +839,7 @@ func _siege_round() -> void:
 		if s.is_empty():
 			c.food = mini(c.food + 1, CampaignData.FOOD[c.size])
 			continue
-		var defended: bool = not c.garrison.is_empty()
+		var defended: bool = not c.garrison_regiments.is_empty()
 		for id in state.armies_at(c.node): # only the owner's armies defend it, not a third faction's
 			defended = defended or state.armies[army_index(id)].faction == c.owner
 		if not defended:
@@ -850,17 +852,19 @@ func _siege_round() -> void:
 		var men := 0.0
 		for id: int in s.armies:
 			var a: Dictionary = state.armies[army_index(id)]
-			men += ladder_men(a.units)
-			for key: String in a.units.keys():
-				_add(a.units, key, -roundi(a.units[key] * CampaignData.SIEGE_ATTRITION))
-			if a.units.is_empty() and a.hero == "" and a.hero_back <= 0:
+			var counts := Regiments.counts(a.regiments)
+			men += ladder_men(counts)
+			for key: String in counts:
+				Regiments.take_losses(a.regiments, key, roundi(counts[key] * CampaignData.SIEGE_ATTRITION))
+			if a.regiments.is_empty() and a.hero == "" and a.hero_back <= 0:
 				wiped.append(id)
 		s.ladder_points += men * CampaignData.LADDER_POINTS
 		if c.food > 0:
 			c.food -= 1
 		else:
-			for key: String in c.garrison.keys():
-				_add(c.garrison, key, -maxi(1, roundi(c.garrison[key] * CampaignData.STARVE_SHARE)))
+			var counts := Regiments.counts(c.garrison_regiments)
+			for key: String in counts:
+				Regiments.take_losses(c.garrison_regiments, key, maxi(1, roundi(counts[key] * CampaignData.STARVE_SHARE)))
 	for id in wiped:
 		state.armies.remove_at(army_index(id))
 	_sync_sieges()
@@ -906,7 +910,7 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 	var pb := state.pending_battle
 	var st := BattleSetup.new()
 	for p in _battle_sides():
-		var units := _merged(p.pools)
+		var regs := _side_regiments(p.pools)
 		st.sides.append(
 			{
 				faction = state.factions[p.faction].key if p.faction >= 0 else CampaignData.NEUTRAL_KEY,
@@ -914,7 +918,8 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 				colour = faction_colour(p.faction),
 				controller = "human" if is_human(p.faction) else "ai",
 				hero = p.hero,
-				units = units,
+				units = Regiments.counts(regs),
+				regiments = regs, # with the campaign ids: the losses come back per regiment (apply_result)
 				at = Vector2.ZERO,
 				smithy = armour(p.faction),
 			}
@@ -954,7 +959,16 @@ func attacker_faction() -> int:
 func battle_units() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for p in _battle_sides():
-		out.append(_merged(p.pools))
+		out.append(Regiments.counts(_side_regiments(p.pools)))
+	return out
+
+
+## Copies of the regiments of `pools` (regiment lists), in order.
+static func _side_regiments(pools: Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for pool: Array in pools:
+		for g: Dictionary in pool:
+			out.append(g.duplicate())
 	return out
 
 
@@ -968,7 +982,7 @@ static func _merged(pools: Array) -> Dictionary:
 
 
 ## The two sides of the pending battle as campaign pieces: {faction (index), hero, hero_army (id), armies (ids),
-## pools (the unit dictionaries in the state, by reference; a siege defender's garrison is its last pool)}.
+## pools (the regiment lists in the state, by reference; a siege defender's garrison is its last pool)}.
 ## The hero is that of the first army that has one.
 func _battle_sides() -> Array[Dictionary]:
 	var pb := state.pending_battle
@@ -992,22 +1006,22 @@ func _battle_sides() -> Array[Dictionary]:
 	for p: Dictionary in out:
 		for id: int in p.armies:
 			var a: Dictionary = state.armies[army_index(id)]
-			p.pools.append(a.units)
+			p.pools.append(a.regiments)
 			if p.hero == "" and a.hero != "":
 				p.hero = a.hero
 				p.hero_army = id
 	if pb.kind == "siege":
-		out[1].pools.append(state.cities[pb.city].garrison)
+		out[1].pools.append(state.cities[pb.city].garrison_regiments)
 	elif pb.get("sally", false):
-		out[0].pools.append(state.cities[pb.city].garrison)
+		out[0].pools.append(state.cities[pb.city].garrison_regiments)
 	return out
 
 
-## Hands a battle's result back to the campaign and clears pending_battle. Per side and troop type the survivors
-## come back as went_in x shown survivors / shown (shown = the setup's scaled count), clamped to went_in, so they
-## never exceed what went in and an all-alive result is exact at any size. A defender's survivors are shared out in
-## proportion to what each army and the garrison brought (the last pool, the garrison in a siege, takes the
-## rounding remainder). An army with nobody left goes. A fallen hero is out for HERO_OUT_TURNS: he rejoins his army,
+## Hands a battle's result back to the campaign and clears pending_battle. Per regiment (by its id) the men come back
+## as went_in x (shown - shown lost) / shown (shown = its men in the setup at the battle size, shown lost =
+## r.regiment_losses, or the per-key losses spread with Regiments.losses_of when the result has none), clamped to
+## went_in, so they never exceed what went in and an all-alive result is exact at any size. A regiment at 0 is gone,
+## an army with nobody left too. A fallen hero is out for HERO_OUT_TURNS: he rejoins his army,
 ## or comes back in a new army at his faction's home city if it is gone. An assault won takes the city: owner changes,
 ## garrison and defending armies go (their troops count as lost), the attacker moves in. The winner gets LOOT_SHARE
 ## of the gold value of the loser's losses. Returns {winner_faction (-1 = nobody), lost: [{key: n}, {key: n}],
@@ -1020,32 +1034,27 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 	var lost: Array[Dictionary] = [{ }, { }]
 	for i in 2:
 		var p: Dictionary = parts[i]
-		var went := { }
-		var brought: Array[Dictionary] = []
-		for pool: Dictionary in p.pools:
-			brought.append(pool.duplicate())
-			for k: String in pool:
-				went[k] = went.get(k, 0) + pool[k]
-			pool.clear() # in place: these are the state's own dictionaries
-		for key: String in went:
-			var back := 0
-			if not (taken and i == 1):
-				var shown: int = maxi(setup.sides[i].units.get(key, 0), 1)
-				back = clampi(roundi(went[key] * r.survivors[i].get(key, 0) / float(shown)), 0, went[
-						key
-					])
-			if back < went[key]:
-				lost[i][key] = went[key] - back
-			var left := back
-			for j in p.pools.size():
-				var n := (
-					left
-					if j == p.pools.size() - 1
-					else floori(back * brought[j].get(key, 0) / float(went[key]))
-				)
-				left -= n
-				if n > 0:
-					p.pools[j][key] = n
+		var shown := { } # regiment id to its men in the setup
+		var regs := BattleSetup.regiments_of(setup.sides[i])
+		for g: Dictionary in regs:
+			shown[g.id] = g.men
+		var gone: Dictionary = (
+			r.regiment_losses[i] if i < r.regiment_losses.size() else Regiments.losses_of(regs, r.survivors[i])
+		)
+		for pool: Array in p.pools: # in place: these are the state's own regiment lists
+			var kept := []
+			for g: Dictionary in pool:
+				var back: int = g.men
+				if taken and i == 1:
+					back = 0
+				elif shown.get(g.id, 0) > 0:
+					back = clampi(roundi(g.men * float(shown[g.id] - gone.get(g.id, 0)) / shown[g.id]), 0, g.men)
+				if back < g.men:
+					lost[i][g.key] = lost[i].get(g.key, 0) + g.men - back
+				g.men = back
+				if back > 0:
+					kept.append(g)
+			pool.assign(kept)
 		if p.hero != "" and r.losses[i].has(p.hero):
 			var a: Dictionary = state.armies[army_index(p.hero_army)]
 			a.hero = ""
@@ -1065,7 +1074,7 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 	for i in 2:
 		for id: int in parts[i].armies:
 			var a: Dictionary = state.armies[army_index(id)]
-			if (taken and i == 1) or (a.units.is_empty() and a.hero == ""):
+			if (taken and i == 1) or (a.regiments.is_empty() and a.hero == ""):
 				if a.hero != "" or a.hero_back > 0:
 					var back: int = a.hero_back if a.hero_back > 0 else state.turn + CampaignData.HERO_OUT_TURNS
 					var hero: String = GameData.FACTIONS[state.factions[a.faction].key].hero
@@ -1150,7 +1159,7 @@ func _disband_empty(faction: int) -> void:
 			func(a: Dictionary) -> bool:
 				return (
 					a.faction != faction
-					or not (a.units.is_empty() and a.hero == "" and a.hero_back <= 0)
+					or not (a.regiments.is_empty() and a.hero == "" and a.hero_back <= 0)
 				),
 		)
 	)
@@ -1208,16 +1217,14 @@ func pressure(faction: int) -> float:
 ## Troops of a faction: unit key to count, over all its armies and garrisons (heroes are not in the counts), plus the
 ## `extra` ones (what the computer asks "what would the upkeep be if I hired these").
 func troops(faction: int, extra := { }) -> Dictionary:
-	var all := extra.duplicate()
+	var regs := []
 	for a: Dictionary in state.armies:
 		if a.faction == faction:
-			for k: String in a.units:
-				all[k] = all.get(k, 0) + a.units[k]
+			regs.append_array(a.regiments)
 	for c: Dictionary in state.cities:
 		if c.owner == faction:
-			for k: String in c.garrison:
-				all[k] = all.get(k, 0) + c.garrison[k]
-	return all
+			regs.append_array(c.garrison_regiments)
+	return _merged([extra, Regiments.counts(regs)])
 
 
 ## How many troops a faction's cities support at the normal upkeep: SUPPORT_BASE each plus what its buildings with a
@@ -1287,16 +1294,17 @@ func _pay(faction: int) -> void:
 ## type that has any, so a small stack is not immortal; a stack of 20 or fewer loses one). Heroes are not in the counts.
 func _desert(faction: int) -> void:
 	stats.deserted[faction] = stats.deserted.get(faction, 0) + 1
-	var stacks: Array[Dictionary] = []
+	var stacks: Array = []
 	for a: Dictionary in state.armies:
 		if a.faction == faction:
-			stacks.append(a.units)
+			stacks.append(a.regiments)
 	for c: Dictionary in state.cities:
 		if c.owner == faction:
-			stacks.append(c.garrison)
-	for units: Dictionary in stacks:
-		for k: String in units.keys():
-			_add(units, k, -ceili(units[k] * CampaignData.DESERT_SHARE))
+			stacks.append(c.garrison_regiments)
+	for regs: Array in stacks:
+		var counts := Regiments.counts(regs)
+		for k: String in counts:
+			Regiments.take_losses(regs, k, ceili(counts[k] * CampaignData.DESERT_SHARE))
 	_disband_empty(faction) # an army deserted empty is no defender or besieger this round
 
 

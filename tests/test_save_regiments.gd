@@ -9,7 +9,7 @@ func test_old_saves_become_regiments() -> void:
 	for file in _save_files():
 		var r := SaveGame._read(DIR.path_join(file))
 		T.eq(r.error, "", "%s reads without error" % file)
-		if r.error != "":
+		if r.error != "" or r.data.version >= 7: # version 7 on is saved as regiments
 			continue
 		var d: Dictionary = r.data.state
 		var old_armies: Array = []

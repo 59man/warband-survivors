@@ -39,12 +39,18 @@ func total(units: Dictionary) -> int:
 	return n
 
 
+## The men per key of a regiment list (phase E: campaign armies and garrisons hold regiments; BattleSetup sides still
+## hold counts).
+func _counts(regs: Array) -> Dictionary:
+	return Regiments.counts(regs)
+
+
 func test_field_setup_has_both_armies() -> void:
 	var c := with_field_battle()
 	T.eq(c.state.pending_battle.kind, "field", "pending field battle")
 	var st := c.battle_setup(1.0)
 	T.eq(st.kind, "field", "kind")
-	T.eq(st.sides[0].units, c.state.armies[0].units, "attacker as is")
+	T.eq(st.sides[0].units, _counts(c.state.armies[0].regiments), "attacker as is")
 	T.eq(st.sides[0].hero, "hero", "Captain")
 	T.eq(st.sides[1].faction, "dead", "faction key")
 	T.eq(st.sides[1].units, { swarm = 100 }, "defender army")
@@ -95,13 +101,13 @@ func test_open_city_without_wall() -> void:
 
 func test_size_scales_and_maps_back() -> void:
 	var c := with_field_battle({ swarm = 45 })
-	var before: Dictionary = c.state.armies[0].units.duplicate()
+	var before: Dictionary = _counts(c.state.armies[0].regiments)
 	var st := c.battle_setup(0.5)
 	T.eq(st.sides[0].units.spearman, 30, "60 halved")
 	T.eq(st.sides[1].units.swarm, 22, "45 halved, rounded down")
 	c.apply_result(st, all_alive(st))
-	T.eq(c.state.armies[0].units, before, "attacker unchanged")
-	T.eq(c.state.armies[1].units, { swarm = 45 }, "odd count unchanged")
+	T.eq(_counts(c.state.armies[0].regiments), before, "attacker unchanged")
+	T.eq(_counts(c.state.armies[1].regiments), { swarm = 45 }, "odd count unchanged")
 	T.eq(c.state.pending_battle, { }, "cleared")
 
 
@@ -112,21 +118,21 @@ func test_survivors_never_exceed_what_went_in() -> void:
 	r.survivors[0].spearman = 500
 	r.survivors[0].squire = 999
 	c.apply_result(st, r)
-	T.eq(c.state.armies[0].units.spearman, 60, "clamped")
-	T.eq(c.state.armies[0].units.squire, 30, "clamped")
+	T.eq(_counts(c.state.armies[0].regiments).spearman, 60, "clamped")
+	T.eq(_counts(c.state.armies[0].regiments).squire, 30, "clamped")
 
 
 func test_cap_lowers_the_size() -> void:
 	var c := Campaign.create(1)
-	c.state.armies[0].units = { spearman = 5000 }
+	c.state.armies[0].regiments = c.state.new_regiments({ spearman = 5000 })
 	c.add_army(1, 4, { swarm = 5000 })
 	c.move_army(0, 4)
 	var st := c.battle_setup(3.0)
 	T.ok(st.total_units() <= GameData.MAX_BATTLE_UNITS, "under the ceiling: %d" % st.total_units())
 	T.ok(st.size < 3.0, "size lowered")
 	c.apply_result(st, all_alive(st))
-	T.eq(c.state.armies[0].units, { spearman = 5000 }, "exact")
-	T.eq(c.state.armies[1].units, { swarm = 5000 }, "exact")
+	T.eq(_counts(c.state.armies[0].regiments), { spearman = 5000 }, "exact")
+	T.eq(_counts(c.state.armies[1].regiments), { swarm = 5000 }, "exact")
 
 
 func test_loser_army_removed() -> void:
@@ -153,7 +159,7 @@ func test_assault_win_takes_the_city() -> void:
 	r.survivors[1] = { }
 	var out := c.apply_result(st, r)
 	T.eq(c.state.cities[0].owner, 1, "owner changed")
-	T.eq(c.state.cities[0].garrison, { }, "garrison emptied")
+	T.eq(_counts(c.state.cities[0].garrison_regiments), { }, "garrison emptied")
 	T.eq(c.state.armies.size(), 1, "defending army removed")
 	T.eq(c.state.armies[c.army_index(id)].node, 0, "attacker on the city node")
 	T.ok(out.city_taken, "summary")
@@ -173,7 +179,7 @@ func test_an_assault_win_with_no_survivors_does_not_take_the_city() -> void:
 	var out := c.apply_result(st, r)
 	T.ok(not out.city_taken, "nobody left to hold it")
 	T.eq(c.state.cities[0].owner, 0, "still the owner's")
-	T.eq(c.state.cities[0].garrison, { }, "both sides' losses stand")
+	T.eq(_counts(c.state.cities[0].garrison_regiments), { }, "both sides' losses stand")
 
 
 func test_hero_death_puts_him_out() -> void:
@@ -203,7 +209,7 @@ func test_hero_of_a_lost_army_comes_home() -> void:
 	c.apply_result(st, r)
 	T.eq(c.army_index(0), -1, "army gone")
 	# since phase 6 Ruling 11 the winning Dead army re-plans and would storm a weak Harrowgate (the campaign is then lost)
-	c.state.cities[0].garrison = { spearman = 2000, archer = 1000 }
+	c.state.cities[0].garrison_regiments = c.state.new_regiments({ spearman = 2000, archer = 1000 })
 	for i in 3:
 		c.end_turn()
 		c.advance()
@@ -266,8 +272,8 @@ func test_odds_from_the_persons_side() -> void:
 
 func test_real_battle_round_trip() -> void:
 	var c := with_siege()
-	var before := total(c.state.armies[1].units) + total(c.state.armies[0].units) + total(
-		c.state.cities[0].garrison
+	var before := total(_counts(c.state.armies[1].regiments)) + total(_counts(c.state.armies[0].regiments)) + total(
+		_counts(c.state.cities[0].garrison_regiments)
 	)
 	var st := c.battle_setup(0.25)
 	for d in st.sides:
@@ -276,11 +282,11 @@ func test_real_battle_round_trip() -> void:
 	while not sim.over() and sim.time < 600.0:
 		sim.step()
 	c.apply_result(st, sim.result())
-	var after := total(c.state.cities[0].garrison)
+	var after := total(_counts(c.state.cities[0].garrison_regiments))
 	for a in c.state.armies:
-		after += total(a.units)
+		after += total(_counts(a.regiments))
 		T.ok(
-			a.units.values().all(
+			_counts(a.regiments).values().all(
 				func(v):
 					return v > 0,
 			),
@@ -398,7 +404,7 @@ func test_river_ground_never_in_a_siege_or_sally() -> void: # the battle is move
 
 
 func test_river_ground_save_unchanged() -> void:
-	T.eq(CampaignData.SAVE_VERSION, 6, "save version")
+	T.eq(CampaignData.SAVE_VERSION, 7, "save version")
 	var c := Campaign.create(1)
 	var d := c.state.to_dict()
 	T.eq(CampaignState.from_dict(d).to_dict(), d, "round trip")
@@ -434,7 +440,7 @@ func test_a_beaten_army_retreats_to_its_rally_city() -> void:
 	T.eq(dead.node, c._rally_node(1), "the Dead army is at its rally city")
 	T.ok(dead.node != 4, "it left the battle node")
 	T.eq(dead.moves_left, 0, "no moves left this round")
-	T.eq(dead.units, { swarm = 30 }, "its survivors came along")
+	T.eq(_counts(dead.regiments), { swarm = 30 }, "its survivors came along")
 	var humans: Dictionary = c.state.armies[c.army_index(0)]
 	T.eq(humans.node, 4, "the winner stays on the node")
 	c._new_round()
@@ -501,7 +507,7 @@ func test_a_siege_result_moves_nobody() -> void:
 
 func test_a_calculated_field_battle_retreats_too() -> void:
 	var c := with_field_battle({ swarm = 40 })
-	c.state.armies[0].units = { spearman = 400 }
+	c.state.armies[0].regiments = c.state.new_regiments({ spearman = 400 })
 	c.auto_resolve()
 	var dead: Dictionary = c.state.armies[c.army_index(1)] if c.army_index(1) >= 0 else { }
 	T.ok(not dead.is_empty(), "the loser keeps AUTO_ROUT_KEEP of its troops: an army remains")
