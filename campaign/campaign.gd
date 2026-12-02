@@ -299,8 +299,9 @@ static func batch(key: String) -> int:
 	return GameData.UNITS[key].get("batch", CampaignData.RECRUIT_BATCH)
 
 
-## "" when one regiment of this troop may be hired here, else the reason.
-func can_recruit(city: int, key: String) -> String:
+## "" when the city hires this troop (its faction recruits it and a standing building is level enough), else the reason;
+## the gold is checked by can_recruit and paid per man by refill.
+func _hires(city: int, key: String) -> String:
 	var c: Dictionary = state.cities[city]
 	if c.owner < 0:
 		return "Not available here"
@@ -315,6 +316,15 @@ func can_recruit(city: int, key: String) -> String:
 			String(CampaignData.BUILDINGS[need.building].name).to_lower(),
 			need.level,
 		]
+	return ""
+
+
+## "" when one regiment of this troop may be hired here, else the reason.
+func can_recruit(city: int, key: String) -> String:
+	var why := _hires(city, key)
+	if why != "":
+		return why
+	var c: Dictionary = state.cities[city]
 	if state.factions[c.owner].gold < GameData.UNITS[key].cost * Regiments.size_of(key):
 		return "Not enough gold"
 	return ""
@@ -370,6 +380,72 @@ func transfer(army: int, rid: int, to_army: bool) -> bool:
 		return false
 	(a.regiments if to_army else state.cities[city].garrison_regiments).append(from.pop_at(i))
 	return true
+
+
+## Merges regiment `rid_b` into `rid_a` when both exist, share a key and stand in the same army or city garrison: b's men
+## fill a up to its full size and the rest stays in b, which is removed at 0. False and nothing changed when any
+## condition fails or the ids are equal.
+func merge(rid_a: int, rid_b: int) -> bool:
+	if rid_a == rid_b:
+		return false
+	var home_a := _regiment_home(rid_a)
+	var home_b := _regiment_home(rid_b)
+	if home_a.is_empty() or home_b.is_empty() or not is_same(home_a.regs, home_b.regs):
+		return false
+	var a: Dictionary = home_a.regs[home_a.index]
+	var b: Dictionary = home_b.regs[home_b.index]
+	if a.key != b.key:
+		return false
+	var moved := mini(b.men, maxi(0, Regiments.size_of(a.key) - a.men))
+	a.men += moved
+	b.men -= moved
+	if b.men <= 0:
+		home_b.regs.remove_at(home_b.index)
+	return true
+
+
+## The array that holds regiment `rid` and its index there ({regs, index}); { } when it is nowhere.
+func _regiment_home(rid: int) -> Dictionary:
+	for a: Dictionary in state.armies:
+		var i := _regiment_index(a.regiments, rid)
+		if i >= 0:
+			return { regs = a.regiments, index = i }
+	for c: Dictionary in state.cities:
+		var i := _regiment_index(c.garrison_regiments, rid)
+		if i >= 0:
+			return { regs = c.garrison_regiments, index = i }
+	return { }
+
+
+## Each regiment of `faction` below full that stands in one of its cities where its key is hired gains
+## ceil(full x REFILL_SHARE) men, capped at full, at the hire price per man while gold lasts; none in a besieged city.
+## Regiment id order.
+func refill(faction: int) -> void:
+	var homes: Array = []
+	for a: Dictionary in state.armies:
+		if a.faction != faction:
+			continue
+		var city := state.city_at(a.node)
+		if city >= 0 and state.cities[city].owner == faction:
+			for reg: Dictionary in a.regiments:
+				homes.append({ reg = reg, city = city })
+	for city in state.cities.size():
+		if state.cities[city].owner == faction:
+			for reg: Dictionary in state.cities[city].garrison_regiments:
+				homes.append({ reg = reg, city = city })
+	homes.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.reg.id < y.reg.id)
+	for home: Dictionary in homes:
+		var reg: Dictionary = home.reg
+		var full := Regiments.size_of(reg.key)
+		if reg.men >= full or not state.cities[home.city].siege.is_empty() or _hires(home.city, reg.key) != "":
+			continue
+		var want := mini(ceili(full * CampaignData.REFILL_SHARE), full - reg.men)
+		var price: int = GameData.UNITS[reg.key].cost
+		var men := mini(want, state.factions[faction].gold / price) if price > 0 else want
+		if men <= 0:
+			continue
+		state.factions[faction].gold -= men * price
+		reg.men += men
 
 
 ## The index of regiment `rid` in `regs`, -1 if it is not there.
@@ -1315,6 +1391,7 @@ func _new_round() -> void:
 	for i in state.factions.size():
 		if state.factions[i].alive:
 			_pay(i)
+			refill(i)
 	for c: Dictionary in state.cities:
 		var gate_max: float = CampaignData.BUILDINGS.wall.gate_hp[c.buildings.get("wall", 0)]
 		if c.siege.is_empty(): # no repair under siege

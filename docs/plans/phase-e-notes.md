@@ -119,3 +119,13 @@
   test_save_versions checks loaded garrisons are regiments. 18 campaign test files moved to regiments by `oc-agent`
   (OpenCode + deepseek-v4.1-flash, one run, all green, reviewed): counts read through `Regiments.counts`, hire, move and
   promote checks by whole regiment.
+
+## Task 14: refill and merge (oc-agent, reviewed)
+- Built by `oc-agent` (OpenCode + deepseek-v4.1-flash) from an exact brief in one run: `Campaign.refill` (in `_new_round` after
+  upkeep), `Campaign.merge`, `CampaignData.REFILL_SHARE` 0.25, `tests/test_refill.gd`. `can_recruit`'s building checks moved
+  to `_hires` so refill and recruit share them.
+- `test_upkeep.gd::test_income_minus_upkeep` now uses 120 recruits (two full regiments): 100 men make a 50 + 50 pair that the
+  start-of-round refill tops up, which is the new rule, not a bug.
+- Review fix (controller): the worker ran only its own tests; the campaign tests showed a starving besieged garrison
+  refilling itself (`test_campaign_siege` starvation tests). No refill in a besieged city now, as no gate repair under
+  siege; `test_no_refill_under_siege`.

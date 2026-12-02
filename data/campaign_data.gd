@@ -8,6 +8,7 @@ const SAVE_VERSION := 7 # 4: armies have a `leader`; 5: cities have `slots` (bui
 const SAVE_OLDEST := 3
 
 const RECRUIT_BATCH := 10 # troops hired at once (a unit block's `batch` overrides it: mages 2, engines 1; Campaign.batch)
+const REFILL_SHARE := 0.25 # share of a regiment's full size refilled per round in a town that hires its key
 const CITY_INCOME := 50 # gold per owned city per turn
 ## Upkeep (Campaign.upkeep, GameData.UNITS `upkeep`): each round a faction pays it from its gold. Each city supports
 ## SUPPORT_BASE troops (a unit's `food` says how much of a troop it counts for), plus its farm's `support`; troops above the faction's total pay OVER_SUPPORT_UPKEEP times their

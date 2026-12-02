@@ -124,15 +124,15 @@ func test_a_farm_needs_a_place_and_the_keep() -> void:
 
 
 func test_income_minus_upkeep() -> void:
-	var c := _camp({ recruit = 100 }) # 10 tens, under the support
+	var c := _camp({ recruit = 120 }) # 12 tens, full regiments (no refill), under the support
 	var gold: int = c.state.factions[0].gold
 	_round(c)
 	T.eq(
 		c.state.factions[0].gold,
-		gold + c.income(0) - ceili(10 * GameData.UNITS.recruit.upkeep),
+		gold + c.income(0) - ceili(12 * GameData.UNITS.recruit.upkeep),
 		"income minus upkeep",
 	)
-	T.eq(_counts(c.state.armies[0].regiments).recruit, 100, "nobody left: gold was enough")
+	T.eq(_counts(c.state.armies[0].regiments).recruit, 120, "nobody left: gold was enough")
 
 
 func test_desertion_at_zero_gold() -> void:
