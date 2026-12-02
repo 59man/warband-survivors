@@ -78,11 +78,19 @@ const W := 2.2 # pen width at 28 px
 
 
 static func has(kind: String) -> bool:
-	return kind in KINDS
+	return kind in KINDS or UnitIcons.has(kind)
+
+
+## The base picture of a troop icon id ("helm_spear" -> "helm"): a promotion line shares one (UnitIcons).
+static func base_of(kind: String) -> String:
+	return UnitIcons.base_of(kind)
 
 
 ## Draws `kind` inside `rect`. `colour` tints the banner, and is the pen of the order icons (ORDERS).
 static func draw(ci: CanvasItem, rect: Rect2, kind: String, colour := Ink.INK, seed := 5) -> void:
+	if UnitIcons.has(kind): # the troop icons "<base>_<detail>"
+		UnitIcons.draw(ci, rect, kind, colour, seed)
+		return
 	var s := minf(rect.size.x, rect.size.y)
 	var o := rect.get_center() - Vector2(s, s) / 2.0
 	var p := func(x: float, y: float) -> Vector2:
