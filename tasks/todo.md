@@ -369,6 +369,9 @@ Screenshots: `docs/reference_screenshots/2026-11-15_*.png`.
   (superpowers:writing-plans, mark Delegation per task for or-agent), get it approved, build. Task 29 still unanswered.
 - **Resumed 2026-12-02** (owner: "continue", use model-router + OpenRouter workers): Task 2 DONE (4e6ebbe), e-pure + e-stampede + e-t9b
   merged into `phase-e` (f6f9e35); Task 3 in worktree `e-t3`, Task 13 in `e-t13`, both tier-deep; ledger has the live state.
+- **Resumed 2026-12-04** (owner: "continue, use openrouter - opencode"): the 2026-12-02 session died mid-run. Task 14 (oc-agent,
+  e-t14 2a93a9f) reviewed OK; phase-e selfcheck rerun; Task 3 finisher in `e-t3`, Task 15 in `e-t15`, oc-agent builder piece in
+  `e-t16`. Live state: the phase E ledger.
 - **STOPPED by the owner 2026-11-29 ~18:10 ("stop all work and note everything"). NEXT SESSION START HERE.**
   Read the phase E ledger first: `.claude/worktrees/phase-e/.superpowers/sdd/phase-e-regiments/progress.md` (bottom lines).
   - Crash 14:15 explained: systemd-oomd killed the VSCodium scope (Claude Code + all agents + OpenCode) because 4-5 full
