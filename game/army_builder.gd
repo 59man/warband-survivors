@@ -2,7 +2,7 @@ class_name ArmyBuilder
 extends Control
 ## The quick battle builder (phase 7 Ruling 20), opened from the quick battle menu: each of two sides picks a faction (all of
 ## them), who plays it (a person on one side at most, or the computer) and spends its own gold budget on troop cards. A click
-## buys one batch (Campaign.batch: 10, mages 2, engines 1) at Campaign.unit_value a troop; a right click (or Delete on a
+## buys one whole regiment (Regiments.size_of men) at Campaign.unit_value a man; a right click (or Delete on a
 ## focused card) sells one. Ground is a CampaignData.GROUND kind or a siege: the second side holds a town and pays its wall
 ## and towers (CampaignData.BUILDINGS levels), the first pays its ladders (QUICK_LADDER_PRICE). A battle holds at most
 ## GameData.MAX_BATTLE_UNITS men (a Captain counts). The state and its rules are plain members, the screen follows them.
@@ -86,9 +86,9 @@ static func price(units: Dictionary) -> int:
 	return n
 
 
-## One click: a batch of `key`.
-static func batch_price(key: String) -> int:
-	return Campaign.unit_value(key) * Campaign.batch(key)
+## One click: a whole regiment of `key`.
+static func regiment_price(key: String) -> int:
+	return Campaign.unit_value(key) * Regiments.size_of(key)
 
 
 ## The defender's wall of level `wall` and towers of level `towers`: every BUILDINGS level up to it.
@@ -132,25 +132,25 @@ func left(side: int) -> int:
 	return n
 
 
-## "" when it bought one batch of `key` for `side`, else why not.
+## "" when it bought one regiment of `key` for `side`, else why not.
 func buy(side: int, key: String) -> String:
-	var cost := batch_price(key)
+	var cost := regiment_price(key)
 	if cost > left(side):
-		return "Not enough gold: %d g for a batch of %s." % [cost, GameData.UNITS[key].name]
-	if men() + Campaign.batch(key) > GameData.MAX_BATTLE_UNITS:
+		return "Not enough gold: %d g for a regiment of %s." % [cost, GameData.UNITS[key].name]
+	if men() + Regiments.size_of(key) > GameData.MAX_BATTLE_UNITS:
 		return "A battle holds %d troops at most." % GameData.MAX_BATTLE_UNITS
 	var units: Dictionary = sides[side].units
-	units[key] = units.get(key, 0) + Campaign.batch(key)
+	units[key] = units.get(key, 0) + Regiments.size_of(key)
 	_refresh()
 	return ""
 
 
-## Sells one batch of `key` back; false when the side has none.
+## Sells one regiment of `key` back; false when the side has none.
 func sell(side: int, key: String) -> bool:
 	var units: Dictionary = sides[side].units
 	if units.get(key, 0) <= 0:
 		return false
-	units[key] = maxi(units[key] - Campaign.batch(key), 0)
+	units[key] = maxi(units[key] - Regiments.size_of(key), 0)
 	if units[key] == 0:
 		units.erase(key)
 	_refresh()
@@ -267,7 +267,7 @@ func build_ui() -> void:
 	col.add_child(row)
 	for i in sides.size():
 		_build_side(row, i)
-	_info = UiTheme.label(col, "Click a troop to hire a batch, right click to sell one.", UiTheme.FONT, UiTheme.TEXT)
+	_info = UiTheme.label(col, "Click a troop to hire a regiment, right click to sell one.", UiTheme.FONT, UiTheme.TEXT)
 	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_msg = UiTheme.label(col, " ", UiTheme.FONT, UiTheme.BAR_WARN)
 	_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -371,7 +371,7 @@ func _rebuild_cards(side: int) -> void:
 		ui.cards[key] = card
 
 
-## A right click or Delete on a card sells one batch.
+## A right click or Delete on a card sells one regiment.
 func _card_input(e: InputEvent, side: int, key: String, c: UnitCard) -> void:
 	var sells := false
 	if e is InputEventMouseButton:
@@ -399,12 +399,12 @@ func _say(text: String) -> void:
 		_msg.text = text if text != "" else " "
 
 
-## The info line: the troop's name and class, one batch and its price, how many are bought.
+## The info line: the troop's name and class, one regiment and its price, how many are bought.
 func _describe(side: int, key: String) -> void:
 	_pointed = [side, key]
 	var u: Dictionary = GameData.UNITS[key]
-	_info.text = "%s, %s tier %d: %d for %d g (%d g each), %d bought. Right click sells one batch." % [
-		u.name, GameData.CLASSES[u.cls].name.to_lower(), u.get("tier", 1), Campaign.batch(key), batch_price(key),
+	_info.text = "%s, %s tier %d: one regiment of %d for %d g (%d g each), %d bought. Right click sells one regiment." % [
+		u.name, GameData.CLASSES[u.cls].name.to_lower(), u.get("tier", 1), Regiments.size_of(key), regiment_price(key),
 		Campaign.unit_value(key), sides[side].units.get(key, 0),
 	]
 
@@ -430,9 +430,9 @@ func _refresh() -> void:
 		ui.gold.text = "Gold left %d of %d, %d troops%s" % [gold, budget, troops(i), ", a Captain" if f.hero != "" else ""]
 		for key: String in ui.cards:
 			var c: UnitCard = ui.cards[key]
-			var cost := batch_price(key)
+			var cost := regiment_price(key)
 			var n: int = d.units.get(key, 0)
-			var ok := cost <= gold and men() + Campaign.batch(key) <= GameData.MAX_BATTLE_UNITS
+			var ok := cost <= gold and men() + Regiments.size_of(key) <= GameData.MAX_BATTLE_UNITS
 			c.set_troop(GameData.UNITS[key].icon, n, 1.0, 0, f.colour)
 			c.set_price(cost, ok)
 	if not _pointed.is_empty():
