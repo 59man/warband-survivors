@@ -33,6 +33,7 @@ const CELL := 2.4 # crowd grid cell, >= 2 x biggest unit radius
 const TARGET_CELL := 8.0 # coarse per-side grid for the nearest-enemy search
 const PUSH := 3.0 # metres per second per overlapping same-side neighbour
 const STOP_AT := 0.9 # a unit stops at reach x this from its target
+const FACE_KEEP := 0.3 # a charging band keeps squaring to the face of its target it squares to while that is this close to the best (_square_to)
 const FOE_MARGIN := 0.3 # metres beyond touching at which a man in ranks no longer walks into a foe (_crowd_push, _update)
 const ENGINE_GAP := 3.0 # metres between shooting engines standing side by side (a mangonel's model is 2.3 m wide)
 const CAV_PREFERS_RANGED := 0.2 # cavalry scales squared distance to ranged units by this
@@ -536,8 +537,9 @@ func attack(side: int, ids: Array[int], foe_band_key: int) -> bool:
 
 
 ## True when the men of `band` (under CHARGE) stand in ranks while they charge (phase E Task 3; `rigid`, set by _aim):
-## it has a target band on its own bank of a river, and is no mage or engine band (those stay loose, design 5.1), outside
-## a siege (a siege's charges are loose: ladders, the gate, the town). Loose, its men cross a river one by one.
+## it has a target band on its own bank of a river with no blocked ground on the line to it, and is no mage or engine band
+## (those stay loose, design 5.1), outside a siege (a siege's charges are loose: ladders, the gate, the town). Loose, its
+## men cross a river or go round a wall one by one (a block wider than a gap would stand at it for good).
 func charges_in_ranks(band: Dictionary) -> bool:
 	return band.rigid
 
@@ -1097,10 +1099,11 @@ func _aim() -> void:
 			band.rigid = (
 				kind != "siege" and d.get("spell", "") == "" and not d.get("engine", false)
 				and (not river.has_area() or bank_of(c) == bank_of(q))
+				and (nav_for(s.index) == null or nav_for(s.index).line_clear(c, q))
 			)
 			var tc: Vector2 = sum[band.target] / _band_men[band.target].size()
 			if a != tc:
-				band.goal_facing = _square_to(band.target, a.direction_to(tc))
+				band.goal_facing = _square_to(band.target, a.direction_to(tc), band.goal_facing)
 			_close_in(band, a)
 
 
@@ -1357,7 +1360,10 @@ func _update(u: SimUnit) -> void:
 		u.facing = vel.normalized()
 	elif t != null and t.pos != u.pos:
 		u.facing = u.pos.direction_to(t.pos)
-	u.run = u.run + speed * STEP if vel != Vector2.ZERO else 0.0
+	if vel != Vector2.ZERO:
+		u.run += speed * STEP
+	elif u.rank < 0 or sides[u.side].bands[u.band].order != Order.CHARGE:
+		u.run = 0.0 # a man in the ranks of a charging band stands at his slot or at contact: his run counts until his first blow (_hit). Task 4 replaces the run by speed.
 	var mv := (vel + _push[u.id] * PUSH) * STEP
 	if u.rank >= 0: # in ranks he does not walk into a foe he touches: only along him or away
 		var out := _fpush[u.id]
@@ -2985,10 +2991,11 @@ func _in_contact(u: SimUnit, t: SimUnit) -> bool:
 	return not u.ranged and not t.routed and u.pos.distance_to(t.pos) <= _reach[u.id] + t.radius + GameData.SLOT_SLACK
 
 
-## A charging band's goal from the foe man it marked (_aim): CONTACT_GAP (a shooting band: STOP_AT x its troop's reach)
-## short of him along its goal_facing, or `a` (its anchor, or its centre out of ranks) when it is that close already; a
-## runner is chased, CONTACT_GAP beyond him. Every think cycle (_aim) and, in ranks, every step (_march), so two blocks
-## that run at each other stop at contact, not a think's run past it.
+## A charging band's goal from the foe man it marked (_aim): `a` (its anchor, or its centre out of ranks) moved along its
+## goal_facing until it stands CONTACT_GAP (a shooting band: STOP_AT x its troop's reach) short of him (never back), and
+## sideways only as far as keeps him in front of its front rank: bands side by side stay side by side, and a band at a corner
+## of its target does not walk round it. A runner is chased, CONTACT_GAP beyond him. Every think cycle (_aim) and, in ranks,
+## every step (_march), so two blocks that run at each other stop at contact, not a think's run past it.
 func _close_in(band: Dictionary, a: Vector2) -> void:
 	var m := units[band.mark]
 	if m.dead:
@@ -2997,23 +3004,33 @@ func _close_in(band: Dictionary, a: Vector2) -> void:
 	var gap := reach * STOP_AT if reach >= GameData.RANGED_REACH else GameData.CONTACT_GAP
 	if m.routed and reach < GameData.RANGED_REACH:
 		gap = -gap
-	band.goal = a if a.distance_to(m.pos) <= gap else m.pos - band.goal_facing * gap
+	var f: Vector2 = band.goal_facing
+	var across := f.orthogonal()
+	var d := m.pos - a
+	var lat := d.dot(across)
+	var half: float = absf(band.offs[0].x) if not band.offs.is_empty() else 0.0 # half its front rank's width
+	band.goal = a + f * maxf(d.dot(f) - gap, 0.0) + across * signf(lat) * maxf(absf(lat) - half, 0.0)
 
 
 ## The way to face band `key` (a band_key) for a band coming at it along `dir`: square to the side of its block it comes
 ## at (its front, a flank or its rear), so the two lines meet parallel and no corner walks into the other block; `dir`
 ## when the band stands in no ranks or charges itself (it turns as it goes: two charging bands squaring to each other
-## would spin round each other; facing each other along `dir` they meet parallel anyway).
-func _square_to(key: int, dir: Vector2) -> Vector2:
+## would spin round each other; facing each other along `dir` they meet parallel anyway). `cur` (its goal_facing) is kept
+## while it is a face nearly as good, so a band at a corner does not swing between two faces.
+func _square_to(key: int, dir: Vector2, cur: Vector2) -> Vector2:
 	@warning_ignore("integer_division")
 	var tb: Dictionary = sides[key / 100000].bands[key % 100000]
 	if tb.ranks.is_empty() or tb.order == Order.CHARGE:
 		return dir
 	var f: Vector2 = tb.facing
-	var best := -f # against the outward normal of the face we come at: the one of the four most along `dir`
-	for m: Vector2 in [f, f.orthogonal(), -f.orthogonal()]:
+	var faces: Array[Vector2] = [-f, f, f.orthogonal(), -f.orthogonal()]
+	var best := faces[0] # against the outward normal of the face we come at: the one of the four most along `dir`
+	for m in faces:
 		if m.dot(dir) > best.dot(dir):
 			best = m
+	for m in faces: # `cur`, the face it squares to already, holds unless another is clearly more along `dir`
+		if m.is_equal_approx(cur) and m.dot(dir) > best.dot(dir) - FACE_KEEP:
+			return m
 	return best
 
 

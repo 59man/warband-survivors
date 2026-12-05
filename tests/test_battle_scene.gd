@@ -35,6 +35,16 @@ func start(preset: String, all_ai := false, deploy := false) -> Battle:
 	return b
 
 
+## A skirmish played by the computer whose side 0 is struck dead, so it ends at the next step. Phase E Task 3: in ranks
+## (only the front ranks strike) the skirmish's 20 humans hold the swarm past 900 s, where before they fell by 132 s.
+func lost_skirmish() -> Battle:
+	var b := start("skirmish", true)
+	for u in b.sim.units:
+		if u.side == 0:
+			u.dead = true
+	return b
+
+
 func advance_seconds(b: Battle, seconds: float) -> void:
 	for i in ceili(seconds / BattleSim.STEP):
 		b._process(BattleSim.STEP)
@@ -159,7 +169,7 @@ func screen_at(b: Battle, p: Vector2) -> Vector2:
 
 
 func test_runs_to_a_result():
-	var b := start("skirmish", true)
+	var b := start("field", true) # phase E Task 3: was the skirmish, which runs past 900 s now (lost_skirmish); field ends at 187 s
 	var got := [null] # second argument: every side computer-played
 	b.finished.connect(
 		func(r):
@@ -339,7 +349,7 @@ func test_help_text_has_terrain_and_metres():
 
 
 func test_result_panel_after_finish():
-	var b := start("skirmish", true)
+	var b := lost_skirmish()
 	advance_seconds(b, 400.0)
 	T.ok(b.hud.result_visible(), "result panel shown")
 	var t := b.sim.time
@@ -418,7 +428,7 @@ func test_the_leave_button_leaves_a_paused_battle():
 
 
 func test_a_right_after_the_result_does_not_leave():
-	var b := start("skirmish", true)
+	var b := lost_skirmish()
 	var steps := 0
 	while not b.over and steps < 400 * 30: # stop at the result: the lock runs on the real clock from there
 		b._process(BattleSim.STEP)
@@ -434,7 +444,7 @@ func test_a_right_after_the_result_does_not_leave():
 
 func test_esc_and_b_leave_the_result_but_enter_off_the_button_does_not():
 	for key in [KEY_ESCAPE, -1]:
-		var b := start("skirmish", true)
+		var b := lost_skirmish()
 		advance_seconds(b, 400.0)
 		b._leave_ok_at = 0
 		b.hud._result_back.release_focus()

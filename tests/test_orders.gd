@@ -218,18 +218,16 @@ func test_hold_ignores_far_enemy():
 	T.eq(g.hp, g.max_hp, "far enemy untouched")
 
 
-func test_hold_engages_near_enemy_then_returns():
+## Phase E Task 3 (Ruling 5): a man in ranks strikes only within his reach + SLOT_SLACK of his slot; he no longer walks out
+## to a foe within HOLD_ENGAGE (was test_hold_engages_near_enemy_then_returns, a ghoul 6 m off engaged and killed).
+func test_hold_keeps_its_slot_by_a_near_enemy():
 	var s := spearman_holding_vs_ghoul(6.0)
 	var u := s.units[0]
 	var g := s.units[1]
 	var p0 := u.pos
-	var steps := 0
-	while not g.dead and steps < 30 * 120: # the kill takes 45 s at the battle pace
-		s.step()
-		steps += 1
-	T.ok(g.dead, "enemy within 8 m engaged")
-	run(s, 240)
-	T.ok(u.pos.distance_to(p0) < 0.5, "back on its slot")
+	run(s, 30 * 10)
+	T.eq(g.hp, g.max_hp, "a foe 6 m off is not struck")
+	T.ok(u.pos.distance_to(p0) < 0.5, "he keeps his slot")
 
 
 func scripted_battle_hash() -> int:
