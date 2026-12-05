@@ -11,6 +11,28 @@ func next_turn(c: Campaign) -> Dictionary:
 	return c.advance()
 
 
+## The men per key of a regiment list (phase E: armies and garrisons hold regiments `{id, key, men}`).
+func _counts(regs: Array) -> Dictionary:
+	return Regiments.counts(regs)
+
+
+## Replaces `city`'s garrison / army `i` from unit counts.
+func _garrison(c: Campaign, city: int, counts: Dictionary) -> void:
+	c.state.cities[city].garrison_regiments = c.state.new_regiments(counts)
+
+
+func _army(c: Campaign, i: int, counts: Dictionary) -> void:
+	c.state.armies[i].regiments = c.state.new_regiments(counts)
+
+
+## The first garrison regiment of `key` in `city`, {} when there is none.
+func _reg(c: Campaign, city: int, key: String) -> Dictionary:
+	for r: Dictionary in c.state.cities[city].garrison_regiments:
+		if r.key == key:
+			return r
+	return { }
+
+
 func test_build_takes_turns_and_gold() -> void:
 	var c := fresh()
 	c.state.cities[0].buildings.keep = 2 # the plan's test builds market 2 under keep 1, which the keep rule forbids
@@ -47,11 +69,15 @@ func test_highest_level_and_gold() -> void:
 	T.eq(c.can_build(0, "nonsense"), "Unknown building", "bad key")
 
 
-func test_recruit_batch() -> void:
+func test_recruit_whole_regiment() -> void:
 	var c := fresh()
+	var size := Regiments.size_of("recruit")
+	var before: int = _counts(c.state.cities[0].garrison_regiments).get("recruit", 0)
+	c.state.factions[0].gold = 10000 # a whole regiment of 60 costs 1200, more than the start gold of 400
+	var gold: int = c.state.factions[0].gold
 	T.ok(c.recruit(0, "recruit"), "ok")
-	T.eq(c.state.cities[0].garrison.recruit, 70, "+10")
-	T.eq(c.state.factions[0].gold, 200, "400 - 200")
+	T.eq(_counts(c.state.cities[0].garrison_regiments).get("recruit", 0), before + size, "one whole regiment of %d (was +10)" % size)
+	T.eq(gold - c.state.factions[0].gold, GameData.UNITS.recruit.cost * size, "cost x size (was 10 x cost)")
 
 
 func test_recruit_needs_stable_level() -> void:
@@ -63,39 +89,55 @@ func test_recruit_needs_stable_level() -> void:
 
 func test_recruit_without_gold_changes_nothing() -> void:
 	var c := fresh()
-	c.state.factions[0].gold = 199
+	c.state.factions[0].gold = GameData.UNITS.recruit.cost * Regiments.size_of("recruit") - 1 # one gold short of a whole regiment
+	var before: int = _counts(c.state.cities[0].garrison_regiments).get("recruit", 0)
 	T.ok(not c.recruit(0, "recruit"), "refused")
-	T.eq(c.state.factions[0].gold, 199, "gold same")
-	T.eq(c.state.cities[0].garrison.recruit, 60, "garrison same")
+	T.eq(c.state.factions[0].gold, GameData.UNITS.recruit.cost * Regiments.size_of("recruit") - 1, "gold same")
+	T.eq(_counts(c.state.cities[0].garrison_regiments).get("recruit", 0), before, "garrison same")
 
 
 func test_promote() -> void:
 	var c := fresh()
 	c.state.cities[0].buildings.barracks = 2
-	T.eq(c.promote(0, "recruit", 10), 10, "ten promoted")
-	T.eq(c.state.cities[0].garrison.recruit, 50, "recruits left")
-	T.eq(c.state.cities[0].garrison.spearman, 10, "spearmen made")
-	T.eq(c.state.factions[0].gold, 100, "400 - 300")
-	c.state.factions[0].gold = 65
-	T.eq(c.promote(0, "recruit", 10), 2, "gold limits it")
+	var reg := _reg(c, 0, "recruit") # the start garrison has one recruit regiment of 60
+	var size: int = reg.men
+	c.state.factions[0].gold = 10000 # a whole regiment costs size x up, more than the start gold
+	var gold: int = c.state.factions[0].gold
+	T.ok(c.promote(0, reg.id), "the whole recruit regiment promoted (was ten)")
+	T.eq(_counts(c.state.cities[0].garrison_regiments).get("recruit", 0), 60 - size, "recruits left")
+	T.eq(_counts(c.state.cities[0].garrison_regiments).get("spearman", 0), size, "spearmen made")
+	T.eq(gold - c.state.factions[0].gold, size * GameData.UNITS.recruit.up, "up x the regiment's men")
+	# a whole regiment or nothing: one gold short and nothing changes
+	var hunter := _reg(c, 0, "hunter")
+	c.state.factions[0].gold = hunter.men * GameData.UNITS.hunter.up - 1
+	var before := _counts(c.state.cities[0].garrison_regiments)
+	T.ok(not c.promote(0, hunter.id), "gold short of the whole regiment: refused")
+	T.eq(_counts(c.state.cities[0].garrison_regiments), before, "nothing changed")
 
 
 func test_promote_needs_barracks_level() -> void:
-	T.eq(fresh().promote(0, "recruit", 10), 0, "barracks 1")
+	var c := fresh()
+	T.ok(not c.promote(0, _reg(c, 0, "recruit").id), "barracks 1")
 
 
 func test_transfer_only_in_own_city() -> void:
 	var c := fresh()
 	var id: int = c.state.armies[0].id
-	T.eq(c.transfer(id, "recruit", 20, false), 20, "army to garrison")
-	T.eq(c.state.cities[0].garrison.recruit, 80, "garrison")
-	T.eq(c.state.armies[0].units.recruit, 40, "army")
-	T.eq(c.transfer(id, "recruit", 15, true), 15, "garrison to army")
-	T.eq(c.transfer(id, "recruit", 999, false), 55, "limited to what is there")
+	var army: Array = c.state.armies[0].regiments
+	var reg := { }
+	for r: Dictionary in army:
+		if r.key == "recruit":
+			reg = r
+	T.ok(c.transfer(id, reg.id, false), "the army's recruit regiment to the garrison")
+	T.eq(_counts(c.state.cities[0].garrison_regiments).get("recruit", 0), 60 + reg.men, "garrison grew by the regiment's men")
+	T.eq(_counts(army).get("recruit", 0), 60 - reg.men, "the army lost them")
+	T.ok(c.transfer(id, reg.id, true), "the same regiment back to the army")
+	T.eq(_counts(army).get("recruit", 0), 60, "the army has its regiment again")
+	T.ok(not c.transfer(id, 99999, false), "an unknown regiment id moves nothing")
 	c.state.armies[0].node = 4
-	T.eq(c.transfer(id, "recruit", 5, false), 0, "army off the city")
+	T.ok(not c.transfer(id, reg.id, false), "army off the city")
 	c.state.armies[0].node = 2 # an enemy city
-	T.eq(c.transfer(id, "recruit", 5, true), 0, "not own city")
+	T.ok(not c.transfer(id, reg.id, true), "not own city")
 
 
 func test_path_and_move() -> void:
@@ -127,8 +169,8 @@ func test_income() -> void:
 		for b in ["barracks", "range", "stable", "keep"]:
 			c.state.cities[i].buildings[b] = 0
 	for ct: Dictionary in c.state.cities:
-		ct.garrison = { } # no troops, no upkeep (test_upkeep has the sums)
-	c.state.armies[0].units = { }
+		ct.garrison_regiments = c.state.new_regiments({ }) # no troops, no upkeep (test_upkeep has the sums)
+	c.state.armies[0].regiments = c.state.new_regiments({ })
 	next_turn(c)
 	T.eq(c.state.turn, 2, "new round")
 	T.eq(c.state.factions[0].gold, 400 + 50 + 40, "one city, market 1")
@@ -217,7 +259,7 @@ func test_rng_state_survives_a_save() -> void:
 ## (the guard that it can fail: without Campaign._retreat the loser stays on the battle node). At least one field battle must happen.
 func test_no_hostile_armies_share_a_node_after_field_battles() -> void:
 	var c := fresh()
-	c.state.armies[0].units = { spearman = 60, archer = 30 }
+	c.state.armies[0].regiments = c.state.new_regiments({ spearman = 60, archer = 30 })
 	c.add_army(1, 4, { swarm = 200 })
 	var field := 0
 	for round in 10:

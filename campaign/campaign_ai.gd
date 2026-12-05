@@ -42,13 +42,16 @@ static func take_turn(c: Campaign, faction: int) -> void:
 
 
 ## Builds and hires with the gold, in this order: the captain's price stays back while an army may still be raised, the
-## buildings it needs are started (`build`), the gold for the next one it cannot pay yet is held back, the rest hires, and
-## what is left above AI.promote_keep promotes the muster city's troops (`promote`).
+## buildings it needs are started (`build`), the gold for the next one it cannot pay yet is held back, regiments that fit
+## into one are merged (`merge_regiments`), the rest hires whole regiments (a regiment is saved for: the gold stays until
+## the price is there; Campaign.refill tops the mauled ones up), and what is left above AI.promote_keep promotes the muster
+## city's regiments (`promote`).
 static func economy(c: Campaign, faction: int) -> void:
 	# The captain's price stays locked in the gold for as long as an army may still be raised (limit, barracks): the
 	# computer holds a war chest on purpose, so the schedule's due turn always has it.
 	var reserve := CampaignData.CAPTAIN_COST if _may_raise(c, faction) else 0
 	var saved := build(c, faction, reserve)
+	merge_regiments(c, faction)
 	recruit(c, faction, reserve + saved)
 	var m := muster(c, faction)
 	if m >= 0:
@@ -63,7 +66,7 @@ static func _plan(c: Campaign, a: Dictionary) -> int:
 		return -1
 	var to := _defend(c, a)
 	if to < 0:
-		to = best_target(c, a.faction, a.node, a.units, a.hero)
+		to = best_target(c, a.faction, a.node, Regiments.counts(a.regiments), a.hero)
 	if to < 0:
 		to = muster(c, a.faction)
 	if to < 0:
@@ -115,7 +118,7 @@ static func _in_the_way(c: Campaign, faction: int, way: Array[int]) -> bool:
 		var ci := c.state.city_at(way[n])
 		if ci < 0 or c.state.cities[ci].owner == faction:
 			continue
-		if not c.state.cities[ci].garrison.is_empty():
+		if not c.state.cities[ci].garrison_regiments.is_empty():
 			return true
 		for id in c.state.armies_at(way[n]):
 			if c.state.armies[c.army_index(id)].faction != faction:
@@ -130,7 +133,7 @@ static func _defend(c: Campaign, a: Dictionary) -> int:
 	var best := -1
 	var best_steps := 1 << 30
 	for ci in c.state.cities.size():
-		if c.state.cities[ci].owner != a.faction or c.state.cities[ci].garrison.is_empty():
+		if c.state.cities[ci].owner != a.faction or c.state.cities[ci].garrison_regiments.is_empty():
 			continue
 		var foe := _threat_steps(c, ci, a.faction)
 		var steps := c.path(a.node, c.state.cities[ci].node).size() - 1
@@ -166,8 +169,8 @@ static func _besiege(c: Campaign, id: int, city: int, stormed: Array[int]) -> vo
 static func _pool(c: Campaign, ids: Array, base := { }) -> Dictionary:
 	var units := base.duplicate()
 	for id: int in ids:
-		for k: String in c.state.armies[c.army_index(id)].units:
-			units[k] = units.get(k, 0) + c.state.armies[c.army_index(id)].units[k]
+		for g: Dictionary in c.state.armies[c.army_index(id)].regiments:
+			units[g.key] = units.get(g.key, 0) + g.men
 	return units
 
 
@@ -219,7 +222,7 @@ static func sally_odds(c: Campaign, faction: int, ci: int) -> float:
 	var st := BattleSetup.new()
 	st.sides = [
 		{
-			units = _pool(c, inside, c.state.cities[ci].garrison),
+			units = _pool(c, inside, Regiments.counts(c.state.cities[ci].garrison_regiments)),
 			hero = _hero(c, inside),
 			smithy = c.armour(faction),
 		},
@@ -326,12 +329,46 @@ static func _hired_level(c: Campaign, faction: int, key: String) -> int:
 	return level
 
 
-## What one batch of the faction's cheapest basic troop costs.
+## What one batch of the faction's cheapest basic troop costs: RECRUIT_BATCH men (a small regiment: its whole size), not a
+## whole regiment. A whole regiment is 40 to 120 men (up to 1200 gold): held back before every building it would starve
+## the buildings for turns, and the gold gathers for a regiment anyway once the wanted buildings stand (phase E Task 15).
 static func _cheapest_batch(faction: int, c: Campaign) -> int:
 	var cheapest := 1 << 30
 	for key: String in GameData.FACTIONS[c.state.factions[faction].key].recruits[0]:
-		cheapest = mini(cheapest, GameData.UNITS[key].cost)
-	return cheapest * CampaignData.RECRUIT_BATCH
+		cheapest = mini(cheapest, GameData.UNITS[key].cost * mini(Regiments.size_of(key), CampaignData.RECRUIT_BATCH))
+	return cheapest
+
+
+## Merges the faction's regiments that fit into one (two of 20 and 30 men of a 60-man troop become 50): in every own
+## garrison and every own army, the two smallest of a key while their men together do not pass a full regiment
+## (Campaign.merge). A merge that only moves men between two regiments saves nothing (upkeep and refill count men), so it
+## does not do those. Returns how many merges happened.
+static func merge_regiments(c: Campaign, faction: int) -> int:
+	var places: Array = []
+	for ct: Dictionary in c.state.cities:
+		if ct.owner == faction:
+			places.append(ct.garrison_regiments)
+	for a: Dictionary in c.state.armies:
+		if a.faction == faction:
+			places.append(a.regiments)
+	var done := 0
+	for regs: Array in places:
+		var again := true
+		while again:
+			again = false
+			var by_key := { }
+			for g: Dictionary in regs:
+				var list: Array = by_key.get(g.key, [])
+				list.append(g)
+				by_key[g.key] = list
+			for key: String in by_key:
+				var list: Array = by_key[key]
+				list.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.men < y.men or (x.men == y.men and x.id < y.id))
+				if list.size() >= 2 and list[0].men + list[1].men <= Regiments.size_of(key) and c.merge(list[1].id, list[0].id):
+					done += 1
+					again = true
+					break
+	return done
 
 
 ## Spends the faction's gold down to `keep` on batches, one city after another, each city cycling through its unlocked
@@ -358,7 +395,7 @@ static func _recruit_in(c: Campaign, faction: int, keep: int, cities: Array, nex
 				var n: int = next.get(ci, 0)
 				next[ci] = n + 1
 				var key := keys[n % keys.size()]
-				var price: int = GameData.UNITS[key].cost * Campaign.batch(key)
+				var price: int = GameData.UNITS[key].cost * Regiments.size_of(key)
 				if (
 					c.state.factions[faction].gold - price >= keep
 					and not _capped(c, faction, ci, key)
@@ -370,12 +407,12 @@ static func _recruit_in(c: Campaign, faction: int, keep: int, cities: Array, nex
 
 ## Whether the upkeep after one more batch of `key` stays within the share of the income the computer allows itself.
 static func _affordable_upkeep(c: Campaign, faction: int, key: String) -> bool:
-	var after := c.upkeep(faction, { key: Campaign.batch(key) })
+	var after := c.upkeep(faction, { key: Regiments.size_of(key) })
 	return after <= c.income(faction) * CampaignData.AI.upkeep_share
 
 
 ## Whether one more batch of `key` is more than the faction wants: mages (a troop with a spell) stop at AI.mage_share of
-## its men, siege troops at AI.rams batches (one ram, ten sappers) in the city's garrison (Ruling 15).
+## its men, siege troops at AI.rams regiments (one ram, a regiment of sappers) in the city's garrison (Ruling 15).
 static func _capped(c: Campaign, faction: int, city: int, key: String) -> bool:
 	var u: Dictionary = GameData.UNITS[key]
 	if u.has("spell"):
@@ -383,35 +420,31 @@ static func _capped(c: Campaign, faction: int, city: int, key: String) -> bool:
 		var mages := 0
 		for k: String in all:
 			mages += all[k] if GameData.UNITS[k].has("spell") else 0
-		return mages + Campaign.batch(key) > CampaignData.AI.mage_share * Campaign.men(all)
+		return mages + Regiments.size_of(key) > CampaignData.AI.mage_share * Campaign.men(all)
 	if GameData.place_of(u.cls) == "rear": # the siege class
 		var held := 0
-		for k: String in c.state.cities[city].garrison:
-			held += c.state.cities[city].garrison[k] if GameData.place_of(GameData.UNITS[k].cls) == "rear" else 0
-		return held >= CampaignData.AI.rams * Campaign.batch(key)
+		for g: Dictionary in c.state.cities[city].garrison_regiments:
+			held += g.men if GameData.place_of(GameData.UNITS[g.key].cls) == "rear" else 0
+		return held >= CampaignData.AI.rams * Regiments.size_of(key)
 	return false
 
 
-## Promotes troops of the garrison of `city` (the muster city) in batches while the faction's gold stays at `keep` or
-## above, each batch into the choice the faction has the fewest men of (its army stays mixed; the first listed on a tie)
+## Promotes regiments of the garrison of `city` (the muster city), one at a time while the faction's gold stays at `keep`
+## or above, each into the choice the faction has the fewest men of (its army stays mixed; the first listed on a tie)
 ## among those the barracks allows. Returns how many troops were promoted.
 static func promote(c: Campaign, faction: int, city: int, keep: int) -> int:
 	var done := 0
 	var again := true
 	while again:
 		again = false
-		for key: String in GameData.UNITS:
-			var have: int = c.state.cities[city].garrison.get(key, 0)
-			var to := _thinnest(c, faction, city, key)
-			if have <= 0 or to == "":
+		for g: Dictionary in c.state.cities[city].garrison_regiments:
+			var to := _thinnest(c, faction, city, g.key)
+			if to == "" or c.state.factions[faction].gold - g.men * GameData.UNITS[g.key].up < keep:
 				continue
-			var n := mini(CampaignData.RECRUIT_BATCH, have)
-			if c.state.factions[faction].gold - n * GameData.UNITS[key].up < keep:
-				continue
-			var got := c.promote(city, key, n, to)
-			done += got
-			again = got > 0
+			var n: int = g.men
+			again = c.promote(city, g.id, to)
 			if again:
+				done += n
 				break # the counts changed: choose afresh
 	return done
 
@@ -479,8 +512,8 @@ static func _garrison_if_home(c: Campaign, id: int) -> void:
 	var m := muster(c, a.faction)
 	if m >= 0 and city != m:
 		return
-	for k: String in a.units.keys():
-		c.transfer(id, k, a.units[k], false)
+	for g: Dictionary in a.regiments.duplicate():
+		c.transfer(id, g.id, false)
 	c.state.armies.remove_at(i)
 
 
@@ -496,12 +529,12 @@ static func sortie_odds(
 	var ct: Dictionary = c.state.cities[city]
 	var st := BattleSetup.new()
 	st.defender = 1
-	var held: Dictionary = ct.garrison.duplicate()
+	var held := Regiments.counts(ct.garrison_regiments)
 	var held_hero := ""
 	for a: Dictionary in c.state.armies:
 		if a.node == ct.node and a.faction != faction:
-			for k: String in a.units:
-				held[k] = held.get(k, 0) + a.units[k]
+			for g: Dictionary in a.regiments:
+				held[g.key] = held.get(g.key, 0) + g.men
 			held_hero = held_hero if held_hero != "" else a.hero
 	st.sides = [
 		{ units = units, hero = hero, smithy = c.armour(faction) },
@@ -530,20 +563,24 @@ static func _threat_steps(c: Campaign, city: int, faction: int) -> int:
 		var steps := c.path(a.node, c.state.cities[city].node).size() - 1
 		if steps < 0 or steps > CampaignData.AI.threat_steps or (nearest >= 0 and steps >= nearest):
 			continue
-		if sortie_odds(c, a.faction, a.units, city, a.hero) >= CampaignData.AI.threat_odds:
+		if sortie_odds(c, a.faction, Regiments.counts(a.regiments), city, a.hero) >= CampaignData.AI.threat_odds:
 			nearest = steps
 	return nearest
 
 
-## The units a sortie from this garrison takes: all but keep_home of every key.
-static func _sortie_units(garrison: Dictionary) -> Dictionary:
-	var units := { }
-	for k: String in garrison.keys():
-		var home := 0 if GameData.place_of(GameData.UNITS[k].cls) == "rear" else roundi(garrison[k] * CampaignData.AI.keep_home) # engines and sappers go with the army
-		var sent: int = garrison[k] - home
-		if sent > 0:
-			units[k] = sent
-	return units
+## The regiments a sortie from this garrison takes: all but keep_home of every key, in whole regiments: one goes while
+## the men of its key left at home stay above keep_home less half that regiment (the home share rounds to the nearest
+## regiment, so a key of one regiment goes, as one of four leaves one).
+static func _sortie_regiments(garrison: Array) -> Array[Dictionary]:
+	var counts := Regiments.counts(garrison)
+	var total := counts.duplicate()
+	var out: Array[Dictionary] = []
+	for g: Dictionary in garrison:
+		var home := 0 if GameData.place_of(GameData.UNITS[g.key].cls) == "rear" else roundi(total[g.key] * CampaignData.AI.keep_home) # engines and sappers go with the army
+		if counts[g.key] - g.men > home - g.men / 2.0:
+			counts[g.key] -= g.men
+			out.append(g)
+	return out
 
 
 ## An army may still be raised: the faction is under its limit and a city of it could raise one (barracks; gold aside,
@@ -576,7 +613,7 @@ static func _sortie(c: Campaign, faction: int) -> void:
 	var from := -1
 	var most: int = CampaignData.AI.min_garrison - 1
 	for i in c.state.cities.size():
-		var n := Campaign.men(c.state.cities[i].garrison)
+		var n := Regiments.men(c.state.cities[i].garrison_regiments)
 		if (
 			c.state.cities[i].owner == faction and n > most
 			and (_idle_army(c, i) >= 0 or c.can_raise_army(i) == "") and _threat_steps(c, i, faction) < 0
@@ -586,7 +623,8 @@ static func _sortie(c: Campaign, faction: int) -> void:
 	if from < 0:
 		return
 	var id := _idle_army(c, from)
-	var units := _sortie_units(c.state.cities[from].garrison)
+	var sent := _sortie_regiments(c.state.cities[from].garrison_regiments)
+	var units := Regiments.counts(sent)
 	var hero := ""
 	var all := units.duplicate()
 	if id >= 0:
@@ -599,8 +637,8 @@ static func _sortie(c: Campaign, faction: int) -> void:
 		id = c.raise_army(from)
 	if id < 0:
 		return # cannot happen: `from` was picked by can_raise_army and nothing was spent since
-	for k: String in units:
-		c.transfer(id, k, units[k], true)
+	for g: Dictionary in sent:
+		c.transfer(id, g.id, true)
 	c.move_army(id, c.state.cities[target].node)
 
 
@@ -623,7 +661,7 @@ static func muster(c: Campaign, faction: int) -> int:
 	var most := -1
 	for i in c.state.cities.size():
 		var ct: Dictionary = c.state.cities[i]
-		if ct.owner == faction and ct.buildings.get("barracks", 0) >= 1 and Campaign.men(ct.garrison) > most:
+		if ct.owner == faction and ct.buildings.get("barracks", 0) >= 1 and Regiments.men(ct.garrison_regiments) > most:
 			best = i
-			most = Campaign.men(ct.garrison)
+			most = Regiments.men(ct.garrison_regiments)
 	return best

@@ -186,7 +186,7 @@ func _sync_marks() -> void:
 	_pips.clear()
 	var median := c.median_strength()
 	for a: Dictionary in c.state.armies:
-		_pips[a.id] = Campaign.pips_for(AutoResolve.strength(a.units, a.hero) / median if median > 0.0 else 1.0)
+		_pips[a.id] = Campaign.pips_for(AutoResolve.strength(Regiments.counts(a.regiments), a.hero) / median if median > 0.0 else 1.0)
 
 
 ## An army's strength pips as last worked out (see _sync_marks).
@@ -249,7 +249,7 @@ func lock(on: bool) -> void:
 ## What an army's marker says: exact for the faction whose turn it is, rounded ("about 700") for the others.
 func marker_text(army_id: int) -> String:
 	var a: Dictionary = c.state.armies[c.army_index(army_id)]
-	var n := _count(a.units)
+	var n := Regiments.men(a.regiments)
 	if a.faction == c.state.current:
 		return str(n)
 	return "about %d" % _rough(n)
@@ -1582,10 +1582,10 @@ func _update_panel() -> void:
 		_sub.text = _faction_name(ct.owner)
 		_sub.add_theme_color_override("font_color", _colour(ct.owner).darkened(0.45))
 		_update_buildings(ct)
-		var g := _count(ct.garrison)
+		var g := Regiments.men(ct.garrison_regiments)
 		if ct.owner == me:
-			_troop_cards(_garrison, ct.garrison, "", _colour(ct.owner))
-			_garrison_empty.visible = ct.garrison.is_empty()
+			_troop_cards(_garrison, ct.garrison_regiments, "", _colour(ct.owner))
+			_garrison_empty.visible = ct.garrison_regiments.is_empty()
 		else:
 			_garrison_empty.visible = false
 			_chip(
@@ -1652,14 +1652,13 @@ func _update_buildings(ct: Dictionary) -> void:
 		_building_row.tooltip_text = "Building %s: %d turns left" % [CampaignData.BUILDINGS[key].name, left]
 
 
-## Compact unit cards in the order of GameData.UNITS, one per troop type that has troops, in the colour of `col`.
-## `hero` (a unit key or "") is a card of one.
-func _troop_cards(parent: Node, units: Dictionary, hero: String, col: Color) -> void:
+## Compact unit cards, one per regiment in their order (phase E Task 16), in the colour of `col`: the men and a bar of
+## men over a full regiment. `hero` (a unit key or "") is a card of one first.
+func _troop_cards(parent: Node, regs: Array, hero: String, col: Color) -> void:
 	if hero != "":
 		_card(parent, hero, 1, col)
-	for key: String in GameData.UNITS:
-		if units.get(key, 0) > 0:
-			_card(parent, key, units[key], col)
+	for r: Dictionary in regs:
+		_card(parent, r.key, r.men, col)
 
 
 func _card(parent: Node, key: String, n: int, col: Color) -> UnitCard:
@@ -1668,8 +1667,9 @@ func _card(parent: Node, key: String, n: int, col: Color) -> UnitCard:
 	card.hover_light = false # it does nothing on a click: it must not look like a button
 	card.mouse_filter = Control.MOUSE_FILTER_PASS # a wheel over a card still scrolls the list
 	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	card.set_troop(GameData.UNITS[key].icon, n, 1.0, 0, col)
-	card.tooltip_text = "%s: %d" % [GameData.UNITS[key].name, n]
+	var full := Regiments.size_of(key)
+	card.set_troop(GameData.UNITS[key].icon, n, n / float(full), 0, col)
+	card.tooltip_text = "%s: %d" % [GameData.UNITS[key].name, n] + (" of %d" % full if full > 1 else "")
 	parent.add_child(card)
 	return card
 
@@ -1747,7 +1747,7 @@ func _army_block(id: int) -> void:
 	if a.faction != c.state.current:
 		_chip(f, "helm", marker_text(id), tip, Ink.INK, UiTheme.INK, "", "Troops")
 		return
-	_troop_cards(f, a.units, a.hero, col)
+	_troop_cards(f, a.regiments, a.hero, col)
 	_chip(
 		f,
 		"march",
@@ -1876,13 +1876,6 @@ func _colour(faction: int) -> Color:
 
 func _faction_name(faction: int) -> String:
 	return c.faction_name(faction)
-
-
-func _count(units: Dictionary) -> int:
-	var n := 0
-	for k in units:
-		n += units[k]
-	return n
 
 
 func _rough(n: int) -> int:

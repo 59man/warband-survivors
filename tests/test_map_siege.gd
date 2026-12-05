@@ -101,7 +101,7 @@ func test_the_besieger_sees_food_ladders_and_assault() -> void:
 
 func test_a_charger_lets_the_besieger_assault_at_once() -> void:
 	var c := _besieging()
-	c.state.armies[0].units = { charger = 5 }
+	c.state.armies[0].regiments = c.state.new_regiments({ charger = 5 })
 	var m := _map(c)
 	await _focus(m, TOWN)
 	T.ok(not m.assault_button().disabled, "an army that breaks walls may assault with no ladders")

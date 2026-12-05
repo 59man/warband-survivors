@@ -16,15 +16,44 @@ func count(units: Dictionary) -> int:
 	return n
 
 
+## The men per key of a regiment list (phase E: armies and garrisons hold regiments {id, key, men}).
+func _counts(regs: Array) -> Dictionary:
+	return Regiments.counts(regs)
+
+
+## Sets city `city`'s whole garrison / army `i` from unit counts (they become regiments).
+func _garrison(c: Campaign, city: int, units: Dictionary) -> void:
+	c.state.cities[city].garrison_regiments = c.state.new_regiments(units)
+
+
+func _army(c: Campaign, i: int, units: Dictionary) -> void:
+	c.state.armies[i].regiments = c.state.new_regiments(units)
+
+
+## Sets one key's men of a city's garrison, keeping the other keys.
+func _set_garrison(c: Campaign, city: int, key: String, n: int) -> void:
+	var u := Regiments.counts(c.state.cities[city].garrison_regiments)
+	u[key] = n
+	if n <= 0:
+		u.erase(key)
+	c.state.cities[city].garrison_regiments = c.state.new_regiments(u)
+
+
+## What the computer keeps back before a building: 10 men of its cheapest troop.
+func _batch(c: Campaign, f: int) -> int:
+	return CampaignAI._cheapest_batch(f, c)
+
+
 func test_ai_recruits_with_its_gold() -> void:
 	var c := Campaign.create(1)
-	var before := [count(c.state.cities[2].garrison), count(c.state.cities[3].garrison)]
+	var before := [count(_counts(c.state.cities[2].garrison_regiments)), count(_counts(c.state.cities[3].garrison_regiments))]
+	var cheapest: int = GameData.UNITS.swarm.cost * Regiments.size_of("swarm") # a whole regiment now (was a batch of 10)
+	c.state.factions[1].gold = cheapest
 	CampaignAI.recruit(c, 1)
 	T.eq(CampaignAI.muster(c, 1), 2, "setup: city 2 is the muster (equal garrisons, the lower index)")
-	T.ok(count(c.state.cities[2].garrison) > before[0], "the muster city grew")
-	T.eq(count(c.state.cities[3].garrison), before[1], "it takes the gold first: the second city did not grow")
-	var cheapest: int = GameData.UNITS.swarm.cost * CampaignData.RECRUIT_BATCH
-	T.ok(c.state.factions[1].gold < cheapest, "gold below the cheapest batch (%d)" % cheapest)
+	T.ok(count(_counts(c.state.cities[2].garrison_regiments)) > before[0], "the muster city grew")
+	T.eq(count(_counts(c.state.cities[3].garrison_regiments)), before[1], "it takes the gold first: the second city did not grow")
+	T.ok(c.state.factions[1].gold < cheapest, "gold below the cheapest regiment (%d)" % cheapest)
 	T.ok(c.state.factions[1].gold >= 0, "never overspent")
 
 
@@ -42,16 +71,16 @@ func test_attack_schedule_and_first_sortie() -> void:
 	var c := Campaign.create(1)
 	c.state.factions[1].gold = CampaignData.CAPTAIN_COST # the price of the sortie's captain, nothing to hire with
 	c.state.turn = CampaignData.AI.first_attack_turn
+	var sent := Regiments.counts(CampaignAI._sortie_regiments(c.state.cities[2].garrison_regiments)) # whole regiments, before the sortie takes them
 	CampaignAI.take_turn(c, 1)
 	var armies := dead_armies(c)
 	T.eq(armies.size(), 1, "one dead army on the first attack turn")
 	var a: Dictionary = armies[0]
 	T.eq(a.target, 1, "the empty ruin: the best odds there are")
 	T.eq(a.node, 6, "moved two steps at once")
-	var keep: float = CampaignData.AI.keep_home
-	T.eq(a.units.swarm, 600 - roundi(600 * keep), "all but keep_home of 600 sent")
-	T.eq(c.state.cities[2].garrison.swarm, roundi(600 * keep), "garrison dropped by 1 - keep_home")
-	T.eq(c.state.cities[2].garrison.shooter, roundi(60 * keep), "every key")
+	T.eq(_counts(a.regiments).get("swarm", 0), sent.get("swarm", 0), "all but keep_home in whole swarm regiments")
+	T.eq(_counts(c.state.cities[2].garrison_regiments).get("swarm", 0), 600 - sent.get("swarm", 0), "garrison dropped by the whole regiments")
+	T.eq(_counts(c.state.cities[2].garrison_regiments).get("shooter", 0), 60 - sent.get("shooter", 0), "every key")
 	# not on the off turn, and not while an army is out
 	c.state.turn += 1
 	CampaignAI.take_turn(c, 1)
@@ -81,7 +110,7 @@ func builder(gold: int, barracks: int, market: int, wall: int) -> Campaign:
 		smithy = 2,
 		wall = 2,
 	} # nothing left to build there (a town of five places: the sanctum and workshop are only wanted in the muster), and the best smithy for the faction
-	c.state.cities[3].garrison = { swarm = 100 } # the smaller garrison: city 2 is the muster once it has a barracks
+	c.state.cities[3].garrison_regiments = c.state.new_regiments({ swarm = 100 }) # the smaller garrison: city 2 is the muster once it has a barracks
 	c.state.cities[2].buildings = {
 		keep = 2,
 		barracks = barracks,
@@ -116,42 +145,45 @@ func test_ai_builds_the_sanctum_and_workshop_with_the_hiring_buildings() -> void
 ## Mages stop at AI.mage_share of the men, siege troops at AI.rams batches in the city (Ruling 15).
 func test_ai_caps_its_mages_and_its_rams() -> void:
 	var c := builder(100000, 2, 1, 1)
-	c.state.cities[2].garrison = { swarm = 400 }
+	_garrison(c, 2, { swarm = 400 })
 	c.state.cities[2].buildings.sanctum = 2
 	c.state.cities[2].buildings.workshop = 1
 	CampaignAI.recruit(c, 1)
 	var all := c.troops(1)
 	var mages: int = all.get("corpse_candle", 0) + all.get("rot_cantor", 0)
+	var gar := _counts(c.state.cities[2].garrison_regiments)
 	T.ok(mages > 0, "it hires some mages")
-	T.ok(mages <= CampaignData.AI.mage_share * Campaign.men(all) + 1, "but no more than %s of its men: %d of %d" % [CampaignData.AI.mage_share, mages, Campaign.men(all)])
-	T.ok(c.state.cities[2].garrison.get("gravedigger", 0) <= CampaignData.AI.rams * CampaignData.RECRUIT_BATCH, "at most two batches of sappers: %s" % [c.state.cities[2].garrison])
-	T.ok(c.state.cities[2].garrison.get("gravedigger", 0) > 0, "and some")
+	T.ok(mages <= CampaignData.AI.mage_share * Campaign.men(all) + Regiments.size_of("corpse_candle"), "but no more than %s of its men (a whole regiment): %d of %d" % [CampaignData.AI.mage_share, mages, Campaign.men(all)])
+	T.ok(gar.get("gravedigger", 0) <= CampaignData.AI.rams * Regiments.size_of("gravedigger"), "at most %d sapper regiments: %s" % [CampaignData.AI.rams, gar])
+	T.ok(gar.get("gravedigger", 0) > 0, "and some")
 
 
-## A sortie takes every engine and sapper of the garrison (and all but keep_home of the rest).
+## A sortie takes every engine and sapper of the garrison (and all but keep_home of the rest, in whole regiments).
 func test_a_sortie_takes_the_siege_troops_whole() -> void:
-	var units := CampaignAI._sortie_units({ swarm = 100, gravedigger = 20, rot_cantor = 2 })
-	T.eq(units.gravedigger, 20, "all the diggers")
-	T.eq(units.swarm, 75, "a quarter of the rest stays")
+	var c := Campaign.create(1)
+	var sent := Regiments.counts(CampaignAI._sortie_regiments(c.state.new_regiments({ swarm = 480, gravedigger = 20, rot_cantor = 2 })))
+	T.eq(sent.gravedigger, 20, "all the diggers (a rear class goes whole)")
+	T.eq(sent.swarm, 360, "three of the four swarm regiments; a quarter stays")
 
 
 func test_ai_builds_barracks_market_smithy_then_wall() -> void:
-	var c := builder(1000, 0, 0, 0)
+	var gold := 10000 # enough above the whole-regiment batch the computer keeps back
+	var c := builder(gold, 0, 0, 0)
 	c.state.cities[3].buildings.erase("barracks") # no barracks anywhere: no muster, so any city may build one
 	CampaignAI.build(c, 1)
 	T.eq(c.state.cities[2].building.get("key"), "barracks", "barracks first: the Dead hire from it")
-	T.eq(c.state.factions[1].gold, 1000 - 150 - 150, "paid level 1 in both cities (no muster yet)")
-	c = builder(1000, 1, 0, 0)
+	T.eq(c.state.factions[1].gold, gold - 150 - 150, "paid level 1 in both cities (no muster yet)")
+	c = builder(gold, 1, 0, 0)
 	CampaignAI.build(c, 1)
 	T.eq(c.state.cities[2].building.get("key"), "barracks", "level 2 next: the first promotion")
-	c = builder(1000, 2, 0, 0)
+	c = builder(gold, 2, 0, 0)
 	CampaignAI.build(c, 1)
 	T.eq(
 		c.state.cities[2].building.get("key"),
 		"market",
 		"level 2 is all the Dead hire and promote there: the market",
 	)
-	c = builder(1000, 2, 2, 0)
+	c = builder(gold, 2, 2, 0)
 	c.state.cities[3].buildings.erase("smithy")
 	c.state.cities[2].buildings.erase("smithy")
 	CampaignAI.build(c, 1)
@@ -160,26 +192,26 @@ func test_ai_builds_barracks_market_smithy_then_wall() -> void:
 		c.state.cities[3].building.is_empty(),
 		"one smithy at a time: its armour is the faction's best",
 	)
-	c = builder(1000, 2, 2, 0)
+	c = builder(gold, 2, 2, 0)
 	CampaignAI.build(c, 1)
 	T.eq(
 		c.state.cities[2].building.get("key"),
 		"wall",
 		"a smithy elsewhere already gives the armour: the wall",
 	)
-	c = builder(1000, 2, 2, 2)
+	c = builder(gold, 2, 2, 2)
 	CampaignAI.build(c, 1)
 	T.ok(c.state.cities[2].building.is_empty(), "nothing left to build")
-	T.eq(c.state.factions[1].gold, 1000, "nothing spent")
+	T.eq(c.state.factions[1].gold, gold, "nothing spent")
 
 
 ## A farm when the troops weigh near the support (CampaignData.AI.farm_near), not before.
 func test_ai_builds_a_farm_when_its_troops_near_the_support() -> void:
-	var c := builder(1000, 2, 2, 2)
+	var c := builder(10000, 2, 2, 2) # above the whole-regiment batch the computer keeps back
 	T.ok(c.feed(1) < CampaignData.AI.farm_near * c.support(1), "setup: well under the support")
 	CampaignAI.build(c, 1)
 	T.ok(c.state.cities[2].building.is_empty(), "no farm while the support is plenty")
-	c.state.cities[3].garrison.swarm = int(CampaignData.AI.farm_near * c.support(1) * 4.0) # a quarter of a troop each
+	_set_garrison(c, 3, "swarm", int(CampaignData.AI.farm_near * c.support(1) * 4.0)) # a quarter of a troop each
 	T.ok(c.feed(1) >= CampaignData.AI.farm_near * c.support(1), "setup: near the support")
 	CampaignAI.build(c, 1)
 	T.eq(c.state.cities[2].building.get("key"), "farm", "the farm")
@@ -189,15 +221,17 @@ func test_ai_builds_a_farm_when_its_troops_near_the_support() -> void:
 	T.eq(farms, 1, "one farm at a time")
 
 
-## The building it cannot pay yet is saved for: hiring leaves its price and a batch in the gold.
+## The building it cannot pay yet is saved for: hiring leaves its price and a whole regiment in the gold.
 func test_ai_saves_for_a_building_it_cannot_pay_yet() -> void:
-	var c := builder(450, 2, 1, 2) # market level 2: 250, and a batch of 80, and the captain's 200 kept back
-	var before: Dictionary = c.state.cities[2].garrison.duplicate()
+	var c := builder(100, 2, 1, 2)
+	var price: int = CampaignData.BUILDINGS.market.levels[1].cost + _batch(c, 1) + CampaignData.CAPTAIN_COST # market 2, a whole regiment and the captain's price kept back
+	c.state.factions[1].gold = price - 1
+	var before: Dictionary = _counts(c.state.cities[2].garrison_regiments)
 	CampaignAI.economy(c, 1)
 	T.ok(c.state.cities[2].building.is_empty(), "cannot build yet")
-	T.eq(c.state.factions[1].gold, 450, "and nothing is hired with the gold it needs")
-	T.eq(c.state.cities[2].garrison, before, "garrison unchanged")
-	c.state.factions[1].gold = 600
+	T.eq(c.state.factions[1].gold, price - 1, "and nothing is hired with the gold it needs")
+	T.eq(_counts(c.state.cities[2].garrison_regiments), before, "garrison unchanged")
+	c.state.factions[1].gold = price
 	CampaignAI.economy(c, 1)
 	T.eq(c.state.cities[2].building.get("key"), "market", "now it builds")
 
@@ -251,7 +285,7 @@ func test_ai_raises_a_second_army_when_allowed() -> void:
 	var c := Campaign.create(1)
 	c.state.armies.clear()
 	c.add_army(1, 6, { swarm = 300 }) # a Dead army out in the field, strong enough for walled Harrowgate
-	c.state.cities[0].garrison = { recruit = 10 } # a target for both, so neither stops and joins a garrison
+	c.state.cities[0].garrison_regiments = c.state.new_regiments({ recruit = 10 }) # a target for both, so neither stops and joins a garrison
 	c.state.cities[1].owner = 1 # the ruin is theirs already
 	c.state.factions[1].gold = CampaignData.CAPTAIN_COST
 	c.state.turn = CampaignData.AI.first_attack_turn
@@ -264,7 +298,7 @@ func test_ai_raises_no_army_it_cannot_fill() -> void:
 	var c := Campaign.create(1)
 	c.state.armies.clear()
 	for ct: Dictionary in c.state.cities:
-		ct.garrison = { swarm = CampaignData.AI.min_garrison - 1 }
+		ct.garrison_regiments = c.state.new_regiments({ swarm = CampaignData.AI.min_garrison - 1 })
 	sortie_turn(c)
 	T.eq(dead_armies(c).size(), 0, "garrisons under min_garrison send nobody")
 	# guard (green before this task too: the limit was already kept by _sortie_due)
@@ -292,7 +326,7 @@ func test_ai_reaches_keep_3_when_it_is_wanted() -> void:
 			smithy = 2,
 			wall = 2,
 		}
-	c.state.cities[3].garrison.swarm = 3000 # a quarter of a troop each: near the support of 1300
+	_set_garrison(c, 3, "swarm", 3000) # a quarter of a troop each: near the support of 1300
 	T.ok(c.feed(1) >= CampaignData.AI.farm_near * c.support(1), "setup: near the support")
 	for turn in 15:
 		CampaignAI.economy(c, 1)
@@ -306,8 +340,8 @@ func test_ai_reaches_keep_3_when_it_is_wanted() -> void:
 
 ## Once it saves for a building, no lower one spends the savings.
 func test_ai_saving_is_not_spent_on_a_lower_building() -> void:
-	var c := builder(300, 2, 1, 0) # market 2 (250 and a batch) is out of reach, the wall (200) would fit
-	T.eq(CampaignAI.build(c, 1), 250 + 80, "saves price and a batch")
+	var c := builder(300, 2, 1, 0) # market 2 (250 and a whole regiment) is out of reach, the wall (200) would fit
+	T.eq(CampaignAI.build(c, 1), CampaignData.BUILDINGS.market.levels[1].cost + _batch(c, 1), "saves price and the batch")
 	T.ok(c.state.cities[2].building.is_empty(), "no wall out of the savings")
 	T.eq(c.state.factions[1].gold, 300, "gold kept")
 
@@ -319,14 +353,14 @@ func test_ai_builds_a_farm_before_a_market_over_support() -> void:
 	c.state.cities[0].size = "city" # seven places: the hiring buildings (sanctum and workshop too, the workshop at 2 for the Mangonel) take five, two are free
 	c.state.cities[0].buildings = { keep = 2, barracks = 2, range = 1, stable = 2, sanctum = 2, workshop = 2, wall = 1 }
 	c.assign_places()
-	c.state.factions[0].gold = 1000
-	c.state.cities[0].garrison = { recruit = 100 }
+	c.state.factions[0].gold = 5000 # above the Humans' whole-regiment batch the computer keeps back
+	c.state.cities[0].garrison_regiments = c.state.new_regiments({ recruit = 100 })
 	T.ok(c.feed(0) < CampaignData.AI.farm_near * c.support(0), "setup: under the support")
 	CampaignAI.build(c, 0)
 	T.eq(c.state.cities[0].building.get("key"), "market", "under the support: the market")
 	c.state.cities[0].building = { }
-	c.state.factions[0].gold = 1000
-	c.state.cities[0].garrison = { recruit = 600 }
+	c.state.factions[0].gold = 5000
+	c.state.cities[0].garrison_regiments = c.state.new_regiments({ recruit = 600 })
 	T.ok(c.feed(0) >= CampaignData.AI.farm_near * c.support(0), "setup: over the support")
 	CampaignAI.build(c, 0)
 	T.eq(c.state.cities[0].building.get("key"), "farm", "over the support: the farm takes the place")
@@ -334,7 +368,7 @@ func test_ai_builds_a_farm_before_a_market_over_support() -> void:
 
 ## Saving cannot deadlock: a city that cannot take the farm (no free place, highest level) saves nothing, and the gold hires.
 func test_ai_saving_never_deadlocks() -> void:
-	var c := builder(1000, 2, 2, 2)
+	var c := builder(10000, 2, 2, 2) # above the whole-regiment batch the computer keeps back
 	T.eq(CampaignAI.build(c, 1), 0, "everything built: nothing to save for")
 	c.state.cities[2].buildings.farm = 3 # the highest level
 	c.state.cities[3].buildings = {
@@ -346,15 +380,15 @@ func test_ai_saving_never_deadlocks() -> void:
 		smithy = 2,
 		wall = 2,
 	} # five places, all held
-	c.state.cities[3].garrison.swarm = 3000
+	_set_garrison(c, 3, "swarm", 3000)
 	T.ok(c.feed(1) >= CampaignData.AI.farm_near * c.support(1), "setup: near the support")
 	T.ok(c.feed(1) < c.support(1), "setup: not over it")
 	T.eq(CampaignAI.build(c, 1), 0, "no farm can start: nothing to save for")
 	var muster := CampaignAI.muster(c, 1)
 	T.eq(muster, 3, "setup: the 3000 swarm city is the muster")
-	var before: int = Campaign.men(c.state.cities[muster].garrison)
+	var before: int = Regiments.men(c.state.cities[muster].garrison_regiments)
 	CampaignAI.economy(c, 1)
-	T.ok(Campaign.men(c.state.cities[muster].garrison) > before, "and the gold hires")
+	T.ok(Regiments.men(c.state.cities[muster].garrison_regiments) > before, "and the gold hires")
 
 
 ## No barracks anywhere (no muster, CampaignAI.muster is -1): the faction still wants one, or it could never hire again.
@@ -400,18 +434,18 @@ func test_troops_feed_upkeep_with_extra() -> void:
 	T.ok(c.feed(0) <= c.support(0), "setup: under the support")
 	T.eq(c.upkeep(0), ceili(base - 0.000001), "upkeep is the sum of the tens")
 	T.eq(c.upkeep(0, { }), c.upkeep(0), "empty extra: the same upkeep")
-	var garrison: Dictionary = c.state.cities[0].garrison.duplicate()
+	var garrison: Dictionary = _counts(c.state.cities[0].garrison_regiments)
 	var extra := { recruit = 100 }
 	T.eq(c.troops(0, extra).recruit, all.recruit + 100, "the extra men are counted")
 	T.eq(c.feed(0, extra), load + 100.0, "and weigh their food")
 	T.ok(c.upkeep(0, extra) > c.upkeep(0), "and cost upkeep")
-	T.eq(c.state.cities[0].garrison, garrison, "the state is untouched")
+	T.eq(_counts(c.state.cities[0].garrison_regiments), garrison, "the state is untouched")
 	T.eq(extra, { recruit = 100 }, "so is the extra")
 
 
 ## The Dead hire ranged troops and cavalry too: after the barracks the computer builds the range and the stable.
 func test_ai_builds_range_and_stable_for_the_troops_it_hires() -> void:
-	var c := builder(1000, 2, 0, 0)
+	var c := builder(10000, 2, 0, 0) # above the whole-regiment batch the computer keeps back
 	c.state.cities[2].buildings.erase("range")
 	c.state.cities[2].buildings.erase("stable")
 	CampaignAI.build(c, 1)
@@ -420,19 +454,19 @@ func test_ai_builds_range_and_stable_for_the_troops_it_hires() -> void:
 	c.state.cities[2].buildings.range = 1
 	CampaignAI.build(c, 1)
 	T.eq(c.state.cities[2].building.get("key"), "stable", "then the stable")
-	c = builder(1000, 2, 0, 0)
+	c = builder(10000, 2, 0, 0)
 	c.state.cities[2].buildings.range = 0
-	c.state.cities[2].garrison = { }
+	c.state.cities[2].garrison_regiments = c.state.new_regiments({ })
 	c.state.cities[3].buildings.erase("barracks") # so city 2 is the muster (the only city with a barracks)
-	c.state.factions[1].gold = 100
+	c.state.factions[1].gold = GameData.UNITS.swarm.cost * Regiments.size_of("swarm") # one whole swarm regiment
 	CampaignAI.recruit(c, 1)
-	T.eq(c.state.cities[2].garrison.get("shooter", 0), 0, "no range, no shooters")
-	T.ok(c.state.cities[2].garrison.get("swarm", 0) > 0, "the barracks still hires")
+	T.eq(_counts(c.state.cities[2].garrison_regiments).get("shooter", 0), 0, "no range, no shooters")
+	T.ok(_counts(c.state.cities[2].garrison_regiments).get("swarm", 0) > 0, "the barracks still hires")
 
 
 ## A city at keep 1 with every building at level 1 builds the keep, then (keep 2) the next level of the market.
 func test_ai_builds_the_keep_when_it_gates_the_next_level() -> void:
-	var c := builder(1000, 2, 1, 1)
+	var c := builder(10000, 2, 1, 1) # above the whole-regiment batch the computer keeps back
 	c.state.cities[2].buildings.keep = 1
 	CampaignAI.build(c, 1)
 	T.eq(c.state.cities[2].building.get("key"), "keep", "keep 1 caps market 2: the keep first")
@@ -440,32 +474,33 @@ func test_ai_builds_the_keep_when_it_gates_the_next_level() -> void:
 	c.state.cities[2].buildings.keep = 2
 	CampaignAI.build(c, 1)
 	T.eq(c.state.cities[2].building.get("key"), "market", "keep 2: market 2")
-	c = builder(1000, 2, 1, 1)
+	c = builder(10000, 2, 1, 1)
 	c.state.cities[2].buildings.keep = 1
 	c.state.cities[0].buildings = { keep = 1, barracks = 1, range = 1, stable = 1, market = 1, wall = 1 } # the Humans, a computer for once (stable 2 wants keep 2)
 	c.state.factions[0].controller = "ai"
-	c.state.factions[0].gold = 1000
+	c.state.factions[0].gold = 10000
 	CampaignAI.build(c, 0)
 	T.eq(c.state.cities[0].building.get("key"), "keep", "faction 0 as the computer builds its keep")
 
 
 func test_ai_keeps_a_recruit_batch_when_building() -> void:
-	var batch: int = GameData.UNITS.swarm.cost * CampaignData.RECRUIT_BATCH
+	var c := Campaign.create(1)
+	var batch: int = _batch(c, 1) # a whole regiment now (was a batch of 10)
 	var cost: int = CampaignData.BUILDINGS.market.levels[0].cost
-	var c := builder(cost + batch - 1, 2, 0, 2)
+	c = builder(cost + batch - 1, 2, 0, 2)
 	CampaignAI.build(c, 1)
-	T.ok(c.state.cities[2].building.is_empty(), "one gold short of cost + a batch: no building")
+	T.ok(c.state.cities[2].building.is_empty(), "one gold short of cost + a regiment: no building")
 	c = builder(cost + batch, 2, 0, 2)
 	CampaignAI.build(c, 1)
-	T.eq(c.state.cities[2].building.get("key"), "market", "cost + a batch: builds")
-	T.eq(c.state.factions[1].gold, batch, "one batch kept")
+	T.eq(c.state.cities[2].building.get("key"), "market", "cost + a regiment: builds")
+	T.eq(c.state.factions[1].gold, batch, "one regiment kept")
 
 
 func test_ai_takes_buildings_into_its_turn() -> void:
-	var c := builder(1000, 2, 0, 0)
+	var c := builder(10000, 2, 0, 0) # above the whole-regiment batch the computer keeps back
 	CampaignAI.take_turn(c, 1)
 	T.eq(c.state.cities[2].building.get("key"), "market", "take_turn builds")
-	T.ok(count(c.state.cities[2].garrison) > 640, "and still hires with the rest")
+	T.ok(count(_counts(c.state.cities[2].garrison_regiments)) > 640, "and still hires with the rest")
 
 
 ## The Dead may attack from node 2 (garrison 600 swarm, 60 shooters, 40 chargers); Harrowgate is far, the ruin near.
@@ -478,11 +513,11 @@ func sortie_turn(c: Campaign) -> void:
 func test_ai_picks_the_best_odds_not_the_nearest() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[1].owner = 0 # the ruin, nearest, held by a strong human garrison
-	c.state.cities[1].garrison = { spearman = 1500, archer = 500 }
+	c.state.cities[1].garrison_regiments = c.state.new_regiments({ spearman = 1500, archer = 500 })
 	c.state.armies.clear()
-	c.state.cities[0].garrison = { recruit = 10 } # weak
+	c.state.cities[0].garrison_regiments = c.state.new_regiments({ recruit = 10 }) # weak
 	# from Duskhallow: Vellmoor's road to Harrowgate runs through the ruin, which a march would have to fight first
-	c.state.cities[2].garrison = { swarm = 200 }
+	c.state.cities[2].garrison_regiments = c.state.new_regiments({ swarm = 200 })
 	sortie_turn(c)
 	var armies := dead_armies(c)
 	T.eq(armies.size(), 1, "attacks")
@@ -492,11 +527,11 @@ func test_ai_picks_the_best_odds_not_the_nearest() -> void:
 func test_ai_does_not_attack_below_the_odds() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[1].owner = 0
-	c.state.cities[1].garrison = { spearman = 1500, archer = 500 }
-	c.state.cities[0].garrison = { spearman = 1500, archer = 500 }
+	c.state.cities[1].garrison_regiments = c.state.new_regiments({ spearman = 1500, archer = 500 })
+	c.state.cities[0].garrison_regiments = c.state.new_regiments({ spearman = 1500, archer = 500 })
 	sortie_turn(c)
 	T.eq(dead_armies(c).size(), 0, "no army: every target is too strong")
-	T.eq(c.state.cities[2].garrison.swarm, 600, "garrison untouched")
+	T.eq(_counts(c.state.cities[2].garrison_regiments).swarm, 600, "garrison untouched")
 
 
 func test_ai_odds_use_the_attack_odds_of_the_data() -> void:
@@ -509,7 +544,7 @@ func test_ai_odds_use_the_attack_odds_of_the_data() -> void:
 		odds > CampaignData.AI.attack_odds,
 		"an undefended city is far above the threshold: %s" % odds,
 	)
-	c.state.cities[1].garrison = { spearman = 400, archer = 400 }
+	c.state.cities[1].garrison_regiments = c.state.new_regiments({ spearman = 400, archer = 400 })
 	T.ok(
 		CampaignAI.sortie_odds(c, 1, army, 1) < CampaignData.AI.attack_odds,
 		"a strong garrison is below it",
@@ -532,28 +567,28 @@ func test_ai_keeps_a_threatened_garrison_home() -> void:
 	c.state.armies[0].node = 7 # one road step from Vellmoor (node 2)
 	sortie_turn(c)
 	T.eq(
-		c.state.cities[2].garrison.swarm,
+		_counts(c.state.cities[2].garrison_regiments).swarm,
 		600,
 		"Vellmoor, with an army at its gate, keeps everyone",
 	)
 	var armies := dead_armies(c)
 	T.eq(armies.size(), 1, "the other city sends")
 	T.eq(armies[0].node != 2, true, "from Duskhallow")
-	T.ok(c.state.cities[3].garrison.swarm < 600, "its garrison dropped")
+	T.ok(_counts(c.state.cities[3].garrison_regiments).swarm < 600, "its garrison dropped")
 	# two steps away still counts, three do not, and a weak army at the gate does not
 	c = Campaign.create(1)
 	c.state.armies[0].node = 6 # 6 -> 7 -> 2
 	sortie_turn(c)
-	T.eq(c.state.cities[2].garrison.swarm, 600, "two road steps: threatened")
+	T.eq(_counts(c.state.cities[2].garrison_regiments).swarm, 600, "two road steps: threatened")
 	c = Campaign.create(1)
 	c.state.armies[0].node = 9 # 9 -> 3 -> 12 -> 2 (Duskhallow, one step off, keeps its garrison)
 	sortie_turn(c)
-	T.ok(c.state.cities[2].garrison.swarm < 600, "three road steps: free to send")
+	T.ok(_counts(c.state.cities[2].garrison_regiments).swarm < 600, "three road steps: free to send")
 	c = Campaign.create(1)
 	c.state.armies.clear()
 	c.add_army(0, 7, { spearman = 60 })
 	sortie_turn(c)
-	T.ok(c.state.cities[2].garrison.swarm < 600, "a weak army at the gate: free to send")
+	T.ok(_counts(c.state.cities[2].garrison_regiments).swarm < 600, "a weak army at the gate: free to send")
 
 
 func test_human_city_wins_a_tie() -> void:
@@ -568,7 +603,7 @@ func test_human_city_wins_a_tie() -> void:
 func test_dead_army_arrives() -> void:
 	var c := Campaign.create(1)
 	c.state.armies.clear() # Harrowgate is weak, so that the Dead's odds allow the siege
-	c.state.cities[0].garrison = { recruit = 10 }
+	c.state.cities[0].garrison_regiments = c.state.new_regiments({ recruit = 10 })
 	var took_ruin := false
 	for i in 30:
 		var r := c.advance()
@@ -634,7 +669,7 @@ func test_ai_data_for_sieges() -> void:
 func test_computer_army_besieges_a_walled_city_without_a_battle() -> void:
 	var c := computer_siege()
 	# since phase 6 Ruling 11 an army re-plans each turn and goes only at attack_odds: a garrison it may attack
-	c.state.cities[TOWN].garrison = { swarm = 200, shooter = 20 }
+	c.state.cities[TOWN].garrison_regiments = c.state.new_regiments({ swarm = 200, shooter = 20 })
 	CampaignAI.take_turn(c, 0)
 	T.eq(c.state.pending_battle, { }, "no battle")
 	T.eq(c.siege_of(TOWN).get("faction"), 0, "the Humans (as computer) besiege the town")
@@ -645,7 +680,7 @@ func test_computer_army_besieges_a_walled_city_without_a_battle() -> void:
 
 func test_computer_besieger_waits_without_ladders() -> void:
 	var c := besieging()
-	c.state.cities[TOWN].garrison = { swarm = 5 } # weak: only the ladders are missing
+	_garrison(c, TOWN, { swarm = 5 }) # weak: only the ladders are missing
 	CampaignAI.take_turn(c, 0)
 	T.eq(c.stats.assaults, 0, "no ladders, no assault")
 	T.ok(not c.siege_of(TOWN).is_empty(), "the siege goes on")
@@ -653,7 +688,7 @@ func test_computer_besieger_waits_without_ladders() -> void:
 
 func test_computer_besieger_assaults_with_ladders_and_odds() -> void:
 	var c := besieging()
-	c.state.cities[TOWN].garrison = { swarm = 5 }
+	_garrison(c, TOWN, { swarm = 5 })
 	ladders_ready(c)
 	CampaignAI.take_turn(c, 0)
 	T.eq(c.stats.assaults, 1, "storms")
@@ -665,8 +700,8 @@ func test_computer_besieger_waits_below_the_odds() -> void:
 	ladders_ready(c)
 	# Since phase 4 Task 3 (bows 50 to 90 m) the 230 men with 80 bows beat the start garrison of 700 (odds 2.0; fought: 135
 	# such men take a town of 600), so the garrison here is half as big again (odds 0.96).
-	c.state.cities[TOWN].garrison = { swarm = 900, shooter = 90, charger = 60 }
-	var odds := CampaignAI.sortie_odds(c, 0, c.state.armies[0].units, TOWN)
+	_garrison(c, TOWN, { swarm = 900, shooter = 90, charger = 60 })
+	var odds := CampaignAI.sortie_odds(c, 0, Regiments.counts(c.state.armies[0].regiments), TOWN)
 	T.ok(odds < CampaignData.AI.assault_odds, "setup: odds %s are below the threshold" % odds)
 	CampaignAI.take_turn(c, 0)
 	T.eq(c.stats.assaults, 0, "waits")
@@ -678,7 +713,7 @@ func test_computer_assaults_when_the_city_starves() -> void:
 	var c := besieging()
 	ladders_ready(c)
 	c.state.cities[TOWN].food = 0
-	c.state.cities[TOWN].garrison = { swarm = 20, shooter = 2 }
+	_garrison(c, TOWN, { swarm = 20, shooter = 2 })
 	CampaignAI.take_turn(c, 0)
 	T.eq(c.stats.assaults, 1, "storms the starved city")
 
@@ -686,7 +721,7 @@ func test_computer_assaults_when_the_city_starves() -> void:
 func test_computer_lifts_a_siege_when_worn_down() -> void:
 	var c := besieging()
 	ladders_ready(c)
-	c.state.armies[0].units = { spearman = 10 } # a tenth of what it came with
+	c.state.armies[0].regiments = c.state.new_regiments({ spearman = 10 }) # a tenth of what it came with
 	CampaignAI.take_turn(c, 0)
 	T.eq(c.besieged_city(0), -1, "the siege is lifted")
 	T.eq(c.siege_of(TOWN), { }, "the city is free")
@@ -697,11 +732,9 @@ func test_computer_lifts_a_siege_when_worn_down() -> void:
 
 func test_computer_keeps_besieging_when_not_worn_down() -> void:
 	var c := besieging()
-	var n := 0
-	for k: String in c.state.armies[0].units:
-		n += c.state.armies[0].units[k]
+	var n := Regiments.men(c.state.armies[0].regiments)
 	var keep := ceili(n * (CampaignData.AI.give_up_share + 0.1))
-	c.state.armies[0].units = { spearman = keep }
+	c.state.armies[0].regiments = c.state.new_regiments({ spearman = keep })
 	CampaignAI.take_turn(c, 0)
 	T.eq(c.besieged_city(0), TOWN, "above the give-up share: stays")
 
@@ -711,7 +744,7 @@ func test_charger_army_assaults_on_the_turn_it_arrives() -> void:
 	for f in c.state.factions:
 		f.controller = "ai"
 	c.state.armies.clear()
-	c.state.cities[0].garrison = { recruit = 5 } # Harrowgate, walled, nearly empty
+	c.state.cities[0].garrison_regiments = c.state.new_regiments({ recruit = 5 }) # Harrowgate, walled, nearly empty
 	var path := c.path(2, 0)
 	var id := c.add_army(1, path[path.size() - 2], { swarm = 300, charger = 40 })
 	c.state.armies[c.army_index(id)].target = 0
@@ -723,7 +756,7 @@ func test_charger_army_assaults_on_the_turn_it_arrives() -> void:
 
 func test_computer_defender_sallies_with_strong_odds() -> void:
 	var c := besieging()
-	c.state.armies[0].units = { recruit = 10 } # a token besieger
+	c.state.armies[0].regiments = c.state.new_regiments({ recruit = 10 }) # a token besieger
 	c.state.current = 1
 	CampaignAI.take_turn(c, 1)
 	T.eq(c.stats.sallies, 1, "the Dead sally")
@@ -731,7 +764,7 @@ func test_computer_defender_sallies_with_strong_odds() -> void:
 
 func test_computer_defender_does_not_sally_with_weak_odds() -> void:
 	var c := besieging()
-	c.state.armies[0].units = { spearman = 5000 }
+	c.state.armies[0].regiments = c.state.new_regiments({ spearman = 5000 })
 	c.state.current = 1
 	CampaignAI.take_turn(c, 1)
 	T.eq(c.stats.sallies, 0, "waits behind the walls")
@@ -747,7 +780,7 @@ func test_computer_humans_sally_too() -> void:
 	var id := c.add_army(1, path[path.size() - 2], { swarm = 60 })
 	c.move_army(id, 0)
 	T.eq(c.siege_of(0).get("faction"), 1, "the Dead besiege Harrowgate")
-	c.state.cities[0].garrison = { spearman = 400, archer = 200 }
+	c.state.cities[0].garrison_regiments = c.state.new_regiments({ spearman = 400, archer = 200 })
 	c.state.current = 0
 	CampaignAI.take_turn(c, 0)
 	T.eq(c.stats.sallies, 1, "faction 0 as computer sallies")
@@ -755,9 +788,7 @@ func test_computer_humans_sally_too() -> void:
 
 func test_siege_remembers_what_it_started_with() -> void:
 	var c := besieging()
-	var n := 0
-	for k: String in c.state.armies[0].units:
-		n += c.state.armies[0].units[k]
+	var n := Regiments.men(c.state.armies[0].regiments)
 	T.eq(c.siege_of(TOWN).men, n, "the siege keeps the starting strength")
 
 
@@ -780,27 +811,27 @@ func test_a_conquering_army_does_not_stay_in_a_village_without_barracks() -> voi
 	T.ok(best >= 0, "setup: a neutral city")
 	for i in c.state.cities.size():
 		if c.state.cities[i].owner == -1:
-			c.state.cities[i].garrison = { } if i == best else { spearman = 5000 }
+			c.state.cities[i].garrison_regiments = c.state.new_regiments({ } if i == best else { spearman = 5000 })
 	a.node = c._neighbours(c.state.cities[best].node)[0]
-	var men := Campaign.men(a.units)
+	var men := Regiments.men(a.regiments)
 	CampaignAI.take_turn(c, 1)
 	T.eq(c.state.cities[best].owner, 1, "the army took the village")
 	T.ok(c.army_index(a.id) >= 0, "the army is still an army")
-	T.eq(Campaign.men(c.state.cities[best].garrison), 0, "it did not join the village's garrison")
+	T.eq(Regiments.men(c.state.cities[best].garrison_regiments), 0, "it did not join the village's garrison")
 	T.ok(CampaignAI.muster(c, 1) != best, "the village is not the muster")
 	for i in 6:
 		c.state.turn += 1
 		for army: Dictionary in c.state.armies:
 			army.moves_left = CampaignData.ARMY_MOVES
 		CampaignAI.take_turn(c, 1)
-	T.ok(Campaign.men(c.state.cities[best].garrison) < men, "the men did not get stuck in the village")
+	T.ok(Regiments.men(c.state.cities[best].garrison_regiments) < men, "the men did not get stuck in the village")
 	var held := 0
 	var m := CampaignAI.muster(c, 1)
 	if m >= 0:
-		held = Campaign.men(c.state.cities[m].garrison)
+		held = Regiments.men(c.state.cities[m].garrison_regiments)
 	for army: Dictionary in c.state.armies:
 		if army.faction == 1:
-			held += Campaign.men(army.units)
+			held += Regiments.men(army.regiments)
 	T.ok(held >= men, "the muster and the armies hold the men")
 
 
@@ -809,3 +840,39 @@ func test_ai_wants_the_barracks_for_the_first_promotion() -> void:
 	var c := Campaign.create(1)
 	for f: int in c.state.factions.size():
 		T.eq(CampaignAI._hired_level(c, f, "barracks"), 2, "faction %d" % f)
+
+
+## Phase E Task 15: the computer hires whole regiments at the price x size, and keeps its gold while it cannot pay one.
+func test_ai_hires_regiments() -> void:
+	var c := builder(5000, 2, 2, 2)
+	var before: int = c.state.cities[2].garrison_regiments.size()
+	c.state.factions[1].gold = 5 # under the price of every whole regiment
+	CampaignAI.recruit(c, 1)
+	T.eq(c.state.cities[2].garrison_regiments.size(), before, "short of a regiment: nothing hired")
+	T.eq(c.state.factions[1].gold, 5, "the gold is kept")
+	c.state.factions[1].gold = 2000
+	CampaignAI.recruit(c, 1)
+	var hired: Array = c.state.cities[2].garrison_regiments.slice(before)
+	T.ok(not hired.is_empty(), "with the gold for regiments it hires")
+	var paid := 0
+	for g: Dictionary in hired:
+		T.eq(g.men, Regiments.size_of(g.key), "%s: a full regiment" % g.key)
+		paid += g.men * GameData.UNITS[g.key].cost
+	T.eq(c.state.factions[1].gold, 2000 - paid, "paid the price x size of each")
+
+
+## Phase E Task 15: two regiments of a key in one place that fit into one are merged; a pair that does not fit, and a
+## pair of different keys, stay.
+func test_ai_merges_half_empty() -> void:
+	var c := Campaign.create(1)
+	var full := Regiments.size_of("swarm")
+	var g: Array = c.state.cities[2].garrison_regiments
+	g.clear()
+	g.append_array(c.state.new_regiments({ swarm = full / 4 }))
+	g.append_array(c.state.new_regiments({ swarm = full / 2 }))
+	g.append_array(c.state.new_regiments({ shooter = 5 }))
+	g.append_array(c.state.new_regiments({ swarm = full * 3 / 4 }))
+	T.eq(CampaignAI.merge_regiments(c, 1), 1, "the quarter joins the half; three quarters and the rest do not fit")
+	T.eq(Regiments.counts(g), { swarm = full * 3 / 2, shooter = 5 }, "no man lost")
+	T.eq(g.size(), 3, "three regiments left")
+	T.eq(CampaignAI.merge_regiments(c, 1), 0, "nothing more to merge")

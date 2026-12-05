@@ -54,10 +54,14 @@ func _initialize() -> void:
 		ct.buildings.barracks = 2
 		ct.buildings.range = 1
 		ct.buildings.stable = 2
+		var gar := { }
+		var army := { }
 		for k: String in GameData.UNITS:
 			if k != "hero" and GameData.UNITS[k].has("icon"):
-				ct.garrison[k] = 1234
-				camp.state.armies[0].units[k] = 4321
+				gar[k] = 1234
+				army[k] = 4321
+		ct.garrison_regiments = camp.state.new_regiments(gar)
+		camp.state.armies[0].regiments = camp.state.new_regiments(army)
 	var screen := CityScreen.new()
 	root.add_child(screen)
 	await process_frame # focus needs the screen in the tree

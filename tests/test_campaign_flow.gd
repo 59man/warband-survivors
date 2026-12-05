@@ -55,7 +55,7 @@ func _siege() -> Campaign:
 ## The human army (100 x `mine` swarm, no hero) attacks a Dead army of 100 swarm on node 4: odds are `mine`.
 func _field(mine: int) -> Campaign:
 	var c := Campaign.create(1)
-	c.state.armies[0].units = { swarm = 100 * mine }
+	c.state.armies[0].regiments = c.state.new_regiments({ swarm = 100 * mine })
 	c.state.armies[0].hero = ""
 	c.add_army(1, 4, { swarm = 100 })
 	c.move_army(c.state.armies[0].id, 4)

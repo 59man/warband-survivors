@@ -238,3 +238,102 @@
   from 30 m 4371 hp, from 5 m 563 hp (x7.8; Ruling 13 wants >= x1.5). Task 11 re-measures with the exit test.
 - Re-pinned hashes: test_classes mirror 610900686 -> 1375979674; test_effects CRY_HASHES last_stand 3584705601 ->
   3462865162, field 109829247 -> 248554841.
+
+## Task 13: campaign state as regiments, save conversion
+
+- State: an army's `regiments` and a city's `garrison_regiments` are lists of `{id, key, men}`; `CampaignState.next_regiment`
+  numbers them over every army and garrison; `new_regiments(counts)` cuts counts with `Regiments.from_counts` and gives
+  ids. `add_city` / `add_army` (state and `Campaign.add_army`) still take counts (START, HOME, NEUTRAL_GARRISON, tests) and
+  convert them. `from_dict` runs `migrate_regiments` first, so saves 3 to 6 load as regiments. `SAVE_VERSION` 7, fixture
+  `tests/saves/v7.save`.
+- Recruit: one full regiment (`Regiments.size_of`) at cost x size. `Campaign.batch` and `RECRUIT_BATCH` stay only for the
+  quick battle army builder until Task 16 (it still buys batches). The help lists the men a regiment of every hired type.
+- `transfer(army, rid, to_army) -> bool` and `promote(city, rid, to) -> bool` move or promote one whole regiment; promote
+  costs up x men, all or nothing. A target with smaller regiments (tier 3: 40 or 30) cuts the men into the fewest that
+  hold them (`Regiments.split`); the first keeps the id. The plan did not say; this keeps every regiment within its size.
+- Upkeep, feed, support and troops sum the regiments per key (same numbers as before for the same men:
+  `test_upkeep_unchanged_for_same_men`). Desertion, siege attrition and starvation keep their per-key amounts and take
+  them with `Regiments.take_losses` (from the fullest regiment of the key).
+- Battle hand-over: `_base_setup` gives each side `regiments` with the campaign ids (and `units` = their counts);
+  `BattleSim.result()` fills `BattleResult.regiment_losses` (per side, id to men lost; the only sim edit: three lines), and
+  `AutoResolve.resolve` fills it with `Regiments.losses_of` (the per-key losses taken from the fullest regiments).
+  `apply_result` maps back per regiment id: men x (shown - shown lost) / shown, a regiment at 0 is gone. A result without
+  `regiment_losses` (hand-built in tests, the campaign shot props) gets them from its survivors with `losses_of`.
+- Computer (minimum until Task 15): counts read through `Regiments.counts`; it promotes whole regiments, garrisons an idle
+  army regiment by regiment, and a sortie takes whole regiments while keep_home of each key stays (`_sortie_regiments`),
+  so it sends a little less than before. Its hire price is a regiment's.
+- Screens (minimum until Task 16): the city strips and map panel show one card per key (a counts view); a strip click
+  moves the first regiment of that key, Shift-click all of them; a Promote plate promotes the first garrison regiment of
+  the key; recruit cards show "+size" and the regiment's price.
+- Open for Task 15: a regiment costs 60 x the hire price (a swarm regiment 960 g, recruits 1200 g), so in the scripted
+  campaign seed 1 neither side hires in its 10 turns (`recruited=humans:0,dead:0`; Dead win on turn 10, baseline 7). The
+  computer's build reserve (`_cheapest_batch`) is now a whole regiment, so it builds slower: `test_ai_reaches_keep_3` was
+  given 40 turns instead of 15. Refill (Task 14) and the regiment AI (Task 15) are where this gets tuned.
+- Tests: new `tests/test_campaign_regiments.gd` (5: recruit, transfer, promote, battle losses per regiment incl. the sim's
+  per-id dead, upkeep unchanged for the same men); `test_old_saves_become_regiments` (test_save_regiments) skips v7 on;
+  test_save_versions checks loaded garrisons are regiments. 18 campaign test files moved to regiments by `oc-agent`
+  (OpenCode + deepseek-v4.1-flash, one run, all green, reviewed): counts read through `Regiments.counts`, hire, move and
+  promote checks by whole regiment.
+
+## Task 14: refill and merge (oc-agent, reviewed)
+- Built by `oc-agent` (OpenCode + deepseek-v4.1-flash) from an exact brief in one run: `Campaign.refill` (in `_new_round` after
+  upkeep), `Campaign.merge`, `CampaignData.REFILL_SHARE` 0.25, `tests/test_refill.gd`. `can_recruit`'s building checks moved
+  to `_hires` so refill and recruit share them.
+- `test_upkeep.gd::test_income_minus_upkeep` now uses 120 recruits (two full regiments): 100 men make a 50 + 50 pair that the
+  start-of-round refill tops up, which is the new rule, not a bug.
+- Review fix (controller): the worker ran only its own tests; the campaign tests showed a starving besieged garrison
+  refilling itself (`test_campaign_siege` starvation tests). No refill in a besieged city now, as no gate repair under
+  siege; `test_no_refill_under_siege`.
+
+## Task 15: the computer's campaign turn with regiments
+- Most of the regiment plumbing was in since Task 13 (counts through `Regiments.counts`, whole-regiment hires at price x size,
+  `promote` of a whole regiment into the thinnest choice, `_capped` mage and ram caps in regiments, `_sortie_regiments`).
+  New here: `CampaignAI.merge_regiments(c, faction)` (called in `economy` before hiring): in every own garrison and army the
+  two smallest regiments of a key merge (`Campaign.merge`) while their men together fit one full regiment; a merge that only
+  moves men between two regiments is not done (upkeep and refill count men).
+- Hiring: the computer hires a whole regiment when it can pay one and otherwise keeps its gold (saves). Campaign.refill tops the
+  mauled ones up. The computer pays the same price as a person.
+- Pace (the Task 13 open item): the problem was the build reserve `_cheapest_batch`, a whole regiment (swarm 960 g), held back
+  before every building, so buildings waited for turns (`test_ai_reaches_keep_3` needed 40). It is back to 10 men of the
+  cheapest troop (`RECRUIT_BATCH`; a small regiment its whole size): buildings go first as before, and gold gathers for a
+  regiment once the wanted ones stand. `test_ai_reaches_keep_3_when_it_is_wanted` is back to 15 turns (green). No `data/` change.
+  Measured (generated small map, bot Humans, `--size=small`): seed 1 Dead hire 1476 men in 40 turns (before phase E: 1832),
+  Humans 76 (166); both end turn 40, winner Dead; seed 2 Humans win turn 30 as before. The Dead (income 180 to 290 a turn) pay
+  a swarm regiment (960 g) about every 5 to 8 turns; the Humans (income 90) a recruit regiment (1200 g) about every 13 turns:
+  that is the price rule (price x size, design 6.4), not the AI. Owner may want more income or cheaper regiments; not changed.
+- `_sortie_regiments`: the share left at home rounds to the nearest regiment (a key goes while the men left stay above
+  keep_home less half that regiment) and is figured on the garrison's total, not the shrinking rest. Before, a key of one
+  regiment (the Dead's 30 shooters, 20 chargers) never left home, four swarm regiments sent three (still do), now every key goes.
+- Tests: `test_ai_hires_regiments`, `test_ai_merges_half_empty` (test_campaign_ai.gd); `test_computer_pays_for_its_sortie` uses
+  the Dead's whole swarm regiment as the batch.
+- Scripted campaign, fixed map, seeds 1 to 3: each ends turn 7, winner Dead (faction 1), `recruited=humans:0,dead:0` (nobody can
+  pay a regiment in 7 turns: the Dead start with 300 g; same turn and winner as the pre-phase-E baseline).
+
+## Task 16: campaign screens with regiments
+- `ui/city_screen.gd`: recruit cards already showed "+size" and the regiment price (Task 13). The garrison and army strips are now one
+  `UnitCard` per regiment (`_gar_cards` / `_army_cards` keyed by regiment id; men as the number, men over full as the bar, tooltip
+  "n of full men"). A click moves that regiment (`Campaign.transfer`); Shift-click moves every regiment of its type from that side. Under
+  each card a Merge plate (shown while the regiment is below full and a mate of its type stands in the same strip; it takes the smallest
+  mate, `Campaign.merge`), and in the garrison a Promote plate per choice (`Campaign.promote`, the whole regiment). A card whose regiment
+  was promoted to another type is rebuilt (the key is kept in its meta). Test helpers: `regiment_card(rid)`, `promote_plate_of(rid, to)`,
+  `merge_plate(rid)`; `garrison_card(key)` / `army_card(key)` / `promote_plate(key)` give the first regiment of that type. The garrison
+  column is 1.5 x wider than the army column (cells are wider with Promote plates).
+- `ui/map_screen.gd`: the side panel's garrison and army show a compact card per regiment (bar = men over full).
+- `campaign/campaign.gd`: `battle_regiments()` (what each side brings, regiment by regiment) and `apply_result` returns `regiments`
+  (per side `{id, key, men, lost}`) for the result cards. Nothing else in the campaign changed.
+- `game/campaign_scene.gd`: the pre-battle and result panels show a card per regiment, the result ones with "-n" (`set_loss`). Past
+  `ROW_CARDS` (10) a side's cards shrink to compact ones; past `MAX_CARDS` (28 regiments) the regiments of one type share a card
+  (`_by_type`): the panel must fit 1280x800 (the existing every-type test has 12345 men of each type, about 3000 regiments).
+- `ui/campaign_help.gd`: the garrison page describes regiment cards, refill in towns (a quarter of a full regiment a turn at the hire
+  price, not under siege), Merge and Promote per regiment.
+- `game/army_builder.gd`: checked, nothing to redo (c8d7c5f buys whole regiments, `test_builder_buys_whole_regiments` is in it).
+- Tests: new `test_city_moves_regiment_by_click`, `test_merge_plate_pours_the_smallest_mate_in`, `test_promote_plate_per_regiment`
+  (test_city_screen), `test_result_panel_per_regiment` (test_battle_panel), `test_the_garrison_has_a_card_per_regiment`
+  (test_map_panel). Changed with a "phase E Task 16" comment: test_city_screen (strip keyed by regiment id; the card of the hired
+  regiment), test_battle_panel (`_shown` adds the men of a type; a card per regiment). `test_map_clicks` needed no change.
+- Mouse-only controls (Shift-click, Merge) are listed in `docs/decisions.md` "Gamepad deferred to phase 11".
+- Screenshots (1280x800, `xvfb-run ... --campaign-shot=build/shots/t16 --battle-panels`, files `build/shots/t16_*.png`): `_city_panel`
+  (strips with a Merge and Promote plates), `_map` (compact cards per regiment), `_battle_field` and `_result_victory` /
+  `_result_defeat` (a card per regiment, 44 + 43 + 43 recruits with their own "-n"), `_help4` (the garrison help page).
+- Open: a big army shows many cards (the town strips scroll; the map panel wraps); no "merge all" plate; Merge always takes the smallest
+  mate (no choice of which).

@@ -152,8 +152,8 @@ static func pages() -> Array[String]:
 				classes.append(cls)
 		if not classes.is_empty():
 			hires.append("the %s hires %s troops" % [String(CampaignData.BUILDINGS[key].name).to_lower(), " and ".join(classes)])
-	t += "The garrison panel: the cards on top hire a batch of that type for the price shown (%s; a card that cannot be hired says why when you hover it: %s; each at the level the reason names). Under them the garrison is on the left and the army standing here on the right, one card per troop type. Click a card to move ten of that type to the other side, Shift-click to move all of them. A Promote plate under a garrison card turns ten of that type into the type above it; a type with two choices has a plate for each, named after its target, at the same price (it is in the tooltip), so you choose how the army grows. %s Raise an army (%d gold, a city with barracks) puts a new army led by a captain in the town: move troops into it (it cannot march empty), or it disbands when your turn ends. A faction may have one army more than the cities it holds; every faction, the computer too, raises armies by the same rule. With several of your armies in the town, the list beside the Army heading picks the one shown. Without the mouse: arrows choose a card, %s uses it (ten at a time), %s or %s closes the panel.\n" % [
-		_batches(),
+	t += "The garrison panel: the cards on top hire a whole regiment of that type for the price shown, the hire price a man (%s; a card that cannot be hired says why when you hover it: %s; each at the level the reason names). Under them the garrison is on the left and the army standing here on the right, one card per regiment: its men are the number and the bar shows how full it is. Click a card to move that regiment to the other side, Shift-click to move every regiment of that type. A mauled regiment in a town that has the building which hires its type gets men back at the start of each of your turns, a quarter of a full regiment, at the hire price a man while the gold lasts (not in a besieged town). A Merge plate under a regiment that is not full, when another of its type stands in the same list, pours the smallest other one into it, so half-empty regiments become one. A Promote plate under a garrison card turns that whole regiment into the type above it, at its promotion price a man; a type with two choices has a plate for each, named after its target, at the same price (it is in the tooltip), so you choose how the army grows. %s Raise an army (%d gold, a city with barracks) puts a new army led by a captain in the town: move troops into it (it cannot march empty), or it disbands when your turn ends. A faction may have one army more than the cities it holds; every faction, the computer too, raises armies by the same rule. With several of your armies in the town, the list beside the Army heading picks the one shown. Without the mouse: arrows choose a card, %s uses it (one regiment), %s or %s closes the panel.\n" % [
+		_regiments(),
 		", ".join(hires),
 		_tiers(),
 		CampaignData.CAPTAIN_COST,
@@ -206,13 +206,13 @@ static func _siege_units() -> String:
 	return t + "\n" if t != "" else ""
 
 
-## The batch sizes that differ from CampaignData.RECRUIT_BATCH, per hired type from its `batch` ("Ram 1").
-static func _batches() -> String:
-	var parts: Array[String] = ["troops %d at a time" % CampaignData.RECRUIT_BATCH]
-	for u: Dictionary in GameData.UNITS.values():
-		if u.has("recruit") and _in_campaign(u) and u.get("batch", CampaignData.RECRUIT_BATCH) != CampaignData.RECRUIT_BATCH:
-			parts.append("%s %d" % [u.name, u.batch]) # per type: a class may mix batches (Ram 1, Gravedigger 10)
-	return ", ".join(parts)
+## The men in a regiment of each hired type (Regiments.size_of): "men a regiment: Recruit 60, ..., Ram 1".
+static func _regiments() -> String:
+	var parts: Array[String] = []
+	for k: String in GameData.UNITS:
+		if GameData.UNITS[k].has("recruit") and _in_campaign(GameData.UNITS[k]):
+			parts.append("%s %d" % [GameData.UNITS[k].name, Regiments.size_of(k)])
+	return "men a regiment: " + ", ".join(parts)
 
 
 ## The tier rule (phase 7 Ruling 6): a promotion to tier t needs a barracks of level t.

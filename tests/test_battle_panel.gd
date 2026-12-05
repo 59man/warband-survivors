@@ -38,7 +38,7 @@ func _reset_statics() -> void:
 ## The human army (mixed types, no hero) attacks a Dead army of two types on node 4 (a forest).
 func _field() -> Campaign:
 	var c := Campaign.create(1)
-	c.state.armies[0].units = { recruit = 30, hunter = 12, squire = 5 }
+	c.state.armies[0].regiments = c.state.new_regiments({ recruit = 30, hunter = 12, squire = 5 })
 	c.state.armies[0].hero = ""
 	c.add_army(1, 4, { swarm = 100, shooter = 20 })
 	c.move_army(c.state.armies[0].id, 4)
@@ -52,10 +52,11 @@ func _scene(c: Campaign) -> CampaignScene:
 	return s
 
 
+## Men shown per troop icon (phase E Task 16: the cards are regiments, so the men of one type add up).
 func _shown(s: CampaignScene, side: int) -> Dictionary:
 	var out := { }
 	for card in s.cards(side):
-		out[card.kind] = card.count
+		out[card.kind] = out.get(card.kind, 0) + card.count
 	return out
 
 
@@ -82,9 +83,9 @@ func test_a_siege_defender_counts_army_and_garrison() -> void:
 	c.move_army(c.add_army(1, 4, { swarm = 300 }), 0)
 	T.storm(c, 0)
 	var want := { }
-	for pool: Dictionary in c._battle_sides()[1].pools:
-		for k: String in pool:
-			want[GameData.UNITS[k].icon] = want.get(GameData.UNITS[k].icon, 0) + pool[k]
+	for pool: Array in c._battle_sides()[1].pools:
+		for g: Dictionary in pool:
+			want[GameData.UNITS[g.key].icon] = want.get(GameData.UNITS[g.key].icon, 0) + g.men
 	var s := _scene(c)
 	T.eq(_shown(s, 1), want, "army plus garrison, merged per type")
 	T.eq(_shown(s, 0), _icons({ swarm = 300 }), "the besiegers")
@@ -139,7 +140,7 @@ func test_result_cards_show_losses_equal_start_minus_end() -> void:
 	var s := _scene(c)
 	T.ok(s.flow_a.text == "Continue", "the result panel")
 	for i in 2:
-		T.eq(s.cards(i).size(), setup.sides[i].units.size(), "a card per type, side %d" % i)
+		T.eq(s.cards(i).size(), BattleSetup.regiments_of(setup.sides[i]).size(), "a card per regiment, side %d" % i) # phase E Task 16
 		for card in s.cards(i):
 			var key := ""
 			for k: String in setup.sides[i].units:
@@ -150,6 +151,35 @@ func test_result_cards_show_losses_equal_start_minus_end() -> void:
 			T.eq(card.count, end, "%s: survivors on the card" % key)
 			T.eq(card.loss_text(), "-%d" % (start - end), "%s: loss is start minus end" % key)
 			T.near(card.strength, end / float(start), 0.001, "%s: the bar is the survivors" % key)
+
+
+## phase E Task 16: two regiments of one type are two cards, each with its own men and its own "-n" from
+## BattleResult.regiment_losses; a size of the army past MAX_CARDS shares a card per type.
+func test_result_panel_per_regiment() -> void:
+	var c := Campaign.create(1)
+	c.state.armies[0].regiments = c.state.new_regiments({ recruit = 120, hunter = 40 })
+	c.state.armies[0].hero = ""
+	c.add_army(1, 4, { swarm = 120 })
+	c.move_army(c.state.armies[0].id, 4)
+	var setup := c.battle_setup(1.0)
+	var mine: Array = c.state.armies[0].regiments
+	T.eq(mine.size(), 3, "two recruit regiments and one hunter regiment")
+	var r := BattleResult.new()
+	r.winner = 0
+	r.losses = [{ }, { }]
+	r.survivors = [{ recruit = 90, hunter = 40 }, { swarm = 60 }]
+	r.regiment_losses = [{ mine[0].id: 20, mine[1].id: 10 }, { }]
+	Battle.last_setup = setup
+	Battle.last_result = r
+	var s := _scene(c)
+	T.eq(s.cards(0).size(), 3, "a card per regiment, not per type")
+	T.eq(s.cards(0)[0].count, 40, "the first recruit regiment lost 20 of 60")
+	T.eq(s.cards(0)[0].loss_text(), "-20", "and says so")
+	T.eq(s.cards(0)[1].count, 50, "the second lost 10")
+	T.eq(s.cards(0)[1].loss_text(), "-10", "and says so")
+	T.eq(s.cards(0)[2].loss_text(), "", "the hunters lost none")
+	T.near(s.cards(0)[0].strength, 40.0 / 60.0, 0.001, "the bar is its own regiment's")
+	T.ok(s.flow_text().contains("lost 30 of 160"), "the heading adds them up: " + s.flow_text())
 
 
 func test_the_heading_is_gold_for_a_victory_and_blood_for_a_defeat() -> void:
@@ -180,7 +210,7 @@ func test_the_panel_fits_with_every_type_on_both_sides() -> void:
 				mine[k] = 12345
 			elif GameData.UNITS[k].faction == "dead": # the other campaign faction (the Beasts and the Cult are quick battles only)
 				theirs[k] = 12345
-	c.state.armies[0].units = mine
+	c.state.armies[0].regiments = c.state.new_regiments(mine)
 	c.state.armies[0].hero = ""
 	c.add_army(1, 4, theirs)
 	c.move_army(c.state.armies[0].id, 4)
