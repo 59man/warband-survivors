@@ -235,7 +235,7 @@ func test_waiting_order() -> void:
 
 func test_campaign_passes_the_cap() -> void:
 	var c := Campaign.create(1)
-	c.state.armies[0].units = { spearman = 5000 }
+	c.state.armies[0].regiments = c.state.new_regiments({ spearman = 5000 })
 	c.add_army(1, 4, { swarm = 5000 })
 	c.move_army(0, 4)
 	var st := c.battle_setup(1.0)
