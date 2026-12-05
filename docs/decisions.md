@@ -226,6 +226,9 @@ Mouse/keyboard-only controls added since:
   focused card sells one), the faction and "Person / Computer" plates, the wall, tower and ladder steppers and the ground, gold
   and map plates are mouse-first. Cards and plates do take focus, so the pad's A presses them and moves between them, but selling
   needs a right click or Delete (phase 11 needs a sell path for the pad: a sell button, or a held button with A).
+- Regiment strips of the town panel, phase E Task 16 (2026-12-05): the Shift-click on a strip card (moves every regiment of that type)
+  and the Merge plate under a regiment below full (pours the smallest mate of its type into it) are mouse only. The cards and plates take
+  focus, so the pad's A moves one regiment and presses a plate; Shift needs a pad modifier or a "move all" plate in phase 11.
 - Town screen (2026-11-16): clicking a building row puts the cursor on its place, and the Build button under the list
   builds the focused building; both mouse-only (the pad's A on a place already builds, so nothing is lost).
 - Hold Space for ranges (2026-11-17): `show_range` is a key-only action (the war cry moved from Space to G; its pad A stays). A

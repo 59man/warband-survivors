@@ -378,7 +378,10 @@ func test_x_opens_the_panel_and_a_click_on_a_recruit_card_adds_a_regiment() -> v
 	T.eq(_counts(c.state.cities[0].garrison_regiments).get("recruit", 0), 60 + size, "a whole regiment joined the garrison")
 	T.eq(c.state.factions[0].gold, 0, "for cost x size")
 	T.eq(s.garrison_count("recruit"), 60 + size, "and the panel shows it")
-	T.eq(s.garrison_card("recruit").count_text(), str(60 + size), "on the garrison card")
+	# phase E Task 16: one card per regiment, the new regiment has its own card
+	var fresh: Dictionary = c.state.cities[0].garrison_regiments.back()
+	T.eq(s.regiment_card(fresh.id).count_text(), str(size), "the new regiment has a card of its own with %d men" % size)
+	T.eq(s.garrison_card("recruit").count_text(), "60", "the old one keeps its card")
 	_click(s.recruit_card("recruit"))
 	T.ok(s.recruit_card("recruit").disabled, "no gold left, no hiring")
 	T.ok("Not enough gold" in s.recruit_card("recruit").tooltip_text, "and the card says why")
@@ -425,6 +428,75 @@ func test_click_moves_a_regiment_and_shift_click_moves_all() -> void:
 	_click(s.army_card("recruit"), true)
 	T.eq(_counts(gar).get("recruit", 0), 2 * size, "Shift moves the whole army type to the garrison")
 	T.ok(not _counts(army).has("recruit"), "army key gone")
+
+
+## phase E Task 16: one card per regiment; a click moves that regiment and no other of its type.
+func test_city_moves_regiment_by_click() -> void:
+	var c := Campaign.create(1)
+	_garrison(c, 0, { recruit = 100, hunter = 60 }) # recruit: 50 + 50, hunter: one
+	_army(c, 0, { })
+	var s := _screen(c)
+	s.open_panel()
+	await _settle()
+	var gar: Array = c.state.cities[0].garrison_regiments
+	var army: Array = c.state.armies[0].regiments
+	T.eq(s._gar_strip.get_child_count(), 3, "a card per regiment: 2 recruit and 1 hunter")
+	var second: Dictionary = gar[1]
+	T.eq(s.regiment_card(second.id).count_text(), "50", "its card shows its own men")
+	_click(s.regiment_card(second.id))
+	T.eq(army.size(), 1, "one regiment moved")
+	T.eq(army[0].id, second.id, "the one clicked, not the first of its type")
+	T.eq(gar.size(), 2, "the other two stayed")
+	await _settle()
+	T.ok(s.regiment_card(second.id) in s._army_cards.values(), "its card is in the army strip now")
+	_click(s.regiment_card(second.id)) # and back again by the army card
+	T.eq(army.size(), 0, "it went back")
+	T.eq(gar.size(), 3, "to the garrison")
+
+
+## phase E Task 16: Merge shows under a regiment below full that has a mate; it pours the smallest mate in.
+func test_merge_plate_pours_the_smallest_mate_in() -> void:
+	var c := Campaign.create(1)
+	_garrison(c, 0, { recruit = 60, hunter = 60 })
+	c.state.cities[0].garrison_regiments.append_array(c.state.new_regiments({ recruit = 10 }))
+	c.state.cities[0].garrison_regiments.append_array(c.state.new_regiments({ recruit = 20 }))
+	_army(c, 0, { })
+	var s := _screen(c)
+	s.open_panel()
+	await _settle()
+	var regs: Array = c.state.cities[0].garrison_regiments
+	var full: Dictionary = regs[0]
+	var small: Dictionary = regs[2]
+	var mid: Dictionary = regs[3]
+	T.ok(not s.merge_plate(full.id).visible, "a full regiment has no Merge plate")
+	T.ok(not s.merge_plate(regs[1].id).visible, "a lone type has none")
+	T.ok(s.merge_plate(mid.id).visible, "a regiment below full with a mate has one")
+	_click(s.merge_plate(mid.id))
+	T.eq(regs.size(), 3, "the smaller mate was emptied away")
+	T.eq(mid.men, 30, "the 20-man regiment took the 10 men")
+	await _settle()
+	T.ok(s.regiment_card(small.id) == null, "and its card went")
+	T.eq(s.regiment_card(mid.id).count_text(), "30", "the card shows the new men")
+
+
+## phase E Task 16: a Promote plate sits under each garrison regiment and promotes that one only.
+func test_promote_plate_per_regiment() -> void:
+	var c := Campaign.create(1)
+	c.state.cities[0].buildings.barracks = 2
+	_garrison(c, 0, { recruit = 100 }) # 50 + 50
+	c.state.factions[0].gold = 100000
+	var s := _screen(c)
+	s.open_panel()
+	await _settle()
+	var regs: Array = c.state.cities[0].garrison_regiments
+	var a: Dictionary = regs[0]
+	var b: Dictionary = regs[1]
+	T.ok(s.promote_plate_of(a.id, "spearman") != null and s.promote_plate_of(b.id, "spearman") != null, "a plate under each")
+	_click(s.promote_plate_of(b.id, "spearman"))
+	T.eq(b.key, "spearman", "the second regiment was promoted")
+	T.eq(a.key, "recruit", "the first was not")
+	await _settle()
+	T.ok(s.promote_plate_of(a.id, "spearman") != null, "its plate is still there")
 
 
 func test_a_card_takes_the_pad_button_too() -> void:
@@ -574,8 +646,8 @@ func test_even_cells_and_an_unclipped_focus_outline() -> void:
 	s.open_panel()
 	await _settle()
 	var widths := { }
-	for key: String in s._gar_cards:
-		widths[s._cell(s._gar_cards[key], s._gar_strip).size.x] = true
+	for rid: int in s._gar_cards: # phase E Task 16: the strip is keyed by regiment id
+		widths[s._cell(s._gar_cards[rid], s._gar_strip).size.x] = true
 	T.eq(widths.size(), 1, "one cell width in the garrison strip: %s" % [widths.keys()])
 	for strip: HFlowContainer in [s._gar_strip, s._army_strip]:
 		var clip := (strip.get_parent().get_parent() as Control).get_global_rect()

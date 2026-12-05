@@ -1039,6 +1039,14 @@ func battle_units() -> Array[Dictionary]:
 	return out
 
 
+## What each side of the pending battle brings, regiment by regiment ({id, key, men}, side 0 attacks), in order.
+func battle_regiments() -> Array[Array]:
+	var out: Array[Array] = []
+	for p in _battle_sides():
+		out.append(_side_regiments(p.pools))
+	return out
+
+
 ## Copies of the regiments of `pools` (regiment lists), in order.
 static func _side_regiments(pools: Array) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -1101,13 +1109,14 @@ func _battle_sides() -> Array[Dictionary]:
 ## or comes back in a new army at his faction's home city if it is gone. An assault won takes the city: owner changes,
 ## garrison and defending armies go (their troops count as lost), the attacker moves in. The winner gets LOOT_SHARE
 ## of the gold value of the loser's losses. Returns {winner_faction (-1 = nobody), lost: [{key: n}, {key: n}],
-## city_taken, winner_side (0 attacks, -1 a draw; a neutral garrison's win is winner_faction -1 with side 1)}. After a field battle the loser's armies retreat (_retreat).
+## regiments (per side {id, key, men (went in), lost} in order), city_taken, winner_side (0 attacks, -1 a draw; a neutral garrison's win is winner_faction -1 with side 1)}. After a field battle the loser's armies retreat (_retreat).
 func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 	var pb := state.pending_battle
 	var parts := _battle_sides()
 	# a siege is taken only by an attacker that keeps a man: with none left both sides' losses stand
 	var taken: bool = pb.kind == "siege" and r.winner == 0 and not r.survivors[0].is_empty()
 	var lost: Array[Dictionary] = [{ }, { }]
+	var rows: Array = [[], []] # per side the regiments that went in, {id, key, men, lost} (phase E Task 16: the result cards)
 	for i in 2:
 		var p: Dictionary = parts[i]
 		var shown := { } # regiment id to its men in the setup
@@ -1127,6 +1136,7 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 					back = clampi(roundi(g.men * float(shown[g.id] - gone.get(g.id, 0)) / shown[g.id]), 0, g.men)
 				if back < g.men:
 					lost[i][g.key] = lost[i].get(g.key, 0) + g.men - back
+				rows[i].append({ id = g.id, key = g.key, men = g.men, lost = g.men - back })
 				g.men = back
 				if back > 0:
 					kept.append(g)
@@ -1168,7 +1178,7 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 		state.factions[winner_faction].gold += floori(value * CampaignData.LOOT_SHARE)
 	state.pending_battle = { }
 	_sync_sieges()
-	return { winner_faction = winner_faction, winner_side = r.winner, lost = lost, city_taken = taken }
+	return { winner_faction = winner_faction, winner_side = r.winner, lost = lost, regiments = rows, city_taken = taken }
 
 
 ## The beaten armies of a field battle (both sides after a draw) that are still there go to their faction's rally city and have no moves left

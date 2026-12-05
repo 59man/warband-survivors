@@ -11,9 +11,12 @@ extends Control
 ## gives, a Build button. A on a place builds its next level (a place that cannot be built is disabled but still takes
 ## the cursor, so its reason can be read). A row can be clicked to put the cursor on its place.
 ## X opens the panel (phase C Task 10): recruit cards with their price on top, under them the garrison strip (left) and the
-## army strip (right) of own troops standing here, all UnitCards. A click on a recruit card hires a batch; a click on a strip
-## card moves a batch to the other side, Shift-click all of that type (mouse only; the pad's A moves a batch); a small
-## Promote plate under a garrison card promotes a batch (price in its tooltip; one plate per choice of the type's `next`, named after the target when there are several). Beside the army heading a "Raise an
+## army strip (right) of own troops standing here, all UnitCards, one per regiment (men over a full regiment on the bar).
+## A click on a recruit card hires a regiment; a click on a strip card moves that regiment to the other side, Shift-click
+## every regiment of its type (mouse only; the pad's A moves one regiment); a small Promote plate under a garrison card
+## promotes that regiment (price in its tooltip; one plate per choice of the type's `next`, named after the target when
+## there are several); a Merge plate under a regiment below full that has a mate of its type in the same strip pours the
+## smallest mate into it (Campaign.merge). Beside the army heading a "Raise an
 ## army" plate raises a new, empty army here (Campaign.raise_army; price on it, the reason in its tooltip when it
 ## cannot), and with several own armies here a picker chooses which one the strip shows (mouse only). B / Esc / Start closes the panel, then the screen (signal `closed`; the scene around it hides it).
 ## It changes the campaign only through Campaign's city actions. The scene calls MapScreen.refresh() on `closed`.
@@ -92,10 +95,11 @@ var _panel: Control
 var _panel_box: VBoxContainer
 var _panel_gold: Label
 var _panel_msg: Label
-var _recruit := { } # unit key to its UnitCard (the price line shows the cost of a batch)
-var _gar_cards := { } # unit key to its UnitCard in the garrison strip (only types with troops)
+var _recruit := { } # unit key to its UnitCard (the price line shows the cost of a regiment)
+var _gar_cards := { } # regiment id to its UnitCard in the garrison strip
 var _army_cards := { } # the same in the army strip
-var _promote := { } # "key>target" to the small Promote plate under the garrison card of `key`, one per choice
+var _promote := { } # "id>target" to the small Promote plate under the garrison card of regiment `id`, one per choice
+var _merge := { } # regiment id to the small Merge plate under its card (shown while it has a mate to take)
 var _gar_strip: HFlowContainer
 var _army_strip: HFlowContainer
 var _army_head: Label
@@ -215,19 +219,38 @@ func recruit_card(key: String) -> UnitCard:
 	return _recruit.get(key)
 
 
+## The card of regiment `rid` in either strip, null when it shows none.
+func regiment_card(rid: int) -> UnitCard:
+	return _gar_cards.get(rid, _army_cards.get(rid))
+
+
+## The card of the first garrison regiment of `key` (null when there is none).
 func garrison_card(key: String) -> UnitCard:
-	return _gar_cards.get(key)
+	return _gar_cards.get(_first_regiment(c.state.cities[city].garrison_regiments, key).get("id", -1))
 
 
+## The card of the first regiment of `key` in the army the strip shows (null when there is none).
 func army_card(key: String) -> UnitCard:
-	return _army_cards.get(key)
+	var id := _army_here()
+	return null if id < 0 else _army_cards.get(_first_regiment(c.state.armies[c.army_index(id)].regiments, key).get("id", -1))
 
 
-## Null when this troop has no such promotion here (no next type, or the barracks is under every tier, or none in the
-## garrison). `to` names the choice, "" the first one.
+## The Promote plate under garrison regiment `rid`; null when it has none (no next type, or the barracks is under every
+## tier). `to` names the choice, "" the first one.
+func promote_plate_of(rid: int, to := "") -> Button:
+	var key: String = _regiment(rid).get("key", "")
+	var choices: Array = GameData.UNITS[key].get("next", []) if key != "" else []
+	return _promote.get("%d>%s" % [rid, to if to != "" else (choices[0] if not choices.is_empty() else "")])
+
+
+## The same for the first garrison regiment of `key`.
 func promote_plate(key: String, to := "") -> Button:
-	var choices: Array = GameData.UNITS[key].get("next", [])
-	return _promote.get("%s>%s" % [key, to if to != "" else (choices[0] if not choices.is_empty() else "")])
+	return promote_plate_of(_first_regiment(c.state.cities[city].garrison_regiments, key).get("id", -1), to)
+
+
+## The Merge plate under regiment `rid` (visible while a mate of its type waits in the same strip and it is below full).
+func merge_plate(rid: int) -> Button:
+	return _merge.get(rid)
 
 
 func garrison_count(key: String) -> int:
@@ -863,7 +886,7 @@ func _build_panel() -> void:
 
 
 ## The panel: recruit cards on top, the garrison strip on the left and the army strip on the right. The strips are
-## filled by `_update_panel` (a card per troop type that has troops); a strip scrolls when it is taller than STRIP_MAX.
+## filled by `_update_panel` (a card per regiment); a strip scrolls when it is taller than STRIP_MAX.
 func _build_panel_body() -> void:
 	for ch in _panel_box.get_children():
 		_panel_box.remove_child(ch)
@@ -924,7 +947,7 @@ func _card(key: String, col: Color) -> UnitCard:
 func _strip_column(parent: Control, title: String) -> HFlowContainer:
 	var col := VBoxContainer.new()
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.size_flags_stretch_ratio = 1.0
+	col.size_flags_stretch_ratio = 1.5 if title == "Garrison" else 1.0 # its cells are wider (Promote plates) and there are more of them
 	parent.add_child(col)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -962,54 +985,62 @@ func _strip_column(parent: Control, title: String) -> HFlowContainer:
 	return flow
 
 
-## Brings a strip in line with the troops in `counts`: a card (in the garrison strip with a Promote plate under it where
-## the barracks allows) per troop type that has troops, in the order of GameData.UNITS; cards of types that ran out are
-## freed, and focus that was on one of them moves to the first card left (or Close).
-func _sync_strip(strip: HFlowContainer, cards: Dictionary, counts: Dictionary, garrison: bool) -> void:
-	var keys: Array = GameData.UNITS.keys().filter(
-		func(k: String) -> bool:
-			return counts.get(k, 0) > 0,
-	)
+## Brings a strip in line with the regiments `regs`: a card per regiment in their order (a Merge plate under it, and in
+## the garrison strip a Promote plate per choice where the barracks allows); cards of regiments that are gone, or that
+## were promoted to another type, are freed, and focus that was on one of them moves to the first card left (or Close).
+func _sync_strip(strip: HFlowContainer, cards: Dictionary, regs: Array, garrison: bool) -> void:
 	var fac: Color = c.faction_colour(c.state.cities[city].owner) if c.state.cities[city].owner >= 0 else Color.GRAY
 	var lost_focus := false
 	var focus := get_viewport().gui_get_focus_owner()
-	for k: String in cards.keys():
-		if k in keys:
+	var keys := { } # regiment id to its key
+	for r: Dictionary in regs:
+		keys[r.id] = r.key
+	for rid: int in cards.keys():
+		var card: UnitCard = cards[rid]
+		if keys.get(rid, "") == card.get_meta("key"):
 			continue
-		var cell := _cell(cards[k], strip)
+		var cell := _cell(card, strip)
 		lost_focus = lost_focus or (focus != null and (cell == focus or cell.is_ancestor_of(focus)))
 		strip.remove_child(cell)
 		cell.queue_free()
-		cards.erase(k)
-		if garrison:
-			for to: String in GameData.UNITS[k].get("next", []):
-				_promote.erase("%s>%s" % [k, to])
-	for i in keys.size():
-		var k: String = keys[i]
-		if not cards.has(k):
-			var card := _card(k, fac)
-			card.pressed.connect(_card_pressed.bind(k, garrison, card))
-			cards[k] = card
-			var cell: Control = card
-			if garrison and c.state.cities[city].buildings.get("barracks", 0) >= 2: # tier 2 is the lowest promotion
-				# where promotion is open every garrison cell is as wide as the plate, so the gaps stay even
-				cell = VBoxContainer.new()
-				cell.custom_minimum_size.x = CELL_W
-				cell.add_theme_constant_override("separation", 4)
-				card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-				cell.add_child(card)
-				var choices: Array = GameData.UNITS[k].get("next", [])
+		cards.erase(rid)
+		# a regiment that crossed to the other strip already has its new plates there: drop only this cell's own
+		if _merge.get(rid) != null and _merge[rid].get_parent() == cell:
+			_merge.erase(rid)
+		for to: String in GameData.UNITS[card.get_meta("key")].get("next", []):
+			var plate: Button = _promote.get("%d>%s" % [rid, to])
+			if plate != null and plate.get_parent() == cell:
+				_promote.erase("%d>%s" % [rid, to])
+	for i in regs.size():
+		var r: Dictionary = regs[i]
+		if not cards.has(r.id):
+			var card := _card(r.key, fac)
+			card.set_meta("key", r.key)
+			card.pressed.connect(_card_pressed.bind(r.id, garrison, card))
+			cards[r.id] = card
+			var promotion: bool = garrison and c.state.cities[city].buildings.get("barracks", 0) >= 2 # tier 2 is the lowest promotion
+			# where promotion is open every garrison cell is as wide as the plate, so the gaps stay even
+			var cell := VBoxContainer.new()
+			cell.custom_minimum_size.x = CELL_W if promotion else UnitCard.SIZE.x + 8.0
+			cell.add_theme_constant_override("separation", 4)
+			card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			cell.add_child(card)
+			var merge := UiTheme.button(cell, "Merge", Vector2(0, 40))
+			merge.pressed.connect(_merge_pressed.bind(r.id))
+			_merge[r.id] = merge
+			if promotion:
+				var choices: Array = GameData.UNITS[r.key].get("next", [])
 				for to: String in choices:
 					var label: String = "Promote" if choices.size() == 1 else GameData.UNITS[to].name
 					var plate := UiTheme.button(cell, label, Vector2(CELL_W, 40))
-					plate.pressed.connect(_promote_pressed.bind(k, to))
-					_promote["%s>%s" % [k, to]] = plate
+					plate.pressed.connect(_promote_pressed.bind(r.id, to))
+					_promote["%d>%s" % [r.id, to]] = plate
 			strip.add_child(cell)
-		strip.move_child(_cell(cards[k], strip), i)
+		strip.move_child(_cell(cards[r.id], strip), i)
 	if lost_focus:
 		var next: Control = null
 		if not cards.is_empty():
-			next = cards[keys[0]]
+			next = cards[regs[0].id]
 		else:
 			next = _panel_box.get_node("Close")
 		next.grab_focus()
@@ -1037,9 +1068,7 @@ func _update_panel() -> void:
 			"%s: %s" % [nm, reason] if reason != ""
 			else "Hire a regiment of %d %s for %d g (upkeep %.1f g a turn per ten)" % [batch, nm, price, GameData.UNITS[key].get("upkeep", 0.0)]
 		)
-	# ponytail: the strips show one card per troop key (a counts view) until Task 16 shows one per regiment
-	var army_units: Dictionary = { } if army < 0 else Regiments.counts(c.state.armies[c.army_index(army)].regiments)
-	var gar := Regiments.counts(ct.garrison_regiments)
+	var army_regs: Array = [] if army < 0 else c.state.armies[c.army_index(army)].regiments
 	_army_head.text = "Army here" if army >= 0 else "Army: none of yours stands here"
 	var reason := c.can_raise_army(city)
 	_raise.disabled = reason != ""
@@ -1060,18 +1089,20 @@ func _update_panel() -> void:
 		)
 	if army >= 0:
 		_picker.select(here.find(army))
-	_sync_strip(_gar_strip, _gar_cards, gar, true)
-	_sync_strip(_army_strip, _army_cards, army_units, false)
-	for key: String in _gar_cards:
-		_set_troop_card(_gar_cards[key], key, gar[key], army >= 0, true)
-	for key: String in _army_cards:
-		_set_troop_card(_army_cards[key], key, army_units[key], true, false)
+	_sync_strip(_gar_strip, _gar_cards, ct.garrison_regiments, true)
+	_sync_strip(_army_strip, _army_cards, army_regs, false)
+	for r: Dictionary in ct.garrison_regiments:
+		_set_troop_card(_gar_cards[r.id], r, army >= 0, true)
+		_update_merge(r, ct.garrison_regiments)
+	for r: Dictionary in army_regs:
+		_set_troop_card(_army_cards[r.id], r, true, false)
+		_update_merge(r, army_regs)
 	for id: String in _promote:
-		var key := id.get_slice(">", 0)
+		var reg := _regiment(int(id.get_slice(">", 0)))
+		var key: String = reg.key
 		var to := id.get_slice(">", 1)
-		var first := _first_regiment(ct.garrison_regiments, key)
-		var n: int = first.get("men", 0)
-		var price: int = GameData.UNITS[key].up * n # a whole regiment, up a man
+		var n: int = reg.men
+		var price: int = GameData.UNITS[key].up * n # the whole regiment, up a man
 		var plate: Button = _promote[id]
 		var tier: int = GameData.UNITS[to].tier
 		var low: bool = ct.buildings.get("barracks", 0) < tier # tier t needs barracks level t
@@ -1083,20 +1114,40 @@ func _update_panel() -> void:
 			plate.tooltip_text += " (not enough gold)"
 
 
-## Count, strength (a troop on the strip is at full strength), and the tooltip of a strip card. `can` false: no army to
-## move to or from, the card is dimmed and disabled and its tooltip says so.
-func _set_troop_card(card: UnitCard, key: String, n: int, can: bool, garrison: bool) -> void:
-	var fac: Color = card.colour
-	card.set_troop(GameData.UNITS[key].icon, n, 1.0, 0, fac)
+## Men, the bar (men over a full regiment) and the tooltip of a strip card. `can` false: no army to move to or from, the
+## card is dimmed and disabled and its tooltip says so.
+func _set_troop_card(card: UnitCard, r: Dictionary, can: bool, garrison: bool) -> void:
+	var full := Regiments.size_of(r.key)
+	card.set_troop(GameData.UNITS[r.key].icon, r.men, r.men / float(full), 0, card.colour)
 	card.disabled = not can
 	card.modulate = Color.WHITE if can else DIM
-	var where := "garrison" if garrison else "army"
 	var to := "the army" if garrison else "the garrison"
-	card.tooltip_text = "%s: %d in the %s" % [GameData.UNITS[key].name, n, where]
+	card.tooltip_text = "%s: %d of %d men, in the %s" % [GameData.UNITS[r.key].name, r.men, full, "garrison" if garrison else "army"]
 	card.tooltip_text += (
-		". Click: move a regiment to %s. Shift-click: move all." % to if can
+		". Click: move this regiment to %s. Shift-click: move every %s regiment." % [to, GameData.UNITS[r.key].name] if can
 		else ". No army of yours stands here to join."
 	)
+
+
+## The mate a Merge plate under `r` takes in: the smallest other regiment of its type in `regs`, { } when `r` is full or
+## has none.
+func _merge_mate(r: Dictionary, regs: Array) -> Dictionary:
+	var mate := { }
+	if r.men >= Regiments.size_of(r.key):
+		return mate
+	for o: Dictionary in regs:
+		if o.id != r.id and o.key == r.key and (mate.is_empty() or o.men < mate.men):
+			mate = o
+	return mate
+
+
+func _update_merge(r: Dictionary, regs: Array) -> void:
+	var plate: Button = _merge[r.id]
+	var mate := _merge_mate(r, regs)
+	plate.visible = not mate.is_empty()
+	if not mate.is_empty():
+		var moved := mini(mate.men, Regiments.size_of(r.key) - r.men)
+		plate.tooltip_text = "Merge: take %d men of a %d-man %s regiment into this one" % [moved, mate.men, GameData.UNITS[r.key].name]
 
 
 func _recruit_pressed(key: String) -> void:
@@ -1108,21 +1159,22 @@ func _recruit_pressed(key: String) -> void:
 	refresh()
 
 
-## A click on a strip card moves one regiment of its type to the other side, a Shift-click all of that type; the pad's
-## A moves one regiment.
-func _card_pressed(key: String, garrison: bool, card: UnitCard) -> void:
+## A click on a strip card moves its regiment to the other side, a Shift-click every regiment of its type from that
+## side; the pad's A moves one regiment.
+func _card_pressed(rid: int, garrison: bool, card: UnitCard) -> void:
 	var all := card.shift
 	card.shift = false
 	var regs: Array = (
 		c.state.cities[city].garrison_regiments if garrison else c.state.armies[c.army_index(_army_here())].regiments
 	)
+	var first := _regiment(rid)
 	var n := 0
-	for g: Dictionary in regs.filter(func(r: Dictionary) -> bool: return r.key == key).slice(0, regs.size() if all else 1):
+	for g: Dictionary in regs.filter(func(r: Dictionary) -> bool: return r.id == rid or (all and r.key == first.key)):
 		if c.transfer(_army_here(), g.id, garrison):
 			n += g.men
 	say(
 		"Moved %d %s %s."
-		% [n, GameData.UNITS[key].name, "to the army" if garrison else "to the garrison"]
+		% [n, GameData.UNITS[first.key].name, "to the army" if garrison else "to the garrison"]
 	)
 	refresh()
 
@@ -1142,11 +1194,26 @@ func _army_picked(index: int) -> void:
 	refresh()
 
 
-func _promote_pressed(key: String, to: String) -> void:
-	var first := _first_regiment(c.state.cities[city].garrison_regiments, key)
-	var n: int = first.men if not first.is_empty() and c.promote(city, first.id, to) else 0
-	say("Promoted %d %s to %s." % [n, GameData.UNITS[key].name, GameData.UNITS[to].name])
+func _promote_pressed(rid: int, to: String) -> void:
+	var reg := _regiment(rid)
+	var from: String = GameData.UNITS[reg.key].name
+	var n: int = reg.men if c.promote(city, rid, to) else 0
+	say("Promoted %d %s to %s." % [n, from, GameData.UNITS[to].name])
 	refresh()
+
+
+## Merge: the smallest mate of its type in the same strip pours its men into regiment `rid`.
+func _merge_pressed(rid: int) -> void:
+	var r := _regiment(rid)
+	var regs: Array = c.state.cities[city].garrison_regiments
+	if not _gar_cards.has(rid): # it stands in the army the strip shows
+		regs = c.state.armies[c.army_index(_army_here())].regiments
+	var mate := _merge_mate(r, regs)
+	var before: int = r.men
+	if not mate.is_empty() and c.merge(rid, mate.id):
+		say("Merged %d men into the %s regiment." % [r.men - before, GameData.UNITS[r.key].name])
+	refresh()
+
 
 # ---- helpers ----
 
@@ -1184,6 +1251,18 @@ func _armies_here() -> Array[int]:
 		if a.node == ct.node and a.faction == ct.owner:
 			out.append(a.id)
 	return out
+
+
+## Regiment `rid` of the city's garrison or of the army the strip shows ({ } when it is neither).
+func _regiment(rid: int) -> Dictionary:
+	var regs: Array = c.state.cities[city].garrison_regiments.duplicate()
+	var id := _army_here()
+	if id >= 0:
+		regs.append_array(c.state.armies[c.army_index(id)].regiments)
+	for g: Dictionary in regs:
+		if g.id == rid:
+			return g
+	return { }
 
 
 ## The first regiment of `key` in `regs`, { } when there is none.

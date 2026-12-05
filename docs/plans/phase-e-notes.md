@@ -153,3 +153,32 @@
   the Dead's whole swarm regiment as the batch.
 - Scripted campaign, fixed map, seeds 1 to 3: each ends turn 7, winner Dead (faction 1), `recruited=humans:0,dead:0` (nobody can
   pay a regiment in 7 turns: the Dead start with 300 g; same turn and winner as the pre-phase-E baseline).
+
+## Task 16: campaign screens with regiments
+- `ui/city_screen.gd`: recruit cards already showed "+size" and the regiment price (Task 13). The garrison and army strips are now one
+  `UnitCard` per regiment (`_gar_cards` / `_army_cards` keyed by regiment id; men as the number, men over full as the bar, tooltip
+  "n of full men"). A click moves that regiment (`Campaign.transfer`); Shift-click moves every regiment of its type from that side. Under
+  each card a Merge plate (shown while the regiment is below full and a mate of its type stands in the same strip; it takes the smallest
+  mate, `Campaign.merge`), and in the garrison a Promote plate per choice (`Campaign.promote`, the whole regiment). A card whose regiment
+  was promoted to another type is rebuilt (the key is kept in its meta). Test helpers: `regiment_card(rid)`, `promote_plate_of(rid, to)`,
+  `merge_plate(rid)`; `garrison_card(key)` / `army_card(key)` / `promote_plate(key)` give the first regiment of that type. The garrison
+  column is 1.5 x wider than the army column (cells are wider with Promote plates).
+- `ui/map_screen.gd`: the side panel's garrison and army show a compact card per regiment (bar = men over full).
+- `campaign/campaign.gd`: `battle_regiments()` (what each side brings, regiment by regiment) and `apply_result` returns `regiments`
+  (per side `{id, key, men, lost}`) for the result cards. Nothing else in the campaign changed.
+- `game/campaign_scene.gd`: the pre-battle and result panels show a card per regiment, the result ones with "-n" (`set_loss`). Past
+  `ROW_CARDS` (10) a side's cards shrink to compact ones; past `MAX_CARDS` (28 regiments) the regiments of one type share a card
+  (`_by_type`): the panel must fit 1280x800 (the existing every-type test has 12345 men of each type, about 3000 regiments).
+- `ui/campaign_help.gd`: the garrison page describes regiment cards, refill in towns (a quarter of a full regiment a turn at the hire
+  price, not under siege), Merge and Promote per regiment.
+- `game/army_builder.gd`: checked, nothing to redo (c8d7c5f buys whole regiments, `test_builder_buys_whole_regiments` is in it).
+- Tests: new `test_city_moves_regiment_by_click`, `test_merge_plate_pours_the_smallest_mate_in`, `test_promote_plate_per_regiment`
+  (test_city_screen), `test_result_panel_per_regiment` (test_battle_panel), `test_the_garrison_has_a_card_per_regiment`
+  (test_map_panel). Changed with a "phase E Task 16" comment: test_city_screen (strip keyed by regiment id; the card of the hired
+  regiment), test_battle_panel (`_shown` adds the men of a type; a card per regiment). `test_map_clicks` needed no change.
+- Mouse-only controls (Shift-click, Merge) are listed in `docs/decisions.md` "Gamepad deferred to phase 11".
+- Screenshots (1280x800, `xvfb-run ... --campaign-shot=build/shots/t16 --battle-panels`, files `build/shots/t16_*.png`): `_city_panel`
+  (strips with a Merge and Promote plates), `_map` (compact cards per regiment), `_battle_field` and `_result_victory` /
+  `_result_defeat` (a card per regiment, 44 + 43 + 43 recruits with their own "-n"), `_help4` (the garrison help page).
+- Open: a big army shows many cards (the town strips scroll; the map panel wraps); no "merge all" plate; Merge always takes the smallest
+  mate (no choice of which).

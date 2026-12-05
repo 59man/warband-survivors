@@ -129,6 +129,19 @@ func test_the_panel_says_what_each_thing_is() -> void:
 	T.ok(not words.contains("Garrison:"), "headings, not 'Garrison:' lists")
 
 
+## phase E Task 16: the garrison shows a compact card per regiment (two recruit regiments are two cards, men over full on the bar).
+func test_the_garrison_has_a_card_per_regiment() -> void:
+	var c := Campaign.create(1)
+	c.state.cities[0].garrison_regiments = c.state.new_regiments({ recruit = 90 }) # 45 + 45
+	var m := _map(c)
+	await _focus(m, HOME)
+	var cards := m.find_child("Garrison", true, false).find_children("*", "UnitCard", true, false)
+	T.eq(cards.size(), 2, "a card per regiment")
+	for card: UnitCard in cards:
+		T.eq(card.count, 45, "its own men")
+		T.near(card.strength, 45.0 / 60.0, 0.001, "the bar is men over a full regiment")
+
+
 func test_troops_are_compact_cards_and_buildings_show_level_of_max() -> void:
 	var m := _map(Campaign.create(1))
 	await _focus(m, HOME)
