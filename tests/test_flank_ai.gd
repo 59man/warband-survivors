@@ -226,8 +226,7 @@ func test_a_broken_foe_is_chased_and_hit_from_behind() -> void:
 	var n := 0
 	for u in s.units: # half the foe has broken and runs just ahead of the riders, far from the rest (as it would after a flank charge)
 		if u.side == 1 and n < 20:
-			u.routed = true
-			u.morale = 0.0 # as a real rout leaves it: it does not rally at once
+			u.routed = true # phase E Task 5: a band that is not ROUTING never rallies its runners
 			s._teleport(u, Vector2(62.0 + 2.0 * (n % 5), 90.0 + 2.0 * (n / 5)))
 			n += 1
 	run_to(s, 1.0)

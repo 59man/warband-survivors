@@ -98,10 +98,11 @@ func test_impact_shakes_the_band():
 		t.facing = Vector2.RIGHT
 		t.rank_face = Vector2.ZERO
 	s._build_grids()
-	var before: float = mate.morale
+	var bd: Dictionary = s.sides[mate.side].bands[mate.band] # phase E Task 5: the impact shakes the band's morale
+	var before: float = bd.morale
 	s._hit(a, hit)
 	T.eq(mate.band, hit.band, "the two recruits share a band")
-	T.ok(mate.morale < before, "a band mate who was not hit loses morale: %.2f -> %.2f" % [before, mate.morale])
+	T.ok(bd.morale < before, "the band the blow hit loses morale: %.2f -> %.2f" % [before, bd.morale])
 
 
 ## 40 riders against 60 walking recruits, the two starts `gap` m apart, both charging: the recruits walk, so they are

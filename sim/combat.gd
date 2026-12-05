@@ -93,8 +93,12 @@ static func impact_fraction(a: SimUnit) -> float:
 static func impact(a: SimUnit, t: SimUnit, side := -1) -> float:
 	if not charge_applies(a, t, side):
 		return 0.0
-	var w: float = GameData.UNITS[a.key].get("impact", GameData.CLASSES[a.cls].impact)
-	return a.dmg * GameData.IMPACT_DMG * w * impact_fraction(a)
+	return a.dmg * GameData.IMPACT_DMG * impact_weight(a) * impact_fraction(a)
+
+
+## The weight of `a`'s impact: its troop block's own `impact`, else its class's (cavalry 1.0, infantry 0.25, others 0).
+static func impact_weight(a: SimUnit) -> float:
+	return GameData.UNITS[a.key].get("impact", GameData.CLASSES[a.cls].impact)
 
 
 ## `melee`: a ranged attacker hitting a foe inside its min_reach does `melee_dmg` as a melee unit (flank and rear
