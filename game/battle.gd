@@ -424,6 +424,21 @@ func line_order(a: Vector2, b: Vector2) -> void:
 		order(BattleSim.Order.HOLD, (a + b) / 2.0, sim.line_facing(human, a, b), width)
 
 
+## Deployment only (phase E Task 8): the waiting regiment `from` of a person's side enters at place `to` instead (the
+## others shift). Task 9's card bar gives it a drag; false when not deploying or the places are out of range.
+func move_waiting(from: int, to: int) -> bool:
+	if human < 0 or not deploying:
+		return false
+	var n := sim.waiting(human).size()
+	if from < 0 or to < 0 or from >= n or to >= n:
+		return false
+	var order: Array[int] = []
+	order.assign(range(n))
+	order.remove_at(from)
+	order.insert(to, from)
+	return sim.set_waiting_order(human, order)
+
+
 ## The selection's living units by band (a regiment), in order along the line a-b: each entry {ids, men}.
 func _selected_bands() -> Array[Array]:
 	var by := { }

@@ -461,3 +461,21 @@
 - Open for Task 9 (waiting regiment cards): `BattleSim.waiting(side)` gives `{key, men, id}` in entry order; the "reinforce"
   event carries the new band for the card to appear; `top_info` counts only living units on the field, so the top bar needs
   `sum of waiting men` for "how many wait" (design 5.5).
+
+## Task 8: Total War controls, engines aim where clicked
+
+- `BattleSim.aim(side, ids, structure)` (engines take the clicked tower / wall section / gate as their mark until it falls) and
+  `set_run(side, ids, on)` (band march pace). `Battle`: right click on a foe regiment attacks it (`right_click_target`), on a
+  structure with engines selected calls `aim`, on ground holds there; a second right click within `DOUBLE_PRESS_MS` runs
+  (`set_run`); right drag lays the selected regiments side by side along the line (`line_slots`, `_line_regiments`), each in its own
+  share, facing away from the line. Box selection (`units_in_box`) takes whole regiments in battle (a lone man in deployment, as
+  `pick_band`); Shift adds. `Battle.move_waiting(from, to)` reorders waiting regiments in deployment through
+  `set_waiting_order` (Task 9's card bar gives it a drag). Run key F12 (action `run`, keyboard only).
+- Help text (`ui/battle_hud.gd` controls table) lists run, attack, aim and the line drag. `docs/decisions.md` lists each
+  mouse-only control under "Gamepad deferred to phase 11".
+- Tests: `test_regiment_orders` (line_slots split / point / empty, `test_engine_aims_clicked_section`, `test_pad_bindings_unchanged`)
+  and in `test_battle_scene` (the real input path): `test_right_click_foe_attacks`, `test_double_click_runs`,
+  `test_box_takes_whole_regiments`, `test_right_drag_lays_regiments_along_the_line`, `test_move_waiting_in_deployment` (built with
+  `test_reinforcements.setup`, as the cap tests do). Two older scene tests were adjusted to the new rule (box takes whole regiments,
+  the drag-hold width now a share per regiment).
+- Open: no on-screen reorder control for waiting regiments yet (Task 9); `set_run` has no HUD indicator beyond the key.

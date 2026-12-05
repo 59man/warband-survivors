@@ -71,3 +71,23 @@ func test_engine_aims_clicked_section() -> void:
 	T.ok(m.target != far, "its mark is gone")
 	T.eq(m.target.key, "tower", "back to the default mark, a tower")
 
+
+
+## Phase E Task 8: no pad binding moved; the new controls are keyboard / mouse only.
+func test_pad_bindings_unchanged() -> void:
+	Controls.ensure()
+	var want := {
+		&"hold": JOY_BUTTON_RIGHT_SHOULDER,
+		&"follow": JOY_BUTTON_LEFT_SHOULDER,
+		&"pick": JOY_BUTTON_X,
+		&"pick_add": JOY_BUTTON_Y,
+		&"clear_pick": JOY_BUTTON_B,
+		&"ability": JOY_BUTTON_A,
+	}
+	for action: StringName in want:
+		var e := InputEventJoypadButton.new()
+		e.button_index = want[action]
+		T.ok(InputMap.action_has_event(action, e), "%s keeps its pad button" % action)
+	for action: StringName in [&"run", &"split", &"show_range"]:
+		for e in InputMap.action_get_events(action):
+			T.ok(not (e is InputEventJoypadButton or e is InputEventJoypadMotion), "%s has no pad path yet" % action)
