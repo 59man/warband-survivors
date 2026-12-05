@@ -550,13 +550,13 @@ static func help_tables() -> Array[Dictionary]:
 		groups.append("%d %s" % [n, GameData.GROUP_NAMES[slots[n]]])
 	var pick := UiTheme.pad_name(&"pick")
 	var select: Array = [
-		["Select a band", "left click · %s" % pick, [&"pick"]],
+		["Select a regiment", "left click · %s" % pick, [&"pick"]],
 		[
-			"Add a band to the selection",
+			"Add a regiment to the selection",
 			"Shift + left click · %s" % UiTheme.pad_name(&"pick_add"),
 			[&"pick_add"],
 		],
-		["Select with a box", "left drag · hold %s and move the camera" % pick, []],
+		["Select with a box", "left drag (a man in the box picks his regiment) · hold %s and move the camera" % pick, []],
 		[
 			"Select a group",
 			"keys 1 to 9 · the D-pad for the first four",
@@ -641,11 +641,18 @@ static func help_tables() -> Array[Dictionary]:
 			rows = [
 				[
 					"Hold position at the pointer",
-					"%s · right click · %s at the crosshair"
+					"%s · right click on the ground · %s at the crosshair"
 					% [k.call(&"hold"), UiTheme.pad_name(&"hold")],
 					[&"hold"],
 				],
-				["Hold along a line", "right drag (as wide as the line, facing away from it)", []],
+				["Run there", "right click twice quickly · %s walks or runs" % k.call(&"run"), [&"run"]],
+				["Attack a foe regiment", "right click on it (shooters shoot it)", []],
+				["Aim engines at a tower, wall section or gate", "right click on it with engines selected", []],
+				[
+					"Hold along a line",
+					"right drag (each selected regiment takes a share of the line, facing away from it)",
+					[],
+				],
 				["Follow me", h.call(&"follow"), [&"follow"]],
 				["Charge", h.call(&"charge"), [&"charge"]],
 				["Halt where they stand", h.call(&"halt"), [&"halt"]],
