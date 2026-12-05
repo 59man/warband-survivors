@@ -129,3 +129,27 @@
 - Review fix (controller): the worker ran only its own tests; the campaign tests showed a starving besieged garrison
   refilling itself (`test_campaign_siege` starvation tests). No refill in a besieged city now, as no gate repair under
   siege; `test_no_refill_under_siege`.
+
+## Task 15: the computer's campaign turn with regiments
+- Most of the regiment plumbing was in since Task 13 (counts through `Regiments.counts`, whole-regiment hires at price x size,
+  `promote` of a whole regiment into the thinnest choice, `_capped` mage and ram caps in regiments, `_sortie_regiments`).
+  New here: `CampaignAI.merge_regiments(c, faction)` (called in `economy` before hiring): in every own garrison and army the
+  two smallest regiments of a key merge (`Campaign.merge`) while their men together fit one full regiment; a merge that only
+  moves men between two regiments is not done (upkeep and refill count men).
+- Hiring: the computer hires a whole regiment when it can pay one and otherwise keeps its gold (saves). Campaign.refill tops the
+  mauled ones up. The computer pays the same price as a person.
+- Pace (the Task 13 open item): the problem was the build reserve `_cheapest_batch`, a whole regiment (swarm 960 g), held back
+  before every building, so buildings waited for turns (`test_ai_reaches_keep_3` needed 40). It is back to 10 men of the
+  cheapest troop (`RECRUIT_BATCH`; a small regiment its whole size): buildings go first as before, and gold gathers for a
+  regiment once the wanted ones stand. `test_ai_reaches_keep_3_when_it_is_wanted` is back to 15 turns (green). No `data/` change.
+  Measured (generated small map, bot Humans, `--size=small`): seed 1 Dead hire 1476 men in 40 turns (before phase E: 1832),
+  Humans 76 (166); both end turn 40, winner Dead; seed 2 Humans win turn 30 as before. The Dead (income 180 to 290 a turn) pay
+  a swarm regiment (960 g) about every 5 to 8 turns; the Humans (income 90) a recruit regiment (1200 g) about every 13 turns:
+  that is the price rule (price x size, design 6.4), not the AI. Owner may want more income or cheaper regiments; not changed.
+- `_sortie_regiments`: the share left at home rounds to the nearest regiment (a key goes while the men left stay above
+  keep_home less half that regiment) and is figured on the garrison's total, not the shrinking rest. Before, a key of one
+  regiment (the Dead's 30 shooters, 20 chargers) never left home, four swarm regiments sent three (still do), now every key goes.
+- Tests: `test_ai_hires_regiments`, `test_ai_merges_half_empty` (test_campaign_ai.gd); `test_computer_pays_for_its_sortie` uses
+  the Dead's whole swarm regiment as the batch.
+- Scripted campaign, fixed map, seeds 1 to 3: each ends turn 7, winner Dead (faction 1), `recruited=humans:0,dead:0` (nobody can
+  pay a regiment in 7 turns: the Dead start with 300 g; same turn and winner as the pre-phase-E baseline).

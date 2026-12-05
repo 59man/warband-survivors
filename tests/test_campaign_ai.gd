@@ -39,7 +39,7 @@ func _set_garrison(c: Campaign, city: int, key: String, n: int) -> void:
 	c.state.cities[city].garrison_regiments = c.state.new_regiments(u)
 
 
-## The faction's cheapest whole regiment (what the computer keeps back before a building; was a batch of 10).
+## What the computer keeps back before a building: 10 men of its cheapest troop.
 func _batch(c: Campaign, f: int) -> int:
 	return CampaignAI._cheapest_batch(f, c)
 
@@ -328,20 +328,20 @@ func test_ai_reaches_keep_3_when_it_is_wanted() -> void:
 		}
 	_set_garrison(c, 3, "swarm", 3000) # a quarter of a troop each: near the support of 1300
 	T.ok(c.feed(1) >= CampaignData.AI.farm_near * c.support(1), "setup: near the support")
-	for turn in 40: # slower now: the computer saves a whole-regiment batch before the keep
+	for turn in 15:
 		CampaignAI.economy(c, 1)
 		c.state.current = c.state.factions.size()
 		c.advance()
 	T.ok(
 		c.state.cities[2].buildings.keep == 3 or c.state.cities[3].buildings.keep == 3,
-		"keep 3 within 40 turns",
+		"keep 3 within 15 turns",
 	)
 
 
 ## Once it saves for a building, no lower one spends the savings.
 func test_ai_saving_is_not_spent_on_a_lower_building() -> void:
 	var c := builder(300, 2, 1, 0) # market 2 (250 and a whole regiment) is out of reach, the wall (200) would fit
-	T.eq(CampaignAI.build(c, 1), CampaignData.BUILDINGS.market.levels[1].cost + _batch(c, 1), "saves price and a whole regiment")
+	T.eq(CampaignAI.build(c, 1), CampaignData.BUILDINGS.market.levels[1].cost + _batch(c, 1), "saves price and the batch")
 	T.ok(c.state.cities[2].building.is_empty(), "no wall out of the savings")
 	T.eq(c.state.factions[1].gold, 300, "gold kept")
 
@@ -840,3 +840,39 @@ func test_ai_wants_the_barracks_for_the_first_promotion() -> void:
 	var c := Campaign.create(1)
 	for f: int in c.state.factions.size():
 		T.eq(CampaignAI._hired_level(c, f, "barracks"), 2, "faction %d" % f)
+
+
+## Phase E Task 15: the computer hires whole regiments at the price x size, and keeps its gold while it cannot pay one.
+func test_ai_hires_regiments() -> void:
+	var c := builder(5000, 2, 2, 2)
+	var before: int = c.state.cities[2].garrison_regiments.size()
+	c.state.factions[1].gold = 5 # under the price of every whole regiment
+	CampaignAI.recruit(c, 1)
+	T.eq(c.state.cities[2].garrison_regiments.size(), before, "short of a regiment: nothing hired")
+	T.eq(c.state.factions[1].gold, 5, "the gold is kept")
+	c.state.factions[1].gold = 2000
+	CampaignAI.recruit(c, 1)
+	var hired: Array = c.state.cities[2].garrison_regiments.slice(before)
+	T.ok(not hired.is_empty(), "with the gold for regiments it hires")
+	var paid := 0
+	for g: Dictionary in hired:
+		T.eq(g.men, Regiments.size_of(g.key), "%s: a full regiment" % g.key)
+		paid += g.men * GameData.UNITS[g.key].cost
+	T.eq(c.state.factions[1].gold, 2000 - paid, "paid the price x size of each")
+
+
+## Phase E Task 15: two regiments of a key in one place that fit into one are merged; a pair that does not fit, and a
+## pair of different keys, stay.
+func test_ai_merges_half_empty() -> void:
+	var c := Campaign.create(1)
+	var full := Regiments.size_of("swarm")
+	var g: Array = c.state.cities[2].garrison_regiments
+	g.clear()
+	g.append_array(c.state.new_regiments({ swarm = full / 4 }))
+	g.append_array(c.state.new_regiments({ swarm = full / 2 }))
+	g.append_array(c.state.new_regiments({ shooter = 5 }))
+	g.append_array(c.state.new_regiments({ swarm = full * 3 / 4 }))
+	T.eq(CampaignAI.merge_regiments(c, 1), 1, "the quarter joins the half; three quarters and the rest do not fit")
+	T.eq(Regiments.counts(g), { swarm = full * 3 / 2, shooter = 5 }, "no man lost")
+	T.eq(g.size(), 3, "three regiments left")
+	T.eq(CampaignAI.merge_regiments(c, 1), 0, "nothing more to merge")
