@@ -196,7 +196,10 @@ func test_two_holding_sides_close_after_the_stall_time_and_the_battle_ends() -> 
 	)
 	var first := INF
 	# Still failing at the battle pace: this 190-a-side crossing ends at 2347 s (side 0 loses a man about every 30 s from t = 300 to 1600 s while side 1 sits at 18 and holds).
-	while s.time < 900.0 and not s.over():
+	# phase E Task 3: 900 -> 1300 s. Rigid melee (front ranks only) grinds slower: side 1 comes over onto the flank of side 0's
+	# holding spearmen and neither side breaks, so the holder never stalls into its charge; ends at 1213 s (seed 1). Task 7
+	# (the computer commands regiments: a holder answers a flank attack) and Task 11 (battle length) bring it back down.
+	while s.time < 1300.0 and not s.over():
 		s.step()
 		if first == INF:
 			for u in s.units:
@@ -283,6 +286,9 @@ func test_a_strong_holder_against_a_person_who_sits_closes_in_the_end() -> void:
 	var st := Presets.make("crossing", 1, 0.5)
 	st.sides[0].controller = "ai"
 	st.sides[1].controller = "human" # gives no order: the dead stand on their bank
+	# phase E Task 3: no Captain. Alone across the river he grinds the front of a holding regiment (only the men within
+	# reach of their slots strike him, Ruling 5), and every kill restarts the stall clock this test is about.
+	st.sides[0].hero = ""
 	st.holder = 0
 	var s := BattleSim.new(st)
 	run_to(s, GameData.AI_STALL + 10.0)

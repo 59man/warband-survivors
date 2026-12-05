@@ -3,8 +3,9 @@ extends RefCounted
 ## Slots for a side's bands (phase E: a band is a regiment). A man of a holding or following band who stands in ranks
 ## (in_ranks) has a rank and a file: index i of its band's `ranks`, rank i / width, file i % width; his slot is that place
 ## behind the band's moving anchor, turned with its facing (rank_slots, from BattleSim._march every step the band moves).
-## FOLLOW: the following bands' goals are laid out round the hero (lay_bands). HOLD: the order lays out the goals. CHARGE,
-## and every loose man (a wall-top, a ladder, the stairs, the town below, a rout): no rank. A ladder column is a file out
+## FOLLOW: the following bands' goals are laid out round the hero (lay_bands). HOLD: the order lays out the goals. CHARGE:
+## BattleSim._aim sets the goal at its target band (in ranks when BattleSim.charges_in_ranks, else loose). Every loose man
+## (a wall-top, a ladder, the stairs, the town below, a rout): no rank. A ladder column is a file out
 ## from its ladder's foot. assign runs once per think cycle, not per unit.
 
 
@@ -17,13 +18,14 @@ static func rank_width(n: int) -> int:
 	)
 
 
-## True when `u` of band `band` stands in ranks: its band holds or follows, and not inside a town (the town behind its
+## True when `u` of band `band` stands in ranks: its band holds or follows (or charges in ranks:
+## BattleSim.charges_in_ranks), and not inside a town (the town behind its
 ## gate, the gateway, a breach: BattleSim.in_town), nor holds there; `u` is living, not routed, on the ground and on no
 ## siege errand (not on a wall or a ladder, on the stairs or on the way up them, come down into the town, or waiting in a
 ## ladder column). The rest of the band stands loose, as before phase E.
 static func in_ranks(sim: BattleSim, u: SimUnit, band: Dictionary) -> bool:
 	return (
-		band.order != BattleSim.Order.CHARGE and not u.dead and not u.routed and sim._wall[u.id] == 0 and u.stair <= 0.0
+		(band.order != BattleSim.Order.CHARGE or sim.charges_in_ranks(band)) and not u.dead and not u.routed and sim._wall[u.id] == 0 and u.stair <= 0.0
 		and u.up_to == Vector2.INF and not u.went_down and u.column < 0 and not sim.in_town(u.pos)
 		and not sim.in_town(band.goal)
 	)
@@ -81,7 +83,8 @@ static func assign(sim: BattleSim, side: SimSide) -> void:
 			list[i].slot = foot + sim._out * GameData.LADDER_QUEUE_GAP * i
 
 
-## Band `b` (living men `list`, in id order) brings its ranks up to date: under CHARGE nobody stands in them; else the men
+## Band `b` (living men `list`, in id order) brings its ranks up to date: under a loose CHARGE (not
+## BattleSim.charges_in_ranks) nobody stands in them; else the men
 ## who left them (in_ranks) are dropped, the man behind stepping up (_drop), and the men who came back join at the end.
 ## A band that forms afresh lines its men up by where they stand, front rank first, its anchor where its front is. Men
 ## of a holding or following band who stand loose on the ground (in a town) stand as a block at its goal, as before
@@ -89,7 +92,7 @@ static func assign(sim: BattleSim, side: SimSide) -> void:
 static func sync(sim: BattleSim, side: SimSide, b: int, list: Array) -> void:
 	var band: Dictionary = side.bands[b]
 	var r: Array[int] = band.ranks
-	if band.order == BattleSim.Order.CHARGE:
+	if band.order == BattleSim.Order.CHARGE and not sim.charges_in_ranks(band):
 		for id in r:
 			_loose(sim.units[id])
 		r.clear()

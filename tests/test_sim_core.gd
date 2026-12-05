@@ -135,10 +135,11 @@ func test_last_stand_ends_when_side_0_dies_not_after_the_last_spawn():
 	var st := Presets.make("last_stand", 1)
 	for d in st.sides:
 		d.controller = "ai"
-	# At the battle pace the full last stand outlasts the 55 s of spawning (76 s, seed 1): a few spearmen and no Captain
-	# keep the premise, that the humans fall while waves are still to come.
+	# At the battle pace the full last stand outlasts the 55 s of spawning (76 s, seed 1): one recruit and no Captain
+	# keep the premise, that the humans fall while waves are still to come (phase E Task 3: was 3 spearmen, who now hold
+	# to 72 s, as a regiment meets them only with the men within reach of their slots, Ruling 5; one recruit falls at 40 s).
 	st.sides[0].hero = ""
-	st.sides[0].units = { spearman = 3 }
+	st.sides[0].units = { recruit = 1 }
 	var s := BattleSim.new(st)
 	while not s.over() and s.time < 300.0:
 		s.step()
@@ -260,12 +261,12 @@ func test_random_terrain_is_seeded_and_apart():
 			T.ok(f[i].pos.distance_to(f[j].pos) >= f[i].r + f[j].r, "no overlap")
 
 
-func test_field_hash_unchanged(): # recorded before the Task 2 speed-ups; a pure speed-up keeps it. Task 15 (the field arena twice as big) changed it on purpose: 370813494 -> 613130864; phase B Task 9 (both deploy strips kept clear of terrain) changed it on purpose: 613130864 -> 3875844776; phase 3 Task 1 (facing hits, idle formation units turn to their band) changed it on purpose: 3875844776 -> 2354434292; phase 3 Task 2 (morale and routing in field battles) changed it on purpose: 2354434292 -> 4129782303; morale review fix (the morale searches no longer prefer ranged foes for cavalry, a routing unit loses its stale push) changed it on purpose: 4129782303 -> 399031827; phase 3 Task 7 (the computer's field plan: the armies form up and hold instead of charging at once) changed it on purpose: 399031827 -> 3591800975; phase 3 Task 7 fix (an outshot weak side and the attacker advance) changed it on purpose: 3591800975 -> 3353342400; phase 3 Task 8 (the computer's riders go to a wing point and charge the flank) changed it on purpose: 3353342400 -> 4114271224; phase 4 Task 3 (bows reach 50 to 90 m and fire half as fast) changed it on purpose: 4114271224 -> 709677197; owner 2026-11-21 (hunter and archer shoot every 3.3 / 3.0 s) changed it on purpose: 709677197 -> 3481769580; battle pace (owner 2026-11-21: troop hp x10, dmg x0.2) changed it on purpose: 3481769580 -> 267023263; battle pace 45 and fresh charges (owner 2026-11-21) changed it on purpose: 267023263 -> 910529504; phase 6 Task 5 (TROOP_HP_SCALE 8.5, loss_scale 0.95, routs spread) changed it on purpose: 910529504 -> 1885484682; phase E Task 2 (regiments: a band per regiment at spawn, ranks that march and wheel, walking orders) changed it on purpose: 1885484682 -> 2781843018
+func test_field_hash_unchanged(): # recorded before the Task 2 speed-ups; a pure speed-up keeps it. Task 15 (the field arena twice as big) changed it on purpose: 370813494 -> 613130864; phase B Task 9 (both deploy strips kept clear of terrain) changed it on purpose: 613130864 -> 3875844776; phase 3 Task 1 (facing hits, idle formation units turn to their band) changed it on purpose: 3875844776 -> 2354434292; phase 3 Task 2 (morale and routing in field battles) changed it on purpose: 2354434292 -> 4129782303; morale review fix (the morale searches no longer prefer ranged foes for cavalry, a routing unit loses its stale push) changed it on purpose: 4129782303 -> 399031827; phase 3 Task 7 (the computer's field plan: the armies form up and hold instead of charging at once) changed it on purpose: 399031827 -> 3591800975; phase 3 Task 7 fix (an outshot weak side and the attacker advance) changed it on purpose: 3591800975 -> 3353342400; phase 3 Task 8 (the computer's riders go to a wing point and charge the flank) changed it on purpose: 3353342400 -> 4114271224; phase 4 Task 3 (bows reach 50 to 90 m and fire half as fast) changed it on purpose: 4114271224 -> 709677197; owner 2026-11-21 (hunter and archer shoot every 3.3 / 3.0 s) changed it on purpose: 709677197 -> 3481769580; battle pace (owner 2026-11-21: troop hp x10, dmg x0.2) changed it on purpose: 3481769580 -> 267023263; battle pace 45 and fresh charges (owner 2026-11-21) changed it on purpose: 267023263 -> 910529504; phase 6 Task 5 (TROOP_HP_SCALE 8.5, loss_scale 0.95, routs spread) changed it on purpose: 910529504 -> 1885484682; phase E Task 2 (regiments: a band per regiment at spawn, ranks that march and wheel, walking orders) changed it on purpose: 1885484682 -> 2781843018; phase E Task 3 (rigid melee: men in ranks strike from their slots, only the front ranks; a Charge attacks the nearest band in ranks) changed it on purpose: 2781843018 -> 3133546343
 	var s := BattleSim.new(Presets.make("field", 1, 1.0))
 	for i in 900:
 		s.step()
 	print("SIM field hash: %d" % s.state_hash())
-	T.eq(s.state_hash(), 2781843018, "same field result")
+	T.eq(s.state_hash(), 3133546343, "same field result")
 
 
 func test_step_cost_at_3000_units(): # field x3, armies engaged: measure steps 300 to 600

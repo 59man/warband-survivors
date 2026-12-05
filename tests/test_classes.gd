@@ -10,10 +10,12 @@ extends RefCounted
 ## Phase E Task 2 (regiments: a band per regiment at spawn, ranks that march and wheel, Hold walks) changed every one on
 ## purpose; they were skirmish 1801860059, last_stand 3239453484, mirror 3381193736, field 1497786011, siege 485202619,
 ## defence 3417787678, crossing 1077944523.
+## Phase E Task 3 (rigid melee: men in ranks strike from their slots, only the front ranks; a Charge attacks the nearest
+## band in ranks) moved three on purpose; they were skirmish 2160148354, last_stand 2320565347, mirror 2264181111.
 const HASHES := {
-	skirmish = 2160148354,
-	last_stand = 2320565347,
-	mirror = 2264181111,
+	skirmish = 4053816641,
+	last_stand = 15155043,
+	mirror = 610900686,
 	field = 3612095543,
 	siege = 3782221037,
 	defence = 2870118630,

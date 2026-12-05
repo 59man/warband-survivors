@@ -19,10 +19,11 @@ static func hit_side(a: SimUnit, t: SimUnit, melee := false) -> int:
 
 
 ## Where `a` stands round `t`, whatever `a` does: the side an arrow from it comes in at (a `shield` guards the front only).
+## A man in ranks is judged by his band's facing (`rank_face`, phase E Ruling 6), a loose one by his own.
 static func arrival_side(a: SimUnit, t: SimUnit) -> int:
 	if t.shape != "line" and GameData.SHAPES[t.shape].get("all_round", false):
 		return FRONT
-	var d := t.facing.dot(t.pos.direction_to(a.pos))
+	var d := (t.rank_face if t.rank_face != Vector2.ZERO else t.facing).dot(t.pos.direction_to(a.pos))
 	if d > GameData.FLANK_COS:
 		return FRONT
 	return REAR if d < GameData.REAR_COS else FLANK

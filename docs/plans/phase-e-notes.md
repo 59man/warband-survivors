@@ -101,6 +101,64 @@
   each; at 10 s all 9 side-0 regiments are fully in ranks (0 to 6 men of each more than 2 m off their slot, none lagging
   past RANK_SLACK_MAX).
 
+## Task 3: rigid melee and flanks
+
+- `BattleSim.attack(side, ids, foe_band_key) -> bool`: the whole bands of `ids` take the CHARGE order (`order_units`) with
+  `bands[b].target` = that band; false (nothing changes) when the band key is bad, of the own side, or the band has no
+  living unrouted man. `order_units` clears `target` (a repeated Charge keeps it).
+- Bands gain `target` (band_key, -1 none), `rigid` and `mark`. `_aim`, once per think cycle before `Formations.assign`
+  (only while some band charges): files every band's living men (`_band_men`), re-chooses the target of a charging band
+  whose target has no standing man (the standing foe band nearest by centre, first of equals in side and band id order;
+  with none standing the nearest routing band, the chase), marks the target's man nearest the band's anchor (`mark`),
+  faces it square to the face of the target's block it comes at (`_square_to`; along the line of approach when the target
+  stands in no ranks or charges itself) and sets the goal CONTACT_GAP short of the mark (`_close_in`; a shooting band
+  STOP_AT x its reach; a runner is chased past). `_march` re-runs `_close_in` every step, so two blocks running at each
+  other stop at contact, not a think's run past it.
+- Difference from Task 2: a charging band stands in ranks (`charges_in_ranks(band)` = `rigid`), except mage and engine
+  bands, every band in a siege, and a band whose mark is across a river from it (those stay loose as before; loose men
+  cross a river one by one).
+- Strikes from the slots (Ruling 5, `_rank_target`, `_in_contact`): a man in ranks keeps his slot (he stands where he can
+  strike, he does not walk into the foe) and strikes from reach + SLOT_SLACK. Rank 0, and rank 1 with reach >=
+  SECOND_RANK_REACH, strike the nearest foe in that reach; a man of an outer file of any rank strikes only a foe on his own
+  side of the band (Ruling 6: "men of an outer file may turn"); the rest hold. In a figure shape (wedge, hollow square,
+  ring) every man strikes from his slot. A man in ranks turns (`facing`) to his foe; hits on him are judged by `rank_face`
+  (`Combat.arrival_side`). Men in ranks collide with foes (`_crowd_push` gives `_fpush`, the way out of the foes he
+  touches within FOE_MARGIN 0.3 m; `_update` takes the part of his move into them away), so blocks stop each other.
+- `SECOND_RANK_REACH` 2.2 -> 2.0: at 2.2 the Spearman (reach 2.0) was left out of the plan's "spears, pikes, halberds".
+- Shooters (`_rank_target`): a man in ranks of a band with a target shoots the nearest man of that band within his reach
+  (`_band_man`), else the nearest foe within max(reach, HOLD_ENGAGE) of his slot. A loose shooter (a band across a river,
+  a siege) still takes the nearest foe, as before.
+- `_rout` takes a man out of the ranks at once (`Formations.step_up`), so his file steps up and `rank_face` is off.
+- Help (`ui/battle_hud.gd`, beside the plan's file list, Global Constraints): the Orders note says a Charge runs in ranks at
+  the nearest foe regiment and only the front rank strikes (spears the second too); the combat page says a man in ranks is
+  hit by his regiment's facing. Task 9 writes the full regiment pages.
+- Tests: new `tests/test_rigid_melee.gd` (5: test_flank_by_band, test_only_front_ranks_strike, test_attack_stops_at_contact,
+  test_charge_picks_regiments, test_shooters_take_target_band). Changed, each with a "phase E Task 3" comment:
+  test_sim_core last_stand (one recruit instead of three spearmen: a regiment meets them only with the men in reach of
+  their slots, they held to 72 s), test_river_ai strong-holder test (no Captain: alone across the river he grinds a
+  holding front and every kill restarts the stall clock), test_river_ai two-holding-sides test (900 -> 1300 s, see below).
+  test_morale needed no change beyond its hash.
+- Re-pinned hashes: test_classes skirmish 2160148354 -> 4053816641, last_stand 2320565347 -> 15155043, mirror
+  2264181111 -> 610900686 (field, siege, defence, crossing unchanged); test_effects CRY_HASHES last_stand 687355186 ->
+  3584705601, field 4040274792 -> 109829247; test_morale skirmish 1045805931 -> 57259880 (siege unchanged); test_sim_core
+  field and test_armour 2781843018 -> 3133546343.
+- Profile, size 1.99 seed 1, another worktree's self-check running (load 1.9 to 2.4): field step_avg 9.58 ms (Task 2
+  11.33 to 11.75; limit 14.34), roster 9.38 ms (Task 2 10.49 to 11.54; limit 13.66).
+- Battle length, size 1 seed 1 (Task 2 in brackets): mirror 337.4 s (95.6), field 186.9 (60.2), crossing 349.6 (191.3),
+  roster 268.9. Only the front ranks strike now, so melee grinds about three times slower. Ruling 12 wants the mirror in
+  150 to 210 s: Task 11.
+- Open for Task 7 (the computer commands regiments):
+  - In `test_two_holding_sides_close_after_the_stall_time_and_the_battle_ends` side 1 comes over onto the flank of side 0's
+    holding spearmen: only the flank file and a few of side 1's front rank are in reach, neither side breaks, kills keep
+    the holder's stall clock from running out, so it never charges; side 1's archers meanwhile shoot side 0's holding
+    recruits for 600 s. The battle ends at 1213 s (base 250 s). The test's limit is 1300 s until a holder answers a flank
+    attack.
+  - Several bands charging one band (a computer Charge of a whole side, or a person's) each go CONTACT_GAP short of the
+    target's man nearest their own anchor, so bands coming from one side converge on one spot and overlap as a crowd
+    (screenshot): the computer should spread its bands over the foe's bands (`attack`), not Charge all at once.
+- Screenshot `build/shots/t3_contact.png` (field, 80 s, --watch --distance=30): the Dead's regiments come on in ranks
+  against side 0; side 0's spearmen, recruits and riders, all charging the same bands, stand as one crowd at the contact.
+
 ## Task 10: variety inside a regiment (view only)
 
 - `tools/blender/units.py --variants 3` writes `<key>_v1_ss.glb` and `<key>_v2_ss.glb` (variant 0 is the plain `<key>_ss.glb`,
