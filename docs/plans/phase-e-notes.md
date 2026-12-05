@@ -488,3 +488,31 @@
   `test_reinforcements.setup`, as the cap tests do). Two older scene tests were adjusted to the new rule (box takes whole regiments,
   the drag-hold width now a share per regiment).
 - Open: no on-screen reorder control for waiting regiments yet (Task 9); `set_run` has no HUD indicator beyond the key.
+
+## Task 7: the computer commands regiments
+
+- `SideAI._aim(sim, side, ids, places)`: each band of `ids` attacks one foe band with `BattleSim.attack`, like a person
+  picking a target per regiment. A band keeps a target that still stands; the others take, in band id order, the nearest
+  living foe band of a class at one of `places` (`LINE` = front and back: foot and shooters, not riders; any band when
+  none stands or `places` is empty), a band already attacked by k own bands counting (1 + `AI_TARGET_SHARE` x k) times
+  further away, so a line meets the foe's line band by band. Used in engage (infantry, and riders with no free wing), the
+  charge stance (`_charge_all`: melee bands `_aim`, shooters, mages and engines a plain Charge so their own target rules
+  stay), the flank charge (`_flank`: the foe's line from the wing, so the end band is hit in its flank; any band when foe
+  riders came at them) and the river crossing (bands that are over).
+- `SideAI._brace`: in hold and advance a holding foot band whose troop has `brace` turns to face foe riders (not shooters)
+  within `AI_BRACE_RANGE` (35 m) when no other foe band is nearer and they stand outside `AI_BRACE_TURN` (cos 0.7) of its
+  facing: it holds where it stands facing them (a person's hold with a facing) and stays out of the line's HOLD
+  (`plan.braced`) until that no longer holds. ponytail: the rest of the line closes up round it (lay_bands centres it).
+- Reinforcements need nothing new: a band that enters (FOLLOW) is in `place_ids` and joins the line's next HOLD.
+- Siege plans unchanged (design 5.9 "siege plans as today"; their orders already move whole bands through
+  `order_units`; siege charges are loose, `charges_in_ranks`). Wave battles still charge with a group order.
+- New `GameData`: `AI_TARGET_SHARE` 1.0, `AI_BRACE_RANGE` 35, `AI_BRACE_TURN` 0.7.
+- Tests: new `tests/test_regiment_ai.gd` (4): test_line_by_place, test_riders_hit_flank (field preset seeds 1 to 3, a flank
+  or rear melee hit by side 0's riders before 120 s), test_spears_face_riders, test_reserve_fills_gap.
+- Rewritten: `test_flank_ai.gd::test_a_flank_charge_does_real_damage` fights 96 swordsmen instead of 96 spearmen: the
+  computer's spears now turn to face the charging riders (`_brace`, the design's "holds spears against cavalry") and
+  blunt the charge (seed 2: 2 charged hits, want 5). field_ai and river_ai unchanged and green. No pinned hash changed
+  (classes, effects, armour, morale, mages, breach, orders, presets, sim_core, regiments_sim all pass as they were).
+- Battles, seed 1, size 1: mirror 88.4 s (88.4 after e-t4), field 165.6 s, the Dead all killed (145.0), crossing 379.2 s.
+- Pre-existing, not Task 7: `test_reinforcements.gd::test_campaign_passes_the_cap` fails on the base ce12bee too (got 60,
+  want 5000), checked with the Task 7 files reverted.

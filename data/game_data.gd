@@ -1862,6 +1862,10 @@ const AI_FLANK_FOE_CAV := 40.0 # of two free wings, the one with fewer foe rider
 const AI_ENGAGED_GAP := 3.0 # a foe this close (edge to edge) is in contact
 const AI_FLANK_CONTACT := 10.0 # riders waiting at the wing charge when a foe comes this close to one of them (a second's march; the wing point is AI_FLANK_MARGIN from the foe line)
 const AI_FLANK_STEADY := 5.0 # the wing point must move this far before the riders are sent to it again
+# Regiment orders (phase E Task 7, SideAI._aim and _brace).
+const AI_TARGET_SHARE := 1.0 # a foe band another own band already attacks counts (1 + this x those bands) times further away
+const AI_BRACE_RANGE := 35.0 # metres from a braced (`brace`) foot band to foe riders at which it turns to face them while holding
+const AI_BRACE_TURN := 0.7 # it turns once the riders stand outside this cosine of its ordered facing
 # The river plan (phase 3 Task 9, SideAI._river_hold and _river_cross): the holder's infantry stand on dry ground in front of each crossing,
 # the attacker covers it, then crosses.
 const AI_BRIDGE_STANDOFF := 5.0 # metres from a crossing's edge, on the side's own bank, where its infantry holds
