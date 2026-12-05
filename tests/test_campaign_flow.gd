@@ -260,6 +260,11 @@ func test_the_battle_keeps_its_setup_and_result_for_the_campaign() -> void:
 	b.start(setup)
 	T.ok(Battle.last_setup == setup, "start keeps the setup")
 	T.ok(Battle.last_result == null, "no result yet")
+	# phase E Task 3: in ranks (only the front ranks strike) the skirmish's 20 humans hold the swarm past 900 s, where before
+	# they fell by 132 s; side 0 is struck dead, so the battle ends at the next step.
+	for u in b.sim.units:
+		if u.side == 0:
+			u.dead = true
 	for i in ceili(400.0 / BattleSim.STEP):
 		b._process(BattleSim.STEP)
 	T.ok(b.over, "the battle ended")

@@ -650,7 +650,7 @@ static func help_tables() -> Array[Dictionary]:
 				["Charge", h.call(&"charge"), [&"charge"]],
 				["Halt where they stand", h.call(&"halt"), [&"halt"]],
 			],
-			note = "The iron plates above the group cards give the same orders (the Hold plate holds at the screen centre).\nAn order moves whole regiments. Hold: they walk there in ranks and wheel to face the nearest foe; a long line wheels slower.\nFollow: march in formation around the Captain (no Captain: stand still). Charge: run in and attack freely.",
+			note = "The iron plates above the group cards give the same orders (the Hold plate holds at the screen centre).\nAn order moves whole regiments. Hold: they walk there in ranks and wheel to face the nearest foe; a long line wheels slower.\nFollow: march in formation around the Captain (no Captain: stand still).\nCharge: run in ranks at the nearest foe regiment and fight it; only the front rank strikes (spears also the second).",
 		},
 		{ title = "Formations", rows = shapes, note = shape_note },
 		{ title = "The Captain and the pause", rows = captain, note = cry },
@@ -819,7 +819,7 @@ static func _field_help() -> String:
 		GameData.FLANK_DMG,
 		GameData.REAR_DMG,
 	]
-	t += "fought; troops holding a line face the way the line faces, and a man in the line who is fighting a foe within reach keeps\n"
+	t += "fought; a man in a regiment's ranks is hit front, side or back by his regiment's facing. A man fighting a foe in reach keeps\n"
 	t += "fighting it: a new foe at his side or back is not met until that fight ends. Infantry that stands still braces against a charge from the front\n"
 	t += "only: a charge into its side or back gets the full bonus. A shooter with a foe within %d m hits it as weak melee (x%.1f damage,\n" % [
 		roundi(shooter.min_reach),
