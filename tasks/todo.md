@@ -402,8 +402,8 @@ Screenshots: `docs/reference_screenshots/2026-11-15_*.png`.
     next ones are Task 14 (whole), Task 16 `ArmyBuilder.price`; briefs must say never run the full suite.
   - Owner notes 2026-11-29 in `docs/user_task.md` task 29 (Stampede Lord, Zealot, Outrider) are answered there.
 
-- **STOPPED by the owner 2026-12-05 ~18:15 ("stop all task"). NEXT SESSION START HERE.** Ledger:
-  `.claude/worktrees/phase-e/.superpowers/sdd/phase-e-regiments/progress.md` (bottom lines). `phase-e` a5afb39 has Tasks 0-4,
-  9b, 10, 13-16 (each passed its own full selfcheck; the merge itself not yet). Task 5 in `e-t5` (e76aece, committed, merged
-  e-t4, selfcheck not run), Task 6 in `e-t6` (76801fc, selfcheck not run), Task 8 WIP uncommitted in `e-t8`. Next: one selfcheck
-  each for e-t5 / e-t6, merge, finish Task 8, then Tasks 7, 9, 11, 12, 17. Free OpenRouter models first (owner 2026-12-05).
+- **Resumed 2026-12-05 evening, NEXT SESSION START HERE.** Ledger:
+  `.claude/worktrees/phase-e/.superpowers/sdd/phase-e-regiments/progress.md` (bottom lines). `phase-e` 35a629d has Tasks 0-8,
+  9b, 10, 13-16; full selfcheck 1332/0 exit 0 (2026-12-06 00:35). Siege 2000-unit step guard raised 15 -> 16 ms (Task 3 rigid
+  ranks, field measure 8.0 ms vs limit 13.6; phase-e notes). Running: Task 9 in `e-t9` (from 9ce6c8e, needs phase-e merged in),
+  Task 11 in `e-t11` (from 35a629d). Then merge both, Task 12, Task 17. Free OpenRouter models first (owner 2026-12-05).
