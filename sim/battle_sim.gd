@@ -2942,15 +2942,10 @@ func _band_man(key: int, from: Vector2, r: float) -> SimUnit:
 	return best
 
 
-## A shooting engine's mark (phase 7 Ruling 13, Task 14b): the foe's standing tower nearest `u`; else, while no breach is
-## open, the standing wall section nearest it (kept once marked: its stand beside it is up to 6 m off the line of fire, as
-## far as half a section, so a fresh "nearest" every think walked engines along the wall); else the standing gate; else
-## the nearest standing section; else none. (Phase E lets the person pick the mark.)
-##
-## Phase E Task 8: the shooting engines (engine and ranged: the Mangonel) among `ids` of `side` take `structure` (a tower, a wall
-## section or the gate of the defender) as their mark until it falls; `_engine_mark` honours it first. False (nothing changes) when
-## `structure` is null, dead, not a structure (`GameData.UNITS[structure.key].structure` not true), of `side`, or no unit of `ids` is
-## an own living shooting engine.
+## Phase E Task 8: the shooting engines (engine and ranged: the Mangonel) among `ids` of `side` take `structure` (a tower, a
+## wall section or the gate of the defender) as their mark until it falls; `_engine_mark` honours it first. False (nothing
+## changes) when `structure` is null, dead, not a structure (`GameData.UNITS[structure.key].structure` not true), of `side`,
+## or no unit of `ids` is an own living shooting engine.
 func aim(side: int, ids: Array[int], structure: SimUnit) -> bool:
 	var engines: Array[int] = []
 	for id in _own_ids(side, ids):
@@ -2959,13 +2954,17 @@ func aim(side: int, ids: Array[int], structure: SimUnit) -> bool:
 			engines.append(id)
 	if engines.is_empty() or structure == null or structure.dead:
 		return false
-	if structure.side == side or not GameData.UNITS[structure.key].structure:
+	if structure.side == side or not GameData.UNITS[structure.key].get("structure", false):
 		return false
 	for id in engines:
 		_aimed[id] = structure
 	return true
 
 
+## A shooting engine's mark (phase 7 Ruling 13, Task 14b): the foe's standing tower nearest `u`; else, while no breach is
+## open, the standing wall section nearest it (kept once marked: its stand beside it is up to 6 m off the line of fire, as
+## far as half a section, so a fresh "nearest" every think walked engines along the wall); else the standing gate; else
+## the nearest standing section; else none. (Phase E lets the person pick the mark: `aim`.)
 func _engine_mark(u: SimUnit) -> SimUnit:
 	if u.side == defender:
 		return null
