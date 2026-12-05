@@ -178,7 +178,8 @@ func test_fx_units_stay_in_id_order() -> void:
 ## Phase E Task 2 (regiments in the sim) changed both on purpose: last_stand 3939083426 -> 687355186, field 512137972 -> 4040274792.
 ## Phase E Task 3 (rigid melee: strikes from the slots, front ranks only) changed both on purpose: last_stand 687355186 -> 3584705601,
 ## field 4040274792 -> 109829247.
-const CRY_HASHES := { last_stand = 3584705601, field = 109829247 }
+## Phase E Task 4 (charge impact by speed) changed both on purpose: last_stand 3584705601 -> 3462865162, field 109829247 -> 248554841.
+const CRY_HASHES := { last_stand = 3462865162, field = 248554841 }
 
 
 func test_war_cry_hash_equals_before_the_change() -> void:

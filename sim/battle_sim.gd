@@ -1344,8 +1344,10 @@ func _update(u: SimUnit) -> void:
 			np = Vector2(u.pos.x, np.y)
 		else:
 			np = u.pos
+	var before := u.pos # the ground it really covered this step, for the charge impact (phase E Ruling 7)
 	u.pos = np
 	_pos[u.id] = u.pos
+	u.speed_now = before.distance_to(u.pos) / STEP
 	if u.routed and _at_edge(u):
 		_flee_field(u)
 
@@ -1401,8 +1403,10 @@ func _walk_wall(u: SimUnit, t: SimUnit) -> void:
 	u.run = u.run + speed * STEP if vel != Vector2.ZERO else 0.0
 	var mv := (vel + _push[u.id] * PUSH) * STEP
 	_moved2 = maxf(_moved2, mv.length_squared())
+	var before := u.pos # the ground it really covered this step, for the charge impact (phase E Ruling 7)
 	u.pos = (u.pos + mv).clamp(_lo[u.id], _hi[u.id])
 	_pos[u.id] = u.pos
+	u.speed_now = before.distance_to(u.pos) / STEP
 
 
 ## A tower shoots the nearest enemy within reach of its centre; it never moves and only a mangonel hits it (_engine_mark).
@@ -1470,9 +1474,13 @@ func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
 	var melee := not swept and hits_melee(u, t)
 	var side := Combat.hit_side(u, t, melee)
 	var charged := Combat.charge_applies(u, t, side)
+	var imp := 0.0
+	if not swept: # read before u.run is reset below (charge_applies reads it): phase E Ruling 7
+		imp = Combat.impact(u, t, side)
 	var dmg := Combat.damage(u, t, side, melee)
 	if u.ranged and not melee and over_wall(u, t):
 		dmg *= GameData.ARC_DMG
+	dmg += imp
 	if not swept:
 		u.blocked = false
 		u.cooldown = u.attack_time * u.fx_attack
@@ -1486,6 +1494,7 @@ func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
 			ranged = u.ranged and not melee,
 			charged = charged,
 			side = side,
+			impact = imp,
 		}
 	)
 	if t == gate:
@@ -1501,6 +1510,14 @@ func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
 			cost += GameData.MORALE.rear_hit / GameData.BATTLE_PACE
 		if cost > 0.0:
 			_shake(t, cost)
+	if imp > 0.0 and morale_on: # phase E Ruling 7, Task 5 moves this onto band morale.
+		var shock: float = GameData.MORALE.impact_shock * Combat.impact_fraction(u)
+		if t.band < 0: # the hero and structures are in no band: only they are shaken
+			_shake(t, shock)
+		else: # every living, unrouted man of the hit band feels the blow (_band_men, or the band's men built here)
+			for m in units:
+				if m.band == t.band and m.side == t.side and not m.dead and not m.routed:
+					_shake(m, shock)
 	if u.cleave > 1 and not swept and not u.ranged and not t.structure:
 		for o in _cleaved(u, t):
 			if not o.dead:

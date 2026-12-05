@@ -207,3 +207,18 @@
 
 - Mages of every faction share the `staff` base (one kind, own topper); the three engines share `engine`; the Cult's foot
   and shooters share `cowl` because Slinger to Penitent Crossbow is one line and the Cult draws as one hooded people.
+
+## Task 4: charge impact by speed
+- Built by OpenCode workers (oc-agent, deepseek-v4.1-flash: `Combat.impact`, `SimUnit.speed_now` piece e-oc4, then the hook;
+  or-agent on the free particle-1 model: the battle test), reviewed by the main session.
+- `SimUnit.speed_now` = the ground a unit really covered last step / STEP (`_update`, `_walk_wall`). `Combat.impact_fraction(a)`:
+  0 at IMPACT_MIN, 1 at its run speed. `_hit` reads `Combat.impact` before `u.run` is reset, adds it to the blow, puts
+  `impact` into the "hit" event, and shakes every living unrouted man of the hit band by `MORALE.impact_shock` x the fraction
+  (the man alone when he has no band). Task 5 moves the shake onto band morale.
+- Tests `tests/test_impact.gd`: test_impact_scales_with_speed, test_braced_front_no_impact, test_hit_adds_impact_once,
+  test_impact_shakes_the_band, test_long_charge_hits_harder. The plan's "kills in the first 3 s" cannot be measured: a
+  recruit has about 595 hp and a rider lands one charge blow per CHARGE_REST, so nobody dies in 3 s. The test counts the
+  recruits' hp lost in the 3 s after the first rider blow instead: 40 riders into 60 walking recruits, seeds 1 to 3 summed,
+  from 30 m 4371 hp, from 5 m 563 hp (x7.8; Ruling 13 wants >= x1.5). Task 11 re-measures with the exit test.
+- Re-pinned hashes: test_classes mirror 610900686 -> 1375979674; test_effects CRY_HASHES last_stand 3584705601 ->
+  3462865162, field 109829247 -> 248554841.
