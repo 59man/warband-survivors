@@ -273,8 +273,8 @@ func test_no_cavalry_no_error() -> void:
 ## charged hits, and a fresh charge's flank hit takes 0.19 of a spearman (0.24 before the pace: the plain hit inside it is
 ## tiny now, the charge's extra keeps its share).
 func test_a_flank_charge_does_real_damage() -> void:
-	for seed in [1, 2, 3]:
-		var s := duel({ spearman = 40, archer = 30, rider = 30 }, { spearman = 96 }, [], 0, seed)
+	for seed in [1, 2, 3]: # swordsmen: computer spears turn to face riders (phase E Task 7, SideAI._brace) and blunt the charge
+		var s := duel({ spearman = 40, archer = 30, rider = 30 }, { swordsman = 96 }, [], 0, seed)
 		var charged := 0
 		while s.time < 120.0 and not s.over():
 			s.step()
