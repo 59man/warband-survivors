@@ -13,9 +13,9 @@ extends RefCounted
 ## Phase E Task 3 (rigid melee: men in ranks strike from their slots, only the front ranks; a Charge attacks the nearest
 ## band in ranks) moved three on purpose; they were skirmish 2160148354, last_stand 2320565347, mirror 2264181111.
 const HASHES := {
-	skirmish = 4053816641,
-	last_stand = 15155043,
-	mirror = 610900686,
+	skirmish = 1503574147,
+	last_stand = 424132138,
+	mirror = 139101345,
 	field = 3612095543,
 	siege = 3782221037,
 	defence = 2870118630,

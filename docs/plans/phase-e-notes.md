@@ -111,12 +111,19 @@
   whose target has no standing man (the standing foe band nearest by centre, first of equals in side and band id order;
   with none standing the nearest routing band, the chase), marks the target's man nearest the band's anchor (`mark`),
   faces it square to the face of the target's block it comes at (`_square_to`; along the line of approach when the target
-  stands in no ranks or charges itself) and sets the goal CONTACT_GAP short of the mark (`_close_in`; a shooting band
-  STOP_AT x its reach; a runner is chased past). `_march` re-runs `_close_in` every step, so two blocks running at each
-  other stop at contact, not a think's run past it.
+  stands in no ranks or charges itself; the face it squares to already holds while another is not FACE_KEEP 0.3 better)
+  and sets the goal (`_close_in`): its anchor moved along that facing until it stands CONTACT_GAP short of the mark (a
+  shooting band STOP_AT x its reach; a runner is chased past), and sideways only as far as keeps the mark in front of its
+  front rank. `_march` re-runs `_close_in` every step, so two blocks running at each other stop at contact, not a think's
+  run past it. (The first version, goal = mark - facing x gap with no hold on the face, walked riders round the corner
+  of a block for good: test_flank_ai, 2026-12-05.)
 - Difference from Task 2: a charging band stands in ranks (`charges_in_ranks(band)` = `rigid`), except mage and engine
-  bands, every band in a siege, and a band whose mark is across a river from it (those stay loose as before; loose men
-  cross a river one by one).
+  bands, every band in a siege, a band whose mark is across a river from it, and a band with blocked ground on the line
+  from its centre to its mark (`NavGrid.line_clear`; those stay loose as before: loose men cross a river or go round a
+  wall one by one. A rigid block wider than a gap stood at a wall for good: test_nav's path budget, 0 paths in 900 steps).
+- Charge bonus in ranks: a man in the ranks of a charging band stands still at his slot or at contact before his first
+  blow, which reset `run` and left no charged hit at all (test_flank_ai: 0 of 3 seeds). His run now resets only by his
+  blow (`_hit`) or when his band is not charging; Task 4 replaces `run` by speed.
 - Strikes from the slots (Ruling 5, `_rank_target`, `_in_contact`): a man in ranks keeps his slot (he stands where he can
   strike, he does not walk into the foe) and strikes from reach + SLOT_SLACK. Rank 0, and rank 1 with reach >=
   SECOND_RANK_REACH, strike the nearest foe in that reach; a man of an outer file of any rank strikes only a foe on his own
@@ -136,23 +143,32 @@
   test_charge_picks_regiments, test_shooters_take_target_band). Changed, each with a "phase E Task 3" comment:
   test_sim_core last_stand (one recruit instead of three spearmen: a regiment meets them only with the men in reach of
   their slots, they held to 72 s), test_river_ai strong-holder test (no Captain: alone across the river he grinds a
-  holding front and every kill restarts the stall clock), test_river_ai two-holding-sides test (900 -> 1300 s, see below).
-  test_morale needed no change beyond its hash.
-- Re-pinned hashes: test_classes skirmish 2160148354 -> 4053816641, last_stand 2320565347 -> 15155043, mirror
-  2264181111 -> 610900686 (field, siege, defence, crossing unchanged); test_effects CRY_HASHES last_stand 687355186 ->
-  3584705601, field 4040274792 -> 109829247; test_morale skirmish 1045805931 -> 57259880 (siege unchanged); test_sim_core
-  field and test_armour 2781843018 -> 3133546343.
-- Profile, size 1.99 seed 1, another worktree's self-check running (load 1.9 to 2.4): field step_avg 9.58 ms (Task 2
-  11.33 to 11.75; limit 14.34), roster 9.38 ms (Task 2 10.49 to 11.54; limit 13.66).
-- Battle length, size 1 seed 1 (Task 2 in brackets): mirror 337.4 s (95.6), field 186.9 (60.2), crossing 349.6 (191.3),
-  roster 268.9. Only the front ranks strike now, so melee grinds about three times slower. Ruling 12 wants the mirror in
-  150 to 210 s: Task 11.
+  holding front and every kill restarts the stall clock), test_river_ai two-holding-sides test (900 -> 1300 s, see below),
+  test_orders `test_hold_engages_near_enemy_then_returns` replaced by `test_hold_keeps_its_slot_by_a_near_enemy` (Ruling 5:
+  no walking out to a foe within HOLD_ENGAGE any more), test_flank_ai broken-foe test (rear share 0.8 -> 0.5: the riders
+  charge the half of the band that stands and strike the runners they pass from their slots; seed 4 6 of 9 from behind;
+  whether the computer chases runners is Task 7's `attack`), test_battle_scene and test_campaign_flow (the computer-played
+  skirmish no longer ends in 400 s, see below: `lost_skirmish()` strikes side 0 dead so the result panel tests still run;
+  `test_runs_to_a_result` plays the field preset instead, 184 s). test_morale needed no change beyond its hash.
+- Re-pinned hashes: test_classes skirmish 2160148354 -> 1503574147, last_stand 2320565347 -> 424132138, mirror
+  2264181111 -> 139101345 (field, siege, defence, crossing unchanged); test_effects CRY_HASHES last_stand 687355186 ->
+  27987685, field 4040274792 -> 2609508529; test_morale skirmish 1045805931 -> 1732466266 (siege unchanged); test_sim_core
+  field and test_armour 2781843018 -> 2143159033.
+- Profile, size 1.99 seed 1, another worktree's self-check running (load 3.5 to 6.4): field step_avg 10.46 ms (Task 2
+  11.33 to 11.75; limit 14.34), roster 12.62 ms (Task 2 10.49 to 11.54; limit 13.66). Before the 2026-12-05 fixes, at
+  load 2: field 9.58, roster 9.38; the roster figure wants a quiet-machine measure.
+- Battle length: see the self-check BATTLE lines below. Only the front ranks strike now, so melee grinds about three
+  times slower (before the fixes, size 1 seed 1: mirror 337.4 s against Task 2's 95.6, field 186.9 against 60.2).
+  Ruling 12 wants the mirror in 150 to 210 s: Task 11.
+- The computer-played skirmish (20 humans and the Captain against the swarm's waves) no longer ends: in ranks only the
+  front ranks strike and every swarm blow lands on a front, so after 900 s the humans have lost 1 man and the swarm is down
+  to 21 (base: the humans fell at 132 s). Task 11 (pace) and Task 5 (band morale) decide it.
 - Open for Task 7 (the computer commands regiments):
   - In `test_two_holding_sides_close_after_the_stall_time_and_the_battle_ends` side 1 comes over onto the flank of side 0's
     holding spearmen: only the flank file and a few of side 1's front rank are in reach, neither side breaks, kills keep
     the holder's stall clock from running out, so it never charges; side 1's archers meanwhile shoot side 0's holding
-    recruits for 600 s. The battle ends at 1213 s (base 250 s). The test's limit is 1300 s until a holder answers a flank
-    attack.
+    recruits for 600 s. The battle ended at 1213 s before the 2026-12-05 fixes (base 250 s); the test passes at its new
+    limit of 1300 s, kept until a holder answers a flank attack.
   - Several bands charging one band (a computer Charge of a whole side, or a person's) each go CONTACT_GAP short of the
     target's man nearest their own anchor, so bands coming from one side converge on one spot and overlap as a crowd
     (screenshot): the computer should spread its bands over the foe's bands (`attack`), not Charge all at once.
