@@ -111,20 +111,18 @@ func test_bar_groups() -> void:
 	var bar: CommandBar = b.hud.bar
 	b._slow_tick()
 	await settle()
-	click(bar.card(2))
+	click(bar.head(2)) # a box's heading is the group: a click selects it
 	T.eq(b.selection, b.slot_ids(2), "a click selects the group")
 	T.eq(b.selected_slot, 2, "from slot 2")
-	T.eq(bar.card(2).focus_mode, Control.FOCUS_NONE, "a battle card never takes focus: number keys select")
+	T.eq(bar.head(2).focus_mode, Control.FOCUS_NONE, "a heading never takes focus: number keys select")
+	T.eq(bar.cards_in(2)[0].focus_mode, Control.FOCUS_NONE, "nor does a card")
 	b._slow_tick()
-	T.ok(bar.card(2).selected and not bar.card(1).selected, "its card is gold")
-	click(bar.card(1), true)
+	T.ok(bar.head(2).selected and not bar.head(1).selected, "its heading is gold")
+	click(bar.head(1), true)
 	T.eq(b.selection.size(), b.slot_ids(1).size() + b.slot_ids(2).size(), "Shift adds")
-	T.eq(bar.card(2).count_text(), str(b.slot_ids(2).size()), "count of the living")
-	T.eq(
-		bar.card(1).kind,
-		GameData.UNITS[b.sim.units[b.slot_ids(1)[0]].key].icon,
-		"icon from the unit data",
-	)
+	T.eq(bar.men_in(2), b.slot_ids(2).size(), "the cards of the box count the living")
+	var icons := bar.cards_in(1).map(func(c: UnitCard) -> String: return c.kind)
+	T.ok(icons.has(GameData.UNITS[b.sim.units[b.slot_ids(1)[0]].key].icon), "icon from the unit data")
 
 
 ## The GUI hands a release to a card only when the press began on it, so a box let go over the bar still selects.
@@ -133,7 +131,11 @@ func test_a_box_let_go_over_the_bar_still_selects() -> void:
 	b._slow_tick()
 	await settle()
 	var a := Vector2(1, 1)
-	var to := b.hud.bar.card(4).get_global_rect().get_center() # the right-most card: the box spans the army
+	var to := Vector2.ZERO # the right-most regiment card: the box spans the army
+	for slot in range(1, Controls.GROUP_SLOTS + 1):
+		for c in b.hud.bar.cards_in(slot):
+			if c.get_global_rect().get_center().x > to.x:
+				to = c.get_global_rect().get_center()
 	var want := b.units_in_box(a, to)
 	T.ok(not want.is_empty(), "the box holds own units")
 	for step in [[true, a], [null, to], [false, to]]:
@@ -168,48 +170,42 @@ func test_card_group_number() -> void:
 	T.eq(c.group_tab_text(), "", "0 means no tab again")
 
 
-## Each bar card shows its own slot number, 1 to 9.
-func test_bar_cards_show_their_slot() -> void:
+func groups_of(boxes: int, regiments: int, men: int) -> Array[Dictionary]:
+	var groups: Array[Dictionary] = []
+	for i in boxes:
+		var cards: Array[Dictionary] = []
+		for r in regiments:
+			cards.append({ band = i * 100 + r, icon = "sword", men = men, full = men, morale = 0.7, state = (i + r) % 3, selected = i == 0, name = "Swordsmen" })
+		groups.append({ slot = i + 1, name = "Group", selected = i == 0, men = men * regiments, cards = cards })
+	return groups
+
+
+## Each box shows its own slot number, 1 to 9, in its heading.
+func test_bar_boxes_show_their_slot() -> void:
 	var bar := CommandBar.new()
 	bar.theme = UiTheme.make()
 	vp.add_child(bar)
-	var groups: Array[Dictionary] = []
-	for i in Controls.GROUP_SLOTS:
-		groups.append(
-			{ slot = i + 1, icon = "sword", count = 5, strength = 1.0, state = 0, selected = false }
-		)
-	bar.refresh(groups)
+	bar.refresh(groups_of(Controls.GROUP_SLOTS, 1, 5))
 	await settle()
 	for i in Controls.GROUP_SLOTS:
-		T.eq(bar.card(i + 1).group_tab_text(), str(i + 1), "card %d shows its slot" % (i + 1))
+		T.ok(bar.head(i + 1).text.begins_with(str(i + 1)), "box %d shows its slot: %s" % [i + 1, bar.head(i + 1).text])
 
 
-## Review Focus 4: nine groups with four-digit counts fit 1280 px, nothing overlaps.
+## Review Focus 4: nine boxes of three full regiments each (27 cards) fit 1280 px, nothing overlaps, every count fits.
 func test_command_bar_fits() -> void:
 	var bar := CommandBar.new()
 	bar.theme = UiTheme.make()
 	vp.add_child(bar)
-	var groups: Array[Dictionary] = []
-	for i in Controls.GROUP_SLOTS:
-		groups.append(
-			{
-				slot = i + 1,
-				icon = "sword",
-				count = 1999,
-				strength = 0.7,
-				state = i % 3,
-				selected = i == 0,
-			}
-		)
-	bar.refresh(groups)
+	bar.refresh(groups_of(Controls.GROUP_SLOTS, 3, 120))
 	await settle()
 	var rects: Array[Rect2] = []
 	var screen := Rect2(0, 0, 1280, 800)
 	for i in Controls.GROUP_SLOTS:
-		var c := bar.card(i + 1)
-		T.ok(c.is_visible_in_tree(), "card %d shown" % [i + 1])
-		T.ok(c.count_label().get_minimum_size().x <= c.size.x, "1999 fits its card")
-		rects.append(c.get_global_rect())
+		for c in bar.cards_in(i + 1):
+			T.ok(c.is_visible_in_tree(), "card shown")
+			T.ok(c.count_label().get_minimum_size().x <= c.size.x, "%s fits its card %s" % [c.count_text(), c.size])
+			rects.append(c.get_global_rect())
+	T.eq(rects.size(), 27, "a card per regiment")
 	for p in bar.plates():
 		rects.append(p.get_global_rect())
 	for i in rects.size():
@@ -225,7 +221,7 @@ func test_wheel_passes_the_bar_right_click_does_not() -> void:
 	b._slow_tick()
 	await settle()
 	var bar: CommandBar = b.hud.bar
-	for c: Control in [bar.card(1), bar.plates()[0]]:
+	for c: Control in [bar.cards_in(1)[0], bar.plates()[0]]:
 		var d := b.camera.distance
 		var w := InputEventMouseButton.new()
 		w.button_index = MOUSE_BUTTON_WHEEL_DOWN
@@ -233,12 +229,12 @@ func test_wheel_passes_the_bar_right_click_does_not() -> void:
 		w.pressed = true
 		vp.push_input(w, true)
 		T.ok(b.camera.distance > d, "wheel over %s zooms" % c.get_class())
-	click(bar.card(1))
+	click(bar.cards_in(1)[0])
 	var bands := b.selection.map(func(i: int) -> int: return b.sim.units[i].band)
 	for down in [true, false]:
 		var r := InputEventMouseButton.new()
 		r.button_index = MOUSE_BUTTON_RIGHT
-		r.position = bar.card(2).get_global_rect().get_center()
+		r.position = bar.cards_in(2)[0].get_global_rect().get_center()
 		r.pressed = down
 		vp.push_input(r, true)
 	T.eq(b.selection.map(func(i: int) -> int: return b.sim.units[i].band), bands, "no order from a right click on a card")

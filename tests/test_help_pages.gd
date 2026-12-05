@@ -1,7 +1,7 @@
 extends RefCounted
 ## The help panel in pages (the control tables, then the rules) that each fit 1280x800, Tab / Shift+Tab / LB / RB turn them.
 
-const PAGES := 14 # Camera, Select, Orders, Formations, Captain, counters, classes and mages, spells, traits, terrain, field rules x2, siege x2
+const PAGES := 15 # Camera, Select, Orders, Formations, Captain, counters, classes and mages, spells, traits, terrain, regiments, field rules x2, siege x2
 
 var tree: SceneTree
 var vp: SubViewport

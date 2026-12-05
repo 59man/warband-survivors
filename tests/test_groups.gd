@@ -47,7 +47,7 @@ func press(key: Key, ctrl := false) -> void:
 func shown(b: Battle) -> Array:
 	var out := []
 	for i in range(1, Controls.GROUP_SLOTS + 1):
-		if b.hud.bar.card(i).visible:
+		if b.hud.bar.head(i).visible:
 			out.append(i)
 	return out
 
@@ -88,7 +88,7 @@ func test_split_slots_takes_only_the_free_slots() -> void:
 
 func test_default_slots_of_an_army_with_every_class() -> void:
 	var b := start({ recruit = 10, hunter = 10, squire = 10, lamp_sister = 4, ram = 2 })
-	T.eq(shown(b), [1, 2, 3, 4, 5, 6], "a card for each class and All")
+	T.eq(shown(b), [1, 2, 3, 5, 6], "a box for each class (All has none: its regiments are in the class boxes)")
 	T.eq(b.group_slots.keys(), [1, 2, 3, 4, 5, 6], "slots 7 to 9 start empty")
 	T.eq(b.group_slots[5], "mage", "5 mages")
 	T.eq(b.group_slots[6], "siege", "6 siege")
@@ -96,7 +96,7 @@ func test_default_slots_of_an_army_with_every_class() -> void:
 
 func test_default_slots_of_an_infantry_army() -> void:
 	var b := start({ recruit = 10, spearman = 10 })
-	T.eq(shown(b), [1, 4], "no card for a class with no men")
+	T.eq(shown(b), [1], "no box for a class with no men")
 
 
 func test_dpad_keeps_the_first_four() -> void:
@@ -125,8 +125,8 @@ func test_split_an_infantry_group_of_three_subclasses() -> void:
 	T.eq(b.selected_slot, 1, "the kept slot is selected")
 	T.eq(b.selection.size(), 20, "and its men")
 	b.hud.refresh_bar()
-	T.eq(shown(b), [1, 4, 7, 8], "cards for 1, All, 7 and 8")
-	T.eq(b.hud.bar.card(7).count_text(), "10", "7 counts its ten")
+	T.eq(shown(b), [1, 7, 8], "boxes for 1, 7 and 8")
+	T.eq(b.hud.bar.men_in(7), 10, "7 counts its ten")
 
 
 func test_split_from_the_plate() -> void:
@@ -173,7 +173,7 @@ func test_a_split_slot_whose_men_die_shows_no_card() -> void:
 	for id: int in b.slot_ids(8):
 		b.sim.units[id].dead = true
 	b.hud.refresh_bar()
-	T.eq(shown(b), [1, 4, 7], "8 is gone from the bar")
+	T.eq(shown(b), [1, 7], "8 is gone from the bar")
 	T.eq(b.slot_ids(8).size(), 0, "and selects nothing")
 	b.select_slot(1)
 	press(KEY_F11)
@@ -190,7 +190,7 @@ func test_ctrl_number_over_a_default_slot_replaces_it() -> void:
 	press(KEY_5)
 	T.eq(b.selection, ids, "5 selects them")
 	b.hud.refresh_bar()
-	T.eq(shown(b), [1, 2, 4, 5], "the card of 5 shows them")
+	T.eq(shown(b), [1, 2, 5], "the box of 5 shows them")
 
 
 func test_split_of_a_saved_group_with_the_captain() -> void:

@@ -516,3 +516,31 @@
 - Battles, seed 1, size 1: mirror 88.4 s (88.4 after e-t4), field 165.6 s, the Dead all killed (145.0), crossing 379.2 s.
 - Pre-existing, not Task 7: `test_reinforcements.gd::test_campaign_passes_the_cap` fails on the base ce12bee too (got 60,
   want 5000), checked with the Task 7 files reverted.
+
+## Task 9: regiment card bar, help, end panel, health bar
+
+- `CommandBar` (layout B, mockup `build/shots/regi/mock_B.png`): one card per regiment in a box per control group (a class slot
+  holds the regiments of its class; a saved group the regiments of its men, with only the men it holds; the All slot has no box),
+  each box under a heading `"<n> <name>"` (click = select the group, Shift adds). Boxes laid out by the existing `layout`
+  (one row of 74 x 100 cards while it fits 1280 px, else 50 x 70 cards wrapping in up to 3 rows). `refresh(groups, waiting, can_move)`
+  takes the dictionaries `BattleHud.card_groups()` and `waiting_cards()` build; nodes are pooled. Accessors for tests:
+  `head(slot)`, `cards_in(slot)`, `regiment_card(band)`, `men_in(slot)`, `waiting_cards()`, `deck_height()`. The old
+  `card(slot)` is gone (nine fixed cards); tests of the old bar were moved to the heading and the box.
+- `UnitCard.set_regiment(men, full, morale, state)`: count "men/full" (just "men" on a small card), a men bar and a morale bar
+  (green steady, amber wavering, red broken), frame by state. `Battle._bar_regiment` selects a regiment's living men.
+- Waiting regiments: a last box "Waiting n" with a card per waiting regiment, in the order they enter; in deployment a card can be
+  dragged onto another (`WaitCard` drag and drop -> `CommandBar.waiting_moved` -> `Battle.move_waiting`). Only the first
+  `MAX_WAITING` (10) get a card, the heading counts all of them (corner cut, a scroll when 10 is too few).
+- Bar height follows the army: `BattleHud.bar_height()` lifts the deployment panel and the stat cards (`_place_deploy`, `UnitStats.offset_bottom`).
+- Stat card: the Health row is a `UnitStats.HealthBar` (filled to the average current health of the men the card is about: the
+  selected ones of the type, else all of that side's, Captain his own) with "current / full" inside; `rows(..., hp)` adds the
+  share as a 4th entry, without `hp` the row is the plain number as before.
+- End panel: `BattleHud._fill_result_cards`: per side a row of `UnitCard`s (one per troop type: icon, survivors, "-n"), the
+  survivor sentence is gone; small cards when a side has more than 9 types, so the roster battle fits 1280 x 800.
+- Help: new page "REGIMENTS" (card, ranks, flank by the regiment's facing, charge, rout spread, rally once, shattered, waiting
+  and reinforcements); 15 pages now (`test_help_pages.PAGES`).
+- Tests: `tests/test_card_bar.gd` (10: layout x3, card men and morale, card click, boxes and headings, waiting cards and the reorder
+  drag, help, end panel cards, health bar), `test_command_bar`, `test_groups`, `test_deploy`, `test_battle_scene` adapted.
+- Open: the top bar shows no waiting count of its own (the "Waiting n" heading does it); the pad has no path to the cards
+  (docs/decisions.md "Gamepad deferred to phase 11"); `view/battle_view.gd` banners unchanged (they already show band state).
+- Screenshots `build/shots/t9/`: small, big (26 regiments, two rows), rout (routing red, wavering amber), deploy (waiting box), end, stats.
