@@ -80,6 +80,7 @@ var wall_spots := PackedVector2Array()
 var tower_spots := PackedVector2Array()
 ## The defender's towers (structure units, also in `units`): they shoot but are in no grid, so nobody targets them.
 var towers: Array[SimUnit] = []
+var _aimed := { } # engine unit id to the structure the person picked as its mark
 ## The wall's sections (phase 7 Task 14b; structure units like the towers, in no grid, only a Mangonel aims at one) and
 ## their rects (BattleSetup.sections, same order). A broken one is a breach (_breach): its rect is in `breaches`.
 var sections: Array[SimUnit] = []
@@ -2945,9 +2946,34 @@ func _band_man(key: int, from: Vector2, r: float) -> SimUnit:
 ## open, the standing wall section nearest it (kept once marked: its stand beside it is up to 6 m off the line of fire, as
 ## far as half a section, so a fresh "nearest" every think walked engines along the wall); else the standing gate; else
 ## the nearest standing section; else none. (Phase E lets the person pick the mark.)
+##
+## Phase E Task 8: the shooting engines (engine and ranged: the Mangonel) among `ids` of `side` take `structure` (a tower, a wall
+## section or the gate of the defender) as their mark until it falls; `_engine_mark` honours it first. False (nothing changes) when
+## `structure` is null, dead, not a structure (`GameData.UNITS[structure.key].structure` not true), of `side`, or no unit of `ids` is
+## an own living shooting engine.
+func aim(side: int, ids: Array[int], structure: SimUnit) -> bool:
+	var engines: Array[int] = []
+	for id in _own_ids(side, ids):
+		var u := units[id]
+		if u.engine and u.ranged:
+			engines.append(id)
+	if engines.is_empty() or structure == null or structure.dead:
+		return false
+	if structure.side == side or not GameData.UNITS[structure.key].structure:
+		return false
+	for id in engines:
+		_aimed[id] = structure
+	return true
+
+
 func _engine_mark(u: SimUnit) -> SimUnit:
 	if u.side == defender:
 		return null
+	var picked: SimUnit = _aimed.get(u.id)
+	if picked != null:
+		if not picked.dead:
+			return picked
+		_aimed.erase(u.id)
 	var best := _nearest_standing(towers, u.pos)
 	if best == null and breaches.is_empty():
 		var kept := u.target
