@@ -24,6 +24,9 @@ var sides: Array[Dictionary] = []
 var waves: Array[Dictionary] = []
 var blocks: Array[Dictionary] = []
 var size := 1.0 # the battle size multiplier the counts were scaled by (see scale_units)
+## The most men a battle holds on the field at once (phase E Ruling 9; Campaign.battle_setup sets it). Each side fields
+## its regiments in order while they fit its share (side_cap); the rest wait and march in (BattleSim._reinforce).
+var cap := 1 << 30
 ## A river (see add_river): the strip, and the gaps in it as {kind: "bridge" | "ford", rect: Rect2}. Its blocked stretches are
 ## in `blocks` (piece "river"). holder: the side that waits on its bank for the other to cross (-1: none; read by the computer's plan).
 var rivers: Array[Rect2] = []
@@ -59,6 +62,42 @@ func total_units() -> int:
 	for w in waves:
 		n += Regiments.men(regiments_of(w))
 	return n
+
+
+## Men on the field at the start: the heroes, the regiments that fit each side's share (fit) and every wave.
+func field_units() -> int:
+	var n := 0
+	for i in sides.size():
+		n += 1 if sides[i].get("hero", "") != "" else 0
+		n += Regiments.men(fit(i)[0])
+	for w in waves:
+		n += Regiments.men(regiments_of(w))
+	return n
+
+
+## Side `i`'s share of `cap`: cap (less the heroes and the waves) x its men / all sides' men, at least its largest
+## regiment; all its men when the battle fits `cap`.
+func side_cap(i: int) -> int:
+	var room := cap
+	var all := 0
+	for d in sides:
+		room -= 1 if d.get("hero", "") != "" else 0
+		all += Regiments.men(regiments_of(d))
+	for w in waves:
+		room -= Regiments.men(regiments_of(w))
+	var regs := regiments_of(sides[i])
+	var mine := Regiments.men(regs)
+	if all <= room:
+		return mine
+	var biggest := 0
+	for r in regs:
+		biggest = maxi(biggest, r.men)
+	return maxi(maxi(room, 0) * mine / all, biggest)
+
+
+## `[field, waiting]` of side `i`'s regiments: Regiments.fit under side_cap.
+func fit(i: int) -> Array:
+	return Regiments.fit(regiments_of(sides[i]), side_cap(i))
 
 
 ## Scales every regiment of `sides` and `waves` (a side's `regiments`, else Regiments.from_counts of its `units`) by

@@ -35,6 +35,8 @@ const GATE_HOLD_OFF := 3.0 # metres inside the gate a hold ordered into its cell
 const MIN_PLACE_SPACING := 0.9 # closest a siege garrison is packed inside the walls, metres
 const OWN_SPELLS: Array[String] = ["heal", "buff"] # spell kinds aimed at own troops: under Charge their mage follows the fight (_follow_fight)
 const SPELL_EDGE := 1.0 # metres added to a spell's search round its centre, so a unit whose edge is in reach is found (no unit is wider)
+const ENTRY_INSET := 6.0 # metres in from the back edge of its zone that a reinforcing regiment's front rank stands (entry_point)
+const ENTRY_CLEAR := 8.0 # a foe this close to the entry point holds the next regiment back (_reinforce)
 const SUMMON_GAP := 1.2 # metres between troops called side by side (_cast_summon)
 const SACRIFICE_KEEP := 0.05 # health a sacrifice of a heal always keeps (_sacrifice: it never dies of it)
 
@@ -236,7 +238,12 @@ func _init(setup: BattleSetup) -> void:
 			if j != i and oat != at and (to == Vector2.INF or at.distance_squared_to(oat) < at.distance_squared_to(to)):
 				to = oat
 		s.facing = at.direction_to(to) if to != Vector2.INF else Vector2.RIGHT
-		_place(i, BattleSetup.regiments_of(d), at)
+		var fw := setup.fit(i) # what starts on the field, and what waits past the cap
+		var field: Array[Dictionary] = []
+		field.assign(fw[0])
+		s.waiting.assign(fw[1])
+		s.cap = setup.side_cap(i)
+		_place(i, field, at)
 		ats.append(at)
 	keep = setup.keep
 	if not setup.gate.is_empty():
@@ -307,6 +314,7 @@ func step() -> void:
 	_fx_step()
 	_spawn_waves()
 	_spawn_summons()
+	_reinforce()
 	var t0 := Time.get_ticks_usec() if profile else 0
 	_build_grids()
 	var t1 := Time.get_ticks_usec() if profile else 0
@@ -1147,7 +1155,8 @@ func alive(side: int) -> Array[SimUnit]:
 	)
 
 
-## Sides that still count: units still fighting (not dead, routed, a gate, an engine or summoned) or wave units still to spawn.
+## Sides that still count: units still fighting (not dead, routed, a gate, an engine or summoned), wave units still to spawn
+## or regiments waiting past the battle cap.
 func _sides_in_play() -> Dictionary:
 	var in_play := { }
 	for u in units:
@@ -1156,6 +1165,9 @@ func _sides_in_play() -> Dictionary:
 	for w in _waves:
 		if not w.keys.is_empty():
 			in_play[w.side] = true
+	for s in sides:
+		if not s.waiting.is_empty(): # a side with regiments still to march in is not beaten
+			in_play[s.index] = true
 	return in_play
 
 
@@ -1228,6 +1240,10 @@ func result() -> BattleResult:
 		var lost := (u.dead and not u.fled) or (u.engine and r.winner != u.side) # fled and routed units survive; a beaten side's engines do not
 		var d: Dictionary = r.losses[u.side] if lost else r.survivors[u.side]
 		d[u.key] = d.get(u.key, 0) + 1
+	for s in sides: # regiments that never marched in are untouched survivors (a beaten side's engines are lost as above)
+		for w in s.waiting:
+			var d: Dictionary = r.losses[s.index] if GameData.UNITS[w.key].get("engine", false) and r.winner != s.index else r.survivors[s.index]
+			d[w.key] = d.get(w.key, 0) + w.men
 	return r
 
 
@@ -3561,16 +3577,88 @@ func _spawn_waves() -> void:
 		var c := _centre_of_others(w.side)
 		var p := c + Vector2.RIGHT.rotated(w.angle + rng.randfn(0.0, WAVE_SPREAD)) * WAVE_DIST
 		var r: Dictionary = w.keys.pop_back()
-		var f := p.direction_to(c) if p != c else Vector2.RIGHT
-		var b := _new_band(w.side, r.key, r.id, Order.FOLLOW, p, f, Formations.rank_width(r.men))
-		var band: Dictionary = sides[w.side].bands[b]
-		var offs := Formations.offsets(r.men, band.width, Formations._spacing(band))
-		for i in r.men:
-			var jitter := Vector2(
-				rng.randf_range(-PLACE_JITTER, PLACE_JITTER),
-				rng.randf_range(-PLACE_JITTER, PLACE_JITTER),
-			)
-			spawn(r.key, w.side, p + f.orthogonal() * offs[i].x + f * offs[i].y + jitter, b)
+		_spawn_band(w.side, r, p, p.direction_to(c) if p != c else Vector2.RIGHT)
+
+
+## A regiment `r` ({key, men, id}) of `side` as a new band with its front rank's middle at `p` facing `f`, in ranks, holding
+## no order (FOLLOW); returns the band. Draws PLACE_JITTER random numbers per man.
+func _spawn_band(side: int, r: Dictionary, p: Vector2, f: Vector2) -> int:
+	var b := _new_band(side, r.key, r.id, Order.FOLLOW, p, f, Formations.rank_width(r.men))
+	var band: Dictionary = sides[side].bands[b]
+	var offs := Formations.offsets(r.men, band.width, Formations._spacing(band))
+	for i in r.men:
+		var jitter := Vector2(
+			rng.randf_range(-PLACE_JITTER, PLACE_JITTER),
+			rng.randf_range(-PLACE_JITTER, PLACE_JITTER),
+		)
+		spawn(r.key, side, p + f.orthogonal() * offs[i].x + f * offs[i].y + jitter, b)
+	return b
+
+
+## The regiments `side` still holds back, in the order they enter (a copy).
+func waiting(side: int) -> Array[Dictionary]:
+	return sides[side].waiting.duplicate()
+
+
+## Before the first step: puts side `side`'s waiting regiments in the order `order` (a permutation of 0 to waiting - 1,
+## indexes into waiting(side)); false, and nothing changes, once the battle has stepped or when `order` is no permutation.
+## ponytail: waiting regiments only; swapping one with a regiment that already stands on the field would mean unspawning
+## its men, so Task 8's deployment panel reorders BattleSetup regiments before the sim is built for that.
+func set_waiting_order(side: int, order: Array[int]) -> bool:
+	var w: Array[Dictionary] = sides[side].waiting
+	var sorted := order.duplicate()
+	sorted.sort()
+	if _step_index > 0 or sorted.size() != w.size() or sorted != range(w.size()):
+		return false
+	var out: Array[Dictionary] = []
+	for i in order:
+		out.append(w[i])
+	sides[side].waiting = out
+	return true
+
+
+## Where `side`'s regiments march in: the middle of the back edge of its deploy zone (the edge away from its facing,
+## ENTRY_INSET in); a siege defender's inside the walls enters in the keep's yard, the town's middle without a keep. A point
+## on blocked ground moves to the nearest free cell.
+func entry_point(side: int) -> Vector2:
+	var s := sides[side]
+	var zone := deploy_zone(side)
+	var p := zone.get_center()
+	if kind == "siege" and side == defender and nav != null:
+		p = keep.get("pos", zone.get_center())
+	else:
+		var back := -signf(s.facing.x) if s.facing.x != 0.0 else -1.0
+		p.x = (zone.position.x if back < 0.0 else zone.end.x) - back * ENTRY_INSET
+	if nav != null and nav_for(side).is_blocked(p):
+		p = nav_for(side).nearest_free(p)
+	return p
+
+
+## Once a second: a side with a regiment waiting lets the next one in at its entry point when its men fit under the side's
+## share of the cap with the men already on the field, and no foe stands within ENTRY_CLEAR of the point (a side with no man
+## on the field enters anyway: it cannot be held back by foes it has nobody to fight). One regiment per side per second.
+func _reinforce() -> void:
+	if _step_index % roundi(1.0 / STEP) != 0:
+		return
+	for s in sides:
+		if s.waiting.is_empty():
+			continue
+		var r: Dictionary = s.waiting[0]
+		var at := entry_point(s.index)
+		var here := 0
+		var foe := false
+		for u in units:
+			if u.dead or u.structure:
+				continue
+			if u.side == s.index:
+				here += 1 if u.band >= 0 and not u.summoned else 0
+			elif u.pos.distance_squared_to(at) < ENTRY_CLEAR * ENTRY_CLEAR:
+				foe = true
+		if here > 0 and (here + r.men > s.cap or foe):
+			continue
+		s.waiting.pop_front()
+		var b := _spawn_band(s.index, r, at, s.facing)
+		events.append({ kind = "reinforce", side = s.index, band = b })
 
 
 ## Centre of the living units of every side except `side`; the arena centre if there are none.

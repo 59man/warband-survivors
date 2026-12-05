@@ -116,14 +116,15 @@ func test_survivors_never_exceed_what_went_in() -> void:
 	T.eq(c.state.armies[0].units.squire, 30, "clamped")
 
 
-func test_cap_lowers_the_size() -> void:
+func test_cap_keeps_the_size_and_holds_regiments_back() -> void: # phase E Task 6: was "cap lowers the size"
 	var c := Campaign.create(1)
 	c.state.armies[0].units = { spearman = 5000 }
 	c.add_army(1, 4, { swarm = 5000 })
 	c.move_army(0, 4)
 	var st := c.battle_setup(3.0)
-	T.ok(st.total_units() <= GameData.MAX_BATTLE_UNITS, "under the ceiling: %d" % st.total_units())
-	T.ok(st.size < 3.0, "size lowered")
+	T.ok(st.field_units() <= GameData.MAX_BATTLE_UNITS, "field under the ceiling: %d" % st.field_units())
+	T.eq(st.size, 3.0, "size kept: the rest of the men wait")
+	T.ok(st.total_units() > GameData.MAX_BATTLE_UNITS, "all the men are in the setup")
 	c.apply_result(st, all_alive(st))
 	T.eq(c.state.armies[0].units, { spearman = 5000 }, "exact")
 	T.eq(c.state.armies[1].units, { swarm = 5000 }, "exact")

@@ -934,6 +934,7 @@ static func _field_help2() -> String:
 		roundi(rv.bridge_w),
 		roundi(rv.ford_w),
 	]
+	t += "\nREINFORCEMENTS: regiments past the battle limit wait and march in from your edge as room frees."
 	return t
 
 
