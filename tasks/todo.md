@@ -401,3 +401,9 @@ Screenshots: `docs/reference_screenshots/2026-11-15_*.png`.
     beat or-agent/Aider on a whole task (Task 1 bench). Owner wants OpenRouter/OpenCode used for every fitting piece:
     next ones are Task 14 (whole), Task 16 `ArmyBuilder.price`; briefs must say never run the full suite.
   - Owner notes 2026-11-29 in `docs/user_task.md` task 29 (Stampede Lord, Zealot, Outrider) are answered there.
+
+- **STOPPED by the owner 2026-12-05 ~18:15 ("stop all task"). NEXT SESSION START HERE.** Ledger:
+  `.claude/worktrees/phase-e/.superpowers/sdd/phase-e-regiments/progress.md` (bottom lines). `phase-e` a5afb39 has Tasks 0-4,
+  9b, 10, 13-16 (each passed its own full selfcheck; the merge itself not yet). Task 5 in `e-t5` (e76aece, committed, merged
+  e-t4, selfcheck not run), Task 6 in `e-t6` (76801fc, selfcheck not run), Task 8 WIP uncommitted in `e-t8`. Next: one selfcheck
+  each for e-t5 / e-t6, merge, finish Task 8, then Tasks 7, 9, 11, 12, 17. Free OpenRouter models first (owner 2026-12-05).
