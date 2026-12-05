@@ -76,6 +76,26 @@ static func charge_applies(a: SimUnit, t: SimUnit, side := -1) -> bool:
 	return (side if side >= 0 else hit_side(a, t)) != FRONT # standing infantry (and a `brace` unit, walking or not) is braced from the front
 
 
+## The extra damage of `a`'s fresh charge blow on `t` at the speed it moved last step (phase E Ruling 7): 0.0 when
+## charge_applies is false (a braced front, a shooter, no fresh run), when the blow is no faster than IMPACT_MIN, or for
+## a class of no impact. Else dmg x IMPACT_DMG x impact weight, scaled from 0 at IMPACT_MIN up to 1 at `a.speed` (its run
+## speed). The weight is the troop block's own `impact` if it has one, else its class's (cavalry 1.0, infantry 0.25,
+## others 0). `side` as in charge_applies.
+static func impact(a: SimUnit, t: SimUnit, side := -1) -> float:
+	if not charge_applies(a, t, side):
+		return 0.0
+	var w: float = GameData.UNITS[a.key].get("impact", GameData.CLASSES[a.cls].impact)
+	var top: float = a.speed
+	if top <= GameData.IMPACT_MIN:
+		return 0.0
+	return (
+		a.dmg
+		* GameData.IMPACT_DMG
+		* w
+		* clampf((a.speed_now - GameData.IMPACT_MIN) / (top - GameData.IMPACT_MIN), 0.0, 1.0)
+	)
+
+
 ## `melee`: a ranged attacker hitting a foe inside its min_reach does `melee_dmg` as a melee unit (flank and rear
 ## rules, no charge); `side` is hit_side(a, t, melee) when the caller has it already (-1: worked out here).
 static func damage(a: SimUnit, t: SimUnit, side := -1, melee := false) -> float:
