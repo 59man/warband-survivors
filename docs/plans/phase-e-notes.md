@@ -402,3 +402,62 @@
   man while routing is marked SHATTERED by the rally check (cosmetic).
 - After merging e-t4 (Task 3 fix round, 43c6d7b), seed 1 size 1: mirror 88.4 s, ended by rout (side 1 routed, 49 of 60
   survive; under Ruling 12's 150 to 210 s: Task 11), field 145.0 s (the Dead all killed).
+
+## Task 6: reinforcements
+
+- `BattleSetup.cap` (men on the field at once, default `1 << 30` = none; `Campaign.battle_setup` sets it to its `cap` argument,
+  `GameData.MAX_BATTLE_UNITS`). `Campaign._base_setup` now calls `scale_units(size, NO_CAP)`: the size is never lowered for the
+  cap, so no count is shrunk; the arena grows with `field_units()`. `scale_units(want, cap)` itself keeps its meaning (a tool
+  or test that passes a real cap still gets the lowered size; `test_battle_size.test_size_is_capped` unchanged).
+- `BattleSetup.side_cap(i)`: (cap - heroes - wave men) x the side's men / all sides' men, at least its largest regiment; all its
+  men when the battle fits. `fit(i) -> [field, waiting]` = `Regiments.fit(regiments_of(side), side_cap(i))`; `field_units()` =
+  heroes + field men + wave men. Presets and the army builder never set `cap`, so nothing waits there (they keep their own
+  ceilings); `tests/render_battle_shot.gd` has `--cap=N` (prints `WAITING a b`) to see it.
+- `SimSide.waiting: Array[Dictionary]` ({key, men, id}, in entry order) and `SimSide.cap`; `BattleSim._init` places `fit(i)[0]`,
+  the rest wait. `BattleSim.waiting(side)` (a copy), `entry_point(side)`, `set_waiting_order(side, order: Array[int]) -> bool`,
+  `_reinforce()` (step order: after `_spawn_summons`), event `{kind = "reinforce", side, band}` (the "spawn" events of its men
+  come as for a wave; the view needed no change: banners and the renderer take a band that appears mid-battle, checked with
+  `build/shots/t6.png`, field, 60 s, `--cap=700`).
+- `_reinforce`, once a second (`_step_index % 30 == 0`, so also at step 0): per side with a regiment waiting, if the living men
+  of the side (band >= 0, not summoned) + the next regiment's men <= `SimSide.cap`, and no foe unit within `ENTRY_CLEAR` (8 m)
+  of the entry point, the regiment spawns as a band (`_spawn_band`, the wave code made one function) at `entry_point` facing the
+  side's facing, order FOLLOW, so it stands at the edge until ordered. At most one regiment per side per second. A side with no
+  man on the field enters regardless of foes (else foes idling on the point would stall the battle for good): this is where
+  the plan's two texts meet (Task 6 "an entry blocked by foes waits" / Review Focus 4 "still enters"): ground blocked by a
+  river or a building moves the point to the nearest free cell (`nav_for(side).nearest_free`); foes hold it back only while the
+  side still has men to fight them.
+- `entry_point`: field and siege attacker: the back edge (away from the side's facing) of `deploy_zone(side)`, `ENTRY_INSET`
+  (6 m) in, middle of the zone's height; siege defender: `keep.pos` (the yard in front of the keep), the zone's centre without
+  a keep.
+- `_sides_in_play` counts a side with waiting regiments, so `over()` / `winner()` do not end a battle while one side still has
+  regiments to bring; `result()` adds each side's waiting men to `survivors` (a beaten side's waiting engines to `losses`, as the
+  field ones). Campaign `apply_result` needed no change: it maps survivors back by `setup.sides[i].units` (all regiments).
+- Differs from the plan: `set_waiting_order` reorders the waiting regiments only (a permutation of 0 to waiting - 1). Swapping a
+  regiment that already stands on the field for a waiting one would mean unspawning men (ids are indexes into the sim's packed
+  arrays). Task 8's deployment panel can reorder `BattleSetup.sides[i].regiments` (field and waiting together; `fit` decides
+  who starts) before the sim is built.
+- Tests: new `tests/test_reinforcements.gd` (9): `test_fit_under_cap` (2 x 1500 men: 1000 a side, 5 regiments waiting each),
+  `test_share_follows_the_men`, `test_enters_when_room` (60 men killed: the next second a band of 60 at the entry point),
+  `test_entry_blocked` (foe on the point holds it, ground blocked moves it, a side with no man enters anyway),
+  `test_waiting_side_not_beaten`, `test_small_size_keeps_regiments` (colossus 1, four mages, at 0.25; campaign survivors scaled
+  back), `test_result_counts_waiting`, `test_waiting_order`, `test_campaign_passes_the_cap` (2 x 5000 men, size 1: no count
+  shrunk, field nearly full). Tests kill men with `morale_on = false`: a dead regiment of 60 otherwise routs its neighbours off
+  the field and the room count follows.
+- Changed tests: `test_handover.test_cap_lowers_the_size` -> `test_cap_keeps_the_size_and_holds_regiments_back` (size stays 3.0,
+  `field_units() <= cap`, `total_units()` above it). Self-check on the Task 3 base plus this task: TESTS passed=1281 failed=10, all ten inherited from Task 3
+  (test_battle_scene result/leave x4 tests, test_campaign_flow skirmish, test_field_ai stall rule, test_flank_ai x2,
+  test_nav `test_path_budget`, test_orders hold) and fixed by the e-t3 round (59ea21d); every new test passes. No pinned hash
+  moved by Task 6: a battle with nothing waiting does the same as before (`_reinforce` draws no random numbers then).
+- Help: one sentence, `REINFORCEMENTS: regiments past the battle limit wait and march in from your edge as room frees.` ends the
+  second field page (`_field_help2`); every page still fits 1280x800.
+- Measured, field preset seed 1, size 1, `--cap=700` (side 0 idle, as no AI drives it): 3 regiments wait on side 0, 4 on side 1;
+  side 1's four enter by 400 s (the first at 150.0 s), side 0 lost 3 men so its three still wait; step_avg 3.15 ms (cap 2000,
+  nothing waits: 5.21 ms, battle ends at 269 s, winner 0). The once-a-second scan is one pass over `units`, not measurable.
+- Open for Task 7 (the computer brings reinforcements in): a reinforcing band enters with order FOLLOW (stands at the entry
+  point): `SideAI` must give it a place in its plan (`place_ids` of its class picks it up on the next think, but the field
+  plan's Hold point / Charge is what moves it). `SimSide.waiting` order is the setup order; the computer may reorder it before
+  step 0 with `set_waiting_order`. A battle where the idle side keeps men under its cap and the other side has none left ends
+  only when those men die or the time limit hits, as before.
+- Open for Task 9 (waiting regiment cards): `BattleSim.waiting(side)` gives `{key, men, id}` in entry order; the "reinforce"
+  event carries the new band for the card to appear; `top_info` counts only living units on the field, so the top bar needs
+  `sum of waiting men` for "how many wait" (design 5.5).
