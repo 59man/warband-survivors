@@ -1,6 +1,7 @@
 {
   "enabledPlugins": {
-    "gdscript-lsp@claude-godot-tools": true
+    "gdscript-lsp@claude-godot-tools": true,
+    "caveman@caveman": true
   },
   "hooks": {
     "SessionStart": [
@@ -33,5 +34,13 @@
       "mcp__elevenlabs__voice_clone",
       "mcp__elevenlabs__create_voice_from_preview"
     ]
+  },
+  "extraKnownMarketplaces": {
+    "caveman": {
+      "source": {
+        "source": "github",
+        "repo": "juliusbrussee/caveman"
+      }
+    }
   }
 }
