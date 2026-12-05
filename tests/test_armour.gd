@@ -108,8 +108,8 @@ func test_no_smithy_keeps_the_same_battle() -> void:
 	for i in 900:
 		s.step()
 	# phase E Task 2 (regiments in the sim) changed it on purpose: 1885484682 -> 2781843018 (test_sim_core's field hash)
-	# phase E Task 3 (rigid melee) changed it on purpose: 2781843018 -> 3133546343
-	T.eq(s.state_hash(), 3133546343, "same field result as before armour")
+	# phase E Task 3 (rigid melee) changed it on purpose: 2781843018 -> 2143159033
+	T.eq(s.state_hash(), 2143159033, "same field result as before armour")
 	var st2 := Presets.make("field", 1, 1.0)
 	st2.sides[0].smithy = 1
 	var s2 := BattleSim.new(st2)

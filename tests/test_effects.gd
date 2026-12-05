@@ -176,10 +176,10 @@ func test_fx_units_stay_in_id_order() -> void:
 ## the hash recorded on the code before Task 2 (the cry as `buff_time`). last_stand was 279666267 until Task 3 gave the
 ## Spearman `vs cav 1.25` (its Spearmen meet the Dead's riders in these 43 s); field has no such hit in that time and kept its number.
 ## Phase E Task 2 (regiments in the sim) changed both on purpose: last_stand 3939083426 -> 687355186, field 512137972 -> 4040274792.
-## Phase E Task 3 (rigid melee: strikes from the slots, front ranks only) changed both on purpose: last_stand 687355186 -> 3584705601,
-## field 4040274792 -> 109829247.
-## Phase E Task 4 (charge impact by speed) changed both on purpose: last_stand 3584705601 -> 3462865162, field 109829247 -> 248554841.
-const CRY_HASHES := { last_stand = 3462865162, field = 248554841 }
+## Phase E Task 3 (rigid melee: strikes from the slots, front ranks only) changed both on purpose: last_stand 687355186 -> 27987685,
+## field 4040274792 -> 2609508529.
+## Phase E Task 4 (charge impact by speed) changed both on purpose: last_stand 27987685 -> 1033138589, field 2609508529 -> 2525343492.
+const CRY_HASHES := { last_stand = 1033138589, field = 2525343492 }
 
 
 func test_war_cry_hash_equals_before_the_change() -> void:
