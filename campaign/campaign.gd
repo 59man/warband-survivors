@@ -950,7 +950,8 @@ func _siege_round() -> void:
 const NO_CAP := 1 << 30 # scale_units cap that never lowers the size
 
 
-## The pending battle at battle size `size` (lowered so the battle stays at or under `cap` units). Side 0 is the
+## The pending battle at battle size `size`; at most `cap` men stand on the field, the regiments past it wait and march in as
+## room frees (BattleSetup.cap, phase E Ruling 9), so no count is shrunk for the cap. Side 0 is the
 ## attacking army, side 1 the defender: its armies on the node, in a siege also the city's garrison; the hero of the
 ## first defending army that has one. In a sally side 0 is the city's owner (its armies and the garrison) and side 1
 ## the besiegers. Counts and a siege's gate hp are the campaign's times the size (apply_result
@@ -1001,8 +1002,9 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 			}
 		)
 	st.holder = 1 if pb.kind != "siege" else -1 # a field battle: the army that stood on the node waits for the other
-	st.scale_units(size, cap)
-	st.arena = BattleSetup.arena_for(st.total_units(), pb.kind != "siege")
+	st.scale_units(size, NO_CAP)
+	st.cap = cap
+	st.arena = BattleSetup.arena_for(st.field_units(), pb.kind != "siege")
 	if pb.kind == "siege":
 		var c: Dictionary = state.cities[pb.city]
 		var wall: int = c.buildings.get("wall", 0)

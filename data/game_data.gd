@@ -1195,34 +1195,34 @@ const BEATS := {
 	"mage": [],
 	"siege": [],
 }
-## Morale (phase 3, field battles without waves only; BattleSim.morale_on). Every troop has `morale` in its UNITS block
-## (MORALE.default if it has none); the hero and structures have none and never rout. It falls by ally_death for each
-## own unit that dies within ally_death_r metres, flank_hit / rear_hit per melee hit from that side, charged when a
-## charge bonus lands, outnumber_rate per second while at least outnumber_min foes stand in its 3x3 crowd cells and they
-## are outnumber_ratio times its friends there, and hero_fall for every unit of a side whose hero dies. It recovers
-## recover_rate per second with no foe within calm_r, plus hero_aura_rate within hero_aura_radius of its living hero. At 0
-## the unit routs: it runs rout_speed times its speed away from the nearest foe within rout_look (else to the arena edge
-## nearest its side's start) and has fled at the edge. A routed unit with no foe within rally_safe gains rally_rate per
-## second and rallies at rally_at times its max. waver_at: below this share of max a unit shows as wavering (Task 3).
-## A rout spreads (phase 6, owner 2026-11-22): when a unit starts to rout, every own troop within ally_rout_r loses
-## ally_rout (not paced), but never below ally_rout_floor of its max, so the fight breaks it, not the crowd (with no floor a
-## size-4 mirror collapsed in a chain in 15 to 60 s); units that crumble neither spread it nor take it.
+## Morale (phase 3, field battles without waves only; BattleSim.morale_on). Phase E Task 5: morale belongs to the band
+## (the regiment): it starts at its troop's `morale` (MORALE.default if the block has none); the hero, structures and
+## engines have none and never rout. A band loses casualty x its max over all the men it started with (each death its
+## share), flank_hit / rear_hit per melee hit on one of its men from that side, charged when a charge bonus lands,
+## impact_shock x the blow's impact weight and speed share (phase E Ruling 7), outnumber_rate per second times the share
+## of its men with at least outnumber_min foes in their 3x3 crowd cells, outnumber_ratio times their friends there, and
+## hero_fall when its hero dies. It recovers recover_rate per second while none of its men has a foe within calm_r, plus
+## hero_aura_rate times the share of its men within hero_aura_radius of its living hero. Below waver_at of its max it
+## wavers. At 0 the whole band routs at once: its men run rout_speed times their speed away from the nearest foe within
+## rout_look (else to the arena edge nearest their side's start) and have fled at the edge. A routing band rallies at
+## most once a battle (Amendment 1): after rally_time seconds with no foe within rally_safe of any of its men, with at
+## least half the men it started with, at rally_at of its max. A band that breaks a second time, or with under half its
+## men, is shattered: it runs off the field and never rallies. A rout spreads: every other band of its side with a man
+## within ally_rout_r of the broken band's men loses ally_rout once, so one break can run along a line (the chain).
 ## loss_scale: every loss above (not the gains) is multiplied by it (owner, phase C: 0.65, 35 % calmer; phase 6: 0.95 so
 ## morale decides more battles, measured in docs/decisions.md "Battle pace 2"). A unit block with
-## `breaks = "crumble"` (the Dead) does not run at 0: it keeps its order and fights, but loses crumble_rate of its max hp
-## per second until its morale is back above waver_at times its max. A rallied unit takes the order its band's living
-## members have now (BattleSim._rally).
+## `breaks = "crumble"` (the Dead) does not run at 0: its band keeps its order and fights, but its men lose crumble_rate
+## of their max hp per second until the band's morale is back above waver_at times its max; it neither spreads a rout
+## nor takes one.
 const MORALE := {
 	default = 50.0,
-	ally_death = 6.0,
-	ally_death_r = 7.0,
-	ally_rout = 6.0,
+	casualty = 1.6, # phase E Task 5: losing the men it started with costs 1.6 x its max (wavers at about 30 % lost)
+	ally_rout = 12.0, # phase E Task 5: once per broken band near (was 6 per man, with a floor at 15 %)
 	ally_rout_r = 8.0,
-	ally_rout_floor = 0.15,
-	flank_hit = 2.5,
-	rear_hit = 5.0,
-	charged = 12.0,
-	impact_shock = 6.0, # phase E Ruling 7: per impacting man, to the band hit
+	flank_hit = 1.25, # phase E Task 5: per hit on any man of the band (2.5 per man before); a wrapped band still breaks in minutes
+	rear_hit = 2.5, # phase E Task 5: as flank_hit (5.0 per man before)
+	charged = 0.5, # phase E Task 5: per landing charge blow on the band (12 per man before); impact_shock carries the charge
+	impact_shock = 2.0, # phase E Ruling 7 (starting 6): per impacting blow to the band hit, x impact weight x speed share
 	outnumber_rate = 6.0,
 	outnumber_min = 3,
 	outnumber_ratio = 1.5,
@@ -1233,9 +1233,9 @@ const MORALE := {
 	hero_aura_radius = 20.0,
 	rout_speed = 1.3,
 	rout_look = 30.0,
-	rally_safe = 25.0,
-	rally_rate = 5.0,
-	rally_at = 0.5,
+	rally_safe = 40.0, # Amendment 1
+	rally_time = 10.0, # Amendment 1
+	rally_at = 0.4,
 	waver_at = 0.5,
 	loss_scale = 0.95,
 	crumble_rate = 0.04,
@@ -1420,8 +1420,8 @@ const TROOP_HP_SCALE := 8.5
 const TROOP_DMG_SCALE := 0.2
 ## Troops kill each other BATTLE_PACE times slower than before the pace change; morale's in-combat losses and rates (flank_hit,
 ## rear_hit, outnumber_rate, hero_aura_rate, crumble_rate) are divided
-## by it so a fight breaks at the same share of its losses. The out-of-combat rates (recover_rate, rally_rate) and the losses
-## that come with a death (ally_death, hero_fall) are not: deaths are already that much slower, and marching is as fast.
+## by it so a fight breaks at the same share of its losses. The out-of-combat rates (recover_rate) and the losses
+## that come with a death (casualty, hero_fall) are not: deaths are already that much slower, and marching is as fast.
 const BATTLE_PACE := TROOP_HP_SCALE / TROOP_DMG_SCALE
 ## A siege gate's hit points in battle are GATE_HP_SCALE x the campaign's (BattleSim scales them in and back out). Owner
 ## 2026-11-21: a strong storm in about 5 to 7 minutes; x4 (x3 broke a 1.5 x attacker's gate at 733 s, x9 made a 2.5 x storm take 13 min; x1 let a
@@ -1696,7 +1696,7 @@ const SPELLS := {
 		morale = 3.0,
 		colour = Color("#7fe05a"),
 		ai_dps = 7.0,
-		desc = "burns everyone within 3.25 m of a point just beyond the nearest foe in reach for its power (own troops x0.5) and shakes each foe hit (-3 morale); it waits while as many own troops stand there as foes.",
+		desc = "burns everyone within 3.25 m of a point just beyond the nearest foe in reach for its power (own troops x0.5) and shakes each foe regiment hit (-3 morale); it waits while as many own troops stand there as foes.",
 	},
 	"rot": {
 		name = "Rot",
@@ -1732,10 +1732,10 @@ const SPELLS := {
 		radius = 5.0,
 		effect = "",
 		friendly = 1.0, # the Cult burns its own as hard
-		morale = 3.0, # shakes each foe hit, as grave_fire (Task 13d tuning)
+		morale = 3.0, # shakes each foe regiment hit once, as grave_fire (Task 13d tuning)
 		colour = Color("#ff7a2a"),
 		ai_dps = 4.5, # measured 4.55 (mage_check)
-		desc = "burns everyone within 5 m of a point just beyond the nearest foe in reach for its power, own troops x1 as hard, and shakes each foe hit (-3 morale); it waits while as many own troops stand there as foes.",
+		desc = "burns everyone within 5 m of a point just beyond the nearest foe in reach for its power, own troops x1 as hard, and shakes each foe regiment hit (-3 morale); it waits while as many own troops stand there as foes.",
 	},
 	"blind": {
 		name = "Blind",

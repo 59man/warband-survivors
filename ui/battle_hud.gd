@@ -834,20 +834,19 @@ static func _field_help() -> String:
 	]
 	t += "the sides count, no charge); farther off it shoots as usual.\n"
 	var m: Dictionary = GameData.MORALE
-	t += "MORALE: every troop has morale (the Captain has none and never routs). It falls when an ally dies within %d m, when it is hit\n" % roundi(m.ally_death_r)
-	t += "from the side or behind, when a charge lands on it, when %d or more foes stand round it and outnumber its friends %s to 1, and when\n" % [
+	t += "MORALE: each regiment has one morale (the Captain has none and never routs). It falls as the regiment loses men, when its men are\n"
+	t += "hit from the side or behind, when a charge lands on it, when %d or more foes stand round its men and outnumber their friends %s to 1,\n" % [
 		m.outnumber_min,
 		str(snappedf(m.outnumber_ratio, 0.1)),
 	]
-	t += "the Captain falls. It recovers with no foe within %d m, and near the Captain. At zero the unit routs: it ignores orders, runs from\n" % roundi(m.calm_r)
-	t += "the foe at x%.1f speed and is cut down from behind. A routed unit with no foe within %d m rallies and takes the order its band has\n" % [
-		m.rout_speed,
+	t += "and when the Captain falls. It recovers with no foe within %d m of its men, and near the Captain. At zero the whole regiment routs\n" % roundi(m.calm_r)
+	t += "at once: it ignores orders, runs from the foe at x%.1f speed and is cut down from behind. A routing regiment rallies once a battle,\n" % m.rout_speed
+	t += "after %d s with no foe within %d m, if it still has half its men; one that breaks again, or with under half its men, is shattered:\n" % [
+		roundi(m.rally_time),
 		roundi(m.rally_safe),
 	]
-	t += "now; one that reaches the edge of the field has fled and survives. A rout spreads: every ally within %d m of a unit that\n" % roundi(m.ally_rout_r)
-	t += "routs loses morale, but never below %d%% of its full morale (units that crumble neither spread nor take it).\n" % roundi(
-		m.ally_rout_floor * 100.0
-	)
+	t += "it runs off the field and never comes back. Men who reach the edge of the field have fled and survive. A rout spreads: every\n"
+	t += "regiment of its side within %d m of one that breaks loses morale, so a shaken line can collapse.\n" % roundi(m.ally_rout_r)
 	var crumblers: Array[String] = [] # the factions whose units do not run (UNITS `breaks`)
 	for k: String in GameData.UNITS:
 		var u: Dictionary = GameData.UNITS[k]
@@ -859,11 +858,11 @@ static func _field_help() -> String:
 			if not crumblers.has(fname):
 				crumblers.append(fname)
 	if not crumblers.is_empty():
-		t += "%s do not run: at zero their units crumble, fighting on at their order while they lose %.1f%% of their hit points a\n" % [
+		t += "%s do not run: at zero their regiments crumble, fighting on at their order while they lose %.1f%% of their hit points a\n" % [
 			" and ".join(crumblers),
 			m.crumble_rate / GameData.BATTLE_PACE * 6000.0, # per minute, at the battle pace
 		]
-		t += "minute, until their morale is back above %d%% (their banner is red too).\n" % roundi(
+		t += "minute, until their morale is back above %d%% (their banner is red too); they neither spread a rout nor take one.\n" % roundi(
 			m.waver_at * 100.0
 		)
 	t += "BANNERS: each band has a banner over it (its troop's picture on its side's colour). Its frame is amber when the band wavers (morale\n"
@@ -941,6 +940,7 @@ static func _field_help2() -> String:
 		roundi(rv.bridge_w),
 		roundi(rv.ford_w),
 	]
+	t += "\nREINFORCEMENTS: regiments past the battle limit wait and march in from your edge as room frees."
 	return t
 
 

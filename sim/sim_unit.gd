@@ -72,11 +72,10 @@ var fx_speed := 1.0
 var fx_reach := 1.0
 var fx_morale := 1.0
 var survived := 0
-var morale := 0.0 # field battles: falls to 0 and the unit routs (see GameData.MORALE); 0 max_morale = never routs
-var max_morale := 0.0
+var max_morale := 0.0 # its troop's morale; field battles keep it on the band (BattleSim bands[b].morale, phase E Task 5); 0 = never routs
 var breaks := "rout" # at 0 morale: "rout" runs, "crumble" fights on and loses hit points (GameData.MORALE.crumble_rate)
-var crumbling := false # at 0 morale with breaks "crumble": keeps its order, loses hp until morale is above waver_at
-var routed := false # running from the field: no target, takes no order (BattleSim._update); rallies or has fled
+var crumbling := false # its band crumbles (BattleSim.Morale.CRUMBLING): keeps its order, loses hp until the band's morale is above waver_at
+var routed := false # its band broke (BattleSim._break_band): running, no target, takes no order (BattleSim._update); rallies with it or has fled
 var fled := false # reached the arena edge while routed: left the field, dead = true for every loop, a survivor in the result
 var flee_dir := Vector2.LEFT # where a routed unit runs, set when it thinks
 var mode: BattleSim.Mode = BattleSim.Mode.FREE # set when the unit thinks
@@ -133,7 +132,6 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.slot = pos
 	if not d.get("structure", false) and d.cls != "hero" and not u.engine:
 		u.max_morale = d.get("morale", GameData.MORALE.default)
-		u.morale = u.max_morale
 		u.breaks = d.get("breaks", "rout")
 	u.structure = d.get("structure", false)
 	if u.structure:

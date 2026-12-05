@@ -19,6 +19,10 @@ var hero: SimUnit # null for a side without a hero
 ## pace, slack, dirty (Formations)}. Ids only grow, so the Dictionary's order is band id order.
 var bands := { }
 var next_band := 0
+## Regiments past the battle cap, {key, men, id}, in the order they march in (BattleSim._reinforce); cap is this side's
+## share of the men the field holds (BattleSetup.side_cap).
+var waiting: Array[Dictionary] = []
+var cap := 1 << 30
 var facing := Vector2.RIGHT
 var hero_move := Vector2.ZERO # length 0 to 1, times the hero's speed; used for a "human" side only
 var ability_waits := [] # seconds until each of the hero's abilities (GameData.UNITS[hero].abilities) is ready; read BattleSim.ability_wait
