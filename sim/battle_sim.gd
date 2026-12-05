@@ -15,6 +15,17 @@ enum Mode {
 	FORMATION,
 	HERO,
 } # how a unit moves: after its nearest enemy, to its slot, by its side's hero_move
+## A band's morale state (phase E Task 5: bands[b].state, band_state). STEADY and WAVERING (morale under MORALE.waver_at
+## of its max) fight; ROUTING runs and may rally once (_morale_bands); SHATTERED runs for good (it broke a second time or
+## with under half the men it started with); CRUMBLING (a band that `breaks` "crumble", the Dead) fights on at 0 and loses
+## hit points. ROUTING and above count as broken (red banner). A band without morale (an engine) stays STEADY.
+enum Morale {
+	STEADY,
+	WAVERING,
+	ROUTING,
+	SHATTERED,
+	CRUMBLING,
+}
 
 const THINK_EVERY := 6 # steps between re-thinks (0.2 s), staggered by unit id
 const STILL_MOVE := 0.05 # hero_move at most this long counts as standing still (_enter_door, set_hero_move)
@@ -331,6 +342,8 @@ func step() -> void:
 		_gate_phase()
 	if _summoned_alive > 0:
 		_vanish_summons()
+	if morale_on and _step_index % THINK_EVERY == THINK_EVERY - 1: # every man has thought once since the last (phase E Task 5)
+		_morale_bands()
 	if profile:
 		var t3 := Time.get_ticks_usec()
 		prof_us.grid += t1 - t0
@@ -383,6 +396,11 @@ func spawn(key: String, side: int, pos: Vector2, band := -1) -> SimUnit:
 			band = _new_band(side, key, -1, Order.FOLLOW, u.pos, sides[side].facing, Formations.rank_width(1))
 		u.band = band
 		var bd: Dictionary = sides[side].bands[band]
+		if bd.men0 == 0: # the band's morale is its troop's (phase E Task 5)
+			bd.max_morale = u.max_morale
+			bd.morale = u.max_morale
+			bd.breaks = u.breaks
+		bd.men0 += 1
 		if Formations.in_ranks(self, u, bd):
 			bd.ranks.append(u.id)
 			Formations._set_index(u, bd.ranks.size() - 1, bd.width)
@@ -718,42 +736,40 @@ func _unit_shape(u: SimUnit) -> String:
 	return k if classes.is_empty() or u.cls in classes else "line"
 
 
-## True when `u` wavers: a troop (not the hero or a structure) that is not routed and whose morale is under
-## `MORALE.waver_at` of its maximum. One test for the marks and the order menu counts.
+## True when `u` wavers: a living, unrouted troop of a WAVERING band. One test for the marks and the order menu counts.
 func wavers(u: SimUnit) -> bool:
-	return not u.dead and not u.routed and not u.crumbling and u.max_morale > 0.0 and u.morale < GameData.MORALE.waver_at * u.max_morale
+	return not u.dead and not u.routed and u.band >= 0 and sides[u.side].bands[u.band].state == Morale.WAVERING
 
 
-## Wavering and routing marks as `viewer` sees them: one `{pos, state, side, n}` per band and state. A band routs when
-## at least a third of its troops are routed (`pos` the centre of the routed ones, `n` their count); else it wavers when
-## at least a third of its troops waver (`pos` the centre of the wavering ones, `n` their count). The viewer sees its
-## own bands in either state, the other sides' routing ones only. Empty without morale.
+## The morale state (Morale) of band `b` of `side` (phase E Task 5).
+func band_state(side: int, b: int) -> int:
+	return sides[side].bands[b].state
+
+
+## Wavering and routing marks as `viewer` sees them: one `{pos, state, side, n}` per band with a living troop, at the
+## centre of its living troops (`n` their count), from the band's state (phase E Task 5): "rout" when it is broken
+## (routing, shattered or crumbling), "waver" when it wavers. The viewer sees its own bands in either state, the other
+## sides' broken ones only. Empty without morale.
 func morale_marks(viewer: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if not morale_on:
 		return out
-	var bands := { } # side * 100000 + band to [n, routed, wavering, centre of routed, centre of wavering, side]
+	var bands := { } # band key to [living troops, sum of their positions, side, band]
 	for u in units:
 		if u.dead or u.max_morale <= 0.0 or u.band == -1:
 			continue
 		var k := band_key(u)
 		if not bands.has(k):
-			bands[k] = [0, 0, 0, Vector2.ZERO, Vector2.ZERO, u.side]
-		var b: Array = bands[k]
-		b[0] += 1
-		if u.routed or u.crumbling: # a crumbling unit shows red like a runner
-			b[1] += 1
-			b[3] += u.pos
-		elif wavers(u):
-			b[2] += 1
-			b[4] += u.pos
+			bands[k] = [0, Vector2.ZERO, u.side, u.band]
+		bands[k][0] += 1
+		bands[k][1] += u.pos
 	for k: int in bands:
 		var b: Array = bands[k]
-		var side: int = b[5]
-		if b[1] * 3 >= b[0]:
-			out.append({ pos = b[3] / b[1], state = "rout", side = side, n = b[1] })
-		elif b[2] * 3 >= b[0] and side == viewer:
-			out.append({ pos = b[4] / b[2], state = "waver", side = side, n = b[2] })
+		var st := band_state(b[2], b[3])
+		if st >= Morale.ROUTING:
+			out.append({ pos = b[1] / b[0], state = "rout", side = b[2], n = b[0] })
+		elif st == Morale.WAVERING and b[2] == viewer:
+			out.append({ pos = b[1] / b[0], state = "waver", side = b[2], n = b[0] })
 	return out
 
 
@@ -763,60 +779,59 @@ static func band_key(u: SimUnit) -> int:
 
 
 ## One banner per band with a living unit, both sides, for the view: {key (band_key), side, pos (centre of its living
-## units on the ground, or of those up on the wall-top and ladders when they are more), icon (ink icon of its most common troop), state}. state: 2 when a third or more of its troops run or
-## crumble, 1 when a third waver and the band is the viewer's (a foe's wavering is not shown), else 0 (also in battles
-## without morale). The thresholds are those of morale_marks. The hero and structures are in no band.
+## units on the ground, or of those up on the wall-top and ladders when they are more), icon (ink icon of its most common
+## troop), state}. state from the band (phase E Task 5): 2 when it is broken (routing, shattered or crumbling), 1 when it
+## wavers and is the viewer's (a foe's wavering is not shown), else 0 (also in battles without morale). The hero and
+## structures are in no band.
 func band_banners(viewer: int) -> Array[Dictionary]:
-	var bands := { } # key to [n, running, wavering, sum of positions below, side, {unit key: count}, n up, sum up]
+	var bands := { } # key to [n, band, sum of positions below, side, {unit key: count}, n up, sum up]
 	for u in units:
 		if u.dead or u.band == -1:
 			continue
 		var k := band_key(u)
 		if not bands.has(k):
-			bands[k] = [0, 0, 0, Vector2.ZERO, u.side, { }, 0, Vector2.ZERO]
+			bands[k] = [0, u.band, Vector2.ZERO, u.side, { }, 0, Vector2.ZERO]
 		var b: Array = bands[k]
 		b[0] += 1
 		if _wall[u.id]: # on a wall-top or a ladder
-			b[6] += 1
-			b[7] += u.pos
+			b[5] += 1
+			b[6] += u.pos
 		else:
-			b[3] += u.pos
-		b[5][u.key] = b[5].get(u.key, 0) + 1
-		if morale_on and u.max_morale > 0.0:
-			if u.routed or u.crumbling:
-				b[1] += 1
-			elif wavers(u):
-				b[2] += 1
+			b[2] += u.pos
+		b[4][u.key] = b[4].get(u.key, 0) + 1
 	var out: Array[Dictionary] = []
 	for k: int in bands:
 		var b: Array = bands[k]
 		var top := ""
-		for key: String in b[5]:
-			if top == "" or b[5][key] > b[5][top]:
+		for key: String in b[4]:
+			if top == "" or b[4][key] > b[4][top]:
 				top = key
 		var state := 0
-		if b[1] * 3 >= b[0]:
-			state = 2
-		elif b[2] * 3 >= b[0] and b[4] == viewer:
-			state = 1
-		var pos: Vector2 = b[7] / b[6] if b[6] * 2 > b[0] else b[3] / (b[0] - b[6]) # over the larger part (Review Focus 2)
-		out.append({ key = k, side = b[4], pos = pos, icon = GameData.UNITS[top].icon, state = state })
+		if morale_on:
+			var st := band_state(b[3], b[1])
+			if st >= Morale.ROUTING:
+				state = 2
+			elif st == Morale.WAVERING and b[3] == viewer:
+				state = 1
+		var pos: Vector2 = b[6] / b[5] if b[5] * 2 > b[0] else b[2] / (b[0] - b[5]) # over the larger part (Review Focus 2)
+		out.append({ key = k, side = b[3], pos = pos, icon = GameData.UNITS[top].icon, state = state })
 	return out
 
 
-## Troops of class group `group` (not "all") of `side` that waver and that are routed, for the order menu rows:
-## {waver, rout}.
+## Troops of class group `group` (not "all") of `side` in wavering bands and in broken ones (routing, shattered,
+## crumbling), for the order menu rows: {waver, rout}.
 func morale_counts(side: int, group: String) -> Dictionary:
 	var out := { waver = 0, rout = 0 }
 	if not morale_on:
 		return out
 	var gs := _groups(group)
 	for u in units:
-		if u.side != side or u.dead or u.max_morale <= 0.0 or not u.cls in gs:
+		if u.side != side or u.dead or u.band == -1 or not u.cls in gs:
 			continue
-		if u.routed or u.crumbling:
+		var st := band_state(side, u.band)
+		if st >= Morale.ROUTING:
 			out.rout += 1
-		elif wavers(u):
+		elif st == Morale.WAVERING:
 			out.waver += 1
 	return out
 
@@ -863,6 +878,20 @@ func _new_band(side: int, key: String, rid: int, order: int, at: Vector2, facing
 		target = -1,
 		rigid = false,
 		mark = -1,
+		# morale (phase E Task 5), set by the first man that joins (spawn): max_morale his, men0 the men it started with
+		morale = 0.0,
+		max_morale = 0.0,
+		breaks = "rout",
+		state = Morale.STEADY,
+		men0 = 0,
+		rallied = false,
+		calm_t = 0.0, # a ROUTING band: seconds with no foe within MORALE.rally_safe of any of its men
+		# what its men's thinks saw since the last _morale_bands: thinks, outnumbered (x fx_morale), not calm, by the hero, unsafe runner
+		seen = 0,
+		hard = 0.0,
+		hot = false,
+		aura = 0,
+		unsafe = false,
 	}
 	return b
 
@@ -1510,14 +1539,8 @@ func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
 			cost += GameData.MORALE.rear_hit / GameData.BATTLE_PACE
 		if cost > 0.0:
 			_shake(t, cost)
-	if imp > 0.0 and morale_on: # phase E Ruling 7, Task 5 moves this onto band morale.
-		var shock: float = GameData.MORALE.impact_shock * Combat.impact_fraction(u)
-		if t.band < 0: # the hero and structures are in no band: only they are shaken
-			_shake(t, shock)
-		else: # every living, unrouted man of the hit band feels the blow (_band_men, or the band's men built here)
-			for m in units:
-				if m.band == t.band and m.side == t.side and not m.dead and not m.routed:
-					_shake(m, shock)
+	if imp > 0.0 and morale_on: # phase E Ruling 7: the impact shakes the hit band (its morale, Task 5), weighed as the blow
+		_shake(t, GameData.MORALE.impact_shock * Combat.impact_weight(u) * Combat.impact_fraction(u))
 	if u.cleave > 1 and not swept and not u.ranged and not t.structure:
 		for o in _cleaved(u, t):
 			if not o.dead:
@@ -1676,91 +1699,167 @@ func _in_breach(p: Vector2) -> bool:
 
 
 # ---------- morale ----------
+# Phase E Task 5: morale lives on the band (bands[b].morale, .state, Morale); a man's max_morale only says he has some.
 
 
-## `u` loses `by` morale (times MORALE.loss_scale); at 0 it breaks (_break). Nothing for the dead, the routed (they only
-## gain), the hero and structures.
+## `u`'s band loses `by` x u's fx_morale (through _shake_band). Nothing for the hero, structures and engines (no band or
+## no morale).
 func _shake(u: SimUnit, by: float) -> void:
-	if u.dead or u.routed or u.max_morale <= 0.0:
+	if u.band >= 0 and u.max_morale > 0.0:
+		_shake_band(u.side, u.band, by * u.fx_morale)
+
+
+## Band `b` of `side` loses `by` x MORALE.loss_scale; at 0 it breaks (_set_morale). Nothing for a band that runs (it
+## only rallies) or has no morale.
+func _shake_band(side: int, b: int, by: float) -> void:
+	var bd: Dictionary = sides[side].bands[b]
+	if bd.max_morale <= 0.0 or bd.state == Morale.ROUTING or bd.state == Morale.SHATTERED:
 		return
-	u.morale = maxf(u.morale - by * GameData.MORALE.loss_scale * u.fx_morale, 0.0)
-	if u.morale <= 0.0:
-		_break(u)
+	_set_morale(side, b, bd.morale - by * GameData.MORALE.loss_scale)
 
 
-## A troop died (`t.dead` is set): every own troop within ally_death_r loses ally_death; a dead hero shakes his whole side.
+## Band `b`'s morale becomes `v` (clamped to 0 to its max) and its state follows: a fighting band breaks at 0
+## (_break_band) and wavers under waver_at of its max; a crumbling band stops crumbling above waver_at.
+func _set_morale(side: int, b: int, v: float) -> void:
+	var bd: Dictionary = sides[side].bands[b]
+	bd.morale = clampf(v, 0.0, bd.max_morale)
+	var low: bool = bd.morale < GameData.MORALE.waver_at * bd.max_morale
+	if bd.state == Morale.STEADY or bd.state == Morale.WAVERING:
+		if bd.morale <= 0.0:
+			_break_band(side, b)
+		else:
+			bd.state = Morale.WAVERING if low else Morale.STEADY
+	elif bd.state == Morale.CRUMBLING and not low and bd.morale > 0.0:
+		bd.state = Morale.STEADY
+		for u in units:
+			if u.side == side and u.band == b:
+				u.crumbling = false
+
+
+## A troop died (`t.dead` is set): its band loses MORALE.casualty x its max / the men it started with, so losing every
+## man costs casualty x its max; a dead hero shakes every band of his side by hero_fall.
 func _death_shock(t: SimUnit) -> void:
 	if t.max_morale <= 0.0:
 		if t == sides[t.side].hero:
-			for u in units:
-				if u.side == t.side:
-					_shake(u, GameData.MORALE.hero_fall)
+			for b: int in sides[t.side].bands:
+				_shake_band(t.side, b, GameData.MORALE.hero_fall)
 		return
-	_shake_near(t.side, t.pos, GameData.MORALE.ally_death_r, GameData.MORALE.ally_death, false)
+	if t.band >= 0:
+		var bd: Dictionary = sides[t.side].bands[t.band]
+		_shake(t, GameData.MORALE.casualty * bd.max_morale / maxi(bd.men0, 1))
 
 
-## Every living troop of `side` within `r` of `at` loses `by` (through _shake), found on the crowd grid. A rout
-## spreading (`rout`) spares troops that crumble and shakes a troop no lower than MORALE.ally_rout_floor of its max: the
-## fight breaks it, not the crowd, so a chain never runs through a whole dense army in a second.
-func _shake_near(side: int, at: Vector2, r: float, by: float, rout: bool) -> void:
-	var a := _cell(at - Vector2(r, r), CELL)
-	var b := _cell(at + Vector2(r, r), CELL)
-	for x in range(maxi(a.x, 0), mini(b.x + 1, _gw)):
-		for y in range(maxi(a.y, 0), mini(b.y + 1, _gh)):
-			var i := _ghead[y * _gw + x]
-			while i != -1:
-				var o := i
-				i = _gnext[i]
-				if _side[o] != side or _dead[o] or _pos[o].distance_squared_to(at) > r * r:
-					continue
-				var u := units[o]
-				if not rout:
-					_shake(u, by)
-				elif u.breaks != "crumble":
-					var room := (u.morale - GameData.MORALE.ally_rout_floor * u.max_morale) / GameData.MORALE.loss_scale
-					if room > 0.0:
-						_shake(u, minf(by, room))
+## Band `b` of `side` has no morale left. One that `breaks` "crumble" fights on: every living man crumbles. Else every
+## living man routs at once; the band is SHATTERED when it has rallied before or has under half the men it started with,
+## else ROUTING. Its rout spreads (_spread_rout).
+func _break_band(side: int, b: int) -> void:
+	var bd: Dictionary = sides[side].bands[b]
+	bd.morale = 0.0
+	if bd.breaks == "crumble":
+		bd.state = Morale.CRUMBLING
+		for u in units:
+			if u.side == side and u.band == b and not u.dead and not u.crumbling:
+				u.crumbling = true
+				events.append({ kind = "crumble", id = u.id })
+		return
+	var alive := 0
+	for u in units:
+		if u.side == side and u.band == b and not u.dead:
+			alive += 1
+			if not u.routed:
+				_rout(u)
+	bd.state = Morale.SHATTERED if bd.rallied or alive * 2 < bd.men0 else Morale.ROUTING
+	bd.calm_t = 0.0
+	bd.unsafe = false
+	Formations.step_up(self, side, b) # out of the ranks at once (rank_face off)
+	_spread_rout(side, b)
 
 
-## The morale step of a unit that is fighting, on its own think (every 0.2 s): outnumbered drains, calm and the hero's
-## aura refill. Reads the counts _crowd_push has just made.
+## Band `b` of `side` has just broken: every other band of its side that does not crumble, with a living man within
+## MORALE.ally_rout_r of one of b's, loses ally_rout, once, in band id order. A band it breaks spreads it on (the chain).
+func _spread_rout(side: int, b: int) -> void:
+	var r: float = GameData.MORALE.ally_rout_r
+	var near := { }
+	for m in units:
+		if m.side != side or m.band != b or m.dead:
+			continue
+		var lo := _cell(m.pos - Vector2(r, r), CELL)
+		var hi := _cell(m.pos + Vector2(r, r), CELL)
+		for x in range(maxi(lo.x, 0), mini(hi.x + 1, _gw)):
+			for y in range(maxi(lo.y, 0), mini(hi.y + 1, _gh)):
+				var i := _ghead[y * _gw + x]
+				while i != -1:
+					var o := i
+					i = _gnext[i]
+					var ob := units[o].band
+					if (
+						_side[o] == side and not _dead[o] and ob >= 0 and ob != b and not near.has(ob)
+						and _pos[o].distance_squared_to(m.pos) <= r * r
+					):
+						near[ob] = true
+	var ks := near.keys()
+	ks.sort()
+	for k: int in ks:
+		if sides[side].bands[k].breaks != "crumble":
+			_shake_band(side, k, GameData.MORALE.ally_rout)
+
+
+## What a fighting troop's think (every 0.2 s) adds to its band's morale step (_morale_bands): outnumbered (at least
+## outnumber_min foes in its 3x3 crowd cells, outnumber_ratio times its friends there; the counts _crowd_push has just
+## made), a foe within calm_r, near its living hero. A crumbling troop loses its hit points (_crumble).
 func _morale_step(u: SimUnit) -> void:
-	var rate := 0.0
+	if u.band < 0:
+		return
+	var bd: Dictionary = sides[u.side].bands[u.band]
+	bd.seen += 1
 	if _near_foes >= GameData.MORALE.outnumber_min and _near_foes >= GameData.MORALE.outnumber_ratio * _near_friends:
-		rate -= GameData.MORALE.outnumber_rate * GameData.MORALE.loss_scale / GameData.BATTLE_PACE * u.fx_morale
-	if u.morale < u.max_morale:
-		if _calm(u):
-			rate += GameData.MORALE.recover_rate
+		bd.hard += u.fx_morale
+	if bd.morale < bd.max_morale:
+		if not bd.hot and not _calm(u):
+			bd.hot = true
 		var h := sides[u.side].hero
-		if (
-			h != null and not h.dead
-			and u.pos.distance_squared_to(h.pos) <= GameData.MORALE.hero_aura_radius * GameData.MORALE.hero_aura_radius
-		):
-			rate += GameData.MORALE.hero_aura_rate / GameData.BATTLE_PACE
-	if rate != 0.0:
-		u.morale = clampf(u.morale + rate * THINK_EVERY * STEP, 0.0, u.max_morale)
-		if u.morale <= 0.0:
-			_break(u)
+		var ar: float = GameData.MORALE.hero_aura_radius
+		if h != null and not h.dead and u.pos.distance_squared_to(h.pos) <= ar * ar:
+			bd.aura += 1
 	if u.crumbling:
 		_crumble(u)
 
 
-## A unit with no morale left. A runner routs; one that `breaks` "crumble" stays in its band and keeps fighting.
-func _break(u: SimUnit) -> void:
-	if u.breaks != "crumble":
-		_rout(u)
-	elif not u.crumbling:
-		u.crumbling = true
-		u.morale = 0.0
-		events.append({ kind = "crumble", id = u.id })
+## Every band's morale step, once every THINK_EVERY steps (each man has thought once since the last): a fighting band
+## drains outnumber_rate per second times the share of its men outnumbered, recovers recover_rate when none of its men
+## has a foe within calm_r, plus hero_aura_rate times the share of its men near its hero. A routing band rallies after
+## rally_time seconds with no foe within rally_safe of any of its men (_rally_band).
+func _morale_bands() -> void:
+	var dt := THINK_EVERY * STEP
+	var m: Dictionary = GameData.MORALE
+	for s in sides:
+		for b: int in s.bands:
+			var bd: Dictionary = s.bands[b]
+			if bd.max_morale <= 0.0:
+				continue
+			if bd.state == Morale.ROUTING:
+				bd.calm_t = 0.0 if bd.unsafe else bd.calm_t + dt
+				bd.unsafe = false
+				if bd.calm_t >= m.rally_time - 0.001:
+					_rally_band(s.index, b)
+			elif bd.state != Morale.SHATTERED and bd.seen > 0:
+				var rate: float = -m.outnumber_rate * m.loss_scale / GameData.BATTLE_PACE * bd.hard / bd.seen
+				if bd.morale < bd.max_morale:
+					if not bd.hot:
+						rate += m.recover_rate
+					rate += m.hero_aura_rate / GameData.BATTLE_PACE * bd.aura / bd.seen
+				if rate != 0.0:
+					_set_morale(s.index, b, bd.morale + rate * dt)
+			bd.seen = 0
+			bd.hard = 0.0
+			bd.hot = false
+			bd.aura = 0
 
 
-## One think (0.2 s) of a crumbling unit: it stops once its morale is back above waver_at, else loses crumble_rate of
-## its max hp per second. With foes always near it never recovers, so it dies in max_hp / (crumble_rate x max_hp) s.
+## One think (0.2 s) of a crumbling troop: loses crumble_rate of its max hp per second (its band stops crumbling once
+## its morale is back above waver_at, _set_morale). With foes always near it never recovers, so it dies in max_hp /
+## (crumble_rate x max_hp) s.
 func _crumble(u: SimUnit) -> void:
-	if u.morale > GameData.MORALE.waver_at * u.max_morale:
-		u.crumbling = false
-		return
 	u.hp -= GameData.MORALE.crumble_rate / GameData.BATTLE_PACE * u.max_hp * THINK_EVERY * STEP
 	if u.hp <= 0.0:
 		_die(u)
@@ -1776,27 +1875,38 @@ func _calm(u: SimUnit) -> bool:
 	return f == null or u.pos.distance_squared_to(f.pos) > r * r
 
 
+## `u` starts to run (its band broke, _break_band): no target, no shape, no order.
 func _rout(u: SimUnit) -> void:
 	u.routed = true
-	if u.rank >= 0: # out of the ranks at once (rank_face off), the file behind steps up
-		Formations.step_up(self, u.side, u.band)
 	u.shape = "line" # a runner has no formation: no wall's slow walk or arrow guard; _think gives it back its band's shape on rally
-	u.morale = 0.0
 	u.target = null
 	_push[u.id] = Vector2.ZERO # the crush it routed in must not carry it: only the think of a fighting unit refreshes it
 	events.append({ kind = "rout", id = u.id })
 	_run_from_foe(u)
-	# The rout spreads (phase 6): allies within ally_rout_r lose ally_rout. _shake_near never takes one below
-	# MORALE.ally_rout_floor of his max, so no ally breaks from it and no chain can start: a direct call is enough.
-	_shake_near(u.side, u.pos, GameData.MORALE.ally_rout_r, GameData.MORALE.ally_rout, true)
 
 
-## A routed unit thinks (every 0.2 s): picks where to run and, with no foe within rally_safe, gains rally_rate per second
-## and rallies at rally_at times its max morale.
+## A routed unit thinks (every 0.2 s): picks where to run; a foe within rally_safe keeps its band from rallying.
 func _rout_think(u: SimUnit) -> void:
-	if _run_from_foe(u):
-		u.morale += GameData.MORALE.rally_rate * THINK_EVERY * STEP
-		if u.morale >= GameData.MORALE.rally_at * u.max_morale:
+	if not _run_from_foe(u) and u.band >= 0:
+		sides[u.side].bands[u.band].unsafe = true
+
+
+## A ROUTING band rallies (at most once a battle, Amendment 1) when it still has at least half the men it started with:
+## its morale is rally_at of its max and every living runner stops; with fewer it is SHATTERED and runs on.
+func _rally_band(side: int, b: int) -> void:
+	var bd: Dictionary = sides[side].bands[b]
+	var alive := 0
+	for u in units:
+		if u.side == side and u.band == b and not u.dead:
+			alive += 1
+	if alive * 2 < bd.men0:
+		bd.state = Morale.SHATTERED
+		return
+	bd.rallied = true
+	bd.state = Morale.STEADY
+	_set_morale(side, b, GameData.MORALE.rally_at * bd.max_morale)
+	for u in units:
+		if u.side == side and u.band == b and not u.dead and u.routed:
 			_rally(u)
 
 
@@ -1815,12 +1925,12 @@ func _run_from_foe(u: SimUnit) -> bool:
 	u.terrain = terrain_at(u.pos) # the ground's slowing counts for a runner too
 	u.mods = GameData.TERRAIN.get(u.terrain, { })
 	_set_mods(u)
-	var foe := _nearest_foe(u, u.pos, GameData.MORALE.rout_look)
-	var d2 := INF if foe == null else u.pos.distance_squared_to(foe.pos)
 	var look: float = GameData.MORALE.rout_look
+	var safe: float = GameData.MORALE.rally_safe
+	var foe := _nearest_foe(u, u.pos, maxf(look, safe))
+	var d2 := INF if foe == null else u.pos.distance_squared_to(foe.pos)
 	var away := u.pos - foe.pos if foe != null and d2 <= look * look else Vector2.ZERO
 	u.flee_dir = away.normalized() if away != Vector2.ZERO else _edge_dir[u.side]
-	var safe: float = GameData.MORALE.rally_safe
 	return d2 > safe * safe
 
 
@@ -3093,6 +3203,7 @@ func _cast_area(u: SimUnit, sp: Dictionary, rch: float) -> bool:
 		return false
 	var done := 0.0
 	var harm := 0.0
+	var shaken := { } # band keys already shaken by this blast
 	for i in ids:
 		var t := units[i]
 		var foe := t.side != u.side
@@ -3104,7 +3215,8 @@ func _cast_area(u: SimUnit, sp: Dictionary, rch: float) -> bool:
 		t.hp -= d
 		if t.hp <= 0.0:
 			_die(t)
-		elif foe and morale_on and sp.morale > 0.0:
+		elif foe and morale_on and sp.morale > 0.0 and not shaken.has(band_key(t)): # each band hit once (phase E Task 5)
+			shaken[band_key(t)] = true
 			_shake(t, sp.morale)
 	_spell_event(u, f, sp.radius, done, harm, c)
 	return true

@@ -1253,24 +1253,27 @@ func test_morale_markers_and_hud_counts_follow_the_sim():
 	T.eq(b.view.banners_in_state(1) + b.view.banners_in_state(2), 0, "calm: no banner is amber or red")
 	var n := 0
 	var w := 0
+	var inf: Array[int] = [] # phase E Task 5: morale is the band's; the first infantry band breaks, the others waver
 	for u in b.sim.units:
-		if u.side == 0 and u.cls == "inf" and u.max_morale > 0.0:
-			if n < 6:
-				u.routed = true
-				u.morale = 0.0 # a routed unit with morale left would rally at once
+		if u.side == 0 and u.cls == "inf" and u.max_morale > 0.0 and not u.dead:
+			if not inf.has(u.band):
+				inf.append(u.band)
+			if u.band == inf[0]:
 				n += 1
 			else:
-				u.morale = u.max_morale * 0.3
 				w += 1
+	b.sim._build_grids()
+	for i in inf.size():
+		var bd: Dictionary = b.sim.sides[0].bands[inf[i]]
+		b.sim._set_morale(0, inf[i], 0.0 if i == 0 else bd.max_morale * 0.3)
 	b._slow_tick()
 	T.ok(b.view.banners_in_state(1) + b.view.banners_in_state(2) >= 1, "banners turn amber or red")
 	b._slow_tick()
 	var live := n + w # every living infantryman is routed or wavering
 	T.eq(b.hud.bar.card(1).state, 2 if n * 3 >= live else 1, "the infantry card shows the worst third")
-	for u in b.sim.units:
-		if u.side == 0 and u.cls == "inf":
-			u.routed = false
-			u.morale = u.max_morale
+	b.sim._rally_band(0, inf[0])
+	for bi in inf:
+		b.sim._set_morale(0, bi, b.sim.sides[0].bands[bi].max_morale)
 	b._slow_tick()
 	T.eq(b.hud.bar.card(1).state, 0, "steady again")
 

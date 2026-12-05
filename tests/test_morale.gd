@@ -32,6 +32,18 @@ func think_now(s: BattleSim, u: SimUnit) -> void:
 	s._think(u)
 
 
+## The morale of `u`'s band (phase E Task 5: morale lives on the band).
+func bm(s: BattleSim, u: SimUnit) -> float:
+	return s.sides[u.side].bands[u.band].morale
+
+
+## A lone `key` of `side` at `p`: a band of its own.
+func lone(s: BattleSim, key: String, side_i: int, p: Vector2, facing := Vector2.RIGHT) -> SimUnit:
+	var u := s.spawn(key, side_i, p)
+	put(s, u, p, facing)
+	return u
+
+
 func events_of(s: BattleSim, kind: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for e in s.events:
@@ -56,44 +68,40 @@ func test_every_troop_has_morale_and_the_hero_none() -> void:
 		if d.get("structure", false) or d.cls == "hero" or d.get("engine", false): # an engine never routs (Ruling 12)
 			T.eq(u.max_morale, 0.0, k + " has no morale")
 		else:
-			T.ok(u.max_morale > 0.0, k + " has morale")
-			T.eq(u.morale, u.max_morale, k + " starts full")
+			T.ok(u.max_morale > 0.0, k + " has morale") # phase E Task 5: its band starts full (test_band_morale)
 
 
-func test_ally_death_costs_morale_within_the_radius_only() -> void:
+## Phase E Task 5: a death costs its own band casualty x max / the men it started with; another band near loses nothing.
+func test_a_death_costs_its_own_band_its_share() -> void:
 	var s := field(side("humans", { spearman = 3 }, Vector2(60, 50)), side("dead", { swarm = 1 }, Vector2(90, 50)))
 	var v := s.units[0]
-	var near := s.units[1]
-	var far := s.units[2]
+	var mate := s.units[1]
 	var att := s.units[3]
+	var other := lone(s, "spearman", 0, Vector2(52, 50))
 	put(s, v, Vector2(50, 50))
-	put(s, near, Vector2(50 + GameData.MORALE.ally_death_r - 1.0, 50))
-	put(s, far, Vector2(50 + GameData.MORALE.ally_death_r + 3.0, 50))
 	put(s, att, Vector2(50, 51.2))
 	s._build_grids()
 	v.hp = 1.0
 	s._hit(att, v)
 	T.ok(v.dead, "the victim died")
-	T.near(near.morale, near.max_morale - GameData.MORALE.ally_death * GameData.MORALE.loss_scale, 0.001, "near ally")
-	T.eq(far.morale, far.max_morale, "ally beyond the radius")
-	T.eq(att.morale, att.max_morale, "the killer's side is not shaken")
+	T.near(bm(s, mate), mate.max_morale * (1.0 - GameData.MORALE.casualty / 3.0 * GameData.MORALE.loss_scale), 0.001, "its band: casualty x max / 3")
+	T.eq(bm(s, other), other.max_morale, "another band beside it loses nothing")
+	T.eq(bm(s, att), att.max_morale, "the killer's side is not shaken")
 
 
-func test_flank_rear_and_front_hits() -> void:
-	var s := field(side("humans", { spearman = 3 }, Vector2(60, 50)), side("dead", { swarm = 1 }, Vector2(90, 50)))
-	var att := s.units[3]
+func test_flank_rear_and_front_hits() -> void: # phase E Task 5: three lone spearmen, three bands
+	var s := field(side("humans", { spearman = 1 }, Vector2(60, 50)), side("dead", { swarm = 1 }, Vector2(90, 50)))
+	var att := s.units[1]
 	put(s, att, Vector2(52, 50))
 	var front := s.units[0]
 	put(s, front, Vector2(50, 50), Vector2.RIGHT)
-	var flank := s.units[1]
-	put(s, flank, Vector2(50, 50), Vector2.UP)
-	var rear := s.units[2]
-	put(s, rear, Vector2(50, 50), Vector2.LEFT)
+	var flank := lone(s, "spearman", 0, Vector2(50, 50), Vector2.UP)
+	var rear := lone(s, "spearman", 0, Vector2(50, 50), Vector2.LEFT)
 	for v: SimUnit in [front, flank, rear]:
 		s._hit(att, v)
-	T.eq(front.morale, front.max_morale, "front hit costs nothing")
-	T.near(flank.morale, flank.max_morale - GameData.MORALE.flank_hit / GameData.BATTLE_PACE * GameData.MORALE.loss_scale, 0.001, "flank hit")
-	T.near(rear.morale, rear.max_morale - GameData.MORALE.rear_hit / GameData.BATTLE_PACE * GameData.MORALE.loss_scale, 0.001, "rear hit")
+	T.eq(bm(s, front), front.max_morale, "front hit costs nothing")
+	T.near(bm(s, flank), flank.max_morale - GameData.MORALE.flank_hit / GameData.BATTLE_PACE * GameData.MORALE.loss_scale, 0.001, "flank hit")
+	T.near(bm(s, rear), rear.max_morale - GameData.MORALE.rear_hit / GameData.BATTLE_PACE * GameData.MORALE.loss_scale, 0.001, "rear hit")
 
 
 func test_an_arrow_never_costs_morale_by_side() -> void:
@@ -102,7 +110,7 @@ func test_an_arrow_never_costs_morale_by_side() -> void:
 	put(s, v, Vector2(50, 50), Vector2.LEFT)
 	put(s, s.units[1], Vector2(58, 50))
 	s._hit(s.units[1], v)
-	T.eq(v.morale, v.max_morale, "arrow in the back")
+	T.eq(bm(s, v), v.max_morale, "arrow in the back")
 
 
 func test_a_charge_that_lands_costs_charged() -> void:
@@ -114,7 +122,7 @@ func test_a_charge_that_lands_costs_charged() -> void:
 	att.run = 10.0
 	T.ok(Combat.charge_applies(att, v), "the charge applies (archers do not brace)")
 	s._hit(att, v)
-	T.near(v.morale, v.max_morale - GameData.MORALE.charged * GameData.MORALE.loss_scale, 0.001, "charged, front hit") # not divided by the pace: a charge is fresh
+	T.near(bm(s, v), v.max_morale - GameData.MORALE.charged * GameData.MORALE.loss_scale, 0.001, "charged, front hit") # not divided by the pace: a charge is fresh
 
 
 func test_outnumbered_unit_loses_morale_per_second() -> void:
@@ -129,7 +137,8 @@ func test_outnumbered_unit_loses_morale_per_second() -> void:
 	for i in 6:
 		put(s, s.units[3 + i], Vector2(50.4 + 0.4 * i, 50.8 + 0.2 * (i % 2)))
 	think_now(s, u)
-	T.near(u.morale, u.max_morale - GameData.MORALE.outnumber_rate / GameData.BATTLE_PACE * GameData.MORALE.loss_scale * 0.2, 0.001, "6 foes against 2 friends for 0.2 s")
+	s._morale_bands() # phase E Task 5: the band's step, u the only one of its band that thought: all of it outnumbered
+	T.near(bm(s, u), u.max_morale - GameData.MORALE.outnumber_rate / GameData.BATTLE_PACE * GameData.MORALE.loss_scale * 0.2, 0.001, "6 foes against 2 friends for 0.2 s")
 
 
 func test_evenly_matched_unit_loses_nothing() -> void:
@@ -145,7 +154,8 @@ func test_evenly_matched_unit_loses_nothing() -> void:
 	for i in 3:
 		put(s, s.units[4 + i], Vector2(50.4 + 0.4 * i, 50.8))
 	think_now(s, u)
-	T.eq(u.morale, u.max_morale, "3 foes against 3 friends is not outnumbered")
+	s._morale_bands()
+	T.eq(bm(s, u), u.max_morale, "3 foes against 3 friends is not outnumbered")
 
 
 func test_calm_unit_recovers_and_the_hero_helps() -> void:
@@ -157,29 +167,33 @@ func test_calm_unit_recovers_and_the_hero_helps() -> void:
 	put(s, s.units[2], Vector2(150, 90))
 	put(s, s.units[0], Vector2(10, 10)) # the hero far away
 	put(s, u, Vector2(60, 50))
-	u.morale = 10.0
+	s._set_morale(0, u.band, 10.0) # phase E Task 5: the band's morale, its step after the think
 	think_now(s, u)
-	T.near(u.morale, 10.0 + GameData.MORALE.recover_rate * 0.2, 0.001, "calm: recover_rate")
+	s._morale_bands()
+	T.near(bm(s, u), 10.0 + GameData.MORALE.recover_rate * 0.2, 0.001, "calm: recover_rate")
 	put(s, s.units[0], Vector2(60 + GameData.MORALE.hero_aura_radius - 1.0, 50))
-	u.morale = 10.0
+	s._set_morale(0, u.band, 10.0)
 	think_now(s, u)
+	s._morale_bands()
 	T.near(
-		u.morale,
+		bm(s, u),
 		10.0 + (GameData.MORALE.recover_rate + GameData.MORALE.hero_aura_rate / GameData.BATTLE_PACE) * 0.2,
 		0.001,
 		"calm and by the hero",
 	)
-	u.morale = u.max_morale
+	s._set_morale(0, u.band, u.max_morale)
 	think_now(s, u)
-	T.eq(u.morale, u.max_morale, "never above max")
+	s._morale_bands()
+	T.eq(bm(s, u), u.max_morale, "never above max")
 
 
 func test_no_recovery_with_a_foe_near() -> void:
 	var s := field(side("humans", { spearman = 1 }, Vector2(60, 50)), side("dead", { swarm = 1 }, Vector2(90, 50)))
 	put(s, s.units[1], Vector2(60 + GameData.MORALE.calm_r - 2.0, 50))
-	s.units[0].morale = 10.0
+	s._set_morale(0, s.units[0].band, 10.0)
 	think_now(s, s.units[0])
-	T.eq(s.units[0].morale, 10.0, "a foe within calm_r: no recovery")
+	s._morale_bands()
+	T.eq(bm(s, s.units[0]), 10.0, "a foe within calm_r: no recovery")
 
 
 func test_hero_fall_shakes_every_own_unit_and_the_hero_never_routs() -> void:
@@ -195,9 +209,9 @@ func test_hero_fall_shakes_every_own_unit_and_the_hero_never_routs() -> void:
 	hero.hp = 0.01 # a swarm hit is below 1 hit point at the battle pace
 	s._hit(s.units[3], hero)
 	T.ok(hero.dead, "hero died")
-	for i in [1, 2]:
-		T.near(s.units[i].morale, s.units[i].max_morale - GameData.MORALE.hero_fall * GameData.MORALE.loss_scale, 0.001, "own unit %d" % i)
-	T.eq(s.units[4].morale, s.units[4].max_morale, "the other side")
+	for i in [1, 2]: # phase E Task 5: one band of two, shaken once
+		T.near(bm(s, s.units[i]), s.units[i].max_morale - GameData.MORALE.hero_fall * GameData.MORALE.loss_scale, 0.001, "own unit %d" % i)
+	T.eq(bm(s, s.units[4]), s.units[4].max_morale, "the other side")
 	var h2 := field(side("humans", { spearman = 1 }, Vector2(60, 50), "hero"), side("dead", { swarm = 1 }, Vector2(90, 50)))
 	h2._shake(h2.units[0], 1000000.0)
 	T.ok(not h2.units[0].routed, "the hero never routs")
@@ -236,9 +250,10 @@ func test_unit_at_zero_morale_routs_ignores_orders_and_runs_from_the_foe() -> vo
 
 
 func test_routed_units_are_skipped_by_group_selection_and_formation() -> void:
-	var s := field(side("humans", { spearman = 2 }, Vector2(60, 50)), side("dead", { swarm = 1 }, Vector2(120, 50)))
+	var s := field(side("humans", { spearman = 1 }, Vector2(60, 50)), side("dead", { swarm = 1 }, Vector2(120, 50)))
+	var other := lone(s, "spearman", 0, Vector2(60, 60)) # phase E Task 5: a band routs as one, so the other is a band of its own
 	s._shake(s.units[0], 1000000.0)
-	T.eq(s.group_ids(0, "inf"), [1] as Array[int], "the routed one is not selected")
+	T.eq(s.group_ids(0, "inf"), [other.id] as Array[int], "the routed one is not selected")
 
 
 func test_a_pursuer_hits_a_fleeing_unit_from_behind() -> void:
@@ -276,9 +291,9 @@ func test_loss_scale() -> void:
 	put(s, v, Vector2(50, 50), Vector2.UP)
 	put(s, s.units[1], Vector2(52, 50))
 	s._hit(s.units[1], v)
-	T.near(v.max_morale - v.morale, GameData.MORALE.flank_hit / GameData.BATTLE_PACE * 0.95, 0.001, "a flank hit costs flank_hit x 0.95 / BATTLE_PACE")
+	T.near(v.max_morale - bm(s, v), GameData.MORALE.flank_hit / GameData.BATTLE_PACE * 0.95, 0.001, "a flank hit costs flank_hit x 0.95 / BATTLE_PACE")
 	s._shake(v, 10.0)
-	T.near(v.max_morale - v.morale, (GameData.MORALE.flank_hit / GameData.BATTLE_PACE + 10.0) * 0.95, 0.001, "every _shake is scaled")
+	T.near(v.max_morale - bm(s, v), (GameData.MORALE.flank_hit / GameData.BATTLE_PACE + 10.0) * 0.95, 0.001, "every _shake is scaled")
 
 
 ## A Dead ghoul and a human spearman 8 m off (inside calm_r, so nothing recovers); the ghoul is the unit under test.
@@ -298,7 +313,7 @@ func test_dead_crumble() -> void:
 	s._shake(g, g.max_morale * 10.0)
 	T.ok(g.crumbling, "crumbling at 0 morale")
 	T.ok(not g.routed, "not routed")
-	T.eq(g.morale, 0.0, "morale stays at 0")
+	T.eq(bm(s, g), 0.0, "morale stays at 0")
 	T.ok(events_of(s, "rout").is_empty(), "no rout event")
 	s.give_order(1, "all", BattleSim.Order.CHARGE)
 	T.eq(s.sides[1].bands[g.band].order, BattleSim.Order.CHARGE, "it takes orders and keeps its order")
@@ -306,7 +321,7 @@ func test_dead_crumble() -> void:
 	s._morale_step(g)
 	T.near(hp0 - g.hp, GameData.MORALE.crumble_rate / GameData.BATTLE_PACE * g.max_hp * BattleSim.THINK_EVERY * BattleSim.STEP, 0.0001, "loses crumble_rate x max_hp per second")
 	T.ok(g.crumbling, "still crumbling at 0 morale")
-	g.morale = GameData.MORALE.waver_at * g.max_morale + 1.0
+	s._set_morale(1, g.band, GameData.MORALE.waver_at * g.max_morale + 1.0) # phase E Task 5: the band stops crumbling
 	hp0 = g.hp
 	s._morale_step(g)
 	T.ok(not g.crumbling, "stops above waver_at")
@@ -355,9 +370,8 @@ func test_routed_unit_rallies_after_a_calm_while() -> void:
 		s.step()
 		steps += 1
 	T.ok(not u.routed, "rallied")
-	var want := GameData.MORALE.rally_at * u.max_morale / GameData.MORALE.rally_rate
-	T.near(steps / 30.0, want, 0.6, "after about rally_at x max / rally_rate seconds")
-	T.ok(u.morale >= GameData.MORALE.rally_at * u.max_morale - 0.01, "morale at rally_at x max")
+	T.near(steps / 30.0, GameData.MORALE.rally_time, 0.25, "after rally_time seconds with no foe near (phase E Task 5, Amendment 1)")
+	T.near(bm(s, u), GameData.MORALE.rally_at * u.max_morale, 0.01, "morale at rally_at x max")
 	T.ok(not u.dead, "still on the field")
 
 
@@ -385,14 +399,16 @@ func test_no_rally_while_a_foe_is_near() -> void:
 	foe.speed = 0.0
 	s._build_grids()
 	s._shake(u, 1000000.0)
-	for i in 100: # 20 s of thinks, the foe within rally_safe
+	for i in 100: # 20 s of thinks and band steps (phase E Task 5), the foe within rally_safe
 		s._rout_think(u)
+		s._morale_bands()
 	T.ok(u.routed, "no rally with a foe near")
-	T.eq(u.morale, 0.0, "no gain either")
+	T.eq(bm(s, u), 0.0, "no gain either")
 	put(s, foe, Vector2(70 + GameData.MORALE.rally_safe + 5.0, 50))
 	s._build_grids()
 	for i in 100:
 		s._rout_think(u)
+		s._morale_bands()
 		if not u.routed:
 			break
 	T.ok(not u.routed, "rallies once the foe is beyond rally_safe")
@@ -440,17 +456,20 @@ func steps_to_rally(s: BattleSim, u: SimUnit) -> void:
 	T.ok(not u.routed, "rallied")
 
 
-## Phase E Task 2: a runner stays in his regiment; an order given while he runs reaches the band, and he takes it on rally.
+## Phase E Task 2: a runner stays in his regiment. Phase E Task 5: the whole regiment routs, so no order reaches it
+## while it runs (its men are skipped); it rallies with the order it had.
 func test_rally_current_order() -> void:
 	var s := rout_two_far_from_foes()
 	var u := troops(s, 0)[0]
 	var mate := troops(s, 0)[1]
+	T.ok(u.routed and mate.routed, "the band routed as one")
 	T.eq(s.sides[0].bands[u.band].order, BattleSim.Order.FOLLOW, "it started with the default order")
-	s.give_order(0, "inf", BattleSim.Order.CHARGE) # the routed one is skipped, his band is not
+	s.give_order(0, "inf", BattleSim.Order.CHARGE) # every man of it runs: nobody takes it
 	T.eq(u.band, mate.band, "the runner is still in his regiment")
 	steps_to_rally(s, u)
+	T.ok(not mate.routed, "his mate rallied with him")
 	T.eq(u.band, mate.band, "still with his mate")
-	T.eq(s.sides[0].bands[u.band].order, BattleSim.Order.CHARGE, "its order is Charge, not the old one")
+	T.eq(s.sides[0].bands[u.band].order, BattleSim.Order.FOLLOW, "it keeps the order it had")
 
 
 func test_rally_keeps_the_band_while_mates_are_unordered() -> void:
@@ -579,10 +598,11 @@ func test_a_routed_rider_does_not_rally_with_a_spearman_within_rally_safe() -> v
 	var far := GameData.MORALE.rally_safe + 15.0 # 0.2 x far^2 < near^2: the biased search picks the archer
 	var s := rider_with_foes(Vector2(100 + near, 150), Vector2(100, 150 + far))
 	s._shake(s.units[0], 1000000.0)
-	for i in 60:
+	for i in 60: # phase E Task 5: the band's step after each think
 		s._rout_think(s.units[0])
+		s._morale_bands()
 	T.ok(s.units[0].routed, "no rally with a spearman within rally_safe")
-	T.eq(s.units[0].morale, 0.0, "no gain")
+	T.eq(bm(s, s.units[0]), 0.0, "no gain")
 
 
 func test_a_rider_with_a_spearman_within_calm_r_is_not_calm() -> void:
@@ -608,7 +628,8 @@ func test_a_unit_that_routs_in_a_crush_runs_straight_away() -> void:
 	T.ok(s.units[0].pos.x < 78.0, "ran away: %s" % s.units[0].pos)
 
 
-## Marks (task 3): a band of `n` spearmen per side, morale and routed set by hand.
+## Marks (task 3): a band of `n` spearmen per side. Phase E Task 5: marks, counts and banners come from the band's state,
+## set here through the band's morale.
 func marks_sim(n := 6) -> BattleSim:
 	return field(side("humans", { spearman = n }, Vector2(40, 50)), side("dead", { swarm = n }, Vector2(120, 50)))
 
@@ -621,70 +642,46 @@ func troops(s: BattleSim, side_i: int) -> Array[SimUnit]:
 	return out
 
 
-func test_a_third_routed_gives_one_rout_mark_at_their_centre_and_no_waver() -> void:
+func set_band(s: BattleSim, side_i: int, share: float) -> void:
+	var u := troops(s, side_i)[0]
+	s._set_morale(side_i, u.band, share * u.max_morale)
+
+
+func test_a_broken_band_gives_one_rout_mark_at_its_centre() -> void:
 	var s := marks_sim()
 	var us := troops(s, 0)
-	for i in 2:
-		us[i].routed = true
+	var c := Vector2.ZERO
+	for i in us.size():
 		us[i].pos = Vector2(10 + i * 2, 20)
-	us[2].morale = 1.0 # low, but a band with routed units gives no waver mark
+		c += us[i].pos
+	s._build_grids()
+	set_band(s, 0, 0.0)
+	T.ok(us[0].routed, "the band routed")
 	var m := s.morale_marks(0).filter(func(x: Dictionary) -> bool: return x.side == 0)
 	T.eq(m.size(), 1, "one mark")
 	T.eq(m[0].state, "rout", "rout")
-	T.eq(m[0].n, 2, "the routed count")
-	T.near(m[0].pos.distance_to(Vector2(11, 20)), 0.0, 0.01, "centre of the routed")
+	T.eq(m[0].n, 6, "its living men")
+	T.near(m[0].pos.distance_to(c / us.size()), 0.0, 0.01, "at the centre of its men")
 
 
 func test_a_calm_band_gives_no_mark_and_a_wavering_band_gives_waver() -> void:
 	var s := marks_sim()
 	T.eq(s.morale_marks(0).size(), 0, "calm")
-	for u in troops(s, 0):
-		u.morale = u.max_morale * 0.4
+	set_band(s, 0, 0.4)
 	var m := s.morale_marks(0)
 	T.eq(m.size(), 1, "one band")
 	T.eq(m[0].state, "waver", "waver")
 	T.eq(m[0].n, 6, "all of the band")
-	var one := troops(s, 0)[0]
-	one.routed = true # 1 of 6 routed: under a third, no rout mark; the other 5 still waver
-	var w := s.morale_marks(0)
-	T.eq(w.size(), 1, "a few routed: only the waver mark")
-	T.eq(w[0].n, 5, "the wavering ones")
-
-
-func test_half_wavering_none_routed_gives_one_waver_mark() -> void:
-	var s := marks_sim()
-	var us := troops(s, 0)
-	for i in 3:
-		us[i].morale = us[i].max_morale * 0.3
-		us[i].pos = Vector2(10 + i, 20)
-	var m := s.morale_marks(0)
-	T.eq(m.size(), 1, "one mark")
-	T.eq(m[0].state, "waver", "waver")
-	T.eq(m[0].n, 3, "the wavering ones")
-	T.near(m[0].pos.distance_to(Vector2(11, 20)), 0.0, 0.01, "centre of the wavering")
-
-
-func test_a_third_routed_and_the_rest_wavering_gives_only_rout() -> void:
-	var s := marks_sim()
-	var us := troops(s, 0)
-	for i in us.size():
-		if i < 2:
-			us[i].routed = true
-		else:
-			us[i].morale = us[i].max_morale * 0.3
-	var m := s.morale_marks(0)
-	T.eq(m.size(), 1, "one mark")
-	T.eq(m[0].state, "rout", "rout only")
+	set_band(s, 0, GameData.MORALE.waver_at)
+	T.eq(s.morale_marks(0).size(), 0, "at waver_at it is steady again")
 
 
 func test_the_viewer_sees_foe_rout_but_not_foe_waver() -> void:
 	var s := marks_sim()
-	for u in troops(s, 1):
-		u.morale = u.max_morale * 0.2
+	set_band(s, 1, 0.2)
 	T.eq(s.morale_marks(0).size(), 0, "foe wavering is hidden")
 	T.eq(s.morale_marks(1).size(), 1, "the foe's own side sees it")
-	for u in troops(s, 1):
-		u.routed = true
+	set_band(s, 1, 0.0) # the Dead crumble: a broken band too
 	var m := s.morale_marks(0)
 	T.eq(m.size(), 1, "foe rout shown")
 	T.eq(m[0].side, 1, "of side 1")
@@ -693,8 +690,7 @@ func test_the_viewer_sees_foe_rout_but_not_foe_waver() -> void:
 func test_marks_follow_the_units_and_none_in_sieges() -> void:
 	var s := marks_sim()
 	var us := troops(s, 0)
-	for u in us:
-		u.routed = true
+	set_band(s, 0, 0.0)
 	var a: Vector2 = s.morale_marks(0)[0].pos
 	for u in us:
 		u.pos += Vector2(7, 0)
@@ -704,14 +700,14 @@ func test_marks_follow_the_units_and_none_in_sieges() -> void:
 
 func test_group_counts_of_wavering_and_routing_troops() -> void:
 	var s := marks_sim(20)
-	var us := troops(s, 0)
-	for i in 14:
-		us[i].morale = us[i].max_morale * 0.3
-	for i in 6:
-		us[14 + i].routed = true
+	set_band(s, 0, 0.3)
 	var c := s.morale_counts(0, "inf")
-	T.eq(c.waver, 14, "wavering")
-	T.eq(c.rout, 6, "routing")
+	T.eq(c.waver, 20, "a wavering band: all its men")
+	T.eq(c.rout, 0, "none routing")
+	set_band(s, 0, 0.0)
+	c = s.morale_counts(0, "inf")
+	T.eq(c.waver, 0, "none wavering")
+	T.eq(c.rout, 20, "a broken band: all its men")
 	T.eq(s.morale_counts(0, "rng").rout, 0, "other class")
 
 
@@ -724,89 +720,55 @@ func test_band_banners_one_per_living_band_with_icon_and_state() -> void:
 	var mine: Dictionary = b.filter(func(x: Dictionary) -> bool: return x.side == 0)[0]
 	T.eq(mine.icon, GameData.UNITS.spearman.icon, "the icon of its troop")
 	T.eq(mine.state, 0, "calm")
-	var us := troops(s, 0)
-	for i in 3:
-		us[i].morale = us[i].max_morale * 0.1 # a third wavers
+	set_band(s, 0, 0.1)
 	T.eq(s.band_banners(0).filter(func(x: Dictionary) -> bool: return x.side == 0)[0].state, 1, "wavering")
-	for i in 2:
-		us[i].routed = true
-		us[i].morale = 0.0
-	T.eq(s.band_banners(0).filter(func(x: Dictionary) -> bool: return x.side == 0)[0].state, 2, "a third runs")
-	var foe := troops(s, 1)
-	for u in foe:
-		u.morale = 0.0
+	set_band(s, 0, 0.0)
+	T.eq(s.band_banners(0).filter(func(x: Dictionary) -> bool: return x.side == 0)[0].state, 2, "it runs")
+	set_band(s, 1, 0.1)
 	T.eq(s.band_banners(0).filter(func(x: Dictionary) -> bool: return x.side == 1)[0].state, 0, "foe wavering is hidden")
-	for u in us:
+	for u in troops(s, 0):
 		u.dead = true
 	T.eq(s.band_banners(0).size(), 1, "a band with no living unit has no banner")
 
 
 
-## Phase 6 Task 5: a rout spreads. Three spearmen of one side: the runner, one within ally_rout_r and one beyond it.
+## Phase 6 Task 5: a rout spreads. Phase E Task 5: from band to band, once: the runner's band, a band with a man within
+## ally_rout_r and one beyond it.
 func test_a_rout_costs_allies_within_ally_rout_r_only() -> void:
-	var s := field(side("humans", { spearman = 3 }, Vector2(60, 50)), side("dead", { swarm = 1 }, Vector2(140, 50)))
+	var s := field(side("humans", { spearman = 1 }, Vector2(60, 50)), side("dead", { swarm = 1 }, Vector2(140, 50)))
 	var v := s.units[0]
-	var near := s.units[1]
-	var far := s.units[2]
-	var foe := s.units[3]
+	var foe := s.units[1]
 	var r: float = GameData.MORALE.ally_rout_r
 	put(s, v, Vector2(50, 50))
-	put(s, near, Vector2(50 + r - 1.0, 50))
-	put(s, far, Vector2(50, 50 + r + 3.0))
 	put(s, foe, Vector2(140, 50))
+	var near := lone(s, "spearman", 0, Vector2(50 + r - 1.0, 50))
+	var far := lone(s, "spearman", 0, Vector2(50, 50 + r + 3.0))
 	s._build_grids()
 	s._shake(v, v.max_morale * 10.0)
 	T.ok(v.routed, "the runner routs")
-	T.near(near.morale, near.max_morale - GameData.MORALE.ally_rout * GameData.MORALE.loss_scale, 0.001, "an ally within ally_rout_r loses ally_rout")
-	T.eq(far.morale, far.max_morale, "an ally beyond ally_rout_r loses nothing")
-	T.eq(foe.morale, foe.max_morale, "the foe loses nothing")
-	T.eq(v.morale, 0.0, "the runner itself is not shaken again")
+	T.near(bm(s, near), near.max_morale - GameData.MORALE.ally_rout * GameData.MORALE.loss_scale, 0.001, "a band within ally_rout_r loses ally_rout")
+	T.eq(bm(s, far), far.max_morale, "a band beyond ally_rout_r loses nothing")
+	T.eq(bm(s, foe), foe.max_morale, "the foe loses nothing")
+	T.eq(bm(s, v), 0.0, "the runner's band is not shaken again")
 
 
-## A crumbling unit (the Dead) neither spreads a rout nor takes one: a ghoul next to a routing spearman of its own side
-## keeps its morale, and a ghoul that crumbles shakes no ally.
+## A crumbling band (the Dead) neither spreads a rout nor takes one: a ghoul band next to a routing spearman band of its
+## own side keeps its morale, and a ghoul band that crumbles shakes no band.
 func test_a_crumbling_unit_neither_spreads_nor_takes_a_rout() -> void:
-	var s := field(side("humans", { "spearman": 2, "swarm": 2 }, Vector2(60, 50)), side("dead", { swarm = 1 }, Vector2(140, 50)))
-	var spears: Array[SimUnit] = []
-	var ghouls: Array[SimUnit] = []
-	for u in s.units:
-		if u.side == 0:
-			(spears if u.key == "spearman" else ghouls).append(u)
+	var s := field(side("humans", { spearman = 1 }, Vector2(60, 50)), side("dead", { swarm = 1 }, Vector2(140, 50)))
+	var spears: Array[SimUnit] = [s.units[0]]
 	put(s, spears[0], Vector2(50, 50))
-	put(s, spears[1], Vector2(51.5, 50))
-	put(s, ghouls[0], Vector2(50, 51.5))
-	put(s, ghouls[1], Vector2(51.5, 51.5))
-	put(s, s.units[4], Vector2(140, 50))
+	put(s, s.units[1], Vector2(140, 50))
+	spears.append(lone(s, "spearman", 0, Vector2(51.5, 50)))
+	var ghouls: Array[SimUnit] = [lone(s, "swarm", 0, Vector2(50, 51.5)), lone(s, "swarm", 0, Vector2(51.5, 51.5))]
 	s._build_grids()
 	s._shake(ghouls[1], ghouls[1].max_morale * 10.0)
 	T.ok(ghouls[1].crumbling and not ghouls[1].routed, "the ghoul crumbles")
-	T.eq(spears[0].morale, spears[0].max_morale, "a crumbling ghoul spreads nothing")
-	T.eq(ghouls[0].morale, ghouls[0].max_morale, "not even to a ghoul")
+	T.eq(bm(s, spears[0]), spears[0].max_morale, "a crumbling ghoul spreads nothing")
+	T.eq(bm(s, ghouls[0]), ghouls[0].max_morale, "not even to a ghoul")
 	s._shake(spears[0], spears[0].max_morale * 10.0)
 	T.ok(spears[0].routed, "the spearman routs")
-	T.eq(ghouls[0].morale, ghouls[0].max_morale, "a ghoul does not take a rout")
-	T.near(spears[1].morale, spears[1].max_morale - GameData.MORALE.ally_rout * GameData.MORALE.loss_scale, 0.001, "a spearman does")
-
-
-## A rout shakes an ally no lower than ally_rout_floor of its max: in a crowd of 200 already at that floor one rout
-## breaks nobody (no chain through a dense army in one step), and an ally just above it stops at it.
-func test_a_rout_shakes_no_lower_than_the_floor() -> void:
-	var s := field(side("humans", { spearman = 200 }, Vector2(60, 50)), side("dead", { swarm = 1 }, Vector2(150, 90)))
-	var fl: float = GameData.MORALE.ally_rout_floor
-	var i := 0
-	for u in s.units:
-		if u.side == 0:
-			put(s, u, Vector2(10 + (i % 20) * 1.5, 20 + (i / 20) * 1.5))
-			u.morale = fl * u.max_morale
-			i += 1
-	var above := s.units[1]
-	above.morale = fl * above.max_morale + 1.0
-	s._build_grids()
-	s._shake(s.units[0], 1000.0)
-	var n := 0
-	for u in s.units:
-		if u.side == 0 and u.routed:
-			n += 1
-	T.eq(n, 1, "only the first runner routs")
-	T.near(above.morale, fl * above.max_morale, 0.001, "an ally just above the floor stops at it")
-	T.near(s.units[2].morale, fl * s.units[2].max_morale, 0.001, "an ally at the floor keeps it")
+	T.eq(bm(s, ghouls[0]), ghouls[0].max_morale, "a ghoul does not take a rout")
+	T.near(bm(s, spears[1]), spears[1].max_morale - GameData.MORALE.ally_rout * GameData.MORALE.loss_scale, 0.001, "a spearman does")
+# phase E Task 5: test_a_rout_shakes_no_lower_than_the_floor is gone with the floor: a rout now shakes each band near
+# once, and a band it breaks passes it on (test_band_morale.gd test_rout_spreads).

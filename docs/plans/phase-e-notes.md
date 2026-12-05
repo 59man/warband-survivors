@@ -222,3 +222,65 @@
   from 30 m 4371 hp, from 5 m 563 hp (x7.8; Ruling 13 wants >= x1.5). Task 11 re-measures with the exit test.
 - Re-pinned hashes: test_classes mirror 610900686 -> 1375979674; test_effects CRY_HASHES last_stand 3584705601 ->
   3462865162, field 109829247 -> 248554841.
+
+## Task 5: band morale and mass rout
+
+- Interfaces: `enum BattleSim.Morale { STEADY, WAVERING, ROUTING, SHATTERED, CRUMBLING }` (ROUTING and above count as
+  broken: red banner, rout mark, `morale_counts.rout`); `BattleSim.band_state(side, b) -> int`. `bands[b]` gains `morale`,
+  `max_morale` and `breaks` (from the first man that joins it at spawn), `state`, `men0` (men it started with, counted in
+  `spawn`), `rallied`, `calm_t`, and the think accumulators `seen`, `hard`, `hot`, `aura`, `unsafe`. `SimUnit.morale` is
+  gone; `max_morale` stays as "has morale", `routed` and `crumbling` stay per man as mirrors of the band (the view, HUD
+  cards and `routed_share` read them unchanged).
+- Flow: `_shake(u, by)` -> `_shake_band(side, b, by x u.fx_morale)` -> `_set_morale` (clamp, state; at 0 `_break_band`,
+  a crumbling band above waver_at stops crumbling). `_break_band`: a `crumble` band crumbles (every man, a crumble event
+  each); else every living man `_rout`s the same step, one `Formations.step_up`, state SHATTERED when it rallied before or
+  has under half of `men0` alive, else ROUTING; then `_spread_rout`. Per-man thinks (`_morale_step`, `_rout_think`) only
+  feed the accumulators; `_morale_bands()` runs once every THINK_EVERY steps (in `step()`, after the unit loop, so each
+  man has thought once since the last) and applies outnumber drain x share outnumbered, recover when no man has a foe
+  within calm_r, hero aura x share of men within the aura, and the rally timer. `_rally_band`: at most once (Amendment
+  1), needs half of `men0` alive (else SHATTERED), morale = rally_at x max, every runner `_rally`s.
+- Differences from Ruling 8 (on purpose): (1) a death shakes only its own band, by `casualty` x max / men0 (losing all
+  the men it started with costs 1.6 x its max), not every band whose centre is within ally_death_r: a 60-man line is
+  about 24 m wide, so the dead man's own band was often outside 7 m of its own centre, and a flat 6 per death routed a
+  band at 9 deaths. `ally_death`, `ally_death_r` are gone. (2) "within ally_rout_r" of a broken band means a man of the
+  other band within ally_rout_r of one of its men (crowd grid), not centre to centre: bands side by side stand BAND_GAP
+  (3 m) apart but their centres 20+ m. (3) A blast (`_cast_area`) shakes each band it hits once (spell descs say "each
+  foe regiment hit"). (4) `ally_rout_floor` is gone: the chain is the point now (owner: a line can collapse).
+- Numbers (`MORALE`): casualty 1.6 (new), ally_rout 6 -> 12, flank_hit 2.5 -> 1.25, rear_hit 5 -> 2.5, charged 12 -> 0.5,
+  impact_shock 6 -> 2.0 and now x the blow's impact weight (`Combat.impact_weight`, new: cavalry 1, infantry 0.25),
+  rally_safe 25 -> 40, rally_time 10 (new), rally_at 0.5 -> 0.4 (a rallied band wavers), rally_rate gone. Why: every per-hit
+  cost now lands on the band, so it counts once per hit on any of its men (before: per man). With the old 2.5 / 5 a
+  Humans' line in the field preset was worn down by rear and flank hits from the Dead's wide swarms (about 5 hits/s on one
+  spearman band) and the whole winning line broke in a chain at 108 to 132 s (field 374 s, crossing seed 2 over 600 s);
+  halved, field ends at 189.5 s. At 12 per charged blow and 6 per impact a 20-man charge broke any band at contact.
+- Tests: new `tests/test_band_morale.gd` (8): test_band_routs_as_one, test_rout_spreads (three 60-man bands at 15 %:
+  the outer one breaks, both others go; at full morale none), test_hero_aura_steadies_band, test_dead_crumble_as_band,
+  test_rally_once, test_no_rally_with_a_foe_within_rally_safe, test_shattered_never_returns (all 20 flee, survivors),
+  test_weak_band_shatters (11 of 20 lost: shattered; 10: routing). `test_band_rallies` of the plan became test_rally_once.
+- Changed to the band rules, each with a "phase E Task 5" comment: test_morale (death share instead of ally_death radius,
+  lone spearmen as separate bands for flank / rear, group selection, rout spread and crumble tests; band steps after
+  thinks; rally after rally_time; rally keeps the band's order since nobody can order a band whose men all run; marks,
+  counts and banners from band morale; per-man threshold tests `test_half_wavering_none_routed_gives_one_waver_mark` and
+  `test_a_third_routed_and_the_rest_wavering_gives_only_rout` dropped (no per-man waver now); `test_a_rout_shakes_no_lower_than_the_floor`
+  dropped with the floor), test_battle_scene (marks: one band broken, the others wavering), test_impact (band morale),
+  test_mages (grave fire shakes the band once), test_flank_ai (no `u.morale`), test_help_pages (new morale text).
+- Re-pinned hashes: test_effects CRY_HASHES field 248554841 -> 1361582251 (last_stand has waves, no morale). test_morale
+  skirmish / siege, test_classes, test_sim_core and test_armour keep theirs (no morale in their runs or not reached in their steps).
+- Help (`BattleHud._field_help`): the MORALE paragraph says one morale per regiment, the whole regiment routs at once,
+  rallies once after rally_time with no foe within rally_safe and half its men, shattered runs off for good, the spread
+  to regiments within ally_rout_r; the crumble line says the Dead neither spread nor take a rout.
+- Battles, seed 1, size 1 (base c27cef3 in brackets, same machine): mirror 165.2 s, ended by rout (side 1 routed
+  share 1.0, 45 of 60 survive) [263.1]; field 189.5 s, the Dead all killed (they crumble, never rout) [175.4]; crossing seed 2
+  425.7 s.
+- Screenshot `build/shots/t5_rout.png` (mirror, 111 s, --watch --distance=45): side 1's spearman regiment has routed at
+  108 s (red frame), its men running off north; side 0's spearmen waver (amber).
+- Profile, field size 1.99 seed 1, base and task back to back (load 3.6, other worktrees' self-checks running): base
+  step_avg 10.74 ms (battle 261.2 s), Task 5 8.53 ms (317.8 s); limit 14.34.
+- Open for Task 7 (the computer commands regiments): a computer band in ranks gets wrapped by wider foe bands and takes
+  rear and flank hits for minutes (field: about 5 a second on one spearman band); it neither turns a rank nor pulls back,
+  and with the chain one worn band can take the line with it. Routed men run each from his own nearest foe (today's
+  per-man run), so a routing regiment scatters rather than runs as a body.
+- Open for Task 11 (tuning): casualty, ally_rout, flank_hit / rear_hit, charged, impact_shock and rally_at are first
+  values; mirror is now 165 s (Ruling 12's 150 to 210 s), field 189.5 s. The Dead's bands crumble early (a charger band at
+  46 s) and stop crumbling when calm; crumble_rate (0.1 % of hp per second) barely matters. A band that dies to its last
+  man while routing is marked SHATTERED by the rally check (cosmetic).
