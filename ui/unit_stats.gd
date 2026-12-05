@@ -40,6 +40,29 @@ class Icon:
 		InkIcons.draw(self, Rect2(Vector2.ZERO, size), kind, colour)
 
 
+## A health bar: filled to `share` in blood red on dark parchment, `text` ("current / full") written inside it.
+class HealthBar:
+	extends Control
+	var share := 1.0
+	var text := ""
+
+
+	func _init(s: float, t: String) -> void:
+		share = s
+		text = t
+		custom_minimum_size = Vector2(130, 24)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Ink.PAPER_DARK)
+		draw_rect(Rect2(Vector2.ZERO, Vector2(size.x * share, size.y)), Color(UiTheme.BLOOD, 0.75))
+		draw_rect(Rect2(Vector2.ZERO, size), Ink.INK, false, 2.0)
+		var f := UiTheme.font("bold")
+		var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x
+		draw_string(f, Vector2((size.x - w) / 2.0, size.y - 5.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT, UiTheme.TEXT)
+
+
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
@@ -51,6 +74,8 @@ func _init() -> void:
 	grow_vertical = Control.GROW_DIRECTION_BEGIN
 
 
+## `hp` (>= 0) is the average current health of the men the card is about (their `hp`, not scaled again): the Health row then
+## reads "current / full" and carries the filled share as a 4th entry, which the card draws as a bar.
 ## The [label, value, symbol] rows for troop type `key` of side `side` in `sim`: what applies in battle, no drawing; the
 ## symbol is an InkIcons kind. The first row is the men (not for the Captain): "Selected / army" (`selected` of them
 ## picked, of those alive) when `selected` is 0 or more, else "Alive / start". Melee and ranged damage are separate rows
@@ -59,7 +84,7 @@ func _init() -> void:
 ## a "Shield", a "Cleave", a "Called" (summoned) and a "Martyr" row for a unit with that trait, then "Spell" (a mage), "Engine", "Walls", "Roof", "Gate dmg" and "Ladders"
 ## rows for a siege troop; "Tier" and "Kind" (its subclass) follow the Class row. The formation row is there for a type
 ## that stands in a band.
-static func rows(key: String, side: int, sim: BattleSim, selected := -1) -> Array:
+static func rows(key: String, side: int, sim: BattleSim, selected := -1, hp := -1.0) -> Array:
 	var u := SimUnit.from_data(key, side, Vector2.ZERO, 0)
 	var smithy: int = sim.sides[side].smithy if not u.structure and side < sim.sides.size() else 0
 	var alive := 0
@@ -78,7 +103,10 @@ static func rows(key: String, side: int, sim: BattleSim, selected := -1) -> Arra
 			["Selected / army", "%d / %d" % [selected, alive], "shape_line"] if selected >= 0
 			else ["Alive / start", "%d / %d" % [alive, total], "shape_line"]
 		)
-	out.append(["Health", str(roundi(u.max_hp)), "heart"])
+	if hp >= 0.0: # the men's average current health: a bar of it over full health, "current / full" inside (4th entry: the share)
+		out.append(["Health", "%d / %d" % [roundi(hp), roundi(u.max_hp)], "heart", clampf(hp / u.max_hp, 0.0, 1.0)])
+	else:
+		out.append(["Health", str(roundi(u.max_hp)), "heart"])
 	if u.ranged:
 		out.append(["Ranged", _n(u.dmg), "bow"])
 		if u.melee_dmg > 0.0:
@@ -166,15 +194,15 @@ static func _n(v: float) -> String:
 ## Shows the cards: the troop card for type `troop` of `side` (empty: none; `picked` of its men selected, -1: alive / start)
 ## and the Captain's card of side `captain_side` while that side's hero lives (-1: none); `colour` is the troop side's
 ## colour for the icon. Rebuilds only when what it would show changed. With neither card it hides.
-func show_cards(troop: String, side: int, picked: int, captain_side: int, sim: BattleSim, colour: Color) -> void:
+func show_cards(troop: String, side: int, picked: int, captain_side: int, sim: BattleSim, colour: Color, troop_hp := -1.0) -> void:
 	var hero: SimUnit = sim.sides[captain_side].hero if captain_side >= 0 and captain_side < sim.sides.size() else null
 	if hero == null or hero.dead:
 		captain_side = -1
 	var cards: Array = [] # [key, rows, colour], the Captain first
 	if captain_side >= 0:
-		cards.append(["hero", rows("hero", captain_side, sim), colour])
+		cards.append(["hero", rows("hero", captain_side, sim, -1, hero.hp), colour])
 	if troop != "":
-		cards.append([troop, rows(troop, side, sim, picked), colour])
+		cards.append([troop, rows(troop, side, sim, picked, troop_hp), colour])
 	if cards.is_empty():
 		hide_cards()
 		return
@@ -250,9 +278,15 @@ func _card(key: String, rs: Array, colour: Color) -> Control:
 		lab.custom_minimum_size = Vector2(LABEL_W, 0)
 		lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(lab)
-		var val := _text(_short(r[1]), FONT, UiTheme.BLOOD if r[2] == "down" else UiTheme.INK, "bold")
-		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		row.add_child(val)
+		if r.size() > 3: # a bar with its words inside
+			var bar := HealthBar.new(r[3], r[1])
+			bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(bar)
+			lab.size_flags_horizontal = Control.SIZE_FILL
+		else:
+			var val := _text(_short(r[1]), FONT, UiTheme.BLOOD if r[2] == "down" else UiTheme.INK, "bold")
+			val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			row.add_child(val)
 		col.add_child(row)
 	var words := spell_text(key)
 	if words != "":

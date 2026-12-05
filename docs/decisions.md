@@ -255,6 +255,10 @@ Mouse/keyboard-only controls added since:
 - Owner notes of task 23 (2026-11-21): the campaign map's "Game menu" plate in the top bar opens the in-game menu (mouse
   only; Start opens it as before). Formations while placing the army (formation plates and F5 to F10 before Start) are
   keyboard and mouse, as the shapes in battle.
+- Regiment cards, phase E Task 9 (2026-12-05): a click on a regiment card selects it (Shift adds), a click on a box's
+  heading selects the group, and a drag of a waiting card onto another in deployment reorders the waiting regiments: mouse only.
+  The number keys, Ctrl + number and the existing pad bindings are unchanged. A pad path (a regiment cursor, and a "move
+  waiting" step) belongs to phase 11.
 
 ## Gameplay phases A and B (2026-11-16)
 

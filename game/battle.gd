@@ -162,6 +162,8 @@ func start(setup: BattleSetup) -> void:
 	add_child(hud)
 	hud.setup(self)
 	hud.bar.group_pressed.connect(_bar_group)
+	hud.bar.regiment_pressed.connect(_bar_regiment)
+	hud.bar.waiting_moved.connect(_bar_waiting)
 	hud.bar.order_pressed.connect(run_order.bind(true)) # Hold from a plate: the pointer is on the plate
 	group_slots = GameData.default_slots()
 	select_group("all")
@@ -364,6 +366,21 @@ func _bar_group(slot: int, add: bool) -> void:
 		select_slot(slot)
 
 
+## A regiment card of the command bar: a click selects that regiment, Shift adds it.
+func _bar_regiment(band: int, add: bool) -> void:
+	var ids: Array[int] = []
+	for u in sim.units:
+		if u.side == human and u.band == band and not u.dead:
+			ids.append(u.id)
+	select_units(ids, add)
+
+
+## A waiting card dropped on another in deployment (move_waiting); the bar shows the new order at once.
+func _bar_waiting(from: int, to: int) -> void:
+	if move_waiting(from, to):
+		_slow_tick()
+
+
 func _deploy_done() -> void:
 	if deploying and _hero() != null:
 		mode = "captain"
@@ -425,7 +442,7 @@ func line_order(a: Vector2, b: Vector2) -> void:
 
 
 ## Deployment only (phase E Task 8): the waiting regiment `from` of a person's side enters at place `to` instead (the
-## others shift). Task 9's card bar gives it a drag; false when not deploying or the places are out of range.
+## others shift). The card bar's waiting cards drag onto each other (_bar_waiting); false when not deploying or the places are out of range.
 func move_waiting(from: int, to: int) -> bool:
 	if human < 0 or not deploying:
 		return false
@@ -1114,7 +1131,18 @@ func _refresh_stats() -> void:
 		for k: String in men:
 			if troop == "" or men[k] > men[troop] or (men[k] == men[troop] and k < troop):
 				troop = k
-	hud.show_stats(troop, side, men.get(troop, -1) if side == human else -1, side)
+	# the average current health of the men the card is about: the selected ones of that type, else all of the side's
+	var hp_sum := 0.0
+	var hp_n := 0
+	var chosen := troop != "" and side == human and men.has(troop)
+	var picked := { }
+	for id in selection:
+		picked[id] = true
+	for u in sim.units:
+		if u.side == side and u.key == troop and not u.dead and (not chosen or picked.has(u.id)):
+			hp_sum += u.hp
+			hp_n += 1
+	hud.show_stats(troop, side, men.get(troop, -1) if side == human else -1, side, hp_sum / hp_n if hp_n > 0 else -1.0)
 
 
 ## Space pressed: the camera backs off (never closer) until the longest own reach of the selection (every own ranged
