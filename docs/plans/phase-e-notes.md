@@ -301,3 +301,5 @@
   values; mirror is now 165 s (Ruling 12's 150 to 210 s), field 189.5 s. The Dead's bands crumble early (a charger band at
   46 s) and stop crumbling when calm; crumble_rate (0.1 % of hp per second) barely matters. A band that dies to its last
   man while routing is marked SHATTERED by the rally check (cosmetic).
+- After merging e-t4 (Task 3 fix round, 43c6d7b), seed 1 size 1: mirror 88.4 s, ended by rout (side 1 routed, 49 of 60
+  survive; under Ruling 12's 150 to 210 s: Task 11), field 145.0 s (the Dead all killed).
