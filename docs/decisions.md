@@ -229,6 +229,11 @@ Mouse/keyboard-only controls added since:
 - Regiment strips of the town panel, phase E Task 16 (2026-12-05): the Shift-click on a strip card (moves every regiment of that type)
   and the Merge plate under a regiment below full (pours the smallest mate of its type into it) are mouse only. The cards and plates take
   focus, so the pad's A moves one regiment and presses a plate; Shift needs a pad modifier or a "move all" plate in phase 11.
+- Regiment orders, phase E Task 8 (2026-12-05): a right click on a foe regiment attacks it (`BattleSim.attack`), on a tower, wall
+  section or gate with engines selected aims them (`BattleSim.aim`), a double right click runs (`set_run`), a right drag lays the
+  selected regiments side by side along the line (`Battle.line_slots`), a box takes whole regiments. All need a pointer: mouse only.
+  The run toggle is key F12 (action `run`, keyboard only). The pad keeps its orders (hold, follow, charge, halt), its pick and box,
+  and has no attack, aim or run: phase 11 needs a crosshair attack (a button on the foe at the crosshair) and a run button.
 - Town screen (2026-11-16): clicking a building row puts the cursor on its place, and the Build button under the list
   builds the focused building; both mouse-only (the pad's A on a place already builds, so nothing is lost).
 - Hold Space for ranges (2026-11-17): `show_range` is a key-only action (the war cry moved from Space to G; its pad A stays). A

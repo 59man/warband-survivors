@@ -36,3 +36,58 @@ func test_line_slots_empty() -> void:
 	var men: Array[int] = []
 	var slots := Battle.line_slots(men, Vector2(0, 0), Vector2(10, 0))
 	T.eq(slots.size(), 0, "no regiments, no slots")
+
+
+## Phase E Task 8: a person's shooting engine takes the structure they click as its mark until it falls.
+func test_engine_aims_clicked_section() -> void:
+	var st := BattleSetup.new()
+	st.seed = 3
+	st.sides = [
+		{ faction = "humans", controller = "ai", hero = "", units = { mangonel = 1 }, at = Vector2.ZERO },
+		{ faction = "dead", controller = "ai", hero = "", units = { }, at = Vector2.ZERO },
+	]
+	st.add_city(CityLayouts.TOWN, 1, 1, CampaignData.BUILDINGS.wall.gate_hp[1], 2)
+	var s := BattleSim.new(st)
+	var m: SimUnit = null
+	for u in s.units:
+		if u.key == "mangonel":
+			m = u
+			break
+	T.ok(m != null, "a mangonel")
+	var far: SimUnit = null # the standing section farthest from the mangonel: the default mark takes a tower first
+	for w in s.sections:
+		if not w.dead and (far == null or m.pos.distance_squared_to(w.pos) > m.pos.distance_squared_to(far.pos)):
+			far = w
+	T.ok(far != null, "a standing section")
+	T.ok(s.aim(0, [m.id] as Array[int], far), "the engine takes the picked section")
+	for i in 120:
+		s.step()
+	T.eq(m.target, far, "it aims at the picked section although towers stand")
+	T.ok(not s.aim(0, [m.id] as Array[int], null), "a null mark changes nothing")
+	T.ok(not s.aim(0, [m.id] as Array[int], m), "a unit of its own side changes nothing")
+	far.hp = 0.0
+	far.dead = true
+	s.step()
+	T.ok(m.target != far, "its mark is gone")
+	T.eq(m.target.key, "tower", "back to the default mark, a tower")
+
+
+
+## Phase E Task 8: no pad binding moved; the new controls are keyboard / mouse only.
+func test_pad_bindings_unchanged() -> void:
+	Controls.ensure()
+	var want := {
+		&"hold": JOY_BUTTON_RIGHT_SHOULDER,
+		&"follow": JOY_BUTTON_LEFT_SHOULDER,
+		&"pick": JOY_BUTTON_X,
+		&"pick_add": JOY_BUTTON_Y,
+		&"clear_pick": JOY_BUTTON_B,
+		&"ability": JOY_BUTTON_A,
+	}
+	for action: StringName in want:
+		var e := InputEventJoypadButton.new()
+		e.button_index = want[action]
+		T.ok(InputMap.action_has_event(action, e), "%s keeps its pad button" % action)
+	for action: StringName in [&"run", &"split", &"show_range"]:
+		for e in InputMap.action_get_events(action):
+			T.ok(not (e is InputEventJoypadButton or e is InputEventJoypadMotion), "%s has no pad path yet" % action)

@@ -38,6 +38,7 @@ const DOUBLE_PRESS_MS := 400 # a second press of a group key within this moves t
 const WALL_CELL := 20.0 # metres: wall troops (no band) share a range ring per cell this wide
 const HOVER_PX := 36.0 # how near the pointer must be to a unit for Space to list its type
 const RANGE_ZOOM_FIT := 1.3 # Space backs the camera off to this times the longest own reach (75 m archers: 97.5 m), see _zoom_to_reach
+const STRUCTURE_PICK := 8.0 # metres: a right click this near a tower, wall section or the gate (on the wall-top plane) picks it
 const TICK := 0.2 # seconds between selection, marker and group-count updates
 
 ## The setup the next battle scene starts with (set by the start menu before switching scenes).
@@ -93,6 +94,8 @@ var _drag_add := false # shift was down at the press
 var _right_down := false # right button down, from _right_from (a ground point) / _right_px (the pixel)
 var _right_from := Vector2.ZERO
 var _right_px := Vector2.ZERO
+var _rclick_ms := -DOUBLE_PRESS_MS * 2 # the last right click that moved the selection, for the double click that runs
+var _rclick_px := Vector2.ZERO
 var _box := Rect2() # the box being drawn, viewport pixels
 var _boxing := false
 var _pad_x := -1.0 # seconds the pad's X has been held; -1 = up
@@ -303,7 +306,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		_right_button(e)
 	elif _pressed(e, &"hold"):
 		run_order(&"hold", e is InputEventJoypadButton) # F1 holds at the pointer, the pad's R1 at the crosshair
-	var actions: Array[StringName] = [&"follow", &"charge", &"halt", &"split"]
+	var actions: Array[StringName] = [&"follow", &"charge", &"halt", &"run", &"split"]
 	for k: String in GameData.SHAPES:
 		actions.append(Controls.shape_action(k))
 	actions.append(&"ability")
@@ -315,7 +318,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		mode = "captain" if mode == "command" and _hero() != null else "command"
 
 
-## Runs order action `action` of Controls (hold, follow, charge, halt, shape_<GameData.SHAPES key>, ability) for the
+## Runs order action `action` of Controls (hold, follow, charge, halt, run, shape_<GameData.SHAPES key>, ability) for the
 ## person's selection: the one path for the keys, the pad and the command bar's plates. Hold stands at the mouse pointer,
 ## or at the crosshair in the screen centre when `at_centre`. In deployment only the shapes run (set_shape).
 func run_order(action: StringName, at_centre := false) -> void:
@@ -338,6 +341,10 @@ func run_order(action: StringName, at_centre := false) -> void:
 			if not deploying:
 				sim.halt_units(human, selection)
 				_slow_tick()
+		&"run": # phase E Task 8: the selected regiments walk if the first one runs, else they run
+			var bs := _selected_bands()
+			if not deploying and not bs.is_empty():
+				sim.set_run(human, selection, not sim.sides[human].bands[sim.units[bs[0][0]].band].run)
 		&"ability":
 			if not deploying:
 				sim.use_ability(human)
@@ -366,8 +373,10 @@ func _deploy_done() -> void:
 	hud.hide_deploy()
 
 
-## Right button: a click puts the selection at the point (HOLD there, or in deployment one rank-width block); a drag
-## from a to b puts it along the line a-b. The points are the ground or wall-top under the press and under the release
+## Right button (phase E Task 8, Total War): a click on a foe regiment attacks it, on a tower, wall section or the gate
+## with engines selected aims them at it (right_click_target); on the ground it puts the selection at the point (HOLD
+## there, or in deployment one rank-width block), a second click within DOUBLE_PRESS_MS runs there (set_run); a drag
+## from a to b puts it along the line a-b, one share of it per regiment (line_slots). The points are the ground or wall-top under the press and under the release
 ## (their own viewport positions, _point_at).
 func _right_button(e: InputEventMouseButton) -> void:
 	if e.pressed:
@@ -381,8 +390,14 @@ func _right_button(e: InputEventMouseButton) -> void:
 		_end_right()
 		if dragged:
 			line_order(a, b)
-		else:
+		elif not right_click_target(e.position):
+			var now := Time.get_ticks_msec()
+			var twice := now - _rclick_ms <= DOUBLE_PRESS_MS and e.position.distance_to(_rclick_px) < PICK_PX
 			line_order(a, a)
+			if twice and not deploying and human >= 0:
+				sim.set_run(human, selection, true) # the second click of a double click: run there
+			_rclick_ms = -DOUBLE_PRESS_MS * 2 if twice else now
+			_rclick_px = e.position
 
 
 ## The selection stands along a-b: a point (a == b) is one block at it. In deployment the units are placed at once;
@@ -403,8 +418,120 @@ func line_order(a: Vector2, b: Vector2) -> void:
 		_slow_tick()
 	elif width <= 0:
 		order(BattleSim.Order.HOLD, a)
+	elif _selected_bands().size() > 1:
+		_line_regiments(a, b)
 	else:
 		order(BattleSim.Order.HOLD, (a + b) / 2.0, sim.line_facing(human, a, b), width)
+
+
+## Deployment only (phase E Task 8): the waiting regiment `from` of a person's side enters at place `to` instead (the
+## others shift). Task 9's card bar gives it a drag; false when not deploying or the places are out of range.
+func move_waiting(from: int, to: int) -> bool:
+	if human < 0 or not deploying:
+		return false
+	var n := sim.waiting(human).size()
+	if from < 0 or to < 0 or from >= n or to >= n:
+		return false
+	var order: Array[int] = []
+	order.assign(range(n))
+	order.remove_at(from)
+	order.insert(to, from)
+	return sim.set_waiting_order(human, order)
+
+
+## The selection's living units by band (a regiment), in order along the line a-b: each entry {ids, men}.
+func _selected_bands() -> Array[Array]:
+	var by := { }
+	for id in selection:
+		var u := sim.units[id]
+		if not u.dead and u.band != -1:
+			if not by.has(u.band):
+				by[u.band] = [] as Array[int]
+			by[u.band].append(id)
+	var out: Array[Array] = []
+	for b: int in by:
+		out.append(by[b])
+	return out
+
+
+## Several regiments selected: each stands in its own share of the line a-b (line_slots), all facing as one line.
+func _line_regiments(a: Vector2, b: Vector2) -> void:
+	var bands := _selected_bands()
+	var dir := (b - a).normalized()
+	var along := func(ids: Array) -> float: # where the regiment stands now, along the line: they keep their order, no crossing
+		var sum := 0.0
+		for id: int in ids:
+			sum += sim.units[id].pos.dot(dir)
+		return sum / ids.size()
+	bands.sort_custom(func(x: Array, y: Array) -> bool: return along.call(x) < along.call(y))
+	var men: Array[int] = []
+	for ids in bands:
+		men.append(ids.size())
+	var facing := sim.line_facing(human, a, b)
+	var slots := line_slots(men, a, b)
+	for i in bands.size():
+		var ids: Array[int] = []
+		ids.assign(bands[i])
+		sim.order_units(human, ids, BattleSim.Order.HOLD, slots[i].anchor, facing, slots[i].width)
+	audio.order_given()
+	_slow_tick()
+
+
+## A right click without a drag at screen point `px`, in battle: on a foe regiment the selection attacks it
+## (BattleSim.attack); on a tower, wall section or gate of the foe, with an engine selected, the engines aim at it
+## (BattleSim.aim). True when it did one of these; false when there is none (the click is a move).
+func right_click_target(px: Vector2) -> bool:
+	if human < 0 or deploying or selection.is_empty():
+		return false
+	if _selection_has_engine():
+		var st := structure_at(px)
+		if st != null and sim.aim(human, selection, st):
+			audio.order_given()
+			_slow_tick()
+			return true
+	var key := foe_band_at(px, PICK_PX)
+	if key >= 0 and sim.attack(human, selection, key):
+		audio.order_given()
+		_slow_tick()
+		return true
+	return false
+
+
+func _selection_has_engine() -> bool:
+	for id in selection:
+		var u := sim.units[id]
+		if u.engine and u.ranged and not u.dead:
+			return true
+	return false
+
+
+## The band_key of the foe regiment whose man stands nearest screen point `px`, within `radius_px`; -1 when none.
+func foe_band_at(px: Vector2, radius_px: float) -> int:
+	var best := -1
+	var best_d := radius_px
+	for u in sim.units:
+		if u.side != human and not u.dead and u.band != -1:
+			var d := _screen_of(u).distance_to(px)
+			if d <= best_d:
+				best = BattleSim.band_key(u)
+				best_d = d
+	return best
+
+
+## The standing tower, wall section or gate of another side nearest the wall-top point under screen point `px`, within
+## STRUCTURE_PICK metres; null when none.
+func structure_at(px: Vector2) -> SimUnit:
+	var p := camera.ground_point(px, GameData.WALL_HEIGHT)
+	var best: SimUnit = null
+	var best_d := STRUCTURE_PICK
+	var all: Array[SimUnit] = sim.towers + sim.sections
+	if sim.gate != null:
+		all.append(sim.gate)
+	for t in all:
+		if not t.dead and t.side != human and t.pos.distance_to(p) <= best_d:
+			best = t
+			best_d = t.pos.distance_to(p)
+	return best
 
 
 ## Phase E Task 8: regiments side by side along a-b, each taking a share of the line in proportion to its men. Returns
@@ -626,12 +753,17 @@ func pick_band(screen_pos: Vector2, radius_px: float) -> Array[int]:
 	return sim.band_ids(human, best) if best >= 0 else ([] as Array[int])
 
 
-## Own living units (never the hero) whose screen point lies in the box spanned by `a` and `b`.
+## Own living units (never the hero) whose screen point lies in the box spanned by `a` and `b`; in battle (phase E Task 8)
+## a man in the box picks his whole regiment, in deployment (as pick_band) a man alone.
 func units_in_box(a: Vector2, b: Vector2) -> Array[int]:
 	var r := Rect2(a, b - a).abs()
+	var bands := { }
+	for u in _own_units():
+		if r.has_point(_screen_of(u)) and u.band != -1:
+			bands[u.band] = true
 	var out: Array[int] = []
 	for u in _own_units():
-		if r.has_point(_screen_of(u)):
+		if r.has_point(_screen_of(u)) or (not deploying and bands.has(u.band)):
 			out.append(u.id)
 	return out
 
