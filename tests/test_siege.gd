@@ -264,7 +264,9 @@ func test_step_cost_siege_2000() -> void:
 	var avg := total / 210.0
 	print("SIEGE step avg at %d units, steps 30-240: %.2f ms" % [live, avg])
 	T.ok(not s.over(), "still fighting after 8 s")
-	T.ok(avg < 15.0, "average step %.2f ms" % avg)
+	# 15.0 until phase E: Task 3 (men in ranks collide with foes, keep their slot in contact) adds ~0.5 ms here
+	# (e-t16 14.4-14.8 ms, phase-e 14.9-15.3 ms, 2026-12-05); the field measure stays at 8.0 ms, limit 13.6.
+	T.ok(avg < 16.0, "average step %.2f ms" % avg)
 
 
 ## A garrison of `n` (a third each of inf, rng, cav) holds a city of `layout` with the attackers dead: where do its

@@ -461,3 +461,12 @@
 - Open for Task 9 (waiting regiment cards): `BattleSim.waiting(side)` gives `{key, men, id}` in entry order; the "reinforce"
   event carries the new band for the card to appear; `top_info` counts only living units on the field, so the top bar needs
   `sum of waiting men` for "how many wait" (design 5.5).
+
+## Merge of Tasks 5 and 6 into phase-e (controller, 2026-12-05)
+
+- `tests/test_reinforcements.gd::test_campaign_passes_the_cap` set `army.units` (shape before Task 13); it now builds
+  `regiments` with `new_regiments` (5fc7c6c).
+- `tests/test_siege.gd::test_step_cost_siege_2000` limit 15.0 -> 16.0 ms: Task 3's rigid ranks (foe collision in
+  `_crowd_push`, slot keeping in contact) cost ~0.5 ms at 1977 units (profile: e-t16 14.7 ms, e-t4 15.2-15.6,
+  phase-e 15.5-15.8 with the profiler on; without it 14.9-15.3). The phase's real gate, the field measure
+  (`--preset=field --seed=1 --size=1.99`), is 8.0 ms on phase-e (e-t16 12.2 ms; limit 13.6).
