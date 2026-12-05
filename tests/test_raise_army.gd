@@ -141,7 +141,7 @@ func test_computer_reserves_the_price_only_when_a_city_can_raise() -> void:
 	var c := Campaign.create(1)
 	for ci in [2, 3]:
 		c.state.cities[ci].buildings.barracks = 0 # no city of the Dead can raise
-	var batch: int = CampaignAI._cheapest_batch(1, c) # a whole regiment now (was a batch of 10)
+	var batch: int = CampaignAI._cheapest_batch(1, c) # the build reserve: 10 men of the cheapest troop
 	c.state.factions[1].gold = CampaignData.BUILDINGS.barracks.levels[0].cost + batch
 	c.state.turn = CampaignData.AI.first_attack_turn
 	CampaignAI.take_turn(c, 1)
@@ -219,7 +219,7 @@ func test_computer_pays_for_its_sortie() -> void:
 		c.state.cities[i].buildings = { keep = 2, barracks = 2, range = 1, stable = 2, market = 2, smithy = 2, wall = 2 }
 	c.state.cities[2].buildings.merge({ sanctum = 2, workshop = 1 }) # the muster city's hiring buildings (phase 7), a city of seven places
 	c.state.turn = CampaignData.AI.first_attack_turn
-	var batch: int = CampaignAI._cheapest_batch(1, c) # a whole regiment now (was a batch of 10)
+	var batch: int = GameData.UNITS.swarm.cost * Regiments.size_of("swarm") # the Dead's cheapest whole regiment
 	c.state.factions[1].gold = CampaignData.CAPTAIN_COST + 3 * batch
 	CampaignAI.take_turn(c, 1)
 	var dead := c.state.armies.filter(func(a): return a.faction == 1)

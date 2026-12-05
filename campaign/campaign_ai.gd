@@ -42,13 +42,16 @@ static func take_turn(c: Campaign, faction: int) -> void:
 
 
 ## Builds and hires with the gold, in this order: the captain's price stays back while an army may still be raised, the
-## buildings it needs are started (`build`), the gold for the next one it cannot pay yet is held back, the rest hires, and
-## what is left above AI.promote_keep promotes the muster city's troops (`promote`).
+## buildings it needs are started (`build`), the gold for the next one it cannot pay yet is held back, regiments that fit
+## into one are merged (`merge_regiments`), the rest hires whole regiments (a regiment is saved for: the gold stays until
+## the price is there; Campaign.refill tops the mauled ones up), and what is left above AI.promote_keep promotes the muster
+## city's regiments (`promote`).
 static func economy(c: Campaign, faction: int) -> void:
 	# The captain's price stays locked in the gold for as long as an army may still be raised (limit, barracks): the
 	# computer holds a war chest on purpose, so the schedule's due turn always has it.
 	var reserve := CampaignData.CAPTAIN_COST if _may_raise(c, faction) else 0
 	var saved := build(c, faction, reserve)
+	merge_regiments(c, faction)
 	recruit(c, faction, reserve + saved)
 	var m := muster(c, faction)
 	if m >= 0:
@@ -326,12 +329,46 @@ static func _hired_level(c: Campaign, faction: int, key: String) -> int:
 	return level
 
 
-## What one batch (a whole regiment, phase E) of the faction's cheapest basic troop costs.
+## What one batch of the faction's cheapest basic troop costs: RECRUIT_BATCH men (a small regiment: its whole size), not a
+## whole regiment. A whole regiment is 40 to 120 men (up to 1200 gold): held back before every building it would starve
+## the buildings for turns, and the gold gathers for a regiment anyway once the wanted buildings stand (phase E Task 15).
 static func _cheapest_batch(faction: int, c: Campaign) -> int:
 	var cheapest := 1 << 30
 	for key: String in GameData.FACTIONS[c.state.factions[faction].key].recruits[0]:
-		cheapest = mini(cheapest, GameData.UNITS[key].cost * Regiments.size_of(key))
+		cheapest = mini(cheapest, GameData.UNITS[key].cost * mini(Regiments.size_of(key), CampaignData.RECRUIT_BATCH))
 	return cheapest
+
+
+## Merges the faction's regiments that fit into one (two of 20 and 30 men of a 60-man troop become 50): in every own
+## garrison and every own army, the two smallest of a key while their men together do not pass a full regiment
+## (Campaign.merge). A merge that only moves men between two regiments saves nothing (upkeep and refill count men), so it
+## does not do those. Returns how many merges happened.
+static func merge_regiments(c: Campaign, faction: int) -> int:
+	var places: Array = []
+	for ct: Dictionary in c.state.cities:
+		if ct.owner == faction:
+			places.append(ct.garrison_regiments)
+	for a: Dictionary in c.state.armies:
+		if a.faction == faction:
+			places.append(a.regiments)
+	var done := 0
+	for regs: Array in places:
+		var again := true
+		while again:
+			again = false
+			var by_key := { }
+			for g: Dictionary in regs:
+				var list: Array = by_key.get(g.key, [])
+				list.append(g)
+				by_key[g.key] = list
+			for key: String in by_key:
+				var list: Array = by_key[key]
+				list.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.men < y.men or (x.men == y.men and x.id < y.id))
+				if list.size() >= 2 and list[0].men + list[1].men <= Regiments.size_of(key) and c.merge(list[1].id, list[0].id):
+					done += 1
+					again = true
+					break
+	return done
 
 
 ## Spends the faction's gold down to `keep` on batches, one city after another, each city cycling through its unlocked
@@ -531,14 +568,16 @@ static func _threat_steps(c: Campaign, city: int, faction: int) -> int:
 	return nearest
 
 
-## The regiments a sortie from this garrison takes: all but keep_home of every key, in whole regiments (one goes while
-## the men of its key left at home stay at keep_home or more). ponytail: Task 15 plans the computer's regiments.
+## The regiments a sortie from this garrison takes: all but keep_home of every key, in whole regiments: one goes while
+## the men of its key left at home stay above keep_home less half that regiment (the home share rounds to the nearest
+## regiment, so a key of one regiment goes, as one of four leaves one).
 static func _sortie_regiments(garrison: Array) -> Array[Dictionary]:
 	var counts := Regiments.counts(garrison)
+	var total := counts.duplicate()
 	var out: Array[Dictionary] = []
 	for g: Dictionary in garrison:
-		var home := 0 if GameData.place_of(GameData.UNITS[g.key].cls) == "rear" else roundi(counts[g.key] * CampaignData.AI.keep_home) # engines and sappers go with the army
-		if counts[g.key] - g.men >= home:
+		var home := 0 if GameData.place_of(GameData.UNITS[g.key].cls) == "rear" else roundi(total[g.key] * CampaignData.AI.keep_home) # engines and sappers go with the army
+		if counts[g.key] - g.men > home - g.men / 2.0:
 			counts[g.key] -= g.men
 			out.append(g)
 	return out
