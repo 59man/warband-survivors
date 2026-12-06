@@ -3761,7 +3761,7 @@ func _spawn_waves() -> void:
 ## A regiment `r` ({key, men, id}) of `side` as a new band with its front rank's middle at `p` facing `f`, in ranks, holding
 ## no order (FOLLOW); returns the band. Draws PLACE_JITTER random numbers per man.
 func _spawn_band(side: int, r: Dictionary, p: Vector2, f: Vector2) -> int:
-	var b := _new_band(side, r.key, r.id, Order.FOLLOW, p, f, Formations.band_width(r.men))
+	var b := _new_band(side, r.key, r.id, Order.FOLLOW, p, f, Formations.rank_width(r.men))
 	var band: Dictionary = sides[side].bands[b]
 	var offs := Formations.offsets(r.men, band.width, Formations._spacing(band))
 	for i in r.men:
@@ -3859,7 +3859,7 @@ func _place(side: int, regs: Array[Dictionary], at: Vector2) -> void:
 	for r in regs:
 		if r.men <= 0:
 			continue
-		var b := _new_band(side, r.key, r.id, Order.FOLLOW, at, s.facing, Formations.band_width(r.men))
+		var b := _new_band(side, r.key, r.id, Order.FOLLOW, at, s.facing, Formations.rank_width(r.men))
 		bs.append(b)
 		men[b] = r.men
 	if bs.is_empty():
