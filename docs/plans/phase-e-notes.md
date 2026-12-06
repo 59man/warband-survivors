@@ -516,3 +516,19 @@
 - Battles, seed 1, size 1: mirror 88.4 s (88.4 after e-t4), field 165.6 s, the Dead all killed (145.0), crossing 379.2 s.
 - Pre-existing, not Task 7: `test_reinforcements.gd::test_campaign_passes_the_cap` fails on the base ce12bee too (got 60,
   want 5000), checked with the Task 7 files reverted.
+
+## Task 11: battle length, exit stand-in, re-fits (2026-12-06)
+
+- Morale pace, auto-resolve re-fit, exit stand-in and siege numbers: `docs/decisions.md` "Regiments (phase E Task 11)".
+- More regiments win (owner accepted 2026-12-06). Three fixes were tried and dropped (fronts in proportion to men, a hit
+  regiment turning on its attacker, a cap on flank and rear morale); details in the decisions entry.
+- `tests/mage_check.gd` `_even_regs`: each side gets no more regiments of a troop than the other has.
+- Summons: a caster's called troops join its one standing summon regiment (`BattleSim._spawn_summons`, `_summon_band`,
+  `_band_stands`, also used by `attack`); a regiment per cast gave every fiend its own regiment.
+- Spells re-tuned for regiments (mage_check wins of 5): grave_fire morale 3 -> 0 (3/5), ash_storm morale 3 -> 0.1 (4/5),
+  blind 20 s -> 18 s and the Veiled Seer's power 120 -> 30 (3/5), the Rot Cantor's power 80 -> 250 (3/5); mend 4/5,
+  steadfast 3/5, war_horn 3/5 unchanged. Area morale was the deciding knob: 0 gave 1/5, 0.25 already 5/5.
+- Exit tests on e-t11 17bbf82: `exit_test_e` flank 10/12, frontal 6/12, charge_ratio 8.71 (Ruling 13 met).
+  `exit_test_p7` (cut at 590 s, shield_shot only): plain 0/3 (phase 7: 2/3), forest 0/3 (phase 7: 3/3); the Humans rout
+  with 74 to 77 % of their men left against 1390 Dead in many regiments. Ruling 22 (the two armies play differently) is
+  not a balance gate, but this is the owner's to judge when he plays (task 30).
