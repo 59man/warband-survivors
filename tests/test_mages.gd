@@ -56,7 +56,7 @@ func test_every_spell_is_whole_and_has_its_mage() -> void:
 			T.ok(b.cls == "mage" or b.sub == "horn", "%s is a mage (or the Beasts' Horn-Caller, an infantry troop with a horn)" % u)
 	T.ok(GameData.SPELLS.mend.desc.contains("%d " % GameData.SPELLS.mend.targets), "mend desc names its targets")
 	T.ok(GameData.SPELLS.grave_fire.desc.contains("x%s" % _num(GameData.SPELLS.grave_fire.friendly)), "own share")
-	T.ok(GameData.SPELLS.grave_fire.desc.contains("-%d morale" % GameData.SPELLS.grave_fire.morale), "morale")
+	T.ok(GameData.SPELLS.ash_storm.desc.contains("-%s morale" % _num(GameData.SPELLS.ash_storm.morale)), "morale")
 	T.ok(GameData.SPELLS.rot.desc.contains("x%s" % _num(GameData.EFFECTS.rot.dmg)), "rot dmg")
 	T.ok(GameData.SPELLS.rot.desc.contains("x%s" % _num(GameData.EFFECTS.rot.dmg_taken)), "rot dmg_taken")
 
