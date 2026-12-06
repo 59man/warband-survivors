@@ -58,7 +58,7 @@ func test_types_survive() -> void:
 	var back: CampaignState = SaveGame.load_slot("slot2", DIR).state
 	T.eq(typeof(back.cities[0].node), TYPE_INT, "int stays int")
 	T.eq(typeof(back.factions[0].gold), TYPE_INT, "gold")
-	T.eq(typeof(back.cities[0].garrison.recruit), TYPE_INT, "troop count")
+	T.eq(typeof(Regiments.counts(back.cities[0].garrison_regiments).recruit), TYPE_INT, "troop count")
 	back.cities.append({ }) # still a typed array that takes dictionaries
 	T.eq(back.cities.size(), 5, "cities array usable")
 

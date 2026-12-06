@@ -19,10 +19,11 @@ static func hit_side(a: SimUnit, t: SimUnit, melee := false) -> int:
 
 
 ## Where `a` stands round `t`, whatever `a` does: the side an arrow from it comes in at (a `shield` guards the front only).
+## A man in ranks is judged by his band's facing (`rank_face`, phase E Ruling 6), a loose one by his own.
 static func arrival_side(a: SimUnit, t: SimUnit) -> int:
 	if t.shape != "line" and GameData.SHAPES[t.shape].get("all_round", false):
 		return FRONT
-	var d := t.facing.dot(t.pos.direction_to(a.pos))
+	var d := (t.rank_face if t.rank_face != Vector2.ZERO else t.facing).dot(t.pos.direction_to(a.pos))
 	if d > GameData.FLANK_COS:
 		return FRONT
 	return REAR if d < GameData.REAR_COS else FLANK
@@ -73,6 +74,31 @@ static func charge_applies(a: SimUnit, t: SimUnit, side := -1) -> bool:
 	if not t.brace and (t.cls != "inf" or t.run != 0.0):
 		return true
 	return (side if side >= 0 else hit_side(a, t)) != FRONT # standing infantry (and a `brace` unit, walking or not) is braced from the front
+
+
+## The share of a full impact `a`'s last step earned (phase E Ruling 7): 0.0 at IMPACT_MIN, 1.0 at its run speed
+## (`a.speed`), clamped; 0.0 when it cannot run fast enough for any impact. Read by Combat.impact and BattleSim._hit.
+static func impact_fraction(a: SimUnit) -> float:
+	var top: float = a.speed
+	if top <= GameData.IMPACT_MIN:
+		return 0.0
+	return clampf((a.speed_now - GameData.IMPACT_MIN) / (top - GameData.IMPACT_MIN), 0.0, 1.0)
+
+
+## The extra damage of `a`'s fresh charge blow on `t` at the speed it moved last step (phase E Ruling 7): 0.0 when
+## charge_applies is false (a braced front, a shooter, no fresh run), when the blow is no faster than IMPACT_MIN, or for
+## a class of no impact. Else dmg x IMPACT_DMG x impact weight x impact_fraction (scaled from 0 at IMPACT_MIN up to 1 at
+## `a.speed`, its run speed). The weight is the troop block's own `impact` if it has one, else its class's (cavalry 1.0,
+## infantry 0.25, others 0). `side` as in charge_applies.
+static func impact(a: SimUnit, t: SimUnit, side := -1) -> float:
+	if not charge_applies(a, t, side):
+		return 0.0
+	return a.dmg * GameData.IMPACT_DMG * impact_weight(a) * impact_fraction(a)
+
+
+## The weight of `a`'s impact: its troop block's own `impact`, else its class's (cavalry 1.0, infantry 0.25, others 0).
+static func impact_weight(a: SimUnit) -> float:
+	return GameData.UNITS[a.key].get("impact", GameData.CLASSES[a.cls].impact)
 
 
 ## `melee`: a ranged attacker hitting a foe inside its min_reach does `melee_dmg` as a melee unit (flank and rear

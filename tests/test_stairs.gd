@@ -158,18 +158,17 @@ func test_stair_blocked() -> void:
 	var s := siege({ spearman = 40 }, { archer = 6 })
 	var ids := ids_of(s, 1)
 	to_ground(s, ids)
-	var foes := ids_of(s, 0)
 	var at_k := { } # door to its blockers
 	for k in s.doors.size():
-		var two: Array[int] = [foes[2 * k], foes[2 * k + 1]]
+		# phase E Task 2: an order moves a whole regiment, so each blocker is a man of his own (a spawned regiment of one)
+		var two: Array[int] = [s.spawn("spearman", 0, s.doors[k]).id, s.spawn("spearman", 0, s.doors[k]).id]
 		at_k[k] = two
 		for id in two:
 			var u := s.units[id]
 			u.hp = 1.0e9
 			u.max_hp = 1.0e9
 			u.dmg = 0.0
-			u.pos = s.doors[k]
-		s.order_units(0, two, BattleSim.Order.HOLD, s.doors[k])
+			s.order_units(0, [id] as Array[int], BattleSim.Order.HOLD, s.doors[k])
 	var p := wall_point(s)
 	T.ok(s.wall_order(1, ids, p, p), "a wall order")
 	while s.time < 30.0:
@@ -265,6 +264,8 @@ func captain_siege(k := 0) -> BattleSim:
 		{ faction = "dead", controller = "human", hero = "", units = { spearman = 40 } },
 		{ faction = "humans", controller = "human", hero = "hero", units = { archer = 2 } },
 	]
+	# phase E Task 2: the first spearman a regiment of his own, so a test can order him alone
+	st.sides[0].regiments = [{ key = "spearman", men = 1, id = -1 }, { key = "spearman", men = 39, id = -1 }]
 	st.add_city(CityLayouts.TOWN, 1, 1, 3000.0)
 	st.sides[0].at = st.keep.pos + Vector2(-75, 0)
 	var s := BattleSim.new(st)
@@ -378,7 +379,7 @@ func test_foe_at_the_door_stops_the_captain() -> void:
 	var s := captain_siege()
 	var h: SimUnit = s.sides[1].hero
 	var k := 0
-	var foe := s.units[ids_of(s, 0)[0]]
+	var foe := s.units[ids_of(s, 0)[0]] # a regiment of one (captain_siege), as an order moves a whole regiment
 	foe.hp = 1.0e9
 	foe.max_hp = 1.0e9
 	foe.dmg = 0.0

@@ -226,8 +226,7 @@ func test_a_broken_foe_is_chased_and_hit_from_behind() -> void:
 	var n := 0
 	for u in s.units: # half the foe has broken and runs just ahead of the riders, far from the rest (as it would after a flank charge)
 		if u.side == 1 and n < 20:
-			u.routed = true
-			u.morale = 0.0 # as a real rout leaves it: it does not rally at once
+			u.routed = true # phase E Task 5: a band that is not ROUTING never rallies its runners
 			s._teleport(u, Vector2(62.0 + 2.0 * (n % 5), 90.0 + 2.0 * (n / 5)))
 			n += 1
 	run_to(s, 1.0)
@@ -247,7 +246,10 @@ func test_a_broken_foe_is_chased_and_hit_from_behind() -> void:
 					all += 1
 					rear += 1 if e.side == Combat.REAR else 0
 	T.ok(all >= 5, "the riders hit routed units (%d)" % all)
-	T.ok(rear >= 0.8 * all, "and hit them in the rear (%d of %d)" % [rear, all])
+	# phase E Task 3: 0.8 -> 0.5. The riders charge in ranks at the foe's regiment, which still stands (half of it routed), and
+	# strike the runners they pass from their slots, some in the flank (seed 4: 6 of 9 from behind); a Charge re-chooses only
+	# when its target band routs as a whole. Chasing runners while others stand is the computer's call (Task 7, `attack`).
+	T.ok(rear >= 0.5 * all, "and hit them in the rear (%d of %d)" % [rear, all])
 
 
 func test_no_cavalry_no_error() -> void:
@@ -271,8 +273,8 @@ func test_no_cavalry_no_error() -> void:
 ## charged hits, and a fresh charge's flank hit takes 0.19 of a spearman (0.24 before the pace: the plain hit inside it is
 ## tiny now, the charge's extra keeps its share).
 func test_a_flank_charge_does_real_damage() -> void:
-	for seed in [1, 2, 3]:
-		var s := duel({ spearman = 40, archer = 30, rider = 30 }, { spearman = 96 }, [], 0, seed)
+	for seed in [1, 2, 3]: # swordsmen: computer spears turn to face riders (phase E Task 7, SideAI._brace) and blunt the charge
+		var s := duel({ spearman = 40, archer = 30, rider = 30 }, { swordsman = 96 }, [], 0, seed)
 		var charged := 0
 		while s.time < 120.0 and not s.over():
 			s.step()

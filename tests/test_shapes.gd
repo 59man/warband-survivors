@@ -271,19 +271,18 @@ func test_a_new_hold_keeps_the_shape() -> void:
 	T.eq(s.shape_of(0, "inf"), "loose", "loose is kept too")
 
 
-func test_a_hold_given_to_bands_of_different_shapes_ends_in_line() -> void:
-	var s := army(12)
+## Phase E Task 2: a band is a regiment and a Hold merges nothing: two regiments of different shapes keep them.
+func test_a_hold_given_to_bands_of_different_shapes_keeps_each() -> void:
+	var s := army(120)
 	var ids := s.group_ids(0, "inf")
 	hold(s, ids)
-	var wall: Array[int] = ids.slice(0, 6)
+	var wall: Array[int] = s.band_ids(0, ids[0])
+	T.eq(wall.size(), 60, "two regiments of 60")
 	s.set_shape(0, wall, "wall")
 	T.eq(s.shape_of(0, "inf"), "", "a wall and a line")
 	s.order_units(0, ids, BattleSim.Order.HOLD, Vector2(70, 50), Vector2.RIGHT)
-	T.eq(s.shape_of(0, "inf"), "line", "one Hold for both: line")
-	s.set_shape(0, wall, "wall")
-	s.set_shape(0, ids.slice(6), "loose")
-	s.order_units(0, ids, BattleSim.Order.HOLD, Vector2(70, 50), Vector2.RIGHT)
-	T.eq(s.shape_of(0, "inf"), "line", "a wall and a loose band: line")
+	T.eq(s.shape_of(0, "inf"), "", "one Hold for both: each keeps its own")
+	T.eq(s.units[wall[0]].shape, "wall", "the wall stays a wall")
 
 
 func test_the_deployment_line_keeps_the_shape() -> void:
@@ -296,29 +295,25 @@ func test_the_deployment_line_keeps_the_shape() -> void:
 	T.eq(s.shape_of(0, "inf"), "wall", "deployed again: still a wall")
 
 
-func test_a_shape_on_part_of_a_band_splits_it() -> void:
+## Phase E Task 2: a shape given to part of a band reaches the whole band (a regiment is never split).
+func test_a_shape_on_part_of_a_band_shapes_all_of_it() -> void:
 	var s := army(12)
 	var ids := s.group_ids(0, "inf")
 	s.order_units(0, ids, BattleSim.Order.HOLD, Vector2(70, 40), Vector2(0, -1), 6)
 	var old: int = s.units[ids[0]].band
+	var next: int = s.sides[0].next_band
 	var before: Dictionary = s.sides[0].bands[old].duplicate()
-	var half: Array[int] = ids.slice(0, 6)
-	s.set_shape(0, half, "wall")
-	var nb: int = s.units[half[0]].band
-	T.ok(nb != old, "a new band")
-	for id in half:
-		T.eq(s.units[id].band, nb, "selected unit %d is in it" % id)
-	for id in ids.slice(6):
-		T.eq(s.units[id].band, old, "unselected unit %d stays" % id)
-	var b: Dictionary = s.sides[0].bands[nb]
+	s.set_shape(0, ids.slice(0, 6), "wall")
+	T.eq(s.sides[0].next_band, next, "no new band")
+	for id in ids:
+		T.eq(s.units[id].band, old, "unit %d stays in its band" % id)
+		T.eq(s.units[id].shape, "wall", "unit %d stands in the wall" % id)
+	var b: Dictionary = s.sides[0].bands[old]
 	T.eq(b.order, BattleSim.Order.HOLD, "order kept")
-	T.eq(b.anchor, before.anchor, "anchor kept")
-	T.eq(b.facing, before.facing, "facing kept")
+	T.eq(b.goal, before.goal, "goal kept")
+	T.eq(b.goal_facing, before.goal_facing, "facing kept")
 	T.eq(b.width, before.width, "width kept")
-	T.eq(b.shape, "wall", "new band is a wall")
-	T.eq(s.sides[0].bands[old].get("shape", "line"), "line", "the rest stay in line")
-	T.eq(s.sides[0].bands[old].anchor, before.anchor, "the rest keep their anchor")
-	T.eq(s.shape_of(0, "inf"), "", "the group now differs")
+	T.eq(s.shape_of(0, "inf"), "wall", "the group is one wall")
 
 
 func test_a_whole_band_changes_in_place_and_a_routed_member_stays_in_it() -> void:
@@ -332,15 +327,17 @@ func test_a_whole_band_changes_in_place_and_a_routed_member_stays_in_it() -> voi
 	T.eq(s.sides[0].next_band, next, "no new band: every unit still under orders was selected")
 	T.eq(s.sides[0].bands[band].shape, "wall", "the band is a wall")
 	T.eq(s.units[ids[0]].band, band, "the routed unit is still in its band")
-	# part of the band selected, the routed one with them: it stays where it is
+	# part of the band selected, the routed one with them: the whole band changes, nobody moves (phase E Task 2)
 	var s2 := army(12)
 	var ids2 := s2.group_ids(0, "inf")
 	hold(s2, ids2)
 	var band2: int = s2.units[ids2[0]].band
+	var next2: int = s2.sides[0].next_band
 	s2.units[ids2[0]].routed = true
 	s2.set_shape(0, ids2.slice(0, 6), "wall")
 	T.eq(s2.units[ids2[0]].band, band2, "routed and selected: not moved")
-	T.ok(s2.units[ids2[1]].band != band2, "the rest of the selection moved")
+	T.eq(s2.sides[0].next_band, next2, "no new band")
+	T.eq(s2.units[ids2[11]].shape, "wall", "an unselected man of the band takes the wall too")
 
 
 func test_a_routed_unit_drops_the_shape_and_takes_it_again_when_it_rallies() -> void:
@@ -507,19 +504,22 @@ func check_slots(s: BattleSim, what: String, gap := 1.0) -> void:
 				return
 
 
-## Hollow shapes: every unit of the shape faces away from the centre of the slots; at its slot with no foe it turns so.
+## Hollow shapes: every unit of the shape faces away from the centre of its band's slots (phase E Task 2: each regiment
+## stands in its own figure); at its slot with no foe it turns so.
 func check_faces_out(s: BattleSim, shape: String, what: String) -> void:
-	var c := Vector2.ZERO
-	var n := 0
+	var cs := { } # band to the sum of its shaped slots
+	var ns := { }
 	for id in s.group_ids(0, "all"):
-		if s.units[id].shape == shape:
-			c += s.units[id].slot
-			n += 1
-	c /= maxf(n, 1)
+		var u := s.units[id]
+		if u.shape == shape:
+			cs[u.band] = cs.get(u.band, Vector2.ZERO) + u.slot
+			ns[u.band] = ns.get(u.band, 0) + 1
 	for id in s.group_ids(0, "all"):
 		var u := s.units[id]
 		if u.shape != shape:
 			continue
+		var c: Vector2 = cs[u.band] / ns[u.band]
+		var n: int = ns[u.band]
 		T.ok(
 			u.slot_face.is_finite() and is_equal_approx(u.slot_face.length(), 1.0),
 			"%s: unit %d faces a way" % [what, id],
@@ -549,7 +549,7 @@ func test_the_new_shapes_lay_out_every_unit_once() -> void:
 
 
 func test_a_wedge_stands_point_first() -> void:
-	var s := shaped({ spearman = 80 }, "wedge")
+	var s := shaped({ spearman = 60 }, "wedge") # one regiment (phase E Task 2: 80 are two, two points)
 	var ids := s.group_ids(0, "inf")
 	var front := -INF
 	var ahead: Array[int] = []

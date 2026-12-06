@@ -1,9 +1,12 @@
 class_name Formations
 extends RefCounted
-## Slot positions for a side's bands. FOLLOW: every following unit in one formation around the hero, by class,
-## turned towards the hero's nearest enemy. HOLD: each band at its anchor, turned as ordered ("army": by class,
-## "block": one block; a ladder column a file out from its foot), its `width` units per rank (0 = rank_width), spaced by the band's shape (GameData.SHAPES). CHARGE: no slots. Call once per think cycle, not
-## per unit.
+## Slots for a side's bands (phase E: a band is a regiment). A man of a holding or following band who stands in ranks
+## (in_ranks) has a rank and a file: index i of its band's `ranks`, rank i / width, file i % width; his slot is that place
+## behind the band's moving anchor, turned with its facing (rank_slots, from BattleSim._march every step the band moves).
+## FOLLOW: the following bands' goals are laid out round the hero (lay_bands). HOLD: the order lays out the goals. CHARGE:
+## BattleSim._aim sets the goal at its target band (in ranks when BattleSim.charges_in_ranks, else loose). Every loose man
+## (a wall-top, a ladder, the stairs, the town below, a rout): no rank. A ladder column is a file out
+## from its ladder's foot. assign runs once per think cycle, not per unit.
 
 
 ## Units per rank for a block of `n`: about sqrt(n x aspect) wide, never narrower than a phase 0 rank (12).
@@ -15,52 +18,61 @@ static func rank_width(n: int) -> int:
 	)
 
 
+## True when `u` of band `band` stands in ranks: its band holds or follows (or charges in ranks:
+## BattleSim.charges_in_ranks), and not inside a town (the town behind its
+## gate, the gateway, a breach: BattleSim.in_town), nor holds there; `u` is living, not routed, on the ground and on no
+## siege errand (not on a wall or a ladder, on the stairs or on the way up them, come down into the town, or waiting in a
+## ladder column). The rest of the band stands loose, as before phase E.
+static func in_ranks(sim: BattleSim, u: SimUnit, band: Dictionary) -> bool:
+	return (
+		(band.order != BattleSim.Order.CHARGE or sim.charges_in_ranks(band)) and not u.dead and not u.routed and sim._wall[u.id] == 0 and u.stair <= 0.0
+		and u.up_to == Vector2.INF and not u.went_down and u.column < 0 and not sim.in_town(u.pos)
+		and not sim.in_town(band.goal)
+	)
+
+
 static func assign(sim: BattleSim, side: SimSide) -> void:
 	var hero := side.hero
 	if hero == null or hero.dead: # nobody to follow: each following band holds where it stands
 		for b: int in side.bands.keys():
 			if side.bands[b].order == BattleSim.Order.FOLLOW:
 				sim.halt_units(side.index, _members(sim, side.index, b))
-	var follow := { } # class to its following units
-	for g: String in GameData.GROUPS:
-		follow[g] = []
-	var holds := { } # holding band id to its units
+	var by := { } # band id to its living men, in id order
+	var columns := { } # ladder to the men waiting in its column
 	for u in sim.units:
-		if u.side != side.index or u.dead or u.routed or u.band == -1: # a routed unit takes no slot
+		if u.side != side.index or u.dead or u.band == -1:
 			continue
-		if u.on_wall or u.up_to != Vector2.INF: # its place on the wall, or a stair door on the way there (BattleSim)
-			continue
-		var order: int = side.bands[u.band].order
-		if order == BattleSim.Order.FOLLOW:
-			follow[u.cls].append(u)
-		elif order == BattleSim.Order.HOLD:
-			if not holds.has(u.band):
-				holds[u.band] = []
-			holds[u.band].append(u)
-	var following := false
-	for g: String in GameData.GROUPS:
-		following = following or not follow[g].is_empty()
-	if following:
+		if not by.has(u.band):
+			by[u.band] = []
+		by[u.band].append(u)
+		if u.column >= 0 and not u.routed and sim._wall[u.id] == 0:
+			if not columns.has(u.column):
+				columns[u.column] = []
+			columns[u.column].append(u)
+	var follow: Array[int] = []
+	var men := { }
+	for b: int in side.bands:
+		if by.has(b) and side.bands[b].order == BattleSim.Order.FOLLOW:
+			follow.append(b)
+			men[b] = 0
+			for u: SimUnit in by[b]:
+				men[b] += 1 if in_ranks(sim, u, side.bands[b]) else 0
+	if not follow.is_empty() and hero != null and not hero.dead: # (a band all up on the wall-top stays following)
 		var t := sim.nearest_enemy(side.index, hero.pos)
 		if t != null:
 			var f := side.facing.lerp(hero.pos.direction_to(t.pos), GameData.FORMATION_TURN)
 			if f != Vector2.ZERO:
 				side.facing = f.normalized()
-		_classes(follow, hero.pos, side.facing, Rect2())
-		for g: String in GameData.GROUPS:
-			_keep_inside(sim, follow[g], hero.pos)
-	for b: int in holds:
-		hold(sim, side, b, holds[b])
-
-
-## Slots of the holding band `b` of `side`, whose living units are `list`.
-static func hold(sim: BattleSim, side: SimSide, b: int, list: Array) -> void:
-	var band: Dictionary = side.bands[b]
-	var w: int = band.get("width", 0)
-	var fig: String = GameData.SHAPES[band.get("shape", "line")].get("figure", "")
-	if band.has("ladder"): # a ladder column (BattleSim._ladder_columns): a file straight out from the foot, the first at it,
-		# in the order the men stand from the foot (a newcomer joins at the back, nobody walks back past another)
-		var foot := sim._foot(band.ladder)
+		lay_bands(sim, side, follow, men, hero.pos, side.facing, 0, true)
+	for b: int in side.bands:
+		if by.has(b):
+			sync(sim, side, b, by[b])
+			if side.bands[b].dirty and not side.bands[b].ranks.is_empty(): # fresh slots at once (orders, deaths, shapes)
+				rank_slots(sim, side, b)
+	for k: int in columns: # a file straight out from the foot, the first at it, in the order the men stand from the foot
+		# (a newcomer joins at the back, nobody walks back past another)
+		var list: Array = columns[k]
+		var foot := sim._foot(k)
 		list.sort_custom(
 			func(a: SimUnit, b: SimUnit) -> bool:
 				var da := a.pos.distance_squared_to(foot)
@@ -69,54 +81,330 @@ static func hold(sim: BattleSim, side: SimSide, b: int, list: Array) -> void:
 		)
 		for i in list.size():
 			list[i].slot = foot + sim._out * GameData.LADDER_QUEUE_GAP * i
-	elif fig != "":
-		_figure(sim, list, band, fig)
-	elif band.layout == "army":
-		var m := Vector2(GameData.HOLD_MARGIN, GameData.HOLD_MARGIN)
-		var lists := { }
-		for g: String in GameData.GROUPS:
-			lists[g] = []
-		for u: SimUnit in list:
-			lists[u.cls].append(u)
-		_classes(
-			lists,
-			band.anchor,
-			band.facing,
-			Rect2(sim.arena.position + m, sim.arena.size - m * 2.0),
-			w,
-		)
-	else:
-		_block(list, band.anchor, band.facing, w)
-	_keep_inside(sim, list, band.anchor)
 
 
-## A band in a figure shape (GameData.SHAPES `figure`): the units of the shape's classes, of every class together, as
-## one hollow square, ring or wedge round the anchor; the rest (classes it does not take) in line behind it. The band's
-## `width` does not apply.
-static func _figure(sim: BattleSim, list: Array, band: Dictionary, fig: String) -> void:
-	var shaped := []
-	var rest := { }
-	for g: String in GameData.GROUPS:
-		rest[g] = []
+## Band `b` (living men `list`, in id order) brings its ranks up to date: under a loose CHARGE (not
+## BattleSim.charges_in_ranks) nobody stands in them; else the men
+## who left them (in_ranks) are dropped, the man behind stepping up (_drop), and the men who came back join at the end.
+## A band that forms afresh lines its men up by where they stand, front rank first, its anchor where its front is. Men
+## of a holding or following band who stand loose on the ground (in a town) stand as a block at its goal, as before
+## phase E. Its pace is its slowest ranked man's speed.
+static func sync(sim: BattleSim, side: SimSide, b: int, list: Array) -> void:
+	var band: Dictionary = side.bands[b]
+	var r: Array[int] = band.ranks
+	if band.order == BattleSim.Order.CHARGE and not sim.charges_in_ranks(band):
+		for id in r:
+			_loose(sim.units[id])
+		r.clear()
+		return
+	var i := 0
+	while i < r.size():
+		if in_ranks(sim, sim.units[r[i]], band):
+			i += 1
+		else:
+			_drop(sim, band, i)
+	var fresh := r.is_empty()
+	var new: Array[SimUnit] = []
+	var loose := []
 	for u: SimUnit in list:
-		if u.shape == band.shape:
-			shaped.append(u)
-		else:
-			rest[u.cls].append(u)
-	var sh: Dictionary = GameData.SHAPES[band.shape]
-	var back := 0.0 # metres the figure reaches behind the anchor
-	if not shaped.is_empty():
-		if fig == "wedge":
-			back = _wedge(shaped, band.anchor, band.facing, sh)
-		else:
-			back = _hollow(shaped, band.anchor, band.facing, sh, fig == "square")
-	var m := Vector2(GameData.HOLD_MARGIN, GameData.HOLD_MARGIN)
-	_classes(
-		rest,
-		band.anchor - band.facing * (back + GameData.HOLD_MARGIN), # clear of the figure and of any class offset
-		band.facing,
-		Rect2(sim.arena.position + m, sim.arena.size - m * 2.0),
+		if u.rank < 0 and in_ranks(sim, u, band):
+			new.append(u)
+		elif u.rank < 0 and not u.routed and sim._wall[u.id] == 0 and u.stair <= 0.0 and u.up_to == Vector2.INF and u.column < 0:
+			loose.append(u) # loose on the ground (in a town): a block at the goal, as before phase E
+	if fresh and not new.is_empty(): # a crowd has no facing: it forms up facing its goal's way at once
+		if band.goal_facing != Vector2.ZERO:
+			band.facing = band.goal_facing
+		_line_up(band, new)
+	for u in new:
+		r.append(u.id)
+		_set_index(u, r.size() - 1, band.width)
+		band.dirty = true
+	var pace := INF
+	for id in r:
+		pace = minf(pace, sim._speed[id])
+	band.pace = pace if pace < INF else 0.0
+	band.via = via(sim, side.index, band)
+	if not loose.is_empty():
+		_block(loose, band.goal, band.goal_facing, band.width)
+		_keep_inside(sim, loose, band.goal)
+
+
+## Band `b` forms afresh from its men of `list` who stand in ranks, in id order (deployment: they are put on their slots).
+static func form(sim: BattleSim, side: SimSide, b: int, list: Array) -> void:
+	var band: Dictionary = side.bands[b]
+	var r: Array[int] = band.ranks
+	for id in r:
+		_loose(sim.units[id])
+	r.clear()
+	for u: SimUnit in list:
+		if in_ranks(sim, u, band):
+			r.append(u.id)
+			_set_index(u, r.size() - 1, band.width)
+	band.dirty = true
+	sync(sim, side, b, list)
+
+
+## Where `band`'s anchor heads for next on its way to its goal round blocked ground (a river, a wall): the nav grid's
+## waypoint; Vector2.INF without blocked ground, at the goal, or with no way there (it then walks straight).
+static func via(sim: BattleSim, side: int, band: Dictionary) -> Vector2:
+	var g := sim.nav_for(side)
+	if g == null or band.anchor == band.goal:
+		return Vector2.INF
+	return g.waypoint(band.anchor, band.goal)
+
+
+## `new` (a band forming afresh) sorted front rank first by where its men stand, each rank by its place across; the
+## band's anchor goes to the middle of that front, so nobody crosses the block to his place.
+static func _line_up(band: Dictionary, new: Array[SimUnit]) -> void:
+	var f: Vector2 = band.facing
+	var across := f.orthogonal()
+	new.sort_custom(
+		func(a: SimUnit, c: SimUnit) -> bool:
+			var da := a.pos.dot(f)
+			var dc := c.pos.dot(f)
+			return da > dc or (da == dc and a.id < c.id),
 	)
+	var w: int = band.width
+	var centre := Vector2.ZERO
+	for k in range(0, new.size(), w):
+		var row := new.slice(k, mini(k + w, new.size()))
+		row.sort_custom(
+			func(a: SimUnit, c: SimUnit) -> bool:
+				var da := a.pos.dot(across)
+				var dc := c.pos.dot(across)
+				return da < dc or (da == dc and a.id < c.id),
+		)
+		for j in row.size():
+			new[k + j] = row[j]
+	for u in new:
+		centre += u.pos / new.size()
+	var depth := ceili(new.size() / float(w))
+	band.anchor = centre + f * (depth - 1) * 0.5 * _spacing(band).row
+
+
+## The man at index `i` of `band`'s ranks leaves them: the men behind him in his file each step up a rank, and the last
+## man of the band fills the hole left at the back of that file, so a regiment loses depth before width.
+static func _drop(sim: BattleSim, band: Dictionary, i: int) -> void:
+	var r: Array[int] = band.ranks
+	var w: int = band.width
+	var n := r.size()
+	_loose(sim.units[r[i]])
+	var j := i
+	while j + w < n:
+		r[j] = r[j + w]
+		_set_index(sim.units[r[j]], j, w)
+		j += w
+	if j != n - 1:
+		r[j] = r[n - 1]
+		_set_index(sim.units[r[j]], j, w)
+	r.resize(n - 1)
+	band.dirty = true
+
+
+## Band `b` of `side` closes its ranks over its dead and routed men (Ruling 3; BattleSim._die calls it). O(men) and
+## nothing else changes; the next march step moves the slots.
+static func step_up(sim: BattleSim, side: int, b: int) -> void:
+	if b < 0:
+		return
+	var band: Dictionary = sim.sides[side].bands[b]
+	var r: Array[int] = band.ranks
+	var i := 0
+	while i < r.size():
+		var u := sim.units[r[i]]
+		if u.dead or u.routed:
+			_drop(sim, band, i)
+		else:
+			i += 1
+
+
+## `band` stands `w` files wide (at least 1): every ranked man's rank and file follow his index.
+static func set_width(sim: BattleSim, band: Dictionary, w: int) -> void:
+	w = maxi(w, 1)
+	if band.width == w:
+		return
+	band.width = w
+	var r: Array[int] = band.ranks
+	for i in r.size():
+		_set_index(sim.units[r[i]], i, w)
+	band.dirty = true
+
+
+static func _set_index(u: SimUnit, i: int, w: int) -> void:
+	@warning_ignore("integer_division")
+	u.rank = i / w
+	u.file = i % w
+
+
+static func _loose(u: SimUnit) -> void:
+	u.rank = -1
+	u.file = -1
+	u.rank_face = Vector2.ZERO
+
+
+## The formation shape `band` stands in (its shape if its troop's class takes it, else the line): file and row spacing,
+## and `figure` for a hollow square, ring or wedge.
+static func _spacing(band: Dictionary) -> Dictionary:
+	var sh: Dictionary = GameData.SHAPES[band.shape]
+	var classes: Array = sh.get("classes", [])
+	if not classes.is_empty() and not (GameData.UNITS[band.key].cls in classes):
+		return GameData.SHAPES.line
+	return sh
+
+
+## Slots of the ranked men of band `b`, from its anchor and facing (BattleSim._march, every step it moves or its ranks
+## changed): each man's place in the grid of ranks and files, the last rank centred (a figure shape lays its men out round
+## the anchor in rank order instead). Sets each man's rank_face, and the band's `slack`: true while a man not fighting is
+## more than RANK_SLACK_MAX from his slot (the anchor waits for him), unless a slot is on blocked ground (crossing a river
+## by a bridge, the men waiting at the bank would block the laggers: the anchor walks on). Per man O(1).
+static func rank_slots(sim: BattleSim, side: SimSide, b: int) -> void:
+	var band: Dictionary = side.bands[b]
+	var r: Array[int] = band.ranks
+	var n := r.size()
+	var a: Vector2 = band.anchor
+	var f: Vector2 = band.facing
+	var sh := _spacing(band)
+	var fig: String = sh.get("figure", "")
+	var units := sim.units
+	if fig != "":
+		var list := []
+		for id in r:
+			list.append(units[id])
+		if fig == "wedge":
+			_wedge(list, a, f, sh)
+		else:
+			_hollow(list, a, f, sh, fig == "square")
+	var inside := sim.inner.has_point(a) # a formation inside the walls keeps its slots inside them (see _keep_inside)
+	var room := sim.inner.grow(-BattleSim.PLACE_EDGE)
+	var lag := false
+	var slack2 := GameData.RANK_SLACK_MAX * GameData.RANK_SLACK_MAX
+	var g := sim.nav_for(side.index)
+	var wet := false # a slot on blocked ground (a river crossing): the band walks on, its men stream after it
+	if fig == "":
+		if band.dirty or band.offs.size() != n:
+			band.offs = offsets(n, band.width, sh)
+		var offs: PackedVector2Array = band.offs
+		var across := f.orthogonal()
+		for i in n: # the hot loop of a marching band: one pass, no calls without blocked ground
+			var u := units[r[i]]
+			var o := offs[i]
+			var p := a + across * o.x + f * o.y
+			if inside:
+				p = p.clamp(room.position, room.end)
+			u.slot = p
+			u.rank_face = f
+			if not lag and u.target == null and not u.routed and u.pos.distance_squared_to(p) > slack2:
+				lag = true
+			if g != null and not wet:
+				wet = g.is_blocked(p)
+	else:
+		for id in r:
+			var u := units[id]
+			if inside:
+				u.slot = u.slot.clamp(room.position, room.end)
+			u.rank_face = f
+			if not lag and u.target == null and not u.routed and u.pos.distance_squared_to(u.slot) > slack2:
+				lag = true
+			if g != null and not wet:
+				wet = g.is_blocked(u.slot)
+	band.dirty = false
+	band.slack = lag and not wet
+
+
+## Local offsets of `n` men `w` files wide (x across, y along the facing: 0 for the first rank, negative behind it), `sh`
+## spacing; each rank centred on the anchor's line, the last one too.
+static func offsets(n: int, w: int, sh: Dictionary) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	out.resize(n)
+	if n == 0:
+		return out
+	@warning_ignore("integer_division")
+	var last := (n - 1) / w
+	var last_count := n - last * w
+	for i in n:
+		@warning_ignore("integer_division")
+		var rank := i / w
+		var count := w if rank < last else last_count
+		out[i] = Vector2((i % w - (count - 1) * 0.5) * sh.file, -rank * sh.row)
+	return out
+
+
+## The goals of the bands `bs` of `side` (`men`: band id to its men in ranks) for one order at `c` facing `f`: each class's
+## bands side by side, BAND_GAP apart, in a row centred on `c` plus the class's offset along `f`, in id order; flank classes'
+## bands outside the widest row, by turns right and left. The offsets apply when the bands are of more than one class or
+## `offsets` (the follow formation round the hero); one class alone stands centred on `c`. `width` > 0: the files of each
+## class's row (its gaps taken off), shared by men; 0: each keeps its own. Sets each band's goal, goal_facing, point (`c`) and width.
+static func lay_bands(
+	sim: BattleSim,
+	side: SimSide,
+	bs: Array[int],
+	men: Dictionary,
+	c: Vector2,
+	f: Vector2,
+	width := 0,
+	offsets_on := false,
+) -> void:
+	var rows := { }
+	var total := { } # class to its men
+	for g: String in GameData.GROUPS:
+		rows[g] = []
+		total[g] = 0
+	for b in bs:
+		var g: String = GameData.UNITS[side.bands[b].key].cls
+		rows[g].append(b)
+		total[g] += men[b]
+	var classes := 0
+	for g: String in GameData.GROUPS:
+		classes += 0 if rows[g].is_empty() else 1
+	var multi := offsets_on or classes > 1
+	var front := { } # band id to the width its first rank takes
+	for g: String in GameData.GROUPS:
+		var row: Array = rows[g]
+		# `width` files for each class's row (as one block of it stood before phase E), less the gaps between its bands,
+		# shared by men
+		var files := maxi(width - roundi((row.size() - 1) * GameData.BAND_GAP / GameData.FORMATION_FILE), row.size())
+		for b: int in row:
+			var band: Dictionary = side.bands[b]
+			if width > 0:
+				set_width(sim, band, roundi(files * men[b] / float(maxi(total[g], 1))) if row.size() > 1 else width)
+			front[b] = mini(maxi(men[b], 1), band.width) * _spacing(band).file
+	var half_w := 0.0
+	for g: String in GameData.GROUPS:
+		if not multi or not GameData.CLASSES[g].get("flank", false):
+			half_w = maxf(half_w, _row_width(rows[g], front) * 0.5)
+	half_w += GameData.FLANK_MARGIN
+	var across := f.orthogonal()
+	var m := Vector2(GameData.HOLD_MARGIN, GameData.HOLD_MARGIN)
+	var lo := sim.arena.position + m
+	var hi := sim.arena.end - m
+	for g: String in GameData.GROUPS:
+		var row: Array = rows[g]
+		if row.is_empty():
+			continue
+		var gc: Vector2 = c + f * GameData.CLASSES[g].offset if multi else c
+		var goals: Array[Vector2] = []
+		if multi and GameData.CLASSES[g].get("flank", false):
+			var cur := [half_w, half_w]
+			for i in row.size():
+				var lr := i % 2
+				goals.append(gc + across * (cur[lr] + front[row[i]] * 0.5) * (1.0 if lr == 0 else -1.0))
+				cur[lr] += front[row[i]] + GameData.BAND_GAP
+		else:
+			var x := -_row_width(row, front) * 0.5
+			for b: int in row:
+				goals.append(gc + across * (x + front[b] * 0.5))
+				x += front[b] + GameData.BAND_GAP
+		for i in row.size():
+			var band: Dictionary = side.bands[row[i]]
+			band.goal = goals[i].clamp(lo, hi) if bs.size() > 1 else goals[i]
+			band.goal_facing = f
+			band.point = c
+
+
+static func _row_width(row: Array, front: Dictionary) -> float:
+	var w := 0.0
+	for b: int in row:
+		w += front[b]
+	return w + GameData.BAND_GAP * maxi(row.size() - 1, 0)
 
 
 ## `list` on the edge of a hollow square (`square`) or ring centred on `c`, turned along `f`: R = max(1, round(sqrt(n)
@@ -203,38 +491,6 @@ static func _members(sim: BattleSim, side: int, b: int) -> Array[int]:
 		if u.side == side and not u.dead and u.band == b:
 			out.append(u.id)
 	return out
-
-
-## Several classes as one formation turned along `f`: each class a block at `c` plus its offset along `f` (kept in
-## `inside` unless that is empty), flank classes split left and right outside the widest rank. `w`: units per rank of
-## every block, 0 = rank_width.
-static func _classes(lists: Dictionary, c: Vector2, f: Vector2, inside: Rect2, w := 0) -> void:
-	var half_w := 0.0 # half the width of the widest rank; flank groups stand outside it
-	for g: String in GameData.GROUPS:
-		if not GameData.CLASSES[g].get("flank", false):
-			half_w = maxf(
-				half_w,
-				minf(lists[g].size(), w if w > 0 else rank_width(lists[g].size()))
-				* _shape(lists[g]).file * 0.5,
-			)
-	half_w += GameData.FLANK_MARGIN
-	var across := f.orthogonal()
-	for g: String in GameData.GROUPS:
-		var list: Array = lists[g]
-		if list.is_empty():
-			continue
-		var gc: Vector2 = c + f * GameData.CLASSES[g].offset
-		if inside.has_area():
-			gc = gc.clamp(inside.position, inside.end)
-		if GameData.CLASSES[g].get("flank", false):
-			for i in list.size():
-				var j := i >> 1
-				var lr := 1.0 if i % 2 == 0 else -1.0
-				list[i].slot = gc + across * lr * (
-					half_w + (j % GameData.FLANK_FILES) * GameData.FLANK_STEP
-				) - f * floori(j / float(GameData.FLANK_FILES)) * GameData.FLANK_STEP
-		else:
-			_block(list, gc, f, w)
 
 
 ## One block centred on `c` (its first rank's middle), turned along `f`, `w` units per rank (0 = rank_width(n)).

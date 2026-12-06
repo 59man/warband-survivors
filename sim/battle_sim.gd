@@ -15,6 +15,17 @@ enum Mode {
 	FORMATION,
 	HERO,
 } # how a unit moves: after its nearest enemy, to its slot, by its side's hero_move
+## A band's morale state (phase E Task 5: bands[b].state, band_state). STEADY and WAVERING (morale under MORALE.waver_at
+## of its max) fight; ROUTING runs and may rally once (_morale_bands); SHATTERED runs for good (it broke a second time or
+## with under half the men it started with); CRUMBLING (a band that `breaks` "crumble", the Dead) fights on at 0 and loses
+## hit points. ROUTING and above count as broken (red banner). A band without morale (an engine) stays STEADY.
+enum Morale {
+	STEADY,
+	WAVERING,
+	ROUTING,
+	SHATTERED,
+	CRUMBLING,
+}
 
 const THINK_EVERY := 6 # steps between re-thinks (0.2 s), staggered by unit id
 const STILL_MOVE := 0.05 # hero_move at most this long counts as standing still (_enter_door, set_hero_move)
@@ -22,13 +33,13 @@ const CELL := 2.4 # crowd grid cell, >= 2 x biggest unit radius
 const TARGET_CELL := 8.0 # coarse per-side grid for the nearest-enemy search
 const PUSH := 3.0 # metres per second per overlapping same-side neighbour
 const STOP_AT := 0.9 # a unit stops at reach x this from its target
+const FACE_KEEP := 0.3 # a charging band keeps squaring to the face of its target it squares to while that is this close to the best (_square_to)
+const FOE_MARGIN := 0.3 # metres beyond touching at which a man in ranks no longer walks into a foe (_crowd_push, _update)
 const ENGINE_GAP := 3.0 # metres between shooting engines standing side by side (a mangonel's model is 2.3 m wide)
 const CAV_PREFERS_RANGED := 0.2 # cavalry scales squared distance to ranged units by this
-const SPAWN_GROUP := 8
 const WAVE_TIME := 25.0 # a wave's groups arrive spread over this many seconds
 const WAVE_DIST := 42.5
 const WAVE_SPREAD := 0.35 # radians, standard deviation of a group's direction
-const WAVE_JITTER := 3.5 # metres, each unit's offset from its group's point
 const SPACING := 1.5
 const PLACE_JITTER := 0.2
 const PLACE_EDGE := 0.7 # metres kept free along the walls when a siege garrison is laid out
@@ -36,6 +47,8 @@ const GATE_HOLD_OFF := 3.0 # metres inside the gate a hold ordered into its cell
 const MIN_PLACE_SPACING := 0.9 # closest a siege garrison is packed inside the walls, metres
 const OWN_SPELLS: Array[String] = ["heal", "buff"] # spell kinds aimed at own troops: under Charge their mage follows the fight (_follow_fight)
 const SPELL_EDGE := 1.0 # metres added to a spell's search round its centre, so a unit whose edge is in reach is found (no unit is wider)
+const ENTRY_INSET := 6.0 # metres in from the back edge of its zone that a reinforcing regiment's front rank stands (entry_point)
+const ENTRY_CLEAR := 8.0 # a foe this close to the entry point holds the next regiment back (_reinforce)
 const SUMMON_GAP := 1.2 # metres between troops called side by side (_cast_summon)
 const SACRIFICE_KEEP := 0.05 # health a sacrifice of a heal always keeps (_sacrifice: it never dies of it)
 
@@ -80,6 +93,7 @@ var wall_spots := PackedVector2Array()
 var tower_spots := PackedVector2Array()
 ## The defender's towers (structure units, also in `units`): they shoot but are in no grid, so nobody targets them.
 var towers: Array[SimUnit] = []
+var _aimed := { } # engine unit id to the structure the person picked as its mark
 ## The wall's sections (phase 7 Task 14b; structure units like the towers, in no grid, only a Mangonel aims at one) and
 ## their rects (BattleSetup.sections, same order). A broken one is a breach (_breach): its rect is in `breaches`.
 var sections: Array[SimUnit] = []
@@ -107,12 +121,15 @@ var _deaths: Array[Vector2] = [] # (sim time, side) of every death of the last A
 var _step_index := 0
 var _ai_steps := roundi(GameData.AI_THINK_EVERY / STEP)
 var _fx_units: Array[SimUnit] = [] # the units that carry a timed effect, in id order (apply_effect, _fx_step)
-var _summons: Array[Dictionary] = [] # troops called this step, {key, side, pos, by}: they arrive at the start of the next (_spawn_summons)
+var _summons: Array[Dictionary] = [] # troops called this step, {key, side, pos, by, cast}: they arrive at the start of the next (_spawn_summons)
+var _casts := 0 # summon casts so far: the troops of one cast are one band (_spawn_summons)
+var _summon_band := { } # caster id to the band its called troops join while one of them stands (_spawn_summons)
 var _summoned_alive := 0 # living summoned troops; while any live, _vanish_summons looks every step
 var _orders_dirty := false # an order changed: slots are recomputed and every unit re-thinks in the next step
 var _rethink := false
 var _ai_due := { } # side index to true: a unit spawned for a computer side, which decides again this step
 var _push := PackedVector2Array() # per unit id, crowd push from the last think
+var _fpush := PackedVector2Array() # per unit id, a man in ranks: the way out of the foes he touched at his last think (_crowd_push)
 var _via := PackedVector2Array() # per unit id, the waypoint round a wall from the last think; INF = straight
 var _near_foes := 0 # the last _crowd_push: foes and friends (not itself) in the unit's 3x3 crowd cells
 var _near_friends := 0
@@ -164,7 +181,7 @@ var _best_d := INF
 var _ter_pos := PackedVector2Array() # terrain, as packed arrays for terrain_at
 var _ter_r2 := PackedFloat64Array()
 var _ter_kind := PackedStringArray()
-var _waves: Array[Dictionary] = [] # {side, angle, next_t, gap, keys: Array (pop_back order)}
+var _waves: Array[Dictionary] = [] # {side, angle, next_t, gap, keys: Array of regiments (pop_back order)}
 var _nav_own: NavGrid # the defender's grid while its gate stands: every block but the gate; null otherwise
 var _out := Vector2.ZERO # with a gate: the wall's outward normal, towards the besiegers (Phase B walls run north-south)
 var _ladder_load := PackedInt32Array() # per ladder, units on it now
@@ -173,6 +190,7 @@ var _ladder_of := { } # climbing unit id to its ladder
 var _open_hold := 0.0 # seconds the attacker's climbers have stood unopposed at the inner gate point (_gate_phase)
 var _top_only := false # set while a wall-top melee unit searches: _scan skips units on the ground
 var _plain := false # set by _nearest_foe: _nearest does not prefer ranged foes for cavalry
+var _band_men := { } # band_key to the ids of its living men, filed by _aim each think cycle while a band charges
 
 
 func _init(setup: BattleSetup) -> void:
@@ -228,7 +246,18 @@ func _init(setup: BattleSetup) -> void:
 		_edge_dir.append(_nearest_edge(at))
 		if d.get("hero", "") != "":
 			s.hero = spawn(d.hero, i, at) # hero first: alive(i)[0] is the hero
-		_place(i, d.get("units", { }), at)
+		var to := Vector2.INF
+		for j in setup.sides.size(): # it forms up facing the nearest other side
+			var oat: Vector2 = setup.sides[j].get("at", arena.get_center())
+			if j != i and oat != at and (to == Vector2.INF or at.distance_squared_to(oat) < at.distance_squared_to(to)):
+				to = oat
+		s.facing = at.direction_to(to) if to != Vector2.INF else Vector2.RIGHT
+		var fw := setup.fit(i) # what starts on the field, and what waits past the cap
+		var field: Array[Dictionary] = []
+		field.assign(fw[0])
+		s.waiting.assign(fw[1])
+		s.cap = setup.side_cap(i)
+		_place(i, field, at)
 		ats.append(at)
 	keep = setup.keep
 	if not setup.gate.is_empty():
@@ -268,21 +297,17 @@ func _init(setup: BattleSetup) -> void:
 		_ladder_want.fill(0)
 	if kind == "siege" and defender >= 0:
 		_take_posts()
-	for w: Dictionary in setup.waves:
-		var keys := _expand(w.units)
-		for i in range(keys.size() - 1, 0, -1): # Fisher-Yates on our own rng
-			var j := rng.randi_range(0, i)
-			var tmp: String = keys[i]
-			keys[i] = keys[j]
-			keys[j] = tmp
-		if not keys.is_empty():
+	for w: Dictionary in setup.waves: # a regiment at a time, the last first (pop_back), spread over WAVE_TIME
+		var regs := BattleSetup.regiments_of(w)
+		regs.reverse()
+		if not regs.is_empty():
 			_waves.append(
 				{
 					side = w.side,
 					angle = w.from_angle,
 					next_t = w.at_time,
-					keys = keys,
-					gap = WAVE_TIME / ceilf(keys.size() / float(SPAWN_GROUP)),
+					keys = regs,
+					gap = WAVE_TIME / regs.size(),
 				}
 			)
 	for i in sides.size(): # each side starts facing its nearest enemy
@@ -303,10 +328,14 @@ func step() -> void:
 	_fx_step()
 	_spawn_waves()
 	_spawn_summons()
+	_reinforce()
 	var t0 := Time.get_ticks_usec() if profile else 0
 	_build_grids()
 	var t1 := Time.get_ticks_usec() if profile else 0
 	_orders_phase()
+	for s in sides:
+		for b: int in s.bands:
+			_march(s.index, b)
 	var t2 := Time.get_ticks_usec() if profile else 0
 	if nav != null:
 		nav.begin_step()
@@ -324,6 +353,8 @@ func step() -> void:
 		_gate_phase()
 	if _summoned_alive > 0:
 		_vanish_summons()
+	if morale_on and _step_index % THINK_EVERY == THINK_EVERY - 1: # every man has thought once since the last (phase E Task 5)
+		_morale_bands()
 	if profile:
 		var t3 := Time.get_ticks_usec()
 		prof_us.grid += t1 - t0
@@ -334,7 +365,10 @@ func step() -> void:
 	_step_index += 1
 
 
-func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
+## A new unit `key` of `side` at `pos` (moved inside the arena and off blocked ground). A troop joins band `band` (its
+## ranks too, while the band's order lets it, Formations.in_ranks), or with -1 a band of its own; the hero and
+## structures are in none.
+func spawn(key: String, side: int, pos: Vector2, band := -1) -> SimUnit:
 	var r: float = GameData.UNITS[key].radius
 	var p := pos.clamp(arena.position + Vector2(r, r), arena.end - Vector2(r, r))
 	var u := SimUnit.from_data(key, side, p, units.size())
@@ -360,6 +394,7 @@ func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 	_free_bounds(u)
 	_set_mods(u)
 	_push.append(Vector2.ZERO)
+	_fpush.append(Vector2.ZERO)
 	_via.append(Vector2.INF)
 	_pos.append(u.pos)
 	_dead.append(0)
@@ -368,7 +403,19 @@ func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 	_rad.append(u.radius)
 	_wall.append(0)
 	if u.cls in GameData.GROUPS:
-		_join_class_band(u)
+		if band < 0:
+			band = _new_band(side, key, -1, Order.FOLLOW, u.pos, sides[side].facing, Formations.rank_width(1))
+		u.band = band
+		var bd: Dictionary = sides[side].bands[band]
+		if bd.men0 == 0: # the band's morale is its troop's (phase E Task 5)
+			bd.max_morale = u.max_morale
+			bd.morale = u.max_morale
+			bd.breaks = u.breaks
+		bd.men0 += 1
+		if Formations.in_ranks(self, u, bd):
+			bd.ranks.append(u.id)
+			Formations._set_index(u, bd.ranks.size() - 1, bd.width)
+			bd.dirty = true
 	if u.summoned:
 		_summoned_alive += 1
 	events.append({ kind = "spawn", id = u.id })
@@ -379,12 +426,14 @@ func spawn(key: String, side: int, pos: Vector2) -> SimUnit:
 # ---------- orders ----------
 
 
-## Give `order` to the units `ids` of `side`; they become one new band. Ids that are dead, of another side, the hero
-## or in no band are ignored; with none left this does nothing. A besieger's CHARGE first sends some of its infantry to
-## the ladder columns (_ladder_columns). Repeating a band's own order (other than HOLD) to exactly that band does
-## nothing either (the computer repeats CHARGE every second). `point` is where HOLD stands
-## (moved inside the arena), facing `facing` (the nearest enemy when zero), `width` units per rank (0 =
-## Formations.rank_width).
+## Give `order` to the whole bands (regiments) of the units `ids` of `side` (phase E: no band is split or merged): every
+## man of those bands on the ground, and those of `ids` on a wall-top (a group order of the computer leaves its other wall
+## posts alone, a person's selection is the whole band). Ids that are dead, routed, climbing, of another side or the hero
+## are ignored; with none left this does nothing. A besieger's CHARGE first sends some of its infantry to the ladder
+## columns (_ladder_columns). Repeating a band's own order (other than HOLD) does nothing (the computer repeats CHARGE every
+## second). HOLD: the bands' goals at `point` (moved inside the arena), facing `facing` (the nearest enemy when zero),
+## `width` files (0: each keeps its own), laid out side by side (Formations.lay_bands); they walk there (CHARGE and
+## FOLLOW run). A band keeps its shape under HOLD; a Charge keeps only an `in_charge` shape (the wedge), Follow none.
 func order_units(
 	side: int,
 	ids: Array[int],
@@ -394,19 +443,35 @@ func order_units(
 	width := 0,
 ) -> void:
 	var s := sides[side]
-	var own := _own_ids(side, ids)
+	var own := _band_members(side, _own_ids(side, ids))
 	if order == Order.CHARGE:
 		own = _ladder_columns(side, own)
 	if own.is_empty():
 		return
-	if order != Order.HOLD:
-		var b := units[own[0]].band
-		if s.bands[b].order == order and _band_size(side, b) == own.size():
-			var same := true
-			for id in own:
-				same = same and units[id].band == b
-			if same:
-				return
+	var men := { } # band id to its men in this order
+	for id in own:
+		men[units[id].band] = men.get(units[id].band, 0) + 1
+	var bs: Array[int] = []
+	bs.assign(men.keys())
+	bs.sort()
+	if order != Order.HOLD: # a repeat changes nothing, not even a man's errand (checked before the loop below clears it)
+		var same := true
+		for b in bs:
+			same = same and s.bands[b].order == order
+		for id in own:
+			var u := units[id]
+			same = same and u.column < 0 and not u.wall_post and u.up_to == Vector2.INF and (u.door < 0 or u.stair > 0.0)
+		if same:
+			return
+	for id in own: # nobody of them waits in a ladder column any more, heads up the stairs or keeps a wall post
+		var u := units[id]
+		if u.column >= 0:
+			_leave_ladder_place(u)
+			u.column = -1
+		u.wall_post = false
+		u.up_to = Vector2.INF # a new order ends a way up the stairs (wall_order sets it again)
+		if u.stair <= 0.0: # one already on the stairs finishes them (_stair_end)
+			u.door = -1
 	var f := s.facing
 	var p := Vector2.ZERO
 	if order == Order.HOLD:
@@ -423,11 +488,65 @@ func order_units(
 			f = facing.normalized()
 		elif t != null:
 			f = p.direction_to(t.pos)
-	var shape := _common_shape(own) # a new Hold keeps it, a Charge only an `in_charge` shape (the wedge)
-	var in_charge: bool = GameData.SHAPES[shape].get("in_charge", false)
-	if order != Order.HOLD and not (order == Order.CHARGE and in_charge):
-		shape = "line"
-	_new_band(side, own, order, p, f, width, shape)
+	for b in bs:
+		var band: Dictionary = s.bands[b]
+		if order != Order.CHARGE or band.order != Order.CHARGE: # a charge already under way keeps its target band
+			band.target = -1
+		band.order = order
+		band.run = order != Order.HOLD
+		if order != Order.HOLD and not (order == Order.CHARGE and GameData.SHAPES[band.shape].get("in_charge", false)):
+			band.shape = "line"
+	if order == Order.HOLD:
+		Formations.lay_bands(self, s, bs, men, p, f, width)
+	for id in own:
+		units[id].shape = _unit_shape(units[id])
+		_set_mods(units[id])
+	_orders_dirty = true
+
+
+## `own` (own ids, sorted) and every other living, unrouted man on the ground (not on a wall or a ladder) of their bands,
+## sorted, each once: the men a band order reaches.
+func _band_members(side: int, own: Array[int]) -> Array[int]:
+	if own.is_empty():
+		return own
+	var bs := { }
+	var mine := { }
+	for id in own:
+		bs[units[id].band] = true
+		mine[id] = true
+	var out: Array[int] = []
+	for u in units:
+		if u.side == side and (mine.has(u.id) or (not u.dead and not u.routed and _wall[u.id] == 0 and bs.has(u.band))):
+			out.append(u.id)
+	return out
+
+
+## Phase E Task 3: the whole bands of the units `ids` of `side` attack the foe band `foe_band_key` (a band_key): they
+## CHARGE (order_units) with it as their `target`, march to CONTACT_GAP short of it (a shooting band to STOP_AT x its
+## reach) and face it, following it as it moves (_aim); when it routs or dies they attack the nearest band, as a Charge
+## does. False, and nothing changes, when that band has no living, unrouted man left (or no id of `ids` takes orders).
+func attack(side: int, ids: Array[int], foe_band_key: int) -> bool:
+	@warning_ignore("integer_division")
+	var fs := foe_band_key / 100000
+	var fb := foe_band_key % 100000
+	if foe_band_key < 0 or fs == side or fs >= sides.size() or not sides[fs].bands.has(fb):
+		return false
+	var own := _band_members(side, _own_ids(side, ids))
+	if not _band_stands(fs, fb) or own.is_empty():
+		return false
+	order_units(side, own, Order.CHARGE)
+	for id in own:
+		sides[side].bands[units[id].band].target = foe_band_key
+	_orders_dirty = true
+	return true
+
+
+## True when the men of `band` (under CHARGE) stand in ranks while they charge (phase E Task 3; `rigid`, set by _aim):
+## it has a target band on its own bank of a river with no blocked ground on the line to it, and is no mage or engine band
+## (those stay loose, design 5.1), outside a siege (a siege's charges are loose: ladders, the gate, the town). Loose, its
+## men cross a river or go round a wall one by one (a block wider than a gap would stand at it for good).
+func charges_in_ranks(band: Dictionary) -> bool:
+	return band.rigid
 
 
 ## Give `order` to a group (a GameData.CLASSES key or "all"): order_units on its living units.
@@ -455,8 +574,16 @@ func _class_ids(side: int, gs: Array, with_wall: bool) -> Array[int]:
 	return out
 
 
-## The units `ids` (filtered as in order_units) hold as one new band at the centre of the living ones, facing as the
-## band of the lowest of them did (the follow heading if that band did not hold). No-op when none is left.
+## The whole bands of the units `ids` (filtered as in order_units) march running (`on`: at their slowest man's full
+## speed) or walking (x GameData.WALK_MULT) to their goals from now on.
+func set_run(side: int, ids: Array[int], on: bool) -> void:
+	for id in _own_ids(side, ids):
+		sides[side].bands[units[id].band].run = on
+
+
+## The whole bands of `ids` (filtered as in order_units) each hold where they stand, in a line: each forms up afresh round
+## its men (Formations.sync), facing as it did if it held or stood in ranks, else the follow heading. Men of `ids` on a
+## wall-top halt up there, on their places. No-op when none is left.
 func halt_units(side: int, ids: Array[int]) -> void:
 	var s := sides[side]
 	var own := _own_ids(side, ids)
@@ -469,19 +596,46 @@ func halt_units(side: int, ids: Array[int]) -> void:
 	if not top.is_empty():
 		_wall_band(side, top)
 		own = own.filter(func(id: int) -> bool: return not units[id].on_wall)
+	own = _band_members(side, own).filter(func(id: int) -> bool: return not units[id].on_wall)
 	if own.is_empty():
 		return
-	var sum := Vector2.ZERO
+	var by := { } # band id to its men here
 	for id in own:
-		sum += units[id].pos
-	var b: Dictionary = s.bands[units[own[0]].band]
-	_new_band(
-		side,
-		own,
-		Order.HOLD,
-		sum / own.size(),
-		b.facing if b.order == Order.HOLD else s.facing,
-	)
+		var u := units[id]
+		if not by.has(u.band):
+			by[u.band] = []
+		by[u.band].append(u)
+		if u.column >= 0:
+			_leave_ladder_place(u)
+			u.column = -1
+		u.wall_post = false
+		u.up_to = Vector2.INF
+		if u.stair <= 0.0:
+			u.door = -1
+	var bs: Array = by.keys()
+	bs.sort()
+	for b: int in bs:
+		var band: Dictionary = s.bands[b]
+		var f: Vector2 = band.facing if band.order == Order.HOLD or not band.ranks.is_empty() else s.facing
+		band.shape = "line" # Halt puts the band back in a line (help: Formations); set_shape sets one after it
+		band.dirty = true
+		band.order = Order.HOLD
+		band.run = false
+		band.goal_facing = f
+		var c := Vector2.ZERO # where its men stand (they may lag its anchor, or have been put elsewhere)
+		for u: SimUnit in by[b]:
+			c += u.pos / by[b].size()
+		band.goal = c # a loose band (in a town) holds round it; one in ranks forms up afresh there
+		for id: int in band.ranks:
+			Formations._loose(units[id])
+		band.ranks.clear()
+		Formations.sync(self, s, b, by[b])
+		band.goal = band.anchor if not band.ranks.is_empty() else c
+		band.point = band.goal
+	for id in own:
+		units[id].shape = _unit_shape(units[id])
+		_set_mods(units[id])
+	_orders_dirty = true
 
 
 func halt(side: int, group: String) -> void:
@@ -500,14 +654,14 @@ func order_of(side: int, group: String) -> int:
 	return out
 
 
-## The HOLD anchor of the band of the group's lowest living unit; Vector2.INF if that band does not hold or the
+## The HOLD point (the order's, BattleSim.order_units) of the band of the group's lowest living unit; Vector2.INF if that band does not hold or the
 ## group is empty.
 func anchor_of(side: int, group: String) -> Vector2:
 	var ids := group_ids(side, group)
 	if ids.is_empty():
 		return Vector2.INF
 	var b: Dictionary = sides[side].bands[units[ids[0]].band]
-	return b.anchor if b.order == Order.HOLD else Vector2.INF
+	return b.point if b.order == Order.HOLD else Vector2.INF
 
 
 ## Living units in the band of `unit_id`, in id order; empty for the hero or a unit of another side.
@@ -525,7 +679,7 @@ func band_ids(side: int, unit_id: int) -> Array[int]:
 	return out
 
 
-## {anchor, facing} of every holding band with living units, by band id.
+## {anchor, facing} of every holding band with living units, by band id: where it goes and the way it will face.
 func hold_marks(side: int) -> Array[Dictionary]:
 	var s := sides[side]
 	var living := { }
@@ -535,52 +689,35 @@ func hold_marks(side: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for b: int in s.bands:
 		if living.has(b) and s.bands[b].order == Order.HOLD:
-			out.append({ anchor = s.bands[b].anchor, facing = s.bands[b].facing })
+			out.append({ anchor = s.bands[b].goal, facing = s.bands[b].goal_facing })
 	return out
 
 
-## The units `ids` (own, living, not routed, filtered as in order_units) take formation shape `shape` (a key of
-## GameData.SHAPES; unknown: nothing happens, as for an empty selection). Units that do not hold are halted where they
-## stand first (one holding band). A band entirely selected changes in place; one only partly selected is split: the
-## selected units become a new band with its order, anchor, facing, width and layout. A unit whose class the shape does
-## not take (the wall is infantry only) stays in line. Routed units are not selected: they stay in their band, in no shape until they rally.
+## The whole bands of the units `ids` (own, living, not routed, filtered as in order_units) take formation shape `shape`
+## (a key of GameData.SHAPES; unknown: nothing happens, as for an empty selection). Bands that do not hold are halted
+## where they stand first. A band whose class the shape does not take (the wall is infantry only) stays in line. Routed
+## men stay in their band, in no shape until they rally. No band is split (phase E).
 func set_shape(side: int, ids: Array[int], shape: String) -> void:
 	if not GameData.SHAPES.has(shape):
 		return
 	var s := sides[side]
-	var own := _own_ids(side, ids)
+	var own := _band_members(side, _own_ids(side, ids))
 	if own.is_empty():
 		return
 	var loose: Array[int] = []
+	var bs := { }
 	for id in own:
+		bs[units[id].band] = true
 		if s.bands[units[id].band].order != Order.HOLD:
 			loose.append(id)
 	if not loose.is_empty():
 		halt_units(side, loose)
-	var picked := { } # band id to the selected units in it
-	var whole := { } # band id to its units not routed
+	for b: int in bs:
+		s.bands[b].shape = shape
+		s.bands[b].dirty = true
 	for id in own:
-		var b := units[id].band
-		picked[b] = picked.get(b, 0) + 1
-	for u in units:
-		if u.side == side and not u.dead and not u.routed and picked.has(u.band):
-			whole[u.band] = whole.get(u.band, 0) + 1
-	var moved := { } # old band id to the new one
-	for b: int in picked:
-		if picked[b] == whole[b]:
-			s.bands[b].shape = shape
-			continue
-		moved[b] = s.next_band
-		s.next_band += 1
-		s.bands[moved[b]] = s.bands[b].duplicate()
-		s.bands[moved[b]].shape = shape
-	for id in own:
-		var u := units[id]
-		if moved.has(u.band):
-			u.band = moved[u.band]
-			s.class_band[u.cls] = u.band
-		u.shape = _unit_shape(u)
-		_set_mods(u)
+		units[id].shape = _unit_shape(units[id])
+		_set_mods(units[id])
 	_orders_dirty = true
 
 
@@ -606,42 +743,40 @@ func _unit_shape(u: SimUnit) -> String:
 	return k if classes.is_empty() or u.cls in classes else "line"
 
 
-## True when `u` wavers: a troop (not the hero or a structure) that is not routed and whose morale is under
-## `MORALE.waver_at` of its maximum. One test for the marks and the order menu counts.
+## True when `u` wavers: a living, unrouted troop of a WAVERING band. One test for the marks and the order menu counts.
 func wavers(u: SimUnit) -> bool:
-	return not u.dead and not u.routed and not u.crumbling and u.max_morale > 0.0 and u.morale < GameData.MORALE.waver_at * u.max_morale
+	return not u.dead and not u.routed and u.band >= 0 and sides[u.side].bands[u.band].state == Morale.WAVERING
 
 
-## Wavering and routing marks as `viewer` sees them: one `{pos, state, side, n}` per band and state. A band routs when
-## at least a third of its troops are routed (`pos` the centre of the routed ones, `n` their count); else it wavers when
-## at least a third of its troops waver (`pos` the centre of the wavering ones, `n` their count). The viewer sees its
-## own bands in either state, the other sides' routing ones only. Empty without morale.
+## The morale state (Morale) of band `b` of `side` (phase E Task 5).
+func band_state(side: int, b: int) -> int:
+	return sides[side].bands[b].state
+
+
+## Wavering and routing marks as `viewer` sees them: one `{pos, state, side, n}` per band with a living troop, at the
+## centre of its living troops (`n` their count), from the band's state (phase E Task 5): "rout" when it is broken
+## (routing, shattered or crumbling), "waver" when it wavers. The viewer sees its own bands in either state, the other
+## sides' broken ones only. Empty without morale.
 func morale_marks(viewer: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if not morale_on:
 		return out
-	var bands := { } # side * 100000 + band to [n, routed, wavering, centre of routed, centre of wavering, side]
+	var bands := { } # band key to [living troops, sum of their positions, side, band]
 	for u in units:
 		if u.dead or u.max_morale <= 0.0 or u.band == -1:
 			continue
 		var k := band_key(u)
 		if not bands.has(k):
-			bands[k] = [0, 0, 0, Vector2.ZERO, Vector2.ZERO, u.side]
-		var b: Array = bands[k]
-		b[0] += 1
-		if u.routed or u.crumbling: # a crumbling unit shows red like a runner
-			b[1] += 1
-			b[3] += u.pos
-		elif wavers(u):
-			b[2] += 1
-			b[4] += u.pos
+			bands[k] = [0, Vector2.ZERO, u.side, u.band]
+		bands[k][0] += 1
+		bands[k][1] += u.pos
 	for k: int in bands:
 		var b: Array = bands[k]
-		var side: int = b[5]
-		if b[1] * 3 >= b[0]:
-			out.append({ pos = b[3] / b[1], state = "rout", side = side, n = b[1] })
-		elif b[2] * 3 >= b[0] and side == viewer:
-			out.append({ pos = b[4] / b[2], state = "waver", side = side, n = b[2] })
+		var st := band_state(b[2], b[3])
+		if st >= Morale.ROUTING:
+			out.append({ pos = b[1] / b[0], state = "rout", side = b[2], n = b[0] })
+		elif st == Morale.WAVERING and b[2] == viewer:
+			out.append({ pos = b[1] / b[0], state = "waver", side = b[2], n = b[0] })
 	return out
 
 
@@ -651,55 +786,59 @@ static func band_key(u: SimUnit) -> int:
 
 
 ## One banner per band with a living unit, both sides, for the view: {key (band_key), side, pos (centre of its living
-## units), icon (ink icon of its most common troop), state}. state: 2 when a third or more of its troops run or
-## crumble, 1 when a third waver and the band is the viewer's (a foe's wavering is not shown), else 0 (also in battles
-## without morale). The thresholds are those of morale_marks. The hero and structures are in no band.
+## units on the ground, or of those up on the wall-top and ladders when they are more), icon (ink icon of its most common
+## troop), state}. state from the band (phase E Task 5): 2 when it is broken (routing, shattered or crumbling), 1 when it
+## wavers and is the viewer's (a foe's wavering is not shown), else 0 (also in battles without morale). The hero and
+## structures are in no band.
 func band_banners(viewer: int) -> Array[Dictionary]:
-	var bands := { } # key to [n, running, wavering, sum of positions, side, {unit key: count}]
+	var bands := { } # key to [n, band, sum of positions below, side, {unit key: count}, n up, sum up]
 	for u in units:
 		if u.dead or u.band == -1:
 			continue
 		var k := band_key(u)
 		if not bands.has(k):
-			bands[k] = [0, 0, 0, Vector2.ZERO, u.side, { }]
+			bands[k] = [0, u.band, Vector2.ZERO, u.side, { }, 0, Vector2.ZERO]
 		var b: Array = bands[k]
 		b[0] += 1
-		b[3] += u.pos
-		b[5][u.key] = b[5].get(u.key, 0) + 1
-		if morale_on and u.max_morale > 0.0:
-			if u.routed or u.crumbling:
-				b[1] += 1
-			elif wavers(u):
-				b[2] += 1
+		if _wall[u.id]: # on a wall-top or a ladder
+			b[5] += 1
+			b[6] += u.pos
+		else:
+			b[2] += u.pos
+		b[4][u.key] = b[4].get(u.key, 0) + 1
 	var out: Array[Dictionary] = []
 	for k: int in bands:
 		var b: Array = bands[k]
 		var top := ""
-		for key: String in b[5]:
-			if top == "" or b[5][key] > b[5][top]:
+		for key: String in b[4]:
+			if top == "" or b[4][key] > b[4][top]:
 				top = key
 		var state := 0
-		if b[1] * 3 >= b[0]:
-			state = 2
-		elif b[2] * 3 >= b[0] and b[4] == viewer:
-			state = 1
-		out.append({ key = k, side = b[4], pos = b[3] / b[0], icon = GameData.UNITS[top].icon, state = state })
+		if morale_on:
+			var st := band_state(b[3], b[1])
+			if st >= Morale.ROUTING:
+				state = 2
+			elif st == Morale.WAVERING and b[3] == viewer:
+				state = 1
+		var pos: Vector2 = b[6] / b[5] if b[5] * 2 > b[0] else b[2] / (b[0] - b[5]) # over the larger part (Review Focus 2)
+		out.append({ key = k, side = b[3], pos = pos, icon = GameData.UNITS[top].icon, state = state })
 	return out
 
 
-## Troops of class group `group` (not "all") of `side` that waver and that are routed, for the order menu rows:
-## {waver, rout}.
+## Troops of class group `group` (not "all") of `side` in wavering bands and in broken ones (routing, shattered,
+## crumbling), for the order menu rows: {waver, rout}.
 func morale_counts(side: int, group: String) -> Dictionary:
 	var out := { waver = 0, rout = 0 }
 	if not morale_on:
 		return out
 	var gs := _groups(group)
 	for u in units:
-		if u.side != side or u.dead or u.max_morale <= 0.0 or not u.cls in gs:
+		if u.side != side or u.dead or u.band == -1 or not u.cls in gs:
 			continue
-		if u.routed or u.crumbling:
+		var st := band_state(side, u.band)
+		if st >= Morale.ROUTING:
 			out.rout += 1
-		elif wavers(u):
+		elif st == Morale.WAVERING:
 			out.waver += 1
 	return out
 
@@ -710,7 +849,7 @@ func _own_ids(side: int, ids: Array[int]) -> Array[int]:
 	for id in ids:
 		if id >= 0 and id < units.size():
 			var u := units[id]
-			if u.side == side and not u.dead and not u.routed and u.band != -1: # a routed unit takes no order
+			if u.side == side and not u.dead and not u.routed and u.band != -1 and _wall[id] != 2: # a routed or climbing unit takes no order
 				out.append(id)
 	out.sort()
 	for i in range(out.size() - 1, 0, -1):
@@ -719,87 +858,59 @@ func _own_ids(side: int, ids: Array[int]) -> Array[int]:
 	return out
 
 
-func _band_size(side: int, b: int) -> int:
-	var n := 0
-	for u in units:
-		if u.side == side and not u.dead and not u.routed and u.band == b:
-			n += 1
-	return n
-
-
-## The shape key the bands of `ids` share, "line" when they differ or one is in no band. A new Hold keeps it (moving a
-## shield wall leaves it a wall); the band's key is read, not `u.shape`, which is already filtered by class.
-func _common_shape(ids: Array[int]) -> String:
-	var out := ""
-	for id in ids:
-		var u := units[id]
-		var k: String = sides[u.side].bands[u.band].get("shape", "line") if u.band != -1 else "line"
-		if out != "" and k != out:
-			return "line"
-		out = k
-	return out if out != "" else "line"
-
-
-## `ids` (own, living, sorted) become band `next_band` in formation shape `shape` (Follow, Charge and Halt leave it
-## "line", but a Charge keeps an `in_charge` shape); new units of their classes join it; bands left without a living unit go.
-func _new_band(
-	side: int,
-	ids: Array[int],
-	order: int,
-	anchor: Vector2,
-	facing: Vector2,
-	width := 0,
-	shape := "line",
-) -> void:
+## A new band (regiment) of `side` for troop `key`, campaign regiment `rid` (-1 none), with no men yet: under `order`, its
+## anchor and goal at `at`, facing `facing`, `width` files. Made only at spawn and by a summon cast (phase E). Returns its id.
+func _new_band(side: int, key: String, rid: int, order: int, at: Vector2, facing: Vector2, width: int) -> int:
 	var s := sides[side]
 	var b := s.next_band
 	s.next_band += 1
-	var classes := { }
-	for id in ids:
-		var u := units[id]
-		u.band = b
-		classes[u.cls] = true
-		u.up_to = Vector2.INF # a new order ends a way up the stairs (wall_order sets it again)
-		if u.stair <= 0.0: # one already on the stairs finishes them (_stair_end)
-			u.door = -1
 	s.bands[b] = {
 		order = order,
-		anchor = anchor,
+		key = key,
+		rid = rid,
+		anchor = at,
 		facing = facing,
-		layout = "army" if classes.size() > 1 else "block",
-		width = width,
-		shape = shape,
+		goal = at,
+		goal_facing = facing,
+		point = at,
+		run = order != Order.HOLD,
+		width = maxi(width, 1),
+		shape = "line",
+		ranks = [] as Array[int],
+		offs = PackedVector2Array(),
+		pace = 0.0,
+		slack = false,
+		dirty = true,
+		via = Vector2.INF,
+		target = -1,
+		rigid = false,
+		mark = -1,
+		# morale (phase E Task 5), set by the first man that joins (spawn): max_morale his, men0 the men it started with
+		morale = 0.0,
+		max_morale = 0.0,
+		breaks = "rout",
+		state = Morale.STEADY,
+		men0 = 0,
+		rallied = false,
+		calm_t = 0.0, # a ROUTING band: seconds with no foe within MORALE.rally_safe of any of its men
+		# what its men's thinks saw since the last _morale_bands: thinks, outnumbered (x fx_morale), not calm, by the hero, unsafe runner
+		seen = 0,
+		hard = 0.0,
+		hot = false,
+		aura = 0,
+		unsafe = false,
 	}
-	for id in ids:
-		units[id].shape = _unit_shape(units[id])
-		_set_mods(units[id])
-	for c: String in classes:
-		s.class_band[c] = b
-	var living := { }
-	for u in units:
-		if u.side == side and not u.dead:
-			living[u.band] = true
-	for k: int in s.bands.keys():
-		if not living.has(k):
-			s.bands.erase(k)
-	_orders_dirty = true
+	return b
 
 
-## A new unit of a class group joins the band its class joins; a FOLLOW band if that one is gone.
-func _join_class_band(u: SimUnit) -> void:
-	var s := sides[u.side]
-	var b: int = s.class_band.get(u.cls, -1)
-	if not s.bands.has(b):
-		b = s.next_band
-		s.next_band += 1
-		s.bands[b] = {
-			order = Order.FOLLOW,
-			anchor = Vector2.ZERO,
-			facing = s.facing,
-			layout = "block",
-		}
-		s.class_band[u.cls] = b
-	u.band = b
+## The band of `side` made from campaign regiment `rid`; -1 when there is none (or `rid` is -1).
+func band_of_regiment(side: int, rid: int) -> int:
+	if rid < 0:
+		return -1
+	for b: int in sides[side].bands:
+		if sides[side].bands[b].rid == rid:
+			return b
+	return -1
 
 
 ## `dir` (length 0 to 1) times the hero's speed; read for a "human" side only.
@@ -923,10 +1034,115 @@ func _orders_phase() -> void:
 			SideAI.think(self, s.index) # a side with new units thinks at once, so they do not stand in FOLLOW
 	_ai_due.clear()
 	if _orders_dirty or _step_index % THINK_EVERY == 0:
+		_aim()
 		for s in sides:
 			Formations.assign(self, s)
 		_rethink = _orders_dirty # also set by a hero's death turning FOLLOW into HOLD inside assign
 		_orders_dirty = false
+
+
+## Phase E Task 3, once per think cycle before Formations.assign: every charging band's target and goal. A target band
+## that routs (no living, unrouted man) or dies is re-chosen: the standing foe band whose centre (of its living men) is
+## nearest the band's, the first of equals in side and band id order; with none standing the nearest routing one (the
+## chase); -1 with none. It faces the target's centre (_square_to), and marks the target's living man nearest its anchor
+## (`mark`): its goal is CONTACT_GAP short of him (_close_in). Also files every band's living men (`_band_men`) for the shooters'
+## search (_band_man).
+func _aim() -> void:
+	var any := false
+	for s in sides:
+		for b: int in s.bands:
+			any = any or s.bands[b].order == Order.CHARGE
+	if not any:
+		return
+	_band_men.clear()
+	var sum := { }
+	var stand := { } # band_key to its living, unrouted men
+	for u in units:
+		if u.dead or u.band == -1:
+			continue
+		var k := band_key(u)
+		if not _band_men.has(k):
+			_band_men[k] = []
+			sum[k] = Vector2.ZERO
+			stand[k] = 0
+		_band_men[k].append(u.id)
+		sum[k] += u.pos
+		stand[k] += 0 if u.routed else 1
+	for s in sides:
+		for b: int in s.bands:
+			var band: Dictionary = s.bands[b]
+			var own := s.index * 100000 + b
+			if band.order != Order.CHARGE or not _band_men.has(own):
+				continue
+			var c: Vector2 = sum[own] / _band_men[own].size()
+			if stand.get(band.target, 0) == 0:
+				band.target = -1
+				var best := INF
+				var standing := false
+				for o in sides:
+					if o.index == s.index:
+						continue
+					for fb: int in o.bands:
+						var k := o.index * 100000 + fb
+						if not _band_men.has(k) or (standing and stand[k] == 0):
+							continue
+						var d := c.distance_squared_to(sum[k] / _band_men[k].size())
+						if (stand[k] > 0 and not standing) or d < best:
+							best = d
+							band.target = k
+							standing = stand[k] > 0
+			band.rigid = false
+			if band.target < 0:
+				continue
+			var a: Vector2 = c if band.ranks.is_empty() else band.anchor
+			var q := Vector2.INF
+			for id: int in _band_men[band.target]:
+				if a.distance_squared_to(units[id].pos) < a.distance_squared_to(q):
+					q = units[id].pos
+					band.mark = id
+			var d: Dictionary = GameData.UNITS[band.key]
+			band.rigid = (
+				kind != "siege" and d.get("spell", "") == "" and not d.get("engine", false)
+				and (not river.has_area() or bank_of(c) == bank_of(q))
+				and (nav_for(s.index) == null or nav_for(s.index).line_clear(c, q))
+			)
+			var tc: Vector2 = sum[band.target] / _band_men[band.target].size()
+			if a != tc:
+				band.goal_facing = _square_to(band.target, a.direction_to(tc), band.goal_facing)
+			_close_in(band, a)
+
+
+## Phase E Ruling 4, once per step per band in id order: band `b` of `side` wheels its facing towards goal_facing at
+## WHEEL_RATE x WHEEL_WIDTH / max(files, WHEEL_WIDTH) and walks its anchor towards its goal (round blocked ground by the
+## nav path, Formations.via) at its pace (its slowest ranked man's speed, x WALK_MULT unless it runs), waiting while a man
+## lags (slack); its men's slots follow
+## (Formations.rank_slots). A band with nobody in ranks, or at rest with its slots fresh, costs nothing.
+func _march(side: int, b: int) -> void:
+	var band: Dictionary = sides[side].bands[b]
+	var r: Array[int] = band.ranks
+	if r.is_empty():
+		return
+	if band.order == Order.CHARGE and band.target >= 0: # it follows the foe man it marked (_aim) step by step
+		_close_in(band, band.anchor)
+	var turn: bool = band.facing != band.goal_facing
+	var walk: bool = band.anchor != band.goal
+	if not (turn or walk or band.dirty):
+		return
+	if turn:
+		var a: float = band.facing.angle_to(band.goal_facing)
+		var files := maxi(mini(band.width, r.size()), GameData.WHEEL_WIDTH)
+		var by := GameData.WHEEL_RATE * GameData.WHEEL_WIDTH / float(files) * STEP
+		band.facing = band.goal_facing if absf(a) <= by else band.facing.rotated(signf(a) * by).normalized()
+	if walk and not band.slack:
+		var pace: float = band.pace if band.run else band.pace * GameData.WALK_MULT
+		var dest: Vector2 = band.goal
+		if band.via != Vector2.INF: # round blocked ground along the nav path; at a waypoint, the next one
+			if band.anchor.distance_squared_to(band.via) < 0.0001:
+				band.via = Formations.via(self, side, band)
+			if band.via != Vector2.INF:
+				dest = band.via
+		band.anchor = band.anchor.move_toward(dest, pace * STEP)
+	Formations.rank_slots(self, sides[side], b)
 
 
 ## `features` and the ford's terrain: circles of radius RIVER.width / 2 + 1 along each ford crossing, on the river's middle, at
@@ -968,7 +1184,8 @@ func alive(side: int) -> Array[SimUnit]:
 	)
 
 
-## Sides that still count: units still fighting (not dead, routed, a gate, an engine or summoned) or wave units still to spawn.
+## Sides that still count: units still fighting (not dead, routed, a gate, an engine or summoned), wave units still to spawn
+## or regiments waiting past the battle cap.
 func _sides_in_play() -> Dictionary:
 	var in_play := { }
 	for u in units:
@@ -977,6 +1194,9 @@ func _sides_in_play() -> Dictionary:
 	for w in _waves:
 		if not w.keys.is_empty():
 			in_play[w.side] = true
+	for s in sides:
+		if not s.waiting.is_empty(): # a side with regiments still to march in is not beaten
+			in_play[s.index] = true
 	return in_play
 
 
@@ -1041,6 +1261,7 @@ func result() -> BattleResult:
 	for i in sides.size():
 		r.survivors.append({ })
 		r.losses.append({ })
+		r.regiment_losses.append({ })
 	if gate != null:
 		r.gate_hp = maxf(gate.hp, 0.0) / GameData.GATE_HP_SCALE # 0 once broken; an opened gate was not; campaign units
 	for u in units:
@@ -1049,6 +1270,16 @@ func result() -> BattleResult:
 		var lost := (u.dead and not u.fled) or (u.engine and r.winner != u.side) # fled and routed units survive; a beaten side's engines do not
 		var d: Dictionary = r.losses[u.side] if lost else r.survivors[u.side]
 		d[u.key] = d.get(u.key, 0) + 1
+		var rid: int = sides[u.side].bands[u.band].rid if lost and u.band >= 0 else -1
+		if rid >= 0:
+			r.regiment_losses[u.side][rid] = r.regiment_losses[u.side].get(rid, 0) + 1
+	for s in sides: # regiments that never marched in are untouched survivors (a beaten side's engines are lost as above)
+		for w in s.waiting:
+			var lost: bool = GameData.UNITS[w.key].get("engine", false) and r.winner != s.index
+			var d: Dictionary = r.losses[s.index] if lost else r.survivors[s.index]
+			d[w.key] = d.get(w.key, 0) + w.men
+			if lost and w.id >= 0:
+				r.regiment_losses[s.index][w.id] = r.regiment_losses[s.index].get(w.id, 0) + w.men
 	return r
 
 
@@ -1118,10 +1349,10 @@ func _update(u: SimUnit) -> void:
 		vel = u.flee_dir * speed * GameData.MORALE.rout_speed
 	elif u.mode == Mode.HERO:
 		vel = sides[u.side].hero_move * speed
-	elif u.mode == Mode.FORMATION and (t == null or u.ranged): # ranged units keep their slot and shoot from it
+	elif u.mode == Mode.FORMATION and (t == null or u.ranged or u.rank >= 0): # shooters and men in ranks keep their slot
 		var to_slot := (u.slot if via == Vector2.INF else via) - u.pos
 		var d := to_slot.length()
-		if d > GameData.SLOT_TOLERANCE:
+		if d > GameData.SLOT_TOLERANCE and not (t != null and u.rank >= 0 and _in_contact(u, t)):
 			vel = to_slot / d * minf(speed, d / STEP) # never overshoots the slot
 	if t != null:
 		var rch := _reach[u.id]
@@ -1130,10 +1361,11 @@ func _update(u: SimUnit) -> void:
 		var stop := (rch + t.radius) * STOP_AT if u.engine else rch * STOP_AT
 		if (
 			(dist > stop or u.blocked)
-			and (u.mode == Mode.FREE or (u.mode == Mode.FORMATION and not u.ranged))
+			and (u.mode == Mode.FREE or (u.mode == Mode.FORMATION and not u.ranged and u.rank < 0))
 		):
 			vel = u.pos.direction_to(t.pos if via == Vector2.INF else via) * speed
-		if u.cooldown <= 0.0 and dist <= rch + t.radius and not u.mage:
+		var slack := GameData.SLOT_SLACK if u.rank >= 0 and not u.ranged else 0.0 # a man in ranks strikes from his slot
+		if u.cooldown <= 0.0 and dist <= rch + t.radius + slack and not u.mage:
 			if not u.ranged or can_shoot(u, t):
 				_hit(u, t)
 			else:
@@ -1142,12 +1374,21 @@ func _update(u: SimUnit) -> void:
 		var cast := not u.routed and _cast(u) # a mage casts first; it stabs only when it has nothing to cast
 		if not cast and t != null and hits_melee(u, t):
 			_hit(u, t)
-	if vel != Vector2.ZERO:
+	if t != null and u.rank >= 0 and t.pos != u.pos: # in ranks he turns to his foe while he keeps his slot
+		u.facing = u.pos.direction_to(t.pos)
+	elif vel != Vector2.ZERO:
 		u.facing = vel.normalized()
 	elif t != null and t.pos != u.pos:
 		u.facing = u.pos.direction_to(t.pos)
-	u.run = u.run + speed * STEP if vel != Vector2.ZERO else 0.0
+	if vel != Vector2.ZERO:
+		u.run += speed * STEP
+	elif u.rank < 0 or sides[u.side].bands[u.band].order != Order.CHARGE:
+		u.run = 0.0 # a man in the ranks of a charging band stands at his slot or at contact: his run counts until his first blow (_hit). Task 4 replaces the run by speed.
 	var mv := (vel + _push[u.id] * PUSH) * STEP
+	if u.rank >= 0: # in ranks he does not walk into a foe he touches: only along him or away
+		var out := _fpush[u.id]
+		if mv.dot(out) < 0.0:
+			mv -= out * mv.dot(out)
 	_moved2 = maxf(_moved2, mv.length_squared()) # clamping into the arena only shortens a move
 	var np := (u.pos + mv).clamp(_lo[u.id], _hi[u.id])
 	var g := nav_for(u.side)
@@ -1158,8 +1399,10 @@ func _update(u: SimUnit) -> void:
 			np = Vector2(u.pos.x, np.y)
 		else:
 			np = u.pos
+	var before := u.pos # the ground it really covered this step, for the charge impact (phase E Ruling 7)
 	u.pos = np
 	_pos[u.id] = u.pos
+	u.speed_now = before.distance_to(u.pos) / STEP
 	if u.routed and _at_edge(u):
 		_flee_field(u)
 
@@ -1215,8 +1458,10 @@ func _walk_wall(u: SimUnit, t: SimUnit) -> void:
 	u.run = u.run + speed * STEP if vel != Vector2.ZERO else 0.0
 	var mv := (vel + _push[u.id] * PUSH) * STEP
 	_moved2 = maxf(_moved2, mv.length_squared())
+	var before := u.pos # the ground it really covered this step, for the charge impact (phase E Ruling 7)
 	u.pos = (u.pos + mv).clamp(_lo[u.id], _hi[u.id])
 	_pos[u.id] = u.pos
+	u.speed_now = before.distance_to(u.pos) / STEP
 
 
 ## A tower shoots the nearest enemy within reach of its centre; it never moves and only a mangonel hits it (_engine_mark).
@@ -1284,9 +1529,13 @@ func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
 	var melee := not swept and hits_melee(u, t)
 	var side := Combat.hit_side(u, t, melee)
 	var charged := Combat.charge_applies(u, t, side)
+	var imp := 0.0
+	if not swept: # read before u.run is reset below (charge_applies reads it): phase E Ruling 7
+		imp = Combat.impact(u, t, side)
 	var dmg := Combat.damage(u, t, side, melee)
 	if u.ranged and not melee and over_wall(u, t):
 		dmg *= GameData.ARC_DMG
+	dmg += imp
 	if not swept:
 		u.blocked = false
 		u.cooldown = u.attack_time * u.fx_attack
@@ -1300,6 +1549,7 @@ func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
 			ranged = u.ranged and not melee,
 			charged = charged,
 			side = side,
+			impact = imp,
 		}
 	)
 	if t == gate:
@@ -1315,6 +1565,8 @@ func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
 			cost += GameData.MORALE.rear_hit / GameData.BATTLE_PACE
 		if cost > 0.0:
 			_shake(t, cost)
+	if imp > 0.0 and morale_on: # phase E Ruling 7: the impact shakes the hit band (its morale, Task 5), weighed as the blow
+		_shake(t, GameData.MORALE.impact_shock * Combat.impact_weight(u) * Combat.impact_fraction(u))
 	if u.cleave > 1 and not swept and not u.ranged and not t.structure:
 		for o in _cleaved(u, t):
 			if not o.dead:
@@ -1367,6 +1619,8 @@ func _die(t: SimUnit) -> void:
 	while not _deaths.is_empty() and _deaths[0].x < time - GameData.AI_HOLDER_STALL:
 		_deaths.pop_front()
 	events.append({ kind = "death", id = t.id })
+	if t.rank >= 0:
+		Formations.step_up(self, t.side, t.band)
 	if t.summoned:
 		_unsummoned(t)
 	if morale_on:
@@ -1397,14 +1651,16 @@ func _open_gate(cause: String) -> void:
 ## The ladder columns charge through the way that just opened; nobody waiting at a foot climbs any more (_think).
 func _columns_charge() -> void:
 	for u in units:
-		if not u.dead and _column(u) >= 0:
+		if not u.dead and u.column >= 0:
 			_leave_ladder_place(u)
-	for s in sides:
-		for b: Dictionary in s.bands.values():
-			if b.has("ladder"):
-				b.erase("ladder")
-				b.order = Order.CHARGE
-				_orders_dirty = true
+			u.column = -1
+			_orders_dirty = true
+
+
+## True when `p` is in a siege's town: inside the walls, in the gateway or in a breach. Men there stand loose (phase E,
+## Formations.in_ranks).
+func in_town(p: Vector2) -> bool:
+	return kind == "siege" and (inner.has_point(p) or gate_rect.has_point(p) or (not breaches.is_empty() and _in_breach(p)))
 
 
 ## True while the town is shut: its gate stands and no wall section is broken. Without walls false.
@@ -1445,7 +1701,7 @@ func _breach(w: SimUnit) -> void:
 
 
 ## `u` falls off the wall-top or its ladder (a breach, _breach): it stands on the ground where it was (the nearest free
-## spot), in its class's band (a besieger off the wall-top is in the town, _go_down), and loses GameData.BREACH_FALL of
+## spot), still in its band (a besieger off the wall-top is in the town, _go_down), and loses GameData.BREACH_FALL of
 ## its hit points, never its last one.
 func _fall(u: SimUnit) -> void:
 	var g := nav_for(u.side)
@@ -1457,8 +1713,6 @@ func _fall(u: SimUnit) -> void:
 		_go_down(u, p)
 	else:
 		_land(u, p)
-		if u.cls in GameData.GROUPS:
-			_join_class_band(u)
 	u.hp = maxf(u.hp - GameData.BREACH_FALL * u.max_hp, minf(u.hp, 1.0))
 
 
@@ -1471,91 +1725,167 @@ func _in_breach(p: Vector2) -> bool:
 
 
 # ---------- morale ----------
+# Phase E Task 5: morale lives on the band (bands[b].morale, .state, Morale); a man's max_morale only says he has some.
 
 
-## `u` loses `by` morale (times MORALE.loss_scale); at 0 it breaks (_break). Nothing for the dead, the routed (they only
-## gain), the hero and structures.
+## `u`'s band loses `by` x u's fx_morale (through _shake_band). Nothing for the hero, structures and engines (no band or
+## no morale).
 func _shake(u: SimUnit, by: float) -> void:
-	if u.dead or u.routed or u.max_morale <= 0.0:
+	if u.band >= 0 and u.max_morale > 0.0:
+		_shake_band(u.side, u.band, by * u.fx_morale)
+
+
+## Band `b` of `side` loses `by` x MORALE.loss_scale; at 0 it breaks (_set_morale). Nothing for a band that runs (it
+## only rallies) or has no morale.
+func _shake_band(side: int, b: int, by: float) -> void:
+	var bd: Dictionary = sides[side].bands[b]
+	if bd.max_morale <= 0.0 or bd.state == Morale.ROUTING or bd.state == Morale.SHATTERED:
 		return
-	u.morale = maxf(u.morale - by * GameData.MORALE.loss_scale * u.fx_morale, 0.0)
-	if u.morale <= 0.0:
-		_break(u)
+	_set_morale(side, b, bd.morale - by * GameData.MORALE.loss_scale)
 
 
-## A troop died (`t.dead` is set): every own troop within ally_death_r loses ally_death; a dead hero shakes his whole side.
+## Band `b`'s morale becomes `v` (clamped to 0 to its max) and its state follows: a fighting band breaks at 0
+## (_break_band) and wavers under waver_at of its max; a crumbling band stops crumbling above waver_at.
+func _set_morale(side: int, b: int, v: float) -> void:
+	var bd: Dictionary = sides[side].bands[b]
+	bd.morale = clampf(v, 0.0, bd.max_morale)
+	var low: bool = bd.morale < GameData.MORALE.waver_at * bd.max_morale
+	if bd.state == Morale.STEADY or bd.state == Morale.WAVERING:
+		if bd.morale <= 0.0:
+			_break_band(side, b)
+		else:
+			bd.state = Morale.WAVERING if low else Morale.STEADY
+	elif bd.state == Morale.CRUMBLING and not low and bd.morale > 0.0:
+		bd.state = Morale.STEADY
+		for u in units:
+			if u.side == side and u.band == b:
+				u.crumbling = false
+
+
+## A troop died (`t.dead` is set): its band loses MORALE.casualty x its max / the men it started with, so losing every
+## man costs casualty x its max; a dead hero shakes every band of his side by hero_fall.
 func _death_shock(t: SimUnit) -> void:
 	if t.max_morale <= 0.0:
 		if t == sides[t.side].hero:
-			for u in units:
-				if u.side == t.side:
-					_shake(u, GameData.MORALE.hero_fall)
+			for b: int in sides[t.side].bands:
+				_shake_band(t.side, b, GameData.MORALE.hero_fall)
 		return
-	_shake_near(t.side, t.pos, GameData.MORALE.ally_death_r, GameData.MORALE.ally_death, false)
+	if t.band >= 0:
+		var bd: Dictionary = sides[t.side].bands[t.band]
+		_shake(t, GameData.MORALE.casualty * bd.max_morale / maxi(bd.men0, 1))
 
 
-## Every living troop of `side` within `r` of `at` loses `by` (through _shake), found on the crowd grid. A rout
-## spreading (`rout`) spares troops that crumble and shakes a troop no lower than MORALE.ally_rout_floor of its max: the
-## fight breaks it, not the crowd, so a chain never runs through a whole dense army in a second.
-func _shake_near(side: int, at: Vector2, r: float, by: float, rout: bool) -> void:
-	var a := _cell(at - Vector2(r, r), CELL)
-	var b := _cell(at + Vector2(r, r), CELL)
-	for x in range(maxi(a.x, 0), mini(b.x + 1, _gw)):
-		for y in range(maxi(a.y, 0), mini(b.y + 1, _gh)):
-			var i := _ghead[y * _gw + x]
-			while i != -1:
-				var o := i
-				i = _gnext[i]
-				if _side[o] != side or _dead[o] or _pos[o].distance_squared_to(at) > r * r:
-					continue
-				var u := units[o]
-				if not rout:
-					_shake(u, by)
-				elif u.breaks != "crumble":
-					var room := (u.morale - GameData.MORALE.ally_rout_floor * u.max_morale) / GameData.MORALE.loss_scale
-					if room > 0.0:
-						_shake(u, minf(by, room))
+## Band `b` of `side` has no morale left. One that `breaks` "crumble" fights on: every living man crumbles. Else every
+## living man routs at once; the band is SHATTERED when it has rallied before or has under half the men it started with,
+## else ROUTING. Its rout spreads (_spread_rout).
+func _break_band(side: int, b: int) -> void:
+	var bd: Dictionary = sides[side].bands[b]
+	bd.morale = 0.0
+	if bd.breaks == "crumble":
+		bd.state = Morale.CRUMBLING
+		for u in units:
+			if u.side == side and u.band == b and not u.dead and not u.crumbling:
+				u.crumbling = true
+				events.append({ kind = "crumble", id = u.id })
+		return
+	var alive := 0
+	for u in units:
+		if u.side == side and u.band == b and not u.dead:
+			alive += 1
+			if not u.routed:
+				_rout(u)
+	bd.state = Morale.SHATTERED if bd.rallied or alive * 2 < bd.men0 else Morale.ROUTING
+	bd.calm_t = 0.0
+	bd.unsafe = false
+	Formations.step_up(self, side, b) # out of the ranks at once (rank_face off)
+	_spread_rout(side, b)
 
 
-## The morale step of a unit that is fighting, on its own think (every 0.2 s): outnumbered drains, calm and the hero's
-## aura refill. Reads the counts _crowd_push has just made.
+## Band `b` of `side` has just broken: every other band of its side that does not crumble, with a living man within
+## MORALE.ally_rout_r of one of b's, loses ally_rout, once, in band id order. A band it breaks spreads it on (the chain).
+func _spread_rout(side: int, b: int) -> void:
+	var r: float = GameData.MORALE.ally_rout_r
+	var near := { }
+	for m in units:
+		if m.side != side or m.band != b or m.dead:
+			continue
+		var lo := _cell(m.pos - Vector2(r, r), CELL)
+		var hi := _cell(m.pos + Vector2(r, r), CELL)
+		for x in range(maxi(lo.x, 0), mini(hi.x + 1, _gw)):
+			for y in range(maxi(lo.y, 0), mini(hi.y + 1, _gh)):
+				var i := _ghead[y * _gw + x]
+				while i != -1:
+					var o := i
+					i = _gnext[i]
+					var ob := units[o].band
+					if (
+						_side[o] == side and not _dead[o] and ob >= 0 and ob != b and not near.has(ob)
+						and _pos[o].distance_squared_to(m.pos) <= r * r
+					):
+						near[ob] = true
+	var ks := near.keys()
+	ks.sort()
+	for k: int in ks:
+		if sides[side].bands[k].breaks != "crumble":
+			_shake_band(side, k, GameData.MORALE.ally_rout)
+
+
+## What a fighting troop's think (every 0.2 s) adds to its band's morale step (_morale_bands): outnumbered (at least
+## outnumber_min foes in its 3x3 crowd cells, outnumber_ratio times its friends there; the counts _crowd_push has just
+## made), a foe within calm_r, near its living hero. A crumbling troop loses its hit points (_crumble).
 func _morale_step(u: SimUnit) -> void:
-	var rate := 0.0
+	if u.band < 0:
+		return
+	var bd: Dictionary = sides[u.side].bands[u.band]
+	bd.seen += 1
 	if _near_foes >= GameData.MORALE.outnumber_min and _near_foes >= GameData.MORALE.outnumber_ratio * _near_friends:
-		rate -= GameData.MORALE.outnumber_rate * GameData.MORALE.loss_scale / GameData.BATTLE_PACE * u.fx_morale
-	if u.morale < u.max_morale:
-		if _calm(u):
-			rate += GameData.MORALE.recover_rate
+		bd.hard += u.fx_morale
+	if bd.morale < bd.max_morale:
+		if not bd.hot and not _calm(u):
+			bd.hot = true
 		var h := sides[u.side].hero
-		if (
-			h != null and not h.dead
-			and u.pos.distance_squared_to(h.pos) <= GameData.MORALE.hero_aura_radius * GameData.MORALE.hero_aura_radius
-		):
-			rate += GameData.MORALE.hero_aura_rate / GameData.BATTLE_PACE
-	if rate != 0.0:
-		u.morale = clampf(u.morale + rate * THINK_EVERY * STEP, 0.0, u.max_morale)
-		if u.morale <= 0.0:
-			_break(u)
+		var ar: float = GameData.MORALE.hero_aura_radius
+		if h != null and not h.dead and u.pos.distance_squared_to(h.pos) <= ar * ar:
+			bd.aura += 1
 	if u.crumbling:
 		_crumble(u)
 
 
-## A unit with no morale left. A runner routs; one that `breaks` "crumble" stays in its band and keeps fighting.
-func _break(u: SimUnit) -> void:
-	if u.breaks != "crumble":
-		_rout(u)
-	elif not u.crumbling:
-		u.crumbling = true
-		u.morale = 0.0
-		events.append({ kind = "crumble", id = u.id })
+## Every band's morale step, once every THINK_EVERY steps (each man has thought once since the last): a fighting band
+## drains outnumber_rate per second times the share of its men outnumbered, recovers recover_rate when none of its men
+## has a foe within calm_r, plus hero_aura_rate times the share of its men near its hero. A routing band rallies after
+## rally_time seconds with no foe within rally_safe of any of its men (_rally_band).
+func _morale_bands() -> void:
+	var dt := THINK_EVERY * STEP
+	var m: Dictionary = GameData.MORALE
+	for s in sides:
+		for b: int in s.bands:
+			var bd: Dictionary = s.bands[b]
+			if bd.max_morale <= 0.0:
+				continue
+			if bd.state == Morale.ROUTING:
+				bd.calm_t = 0.0 if bd.unsafe else bd.calm_t + dt
+				bd.unsafe = false
+				if bd.calm_t >= m.rally_time - 0.001:
+					_rally_band(s.index, b)
+			elif bd.state != Morale.SHATTERED and bd.seen > 0:
+				var rate: float = -m.outnumber_rate * m.loss_scale / GameData.BATTLE_PACE * bd.hard / bd.seen
+				if bd.morale < bd.max_morale:
+					if not bd.hot:
+						rate += m.recover_rate
+					rate += m.hero_aura_rate / GameData.BATTLE_PACE * bd.aura / bd.seen
+				if rate != 0.0:
+					_set_morale(s.index, b, bd.morale + rate * dt)
+			bd.seen = 0
+			bd.hard = 0.0
+			bd.hot = false
+			bd.aura = 0
 
 
-## One think (0.2 s) of a crumbling unit: it stops once its morale is back above waver_at, else loses crumble_rate of
-## its max hp per second. With foes always near it never recovers, so it dies in max_hp / (crumble_rate x max_hp) s.
+## One think (0.2 s) of a crumbling troop: loses crumble_rate of its max hp per second (its band stops crumbling once
+## its morale is back above waver_at, _set_morale). With foes always near it never recovers, so it dies in max_hp /
+## (crumble_rate x max_hp) s.
 func _crumble(u: SimUnit) -> void:
-	if u.morale > GameData.MORALE.waver_at * u.max_morale:
-		u.crumbling = false
-		return
 	u.hp -= GameData.MORALE.crumble_rate / GameData.BATTLE_PACE * u.max_hp * THINK_EVERY * STEP
 	if u.hp <= 0.0:
 		_die(u)
@@ -1571,43 +1901,45 @@ func _calm(u: SimUnit) -> bool:
 	return f == null or u.pos.distance_squared_to(f.pos) > r * r
 
 
+## `u` starts to run (its band broke, _break_band): no target, no shape, no order.
 func _rout(u: SimUnit) -> void:
 	u.routed = true
 	u.shape = "line" # a runner has no formation: no wall's slow walk or arrow guard; _think gives it back its band's shape on rally
-	u.morale = 0.0
 	u.target = null
 	_push[u.id] = Vector2.ZERO # the crush it routed in must not carry it: only the think of a fighting unit refreshes it
 	events.append({ kind = "rout", id = u.id })
 	_run_from_foe(u)
-	# The rout spreads (phase 6): allies within ally_rout_r lose ally_rout. _shake_near never takes one below
-	# MORALE.ally_rout_floor of his max, so no ally breaks from it and no chain can start: a direct call is enough.
-	_shake_near(u.side, u.pos, GameData.MORALE.ally_rout_r, GameData.MORALE.ally_rout, true)
 
 
-## A routed unit thinks (every 0.2 s): picks where to run and, with no foe within rally_safe, gains rally_rate per second
-## and rallies at rally_at times its max morale.
+## A routed unit thinks (every 0.2 s): picks where to run; a foe within rally_safe keeps its band from rallying.
 func _rout_think(u: SimUnit) -> void:
-	if _run_from_foe(u):
-		u.morale += GameData.MORALE.rally_rate * THINK_EVERY * STEP
-		if u.morale >= GameData.MORALE.rally_at * u.max_morale:
+	if not _run_from_foe(u) and u.band >= 0:
+		sides[u.side].bands[u.band].unsafe = true
+
+
+## A ROUTING band rallies (at most once a battle, Amendment 1) when it still has at least half the men it started with:
+## its morale is rally_at of its max and every living runner stops; with fewer it is SHATTERED and runs on.
+func _rally_band(side: int, b: int) -> void:
+	var bd: Dictionary = sides[side].bands[b]
+	var alive := 0
+	for u in units:
+		if u.side == side and u.band == b and not u.dead:
+			alive += 1
+	if alive * 2 < bd.men0:
+		bd.state = Morale.SHATTERED
+		return
+	bd.rallied = true
+	bd.state = Morale.STEADY
+	_set_morale(side, b, GameData.MORALE.rally_at * bd.max_morale)
+	for u in units:
+		if u.side == side and u.band == b and not u.dead and u.routed:
 			_rally(u)
 
 
-## `u` stops running. It stays in its band while any of the band's other living members still fights; otherwise the band's
-## order was given away while it ran (a routed unit is skipped by group_ids), and it joins its class band, which holds the
-## order its group has now.
+## `u` stops running. It stays in its band (its regiment) and takes its place in its ranks again (Formations.sync).
 func _rally(u: SimUnit) -> void:
-	var with_band := false
-	for o in units:
-		if o != u and o.side == u.side and o.band == u.band and not o.dead and not o.routed:
-			with_band = true
-			break
 	u.routed = false
 	u.run = 0.0
-	if not with_band and u.band != -1:
-		_join_class_band(u)
-		u.shape = _unit_shape(u)
-		_orders_dirty = true
 	events.append({ kind = "rally", id = u.id })
 
 
@@ -1619,12 +1951,12 @@ func _run_from_foe(u: SimUnit) -> bool:
 	u.terrain = terrain_at(u.pos) # the ground's slowing counts for a runner too
 	u.mods = GameData.TERRAIN.get(u.terrain, { })
 	_set_mods(u)
-	var foe := _nearest_foe(u, u.pos, GameData.MORALE.rout_look)
-	var d2 := INF if foe == null else u.pos.distance_squared_to(foe.pos)
 	var look: float = GameData.MORALE.rout_look
+	var safe: float = GameData.MORALE.rally_safe
+	var foe := _nearest_foe(u, u.pos, maxf(look, safe))
+	var d2 := INF if foe == null else u.pos.distance_squared_to(foe.pos)
 	var away := u.pos - foe.pos if foe != null and d2 <= look * look else Vector2.ZERO
 	u.flee_dir = away.normalized() if away != Vector2.ZERO else _edge_dir[u.side]
-	var safe: float = GameData.MORALE.rally_safe
 	return d2 > safe * safe
 
 
@@ -1784,7 +2116,7 @@ func _take_ladder_place(u: SimUnit, k: int) -> void:
 
 ## The ladder whose column `u` waits in (its band's `ladder`), -1 for none.
 func _column(u: SimUnit) -> int:
-	return sides[u.side].bands[u.band].get("ladder", -1) if u.band != -1 else -1
+	return u.column
 
 
 ## A besieger's CHARGE of `ids` (own, living, sorted; a person's order or the computer's, SideAI._attack) while the
@@ -1792,8 +2124,8 @@ func _column(u: SimUnit) -> int:
 ## other charging men) wait in the ladder columns, evenly over the ladders (the first ones one more). Column men stay,
 ## from any earlier Charge (the farthest from the foot leave a column too long and charge with `ids`, only those of
 ## `ids` themselves, and only while `ids` holds a free climber; with none the columns are left as they are), the free men of
-## `ids` nearest the foot fill a column too short, and a column that grew is one new HOLD band
-## with `ladder` = k, which Formations lays out as a file out from the foot. The front men climb (_think) and the file
+## `ids` nearest the foot fill a column too short; a man in column k has `column` = k (he stays in his band, phase E), and
+## Formations lays each column out as a file out from the foot. The front men climb (_think) and the file
 ## steps up; a man who routs or dies frees his place; when the gate falls or a breach opens the columns charge
 ## (_columns_charge). Returns the rest of `ids` (with the `ids` men cut from a column too long), who charge (the gate
 ## while it stands). `ids` itself without ladders, with a way in open or for the defender.
@@ -1810,7 +2142,7 @@ func _ladder_columns(side: int, ids: Array[int]) -> Array[int]:
 	var want := 0 # the side's men on the ground already charging, outside `ids`, count towards the share
 	for u in units: # every column man, from any earlier Charge: one column a ladder
 		if (
-			u.side != side or u.dead or u.routed or u.band == -1 or u.went_down or u.on_wall
+			u.side != side or u.dead or u.routed or u.band == -1 or u.went_down or _wall[u.id] != 0
 			or not (u.cls in GameData.CLIMB_GROUPS)
 		):
 			continue
@@ -1832,7 +2164,6 @@ func _ladder_columns(side: int, ids: Array[int]) -> Array[int]:
 	for k in n:
 		want += by[k].size()
 	want = SideAI.column_men(n, want)
-	var keep: Dictionary = sides[side].class_band.duplicate() # new men of a class join the rest's band, never a column
 	for k in n:
 		var cap := want / n + (1 if k < want % n else 0)
 		var foot := _foot(k)
@@ -1863,18 +2194,17 @@ func _ladder_columns(side: int, ids: Array[int]) -> Array[int]:
 				free.remove_at(best)
 				d.remove_at(best)
 			col.sort()
-			_new_band(side, col, Order.HOLD, foot, -_out)
-			sides[side].bands[sides[side].next_band - 1].ladder = k
 			for id in col:
 				_leave_ladder_place(units[id])
 				_take_ladder_place(units[id], k)
-	sides[side].class_band = keep
+				units[id].column = k
+				_orders_dirty = true
 	rest.append_array(free)
 	rest.sort()
 	return rest
 
 
-## `u` steps onto ladder `k`: out of every band (orders and selections pass it by) until it is down in the town.
+## `u` steps onto ladder `k`: loose in its band (orders and selections pass it by, _own_ids) until it is on the wall-top.
 func _start_climb(u: SimUnit, k: int) -> void:
 	_leave_ladder_place(u)
 	_ladder_of[u.id] = k
@@ -1882,7 +2212,7 @@ func _start_climb(u: SimUnit, k: int) -> void:
 	_wall[u.id] = 2
 	_walled = true
 	u.climb = GameData.CLIMB_TIME
-	u.band = -1
+	u.column = -1 # out of the column: the next man steps up
 	u.target = null
 	u.mode = Mode.FREE
 	u.terrain = ""
@@ -1917,18 +2247,17 @@ func _climb_place(u: SimUnit) -> void:
 	_pos[u.id] = p
 
 
-## A besieger off the wall-top (down the stairs, _stair_end) stands at `p` in the town and joins its class's band again.
+## A besieger off the wall-top (down the stairs, _stair_end) stands at `p` in the town, loose in its band (Formations).
 ## It is `went_down` from then on (see _gate_phase).
 func _go_down(u: SimUnit, p: Vector2) -> void:
 	u.went_down = true
 	_land(u, p)
-	if u.cls in GameData.GROUPS:
-		_join_class_band(u)
 
 
 ## `u` leaves the wall-top and stands on the ground at `p`.
 func _land(u: SimUnit, p: Vector2) -> void:
 	u.on_wall = false
+	u.wall_post = false
 	_wall[u.id] = 0
 	_moved2 = maxf(_moved2, u.pos.distance_squared_to(p))
 	_free_bounds(u)
@@ -1939,9 +2268,10 @@ func _land(u: SimUnit, p: Vector2) -> void:
 
 
 ## Siege defender, in battle: its STAIR_GROUPS units of `ids` take the free wall and tower places nearest the segment
-## a-b (a point when a == b), in order along it, as one HOLD band on the wall; those on the ground walk to the door
-## nearest their place and climb (_think), those up there walk the wall-top to it. The rest of `ids` (other classes, or
-## no place left) hold on the ground at the door nearest `a`. False, and nothing changes, unless `a` is on a wall or
+## a-b (a point when a == b), in order along it; those on the ground walk to the door
+## nearest their place and climb (_think), those up there walk the wall-top to it; each stays in its band (phase E: a
+## wall order splits nothing, it marks `wall_post`). The rest of `ids` (other classes, or no place left) hold on the
+## ground at the door nearest `a`, with their whole bands. False, and nothing changes, unless `a` is on a wall or
 ## tower block of this side's town and some of `ids` take orders (see order_units). The Captain (never in a band, so
 ## order_units leaves him out) goes up by a door too when `ids` has him and he is on the ground: he takes the place
 ## after the others', stays in no band, and the person walks him on the wall-top (_think).
@@ -1966,8 +2296,11 @@ func wall_order(side: int, ids: Array[int], a: Vector2, b: Vector2) -> bool:
 	for i in range(mini(places.size(), up.size()), up.size()):
 		rest.append(up[i])
 	up.resize(mini(places.size(), up.size()))
+	if not rest.is_empty(): # first, as its band order reaches their band's men below (phase E) and ends their way up
+		rest.sort()
+		order_units(side, rest, Order.HOLD, doors[_door_for(a, side)])
 	if not up.is_empty():
-		_wall_band(side, up, (a + b) / 2.0)
+		_wall_band(side, up)
 		for i in up.size():
 			var u := units[up[i]]
 			if u.on_wall and u.stair <= 0.0:
@@ -1975,40 +2308,23 @@ func wall_order(side: int, ids: Array[int], a: Vector2, b: Vector2) -> bool:
 				_wall_bounds(u)
 			else:
 				u.up_to = places[i] # its slot is the door until it is up (_think, _stair_end)
-	if not rest.is_empty():
-		rest.sort()
-		order_units(side, rest, Order.HOLD, doors[_door_for(a, side)])
 	return true
 
 
-## `ids` (own, living) become one HOLD band of the wall at `anchor`, facing out (`wall` marks it: _wants_wall); the class
-## bands new units join stay as they were.
-func _wall_band(side: int, ids: Array[int], anchor := Vector2.INF) -> void:
-	var s := sides[side]
-	if anchor == Vector2.INF:
-		anchor = Vector2.ZERO
-		for id in ids:
-			anchor += units[id].slot / ids.size()
-	var class_band := s.class_band.duplicate()
-	_new_band(side, ids, Order.HOLD, anchor, _out)
-	s.class_band = class_band
-	s.bands[units[ids[0]].band].wall = true
-
-
-## `ids` (own, living, on a wall) as one wall band per class.
-func _wall_bands(side: int, ids: Array[int]) -> void:
-	var by_cls := { }
+## `ids` (own, living) keep a place on the wall-top (`wall_post`: _wants_wall); their bands stay as they are.
+func _wall_band(_side: int, ids: Array[int]) -> void:
 	for id in ids:
-		if not by_cls.has(units[id].cls):
-			by_cls[units[id].cls] = [] as Array[int]
-		by_cls[units[id].cls].append(id)
-	for c: String in by_cls:
-		_wall_band(side, by_cls[c])
+		units[id].wall_post = true
 
 
-## True when the band of `u` is a wall band: a defender in it belongs on the wall-top.
+## `ids` (own, living, on a wall) keep their wall places.
+func _wall_bands(side: int, ids: Array[int]) -> void:
+	_wall_band(side, ids)
+
+
+## True when `u` keeps a place on the wall-top (`wall_post`): a defender belongs up there.
 func _wants_wall(u: SimUnit) -> bool:
-	return u.band != -1 and sides[u.side].bands[u.band].get("wall", false)
+	return u.wall_post
 
 
 ## The door nearest `from` with no foe of `side` standing at it (_door_free); the nearest of all when every one has.
@@ -2093,7 +2409,7 @@ func _enter_door(u: SimUnit) -> void:
 
 ## Off the stairs: a unit that went up stands on the wall-top at the door's top and walks to its place (`up_to`); one
 ## that went down stands at the door's spot (a besieger is then `went_down`). One that was ordered back meanwhile stays
-## where it is (an order that ends a way up clears `up_to`, a wall order on the way down gives it a wall band).
+## where it is (an order that ends a way up clears `up_to`, a wall order on the way down gives it a `wall_post`).
 func _stair_end(u: SimUnit) -> void:
 	var k := u.door
 	u.door = -1
@@ -2129,24 +2445,28 @@ func deploy_zone(side: int) -> Rect2:
 	return BattleSetup.field_zone(arena, sides[side].start)
 
 
-## Before the first step: `side`'s units `ids` (living, of a class group; units on a wall come down first) stand in
-## ranks along the line from `a` to `b`, as many per rank as fit its length at SPACING (a point: rank_width), the
-## first rank on the line, facing away from it towards the nearest enemy, as one HOLD band. Both ends and every unit
-## are kept in deploy_zone and on free ground. A siege defender's line that starts on a wall or tower block puts its
-## WALL_GROUPS units on the free wall and tower spots nearest the line, in order along it; the rest stand on the
-## ground just inside the wall behind that stretch. False, and nothing moves, once the battle has stepped or when
-## none of `ids` is such a unit. Draws no random numbers.
+## Before the first step: the whole bands of `side`'s units `ids` (living, of a class group; units on a wall come down
+## first) stand along the line from `a` to `b`, side by side (Formations.lay_bands), as many files in all as fit its length
+## at SPACING (a point: each band its own width), the first rank on the line, facing away from it towards the nearest
+## enemy, holding. Both ends and every unit are kept in deploy_zone and on free ground. A siege defender's line that
+## starts on a wall or tower block puts its WALL_GROUPS units on the free wall and tower spots nearest the line, in order
+## along it; the rest stand on the ground just inside the wall behind that stretch. False, and nothing moves, once the
+## battle has stepped or when none of `ids` is such a unit. Draws no random numbers.
 func deploy_line(side: int, ids: Array[int], a: Vector2, b: Vector2) -> bool:
 	if time > 0.0:
 		return false
-	var own: Array[int] = []
+	var bs := { }
 	for id in ids:
 		if id >= 0 and id < units.size():
 			var u := units[id]
 			if u.side == side and not u.dead and u.cls in GameData.GROUPS:
-				own.append(id)
-	if own.is_empty():
+				bs[u.band] = true
+	if bs.is_empty():
 		return false
+	var own: Array[int] = [] # whole bands (phase E), their men on a wall too
+	for u in units:
+		if u.side == side and not u.dead and bs.has(u.band):
+			own.append(u.id)
 	for id in own:
 		if units[id].on_wall:
 			_take_off_wall(units[id])
@@ -2159,8 +2479,8 @@ func deploy_line(side: int, ids: Array[int], a: Vector2, b: Vector2) -> bool:
 	return true
 
 
-## Before the first step: `side`'s units `ids` take formation shape `shape` as set_shape and stand in it at once (their
-## band laid out from its anchor by Formations.hold, every unit kept in deploy_zone and on free ground, as deploy_line).
+## Before the first step: the whole bands of `side`'s units `ids` take formation shape `shape` as set_shape and stand in
+## it at once (each band laid out at its goal, every unit kept in deploy_zone and on free ground, as deploy_line).
 ## Units on a wall stay on their spots. False, and nothing changes, once the battle has stepped, for an unknown shape or
 ## when none of `ids` is the side's. Draws no random numbers.
 func deploy_shape(side: int, ids: Array[int], shape: String) -> bool:
@@ -2169,20 +2489,31 @@ func deploy_shape(side: int, ids: Array[int], shape: String) -> bool:
 		return false
 	set_shape(side, own, shape)
 	var zone := deploy_zone(side)
-	var bands := { }
+	var bs := { }
 	for id in own:
-		if not units[id].on_wall:
-			bands[units[id].band] = true
-	for bid: int in bands:
-		var list := []
-		for u in units:
-			if u.side == side and not u.dead and u.band == bid and not u.on_wall:
-				list.append(u)
-		Formations.hold(self, sides[side], bid, list)
-		for u: SimUnit in list:
-			_teleport(u, _deploy_point(u.slot, zone))
-			u.facing = sides[side].bands[bid].facing
+		bs[units[id].band] = true
+	for b: int in bs:
+		_deploy_band(side, b, zone)
 	return true
+
+
+## Before the first step: band `b` of `side` stands at its goal at once, its ground men in ranks in id order, or as a
+## block there when they stand loose (in a town), kept in `zone` and on free ground.
+func _deploy_band(side: int, b: int, zone: Rect2) -> void:
+	var band: Dictionary = sides[side].bands[b]
+	band.anchor = band.goal
+	band.facing = band.goal_facing
+	var list := []
+	for u in units:
+		if u.side == side and not u.dead and u.band == b:
+			list.append(u)
+	Formations.form(self, sides[side], b, list) # loose men (in a town) get a block at the goal
+	if not band.ranks.is_empty():
+		Formations.rank_slots(self, sides[side], b)
+	for u: SimUnit in list:
+		if not u.on_wall:
+			_teleport(u, _deploy_point(u.slot, zone))
+			u.facing = band.facing
 
 
 func _on_wall_block(p: Vector2) -> bool:
@@ -2249,30 +2580,39 @@ func _free_places(n: int, a: Vector2, b: Vector2, skip: Array[int]) -> Array[Vec
 	return free
 
 
-## `ids` (own, living, sorted, on the ground) as one HOLD band along a-b, moved there at once (see deploy_line).
+## `ids` (own, living, sorted, on the ground) hold along a-b, their bands side by side, and stand there at once (see
+## deploy_line).
 func _deploy_ground(side: int, ids: Array[int], a: Vector2, b: Vector2) -> void:
 	var zone := deploy_zone(side)
 	a = _deploy_point(a, zone)
 	b = _deploy_point(b, zone)
 	var mid := (a + b) / 2.0
-	var width := floori(a.distance_to(b) / SPACING) # 0 for a point: rank_width
+	var width := floori(a.distance_to(b) / SPACING) # 0 for a point: each band keeps its width
 	var f := line_facing(side, a, b)
 	# The ranks stand FORMATION_ROW apart behind the line: widen it until ceil(n / width) ranks fit the zone.
-	# ponytail: ceiling = one block's depth; an army layout's class offsets and a zone narrower than the widened
-	# line are not counted (the clamp below then stacks the overflow at the edge). Upgrade: free-cell fill.
+	# ponytail: ceiling = one block's depth; class offsets and a zone narrower than the widened line are not counted
+	# (the clamp below then stacks the overflow at the edge). Upgrade: free-cell fill.
 	var ranks := maxi(floori(_depth_behind(mid, f, zone) / GameData.FORMATION_ROW) + 1, 1)
 	var need := ceili(ids.size() / float(ranks))
-	if need > (width if width > 0 else Formations.rank_width(ids.size())):
+	if width > 0 and need > width:
 		width = need
-	_new_band(side, ids, Order.HOLD, mid, f, width, _common_shape(ids))
-	var list := []
+	order_units(side, ids, Order.HOLD, mid, f, width)
+	var men := { }
 	for id in ids:
-		list.append(units[id])
-	var bid := units[ids[0]].band
-	Formations.hold(self, sides[side], bid, list)
-	for u: SimUnit in list:
-		_teleport(u, _deploy_point(u.slot, zone))
-		u.facing = f
+		men[units[id].band] = men.get(units[id].band, 0) + 1
+	var bs: Array[int] = []
+	bs.assign(men.keys())
+	bs.sort()
+	var wider := false
+	for bid in bs: # a band too deep for the zone stands wider, and the row is laid out again
+		var band: Dictionary = sides[side].bands[bid]
+		if band.width * ranks < men[bid]:
+			Formations.set_width(self, band, ceili(men[bid] / float(ranks)))
+			wider = true
+	if wider:
+		Formations.lay_bands(self, sides[side], bs, men, mid, f)
+	for bid in bs:
+		_deploy_band(side, bid, zone)
 
 
 ## The way a line from `a` to `b` of `side` faces: away from the line, towards the nearest enemy; a point faces the
@@ -2324,7 +2664,6 @@ func _teleport(u: SimUnit, p: Vector2) -> void:
 
 func _take_off_wall(u: SimUnit) -> void:
 	_land(u, _ground[u.id])
-	_join_class_band(u)
 
 
 ## `u`'s centre stays inside the arena (on the ground; see _put_on_wall for the wall-top).
@@ -2334,8 +2673,7 @@ func _free_bounds(u: SimUnit) -> void:
 	_hi[u.id] = arena.end - r
 
 
-## `u` stands on the wall-top at `p` (its slot too); Formations pass it by (a defender's band there is a wall band, a
-## climber is in none).
+## `u` stands on the wall-top at `p` (its slot too); Formations pass it by (it stands loose up there, in its band).
 func _put_on_wall(u: SimUnit, p: Vector2) -> void:
 	_ground[u.id] = u.pos
 	u.on_wall = true
@@ -2570,11 +2908,13 @@ func _think(u: SimUnit) -> void:
 		if u.target == null:
 			u.mode = Mode.FORMATION
 			u.slot = p
-	elif u.band != -1 and s.bands[u.band].order != Order.CHARGE:
+	elif u.band != -1 and (u.column >= 0 or u.rank >= 0 or s.bands[u.band].order != Order.CHARGE):
 		u.mode = Mode.FORMATION
 		var lim := maxf(rch, GameData.HOLD_ENGAGE)
 		var t := u.target
-		if ( # a melee man fighting a foe in his reach keeps it: a newcomer at his flank or rear is not met (shooters take the nearest)
+		if u.rank >= 0: # phase E Task 3: in ranks he strikes from his slot (_rank_target)
+			u.target = _rank_target(u, s.bands[u.band])
+		elif ( # a melee man fighting a foe in his reach keeps it: a newcomer at his flank or rear is not met (shooters take the nearest)
 			u.ranged or t == null or t.dead or t.routed or u.pos.distance_to(t.pos) > rch + t.radius
 			or u.slot.distance_squared_to(t.pos) > lim * lim
 		):
@@ -2582,7 +2922,7 @@ func _think(u: SimUnit) -> void:
 			u.target = t if t != null and u.slot.distance_squared_to(t.pos) <= lim * lim else null
 		if u.target == null and u.pos.distance_to(u.slot) <= GameData.SLOT_TOLERANCE:
 			var b: Dictionary = s.bands[u.band] # at its slot with nothing to fight: faces the way its formation does
-			u.facing = s.facing if b.order == Order.FOLLOW else b.facing
+			u.facing = -_out if u.column >= 0 else b.facing
 			if u.shape != "line" and GameData.SHAPES[u.shape].get("all_round", false):
 				u.facing = u.slot_face # a hollow square or ring faces out (Formations)
 	else:
@@ -2622,13 +2962,142 @@ func _think(u: SimUnit) -> void:
 		_via[u.id] = w
 
 
+## What `u`, a man in the ranks of band `b`, strikes (phase E Rulings 5 and 6). A shooter (or mage): the nearest man of
+## its band's target band within its reach (_band_man), else the nearest foe within max(reach, HOLD_ENGAGE) of its slot.
+## A melee man: in rank 1, or rank 2 with reach >= SECOND_RANK_REACH, the nearest foe within his reach + SLOT_SLACK of his
+## slot (one he fights keeps him); a man of an outer file of any rank only a foe on his side of the band; the rest hold.
+## In a figure shape (wedge, hollow square, ring) every man strikes from his slot.
+func _rank_target(u: SimUnit, b: Dictionary) -> SimUnit:
+	var rch := _reach[u.id]
+	if u.ranged:
+		var t := _band_man(b.target, u.pos, rch) if b.target >= 0 else null
+		if t == null:
+			var lim := maxf(rch, GameData.HOLD_ENGAGE)
+			t = _nearest(u, u.slot, lim)
+			if t != null and u.slot.distance_squared_to(t.pos) > lim * lim:
+				t = null
+		return t
+	var out := 0.0 # the side of the band an outer file's man may strike to: -1 file 0, 1 the last file, 0 any
+	var fig: bool = u.shape != "line" and GameData.SHAPES[u.shape].has("figure") # a wedge, square or ring: no files
+	if not fig and (u.rank > 1 or (u.rank == 1 and u.reach < GameData.SECOND_RANK_REACH)):
+		var n: int = b.ranks.size()
+		var w: int = b.width
+		@warning_ignore("integer_division")
+		var last := (n - 1) / w
+		var count := w if u.rank < last else n - last * w
+		if u.file == 0:
+			out = -1.0
+		elif u.file == count - 1:
+			out = 1.0
+		else:
+			return null
+		if count == 1:
+			out = 0.0 # a single file: both sides are outer
+	var lim := rch + GameData.SLOT_SLACK
+	var t := u.target
+	if t == null or t.dead or t.routed or u.slot.distance_to(t.pos) > lim + t.radius:
+		t = _nearest(u, u.slot, lim + CELL * 0.5) # CELL is twice the largest radius
+		if t == null or u.slot.distance_to(t.pos) > lim + t.radius:
+			return null
+	if u.rank >= 1 and out != 0.0 and (t.pos - u.slot).dot(b.facing.orthogonal()) * out <= 0.0:
+		return null # an outer file's man turns only to his own side
+	return t
+
+
+## True when `u`, a melee man in ranks, can strike `t` from where he stands (reach + SLOT_SLACK): he stands there and
+## fights instead of walking on to his slot, so a block meets a block man by man and stops there (design 5.1 Contact).
+## A runner is not met: the chase goes on.
+func _in_contact(u: SimUnit, t: SimUnit) -> bool:
+	return not u.ranged and not t.routed and u.pos.distance_to(t.pos) <= _reach[u.id] + t.radius + GameData.SLOT_SLACK
+
+
+## A charging band's goal from the foe man it marked (_aim): `a` (its anchor, or its centre out of ranks) moved along its
+## goal_facing until it stands CONTACT_GAP (a shooting band: STOP_AT x its troop's reach) short of him (never back), and
+## sideways only as far as keeps him in front of its front rank: bands side by side stay side by side, and a band at a corner
+## of its target does not walk round it. A runner is chased, CONTACT_GAP beyond him. Every think cycle (_aim) and, in ranks,
+## every step (_march), so two blocks that run at each other stop at contact, not a think's run past it.
+func _close_in(band: Dictionary, a: Vector2) -> void:
+	var m := units[band.mark]
+	if m.dead:
+		return
+	var reach: float = GameData.UNITS[band.key].reach
+	var gap := reach * STOP_AT if reach >= GameData.RANGED_REACH else GameData.CONTACT_GAP
+	if m.routed and reach < GameData.RANGED_REACH:
+		gap = -gap
+	var f: Vector2 = band.goal_facing
+	var across := f.orthogonal()
+	var d := m.pos - a
+	var lat := d.dot(across)
+	var half: float = absf(band.offs[0].x) if not band.offs.is_empty() else 0.0 # half its front rank's width
+	band.goal = a + f * maxf(d.dot(f) - gap, 0.0) + across * signf(lat) * maxf(absf(lat) - half, 0.0)
+
+
+## The way to face band `key` (a band_key) for a band coming at it along `dir`: square to the side of its block it comes
+## at (its front, a flank or its rear), so the two lines meet parallel and no corner walks into the other block; `dir`
+## when the band stands in no ranks or charges itself (it turns as it goes: two charging bands squaring to each other
+## would spin round each other; facing each other along `dir` they meet parallel anyway). `cur` (its goal_facing) is kept
+## while it is a face nearly as good, so a band at a corner does not swing between two faces.
+func _square_to(key: int, dir: Vector2, cur: Vector2) -> Vector2:
+	@warning_ignore("integer_division")
+	var tb: Dictionary = sides[key / 100000].bands[key % 100000]
+	if tb.ranks.is_empty() or tb.order == Order.CHARGE:
+		return dir
+	var f: Vector2 = tb.facing
+	var faces: Array[Vector2] = [-f, f, f.orthogonal(), -f.orthogonal()]
+	var best := faces[0] # against the outward normal of the face we come at: the one of the four most along `dir`
+	for m in faces:
+		if m.dot(dir) > best.dot(dir):
+			best = m
+	for m in faces: # `cur`, the face it squares to already, holds unless another is clearly more along `dir`
+		if m.is_equal_approx(cur) and m.dot(dir) > best.dot(dir) - FACE_KEEP:
+			return m
+	return best
+
+
+## The living man of band `key` (a band_key; filed by _aim) nearest `from` with his edge within `r` of it; null if none.
+func _band_man(key: int, from: Vector2, r: float) -> SimUnit:
+	var best: SimUnit = null
+	var bd := INF
+	for id: int in _band_men.get(key, []):
+		var o := units[id]
+		var d := from.distance_to(o.pos)
+		if not o.dead and d <= r + o.radius and d < bd:
+			bd = d
+			best = o
+	return best
+
+
+## Phase E Task 8: the shooting engines (engine and ranged: the Mangonel) among `ids` of `side` take `structure` (a tower, a
+## wall section or the gate of the defender) as their mark until it falls; `_engine_mark` honours it first. False (nothing
+## changes) when `structure` is null, dead, not a structure (`GameData.UNITS[structure.key].structure` not true), of `side`,
+## or no unit of `ids` is an own living shooting engine.
+func aim(side: int, ids: Array[int], structure: SimUnit) -> bool:
+	var engines: Array[int] = []
+	for id in _own_ids(side, ids):
+		var u := units[id]
+		if u.engine and u.ranged:
+			engines.append(id)
+	if engines.is_empty() or structure == null or structure.dead:
+		return false
+	if structure.side == side or not GameData.UNITS[structure.key].get("structure", false):
+		return false
+	for id in engines:
+		_aimed[id] = structure
+	return true
+
+
 ## A shooting engine's mark (phase 7 Ruling 13, Task 14b): the foe's standing tower nearest `u`; else, while no breach is
 ## open, the standing wall section nearest it (kept once marked: its stand beside it is up to 6 m off the line of fire, as
 ## far as half a section, so a fresh "nearest" every think walked engines along the wall); else the standing gate; else
-## the nearest standing section; else none. (Phase E lets the person pick the mark.)
+## the nearest standing section; else none. (Phase E lets the person pick the mark: `aim`.)
 func _engine_mark(u: SimUnit) -> SimUnit:
 	if u.side == defender:
 		return null
+	var picked: SimUnit = _aimed.get(u.id)
+	if picked != null:
+		if not picked.dead:
+			return picked
+		_aimed.erase(u.id)
 	var best := _nearest_standing(towers, u.pos)
 	if best == null and breaches.is_empty():
 		var kept := u.target
@@ -2649,9 +3118,9 @@ func _nearest_standing(list: Array[SimUnit], p: Vector2) -> SimUnit:
 	return best
 
 
-## True when `u` is in no band or its band charges.
+## True when `u` is in no band or its band charges (and it waits in no ladder column).
 func _charging(u: SimUnit) -> bool:
-	return u.band == -1 or sides[u.side].bands[u.band].order == Order.CHARGE
+	return u.band == -1 or (u.column < 0 and sides[u.side].bands[u.band].order == Order.CHARGE)
 
 
 ## A healer or support mage under Charge (phase 7 Ruling 10) follows the fight but never charges: it walks to half its
@@ -2795,6 +3264,7 @@ func _cast_area(u: SimUnit, sp: Dictionary, rch: float) -> bool:
 		return false
 	var done := 0.0
 	var harm := 0.0
+	var shaken := { } # band keys already shaken by this blast
 	for i in ids:
 		var t := units[i]
 		var foe := t.side != u.side
@@ -2806,7 +3276,8 @@ func _cast_area(u: SimUnit, sp: Dictionary, rch: float) -> bool:
 		t.hp -= d
 		if t.hp <= 0.0:
 			_die(t)
-		elif foe and morale_on and sp.morale > 0.0:
+		elif foe and morale_on and sp.morale > 0.0 and not shaken.has(band_key(t)): # each band hit once (phase E Task 5)
+			shaken[band_key(t)] = true
 			_shake(t, sp.morale)
 	_spell_event(u, f, sp.radius, done, harm, c)
 	return true
@@ -2868,7 +3339,8 @@ func _cast_summon(u: SimUnit, sp: Dictionary) -> bool:
 	if _wall[u.id] == 1 and inner.has_area(): # a caster on the wall-top calls them into the town, never outside the wall
 		at = at.clamp(inner.position + Vector2(CELL, CELL), inner.end - Vector2(CELL, CELL))
 	for i in n:
-		_summons.append({ key = sp.unit, side = u.side, pos = at + ahead.orthogonal() * (i - (n - 1) * 0.5) * SUMMON_GAP, by = u.id })
+		_summons.append({ key = sp.unit, side = u.side, pos = at + ahead.orthogonal() * (i - (n - 1) * 0.5) * SUMMON_GAP, by = u.id, cast = _casts })
+	_casts += 1
 	u.called += n
 	if u.casts_left > 0:
 		u.casts_left -= 1
@@ -2876,11 +3348,30 @@ func _cast_summon(u: SimUnit, sp: Dictionary) -> bool:
 	return true
 
 
-## The troops called in the last step take the field, in the order they were called (casters in id order).
+## The troops called in the last step take the field, in the order they were called (casters in id order). A caster's
+## troops are one band (a regiment of the summoned, phase E Ruling 2), charging: they join its band while one of that
+## band stands and it is steady, else a new one (phase E Task 11: a band per cast gave every fiend its own regiment, and more regiments win).
 func _spawn_summons() -> void:
+	var cast := -1
+	var b := -1
 	for c in _summons:
-		spawn(c.key, c.side, c.pos).summoner = c.by
+		if c.cast != cast:
+			cast = c.cast
+			b = _summon_band.get(c.by, -1)
+			if b < 0 or not _band_stands(c.side, b) or sides[c.side].bands[b].state != Morale.STEADY:
+				var f: Vector2 = units[c.by].facing if c.by >= 0 else sides[c.side].facing
+				b = _new_band(c.side, c.key, -1, Order.CHARGE, c.pos, f, Formations.rank_width(1))
+				_summon_band[c.by] = b
+		spawn(c.key, c.side, c.pos, b).summoner = c.by
 	_summons.clear()
+
+
+## True while a man of band `b` of `side` lives and does not run.
+func _band_stands(side: int, b: int) -> bool:
+	for u in units:
+		if u.side == side and u.band == b and not u.dead and not u.routed:
+			return true
+	return false
 
 
 ## A summoned troop is gone (died or vanished): its caster may call another.
@@ -2944,6 +3435,8 @@ func _crowd_push(u: SimUnit) -> Vector2:
 	var walled := _walled # locals: the loop below is hot
 	var foes := 0
 	var friends := 0
+	var ranked := u.rank >= 0
+	var out := Vector2.ZERO
 	for x in range(maxi(c.x - 1, 0), mini(c.x + 2, _gw)):
 		for y in range(maxi(c.y - 1, 0), mini(c.y + 2, _gh)):
 			var i := _ghead[y * _gw + x]
@@ -2954,6 +3447,11 @@ func _crowd_push(u: SimUnit) -> Vector2:
 					continue
 				if _side[o] != side:
 					foes += 1
+					if ranked: # a man in ranks collides with foes (phase E Ruling 5): blocks stop each other
+						var e := pos - _pos[o]
+						var em := rad + _rad[o] + FOE_MARGIN
+						if e.length_squared() < em * em and e != Vector2.ZERO:
+							out += e.normalized()
 					continue
 				friends += 1
 				var d := pos - _pos[o]
@@ -2964,6 +3462,7 @@ func _crowd_push(u: SimUnit) -> Vector2:
 						else Vector2.RIGHT.rotated(rng.randf() * TAU))
 	_near_foes = foes
 	_near_friends = friends
+	_fpush[id] = out.normalized()
 	return push
 
 
@@ -3261,19 +3760,91 @@ func _spawn_waves() -> void:
 		if w.keys.is_empty() or time + STEP * 0.5 < w.next_t:
 			continue
 		w.next_t += w.gap
-		var p := _centre_of_others(w.side) + Vector2.RIGHT.rotated(
-			w.angle + rng.randfn(0.0, WAVE_SPREAD)
-		) * WAVE_DIST
-		for i in mini(SPAWN_GROUP, w.keys.size()):
-			spawn(
-				w.keys.pop_back(),
-				w.side,
-				p
-				+ Vector2(
-					rng.randf_range(-WAVE_JITTER, WAVE_JITTER),
-					rng.randf_range(-WAVE_JITTER, WAVE_JITTER),
-				),
-			)
+		var c := _centre_of_others(w.side)
+		var p := c + Vector2.RIGHT.rotated(w.angle + rng.randfn(0.0, WAVE_SPREAD)) * WAVE_DIST
+		var r: Dictionary = w.keys.pop_back()
+		_spawn_band(w.side, r, p, p.direction_to(c) if p != c else Vector2.RIGHT)
+
+
+## A regiment `r` ({key, men, id}) of `side` as a new band with its front rank's middle at `p` facing `f`, in ranks, holding
+## no order (FOLLOW); returns the band. Draws PLACE_JITTER random numbers per man.
+func _spawn_band(side: int, r: Dictionary, p: Vector2, f: Vector2) -> int:
+	var b := _new_band(side, r.key, r.id, Order.FOLLOW, p, f, Formations.rank_width(r.men))
+	var band: Dictionary = sides[side].bands[b]
+	var offs := Formations.offsets(r.men, band.width, Formations._spacing(band))
+	for i in r.men:
+		var jitter := Vector2(
+			rng.randf_range(-PLACE_JITTER, PLACE_JITTER),
+			rng.randf_range(-PLACE_JITTER, PLACE_JITTER),
+		)
+		spawn(r.key, side, p + f.orthogonal() * offs[i].x + f * offs[i].y + jitter, b)
+	return b
+
+
+## The regiments `side` still holds back, in the order they enter (a copy).
+func waiting(side: int) -> Array[Dictionary]:
+	return sides[side].waiting.duplicate()
+
+
+## Before the first step: puts side `side`'s waiting regiments in the order `order` (a permutation of 0 to waiting - 1,
+## indexes into waiting(side)); false, and nothing changes, once the battle has stepped or when `order` is no permutation.
+## ponytail: waiting regiments only; swapping one with a regiment that already stands on the field would mean unspawning
+## its men, so Task 8's deployment panel reorders BattleSetup regiments before the sim is built for that.
+func set_waiting_order(side: int, order: Array[int]) -> bool:
+	var w: Array[Dictionary] = sides[side].waiting
+	var sorted := order.duplicate()
+	sorted.sort()
+	if _step_index > 0 or sorted.size() != w.size() or sorted != range(w.size()):
+		return false
+	var out: Array[Dictionary] = []
+	for i in order:
+		out.append(w[i])
+	sides[side].waiting = out
+	return true
+
+
+## Where `side`'s regiments march in: the middle of the back edge of its deploy zone (the edge away from its facing,
+## ENTRY_INSET in); a siege defender's inside the walls enters in the keep's yard, the town's middle without a keep. A point
+## on blocked ground moves to the nearest free cell.
+func entry_point(side: int) -> Vector2:
+	var s := sides[side]
+	var zone := deploy_zone(side)
+	var p := zone.get_center()
+	if kind == "siege" and side == defender and nav != null:
+		p = keep.get("pos", zone.get_center())
+	else:
+		var back := -signf(s.facing.x) if s.facing.x != 0.0 else -1.0
+		p.x = (zone.position.x if back < 0.0 else zone.end.x) - back * ENTRY_INSET
+	if nav != null and nav_for(side).is_blocked(p):
+		p = nav_for(side).nearest_free(p)
+	return p
+
+
+## Once a second: a side with a regiment waiting lets the next one in at its entry point when its men fit under the side's
+## share of the cap with the men already on the field, and no foe stands within ENTRY_CLEAR of the point (a side with no man
+## fighting enters anyway: routers and engines cannot hold it back, or a field battle with no time limit never ends). One regiment per side per second.
+func _reinforce() -> void:
+	if _step_index % roundi(1.0 / STEP) != 0:
+		return
+	for s in sides:
+		if s.waiting.is_empty():
+			continue
+		var r: Dictionary = s.waiting[0]
+		var at := entry_point(s.index)
+		var here := 0
+		var foe := false
+		for u in units:
+			if u.dead or u.structure:
+				continue
+			if u.side == s.index:
+				here += 1 if u.band >= 0 and not u.summoned else 0
+			elif u.pos.distance_squared_to(at) < ENTRY_CLEAR * ENTRY_CLEAR:
+				foe = true
+		if fighting(s.index) > 0 and (here + r.men > s.cap or foe):
+			continue
+		s.waiting.pop_front()
+		var b := _spawn_band(s.index, r, at, s.facing)
+		events.append({ kind = "reinforce", side = s.index, band = b })
 
 
 ## Centre of the living units of every side except `side`; the arena centre if there are none.
@@ -3287,37 +3858,46 @@ func _centre_of_others(side: int) -> Vector2:
 	return sum / n if n > 0 else arena.get_center()
 
 
-## A side's units in a block of ranks centred on `at`, keys in sorted order.
-func _place(side: int, counts: Dictionary, at: Vector2) -> void:
-	var list := _expand(counts)
-	if kind == "siege" and side == defender and nav != null:
-		_place_inside(list, at)
+## A side's regiments `regs` ({key, men, id}), each a band (phase E), laid out side by side round `at` facing the side's
+## facing (Formations.lay_bands), each man on his slot in ranks; a siege defender's inside the walls (_place_inside).
+func _place(side: int, regs: Array[Dictionary], at: Vector2) -> void:
+	var s := sides[side]
+	var bs: Array[int] = []
+	var men := { }
+	for r in regs:
+		if r.men <= 0:
+			continue
+		var b := _new_band(side, r.key, r.id, Order.FOLLOW, at, s.facing, Formations.rank_width(r.men))
+		bs.append(b)
+		men[b] = r.men
+	if bs.is_empty():
 		return
-	_place_block(side, list, at)
+	if kind == "siege" and side == defender and nav != null:
+		_place_inside(side, bs, men, at)
+		return
+	Formations.lay_bands(self, s, bs, men, at, s.facing)
+	for b in bs:
+		var band: Dictionary = s.bands[b]
+		band.anchor = band.goal
+		var sh: Dictionary = Formations._spacing(band)
+		var offs := Formations.offsets(men[b], band.width, sh)
+		var across: Vector2 = s.facing.orthogonal()
+		for i in men[b]:
+			var jitter := Vector2(
+				rng.randf_range(-PLACE_JITTER, PLACE_JITTER),
+				rng.randf_range(-PLACE_JITTER, PLACE_JITTER),
+			)
+			spawn(band.key, side, band.anchor + across * offs[i].x + s.facing * offs[i].y + jitter, b)
 
 
-## `list` (unit keys) of `side` in a block of ranks centred on `at`.
-func _place_block(side: int, list: Array, at: Vector2) -> void:
-	var rw := Formations.rank_width(list.size())
-	var ranks := ceili(list.size() / float(rw))
-	for i in list.size():
-		var row := floori(i / float(rw))
-		var in_row := mini(rw, list.size() - row * rw)
-		var off := Vector2(
-			(row - (ranks - 1) * 0.5) * SPACING,
-			(i % rw - (in_row - 1) * 0.5) * SPACING,
-		)
-		var jitter := Vector2(
-			rng.randf_range(-PLACE_JITTER, PLACE_JITTER),
-			rng.randf_range(-PLACE_JITTER, PLACE_JITTER),
-		)
-		spawn(list[i], side, at + off + jitter)
-
-
-## A siege defender's ground units on free ground inside the walls: a grid of SPACING metres over `inner` (closer when
-## the garrison is bigger than the room), the cells nearest `at` first. A garrison too big even for the closest grid
-## shares cells (the crowd push spreads it). ponytail: fills in a blob round `at`, not rank by rank.
-func _place_inside(list: Array, at: Vector2) -> void:
+## A siege defender's regiments (bands `bs`, `men` each) on free ground inside the walls: a grid of SPACING metres over
+## `inner` (closer when the garrison is bigger than the room), the cells nearest `at` first, band by band; each band's
+## anchor at the centre of its men. A garrison too big even for the closest grid shares cells (the crowd push spreads
+## it). ponytail: fills in a blob round `at`, not rank by rank (the posts and orders form the ranks, _take_posts).
+func _place_inside(side: int, bs: Array[int], men: Dictionary, at: Vector2) -> void:
+	var n := 0
+	for b in bs:
+		n += men[b]
 	var room := inner.grow(-PLACE_EDGE)
 	var step := SPACING
 	var cells: Array[Vector2] = []
@@ -3330,34 +3910,28 @@ func _place_inside(list: Array, at: Vector2) -> void:
 				var p := room.position + Vector2(ix, iy) * step
 				if not nav.is_blocked(p): # nav, not nav_for: nobody starts in the gateway
 					cells.append(p)
-		if cells.size() >= list.size() or step <= MIN_PLACE_SPACING:
+		if cells.size() >= n or step <= MIN_PLACE_SPACING:
 			break
-		step = maxf(step * sqrt(cells.size() / float(list.size())) * 0.98, MIN_PLACE_SPACING)
+		step = maxf(step * sqrt(cells.size() / float(n)) * 0.98, MIN_PLACE_SPACING)
 	cells.sort_custom(
 		func(a: Vector2, b: Vector2) -> bool:
 			var da := a.distance_squared_to(at)
 			var db := b.distance_squared_to(at)
 			return da < db or (da == db and (a.x < b.x or (a.x == b.x and a.y < b.y))),
 	)
-	if cells.is_empty(): # no free ground inside at all: the plain block round `at`, spawn moves it off the walls
-		_place_block(defender, list, at)
-		return
-	for i in list.size():
-		var jitter := Vector2(
-			rng.randf_range(-PLACE_JITTER, PLACE_JITTER),
-			rng.randf_range(-PLACE_JITTER, PLACE_JITTER),
-		)
-		spawn(list[i], defender, cells[i % cells.size()] + jitter)
-
-
-func _expand(counts: Dictionary) -> Array:
-	var keys := counts.keys()
-	keys.sort_custom(
-		func(a, b) -> bool:
-			return String(a) < String(b),
-	) # StringName keys sort by address otherwise
-	var out := []
-	for k: String in keys:
-		for n in counts[k]:
-			out.append(k)
-	return out
+	if cells.is_empty(): # no free ground inside at all: round `at`, spawn moves it off the walls
+		cells.append(at)
+	var i := 0
+	for b in bs:
+		var band: Dictionary = sides[side].bands[b]
+		var sum := Vector2.ZERO
+		for j in men[b]:
+			var jitter := Vector2(
+				rng.randf_range(-PLACE_JITTER, PLACE_JITTER),
+				rng.randf_range(-PLACE_JITTER, PLACE_JITTER),
+			)
+			sum += spawn(band.key, side, cells[i % cells.size()] + jitter, b).pos
+			i += 1
+		band.anchor = sum / men[b]
+		band.goal = band.anchor
+		band.point = band.anchor

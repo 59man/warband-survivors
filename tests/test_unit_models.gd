@@ -98,3 +98,67 @@ func test_beasts_models_exist():
 			T.near(box.position.y, 0.0, 0.01, "%s stands on y = 0" % key)
 			T.ok(box.size.y > 1.0 and box.size.y < 7.0, "%s is %.2f m high" % [key, box.size.y])
 			mi.free()
+
+
+## Phase E Task 10: variety inside a regiment. Troops with a human head have the plain model plus <key>_v1 and <key>_v2
+## (tools/blender/units.py --variants 3); the Captain, engines and monsters keep one look.
+const VARIED := [
+	"recruit", "spearman", "hunter", "archer", "squire", "rider", "swordsman", "halberdier", "crossbowman", "longbowman",
+	"outrider", "knight", "lamp_sister", "chaplain", "ossuary_guard", "gravebow", "barrow_rider", "zealot", "flagellant",
+	"ashguard", "pyre_warden", "slinger", "penitent_xbow", "pyre_priest", "veiled_seer", "ember_mother", "horror_binder",
+]
+
+
+func test_every_troop_has_at_least_one_model_and_the_varied_ones_three():
+	for key in troop_keys():
+		var r := UnitRenderer.new()
+		T.ok(r.variant_count(key) >= 1, "%s has >= 1 model" % key)
+		T.eq(r.variant_count(key), 3 if key in VARIED else 1, "%s model count" % key)
+		r.free()
+
+
+func test_variants_are_one_surface_and_the_same_size_as_the_plain_model():
+	for key in VARIED:
+		var base := _mesh_of(key)
+		for i in [1, 2]:
+			var mi := _mesh_of("%s_v%d" % [key, i])
+			T.ok(mi != null, "%s_v%d_ss.glb has a mesh" % [key, i])
+			if mi == null:
+				continue
+			T.eq(mi.mesh.get_surface_count(), 1, "%s_v%d is one surface" % [key, i])
+			var a := base.mesh.get_aabb()
+			var b := mi.mesh.get_aabb()
+			T.near(b.size.y, a.size.y, a.size.y * 0.1, "%s_v%d is as high as the plain one" % [key, i])
+			T.near(b.position.y, 0.0, 0.01, "%s_v%d stands on y = 0" % [key, i])
+			T.ok(mi.mesh.get_faces() != base.mesh.get_faces(), "%s_v%d differs from the plain model" % [key, i])
+			mi.free()
+		base.free()
+
+
+## A regiment shows all its looks, by id % count, and the jitter stays small.
+func test_a_regiment_draws_variants_by_id_and_small_jitter():
+	var r := UnitRenderer.new()
+	r.setup([Color.BLUE, Color.RED] as Array[Color])
+	var us: Array[SimUnit] = []
+	for i in 60:
+		us.append(SimUnit.from_data("spearman", 0, Vector2(i, 0), i + 1))
+	var hero := SimUnit.from_data("hero", 0, Vector2(0, 5), 99)
+	us.append(hero)
+	r.sync(us, 1.0, 0.016, 0.0)
+	var meshes := { }
+	var scales := { }
+	var mats := { }
+	for u in us:
+		var n: MeshInstance3D = r.node_of(u.id)
+		if u == hero:
+			T.near(n.basis.get_scale().x, UnitRenderer.HERO_SCALE, 0.0001, "the Captain has no size jitter")
+			continue
+		meshes[n.mesh] = true
+		scales[snappedf(n.basis.get_scale().x, 0.001)] = true
+		mats[n.material_override] = true
+		T.ok(absf(n.basis.get_scale().x - 1.0) <= UnitRenderer.SIZE_JITTER + 0.0001, "size jitter small")
+		T.ok(n.mesh == r.node_of(((u.id - 1) % 3) + 1).mesh, "unit %d draws look %d" % [u.id, u.id % 3])
+	T.eq(meshes.size(), 3, "three looks in a regiment of 60")
+	T.ok(scales.size() > 5, "sizes differ")
+	T.ok(mats.size() > 1 and mats.size() <= UnitRenderer.TINTS, "a few tints")
+	r.free()

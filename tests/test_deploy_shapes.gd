@@ -29,7 +29,7 @@ func _quick() -> Battle:
 ## A campaign battle: the setup Campaign.battle_setup builds for the Humans attacking a Dead army (no hero, mixed troops).
 func _campaign() -> Battle:
 	var c := Campaign.create(1)
-	c.state.armies[0].units = { recruit = 30, hunter = 12, squire = 5 }
+	c.state.armies[0].regiments = c.state.new_regiments({ recruit = 30, hunter = 12, squire = 5 })
 	c.state.armies[0].hero = ""
 	c.add_army(1, 4, { swarm = 100, shooter = 20 })
 	c.move_army(c.state.armies[0].id, 4)

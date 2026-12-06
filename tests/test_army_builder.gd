@@ -1,7 +1,7 @@
 extends RefCounted
 ## Phase 7 Task 15 (Ruling 20): the quick battle army builder. Prices are Campaign.unit_value (hire plus promotions); a
-## click buys one batch (10, mages 2, engines 1); a buy past the gold or MAX_BATTLE_UNITS is refused; a siege prices the
-## defender's wall and towers (BUILDINGS levels) and the attacker's ladders; Presets.built gives the counts bought exactly.
+## click buys one whole regiment (Regiments.size_of men); a buy past the gold or MAX_BATTLE_UNITS is refused; a siege prices
+## the defender's wall and towers (BUILDINGS levels) and the attacker's ladders; Presets.built gives the counts bought exactly.
 
 
 func test_price_is_the_sum_of_unit_values() -> void:
@@ -34,18 +34,21 @@ func test_every_faction_is_offered_with_its_hired_types_only() -> void:
 	T.ok(not ("hero" in ArmyBuilder.buyable("humans")), "the Captain comes free, never bought")
 
 
-func test_a_click_buys_one_batch() -> void:
+func test_builder_buys_whole_regiments() -> void:
 	var b := ArmyBuilder.new()
-	T.eq(b.buy(0, "recruit"), "", "a recruit batch")
-	T.eq(b.sides[0].units.recruit, 10, "10 troops")
-	T.eq(b.buy(0, "lamp_sister"), "", "a mage batch")
-	T.eq(b.sides[0].units.lamp_sister, 2, "mages 2 at a time")
-	T.eq(b.buy(0, "ram"), "", "an engine")
-	T.eq(b.sides[0].units.ram, 1, "engines 1 at a time")
-	var spent := 10 * 20 + 2 * 60 + 150
+	var recruit := Regiments.size_of("recruit")
+	var sister := Regiments.size_of("lamp_sister")
+	var ram := Regiments.size_of("ram")
+	T.eq(b.buy(0, "recruit"), "", "a recruit regiment")
+	T.eq(b.sides[0].units.recruit, recruit, "%d troops" % recruit)
+	T.eq(b.buy(0, "lamp_sister"), "", "a mage regiment")
+	T.eq(b.sides[0].units.lamp_sister, sister, "mages %d at a time" % sister)
+	T.eq(b.buy(0, "ram"), "", "an engine regiment")
+	T.eq(b.sides[0].units.ram, ram, "engines %d at a time" % ram)
+	var spent := recruit * Campaign.unit_value("recruit") + sister * Campaign.unit_value("lamp_sister") + ram * Campaign.unit_value("ram")
 	T.eq(b.left(0), b.budget - spent, "gold left after the three buys")
 	T.eq(b.left(1), b.budget, "the other side's gold is its own")
-	T.ok(b.sell(0, "recruit"), "right click sells one batch")
+	T.ok(b.sell(0, "recruit"), "right click sells one regiment")
 	T.ok(not b.sides[0].units.has("recruit"), "a type with none left is gone")
 	T.ok(not b.sell(0, "recruit"), "nothing to sell")
 	b.free()
@@ -53,14 +56,21 @@ func test_a_click_buys_one_batch() -> void:
 
 func test_a_buy_past_the_gold_is_refused() -> void:
 	var b := ArmyBuilder.new()
-	b.set_budget(CampaignData.QUICK_BUDGETS[0])
+	var price := ArmyBuilder.regiment_price("knight")
+	var budget := CampaignData.QUICK_BUDGETS[0]
+	if budget / price == 0:
+		budget = CampaignData.QUICK_BUDGETS[1]
+	if budget / price == 0:
+		budget = price * 3
+	b.set_budget(budget)
 	var bought := 0
 	while b.buy(0, "knight") == "":
 		bought += 1
-	T.eq(bought, 5000 / (130 * 10), "knight batches until the gold is gone (3 x 1300 g)")
-	T.ok(b.left(0) >= 0 and b.left(0) < 1300, "never below zero")
+	T.eq(bought, budget / price, "knight regiments until the gold is gone")
+	T.ok(b.left(0) >= 0 and b.left(0) < price, "never below zero")
 	T.ok(b.buy(0, "knight") != "", "still refused")
-	T.eq(b.buy(0, "recruit"), "", "a cheaper batch still fits")
+	if ArmyBuilder.regiment_price("recruit") <= b.left(0):
+		T.eq(b.buy(0, "recruit"), "", "a cheaper regiment still fits")
 	b.free()
 
 
@@ -73,8 +83,8 @@ func test_a_buy_past_the_unit_cap_is_refused() -> void:
 		n += 1
 	T.ok(b.left(0) > 0, "the gold was not the limit")
 	T.ok(b.men() <= GameData.MAX_BATTLE_UNITS, "never over MAX_BATTLE_UNITS")
-	T.ok(b.men() + Campaign.batch("swarm") > GameData.MAX_BATTLE_UNITS, "no room for another batch")
-	T.ok(b.buy(1, "recruit") != "", "the other side cannot buy either")
+	T.ok(b.men() + Regiments.size_of("swarm") > GameData.MAX_BATTLE_UNITS, "no room for another regiment")
+	T.ok(b.buy(1, "swarm") != "", "the other side cannot buy either")
 	T.ok(b.sell(0, "swarm"), "selling makes room")
 	T.eq(b.buy(1, "swarm"), "", "and the other side may use it")
 	b.free()
@@ -87,7 +97,7 @@ func test_the_captain_counts_against_the_cap() -> void:
 	while b.buy(1, "swarm") == "":
 		pass
 	T.eq(b.men(), b.sides[1].units.swarm + 1, "the Captain is one of the men")
-	T.ok(b.men() + Campaign.batch("swarm") > GameData.MAX_BATTLE_UNITS, "full with him counted")
+	T.ok(b.men() + Regiments.size_of("swarm") > GameData.MAX_BATTLE_UNITS, "full with him counted")
 	b.free()
 
 
@@ -184,8 +194,8 @@ func test_the_builder_makes_the_setup_it_shows() -> void:
 	b.buy(1, "fiend_caller")
 	b.set_ground("hills")
 	var st := b.make_setup(5)
-	T.eq(st.sides[0].units, { brute = 10, colossus = 1 }, "side 0")
-	T.eq(st.sides[1].units, { zealot = 10, fiend_caller = 2 }, "side 1")
+	T.eq(st.sides[0].units, { brute = Regiments.size_of("brute"), colossus = Regiments.size_of("colossus") }, "side 0")
+	T.eq(st.sides[1].units, { zealot = Regiments.size_of("zealot"), fiend_caller = Regiments.size_of("fiend_caller") }, "side 1")
 	T.eq(st.seed, 5, "seed")
 	T.eq(st.sides[0].controller, "human", "the first side is the person's by default")
 	b.set_controller(1, "human")
@@ -221,12 +231,12 @@ func test_the_screen_builds_and_follows_the_state() -> void:
 	b.build_ui()
 	T.eq(b.card_count(0), ArmyBuilder.buyable("humans").size(), "one card per type")
 	b.buy(0, "spearman")
-	T.eq(b.card(0, "spearman").count, 10, "the card shows the count")
+	T.eq(b.card(0, "spearman").count, Regiments.size_of("spearman"), "the card shows the count")
 	var right := InputEventMouseButton.new()
 	right.button_index = MOUSE_BUTTON_RIGHT
 	right.pressed = true
 	b.card(0, "spearman").gui_input.emit(right)
-	T.ok(not b.sides[0].units.has("spearman"), "a right click sells a batch")
+	T.ok(not b.sides[0].units.has("spearman"), "a right click sells a regiment")
 	b.card(0, "spearman").pressed.emit()
 	var del := InputEventKey.new()
 	del.keycode = KEY_DELETE

@@ -1,7 +1,8 @@
 class_name SimSide
 extends RefCounted
 ## One side of a battle. controller is a setting ("human" or "ai"); every side works the same either way.
-## A band is the set of units last ordered together; every unit except the hero is in exactly one (SimUnit.band).
+## A band is a regiment (phase E): made once at spawn (or by a summon cast), never split or merged by an order; every
+## troop is in exactly one (SimUnit.band), the hero and structures in none.
 ## facing is the follow formation's heading (towards the hero's nearest enemy).
 
 var index: int
@@ -11,13 +12,17 @@ var title := "" # the side's own name (BattleSetup side `name`); "" = name it by
 var colour := Color(0, 0, 0, 0) # the side's own colour (side `colour`); alpha 0 = none, colour it by its faction kind
 var smithy := 0 # armour BattleSim.spawn adds to every troop and the hero of this side (BattleSetup side `smithy`)
 var hero: SimUnit # null for a side without a hero
-## band id to {order: BattleSim.Order, anchor: Vector2 (HOLD), facing: Vector2 (HOLD), layout: "army" when it holds
-## more than one class, else "block", width: units per rank, 0 = Formations.rank_width, shape: GameData.SHAPES key, absent
-## = "line" (HOLD only; any other order makes a new band)}. Ids only grow, so the
-## Dictionary's order is band id order.
+## band id to {order: BattleSim.Order, key: its troop key, rid: the campaign regiment id (-1 none), anchor: Vector2 (the
+## middle of its first rank, marching to goal), facing: Vector2 (wheeling to goal_facing), goal, goal_facing, point (the
+## point of the HOLD order that set the goal; several bands share it), run: bool (marches at full speed), width: files,
+## shape: GameData.SHAPES key, ranks: Array[int] (unit ids by index, rank = index / width, file = index % width), offs,
+## pace, slack, dirty (Formations)}. Ids only grow, so the Dictionary's order is band id order.
 var bands := { }
 var next_band := 0
-var class_band := { } # class to the band its new units join (recreated with FOLLOW if gone)
+## Regiments past the battle cap, {key, men, id}, in the order they march in (BattleSim._reinforce); cap is this side's
+## share of the men the field holds (BattleSetup.side_cap).
+var waiting: Array[Dictionary] = []
+var cap := 1 << 30
 var facing := Vector2.RIGHT
 var hero_move := Vector2.ZERO # length 0 to 1, times the hero's speed; used for a "human" side only
 var ability_waits := [] # seconds until each of the hero's abilities (GameData.UNITS[hero].abilities) is ready; read BattleSim.ability_wait

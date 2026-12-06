@@ -13,6 +13,11 @@ func _made(seed: int, size: String, kind: String, count: int) -> Campaign:
 	return Campaign.from_state(Campaign.generated(seed, size, kind, count))
 
 
+## The men per key of a regiment list (phase E: campaign armies and garrisons hold regiments).
+func _counts(regs: Array) -> Dictionary:
+	return Regiments.counts(regs)
+
+
 func test_each_faction_has_one_home_and_one_army() -> void:
 	var c := _made(7, "medium", "humans", 3)
 	T.eq(c.state.factions.size(), 3, "three factions")
@@ -27,14 +32,14 @@ func test_each_faction_has_one_home_and_one_army() -> void:
 		T.eq(own[0].node, c.map().homes[i], "... the map's home %d" % i)
 		T.eq(own[0].size, "town", "... a town")
 		T.eq(own[0].buildings, CampaignData.HOME[f.key].buildings, "... with its kind's buildings")
-		T.eq(own[0].garrison, CampaignData.HOME[f.key].garrison, "... and garrison")
+		T.eq(_counts(own[0].garrison_regiments), CampaignData.HOME[f.key].garrison, "... and garrison")
 		var armies := c.state.armies.filter(
 			func(a: Dictionary) -> bool:
 				return a.faction == i,
 		)
 		T.eq(armies.size(), 1, "faction %d has one army" % i)
 		T.eq(armies[0].node, f.home, "... standing at home")
-		T.eq(armies[0].units, CampaignData.HOME[f.key].army, "... of its kind's troops")
+		T.eq(_counts(armies[0].regiments), CampaignData.HOME[f.key].army, "... of its kind's troops")
 		T.eq(armies[0].hero, GameData.FACTIONS[f.key].hero, "... with the kind's hero")
 		if armies[0].hero == "":
 			T.ok(armies[0].leader != "", "... a kind with no hero has a captain")
@@ -169,10 +174,10 @@ func test_neutral_garrisons_grow_with_distance() -> void:
 				var d := 1 << 30
 				for f: Dictionary in c.state.factions:
 					d = mini(d, _steps(c, ct.node, f.home))
-				var men := Campaign.men(ct.garrison)
+				var men := Regiments.men(ct.garrison_regiments)
 				T.ok(men > 0, "%s: a neutral city is held" % size)
 				T.eq(
-					ct.garrison,
+					_counts(ct.garrison_regiments),
 					CampaignData.NEUTRAL_GARRISON[ct.size],
 					"the garrison of its size",
 				)
@@ -243,7 +248,7 @@ func test_a_neutral_garrison_fights_and_an_empty_city_is_taken() -> void:
 	var army: int = c.state.armies[0].id
 	c.state.armies[0].node = c.path(home, node)[c.path(home, node).size() - 2] # the stop before it
 	c.state.armies[0].moves_left = 9
-	var garrison: Dictionary = c.state.cities[ci].garrison.duplicate()
+	var garrison: Dictionary = _counts(c.state.cities[ci].garrison_regiments)
 	c.move_army(army, node)
 	T.eq(c.state.cities[ci].owner, -1, "a garrisoned neutral city is not taken by walking in")
 	var pb := c.state.pending_battle
@@ -262,13 +267,13 @@ func test_a_neutral_garrison_fights_and_an_empty_city_is_taken() -> void:
 	)
 	if res.winner_side == 0:
 		T.eq(c.state.cities[ci].owner, 0, "won: the city is the attacker's")
-		T.ok(c.state.cities[ci].garrison.is_empty(), "... and its garrison is gone")
+		T.ok(c.state.cities[ci].garrison_regiments.is_empty(), "... and its garrison is gone")
 	else:
 		T.eq(c.state.cities[ci].owner, -1, "lost: still neutral")
 	T.eq(c.state.pending_battle, { }, "the battle is done")
 	# an empty one is taken on entering, as on the fixed map
 	c.state.cities[ci].owner = -1
-	c.state.cities[ci].garrison = { }
+	c.state.cities[ci].garrison_regiments = c.state.new_regiments({ })
 	c.state.armies[0].node = c.path(home, node)[c.path(home, node).size() - 2]
 	c.state.armies[0].moves_left = 9
 	if not c.state.armies.is_empty():

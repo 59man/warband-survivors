@@ -113,6 +113,15 @@ own; nothing is copied from it.
 - Troops move between a garrison and a field army only while that army stands in the city.
 - If a city is attacked while a field army stands in it, both fight together.
 - Field armies do not split or merge in the first version; that comes with hero armies (phase 9).
+- **(built, phase E)** An army and a garrison are lists of regiments, each `{id, key, men}`, instead of counts per troop
+  type. A troop's full regiment size is data (`GameData.CLASSES[cls].regiment`, overridden by a unit's `regiment`: 60 foot
+  and shooters, 40 riders, 4 mages, 1 for engines and single-figure monsters, fewer for tier-3 troops, 120 for the Dead's
+  swarm). Recruiting buys one whole regiment at the hire price times its size; there is no cap on regiments. Losses shrink a
+  regiment and one at 0 men is gone. Regiments move between a garrison and an army one at a time (`Campaign.transfer`),
+  promotion turns one regiment into another type (`Campaign.promote`; a target with smaller regiments splits the men into the
+  fewest that hold them), and two regiments of one type in one place can merge. A regiment below full strength that stands
+  in an own city with the building that hires its troop refills each turn at the hire price per man. Saves of version 6 and
+  older are converted to regiments when loaded (`SAVE_VERSION` 7).
 
 ### 6.5 Who fights which battle
 You play every battle that involves your troops; auto-resolve is offered only when the odds are overwhelming
@@ -231,6 +240,10 @@ them.
   start, no waves. Reinforcements arriving during a battle come only when an army is too big for the field, and
   are solved in a later phase. The wave code from phase 0 stays only as that later reinforcement mechanism and in
   the `last_stand` test preset.
+- **(built, phase E)** The unit of command is the regiment, not the single man. Both sides' armies come onto the field as
+  regiments (a battle's `BattleSetup` carries them with their campaign ids), and a person or the computer gives orders to
+  whole regiments. Reinforcements are back for one reason only: an army larger than the field's cap (`BattleSetup.cap`)
+  keeps the regiments that do not fit waiting, and they enter in a set order from the side's entry point.
 - **Scale** stays large: 500 to 3000 units in a battle (owner, 2026-11-14; see the performance bar in section 13). How many are yours depends on the faction you play:
   few solid troops as the Humans, a horde as the Dead.
 
@@ -390,6 +403,35 @@ same share of a target as before; a man fighting in the line keeps his foe.
 - Braced: infantry that is standing still takes no charge bonus.
 - No charge bonus for an attacker standing in forest or marsh.
 - Pulling back and charging again earns the bonus again (cycle charging).
+- **(phase E, as built)** On top of the multiplier, a fresh charge blow adds impact that grows with the speed the man
+  really covered last step: nothing at 1.5 m/s or less, full at his run speed (`Combat.impact`; extra damage is
+  `dmg x IMPACT_DMG x weight x speed share`, weight 1.0 for cavalry, 0.25 for infantry, 0 for the rest). The blow also
+  shakes the morale of the regiment it hits. A braced front takes no impact. A charge from 30 m therefore hurts far more
+  than one from 5 m.
+
+**Regiments in battle (phase E, as built).** A regiment is a fixed group of men of one troop type, made when the battle
+starts from the campaign regiment or the quick battle army. It has a facing, a width, ranks, an order, a formation shape
+and its own morale; the old loose "band" is the same thing.
+- **Ranks.** Each man has a slot by rank and file. A man strikes only foes within reach of his slot, plus a small slack
+  (`SLOT_SLACK`); the front rank fights, and a second rank fights over it with a long weapon (reach 2.0 or more:
+  spears, halberds). When a front man falls, the man behind steps up, so a regiment loses depth before width. Regiments
+  standing side by side under one Hold order are laid out in a row with a gap (`BAND_GAP`).
+- **Facing.** Flank and rear hits are judged against the regiment's facing. A regiment turns by wheeling, slower the wider
+  it is (`WHEEL_RATE`, `WHEEL_WIDTH`), so it cannot turn on the spot at once.
+- **Morale and rout.** Morale belongs to the regiment and falls with losses, flank and rear hits, charges, being
+  outnumbered and the Captain's fall. A regiment is steady, wavering, routing or shattered (it routed before, or has
+  under half its men left); the Dead crumble instead of running. When a regiment breaks, every man runs at once and
+  friendly regiments within `MORALE.ally_rout_r` lose morale once, so one break can run along a line. A routing
+  regiment can rally once it is safe, but only once.
+- **Orders.** A person selects whole regiments (click a card or the banner, box select takes whole regiments) and
+  right-clicks a foe regiment to attack it, a structure to aim engines at it, or ground to hold it; a second quick right
+  click runs; a right drag lays the selected regiments side by side along the line. The computer gives each of its
+  regiments a target regiment the same way, so a line meets a line regiment by regiment, riders hit the end of the line
+  from the wing, and spear regiments turn to face riders.
+- **Card bar.** One card per regiment (men over full strength, a men bar, a morale bar, a frame by state) in a box per
+  control group, plus a box of waiting regiments that can be reordered before the battle.
+- **Reinforcements.** When an army is larger than the field cap, the regiments that do not fit wait and enter in order
+  from the side's entry point as room frees up.
 
 **Terrain.** The same for all sides. Wall-tops and other built places will use the same system (section 13).
 
@@ -706,6 +748,11 @@ Detailed steps for each phase are in the implementation plan, written after this
 - Phase 7 Part 2 (2026-11-28): the Beasts and the Cult with rosters of their own (quick battle only until phase 8), the
   Mangonel that breaks towers and wall sections (a breach is a way in for both sides), and the quick battle army builder
   by gold for any two factions.
+- Phase E (built 2026-12-06): regiments. Bands are regiments with ranks, facing, wheeling and morale of their own; a
+  charge hits harder the faster it comes; one routing regiment can set its neighbours running; a card per regiment in
+  the battle bar; Total War style orders (attack a regiment, aim engines, run, draw a line); the computer commands
+  regiments too; reinforcements past the field cap; the campaign holds armies and garrisons as regiments that are
+  recruited whole and refilled in own towns (saves converted, version 7). Balance is judged by the owner playing.
 - A scripted Blender pipeline that builds the unit models (Humans and Dead, 25 models) and the city kit.
 - Measured: 400 units drawn at 330-450 fps on the desktop integrated GPU; the real game holds 60 fps (vsync cap)
   at the peak of `last_stand` (`docs/decisions.md`).

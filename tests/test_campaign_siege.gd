@@ -22,10 +22,21 @@ func besieging() -> Campaign:
 
 
 func men(a: Dictionary) -> int:
-	var n := 0
-	for v: int in a.units.values():
-		n += v
-	return n
+	return Regiments.men(a.regiments)
+
+
+## The men per key of a regiment list (phase E: armies and garrisons hold regiments).
+func _counts(regs: Array) -> Dictionary:
+	return Regiments.counts(regs)
+
+
+## Sets city `city`'s whole garrison / army `i` from unit counts (they become regiments).
+func _garrison(c: Campaign, city: int, units: Dictionary) -> void:
+	c.state.cities[city].garrison_regiments = c.state.new_regiments(units)
+
+
+func _army(c: Campaign, i: int, units: Dictionary) -> void:
+	c.state.armies[i].regiments = c.state.new_regiments(units)
 
 
 func test_march_onto_a_walled_city_besieges_it() -> void:
@@ -86,17 +97,17 @@ func test_a_charger_can_assault_on_arrival() -> void:
 
 func test_starvation_after_the_food_is_gone() -> void:
 	var c := besieging()
-	c.state.cities[TOWN].garrison = { swarm = 600, shooter = 60, charger = 3 }
+	_garrison(c, TOWN, { swarm = 600, shooter = 60, charger = 3 })
 	c.state.cities[TOWN].food = 1
 	c._new_round()
 	T.eq(
-		c.state.cities[TOWN].garrison,
+		_counts(c.state.cities[TOWN].garrison_regiments),
 		{ swarm = 600, shooter = 60, charger = 3 },
 		"last food: nobody dies yet",
 	)
 	T.eq(c.state.cities[TOWN].food, 0, "food gone")
 	c._new_round()
-	var g: Dictionary = c.state.cities[TOWN].garrison
+	var g: Dictionary = _counts(c.state.cities[TOWN].garrison_regiments)
 	T.eq(g.swarm, 510, "15 % of 600")
 	T.eq(g.shooter, 51, "15 % of 60")
 	T.eq(g.charger, 2, "a small group loses one man")
@@ -104,23 +115,23 @@ func test_starvation_after_the_food_is_gone() -> void:
 
 func test_starvation_empties_a_tiny_garrison() -> void:
 	var c := besieging()
-	c.state.cities[TOWN].garrison = { swarm = 1 }
+	_garrison(c, TOWN, { swarm = 1 })
 	c.state.cities[TOWN].food = 0
 	c._new_round()
-	T.eq(c.state.cities[TOWN].garrison, { }, "the last man goes")
+	T.eq(_counts(c.state.cities[TOWN].garrison_regiments), { }, "the last man goes")
 
 
 func test_the_besieger_loses_men_each_round() -> void:
 	var c := besieging()
-	c.state.armies[0].units = { spearman = 100, recruit = 10 }
+	_army(c, 0, { spearman = 100, recruit = 10 })
 	c._new_round()
-	T.eq(c.state.armies[0].units.spearman, 100 - roundi(100 * CampaignData.SIEGE_ATTRITION), "3 %")
-	T.eq(c.state.armies[0].units.recruit, 10, "a small group rounds to nothing")
+	T.eq(_counts(c.state.armies[0].regiments).spearman, 100 - roundi(100 * CampaignData.SIEGE_ATTRITION), "3 %")
+	T.eq(_counts(c.state.armies[0].regiments).recruit, 10, "a small group rounds to nothing")
 
 
 func test_an_empty_garrison_falls_at_the_next_round() -> void:
 	var c := besieging()
-	c.state.cities[TOWN].garrison = { }
+	_garrison(c, TOWN, { })
 	c._new_round()
 	T.eq(c.state.cities[TOWN].owner, 0, "the besieger holds the city")
 	T.eq(c.state.cities[TOWN].siege, { }, "siege over")
@@ -134,7 +145,7 @@ func test_a_home_city_lost_in_the_round_change_ends_the_campaign() -> void:
 	c.state.armies.clear()
 	var id := c.add_army(1, 4, { swarm = 300 })
 	c.move_army(id, 0)
-	c.state.cities[0].garrison = { }
+	_garrison(c, 0, { })
 	c.state.current = c.state.factions.size() # the round is over, the next one starts in advance()
 	T.eq(c.advance(), { kind = "over", winner = 1 }, "game over, not a turn")
 
@@ -149,7 +160,7 @@ func test_a_faction_that_loses_its_last_city_in_the_round_change_is_dead_before_
 	c.state.cities[TOWN].owner = 0
 	var id := c.add_army(1, 9, { swarm = 300 })
 	c.move_army(id, TOWN)
-	c.state.cities[TOWN].garrison = { }
+	_garrison(c, TOWN, { })
 	c.state.current = c.state.factions.size()
 	var r := c.advance()
 	T.eq(r.get("kind"), "over", "the Humans have no city left")
@@ -160,7 +171,7 @@ func test_an_empty_garrison_with_a_defending_army_does_not_fall() -> void:
 	var c := Campaign.create(1)
 	c.add_army(1, 3, { swarm = 20 })
 	c.state.armies[0].node = 9
-	c.state.cities[TOWN].garrison = { }
+	_garrison(c, TOWN, { })
 	T.eq(c.move_army(0, TOWN).get("kind"), "siege_started", "a defending army does not stop the siege")
 	c._new_round()
 	T.eq(c.state.cities[TOWN].owner, 1, "still the Dead's")
@@ -254,7 +265,7 @@ func test_a_third_faction_army_on_the_node_does_not_defend_the_city() -> void:
 	var r := c.assault(TOWN)
 	T.ok(id not in r.get("defender_armies", []), "not among the defenders")
 	c.state.pending_battle = { }
-	c.state.cities[TOWN].garrison = { }
+	_garrison(c, TOWN, { })
 	c._new_round()
 	T.eq(c.state.cities[TOWN].owner, 0, "the empty city fell to the besieger")
 
@@ -331,11 +342,11 @@ func test_computers_besieger_assaults_when_it_can_and_waits_when_not() -> void:
 	c.state.factions[0].controller = "ai" # nobody is a person: the assault is calculated at once
 	c.state.armies.clear()
 	var id := c.add_army(1, 4, { swarm = 600, shooter = 60 })
-	c.state.cities[0].garrison = { recruit = 20 }
+	_garrison(c, 0, { recruit = 20 })
 	T.eq(c.move_army(id, 0).get("kind"), "siege_started", "the Dead besiege Harrowgate")
 	CampaignAI.take_turn(c, 1)
 	T.ok(not c.siege_of(0).is_empty(), "no ladders: it waits")
-	T.eq(c.state.cities[0].garrison, { recruit = 20 }, "no battle")
+	T.eq(_counts(c.state.cities[0].garrison_regiments), { recruit = 20 }, "no battle")
 	c.state.cities[0].siege.ladder_points = 1000.0
 	CampaignAI.take_turn(c, 1)
 	T.eq(c.state.pending_battle, { }, "calculated, nothing left pending")
@@ -361,7 +372,7 @@ func test_food_comes_back_when_nobody_besieges() -> void:
 
 func test_an_empty_walled_city_is_taken_on_arrival() -> void:
 	var c := Campaign.create(1)
-	c.state.cities[TOWN].garrison = { }
+	_garrison(c, TOWN, { })
 	c.state.armies[0].node = 9
 	var r := c.move_army(0, TOWN)
 	T.eq(r, { }, "no battle, no siege")
@@ -373,7 +384,7 @@ func test_an_empty_walled_city_is_taken_on_arrival() -> void:
 func test_an_empty_unwalled_city_is_taken_on_arrival() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[1].owner = 1
-	c.state.cities[1].garrison = { }
+	_garrison(c, 1, { })
 	var r := c.move_army(0, 1)
 	for i in 2:
 		c._new_round()
@@ -385,7 +396,7 @@ func test_an_empty_unwalled_city_is_taken_on_arrival() -> void:
 func test_an_unwalled_city_with_a_garrison_is_attacked_at_once() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[1].owner = 1
-	c.state.cities[1].garrison = { swarm = 10 }
+	_garrison(c, 1, { swarm = 10 })
 	c.move_army(0, 1)
 	c._new_round()
 	var r := c.move_army(0, 1)
@@ -470,7 +481,7 @@ func test_only_the_owner_on_its_turn_can_sally() -> void:
 	T.ok(not c.can_sally(TOWN), "not the besieger's turn")
 	c.state.current = 1
 	T.ok(not c.can_sally(0), "a city that is not besieged")
-	c.state.cities[TOWN].garrison = { }
+	_garrison(c, TOWN, { })
 	T.ok(c.can_sally(TOWN), "an army inside is enough")
 	c.state.armies.remove_at(c.army_index(1))
 	T.ok(not c.can_sally(TOWN), "no men inside")
@@ -482,7 +493,7 @@ func test_only_the_owner_on_its_turn_can_sally() -> void:
 
 func test_sally_makes_a_field_battle_of_garrison_and_army_against_the_besiegers() -> void:
 	var c := sallying()
-	var garrison: Dictionary = c.state.cities[TOWN].garrison.duplicate()
+	var garrison: Dictionary = _counts(c.state.cities[TOWN].garrison_regiments)
 	var pb := c.sally(TOWN)
 	T.eq(pb.get("kind"), "field", "a field battle")
 	T.ok(pb.get("sally", false), "a sally")
@@ -536,20 +547,24 @@ func test_a_won_sally_ends_the_siege() -> void:
 	T.eq(c.siege_of(TOWN), { }, "the besiegers are gone, so is the siege")
 	T.eq(c.state.armies.size(), 1, "only the Dead's army is left")
 	T.eq(c.state.cities[TOWN].owner, 1, "still the Dead's")
-	T.ok(not c.state.cities[TOWN].garrison.is_empty(), "garrison back")
+	T.ok(not c.state.cities[TOWN].garrison_regiments.is_empty(), "garrison back")
 
 
 func test_a_lost_sally_keeps_the_siege_and_the_losses() -> void:
 	var c := sallying()
-	var before: int = c.state.cities[TOWN].garrison.get("swarm", 0)
+	var before: int = _counts(c.state.cities[TOWN].garrison_regiments).get("swarm", 0)
 	c.sally(TOWN)
 	var st := c.battle_setup(1.0)
 	var res := c.apply_result(st, sally_result(st, 1, [0.5, 1.0]))
 	T.eq(res.winner_faction, 0, "the besiegers won")
 	T.ok(not c.siege_of(TOWN).is_empty(), "the siege goes on")
 	T.eq(c.state.cities[TOWN].owner, 1, "the city is not taken")
-	T.eq(c.state.cities[TOWN].garrison.get("swarm", 0), before / 2, "garrison lost half")
-	T.eq(c.state.armies[c.army_index(1)].units.swarm, 25, "the army lost half")
+	# half of the 650 sallying swarm survives (325); whole-regiment losses come off the fullest regiments first, so the
+	# 5 x 120 garrison regiments lose all 325 and the army's single thinner 50-man regiment is untouched
+	var total := before + 50 # the garrison and the army inside
+	var lost_men := total - total / 2
+	T.eq(_counts(c.state.cities[TOWN].garrison_regiments).get("swarm", 0), before - lost_men, "garrison lost the whole-regiment share")
+	T.eq(_counts(c.state.armies[c.army_index(1)].regiments).get("swarm", 0), 50, "the army's thinner regiment is untouched")
 	T.ok(res.lost[0].swarm > 0, "lost is reported for the sally side")
 
 
@@ -559,7 +574,7 @@ func test_a_sally_that_wipes_out_the_inside_lets_the_city_fall() -> void:
 	var st := c.battle_setup(1.0)
 	c.apply_result(st, sally_result(st, 1, [0.0, 1.0]))
 	T.eq(c.army_index(1), -1, "the army is gone")
-	T.ok(c.state.cities[TOWN].garrison.is_empty(), "the garrison is gone")
+	T.ok(c.state.cities[TOWN].garrison_regiments.is_empty(), "the garrison is gone")
 	T.eq(c.state.cities[TOWN].owner, 1, "not taken at once")
 	T.ok(not c.siege_of(TOWN).is_empty(), "siege stands")
 	c._new_round()
@@ -569,20 +584,20 @@ func test_a_sally_that_wipes_out_the_inside_lets_the_city_fall() -> void:
 func test_a_calculated_sally_works() -> void:
 	var c := sallying()
 	c.state.factions[0].controller = "ai" # nobody is a person: calculated at once
-	c.state.cities[TOWN].garrison = { swarm = 600, shooter = 60, charger = 40 }
-	c.state.armies[0].units = { swarm = 10 }
+	_garrison(c, TOWN, { swarm = 600, shooter = 60, charger = 40 })
+	_army(c, 0, { swarm = 10 })
 	c.sally(TOWN)
 	T.eq(c.state.pending_battle, { }, "nothing left pending")
 	T.eq(c.siege_of(TOWN), { }, "the besiegers were destroyed, the siege is over")
-	T.ok(c.state.cities[TOWN].garrison.swarm > 500, "most of the garrison is back")
+	T.ok(_counts(c.state.cities[TOWN].garrison_regiments).swarm > 500, "most of the garrison is back")
 	var d := sallying()
 	d.state.factions[0].controller = "ai"
-	d.state.cities[TOWN].garrison = { swarm = 2 } # the loser keeps AUTO_ROUT_KEEP of a troop type, rounded down: of 3 men in all (garrison 2 + army 1) none
-	d.state.armies[d.army_index(1)].units = { swarm = 1 }
-	d.state.armies[0].units = { spearman = 300, archer = 100 }
+	_garrison(d, TOWN, { swarm = 1 }) # the loser keeps AUTO_ROUT_KEEP (0.35) of a troop type, rounded down: of 2 men in all (garrison 1 + army 1) none
+	_army(d, d.army_index(1), { swarm = 1 })
+	_army(d, 0, { spearman = 300, archer = 100 })
 	d.sally(TOWN)
 	T.eq(d.state.pending_battle, { }, "a lost one resolves too")
-	T.ok(d.state.cities[TOWN].garrison.is_empty(), "the weak garrison is gone")
+	T.ok(d.state.cities[TOWN].garrison_regiments.is_empty(), "the weak garrison is gone")
 
 
 ## Task 11: a won sally is a won field battle, so the besiegers that are left retreat to their rally city, and with
@@ -590,8 +605,8 @@ func test_a_calculated_sally_works() -> void:
 func test_a_won_sally_sends_the_besiegers_home_and_lifts_the_siege() -> void:
 	var c := sallying() # calculated: the Dead win with the garrison and the army, the besiegers keep a quarter
 	c.state.factions[0].controller = "ai"
-	c.state.cities[TOWN].garrison = { swarm = 600, shooter = 60, charger = 40 }
-	c.state.armies[0].units = { swarm = 40 }
+	_garrison(c, TOWN, { swarm = 600, shooter = 60, charger = 40 })
+	_army(c, 0, { swarm = 40 })
 	c.sally(TOWN)
 	T.ok(c.army_index(0) >= 0, "the besiegers have survivors")
 	T.eq(c.state.armies[c.army_index(0)].node, c._rally_node(0), "they retreat to their rally city")
@@ -611,7 +626,7 @@ func test_a_city_sallies_at_most_once_per_round() -> void:
 	c.sally(TOWN)
 	var st := c.battle_setup(1.0)
 	c.apply_result(st, sally_result(st, 1, [0.5, 1.0])) # lost, but men are left inside
-	T.ok(not c.state.cities[TOWN].garrison.is_empty(), "men are left inside")
+	T.ok(not c.state.cities[TOWN].garrison_regiments.is_empty(), "men are left inside")
 	T.ok(not c.can_sally(TOWN), "no second sally in the same round")
 	T.eq(c.sally(TOWN), { }, "refused")
 	SaveGame.save(c.state, "slot6", DIR)
@@ -635,7 +650,7 @@ func test_a_sally_round_trips_through_a_save() -> void:
 	T.eq(got.state.to_dict(), c.state.to_dict(), "equal")
 	var back := Campaign.from_state(got.state)
 	T.eq(back.siege_of(TOWN).armies, [0], "siege")
-	T.eq(back.state.cities[TOWN].garrison, c.state.cities[TOWN].garrison, "garrison")
+	T.eq(_counts(back.state.cities[TOWN].garrison_regiments), _counts(c.state.cities[TOWN].garrison_regiments), "garrison")
 	# and in the middle of a sally: the pending battle survives a save, side 0 is still the city's owner
 	var d := sallying()
 	d.sally(TOWN)
@@ -666,14 +681,14 @@ func test_sortie_odds_and_odds_agree_for_the_same_siege() -> void:
 	c.state.cities[TOWN].siege.ladder_points = CampaignData.LADDER_COST * 3
 	c.state.cities[TOWN].food = 0
 	c.assault(TOWN)
-	var army: Dictionary = c.state.armies[0].units
+	var army: Dictionary = _counts(c.state.armies[0].regiments)
 	T.near(CampaignAI.sortie_odds(c, 0, army, TOWN), c.odds(), 0.0001, "the same ratio")
 
 
 ## The ETA is the formula `_siege_round` uses: men x LADDER_POINTS points a round, LADDER_COST a ladder.
 func test_ladder_eta() -> void:
 	var c := besieging()
-	c.state.armies[0].units = { swarm = 230 }
+	c.state.armies[0].regiments = c.state.new_regiments({ swarm = 230 })
 	var e := c.ladder_eta(TOWN)
 	T.near(e.per_turn, 230 * CampaignData.LADDER_POINTS / CampaignData.LADDER_COST, 0.0001, "ladders a turn")
 	T.eq(e.turns, 3, "10 points at 4.6 a round: the third round")
@@ -693,7 +708,7 @@ func test_ladder_eta() -> void:
 func test_ladder_eta_matches_the_rounds() -> void:
 	for n in [40, 90, 150, 230, 400]:
 		var c := besieging()
-		c.state.armies[0].units = { swarm = n }
+		c.state.armies[0].regiments = c.state.new_regiments({ swarm = n })
 		var eta: int = c.ladder_eta(TOWN).turns
 		var before := c.ladders(TOWN)
 		var rounds := 0

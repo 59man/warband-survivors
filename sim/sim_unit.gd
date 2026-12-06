@@ -48,12 +48,18 @@ var went_down := false # a siege attacker that came down off the wall-top into t
 var cooldown := 0.0
 var blocked := false # a ranged unit whose shot a wall blocks and that has no other target: walks on towards its target
 var run := 0.0 # metres moved without stopping
+var speed_now := 0.0 # metres moved last step x 30 (set by BattleSim; phase E Ruling 7)
 var rest := 0.0 # seconds until a charge counts again after the unit's last hit (GameData.CHARGE_REST); counts down
 var dead := false
 var target: SimUnit
 var slot := Vector2.ZERO
 var slot_face := Vector2.RIGHT # the way it faces at its slot in a hollow shape (out of it), set by Formations
-var band := -1 # SimSide.bands id; -1 for the hero
+var band := -1 # SimSide.bands id: its regiment, from spawn to the end; -1 for the hero and structures
+var rank := -1 # phase E: its rank in its band's ranks (0 = the front), -1 while loose (Formations.in_ranks)
+var file := -1 # and its file, counted from one end of the rank; -1 while loose
+var rank_face := Vector2.ZERO # its band's facing while it stands in ranks, else ZERO (Ruling 6; Combat.arrival_side judges hits by it)
+var column := -1 # a besieger waiting in a ladder column: the ladder (BattleSim._ladder_columns); -1 for none
+var wall_post := false # its place is on the wall-top (BattleSim._wants_wall): a wall order, a post or a halt up there
 var terrain := ""
 var mods := { }
 var shape := "line" # its band's formation shape if its class may take it (GameData.SHAPES), set by BattleSim._unit_shape
@@ -66,11 +72,10 @@ var fx_speed := 1.0
 var fx_reach := 1.0
 var fx_morale := 1.0
 var survived := 0
-var morale := 0.0 # field battles: falls to 0 and the unit routs (see GameData.MORALE); 0 max_morale = never routs
-var max_morale := 0.0
+var max_morale := 0.0 # its troop's morale; field battles keep it on the band (BattleSim bands[b].morale, phase E Task 5); 0 = never routs
 var breaks := "rout" # at 0 morale: "rout" runs, "crumble" fights on and loses hit points (GameData.MORALE.crumble_rate)
-var crumbling := false # at 0 morale with breaks "crumble": keeps its order, loses hp until morale is above waver_at
-var routed := false # running from the field: no target, takes no order (BattleSim._update); rallies or has fled
+var crumbling := false # its band crumbles (BattleSim.Morale.CRUMBLING): keeps its order, loses hp until the band's morale is above waver_at
+var routed := false # its band broke (BattleSim._break_band): running, no target, takes no order (BattleSim._update); rallies with it or has fled
 var fled := false # reached the arena edge while routed: left the field, dead = true for every loop, a survivor in the result
 var flee_dir := Vector2.LEFT # where a routed unit runs, set when it thinks
 var mode: BattleSim.Mode = BattleSim.Mode.FREE # set when the unit thinks
@@ -127,7 +132,6 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.slot = pos
 	if not d.get("structure", false) and d.cls != "hero" and not u.engine:
 		u.max_morale = d.get("morale", GameData.MORALE.default)
-		u.morale = u.max_morale
 		u.breaks = d.get("breaks", "rout")
 	u.structure = d.get("structure", false)
 	if u.structure:

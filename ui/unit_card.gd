@@ -14,6 +14,7 @@ const COMPACT_SIZE := Vector2(48, 64) # the map panel's cards: icon, count and b
 const STEADY := Color("#55585c") # iron
 const AMBER := Color("#d98b1c")
 const RED := Color("#b3261a")
+const GOOD := Color("#4e7a3a") # a steady regiment's morale bar
 const BORDER := 3.0
 const STRIP := 7.0 # the faction colour along the top
 const COUNT_FONT := 20
@@ -40,6 +41,17 @@ var group_number := 0:
 			_tab.text = str(v) if v > 0 else ""
 			_tab.visible = v > 0
 		queue_redraw()
+## A regiment card of the battle bar (phase E Task 9, `set_regiment`): the count reads "men/full", a second bar shows the
+## regiment's morale, and the card is drawn to its own size (full 74 x 100, small 50 x 70) instead of SIZE.
+var regiment := false
+var men := 0
+var full := 0
+var morale := 1.0 # 0..1 of the regiment's top morale
+var small := false:
+	set(v):
+		if v != small:
+			small = v
+			_layout()
 var shift := false # Shift was down when the current click began
 var hover_light := true # the card brightens under the mouse; off for a card that does nothing on a click
 ## The small card of the map panel (48 x 64): the same drawing at a smaller scale. Set it before the loss or price line.
@@ -120,6 +132,29 @@ func set_troop(icon_kind: String, n: int, share: float, st: int, col: Color) -> 
 	queue_redraw()
 
 
+## Makes this a regiment card: `men` living of `full` (the men it started with), `morale` 0..1 of its top morale, `st` the
+## band's state as set_troop (0 steady, 1 wavering, 2 broken). The icon and faction colour are `kind` and `colour`, set
+## before. Redraws only when something changed.
+func set_regiment(n_men: int, n_full: int, morale_share: float, st: int) -> void:
+	morale_share = clampf(morale_share, 0.0, 1.0)
+	if regiment and n_men == men and n_full == full and is_equal_approx(morale_share, morale) and st == state:
+		return
+	regiment = true
+	men = n_men
+	full = n_full
+	morale = morale_share
+	state = st
+	count = n_men
+	strength = clampf(float(n_men) / maxf(n_full, 1.0), 0.0, 1.0)
+	_count.text = str(n_men) if small else "%d/%d" % [n_men, n_full]
+	_layout()
+	queue_redraw()
+
+
+func morale_share() -> float:
+	return morale
+
+
 ## Shows the loss line "-n" (n >= 0; "-0" reads as nothing lost); a negative `n` hides it and the card is its plain size.
 func set_loss(n: int) -> void:
 	if _loss == null:
@@ -152,12 +187,30 @@ func set_price(n: int, ok := true) -> void:
 	queue_redraw()
 
 
+const REG_FONT := 18
+const REG_FULL := Vector2(74, 100)
+const REG_SMALL := Vector2(50, 70)
+
+
+## The size of a regiment card (CommandBar.CARD_W x CARD_H, SMALL_W x SMALL_H).
+func size_px() -> Vector2:
+	return REG_SMALL if small else REG_FULL
+
+
 func _base() -> Vector2:
 	return COMPACT_SIZE if compact else SIZE
 
 
 ## Sizes the card and puts its labels where the card's scale says (the loss and price lines sit under the bar).
 func _layout() -> void:
+	if regiment:
+		_count.add_theme_font_size_override("font_size", REG_FONT)
+		_count.text = str(men) if small else "%d/%d" % [men, full]
+		_count.position = Vector2(0, size_px().y - 38.0)
+		_count.size = Vector2(size_px().x, 24)
+		custom_minimum_size = size_px()
+		queue_redraw()
+		return
 	var b := _base()
 	var extra := LOSS_H if (_loss != null and _loss.visible) or _priced else 0.0
 	custom_minimum_size = b + Vector2(0, extra)
@@ -201,6 +254,9 @@ func outline_colour() -> Color:
 
 
 func _draw() -> void:
+	if regiment:
+		_draw_regiment()
+		return
 	var b := _base()
 	var r := Rect2(Vector2.ZERO, size)
 	draw_rect(r, Ink.PAPER.lightened(0.12) if hover_light and is_hovered() else Ink.PAPER)
@@ -217,4 +273,24 @@ func _draw() -> void:
 	if _priced:
 		Ink.symbol(self, Rect2(5, b.y + 2, COIN, COIN), "coin")
 	if selected or has_focus():
+		draw_rect(r.grow(BORDER / 2.0 + 1.0), outline_colour(), false, BORDER)
+
+
+## The regiment card: strip, icon, "men/full", a bar of men over full and a bar of morale (green, amber under the waver
+## line, red when broken), in the frame of its state.
+func _draw_regiment() -> void:
+	var r := Rect2(Vector2.ZERO, size)
+	draw_rect(r, Ink.PAPER.lightened(0.12) if hover_light and is_hovered() else Ink.PAPER)
+	draw_rect(Rect2(0, 0, size.x, 5.0), colour)
+	var side := minf(size.x - 12.0, size.y - 52.0)
+	InkIcons.draw(self, Rect2((size.x - side) / 2.0, 8.0, side, side), kind, colour)
+	var men_bar := Rect2(6, size.y - 14, size.x - 12, 5)
+	draw_rect(men_bar, Ink.PAPER_DARK)
+	draw_rect(Rect2(men_bar.position, Vector2(men_bar.size.x * strength, men_bar.size.y)), Ink.INK)
+	var mor_bar := Rect2(6, size.y - 8, size.x - 12, 4)
+	draw_rect(mor_bar, Ink.PAPER_DARK)
+	var pen := RED if state >= 2 else (AMBER if state == 1 else GOOD)
+	draw_rect(Rect2(mor_bar.position, Vector2(mor_bar.size.x * morale, mor_bar.size.y)), pen)
+	draw_rect(r.grow(-BORDER / 2.0), border_colour(), false, BORDER)
+	if selected:
 		draw_rect(r.grow(BORDER / 2.0 + 1.0), outline_colour(), false, BORDER)

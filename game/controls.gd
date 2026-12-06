@@ -7,6 +7,7 @@ extends RefCounted
 ## right stick x), cam_in/out (right stick y).
 ## shape_<key> (F5 to F10: line, shield wall, loose, hollow square, ring, wedge; keyboard only).
 ## split (F11: the selected control group by subclass; keyboard only).
+## run (F12: the selected regiments run or walk; keyboard only). Mouse, no action: right click orders (move, attack, aim), double right click runs.
 ## help_next / help_prev (Tab, Shift+Tab, RB, LB): turn the help pages while paused.
 ## Campaign map: map_city (Y, C), map_end_turn (X, key X). A / B / D-pad come from Godot's own ui_accept, ui_cancel,
 ## ui_left/right/up/down (A and B are added here); pause (Start, Esc) opens the campaign menu too.
@@ -81,6 +82,7 @@ static func ensure() -> void:
 		_act(shape_action(k), [shape_keycode(i)])
 		i += 1
 	_act("split", [KEY_F11]) # splits the selected group by subclass; keyboard only until phase 11
+	_act("run", [KEY_F12]) # phase E Task 8: toggles run / walk of the selected regiments; keyboard only until phase 11
 	_act("ability", [KEY_G], [JOY_BUTTON_A]) # the war cry; Space moved to show_range (owner, 2026-11-16)
 	_act("show_range", [KEY_SPACE]) # held: draws the ranges on the ground; keyboard only until phase 11
 	_act("mode", [KEY_TAB], [JOY_BUTTON_RIGHT_STICK])

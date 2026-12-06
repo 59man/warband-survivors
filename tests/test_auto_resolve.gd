@@ -108,18 +108,24 @@ func test_winner_loss_share_follows_the_square_law() -> void:
 
 func test_morale_counts_in_a_field_only() -> void:
 	# Task 11: a field battle counts hit points (morale / MORALE.default) ^ AUTO_MORALE_POWER; a siege has no morale.
+	# Phase E Task 11 re-fit the power to 0: morale then counts nowhere, and field and siege strength are equal.
+	var p := CampaignData.AUTO_MORALE_POWER
 	var steady := _setup({ spearman = 10 }, { spearman = 10 })
 	var steady_siege := _setup({ spearman = 10 }, { spearman = 10 }, true)
-	T.ok(
-		AutoResolve.side_strength(steady, 0) > AutoResolve.side_strength(steady_siege, 0),
-		"a steady troop (morale above the default) is worth more on a field",
-	)
 	var shaky := _setup({ recruit = 10 }, { spearman = 10 })
 	var shaky_siege := _setup({ recruit = 10 }, { spearman = 10 }, true)
-	T.ok(
-		AutoResolve.side_strength(shaky, 0) < AutoResolve.side_strength(shaky_siege, 0),
-		"a shaky one (below it) is worth less",
-	)
+	if p == 0.0:
+		T.near(AutoResolve.side_strength(steady, 0), AutoResolve.side_strength(steady_siege, 0), 0.001, "power 0: no morale")
+		T.near(AutoResolve.side_strength(shaky, 0), AutoResolve.side_strength(shaky_siege, 0), 0.001, "power 0: no morale")
+	else:
+		T.ok(
+			AutoResolve.side_strength(steady, 0) > AutoResolve.side_strength(steady_siege, 0),
+			"a steady troop (morale above the default) is worth more on a field",
+		)
+		T.ok(
+			AutoResolve.side_strength(shaky, 0) < AutoResolve.side_strength(shaky_siege, 0),
+			"a shaky one (below it) is worth less",
+		)
 	var hero := _setup({ }, { spearman = 10 })
 	hero.sides[0].hero = "hero"
 	T.near(

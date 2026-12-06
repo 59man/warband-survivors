@@ -20,6 +20,8 @@ const BATTLE_SCENE := "res://game/battle.tscn"
 const SHOT_SAVES := "user://shot_saves"
 const SLOT_ROWS: Array[String] = ["slot1", "slot2", "slot3"]
 
+const ROW_CARDS := 10 # regiments a side shows as full cards (one row); more shrink to compact cards
+const MAX_CARDS := 28 # regiments a side shows as cards (two rows of compact ones); more share a card per type
 const CARDS_WIDTH := 800.0 # a row of cards wraps at this width
 
 static var current: Campaign
@@ -161,7 +163,8 @@ func _advance() -> void:
 
 ## The pending battle as the person sees it: {kind (text), mine (the faction that is the person's side), city (name
 ## or ""), ground (an InkIcons kind, "" in a siege), roles (the two side names), factions: [attacker, defender],
-## troops: [attacker, defender] (counts), units: [{unit key: count}, ..] (what each side brings, Campaign.battle_units)}.
+## troops: [attacker, defender] (counts), units: [{unit key: count}, ..] (what each side brings, Campaign.battle_units),
+## regiments: [[{id, key, men}, ..], ..] (the same regiment by regiment, Campaign.battle_regiments)}.
 func _battle_info() -> Dictionary:
 	var st := current.state
 	var pb := st.pending_battle
@@ -187,6 +190,7 @@ func _battle_info() -> Dictionary:
 		factions = [att.faction, def],
 		troops = [_count(units[0]), _count(units[1])],
 		units = units,
+		regiments = current.battle_regiments(),
 	}
 
 
@@ -254,27 +258,32 @@ func _fill_sides(info: Dictionary, res: Variant) -> void:
 		for c in row.get_children():
 			row.remove_child(c)
 			c.queue_free()
-		for k: String in GameData.UNITS:
-			var start: int = info.units[i].get(k, 0)
-			if start <= 0:
-				continue
-			var gone: int = res.lost[i].get(k, 0) if res != null else 0
+		# phase E Task 16: one card per regiment (a result has them from apply_result, with the men lost). Past ROW_CARDS
+		# they shrink to the compact card; past MAX_CARDS the regiments of one type share a card (a roster of tens of
+		# thousands of men would not fit the panel).
+		var regs: Array = res.regiments[i] if res != null else info.regiments[i]
+		var merged := regs.size() > MAX_CARDS
+		if merged:
+			regs = _by_type(regs)
+		for g: Dictionary in regs:
+			var gone: int = g.get("lost", 0) if res != null else 0
 			lost += gone
 			var card := UnitCard.new()
+			card.compact = not merged and regs.size() > ROW_CARDS
 			card.mouse_filter = Control.MOUSE_FILTER_PASS
 			card.set_troop(
-				GameData.UNITS[k].icon,
-				start - gone,
-				(start - gone) / float(start),
+				GameData.UNITS[g.key].icon,
+				g.men - gone,
+				(g.men - gone) / float(g.men),
 				0,
 				_colour(info.factions[i]),
 			)
-			var nm: String = GameData.UNITS[k].name
+			var nm: String = GameData.UNITS[g.key].name
 			if res != null:
 				card.set_loss(gone)
-				card.tooltip_text = "%s: %d of %d left, %d lost" % [nm, start - gone, start, gone]
+				card.tooltip_text = "%s: %d of %d left, %d lost" % [nm, g.men - gone, g.men, gone]
 			else:
-				card.tooltip_text = "%s: %d" % [nm, start]
+				card.tooltip_text = "%s: %d" % [nm, g.men]
 			row.add_child(card)
 		var head := "%s: %s, " % [info.roles[i], _faction_name(info.factions[i])]
 		if res == null:
@@ -283,6 +292,20 @@ func _fill_sides(info: Dictionary, res: Variant) -> void:
 			head += "lost %s" % ("%d of %d troops" % [lost, info.troops[i]] if lost > 0 else "nobody")
 		_side_heads[i].text = head
 		_side_swatches[i].color = _colour(info.factions[i])
+
+
+## `regs` ({key, men, lost?}) with the regiments of one type added up, in the order of GameData.UNITS.
+static func _by_type(regs: Array) -> Array:
+	var out: Array = []
+	for k: String in GameData.UNITS:
+		var sum := { key = k, men = 0, lost = 0 }
+		for g: Dictionary in regs:
+			if g.key == k:
+				sum.men += g.men
+				sum.lost += g.get("lost", 0)
+		if sum.men > 0:
+			out.append(sum)
+	return out
 
 
 ## What the panel says now, title then body then each side's heading, for tests.
@@ -679,7 +702,8 @@ func _shots(prefix: String) -> void:
 	await _shot(prefix + "_city_roster.png")
 	home.buildings.range = 0
 	home.buildings.barracks = 2 # a prop for the picture only: promote buttons, the infantry open and (no range) the hunter dimmed
-	home.garrison.spearman = 20 # a prop: its Promote plate waits for barracks 3 (tier 3)
+	home.garrison_regiments.append_array(current.state.new_regiments({ spearman = 20 })) # a prop: its Promote plate waits for barracks 3 (tier 3)
+	home.garrison_regiments.append_array(current.state.new_regiments({ recruit = 25 })) # a prop: a half-empty mate, its Merge plate shows
 	city_screen.refresh()
 	city_screen.open_panel()
 	await _shot(prefix + "_city_panel.png")
@@ -724,7 +748,7 @@ func _shots(prefix: String) -> void:
 	if "--battle-panels" in OS.get_cmdline_user_args():
 		# Props for the pictures only: two field battles on the forest stop, a victory and a defeat, with their results.
 		for won in [true, false]:
-			var ours := current.add_army(0, 5, { recruit = 40, hunter = 18, squire = 8 })
+			var ours := current.add_army(0, 5, { recruit = 130, hunter = 18, squire = 8 })
 			current.add_army(1, 4, { swarm = 120, shooter = 24, charger = 10 })
 			current.move_army(ours, 4)
 			_advance()

@@ -35,6 +35,16 @@ func start(preset: String, all_ai := false, deploy := false) -> Battle:
 	return b
 
 
+## A skirmish played by the computer whose side 0 is struck dead, so it ends at the next step. Phase E Task 3: in ranks
+## (only the front ranks strike) the skirmish's 20 humans hold the swarm past 900 s, where before they fell by 132 s.
+func lost_skirmish() -> Battle:
+	var b := start("skirmish", true)
+	for u in b.sim.units:
+		if u.side == 0:
+			u.dead = true
+	return b
+
+
 func advance_seconds(b: Battle, seconds: float) -> void:
 	for i in ceili(seconds / BattleSim.STEP):
 		b._process(BattleSim.STEP)
@@ -159,7 +169,7 @@ func screen_at(b: Battle, p: Vector2) -> Vector2:
 
 
 func test_runs_to_a_result():
-	var b := start("skirmish", true)
+	var b := start("field", true) # phase E Task 3: was the skirmish, which runs past 900 s now (lost_skirmish); field ends at 187 s
 	var got := [null] # second argument: every side computer-played
 	b.finished.connect(
 		func(r):
@@ -326,7 +336,7 @@ func test_hud_status_and_menu_text():
 	for c in b.hud.bar.plates():
 		tips += c.tooltip_text + "\n"
 	for i in 3:
-		tips += b.hud.bar.card(i + 1).tooltip_text + "\n"
+		tips += b.hud.bar.head(i + 1).tooltip_text + "\n"
 	for want in ["Infantry", "Ranged", "Cavalry", "Follow", "Charge", "Halt"]:
 		T.ok(tips.contains(want), "command bar names " + want)
 
@@ -339,7 +349,7 @@ func test_help_text_has_terrain_and_metres():
 
 
 func test_result_panel_after_finish():
-	var b := start("skirmish", true)
+	var b := lost_skirmish()
 	advance_seconds(b, 400.0)
 	T.ok(b.hud.result_visible(), "result panel shown")
 	var t := b.sim.time
@@ -418,7 +428,7 @@ func test_the_leave_button_leaves_a_paused_battle():
 
 
 func test_a_right_after_the_result_does_not_leave():
-	var b := start("skirmish", true)
+	var b := lost_skirmish()
 	var steps := 0
 	while not b.over and steps < 400 * 30: # stop at the result: the lock runs on the real clock from there
 		b._process(BattleSim.STEP)
@@ -434,7 +444,7 @@ func test_a_right_after_the_result_does_not_leave():
 
 func test_esc_and_b_leave_the_result_but_enter_off_the_button_does_not():
 	for key in [KEY_ESCAPE, -1]:
-		var b := start("skirmish", true)
+		var b := lost_skirmish()
 		advance_seconds(b, 400.0)
 		b._leave_ok_at = 0
 		b.hud._result_back.release_focus()
@@ -513,28 +523,36 @@ func test_tiny_drag_is_a_click():
 	T.eq(b.selection, b.sim.band_ids(0, u.id), "treated as a click")
 
 
+## Band ids of side 0's infantry, each once, in id order (phase E: a band is a regiment).
+func inf_bands(b) -> Array[int]:
+	var out: Array[int] = []
+	for id in b.sim.group_ids(0, "inf"):
+		if not b.sim.units[id].band in out:
+			out.append(b.sim.units[id].band)
+	return out
+
+
 func test_orders_go_to_a_box_selection():
 	var b := start("skirmish")
 	var inf := first_of(b, "inf")
 	var p := screen_of(b, inf)
 	drag(p - Vector2(40, 40), p + Vector2(40, 40))
-	T.ok(b.selection.size() > 0 and b.selection.size() < b.sim.group_count(0, "inf"), "part of the infantry")
-	press(KEY_F3)
+	T.ok(b.selection.size() > 0, "the box picks men")
+	var boxed := { } # phase E Task 2: an order reaches the whole regiments (bands) of the box, no band is split
 	for id in b.selection:
-		T.eq(b.sim.units[id].band, b.sim.units[b.selection[0]].band, "one new band")
-	T.eq(b.sim.order_of(0, "inf"), -1, "the group is now mixed")
+		boxed[b.sim.units[id].band] = true
+	for u in b.sim.alive(0): # phase E Task 8: the box takes whole regiments
+		if u.band != -1 and boxed.has(u.band) and u != b.sim.sides[0].hero:
+			T.ok(b.selection.has(u.id), "every man of a boxed regiment is selected")
+	press(KEY_F3)
 	for u in b.sim.alive(0):
-		if u.band != -1 and not b.selection.has(u.id):
-			T.eq(
-				b.sim.sides[0].bands[u.band].order,
-				BattleSim.Order.FOLLOW,
-				"the others are untouched",
-			)
-	T.eq(
-		b.sim.sides[0].bands[b.sim.units[b.selection[0]].band].order,
-		BattleSim.Order.CHARGE,
-		"the box charges",
-	)
+		if u.band == -1:
+			continue
+		var o: int = b.sim.sides[0].bands[u.band].order
+		if boxed.has(u.band):
+			T.eq(o, BattleSim.Order.CHARGE, "the box's regiments charge, all of them")
+		else:
+			T.eq(o, BattleSim.Order.FOLLOW, "the others are untouched")
 
 
 func test_click_on_empty_ground_clears():
@@ -564,7 +582,7 @@ func test_selection_ignores_dead_units():
 	b._process(0.3)
 	T.eq(b.selection.size(), n - 1, "dead one dropped")
 	b._slow_tick()
-	T.eq(b.hud.bar.card(1).count_text(), str(n - 1), "the card counts the living")
+	T.eq(b.hud.bar.men_in(1), n - 1, "the cards count the living")
 
 
 func test_pad_x_selects_at_the_crosshair():
@@ -629,7 +647,7 @@ func test_pad_tap_x_is_not_a_box():
 func test_group_names_come_from_data():
 	var b := start("skirmish")
 	b._slow_tick()
-	T.ok(b.hud.bar.card(3).tooltip_text.begins_with(GameData.GROUP_NAMES.cav), "from data")
+	T.ok(b.hud.bar.head(3).tooltip_text.begins_with(GameData.GROUP_NAMES.cav), "from data")
 	var hud_script: GDScript = load("res://ui/battle_hud.gd")
 	T.ok(not hud_script.get_script_constant_map().has("GROUP_NAMES"), "the HUD keeps no copy")
 
@@ -639,8 +657,8 @@ func test_the_selected_group_card_is_gold():
 	press(KEY_1)
 	b._process(0.3)
 	b._slow_tick()
-	T.ok(b.hud.bar.card(1).selected, "group 1 gold")
-	T.ok(not b.hud.bar.card(2).selected, "group 2 not")
+	T.ok(b.hud.bar.head(1).selected, "group 1 gold")
+	T.ok(not b.hud.bar.head(2).selected, "group 2 not")
 
 
 func test_help_text_has_the_selection_controls():
@@ -755,13 +773,13 @@ func test_pressing_a_group_twice_moves_the_camera_to_it():
 func test_hud_shows_filled_groups_as_numbered_slots():
 	var b := start("skirmish")
 	b._slow_tick()
-	T.ok(not b.hud.bar.card(5).visible, "no group 5 yet")
+	T.ok(not b.hud.bar.head(5).visible, "no group 5 yet")
 	b.select_units(_three_units(b))
 	press(KEY_5, true)
 	b._slow_tick()
-	T.ok(b.hud.bar.card(5).visible, "group 5 has a card")
-	T.eq(b.hud.bar.card(5).count_text(), "3", "with its three units")
-	T.ok(b.hud.bar.card(1).visible, "the default groups show too")
+	T.ok(b.hud.bar.head(5).visible, "group 5 has a box")
+	T.eq(b.hud.bar.men_in(5), 3, "with its three units")
+	T.ok(b.hud.bar.head(1).visible, "the default groups show too")
 
 
 func test_the_new_keys_clash_with_no_other_action():
@@ -867,11 +885,17 @@ func test_right_drag_in_deployment_places_the_selection_along_the_line():
 	T.ok(seen[0], "a ghost line while dragging")
 	T.ok(not b.view.drag_line_visible(), "gone after the release")
 	T.eq(b.sim.time, 0.0, "still before the first step")
-	var u: SimUnit = first_of(b, "inf")
-	var band: Dictionary = b.sim.sides[0].bands[u.band]
-	T.eq(band.width, floori(ga.distance_to(gb) / BattleSim.SPACING), "as wide as the line")
-	T.ok(band.anchor.distance_to((ga + gb) / 2.0) < 0.01, "centred on the line")
-	T.ok(absf(band.facing.x) > 0.9, "facing across the line, east or west")
+	# phase E Task 2: the infantry's regiments stand side by side along the line, their files together as wide as it
+	var files := 0
+	var regs := 0
+	for bid: int in inf_bands(b):
+		var band: Dictionary = b.sim.sides[0].bands[bid]
+		files += band.width
+		regs += 1
+		T.ok(band.point.distance_to((ga + gb) / 2.0) < 0.01, "centred on the line")
+		T.ok(absf(band.facing.x) > 0.9, "facing across the line, east or west")
+	var want := floori(ga.distance_to(gb) / BattleSim.SPACING)
+	T.ok(absi(files + roundi((regs - 1) * GameData.BAND_GAP / GameData.FORMATION_FILE) - want) <= regs, "as wide as the line: %d files, %d regiments, want %d" % [files, regs, want])
 	var near := 0
 	var inf := b.sim.group_ids(0, "inf") # the cavalry stands beside the ranks, outside the span
 	for id in inf:
@@ -918,8 +942,8 @@ func test_right_click_in_deployment_places_a_block():
 	right_click(p)
 	var u: SimUnit = first_of(b, "inf")
 	var band: Dictionary = b.sim.sides[0].bands[u.band]
-	T.eq(band.width, 0, "a point: rank width")
-	T.ok(band.anchor.distance_to(b.camera.ground_point(p)) < 0.01, "at the click")
+	T.eq(band.width, Formations.rank_width(b.sim.band_ids(0, u.id).size()), "a point: each regiment keeps its width") # phase E Task 2
+	T.ok(band.point.distance_to(b.camera.ground_point(p)) < 0.01, "at the click")
 
 
 func test_no_orders_while_deploying():
@@ -940,16 +964,17 @@ func test_right_drag_in_battle_holds_along_the_line():
 	var ga: Vector2 = b.camera.ground_point(pa)
 	var gb: Vector2 = b.camera.ground_point(pb)
 	right_drag(pa, pb)
-	var u: SimUnit = first_of(b, "inf")
-	var band: Dictionary = b.sim.sides[0].bands[u.band]
 	T.eq(b.sim.order_of(0, "inf"), BattleSim.Order.HOLD, "holds")
-	T.eq(
-		band.width,
-		floori(ga.distance_to(gb) / BattleSim.SPACING),
-		"the band has the dragged width",
-	)
-	T.ok(band.anchor.distance_to((ga + gb) / 2.0) < 0.01, "centred on the line")
-	T.ok(absf(band.facing.y) > 0.9, "facing across a line along x")
+	var files := 0 # phase E Task 2: the regiments side by side, their files together the dragged width
+	var regs := 0
+	for bid: int in inf_bands(b):
+		var band: Dictionary = b.sim.sides[0].bands[bid]
+		files += band.width
+		regs += 1
+		T.ok(absf(band.point.y - ga.y) < 0.5 and band.point.x > ga.x and band.point.x < gb.x, "on the line (Task 8: a share each)")
+		T.ok(absf(band.goal_facing.y) > 0.9, "facing across a line along x")
+	var want := floori(ga.distance_to(gb) / BattleSim.SPACING)
+	T.ok(files <= want and files >= want - regs, "the dragged width: %d files, %d regiments, want %d" % [files, regs, want])
 
 
 func test_a_tiny_right_drag_is_a_click_in_battle():
@@ -957,9 +982,10 @@ func test_a_tiny_right_drag_is_a_click_in_battle():
 	press(KEY_1)
 	var p := Vector2(900, 250)
 	right_drag(p, p + Vector2(3, 0))
-	var band: Dictionary = b.sim.sides[0].bands[first_of(b, "inf").band]
-	T.eq(band.width, 0, "a plain hold at the point")
-	T.ok(band.anchor.distance_to(b.camera.ground_point(p)) < 0.5, "at the press")
+	var u: SimUnit = first_of(b, "inf")
+	var band: Dictionary = b.sim.sides[0].bands[u.band]
+	T.eq(band.width, Formations.rank_width(b.sim.band_ids(0, u.id).size()), "a plain hold at the point: its own width") # phase E Task 2
+	T.ok(band.point.distance_to(b.camera.ground_point(p)) < 0.5, "at the press")
 
 
 func test_placed_units_are_drawn_at_once():
@@ -1240,26 +1266,33 @@ func test_morale_markers_and_hud_counts_follow_the_sim():
 	T.eq(b.view.banners_in_state(1) + b.view.banners_in_state(2), 0, "calm: no banner is amber or red")
 	var n := 0
 	var w := 0
+	var inf: Array[int] = [] # phase E Task 5: morale is the band's; the first infantry band breaks, the others waver
 	for u in b.sim.units:
-		if u.side == 0 and u.cls == "inf" and u.max_morale > 0.0:
-			if n < 6:
-				u.routed = true
-				u.morale = 0.0 # a routed unit with morale left would rally at once
+		if u.side == 0 and u.cls == "inf" and u.max_morale > 0.0 and not u.dead:
+			if not inf.has(u.band):
+				inf.append(u.band)
+			if u.band == inf[0]:
 				n += 1
 			else:
-				u.morale = u.max_morale * 0.3
 				w += 1
+	b.sim._build_grids()
+	for i in inf.size():
+		var bd: Dictionary = b.sim.sides[0].bands[inf[i]]
+		b.sim._set_morale(0, inf[i], 0.0 if i == 0 else bd.max_morale * 0.3)
 	b._slow_tick()
 	T.ok(b.view.banners_in_state(1) + b.view.banners_in_state(2) >= 1, "banners turn amber or red")
 	b._slow_tick()
 	var live := n + w # every living infantryman is routed or wavering
-	T.eq(b.hud.bar.card(1).state, 2 if n * 3 >= live else 1, "the infantry card shows the worst third")
-	for u in b.sim.units:
-		if u.side == 0 and u.cls == "inf":
-			u.routed = false
-			u.morale = u.max_morale
+	var worst := 0
+	for c in b.hud.bar.cards_in(1):
+		worst = maxi(worst, c.state)
+	T.eq(worst, 2, "a regiment of the infantry box is shown routed (its state is the band's own)")
+	T.ok(b.hud.bar.cards_in(1).any(func(c: UnitCard) -> bool: return c.state == 1) or inf.size() < 2, "and one of the others wavers")
+	b.sim._rally_band(0, inf[0])
+	for bi in inf:
+		b.sim._set_morale(0, bi, b.sim.sides[0].bands[bi].max_morale)
 	b._slow_tick()
-	T.eq(b.hud.bar.card(1).state, 0, "steady again")
+	T.ok(b.hud.bar.cards_in(1).all(func(c: UnitCard) -> bool: return c.state == 0), "steady again")
 
 
 ## Phase C Task 4: defending a town in battle, a right click on the wall-top (picked at the wall's height) is a wall
@@ -1287,7 +1320,7 @@ func test_right_click_on_the_wall_top_is_a_wall_order():
 			going += 1
 		elif u.on_wall:
 			up += 1
-		elif s.sides[s.defender].bands[u.band].anchor in s.doors:
+		elif s.sides[s.defender].bands[u.band].point in s.doors: # phase E Task 2: the order's point (the anchor marches)
 			by_door += 1
 	T.ok(going > 0, "infantry bound for the wall: %d" % going)
 	T.eq(going + up + by_door, ids.size(), "the rest hold by a door: %d" % by_door)
@@ -1296,3 +1329,88 @@ func test_right_click_on_the_wall_top_is_a_wall_order():
 	T.ok(wall.size() > 0, "the wall archers are in the selection")
 	right_click(screen_at(b, s.keep.pos))
 	T.ok(not s._wants_wall(s.units[wall[0]]), "a ground order: they come down")
+
+
+# ---------- phase E Task 8: Total War controls ----------
+
+
+func test_right_click_foe_attacks():
+	var b := start("field")
+	press(KEY_1)
+	var foe: SimUnit = null
+	for u in b.sim.units:
+		if u.side == 1 and not u.dead and u.band != -1:
+			foe = u
+			break
+	T.ok(foe != null, "a foe regiment")
+	b.camera.focus = foe.pos
+	right_click(screen_of(b, foe))
+	T.eq(b.sim.order_of(0, "inf"), BattleSim.Order.CHARGE, "the selection charges")
+	var tgt: int = b.sim.sides[0].bands[b.sim.units[b.selection[0]].band].target
+	T.ok(tgt >= 100000, "its mark is a foe regiment (side 1's band key)")
+	b.camera.focus = b.sim.sides[0].hero.pos
+	right_click(Vector2(900, 250))
+	T.eq(b.sim.order_of(0, "inf"), BattleSim.Order.HOLD, "a click on bare ground still holds")
+
+
+func test_double_click_runs():
+	var b := start("skirmish")
+	press(KEY_1)
+	var band: Dictionary = b.sim.sides[0].bands[b.sim.units[b.selection[0]].band]
+	right_click(Vector2(900, 250))
+	T.ok(not band.run, "one click: a walk")
+	right_click(Vector2(900, 250))
+	T.ok(band.run, "the second click within the double-click time: a run")
+	T.eq(b.sim.order_of(0, "inf"), BattleSim.Order.HOLD, "still a hold order")
+	press(KEY_F12)
+	T.ok(not band.run, "the run key toggles back to a walk")
+
+
+func test_box_takes_whole_regiments():
+	var b := start_field(0.25)
+	var u: SimUnit = null
+	for v in b.sim.units:
+		if v.side == 0 and not v.dead and v.band != -1 and v != b.sim.sides[0].hero:
+			u = v
+			break
+	b.camera.focus = u.pos
+	var p := screen_of(b, u)
+	var members := 0
+	for v in b.sim.units:
+		if v.side == 0 and not v.dead and v.band == u.band and v != b.sim.sides[0].hero:
+			members += 1
+	T.ok(members > 1, "the regiment has several men")
+	drag(p - Vector2(2, 2), p + Vector2(6, 6))
+	T.eq(b.selection.size(), members, "a box over one man picks his whole regiment")
+
+
+func test_right_drag_lays_regiments_along_the_line():
+	var b := start("field")
+	var at: Vector2 = b.camera.focus
+	b.selection.assign(b.sim.alive(0).filter(func(u: SimUnit) -> bool: return u.band != -1 and u != b.sim.sides[0].hero).map(func(u: SimUnit) -> int: return u.id))
+	var bands := {}
+	for id in b.selection:
+		bands[b.sim.units[id].band] = true
+	T.ok(bands.size() > 1, "several regiments selected")
+	var pa := screen_at(b, at + Vector2(-20, 0))
+	var pb := screen_at(b, at + Vector2(20, 0))
+	right_drag(pa, pb)
+	var anchors := {}
+	for bid: int in bands:
+		anchors[b.sim.sides[0].bands[bid].anchor.snapped(Vector2(0.01, 0.01))] = true
+	T.eq(anchors.size(), bands.size(), "each regiment has its own anchor on the line")
+
+
+func test_move_waiting_in_deployment():
+	var b: Battle = load("res://game/battle.tscn").instantiate()
+	vp.add_child(b)
+	var st: BattleSetup = load("res://tests/test_reinforcements.gd").new().setup(8, 60, 300) # the creator the cap tests use
+	b.start(st)
+	T.ok(b.deploying, "in deployment")
+	var first: int = b.sim.waiting(0)[0].id
+	var last: int = b.sim.waiting(0)[b.sim.waiting(0).size() - 1].id
+	T.ok(b.move_waiting(0, b.sim.waiting(0).size() - 1), "moved")
+	T.eq(b.sim.waiting(0)[b.sim.waiting(0).size() - 1].id, first, "the first now enters last")
+	T.ok(not b.move_waiting(-1, 0), "out of range")
+	b._deploy_done()
+	T.ok(not b.move_waiting(0, 1), "not after Start")

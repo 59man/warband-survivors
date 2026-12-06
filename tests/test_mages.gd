@@ -56,7 +56,7 @@ func test_every_spell_is_whole_and_has_its_mage() -> void:
 			T.ok(b.cls == "mage" or b.sub == "horn", "%s is a mage (or the Beasts' Horn-Caller, an infantry troop with a horn)" % u)
 	T.ok(GameData.SPELLS.mend.desc.contains("%d " % GameData.SPELLS.mend.targets), "mend desc names its targets")
 	T.ok(GameData.SPELLS.grave_fire.desc.contains("x%s" % _num(GameData.SPELLS.grave_fire.friendly)), "own share")
-	T.ok(GameData.SPELLS.grave_fire.desc.contains("-%d morale" % GameData.SPELLS.grave_fire.morale), "morale")
+	T.ok(GameData.SPELLS.ash_storm.desc.contains("-%s morale" % _num(GameData.SPELLS.ash_storm.morale)), "morale")
 	T.ok(GameData.SPELLS.rot.desc.contains("x%s" % _num(GameData.EFFECTS.rot.dmg)), "rot dmg")
 	T.ok(GameData.SPELLS.rot.desc.contains("x%s" % _num(GameData.EFFECTS.rot.dmg_taken)), "rot dmg_taken")
 
@@ -150,7 +150,7 @@ func test_grave_fire_hits_both_sides_in_the_circle_own_at_half() -> void:
 	var out := _at(s, "spearman", 0, 60) # 6.75 m off the centre
 	var behind := _at(s, "swarm", 1, 72) # own, between the mage and the foe: outside
 	var hp := [f1.hp, f2.hp, f3.hp, own.hp, out.hp, behind.hp]
-	var mo := f2.morale
+	var mo: float = s.sides[0].bands[f2.band].morale # phase E Task 5: morale on the band (each lone spearman one)
 	T.ok(_cast(s, m), "cast: 1 own against 3 foes")
 	var p := _power("corpse_candle")
 	T.near(f1.hp, hp[0] - p, 0.001, "the centre burns")
@@ -160,10 +160,10 @@ func test_grave_fire_hits_both_sides_in_the_circle_own_at_half() -> void:
 	T.eq(out.hp, hp[4], "outside the circle")
 	T.eq(behind.hp, hp[5], "own men in front of the foe are spared")
 	T.near(
-		f2.morale,
+		s.sides[0].bands[f2.band].morale,
 		mo - GameData.SPELLS.grave_fire.morale * GameData.MORALE.loss_scale,
 		0.001,
-		"each foe hit is shaken",
+		"each foe band hit is shaken once",
 	)
 	T.eq(m.cooldown, m.attack_time, "waits its attack time")
 

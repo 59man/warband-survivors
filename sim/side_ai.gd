@@ -8,6 +8,7 @@ const GATE_INFANTRY := 8.0 # metres inside the gate where the defenders' gate po
 const GATE_PLUG := 3.0 # and once the gate is broken, so the gap stays plugged
 const CAV_WAIT := 40.0 # metres outside the gate where attacking cavalry waits while the gate stands
 const RANGE_FRACTION := 0.8 # attacking ranged troops stand at this share of their reach from the gate
+const LINE: Array[String] = ["front", "back"] # the places a melee band aims for (_aim): the foe's foot and shooters, not riders
 
 
 ## Field battle without waves: _field (line, shoot first, good ground). A wave battle: every group charges. Siege: see
@@ -148,7 +149,7 @@ static func column_men(ladders: int, inf: int) -> int:
 	return mini(roundi(GameData.AI_LADDER_SHARE * inf), ladders * GameData.AI_LADDER_COLUMN)
 
 
-## HOLD at `point` once: a repeated HOLD would make a new band, and every unit would re-think, each second.
+## HOLD at `point` once: a repeated HOLD would lay the bands out again, and every unit would re-think, each second.
 static func _hold(sim: BattleSim, side: int, group: String, point: Vector2) -> void:
 	if sim.group_count(side, group) > 0 and sim.anchor_of(side, group).distance_to(point) > 0.5:
 		sim.give_order(side, group, BattleSim.Order.HOLD, point)
@@ -264,6 +265,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 			bank = Vector2.INF, # a river: where the archers stand on the bank
 			rest = Vector2.INF, # a river: where the holder's riders wait
 			cross = { }, # a river: the forcing side's groups that cross, {groups: [{k, ids, d, done}]}
+			braced = { }, # spear bands turned to face riders, out of the line (_brace)
 		}
 	var plan := s.plan
 	var stance: String = plan.stance
@@ -294,7 +296,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 		plan.stance = stance
 		plan.since = sim.time
 	if stance == "charge":
-		sim.give_order(side, "all", BattleSim.Order.CHARGE)
+		_charge_all(sim, side)
 		return
 	if river:
 		_river(sim, side, plan, own_c, own_reach)
@@ -327,7 +329,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 	var axis: Vector2 = plan.axis
 	var rear: Vector2 = plan.anchor - axis * (depth + GameData.AI_RANGED_BEHIND)
 	if stance == "engage":
-		_order_place(sim, side, "front", BattleSim.Order.CHARGE)
+		_aim(sim, side, inf, LINE)
 		_flank(sim, side, plan, inf, shape)
 		if not inf.is_empty(): # the ranged keep pace, behind the foremost of the infantry
 			var front := plan.anchor as Vector2
@@ -340,7 +342,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 			rear = front - axis * GameData.AI_RANGED_BEHIND
 		_hold_back(sim, side, rear, axis)
 		return
-	_hold_ids(sim, side, inf, plan.anchor, axis)
+	_hold_ids(sim, side, _brace(sim, side, plan, inf), plan.anchor, axis)
 	for g: String in GameData.class_of_place("front"):
 		var ids := sim.group_ids(side, g)
 		if sim.shape_of(side, g) != shape and not ids.is_empty():
@@ -368,6 +370,134 @@ static func _nearest_line(sim: BattleSim, side: int, p: Vector2) -> SimUnit:
 			best = u
 			best_d = d
 	return best if best != null else rider
+
+
+## The charge stance: every melee regiment attacks a band of the foe's line (_aim); shooters, mages and engines charge as a
+## group order does (BattleSim._aim gives each its nearest band; a mage or an engine picks its own marks).
+static func _charge_all(sim: BattleSim, side: int) -> void:
+	var melee: Array[int] = []
+	var rest: Array[int] = []
+	for id in sim.group_ids(side, "all"):
+		var u := sim.units[id]
+		if u.ranged or u.mage or u.engine:
+			rest.append(id)
+		else:
+			melee.append(id)
+	sim.order_units(side, rest, BattleSim.Order.CHARGE)
+	_aim(sim, side, melee, LINE)
+
+
+## Each band of `ids` attacks one foe band (BattleSim.attack), as a person picks a target per regiment. A band keeps a target
+## that still stands; the others take, in band id order, the nearest living, unrouted foe band of a troop class at one of
+## `places` (any foe band when none of those stands or `places` is empty), a band that k own bands already attack counting
+## (1 + AI_TARGET_SHARE x k) times further away: a line meets the foe's line band by band, not all one band. Engines are no
+## target; with none left the bands charge (BattleSim picks).
+static func _aim(sim: BattleSim, side: int, ids: Array[int], places: Array) -> void:
+	if ids.is_empty():
+		return
+	var foes := { } # band_key to [centre sum, men, of `places`], in unit id order
+	var preferred := false
+	for u in sim.units:
+		if u.side != side and not u.dead and not u.routed and u.band >= 0 and not u.structure and not u.engine:
+			var k := BattleSim.band_key(u)
+			if not foes.has(k):
+				foes[k] = [Vector2.ZERO, 0, places.is_empty() or GameData.place_of(u.cls) in places]
+				preferred = preferred or foes[k][2]
+			foes[k][0] += u.pos
+			foes[k][1] += 1
+	if foes.is_empty():
+		sim.order_units(side, ids, BattleSim.Order.CHARGE)
+		return
+	var mine := { } # own band to [centre sum, men, ids]
+	for id in ids:
+		var b := sim.units[id].band
+		if not mine.has(b):
+			var none: Array[int] = []
+			mine[b] = [Vector2.ZERO, 0, none]
+		mine[b][0] += sim.units[id].pos
+		mine[b][1] += 1
+		mine[b][2].append(id)
+	var order: Array = mine.keys()
+	order.sort()
+	var bands := sim.sides[side].bands
+	var taken := { } # foe band_key to own bands attacking it
+	var free: Array[int] = []
+	for b: int in order:
+		if bands[b].order == BattleSim.Order.CHARGE and foes.has(bands[b].target):
+			taken[bands[b].target] = taken.get(bands[b].target, 0) + 1
+		else:
+			free.append(b)
+	for b in free:
+		var c: Vector2 = mine[b][0] / mine[b][1]
+		var best := -1
+		var best_d := INF
+		for k: int in foes:
+			if preferred and not foes[k][2]:
+				continue
+			var d: float = c.distance_to(foes[k][0] / foes[k][1]) * (1.0 + GameData.AI_TARGET_SHARE * taken.get(k, 0))
+			if d < best_d:
+				best = k
+				best_d = d
+		sim.attack(side, mine[b][2], best)
+		taken[best] = taken.get(best, 0) + 1
+
+
+## Holding foot bands of `inf` whose troop is braced (`brace`, spears) against foe riders (a band of the flank place that does
+## not shoot) within AI_BRACE_RANGE of the band's centre and nearer than any other foe band (a band the foe's foot comes at
+## keeps facing it), outside AI_BRACE_TURN of its ordered facing: it holds where it stands, turned to face them (a person's
+## hold order with a facing), and stays out of the line (`plan.braced`) until that no longer holds, then rejoins it.
+## Returns `inf` without the braced bands' men (the line's HOLD).
+## ponytail: the line closes up round a braced band (lay_bands centres the rest); keep its slot if the gap matters.
+static func _brace(sim: BattleSim, side: int, plan: Dictionary, inf: Array[int]) -> Array[int]:
+	var riders: Array[Vector2] = []
+	var others: Array[Vector2] = []
+	var sum := { } # foe band_key to [centre sum, men, riders]
+	for u in sim.units:
+		if u.side != side and not u.dead and not u.routed and u.band >= 0 and not u.structure and not u.engine:
+			var k := BattleSim.band_key(u)
+			if not sum.has(k):
+				sum[k] = [Vector2.ZERO, 0, not u.ranged and GameData.place_of(u.cls) == "flank"]
+			sum[k][0] += u.pos
+			sum[k][1] += 1
+	for k: int in sum:
+		(riders if sum[k][2] else others).append(sum[k][0] / sum[k][1])
+	var braced: Dictionary = plan.get("braced", { })
+	plan.braced = braced
+	if riders.is_empty() and braced.is_empty():
+		return inf
+	var mine := { } # own band to [centre sum, men, ids]
+	for id in inf:
+		var b := sim.units[id].band
+		if not mine.has(b):
+			var none: Array[int] = []
+			mine[b] = [Vector2.ZERO, 0, none]
+		mine[b][0] += sim.units[id].pos
+		mine[b][1] += 1
+		mine[b][2].append(id)
+	var line: Array[int] = []
+	for b: int in mine:
+		var band: Dictionary = sim.sides[side].bands[b]
+		var c: Vector2 = mine[b][0] / mine[b][1]
+		var near := Vector2.INF
+		if GameData.UNITS[band.key].get("brace", false):
+			for r in riders:
+				if c.distance_to(r) <= GameData.AI_BRACE_RANGE and c.distance_to(r) < c.distance_to(near):
+					near = r
+			for o in others:
+				if c.distance_to(o) <= c.distance_to(near):
+					near = Vector2.INF
+					break
+		var dir := c.direction_to(near) if near != Vector2.INF else Vector2.ZERO
+		var turn: bool = near != Vector2.INF and band.goal_facing.dot(dir) < GameData.AI_BRACE_TURN
+		if near == Vector2.INF or not (turn or braced.has(b)):
+			braced.erase(b)
+			line.append_array(mine[b][2])
+			continue
+		braced[b] = true
+		if turn:
+			sim.order_units(side, mine[b][2], BattleSim.Order.HOLD, c, dir)
+	line.sort()
+	return line
 
 
 ## The next stance of the field plan (see _field). Charge is final: a line that closed does not form again.
@@ -560,8 +690,8 @@ static func _flank(
 				var gap: float = sim.units[id].pos.distance_to(t.pos) - sim.units[id].radius - t.radius
 				touching += 1 if gap <= GameData.AI_ENGAGED_GAP else 0
 		plan.flank = touching >= GameData.AI_FLANK_ENGAGED * inf.size() or _foe_near(sim, side, cav)
-	if plan.flank:
-		sim.order_units(side, cav, BattleSim.Order.CHARGE)
+	if plan.flank: # into the foe's line (its end band, from the wing: a flank), or the foe riders that came at them
+		_aim(sim, side, cav, [] if _foe_near(sim, side, cav) else LINE)
 		return
 	if rest != Vector2.INF: # a river: no wing across the water, the riders wait where they are told
 		_hold_ids(sim, side, cav, rest, plan.axis)
@@ -570,7 +700,7 @@ static func _flank(
 	if w == Vector2.INF:
 		plan.wing = Vector2.INF
 		if plan.stance == "engage":
-			sim.order_units(side, cav, BattleSim.Order.CHARGE)
+			_aim(sim, side, cav, LINE)
 		else:
 			_wings(sim, side, plan, cav, inf.size(), shape)
 		return
@@ -579,6 +709,7 @@ static func _flank(
 		w = prev
 	plan.wing = w
 	_hold_ids(sim, side, cav, w, w.direction_to(sim.nearest_enemy(side, w).pos))
+	sim.set_run(side, cav, true) # phase E: bands walk by default; the riders ride round to the wing
 
 
 ## Mounted shooters (ranged troops of the flank place: centaurs) do not wait at the wing: they charge from the first second,
@@ -623,8 +754,8 @@ static func _wings(sim: BattleSim, side: int, plan: Dictionary, cav: Array[int],
 		)
 
 
-## HOLD `ids` at `point` facing `facing`, unless every one of them already holds there (a repeated HOLD would make a new
-## band and every unit would re-think, each second).
+## HOLD `ids` at `point` facing `facing`, unless every one of them already holds there (a repeated HOLD would lay the
+## bands out again and every unit would re-think, each second).
 static func _hold_ids(
 	sim: BattleSim,
 	side: int,
@@ -640,7 +771,7 @@ static func _hold_ids(
 	var bands := sim.sides[side].bands
 	for id in ids:
 		var b: Dictionary = bands[sim.units[id].band]
-		if b.order != BattleSim.Order.HOLD or b.anchor.distance_to(p) > 0.5:
+		if b.order != BattleSim.Order.HOLD or b.point.distance_to(p) > 0.5:
 			sim.order_units(side, ids, BattleSim.Order.HOLD, point, facing, width)
 			return
 
@@ -708,6 +839,8 @@ static func _river(
 			maxi(1, floori(gap.size.y / GameData.SHAPES.line.file)),
 		)
 	_hold_back(sim, side, plan.bank, toward)
+	if plan.stance == "force": # phase E: bands walk by default; the archers run to the bank to cover the crossing in time
+		sim.set_run(side, sim.place_ids(side, "back"), true)
 	if _foe_on_bank(sim, side, b):
 		_flank(sim, side, plan, inf, "line", plan.rest)
 	else: # nobody has come over: the riders never chase across the water, they go back to wait
@@ -753,7 +886,39 @@ static func _posts(sim: BattleSim, plan: Dictionary, b: int, inf: Array[int]) ->
 		)
 		plan.posts.append({ k = k, ids = sorted.slice(from, to) })
 		from = to
+	_whole_bands(sim, plan.posts)
 	return plan.posts
+
+
+## Phase E: an order moves whole regiments, so each band goes wholly to the post ({k, ids}) that drew most of its men (the
+## first on a tie); a post may end up with none. ponytail: Task 7 gives the computer its regiment plans.
+static func _whole_bands(sim: BattleSim, posts: Array) -> void:
+	var count := { } # band to [men per post]
+	for i in posts.size():
+		for id: int in posts[i].ids:
+			var b := sim.units[id].band
+			if not count.has(b):
+				count[b] = []
+				count[b].resize(posts.size())
+				count[b].fill(0)
+			count[b][i] += 1
+	var post_of := { }
+	for b: int in count:
+		var best := 0
+		for i in posts.size():
+			if count[b][i] > count[b][best]:
+				best = i
+		post_of[b] = best
+	var all: Array[int] = []
+	for p: Dictionary in posts:
+		all.append_array(p.ids)
+	all.sort()
+	for i in posts.size():
+		var ids: Array[int] = []
+		for id in all:
+			if post_of[sim.units[id].band] == i:
+				ids.append(id)
+		posts[i].ids = ids
 
 
 ## `plan.bank` (the archers' block) and `plan.rest` (the riders), made once. The archers stand 0.8 x `reach` back from the
@@ -833,14 +998,19 @@ static func _river_cross(
 	for g: Dictionary in plan.cross.groups:
 		var going: Array[int] = []
 		var over: Array[int] = []
+		var wet := { } # phase E: a band (a regiment) is over once most of its men are; band to men across minus not
 		for id: int in g.ids:
 			if live.has(id) and not g.done.has(id):
-				if _across(sim, sim.units[id], b):
+				var bd := sim.units[id].band
+				wet[bd] = wet.get(bd, 0) + (1 if _across(sim, sim.units[id], b) else -1)
+		for id: int in g.ids:
+			if live.has(id) and not g.done.has(id):
+				if wet[sim.units[id].band] > 0:
 					g.done[id] = true
 					over.append(id)
 				else:
 					going.append(id)
-		sim.order_units(side, over, BattleSim.Order.CHARGE)
+		_aim(sim, side, over, LINE)
 		_hold_ids(sim, side, going, sim.crossing_mouth(g.k, -b, g.d), toward)
 	var point: Vector2 = plan.bank
 	var front: SimUnit = null # the foremost infantryman, once across: the archers follow 6 m behind him over dry ground
@@ -881,6 +1051,7 @@ static func _force_posts(sim: BattleSim, plan: Dictionary, b: int, inf: Array[in
 	var n := floori(inf.size() * GameData.AI_FORD_SHARE)
 	plan.posts.append({ k = k_ford, ids = sorted.slice(0, n) })
 	plan.posts.append({ k = k_bridge, ids = sorted.slice(n) })
+	_whole_bands(sim, plan.posts)
 	return plan.posts
 
 

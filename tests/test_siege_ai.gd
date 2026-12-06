@@ -84,7 +84,7 @@ func test_riders_wait_outside_while_the_gate_stands() -> void:
 	var c := s.gate_rect.get_center()
 	for i in 900:
 		s.step()
-		if i % 30 == 29:
+		if i % 30 == 29 and i >= 89: # phase E Task 2: they start 20 m from the gate and walk to the post, 3 s, not 1
 			for u in living(s, 0, "cav"):
 				T.ok(
 					u.pos.distance_to(c) >= 30.0 and not s.inner.has_point(u.pos),
@@ -248,10 +248,8 @@ func test_defence_attacker_climbs_within_60_s() -> void:
 	for u in s.units: # the dead too: the wall's first volley falls in the same step
 		if u.side != att or u.cls != "inf" or u.band == -1:
 			continue
-		var b: Dictionary = s.sides[att].bands[u.band]
-		for k in 2:
-			if b.order == BattleSim.Order.HOLD and b.anchor.distance_to(s._foot(k)) < 1.0:
-				at_foot[k] += 1
+		if u.column >= 0: # phase E Task 2: a column is per man (he stays in his regiment)
+			at_foot[u.column] += 1
 	T.eq(
 		at_foot[0] + at_foot[1],
 		SideAI.column_men(2, inf),

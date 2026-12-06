@@ -6,6 +6,15 @@ extends RefCounted
 const TOWN := 3 # Duskhallow: Dead, a town, wall 1 (as test_campaign_siege)
 
 
+## Sets one key's men of army `i`, keeping the other keys (phase E: campaign armies hold regiments).
+func _set_army_key(c: Campaign, i: int, key: String, n: int) -> void:
+	var u := Regiments.counts(c.state.armies[i].regiments)
+	u[key] = n
+	if n <= 0:
+		u.erase(key)
+	c.state.armies[i].regiments = c.state.new_regiments(u)
+
+
 ## A siege of the town (wall level `walls`, gate `gate_hp` campaign hit points); side 0 attacks, side 1 holds it.
 func siege(
 	attackers: Dictionary,
@@ -226,7 +235,7 @@ func test_an_army_with_a_ram_may_assault_at_once() -> void:
 	for f: Dictionary in c.state.factions:
 		f.gold = 1000000
 	c.state.armies[0].node = 9
-	c.state.armies[0].units["ram"] = 1
+	_set_army_key(c, 0, "ram", 1)
 	T.eq(c.move_army(0, TOWN).get("kind"), "siege_started", "a siege")
 	T.eq(c.ladders(TOWN), 0, "no ladders yet")
 	T.ok(c.can_assault(TOWN), "the ram breaks the walls")
@@ -259,7 +268,7 @@ func test_a_ram_alone_may_not_assault() -> void:
 	var id := c.add_army(0, 9, { ram = 1 })
 	T.eq(c.move_army(id, TOWN).get("kind"), "siege_started", "a siege")
 	T.ok(not c.can_assault(TOWN), "no men beside it")
-	c.state.armies[c.army_index(id)].units["spearman"] = 1
+	_set_army_key(c, c.army_index(id), "spearman", 1)
 	T.ok(c.can_assault(TOWN), "one man is enough")
 
 
@@ -273,7 +282,10 @@ func test_engines_keep_their_count_and_their_blow_scales_with_the_battle_size() 
 		st.sides = [{ units = { ram = 1, spearman = 100 } }, { units = { spearman = 100 } }]
 		var got := st.scale_units(size, 100000)
 		T.eq(st.sides[0].units.ram, 1, "one ram at size %.2f" % got)
-		T.eq(st.sides[0].units.spearman, maxi(1, floori(100 * got)), "men scale")
+		var men := 0 # phase E Task 2 (Ruling 10): each regiment scales, at least 1 man (100 are two of 50)
+		for r in Regiments.split("spearman", 100):
+			men += maxi(1, floori(r.men * got))
+		T.eq(st.sides[0].units.spearman, men, "men scale")
 		var s := siege({ ram = 1 }, { swarm = 1 }, "ai")
 		var bare := first(s, "ram").gate_mult
 		st = BattleSetup.new()

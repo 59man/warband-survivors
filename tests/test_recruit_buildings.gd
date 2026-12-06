@@ -19,6 +19,16 @@ func _rich(buildings: Dictionary) -> Campaign:
 	return c
 
 
+## Sets `city`'s whole garrison from unit counts (phase E: they become regiments).
+func _garrison(c: Campaign, city: int, counts: Dictionary) -> void:
+	c.state.cities[city].garrison_regiments = c.state.new_regiments(counts)
+
+
+## The men per key of a regiment list.
+func _counts(regs: Array) -> Dictionary:
+	return Regiments.counts(regs)
+
+
 func test_every_hired_unit_names_its_building() -> void:
 	for f in GameData.FACTIONS:
 		for tier: Array in GameData.FACTIONS[f].recruits:
@@ -63,17 +73,18 @@ func test_same_sets_at_equivalent_buildings() -> void:
 
 func test_promotion_needs_barracks_two() -> void:
 	var c := _rich({ barracks = 1, range = 2, stable = 2 })
-	c.state.cities[0].garrison = { recruit = 20 }
-	T.eq(c.promote(0, "recruit", 10), 0, "range and stable do not promote")
+	_garrison(c, 0, { recruit = 20 })
+	var rid: int = c.state.cities[0].garrison_regiments[0].id
+	T.ok(not c.promote(0, rid), "range and stable do not promote")
 	c.state.cities[0].buildings.barracks = 2
-	T.eq(c.promote(0, "recruit", 10), 10, "barracks 2 does")
+	T.ok(c.promote(0, rid), "barracks 2 does")
 
 
 ## A version 3 file as SaveGame.save writes it (to_dict minus the army `leader`), barracks 2 and no range or stable.
 func test_old_save_keeps_its_troops() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[0].buildings = { keep = 2, barracks = 2, market = 1, wall = 1 }
-	c.state.cities[0].garrison = { recruit = 60, hunter = 40, squire = 20 }
+	_garrison(c, 0, { recruit = 60, hunter = 40, squire = 20 })
 	var d := c.state.to_dict()
 	for a: Dictionary in d.armies:
 		a.erase("leader")
@@ -85,10 +96,10 @@ func test_old_save_keeps_its_troops() -> void:
 	)
 	var got := SaveGame.load_slot("slot1", DIR)
 	T.eq(got.error, "", "loads")
-	T.eq(got.state.cities[0].garrison, c.state.cities[0].garrison, "garrison unchanged")
+	T.eq(_counts(got.state.cities[0].garrison_regiments), _counts(c.state.cities[0].garrison_regiments), "garrison unchanged")
 	T.eq(got.state.cities[0].buildings, c.state.cities[0].buildings, "buildings unchanged")
 	for i in c.state.armies.size():
-		T.eq(got.state.armies[i].units, c.state.armies[i].units, "army %d unchanged" % i)
+		T.eq(Regiments.counts(got.state.armies[i].regiments), Regiments.counts(c.state.armies[i].regiments), "army %d unchanged" % i)
 	var g := Campaign.new()
 	g.state = got.state
 	T.eq(g.can_recruit(0, "hunter"), "Needs range level 1", "it must build a range to hire more")
@@ -141,13 +152,15 @@ func test_sanctum_hires_the_mages_by_level() -> void:
 	T.eq(c.can_recruit(2, "rot_cantor"), "", "and the Rot Cantor")
 	T.eq(c.can_recruit(0, "ram"), "Needs siege workshop level 1", "the sanctum builds no rams")
 	var gold: int = c.state.factions[0].gold
+	var size := Regiments.size_of("lamp_sister")
 	T.ok(c.recruit(0, "lamp_sister"), "hired")
-	T.eq(c.state.cities[0].garrison.lamp_sister, 2, "a batch of 2")
-	T.eq(gold - c.state.factions[0].gold, 120, "2 x 60 g")
+	T.eq(_counts(c.state.cities[0].garrison_regiments).get("lamp_sister", 0), size, "one whole regiment of %d (was a batch of 2)" % size)
+	T.eq(gold - c.state.factions[0].gold, GameData.UNITS.lamp_sister.cost * size, "cost x size (was 2 x 60 g)")
 	gold = c.state.factions[1].gold
+	size = Regiments.size_of("rot_cantor")
 	T.ok(c.recruit(2, "rot_cantor"), "the Dead hire too")
-	T.eq(c.state.cities[2].garrison.rot_cantor, 2, "a batch of 2")
-	T.eq(gold - c.state.factions[1].gold, 160, "2 x 80 g")
+	T.eq(_counts(c.state.cities[2].garrison_regiments).get("rot_cantor", 0), size, "one whole regiment of %d (was a batch of 2)" % size)
+	T.eq(gold - c.state.factions[1].gold, GameData.UNITS.rot_cantor.cost * size, "cost x size (was 2 x 80 g)")
 
 
 func test_workshop_hires_rams_one_at_a_time_and_sappers_by_ten() -> void:
@@ -159,18 +172,21 @@ func test_workshop_hires_rams_one_at_a_time_and_sappers_by_ten() -> void:
 	T.eq(c.can_recruit(2, "gravedigger"), "", "workshop 1: the Gravedigger")
 	T.eq(c.can_recruit(2, "ram"), "Not available here", "the Dead have no ram")
 	var gold: int = c.state.factions[0].gold
+	var size := Regiments.size_of("ram")
 	T.ok(c.recruit(0, "ram"), "ram hired")
-	T.eq(c.state.cities[0].garrison.ram, 1, "a batch of 1")
-	T.eq(gold - c.state.factions[0].gold, 150, "150 g")
+	T.eq(_counts(c.state.cities[0].garrison_regiments).get("ram", 0), size, "one whole engine regiment of %d (was a batch of 1)" % size)
+	T.eq(gold - c.state.factions[0].gold, GameData.UNITS.ram.cost * size, "cost x size (was 150 g)")
 	gold = c.state.factions[1].gold
+	size = Regiments.size_of("gravedigger")
 	T.ok(c.recruit(2, "gravedigger"), "diggers hired")
-	T.eq(c.state.cities[2].garrison.gravedigger, CampaignData.RECRUIT_BATCH, "a batch of ten")
-	T.eq(gold - c.state.factions[1].gold, 120, "10 x 12 g")
+	T.eq(_counts(c.state.cities[2].garrison_regiments).get("gravedigger", 0), size, "one whole sapper regiment of %d (was a batch of ten)" % size)
+	T.eq(gold - c.state.factions[1].gold, GameData.UNITS.gravedigger.cost * size, "cost x size (was 10 x 12 g)")
 
 
 func test_a_mage_batch_needs_the_gold_of_the_batch() -> void:
 	var c := _rich({ sanctum = 1 })
-	c.state.factions[0].gold = 119
-	T.eq(c.can_recruit(0, "lamp_sister"), "Not enough gold", "2 x 60 = 120")
-	c.state.factions[0].gold = 120
-	T.eq(c.can_recruit(0, "lamp_sister"), "", "120 is enough")
+	var price: int = GameData.UNITS.lamp_sister.cost * Regiments.size_of("lamp_sister")
+	c.state.factions[0].gold = price - 1
+	T.eq(c.can_recruit(0, "lamp_sister"), "Not enough gold", "one gold short of a whole regiment (%d)" % price)
+	c.state.factions[0].gold = price
+	T.eq(c.can_recruit(0, "lamp_sister"), "", "%d is enough" % price)

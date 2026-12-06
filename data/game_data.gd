@@ -1,7 +1,7 @@
 class_name GameData
 ## All balance numbers, in metres and seconds (legacy pixel values / 20). Change stats only here.
 ## cls: hero / structure / a CLASSES key. charge = first-hit multiplier after a run of CHARGE_RUN metres.
-## cost = hire price, recruit = the building and level that hire it ({ building, level }; none = not hired), upkeep = gold a turn per 10 troops of the type (about 0.4 % of a troop's hire price a turn; every troop has it, the hero and the structures none; Campaign.upkeep), food = how much of a troop it counts for the support (default 1; Campaign.feed), up = promotion price per troop (the same for every choice), next = the units it promotes to, a list: one Promote plate per choice (phase 7 Ruling 7; the target's `tier` decides the barracks level it needs, Campaign.promote), icon = its ink picture (InkIcons.KINDS).
+## cost = hire price, recruit = the building and level that hire it ({ building, level }; none = not hired), upkeep = gold a turn per 10 troops of the type (about 0.4 % of a troop's hire price a turn; every troop has it, the hero and the structures none; Campaign.upkeep), food = how much of a troop it counts for the support (default 1; Campaign.feed), up = promotion price per troop (the same for every choice), next = the units it promotes to, a list: one Promote plate per choice (phase 7 Ruling 7; the target's `tier` decides the barracks level it needs, Campaign.promote), icon = its ink picture, "<base>_<detail>" (UnitIcons.BASES: a promotion shares the base of the troop it comes from, every troop has its own detail).
 ## armour = 0 to 3, pierce = 0 to 3 (default 0 both; GameData.armour_factor, ARMOUR_STEP): the troop's own, the smithy adds to it
 ## (CampaignData.BUILDINGS.smithy.armour, added in battle to every troop and the Captain of its faction).
 ## sub = the troop's job inside its class (levy, spear, bow, horse, heavy ...), tier = 1 hired, 2 and 3 by promotion (phase 7 Rulings 5 and 6; rule code asks the trait fields below, never `sub`).
@@ -29,7 +29,7 @@ const UNITS := {
 	},
 	"recruit": {
 		name = "Recruit",
-		icon = "sword",
+		icon = "helm_cap",
 		faction = "humans",
 		cls = "inf",
 		sub = "levy",
@@ -50,7 +50,7 @@ const UNITS := {
 	},
 	"spearman": {
 		name = "Spearman",
-		icon = "spear",
+		icon = "helm_spear",
 		faction = "humans",
 		cls = "inf",
 		sub = "spear",
@@ -71,7 +71,7 @@ const UNITS := {
 	},
 	"hunter": {
 		name = "Hunter",
-		icon = "bow",
+		icon = "bow_short",
 		faction = "humans",
 		cls = "rng",
 		sub = "bow",
@@ -94,7 +94,7 @@ const UNITS := {
 	},
 	"archer": {
 		name = "Archer",
-		icon = "arrows",
+		icon = "bow_quiver",
 		faction = "humans",
 		cls = "rng",
 		sub = "bow",
@@ -115,7 +115,7 @@ const UNITS := {
 	},
 	"squire": {
 		name = "Squire",
-		icon = "helm",
+		icon = "horse_plain",
 		faction = "humans",
 		cls = "cav",
 		sub = "horse",
@@ -136,7 +136,7 @@ const UNITS := {
 	},
 	"rider": {
 		name = "Rider",
-		icon = "lance",
+		icon = "horse_lance",
 		faction = "humans",
 		cls = "cav",
 		sub = "heavy",
@@ -155,7 +155,7 @@ const UNITS := {
 	},
 	"swordsman": {
 		name = "Swordsman",
-		icon = "sword",
+		icon = "helm_sword",
 		faction = "humans",
 		cls = "inf",
 		sub = "sword",
@@ -175,11 +175,12 @@ const UNITS := {
 	},
 	"halberdier": {
 		name = "Halberdier",
-		icon = "halberd",
+		icon = "helm_halberd",
 		faction = "humans",
 		cls = "inf",
 		sub = "spear",
 		tier = 3,
+		regiment = 40, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		brace = true,
 		vs = { cav = 1.25 },
 		hp = 150.0,
@@ -196,7 +197,7 @@ const UNITS := {
 	},
 	"crossbowman": {
 		name = "Crossbowman",
-		icon = "crossbow",
+		icon = "bow_cross",
 		faction = "humans",
 		cls = "rng",
 		sub = "crossbow",
@@ -217,11 +218,12 @@ const UNITS := {
 	},
 	"longbowman": {
 		name = "Longbowman",
-		icon = "arrows",
+		icon = "bow_long",
 		faction = "humans",
 		cls = "rng",
 		sub = "bow",
 		tier = 3,
+		regiment = 40, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		hp = 60.0,
 		dmg = 15.0,
 		reach = 90.0,
@@ -237,7 +239,7 @@ const UNITS := {
 	},
 	"outrider": {
 		name = "Outrider",
-		icon = "helm",
+		icon = "horse_javelin",
 		faction = "humans",
 		cls = "cav",
 		sub = "light",
@@ -255,11 +257,12 @@ const UNITS := {
 	},
 	"knight": {
 		name = "Knight",
-		icon = "lance",
+		icon = "horse_barded",
 		faction = "humans",
 		cls = "cav",
 		sub = "heavy",
 		tier = 3,
+		regiment = 30, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		hp = 140.0,
 		dmg = 22.0,
 		reach = 1.6,
@@ -274,11 +277,12 @@ const UNITS := {
 	},
 	"swarm": {
 		name = "Ghoul",
-		icon = "skull",
+		icon = "skull_ghoul",
 		faction = "dead",
 		cls = "inf",
 		sub = "swarm",
 		tier = 1,
+		regiment = 120, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		hp = 18.0,
 		dmg = 4.0,
 		reach = 1.0,
@@ -296,7 +300,7 @@ const UNITS := {
 	},
 	"charger": {
 		name = "Charger",
-		icon = "tusks",
+		icon = "bonehorse_bare",
 		faction = "dead",
 		cls = "cav",
 		sub = "horse",
@@ -319,7 +323,7 @@ const UNITS := {
 	},
 	"shooter": {
 		name = "Hexer",
-		icon = "eye",
+		icon = "ribbow_hex",
 		faction = "dead",
 		cls = "rng",
 		sub = "bolt",
@@ -342,7 +346,7 @@ const UNITS := {
 	},
 	"ossuary_guard": {
 		name = "Ossuary Guard",
-		icon = "shield",
+		icon = "skull_shield",
 		faction = "dead",
 		cls = "inf",
 		sub = "sword",
@@ -363,7 +367,7 @@ const UNITS := {
 	},
 	"gravebow": {
 		name = "Gravebow",
-		icon = "bow",
+		icon = "ribbow_tall",
 		faction = "dead",
 		cls = "rng",
 		sub = "bow",
@@ -385,7 +389,7 @@ const UNITS := {
 	},
 	"barrow_rider": {
 		name = "Barrow Rider",
-		icon = "tusks",
+		icon = "bonehorse_lance",
 		faction = "dead",
 		cls = "cav",
 		sub = "heavy",
@@ -405,7 +409,7 @@ const UNITS := {
 	},
 	"lamp_sister": {
 		name = "Lamp Sister",
-		icon = "lantern",
+		icon = "staff_lamp",
 		faction = "humans",
 		cls = "mage",
 		sub = "healer",
@@ -427,7 +431,7 @@ const UNITS := {
 	},
 	"chaplain": {
 		name = "Lantern Chaplain",
-		icon = "candle",
+		icon = "staff_candle",
 		faction = "humans",
 		cls = "mage",
 		sub = "support",
@@ -450,7 +454,7 @@ const UNITS := {
 	},
 	"corpse_candle": {
 		name = "Corpse-Candle",
-		icon = "flame",
+		icon = "staff_grave",
 		faction = "dead",
 		cls = "mage",
 		sub = "area",
@@ -474,14 +478,14 @@ const UNITS := {
 	},
 	"rot_cantor": {
 		name = "Rot Cantor",
-		icon = "roteye",
+		icon = "staff_rot",
 		faction = "dead",
 		cls = "mage",
 		sub = "curse",
 		tier = 1, # hired (Ruling 6: tier 1 is hired); mages are never promoted
 		spell = "rot",
 		hp = 30.0,
-		dmg = 80.0,
+		dmg = 250.0, # phase E Task 11 mage_check (regiments): 80 2/5, 110 and 150 2/5, 250 3/5
 		reach = 45.0,
 		min_reach = 4.0,
 		melee_dmg = 2.0,
@@ -498,7 +502,7 @@ const UNITS := {
 	},
 	"ram": {
 		name = "Ram",
-		icon = "ram",
+		icon = "engine_ram",
 		faction = "humans",
 		cls = "siege",
 		sub = "engine",
@@ -522,7 +526,7 @@ const UNITS := {
 	},
 	"mangonel": { # phase 7 Ruling 13: shoots only the foe's towers (the nearest first), then its gate; never a troop
 		name = "Mangonel",
-		icon = "ram",
+		icon = "engine_catapult",
 		faction = "humans",
 		cls = "siege",
 		sub = "engine",
@@ -543,7 +547,7 @@ const UNITS := {
 	},
 	"gravedigger": {
 		name = "Gravedigger",
-		icon = "shovel",
+		icon = "spade_grave",
 		faction = "dead",
 		cls = "siege",
 		sub = "sapper",
@@ -567,7 +571,7 @@ const UNITS := {
 	# campaign = false); their `recruit` buildings are stand-ins until phase 8 gives them their own.
 	"brute": {
 		name = "Tusk Brute",
-		icon = "sword",
+		icon = "boar_plain",
 		faction = "beasts",
 		cls = "inf",
 		sub = "beast",
@@ -588,7 +592,7 @@ const UNITS := {
 	},
 	"gorehorn": {
 		name = "Gorehorn",
-		icon = "charge",
+		icon = "boar_horned",
 		faction = "beasts",
 		cls = "inf",
 		sub = "shock",
@@ -606,7 +610,7 @@ const UNITS := {
 	},
 	"bramblehide": {
 		name = "Bramblehide",
-		icon = "spear",
+		icon = "boar_thorn",
 		faction = "beasts",
 		cls = "inf",
 		sub = "guard",
@@ -626,11 +630,12 @@ const UNITS := {
 	},
 	"colossus": {
 		name = "Horned Colossus",
-		icon = "skull",
+		icon = "giant_horned",
 		faction = "beasts",
 		cls = "inf",
 		sub = "monster",
 		tier = 1, # hired; never promoted
+		regiment = 1, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		cleave = 3,
 		hp = 1800.0,
 		dmg = 60.0,
@@ -650,7 +655,7 @@ const UNITS := {
 	},
 	"centaur": {
 		name = "Centaur Skirmisher",
-		icon = "arrows",
+		icon = "centaur_javelin",
 		faction = "beasts",
 		cls = "cav",
 		sub = "centaur",
@@ -673,7 +678,7 @@ const UNITS := {
 	},
 	"centaur_lancer": {
 		name = "Centaur Lancer",
-		icon = "lance",
+		icon = "centaur_lance",
 		faction = "beasts",
 		cls = "cav",
 		sub = "heavy",
@@ -694,7 +699,7 @@ const UNITS := {
 	},
 	"centaur_bow": {
 		name = "Centaur Bowman",
-		icon = "bow",
+		icon = "centaur_bow",
 		faction = "beasts",
 		cls = "cav",
 		sub = "centaur",
@@ -713,11 +718,12 @@ const UNITS := {
 	},
 	"stampede_lord": {
 		name = "Stampede Lord",
-		icon = "banner",
+		icon = "centaur_banner",
 		faction = "beasts",
 		cls = "cav",
 		sub = "heavy",
 		tier = 3,
+		regiment = 30, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		hp = 190.0,
 		dmg = 26.0,
 		reach = 1.8,
@@ -732,7 +738,7 @@ const UNITS := {
 	},
 	"war_hound": {
 		name = "War-Hound",
-		icon = "tusks",
+		icon = "hound_war",
 		faction = "beasts",
 		cls = "cav",
 		sub = "pack",
@@ -752,7 +758,7 @@ const UNITS := {
 	},
 	"horn_caller": {
 		name = "Horn-Caller",
-		icon = "war_cry",
+		icon = "horn_blast",
 		faction = "beasts",
 		cls = "inf", # not a mage: it stands in the line and blows its horn (`spell` war_horn, a buff)
 		sub = "horn",
@@ -777,7 +783,7 @@ const UNITS := {
 	# martyr = a Zealot-line troop: an Ember Mother's heal takes its share from the nearest one (SPELLS.ember_mend sacrifice).
 	"zealot": {
 		name = "Zealot",
-		icon = "sword",
+		icon = "cowl_torch",
 		faction = "cult",
 		cls = "inf",
 		sub = "fanatic",
@@ -799,7 +805,7 @@ const UNITS := {
 	},
 	"flagellant": {
 		name = "Flagellant",
-		icon = "charge",
+		icon = "cowl_scourge",
 		faction = "cult",
 		cls = "inf",
 		sub = "fanatic",
@@ -820,7 +826,7 @@ const UNITS := {
 	},
 	"ashguard": {
 		name = "Ashguard",
-		icon = "shield",
+		icon = "cowl_shield",
 		faction = "cult",
 		cls = "inf",
 		sub = "sword",
@@ -840,11 +846,12 @@ const UNITS := {
 	},
 	"pyre_warden": {
 		name = "Pyre Warden",
-		icon = "halberd",
+		icon = "cowl_pyre",
 		faction = "cult",
 		cls = "inf",
 		sub = "fanatic",
 		tier = 3,
+		regiment = 40, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		martyr = true,
 		vs = { inf = 1.2 },
 		hp = 110.0,
@@ -861,7 +868,7 @@ const UNITS := {
 	},
 	"slinger": {
 		name = "Ash Slinger",
-		icon = "arrows",
+		icon = "cowl_sling",
 		faction = "cult",
 		cls = "rng",
 		sub = "sling",
@@ -884,7 +891,7 @@ const UNITS := {
 	},
 	"penitent_xbow": {
 		name = "Penitent Crossbow",
-		icon = "crossbow",
+		icon = "cowl_cross",
 		faction = "cult",
 		cls = "rng",
 		sub = "crossbow",
@@ -903,7 +910,7 @@ const UNITS := {
 	},
 	"pyre_priest": {
 		name = "Pyre Priest",
-		icon = "flame",
+		icon = "staff_brazier",
 		faction = "cult",
 		cls = "mage",
 		sub = "area",
@@ -925,14 +932,14 @@ const UNITS := {
 	},
 	"veiled_seer": {
 		name = "Veiled Seer",
-		icon = "eye",
+		icon = "staff_veil",
 		faction = "cult",
 		cls = "mage",
 		sub = "curse",
 		tier = 1,
 		spell = "blind",
 		hp = 30.0,
-		dmg = 120.0, # blind's power (Ruling 1b 10; Task 13d mage_check with EFFECTS.blind: 80 0/5, 100 2/5, 120 3/5, 140 1/5: noisy)
+		dmg = 30.0, # blind's power (phase E Task 11 mage_check with blind 18 s: 3/5; 120 with 20 s won 5/5 after regiments; Ruling 1b 10)
 		reach = 45.0,
 		min_reach = 4.0,
 		melee_dmg = 2.0,
@@ -947,7 +954,7 @@ const UNITS := {
 	},
 	"ember_mother": {
 		name = "Ember Mother",
-		icon = "heart",
+		icon = "staff_ember",
 		faction = "cult",
 		cls = "mage",
 		sub = "healer",
@@ -969,14 +976,14 @@ const UNITS := {
 	},
 	"fiend_caller": {
 		name = "Fiend-Caller",
-		icon = "skull",
+		icon = "staff_fiend",
 		faction = "cult",
 		cls = "mage",
 		sub = "summoner",
 		tier = 1,
 		spell = "call_fiends",
 		hp = 35.0,
-		dmg = 0.0, # a summon has no power: its troops fight
+		dmg = 25, # a summon has no power: its troops fight
 		reach = 30.0,
 		min_reach = 4.0,
 		melee_dmg = 2.0,
@@ -991,7 +998,7 @@ const UNITS := {
 	},
 	"horror_binder": {
 		name = "Horror-Binder",
-		icon = "crown",
+		icon = "staff_binder",
 		faction = "cult",
 		cls = "mage",
 		sub = "summoner",
@@ -1015,7 +1022,7 @@ const UNITS := {
 	# only summoned troops (and engines) of their side are left (BattleSim._vanish_summons).
 	"ash_fiend": {
 		name = "Ash Fiend",
-		icon = "tusks",
+		icon = "imp_ash",
 		faction = "cult",
 		cls = "inf",
 		sub = "demon",
@@ -1033,11 +1040,12 @@ const UNITS := {
 	},
 	"bound_horror": {
 		name = "Bound Horror",
-		icon = "skull",
+		icon = "imp_bound",
 		faction = "cult",
 		cls = "inf",
 		sub = "demon",
 		tier = 1,
+		regiment = 1, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		summoned = true,
 		cleave = 3,
 		hp = 1500.0,
@@ -1054,7 +1062,7 @@ const UNITS := {
 	},
 	"martyr_ram": {
 		name = "Martyr Ram",
-		icon = "ram",
+		icon = "engine_martyr",
 		faction = "cult",
 		cls = "siege",
 		sub = "engine",
@@ -1187,33 +1195,34 @@ const BEATS := {
 	"mage": [],
 	"siege": [],
 }
-## Morale (phase 3, field battles without waves only; BattleSim.morale_on). Every troop has `morale` in its UNITS block
-## (MORALE.default if it has none); the hero and structures have none and never rout. It falls by ally_death for each
-## own unit that dies within ally_death_r metres, flank_hit / rear_hit per melee hit from that side, charged when a
-## charge bonus lands, outnumber_rate per second while at least outnumber_min foes stand in its 3x3 crowd cells and they
-## are outnumber_ratio times its friends there, and hero_fall for every unit of a side whose hero dies. It recovers
-## recover_rate per second with no foe within calm_r, plus hero_aura_rate within hero_aura_radius of its living hero. At 0
-## the unit routs: it runs rout_speed times its speed away from the nearest foe within rout_look (else to the arena edge
-## nearest its side's start) and has fled at the edge. A routed unit with no foe within rally_safe gains rally_rate per
-## second and rallies at rally_at times its max. waver_at: below this share of max a unit shows as wavering (Task 3).
-## A rout spreads (phase 6, owner 2026-11-22): when a unit starts to rout, every own troop within ally_rout_r loses
-## ally_rout (not paced), but never below ally_rout_floor of its max, so the fight breaks it, not the crowd (with no floor a
-## size-4 mirror collapsed in a chain in 15 to 60 s); units that crumble neither spread it nor take it.
+## Morale (phase 3, field battles without waves only; BattleSim.morale_on). Phase E Task 5: morale belongs to the band
+## (the regiment): it starts at its troop's `morale` (MORALE.default if the block has none); the hero, structures and
+## engines have none and never rout. A band loses casualty x its max over all the men it started with (each death its
+## share), flank_hit / rear_hit per melee hit on one of its men from that side, charged when a charge bonus lands,
+## impact_shock x the blow's impact weight and speed share (phase E Ruling 7), outnumber_rate per second times the share
+## of its men with at least outnumber_min foes in their 3x3 crowd cells, outnumber_ratio times their friends there, and
+## hero_fall when its hero dies. It recovers recover_rate per second while none of its men has a foe within calm_r, plus
+## hero_aura_rate times the share of its men within hero_aura_radius of its living hero. Below waver_at of its max it
+## wavers. At 0 the whole band routs at once: its men run rout_speed times their speed away from the nearest foe within
+## rout_look (else to the arena edge nearest their side's start) and have fled at the edge. A routing band rallies at
+## most once a battle (Amendment 1): after rally_time seconds with no foe within rally_safe of any of its men, with at
+## least half the men it started with, at rally_at of its max. A band that breaks a second time, or with under half its
+## men, is shattered: it runs off the field and never rallies. A rout spreads: every other band of its side with a man
+## within ally_rout_r of the broken band's men loses ally_rout once, so one break can run along a line (the chain).
 ## loss_scale: every loss above (not the gains) is multiplied by it (owner, phase C: 0.65, 35 % calmer; phase 6: 0.95 so
 ## morale decides more battles, measured in docs/decisions.md "Battle pace 2"). A unit block with
-## `breaks = "crumble"` (the Dead) does not run at 0: it keeps its order and fights, but loses crumble_rate of its max hp
-## per second until its morale is back above waver_at times its max. A rallied unit takes the order its band's living
-## members have now (BattleSim._rally).
+## `breaks = "crumble"` (the Dead) does not run at 0: its band keeps its order and fights, but its men lose crumble_rate
+## of their max hp per second until the band's morale is back above waver_at times its max; it neither spreads a rout
+## nor takes one.
 const MORALE := {
 	default = 50.0,
-	ally_death = 6.0,
-	ally_death_r = 7.0,
-	ally_rout = 6.0,
+	casualty = 2.4, # phase E Task 5 1.6, Task 11 2.4 (x loss_scale: losing every man it started with costs 0.91 x its max)
+	ally_rout = 30.0, # phase E Task 5 12 (was 6 per man, with a floor at 15 %), Task 11 30 (= 12 x 0.95 / loss_scale, the spread Task 5 tuned): once per broken band near
 	ally_rout_r = 8.0,
-	ally_rout_floor = 0.15,
-	flank_hit = 2.5,
-	rear_hit = 5.0,
-	charged = 12.0,
+	flank_hit = 1.25, # phase E Task 5: per hit on any man of the band (2.5 per man before); a wrapped band still breaks in minutes
+	rear_hit = 2.5, # phase E Task 5: as flank_hit (5.0 per man before)
+	charged = 0.5, # phase E Task 5: per landing charge blow on the band (12 per man before); impact_shock carries the charge
+	impact_shock = 2.0, # phase E Ruling 7 (starting 6): per impacting blow to the band hit, x impact weight x speed share
 	outnumber_rate = 6.0,
 	outnumber_min = 3,
 	outnumber_ratio = 1.5,
@@ -1224,11 +1233,11 @@ const MORALE := {
 	hero_aura_radius = 20.0,
 	rout_speed = 1.3,
 	rout_look = 30.0,
-	rally_safe = 25.0,
-	rally_rate = 5.0,
-	rally_at = 0.5,
+	rally_safe = 40.0, # Amendment 1
+	rally_time = 10.0, # Amendment 1
+	rally_at = 0.4,
 	waver_at = 0.5,
-	loss_scale = 0.95,
+	loss_scale = 0.38, # phase E Task 11 (0.95 before): the mirror ran 88 to 102 s; Ruling 12 wants 150 to 210 s
 	crumble_rate = 0.04,
 }
 const ADV := 1.5 # damage multiplier with advantage
@@ -1411,8 +1420,8 @@ const TROOP_HP_SCALE := 8.5
 const TROOP_DMG_SCALE := 0.2
 ## Troops kill each other BATTLE_PACE times slower than before the pace change; morale's in-combat losses and rates (flank_hit,
 ## rear_hit, outnumber_rate, hero_aura_rate, crumble_rate) are divided
-## by it so a fight breaks at the same share of its losses. The out-of-combat rates (recover_rate, rally_rate) and the losses
-## that come with a death (ally_death, hero_fall) are not: deaths are already that much slower, and marching is as fast.
+## by it so a fight breaks at the same share of its losses. The out-of-combat rates (recover_rate) and the losses
+## that come with a death (casualty, hero_fall) are not: deaths are already that much slower, and marching is as fast.
 const BATTLE_PACE := TROOP_HP_SCALE / TROOP_DMG_SCALE
 ## A siege gate's hit points in battle are GATE_HP_SCALE x the campaign's (BattleSim scales them in and back out). Owner
 ## 2026-11-21: a strong storm in about 5 to 7 minutes; x4 (x3 broke a 1.5 x attacker's gate at 733 s, x9 made a 2.5 x storm take 13 min; x1 let a
@@ -1486,6 +1495,8 @@ const DEPLOY_WALL_GAP := 20.0
 const CLASSES := {
 	"inf": {
 		name = "Infantry",
+		regiment = 60, # men in one regiment (phase E Ruling 1)
+		impact = 0.25, # charge impact weight (Ruling 7)
 		place = "front",
 		offset = 3.5,
 		slot = 1,
@@ -1495,6 +1506,8 @@ const CLASSES := {
 	},
 	"rng": {
 		name = "Ranged",
+		regiment = 60, # men in one regiment (phase E Ruling 1)
+		impact = 0.0, # charge impact weight (Ruling 7)
 		place = "back",
 		offset = -3.0,
 		slot = 2,
@@ -1503,6 +1516,8 @@ const CLASSES := {
 	},
 	"cav": {
 		name = "Cavalry",
+		regiment = 40, # men in one regiment (phase E Ruling 1)
+		impact = 1.0, # charge impact weight (Ruling 7)
 		place = "flank",
 		offset = 0.0,
 		flank = true,
@@ -1511,6 +1526,8 @@ const CLASSES := {
 	},
 	"mage": {
 		name = "Mages",
+		regiment = 4, # men in one regiment (phase E Ruling 1)
+		impact = 0.0, # charge impact weight (Ruling 7)
 		place = "back",
 		behind = AI_MAGE_BEHIND,
 		offset = -7.0,
@@ -1520,6 +1537,8 @@ const CLASSES := {
 	},
 	"siege": {
 		name = "Siege",
+		regiment = 1, # men in one regiment (phase E Ruling 1)
+		impact = 0.0, # charge impact weight (Ruling 7)
 		place = "rear",
 		behind = AI_SIEGE_BEHIND,
 		offset = -12.0,
@@ -1528,6 +1547,17 @@ const CLASSES := {
 		gate_first = true,
 	},
 }
+## Phase E (Rulings 4 to 7): regiments in the sim. Starting values, tuned by measure.
+const WHEEL_RATE := 1.2 # rad/s a band's facing turns
+const WHEEL_WIDTH := 12 # men wide that turn at WHEEL_RATE; wider turns slower
+const RANK_SLACK_MAX := 4.0 # m a man may fall behind his slot before the anchor slows
+const SLOT_SLACK := 0.6 # m beyond his reach a man in ranks may strike from his slot
+const SECOND_RANK_REACH := 2.0 # reach at which rank 2 strikes too (spears, pikes, halberds; phase E Task 3: 2.2 left the spearman, reach 2.0, out)
+const CONTACT_GAP := 1.2 # m an attacking band's goal stops short of the foe's front
+const IMPACT_DMG := 2.0 # extra damage of a full-speed charge blow, times dmg x class impact
+const IMPACT_MIN := 1.5 # m/s below which a blow has no impact
+const WALK_MULT := 0.6 # a walking band marches at its slowest man's speed x this; a running one (bands[b].run) at full speed
+const BAND_GAP := 3.0 # m between regiments standing side by side in one order (Formations.lay_bands)
 const GROUP_ALL_SLOT := 4 # the control group of every class
 ## Built from CLASSES (a const cannot call a function): the class keys in order, and each group's name ("all": every group).
 static var GROUPS: Array = _classes_with("")
@@ -1610,7 +1640,7 @@ const EFFECTS := {
 	"steadfast": { time = 8.0, armour = 2.0, morale_loss = 0.5 },
 	"rot": { time = 12.0, dmg = 0.6, dmg_taken = 1.4 },
 	"frenzy": { time = 8.0, speed = 1.2, dmg = 1.2 }, # the war horn's (Task 13 mage_check: dmg 1.15, radius 10, every 10 s won 0/5; 1.2, 12 m, every 8 s 3/5)
-	"blind": { time = 20.0, reach = 0.6, attack_speed = 0.5 }, # the Veiled Seer's (Task 13d mage_check: the plan's x1.5 attack time for 10 s won 0/5 or 1/5 at any power; x2 for 20 s: see the Seer's dmg)
+	"blind": { time = 18.0, reach = 0.6, attack_speed = 0.5 }, # phase E Task 11 mage_check: 20 s 5/5, 10 and 15 s 1/5, 18 s 3/5; the Veiled Seer's (Task 13d mage_check: the plan's x1.5 attack time for 10 s won 0/5 or 1/5 at any power; x2 for 20 s: see the Seer's dmg)
 }
 ## Hero abilities (a hero block lists its keys in `abilities`). name, icon (InkIcons key), radius: own units within it of the hero get `effect` (EFFECTS key), wait: seconds until the ability is ready again, desc: the help page's words, with the same numbers.
 const ABILITIES := {
@@ -1663,10 +1693,10 @@ const SPELLS := {
 		radius = 3.25,
 		effect = "",
 		friendly = 0.5,
-		morale = 3.0,
+		morale = 0.0, # phase E Task 11 mage_check: 3 -> 0 (3 won 5/5 in about 120 s; 0 at power 35: 3/5)
 		colour = Color("#7fe05a"),
 		ai_dps = 7.0,
-		desc = "burns everyone within 3.25 m of a point just beyond the nearest foe in reach for its power (own troops x0.5) and shakes each foe hit (-3 morale); it waits while as many own troops stand there as foes.",
+		desc = "burns everyone within 3.25 m of a point just beyond the nearest foe in reach for its power (own troops x0.5); it waits while as many own troops stand there as foes.",
 	},
 	"rot": {
 		name = "Rot",
@@ -1702,10 +1732,10 @@ const SPELLS := {
 		radius = 5.0,
 		effect = "",
 		friendly = 1.0, # the Cult burns its own as hard
-		morale = 3.0, # shakes each foe hit, as grave_fire (Task 13d tuning)
+		morale = 0.1, # shakes each foe regiment hit once (phase E Task 11 mage_check: 3 -> 0.1; 0 1/5, 0.05 2/5, 0.1 4/5, 0.25 5/5)
 		colour = Color("#ff7a2a"),
 		ai_dps = 4.5, # measured 4.55 (mage_check)
-		desc = "burns everyone within 5 m of a point just beyond the nearest foe in reach for its power, own troops x1 as hard, and shakes each foe hit (-3 morale); it waits while as many own troops stand there as foes.",
+		desc = "burns everyone within 5 m of a point just beyond the nearest foe in reach for its power, own troops x1 as hard, and shakes each foe regiment hit (-0.1 morale); it waits while as many own troops stand there as foes.",
 	},
 	"blind": {
 		name = "Blind",
@@ -1719,7 +1749,7 @@ const SPELLS := {
 		morale = 0.0,
 		colour = Color("#d8d0a8"),
 		ai_dps = 4.0, # measured 3.97 (mage_check)
-		desc = "strikes the nearest foe shooter or mage in reach (else the nearest foe; one not blind yet) for its power; it then reaches x0.6 as far and attacks half as fast for 20 s.",
+		desc = "strikes the nearest foe shooter or mage in reach (else the nearest foe; one not blind yet) for its power; it then reaches x0.6 as far and attacks half as fast for 18 s.",
 	},
 	"ember_mend": {
 		name = "Ember mend",
@@ -1832,6 +1862,10 @@ const AI_FLANK_FOE_CAV := 40.0 # of two free wings, the one with fewer foe rider
 const AI_ENGAGED_GAP := 3.0 # a foe this close (edge to edge) is in contact
 const AI_FLANK_CONTACT := 10.0 # riders waiting at the wing charge when a foe comes this close to one of them (a second's march; the wing point is AI_FLANK_MARGIN from the foe line)
 const AI_FLANK_STEADY := 5.0 # the wing point must move this far before the riders are sent to it again
+# Regiment orders (phase E Task 7, SideAI._aim and _brace).
+const AI_TARGET_SHARE := 1.0 # a foe band another own band already attacks counts (1 + this x those bands) times further away
+const AI_BRACE_RANGE := 35.0 # metres from a braced (`brace`) foot band to foe riders at which it turns to face them while holding
+const AI_BRACE_TURN := 0.7 # it turns once the riders stand outside this cosine of its ordered facing
 # The river plan (phase 3 Task 9, SideAI._river_hold and _river_cross): the holder's infantry stand on dry ground in front of each crossing,
 # the attacker covers it, then crosses.
 const AI_BRIDGE_STANDOFF := 5.0 # metres from a crossing's edge, on the side's own bank, where its infantry holds

@@ -134,7 +134,7 @@ func test_no_key_hints_on_screens() -> void:
 ## The campaign's flow panel: the pre-battle panel (Fight and Auto-resolve), the summary, the end of the campaign.
 func test_no_key_hints_on_the_campaign_flow_panel() -> void:
 	var c := Campaign.create(1)
-	c.state.armies[0].units = { swarm = 400 }
+	c.state.armies[0].regiments = c.state.new_regiments({ swarm = 400 })
 	c.state.armies[0].hero = ""
 	c.add_army(1, 4, { swarm = 100 })
 	c.move_army(c.state.armies[0].id, 4)

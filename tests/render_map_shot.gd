@@ -77,6 +77,8 @@ func _send_foes(camp: Campaign) -> void:
 			continue
 		a.node = starts[(k * 2) % starts.size()]
 		a.target = home
-		for u: String in a.units:
-			a.units[u] = roundi(a.units[u] * (2.0 if k == 0 else 0.5))
+		var counts := Regiments.counts(a.regiments)
+		for u: String in counts:
+			counts[u] = roundi(counts[u] * (2.0 if k == 0 else 0.5))
+		a.regiments = camp.state.new_regiments(counts)
 		k += 1

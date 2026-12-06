@@ -226,6 +226,14 @@ Mouse/keyboard-only controls added since:
   focused card sells one), the faction and "Person / Computer" plates, the wall, tower and ladder steppers and the ground, gold
   and map plates are mouse-first. Cards and plates do take focus, so the pad's A presses them and moves between them, but selling
   needs a right click or Delete (phase 11 needs a sell path for the pad: a sell button, or a held button with A).
+- Regiment strips of the town panel, phase E Task 16 (2026-12-05): the Shift-click on a strip card (moves every regiment of that type)
+  and the Merge plate under a regiment below full (pours the smallest mate of its type into it) are mouse only. The cards and plates take
+  focus, so the pad's A moves one regiment and presses a plate; Shift needs a pad modifier or a "move all" plate in phase 11.
+- Regiment orders, phase E Task 8 (2026-12-05): a right click on a foe regiment attacks it (`BattleSim.attack`), on a tower, wall
+  section or gate with engines selected aims them (`BattleSim.aim`), a double right click runs (`set_run`), a right drag lays the
+  selected regiments side by side along the line (`Battle.line_slots`), a box takes whole regiments. All need a pointer: mouse only.
+  The run toggle is key F12 (action `run`, keyboard only). The pad keeps its orders (hold, follow, charge, halt), its pick and box,
+  and has no attack, aim or run: phase 11 needs a crosshair attack (a button on the foe at the crosshair) and a run button.
 - Town screen (2026-11-16): clicking a building row puts the cursor on its place, and the Build button under the list
   builds the focused building; both mouse-only (the pad's A on a place already builds, so nothing is lost).
 - Hold Space for ranges (2026-11-17): `show_range` is a key-only action (the war cry moved from Space to G; its pad A stays). A
@@ -247,6 +255,10 @@ Mouse/keyboard-only controls added since:
 - Owner notes of task 23 (2026-11-21): the campaign map's "Game menu" plate in the top bar opens the in-game menu (mouse
   only; Start opens it as before). Formations while placing the army (formation plates and F5 to F10 before Start) are
   keyboard and mouse, as the shapes in battle.
+- Regiment cards, phase E Task 9 (2026-12-05): a click on a regiment card selects it (Shift adds), a click on a box's
+  heading selects the group, and a drag of a waiting card onto another in deployment reorders the waiting regiments: mouse only.
+  The number keys, Ctrl + number and the existing pad bindings are unchanged. A pad path (a regiment cursor, and a "move
+  waiting" step) belongs to phase 11.
 
 ## Gameplay phases A and B (2026-11-16)
 
@@ -906,3 +918,21 @@ battle army builder by gold.
 - **Open for the owner:** mangonels without ladders or a ram cannot assault on the map; engines in a wide line each mark
   their own section (phase E: click to aim).
 
+
+## Regiments (phase E Task 11, 2026-12-06)
+
+- **Morale pace:** `MORALE.loss_scale` 0.95 -> 0.38, `casualty` 1.6 -> 2.4, `ally_rout` 12 -> 30 (= 12 x 0.95 / 0.38: the
+  rout spread Task 5 tuned, `test_rout_spreads`; 16 had weakened it). Mirror (size 1) seeds 1 to 3: 175, 203, 139 s;
+  seeds 1 to 10 median 173 s, 7 of 10 inside Ruling 12's 150 to 210 s. About 18 other settings
+  (loss_scale, casualty, ally_rout, outnumber_rate, recover_rate) moved all times together and never narrowed the spread
+  (140 to 230 s, set by when the computer closes), so seed 3 stays 11 s under the floor.
+- **Exit stand-in (Ruling 13, `tests/exit_test_e.gd`):** flank 10/12 (>= 9), frontal 6/12 (<= 6), charge_ratio 8.71 (>= 1.5).
+- **Auto-resolve re-fit:** `AUTO_FIELD_CLASS_DPS` rng 2 -> 6, cav 0.5 -> 3; `AUTO_FIELD_LOSS` 2.0 -> 0.7; `AUTO_MORALE_POWER`
+  1.0 -> 0.0; `AUTO_ROUT_KEEP` 0.25 -> 0.35. AUTO 22/24 (was 22/24, loss_err 0.278 -> 0.224), AUTO_HOLDOUT 29/32 (was 27/32).
+- **Siege:** walls_hold 5/5, no_walls 0/5 (unchanged numbers).
+- **More regiments win (owner, 2026-12-06: accepted).** With equal men, 121 spearmen in 3 regiments beat 120 in 2, 5 of 5:
+  two regiments take one, the spare from its flank or rear. Tried and dropped: fronts in proportion to men (equal fronts,
+  same result), the hit regiment turning on its attacker (it flips between the two), a cap on morale from flank and rear
+  hits (only longer battles; the kills decide). The owner accepts it as manoeuvre: keep reserves. `tests/mage_check.gd`
+  therefore gives each side no more regiments of a troop than the other has (`_even_regs`); before, the mages' gold in
+  spearmen bought the foe one regiment more and every spell lost (bisected to Task 2: 4/5 -> 1/5 for mend).

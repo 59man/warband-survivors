@@ -465,7 +465,7 @@ func test_spell_row_and_text_come_from_the_spell() -> void:
 
 
 func test_every_unit_icon_is_its_own_glyph_where_the_silhouette_needs_one() -> void:
-	var want := { halberdier = "halberd", crossbowman = "crossbow", lamp_sister = "lantern", chaplain = "candle", rot_cantor = "roteye", ram = "ram", gravedigger = "shovel", corpse_candle = "flame" }
+	var want := { halberdier = "helm_halberd", crossbowman = "bow_cross", lamp_sister = "staff_lamp", chaplain = "staff_candle", rot_cantor = "staff_rot", ram = "engine_ram", gravedigger = "spade_grave", corpse_candle = "staff_grave" } # phase E Task 9b: "<base>_<detail>"
 	for k: String in want:
 		T.eq(GameData.UNITS[k].icon, want[k], "%s draws %s" % [k, want[k]])
 	for k: String in GameData.UNITS:

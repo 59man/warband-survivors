@@ -14,6 +14,7 @@ const FONT := 18 # body text, readable at 1280x800
 const TITLE_FONT := 26
 const GOLD := UiTheme.GOLD
 const DIM := UiTheme.DIM
+const RESULT_W := 840 # the result panel's card rows wrap at this width
 const REFRESH := 0.25 # seconds between text updates (the command bar follows the Battle's slow tick: refresh_bar)
 
 ## The command bar; the Battle connects its signals.
@@ -23,6 +24,9 @@ var _battle: Battle
 var top_bar: TopBar
 var _box: Panel
 var _stats: UnitStats
+var _result_rows: VBoxContainer
+var _result_side_cards: Array[Array] = []
+var _deploy_up := 0.0 # how far the deployment panel is lifted over the bar
 var _cross: Label
 var _theme: Theme
 var _help: Control
@@ -95,7 +99,8 @@ func refresh_bar() -> void:
 	var h := _battle.human
 	if h < 0:
 		return
-	bar.refresh(card_groups())
+	bar.refresh(card_groups(), waiting_cards(), _battle.deploying)
+	_place_deploy()
 	var s := _battle.sim.sides[h]
 	bar.set_orders(
 		not _battle.selection.is_empty(),
@@ -115,77 +120,83 @@ func _ability(h: int) -> Dictionary:
 	return a[0] if not a.is_empty() else { }
 
 
-## One dict per filled control group for the command bar: {slot, icon, count, strength, state, selected, name}. count =
-## the living units the slot selects (Battle.slot_ids), strength = living / every unit it had (a class group: every unit of
-## its classes, the dead too), state 2 when at least a third of its living units run or crumble, 1 when a third waver
-## (the thresholds of BattleSim.morale_marks), icon = the ink icon of its most common unit type ("all" groups: the
-## banner). A slot that never had a unit (no cavalry in the army) gets no card.
+## One dict per box of the command bar: {slot, name, selected, men, cards: [{band, icon, men, full, morale, state, selected,
+## name}]} (CommandBar.refresh). A class slot holds the regiments of its class, a saved group the regiments of its living
+## units; the All slot has no box (its regiments are in the class boxes). A regiment is a band of the person's side with a
+## living man: men = its living, full = the men it started with, morale = its share of its top morale, state 0 steady /
+## 1 wavering / 2 routing, shattered or crumbling (BattleSim.Morale), selected = all its living men are.
 func card_groups() -> Array[Dictionary]:
 	var sim := _battle.sim
 	var h := _battle.human
 	var out: Array[Dictionary] = []
 	if h < 0:
 		return out
-	var by_cls := { } # class to the stats of its units on the person's side: one pass serves every class slot
-	for c: String in GameData.GROUPS:
-		by_cls[c] = _new_stats()
+	var picked := { }
+	for id in _battle.selection:
+		picked[id] = true
+	var bands := { } # band id to {key, cls, men, sel}
 	for u in sim.units:
-		if u.side == h and by_cls.has(u.cls):
-			_count(by_cls[u.cls], u)
+		if u.side == h and u.band >= 0 and not u.dead:
+			var d: Dictionary = bands.get(u.band, { key = u.key, cls = u.cls, men = 0, sel = 0 })
+			d.men += 1
+			d.sel += 1 if picked.has(u.id) else 0
+			bands[u.band] = d
+	var ids: Array = bands.keys()
+	ids.sort()
 	for slot in range(1, Controls.GROUP_SLOTS + 1):
 		var g: Variant = _battle.group_slots.get(slot)
-		if g == null:
+		if g == null or (g is String and g == "all"):
 			continue
-		var st := _new_stats()
-		if g is String:
-			for c: String in (GameData.GROUPS if g == "all" else [g]):
-				for k: String in st:
-					if k == "kinds":
-						for key: String in by_cls[c].kinds:
-							st.kinds[key] = st.kinds.get(key, 0) + by_cls[c].kinds[key]
-					else:
-						st[k] += by_cls[c][k]
-		else:
+		var members := ids
+		var in_group := { } # a saved group: band id to how many of its men are in the group (a class slot: every man)
+		if g is Array:
 			for id: int in g:
-				_count(st, sim.units[id])
-		if st.total == 0 or (g is Array and st.live == 0): # a saved group whose men are all dead shows no card
+				if not sim.units[id].dead and sim.units[id].band >= 0:
+					in_group[sim.units[id].band] = in_group.get(sim.units[id].band, 0) + 1
+			members = ids.filter(func(b: int) -> bool: return in_group.has(b))
+		else:
+			members = ids.filter(func(b: int) -> bool: return bands[b].cls == g)
+		if members.is_empty():
 			continue
-		var top := ""
-		for k: String in st.kinds:
-			if top == "" or st.kinds[k] > st.kinds[top]:
-				top = k
-		var live: int = st.live
+		var cards: Array[Dictionary] = []
+		var total := 0
+		for b: int in members:
+			var d: Dictionary = bands[b]
+			var bd: Dictionary = sim.sides[h].bands[b]
+			var st: int = sim.band_state(h, b)
+			var men: int = in_group.get(b, d.men) # a saved group may hold only some of a regiment's men
+			total += men
+			cards.append(
+				{
+					band = b,
+					icon = GameData.UNITS[d.key].icon,
+					men = men,
+					full = maxi(bd.men0, d.men),
+					morale = bd.morale / bd.max_morale if bd.max_morale > 0.0 else 1.0,
+					state = 0 if st == BattleSim.Morale.STEADY else (1 if st == BattleSim.Morale.WAVERING else 2),
+					selected = d.sel > 0 and d.sel == d.men,
+					name = GameData.UNITS[d.key].name,
+				}
+			)
 		out.append(
 			{
 				slot = slot,
-				icon = "banner" if g is String and g == "all" else GameData.UNITS[top].icon,
-				count = live - st.routed if g is String else live, # what Battle.slot_ids selects, without its own pass
-				strength = float(live) / st.total,
-				state = 2 if live > 0 and st.running * 3 >= live else (1 if live > 0 and st.wavering * 3 >= live else 0),
+				name = GameData.GROUP_NAMES[g] if g is String else "Group",
 				selected = _battle.selected_slot == slot,
-				name = GameData.GROUP_NAMES[g] if g is String else "Group %d" % slot,
+				men = total,
+				cards = cards,
 			}
 		)
 	return out
 
 
-static func _new_stats() -> Dictionary:
-	return { total = 0, live = 0, routed = 0, running = 0, wavering = 0, kinds = { } }
-
-
-## Adds unit `u` to the card stats `st` (_new_stats).
-func _count(st: Dictionary, u: SimUnit) -> void:
-	st.total += 1
-	st.kinds[u.key] = st.kinds.get(u.key, 0) + 1
-	if u.dead:
-		return
-	st.live += 1
-	if u.routed:
-		st.routed += 1
-	if u.routed or u.crumbling:
-		st.running += 1
-	elif _battle.sim.wavers(u):
-		st.wavering += 1
+## The person's waiting regiments for the bar, in the order they enter: [{icon, men, full, name}].
+func waiting_cards() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if _battle.human >= 0:
+		for w in _battle.sim.waiting(_battle.human):
+			out.append({ icon = GameData.UNITS[w.key].icon, men = w.men, full = w.men, name = GameData.UNITS[w.key].name })
+	return out
 
 
 ## True when the selection has a living, unrouted unit whose band holds: the formation plates need one.
@@ -206,8 +217,9 @@ func status_text() -> String:
 ## Shows the Space stat cards: the troop card of type `troop` (empty: none) of side `side` with `picked` of its men
 ## selected (-1: alive / start), and the Captain's card of side `captain_side` (-1: none; none either when he is dead).
 ## With neither it hides.
-func show_stats(troop: String, side: int, picked: int, captain_side: int) -> void:
-	_stats.show_cards(troop, side, picked, captain_side, _battle.sim, _battle.view.side_colour(side if troop != "" else captain_side))
+func show_stats(troop: String, side: int, picked: int, captain_side: int, hp := -1.0) -> void:
+	_stats.offset_bottom = -(bar_height() + 8.0) # clear of the bar, whatever the army made it
+	_stats.show_cards(troop, side, picked, captain_side, _battle.sim, _battle.view.side_colour(side if troop != "" else captain_side), hp)
 
 
 func hide_stats() -> void:
@@ -241,6 +253,23 @@ func box_visible() -> bool:
 	return _box.visible
 
 
+## How tall the command bar stands now: the cards' deck (as high as the army needs), the plates and the gaps.
+func bar_height() -> float:
+	return bar.deck_height() + CommandBar.PLATE + CommandBar.GAP + 2 + CommandBar.MARGIN
+
+
+## Lifts the deployment panel over the command bar as it is now: its deck of cards is as tall as the army needs.
+func _place_deploy() -> void:
+	_stats.offset_bottom = -(bar_height() + 8.0)
+	if _deploy == null:
+		return
+	var up := bar_height()
+	if not is_equal_approx(up, _deploy_up):
+		_deploy.offset_top += _deploy_up - up
+		_deploy.offset_bottom += _deploy_up - up
+		_deploy_up = up
+
+
 ## The deployment panel of a person's army: a title and a Start button (it emits deploy_done), which takes the focus.
 func show_deploy() -> void:
 	hide_deploy()
@@ -254,12 +283,11 @@ func show_deploy() -> void:
 	add_child(p)
 	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 12)
 	# above the command bar's cards (they select in deployment too) and its formation plates (they work there too)
-	var up := UnitCard.SIZE.y + CommandBar.PLATE + CommandBar.GAP + 2 + CommandBar.MARGIN
-	p.offset_top -= up
-	p.offset_bottom -= up
+	_deploy_up = 0.0
+	_deploy = p
+	_place_deploy()
 	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	p.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_deploy = p
 	_deploy_start.grab_focus()
 
 
@@ -376,21 +404,53 @@ func show_result(r: BattleResult) -> void:
 	if _battle.sim.sides.size() == 2:
 		t += "%s against %s\n" % [_faction_name(0), _faction_name(1)]
 	t += "Battle time %s\n" % _clock(r.duration)
-	for i in r.survivors.size():
-		var parts: Array[String] = []
-		var keys: Array = r.survivors[i].keys()
-		keys.sort()
-		for k: String in keys:
-			parts.append("%s %d" % [GameData.UNITS[k].name, r.survivors[i][k]])
-		t += "\n%s survivors: %s" % [
-			_faction_name(i),
-			", ".join(parts) if not parts.is_empty() else "none",
-		]
 	_result_head.text = head
 	_result_label.text = t
+	_fill_result_cards(r)
 	_result_back.text = "Back to the campaign" if Battle.in_campaign() else "Back to the menu"
 	_result.visible = true
 	_result_back.grab_focus() # Enter / A press it; the battle's own lock ignores a stray press at first
+
+
+## Per side a name and one row of unit cards, one card per troop type that fought (its icon, the survivors, and "-n" for
+## the ones lost; a fled or routed man survives, as in the result), in the order of GameData.UNITS.
+func _fill_result_cards(r: BattleResult) -> void:
+	for c in _result_rows.get_children():
+		_result_rows.remove_child(c)
+		c.queue_free()
+	_result_side_cards.clear()
+	var kinds := 0 # a side with many troop types gets the small cards, so the panel stays on a 1280 x 800 screen
+	for i in r.survivors.size():
+		kinds = maxi(kinds, GameData.UNITS.keys().filter(func(k: String) -> bool: return r.survivors[i].get(k, 0) + (r.losses[i].get(k, 0) if i < r.losses.size() else 0) > 0).size())
+	var crowded := kinds > 9
+	for i in r.survivors.size():
+		UiTheme.label(_result_rows, _faction_name(i), FONT)
+		var flow := HFlowContainer.new()
+		flow.custom_minimum_size.x = RESULT_W
+		flow.add_theme_constant_override("h_separation", 6)
+		flow.add_theme_constant_override("v_separation", 6)
+		_result_rows.add_child(flow)
+		var cards: Array[UnitCard] = []
+		for k: String in GameData.UNITS:
+			var alive: int = r.survivors[i].get(k, 0)
+			var lost: int = r.losses[i].get(k, 0) if i < r.losses.size() else 0
+			if alive + lost == 0:
+				continue
+			var c := UnitCard.new()
+			c.compact = crowded
+			c.hover_light = false
+			c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			c.set_troop(GameData.UNITS[k].icon, alive, float(alive) / (alive + lost), 0, _battle.view.side_colour(i))
+			c.set_loss(lost)
+			c.tooltip_text = "%s: %d left, %d lost" % [GameData.UNITS[k].name, alive, lost]
+			flow.add_child(c)
+			cards.append(c)
+		_result_side_cards.append(cards)
+
+
+## The unit cards of side `side` in the result panel, for tests.
+func result_cards(side: int) -> Array[UnitCard]:
+	return _result_side_cards[side]
 
 
 ## What the result panel says now, for tests.
@@ -502,6 +562,7 @@ static func help_pages() -> Array[String]:
 			_spells_help(),
 			_traits_help().strip_edges(),
 			_terrain_help(),
+			_regiments_help(),
 			_field_help(),
 			_field_help2(),
 			_siege_help().strip_edges(),
@@ -550,13 +611,13 @@ static func help_tables() -> Array[Dictionary]:
 		groups.append("%d %s" % [n, GameData.GROUP_NAMES[slots[n]]])
 	var pick := UiTheme.pad_name(&"pick")
 	var select: Array = [
-		["Select a band", "left click · %s" % pick, [&"pick"]],
+		["Select a regiment", "left click · %s" % pick, [&"pick"]],
 		[
-			"Add a band to the selection",
+			"Add a regiment to the selection",
 			"Shift + left click · %s" % UiTheme.pad_name(&"pick_add"),
 			[&"pick_add"],
 		],
-		["Select with a box", "left drag · hold %s and move the camera" % pick, []],
+		["Select with a box", "left drag (a man in the box picks his regiment) · hold %s and move the camera" % pick, []],
 		[
 			"Select a group",
 			"keys 1 to 9 · the D-pad for the first four",
@@ -641,16 +702,23 @@ static func help_tables() -> Array[Dictionary]:
 			rows = [
 				[
 					"Hold position at the pointer",
-					"%s · right click · %s at the crosshair"
+					"%s · right click on the ground · %s at the crosshair"
 					% [k.call(&"hold"), UiTheme.pad_name(&"hold")],
 					[&"hold"],
 				],
-				["Hold along a line", "right drag (as wide as the line, facing away from it)", []],
+				["Run there", "right click twice quickly · %s walks or runs" % k.call(&"run"), [&"run"]],
+				["Attack a foe regiment", "right click on it (shooters shoot it)", []],
+				["Aim engines at a tower, wall section or gate", "right click on it with engines selected", []],
+				[
+					"Hold along a line",
+					"right drag (each selected regiment takes a share of the line, facing away from it)",
+					[],
+				],
 				["Follow me", h.call(&"follow"), [&"follow"]],
 				["Charge", h.call(&"charge"), [&"charge"]],
 				["Halt where they stand", h.call(&"halt"), [&"halt"]],
 			],
-			note = "The iron plates above the group cards give the same orders (the Hold plate holds at the screen centre).\nHold: the line stays put, facing the nearest foe. Follow: keep formation around the Captain (no Captain: stand still).\nCharge: attack freely.",
+			note = "The iron plates above the group cards give the same orders (the Hold plate holds at the screen centre).\nAn order moves whole regiments. Hold: they walk there in ranks and wheel to face the nearest foe; a long line wheels slower.\nFollow: march in formation around the Captain (no Captain: stand still).\nCharge: run in ranks at the nearest foe regiment and fight it; only the front rank strikes (spears also the second).",
 		},
 		{ title = "Formations", rows = shapes, note = shape_note },
 		{ title = "The Captain and the pause", rows = captain, note = cry },
@@ -803,6 +871,28 @@ static func help_text() -> String:
 	return "\n".join(help_pages())
 
 
+## The regiment page (phase E): what a card is, how a regiment fights and what the numbers on it mean.
+static func _regiments_help() -> String:
+	var m: Dictionary = GameData.MORALE
+	var t := "REGIMENTS   the cards at the bottom\n"
+	t += "An army is regiments of up to a few dozen men of one kind (fewer for engines and mages). A card shows its icon, its men over\n"
+	t += "the men it started with, a bar of men and a bar of morale (green steady, amber wavering below %d%%, red routing); its frame\n" % roundi(m.waver_at * 100.0)
+	t += "goes amber, then red, with it.\n"
+	t += "The cards stand in boxes by class under a number: click a card for that regiment, Shift + click adds one, click the number\n"
+	t += "for the whole box. Ctrl + number saves the selection as that group. Regiments that do not fit on the field yet wait in the\n"
+	t += "last box and march in from your back edge, one a second, as men fall; in deployment drag a waiting card to change the order.\n"
+	t += "RANKS: a regiment stands in ranks. Only its front rank strikes (spears the second rank too), the rest wait their turn and step\n"
+	t += "up as the front falls. A hit is front, flank or rear by the regiment's facing: the front is the way it faces, so take the foe on\n"
+	t += "the flank (x%.2f) or from behind (x%.1f) with a second regiment while the first holds it.\n" % [GameData.FLANK_DMG, GameData.REAR_DMG]
+	t += "CHARGE: a Charge orders the regiment in ranks at the nearest foe regiment. The first blow gets the charge bonus only after a\n"
+	t += "run of %d m and in proportion to the speed it hits at: a regiment that has to walk, or is stopped, strikes as if standing.\n" % roundi(GameData.CHARGE_RUN)
+	t += "A walking regiment moves at x%.1f of its speed; double right click runs there. Infantry that stands still braces against a\n" % GameData.WALK_MULT
+	t += "charge from the front.\n"
+	t += "MORALE: a regiment that breaks runs, and every regiment of its side near it loses morale too (a rout spreads). It rallies\n"
+	t += "once if it still has half its men; breaking twice, or with under half its men, it is shattered and leaves the field.\n"
+	return t.strip_edges()
+
+
 ## The field rules page, numbers from GameData. Page 4 is full at 18 px: later rules go on `_field_help2`.
 static func _field_help() -> String:
 	var shooter: Dictionary = { } # every shooter has the same close-in rule: the first one tells its numbers
@@ -819,7 +909,7 @@ static func _field_help() -> String:
 		GameData.FLANK_DMG,
 		GameData.REAR_DMG,
 	]
-	t += "fought; troops holding a line face the way the line faces, and a man in the line who is fighting a foe within reach keeps\n"
+	t += "fought; a man in a regiment's ranks is hit front, side or back by his regiment's facing. A man fighting a foe in reach keeps\n"
 	t += "fighting it: a new foe at his side or back is not met until that fight ends. Infantry that stands still braces against a charge from the front\n"
 	t += "only: a charge into its side or back gets the full bonus. A shooter with a foe within %d m hits it as weak melee (x%.1f damage,\n" % [
 		roundi(shooter.min_reach),
@@ -827,20 +917,19 @@ static func _field_help() -> String:
 	]
 	t += "the sides count, no charge); farther off it shoots as usual.\n"
 	var m: Dictionary = GameData.MORALE
-	t += "MORALE: every troop has morale (the Captain has none and never routs). It falls when an ally dies within %d m, when it is hit\n" % roundi(m.ally_death_r)
-	t += "from the side or behind, when a charge lands on it, when %d or more foes stand round it and outnumber its friends %s to 1, and when\n" % [
+	t += "MORALE: each regiment has one morale (the Captain has none and never routs). It falls as the regiment loses men, when its men are\n"
+	t += "hit from the side or behind, when a charge lands on it, when %d or more foes stand round its men and outnumber their friends %s to 1,\n" % [
 		m.outnumber_min,
 		str(snappedf(m.outnumber_ratio, 0.1)),
 	]
-	t += "the Captain falls. It recovers with no foe within %d m, and near the Captain. At zero the unit routs: it ignores orders, runs from\n" % roundi(m.calm_r)
-	t += "the foe at x%.1f speed and is cut down from behind. A routed unit with no foe within %d m rallies and takes the order its band has\n" % [
-		m.rout_speed,
+	t += "and when the Captain falls. It recovers with no foe within %d m of its men, and near the Captain. At zero the whole regiment routs\n" % roundi(m.calm_r)
+	t += "at once: it ignores orders, runs from the foe at x%.1f speed and is cut down from behind. A routing regiment rallies once a battle,\n" % m.rout_speed
+	t += "after %d s with no foe within %d m, if it still has half its men; one that breaks again, or with under half its men, is shattered:\n" % [
+		roundi(m.rally_time),
 		roundi(m.rally_safe),
 	]
-	t += "now; one that reaches the edge of the field has fled and survives. A rout spreads: every ally within %d m of a unit that\n" % roundi(m.ally_rout_r)
-	t += "routs loses morale, but never below %d%% of its full morale (units that crumble neither spread nor take it).\n" % roundi(
-		m.ally_rout_floor * 100.0
-	)
+	t += "it runs off the field and never comes back. Men who reach the edge of the field have fled and survive. A rout spreads: every\n"
+	t += "regiment of its side within %d m of one that breaks loses morale, so a shaken line can collapse.\n" % roundi(m.ally_rout_r)
 	var crumblers: Array[String] = [] # the factions whose units do not run (UNITS `breaks`)
 	for k: String in GameData.UNITS:
 		var u: Dictionary = GameData.UNITS[k]
@@ -852,11 +941,11 @@ static func _field_help() -> String:
 			if not crumblers.has(fname):
 				crumblers.append(fname)
 	if not crumblers.is_empty():
-		t += "%s do not run: at zero their units crumble, fighting on at their order while they lose %.1f%% of their hit points a\n" % [
+		t += "%s do not run: at zero their regiments crumble, fighting on at their order while they lose %.1f%% of their hit points a\n" % [
 			" and ".join(crumblers),
 			m.crumble_rate / GameData.BATTLE_PACE * 6000.0, # per minute, at the battle pace
 		]
-		t += "minute, until their morale is back above %d%% (their banner is red too).\n" % roundi(
+		t += "minute, until their morale is back above %d%% (their banner is red too); they neither spread a rout nor take one.\n" % roundi(
 			m.waver_at * 100.0
 		)
 	t += "BANNERS: each band has a banner over it (its troop's picture on its side's colour). Its frame is amber when the band wavers (morale\n"
@@ -934,6 +1023,7 @@ static func _field_help2() -> String:
 		roundi(rv.bridge_w),
 		roundi(rv.ford_w),
 	]
+	t += "\nREINFORCEMENTS: regiments past the battle limit wait and march in from your edge as room frees."
 	return t
 
 
@@ -1102,5 +1192,8 @@ func _build_result() -> void:
 	var v: VBoxContainer = _result.get_meta("box")
 	_result_head = UiTheme.heading(v, "")
 	_result_label = UiTheme.label(v, "", FONT + 2)
+	_result_rows = VBoxContainer.new()
+	_result_rows.add_theme_constant_override("separation", 6)
+	v.add_child(_result_rows)
 	_result_back = UiTheme.button(v, "Back", Vector2(0, 52))
 	_result_back.pressed.connect(_battle.leave)

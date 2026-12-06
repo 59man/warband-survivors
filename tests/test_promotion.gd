@@ -1,17 +1,28 @@
 extends RefCounted
 ## Phase 7 Task 6, Rulings 6, 7, 8, 9, 14, 15: promotion with a choice (`next` is a list), the tier rule (tier t needs barracks
 ## level t), `unit_value` through the lists, the hiring batches and the computer's promotion. Harrowgate (city 0) is the
-## Humans', Vellmoor (city 2) the Dead's.
+## Humans', Vellmoor (city 2) the Dead's. Phase E Task 13: promotion moves one whole regiment (its id), so the
+## expected numbers are the regiment sizes from the data.
 
 
 func _rich() -> Campaign:
 	var c := Campaign.create(1)
 	for i in [0, 2]:
 		c.state.cities[i].buildings = { keep = 3, barracks = 3 }
-		c.state.cities[i].garrison = { }
+		c.state.cities[i].garrison_regiments = c.state.new_regiments({ })
 	c.state.factions[0].gold = 1000000
 	c.state.factions[1].gold = 1000000
 	return c
+
+
+## Sets `city`'s whole garrison from unit counts (phase E: they become regiments).
+func _garrison(c: Campaign, city: int, counts: Dictionary) -> void:
+	c.state.cities[city].garrison_regiments = c.state.new_regiments(counts)
+
+
+## The men per key of a regiment list.
+func _counts(regs: Array) -> Dictionary:
+	return Regiments.counts(regs)
 
 
 ## Every (source, target) pair of the data.
@@ -39,22 +50,26 @@ func test_every_choice_promotes_into_its_target_at_the_sources_price() -> void:
 		var c := _rich()
 		var f: int = 0 if GameData.UNITS[p[0]].faction == "humans" else 1
 		var city := 0 if f == 0 else 2
-		c.state.cities[city].garrison = { p[0]: 10 }
+		var n := Regiments.size_of(p[0]) # one whole regiment (phase E)
+		_garrison(c, city, { p[0]: n })
+		var rid: int = c.state.cities[city].garrison_regiments[0].id
 		var gold: int = c.state.factions[f].gold
-		T.eq(c.promote(city, p[0], 10, p[1]), 10, "%s to %s" % p)
-		T.eq(c.state.cities[city].garrison.get(p[1], 0), 10, "%s arrived" % p[1])
-		T.ok(not c.state.cities[city].garrison.has(p[0]), "%s left" % p[0])
-		T.eq(gold - c.state.factions[f].gold, 10 * GameData.UNITS[p[0]].up, "%s: the source's up, ten times" % p[0])
+		T.ok(c.promote(city, rid, p[1]), "%s to %s" % p)
+		T.eq(_counts(c.state.cities[city].garrison_regiments).get(p[1], 0), n, "%s arrived" % p[1])
+		T.ok(not _counts(c.state.cities[city].garrison_regiments).has(p[0]), "%s left" % p[0])
+		T.eq(gold - c.state.factions[f].gold, n * GameData.UNITS[p[0]].up, "%s: the source's up, the whole regiment" % p[0])
 
 
 func test_a_target_that_is_not_a_choice_is_refused() -> void:
 	var c := _rich()
-	c.state.cities[0].garrison = { recruit = 10 }
-	T.eq(c.promote(0, "recruit", 10, "knight"), 0, "knight is not a choice of the recruit")
-	T.eq(c.promote(0, "recruit", 10, "nonsense"), 0, "nor a key that does not exist")
-	T.eq(c.state.cities[0].garrison, { recruit = 10 }, "nothing moved")
-	T.eq(c.promote(0, "recruit", 10), 10, "no target given: the first choice")
-	T.eq(c.state.cities[0].garrison, { spearman = 10 }, "which is the spearman")
+	var n := Regiments.size_of("recruit")
+	_garrison(c, 0, { recruit = n })
+	var rid: int = c.state.cities[0].garrison_regiments[0].id
+	T.ok(not c.promote(0, rid, "knight"), "knight is not a choice of the recruit")
+	T.ok(not c.promote(0, rid, "nonsense"), "nor a key that does not exist")
+	T.eq(_counts(c.state.cities[0].garrison_regiments), { recruit = n }, "nothing moved")
+	T.ok(c.promote(0, rid), "no target given: the first choice")
+	T.eq(_counts(c.state.cities[0].garrison_regiments), { spearman = n }, "which is the spearman")
 
 
 func test_tier_three_needs_barracks_three() -> void:
@@ -65,9 +80,10 @@ func test_tier_three_needs_barracks_three() -> void:
 		for level in range(1, 4):
 			var c := _rich()
 			c.state.cities[city].buildings.barracks = level
-			c.state.cities[city].garrison = { p[0]: 10 }
-			var want := 10 if level >= tier else 0
-			T.eq(c.promote(city, p[0], 10, p[1]), want, "%s to %s (tier %d) with barracks %d" % [p[0], p[1], tier, level])
+			_garrison(c, city, { p[0]: Regiments.size_of(p[0]) })
+			var rid: int = c.state.cities[city].garrison_regiments[0].id
+			var want := level >= tier
+			T.eq(c.promote(city, rid, p[1]), want, "%s to %s (tier %d) with barracks %d" % [p[0], p[1], tier, level])
 
 
 func test_barracks_has_three_levels_and_no_old_constant() -> void:
@@ -86,9 +102,11 @@ func test_a_type_with_no_next_has_no_promotion() -> void:
 	for k in ["knight", "halberdier", "lamp_sister", "ram", "gravedigger", "ossuary_guard"]:
 		var f: int = 0 if GameData.UNITS[k].faction == "humans" else 1
 		var city := 0 if f == 0 else 2
-		c.state.cities[city].garrison = { k: 10 }
-		T.eq(c.promote(city, k, 10), 0, k + " goes no further")
-		T.eq(c.state.cities[city].garrison, { k: 10 }, k + " is untouched")
+		var n := Regiments.size_of(k)
+		_garrison(c, city, { k: n })
+		var rid: int = c.state.cities[city].garrison_regiments[0].id
+		T.ok(not c.promote(city, rid), k + " goes no further")
+		T.eq(_counts(c.state.cities[city].garrison_regiments), { k: n }, k + " is untouched")
 
 
 ## The independent count: the hire price of the root plus the `up` of each step on the way.
@@ -128,57 +146,64 @@ func _men_of(c: Campaign, f: int, key: String) -> int:
 	return c.troops(f).get(key, 0)
 
 
-## 100 promotions (ten batches) of a faction with 1000 recruits and gold: the two choices split within 10 %.
+## Whole regiments (phase E): two full recruit regiments, gold for both, split evenly between the two choices.
 func test_the_computer_splits_its_promotions_between_the_choices() -> void:
 	var c := _rich()
-	c.state.cities[0].garrison = { recruit = 1000 }
+	var size := Regiments.size_of("recruit")
+	_garrison(c, 0, { recruit = 2 * size })
 	c.state.armies = c.state.armies.filter(func(a: Dictionary) -> bool: return a.faction != 0)
-	c.state.factions[0].gold = 300 + 100 * 30 # exactly 100 promotions above the floor
-	T.eq(CampaignAI.promote(c, 0, 0, 300), 100, "100 promoted")
+	c.state.factions[0].gold = CampaignData.AI.promote_keep + 2 * size * GameData.UNITS.recruit.up # enough for both whole regiments
+	T.eq(CampaignAI.promote(c, 0, 0, CampaignData.AI.promote_keep), 2 * size, "both whole regiments promoted (was 100 in tens)")
 	var s := _men_of(c, 0, "spearman")
 	var w := _men_of(c, 0, "swordsman")
-	T.eq(s + w, 100, "100 promoted")
-	T.ok(absi(s - w) <= 10, "split %d / %d" % [s, w])
+	T.eq(s + w, 2 * size, "both regiments promoted")
+	T.ok(absi(s - w) <= size, "split %d / %d" % [s, w])
 
 
+## One whole regiment of recruits: the thinnest choice (the swordsman, none yet) gets it.
 func test_the_computer_fills_the_thinner_choice_first() -> void:
 	var c := _rich()
-	c.state.cities[0].garrison = { recruit = 100, spearman = 60 }
+	var size := Regiments.size_of("recruit")
+	_garrison(c, 0, { recruit = size, spearman = size })
 	c.state.armies = c.state.armies.filter(func(a: Dictionary) -> bool: return a.faction != 0)
-	c.state.factions[0].gold = 300 + 300 # one batch of ten at 30 g, then the floor
-	T.eq(CampaignAI.promote(c, 0, 0, 300), 10, "one batch")
-	T.eq(_men_of(c, 0, "swordsman"), 10, "into the swordsman: none of them yet")
+	c.state.factions[0].gold = CampaignData.AI.promote_keep + size * GameData.UNITS.recruit.up # one whole regiment, then the floor
+	T.eq(CampaignAI.promote(c, 0, 0, CampaignData.AI.promote_keep), size, "one whole regiment (was a batch of ten)")
+	T.eq(_men_of(c, 0, "swordsman"), size, "into the swordsman: none of them yet")
 
 
+## Gold for one whole regiment above the floor: the second would take it under.
 func test_the_computer_keeps_its_gold_above_the_floor() -> void:
 	var c := _rich()
-	c.state.cities[0].garrison = { recruit = 100 }
-	c.state.factions[0].gold = 1100 # batches of ten at 30 g: 800, 500, then 200 is under the floor
-	var n := CampaignAI.promote(c, 0, 0, CampaignData.AI.promote_keep)
-	T.eq(n, 20, "two batches, the third would take the gold under the floor")
-	T.ok(c.state.factions[0].gold >= CampaignData.AI.promote_keep, "gold stays at or above promote_keep")
+	var size := Regiments.size_of("recruit")
+	_garrison(c, 0, { recruit = 2 * size })
+	var keep: int = CampaignData.AI.promote_keep
+	c.state.factions[0].gold = keep + size * GameData.UNITS.recruit.up # one whole regiment, the second would take the gold under the floor
+	var n := CampaignAI.promote(c, 0, 0, keep)
+	T.eq(n, size, "one whole regiment (was two batches), the third would take the gold under the floor")
+	T.ok(c.state.factions[0].gold >= keep, "gold stays at or above promote_keep")
 
 
 func test_the_computer_respects_the_barracks_tier() -> void:
 	var c := _rich()
+	var size := Regiments.size_of("recruit")
 	c.state.cities[0].buildings.barracks = 1
-	c.state.cities[0].garrison = { recruit = 100 }
+	_garrison(c, 0, { recruit = size })
 	T.eq(CampaignAI.promote(c, 0, 0, 0), 0, "barracks 1 promotes nobody")
 	c.state.cities[0].buildings.barracks = 2
-	c.state.cities[0].garrison = { spearman = 100 }
+	_garrison(c, 0, { spearman = size })
 	T.eq(CampaignAI.promote(c, 0, 0, 0), 0, "a tier 3 target needs barracks 3")
 
 
 func test_the_dead_computer_promotes_too() -> void:
 	var c := _rich()
-	c.state.cities[2].garrison = { swarm = 100 }
+	_garrison(c, 2, { swarm = 100 })
 	T.eq(CampaignAI.promote(c, 1, 2, 0), 100, "a Ghoul has one choice")
-	T.eq(c.state.cities[2].garrison, { ossuary_guard = 100 }, "the Ossuary Guard")
+	T.eq(_counts(c.state.cities[2].garrison_regiments), { ossuary_guard = 100 }, "the Ossuary Guard")
 
 
 func test_economy_promotes_in_the_muster_city_after_hiring() -> void:
 	var c := _rich()
-	c.state.cities[2].garrison = { swarm = 300 }
+	_garrison(c, 2, { swarm = 300 })
 	c.state.cities[2].buildings = { keep = 3, barracks = 2 } # hires only ghouls at barracks 1
 	c.state.factions[1].gold = 100000 # more than the upkeep rule lets it hire
 	var before: int = c.state.factions[1].gold
