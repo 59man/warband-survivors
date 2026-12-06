@@ -1216,8 +1216,8 @@ const BEATS := {
 ## nor takes one.
 const MORALE := {
 	default = 50.0,
-	casualty = 1.6, # phase E Task 5: losing the men it started with costs 1.6 x its max (wavers at about 30 % lost)
-	ally_rout = 12.0, # phase E Task 5: once per broken band near (was 6 per man, with a floor at 15 %)
+	casualty = 2.4, # phase E Task 5 1.6, Task 11 2.4 (x loss_scale: losing every man it started with costs 0.91 x its max)
+	ally_rout = 16.0, # phase E Task 5 12 (was 6 per man, with a floor at 15 %), Task 11 16: once per broken band near
 	ally_rout_r = 8.0,
 	flank_hit = 1.25, # phase E Task 5: per hit on any man of the band (2.5 per man before); a wrapped band still breaks in minutes
 	rear_hit = 2.5, # phase E Task 5: as flank_hit (5.0 per man before)
@@ -1237,7 +1237,7 @@ const MORALE := {
 	rally_time = 10.0, # Amendment 1
 	rally_at = 0.4,
 	waver_at = 0.5,
-	loss_scale = 0.95,
+	loss_scale = 0.38, # phase E Task 11 (0.95 before): the mirror ran 88 to 102 s; Ruling 12 wants 150 to 210 s
 	crumble_rate = 0.04,
 }
 const ADV := 1.5 # damage multiplier with advantage

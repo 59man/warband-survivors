@@ -81,10 +81,10 @@ const AUTO_MANGONEL_WALL := 0.5 # ... and this share of the wall's worth (its br
 # A field battle (no city attacked) has its own numbers (docs/decisions.md "Auto-resolve (phase A)" Task 15 and "Auto-resolve (phase 3)"):
 # the arena is twice as long and wide, and since phase 3 troops rout (morale), so they were re-fitted to 80 fought setups on the
 # campaign's field (a river ground gets its river, the defender holds). Sieges keep the numbers above.
-const AUTO_FIELD_CLASS_DPS := { "inf": 1.0, "rng": 2.0, "cav": 0.5, "mage": 1.0, "siege": 1.0 } # a field battle's class weights
-const AUTO_FIELD_LOSS := 2.0 # a calculated field battle's winner loses the square law's share to this power (under 1: flatter, a close winner pays more)
-const AUTO_MORALE_POWER := 1.0 # a field battle counts a troop's hit points (morale / MORALE.default) to this power (0: plain hit points; troops that break early count less, no morale in a siege)
-const AUTO_ROUT_KEEP := 0.25 # a calculated field battle's loser keeps this share of its troops (rounded down) and retreats; fitted to the fought loser's surviving share
+const AUTO_FIELD_CLASS_DPS := { "inf": 1.0, "rng": 6.0, "cav": 3.0, "mage": 1.0, "siege": 1.0 } # a field battle's class weights
+const AUTO_FIELD_LOSS := 0.7 # a calculated field battle's winner loses the square law's share to this power (under 1: flatter, a close winner pays more)
+const AUTO_MORALE_POWER := 0.0 # a field battle counts a troop's hit points (morale / MORALE.default) to this power (0: plain hit points; troops that break early count less, no morale in a siege)
+const AUTO_ROUT_KEEP := 0.35 # a calculated field battle's loser keeps this share of its troops (rounded down) and retreats; fitted to the fought loser's surviving share
 const BATTLE_TERRAIN := 12 # terrain features around a siege (a field battle takes its node's GROUND instead)
 # What a field battle's ground is made of (MAP.nodes[].ground), see BattleSetup.ground_terrain: a few large features and smaller
 # copses beside them, never on a deploy strip, at most GROUND_MAX_FEATURES in all. `cover` is the share of the arena the features
