@@ -592,7 +592,7 @@ func test_a_calculated_sally_works() -> void:
 	T.ok(_counts(c.state.cities[TOWN].garrison_regiments).swarm > 500, "most of the garrison is back")
 	var d := sallying()
 	d.state.factions[0].controller = "ai"
-	_garrison(d, TOWN, { swarm = 2 }) # the loser keeps AUTO_ROUT_KEEP of a troop type, rounded down: of 3 men in all (garrison 2 + army 1) none
+	_garrison(d, TOWN, { swarm = 1 }) # the loser keeps AUTO_ROUT_KEEP (0.35) of a troop type, rounded down: of 2 men in all (garrison 1 + army 1) none
 	_army(d, d.army_index(1), { swarm = 1 })
 	_army(d, 0, { spearman = 300, archer = 100 })
 	d.sally(TOWN)

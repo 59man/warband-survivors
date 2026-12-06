@@ -136,7 +136,10 @@ static func migrate_regiments(d: Dictionary) -> void:
 ## Gives `entry` the new key built from the old one (only when the old key is there and the new one is not), numbering
 ## its regiments from `next_id` on; returns the new next free id.
 static func _to_regiments(entry: Dictionary, old_key: String, new_key: String, next_id: int) -> int:
-	if not entry.has(old_key) or entry.has(new_key):
+	if not entry.has(old_key):
+		return next_id
+	if entry.has(new_key):
+		entry.erase(old_key)
 		return next_id
 	var regs: Array[Dictionary] = Regiments.from_counts(entry[old_key])
 	for r: Dictionary in regs:

@@ -66,18 +66,20 @@ static func take_losses(regs: Array, key: String, n: int) -> void:
 ## regiment_losses).
 static func losses_of(regs: Array, survivors: Dictionary) -> Dictionary:
 	var left := []
-	for r: Dictionary in regs:
-		left.append(r.duplicate())
+	for i in regs.size():
+		var c: Dictionary = regs[i].duplicate()
+		c.at = i # take_losses drops emptied ones, and ids of -1 (presets) collide: match by this
+		left.append(c)
 	var all := counts(regs)
 	for k: String in all:
 		take_losses(left, k, all[k] - survivors.get(k, 0))
 	var kept := { }
 	for r: Dictionary in left:
-		kept[r.id] = r.men
+		kept[r.at] = r.men
 	var out := { }
-	for r: Dictionary in regs:
-		if r.men > kept.get(r.id, 0):
-			out[r.id] = r.men - kept.get(r.id, 0)
+	for i in regs.size():
+		if regs[i].men > kept.get(i, 0):
+			out[regs[i].id] = out.get(regs[i].id, 0) + regs[i].men - kept.get(i, 0)
 	return out
 
 

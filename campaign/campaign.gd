@@ -1136,6 +1136,8 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 					back = 0
 				elif shown.get(g.id, 0) > 0:
 					back = clampi(roundi(g.men * float(shown[g.id] - gone.get(g.id, 0)) / shown[g.id]), 0, g.men)
+				elif g.men > 0 and not shown.has(g.id):
+					push_error("apply_result: regiment %d (%s) is not in the battle setup; its losses are lost" % [g.id, g.key])
 				if back < g.men:
 					lost[i][g.key] = lost[i].get(g.key, 0) + g.men - back
 				rows[i].append({ id = g.id, key = g.key, men = g.men, lost = g.men - back })

@@ -3350,7 +3350,7 @@ func _cast_summon(u: SimUnit, sp: Dictionary) -> bool:
 
 ## The troops called in the last step take the field, in the order they were called (casters in id order). A caster's
 ## troops are one band (a regiment of the summoned, phase E Ruling 2), charging: they join its band while one of that
-## band stands, else a new one (phase E Task 11: a band per cast gave every fiend its own regiment, and more regiments win).
+## band stands and it is steady, else a new one (phase E Task 11: a band per cast gave every fiend its own regiment, and more regiments win).
 func _spawn_summons() -> void:
 	var cast := -1
 	var b := -1
@@ -3358,7 +3358,7 @@ func _spawn_summons() -> void:
 		if c.cast != cast:
 			cast = c.cast
 			b = _summon_band.get(c.by, -1)
-			if b < 0 or not _band_stands(c.side, b):
+			if b < 0 or not _band_stands(c.side, b) or sides[c.side].bands[b].state != Morale.STEADY:
 				var f: Vector2 = units[c.by].facing if c.by >= 0 else sides[c.side].facing
 				b = _new_band(c.side, c.key, -1, Order.CHARGE, c.pos, f, Formations.rank_width(1))
 				_summon_band[c.by] = b
@@ -3822,7 +3822,7 @@ func entry_point(side: int) -> Vector2:
 
 ## Once a second: a side with a regiment waiting lets the next one in at its entry point when its men fit under the side's
 ## share of the cap with the men already on the field, and no foe stands within ENTRY_CLEAR of the point (a side with no man
-## on the field enters anyway: it cannot be held back by foes it has nobody to fight). One regiment per side per second.
+## fighting enters anyway: routers and engines cannot hold it back, or a field battle with no time limit never ends). One regiment per side per second.
 func _reinforce() -> void:
 	if _step_index % roundi(1.0 / STEP) != 0:
 		return
@@ -3840,7 +3840,7 @@ func _reinforce() -> void:
 				here += 1 if u.band >= 0 and not u.summoned else 0
 			elif u.pos.distance_squared_to(at) < ENTRY_CLEAR * ENTRY_CLEAR:
 				foe = true
-		if here > 0 and (here + r.men > s.cap or foe):
+		if fighting(s.index) > 0 and (here + r.men > s.cap or foe):
 			continue
 		s.waiting.pop_front()
 		var b := _spawn_band(s.index, r, at, s.facing)
