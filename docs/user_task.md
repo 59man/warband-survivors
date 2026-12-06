@@ -14,6 +14,24 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
+## 30. Play regiments (phase E)
+
+- [ ] Played
+
+Run `tools/play.sh` on `main` (it imports first). Field a battle and try: select regiments by their cards or on the field,
+right-drag a line, right-click a foe regiment to attack, send riders round a flank and into a rear, charge from a distance
+and from close, and watch a line break. In a campaign: recruit whole regiments, let a mauled one refill in a town, merge
+two, move regiments between garrison and army by clicking their cards. Write what feels wrong, too strong, too weak or
+confusing.
+
+Things measured that you should judge by playing (Claude, 2026-12-06):
+- More regiments win: with the same men, an army in 3 regiments beats one in 2 almost every time (two regiments take one,
+  the spare hits its flank or rear). You accepted this as manoeuvre (keep reserves); say if it feels wrong in play.
+- The phase 7 exit armies changed: "Shield and shot" now loses to the 20000-gold Dead army on plain and in forest, routing
+  with about three quarters of its men alive (before phase E it won 2 of 3 and 3 of 3).
+- The two summon spells (Call fiends, Bind horror) are too strong in the mage balance check (5 of 5); the cause is being
+  looked into.
+
 ## 29. Play phases 6 and 7 together (full feedback)
 
 - [ ] Played
