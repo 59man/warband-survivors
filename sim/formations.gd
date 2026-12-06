@@ -18,6 +18,11 @@ static func rank_width(n: int) -> int:
 	)
 
 
+## Files of a regiment of `n` men: FORMATION_DEPTH ranks deep, so its front grows with its men (1 to FORMATION_RANK_MAX).
+static func band_width(n: int) -> int:
+	return clampi(ceili(n / float(GameData.FORMATION_DEPTH)), 1, GameData.FORMATION_RANK_MAX)
+
+
 ## True when `u` of band `band` stands in ranks: its band holds or follows (or charges in ranks:
 ## BattleSim.charges_in_ranks), and not inside a town (the town behind its
 ## gate, the gateway, a breach: BattleSim.in_town), nor holds there; `u` is living, not routed, on the ground and on no

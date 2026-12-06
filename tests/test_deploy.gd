@@ -120,11 +120,11 @@ func test_point_uses_rank_width() -> void:
 	var p := Vector2(50, 50)
 	T.ok(s.deploy_line(0, ids, p, p), "a point")
 	var band := _band(s, 0, ids[0])
-	T.eq(band.width, Formations.rank_width(40), "a point: the regiment keeps its width, rank_width of its men") # phase E Task 2
+	T.eq(band.width, Formations.band_width(40), "a point: the regiment keeps its width, band_width of its men") # phase E Task 2
 	var first := 0
 	for id in ids:
 		first += 1 if absf((s.units[id].pos - p).dot(band.facing)) < 0.1 else 0
-	T.eq(first, Formations.rank_width(40), "the first rank is rank_width wide")
+	T.eq(first, Formations.band_width(40), "the first rank is band_width wide")
 	T.ok(rad_to_deg(absf(band.facing.angle_to(Vector2.RIGHT))) < 5.0, "facing the enemy")
 
 

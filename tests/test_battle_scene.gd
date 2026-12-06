@@ -942,7 +942,7 @@ func test_right_click_in_deployment_places_a_block():
 	right_click(p)
 	var u: SimUnit = first_of(b, "inf")
 	var band: Dictionary = b.sim.sides[0].bands[u.band]
-	T.eq(band.width, Formations.rank_width(b.sim.band_ids(0, u.id).size()), "a point: each regiment keeps its width") # phase E Task 2
+	T.eq(band.width, Formations.band_width(b.sim.band_ids(0, u.id).size()), "a point: each regiment keeps its width") # phase E Task 2
 	T.ok(band.point.distance_to(b.camera.ground_point(p)) < 0.01, "at the click")
 
 
@@ -984,7 +984,7 @@ func test_a_tiny_right_drag_is_a_click_in_battle():
 	right_drag(p, p + Vector2(3, 0))
 	var u: SimUnit = first_of(b, "inf")
 	var band: Dictionary = b.sim.sides[0].bands[u.band]
-	T.eq(band.width, Formations.rank_width(b.sim.band_ids(0, u.id).size()), "a plain hold at the point: its own width") # phase E Task 2
+	T.eq(band.width, Formations.band_width(b.sim.band_ids(0, u.id).size()), "a plain hold at the point: its own width") # phase E Task 2
 	T.ok(band.point.distance_to(b.camera.ground_point(p)) < 0.5, "at the press")
 
 

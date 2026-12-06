@@ -1566,6 +1566,10 @@ static var GROUP_NAMES: Dictionary = _group_names()
 const FORMATION_RANK := 12 # the narrowest rank
 const FORMATION_ASPECT := 4.0 # a big block is about this much wider than deep: width = sqrt(n x aspect)
 const FORMATION_RANK_MAX := 60 # the widest rank, so 1500 men stand 60 wide, not 125 deep
+## A regiment stands FORMATION_DEPTH ranks deep (Formations.band_width), so its front grows with its men and an army's
+## front does not depend on how its men are split into regiments (phase E Task 11: with sqrt widths and the 12 floor,
+## 121 spearmen in 3 regiments stood 39 files wide against 120 in 2 standing 32, and won 5 of 5).
+const FORMATION_DEPTH := 4
 const FORMATION_FILE := 1.5 # the line shape (SHAPES.line)
 const FORMATION_ROW := 1.4
 ## Formation shapes (phase 3): a property of a HOLD band (`band.shape`, default "line"). A unit's shape is its band's when

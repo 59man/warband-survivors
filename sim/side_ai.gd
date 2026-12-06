@@ -559,7 +559,7 @@ static func _centre(sim: BattleSim, ids: Array[int]) -> Vector2:
 static func _depth(n: int, shape: String) -> float:
 	if n == 0:
 		return 0.0
-	return (ceili(n / float(Formations.rank_width(n))) - 1) * GameData.SHAPES[shape].row
+	return (ceili(n / float(Formations.band_width(n))) - 1) * GameData.SHAPES[shape].row
 
 
 ## Where `side`'s riders wait to take the foe in the flank (the wing point W): the foes' front centre moved sideways, across
@@ -736,12 +736,12 @@ static func _wings(sim: BattleSim, side: int, plan: Dictionary, cav: Array[int],
 	var wings: Array[Array] = [[], []]
 	for id in cav:
 		wings[0 if (sim.units[id].pos - plan.anchor).dot(across) >= 0.0 else 1].append(id)
-	var half: float = minf(inf_n, Formations.rank_width(inf_n)) * GameData.SHAPES[shape].file * 0.5
+	var half: float = minf(inf_n, Formations.band_width(inf_n)) * GameData.SHAPES[shape].file * 0.5
 	for w in 2:
 		if wings[w].is_empty():
 			continue
 		var n: int = wings[w].size()
-		var wide := minf(n, Formations.rank_width(n)) * GameData.FORMATION_FILE * 0.5
+		var wide := minf(n, Formations.band_width(n)) * GameData.FORMATION_FILE * 0.5
 		var out: float = half + GameData.FLANK_MARGIN + wide
 		var ids: Array[int] = []
 		ids.assign(wings[w])
@@ -942,7 +942,7 @@ static func _bank_points(sim: BattleSim, side: int, plan: Dictionary, b: int, re
 	var n := 0 # the block that stands back
 	for g: String in GameData.class_of_place("back"):
 		n += sim.group_count(side, g)
-	var half_rng := minf(n, Formations.rank_width(n)) * GameData.FORMATION_FILE * 0.5
+	var half_rng := minf(n, Formations.band_width(n)) * GameData.FORMATION_FILE * 0.5
 	var off := gap.size.y * 0.5 + half_rng + 2.0
 	var y := gap.get_center().y
 	var best := -INF
