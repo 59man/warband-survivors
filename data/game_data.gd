@@ -461,7 +461,7 @@ const UNITS := {
 		tier = 1, # hired (Ruling 6: tier 1 is hired); mages are never promoted
 		spell = "grave_fire",
 		hp = 30.0,
-		dmg = 35, # phase E Task 11 mage_check (regiments; was 35.0): TUNE
+		dmg = 35.0,
 		reach = 40.0,
 		min_reach = 4.0,
 		melee_dmg = 2.0,
@@ -485,7 +485,7 @@ const UNITS := {
 		tier = 1, # hired (Ruling 6: tier 1 is hired); mages are never promoted
 		spell = "rot",
 		hp = 30.0,
-		dmg = 250, # phase E Task 11 mage_check (regiments; was 80.0): TUNE
+		dmg = 250.0, # phase E Task 11 mage_check (regiments): 80 2/5, 110 and 150 2/5, 250 3/5
 		reach = 45.0,
 		min_reach = 4.0,
 		melee_dmg = 2.0,
@@ -917,7 +917,7 @@ const UNITS := {
 		tier = 1, # hired; mages are never promoted
 		spell = "ash_storm",
 		hp = 35.0,
-		dmg = 24, # phase E Task 11 mage_check (regiments; was 16.0): TUNE
+		dmg = 16.0, # ash_storm's power (Ruling 1b 12; Task 13d mage_check: 12 won 1/5, 20 0/5 (more power burns more own men), 16 with morale 3: 3/5)
 		reach = 40.0,
 		min_reach = 4.0,
 		melee_dmg = 2.0,
@@ -939,7 +939,7 @@ const UNITS := {
 		tier = 1,
 		spell = "blind",
 		hp = 30.0,
-		dmg = 30, # phase E Task 11 mage_check (regiments; was 120.0): TUNE
+		dmg = 30.0, # blind's power (phase E Task 11 mage_check with blind 18 s: 3/5; 120 with 20 s won 5/5 after regiments; Ruling 1b 10)
 		reach = 45.0,
 		min_reach = 4.0,
 		melee_dmg = 2.0,
@@ -1640,7 +1640,7 @@ const EFFECTS := {
 	"steadfast": { time = 8.0, armour = 2.0, morale_loss = 0.5 },
 	"rot": { time = 12.0, dmg = 0.6, dmg_taken = 1.4 },
 	"frenzy": { time = 8.0, speed = 1.2, dmg = 1.2 }, # the war horn's (Task 13 mage_check: dmg 1.15, radius 10, every 10 s won 0/5; 1.2, 12 m, every 8 s 3/5)
-	"blind": { time = 18.0, reach = 0.6, attack_speed = 0.5 }, # the Veiled Seer's (Task 13d mage_check: the plan's x1.5 attack time for 10 s won 0/5 or 1/5 at any power; x2 for 20 s: see the Seer's dmg)
+	"blind": { time = 18.0, reach = 0.6, attack_speed = 0.5 }, # phase E Task 11 mage_check: 20 s 5/5, 10 and 15 s 1/5, 18 s 3/5; the Veiled Seer's (Task 13d mage_check: the plan's x1.5 attack time for 10 s won 0/5 or 1/5 at any power; x2 for 20 s: see the Seer's dmg)
 }
 ## Hero abilities (a hero block lists its keys in `abilities`). name, icon (InkIcons key), radius: own units within it of the hero get `effect` (EFFECTS key), wait: seconds until the ability is ready again, desc: the help page's words, with the same numbers.
 const ABILITIES := {
@@ -1693,10 +1693,10 @@ const SPELLS := {
 		radius = 3.25,
 		effect = "",
 		friendly = 0.5,
-		morale = 0.0,
+		morale = 0.0, # phase E Task 11 mage_check: 3 -> 0 (3 won 5/5 in about 120 s; 0 at power 35: 3/5)
 		colour = Color("#7fe05a"),
 		ai_dps = 7.0,
-		desc = "burns everyone within 3.25 m of a point just beyond the nearest foe in reach for its power (own troops x0.5) and shakes each foe regiment hit (-3 morale); it waits while as many own troops stand there as foes.",
+		desc = "burns everyone within 3.25 m of a point just beyond the nearest foe in reach for its power (own troops x0.5); it waits while as many own troops stand there as foes.",
 	},
 	"rot": {
 		name = "Rot",
@@ -1732,10 +1732,10 @@ const SPELLS := {
 		radius = 5.0,
 		effect = "",
 		friendly = 1.0, # the Cult burns its own as hard
-		morale = 0.0, # shakes each foe regiment hit once, as grave_fire (Task 13d tuning)
+		morale = 0.1, # shakes each foe regiment hit once (phase E Task 11 mage_check: 3 -> 0.1; 0 1/5, 0.05 2/5, 0.1 4/5, 0.25 5/5)
 		colour = Color("#ff7a2a"),
 		ai_dps = 4.5, # measured 4.55 (mage_check)
-		desc = "burns everyone within 5 m of a point just beyond the nearest foe in reach for its power, own troops x1 as hard, and shakes each foe regiment hit (-3 morale); it waits while as many own troops stand there as foes.",
+		desc = "burns everyone within 5 m of a point just beyond the nearest foe in reach for its power, own troops x1 as hard, and shakes each foe regiment hit (-0.1 morale); it waits while as many own troops stand there as foes.",
 	},
 	"blind": {
 		name = "Blind",
@@ -1749,7 +1749,7 @@ const SPELLS := {
 		morale = 0.0,
 		colour = Color("#d8d0a8"),
 		ai_dps = 4.0, # measured 3.97 (mage_check)
-		desc = "strikes the nearest foe shooter or mage in reach (else the nearest foe; one not blind yet) for its power; it then reaches x0.6 as far and attacks half as fast for 20 s.",
+		desc = "strikes the nearest foe shooter or mage in reach (else the nearest foe; one not blind yet) for its power; it then reaches x0.6 as far and attacks half as fast for 18 s.",
 	},
 	"ember_mend": {
 		name = "Ember mend",
