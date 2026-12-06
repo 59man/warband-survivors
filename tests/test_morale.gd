@@ -285,15 +285,16 @@ func rout_far_from_foes() -> BattleSim: # a big arena: the runner has a long way
 
 
 func test_loss_scale() -> void:
-	T.near(GameData.MORALE.loss_scale, 0.95, 0.0001, "phase 6 Task 5: morale losses 5 % smaller (0.65 before, owner phase C)")
+	var k: float = GameData.MORALE.loss_scale
+	T.near(k, 0.38, 0.0001, "phase E Task 11: 0.38 (phase 6 Task 5 0.95, owner phase C 0.65)")
 	var s := field(side("humans", { spearman = 1 }, Vector2(60, 50)), side("dead", { swarm = 1 }, Vector2(90, 50)))
 	var v := s.units[0]
 	put(s, v, Vector2(50, 50), Vector2.UP)
 	put(s, s.units[1], Vector2(52, 50))
 	s._hit(s.units[1], v)
-	T.near(v.max_morale - bm(s, v), GameData.MORALE.flank_hit / GameData.BATTLE_PACE * 0.95, 0.001, "a flank hit costs flank_hit x 0.95 / BATTLE_PACE")
+	T.near(v.max_morale - bm(s, v), GameData.MORALE.flank_hit / GameData.BATTLE_PACE * k, 0.001, "a flank hit costs flank_hit x loss_scale / BATTLE_PACE")
 	s._shake(v, 10.0)
-	T.near(v.max_morale - bm(s, v), (GameData.MORALE.flank_hit / GameData.BATTLE_PACE + 10.0) * 0.95, 0.001, "every _shake is scaled")
+	T.near(v.max_morale - bm(s, v), (GameData.MORALE.flank_hit / GameData.BATTLE_PACE + 10.0) * k, 0.001, "every _shake is scaled")
 
 
 ## A Dead ghoul and a human spearman 8 m off (inside calm_r, so nothing recovers); the ghoul is the unit under test.
