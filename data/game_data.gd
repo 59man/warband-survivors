@@ -1217,7 +1217,7 @@ const BEATS := {
 const MORALE := {
 	default = 50.0,
 	casualty = 2.4, # phase E Task 5 1.6, Task 11 2.4 (x loss_scale: losing every man it started with costs 0.91 x its max)
-	ally_rout = 16.0, # phase E Task 5 12 (was 6 per man, with a floor at 15 %), Task 11 16: once per broken band near
+	ally_rout = 30.0, # phase E Task 5 12 (was 6 per man, with a floor at 15 %), Task 11 30 (= 12 x 0.95 / loss_scale, the spread Task 5 tuned): once per broken band near
 	ally_rout_r = 8.0,
 	flank_hit = 1.25, # phase E Task 5: per hit on any man of the band (2.5 per man before); a wrapped band still breaks in minutes
 	rear_hit = 2.5, # phase E Task 5: as flank_hit (5.0 per man before)

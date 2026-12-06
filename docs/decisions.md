@@ -921,10 +921,11 @@ battle army builder by gold.
 
 ## Regiments (phase E Task 11, 2026-12-06)
 
-- **Morale pace:** `MORALE.loss_scale` 0.95 -> 0.38, `casualty` 1.6 -> 2.4, `ally_rout` 12 -> 16. Mirror (size 1) seeds
-  1 to 3: 189, 207, 143 s; seeds 1 to 10 median 181 s, 6 of 10 inside Ruling 12's 150 to 210 s. About 18 other settings
+- **Morale pace:** `MORALE.loss_scale` 0.95 -> 0.38, `casualty` 1.6 -> 2.4, `ally_rout` 12 -> 30 (= 12 x 0.95 / 0.38: the
+  rout spread Task 5 tuned, `test_rout_spreads`; 16 had weakened it). Mirror (size 1) seeds 1 to 3: 175, 203, 139 s;
+  seeds 1 to 10 median 173 s, 7 of 10 inside Ruling 12's 150 to 210 s. About 18 other settings
   (loss_scale, casualty, ally_rout, outnumber_rate, recover_rate) moved all times together and never narrowed the spread
-  (140 to 230 s, set by when the computer closes), so seed 3 stays 7 s under the floor.
+  (140 to 230 s, set by when the computer closes), so seed 3 stays 11 s under the floor.
 - **Exit stand-in (Ruling 13, `tests/exit_test_e.gd`):** flank 10/12 (>= 9), frontal 6/12 (<= 6), charge_ratio 8.71 (>= 1.5).
 - **Auto-resolve re-fit:** `AUTO_FIELD_CLASS_DPS` rng 2 -> 6, cav 0.5 -> 3; `AUTO_FIELD_LOSS` 2.0 -> 0.7; `AUTO_MORALE_POWER`
   1.0 -> 0.0; `AUTO_ROUT_KEEP` 0.25 -> 0.35. AUTO 22/24 (was 22/24, loss_err 0.278 -> 0.224), AUTO_HOLDOUT 29/32 (was 27/32).
