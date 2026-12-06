@@ -123,6 +123,7 @@ var _ai_steps := roundi(GameData.AI_THINK_EVERY / STEP)
 var _fx_units: Array[SimUnit] = [] # the units that carry a timed effect, in id order (apply_effect, _fx_step)
 var _summons: Array[Dictionary] = [] # troops called this step, {key, side, pos, by, cast}: they arrive at the start of the next (_spawn_summons)
 var _casts := 0 # summon casts so far: the troops of one cast are one band (_spawn_summons)
+var _summon_band := { } # caster id to the band its called troops join while one of them stands (_spawn_summons)
 var _summoned_alive := 0 # living summoned troops; while any live, _vanish_summons looks every step
 var _orders_dirty := false # an order changed: slots are recomputed and every unit re-thinks in the next step
 var _rethink := false
@@ -530,13 +531,8 @@ func attack(side: int, ids: Array[int], foe_band_key: int) -> bool:
 	var fb := foe_band_key % 100000
 	if foe_band_key < 0 or fs == side or fs >= sides.size() or not sides[fs].bands.has(fb):
 		return false
-	var stands := false
-	for u in units:
-		if u.side == fs and u.band == fb and not u.dead and not u.routed:
-			stands = true
-			break
 	var own := _band_members(side, _own_ids(side, ids))
-	if not stands or own.is_empty():
+	if not _band_stands(fs, fb) or own.is_empty():
 		return false
 	order_units(side, own, Order.CHARGE)
 	for id in own:
@@ -3352,18 +3348,30 @@ func _cast_summon(u: SimUnit, sp: Dictionary) -> bool:
 	return true
 
 
-## The troops called in the last step take the field, in the order they were called (casters in id order); the troops of
-## one cast are a new band (a regiment of the summoned, phase E Ruling 2), charging.
+## The troops called in the last step take the field, in the order they were called (casters in id order). A caster's
+## troops are one band (a regiment of the summoned, phase E Ruling 2), charging: they join its band while one of that
+## band stands, else a new one (phase E Task 11: a band per cast gave every fiend its own regiment, and more regiments win).
 func _spawn_summons() -> void:
 	var cast := -1
 	var b := -1
 	for c in _summons:
 		if c.cast != cast:
 			cast = c.cast
-			var f: Vector2 = units[c.by].facing if c.by >= 0 else sides[c.side].facing
-			b = _new_band(c.side, c.key, -1, Order.CHARGE, c.pos, f, Formations.rank_width(1))
+			b = _summon_band.get(c.by, -1)
+			if b < 0 or not _band_stands(c.side, b):
+				var f: Vector2 = units[c.by].facing if c.by >= 0 else sides[c.side].facing
+				b = _new_band(c.side, c.key, -1, Order.CHARGE, c.pos, f, Formations.rank_width(1))
+				_summon_band[c.by] = b
 		spawn(c.key, c.side, c.pos, b).summoner = c.by
 	_summons.clear()
+
+
+## True while a man of band `b` of `side` lives and does not run.
+func _band_stands(side: int, b: int) -> bool:
+	for u in units:
+		if u.side == side and u.band == b and not u.dead and not u.routed:
+			return true
+	return false
 
 
 ## A summoned troop is gone (died or vanished): its caster may call another.

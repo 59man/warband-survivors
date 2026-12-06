@@ -124,8 +124,15 @@ func _fight(seed: int, a: Dictionary, b: Dictionary, mage: String) -> BattleResu
 	rng.seed = seed
 	var fac: String = GameData.UNITS[mage].faction
 	st.sides = [
-		{ faction = fac, controller = "ai", hero = "", units = a.duplicate(), at = Vector2.ZERO },
-		{ faction = "humans" if fac != "humans" else "dead", controller = "ai", hero = "", units = b.duplicate(), at = Vector2.ZERO },
+		{ faction = fac, controller = "ai", hero = "", units = a.duplicate(), regiments = _even_regs(a, b), at = Vector2.ZERO },
+		{
+			faction = "humans" if fac != "humans" else "dead",
+			controller = "ai",
+			hero = "",
+			units = b.duplicate(),
+			regiments = _even_regs(b, a),
+			at = Vector2.ZERO,
+		},
 	]
 	st.arena = BattleSetup.arena_for(st.total_units(), true)
 	st.sides[0].at = Vector2(0.3 * st.arena.size.x, st.arena.size.y / 2.0)
@@ -154,3 +161,16 @@ func _fight(seed: int, a: Dictionary, b: Dictionary, mage: String) -> BattleResu
 			_casts[e.spell][1] += e.amount
 			_casts[e.spell][2] += e.harm
 	return sim.result()
+
+
+## `units` as regiments, each troop key in no more regiments than `other` has of it (phase E Task 11: the mages' gold
+## in spearmen gave the foe one regiment more, and more regiments win on their own; the owner accepts that in play).
+static func _even_regs(units: Dictionary, other: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for k: String in units:
+		var n := Regiments.split(k, units[k]).size()
+		if other.has(k):
+			n = mini(n, Regiments.split(k, other[k]).size())
+		for i in n:
+			out.append({ key = k, men = units[k] / n + (1 if i < units[k] % n else 0) })
+	return out
