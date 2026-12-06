@@ -408,13 +408,13 @@ Screenshots: `docs/reference_screenshots/2026-11-15_*.png`.
   ranks, field measure 8.0 ms vs limit 13.6; phase-e notes). Running: Task 9 in `e-t9` (from 9ce6c8e, needs phase-e merged in),
   Task 11 in `e-t11` (from 35a629d). Then merge both, Task 12, Task 17. Free OpenRouter models first (owner 2026-12-05).
 - **2026-12-06: PHASE E MERGED into `main` (00f66c0). NEXT SESSION START HERE.** Owner: "yes finish phase E and merge it
-  to main". Selfcheck on `phase-e` 1419475: 1339 passed, 0 failed, exit 0 (selfcheck on `main` after the merge: see the
-  line below once written). Task 11 numbers and the "more regiments win" ruling: `docs/decisions.md` "Regiments (phase E
+  to main". Selfcheck on `phase-e` 1419475: 1339 passed, 0 failed, exit 0. Selfcheck on `main` after the merge was
+  STOPPED by the owner ("stop all work", 2026-12-06) before it finished: no failure seen, run it first next session. Task 11 numbers and the "more regiments win" ruling: `docs/decisions.md` "Regiments (phase E
   Task 11)"; notes `docs/plans/phase-e-notes.md` Task 11; review round a21d890 (7 findings, all fixed). Owner task 30
   (play regiments) is open in `docs/user_task.md`; task 29 moved to finished.
   - Open: the summon spells (call_fiends, bind_horror) win 5/5 in `tests/mage_check.gd` (target 3 or 4); not their
     strength, flank/rear morale, outnumber morale, ai_dps or charge impact (all tried). A tier-deep agent was looking in
-    worktree `e-t11s` (branch e-t11s); check `git log main..e-t11s` and its report before redoing it.
+    worktree `e-t11s` (branch e-t11s); stopped by the owner, its unfinished, unverified edits are the WIP commit on e-t11s.
   - Open: mirror seed 3 runs 139 s (Ruling 12 wants 150 to 210; 7 of 10 seeds inside); `exit_test_p7` Shield and shot
     now loses to the Dead (routs with about 75 % alive), told to the owner in task 30.
   - Worktrees of phase E (e-*, phase-e, e-fix, e-t11, e-t11s) can be removed once e-t11s is settled.
