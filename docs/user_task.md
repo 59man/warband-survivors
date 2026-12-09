@@ -29,5 +29,6 @@ Things measured that you should judge by playing (Claude, 2026-12-06):
   the spare hits its flank or rear). You accepted this as manoeuvre (keep reserves); say if it feels wrong in play.
 - The phase 7 exit armies changed: "Shield and shot" now loses to the 20000-gold Dead army on plain and in forest, routing
   with about three quarters of its men alive (before phase E it won 2 of 3 and 3 of 3).
-- The two summon spells (Call fiends, Bind horror) are too strong in the mage balance check (5 of 5); the cause is being
-  looked into.
+- Summons changed (2026-12-09): an Ash Fiend's or a Bound Horror's blows no longer shake a regiment's morale (only a
+  charge's impact does), and a Fiend-Caller calls 2 fiends at a time, at most 3 alive. Watch whether the Cult's summoners
+  now feel too weak.

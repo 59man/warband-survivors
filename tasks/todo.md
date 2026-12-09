@@ -407,7 +407,13 @@ Screenshots: `docs/reference_screenshots/2026-11-15_*.png`.
   9b, 10, 13-16; full selfcheck 1332/0 exit 0 (2026-12-06 00:35). Siege 2000-unit step guard raised 15 -> 16 ms (Task 3 rigid
   ranks, field measure 8.0 ms vs limit 13.6; phase-e notes). Running: Task 9 in `e-t9` (from 9ce6c8e, needs phase-e merged in),
   Task 11 in `e-t11` (from 35a629d). Then merge both, Task 12, Task 17. Free OpenRouter models first (owner 2026-12-05).
-- **2026-12-06: PHASE E MERGED into `main` (00f66c0). NEXT SESSION START HERE.** Owner: "yes finish phase E and merge it
+- **2026-12-09: PHASE E DONE on `main`. NEXT SESSION START HERE.** Selfcheck on `main` after the 12-06 merge: 1339/0,
+  exit 0. Summons settled (00131b9, worktree e-summon): a called troop's blow costs no morale, `SideAI._aim` skips called
+  troops, call_fiends 2 per cast / 3 alive; full mage_check: all 10 spells 3/5 or 4/5; selfcheck 1340/0 exit 0. Branch
+  e-t11s (WIP hit-weight idea) dropped. Still open, owner's call in task 30: mirror seed 3 at 139 s (7/10 seeds in
+  150-210), exit_test_p7 Shield and shot loses to the Dead. Next: owner plays task 30; then the next phase is his pick
+  (D living map, or 8). Phase E worktrees (e-*, phase-e, e-fix, e-t11, e-t11s, e-summon) can be removed.
+- **2026-12-06: PHASE E MERGED into `main` (00f66c0).** Owner: "yes finish phase E and merge it
   to main". Selfcheck on `phase-e` 1419475: 1339 passed, 0 failed, exit 0. Selfcheck on `main` after the merge was
   STOPPED by the owner ("stop all work", 2026-12-06) before it finished: no failure seen, run it first next session. Task 11 numbers and the "more regiments win" ruling: `docs/decisions.md` "Regiments (phase E
   Task 11)"; notes `docs/plans/phase-e-notes.md` Task 11; review round a21d890 (7 findings, all fixed). Owner task 30
