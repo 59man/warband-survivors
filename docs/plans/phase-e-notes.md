@@ -560,3 +560,6 @@
   `exit_test_p7` (cut at 590 s, shield_shot only): plain 0/3 (phase 7: 2/3), forest 0/3 (phase 7: 3/3); the Humans rout
   with 74 to 77 % of their men left against 1390 Dead in many regiments. Ruling 22 (the two armies play differently) is
   not a balance gate, but this is the owner's to judge when he plays (task 30).
+- Summons settled 2026-12-09 (worktree e-summon): a called troop's blow costs no morale, `SideAI._aim` skips called
+  troops, call_fiends 2 per cast, at most 3 alive; mage_check call_fiends 4/5, bind_horror 4/5; test
+  `test_band_morale.gd::test_a_called_troops_rear_hit_shakes_no_regiment`. Details: `docs/decisions.md` "Regiments (phase E Task 11)".

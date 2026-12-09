@@ -245,3 +245,25 @@ func test_weak_band_shatters() -> void:
 		s._shake_band(0, b, 1000000.0)
 		var want := BattleSim.Morale.SHATTERED if lost > 10 else BattleSim.Morale.ROUTING
 		T.eq(s.band_state(0, b), want, "%d of 20 lost: %s" % [lost, "shattered" if lost > 10 else "routing"])
+
+
+## Phase E Task 11: a called troop's blow from behind shakes no regiment (called troops come back every cast); a hired
+## troop's same blow does.
+func test_a_called_troops_rear_hit_shakes_no_regiment() -> void:
+	for key: String in ["ash_fiend", "spearman"]:
+		var s := battle({ spearman = 60 }, Vector2(200, 200), { key: 1 })
+		var t: SimUnit = members(s, live_bands(s)[0])[0]
+		var foe: SimUnit = null
+		for u in s.units:
+			foe = u if u.side == 1 and u.key == key else foe
+		var face := t.rank_face if t.rank_face != Vector2.ZERO else t.facing
+		foe.pos = t.pos - face * 1.0
+		foe.run = 0.0
+		t.hp = t.max_hp * 100.0 # the blow never kills: only its morale cost counts
+		T.eq(Combat.hit_side(foe, t, true), Combat.REAR, "%s strikes from behind" % key)
+		var before: float = band(s, t.band).morale
+		s._hit(foe, t)
+		if key == "ash_fiend":
+			T.eq(band(s, t.band).morale, before, "a called troop's rear hit costs no morale")
+		else:
+			T.ok(band(s, t.band).morale < before, "a hired troop's rear hit costs morale")

@@ -936,3 +936,10 @@ battle army builder by gold.
   hits (only longer battles; the kills decide). The owner accepts it as manoeuvre: keep reserves. `tests/mage_check.gd`
   therefore gives each side no more regiments of a troop than the other has (`_even_regs`); before, the mages' gold in
   spearmen bought the foe one regiment more and every spell lost (bisected to Task 2: 4/5 -> 1/5 for mend).
+- **Summons (2026-12-09).** call_fiends and bind_horror won 5/5 in `tests/mage_check.gd` (target 3 or 4); with no summons
+  at all both lost 0/5, and even one 30 hp fiend per caster won 5/5, so the summons' own numbers were not the cause. Cause:
+  called troops are extra, ever-returning regiments whose flank and rear hits shook the foe's regiments until they broke
+  (with "more regiments win" above). Rule: a called troop's blow costs no morale (`BattleSim._hit`; its charge impact
+  still shakes), and the computer never aims a regiment at called troops (`SideAI._aim`; without it a horror seed stalled
+  to the 20 min cap). Then call_fiends `count` 4 -> 2, `max_alive` 8 -> 3. mage_check: call_fiends 4/5 (8/10 seeds),
+  bind_horror 4/5 (8/10). The e-t11s work-in-progress (a hit-weight morale scale for light blows) is dropped.

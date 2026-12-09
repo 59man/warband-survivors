@@ -464,24 +464,24 @@ func test_the_cult_roster_is_data() -> void:
 	T.ok(not GameData.campaign_factions().has("cult"), "no campaign holds the Cult")
 
 
-func test_a_fiend_caller_never_has_more_than_eight_of_its_own_alive() -> void:
+func test_a_fiend_caller_never_has_more_than_max_alive_of_its_own() -> void:
 	var s := _sim()
 	var m := _at(s, "fiend_caller", 0, 50)
 	_at(s, "spearman", 1, 100) # 50 m off: within the 60 m a summoner waits for
 	var sp: Dictionary = GameData.SPELLS.call_fiends
 	T.ok(_cast_and_step(s, m), "first call")
-	T.eq(_called(s, m).size(), sp.count, "four fiends")
+	T.eq(_called(s, m).size(), sp.count, "count fiends")
 	for f in _called(s, m):
 		T.eq(f.side, 0, "on its side")
 		T.eq(f.key, sp.unit, "Ash Fiends")
 		T.ok(f.pos.distance_to(m.pos) <= sp.radius + 2.0, "beside the caster")
 	T.ok(_cast_and_step(s, m), "second call")
-	T.eq(_called(s, m).size(), sp.max_alive, "eight")
-	T.ok(not _cast_and_step(s, m), "a third call finds eight alive: nothing")
-	T.eq(_called(s, m).size(), sp.max_alive, "still eight")
+	T.eq(_called(s, m).size(), sp.max_alive, "max_alive")
+	T.ok(not _cast_and_step(s, m), "a third call finds max_alive alive: nothing")
+	T.eq(_called(s, m).size(), sp.max_alive, "still max_alive")
 	s._die(_called(s, m)[0])
 	T.ok(_cast_and_step(s, m), "one fell: it calls again")
-	T.eq(_called(s, m).size(), sp.max_alive, "back to eight, never more")
+	T.eq(_called(s, m).size(), sp.max_alive, "back to max_alive, never more")
 
 
 func test_a_summoner_waits_for_a_foe_within_its_distance() -> void:

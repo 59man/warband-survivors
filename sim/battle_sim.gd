@@ -1557,7 +1557,8 @@ func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
 	t.hp -= dmg
 	if t.hp <= 0.0:
 		_die(t)
-	elif morale_on and t.max_morale > 0.0:
+	elif morale_on and t.max_morale > 0.0 and not u.summoned: # a called troop's blow shakes no regiment (phase E Task 11:
+		# called troops come back every cast, so their flank and rear hits broke whole regiments; the impact below still shakes)
 		var cost: float = GameData.MORALE.charged if charged else 0.0
 		if side == Combat.FLANK: # a ranged attacker's hit is always front
 			cost += GameData.MORALE.flank_hit / GameData.BATTLE_PACE

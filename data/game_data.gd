@@ -1199,7 +1199,7 @@ const BEATS := {
 ## (the regiment): it starts at its troop's `morale` (MORALE.default if the block has none); the hero, structures and
 ## engines have none and never rout. A band loses casualty x its max over all the men it started with (each death its
 ## share), flank_hit / rear_hit per melee hit on one of its men from that side, charged when a charge bonus lands,
-## impact_shock x the blow's impact weight and speed share (phase E Ruling 7), outnumber_rate per second times the share
+## (none of these when a called troop strikes: BattleSim._hit) impact_shock x the blow's impact weight and speed share (phase E Ruling 7), outnumber_rate per second times the share
 ## of its men with at least outnumber_min foes in their 3x3 crowd cells, outnumber_ratio times their friends there, and
 ## hero_fall when its hero dies. It recovers recover_rate per second while none of its men has a foe within calm_r, plus
 ## hero_aura_rate times the share of its men within hero_aura_radius of its living hero. Below waver_at of its max it
@@ -1769,8 +1769,8 @@ const SPELLS := {
 		name = "Call fiends",
 		kind = "summon",
 		unit = "ash_fiend",
-		count = 4,
-		max_alive = 8, # of this caster's own at once
+		count = 2, # phase E Task 11 mage_check (regiments; was 4): 4/5, 8/10 with max_alive 3
+		max_alive = 3, # of this caster's own at once (phase E Task 11; was 8)
 		uses = 0, # 0 = every attack_time for the whole battle
 		near = 60.0, # casts only with a foe this close
 		targets = 0,
@@ -1780,7 +1780,7 @@ const SPELLS := {
 		morale = 0.0,
 		colour = Color("#e04a2a"),
 		ai_dps = 8.0, # a guess: the fiends it keeps alive count in the odds themselves once called
-		desc = "with a foe within 60 m, calls 4 Ash Fiends within 3 m, at most 8 of its own alive.",
+		desc = "with a foe within 60 m, calls 2 Ash Fiends within 3 m, at most 3 of its own alive.",
 	},
 	"bind_horror": {
 		name = "Bind horror",

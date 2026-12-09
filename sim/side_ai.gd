@@ -390,7 +390,7 @@ static func _charge_all(sim: BattleSim, side: int) -> void:
 ## Each band of `ids` attacks one foe band (BattleSim.attack), as a person picks a target per regiment. A band keeps a target
 ## that still stands; the others take, in band id order, the nearest living, unrouted foe band of a troop class at one of
 ## `places` (any foe band when none of those stands or `places` is empty), a band that k own bands already attack counting
-## (1 + AI_TARGET_SHARE x k) times further away: a line meets the foe's line band by band, not all one band. Engines are no
+## (1 + AI_TARGET_SHARE x k) times further away: a line meets the foe's line band by band, not all one band. Engines and called troops are no
 ## target; with none left the bands charge (BattleSim picks).
 static func _aim(sim: BattleSim, side: int, ids: Array[int], places: Array) -> void:
 	if ids.is_empty():
@@ -398,7 +398,7 @@ static func _aim(sim: BattleSim, side: int, ids: Array[int], places: Array) -> v
 	var foes := { } # band_key to [centre sum, men, of `places`], in unit id order
 	var preferred := false
 	for u in sim.units:
-		if u.side != side and not u.dead and not u.routed and u.band >= 0 and not u.structure and not u.engine:
+		if u.side != side and not u.dead and not u.routed and u.band >= 0 and not u.structure and not u.engine and not u.summoned: # called troops are no regiment to aim at (phase E Task 11)
 			var k := BattleSim.band_key(u)
 			if not foes.has(k):
 				foes[k] = [Vector2.ZERO, 0, places.is_empty() or GameData.place_of(u.cls) in places]

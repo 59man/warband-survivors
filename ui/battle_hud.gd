@@ -796,7 +796,7 @@ static func _mages_help() -> String:
 	)
 	if not called.is_empty():
 		o += _wrap(
-			"Called troops (%s) appear beside their summoner and fight with the infantry; they never rout, never count as losses or join an army, and vanish when only called troops of their side are left: that side is beaten."
+			"Called troops (%s) appear beside their summoner and fight with the infantry; their blows shake no regiment's morale (only a charge's impact does), they never rout, never count as losses or join an army, and vanish when only called troops of their side are left: that side is beaten."
 			% ", ".join(called)
 		)
 	o += _wrap(
