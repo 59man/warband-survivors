@@ -218,6 +218,27 @@ func test_target_gone_clears_order() -> void:
 	T.eq(_at(c, mover).cell, stay, "the army stays")
 
 
+## An attack order whose target leaves sight marches to the last cell it was seen on and clears there.
+func test_target_lost_from_sight_stops_at_last_seen() -> void:
+	var c := _open_campaign()
+	var a0 := _west_cell(c)
+	var mover := _army(c, 0, a0)
+	var foe := _army(c, 1, Vector2i(a0.x + 6, a0.y))
+	T.ok(c.sees_army(0, foe), "the foe starts in sight")
+	_at(c, mover).points = 0.6 # one step only, so the order is left unfinished
+	c.attack_army(mover, foe)
+	var last_seen: Vector2i = _at(c, mover).target
+	T.eq(last_seen, Vector2i(a0.x + 6, a0.y), "the order follows the foe's cell")
+	# the foe leaves sight
+	_at(c, foe).cell = Vector2i(a0.x + 30, a0.y)
+	T.ok(not c.sees_army(0, foe), "the foe is out of sight now")
+	_at(c, mover).points = CampaignData.ARMY_POINTS * 10.0
+	c._continue_marches()
+	T.eq(_at(c, mover).cell, last_seen, "it marched to the last cell the foe was seen on")
+	T.eq(_at(c, mover).target_army, -1, "the attack order clears")
+	T.eq(_at(c, mover).target, Campaign.NO_CELL, "and its cell")
+
+
 # ---- who joins a field battle ----
 
 ## An army of either side within JOIN_REACH cells of either fighter joins; one farther does not.
