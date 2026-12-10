@@ -1,24 +1,23 @@
 class_name MapGen
 extends RefCounted
-## A generated campaign map (phase 6 Ruling 8): the shape of CampaignData.MAP (nodes {pos, city, ground}, cities first,
-## then the road stops; roads as node pairs) plus `rect`, `rivers` (one PackedVector2Array each, running off the map
-## edges), `features` ({ground, at, radius}: the circles the grounds came from) and `homes` (one city per faction, the
-## farthest apart first). Same seed and size, same map: it draws only on
-## its own RandomNumberGenerator. The number of factions only picks the homes (and, rarely, needs a further attempt).
+## A generated campaign map (phase 6 Ruling 8; phase D Task 1): the shape of CampaignData.MAP (nodes {pos, city, ground},
+## towns only; roads as node pairs) plus `rect`, `rivers` (one PackedVector2Array each, running off the map edges) and
+## `homes` (one city per faction, the farthest apart first). `features` stays an empty list for the old ink previews.
+## Same seed and size, same map: it draws only on its own RandomNumberGenerator. The number of factions only picks the
+## homes (and, rarely, needs a further attempt).
 ##
-## How: rivers first (smooth wobbly lines across the short way); cities by best-candidate sampling (a Poisson-disc
-## approximation) away from the edge and the rivers; roads from the cities' Delaunay triangulation kept as a relative
-## neighbourhood graph (connected, never crossing) plus the shortest Delaunay edges back for a city with one road; each
-## river crossing is a "river" stop and each piece of road longer than MAP_STOP_LEN gets one stop halfway; grounds from
-## drawn features; homes by farthest-point choice on road steps. An attempt that breaks a guarantee (node gap, home gap,
-## room to start) is thrown away and the next one draws on from the same generator.
+## How: rivers first (smooth wobbly lines across the short way); towns by best-candidate sampling (a Poisson-disc
+## approximation) away from the edge and the rivers; roads from the towns' Delaunay triangulation kept as a relative
+## neighbourhood graph (connected) plus the shortest Delaunay edges back for a town with one road; homes by
+## farthest-point choice on road steps. The land, the road cells, the bridges and the fords are built from this map by
+## MapGrid.of. An attempt that breaks a guarantee (town gap, home gap, room to start) is thrown away and the next one
+## draws on from the same generator.
 
-const EDGE := 70.0 # cities keep this far inside the map rect (room for the castle and its name)
-const CANDIDATES := 60 # best-candidate sampling: points tried per city
+const EDGE := 70.0 # towns keep this far inside the map rect (room for the castle and its name)
+const CANDIDATES := 300 # best-candidate sampling: points tried per town
 const RIVER_STEP := 40.0 # distance between a river's points
 const RIVER_WOBBLE := 40.0 # a river swings at most this far sideways from its line
-const FEATURE_RADIUS := Vector2(80, 140) # a drawn feature's radius, from x to y
-const TRIES := 100 # attempts per map before it gives up (200 seeds per size needed at most 17, large with 6 factions)
+const TRIES := 200 # attempts per map before it gives up
 
 
 static func make(seed: int, size: String, factions: int) -> Dictionary:
@@ -56,15 +55,14 @@ static func _attempt(
 		names[j] = t
 	var nodes: Array = []
 	for i in cities.size():
-		nodes.append({ pos = cities[i], city = names[i], ground = "" })
+		nodes.append({ pos = cities[i], city = names[i], ground = "plain" })
 	var roads: Array = []
 	for link: Vector2i in _links(cities):
-		_lay_road(nodes, roads, link.x, link.y, rivers)
+		roads.append([link.x, link.y])
 	for i in nodes.size():
 		for j in range(i + 1, nodes.size()):
 			if nodes[i].pos.distance_to(nodes[j].pos) < CampaignData.MAP_MIN_GAP:
 				return { }
-	var features := _grounds(rng, nodes, rect, spec.features)
 	var homes := _homes(nodes.size(), roads, cities.size(), factions, home_gap)
 	if homes.is_empty():
 		return { }
@@ -73,7 +71,7 @@ static func _attempt(
 		nodes = nodes,
 		roads = roads,
 		rivers = rivers,
-		features = features,
+		features = [],
 		homes = homes,
 	}
 
@@ -197,68 +195,6 @@ static func _links(pts: PackedVector2Array) -> Array[Vector2i]:
 			roads[e.x] += 1
 			roads[e.y] += 1
 	return keep
-
-
-## Lays the road from city a to city b: a "river" stop on each river crossing, one stop halfway along each piece
-## between them longer than MAP_STOP_LEN, the road pairs in order from a.
-static func _lay_road(nodes: Array, roads: Array, a: int, b: int, rivers: Array) -> void:
-	var from: Vector2 = nodes[a].pos
-	var to: Vector2 = nodes[b].pos
-	var length := from.distance_to(to)
-	var cuts: Array[float] = []
-	for line: PackedVector2Array in rivers:
-		for k in line.size() - 1:
-			var x = Geometry2D.segment_intersects_segment(from, to, line[k], line[k + 1])
-			if x != null:
-				cuts.append(from.distance_to(x))
-	cuts.sort()
-	cuts.append(length) # the far end
-	var path: Array[int] = [a]
-	var last := 0.0
-	for c in cuts:
-		if c - last > CampaignData.MAP_STOP_LEN:
-			path.append(nodes.size())
-			nodes.append({ pos = from.lerp(to, (last + c) * 0.5 / length), city = "", ground = "" })
-		if c < length:
-			path.append(nodes.size())
-			nodes.append({ pos = from.lerp(to, c / length), city = "", ground = "river" })
-		last = c
-	path.append(b)
-	for i in path.size() - 1:
-		roads.append([path[i], path[i + 1]])
-
-
-## Drawn features (a mountain range, a wood, a marsh: circles of FEATURE_RADIUS) give the ground of every node not on a
-## river: the feature it lies deepest in, else plain. Returns the features ({ground, at, radius}) for the map screen
-## to draw mountains, woods and marsh in the same circles.
-static func _grounds(
-	rng: RandomNumberGenerator,
-	nodes: Array,
-	rect: Rect2,
-	features: Dictionary,
-) -> Array:
-	var drawn: Array = []
-	for ground: String in features:
-		for i in features[ground]:
-			var at := Vector2(rng.randf_range(0, rect.size.x), rng.randf_range(0, rect.size.y))
-			drawn.append(
-				{
-					ground = ground,
-					at = at,
-					radius = rng.randf_range(FEATURE_RADIUS.x, FEATURE_RADIUS.y),
-				}
-			)
-	for n in nodes:
-		if n.ground != "":
-			continue
-		n.ground = "plain"
-		var deepest := 1.0
-		for f in drawn:
-			var depth: float = n.pos.distance_to(f.at) / f.radius
-			if depth < deepest:
-				deepest = depth
-				n.ground = f.ground
-	return drawn
 
 
 ## Road steps from `from` to every node.

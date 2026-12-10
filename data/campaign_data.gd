@@ -321,41 +321,50 @@ const MAP := {
 	],
 }
 
-## Generated maps (campaign/map_gen.gd, phase 6 Ruling 8). Per size: `cities`, the map `rect` size, `city_gap` (no two
-## cities closer), `rivers` across the map, `factions` [min, max, default] (Ruling 9) and `features`: how many drawn
-## features of each GROUND kind lie on it (a node inside one fights on that ground, else on plain).
+## The land grid (campaign/map_grid.gd, phase D Task 1): map units per cell, the ground kinds with their move costs and
+## what a field battle on them is fought on, and how many fords lie on each river besides the road bridges. Starting
+## values: Task 8 tunes them. `battle` is a GROUND key; `sight` adds cells to sight from that cell.
+const MAP_CELL := 10.0
+const MAP_TERRAIN := {
+	plain = { cost = 1.0, battle = "plain" },
+	hills = { cost = 1.6, battle = "hills", sight = 2 },
+	forest = { cost = 1.8, battle = "forest", sight = -1 },
+	marsh = { cost = 2.5, battle = "marsh" },
+	road = { cost = 0.6 },
+	ford = { cost = 3.0 },
+}
+## Generated maps (campaign/map_gen.gd, phase 6 Ruling 8; phase D Task 1). Per size: `cities` (the towns, homes
+## included), the map `rect` size, `city_gap` (no two towns closer; about two turns' march), `rivers` across the map and
+## `factions` [min, max, default] (Ruling 9). The land itself comes from noise in MapGrid.
 const MAP_SIZES := {
 	"small": {
 		name = "Small",
-		cities = 8,
+		cities = 6,
 		rect = Vector2(1000, 600),
-		city_gap = 170.0,
+		city_gap = 200.0,
 		rivers = 1,
 		factions = [2, 3, 2],
-		features = { hills = 3, forest = 3, marsh = 1 },
 	},
 	"medium": {
 		name = "Medium",
-		cities = 12,
+		cities = 9,
 		rect = Vector2(1000, 600),
-		city_gap = 140.0,
+		city_gap = 180.0,
 		rivers = 2,
 		factions = [2, 4, 3],
-		features = { hills = 3, forest = 4, marsh = 2 },
 	},
 	"large": {
 		name = "Large",
-		cities = 20,
+		cities = 14,
 		rect = Vector2(1400, 840),
-		city_gap = 160.0,
+		city_gap = 210.0,
 		rivers = 2,
 		factions = [2, 6, 4],
-		features = { hills = 6, forest = 6, marsh = 3 },
 	},
 }
-const MAP_MIN_GAP := 55.0 # no two map nodes closer; cities keep this far from a river too
-const MAP_STOP_LEN := 120.0 # a road (or its piece between river crossings) longer than this gets one stop halfway
-const MAP_HOME_GAP := { small = 4, medium = 5, large = 6 } # road steps at least between two factions' home cities
+const MAP_FORDS := { small = 1, medium = 2, large = 3 } # fords per river besides the bridges where a road crosses
+const MAP_MIN_GAP := 55.0 # no two towns closer; towns keep this far from a river too
+const MAP_HOME_GAP := { small = 2, medium = 2, large = 2 } # road steps (town to town) at least between two factions' home cities
 ## Names for a generated map's cities, drawn by its seed (the first four are the owner's placeholders, see MAP).
 const MAP_CITY_NAMES := [
 	"Harrowgate", "Saint Orrin's Ruin", "Vellmoor", "Duskhallow", "Gallowmere", "Ashenford", "Mourncliff", "Thornwold",
