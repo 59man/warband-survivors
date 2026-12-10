@@ -63,12 +63,63 @@ Tests whose meaning changed:
   (`ATTACK_WARN_TURNS`). `test_campaign_siege`, `test_map_siege`, `test_campaign_flow` and
   `test_reinforcements` order with `move_to_node` and set enough points where they used to assume two road steps.
 
-Not done in this task: the full `tools/selfcheck.sh` (the owner asked not to run it here), and the campaign/UI test
-files outside this task's named set still use the old node API (`test_armour`, `test_handover`, `test_raise_army`,
+Not done in this task: the full `tools/selfcheck.sh` (the owner asked not to run it here). The campaign/UI test files
+outside this task's named set still used the old node API (`test_armour`, `test_handover`, `test_raise_army`,
 `test_towers`, `test_battle_*`, `test_city_*`, `test_map_clicks`, `test_map_panel`, `test_map_screen`,
 `test_deploy_shapes`, `test_field_ai`, `test_generated_start`, `test_map_view_keep`, `test_no_key_hints`,
-`test_upkeep`, `test_siege_class`, `test_city_damage`); they are for the later tasks that touch those screens/AI.
+`test_upkeep`, `test_siege_class`, `test_city_damage`); the follow-up below puts them on cells.
 
 Verification: `--only=campaign_cells` 7 passed; `--only=campaign` 169 passed; `--only=save` 5 passed;
 `--only=attack_marks` 16 passed; `--only=map_siege` 16 passed; scripted campaign seed 1 printed its `CAMPAIGN` lines
 with no `SCRIPT ERROR`.
+
+### Port of the remaining tests
+
+Every test file still on the old node API is on cells: an army has `cell` / `points` / `target` (Vector2i), a march is
+`move_to_node(id, node)` or `move_army(id, cell)`, distance is `grid.path(...).size()` or `grid.path_cost(...)`, and a
+march that used to assume the old two road steps now gets a whole turn's points and more (a `_send` helper,
+`ARMY_POINTS x 30`). Ported: `test_armour`, `test_handover`, `test_raise_army`, `test_towers`, `test_battle_panel`,
+`test_battle_size`, `test_city_damage`, `test_city_screen`, `test_city_view`, `test_deploy_shapes`, `test_field_ai`,
+`test_generated_start`, `test_map_clicks`, `test_map_panel`, `test_map_screen`, `test_map_view_keep`, `test_no_key_hints`,
+`test_siege_class`, `test_upkeep`, and the dev shot `tests/render_map_shot.gd` (foe armies stand on cells; "4 or 5 road
+steps" is the roads' graph hops).
+
+Game-code bugs, found while porting and fixed minimally (no rule change):
+
+- `ui/city_screen.gd` `_armies_here` read `a.node` on an army Dictionary: now `a.cell == ct.cell`. The town panel's
+  army strip and the garrison transfer were dead without it.
+- `ui/map_screen.gd` `_node_input` read `a.node` on the selected army: now `a.cell != c.node_cell(n)` (the guard that
+  keeps the first press of a double click on an own city from marching).
+- `ui/map_screen.gd` `_place_feature_decoration` read the removed `map.features` (always `[]` since Task 1), so a
+  generated map drew no mountains, woods or marsh. A new `_ground_features()` samples the land grid's own grounds and
+  scatters the same drawings there; each item keeps the feature circle's radius in map units. Task 7 replaces the view.
+
+Rewritten tests (the rule changed with the cells; every other test keeps its meaning):
+
+- `test_handover.test_river_ground_field_battle_gets_a_river` -> `test_river_ground_field_battle_gets_no_river`: a field
+  battle's ground is its cell's `MAP_TERRAIN` battle key now, and a former river node's cell is plain, so no river until
+  Task 3's `battle_ground` (a circle round the cell) brings it back.
+- `test_raise_army.test_old_save_loads_with_empty_leaders` -> `test_old_save_shape_gets_empty_leaders`: SaveGame refuses
+  every file from before the living map, so the old-shape defaults are checked through `CampaignState.from_dict`, and a
+  written older file is checked to be refused.
+- `test_upkeep.test_old_save_without_farm`: an old-shape (no `farm`, no `slots`) state loads through
+  `CampaignState.from_dict`; the written SAVE_OLDEST file is refused.
+- `test_map_screen.test_path_only_for_the_selected_army`: the marked set on cells at a march's points is `[4, 5, 10]`
+  (home's nearest road places; node 11 is past them now); a path's ends are cell centres, so they are compared to the
+  cells' centres.
+- `test_generated_start`: `_steps` is road graph hops (the unit `MAP_HOME_GAP` is measured in), and the neutral-garrison
+  growth test measures cells (`_cells`, the unit `Campaign.generated` sizes by), with a separate hops check for "a
+  neutral city within 2 road steps of a home".
+- `test_map_screen.test_select_army_and_move_it`: the army is given exactly the path's own cost, so "the whole march's
+  points used" still holds.
+- Save version assertions in `test_handover` and `test_raise_army` moved 7 -> 8.
+- `test_reinforcements.test_small_size_keeps_regiments` / `test_campaign_passes_the_cap` still set a campaign army's
+  old `units` and marched with too few points: they set `regiments` and a whole turn's points now.
+- `test_building_places.test_old_save_over_the_limit_keeps_everything` and `test_recruit_buildings.test_old_save_keeps_its_troops`
+  wrote a version 4 / 3 file and loaded it through SaveGame: they check it is refused now and load the old shape through
+  `CampaignState.from_dict` instead.
+- `test_map_draw.test_features_are_drawn_from_the_maps_grounds`: the drawings come from the land grid's grounds, not
+  from the empty `map.features`, so each drawing is checked against the grid cells within its feature circle.
+
+Verification: `--only=test_building_places` 12 passed; `--only=test_recruit_buildings` 10 passed; `--only=test_map_draw`
+8 passed. Whole suite: `TESTS passed=1356 failed=0`.
