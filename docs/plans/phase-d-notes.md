@@ -123,3 +123,62 @@ Rewritten tests (the rule changed with the cells; every other test keeps its mea
 
 Verification: `--only=test_building_places` 12 passed; `--only=test_recruit_buildings` 10 passed; `--only=test_map_draw`
 8 passed. Whole suite: `TESTS passed=1356 failed=0`.
+
+## Task 3: Contact, attack orders, who joins, battle ground, move log
+
+Done as written, with these differences from the plan:
+
+- **`sees_army` is the `SIGHT` rule now, not "every army".** The plan's line said "until Task 4, sees = every army";
+  the brief overrides it. `Campaign.sees_army` gives a faction its own armies always and a foe army within
+  `CampaignData.SIGHT.army` (6) cells of one of its armies or `SIGHT.town` (8) of one of its cities. Every rule that
+  "sees" a foe calls it. Task 4 replaces the body with the saved fog.
+- **`battle_ground_key` returns "river" when a `MapGrid.RIVER` cell lies in the circle, else the most common
+  `MAP_TERRAIN[..].battle` (ties plain, hills, forest, marsh); `battle_ground` returns `GROUND[key]` duplicated.**
+  So a riverside field battle uses `GROUND.river` (its plain cover plus the river), which is what the scene's ground
+  icon and name read. The plan's literal "take the most common entry and set river = true" would keep e.g. forest cover
+  under the river and would have no key to show "River".
+- **A march does not stop for the order's targets.** Rule 5's "a foe seen that was not seen when the step began" skips a
+  foe standing on the destination cell and the attack order's `target_army`. Without this a march to besiege a city (or
+  to attack a foe on its cell) stops six cells out the moment the defender comes into sight, so no siege or assault
+  could ever start; every `with_siege` / `with_field_battle` case depends on it. That is the plan item 3's "the order's
+  targets" exception read into the stop rule.
+- **A field battle is fought on the mover's cell.** The mover holds off a seen foe's Chebyshev-1 cells and stops as soon
+  as it is within Chebyshev 1 of its target, so the winner of an attack stands next to the foe (not on its cell). A
+  destination that is a city is entered to besiege it: the mover does not meet a defender in the field adjacent to the
+  town (today's third-faction-at-the-town rule keeps working, fought at the town cell).
+- **Orders.** `move_army` drops any `target_army` (an order to a place is not an attack). `attack_army` sets
+  `target_army` and follows it; the walk clears `target` and `target_army` only when a battle is queued. `_continue_marches`
+  follows a seen foe, marches to the last cell it was seen on (kept in `target`) and clears `target_army` on arrival, and
+  clears the order at once when the id is gone. Until Task 4, `attack_army` on a foe that has never been seen still walks
+  to its current cell (the map only lets a person click a foe it sees; Task 4's fog body fixes the rest).
+- **`state.move_log` is view-only.** It is written by every walk but kept out of `to_dict` / `from_dict` (with `map` it
+  would be the only save key that changes for nothing). `take_moves` returns it and clears it.
+- **Help.** `ui/campaign_help.gd`'s map page now describes holding ground, the attack order that follows a foe and the
+  nearby armies that join a field battle, and the ground the battle is fought on (a circle round the spot, river included).
+
+Tests whose meaning changed:
+
+- `test_campaign_turns.test_enemy_army_starts_a_field_battle`: a plain march onto an unseen foe now stops when it comes
+  into sight, so the case is an attack order (`attack_army`) and the mover stops next to the foe, not on its cell.
+- `test_campaign_siege.test_the_winner_of_a_field_battle_on_a_city_node_besieges_it_next`: arriving next to the foe
+  cleared the order (the new rule), so the winner orders again with `move_army(id, node_cell(TOWN))`.
+- `test_handover.test_a_beaten_army_retreats_to_its_rally_city`: the attacker winner stays next to the foe's cell
+  (Chebyshev 1), not on it; `test_the_rule_is_the_same_for_every_faction`: the defender winner stays where it stood.
+
+New tests: `tests/test_campaign_contact.gd` (9): attack order follows a moving foe, held ground not entered, held bridge
+blocks the way, a new foe in sight stops the march, a gone target clears the order, nearby armies join, a forest battle
+is fought on forest ground, a river in the circle gives a river battle, the move log records a walk.
+
+Pending for Task 4: `sees_army`'s fog body, `in_sight` / `seen` / `last_seen`, `known_city`, `update_sight` after each
+step and at each turn start, `attack_marks` / `turn_report` listing only what the viewer sees, and
+`test_target_lost_from_sight_stops_at_last_seen`. The Task 3 machinery for the lost-from-sight march is in place
+(`_continue_marches`) but is not exercised until the sight body is real fog. `attack_marks` still reads an attack order's
+`target` as if it were a town march.
+
+Verification: `--only=campaign_contact` 9 passed; `--only=campaign` 178 passed; `--only=map` 112 passed;
+`--only=handover` 31 passed; `--only=raise` 13 passed; `--only=attack` 16 passed; `--only=save` 5 passed;
+`--only=generated` 9 passed; `--only=siege` files: `test_campaign_siege` 46, `test_siege` 23, `test_siege_ai` 17,
+`test_siege_class` 18, `test_map_siege` 16 passed; `--only=reinforce` 9 passed; `--only=battle` files:
+`test_battle_panel` 10, `test_battle_scene` 91, `test_battle_size` 20, `test_battle_view` 12, `test_battle_audio` 6
+passed; `--only=city` files: `test_city_damage` 17, `test_city_layouts` 18, `test_city_screen` 39, `test_city_view` 14
+passed. No old test outside the ones above changed meaning.
