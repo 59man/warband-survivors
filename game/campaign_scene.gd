@@ -182,11 +182,17 @@ func _battle_info() -> Dictionary:
 		kind = "Sally from " + from if mine == att.faction else "Sally against you: " + from
 		roles = ["Sally", "Besiegers"]
 	var units := current.battle_units()
+	var ground := ""
+	if pb.kind != "siege":
+		if pb.get("sally", false):
+			ground = String(current.map().nodes[pb.node].ground) # a sally is fought at the city
+		else:
+			ground = current.battle_ground_key(pb.cell)
 	return {
 		kind = kind,
 		mine = mine,
 		city = city,
-		ground = "" if pb.kind == "siege" else current.map().nodes[pb.node].ground,
+		ground = ground,
 		roles = roles,
 		factions = [att.faction, def],
 		troops = [_count(units[0]), _count(units[1])],

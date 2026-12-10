@@ -18,6 +18,11 @@ const SUPPORT_BASE := 400
 const OVER_SUPPORT_UPKEEP := 3
 const DESERT_SHARE := 0.05
 const ARMY_POINTS := 8.0 # movement points per turn (CampaignData.MAP_TERRAIN costs)
+## Armies within this Chebyshev distance of either fighter join its side of a field battle (Campaign._joiners).
+const JOIN_REACH := 2
+## How far a faction sees from its own armies and towns, in cells (Campaign.sees_army; Task 4's fog replaces the body
+## with the saved sight).
+const SIGHT := { army = 6.0, town = 8.0 }
 ## Strength pips on an army's pin (Campaign.strength_pips): its Lanchester strength over the median army's, under
 ## PIP_EDGES[0] is one pip, then one more at each edge, so the median army (ratio 1) has three and 5 is over the last
 ## edge. Strength is squared in the numbers: 0.35 is 0.6 of the median army's men, 2.8 is 1.7 times.

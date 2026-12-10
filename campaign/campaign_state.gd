@@ -29,6 +29,7 @@ var next_regiment := 1
 var map: Dictionary = CampaignData.MAP.duplicate(true)
 var pending_battle := { }
 var heroes_out: Array[Dictionary] = [] # {faction, hero, back}: fallen heroes whose army is gone, back on turn `back`
+var move_log: Array[Dictionary] = [] # {army, faction, cells, end}: the walks since the last take_moves, for the view only (never saved)
 
 
 ## A new campaign from CampaignData.START.
@@ -108,6 +109,8 @@ func new_regiments(counts: Dictionary) -> Array[Dictionary]:
 func to_dict() -> Dictionary:
 	var d := { }
 	for k in _fields():
+		if k == "move_log": # the view's own log, rebuilt every turn: never saved
+			continue
 		var v: Variant = get(k)
 		d[k] = v.duplicate(true) if v is Array or v is Dictionary else v
 	return d
@@ -119,7 +122,7 @@ static func from_dict(d: Dictionary) -> CampaignState:
 	migrate_regiments(d)
 	var s := CampaignState.new()
 	for k in s._fields():
-		if not d.has(k):
+		if k == "move_log" or not d.has(k):
 			continue
 		var v: Variant = d[k]
 		if v is Array:

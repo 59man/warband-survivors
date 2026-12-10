@@ -204,14 +204,19 @@ func test_enemy_army_starts_a_field_battle() -> void:
 	var stop: Vector2i = plan.cells[plan.ends[0]]
 	var d: int = c.state.next_army_id
 	c.state.add_army({ faction = 1, cell = stop, units = { swarm = 10 }, hero = "" })
-	c.move_to_node(0, 1)
+	c.state.armies[0].points = CampaignData.ARMY_POINTS * 10.0
+	c.attack_army(0, d) # the new rule: an attack order follows the foe and fights it in the field
 	var b := c.state.pending_battle
-	T.eq(c.state.armies[0].cell, stop, "stops on the enemy")
+	T.eq(_cheb(c.state.armies[0].cell, stop), 1, "stops next to the enemy")
 	T.eq(b.kind, "field", "field")
 	T.eq(b.city, -1, "no city")
 	T.eq(b.defender_armies, [d], "defender armies")
 	T.eq(b.defender_faction, 1, "defender faction")
 	T.eq(c.move_to_node(0, 1), { }, "no second battle while one is pending")
+
+
+static func _cheb(a: Vector2i, b: Vector2i) -> int:
+	return maxi(absi(a.x - b.x), absi(a.y - b.y))
 
 
 func test_lose_when_home_falls() -> void:

@@ -254,7 +254,7 @@ func test_the_winner_of_a_field_battle_on_a_city_node_besieges_it_next() -> void
 	c.state.armies.remove_at(c.army_index(0))
 	var a: Dictionary = c.state.armies[c.army_index(id)]
 	a.points = 3.0
-	var r := c.move_army(id, a.target)
+	var r := c.move_army(id, c.node_cell(TOWN)) # arriving next to the foe cleared its order; it orders again
 	T.eq(r, { kind = "siege_started", city = TOWN }, "it besieges the city it stands on")
 	T.eq(c.siege_of(TOWN).faction, 2, "its own siege")
 

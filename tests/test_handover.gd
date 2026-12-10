@@ -45,6 +45,10 @@ func total(units: Dictionary) -> int:
 	return n
 
 
+static func _cheb(a: Vector2i, b: Vector2i) -> int:
+	return maxi(absi(a.x - b.x), absi(a.y - b.y))
+
+
 ## The men per key of a regiment list (phase E: campaign armies and garrisons hold regiments; BattleSetup sides still
 ## hold counts).
 func _counts(regs: Array) -> Dictionary:
@@ -442,11 +446,12 @@ func test_a_beaten_army_retreats_to_its_rally_city() -> void:
 	c.apply_result(x[1], x[2])
 	var dead: Dictionary = c.state.armies[c.army_index(1)]
 	T.eq(dead.cell, c.node_cell(c._rally_node(1)), "the Dead army is at its rally city")
-	T.ok(dead.cell != c.node_cell(4), "it left the battle cell")
+	T.ok(dead.cell != c.node_cell(4), "it left the field")
 	T.eq(dead.points, 0.0, "no moves left this round")
 	T.eq(_counts(dead.regiments), { swarm = 30 }, "its survivors came along")
 	var humans: Dictionary = c.state.armies[c.army_index(0)]
-	T.eq(humans.cell, c.node_cell(4), "the winner stays on the cell")
+	T.eq(_cheb(humans.cell, c.node_cell(4)), 1, "the winner stays next to the foe it met")
+	T.ok(humans.cell != c.node_cell(4), "and not on its cell")
 	c._new_round()
 	T.eq(
 		c.state.armies[c.army_index(1)].points,
@@ -474,7 +479,7 @@ func test_the_rule_is_the_same_for_every_faction() -> void:
 	var humans: Dictionary = c.state.armies[c.army_index(0)]
 	T.eq(humans.cell, c.node_cell(c._rally_node(0)), "the Humans' army is at its rally city")
 	T.eq(humans.points, 0.0, "no moves left")
-	T.eq(c.state.armies[c.army_index(1)].cell, c.node_cell(4), "the winner stays")
+	T.eq(c.state.armies[c.army_index(1)].cell, c.node_cell(4), "the winner stays where it stood")
 
 
 func test_a_loser_on_its_own_city_stays() -> void:
