@@ -142,28 +142,31 @@ func test_select_army_and_move_it() -> void:
 	var m := _map(c)
 	_key(KEY_ENTER) # A on Harrowgate: the army stands there
 	T.eq(m.selected, c.state.armies[0].id, "army selected")
+	# one turn's points, enough for the whole cell path to the next place
+	c.state.armies[0].points = c.grid.path_cost(c.grid.path(c.node_cell(0), c.node_cell(5)))
 	m.node_buttons[5].grab_focus()
 	_key(KEY_ENTER)
-	T.eq(c.state.armies[0].node, 5, "army moved to node 5")
-	T.eq(c.state.armies[0].moves_left, 0, "both steps used")
+	T.eq(c.state.armies[0].cell, c.node_cell(5), "army moved to node 5")
+	T.near(c.state.armies[0].points, 0.0, 0.01, "the whole march's points used")
 
 
 func test_left_click_moves_the_selected_army() -> void:
 	var c := Campaign.create(1)
 	var m := _map(c)
 	_key(KEY_ENTER)
+	c.state.armies[0].points = CampaignData.ARMY_POINTS * 30.0
 	var e := InputEventMouseButton.new()
 	e.button_index = MOUSE_BUTTON_LEFT
 	e.pressed = true
 	e.position = m.node_buttons[4].get_global_rect().get_center()
 	_send(e)
-	T.eq(c.state.armies[0].node, 4, "left click moved the army")
+	T.eq(c.state.armies[0].cell, c.node_cell(4), "left click moved the army")
 
 
 ## The winner of a field battle on an enemy city's node must be able to send its army to that same node to besiege it.
 func test_left_click_on_the_enemy_city_the_army_stands_on_besieges_it() -> void:
 	var c := Campaign.create(1)
-	c.state.armies[0].node = 3 # Duskhallow, the Dead's walled town
+	c.state.armies[0].cell = c.node_cell(3) # Duskhallow, the Dead's walled town
 	var m := _map(c)
 	m.selected = c.state.armies[0].id
 	var e := InputEventMouseButton.new()
@@ -172,10 +175,10 @@ func test_left_click_on_the_enemy_city_the_army_stands_on_besieges_it() -> void:
 	e.position = m.node_buttons[3].get_global_rect().get_center()
 	_send(e)
 	T.eq(c.besieged_city(0), 3, "the siege began")
-	var again: int = c.state.armies[0].moves_left
+	var again: float = c.state.armies[0].points
 	_send(e)
 	T.eq(c.siege_of(3).armies, [0], "a second click changes nothing")
-	T.eq(c.state.armies[0].moves_left, again, "and costs nothing")
+	T.eq(c.state.armies[0].points, again, "and costs nothing")
 
 
 func test_left_click_on_the_own_city_the_army_stands_on_does_nothing() -> void:
@@ -187,7 +190,7 @@ func test_left_click_on_the_own_city_the_army_stands_on_does_nothing() -> void:
 	e.pressed = true
 	e.position = m.node_buttons[0].get_global_rect().get_center()
 	_send(e)
-	T.eq(c.state.armies[0].moves_left, CampaignData.ARMY_MOVES, "no move spent")
+	T.eq(c.state.armies[0].points, CampaignData.ARMY_POINTS, "no move spent")
 	T.eq(m._msg.text, "", "no message")
 
 
@@ -260,6 +263,8 @@ func test_path_only_for_the_selected_army() -> void:
 	var second := c.add_army(0, 10, { recruit = 20 })
 	var dead := c.add_army(1, 12, { swarm = 100 })
 	var m := _map(c)
+	# a march's points on the cell grid: home's nearest road places, as the old two road steps marked
+	c.state.armies[0].points = 15.0
 	T.eq(m.army_pin(dead), null, "no pin button for another faction's army")
 	m.node_buttons[5].grab_focus()
 	T.ok(m.path_points().is_empty(), "no path without a selection")
@@ -267,14 +272,19 @@ func test_path_only_for_the_selected_army() -> void:
 	m.army_pin(c.state.armies[0].id).pressed.emit()
 	m.node_buttons[5].grab_focus()
 	var p := m.path_points()
-	T.eq(p[0], m.node_pos(0), "the path starts at the selected army")
-	T.eq(p[p.size() - 1], m.node_pos(5), "and ends at the focused place")
+	var home_centre: Vector2 = m.node_pos_at(c.grid.centre(c.state.armies[0].cell))
+	T.eq(p[0], home_centre, "the path starts at the selected army")
+	T.eq(p[p.size() - 1], m.node_pos_at(c.grid.centre(c.node_cell(5))), "and ends at the focused place")
 	var r := m.reachable()
 	r.sort()
-	T.eq(r, [4, 5, 10, 11] as Array[int], "places within two steps are marked")
+	T.eq(r, [4, 5, 10] as Array[int], "places within the march's points are marked")
 	m.army_pin(second).pressed.emit()
 	m.node_buttons[5].grab_focus()
-	T.eq(m.path_points()[0], m.node_pos(10), "selecting the other army moves the path to it")
+	T.eq(
+		m.path_points()[0],
+		m.node_pos_at(c.grid.centre(c.state.armies[c.army_index(second)].cell)),
+		"selecting the other army moves the path to it",
+	)
 
 
 func test_decoration_clear_of_roads_and_cities() -> void:

@@ -15,6 +15,12 @@ func _set_army_key(c: Campaign, i: int, key: String, n: int) -> void:
 	c.state.armies[i].regiments = c.state.new_regiments(u)
 
 
+## Sends an army to a map node's cell with a whole turn's points and more (the tests are about what happens on arrival).
+func _send(c: Campaign, id: int, node: int) -> Dictionary:
+	c.state.armies[c.army_index(id)].points = CampaignData.ARMY_POINTS * 30.0
+	return c.move_to_node(id, node)
+
+
 ## A siege of the town (wall level `walls`, gate `gate_hp` campaign hit points); side 0 attacks, side 1 holds it.
 func siege(
 	attackers: Dictionary,
@@ -234,9 +240,9 @@ func test_an_army_with_a_ram_may_assault_at_once() -> void:
 	var c := Campaign.create(1)
 	for f: Dictionary in c.state.factions:
 		f.gold = 1000000
-	c.state.armies[0].node = 9
+	c.state.armies[0].cell = c.node_cell(9)
 	_set_army_key(c, 0, "ram", 1)
-	T.eq(c.move_army(0, TOWN).get("kind"), "siege_started", "a siege")
+	T.eq(_send(c, 0, TOWN).get("kind"), "siege_started", "a siege")
 	T.eq(c.ladders(TOWN), 0, "no ladders yet")
 	T.ok(c.can_assault(TOWN), "the ram breaks the walls")
 
@@ -245,7 +251,7 @@ func test_gravediggers_build_ladders_three_times_faster() -> void:
 	var c := Campaign.create(1)
 	c.state.armies.clear()
 	var id := c.add_army(1, 4, { gravedigger = 10, swarm = 10 })
-	T.eq(c.move_army(id, 0).get("kind"), "siege_started", "Harrowgate is besieged")
+	T.eq(_send(c, id, 0).get("kind"), "siege_started", "Harrowgate is besieged")
 	var eta := c.ladder_eta(0)
 	T.near(
 		eta.per_turn,
@@ -266,7 +272,7 @@ func test_a_ram_alone_may_not_assault() -> void:
 	var c := Campaign.create(1)
 	c.state.armies.clear()
 	var id := c.add_army(0, 9, { ram = 1 })
-	T.eq(c.move_army(id, TOWN).get("kind"), "siege_started", "a siege")
+	T.eq(_send(c, id, TOWN).get("kind"), "siege_started", "a siege")
 	T.ok(not c.can_assault(TOWN), "no men beside it")
 	_set_army_key(c, c.army_index(id), "spearman", 1)
 	T.ok(c.can_assault(TOWN), "one man is enough")

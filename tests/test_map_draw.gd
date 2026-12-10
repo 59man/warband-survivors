@@ -108,6 +108,11 @@ func test_rivers_and_crossings_come_from_the_map() -> void:
 				T.ok(line.size() > 3, "a river has points")
 
 
+## Phase D Task 1: `map.features` is empty (kept for old readers); the drawings come from the land grid's own grounds.
+func _ground_kind(ground: String) -> String:
+	return { hills = "mountain", forest = "forest", marsh = "marsh" }.get(ground, "")
+
+
 func test_features_are_drawn_from_the_maps_grounds() -> void:
 	for size: String in CampaignData.MAP_SIZES:
 		var c := _gen(size, 2)
@@ -121,13 +126,11 @@ func test_features_are_drawn_from_the_maps_grounds() -> void:
 		)
 		for d in m.decoration():
 			var ok := false
-			for f in c.map().features:
-				var want: String = { hills = "mountain", forest = "forest", marsh = "marsh" }[
-					f.ground
-				]
-				if want == d.kind:
+			for cell in c.grid.circle(c.grid.cell_of(d.map), d.map_radius / CampaignData.MAP_CELL):
+				if _ground_kind(c.grid.ground_at(cell)) == d.kind:
 					ok = true
-			T.ok(ok, "%s: a %s drawn only where the map has such a feature" % [size, d.kind])
+					break
+			T.ok(ok, "%s: a %s drawn only where the land is such" % [size, d.kind])
 		for d in m.decoration():
 			for n in c.map().nodes.size():
 				T.ok(

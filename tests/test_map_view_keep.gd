@@ -39,11 +39,12 @@ func test_marks_and_pips_come_from_refresh() -> void:
 	var m := _open(c)
 	T.eq(m.attack_arrows().size(), 0, "no foe marches on turn 1")
 	var foe: Dictionary = c.state.armies[c.army_index(c.add_army(1, 0, { spearman = 100 }))]
-	for n in c.map().nodes.size():
-		if c.path(n, home).size() - 1 == 3:
-			foe.node = n
+	for n in c.map().nodes.size(): # a foe on a place with a road home, so it marches on the city
+		var cells := c.grid.path(c.node_cell(n), c.node_cell(home))
+		if c.node_cell(n) != c.node_cell(home) and not cells.is_empty():
+			foe.cell = c.node_cell(n)
 			break
-	foe.target = home
+	foe.target = c.node_cell(home)
 	T.eq(m.attack_arrows().size(), 0, "a drawn mark is the one worked out at the last refresh, not searched again")
 	m.refresh()
 	T.eq(m.attack_arrows().size(), 1, "refresh works the new one out")

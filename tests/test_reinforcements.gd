@@ -194,8 +194,9 @@ func test_small_size_keeps_regiments() -> void:
 	T.eq(s.sides[0].bands.size(), before[0], "a band each")
 	# a campaign: the regiments of 4 and 1 come back at full strength
 	var c := Campaign.create(1)
-	c.state.armies[0].units = { lamp_sister = 4, spearman = 7 }
+	c.state.armies[0].regiments = c.state.new_regiments({ lamp_sister = 4, spearman = 7 })
 	c.add_army(1, 4, { swarm = 240 })
+	c.state.armies[0].points = CampaignData.ARMY_POINTS * 30.0
 	c.move_to_node(0, 4)
 	var cs := c.battle_setup(0.25)
 	var r := BattleResult.new()
@@ -203,8 +204,9 @@ func test_small_size_keeps_regiments() -> void:
 	r.survivors = [{ lamp_sister = 1, spearman = 99 }, { }]
 	r.losses = [{ }, { }]
 	c.apply_result(cs, r)
-	T.eq(c.state.armies[0].units.lamp_sister, 4, "the one mage drawn is all four")
-	T.ok(c.state.armies[0].units.spearman <= 7, "survivors scaled back never exceed the regiment")
+	var after := Regiments.counts(c.state.armies[0].regiments)
+	T.eq(after.lamp_sister, 4, "the one mage drawn is all four")
+	T.ok(after.spearman <= 7, "survivors scaled back never exceed the regiment")
 
 
 func test_result_counts_waiting() -> void:
@@ -237,6 +239,7 @@ func test_campaign_passes_the_cap() -> void:
 	var c := Campaign.create(1)
 	c.state.armies[0].regiments = c.state.new_regiments({ spearman = 5000 })
 	c.add_army(1, 4, { swarm = 5000 })
+	c.state.armies[0].points = CampaignData.ARMY_POINTS * 30.0
 	c.move_to_node(0, 4)
 	var st := c.battle_setup(1.0)
 	T.eq(st.size, 1.0, "the size is not lowered for the cap")

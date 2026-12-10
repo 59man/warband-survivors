@@ -40,10 +40,16 @@ func _focus(m: MapScreen, node: int) -> void:
 	await tree.process_frame
 
 
+## Sends an army to a map node's cell with a whole turn's points and more (the tests are about what happens on arrival).
+func _send(c: Campaign, id: int, node: int) -> Dictionary:
+	c.state.armies[c.army_index(id)].points = CampaignData.ARMY_POINTS * 30.0
+	return c.move_to_node(id, node)
+
+
 func _besieging() -> Campaign:
 	var c := Campaign.create(1)
-	c.state.armies[0].node = 9
-	c.move_army(0, TOWN)
+	c.state.armies[0].cell = c.node_cell(9)
+	_send(c, 0, TOWN)
 	return c
 
 
@@ -114,7 +120,7 @@ func test_headings_of_a_siege() -> void:
 	T.eq(m.headings(), PackedStringArray(["Siege", "Garrison", "Army", "Buildings"]), "the siege comes first, then the garrison and the army")
 	var d := Campaign.create(1)
 	var id := d.add_army(1, 4, { swarm = 300 })
-	d.move_army(id, HOME)
+	_send(d, id, HOME)
 	var n := _map(d)
 	await _focus(n, HOME)
 	T.ok("Siege" in n.headings(), "the besieged owner sees it too: %s" % [n.headings()])
@@ -244,7 +250,7 @@ func test_nothing_outside_the_screen() -> void:
 func test_the_siege_lines_are_in_view_without_scrolling() -> void:
 	var d := Campaign.create(1)
 	var id := d.add_army(1, 4, { swarm = 300 })
-	d.move_army(id, HOME)
+	_send(d, id, HOME)
 	d.state.cities[HOME].food = 0
 	for case: Array in [[_besieging(), TOWN, false], [_besieging(), TOWN, true], [d, HOME, false]]:
 		var m := _map(case[0])

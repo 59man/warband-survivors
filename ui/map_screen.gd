@@ -999,7 +999,7 @@ func _place_decoration() -> Array[Dictionary]:
 	return out
 
 
-## A generated map's mountains, woods and marsh: scattered inside the feature circles the map's grounds came from (hills
+## A generated map's mountains, woods and marsh: scattered inside feature circles the land grid's grounds make (hills
 ## draw mountains), laid out at the first view into `_deco_base` (and kept in map units, for _project_deco).
 func _place_feature_decoration() -> void:
 	var rng := RandomNumberGenerator.new()
@@ -1007,7 +1007,7 @@ func _place_feature_decoration() -> void:
 	var blocked := _deco_blocked(FEATURE_KEEP, FEATURE_HEAD)
 	var inner := Rect2(node_pos_at(Vector2.ZERO), _map_size() * _zoom).grow(-DECO_EDGE)
 	var placed: Array[Dictionary] = []
-	for f: Dictionary in c.map().get("features", []):
+	for f: Dictionary in _ground_features():
 		var kind: String = { hills = "mountain", forest = "forest", marsh = "marsh" }.get(f.ground, "")
 		if kind == "": # a ground kind with no picture yet: no decoration, not a crash
 			continue
@@ -1016,6 +1016,7 @@ func _place_feature_decoration() -> void:
 		for k in 120:
 			var p := at + Vector2.from_angle(rng.randf() * TAU) * rad * sqrt(rng.randf())
 			var item := _deco_item(rng, kind, p, FEATURE_SIZE)
+			item.map_radius = rad / _zoom # the feature circle, in map units, not the drawing's own radius
 			if _deco_clear(item, inner, blocked, placed, FEATURE_STOP_GAP, FEATURE_MARGIN):
 				placed.append(item)
 	for item in placed:
@@ -1025,6 +1026,27 @@ func _place_feature_decoration() -> void:
 			return a.pos.y < b.pos.y,
 	)
 	_deco_base = placed
+
+
+## The land grid's hills, woods and marsh as feature circles {ground, at (map units), radius (map units)} for the ink
+## drawing, a spread of up to `per_kind` circles a kind (MapGen leaves `map.features` empty for old readers).
+func _ground_features() -> Array[Dictionary]:
+	var perks := { hills = [], forest = [], marsh = [] }
+	for y in range(0, c.grid.size.y, 2):
+		for x in range(0, c.grid.size.x, 2):
+			var g := c.grid.ground_at(Vector2i(x, y))
+			if perks.has(g):
+				perks[g].append(Vector2i(x, y))
+	var out: Array[Dictionary] = []
+	var per_kind := 10
+	for g: String in perks:
+		var cells: Array = perks[g]
+		if cells.is_empty():
+			continue
+		var stride: int = maxi(1, cells.size() / per_kind)
+		for i in range(0, cells.size(), stride):
+			out.append({ ground = g, at = c.grid.centre(cells[i]), radius = 5.5 * CampaignData.MAP_CELL })
+	return out
 
 
 ## The base decoration at the present view: positions follow the map, sizes the zoom.
@@ -1043,6 +1065,8 @@ func _project_deco() -> Array[Dictionary]:
 				seed = b.seed,
 				centre = pos + (b.centre - b.pos) * k,
 				radius = b.radius * k,
+				map = b.map,
+				map_radius = b.map_radius * k,
 			},
 		)
 	return out
@@ -1167,7 +1191,7 @@ func _node_input(e: InputEvent, n: int) -> void:
 		var own := _own_army_at(n)
 		if own >= 0 and own != selected:
 			selected = own # an own army standing there: select it
-		elif selected >= 0 and _is_own_city(n) and not e.shift_pressed and c.state.armies[c.army_index(selected)].node != n:
+		elif selected >= 0 and _is_own_city(n) and not e.shift_pressed and c.state.armies[c.army_index(selected)].cell != c.node_cell(n):
 			say("Shift + click marches into your own city; double click opens it.") # the first press of a double click must not march
 		elif selected >= 0:
 			_move_selected(n) # march (guards inside); on the army's own node only a besiegeable enemy city does anything

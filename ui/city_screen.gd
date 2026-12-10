@@ -1248,7 +1248,7 @@ func _armies_here() -> Array[int]:
 	var ct: Dictionary = c.state.cities[city]
 	var out: Array[int] = []
 	for a: Dictionary in c.state.armies:
-		if a.node == ct.node and a.faction == ct.owner:
+		if a.cell == ct.cell and a.faction == ct.owner:
 			out.append(a.id)
 	return out
 

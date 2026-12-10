@@ -513,7 +513,7 @@ func test_a_card_takes_the_pad_button_too() -> void:
 
 func test_no_army_no_transfer() -> void:
 	var c := Campaign.create(1)
-	c.state.armies[0].node = 4
+	c.state.armies[0].cell = c.node_cell(4)
 	var s := _screen(c)
 	s.open_panel()
 	await _settle()
@@ -624,12 +624,12 @@ func test_shift_does_not_stick_to_a_disabled_card() -> void:
 	var c := Campaign.create(1)
 	var size := Regiments.size_of("recruit")
 	_garrison(c, 0, { recruit = 2 * size })
-	c.state.armies[0].node = 4 # no army here: the garrison cards are disabled
+	c.state.armies[0].cell = c.node_cell(4) # no army here: the garrison cards are disabled
 	var s := _screen(c)
 	s.open_panel()
 	await _settle()
 	_click(s.garrison_card("recruit"), true)
-	c.state.armies[0].node = 0 # the army comes back
+	c.state.armies[0].cell = c.node_cell(0) # the army comes back
 	s.refresh()
 	s.garrison_card("recruit").grab_focus()
 	_pad(JOY_BUTTON_A)

@@ -94,14 +94,13 @@ func test_old_save_keeps_its_troops() -> void:
 		OK,
 		"written",
 	)
-	var got := SaveGame.load_slot("slot1", DIR)
-	T.eq(got.error, "", "loads")
-	T.eq(_counts(got.state.cities[0].garrison_regiments), _counts(c.state.cities[0].garrison_regiments), "garrison unchanged")
-	T.eq(got.state.cities[0].buildings, c.state.cities[0].buildings, "buildings unchanged")
+	T.eq(SaveGame.load_slot("slot1", DIR).error, "old_version", "a file from before the living map is refused")
+	var back := CampaignState.from_dict(d)
+	T.eq(_counts(back.cities[0].garrison_regiments), _counts(c.state.cities[0].garrison_regiments), "garrison unchanged")
+	T.eq(back.cities[0].buildings, c.state.cities[0].buildings, "buildings unchanged")
 	for i in c.state.armies.size():
-		T.eq(Regiments.counts(got.state.armies[i].regiments), Regiments.counts(c.state.armies[i].regiments), "army %d unchanged" % i)
-	var g := Campaign.new()
-	g.state = got.state
+		T.eq(Regiments.counts(back.armies[i].regiments), Regiments.counts(c.state.armies[i].regiments), "army %d unchanged" % i)
+	var g := Campaign.from_state(back)
 	T.eq(g.can_recruit(0, "hunter"), "Needs range level 1", "it must build a range to hire more")
 	T.eq(g.can_recruit(0, "squire"), "Needs stable level 2", "the squire needs a stable now")
 
