@@ -182,3 +182,34 @@ Verification: `--only=campaign_contact` 9 passed; `--only=campaign` 178 passed; 
 `test_battle_panel` 10, `test_battle_scene` 91, `test_battle_size` 20, `test_battle_view` 12, `test_battle_audio` 6
 passed; `--only=city` files: `test_city_damage` 17, `test_city_layouts` 18, `test_city_screen` 39, `test_city_view` 14
 passed. No old test outside the ones above changed meaning.
+
+## Task 6: The 3D map view
+
+Done as written, with these differences from the plan:
+
+- **The terrain's winding and lighting.** The first build drew the ground faces back-to-front under `cull_disabled`, so
+  Godot flipped their normals and the sun lit nothing (the land was only sky ambient, about 0.4 of its colour). The cell
+  triangles now wind `(a, b, c), (b, d, c)` with corner normals from the height field's gradient, so hills shade and the
+  sun reads. The map's light is a `DirectionalLight3D` (`SUN_ENERGY` 1.6) plus a **colour** ambient (`AMBIENT_COLOUR`,
+  energy 1.1), not sky ambient: in the Compatibility renderer `ambient_light_energy` does not scale the sky's ambient, so
+  the map stayed dark whatever the energy. The sun casts no shadow (a map this wide wants no shadow pass on the iGPU).
+- **`build` also builds the light, sky and distance fog** (as `BattleView._build_atmosphere` does), so a standalone
+  `MapView` renders; the fog density is 0.00003 (a battle's 0.0018 saturates a 1 km view to a flat grey).
+- **The shot uses a plain `Camera3D` at the battle camera's 55 degree tilt.** `CameraRig`'s `MAX_DISTANCE` is 140 m (a
+  battle's arena); a large map is 1400 m across, so `CameraRig` cannot frame it. `pick` reads whatever the viewport's
+  current camera is, so Task 7 can hand it either a `Camera3D` or an extended `CameraRig`.
+- **The fog image is exposed as `fog_image`** (one R8 texel per cell) and `army_node(id)` is a test hook, both read-only.
+- **`walk` emits `walked` deferred** (`walked.emit.call_deferred`): emitting inside the tween's finished callback held the
+  node locked, and a listener that frees the view then errored.
+- **The road track is the vertex colour's alpha**, read by `map_terrain.gdshader` (`COLOR.a`, `road_darken`); the fog is
+  sampled by world position with `filter_nearest` at one texel per cell. Rivers are one quad per river cell, lifted over
+  the cell's highest corner, with `UV.x` across the flow so the water shader's banks fall at the river's two sides.
+  Bridges are a plank deck and rails across the flow; fords are shallow water (`shallow = 1`) and stones.
+
+Shot: `tests/render_map3d_shot.gd -- --size=large --seed=5` and `--fog` (a fake sight circle round the first town) write
+`build/shots/map3d.png` and `build/shots/map3d_fog.png` (both 1280 x 800, mean brightness 0.45 and 0.40, no black).
+
+Verification: `--only=map_view` 8 passed (large build **113 ms** headless, under the 1500 ms budget); `--only=map` 116
+passed; `--only=unit_models` 12 passed. Parse check clean on `view/map_view.gd`, `tests/test_map_view.gd` and
+`tests/render_map3d_shot.gd`. The view is not wired into any screen yet (Task 7 does that); selfcheck is Task 7's.
+
