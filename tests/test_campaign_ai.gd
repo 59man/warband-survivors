@@ -21,6 +21,21 @@ func _counts(regs: Array) -> Dictionary:
 	return Regiments.counts(regs)
 
 
+## A cell about `turns` turns' march from `city`, found along the way to the person's home.
+func _cell_at_turns(c: Campaign, city: int, turns: int) -> Vector2i:
+	var from: Vector2i = c.state.cities[city].cell
+	var cells := c.grid.path(from, c.node_cell(c.state.factions[0].home))
+	if cells.size() < 2:
+		return from
+	for i in range(1, cells.size()):
+		if c.turns_between(cells[i], from) == turns:
+			return cells[i]
+	for i in range(1, cells.size()):
+		if c.turns_between(cells[i], from) >= turns:
+			return cells[i]
+	return cells[cells.size() - 1]
+
+
 ## Sets city `city`'s whole garrison / army `i` from unit counts (they become regiments).
 func _garrison(c: Campaign, city: int, units: Dictionary) -> void:
 	c.state.cities[city].garrison_regiments = c.state.new_regiments(units)
@@ -76,8 +91,8 @@ func test_attack_schedule_and_first_sortie() -> void:
 	var armies := dead_armies(c)
 	T.eq(armies.size(), 1, "one dead army on the first attack turn")
 	var a: Dictionary = armies[0]
-	T.eq(a.target, 1, "the empty ruin: the best odds there are")
-	T.eq(a.node, 6, "moved two steps at once")
+	T.eq(a.target, c.node_cell(1), "the empty ruin: the best odds there are")
+	T.eq(a.cell, Vector2i(67, 11), "measured: 8 points of road from Vellmoor (was node 6 in two road steps)")
 	T.eq(_counts(a.regiments).get("swarm", 0), sent.get("swarm", 0), "all but keep_home in whole swarm regiments")
 	T.eq(_counts(c.state.cities[2].garrison_regiments).get("swarm", 0), 600 - sent.get("swarm", 0), "garrison dropped by the whole regiments")
 	T.eq(_counts(c.state.cities[2].garrison_regiments).get("shooter", 0), 60 - sent.get("shooter", 0), "every key")
@@ -521,7 +536,7 @@ func test_ai_picks_the_best_odds_not_the_nearest() -> void:
 	sortie_turn(c)
 	var armies := dead_armies(c)
 	T.eq(armies.size(), 1, "attacks")
-	T.eq(armies[0].target, 0, "Harrowgate, the weak far city, not the strong near ruin")
+	T.eq(armies[0].target, c.node_cell(0), "Harrowgate, the weak far city, not the strong near ruin")
 
 
 func test_ai_does_not_attack_below_the_odds() -> void:
@@ -564,7 +579,7 @@ func test_ai_keeps_a_threatened_garrison_home() -> void:
 		CampaignAI.sortie_odds(c, 0, { spearman = 60 }, 2) < CampaignData.AI.threat_odds,
 		"setup: no threat",
 	)
-	c.state.armies[0].node = 7 # one road step from Vellmoor (node 2)
+	c.state.armies[0].cell = _cell_at_turns(c, 2, 1) # one turn from Vellmoor (node 2)
 	sortie_turn(c)
 	T.eq(
 		_counts(c.state.cities[2].garrison_regiments).swarm,
@@ -573,15 +588,15 @@ func test_ai_keeps_a_threatened_garrison_home() -> void:
 	)
 	var armies := dead_armies(c)
 	T.eq(armies.size(), 1, "the other city sends")
-	T.eq(armies[0].node != 2, true, "from Duskhallow")
+	T.eq(armies[0].cell != c.node_cell(2), true, "from Duskhallow")
 	T.ok(_counts(c.state.cities[3].garrison_regiments).swarm < 600, "its garrison dropped")
 	# two steps away still counts, three do not, and a weak army at the gate does not
 	c = Campaign.create(1)
-	c.state.armies[0].node = 6 # 6 -> 7 -> 2
+	c.state.armies[0].cell = _cell_at_turns(c, 2, 2) # two turns from Vellmoor
 	sortie_turn(c)
 	T.eq(_counts(c.state.cities[2].garrison_regiments).swarm, 600, "two road steps: threatened")
 	c = Campaign.create(1)
-	c.state.armies[0].node = 9 # 9 -> 3 -> 12 -> 2 (Duskhallow, one step off, keeps its garrison)
+	c.state.armies[0].cell = _cell_at_turns(c, 2, 3) # three turns from Vellmoor: free to send
 	sortie_turn(c)
 	T.ok(_counts(c.state.cities[2].garrison_regiments).swarm < 600, "three road steps: free to send")
 	c = Campaign.create(1)
@@ -595,9 +610,10 @@ func test_human_city_wins_a_tie() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[2].owner = 0 # a human city three steps from Duskhallow, like the ruin
 	c.state.cities[2].node = 7
-	T.eq(CampaignAI.target_city(c, 1, 3), 2, "the human city, not the ruin with the lower index")
+	c.state.cities[2].cell = c.node_cell(7)
+	T.eq(CampaignAI.target_city(c, 1, c.node_cell(3)), 2, "the human city, not the ruin with the lower index")
 	c.state.cities[2].owner = 1
-	T.eq(CampaignAI.target_city(c, 1, 3), 1, "no human city: the ruin")
+	T.eq(CampaignAI.target_city(c, 1, c.node_cell(3)), 1, "no human city: the ruin")
 
 
 func test_dead_army_arrives() -> void:
@@ -637,16 +653,17 @@ func computer_siege() -> Campaign:
 	var c := Campaign.create(1)
 	for f in c.state.factions:
 		f.controller = "ai"
-	c.state.armies[0].node = 9
-	c.state.armies[0].target = TOWN
+	c.state.armies[0].cell = c.node_cell(9)
+	c.state.armies[0].target = c.node_cell(TOWN)
 	return c
 
 
 ## The same, with the Humans' army already besieging (it arrived this turn: moves 0) and its next turn begun.
 func besieging() -> Campaign:
 	var c := computer_siege()
-	c.move_army(0, TOWN)
-	c.state.armies[0].moves_left = CampaignData.ARMY_MOVES
+	c.state.armies[0].points = CampaignData.ARMY_POINTS * 10.0
+	c.move_to_node(0, TOWN)
+	c.state.armies[0].points = CampaignData.ARMY_POINTS
 	return c
 
 
@@ -727,7 +744,7 @@ func test_computer_lifts_a_siege_when_worn_down() -> void:
 	T.eq(c.siege_of(TOWN), { }, "the city is free")
 	T.eq(c.stats.assaults, 0, "it did not storm")
 	var a: Dictionary = c.state.armies[c.army_index(0)]
-	T.ok(a.target == 0 or a.node != 3, "it marches home (Harrowgate, node 0)")
+	T.ok(a.target == c.node_cell(0) or a.cell != c.node_cell(3), "it marches home (Harrowgate, node 0)")
 
 
 func test_computer_keeps_besieging_when_not_worn_down() -> void:
@@ -745,9 +762,10 @@ func test_charger_army_assaults_on_the_turn_it_arrives() -> void:
 		f.controller = "ai"
 	c.state.armies.clear()
 	c.state.cities[0].garrison_regiments = c.state.new_regiments({ recruit = 5 }) # Harrowgate, walled, nearly empty
-	var path := c.path(2, 0)
-	var id := c.add_army(1, path[path.size() - 2], { swarm = 300, charger = 40 })
-	c.state.armies[c.army_index(id)].target = 0
+	var path := c.grid.path(c.node_cell(2), c.node_cell(0))
+	var id: int = c.state.next_army_id
+	c.state.add_army({ faction = 1, cell = path[path.size() - 2], units = { swarm = 300, charger = 40 }, hero = "" })
+	c.state.armies[c.army_index(id)].target = c.node_cell(0)
 	CampaignAI.take_turn(c, 1)
 	T.eq(c.stats.sieges, 1, "arrives and besieges")
 	T.eq(c.stats.assaults, 1, "and storms at once: chargers need no ladders")
@@ -776,9 +794,10 @@ func test_computer_humans_sally_too() -> void:
 	for f in c.state.factions:
 		f.controller = "ai"
 	c.state.armies.clear()
-	var path := c.path(2, 0)
-	var id := c.add_army(1, path[path.size() - 2], { swarm = 60 })
-	c.move_army(id, 0)
+	var path := c.grid.path(c.node_cell(2), c.node_cell(0))
+	var id: int = c.state.next_army_id
+	c.state.add_army({ faction = 1, cell = path[path.size() - 2], units = { swarm = 60 }, hero = "" })
+	c.move_to_node(id, 0)
 	T.eq(c.siege_of(0).get("faction"), 1, "the Dead besiege Harrowgate")
 	c.state.cities[0].garrison_regiments = c.state.new_regiments({ spearman = 400, archer = 200 })
 	c.state.current = 0
@@ -804,7 +823,7 @@ func test_a_conquering_army_does_not_stay_in_a_village_without_barracks() -> voi
 	for i in c.state.cities.size():
 		if c.state.cities[i].owner != -1:
 			continue
-		var steps := c.path(a.node, c.state.cities[i].node).size() - 1
+		var steps := c.turns_between(a.cell, c.state.cities[i].cell)
 		if steps >= 0 and steps < best_steps:
 			best = i
 			best_steps = steps
@@ -812,7 +831,8 @@ func test_a_conquering_army_does_not_stay_in_a_village_without_barracks() -> voi
 	for i in c.state.cities.size():
 		if c.state.cities[i].owner == -1:
 			c.state.cities[i].garrison_regiments = c.state.new_regiments({ } if i == best else { spearman = 5000 })
-	a.node = c._neighbours(c.state.cities[best].node)[0]
+	a.cell = c.node_cell(c._neighbours(c.state.cities[best].node)[0])
+	a.points = CampaignData.ARMY_POINTS * 10.0
 	var men := Regiments.men(a.regiments)
 	CampaignAI.take_turn(c, 1)
 	T.eq(c.state.cities[best].owner, 1, "the army took the village")
@@ -822,7 +842,7 @@ func test_a_conquering_army_does_not_stay_in_a_village_without_barracks() -> voi
 	for i in 6:
 		c.state.turn += 1
 		for army: Dictionary in c.state.armies:
-			army.moves_left = CampaignData.ARMY_MOVES
+			army.points = CampaignData.ARMY_POINTS
 		CampaignAI.take_turn(c, 1)
 	T.ok(Regiments.men(c.state.cities[best].garrison_regiments) < men, "the men did not get stuck in the village")
 	var held := 0

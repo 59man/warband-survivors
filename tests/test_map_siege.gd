@@ -37,8 +37,8 @@ func _map(c: Campaign) -> MapScreen:
 ## The Humans' army besieges Duskhallow.
 func _besieging() -> Campaign:
 	var c := Campaign.create(1)
-	c.state.armies[0].node = 9
-	c.move_army(0, TOWN)
+	c.state.armies[0].cell = c.node_cell(9)
+	c.move_to_node(0, TOWN)
 	return c
 
 
@@ -46,7 +46,8 @@ func _besieging() -> Campaign:
 func _besieged() -> Campaign:
 	var c := Campaign.create(1)
 	var id := c.add_army(1, 4, { swarm = 300 })
-	c.move_army(id, HOME)
+	c.state.armies[c.army_index(id)].points = CampaignData.ARMY_POINTS * 10.0
+	c.move_to_node(id, HOME)
 	return c
 
 
@@ -260,35 +261,35 @@ func test_a_river_node_names_its_ground_in_the_panel() -> void:
 
 func test_leave_siege_confirm() -> void:
 	var c := _besieging()
-	c.state.armies[0].moves_left = 5
+	c.state.armies[0].points = CampaignData.ARMY_POINTS * 10.0
 	c.siege_of(TOWN).ladder_points = CampaignData.LADDER_COST
 	var m := _map(c)
 	m.selected = 0
 	m._activate(9)
 	T.ok(m.confirm_open, "moving the only besieger off asks")
-	T.eq(c.state.armies[0].node, TOWN, "nothing moved yet")
+	T.eq(c.state.armies[0].cell, c.node_cell(TOWN), "nothing moved yet")
 	m._no.pressed.emit()
 	T.ok(not m.confirm_open, "Stay closes it")
-	T.eq(c.state.armies[0].node, TOWN, "the army stays")
+	T.eq(c.state.armies[0].cell, c.node_cell(TOWN), "the army stays")
 	T.ok(not c.siege_of(TOWN).is_empty(), "the siege goes on")
 	m.selected = 0
 	m._activate(9)
 	m._yes.pressed.emit()
-	T.eq(c.state.armies[0].node, 9, "Leave marches")
+	T.eq(c.state.armies[0].cell, c.node_cell(9), "Leave marches")
 	T.ok(c.siege_of(TOWN).is_empty(), "the siege and its ladders are gone")
 
 
 func test_a_second_besieger_staying_asks_nothing() -> void:
 	var c := _besieging()
 	var id := c.add_army(0, 9, { swarm = 20 })
-	c.move_army(id, TOWN)
+	c.move_to_node(id, TOWN)
 	T.eq(c.siege_of(TOWN).armies.size(), 2, "setup: two besiegers")
-	c.state.armies[0].moves_left = 5
+	c.state.armies[0].points = CampaignData.ARMY_POINTS * 10.0
 	var m := _map(c)
 	m.selected = 0
 	m._activate(9)
 	T.ok(not m.confirm_open, "no confirm")
-	T.eq(c.state.armies[0].node, 9, "it left")
+	T.eq(c.state.armies[0].cell, c.node_cell(9), "it left")
 	T.ok(not c.siege_of(TOWN).is_empty(), "the siege goes on")
 
 

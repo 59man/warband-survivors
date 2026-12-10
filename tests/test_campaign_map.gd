@@ -37,7 +37,7 @@ func test_a_changed_map_survives_a_save() -> void:
 func test_a_save_without_a_map_loads_the_fixed_map() -> void:
 	var d := CampaignState.create(1).to_dict()
 	d.erase("map")
-	var version: int = CampaignData.SAVE_VERSION - 1
+	var version: int = CampaignData.SAVE_VERSION
 	T.eq(
 		SaveGame.write_file(
 			DIR.path_join("slot2.save"),
@@ -48,7 +48,7 @@ func test_a_save_without_a_map_loads_the_fixed_map() -> void:
 		"written",
 	)
 	var got := SaveGame.load_slot("slot2", DIR)
-	T.eq(got.error, "", "the previous version loads")
+	T.eq(got.error, "", "a save without a map loads")
 	T.eq(got.state.map, CampaignData.MAP, "with the fixed map")
 
 

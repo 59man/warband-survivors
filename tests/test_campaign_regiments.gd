@@ -51,7 +51,7 @@ func test_transfer_by_regiment() -> void:
 	T.ok(c.transfer(0, reg.id, false), "and goes back")
 	T.eq(_find(gar, reg.id), reg, "back in the garrison")
 	T.ok(not c.transfer(0, 99999, true), "an unknown id moves nothing")
-	c.state.armies[0].node = 4 # a road stop, no city
+	c.state.armies[0].cell = c.node_cell(4) # a road stop, no city
 	var other: int = army[0].id
 	T.ok(not c.transfer(0, other, false), "outside a city of its own nothing moves")
 	T.eq(_find(army, other).is_empty(), false, "the regiment stays in the army")
@@ -91,7 +91,8 @@ func test_promote_regiment() -> void:
 func test_battle_losses_per_regiment() -> void:
 	var c := Campaign.create(1)
 	c.add_army(1, 4, { swarm = 100 })
-	c.move_army(0, 4)
+	c.state.armies[0].points = CampaignData.ARMY_POINTS * 10.0
+	c.move_to_node(0, 4)
 	var army: Array = c.state.armies[0].regiments
 	var hit: Dictionary = army[0]
 	var gone: Dictionary = army[army.size() - 1]
@@ -117,7 +118,8 @@ func test_battle_losses_per_regiment() -> void:
 	# The sim counts its dead per campaign regiment.
 	var d := Campaign.create(1)
 	d.add_army(1, 4, { swarm = 100 })
-	d.move_army(0, 4)
+	d.state.armies[0].points = CampaignData.ARMY_POINTS * 10.0
+	d.move_to_node(0, 4)
 	var squires: Dictionary = { }
 	for g: Dictionary in d.state.armies[0].regiments:
 		if g.key == "squire":

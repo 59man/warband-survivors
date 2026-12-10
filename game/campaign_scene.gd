@@ -94,7 +94,8 @@ func _ready() -> void:
 	ui_sound = UiSound.new()
 	add_child(ui_sound)
 	if current == null:
-		current = Campaign.create(randi())
+		var seed := randi()
+		current = Campaign.from_state(Campaign.generated(seed, "small", "humans", CampaignData.MAP_SIZES.small.factions[2]))
 	_layer = CanvasLayer.new()
 	add_child(_layer)
 	map = MapScreen.new()
@@ -718,8 +719,8 @@ func _shots(prefix: String) -> void:
 		await _shot("%s_help%d.png" % [prefix, i + 1])
 	map._help.close()
 	var army: Dictionary = current.state.armies[0]
-	army.node = 7 # a prop for the picture only: the army stands before Vellmoor
-	current.move_army(army.id, 2)
+	army.cell = current.node_cell(7) # a prop for the picture only: the army stands before Vellmoor
+	current.move_army(army.id, current.node_cell(2))
 	# Props for the pictures only: a siege running. The Humans besiege Vellmoor with one ladder built, then two; the
 	# Dead besiege Harrowgate (the Humans' own city), starving, and the Humans sally out of it.
 	current.state.cities[2].siege.ladder_points = CampaignData.LADDER_COST
@@ -727,7 +728,7 @@ func _shots(prefix: String) -> void:
 	map.army_pin(army.id).pressed.emit()
 	map.node_buttons[2].grab_focus()
 	await _shot(prefix + "_siege_waiting.png")
-	army.moves_left = CampaignData.ARMY_MOVES # a prop: the lone besieger tries to march off, the confirm opens
+	army.points = CampaignData.ARMY_POINTS # a prop: the lone besieger tries to march off, the confirm opens
 	map._activate(7)
 	await _shot(prefix + "_leave_siege.png")
 	map._no.pressed.emit()
@@ -735,7 +736,7 @@ func _shots(prefix: String) -> void:
 	map.refresh()
 	await _shot(prefix + "_siege_ready.png")
 	var raiders := current.add_army(1, 4, { swarm = 300 })
-	current.move_army(raiders, 0)
+	current.move_army(raiders, current.node_cell(0))
 	current.state.cities[0].food = 0
 	map.selected = -1
 	map.refresh()
@@ -750,7 +751,7 @@ func _shots(prefix: String) -> void:
 		for won in [true, false]:
 			var ours := current.add_army(0, 5, { recruit = 130, hunter = 18, squire = 8 })
 			current.add_army(1, 4, { swarm = 120, shooter = 24, charger = 10 })
-			current.move_army(ours, 4)
+			current.move_army(ours, current.node_cell(4))
 			_advance()
 			if won:
 				await _shot(prefix + "_battle_field.png")

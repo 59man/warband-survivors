@@ -117,20 +117,17 @@ func _new_campaign() -> void:
 	change_scene(NEW_SCENE)
 
 
-## Dev aid: `--campaign-shot` starts at once, on the fixed map, or with `--map=<size> [--map-seed=N]` on a generated one
+## Dev aid: `--campaign-shot` starts at once on a generated map: small by default, or the `--map=<size>` size
 ## (the first faction Humans, the size's default number of factions).
 func _dev_campaign() -> void:
-	var size := ""
+	var size := "small"
 	var map_seed := randi()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--map="):
 			size = a.get_slice("=", 1)
 		elif a.begins_with("--map-seed="):
 			map_seed = int(a.get_slice("=", 1))
-	if size == "":
-		_start(Campaign.create(randi())) # the campaign has its own seeded generator
-	else:
-		_start(Campaign.from_state(Campaign.generated(map_seed, size, "humans", CampaignData.MAP_SIZES[size].factions[2])))
+	_start(Campaign.from_state(Campaign.generated(map_seed, size, "humans", CampaignData.MAP_SIZES[size].factions[2])))
 
 
 ## The newest slot that loads, "" if none.

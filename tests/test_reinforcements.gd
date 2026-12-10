@@ -196,7 +196,7 @@ func test_small_size_keeps_regiments() -> void:
 	var c := Campaign.create(1)
 	c.state.armies[0].units = { lamp_sister = 4, spearman = 7 }
 	c.add_army(1, 4, { swarm = 240 })
-	c.move_army(0, 4)
+	c.move_to_node(0, 4)
 	var cs := c.battle_setup(0.25)
 	var r := BattleResult.new()
 	r.winner = 0
@@ -237,7 +237,7 @@ func test_campaign_passes_the_cap() -> void:
 	var c := Campaign.create(1)
 	c.state.armies[0].regiments = c.state.new_regiments({ spearman = 5000 })
 	c.add_army(1, 4, { swarm = 5000 })
-	c.move_army(0, 4)
+	c.move_to_node(0, 4)
 	var st := c.battle_setup(1.0)
 	T.eq(st.size, 1.0, "the size is not lowered for the cap")
 	T.eq(st.sides[0].units.spearman, 5000, "no count shrunk")

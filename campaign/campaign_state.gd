@@ -2,14 +2,15 @@ class_name CampaignState
 extends RefCounted
 ## Everything a campaign is, as plain data, so it saves as one Dictionary. No rules here (see Campaign).
 ## factions: {key (GameData.FACTIONS), controller ("human"|"ai"), gold, home (map node), alive}.
-## cities: {node (map node), owner (factions index, -1 = nobody), size, buildings (key to level), gate_hp (gate hit points,
+## cities: {node (map node), cell (Vector2i on the land grid), owner (factions index, -1 = nobody), size, buildings (key to level), gate_hp (gate hit points,
 ##   kept between battles, repaired each round),
 ##   slots (building key to the index of its place in CityLayouts places, given when first asked: Campaign.place_of),
 ##   building ({key, turns_left} or {}), garrison_regiments (regiments {id, key, men}, phase E), food (rounds of food left, CampaignData.FOOD at most),
-##   siege ({} or {faction, armies (ids of the besieging armies, all standing on the city's node), turns, ladder_points, men (the besiegers' strength when it began)}),
+##   siege ({} or {faction, armies (ids of the besieging armies, all standing on the city's cell), turns, ladder_points, men (the besiegers' strength when it began)}),
 ##   sally_turn (the round the city last sallied, -1 = never: one sally per round)}.
 ## armies: {id, faction (factions index), hero (unit key or ""), hero_back (turn the fallen hero returns, 0 = none),
-##   regiments (regiments {id, key, men}, phase E: men of one troop key, at most Regiments.size_of), node, moves_left, target (map node, -1 = none),
+##   regiments (regiments {id, key, men}, phase E: men of one troop key, at most Regiments.size_of), cell, points (movement
+##   points left this turn), target (Vector2i, Campaign.NO_CELL = none), target_army (id, -1 = none),
 ##   leader (a raised army's captain, "" = none)}.
 ## next_regiment: the id the next new regiment gets (ids are unique over every army and garrison).
 ## map: the fixed CampaignData.MAP for now (nodes with pos / city / ground, roads, seed); a save from before it existed loads
@@ -39,18 +40,22 @@ static func create(campaign_seed: int) -> CampaignState:
 	s.rng_state = rng.state
 	for f: Dictionary in CampaignData.START.factions:
 		s.factions.append(f.merged({ alive = true }))
+	var grid := MapGrid.of(s.map)
 	for c: Dictionary in CampaignData.START.cities:
-		s.add_city(c)
+		s.add_city(c, grid)
 	for a: Dictionary in CampaignData.START.armies:
-		s.add_army(a)
+		s.add_army(a, grid)
 	return s
 
 
 ## Adds a city from {node, owner, size, buildings, garrison (unit key to count)} with the fields every city starts with;
-## the garrison becomes its regiments.
-func add_city(c: Dictionary) -> void:
+## the garrison becomes its regiments. `grid` gives the city its cell; without one the cell comes from the map itself.
+func add_city(c: Dictionary, grid: MapGrid = null) -> void:
 	var gate_hp: float = CampaignData.BUILDINGS.wall.gate_hp[c.buildings.get("wall", 0)]
 	var city := c.duplicate(true)
+	if not city.has("cell"):
+		var g := grid if grid != null else MapGrid.of(map)
+		city.cell = g.town_cell(map, int(city.node))
 	city.garrison_regiments = new_regiments(city.get("garrison", { }))
 	city.erase("garrison")
 	cities.append(
@@ -67,17 +72,24 @@ func add_city(c: Dictionary) -> void:
 	)
 
 
-## Adds an army from {faction, hero, node, units (unit key to count)} (and `leader` if it has one) with the fields every
-## army starts with; the units become its regiments.
-func add_army(a: Dictionary) -> void:
+## Adds an army from {faction, hero, cell, units (unit key to count)} (and `leader` if it has one) with the fields every
+## army starts with; the units become its regiments. A `node` instead of a `cell` is converted with `grid`.
+func add_army(a: Dictionary, grid: MapGrid = null) -> void:
 	var fresh := {
 		id = next_army_id,
+		hero = "",
 		hero_back = 0,
-		moves_left = CampaignData.ARMY_MOVES,
-		target = -1,
+		points = CampaignData.ARMY_POINTS,
+		target = Vector2i(-1, -1),
+		target_army = -1,
 		leader = "",
 	}
 	var army := fresh.merged(a.duplicate(true), true)
+	if army.has("node"):
+		if not army.has("cell"):
+			var g := grid if grid != null else MapGrid.of(map)
+			army.cell = g.town_cell(map, int(army.node))
+		army.erase("node")
 	army.regiments = new_regiments(army.get("units", { }))
 	army.erase("units")
 	armies.append(army)
@@ -158,11 +170,19 @@ func city_at(node: int) -> int:
 	return -1
 
 
-## The ids (not indices) of the armies standing on a map node.
-func armies_at(node: int) -> Array[int]:
+## The index of the city standing on a land cell, -1 if none.
+func city_at_cell(cell: Vector2i) -> int:
+	for i in cities.size():
+		if cities[i].cell == cell:
+			return i
+	return -1
+
+
+## The ids (not indices) of the armies standing on a land cell.
+func armies_on(cell: Vector2i) -> Array[int]:
 	var ids: Array[int] = []
 	for a in armies:
-		if a.node == node:
+		if a.cell == cell:
 			ids.append(a.id)
 	return ids
 

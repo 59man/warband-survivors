@@ -218,14 +218,14 @@ func _held(c: Campaign) -> String:
 	return ",".join(out)
 
 
-## How many nodes without a city hold armies of two factions at the start of a round (beaten armies retreat, so none).
+## How many cells without a city hold armies of two factions at the start of a round (beaten armies retreat, so none).
 func _hostile_on_one_node(c: Campaign) -> int:
 	var n := 0
-	var seen := { } # node -> faction of the first army there
+	var seen := { } # cell -> faction of the first army there
 	for a: Dictionary in c.state.armies:
-		if c.state.city_at(a.node) < 0 and seen.get(a.node, a.faction) != a.faction:
+		if c.state.city_at_cell(a.cell) < 0 and seen.get(a.cell, a.faction) != a.faction:
 			n += 1
-		seen[a.node] = a.faction
+		seen[a.cell] = a.faction
 	return n
 
 
@@ -244,7 +244,7 @@ func _bot_turn(c: Campaign, faction: int) -> void:
 			raised.append(c.state.armies[-1].id)
 	CampaignAI.economy(c, faction)
 	for id in raised:
-		var garrison: Array = c.state.cities[c.state.city_at(c.state.armies[c.army_index(id)].node)].garrison_regiments
+		var garrison: Array = c.state.cities[c.state.city_at_cell(c.state.armies[c.army_index(id)].cell)].garrison_regiments
 		var left := Regiments.men(garrison)
 		for g: Dictionary in garrison.duplicate(): # whole regiments while HOME_GUARD men stay
 			if left - g.men >= HOME_GUARD and c.transfer(id, g.id, true):
@@ -258,8 +258,8 @@ func _bot_turn(c: Campaign, faction: int) -> void:
 		return
 	for a: Dictionary in c.state.armies.duplicate():
 		if a.faction == faction and c.army_index(a.id) >= 0:
-			var target := CampaignAI.target_city(c, faction, a.node)
+			var target := CampaignAI.target_city(c, faction, a.cell)
 			if target >= 0:
-				c.move_army(a.id, c.state.cities[target].node)
+				c.move_to_node(a.id, c.state.cities[target].node)
 			if not c.state.pending_battle.is_empty():
 				return

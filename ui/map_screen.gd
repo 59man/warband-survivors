@@ -266,11 +266,12 @@ func path_points() -> PackedVector2Array:
 	if selected < 0 or _focus_node < 0:
 		return pts
 	var a: Dictionary = c.state.armies[c.army_index(selected)]
-	if a.node == _focus_node:
+	var cells := c.grid.path(a.cell, c.node_cell(_focus_node))
+	if cells.size() < 2:
 		return pts
-	for s in c.path(a.node, _focus_node):
-		pts.append(node_pos(s))
-	return pts if pts.size() > 1 else PackedVector2Array()
+	for s: Vector2i in cells:
+		pts.append(node_pos_at(c.grid.centre(s)))
+	return pts
 
 
 ## The nodes the selected army can still reach this turn.
@@ -280,8 +281,8 @@ func reachable() -> Array[int]:
 		return out
 	var a: Dictionary = c.state.armies[c.army_index(selected)]
 	for n in c.map().nodes.size():
-		var steps := c.path(a.node, n)
-		if n != a.node and not steps.is_empty() and steps.size() - 1 <= a.moves_left:
+		var cells := c.grid.path(a.cell, c.node_cell(n))
+		if c.node_cell(n) != a.cell and not cells.is_empty() and c.grid.path_cost(cells) <= a.points:
 			out.append(n)
 	return out
 
@@ -772,8 +773,8 @@ func attack_arrows() -> Array[PackedVector2Array]:
 	var out: Array[PackedVector2Array] = []
 	for m: Dictionary in _marks:
 		var pts := PackedVector2Array()
-		for n: int in m.path:
-			pts.append(node_pos(n))
+		for cell: Vector2i in m.path:
+			pts.append(node_pos_at(c.grid.centre(cell)))
 		out.append(pts)
 	return out
 
@@ -861,7 +862,7 @@ func _sync_pins() -> void:
 	_pin_base.clear()
 	_stacks.clear()
 	for n in c.map().nodes.size():
-		var ids := c.state.armies_at(n)
+		var ids := c.state.armies_on(c.node_cell(n))
 		var p := node_pos(n)
 		var city := c.state.city_at(n)
 		var top := p.y # one pin: above the castle, or on the stop
@@ -1235,7 +1236,15 @@ func _on_focus(n: int) -> void:
 
 
 func _on_pin_focus(id: int) -> void:
-	_on_focus(c.state.armies[c.army_index(id)].node)
+	_on_focus(_node_at_cell(c.state.armies[c.army_index(id)].cell))
+
+
+## A map node standing on this cell, the lowest index; -1 when none.
+func _node_at_cell(cell: Vector2i) -> int:
+	for n in c.map().nodes.size():
+		if c.node_cell(n) == cell:
+			return n
+	return -1
 
 
 func _select(id: int) -> void:
@@ -1261,20 +1270,21 @@ func _move_selected(n: int) -> void:
 	if selected < 0 or c == null or not c.state.pending_battle.is_empty() or not _glide.is_empty():
 		return # nothing selected, a battle pending, or a march still gliding: no double move
 	var a: Dictionary = c.state.armies[c.army_index(selected)]
-	if n == a.node and not _can_take_here(a):
+	var to := c.node_cell(n)
+	if to == a.cell and not _can_take_here(a):
 		return
-	if a.moves_left <= 0:
+	if a.points <= 0.0:
 		say("This army has no moves left this turn.")
 		return
 	if c.can_march(selected) != "":
 		say(c.can_march(selected))
 		return
-	var steps := c.path(a.node, n)
-	if steps.is_empty():
-		say("No road leads there.")
+	var p := c.plan(selected, to)
+	if p.reason != "":
+		say(p.reason)
 		return
 	var city := c.besieged_city(selected)
-	if city >= 0 and n != a.node and c.siege_of(city).armies == [selected]:
+	if city >= 0 and to != a.cell and c.siege_of(city).armies == [selected]:
 		var name: String = c.map().nodes[c.state.cities[city].node].city
 		var id := selected
 		ask(
@@ -1291,18 +1301,19 @@ func _move_selected(n: int) -> void:
 
 func _march(id: int, n: int) -> void:
 	var a: Dictionary = c.state.armies[c.army_index(id)]
-	var steps := c.path(a.node, n)
-	var from: Vector2 = _pin_base.get(id, node_pos(a.node))
-	c.move_army(id, n)
+	var to := c.node_cell(n)
+	var steps := c.grid.path(a.cell, to)
+	var from: Vector2 = _pin_base.get(id, node_pos_at(c.grid.centre(a.cell)))
+	c.move_army(id, to)
 	refresh()
-	_glide_along(id, steps, a.node, from)
+	_glide_along(id, steps, a.cell, from)
 	army_moved.emit()
 
 
 ## An army standing on a city node that is not its faction's and not already besieged by it (the winner of a field
 ## battle there) may be sent to that same node: it besieges or takes the city.
 func _can_take_here(a: Dictionary) -> bool:
-	var city := c.state.city_at(a.node)
+	var city := c.state.city_at_cell(a.cell)
 	return (
 		city >= 0 and c.state.cities[city].owner != a.faction
 		and c.state.cities[city].siege.get("faction", -1) != a.faction
@@ -1331,11 +1342,11 @@ func ask(title: String, text: String, yes: String, no: String, on_yes: Callable,
 # ---- the markers' walk ----
 
 
-## The pin walks from where it stood along the road to the node it stopped at, then settles on its place there.
-func _glide_along(id: int, steps: Array[int], last: int, from: Vector2) -> void:
+## The pin walks from where it stood along the cells to the cell it stopped at, then settles on its place there.
+func _glide_along(id: int, steps: Array[Vector2i], last: Vector2i, from: Vector2) -> void:
 	var pts: Array[Vector2] = [from]
-	for s in steps.slice(1):
-		pts.append(node_pos(s))
+	for s: Vector2i in steps.slice(1):
+		pts.append(node_pos_at(c.grid.centre(s)))
 		if s == last:
 			break
 	if pts.size() < 2:
@@ -1472,7 +1483,7 @@ func _draw_top() -> void:
 		if not pin_shown(id) and not _glide.has(id):
 			continue # one pin per faction on a crowded place
 		var col := _colour(a.faction)
-		if a.faction == c.state.current and a.moves_left <= 0:
+		if a.faction == c.state.current and a.points <= 0.0:
 			col = col.darkened(SPENT_DARKEN)
 		var base: Vector2 = _glide.get(id, _pin_base[id])
 		var flag := Ink.banner_pin(ci, base, col, marker_text(id), font, MARK_FONT, id == selected, id)
@@ -1509,12 +1520,14 @@ func _draw_path(ci: CanvasItem) -> void:
 	if pts.is_empty():
 		return
 	var a: Dictionary = c.state.armies[c.army_index(selected)]
+	var ends: Array[int] = c.plan(selected, c.node_cell(_focus_node)).ends
+	var at: int = ends[0] if not ends.is_empty() else 0
 	var reach := PackedVector2Array()
 	var rest := PackedVector2Array()
 	for k in pts.size():
-		if k <= a.moves_left:
+		if k <= at:
 			reach.append(pts[k])
-		if k >= a.moves_left:
+		if k >= at:
 			rest.append(pts[k])
 	if reach.size() > 1:
 		Ink.line(ci, reach, 6.0, Ink.FRESH, selected * 31 + _focus_node, 1.4)
@@ -1603,9 +1616,9 @@ func _update_panel() -> void:
 		_title.text = "Road"
 		_sub.text = ""
 	_sub.visible = _sub.text != ""
-	for id in c.state.armies_at(n):
+	for id in c.state.armies_on(c.node_cell(n)):
 		_army_block(id)
-	if selected >= 0 and c.state.armies[c.army_index(selected)].node != n:
+	if selected >= 0 and c.state.armies[c.army_index(selected)].cell != c.node_cell(n):
 		_army_block(selected)
 	(_sections.army as Control).visible = _armies.get_child_count() > 0
 	_actions.text = "\n".join(_action_lines(n, city))
@@ -1751,8 +1764,8 @@ func _army_block(id: int) -> void:
 	_chip(
 		f,
 		"march",
-		"%d/%d" % [a.moves_left, CampaignData.ARMY_MOVES],
-		"Moves left: %d of %d" % [a.moves_left, CampaignData.ARMY_MOVES],
+		"%d/%d" % [floori(a.points), floori(CampaignData.ARMY_POINTS)],
+		"Moves left: %d of %d" % [floori(a.points), floori(CampaignData.ARMY_POINTS)],
 		Ink.INK,
 		UiTheme.INK,
 		"",
@@ -1817,7 +1830,7 @@ func _next_text() -> String:
 				return "Select an army: click its banner."
 		return "No army in the field."
 	var a: Dictionary = c.state.armies[c.army_index(selected)]
-	if a.moves_left <= 0:
+	if a.points <= 0.0:
 		return "This army has marched this turn."
 	return "Choose where to march: left click a place."
 
@@ -1829,21 +1842,19 @@ func _action_lines(n: int, city: int) -> Array[String]:
 		out.append("Select this army")
 	elif selected >= 0 and own < 0:
 		var a: Dictionary = c.state.armies[c.army_index(selected)]
-		var steps := c.path(a.node, n)
-		if a.node == n or steps.is_empty():
+		var p := c.plan(selected, c.node_cell(n))
+		if c.node_cell(n) == a.cell or p.cells.is_empty():
 			pass
-		elif a.moves_left <= 0:
+		elif a.points <= 0.0:
 			out.append("No moves left this turn")
 		else:
-			var turns := 1 + ceili(
-				maxf(0.0, steps.size() - 1 - a.moves_left) / CampaignData.ARMY_MOVES
-			)
+			var turns: int = p.ends.size()
 			out.append(
 				"%s (%d steps, %s)"
 				% [
 					"Attack" if _hostile(n, city) else "March here",
-					steps.size() - 1,
-					"this turn" if turns == 1 else "%d turns" % turns,
+					p.cells.size() - 1,
+					"this turn" if turns <= 1 else "%d turns" % turns,
 				],
 			)
 	return out # "Open the city" is the plate below, not a line
@@ -1857,14 +1868,14 @@ func _hostile(n: int, city: int) -> bool:
 		and c.state.cities[city].owner != c.state.current
 	):
 		return true
-	for id in c.state.armies_at(n):
+	for id in c.state.armies_on(c.node_cell(n)):
 		if c.state.armies[c.army_index(id)].faction != c.state.current:
 			return true
 	return false
 
 
 func _own_army_at(n: int) -> int:
-	for id in c.state.armies_at(n):
+	for id in c.state.armies_on(c.node_cell(n)):
 		if c.state.armies[c.army_index(id)].faction == c.state.current:
 			return id
 	return -1
