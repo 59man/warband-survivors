@@ -78,11 +78,14 @@ coloured and varied and different each campaign, towns about 2 turns apart, fewe
   turns the person's view stays. Headless runs (tests, the scripted bot) have no view. Panels that show foes
   (`Campaign.attack_marks`, the Marching on you panel, `turn_report`) list only armies the viewer sees.
 - **Seen-before towns** show the owner and size from when they were last in sight; their garrison is not shown.
-- **Computer factions.** They know the land and where every town is from the start (it is generated, and planning
-  without it is a large extra job with no gain the person would notice), but they see foe armies only in their sight,
-  like the person. `campaign/campaign_ai.gd`'s choices (target town, defend, besiege, sally, muster, build, hire) stay;
-  its distances become path costs in turns on the grid instead of road steps, and its threat checks use armies in
-  sight (or last seen, the builder's call).
+- **Computer factions (owner, 2026-12-10: "it should also explore like a player").** A computer faction knows only
+  what it has seen, exactly as a person: at the start its home and the land round it, then what its armies and towns
+  see. It explores: an army with nothing better to do (no known town worth taking, no threat to answer) marches to the
+  nearest edge of unexplored land, preferring large dark areas and the way towards where foes are likely (the builder
+  picks the rule; it must not read the hidden map). Its choices (target town, defend, besiege, sally, muster, build,
+  hire) stay, made among the towns it has seen, with their owner and size as last seen; its distances become path
+  costs in turns over land it knows (unknown land counts as plain); its threat checks use foe armies in sight, and the
+  last seen ones for a short while (the builder's call). Its own garrisons and towns it always knows.
 - **Controls.** Today's clicks stay (left click selects an army or marches the selected one, Shift + click marches into
   an own town, double click opens a town, right click clears), with the wheel zoom and drag pan of the battle camera.
   Mouse and keyboard only; the map's pad controls stop working and are listed under "Gamepad deferred to phase 11"
@@ -120,7 +123,8 @@ to small generated maps); gamepad on the map (phase 11).
 - the land looks like tiles or a board game grid;
 - the map runs badly on the owner's integrated GPU (target: 60 fps on a large map at 1280 x 800, as battles are
   measured; the computer's whole turn under about 1 s per faction);
-- the computer visibly cheats: it walks straight at a person's army it cannot see;
+- the computer visibly cheats: it walks straight at an army or a town it has not seen;
+- a computer faction sits idle at home because it has found nothing (it must explore until it finds foes);
 - a turn takes more clicks than today for the same moves.
 
 ## Constraints
