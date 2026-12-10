@@ -182,3 +182,17 @@ func test_attack_marks_hide_unseen_armies() -> void:
 	var marks := c.attack_marks(0)
 	T.eq(marks.size(), 1, "the march is shown once the viewer sees it")
 	T.eq(marks[0].army, foe, "it is that army's")
+
+
+func test_fog_survives_a_save() -> void:
+	var c := _made(3, "medium", 3)
+	var home := c.node_cell(c.state.factions[0].home)
+	var far := _far_cell(c, home)
+	c.update_sight(0)
+	var seen_before: PackedByteArray = c.state.seen[0].duplicate()
+	var known_before: Dictionary = c.state.known_cities[0].duplicate(true)
+	var back := Campaign.from_state(CampaignState.from_dict(bytes_to_var(var_to_bytes(c.state.to_dict()))))
+	T.eq(back.state.seen[0], seen_before, "seen cells come back as saved")
+	T.eq(back.state.known_cities[0], known_before, "remembered towns come back with int keys")
+	T.ok(back.has_seen(0, home), "home still seen after loading")
+	T.ok(not back.has_seen(0, far), "far land still unseen after loading")
