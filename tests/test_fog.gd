@@ -201,3 +201,29 @@ func test_fog_survives_a_save() -> void:
 	T.eq(back.state.known_cities[0], known_before, "remembered towns come back with int keys")
 	T.ok(back.has_seen(0, home), "home still seen after loading")
 	T.ok(not back.has_seen(0, far), "far land still unseen after loading")
+
+
+## A town the faction lost out of sight: it knows the town is no longer its own (and who took it), and nothing newer
+## of it than its last look: never the taker's garrison or buildings (review 2026-12-11: the stale snapshot kept
+## owner == the faction, so the map panel showed the foe town's live garrison and buildings as its own).
+func test_a_lost_town_is_known_as_lost() -> void:
+	var c := Campaign.create(1)
+	var town := -1
+	for i in c.state.cities.size():
+		if c.state.cities[i].owner < 0:
+			town = i
+			break
+	T.ok(town >= 0, "setup: a neutral town")
+	if town < 0:
+		return
+	var ct: Dictionary = c.state.cities[town]
+	ct.owner = 0
+	c.update_sight(0)
+	var mine := Regiments.counts(ct.garrison_regiments)
+	ct.owner = 1
+	ct.garrison_regiments = c.state.new_regiments({ swarm = 900 })
+	if c.sees_cell(0, ct.cell):
+		return # the town is in sight anyway: nothing stale to check
+	var known := c.known_city(0, town)
+	T.eq(known.get("owner", -1), 1, "the faction knows it lost the town")
+	T.eq(known.get("garrison", { }), mine, "the taker's garrison is not known")

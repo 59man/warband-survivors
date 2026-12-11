@@ -306,3 +306,18 @@ func test_the_panel_shows_only_what_the_viewer_knows() -> void:
 	await _focus(m, VELLMOOR)
 	T.eq(c.sees_army(0, far), false, "setup: the army is out of sight")
 	T.eq(m.headings(), PackedStringArray(), "an army out of sight is not listed")
+
+
+## Fog: a siege between two other factions at a town out of the viewer's sight is not shown.
+func test_an_unseen_siege_is_not_shown() -> void:
+	var c := Campaign.create(1)
+	c.state.known_cities[0][VELLMOOR] = c.city_seen(c.state.cities[VELLMOOR])
+	var ct: Dictionary = c.state.cities[VELLMOOR]
+	ct.owner = -1 # nobody's town, besieged by faction 1: a siege the Humans take no part in
+	var foe := c.add_army(1, VELLMOOR, { swarm = 100 })
+	ct.siege = { faction = 1, armies = [foe], turns = 3, ladder_points = 0.0, men = 100 }
+	T.ok(not c.sees_cell(0, c.state.cities[VELLMOOR].cell), "setup: the town is out of sight")
+	T.ok(not c.siege_of(VELLMOOR).is_empty(), "setup: the town is besieged")
+	var m := _map(c)
+	await _focus(m, VELLMOOR)
+	T.ok(not m.headings().has("Siege"), "the siege is not shown")

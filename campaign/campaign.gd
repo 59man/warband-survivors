@@ -639,13 +639,18 @@ func has_seen(faction: int, c: Vector2i) -> bool:
 
 
 ## What `faction` knows of the city `city` (city_seen): its own cities live, another faction's as last seen, and { }
-## when it has never seen it.
+## when it has never seen it. A town it lost out of sight: it knows who holds it now, nothing else newer than its last
+## look (the snapshot from when it was its own would otherwise still say its own).
 func known_city(faction: int, city: int) -> Dictionary:
 	var ct: Dictionary = state.cities[city]
 	if ct.owner == faction:
 		return city_seen(ct)
 	_ensure_fog(faction)
-	return state.known_cities[faction].get(city, { })
+	var known: Dictionary = state.known_cities[faction].get(city, { })
+	if not known.is_empty() and known.owner == faction:
+		known = known.duplicate()
+		known.owner = ct.owner
+	return known
 
 
 ## Whether `faction` sees the army `id`: its own armies always, another faction's when it stands on a cell `faction`

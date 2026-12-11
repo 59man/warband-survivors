@@ -1255,9 +1255,13 @@ func ladder_eta_text(city: int) -> String:
 
 
 ## The Siege section: who besieges, turns of siege, food left, ladders built over the ladders needed and how fast.
+## Fog: only the besieger, the town's owner and a faction that sees the town know of the siege.
 func _siege_section(city: int) -> void:
 	var s := c.siege_of(city)
+	var v := viewer()
 	if s.is_empty():
+		return
+	if s.faction != v and c.state.cities[city].owner != v and not c.sees_cell(v, c.state.cities[city].cell):
 		return
 	(_sections.siege as Control).visible = true
 	var ct: Dictionary = c.state.cities[city]

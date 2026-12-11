@@ -635,3 +635,17 @@ Verification (every result line):
   ink town marks, coloured homes, all inside the preview box, no overlaps.
 
 The full `tools/selfcheck.sh` was not run (the owner asked not to). Changes are left in the working tree, not committed.
+
+## Close: whole-branch review (2026-12-11)
+
+A tier-careful reviewer read `main...phase-d`. It confirmed one bug, and checking its open item found one more:
+- `Campaign.known_city`: a town the faction lost out of sight kept the snapshot from when it was its own (owner == the
+  faction), so the map panel treated the foe town as own and showed its live garrison, buildings and the Open city
+  plate. Now a lost town reads its new owner and nothing newer than the last look. Test
+  `test_fog::test_a_lost_town_is_known_as_lost` (failed before: owner 0 against 1).
+- `MapScreen._siege_section` showed a siege between two other factions at a town out of sight. Now only the
+  besieger, the town's owner or a faction that sees the town is shown it. Test
+  `test_map_panel::test_an_unseen_siege_is_not_shown` (fails without the guard).
+Checked with no bug found: the AI reads foes only through `sees_army` / `_known_army` / `known_city`; `MapGrid.path`
+restores its temporary weights; save version 8 is enforced; there is no rng outside `campaign.rng` and no drawing in
+`campaign/`. The reviewer did not finish its sweep of `view/map_view.gd`. It stopped early: its tool output was being compacted.
