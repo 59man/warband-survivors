@@ -85,7 +85,7 @@ func test_no_key_hints_on_the_siege_panel() -> void:
 	var map := MapScreen.new()
 	vp.add_child(map)
 	map.open(c)
-	map.node_buttons[3].grab_focus()
+	map.focus_node(3)
 	await tree.process_frame
 	T.ok(map.assault_button().is_visible_in_tree(), "Assault shows")
 	_check(map, "map with a siege (besieger)")
@@ -95,7 +95,7 @@ func test_no_key_hints_on_the_siege_panel() -> void:
 	var own := MapScreen.new()
 	vp.add_child(own)
 	own.open(d)
-	own.node_buttons[0].grab_focus()
+	own.focus_node(0)
 	await tree.process_frame
 	T.ok(own.sally_button().is_visible_in_tree(), "Sally out shows")
 	_check(own, "map with a siege (besieged)")

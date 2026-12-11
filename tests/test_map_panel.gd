@@ -36,7 +36,7 @@ func _map(c: Campaign) -> MapScreen:
 
 
 func _focus(m: MapScreen, node: int) -> void:
-	m.node_buttons[node].grab_focus()
+	m.focus_node(node)
 	await tree.process_frame
 
 
@@ -44,6 +44,13 @@ func _focus(m: MapScreen, node: int) -> void:
 func _send(c: Campaign, id: int, node: int) -> Dictionary:
 	c.state.armies[c.army_index(id)].points = CampaignData.ARMY_POINTS * 30.0
 	return c.move_to_node(id, node)
+
+
+## Puts the Humans' (faction 0) home city next to `node`'s cell, so the place is in its sight (phase D fog), and tells
+## it what it sees there: the panel shows only what the viewer knows.
+func _watch(c: Campaign, node: int) -> void:
+	c.state.cities[HOME].cell = c.node_cell(node) + Vector2i(1, 0)
+	c.update_sight(0)
 
 
 func _besieging() -> Campaign:
@@ -80,23 +87,28 @@ func test_headings_of_an_own_city() -> void:
 	T.eq(empty.headings(), PackedStringArray(["Garrison", "Buildings"]), "own city, no army")
 
 
+## Fog: another faction's town (or nobody's) shows its garrison as last seen, never its buildings.
 func test_headings_of_an_enemy_city() -> void:
-	var m := _map(Campaign.create(1))
+	var c := Campaign.create(1)
+	for i in [VELLMOOR, RUIN]:
+		c.state.known_cities[0][i] = c.city_seen(c.state.cities[i])
+	var m := _map(c)
 	await _focus(m, VELLMOOR)
-	T.eq(m.headings(), PackedStringArray(["Garrison", "Buildings"]), "an enemy city")
+	T.eq(m.headings(), PackedStringArray(["Garrison"]), "an enemy city")
 	await _focus(m, RUIN)
-	T.eq(m.headings(), PackedStringArray(["Garrison", "Buildings"]), "a city nobody holds")
+	T.eq(m.headings(), PackedStringArray(["Garrison"]), "a city nobody holds")
 
 
 func test_headings_of_an_army_and_of_a_road() -> void:
 	var c := Campaign.create(1)
 	c.add_army(1, 12, { swarm = 663 })
+	_watch(c, 12)
 	var m := _map(c)
 	await _focus(m, 12)
 	T.eq(m.headings(), PackedStringArray(["Army"]), "another faction's army on a road")
 	await _focus(m, 5)
 	T.eq(m.headings(), PackedStringArray(), "an empty road has no section")
-	m.army_pin(c.state.armies[0].id).pressed.emit()
+	m.select_army(c.state.armies[0].id)
 	await tree.process_frame
 	T.eq(m.headings(), PackedStringArray(["Army"]), "the selected army shows while another place is focused")
 
@@ -106,6 +118,7 @@ func test_army_tooltip_does_not_repeat_the_faction() -> void:
 	var c := Campaign.create(1)
 	var bare := c.add_army(1, 12, { swarm = 663 })
 	var led := c.add_army(1, 12, { swarm = 5 }, "", "Osric Hale")
+	_watch(c, 12)
 	var m := _map(c)
 	await _focus(m, 12)
 	var bare_tip := (m.find_child("Army%d" % bare, true, false).get_child(0) as Control).tooltip_text
@@ -117,7 +130,7 @@ func test_army_tooltip_does_not_repeat_the_faction() -> void:
 func test_headings_of_a_siege() -> void:
 	var m := _map(_besieging())
 	await _focus(m, TOWN)
-	T.eq(m.headings(), PackedStringArray(["Siege", "Garrison", "Army", "Buildings"]), "the siege comes first, then the garrison and the army")
+	T.eq(m.headings(), PackedStringArray(["Siege", "Garrison", "Army"]), "the siege comes first, then the garrison and the army")
 	var d := Campaign.create(1)
 	var id := d.add_army(1, 4, { swarm = 300 })
 	_send(d, id, HOME)
@@ -211,7 +224,8 @@ func test_the_map_fills_the_bottom_strip() -> void:
 	var m := _map(Campaign.create(1))
 	var bar := m.find_child("TopBar", true, false) as Control
 	T.ok(bar.get_global_rect().end.y <= MapScreen.MAP_RECT.position.y, "the bar is above the map")
-	for n in m.node_buttons.size():
+	for n in CampaignData.MAP.nodes.size():
+		m.focus_node(n)
 		T.ok(MapScreen.MAP_RECT.has_point(m.node_pos(n)), "node %d on the map" % n)
 
 
@@ -255,7 +269,7 @@ func test_the_siege_lines_are_in_view_without_scrolling() -> void:
 	for case: Array in [[_besieging(), TOWN, false], [_besieging(), TOWN, true], [d, HOME, false]]:
 		var m := _map(case[0])
 		if case[2]:
-			m.army_pin(0).pressed.emit()
+			m.select_army(0)
 		await _focus(m, case[1])
 		await tree.process_frame
 		T.ok("Siege" in m.headings(), "siege shows")
@@ -272,3 +286,23 @@ func test_the_list_is_short() -> void:
 	T.ok(not m._actions.text.contains("Open the city"), "the Open city plate says it: " + m._actions.text)
 	T.ok(MapScreen.NEXT_H <= 60.0, "next-step box: %f" % MapScreen.NEXT_H)
 	T.ok(m._scroll.get_global_rect().size.y >= 440.0, "the list page is %s" % m._scroll.get_global_rect())
+
+
+## Fog: another faction's town shows what the viewer last saw of it (garrison, owner, the turn) and never its
+## buildings; a town never seen reads as unexplored land; an army out of sight is not listed.
+func test_the_panel_shows_only_what_the_viewer_knows() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	c.state.known_cities[0][VELLMOOR] = c.city_seen(c.state.cities[VELLMOOR])
+	c.state.cities[VELLMOOR].garrison_regiments.append_array(c.state.new_regiments({ swarm = 2000 }))
+	await _focus(m, VELLMOOR)
+	T.eq(m.headings(), PackedStringArray(["Garrison"]), "another faction's town: its garrison, never its buildings")
+	var live := Regiments.men(c.state.cities[VELLMOOR].garrison_regiments)
+	T.ok(not _words(m).contains("about %d" % m._rough(live)), "a garrison grown out of sight is not shown")
+	c.state.known_cities[0].erase(VELLMOOR)
+	await _focus(m, VELLMOOR)
+	T.eq(m.headings(), PackedStringArray(), "a town never seen: nothing of it")
+	var far := c.add_army(1, VELLMOOR, { swarm = 50 })
+	await _focus(m, VELLMOOR)
+	T.eq(c.sees_army(0, far), false, "setup: the army is out of sight")
+	T.eq(m.headings(), PackedStringArray(), "an army out of sight is not listed")

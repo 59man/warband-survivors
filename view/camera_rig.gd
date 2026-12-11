@@ -14,6 +14,10 @@ const EDGE_EPS := 0.001
 
 var camera := Camera3D.new()
 var pitch_deg := 55.0
+## How far the camera may zoom in and out. The battle keeps MIN_DISTANCE / MAX_DISTANCE; the campaign map (phase D Task 7)
+## raises `max_distance` to frame a map hundreds of metres across (CameraRig cannot know the map's size).
+var min_distance := MIN_DISTANCE
+var max_distance := MAX_DISTANCE
 var bounds := Rect2(0, 0, 160, 100):
 	set(v):
 		bounds = v
@@ -28,7 +32,7 @@ var yaw := 0.0:
 		_apply()
 var distance := 40.0:
 	set(v):
-		distance = clampf(v, MIN_DISTANCE, MAX_DISTANCE)
+		distance = clampf(v, min_distance, max_distance)
 		_apply()
 
 

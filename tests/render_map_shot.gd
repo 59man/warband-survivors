@@ -52,8 +52,8 @@ func _initialize() -> void:
 	if pan != Vector2.ZERO:
 		m.pan_by(pan)
 	if select:
-		m.army_pin(camp.state.armies[0].id).pressed.emit()
-		m.node_buttons[m.node_buttons.size() - 1].grab_focus()
+		m.select_army(camp.state.armies[0].id)
+		m.focus_node(camp.map().nodes.size() - 1)
 	for i in 3:
 		await process_frame
 	await RenderingServer.frame_post_draw

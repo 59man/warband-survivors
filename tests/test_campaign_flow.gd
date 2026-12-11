@@ -176,7 +176,7 @@ func test_a_result_is_applied_when_the_scene_comes_back() -> void:
 	T.ok(t.contains("Harrowgate"), "the city's fate")
 	_key(KEY_ENTER)
 	T.ok(not s.flow_visible(), "continue closes the summary")
-	T.eq(vp.gui_get_focus_owner(), s.map.node_buttons[0], "and the map has the focus")
+	T.eq(vp.gui_get_focus_owner(), s.map.map_control(), "and the map has the focus")
 
 
 func test_a_lost_assault_is_a_defeat_and_a_won_one_takes_the_city() -> void:
@@ -291,7 +291,7 @@ func test_assault_from_the_map_shows_the_assault_panel() -> void:
 	c.state.cities[3].siege.ladder_points = CampaignData.LADDER_COST * CampaignData.LADDERS_TO_ASSAULT
 	var s := _scene(c)
 	T.ok(not s.flow_visible(), "a siege waiting is no battle")
-	s.map.node_buttons[3].grab_focus()
+	s.map.focus_node(3)
 	await tree.process_frame
 	s.map.assault_button().pressed.emit()
 	T.ok(s.flow_visible(), "the battle panel shows")
@@ -304,7 +304,7 @@ func test_sally_from_the_map_shows_the_sally_panel() -> void:
 	var id := c.add_army(1, 4, { swarm = 300 })
 	_go(c, id, 0)
 	var s := _scene(c)
-	s.map.node_buttons[0].grab_focus()
+	s.map.focus_node(0)
 	await tree.process_frame
 	s.map.sally_button().pressed.emit()
 	T.ok(s.flow_visible(), "the battle panel shows")

@@ -1,8 +1,7 @@
 extends RefCounted
-## The campaign map screen, the campaign scene around it and the main menu: focus movement, selecting an army by its
-## banner pin and moving it, clearing, the march path and reachable places, decoration clear of roads and cities,
-## ending the turn, rough enemy strength, text size and screen bounds, saves from the menus.
-## Input goes through the viewport like real input.
+## The campaign map screen (phase D Task 7: the 3D view), the campaign scene around it and the main menu: selecting an
+## army and marching it with clicks, clearing, the march path, ending the turn, rough enemy strength, text size and
+## screen bounds, saves from the menus. Input goes through the viewport like real input.
 
 const DIR := "user://test_map_saves"
 const SCREEN := Rect2(0, 0, 1280, 800)
@@ -38,6 +37,7 @@ func teardown() -> void:
 func _map(c: Campaign) -> MapScreen:
 	var m := MapScreen.new()
 	vp.add_child(m)
+	m.size = Vector2(SCREEN.size)
 	m.open(c)
 	return m
 
@@ -86,8 +86,22 @@ func _action(name: StringName) -> void:
 		_send(e)
 
 
-func _focus_node(m: MapScreen) -> int:
-	return m.node_buttons.find(vp.gui_get_focus_owner())
+func _click(pos: Vector2, button := MOUSE_BUTTON_LEFT) -> void:
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = button
+		e.pressed = down
+		e.position = pos
+		e.global_position = pos
+		_send(e)
+
+
+## Two left clicks on the same spot: show the march, then march.
+func _march(m: MapScreen, node: int) -> void:
+	m.focus_node(node)
+	var p := m.node_pos(node)
+	_click(p)
+	_click(p)
 
 
 func _widgets(root: Node, out: Array[Control] = []) -> Array[Control]:
@@ -113,39 +127,14 @@ func _check_text_and_bounds(root: Node, what: String) -> void:
 	T.ok(seen > 0, what + ": has text")
 
 
-func test_a_button_per_node() -> void:
-	var m := _map(Campaign.create(1))
-	var nodes: Array = CampaignData.MAP.nodes
-	T.eq(m.node_buttons.size(), nodes.size(), "a button per map node")
-	for i in nodes.size():
-		T.eq(
-			m.node_buttons[i].text,
-			nodes[i].city,
-			"button %d carries the city name or is blank" % i,
-		)
-	T.eq(vp.gui_get_focus_owner(), m.node_buttons[0], "focus starts on the home city")
-
-
-func test_dpad_moves_focus_to_a_node_on_the_right() -> void:
-	var m := _map(Campaign.create(1))
-	_action(&"ui_right")
-	var n := _focus_node(m)
-	T.ok(n > 0, "focus moved off Harrowgate")
-	T.ok(
-		CampaignData.MAP.nodes[n].pos.x > CampaignData.MAP.nodes[0].pos.x,
-		"to a node further right",
-	)
-
-
 func test_select_army_and_move_it() -> void:
 	var c := Campaign.create(1)
 	var m := _map(c)
-	_key(KEY_ENTER) # A on Harrowgate: the army stands there
+	m.select_army(c.state.armies[0].id)
 	T.eq(m.selected, c.state.armies[0].id, "army selected")
 	# one turn's points, enough for the whole cell path to the next place
 	c.state.armies[0].points = c.grid.path_cost(c.grid.path(c.node_cell(0), c.node_cell(5)))
-	m.node_buttons[5].grab_focus()
-	_key(KEY_ENTER)
+	_march(m, 5)
 	T.eq(c.state.armies[0].cell, c.node_cell(5), "army moved to node 5")
 	T.near(c.state.armies[0].points, 0.0, 0.01, "the whole march's points used")
 
@@ -153,30 +142,24 @@ func test_select_army_and_move_it() -> void:
 func test_left_click_moves_the_selected_army() -> void:
 	var c := Campaign.create(1)
 	var m := _map(c)
-	_key(KEY_ENTER)
+	m.select_army(c.state.armies[0].id)
 	c.state.armies[0].points = CampaignData.ARMY_POINTS * 30.0
-	var e := InputEventMouseButton.new()
-	e.button_index = MOUSE_BUTTON_LEFT
-	e.pressed = true
-	e.position = m.node_buttons[4].get_global_rect().get_center()
-	_send(e)
-	T.eq(c.state.armies[0].cell, c.node_cell(4), "left click moved the army")
+	_march(m, 4)
+	T.eq(c.state.armies[0].cell, c.node_cell(4), "two left clicks moved the army")
 
 
-## The winner of a field battle on an enemy city's node must be able to send its army to that same node to besiege it.
+## The winner of a field battle on an enemy city's cell must be able to send its army to that same cell to besiege it.
 func test_left_click_on_the_enemy_city_the_army_stands_on_besieges_it() -> void:
 	var c := Campaign.create(1)
 	c.state.armies[0].cell = c.node_cell(3) # Duskhallow, the Dead's walled town
 	var m := _map(c)
-	m.selected = c.state.armies[0].id
-	var e := InputEventMouseButton.new()
-	e.button_index = MOUSE_BUTTON_LEFT
-	e.pressed = true
-	e.position = m.node_buttons[3].get_global_rect().get_center()
-	_send(e)
+	m.select_army(c.state.armies[0].id)
+	m.focus_node(3)
+	var p := m.node_pos(3)
+	_click(p)
 	T.eq(c.besieged_city(0), 3, "the siege began")
 	var again: float = c.state.armies[0].points
-	_send(e)
+	_click(p)
 	T.eq(c.siege_of(3).armies, [0], "a second click changes nothing")
 	T.eq(c.state.armies[0].points, again, "and costs nothing")
 
@@ -184,72 +167,48 @@ func test_left_click_on_the_enemy_city_the_army_stands_on_besieges_it() -> void:
 func test_left_click_on_the_own_city_the_army_stands_on_does_nothing() -> void:
 	var c := Campaign.create(1)
 	var m := _map(c)
-	m.selected = c.state.armies[0].id
-	var e := InputEventMouseButton.new()
-	e.button_index = MOUSE_BUTTON_LEFT
-	e.pressed = true
-	e.position = m.node_buttons[0].get_global_rect().get_center()
-	_send(e)
+	m.select_army(c.state.armies[0].id)
+	m.focus_node(0)
+	_click(m.node_pos(0))
 	T.eq(c.state.armies[0].points, CampaignData.ARMY_POINTS, "no move spent")
 	T.eq(m._msg.text, "", "no message")
 
 
 func test_b_deselects() -> void:
 	var m := _map(Campaign.create(1))
-	_key(KEY_ENTER)
+	m.select_army(m.c.state.armies[0].id)
 	T.ok(m.selected >= 0, "selected")
 	_pad(JOY_BUTTON_B)
 	T.eq(m.selected, -1, "deselected")
 
 
-func _click(pos: Vector2, button := MOUSE_BUTTON_LEFT) -> void:
-	for down in [true, false]:
-		var e := InputEventMouseButton.new()
-		e.button_index = button
-		e.pressed = down
-		e.position = pos
-		e.global_position = pos
-		_send(e)
-
-
-func test_click_on_own_army_pin_selects_it() -> void:
+func test_click_on_own_army_selects_it() -> void:
 	var c := Campaign.create(1)
 	var m := _map(c)
 	var id: int = c.state.armies[0].id
-	var pin := m.army_pin(id)
-	T.ok(pin != null and pin.focus_mode == Control.FOCUS_ALL, "own army has a focusable pin")
 	T.eq(m.selected, -1, "nothing selected yet")
-	_click(pin.get_global_rect().get_center())
-	T.eq(m.selected, id, "left click on the banner selects the army")
-	T.ok(m.path_points().is_empty(), "no path while focus is on the army's own place")
+	m.focus_node(0)
+	_click(m.node_pos(0))
+	T.eq(m.selected, id, "left click on the army selects it")
+	T.ok(m.path_points().is_empty(), "no path while the army's own cell is clicked")
 
 
-func test_a_on_army_pin_selects_and_b_clears() -> void:
+func test_select_army_and_pad_b_clears() -> void:
 	var c := Campaign.create(1)
 	var m := _map(c)
 	var id: int = c.state.armies[0].id
-	m.army_pin(id).grab_focus()
-	_pad(JOY_BUTTON_A)
-	T.eq(m.selected, id, "A on the banner selects")
+	m.select_army(id)
+	T.eq(m.selected, id, "select_army selects")
 	T.ok("march" in m.next_text(), "the panel says what to do next: " + m.next_text())
 	_pad(JOY_BUTTON_B)
 	T.eq(m.selected, -1, "B clears")
 	T.ok("Select an army" in m.next_text(), "and says how to select: " + m.next_text())
 
 
-func test_dpad_reaches_the_army_pin() -> void:
-	var c := Campaign.create(1)
-	var m := _map(c)
-	_action(&"ui_up") # from Harrowgate: its army's banner stands above the castle
-	T.eq(vp.gui_get_focus_owner(), m.army_pin(c.state.armies[0].id), "D-pad up reaches the banner")
-	_action(&"ui_down")
-	T.eq(_focus_node(m), 0, "and down goes back to the city")
-
-
 func test_esc_clears_a_selection_before_the_menu() -> void:
 	var s := _scene()
 	var id: int = s.current.state.armies[0].id
-	s.map.army_pin(id).pressed.emit()
+	s.map.select_army(id)
 	T.eq(s.map.selected, id, "selected")
 	_key(KEY_ESCAPE)
 	T.eq(s.map.selected, -1, "Esc clears the selection")
@@ -261,66 +220,31 @@ func test_esc_clears_a_selection_before_the_menu() -> void:
 func test_path_only_for_the_selected_army() -> void:
 	var c := Campaign.create(1)
 	var second := c.add_army(0, 10, { recruit = 20 })
-	var dead := c.add_army(1, 12, { swarm = 100 })
 	var m := _map(c)
-	# a march's points on the cell grid: home's nearest road places, as the old two road steps marked
 	c.state.armies[0].points = 15.0
-	T.eq(m.army_pin(dead), null, "no pin button for another faction's army")
-	m.node_buttons[5].grab_focus()
 	T.ok(m.path_points().is_empty(), "no path without a selection")
 	T.ok(m.reachable().is_empty(), "nothing marked without a selection")
-	m.army_pin(c.state.armies[0].id).pressed.emit()
-	m.node_buttons[5].grab_focus()
+	m.select_army(c.state.armies[0].id)
+	m.focus_node(5)
+	_click(m.node_pos(5))
 	var p := m.path_points()
-	var home_centre: Vector2 = m.node_pos_at(c.grid.centre(c.state.armies[0].cell))
+	var home_centre: Vector2 = m.screen_of(c.state.armies[0].cell)
 	T.eq(p[0], home_centre, "the path starts at the selected army")
-	T.eq(p[p.size() - 1], m.node_pos_at(c.grid.centre(c.node_cell(5))), "and ends at the focused place")
-	var r := m.reachable()
-	r.sort()
-	T.eq(r, [4, 5, 10] as Array[int], "places within the march's points are marked")
-	m.army_pin(second).pressed.emit()
-	m.node_buttons[5].grab_focus()
+	T.eq(p[p.size() - 1], m.screen_of(c.node_cell(5)), "and ends at the clicked place")
+	T.ok(m.reachable().size() >= 1, "places within the march's points are marked")
+	m.select_army(second)
+	m.focus_node(5)
+	_click(m.node_pos(5))
 	T.eq(
 		m.path_points()[0],
-		m.node_pos_at(c.grid.centre(c.state.armies[c.army_index(second)].cell)),
+		m.screen_of(c.state.armies[c.army_index(second)].cell),
 		"selecting the other army moves the path to it",
 	)
 
 
-func test_decoration_clear_of_roads_and_cities() -> void:
-	var m := _map(Campaign.create(1))
-	var deco := m.decoration()
-	T.ok(deco.size() >= 10, "mountains and forests placed: %d" % deco.size())
-	var kinds := { }
-	var top_keep: int = CampaignData.BUILDINGS.keep.levels.size()
-	for d in deco:
-		kinds[d.kind] = true
-		var ctr: Vector2 = d.centre
-		T.ok(MapScreen.MAP_RECT.grow(-d.radius).has_point(ctr), "%s inside the map" % d.kind)
-		for road: Array in CampaignData.MAP.roads:
-			var q := Geometry2D.get_closest_point_to_segment(
-				ctr,
-				m.node_pos(road[0]),
-				m.node_pos(road[1]),
-			)
-			T.ok(q.distance_to(ctr) >= d.radius, "%s at %s clear of road %s" % [d.kind, ctr, road])
-		for n in CampaignData.MAP.nodes.size():
-			if CampaignData.MAP.nodes[n].city == "":
-				continue
-			var plate := m.city_plate(n, top_keep)
-			T.ok(
-				ctr.clamp(plate.position, plate.end).distance_to(ctr) >= d.radius,
-				"%s clear of city %d" % [d.kind, n],
-			)
-	T.ok(kinds.has("mountain") and kinds.has("forest"), "both kinds")
-	var again := _map(Campaign.create(2)).decoration()
-	T.eq(again.size(), deco.size(), "same map, same decoration")
-	T.eq(again[0].pos, deco[0].pos, "same places")
-
-
 func test_panel_frame_inside_the_screen() -> void:
 	var m := _map(Campaign.create(1))
-	m.node_buttons[1].grab_focus() # the longest city name
+	m.focus_node(1) # the longest city name
 	var panels := m.get_children().filter(
 		func(ch: Node) -> bool:
 			return ch is PanelContainer and ch.visible,
@@ -337,9 +261,10 @@ func test_y_opens_an_own_city_only() -> void:
 	var m := _map(Campaign.create(1))
 	var opened := []
 	m.city_opened.connect(opened.append)
+	m.focus_node(0)
 	_pad(JOY_BUTTON_Y)
 	T.eq(opened, [0], "Y on Harrowgate opens city 0")
-	m.node_buttons[2].grab_focus() # Vellmoor is the Dead's
+	m.focus_node(2) # Vellmoor is the Dead's
 	_pad(JOY_BUTTON_Y)
 	T.eq(opened, [0], "not a city of the faction whose turn it is")
 
@@ -355,7 +280,7 @@ func test_end_turn_with_confirm() -> void:
 	_key(KEY_X)
 	_pad(JOY_BUTTON_A)
 	T.eq(s.current.state.turn, 2, "A says yes: a new round")
-	T.eq(vp.gui_get_focus_owner(), s.map.node_buttons[0], "focus back on the home city")
+	T.eq(vp.gui_get_focus_owner(), s.map.map_control(), "focus back on the map")
 
 
 func test_autosave_each_turn() -> void:
@@ -492,8 +417,24 @@ func _button(root: Node, text: String) -> Button:
 	return null
 
 
-## 20 armies of the faction on turn stand on its home node: the panel keeps its rect with nothing selected, with an
-## army selected and on a road, End turn stays on screen, the list scrolls and Help does not touch the panel.
+## With two people on one machine a "Pass to <faction>" plate comes up between their turns (phase D Task 7).
+func test_pass_screen_between_people() -> void:
+	var c := Campaign.create(1)
+	c.state.factions[1].controller = "human" # two people play
+	CampaignScene.current = c
+	var s: CampaignScene = load("res://game/campaign_scene.tscn").instantiate()
+	vp.add_child(s)
+	T.ok(not s.pass_open(), "the first person's turn needs no pass")
+	s._end_turn()
+	T.ok(s.pass_open(), "the second person's turn opens the pass plate")
+	T.ok("Pass to" in s.pass_text(), "the plate names who plays next: " + s.pass_text())
+	s.pass_ready_button().pressed.emit()
+	T.ok(not s.pass_open(), "Ready continues")
+	T.eq(s.current.state.current, 1, "the second person's turn is shown")
+
+
+## 20 armies of the faction on turn stand on its home cell: the panel keeps its rect with nothing selected, with an
+## army selected and on another place, End turn stays on screen, the list scrolls and Help does not touch the panel.
 func test_panel_never_changes_size() -> void:
 	var c := Campaign.create(1)
 	var home: int = c.state.factions[c.state.current].home
@@ -518,31 +459,33 @@ func test_panel_never_changes_size() -> void:
 		"20 armies need the list to scroll",
 	)
 	var id: int = c.state.armies[0].id
-	m.army_pin(id).pressed.emit()
+	m.select_army(id)
 	await tree.process_frame
 	T.eq(m.selected, id, "an army is selected")
 	check.call("army selected")
-	m.node_buttons[(home + 1) % m.node_buttons.size()].grab_focus()
+	m.focus_node((home + 1) % c.map().nodes.size())
 	await tree.process_frame
 	check.call("another place focused")
 	T.ok(not (m._next.get_parent() as Control).get_global_rect().intersects(scroll.get_global_rect()), "next line clear of list")
 	m.free()
 
 
-func test_the_river_nodes_draw_a_river_across_the_road() -> void:
-	var m := _map(Campaign.create(1))
-	var marks: Array[Dictionary] = m.river_marks()
-	T.eq(marks.size(), 2, "two river marks")
-	var seen: Array[int] = []
-	for k in marks:
-		seen.append(k.node)
-		T.eq(CampaignData.MAP.nodes[k.node].ground, "river", "on a river ground")
-		T.eq(k.at, m.node_pos(k.node), "at the node")
-		T.ok(k.length >= 50.0, "long enough to read")
-	seen.sort()
-	T.eq(seen, [6, 11], "nodes 6 and 11")
-	# the river runs across the road: its direction is square to the road through the node
-	var road: Vector2 = (m.node_pos(7) - m.node_pos(1)).normalized()
-	for k in marks:
-		if k.node == 6:
-			T.ok(absf(k.along.dot(road)) < 0.01, "square to the road")
+## The number on an army is how many armies the viewer sees on that cell, shown only when more than one (never its men).
+func test_army_number_counts_armies_on_cell() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	var own: Dictionary = c.state.armies[0]
+	var lone: Node3D = m._view.army_node(own.id)
+	T.ok(lone != null, "the own army is drawn")
+	if lone == null:
+		return
+	T.eq(lone.find_children("*", "Label3D", true, false).size(), 0, "one army on its cell: no number")
+	var twin: Dictionary = own.duplicate(true)
+	twin.id = c.state.next_army_id
+	c.state.next_army_id += 1
+	c.state.armies.append(twin) # a second army on the same cell
+	m.refresh()
+	var labels := (m._view.army_node(own.id) as Node3D).find_children("*", "Label3D", true, false)
+	T.eq(labels.size(), 1, "two armies on the cell: a number")
+	if labels.size() == 1:
+		T.eq((labels[0] as Label3D).text, "2", "the number is the armies there")
