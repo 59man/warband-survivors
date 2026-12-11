@@ -588,3 +588,50 @@ CAMPAIGN_SIEGE sieges/assaults/sallies/starved: small 2/2/0/0, 1/0/0/0, 2/2/0/0;
 
 The untuned phase-D run (before Task 8's siege tuning) had siege medians small 0, medium 5, large 10 with maxima 0, 20
 and 27 (`build/measure_after.txt`); the tuned run is above.
+
+## Task 9 (help and preview)
+
+Done as written, with these differences from the plan:
+
+- **The help's map page became two pages.** With movement points, the ground costs, rivers / crossings, held ground and
+  the three fog states added, page 1 needed `(1152, 940)` at 1280x800 (over the 800 ceiling). It is split into "THE MAP"
+  (the landscape, the clicks, the attack order, movement points and the ground costs, rivers and crossings, held ground
+  and who joins, the battle ground) and "THE MAP: FOG AND THE PANEL" (the three fog states, the keys, the side panel, the
+  retreat, the pass screen, Auto-resolve). The panel, page line, buttons and footer are unchanged; the help is now five
+  pages (was four). `ui/campaign_help.gd`'s header comment says five.
+- **Every number in the new help lines comes from `CampaignData`.** A small static `CampaignHelp._cost(v)` writes a number
+  with one decimal and no trailing ".0"; the movement line reads `ARMY_POINTS` and the ground line reads each
+  `MAP_TERRAIN[key].cost` (road, plain, hills, forest, marsh, ford), and "within %d cells" reads `JOIN_REACH`. Nothing is
+  hard-coded.
+- **The preview's drawing is in `ui/map_preview.gd`, not `game/new_campaign.gd`.** `new_campaign.gd` only wires it
+  (`_preview.show_map(MapGen.make(...), colours)`), so the ink change is there. It now draws with the ink kit (ui/ink.gd)
+  like the old drawn map did: each river as `Ink.river_line` (a pale wash between two wavering banks), each road as
+  `Ink.dotted`, each town as a small ink circle (paper disc, ink ring, centre dot) at its node's position, and each home
+  town as the faction-coloured disc over it. Rivers come from `map.rivers`, roads from `map.roads` (node index pairs) and
+  towns from `map.nodes[i].pos`, scaled to fit the box with the same `min(...)` fit and centred. `Ink.river_line` gained
+  an optional `width` (default `RIVER_WIDTH` 17), so the preview uses 6 px; every old caller is unchanged.
+- **No change to `game/new_campaign.gd`.** The screen already builds the generated map and passes it, with the legend and
+  the home colours; only the preview's painter needed the ink.
+
+New test: `tests/test_help_table.gd::test_the_campaign_help_names_the_ground_costs_and_the_three_fog_states` — the help
+text contains "8 movement points" (from `ARMY_POINTS`) and, for road / plain / hills / forest / marsh / ford, the ground
+name next to its `MAP_TERRAIN[key].cost`, and the three fog words dark / grey / in sight. Fails on the old text.
+
+Verification (every result line):
+
+- parse checks clean: `ui/campaign_help.gd`, `ui/map_preview.gd`, `ui/ink.gd`, `tests/test_help_table.gd`.
+- `--only=help`: `TESTS passed=21 failed=0` (page 1 fitted after the split; the old single page failed with `(1152.0, 940.0)`).
+- `--only=new_campaign`: `TESTS passed=4 failed=0`.
+- `--only=no_key_hints`: `TESTS passed=7 failed=0`.
+- `--only=campaign_flow`: `TESTS passed=15 failed=0`.
+- `--only=ink`: `TESTS passed=5 failed=0`.
+- `--only=city_screen`: `TESTS passed=39 failed=0`.
+- `--only=map_grid`: `TESTS passed=10 failed=0`.
+- `--only=map_view`: `MAPVIEW build large ms=118.1`, `TESTS passed=8 failed=0`.
+- Shots: `xvfb-run ... godot --path . -- --campaign-shot=build/shots/c`: 19 PNGs, no `SCRIPT ERROR`; the help pages are
+  `build/shots/c_help.png` (page 1 / 5), `c_help2.png` (page 2 / 5), `c_help3.png`, `c_help4.png`, `c_help5.png`. Both
+  map pages read clearly at 1280x800. `tests/render_menu_shot.gd --scene=new_campaign`: `build/shots/new.png` (medium, 3
+  factions) and `build/shots/new_large.png` (`--size=large --factions=6 --seed=5`): ink rivers with banks, dotted roads,
+  ink town marks, coloured homes, all inside the preview box, no overlaps.
+
+The full `tools/selfcheck.sh` was not run (the owner asked not to). Changes are left in the working tree, not committed.
