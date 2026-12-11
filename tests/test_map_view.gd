@@ -83,3 +83,51 @@ func test_walk_ends_on_last_cell() -> void:
 	T.near(node.position.x, p.x, 0.01, "ends on the last cell x")
 	T.near(node.position.z, p.y, 0.01, "ends on the last cell z")
 	T.near(node.position.y, view.ground_height(cells[2]), 0.01, "at the ground height")
+
+
+func test_rivers_kept_in_order() -> void:
+	T.ok(not grid.rivers.is_empty(), "the grid keeps its rivers")
+	for cells: Array in grid.rivers:
+		for c: Vector2i in cells:
+			T.ok(grid.has(c, MapGrid.RIVER), "every chain cell carries the RIVER flag")
+		for i in range(1, cells.size()):
+			var step: Vector2i = cells[i] - cells[i - 1]
+			T.ok(absi(step.x) <= 1 and absi(step.y) <= 1, "chain neighbours are at most one cell apart")
+
+
+func test_river_ribbon_smooth() -> void:
+	var mesh := view.river_mesh()
+	T.ok(mesh != null, "the map has a river ribbon")
+	if mesh == null:
+		return
+	for s in mesh.get_surface_count():
+		var verts: PackedVector3Array = mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
+		for i in range(0, verts.size() - 2, 2): # vertices alternate sides; i and i + 2 are the same side
+			var jump := absf(verts[i].y - verts[i + 2].y)
+			T.ok(jump <= 2.0, "no stair step between ribbon vertices (%.2f m)" % jump)
+
+
+func test_props_read_fog() -> void:
+	var n := grid.size.x * grid.size.y
+	var seen := PackedByteArray()
+	seen.resize(n)
+	var sight := PackedByteArray()
+	sight.resize(n)
+	view.set_fog(seen, sight)
+	var props := view.prop_materials()
+	T.ok(not props.is_empty(), "the map has props that read the fog (trees, bridges, ford stones)")
+	for m in props:
+		T.eq((m as ShaderMaterial).get_shader_parameter(&"fog_texture"), view.fog_texture, "a prop reads the view's fog texture")
+
+
+## Godot culls back faces and a front face winds clockwise seen from its front, so a ribbon seen from above has
+## (v1 - v0) x (v2 - v0) pointing down. The first ribbon (2026-12-11) wound the other way and drew nothing.
+func test_river_ribbon_faces_up() -> void:
+	var mesh := view.river_mesh()
+	T.ok(mesh != null, "the map has a river ribbon")
+	if mesh == null:
+		return
+	for s in mesh.get_surface_count():
+		var verts: PackedVector3Array = mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
+		var n := (verts[1] - verts[0]).cross(verts[2] - verts[0])
+		T.ok(n.y < 0.0, "ribbon %d winds to face the camera above" % s)

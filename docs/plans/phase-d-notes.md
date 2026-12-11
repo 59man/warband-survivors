@@ -213,3 +213,14 @@ Verification: `--only=map_view` 8 passed (large build **113 ms** headless, under
 passed; `--only=unit_models` 12 passed. Parse check clean on `view/map_view.gd`, `tests/test_map_view.gd` and
 `tests/render_map3d_shot.gd`. The view is not wired into any screen yet (Task 7 does that); selfcheck is Task 7's.
 
+
+Review fix (2026-12-11, main session + oc-agent): the first shot drew each river as one quad per RIVER cell (a stair-step
+of dark squares) and left bridges, ford stones and trees bright under the fog. Now `MapGrid.rivers` keeps each river's
+cells in order; `MapView` draws one smooth ribbon per river (two Chaikin rounds, `RIVER_WIDTH` 1.1 cells), fords as a
+short shallow piece of the same line, bridges along the river's tangent. The fog moved into
+`view/map_fog.gdshaderinc`, included by the terrain, the water (`hint_default_white`: the battle's water, which never
+gets a fog texture, is untouched) and the new `view/map_prop.gdshader` (trees, bridges, stones). The ribbon first wound
+the wrong way and was culled (invisible); `test_river_ribbon_faces_up` now checks the winding and fails on the old one.
+Towns are still drawn under the fog: Task 7 shows a town only where `known_city` knows it. Tests `--only=map_view`
+12 passed, `--only=map` 120 passed, `--only=battle_view` 12, `--only=river` 25, `--only=battle_scene` 91 passed.
+

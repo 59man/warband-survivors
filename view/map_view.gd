@@ -17,6 +17,7 @@ signal walked(id: int)
 const NO_CELL := Vector2i(-1, -1)
 const WATER_SHADER := preload("res://view/water.gdshader")
 const TERRAIN_SHADER := preload("res://view/map_terrain.gdshader")
+const PROP_SHADER := preload("res://view/map_prop.gdshader")
 const NOISE_SIZE := 256
 
 # Look tuning (not rules data). Grimdark: cold greens, browns and grey rock.
@@ -30,6 +31,10 @@ const GROUND_COLOURS := {
 }
 const ROAD_DARKEN := 0.35
 const WATER_LIFT := 0.25 # metres the river strip lies above the ground
+const RIVER_WIDTH := 1.1 * CampaignData.MAP_CELL # metres across a river ribbon
+const FORD_LIFT := 0.05 # metres a ford's shallow piece lies above the deep ribbon
+const MAP_WATER_DARK := Color("#2c3c44") # the map's water: lighter than a battle's murky green, so it reads from above
+const MAP_WATER_LIGHT := Color("#3f5560")
 const PATH_LIFT := 0.4 # metres the path ribbon lies above the ground
 const REACH_LIFT := 0.2
 const PATH_GREEN := Color("#6fae5a")
@@ -71,6 +76,9 @@ var fog_texture: ImageTexture
 var _corner_h := PackedFloat32Array()
 var _cols := 0
 var _terrain_mat: ShaderMaterial
+var _fog_materials: Array[ShaderMaterial] = [] # terrain, water and props: everything that reads the map fog
+var _river_lines: Array = [] # PackedVector2Array centre lines, one per river (smoothed), in map units
+var _deep_mesh: ArrayMesh # the deep river ribbon mesh (the test reads it)
 var _towns_root: Node3D
 var _armies_root: Node3D
 var _path_root: Node3D
@@ -116,8 +124,7 @@ func set_fog(seen: PackedByteArray, in_sight: PackedByteArray) -> void:
 				v = 0.5
 			fog_image.set_pixel(x, y, Color(v, 0.0, 0.0))
 	fog_texture = ImageTexture.create_from_image(fog_image)
-	if _terrain_mat != null:
-		_terrain_mat.set_shader_parameter(&"fog_texture", fog_texture)
+	_set_fog_on_all()
 
 
 ## Places the towns: {city: int, cell: Vector2i, size: String, colour: Color, name: String}. A city-kit piece scaled to
@@ -334,6 +341,31 @@ func army_node(id: int) -> Node3D:
 	return _army_nodes.get(id)
 
 
+## The deep river ribbon mesh (null when the map has no river).
+func river_mesh() -> ArrayMesh:
+	return _deep_mesh
+
+
+## Every material that reads the map fog (terrain, water and the props).
+func fog_materials() -> Array[ShaderMaterial]:
+	return _fog_materials
+
+
+## The materials of the map props that read the fog: the tree, the bridge and the ford stones. Missing kinds are left out.
+func prop_materials() -> Array:
+	var out: Array = []
+	if _tree_mesh != null:
+		out.append(_tree_mesh.surface_get_material(0))
+	if _crossing_root != null:
+		for name in ["Bridges", "FordStones"]:
+			var n := _crossing_root.get_node_or_null(name)
+			if n != null:
+				var mesh: Mesh = (n as MeshInstance3D).mesh
+				for s in mesh.get_surface_count():
+					out.append(mesh.surface_get_material(s))
+	return out
+
+
 # --- terrain --------------------------------------------------------------------------------------------------------
 
 func _corner_heights() -> void:
@@ -420,10 +452,8 @@ func _build_terrain() -> void:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	_terrain_mat = ShaderMaterial.new()
 	_terrain_mat.shader = TERRAIN_SHADER
-	_terrain_mat.set_shader_parameter(&"grid_origin", grid.origin)
-	_terrain_mat.set_shader_parameter(&"grid_cells", Vector2(grid.size))
-	_terrain_mat.set_shader_parameter(&"cell_size", CampaignData.MAP_CELL)
 	_terrain_mat.set_shader_parameter(&"road_darken", ROAD_DARKEN)
+	_fog_materials.append(_terrain_mat)
 	terrain = MeshInstance3D.new()
 	terrain.name = "Terrain"
 	terrain.mesh = mesh
@@ -504,64 +534,165 @@ func _build_water() -> void:
 	_water_root = Node3D.new()
 	_water_root.name = "Water"
 	add_child(_water_root)
-	var deep := _river_mesh(false)
-	if deep != null:
-		_water_root.add_child(_water_node(deep, 0.0))
-	var shallow := _river_mesh(true)
-	if shallow != null:
-		_water_root.add_child(_water_node(shallow, 1.0))
+	_river_lines = _make_river_lines()
+	_deep_mesh = _deep_river_mesh()
+	if _deep_mesh != null:
+		_water_root.add_child(_water_node(_deep_mesh, 0.0))
+	var ford := _ford_mesh()
+	if ford != null:
+		_water_root.add_child(_water_node(ford, 1.0))
 
 
-## One quad per river cell (fords separately), lifted over the cell's highest corner; UV.x runs across the flow so the
-## banks are at the river's two sides. Null when there is no such cell.
-func _river_mesh(ford: bool) -> ArrayMesh:
-	var verts := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	var idx := PackedInt32Array()
-	var s := CampaignData.MAP_CELL
+## The centre line of every river: the chain cells' centres in order, smoothed with two Chaikin rounds (ends kept).
+func _make_river_lines() -> Array:
+	var lines: Array = []
+	for cells: Array in grid.rivers:
+		if cells.size() < 2:
+			continue
+		var pts := PackedVector2Array()
+		for c: Vector2i in cells:
+			pts.append(grid.centre(c))
+		lines.append(_chaikin(_chaikin(pts)))
+	return lines
+
+
+## Chaikin corner cutting: each segment becomes its 1/4 and 3/4 points, the two ends kept.
+func _chaikin(pts: PackedVector2Array) -> PackedVector2Array:
+	if pts.size() < 3:
+		return pts
+	var out := PackedVector2Array()
+	out.append(pts[0])
+	for i in pts.size() - 1:
+		out.append(pts[i].lerp(pts[i + 1], 0.25))
+		out.append(pts[i].lerp(pts[i + 1], 0.75))
+	out.append(pts[pts.size() - 1])
+	return out
+
+
+## The deep water: one triangle strip RIVER_WIDTH across each smoothed river line, at the ground height + WATER_LIFT.
+## One surface per river, so the strips never join. Null when the map has no river.
+func _deep_river_mesh() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var any := false
+	for line: PackedVector2Array in _river_lines:
+		var st := _ribbon(line, RIVER_WIDTH, WATER_LIFT)
+		if st != null:
+			st.commit(mesh)
+			any = true
+	return mesh if any else null
+
+
+## The fords: a short shallow ribbon over each FORD cell, one cell long, FORD_LIFT above the deep water. Null when none.
+func _ford_mesh() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var any := false
 	for y in grid.size.y:
 		for x in grid.size.x:
 			var c := Vector2i(x, y)
-			if not grid.has(c, MapGrid.RIVER) or grid.has(c, MapGrid.FORD) != ford:
+			if not grid.has(c, MapGrid.FORD):
 				continue
-			var x0 := grid.origin.x + x * s
-			var z0 := grid.origin.y + y * s
-			var yv := (
-				maxf(
-					maxf(_corner(x, y), _corner(x + 1, y)),
-					maxf(_corner(x, y + 1), _corner(x + 1, y + 1)),
-				)
-				+ WATER_LIFT
-			)
-			var base := verts.size()
-			var across_x := _river_axis(c) == 0 # flow along y: the river is crossed across x
-			for o: Array in [[x0, z0], [x0 + s, z0], [x0 + s, z0 + s], [x0, z0 + s]]:
-				verts.append(Vector3(o[0], yv, o[1]))
-				uvs.append(Vector2((o[0] - x0) / s if across_x else (o[1] - z0) / s, 0.5))
-			idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
-	if verts.is_empty():
+			var line := _nearest_river_line(grid.centre(c))
+			if line.is_empty():
+				continue
+			var st := _ribbon(_ford_piece(line, c), RIVER_WIDTH, WATER_LIFT + FORD_LIFT, true)
+			if st != null:
+				st.commit(mesh)
+				any = true
+	return mesh if any else null
+
+
+## `line`'s stretch about one cell long, centred on the point nearest cell `c`'s centre.
+func _ford_piece(line: PackedVector2Array, c: Vector2i) -> PackedVector2Array:
+	var centre := grid.centre(c)
+	var at := 0
+	var best := INF
+	for i in line.size():
+		var d := line[i].distance_squared_to(centre)
+		if d < best:
+			best = d
+			at = i
+	var half := CampaignData.MAP_CELL * 0.5
+	var lo := at
+	var acc := 0.0
+	while lo > 0 and acc < half:
+		acc += line[lo].distance_to(line[lo - 1])
+		lo -= 1
+	var hi := at
+	acc = 0.0
+	while hi < line.size() - 1 and acc < half:
+		acc += line[hi].distance_to(line[hi + 1])
+		hi += 1
+	var out := PackedVector2Array()
+	for i in range(lo, hi + 1):
+		out.append(line[i])
+	return out
+
+
+## The river line whose nearest point is closest to `p` (empty when the map has no river).
+func _nearest_river_line(p: Vector2) -> PackedVector2Array:
+	var best := PackedVector2Array()
+	var best_d := INF
+	for line: PackedVector2Array in _river_lines:
+		for q in line:
+			var d := q.distance_squared_to(p)
+			if d < best_d:
+				best_d = d
+				best = line
+	return best
+
+
+## The point on a smoothed river line nearest `p` and the line's tangent there (empty when the map has no river).
+func _river_hit(p: Vector2) -> Dictionary:
+	var best := { }
+	var best_d := INF
+	for line: PackedVector2Array in _river_lines:
+		for i in line.size():
+			var d := line[i].distance_squared_to(p)
+			if d >= best_d:
+				continue
+			best_d = d
+			var tangent := Vector2.RIGHT
+			if i + 1 < line.size():
+				tangent = line[i + 1] - line[i]
+			elif i > 0:
+				tangent = line[i] - line[i - 1]
+			if tangent.length_squared() < 0.0001:
+				tangent = Vector2.RIGHT
+			best = { point = line[i], tangent = tangent.normalized() }
+	return best
+
+
+## A triangle strip of width `width` across `pts`, each vertex at ground_height_at + `lift`. UV.x runs 0 to 1 across the
+## ribbon, UV.y the distance along it divided by a cell (`whole_v` gives 0 to 1 along `pts` instead, for a ford piece).
+func _ribbon(pts: PackedVector2Array, width: float, lift: float, whole_v := false) -> SurfaceTool:
+	if pts.size() < 2:
 		return null
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = verts
-	arr[Mesh.ARRAY_TEX_UV] = uvs
-	arr[Mesh.ARRAY_INDEX] = idx
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	return mesh
-
-
-## 1 when the river runs along x at `c` (more river neighbours left/right), 0 when along y.
-func _river_axis(c: Vector2i) -> int:
-	var h := 0
-	var v := 0
-	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0)]:
-		if grid.has(c + d, MapGrid.RIVER):
-			h += 1
-	for d: Vector2i in [Vector2i(0, 1), Vector2i(0, -1)]:
-		if grid.has(c + d, MapGrid.RIVER):
-			v += 1
-	return 1 if h >= v else 0
+	var total := 0.0
+	for i in range(1, pts.size()):
+		total += pts[i].distance_to(pts[i - 1])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	var run := 0.0
+	for i in pts.size():
+		if i > 0:
+			run += pts[i].distance_to(pts[i - 1])
+		var dir := Vector2.RIGHT
+		if i + 1 < pts.size():
+			dir = pts[i + 1] - pts[i]
+		elif i > 0:
+			dir = pts[i] - pts[i - 1]
+		if dir.length_squared() < 0.0001:
+			dir = Vector2.RIGHT
+		var perp := Vector2(-dir.y, dir.x).normalized() * width * 0.5
+		var y := ground_height_at(pts[i]) + lift
+		var v := (run / total if total > 0.0 else 0.0) if whole_v else run / CampaignData.MAP_CELL
+		st.set_normal(Vector3.UP)
+		st.set_uv(Vector2(1.0, v))
+		st.add_vertex(Vector3(pts[i].x + perp.x, y, pts[i].y + perp.y))
+		st.set_normal(Vector3.UP)
+		st.set_uv(Vector2(0.0, v))
+		st.add_vertex(Vector3(pts[i].x - perp.x, y, pts[i].y - perp.y))
+	return st
 
 
 func _water_node(mesh: Mesh, shallow: float) -> MeshInstance3D:
@@ -571,6 +702,9 @@ func _water_node(mesh: Mesh, shallow: float) -> MeshInstance3D:
 	m.shader = WATER_SHADER
 	m.set_shader_parameter(&"noise", _get_noise())
 	m.set_shader_parameter(&"shallow", shallow)
+	m.set_shader_parameter(&"deep_dark", MAP_WATER_DARK)
+	m.set_shader_parameter(&"deep_light", MAP_WATER_LIGHT)
+	_fog_materials.append(m)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
@@ -603,23 +737,23 @@ func _build_crossings() -> void:
 
 func _add_bridge(out: ArrayMesh, c: Vector2i) -> void:
 	var s := CampaignData.MAP_CELL
-	var centre := grid.centre(c)
-	var y := (
-		maxf(
-			maxf(_corner(c.x, c.y), _corner(c.x + 1, c.y)),
-			maxf(_corner(c.x, c.y + 1), _corner(c.x + 1, c.y + 1)),
-		)
-		+ WATER_LIFT
-	)
-	var along_x := _river_axis(c) == 0 # the deck crosses the river, so it runs across the flow
+	var hit := _river_hit(grid.centre(c))
+	if hit.is_empty():
+		return
+	var point: Vector2 = hit.point
+	var dir: Vector2 = hit.tangent # along the river; the deck crosses it at a right angle
+	var across := Vector2(-dir.y, dir.x)
+	var y := ground_height_at(point) + WATER_LIFT
+	var at := Vector3(point.x, y, point.y)
+	var basis := Basis(Vector3.UP, atan2(across.x, across.y))
 	var deck := BoxMesh.new()
-	deck.size = Vector3(s * 1.9, 0.4, s * 0.7) if along_x else Vector3(s * 0.7, 0.4, s * 1.9)
-	_append_surface(out, deck, Transform3D(Basis(), Vector3(centre.x, y + 0.4, centre.y)), _matte(PLANK_COLOUR))
+	deck.size = Vector3(s * 0.7, 0.4, s * 1.9) # long axis local +z, turned to run across the river
+	_append_surface(out, deck, Transform3D(basis, at + Vector3(0.0, 0.4, 0.0)), _matte(PLANK_COLOUR))
 	var rail := BoxMesh.new()
-	rail.size = Vector3(s * 1.9, 1.0, 0.25) if along_x else Vector3(0.25, 1.0, s * 1.9)
+	rail.size = Vector3(0.25, 1.0, s * 1.9)
 	for side in [-1.0, 1.0]:
-		var off := Vector3(0.0, 0.0, side * s * 0.35) if along_x else Vector3(side * s * 0.35, 0.0, 0.0)
-		_append_surface(out, rail, Transform3D(Basis(), Vector3(centre.x, y + 1.0, centre.y) + off), _matte(RAIL_COLOUR))
+		var off: Vector3 = Vector3(dir.x, 0.0, dir.y) * side * s * 0.35 # rails run along the deck, apart across the river
+		_append_surface(out, rail, Transform3D(basis, at + Vector3(0.0, 1.0, 0.0) + off), _matte(RAIL_COLOUR))
 
 
 func _add_stones(out: ArrayMesh, c: Vector2i) -> void:
@@ -740,7 +874,7 @@ func _banner(colour: Color, height: float, size: float) -> Node3D:
 	cyl.rings = 1
 	pole.mesh = cyl
 	pole.position.y = height * 0.5
-	pole.material_override = _matte(BANNER_POLE)
+	pole.material_override = _matte(BANNER_POLE, false)
 	pole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(pole)
 	var flag := MeshInstance3D.new()
@@ -748,7 +882,7 @@ func _banner(colour: Color, height: float, size: float) -> Node3D:
 	box.size = Vector3(size, size * 0.55, 0.3)
 	flag.mesh = box
 	flag.position = Vector3(size * 0.5, height - size * 0.35, 0.0)
-	flag.material_override = _matte(colour)
+	flag.material_override = _matte(colour, false)
 	flag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(flag)
 	return root
@@ -773,8 +907,20 @@ func _init_fog() -> void:
 	fog_image = Image.create_empty(grid.size.x, grid.size.y, false, Image.FORMAT_R8)
 	fog_image.fill(Color(1.0, 0.0, 0.0))
 	fog_texture = ImageTexture.create_from_image(fog_image)
-	if _terrain_mat != null:
-		_terrain_mat.set_shader_parameter(&"fog_texture", fog_texture)
+	_set_fog_on_all()
+
+
+## Gives the fog texture and the grid mapping to every material that reads the fog (terrain, water and props).
+func _set_fog_on_all() -> void:
+	for m: ShaderMaterial in _fog_materials:
+		_apply_fog(m)
+
+
+func _apply_fog(m: ShaderMaterial) -> void:
+	m.set_shader_parameter(&"fog_texture", fog_texture)
+	m.set_shader_parameter(&"grid_origin", grid.origin)
+	m.set_shader_parameter(&"grid_cells", Vector2(grid.size))
+	m.set_shader_parameter(&"cell_size", CampaignData.MAP_CELL)
 
 
 ## The terrain ray hit of `o` + `n * t`, marching then bisecting; null when the ray never meets the land.
@@ -856,10 +1002,18 @@ func _flat_mesh(verts: PackedVector3Array, cols: PackedColorArray, idx: PackedIn
 	return mi
 
 
-func _matte(c: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.roughness = 1.0
+## A matte material for a map prop. `fog` (default) gives the map's prop shader and keeps the material in the fog list;
+## false gives a plain material (the towns' and armies' banners: the screen decides when those show).
+func _matte(c: Color, fog := true) -> Material:
+	if not fog: # the towns' and armies' banners stay plain: the screen decides when those show
+		var plain := StandardMaterial3D.new()
+		plain.albedo_color = c
+		plain.roughness = 1.0
+		return plain
+	var m := ShaderMaterial.new()
+	m.shader = PROP_SHADER
+	m.set_shader_parameter(&"albedo", c)
+	_fog_materials.append(m)
 	return m
 
 
@@ -918,6 +1072,9 @@ func _clear() -> void:
 	_army_nodes.clear()
 	_army_cells.clear()
 	_town_cells.clear()
+	_fog_materials.clear()
+	_river_lines.clear()
+	_deep_mesh = null
 
 
 func _clear_node(n: Node3D) -> void:
