@@ -447,3 +447,16 @@ passed; `--only=save` 5 passed; `--only=campaign` 179 passed; `--only=city` 88 p
 its marks, `_siege_waiting` / `_siege_ready` / `_siege_own`, `_battle_sally`, `_battle`), no `SCRIPT ERROR`. Full
 selfcheck not run (the owner asked not to here).
 
+
+Review fixes (2026-12-11, main session): the start camera was the whole map (armies and towns specks), now
+`CAMERA_START` 200 m, the wheel zooms out; the fog texture is linear filtered (soft edge of sight) and trees, bridges and
+ford stones are not drawn on land never seen (`map_fog_at` < 0.25 discards in `view/map_prop.gdshader`); the number
+on an army is how many armies the viewer sees on its cell (it was the men, "230"), new
+`test_army_number_counts_armies_on_cell` (fails on the old count). The side panel read foe towns and armies live:
+now another faction's town shows owner and garrison as `known_city` last saw them ("(seen on turn N)"), never its
+buildings; a town never seen reads "Unexplored land"; an army out of sight is not listed and makes no "Attack" line
+(`_hostile_cell`). Panel tests: `test_headings_of_an_enemy_city` (Garrison only), `test_headings_of_a_siege` (no
+Buildings), `test_headings_of_an_army_and_of_a_road` and `test_army_tooltip_does_not_repeat_the_faction` put the place
+in the Humans' sight first (`_watch`); new `test_the_panel_shows_only_what_the_viewer_knows`. Task 5 merged in first
+(d63d681) for `city_seen`. `--only=map` 103, `--only=map_panel` 15, `--only=map_screen` 24, `--only=attack` 16,
+`--only=help` 20, `--only=no_key_hints` 7, `--only=save` 5, `--only=campaign_flow` 15 passed, 0 failed.

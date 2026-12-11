@@ -1117,19 +1117,25 @@ func _update_panel() -> void:
 		"Ground: " + CampaignData.GROUND[ground].name,
 	)
 	_clear(_armies)
-	var has_city := city >= 0
-	(_sections.buildings as Control).visible = has_city
+	var known := c.known_city(viewer(), city) if city >= 0 else { } # fog: another faction's town as last seen
+	var has_city := not known.is_empty()
+	(_sections.buildings as Control).visible = has_city and known.owner == me
 	(_sections.garrison as Control).visible = has_city
 	(_sections.siege as Control).visible = false
 	_building_row.visible = false
 	if has_city:
 		var ct: Dictionary = c.state.cities[city]
 		_title.text = c.map().nodes[ct.node].city
-		_sub_label.text = _faction_name(ct.owner)
-		_sub_label.add_theme_color_override("font_color", _colour(ct.owner).darkened(0.45))
-		_update_buildings(ct)
-		var g := Regiments.men(ct.garrison_regiments)
-		if ct.owner == me:
+		_sub_label.text = _faction_name(known.owner)
+		if known.owner != me and int(known.turn) < c.state.turn:
+			_sub_label.text += " (seen on turn %d)" % int(known.turn)
+		_sub_label.add_theme_color_override("font_color", _colour(known.owner).darkened(0.45))
+		if known.owner == me:
+			_update_buildings(ct)
+		var g := 0
+		for n: int in (known.get("garrison", { }) as Dictionary).values():
+			g += n
+		if known.owner == me:
 			_troop_cards(_garrison, ct.garrison_regiments, "", _colour(ct.owner))
 			_garrison_empty.visible = ct.garrison_regiments.is_empty()
 		else:
@@ -1146,17 +1152,18 @@ func _update_panel() -> void:
 			)
 		_siege_section(city)
 	else:
-		_title.text = "Road"
+		_title.text = "Road" if c.has_seen(viewer(), _focus_cell) else "Unexplored land"
 		_sub_label.text = ""
 	_sub_label.visible = _sub_label.text != ""
 	for id in c.state.armies_on(_focus_cell):
-		_army_block(id)
+		if c.sees_army(viewer(), id):
+			_army_block(id)
 	if selected >= 0 and c.state.armies[c.army_index(selected)].cell != _focus_cell:
 		_army_block(selected)
 	(_sections.army as Control).visible = _armies.get_child_count() > 0
 	_actions.text = "\n".join(_action_lines(_focus_cell, city))
 	_actions.visible = _actions.text != ""
-	_open_city.visible = has_city and c.state.cities[city].owner == me
+	_open_city.visible = has_city and known.owner == me
 	var besieged: Dictionary = c.siege_of(city) if has_city else { }
 	_assault.visible = not besieged.is_empty() and besieged.faction == me
 	_sally.visible = not besieged.is_empty() and c.state.cities[city].owner == me
@@ -1460,11 +1467,13 @@ func _can_take_cell(cell: Vector2i) -> bool:
 	)
 
 
+## Fog: by what the viewer knows (a town as last seen, an army only in sight).
 func _hostile_cell(cell: Vector2i, city: int) -> bool:
-	if city >= 0 and c.state.cities[city].owner >= 0 and c.state.cities[city].owner != c.state.current:
+	var known := c.known_city(viewer(), city) if city >= 0 else { }
+	if not known.is_empty() and known.owner >= 0 and known.owner != c.state.current:
 		return true
 	for id in c.state.armies_on(cell):
-		if c.state.armies[c.army_index(id)].faction != c.state.current:
+		if c.state.armies[c.army_index(id)].faction != c.state.current and c.sees_army(viewer(), id):
 			return true
 	return false
 
