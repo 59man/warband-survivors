@@ -952,3 +952,69 @@ battle army builder by gold.
   still shakes), and the computer never aims a regiment at called troops (`SideAI._aim`; without it a horror seed stalled
   to the 20 min cap). Then call_fiends `count` 4 -> 2, `max_alive` 8 -> 3. mage_check: call_fiends 4/5 (8/10 seeds),
   bind_horror 4/5 (8/10). The e-t11s work-in-progress (a hit-weight morale scale for light blows) is dropped.
+
+
+## Living map numbers (phase D, 2026-12-11)
+
+Phase D Task 8: the living map (Tasks 1-7) measured and tuned. Every number is in `data/campaign_data.gd`; the one rule
+change is `CampaignAI._besiege` (below). Before = `main` (the state before phase D); after = the tuned worktree.
+Measured with `tests/scripted_campaign.gd -- --seed=N --size=S` (its `CAMPAIGN_MAP` line now prints `neutral_t30/40/60`,
+`first_take`, and the median / longest / count of sieges). Main was measured with a copy of that script,
+`build/main_campaign_probe.gd`, run with `--path` on the main checkout (never written into).
+
+**Town spacing (new test `tests/test_map_grid.gd::test_towns_about_two_turns_apart`, 50 seeds per size).** The median turns
+(`path cost / ARMY_POINTS`) from a town to its nearest town, and the smallest. Task 1's `MAP_SIZES.small.cities = 6` put
+the small median at 2.71 turns, over the 2.4 ceiling, so small is 7:
+
+| size | median (6 towns) | median (7) | min (7) |
+|---|---|---|---|
+| small | 2.71 | 2.30 | 1.79 |
+| medium | 1.93 | 1.93 | 1.42 |
+| large | 2.17 | 2.17 | 1.72 |
+
+All medians in [1.6, 2.4]; no nearest town under 1.0.
+
+**Neutral towns.** `MAP_SIZES.cities` 7/9/14 with 2/3/4 homes give fewer neutral towns than main's 8/12/20 on every
+size: at the start small 6 -> 5, medium 9 -> 6, large 16 -> 10.
+
+**The computer takes a town by turn 30.** At Task 4's `SIGHT` 6/8 the computer's one exploring army wandered (small
+seed 1 first took a town on turn 39). `SIGHT` 6/8 -> 8/10 (the same rule for a person and the computer; the fog is
+unchanged, the computer still uses only what it has seen). First turn a computer faction took a town, seeds 1-3:
+
+| size | before | after |
+|---|---|---|
+| small | 2, 2, 2 | 27, 6, 7 |
+| medium | 2, 2, 2 | 5, 5, 4 |
+| large | 2, 2, 2 | 7, 5, 5 |
+
+Every size and seed takes a town before turn 30. (Main's turn 2 is not comparable: no fog, and it took the unwalled
+neutral towns by beelining.)
+
+**No war stalls (siege length).** Main's sieges were few and short (per size median small 6, medium 0, large 2). Phase D
+makes a siege the normal way to take a walled home, so untuned one ran 20-27 rounds: a besieger that could not win
+waited, and when it decided to give up it could not march home (a foe army beside the city held the ground, so
+`move_to_node` did not move it). Two changes:
+
+- `AI.siege_max_turns := 4` (new): `CampaignAI._besiege` lifts the siege once it has run four rounds.
+- `CampaignAI._besiege` (rule): a besieger that gives up but cannot march off storms the city, ending the siege instead
+  of sitting out the stall. A rule, not a number: the give-up could not lift a siege before.
+
+| size | before median (longest) | after median (longest) | target (before + 2) |
+|---|---|---|---|
+| small | 6 (6) | 4 (4) | 8 |
+| medium | 0 (0) | 1 (4) | 2 |
+| large | 2 (11) | 5 (7) | 4 |
+
+small and medium meet it; large is 5 against 4 (one computer siege ran 7 rounds, its turn cut short by a battle before
+the cap could lift it). The longest siege fell from 27 (phase D untuned) and 11 (main) to 7, and the median over all
+sieges is 4 against main's 2 (within +2).
+
+**Frame rate.** `tools/perf_game.sh` gains a map pass: a large generated map, fog on, the camera panning 10 s, one
+`PERF map ...` line (the owner runs it; target 60). Headless proxy from `tests/render_map3d_shot.gd` (new `MAP3D` line),
+large seed 5 with fog: `MAP3D build_ms=125.4 draw_calls=232`. Smoke test under
+`xvfb-run -a -s "-screen 0 1280x800x24"`: `PERF map size=large seconds=3.0 avg_fps=43.7 p99_ms=32.80 low1_fps=29.8
+draw_calls=390` (llvmpipe, not the owner's iGPU; the real number is his).
+
+**Numbers changed:** `MAP_SIZES.small.cities` 6 -> 7 (town spacing); `SIGHT` army 6 -> 8, town 8 -> 10 (the computer
+finds a town sooner); `AI.siege_max_turns` new 4 (no war stalls). **Rule changed:** `CampaignAI._besiege` storms when a
+give-up cannot retreat. `AI.give_up_share` stays 0.5.
