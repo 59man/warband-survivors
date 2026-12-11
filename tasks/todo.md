@@ -410,12 +410,14 @@ Screenshots: `docs/reference_screenshots/2026-11-15_*.png`.
 - **2026-12-10: PHASE D Part 1 (living map) IN PROGRESS. NEXT SESSION START HERE.** Owner: "continue until phase d done
   and commit to main". Plan `docs/plans/phase-d-living-map.md` (auto-approved), notes `docs/plans/phase-d-notes.md`.
   Every task's code goes first to `oc-agent` (OpenCode, one run at a time), the main session reviews and runs the
-  selfcheck. Branch `phase-d` (worktree `.claude/worktrees/phase-d`) has Tasks 1-4 and 6 (19a67a4, 2026-12-11): Task 4
-  selfcheck on d-t4 1373/0 exit 0; Task 6 review fix 53b26f4 (smooth river ribbons, fog on props). Task 5 (AI on the
-  fog) running in worktree `d-t5` (brief `build/oc_t5.md` there, oc-agent log `build/oc_t5.log`): review the diff,
-  run its tests, full selfcheck, merge. Then Task 7 (map screen on the 3D view), 8 (numbers), 9 (close, merge to main).
-  `test_city_screen` card-fit test cut from 8 GB to 0.2 GB peak (it had pushed the suite to the 12 GB cap). A full
-  selfcheck takes about 50 min now.
+  selfcheck. Branch `phase-d` (worktree `.claude/worktrees/phase-d`) has Tasks 1-6 (93f960b, 2026-12-11; Task 5
+  selfcheck 1388/0 exit 0, review fixed three fog leaks: live garrison/walls, smithy armour, remembered armies'
+  strength; now `Campaign.city_seen` / `army_seen` snapshots). Task 7 (map screen on the 3D view) committed on `d-t7`
+  (972fa3c + merge c0d23b5), review fixes done (start camera, soft fog, army number, panel through the fog); its full
+  selfcheck `build/sc_t7.log` in d-t7: if exit=0, merge d-t7 into phase-d. Task 8 (numbers) running in `d-t8`
+  (branched from d-t7; brief `build/oc_t8.md`, log `build/oc_t8.log`): review, tune, selfcheck, merge. Then Task 9
+  (help, new-campaign preview, whole-branch review, docs, merge to main, owner task 31). A full selfcheck takes about
+  50 min.
 - **2026-12-09: PHASE E DONE on `main`.** Selfcheck on `main` after the 12-06 merge: 1339/0,
   exit 0. Summons settled (00131b9, worktree e-summon): a called troop's blow costs no morale, `SideAI._aim` skips called
   troops, call_fiends 2 per cast / 3 alive; full mage_check: all 10 spells 3/5 or 4/5; selfcheck 1340/0 exit 0. Branch
