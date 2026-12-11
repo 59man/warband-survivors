@@ -21,6 +21,35 @@ func _counts(regs: Array) -> Dictionary:
 	return Regiments.counts(regs)
 
 
+## Gives `faction` knowledge of the whole map (phase D Task 5): it has seen every cell, knows every town as it stands and
+## remembers every foe army where it stands. The AI still reads its choices through the fog (known_city, sees_army,
+## last_seen); the case only fills in what it knows, so it keeps the guarantee it tests. The fog itself is tested in
+## tests/test_ai_fog.gd.
+func _reveal(c: Campaign, faction: int) -> void:
+	var n := c.grid.size.x * c.grid.size.y
+	var seen := PackedByteArray()
+	seen.resize(n)
+	seen.fill(1)
+	c.state.seen[faction] = seen
+	var known := { }
+	var last := { }
+	for i in c.state.cities.size():
+		known[i] = c.city_seen(c.state.cities[i])
+	for a: Dictionary in c.state.armies:
+		if a.faction != faction:
+			last[a.id] = c.army_seen(a)
+	c.state.known_cities[faction] = known
+	c.state.last_seen[faction] = last
+
+
+## Campaign.create(seed) with every faction given sight of the whole map (see _reveal).
+func _made(seed: int) -> Campaign:
+	var c := Campaign.create(seed)
+	_reveal(c, 0)
+	_reveal(c, 1)
+	return c
+
+
 ## A cell about `turns` turns' march from `city`, found along the way to the person's home.
 func _cell_at_turns(c: Campaign, city: int, turns: int) -> Vector2i:
 	var from: Vector2i = c.state.cities[city].cell
@@ -60,7 +89,7 @@ func _batch(c: Campaign, f: int) -> int:
 
 
 func test_ai_recruits_with_its_gold() -> void:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	var before := [count(_counts(c.state.cities[2].garrison_regiments)), count(_counts(c.state.cities[3].garrison_regiments))]
 	var cheapest: int = GameData.UNITS.swarm.cost * Regiments.size_of("swarm") # a whole regiment now (was a batch of 10)
 	c.state.factions[1].gold = cheapest
@@ -73,7 +102,7 @@ func test_ai_recruits_with_its_gold() -> void:
 
 
 func test_no_attack_before_the_first_attack_turn() -> void:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	for t in range(1, CampaignData.AI.first_attack_turn):
 		c.state.turn = t
 		CampaignAI.take_turn(c, 1)
@@ -83,7 +112,7 @@ func test_no_attack_before_the_first_attack_turn() -> void:
 func test_attack_schedule_and_first_sortie() -> void:
 	T.eq(CampaignData.AI.first_attack_turn, 3, "first sortie on turn 3")
 	T.eq(CampaignData.AI.attack_every, 2, "then every second turn")
-	var c := Campaign.create(1)
+	var c := _made(1)
 	c.state.factions[1].gold = CampaignData.CAPTAIN_COST # the price of the sortie's captain, nothing to hire with
 	c.state.turn = CampaignData.AI.first_attack_turn
 	var sent := Regiments.counts(CampaignAI._sortie_regiments(c.state.cities[2].garrison_regiments)) # whole regiments, before the sortie takes them
@@ -114,7 +143,7 @@ func test_attack_schedule_and_first_sortie() -> void:
 ## Dead city 2 (node 2) with a barracks, a market and a wall to build; keep 2; gold given. City 2 is the muster
 ## (barracks 1 at least, the larger garrison), where the hiring buildings and the wall are built.
 func builder(gold: int, barracks: int, market: int, wall: int) -> Campaign:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	c.state.factions[1].gold = gold
 	c.state.cities[3].buildings = {
 		keep = 2,
@@ -175,7 +204,7 @@ func test_ai_caps_its_mages_and_its_rams() -> void:
 
 ## A sortie takes every engine and sapper of the garrison (and all but keep_home of the rest, in whole regiments).
 func test_a_sortie_takes_the_siege_troops_whole() -> void:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	var sent := Regiments.counts(CampaignAI._sortie_regiments(c.state.new_regiments({ swarm = 480, gravedigger = 20, rot_cantor = 2 })))
 	T.eq(sent.gravedigger, 20, "all the diggers (a rear class goes whole)")
 	T.eq(sent.swarm, 360, "three of the four swarm regiments; a quarter stays")
@@ -253,7 +282,7 @@ func test_ai_saves_for_a_building_it_cannot_pay_yet() -> void:
 
 ## It never hires past what the income pays: upkeep stays under income and no troops desert, over 60 turns.
 func test_the_computer_keeps_upkeep_under_income() -> void:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	for turn in 60:
 		for f in c.state.factions.size():
 			CampaignAI.economy(c, f)
@@ -272,7 +301,7 @@ func test_the_computer_keeps_upkeep_under_income() -> void:
 
 ## The captain's price is kept back on every turn a city could raise an army, so the due turn has it.
 func test_ai_keeps_the_captains_price_between_sorties() -> void:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	c.state.turn = CampaignData.AI.first_attack_turn + 1 # an off turn
 	c.state.factions[1].gold = CampaignData.CAPTAIN_COST + 50
 	CampaignAI.take_turn(c, 1)
@@ -285,7 +314,7 @@ func test_ai_keeps_the_captains_price_between_sorties() -> void:
 ## With a hoard of gold (and Harrowgate's small support) it hires until the upkeep would pass its share of the income,
 ## not until the gold is gone.
 func test_the_computer_does_not_spend_a_hoard_into_bankruptcy() -> void:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	c.state.factions[0].gold = 20000
 	CampaignAI.economy(c, 0)
 	T.ok(
@@ -297,7 +326,7 @@ func test_the_computer_does_not_spend_a_hoard_into_bankruptcy() -> void:
 
 ## A second army goes out while the first is in the field, from the other city, when a city can raise and fill it.
 func test_ai_raises_a_second_army_when_allowed() -> void:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	c.state.armies.clear()
 	c.add_army(1, 6, { swarm = 300 }) # a Dead army out in the field, strong enough for walled Harrowgate
 	c.state.cities[0].garrison_regiments = c.state.new_regiments({ recruit = 10 }) # a target for both, so neither stops and joins a garrison
@@ -310,7 +339,7 @@ func test_ai_raises_a_second_army_when_allowed() -> void:
 
 
 func test_ai_raises_no_army_it_cannot_fill() -> void:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	c.state.armies.clear()
 	for ct: Dictionary in c.state.cities:
 		ct.garrison_regiments = c.state.new_regiments({ swarm = CampaignData.AI.min_garrison - 1 })
@@ -329,7 +358,7 @@ func test_ai_raises_no_army_it_cannot_fill() -> void:
 
 ## Saving is not capped by the price: the keep's third level (600) is built when the farm 3 behind it is wanted.
 func test_ai_reaches_keep_3_when_it_is_wanted() -> void:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	for i in [2, 3]:
 		c.state.cities[i].buildings = {
 			keep = 2,
@@ -363,7 +392,7 @@ func test_ai_saving_is_not_spent_on_a_lower_building() -> void:
 
 ## A 3-place village over its support gets the farm before the market.
 func test_ai_builds_a_farm_before_a_market_over_support() -> void:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	c.state.armies.clear()
 	c.state.cities[0].size = "city" # seven places: the hiring buildings (sanctum and workshop too, the workshop at 2 for the Mangonel) take five, two are free
 	c.state.cities[0].buildings = { keep = 2, barracks = 2, range = 1, stable = 2, sanctum = 2, workshop = 2, wall = 1 }
@@ -424,7 +453,7 @@ func test_ai_wants_a_barracks_when_it_has_no_muster() -> void:
 
 ## A faction with no cities has no income: economy neither crashes nor hires nor spends.
 func test_economy_with_no_cities() -> void:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	for ct: Dictionary in c.state.cities:
 		if ct.owner == 1:
 			ct.owner = -1
@@ -436,7 +465,7 @@ func test_economy_with_no_cities() -> void:
 
 ## troops / feed / upkeep with an `extra` count the extra men and leave the state alone; without it they are the old sums.
 func test_troops_feed_upkeep_with_extra() -> void:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	var base := 0.0
 	var load := 0.0
 	var all := c.troops(0)
@@ -499,7 +528,7 @@ func test_ai_builds_the_keep_when_it_gates_the_next_level() -> void:
 
 
 func test_ai_keeps_a_recruit_batch_when_building() -> void:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	var batch: int = _batch(c, 1) # a whole regiment now (was a batch of 10)
 	var cost: int = CampaignData.BUILDINGS.market.levels[0].cost
 	c = builder(cost + batch - 1, 2, 0, 2)
@@ -520,13 +549,14 @@ func test_ai_takes_buildings_into_its_turn() -> void:
 
 ## The Dead may attack from node 2 (garrison 600 swarm, 60 shooters, 40 chargers); Harrowgate is far, the ruin near.
 func sortie_turn(c: Campaign) -> void:
+	_reveal(c, 1) # the sortie needs a town to go at: give the faction sight of the map (see _reveal)
 	c.state.factions[1].gold = CampaignData.CAPTAIN_COST # the price of the sortie's captain, nothing to hire with
 	c.state.turn = CampaignData.AI.first_attack_turn
 	CampaignAI.take_turn(c, 1)
 
 
 func test_ai_picks_the_best_odds_not_the_nearest() -> void:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	c.state.cities[1].owner = 0 # the ruin, nearest, held by a strong human garrison
 	c.state.cities[1].garrison_regiments = c.state.new_regiments({ spearman = 1500, archer = 500 })
 	c.state.armies.clear()
@@ -540,7 +570,7 @@ func test_ai_picks_the_best_odds_not_the_nearest() -> void:
 
 
 func test_ai_does_not_attack_below_the_odds() -> void:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	c.state.cities[1].owner = 0
 	c.state.cities[1].garrison_regiments = c.state.new_regiments({ spearman = 1500, archer = 500 })
 	c.state.cities[0].garrison_regiments = c.state.new_regiments({ spearman = 1500, archer = 500 })
@@ -551,7 +581,7 @@ func test_ai_does_not_attack_below_the_odds() -> void:
 
 func test_ai_odds_use_the_attack_odds_of_the_data() -> void:
 	# a sortie of 3 x the strength of the defender is sent, 1 x is not
-	var c := Campaign.create(1)
+	var c := _made(1)
 	c.state.cities[1].owner = 0
 	var army := { swarm = 360, shooter = 36, charger = 24 } # what city 2 sends
 	var odds := CampaignAI.sortie_odds(c, 1, army, 1)
@@ -560,6 +590,7 @@ func test_ai_odds_use_the_attack_odds_of_the_data() -> void:
 		"an undefended city is far above the threshold: %s" % odds,
 	)
 	c.state.cities[1].garrison_regiments = c.state.new_regiments({ spearman = 400, archer = 400 })
+	_reveal(c, 1) # fog: the odds weigh the garrison as last seen, so faction 1 sees the new one
 	T.ok(
 		CampaignAI.sortie_odds(c, 1, army, 1) < CampaignData.AI.attack_odds,
 		"a strong garrison is below it",
@@ -569,7 +600,7 @@ func test_ai_odds_use_the_attack_odds_of_the_data() -> void:
 ## Phase 6 Ruling 11: a threat is a foe army whose odds against the city are AI.threat_odds or better; the Humans' start
 ## army is one against Vellmoor, 60 spearmen are not.
 func test_ai_keeps_a_threatened_garrison_home() -> void:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	var start: Dictionary = CampaignData.START.armies[0]
 	T.ok(
 		CampaignAI.sortie_odds(c, 0, start.units, 2, start.hero) >= CampaignData.AI.threat_odds,
@@ -607,17 +638,19 @@ func test_ai_keeps_a_threatened_garrison_home() -> void:
 
 
 func test_human_city_wins_a_tie() -> void:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	c.state.cities[2].owner = 0 # a human city three steps from Duskhallow, like the ruin
 	c.state.cities[2].node = 7
 	c.state.cities[2].cell = c.node_cell(7)
+	_reveal(c, 1) # the faction must know the city's new owner (see _reveal)
 	T.eq(CampaignAI.target_city(c, 1, c.node_cell(3)), 2, "the human city, not the ruin with the lower index")
 	c.state.cities[2].owner = 1
+	_reveal(c, 1)
 	T.eq(CampaignAI.target_city(c, 1, c.node_cell(3)), 1, "no human city: the ruin")
 
 
 func test_dead_army_arrives() -> void:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	c.state.armies.clear() # Harrowgate is weak, so that the Dead's odds allow the siege
 	c.state.cities[0].garrison_regiments = c.state.new_regiments({ recruit = 10 })
 	var took_ruin := false
@@ -634,7 +667,7 @@ func test_dead_army_arrives() -> void:
 
 
 func test_computer_plays_the_humans_too() -> void:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	for f in c.state.factions:
 		f.controller = "ai"
 	for i in 40:
@@ -650,7 +683,7 @@ const TOWN := 3 # Duskhallow: Dead, a town, wall 1; the Humans' army can march o
 
 ## Every faction played by the computer; the Humans' army (id 0) at node 9, marching on Duskhallow.
 func computer_siege() -> Campaign:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	for f in c.state.factions:
 		f.controller = "ai"
 	c.state.armies[0].cell = c.node_cell(9)
@@ -687,6 +720,7 @@ func test_computer_army_besieges_a_walled_city_without_a_battle() -> void:
 	var c := computer_siege()
 	# since phase 6 Ruling 11 an army re-plans each turn and goes only at attack_odds: a garrison it may attack
 	c.state.cities[TOWN].garrison_regiments = c.state.new_regiments({ swarm = 200, shooter = 20 })
+	_reveal(c, 0) # fog: the Humans see the garrison they weigh
 	CampaignAI.take_turn(c, 0)
 	T.eq(c.state.pending_battle, { }, "no battle")
 	T.eq(c.siege_of(TOWN).get("faction"), 0, "the Humans (as computer) besiege the town")
@@ -757,7 +791,7 @@ func test_computer_keeps_besieging_when_not_worn_down() -> void:
 
 
 func test_charger_army_assaults_on_the_turn_it_arrives() -> void:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	for f in c.state.factions:
 		f.controller = "ai"
 	c.state.armies.clear()
@@ -790,7 +824,7 @@ func test_computer_defender_does_not_sally_with_weak_odds() -> void:
 
 
 func test_computer_humans_sally_too() -> void:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	for f in c.state.factions:
 		f.controller = "ai"
 	c.state.armies.clear()
@@ -815,6 +849,7 @@ func test_siege_remembers_what_it_started_with() -> void:
 ## where it would be stranded: _sortie needs barracks and _plan only moves armies) and marches on to the muster.
 func test_a_conquering_army_does_not_stay_in_a_village_without_barracks() -> void:
 	var c := Campaign.from_state(Campaign.generated(5, "medium", "humans", 3))
+	_reveal(c, 1) # the army must know the neutral village to take it (see _reveal)
 	var dead := dead_armies(c)
 	T.ok(not dead.is_empty(), "setup: faction 1 has an army")
 	var a: Dictionary = dead[0]
@@ -831,6 +866,7 @@ func test_a_conquering_army_does_not_stay_in_a_village_without_barracks() -> voi
 	for i in c.state.cities.size():
 		if c.state.cities[i].owner == -1:
 			c.state.cities[i].garrison_regiments = c.state.new_regiments({ } if i == best else { spearman = 5000 })
+	_reveal(c, 1) # again: the garrisons it weighs are the ones just set
 	a.cell = c.node_cell(c._neighbours(c.state.cities[best].node)[0])
 	a.points = CampaignData.ARMY_POINTS * 10.0
 	var men := Regiments.men(a.regiments)
@@ -857,7 +893,7 @@ func test_a_conquering_army_does_not_stay_in_a_village_without_barracks() -> voi
 
 ## A faction whose troops can be promoted wants barracks level 2 (the first promotion, Ruling 6); level 3 it does not chase.
 func test_ai_wants_the_barracks_for_the_first_promotion() -> void:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	for f: int in c.state.factions.size():
 		T.eq(CampaignAI._hired_level(c, f, "barracks"), 2, "faction %d" % f)
 
@@ -884,7 +920,7 @@ func test_ai_hires_regiments() -> void:
 ## Phase E Task 15: two regiments of a key in one place that fit into one are merged; a pair that does not fit, and a
 ## pair of different keys, stay.
 func test_ai_merges_half_empty() -> void:
-	var c := Campaign.create(1)
+	var c := _made(1)
 	var full := Regiments.size_of("swarm")
 	var g: Array = c.state.cities[2].garrison_regiments
 	g.clear()

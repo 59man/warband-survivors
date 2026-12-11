@@ -32,6 +32,25 @@ func _rich(c: Campaign) -> Campaign:
 	return c
 
 
+## Gives `faction` knowledge of the whole map (phase D Task 5): seen every cell, every town as it stands, every foe army
+## where it stands, so a sortie case has a town to go at. The AI still reads its choices through the fog.
+func _reveal(c: Campaign, faction: int) -> void:
+	var n := c.grid.size.x * c.grid.size.y
+	var seen := PackedByteArray()
+	seen.resize(n)
+	seen.fill(1)
+	c.state.seen[faction] = seen
+	var known := { }
+	var last := { }
+	for i in c.state.cities.size():
+		known[i] = c.city_seen(c.state.cities[i])
+	for a: Dictionary in c.state.armies:
+		if a.faction != faction:
+			last[a.id] = { cell = a.cell, turn = c.state.turn }
+	c.state.known_cities[faction] = known
+	c.state.last_seen[faction] = last
+
+
 ## Sends an army to a map node's cell with a whole turn's points and more (the tests are about what happens on arrival).
 func _send(c: Campaign, id: int, node: int) -> Dictionary:
 	c.state.armies[c.army_index(id)].points = CampaignData.ARMY_POINTS * 30.0
@@ -226,6 +245,7 @@ func test_computer_pays_for_its_sortie() -> void:
 		c.state.cities[i].buildings = { keep = 2, barracks = 2, range = 1, stable = 2, market = 2, smithy = 2, wall = 2 }
 	c.state.cities[2].buildings.merge({ sanctum = 2, workshop = 1 }) # the muster city's hiring buildings (phase 7), a city of seven places
 	c.state.turn = CampaignData.AI.first_attack_turn
+	_reveal(c, 1) # the sortie needs a town to go at (see _reveal)
 	var batch: int = GameData.UNITS.swarm.cost * Regiments.size_of("swarm") # the Dead's cheapest whole regiment
 	c.state.factions[1].gold = CampaignData.CAPTAIN_COST + 3 * batch
 	CampaignAI.take_turn(c, 1)
@@ -240,6 +260,7 @@ func test_computer_at_its_limit_raises_nothing() -> void:
 	for i in c.army_limit(1):
 		c.add_army(1, 2, { swarm = 10 }) # idle at home: no sortie is out, but the limit is reached
 	c.state.turn = CampaignData.AI.first_attack_turn
+	_reveal(c, 1)
 	var before := c.state.armies.size()
 	CampaignAI._sortie(c, 1)
 	T.eq(c.state.armies.size(), before, "no army over the limit")

@@ -8,7 +8,29 @@ const DIR := "user://test_ai_map_saves"
 
 
 func _made() -> Campaign:
-	return Campaign.from_state(Campaign.generated(5, "medium", "humans", 3))
+	var c := Campaign.from_state(Campaign.generated(5, "medium", "humans", 3))
+	for f in c.state.factions.size():
+		_reveal(c, f)
+	return c
+
+
+## Gives `faction` knowledge of the whole map (phase D Task 5): seen every cell, every town as it stands, every foe army
+## where it stands. The AI still reads its choices through the fog; the case only fills in what it knows.
+func _reveal(c: Campaign, faction: int) -> void:
+	var n := c.grid.size.x * c.grid.size.y
+	var seen := PackedByteArray()
+	seen.resize(n)
+	seen.fill(1)
+	c.state.seen[faction] = seen
+	var known := { }
+	var last := { }
+	for i in c.state.cities.size():
+		known[i] = c.city_seen(c.state.cities[i])
+	for a: Dictionary in c.state.armies:
+		if a.faction != faction:
+			last[a.id] = c.army_seen(a)
+	c.state.known_cities[faction] = known
+	c.state.last_seen[faction] = last
 
 
 func _steps(c: Campaign, a: int, b: int) -> int:
@@ -117,6 +139,7 @@ func _threat_turn(times: float) -> Campaign:
 	foe.regiments = c.state.new_regiments(_strong(_counts(foe.regiments), times)) # whole regiments now
 	c.state.factions[1].gold = CampaignData.CAPTAIN_COST
 	c.state.turn = CampaignData.AI.first_attack_turn
+	_reveal(c, 1) # the case moved the foe: give the faction fresh sight of where it stands (see _reveal)
 	return c
 
 
@@ -162,6 +185,7 @@ func _away_from_home(times: float) -> Campaign:
 	var foe := _army_of(c, 2)
 	foe.cell = _cell_at_turns(c, city, 2)
 	foe.regiments = c.state.new_regiments(_strong(_counts(foe.regiments), times))
+	_reveal(c, 1) # the case moved both armies: give the faction fresh sight (see _reveal)
 	return c
 
 
@@ -192,6 +216,7 @@ func _rival_weak() -> Campaign:
 			ct.garrison_regiments = c.state.new_regiments({ })
 	c.state.armies.erase(_army_of(c, 2))
 	c.state.cities[c.state.city_at(c.state.factions[2].home)].garrison_regiments = c.state.new_regiments({ swarm = 20 })
+	_reveal(c, 1) # the case changed owners and garrisons: give the faction fresh knowledge (see _reveal)
 	return c
 
 
