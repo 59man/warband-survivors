@@ -177,8 +177,16 @@ a tree worth choosing in; until then unlocks come from buildings.
 
 ## 8. The map
 
-- **(owner)** Turn-based. **(proposal)** Cities are joined by roads; an army moves a set distance per turn along
-  roads. Terrain between cities decides what a field battle there looks like.
+- **(owner)** Turn-based. **(phase D, 2026-12-11)** Free movement on a grid of cells, like Heroes 3 or a Total War
+  campaign map: an army has movement points each turn, each ground costs its own (roads cheap, forest, hills and marsh
+  dear), rivers are crossed at bridges and fords, and the cells round an army are held ground (a foe stops there). The
+  path shows what is reached this turn (green) and after (red). Clicking a foe army is an attack order: the army
+  follows it and attacks; nearby armies join. The ground of the cell decides what the battlefield looks like (forest,
+  hills, marsh, river).
+- **(owner, 2026-12-10)** Fog of war in three states: land never seen is dark, land seen before is grey with towns as
+  last seen, land in sight of an army or town is clear. Computer factions get no shortcut: they know only what they
+  have seen and explore like a person.
+- **(phase D)** The map is a 3D landscape seen from above, different each campaign; towns about two turns apart.
 - **(owner)** Generated at random for each campaign. **(proposal)** The generator guarantees every city is
   reachable, that you start with some room before the first attack, and that factions start apart.
 - Enemy factions own cities, recruit armies and send them out. They fight you and each other **(proposal)**.
