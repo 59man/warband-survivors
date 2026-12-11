@@ -460,3 +460,8 @@ Buildings), `test_headings_of_an_army_and_of_a_road` and `test_army_tooltip_does
 in the Humans' sight first (`_watch`); new `test_the_panel_shows_only_what_the_viewer_knows`. Task 5 merged in first
 (d63d681) for `city_seen`. `--only=map` 103, `--only=map_panel` 15, `--only=map_screen` 24, `--only=attack` 16,
 `--only=help` 20, `--only=no_key_hints` 7, `--only=save` 5, `--only=campaign_flow` 15 passed, 0 failed.
+
+Full selfcheck on d-t7 (2026-12-11, `build/sc_t7.log`): TESTS passed=1370 failed=1, exit=1. The one failure is the
+timing test `test_siege::test_step_cost_siege_2000` (17.24 ms against < 16), run while three Task 8 scripted
+campaigns and a game were using the CPU. Task 7 changes no sim code; under the same load the `phase-d` base failed it too
+(16.35 ms), and d-t7 then passed it (23/23). Merged on that evidence; the selfcheck on `main` at the close reruns it.
