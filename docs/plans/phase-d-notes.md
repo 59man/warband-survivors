@@ -281,3 +281,67 @@ the wrong way and was culled (invisible); `test_river_ribbon_faces_up` now check
 Towns are still drawn under the fog: Task 7 shows a town only where `known_city` knows it. Tests `--only=map_view`
 12 passed, `--only=map` 120 passed, `--only=battle_view` 12, `--only=river` 25, `--only=battle_scene` 91 passed.
 
+## Task 7: The map screen on the 3D view
+
+Done as written, with these differences from the plan:
+
+- **The map area is a `SubViewportContainer` (stretch) with a `SubViewport`** holding the `MapView` (Task 6) and a
+  `CameraRig`, plus a small overlay `Control` that draws the attack arrows over the 3D view. `CameraRig` gained two
+  fields (`min_distance`, `max_distance`) so the map camera can frame hundreds of metres; the battle keeps its 10 / 140 m.
+  `MapView` itself is unchanged (it has no arrow API, so the screen draws the marks).
+- **A click on land shows the march; a second click on the same cell marches.** The 3D view has no hover path, so a
+  click is needed to show `plan`; the second click on the shown cell marches. A click on a town marches at once; Shift +
+  left marches into an own town, a double click opens it. `_shown_cell` keeps the shown target between refreshes.
+- **The map's pad controls are gone** (the D-pad over places, A on a place, the shared-pin stepping). The map keeps a
+  focusable `SubViewportContainer` (`map_control()`) so `lock(false)` and the pad's B / X / Y / Start still work. Listed
+  under "Gamepad deferred to phase 11" in `docs/decisions.md`.
+- **The side panel reads the land grid, not the map node.** `_focus_cell` (a `Vector2i`) is what the panel describes;
+  `ground_key(cell)` returns the cell's `CampaignData.GROUND` key (a `RIVER` cell reads River). The panel, the report
+  and the confirm are otherwise unchanged.
+- **Attack arrows are drawn over the 3D view** by `MapScreen` (a `Control` that projects `attack_marks`' cells through
+  the camera), since `MapView` draws only the terrain, towns, armies and the selected path.
+- **Playback lives in `MapScreen`** (`play(moves)`), not a `MapView.walk` chain: the screen moves the army node itself
+  (`MapView.army_node(id)`) so a click can stop the walk and skip to the end. A person's walk 0.8 s, a computer's inside
+  the viewer's sight 0.4 s, one after another.
+- **`CampaignScene` shows the pass plate** ("Pass to <faction>", Ready) between two people's turns (two or more
+  `controller == "human"` factions) and calls `map.play(current.take_moves())` after `advance()`. The shot script
+  `_shots` uses `select_army` / `focus_node` / `preview_to_node`, picks a foe city from the campaign for its siege props
+  (a generated map's nodes and cities differ from the hand-made map's) and no longer names node 12 or 7.
+- **Help.** `ui/campaign_help.gd`'s map page describes the new clicks (second click marches, click a foe army attacks,
+  Shift into an own town, the pass screen).
+
+Deleted tests (ink-only; their subject is gone):
+
+- `tests/test_map_draw.gd` — the ink map's drawing: nodes inside the map rect, city labels not overlapping, river and
+  crossing marks, decoration from the land grid, the affine pan/zoom view. The 3D view has none of this.
+- `tests/test_map_pins.gd` — the 2D banner pins: the ring of up to six, the shared pin with a count badge, per-faction
+  pins. The 3D view draws one model and banner per army, so there are no pins to place.
+- `tests/test_map_view_keep.gd` — the ink map's own helpers: `pips_of` / `pin_pips` on a shared pin, the reopened view,
+  a feature ground with no picture. `pips_of` stays on the screen but the pin-specific cases are gone.
+
+Tests whose meaning changed:
+
+- `test_map_clicks`: the click tests now click the projected cell (`MapScreen.screen_of` / `node_pos`); a march needs two
+  clicks (`test_second_click_marches`); the pad tests (A on a place, B deselect) are dropped except B / Esc; the
+  shared-pin stepping is replaced by `test_click_cycles_armies_on_cell`.
+- `test_map_screen`: `test_a_button_per_node`, `test_dpad_moves_focus_to_a_node_on_the_right`,
+  `test_dpad_reaches_the_army_pin`, `test_decoration_clear_of_roads_and_cities` and
+  `test_the_river_nodes_draw_a_river_across_the_road` are dropped (no buttons, pad or ink decoration). `_focus` uses
+  `focus_node`, `army_pin(...).pressed` uses `select_army`, and the map-focus checks use `map_control()`.
+- `test_map_panel` / `test_map_siege`: `_focus` uses `focus_node`; the banner click uses `select_army`; the ground chip
+  is the land grid's cell ground (`m.ground_key`), and `test_a_river_node_names_its_ground_in_the_panel` is
+  `test_a_river_cell_names_its_ground_in_the_panel` on a generated map (the fixed map's river nodes rasterise to plain).
+- `test_attack_marks` (screen parts): unchanged; `attack_arrows()` still returns the marks' cells projected to the
+  screen.
+- `test_no_key_hints`, `test_campaign_flow`, `test_city_screen`: the map focus / place uses `focus_node` and
+  `map_control()`.
+
+New tests: `test_map_clicks.test_second_click_marches`, `test_click_foe_attacks`, `test_click_cycles_armies_on_cell`,
+`test_unseen_army_not_clickable`, `test_playback_skip`; `test_map_screen.test_pass_screen_between_people`.
+
+Verification: `--only=map` 101 passed; `--only=attack` 16 passed; `--only=no_key_hints` 7 passed; `--only=help` 20
+passed; `--only=save` 5 passed; `--only=campaign` 179 passed; `--only=city` 88 passed. Shot
+`xvfb-run ... godot --path . -- --campaign-shot=build/shots/c`: 18 PNGs (`_map`, `_path` with the green/red march and
+its marks, `_siege_waiting` / `_siege_ready` / `_siege_own`, `_battle_sally`, `_battle`), no `SCRIPT ERROR`. Full
+selfcheck not run (the owner asked not to here).
+

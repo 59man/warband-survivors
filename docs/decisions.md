@@ -259,6 +259,15 @@ Mouse/keyboard-only controls added since:
   heading selects the group, and a drag of a waiting card onto another in deployment reorders the waiting regiments: mouse only.
   The number keys, Ctrl + number and the existing pad bindings are unchanged. A pad path (a regiment cursor, and a "move
   waiting" step) belongs to phase 11.
+- Living map, phase D Task 7 (2026-12-11): the campaign map is a 3D view now (a `SubViewportContainer` holding a
+  `SubViewport` with `MapView` and a `CameraRig`). Mouse only: left click one of your armies selects it (again on the same
+  cell: the next army there); left click the land shows the march and a second left click on the same spot marches; left
+  click a foe army you can see orders an attack; left click a town marches there, Shift + left into one of your own towns;
+  a double click opens your own town; right click clears the selection; the wheel zooms and a drag on the land (or the
+  middle button) pans. The map's old pad controls (the D-pad moving focus over the map places, A on a place marching, the
+  shared-pin stepping) stop working; the pad keeps B (deselect), X (end turn), Y (open the city at the cursor) and Start
+  (menu). Phase 11 needs a pad cursor on the 3D map (a place picker, and pan / zoom on the sticks or shoulders) and a pad
+  path for the panel's Assault / Sally out plates.
 
 ## Gameplay phases A and B (2026-11-16)
 

@@ -52,7 +52,7 @@ func _besieged() -> Campaign:
 
 
 func _focus(m: MapScreen, node: int) -> void:
-	m.node_buttons[node].grab_focus()
+	m.focus_node(node)
 	await tree.process_frame
 
 
@@ -147,7 +147,7 @@ func test_no_siege_buttons_without_a_siege() -> void:
 func test_the_next_step_box_explains_the_siege() -> void:
 	var c := _besieging()
 	var m := _map(c)
-	m.army_pin(0).pressed.emit()
+	m.select_army(0)
 	T.ok(m.next_text().contains("Besieging Duskhallow"), "besieger: " + m.next_text())
 	var d := _besieged()
 	var n := _map(d)
@@ -191,7 +191,7 @@ func test_the_panel_shows_the_nodes_ground_as_a_glyph_and_a_word() -> void:
 	var m := _map(c)
 	for n in CampaignData.MAP.nodes.size():
 		await _focus(m, n)
-		var ground: Dictionary = CampaignData.GROUND[CampaignData.MAP.nodes[n].ground]
+		var ground: Dictionary = CampaignData.GROUND[m.ground_key(c.node_cell(n))]
 		var chip := m.find_child("Ground", true, false)
 		T.ok(chip != null and chip.visible, "node %d shows its ground" % n)
 		T.eq(chip.tooltip_text, ground.name, "the name is the tooltip")
@@ -251,9 +251,21 @@ func _first_scroll(root: Node) -> Control:
 	return null
 
 
-func test_a_river_node_names_its_ground_in_the_panel() -> void:
-	var m := _map(Campaign.create(1))
-	await _focus(m, 6)
+func test_a_river_cell_names_its_ground_in_the_panel() -> void:
+	var c := Campaign.from_state(Campaign.generated(5, "medium", "humans", 3))
+	var m := _map(c)
+	var cell := Vector2i.ZERO
+	var found := false
+	for y in c.grid.size.y:
+		for x in c.grid.size.x:
+			if c.grid.has(Vector2i(x, y), MapGrid.RIVER):
+				cell = Vector2i(x, y)
+				found = true
+				break
+		if found:
+			break
+	T.ok(found, "the generated map has a river cell")
+	m.focus_on_cell(cell)
 	var chip := m.find_child("Ground", true, false)
 	T.eq(chip.tooltip_text, "River", "the chip reads River")
 	T.ok(InkIcons.has("river"), "a river glyph")

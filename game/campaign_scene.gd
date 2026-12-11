@@ -52,6 +52,11 @@ var _balance: TopBar.Balance
 var _menu: Control
 var _menu_buttons := { }
 var _menu_msg: Label
+var _pass: Control # the "Pass to <faction>" plate between two people's turns (phase D Task 7)
+var _pass_label: Label
+var _pass_button: Button
+var _pass_next := Callable()
+var _last_human := -1 # the last person's faction shown: a pass plate goes up when the next differs
 
 
 ## An ink icon in pen colour on the parchment (the ground of a field battle).
@@ -110,6 +115,7 @@ func _ready() -> void:
 	city_screen.closed.connect(_close_city)
 	_build_flow()
 	_build_menu()
+	_build_pass()
 	if not _apply_waiting_result():
 		_advance()
 	if shot != "":
@@ -137,14 +143,14 @@ func _close_city() -> void:
 func _advance() -> void:
 	_hide_flow()
 	var r := current.advance()
+	var moves: Array = current.take_moves() # the walks of the computer's turns: the map plays them back
 	match r.kind:
 		"turn":
 			SaveGame.save(current.state, "auto", save_dir)
-			show_map()
+			_present_turn(r.faction, moves, false)
 		"battle":
 			SaveGame.save(current.state, "auto", save_dir) # a quit or a crash in the battle comes back to this panel
-			show_map()
-			_show_battle_panel()
+			_present_turn(int(r.get("faction", current.state.current)), moves, true)
 		"over":
 			show_map()
 			var won: bool = r.winner >= 0 and current.state.factions[r.winner].controller == "human"
@@ -160,6 +166,63 @@ func _advance() -> void:
 		_:
 			show_map()
 			map.say("The campaign is over.")
+
+
+## Shows the turn for `faction`: with two or more people a "Pass to <faction>" plate goes up first, so one person never
+## sees the other's fog; then the map opens and the walks of the computer's turns play back.
+func _present_turn(faction: int, moves: Array, battle: bool) -> void:
+	if _needs_pass(faction):
+		_show_pass(faction, func() -> void: _enter_turn(faction, moves, battle))
+	else:
+		_enter_turn(faction, moves, battle)
+
+
+func _enter_turn(faction: int, moves: Array, battle: bool) -> void:
+	show_map()
+	map.play(moves)
+	if battle:
+		_show_battle_panel()
+
+
+## Whether the pass plate must go up before `faction`'s turn: with two or more people, whenever the person who plays it is
+## not the one whose turn was shown last.
+func _needs_pass(faction: int) -> bool:
+	var humans := current.state.factions.filter(
+		func(f: Dictionary) -> bool:
+			return f.controller == "human",
+	).size()
+	if humans < 2:
+		return false
+	var need := _last_human != -1 and _last_human != faction
+	_last_human = faction
+	return need
+
+
+func _show_pass(faction: int, on_ready: Callable) -> void:
+	_pass_next = on_ready
+	_pass_label.text = "Pass to %s" % current.faction_name(faction)
+	_pass.visible = true
+	_pass_button.grab_focus()
+
+
+func _pass_ready() -> void:
+	_pass.visible = false
+	var f := _pass_next
+	_pass_next = Callable()
+	if f.is_valid():
+		f.call()
+
+
+func pass_open() -> bool:
+	return _pass.visible
+
+
+func pass_text() -> String:
+	return _pass_label.text
+
+
+func pass_ready_button() -> Button:
+	return _pass_button
 
 
 ## The pending battle as the person sees it: {kind (text), mine (the faction that is the person's side), city (name
@@ -619,6 +682,30 @@ func _build_menu() -> void:
 	_menu_msg.custom_minimum_size.x = 640
 
 
+## The full-screen "Pass to <faction>" plate between two people's turns (phase D Task 7): opaque, so the other person's fog
+## and armies are never seen. A Ready plate continues.
+func _build_pass() -> void:
+	_pass = ColorRect.new()
+	(_pass as ColorRect).color = Color(0, 0, 0, 1.0)
+	_pass.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pass.theme = UiTheme.make()
+	_pass.visible = false
+	_layer.add_child(_pass)
+	var centre := CenterContainer.new()
+	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pass.add_child(centre)
+	var p := PanelContainer.new()
+	centre.add_child(p)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 18)
+	p.add_child(box)
+	_pass_label = UiTheme.heading(box, "")
+	_pass_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pass_label.add_theme_font_size_override("font_size", 40)
+	_pass_button = UiTheme.button(box, "Ready", Vector2(320, 56))
+	_pass_button.pressed.connect(_pass_ready)
+
+
 ## Slot labels from what is on disk now.
 func _refresh_menu() -> void:
 	var found := { }
@@ -669,8 +756,9 @@ func _quit_to_menu() -> void:
 
 func _shots(prefix: String) -> void:
 	DirAccess.make_dir_recursive_absolute(prefix.get_base_dir())
-	# A prop for the picture only: a Dead army on the road, to see a rough-strength marker.
-	current.add_army(1, 12, { swarm = 663 })
+	var nodes: int = current.map().nodes.size()
+	# A prop for the picture only: a Dead army on a far place, to see a rough-strength marker.
+	current.add_army(1, clampi(12, 0, nodes - 1), { swarm = 663 })
 	map.refresh()
 	await _shot(prefix + "_map.png")
 	await map.scroll_panel_to_end() # the bottom of an own city's list: its buildings
@@ -683,13 +771,14 @@ func _shots(prefix: String) -> void:
 			current.add_army(own, current.state.factions[own].home, { spearman = 10 + i })
 		map.refresh()
 		await _shot(prefix + "_many.png")
-		map.army_pin(current.state.armies[-1].id).pressed.emit()
+		map.select_army(current.state.armies[-1].id)
 		await _shot(prefix + "_many_selected.png")
 		map.selected = -1
 	if "--raise" in OS.get_cmdline_user_args():
 		await _raise_shots(prefix)
-	map.army_pin(current.state.armies[0].id).pressed.emit() # select the army by its banner, as A does
-	map.node_buttons[5].grab_focus()
+	map.select_army(current.state.armies[0].id) # select the army, as a click on it does
+	map.focus_node(clampi(5, 0, nodes - 1))
+	map.preview_to_node(clampi(5, 0, nodes - 1)) # the first click: the march shows, the second would march
 	await _shot(prefix + "_path.png")
 	map.selected = -1
 	var home: Dictionary = current.state.cities[0]
@@ -725,39 +814,46 @@ func _shots(prefix: String) -> void:
 		await _shot("%s_help%d.png" % [prefix, i + 1])
 	map._help.close()
 	var army: Dictionary = current.state.armies[0]
-	army.cell = current.node_cell(7) # a prop for the picture only: the army stands before Vellmoor
-	current.move_army(army.id, current.node_cell(2))
-	# Props for the pictures only: a siege running. The Humans besiege Vellmoor with one ladder built, then two; the
-	# Dead besiege Harrowgate (the Humans' own city), starving, and the Humans sally out of it.
-	current.state.cities[2].siege.ladder_points = CampaignData.LADDER_COST
-	current.state.cities[2].food = 3
-	map.army_pin(army.id).pressed.emit()
-	map.node_buttons[2].grab_focus()
+	# Props for the pictures only: a siege running on a foe city (one ladder built, then two), and one on the Humans'
+	# own city (starving), which they sally out of. A generated map's nodes and cities differ from the hand-made map's,
+	# so the target is picked from the campaign.
+	var target := _foe_city()
+	var target_cell: Vector2i = current.state.cities[target].cell if target >= 0 else current.node_cell(0)
+	army.cell = target_cell
+	army.points = 0.0
+	if target >= 0:
+		_prop_siege(target, current.state.current, army.id, CampaignData.LADDER_COST)
+		current.state.cities[target].food = 3
+	map.select_army(army.id)
+	map.focus_on_cell(target_cell)
 	await _shot(prefix + "_siege_waiting.png")
 	army.points = CampaignData.ARMY_POINTS # a prop: the lone besieger tries to march off, the confirm opens
-	map._activate(7)
+	map._activate(_other_node(target_cell))
 	await _shot(prefix + "_leave_siege.png")
 	map._no.pressed.emit()
-	current.state.cities[2].siege.ladder_points = CampaignData.LADDER_COST * CampaignData.LADDERS_TO_ASSAULT
+	if target >= 0:
+		current.state.cities[target].siege.ladder_points = CampaignData.LADDER_COST * CampaignData.LADDERS_TO_ASSAULT
 	map.refresh()
 	await _shot(prefix + "_siege_ready.png")
-	var raiders := current.add_army(1, 4, { swarm = 300 })
-	current.move_army(raiders, current.node_cell(0))
+	var home_cell: Vector2i = current.state.cities[0].cell
+	var raiders := current.add_army(1, 0, { swarm = 300 })
+	current.state.armies[current.army_index(raiders)].cell = home_cell
+	_prop_siege(0, 1, raiders, 0)
 	current.state.cities[0].food = 0
 	map.selected = -1
 	map.refresh()
-	map.node_buttons[0].grab_focus()
+	map.focus_on_cell(home_cell)
 	await _shot(prefix + "_siege_own.png")
 	map.sally_button().pressed.emit()
 	await _shot(prefix + "_battle_sally.png")
 	current.state.pending_battle = { } # the prop goes away: the assault below is the one fought
 	_hide_flow()
 	if "--battle-panels" in OS.get_cmdline_user_args():
-		# Props for the pictures only: two field battles on the forest stop, a victory and a defeat, with their results.
+		# Props for the pictures only: two field battles, a victory and a defeat, with their results.
 		for won in [true, false]:
-			var ours := current.add_army(0, 5, { recruit = 130, hunter = 18, squire = 8 })
-			current.add_army(1, 4, { swarm = 120, shooter = 24, charger = 10 })
-			current.move_army(ours, current.node_cell(4))
+			var ours := current.add_army(0, clampi(5, 0, nodes - 1), { recruit = 130, hunter = 18, squire = 8 })
+			current.add_army(1, clampi(4, 0, nodes - 1), { swarm = 120, shooter = 24, charger = 10 })
+			current.move_army(ours, current.node_cell(clampi(4, 0, nodes - 1)))
 			_advance()
 			if won:
 				await _shot(prefix + "_battle_field.png")
@@ -773,8 +869,9 @@ func _shots(prefix: String) -> void:
 			_show_summary(_battle_info(), current.apply_result(setup, r))
 			await _shot(prefix + ("_result_victory.png" if won else "_result_defeat.png"))
 			_hide_flow()
-	current.state.cities[2].siege.ladder_points = CampaignData.LADDER_COST * CampaignData.LADDERS_TO_ASSAULT
-	current.assault(2) # the prop: the besiegers storm at once
+	if target >= 0:
+		current.state.cities[target].siege.ladder_points = CampaignData.LADDER_COST * CampaignData.LADDERS_TO_ASSAULT
+		current.assault(target) # the prop: the besiegers storm at once
 	_advance()
 	await _shot(prefix + "_battle.png")
 	for a in OS.get_cmdline_user_args():
@@ -782,6 +879,33 @@ func _shots(prefix: String) -> void:
 			_fight() # Battle reads --shot itself
 			return
 	get_tree().quit()
+
+
+## A city of another faction (or nobody's) for the shot props, -1 when there is none.
+func _foe_city() -> int:
+	for i in current.state.cities.size():
+		if current.state.cities[i].owner != current.state.current:
+			return i
+	return -1
+
+
+## A map node whose cell is not `cell`, for a march in the shot props.
+func _other_node(cell: Vector2i) -> int:
+	for n in current.map().nodes.size():
+		if current.node_cell(n) != cell:
+			return n
+	return 0
+
+
+## A prop for the pictures only: `city` appears besieged by `faction` with `army` and `ladders` built.
+func _prop_siege(city: int, faction: int, army: int, ladders: int) -> void:
+	current.state.cities[city].siege = {
+		faction = faction,
+		armies = [army],
+		turns = 0,
+		ladder_points = ladders,
+		men = Regiments.men(current.state.armies[current.army_index(army)].regiments),
+	}
 
 
 ## `--raise` (phase 4 Task 2): the town panel after raising an army (_raise_panel.png) and its army picker open

@@ -33,7 +33,7 @@ func _initialize() -> void:
 		await process_frame
 	if select:
 		var c: Campaign = CampaignScene.current
-		scene.map.army_pin(c.state.armies[0].id).pressed.emit()
+		scene.map.select_army(c.state.armies[0].id)
 		await process_frame
 	await RenderingServer.frame_post_draw
 	DirAccess.make_dir_recursive_absolute(out.get_base_dir())

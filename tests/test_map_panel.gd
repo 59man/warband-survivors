@@ -36,7 +36,7 @@ func _map(c: Campaign) -> MapScreen:
 
 
 func _focus(m: MapScreen, node: int) -> void:
-	m.node_buttons[node].grab_focus()
+	m.focus_node(node)
 	await tree.process_frame
 
 
@@ -96,7 +96,7 @@ func test_headings_of_an_army_and_of_a_road() -> void:
 	T.eq(m.headings(), PackedStringArray(["Army"]), "another faction's army on a road")
 	await _focus(m, 5)
 	T.eq(m.headings(), PackedStringArray(), "an empty road has no section")
-	m.army_pin(c.state.armies[0].id).pressed.emit()
+	m.select_army(c.state.armies[0].id)
 	await tree.process_frame
 	T.eq(m.headings(), PackedStringArray(["Army"]), "the selected army shows while another place is focused")
 
@@ -211,7 +211,8 @@ func test_the_map_fills_the_bottom_strip() -> void:
 	var m := _map(Campaign.create(1))
 	var bar := m.find_child("TopBar", true, false) as Control
 	T.ok(bar.get_global_rect().end.y <= MapScreen.MAP_RECT.position.y, "the bar is above the map")
-	for n in m.node_buttons.size():
+	for n in CampaignData.MAP.nodes.size():
+		m.focus_node(n)
 		T.ok(MapScreen.MAP_RECT.has_point(m.node_pos(n)), "node %d on the map" % n)
 
 
@@ -255,7 +256,7 @@ func test_the_siege_lines_are_in_view_without_scrolling() -> void:
 	for case: Array in [[_besieging(), TOWN, false], [_besieging(), TOWN, true], [d, HOME, false]]:
 		var m := _map(case[0])
 		if case[2]:
-			m.army_pin(0).pressed.emit()
+			m.select_army(0)
 		await _focus(m, case[1])
 		await tree.process_frame
 		T.ok("Siege" in m.headings(), "siege shows")
