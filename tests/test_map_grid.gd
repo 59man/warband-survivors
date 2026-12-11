@@ -3,6 +3,7 @@ extends RefCounted
 ## paths over ground costs, its crossings and its circles. Every expectation is checked by this file's own code.
 
 const SEEDS := 20
+const SEEDS_NEAR := 50
 
 
 func test_same_map_same_grid() -> void:
@@ -113,6 +114,42 @@ func test_fixed_map_rasterises() -> void:
 			g.cell_of(m.nodes[road[1]].pos),
 		)
 		T.ok(not cells.is_empty(), "the fixed map's road %s is walkable" % [road])
+
+
+## The nearest town's march must be about two turns: turns = path_cost / ARMY_POINTS. Over 50 seeds per size the
+## median of every town's nearest-town turns sits in [1.6, 2.4] and no nearest town is under 1.0 turn away.
+func test_towns_about_two_turns_apart() -> void:
+	for size: String in CampaignData.MAP_SIZES:
+		var factions: int = CampaignData.MAP_SIZES[size].factions[1]
+		var turns: Array[float] = []
+		for s in SEEDS_NEAR:
+			var m := MapGen.make(s + 1, size, factions)
+			var g := MapGrid.of(m)
+			for town in m.nodes.size():
+				var nearest := INF
+				for other in m.nodes.size():
+					if other == town:
+						continue
+					var cost := g.path_cost(
+						g.path(g.town_cell(m, town), g.town_cell(m, other))
+					)
+					nearest = minf(nearest, cost / CampaignData.ARMY_POINTS)
+				T.ok(nearest >= 1.0, "%s seed %d: town %d is %.2f turns from its nearest town" % [size, s + 1, town, nearest])
+				turns.append(nearest)
+		var med := _median(turns)
+		print("MAPGRID %s nearest-town turns median=%.2f min=%.2f" % [size, med, turns.min()])
+		T.ok(med >= 1.6 and med <= 2.4, "%s: median nearest-town turns %.2f is not in 1.6..2.4" % [size, med])
+
+
+func _median(values: Array[float]) -> float:
+	if values.is_empty():
+		return 0.0
+	var sorted := values.duplicate()
+	sorted.sort()
+	var n := sorted.size()
+	if n % 2 == 1:
+		return sorted[n / 2]
+	return (sorted[n / 2 - 1] + sorted[n / 2]) * 0.5
 
 
 func test_grid_build_time() -> void:

@@ -41,8 +41,11 @@ peak=$(grep -o 'peak_units=[0-9]*' <<<"$last_stand_line" | cut -d= -f2)
 # field must deploy both armies in full (battle size 1 = 1001 units at t = 0)
 peak=$(grep -o 'peak_units=[0-9]*' <<<"$field_line" | cut -d= -f2)
 [ "${peak:-0}" -ge 1000 ] || { echo "BATTLE FAIL: field peak_units=$peak < 1000"; exit 1; }
-# a whole scripted campaign (a bot for the person, the computer for the rest) must end without a script error
-out=$(godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1 2>&1) || { echo "$out"; echo "CAMPAIGN FAIL"; exit 1; }
-if grep -q "SCRIPT ERROR" <<<"$out"; then echo "$out"; echo "CAMPAIGN FAIL: SCRIPT ERROR"; exit 1; fi
-grep "^CAMPAIGN seed=1 " <<<"$out" || { echo "$out"; echo "CAMPAIGN FAIL: no line"; exit 1; }
-grep -q "^CAMPAIGN_NODES seed=1 hostile_shared=0 field=[0-9]*$" <<<"$out" || { echo "$out"; echo "CAMPAIGN FAIL: hostile armies shared a node"; exit 1; }
+# a whole scripted campaign (a bot for the person, the computer for the rest) must end without a script error, on every
+# map size (phase D Task 8)
+for size in small medium large; do
+	out=$(godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1 --size="$size" 2>&1) || { echo "$out"; echo "CAMPAIGN FAIL: $size"; exit 1; }
+	if grep -q "SCRIPT ERROR" <<<"$out"; then echo "$out"; echo "CAMPAIGN FAIL: SCRIPT ERROR ($size)"; exit 1; fi
+	grep "^CAMPAIGN seed=1 " <<<"$out" || { echo "$out"; echo "CAMPAIGN FAIL: no line ($size)"; exit 1; }
+	if ! grep -q "^CAMPAIGN_NODES seed=1 hostile_shared=0 field=[0-9]*$" <<<"$out"; then echo "$out"; echo "CAMPAIGN FAIL: hostile armies shared a cell ($size)"; exit 1; fi
+done

@@ -219,6 +219,13 @@ func focus_on_cell(cell: Vector2i) -> void:
 	refresh()
 
 
+## Points the camera at a map-units spot without rebuilding the view (the `--map-perf` pan; the fog, towns and armies
+## stay as they are). Does nothing before the view is built.
+func pan_to(p: Vector2) -> void:
+	if _rig != null:
+		_rig.focus = p
+
+
 ## The screen point (this control's coordinates) the map cell `cell` is drawn at.
 func screen_of(cell: Vector2i) -> Vector2:
 	return node_pos_at(c.grid.centre(cell))

@@ -186,7 +186,7 @@ func test_new_foe_in_sight_stops_march() -> void:
 	var a0 := _west_cell(c)
 	var start := Vector2i(a0.x + 30, a0.y) # far from the home, so the foe is not seen by a city either
 	var mover := _army(c, 0, start)
-	var foe := _army(c, 1, Vector2i(start.x + 7, start.y)) # 7 cells: out of sight (SIGHT.army 6)
+	var foe := _army(c, 1, Vector2i(start.x + int(CampaignData.SIGHT.army) + 1, start.y)) # one past sight: unseen
 	var target := Vector2i(start.x + 12, start.y)
 	T.ok(not c.sees_army(0, foe), "the foe starts unseen")
 	_at(c, mover).points = CampaignData.ARMY_POINTS * 20.0

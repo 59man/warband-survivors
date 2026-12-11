@@ -358,10 +358,18 @@ static func _besiege(c: Campaign, id: int, city: int, stormed: Array[int]) -> vo
 	var s := c.siege_of(city)
 	var a: Dictionary = c.state.armies[c.army_index(id)]
 	var units := _pool(c, s.armies)
-	if Campaign.men(units) < s.get("men", 0) * CampaignData.AI.give_up_share:
+	if (
+		Campaign.men(units) < s.get("men", 0) * CampaignData.AI.give_up_share
+		or int(s.get("turns", 0)) >= CampaignData.AI.siege_max_turns
+	):
 		var home := _nearest_own_city(c, a.faction, a.cell)
 		if home >= 0 and a.points > 0.0:
 			c.move_to_node(id, c.state.cities[home].node)
+		if c.besieged_city(id) >= 0 and c.can_assault(city) and city not in stormed:
+			# Held ground blocked the retreat (a foe army beside the city), so the worn army cannot march off: it storms to
+			# end the siege rather than sit out a stall (phase D Task 8).
+			stormed.append(city)
+			c.assault(city)
 		return
 	if city in stormed or not c.can_assault(city):
 		return

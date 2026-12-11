@@ -4,7 +4,8 @@ extends SceneTree
 ##   --out=build/shots/map3d.png --size=large --seed=5 [--fog]
 ## Builds a generated campaign map (small | medium | large), a MapView, a camera at the battle camera's 55 degree tilt
 ## looking at the middle, the map's towns and armies; --fog shows the fog of a fake sight circle round the first town.
-## Saves the PNG and prints its mean brightness (a black frame is a failure).
+## Saves the PNG and prints its mean brightness (a black frame is a failure), plus a `MAP3D build_ms=.. draw_calls=..`
+## line (the headless proxy for tools/perf_game.sh's map pass, phase D Task 8).
 
 
 func _initialize() -> void:
@@ -27,7 +28,9 @@ func _initialize() -> void:
 	var grid := camp.grid
 	var view := MapView.new()
 	root.add_child(view)
+	var t0 := Time.get_ticks_usec()
 	view.build(grid)
+	var build_ms := (Time.get_ticks_usec() - t0) / 1000.0
 	var towns: Array[Dictionary] = []
 	for i in camp.state.cities.size():
 		var ct: Dictionary = camp.state.cities[i]
@@ -74,6 +77,10 @@ func _initialize() -> void:
 	for i in 4:
 		await process_frame
 	await RenderingServer.frame_post_draw
+	var draw_calls := RenderingServer.get_rendering_info(
+		RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME
+	)
+	print("MAP3D build_ms=%.1f draw_calls=%d" % [build_ms, draw_calls])
 	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
 	var img := root.get_texture().get_image()
 	var err := img.save_png(out)

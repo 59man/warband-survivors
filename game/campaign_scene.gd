@@ -23,6 +23,8 @@ const SLOT_ROWS: Array[String] = ["slot1", "slot2", "slot3"]
 const ROW_CARDS := 10 # regiments a side shows as full cards (one row); more shrink to compact cards
 const MAX_CARDS := 28 # regiments a side shows as cards (two rows of compact ones); more share a card per type
 const CARDS_WIDTH := 800.0 # a row of cards wraps at this width
+const PERF_FILE := "res://build/perf/game.txt" # same file the battle's --measure appends to
+const MAP_PERF_WARMUP := 2.0 # seconds of panning skipped before --map-perf records
 
 static var current: Campaign
 static var save_dir := SaveGame.DIR
@@ -57,6 +59,10 @@ var _pass_label: Label
 var _pass_button: Button
 var _pass_next := Callable()
 var _last_human := -1 # the last person's faction shown: a pass plate goes up when the next differs
+var _map_perf := 0.0 # --map-perf seconds (phase D Task 8's frame-rate pass), 0 = off
+var _map_perf_t := 0.0 # seconds panning since the scene opened
+var _map_perf_total := 0.0 # seconds recorded once past the warm-up
+var _map_perf_frames := PackedFloat32Array()
 
 
 ## An ink icon in pen colour on the parchment (the ground of a field battle).
@@ -94,8 +100,16 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--campaign-shot="):
 			shot = a.get_slice("=", 1)
+		elif a.begins_with("--map-perf="):
+			_map_perf = float(a.get_slice("=", 1))
+		elif a == "--vsync=off":
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+			Engine.max_fps = 0
 	if shot != "":
 		save_dir = SHOT_SAVES
+	set_process(false) # _process is only the --map-perf dev aid
+	if _map_perf > 0.0:
+		set_process(true)
 	ui_sound = UiSound.new()
 	add_child(ui_sound)
 	if current == null:
@@ -120,6 +134,69 @@ func _ready() -> void:
 		_advance()
 	if shot != "":
 		_shots.call_deferred(shot)
+
+
+## Dev aid: `--map-perf=<s>` pans the map camera for <s> seconds (after MAP_PERF_WARMUP) and prints one `PERF map` line,
+## then quits. The owner runs it (tools/perf_game.sh); the headless proxy is tests/render_map3d_shot.gd.
+func _process(delta: float) -> void:
+	if _map_perf <= 0.0:
+		return
+	_map_perf_t += delta
+	_map_perf_pan(_map_perf_t)
+	if _map_perf_t < MAP_PERF_WARMUP:
+		return
+	_map_perf_frames.append(delta)
+	_map_perf_total += delta
+	if _map_perf_total >= _map_perf:
+		_finish_map_perf()
+
+
+## Pans the camera in a slow circle round the map centre at a radius that keeps land, towns and fog in frame.
+func _map_perf_pan(t: float) -> void:
+	if map == null or map.c == null or map.c.grid == null:
+		return
+	var g: MapGrid = map.c.grid
+	var centre := g.origin + Vector2(g.size) * CampaignData.MAP_CELL * 0.5
+	var span := maxf(float(g.size.x), float(g.size.y)) * CampaignData.MAP_CELL
+	map.pan_to(centre + Vector2(cos(t * 0.5), sin(t * 0.5)) * (span * 0.3))
+
+
+func _finish_map_perf() -> void:
+	var sorted := _map_perf_frames.duplicate()
+	sorted.sort()
+	var n := sorted.size()
+	_map_perf = 0.0
+	if n == 0:
+		get_tree().quit()
+		return
+	var p99 := sorted[mini(n - 1, floori(n * 0.99))]
+	var worst := maxi(1, floori(n * 0.01)) # the slowest 1 % of frames
+	var worst_sum := 0.0
+	for i in worst:
+		worst_sum += sorted[n - 1 - i]
+	var draws := RenderingServer.get_rendering_info(
+		RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME
+	)
+	var line := (
+		"PERF map size=large seconds=%.1f avg_fps=%.1f p99_ms=%.2f low1_fps=%.1f draw_calls=%d"
+		% [
+			_map_perf_total,
+			n / maxf(_map_perf_total, 0.001),
+			p99 * 1000.0,
+			worst / maxf(worst_sum, 0.001),
+			draws,
+		]
+	)
+	print(line)
+	DirAccess.make_dir_recursive_absolute(PERF_FILE.get_base_dir())
+	var f := FileAccess.open(
+		PERF_FILE,
+		FileAccess.READ_WRITE if FileAccess.file_exists(PERF_FILE) else FileAccess.WRITE,
+	)
+	if f != null:
+		f.seek_end()
+		f.store_line(line)
+	get_tree().quit()
 
 
 func show_map() -> void:

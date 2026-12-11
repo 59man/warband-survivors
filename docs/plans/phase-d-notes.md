@@ -460,3 +460,126 @@ Buildings), `test_headings_of_an_army_and_of_a_road` and `test_army_tooltip_does
 in the Humans' sight first (`_watch`); new `test_the_panel_shows_only_what_the_viewer_knows`. Task 5 merged in first
 (d63d681) for `city_seen`. `--only=map` 103, `--only=map_panel` 15, `--only=map_screen` 24, `--only=attack` 16,
 `--only=help` 20, `--only=no_key_hints` 7, `--only=save` 5, `--only=campaign_flow` 15 passed, 0 failed.
+
+## Task 8: Numbers and the whole campaign on every size
+
+Done as written, with these differences from the plan:
+
+- **`MAP_SIZES.small.cities` 6 -> 7.** The new `test_towns_about_two_turns_apart` measures the median turns
+  (`path cost / ARMY_POINTS`) from a town to its nearest town over 50 seeds per size; Task 1's 6 small towns gave a
+  median of 2.71 turns, over the 2.4 ceiling. Seven gives 2.30. medium 1.93 and large 2.17 were already in range.
+- **`SIGHT` 6/8 -> 8/10.** The computer's exploring army was too slow to find a town: on small seed 1 it first took one
+  on turn 39. The sight rule is the same for a person and the computer, so the fog rule holds. Now every size and seed
+  takes a town before turn 30.
+- **`AI.siege_max_turns := 4` (new) and a `_besiege` rule.** Phase D makes a siege the normal way to take a walled home,
+  and untuned one ran 20-27 rounds: a besieger that could not win waited, and its give-up could not march it home (a foe
+  army beside the city held the ground, so `move_to_node` did not move it). `_besiege` now lifts a siege after four
+  rounds, and a besieger that gives up but cannot march off storms the city. `AI.give_up_share` stays 0.5.
+- **`tests/scripted_campaign.gd` prints the siege lengths.** `CAMPAIGN_MAP` gains `neutral_t30`, `first_take`,
+  `siege_median`, `siege_max` and `sieges` (from the siege's own `turns`; a lift-and-return counts as separate sieges).
+  The pre-phase-D numbers came from `build/main_campaign_probe.gd` (a copy of the script) run against the main checkout
+  with `--path`.
+- **`tools/perf_game.sh` map pass; `tests/render_map3d_shot.gd` `MAP3D` line.** A dev aid `-- --map-perf=<s>` starts a
+  large generated campaign and pans the map camera for `<s>` seconds, then prints one `PERF map ...` line and quits
+  (`game/main_menu.gd`, `game/campaign_scene.gd`, `ui/map_screen.gd` `pan_to`).
+
+**Town spacing** (`test_towns_about_two_turns_apart`, 50 seeds per size): medians small 2.30, medium 1.93, large 2.17;
+minima small 1.79, medium 1.42, large 1.72. All in [1.6, 2.4], none under 1.0.
+
+**Neutral towns at the start of a map:** before (main) small 6, medium 9, large 16; after small 5, medium 6, large 10
+(fewer on every size).
+
+**First turn a computer faction took a town** (before -> after), seeds 1-3:
+
+| size | before | after |
+|---|---|---|
+| small | 2, 2, 2 | 27, 6, 7 |
+| medium | 2, 2, 2 | 5, 5, 4 |
+| large | 2, 2, 2 | 7, 5, 5 |
+
+**Neutral towns at turns 30/40/60** ("-" = the campaign ended before that turn):
+
+| size | seed | before t30/t40/t60 | after t30/t40/t60 |
+|---|---|---|---|
+| small | 1 | 0/0/- | 3/3/1 |
+| small | 2 | 3/-/- | 4/3/0 |
+| small | 3 | 1/0/- | 4/2/0 |
+| medium | 1 | 1/0/- | 3/1/0 |
+| medium | 2 | 1/0/- | 3/2/1 |
+| medium | 3 | 1/0/- | 2/1/0 |
+| large | 1 | 2/2/- | 5/3/2 |
+| large | 2 | 3/0/- | 4/3/2 |
+| large | 3 | -/-/- | 3/3/0 |
+
+**Siege length** (median / longest siege rounds per size, from the runs' `siege_median`/`siege_max`):
+
+| size | before median (longest) | after median (longest) | before + 2 |
+|---|---|---|---|
+| small | 6 (6) | 4 (4) | 8 |
+| medium | 0 (0) | 1 (4) | 2 |
+| large | 2 (11) | 5 (7) | 4 |
+
+small and medium meet "no war stalls"; large is 5 against 4 (one computer siege ran 7 rounds, its turn cut short by a
+battle before the cap could lift it). The longest siege fell from 27 (phase D untuned) and 11 (main) to 7.
+
+**Every result line.**
+
+- parse checks clean: `campaign/campaign_ai.gd`, `data/campaign_data.gd`, `game/campaign_scene.gd`,
+  `game/main_menu.gd`, `ui/map_screen.gd`, `tests/render_map3d_shot.gd`, `tests/scripted_campaign.gd`,
+  `tests/test_campaign_contact.gd`, `tests/test_fog.gd`, `tests/test_map_grid.gd`.
+- `--only=map_grid`: `MAPGRID small nearest-town turns median=2.30 min=1.79`,
+  `MAPGRID medium nearest-town turns median=1.93 min=1.42`, `MAPGRID large nearest-town turns median=2.17 min=1.72`,
+  `TESTS passed=10 failed=0`.
+- `--only=fog`: `TESTS passed=14 failed=0`.
+- `--only=generated`: `TESTS passed=9 failed=0`.
+- `--only=campaign`: `TESTS passed=179 failed=0`.
+- `--only=ai`: `TESTS passed=289 failed=0`.
+- scripted campaign, seeds 1-3 on small, medium and large (after). Each ends with a `CAMPAIGN` line, no `SCRIPT ERROR`:
+  - small seed=1: `CAMPAIGN seed=1 turns=76 result=loss battles=2 fought=1 calculated=1 cities=1,1,1,1,1,1,1 winner=1 changes=6 took=humans:0,dead:6 recruited=humans:16,dead:3848`
+  - small seed=2: `CAMPAIGN seed=2 turns=81 result=none battles=0 fought=0 calculated=0 cities=0,1,1,1,1,1,1 winner=-1 changes=5 took=humans:0,dead:5 recruited=humans:16,dead:3900`
+  - small seed=3: `CAMPAIGN seed=3 turns=76 result=loss battles=2 fought=1 calculated=1 cities=1,1,1,1,1,1,1 winner=1 changes=6 took=humans:0,dead:6 recruited=humans:12,dead:3260`
+  - medium seed=1: `CAMPAIGN seed=1 turns=81 result=none battles=0 fought=0 calculated=0 cities=0,1,2,2,2,1,1,1,1 winner=-1 changes=39 took=humans:0,dead:20,dead:19 recruited=humans:16,dead:3120,dead:3636`
+  - medium seed=2: `CAMPAIGN seed=2 turns=81 result=none battles=0 fought=0 calculated=0 cities=0,1,2,1,-1,1,1,1,1 winner=-1 changes=38 took=humans:0,dead:21,dead:17 recruited=humans:16,dead:4608,dead:1164`
+  - medium seed=3: `CAMPAIGN seed=3 turns=81 result=none battles=0 fought=0 calculated=0 cities=0,1,2,2,1,1,1,1,1 winner=-1 changes=47 took=humans:0,dead:24,dead:23 recruited=humans:16,dead:4136,dead:2432`
+  - large seed=1: `CAMPAIGN seed=1 turns=81 result=none battles=0 fought=0 calculated=0 cities=0,1,2,3,2,2,-1,1,1,1,3,1,1,2 winner=-1 changes=74 took=humans:0,dead:30,dead:22,humans:22 recruited=humans:16,dead:4380,dead:2644,humans:1204`
+  - large seed=2: `CAMPAIGN seed=2 turns=81 result=none battles=0 fought=0 calculated=0 cities=0,1,2,3,-1,3,3,-1,2,3,1,1,2,2 winner=-1 changes=57 took=humans:0,dead:17,dead:18,humans:22 recruited=humans:16,dead:1656,dead:4328,humans:2276`
+  - large seed=3: `CAMPAIGN seed=3 turns=81 result=none battles=0 fought=0 calculated=0 cities=0,1,2,3,3,2,2,2,3,3,2,1,2,1 winner=-1 changes=69 took=humans:0,dead:24,dead:20,humans:25 recruited=humans:16,dead:2336,dead:5580,humans:1472`
+- 3D map shot (`tests/render_map3d_shot.gd -- --size=large --seed=5 --fog` under xvfb):
+  `MAP3D build_ms=125.4 draw_calls=232`, `SHOT build/shots/map3d.png err=0 mean=0.396`.
+- `--map-perf=3 --map=large` under xvfb (smoke test only):
+  `PERF map size=large seconds=3.0 avg_fps=43.7 p99_ms=32.80 low1_fps=29.8 draw_calls=390`.
+- The full `tools/selfcheck.sh` was not run (the owner asked not to). Changes are left in the working tree, not
+  committed.
+
+**Raw `CAMPAIGN_MAP` / `CAMPAIGN_SIEGE` lines** (before = main, after = the tuned worktree):
+
+before:
+```
+CAMPAIGN_MAP seed=1 size=small map_seed=1 factions=2 turn=40 winner=1 cities_turn30=-1:0,f0:1,f1:7 cities_end=-1:0,f0:0,f1:8 neutral_t30=0 neutral_t40=0 neutral_t60=- first_take=2 first_attack=25 siege_median=0 siege_max=0 sieges=1 changes_after30=5 first_out=40
+CAMPAIGN_MAP seed=2 size=small map_seed=2 factions=2 turn=30 winner=0 cities_turn30=-1:3,f0:4,f1:1 cities_end=-1:3,f0:5,f1:0 neutral_t30=3 neutral_t40=- neutral_t60=- first_take=2 first_attack=-1 siege_median=6 siege_max=6 sieges=1 changes_after30=0 first_out=30
+CAMPAIGN_MAP seed=3 size=small map_seed=3 factions=2 turn=55 winner=1 cities_turn30=-1:1,f0:3,f1:4 cities_end=-1:0,f0:2,f1:6 neutral_t30=1 neutral_t40=0 neutral_t60=- first_take=2 first_attack=43 siege_median=6 siege_max=6 sieges=2 changes_after30=9 first_out=-1
+CAMPAIGN_MAP seed=1 size=medium map_seed=1 factions=3 turn=41 winner=2 cities_turn30=-1:1,f0:2,f1:1,f2:8 cities_end=-1:0,f0:0,f1:2,f2:10 neutral_t30=1 neutral_t40=0 neutral_t60=- first_take=2 first_attack=3 siege_median=0 siege_max=0 sieges=1 changes_after30=8 first_out=41
+CAMPAIGN_MAP seed=2 size=medium map_seed=2 factions=3 turn=45 winner=2 cities_turn30=-1:1,f0:4,f1:1,f2:6 cities_end=-1:0,f0:0,f1:1,f2:11 neutral_t30=1 neutral_t40=0 neutral_t60=- first_take=2 first_attack=3 siege_median=0 siege_max=0 sieges=2 changes_after30=13 first_out=45
+CAMPAIGN_MAP seed=3 size=medium map_seed=3 factions=3 turn=50 winner=2 cities_turn30=-1:1,f0:3,f1:1,f2:7 cities_end=-1:0,f0:0,f1:0,f2:12 neutral_t30=1 neutral_t40=0 neutral_t60=- first_take=2 first_attack=3 siege_median=0 siege_max=0 sieges=1 changes_after30=23 first_out=44
+CAMPAIGN_MAP seed=1 size=large map_seed=1 factions=4 turn=51 winner=3 cities_turn30=-1:2,f0:4,f1:2,f2:2,f3:10 cities_end=-1:0,f0:1,f1:0,f2:0,f3:19 neutral_t30=2 neutral_t40=2 neutral_t60=- first_take=2 first_attack=15 siege_median=2 siege_max=11 sieges=3 changes_after30=31 first_out=44
+CAMPAIGN_MAP seed=2 size=large map_seed=2 factions=4 turn=53 winner=3 cities_turn30=-1:3,f0:2,f1:4,f2:0,f3:11 cities_end=-1:0,f0:0,f1:0,f2:0,f3:20 neutral_t30=3 neutral_t40=0 neutral_t60=- first_take=2 first_attack=5 siege_median=2 siege_max=5 sieges=3 changes_after30=25 first_out=23
+CAMPAIGN_MAP seed=3 size=large map_seed=3 factions=4 turn=28 winner=3 cities_turn30=- cities_end=-1:0,f0:0,f1:3,f2:1,f3:16 neutral_t30=- neutral_t40=- neutral_t60=- first_take=2 first_attack=7 siege_median=3 siege_max=3 sieges=1 changes_after30=0 first_out=28
+CAMPAIGN_SIEGE sieges/assaults/sallies/starved: small 1/1/0/0, 1/1/0/0, 2/2/0/0; medium 1/1/0/0, 3/1/1/0, 2/2/0/0; large 3/3/0/0, 3/3/0/0, 1/1/0/0
+```
+
+after:
+```
+CAMPAIGN_MAP seed=1 size=small map_seed=1 factions=2 turn=76 winner=1 cities_turn30=-1:3,f0:1,f1:3 cities_end=-1:0,f0:0,f1:7 neutral_t30=3 neutral_t40=3 neutral_t60=1 first_take=27 first_attack=57 siege_median=4 siege_max=4 sieges=2 changes_after30=4 first_out=76
+CAMPAIGN_MAP seed=2 size=small map_seed=2 factions=2 turn=81 winner=-1 cities_turn30=-1:4,f0:1,f1:2 cities_end=-1:0,f0:1,f1:6 neutral_t30=4 neutral_t40=3 neutral_t60=0 first_take=6 first_attack=81 siege_median=-1 siege_max=-1 sieges=0 changes_after30=4 first_out=-1
+CAMPAIGN_MAP seed=3 size=small map_seed=3 factions=2 turn=76 winner=1 cities_turn30=-1:4,f0:1,f1:2 cities_end=-1:0,f0:0,f1:7 neutral_t30=4 neutral_t40=2 neutral_t60=0 first_take=7 first_attack=54 siege_median=4 siege_max=4 sieges=2 changes_after30=5 first_out=76
+CAMPAIGN_MAP seed=1 size=medium map_seed=1 factions=3 turn=81 winner=-1 cities_turn30=-1:3,f0:1,f1:2,f2:3 cities_end=-1:0,f0:1,f1:5,f2:3 neutral_t30=3 neutral_t40=1 neutral_t60=0 first_take=5 first_attack=27 siege_median=-1 siege_max=-1 sieges=0 changes_after30=35 first_out=-1
+CAMPAIGN_MAP seed=2 size=medium map_seed=2 factions=3 turn=81 winner=-1 cities_turn30=-1:3,f0:1,f1:4,f2:1 cities_end=-1:1,f0:1,f1:6,f2:1 neutral_t30=3 neutral_t40=2 neutral_t60=1 first_take=5 first_attack=10 siege_median=1 siege_max=4 sieges=3 changes_after30=26 first_out=-1
+CAMPAIGN_MAP seed=3 size=medium map_seed=3 factions=3 turn=81 winner=-1 cities_turn30=-1:2,f0:1,f1:3,f2:3 cities_end=-1:0,f0:1,f1:6,f2:2 neutral_t30=2 neutral_t40=1 neutral_t60=0 first_take=4 first_attack=26 siege_median=-1 siege_max=-1 sieges=0 changes_after30=42 first_out=-1
+CAMPAIGN_MAP seed=1 size=large map_seed=1 factions=4 turn=81 winner=-1 cities_turn30=-1:5,f0:1,f1:4,f2:2,f3:2 cities_end=-1:1,f0:1,f1:6,f2:4,f3:2 neutral_t30=5 neutral_t40=3 neutral_t60=2 first_take=7 first_attack=19 siege_median=5 siege_max=7 sieges=3 changes_after30=64 first_out=-1
+CAMPAIGN_MAP seed=2 size=large map_seed=2 factions=4 turn=81 winner=-1 cities_turn30=-1:4,f0:1,f1:2,f2:3,f3:4 cities_end=-1:2,f0:1,f1:3,f2:4,f3:4 neutral_t30=4 neutral_t40=3 neutral_t60=2 first_take=5 first_attack=13 siege_median=-1 siege_max=-1 sieges=0 changes_after30=43 first_out=-1
+CAMPAIGN_MAP seed=3 size=large map_seed=3 factions=4 turn=81 winner=-1 cities_turn30=-1:3,f0:1,f1:5,f2:3,f3:2 cities_end=-1:0,f0:1,f1:3,f2:6,f3:4 neutral_t30=3 neutral_t40=3 neutral_t60=0 first_take=5 first_attack=13 siege_median=-1 siege_max=-1 sieges=0 changes_after30=53 first_out=-1
+CAMPAIGN_SIEGE sieges/assaults/sallies/starved: small 2/2/0/0, 1/0/0/0, 2/2/0/0; medium 1/0/0/0, 3/2/1/0, 0/0/0/0; large 3/2/1/0, 0/0/0/0, 0/0/0/0
+```
+
+The untuned phase-D run (before Task 8's siege tuning) had siege medians small 0, medium 5, large 10 with maxima 0, 20
+and 27 (`build/measure_after.txt`); the tuned run is above.

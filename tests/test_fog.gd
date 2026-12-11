@@ -35,10 +35,14 @@ func _open() -> Campaign:
 	return Campaign.from_state(s)
 
 
-## A bare map (no cities) with a chosen ground at its only node, so sight over terrain can be told apart.
+## A bare map (no cities) with a chosen ground at its first node, so sight over terrain can be told apart. A second far
+## node widens the grid, so sight farther than the one-node 8-cell margin can be tested.
 func _bare(ground: String) -> Campaign:
 	var m := {
-		nodes = [{ pos = Vector2(500, 300), city = "", ground = ground }],
+		nodes = [
+			{ pos = Vector2(500, 300), city = "", ground = ground },
+			{ pos = Vector2(2500, 300), city = "", ground = "plain" },
+		],
 		roads = [],
 		rivers = [],
 	}
@@ -122,20 +126,21 @@ func test_army_out_of_sight_not_seen() -> void:
 
 # ---- terrain widens sight ----
 
-## Hills see farther than plain: a cell seven away is seen from hills (SIGHT.army + 2) but not from plain.
+## Hills see farther than plain: a cell one beyond SIGHT.army away is seen from hills (SIGHT.army + 2) but not from plain.
 func test_hills_see_farther() -> void:
+	var far := int(CampaignData.SIGHT.army) + 1
 	var hill := _bare("hills")
 	var h0 := hill.grid.town_cell(hill.map(), 0)
 	T.eq(hill.grid.ground_at(h0), "hills", "the viewer stands on hills")
 	_army(hill, 0, h0)
-	var hfoe := _army(hill, 1, Vector2i(h0.x + 7, h0.y))
-	T.ok(hill.sees_army(0, hfoe), "hills see seven cells")
+	var hfoe := _army(hill, 1, Vector2i(h0.x + far, h0.y))
+	T.ok(hill.sees_army(0, hfoe), "hills see %d cells" % far)
 	var plain := _bare("plain")
 	var p0 := plain.grid.town_cell(plain.map(), 0)
 	T.eq(plain.grid.ground_at(p0), "plain", "the plain viewer stands on plain")
 	_army(plain, 0, p0)
-	var pfoe := _army(plain, 1, Vector2i(p0.x + 7, p0.y))
-	T.ok(not plain.sees_army(0, pfoe), "plain does not see seven cells")
+	var pfoe := _army(plain, 1, Vector2i(p0.x + far, p0.y))
+	T.ok(not plain.sees_army(0, pfoe), "plain does not see %d cells" % far)
 
 
 # ---- remembered towns ----

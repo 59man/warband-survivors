@@ -22,7 +22,7 @@ const ARMY_POINTS := 8.0 # movement points per turn (CampaignData.MAP_TERRAIN co
 const JOIN_REACH := 2
 ## How far a faction sees from its own armies and towns, in cells (Campaign.in_sight, through Campaign.sees_army); the
 ## ground at the viewer adds its MAP_TERRAIN `sight` (hills farther, forest less).
-const SIGHT := { army = 6.0, town = 8.0 }
+const SIGHT := { army = 8.0, town = 10.0 }
 ## Turns a computer faction keeps a foe army in mind after it leaves sight (CampaignAI): it may still march at where it
 ## was seen, no longer.
 const AI_MEMORY := 2
@@ -350,7 +350,7 @@ const MAP_TERRAIN := {
 const MAP_SIZES := {
 	"small": {
 		name = "Small",
-		cities = 6,
+		cities = 7,
 		rect = Vector2(1000, 600),
 		city_gap = 200.0,
 		rivers = 1,
@@ -499,4 +499,7 @@ const AI := {
 	assault_odds = 1.3 * 1.3,
 	sally_odds = 1.5 * 1.5,
 	give_up_share = 0.5,
+	## A besieger lifts the siege (and marches home, or storms if held ground blocks the retreat) once the siege has run
+	## this many rounds: no war stalls (phase D Task 8).
+	siege_max_turns = 4,
 }
