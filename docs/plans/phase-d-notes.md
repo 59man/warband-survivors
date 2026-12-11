@@ -281,3 +281,95 @@ the wrong way and was culled (invisible); `test_river_ribbon_faces_up` now check
 Towns are still drawn under the fog: Task 7 shows a town only where `known_city` knows it. Tests `--only=map_view`
 12 passed, `--only=map` 120 passed, `--only=battle_view` 12, `--only=river` 25, `--only=battle_scene` 91 passed.
 
+## Task 5: Computer factions on the fog
+
+Done as written, with these differences from the plan:
+
+- **`_plan` is only defend + best target now; a new `_order` makes the whole choice.** The plan lists `_plan` among the
+  choices; here `_plan` returns the node of `_defend`/`best_target` (a city index choice), and `_order` adds the rest:
+  answer a foe on an own city (`_relief`), else `_plan`, else explore (a free army), else the home guard goes to its
+  muster. So `muster`/`_nearest_own_city` are no longer a fallback every idle army takes (that would make an exploring
+  army turn home every other turn); only the home guard uses them.
+- **The home guard is the army nearest its home city** (ties: the lower id); every other idle army explores. The plan's
+  "keeps one army home while it has two or more" needed a rule for which one.
+- **`sortie_odds` keeps reading the real city; its callers gate it through the fog.** It is a pure combat calculation
+  (`c.odds()` agrees with it, `test_campaign_siege`), so it is not the place for a knowledge check: `best_target` only
+  calls it for a city `known_city` knows. Its one fog change: a defending army the attacker does not see is left out of
+  the defender's sums (`c.sees_army(faction, id)`), so an unseen army on a town's cell is not counted.
+- **`_in_the_way` keeps its existing shape: only a cell that is a city is checked.** The old body `continue`d for a
+  non-city cell before the army loop, so a foe army on a plain cell was never "in the way"; that quirk is preserved
+  (changing it broke `test_ai_keeps_a_threatened_garrison_home`, where the foe stands on the Vellmoor–Harrowgate road).
+  It now reads the city through `known_city` (a city never seen is skipped) and the army through `_known_cell`.
+- **`attack_army` is used for one thing: a free army attacks a foe it sees now standing on one of its own cities**
+  (`_relief`; a besieger or raider). The plan lists Task 3's `attack_army` as consumed but no Task 5 rule asks for an
+  attack choice; this is the defensive one, and it is what makes `test_ai_never_walks_at_unseen_army` non-vacuous.
+- **A remembered foe is placed at its `last_seen` cell, not its true cell.** `_known_cell` returns `a.cell` only while
+  `sees_army`, else `last_seen[id].cell` while `state.turn - turn <= AI_MEMORY`, else NO_CELL. `_threat_steps` and
+  `_in_the_way` use it, so a foe the faction cannot see is never read at where it really is.
+- **Distances are the AI's own `_turns`/`_known_cost` over `MapGrid.path(..., unknown)`.** `MapGrid.path_cost` is
+  unchanged (it prices the real ground); the AI sums the path itself, pricing a cell it has not seen as plain. So a
+  path into unexplored land is priced as if it were plain.
+- **`explore` scores the frontier cells with a cheap Chebyshev estimate, then runs a real path only for the best 8**
+  (the plan's note). It returns a seen cell (the frontier), not an unseen one: the army walks to the edge of what it
+  knows. Ties go to the lower index (row order).
+- **`tests/scripted_campaign.gd` now defaults to `--size=small`** (was the fixed map); `--size=fixed` keeps the old
+  fixed hand-made map. The plan asks for "default small".
+- **Help is unchanged.** Task 4 already added the fog sentence; no rule the person reads changed (the computer exploring
+  is not a rule a person operates). `ui/campaign_help.gd` was not touched.
+
+Tests whose meaning changed (each only grants its AI faction knowledge; no guarantee was loosened):
+
+- `test_campaign_ai.gd`: every case builds its campaign through a new `_made(seed)` and `_reveal(faction)` (the faction
+  has seen the whole map, knows every town and remembers every foe army where it stands), so each keeps the guarantee
+  it tested before the fog. `test_human_city_wins_a_tie` re-reveals after it changes city 2's owner;
+  `sortie_turn` re-reveals (the threatened-garrison cases move the foe first). `test_attack_schedule_and_first_sortie`
+  keeps its measured cell (67, 11).
+- `test_campaign_ai_map.gd`: `_made()` reveals all three factions; `_threat_turn`, `_away_from_home` and `_rival_weak`
+  re-reveal after they move armies or change owners.
+- `test_raise_army.gd`: `test_computer_pays_for_its_sortie` (second campaign) and
+  `test_computer_at_its_limit_raises_nothing` reveal faction 1 (a sortie needs a town to go at).
+- New `tests/test_ai_fog.gd` (5): a foe town never seen is never an AI target (checked each turn over 12 turns, plus a
+  direct `target_city`/`best_target` check); a foe army is never attacked unseen (plus a direct `_relief`/`attack_army`
+  check); a blind faction explores (30 % more cells by turn 6); a large-map turn stays under 1000 ms; a town changes
+  hands within 30 turns.
+
+Timings: `test_ai_turn_time` (large map, 4 computer factions, turns 1-10): **worst `take_turn` 74 ms**, 2142 ms over
+the 40 turns (budget 1000 ms). `MapGrid` build large 48.0 ms, 100 paths 2.4 ms (`--only=map_grid`).
+
+Verification (every result line):
+
+- parse checks clean: `campaign/campaign_ai.gd`, `campaign/map_grid.gd`, `data/campaign_data.gd`,
+  `tests/test_ai_fog.gd`, `tests/scripted_campaign.gd`.
+- `--only=ai_fog`: `TESTS passed=5 failed=0`.
+- `--only=ai`: `TESTS passed=287 failed=0`.
+- `--only=campaign`: `TESTS passed=179 failed=0`.
+- `--only=map_grid`: `MAPGRID build large ms=48.0`, `MAPGRID 100 paths ms=2.4`, `TESTS passed=9 failed=0`.
+- `--only=fog`: `TESTS passed=12 failed=0`.
+- scripted campaign (each ends with a `CAMPAIGN` line, no `SCRIPT ERROR`):
+  - small seed=1: `CAMPAIGN seed=1 turns=76 result=loss battles=1 fought=1 calculated=0 cities=1,1,1,1,1,1 winner=1 changes=5 took=humans:0,dead:5 recruited=humans:12,dead:3240`
+  - small seed=2: `CAMPAIGN seed=2 turns=67 result=loss battles=1 fought=1 calculated=0 cities=1,1,1,1,1,1 winner=1 changes=5 took=humans:0,dead:5 recruited=humans:8,dead:3348`
+  - small seed=3: `CAMPAIGN seed=3 turns=78 result=loss battles=1 fought=1 calculated=0 cities=1,1,1,-1,1,1 winner=1 changes=4 took=humans:0,dead:4 recruited=humans:16,dead:2364`
+  - medium seed=1: `CAMPAIGN seed=1 turns=81 result=none battles=0 fought=0 calculated=0 cities=0,1,2,2,2,1,2,2,2 winner=-1 changes=34 took=humans:0,dead:16,dead:18 recruited=humans:16,dead:1656,dead:4824`
+  - medium seed=2: `CAMPAIGN seed=2 turns=72 result=loss battles=1 fought=1 calculated=0 cities=1,1,1,1,1,1,1,1,1 winner=1 changes=11 took=humans:0,dead:9,dead:2 recruited=humans:8,dead:5272,dead:0`
+  - medium seed=3: `CAMPAIGN seed=3 turns=59 result=loss battles=1 fought=1 calculated=0 cities=2,1,2,1,1,1,2,1,2 winner=2 changes=11 took=humans:0,dead:6,dead:5 recruited=humans:8,dead:1296,dead:792`
+  - large seed=1: `CAMPAIGN seed=1 turns=81 result=none battles=0 fought=0 calculated=0 cities=0,1,2,3,3,1,1,3,1,3,-1,1,1,-1 winner=-1 changes=35 took=humans:0,dead:12,dead:10,humans:13 recruited=humans:16,dead:4472,dead:904,humans:1456`
+  - large seed=2: `CAMPAIGN seed=2 turns=81 result=none battles=0 fought=0 calculated=0 cities=0,1,2,3,3,2,3,2,2,3,1,2,2,1 winner=-1 changes=31 took=humans:0,dead:8,dead:11,humans:12 recruited=humans:20,dead:1540,dead:3416,humans:2080`
+  - large seed=3: `CAMPAIGN seed=3 turns=81 result=none battles=0 fought=0 calculated=0 cities=0,1,2,3,3,2,-1,2,1,3,-1,1,-1,-1 winner=-1 changes=49 took=humans:0,dead:10,dead:18,humans:21 recruited=humans:0,dead:2404,dead:3608,humans:1212`
+
+The full `tools/selfcheck.sh` was not run (the owner asked not to). Changes are left in the working tree, not committed.
+
+
+Review fix (2026-12-11, main session): `sortie_odds` and `_in_the_way` read a foe town's live garrison, walls, towers
+and gate even when no army of the faction saw it, a shortcut the owner's rule forbids. Now `Campaign.city_seen(ct)` is
+what a faction in sight of a town learns ({owner, size, turn, garrison (troop -> men), wall, towers, gate_hp});
+`update_sight` stores it in `known_cities`, `known_city` returns it (own towns live), and the AI weighs a town only by
+it. `sortie_odds` gets `viewer` (whose knowledge counts, default the attacker): `_threat_steps` passes the defender, who
+knows its own town. A besieged town's hunger counts only for its own besieger. `take_turn` opens with
+`update_sight(faction)` (advance does it too; cached), so a turn played straight from a test sees what is in sight.
+Tests: the hand-made known towns in `test_campaign_ai*.gd`, `test_raise_army.gd`, `test_ai_fog.gd` now come from
+`city_seen`; three `test_campaign_ai` cases that set a garrison after `_reveal` reveal again (the faction sees what it
+weighs): `test_ai_odds_use_the_attack_odds_of_the_data`, `test_computer_army_besieges_a_walled_city_without_a_battle`,
+`test_a_conquering_army_does_not_stay_in_a_village_without_barracks`. New `test_ai_weighs_town_as_last_seen` (fails on
+the live-garrison code: odds 0.07 against 1.84). `--only=ai` 288, `--only=campaign` 179, `--only=ai_fog` 6,
+`--only=fog` 13, `--only=raise` 13, `--only=save` 5, `--only=attack` 16, `--only=map` 120 passed, 0 failed. Scripted
+campaign seeds 1-3 on small, medium and large: nine `CAMPAIGN` lines, no `SCRIPT ERROR`.

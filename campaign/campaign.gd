@@ -590,11 +590,25 @@ func update_sight(faction: int) -> void:
 	for ci in state.cities.size():
 		var ct: Dictionary = state.cities[ci]
 		if grid.inside(ct.cell) and sight[grid.idx(ct.cell)] != 0:
-			known[ci] = { owner = ct.owner, size = ct.size, turn = state.turn }
+			known[ci] = city_seen(ct)
 	var last: Dictionary = state.last_seen[faction]
 	for a: Dictionary in state.armies:
 		if a.faction != faction and grid.inside(a.cell) and sight[grid.idx(a.cell)] != 0:
 			last[a.id] = { cell = a.cell, turn = state.turn }
+
+
+## A city as a faction in sight of it sees it: {owner, size, turn, garrison (troop key -> men), wall, towers, gate_hp}.
+## The computer weighs a town it cannot see now by this, never by the town as it stands.
+func city_seen(ct: Dictionary) -> Dictionary:
+	return {
+		owner = ct.owner,
+		size = ct.size,
+		turn = state.turn,
+		garrison = Regiments.counts(ct.garrison_regiments),
+		wall = ct.buildings.get("wall", 0),
+		towers = ct.buildings.get("towers", 0),
+		gate_hp = ct.gate_hp,
+	}
 
 
 ## Whether `faction` sees the cell `c` now.
@@ -610,12 +624,12 @@ func has_seen(faction: int, c: Vector2i) -> bool:
 	return state.seen[faction][grid.idx(c)] != 0
 
 
-## What `faction` knows of the city `city`: its own cities live ({owner, size, turn}), another faction's as last seen
-## ({owner, size, turn}), and { } when it has never seen it.
+## What `faction` knows of the city `city` (city_seen): its own cities live, another faction's as last seen, and { }
+## when it has never seen it.
 func known_city(faction: int, city: int) -> Dictionary:
 	var ct: Dictionary = state.cities[city]
 	if ct.owner == faction:
-		return { owner = ct.owner, size = ct.size, turn = state.turn }
+		return city_seen(ct)
 	_ensure_fog(faction)
 	return state.known_cities[faction].get(city, { })
 

@@ -1,7 +1,8 @@
 extends SceneTree
 ## godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1 [--turns=80] [--size=small|medium|large [--map-seed=N]]
-## Without --size it plays the fixed map (Campaign.create). With it, a generated map (Campaign.generated, the size's default
-## number of factions, the bot's faction the Humans) from --map-seed (default --seed); --seed then seeds the campaign.
+## It plays a generated map (Campaign.generated, the size's default number of factions, the bot's faction the Humans) from
+## --map-seed (default --seed); --size picks the size (default small); --seed then seeds the campaign. (Pass --size=fixed
+## for the old fixed hand-made map.)
 ## A bot plays every "human" faction: it builds and hires as the computer does (CampaignAI.economy); from turn 6, every
 ## 6 turns, it raises an army where it may and marches every army at the nearest city it does not own; a besieging army
 ## storms the city whenever it can, else waits. The computer plays the rest (CampaignAI: builds, picks its fights by
@@ -19,7 +20,7 @@ const HOME_GUARD := 200 # men the bot keeps in a city's garrison when it raises 
 func _initialize() -> void:
 	var seed := 1
 	var max_turns := 80
-	var size := ""
+	var size := "small" # a generated map by default; --size picks another
 	var map_seed := -1
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seed="):
@@ -31,7 +32,7 @@ func _initialize() -> void:
 		elif a.begins_with("--map-seed="):
 			map_seed = int(a.substr(11))
 	var c := Campaign.create(seed)
-	if size != "":
+	if size != "fixed": # --size=fixed keeps the old fixed hand-made map
 		map_seed = seed if map_seed < 0 else map_seed
 		var s := Campaign.generated(
 			map_seed,
