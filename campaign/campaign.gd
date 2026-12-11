@@ -11,6 +11,8 @@ var grid: MapGrid # the land cells built from state.map (never saved)
 var rng := RandomNumberGenerator.new() # state kept in state.rng_state; call sync_rng() after drawing
 var recruited := { } # faction -> troops hired in this session (a measure for tests/scripted_campaign.gd, not saved)
 var stats := { sieges = 0, assaults = 0, sallies = 0, starved = 0, fields = 0, deserted = { }, attacks = [] } # sieges begun, assaults, sallies, cities that fell to hunger, field battles queued (sallies too), rounds a faction's troops deserted (faction index to count), attacks on another faction's defended city ({turn, by, on}: a siege begun or a battle at an unwalled city) (same use, not saved)
+var _sight: Dictionary = { } # faction -> its in-sight cells (PackedByteArray), the fog cache (Campaign.in_sight)
+var _sight_sign: Dictionary = { } # faction -> the viewer cells (PackedInt32Array) the cache was worked out from
 
 
 static func create(campaign_seed: int) -> Campaign:
@@ -26,6 +28,8 @@ static func from_state(s: CampaignState) -> Campaign:
 	c.rng.seed = s.seed
 	c.rng.state = s.rng_state
 	c.assign_places()
+	for i in s.factions.size(): # every faction opens the campaign knowing the land round its armies and towns
+		c.update_sight(i)
 	return c
 
 
@@ -500,28 +504,130 @@ func node_cell(node: int) -> Vector2i:
 	return grid.town_cell(state.map, node)
 
 
-## Whether `faction` sees the army `id`: its own armies always; another faction's when it stands within
-## CampaignData.SIGHT.army cells of one of the faction's armies or SIGHT.town of one of its cities. Task 4 (fog) replaces
-## the body with the saved sight; every rule that "sees" an army calls this.
+# ---- fog of war (phase D Task 4) ----
+
+
+## The cells `faction` sees now, one byte per grid cell (1 = in sight): the union of the sight circles of its armies
+## (CampaignData.SIGHT.army) and its cities (SIGHT.town), each widened by the ground the viewer stands on
+## (Fog.circle). Cached per faction: the cache is used again only while the faction's own viewers stand where they did,
+## so it drops on any army move, a city changing hands, an army or city added or removed, and on a new turn
+## (Campaign._drop_sight).
+func in_sight(faction: int) -> PackedByteArray:
+	var sign := _viewer_sign(faction)
+	if _sight_sign.get(faction) == sign:
+		return _sight[faction]
+	var army_cells: Array[Vector2i] = []
+	var town_cells: Array[Vector2i] = []
+	for a: Dictionary in state.armies:
+		if a.faction == faction:
+			army_cells.append(a.cell)
+	for ct: Dictionary in state.cities:
+		if ct.owner == faction:
+			town_cells.append(ct.cell)
+	var cells := Fog.sight(grid, army_cells, town_cells)
+	_sight[faction] = cells
+	_sight_sign[faction] = sign
+	return cells
+
+
+## The viewer cells `in_sight` is worked out from (a faction's own armies and cities), so the cache can tell whether
+## they have moved.
+func _viewer_sign(faction: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for a: Dictionary in state.armies:
+		if a.faction == faction:
+			out.append(a.cell.x)
+			out.append(a.cell.y)
+	for ct: Dictionary in state.cities:
+		if ct.owner == faction:
+			out.append(ct.cell.x)
+			out.append(ct.cell.y)
+	return out
+
+
+## Forgets every faction's sight, so the next in_sight works it out again. Called on every walk step, a city changing
+## hands and a new round (Campaign.in_sight is cached otherwise).
+func _drop_sight() -> void:
+	_sight.clear()
+	_sight_sign.clear()
+
+
+## A walk step of `faction`: its sight may have changed, so drop the cache and mark what it sees now.
+func _sight_step(faction: int) -> void:
+	_drop_sight()
+	update_sight(faction)
+
+
+## Gives `faction` its fog arrays: one `seen` byte per grid cell and an entry in `known_cities` and `last_seen`.
+func _ensure_fog(faction: int) -> void:
+	while state.seen.size() <= faction:
+		state.seen.append(PackedByteArray())
+	while state.known_cities.size() <= faction:
+		state.known_cities.append({ })
+	while state.last_seen.size() <= faction:
+		state.last_seen.append({ })
+	var n := grid.size.x * grid.size.y
+	var seen: PackedByteArray = state.seen[faction]
+	if seen.size() != n: # an old save (v8 before the fog fields) or another grid: resize, keeping what was there
+		seen.resize(n)
+		state.seen[faction] = seen
+
+
+## Marks what `faction` sees now into its `seen`, refreshes the cities in sight in `known_cities` and the foe armies in
+## sight in `last_seen`. Called after every step of a walk (Campaign._walk) and at the start of each of the faction's
+## turns (Campaign.advance).
+func update_sight(faction: int) -> void:
+	if faction < 0 or faction >= state.factions.size():
+		return
+	_ensure_fog(faction)
+	var sight := in_sight(faction)
+	var seen: PackedByteArray = state.seen[faction]
+	for i in sight.size():
+		if sight[i] != 0:
+			seen[i] = 1
+	state.seen[faction] = seen
+	var known: Dictionary = state.known_cities[faction]
+	for ci in state.cities.size():
+		var ct: Dictionary = state.cities[ci]
+		if grid.inside(ct.cell) and sight[grid.idx(ct.cell)] != 0:
+			known[ci] = { owner = ct.owner, size = ct.size, turn = state.turn }
+	var last: Dictionary = state.last_seen[faction]
+	for a: Dictionary in state.armies:
+		if a.faction != faction and grid.inside(a.cell) and sight[grid.idx(a.cell)] != 0:
+			last[a.id] = { cell = a.cell, turn = state.turn }
+
+
+## Whether `faction` sees the cell `c` now.
+func sees_cell(faction: int, c: Vector2i) -> bool:
+	return grid.inside(c) and in_sight(faction)[grid.idx(c)] != 0
+
+
+## Whether `faction` has ever seen the cell `c`.
+func has_seen(faction: int, c: Vector2i) -> bool:
+	if not grid.inside(c):
+		return false
+	_ensure_fog(faction)
+	return state.seen[faction][grid.idx(c)] != 0
+
+
+## What `faction` knows of the city `city`: its own cities live ({owner, size, turn}), another faction's as last seen
+## ({owner, size, turn}), and { } when it has never seen it.
+func known_city(faction: int, city: int) -> Dictionary:
+	var ct: Dictionary = state.cities[city]
+	if ct.owner == faction:
+		return { owner = ct.owner, size = ct.size, turn = state.turn }
+	_ensure_fog(faction)
+	return state.known_cities[faction].get(city, { })
+
+
+## Whether `faction` sees the army `id`: its own armies always, another faction's when it stands on a cell `faction`
+## sees now (Campaign.in_sight). Every rule that "sees" a foe calls this.
 func sees_army(faction: int, id: int) -> bool:
 	var i := army_index(id)
 	if i < 0:
 		return false
 	var a: Dictionary = state.armies[i]
-	if a.faction == faction:
-		return true
-	for own: Dictionary in state.armies:
-		if own.faction == faction and _within(own.cell, a.cell, CampaignData.SIGHT.army):
-			return true
-	for ct: Dictionary in state.cities:
-		if ct.owner == faction and _within(ct.cell, a.cell, CampaignData.SIGHT.town):
-			return true
-	return false
-
-
-## Euclidean cell distance (as grid.circle measures it) within `r`.
-static func _within(from: Vector2i, to: Vector2i, r: float) -> bool:
-	return Vector2(to - from).length_squared() <= r * r + 0.0001
+	return a.faction == faction or sees_cell(faction, a.cell)
 
 
 ## Chebyshev (king-move) distance between two cells.
@@ -630,6 +736,8 @@ func attack_marks(viewer: int) -> Array[Dictionary]:
 	for a: Dictionary in state.armies:
 		if a.faction == viewer or a.target == NO_CELL:
 			continue
+		if not sees_army(viewer, a.id):
+			continue # a foe army the viewer cannot see is not drawn or reported
 		var own := state.city_at_cell(a.target)
 		if own >= 0 and state.cities[own].owner == a.faction:
 			continue # a march to one of its own cities is no attack
@@ -788,6 +896,7 @@ func _walk(army: int, to: Vector2i, foe: int) -> Dictionary:
 				a.target = NO_CELL
 				a.target_army = -1
 				out = _approach_city(a, cell, city, hostile)
+				_sight_step(a.faction)
 				end = "siege"
 				break
 			if not foes.is_empty():
@@ -795,6 +904,7 @@ func _walk(army: int, to: Vector2i, foe: int) -> Dictionary:
 				a.points = budget
 				a.target = NO_CELL
 				a.target_army = -1
+				_sight_step(a.faction)
 				out = _field_battle(a, foes[0])
 				end = "battle"
 				break
@@ -803,6 +913,7 @@ func _walk(army: int, to: Vector2i, foe: int) -> Dictionary:
 			a.points = budget
 			a.target = NO_CELL
 			a.target_army = -1
+			_sight_step(a.faction)
 			out = _field_battle(a, hostile[0])
 			end = "battle"
 			break
@@ -815,6 +926,8 @@ func _walk(army: int, to: Vector2i, foe: int) -> Dictionary:
 			state.cities[city].owner = a.faction
 			state.cities[city].siege = { }
 			took = true
+		if a.cell != from or took:
+			_sight_step(a.faction)
 		if at:
 			break
 		var now := _seen_foes(a.faction)
@@ -1157,6 +1270,7 @@ func _siege_round() -> void:
 				stats.starved += 1
 			c.owner = s.faction
 			c.siege = { }
+			_drop_sight() # a city changed hands: the viewers changed
 			continue
 		s.turns += 1
 		var men := 0.0
@@ -1420,6 +1534,7 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 	if taken:
 		state.cities[pb.city].owner = parts[0].faction
 		state.cities[pb.city].siege = { }
+		_drop_sight() # a city changed hands: the viewers changed
 		for id: int in parts[0].armies:
 			state.armies[army_index(id)].cell = pb.cell
 	for i in 2:
@@ -1538,9 +1653,10 @@ func advance() -> Dictionary:
 		var f: Dictionary = state.factions[state.current]
 		if not f.alive:
 			end_turn()
-		elif f.controller == "human":
-			return { kind = "turn", faction = state.current }
 		else:
+			update_sight(state.current) # the faction opens its turn knowing what its armies and towns see
+			if f.controller == "human":
+				return { kind = "turn", faction = state.current }
 			CampaignAI.take_turn(self, state.current)
 			end_turn()
 	return { } # unreachable, keeps the parser content
@@ -1663,6 +1779,7 @@ func _new_round() -> void:
 	_sync_sieges()
 	state.turn += 1
 	state.current = 0
+	_drop_sight() # a new turn: the fog cache is worked out afresh
 	for i in state.factions.size():
 		if state.factions[i].alive:
 			_pay(i)

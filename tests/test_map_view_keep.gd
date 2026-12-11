@@ -45,6 +45,7 @@ func test_marks_and_pips_come_from_refresh() -> void:
 			foe.cell = c.node_cell(n)
 			break
 	foe.target = c.node_cell(home)
+	c.state.add_army({ faction = 0, cell = foe.cell, units = { spearman = 100 } }) # a viewer in range: faction 0 sees the foe
 	T.eq(m.attack_arrows().size(), 0, "a drawn mark is the one worked out at the last refresh, not searched again")
 	m.refresh()
 	T.eq(m.attack_arrows().size(), 1, "refresh works the new one out")

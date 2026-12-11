@@ -13,6 +13,7 @@ extends RefCounted
 ##   points left this turn), target (Vector2i, Campaign.NO_CELL = none), target_army (id, -1 = none),
 ##   leader (a raised army's captain, "" = none)}.
 ## next_regiment: the id the next new regiment gets (ids are unique over every army and garrison).
+## seen / known_cities / last_seen: the fog of war per faction (Campaign.update_sight; phase D Task 4).
 ## map: the fixed CampaignData.MAP for now (nodes with pos / city / ground, roads, seed); a save from before it existed loads
 ##   with it, because a missing key keeps this default.
 ## Every script variable is saved: to_dict and from_dict walk them, so a new one is saved without more code.
@@ -30,6 +31,12 @@ var map: Dictionary = CampaignData.MAP.duplicate(true)
 var pending_battle := { }
 var heroes_out: Array[Dictionary] = [] # {faction, hero, back}: fallen heroes whose army is gone, back on turn `back`
 var move_log: Array[Dictionary] = [] # {army, faction, cells, end}: the walks since the last take_moves, for the view only (never saved)
+## Fog of war (phase D Task 4), one entry per faction: `seen` has one byte per grid cell (1 = seen before),
+## `known_cities` maps a city index to {owner, size, turn} as last in sight, and `last_seen` maps a foe army id to
+## {cell, turn} as last in sight. Filled and refreshed by Campaign.update_sight.
+var seen: Array[PackedByteArray] = []
+var known_cities: Array[Dictionary] = []
+var last_seen: Array[Dictionary] = []
 
 
 ## A new campaign from CampaignData.START.

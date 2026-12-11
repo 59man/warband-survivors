@@ -182,3 +182,58 @@ Verification: `--only=campaign_contact` 9 passed; `--only=campaign` 178 passed; 
 `test_battle_panel` 10, `test_battle_scene` 91, `test_battle_size` 20, `test_battle_view` 12, `test_battle_audio` 6
 passed; `--only=city` files: `test_city_damage` 17, `test_city_layouts` 18, `test_city_screen` 39, `test_city_view` 14
 passed. No old test outside the ones above changed meaning.
+
+## Task 4: Fog
+
+Done as written, with these differences from the plan:
+
+- **The sight cache is keyed by the faction's own viewers, not by a manual drop list.** `Campaign.in_sight` builds a
+  `PackedInt32Array` of the faction's army and city cells and reuses the cached bytes only while that signature is
+  unchanged. So the cache drops exactly when sight can change (an army moves, a city changes hands, an army or city is
+  added or removed) and also when a test sets a cell directly, which a hand-written drop list would miss (the campaign
+  tests clear `state.armies` and add their own). `_drop_sight` (called on every walk step, a city changing hands and a
+  new round) still clears the cache, as the plan asks; the signature is what makes it correct. `sees_army` never
+  recomputes the bytes: `_seen_foes` and `_avoid` in `_walk` call it every step and it stays a cache hit.
+- **`Fog` holds three pure helpers** (`radius`, `circle`, `sight`); the union of the faction's viewers' circles lives
+  there so `Campaign.in_sight` only gathers the cells. The file earns its place.
+- **`update_sight` is called in `advance` for the faction whose turn it is** (both a person's and a computer's), not in
+  `_new_round` for every faction at once, so a faction sees what its armies see after the marches of the factions before
+  it. `from_state` calls it once for every faction (campaign creation), and `_walk` calls `_sight_step` after each step
+  (and after a city is taken) so `seen` marks the whole route, not only the last cell.
+- **`known_city` reads an own city live** (`{owner, size, turn}` with this turn's number); another faction's city comes
+  from `state.known_cities`, and `{ }` means never seen. `update_sight` refreshes a city's remembered entry only while
+  its cell is in sight.
+- **No v8 fixture rewrite.** `CampaignState.from_dict` keeps the new fields' defaults when a save lacks them, and
+  `Campaign.from_state` fills them with `update_sight`; `tests/saves/v8.save` still loads and plays a turn unchanged.
+- **Help.** The map page gains one fog sentence (dark, seen, in sight; foe armies show only in sight; hills see farther,
+  forests less). Three verbose sentences were trimmed so the page still fits 1280 x 800 (`test_help_table`).
+
+Tests whose meaning changed (each now puts a viewer in range, the fog rule):
+
+- `test_attack_marks.gd`: a new `_spy` helper places a faction 0 army beside a foe's cell, so the viewer sees it. Used
+  in `test_arrow_only_for_a_foe_army_near_a_viewer_city`, `test_no_arrow_for_a_march_to_its_own_city`,
+  `test_arrow_follows_the_real_path`, `test_arrow_when_a_third_faction_is_the_foe`, `test_report_line_text` (the foe
+  is now the median of four armies, not three), `test_report_line_one_turn`, `test_report_nearest_first`,
+  `test_screen_draws_arrows_along_the_path`, `test_screen_report_opens_and_closes` and
+  `test_report_panel_inside_the_frame_and_text_readable`. `test_screen_no_report_without_an_attack` is unchanged.
+- `test_map_view_keep.test_marks_and_pips_come_from_refresh`: a viewer army is put on the foe's cell before the
+  refreshed arrow is expected.
+- `test_campaign_contact.gd`: the existing cases already placed the foe in range (the town's own sight covers them, and
+  the held-bridge case works because the cache follows the mover's cell), so only
+  `test_target_lost_from_sight_stops_at_last_seen` is new: an attack order follows a foe, the foe leaves sight, and
+  `_continue_marches` walks the mover to the last cell the foe was seen on and clears the order there.
+
+New tests: `tests/test_fog.gd` (6): a new generated campaign has seen only round each home; a walk reveals and
+remembers the land; a foe out of sight is not seen (its own faction always is); hills see seven cells where plain does
+not; a town that changes hands out of sight is still known by its last seen owner; an unseen march is not in
+`attack_marks` until a viewer comes into range. Plus `test_campaign_contact.test_target_lost_from_sight_stops_at_last_seen`.
+
+Performance: `godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1` takes 25.93 s at the base commit and
+25.37 s with the fog, with the same `CAMPAIGN seed=1 turns=10 result=loss battles=1 ...` line (the run is dominated by
+the one fought battle, not the rules). `sees_army` stays a cache hit inside `_walk`: `in_sight` is worked out once per
+step, not per `sees_army` call, and a step only rebuilds it when the mover's cell changed.
+
+Verification: `--only=fog` 6 passed; `--only=campaign_contact` 10 passed; `--only=attack` 16 passed; `--only=campaign`
+179 passed; `--only=map` 112 passed; `--only=save` 5 passed; `--only=generated` 9 passed; `--only=handover` 31 passed;
+`--only=raise` 13 passed; `--only=siege` 120 passed; `--only=reinforce` 9 passed; `--only=battle` 139 passed;
+`--only=city` 88 passed; `--only=help` 20 passed; `--only=no_key_hints` 7 passed.
