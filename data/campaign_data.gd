@@ -23,6 +23,12 @@ const JOIN_REACH := 2
 ## How far a faction sees from its own armies and towns, in cells (Campaign.in_sight, through Campaign.sees_army); the
 ## ground at the viewer adds its MAP_TERRAIN `sight` (hills farther, forest less).
 const SIGHT := { army = 6.0, town = 8.0 }
+## Turns a computer faction keeps a foe army in mind after it leaves sight (CampaignAI): it may still march at where it
+## was seen, no longer.
+const AI_MEMORY := 2
+## What one turn of marching costs an exploring computer army's score (CampaignAI.explore): a cell must hold this many
+## more unseen cells per turn of the walk to be worth going to.
+const AI_EXPLORE_COST := 4.0
 ## Strength pips on an army's pin (Campaign.strength_pips): its Lanchester strength over the median army's, under
 ## PIP_EDGES[0] is one pip, then one more at each edge, so the median army (ratio 1) has three and 5 is over the last
 ## edge. Strength is squared in the numbers: 0.35 is 0.6 of the median army's men, 2.8 is 1.7 times.

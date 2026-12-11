@@ -100,27 +100,54 @@ func cost(c: Vector2i) -> float:
 
 ## The cheapest path from `from` to `to`, both ends included (8 directions, no corner cutting past an impassable cell).
 ## Cells in `avoid` (cell -> true) cannot be walked, except `to`. Empty when there is no way.
-func path(from: Vector2i, to: Vector2i, avoid: Dictionary = {}) -> Array[Vector2i]:
+## `unknown` (one byte per cell, 1 = the walker has seen it) prices a cell it is not set for as plain and lets it be
+## passed: a walker that has not seen the land knows neither its river nor its cost. An empty array is every cell seen.
+func path(from: Vector2i, to: Vector2i, avoid: Dictionary = { }, unknown := PackedByteArray()) -> Array[Vector2i]:
 	if not inside(from) or not inside(to):
 		return []
 	if from == to:
 		return [from]
-	var changed: Array[Vector2i] = []
+	var made_solid: Array[Vector2i] = [] # set solid, to set open again
+	var made_open: Array[Vector2i] = [] # set open, to set solid again
+	var weighed: Array[Vector2i] = [] # priced plain, to give back its own weight
+	if unknown.size() == size.x * size.y:
+		for y in size.y:
+			for x in size.x:
+				var c := Vector2i(x, y)
+				if unknown[idx(c)] != 0:
+					continue
+				if _astar.is_point_solid(c):
+					_astar.set_point_solid(c, false)
+					made_open.append(c)
+				var w := float(CampaignData.MAP_TERRAIN.plain.cost)
+				if not is_equal_approx(_astar.get_point_weight_scale(c), w):
+					_astar.set_point_weight_scale(c, w)
+					weighed.append(c)
 	for c: Vector2i in avoid:
 		if c == to or not inside(c) or _astar.is_point_solid(c):
 			continue
 		_astar.set_point_solid(c, true)
-		changed.append(c)
-	if not changed.is_empty():
+		made_solid.append(c)
+	if not made_solid.is_empty() or not made_open.is_empty():
 		_astar.update()
 	var found := _astar.get_id_path(from, to)
 	var cells: Array[Vector2i] = []
 	cells.assign(found)
-	for c in changed:
+	for c in made_solid:
 		_astar.set_point_solid(c, false)
-	if not changed.is_empty():
+	for c in made_open:
+		_astar.set_point_solid(c, true)
+	for c in weighed:
+		_astar.set_point_weight_scale(c, _base_weight(c))
+	if not made_solid.is_empty() or not made_open.is_empty() or not weighed.is_empty():
 		_astar.update()
 	return cells
+
+
+## The weight the base path grid gives a cell: its cost, or 1 for an impassable one (AStarGrid2D wants a positive weight).
+func _base_weight(c: Vector2i) -> float:
+	var k := cost(c)
+	return 1.0 if k == INF else k
 
 
 ## The sum of `cost` over every cell but the first; a diagonal step costs DIAGONAL times its cell.
