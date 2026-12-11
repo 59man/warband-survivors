@@ -4,6 +4,8 @@
 shader_type spatial;
 render_mode specular_schlick_ggx;
 
+#include "res://view/map_fog.gdshaderinc"
+
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform vec3 deep_dark : source_color = vec3(0.05, 0.075, 0.06);
 uniform vec3 deep_light : source_color = vec3(0.095, 0.12, 0.09);
@@ -36,6 +38,6 @@ void fragment() {
 	float edge = min(UV.x, 1.0 - UV.x);
 	float mud = 1.0 - smoothstep(0.0, 0.16 + 0.08 * mid, edge);
 	c = mix(c, bank * (0.8 + fine * 0.6), mud * 0.85);
-	ALBEDO = c;
+	ALBEDO = map_fog(c, wpos);
 	ROUGHNESS = mix(0.25, 0.8, shallow * ends);
 }

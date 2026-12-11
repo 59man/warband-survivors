@@ -21,6 +21,9 @@ var origin := Vector2.ZERO # map units of cell (0, 0)'s corner
 var ground := PackedByteArray() # index into CampaignData.MAP_TERRAIN.keys()
 var height := PackedFloat32Array() # metres, 0 = low ground
 var flags := PackedByteArray()
+## One Array[Vector2i] of the cells of a river, in order along it (the RIVER flag is also set on each). MapView draws
+## each chain as one ribbon. Empty on a map with no rivers.
+var rivers: Array = []
 
 var _keys: Array = []
 var _index := { }
@@ -152,7 +155,7 @@ func _generated(map: Dictionary) -> void:
 	_init_grid(map.rect)
 	_land(int(map.get("seed", 0)))
 	_towns(map)
-	var rivers := _rasterise_rivers(map.get("rivers", []))
+	rivers = _rasterise_rivers(map.get("rivers", []))
 	_roads(map)
 	_fords(map, rivers)
 
@@ -177,7 +180,7 @@ func _rasterised(map: Dictionary) -> void:
 		if String(n.get("ground", "")) == "river":
 			var f := flags[idx(cell_of(n.pos))]
 			flags[idx(cell_of(n.pos))] = (f | FORD | ROAD) & ~BRIDGE
-	_rasterise_rivers(map.get("rivers", []))
+	rivers = _rasterise_rivers(map.get("rivers", []))
 	_roads(map)
 	for n: Dictionary in map.nodes: # a river stop is a ford, whatever a road laid over it
 		if String(n.get("ground", "")) == "river":

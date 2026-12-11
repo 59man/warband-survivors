@@ -236,4 +236,48 @@ step, not per `sees_army` call, and a step only rebuilds it when the mover's cel
 Verification: `--only=fog` 6 passed; `--only=campaign_contact` 10 passed; `--only=attack` 16 passed; `--only=campaign`
 179 passed; `--only=map` 112 passed; `--only=save` 5 passed; `--only=generated` 9 passed; `--only=handover` 31 passed;
 `--only=raise` 13 passed; `--only=siege` 120 passed; `--only=reinforce` 9 passed; `--only=battle` 139 passed;
-`--only=city` 88 passed; `--only=help` 20 passed; `--only=no_key_hints` 7 passed.
+`--only=city` 88 passed; `--only=help` 20 passed; `--only=no_key_hints` 7 passed. Full selfcheck on d-t4
+(2026-12-11, `build/sc_t4b.log`): TESTS passed=1373 failed=0, 8 BATTLE lines, CAMPAIGN line, exit=0. (The first run, 2026-12-11
+00:18, ended exit=1 with no result line: cut off when the session ended, not a failure.)
+
+## Task 6: The 3D map view
+
+Done as written, with these differences from the plan:
+
+- **The terrain's winding and lighting.** The first build drew the ground faces back-to-front under `cull_disabled`, so
+  Godot flipped their normals and the sun lit nothing (the land was only sky ambient, about 0.4 of its colour). The cell
+  triangles now wind `(a, b, c), (b, d, c)` with corner normals from the height field's gradient, so hills shade and the
+  sun reads. The map's light is a `DirectionalLight3D` (`SUN_ENERGY` 1.6) plus a **colour** ambient (`AMBIENT_COLOUR`,
+  energy 1.1), not sky ambient: in the Compatibility renderer `ambient_light_energy` does not scale the sky's ambient, so
+  the map stayed dark whatever the energy. The sun casts no shadow (a map this wide wants no shadow pass on the iGPU).
+- **`build` also builds the light, sky and distance fog** (as `BattleView._build_atmosphere` does), so a standalone
+  `MapView` renders; the fog density is 0.00003 (a battle's 0.0018 saturates a 1 km view to a flat grey).
+- **The shot uses a plain `Camera3D` at the battle camera's 55 degree tilt.** `CameraRig`'s `MAX_DISTANCE` is 140 m (a
+  battle's arena); a large map is 1400 m across, so `CameraRig` cannot frame it. `pick` reads whatever the viewport's
+  current camera is, so Task 7 can hand it either a `Camera3D` or an extended `CameraRig`.
+- **The fog image is exposed as `fog_image`** (one R8 texel per cell) and `army_node(id)` is a test hook, both read-only.
+- **`walk` emits `walked` deferred** (`walked.emit.call_deferred`): emitting inside the tween's finished callback held the
+  node locked, and a listener that frees the view then errored.
+- **The road track is the vertex colour's alpha**, read by `map_terrain.gdshader` (`COLOR.a`, `road_darken`); the fog is
+  sampled by world position with `filter_nearest` at one texel per cell. Rivers are one quad per river cell, lifted over
+  the cell's highest corner, with `UV.x` across the flow so the water shader's banks fall at the river's two sides.
+  Bridges are a plank deck and rails across the flow; fords are shallow water (`shallow = 1`) and stones.
+
+Shot: `tests/render_map3d_shot.gd -- --size=large --seed=5` and `--fog` (a fake sight circle round the first town) write
+`build/shots/map3d.png` and `build/shots/map3d_fog.png` (both 1280 x 800, mean brightness 0.45 and 0.40, no black).
+
+Verification: `--only=map_view` 8 passed (large build **113 ms** headless, under the 1500 ms budget); `--only=map` 116
+passed; `--only=unit_models` 12 passed. Parse check clean on `view/map_view.gd`, `tests/test_map_view.gd` and
+`tests/render_map3d_shot.gd`. The view is not wired into any screen yet (Task 7 does that); selfcheck is Task 7's.
+
+
+Review fix (2026-12-11, main session + oc-agent): the first shot drew each river as one quad per RIVER cell (a stair-step
+of dark squares) and left bridges, ford stones and trees bright under the fog. Now `MapGrid.rivers` keeps each river's
+cells in order; `MapView` draws one smooth ribbon per river (two Chaikin rounds, `RIVER_WIDTH` 1.1 cells), fords as a
+short shallow piece of the same line, bridges along the river's tangent. The fog moved into
+`view/map_fog.gdshaderinc`, included by the terrain, the water (`hint_default_white`: the battle's water, which never
+gets a fog texture, is untouched) and the new `view/map_prop.gdshader` (trees, bridges, stones). The ribbon first wound
+the wrong way and was culled (invisible); `test_river_ribbon_faces_up` now checks the winding and fails on the old one.
+Towns are still drawn under the fog: Task 7 shows a town only where `known_city` knows it. Tests `--only=map_view`
+12 passed, `--only=map` 120 passed, `--only=battle_view` 12, `--only=river` 25, `--only=battle_scene` 91 passed.
+

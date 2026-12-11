@@ -1,0 +1,1083 @@
+class_name MapView
+extends Node3D
+## The 3D campaign map (phase D Task 6): one ArrayMesh terrain from the MapGrid's cell-corner heights (a corner's height
+## is the mean of the four cells that touch it, so the land is smooth and never reads as tiles), the ground kind as a
+## vertex-colour blend and roads as a darker track (the vertex colour's alpha, see view/map_terrain.gdshader). Forests
+## are one MultiMeshInstance3D, rivers a strip with view/water.gdshader, bridges and fords small meshes, towns the city
+## kit and armies the unit models with a banner pin. Fog is one R8 texture, a texel per cell, the terrain shader reads.
+##
+## It reads the grid and never writes campaign state; every dictionary it takes is a plain copy the screen builds. Cheap:
+## no per-cell nodes, one draw call for the terrain and one for every tree in the map.
+##
+## World mapping: map units map to 3D (x, height, z); MapGrid.origin is cell (0, 0)'s corner, CampaignData.MAP_CELL the
+## cell size. The battle camera's tilt is 55 degrees; this node draws nothing that depends on the camera.
+
+signal walked(id: int)
+
+const NO_CELL := Vector2i(-1, -1)
+const WATER_SHADER := preload("res://view/water.gdshader")
+const TERRAIN_SHADER := preload("res://view/map_terrain.gdshader")
+const PROP_SHADER := preload("res://view/map_prop.gdshader")
+const NOISE_SIZE := 256
+
+# Look tuning (not rules data). Grimdark: cold greens, browns and grey rock.
+const GROUND_COLOURS := {
+	plain = Color("#55603f"),
+	hills = Color("#6d6857"),
+	forest = Color("#3d4a31"),
+	marsh = Color("#41514b"),
+	road = Color("#5a5a44"),
+	ford = Color("#4a5248"),
+}
+const ROAD_DARKEN := 0.35
+const WATER_LIFT := 0.25 # metres the river strip lies above the ground
+const RIVER_WIDTH := 1.1 * CampaignData.MAP_CELL # metres across a river ribbon
+const FORD_LIFT := 0.05 # metres a ford's shallow piece lies above the deep ribbon
+const MAP_WATER_DARK := Color("#2c3c44") # the map's water: lighter than a battle's murky green, so it reads from above
+const MAP_WATER_LIGHT := Color("#3f5560")
+const PATH_LIFT := 0.4 # metres the path ribbon lies above the ground
+const REACH_LIFT := 0.2
+const PATH_GREEN := Color("#6fae5a")
+const PATH_RED := Color("#c25a4a")
+const PATH_MARK := Color("#e6c36a")
+const PATH_WIDTH := 3.0 # metres
+const PATH_MARK_SIZE := 5.0
+const REACH_COLOUR := Color(1.0, 1.0, 1.0, 0.14)
+const TREE_TRUNK := Color("#3a2c1c")
+const TREE_FOLIAGE := Color("#26361f")
+const UNIT_SCALE := 4.0 # unit models are man-sized; on a 10 m cell they are lifted to read
+const BANNER_POLE := Color("#2a2118")
+const PIN_HEIGHT := 13.0 # metres the army's banner stands
+const PIN_SIZE := 6.0
+const LABEL_HEIGHT := 16.0
+const TOWN_HEIGHT := { village = 11.0, town = 17.0, city = 23.0 } # metres a town model is scaled to
+const BANNER_HEIGHT := { village = 16.0, town = 22.0, city = 28.0 }
+const BANNER_SIZE := { village = 6.0, town = 8.0, city = 10.0 }
+const PLANK_COLOUR := Color("#5a4630")
+const RAIL_COLOUR := Color("#33271a")
+const STONE_COLOUR := Color("#4a4438")
+const SUN_COLOUR := Color("#c2d0ea")
+const SUN_ENERGY := 1.6
+const SUN_ROTATION := Vector3(-33.0, 35.0, 0.0)
+const SKY_TOP := Color("#4a5260")
+const SKY_HORIZON := Color("#7f8890")
+const AMBIENT_COLOUR := Color("#8b93a0")
+const AMBIENT_ENERGY := 1.1
+const FOG_COLOUR := Color("#76808c")
+const FOG_DENSITY := 0.00003 # far thinner than a battle: the map is hundreds of metres across and the camera ~1 km off
+
+var grid: MapGrid
+var terrain: MeshInstance3D
+var trees: MultiMeshInstance3D
+## The fog texture's image (one R8 texel per cell: 0 dark, 0.5 greyed, 1 clear); the test reads it.
+var fog_image: Image
+var fog_texture: ImageTexture
+
+var _corner_h := PackedFloat32Array()
+var _cols := 0
+var _terrain_mat: ShaderMaterial
+var _fog_materials: Array[ShaderMaterial] = [] # terrain, water and props: everything that reads the map fog
+var _river_lines: Array = [] # PackedVector2Array centre lines, one per river (smoothed), in map units
+var _deep_mesh: ArrayMesh # the deep river ribbon mesh (the test reads it)
+var _towns_root: Node3D
+var _armies_root: Node3D
+var _path_root: Node3D
+var _reach_root: Node3D
+var _water_root: Node3D
+var _crossing_root: Node3D
+var _atmo_root: Node3D
+var _army_nodes := { } # id -> Node3D
+var _army_cells := { } # id -> Vector2i
+var _town_cells := { } # city index -> Vector2i
+var _city_meshes := { } # piece -> Mesh
+var _unit_meshes := { } # model key -> Mesh
+var _tree_mesh: ArrayMesh
+var _noise: ImageTexture
+
+
+## Draws `grid`: terrain, trees, rivers and crossings, light and sky. Replaces anything drawn before.
+func build(g: MapGrid) -> void:
+	grid = g
+	_cols = grid.size.x + 1
+	_corner_heights()
+	_clear()
+	_build_terrain()
+	_build_trees()
+	_build_water()
+	_build_crossings()
+	_build_atmosphere()
+	_init_fog()
+
+
+## One texel per cell: in sight 1, seen before 0.5, never seen 0. Both arrays are one byte per cell in `grid.idx` order.
+func set_fog(seen: PackedByteArray, in_sight: PackedByteArray) -> void:
+	if grid == null:
+		return
+	fog_image = Image.create_empty(grid.size.x, grid.size.y, false, Image.FORMAT_R8)
+	for y in grid.size.y:
+		for x in grid.size.x:
+			var i := y * grid.size.x + x
+			var v := 0.0
+			if i < in_sight.size() and in_sight[i] != 0:
+				v = 1.0
+			elif i < seen.size() and seen[i] != 0:
+				v = 0.5
+			fog_image.set_pixel(x, y, Color(v, 0.0, 0.0))
+	fog_texture = ImageTexture.create_from_image(fog_image)
+	_set_fog_on_all()
+
+
+## Places the towns: {city: int, cell: Vector2i, size: String, colour: Color, name: String}. A city-kit piece scaled to
+## the size, and a banner in the owner's colour. Replaces the earlier towns.
+func set_towns(towns: Array[Dictionary]) -> void:
+	_clear_node(_towns_root)
+	_town_cells.clear()
+	_towns_root = Node3D.new()
+	_towns_root.name = "Towns"
+	add_child(_towns_root)
+	if grid == null:
+		return
+	for t: Dictionary in towns:
+		var cell: Vector2i = t.cell
+		if not grid.inside(cell):
+			continue
+		var size := String(t.get("size", "town"))
+		var centre := grid.centre(cell)
+		var root := Node3D.new()
+		root.position = Vector3(centre.x, ground_height(cell), centre.y)
+		var mesh := _city_mesh("keep" if size != "village" else "house")
+		if mesh != null:
+			var mi := MeshInstance3D.new()
+			mi.mesh = mesh
+			mi.scale = Vector3.ONE * _fit_scale(mesh, float(TOWN_HEIGHT.get(size, 17.0)))
+			root.add_child(mi)
+		var colour: Color = t.get("colour", Color.GRAY)
+		root.add_child(_banner(colour, float(BANNER_HEIGHT.get(size, 22.0)), float(BANNER_SIZE.get(size, 8.0))))
+		_towns_root.add_child(root)
+		_town_cells[int(t.get("city", -1))] = cell
+
+
+## Places the armies: {id: int, cell: Vector2i, model: String, colour: Color, count: int, selected: bool}. One unit model
+## and a banner pin each, and the count as a label when it is more than one. Replaces the earlier armies.
+func set_armies(armies: Array[Dictionary]) -> void:
+	_clear_node(_armies_root)
+	_army_nodes.clear()
+	_army_cells.clear()
+	_armies_root = Node3D.new()
+	_armies_root.name = "Armies"
+	add_child(_armies_root)
+	if grid == null:
+		return
+	for a: Dictionary in armies:
+		var cell: Vector2i = a.cell
+		if not grid.inside(cell):
+			continue
+		var id := int(a.get("id", -1))
+		var centre := grid.centre(cell)
+		var root := Node3D.new()
+		root.position = Vector3(centre.x, ground_height(cell), centre.y)
+		var mesh := _unit_mesh(String(a.get("model", "")))
+		if mesh != null:
+			var mi := MeshInstance3D.new()
+			mi.mesh = mesh
+			mi.scale = Vector3.ONE * UNIT_SCALE
+			mi.rotation.y = _cell_rng(cell).randf() * TAU
+			root.add_child(mi)
+		var colour: Color = a.get("colour", Color.GRAY)
+		var pin := _banner(colour.lightened(0.15) if a.get("selected", false) else colour, PIN_HEIGHT, PIN_SIZE)
+		root.add_child(pin)
+		if int(a.get("count", 0)) > 1:
+			root.add_child(_count_label(int(a.count)))
+		_armies_root.add_child(root)
+		_army_nodes[id] = root
+		_army_cells[id] = cell
+
+
+## A ribbon along `cells`' centres: green up to `ends[0]`, red after, a mark at every end. Replaces the earlier path.
+func show_path(cells: Array[Vector2i], ends: Array[int]) -> void:
+	_clear_node(_path_root)
+	_path_root = Node3D.new()
+	_path_root.name = "Path"
+	add_child(_path_root)
+	if grid == null or cells.is_empty():
+		return
+	var green_to := int(ends[0]) if not ends.is_empty() else cells.size() - 1
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	for i in cells.size():
+		var p := grid.centre(cells[i])
+		var dir := Vector2.RIGHT
+		if i + 1 < cells.size():
+			dir = grid.centre(cells[i + 1]) - p
+		elif i > 0:
+			dir = p - grid.centre(cells[i - 1])
+		if dir.length_squared() < 0.0001:
+			dir = Vector2.RIGHT
+		var side := dir.normalized().orthogonal() * PATH_WIDTH * 0.5
+		var c := PATH_GREEN if i <= green_to else PATH_RED
+		var y := ground_height(cells[i]) + PATH_LIFT
+		verts.append(Vector3(p.x - side.x, y, p.y - side.y))
+		cols.append(c)
+		verts.append(Vector3(p.x + side.x, y, p.y + side.y))
+		cols.append(c)
+	for i in cells.size() - 1:
+		var a := i * 2
+		idx.append_array([a, a + 1, a + 2, a + 1, a + 3, a + 2])
+	for e in ends:
+		if e < 0 or e >= cells.size():
+			continue
+		var p := grid.centre(cells[e])
+		_add_mark(verts, cols, idx, p, ground_height(cells[e]) + PATH_LIFT + 0.05)
+	_path_root.add_child(_flat_mesh(verts, cols, idx))
+
+
+## A faint wash over `cells`: the selected army's reach this turn. Replaces the earlier reach.
+func show_reach(cells: Array[Vector2i]) -> void:
+	_clear_node(_reach_root)
+	_reach_root = Node3D.new()
+	_reach_root.name = "Reach"
+	add_child(_reach_root)
+	if grid == null or cells.is_empty():
+		return
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	var s := CampaignData.MAP_CELL
+	for c: Vector2i in cells:
+		if not grid.inside(c):
+			continue
+		var x0 := grid.origin.x + c.x * s
+		var z0 := grid.origin.y + c.y * s
+		var y := ground_height(c) + REACH_LIFT
+		var base := verts.size()
+		for o: Vector2 in [Vector2(x0, z0), Vector2(x0 + s, z0), Vector2(x0 + s, z0 + s), Vector2(x0, z0 + s)]:
+			verts.append(Vector3(o.x, y, o.y))
+			cols.append(REACH_COLOUR)
+		idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+	_reach_root.add_child(_flat_mesh(verts, cols, idx))
+
+
+## What stands under `screen_pos`: {cell: Vector2i, army: int (-1), city: int (-1)}. The ray of the viewport's current
+## camera (a CameraRig's or a Camera3D the caller set) onto the terrain height; the cell is where it lands.
+func pick(screen_pos: Vector2) -> Dictionary:
+	var miss := { cell = NO_CELL, army = -1, city = -1 }
+	if grid == null:
+		return miss
+	var cam := _camera()
+	if cam == null:
+		return miss
+	var o := cam.project_ray_origin(screen_pos)
+	var n := cam.project_ray_normal(screen_pos)
+	if n.y >= -0.0001:
+		return miss
+	var hit = _ray_ground(o, n)
+	if hit == null:
+		return miss
+	var cell := grid.cell_of(Vector2(hit.x, hit.z))
+	if not grid.inside(cell):
+		return miss
+	var army := -1
+	for id: int in _army_cells:
+		if _army_cells[id] == cell:
+			army = id
+			break
+	var city := -1
+	for k: int in _town_cells:
+		if _town_cells[k] == cell:
+			city = k
+			break
+	return { cell = cell, army = army, city = city }
+
+
+## Walks the army's node over the cells' centres at the ground height in `seconds`, then emits `walked(id)`. Ends exactly
+## on the last cell. Does nothing (and emits at once) when the army has no node or the node is not in the tree.
+func walk(id: int, cells: Array[Vector2i], seconds: float) -> void:
+	if cells.is_empty() or not _army_nodes.has(id):
+		return
+	if not is_inside_tree():
+		_place_army(id, cells, 1.0)
+		walked.emit.call_deferred(id)
+		return
+	var t := create_tween()
+	t.tween_method(
+		func(k: float) -> void:
+			_place_army(id, cells, k),
+		0.0,
+		1.0,
+		seconds,
+	)
+	t.finished.connect(
+		func() -> void:
+			_place_army(id, cells, 1.0)
+			walked.emit.call_deferred(id)
+	)
+
+
+## Height in metres of the drawn land at cell `c`'s centre (the mean of its four corner heights).
+func ground_height(c: Vector2i) -> float:
+	if grid == null or not grid.inside(c):
+		return 0.0
+	return (_corner(c.x, c.y) + _corner(c.x + 1, c.y) + _corner(c.x, c.y + 1) + _corner(c.x + 1, c.y + 1)) * 0.25
+
+
+## Height in metres of the drawn land at a world point (map units), bilinear over the corner heights.
+func ground_height_at(p: Vector2) -> float:
+	if grid == null:
+		return 0.0
+	var u := clampf((p.x - grid.origin.x) / CampaignData.MAP_CELL, 0.0, float(grid.size.x))
+	var v := clampf((p.y - grid.origin.y) / CampaignData.MAP_CELL, 0.0, float(grid.size.y))
+	var i := clampi(floori(u), 0, grid.size.x - 1)
+	var j := clampi(floori(v), 0, grid.size.y - 1)
+	var top := lerpf(_corner(i, j), _corner(i + 1, j), u - i)
+	var bot := lerpf(_corner(i, j + 1), _corner(i + 1, j + 1), u - i)
+	return lerpf(top, bot, v - j)
+
+
+# --- test hooks -----------------------------------------------------------------------------------------------------
+
+## The node drawing army `id`, or null.
+func army_node(id: int) -> Node3D:
+	return _army_nodes.get(id)
+
+
+## The deep river ribbon mesh (null when the map has no river).
+func river_mesh() -> ArrayMesh:
+	return _deep_mesh
+
+
+## Every material that reads the map fog (terrain, water and the props).
+func fog_materials() -> Array[ShaderMaterial]:
+	return _fog_materials
+
+
+## The materials of the map props that read the fog: the tree, the bridge and the ford stones. Missing kinds are left out.
+func prop_materials() -> Array:
+	var out: Array = []
+	if _tree_mesh != null:
+		out.append(_tree_mesh.surface_get_material(0))
+	if _crossing_root != null:
+		for name in ["Bridges", "FordStones"]:
+			var n := _crossing_root.get_node_or_null(name)
+			if n != null:
+				var mesh: Mesh = (n as MeshInstance3D).mesh
+				for s in mesh.get_surface_count():
+					out.append(mesh.surface_get_material(s))
+	return out
+
+
+# --- terrain --------------------------------------------------------------------------------------------------------
+
+func _corner_heights() -> void:
+	_corner_h.resize(_cols * (grid.size.y + 1))
+	for j in grid.size.y + 1:
+		for i in _cols:
+			var sum := 0.0
+			var n := 0
+			for dy in [-1, 0]:
+				for dx in [-1, 0]:
+					var c := Vector2i(i + dx, j + dy)
+					if grid.inside(c):
+						sum += grid.height[grid.idx(c)]
+						n += 1
+			_corner_h[j * _cols + i] = sum / n if n > 0 else 0.0
+
+
+func _corner(i: int, j: int) -> float:
+	return _corner_h[j * _cols + i]
+
+
+## A corner's normal from the height field's gradient (not the winding), so hills read from above.
+func _corner_normal(i: int, j: int) -> Vector3:
+	var left := _corner(maxi(i - 1, 0), j)
+	var right := _corner(mini(i + 1, grid.size.x), j)
+	var down := _corner(i, maxi(j - 1, 0))
+	var up := _corner(i, mini(j + 1, grid.size.y))
+	return Vector3(left - right, 2.0 * CampaignData.MAP_CELL, down - up).normalized()
+
+
+func _build_terrain() -> void:
+	var w := grid.size.x + 1
+	var h := grid.size.y + 1
+	var verts := PackedVector3Array()
+	verts.resize(w * h)
+	var normals := PackedVector3Array()
+	normals.resize(w * h)
+	var cols := PackedColorArray()
+	cols.resize(w * h)
+	for j in h:
+		for i in w:
+			var k := j * w + i
+			verts[k] = Vector3(
+				grid.origin.x + i * CampaignData.MAP_CELL,
+				_corner(i, j),
+				grid.origin.y + j * CampaignData.MAP_CELL,
+			)
+			normals[k] = _corner_normal(i, j)
+			var col := Color.BLACK
+			var road := 0.0
+			var n := 0
+			for dy in [-1, 0]:
+				for dx in [-1, 0]:
+					var c := Vector2i(i + dx, j + dy)
+					if grid.inside(c):
+						col += _ground_colour(grid.ground[grid.idx(c)])
+						if grid.flags[grid.idx(c)] & MapGrid.ROAD:
+							road += 1.0
+						n += 1
+			cols[k] = Color(col.r / n, col.g / n, col.b / n, road / n) if n > 0 else Color.BLACK
+	var idx := PackedInt32Array()
+	idx.resize(grid.size.x * grid.size.y * 6)
+	var k := 0
+	for j in grid.size.y:
+		for i in grid.size.x:
+			var a := j * w + i
+			var b := a + 1
+			var c := a + w
+			var d := c + 1
+			idx[k] = a
+			idx[k + 1] = b
+			idx[k + 2] = c
+			idx[k + 3] = b
+			idx[k + 4] = d
+			idx[k + 5] = c
+			k += 6
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = normals
+	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	_terrain_mat = ShaderMaterial.new()
+	_terrain_mat.shader = TERRAIN_SHADER
+	_terrain_mat.set_shader_parameter(&"road_darken", ROAD_DARKEN)
+	_fog_materials.append(_terrain_mat)
+	terrain = MeshInstance3D.new()
+	terrain.name = "Terrain"
+	terrain.mesh = mesh
+	terrain.material_override = _terrain_mat
+	add_child(terrain)
+
+
+func _ground_colour(index: int) -> Color:
+	return GROUND_COLOURS.get(String(CampaignData.MAP_TERRAIN.keys()[index]), GROUND_COLOURS.plain)
+
+
+# --- trees ----------------------------------------------------------------------------------------------------------
+
+func _build_trees() -> void:
+	var cells: Array[Vector2i] = []
+	for y in grid.size.y:
+		for x in grid.size.x:
+			var c := Vector2i(x, y)
+			if grid.ground_at(c) == "forest":
+				cells.append(c)
+	if cells.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _get_tree_mesh()
+	mm.instance_count = cells.size()
+	for i in cells.size():
+		var c: Vector2i = cells[i]
+		var rng := _cell_rng(c)
+		var centre := grid.centre(c)
+		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled_local(Vector3.ONE * rng.randf_range(0.8, 1.3))
+		mm.set_instance_transform(
+			i,
+			Transform3D(
+				b,
+				Vector3(
+					centre.x + rng.randf_range(-2.0, 2.0),
+					ground_height(c),
+					centre.y + rng.randf_range(-2.0, 2.0),
+				),
+			),
+		)
+	trees = MultiMeshInstance3D.new()
+	trees.name = "Trees"
+	trees.multimesh = mm
+	trees.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(trees)
+
+
+## One tree: a dark cone on a brown trunk, two surfaces so each has its colour.
+func _get_tree_mesh() -> ArrayMesh:
+	if _tree_mesh == null:
+		var trunk := CylinderMesh.new()
+		trunk.top_radius = 0.15
+		trunk.bottom_radius = 0.22
+		trunk.height = 1.0
+		trunk.radial_segments = 6
+		trunk.rings = 1
+		var cone := CylinderMesh.new()
+		cone.top_radius = 0.0
+		cone.bottom_radius = 1.1
+		cone.height = 3.6
+		cone.radial_segments = 8
+		cone.rings = 1
+		_tree_mesh = ArrayMesh.new()
+		for part: Array in [[trunk, 0.5, TREE_TRUNK], [cone, 2.2, TREE_FOLIAGE]]:
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			st.append_from(part[0], 0, Transform3D(Basis.IDENTITY, Vector3(0.0, part[1], 0.0)))
+			st.set_material(_matte(part[2]))
+			st.commit(_tree_mesh)
+	return _tree_mesh
+
+
+# --- rivers, bridges and fords --------------------------------------------------------------------------------------
+
+func _build_water() -> void:
+	_water_root = Node3D.new()
+	_water_root.name = "Water"
+	add_child(_water_root)
+	_river_lines = _make_river_lines()
+	_deep_mesh = _deep_river_mesh()
+	if _deep_mesh != null:
+		_water_root.add_child(_water_node(_deep_mesh, 0.0))
+	var ford := _ford_mesh()
+	if ford != null:
+		_water_root.add_child(_water_node(ford, 1.0))
+
+
+## The centre line of every river: the chain cells' centres in order, smoothed with two Chaikin rounds (ends kept).
+func _make_river_lines() -> Array:
+	var lines: Array = []
+	for cells: Array in grid.rivers:
+		if cells.size() < 2:
+			continue
+		var pts := PackedVector2Array()
+		for c: Vector2i in cells:
+			pts.append(grid.centre(c))
+		lines.append(_chaikin(_chaikin(pts)))
+	return lines
+
+
+## Chaikin corner cutting: each segment becomes its 1/4 and 3/4 points, the two ends kept.
+func _chaikin(pts: PackedVector2Array) -> PackedVector2Array:
+	if pts.size() < 3:
+		return pts
+	var out := PackedVector2Array()
+	out.append(pts[0])
+	for i in pts.size() - 1:
+		out.append(pts[i].lerp(pts[i + 1], 0.25))
+		out.append(pts[i].lerp(pts[i + 1], 0.75))
+	out.append(pts[pts.size() - 1])
+	return out
+
+
+## The deep water: one triangle strip RIVER_WIDTH across each smoothed river line, at the ground height + WATER_LIFT.
+## One surface per river, so the strips never join. Null when the map has no river.
+func _deep_river_mesh() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var any := false
+	for line: PackedVector2Array in _river_lines:
+		var st := _ribbon(line, RIVER_WIDTH, WATER_LIFT)
+		if st != null:
+			st.commit(mesh)
+			any = true
+	return mesh if any else null
+
+
+## The fords: a short shallow ribbon over each FORD cell, one cell long, FORD_LIFT above the deep water. Null when none.
+func _ford_mesh() -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	var any := false
+	for y in grid.size.y:
+		for x in grid.size.x:
+			var c := Vector2i(x, y)
+			if not grid.has(c, MapGrid.FORD):
+				continue
+			var line := _nearest_river_line(grid.centre(c))
+			if line.is_empty():
+				continue
+			var st := _ribbon(_ford_piece(line, c), RIVER_WIDTH, WATER_LIFT + FORD_LIFT, true)
+			if st != null:
+				st.commit(mesh)
+				any = true
+	return mesh if any else null
+
+
+## `line`'s stretch about one cell long, centred on the point nearest cell `c`'s centre.
+func _ford_piece(line: PackedVector2Array, c: Vector2i) -> PackedVector2Array:
+	var centre := grid.centre(c)
+	var at := 0
+	var best := INF
+	for i in line.size():
+		var d := line[i].distance_squared_to(centre)
+		if d < best:
+			best = d
+			at = i
+	var half := CampaignData.MAP_CELL * 0.5
+	var lo := at
+	var acc := 0.0
+	while lo > 0 and acc < half:
+		acc += line[lo].distance_to(line[lo - 1])
+		lo -= 1
+	var hi := at
+	acc = 0.0
+	while hi < line.size() - 1 and acc < half:
+		acc += line[hi].distance_to(line[hi + 1])
+		hi += 1
+	var out := PackedVector2Array()
+	for i in range(lo, hi + 1):
+		out.append(line[i])
+	return out
+
+
+## The river line whose nearest point is closest to `p` (empty when the map has no river).
+func _nearest_river_line(p: Vector2) -> PackedVector2Array:
+	var best := PackedVector2Array()
+	var best_d := INF
+	for line: PackedVector2Array in _river_lines:
+		for q in line:
+			var d := q.distance_squared_to(p)
+			if d < best_d:
+				best_d = d
+				best = line
+	return best
+
+
+## The point on a smoothed river line nearest `p` and the line's tangent there (empty when the map has no river).
+func _river_hit(p: Vector2) -> Dictionary:
+	var best := { }
+	var best_d := INF
+	for line: PackedVector2Array in _river_lines:
+		for i in line.size():
+			var d := line[i].distance_squared_to(p)
+			if d >= best_d:
+				continue
+			best_d = d
+			var tangent := Vector2.RIGHT
+			if i + 1 < line.size():
+				tangent = line[i + 1] - line[i]
+			elif i > 0:
+				tangent = line[i] - line[i - 1]
+			if tangent.length_squared() < 0.0001:
+				tangent = Vector2.RIGHT
+			best = { point = line[i], tangent = tangent.normalized() }
+	return best
+
+
+## A triangle strip of width `width` across `pts`, each vertex at ground_height_at + `lift`. UV.x runs 0 to 1 across the
+## ribbon, UV.y the distance along it divided by a cell (`whole_v` gives 0 to 1 along `pts` instead, for a ford piece).
+func _ribbon(pts: PackedVector2Array, width: float, lift: float, whole_v := false) -> SurfaceTool:
+	if pts.size() < 2:
+		return null
+	var total := 0.0
+	for i in range(1, pts.size()):
+		total += pts[i].distance_to(pts[i - 1])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	var run := 0.0
+	for i in pts.size():
+		if i > 0:
+			run += pts[i].distance_to(pts[i - 1])
+		var dir := Vector2.RIGHT
+		if i + 1 < pts.size():
+			dir = pts[i + 1] - pts[i]
+		elif i > 0:
+			dir = pts[i] - pts[i - 1]
+		if dir.length_squared() < 0.0001:
+			dir = Vector2.RIGHT
+		var perp := Vector2(-dir.y, dir.x).normalized() * width * 0.5
+		var y := ground_height_at(pts[i]) + lift
+		var v := (run / total if total > 0.0 else 0.0) if whole_v else run / CampaignData.MAP_CELL
+		st.set_normal(Vector3.UP)
+		st.set_uv(Vector2(1.0, v))
+		st.add_vertex(Vector3(pts[i].x + perp.x, y, pts[i].y + perp.y))
+		st.set_normal(Vector3.UP)
+		st.set_uv(Vector2(0.0, v))
+		st.add_vertex(Vector3(pts[i].x - perp.x, y, pts[i].y - perp.y))
+	return st
+
+
+func _water_node(mesh: Mesh, shallow: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	var m := ShaderMaterial.new()
+	m.shader = WATER_SHADER
+	m.set_shader_parameter(&"noise", _get_noise())
+	m.set_shader_parameter(&"shallow", shallow)
+	m.set_shader_parameter(&"deep_dark", MAP_WATER_DARK)
+	m.set_shader_parameter(&"deep_light", MAP_WATER_LIGHT)
+	_fog_materials.append(m)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+func _build_crossings() -> void:
+	_crossing_root = Node3D.new()
+	_crossing_root.name = "Crossings"
+	add_child(_crossing_root)
+	var bridges := ArrayMesh.new()
+	var stones := ArrayMesh.new()
+	for y in grid.size.y:
+		for x in grid.size.x:
+			var c := Vector2i(x, y)
+			if grid.has(c, MapGrid.BRIDGE):
+				_add_bridge(bridges, c)
+			elif grid.has(c, MapGrid.FORD):
+				_add_stones(stones, c)
+	if bridges.get_surface_count() > 0:
+		var bm := MeshInstance3D.new()
+		bm.name = "Bridges"
+		bm.mesh = bridges
+		_crossing_root.add_child(bm)
+	if stones.get_surface_count() > 0:
+		var sm := MeshInstance3D.new()
+		sm.name = "FordStones"
+		sm.mesh = stones
+		_crossing_root.add_child(sm)
+
+
+func _add_bridge(out: ArrayMesh, c: Vector2i) -> void:
+	var s := CampaignData.MAP_CELL
+	var hit := _river_hit(grid.centre(c))
+	if hit.is_empty():
+		return
+	var point: Vector2 = hit.point
+	var dir: Vector2 = hit.tangent # along the river; the deck crosses it at a right angle
+	var across := Vector2(-dir.y, dir.x)
+	var y := ground_height_at(point) + WATER_LIFT
+	var at := Vector3(point.x, y, point.y)
+	var basis := Basis(Vector3.UP, atan2(across.x, across.y))
+	var deck := BoxMesh.new()
+	deck.size = Vector3(s * 0.7, 0.4, s * 1.9) # long axis local +z, turned to run across the river
+	_append_surface(out, deck, Transform3D(basis, at + Vector3(0.0, 0.4, 0.0)), _matte(PLANK_COLOUR))
+	var rail := BoxMesh.new()
+	rail.size = Vector3(0.25, 1.0, s * 1.9)
+	for side in [-1.0, 1.0]:
+		var off: Vector3 = Vector3(dir.x, 0.0, dir.y) * side * s * 0.35 # rails run along the deck, apart across the river
+		_append_surface(out, rail, Transform3D(basis, at + Vector3(0.0, 1.0, 0.0) + off), _matte(RAIL_COLOUR))
+
+
+func _add_stones(out: ArrayMesh, c: Vector2i) -> void:
+	var rng := _cell_rng(c)
+	var centre := grid.centre(c)
+	var y := ground_height(c) + WATER_LIFT
+	var stone := SphereMesh.new()
+	stone.radius = 0.5
+	stone.height = 0.6
+	stone.radial_segments = 6
+	stone.rings = 3
+	for i in 14:
+		var t := Transform3D(
+			Basis().scaled(Vector3.ONE * rng.randf_range(0.6, 1.4)),
+			Vector3(
+				centre.x + rng.randf_range(-0.4, 0.4) * CampaignData.MAP_CELL,
+				y + 0.1,
+				centre.y + rng.randf_range(-0.4, 0.4) * CampaignData.MAP_CELL,
+			),
+		)
+		_append_surface(out, stone, t, _matte(STONE_COLOUR))
+
+
+func _append_surface(out: ArrayMesh, src: Mesh, xform: Transform3D, mat: Material) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.append_from(src, 0, xform)
+	st.set_material(mat)
+	st.commit(out)
+
+
+# --- atmosphere -----------------------------------------------------------------------------------------------------
+
+func _build_atmosphere() -> void:
+	_atmo_root = Node3D.new()
+	_atmo_root.name = "Atmosphere"
+	add_child(_atmo_root)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = SUN_ROTATION
+	sun.light_color = SUN_COLOUR
+	sun.light_energy = SUN_ENERGY
+	sun.shadow_enabled = false # a map this wide wants no shadow pass on an iGPU
+	_atmo_root.add_child(sun)
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = SKY_TOP
+	sky_mat.sky_horizon_color = SKY_HORIZON
+	sky_mat.ground_horizon_color = SKY_HORIZON
+	sky_mat.ground_bottom_color = SKY_HORIZON.darkened(0.3)
+	sky_mat.sun_angle_max = 0.0
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = AMBIENT_COLOUR
+	env.ambient_light_energy = AMBIENT_ENERGY
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	env.fog_light_color = FOG_COLOUR
+	env.fog_density = FOG_DENSITY
+	var we := WorldEnvironment.new()
+	we.environment = env
+	_atmo_root.add_child(we)
+
+
+# --- towns and armies' pieces ---------------------------------------------------------------------------------------
+
+## A city-kit model scaled so its height is `height` metres. Null when the model is missing.
+func _city_mesh(piece: String) -> Mesh:
+	if _city_meshes.has(piece):
+		return _city_meshes[piece]
+	var mesh := _load_first_mesh("res://assets/models/city/%s.glb" % piece)
+	if mesh == null:
+		push_error("MapView: no city model '%s'" % piece)
+	_city_meshes[piece] = mesh
+	return mesh
+
+
+func _unit_mesh(key: String) -> Mesh:
+	if key == "":
+		return null
+	if _unit_meshes.has(key):
+		return _unit_meshes[key]
+	var mesh := _load_first_mesh("res://assets/models/%s_ss.glb" % key)
+	if mesh == null:
+		push_error("MapView: no unit model '%s'" % key)
+	_unit_meshes[key] = mesh
+	return mesh
+
+
+func _load_first_mesh(path: String) -> Mesh:
+	if not ResourceLoader.exists(path):
+		return null
+	var root: Node = (load(path) as PackedScene).instantiate()
+	var mesh: Mesh = null
+	for n in root.find_children("*", "MeshInstance3D", true, false):
+		if mesh == null:
+			mesh = (n as MeshInstance3D).mesh
+	root.free()
+	return mesh
+
+
+func _fit_scale(mesh: Mesh, height: float) -> float:
+	var h := mesh.get_aabb().size.y
+	return height / h if h > 0.01 else 1.0
+
+
+## A pole and a coloured pennant `height` metres up, `size` metres across.
+func _banner(colour: Color, height: float, size: float) -> Node3D:
+	var root := Node3D.new()
+	var pole := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = size * 0.04
+	cyl.bottom_radius = size * 0.05
+	cyl.height = height
+	cyl.radial_segments = 5
+	cyl.rings = 1
+	pole.mesh = cyl
+	pole.position.y = height * 0.5
+	pole.material_override = _matte(BANNER_POLE, false)
+	pole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(pole)
+	var flag := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(size, size * 0.55, 0.3)
+	flag.mesh = box
+	flag.position = Vector3(size * 0.5, height - size * 0.35, 0.0)
+	flag.material_override = _matte(colour, false)
+	flag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(flag)
+	return root
+
+
+func _count_label(count: int) -> Label3D:
+	var l := Label3D.new()
+	l.text = str(count)
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.fixed_size = true
+	l.pixel_size = 0.0007
+	l.modulate = Color.WHITE
+	l.outline_size = 8
+	l.position.y = LABEL_HEIGHT
+	return l
+
+
+# --- fog, meshes and helpers ----------------------------------------------------------------------------------------
+
+func _init_fog() -> void:
+	fog_image = Image.create_empty(grid.size.x, grid.size.y, false, Image.FORMAT_R8)
+	fog_image.fill(Color(1.0, 0.0, 0.0))
+	fog_texture = ImageTexture.create_from_image(fog_image)
+	_set_fog_on_all()
+
+
+## Gives the fog texture and the grid mapping to every material that reads the fog (terrain, water and props).
+func _set_fog_on_all() -> void:
+	for m: ShaderMaterial in _fog_materials:
+		_apply_fog(m)
+
+
+func _apply_fog(m: ShaderMaterial) -> void:
+	m.set_shader_parameter(&"fog_texture", fog_texture)
+	m.set_shader_parameter(&"grid_origin", grid.origin)
+	m.set_shader_parameter(&"grid_cells", Vector2(grid.size))
+	m.set_shader_parameter(&"cell_size", CampaignData.MAP_CELL)
+
+
+## The terrain ray hit of `o` + `n * t`, marching then bisecting; null when the ray never meets the land.
+func _ray_ground(o: Vector3, n: Vector3):
+	var span := (grid.size.x + grid.size.y) * CampaignData.MAP_CELL + 200.0
+	var step := CampaignData.MAP_CELL * 0.5
+	var prev_t := 0.0
+	var t := 0.0
+	while t <= span:
+		var p := o + n * t
+		if p.y <= ground_height_at(Vector2(p.x, p.z)):
+			var lo := prev_t
+			var hi := t
+			for i in 24:
+				var mid := (lo + hi) * 0.5
+				var q := o + n * mid
+				if q.y <= ground_height_at(Vector2(q.x, q.z)):
+					hi = mid
+				else:
+					lo = mid
+			return o + n * hi
+		prev_t = t
+		t += step
+	return null
+
+
+func _camera() -> Camera3D:
+	var vp := get_viewport()
+	if vp != null:
+		var c := vp.get_camera_3d()
+		if c != null:
+			return c
+	for n in find_children("*", "Camera3D", true, false):
+		return n
+	return null
+
+
+func _place_army(id: int, cells: Array[Vector2i], k: float) -> void:
+	var node: Node3D = _army_nodes.get(id)
+	if node == null:
+		return
+	var n := cells.size() - 1
+	var at := clampf(k, 0.0, 1.0) * n
+	var i := clampi(floori(at), 0, n - 1) if n > 0 else 0
+	var frac := at - i if n > 0 else 0.0
+	var a := grid.centre(cells[i])
+	var b := grid.centre(cells[mini(i + 1, n)])
+	var p := a.lerp(b, frac)
+	node.position = Vector3(p.x, ground_height_at(p), p.y)
+	_army_cells[id] = cells[clampi(roundi(at), 0, n)]
+
+
+func _add_mark(verts: PackedVector3Array, cols: PackedColorArray, idx: PackedInt32Array, p: Vector2, y: float) -> void:
+	var s := PATH_MARK_SIZE * 0.5
+	var base := verts.size()
+	for o: Vector2 in [Vector2(-s, -s), Vector2(s, -s), Vector2(s, s), Vector2(-s, s)]:
+		verts.append(Vector3(p.x + o.x, y, p.y + o.y))
+		cols.append(PATH_MARK)
+	idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+
+
+func _flat_mesh(verts: PackedVector3Array, cols: PackedColorArray, idx: PackedInt32Array) -> MeshInstance3D:
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.vertex_color_use_as_albedo = true
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+## A matte material for a map prop. `fog` (default) gives the map's prop shader and keeps the material in the fog list;
+## false gives a plain material (the towns' and armies' banners: the screen decides when those show).
+func _matte(c: Color, fog := true) -> Material:
+	if not fog: # the towns' and armies' banners stay plain: the screen decides when those show
+		var plain := StandardMaterial3D.new()
+		plain.albedo_color = c
+		plain.roughness = 1.0
+		return plain
+	var m := ShaderMaterial.new()
+	m.shader = PROP_SHADER
+	m.set_shader_parameter(&"albedo", c)
+	_fog_materials.append(m)
+	return m
+
+
+## Deterministic 0..1 noise per cell (same on every run): trees and stones never move between builds.
+func _cell_rng(c: Vector2i) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector2i(c.x * 73856093, c.y * 19349663))
+	return rng
+
+
+## Three seamless fractal noises in the red, green and blue channels (broad, medium, fine), made once per view.
+func _get_noise() -> ImageTexture:
+	if _noise == null:
+		var channels: Array[Image] = []
+		for i in 3:
+			var n := FastNoiseLite.new()
+			n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+			n.fractal_type = FastNoiseLite.FRACTAL_FBM
+			n.fractal_octaves = 3
+			n.seed = 7 + i * 101
+			n.frequency = [0.012, 0.03, 0.09][i]
+			channels.append(n.get_seamless_image(NOISE_SIZE, NOISE_SIZE))
+		var img := Image.create(NOISE_SIZE, NOISE_SIZE, true, Image.FORMAT_RGB8)
+		for y in NOISE_SIZE:
+			for x in NOISE_SIZE:
+				img.set_pixel(
+					x,
+					y,
+					Color(
+						channels[0].get_pixel(x, y).r,
+						channels[1].get_pixel(x, y).r,
+						channels[2].get_pixel(x, y).r,
+					),
+				)
+		img.generate_mipmaps()
+		_noise = ImageTexture.create_from_image(img)
+	return _noise
+
+
+func _clear() -> void:
+	for n: Node in [
+		terrain, trees, _towns_root, _armies_root, _path_root, _reach_root, _water_root, _crossing_root, _atmo_root,
+	]:
+		if n != null and is_instance_valid(n):
+			remove_child(n)
+			n.queue_free()
+	terrain = null
+	trees = null
+	_towns_root = null
+	_armies_root = null
+	_path_root = null
+	_reach_root = null
+	_water_root = null
+	_crossing_root = null
+	_atmo_root = null
+	_army_nodes.clear()
+	_army_cells.clear()
+	_town_cells.clear()
+	_fog_materials.clear()
+	_river_lines.clear()
+	_deep_mesh = null
+
+
+func _clear_node(n: Node3D) -> void:
+	if n != null and is_instance_valid(n):
+		remove_child(n)
+		n.queue_free()
