@@ -594,10 +594,23 @@ func update_sight(faction: int) -> void:
 	var last: Dictionary = state.last_seen[faction]
 	for a: Dictionary in state.armies:
 		if a.faction != faction and grid.inside(a.cell) and sight[grid.idx(a.cell)] != 0:
-			last[a.id] = { cell = a.cell, turn = state.turn }
+			last[a.id] = army_seen(a)
 
 
-## A city as a faction in sight of it sees it: {owner, size, turn, garrison (troop key -> men), wall, towers, gate_hp}.
+## A foe army as a faction in sight of it sees it: {cell, turn, units (troop key -> men), hero, armour (its gear)}. The computer weighs an
+## army it no longer sees by this.
+func army_seen(a: Dictionary) -> Dictionary:
+	return {
+		cell = a.cell,
+		turn = state.turn,
+		units = Regiments.counts(a.regiments),
+		hero = a.hero,
+		armour = armour(a.faction),
+	}
+
+
+## A city as a faction in sight of it sees it: {owner, size, turn, garrison (troop key -> men), wall, towers, gate_hp,
+## armour (the owner's smithy armour, the gear its men wear)}.
 ## The computer weighs a town it cannot see now by this, never by the town as it stands.
 func city_seen(ct: Dictionary) -> Dictionary:
 	return {
@@ -608,6 +621,7 @@ func city_seen(ct: Dictionary) -> Dictionary:
 		wall = ct.buildings.get("wall", 0),
 		towers = ct.buildings.get("towers", 0),
 		gate_hp = ct.gate_hp,
+		armour = armour(ct.owner),
 	}
 
 

@@ -138,8 +138,11 @@ func test_auto_resolve_odds_rise_with_a_smithy() -> void:
 	T.ok(c.odds() < two, "the other side's smithy lowers them")
 	# the computer's sortie odds count it the same way
 	var d := Campaign.create(1)
+	d.state.known_cities[1][0] = d.city_seen(d.state.cities[0]) # fog: faction 1 weighs the town as it last saw it
 	var plain := CampaignAI.sortie_odds(d, 1, { swarm = 300 }, 0)
 	d.state.cities[0].buildings.smithy = 2
+	T.eq(CampaignAI.sortie_odds(d, 1, { swarm = 300 }, 0), plain, "a smithy built out of sight is not known")
+	d.state.known_cities[1][0] = d.city_seen(d.state.cities[0]) # seen again
 	T.ok(
 		CampaignAI.sortie_odds(d, 1, { swarm = 300 }, 0) < plain,
 		"the defender's smithy lowers an attacker's odds",

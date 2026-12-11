@@ -373,3 +373,12 @@ weighs): `test_ai_odds_use_the_attack_odds_of_the_data`, `test_computer_army_bes
 the live-garrison code: odds 0.07 against 1.84). `--only=ai` 288, `--only=campaign` 179, `--only=ai_fog` 6,
 `--only=fog` 13, `--only=raise` 13, `--only=save` 5, `--only=attack` 16, `--only=map` 120 passed, 0 failed. Scripted
 campaign seeds 1-3 on small, medium and large: nine `CAMPAIGN` lines, no `SCRIPT ERROR`.
+
+Second review fix (2026-12-11): the first full selfcheck failed `test_armour::test_auto_resolve_odds_rise_with_a_smithy`
+(faction 1 had never seen town 0, so its odds were INF both times). It showed two more live reads: the defender's
+smithy armour, and a remembered foe army's men in `_threat_steps`. Now `city_seen` also keeps `armour` (the owner's
+smithy armour), `Campaign.army_seen(a)` is what `last_seen` stores ({cell, turn, units, hero, armour}), and
+`CampaignAI._known_army` returns it (live when in sight); `sortie_odds` gets `armour` for an attacker the viewer only
+remembers. `test_armour` now checks that a smithy built out of sight is not known and counts once seen; new
+`test_ai_weighs_army_as_last_seen` (fails when `_known_army` reads the live regiments). `--only=armour` 12,
+`--only=ai_fog` 7, `--only=ai` 288, `--only=campaign` 179, `--only=fog` 13, `--only=save` 5 passed, 0 failed.

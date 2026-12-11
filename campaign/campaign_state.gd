@@ -33,7 +33,7 @@ var heroes_out: Array[Dictionary] = [] # {faction, hero, back}: fallen heroes wh
 var move_log: Array[Dictionary] = [] # {army, faction, cells, end}: the walks since the last take_moves, for the view only (never saved)
 ## Fog of war (phase D Task 4), one entry per faction: `seen` has one byte per grid cell (1 = seen before),
 ## `known_cities` maps a city index to Campaign.city_seen as last in sight, and `last_seen` maps a foe army id to
-## {cell, turn} as last in sight. Filled and refreshed by Campaign.update_sight.
+## Campaign.army_seen as last in sight. Filled and refreshed by Campaign.update_sight.
 var seen: Array[PackedByteArray] = []
 var known_cities: Array[Dictionary] = []
 var last_seen: Array[Dictionary] = []

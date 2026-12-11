@@ -28,7 +28,7 @@ func _reveal(c: Campaign, faction: int) -> void:
 		known[i] = c.city_seen(c.state.cities[i])
 	for a: Dictionary in c.state.armies:
 		if a.faction != faction:
-			last[a.id] = { cell = a.cell, turn = c.state.turn }
+			last[a.id] = c.army_seen(a)
 	c.state.known_cities[faction] = known
 	c.state.last_seen[faction] = last
 

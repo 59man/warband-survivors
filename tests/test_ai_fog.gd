@@ -200,3 +200,22 @@ func test_ai_weighs_town_as_last_seen() -> void:
 	T.eq(CampaignAI.sortie_odds(c, 0, units, town), before, "a garrison grown out of sight is not known")
 	c.state.known_cities[0][town] = c.city_seen(ct) # in sight again: update_sight refreshes the snapshot
 	T.ok(CampaignAI.sortie_odds(c, 0, units, town) < before, "seen again, the bigger garrison counts")
+
+
+## A foe army out of sight but remembered is weighed by what it was when last seen: men it gains later are not known.
+func test_ai_weighs_army_as_last_seen() -> void:
+	var c := _made(7, "small", 2)
+	var foe: Dictionary = { }
+	for a: Dictionary in c.state.armies:
+		if a.faction != 0 and not c.sees_army(0, a.id):
+			foe = a
+			break
+	T.ok(not foe.is_empty(), "setup: a foe army faction 0 does not see")
+	if foe.is_empty():
+		return
+	c.state.last_seen[0][foe.id] = c.army_seen(foe)
+	var before: Dictionary = CampaignAI._known_army(c, 0, foe).units.duplicate()
+	foe.regiments.append_array(c.state.new_regiments({ spearman = 400 }))
+	T.eq(CampaignAI._known_army(c, 0, foe).units, before, "men gained out of sight are not known")
+	c.state.turn += CampaignData.AI_MEMORY + 1
+	T.eq(CampaignAI._known_army(c, 0, foe), { }, "after AI_MEMORY turns it is forgotten")

@@ -180,11 +180,17 @@ static func _remembered(c: Campaign, faction: int, id: int) -> bool:
 ## Where `faction` believes army `a` is: its cell when it sees it, the cell it was last seen on while it remembers it,
 ## NO_CELL when it knows nothing of it. Never reads the true cell of a foe it cannot see.
 static func _known_cell(c: Campaign, faction: int, a: Dictionary) -> Vector2i:
+	return _known_army(c, faction, a).get("cell", Campaign.NO_CELL)
+
+
+## What the faction knows of foe army `a` (Campaign.army_seen: cell, units, hero): as it stands when in sight, as last
+## seen within AI_MEMORY turns, else { }.
+static func _known_army(c: Campaign, faction: int, a: Dictionary) -> Dictionary:
 	if c.sees_army(faction, a.id):
-		return a.cell
+		return c.army_seen(a)
 	if _remembered(c, faction, a.id):
-		return c.state.last_seen[faction][a.id].cell
-	return Campaign.NO_CELL
+		return c.state.last_seen[faction][a.id]
+	return { }
 
 
 ## Chebyshev cells to turns of marching: a cheap estimate for ranking explore candidates before a real path is run.
@@ -726,6 +732,7 @@ static func _garrison_if_home(c: Campaign, id: int) -> void:
 ## and the armies standing in it, with gate and towers (AutoResolve.side_strength, as Campaign.odds). INF when it has none.
 ## Fog: the town is weighed as `viewer` (default: the attacker) last saw it (Campaign.known_city: garrison, wall, towers,
 ## gate), and only a defending army `viewer` sees counts. A town it has never seen: INF (best_target never asks about one).
+## `armour` is the attacker's gear as `viewer` knows it (-1: the attacker's own, when it is the viewer).
 static func sortie_odds(
 	c: Campaign,
 	faction: int,
@@ -733,8 +740,10 @@ static func sortie_odds(
 	city: int,
 	hero := "",
 	viewer := -1,
+	armour := -1,
 ) -> float:
 	viewer = faction if viewer < 0 else viewer
+	armour = c.armour(faction) if armour < 0 else armour
 	var ct: Dictionary = c.state.cities[city]
 	var known := c.known_city(viewer, city)
 	if known.is_empty():
@@ -749,8 +758,8 @@ static func sortie_odds(
 				held[g.key] = held.get(g.key, 0) + g.men
 			held_hero = held_hero if held_hero != "" else a.hero
 	st.sides = [
-		{ units = units, hero = hero, smithy = c.armour(faction) },
-		{ units = held, hero = held_hero, smithy = c.armour(known.owner) },
+		{ units = units, hero = hero, smithy = armour },
+		{ units = held, hero = held_hero, smithy = int(known.get("armour", 0)) },
 	]
 	var wall: int = known.get("wall", 0)
 	if wall > 0 and known.owner >= 0:
@@ -773,13 +782,16 @@ static func _threat_steps(c: Campaign, city: int, faction: int) -> int:
 	for a: Dictionary in c.state.armies:
 		if a.faction == faction:
 			continue
-		var cell := _known_cell(c, faction, a)
-		if cell == Campaign.NO_CELL:
+		var seen := _known_army(c, faction, a)
+		if seen.is_empty():
 			continue
-		var steps := _turns(c, faction, cell, c.state.cities[city].cell)
+		var steps := _turns(c, faction, seen.cell, c.state.cities[city].cell)
 		if steps < 0 or steps > CampaignData.AI.threat_steps or (nearest >= 0 and steps >= nearest):
 			continue
-		if sortie_odds(c, a.faction, Regiments.counts(a.regiments), city, a.hero, faction) >= CampaignData.AI.threat_odds:
+		var odds := sortie_odds(
+			c, a.faction, seen.get("units", { }), city, String(seen.get("hero", "")), faction, int(seen.get("armour", 0))
+		)
+		if odds >= CampaignData.AI.threat_odds:
 			nearest = steps
 	return nearest
 
