@@ -80,14 +80,14 @@ func test_promotion_needs_barracks_two() -> void:
 	T.ok(c.promote(0, rid), "barracks 2 does")
 
 
-## A version 3 file as SaveGame.save writes it (to_dict minus the army `leader`), barracks 2 and no range or stable.
+## A version 3 file as SaveGame.save writes it (to_dict minus the army champion), barracks 2 and no range or stable.
 func test_old_save_keeps_its_troops() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[0].buildings = { keep = 2, barracks = 2, market = 1, wall = 1 }
 	_garrison(c, 0, { recruit = 60, hunter = 40, squire = 20 })
 	var d := c.state.to_dict()
 	for a: Dictionary in d.armies:
-		a.erase("leader")
+		a.erase("champion") # a shape from before phase D Part 2: from_dict gives it a champion again
 	var path := DIR.path_join("slot1.save")
 	T.eq(
 		SaveGame.write_file(path, 3, { version = 3, saved_at = 1.0, turn = 1, state = d }),

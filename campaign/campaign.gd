@@ -47,7 +47,6 @@ static func generated(seed: int, size: String, kind: String, count: int) -> Camp
 	s.rng_state = rng.state
 	s.map = m
 	var grid := MapGrid.of(m)
-	var made := { } # kind -> factions made so far, to give each army of a kind without a hero its own captain
 	var kinds := faction_kinds(kind, m.homes.size())
 	for i in kinds.size():
 		var key: String = kinds[i].key
@@ -57,11 +56,7 @@ static func generated(seed: int, size: String, kind: String, count: int) -> Camp
 			f.merge({ name = kinds[i].name, colour = kinds[i].colour })
 		s.factions.append(f)
 		s.add_city({ node = f.home, owner = i, size = "town", buildings = start.buildings, garrison = start.garrison }, grid)
-		var hero: String = GameData.FACTIONS[key].hero
-		var captains: Array = CampaignData.CAPTAIN_NAMES.get(key, [])
-		var leader: String = captains[made.get(key, 0) % captains.size()] if hero == "" and not captains.is_empty() else ""
-		made[key] = made.get(key, 0) + 1
-		s.add_army({ faction = i, hero = hero, leader = leader, node = f.home, units = start.army }, grid)
+		s.add_army({ faction = i, node = f.home, units = start.army }, grid)
 	var homes := s.cities.size()
 	var near := { } # neutral city index -> cells to the nearest home
 	for node in m.nodes.size():
@@ -139,10 +134,13 @@ func army_index(id: int) -> int:
 	return -1
 
 
-## A new army on a map node's cell with `units` (unit key to men) cut into new regiments; returns its id.
-func add_army(faction: int, node: int, units: Dictionary, hero := "", leader := "") -> int:
+## A new army on a map node's cell with `units` (unit key to men) cut into new regiments; returns its id. Its hero is
+## `type` (a hero type key; "" the faction's first) named `name` ("" a captain's name from CAPTAIN_NAMES), and it may
+## march this turn.
+func add_army(faction: int, node: int, units: Dictionary, type := "", name := "") -> int:
 	var id := state.next_army_id
-	state.add_army({ faction = faction, cell = node_cell(node), units = units, hero = hero, leader = leader })
+	state.add_army({ faction = faction, cell = node_cell(node), units = units, hero = type, name = name })
+	state.armies[army_index(id)].points = army_points(state.armies[army_index(id)])
 	return id
 
 
@@ -173,45 +171,165 @@ func can_raise_army(city: int) -> String:
 	return ""
 
 
-## The city's owner pays CAPTAIN_COST for a new army on the city's node: no hero, no troops (they move in from the
-## garrison), a captain from CAPTAIN_NAMES as its leader. It disbands at the end of its faction's turn while it has
-## nobody. Returns its id, -1 when not allowed (can_raise_army says why).
-func raise_army(city: int) -> int:
+## The city's owner pays CAPTAIN_COST for a new army on the city's node: its hero is `type` (a hero type of the faction;
+## "" the first of Campaign.hire_offer), named from CAPTAIN_NAMES, with no troops (they move in from the garrison).
+## Returns its id, -1 when not allowed (can_raise_army says why) or when `type` is no hero of the faction.
+func raise_army(city: int, type := "") -> int:
 	if can_raise_army(city) != "":
 		return -1
 	var owner: int = state.cities[city].owner
+	var key: String = state.factions[owner].key
+	var heroes: Array = GameData.FACTIONS[key].heroes if GameData.FACTIONS.has(key) else []
+	var offer := hire_offer(city)
+	var hero: String = type if type != "" else (offer[0] if not offer.is_empty() else "")
+	if hero != "" and not hero in heroes:
+		return -1
 	state.factions[owner].gold -= CampaignData.CAPTAIN_COST
-	var names: Array = CampaignData.CAPTAIN_NAMES.get(state.factions[owner].key, [])
+	var names: Array = CampaignData.CAPTAIN_NAMES.get(key, [])
 	var taken := state.armies.map(
 		func(a: Dictionary) -> String:
-			return a.leader if a.faction == owner else "",
+			return String(a.get("champion", { }).get("name", "")) if a.faction == owner else "",
 	)
-	var leader := "" # a faction with no names is called by its faction (army_name)
+	var name := "" # a faction with no names is called by its faction (army_name)
 	if not names.is_empty():
-		leader = names[state.next_army_id % names.size()]
+		name = names[state.next_army_id % names.size()]
 		for n: String in names:
 			if not n in taken:
-				leader = n
+				name = n
 				break
-	return add_army(owner, state.cities[city].node, { }, "", leader)
+	return add_army(owner, state.cities[city].node, { }, hero, name)
 
 
-## "" when the army may march, else the reason: an army with no troops and no hero (a raised army before troops move
-## in) stays where it is, so it cannot walk into an empty city and take it.
-func can_march(id: int) -> String:
-	var a: Dictionary = state.armies[army_index(id)]
-	if a.regiments.is_empty() and a.hero == "":
-		return "This army has nobody in it: move troops into it in a town first."
+## The hero types the city's owner may raise this turn: up to CampaignData.HERO_HIRE of its faction's `heroes` (all of
+## them when it has no more), drawn with the campaign's generator once per city per turn and kept on the city, so
+## reopening the screen shows the same offer. Empty for a city nobody holds.
+func hire_offer(city: int) -> Array[String]:
+	var ct: Dictionary = state.cities[city]
+	var out: Array[String] = []
+	if ct.owner < 0:
+		return out
+	var offer: Dictionary = ct.get("hire_offer", { })
+	if offer.get("turn", -1) != state.turn or offer.get("owner", -2) != ct.owner:
+		var key: String = state.factions[ct.owner].key
+		var heroes: Array = GameData.FACTIONS[key].heroes if GameData.FACTIONS.has(key) else []
+		offer = { turn = state.turn, owner = ct.owner, types = _draw_hire(heroes) }
+		ct.hire_offer = offer
+	out.assign(offer.types)
+	return out
+
+
+## Up to CampaignData.HERO_HIRE of `types` in a random order, drawn with the campaign's generator (deterministic from the
+## campaign's seed; every type when the faction has no more).
+func _draw_hire(types: Array) -> Array[String]:
+	var pool: Array[String] = []
+	for t: String in types:
+		pool.append(t)
+	var out: Array[String] = []
+	for _i in mini(CampaignData.HERO_HIRE, pool.size()):
+		var at := rng.randi_range(0, pool.size() - 1)
+		out.append(pool[at])
+		pool.remove_at(at)
+	sync_rng()
+	return out
+
+
+## Dismisses the hero of army `army` (his level, skills and gear are lost with him): the whole army goes, so it must have
+## no troops. False for an army that still has troops (every army keeps its hero) or that is not there.
+func dismiss_hero(army: int) -> bool:
+	var i := army_index(army)
+	if i < 0 or not state.armies[i].regiments.is_empty():
+		return false
+	state.armies.remove_at(i)
+	return true
+
+
+## A beaten hero's way home (called where a hero's army is wiped out): his army becomes a troop-less one on the nearest
+## own town that is not under siege (his level, xp and skills kept), and his gear is stripped off and returned for the
+## winner to take. With no such town the army is removed and only its gear comes back. Returns the stripped gear.
+func hero_escape(army: int) -> Array[String]:
+	var i := army_index(army)
+	var gear: Array[String] = []
+	if i < 0:
+		return gear
+	var a: Dictionary = state.armies[i]
+	var rec: Dictionary = a.get("champion", { })
+	if rec.is_empty():
+		state.armies.remove_at(i)
+		return gear
+	for item: String in rec.gear.values():
+		gear.append(item)
+	rec.gear = { }
+	a.regiments.clear()
+	var city := _nearest_own_town(a.faction, a.cell)
+	if city < 0:
+		state.armies.remove_at(i)
+		return gear
+	a.cell = state.cities[city].cell
+	a.points = 0.0
+	a.target = NO_CELL
+	a.target_army = -1
+	return gear
+
+
+## The index of the nearest city of `faction` that is not under siege, -1 when it holds none (a hero with no such town is
+## lost). Chebyshev distance between cells, ties to the lower index.
+func _nearest_own_town(faction: int, cell: Vector2i) -> int:
+	_sync_sieges()
+	var best := -1
+	var best_d := 1 << 30
+	for i in state.cities.size():
+		var ct: Dictionary = state.cities[i]
+		if ct.owner != faction or not ct.siege.is_empty():
+			continue
+		var d := _cheb(cell, ct.cell)
+		if d < best_d:
+			best_d = d
+			best = i
+	return best
+
+
+## The movement points an army has each turn: CampaignData.ARMY_POINTS plus its champion's `points` effect.
+func army_points(a: Dictionary) -> float:
+	if a.get("champion", { }).is_empty():
+		return CampaignData.ARMY_POINTS
+	return CampaignData.ARMY_POINTS + float(Heroes.effect(a.champion).get("points", 0.0))
+
+
+## The cells an army's champion adds to its sight (the `sight` effect), 0 without a hero.
+func army_sight(a: Dictionary) -> float:
+	if a.get("champion", { }).is_empty():
+		return 0.0
+	return float(Heroes.effect(a.champion).get("sight", 0.0))
+
+
+## Gold army `a`'s hero adds to (or saves from) its faction's upkeep: a hero with no troops pays HERO_UPKEEP, and the
+## `upkeep` effect takes that share off the army's own troops' upkeep.
+func hero_upkeep(a: Dictionary) -> float:
+	var rec: Dictionary = a.get("champion", { })
+	if rec.is_empty():
+		return 0.0
+	var cut := float(Heroes.effect(rec).get("upkeep", 0.0))
+	if a.regiments.is_empty():
+		return CampaignData.HERO_UPKEEP * (1.0 - cut)
+	var counts := Regiments.counts(a.regiments)
+	var share := 0.0
+	for k: String in counts:
+		share += ceili(counts[k] / 10.0) * float(GameData.UNITS[k].get("upkeep", 0.0))
+	return -share * cut
+
+
+## "" when the army may march, else the reason. Every army has a hero, so an army with no troops still marches (a lone
+## hero crosses the land); the hook stays for a rule that needs to stop a march.
+func can_march(_id: int) -> String:
 	return ""
 
 
-## What an army is called: its captain, else its hero's name, else its faction's army.
+## What an army is called: its hero's name, else its faction's army.
 func army_name(id: int) -> String:
 	var a: Dictionary = state.armies[army_index(id)]
-	if a.leader != "":
-		return a.leader
-	if a.hero != "":
-		return GameData.UNITS[a.hero].name
+	var name: String = String(a.get("champion", { }).get("name", ""))
+	if name != "":
+		return name
 	return "%s army" % faction_name(a.faction)
 
 # ---- city actions ----
@@ -516,28 +634,29 @@ func in_sight(faction: int) -> PackedByteArray:
 	var sign := _viewer_sign(faction)
 	if _sight_sign.get(faction) == sign:
 		return _sight[faction]
-	var army_cells: Array[Vector2i] = []
+	var armies: Array[Dictionary] = []
 	var town_cells: Array[Vector2i] = []
 	for a: Dictionary in state.armies:
 		if a.faction == faction:
-			army_cells.append(a.cell)
+			armies.append({ cell = a.cell, bonus = army_sight(a) })
 	for ct: Dictionary in state.cities:
 		if ct.owner == faction:
 			town_cells.append(ct.cell)
-	var cells := Fog.sight(grid, army_cells, town_cells)
+	var cells := Fog.sight(grid, armies, town_cells)
 	_sight[faction] = cells
 	_sight_sign[faction] = sign
 	return cells
 
 
-## The viewer cells `in_sight` is worked out from (a faction's own armies and cities), so the cache can tell whether
-## they have moved.
+## The viewer cells `in_sight` is worked out from (a faction's own armies and their sight bonuses, and cities), so the
+## cache can tell whether they have moved or changed.
 func _viewer_sign(faction: int) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	for a: Dictionary in state.armies:
 		if a.faction == faction:
 			out.append(a.cell.x)
 			out.append(a.cell.y)
+			out.append(int(army_sight(a)))
 	for ct: Dictionary in state.cities:
 		if ct.owner == faction:
 			out.append(ct.cell.x)
@@ -722,7 +841,7 @@ func plan(army: int, to: Vector2i) -> Dictionary:
 			budget -= step
 			i += 1
 		ends.append(i - 1)
-		budget = CampaignData.ARMY_POINTS
+		budget = army_points(a)
 	return { cells = cells, ends = ends, reason = "" }
 
 
@@ -1313,7 +1432,7 @@ func _siege_round() -> void:
 			men += ladder_men(counts)
 			for key: String in counts:
 				Regiments.take_losses(a.regiments, key, roundi(counts[key] * CampaignData.SIEGE_ATTRITION))
-			if a.regiments.is_empty() and a.hero == "" and a.hero_back <= 0:
+			if a.regiments.is_empty() and a.hero == "":
 				wiped.append(id)
 		s.ladder_points += men * CampaignData.LADDER_POINTS
 		if c.food > 0:
@@ -1514,9 +1633,9 @@ func _battle_sides() -> Array[Dictionary]:
 ## Hands a battle's result back to the campaign and clears pending_battle. Per regiment (by its id) the men come back
 ## as went_in x (shown - shown lost) / shown (shown = its men in the setup at the battle size, shown lost =
 ## r.regiment_losses, or the per-key losses spread with Regiments.losses_of when the result has none), clamped to
-## went_in, so they never exceed what went in and an all-alive result is exact at any size. A regiment at 0 is gone,
-## an army with nobody left too. A fallen hero is out for HERO_OUT_TURNS: he rejoins his army,
-## or comes back in a new army at his faction's home city if it is gone. An assault won takes the city: owner changes,
+## went_in, so they never exceed what went in and an all-alive result is exact at any size. A regiment at 0 is gone, and
+## an army left with nobody (or a city's defenders when it is taken) calls Campaign.hero_escape: its hero goes home with
+## no troops and his gear comes off. An assault won takes the city: owner changes,
 ## garrison and defending armies go (their troops count as lost), the attacker moves in. The winner gets LOOT_SHARE
 ## of the gold value of the loser's losses. Returns {winner_faction (-1 = nobody), lost: [{key: n}, {key: n}],
 ## regiments (per side {id, key, men (went in), lost} in order), city_taken, winner_side (0 attacks, -1 a draw; a neutral garrison's win is winner_faction -1 with side 1)}. After a field battle the loser's armies retreat (_retreat).
@@ -1553,10 +1672,6 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 				if back > 0:
 					kept.append(g)
 			pool.assign(kept)
-		if p.hero != "" and r.losses[i].has(p.hero):
-			var a: Dictionary = state.armies[army_index(p.hero_army)]
-			a.hero = ""
-			a.hero_back = state.turn + CampaignData.HERO_OUT_TURNS
 	if pb.kind == "siege" and r.gate_hp >= 0.0: # back from the battle size, like the troops
 		var ct: Dictionary = state.cities[pb.city]
 		ct.gate_hp = clampf(
@@ -1573,12 +1688,8 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 	for i in 2:
 		for id: int in parts[i].armies:
 			var a: Dictionary = state.armies[army_index(id)]
-			if (taken and i == 1) or (a.regiments.is_empty() and a.hero == ""):
-				if a.hero != "" or a.hero_back > 0:
-					var back: int = a.hero_back if a.hero_back > 0 else state.turn + CampaignData.HERO_OUT_TURNS
-					var hero: String = GameData.FACTIONS[state.factions[a.faction].key].hero
-					state.heroes_out.append({ faction = a.faction, hero = hero, back = back })
-				state.armies.remove_at(army_index(id))
+			if (taken and i == 1) or a.regiments.is_empty():
+				hero_escape(id) # the hero goes home with no troops, or the army is removed
 	if pb.kind == "field":
 		for i in 2: # the loser; in a draw (both sides routed off the field) every survivor, or two foes would stand on one node
 			if r.winner != i:
@@ -1645,21 +1756,19 @@ func auto_resolve() -> Dictionary:
 # ---- the turn loop ----
 
 
-## The current faction is done: its armies with nobody in them (no troops, no hero, none coming back) disband.
+## The current faction is done: its armies with nobody in them (no troops and no champion) disband.
 func end_turn() -> void:
 	_disband_empty(state.current)
 	state.current += 1
 
 
-## The faction's armies with nobody in them (no troops, no hero, none coming back) disband.
+## The faction's armies with nobody in them (no troops and no champion) disband. Every army raised has a champion, so a
+## hero-only army is not disbanded.
 func _disband_empty(faction: int) -> void:
 	state.armies.assign(
 		state.armies.filter(
 			func(a: Dictionary) -> bool:
-				return (
-					a.faction != faction
-					or not (a.regiments.is_empty() and a.hero == "" and a.hero_back <= 0)
-				),
+				return a.faction != faction or not (a.regiments.is_empty() and a.hero == ""),
 		)
 	)
 
@@ -1769,16 +1878,22 @@ func feed(faction: int, extra := { }) -> float:
 
 ## Gold a faction pays each round. Per troop type over the whole faction, ceil(count / 10) tens pay the type's `upkeep`;
 ## what `feed` weighs above `support` pays OVER_SUPPORT_UPKEEP times (the types share the excess in proportion, rounded up in all).
+## Each army's hero adds its own part (Campaign.hero_upkeep): a hero with no troops pays HERO_UPKEEP, and the `upkeep`
+## effect takes that share off the army's own troops' upkeep.
 func upkeep(faction: int, extra := { }) -> int:
 	var all := troops(faction, extra)
 	var load := feed(faction, extra)
-	if load <= 0.0:
-		return 0
-	var base := 0.0
-	for k: String in all:
-		base += ceili(all[k] / 10.0) * float(GameData.UNITS[k].get("upkeep", 0.0))
-	var over := maxf(0.0, load - support(faction))
-	return ceili(base * (load + (CampaignData.OVER_SUPPORT_UPKEEP - 1) * over) / load - 0.000001)
+	var total := 0.0
+	if load > 0.0:
+		var base := 0.0
+		for k: String in all:
+			base += ceili(all[k] / 10.0) * float(GameData.UNITS[k].get("upkeep", 0.0))
+		var over := maxf(0.0, load - support(faction))
+		total = base * (load + (CampaignData.OVER_SUPPORT_UPKEEP - 1) * over) / load
+	for a: Dictionary in state.armies:
+		if a.faction == faction:
+			total += hero_upkeep(a)
+	return maxi(0, ceili(total - 0.000001))
 
 
 ## Pays the round's upkeep from gold plus income. Short of it, gold goes to 0 and the troops desert.
@@ -1832,15 +1947,7 @@ func _new_round() -> void:
 			assign_places()
 	_siege_round()
 	for a: Dictionary in state.armies:
-		a.points = CampaignData.ARMY_POINTS
-		if a.hero == "" and a.hero_back > 0 and state.turn >= a.hero_back:
-			a.hero = GameData.FACTIONS[state.factions[a.faction].key].hero
-			a.hero_back = 0
-	for h: Dictionary in state.heroes_out.duplicate():
-		if state.turn >= h.back:
-			state.heroes_out.erase(h)
-			if state.factions[h.faction].alive:
-				add_army(h.faction, _rally_node(h.faction), { }, h.hero)
+		a.points = army_points(a)
 	_continue_marches()
 
 

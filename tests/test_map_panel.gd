@@ -113,18 +113,24 @@ func test_headings_of_an_army_and_of_a_road() -> void:
 	T.eq(m.headings(), PackedStringArray(["Army"]), "the selected army shows while another place is focused")
 
 
-## An army with no leader and no hero is called "<faction> army" already: its tooltip does not say it twice.
-func test_army_tooltip_does_not_repeat_the_faction() -> void:
+## Phase D Part 2 Task 2: every army has a hero, so an army's tooltip is its hero's name and its faction, never the
+## faction twice.
+func test_army_tooltip_names_the_hero_and_its_faction() -> void:
 	var c := Campaign.create(1)
-	var bare := c.add_army(1, 12, { swarm = 663 })
-	var led := c.add_army(1, 12, { swarm = 5 }, "", "Osric Hale")
+	var first := c.add_army(1, 12, { swarm = 663 })
+	var named := c.add_army(1, 12, { swarm = 5 }, "", "Osric Hale")
 	_watch(c, 12)
 	var m := _map(c)
 	await _focus(m, 12)
-	var bare_tip := (m.find_child("Army%d" % bare, true, false).get_child(0) as Control).tooltip_text
-	var led_tip := (m.find_child("Army%d" % led, true, false).get_child(0) as Control).tooltip_text
-	T.eq(bare_tip, "The Hollow Host army", "no leader, no hero")
-	T.eq(led_tip, "Osric Hale, The Hollow Host army", "a leader and his faction")
+	var first_tip := (m.find_child("Army%d" % first, true, false).get_child(0) as Control).tooltip_text
+	var named_tip := (m.find_child("Army%d" % named, true, false).get_child(0) as Control).tooltip_text
+	T.eq(
+		first_tip,
+		"%s, The Hollow Host army" % c.state.armies[c.army_index(first)].champion.name,
+		"its hero's name and its faction",
+	)
+	T.eq(named_tip, "Osric Hale, The Hollow Host army", "the chosen name and its faction")
+	T.ok(not first_tip.begins_with("The Hollow Host"), "the faction is not said twice")
 
 
 func test_headings_of_a_siege() -> void:

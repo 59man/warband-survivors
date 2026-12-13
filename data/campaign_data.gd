@@ -4,7 +4,7 @@ class_name CampaignData
 
 ## Raise when the save format changes. Saves from SAVE_OLDEST on still load (a field added since gets its default in
 ## CampaignState.from_dict); older ones are refused with a plain message.
-const SAVE_VERSION := 8 # 4: armies have a `leader`; 5: cities have `slots` (building places); 6: the state has `map`; 7: armies and garrisons are regiments (phase E); 8: the living map, armies on cells
+const SAVE_VERSION := 9 # 4: armies have a `leader`; 5: cities have `slots` (building places); 6: the state has `map`; 7: armies and garrisons are regiments (phase E); 8: the living map, armies on cells; 9: every army has a `champion` (the leader and the fallen-hero fields are gone)
 const SAVE_OLDEST := 3
 
 const RECRUIT_BATCH := 10 # troops hired at once (a unit block's `batch` overrides it: mages 2, engines 1; Campaign.batch)
@@ -59,7 +59,6 @@ const CAPTAIN_NAMES := {
 		"The Hollow Reeve",
 	],
 }
-const HERO_OUT_TURNS := 3 # a hero who falls in battle is back after this many turns
 ## Heroes and their gear (phase D Part 2). HERO_XP[i]: experience to reach level i + 1, so the first at 0 and the level
 ## cap the table's size; HERO_HIRE types are offered when an army is raised, HERO_OFFER skills on a level-up; HERO_PACK
 ## is the spare items a hero's army carries; a hero-only army pays HERO_UPKEEP gold a turn (Campaign.upkeep).

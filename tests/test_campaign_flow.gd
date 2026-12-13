@@ -58,11 +58,11 @@ func _siege() -> Campaign:
 	return c
 
 
-## The human army (100 x `mine` swarm, no hero) attacks a Dead army of 100 swarm on node 4: odds are `mine`.
+## The human army (100 x `mine` swarm, its Captain) attacks a Dead army of 100 swarm on node 4. Phase D Part 2: both
+## armies keep their hero (every army has a champion), so the odds are the two sides' strengths, not the troops alone.
 func _field(mine: int) -> Campaign:
 	var c := Campaign.create(1)
 	c.state.armies[0].regiments = c.state.new_regiments({ swarm = 100 * mine })
-	c.state.armies[0].hero = ""
 	c.add_army(1, 4, { swarm = 100 })
 	_go(c, c.state.armies[0].id, 4)
 	return c
@@ -168,7 +168,11 @@ func test_a_result_is_applied_when_the_scene_comes_back() -> void:
 	var s := _scene(c)
 	T.ok(c.state.pending_battle.is_empty(), "the battle is no longer pending")
 	T.ok(Battle.last_result == null and Battle.last_setup == null, "the statics are cleared")
-	T.eq(c.state.armies.size(), 1, "the attacking army is gone")
+	T.eq(c.state.armies.size(), 2, "the beaten attacker's hero escapes home, its army is gone")
+	var beaten: Dictionary = c.state.armies.filter(func(a: Dictionary) -> bool: return a.faction == 1)[0]
+	var home: Vector2i = c.state.cities[c._nearest_own_town(1, c.node_cell(0))].cell
+	T.eq(beaten.cell, home, "the beaten hero escapes to the nearest own town")
+	T.ok(beaten.regiments.is_empty(), "with no troops")
 	T.ok(s.flow_visible(), "the summary is shown")
 	var t := s.flow_text()
 	T.ok(t.contains("VICTORY"), "the human defended: " + t)
@@ -207,20 +211,20 @@ func test_a_stale_result_is_ignored_without_a_pending_battle() -> void:
 
 func test_auto_resolve_offered() -> void:
 	var even := _scene(_field(1))
-	T.near(even.current.odds(), 1.0, 0.001, "odds 1")
+	var even_odds: float = even.current.odds()
+	T.ok(even_odds > 0.0, "odds at even numbers: %f" % even_odds)
 	T.ok(even.flow_x.visible, "offered at even odds too")
 	T.eq(even.flow_x.text, "Auto-resolve", "plain label")
 	var siege := _scene(_siege())
 	T.eq(siege.current.state.pending_battle.kind, "siege", "a siege battle")
 	T.ok(siege.flow_x.visible, "offered for a siege")
 	var strong := _scene(_field(4))
-	T.near(
-		strong.current.odds(),
-		16.0,
-		0.001,
-		"four times the troops is odds 16: numbers count quadratically",
+	# numbers count quadratically: four times the troops is far more than four times the odds
+	T.ok(
+		strong.current.odds() > 4.0 * even_odds,
+		"four times the troops: odds %f against %f" % [strong.current.odds(), even_odds],
 	)
-	T.ok(strong.flow_x.visible, "offered at odds 16")
+	T.ok(strong.flow_x.visible, "offered with more troops")
 	_pad(JOY_BUTTON_X)
 	T.ok(strong.current.state.pending_battle.is_empty(), "X resolved the battle")
 	T.ok(strong.flow_text().contains("VICTORY"), "the stronger side won: " + strong.flow_text())

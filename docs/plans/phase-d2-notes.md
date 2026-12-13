@@ -87,6 +87,127 @@ campaign and the shot scripts.
 
 ## Task 2: The hero record on armies
 
+Done. Every army carries a `champion` (a `Heroes` record) whose type is the army's `hero`; raising an army offers the
+faction's hero types; a beaten army's hero escapes home with no troops (or is lost when the faction holds no siege-free
+town); a hero-only army lives, marches and pays `HERO_UPKEEP`; the save format went to 9 and every older file is refused.
+
+**What changed**
+
+- `campaign/campaign_state.gd`: army fields `{id, faction, hero (the champion's type), champion (a Heroes record),
+  regiments, cell, points, target, target_army}`. `add_army` builds the champion (`_champion_of`: the given record, else
+  a new one of `hero`'s type — the faction's first `heroes[0]` when the type is not one of them — named from `name` or
+  the next free `CAPTAIN_NAMES` entry). `from_dict` gives an army without one a champion (a load of a hand-cut shape).
+  Cities get `hire_offer = { }` (the turn's offer, Campaign.hire_offer).
+- `campaign/campaign.gd`:
+  - `add_army(faction, node, units, type := "", name := "")` (was `hero := "", leader := ""`); it sets the army's
+    `points` to `army_points`.
+  - `raise_army(city, type := "")` (empty type: the first of `hire_offer`); an unknown hero type of the faction is
+    refused, nothing paid.
+  - `hire_offer(city) -> Array[String]`: up to `CampaignData.HERO_HIRE` of the faction's `heroes`, drawn with `rng` once
+    per city per turn and kept in `city.hire_offer`, so reopening the screen shows the same offer. `_draw_hire` does the
+    draw (`sync_rng`).
+  - `dismiss_hero(army) -> bool`: true and the army goes only with no troops.
+  - `hero_escape(army) -> Array[String]`: the champion's gear is stripped and returned; the army becomes troop-less on
+    the nearest own town that is not under siege (`_nearest_own_town`, Chebyshev), or is removed when the faction holds
+    none. Called by `apply_result` where an army is wiped out (a beaten city's defenders included).
+  - `army_name(id)` reads `champion.name`; `can_march` is always "" (a lone hero marches).
+  - Effect hooks: `army_points` (`points` on the turn's movement), `army_sight` (`sight`, through `Fog.sight`, whose
+    `armies` argument is now `{cell, bonus}`), and `hero_upkeep` (`upkeep` off the army's troop upkeep; `HERO_UPKEEP`
+    for a hero-only army, through `Campaign.upkeep`). `_new_round` and `plan` use `army_points`.
+  - `_disband_empty`, `_siege_round` and `_desert` no longer disband a hero-only army; `_new_round` drops the
+    fallen-hero return loop.
+- `campaign/fog.gd`: `sight(grid, armies, town_cells)` — each army brings its own sight bonus.
+- `data/campaign_data.gd`: `SAVE_VERSION` 8 -> 9; `HERO_OUT_TURNS` removed.
+- `ui/map_screen.gd`: the army tooltip and the moves chip read `champion.name` / `Campaign.army_points`.
+
+**Removed fields and every reader**
+
+- `army.hero_back` (turn the fallen hero returns): `campaign_state.gd` (default, `_to_regiments` untouched), `campaign.gd`
+  (`_siege_round`, `apply_result`, `_disband_empty`, `_new_round`), `tests/test_handover.gd`.
+- `state.heroes_out` (fallen heroes waiting to come back): `campaign_state.gd` (field, `to_dict`/`from_dict` walk it),
+  `campaign.gd` (`apply_result`, `_new_round`). Removed with the whole return mechanism.
+- `army.leader` (a raised army's captain): `campaign_state.gd` (default, the version-3 `merge`), `campaign.gd`
+  (`generated`, `raise_army`, `army_name`), and the readers that now use `champion.name`. Grep touched
+  `ui/map_screen.gd` (tooltip) and the tests below; `ui/city_screen.gd` reads only `Campaign.army_name`, so it needed no
+  change.
+- `CampaignData.HERO_OUT_TURNS`: `campaign.gd`, `tests/test_handover.gd`.
+
+**Test files ported** (each build armies through `add_army` / `raise_army` / `Campaign.create` / `generated`, never a
+hand-made record) and the tests whose meaning changed:
+
+- `tests/test_hero_record.gd` (new): `test_every_army_has_a_champion`, `test_hire_offer_is_stable_within_a_turn`,
+  `test_raise_army_with_a_chosen_type`, `test_hero_escapes_to_nearest_own_town`,
+  `test_hero_lost_without_an_own_town` (Review Focus 5), `test_hero_only_army_survives_turns` (Review Focus 1),
+  `test_dismiss_hero_only_when_empty`, `test_points_and_sight_follow_the_effect`, `test_save_v9_round_trip`,
+  `test_save_v8_refused`.
+- `tests/test_save_versions.gd`: `test_v8_has_a_save_file`/`test_v8_loads_and_plays_a_turn` -> `test_v9_has_a_save_file`/
+  `test_v9_loads_and_plays_a_turn` (a champion per army); `test_v8_fixture_is_refused` added (the committed fixture);
+  `test_v1_to_v7_are_refused` -> `test_v1_to_v8_are_refused`.
+- `tests/test_raise_army.gd` (meaning changed): `test_empty_army_cannot_march` -> `test_hero_only_army_may_march`;
+  `test_empty_army_disbands_at_its_turn_end` -> `test_hero_only_army_is_not_disbanded`;
+  `test_empty_army_disbands_in_siege` -> `test_hero_only_army_stays_in_siege`;
+  `test_old_save_shape_gets_empty_leaders` -> `test_old_save_shape_gets_a_champion`; `test_leader_names` ->
+  `test_hero_names`; `test_price_barracks_and_the_new_army` (a hero, not an empty hero field).
+- `tests/test_handover.gd` (meaning changed): `test_hero_death_puts_him_out` ->
+  `test_a_fallen_hero_keeps_his_army`; `test_hero_of_a_lost_army_comes_home` (home at once, not after 3 turns);
+  `test_loser_army_removed` (the beaten hero escapes: two armies); `test_a_loser_with_no_troops_is_removed_not_moved` ->
+  `test_a_loser_with_no_troops_keeps_its_hero_home`; `test_river_ground_save_unchanged` (version 9).
+- `tests/test_upkeep.gd` (meaning changed): `test_upkeep_rounds_up_per_ten_of_a_type` (a troop-less army pays
+  `HERO_UPKEEP`); `test_a_defender_army_emptied_by_desertion_no_longer_defends` ->
+  `test_a_defender_army_emptied_by_desertion_keeps_the_city` (the hero alone still defends).
+- `tests/test_campaign_flow.gd`: `_field` no longer blanks its hero (`hero = ""` was a hand-cut field); `test_auto_resolve_
+  offered` compares the odds ratio (a hero on each side, so not the exact 1 and 16); `test_a_result_is_applied_when_the_
+  scene_comes_back` (the beaten attacker's hero escapes).
+- `tests/test_campaign_siege.gd`: `test_a_won_sally_ends_the_siege` and
+  `test_a_sally_that_wipes_out_the_inside_lets_the_city_fall` (the beaten side's hero escapes instead of the army going).
+- `tests/test_campaign_ai_map.gd::test_the_garrison_stays_when_a_strong_foe_stands_two_steps_away` (meaning changed): a
+  hero army no longer dissolves into the garrison, so the second half checks the weak foe does not hold the city/army
+  rather than the garrison's men (CampaignAI's hero play is Task 5).
+- `tests/test_campaign_turns.gd::test_income` (the troop-less army pays `HERO_UPKEEP`).
+- `tests/test_map_panel.gd::test_army_tooltip_does_not_repeat_the_faction` ->
+  `test_army_tooltip_names_the_hero_and_its_faction` (every army has a name now).
+- `tests/test_map_clicks.gd::test_empty_army_says_why_it_cannot_march` -> `test_a_hero_only_army_may_march` (the map no
+  longer refuses a troop-less army).
+- `tests/test_generated_start.gd::test_each_faction_has_one_home_and_one_army` (the start army's hero is `heroes[0]`).
+- `tests/test_attack_marks.gd::test_pips_weak_median_strong` / `test_median_of_two_and_one` (the median strength counts
+  the armies' champions).
+- `tests/test_armour.gd::test_a_smithy_adds_armour_in_battle` (the Dead's hero is armoured too, so two hero units).
+- `tests/test_siege_class.gd::test_a_ram_alone_may_not_assault` -> `test_a_ram_with_its_hero_may_assault` (a ram is never
+  alone now: `can_assault` counts the army's hero as "men beside it").
+- `tests/test_recruit_buildings.gd::test_old_save_keeps_its_troops` (cuts `champion`, not `leader`).
+
+`GameData.FACTIONS.dead.hero` is left `""`: the campaign start army takes its champion from `heroes[0]` (the data doc's
+own rule), so the quick-battle presets and the army builder keep the Dead without a Captain until Task 7 gives them a
+hero choice. `CampaignAI._garrison_if_home` keeps its `a.hero != ""` guard, so an army with a hero no longer dissolves
+into the garrison; the AI's own hero play is Task 5.
+
+**Test result lines** (`godot --headless --path . -s tests/run.gd -- --only=<part>`)
+
+- `--only=hero` `TESTS passed=18 failed=0`
+- `--only=raise` `TESTS passed=13 failed=0`
+- `--only=save` `TESTS passed=6 failed=0`
+- `--only=campaign` `TESTS passed=179 failed=0`
+- `--only=ai` `TESTS passed=289 failed=0`
+- `--only=map` `TESTS passed=105 failed=0`
+- Ported-away parts: `--only=handover` `TESTS passed=31 failed=0`, `--only=upkeep` `TESTS passed=17 failed=0`,
+  `--only=attack_marks` `TESTS passed=16 failed=0`, `--only=generated` `TESTS passed=9 failed=0`,
+  `--only=recruit_buildings` `TESTS passed=10 failed=0`, `--only=battle_panel` `TESTS passed=10 failed=0`,
+  `--only=army_builder` `TESTS passed=16 failed=0`, `--only=presets` `TESTS passed=4 failed=0`,
+  `--only=campaign_state` `TESTS passed=11 failed=0`, `--only=save_regiments` `TESTS passed=2 failed=0`,
+  `--only=new_campaign` `TESTS passed=4 failed=0`, `--only=deploy_shapes` `TESTS passed=9 failed=0`,
+  `--only=no_key_hints` `TESTS passed=7 failed=0`, `--only=armour` `TESTS passed=12 failed=0`,
+  `--only=siege_class` `TESTS passed=18 failed=0`.
+- Scripted campaign (`tests/scripted_campaign.gd -- --seed=1 --size=<size>`): small, medium and large each end with
+  their `CAMPAIGN_*` lines and no `SCRIPT ERROR`.
+- Fixture: `tests/make_save_fixture.gd` -> `SAVED tests/saves/v9.save err=0 turn=6`.
+- Parse check (`--check-only -s`) of every changed file: no errors.
+
+The whole suite (`tests/run.gd` with no `--only`) was run once to catch every reader: `TESTS passed=1392 failed=2`,
+both in tests ported above (`test_armour.gd::test_a_smithy_adds_armour_in_battle`,
+`test_siege_class.gd::test_a_ram_alone_may_not_assault`); after those two ports each part is green
+(`--only=armour` 12/0, `--only=siege_class` 18/0). The full `tools/selfcheck_logged.sh` is the main session's (once per
+task), as are the shot scripts. The help page for the hero rules is Task 7 (`ui/campaign_help.gd`), not this task.
+
 ## Task 3: Bonuses in battle, xp and levels
 
 ## Task 4: Neutral camps

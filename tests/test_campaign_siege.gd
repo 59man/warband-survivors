@@ -551,7 +551,10 @@ func test_a_won_sally_ends_the_siege() -> void:
 	c.apply_result(st, sally_result(st, 0, [1.0, 0.0]))
 	T.eq(c.state.pending_battle, { }, "done")
 	T.eq(c.siege_of(TOWN), { }, "the besiegers are gone, so is the siege")
-	T.eq(c.state.armies.size(), 1, "only the Dead's army is left")
+	T.eq(c.state.armies.size(), 2, "the Dead's army and the beaten Human hero home")
+	var home: Dictionary = c.state.armies[c.army_index(0)]
+	T.eq(home.cell, c.node_cell(c.state.factions[0].home), "the beaten hero escapes to his home city")
+	T.ok(home.regiments.is_empty(), "with no troops")
 	T.eq(c.state.cities[TOWN].owner, 1, "still the Dead's")
 	T.ok(not c.state.cities[TOWN].garrison_regiments.is_empty(), "garrison back")
 
@@ -579,7 +582,9 @@ func test_a_sally_that_wipes_out_the_inside_lets_the_city_fall() -> void:
 	c.sally(TOWN)
 	var st := c.battle_setup(1.0)
 	c.apply_result(st, sally_result(st, 1, [0.0, 1.0]))
-	T.eq(c.army_index(1), -1, "the army is gone")
+	var escaped: Dictionary = c.state.armies[c.army_index(1)]
+	T.eq(escaped.cell, c.state.cities[2].cell, "the beaten hero escapes to the Dead's other town")
+	T.ok(escaped.regiments.is_empty(), "with no troops")
 	T.ok(c.state.cities[TOWN].garrison_regiments.is_empty(), "the garrison is gone")
 	T.eq(c.state.cities[TOWN].owner, 1, "not taken at once")
 	T.ok(not c.siege_of(TOWN).is_empty(), "siege stands")

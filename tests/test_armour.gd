@@ -89,7 +89,7 @@ func test_a_smithy_adds_armour_in_battle() -> void:
 			"%s side %d" % [u.key, u.side],
 		)
 		hero += 1 if u.cls == "hero" else 0
-	T.eq(hero, 1, "the Captain is armoured too")
+	T.eq(hero, 2, "the Captain and the Dead's hero are armoured too")
 
 
 func test_a_siege_gate_and_towers_get_no_smithy() -> void:

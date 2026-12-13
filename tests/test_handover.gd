@@ -153,8 +153,12 @@ func test_loser_army_removed() -> void:
 	r.losses[1] = r.survivors[1]
 	r.survivors[1] = { }
 	var out := c.apply_result(st, r)
-	T.eq(c.state.armies.size(), 1, "dead army gone")
-	T.eq(c.state.armies[0].id, 0, "the humans' army stays")
+	T.eq(c.state.armies.size(), 2, "the beaten army's hero escapes home with no troops")
+	T.eq(c.state.armies[c.army_index(0)].id, 0, "the humans' army stays")
+	T.ok(
+		c.state.armies.filter(func(a: Dictionary) -> bool: return a.faction == 1)[0].regiments.is_empty(),
+		"the beaten army has no troops",
+	)
 	T.eq(out.winner_faction, 0, "summary winner")
 	T.eq(out.lost[1], { swarm = 100 }, "summary losses")
 	T.eq(out.city_taken, false, "field")
@@ -193,7 +197,9 @@ func test_an_assault_win_with_no_survivors_does_not_take_the_city() -> void:
 	T.eq(_counts(c.state.cities[0].garrison_regiments), { }, "both sides' losses stand")
 
 
-func test_hero_death_puts_him_out() -> void:
+## Phase D Part 2 Task 2: a hero is never killed in battle — his unit falling leaves the champion on the army — and a
+## wiped-out army's hero escapes to the nearest own town at once (the old HERO_OUT_TURNS field is gone).
+func test_a_fallen_hero_keeps_his_army() -> void:
 	var c := with_field_battle()
 	var st := c.battle_setup(1.0)
 	var r := all_alive(st)
@@ -202,34 +208,24 @@ func test_hero_death_puts_him_out() -> void:
 	r.losses[1] = r.survivors[1]
 	r.survivors[1] = { }
 	c.apply_result(st, r)
-	var a: Dictionary = c.state.armies[0]
-	T.eq(a.hero, "", "out")
-	T.eq(a.hero_back, c.state.turn + CampaignData.HERO_OUT_TURNS, "back later")
-	for i in 3:
-		c.end_turn()
-		c.advance()
-	T.eq(a.hero, "hero", "back after three turns")
+	var a: Dictionary = c.state.armies[c.army_index(0)]
+	T.eq(a.hero, "hero", "the Captain's unit fell, but his army keeps him")
+	T.ok(not a.champion.is_empty(), "his champion record stays")
+	T.eq(c.state.armies.size(), 2, "the wiped-out foe's hero is an army of his own")
 
 
-func test_hero_of_a_lost_army_comes_home() -> void:
+func test_the_hero_of_a_lost_army_comes_home() -> void:
 	var c := with_field_battle({ swarm = 2000 })
 	var st := c.battle_setup(1.0)
 	var r := all_alive(st, 1)
 	r.losses[0] = r.survivors[0]
 	r.survivors[0] = { }
 	c.apply_result(st, r)
-	T.eq(c.army_index(0), -1, "army gone")
-	# since phase 6 Ruling 11 the winning Dead army re-plans and would storm a weak Harrowgate (the campaign is then lost)
-	c.state.cities[0].garrison_regiments = c.state.new_regiments({ spearman = 2000, archer = 1000 })
-	for i in 3:
-		c.end_turn()
-		c.advance()
-	var back := c.state.armies.filter(
-		func(a):
-			return a.faction == 0 and a.hero == "hero",
-	)
-	T.eq(back.size(), 1, "a new army with the hero")
-	T.eq(back[0].cell, c.node_cell(c.state.factions[0].home), "at his home city")
+	var home: Dictionary = c.state.armies[c.army_index(0)]
+	T.ok(c.army_index(0) >= 0, "the army is not gone")
+	T.eq(home.cell, c.node_cell(c.state.factions[0].home), "his hero is home at once")
+	T.ok(home.regiments.is_empty(), "with no troops")
+	T.eq(home.hero, "hero", "and keeps the Captain")
 
 
 func test_auto_resolve_stronger_wins_mostly() -> void:
@@ -411,7 +407,7 @@ func test_river_ground_never_in_a_siege_or_sally() -> void: # the battle is move
 
 
 func test_river_ground_save_unchanged() -> void:
-	T.eq(CampaignData.SAVE_VERSION, 8, "save version")
+	T.eq(CampaignData.SAVE_VERSION, 9, "save version")
 	var c := Campaign.create(1)
 	var d := c.state.to_dict()
 	T.eq(CampaignState.from_dict(d).to_dict(), d, "round trip")
@@ -494,12 +490,19 @@ func test_a_loser_on_its_own_city_stays() -> void:
 	T.eq(dead.points, 2.0, "nothing changes")
 
 
-func test_a_loser_with_no_troops_is_removed_not_moved() -> void:
+## Phase D Part 2 Task 2: an army with no troops left keeps its hero (he escapes to the nearest own town).
+func test_a_loser_with_no_troops_keeps_its_hero_home() -> void:
 	var x := _beaten(0, 0)
 	var c: Campaign = x[0]
 	x[2].survivors[1] = { }
 	c.apply_result(x[1], x[2])
-	T.eq(c.army_index(1), -1, "an army with no troops is gone")
+	var escaped: Dictionary = c.state.armies[c.army_index(1)]
+	T.ok(
+		escaped.cell == c.state.cities[2].cell or escaped.cell == c.state.cities[3].cell,
+		"the beaten hero escapes to one of the Dead's towns, not removed",
+	)
+	T.ok(escaped.regiments.is_empty(), "with no troops")
+	T.ok(not escaped.champion.is_empty(), "and his champion record")
 
 
 func test_a_siege_result_moves_nobody() -> void:

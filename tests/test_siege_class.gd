@@ -268,14 +268,16 @@ func test_gravediggers_build_ladders_three_times_faster() -> void:
 	)
 
 
-func test_a_ram_alone_may_not_assault() -> void:
+## Phase D Part 2 Task 2: every army has a hero, so a ram is never quite alone — the hero beside it is enough to assault
+## (the old rule was "an engine with no men and no Captain beside it may not", Can_assault's `a.get("hero", "")`).
+func test_a_ram_with_its_hero_may_assault() -> void:
 	var c := Campaign.create(1)
 	c.state.armies.clear()
 	var id := c.add_army(0, 9, { ram = 1 })
 	T.eq(_send(c, id, TOWN).get("kind"), "siege_started", "a siege")
-	T.ok(not c.can_assault(TOWN), "no men beside it")
+	T.ok(c.can_assault(TOWN), "the hero beside the ram is enough")
 	_set_army_key(c, c.army_index(id), "spearman", 1)
-	T.ok(c.can_assault(TOWN), "one man is enough")
+	T.ok(c.can_assault(TOWN), "one man is enough too")
 
 
 func test_a_ram_builds_no_ladders() -> void:

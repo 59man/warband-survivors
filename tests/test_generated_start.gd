@@ -64,9 +64,9 @@ func test_each_faction_has_one_home_and_one_army() -> void:
 		T.eq(armies.size(), 1, "faction %d has one army" % i)
 		T.eq(armies[0].cell, c.node_cell(f.home), "... standing at home")
 		T.eq(_counts(armies[0].regiments), CampaignData.HOME[f.key].army, "... of its kind's troops")
-		T.eq(armies[0].hero, GameData.FACTIONS[f.key].hero, "... with the kind's hero")
-		if armies[0].hero == "":
-			T.ok(armies[0].leader != "", "... a kind with no hero has a captain")
+		T.eq(armies[0].hero, GameData.FACTIONS[f.key].heroes[0], "... with the kind's first hero type")
+		T.eq(armies[0].champion.type, armies[0].hero, "... as its champion")
+		T.ok(armies[0].champion.name != "", "... with a captain's name")
 		T.eq(f.gold, CampaignData.HOME[f.key].gold, "its gold")
 		T.eq(f.controller, "human" if i == 0 else "ai", "only the first is a person's")
 	T.eq(
