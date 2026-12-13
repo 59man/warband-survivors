@@ -2,11 +2,17 @@ extends RefCounted
 ## The campaign's pending battle into a BattleSetup and a BattleResult back; calculated battles.
 
 
+## Sends an army to a map node's cell with a whole turn's points and more (the tests are about what happens on arrival).
+func _send(c: Campaign, id: int, node: int) -> Dictionary:
+	c.state.armies[c.army_index(id)].points = CampaignData.ARMY_POINTS * 30.0
+	return c.move_to_node(id, node)
+
+
 ## The humans' army (id 0, at Harrowgate) attacks a dead army on the next road stop.
 func with_field_battle(dead := { swarm = 100 }) -> Campaign:
 	var c := Campaign.create(1)
 	c.add_army(1, 4, dead)
-	c.move_army(0, 4)
+	_send(c, 0, 4)
 	return c
 
 
@@ -14,7 +20,7 @@ func with_field_battle(dead := { swarm = 100 }) -> Campaign:
 func with_siege(dead := { swarm = 300, shooter = 40, charger = 20 }) -> Campaign:
 	var c := Campaign.create(1)
 	var id := c.add_army(1, 4, dead)
-	c.move_army(id, 0)
+	_send(c, id, 0)
 	T.storm(c, 0)
 	return c
 
@@ -37,6 +43,10 @@ func total(units: Dictionary) -> int:
 	for v: int in units.values():
 		n += v
 	return n
+
+
+static func _cheb(a: Vector2i, b: Vector2i) -> int:
+	return maxi(absi(a.x - b.x), absi(a.y - b.y))
 
 
 ## The men per key of a regiment list (phase E: campaign armies and garrisons hold regiments; BattleSetup sides still
@@ -126,7 +136,7 @@ func test_cap_keeps_the_size_and_holds_regiments_back() -> void: # phase E Task 
 	var c := Campaign.create(1)
 	c.state.armies[0].regiments = c.state.new_regiments({ spearman = 5000 })
 	c.add_army(1, 4, { swarm = 5000 })
-	c.move_army(0, 4)
+	_send(c, 0, 4)
 	var st := c.battle_setup(3.0)
 	T.ok(st.field_units() <= GameData.MAX_BATTLE_UNITS, "field under the ceiling: %d" % st.field_units())
 	T.eq(st.size, 3.0, "size kept: the rest of the men wait")
@@ -162,7 +172,7 @@ func test_assault_win_takes_the_city() -> void:
 	T.eq(c.state.cities[0].owner, 1, "owner changed")
 	T.eq(_counts(c.state.cities[0].garrison_regiments), { }, "garrison emptied")
 	T.eq(c.state.armies.size(), 1, "defending army removed")
-	T.eq(c.state.armies[c.army_index(id)].node, 0, "attacker on the city node")
+	T.eq(c.state.armies[c.army_index(id)].cell, c.node_cell(0), "attacker on the city's cell")
 	T.ok(out.city_taken, "summary")
 	# loser lost 120 recruits (20), 80 hunters (25), 60 spearmen (20 + 30), 40 archers (25 + 35), 30 squires (30)
 	var value := 120 * 20 + 80 * 25 + 60 * 50 + 40 * 60 + 30 * 30
@@ -219,7 +229,7 @@ func test_hero_of_a_lost_army_comes_home() -> void:
 			return a.faction == 0 and a.hero == "hero",
 	)
 	T.eq(back.size(), 1, "a new army with the hero")
-	T.eq(back[0].node, c.state.factions[0].home, "at his home city")
+	T.eq(back[0].cell, c.node_cell(c.state.factions[0].home), "at his home city")
 
 
 func test_auto_resolve_stronger_wins_mostly() -> void:
@@ -301,23 +311,24 @@ func test_ai_vs_ai_is_resolved_at_once() -> void:
 	var c := Campaign.create(1)
 	c.state.factions[0].controller = "ai"
 	c.add_army(1, 4, { swarm = 100 })
-	T.eq(c.move_army(0, 4), { }, "no battle returned")
+	T.eq(_send(c, 0, 4), { }, "no battle returned")
 	T.eq(c.state.pending_battle, { }, "nothing pending")
 	T.ok(c.state.armies.size() >= 1, "the winner stays")
-	var nodes := { }
-	for a: Dictionary in c.state.armies: # the loser keeps a few troops and retreated: no two hostile armies on one node
-		T.ok(not nodes.has(a.node), "one army at node %d" % a.node)
-		nodes[a.node] = true
+	var cells := { }
+	for a: Dictionary in c.state.armies: # the loser keeps a few troops and retreated: no two hostile armies on one cell
+		T.ok(not cells.has(a.cell), "one army at cell %s" % a.cell)
+		cells[a.cell] = true
 
 # ---- ground from the map node (phase B task 8) ----
 
 
-## The Humans' army (id 0) attacks a dead army that stands on `node`, from a road neighbour.
+## The Humans' army (id 0) attacks a dead army that stands on `node`, from a cell next to it on the way home.
 func _field_on(node: int) -> Campaign:
 	var c := Campaign.create(1)
 	c.add_army(1, node, { swarm = 100 })
-	c.state.armies[0].node = c.path(node, 0)[1] # one step from the target on the way home
-	c.move_army(0, node)
+	var cells := c.grid.path(c.node_cell(0), c.node_cell(node))
+	c.state.armies[0].cell = cells[cells.size() - 2] # one cell from the target on the way home
+	_send(c, 0, node)
 	return c
 
 
@@ -358,22 +369,17 @@ func test_two_battles_on_one_node_differ() -> void:
 # ---- river grounds (phase 3 task 10) ----
 
 
-func test_river_ground_field_battle_gets_a_river() -> void:
+## Phase D Task 2: a field battle's ground is the cell's own `MAP_TERRAIN` battle key, so a former river node's cell
+## (made plain under its road) gives open ground with no river. Task 3's `battle_ground` (a circle round the cell,
+## `river = true` when a RIVER cell lies in it) brings the river terrain back; until then this is the rule.
+func test_river_ground_field_battle_gets_no_river() -> void:
 	T.eq(CampaignData.GROUND.river.get("river", false), true, "GROUND.river is marked")
 	for n in [6, 11]:
 		T.eq(CampaignData.MAP.nodes[n].ground, "river", "node %d is a river ground" % n)
 		var st := _field_at(n).battle_setup(1.0)
-		T.eq(st.rivers.size(), 1, "node %d: one river" % n)
-		T.eq(st.crossings.size(), GameData.RIVER.fords + 1, "node %d: a bridge and the fords" % n)
+		T.eq(st.rivers.size(), 0, "node %d: the cell's ground is plain, so no river" % n)
+		T.eq(st.crossings.size(), 0, "node %d: no crossings" % n)
 		T.ok(st.holder == 1, "the defender holds")
-		for z in st.start_zones():
-			T.ok(not z.intersects(st.rivers[0].grow(GameData.RIVER.terrain_gap - 0.1)), "deploy strip clear of the river")
-		for f in st.terrain:
-			for r in st.river_clear():
-				T.ok(
-					f.pos.clamp(r.position, r.end).distance_to(f.pos) >= f.r - 0.01,
-					"terrain keeps off the river",
-				)
 	var forest := _field_at(4).battle_setup(1.0)
 	T.ok(forest.rivers.is_empty() and forest.crossings.is_empty(), "a forest node has no river")
 
@@ -405,7 +411,7 @@ func test_river_ground_never_in_a_siege_or_sally() -> void: # the battle is move
 
 
 func test_river_ground_save_unchanged() -> void:
-	T.eq(CampaignData.SAVE_VERSION, 7, "save version")
+	T.eq(CampaignData.SAVE_VERSION, 8, "save version")
 	var c := Campaign.create(1)
 	var d := c.state.to_dict()
 	T.eq(CampaignState.from_dict(d).to_dict(), d, "round trip")
@@ -416,8 +422,9 @@ func test_river_ground_save_unchanged() -> void:
 func _field_at(node: int) -> Campaign:
 	var c := Campaign.create(1)
 	c.add_army(1, node, { swarm = 100 })
-	c.state.armies[0].node = c.path(node, 0)[1]
-	c.move_army(0, node)
+	var cells := c.grid.path(c.node_cell(0), c.node_cell(node))
+	c.state.armies[0].cell = cells[cells.size() - 2]
+	_send(c, 0, node)
 	return c
 
 
@@ -438,16 +445,17 @@ func test_a_beaten_army_retreats_to_its_rally_city() -> void:
 	var c: Campaign = x[0]
 	c.apply_result(x[1], x[2])
 	var dead: Dictionary = c.state.armies[c.army_index(1)]
-	T.eq(dead.node, c._rally_node(1), "the Dead army is at its rally city")
-	T.ok(dead.node != 4, "it left the battle node")
-	T.eq(dead.moves_left, 0, "no moves left this round")
+	T.eq(dead.cell, c.node_cell(c._rally_node(1)), "the Dead army is at its rally city")
+	T.ok(dead.cell != c.node_cell(4), "it left the field")
+	T.eq(dead.points, 0.0, "no moves left this round")
 	T.eq(_counts(dead.regiments), { swarm = 30 }, "its survivors came along")
 	var humans: Dictionary = c.state.armies[c.army_index(0)]
-	T.eq(humans.node, 4, "the winner stays on the node")
+	T.eq(_cheb(humans.cell, c.node_cell(4)), 1, "the winner stays next to the foe it met")
+	T.ok(humans.cell != c.node_cell(4), "and not on its cell")
 	c._new_round()
 	T.eq(
-		c.state.armies[c.army_index(1)].moves_left,
-		CampaignData.ARMY_MOVES,
+		c.state.armies[c.army_index(1)].points,
+		CampaignData.ARMY_POINTS,
 		"moves are back next round",
 	)
 
@@ -459,8 +467,8 @@ func test_a_drawn_field_battle_sends_both_surviving_armies_home() -> void:
 	c.apply_result(st, r)
 	for f in 2:
 		var a: Dictionary = c.state.armies[c.army_index(f)]
-		T.eq(a.node, c._rally_node(f), "faction %d is at its rally city" % f)
-		T.eq(a.moves_left, 0, "faction %d has no moves left" % f)
+		T.eq(a.cell, c.node_cell(c._rally_node(f)), "faction %d is at its rally city" % f)
+		T.eq(a.points, 0.0, "faction %d has no moves left" % f)
 	T.ok(c.state.pending_battle.is_empty(), "the battle is closed")
 
 
@@ -469,21 +477,21 @@ func test_the_rule_is_the_same_for_every_faction() -> void:
 	var c: Campaign = x[0]
 	c.apply_result(x[1], x[2])
 	var humans: Dictionary = c.state.armies[c.army_index(0)]
-	T.eq(humans.node, c._rally_node(0), "the Humans' army is at its rally city")
-	T.eq(humans.moves_left, 0, "no moves left")
-	T.eq(c.state.armies[c.army_index(1)].node, 4, "the winner stays")
+	T.eq(humans.cell, c.node_cell(c._rally_node(0)), "the Humans' army is at its rally city")
+	T.eq(humans.points, 0.0, "no moves left")
+	T.eq(c.state.armies[c.army_index(1)].cell, c.node_cell(4), "the winner stays where it stood")
 
 
 func test_a_loser_on_its_own_city_stays() -> void:
 	var x := _beaten(0)
 	var c: Campaign = x[0]
 	var home := c._rally_node(1)
-	c.state.armies[c.army_index(1)].node = home
-	c.state.armies[c.army_index(1)].moves_left = 2
+	c.state.armies[c.army_index(1)].cell = c.node_cell(home)
+	c.state.armies[c.army_index(1)].points = 2.0
 	c.apply_result(x[1], x[2])
 	var dead: Dictionary = c.state.armies[c.army_index(1)]
-	T.eq(dead.node, home, "already home: it stays")
-	T.eq(dead.moves_left, 2, "nothing changes")
+	T.eq(dead.cell, c.node_cell(home), "already home: it stays")
+	T.eq(dead.points, 2.0, "nothing changes")
 
 
 func test_a_loser_with_no_troops_is_removed_not_moved() -> void:
@@ -500,10 +508,10 @@ func test_a_siege_result_moves_nobody() -> void:
 	var r := all_alive(st, 1) # the defenders hold; the besiegers keep troops
 	r.survivors[0] = { swarm = 30 }
 	r.losses[0] = { swarm = 270 }
-	var node: int = c.state.armies[c.army_index(c.state.pending_battle.attacker)].node
+	var cell: Vector2i = c.state.armies[c.army_index(c.state.pending_battle.attacker)].cell
 	c.apply_result(st, r)
 	var besieger: Dictionary = c.state.armies[c.army_index(1)]
-	T.eq(besieger.node, node, "the beaten besieger stays at the city")
+	T.eq(besieger.cell, cell, "the beaten besieger stays at the city")
 
 
 func test_a_calculated_field_battle_retreats_too() -> void:
@@ -512,5 +520,5 @@ func test_a_calculated_field_battle_retreats_too() -> void:
 	c.auto_resolve()
 	var dead: Dictionary = c.state.armies[c.army_index(1)] if c.army_index(1) >= 0 else { }
 	T.ok(not dead.is_empty(), "the loser keeps AUTO_ROUT_KEEP of its troops: an army remains")
-	T.eq(dead.node, c._rally_node(1), "it is at its rally city")
-	T.eq(dead.moves_left, 0, "no moves left")
+	T.eq(dead.cell, c.node_cell(c._rally_node(1)), "it is at its rally city")
+	T.eq(dead.points, 0.0, "no moves left")

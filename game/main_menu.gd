@@ -64,14 +64,14 @@ func _ready() -> void:
 	_buttons.continue.visible = _newest_slot() != ""
 	_buttons.new.grab_focus()
 	var args := OS.get_cmdline_user_args()
-	var campaign_shot := Array(args).any(
+	var dev_campaign := Array(args).any(
 		func(a: String) -> bool:
-			return a.begins_with("--campaign-shot="),
+			return a.begins_with("--campaign-shot=") or a.begins_with("--map-perf="),
 	)
 	for a in args:
-		if a.begins_with("--campaign-shot="):
+		if a.begins_with("--campaign-shot=") or a.begins_with("--map-perf="):
 			_dev_campaign.call_deferred()
-		elif (a.begins_with("--preset=") or a.begins_with("--shot=")) and not campaign_shot:
+		elif (a.begins_with("--preset=") or a.begins_with("--shot=")) and not dev_campaign:
 			change_scene.call_deferred(QUICK_SCENE) # the quick battle reads the dev arguments itself
 			break # once: a second deferred change finds this menu already out of the tree
 
@@ -117,20 +117,19 @@ func _new_campaign() -> void:
 	change_scene(NEW_SCENE)
 
 
-## Dev aid: `--campaign-shot` starts at once, on the fixed map, or with `--map=<size> [--map-seed=N]` on a generated one
-## (the first faction Humans, the size's default number of factions).
+## Dev aid: `--campaign-shot` starts at once on a generated map: small by default, or the `--map=<size>` size
+## (the first faction Humans, the size's default number of factions). With `--map-perf=<s>` the default is large.
 func _dev_campaign() -> void:
-	var size := ""
+	var size := (
+		"large" if Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--map-perf=")) else "small"
+	)
 	var map_seed := randi()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--map="):
 			size = a.get_slice("=", 1)
 		elif a.begins_with("--map-seed="):
 			map_seed = int(a.get_slice("=", 1))
-	if size == "":
-		_start(Campaign.create(randi())) # the campaign has its own seeded generator
-	else:
-		_start(Campaign.from_state(Campaign.generated(map_seed, size, "humans", CampaignData.MAP_SIZES[size].factions[2])))
+	_start(Campaign.from_state(Campaign.generated(map_seed, size, "humans", CampaignData.MAP_SIZES[size].factions[2])))
 
 
 ## The newest slot that loads, "" if none.

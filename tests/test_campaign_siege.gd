@@ -15,10 +15,16 @@ func besieging() -> Campaign:
 	var c := Campaign.create(1)
 	for f: Dictionary in c.state.factions:
 		f.gold = 1000000 # the start armies are far above the support: with no gold to pay they would desert (test_upkeep)
-	c.state.armies[0].node = 9
-	var r := c.move_army(0, TOWN)
+	c.state.armies[0].cell = c.node_cell(9)
+	var r := _go(c, 0, TOWN)
 	T.eq(r.get("kind"), "siege_started", "the march starts a siege")
 	return c
+
+
+## Moves an army with the whole turn (and more) of points: the old two road steps, on cells.
+func _go(c: Campaign, id: int, node: int) -> Dictionary:
+	c.state.armies[c.army_index(id)].points = CampaignData.ARMY_POINTS * 10.0
+	return c.move_to_node(id, node)
 
 
 func men(a: Dictionary) -> int:
@@ -41,15 +47,15 @@ func _army(c: Campaign, i: int, units: Dictionary) -> void:
 
 func test_march_onto_a_walled_city_besieges_it() -> void:
 	var c := Campaign.create(1)
-	c.state.armies[0].node = 9
-	var r := c.move_army(0, TOWN)
+	c.state.armies[0].cell = c.node_cell(9)
+	var r := _go(c, 0, TOWN)
 	T.eq(r, { kind = "siege_started", city = TOWN }, "returned")
-	T.eq(c.state.armies[0].node, 3, "the army stands on the city's node")
+	T.eq(c.state.armies[0].cell, c.node_cell(3), "the army stands on the city's node")
 	T.eq(c.state.pending_battle, { }, "no battle")
 	T.eq(c.siege_of(TOWN).armies, [0], "the siege has the army")
 	T.eq(c.siege_of(TOWN).faction, 0, "of its faction")
 	T.eq(c.besieged_city(0), TOWN, "the army knows its city")
-	T.eq(c.state.armies[0].target, -1, "no target: it stays")
+	T.eq(c.state.armies[0].target, Campaign.NO_CELL, "no target: it stays")
 	T.eq(c.state.cities[TOWN].food, CampaignData.FOOD.town, "the city starts with full food")
 	T.eq(c.siege_of(0), { }, "an own city is not besieged")
 	T.eq(c.besieged_city(99), -1, "no such army")
@@ -89,7 +95,7 @@ func test_a_charger_can_assault_on_arrival() -> void:
 	var c := Campaign.create(1)
 	c.state.armies.clear()
 	var id := c.add_army(1, 4, { charger = 1 })
-	T.eq(c.move_army(id, 0).get("kind"), "siege_started", "Harrowgate is besieged")
+	T.eq(_go(c, id, 0).get("kind"), "siege_started", "Harrowgate is besieged")
 	T.eq(c.ladders(0), 0, "no ladders yet")
 	T.ok(c.can_assault(0), "a unit that breaks walls is enough on the arrival turn")
 	T.ok(not besieging().can_assault(TOWN), "without one not")
@@ -135,7 +141,7 @@ func test_an_empty_garrison_falls_at_the_next_round() -> void:
 	c._new_round()
 	T.eq(c.state.cities[TOWN].owner, 0, "the besieger holds the city")
 	T.eq(c.state.cities[TOWN].siege, { }, "siege over")
-	T.eq(c.state.armies[0].node, 3, "army stays")
+	T.eq(c.state.armies[0].cell, c.node_cell(3), "army stays")
 	T.eq(c.state.pending_battle, { }, "no battle")
 
 
@@ -144,7 +150,7 @@ func test_a_home_city_lost_in_the_round_change_ends_the_campaign() -> void:
 	var c := Campaign.create(1)
 	c.state.armies.clear()
 	var id := c.add_army(1, 4, { swarm = 300 })
-	c.move_army(id, 0)
+	_go(c, id, 0)
 	_garrison(c, 0, { })
 	c.state.current = c.state.factions.size() # the round is over, the next one starts in advance()
 	T.eq(c.advance(), { kind = "over", winner = 1 }, "game over, not a turn")
@@ -159,7 +165,7 @@ func test_a_faction_that_loses_its_last_city_in_the_round_change_is_dead_before_
 			c.state.cities[i].owner = 1
 	c.state.cities[TOWN].owner = 0
 	var id := c.add_army(1, 9, { swarm = 300 })
-	c.move_army(id, TOWN)
+	_go(c, id, TOWN)
 	_garrison(c, TOWN, { })
 	c.state.current = c.state.factions.size()
 	var r := c.advance()
@@ -170,9 +176,9 @@ func test_a_faction_that_loses_its_last_city_in_the_round_change_is_dead_before_
 func test_an_empty_garrison_with_a_defending_army_does_not_fall() -> void:
 	var c := Campaign.create(1)
 	c.add_army(1, 3, { swarm = 20 })
-	c.state.armies[0].node = 9
+	c.state.armies[0].cell = c.node_cell(9)
 	_garrison(c, TOWN, { })
-	T.eq(c.move_army(0, TOWN).get("kind"), "siege_started", "a defending army does not stop the siege")
+	T.eq(_go(c, 0, TOWN).get("kind"), "siege_started", "a defending army does not stop the siege")
 	c._new_round()
 	T.eq(c.state.cities[TOWN].owner, 1, "still the Dead's")
 	T.ok(not c.siege_of(TOWN).is_empty(), "siege goes on")
@@ -181,11 +187,11 @@ func test_an_empty_garrison_with_a_defending_army_does_not_fall() -> void:
 func test_marching_away_ends_the_siege() -> void:
 	var c := besieging()
 	c._new_round()
-	c.state.armies[0].moves_left = CampaignData.ARMY_MOVES
-	c.move_army(0, 9)
+	c.state.armies[0].points = CampaignData.ARMY_POINTS
+	_go(c, 0, 9)
 	T.eq(c.siege_of(TOWN), { }, "siege over")
 	T.eq(c.besieged_city(0), -1, "army free")
-	c.move_army(0, TOWN) # back: a new siege from nothing
+	_go(c, 0, TOWN) # back: a new siege from nothing
 	T.eq(c.siege_of(TOWN).ladder_points, 0.0, "the ladders are gone")
 
 
@@ -200,7 +206,7 @@ func test_a_destroyed_besieger_ends_the_siege() -> void:
 func test_a_second_army_joins_the_siege() -> void:
 	var c := besieging()
 	var id := c.add_army(0, 9, { spearman = 50 })
-	T.eq(c.move_army(id, TOWN).get("city"), TOWN, "joined")
+	T.eq(_go(c, id, TOWN).get("city"), TOWN, "joined")
 	T.eq(c.siege_of(TOWN).armies, [0, id], "two armies")
 	T.eq(c.state.pending_battle, { }, "no battle")
 	var n := men(c.state.armies[0]) + men(c.state.armies[1])
@@ -215,9 +221,9 @@ func test_a_second_army_joins_the_siege() -> void:
 
 func test_an_army_sent_to_the_city_it_already_besieges_is_not_added_twice() -> void:
 	var c := besieging()
-	c.state.armies[0].moves_left = CampaignData.ARMY_MOVES
+	c.state.armies[0].points = CampaignData.ARMY_POINTS
 	var men_before: int = c.siege_of(TOWN).men
-	c.move_army(0, TOWN)
+	_go(c, 0, TOWN)
 	T.eq(c.siege_of(TOWN).armies, [0], "still once")
 	T.eq(c.siege_of(TOWN).men, men_before, "its men not counted twice")
 
@@ -228,10 +234,10 @@ func test_a_third_faction_fights_the_besieger_first() -> void:
 		{ key = "dead", controller = "human", gold = 0, home = 2, alive = true }
 	)
 	var id := c.add_army(2, 9, { swarm = 30 })
-	var r := c.move_army(id, TOWN)
+	var r := _go(c, id, TOWN)
 	T.eq(r.get("kind"), "field", "a field battle on the node")
 	T.eq(r.get("defender_armies"), [0], "against the besieger")
-	T.eq(c.state.armies[c.army_index(id)].node, 3, "it stands on the node")
+	T.eq(c.state.armies[c.army_index(id)].cell, c.node_cell(3), "it stands on the node")
 	T.ok(not c.siege_of(TOWN).is_empty(), "the siege waits for the result")
 
 
@@ -243,12 +249,12 @@ func test_the_winner_of_a_field_battle_on_a_city_node_besieges_it_next() -> void
 		{ key = "dead", controller = "human", gold = 0, home = 2, alive = true }
 	)
 	var id := c.add_army(2, 9, { swarm = 30 })
-	c.move_army(id, TOWN)
+	_go(c, id, TOWN)
 	c.state.pending_battle = { } # as if the field battle was fought and the besieger destroyed
 	c.state.armies.remove_at(c.army_index(0))
 	var a: Dictionary = c.state.armies[c.army_index(id)]
-	a.moves_left = 3
-	var r := c.move_army(id, a.target)
+	a.points = 3.0
+	var r := c.move_army(id, c.node_cell(TOWN)) # arriving next to the foe cleared its order; it orders again
 	T.eq(r, { kind = "siege_started", city = TOWN }, "it besieges the city it stands on")
 	T.eq(c.siege_of(TOWN).faction, 2, "its own siege")
 
@@ -273,7 +279,7 @@ func test_a_third_faction_army_on_the_node_does_not_defend_the_city() -> void:
 func test_the_defender_relieving_the_city_fights_the_besieger() -> void:
 	var c := besieging()
 	var id := c.add_army(1, 9, { swarm = 30 })
-	var r := c.move_army(id, TOWN)
+	var r := _go(c, id, TOWN)
 	T.eq(r.get("kind"), "field", "a field battle")
 	T.eq(r.get("defender_faction"), 0, "against the besieger")
 	T.eq(r.get("defender_armies"), [0], "its armies")
@@ -343,7 +349,7 @@ func test_computers_besieger_assaults_when_it_can_and_waits_when_not() -> void:
 	c.state.armies.clear()
 	var id := c.add_army(1, 4, { swarm = 600, shooter = 60 })
 	_garrison(c, 0, { recruit = 20 })
-	T.eq(c.move_army(id, 0).get("kind"), "siege_started", "the Dead besiege Harrowgate")
+	T.eq(_go(c, id, 0).get("kind"), "siege_started", "the Dead besiege Harrowgate")
 	CampaignAI.take_turn(c, 1)
 	T.ok(not c.siege_of(0).is_empty(), "no ladders: it waits")
 	T.eq(_counts(c.state.cities[0].garrison_regiments), { recruit = 20 }, "no battle")
@@ -364,8 +370,8 @@ func test_food_comes_back_when_nobody_besieges() -> void:
 	var s := besieging()
 	s.state.cities[TOWN].food = 0
 	s._new_round()
-	s.state.armies[0].moves_left = 2
-	s.move_army(0, 9)
+	s.state.armies[0].points = 2.0
+	_go(s, 0, 9)
 	s._new_round()
 	T.eq(s.state.cities[TOWN].food, 1, "refills after the siege ends")
 
@@ -373,8 +379,8 @@ func test_food_comes_back_when_nobody_besieges() -> void:
 func test_an_empty_walled_city_is_taken_on_arrival() -> void:
 	var c := Campaign.create(1)
 	_garrison(c, TOWN, { })
-	c.state.armies[0].node = 9
-	var r := c.move_army(0, TOWN)
+	c.state.armies[0].cell = c.node_cell(9)
+	var r := _go(c, 0, TOWN)
 	T.eq(r, { }, "no battle, no siege")
 	T.eq(c.state.cities[TOWN].owner, 0, "taken")
 	T.eq(c.state.pending_battle, { }, "nothing pending")
@@ -385,10 +391,10 @@ func test_an_empty_unwalled_city_is_taken_on_arrival() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[1].owner = 1
 	_garrison(c, 1, { })
-	var r := c.move_army(0, 1)
+	var r := _go(c, 0, 1)
 	for i in 2:
 		c._new_round()
-		r = c.move_army(0, 1)
+		r = _go(c, 0, 1)
 	T.eq(c.state.cities[1].owner, 0, "taken")
 	T.eq(c.state.pending_battle, { }, "no battle")
 
@@ -397,11 +403,11 @@ func test_an_unwalled_city_with_a_garrison_is_attacked_at_once() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[1].owner = 1
 	_garrison(c, 1, { swarm = 10 })
-	c.move_army(0, 1)
-	c._new_round()
-	var r := c.move_army(0, 1)
+	_go(c, 0, 1)
+	c._new_round() # the order goes on by itself: it reaches the unwalled town and fights
+	var r := c.state.pending_battle
 	T.eq(r.get("kind"), "siege", "a battle at once")
-	T.eq(c.state.armies[0].node, 5, "from outside")
+	T.ok(c.state.armies[0].cell != c.node_cell(1), "from outside the town")
 	T.eq(c.siege_of(1), { }, "no siege")
 
 
@@ -426,7 +432,7 @@ func test_a_computer_besieger_round_trips_through_a_save() -> void:
 	c.state.armies.clear()
 	c.state.factions[0].controller = "ai"
 	var id := c.add_army(1, 4, { swarm = 300 })
-	c.move_army(id, 0)
+	_go(c, id, 0)
 	c._new_round()
 	SaveGame.save(c.state, "slot2", DIR)
 	var got := SaveGame.load_slot("slot2", DIR)
@@ -609,16 +615,16 @@ func test_a_won_sally_sends_the_besiegers_home_and_lifts_the_siege() -> void:
 	_army(c, 0, { swarm = 40 })
 	c.sally(TOWN)
 	T.ok(c.army_index(0) >= 0, "the besiegers have survivors")
-	T.eq(c.state.armies[c.army_index(0)].node, c._rally_node(0), "they retreat to their rally city")
-	T.eq(c.state.armies[c.army_index(0)].moves_left, 0, "no moves left")
+	T.eq(c.state.armies[c.army_index(0)].cell, c.node_cell(c._rally_node(0)), "they retreat to their rally city")
+	T.eq(c.state.armies[c.army_index(0)].points, 0.0, "no moves left")
 	T.eq(c.siege_of(TOWN), { }, "the siege is over")
 	var d := sallying() # fought: the result hands the sally to the Dead with survivors on both sides
 	d.sally(TOWN)
 	var st := d.battle_setup(1.0)
 	d.apply_result(st, sally_result(st, 0, [1.0, 0.5]))
-	T.eq(d.state.armies[d.army_index(0)].node, d._rally_node(0), "fought: the besiegers retreat")
+	T.eq(d.state.armies[d.army_index(0)].cell, d.node_cell(d._rally_node(0)), "fought: the besiegers retreat")
 	T.eq(d.siege_of(TOWN), { }, "fought: the siege is over")
-	T.eq(d.state.armies[d.army_index(1)].node, TOWN, "the sallying army stays on its city")
+	T.eq(d.state.armies[d.army_index(1)].cell, d.node_cell(TOWN), "the sallying army stays on its city")
 
 
 func test_a_city_sallies_at_most_once_per_round() -> void:
@@ -664,8 +670,8 @@ func test_gate_repair_waits_for_the_end_of_the_siege() -> void:
 	c.state.cities[TOWN].gate_hp = 1200.0
 	c._new_round()
 	T.near(c.state.cities[TOWN].gate_hp, 1200.0, 0.001, "no repair while besieged")
-	c.state.armies[0].moves_left = 2
-	c.move_army(0, 9)
+	c.state.armies[0].points = 2.0
+	_go(c, 0, 9)
 	c._new_round()
 	T.near(
 		c.state.cities[TOWN].gate_hp,

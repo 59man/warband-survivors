@@ -28,11 +28,17 @@ func gate(n := 1) -> float:
 	return CampaignData.BUILDINGS.wall.gate_hp[n]
 
 
+## Sends an army to a map node's cell with a whole turn's points and more (the tests are about what happens on arrival).
+func _send(c: Campaign, id: int, node: int) -> Dictionary:
+	c.state.armies[c.army_index(id)].points = CampaignData.ARMY_POINTS * 30.0
+	return c.move_to_node(id, node)
+
+
 ## Dead army at node 4 attacks Harrowgate (city 0, wall level 1, a full gate).
 func with_siege(dead := { swarm = 300, shooter = 40, charger = 20 }) -> Campaign:
 	var c := Campaign.create(1)
 	var id := c.add_army(1, 4, dead)
-	c.move_army(id, 0)
+	_send(c, id, 0)
 	T.storm(c, 0)
 	return c
 
@@ -107,7 +113,7 @@ func test_gate_scales_with_battle_size() -> void:
 func test_a_field_result_does_not_touch_gates() -> void:
 	var c := Campaign.create(1)
 	c.add_army(1, 4, { swarm = 100 })
-	c.move_army(0, 4)
+	_send(c, 0, 4)
 	var st := c.battle_setup(1.0)
 	c.apply_result(st, result_for(st, 0, -1.0))
 	T.near(c.state.cities[0].gate_hp, gate(1), 0.001, "untouched")
@@ -139,7 +145,7 @@ func test_taken_city_keeps_a_dead_gate_with_open_cells() -> void:
 	T.near(c.state.cities[0].gate_hp, 0.0, 0.001, "the broken gate stays broken")
 	# The humans come back for it.
 	var id := c.add_army(0, 4, { spearman = 30 })
-	c.move_army(id, 0)
+	_send(c, id, 0)
 	T.storm(c, 0)
 	T.eq(c.state.pending_battle.kind, "siege", "a siege of the taken city")
 	var next := c.battle_setup(1.0)
@@ -203,7 +209,7 @@ func test_auto_resolve_defender_loses_the_gate() -> void:
 func test_auto_resolve_field_has_no_gate() -> void:
 	var c := Campaign.create(1)
 	c.add_army(1, 4, { swarm = 100 })
-	c.move_army(0, 4)
+	_send(c, 0, 4)
 	var r := AutoResolve.resolve(c.battle_setup(1.0), RandomNumberGenerator.new())
 	T.near(r.gate_hp, -1.0, 0.0001, "no gate")
 

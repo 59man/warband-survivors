@@ -132,8 +132,10 @@ func _both_zones(arena: Rect2) -> Array[Rect2]:
 func _field_on(node: int) -> Campaign:
 	var c := Campaign.create(1)
 	c.add_army(1, node, { swarm = 100 })
-	c.state.armies[0].node = c.path(node, 0)[1]
-	c.move_army(0, node)
+	var cells := c.grid.path(c.node_cell(0), c.node_cell(node))
+	c.state.armies[0].cell = cells[cells.size() - 2] # one cell from the target on the way home
+	c.state.armies[0].points = CampaignData.ARMY_POINTS * 30.0
+	c.move_to_node(0, node)
 	return c
 
 

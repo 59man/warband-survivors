@@ -28,6 +28,12 @@ func teardown() -> void:
 	CampaignScene.save_dir = SaveGame.DIR
 
 
+## Sends an army to a map node's cell with a whole turn's points and more (the tests are about what happens on arrival).
+func _send(c: Campaign, id: int, node: int) -> Dictionary:
+	c.state.armies[c.army_index(id)].points = CampaignData.ARMY_POINTS * 30.0
+	return c.move_to_node(id, node)
+
+
 ## Every key / pad name some Controls action shows.
 func _names() -> Array[String]:
 	var out: Array[String] = []
@@ -74,21 +80,22 @@ func _check(root: Node, what: String) -> void:
 ## The map's side panel with a siege running: Assault, Sally out, the icon rows and the siege chips.
 func test_no_key_hints_on_the_siege_panel() -> void:
 	var c := Campaign.create(1)
-	c.state.armies[0].node = 9
-	c.move_army(0, 3)
+	c.state.armies[0].cell = c.node_cell(9)
+	_send(c, 0, 3)
 	var map := MapScreen.new()
 	vp.add_child(map)
 	map.open(c)
-	map.node_buttons[3].grab_focus()
+	map.focus_node(3)
 	await tree.process_frame
 	T.ok(map.assault_button().is_visible_in_tree(), "Assault shows")
 	_check(map, "map with a siege (besieger)")
 	var d := Campaign.create(1)
-	d.move_army(d.add_army(1, 4, { swarm = 300 }), 0)
+	var did := d.add_army(1, 4, { swarm = 300 })
+	_send(d, did, 0)
 	var own := MapScreen.new()
 	vp.add_child(own)
 	own.open(d)
-	own.node_buttons[0].grab_focus()
+	own.focus_node(0)
 	await tree.process_frame
 	T.ok(own.sally_button().is_visible_in_tree(), "Sally out shows")
 	_check(own, "map with a siege (besieged)")
@@ -137,7 +144,7 @@ func test_no_key_hints_on_the_campaign_flow_panel() -> void:
 	c.state.armies[0].regiments = c.state.new_regiments({ swarm = 400 })
 	c.state.armies[0].hero = ""
 	c.add_army(1, 4, { swarm = 100 })
-	c.move_army(c.state.armies[0].id, 4)
+	_send(c, c.state.armies[0].id, 4)
 	CampaignScene.current = c
 	var s: CampaignScene = load("res://game/campaign_scene.tscn").instantiate()
 	vp.add_child(s)

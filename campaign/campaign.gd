@@ -4,10 +4,15 @@ extends RefCounted
 ## No drawing. Every faction is played by a person or the computer ("human" / "ai"); nothing here assumes one human.
 ## Cities, armies and factions are addressed by index (cities, factions) or id (armies: armies_at returns ids).
 
+const NO_CELL := Vector2i(-1, -1) # no target
+
 var state: CampaignState
+var grid: MapGrid # the land cells built from state.map (never saved)
 var rng := RandomNumberGenerator.new() # state kept in state.rng_state; call sync_rng() after drawing
 var recruited := { } # faction -> troops hired in this session (a measure for tests/scripted_campaign.gd, not saved)
 var stats := { sieges = 0, assaults = 0, sallies = 0, starved = 0, fields = 0, deserted = { }, attacks = [] } # sieges begun, assaults, sallies, cities that fell to hunger, field battles queued (sallies too), rounds a faction's troops deserted (faction index to count), attacks on another faction's defended city ({turn, by, on}: a siege begun or a battle at an unwalled city) (same use, not saved)
+var _sight: Dictionary = { } # faction -> its in-sight cells (PackedByteArray), the fog cache (Campaign.in_sight)
+var _sight_sign: Dictionary = { } # faction -> the viewer cells (PackedInt32Array) the cache was worked out from
 
 
 static func create(campaign_seed: int) -> Campaign:
@@ -17,9 +22,14 @@ static func create(campaign_seed: int) -> Campaign:
 static func from_state(s: CampaignState) -> Campaign:
 	var c := Campaign.new()
 	c.state = s
+	c.grid = MapGrid.of(s.map)
+	for city: Dictionary in s.cities: # the map is the authority on where a town stands
+		city.cell = c.grid.town_cell(s.map, city.node)
 	c.rng.seed = s.seed
 	c.rng.state = s.rng_state
 	c.assign_places()
+	for i in s.factions.size(): # every faction opens the campaign knowing the land round its armies and towns
+		c.update_sight(i)
 	return c
 
 
@@ -36,6 +46,7 @@ static func generated(seed: int, size: String, kind: String, count: int) -> Camp
 	rng.seed = seed
 	s.rng_state = rng.state
 	s.map = m
+	var grid := MapGrid.of(m)
 	var made := { } # kind -> factions made so far, to give each army of a kind without a hero its own captain
 	var kinds := faction_kinds(kind, m.homes.size())
 	for i in kinds.size():
@@ -45,29 +56,27 @@ static func generated(seed: int, size: String, kind: String, count: int) -> Camp
 		if kinds[i].has("name"):
 			f.merge({ name = kinds[i].name, colour = kinds[i].colour })
 		s.factions.append(f)
-		s.add_city({ node = f.home, owner = i, size = "town", buildings = start.buildings, garrison = start.garrison })
+		s.add_city({ node = f.home, owner = i, size = "town", buildings = start.buildings, garrison = start.garrison }, grid)
 		var hero: String = GameData.FACTIONS[key].hero
 		var captains: Array = CampaignData.CAPTAIN_NAMES.get(key, [])
 		var leader: String = captains[made.get(key, 0) % captains.size()] if hero == "" and not captains.is_empty() else ""
 		made[key] = made.get(key, 0) + 1
-		s.add_army({ faction = i, hero = hero, leader = leader, node = f.home, units = start.army })
+		s.add_army({ faction = i, hero = hero, leader = leader, node = f.home, units = start.army }, grid)
 	var homes := s.cities.size()
-	var near := { } # neutral city index -> road steps to the nearest home
-	var c := Campaign.new()
-	c.state = s
+	var near := { } # neutral city index -> cells to the nearest home
 	for node in m.nodes.size():
 		if m.nodes[node].city == "" or node in m.homes:
 			continue
 		var d := 1 << 30
 		for h: int in m.homes:
-			d = mini(d, c.path(node, h).size() - 1)
+			d = mini(d, grid.path(grid.town_cell(m, node), grid.town_cell(m, h)).size() - 1)
 		near[node] = d
 	var lo: int = near.values().min() if not near.is_empty() else 0
 	var hi: int = near.values().max() if not near.is_empty() else 0
 	var sizes := CampaignData.NEUTRAL_GARRISON.keys() # village, town, city: nearest third to the farthest
 	for node: int in near: # (cities come first among the nodes, so the order is the map's)
 		var tier := floori(float((near[node] - lo) * sizes.size()) / (hi - lo + 1))
-		s.add_city({ node = node, owner = -1, size = sizes[tier], buildings = CampaignData.NEUTRAL_BUILDINGS, garrison = CampaignData.NEUTRAL_GARRISON[sizes[tier]] })
+		s.add_city({ node = node, owner = -1, size = sizes[tier], buildings = CampaignData.NEUTRAL_BUILDINGS, garrison = CampaignData.NEUTRAL_GARRISON[sizes[tier]] }, grid)
 	return s
 
 
@@ -130,10 +139,10 @@ func army_index(id: int) -> int:
 	return -1
 
 
-## A new army on a node with `units` (unit key to men) cut into new regiments; returns its id.
+## A new army on a map node's cell with `units` (unit key to men) cut into new regiments; returns its id.
 func add_army(faction: int, node: int, units: Dictionary, hero := "", leader := "") -> int:
 	var id := state.next_army_id
-	state.add_army({ faction = faction, node = node, units = units, hero = hero, leader = leader })
+	state.add_army({ faction = faction, cell = node_cell(node), units = units, hero = hero, leader = leader })
 	return id
 
 
@@ -371,7 +380,7 @@ func promote(city: int, rid: int, to := "") -> bool:
 ## Moves regiment `rid` between an army and the garrison of the city it stands in (its own faction's).
 func transfer(army: int, rid: int, to_army: bool) -> bool:
 	var a: Dictionary = state.armies[army_index(army)]
-	var city := state.city_at(a.node)
+	var city := state.city_at_cell(a.cell)
 	if city < 0 or state.cities[city].owner != a.faction:
 		return false
 	var from: Array = state.cities[city].garrison_regiments if to_army else a.regiments
@@ -425,7 +434,7 @@ func refill(faction: int) -> void:
 	for a: Dictionary in state.armies:
 		if a.faction != faction:
 			continue
-		var city := state.city_at(a.node)
+		var city := state.city_at_cell(a.cell)
 		if city >= 0 and state.cities[city].owner == faction:
 			for reg: Dictionary in a.regiments:
 				homes.append({ reg = reg, city = city })
@@ -490,24 +499,231 @@ func _neighbours(node: int) -> Array[int]:
 	return out
 
 
-## Fewest road steps from one node to another, both included; ties go to the lower node index. [] if no road.
-func path(from_node: int, to_node: int) -> Array[int]:
-	var parent := { from_node: -1 }
-	var queue: Array[int] = [from_node]
-	while not queue.is_empty() and not parent.has(to_node):
-		var n: int = queue.pop_front()
-		for m in _neighbours(n):
-			if not parent.has(m):
-				parent[m] = n
-				queue.append(m)
-	var out: Array[int] = []
-	if not parent.has(to_node):
-		return out
-	var n := to_node
-	while n != -1:
-		out.push_front(n)
-		n = parent[n]
+## The land cell a map node stands on.
+func node_cell(node: int) -> Vector2i:
+	return grid.town_cell(state.map, node)
+
+
+# ---- fog of war (phase D Task 4) ----
+
+
+## The cells `faction` sees now, one byte per grid cell (1 = in sight): the union of the sight circles of its armies
+## (CampaignData.SIGHT.army) and its cities (SIGHT.town), each widened by the ground the viewer stands on
+## (Fog.circle). Cached per faction: the cache is used again only while the faction's own viewers stand where they did,
+## so it drops on any army move, a city changing hands, an army or city added or removed, and on a new turn
+## (Campaign._drop_sight).
+func in_sight(faction: int) -> PackedByteArray:
+	var sign := _viewer_sign(faction)
+	if _sight_sign.get(faction) == sign:
+		return _sight[faction]
+	var army_cells: Array[Vector2i] = []
+	var town_cells: Array[Vector2i] = []
+	for a: Dictionary in state.armies:
+		if a.faction == faction:
+			army_cells.append(a.cell)
+	for ct: Dictionary in state.cities:
+		if ct.owner == faction:
+			town_cells.append(ct.cell)
+	var cells := Fog.sight(grid, army_cells, town_cells)
+	_sight[faction] = cells
+	_sight_sign[faction] = sign
+	return cells
+
+
+## The viewer cells `in_sight` is worked out from (a faction's own armies and cities), so the cache can tell whether
+## they have moved.
+func _viewer_sign(faction: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for a: Dictionary in state.armies:
+		if a.faction == faction:
+			out.append(a.cell.x)
+			out.append(a.cell.y)
+	for ct: Dictionary in state.cities:
+		if ct.owner == faction:
+			out.append(ct.cell.x)
+			out.append(ct.cell.y)
 	return out
+
+
+## Forgets every faction's sight, so the next in_sight works it out again. Called on every walk step, a city changing
+## hands and a new round (Campaign.in_sight is cached otherwise).
+func _drop_sight() -> void:
+	_sight.clear()
+	_sight_sign.clear()
+
+
+## A walk step of `faction`: its sight may have changed, so drop the cache and mark what it sees now.
+func _sight_step(faction: int) -> void:
+	_drop_sight()
+	update_sight(faction)
+
+
+## Gives `faction` its fog arrays: one `seen` byte per grid cell and an entry in `known_cities` and `last_seen`.
+func _ensure_fog(faction: int) -> void:
+	while state.seen.size() <= faction:
+		state.seen.append(PackedByteArray())
+	while state.known_cities.size() <= faction:
+		state.known_cities.append({ })
+	while state.last_seen.size() <= faction:
+		state.last_seen.append({ })
+	var n := grid.size.x * grid.size.y
+	var seen: PackedByteArray = state.seen[faction]
+	if seen.size() != n: # an old save (v8 before the fog fields) or another grid: resize, keeping what was there
+		seen.resize(n)
+		state.seen[faction] = seen
+
+
+## Marks what `faction` sees now into its `seen`, refreshes the cities in sight in `known_cities` and the foe armies in
+## sight in `last_seen`. Called after every step of a walk (Campaign._walk) and at the start of each of the faction's
+## turns (Campaign.advance).
+func update_sight(faction: int) -> void:
+	if faction < 0 or faction >= state.factions.size():
+		return
+	_ensure_fog(faction)
+	var sight := in_sight(faction)
+	var seen: PackedByteArray = state.seen[faction]
+	for i in sight.size():
+		if sight[i] != 0:
+			seen[i] = 1
+	state.seen[faction] = seen
+	var known: Dictionary = state.known_cities[faction]
+	for ci in state.cities.size():
+		var ct: Dictionary = state.cities[ci]
+		if grid.inside(ct.cell) and sight[grid.idx(ct.cell)] != 0:
+			known[ci] = city_seen(ct)
+	var last: Dictionary = state.last_seen[faction]
+	for a: Dictionary in state.armies:
+		if a.faction != faction and grid.inside(a.cell) and sight[grid.idx(a.cell)] != 0:
+			last[a.id] = army_seen(a)
+
+
+## A foe army as a faction in sight of it sees it: {cell, turn, units (troop key -> men), hero, armour (its gear)}. The computer weighs an
+## army it no longer sees by this.
+func army_seen(a: Dictionary) -> Dictionary:
+	return {
+		cell = a.cell,
+		turn = state.turn,
+		units = Regiments.counts(a.regiments),
+		hero = a.hero,
+		armour = armour(a.faction),
+	}
+
+
+## A city as a faction in sight of it sees it: {owner, size, turn, garrison (troop key -> men), wall, towers, gate_hp,
+## armour (the owner's smithy armour, the gear its men wear)}.
+## The computer weighs a town it cannot see now by this, never by the town as it stands.
+func city_seen(ct: Dictionary) -> Dictionary:
+	return {
+		owner = ct.owner,
+		size = ct.size,
+		turn = state.turn,
+		garrison = Regiments.counts(ct.garrison_regiments),
+		wall = ct.buildings.get("wall", 0),
+		towers = ct.buildings.get("towers", 0),
+		gate_hp = ct.gate_hp,
+		armour = armour(ct.owner),
+	}
+
+
+## Whether `faction` sees the cell `c` now.
+func sees_cell(faction: int, c: Vector2i) -> bool:
+	return grid.inside(c) and in_sight(faction)[grid.idx(c)] != 0
+
+
+## Whether `faction` has ever seen the cell `c`.
+func has_seen(faction: int, c: Vector2i) -> bool:
+	if not grid.inside(c):
+		return false
+	_ensure_fog(faction)
+	return state.seen[faction][grid.idx(c)] != 0
+
+
+## What `faction` knows of the city `city` (city_seen): its own cities live, another faction's as last seen, and { }
+## when it has never seen it. A town it lost out of sight: it knows who holds it now, nothing else newer than its last
+## look (the snapshot from when it was its own would otherwise still say its own).
+func known_city(faction: int, city: int) -> Dictionary:
+	var ct: Dictionary = state.cities[city]
+	if ct.owner == faction:
+		return city_seen(ct)
+	_ensure_fog(faction)
+	var known: Dictionary = state.known_cities[faction].get(city, { })
+	if not known.is_empty() and known.owner == faction:
+		known = known.duplicate()
+		known.owner = ct.owner
+	return known
+
+
+## Whether `faction` sees the army `id`: its own armies always, another faction's when it stands on a cell `faction`
+## sees now (Campaign.in_sight). Every rule that "sees" a foe calls this.
+func sees_army(faction: int, id: int) -> bool:
+	var i := army_index(id)
+	if i < 0:
+		return false
+	var a: Dictionary = state.armies[i]
+	return a.faction == faction or sees_cell(faction, a.cell)
+
+
+## Chebyshev (king-move) distance between two cells.
+static func _cheb(a: Vector2i, b: Vector2i) -> int:
+	return maxi(absi(a.x - b.x), absi(a.y - b.y))
+
+
+## The three-by-three block of cells within Chebyshev 1 of `c`.
+static func _ring(c: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			out.append(c + Vector2i(dx, dy))
+	return out
+
+
+## The cells of `faction` that see this army now, as a set of ids.
+func _seen_foes(faction: int) -> Dictionary:
+	var out := { }
+	for a: Dictionary in state.armies:
+		if a.faction != faction and sees_army(faction, a.id):
+			out[a.id] = true
+	return out
+
+
+## The cells a march by `a` may not enter: every cell within Chebyshev 1 of a foe army the mover's faction sees, except
+## the cells round its own `target_army` and round a foe army standing on the destination cell `to` (the order's targets).
+func _avoid(a: Dictionary, to: Vector2i) -> Dictionary:
+	var avoid := { }
+	for foe: Dictionary in state.armies:
+		if foe.faction == a.faction or foe.id == a.target_army or foe.cell == to:
+			continue
+		if not sees_army(a.faction, foe.id):
+			continue
+		for c: Vector2i in _ring(foe.cell):
+			if c != a.cell:
+				avoid[c] = true
+	return avoid
+
+
+## The march of army `army` to cell `to`: {cells (both ends included), ends (the index in cells where each turn's march
+## ends, the first this turn), reason ("" or why it cannot go)}. A foe army's held ground round it is never entered.
+func plan(army: int, to: Vector2i) -> Dictionary:
+	var a: Dictionary = state.armies[army_index(army)]
+	var cells := grid.path(a.cell, to, _avoid(a, to))
+	if cells.is_empty():
+		var reason := "No way there."
+		if not grid.path(a.cell, to).is_empty():
+			reason = "Enemy armies hold the way."
+		return { cells = [] as Array[Vector2i], ends = [] as Array[int], reason = reason }
+	var ends: Array[int] = []
+	var budget: float = a.points
+	var i := 1
+	while i < cells.size():
+		while i < cells.size():
+			var step := grid.path_cost([cells[i - 1], cells[i]])
+			if step > budget + 0.0001:
+				break
+			budget -= step
+			i += 1
+		ends.append(i - 1)
+		budget = CampaignData.ARMY_POINTS
+	return { cells = cells, ends = ends, reason = "" }
 
 
 # ---- seeing an attack coming ----
@@ -544,37 +760,42 @@ func strength_pips(army: int) -> int:
 
 
 ## The foe armies marching on `viewer`'s cities, soonest first: every army of another faction (a computer's or a
-## person's) with a `target` (the plan it marches to, kept until it arrives) at most CampaignData.ATTACK_WARN_STEPS road
-## steps from one of the viewer's cities. Each is {army (id), faction, target (node), city (the target's name, "the
-## road" for a node with none), path (nodes, from the army to the target: the road it marches), pips, turns (turns to
-## get there, ARMY_MOVES steps a turn)}. A march to one of its own cities is no attack.
+## person's) with a `target` (the plan it marches to, kept until it arrives) at most CampaignData.ATTACK_WARN_TURNS
+## turns from one of the viewer's cities. Each is {army (id), faction, target (cell), city (the target's name, "the
+## road" for a cell with none), path (cells, from the army to the target: the way it marches), pips, turns (turns to
+## get there)}. A march to one of its own cities is no attack.
 func attack_marks(viewer: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for a: Dictionary in state.armies:
-		if a.faction == viewer or a.target < 0:
+		if a.faction == viewer or a.target == NO_CELL:
 			continue
-		var own := state.city_at(a.target)
+		if not sees_army(viewer, a.id):
+			continue # a foe army the viewer cannot see is not drawn or reported
+		var own := state.city_at_cell(a.target)
 		if own >= 0 and state.cities[own].owner == a.faction:
 			continue # a march to one of its own cities is no attack
-		var road := path(a.node, a.target)
+		var road := grid.path(a.cell, a.target)
 		if road.size() < 2:
-			continue # it is there, or no road leads there
+			continue # it is there, or no way leads there
 		var near := false
 		for ct: Dictionary in state.cities:
-			var gap := path(a.target, ct.node).size() - 1
-			if ct.owner == viewer and gap >= 0 and gap <= CampaignData.ATTACK_WARN_STEPS:
+			if ct.owner != viewer:
+				continue
+			var turns := turns_between(a.target, ct.cell)
+			if turns >= 0 and turns <= CampaignData.ATTACK_WARN_TURNS:
 				near = true
 				break
 		if near:
+			var city := state.city_at_cell(a.target)
 			out.append(
 				{
 					army = a.id,
 					faction = a.faction,
 					target = a.target,
-					city = state.map.nodes[a.target].city if state.map.nodes[a.target].city != "" else "the road",
+					city = state.map.nodes[state.cities[city].node].city if city >= 0 else "the road",
 					path = road,
 					pips = strength_pips(a.id),
-					turns = ceili((road.size() - 1) / float(CampaignData.ARMY_MOVES)),
+					turns = ceili(grid.path_cost(road) / CampaignData.ARMY_POINTS),
 				},
 			)
 	out.sort_custom(
@@ -582,6 +803,14 @@ func attack_marks(viewer: int) -> Array[Dictionary]:
 			return x.turns < y.turns or (x.turns == y.turns and x.army < y.army),
 	)
 	return out
+
+
+## Turns of marching from one cell to another, -1 when no way leads there.
+func turns_between(from: Vector2i, to: Vector2i) -> int:
+	var cells := grid.path(from, to)
+	if cells.is_empty():
+		return -1
+	return ceili(grid.path_cost(cells) / CampaignData.ARMY_POINTS)
 
 
 ## The start-of-turn report for `viewer`: one line a foe army marching on it ("<faction> (<pips>) marches on <city>,
@@ -596,38 +825,96 @@ func turn_report(viewer: int) -> Array[String]:
 	return out
 
 
-## Walks an army up to its moves_left steps towards a node. Stops on a hostile army (field battle). Onto a walled
-## enemy city it stops on the node and besieges it (returns {kind = "siege_started"|"siege_joined", city}, no battle);
-## the siege is advanced by _new_round and fought by assault(). An enemy city with no garrison and no defending army on
-## its node is taken on arrival, walled or not; an unwalled one with defenders is attacked at once. An army of a third
+## Walks an army along its plan, cell by cell, while it has the points. A foe army's held ground round it is never
+## entered (CampaignData._avoid), so it stops next to a foe it was sent at and fights it in the field. Onto a walled
+## enemy city's cell it stops and besieges it (returns {kind = "siege_started"|"siege_joined", city}, no battle); the
+## siege is advanced by _new_round and fought by assault(). An enemy city with no garrison and no defending army on its
+## cell is taken on arrival, walled or not; an unwalled one with defenders is attacked at once. An army of a third
 ## faction (or the owner's relief army) meets the besiegers in a field battle before anything else. An empty unowned
-## city it enters is taken. Returns { } or the battle, also put in state.pending_battle: {kind ("field"|"siege"),
-## node, city (-1 for field), attacker (army id), attacker_armies (ids), defender_faction, defender_armies (ids)}. An
-## army that has not arrived keeps `target`; arrival clears it. Sent to the node it stands on (the winner of a field
-## battle there keeps that node as its target), it arrives there again: it besieges or takes the city. An army that
-## may not march (can_march) does not move at all.
-func move_army(army: int, to_node: int) -> Dictionary:
-	var a: Dictionary = state.armies[army_index(army)]
+## city it enters is taken. The march stops (the order and the points kept) when a foe army comes into sight that was
+## not seen when the step began. Returns { } or the battle, also put in state.pending_battle: {kind ("field"|"siege"),
+## cell, node (the city's node for a siege or a sally, -1 for a field battle), city (-1 for field), attacker (army id),
+## attacker_armies (ids), defender_faction, defender_armies (ids)}. An army that has not arrived keeps `target`; arrival
+## clears it. An army that may not march (can_march) does not move at all. Every walk appends one state.move_log entry.
+func move_army(army: int, to: Vector2i) -> Dictionary:
+	var i := army_index(army)
+	if i >= 0:
+		state.armies[i].target_army = -1 # an order to a place drops any attack order
+	return _walk(army, to, -1)
+
+
+## Orders an attack on the army `foe`: sets target_army and follows it, re-planning to its current cell every step and
+## (through _continue_marches) every turn. A field battle starts as soon as the mover stands within Chebyshev 1 of it.
+## Returns { } or the battle, as move_army.
+func attack_army(army: int, foe: int) -> Dictionary:
+	var i := army_index(army)
+	if i < 0:
+		return { }
+	state.armies[i].target_army = foe
+	return _walk(army, NO_CELL, foe)
+
+
+## The walk shared by move_army (foe -1, to a cell) and attack_army (foe an army, following it). Re-plans to the
+## destination each step, so a foe that is the order's target is followed; every step's new sight can stop the march.
+func _walk(army: int, to: Vector2i, foe: int) -> Dictionary:
+	var i := army_index(army)
+	if i < 0:
+		return { }
+	var a: Dictionary = state.armies[i]
 	if not state.pending_battle.is_empty() or can_march(army) != "":
 		return { }
 	_sync_sieges()
-	var steps := path(a.node, to_node)
-	a.target = to_node
-	for i in range(0 if steps.size() == 1 else 1, steps.size()):
-		if a.moves_left <= 0:
+	var follow := foe != -1
+	if follow and army_index(foe) < 0:
+		a.target_army = -1 # the target is gone: the order clears, the army stays
+		a.target = NO_CELL
+		return { }
+	var seen := _seen_foes(a.faction)
+	var walked: Array[Vector2i] = [a.cell]
+	var budget: float = a.points
+	var end := ""
+	var took := false
+	var out := { }
+	while true:
+		var dest := to
+		if follow:
+			var fi := army_index(foe)
+			if fi < 0:
+				a.target_army = -1
+				a.target = NO_CELL
+				break
+			dest = state.armies[fi].cell
+			if sees_army(a.faction, foe):
+				a.target = dest # the last cell it was seen on (the order's fallback)
+		else:
+			a.target = to
+		var hit := _contact(a, dest, foe, follow)
+		if hit >= 0:
+			a.points = budget
+			a.target = NO_CELL
+			a.target_army = -1
+			out = _field_battle(a, hit)
+			end = "battle"
 			break
-		var node := steps[i]
-		var city := state.city_at(node)
+		var cells := grid.path(a.cell, dest, _avoid(a, dest))
+		if cells.is_empty() or cells[0] != a.cell:
+			break # no way there (held ground or a river): the order is kept
+		var at := cells.size() == 1
+		var cell: Vector2i = cells[0] if at else cells[1]
+		var step := 0.0 if at else grid.path_cost([a.cell, cell])
+		if step > budget + 0.0001:
+			break # out of points: the order is kept
+		var city := state.city_at_cell(cell)
 		var hostile: Array[int] = []
-		for id in state.armies_at(node):
+		for id in state.armies_on(cell):
 			if state.armies[army_index(id)].faction != a.faction:
 				hostile.append(id)
 		var owner: int = state.cities[city].owner if city >= 0 else -1
 		var enemy_city: bool = ( # a neutral city is one only while a garrison holds it: an empty one is taken on entering
 			city >= 0 and owner != a.faction and (owner >= 0 or not state.cities[city].garrison_regiments.is_empty())
 		)
-		var foes := hostile.duplicate() # who meets it in the field: in an enemy city not the owner's own armies, they defend it
 		if enemy_city:
+			var foes: Array[int] = [] # who meets it in the field: in an enemy city not the owner's own armies, they defend it
 			foes.assign(
 				hostile.filter(
 					func(id: int) -> bool:
@@ -638,40 +925,131 @@ func move_army(army: int, to_node: int) -> Dictionary:
 				foes.is_empty()
 				and not (state.cities[city].garrison_regiments.is_empty() and hostile.is_empty())
 			):
-				return _approach_city(a, node, city, hostile)
-		if not foes.is_empty():
-			a.node = node
-			return _start_battle(
-				"field",
-				node,
-				-1,
-				[a.id],
-				state.armies[army_index(foes[0])].faction,
-				foes,
-			)
-		a.node = node
-		if i > 0: # standing where it is costs no move
-			a.moves_left -= 1
+				a.points = budget # it fights from where it stands; a walled city's _approach_city moves it in
+				a.target = NO_CELL
+				a.target_army = -1
+				out = _approach_city(a, cell, city, hostile)
+				_sight_step(a.faction)
+				end = "siege"
+				break
+			if not foes.is_empty():
+				a.cell = cell
+				a.points = budget
+				a.target = NO_CELL
+				a.target_army = -1
+				_sight_step(a.faction)
+				out = _field_battle(a, foes[0])
+				end = "battle"
+				break
+		if not hostile.is_empty(): # the order's target itself, reached
+			a.cell = cell
+			a.points = budget
+			a.target = NO_CELL
+			a.target_army = -1
+			_sight_step(a.faction)
+			out = _field_battle(a, hostile[0])
+			end = "battle"
+			break
+		var from: Vector2i = a.cell
+		a.cell = cell
+		budget -= step
+		if a.cell != from:
+			walked.append(a.cell)
 		if city >= 0 and (owner < 0 or enemy_city): # empty, so taken
 			state.cities[city].owner = a.faction
 			state.cities[city].siege = { }
-	if a.node == to_node:
-		a.target = -1
+			took = true
+		if a.cell != from or took:
+			_sight_step(a.faction)
+		if at:
+			break
+		var now := _seen_foes(a.faction)
+		var fresh := false
+		for nid in now:
+			if seen.has(nid) or nid == foe or state.armies[army_index(nid)].cell == dest:
+				continue # the order's target and the destination's defenders do not stop the march
+			fresh = true
+			break
+		if fresh: # a foe that was not seen when the step began stops the march
+			end = "sighted"
+			break
+		seen = now
+	a.points = budget
+	if not follow and a.cell == to:
+		a.target = NO_CELL
+	if end == "" and took:
+		end = "taken"
+	state.move_log.append({ army = a.id, faction = a.faction, cells = walked, end = end })
 	_sync_sieges()
-	return { }
+	return out
 
 
-## An army reaches an enemy city that has defenders (a garrison or armies on the node). Unwalled: a battle at once,
-## from outside the city. Walled: it stops on the node and begins or joins the siege.
-func _approach_city(a: Dictionary, node: int, city: int, defenders: Array[int]) -> Dictionary:
+## The foe army id that starts a field battle this step, -1 for none: the mover stands within Chebyshev 1 of its
+## `target_army` (a following order), or of a foe army standing on the destination cell (a plain cell; a city is entered
+## to besiege it, not met in the field).
+func _contact(a: Dictionary, dest: Vector2i, foe: int, follow: bool) -> int:
+	if follow and army_index(foe) >= 0 and _cheb(a.cell, state.armies[army_index(foe)].cell) <= 1:
+		return foe
+	if state.city_at_cell(dest) >= 0:
+		return -1
+	for id in state.armies_on(dest):
+		var f: Dictionary = state.armies[army_index(id)]
+		if f.faction != a.faction and _cheb(a.cell, f.cell) <= 1:
+			return id
+	return -1
+
+
+## A field battle between `mover` and the army `foe_id`, with every army of either faction within
+## CampaignData.JOIN_REACH (Chebyshev) of either cell. The mover stands where it is; the battle's cell is its own.
+func _field_battle(mover: Dictionary, foe_id: int) -> Dictionary:
+	var fi := army_index(foe_id)
+	if fi < 0:
+		return { }
+	var foe: Dictionary = state.armies[fi]
+	var cells: Array[Vector2i] = [mover.cell, foe.cell]
+	var attackers := _joiners(mover.faction, cells, mover.id)
+	var defenders := _joiners(foe.faction, cells, foe_id)
+	return _start_battle("field", mover.cell, -1, attackers, foe.faction, defenders)
+
+
+## The army ids of `faction` that join a battle at `cells`: the `first` one always, then every other within
+## CampaignData.JOIN_REACH (Chebyshev) of any of `cells`.
+func _joiners(faction: int, cells: Array[Vector2i], first: int) -> Array[int]:
+	var out: Array[int] = [first]
+	for a: Dictionary in state.armies:
+		if a.faction != faction or a.id == first:
+			continue
+		for c: Vector2i in cells:
+			if _cheb(a.cell, c) <= CampaignData.JOIN_REACH:
+				out.append(a.id)
+				break
+	return out
+
+
+## The walks since the last call, and clears the log (the view plays them back; the rules never wait for it).
+func take_moves() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	out.assign(state.move_log)
+	state.move_log.clear()
+	return out
+
+
+## Moves an army to a map node's cell (the way the computer and the tests order a march).
+func move_to_node(army: int, node: int) -> Dictionary:
+	return move_army(army, node_cell(node))
+
+
+## An army reaches an enemy city that has defenders (a garrison or armies on its cell). Unwalled: a battle at once,
+## from outside the city. Walled: it stops on the city's cell and begins or joins the siege.
+func _approach_city(a: Dictionary, cell: Vector2i, city: int, defenders: Array[int]) -> Dictionary:
 	var ct: Dictionary = state.cities[city]
 	if ct.owner >= 0:
 		stats.attacks.append({ turn = state.turn, by = a.faction, on = ct.owner })
 	if ct.buildings.get("wall", 0) <= 0:
-		return _start_battle("siege", node, city, [a.id], ct.owner, defenders)
-	a.node = node
-	a.moves_left = 0
-	a.target = -1
+		return _start_battle("siege", cell, city, [a.id], ct.owner, defenders)
+	a.cell = cell
+	a.points = 0.0
+	a.target = NO_CELL
 	if not ct.siege.is_empty():
 		if a.id in ct.siege.armies: # already besieging: nothing to add
 			return { }
@@ -692,7 +1070,7 @@ func _approach_city(a: Dictionary, node: int, city: int, defenders: Array[int]) 
 ## A battle of these armies (several attackers allowed) via _queue_battle.
 func _start_battle(
 	kind: String,
-	node: int,
+	cell: Vector2i,
 	city: int,
 	attackers: Array[int],
 	defender: int,
@@ -702,7 +1080,8 @@ func _start_battle(
 	return _queue_battle(
 		{
 			kind = kind,
-			node = node,
+			node = state.cities[city].node if city >= 0 else -1,
+			cell = cell,
 			city = city,
 			attacker = attackers[0],
 			attacker_faction = faction,
@@ -717,7 +1096,7 @@ func _start_battle(
 ## once (and nothing is pending). Returns state.pending_battle.
 func _queue_battle(pb: Dictionary) -> Dictionary:
 	for id: int in pb.attacker_armies:
-		state.armies[army_index(id)].moves_left = 0
+		state.armies[army_index(id)].points = 0.0
 	state.pending_battle = pb
 	if pb.kind == "field":
 		stats.fields += 1
@@ -827,7 +1206,7 @@ func assault(city: int) -> Dictionary:
 	attackers.assign(s.armies)
 	return _start_battle(
 		"siege",
-		state.cities[city].node,
+		state.cities[city].cell,
 		city,
 		attackers,
 		state.cities[city].owner,
@@ -866,6 +1245,7 @@ func sally(city: int) -> Dictionary:
 			kind = "field",
 			sally = true,
 			node = ct.node,
+			cell = ct.cell,
 			city = city,
 			attacker = -1,
 			attacker_faction = ct.owner,
@@ -876,16 +1256,16 @@ func sally(city: int) -> Dictionary:
 	)
 
 
-## Ids of the armies on the city's node that are the city owner's (the ones that defend it).
+## Ids of the armies on the city's cell that are the city owner's (the ones that defend it).
 func _owner_armies(city: int) -> Array[int]:
 	var out: Array[int] = []
-	for id in state.armies_at(state.cities[city].node):
+	for id in state.armies_on(state.cities[city].cell):
 		if state.armies[army_index(id)].faction == state.cities[city].owner:
 			out.append(id)
 	return out
 
 
-## A siege holds only armies that still exist, stand on the city's node and are the besieger's faction; with none
+## A siege holds only armies that still exist, stand on the city's cell and are the besieger's faction; with none
 ## left (marched away, destroyed) or the city taken it is over and its ladders are gone.
 func _sync_sieges() -> void:
 	for c: Dictionary in state.cities:
@@ -895,7 +1275,7 @@ func _sync_sieges() -> void:
 		for id: int in c.siege.armies:
 			var i := army_index(id)
 			if (
-				i >= 0 and state.armies[i].node == c.node
+				i >= 0 and state.armies[i].cell == c.cell
 				and state.armies[i].faction == c.siege.faction
 			):
 				held.append(id)
@@ -916,13 +1296,14 @@ func _siege_round() -> void:
 			c.food = mini(c.food + 1, CampaignData.FOOD[c.size])
 			continue
 		var defended: bool = not c.garrison_regiments.is_empty()
-		for id in state.armies_at(c.node): # only the owner's armies defend it, not a third faction's
+		for id in state.armies_on(c.cell): # only the owner's armies defend it, not a third faction's
 			defended = defended or state.armies[army_index(id)].faction == c.owner
 		if not defended:
 			if c.food <= 0: # the food ran out first, hunger emptied it
 				stats.starved += 1
 			c.owner = s.faction
 			c.siege = { }
+			_drop_sight() # a city changed hands: the viewers changed
 			continue
 		s.turns += 1
 		var men := 0.0
@@ -950,6 +1331,30 @@ func _siege_round() -> void:
 const NO_CAP := 1 << 30 # scale_units cap that never lowers the size
 
 
+## The CampaignData.GROUND entry a field battle at `cell` is fought on: the most common MAP_TERRAIN `battle` over
+## grid.circle(cell, 3) (ties broken plain, hills, forest, marsh), or the "river" ground when any cell of the circle holds
+## a MapGrid.RIVER (a river between the armies gives a river battle with the crossing that is there).
+func battle_ground(cell: Vector2i) -> Dictionary:
+	return CampaignData.GROUND[battle_ground_key(cell)].duplicate(true)
+
+
+## The CampaignData.GROUND key a field battle at `cell` is fought on (the view shows this one).
+func battle_ground_key(cell: Vector2i) -> String:
+	var counts := { }
+	for c: Vector2i in grid.circle(cell, 3.0):
+		if grid.has(c, MapGrid.RIVER):
+			return "river"
+		var key := String(CampaignData.MAP_TERRAIN[grid.ground_at(c)].get("battle", "plain"))
+		counts[key] = counts.get(key, 0) + 1
+	var best := "plain"
+	var top := -1
+	for key: String in ["plain", "hills", "forest", "marsh"]: # ties in plain, hills, forest, marsh order
+		if counts.get(key, 0) > top:
+			top = counts.get(key, 0)
+			best = key
+	return best
+
+
 ## The pending battle at battle size `size`; at most `cap` men stand on the field, the regiments past it wait and march in as
 ## room frees (BattleSetup.cap, phase E Ruling 9), so no count is shrunk for the cap. Side 0 is the
 ## attacking army, side 1 the defender: its armies on the node, in a siege also the city's garrison; the hero of the
@@ -968,10 +1373,13 @@ func battle_setup(size: float, cap := GameData.MAX_BATTLE_UNITS) -> BattleSetup:
 			CampaignData.BATTLE_TERRAIN,
 			st.sides[0].at,
 		)
-	else: # a field battle (a sally too: its node is the city's) is fought on the node's ground
-		var g: Dictionary = CampaignData.GROUND[
-			state.map.nodes[state.pending_battle.node].ground
-		]
+	else: # a field battle (a sally too: it is fought at the city) takes the ground it is fought on
+		var cell: Vector2i = state.pending_battle.get("cell", NO_CELL)
+		var g: Dictionary = CampaignData.GROUND["plain"]
+		if state.pending_battle.get("sally", false): # a sally is fought at the city: its own ground
+			g = CampaignData.GROUND[String(state.map.nodes[state.pending_battle.node].ground)]
+		elif grid.inside(cell):
+			g = battle_ground(cell)
 		var clear := st.start_zones()
 		if g.get("river", false) and not state.pending_battle.get("sally", false): # a sally is a field too, but fought at the city: the river is on the open road
 			st.add_river(terrain_rng)
@@ -1159,8 +1567,9 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 	if taken:
 		state.cities[pb.city].owner = parts[0].faction
 		state.cities[pb.city].siege = { }
+		_drop_sight() # a city changed hands: the viewers changed
 		for id: int in parts[0].armies:
-			state.armies[army_index(id)].node = pb.node
+			state.armies[army_index(id)].cell = pb.cell
 	for i in 2:
 		for id: int in parts[i].armies:
 			var a: Dictionary = state.armies[army_index(id)]
@@ -1194,12 +1603,12 @@ func _retreat(ids: Array) -> void:
 		if i < 0:
 			continue
 		var a: Dictionary = state.armies[i]
-		var city := state.city_at(a.node)
+		var city := state.city_at_cell(a.cell)
 		if city >= 0 and state.cities[city].owner == a.faction:
 			continue
-		a.node = _rally_node(a.faction)
-		a.moves_left = 0
-		a.target = -1
+		a.cell = node_cell(_rally_node(a.faction))
+		a.points = 0.0
+		a.target = NO_CELL
 
 
 ## Gold a troop is worth: its hire price, or for a promoted type the value of the type below plus the promotion (the
@@ -1277,9 +1686,10 @@ func advance() -> Dictionary:
 		var f: Dictionary = state.factions[state.current]
 		if not f.alive:
 			end_turn()
-		elif f.controller == "human":
-			return { kind = "turn", faction = state.current }
 		else:
+			update_sight(state.current) # the faction opens its turn knowing what its armies and towns see
+			if f.controller == "human":
+				return { kind = "turn", faction = state.current }
 			CampaignAI.take_turn(self, state.current)
 			end_turn()
 	return { } # unreachable, keeps the parser content
@@ -1402,6 +1812,7 @@ func _new_round() -> void:
 	_sync_sieges()
 	state.turn += 1
 	state.current = 0
+	_drop_sight() # a new turn: the fog cache is worked out afresh
 	for i in state.factions.size():
 		if state.factions[i].alive:
 			_pay(i)
@@ -1421,7 +1832,7 @@ func _new_round() -> void:
 			assign_places()
 	_siege_round()
 	for a: Dictionary in state.armies:
-		a.moves_left = CampaignData.ARMY_MOVES
+		a.points = CampaignData.ARMY_POINTS
 		if a.hero == "" and a.hero_back > 0 and state.turn >= a.hero_back:
 			a.hero = GameData.FACTIONS[state.factions[a.faction].key].hero
 			a.hero_back = 0
@@ -1430,6 +1841,38 @@ func _new_round() -> void:
 			state.heroes_out.erase(h)
 			if state.factions[h.faction].alive:
 				add_army(h.faction, _rally_node(h.faction), { }, h.hero)
+	_continue_marches()
+
+
+## An order longer than one turn goes on by itself: every army with a target (or an attack order) marches on until a
+## battle is pending. An attack order follows its foe while it is in sight, marches to the last cell it was seen on and
+## clears once out of sight, and clears at once when the foe is gone.
+func _continue_marches() -> void:
+	for id: int in state.armies.map(
+		func(a: Dictionary) -> int:
+			return a.id,
+	):
+		if not state.pending_battle.is_empty():
+			return
+		var i := army_index(id)
+		if i < 0:
+			continue
+		var a: Dictionary = state.armies[i]
+		if a.target_army != -1:
+			if army_index(a.target_army) < 0:
+				a.target_army = -1
+				a.target = NO_CELL
+				continue
+			if sees_army(a.faction, a.target_army):
+				attack_army(id, a.target_army)
+			elif a.target != NO_CELL: # out of sight: march to the last cell it was seen on, then clear
+				_walk(id, a.target, -1)
+				if a.target == NO_CELL:
+					a.target_army = -1
+			else:
+				a.target_army = -1
+		elif a.target != NO_CELL:
+			_walk(id, a.target, -1)
 
 
 ## A fallen hero's way back: his faction's home city, or its first city if another holds the home.

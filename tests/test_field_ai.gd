@@ -450,8 +450,9 @@ func test_holder_is_carried_from_the_setup_and_the_campaign() -> void:
 	T.eq(BattleSim.new(Presets.make("crossing", 1, 0.1)).holder, 0, "crossing: the humans hold")
 	var c := Campaign.create(1)
 	c.add_army(1, 4, { swarm = 100 })
-	c.move_army(0, 4)
-	T.eq(c.battle_setup(1.0).holder, 1, "a field battle: the army that stood on the node holds")
+	c.state.armies[0].points = CampaignData.ARMY_POINTS * 30.0
+	c.move_to_node(0, 4)
+	T.eq(c.battle_setup(1.0).holder, 1, "a field battle: the army that stood on the cell holds")
 
 
 ## Review fix L3: a healer's spell is no shooting power: a side of healers against archers is outshot and advances.

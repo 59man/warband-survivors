@@ -407,7 +407,16 @@ Screenshots: `docs/reference_screenshots/2026-11-15_*.png`.
   9b, 10, 13-16; full selfcheck 1332/0 exit 0 (2026-12-06 00:35). Siege 2000-unit step guard raised 15 -> 16 ms (Task 3 rigid
   ranks, field measure 8.0 ms vs limit 13.6; phase-e notes). Running: Task 9 in `e-t9` (from 9ce6c8e, needs phase-e merged in),
   Task 11 in `e-t11` (from 35a629d). Then merge both, Task 12, Task 17. Free OpenRouter models first (owner 2026-12-05).
-- **2026-12-09: PHASE E DONE on `main`. NEXT SESSION START HERE.** Selfcheck on `main` after the 12-06 merge: 1339/0,
+- **2026-12-10: PHASE D Part 1 (living map) IN PROGRESS. NEXT SESSION START HERE.** Owner: "continue until phase d done
+  and commit to main". Plan `docs/plans/phase-d-living-map.md` (auto-approved), notes `docs/plans/phase-d-notes.md`.
+  Every task's code goes first to `oc-agent` (OpenCode, one run at a time), the main session reviews and runs the
+  selfcheck. Branch `phase-d` (worktree `.claude/worktrees/phase-d`) has Tasks 1-9 built (a390368, 2026-12-11).
+  Selfchecks: Task 5 1388/0, Task 8 (with 7) 1372/0 exit 0; Task 7 run failed only the load-sensitive timing test
+  `test_step_cost_siege_2000` (base failed it too under the same load). Docs done: CLAUDE.md, design 8, plan row D.
+  Left for the close: a whole-branch review (tier-careful agent running; apply all its confirmed findings in one fix
+  round), full selfcheck on phase-d, merge to `main`, `--import` on main, selfcheck on main, owner task 31 (play the
+  living map) in `docs/user_task.md`, move finished tasks. A full selfcheck takes about 50 min.
+- **2026-12-09: PHASE E DONE on `main`.** Selfcheck on `main` after the 12-06 merge: 1339/0,
   exit 0. Summons settled (00131b9, worktree e-summon): a called troop's blow costs no morale, `SideAI._aim` skips called
   troops, call_fiends 2 per cast / 3 alive; full mage_check: all 10 spells 3/5 or 4/5; selfcheck 1340/0 exit 0. Branch
   e-t11s (WIP hit-weight idea) dropped. Still open, owner's call in task 30: mirror seed 3 at 139 s (7/10 seeds in

@@ -10,6 +10,7 @@ extends RefCounted
 
 
 static func take_turn(c: Campaign, faction: int) -> void:
+	c.update_sight(faction) # what it sees as the turn opens (advance does this too; it is cached)
 	economy(c, faction)
 	_sally(c, faction)
 	if not c.state.pending_battle.is_empty():
@@ -18,6 +19,7 @@ static func take_turn(c: Campaign, faction: int) -> void:
 	for a: Dictionary in c.state.armies:
 		if a.faction == faction:
 			ids.append(a.id)
+	var guard := _home_guard(c, faction, ids) # one army stays home while there are two or more
 	var stormed: Array[int] = [] # cities assaulted this turn
 	for id in ids:
 		var i := c.army_index(id)
@@ -25,10 +27,7 @@ static func take_turn(c: Campaign, faction: int) -> void:
 			continue # lost in a calculated battle earlier this turn
 		var a: Dictionary = c.state.armies[i]
 		if c.besieged_city(id) < 0:
-			var to := _plan(c, a)
-			a.target = to # -1: it holds where it stands (move_army sets it again and clears it on arrival)
-			if to >= 0:
-				c.move_army(id, to)
+			_order(c, id, a, guard)
 			if not c.state.pending_battle.is_empty():
 				return
 		var besieged := c.besieged_city(id) # also an army that has just arrived (a Charger army storms at once)
@@ -39,6 +38,70 @@ static func take_turn(c: Campaign, faction: int) -> void:
 			continue
 		_garrison_if_home(c, id)
 	_sortie(c, faction)
+
+
+## The order for one army this turn: answer a foe besieging an own city (attack it), else defend a threatened city or
+## take the best known town (_plan), else explore (an army with nothing better to do), else the home guard goes to its
+## muster. Everything is read through the fog (only towns and armies the faction knows).
+static func _order(c: Campaign, id: int, a: Dictionary, guard: int) -> void:
+	var foe := _relief(c, a.faction)
+	if foe >= 0 and id != guard:
+		a.target_army = foe
+		c.attack_army(id, foe)
+		return
+	var to := _plan(c, a)
+	if to >= 0:
+		var dest := c.node_cell(to)
+		var ci := c.state.city_at_cell(dest)
+		if dest == a.cell and ci >= 0 and c.state.cities[ci].owner == a.faction:
+			a.target = Campaign.NO_CELL # already at the city it would defend: it holds
+		else:
+			a.target = dest
+			c.move_to_node(id, to)
+		return
+	if id != guard:
+		var cell := explore(c, a)
+		a.target = cell
+		if cell != Campaign.NO_CELL:
+			c.move_army(id, cell)
+		return
+	a.target = Campaign.NO_CELL
+	var home := muster(c, a.faction)
+	if home < 0:
+		home = _nearest_own_city(c, a.faction, a.cell)
+	if home >= 0 and c.node_cell(c.state.cities[home].node) != a.cell:
+		a.target = c.node_cell(c.state.cities[home].node)
+		c.move_to_node(id, c.state.cities[home].node)
+
+
+## The one army a faction keeps home while it has two or more: the one nearest its home city (ties: the lower id), so
+## the rest may explore. -1 when it has fewer than two armies.
+static func _home_guard(c: Campaign, faction: int, ids: Array[int]) -> int:
+	if ids.size() < 2:
+		return -1
+	var home: Vector2i = c.node_cell(c.state.factions[faction].home)
+	var best := -1
+	var best_d := 1 << 30
+	for id: int in ids:
+		var a: Dictionary = c.state.armies[c.army_index(id)]
+		var d := maxi(absi(a.cell.x - home.x), absi(a.cell.y - home.y))
+		if d < best_d:
+			best = id
+			best_d = d
+	return best
+
+
+## A foe army this faction sees now standing on one of its own cities (a besieger or raider), -1 when none: a free army
+## marches at it. Only a foe it sees now: an attack order follows a foe it can watch.
+static func _relief(c: Campaign, faction: int) -> int:
+	for ct: Dictionary in c.state.cities:
+		if ct.owner != faction:
+			continue
+		for id in c.state.armies_on(ct.cell):
+			var f: Dictionary = c.state.armies[c.army_index(id)]
+			if f.faction != faction and c.sees_army(faction, id):
+				return id
+	return -1
 
 
 ## Builds and hires with the gold, in this order: the captain's price stays back while an army may still be raised, the
@@ -58,50 +121,188 @@ static func economy(c: Campaign, faction: int) -> void:
 		promote(c, faction, m, reserve + saved + CampaignData.AI.promote_keep)
 
 
-## Where an army that is not besieging goes this turn, planned afresh each turn, -1 to hold where it stands (Ruling 11):
-## an own city under threat that it reaches no later than the foe (_defend), else its best target (best_target), else its
-## nearest own city (where an army with no hero then joins the garrison, _garrison_if_home).
+## The city node an army should march to this turn: an own city under threat (_defend), else the best foe town
+## (best_target). -1 when there is neither. Fog: only towns and armies the faction knows count (_known_cell).
 static func _plan(c: Campaign, a: Dictionary) -> int:
 	if c.can_march(a.id) != "":
 		return -1
 	var to := _defend(c, a)
 	if to < 0:
-		to = best_target(c, a.faction, a.node, Regiments.counts(a.regiments), a.hero)
-	if to < 0:
-		to = muster(c, a.faction)
-	if to < 0:
-		to = _nearest_own_city(c, a.faction, a.node)
-	if to < 0:
+		to = best_target(c, a.faction, a.cell, Regiments.counts(a.regiments), a.hero)
+	return c.state.cities[to].node if to >= 0 else -1
+
+
+# ---- fog: what a computer faction knows (phase D Task 5) ----
+
+
+## The cells `faction` has seen (one byte per grid cell, 1 = seen; Campaign.update_sight). Empty when the fog has not been
+## worked out yet, which reads as every cell unknown.
+static func _seen(c: Campaign, faction: int) -> PackedByteArray:
+	var n := c.grid.size.x * c.grid.size.y
+	if faction >= 0 and faction < c.state.seen.size() and c.state.seen[faction].size() == n:
+		return c.state.seen[faction]
+	var out := PackedByteArray()
+	out.resize(n)
+	return out
+
+
+## What a cell costs a faction that has `seen` the land: plain where it has not (it knows neither the ground nor a river).
+static func _known_cost(c: Campaign, seen: PackedByteArray, cell: Vector2i) -> float:
+	if seen.size() == c.grid.size.x * c.grid.size.y and seen[c.grid.idx(cell)] == 0:
+		return float(CampaignData.MAP_TERRAIN.plain.cost)
+	return c.grid.cost(cell)
+
+
+## Turns of march over the land `faction` knows (unknown cells cost plain and may be passed), -1 when no way leads there.
+static func _turns(c: Campaign, faction: int, from: Vector2i, to: Vector2i) -> int:
+	var seen := _seen(c, faction)
+	var cells := c.grid.path(from, to, { }, seen)
+	if cells.is_empty():
 		return -1
-	var node: int = c.state.cities[to].node
-	return -1 if node == a.node and c.state.cities[to].owner == a.faction else node
+	var cost := 0.0
+	for i in range(1, cells.size()):
+		var step := cells[i] - cells[i - 1]
+		var k := MapGrid.DIAGONAL if step.x != 0 and step.y != 0 else 1.0
+		cost += _known_cost(c, seen, cells[i]) * k
+	return ceili(cost / CampaignData.ARMY_POINTS)
 
 
-## The city the faction's army (units, hero) at `from_node` should attack, -1 when none: of every city the faction does
-## not own (neutral, or any other faction's: the person's is no better a target than a computer's) only those at
-## AI.attack_odds or better (sortie_odds) and with no defended foe city on the way (_in_the_way: the march would fight
-## that one first, and it is a target of its own), the best by AI.city_value of its size x the odds (up to
-## AI.odds_cap) / (1 + road steps) ^ AI.step_power: a weak near city before a far strong one. A tie: the lower index.
+## Whether `faction` still has army `id` in mind: it sees it now, or saw it within CampaignData.AI_MEMORY turns.
+static func _remembered(c: Campaign, faction: int, id: int) -> bool:
+	if faction < 0 or faction >= c.state.last_seen.size():
+		return false
+	var last: Dictionary = c.state.last_seen[faction]
+	if not last.has(id):
+		return false
+	return c.state.turn - int(last[id].turn) <= CampaignData.AI_MEMORY
+
+
+## Where `faction` believes army `a` is: its cell when it sees it, the cell it was last seen on while it remembers it,
+## NO_CELL when it knows nothing of it. Never reads the true cell of a foe it cannot see.
+static func _known_cell(c: Campaign, faction: int, a: Dictionary) -> Vector2i:
+	return _known_army(c, faction, a).get("cell", Campaign.NO_CELL)
+
+
+## What the faction knows of foe army `a` (Campaign.army_seen: cell, units, hero): as it stands when in sight, as last
+## seen within AI_MEMORY turns, else { }.
+static func _known_army(c: Campaign, faction: int, a: Dictionary) -> Dictionary:
+	if c.sees_army(faction, a.id):
+		return c.army_seen(a)
+	if _remembered(c, faction, a.id):
+		return c.state.last_seen[faction][a.id]
+	return { }
+
+
+## Chebyshev cells to turns of marching: a cheap estimate for ranking explore candidates before a real path is run.
+static func _cheb_turns(from: Vector2i, to: Vector2i) -> float:
+	return maxf(absi(from.x - to.x), absi(from.y - to.y)) / CampaignData.ARMY_POINTS
+
+
+## The seen cells with at least one unseen 8-neighbour: the edge of the land the faction has explored.
+static func _frontier(c: Campaign, seen: PackedByteArray) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for y in c.grid.size.y:
+		for x in c.grid.size.x:
+			var cell := Vector2i(x, y)
+			if seen[c.grid.idx(cell)] == 0:
+				continue
+			var edge := false
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					if dx == 0 and dy == 0:
+						continue
+					var o := cell + Vector2i(dx, dy)
+					if c.grid.inside(o) and seen[c.grid.idx(o)] == 0:
+						edge = true
+						break
+				if edge:
+					break
+			if edge:
+				out.append(cell)
+	return out
+
+
+## The unseen cells within `radius` of `cell`.
+static func _unseen_in(c: Campaign, seen: PackedByteArray, cell: Vector2i, radius: float) -> int:
+	var n := 0
+	for o: Vector2i in c.grid.circle(cell, radius):
+		if seen[c.grid.idx(o)] == 0:
+			n += 1
+	return n
+
+
+## The cell an army with no target worth taking and no threat to answer should march to: of the seen cells, the one whose
+## sight circle holds the most unseen land, less AI_EXPLORE_COST per turn of the walk there (a cheap Chebyshev estimate
+## first, a real path only for the best few); ties by the lower index. NO_CELL when the faction has nothing left to explore.
+static func explore(c: Campaign, a: Dictionary) -> Vector2i:
+	var faction: int = a.faction
+	var seen := _seen(c, faction)
+	if seen.size() != c.grid.size.x * c.grid.size.y:
+		return Campaign.NO_CELL
+	var candidates := _frontier(c, seen)
+	if candidates.is_empty():
+		return Campaign.NO_CELL
+	var radius := float(CampaignData.SIGHT.army)
+	var best_few: Array[Vector2i] = []
+	var best_few_score: Array[float] = []
+	for cell: Vector2i in candidates:
+		var score := float(_unseen_in(c, seen, cell, radius)) - CampaignData.AI_EXPLORE_COST * _cheb_turns(a.cell, cell)
+		if best_few.size() < 8:
+			best_few.append(cell)
+			best_few_score.append(score)
+			continue
+		var low := 0
+		for j in range(1, best_few.size()):
+			if best_few_score[j] < best_few_score[low]:
+				low = j
+		if score > best_few_score[low]:
+			best_few[low] = cell
+			best_few_score[low] = score
+	var best := Campaign.NO_CELL
+	var best_score := -INF
+	for cell: Vector2i in best_few:
+		var turns := _turns(c, faction, a.cell, cell)
+		if turns < 0:
+			continue
+		var score := float(_unseen_in(c, seen, cell, radius)) - CampaignData.AI_EXPLORE_COST * turns
+		if score > best_score:
+			best = cell
+			best_score = score
+	return best
+
+
+
+## The city the faction's army (units, hero) at `from` should attack, -1 when none: of every city it knows (known_city;
+## a city never seen is no target) that it does not own (neutral, or any other faction's) only those at AI.attack_odds or
+## better (sortie_odds) and with no defended foe city on the way (_in_the_way: the march would fight that one first, and
+## it is a target of its own), the best by AI.city_value of its size as last seen x the odds (up to AI.odds_cap) /
+## (1 + turns over known land) ^ AI.step_power: a weak near city before a far strong one. A tie: the lower index.
 static func best_target(
 	c: Campaign,
 	faction: int,
-	from_node: int,
+	from: Vector2i,
 	units: Dictionary,
 	hero := "",
 ) -> int:
 	var ai: Dictionary = CampaignData.AI
 	var best := -1
 	var best_score := 0.0
+	var seen := _seen(c, faction)
 	for i in c.state.cities.size():
 		var ct: Dictionary = c.state.cities[i]
-		var way := c.path(from_node, ct.node)
-		var steps := way.size() - 1
-		if ct.owner == faction or steps < 0 or _in_the_way(c, faction, way):
+		if ct.owner == faction:
+			continue
+		var known := c.known_city(faction, i)
+		if known.is_empty():
+			continue # never seen: not a target
+		var way := c.grid.path(from, ct.cell, { }, seen)
+		var steps := _turns(c, faction, from, ct.cell)
+		if steps < 0 or _in_the_way(c, faction, way):
 			continue
 		var odds := sortie_odds(c, faction, units, i, hero)
 		if odds < ai.attack_odds:
 			continue
-		var score: float = ai.city_value[ct.size] * minf(odds, ai.odds_cap) / pow(
+		var score: float = ai.city_value[known.get("size", ct.size)] * minf(odds, ai.odds_cap) / pow(
 			1.0 + steps,
 			ai.step_power,
 		)
@@ -111,23 +312,29 @@ static func best_target(
 	return best
 
 
-## Whether a march along `way` (Campaign.path) meets a defended city of another faction or a neutral one (a garrison or
-## an army of another faction on its node) before its last node: move_army would stop and fight there.
-static func _in_the_way(c: Campaign, faction: int, way: Array[int]) -> bool:
+## Whether a march along `way` (land cells) meets a defended city of another faction or a neutral one (a garrison or an
+## army of another faction on its cell) before its last cell: move_army would stop and fight there. Fog: only a city the
+## faction knows counts, and only a foe army it sees now or remembers.
+static func _in_the_way(c: Campaign, faction: int, way: Array[Vector2i]) -> bool:
 	for n in range(1, way.size() - 1):
-		var ci := c.state.city_at(way[n])
-		if ci < 0 or c.state.cities[ci].owner == faction:
+		var cell: Vector2i = way[n]
+		var ci := c.state.city_at_cell(cell)
+		if ci < 0:
 			continue
-		if not c.state.cities[ci].garrison_regiments.is_empty():
+		var known := c.known_city(faction, ci)
+		if known.is_empty() or known.get("owner", -1) == faction:
+			continue
+		if not known.get("garrison", { }).is_empty():
 			return true
-		for id in c.state.armies_at(way[n]):
-			if c.state.armies[c.army_index(id)].faction != faction:
+		for id in c.state.armies_on(cell):
+			var foe: Dictionary = c.state.armies[c.army_index(id)]
+			if foe.faction != faction and _known_cell(c, faction, foe) == cell:
 				return true
 	return false
 
 
 ## The faction's threatened city (_threat_steps) with a garrison nearest the army that it reaches no later than the
-## threatening foe (it moves first: each needs ceil(steps / ARMY_MOVES) turns), -1 when none. A city with no garrison
+## threatening foe (it moves first: each needs its plan's turns), -1 when none. A city with no garrison
 ## is not held: the troops gather at the muster (an army standing guard in an empty village is no sortie).
 static func _defend(c: Campaign, a: Dictionary) -> int:
 	var best := -1
@@ -136,12 +343,10 @@ static func _defend(c: Campaign, a: Dictionary) -> int:
 		if c.state.cities[ci].owner != a.faction or c.state.cities[ci].garrison_regiments.is_empty():
 			continue
 		var foe := _threat_steps(c, ci, a.faction)
-		var steps := c.path(a.node, c.state.cities[ci].node).size() - 1
+		var steps := _turns(c, a.faction, a.cell, c.state.cities[ci].cell)
 		if foe < 0 or steps < 0 or steps >= best_steps:
 			continue
-		if ceili(steps / float(CampaignData.ARMY_MOVES)) <= ceili(
-			foe / float(CampaignData.ARMY_MOVES)
-		):
+		if steps <= foe:
 			best = ci
 			best_steps = steps
 	return best
@@ -153,10 +358,18 @@ static func _besiege(c: Campaign, id: int, city: int, stormed: Array[int]) -> vo
 	var s := c.siege_of(city)
 	var a: Dictionary = c.state.armies[c.army_index(id)]
 	var units := _pool(c, s.armies)
-	if Campaign.men(units) < s.get("men", 0) * CampaignData.AI.give_up_share:
-		var home := _nearest_own_city(c, a.faction, a.node)
-		if home >= 0 and a.moves_left > 0:
-			c.move_army(id, c.state.cities[home].node)
+	if (
+		Campaign.men(units) < s.get("men", 0) * CampaignData.AI.give_up_share
+		or int(s.get("turns", 0)) >= CampaignData.AI.siege_max_turns
+	):
+		var home := _nearest_own_city(c, a.faction, a.cell)
+		if home >= 0 and a.points > 0.0:
+			c.move_to_node(id, c.state.cities[home].node)
+		if c.besieged_city(id) >= 0 and c.can_assault(city) and city not in stormed:
+			# Held ground blocked the retreat (a foe army beside the city), so the worn army cannot march off: it storms to
+			# end the siege rather than sit out a stall (phase D Task 8).
+			stormed.append(city)
+			c.assault(city)
 		return
 	if city in stormed or not c.can_assault(city):
 		return
@@ -182,14 +395,16 @@ static func _hero(c: Campaign, ids: Array) -> String:
 	return ""
 
 
-## The nearest city (road steps) the faction owns, -1 if none.
-static func _nearest_own_city(c: Campaign, faction: int, from_node: int) -> int:
+## The nearest city (cells of march over known land) the faction owns, -1 if none.
+static func _nearest_own_city(c: Campaign, faction: int, from: Vector2i) -> int:
 	var best := -1
 	var best_steps := 1 << 30
+	var seen := _seen(c, faction)
 	for i in c.state.cities.size():
 		if c.state.cities[i].owner != faction:
 			continue
-		var steps := c.path(from_node, c.state.cities[i].node).size()
+		var cells := c.grid.path(from, c.state.cities[i].cell, { }, seen)
+		var steps := cells.size()
 		if steps > 0 and steps < best_steps:
 			best = i
 			best_steps = steps
@@ -213,7 +428,7 @@ static func _sally(c: Campaign, faction: int) -> void:
 static func sally_odds(c: Campaign, faction: int, ci: int) -> float:
 	var inside: Array[int] = []
 	inside.assign(
-		c.state.armies_at(c.state.cities[ci].node).filter(
+		c.state.armies_on(c.state.cities[ci].cell).filter(
 			func(id: int) -> bool:
 				return c.state.armies[c.army_index(id)].faction == faction,
 		)
@@ -474,19 +689,23 @@ static func _cycle(c: Campaign, city: int) -> Array[String]:
 	return keys
 
 
-## The nearest city (road steps from a node) not owned by the faction; a human faction's city wins a tie, then the
-## lower index. -1 if there is none.
-static func target_city(c: Campaign, faction: int, from_node: int) -> int:
+## The nearest city (turns of march over known land from a cell) the faction knows and does not own; a human faction's
+## city wins a tie, then the lower index. -1 if there is none. Fog: a city never seen is no target.
+static func target_city(c: Campaign, faction: int, from: Vector2i) -> int:
 	var best := -1
 	var best_key := Vector2i(1 << 30, 0)
 	for i in c.state.cities.size():
 		var owner: int = c.state.cities[i].owner
 		if owner == faction:
 			continue
-		var steps := c.path(from_node, c.state.cities[i].node).size()
-		if steps == 0:
+		var known := c.known_city(faction, i)
+		if known.is_empty():
 			continue
-		var human: bool = owner >= 0 and c.state.factions[owner].controller == "human"
+		var steps := _turns(c, faction, from, c.state.cities[i].cell)
+		if steps < 0:
+			continue
+		var kowner: int = known.get("owner", owner)
+		var human: bool = kowner >= 0 and c.state.factions[kowner].controller == "human"
 		var key := Vector2i(steps, 0 if human else 1)
 		if key < best_key:
 			best_key = key
@@ -504,8 +723,8 @@ static func _garrison_if_home(c: Campaign, id: int) -> void:
 	if i < 0:
 		return
 	var a: Dictionary = c.state.armies[i]
-	var city := c.state.city_at(a.node)
-	if a.target >= 0 or a.hero != "" or city < 0 or c.state.cities[city].owner != a.faction:
+	var city := c.state.city_at_cell(a.cell)
+	if a.target != Campaign.NO_CELL or a.hero != "" or city < 0 or c.state.cities[city].owner != a.faction:
 		return
 	if _threat_steps(c, city, a.faction) >= 0:
 		return
@@ -519,35 +738,45 @@ static func _garrison_if_home(c: Campaign, id: int) -> void:
 
 ## Odds of an army (unit counts, its hero) attacking a city: the strength of the army over that of the city's garrison
 ## and the armies standing in it, with gate and towers (AutoResolve.side_strength, as Campaign.odds). INF when it has none.
+## Fog: the town is weighed as `viewer` (default: the attacker) last saw it (Campaign.known_city: garrison, wall, towers,
+## gate), and only a defending army `viewer` sees counts. A town it has never seen: INF (best_target never asks about one).
+## `armour` is the attacker's gear as `viewer` knows it (-1: the attacker's own, when it is the viewer).
 static func sortie_odds(
 	c: Campaign,
 	faction: int,
 	units: Dictionary,
 	city: int,
 	hero := "",
+	viewer := -1,
+	armour := -1,
 ) -> float:
+	viewer = faction if viewer < 0 else viewer
+	armour = c.armour(faction) if armour < 0 else armour
 	var ct: Dictionary = c.state.cities[city]
+	var known := c.known_city(viewer, city)
+	if known.is_empty():
+		return INF
 	var st := BattleSetup.new()
 	st.defender = 1
-	var held := Regiments.counts(ct.garrison_regiments)
+	var held: Dictionary = known.get("garrison", { }).duplicate()
 	var held_hero := ""
 	for a: Dictionary in c.state.armies:
-		if a.node == ct.node and a.faction != faction:
+		if a.cell == ct.cell and a.faction != faction and c.sees_army(viewer, a.id):
 			for g: Dictionary in a.regiments:
 				held[g.key] = held.get(g.key, 0) + g.men
 			held_hero = held_hero if held_hero != "" else a.hero
 	st.sides = [
-		{ units = units, hero = hero, smithy = c.armour(faction) },
-		{ units = held, hero = held_hero, smithy = c.armour(ct.owner) },
+		{ units = units, hero = hero, smithy = armour },
+		{ units = held, hero = held_hero, smithy = int(known.get("armour", 0)) },
 	]
-	var wall: int = ct.buildings.get("wall", 0)
-	if wall > 0 and ct.owner >= 0:
-		st.gate = { hp = ct.gate_hp }
-		st.towers.resize(CampaignData.BUILDINGS.towers.count[ct.buildings.get("towers", 0)])
-		st.ladder_spots.resize(CityLayouts.BY_SIZE[ct.size].ladders.size())
+	var wall: int = known.get("wall", 0)
+	if wall > 0 and known.owner >= 0:
+		st.gate = { hp = known.get("gate_hp", ct.gate_hp) }
+		st.towers.resize(CampaignData.BUILDINGS.towers.count[known.get("towers", 0)])
+		st.ladder_spots.resize(CityLayouts.BY_SIZE[known.size].ladders.size())
 		if c.siege_of(city).get("faction", -1) == faction: # already besieging: its ladders count
 			st.ladders = c.ladders(city)
-	if ct.food <= 0 and not c.siege_of(city).is_empty():
+	if ct.food <= 0 and c.siege_of(city).get("faction", -1) == faction: # a besieger knows the town starves
 		st.sides[1].hungry = true
 	var other := AutoResolve.side_strength(st, 1)
 	return INF if other <= 0.0 else AutoResolve.side_strength(st, 0) / other
@@ -555,15 +784,22 @@ static func sortie_odds(
 
 ## Road steps of the nearest foe army (any other faction) within AI.threat_steps of the city whose odds against it
 ## (sortie_odds: the city's defence as it stands, armies in it included) are AI.threat_odds or better; -1 when none.
+## Fog: only a foe army the faction sees now or saw within AI_MEMORY turns counts, at the cell it was last seen on.
 static func _threat_steps(c: Campaign, city: int, faction: int) -> int:
 	var nearest := -1
 	for a: Dictionary in c.state.armies:
 		if a.faction == faction:
 			continue
-		var steps := c.path(a.node, c.state.cities[city].node).size() - 1
+		var seen := _known_army(c, faction, a)
+		if seen.is_empty():
+			continue
+		var steps := _turns(c, faction, seen.cell, c.state.cities[city].cell)
 		if steps < 0 or steps > CampaignData.AI.threat_steps or (nearest >= 0 and steps >= nearest):
 			continue
-		if sortie_odds(c, a.faction, Regiments.counts(a.regiments), city, a.hero) >= CampaignData.AI.threat_odds:
+		var odds := sortie_odds(
+			c, a.faction, seen.get("units", { }), city, String(seen.get("hero", "")), faction, int(seen.get("armour", 0))
+		)
+		if odds >= CampaignData.AI.threat_odds:
 			nearest = steps
 	return nearest
 
@@ -630,7 +866,7 @@ static func _sortie(c: Campaign, faction: int) -> void:
 	if id >= 0:
 		hero = c.state.armies[c.army_index(id)].hero
 		all = _pool(c, [id], units)
-	var target := best_target(c, faction, c.state.cities[from].node, all, hero)
+	var target := best_target(c, faction, c.state.cities[from].cell, all, hero)
 	if target < 0:
 		return
 	if id < 0:
@@ -639,15 +875,15 @@ static func _sortie(c: Campaign, faction: int) -> void:
 		return # cannot happen: `from` was picked by can_raise_army and nothing was spent since
 	for g: Dictionary in sent:
 		c.transfer(id, g.id, true)
-	c.move_army(id, c.state.cities[target].node)
+	c.move_to_node(id, c.state.cities[target].node)
 
 
 ## An army of the city's owner that stands in the city with no plan (target -1), -1 when none: a sortie fills it
 ## instead of raising a new one.
 static func _idle_army(c: Campaign, city: int) -> int:
-	for id in c.state.armies_at(c.state.cities[city].node):
+	for id in c.state.armies_on(c.state.cities[city].cell):
 		var a: Dictionary = c.state.armies[c.army_index(id)]
-		if a.faction == c.state.cities[city].owner and a.target < 0:
+		if a.faction == c.state.cities[city].owner and a.target == Campaign.NO_CELL:
 			return id
 	return -1
 

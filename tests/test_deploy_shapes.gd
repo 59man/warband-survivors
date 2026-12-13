@@ -32,7 +32,8 @@ func _campaign() -> Battle:
 	c.state.armies[0].regiments = c.state.new_regiments({ recruit = 30, hunter = 12, squire = 5 })
 	c.state.armies[0].hero = ""
 	c.add_army(1, 4, { swarm = 100, shooter = 20 })
-	c.move_army(c.state.armies[0].id, 4)
+	c.state.armies[0].points = CampaignData.ARMY_POINTS * 30.0
+	c.move_to_node(c.state.armies[0].id, 4)
 	return _battle(c.battle_setup(0.2))
 
 

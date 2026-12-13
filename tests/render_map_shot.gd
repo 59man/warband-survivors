@@ -52,8 +52,8 @@ func _initialize() -> void:
 	if pan != Vector2.ZERO:
 		m.pan_by(pan)
 	if select:
-		m.army_pin(camp.state.armies[0].id).pressed.emit()
-		m.node_buttons[m.node_buttons.size() - 1].grab_focus()
+		m.select_army(camp.state.armies[0].id)
+		m.focus_node(camp.map().nodes.size() - 1)
 	for i in 3:
 		await process_frame
 	await RenderingServer.frame_post_draw
@@ -63,22 +63,49 @@ func _initialize() -> void:
 
 
 ## Every faction but the viewer's (0) sends its first army at the viewer's home, standing 4 or 5 road steps from it (the
-## target is what the computer stores: a city node); the first army has twice the men, the second half.
+## target is what the computer stores: the home's cell); the first army has twice the men, the second half.
 func _send_foes(camp: Campaign) -> void:
 	var home: int = camp.state.factions[0].home
 	var starts: Array[int] = []
 	for n in camp.map().nodes.size():
-		var steps := camp.path(n, home).size() - 1
+		var steps := _hops(camp, n, home)
 		if steps == 4 or steps == 5:
 			starts.append(n)
+	if starts.is_empty(): # a map with no node that far: the first place that is not the home itself
+		for n in camp.map().nodes.size():
+			if n != home:
+				starts.append(n)
 	var k := 0
 	for a: Dictionary in camp.state.armies:
 		if a.faction == 0:
 			continue
-		a.node = starts[(k * 2) % starts.size()]
-		a.target = home
+		a.cell = camp.node_cell(starts[(k * 2) % starts.size()])
+		a.target = camp.node_cell(home)
 		var counts := Regiments.counts(a.regiments)
 		for u: String in counts:
 			counts[u] = roundi(counts[u] * (2.0 if k == 0 else 0.5))
 		a.regiments = camp.state.new_regiments(counts)
 		k += 1
+
+
+## Road steps between two map nodes: the roads' graph hops.
+func _hops(camp: Campaign, a: int, b: int) -> int:
+	var adj := { }
+	for r: Array in camp.map().roads:
+		if not adj.has(r[0]):
+			adj[r[0]] = []
+		if not adj.has(r[1]):
+			adj[r[1]] = []
+		adj[r[0]].append(r[1])
+		adj[r[1]].append(r[0])
+	var d := { a: 0 }
+	var queue: Array[int] = [a]
+	var head := 0
+	while head < queue.size():
+		var n: int = queue[head]
+		head += 1
+		for o: int in adj.get(n, []):
+			if not d.has(o):
+				d[o] = d[n] + 1
+				queue.append(o)
+	return d.get(b, -1)

@@ -196,7 +196,8 @@ func test_an_army_of_ten_is_not_emptied_in_one_round() -> void:
 const SAVES := "user://test_upkeep_saves"
 
 
-## A SAVE_OLDEST file (no `farm`, no `slots`) of a village with more buildings than places loads through SaveGame.
+## A SAVE_OLDEST shape (no `farm`, no `slots`) of a village with more buildings than places: CampaignState.from_dict
+## fills its defaults. (SaveGame itself now refuses every file from before the living map.)
 func test_old_save_without_farm() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[0].size = "village"
@@ -219,12 +220,10 @@ func test_old_save_without_farm() -> void:
 			{ version = CampaignData.SAVE_OLDEST, saved_at = 1.0, turn = 1, state = d },
 		),
 		OK,
-		"written",
+		"a SAVE_OLDEST file is written",
 	)
-	var got := SaveGame.load_slot("slot1", SAVES)
-	T.eq(got.error, "", "loads")
-	var g := Campaign.new()
-	g.state = got.state
+	T.eq(SaveGame.load_slot("slot1", SAVES).error, "old_version", "and refused: no conversion any more")
+	var g := Campaign.from_state(CampaignState.from_dict(d))
 	T.eq(g.support(0), CampaignData.SUPPORT_BASE, "no farm key is level 0")
 	T.eq(g.free_places(0), 0, "a village over its place limit has no free place")
 	T.eq(g.can_build(0, "farm"), "No free place", "so the farm cannot start there")
@@ -235,11 +234,12 @@ func test_old_save_without_farm() -> void:
 ## The Humans besiege Duskhallow (city 3). The Dead's other city holds so many troops they cannot pay.
 func _siege_of_duskhallow() -> Campaign:
 	var c := Campaign.create(1)
-	c.state.armies[0].node = 9
+	c.state.armies[0].cell = c.node_cell(9)
 	_garrison(c, 2, { swarm = 20000 })
 	_garrison(c, 3, { swarm = 20000 })
 	c.state.factions[1].gold = 0
-	T.eq(c.move_army(0, 3).get("kind"), "siege_started", "the march starts a siege")
+	c.state.armies[0].points = CampaignData.ARMY_POINTS * 30.0
+	T.eq(c.move_to_node(0, 3).get("kind"), "siege_started", "the march starts a siege")
 	return c
 
 

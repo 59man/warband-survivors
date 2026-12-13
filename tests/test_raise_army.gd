@@ -32,6 +32,31 @@ func _rich(c: Campaign) -> Campaign:
 	return c
 
 
+## Gives `faction` knowledge of the whole map (phase D Task 5): seen every cell, every town as it stands, every foe army
+## where it stands, so a sortie case has a town to go at. The AI still reads its choices through the fog.
+func _reveal(c: Campaign, faction: int) -> void:
+	var n := c.grid.size.x * c.grid.size.y
+	var seen := PackedByteArray()
+	seen.resize(n)
+	seen.fill(1)
+	c.state.seen[faction] = seen
+	var known := { }
+	var last := { }
+	for i in c.state.cities.size():
+		known[i] = c.city_seen(c.state.cities[i])
+	for a: Dictionary in c.state.armies:
+		if a.faction != faction:
+			last[a.id] = { cell = a.cell, turn = c.state.turn }
+	c.state.known_cities[faction] = known
+	c.state.last_seen[faction] = last
+
+
+## Sends an army to a map node's cell with a whole turn's points and more (the tests are about what happens on arrival).
+func _send(c: Campaign, id: int, node: int) -> Dictionary:
+	c.state.armies[c.army_index(id)].points = CampaignData.ARMY_POINTS * 30.0
+	return c.move_to_node(id, node)
+
+
 ## The men per key of a regiment list (phase E: campaign armies and garrisons hold regiments).
 func _counts(regs: Array) -> Dictionary:
 	return Regiments.counts(regs)
@@ -55,10 +80,10 @@ func test_price_barracks_and_the_new_army() -> void:
 	T.eq(c.state.factions[0].gold, 800, "paid 200")
 	var a: Dictionary = c.state.armies[c.army_index(id)]
 	T.eq(a.faction, 0, "the city owner's army")
-	T.eq(a.node, c.state.cities[0].node, "on the city's node")
+	T.eq(a.cell, c.state.cities[0].cell, "on the city's cell")
 	T.ok(a.regiments.is_empty(), "no troops")
 	T.eq(a.hero, "", "no hero")
-	T.eq(a.moves_left, CampaignData.ARMY_MOVES, "may march this turn")
+	T.eq(a.points, CampaignData.ARMY_POINTS, "may march this turn")
 	c.state.cities[0].buildings.barracks = 0
 	T.eq(c.can_raise_army(0), "Needs barracks level 1", "no barracks, no captain")
 	T.eq(c.raise_army(0), -1, "refused")
@@ -126,15 +151,15 @@ func test_empty_army_cannot_march() -> void:
 	c.state.cities[1].owner = -1 # the ruin, empty: taken on arrival by any army that reaches it
 	var id := c.raise_army(0)
 	T.eq(c.can_march(id), "This army has nobody in it: move troops into it in a town first.", "the reason")
-	T.eq(c.move_army(id, 5), { }, "no battle")
+	T.eq(c.move_to_node(id, 5), { }, "no battle")
 	var a: Dictionary = c.state.armies[c.army_index(id)]
-	T.eq(a.node, 0, "it stays in the town")
-	T.eq(a.moves_left, CampaignData.ARMY_MOVES, "no move spent")
-	T.eq(a.target, -1, "no march set")
+	T.eq(a.cell, c.node_cell(0), "it stays in the town")
+	T.eq(a.points, CampaignData.ARMY_POINTS, "no move spent")
+	T.eq(a.target, Campaign.NO_CELL, "no march set")
 	c.transfer(id, _rid(c.state.cities[0].garrison_regiments, "recruit"), true) # a whole recruit regiment moves in
 	T.eq(c.can_march(id), "", "with troops it may")
-	c.move_army(id, 5)
-	T.eq(c.state.armies[c.army_index(id)].node, 5, "and marches")
+	_send(c, id, 5)
+	T.eq(c.state.armies[c.army_index(id)].cell, c.node_cell(5), "and marches")
 
 
 func test_computer_reserves_the_price_only_when_a_city_can_raise() -> void:
@@ -172,7 +197,7 @@ func test_empty_army_disbands_in_siege() -> void:
 	c.state.armies.clear() # Harrowgate holds with its garrison alone
 	var dead := c.add_army(1, 4, { swarm = 300 })
 	c.state.current = 1
-	T.eq(c.move_army(dead, 0).get("kind", ""), "siege_started", "a siege, no battle")
+	T.eq(_send(c, dead, 0).get("kind", ""), "siege_started", "a siege, no battle")
 	T.eq(c.siege_of(0).armies, [dead], "Harrowgate besieged")
 	c.end_turn()
 	c.state.current = 0
@@ -188,23 +213,24 @@ func test_empty_army_disbands_in_siege() -> void:
 	T.eq(c.siege_of(0).armies, [dead], "not lifted")
 
 
-func test_old_save_loads_with_empty_leaders() -> void:
-	T.eq(CampaignData.SAVE_VERSION, 7, "raised for the leader field, then the building places, then regiments")
-	T.eq(CampaignData.SAVE_OLDEST, 3, "phase C saves still load")
+## Phase D Task 2: SaveGame refuses every file from before the living map (version < SAVE_VERSION), so the old-shape
+## defaults are checked through CampaignState.from_dict; a written older file is still refused.
+func test_old_save_shape_gets_empty_leaders() -> void:
+	T.eq(CampaignData.SAVE_VERSION, 8, "raised for the leader field, the building places, regiments, then the living map")
+	T.eq(CampaignData.SAVE_OLDEST, 3, "phase C saves are the oldest shape from_dict still fills")
 	var c := Campaign.create(1)
 	c.state.cities[0].buildings.market = 2
 	var d := c.state.to_dict()
 	for a: Dictionary in d.armies:
 		a.erase("leader")
+	var back := CampaignState.from_dict(d)
+	T.eq(back.armies[0].leader, "", "armies get an empty leader")
+	T.eq(back.cities[0].buildings, c.state.cities[0].buildings, "buildings kept")
 	var path := DIR.path_join("slot1.save")
-	var data := { version = 3, saved_at = 1.0, turn = 1, state = d }
-	T.eq(SaveGame.write_file(path, 3, data), OK, "a version 3 file")
-	var got := SaveGame.load_slot("slot1", DIR)
-	T.eq(got.error, "", "it loads")
-	T.eq(got.state.armies[0].leader, "", "armies get an empty leader")
-	T.eq(got.state.cities[0].buildings, c.state.cities[0].buildings, "buildings kept")
+	T.eq(SaveGame.write_file(path, 3, { version = 3, saved_at = 1.0, turn = 1, state = d }), OK, "a version 3 file")
+	T.eq(SaveGame.load_slot("slot1", DIR).error, "old_version", "older files are refused")
 	T.eq(SaveGame.write_file(path, 2, { version = 2 }), OK, "a version 2 file")
-	T.eq(SaveGame.load_slot("slot1", DIR).error, "old_version", "older ones are still refused")
+	T.eq(SaveGame.load_slot("slot1", DIR).error, "old_version", "and older still")
 
 
 func test_computer_pays_for_its_sortie() -> void:
@@ -219,6 +245,7 @@ func test_computer_pays_for_its_sortie() -> void:
 		c.state.cities[i].buildings = { keep = 2, barracks = 2, range = 1, stable = 2, market = 2, smithy = 2, wall = 2 }
 	c.state.cities[2].buildings.merge({ sanctum = 2, workshop = 1 }) # the muster city's hiring buildings (phase 7), a city of seven places
 	c.state.turn = CampaignData.AI.first_attack_turn
+	_reveal(c, 1) # the sortie needs a town to go at (see _reveal)
 	var batch: int = GameData.UNITS.swarm.cost * Regiments.size_of("swarm") # the Dead's cheapest whole regiment
 	c.state.factions[1].gold = CampaignData.CAPTAIN_COST + 3 * batch
 	CampaignAI.take_turn(c, 1)
@@ -233,6 +260,7 @@ func test_computer_at_its_limit_raises_nothing() -> void:
 	for i in c.army_limit(1):
 		c.add_army(1, 2, { swarm = 10 }) # idle at home: no sortie is out, but the limit is reached
 	c.state.turn = CampaignData.AI.first_attack_turn
+	_reveal(c, 1)
 	var before := c.state.armies.size()
 	CampaignAI._sortie(c, 1)
 	T.eq(c.state.armies.size(), before, "no army over the limit")

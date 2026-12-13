@@ -1,14 +1,16 @@
 extends SceneTree
 ## godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1 [--turns=80] [--size=small|medium|large [--map-seed=N]]
-## Without --size it plays the fixed map (Campaign.create). With it, a generated map (Campaign.generated, the size's default
-## number of factions, the bot's faction the Humans) from --map-seed (default --seed); --seed then seeds the campaign.
+## It plays a generated map (Campaign.generated, the size's default number of factions, the bot's faction the Humans) from
+## --map-seed (default --seed); --size picks the size (default small); --seed then seeds the campaign. (Pass --size=fixed
+## for the old fixed hand-made map.)
 ## A bot plays every "human" faction: it builds and hires as the computer does (CampaignAI.economy); from turn 6, every
 ## 6 turns, it raises an army where it may and marches every army at the nearest city it does not own; a besieging army
 ## storms the city whenever it can, else waits. The computer plays the rest (CampaignAI: builds, picks its fights by
 ## odds, defends). A battle with a person is calculated when the odds are AUTO_RESOLVE_ODDS or better, else fought by
 ## BattleSim at size 0.25 with every side "ai". Prints a CAMPAIGN line (winner, battles, cities taken, troops hired per
 ## faction) and a CAMPAIGN_MAP line (cities each faction holds at turn 30 and at the end, "-1" for unclaimed; unclaimed
-## cities at turns 40 and 60, the first turn a computer faction attacked or took another faction's city, cities that
+## cities at turns 30, 40 and 60, the first turn a computer faction took a city, the first turn a computer faction
+## attacked or took another faction's city, the median turns a siege lasted, cities that
 ## changed hands after turn 30, the first turn a faction was out).
 
 const SIZE := 0.25
@@ -19,7 +21,7 @@ const HOME_GUARD := 200 # men the bot keeps in a city's garrison when it raises 
 func _initialize() -> void:
 	var seed := 1
 	var max_turns := 80
-	var size := ""
+	var size := "small" # a generated map by default; --size picks another
 	var map_seed := -1
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seed="):
@@ -31,7 +33,7 @@ func _initialize() -> void:
 		elif a.begins_with("--map-seed="):
 			map_seed = int(a.substr(11))
 	var c := Campaign.create(seed)
-	if size != "":
+	if size != "fixed": # --size=fixed keeps the old fixed hand-made map
 		map_seed = seed if map_seed < 0 else map_seed
 		var s := Campaign.generated(
 			map_seed,
@@ -45,8 +47,11 @@ func _initialize() -> void:
 		s.rng_state = rng.state
 		c = Campaign.from_state(s)
 	var at30 := "" # cities per faction when turn 30 begins
-	var neutral := { } # turn (40, 60) -> unclaimed cities when it begins
+	var neutral := { } # turn (30, 40, 60) -> unclaimed cities when it begins
 	var first_attack := -1 # first turn a computer faction attacked (Campaign.stats.attacks) or took another faction's city
+	var first_take := -1 # first turn a computer faction took a city (from any owner, neutral included)
+	var siege_seen := { } # city -> the siege's last seen turn count (siege.turns)
+	var siege_durs: Array[int] = [] # siege rounds each finished siege lasted
 	var late := 0 # cities that changed hands after turn 30
 	var first_out := -1 # first turn a faction was out (no city)
 	var fought := 0
@@ -68,9 +73,10 @@ func _initialize() -> void:
 	var ids30 := { } # faction -> all armies it had up to turn 30
 	while true:
 		var r := c.advance()
+		_sample_sieges(c, siege_seen, siege_durs)
 		if at30 == "" and c.state.turn >= 30:
 			at30 = _held(c)
-		for t: int in [40, 60]:
+		for t: int in [30, 40, 60]:
 			if not neutral.has(t) and c.state.turn >= t:
 				neutral[t] = c.state.cities.filter(func(ct: Dictionary) -> bool: return ct.owner < 0).size()
 		for at: Dictionary in c.stats.attacks:
@@ -95,6 +101,8 @@ func _initialize() -> void:
 			if c.state.cities[i].owner != owners_seen[i]:
 				changes += 1
 				late += 1 if c.state.turn > 30 else 0
+				if first_take < 0 and c.state.cities[i].owner >= 0 and not c.is_human(c.state.cities[i].owner):
+					first_take = c.state.turn
 				if (
 					first_attack < 0 and owners_seen[i] >= 0 and c.state.cities[i].owner >= 0
 					and not c.is_human(c.state.cities[i].owner)
@@ -167,7 +175,8 @@ func _initialize() -> void:
 	print(
 		(
 			"CAMPAIGN_MAP seed=%d size=%s map_seed=%d factions=%d turn=%d winner=%d cities_turn30=%s cities_end=%s"
-			+ " neutral_t40=%s neutral_t60=%s first_attack=%d changes_after30=%d first_out=%d"
+			+ " neutral_t30=%s neutral_t40=%s neutral_t60=%s first_take=%d first_attack=%d siege_median=%d siege_max=%d sieges=%d"
+			+ " changes_after30=%d first_out=%d"
 		)
 		% [
 			seed,
@@ -178,9 +187,14 @@ func _initialize() -> void:
 			winner,
 			at30 if at30 != "" else "-",
 			_held(c),
+			neutral.get(30, "-"),
 			neutral.get(40, "-"),
 			neutral.get(60, "-"),
+			first_take,
 			first_attack,
+			_median_int(siege_durs),
+			_max_int(siege_durs),
+			siege_durs.size(),
 			late,
 			first_out,
 		]
@@ -206,6 +220,36 @@ func _initialize() -> void:
 	quit(0)
 
 
+## Tracks siege lengths: records the siege's own turn count (siege.turns) once the siege is gone, or when a new siege
+## begins on the same city between samples (its turns drop back). A length is in siege rounds, so a lift-and-return
+## counts as separate short sieges, not one long one.
+func _sample_sieges(c: Campaign, seen: Dictionary, durs: Array[int]) -> void:
+	for ci in c.state.cities.size():
+		var s: Dictionary = c.state.cities[ci].siege
+		if not s.is_empty():
+			var t := int(s.get("turns", 0))
+			if seen.has(ci) and t < int(seen[ci]):
+				durs.append(int(seen[ci]))
+			seen[ci] = t
+		elif seen.has(ci):
+			durs.append(int(seen[ci]))
+			seen.erase(ci)
+
+
+func _median_int(values: Array[int]) -> int:
+	if values.is_empty():
+		return -1
+	var sorted := values.duplicate()
+	sorted.sort()
+	return sorted[sorted.size() / 2]
+
+
+func _max_int(values: Array[int]) -> int:
+	if values.is_empty():
+		return -1
+	return values.max()
+
+
 ## Cities each faction holds, "f0:2,f1:3,-1:4" (-1: unclaimed).
 func _held(c: Campaign) -> String:
 	var out: Array[String] = []
@@ -218,14 +262,14 @@ func _held(c: Campaign) -> String:
 	return ",".join(out)
 
 
-## How many nodes without a city hold armies of two factions at the start of a round (beaten armies retreat, so none).
+## How many cells without a city hold armies of two factions at the start of a round (beaten armies retreat, so none).
 func _hostile_on_one_node(c: Campaign) -> int:
 	var n := 0
-	var seen := { } # node -> faction of the first army there
+	var seen := { } # cell -> faction of the first army there
 	for a: Dictionary in c.state.armies:
-		if c.state.city_at(a.node) < 0 and seen.get(a.node, a.faction) != a.faction:
+		if c.state.city_at_cell(a.cell) < 0 and seen.get(a.cell, a.faction) != a.faction:
 			n += 1
-		seen[a.node] = a.faction
+		seen[a.cell] = a.faction
 	return n
 
 
@@ -244,7 +288,7 @@ func _bot_turn(c: Campaign, faction: int) -> void:
 			raised.append(c.state.armies[-1].id)
 	CampaignAI.economy(c, faction)
 	for id in raised:
-		var garrison: Array = c.state.cities[c.state.city_at(c.state.armies[c.army_index(id)].node)].garrison_regiments
+		var garrison: Array = c.state.cities[c.state.city_at_cell(c.state.armies[c.army_index(id)].cell)].garrison_regiments
 		var left := Regiments.men(garrison)
 		for g: Dictionary in garrison.duplicate(): # whole regiments while HOME_GUARD men stay
 			if left - g.men >= HOME_GUARD and c.transfer(id, g.id, true):
@@ -258,8 +302,8 @@ func _bot_turn(c: Campaign, faction: int) -> void:
 		return
 	for a: Dictionary in c.state.armies.duplicate():
 		if a.faction == faction and c.army_index(a.id) >= 0:
-			var target := CampaignAI.target_city(c, faction, a.node)
+			var target := CampaignAI.target_city(c, faction, a.cell)
 			if target >= 0:
-				c.move_army(a.id, c.state.cities[target].node)
+				c.move_to_node(a.id, c.state.cities[target].node)
 			if not c.state.pending_battle.is_empty():
 				return

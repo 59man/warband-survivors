@@ -115,9 +115,8 @@ func test_old_save_over_the_limit_keeps_everything() -> void:
 		OK,
 		"written",
 	)
-	var got := SaveGame.load_slot("slot1", DIR)
-	T.eq(got.error, "", "loads")
-	var g := Campaign.from_state(got.state)
+	T.eq(SaveGame.load_slot("slot1", DIR).error, "old_version", "a file from before the living map is refused")
+	var g := Campaign.from_state(CampaignState.from_dict(d))
 	T.eq(g.state.cities[0].buildings, c.state.cities[0].buildings, "every building and level kept")
 	T.eq(g.free_places(0), 0, "no place free")
 	var placed := 0

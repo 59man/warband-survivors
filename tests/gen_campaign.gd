@@ -8,6 +8,7 @@ static func campaign(seed: int, size: String, factions: int) -> Campaign:
 	var s := CampaignState.create(seed)
 	var m := MapGen.make(seed, size, factions)
 	s.map = m
+	var grid := MapGrid.of(m)
 	var start_factions: Array = CampaignData.START.factions
 	s.factions.clear()
 	s.cities.clear()
@@ -27,7 +28,7 @@ static func campaign(seed: int, size: String, factions: int) -> Campaign:
 		)
 		city.node = n
 		city.owner = owner
-		s.add_city(city)
+		s.add_city(city, grid)
 	for i in m.homes.size():
-		s.add_army({ faction = i, hero = "hero", node = m.homes[i], units = { spearman = 60, recruit = 60, archer = 40 } })
+		s.add_army({ faction = i, hero = "hero", node = m.homes[i], units = { spearman = 60, recruit = 60, archer = 40 } }, grid)
 	return Campaign.from_state(s)

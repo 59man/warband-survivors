@@ -126,6 +126,27 @@ func test_the_campaign_help_has_pages_that_fit() -> void:
 	T.eq(h.page(), 0, "next wraps round")
 
 
+## Phase D Task 9: the map help names the movement points and every ground cost from CampaignData (never hard-coded), and
+## the three fog states (never seen, seen before, in sight).
+func test_the_campaign_help_names_the_ground_costs_and_the_three_fog_states() -> void:
+	var t := CampaignHelp.text()
+	T.ok(
+		t.contains("%s movement points" % _cost(CampaignData.ARMY_POINTS)),
+		"the help names the movement points per turn",
+	)
+	for key: String in ["road", "plain", "hills", "forest", "marsh", "ford"]:
+		T.ok(
+			t.contains("%s %s" % [key, _cost(CampaignData.MAP_TERRAIN[key].cost)]),
+			"the help names the %s cost %s" % [key, _cost(CampaignData.MAP_TERRAIN[key].cost)],
+		)
+	for word in ["dark", "grey", "in sight"]:
+		T.ok(t.contains(word), "the help names the fog state '%s'" % word)
+
+
+static func _cost(v: float) -> String:
+	return String.num(v, 1).trim_suffix(".0")
+
+
 func test_the_menu_backdrop_exists_loads_and_fills_the_menus() -> void:
 	T.ok(ResourceLoader.exists(UiTheme.BACKDROP), "assets/ui/backdrop.png exists")
 	var tex := load(UiTheme.BACKDROP) as Texture2D

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# The real game at three battle sizes in a 1280x800 window (vsync off), one PERF line each:
-#   tools/perf_game.sh [--seconds=N]    (default 30; the lines are also appended to build/perf/game.txt)
+# The real game at three battle sizes plus one large campaign map in a 1280x800 window (vsync off), one PERF line each:
+#   tools/perf_game.sh [--seconds=N]    (default 30 for the battles; the map pans for 10 s; the lines are also appended
+#                                        to build/perf/game.txt)
 # Opens a window: run it on the desktop for real numbers, under xvfb-run only as a smoke test.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -13,3 +14,7 @@ for size in 1 2 3; do
 	grep -q "SCRIPT ERROR" <<<"$out" && { echo "$out"; echo "PERF FAIL: SCRIPT ERROR at size $size"; exit 1; }
 	grep "^PERF " <<<"$out" || { echo "$out"; echo "PERF FAIL: no PERF line at size $size"; exit 1; }
 done
+# The campaign map: a large generated map, fog on, the camera panning for 10 s (phase D Task 8, target 60 fps).
+out=$(godot --path . --resolution 1280x800 -- --map-perf=10 --vsync=off --map=large 2>&1) || { echo "$out"; echo "PERF FAIL: map"; exit 1; }
+grep -q "SCRIPT ERROR" <<<"$out" && { echo "$out"; echo "PERF FAIL: SCRIPT ERROR on the map"; exit 1; }
+grep "^PERF map " <<<"$out" || { echo "$out"; echo "PERF FAIL: no PERF map line"; exit 1; }

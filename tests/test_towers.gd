@@ -121,7 +121,8 @@ func test_campaign_siege_gets_the_built_towers() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[0].buildings.towers = 2
 	var id := c.add_army(1, 4, { swarm = 300 })
-	c.move_army(id, 0)
+	c.state.armies[c.army_index(id)].points = CampaignData.ARMY_POINTS * 30.0
+	c.move_to_node(id, 0)
 	T.storm(c, 0)
 	T.eq(c.battle_setup(1.0).towers.size(), 4, "level 2 is four towers")
 	c.state.cities[0].buildings.towers = 1

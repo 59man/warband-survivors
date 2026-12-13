@@ -43,11 +43,17 @@ func _reset_statics() -> void:
 	Battle.last_result = null
 
 
+## Moves an army with the whole turn (and more) of points: the old two road steps, on cells.
+func _go(c: Campaign, id: int, node: int) -> Dictionary:
+	c.state.armies[c.army_index(id)].points = CampaignData.ARMY_POINTS * 10.0
+	return c.move_to_node(id, node)
+
+
 ## A campaign with the Dead's army attacking Harrowgate, where the army of the Lantern Holds stands.
 func _siege() -> Campaign:
 	var c := Campaign.create(1)
 	var id := c.add_army(1, 4, { swarm = 300 })
-	c.move_army(id, 0)
+	_go(c, id, 0)
 	T.storm(c, 0)
 	return c
 
@@ -58,7 +64,7 @@ func _field(mine: int) -> Campaign:
 	c.state.armies[0].regiments = c.state.new_regiments({ swarm = 100 * mine })
 	c.state.armies[0].hero = ""
 	c.add_army(1, 4, { swarm = 100 })
-	c.move_army(c.state.armies[0].id, 4)
+	_go(c, c.state.armies[0].id, 4)
 	return c
 
 
@@ -107,14 +113,14 @@ func test_the_panel_names_the_battle_and_both_sides() -> void:
 
 func test_kinds_of_battle() -> void:
 	var c := Campaign.create(1)
-	c.state.armies[0].node = 5 # on the road to the Dead's city
+	c.state.armies[0].cell = c.node_cell(5) # on the road to the Dead's city
 	c.add_army(1, 6, { swarm = 100 })
-	c.move_army(c.state.armies[0].id, 6)
+	_go(c, c.state.armies[0].id, 6)
 	T.eq(c.state.pending_battle.kind, "field", "a field battle")
 	T.ok(_scene(c).flow_text().contains("Field battle"), "field battle")
 	var c2 := Campaign.create(1)
-	c2.state.armies[0].node = 7
-	c2.move_army(c2.state.armies[0].id, 2)
+	c2.state.armies[0].cell = c2.node_cell(7)
+	_go(c2, c2.state.armies[0].id, 2)
 	T.storm(c2, 2)
 	T.eq(c2.state.pending_battle.kind, "siege", "a siege")
 	T.ok(_scene(c2).flow_text().contains("City assault: Vellmoor"), "city assault")
@@ -170,13 +176,13 @@ func test_a_result_is_applied_when_the_scene_comes_back() -> void:
 	T.ok(t.contains("Harrowgate"), "the city's fate")
 	_key(KEY_ENTER)
 	T.ok(not s.flow_visible(), "continue closes the summary")
-	T.eq(vp.gui_get_focus_owner(), s.map.node_buttons[0], "and the map has the focus")
+	T.eq(vp.gui_get_focus_owner(), s.map.map_control(), "and the map has the focus")
 
 
 func test_a_lost_assault_is_a_defeat_and_a_won_one_takes_the_city() -> void:
 	var c := Campaign.create(1)
-	c.state.armies[0].node = 7
-	c.move_army(c.state.armies[0].id, 2)
+	c.state.armies[0].cell = c.node_cell(7)
+	_go(c, c.state.armies[0].id, 2)
 	T.storm(c, 2)
 	var setup := c.battle_setup(1.0)
 	var r := BattleResult.new()
@@ -280,12 +286,12 @@ func test_the_battle_keeps_its_setup_and_result_for_the_campaign() -> void:
 ## The Humans besiege Duskhallow with the ladders built: Assault on the map opens the assault panel.
 func test_assault_from_the_map_shows_the_assault_panel() -> void:
 	var c := Campaign.create(1)
-	c.state.armies[0].node = 9
-	c.move_army(0, 3)
+	c.state.armies[0].cell = c.node_cell(9)
+	_go(c, 0, 3)
 	c.state.cities[3].siege.ladder_points = CampaignData.LADDER_COST * CampaignData.LADDERS_TO_ASSAULT
 	var s := _scene(c)
 	T.ok(not s.flow_visible(), "a siege waiting is no battle")
-	s.map.node_buttons[3].grab_focus()
+	s.map.focus_node(3)
 	await tree.process_frame
 	s.map.assault_button().pressed.emit()
 	T.ok(s.flow_visible(), "the battle panel shows")
@@ -296,9 +302,9 @@ func test_assault_from_the_map_shows_the_assault_panel() -> void:
 func test_sally_from_the_map_shows_the_sally_panel() -> void:
 	var c := Campaign.create(1)
 	var id := c.add_army(1, 4, { swarm = 300 })
-	c.move_army(id, 0)
+	_go(c, id, 0)
 	var s := _scene(c)
-	s.map.node_buttons[0].grab_focus()
+	s.map.focus_node(0)
 	await tree.process_frame
 	s.map.sally_button().pressed.emit()
 	T.ok(s.flow_visible(), "the battle panel shows")
@@ -311,8 +317,8 @@ func test_sally_from_the_map_shows_the_sally_panel() -> void:
 ## A person's army is sallied against by the computer's city: the panel says it is against them.
 func test_a_sally_against_the_person_is_named_so() -> void:
 	var c := Campaign.create(1)
-	c.state.armies[0].node = 9
-	c.move_army(0, 3) # the Humans (the person) besiege Duskhallow
+	c.state.armies[0].cell = c.node_cell(9)
+	_go(c, 0, 3) # the Humans (the person) besiege Duskhallow
 	c.add_army(1, 3, { swarm = 50 })
 	c.state.current = 1 # the Dead's turn; the person is not in the way of the computer
 	c.state.factions[1].controller = "ai"

@@ -345,16 +345,16 @@ static func river(ci: CanvasItem, at: Vector2, along: Vector2, length: float, se
 		)
 
 
-## A whole river across the war map: a pale wash `RIVER_WIDTH` wide along `points` (screen points, the middle of the
+## A whole river across the war map: a pale wash `width` wide along `points` (screen points, the middle of the
 ## river) between two wavering banks, and short ripple strokes here and there. Deterministic from `seed`.
-static func river_line(ci: CanvasItem, points: PackedVector2Array, seed: int) -> void:
+static func river_line(ci: CanvasItem, points: PackedVector2Array, seed: int, width := RIVER_WIDTH) -> void:
 	if points.size() < 2:
 		return
-	ci.draw_polyline(points, RIVER_WASH, RIVER_WIDTH, true)
+	ci.draw_polyline(points, RIVER_WASH, width, true)
 	var banks := [PackedVector2Array(), PackedVector2Array()]
 	for i in points.size():
 		var tangent := (points[mini(i + 1, points.size() - 1)] - points[maxi(i - 1, 0)]).normalized()
-		var across := tangent.orthogonal() * RIVER_WIDTH * 0.5
+		var across := tangent.orthogonal() * width * 0.5
 		banks[0].append(points[i] - across)
 		banks[1].append(points[i] + across)
 	for k in 2:

@@ -40,36 +40,48 @@ func _men(n: int) -> Dictionary:
 	return { spearman = n }
 
 
-## Road steps from a node to the nearest city of `faction`.
-func _near(c: Campaign, n: int, faction: int) -> int:
+## Turns of march from a cell to the nearest city of `faction`.
+func _near(c: Campaign, cell: Vector2i, faction: int) -> int:
 	var best := 1 << 30
 	for ct: Dictionary in c.state.cities:
 		if ct.owner == faction:
-			best = mini(best, c.path(n, ct.node).size() - 1)
+			best = mini(best, c.turns_between(cell, ct.cell))
 	return best
 
 
-## A node whose nearest city of the viewer (faction 0) is exactly `steps` away; -1 if the map has none.
-func _node_near_home(c: Campaign, steps: int) -> int:
-	for n in c.map().nodes.size():
-		if _near(c, n, 0) == steps:
-			return n
-	return -1
+## A cell exactly `turns` from the viewer's home city; NO_CELL if the map's roads have none.
+func _cell_near_home(c: Campaign, turns: int) -> Vector2i:
+	var home_city := c.state.city_at(c.state.factions[0].home)
+	var home: Vector2i = c.state.cities[home_city].cell
+	for ct: Dictionary in c.state.cities:
+		for cell: Vector2i in c.grid.path(home, ct.cell):
+			if c.turns_between(cell, home) == turns:
+				return cell
+	return Campaign.NO_CELL
 
 
-## A node far from the foe's own start, to put its army on.
-func _far_node(c: Campaign, from: int) -> int:
+## A cell far from `from`.
+func _far_cell(c: Campaign, from: Vector2i) -> Vector2i:
 	var best := from
 	for n in c.map().nodes.size():
-		if c.path(from, n).size() > c.path(from, best).size():
-			best = n
+		var cell: Vector2i = c.node_cell(n)
+		if c.turns_between(from, cell) > c.turns_between(from, best):
+			best = cell
 	return best
 
 
-## A foe army (faction 1) on a far node, marching on `target`; returns its id.
-func _foe_marching(c: Campaign, target: int, men := 100) -> int:
-	var id := c.add_army(1, _far_node(c, target), _men(men))
+## A foe army (faction 1) on a far cell, marching on `target`; returns its id.
+func _foe_marching(c: Campaign, target: Vector2i, men := 100) -> int:
+	var id: int = c.state.next_army_id
+	c.state.add_army({ faction = 1, cell = _far_cell(c, target), units = _men(men), hero = "" })
 	c.state.armies[c.army_index(id)].target = target
+	return id
+
+
+## A viewer army of faction 0 beside `cell`, so faction 0 sees an army standing there (the fog rule, Task 4).
+func _spy(c: Campaign, cell: Vector2i) -> int:
+	var id: int = c.state.next_army_id
+	c.state.add_army({ faction = 0, cell = cell, units = _men(100), hero = "" })
 	return id
 
 
@@ -129,22 +141,24 @@ func test_arrow_only_for_a_foe_army_near_a_viewer_city() -> void:
 	var c := _bare()
 	var home: int = c.state.factions[0].home
 	T.eq(c.attack_marks(0).size(), 0, "no armies, no arrows")
-	var foe := _foe_marching(c, home)
+	var foe := _foe_marching(c, c.node_cell(home))
+	_spy(c, c.state.armies[c.army_index(foe)].cell) # the viewer sees the foe's cell
 	var marks := c.attack_marks(0)
 	T.eq(marks.size(), 1, "a foe marching on the viewer's home gets an arrow")
 	T.eq(marks[0].army, foe, "it is that army's")
 	T.eq(c.attack_marks(1).size(), 0, "the foe's own army is no attack on the foe")
-	var three := _node_near_home(c, 3)
-	var four := _node_near_home(c, 4)
-	T.ok(three >= 0 and four >= 0, "the map has a node 3 and one 4 steps from the viewer's cities")
-	c.state.armies[c.army_index(foe)].target = three
-	T.eq(c.attack_marks(0).size(), 1, "a target 3 steps from a viewer city counts")
-	c.state.armies[c.army_index(foe)].target = four
-	T.eq(c.attack_marks(0).size(), 0, "a target 4 steps from every viewer city does not")
-	c.state.armies[c.army_index(foe)].target = -1
+	var near_turn := _cell_near_home(c, CampaignData.ATTACK_WARN_TURNS)
+	var far_turn := _cell_near_home(c, CampaignData.ATTACK_WARN_TURNS + 1)
+	T.ok(c.grid.inside(near_turn) and c.grid.inside(far_turn), "the map has towns a warning's turns away and one turn more")
+	c.state.armies[c.army_index(foe)].target = near_turn
+	T.eq(c.attack_marks(0).size(), 1, "a target within the warning turns counts")
+	c.state.armies[c.army_index(foe)].target = far_turn
+	T.eq(c.attack_marks(0).size(), 0, "a target one turn farther does not")
+	c.state.armies[c.army_index(foe)].target = Campaign.NO_CELL
 	T.eq(c.attack_marks(0).size(), 0, "a foe army with no plan has no arrow")
-	var own := c.add_army(0, _far_node(c, home), _men(100))
-	c.state.armies[c.army_index(own)].target = home
+	var own: int = c.state.next_army_id
+	c.state.add_army({ faction = 0, cell = _far_cell(c, c.node_cell(home)), units = _men(100), hero = "" })
+	c.state.armies[c.army_index(own)].target = c.node_cell(home)
 	T.eq(c.attack_marks(0).size(), 0, "the viewer's own army marching home has no arrow")
 
 
@@ -155,21 +169,23 @@ func test_no_arrow_for_a_march_to_its_own_city() -> void:
 	for i in c.state.cities.size():
 		if (
 			c.state.cities[i].node != home
-			and _near(c, c.state.cities[i].node, 0) <= CampaignData.ATTACK_WARN_STEPS
+			and _near(c, c.state.cities[i].cell, 0) <= CampaignData.ATTACK_WARN_TURNS
 		):
 			city = i
 			break
-	T.ok(city >= 0, "the map has a city within %d steps of the viewer's home" % CampaignData.ATTACK_WARN_STEPS)
+	T.ok(city >= 0, "the map has a city within %d turns of the viewer's home" % CampaignData.ATTACK_WARN_TURNS)
 	c.state.cities[city].owner = 1
-	var target: int = c.state.cities[city].node
-	var from := -1
+	var target: Vector2i = c.state.cities[city].cell
+	var from := Campaign.NO_CELL
 	for n in c.map().nodes.size():
-		if c.path(n, target).size() >= 3:
-			from = n
+		if c.turns_between(c.node_cell(n), target) >= 2:
+			from = c.node_cell(n)
 			break
-	T.ok(from >= 0, "the map has a node 2 or more steps from the city")
-	var id := c.add_army(1, from, _men(100))
+	T.ok(c.grid.inside(from), "the map has a cell 2 or more turns from the city")
+	var id: int = c.state.next_army_id
+	c.state.add_army({ faction = 1, cell = from, units = _men(100), hero = "" })
 	c.state.armies[c.army_index(id)].target = target
+	_spy(c, from) # the viewer sees the foe's cell
 	T.eq(c.attack_marks(0).size(), 0, "a march to its own city is no attack")
 	T.eq(c.turn_report(0), [], "and no report line")
 	c.state.cities[city].owner = -1
@@ -181,27 +197,31 @@ func test_no_arrow_for_a_march_to_its_own_city() -> void:
 func test_arrow_for_an_army_that_stands_on_its_target_is_none() -> void:
 	var c := _bare()
 	var home: int = c.state.factions[0].home
-	var foe := c.add_army(1, home, _men(100))
-	c.state.armies[c.army_index(foe)].target = home
+	var foe: int = c.state.next_army_id
+	c.state.add_army({ faction = 1, cell = c.node_cell(home), units = _men(100), hero = "" })
+	c.state.armies[c.army_index(foe)].target = c.node_cell(home)
 	T.eq(c.attack_marks(0).size(), 0, "nothing to march, nothing to draw")
 
 
 func test_arrow_follows_the_real_path() -> void:
 	var c := _bare()
 	var home: int = c.state.factions[0].home
-	var foe := _foe_marching(c, home)
+	var foe := _foe_marching(c, c.node_cell(home))
+	_spy(c, c.state.armies[c.army_index(foe)].cell) # the viewer sees the foe's cell
 	var a: Dictionary = c.state.armies[c.army_index(foe)]
 	var m := c.attack_marks(0)[0]
-	T.eq(m.path, c.path(a.node, a.target), "the arrow's nodes are the path the army marches")
-	T.eq(m.path[0], a.node, "from the army")
-	T.eq(m.path[m.path.size() - 1], home, "to its target")
+	T.eq(m.path, c.grid.path(a.cell, a.target), "the arrow's cells are the way the army marches")
+	T.eq(m.path[0], a.cell, "from the army")
+	T.eq(m.path[m.path.size() - 1], c.node_cell(home), "to its target")
 
 
 func test_arrow_when_a_third_faction_is_the_foe() -> void:
 	var c := _bare()
 	var home: int = c.state.factions[0].home
-	var id := c.add_army(2, _far_node(c, home), _men(100))
-	c.state.armies[c.army_index(id)].target = home
+	var id: int = c.state.next_army_id
+	c.state.add_army({ faction = 2, cell = _far_cell(c, c.node_cell(home)), units = _men(100), hero = "" })
+	c.state.armies[c.army_index(id)].target = c.node_cell(home)
+	_spy(c, c.state.armies[c.army_index(id)].cell) # the viewer sees the foe's cell
 	T.eq(c.attack_marks(0).size(), 1, "any other faction's army counts, not one in particular")
 	T.eq(c.attack_marks(0)[0].faction, 2, "and says whose it is")
 
@@ -209,12 +229,13 @@ func test_arrow_when_a_third_faction_is_the_foe() -> void:
 func test_report_line_text() -> void:
 	var c := _bare()
 	var home: int = c.state.factions[0].home
-	var foe := _foe_marching(c, home, 100)
-	c.add_army(1, 0, _men(100)) # makes the foe army the median of three
+	var foe := _foe_marching(c, c.node_cell(home), 100)
+	_spy(c, c.state.armies[c.army_index(foe)].cell) # the viewer sees the foe's cell
+	c.add_army(1, 0, _men(100)) # with the spy, the foe army is the median of four
 	c.add_army(2, 0, _men(500))
 	var a: Dictionary = c.state.armies[c.army_index(foe)]
-	var steps := c.path(a.node, home).size() - 1
-	var turns := ceili(steps / float(CampaignData.ARMY_MOVES))
+	var steps: int = c.turns_between(a.cell, c.node_cell(home))
+	var turns := steps
 	var name: String = c.map().nodes[home].city
 	var want := "%s (3) marches on %s, about %d %s" % [
 		c.faction_name(1),
@@ -230,8 +251,10 @@ func test_report_line_text() -> void:
 func test_report_line_one_turn() -> void:
 	var c := _bare()
 	var home: int = c.state.factions[0].home
-	var id := c.add_army(1, _node_near_home(c, 1), _men(100))
-	c.state.armies[c.army_index(id)].target = home
+	var id: int = c.state.next_army_id
+	c.state.add_army({ faction = 1, cell = _cell_near_home(c, 1), units = _men(100), hero = "" })
+	c.state.armies[c.army_index(id)].target = c.node_cell(home)
+	_spy(c, c.state.armies[c.army_index(id)].cell) # the viewer sees the foe's cell
 	var line: String = c.turn_report(0)[0]
 	T.ok(line.ends_with("about 1 turn"), "one turn is not 'turns': " + line)
 
@@ -239,9 +262,12 @@ func test_report_line_one_turn() -> void:
 func test_report_nearest_first() -> void:
 	var c := _bare()
 	var home: int = c.state.factions[0].home
-	var far := _foe_marching(c, home)
-	var near := c.add_army(2, _node_near_home(c, 1), _men(100))
-	c.state.armies[c.army_index(near)].target = home
+	var far := _foe_marching(c, c.node_cell(home))
+	_spy(c, c.state.armies[c.army_index(far)].cell) # the viewer sees the far foe's cell
+	var near: int = c.state.next_army_id
+	c.state.add_army({ faction = 2, cell = _cell_near_home(c, 1), units = _men(100), hero = "" })
+	c.state.armies[c.army_index(near)].target = c.node_cell(home)
+	_spy(c, c.state.armies[c.army_index(near)].cell) # and the near one's
 	var lines := c.turn_report(0)
 	T.eq(lines.size(), 2, "one line a marching army")
 	T.ok(lines[0].begins_with(c.faction_name(2)), "the sooner one first: " + str(lines))
@@ -251,7 +277,8 @@ func test_report_nearest_first() -> void:
 func test_screen_draws_arrows_along_the_path() -> void:
 	var c := _bare()
 	var home: int = c.state.factions[0].home
-	var foe := _foe_marching(c, home)
+	var foe := _foe_marching(c, c.node_cell(home))
+	_spy(c, c.state.armies[c.army_index(foe)].cell) # the viewer sees the foe's cell
 	var a: Dictionary = c.state.armies[c.army_index(foe)]
 	var m := MapScreen.new()
 	vp.add_child(m)
@@ -259,15 +286,16 @@ func test_screen_draws_arrows_along_the_path() -> void:
 	var arrows := m.attack_arrows()
 	T.eq(arrows.size(), 1, "one arrow")
 	var want := PackedVector2Array()
-	for n in c.path(a.node, a.target):
-		want.append(m.node_pos(n))
+	for cell: Vector2i in c.grid.path(a.cell, a.target):
+		want.append(m.node_pos_at(c.grid.centre(cell)))
 	T.eq(arrows[0], want, "its points are the path's nodes on the screen")
 
 
 func test_screen_report_opens_and_closes() -> void:
 	var c := _bare()
 	var home: int = c.state.factions[0].home
-	_foe_marching(c, home)
+	var foe := _foe_marching(c, c.node_cell(home))
+	_spy(c, c.state.armies[c.army_index(foe)].cell) # the viewer sees the foe's cell
 	var m := MapScreen.new()
 	vp.add_child(m)
 	m.open(c)
@@ -294,8 +322,10 @@ func test_screen_no_report_without_an_attack() -> void:
 func test_report_panel_inside_the_frame_and_text_readable() -> void:
 	var c := _bare()
 	var home: int = c.state.factions[0].home
-	_foe_marching(c, home)
-	_foe_marching(c, home)
+	var one := _foe_marching(c, c.node_cell(home))
+	var two := _foe_marching(c, c.node_cell(home))
+	_spy(c, c.state.armies[c.army_index(one)].cell) # the viewer sees both foes' cells
+	_spy(c, c.state.armies[c.army_index(two)].cell)
 	var m := MapScreen.new()
 	vp.add_child(m)
 	m.open(c)

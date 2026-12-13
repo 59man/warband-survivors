@@ -220,8 +220,9 @@ func test_a_campaign_siege_draws_what_the_city_has_built() -> void:
 	var town := 3
 	c.state.cities[town].buildings = { keep = 1, wall = 1, barracks = 1, stable = 2 }
 	c.assign_places()
-	c.state.armies[0].node = 9
-	c.move_army(0, town)
+	c.state.armies[0].cell = c.node_cell(9)
+	c.state.armies[0].points = CampaignData.ARMY_POINTS * 30.0
+	c.move_to_node(0, town)
 	c.state.cities[town].siege.ladder_points = 1000.0
 	c.assault(town)
 	var st := c.battle_setup(0.25)

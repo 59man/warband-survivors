@@ -77,27 +77,41 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## The help is four pages (the map, the sieges, the town, the garrison), each short enough for the panel at 1280x800. Keyboard keys and
-## the mouse only (the pad comes in phase 11), built from the InputMap so it follows the bindings.
+## The help is five pages (the map, the map's fog and panel, the sieges, the town, the garrison), each short enough for the
+## panel at 1280x800. Keyboard keys and the mouse only (the pad comes in phase 11), built from the InputMap so it follows
+## the bindings.
 static func pages() -> Array[String]:
 	var k := UiTheme.key_name
 	var t := "THE MAP\n"
-	t += "Arrows move between places. %s on a banner selects that army; %s on a place marches it there.\n" % [k.call(&"ui_accept"), k.call(&"ui_accept")]
-	t += "Mouse: left click a banner to select the army, then left click a place to march there (into your own city: Shift + left click, a plain click would start the double click that opens it); right click anywhere clears the selection (a right click never marches); double click a city to open it. On a generated map the wheel zooms about the pointer and a drag on empty map (left or middle button) pans it.\n"
-	t += "%s clears the selection. %s opens the city at the cursor. %s ends the turn (it asks first). %s opens the menu (save, load).\n" % [k.call(&"ui_cancel"), k.call(&"map_city"), k.call(&"map_end_turn"), k.call(&"pause")]
-	t += "The side panel tells about the place you point at: Next step, the ground (a battle in the open there is fought on plain, hills, forest or marsh, or across a river with crossings to fight over; a sally uses the city's ground), then headings Siege, Garrison, Army and Buildings. Hover a card or a building for its name. The top bar shows the turn, gold, income and upkeep (red when the gold and income cannot pay it), and the Help plate.\n"
-	t += "After a battle in the open the beaten army, if any troops are left, retreats to its faction's home city (or the first city it holds) and cannot march until the next turn; the winner keeps the ground.\n"
-	t += "Several armies on one place stand in a ring round it; with more than six, each faction's armies there share one banner with a number, and each click on yours selects the next.\n"
-	t += "Before any battle, siege or field, the panel offers Auto-resolve: the game calculates the result instead of fighting it (even odds included).\n"
+	t += "The campaign is played on a 3D landscape; the camera looks down on it at a tilt. Left click one of your armies to select it; left click the land to show the march (green up to the end of this turn, red beyond) and left click the same spot again to march. Left click a town to march there; Shift + left click marches into one of your own towns, a double click opens it. Left click a foe army you can see to order an attack: your army follows it and fights in the field as soon as it stands beside it. Right click clears the selection. The wheel zooms and a drag on the land pans the view.\n"
+	t += "An army has %s movement points a turn. Every cell it enters costs points: a road %s, plain %s, hills %s, forest %s, marsh %s, a ford %s. A river can be crossed only at a bridge or a ford; the rest of it cannot be crossed. A mark shows where each turn's march ends; an order longer than a turn goes on by itself.\n" % [
+		_cost(CampaignData.ARMY_POINTS),
+		_cost(CampaignData.MAP_TERRAIN.road.cost),
+		_cost(CampaignData.MAP_TERRAIN.plain.cost),
+		_cost(CampaignData.MAP_TERRAIN.hills.cost),
+		_cost(CampaignData.MAP_TERRAIN.forest.cost),
+		_cost(CampaignData.MAP_TERRAIN.marsh.cost),
+		_cost(CampaignData.MAP_TERRAIN.ford.cost),
+	]
+	t += "An army holds the ground round it: a march never enters a cell beside a foe army your faction can see, and it stops (the order waits) when a new foe comes into sight. Every army of either side within %d cells of a field battle joins it.\n" % CampaignData.JOIN_REACH
+	t += "A battle in the open is fought on the ground of the cell where the armies meet: plain, hills, forest or marsh; a river within three cells gives a river battle with the crossing that is there. A sally is fought on the city's ground.\n"
 	var map := t
+	t = "THE MAP: FOG AND THE PANEL\n"
+	t += "Fog of war: land you have never seen is dark; land you have seen before is grey, and a town there shows the owner and size it had when you last saw it; land in sight now is clear. Foe armies show only in sight. Hills see farther, forests less.\n"
+	t += "Several of your armies on one cell: click it again to step to the next. %s opens the city at the cursor. %s ends the turn (it asks first). %s opens the menu (save, load).\n" % [k.call(&"map_city"), k.call(&"map_end_turn"), k.call(&"pause")]
+	t += "The side panel tells about the place you click: Next step, the ground, then headings Siege, Garrison, Army and Buildings. The top bar shows the turn, gold, income and upkeep (red when they cannot pay it) and Help.\n"
+	t += "After a battle in the open the beaten army, if any troops are left, retreats to its faction's home city (or the first city it holds) and cannot march until the next turn; the winner keeps the ground.\n"
+	t += "With two people on one machine a plain \"Pass to <faction>\" screen comes between turns, so neither sees the other's fog.\n"
+	t += "Before any battle, siege or field, the panel offers Auto-resolve: the game calculates the result instead of fighting it (even odds included).\n"
+	var fog := t
 	t = "SIEGES AND MARCHES\n"
-	t += "An army that marches onto a walled enemy city camps before it: tents show on the map. Each turn the siege builds ladders (the more troops besiege, the faster: the panel shows the rate and when the next one is done), the city eats its food (the garrison starves when it runs out) and the besiegers lose men.\n"
+	t += "An army that marches onto a walled enemy city camps before it (the panel shows the siege). Each turn the siege builds ladders (the more troops besiege, the faster: the panel shows the rate and when the next one is done), the city eats its food (the garrison starves when it runs out) and the besiegers lose men.\n"
 	t += "Click the besieged city: the panel shows the turns of the siege, the food left and the ladders built over the ladders needed. Assault storms the walls once the ladders are ready, or at once with an army that breaks walls; End turn keeps waiting.\n"
 	t += _siege_units()
 	t += "A city no faction holds (grey, \"Unclaimed\") has a garrison that fights like an enemy's, stronger the farther it lies from the homes; winning makes the city yours.\n"
 	t += "An enemy or unclaimed city with no garrison and no army is taken on arrival, walled or not; one with no men and no defending army falls at the next round. An unwalled city with defenders is attacked at once. Marching the last besieging army away ends the siege and loses its ladders; the game asks first (Leave or Stay). A second army that stays keeps the siege. A city you take keeps its buildings and the damage to its gate.\n"
 	t += "A besieged city of yours has Sally out: a battle in the open against the besiegers, once per turn. If you destroy them the siege ends.\n"
-	t += "A tag of one to five dots under each banner is the army's strength against the median army on the map (three dots is the median; strength grows with the square of the men, so five dots is about 1.7 times its men, one under 0.6 of them). A red arrow along the road from a foe's banner shows an army marching on a place within %d steps of one of your cities, and at the start of your turn the panel Marching on you lists each, with its dots and the turns it needs (Close or %s dismisses it).\n" % [CampaignData.ATTACK_WARN_STEPS, k.call(&"ui_cancel")]
+	t += "A tag of one to five dots under each banner is the army's strength against the median army on the map (three dots is the median; strength grows with the square of the men, so five dots is about 1.7 times its men, one under 0.6 of them). A red arrow along the road from a foe's banner shows an army marching on a place within %d turns of one of your cities, and at the start of your turn the panel Marching on you lists each, with its dots and the turns it needs (Close or %s dismisses it).\n" % [CampaignData.ATTACK_WARN_TURNS, k.call(&"ui_cancel")]
 	var sieges := t
 	t = "THE TOWN\n"
 	t += "Arrows choose a place on the plan. %s (or a click) asks to build or upgrade it: the question shows the cost and the turns, only Build spends the gold. %s opens the garrison and recruits, %s goes back to the map.\n" % [
@@ -162,7 +176,7 @@ static func pages() -> Array[String]:
 		k.call(&"city_panel"),
 		k.call(&"ui_cancel"),
 	]
-	return [map.strip_edges(), sieges.strip_edges(), town.strip_edges(), t.strip_edges()]
+	return [map.strip_edges(), fog.strip_edges(), sieges.strip_edges(), town.strip_edges(), t.strip_edges()]
 
 
 static func footer() -> String:
@@ -181,6 +195,11 @@ static func text() -> String:
 ## faction such as the Cult stays out of the campaign help), or to none.
 static func _in_campaign(d: Dictionary) -> bool:
 	return GameData.FACTIONS.get(d.get("faction", ""), { }).get("campaign", true)
+
+
+## A number as the help writes it: one decimal, a whole number without the ".0" ("1", "0.6", "2.5").
+static func _cost(v: float) -> String:
+	return String.num(v, 1).trim_suffix(".0")
 
 
 ## The troops that change a siege on the map (phase 7 Ruling 12), from GameData.UNITS: those that break walls, those

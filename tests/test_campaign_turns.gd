@@ -134,33 +134,39 @@ func test_transfer_only_in_own_city() -> void:
 	T.ok(c.transfer(id, reg.id, true), "the same regiment back to the army")
 	T.eq(_counts(army).get("recruit", 0), 60, "the army has its regiment again")
 	T.ok(not c.transfer(id, 99999, false), "an unknown regiment id moves nothing")
-	c.state.armies[0].node = 4
+	c.state.armies[0].cell = c.node_cell(4)
 	T.ok(not c.transfer(id, reg.id, false), "army off the city")
-	c.state.armies[0].node = 2 # an enemy city
+	c.state.armies[0].cell = c.node_cell(2) # an enemy city
 	T.ok(not c.transfer(id, reg.id, true), "not own city")
 
 
 func test_path_and_move() -> void:
 	var c := fresh()
-	T.eq(c.path(0, 1), [0, 4, 5, 1] as Array[int], "road")
-	T.eq(c.path(2, 9), [2, 12, 3, 9] as Array[int], "tie by lower index")
-	var r := c.move_army(0, 1)
+	var r := c.move_to_node(0, 1)
 	T.eq(r, { }, "no battle")
-	T.eq(c.state.armies[0].node, 5, "two steps a turn")
-	T.eq(c.state.armies[0].moves_left, 0, "spent")
-	T.eq(c.state.armies[0].target, 1, "target kept")
-	T.eq(c.move_army(0, 1), { }, "no moves left, nothing happens")
-	T.eq(c.state.armies[0].node, 5, "stayed")
+	var a: Dictionary = c.state.armies[0]
+	var at: Vector2i = c.node_cell(1)
+	if a.cell != at: # measured: the 33 cells of road cost more than 8 points
+		T.eq(a.target, at, "target kept")
+		T.ok(a.points < CampaignData.ARMY_POINTS, "the turn's points are spent")
+	var stuck: Vector2i = a.cell
+	a.points = 0.0
+	T.eq(c.move_to_node(a.id, 1), { }, "no points, nothing happens")
+	T.eq(a.cell, stuck, "stayed")
 
 
 func test_take_the_empty_ruin() -> void:
 	var c := fresh()
-	c.move_army(0, 1)
-	next_turn(c)
-	T.eq(c.move_army(0, 1), { }, "no battle")
-	T.eq(c.state.armies[0].node, 1, "arrived")
+	var rounds := 0
+	while c.state.armies[0].cell != c.node_cell(1) and rounds < 6:
+		c.move_to_node(0, 1)
+		if c.state.armies[0].cell == c.node_cell(1):
+			break
+		next_turn(c)
+		rounds += 1
+	T.eq(c.state.armies[0].cell, c.node_cell(1), "arrived")
 	T.eq(c.state.cities[1].owner, 0, "taken")
-	T.eq(c.state.armies[0].target, -1, "target cleared on arrival")
+	T.eq(c.state.armies[0].target, Campaign.NO_CELL, "target cleared on arrival")
 
 
 func test_income() -> void:
@@ -175,15 +181,16 @@ func test_income() -> void:
 	T.eq(c.state.turn, 2, "new round")
 	T.eq(c.state.factions[0].gold, 400 + 50 + 40, "one city, market 1")
 	T.eq(c.state.factions[1].gold, 300 + 100 + 80, "two cities, market 1 each")
-	T.eq(c.state.armies[0].moves_left, CampaignData.ARMY_MOVES, "moves reset")
+	T.eq(c.state.armies[0].points, CampaignData.ARMY_POINTS, "points reset")
 
 
 func test_enemy_city_starts_a_siege() -> void:
 	var c := fresh()
-	c.state.armies[0].node = 9
-	var r := c.move_army(0, 3)
+	c.state.armies[0].cell = c.node_cell(9)
+	c.state.armies[0].points = CampaignData.ARMY_POINTS * 10.0
+	var r := c.move_to_node(0, 3)
 	T.eq(r, { kind = "siege_started", city = 3 }, "a siege, no battle")
-	T.eq(c.state.armies[0].node, 3, "the army stands on the city's node")
+	T.eq(c.state.armies[0].cell, c.node_cell(3), "the army stands on the city's cell")
 	T.eq(c.state.pending_battle, { }, "nothing pending")
 	T.eq(c.siege_of(3).armies, [0], "besieging")
 	T.eq(c.advance().kind, "turn", "the turn goes on")
@@ -193,14 +200,23 @@ func test_enemy_city_starts_a_siege() -> void:
 
 func test_enemy_army_starts_a_field_battle() -> void:
 	var c := fresh()
-	var d := c.add_army(1, 4, { swarm = 10 })
-	var b := c.move_army(0, 1)
-	T.eq(c.state.armies[0].node, 4, "stops on the enemy")
+	var plan := c.plan(0, c.node_cell(1))
+	var stop: Vector2i = plan.cells[plan.ends[0]]
+	var d: int = c.state.next_army_id
+	c.state.add_army({ faction = 1, cell = stop, units = { swarm = 10 }, hero = "" })
+	c.state.armies[0].points = CampaignData.ARMY_POINTS * 10.0
+	c.attack_army(0, d) # the new rule: an attack order follows the foe and fights it in the field
+	var b := c.state.pending_battle
+	T.eq(_cheb(c.state.armies[0].cell, stop), 1, "stops next to the enemy")
 	T.eq(b.kind, "field", "field")
 	T.eq(b.city, -1, "no city")
 	T.eq(b.defender_armies, [d], "defender armies")
 	T.eq(b.defender_faction, 1, "defender faction")
-	T.eq(c.move_army(0, 1), { }, "no second battle while one is pending")
+	T.eq(c.move_to_node(0, 1), { }, "no second battle while one is pending")
+
+
+static func _cheb(a: Vector2i, b: Vector2i) -> int:
+	return maxi(absi(a.x - b.x), absi(a.y - b.y))
 
 
 func test_lose_when_home_falls() -> void:
@@ -268,17 +284,17 @@ func test_no_hostile_armies_share_a_node_after_field_battles() -> void:
 			var j := c.army_index(1 - id)
 			if i < 0 or j < 0:
 				continue
-			c.move_army(id, c.state.armies[j].node)
+			c.move_army(id, c.state.armies[j].cell)
 			if not c.state.pending_battle.is_empty():
 				field += 1 if c.state.pending_battle.kind == "field" else 0
 				c.auto_resolve()
 		var seen := { }
 		for a: Dictionary in c.state.armies:
-			if c.state.city_at(a.node) < 0:
+			if c.state.city_at_cell(a.cell) < 0:
 				T.ok(
-					seen.get(a.node, a.faction) == a.faction,
-					"round %d: hostile armies on node %d" % [round, a.node],
+					seen.get(a.cell, a.faction) == a.faction,
+					"round %d: hostile armies on cell %s" % [round, a.cell],
 				)
-			seen[a.node] = a.faction
+			seen[a.cell] = a.faction
 		c._new_round()
 	T.ok(field >= 1, "a field battle was fought (%d)" % field)

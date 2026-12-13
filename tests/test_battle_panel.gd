@@ -35,13 +35,19 @@ func _reset_statics() -> void:
 	Battle.last_result = null
 
 
+## Sends an army to a map node's cell with a whole turn's points and more (the tests are about what happens on arrival).
+func _send(c: Campaign, id: int, node: int) -> Dictionary:
+	c.state.armies[c.army_index(id)].points = CampaignData.ARMY_POINTS * 30.0
+	return c.move_to_node(id, node)
+
+
 ## The human army (mixed types, no hero) attacks a Dead army of two types on node 4 (a forest).
 func _field() -> Campaign:
 	var c := Campaign.create(1)
 	c.state.armies[0].regiments = c.state.new_regiments({ recruit = 30, hunter = 12, squire = 5 })
 	c.state.armies[0].hero = ""
 	c.add_army(1, 4, { swarm = 100, shooter = 20 })
-	c.move_army(c.state.armies[0].id, 4)
+	_send(c, c.state.armies[0].id, 4)
 	return c
 
 
@@ -80,7 +86,7 @@ func test_cards_match_the_troops_of_both_sides() -> void:
 
 func test_a_siege_defender_counts_army_and_garrison() -> void:
 	var c := Campaign.create(1)
-	c.move_army(c.add_army(1, 4, { swarm = 300 }), 0)
+	_send(c, c.add_army(1, 4, { swarm = 300 }), 0)
 	T.storm(c, 0)
 	var want := { }
 	for pool: Array in c._battle_sides()[1].pools:
@@ -112,7 +118,7 @@ func test_the_balance_bar_is_the_odds() -> void:
 ## The defender is the person: the bar still runs attacker (left) to defender (right).
 func test_the_balance_bar_keeps_the_sides_in_order() -> void:
 	var c := Campaign.create(1)
-	c.move_army(c.add_army(1, 4, { swarm = 300 }), 0)
+	_send(c, c.add_army(1, 4, { swarm = 300 }), 0)
 	T.storm(c, 0)
 	var s := _scene(c)
 	var o := c.odds() # mine is the defender here
@@ -160,7 +166,7 @@ func test_result_panel_per_regiment() -> void:
 	c.state.armies[0].regiments = c.state.new_regiments({ recruit = 120, hunter = 40 })
 	c.state.armies[0].hero = ""
 	c.add_army(1, 4, { swarm = 120 })
-	c.move_army(c.state.armies[0].id, 4)
+	_send(c, c.state.armies[0].id, 4)
 	var setup := c.battle_setup(1.0)
 	var mine: Array = c.state.armies[0].regiments
 	T.eq(mine.size(), 3, "two recruit regiments and one hunter regiment")
@@ -213,7 +219,7 @@ func test_the_panel_fits_with_every_type_on_both_sides() -> void:
 	c.state.armies[0].regiments = c.state.new_regiments(mine)
 	c.state.armies[0].hero = ""
 	c.add_army(1, 4, theirs)
-	c.move_army(c.state.armies[0].id, 4)
+	_send(c, c.state.armies[0].id, 4)
 	var s := _scene(c)
 	for i in 3:
 		await tree.process_frame

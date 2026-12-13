@@ -513,7 +513,7 @@ func test_a_card_takes_the_pad_button_too() -> void:
 
 func test_no_army_no_transfer() -> void:
 	var c := Campaign.create(1)
-	c.state.armies[0].node = 4
+	c.state.armies[0].cell = c.node_cell(4)
 	var s := _screen(c)
 	s.open_panel()
 	await _settle()
@@ -624,12 +624,12 @@ func test_shift_does_not_stick_to_a_disabled_card() -> void:
 	var c := Campaign.create(1)
 	var size := Regiments.size_of("recruit")
 	_garrison(c, 0, { recruit = 2 * size })
-	c.state.armies[0].node = 4 # no army here: the garrison cards are disabled
+	c.state.armies[0].cell = c.node_cell(4) # no army here: the garrison cards are disabled
 	var s := _screen(c)
 	s.open_panel()
 	await _settle()
 	_click(s.garrison_card("recruit"), true)
-	c.state.armies[0].node = 0 # the army comes back
+	c.state.armies[0].cell = c.node_cell(0) # the army comes back
 	s.refresh()
 	s.garrison_card("recruit").grab_focus()
 	_pad(JOY_BUTTON_A)
@@ -658,7 +658,7 @@ func test_even_cells_and_an_unclipped_focus_outline() -> void:
 
 ## Every troop type at four digits in both strips, gold for all, barracks 2: nothing leaves the screen, the strips scroll
 ## instead, and every card keeps its size.
-func test_cards_fit_with_every_troop_at_four_digits() -> void:
+func test_cards_fit_with_every_troop_at_a_full_regiment() -> void: # men/full at the biggest regiment is the widest count a card shows (1234 men of every type made ~1600 cards and an 8 GB peak)
 	var c := Campaign.create(1)
 	c.state.cities[0].buildings.barracks = 2
 	c.state.factions[0].gold = 9999
@@ -668,8 +668,8 @@ func test_cards_fit_with_every_troop_at_four_digits() -> void:
 	for k: String in GameData.UNITS:
 		if k != "hero" and GameData.UNITS[k].has("icon"): # not the Captain, the gate or the towers (they have no icon)
 			types.append(k)
-			gar[k] = 1234
-			army[k] = 4321
+			gar[k] = Regiments.size_of(k)
+			army[k] = Regiments.size_of(k)
 	_garrison(c, 0, gar)
 	_army(c, 0, army)
 	var s := _screen(c)
@@ -683,7 +683,7 @@ func test_cards_fit_with_every_troop_at_four_digits() -> void:
 			T.ok(card != null, "a card for " + key)
 			T.eq(card.custom_minimum_size.x, UnitCard.SIZE.x, "card width " + key)
 			T.ok(card.count_label().get_theme_font_size(&"font_size") >= 20, "count at 20 px")
-			T.ok(card.count_label().size.x >= card.count_label().get_minimum_size().x, "a 4-digit count fits its card")
+			T.ok(card.count_label().size.x >= card.count_label().get_minimum_size().x, "the men/full count fits its card")
 	T.eq(seen, types.size() * 2, "both strips hold every type")
 	var strip_box := s._panel_box.find_child("Strips", true, false) as Control
 	T.ok(strip_box.get_global_rect().size.y <= 330, "the strips scroll instead of growing: %s" % strip_box.get_global_rect())
@@ -740,7 +740,7 @@ func test_in_the_campaign_scene() -> void:
 	_key(KEY_ESCAPE)
 	T.ok(not scene.city_screen.visible, "Esc closes it")
 	T.ok(not scene.menu_open, "and does not also open the menu")
-	T.eq(vp.gui_get_focus_owner(), scene.map.node_buttons[0], "map focus back")
+	T.eq(vp.gui_get_focus_owner(), scene.map.map_control(), "map focus back")
 	T.ok(
 		"Gold %d" % (2000 - GameData.UNITS.recruit.cost * Regiments.size_of("recruit")) in scene.map.bar_text(),
 		"the map shows the gold spent: " + scene.map.bar_text(),

@@ -5,8 +5,32 @@ extends RefCounted
 const DIR := "user://test_generated_saves"
 
 
+## Land cells from one map node's cell to another, the unit Campaign.generated sizes neutral towns by.
+func _cells(c: Campaign, a: int, b: int) -> int:
+	return c.grid.path(c.node_cell(a), c.node_cell(b)).size() - 1
+
+
+## Road steps between two map nodes: the roads' graph hops, the unit CampaignData.MAP_HOME_GAP is measured in.
 func _steps(c: Campaign, a: int, b: int) -> int:
-	return c.path(a, b).size() - 1
+	var adj := { }
+	for r: Array in c.map().roads:
+		if not adj.has(r[0]):
+			adj[r[0]] = []
+		if not adj.has(r[1]):
+			adj[r[1]] = []
+		adj[r[0]].append(r[1])
+		adj[r[1]].append(r[0])
+	var d := { a: 0 }
+	var queue: Array[int] = [a]
+	var head := 0
+	while head < queue.size():
+		var n: int = queue[head]
+		head += 1
+		for o: int in adj.get(n, []):
+			if not d.has(o):
+				d[o] = d[n] + 1
+				queue.append(o)
+	return d.get(b, -1)
 
 
 func _made(seed: int, size: String, kind: String, count: int) -> Campaign:
@@ -38,7 +62,7 @@ func test_each_faction_has_one_home_and_one_army() -> void:
 				return a.faction == i,
 		)
 		T.eq(armies.size(), 1, "faction %d has one army" % i)
-		T.eq(armies[0].node, f.home, "... standing at home")
+		T.eq(armies[0].cell, c.node_cell(f.home), "... standing at home")
 		T.eq(_counts(armies[0].regiments), CampaignData.HOME[f.key].army, "... of its kind's troops")
 		T.eq(armies[0].hero, GameData.FACTIONS[f.key].hero, "... with the kind's hero")
 		if armies[0].hero == "":
@@ -171,9 +195,11 @@ func test_neutral_garrisons_grow_with_distance() -> void:
 			for ct: Dictionary in c.state.cities:
 				if ct.owner != -1:
 					continue
-				var d := 1 << 30
+				var d := 1 << 30 # cells: how Campaign.generated sizes the town
+				var hops := 1 << 30 # road steps
 				for f: Dictionary in c.state.factions:
-					d = mini(d, _steps(c, ct.node, f.home))
+					d = mini(d, _cells(c, ct.node, f.home))
+					hops = mini(hops, _steps(c, ct.node, f.home))
 				var men := Regiments.men(ct.garrison_regiments)
 				T.ok(men > 0, "%s: a neutral city is held" % size)
 				T.eq(
@@ -181,21 +207,21 @@ func test_neutral_garrisons_grow_with_distance() -> void:
 					CampaignData.NEUTRAL_GARRISON[ct.size],
 					"the garrison of its size",
 				)
-				rows.append([d, men, ct.size])
+				rows.append([d, men, ct.size, hops])
 			for a in rows:
 				for b in rows:
 					if a[0] < b[0]:
 						T.ok(
 							a[1] <= b[1],
-							"%s seed %d: a city %d steps out holds no more than one %d steps out"
+							"%s seed %d: a city %d cells out holds no more than one %d cells out"
 							% [size, seed, a[0], b[0]],
 						)
 						best = maxi(best, b[1] - a[1])
 			var near_home := rows.filter(
 				func(r: Array) -> bool:
-					return r[0] <= 2,
+					return r[3] <= 2,
 			)
-			T.ok(not near_home.is_empty(), "a neutral city within 2 steps of a home")
+			T.ok(not near_home.is_empty(), "a neutral city within 2 road steps of a home")
 		T.ok(best > 0, "%s: some city is held harder than a nearer one" % size)
 
 
@@ -246,10 +272,11 @@ func test_a_neutral_garrison_fights_and_an_empty_city_is_taken() -> void:
 			ci = i
 	var node: int = c.state.cities[ci].node
 	var army: int = c.state.armies[0].id
-	c.state.armies[0].node = c.path(home, node)[c.path(home, node).size() - 2] # the stop before it
-	c.state.armies[0].moves_left = 9
+	var cells := c.grid.path(c.node_cell(home), c.node_cell(node))
+	c.state.armies[0].cell = cells[cells.size() - 2] # the cell before it
+	c.state.armies[0].points = 9.0
 	var garrison: Dictionary = _counts(c.state.cities[ci].garrison_regiments)
-	c.move_army(army, node)
+	c.move_to_node(army, node)
 	T.eq(c.state.cities[ci].owner, -1, "a garrisoned neutral city is not taken by walking in")
 	var pb := c.state.pending_battle
 	T.eq(pb.get("defender_faction", -2), -1, "the garrison defends as nobody's")
@@ -274,10 +301,11 @@ func test_a_neutral_garrison_fights_and_an_empty_city_is_taken() -> void:
 	# an empty one is taken on entering, as on the fixed map
 	c.state.cities[ci].owner = -1
 	c.state.cities[ci].garrison_regiments = c.state.new_regiments({ })
-	c.state.armies[0].node = c.path(home, node)[c.path(home, node).size() - 2]
-	c.state.armies[0].moves_left = 9
+	cells = c.grid.path(c.node_cell(home), c.node_cell(node))
+	c.state.armies[0].cell = cells[cells.size() - 2]
+	c.state.armies[0].points = 9.0
 	if not c.state.armies.is_empty():
-		c.move_army(army, node)
+		c.move_to_node(army, node)
 		T.eq(c.state.cities[ci].owner, 0, "an empty neutral city is taken on entering")
 
 

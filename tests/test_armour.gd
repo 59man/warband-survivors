@@ -4,11 +4,17 @@ extends RefCounted
 ## highest smithy among its cities), fought and calculated alike.
 
 
+## Sends an army to a map node's cell with a whole turn's points and more (the tests are about what happens on arrival).
+func _send(c: Campaign, id: int, node: int) -> Dictionary:
+	c.state.armies[c.army_index(id)].points = CampaignData.ARMY_POINTS * 30.0
+	return c.move_to_node(id, node)
+
+
 ## The humans' army (id 0, at Harrowgate) attacks a dead army on the next road stop (as test_handover).
 func _field(dead := { swarm = 100 }) -> Campaign:
 	var c := Campaign.create(1)
 	c.add_army(1, 4, dead)
-	c.move_army(0, 4)
+	_send(c, 0, 4)
 	return c
 
 
@@ -89,7 +95,7 @@ func test_a_smithy_adds_armour_in_battle() -> void:
 func test_a_siege_gate_and_towers_get_no_smithy() -> void:
 	var c := Campaign.create(1)
 	var id := c.add_army(1, 4, { swarm = 300 })
-	c.move_army(id, 0)
+	_send(c, id, 0)
 	T.storm(c, 0)
 	c.state.cities[0].buildings.smithy = 2
 	var s := BattleSim.new(c.battle_setup(1.0))
@@ -132,8 +138,11 @@ func test_auto_resolve_odds_rise_with_a_smithy() -> void:
 	T.ok(c.odds() < two, "the other side's smithy lowers them")
 	# the computer's sortie odds count it the same way
 	var d := Campaign.create(1)
+	d.state.known_cities[1][0] = d.city_seen(d.state.cities[0]) # fog: faction 1 weighs the town as it last saw it
 	var plain := CampaignAI.sortie_odds(d, 1, { swarm = 300 }, 0)
 	d.state.cities[0].buildings.smithy = 2
+	T.eq(CampaignAI.sortie_odds(d, 1, { swarm = 300 }, 0), plain, "a smithy built out of sight is not known")
+	d.state.known_cities[1][0] = d.city_seen(d.state.cities[0]) # seen again
 	T.ok(
 		CampaignAI.sortie_odds(d, 1, { swarm = 300 }, 0) < plain,
 		"the defender's smithy lowers an attacker's odds",
@@ -153,8 +162,8 @@ func test_each_side_gets_its_own_factions_smithy_when_sides_swap() -> void:
 		f.gold = 1000000
 	c.state.cities[0].buildings.smithy = 1 # the Humans'
 	c.state.cities[2].buildings.smithy = 2 # the Dead's
-	c.state.armies[0].node = 9
-	T.eq(c.move_army(0, 3).get("kind"), "siege_started", "the Humans besiege Duskhallow")
+	c.state.armies[0].cell = c.node_cell(9)
+	T.eq(_send(c, 0, 3).get("kind"), "siege_started", "the Humans besiege Duskhallow")
 	T.storm(c, 3)
 	var st := c.battle_setup(1.0)
 	T.eq(
@@ -172,8 +181,8 @@ func test_each_side_gets_its_own_factions_smithy_when_sides_swap() -> void:
 		f.gold = 1000000
 	d.state.cities[0].buildings.smithy = 1
 	d.state.cities[2].buildings.smithy = 2
-	d.state.armies[0].node = 9
-	d.move_army(0, 3)
+	d.state.armies[0].cell = d.node_cell(9)
+	_send(d, 0, 3)
 	d.add_army(1, 3, { swarm = 50 })
 	d.state.current = 1
 	d.sally(3)
@@ -196,8 +205,8 @@ func test_each_side_gets_its_own_factions_smithy_when_sides_swap() -> void:
 
 func test_the_computer_counts_the_smithy_when_it_sallies() -> void:
 	var c := Campaign.create(1)
-	c.state.armies[0].node = 9
-	c.move_army(0, 3)
+	c.state.armies[0].cell = c.node_cell(9)
+	_send(c, 0, 3)
 	var plain := CampaignAI.sally_odds(c, 1, 3)
 	c.state.cities[2].buildings.smithy = 2 # the Dead, inside
 	var armoured := CampaignAI.sally_odds(c, 1, 3)

@@ -16,13 +16,14 @@ and `docs/design.md` (the approved design) when a task needs the why.
 - Self-check, the one command to run before saying anything works: `tools/selfcheck.sh`. It parse-checks every
   `.gd`, runs the tests (`godot --headless --path . -s tests/run.gd`, last line `TESTS passed=N failed=M`), eight
   scripted battles (the eighth, `roster`, has every troop type and the mages) with every side computer-played (`BATTLE preset=... step_avg=... peak_units=...` lines) and one
-  scripted campaign (`CAMPAIGN ...` line), checks `assets/sounds/SOURCES.txt`, and exits non-zero on the first
+  scripted campaign on each map size small, medium and large (`CAMPAIGN ...` lines), checks `assets/sounds/SOURCES.txt`, and exits non-zero on the first
   failure, a `SCRIPT ERROR`, or `last_stand` peaking under 300 units.
 - Self-check for agents and long waits: `tools/selfcheck_logged.sh [log]` (default `build/selfcheck.log`; the log always
   ends with `exit=N`, also on a crash) and `tools/wait_log.sh <log> [timeout_s]` (waits for that line, prints the result
   lines, exits with N). See "Agents" below.
 - One scripted battle: `godot --headless --path . -s tests/scripted_battle.gd -- --preset=last_stand --seed=1 [--size=N] [--profile] [--river]`
-- Scripted campaign (a bot plays the Humans): `godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1`
+- Scripted campaign (a bot plays the Humans): `godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1 [--size=small|medium|large]`
+  (with `--size` a generated map; `CAMPAIGN_MAP` and `CAMPAIGN_SIEGE` lines with neutral towns, first take, siege lengths)
 - Mage balance (phase 7 Ruling 10, about 8 min; `MAGE spell=... wins=N/5` lines, target 3 or 4 each, plus `MATCH` and
   `SPELL` lines, the measured `ai_dps`): `godot --headless --path . -s tests/mage_check.gd [-- --seeds=N] [--only=<spell>]`
 - Siege balance measurement (`SIEGE` lines with targets; each battle runs in its own process, `--jobs=6` at once; all cases
@@ -31,12 +32,13 @@ and `docs/design.md` (the approved design) when a task needs the why.
   `docs/decisions.md` "Auto-resolve (phase A)" and "Roster"): fight the shards as parallel processes
   (`godot --headless --path . -s tests/auto_resolve_check.gd -- --fight=I/8` for I = 0..7, about 15 min), then the report
   `godot --headless --path . -s tests/auto_resolve_check.gd`
-- Frame rate of the real game at three battle sizes (opens a window, owner runs it): `tools/perf_game.sh`
+- Frame rate of the real game at three battle sizes and on a large campaign map (opens a window, owner runs it): `tools/perf_game.sh`
 - Screenshots on a virtual display, so the desktop is not touched (look at them for anything visible):
   - whole battle with HUD, real input path: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -- --shot=build/shots/battle`
   - battle view only: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/b.png [--preset=..] [--seconds=10] [--hold] [--hill] [--ladders=N] [--ground=plain|hills|forest|marsh] [--river]`
     (a siege needs the camera on the town: `--preset=siege [--size=village|town|city] [--towers=N] --watch --focus=200,80 --distance=70`)
-  - campaign screens: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -- --campaign-shot=build/shots/c [--shot=build/shots/b]`
+  - campaign screens: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -- --campaign-shot=build/shots/c [--shot=build/shots/b] [--map=small|medium|large]`
+  - the 3D campaign map alone: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_map3d_shot.gd -- --out=build/shots/map3d.png --size=large --seed=5 [--fog]` (prints `MAP3D build_ms=.. draw_calls=..`)
   - menus: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_menu_shot.gd -- --out=build/shots/menu.png [--scene=quick_battle] [--focus=N]`
   - unit models: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_units_shot.gd -- --out=build/shots/units.png [--action]`
   - mouse picking in the real window: see the header of `tests/check_picking.gd`
@@ -72,6 +74,17 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   buildings with `place` / `income` / `support` / `armour` lists, upkeep and desertion numbers, the map, start state, the computer's turn `AI`, gate repair, save version) and `data/city_layouts.gd`
   (`CityLayouts`: village, town, city; `places` for the buildings on even metres, `DEFAULT_STANDING`). Change balance only in `data/`.
 - `data/regiments.gd` (`Regiments`, phase E): a band is a regiment. `size_of(key)` (a troop's full size: `GameData.CLASSES[cls].regiment`, overridden by a unit's `regiment`; the hero and structures count 1), `split`, `from_counts`, `counts`, `men`, `take_losses`, `losses_of`, `fit(regs, cap)` (what takes the field and what waits). Campaign armies and garrisons hold `{id, key, men}` lists.
+- Living map (phase D, `docs/plans/phase-d-notes.md`): `campaign/map_grid.gd` (`MapGrid`: the map as square cells of
+  `CampaignData.MAP_CELL`, ground kind and flags road / river / bridge / ford / town per cell, built from the map Dictionary
+  every time (never saved); `path` (A*, ground `MAP_TERRAIN` costs, held cells, unknown cells priced as plain for the
+  computer), `circle`, `rivers` in order), `campaign/fog.gd` (`Fog.sight`), and in `campaign.gd`: movement points
+  (`ARMY_POINTS`), `plan` / `move_army` / `move_to_node` / `take_moves`, held ground round armies (`JOIN_REACH`),
+  `attack_army` (an army follows a foe army and attacks; who joins), the battle ground from the cell, `move_log`, and the
+  fog: `update_sight`, `in_sight`, `sees_cell`, `has_seen`, `sees_army`, `known_city` / `city_seen` (a town as last seen:
+  owner, size, garrison, wall, towers, gate, armour) and `state.last_seen` / `army_seen`. The computer (`campaign_ai.gd`)
+  reads foes only through these and explores unseen land (`explore`, `AI_MEMORY`, `AI_EXPLORE_COST`). The 3D map:
+  `view/map_view.gd` (`MapView`: terrain mesh, river ribbons, bridges, fords, trees, towns, armies, path and reach marks,
+  `pick`, `walk`) with `map_terrain.gdshader`, `map_prop.gdshader` and the fog `map_fog.gdshaderinc`.
 - `campaign/`: the campaign rules as plain objects, no drawing. `campaign_state.gd` (everything a campaign is, to and
   from a Dictionary; armies' `regiments` and cities' `garrison_regiments` are lists of `{id, key, men}`, `new_regiments`,
   `next_regiment`; `migrate_regiments` converts saves of version 6 and older), `campaign.gd` (upkeep / support / feed / desertion, `free_places` / `place_of` (read only) / `standing_in` / `assign_places`, `armour` (the smithy), city actions incl. `raise_army` (limit `army_limit`, leader names `CampaignData.CAPTAIN_NAMES`), `recruit` (one full regiment), `transfer(army, rid, to_army)` and `promote(city, rid, to)` by regiment id (a target of tier t needs barracks t), `batch` (the army builder's only), `ladder_men`, `can_assault` (ladders, or a ram with men beside it), map movement, turn loop, battle hand-over), `auto_resolve.gd`,
@@ -98,7 +111,7 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   command bar: unit cards per control group, order and formation plates and the Captain's ability plate from his `abilities`; `Battle.run_order` is the one order path),
   `unit_stats.gd` (`UnitStats`, the hold-Space panel: the Captain's card and one troop card, rows with ink symbols and
   bonus numbers from `GameData.BEATS` / `ADV` / `DISADV`), `unit_card.gd` (`UnitCard`, the troop card used on every screen; `set_loss(n)` adds the "-n" line of the result panel, `set_price(n, ok)` a coin and price; `compact` is the 48 x 64 card of the map panel),
-  `map_screen.gd` (the drawn war map; left click selects or marches, Shift + click marches into an own city, double click opens it, right click deselects; army banner pins, the iron top bar, the side panel with headings Siege / Garrison / Army / Buildings and compact unit cards, siege marks, Assault / Sally out, strength dots on the pins, red attack arrows and the Marching on you panel from `Campaign.attack_marks` / `turn_report`),
+  `map_screen.gd` (phase D: the 3D map `view/map_view.gd` in a SubViewport with a `CameraRig`; clicks pick through `MapView.pick`: left click selects an army or plans a path (green this turn, red after), a second click marches, a click on a seen foe army attacks it, right click deselects; the viewer's fog, towns as `known_city`, foe armies only when `sees_army`; move playback; a pass screen between people; the iron top bar, the side panel with headings Siege / Garrison / Army / Buildings (another faction's town: garrison as last seen, no buildings) and compact unit cards, Assault / Sally out, the Marching on you panel from `Campaign.attack_marks` / `turn_report`),
   `city_screen.gd` (the inked town plan; its X panel is recruit cards on top and garrison and army card strips), `ink_icons.gd` (ink glyphs: one per troop type via `GameData.UNITS[k].icon`,
   food, ladder, banner, ground), `campaign_help.gd` (campaign help, four pages), `ui_theme.gd`
   (iron-and-parchment theme, fonts, `top_bar` the iron top bar of the map and the town, `backdrop` the menu picture

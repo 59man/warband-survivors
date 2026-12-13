@@ -12,7 +12,7 @@ const HEADER := 40 # magic 4 + version 4 + checksum 32 bytes
 const MESSAGES := {
 	"missing": "There is no save in this slot.",
 	"damaged": "This save is damaged and cannot be loaded. Load another save or start a new campaign.",
-	"old_version": "This save is from an older version of the game and cannot be loaded. Start a new campaign.",
+	"old_version": "This save is from before the new map and cannot be loaded.",
 }
 
 
@@ -94,7 +94,7 @@ static func _read(path: String) -> Dictionary:
 	if b.size() <= HEADER or b.slice(0, 4).get_string_from_ascii() != MAGIC:
 		return { error = "damaged", data = { } }
 	var version := b.decode_u32(4)
-	if version < CampaignData.SAVE_OLDEST:
+	if version < CampaignData.SAVE_VERSION: # every save from before the living map is refused, never converted
 		return { error = "old_version", data = { } }
 	var body := b.slice(HEADER)
 	if version > CampaignData.SAVE_VERSION or b.slice(8, HEADER) != _checksum(body):
