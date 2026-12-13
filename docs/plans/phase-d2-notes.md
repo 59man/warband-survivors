@@ -216,6 +216,21 @@ task), as are the shot scripts. The help page for the hero rules is Task 7 (`ui/
 
 ## Task 6: Models and the camp on the 3D map
 
+- `tools/blender/units.py`: five hero builders, `marshal`, `ranger` (Humans), `cairn_lord`, `pale_herald`, `grave_warden`
+  (Dead), from the kit's parts (own helm, cloak, weapon; bigger scale), in `NO_VARIANTS`. Models
+  `assets/models/<key>.glb` + `_ss.glb`. The five hero blocks' temporary `model = ...` lines in `data/game_data.gd` were
+  removed, so `GameData.model_of(key) == key`. (The Beasts and Cult heroes named in the plan are not in this task's five.)
+- `view/map_view.gd`: `set_camps(Array[Dictionary])` ({id, cell, strength 0..3}): tents (2 + strength), red strength stakes, a
+  grey banner (`CampaignData.CAMP_COLOUR`); two shared fogged materials, replaced on each call.
+- `ui/ink_icons.gd`: new kinds `armour`, `trinket`; `SLOT_ICONS` maps each gear slot to a kind.
+- Tests: `test_every_hero_type_has_a_model` (unit_models), `test_every_icon_key_draws` (icons), `test_camps_drawn_and_fogged`
+  (map_view; camps are hand-made Dictionaries, since Task 4 builds the camp records later). No test changed meaning.
+- Shot script `tests/render_map3d_shot.gd --camps` (three camps, zoomed on them). Shots in `build/shots/d2t6_*.png`.
+- Results: `--only=unit_models` `TESTS passed=13 failed=0`; `--only=map_view` `TESTS passed=9 failed=0`;
+  `--only=icons` `TESTS passed=4 failed=0`.
+
+Review (main session): camps were small beside a town; `CAMP_SCALE` 2.0 draws them twice the size (banner kept).
+
 ## Task 7: Screens
 
 ## Task 8: Numbers, docs, close

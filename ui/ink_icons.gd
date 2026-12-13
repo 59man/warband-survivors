@@ -56,7 +56,11 @@ const KINDS: Array[String] = [
 	"pierce",
 	"up",
 	"down",
+	"armour",
+	"trinket",
 ]
+## The picture of each hero gear slot (Heroes.SLOTS; phase D Part 2 Task 6).
+const SLOT_ICONS := { weapon = "sword", armour = "armour", helmet = "helm", shield = "shield", banner = "banner", trinket = "trinket" }
 const ORDERS: Array[String] = [
 	"hold",
 	"follow",
@@ -222,6 +226,16 @@ static func draw(ci: CanvasItem, rect: Rect2, kind: String, colour := Ink.INK, s
 			var col := Color("#3a5a1e") if kind == "up" else Ink.BLOOD
 			ln.call([p.call(0.5, 0.5 - dir * 0.36), p.call(0.5, 0.5 + dir * 0.3)], col, W + 1.6)
 			ln.call([p.call(0.24, 0.5 + dir * 0.04), p.call(0.5, 0.5 + dir * 0.34), p.call(0.76, 0.5 + dir * 0.04)], col, W + 1.6)
+		"armour": # a breastplate: a body shape with a centre ridge and two straps
+			poly.call(
+				[p.call(0.3, 0.08), p.call(0.7, 0.08), p.call(0.92, 0.26), p.call(0.8, 0.46), p.call(0.74, 0.92), p.call(0.26, 0.92), p.call(0.2, 0.46), p.call(0.08, 0.26)],
+				STEEL,
+			)
+			ln.call([p.call(0.5, 0.14), p.call(0.5, 0.86)], Ink.INK, 1.6)
+			ln.call([p.call(0.24, 0.5), p.call(0.76, 0.5)], Ink.INK, 1.6)
+		"trinket": # a ring with a gem
+			Ink.ring(ci, p.call(0.5, 0.62), 0.26 * s, GOLD, W + 0.6, seed)
+			poly.call([p.call(0.5, 0.06), p.call(0.64, 0.24), p.call(0.5, 0.38), p.call(0.36, 0.24)], Ink.BLOOD)
 		"crown":
 			poly.call(
 				[
