@@ -120,8 +120,8 @@ func _walk(key: String) -> Array:
 
 func test_unit_value_is_hire_plus_the_promotions_on_the_path() -> void:
 	for k: String in GameData.UNITS:
-		if GameData.UNITS[k].get("structure", false) or k == "hero" or GameData.UNITS[k].get("summoned", false):
-			continue # a summoned troop is never hired, so it has no value
+		if GameData.UNITS[k].get("structure", false) or GameData.UNITS[k].cls == "hero" or GameData.UNITS[k].get("summoned", false):
+			continue # a summoned troop is never hired, so it has no value; a hero type is not hired by price
 		var w := _walk(k)
 		T.eq(Campaign.unit_value(k), w[0] + w[1], k + " is worth its hire plus its steps")
 		T.ok(Campaign.unit_value(k) > 0, k + " is worth something")

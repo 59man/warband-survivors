@@ -59,7 +59,7 @@ func test_rows_for_every_unit_key_have_every_field() -> void:
 		if GameData.UNITS[k].get("structure", false):
 			continue
 		for l: String in LABELS:
-			if k == "hero" and l == "Alive / start":
+			if GameData.UNITS[k].cls == "hero" and l == "Alive / start":
 				continue
 			if GameData.UNITS[k].has("spell") and l in ["Pierce", "Charge"]:
 				continue # a spell passes armour and the class counters

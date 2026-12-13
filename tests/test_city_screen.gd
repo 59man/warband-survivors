@@ -666,7 +666,7 @@ func test_cards_fit_with_every_troop_at_a_full_regiment() -> void: # men/full at
 	var gar := { }
 	var army := { }
 	for k: String in GameData.UNITS:
-		if k != "hero" and GameData.UNITS[k].has("icon"): # not the Captain, the gate or the towers (they have no icon)
+		if GameData.UNITS[k].cls != "hero" and GameData.UNITS[k].has("icon"): # not a hero type, the gate or the towers (they have no icon)
 			types.append(k)
 			gar[k] = Regiments.size_of(k)
 			army[k] = Regiments.size_of(k)
