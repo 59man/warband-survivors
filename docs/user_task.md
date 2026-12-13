@@ -14,11 +14,13 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
-## 33. Bug: the hero drops onto the gate when he walks the wall over it (owner, 2026-12-13): phase D2 Task 10
+## 33. Bug: the hero steered with WASD moves badly on the walls and the stairs (owner, 2026-12-13): phase D2 Task 10
 
 His words: "also note that hero still cannot get on the walls which is incorrect, so as a bug", then corrected: "sorry
 it works but there is error / bug when moving on the gate wall the hero swoops down on the gate and then back up".
 So the hero gets on the wall; walking along the wall-top across the gate he drops down to the gate and climbs back.
+Then: "it works pretty badly, the movement on the walls and down with the hero", when he steers the hero himself with
+the WASD keys: slow or stuck at the stair doors (up and down), and the hero jumps or floats between heights.
 
 ## 32. Battle controls notes (owner, 2026-12-13): being built as phase D2 Task 9
 

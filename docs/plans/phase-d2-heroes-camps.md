@@ -303,14 +303,20 @@ the same change. Mouse and keyboard only.
   `--only=battle`, `--only=help` pass; the battle shot `--shot=build/shots/battle` shows the route line (look at it).
 - [ ] **Step 5:** notes, commit.
 
-### Task 10: Bug, the hero drops onto the gate walking the wall-top over it (owner 2026-12-13, task 33)
+### Task 10: Bug, the hero steered with WASD on the walls and stairs (owner 2026-12-13, task 33)
 
 **Files:** found by the investigation (likely the wall-top / gate block test in `sim/battle_sim.gd` (`on_wall`,
 `_on_wall_block`, the wall-top height of the gate section) or the height the view gives him in `view/battle_view.gd`
 (`ground height incl. wall-tops`)); test in `tests/test_stairs.gd`.
 
-Runs after Task 9 (same files). Use superpowers:systematic-debugging. The hero gets on the wall (owner: "it works");
-the bug: walking along the wall-top across the gate he swoops down onto the gate and back up. Reproduce: a siege
+Runs after Task 9 (same files). Use superpowers:systematic-debugging. The hero gets on the wall (owner: "it works"),
+but steering him by hand with the WASD keys works badly (owner): (1) walking the wall-top across the gate he swoops
+down onto the gate and back up; (2) he is slow or stuck at the stair doors going up and down; (3) he jumps or floats
+between heights. Drive him through the real WASD input path (the person's hero steering in `game/battle.gd`, step by
+step in the sim) along the wall-top, across the gate, into a door, up, down and off again; log each step's position,
+`on_wall`, `stair` and the view height. Each fault gets its own failing test and a fix at its cause: the door entry
+should start once he stands in the door's spot and the ride take `STAIR_TIME`, the height must change only during a
+ride (a smooth climb, never a pop), and the wall-top must hold him over the gate section. Reproduce: a siege
 defender's hero on the wall-top on one side of the gate, ordered to a wall place on the other side; record his
 `on_wall` state and the height the view gives him each step. Check the same for troops on the wall and for every
 Task 1 hero type (`cls = "hero"`). Find whether the sim takes him off the wall (the gate section not counted as
