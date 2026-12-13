@@ -131,3 +131,27 @@ func test_river_ribbon_faces_up() -> void:
 		var verts: PackedVector3Array = mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
 		var n := (verts[1] - verts[0]).cross(verts[2] - verts[0])
 		T.ok(n.y < 0.0, "ribbon %d winds to face the camera above" % s)
+
+
+## Phase D Part 2 Task 6: camps are drawn (more tents with strength, marks only when sized up), read the fog, and
+## a second set replaces the first without piling materials into the fog list.
+func test_camps_drawn_and_fogged() -> void:
+	var a := Vector2i(10, 10)
+	var b := Vector2i(14, 12)
+	var camps: Array[Dictionary] = [{ id = 1, cell = a, strength = 3 }, { id = 2, cell = b, strength = 0 }]
+	view.set_camps(camps)
+	var root := view.get_node("Camps")
+	T.eq(root.get_child_count(), 2, "one node per camp")
+	var strong: Node3D = root.get_child(0)
+	var weak: Node3D = root.get_child(1)
+	T.ok(strong.get_child_count() > weak.get_child_count(), "a strong camp has more tents and marks than a weak one")
+	var mat := (strong.get_child(0) as MeshInstance3D).material_override as ShaderMaterial
+	T.ok(mat != null and view.fog_materials().has(mat), "the tents read the fog")
+	T.eq(mat.get_shader_parameter(&"fog_texture"), view.fog_texture, "and have its texture")
+	var before := view.fog_materials().size()
+	view.set_camps(camps)
+	T.eq(view.fog_materials().size(), before, "a second set does not pile materials up")
+	T.eq(view.get_node("Camps").get_child_count(), 2, "and replaces the first")
+	view.set_camps([] as Array[Dictionary])
+	T.eq(view.get_node("Camps").get_child_count(), 0, "no camps, none drawn")
+
