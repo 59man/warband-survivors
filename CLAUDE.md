@@ -130,6 +130,12 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
 
 ## Agents (subagents building a task)
 
+Speed up the work with OpenCode and subagents (owner, 2026-12-10 and 2026-12-13). Every plan task's code is written
+first by `oc-agent` (OpenCode on OpenRouter: `oc-agent -d <worktree> -f <brief>`; one run at a time, parallel runs hang),
+from a brief that copies the task text verbatim. The main session plans, reviews the diff, fixes what it left and runs
+the selfcheck. Reviews, broad searches and finishing work go to the cheapest fitting `tier-*` agent. While one task
+runs, prepare the next brief, review the last diff, or write docs: never sit idle on the critical path.
+
 Agents stalled for hours on 2026-11-20 and 2026-11-22 waiting for test runs that had already ended. Every brief follows this:
 - **While working, run only your own tests:** `godot --headless --path . -s tests/run.gd -- --only=<file part>` (minutes, fits
   in one Bash call of 600000 ms). The full self-check runs once at the end of the task.
