@@ -14,6 +14,22 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
+## 31. Play the living map (phase D Part 1)
+
+- [ ] Played
+
+Run `tools/play.sh` on `main` (it imports first) and start a new campaign (try small, then large). Try: click an army,
+click the land to see the march (green this turn, red after) and click again to go; cross a river at a bridge or a
+ford; click a foe army you can see to attack it; watch the fog (dark never seen, grey seen before, clear in sight) and
+how the computer factions explore; fight a battle and check its ground matches the cell (forest, hills, marsh, river).
+Write what feels slow, unclear, too far or too close, or ugly on the 3D map.
+
+Things measured that you should judge by playing (Claude, 2026-12-11):
+- The computer knows only what it has seen: it weighs a town by what it last saw and forgets an army after 2 turns out
+  of sight. Say if it feels blind or still too clever.
+- Sieges lift after 4 rounds without a result; small maps carry 7 towns. Say if campaigns now drag or rush.
+- The 3D map frame rate on a large map is not measured on your machine yet: `tools/perf_game.sh` adds a map pass.
+
 ## 30. Play regiments (phase E)
 
 - [ ] Played
