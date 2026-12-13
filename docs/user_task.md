@@ -14,6 +14,12 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
+## 33. Bug: the hero still cannot get on the walls (owner, 2026-12-13): phase D2 Task 10
+
+His words: "also note that hero still cannot get on the walls which is incorrect, so as a bug". The rules say he can
+(`GameData.STAIR_GROUPS` / `CLIMB_GROUPS` include the hero: a defender's Captain takes the stair doors on a wall
+order, an attacker's climbs ladders); `tests/test_stairs.gd` passes, so the real input path differs from the tests.
+
 ## 32. Battle controls notes (owner, 2026-12-13): being built as phase D2 Task 9
 
 His words: "when pressing space it should not change the camera view / how far is it from battlefield; when double
