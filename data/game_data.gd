@@ -1377,19 +1377,6 @@ static func _by_class(field: String) -> Dictionary:
 	return out
 
 
-## The control groups at the start, slot to group (each class at its CLASSES `slot`, "all" at GROUP_ALL_SLOT), in slot order.
-static func default_slots() -> Dictionary:
-	var by := { GROUP_ALL_SLOT: "all" }
-	for c: String in CLASSES:
-		by[CLASSES[c].slot] = c
-	var out := { }
-	var slots := by.keys()
-	slots.sort()
-	for k: int in slots:
-		out[k] = by[k]
-	return out
-
-
 static func _group_names() -> Dictionary:
 	var out := _by_class("name").duplicate()
 	out["all"] = "All groups"
@@ -1578,8 +1565,8 @@ const DEPLOY_WALL_GAP := 20.0
 ## The groups that take orders are the classes; the hero belongs to none. name: the group's name. place: where the
 ## computer stands the class (SideAI): "front" the line, "back" behind it (shooting), "flank" the riders' wings, "rear"
 ## behind the back; behind: metres it stands behind its place's point (default 0). offset: metres along the facing from
-## the hero when following (negative = behind); flank: split left and right of the other groups. slot: its control group
-## at the start (Battle.group_slots; GROUP_ALL_SLOT is every group). post: a siege defender's start post (DEFAULT_POSTS).
+## the hero when following (negative = behind); flank: split left and right of the other groups.
+## post: a siege defender's start post (DEFAULT_POSTS).
 ## walls: may stand on the wall-tops (WALL_GROUPS, STAIR_GROUPS); climbs: climbs ladders (CLIMB_GROUPS); gate_first: a besieger's
 ## troop of the class under Charge goes for the standing gate before any foe (BattleSim._think, Ruling 12). The old three
 ## come first: every loop over GROUPS keeps their order.
@@ -1590,7 +1577,6 @@ const CLASSES := {
 		impact = 0.25, # charge impact weight (Ruling 7)
 		place = "front",
 		offset = 3.5,
-		slot = 1,
 		post = "gate",
 		walls = true,
 		climbs = true,
@@ -1601,7 +1587,6 @@ const CLASSES := {
 		impact = 0.0, # charge impact weight (Ruling 7)
 		place = "back",
 		offset = -3.0,
-		slot = 2,
 		post = "walls",
 		walls = true,
 	},
@@ -1612,7 +1597,6 @@ const CLASSES := {
 		place = "flank",
 		offset = 0.0,
 		flank = true,
-		slot = 3,
 		post = "keep",
 	},
 	"mage": {
@@ -1622,7 +1606,6 @@ const CLASSES := {
 		place = "back",
 		behind = AI_MAGE_BEHIND,
 		offset = -7.0,
-		slot = 5,
 		post = "walls",
 		walls = true,
 	},
@@ -1633,7 +1616,6 @@ const CLASSES := {
 		place = "rear",
 		behind = AI_SIEGE_BEHIND,
 		offset = -12.0,
-		slot = 6,
 		post = "keep",
 		gate_first = true,
 	},
@@ -1649,7 +1631,8 @@ const IMPACT_DMG := 2.0 # extra damage of a full-speed charge blow, times dmg x 
 const IMPACT_MIN := 1.5 # m/s below which a blow has no impact
 const WALK_MULT := 0.6 # a walking band marches at its slowest man's speed x this; a running one (bands[b].run) at full speed
 const BAND_GAP := 3.0 # m between regiments standing side by side in one order (Formations.lay_bands)
-const GROUP_ALL_SLOT := 4 # the control group of every class
+const FACE_GAP := 10.0 # m from the foe's nearest man a regiment stands when told to face him (BattleSim.face, Ctrl + right click)
+const ROUTE_STEP := 6.0 # m between the points of a drawn route (Battle.route_points, Ctrl + right drag)
 ## Built from CLASSES (a const cannot call a function): the class keys in order, and each group's name ("all": every group).
 static var GROUPS: Array = _classes_with("")
 static var GROUP_NAMES: Dictionary = _group_names()

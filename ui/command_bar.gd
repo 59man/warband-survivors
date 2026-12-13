@@ -29,6 +29,7 @@ const MAX_ROWS := 3
 const HEAD_H := 26.0 # a box's heading, above its cards
 const HEAD_FONT := 18
 const WAIT := -1 # the box key of the waiting regiments
+const UNGROUPED := 0 # the box key of the regiments in no saved group (phase D2 Task 9)
 const MAX_WAITING := 10 # ponytail: waiting cards shown (the heading says how many wait); a scroll if 10 is ever too few
 
 
@@ -329,9 +330,13 @@ func refresh(groups: Array[Dictionary], waiting: Array[Dictionary] = [], can_mov
 			tip = "Regiments that march in once there is room on the field"
 		else:
 			var g: Dictionary = groups.filter(func(x: Dictionary) -> bool: return x.slot == k)[0]
-			label = "%d %s" % [k, g.name]
-			var key := UiTheme.key_name(Controls.SELECT[k - 1])
-			tip = "%s: %d men (%s selects, Ctrl+%s saves the selection here; Shift+click adds)" % [g.name, g.men, key, key]
+			if k == UNGROUPED:
+				label = g.name
+				tip = "Regiments in no group: select one, then Ctrl + a number saves the selection as that group"
+			else:
+				label = "%d %s" % [k, g.name]
+				var key := UiTheme.key_name(Controls.SELECT[k - 1])
+				tip = "%s: %d men (%s selects, Ctrl+%s saves the selection here; Shift+click adds)" % [g.name, g.men, key, key]
 			head.selected = g.selected
 		head.text = label if frame.size.x >= 100.0 else label.get_slice(" ", 0)
 		head.tooltip_text = tip
@@ -362,12 +367,12 @@ func _wait_card(i: int) -> WaitCard:
 	return _waits[i]
 
 
-## The heading of box `k` (a slot, or WAIT), made on first use. Only a slot's heading takes clicks.
+## The heading of box `k` (a slot, UNGROUPED or WAIT), made on first use. Only a slot's heading takes clicks.
 func head_for(k: int) -> GroupHead:
 	if not _heads.has(k):
 		var h := GroupHead.new()
 		h.visible = false # refresh shows the boxes that have cards
-		if k == WAIT:
+		if k == WAIT or k == UNGROUPED:
 			h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		else:
 			h.pressed.connect(func() -> void: group_pressed.emit(k, h.shift))

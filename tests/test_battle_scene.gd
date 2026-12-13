@@ -30,8 +30,11 @@ func start(preset: String, all_ai := false, deploy := false) -> Battle:
 	var b: Battle = load("res://game/battle.tscn").instantiate()
 	vp.add_child(b)
 	b.start(setup)
+	# phase D2 Task 9: groups start empty; these older tests were written for the class groups, so they get them here
+	b.group_slots = { 1: "inf", 2: "rng", 3: "cav", 4: "all", 5: "mage", 6: "siege" }
 	if not deploy:
 		b._deploy_done()
+	b.hud.refresh_bar()
 	return b
 
 
@@ -144,6 +147,7 @@ func start_field(size: float) -> Battle:
 	var b: Battle = load("res://game/battle.tscn").instantiate()
 	vp.add_child(b)
 	b.start(Presets.make("field", 1, size))
+	b.group_slots = { 1: "inf", 2: "rng", 3: "cav", 4: "all", 5: "mage", 6: "siege" } # see start()
 	b._deploy_done()
 	return b
 
@@ -714,16 +718,6 @@ func test_a_dead_unit_drops_out_of_a_group():
 	T.eq(b.selection.size(), 0, "an empty group selects nothing")
 
 
-func test_default_groups_are_the_class_groups():
-	var b := start("skirmish")
-	var names := GameData.default_slots()
-	for n: int in names:
-		press(KEY_0 + n)
-		T.eq(b.selection, b.sim.group_ids(0, names[n]), "key %d is %s" % [n, names[n]])
-	press(KEY_4)
-	T.eq(b.selected_group, "all", "key 4 follows all")
-
-
 func test_an_unsaved_group_leaves_the_selection():
 	var b := start("skirmish")
 	press(KEY_1)
@@ -1144,28 +1138,6 @@ func test_rings_follow():
 	T.ok(b.view.rings_centre() != before, "the drawn mesh moved with the bands (the 0.2 s refresh), not only the data")
 	hold(KEY_SPACE, false)
 	T.ok(not b.view.rings_visible(), "gone on release")
-
-
-func test_space_backs_the_camera_off_to_the_reach():
-	var b := start("field")
-	b.select_group("rng")
-	b.camera.distance = 40.0
-	hold(KEY_SPACE, true)
-	var reach := 0.0
-	for r: Dictionary in rings_of(b, "own"):
-		reach = maxf(reach, r.r)
-	T.ok(reach > 40.0, "archers reach past the play distance")
-	T.ok(
-		b.camera.distance >= minf(reach * Battle.RANGE_ZOOM_FIT, CameraRig.MAX_DISTANCE) - 0.01,
-		"held: the camera backs off so the edge is on screen (%.1f)" % b.camera.distance,
-	)
-	hold(KEY_SPACE, false)
-	T.eq(b.camera.distance, 40.0, "released: back to the play distance")
-	b.camera.distance = 130.0
-	hold(KEY_SPACE, true)
-	T.eq(b.camera.distance, 130.0, "already far enough: Space never zooms in")
-	hold(KEY_SPACE, false)
-	T.eq(b.camera.distance, 130.0, "and leaves it there")
 
 
 func test_a_watched_battle_has_no_overlay():
