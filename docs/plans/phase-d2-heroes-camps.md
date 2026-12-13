@@ -303,6 +303,22 @@ the same change. Mouse and keyboard only.
   `--only=battle`, `--only=help` pass; the battle shot `--shot=build/shots/battle` shows the route line (look at it).
 - [ ] **Step 5:** notes, commit.
 
+### Task 10: Bug, the hero cannot get on the walls (owner 2026-12-13, `docs/user_task.md` task 33)
+
+**Files:** found by the investigation (likely `game/battle.gd` wall-order input, `sim/battle_sim.gd` `wall_order` /
+ladder climbing / `_think`); test `tests/test_stairs.gd` (or `tests/test_battle_controls.gd` for the input path).
+
+Runs after Task 9 (same files). Use superpowers:systematic-debugging: reproduce both cases through the real input path
+the person uses (`Battle` with a person's side, selection and a right click or right drag on the wall-top; and an
+attacker's hero walking to a placed ladder), for the Captain and for every Task 1 hero type (`cls = "hero"`). Find
+the root cause (`tests/test_stairs.gd` passes today, so the tests miss the path the person takes), write the failing
+test through that path, fix at the source, and check the other hero types too.
+
+- [ ] **Step 1:** reproduce, record what fails and why in the notes. **Step 2:** failing test. **Step 3:** fix.
+  **Step 4:** `--only=stairs`, `--only=ladder`, `--only=battle_controls`, `--only=siege` pass; a siege shot with the
+  hero on the wall (`tests/render_battle_shot.gd -- --preset=siege --watch --focus=200,80 --distance=70`), looked at.
+  **Step 5:** notes, commit.
+
 ### Task 8: Numbers, docs, close (main session)
 
 - [ ] Tune with the scripted campaign (seeds 1-3, each size): heroes reach level 3-5 by turn 60; each map's camps
