@@ -95,12 +95,6 @@ campaign and the shot scripts.
 
 ## Task 6: Models and the camp on the 3D map
 
-## Task 7: Screens
-
-## Task 8: Numbers, docs, close
-
-## Task 6 (hero models, camp view, icons)
-
 - `tools/blender/units.py`: five hero builders, `marshal`, `ranger` (Humans), `cairn_lord`, `pale_herald`, `grave_warden`
   (Dead), from the kit's parts (own helm, cloak, weapon; bigger scale), in `NO_VARIANTS`. Models
   `assets/models/<key>.glb` + `_ss.glb`. The five hero blocks' temporary `model = ...` lines in `data/game_data.gd` were
@@ -113,3 +107,9 @@ campaign and the shot scripts.
 - Shot script `tests/render_map3d_shot.gd --camps` (three camps, zoomed on them). Shots in `build/shots/d2t6_*.png`.
 - Results: `--only=unit_models` `TESTS passed=13 failed=0`; `--only=map_view` `TESTS passed=9 failed=0`;
   `--only=icons` `TESTS passed=4 failed=0`.
+
+Review (main session): camps were small beside a town; `CAMP_SCALE` 2.0 draws them twice the size (banner kept).
+
+## Task 7: Screens
+
+## Task 8: Numbers, docs, close

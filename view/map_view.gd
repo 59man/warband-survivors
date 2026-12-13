@@ -51,6 +51,7 @@ const PIN_HEIGHT := 13.0 # metres the army's banner stands
 const PIN_SIZE := 6.0
 const CAMP_TENT := Color("#3b342b") # a camp's tents
 const CAMP_MARK := Color("#8a2a22") # a camp's strength stakes
+const CAMP_SCALE := 2.0 # a camp drawn this many times its tents' size, so it reads beside a town
 const LABEL_HEIGHT := 16.0
 const TOWN_HEIGHT := { village = 11.0, town = 17.0, city = 23.0 } # metres a town model is scaled to
 const BANNER_HEIGHT := { village = 16.0, town = 22.0, city = 28.0 }
@@ -234,6 +235,7 @@ func set_camps(camps: Array[Dictionary]) -> void:
 		var centre := grid.centre(cell)
 		var root := Node3D.new()
 		root.position = Vector3(centre.x, ground_height(cell), centre.y)
+		root.scale = Vector3.ONE * CAMP_SCALE
 		var rng := _cell_rng(cell)
 		var tents := 2 + strength
 		for i in tents:
@@ -251,7 +253,7 @@ func set_camps(camps: Array[Dictionary]) -> void:
 			mi.material_override = mark_mat
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.add_child(mi)
-		root.add_child(_banner(CampaignData.CAMP_COLOUR, PIN_HEIGHT * 0.8, PIN_SIZE))
+		root.add_child(_banner(CampaignData.CAMP_COLOUR, PIN_HEIGHT * 0.8 / CAMP_SCALE, PIN_SIZE / CAMP_SCALE))
 		_camps_root.add_child(root)
 		_camp_nodes[int(c.get("id", -1))] = root
 
