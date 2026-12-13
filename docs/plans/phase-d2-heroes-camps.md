@@ -271,6 +271,38 @@ and camps" page), `docs/decisions.md` (gamepad deferred lines); tests `tests/tes
   card, level-up panel and a camp panel, looked at, readable at 1280 x 800.
 - [ ] **Step 5:** commit.
 
+### Task 9: Battle controls (owner notes 2026-12-13, `docs/user_task.md` task 32)
+
+**Files:** `game/battle.gd`, `game/controls.gd`, `view/camera_rig.gd`, `sim/battle_sim.gd` (orders only),
+`ui/battle_hud.gd` (help tables), `ui/command_bar.gd` (group headings), `data/game_data.gd` (`default_slots` goes),
+`docs/decisions.md` ("Gamepad deferred to phase 11" lines for the new mouse controls); tests create
+`tests/test_battle_controls.gd`, port `tests/test_groups.gd`, `tests/test_card_bar.gd`.
+
+**Interfaces:**
+- Produces: `BattleSim.move_route(side: int, ids: Array[int], points: PackedVector2Array, keep: bool) -> bool` (the
+  regiments walk the points in order; `keep` holds their places relative to each other instead of one new line);
+  `BattleSim.face(side: int, ids: Array[int], foe_band_key: int) -> bool` (move up to the foe band and stand in line
+  facing it at `GameData.FACE_GAP` metres, no charge); `Battle.group_slots` starts empty.
+- Consumes: today's `move` / `attack` / `line_slots` order path (`Battle.run_order`).
+
+Rules: Space (show_range) draws the range rings only and never moves or zooms the camera. A double left click on an
+own regiment (card or on the field) selects it and centres the camera on it (distance kept). Alt + right click moves
+keeping formation; Shift + right click appends a waypoint to the selected regiments' route (a plain right click
+replaces it); Ctrl + right drag draws a route (points every `GameData.ROUTE_STEP` metres, smoothed) the regiments
+follow; Ctrl + right click on a foe regiment is `face`. Waypoints and the drawn route show as a line on the ground
+while the regiments are selected. Control groups start empty every battle; Ctrl + N saves the selection as group N,
+N selects it; the card bar headings show only groups the person made, the rest under "Ungrouped". Help pages updated in
+the same change. Mouse and keyboard only.
+
+- [ ] **Step 1: Failing tests** (`tests/test_battle_controls.gd`): `test_space_keeps_camera` (distance and focus equal
+  before and after a Space press and release), `test_double_click_centres_camera`, `test_alt_keeps_formation`
+  (relative offsets of two regiments kept within 2 m at arrival), `test_shift_queues_waypoints` (passes each point in
+  order), `test_ctrl_drag_route_followed`, `test_ctrl_click_faces_foe` (stands within `FACE_GAP` + 3 m, facing within
+  15 degrees, no melee hit in 5 s), `test_groups_start_empty`, `test_ctrl_number_saves_group`.
+- [ ] **Step 2:** fail. **Step 3:** implement. **Step 4:** `--only=battle_controls`, `--only=groups`, `--only=card_bar`,
+  `--only=battle`, `--only=help` pass; the battle shot `--shot=build/shots/battle` shows the route line (look at it).
+- [ ] **Step 5:** notes, commit.
+
 ### Task 8: Numbers, docs, close (main session)
 
 - [ ] Tune with the scripted campaign (seeds 1-3, each size): heroes reach level 3-5 by turn 60; each map's camps
