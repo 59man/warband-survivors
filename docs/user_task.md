@@ -14,6 +14,17 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
+## 32. Battle controls notes (owner, 2026-12-13): being built as phase D2 Task 9
+
+His words: "when pressing space it should not change the camera view / how far is it from battlefield; when double
+clicking on unit the camera should move to the clicked unit; when clicking ctrl you should be able to customise the
+movement of unit like in total war attila - how should unit move to the selected area / to the selected target; no
+longer necessary 1,2,3 key categories, now the player can create their own custom keys by pressing ctrl plus the key,
+then the selected units will create a group."
+Answers: Ctrl orders: all four (draw the route, face the target, keep formation, waypoints); groups per battle only.
+Keys (Claude, Total War convention): Alt + right click keeps formation; Shift + right click adds a waypoint; Ctrl +
+right drag draws the route; Ctrl + right click on a foe moves up and stands facing it without charging.
+
 ## 31. Play the living map (phase D Part 1)
 
 - [ ] Played
