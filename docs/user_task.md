@@ -14,11 +14,11 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
-## 33. Bug: the hero still cannot get on the walls (owner, 2026-12-13): phase D2 Task 10
+## 33. Bug: the hero drops onto the gate when he walks the wall over it (owner, 2026-12-13): phase D2 Task 10
 
-His words: "also note that hero still cannot get on the walls which is incorrect, so as a bug". The rules say he can
-(`GameData.STAIR_GROUPS` / `CLIMB_GROUPS` include the hero: a defender's Captain takes the stair doors on a wall
-order, an attacker's climbs ladders); `tests/test_stairs.gd` passes, so the real input path differs from the tests.
+His words: "also note that hero still cannot get on the walls which is incorrect, so as a bug", then corrected: "sorry
+it works but there is error / bug when moving on the gate wall the hero swoops down on the gate and then back up".
+So the hero gets on the wall; walking along the wall-top across the gate he drops down to the gate and climbs back.
 
 ## 32. Battle controls notes (owner, 2026-12-13): being built as phase D2 Task 9
 
