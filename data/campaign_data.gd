@@ -60,6 +60,39 @@ const CAPTAIN_NAMES := {
 	],
 }
 const HERO_OUT_TURNS := 3 # a hero who falls in battle is back after this many turns
+## Heroes and their gear (phase D Part 2). HERO_XP[i]: experience to reach level i + 1, so the first at 0 and the level
+## cap the table's size; HERO_HIRE types are offered when an army is raised, HERO_OFFER skills on a level-up; HERO_PACK
+## is the spare items a hero's army carries; a hero-only army pays HERO_UPKEEP gold a turn (Campaign.upkeep).
+const HERO_XP := [0, 100, 250, 450, 700, 1000, 1400, 1900, 2500, 3200]
+const HERO_XP_PER_POWER := 0.000001 # experience per unit of the beaten side's AutoResolve strength (split by the winners' men; Task 3 goes over it, Task 8 tunes)
+const HERO_HIRE := 3 # hero types a raise-army screen offers
+const HERO_OFFER := 3 # skills a level-up offers
+const HERO_PACK := 4 # spare items an army's hero carries
+const HERO_UPKEEP := 2.0 # gold a turn for an army of a hero and no troops
+## Neutral camps (phase D Part 2, Task 4): per map size, how many are placed, the guards' total men (`strength`, [min, max]:
+## stronger farther from every home) and the cells kept free of a town (`gap`). `loot` is the odds each kind of loot is
+## rolled when the map is made: an item, gold (x the beaten camp's strength), experience and a recruit regiment.
+const CAMPS := {
+	"small": {
+		count = 3,
+		strength = [60, 140],
+		gap = 4,
+		loot = { item = 0.5, gold = 0.9, xp = 0.7, recruits = 0.3 },
+	},
+	"medium": {
+		count = 4,
+		strength = [80, 190],
+		gap = 4,
+		loot = { item = 0.55, gold = 0.9, xp = 0.75, recruits = 0.35 },
+	},
+	"large": {
+		count = 6,
+		strength = [100, 260],
+		gap = 5,
+		loot = { item = 0.6, gold = 0.95, xp = 0.8, recruits = 0.4 },
+	},
+}
+const CAMP_COLOUR := Color("#8c8c8c") # a camp's neutral grey (BattleSetup side colour)
 const LOOT_SHARE := 0.25 # the winner gets this share of the gold value of the loser's losses
 const AUTO_RESOLVE_ODDS := 3.0 # only the scripted campaign bot (tests/scripted_campaign.gd) calculates at this ratio of squared (Lanchester) strengths or better (3 is about 1.7 x the troops); the panel offers Auto-resolve always
 const AUTO_JITTER := 0.2 # a calculated battle's strength varies by up to this share
