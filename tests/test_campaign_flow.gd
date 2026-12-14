@@ -183,7 +183,6 @@ func test_a_result_is_applied_when_the_scene_comes_back() -> void:
 	T.ok(s.level_panel.pick(s.level_panel.offer()[0]), "the person picks a skill")
 	T.ok(not s.level_panel.is_open(), "the pick closes the level panel")
 	T.ok(s.flow_visible(), "the summary waits under it")
-	s.flow_a.grab_focus() # the level panel had the focus; the person's next key reaches Continue
 	_key(KEY_ENTER)
 	T.ok(not s.flow_visible(), "continue closes the summary")
 	T.eq(vp.gui_get_focus_owner(), s.map.map_control(), "and the map has the focus")

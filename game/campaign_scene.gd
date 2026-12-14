@@ -818,9 +818,11 @@ func _open_level_up(army: int) -> void:
 	level_panel.open(current, army)
 
 
-## A pick was made: offer the next hero with a pick waiting, or nothing (the summary stays under the panel).
+## A pick was made: offer the next hero with a pick waiting, or give the focus back to the summary under the panel.
 func _level_done() -> void:
 	_offer_level_up()
+	if not level_panel.is_open() and flow_visible():
+		flow_a.grab_focus()
 
 
 ## Slot labels from what is on disk now.
