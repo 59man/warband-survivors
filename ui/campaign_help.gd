@@ -77,9 +77,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## The help is five pages (the map, the map's fog and panel, the sieges, the town, the garrison), each short enough for the
-## panel at 1280x800. Keyboard keys and the mouse only (the pad comes in phase 11), built from the InputMap so it follows
-## the bindings.
+## The help is six pages (the map, the map's fog and panel, the sieges, the town, the garrison, the heroes and camps), each
+## short enough for the panel at 1280x800. Keyboard keys and the mouse only (the pad comes in phase 11), built from the
+## InputMap so it follows the bindings.
 static func pages() -> Array[String]:
 	var k := UiTheme.key_name
 	var t := "THE MAP\n"
@@ -176,7 +176,36 @@ static func pages() -> Array[String]:
 		k.call(&"city_panel"),
 		k.call(&"ui_cancel"),
 	]
-	return [map.strip_edges(), fog.strip_edges(), sieges.strip_edges(), town.strip_edges(), t.strip_edges()]
+	var heroes := "HEROES AND CAMPS\n"
+	heroes += "Every army is led by a hero: his type sets what he starts with, and his level, skills and gear add to him and his troops. Raising an army offers %d of your faction's hero types for %d gold in a city with barracks: pick one in the hire panel. An army of a hero and no troops is never disbanded: it marches and pays %d gold a turn.\n" % [
+		CampaignData.HERO_HIRE,
+		CampaignData.CAPTAIN_COST,
+		roundi(CampaignData.HERO_UPKEEP),
+	]
+	heroes += "A won battle gives the hero experience from the beaten side's strength (split by the winners' men); a loss gives none. Levels need %s experience, up to level %d, and each offers %d skills to pick one of; the computer picks its own at once. A pick that is waiting shows as a gold dot on his card and survives a save.\n" % [
+		", ".join(CampaignData.HERO_XP.map(str)),
+		CampaignData.HERO_XP.size(),
+		CampaignData.HERO_OFFER,
+	]
+	heroes += "A hero wears one item in each of the %d slots (%s) and carries up to %d more in his pack; an item won goes on if its slot is empty, else to the pack. Click a pack item to wear it (it swaps with the worn one), click a worn item to take it off, or drag one between a slot and the pack. What his type, skills and gear add (damage, health, armour, speed, morale, movement points, sight, upkeep, loot) is written in numbers on his card.\n" % [
+		Heroes.SLOTS.size(),
+		", ".join(Heroes.SLOTS),
+		CampaignData.HERO_PACK,
+	]
+	heroes += "Neutral camps guard a spot (a small map %d, a medium map %d, a large map %d) and never move. A faction sees a camp's guards and which kinds of loot it guards (gold, experience, an item, recruits) only after it has seen the cell, and the item it guards only after the camp is beaten. Order an army onto the camp's cell to fight its guards in the open: winning gives the loot (gold, experience, the item to the hero, recruits as new regiments while the army has room).\n" % [
+		CampaignData.CAMPS.small.count,
+		CampaignData.CAMPS.medium.count,
+		CampaignData.CAMPS.large.count,
+	]
+	heroes += "A hero whose army is wiped out escapes to the nearest own town that is not under siege with no troops, keeps his level and skills and loses his gear to the winner; with no such town he is lost.\n"
+	return [
+		map.strip_edges(),
+		fog.strip_edges(),
+		sieges.strip_edges(),
+		town.strip_edges(),
+		t.strip_edges(),
+		heroes.strip_edges(),
+	]
 
 
 static func footer() -> String:

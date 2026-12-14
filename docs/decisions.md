@@ -275,6 +275,13 @@ Mouse/keyboard-only controls added since:
   (control groups now start empty every battle, the rest of the cards are "Ungrouped"). All need a pointer and modifier keys:
   mouse and keyboard only. Space (rings) no longer moves the camera. Phase 11 needs a pad path: a modifier button for the
   waypoint, formation-keeping and face orders at the crosshair, a route as several crosshair points, and groups saved with a modifier + D-pad.
+- Heroes and camps screens, phase D2 Task 7 (2026-12-14): the town panel's "Raise an army" plate opens a hire panel of 2-3
+  hero-type cards, a click picks one (the army is raised with that hero); the map side panel's hero card (`HeroPanel`) shows
+  the level, xp bar, skill icons, the six gear slots and the pack, where a click or a drag moves an item between a slot and
+  the pack, and its "Level up" plate opens the level-up panel; the level-up panel (`LevelUpPanel`) shows 2-3 skill cards and a
+  click picks one; the map panel's camp section shows the guards as last seen. All are mouse-only. The cards and plates take
+  focus, so the pad's A presses them, but the drag, the hire panel and the camp panel need a pad path in phase 11 (a cursor
+  for the gear slots, and a button to confirm the level pick).
 
 ## Gameplay phases A and B (2026-11-16)
 

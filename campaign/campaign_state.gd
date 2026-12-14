@@ -12,6 +12,9 @@ extends RefCounted
 ##   {id, key, men}, phase E: men of one troop key, at most Regiments.size_of), cell, points (movement points left this
 ##   turn), target (Vector2i, Campaign.NO_CELL = none), target_army (id, -1 = none)}.
 ## next_regiment: the id the next new regiment gets (ids are unique over every army and garrison).
+## camps: the neutral camps (phase D Part 2 Task 4), {id, cell, regiments ({id, key, men}), loot, beaten}: built from the
+##   map's `camps` on a new campaign and never moved. known_camps: per faction, a camp index to Campaign.camp_seen as last
+##   in sight (Campaign.update_sight), like known_cities.
 ## seen / known_cities / last_seen: the fog of war per faction (Campaign.update_sight; phase D Task 4).
 ## map: the fixed CampaignData.MAP for now (nodes with pos / city / ground, roads, seed); a save from before it existed loads
 ##   with it, because a missing key keeps this default.
@@ -30,11 +33,14 @@ var map: Dictionary = CampaignData.MAP.duplicate(true)
 var pending_battle := { }
 var move_log: Array[Dictionary] = [] # {army, faction, cells, end}: the walks since the last take_moves, for the view only (never saved)
 ## Fog of war (phase D Task 4), one entry per faction: `seen` has one byte per grid cell (1 = seen before),
-## `known_cities` maps a city index to Campaign.city_seen as last in sight, and `last_seen` maps a foe army id to
-## Campaign.army_seen as last in sight. Filled and refreshed by Campaign.update_sight.
+## `known_cities` maps a city index to Campaign.city_seen as last in sight, `known_camps` a camp index to Campaign.camp_seen,
+## and `last_seen` maps a foe army id to Campaign.army_seen as last in sight. Filled and refreshed by Campaign.update_sight.
 var seen: Array[PackedByteArray] = []
 var known_cities: Array[Dictionary] = []
+var known_camps: Array[Dictionary] = []
 var last_seen: Array[Dictionary] = []
+## The neutral camps (phase D Part 2 Task 4): {id, cell, regiments, loot, beaten}. Built from the map on a new campaign.
+var camps: Array[Dictionary] = []
 
 
 ## A new campaign from CampaignData.START.
@@ -130,6 +136,21 @@ func _champion_of(a: Dictionary) -> Dictionary:
 	return Heroes.new_record(type, name)
 
 
+## The neutral camps from a map's `camps` list (phase D Part 2 Task 4): {id, cell, regiments, loot, beaten}, the camps'
+## guards cut into new regiments. Called for a new campaign; a loaded save keeps its own camps.
+func add_camps(map: Dictionary) -> void:
+	for camp: Dictionary in map.get("camps", []):
+		camps.append(
+			{
+				id = camps.size(),
+				cell = camp.get("cell", Vector2i(-1, -1)),
+				regiments = new_regiments(camp.get("units", { })),
+				loot = (camp.get("loot", { }) as Dictionary).duplicate(true),
+				beaten = false,
+			}
+		)
+
+
 ## `counts` (unit key to men) as new regiments (Regiments.from_counts), each with the next free id.
 func new_regiments(counts: Dictionary) -> Array[Dictionary]:
 	var regs := Regiments.from_counts(counts)
@@ -167,6 +188,8 @@ static func from_dict(d: Dictionary) -> CampaignState:
 		if not (rec is Dictionary) or rec.is_empty():
 			a.champion = s._champion_of(a)
 			a.hero = a.champion.get("type", "")
+	if s.camps.is_empty() and s.map.has("camps"): # a save from before the camps: fill them from the map
+		s.add_camps(s.map)
 	return s
 
 

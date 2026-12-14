@@ -17,16 +17,19 @@ static func strength(units: Dictionary, hero: String) -> float:
 ## troops' hit points by 1 + AUTO_WALL_WEIGHT x wall_factor. Each of the attacker's rams takes AUTO_RAM_GATE of the
 ## counted gate (AUTO_RAM_GATE_MAX at most); each of its mangonels AUTO_MANGONEL_TOWER of the counted tower damage (all of it at
 ## most) and AUTO_MANGONEL_WALL of the wall's worth (all of it at most). A hungry side's whole dps is cut to GameData.HUNGRY_DMG.
-## Armour: each troop's and the hero's armour plus the side's `smithy`, against the other side's mean pierce.
+## Armour: each troop's and the hero's armour plus the side's `smithy` (and its hero `bonus.army_armour`), against the other side's mean pierce.
+## A hero's `army_dmg` multiplies the side's strength by (1 + AUTO_HERO_DMG x army_dmg) and `army_morale` by
+## (1 + AUTO_HERO_MORALE x army_morale) (phase D Part 2 Task 3; BattleSetup side `bonus`).
 ## `tune` is for tests/auto_resolve_fit.gd only: any of { weights (class weights), ram_gate, mangonel_tower, mangonel_wall, gate, tower, wall } in place of
 ## the data's AUTO_* values.
 static func side_strength(setup: BattleSetup, side: int, tune := { }) -> float:
 	var d: Dictionary = setup.sides[side]
+	var bonus: Dictionary = d.get("bonus", { })
 	var t := _totals(
 		d.units,
 		d.get("hero", ""),
 		_is_field(setup),
-		d.get("smithy", 0),
+		d.get("smithy", 0) + int(bonus.get("army_armour", 0)),
 		_pierce(setup.sides[1 - side].units, setup.sides[1 - side].get("hero", "")),
 		tune.get("weights", { }),
 	)
@@ -56,7 +59,13 @@ static func side_strength(setup: BattleSetup, side: int, tune := { }) -> float:
 		)
 	if d.get("hungry", false):
 		t.dps *= GameData.HUNGRY_DMG
-	return t.dps * t.hp
+	var s: float = t.dps * t.hp
+	if not bonus.is_empty(): # the hero's army effects on the calculated strength (phase D Part 2 Task 3)
+		s *= (
+			(1.0 + CampaignData.AUTO_HERO_DMG * float(bonus.get("army_dmg", 0.0)))
+			* (1.0 + CampaignData.AUTO_HERO_MORALE * float(bonus.get("army_morale", 0.0)))
+		)
+	return s
 
 
 ## How many rams are in `units`: engines that break walls (the Charger breaks walls too, but is no engine).

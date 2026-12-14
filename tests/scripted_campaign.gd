@@ -61,6 +61,9 @@ func _initialize() -> void:
 	var changes := 0
 	var taken := { } # faction -> cities it took (a neutral city entered counts)
 	var shared := 0 # rounds in which two hostile armies stood on one node that is not a city (a siege is such a node)
+	var hero_levels := { } # faction -> the highest level any of its heroes has reached (phase D Part 2 Task 5)
+	var camps_beaten := { } # faction -> the camps it beat
+	var camps_counted := { } # camp id -> true, so a camp is counted once
 	var owners_seen: Array[int] = []
 	for city in c.state.cities:
 		owners_seen.append(city.owner)
@@ -115,6 +118,8 @@ func _initialize() -> void:
 			result = "win" if c.state.factions[r.winner].controller == "human" else "loss"
 			break
 		if r.kind == "battle":
+			var camp := int(c.state.pending_battle.get("camp", -1))
+			var by := int(c.state.pending_battle.get("attacker_faction", -1))
 			if c.odds() >= CampaignData.AUTO_RESOLVE_ODDS:
 				c.auto_resolve()
 				calculated += 1
@@ -127,7 +132,12 @@ func _initialize() -> void:
 					sim.step()
 				c.apply_result(st, sim.result())
 				fought += 1
+			if camp >= 0 and by >= 0 and not camps_counted.has(camp) and c.state.camps[camp].get("beaten", false):
+				camps_counted[camp] = true # a won camp battle: credit the faction that ordered it
+				camps_beaten[by] = int(camps_beaten.get(by, 0)) + 1
+			_sample_heroes(c, hero_levels)
 		elif r.kind == "turn":
+			_sample_heroes(c, hero_levels)
 			if c.state.turn > max_turns:
 				break
 			if r.faction == 0 and c.state.turn % 10 == 0:
@@ -159,6 +169,15 @@ func _initialize() -> void:
 			seed, c.state.turn, result, fought + calculated, fought, calculated, ",".join(owners),
 			winner, changes, ",".join(took), ",".join(hired),
 		]
+	)
+	var levels: Array[String] = []
+	var camps: Array[String] = []
+	for f in c.state.factions.size():
+		levels.append("%s:%d" % [c.state.factions[f].key, int(hero_levels.get(f, 0))])
+		camps.append("%s:%d" % [c.state.factions[f].key, int(camps_beaten.get(f, 0))])
+	print(
+		"CAMPAIGN_HEROES seed=%d hero_levels=%s camps_beaten=%s (highest hero level, camps each faction beat)"
+		% [seed, ",".join(levels), ",".join(camps)]
 	)
 	var armies: Array[String] = []
 	var by30: Array[String] = []
@@ -234,6 +253,15 @@ func _sample_sieges(c: Campaign, seen: Dictionary, durs: Array[int]) -> void:
 		elif seen.has(ci):
 			durs.append(int(seen[ci]))
 			seen.erase(ci)
+
+
+## Records the highest hero level each faction has reached so far (a hero that later falls keeps its level on the record
+## while it lives; the line reports the best reached, phase D Part 2 Task 5).
+func _sample_heroes(c: Campaign, levels: Dictionary) -> void:
+	for a: Dictionary in c.state.armies:
+		var rec: Dictionary = a.get("champion", { })
+		if not rec.is_empty():
+			levels[a.faction] = maxi(int(levels.get(a.faction, 0)), int(rec.level))
 
 
 func _median_int(values: Array[int]) -> int:

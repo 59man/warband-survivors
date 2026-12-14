@@ -18,6 +18,8 @@ const CANDIDATES := 300 # best-candidate sampling: points tried per town
 const RIVER_STEP := 40.0 # distance between a river's points
 const RIVER_WOBBLE := 40.0 # a river swings at most this far sideways from its line
 const TRIES := 200 # attempts per map before it gives up
+const CAMP_MARGIN := 3 # cells a camp keeps inside the map rect
+const CAMP_TRIES := 400 # camp placements tried per camp before it takes what it has
 
 
 static func make(seed: int, size: String, factions: int) -> Dictionary:
@@ -26,7 +28,7 @@ static func make(seed: int, size: String, factions: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("map %d %s" % [seed, size])
 	for attempt in TRIES:
-		var m := _attempt(rng, spec, CampaignData.MAP_HOME_GAP[size], factions)
+		var m := _attempt(rng, spec, CampaignData.MAP_HOME_GAP[size], factions, CampaignData.CAMPS[size])
 		if not m.is_empty():
 			m.seed = seed
 			m.size = size
@@ -41,6 +43,7 @@ static func _attempt(
 	spec: Dictionary,
 	home_gap: int,
 	factions: int,
+	camps: Dictionary,
 ) -> Dictionary:
 	var rect := Rect2(Vector2.ZERO, spec.rect)
 	var rivers := _rivers(rng, rect, spec.rivers)
@@ -73,7 +76,127 @@ static func _attempt(
 		rivers = rivers,
 		features = [],
 		homes = homes,
+		camps = _camps(rng, rect, rivers, cities, homes, camps),
 	}
+
+
+## Neutral camps (phase D Part 2 Task 4): `camps.count` cells at least `camps.gap` cells (Chebyshev) from every town and
+## from each other and off the rivers, holding `camps.strength` men in all (the nearest to a home the least, the
+## farthest the most: stronger farther from homes) as 1 to 3 troop types of any faction's roster (even one kept out of
+## the campaign). Loot is rolled here, from `camps.loot` odds, so a save and the computer see the same.
+static func _camps(
+	rng: RandomNumberGenerator,
+	rect: Rect2,
+	rivers: Array,
+	cities: PackedVector2Array,
+	homes: Array[int],
+	camps: Dictionary,
+) -> Array:
+	var count: int = int(camps.count)
+	var gap: int = int(camps.gap)
+	var town_cells: Array[Vector2i] = []
+	for p: Vector2 in cities:
+		town_cells.append(_cell_of(p, rect))
+	var home_cells: Array[Vector2i] = []
+	for h: int in homes:
+		home_cells.append(_cell_of(cities[h], rect))
+	var w := ceili(rect.size.x / CampaignData.MAP_CELL)
+	var hgt := ceili(rect.size.y / CampaignData.MAP_CELL)
+	var cells: Array[Vector2i] = []
+	var tries := count * CAMP_TRIES
+	while cells.size() < count and tries > 0:
+		tries -= 1
+		var c := Vector2i(
+			rng.randi_range(CAMP_MARGIN, maxi(CAMP_MARGIN, w - 1 - CAMP_MARGIN)),
+			rng.randi_range(CAMP_MARGIN, maxi(CAMP_MARGIN, hgt - 1 - CAMP_MARGIN)),
+		)
+		if _within(c, town_cells, gap) or _within(c, cells, gap):
+			continue
+		var centre := rect.position + (Vector2(c) + Vector2(0.5, 0.5)) * CampaignData.MAP_CELL
+		if _river_dist(centre, rivers) < CampaignData.MAP_MIN_GAP:
+			continue
+		cells.append(c)
+	var dists: Array[int] = []
+	var dmin := 1 << 30
+	var dmax := -1
+	for c: Vector2i in cells:
+		var d := 1 << 30
+		for hc: Vector2i in home_cells:
+			d = mini(d, maxi(absi(c.x - hc.x), absi(c.y - hc.y)))
+		dists.append(d)
+		dmin = mini(dmin, d)
+		dmax = maxi(dmax, d)
+	var pool := _troop_pool()
+	var out: Array = []
+	for i in cells.size():
+		var t := 0.0 if dmax <= dmin else float(dists[i] - dmin) / float(dmax - dmin)
+		var men := maxi(roundi(lerpf(float(camps.strength[0]), float(camps.strength[1]), t)), 1)
+		out.append({ cell = cells[i], units = _guard_units(rng, pool, men), loot = _camp_loot(rng, camps, men, pool) })
+	return out
+
+
+## The map cell a map-unit point falls in (the same as MapGrid.cell_of, rect.position its origin).
+static func _cell_of(p: Vector2, rect: Rect2) -> Vector2i:
+	return Vector2i(
+		floori((p.x - rect.position.x) / CampaignData.MAP_CELL),
+		floori((p.y - rect.position.y) / CampaignData.MAP_CELL),
+	)
+
+
+## True when `c` is within `gap` cells (Chebyshev) of any cell in `cells`.
+static func _within(c: Vector2i, cells: Array[Vector2i], gap: int) -> bool:
+	for o: Vector2i in cells:
+		if maxi(absi(c.x - o.x), absi(c.y - o.y)) < gap:
+			return true
+	return false
+
+
+## Every troop key any faction hires (the classes in CLASSES, engines and summoned troops left out): a camp's guards
+## and recruits may be of any faction's roster, even one kept out of the campaign.
+static func _troop_pool() -> Array[String]:
+	var pool: Array[String] = []
+	for k: String in GameData.UNITS:
+		var u: Dictionary = GameData.UNITS[k]
+		if not GameData.CLASSES.has(u.get("cls", "")) or u.get("engine", false) or u.get("summoned", false):
+			continue
+		pool.append(k)
+	return pool
+
+
+## `men` guards as 1 to 3 distinct troop keys (any faction), split evenly, larger first.
+static func _guard_units(rng: RandomNumberGenerator, pool: Array[String], men: int) -> Dictionary:
+	var n := mini(rng.randi_range(1, 3), mini(pool.size(), men))
+	var avail := pool.duplicate()
+	var keys: Array[String] = []
+	for _i in n:
+		var at := rng.randi_range(0, avail.size() - 1)
+		keys.append(avail[at])
+		avail.remove_at(at)
+	var units := { }
+	var left := men
+	for i in keys.size():
+		var share := maxi(left / (keys.size() - i), 1)
+		units[keys[i]] = share
+		left -= share
+	return units
+
+
+## A camp's loot, rolled from `camps.loot` odds: gold (x CAMP_GOLD_PER_MEN men), experience (x CAMP_XP_PER_MEN), an item
+## (a random ITEMS key) and a recruit regiment (a full regiment of a random troop key). Kinds not rolled stay empty.
+static func _camp_loot(rng: RandomNumberGenerator, camps: Dictionary, men: int, pool: Array[String]) -> Dictionary:
+	var odds: Dictionary = camps.loot
+	var loot := { gold = 0, xp = 0, item = "", recruits = { } }
+	if rng.randf() < float(odds.get("gold", 0.0)):
+		loot.gold = roundi(men * CampaignData.CAMP_GOLD_PER_MEN)
+	if rng.randf() < float(odds.get("xp", 0.0)):
+		loot.xp = roundi(men * CampaignData.CAMP_XP_PER_MEN)
+	if rng.randf() < float(odds.get("item", 0.0)):
+		var items: Array = GameData.ITEMS.keys()
+		loot.item = String(items[rng.randi_range(0, items.size() - 1)])
+	if rng.randf() < float(odds.get("recruits", 0.0)):
+		var key: String = pool[rng.randi_range(0, pool.size() - 1)]
+		loot.recruits = { key = key, men = Regiments.size_of(key) }
+	return loot
 
 
 ## `count` rivers across the short way of the map (one river: either way, by seed), each in its own band, so they never

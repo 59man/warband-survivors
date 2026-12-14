@@ -92,6 +92,11 @@ const CAMPS := {
 	},
 }
 const CAMP_COLOUR := Color("#8c8c8c") # a camp's neutral grey (BattleSetup side colour)
+## Most regiments one army holds (phase D Part 2 Task 4): a camp's recruits beyond this are lost, and the winner's pack
+## drops its lowest item past HERO_PACK (Heroes.wear).
+const ARMY_LIMIT := 8
+const CAMP_GOLD_PER_MEN := 1.5 # gold a camp's loot is worth per guard (rolled at map time, x 1 + the hero's `loot`)
+const CAMP_XP_PER_MEN := 1.0 # experience a camp's loot gives per guard
 const LOOT_SHARE := 0.25 # the winner gets this share of the gold value of the loser's losses
 const AUTO_RESOLVE_ODDS := 3.0 # only the scripted campaign bot (tests/scripted_campaign.gd) calculates at this ratio of squared (Lanchester) strengths or better (3 is about 1.7 x the troops); the panel offers Auto-resolve always
 const AUTO_JITTER := 0.2 # a calculated battle's strength varies by up to this share
@@ -128,6 +133,11 @@ const AUTO_FIELD_CLASS_DPS := { "inf": 1.0, "rng": 6.0, "cav": 3.0, "mage": 1.0,
 const AUTO_FIELD_LOSS := 0.7 # a calculated field battle's winner loses the square law's share to this power (under 1: flatter, a close winner pays more) (phase E Task 11 re-fit, tests/auto_resolve_fit.gd: AUTO 22/24, HOLDOUT 29/32)
 const AUTO_MORALE_POWER := 0.0 # a field battle counts a troop's hit points (morale / MORALE.default) to this power (0: plain hit points; troops that break early count less, no morale in a siege) (phase E Task 11 re-fit, tests/auto_resolve_fit.gd: AUTO 22/24, HOLDOUT 29/32)
 const AUTO_ROUT_KEEP := 0.35 # a calculated field battle's loser keeps this share of its troops (rounded down) and retreats; fitted to the fought loser's surviving share (phase E Task 11 re-fit, tests/auto_resolve_fit.gd: AUTO 22/24, HOLDOUT 29/32)
+## Phase D Part 2 Task 3: a hero's army effects in a calculated battle. Its `army_dmg` multiplies the side's strength by
+## (1 + AUTO_HERO_DMG x army_dmg) and `army_morale` by (1 + AUTO_HERO_MORALE x army_morale); `army_armour` counts like the
+## smithy (added to every troop's armour, AutoResolve._totals). Task 8 tunes them.
+const AUTO_HERO_DMG := 1.0
+const AUTO_HERO_MORALE := 0.5
 const BATTLE_TERRAIN := 12 # terrain features around a siege (a field battle takes its node's GROUND instead)
 # What a field battle's ground is made of (MAP.nodes[].ground), see BattleSetup.ground_terrain: a few large features and smaller
 # copses beside them, never on a deploy strip, at most GROUND_MAX_FEATURES in all. `cover` is the share of the arena the features
@@ -534,4 +544,20 @@ const AI := {
 	## A besieger lifts the siege (and marches home, or storms if held ground blocks the retreat) once the siege has run
 	## this many rounds: no war stalls (phase D Task 8).
 	siege_max_turns = 4,
+	## Heroes and camps (phase D Part 2 Task 5). camp_worth: what each kind of loot a seen camp is known to guard is
+	## worth to the computer (CampaignAI.best_camp), on the scale of city_value; hire_weights: what the computer wants
+	## of a hero type's `start` effect (CampaignAI.pick_hire), an effect kind to its weight.
+	camp_worth = { gold = 0.5, xp = 0.6, item = 1.5, recruits = 1.0 },
+	hire_weights = {
+		hero_dmg = 1.0,
+		hero_hp = 1.0,
+		army_dmg = 2.0,
+		army_armour = 1.5,
+		army_speed = 1.0,
+		army_morale = 1.5,
+		points = 1.0,
+		sight = 1.0,
+		upkeep = 1.0,
+		loot = 1.0,
+	},
 }

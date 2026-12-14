@@ -1,7 +1,7 @@
 class_name MapGrid
 extends RefCounted
 ## The campaign land as square cells (phase D Task 1): each cell has a ground kind, a height in metres and flags for a
-## road, a river, a bridge, a ford and a town. Built from a map Dictionary every time (never saved): a generated map
+## road, a river, a bridge, a ford, a town and a camp. Built from a map Dictionary every time (never saved): a generated map
 ## (has `size`) gets noise land, a hand-made node map (CampaignData.MAP, no `size`) is rasterised from its nodes and
 ## roads. Paths are cheapest routes over the ground costs; a river is crossed only at a bridge or a ford.
 ##
@@ -12,6 +12,7 @@ const RIVER := 2
 const BRIDGE := 4
 const FORD := 8
 const TOWN := 16
+const CAMP := 32
 
 const DIAGONAL := 1.41421356237 # a diagonal step's share of a cell's cost
 const EDGE_PAD := 8 # cells of land around a hand-made map's nodes
@@ -185,6 +186,7 @@ func _generated(map: Dictionary) -> void:
 	rivers = _rasterise_rivers(map.get("rivers", []))
 	_roads(map)
 	_fords(map, rivers)
+	_camps(map)
 
 
 func _rasterised(map: Dictionary) -> void:
@@ -213,6 +215,15 @@ func _rasterised(map: Dictionary) -> void:
 		if String(n.get("ground", "")) == "river":
 			var f := flags[idx(cell_of(n.pos))]
 			flags[idx(cell_of(n.pos))] = (f | FORD | ROAD) & ~BRIDGE
+	_camps(map)
+
+
+## Marks the CAMP flag on every camp cell of `map` (a view reads it; the rules use Campaign.camp_at).
+func _camps(map: Dictionary) -> void:
+	for camp: Dictionary in map.get("camps", []):
+		var c: Vector2i = camp.get("cell", Vector2i(-1, -1))
+		if inside(c):
+			flags[idx(c)] = flags[idx(c)] | CAMP
 
 
 func _init_grid(rect: Rect2) -> void:

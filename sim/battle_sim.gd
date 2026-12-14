@@ -240,6 +240,9 @@ func _init(setup: BattleSetup) -> void:
 		s.title = d.get("name", "")
 		s.colour = d.get("colour", Color(0, 0, 0, 0))
 		s.smithy = d.get("smithy", 0)
+		s.bonus = d.get("bonus", { })
+		s.morale_keep = 1.0 - float(s.bonus.get("army_morale", 0.0))
+		s.abilities.assign(d.get("abilities", []))
 		sides.append(s)
 		var at: Vector2 = d.get("at", arena.get_center())
 		s.start = at
@@ -374,8 +377,17 @@ func spawn(key: String, side: int, pos: Vector2, band := -1) -> SimUnit:
 	var u := SimUnit.from_data(key, side, p, units.size())
 	if u.engine:
 		u.gate_mult *= _size # the gate's hp is the campaign's times the size, so one ram takes as long at every size
-	if not u.structure and side < sides.size(): # its side's smithy armours every troop and the Captain, not a gate or tower
-		u.armour += sides[side].smithy
+	if not u.structure and side < sides.size(): # its side's smithy and hero bonus armours every troop and the Captain, not a gate or tower
+		var bd: Dictionary = sides[side].bonus
+		u.armour += sides[side].smithy + int(bd.get("army_armour", 0))
+		if not bd.is_empty(): # the hero's effects, applied once at spawn (phase D Part 2 Task 3)
+			if u.cls == "hero":
+				u.max_hp *= 1.0 + float(bd.get("hero_hp", 0.0))
+				u.hp = u.max_hp
+				u.dmg *= 1.0 + float(bd.get("hero_dmg", 0.0))
+			else:
+				u.dmg *= 1.0 + float(bd.get("army_dmg", 0.0))
+				u.speed *= 1.0 + float(bd.get("army_speed", 0.0))
 	if nav != null and not u.structure and nav_for(side).is_blocked(p): # a gate stands in blocked ground on purpose
 		p = nav_for(side).nearest_free(p).clamp(
 			arena.position + Vector2(r, r),
@@ -1010,7 +1022,7 @@ func use_ability(side: int, k := 0) -> bool:
 	var s := sides[side]
 	if s.hero == null or s.hero.dead or ability_wait(side, k) > 0.0:
 		return false
-	var keys: Array = GameData.UNITS[s.hero.key].get("abilities", [])
+	var keys: Array = s.abilities if not s.abilities.is_empty() else GameData.UNITS[s.hero.key].get("abilities", [])
 	if k < 0 or k >= keys.size():
 		return false
 	var a: Dictionary = GameData.ABILITIES[keys[k]]
@@ -1830,7 +1842,7 @@ func _shake_band(side: int, b: int, by: float) -> void:
 	var bd: Dictionary = sides[side].bands[b]
 	if bd.max_morale <= 0.0 or bd.state == Morale.ROUTING or bd.state == Morale.SHATTERED:
 		return
-	_set_morale(side, b, bd.morale - by * GameData.MORALE.loss_scale)
+	_set_morale(side, b, bd.morale - by * GameData.MORALE.loss_scale * sides[side].morale_keep)
 
 
 ## Band `b`'s morale becomes `v` (clamped to 0 to its max) and its state follows: a fighting band breaks at 0

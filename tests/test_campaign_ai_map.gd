@@ -11,6 +11,8 @@ func _made() -> Campaign:
 	var c := Campaign.from_state(Campaign.generated(5, "medium", "humans", 3))
 	for f in c.state.factions.size():
 		_reveal(c, f)
+	for i in c.state.camps.size(): # this file is about towns; camps are Task 5's own tests (so a camp is never the target)
+		c.state.camps[i].beaten = true
 	return c
 
 

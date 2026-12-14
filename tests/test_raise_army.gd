@@ -298,6 +298,11 @@ func test_town_panel_raises_an_army() -> void:
 	T.ok(not s.army_picker().visible, "one army here: no picker")
 	_click(plate)
 	await _settle()
+	T.ok(s.hire_panel_open(), "the hire panel offers a hero")
+	var offer := s.hire_offer()
+	T.ok(offer.size() >= 2, "%d hero types" % offer.size())
+	_click(s.hire_card(offer[0]))
+	await _settle()
 	T.eq(c.state.factions[0].gold, 800, "paid")
 	var id: int = c.state.armies[-1].id
 	T.eq(s.shown_army(), id, "the strip shows the new army")

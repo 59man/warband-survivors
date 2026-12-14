@@ -327,3 +327,29 @@ func test_an_unseen_siege_is_not_shown() -> void:
 	var m := _map(c)
 	await _focus(m, VELLMOOR)
 	T.ok(not m.headings().has("Siege"), "the siege is not shown")
+
+
+## Phase D Part 2 Task 7: a camp's panel shows its guards and the kinds of loot it guards, and never the item it hides.
+func test_camp_panel_hides_item() -> void:
+	var c := Campaign.from_state(Campaign.generated(3, "small", "humans", 2))
+	var camp := -1
+	for i in c.state.camps.size():
+		if String(c.state.camps[i].get("loot", { }).get("item", "")) != "":
+			camp = i
+			break
+	T.ok(camp >= 0, "a camp guards an item")
+	c.state.known_camps[0][camp] = c.camp_seen(c.state.camps[camp]) # what update_sight stores when the cell is seen
+	var item := String(c.state.camps[camp].loot.item)
+	var m := _map(c)
+	m.focus_on_cell(c.state.camps[camp].cell)
+	await tree.process_frame
+	T.eq(m.headings(), PackedStringArray(["Camp"]), "the camp's own section")
+	var words := _words(m.find_child("Panel", true, false))
+	T.ok(words.contains("Camp"), "named a camp: " + words)
+	T.ok(words.contains("Loot:"), "it says what the camp guards: " + words)
+	for kind in ["gold", "xp", "item", "recruits"]:
+		if c.camp_seen(c.state.camps[camp]).loot_kinds.has(kind):
+			T.ok(words.contains(kind), "the %s kind is shown" % kind)
+	T.ok(not words.contains(item), "never the item's key: " + words)
+	T.ok(not words.contains(GameData.ITEMS[item].name), "never the item's name: " + words)
+
