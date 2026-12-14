@@ -2,7 +2,9 @@ class_name BattleSetup
 extends RefCounted
 ## What goes into a battle. Metres and seconds.
 ## terrain: {kind, pos, r}. sides: {faction, controller ("human"|"ai"), hero (unit key or ""), units (key to count), at; optional hungry (bool),
-## smithy (int: armour added to every troop and the hero, Campaign.armour); optional name and colour: what the side is called and
+## smithy (int: armour added to every troop and the hero, Campaign.armour); optional bonus (a hero's battle effects, phase D
+## Part 2 Task 3: {hero_hp, hero_dmg, army_dmg, army_armour, army_speed, army_morale}) and abilities (Array[String]: the hero
+## type's plus its skills' ABILITIES keys, BattleSim.use_ability); optional name and colour: what the side is called and
 ## drawn as when it is not its faction kind's (a campaign rival, an unclaimed city), absent in presets and quick battles;
 ## optional regiments: [{key, men, id}] (phase E; id the campaign regiment's, -1 none), used while they hold the men of
 ## `units` (regiments_of); without them the sim cuts `units` with Regiments.from_counts}.

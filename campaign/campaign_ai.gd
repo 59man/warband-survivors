@@ -40,6 +40,13 @@ static func take_turn(c: Campaign, faction: int) -> void:
 	_sortie(c, faction)
 
 
+## Phase D Part 2 Task 3: the skill a computer hero picks on a level-up. Stub: the first of its offer (Task 5 makes it
+## weighted by the hero type's `skill_weights`); "" when it has no level pending.
+static func pick_skill(c: Campaign, army: int) -> String:
+	var offer := c.level_offer(army)
+	return offer[0] if not offer.is_empty() else ""
+
+
 ## The order for one army this turn: answer a foe besieging an own city (attack it), else defend a threatened city or
 ## take the best known town (_plan), else explore (an army with nothing better to do), else the home guard goes to its
 ## muster. Everything is read through the fog (only towns and armies the faction knows).

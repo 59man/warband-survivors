@@ -128,6 +128,11 @@ const AUTO_FIELD_CLASS_DPS := { "inf": 1.0, "rng": 6.0, "cav": 3.0, "mage": 1.0,
 const AUTO_FIELD_LOSS := 0.7 # a calculated field battle's winner loses the square law's share to this power (under 1: flatter, a close winner pays more) (phase E Task 11 re-fit, tests/auto_resolve_fit.gd: AUTO 22/24, HOLDOUT 29/32)
 const AUTO_MORALE_POWER := 0.0 # a field battle counts a troop's hit points (morale / MORALE.default) to this power (0: plain hit points; troops that break early count less, no morale in a siege) (phase E Task 11 re-fit, tests/auto_resolve_fit.gd: AUTO 22/24, HOLDOUT 29/32)
 const AUTO_ROUT_KEEP := 0.35 # a calculated field battle's loser keeps this share of its troops (rounded down) and retreats; fitted to the fought loser's surviving share (phase E Task 11 re-fit, tests/auto_resolve_fit.gd: AUTO 22/24, HOLDOUT 29/32)
+## Phase D Part 2 Task 3: a hero's army effects in a calculated battle. Its `army_dmg` multiplies the side's strength by
+## (1 + AUTO_HERO_DMG x army_dmg) and `army_morale` by (1 + AUTO_HERO_MORALE x army_morale); `army_armour` counts like the
+## smithy (added to every troop's armour, AutoResolve._totals). Task 8 tunes them.
+const AUTO_HERO_DMG := 1.0
+const AUTO_HERO_MORALE := 0.5
 const BATTLE_TERRAIN := 12 # terrain features around a siege (a field battle takes its node's GROUND instead)
 # What a field battle's ground is made of (MAP.nodes[].ground), see BattleSetup.ground_terrain: a few large features and smaller
 # copses beside them, never on a deploy strip, at most GROUND_MAX_FEATURES in all. `cover` is the share of the arena the features

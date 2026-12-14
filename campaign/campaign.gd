@@ -1448,6 +1448,11 @@ func _siege_round() -> void:
 # ---- battles: the pending battle into a BattleSetup, a BattleResult back ----
 
 const NO_CAP := 1 << 30 # scale_units cap that never lowers the size
+## The effect keys a hero's record passes to a battle (BattleSetup side `bonus`); the campaign keys (`points`, `sight`,
+## `upkeep`, `loot`, `ability`) never reach the sim.
+const BATTLE_BONUS_KEYS: Array[String] = [
+	"hero_hp", "hero_dmg", "army_dmg", "army_armour", "army_speed", "army_morale",
+]
 
 
 ## The CampaignData.GROUND entry a field battle at `cell` is fought on: the most common MAP_TERRAIN `battle` over
@@ -1526,6 +1531,8 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 				regiments = regs, # with the campaign ids: the losses come back per regiment (apply_result)
 				at = Vector2.ZERO,
 				smithy = armour(p.faction),
+				bonus = _hero_bonus(p.champion),
+				abilities = _hero_abilities(p.champion),
 			}
 		)
 	st.holder = 1 if pb.kind != "siege" else -1 # a field battle: the army that stood on the node waits for the other
@@ -1551,6 +1558,32 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 		st.sides[0].at = Vector2(0.3 * st.arena.size.x, st.arena.size.y / 2.0)
 		st.sides[1].at = Vector2(0.7 * st.arena.size.x, st.arena.size.y / 2.0)
 	return st
+
+
+## The `army_*` and `hero_*` effect keys of a champion's record (BattleSetup side `bonus`); { } without a hero. The
+## campaign keys (`points`, `sight`, `upkeep`, `loot`, `ability`) stay in the campaign.
+func _hero_bonus(champion: Dictionary) -> Dictionary:
+	var out := { }
+	if champion.is_empty():
+		return out
+	var eff := Heroes.effect(champion)
+	for k: String in BATTLE_BONUS_KEYS:
+		if eff.has(k):
+			out[k] = eff[k]
+	return out
+
+
+## The ability keys a champion grants (BattleSetup side `abilities`): its type's `abilities` then the `ability` keys of its
+## skills and gear; [ ] without a hero (BattleSim.use_ability falls back to the hero block's own list).
+func _hero_abilities(champion: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	if champion.is_empty():
+		return out
+	for k: String in GameData.UNITS[champion.type].get("abilities", []):
+		out.append(k)
+	for k: String in Heroes.effect(champion).get("ability", []):
+		out.append(k)
+	return out
 
 
 ## The faction that attacks in the pending battle (in a sally the city's owner, whose armies may be none).
@@ -1594,8 +1627,9 @@ static func _merged(pools: Array) -> Dictionary:
 	return units
 
 
-## The two sides of the pending battle as campaign pieces: {faction (index), hero, hero_army (id), armies (ids),
-## pools (the regiment lists in the state, by reference; a siege defender's garrison is its last pool)}.
+## The two sides of the pending battle as campaign pieces: {faction (index), hero, hero_army (id), champion (the hero's
+## Heroes record, { } when none), armies (ids), pools (the regiment lists in the state, by reference; a siege defender's
+## garrison is its last pool)}.
 ## The hero is that of the first army that has one.
 func _battle_sides() -> Array[Dictionary]:
 	var pb := state.pending_battle
@@ -1605,6 +1639,7 @@ func _battle_sides() -> Array[Dictionary]:
 			faction = attacker_faction(),
 			hero = "",
 			hero_army = -1,
+			champion = { },
 			armies = attackers.duplicate(),
 			pools = [],
 		},
@@ -1612,6 +1647,7 @@ func _battle_sides() -> Array[Dictionary]:
 			faction = pb.defender_faction,
 			hero = "",
 			hero_army = -1,
+			champion = { },
 			armies = pb.defender_armies.duplicate(),
 			pools = [],
 		},
@@ -1623,6 +1659,7 @@ func _battle_sides() -> Array[Dictionary]:
 			if p.hero == "" and a.hero != "":
 				p.hero = a.hero
 				p.hero_army = id
+				p.champion = a.champion
 	if pb.kind == "siege":
 		out[1].pools.append(state.cities[pb.city].garrison_regiments)
 	elif pb.get("sally", false):
@@ -1637,13 +1674,16 @@ func _battle_sides() -> Array[Dictionary]:
 ## an army left with nobody (or a city's defenders when it is taken) calls Campaign.hero_escape: its hero goes home with
 ## no troops and his gear comes off. An assault won takes the city: owner changes,
 ## garrison and defending armies go (their troops count as lost), the attacker moves in. The winner gets LOOT_SHARE
-## of the gold value of the loser's losses. Returns {winner_faction (-1 = nobody), lost: [{key: n}, {key: n}],
+## of the gold value of the loser's losses. A won battle's heroes gain experience (`_award_heroes`): a level reached offers a
+## skill, a beaten hero's gear goes to the winning hero. Returns {winner_faction (-1 = nobody), lost: [{key: n}, {key: n}],
 ## regiments (per side {id, key, men (went in), lost} in order), city_taken, winner_side (0 attacks, -1 a draw; a neutral garrison's win is winner_faction -1 with side 1)}. After a field battle the loser's armies retreat (_retreat).
 func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 	var pb := state.pending_battle
 	var parts := _battle_sides()
 	# a siege is taken only by an attacker that keeps a man: with none left both sides' losses stand
 	var taken: bool = pb.kind == "siege" and r.winner == 0 and not r.survivors[0].is_empty()
+	# what the beaten side was worth, at campaign scale and before the losses land (phase D Part 2 Task 3)
+	var beaten_power := AutoResolve.side_strength(_base_setup(1.0, NO_CAP), 1 - r.winner) if r.winner >= 0 else 0.0
 	var lost: Array[Dictionary] = [{ }, { }]
 	var rows: Array = [[], []] # per side the regiments that went in, {id, key, men, lost} (phase E Task 16: the result cards)
 	for i in 2:
@@ -1685,11 +1725,12 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 		_drop_sight() # a city changed hands: the viewers changed
 		for id: int in parts[0].armies:
 			state.armies[army_index(id)].cell = pb.cell
+	var spoils: Array[String] = [] # the gear of beaten heroes, for the winner (phase D Part 2 Task 3)
 	for i in 2:
 		for id: int in parts[i].armies:
 			var a: Dictionary = state.armies[army_index(id)]
 			if (taken and i == 1) or a.regiments.is_empty():
-				hero_escape(id) # the hero goes home with no troops, or the army is removed
+				spoils.append_array(hero_escape(id)) # the hero goes home with no troops (his gear comes off), or the army is removed
 	if pb.kind == "field":
 		for i in 2: # the loser; in a draw (both sides routed off the field) every survivor, or two foes would stand on one node
 			if r.winner != i:
@@ -1700,9 +1741,99 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 		for key: String in lost[1 - r.winner]:
 			value += lost[1 - r.winner][key] * unit_value(key)
 		state.factions[winner_faction].gold += floori(value * CampaignData.LOOT_SHARE)
+	_award_heroes(parts, r.winner, beaten_power, spoils)
 	state.pending_battle = { }
 	_sync_sieges()
 	return { winner_faction = winner_faction, winner_side = r.winner, lost = lost, regiments = rows, city_taken = taken }
+
+
+## Phase D Part 2 Task 3: a won battle's experience and gear. Each winning army's hero gains HERO_XP_PER_POWER x the
+## beaten side's strength (`power`), split by the winners' men (equal shares when the winners have none); a level reached
+## adds to `champion.pending`. A human hero keeps its offer for the level-up panel (Campaign.level_offer), a computer hero
+## picks at once (CampaignAI.pick_skill). A beaten hero's gear (`spoils`) goes to the winning hero (Heroes.wear; no
+## winning hero, or a full pack, loses it).
+func _award_heroes(parts: Array[Dictionary], winner: int, power: float, spoils: Array[String]) -> void:
+	if winner < 0:
+		return
+	var armies: Array = parts[winner].armies
+	var men := 0
+	for id: int in armies:
+		var i := army_index(id)
+		if i >= 0:
+			men += Regiments.men(state.armies[i].regiments)
+	for id: int in armies:
+		var at := army_index(id)
+		if at < 0:
+			continue
+		var rec: Dictionary = state.armies[at].get("champion", { })
+		if rec.is_empty():
+			continue
+		var mine: float = float(Regiments.men(state.armies[at].regiments)) / men if men > 0 else 1.0 / maxi(armies.size(), 1)
+		_hero_xp(rec, CampaignData.HERO_XP_PER_POWER * power * mine)
+		if int(rec.get("pending", 0)) <= 0:
+			continue
+		if is_human(state.armies[at].faction):
+			level_offer(id) # draw and keep the offer, so it survives a save and is offered again (Review Focus 4)
+		else:
+			while int(rec.get("pending", 0)) > 0:
+				var key := CampaignAI.pick_skill(self, id)
+				if key == "" or not choose_skill(id, key):
+					break
+	if spoils.is_empty():
+		return
+	var hero_army: int = parts[winner].hero_army
+	var w := army_index(hero_army) if hero_army >= 0 else -1
+	var wrec: Dictionary = state.armies[w].get("champion", { }) if w >= 0 else { }
+	if wrec.is_empty():
+		return # a winner with no hero (a camp, a town's garrison): the gear is lost
+	for item: String in spoils:
+		Heroes.wear(wrec, item)
+
+
+## Adds `gain` experience to a champion record; every level the table reaches adds one to its pending picks.
+func _hero_xp(rec: Dictionary, gain: float) -> void:
+	if gain <= 0.0:
+		return
+	rec.xp = int(rec.get("xp", 0)) + roundi(gain)
+	var level := Heroes.level_for(int(rec.xp))
+	while int(rec.level) < level:
+		rec.level = int(rec.level) + 1
+		rec.pending = int(rec.get("pending", 0)) + 1
+
+
+## The skill keys army `army`'s hero may pick now (CampaignData.HERO_OFFER at most), [ ] when it has no level pending. The
+## offer is drawn once with the campaign's rng and kept on the record (`champion.offer`), so it survives a save and a
+## reopened panel shows the same choices (Review Focus 4).
+func level_offer(army: int) -> Array[String]:
+	var out: Array[String] = []
+	var i := army_index(army)
+	if i < 0:
+		return out
+	var rec: Dictionary = state.armies[i].get("champion", { })
+	if rec.is_empty() or int(rec.get("pending", 0)) <= 0:
+		return out
+	if not rec.has("offer") or (rec["offer"] as Array).is_empty():
+		rec["offer"] = Heroes.offer(rec, rng)
+		sync_rng()
+	out.assign(rec["offer"])
+	return out
+
+
+## The hero of army `army` picks skill `key` from its current offer (Campaign.level_offer): it is added to the record's
+## skills and one pending pick is spent. False when the army has no pending pick or `key` is not on offer.
+func choose_skill(army: int, key: String) -> bool:
+	var i := army_index(army)
+	if i < 0:
+		return false
+	var rec: Dictionary = state.armies[i].get("champion", { })
+	if rec.is_empty() or int(rec.get("pending", 0)) <= 0:
+		return false
+	if not key in level_offer(army):
+		return false
+	rec.skills.append(key)
+	rec.pending = int(rec.pending) - 1
+	rec.offer = [] # the next level (or the next pending pick) draws a fresh offer
+	return true
 
 
 ## The beaten armies of a field battle (both sides after a draw) that are still there go to their faction's rally city and have no moves left

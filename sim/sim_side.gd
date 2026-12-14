@@ -11,6 +11,14 @@ var controller: String
 var title := "" # the side's own name (BattleSetup side `name`); "" = name it by its faction kind
 var colour := Color(0, 0, 0, 0) # the side's own colour (side `colour`); alpha 0 = none, colour it by its faction kind
 var smithy := 0 # armour BattleSim.spawn adds to every troop and the hero of this side (BattleSetup side `smithy`)
+## The hero's battle effects (BattleSetup side `bonus`): `hero_hp` / `hero_dmg` on the hero's stats, `army_dmg` /
+## `army_speed` on every troop's stats, `army_armour` added like the smithy, `army_morale` as a share off the band's
+## morale loss (`morale_keep`). Empty = today's battle.
+var bonus := { }
+var morale_keep := 1.0 # the share of a band's morale loss this side takes (1 - army_morale; BattleSim._shake_band)
+## The hero's ability keys (BattleSetup side `abilities`: the type's plus its skills'); empty = the hero block's own list
+## (BattleSim.use_ability).
+var abilities: Array[String] = []
 var hero: SimUnit # null for a side without a hero
 ## band id to {order: BattleSim.Order, key: its troop key, rid: the campaign regiment id (-1 none), anchor: Vector2 (the
 ## middle of its first rank, marching to goal), facing: Vector2 (wheeling to goal_facing), goal, goal_facing, point (the

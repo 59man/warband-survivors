@@ -210,6 +210,60 @@ task), as are the shot scripts. The help page for the hero rules is Task 7 (`ui/
 
 ## Task 3: Bonuses in battle, xp and levels
 
+Done. A hero's skill and gear effects reach a battle (`BattleSetup` side `bonus` / `abilities`, applied once at spawn);
+a won battle's hero gains experience from the beaten side's strength, a level offers skills (the person picks in a panel,
+the computer picks at once); a beaten hero's gear goes to the winning hero.
+
+**What changed**
+
+- `sim/battle_setup.gd`: side keys `bonus` (a Dictionary of the `army_*` / `hero_*` effect keys) and `abilities`
+  (`Array[String]`, the hero type's plus its skills' `ABILITIES` keys). Both optional; absent = today's battle (the doc
+  comment names them).
+- `sim/sim_side.gd`: fields `bonus`, `morale_keep` (1 - `army_morale`) and `abilities`.
+- `sim/battle_sim.gd`: `_init` copies `bonus` / `abilities` onto the side and sets `morale_keep`; `spawn` applies `bonus`
+  once (like the smithy): `army_armour` added to every troop's and the hero's armour, `hero_hp` / `hero_dmg` on the hero's
+  stats, `army_dmg` / `army_speed` on each troop's; `use_ability` reads the side's `abilities` (the hero block's own list
+  when absent); `_shake_band` multiplies a band's morale loss by `morale_keep`.
+- `campaign/auto_resolve.gd`: `side_strength` adds `bonus.army_armour` to the smithy and multiplies the strength by
+  `(1 + AUTO_HERO_DMG x army_dmg) * (1 + AUTO_HERO_MORALE x army_morale)`.
+- `data/campaign_data.gd`: `AUTO_HERO_DMG` 1.0, `AUTO_HERO_MORALE` 0.5 (Task 8 tunes them).
+- `campaign/campaign.gd`: `_battle_sides` carries the hero's `champion`; `_base_setup` fills the side's `bonus`
+  (`_hero_bonus`) and `abilities` (`_hero_abilities`). `apply_result`: the beaten side's strength is taken at campaign
+  scale before the losses land (`_base_setup(1.0, NO_CAP)`); `_award_heroes` gives each winning army's hero
+  `HERO_XP_PER_POWER x power` split by the winners' men, adds each level reached to `champion.pending`, keeps a human
+  hero's offer (drawn once and stored) and makes a computer hero pick at once (`CampaignAI.pick_skill`); the gear of a
+  beaten hero (`hero_escape` returns it) goes to the winning hero through `Heroes.wear`. New `level_offer(army)` and
+  `choose_skill(army, key)`, plus `_hero_xp`.
+- `campaign/campaign_ai.gd`: `pick_skill(c, army)` stub (the first of the offer; Task 5 makes it weighted).
+
+**Differences from the plan**
+
+- The beaten side's strength is computed from a campaign-scale setup (`_base_setup(1.0, NO_CAP)`) rather than the battle's
+  own (scaled) setup, so experience does not depend on the battle size the person chose. The setup the result came from is
+  unchanged for the losses.
+- `level_offer` stores the offer on the record as `champion.offer` and `choose_skill` clears it, so a second pending pick
+  draws a fresh offer; `_award_heroes` draws and keeps the offer for a human hero at once, so it is stable even if the
+  level-up panel is never opened before a save (Review Focus 4).
+- No help or UI change: Task 7 owns the "Heroes and camps" page and the level-up panel (the plan's Task 3 Files list has
+  neither `ui/campaign_help.gd` nor a screen).
+
+**Tests whose meaning changed:** none. The existing parts were ported by Task 2; Task 3 adds two files.
+
+**Test result lines** (`godot --headless --path . -s tests/run.gd -- --only=<part>`)
+
+- `--only=hero` `TESTS passed=28 failed=0` (new `tests/test_hero_bonus.gd` 5, `tests/test_hero_levels.gd` 5)
+- `--only=battle` `TESTS passed=139 failed=0`
+- `--only=auto` `TESTS passed=18 failed=0`
+- `--only=campaign` `TESTS passed=179 failed=0`
+- `--only=armour` `TESTS passed=12 failed=0`
+- `--only=effects` `TESTS passed=14 failed=0`
+- Parse check (`--check-only -s`) of every changed file and both new tests: no errors.
+
+The auto-resolve check (`tests/auto_resolve_check.gd`, 8 shards in parallel, then the report) with heroes at level 1 and no
+gear (the check's setups carry no hero at all, so no `bonus`): the `AUTO` lines are unchanged from the phase E Task 11
+re-fit (recorded in `docs/decisions.md` "Heroes and camps (phase D Part 2)"). Not run here (the main session runs the full
+`tools/selfcheck_logged.sh` once per task): the whole suite and the scripted campaign.
+
 ## Task 4: Neutral camps
 
 ## Task 5: The computer
