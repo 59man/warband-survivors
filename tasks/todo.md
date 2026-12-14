@@ -4,6 +4,18 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 `docs/decisions.md`. The 2D prototype's history (v1 to v3) is in git before the `phase-0` merge.
 
 ## Handoff (updated after every task; owner says just "continue" in a new session)
+- **NOW (2026-12-15):** phase D2 finishing + phase 8 started (owner auto-approve: "continue even after that ... do the
+  design, implementation and then start the coding process"). State:
+  - `phase-d2` = all D2 tasks (d2-t8 fast-forwarded). Its selfcheck (`.claude/worktrees/phase-d2/build/sc_d2all.log`)
+    showed 1 FAIL (test_campaign_flow, level panel kept the focus), fixed on `d2-fix`.
+  - `d2-fix` (on phase-d2): `9d5171e` review findings (hero escape only when the army had men or lost; second ability
+    plate + key H; camp loot to the first army with a hero; empty camp marked beaten; empty level offer clears
+    pending) + `4026c43` focus back to the summary. NEXT: selfcheck on d2-fix, ff phase-d2, merge to main, --import,
+    owner task 34 "play heroes and camps", plan.md row D done. Tell owner: v8 saves cannot load (SAVE_VERSION 9).
+  - Phase 8: owner answers `docs/plans/phase-8-owner-answers.md` (3 rounds), design `phase-8-factions-design.md`,
+    Part 1 plan `phase-8-part1-framework.md` (all on main). Part 1 Task 1 (OpenCode) running in worktree `p8-t1`
+    (branched from d2-fix). Parts 2-5 (Dead, Beasts, Cult, town kits + smarter AI) get their plans after Part 1.
+
 - Owner's own tasks (play, listen, decide) live in `docs/user_task.md`: he ticks them and writes comments there. Read
   it first every session; add a new owner task there, never tick one for him. Once his comments are clear, move the
   task (comments verbatim + where they went) to `docs/user_task_finished.md` and keep only open tasks.
