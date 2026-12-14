@@ -25,6 +25,8 @@ static func from_state(s: CampaignState) -> Campaign:
 	c.grid = MapGrid.of(s.map)
 	for city: Dictionary in s.cities: # the map is the authority on where a town stands
 		city.cell = c.grid.town_cell(s.map, city.node)
+	if s.camps.is_empty() and s.map.has("camps"): # a state built without them (an old save, a hand-made one)
+		s.add_camps(s.map)
 	c.rng.seed = s.seed
 	c.rng.state = s.rng_state
 	c.assign_places()
@@ -72,6 +74,7 @@ static func generated(seed: int, size: String, kind: String, count: int) -> Camp
 	for node: int in near: # (cities come first among the nodes, so the order is the map's)
 		var tier := floori(float((near[node] - lo) * sizes.size()) / (hi - lo + 1))
 		s.add_city({ node = node, owner = -1, size = sizes[tier], buildings = CampaignData.NEUTRAL_BUILDINGS, garrison = CampaignData.NEUTRAL_GARRISON[sizes[tier]] }, grid)
+	s.add_camps(m) # the neutral camps (phase D Part 2 Task 4)
 	return s
 
 
@@ -480,6 +483,8 @@ func promote(city: int, rid: int, to := "") -> bool:
 		return false
 	var reg: Dictionary = c.garrison_regiments[i]
 	var choices: Array = GameData.UNITS[reg.key].get("next", [])
+	if not _own_troop(c.owner, reg.key): # a foreign regiment is not promoted at home (phase D Part 2)
+		return false
 	var next: String = to if to != "" else (choices[0] if not choices.is_empty() else "")
 	if next not in choices or c.buildings.get("barracks", 0) < GameData.UNITS[next].tier:
 		return false
@@ -544,6 +549,12 @@ func _regiment_home(rid: int) -> Dictionary:
 	return { }
 
 
+## Whether `key` is a troop of `faction`'s own kind: a regiment of another faction's troop refills and promotes only in a
+## town of its own faction (phase D Part 2 mixed armies), so a captured regiment wears down over time.
+func _own_troop(faction: int, key: String) -> bool:
+	return String(GameData.UNITS.get(key, { }).get("faction", "")) == state.factions[faction].key
+
+
 ## Each regiment of `faction` below full that stands in one of its cities where its key is hired gains
 ## ceil(full x REFILL_SHARE) men, capped at full, at the hire price per man while gold lasts; none in a besieged city.
 ## Regiment id order.
@@ -555,11 +566,13 @@ func refill(faction: int) -> void:
 		var city := state.city_at_cell(a.cell)
 		if city >= 0 and state.cities[city].owner == faction:
 			for reg: Dictionary in a.regiments:
-				homes.append({ reg = reg, city = city })
+				if _own_troop(faction, reg.key): # a mixed army's foreign regiment does not refill at home
+					homes.append({ reg = reg, city = city })
 	for city in state.cities.size():
 		if state.cities[city].owner == faction:
 			for reg: Dictionary in state.cities[city].garrison_regiments:
-				homes.append({ reg = reg, city = city })
+				if _own_troop(faction, reg.key):
+					homes.append({ reg = reg, city = city })
 	homes.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.reg.id < y.reg.id)
 	for home: Dictionary in homes:
 		var reg: Dictionary = home.reg
@@ -677,12 +690,14 @@ func _sight_step(faction: int) -> void:
 	update_sight(faction)
 
 
-## Gives `faction` its fog arrays: one `seen` byte per grid cell and an entry in `known_cities` and `last_seen`.
+## Gives `faction` its fog arrays: one `seen` byte per grid cell and an entry in `known_cities`, `known_camps` and `last_seen`.
 func _ensure_fog(faction: int) -> void:
 	while state.seen.size() <= faction:
 		state.seen.append(PackedByteArray())
 	while state.known_cities.size() <= faction:
 		state.known_cities.append({ })
+	while state.known_camps.size() <= faction:
+		state.known_camps.append({ })
 	while state.last_seen.size() <= faction:
 		state.last_seen.append({ })
 	var n := grid.size.x * grid.size.y
@@ -710,6 +725,14 @@ func update_sight(faction: int) -> void:
 		var ct: Dictionary = state.cities[ci]
 		if grid.inside(ct.cell) and sight[grid.idx(ct.cell)] != 0:
 			known[ci] = city_seen(ct)
+	var known_camps: Dictionary = state.known_camps[faction]
+	for ci in state.camps.size():
+		var camp: Dictionary = state.camps[ci]
+		if camp.get("beaten", false):
+			known_camps.erase(ci) # a beaten camp is gone: nothing left to know
+			continue
+		if grid.inside(camp.cell) and sight[grid.idx(camp.cell)] != 0:
+			known_camps[ci] = camp_seen(camp)
 	var last: Dictionary = state.last_seen[faction]
 	for a: Dictionary in state.armies:
 		if a.faction != faction and grid.inside(a.cell) and sight[grid.idx(a.cell)] != 0:
@@ -770,6 +793,56 @@ func known_city(faction: int, city: int) -> Dictionary:
 		known = known.duplicate()
 		known.owner = ct.owner
 	return known
+
+
+## The camp standing on a land cell, -1 when none (a beaten camp is gone). Camps never move, so this is the whole of
+## "which camp is here"; an army ordered onto a camp's cell fights it (Campaign._walk).
+func camp_at(cell: Vector2i) -> int:
+	for i in state.camps.size():
+		var camp: Dictionary = state.camps[i]
+		if camp.cell == cell and not camp.get("beaten", false):
+			return i
+	return -1
+
+
+## What `faction` knows of the camp `camp`: { } when it has never seen it or it is beaten, else {cell, guards (troop key ->
+## men, as last seen), loot_kinds (which of "item", "gold", "xp", "recruits" the camp guards, never the item's key)}.
+## A camp in sight now is known live; one out of sight as last seen.
+func known_camp(faction: int, camp: int) -> Dictionary:
+	if faction < 0 or camp < 0 or camp >= state.camps.size():
+		return { }
+	var ct: Dictionary = state.camps[camp]
+	if ct.get("beaten", false):
+		return { }
+	_ensure_fog(faction)
+	var known: Dictionary = state.known_camps[faction].get(camp, { })
+	if known.is_empty() and sees_cell(faction, ct.cell):
+		return camp_seen(ct)
+	return known
+
+
+## A camp as a faction in sight of it sees it: {cell, guards (troop key -> men), loot_kinds (the kinds of loot it guards,
+## never the item's key: the prize itself shows only once the camp is beaten)}.
+func camp_seen(ct: Dictionary) -> Dictionary:
+	return {
+		cell = ct.cell,
+		guards = Regiments.counts(ct.regiments),
+		loot_kinds = _loot_kinds(ct.get("loot", { })),
+	}
+
+
+## The kinds of loot a camp guards, as their names, in a fixed order: "item", "gold", "xp", "recruits".
+static func _loot_kinds(loot: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	if String(loot.get("item", "")) != "":
+		out.append("item")
+	if int(loot.get("gold", 0)) > 0:
+		out.append("gold")
+	if int(loot.get("xp", 0)) > 0:
+		out.append("xp")
+	if not (loot.get("recruits", { }) as Dictionary).is_empty():
+		out.append("recruits")
+	return out
 
 
 ## Whether `faction` sees the army `id`: its own armies always, another faction's when it stands on a cell `faction`
@@ -1069,6 +1142,17 @@ func _walk(army: int, to: Vector2i, foe: int) -> Dictionary:
 			out = _field_battle(a, hostile[0])
 			end = "battle"
 			break
+		if not follow and cell == to: # a camp ordered onto: its guards hold the spot (phase D Part 2 Task 4)
+			var camp := camp_at(cell)
+			if camp >= 0:
+				a.cell = cell
+				a.points = budget
+				a.target = NO_CELL
+				a.target_army = -1
+				_sight_step(a.faction)
+				out = _camp_battle(a, camp)
+				end = "battle"
+				break
 		var from: Vector2i = a.cell
 		a.cell = cell
 		budget -= step
@@ -1129,6 +1213,26 @@ func _field_battle(mover: Dictionary, foe_id: int) -> Dictionary:
 	var attackers := _joiners(mover.faction, cells, mover.id)
 	var defenders := _joiners(foe.faction, cells, foe_id)
 	return _start_battle("field", mover.cell, -1, attackers, foe.faction, defenders)
+
+
+## The camp `camp`'s guards defend their spot (phase D Part 2 Task 4): a field battle at the camp's cell, the camp as
+## side 1 (no faction, no hero, the field plan held). Nearby friendly armies join the attacker like any field battle; a
+## camp never joins another battle. Also put in state.pending_battle.
+func _camp_battle(mover: Dictionary, camp: int) -> Dictionary:
+	return _queue_battle(
+		{
+			kind = "field",
+			node = -1,
+			cell = mover.cell,
+			city = -1,
+			camp = camp,
+			attacker = mover.id,
+			attacker_faction = mover.faction,
+			attacker_armies = _joiners(mover.faction, [mover.cell], mover.id),
+			defender_faction = -1,
+			defender_armies = [],
+		},
+	)
 
 
 ## The army ids of `faction` that join a battle at `cells`: the `first` one always, then every other within
@@ -1520,12 +1624,13 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 	var st := BattleSetup.new()
 	for p in _battle_sides():
 		var regs := _side_regiments(p.pools)
+		var camp: bool = p.get("camp", false)
 		st.sides.append(
 			{
 				faction = state.factions[p.faction].key if p.faction >= 0 else CampaignData.NEUTRAL_KEY,
-				name = faction_name(p.faction), # as on the map: a rival's own, "Unclaimed" for no faction
-				colour = faction_colour(p.faction),
-				controller = "human" if is_human(p.faction) else "ai",
+				name = "Camp" if camp else faction_name(p.faction), # as on the map: a rival's own, "Unclaimed" for no faction
+				colour = CampaignData.CAMP_COLOUR if camp else faction_colour(p.faction),
+				controller = "ai" if camp else ("human" if is_human(p.faction) else "ai"),
 				hero = p.hero,
 				units = Regiments.counts(regs),
 				regiments = regs, # with the campaign ids: the losses come back per regiment (apply_result)
@@ -1629,7 +1734,7 @@ static func _merged(pools: Array) -> Dictionary:
 
 ## The two sides of the pending battle as campaign pieces: {faction (index), hero, hero_army (id), champion (the hero's
 ## Heroes record, { } when none), armies (ids), pools (the regiment lists in the state, by reference; a siege defender's
-## garrison is its last pool)}.
+## garrison is its last pool)}. A camp battle's side 1 is the camp (`camp` true, its guards its pool, no hero).
 ## The hero is that of the first army that has one.
 func _battle_sides() -> Array[Dictionary]:
 	var pb := state.pending_battle
@@ -1660,7 +1765,10 @@ func _battle_sides() -> Array[Dictionary]:
 				p.hero = a.hero
 				p.hero_army = id
 				p.champion = a.champion
-	if pb.kind == "siege":
+	if pb.has("camp"): # the camp's guards hold the spot; no faction, no hero
+		out[1].pools.append(state.camps[int(pb.camp)].regiments)
+		out[1].camp = true
+	elif pb.kind == "siege":
 		out[1].pools.append(state.cities[pb.city].garrison_regiments)
 	elif pb.get("sally", false):
 		out[0].pools.append(state.cities[pb.city].garrison_regiments)
@@ -1736,15 +1844,64 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 			if r.winner != i:
 				_retreat(parts[i].armies)
 	var winner_faction: int = parts[r.winner].faction if r.winner >= 0 else -1
-	if winner_faction >= 0:
+	if winner_faction >= 0 and not pb.has("camp"): # a camp's gold is its rolled loot, not the loser's losses
 		var value := 0
 		for key: String in lost[1 - r.winner]:
 			value += lost[1 - r.winner][key] * unit_value(key)
 		state.factions[winner_faction].gold += floori(value * CampaignData.LOOT_SHARE)
 	_award_heroes(parts, r.winner, beaten_power, spoils)
+	if pb.has("camp"):
+		_camp_loot(parts, int(pb.camp), r.winner)
 	state.pending_battle = { }
 	_sync_sieges()
 	return { winner_faction = winner_faction, winner_side = r.winner, lost = lost, regiments = rows, city_taken = taken }
+
+
+## Phase D Part 2 Task 4: a won camp's loot. The camp is beaten; its rolled loot goes to the winning army: gold to its
+## faction (times `1 + loot`), experience and the item to its hero (Heroes.wear), the recruits as new regiments while the
+## army has room (CampaignData.ARMY_LIMIT; the rest are lost). A camp that held keeps its loot (nothing happens).
+func _camp_loot(parts: Array[Dictionary], camp: int, winner: int) -> void:
+	if winner != 0:
+		return
+	var ct: Dictionary = state.camps[camp]
+	if ct.get("beaten", false):
+		return
+	ct.beaten = true
+	var loot: Dictionary = ct.get("loot", { })
+	var army_id: int = int(parts[0].armies[0]) if not parts[0].armies.is_empty() else -1
+	var at := army_index(army_id)
+	var rec: Dictionary = state.armies[at].get("champion", { }) if at >= 0 else { }
+	var bonus := float(Heroes.effect(rec).get("loot", 0.0)) if not rec.is_empty() else 0.0
+	var gold := roundi(float(loot.get("gold", 0)) * (1.0 + bonus))
+	if gold > 0 and parts[0].faction >= 0:
+		state.factions[parts[0].faction].gold += gold
+	if not rec.is_empty():
+		_hero_xp(rec, float(loot.get("xp", 0)))
+		var item: String = String(loot.get("item", ""))
+		if item != "":
+			Heroes.wear(rec, item)
+		_level_up(army_id, rec)
+	_camp_recruits(army_id, loot.get("recruits", { }))
+
+
+## The recruits a beaten camp yields as new regiments of the winning army, while it has room (CampaignData.ARMY_LIMIT):
+## men over the room are lost. The recruits may be any faction's troop (a mixed army, phase D Part 2).
+func _camp_recruits(army: int, recruits: Dictionary) -> void:
+	var key := String(recruits.get("key", ""))
+	var men := int(recruits.get("men", 0))
+	if key == "" or men <= 0 or not GameData.UNITS.has(key):
+		return
+	var at := army_index(army)
+	if at < 0:
+		return
+	var a: Dictionary = state.armies[at]
+	var parts := Regiments.split(key, men)
+	var room := maxi(CampaignData.ARMY_LIMIT - a.regiments.size(), 0)
+	for i in mini(parts.size(), room):
+		var reg: Dictionary = parts[i]
+		reg.id = state.next_regiment
+		state.next_regiment += 1
+		a.regiments.append(reg)
 
 
 ## Phase D Part 2 Task 3: a won battle's experience and gear. Each winning army's hero gains HERO_XP_PER_POWER x the
@@ -1770,15 +1927,7 @@ func _award_heroes(parts: Array[Dictionary], winner: int, power: float, spoils: 
 			continue
 		var mine: float = float(Regiments.men(state.armies[at].regiments)) / men if men > 0 else 1.0 / maxi(armies.size(), 1)
 		_hero_xp(rec, CampaignData.HERO_XP_PER_POWER * power * mine)
-		if int(rec.get("pending", 0)) <= 0:
-			continue
-		if is_human(state.armies[at].faction):
-			level_offer(id) # draw and keep the offer, so it survives a save and is offered again (Review Focus 4)
-		else:
-			while int(rec.get("pending", 0)) > 0:
-				var key := CampaignAI.pick_skill(self, id)
-				if key == "" or not choose_skill(id, key):
-					break
+		_level_up(id, rec)
 	if spoils.is_empty():
 		return
 	var hero_army: int = parts[winner].hero_army
@@ -1788,6 +1937,23 @@ func _award_heroes(parts: Array[Dictionary], winner: int, power: float, spoils: 
 		return # a winner with no hero (a camp, a town's garrison): the gear is lost
 	for item: String in spoils:
 		Heroes.wear(wrec, item)
+
+
+## A hero with a level pending: a person's keeps its offer for the level-up panel (level_offer draws and stores it, so it
+## survives a save), a computer's picks at once. Called after experience is added (Campaign._award_heroes, _camp_loot).
+func _level_up(army: int, rec: Dictionary) -> void:
+	if int(rec.get("pending", 0)) <= 0:
+		return
+	var at := army_index(army)
+	if at < 0:
+		return
+	if is_human(state.armies[at].faction):
+		level_offer(army)
+	else:
+		while int(rec.get("pending", 0)) > 0:
+			var key := CampaignAI.pick_skill(self, army)
+			if key == "" or not choose_skill(army, key):
+				break
 
 
 ## Adds `gain` experience to a champion record; every level the table reaches adds one to its pending picks.

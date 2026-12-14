@@ -266,6 +266,87 @@ re-fit (recorded in `docs/decisions.md` "Heroes and camps (phase D Part 2)"). No
 
 ## Task 4: Neutral camps
 
+Done. A generated map carries neutral camps (`MapGen.make`); a new campaign turns them into `state.camps`; an army
+ordered onto a camp's cell fights the camp as side 1 of a field battle; a win takes the camp's rolled loot (gold, xp, an
+item, recruits within the army's regiment room); a camp is read only through `Campaign.known_camp` and its prize never
+before it is beaten; a foreign regiment neither refills nor promotes at home.
+
+**What changed**
+
+- `data/campaign_data.gd`: `ARMY_LIMIT := 8` (most regiments one army holds; a camp's recruits over it are lost),
+  `CAMP_GOLD_PER_MEN := 1.5`, `CAMP_XP_PER_MEN := 1.0` (what a camp's rolled gold/xp are worth per guard). No
+  `SAVE_VERSION` change (Task 2 already made 9; the new state fields default in).
+- `campaign/map_gen.gd`: `_camps` places `CAMPS[size].count` camp cells at least `CAMPS[size].gap` cells (Chebyshev) from
+  every town and from each other and off the rivers, and rolls each camp's guards (1 to 3 troop keys of any faction's
+  roster) and loot (gold, xp, an item, a recruit regiment, from `CAMPS[size].loot` odds). Deterministic from the map's
+  rng (drawn after the towns, homes and names, so the existing draws are unchanged). Guards are `stronger farther from
+  homes`: the men interpolate between `strength[0]` and `strength[1]` by the camp's Chebyshev distance to the nearest
+  home. The map Dictionary gains the `camps` key.
+- `campaign/map_grid.gd`: a `CAMP` cell flag (32), set from `map.camps` by `_camps` (a view reads it).
+- `campaign/campaign_state.gd`: state fields `camps: Array[Dictionary]` (`{id, cell, regiments, loot, beaten}`) and
+  `known_camps: Array[Dictionary]`; `add_camps(map)` cuts the map's guards into new regiments. `Campaign.generated`
+  fills them; `from_dict` / `Campaign.from_state` fill them for a state built without them (an old save, a hand-made map).
+- `campaign/campaign.gd`:
+  - `camp_at(cell) -> int` (a beaten camp is gone), `known_camp(faction, camp)` ({} never seen or beaten, else
+    `{cell, guards, loot_kinds}`; never the item's key), `camp_seen(ct)`, `_loot_kinds(loot)`. `update_sight` snapshots
+    the camps in sight in `state.known_camps[faction]` (and forgets a beaten one), like `known_cities`.
+  - `_walk`: an order whose path ends on a camp's cell (a plain `move_army`, not a followed foe) moves onto it and calls
+    `_camp_battle` — a field battle at the camp's cell with a `camp` key in `pending_battle`, `defender_faction = -1`,
+    the camp's guards as side 1's pool, no hero, `CampaignData.CAMP_COLOUR`, controller "ai", the field plan held
+    (`st.holder = 1`). Nearby friendly armies join the attacker as in any field battle; a camp never joins another battle.
+  - `apply_result`: a camp win calls `_camp_loot` — `beaten = true`, gold to the winning faction (x `1 + loot`), xp and
+    the item to the winning army's hero (`Heroes.wear`), the recruit regiment as new regiments while the army has room
+    (`CampaignData.ARMY_LIMIT`; the rest are lost). A camp win does **not** also take the generic `LOOT_SHARE` of the
+    loser's losses (the rolled loot is the reward).
+  - `_level_up` extracted from `_award_heroes` (a person's hero keeps its stored offer, a computer's picks at once),
+    shared with `_camp_loot`.
+  - `_own_troop(faction, key)`: `refill` and `promote` skip a regiment whose troop's `faction` is not the town owner's
+    (mixed armies).
+- Tests: `tests/test_camps.gd` (new) and `tests/test_generated_map.gd` (new).
+
+**Differences from the plan**
+
+- `tests/test_generated_map.gd` did not exist (the plan named it). It is created with the map-level camp tests
+  (`test_camps_placed_away_from_towns`, `test_camps_deterministic`, and `test_camps_stronger_farther_from_homes`);
+  `tests/test_camps.gd` holds the campaign-level tests (fog, fighting, loot, overflow, second army, mixed armies, and the
+  camp-never-joins rule).
+- `CampaignData.ARMY_LIMIT` (`ARM_LIMIT` was not an existing constant): 8.
+- A camp battle is represented by a `camp` key in `state.pending_battle` (there is no army record for a camp); the camp
+  side's `name` is `"Camp"` (the `_battle_info` panel still shows "Unclaimed" for faction -1 until Task 7 draws it).
+- Camp gold is the rolled `loot.gold`, not `LOOT_SHARE` of the camp's losses (keeps the reward to the plan's numbers).
+- `from_state` / `from_dict` fill camps from the map when a state has none, so a v9 save made before this task gains its
+  map's camps on load. No `SAVE_VERSION` bump (new fields default).
+- No `ui/campaign_help.gd` (or any UI) change: Task 7 owns the "Heroes and camps" help page and the camp panel, as Task 3
+  did for the hero page. Noted against the Global Constraints line that asks for help in the same change.
+
+**Tests whose meaning changed** (name each)
+
+- `tests/test_promotion.gd::test_every_choice_promotes_into_its_target_at_the_sources_price` and
+  `tests/test_promotion.gd::test_tier_three_needs_barracks_three`: they used to promote a Beasts or Cult troop in a Dead
+  town. Under the mixed-armies rule such a regiment has no town of its own, so those pairs are skipped; a new
+  `test_a_foreign_regiment_is_not_promoted_at_home` covers the refusal (a Beasts regiment in a Dead town).
+
+**Test result lines** (`godot --headless --path . -s tests/run.gd -- --only=<part>`)
+
+- `--only=camps` `TESTS passed=7 failed=0`
+- `--only=generated` `TESTS passed=12 failed=0`
+- `--only=map` `TESTS passed=109 failed=0`
+- `--only=campaign` `TESTS passed=179 failed=0`
+- `--only=fog` `TESTS passed=15 failed=0`
+- `--only=save` `TESTS passed=6 failed=0`
+- `--only=camp` `TESTS passed=186 failed=0`
+- Ported/affected parts: `--only=promotion` `TESTS passed=15 failed=0`, `--only=refill` `TESTS passed=6 failed=0`,
+  `--only=hero` `TESTS passed=28 failed=0`.
+- Scripted campaign (`tests/scripted_campaign.gd -- --seed=N --size=S`), seeds 1-3 on each of small, medium and large:
+  every run reached the turn limit and printed its `CAMPAIGN` line, with no `SCRIPT ERROR` and no `FAIL scripted`:
+  - small: turns 73/81/81 (seeds 1/2/3)
+  - medium: turns 81/81/81
+  - large: turns 81/81/81
+- Parse check (`--check-only -s`) of every changed file and both new tests: no errors.
+
+Not run here (the main session runs the full `tools/selfcheck_logged.sh` once per task): the whole suite, the shot
+scripts and the main session's merge.
+
 ## Task 5: The computer
 
 ## Task 6: Models and the camp on the 3D map

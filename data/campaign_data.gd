@@ -92,6 +92,11 @@ const CAMPS := {
 	},
 }
 const CAMP_COLOUR := Color("#8c8c8c") # a camp's neutral grey (BattleSetup side colour)
+## Most regiments one army holds (phase D Part 2 Task 4): a camp's recruits beyond this are lost, and the winner's pack
+## drops its lowest item past HERO_PACK (Heroes.wear).
+const ARMY_LIMIT := 8
+const CAMP_GOLD_PER_MEN := 1.5 # gold a camp's loot is worth per guard (rolled at map time, x 1 + the hero's `loot`)
+const CAMP_XP_PER_MEN := 1.0 # experience a camp's loot gives per guard
 const LOOT_SHARE := 0.25 # the winner gets this share of the gold value of the loser's losses
 const AUTO_RESOLVE_ODDS := 3.0 # only the scripted campaign bot (tests/scripted_campaign.gd) calculates at this ratio of squared (Lanchester) strengths or better (3 is about 1.7 x the troops); the panel offers Auto-resolve always
 const AUTO_JITTER := 0.2 # a calculated battle's strength varies by up to this share
