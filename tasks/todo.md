@@ -407,15 +407,19 @@ Screenshots: `docs/reference_screenshots/2026-11-15_*.png`.
   9b, 10, 13-16; full selfcheck 1332/0 exit 0 (2026-12-06 00:35). Siege 2000-unit step guard raised 15 -> 16 ms (Task 3 rigid
   ranks, field measure 8.0 ms vs limit 13.6; phase-e notes). Running: Task 9 in `e-t9` (from 9ce6c8e, needs phase-e merged in),
   Task 11 in `e-t11` (from 35a629d). Then merge both, Task 12, Task 17. Free OpenRouter models first (owner 2026-12-05).
-- **2026-12-14: PHASE D Part 2 (heroes and neutral camps) IN PROGRESS. NEXT SESSION START HERE.** Plan
-  `docs/plans/phase-d2-heroes-camps.md` (Tasks 1-10; 9 = owner battle controls task 32, 10 = owner WASD wall bug task
-  33), notes `docs/plans/phase-d2-notes.md`, branch `phase-d2` (worktree `.claude/worktrees/phase-d2`).
-  Merged into phase-d2: Tasks 1, 2, 6 (selfcheck 1397/0 exit 0) and 9 (focused tests only so far).
-  Task 3 committed on `d2-t3` with phase-d2 merged in (focused tests green); auto-resolve shards + report
-  (`build/auto_report.log` there), then its full selfcheck, then merge. Task 4 running with oc-agent in `d2-t4`
-  (based on d2-t3). Then 5, 7, 10, 8 (briefs for 5 and 7 in the session scratchpad; rebuild them with the `mk`
-  pattern: task text copied verbatim from the plan). Never `pgrep -f` / kill by a text match: OpenCode's prompt
-  contains test names (Task 3's OpenCode was killed that way 2026-12-14).
+- **2026-12-14: PHASE D Part 2 (heroes and neutral camps): all tasks built, NOT merged to main. Owner said stop.
+  NEXT SESSION START HERE.** Plan `docs/plans/phase-d2-heroes-camps.md`, notes `docs/plans/phase-d2-notes.md`.
+  Branch `phase-d2` (worktree `.claude/worktrees/phase-d2`) holds Tasks 1-7, 9, 10 merged. Branch `d2-t8` (worktree
+  `.claude/worktrees/d2-t8`, based on phase-d2) adds Task 8: camp tuning (weaker guards by hiring level, camp_worth x3),
+  xp per beaten man (`HERO_XP_PER_MAN` 0.6), scripted-campaign camp counter via `beaten_by`, docs (CLAUDE.md, design,
+  plan, decisions). Last full selfcheck green: d2-t2 (Tasks 1, 2, 6) 1397/0. The d2-t4 run (Tasks 3, 4, 9) had 5
+  failures from Task 9's empty groups; three tests ported (`3838322`), focused runs green. The full selfcheck of the
+  merged branch was stopped mid-run by the owner's stop.
+  To finish: (1) merge d2-t8 into phase-d2; (2) `tools/selfcheck_logged.sh` on phase-d2 under
+  `systemd-inhibit --what=sleep:idle` (the desktop suspends after 30 min idle); (3) whole-branch review (tier-careful,
+  read-only; it was stopped before reporting); (4) merge phase-d2 to main, `--import`, selfcheck on main; (5) owner
+  task 34 "play heroes and camps" in `docs/user_task.md`, plan.md row D done. Open: auto-resolve loss_err up (AUTO
+  0.220 vs 0.168, ROSTER 0.304 vs 0.171), not traced.
 - **2026-12-13: PHASE D Part 1 (living map) DONE on `main`** (merge a26e46a, selfcheck on main 1375/0 exit 0). Owner
   playtest task 31.
 - **2026-12-09: PHASE E DONE on `main`.** Selfcheck on `main` after the 12-06 merge: 1339/0,
