@@ -1474,6 +1474,12 @@ const WALL_TOP := {
 const WALL_HEIGHT := 5.3
 ## The deck of the kit's tower (tools/blender/city.py: the crown starts at 9.4 m), where the view stands troops on a tower.
 const TOWER_HEIGHT := 9.4
+## The walkway over the kit's gatehouse (tools/blender/city.py: its deck is at 6.42 m, 1.1 m above the wall's): where the view
+## stands a unit that is on the wall-top over the gate. A unit on the ground in the gateway stays on the ground.
+const GATE_HEIGHT := 6.46
+## The view lets a standing height follow the geometry under a unit at most this many metres a second (a step from the
+## wall to the gatehouse or a tower is a quick climb, not a pop). A ride on the stairs sets the height itself.
+const HEIGHT_EASE := 8.0
 const WALL_SPACING := 1.2
 const WALL_RANKS := 2
 ## Phase 7 Task 14b: a wall stretch is cut into breakable sections about WALL_SECTION metres long (CityLayouts.section_rects);

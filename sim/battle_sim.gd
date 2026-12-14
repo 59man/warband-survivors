@@ -28,7 +28,7 @@ enum Morale {
 }
 
 const THINK_EVERY := 6 # steps between re-thinks (0.2 s), staggered by unit id
-const STILL_MOVE := 0.05 # hero_move at most this long counts as standing still (_enter_door, set_hero_move)
+const STILL_MOVE := 0.05 # hero_move at most this long, or a Captain moving at most this share of his speed, counts as standing still (_enter_door, set_hero_move)
 const CELL := 2.4 # crowd grid cell, >= 2 x biggest unit radius
 const TARGET_CELL := 8.0 # coarse per-side grid for the nearest-enemy search
 const PUSH := 3.0 # metres per second per overlapping same-side neighbour
@@ -1796,6 +1796,7 @@ func _fall(u: SimUnit) -> void:
 	var g := nav_for(u.side)
 	var p := g.nearest_free(u.pos) if g.is_blocked(u.pos) else u.pos
 	u.stair = 0.0
+	u.ride_to = Vector2.INF
 	u.door = -1
 	u.up_to = Vector2.INF
 	if _wall[u.id] == 1 and u.side != defender:
@@ -2464,6 +2465,7 @@ func _to_door(u: SimUnit) -> void:
 ## `u` takes the stairs of its door: STAIR_TIME seconds where it stands, fighting nobody.
 func _start_stair(u: SimUnit) -> void:
 	u.stair = GameData.STAIR_TIME
+	u.ride_to = doors[u.door] if u.on_wall else _door_top(u.door) # he stays put in the sim, the view carries him there
 	u.target = null
 	_push[u.id] = Vector2.ZERO
 	_via[u.id] = Vector2.INF
@@ -2474,7 +2476,7 @@ func _steered(u: SimUnit) -> bool:
 	return u == sides[u.side].hero and sides[u.side].controller == "human" and u.up_to == Vector2.INF
 
 
-## Captain mode: a steered Captain who stands still (hero_move about zero, walking resets the count) within STAIR_R of a
+## Captain mode: a steered Captain who stands still (he does not move, so a key held against the wall counts; walking resets the count) within STAIR_R of a
 ## door's spot (on the ground) or its top (on the wall-top) for STAIR_ENTER seconds, with no foe on the door
 ## (_door_free), takes the stairs. Every step; after a ride he has to leave the spot first (`door_wait` is negative
 ## till then).
@@ -2487,7 +2489,7 @@ func _enter_door(u: SimUnit) -> void:
 	if k < 0:
 		u.door_wait = 0.0
 	elif u.door_wait >= 0.0:
-		var still := sides[u.side].hero_move.length_squared() <= STILL_MOVE * STILL_MOVE
+		var still := u.speed_now <= STILL_MOVE * _speed[u.id] # he does not move: standing, or pressed against the wall with the key held
 		u.door_wait = u.door_wait + STEP if still and _door_free(k, u.side, u.on_wall) else 0.0
 		if u.door_wait >= GameData.STAIR_ENTER - STEP * 0.5:
 			u.door = k
@@ -2503,6 +2505,7 @@ func _stair_end(u: SimUnit) -> void:
 	var k := u.door
 	u.door = -1
 	u.stair = 0.0
+	u.ride_to = Vector2.INF
 	u.door_wait = -1.0 # a Captain steps out of the spot before the next ride
 	if u.on_wall and u.side != defender:
 		_go_down(u, doors[k])
