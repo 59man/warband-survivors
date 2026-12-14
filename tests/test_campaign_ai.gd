@@ -850,6 +850,8 @@ func test_siege_remembers_what_it_started_with() -> void:
 func test_a_conquering_army_does_not_stay_in_a_village_without_barracks() -> void:
 	var c := Campaign.from_state(Campaign.generated(5, "medium", "humans", 3))
 	_reveal(c, 1) # the army must know the neutral village to take it (see _reveal)
+	for i in c.state.camps.size(): # a camp is a new alternative to the village: this test is about the village
+		c.state.camps[i].beaten = true
 	var dead := dead_armies(c)
 	T.ok(not dead.is_empty(), "setup: faction 1 has an army")
 	var a: Dictionary = dead[0]

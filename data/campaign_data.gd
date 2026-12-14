@@ -544,4 +544,20 @@ const AI := {
 	## A besieger lifts the siege (and marches home, or storms if held ground blocks the retreat) once the siege has run
 	## this many rounds: no war stalls (phase D Task 8).
 	siege_max_turns = 4,
+	## Heroes and camps (phase D Part 2 Task 5). camp_worth: what each kind of loot a seen camp is known to guard is
+	## worth to the computer (CampaignAI.best_camp), on the scale of city_value; hire_weights: what the computer wants
+	## of a hero type's `start` effect (CampaignAI.pick_hire), an effect kind to its weight.
+	camp_worth = { gold = 0.5, xp = 0.6, item = 1.5, recruits = 1.0 },
+	hire_weights = {
+		hero_dmg = 1.0,
+		hero_hp = 1.0,
+		army_dmg = 2.0,
+		army_armour = 1.5,
+		army_speed = 1.0,
+		army_morale = 1.5,
+		points = 1.0,
+		sight = 1.0,
+		upkeep = 1.0,
+		loot = 1.0,
+	},
 }

@@ -349,6 +349,98 @@ scripts and the main session's merge.
 
 ## Task 5: The computer
 
+Done. The computer hires the hero type its plan wants (`pick_hire`), picks its level-up skills by the type's weights
+(`pick_skill`), wears its better gear (`equip`) and treats a seen camp as a target (`best_camp`, `camp_odds`) while never
+one it has not seen.
+
+**What changed**
+
+- `data/campaign_data.gd`: `AI.camp_worth` (per loot kind: gold 0.5, xp 0.6, item 1.5, recruits 1.0; the scale of
+  `city_value`) and `AI.hire_weights` (per `start` effect kind).
+- `campaign/campaign_ai.gd`:
+  - `pick_skill(c, army)`: the offered skill with the highest weight in the type's `skill_weights` (an equal weight keeps
+    the offer's order); it was the Task 3 stub (the first of the offer).
+  - `pick_hire(c, city) -> String`: the offered type whose `start` effect `AI.hire_weights` values most (weight x the
+    effect's size; the offer's order breaks a tie; "" for an empty offer).
+  - `equip(c, army)`: swaps every pack item into its slot when the slot is empty or the item's `value` is higher (the worn
+    item drops back into the pack). Called for each of its armies at the start of `take_turn`.
+  - `best_camp(c, faction, from, units, hero) -> int` with `_camp_target`: the best seen camp it can beat, scored like a
+    city: the `AI.camp_worth` of the loot kinds it is known to guard (never the item's key) x the odds (up to
+    `AI.odds_cap`) / (1 + turns over known land) ^ `AI.step_power`. A camp `known_camp` does not hold is never a target.
+  - `camp_odds(c, faction, units, hero, known) -> float`: the army's strength over the camp's guards (a field battle
+    through `AutoResolve.side_strength`, as `sortie_odds` is for a town), INF when the camp has no guards.
+  - `best_target` refactored onto `_city_target` (the same score, so an unchanged chooser); `_best_dest` takes the higher
+    of the best city and the best camp; `_plan` returns the chosen cell (was a node) and `_order` / `_sortie` use it.
+  - `_sortie` raises `c.raise_army(from, pick_hire(c, from))`, so a new army's hero is the type the plan wants.
+
+**Differences from the plan**
+
+- The plan says "`best_target` also scores seen camps". `best_target` stays the town chooser (its tests, `target_city`
+  and `_sortie` read it as a city index); `best_camp` is the camp half and `_best_dest` is what compares the two by
+  score. The behaviour the plan asks for is there (a camp is a target, its odds from the seen guards, its worth from
+  `AI.camp_worth` per loot kind, never an unseen camp); only the function names differ.
+- The camps are off the roads, so the computer only sees one when an army passes near it. In the scripted campaign the
+  bot's faction (a person) marches at towns, so the computer beat no camp in those runs; the `CAMPAIGN_HEROES` line
+  reports it, for Task 8 to tune. The `tests/test_ai_heroes.gd` and `tests/test_ai_fog.gd` cases show the choice works
+  when a camp is seen.
+
+**Tests whose meaning changed** (name each)
+
+- `tests/test_campaign_ai_map.gd::_made`: a seen camp can now outbid a weak town in `_best_dest`, so the file's campaigns
+  are made camp-free (`camps[i].beaten = true`) and the tests keep their meaning ("the computer attacks a town"). The one
+  that changed outcome with camps in it was `test_two_computer_factions_attack_each_other` (faction 1 marched at a camp
+  instead of faction 2's home).
+- `tests/test_campaign_ai.gd::test_a_conquering_army_does_not_stay_in_a_village_without_barracks`: the same; the camps
+  are marked beaten so the army goes at the village, not at a camp.
+
+**New and changed tests**
+
+- `tests/test_ai_heroes.gd` (new): `test_ai_takes_a_weak_seen_camp`, `test_ai_skips_a_strong_camp`,
+  `test_ai_picks_skill_by_weights`, `test_ai_wears_the_better_item`, `test_ai_hires_from_the_offer`.
+- `tests/test_ai_fog.gd`: `test_ai_never_targets_unseen_camp` (10 turns, every camp target checked against `known_camp`,
+  plus a direct unseen/seen camp pair).
+- `tests/scripted_campaign.gd`: a `CAMPAIGN_HEROES` line (hero_levels and camps_beaten per faction).
+
+**Test result lines** (`godot --headless --path . -s tests/run.gd -- --only=<part>`)
+
+- `--only=ai_heroes` `TESTS passed=5 failed=0`
+- `--only=ai_fog` `TESTS passed=8 failed=0`
+- `--only=ai` `TESTS passed=295 failed=0`
+- `--only=campaign` `TESTS passed=179 failed=0`
+- `--only=camp` `TESTS passed=186 failed=0`
+- Parse check (`--check-only -s`) of every changed file and the new test: no errors.
+
+**Scripted campaign** (`tests/scripted_campaign.gd -- --seed=N --size=S`), seeds 1-3 on each of small, medium and large.
+Every run reached the turn limit (or a winner) and printed its `CAMPAIGN` and new `CAMPAIGN_HEROES` lines, with no
+`SCRIPT ERROR` and no `FAIL scripted`:
+
+- small seed=1: `CAMPAIGN seed=1 turns=81 result=none battles=1 fought=0 calculated=1 cities=0,1,1,1,1,1,1 winner=-1 changes=5` /
+  `CAMPAIGN_HEROES seed=1 hero_levels=humans:1,dead:3 camps_beaten=humans:0,dead:0`
+- small seed=2: `CAMPAIGN seed=2 turns=81 result=none battles=1 fought=0 calculated=1 cities=0,1,1,1,1,1,1 winner=-1 changes=5` /
+  `CAMPAIGN_HEROES seed=2 hero_levels=humans:1,dead:1 camps_beaten=humans:0,dead:0`
+- small seed=3: `CAMPAIGN seed=3 turns=75 result=loss battles=2 fought=1 calculated=1 cities=1,1,1,1,1,1,1 winner=1 changes=6` /
+  `CAMPAIGN_HEROES seed=3 hero_levels=humans:1,dead:3 camps_beaten=humans:0,dead:0`
+- medium seed=1: `CAMPAIGN seed=1 turns=71 result=loss battles=3 fought=1 calculated=2 cities=1,1,2,1,1,2,1,2,1 winner=1 changes=20` /
+  `CAMPAIGN_HEROES seed=1 hero_levels=humans:2,dead:3,dead:2 camps_beaten=humans:0,dead:0,dead:0`
+- medium seed=2: `CAMPAIGN seed=2 turns=80 result=loss battles=3 fought=2 calculated=1 cities=2,1,2,2,1,1,2,1,2 winner=2 changes=47` /
+  `CAMPAIGN_HEROES seed=2 hero_levels=humans:2,dead:1,dead:3 camps_beaten=humans:0,dead:0,dead:0`
+- medium seed=3: `CAMPAIGN seed=3 turns=81 result=none battles=0 fought=0 calculated=0 cities=0,1,2,2,1,2,2,1,2 winner=-1 changes=47` /
+  `CAMPAIGN_HEROES seed=3 hero_levels=humans:1,dead:1,dead:2 camps_beaten=humans:0,dead:0,dead:0`
+- large seed=1: `CAMPAIGN seed=1 turns=81 result=none battles=2 fought=0 calculated=2 cities=0,1,2,3,3,2,-1,1,1,2,1,1,1,2 winner=-1 changes=76` /
+  `CAMPAIGN_HEROES seed=1 hero_levels=humans:1,dead:3,dead:1,humans:1 camps_beaten=humans:0,dead:0,dead:0,humans:0`
+- large seed=2: `CAMPAIGN seed=2 turns=81 result=none battles=0 fought=0 calculated=0 cities=0,1,2,3,3,3,3,3,-1,3,3,2,2,3 winner=-1 changes=79` /
+  `CAMPAIGN_HEROES seed=2 hero_levels=humans:1,dead:1,dead:1,humans:3 camps_beaten=humans:0,dead:0,dead:0,humans:0`
+- large seed=3: `CAMPAIGN seed=3 turns=81 result=none battles=0 fought=0 calculated=0 cities=0,1,2,3,3,2,2,2,2,1,2,3,2,3 winner=-1 changes=75` /
+  `CAMPAIGN_HEROES seed=3 hero_levels=humans:1,dead:2,dead:4,humans:2 camps_beaten=humans:0,dead:0,dead:0,humans:0`
+
+No camp was beaten in these runs: the bot's faction (a person) marches at towns, and the computer's own armies nearly
+always have a town target worth more than the camp they know (a spot check at turn 60 of small seed 1 had a known camp
+at 0.63 against a town at 0.30, i.e. the choice works, but it was the home guard that turn). The line reports the camps
+so Task 8 can tune `AI.camp_worth` / the camp placement to reach "each map's camps mostly beaten by turn 60".
+
+Not run here (the main session runs the full `tools/selfcheck_logged.sh` once per task): the whole suite, the shot
+scripts and the merge.
+
 ## Task 6: Models and the camp on the 3D map
 
 - `tools/blender/units.py`: five hero builders, `marshal`, `ranger` (Humans), `cairn_lord`, `pale_herald`, `grave_warden`
