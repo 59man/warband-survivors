@@ -166,15 +166,16 @@ func test_left_click_march_guards() -> void:
 	T.eq(c.state.armies[0].cell, c.node_cell(4), "no move with 0 moves left")
 
 
-func test_empty_army_says_why_it_cannot_march() -> void:
+## Phase D Part 2 Task 2: every army has a hero, so a raised army (a lone hero) may march at once; the map moves it.
+func test_a_hero_only_army_may_march() -> void:
 	var c := Campaign.create(1)
 	c.state.factions[0].gold = 1000
 	var id := c.raise_army(0)
 	var m := _map(c)
 	m.select_army(id)
 	m._move_selected(4)
-	T.eq(c.state.armies[c.army_index(id)].cell, c.node_cell(0), "it stays")
-	T.ok("nobody" in m._msg.text, "the map says why: " + m._msg.text)
+	T.ok(c.state.armies[c.army_index(id)].cell != c.node_cell(0), "the lone hero marches")
+	T.ok(not m._msg.text.contains("nobody"), "no 'nobody in it' reason any more: " + m._msg.text)
 
 
 func test_a_pending_battle_blocks_a_left_click_march() -> void:

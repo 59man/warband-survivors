@@ -48,12 +48,14 @@ func _round(c: Campaign) -> void:
 func test_upkeep_rounds_up_per_ten_of_a_type() -> void:
 	var u: Dictionary = GameData.UNITS
 	var c := _camp({ recruit = 11, hunter = 1 })
+	# 11 recruits = 2 tens, 1 hunter = 1 ten
 	T.eq(
 		c.upkeep(0),
 		ceili(2 * u.recruit.upkeep + u.hunter.upkeep),
 		"11 recruits = 2 tens, 1 hunter = 1 ten",
 	)
-	T.eq(_camp({ }).upkeep(0), 0, "no troops, no upkeep")
+	# phase D Part 2 Task 2: an army with no troops keeps its hero, who pays HERO_UPKEEP
+	T.eq(_camp({ }).upkeep(0), ceili(CampaignData.HERO_UPKEEP), "no troops: only the hero's upkeep")
 	# the same type in the army and the garrison counts together: 6 + 4 recruits are one ten
 	T.eq(
 		_camp({ recruit = 6 }, { recruit = 4 }).upkeep(0),
@@ -251,14 +253,17 @@ func test_desertion_in_a_besieged_garrison() -> void:
 	T.eq(c.state.cities[3].owner, 1, "and holds")
 
 
-func test_a_defender_army_emptied_by_desertion_no_longer_defends() -> void:
+## Phase D Part 2 Task 2: every army keeps its hero, so an army emptied by desertion stays on its cell with only the
+## hero — and still defends the city.
+func test_a_defender_army_emptied_by_desertion_keeps_the_city() -> void:
 	var c := _siege_of_duskhallow()
 	_garrison(c, 3, { })
 	var id := c.add_army(1, 3, { recruit = 1 })
 	c.state.factions[0].gold = 100000
 	_round(c)
-	T.eq(c.army_index(id), -1, "the army of one deserted and is gone")
-	T.eq(c.state.cities[3].owner, 0, "nobody defended the city this round: it fell")
+	T.ok(c.army_index(id) >= 0, "the army keeps its hero")
+	T.ok(c.state.armies[c.army_index(id)].regiments.is_empty(), "of one deserted, only the hero is left")
+	T.eq(c.state.cities[3].owner, 1, "the hero alone still defends the city")
 
 
 func test_help_tells_the_upkeep_rule_from_the_data() -> void:

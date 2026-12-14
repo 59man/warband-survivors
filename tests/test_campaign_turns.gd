@@ -179,7 +179,8 @@ func test_income() -> void:
 	c.state.armies[0].regiments = c.state.new_regiments({ })
 	next_turn(c)
 	T.eq(c.state.turn, 2, "new round")
-	T.eq(c.state.factions[0].gold, 400 + 50 + 40, "one city, market 1")
+	# the lone hero left in the Humans' army pays HERO_UPKEEP (phase D Part 2)
+	T.eq(c.state.factions[0].gold, 400 + 50 + 40 - ceili(CampaignData.HERO_UPKEEP), "one city, market 1, a hero's upkeep")
 	T.eq(c.state.factions[1].gold, 300 + 100 + 80, "two cities, market 1 each")
 	T.eq(c.state.armies[0].points, CampaignData.ARMY_POINTS, "points reset")
 

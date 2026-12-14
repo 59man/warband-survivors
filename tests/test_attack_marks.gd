@@ -106,7 +106,7 @@ func test_pips_weak_median_strong() -> void:
 	T.eq(c.strength_pips(strong), 5, "five times the men is five pips")
 	T.near(
 		c.median_strength(),
-		AutoResolve.strength(_men(100), ""),
+		AutoResolve.strength(_men(100), c.state.armies[c.army_index(mid)].hero),
 		0.001,
 		"the median is the middle army's strength",
 	)
@@ -117,7 +117,10 @@ func test_median_of_two_and_one() -> void:
 	var a := c.add_army(1, 0, _men(100))
 	T.eq(c.strength_pips(a), 3, "alone, an army is the median")
 	var b := c.add_army(2, 0, _men(200))
-	var mean := (AutoResolve.strength(_men(100), "") + AutoResolve.strength(_men(200), "")) / 2.0
+	var mean := (
+		AutoResolve.strength(_men(100), c.state.armies[c.army_index(a)].hero)
+		+ AutoResolve.strength(_men(200), c.state.armies[c.army_index(b)].hero)
+	) / 2.0
 	T.near(c.median_strength(), mean, 0.001, "with two armies the median is their mean")
 	T.ok(
 		c.strength_pips(a) < 3 and c.strength_pips(b) > 3,

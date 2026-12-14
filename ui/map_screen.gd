@@ -1311,7 +1311,7 @@ func _army_block(id: int) -> void:
 	block.add_theme_constant_override("separation", 4)
 	_armies.add_child(block)
 	var tip := c.army_name(id)
-	if a.leader != "" or a.hero != "": # else the name already is "<faction> army"
+	if String(a.get("champion", { }).get("name", "")) != "": # else the name already is "<faction> army"
 		tip += ", %s army" % _faction_name(a.faction)
 	var col := _colour(a.faction)
 	_chip(block, "banner", "", tip + (", selected" if id == selected else ""), col, UiTheme.INK, "", c.army_name(id))
@@ -1323,8 +1323,8 @@ func _army_block(id: int) -> void:
 	_chip(
 		f,
 		"march",
-		"%d/%d" % [floori(a.points), floori(CampaignData.ARMY_POINTS)],
-		"Moves left: %d of %d" % [floori(a.points), floori(CampaignData.ARMY_POINTS)],
+		"%d/%d" % [floori(a.points), floori(c.army_points(a))],
+		"Moves left: %d of %d" % [floori(a.points), floori(c.army_points(a))],
 		Ink.INK,
 		UiTheme.INK,
 		"",

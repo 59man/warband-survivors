@@ -166,3 +166,16 @@ func test_a_regiment_draws_variants_by_id_and_small_jitter():
 	T.ok(scales.size() > 5, "sizes differ")
 	T.ok(mats.size() > 1 and mats.size() <= UnitRenderer.TINTS, "a few tints")
 	r.free()
+
+
+## Phase D Part 2 Task 6: each hero type has a model of its own (not the Captain's or a trooper's), one surface.
+func test_every_hero_type_has_a_model() -> void:
+	var n := 0
+	for k: String in GameData.UNITS:
+		if GameData.UNITS[k].get("cls", "") != "hero" or k == "hero":
+			continue
+		n += 1
+		T.eq(GameData.model_of(k), k, "%s is drawn with its own model" % k)
+		T.ok(ResourceLoader.exists("res://assets/models/%s_ss.glb" % k), "%s has a single-surface model" % k)
+	T.ok(n >= 5, "the five hero types were checked (%d)" % n)
+

@@ -56,3 +56,27 @@ func test_line_shares_base() -> void:
 		var base := InkIcons.base_of(GameData.UNITS[k].icon)
 		for n: String in GameData.UNITS[k].get("next", []):
 			T.eq(InkIcons.base_of(GameData.UNITS[n].icon), base, "%s and its promotion %s share a base" % [k, n])
+
+
+## Phase D Part 2 Task 6: every icon key a hero type, skill or item names, and every gear slot, is an InkIcons picture.
+func test_every_icon_key_draws() -> void:
+	var keys: Array[String] = []
+	for k: String in GameData.UNITS:
+		if GameData.UNITS[k].get("cls", "") == "hero":
+			keys.append(String(GameData.UNITS[k].icon))
+	for block: Dictionary in [GameData.HERO_SKILLS, GameData.ITEMS]:
+		for k: String in block:
+			keys.append(String(block[k].icon))
+	for slot: String in Heroes.SLOTS:
+		T.ok(InkIcons.SLOT_ICONS.has(slot), "slot %s has an icon" % slot)
+		keys.append(String(InkIcons.SLOT_ICONS.get(slot, "")))
+	for key in keys:
+		T.ok(InkIcons.has(key), "icon %s exists" % key)
+	for key in ["armour", "trinket"]:
+		var sheet := Control.new()
+		sheet.size = Vector2(64, 64)
+		sheet.draw.connect(func() -> void: InkIcons.draw(sheet, Rect2(Vector2.ZERO, Vector2(64, 64)), key))
+		vp.add_child(sheet)
+		await tree.process_frame
+		sheet.queue_free()
+
