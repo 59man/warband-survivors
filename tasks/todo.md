@@ -407,12 +407,15 @@ Screenshots: `docs/reference_screenshots/2026-11-15_*.png`.
   9b, 10, 13-16; full selfcheck 1332/0 exit 0 (2026-12-06 00:35). Siege 2000-unit step guard raised 15 -> 16 ms (Task 3 rigid
   ranks, field measure 8.0 ms vs limit 13.6; phase-e notes). Running: Task 9 in `e-t9` (from 9ce6c8e, needs phase-e merged in),
   Task 11 in `e-t11` (from 35a629d). Then merge both, Task 12, Task 17. Free OpenRouter models first (owner 2026-12-05).
-- **2026-12-13: PHASE D Part 2 (heroes and neutral camps) IN PROGRESS. NEXT SESSION START HERE.** Design approved by
-  the owner (`docs/plans/phase-d2-heroes-camps-design.md`), plan `docs/plans/phase-d2-heroes-camps.md` (8 tasks,
-  OpenCode first), notes `docs/plans/phase-d2-notes.md`. Branch `phase-d2` (worktree `.claude/worktrees/phase-d2`).
-  Task 1 (data + `Heroes` helpers) running with oc-agent in worktree `d2-t1` (brief `build/oc_d2t1.md`, log
-  `build/oc_d2t1.log`): review its diff, run `--only=heroes`, full selfcheck, merge into phase-d2; then Task 2 (and
-  Task 6 models beside it in its own worktree).
+- **2026-12-14: PHASE D Part 2 (heroes and neutral camps) IN PROGRESS. NEXT SESSION START HERE.** Plan
+  `docs/plans/phase-d2-heroes-camps.md` (Tasks 1-10; 9 = owner battle controls task 32, 10 = owner WASD wall bug task
+  33), notes `docs/plans/phase-d2-notes.md`, branch `phase-d2` (worktree `.claude/worktrees/phase-d2`).
+  Merged into phase-d2: Tasks 1, 2, 6 (selfcheck 1397/0 exit 0) and 9 (focused tests only so far).
+  Task 3 committed on `d2-t3` with phase-d2 merged in (focused tests green); auto-resolve shards + report
+  (`build/auto_report.log` there), then its full selfcheck, then merge. Task 4 running with oc-agent in `d2-t4`
+  (based on d2-t3). Then 5, 7, 10, 8 (briefs for 5 and 7 in the session scratchpad; rebuild them with the `mk`
+  pattern: task text copied verbatim from the plan). Never `pgrep -f` / kill by a text match: OpenCode's prompt
+  contains test names (Task 3's OpenCode was killed that way 2026-12-14).
 - **2026-12-13: PHASE D Part 1 (living map) DONE on `main`** (merge a26e46a, selfcheck on main 1375/0 exit 0). Owner
   playtest task 31.
 - **2026-12-09: PHASE E DONE on `main`.** Selfcheck on `main` after the 12-06 merge: 1339/0,
