@@ -318,6 +318,34 @@ func test_sally_from_the_map_shows_the_sally_panel() -> void:
 	T.ok(t.contains("300"), "their troops: " + t)
 
 
+## Phase D Part 2 Task 7: a level pick waiting after a battle opens the level-up panel; a pick spends it, and a pick left
+## is offered again from the map's hero card (the gold dot / Level up plate), so it is never lost.
+func test_a_pending_level_opens_the_panel_and_the_map_offers_it() -> void:
+	var c := _field(4) # a pending field battle, the person's army winning
+	var setup := c.battle_setup(1.0)
+	c.state.armies[0].champion.pending = 1
+	var r := BattleResult.new()
+	r.winner = 0
+	r.survivors = [setup.sides[0].units.duplicate(), { }]
+	r.losses = [{ }, { }]
+	Battle.last_setup = setup
+	Battle.last_result = r
+	var s := _scene(c)
+	T.ok(s.level_panel.is_open(), "the level-up panel shows after the victory")
+	var key := s.level_panel.offer()[0]
+	T.ok(s.level_panel.pick(key), "a pick")
+	T.ok(not s.level_panel.is_open(), "and the panel closes")
+	T.ok(key in c.state.armies[0].champion.skills, "the skill is on the hero")
+	c.state.armies[0].champion.pending = 1 # a pick left over (a save made before the person picks)
+	s.map.select_army(c.state.armies[0].id)
+	s.map.refresh()
+	var hero := s.map.hero_panel(c.state.armies[0].id)
+	T.ok(hero != null, "the map's hero card")
+	T.ok(hero.level_button().visible, "it offers the pick again")
+	hero.level_button().pressed.emit()
+	T.ok(s.level_panel.is_open(), "and opens the panel")
+
+
 ## A person's army is sallied against by the computer's city: the panel says it is against them.
 func test_a_sally_against_the_person_is_named_so() -> void:
 	var c := Campaign.create(1)

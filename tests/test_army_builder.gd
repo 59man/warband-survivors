@@ -281,3 +281,26 @@ func test_a_captain_past_the_cap_cannot_start() -> void:
 	T.eq(b.men(), GameData.MAX_BATTLE_UNITS + 1, "one over, the Captain counted")
 	T.ok(b.start_problem().begins_with("A battle holds"), "over the cap: no start")
 	b.free()
+
+
+## Phase D Part 2 Task 7: each side chooses one of its faction's hero types (level 1, no skills, no gear); the choice goes
+## into the setup and counts against the cap, and a faction with no hero types offers none.
+func test_army_builder_hero_type() -> void:
+	var b := ArmyBuilder.new()
+	b.build_ui()
+	T.eq(b.sides[0].hero, GameData.FACTIONS.humans.hero, "the Humans bring their first hero")
+	T.ok(b.hero_button(0, "marshal") != null, "a button per type")
+	b.set_hero(0, "marshal")
+	T.eq(b.sides[0].hero, "marshal", "the chosen type")
+	T.eq(b.make_setup(1).sides[0].hero, "marshal", "and it goes into the setup")
+	b.set_hero(0, "not_a_hero")
+	T.eq(b.sides[0].hero, "marshal", "an unknown type is refused")
+	b.set_faction(1, "dead")
+	T.ok(b.hero_button(1, "cairn_lord") != null, "the Dead's types too")
+	b.set_hero(1, "cairn_lord")
+	T.eq(b.make_setup(1).sides[1].hero, "cairn_lord", "a Dead hero in the setup")
+	T.eq(b.men(), 2, "both heroes count against the cap")
+	b.set_faction(0, "beasts")
+	T.ok(b.hero_button(0, "brute") == null, "the Beasts offer no hero type")
+	T.eq(b.sides[0].hero, "", "and bring none")
+	b.free()

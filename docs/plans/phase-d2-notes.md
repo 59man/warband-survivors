@@ -460,6 +460,88 @@ Review (main session): camps were small beside a town; `CAMP_SCALE` 2.0 draws th
 
 ## Task 7: Screens
 
+Done. The hire panel in the town screen, the hero card and the camp panel on the map, the level-up panel after a battle,
+the army builder's hero choice, the loot lines in the result panel and the "Heroes and camps" help page. `Campaign.equip`
+and `Campaign.unequip` hold the gear rules.
+
+**What changed**
+
+- `campaign/campaign.gd`: `equip(army, from_pack, slot)` (a pack item into its slot, the worn item swapped back into the
+  pack) and `unequip(army, slot)` (a worn item into the pack while it has room). `_camp_loot` now returns the loot lines
+  (gold, experience, item, recruits) and `_camp_recruits` returns the men taken; `apply_result` puts them in its result as
+  `loot` (a camp win only).
+- `ui/hero_panel.gd` (new, `class_name HeroPanel`): the hero card. Name, type and icon, level, an xp bar, `Heroes.effect`
+  as plain numbers (`HeroPanel.effect_words`, never strong / weak), skill and ability icons, the six gear slots and the
+  pack. A click on a pack item wears it (swapping with the worn one), a click on a worn item takes it off, and either can
+  be dragged (the press remembers the item, the release finds the control under the pointer). A gold dot and a "Level up"
+  plate show while a pick waits; a "Dismiss hero" plate shows for a hero-only army. It changes the campaign only through
+  `Campaign.equip` / `unequip` (gear) and emits `level_up_pressed` / `dismiss_pressed` for the screen to act on.
+- `ui/level_up_panel.gd` (new, `class_name LevelUpPanel`): 2-3 skill cards from `Campaign.level_offer` (name, desc with the
+  numbers); a pick calls `Campaign.choose_skill` and offers the next while picks remain, then fires `done`.
+- `ui/city_screen.gd`: the "Raise an army" plate opens a hire panel (`open_hire` / `close_hire` / `hire_offer` /
+  `hire_card`) of 2-3 hero cards (the type's icon, name and `HeroPanel.start_text`); a click calls `Campaign.raise_army`
+  with that type. Esc closes it first.
+- `ui/map_screen.gd`: the Army section shows a `HeroPanel` for each own army (`hero_panel(id)`), the Camp section
+  (`_camp_section`) shows the guards as last seen and the loot kinds, never the item; `_refresh_view` calls
+  `MapView.set_camps` with the camps the viewer knows (`_camp_strength` from `Campaign.pips_for`); the hero card's
+  `dismiss_pressed` opens the confirm (Campaign.dismiss_hero), its `level_up_pressed` re-emits `level_up(army)`.
+- `game/campaign_scene.gd`: `level_panel` (built once); after a result `_show_summary` adds the loot lines to the body and
+  `_offer_level_up` opens the panel for the person's first hero with a pick; `map.level_up` opens it too. `_shots` gains
+  `_hero_shots` (the hire panel, the hero card, the level-up panel, a camp panel); `_raise_shots` picks a hero first.
+- `game/army_builder.gd`: each side picks a hero type from its faction's `heroes` (buttons in a "Hero:" row,
+  `set_hero` / `hero_button`); the side's `hero` defaults to the faction's `hero` field, counts against the cap (`men`), and
+  goes into the setup. `game/presets.gd`: `Presets.built` uses the side's `hero` when it has one.
+- `ui/campaign_help.gd`: a sixth page, "Heroes and camps", with the numbers from `CampaignData` and `Heroes.SLOTS`.
+- `docs/decisions.md`: a "Gamepad deferred to phase 11" line for the new mouse-only controls.
+
+**Differences from the plan**
+
+- The builder's default hero is the faction's existing `hero` field, not always `heroes[0]`: the Dead still starts a quick
+  battle with no hero unless the person picks one. This keeps `tests/test_army_builder.gd::test_the_captain_counts_against_the_cap`
+  and `test_a_captain_past_the_cap_cannot_start` unchanged (a Dead hero would have added a man each). The plan's "a hero
+  type choice per side" is there; only the default differs.
+- `Campaign.equip` / `unequip` take the pack **index** (not an item key), because a pack can hold two items of one slot;
+  the plan's signature is `equip(army, from_pack: int, slot: String)`.
+- The plan's "drag an item between slot and pack, or click to swap" is implemented as: a click swaps (pack item into its
+  slot, worn item into the pack), a drag between a slot and the pack does the same. Both go through `equip` / `unequip`.
+- `MapView.set_camps` is called from `ui/map_screen.gd` (the plan's Task 7 Files list does not name `view/map_view.gd`;
+  Task 6 already added the method). A camp's strength mark is `Campaign.pips_for(guards / median)` less one, kept to 1-3.
+- The loot lines live on the campaign result (`apply_result`'s `loot`), so both a fought battle and an auto-resolved one
+  show them; the item's name is written only here, after the camp is beaten.
+- The plan's test file list names `tests/test_map_panel.gd` and `tests/test_city_screen.gd`; the new test methods are added
+  there. `test_army_builder_hero_type` went into `tests/test_army_builder.gd` (the file the builder already has), and the
+  level-up integration test into `tests/test_campaign_flow.gd` (neither is in the plan's list of new files).
+
+**Tests whose meaning changed** (name each)
+
+- `tests/test_raise_army.gd::test_town_panel_raises_an_army`: the Raise plate now opens the hire panel; the test picks the
+  first offered hero before the army exists. The rest (the picker, the gold, the strip) is unchanged.
+
+**Test result lines** (`godot --headless --path . -s tests/run.gd -- --only=<part>`)
+
+- `--only=hero_panel` `TESTS passed=6 failed=0` (new `tests/test_hero_panel.gd`)
+- `--only=level_up` `TESTS passed=2 failed=0` (new `tests/test_level_up_panel.gd`)
+- `--only=map_panel` `TESTS passed=17 failed=0` (new `test_camp_panel_hides_item`)
+- `--only=map_screen` `TESTS passed=24 failed=0`
+- `--only=city_screen` `TESTS passed=40 failed=0` (new `test_hire_panel_shows_the_offer`)
+- `--only=help` `TESTS passed=22 failed=0` (new `test_help_names_hero_rules`)
+- `--only=no_key_hints` `TESTS passed=7 failed=0` (kept passing)
+- `--only=army_builder` `TESTS passed=17 failed=0` (new `test_army_builder_hero_type`)
+- `--only=campaign_flow` `TESTS passed=16 failed=0` (new `test_a_pending_level_opens_the_panel_and_the_map_offers_it`)
+- `--only=raise` `TESTS passed=13 failed=0` (the ported `test_town_panel_raises_an_army`)
+- Parse check (`--check-only -s`) of every changed file and every new test: no errors. `godot --headless --path . --import`
+  after the two new `class_name` scripts.
+
+**Shots** (`--campaign-shot=build/shots/d2t7`, looked at): `d2t7_hire.png` (three hero cards side by side, each with its
+icon, name and starting numbers), `d2t7_hero.png` (the map's hero card: level, xp bar, `+15% hero damage`, the ability
+icon, the six slots and the pack), `d2t7_level.png` (three skill cards with their numbers), `d2t7_camp.png` (the camp
+panel: "Camp", "Neutral", two guard cards and "Loot: item, gold, xp", no item key). All readable at 1280x800.
+
+Not run here (the main session runs the full `tools/selfcheck_logged.sh` once per task, one at a time): the whole suite,
+`--only=camp` / `--only=campaign` (not in this task's allowed list) and the scripted campaign. The `campaign.gd` loot change
+is behaviour-preserving for the camp tests: `_camp_recruits` only gained a return value, and `apply_result` only gained a
+`loot` key.
+
 ## Task 8: Numbers, docs, close
 
 ## Task 9: Battle controls

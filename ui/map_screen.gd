@@ -27,6 +27,7 @@ signal city_opened(city: int)
 ## An army was moved by the person; the scene asks the campaign what comes next (a battle may be pending).
 signal army_moved
 signal menu_pressed # the Game menu plate in the top bar (the scene opens its in-game menu, as Esc does)
+signal level_up(army: int) # the hero card's Level up plate: the scene opens the level-up panel
 
 const TOP_RECT := Rect2(16, 8, 1248, 52) # the iron top bar
 const MAP_RECT := Rect2(16, 68, 930, 716)
@@ -92,6 +93,8 @@ var _siege_who: Label
 var _siege_note: Label
 var _garrison_empty: Label
 var _buildings: GridContainer
+var _camp_guards: HFlowContainer
+var _camp_loot: Label
 var _cells := { } # building key to its cell in _buildings
 var _building_row: HBoxContainer # the building under construction: picture, hourglass, turns
 var _building_pic: TextureRect
@@ -488,6 +491,21 @@ func _refresh_view() -> void:
 			}
 		)
 	_view.set_armies(armies)
+	var camps: Array[Dictionary] = []
+	for i in c.state.camps.size():
+		var known := c.known_camp(v, i)
+		if known.is_empty():
+			continue # a camp never seen (or already beaten) is not drawn
+		camps.append({ id = i, cell = known.cell, strength = _camp_strength(known) })
+	_view.set_camps(camps)
+
+
+## The strength marks of a seen camp (MapView.set_camps, 1 to 3): its guards' strength against the median army, as the map's
+## army pips are counted (Campaign.pips_for), kept to the three marks a camp shows.
+func _camp_strength(known: Dictionary) -> int:
+	var median := c.median_strength()
+	var ratio := AutoResolve.strength(known.get("guards", { }), "") / median if median > 0.0 else 1.0
+	return clampi(Campaign.pips_for(ratio) - 1, 1, 3)
 
 
 ## The unit model a campaign army is drawn with: its first regiment's key, else its hero's.
@@ -898,6 +916,9 @@ func _build_panel() -> void:
 	_siege_who = _wrapped(siege, UiTheme.INK, SCROLL_TEXT_W)
 	_siege = _flow(siege, "Siege")
 	_siege_note = _wrapped(siege, UiTheme.INK_DIM, SCROLL_TEXT_W)
+	var camp := _section(list, "camp", "Camp")
+	_camp_guards = _flow(camp, "Guards")
+	_camp_loot = _wrapped(camp, UiTheme.INK_DIM, SCROLL_TEXT_W)
 	var garrison := _section(list, "garrison", "Garrison")
 	_garrison = _flow(garrison, "Garrison")
 	_garrison_empty = _wrapped(garrison, UiTheme.INK_DIM, SCROLL_TEXT_W)
@@ -1112,6 +1133,7 @@ func _update_panel() -> void:
 	_clear(_garrison)
 	_clear(_siege)
 	_clear(_terrain_row)
+	_clear(_camp_guards)
 	var ground := ground_key(_focus_cell)
 	_chip(
 		_terrain_row,
@@ -1129,7 +1151,10 @@ func _update_panel() -> void:
 	(_sections.buildings as Control).visible = has_city and known.owner == me
 	(_sections.garrison as Control).visible = has_city
 	(_sections.siege as Control).visible = false
+	(_sections.camp as Control).visible = false
 	_building_row.visible = false
+	var camp := c.camp_at(_focus_cell)
+	var known_camp := c.known_camp(viewer(), camp) if camp >= 0 else { }
 	if has_city:
 		var ct: Dictionary = c.state.cities[city]
 		_title.text = c.map().nodes[ct.node].city
@@ -1158,6 +1183,11 @@ func _update_panel() -> void:
 				"Troops",
 			)
 		_siege_section(city)
+	elif not known_camp.is_empty():
+		_title.text = "Camp"
+		_sub_label.text = "Neutral"
+		_sub_label.add_theme_color_override("font_color", CampaignData.CAMP_COLOUR.darkened(0.35))
+		_camp_section(known_camp)
 	else:
 		_title.text = "Road" if c.has_seen(viewer(), _focus_cell) else "Unexplored land"
 		_sub_label.text = ""
@@ -1302,6 +1332,19 @@ func _siege_section(city: int) -> void:
 	_siege_note.text = ladder_eta_text(city)
 
 
+## The Camp section: the guards as last seen (a compact card per troop key) and the kinds of loot it guards. Never the
+## item's key: the prize itself shows only once the camp is beaten (phase D Part 2 Global Constraints).
+func _camp_section(known: Dictionary) -> void:
+	(_sections.camp as Control).visible = true
+	var guards: Dictionary = known.get("guards", { })
+	for key: String in guards:
+		var n: int = int(guards[key])
+		var card := _card(_camp_guards, key, n, CampaignData.CAMP_COLOUR)
+		card.tooltip_text = "%s: about %d guards (as last seen)" % [GameData.UNITS[key].name, n]
+	var kinds := PackedStringArray(known.get("loot_kinds", []))
+	_camp_loot.text = "Loot: " + ("nothing" if kinds.is_empty() else ", ".join(kinds))
+
+
 ## One army of the Army section: its faction's banner and name (leader, hero, or faction), then (own army) its troops as cards and its moves left,
 ## or (another faction's) the rough count. Shown for the armies on the focused cell and for the selected one.
 func _army_block(id: int) -> void:
@@ -1319,7 +1362,7 @@ func _army_block(id: int) -> void:
 	if a.faction != c.state.current:
 		_chip(f, "helm", marker_text(id), tip, Ink.INK, UiTheme.INK, "", "Troops")
 		return
-	_troop_cards(f, a.regiments, a.hero, col)
+	_troop_cards(f, a.regiments, "", col)
 	_chip(
 		f,
 		"march",
@@ -1330,6 +1373,37 @@ func _army_block(id: int) -> void:
 		"",
 		"Moves",
 	)
+	if not String(a.get("champion", { }).get("type", "")) == "":
+		var hero := HeroPanel.new()
+		hero.name = "Hero%d" % id
+		hero.show_army(c, id)
+		hero.dismiss_pressed.connect(_ask_dismiss.bind(id))
+		hero.level_up_pressed.connect(func() -> void: level_up.emit(id))
+		block.add_child(hero)
+
+
+## The hero card of army `id` in the panel (the map's own card; null when the panel shows none).
+func hero_panel(id: int) -> HeroPanel:
+	return find_child("Hero%d" % id, true, false)
+
+
+## Asks before dismissing a hero-only army (his level, skills and gear go with him).
+func _ask_dismiss(id: int) -> void:
+	ask(
+		"Dismiss %s?" % c.army_name(id),
+		"His level, skills and gear are lost.",
+		"Dismiss",
+		"Keep",
+		func() -> void: _do_dismiss(id),
+		true,
+	)
+
+
+func _do_dismiss(id: int) -> void:
+	if c.dismiss_hero(id):
+		selected = -1
+		say("The hero is gone.")
+	refresh()
 
 
 ## The city the focused cell holds if it is under siege, else -1.

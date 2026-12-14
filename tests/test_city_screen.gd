@@ -894,3 +894,35 @@ func test_esc_closes_the_build_confirm_first() -> void:
 	T.ok(not s._confirm.is_open, "Esc closes the confirm")
 	T.ok(not closed[0], "and not the town")
 	T.eq(c.state.factions[0].gold, 400, "nothing was built")
+
+
+## Phase D Part 2 Task 7: the Raise an army plate opens a hire panel of 2-3 hero cards (type, starting numbers); picking
+## one raises the army with that hero. The offer is the campaign's, stable within the turn.
+func test_hire_panel_shows_the_offer() -> void:
+	var c := Campaign.create(1)
+	c.state.factions[0].gold = 1000
+	var s := _screen(c)
+	s.open_panel()
+	await _settle()
+	T.ok(not s.hire_panel_open(), "the hire panel is closed at first")
+	_click(s.raise_plate())
+	await _settle()
+	T.ok(s.hire_panel_open(), "the Raise plate opens the hire panel")
+	var offer := s.hire_offer()
+	T.eq(offer, c.hire_offer(0), "the offer is the campaign's")
+	T.ok(offer.size() >= 2 and offer.size() <= CampaignData.HERO_HIRE, "%d hero types" % offer.size())
+	for type: String in offer:
+		var card := s.hire_card(type)
+		T.ok(card != null, "a card for " + type)
+		T.ok(card.text.contains(String(GameData.UNITS[type].name)), "it names the type: " + card.text)
+		T.ok(card.text.contains(HeroPanel.start_text(type)), "and its starting numbers: " + card.text)
+	_click(s.hire_card(offer[0]))
+	await _settle()
+	T.ok(not s.hire_panel_open(), "a pick closes the panel")
+	var id: int = c.state.armies[-1].id
+	T.eq(String(c.state.armies[c.army_index(id)].champion.type), offer[0], "the chosen hero leads the new army")
+	T.eq(c.state.factions[0].gold, 1000 - CampaignData.CAPTAIN_COST, "for the captain's price")
+	s.open_hire()
+	T.eq(s.hire_offer(), offer, "the offer is stable within the turn")
+	s.close_hire()
+	T.ok(not s.hire_panel_open(), "Cancel closes it")

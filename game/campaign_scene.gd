@@ -31,6 +31,7 @@ static var save_dir := SaveGame.DIR
 
 var map: MapScreen
 var city_screen: CityScreen
+var level_panel: LevelUpPanel # the level-up panel over the summary (phase D Part 2 Task 7)
 var flow_a: Button # the panel's first button: Fight, Continue or Main menu
 var flow_x: Button # its second button: Auto-resolve before a battle, hidden on the summary
 var menu_open := false
@@ -123,6 +124,7 @@ func _ready() -> void:
 	map.city_opened.connect(show_city)
 	map.army_moved.connect(_after_move)
 	map.menu_pressed.connect(open_menu)
+	map.level_up.connect(_open_level_up)
 	city_screen = CityScreen.new()
 	city_screen.visible = false
 	_layer.add_child(city_screen)
@@ -130,6 +132,7 @@ func _ready() -> void:
 	_build_flow()
 	_build_menu()
 	_build_pass()
+	_build_level()
 	if not _apply_waiting_result():
 		_advance()
 	if shot != "":
@@ -503,6 +506,11 @@ func _show_summary(info: Dictionary, res: Dictionary) -> void:
 	_show_flow("summary", "%s  -  %s" % [title, info.kind], body, "Continue", "", tone)
 	_flow_sides.visible = true
 	_fill_sides(info, res)
+	var loot: Array = res.get("loot", [])
+	if not loot.is_empty(): # a beaten camp's loot: gold, experience, item, recruits (phase D Part 2 Task 7)
+		_flow_body.text = ("\n" if _flow_body.text != "" else "") + "\n".join(PackedStringArray(loot))
+		_flow_body.visible = true
+	_offer_level_up()
 
 
 func _count(units: Dictionary) -> int:
@@ -783,6 +791,38 @@ func _build_pass() -> void:
 	_pass_button.pressed.connect(_pass_ready)
 
 
+## The level-up panel (phase D Part 2 Task 7): 2-3 skill cards for a hero with a pick waiting after a battle, or from the
+## map's hero card (the pick survives a save and is offered again, Review Focus 4).
+func _build_level() -> void:
+	level_panel = LevelUpPanel.new()
+	_layer.add_child(level_panel)
+	level_panel.done.connect(_level_done)
+
+
+## Opens the level-up panel for the person's first hero with a pick waiting.
+func _offer_level_up() -> void:
+	var army := _pending_hero(current.state.current)
+	if army >= 0:
+		level_panel.open(current, army)
+
+
+## The first army of `faction` whose hero has a level pick waiting, -1 when none.
+func _pending_hero(faction: int) -> int:
+	for a: Dictionary in current.state.armies:
+		if a.faction == faction and int(a.get("champion", { }).get("pending", 0)) > 0:
+			return a.id
+	return -1
+
+
+func _open_level_up(army: int) -> void:
+	level_panel.open(current, army)
+
+
+## A pick was made: offer the next hero with a pick waiting, or nothing (the summary stays under the panel).
+func _level_done() -> void:
+	_offer_level_up()
+
+
 ## Slot labels from what is on disk now.
 func _refresh_menu() -> void:
 	var found := { }
@@ -890,6 +930,7 @@ func _shots(prefix: String) -> void:
 		map._help.show_page(i)
 		await _shot("%s_help%d.png" % [prefix, i + 1])
 	map._help.close()
+	await _hero_shots(prefix)
 	var army: Dictionary = current.state.armies[0]
 	# Props for the pictures only: a siege running on a foe city (one ladder built, then two), and one on the Humans'
 	# own city (starving), which they sally out of. A generated map's nodes and cities differ from the hand-made map's,
@@ -958,6 +999,44 @@ func _shots(prefix: String) -> void:
 	get_tree().quit()
 
 
+## Phase D Part 2 Task 7 props: the hire panel, a hero card on the map, the level-up panel and a camp's panel.
+func _hero_shots(prefix: String) -> void:
+	var own: int = current.state.current
+	current.state.factions[own].gold = maxi(current.state.factions[own].gold, 2000)
+	show_city(0)
+	city_screen.open_panel()
+	city_screen.raise_plate().pressed.emit()
+	await _shot(prefix + "_hire.png")
+	city_screen.close_hire()
+	_close_city()
+	var cell: Vector2i = current.state.cities[0].cell + Vector2i(1, 1) # a prop for the picture only: the army on open land,
+	if not current.grid.inside(cell): # so the panel lists the Army section (with the hero card) without a town's buildings
+		cell = current.state.cities[0].cell
+	current.state.armies[0].cell = cell
+	map.select_army(current.state.armies[0].id)
+	map.focus_on_cell(cell)
+	await _shot(prefix + "_hero.png")
+	var rec: Dictionary = current.state.armies[0].champion
+	rec.pending = 1 # a prop for the picture only: a pick waiting draws the level-up panel
+	rec.offer = []
+	_open_level_up(current.state.armies[0].id)
+	await _shot(prefix + "_level.png")
+	level_panel.visible = false
+	rec.pending = 0
+	var camp := -1
+	for i in current.state.camps.size():
+		if not current.state.camps[i].get("beaten", false):
+			camp = i
+			break
+	if camp >= 0:
+		var v: int = map.viewer()
+		current.state.known_camps[v][camp] = current.camp_seen(current.state.camps[camp]) # a prop for the picture only
+		map.selected = -1
+		map.refresh()
+		map.focus_on_cell(current.state.camps[camp].cell)
+		await _shot(prefix + "_camp.png")
+
+
 ## A city of another faction (or nobody's) for the shot props, -1 when there is none.
 func _foe_city() -> int:
 	for i in current.state.cities.size():
@@ -996,6 +1075,9 @@ func _raise_shots(prefix: String) -> void:
 	show_city(0)
 	city_screen.open_panel()
 	city_screen.raise_plate().pressed.emit()
+	var offer := city_screen.hire_offer()
+	if not offer.is_empty():
+		city_screen.hire_card(offer[0]).pressed.emit()
 	city_screen.garrison_card("recruit").pressed.emit()
 	city_screen.garrison_card("hunter").pressed.emit()
 	await _shot(prefix + "_raise_panel.png")
@@ -1008,6 +1090,9 @@ func _raise_shots(prefix: String) -> void:
 	show_city(0)
 	city_screen.open_panel()
 	city_screen.raise_plate().pressed.emit()
+	var offer2 := city_screen.hire_offer()
+	if not offer2.is_empty():
+		city_screen.hire_card(offer2[0]).pressed.emit()
 	city_screen.garrison_card("recruit").pressed.emit()
 	_close_city()
 	current.add_army(own, 5, { spearman = 30, archer = 20 })

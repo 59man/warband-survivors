@@ -1850,22 +1850,31 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 			value += lost[1 - r.winner][key] * unit_value(key)
 		state.factions[winner_faction].gold += floori(value * CampaignData.LOOT_SHARE)
 	_award_heroes(parts, r.winner, beaten_power, spoils)
+	var loot: Array[String] = []
 	if pb.has("camp"):
-		_camp_loot(parts, int(pb.camp), r.winner)
+		loot = _camp_loot(parts, int(pb.camp), r.winner)
 	state.pending_battle = { }
 	_sync_sieges()
-	return { winner_faction = winner_faction, winner_side = r.winner, lost = lost, regiments = rows, city_taken = taken }
+	return {
+		winner_faction = winner_faction,
+		winner_side = r.winner,
+		lost = lost,
+		regiments = rows,
+		city_taken = taken,
+		loot = loot,
+	}
 
 
 ## Phase D Part 2 Task 4: a won camp's loot. The camp is beaten; its rolled loot goes to the winning army: gold to its
 ## faction (times `1 + loot`), experience and the item to its hero (Heroes.wear), the recruits as new regiments while the
 ## army has room (CampaignData.ARMY_LIMIT; the rest are lost). A camp that held keeps its loot (nothing happens).
-func _camp_loot(parts: Array[Dictionary], camp: int, winner: int) -> void:
+func _camp_loot(parts: Array[Dictionary], camp: int, winner: int) -> Array[String]:
+	var lines: Array[String] = []
 	if winner != 0:
-		return
+		return lines
 	var ct: Dictionary = state.camps[camp]
 	if ct.get("beaten", false):
-		return
+		return lines
 	ct.beaten = true
 	var loot: Dictionary = ct.get("loot", { })
 	var army_id: int = int(parts[0].armies[0]) if not parts[0].armies.is_empty() else -1
@@ -1875,33 +1884,46 @@ func _camp_loot(parts: Array[Dictionary], camp: int, winner: int) -> void:
 	var gold := roundi(float(loot.get("gold", 0)) * (1.0 + bonus))
 	if gold > 0 and parts[0].faction >= 0:
 		state.factions[parts[0].faction].gold += gold
+		lines.append("Gold: +%d" % gold)
 	if not rec.is_empty():
-		_hero_xp(rec, float(loot.get("xp", 0)))
+		var xp := int(loot.get("xp", 0))
+		_hero_xp(rec, float(xp))
+		if xp > 0:
+			lines.append("Experience: +%d" % xp)
 		var item: String = String(loot.get("item", ""))
 		if item != "":
 			Heroes.wear(rec, item)
+			lines.append("Item: %s" % GameData.ITEMS[item].name)
 		_level_up(army_id, rec)
-	_camp_recruits(army_id, loot.get("recruits", { }))
+	var recruits: Dictionary = loot.get("recruits", { })
+	var got := _camp_recruits(army_id, recruits)
+	if got > 0:
+		lines.append("Recruits: %d %s" % [got, GameData.UNITS[String(recruits.get("key", ""))].name])
+	return lines
 
 
 ## The recruits a beaten camp yields as new regiments of the winning army, while it has room (CampaignData.ARMY_LIMIT):
-## men over the room are lost. The recruits may be any faction's troop (a mixed army, phase D Part 2).
-func _camp_recruits(army: int, recruits: Dictionary) -> void:
+## men over the room are lost, and the men actually taken are returned (the result panel's loot line). The recruits may be
+## any faction's troop (a mixed army, phase D Part 2).
+func _camp_recruits(army: int, recruits: Dictionary) -> int:
 	var key := String(recruits.get("key", ""))
 	var men := int(recruits.get("men", 0))
 	if key == "" or men <= 0 or not GameData.UNITS.has(key):
-		return
+		return 0
 	var at := army_index(army)
 	if at < 0:
-		return
+		return 0
 	var a: Dictionary = state.armies[at]
 	var parts := Regiments.split(key, men)
 	var room := maxi(CampaignData.ARMY_LIMIT - a.regiments.size(), 0)
+	var got := 0
 	for i in mini(parts.size(), room):
 		var reg: Dictionary = parts[i]
 		reg.id = state.next_regiment
 		state.next_regiment += 1
 		a.regiments.append(reg)
+		got += int(reg.men)
+	return got
 
 
 ## Phase D Part 2 Task 3: a won battle's experience and gear. Each winning army's hero gains HERO_XP_PER_POWER x the
@@ -1999,6 +2021,50 @@ func choose_skill(army: int, key: String) -> bool:
 	rec.skills.append(key)
 	rec.pending = int(rec.pending) - 1
 	rec.offer = [] # the next level (or the next pending pick) draws a fresh offer
+	return true
+
+
+## The hero of army `army` puts the pack item at index `from_pack` into gear slot `slot` (phase D Part 2 Task 7; the hero
+## panel calls it on a click or a drag). The item must belong to that slot. A worn item of the same slot goes back into
+## the pack where the new one stood (a swap); with the slot empty the pack shrinks by one. False for an army with no hero,
+## a bad index or an item of another slot.
+func equip(army: int, from_pack: int, slot: String) -> bool:
+	var i := army_index(army)
+	if i < 0 or not slot in Heroes.SLOTS:
+		return false
+	var rec: Dictionary = state.armies[i].get("champion", { })
+	if rec.is_empty():
+		return false
+	var pack: Array = rec.get("pack", [])
+	if from_pack < 0 or from_pack >= pack.size():
+		return false
+	var item: String = pack[from_pack]
+	if String(GameData.ITEMS[item].slot) != slot:
+		return false
+	var worn: String = String(rec.gear.get(slot, ""))
+	if worn != "":
+		pack[from_pack] = worn # the swap: the old item takes the new one's place in the pack
+	else:
+		pack.remove_at(from_pack)
+	rec.gear[slot] = item
+	return true
+
+
+## The hero of army `army` takes the item in gear slot `slot` off and puts it into his pack. False for an army with no
+## hero, an empty slot, or a full pack (Heroes.wear drops the lowest when a won item arrives, but taking one off never
+## throws one away).
+func unequip(army: int, slot: String) -> bool:
+	var i := army_index(army)
+	if i < 0 or not slot in Heroes.SLOTS:
+		return false
+	var rec: Dictionary = state.armies[i].get("champion", { })
+	if rec.is_empty() or not rec.gear.has(slot):
+		return false
+	var pack: Array = rec.get("pack", [])
+	if pack.size() >= CampaignData.HERO_PACK:
+		return false
+	pack.append(rec.gear[slot])
+	rec.gear.erase(slot)
 	return true
 
 

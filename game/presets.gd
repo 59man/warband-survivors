@@ -193,7 +193,8 @@ static func built(sides: Array[Dictionary], ground: String, siege: Dictionary, s
 	for d in sides:
 		var human: bool = d.controller == "human" and not person
 		person = person or human
-		st.sides.append(_side(d.faction, "human" if human else "ai", GameData.FACTIONS[d.faction].hero, d.units.duplicate(), Vector2.ZERO))
+		var hero: String = String(d.get("hero", GameData.FACTIONS[d.faction].hero))
+		st.sides.append(_side(d.faction, "human" if human else "ai", hero, d.units.duplicate(), Vector2.ZERO))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	if ground == "siege":
