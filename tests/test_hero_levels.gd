@@ -22,16 +22,17 @@ func _send(c: Campaign, id: int, node: int) -> Dictionary:
 func _all_alive(st: BattleSetup, winner: int) -> BattleResult:
 	var r := BattleResult.new()
 	r.winner = winner
-	for d in st.sides:
-		var s: Dictionary = d.units.duplicate()
-		if d.get("hero", "") != "":
+	for i in st.sides.size():
+		var d: Dictionary = st.sides[i]
+		var s: Dictionary = d.units.duplicate() if i == winner else { } # the beaten side falls (its men lost give the experience)
+		if d.get("hero", "") != "" and i == winner:
 			s[d.hero] = 1
 		r.survivors.append(s)
 		r.losses.append({ })
 	return r
 
 
-## A campaign field battle: the Humans' army (400 spearmen) beats a Dead army of 1000 swarm (worth about 150 experience).
+## A campaign field battle: the Humans' army (400 spearmen) beats a Dead army of 1000 swarm (HERO_XP_PER_MAN x 1000 experience).
 func _field() -> Array:
 	var c := Campaign.create(1)
 	c.state.armies[0].regiments = c.state.new_regiments({ spearman = 400 })

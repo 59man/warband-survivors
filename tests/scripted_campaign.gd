@@ -62,8 +62,6 @@ func _initialize() -> void:
 	var taken := { } # faction -> cities it took (a neutral city entered counts)
 	var shared := 0 # rounds in which two hostile armies stood on one node that is not a city (a siege is such a node)
 	var hero_levels := { } # faction -> the highest level any of its heroes has reached (phase D Part 2 Task 5)
-	var camps_beaten := { } # faction -> the camps it beat
-	var camps_counted := { } # camp id -> true, so a camp is counted once
 	var owners_seen: Array[int] = []
 	for city in c.state.cities:
 		owners_seen.append(city.owner)
@@ -118,8 +116,6 @@ func _initialize() -> void:
 			result = "win" if c.state.factions[r.winner].controller == "human" else "loss"
 			break
 		if r.kind == "battle":
-			var camp := int(c.state.pending_battle.get("camp", -1))
-			var by := int(c.state.pending_battle.get("attacker_faction", -1))
 			if c.odds() >= CampaignData.AUTO_RESOLVE_ODDS:
 				c.auto_resolve()
 				calculated += 1
@@ -132,9 +128,6 @@ func _initialize() -> void:
 					sim.step()
 				c.apply_result(st, sim.result())
 				fought += 1
-			if camp >= 0 and by >= 0 and not camps_counted.has(camp) and c.state.camps[camp].get("beaten", false):
-				camps_counted[camp] = true # a won camp battle: credit the faction that ordered it
-				camps_beaten[by] = int(camps_beaten.get(by, 0)) + 1
 			_sample_heroes(c, hero_levels)
 		elif r.kind == "turn":
 			_sample_heroes(c, hero_levels)
@@ -172,6 +165,10 @@ func _initialize() -> void:
 	)
 	var levels: Array[String] = []
 	var camps: Array[String] = []
+	var camps_beaten := { } # faction -> the camps it beat (Campaign._camp_loot sets beaten_by, for computer and person alike)
+	for ct: Dictionary in c.state.camps:
+		if ct.get("beaten", false):
+			camps_beaten[int(ct.get("beaten_by", -1))] = int(camps_beaten.get(int(ct.get("beaten_by", -1)), 0)) + 1
 	for f in c.state.factions.size():
 		levels.append("%s:%d" % [c.state.factions[f].key, int(hero_levels.get(f, 0))])
 		camps.append("%s:%d" % [c.state.factions[f].key, int(camps_beaten.get(f, 0))])

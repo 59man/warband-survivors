@@ -131,7 +131,8 @@ static func _camps(
 	for i in cells.size():
 		var t := 0.0 if dmax <= dmin else float(dists[i] - dmin) / float(dmax - dmin)
 		var men := maxi(roundi(lerpf(float(camps.strength[0]), float(camps.strength[1]), t)), 1)
-		out.append({ cell = cells[i], units = _guard_units(rng, pool, men), loot = _camp_loot(rng, camps, men, pool) })
+		var guards := _guard_pool(pool, t >= 0.5)
+		out.append({ cell = cells[i], units = _guard_units(rng, guards, men), loot = _camp_loot(rng, camps, men, pool) })
 	return out
 
 
@@ -163,7 +164,21 @@ static func _troop_pool() -> Array[String]:
 	return pool
 
 
-## `men` guards as 1 to 3 distinct troop keys (any faction), split evenly, larger first.
+## A camp's guard troops (phase D2 Task 8: a camp a start army can beat): no mages or siege troops; the camps nearer the
+## homes only troops hired at a level-1 building, the far half (`far`) also level-2 hires and their tier-2 promotions.
+static func _guard_pool(pool: Array[String], far: bool) -> Array[String]:
+	var out: Array[String] = []
+	for k in pool:
+		var u: Dictionary = GameData.UNITS[k]
+		if u.cls == "mage" or u.cls == "siege":
+			continue
+		var level := int(u.recruit.level) if u.has("recruit") else 3
+		if level <= 1 or far and (level <= 2 or int(u.get("tier", 1)) == 2):
+			out.append(k)
+	return out
+
+
+## `men` guards as 1 to 3 distinct troop keys of `pool` (any faction), split evenly, larger first.
 static func _guard_units(rng: RandomNumberGenerator, pool: Array[String], men: int) -> Dictionary:
 	var n := mini(rng.randi_range(1, 3), mini(pool.size(), men))
 	var avail := pool.duplicate()

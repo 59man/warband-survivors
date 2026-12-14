@@ -63,7 +63,7 @@ const CAPTAIN_NAMES := {
 ## cap the table's size; HERO_HIRE types are offered when an army is raised, HERO_OFFER skills on a level-up; HERO_PACK
 ## is the spare items a hero's army carries; a hero-only army pays HERO_UPKEEP gold a turn (Campaign.upkeep).
 const HERO_XP := [0, 100, 250, 450, 700, 1000, 1400, 1900, 2500, 3200]
-const HERO_XP_PER_POWER := 0.000001 # experience per unit of the beaten side's AutoResolve strength (split by the winners' men; Task 3 goes over it, Task 8 tunes)
+const HERO_XP_PER_MAN := 0.6 # experience per man the beaten side lost (split by the winners' men; tuned in Task 8)
 const HERO_HIRE := 3 # hero types a raise-army screen offers
 const HERO_OFFER := 3 # skills a level-up offers
 const HERO_PACK := 4 # spare items an army's hero carries
@@ -74,19 +74,19 @@ const HERO_UPKEEP := 2.0 # gold a turn for an army of a hero and no troops
 const CAMPS := {
 	"small": {
 		count = 3,
-		strength = [60, 140],
+		strength = [30, 90],
 		gap = 4,
 		loot = { item = 0.5, gold = 0.9, xp = 0.7, recruits = 0.3 },
 	},
 	"medium": {
 		count = 4,
-		strength = [80, 190],
+		strength = [40, 120],
 		gap = 4,
 		loot = { item = 0.55, gold = 0.9, xp = 0.75, recruits = 0.35 },
 	},
 	"large": {
 		count = 6,
-		strength = [100, 260],
+		strength = [50, 160],
 		gap = 5,
 		loot = { item = 0.6, gold = 0.95, xp = 0.8, recruits = 0.4 },
 	},
@@ -547,7 +547,7 @@ const AI := {
 	## Heroes and camps (phase D Part 2 Task 5). camp_worth: what each kind of loot a seen camp is known to guard is
 	## worth to the computer (CampaignAI.best_camp), on the scale of city_value; hire_weights: what the computer wants
 	## of a hero type's `start` effect (CampaignAI.pick_hire), an effect kind to its weight.
-	camp_worth = { gold = 0.5, xp = 0.6, item = 1.5, recruits = 1.0 },
+	camp_worth = { gold = 1.5, xp = 1.8, item = 4.5, recruits = 3.0 },
 	hire_weights = {
 		hero_dmg = 1.0,
 		hero_hp = 1.0,

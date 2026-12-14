@@ -1791,7 +1791,6 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 	# a siege is taken only by an attacker that keeps a man: with none left both sides' losses stand
 	var taken: bool = pb.kind == "siege" and r.winner == 0 and not r.survivors[0].is_empty()
 	# what the beaten side was worth, at campaign scale and before the losses land (phase D Part 2 Task 3)
-	var beaten_power := AutoResolve.side_strength(_base_setup(1.0, NO_CAP), 1 - r.winner) if r.winner >= 0 else 0.0
 	var lost: Array[Dictionary] = [{ }, { }]
 	var rows: Array = [[], []] # per side the regiments that went in, {id, key, men, lost} (phase E Task 16: the result cards)
 	for i in 2:
@@ -1849,7 +1848,11 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 		for key: String in lost[1 - r.winner]:
 			value += lost[1 - r.winner][key] * unit_value(key)
 		state.factions[winner_faction].gold += floori(value * CampaignData.LOOT_SHARE)
-	_award_heroes(parts, r.winner, beaten_power, spoils)
+	var beaten_men := 0 # the beaten side's men lost: the winners' experience (Task 8: linear, not the squared strength)
+	if r.winner >= 0:
+		for key: String in lost[1 - r.winner]:
+			beaten_men += int(lost[1 - r.winner][key])
+	_award_heroes(parts, r.winner, beaten_men, spoils)
 	var loot: Array[String] = []
 	if pb.has("camp"):
 		loot = _camp_loot(parts, int(pb.camp), r.winner)
@@ -1879,6 +1882,7 @@ func _camp_loot(parts: Array[Dictionary], camp: int, winner: int) -> Array[Strin
 	var loot: Dictionary = ct.get("loot", { })
 	var army_id: int = int(parts[0].armies[0]) if not parts[0].armies.is_empty() else -1
 	var at := army_index(army_id)
+	ct.beaten_by = int(state.armies[at].faction) if at >= 0 else -1 # who beat it (scripted campaign counts)
 	var rec: Dictionary = state.armies[at].get("champion", { }) if at >= 0 else { }
 	var bonus := float(Heroes.effect(rec).get("loot", 0.0)) if not rec.is_empty() else 0.0
 	var gold := roundi(float(loot.get("gold", 0)) * (1.0 + bonus))
@@ -1926,12 +1930,12 @@ func _camp_recruits(army: int, recruits: Dictionary) -> int:
 	return got
 
 
-## Phase D Part 2 Task 3: a won battle's experience and gear. Each winning army's hero gains HERO_XP_PER_POWER x the
-## beaten side's strength (`power`), split by the winners' men (equal shares when the winners have none); a level reached
+## Phase D Part 2 Task 3: a won battle's experience and gear. Each winning army's hero gains HERO_XP_PER_MAN x the
+## men the beaten side lost (`beaten_men`), split by the winners' men (equal shares when the winners have none); a level reached
 ## adds to `champion.pending`. A human hero keeps its offer for the level-up panel (Campaign.level_offer), a computer hero
 ## picks at once (CampaignAI.pick_skill). A beaten hero's gear (`spoils`) goes to the winning hero (Heroes.wear; no
 ## winning hero, or a full pack, loses it).
-func _award_heroes(parts: Array[Dictionary], winner: int, power: float, spoils: Array[String]) -> void:
+func _award_heroes(parts: Array[Dictionary], winner: int, beaten_men: int, spoils: Array[String]) -> void:
 	if winner < 0:
 		return
 	var armies: Array = parts[winner].armies
@@ -1948,7 +1952,7 @@ func _award_heroes(parts: Array[Dictionary], winner: int, power: float, spoils: 
 		if rec.is_empty():
 			continue
 		var mine: float = float(Regiments.men(state.armies[at].regiments)) / men if men > 0 else 1.0 / maxi(armies.size(), 1)
-		_hero_xp(rec, CampaignData.HERO_XP_PER_POWER * power * mine)
+		_hero_xp(rec, CampaignData.HERO_XP_PER_MAN * beaten_men * mine)
 		_level_up(id, rec)
 	if spoils.is_empty():
 		return
