@@ -17,3 +17,15 @@ Survey of the state before the design (Claude, 2026-12-15): the Dead can already
 computer already plays the Humans; the AI has no faction-key branches. Buildings and the city look are shared by all
 factions. The Beasts and the Cult have `campaign = false`, no heroes, no `CampaignData.HOME` entry. There is no
 research system (phase 5 dropped), so the plan's "research names" has nothing to hook into.
+
+Second round (2026-12-15, after "so every clarification question was answered?"):
+
+- **Dead economy:** bones from the dead. A second resource, bones, comes from battles (the fallen of both sides) and
+  from graveyard buildings. Troops cost bones and a little gold; no food limit; the army size is capped by binding
+  buildings.
+- **Beasts economy:** raid and plunder. Little town income; gold and meat come mostly from raiding foe land, burning
+  towns and beating camps. Armies feed themselves in foe land and starve at home.
+- **Cult economy:** converts from foes. Beaten foes and taken towns give converts, who become zealots for free; gold
+  pays for the rest.
+- **Town look:** each faction gets its own 3D town kit now (walls, gate, towers, houses, made in Blender), in this
+  phase, not in phase 10.
