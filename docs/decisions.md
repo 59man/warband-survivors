@@ -1032,3 +1032,29 @@ draw_calls=390` (llvmpipe, not the owner's iGPU; the real number is his).
 **Numbers changed:** `MAP_SIZES.small.cities` 6 -> 7 (town spacing); `SIGHT` army 6 -> 8, town 8 -> 10 (the computer
 finds a town sooner); `AI.siege_max_turns` new 4 (no war stalls). **Rule changed:** `CampaignAI._besiege` storms when a
 give-up cannot retreat. `AI.give_up_share` stays 0.5.
+
+## Heroes and camps (phase D Part 2, 2026-12-14)
+
+Built from `docs/plans/phase-d2-heroes-camps.md` (design `phase-d2-heroes-camps-design.md`, notes `phase-d2-notes.md`).
+Every army has a hero (hired from `HERO_HIRE` types of the faction when an army is raised; a hero with no troops is an
+army of his own that pays `HERO_UPKEEP`), who levels up (`HERO_XP`, a pick of `HERO_OFFER` skills from
+`GameData.HERO_SKILLS`), wears gear in six slots plus a pack of `HERO_PACK` (`GameData.ITEMS`) and escapes home when his
+army is wiped out (lost if his faction has no town; his gear goes to the winning hero). Neutral camps guard a spot
+(`CampaignData.CAMPS` per map size) and give loot: gold, experience, an item, a recruit regiment of any faction.
+
+**Numbers set in Task 8 (scripted campaigns, seeds 1-3, each size):**
+- Camp guards `CAMPS.strength` small 30-90, medium 40-120, large 50-160 men (was 60-140 / 80-190 / 100-260), drawn
+  only from troops hired at a level-1 building for the camps nearer the homes and adding level-2 hires and tier-2
+  troops for the far half, never mages or siege troops (`MapGen._guard_pool`). Before, a 340-man start army had odds
+  0.2 to 0.6 against most camps and no faction ever beat one.
+- `AI.camp_worth` x3 (gold 1.5, xp 1.8, item 4.5, recruits 3.0), on the scale of `city_value`, so a camp the army can
+  beat competes with a town.
+- Battle experience is `HERO_XP_PER_MAN` 0.6 x the men the beaten side lost, split by the winners' men (was a factor
+  on the beaten side's AutoResolve strength, which grows with the square of its size: a 40-man camp gave 2 xp).
+- Result: computer factions beat 1 to 4 camps per map (the scripted bot playing the Humans does not raid camps); the
+  highest computer hero level reaches 2 to 4 by the end (80 turns). The plan's target was level 3 to 5 by turn 60: met
+  by the factions that win battles, not by those that sit at home. Balance is the owner's call when he plays.
+
+**Auto-resolve with heroes at level 1, no gear** (Task 3, `phase-d2-notes.md`): AUTO 22/24 (0.220), HOLDOUT 29/32
+(0.201), SIEGE 14/24 (0.230), ROSTER 5/8 (0.304), MANGONEL 3/4. Agreement holds against phase E (23/24, 29/32, 14/24,
+4/8); loss_err rose for AUTO (+0.05) and ROSTER (+0.13). Left open: which change of D2 moved it was not traced.

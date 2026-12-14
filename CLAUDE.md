@@ -74,6 +74,18 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   buildings with `place` / `income` / `support` / `armour` lists, upkeep and desertion numbers, the map, start state, the computer's turn `AI`, gate repair, save version) and `data/city_layouts.gd`
   (`CityLayouts`: village, town, city; `places` for the buildings on even metres, `DEFAULT_STANDING`). Change balance only in `data/`.
 - `data/regiments.gd` (`Regiments`, phase E): a band is a regiment. `size_of(key)` (a troop's full size: `GameData.CLASSES[cls].regiment`, overridden by a unit's `regiment`; the hero and structures count 1), `split`, `from_counts`, `counts`, `men`, `take_losses`, `losses_of`, `fit(regs, cap)` (what takes the field and what waits). Campaign armies and garrisons hold `{id, key, men}` lists.
+- Heroes and camps (phase D Part 2, `docs/plans/phase-d2-notes.md`): data `GameData.HERO_SKILLS`, `GameData.ITEMS`, hero
+  type blocks (`cls = "hero"`, the faction's `heroes` list), `CampaignData.HERO_*`, `CAMPS`, `CAMP_*`, `AI.camp_worth` /
+  `hire_weights`. `campaign/heroes.gd` (`Heroes`: `new_record`, `effect`, `level_for`, `offer`, `wear`, `value`); an army's
+  `champion` record (type, name, xp, level, pending, skills, gear, pack); in `campaign.gd`: `hire_offer`,
+  `raise_army(city, type)`, `dismiss_hero`, `hero_escape`, `level_offer` / `choose_skill`, `equip` / `unequip`, camps
+  (`state.camps`, `camp_at`, `known_camp` / `camp_seen`, a camp battle and its loot `_camp_loot`, `beaten_by`); camps
+  placed by `MapGen` (`_guard_pool`). A side's `bonus` / `abilities` in `BattleSetup` carry the hero into battle and
+  `AutoResolve`. The computer: `CampaignAI.pick_hire`, `pick_skill`, `equip`, camps in its targets (`camp_odds`).
+  Screens: `ui/hero_panel.gd` (`HeroPanel`: level, xp, skills, gear slots and pack), `ui/level_up_panel.gd`
+  (`LevelUpPanel`), the hire choice in `city_screen.gd`, the camp panel in `map_screen.gd`, camps on the 3D map
+  (`MapView.set_camps`). Battle controls (Task 9): Alt / Shift / Ctrl + right button orders (`BattleSim.move_route`,
+  `face`), groups start empty (Ctrl + N), Space never moves the camera, double click centres it.
 - Living map (phase D, `docs/plans/phase-d-notes.md`): `campaign/map_grid.gd` (`MapGrid`: the map as square cells of
   `CampaignData.MAP_CELL`, ground kind and flags road / river / bridge / ford / town per cell, built from the map Dictionary
   every time (never saved); `path` (A*, ground `MAP_TERRAIN` costs, held cells, unknown cells priced as plain for the
