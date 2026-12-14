@@ -29,3 +29,17 @@ Second round (2026-12-15, after "so every clarification question was answered?")
   pays for the rest.
 - **Town look:** each faction gets its own 3D town kit now (walls, gate, towers, houses, made in Blender), in this
   phase, not in phase 10.
+
+Third round (2026-12-15, after he asked again "so every clarification question was answered?"):
+
+- **Beasts are a horde (his words):** "do it as a horde faction as in Total War games like Attila: every army has its
+  own camp / town which expands". So the Beasts hold no towns the usual way: each army carries its own camp that grows
+  (buildings, recruits) as it goes. Taken towns are raided and burned (the plunder economy above).
+- **Beast sieges (his words):** "colossus breaks gates, plus minotaurs or beasts which can throw big stones / rocks;
+  can break walls with them, which would also damage / kill the units on walls". A new stone-throwing beast troop that
+  breaks wall sections and hurts the men standing on them; the Colossus batters gates.
+- **Difficulty makes the computer smarter in all three:** campaign strategy (gathers before striking, picks weak
+  targets, defends threatened towns, builds better), battle tactics (flanks, reserves, focus, mages and abilities),
+  hero choices (skills and gear that suit its army, protects strong heroes). Never more gold or troops.
+- **Town style approved:** Humans stone walls as now; Dead black barrow stone, bone spikes, crypts; Beasts log
+  palisade, totems, hide tents (their army camps); Cult dark brick, braziers, pyres, iron spikes.
