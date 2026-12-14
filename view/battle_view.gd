@@ -122,6 +122,7 @@ var river_nodes: Array[Node3D] = []
 
 var _sim: BattleSim
 var _hills: Array[Dictionary] = [] # {pos: Vector2, r: float}, the hill features of the sim
+var _gates: Array[Rect2] = [] # the sim's gate blocks: a unit on the wall-top over one stands at GameData.GATE_HEIGHT
 var _walls: Array[Rect2] = [] # the sim's wall blocks: units on them stand at GameData.WALL_HEIGHT
 var _bridges: Array[Rect2] = [] # the sim's bridge gaps: units on them stand at BRIDGE_LIFT
 var _towers: Array[Rect2] = [] # the sim's tower blocks: units on them stand at GameData.TOWER_HEIGHT
@@ -163,6 +164,7 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 		add_child(renderer)
 	renderer.setup(side_colours)
 	renderer.set(&"ground_height", ground_height_at) # a stand-in renderer without the property ignores it
+	renderer.set(&"top_height", wall_top_height_at)
 	for f in sim.terrain:
 		if f.kind == "hill":
 			_hills.append({ pos = f.pos, r = f.r })
@@ -171,6 +173,8 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 			_walls.append(b.rect)
 		elif b.piece == "tower":
 			_towers.append(b.rect)
+		elif b.piece == "gate":
+			_gates.append(b.rect)
 	_build_ground()
 	_build_river()
 	if sim.kind == "siege":
@@ -209,6 +213,15 @@ func ground_height_at(p: Vector2) -> float:
 		if r.has_point(p):
 			return BRIDGE_LIFT
 	return _land_height_at(p)
+
+
+## Height in metres where a unit standing on the wall-top at sim point `p` stands: the gatehouse's deck over the gate (the
+## sim keeps it on the wall-top there; a unit on the ground in the gateway is `ground_height_at`), else as `ground_height_at`.
+func wall_top_height_at(p: Vector2) -> float:
+	for r in _gates:
+		if r.has_point(p):
+			return GameData.GATE_HEIGHT
+	return ground_height_at(p)
 
 
 ## Height in metres of the drawn land at sim point `p`: the highest hill mound over it (see _dome_point), else 0.

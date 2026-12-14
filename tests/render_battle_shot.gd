@@ -10,6 +10,7 @@ extends SceneTree
 ## --sally (a siege preset): the defender is person-played and its infantry holds 12 m outside its gate; the camera looks at the gate.
 ## --shape: side 0 is 80 spearmen alone (no hero, no enemy) holding in that formation shape; use with --hold and --distance=60.
 ## --captain-wall (a siege preset): the defender is person-played with a Captain, who takes a wall order up the nearest stair door; the camera follows him.
+## --captain-gate (with --captain-wall): after he is up, he stands on the wall-top over the gate (phase D2 Task 10).
 ## Builds the preset, steps the sim, and looks at side 0's units from the battle camera. --hold adds a hold marker per group, --hill puts a hill under side 0's start.
 
 
@@ -38,6 +39,7 @@ func _initialize() -> void:
 	var river := false
 	var select := false
 	var captain_wall := false
+	var captain_gate := false
 	var rams := 0
 	var mangonels := 0
 	for a in OS.get_cmdline_user_args():
@@ -90,6 +92,8 @@ func _initialize() -> void:
 			mangonels = int(a.get_slice("=", 1))
 		elif a == "--captain-wall":
 			captain_wall = true
+		elif a == "--captain-gate":
+			captain_gate = true
 		elif a == "--sally":
 			sally = true
 		elif a == "--river":
@@ -134,6 +138,8 @@ func _initialize() -> void:
 		print("CAPTAIN wall order ", sim.wall_order(sim.defender, [h.id] as Array[int], p, p))
 		while not h.on_wall and sim.time < 30.0:
 			sim.step()
+		if captain_gate and h.on_wall:
+			sim._put_on_wall(h, sim.gate_rect.get_center())
 		print("CAPTAIN up=", h.on_wall, " at ", h.pos, " t=", sim.time)
 		focus = h.pos if focus == Vector2.INF else focus
 	if shape != "":

@@ -570,3 +570,49 @@ Heroes at level 1, no gear, on d2-t3 (phase-d2 with Tasks 1, 2, 6, 9 merged in):
 Phase E baseline (`phase-e-notes.md`): AUTO 23/24 (0.168), HOLDOUT 29/32 (0.185), SIEGE 14/24 (0.226), ROSTER 4/8
 (0.171). Agreement kept; loss_err up for AUTO (+0.05) and ROSTER (+0.13). Not yet traced to a task (2, 3 or 9 all
 touch the sim or the setups): Task 8's re-baseline runs the check on main and on each merge to find which.
+
+## Task 10: the hero on the walls with WASD
+
+Reproduced through the real path (a siege with a person's Captain on the defender side, `set_hero_move` every step, the sim
+stepped, a `BattleView` with the real `UnitRenderer` synced each step, the drawn node height logged). Three faults, all
+found with the sim state right and the drawing or the door entry wrong.
+
+1. Swoop over the gate. Sim: not at fault. The Captain stays `on_wall` the whole way along the wall-top (checked from the
+   north end to the south end and back). View: `BattleView.ground_height_at` takes a wall block (`WALL_HEIGHT` 5.3) or a
+   tower block, but the gate section is a `"gate"` block that is neither, so a unit on the wall-top over it was drawn at 0.0
+   (ground level) for the 6 m of the gatehouse, and back up at 5.3 after it: the swoop. The kit's gatehouse deck
+   is higher than the wall's walkway (6.42 m deck in `tools/blender/city.py`, 1.1 m above the walkway). Fix: the renderer
+   asks `top_height` for a unit that is `on_wall` (`BattleView.wall_top_height_at`: `GameData.GATE_HEIGHT` 6.46 over a gate
+   block, else `ground_height_at`); a unit on the ground in the gateway keeps the ground height.
+2. Stuck at a door. `BattleSim._enter_door` counted a Captain as standing still only when `hero_move` was about zero. A
+   player who walks into the door's spot and keeps the key held (the wall stops him there at x 180.2, he does not move)
+   kept the count at 0 and he never took the stairs (400 steps logged, `door_wait` 0). Fix:
+   still = he does not move (`speed_now <= STILL_MOVE * speed`); walking past at speed still resets the count, a key
+   held against the wall counts as standing.
+3. Jumps and floats between heights. (a) The renderer set the node height straight from the ground function every frame, so
+   any step in the geometry was a pop of 5.3 m (the same on every wall order for troops, `test_troops_ride_smoothly`
+   and a Captain's 3 s ride). (b) A ride on the stairs (`stair > 0`) kept the unit at its start height for 3 s and then
+   jumped by `WALL_HEIGHT` when `_end_stair` placed it at the other end: a "float, then pop". Fix: the renderer keeps the
+   height it drew (`Slot.y`) and moves it towards the target at most `GameData.HEIGHT_EASE` (8 m/s); the sim gives a unit on
+   the stairs `ride_to` (the door's top going up, its spot going down) and the view lifts and carries it there linearly in
+   `STAIR_TIME` (no sim change, the sim still keeps him at the door; `ride_to` is not hashed). `snap` clears the ease.
+
+Every hero type (`cls = "hero"`: hero, marshal, ranger, cairn_lord, pale_herald, grave_warden) is covered by the new tests;
+troops ride with the same renderer code.
+
+Files: `data/game_data.gd` (`GATE_HEIGHT`, `HEIGHT_EASE`), `sim/battle_sim.gd` (`_enter_door`, `_start_stair`, `_end_stair`
+and the other places that clear `stair` set `ride_to`), `sim/sim_unit.gd` (`ride_to`), `view/unit_renderer.gd`
+(`top_height`, `_height`, ease, ride), `view/battle_view.gd` (`wall_top_height_at`, gate blocks), `tests/test_hero_walls.gd` (new),
+`tests/render_battle_shot.gd` (`--captain-gate`).
+
+Tests (each failed before the fix: gate 12 height failures, held key 6 hero types never up, pops of 5.3 m):
+`test_wall_top_holds_him_over_the_gate`, `test_drawn_height_eases_in_steps`, `test_the_ride_is_a_smooth_climb`,
+`test_troops_ride_smoothly`, `test_a_held_key_against_the_wall_takes_the_door`.
+
+Shot: `build/shots/t10.png` (`--preset=siege --watch --captain-wall --captain-gate --focus=176,77 --distance=30`): the Captain
+stands on top of the gatehouse deck between its merlons, above the gate arch, level with the wall-top either side.
+
+Results (--only=): hero_walls `TESTS passed=5 failed=0`; stairs `TESTS passed=16 failed=0`; ladder `TESTS passed=21 failed=0`;
+unit_renderer `TESTS passed=19 failed=0`; battle_view `TESTS passed=12 failed=0`; siege `TESTS passed=120 failed=0`;
+battle_controls `TESTS passed=9 failed=0`; wall `TESTS passed=17 failed=0`; battle_scene `TESTS passed=89 failed=0`.
+The full self-check was not run (main session).
