@@ -143,51 +143,58 @@ func card_groups() -> Array[Dictionary]:
 			bands[u.band] = d
 	var ids: Array = bands.keys()
 	ids.sort()
+	var grouped := { } # band ids in some saved group: the rest are Ungrouped (slot 0)
 	for slot in range(1, Controls.GROUP_SLOTS + 1):
 		var g: Variant = _battle.group_slots.get(slot)
 		if g == null or (g is String and g == "all"):
 			continue
-		var members := ids
-		var in_group := { } # a saved group: band id to how many of its men are in the group (a class slot: every man)
+		var in_group := { } # band id to how many of its men are in the group (a class slot: every man)
 		if g is Array:
 			for id: int in g:
 				if not sim.units[id].dead and sim.units[id].band >= 0:
 					in_group[sim.units[id].band] = in_group.get(sim.units[id].band, 0) + 1
-			members = ids.filter(func(b: int) -> bool: return in_group.has(b))
 		else:
-			members = ids.filter(func(b: int) -> bool: return bands[b].cls == g)
-		if members.is_empty():
+			for b: int in ids:
+				if bands[b].cls == g:
+					in_group[b] = bands[b].men
+		if in_group.is_empty():
 			continue
-		var cards: Array[Dictionary] = []
-		var total := 0
-		for b: int in members:
-			var d: Dictionary = bands[b]
-			var bd: Dictionary = sim.sides[h].bands[b]
-			var st: int = sim.band_state(h, b)
-			var men: int = in_group.get(b, d.men) # a saved group may hold only some of a regiment's men
-			total += men
-			cards.append(
-				{
-					band = b,
-					icon = GameData.UNITS[d.key].icon,
-					men = men,
-					full = maxi(bd.men0, d.men),
-					morale = bd.morale / bd.max_morale if bd.max_morale > 0.0 else 1.0,
-					state = 0 if st == BattleSim.Morale.STEADY else (1 if st == BattleSim.Morale.WAVERING else 2),
-					selected = d.sel > 0 and d.sel == d.men,
-					name = GameData.UNITS[d.key].name,
-				}
-			)
-		out.append(
+		grouped.merge(in_group)
+		var box := _card_box(slot, GameData.GROUP_NAMES[g] if g is String else "Group", ids.filter(func(b: int) -> bool: return in_group.has(b)), bands, in_group)
+		if not box.is_empty():
+			out.append(box)
+	var loose := ids.filter(func(b: int) -> bool: return not grouped.has(b))
+	if not loose.is_empty():
+		out.append(_card_box(0, "Ungrouped", loose, bands, { }))
+	return out
+
+
+## One box of the bar: slot (0: Ungrouped), its regiments `members` (band ids) as cards. `in_group` gives a saved group's men
+## of a regiment (a regiment missing from it shows all its living men).
+func _card_box(slot: int, title: String, members: Array, bands: Dictionary, in_group: Dictionary) -> Dictionary:
+	var h := _battle.human
+	var sim := _battle.sim
+	var cards: Array[Dictionary] = []
+	var total := 0
+	for b: int in members:
+		var d: Dictionary = bands[b]
+		var bd: Dictionary = sim.sides[h].bands[b]
+		var st: int = sim.band_state(h, b)
+		var men: int = in_group.get(b, d.men) # a saved group may hold only some of a regiment's men
+		total += men
+		cards.append(
 			{
-				slot = slot,
-				name = GameData.GROUP_NAMES[g] if g is String else "Group",
-				selected = _battle.selected_slot == slot,
-				men = total,
-				cards = cards,
+				band = b,
+				icon = GameData.UNITS[d.key].icon,
+				men = men,
+				full = maxi(bd.men0, d.men),
+				morale = bd.morale / bd.max_morale if bd.max_morale > 0.0 else 1.0,
+				state = 0 if st == BattleSim.Morale.STEADY else (1 if st == BattleSim.Morale.WAVERING else 2),
+				selected = d.sel > 0 and d.sel == d.men,
+				name = GameData.UNITS[d.key].name,
 			}
 		)
-	return out
+	return { slot = slot, name = title, selected = slot > 0 and _battle.selected_slot == slot, men = total, cards = cards }
 
 
 ## The person's waiting regiments for the bar, in the order they enter: [{icon, men, full, name}].
@@ -605,10 +612,6 @@ static func help_tables() -> Array[Dictionary]:
 			[&"show_range"],
 		],
 	]
-	var groups: Array[String] = []
-	var slots := GameData.default_slots()
-	for n: int in slots:
-		groups.append("%d %s" % [n, GameData.GROUP_NAMES[slots[n]]])
 	var pick := UiTheme.pad_name(&"pick")
 	var select: Array = [
 		["Select a regiment", "left click · %s" % pick, [&"pick"]],
@@ -634,6 +637,7 @@ static func help_tables() -> Array[Dictionary]:
 			Controls.GROUP_SET.duplicate(),
 		],
 		["Camera over a group", "press its number twice quickly", []],
+		["Camera over a regiment", "double click it or its card (the zoom stays)", []],
 		[
 			"Clear the selection",
 			"click empty ground · %s" % UiTheme.pad_name(&"clear_pick"),
@@ -694,8 +698,7 @@ static func help_tables() -> Array[Dictionary]:
 		{
 			title = "Select troops",
 			rows = select,
-			note = "The first groups: %s. Each group is a card at the bottom: click selects it, Shift + click adds.\nOrders go to the selection."
-			% ", ".join(groups),
+			note = "Groups start empty in every battle: Ctrl + a number saves the selection as that group. A group is a box of cards at the\nbottom under its number (the rest are Ungrouped): click a card to select it, Shift + click adds. Orders go to the selection.",
 		},
 		{
 			title = "Orders",
@@ -707,6 +710,10 @@ static func help_tables() -> Array[Dictionary]:
 					[&"hold"],
 				],
 				["Run there", "right click twice quickly · %s walks or runs" % k.call(&"run"), [&"run"]],
+				["Keep the formation", "Alt + right click (the regiments keep their places to each other and move together)", []],
+				["Add a waypoint", "Shift + right click (the selection walks the points in order, a line on the ground shows them)", []],
+				["Walk a drawn route", "Ctrl + right drag (the line you draw; Alt too keeps the formation)", []],
+				["Face a foe regiment, no charge", "Ctrl + right click on it (they stand up to it and wait)", []],
 				["Attack a foe regiment", "right click on it (shooters shoot it)", []],
 				["Aim engines at a tower, wall section or gate", "right click on it with engines selected", []],
 				[

@@ -502,6 +502,7 @@ func order_units(
 			f = p.direction_to(t.pos)
 	for b in bs:
 		var band: Dictionary = s.bands[b]
+		band.route.clear() # a new order ends a route
 		if order != Order.CHARGE or band.order != Order.CHARGE: # a charge already under way keeps its target band
 			band.target = -1
 		band.order = order
@@ -550,6 +551,84 @@ func attack(side: int, ids: Array[int], foe_band_key: int) -> bool:
 	for id in own:
 		sides[side].bands[units[id].band].target = foe_band_key
 	_orders_dirty = true
+	return true
+
+
+## Phase D2 Task 9 (Shift / Alt / Ctrl + right button): the whole bands of `ids` walk `points` in order, each a HOLD at the
+## last one. The first point is a plain HOLD order (the bands stand side by side there, or with `keep` each at its own place
+## round it: their places to each other stay what they are now); the rest are queued per band (`route`, shifted by the
+## band's place at the first point) and taken one by one as the band arrives (_march). Each leg faces along its way; a new
+## order ends the route. False, and nothing changes, when `points` is empty or no id takes orders.
+func move_route(side: int, ids: Array[int], points: PackedVector2Array, keep: bool) -> bool:
+	var own := _band_members(side, _own_ids(side, ids))
+	if points.is_empty() or own.is_empty():
+		return false
+	var s := sides[side]
+	var bs: Array[int] = []
+	var mid := Vector2.ZERO
+	for id in own:
+		var b := units[id].band
+		if not bs.has(b):
+			bs.append(b)
+			mid += s.bands[b].anchor
+	mid /= bs.size()
+	var dir := mid.direction_to(points[0])
+	if keep:
+		for b in bs:
+			var men: Array[int] = []
+			men.assign(own.filter(func(id: int) -> bool: return units[id].band == b))
+			order_units(side, men, Order.HOLD, points[0] + s.bands[b].anchor - mid, dir)
+	else:
+		order_units(side, own, Order.HOLD, points[0], dir)
+	for b in bs:
+		var band: Dictionary = s.bands[b]
+		var off: Vector2 = band.goal - points[0]
+		band.route = PackedVector2Array()
+		for i in range(1, points.size()):
+			band.route.append(points[i] + off)
+	return true
+
+
+## The points the first band of `ids` still walks, its goal first: [] when it is not on its way anywhere (move_route
+## uses it to add a waypoint to a route).
+func route_of(side: int, ids: Array[int]) -> PackedVector2Array:
+	var own := _own_ids(side, ids)
+	if own.is_empty():
+		return PackedVector2Array()
+	var band: Dictionary = sides[side].bands[units[own[0]].band]
+	if band.order != Order.HOLD or (band.anchor == band.goal and band.route.is_empty()):
+		return PackedVector2Array()
+	return PackedVector2Array([band.goal]) + band.route
+
+
+## Phase D2 Task 9 (Ctrl + right click on a foe regiment): the whole bands of `ids` walk up to the foe band `foe_band_key`
+## (a band_key) and stand in line facing it, GameData.FACE_GAP metres from his man nearest them, a HOLD: no charge, no
+## target. False, and nothing changes, when that band has nobody left standing (or no id takes orders).
+func face(side: int, ids: Array[int], foe_band_key: int) -> bool:
+	@warning_ignore("integer_division")
+	var fs := foe_band_key / 100000
+	var fb := foe_band_key % 100000
+	if foe_band_key < 0 or fs == side or fs >= sides.size() or not sides[fs].bands.has(fb) or not _band_stands(fs, fb):
+		return false
+	var own := _band_members(side, _own_ids(side, ids))
+	if own.is_empty():
+		return false
+	var from := Vector2.ZERO
+	for id in own:
+		from += units[id].pos / own.size()
+	var foes: Array[SimUnit] = []
+	var centre := Vector2.ZERO
+	for u in units:
+		if u.side == fs and u.band == fb and not u.dead and not u.routed:
+			foes.append(u)
+			centre += u.pos
+	centre /= foes.size()
+	var near := foes[0]
+	for u in foes:
+		if u.pos.distance_squared_to(from) < near.pos.distance_squared_to(from):
+			near = u
+	var dir := from.direction_to(centre)
+	order_units(side, own, Order.HOLD, near.pos - dir * GameData.FACE_GAP, dir)
 	return true
 
 
@@ -630,6 +709,7 @@ func halt_units(side: int, ids: Array[int]) -> void:
 		var band: Dictionary = s.bands[b]
 		var f: Vector2 = band.facing if band.order == Order.HOLD or not band.ranks.is_empty() else s.facing
 		band.shape = "line" # Halt puts the band back in a line (help: Formations); set_shape sets one after it
+		band.route.clear()
 		band.dirty = true
 		band.order = Order.HOLD
 		band.run = false
@@ -894,6 +974,7 @@ func _new_band(side: int, key: String, rid: int, order: int, at: Vector2, facing
 		slack = false,
 		dirty = true,
 		via = Vector2.INF,
+		route = PackedVector2Array(), # phase D2 Task 9: the points of a route still to walk after the goal (move_route)
 		target = -1,
 		rigid = false,
 		mark = -1,
@@ -1136,6 +1217,13 @@ func _march(side: int, b: int) -> void:
 		return
 	if band.order == Order.CHARGE and band.target >= 0: # it follows the foe man it marked (_aim) step by step
 		_close_in(band, band.anchor)
+	if not band.route.is_empty() and band.anchor == band.goal: # at a point of its route: on to the next
+		var next: Vector2 = band.route[0]
+		band.route.remove_at(0)
+		band.goal_facing = band.goal.direction_to(next)
+		band.goal = next
+		band.point = next
+		band.via = Formations.via(self, side, band)
 	var turn: bool = band.facing != band.goal_facing
 	var walk: bool = band.anchor != band.goal
 	if not (turn or walk or band.dirty):

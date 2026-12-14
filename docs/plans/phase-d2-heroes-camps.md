@@ -271,6 +271,63 @@ and camps" page), `docs/decisions.md` (gamepad deferred lines); tests `tests/tes
   card, level-up panel and a camp panel, looked at, readable at 1280 x 800.
 - [ ] **Step 5:** commit.
 
+### Task 9: Battle controls (owner notes 2026-12-13, `docs/user_task.md` task 32)
+
+**Files:** `game/battle.gd`, `game/controls.gd`, `view/camera_rig.gd`, `sim/battle_sim.gd` (orders only),
+`ui/battle_hud.gd` (help tables), `ui/command_bar.gd` (group headings), `data/game_data.gd` (`default_slots` goes),
+`docs/decisions.md` ("Gamepad deferred to phase 11" lines for the new mouse controls); tests create
+`tests/test_battle_controls.gd`, port `tests/test_groups.gd`, `tests/test_card_bar.gd`.
+
+**Interfaces:**
+- Produces: `BattleSim.move_route(side: int, ids: Array[int], points: PackedVector2Array, keep: bool) -> bool` (the
+  regiments walk the points in order; `keep` holds their places relative to each other instead of one new line);
+  `BattleSim.face(side: int, ids: Array[int], foe_band_key: int) -> bool` (move up to the foe band and stand in line
+  facing it at `GameData.FACE_GAP` metres, no charge); `Battle.group_slots` starts empty.
+- Consumes: today's `move` / `attack` / `line_slots` order path (`Battle.run_order`).
+
+Rules: Space (show_range) draws the range rings only and never moves or zooms the camera. A double left click on an
+own regiment (card or on the field) selects it and centres the camera on it (distance kept). Alt + right click moves
+keeping formation; Shift + right click appends a waypoint to the selected regiments' route (a plain right click
+replaces it); Ctrl + right drag draws a route (points every `GameData.ROUTE_STEP` metres, smoothed) the regiments
+follow; Ctrl + right click on a foe regiment is `face`. Waypoints and the drawn route show as a line on the ground
+while the regiments are selected. Control groups start empty every battle; Ctrl + N saves the selection as group N,
+N selects it; the card bar headings show only groups the person made, the rest under "Ungrouped". Help pages updated in
+the same change. Mouse and keyboard only.
+
+- [ ] **Step 1: Failing tests** (`tests/test_battle_controls.gd`): `test_space_keeps_camera` (distance and focus equal
+  before and after a Space press and release), `test_double_click_centres_camera`, `test_alt_keeps_formation`
+  (relative offsets of two regiments kept within 2 m at arrival), `test_shift_queues_waypoints` (passes each point in
+  order), `test_ctrl_drag_route_followed`, `test_ctrl_click_faces_foe` (stands within `FACE_GAP` + 3 m, facing within
+  15 degrees, no melee hit in 5 s), `test_groups_start_empty`, `test_ctrl_number_saves_group`.
+- [ ] **Step 2:** fail. **Step 3:** implement. **Step 4:** `--only=battle_controls`, `--only=groups`, `--only=card_bar`,
+  `--only=battle`, `--only=help` pass; the battle shot `--shot=build/shots/battle` shows the route line (look at it).
+- [ ] **Step 5:** notes, commit.
+
+### Task 10: Bug, the hero steered with WASD on the walls and stairs (owner 2026-12-13, task 33)
+
+**Files:** found by the investigation (likely the wall-top / gate block test in `sim/battle_sim.gd` (`on_wall`,
+`_on_wall_block`, the wall-top height of the gate section) or the height the view gives him in `view/battle_view.gd`
+(`ground height incl. wall-tops`)); test in `tests/test_stairs.gd`.
+
+Runs after Task 9 (same files). Use superpowers:systematic-debugging. The hero gets on the wall (owner: "it works"),
+but steering him by hand with the WASD keys works badly (owner): (1) walking the wall-top across the gate he swoops
+down onto the gate and back up; (2) he is slow or stuck at the stair doors going up and down; (3) he jumps or floats
+between heights. Drive him through the real WASD input path (the person's hero steering in `game/battle.gd`, step by
+step in the sim) along the wall-top, across the gate, into a door, up, down and off again; log each step's position,
+`on_wall`, `stair` and the view height. Each fault gets its own failing test and a fix at its cause: the door entry
+should start once he stands in the door's spot and the ride take `STAIR_TIME`, the height must change only during a
+ride (a smooth climb, never a pop), and the wall-top must hold him over the gate section. Reproduce: a siege
+defender's hero on the wall-top on one side of the gate, ordered to a wall place on the other side; record his
+`on_wall` state and the height the view gives him each step. Check the same for troops on the wall and for every
+Task 1 hero type (`cls = "hero"`). Find whether the sim takes him off the wall (the gate section not counted as
+wall-top) or only the view draws him low; fix at the source.
+
+- [ ] **Step 1:** reproduce, record what fails and why in the notes. **Step 2:** failing test (`on_wall` and the view
+  height stay at the wall-top all the way across the gate). **Step 3:** fix. **Step 4:** `--only=stairs`,
+  `--only=siege`, `--only=battle_view`, `--only=battle_controls` pass; a siege shot with the hero on the wall over the
+  gate (`tests/render_battle_shot.gd -- --preset=siege --watch --focus=200,80 --distance=70`), looked at.
+  **Step 5:** notes, commit.
+
 ### Task 8: Numbers, docs, close (main session)
 
 - [ ] Tune with the scripted campaign (seeds 1-3, each size): heroes reach level 3-5 by turn 60; each map's camps

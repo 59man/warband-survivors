@@ -288,3 +288,21 @@ Review (main session): camps were small beside a town; `CAMP_SCALE` 2.0 draws th
 ## Task 7: Screens
 
 ## Task 8: Numbers, docs, close
+
+## Task 9: Battle controls
+
+Done: Space only draws the rings (no zoom; `_zoom_to_reach`, `RANGE_ZOOM_FIT` deleted). Double left click on a regiment or its
+card centres the camera (zoom kept). `BattleSim.move_route` / `route_of` / `face` (band `route` queue taken in `_march`;
+a new order or Halt clears it). Battle: Alt + right click keeps formation, Shift + right click adds a waypoint, Ctrl + right
+drag draws a route (`Battle.route_points`, `GameData.ROUTE_STEP`), Ctrl + right click on a foe faces it (`GameData.FACE_GAP`).
+Route line in `BattleView.set_route_line`. Groups start empty; card boxes show made groups, the rest "Ungrouped" (slot 0).
+Help tables and "Gamepad deferred to phase 11" updated. `GameData.default_slots`, `GROUP_ALL_SLOT` and the CLASSES `slot` field removed.
+
+Tests changed: `test_classes` (slot checks and GROUP_ALL_SLOT removed: the field is gone); `test_groups` (default-slot tests
+replaced by empty-start / Ungrouped tests; the others set class groups through a `classes(b)` helper); `test_card_bar`
+(heading test now covers Ungrouped and a made group); `test_battle_scene` (deleted `test_default_groups_are_the_class_groups`
+and `test_space_backs_the_camera_off_to_the_reach`, both about removed behaviour; `start()` / `start_field()` set the old class
+groups so the older key tests still run). New: `tests/test_battle_controls.gd`.
+
+Results (--only=): battle_controls passed=9 failed=0; groups 13/0; card_bar 10/0; regiment_orders 5/0; battle_scene 89/0;
+help 21/0; controls 9/0; classes 7/0. Shot: build/shots/battle_15s.png shows one Ungrouped box.

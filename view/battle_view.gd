@@ -64,6 +64,7 @@ const ZONE_LINE := 0.35 # metres wide
 const ZONE_LIFT := 0.12 # metres above the ground
 const DRAG_COLOUR := Color("#e6c36a") # the ghost line of a right drag
 const DRAG_LINE := 0.6
+const ROUTE_COLOUR := Color("#8fd0e8") # the route line of the selected regiments (their waypoints)
 const RING_WIDTH := 0.8 # metres: the range rings Space shows
 const RING_LIFT := 0.15 # above the ground, over the zone wash
 const RING_OWN_LIGHTEN := 0.45 # own reach: the side colour, light
@@ -126,6 +127,7 @@ var _bridges: Array[Rect2] = [] # the sim's bridge gaps: units on them stand at 
 var _towers: Array[Rect2] = [] # the sim's tower blocks: units on them stand at GameData.TOWER_HEIGHT
 var _zone: Node3D # the deployment zone (outline + wash), null when not shown
 var _drag_line: MeshInstance3D # the ghost line of a right drag, null when not shown
+var _route_line: MeshInstance3D # the route the selected regiments still walk (phase D2 Task 9), null when none
 var _rings: MeshInstance3D # every range ring in one mesh (Space), null when not shown
 var _ring_count := 0
 var _ring_fill_tris := 0 # triangles of the zone fans in the ring mesh
@@ -463,6 +465,41 @@ func show_drag_line(a: Vector2, b: Vector2) -> void:
 	hide_drag_line()
 	_drag_line = _ribbon_node(_sampled(PackedVector2Array([a, b])), DRAG_LINE, DRAG_COLOUR)
 	add_child(_drag_line)
+
+
+## The ghost line of a Ctrl + right drag: the route so far (sim points, at least two), over the ground.
+func show_route_drag(points: PackedVector2Array) -> void:
+	hide_drag_line()
+	if points.size() >= 2:
+		_drag_line = _ribbon_node(_sampled(points), DRAG_LINE, DRAG_COLOUR)
+		add_child(_drag_line)
+
+
+## The route of the selected regiments (anchor, then each point to go): a line with a ring on each waypoint; an empty or
+## one-point array hides it. Replaced on every call.
+func set_route_line(points: PackedVector2Array) -> void:
+	if _route_line != null:
+		remove_child(_route_line)
+		_route_line.queue_free()
+		_route_line = null
+	if points.size() < 2:
+		return
+	_route_line = _ribbon_node(_sampled(points), DRAG_LINE * 0.7, ROUTE_COLOUR)
+	for i in range(1, points.size()):
+		var ring := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.9
+		torus.outer_radius = 1.3
+		ring.mesh = torus
+		ring.material_override = _flat(ROUTE_COLOUR)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring.position = Vector3(points[i].x, ground_height_at(points[i]) + ZONE_LIFT, points[i].y)
+		_route_line.add_child(ring)
+	add_child(_route_line)
+
+
+func route_line_visible() -> bool:
+	return _route_line != null
 
 
 func hide_drag_line() -> void:
