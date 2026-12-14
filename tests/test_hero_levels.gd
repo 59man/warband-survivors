@@ -69,6 +69,19 @@ func test_choose_skill_applies_and_clears() -> void:
 	T.ok(not c.choose_skill(999, "blade_master"), "no such army")
 
 
+## Phase D2 review fix: when the skill pool is used up, Heroes.offer returns [] and the pending pick is cleared, so the
+## person's level-up panel never shows an empty offer.
+func test_empty_offer_clears_pending() -> void:
+	var c := Campaign.create(1)
+	var rec: Dictionary = c.state.armies[0].champion
+	for k: String in GameData.UNITS[rec.type].skill_weights:
+		for _i in int(GameData.HERO_SKILLS[k].get("max", 1)):
+			rec.skills.append(k)
+	rec.pending = 1
+	T.eq(c.level_offer(0), [] as Array[String], "every skill maxed: no offer")
+	T.eq(int(rec.pending), 0, "the empty offer clears the pending pick")
+
+
 ## Review Focus 4: a pending pick and its offer survive a save and are offered again; a computer hero picks at once.
 func test_pending_level_saved_and_offered() -> void:
 	var c := Campaign.create(1)

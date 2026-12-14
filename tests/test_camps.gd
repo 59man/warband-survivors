@@ -166,6 +166,65 @@ func test_win_takes_loot() -> void:
 	T.eq(c.known_camp(0, camp), { }, "and nothing more is known of it")
 
 
+## Phase D2 review fix: a camp's loot goes to the first winning army with a hero, not the first army (a hero-less mover
+## used to lose the experience and the item).
+func test_loot_goes_to_an_army_with_a_hero() -> void:
+	var c := _made(7, "small", 2)
+	var camp := 0
+	c.state.camps[camp].regiments = c.state.new_regiments({ recruit = 4 })
+	c.state.camps[camp].loot = { gold = 0, xp = 120, item = "rusted_falchion", recruits = { key = "swarm", men = 60 } }
+	var a0: int = c.state.armies[0].id
+	var mover: Dictionary = c.state.armies[c.army_index(a0)]
+	mover.champion = { } # the mover has no hero
+	mover.hero = ""
+	var a1 := c.state.next_army_id
+	c.state.add_army({ faction = 0, cell = c.state.camps[camp].cell, units = { spearman = 10 } })
+	var helper: Dictionary = c.state.armies[c.army_index(a1)]
+	c.state.pending_battle = {
+		kind = "field",
+		cell = c.state.camps[camp].cell,
+		city = -1,
+		camp = camp,
+		attacker = a0,
+		attacker_faction = 0,
+		attacker_armies = [a0, a1],
+		defender_faction = -1,
+		defender_armies = [],
+	}
+	var xp_before := int(helper.champion.xp)
+	c.auto_resolve()
+	T.eq(c.state.camps[camp].get("beaten", false), true, "the camp is beaten")
+	T.eq(c.state.camps[camp].beaten_by, 0, "the hero's army's faction beat it")
+	T.ok(int(helper.champion.xp) - xp_before >= 120, "the hero's army takes the experience")
+	T.eq(String(helper.champion.gear.get("weapon", "")), "rusted_falchion", "and the item")
+	T.eq(Regiments.counts(helper.regiments).get("swarm", 0), 60, "and the recruits")
+	T.eq(Regiments.counts(mover.regiments).get("swarm", 0), 0, "the hero-less mover takes none of the recruits")
+
+
+## Phase D2 review fix: a camp left with no guards (a draw, both sides routed) is beaten with no loot, so no army marches
+## at an empty camp (camp_odds would be INF).
+func test_empty_camp_after_a_draw_is_beaten() -> void:
+	var c := _made(7, "small", 2)
+	var camp := 0
+	var cell: Vector2i = c.state.camps[camp].cell
+	var id: int = c.state.armies[0].id
+	_stand_beside(c, id, camp)
+	c.move_army(id, cell)
+	T.eq(c.state.pending_battle.get("camp", -1), camp, "setup: the fight is queued")
+	var st := c.battle_setup(1.0)
+	var r := BattleResult.new()
+	r.winner = -1 # a draw: both sides routed off the field
+	for _i in 2:
+		r.survivors.append({ })
+		r.losses.append({ })
+	c.apply_result(st, r)
+	T.eq(_guard_men(c, camp), 0, "the camp's guards are gone")
+	T.eq(c.state.camps[camp].get("beaten", false), true, "an empty camp is beaten")
+	T.eq(c.state.camps[camp].beaten_by, -1, "nobody beat it")
+	T.eq(c.camp_at(cell), -1, "the camp is gone")
+	T.eq(c.state.pending_battle, { }, "the fight is over")
+
+
 # ---- Review Focus 2: recruits beyond the regiment limit and the lowest item are dropped, nothing duplicated ----
 
 func test_loot_overflow_drops() -> void:

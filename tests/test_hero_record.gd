@@ -131,6 +131,45 @@ func test_hero_escapes_to_nearest_own_town() -> void:
 	T.eq(back.hero, "ranger", "his hero key stays")
 
 
+## A hero-only army (raised with no troops) that wins keeps its champion and gear: it did not lose, so it never escapes
+## (phase D2 review fix; apply_result used to strip the gear of any army with no regiments, win or lose).
+func test_hero_only_army_that_wins_keeps_its_gear() -> void:
+	var c := Campaign.create(1)
+	c.state.armies[0].regiments = [] # a freshly raised army has no troops
+	c.state.armies[0].champion.gear = { weapon = "rusted_falchion" }
+	c.add_army(1, 4, { swarm = 100 })
+	_send(c, 0, 4)
+	var st := c.battle_setup(1.0)
+	c.apply_result(st, _win(st, 0))
+	var home: Dictionary = c.state.armies[c.army_index(0)]
+	T.eq(home.champion.gear.get("weapon", ""), "rusted_falchion", "it keeps its gear")
+	T.eq(home.champion.type, "hero", "and its champion")
+	# a hero-only army on the losing side still escapes (it lost)
+	var d := Campaign.create(1)
+	d.state.armies[0].regiments = []
+	d.state.armies[0].champion.gear = { weapon = "rusted_falchion" }
+	d.add_army(1, 4, { swarm = 100 })
+	_send(d, 0, 4)
+	var dst := d.battle_setup(1.0)
+	d.apply_result(dst, _win(dst, 1))
+	var lost: Dictionary = d.state.armies[d.army_index(0)]
+	T.eq(lost.champion.gear, { }, "a beaten hero-only army still loses its gear")
+
+
+## A result in which side `winner` keeps everything and the other falls (test_hero_levels' _all_alive).
+func _win(st: BattleSetup, winner: int) -> BattleResult:
+	var r := BattleResult.new()
+	r.winner = winner
+	for i in st.sides.size():
+		var d: Dictionary = st.sides[i]
+		var s: Dictionary = d.units.duplicate() if i == winner else { }
+		if d.get("hero", "") != "" and i == winner:
+			s[d.hero] = 1
+		r.survivors.append(s)
+		r.losses.append({ })
+	return r
+
+
 func test_hero_lost_without_an_own_town() -> void:
 	# every own town foe-held
 	var c := Campaign.create(1)

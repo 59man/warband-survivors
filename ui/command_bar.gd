@@ -219,7 +219,13 @@ func _init() -> void:
 	for k: String in GameData.SHAPES:
 		orders.append([Controls.shape_action(k), "shape_" + k, GameData.SHAPES[k].name, ""])
 	var first := GameData.hero_abilities()[0] # until a Captain's own is known (set_orders)
-	orders.append_array([[], [&"split", "split", "Split the group by troop type", ""], [], [&"ability", first.icon, first.name, ""]])
+	orders.append_array([
+		[],
+		[&"split", "split", "Split the group by troop type", ""],
+		[],
+		[&"ability", first.icon, first.name, ""],
+		[&"ability_2", first.icon, first.name, ""], # the second hero ability; shown only with two (set_orders)
+	])
 	for o: Array in orders:
 		if o.is_empty():
 			_gap(_plate_row)
@@ -388,28 +394,45 @@ func drop_waiting(from: int, to: int) -> void:
 
 
 ## Orders on or off: `orders` (anything selected), `shapes` (held troops selected, as the shape keys), `cry` the war
-## cry's seconds left (0 ready, -1 no Captain to cry); `ability` the Captain's ability block (GameData.ABILITIES). `deploying` shows only the formation plates (the other orders
-## wait for Start).
-func set_orders(orders: bool, shapes: bool, cry: float, deploying := false, ability := { }) -> void:
+## cry's seconds left (0 ready, -1 no Captain to cry); `ability` the Captain's ability block (GameData.ABILITIES). `cry2` and
+## `ability2` are the second ability's wait and block: its plate is shown only when the side has two (`ability2` not empty).
+## `deploying` shows only the formation plates (the other orders wait for Start).
+func set_orders(
+	orders: bool,
+	shapes: bool,
+	cry: float,
+	deploying := false,
+	ability := { },
+	cry2 := -1.0,
+	ability2 := { },
+) -> void:
 	for c in _plate_row.get_children(): # the gaps too: in deployment the formation plates stand as one group
 		c.visible = not deploying
 	for a: StringName in _plates:
 		if String(a).begins_with("shape_"):
 			_plates[a].visible = true
+	_plates[&"ability_2"].visible = _plates[&"ability_2"].visible and not ability2.is_empty()
 	for a: StringName in _plates:
 		var p: Plate = _plates[a]
 		var on := orders
 		if a == &"ability":
 			on = cry == 0.0
+		elif a == &"ability_2":
+			on = cry2 == 0.0
 		elif String(a).begins_with("shape_"):
 			on = shapes
 		if p.disabled == on:
 			p.disabled = not on
 			p.queue_redraw()
-	var cp: Plate = _plates[&"ability"]
+	_set_ability(_plates[&"ability"], &"ability", ability, cry)
+	_set_ability(_plates[&"ability_2"], &"ability_2", ability2, cry2)
+
+
+## The look and wait bar of one ability plate: its block's icon, name and key in the tooltip, and `cry` seconds left.
+func _set_ability(cp: Plate, action: StringName, ability: Dictionary, cry: float) -> void:
 	if not ability.is_empty() and cp.kind != ability.icon: # the Captain's own ability: its icon and name
 		cp.kind = ability.icon
-		var key := UiTheme.key_name(&"ability")
+		var key := UiTheme.key_name(action)
 		cp.tooltip_text = ability.name if key == "" else "%s (%s)" % [ability.name, key]
 		cp.queue_redraw()
 	var w := clampf(cry / ability.get("wait", 1.0), 0.0, 1.0)

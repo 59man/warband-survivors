@@ -107,17 +107,27 @@ func refresh_bar() -> void:
 		_holds_selected() or _battle.deploying, # placing: a shape halts them there, and with nothing selected shapes the whole army
 		-1.0 if s.hero == null or s.hero.dead else _battle.sim.ability_wait(h, 0),
 		_battle.deploying, # in deployment the cards select and the formations work, the other orders wait for Start
-		_ability(h),
+		_ability(h, 0),
+		-1.0 if s.hero == null or s.hero.dead else _battle.sim.ability_wait(h, 1),
+		_ability(h, 1),
 	)
 
 
-## The first ability of side `h`'s Captain (GameData.ABILITIES block; empty with no Captain).
-func _ability(h: int) -> Dictionary:
+## Ability `k` of side `h`'s Captain (a GameData.ABILITIES block; empty with no Captain or no such ability). The side's
+## `abilities` list holds the type's own and its skill-granted ones (`Campaign._hero_abilities`); with none the type's own
+## list is used, the same rule as BattleSim.use_ability.
+func _ability(h: int, k := 0) -> Dictionary:
 	var hero := _battle.sim.sides[h].hero
 	if hero == null:
 		return { }
-	var a := GameData.abilities_of(hero.key)
-	return a[0] if not a.is_empty() else { }
+	var keys: Array = (
+		_battle.sim.sides[h].abilities
+		if not _battle.sim.sides[h].abilities.is_empty()
+		else GameData.UNITS[hero.key].get("abilities", [])
+	)
+	if k < 0 or k >= keys.size():
+		return { }
+	return GameData.ABILITIES[keys[k]]
 
 
 ## One dict per box of the command bar: {slot, name, selected, men, cards: [{band, icon, men, full, morale, state, selected,
@@ -664,7 +674,7 @@ static func help_tables() -> Array[Dictionary]:
 	var abilities := GameData.hero_abilities() # the first one is the key's
 	var captain: Array = [
 		["Switch Captain mode and Command mode", h.call(&"mode"), [&"mode"]],
-		[abilities[0].name if not abilities.is_empty() else "Ability", h.call(&"ability"), [&"ability"]],
+		[abilities[0].name if not abilities.is_empty() else "Ability", "%s · %s" % [h.call(&"ability"), h.call(&"ability_2")], [&"ability", &"ability_2"]],
 		["Pause and this help", h.call(&"pause"), [&"pause"]],
 		[
 			"Leave the battle",

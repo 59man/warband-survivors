@@ -107,6 +107,36 @@ func test_bar_orders() -> void:
 	)
 
 
+## Phase D2 review fix: the ability plates read the side's real ability list (its type's own and its skill-granted ones)
+## and a second plate shows when the side has two.
+func test_ability_plates() -> void:
+	# a ranger has no ability of its own; the skill horn_blast grants war_horn
+	var st := Presets.make("skirmish", 1)
+	st.sides[0].hero = "ranger"
+	st.sides[0].abilities = ["war_horn"]
+	var b: Battle = load("res://game/battle.tscn").instantiate()
+	vp.add_child(b)
+	b.start(st)
+	b._deploy_done()
+	b._slow_tick()
+	T.eq(b.hud._ability(0, 0).get("name", ""), "War horn", "the skill's ability is the first plate")
+	T.eq((b.hud.bar.plate(&"ability") as CommandBar.Plate).kind, "charge", "its war_horn icon")
+	T.ok(not b.hud.bar.plate(&"ability_2").visible, "no second plate with one ability")
+	# a marshal's own ability plus a skill's: two plates
+	var st2 := Presets.make("skirmish", 1)
+	st2.sides[0].hero = "marshal"
+	st2.sides[0].abilities = ["hold_the_line", "war_horn"]
+	var b2: Battle = load("res://game/battle.tscn").instantiate()
+	vp.add_child(b2)
+	b2.start(st2)
+	b2._deploy_done()
+	b2._slow_tick()
+	T.eq(b2.hud._ability(0, 1).get("name", ""), "War horn", "the second ability")
+	T.ok(b2.hud.bar.plate(&"ability_2").visible, "the second plate shows with two abilities")
+	click(b2.hud.bar.plate(&"ability_2"))
+	T.ok(b2.sim.ability_wait(0, 1) > 0.0, "clicking it uses ability 1")
+
+
 func test_bar_groups() -> void:
 	var b := start("skirmish")
 	var bar: CommandBar = b.hud.bar

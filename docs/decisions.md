@@ -282,6 +282,7 @@ Mouse/keyboard-only controls added since:
   click picks one; the map panel's camp section shows the guards as last seen. All are mouse-only. The cards and plates take
   focus, so the pad's A presses them, but the drag, the hire panel and the camp panel need a pad path in phase 11 (a cursor
   for the gear slots, and a button to confirm the level pick).
+- Second hero ability (H, phase D2 fix round): the second hero ability's plate (`ability_2`, shown with two abilities) and its key H are keyboard and mouse only; phase 11 adds a pad path.
 
 ## Gameplay phases A and B (2026-11-16)
 

@@ -314,6 +314,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	for k: String in GameData.SHAPES:
 		actions.append(Controls.shape_action(k))
 	actions.append(&"ability")
+	actions.append(&"ability_2")
 	for a in actions:
 		if _pressed(e, a):
 			run_order(a)
@@ -322,7 +323,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		mode = "captain" if mode == "command" and _hero() != null else "command"
 
 
-## Runs order action `action` of Controls (hold, follow, charge, halt, run, shape_<GameData.SHAPES key>, ability) for the
+## Runs order action `action` of Controls (hold, follow, charge, halt, run, shape_<GameData.SHAPES key>, ability, ability_2) for the
 ## person's selection: the one path for the keys, the pad and the command bar's plates. Hold stands at the mouse pointer,
 ## or at the crosshair in the screen centre when `at_centre`. In deployment only the shapes run (set_shape).
 func run_order(action: StringName, at_centre := false) -> void:
@@ -352,6 +353,9 @@ func run_order(action: StringName, at_centre := false) -> void:
 		&"ability":
 			if not deploying:
 				sim.use_ability(human)
+		&"ability_2":
+			if not deploying:
+				sim.use_ability(human, 1)
 		&"split":
 			split_group()
 		_:
