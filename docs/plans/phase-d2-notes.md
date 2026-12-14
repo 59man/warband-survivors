@@ -561,3 +561,12 @@ groups so the older key tests still run). New: `tests/test_battle_controls.gd`.
 
 Results (--only=): battle_controls passed=9 failed=0; groups 13/0; card_bar 10/0; regiment_orders 5/0; battle_scene 89/0;
 help 21/0; controls 9/0; classes 7/0. Shot: build/shots/battle_15s.png shows one Ungrouped box.
+
+### Task 3 auto-resolve check (main session, 2026-12-14)
+
+Heroes at level 1, no gear, on d2-t3 (phase-d2 with Tasks 1, 2, 6, 9 merged in):
+`AUTO agree=22/24 loss_err=0.220`, `AUTO_HOLDOUT agree=29/32 loss_err=0.201`, `AUTO_SIEGE agree=14/24 loss_err=0.230`,
+`AUTO_ROSTER agree=5/8 loss_err=0.304`, `AUTO_MANGONEL agree=3/4 loss_err=0.218`, `AUTO_LOSER loser_err=0.267`.
+Phase E baseline (`phase-e-notes.md`): AUTO 23/24 (0.168), HOLDOUT 29/32 (0.185), SIEGE 14/24 (0.226), ROSTER 4/8
+(0.171). Agreement kept; loss_err up for AUTO (+0.05) and ROSTER (+0.13). Not yet traced to a task (2, 3 or 9 all
+touch the sim or the setups): Task 8's re-baseline runs the check on main and on each merge to find which.

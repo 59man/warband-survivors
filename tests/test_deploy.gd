@@ -402,6 +402,7 @@ func _start(preset: String, controllers := []) -> Battle:
 	var b: Battle = load("res://game/battle.tscn").instantiate()
 	vp.add_child(b)
 	b.start(st)
+	b.group_slots = { 1: "inf", 2: "rng", 3: "cav", 4: "all", 5: "mage", 6: "siege" } # phase D2 Task 9: groups start empty; these tests use the class groups
 	if b.hud.deploy_visible():
 		_layout(b.hud._deploy)
 	return b

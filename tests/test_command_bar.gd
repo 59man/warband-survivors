@@ -25,6 +25,7 @@ func start(preset: String) -> Battle:
 	var b: Battle = load("res://game/battle.tscn").instantiate()
 	vp.add_child(b)
 	b.start(Presets.make(preset, 1))
+	b.group_slots = { 1: "inf", 2: "rng", 3: "cav", 4: "all", 5: "mage", 6: "siege" } # phase D2 Task 9: groups start empty; these tests use the class groups
 	b._deploy_done()
 	return b
 
