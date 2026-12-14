@@ -268,6 +268,13 @@ Mouse/keyboard-only controls added since:
   shared-pin stepping) stop working; the pad keeps B (deselect), X (end turn), Y (open the city at the cursor) and Start
   (menu). Phase 11 needs a pad cursor on the 3D map (a place picker, and pan / zoom on the sticks or shoulders) and a pad
   path for the panel's Assault / Sally out plates.
+- Battle controls, phase D2 Task 9 (2026-12-13, owner notes `docs/user_task.md` task 32): Alt + right click (the regiments keep
+  their places to each other), Shift + right click (a waypoint; the selection walks the points in order, a route line shows them),
+  Ctrl + right drag (a drawn route, `Battle.route_points` -> `BattleSim.move_route`), Ctrl + right click on a foe regiment (move up
+  and face it, no charge, `BattleSim.face`), a double left click on a regiment or its card (the camera goes over it) and Ctrl + N
+  (control groups now start empty every battle, the rest of the cards are "Ungrouped"). All need a pointer and modifier keys:
+  mouse and keyboard only. Space (rings) no longer moves the camera. Phase 11 needs a pad path: a modifier button for the
+  waypoint, formation-keeping and face orders at the crosshair, a route as several crosshair points, and groups saved with a modifier + D-pad.
 
 ## Gameplay phases A and B (2026-11-16)
 

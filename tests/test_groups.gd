@@ -34,6 +34,12 @@ func start(units: Dictionary) -> Battle:
 	return b
 
 
+## Phase D2 Task 9: groups start empty; these tests need class-following groups (as the old defaults), so they set them.
+func classes(b: Battle) -> void:
+	b.group_slots = { 1: "inf", 2: "rng", 3: "cav", 4: "all", 5: "mage", 6: "siege" }
+	b.hud.refresh_bar()
+
+
 func press(key: Key, ctrl := false) -> void:
 	for down in [true, false]:
 		var e := InputEventKey.new()
@@ -86,16 +92,17 @@ func test_split_slots_takes_only_the_free_slots() -> void:
 # ---------- the slots of an army ----------
 
 
-func test_default_slots_of_an_army_with_every_class() -> void:
+func test_groups_start_empty_and_the_cards_are_ungrouped() -> void:
 	var b := start({ recruit = 10, hunter = 10, squire = 10, lamp_sister = 4, ram = 2 })
-	T.eq(shown(b), [1, 2, 3, 5, 6], "a box for each class (All has none: its regiments are in the class boxes)")
-	T.eq(b.group_slots.keys(), [1, 2, 3, 4, 5, 6], "slots 7 to 9 start empty")
-	T.eq(b.group_slots[5], "mage", "5 mages")
-	T.eq(b.group_slots[6], "siege", "6 siege")
+	T.eq(shown(b), [], "no numbered box in a new battle")
+	T.ok(b.group_slots.is_empty(), "no group at all")
+	T.ok(b.hud.bar.head(0).visible, "every regiment is in the Ungrouped box")
+	T.eq(b.hud.bar.head(0).text, "Ungrouped", "its heading")
 
 
-func test_default_slots_of_an_infantry_army() -> void:
+func test_a_class_group_has_no_box_for_a_class_with_no_men() -> void:
 	var b := start({ recruit = 10, spearman = 10 })
+	classes(b)
 	T.eq(shown(b), [1], "no box for a class with no men")
 
 
@@ -116,6 +123,7 @@ func test_dpad_keeps_the_first_four() -> void:
 
 func test_split_an_infantry_group_of_three_subclasses() -> void:
 	var b := start({ recruit = 20, spearman = 10, swarm = 5 })
+	classes(b)
 	press(KEY_1)
 	press(KEY_F11)
 	T.eq(subs_of(b, 1), { levy = 20 }, "the largest keeps 1")
@@ -131,6 +139,7 @@ func test_split_an_infantry_group_of_three_subclasses() -> void:
 
 func test_split_from_the_plate() -> void:
 	var b := start({ recruit = 20, spearman = 10 })
+	classes(b)
 	press(KEY_1)
 	b.hud.refresh_bar()
 	var p := b.hud.bar.plate(&"split")
@@ -141,6 +150,7 @@ func test_split_from_the_plate() -> void:
 
 func test_split_of_one_subclass_or_all_changes_nothing() -> void:
 	var b := start({ recruit = 20, hunter = 10, archer = 10 })
+	classes(b)
 	press(KEY_2) # archers and hunters are both bows
 	press(KEY_F11)
 	T.ok(b.group_slots[2] is String, "one subclass: slot 2 still follows its class")
@@ -155,6 +165,7 @@ func test_split_of_one_subclass_or_all_changes_nothing() -> void:
 
 func test_split_with_no_free_slot_leaves_the_rest_in_place() -> void:
 	var b := start({ recruit = 20, spearman = 10, swarm = 5, hunter = 5, lamp_sister = 3 })
+	classes(b)
 	var ids: Array[int] = b.sim.group_ids(0, "rng")
 	for slot in [6, 7, 8, 9]: # four own groups, and 5 holds the mages
 		b.select_units(ids)
@@ -168,6 +179,7 @@ func test_split_with_no_free_slot_leaves_the_rest_in_place() -> void:
 
 func test_a_split_slot_whose_men_die_shows_no_card() -> void:
 	var b := start({ recruit = 20, spearman = 10, swarm = 5 })
+	classes(b)
 	press(KEY_1)
 	press(KEY_F11)
 	for id: int in b.slot_ids(8):
@@ -182,6 +194,7 @@ func test_a_split_slot_whose_men_die_shows_no_card() -> void:
 
 func test_ctrl_number_over_a_default_slot_replaces_it() -> void:
 	var b := start({ recruit = 20, hunter = 10, lamp_sister = 3 })
+	classes(b)
 	var ids: Array[int] = b.sim.group_ids(0, "inf").slice(0, 4)
 	b.select_units(ids)
 	press(KEY_5, true)
