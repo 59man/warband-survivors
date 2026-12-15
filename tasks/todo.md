@@ -5,14 +5,15 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 
 ## Handoff (updated after every task; owner says just "continue" in a new session)
 - **NOW (2026-12-15, latest):** phase D2 MERGED to main (`0cc74a2`, selfcheck 1454/0); owner task 34 added.
-  Phase 8 (owner auto-approved; answers/design/plans Parts 1-5 all in `docs/plans/phase-8-*.md` on main):
-  - `phase-8` branch = Part 1 (done, selfcheck 1473/0) + Part 2 Tasks 1-3 merged (`c4cb931`: bones/binding, fear,
-    raised fallen, Dead tier 3 + second promotions + Bone Catapult + 7 models) + docs `041ccaa` + `0e1e081` (every Dead
-    city 20 bones a turn, start 400: bot-played Dead recruited 0 before, a Ghoul regiment costs 120 bones).
-  - Part 2 Task 4 in progress: 18 scripted campaigns (bot = dead / humans, 3 sizes x 3 seeds) running; then
-    auto-resolve shards + report (AUTO_ROSTER not worse), decisions.md "Phase 8 Part 2: the Dead", full selfcheck.
-    Open tuning: Rot Cantor stands ~28 m back, its 15 m raise radius rarely reaches.
-  - NEXT after Part 2: Parts 3 (Beasts horde), 4 (Cult), 5 (town kits + smarter AI).
+  Phase 8 (owner auto-approved; answers/design/plans Parts 1-5 in `docs/plans/phase-8-*.md` on main):
+  - `phase-8` = Part 1 (done) + Part 2 the Dead (merged `c4cb931`, fixes `0e1e081` bones start, `a575b10` Rot Cantor
+    40 m, `2b0ea01` fear 1.5 -> 0.25, decisions `ebdd7d8`). Full selfcheck `build/sc_p8p2.log` running; exit 0 closes
+    Part 2.
+  - Part 3 the Beasts, chained branches: `p8-3t1` horde camp `34b1f25` -> `p8-3t2` raid/burn/meat `a25f70a` ->
+    `p8-3t3` sieges + rock thrower `e833119` -> `p8-3t4` content/heroes/models (OpenCode running). p8-3t1 was cut
+    from phase-8 before the fear tune and the Part 2 docs: merge phase-8 into the Part 3 chain before its selfcheck.
+  - Auto-resolve re-fit (counts fear and raising) added to Part 5 plan (`b09fcdc` on main): SIEGE 14/24, LOSER 0.507.
+  - NEXT: Part 3 Task 5 (docs, selfcheck, review), Part 4 Cult, Part 5 towns + smarter AI + re-fit.
 - Owner's own tasks (play, listen, decide) live in `docs/user_task.md`: he ticks them and writes comments there. Read
   it first every session; add a new owner task there, never tick one for him. Once his comments are clear, move the
   task (comments verbatim + where they went) to `docs/user_task_finished.md` and keep only open tasks.
