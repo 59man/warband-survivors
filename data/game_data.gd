@@ -765,7 +765,7 @@ const UNITS := {
 		cls = "mage",
 		sub = "curse",
 		undead = true, # immune to fear (phase 8 Part 2)
-		raise = { radius = 15.0, max = 30 }, # the fallen near it rise as its side's raise_key (phase 8 Part 2)
+		raise = { radius = 40.0, max = 30 }, # its spell reach: it stands back with the mages (phase 8 Part 2 Task 4)
 		tier = 1, # hired (Ruling 6: tier 1 is hired); mages are never promoted
 		spell = "rot",
 		hp = 30.0,
