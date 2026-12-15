@@ -6,8 +6,9 @@ extends RefCounted
 ## Part 2 Task 3: {hero_hp, hero_dmg, army_dmg, army_armour, army_speed, army_morale}) and abilities (Array[String]: the hero
 ## type's plus its skills' ABILITIES keys, BattleSim.use_ability); optional name and colour: what the side is called and
 ## drawn as when it is not its faction kind's (a campaign rival, an unclaimed city), absent in presets and quick battles;
-## optional regiments: [{key, men, id}] (phase E; id the campaign regiment's, -1 none), used while they hold the men of
-## `units` (regiments_of); without them the sim cuts `units` with Regiments.from_counts}.
+## optional ai_level (the CampaignData.AI_LEVELS knobs the side's computer decides at, phase 8 Part 1 Task 3; absent
+## reads as normal, SideAI.knobs); optional regiments: [{key, men, id}] (phase E; id the campaign regiment's, -1 none),
+## used while they hold the men of `units` (regiments_of); without them the sim cuts `units` with Regiments.from_counts}.
 ## waves: {side, at_time, units (key to count), from_angle; regiments as a side's, set by scale_units}.
 ## blocks: {rect: Rect2, piece: String}, ground nobody enters (walls, gate, buildings); piece names a kit model for the view.
 
@@ -42,11 +43,12 @@ var kind := "field"
 var gate := { }
 var keep := { }
 var defender := -1
+var defender_kind := "" # the defender's faction kind: its building set (CampaignData.buildings_of) built the city (add_city)
 var inner := Rect2()
 var towers: Array[Vector2] = [] # centres of the defender's towers (a block "tower" each, see add_city)
-var tower_hp := 0.0 # each tower's hit points, campaign units (CampaignData.BUILDINGS.towers.tower_hp of the wall level; add_city)
+var tower_hp := 0.0 # each tower's hit points, campaign units (CampaignData.building(kind, "towers").tower_hp of the wall level; add_city)
 ## The wall's breakable sections (CityLayouts.section_rects, add_city) and each one's hit points in campaign units
-## (CampaignData.BUILDINGS.wall.section_hp of the wall level); only a Mangonel breaks one (phase 7 Task 14b).
+## (CampaignData.building(kind, "wall").section_hp of the wall level); only a Mangonel breaks one (phase 7 Task 14b).
 var sections: Array[Rect2] = []
 var section_hp := 0.0
 var ladder_spots := PackedVector2Array() # where a ladder can stand, on the wall's outer face (see add_city)
@@ -189,6 +191,7 @@ func start_zones() -> Array[Rect2]:
 ## `standing` is the town's buildings that hold a place, building key to the index in layout.places (Campaign.place_of);
 ## each is a block on its place, a building not in it is no block. The default is the barracks and the market on the
 ## first two places (what presets and balance tools have always had). Houses are scenery from layout.buildings.
+## `faction_kind` is the defender's faction kind: its building set gives the tower and wall-section hit points ("" the base set).
 func add_city(
 	layout: Dictionary,
 	defender_side: int,
@@ -196,9 +199,11 @@ func add_city(
 	gate_hp: float,
 	tower_count := 0,
 	standing: Dictionary = CityLayouts.DEFAULT_STANDING,
+	faction_kind := "",
 ) -> void:
 	kind = "siege"
 	defender = defender_side
+	defender_kind = faction_kind
 	arena.size = arena.size.max(layout.min_arena)
 	var face: float = layout.wall_x + CityLayouts.WALL_T / 2.0 # the wall's inner face, from the city centre
 	var c := Vector2(
@@ -212,12 +217,12 @@ func add_city(
 		var g := CityLayouts.gate_rect(layout)
 		_block(g, c, "gate")
 		gate = { rect = Rect2(g.position + c, g.size), hp = gate_hp }
-		tower_hp = CampaignData.BUILDINGS.towers.tower_hp[wall_level]
+		tower_hp = CampaignData.building(faction_kind, "towers").tower_hp[wall_level]
 		for y: float in layout.towers.slice(0, tower_count): # a tower stands on a wall: none without one
 			var t := CityLayouts.tower_rect(layout, y)
 			_block(t, c, "tower")
 			towers.append(c + t.get_center())
-		section_hp = CampaignData.BUILDINGS.wall.section_hp[wall_level]
+		section_hp = CampaignData.building(faction_kind, "wall").section_hp[wall_level]
 		for r in CityLayouts.section_rects(layout, arena.position.y - c.y, arena.end.y - c.y, towers.size()):
 			sections.append(Rect2(r.position + c, r.size))
 		for y: float in layout.ladders:

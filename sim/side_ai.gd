@@ -11,6 +11,13 @@ const RANGE_FRACTION := 0.8 # attacking ranged troops stand at this share of the
 const LINE: Array[String] = ["front", "back"] # the places a melee band aims for (_aim): the foe's foot and shooters, not riders
 
 
+## The difficulty knobs `side` decides at (CampaignData.AI_LEVELS, phase 8 Part 1 Task 3): the setup side's `ai_level`, or
+## normal when it carries none (a hand-made battle, a preset). `flank`, `reserve` and `focus` are the yellow ones read here.
+static func knobs(sim: BattleSim, side: int) -> Dictionary:
+	var level: Dictionary = sim.sides[side].ai_level
+	return level if not level.is_empty() else CampaignData.ai_level("normal")
+
+
 ## Field battle without waves: _field (line, shoot first, good ground). A wave battle: every group charges. Siege: see
 ## _defend and _attack. Heroes are not steered; they keep the default behaviour.
 static func think(sim: BattleSim, side: int) -> void:
@@ -251,6 +258,9 @@ static func _field(sim: BattleSim, side: int) -> void:
 				foe_shots += _shots(u)
 	if own_n == 0:
 		return # nobody to steer (the hero is not)
+	var ai := knobs(sim, side)
+	var reserve_share := float(ai.get("reserve", 0.0))
+	var focus := bool(ai.get("focus", false))
 	var s := sim.sides[side]
 	if s.plan.is_empty():
 		s.plan = {
@@ -340,15 +350,53 @@ static func _field(sim: BattleSim, side: int) -> void:
 					best = d
 					front = sim.units[id].pos
 			rear = front - axis * GameData.AI_RANGED_BEHIND
+		if focus:
+			_aim(sim, side, sim.place_ids(side, "back"), LINE)
 		_hold_back(sim, side, rear, axis)
 		return
-	_hold_ids(sim, side, _brace(sim, side, plan, inf), plan.anchor, axis)
+	var line := _brace(sim, side, plan, inf)
+	var held: Array[int] = []
+	var keep := _reserve_ids(sim, line, reserve_share)
+	if not keep.is_empty():
+		var front: Array[int] = []
+		for id in line:
+			if id in keep:
+				held.append(id)
+			else:
+				front.append(id)
+		line = front
+	_hold_ids(sim, side, line, plan.anchor, axis)
+	if not held.is_empty(): # hard: a reserve waits AI_RESERVE_BEHIND behind the line until the line engages (_charge_all)
+		_hold_ids(sim, side, held, plan.anchor - axis * (depth + GameData.AI_RANGED_BEHIND + GameData.AI_RESERVE_BEHIND), axis)
 	for g: String in GameData.class_of_place("front"):
 		var ids := sim.group_ids(side, g)
 		if sim.shape_of(side, g) != shape and not ids.is_empty():
 			sim.set_shape(side, ids, shape)
+	if focus:
+		_aim(sim, side, sim.place_ids(side, "back"), LINE)
 	_hold_back(sim, side, rear, axis)
 	_flank(sim, side, plan, inf, shape)
+
+
+## The ids of the front bands held back as a reserve (`share` of them, the last bands by id, at least one, never all): []
+## when the share is 0 or there is nothing to split. The line keeps whole bands (phase E: an order moves a regiment).
+static func _reserve_ids(sim: BattleSim, line: Array[int], share: float) -> Array[int]:
+	if share <= 0.0:
+		return []
+	var bands: Array[int] = []
+	for id in line:
+		var b := sim.units[id].band
+		if b >= 0 and b not in bands:
+			bands.append(b)
+	bands.sort()
+	var n := roundi(bands.size() * share)
+	if n <= 0 or n >= bands.size():
+		return []
+	var held: Array[int] = []
+	for id in line:
+		if sim.units[id].band >= bands[bands.size() - n]:
+			held.append(id)
+	return held
 
 
 ## The foe nearest `p` that is not a rider (a foe's riders wait on its wings for the flank charge and are no reason to
@@ -427,17 +475,24 @@ static func _aim(sim: BattleSim, side: int, ids: Array[int], places: Array) -> v
 			taken[bands[b].target] = taken.get(bands[b].target, 0) + 1
 		else:
 			free.append(b)
+	var focus := bool(knobs(sim, side).get("focus", false))
+	var chosen := -1 # focus: the first free band's target, taken by every other
 	for b in free:
 		var c: Vector2 = mine[b][0] / mine[b][1]
 		var best := -1
-		var best_d := INF
-		for k: int in foes:
-			if preferred and not foes[k][2]:
-				continue
-			var d: float = c.distance_to(foes[k][0] / foes[k][1]) * (1.0 + GameData.AI_TARGET_SHARE * taken.get(k, 0))
-			if d < best_d:
-				best = k
-				best_d = d
+		if focus and chosen >= 0:
+			best = chosen
+		else:
+			var best_d := INF
+			for k: int in foes:
+				if preferred and not foes[k][2]:
+					continue
+				var d: float = c.distance_to(foes[k][0] / foes[k][1]) * (1.0 + GameData.AI_TARGET_SHARE * taken.get(k, 0))
+				if d < best_d:
+					best = k
+					best_d = d
+			if focus:
+				chosen = best
 		sim.attack(side, mine[b][2], best)
 		taken[best] = taken.get(best, 0) + 1
 
@@ -695,6 +750,13 @@ static func _flank(
 		return
 	if rest != Vector2.INF: # a river: no wing across the water, the riders wait where they are told
 		_hold_ids(sim, side, cav, rest, plan.axis)
+		return
+	if not knobs(sim, side).get("flank", true): # easy: no wing point, the riders hold behind the line (they still charge when the foe is on them, above)
+		plan.wing = Vector2.INF
+		if plan.stance == "engage":
+			_aim(sim, side, cav, LINE)
+		else:
+			_wings(sim, side, plan, cav, inf.size(), shape)
 		return
 	var w := _wing_point(sim, side)
 	if w == Vector2.INF:

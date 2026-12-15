@@ -1,7 +1,7 @@
 extends RefCounted
-## Saves kept across versions: version 9 (every army has a champion) loads and plays a turn; every save from before the
-## new map (1 to 7) and version 8 (the leader field, before the champion) is refused with a plain message and never
-## converted.
+## Saves kept across versions: version 10 (the state's difficulty, phase 8 Part 1) loads and plays a turn; every save
+## from before the new map (1 to 7), version 8 (the leader field, before the champion) and version 9 (before the
+## difficulty) is refused with a plain message and never converted.
 
 const DIR := "res://tests/saves"
 const TMP := "user://test_save_versions"
@@ -13,17 +13,18 @@ func _init() -> void:
 		DirAccess.remove_absolute(TMP.path_join(f))
 
 
-func test_v9_has_a_save_file() -> void:
-	T.ok(FileAccess.file_exists(DIR.path_join("v9.save")), "version 9 has a save file")
+func test_v10_has_a_save_file() -> void:
+	T.ok(FileAccess.file_exists(DIR.path_join("v10.save")), "version 10 has a save file")
 
 
-func test_v9_loads_and_plays_a_turn() -> void:
-	var got := SaveGame.load_slot("v9", DIR)
-	T.eq(got.error, "", "version 9 loads without error")
+func test_v10_loads_and_plays_a_turn() -> void:
+	var got := SaveGame.load_slot("v10", DIR)
+	T.eq(got.error, "", "version 10 loads without error")
 	T.ok(got.state != null, "it gives a state")
 	if got.state == null:
 		return
 	var state: CampaignState = got.state
+	T.eq(state.difficulty, "normal", "it has a difficulty")
 	T.eq(state.turn, 6, "it is at turn 6")
 	T.ok(state.cities.size() > 0, "it has a city")
 	T.ok(state.armies.size() > 0, "it has an army")
@@ -44,19 +45,19 @@ func test_v9_loads_and_plays_a_turn() -> void:
 		T.ok(not city.has("garrison"), "a city has regiments, not counts")
 
 
-func test_v8_fixture_is_refused() -> void:
-	var got := SaveGame.load_slot("v8", DIR)
-	T.eq(got.state, null, "version 8 gives no state")
-	T.eq(got.error, "old_version", "version 8 is refused")
+func test_v9_fixture_is_refused() -> void:
+	var got := SaveGame.load_slot("v9", DIR)
+	T.eq(got.state, null, "version 9 gives no state")
+	T.eq(got.error, "old_version", "version 9 is refused")
 	T.eq(
 		SaveGame.message(got.error),
 		"This save is from before the new map and cannot be loaded.",
-		"version 8's plain message",
+		"version 9's plain message",
 	)
 
 
-func test_v1_to_v8_are_refused() -> void:
-	for v in range(1, 9):
+func test_v1_to_v9_are_refused() -> void:
+	for v in range(1, 10):
 		var path := TMP.path_join("v%d.save" % v)
 		T.eq(
 			SaveGame.write_file(path, v, { version = v, saved_at = 1.0, turn = 1, state = { } }),

@@ -35,31 +35,38 @@ static func from_state(s: CampaignState) -> Campaign:
 	return c
 
 
-## A new campaign on a generated map (Ruling 9, 10): MapGen.make(seed, size, count) and one faction per home. The first
-## faction is the person's (`kind`, a GameData.FACTIONS key); the others are computer-played. Each starts in a town (its kind's
-## CampaignData.HOME) with one army; every other city is neutral (owner -1) and its size and garrison grow with its road
-## steps from the nearest home (CampaignData.NEUTRAL_GARRISON). The map brings its own seed; the campaign's generator starts
-## from the same number.
-static func generated(seed: int, size: String, kind: String, count: int) -> CampaignState:
-	var m := MapGen.make(seed, size, count)
+## A new campaign from a plan (phase 8 Part 1 Task 2): `plan` lists one entry per home the map makes, in home order,
+## each {key (a GameData.FACTIONS key), controller ("human"|"ai"|"absent"), hero (a hero type key, "" for the kind's
+## first)}. A "human" or "ai" entry becomes a faction in a town (its kind's CampaignData.HOME, with its gold, buildings,
+## garrison and one army; the army's champion is the plan's hero when it is a hero type of the kind); any other
+## controller is an absent faction: no faction, no city, no army, only its home slot is reserved and left empty. The
+## map is MapGen.make(seed, size, plan.size()) (its size's range clamps the count) and the campaign's generator starts
+## from `seed`; every other city is neutral (owner -1) and its size and garrison grow with its road steps from the
+## nearest home (CampaignData.NEUTRAL_GARRISON). Normal difficulty is the computer's today (CampaignData.AI_LEVELS).
+static func setup(seed: int, size: String, plan: Array[Dictionary], difficulty: String) -> CampaignState:
+	var m := MapGen.make(seed, size, plan.size())
 	var s := CampaignState.new()
 	s.seed = seed
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	s.rng_state = rng.state
+	s.difficulty = difficulty
 	s.map = m
 	var grid := MapGrid.of(m)
-	var kinds := faction_kinds(kind, m.homes.size())
-	for i in kinds.size():
-		var key: String = kinds[i].key
+	for i in mini(plan.size(), m.homes.size()):
+		var entry: Dictionary = plan[i]
+		var controller: String = entry.get("controller", "ai")
+		if controller != "human" and controller != "ai":
+			continue # absent: no faction, no city, no army; the home slot stays empty
+		var key: String = entry.key
 		var start: Dictionary = CampaignData.HOME[key]
-		var f := { key = key, controller = "human" if i == 0 else "ai", gold = start.gold, home = m.homes[i], alive = true }
-		if kinds[i].has("name"):
-			f.merge({ name = kinds[i].name, colour = kinds[i].colour })
+		var faction := s.factions.size()
+		var f := { key = key, controller = controller, gold = start.gold, home = m.homes[i], alive = true }
+		if entry.has("name"):
+			f.merge({ name = entry.name, colour = entry.colour })
 		s.factions.append(f)
-		s.add_city({ node = f.home, owner = i, size = "town", buildings = start.buildings, garrison = start.garrison }, grid)
-		s.add_army({ faction = i, node = f.home, units = start.army }, grid)
-	var homes := s.cities.size()
+		s.add_city({ node = f.home, owner = faction, size = "town", buildings = start.buildings, garrison = start.garrison }, grid)
+		s.add_army({ faction = faction, node = f.home, units = start.army, hero = entry.get("hero", "") }, grid)
 	var near := { } # neutral city index -> cells to the nearest home
 	for node in m.nodes.size():
 		if m.nodes[node].city == "" or node in m.homes:
@@ -76,6 +83,22 @@ static func generated(seed: int, size: String, kind: String, count: int) -> Camp
 		s.add_city({ node = node, owner = -1, size = sizes[tier], buildings = CampaignData.NEUTRAL_BUILDINGS, garrison = CampaignData.NEUTRAL_GARRISON[sizes[tier]] }, grid)
 	s.add_camps(m) # the neutral camps (phase D Part 2 Task 4)
 	return s
+
+
+## A new campaign on a generated map (Ruling 9, 10): MapGen.make(seed, size, count) and one faction per home. The first
+## faction is the person's (`kind`, a GameData.FACTIONS key); the others are computer-played. The wrapper around
+## Campaign.setup (phase 8 Part 1 Task 2) at difficulty "normal": the person's kind first as "human", the rest as
+## Campaign.faction_kinds gives them, "ai", each at its kind's first hero.
+static func generated(seed: int, size: String, kind: String, count: int) -> CampaignState:
+	var m := MapGen.make(seed, size, count)
+	var kinds := faction_kinds(kind, m.homes.size())
+	var plan: Array[Dictionary] = []
+	for i in kinds.size():
+		var entry: Dictionary = kinds[i].duplicate()
+		entry.controller = "human" if i == 0 else "ai"
+		entry.hero = ""
+		plan.append(entry)
+	return setup(seed, size, plan, "normal")
 
 
 ## The factions of a generated campaign, `count` of them: {key} for the person's kind first, then each other kind (a kind
@@ -114,6 +137,13 @@ func faction_colour(faction: int) -> Color:
 ## Whether a person plays the faction (-1, nobody's, is not).
 func is_human(faction: int) -> bool:
 	return faction >= 0 and state.factions[faction].controller == "human"
+
+
+## The faction kind of the city's owner: the key its building set and economy come from ("" for a town nobody holds,
+## which uses the base set). Phase 8 Part 1.
+func kind_of(city: int) -> String:
+	var owner: int = state.cities[city].owner
+	return state.factions[owner].key if owner >= 0 else ""
 
 
 func sync_rng() -> void:
@@ -160,8 +190,10 @@ func can_raise_army(city: int) -> String:
 	var owner: int = state.cities[city].owner
 	if owner < 0:
 		return "Not available here"
-	if state.cities[city].buildings.get("barracks", 0) < 1:
-		return "Needs barracks level 1"
+	var kind := kind_of(city)
+	var promotes := CampaignData.promotes_key(kind)
+	if promotes == "" or state.cities[city].buildings.get(promotes, 0) < 1:
+		return "Needs %s level 1" % String(CampaignData.building(kind, promotes).name).to_lower()
 	var limit := army_limit(owner)
 	var have := state.armies.filter(
 		func(a: Dictionary) -> bool:
@@ -341,21 +373,23 @@ func army_name(id: int) -> String:
 ## "" when the building may be started, else the reason to show.
 func can_build(city: int, key: String) -> String:
 	var c: Dictionary = state.cities[city]
-	if not CampaignData.BUILDINGS.has(key):
+	var kind := kind_of(city)
+	var set := CampaignData.buildings_of(kind)
+	if not set.has(key):
 		return "Unknown building"
 	if not c.building.is_empty():
 		return "Already building"
-	var levels: Array = CampaignData.BUILDINGS[key].levels
+	var levels: Array = set[key].levels
 	var next: int = c.buildings.get(key, 0) + 1
 	if next > levels.size():
 		return "Highest level"
 	if key != "keep" and next > c.buildings.get("keep", 0):
 		return "Needs keep level %d" % next
-	var requires: Dictionary = CampaignData.BUILDINGS[key].get("requires", { })
+	var requires: Dictionary = set[key].get("requires", { })
 	for need: String in requires:
 		if c.buildings.get(need, 0) < requires[need]:
-			return "Needs %s level %d" % [CampaignData.BUILDINGS[need].name, requires[need]]
-	if next == 1 and CampaignData.needs_place(key) and free_places(city) <= 0:
+			return "Needs %s level %d" % [CampaignData.building(kind, need).name, requires[need]]
+	if next == 1 and CampaignData.needs_place(key, kind) and free_places(city) <= 0:
 		return "No free place"
 	if c.owner < 0 or state.factions[c.owner].gold < levels[next - 1].cost:
 		return "Not enough gold"
@@ -364,9 +398,10 @@ func can_build(city: int, key: String) -> String:
 
 ## How many of the city's building places hold no building. A city with more buildings than places (an old save) has 0.
 func free_places(city: int) -> int:
+	var kind := kind_of(city)
 	var built := 0
-	for key: String in CampaignData.BUILDINGS:
-		if CampaignData.needs_place(key) and state.cities[city].buildings.get(key, 0) > 0:
+	for key: String in CampaignData.buildings_of(kind):
+		if CampaignData.needs_place(key, kind) and state.cities[city].buildings.get(key, 0) > 0:
 			built += 1
 	return maxi(0, CityLayouts.BY_SIZE[state.cities[city].size].places.size() - built)
 
@@ -382,9 +417,10 @@ func place_of(city: int, key: String) -> int:
 
 ## The buildings of the city that stand on a place, building key to place index: what the siege battle draws and blocks.
 func standing_in(city: int) -> Dictionary:
+	var kind := kind_of(city)
 	var out := { }
-	for key: String in CampaignData.BUILDINGS:
-		if CampaignData.needs_place(key) and state.cities[city].buildings.get(key, 0) > 0 and place_of(city, key) >= 0:
+	for key: String in CampaignData.buildings_of(kind):
+		if CampaignData.needs_place(key, kind) and state.cities[city].buildings.get(key, 0) > 0 and place_of(city, key) >= 0:
 			out[key] = place_of(city, key)
 	return out
 
@@ -395,6 +431,7 @@ func standing_in(city: int) -> Dictionary:
 func assign_places() -> void:
 	for c: Dictionary in state.cities:
 		var slots: Dictionary = c.get_or_add("slots", { }) # saves before version 5 have none
+		var kind: String = state.factions[c.owner].key if c.owner >= 0 else ""
 		var n: int = CityLayouts.BY_SIZE[c.size].places.size()
 		var taken := []
 		for key: String in slots.keys():
@@ -402,8 +439,8 @@ func assign_places() -> void:
 				slots.erase(key)
 			else:
 				taken.append(slots[key])
-		for key: String in CampaignData.BUILDINGS:
-			if not CampaignData.needs_place(key) or c.buildings.get(key, 0) <= 0 or slots.has(key):
+		for key: String in CampaignData.buildings_of(kind):
+			if not CampaignData.needs_place(key, kind) or c.buildings.get(key, 0) <= 0 or slots.has(key):
 				continue
 			for i in n:
 				if not i in taken:
@@ -416,7 +453,7 @@ func start_build(city: int, key: String) -> bool:
 	if can_build(city, key) != "":
 		return false
 	var c: Dictionary = state.cities[city]
-	var step: Dictionary = CampaignData.BUILDINGS[key].levels[c.buildings.get(key, 0)]
+	var step: Dictionary = CampaignData.building(kind_of(city), key).levels[c.buildings.get(key, 0)]
 	state.factions[c.owner].gold -= step.cost
 	c.building = { key = key, turns_left = step.turns }
 	return true
@@ -443,7 +480,7 @@ func _hires(city: int, key: String) -> String:
 		return "Not available here"
 	if c.buildings.get(need.building, 0) < need.level:
 		return "Needs %s level %d" % [
-			String(CampaignData.BUILDINGS[need.building].name).to_lower(),
+			String(CampaignData.building(kind_of(city), need.building).name).to_lower(),
 			need.level,
 		]
 	return ""
@@ -473,7 +510,8 @@ func recruit(city: int, key: String) -> bool:
 
 
 ## The garrison regiment `rid` becomes the unit `to`, one of its `next` choices (the first when `to` is ""), `up` gold a
-## man whichever choice, the whole regiment or nothing. The target's tier needs a barracks of that level (Ruling 6). Men
+## man whichever choice, the whole regiment or nothing. The target's tier needs a level of the faction's promoting
+## building (`promotes`, Ruling 6). Men
 ## over the target's regiment size are cut into the fewest regiments that hold them (Regiments.split); the first keeps
 ## the id.
 func promote(city: int, rid: int, to := "") -> bool:
@@ -486,7 +524,8 @@ func promote(city: int, rid: int, to := "") -> bool:
 	if not _own_troop(c.owner, reg.key): # a foreign regiment is not promoted at home (phase D Part 2)
 		return false
 	var next: String = to if to != "" else (choices[0] if not choices.is_empty() else "")
-	if next not in choices or c.buildings.get("barracks", 0) < GameData.UNITS[next].tier:
+	var promotes := CampaignData.promotes_key(kind_of(city))
+	if next not in choices or promotes == "" or c.buildings.get(promotes, 0) < GameData.UNITS[next].tier:
 		return false
 	var price: int = GameData.UNITS[reg.key].up * reg.men
 	if state.factions[c.owner].gold < price:
@@ -1631,6 +1670,7 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 				name = "Camp" if camp else faction_name(p.faction), # as on the map: a rival's own, "Unclaimed" for no faction
 				colour = CampaignData.CAMP_COLOUR if camp else faction_colour(p.faction),
 				controller = "ai" if camp else ("human" if is_human(p.faction) else "ai"),
+				ai_level = CampaignData.ai_level(state), # the campaign's difficulty, the computer's knobs in battle
 				hero = p.hero,
 				units = Regiments.counts(regs),
 				regiments = regs, # with the campaign ids: the losses come back per regiment (apply_result)
@@ -1646,17 +1686,20 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 	st.arena = BattleSetup.arena_for(st.field_units(), pb.kind != "siege")
 	if pb.kind == "siege":
 		var c: Dictionary = state.cities[pb.city]
+		var kind := kind_of(pb.city)
 		var wall: int = c.buildings.get("wall", 0)
+		var wall_block: Dictionary = CampaignData.building(kind, "wall")
 		st.add_city(
 			CityLayouts.BY_SIZE[c.size],
 			1,
 			wall,
 			c.gate_hp * st.size, # the gate scales with the troops, so it holds as long at every battle size
-			CampaignData.BUILDINGS.towers.count[c.buildings.get("towers", 0)],
+			CampaignData.building(kind, "towers").count[c.buildings.get("towers", 0)],
 			standing_in(pb.city),
+			kind,
 		)
 		if not st.gate.is_empty():
-			st.gate.max_hp = CampaignData.BUILDINGS.wall.gate_hp[wall] * st.size
+			st.gate.max_hp = wall_block.gate_hp[wall] * st.size
 		st.ladders = ladders(pb.city)
 		st.sides[1].hungry = c.food <= 0 and not siege_of(pb.city).is_empty()
 	else:
@@ -1830,7 +1873,7 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 		ct.gate_hp = clampf(
 			r.gate_hp / setup.size,
 			0.0,
-			CampaignData.BUILDINGS.wall.gate_hp[ct.buildings.get("wall", 0)],
+			CampaignData.building(kind_of(pb.city), "wall").gate_hp[ct.buildings.get("wall", 0)],
 		)
 	if taken:
 		state.cities[pb.city].owner = parts[0].faction
@@ -2198,13 +2241,19 @@ func advance() -> Dictionary:
 	return { } # unreachable, keeps the parser content
 
 
-## Gold a faction earns at the start of each round: every owned city and its market, times its `pressure`.
+## Gold a faction earns at the start of each round: every owned city and its buildings with an `income` list (the
+## market), times its `pressure`.
 func income(faction: int) -> int:
 	var gold := 0
+	var kind: String = state.factions[faction].key if faction >= 0 else ""
+	var set := CampaignData.buildings_of(kind)
 	for c: Dictionary in state.cities:
 		if c.owner == faction:
-			var market: int = c.buildings.get("market", 0)
-			gold += CampaignData.CITY_INCOME + CampaignData.BUILDINGS.market.income[market]
+			gold += CampaignData.CITY_INCOME
+			for key: String in set:
+				var b: Dictionary = set[key]
+				if b.has("income"):
+					gold += int(b.income[c.buildings.get(key, 0)])
 	return roundi(gold * pressure(faction))
 
 
@@ -2234,11 +2283,13 @@ func troops(faction: int, extra := { }) -> Dictionary:
 ## `support` list give at their levels.
 func support(faction: int) -> int:
 	var n := 0
+	var kind: String = state.factions[faction].key if faction >= 0 else ""
+	var set := CampaignData.buildings_of(kind)
 	for c: Dictionary in state.cities:
 		if c.owner == faction:
 			n += CampaignData.SUPPORT_BASE
-			for key: String in CampaignData.BUILDINGS:
-				var b: Dictionary = CampaignData.BUILDINGS[key]
+			for key: String in set:
+				var b: Dictionary = set[key]
 				if b.has("support"):
 					n += int(b.support[c.buildings.get(key, 0)])
 	return n
@@ -2250,11 +2301,12 @@ func armour(faction: int) -> int:
 	var best := 0
 	if faction < 0: # an unowned city: no faction, no smithy
 		return 0
+	var set := CampaignData.buildings_of(state.factions[faction].key)
 	for c: Dictionary in state.cities:
 		if c.owner == faction:
 			var n := 0
-			for key: String in CampaignData.BUILDINGS:
-				var b: Dictionary = CampaignData.BUILDINGS[key]
+			for key: String in set:
+				var b: Dictionary = set[key]
 				if b.has("armour"):
 					n += int(b.armour[c.buildings.get(key, 0)])
 			best = maxi(best, n)
@@ -2327,7 +2379,8 @@ func _new_round() -> void:
 			_pay(i)
 			refill(i)
 	for c: Dictionary in state.cities:
-		var gate_max: float = CampaignData.BUILDINGS.wall.gate_hp[c.buildings.get("wall", 0)]
+		var kind: String = state.factions[c.owner].key if c.owner >= 0 else ""
+		var gate_max: float = CampaignData.building(kind, "wall").gate_hp[c.buildings.get("wall", 0)]
 		if c.siege.is_empty(): # no repair under siege
 			c.gate_hp = minf(c.gate_hp + CampaignData.GATE_REPAIR, gate_max)
 		if c.building.is_empty():
@@ -2336,7 +2389,7 @@ func _new_round() -> void:
 		if c.building.turns_left <= 0:
 			c.buildings[c.building.key] = c.buildings.get(c.building.key, 0) + 1
 			if c.building.key == "wall": # a new gate at the new level's full strength
-				c.gate_hp = CampaignData.BUILDINGS.wall.gate_hp[c.buildings.wall]
+				c.gate_hp = CampaignData.building(kind, "wall").gate_hp[c.buildings.wall]
 			c.building = { }
 			assign_places()
 	_siege_round()

@@ -182,7 +182,7 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 		city.name = "City"
 		city.ground_height = _land_height_at # the town stands on the land, not on its own walls
 		add_child(city)
-		city.setup(sim.blocks, { rect = sim.gate_rect } if sim.gate != null else { }, sim.doors)
+		city.setup(sim.blocks, { rect = sim.gate_rect } if sim.gate != null else { }, sim.doors, sim.defender_kind)
 	for p in sim.ladder_spots:
 		var l := _ladder_node(p, sim.ladder_spots[0].x - sim.gate_rect.get_center().x)
 		add_child(l)

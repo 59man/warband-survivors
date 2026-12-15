@@ -2,6 +2,7 @@ class_name CampaignState
 extends RefCounted
 ## Everything a campaign is, as plain data, so it saves as one Dictionary. No rules here (see Campaign).
 ## factions: {key (GameData.FACTIONS), controller ("human"|"ai"), gold, home (map node), alive}.
+## difficulty: a CampaignData.AI_LEVELS key (phase 8 Part 1), the level the computer decides at ("normal" by default).
 ## cities: {node (map node), cell (Vector2i on the land grid), owner (factions index, -1 = nobody), size, buildings (key to level), gate_hp (gate hit points,
 ##   kept between battles, repaired each round),
 ##   slots (building key to the index of its place in CityLayouts places, given when first asked: Campaign.place_of),
@@ -24,6 +25,7 @@ var turn := 1
 var seed := 0
 var rng_state := 0 # state of the campaign's RandomNumberGenerator, kept so a loaded campaign goes on the same way
 var current := 0 # factions index whose turn it is
+var difficulty := "normal" # a CampaignData.AI_LEVELS key: how the computer decides (phase 8 Part 1; never more resources)
 var factions: Array[Dictionary] = []
 var cities: Array[Dictionary] = []
 var armies: Array[Dictionary] = []
@@ -64,7 +66,9 @@ static func create(campaign_seed: int) -> CampaignState:
 ## the garrison becomes its regiments. `grid` gives the city its cell; without one the cell comes from the map itself.
 ## `hire_offer` is the hero types this city's owner was offered this turn (Campaign.hire_offer), { } until it is asked for.
 func add_city(c: Dictionary, grid: MapGrid = null) -> void:
-	var gate_hp: float = CampaignData.BUILDINGS.wall.gate_hp[c.buildings.get("wall", 0)]
+	var owner: int = c.get("owner", -1)
+	var kind: String = factions[owner].key if owner >= 0 and owner < factions.size() else ""
+	var gate_hp: float = CampaignData.building(kind, "wall").gate_hp[c.buildings.get("wall", 0)]
 	var city := c.duplicate(true)
 	if not city.has("cell"):
 		var g := grid if grid != null else MapGrid.of(map)

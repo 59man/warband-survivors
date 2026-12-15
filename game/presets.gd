@@ -159,13 +159,15 @@ static func make(
 		keep_clear = st.sides[0].at
 	elif name == "siege" or name == "defence":
 		st.arena = BattleSetup.arena_for(st.total_units())
+		var defender_side := 0 if name == "defence" else 1
 		st.add_city(
 			CityLayouts.BY_SIZE[city],
-			0 if name == "defence" else 1,
+			defender_side,
 			1,
 			GameData.UNITS.gate.hp * st.size, # scaled with the troops (Campaign._base_setup does the same)
 			towers,
 			standing,
+			st.sides[defender_side].faction,
 		)
 		st.ladders = SIEGE_LADDERS
 		keep_clear = st.sides[0].at
@@ -199,9 +201,18 @@ static func built(sides: Array[Dictionary], ground: String, siege: Dictionary, s
 	rng.seed = seed
 	if ground == "siege":
 		var wall: int = siege.get("wall", 0)
-		var gate_hp: float = CampaignData.BUILDINGS.wall.gate_hp[wall]
+		var defender_kind: String = st.sides[1].faction
+		var gate_hp: float = CampaignData.building(defender_kind, "wall").gate_hp[wall]
 		st.arena = BattleSetup.arena_for(st.total_units())
-		st.add_city(CityLayouts.BY_SIZE.town, 1, wall, gate_hp, CampaignData.BUILDINGS.towers.count[siege.get("towers", 0)])
+		st.add_city(
+			CityLayouts.BY_SIZE.town,
+			1,
+			wall,
+			gate_hp,
+			CampaignData.building(defender_kind, "towers").count[siege.get("towers", 0)],
+			CityLayouts.DEFAULT_STANDING,
+			defender_kind,
+		)
 		if not st.gate.is_empty():
 			st.gate.max_hp = gate_hp
 		st.ladders = siege.get("ladders", 0)

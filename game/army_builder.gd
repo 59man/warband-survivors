@@ -4,7 +4,7 @@ extends Control
 ## them), who plays it (a person on one side at most, or the computer) and spends its own gold budget on troop cards. A click
 ## buys one whole regiment (Regiments.size_of men) at Campaign.unit_value a man; a right click (or Delete on a
 ## focused card) sells one. Ground is a CampaignData.GROUND kind or a siege: the second side holds a town and pays its wall
-## and towers (CampaignData.BUILDINGS levels), the first pays its ladders (QUICK_LADDER_PRICE). A battle holds at most
+## and towers (the defender faction's CampaignData.building levels), the first pays its ladders (QUICK_LADDER_PRICE). A battle holds at most
 ## GameData.MAX_BATTLE_UNITS men (a Captain counts). The state and its rules are plain members, the screen follows them.
 ## Mouse and keyboard only (docs/decisions.md "Gamepad deferred to phase 11").
 
@@ -93,18 +93,21 @@ static func regiment_price(key: String) -> int:
 	return Campaign.unit_value(key) * Regiments.size_of(key)
 
 
-## The defender's wall of level `wall` and towers of level `towers`: every BUILDINGS level up to it.
-static func wall_price(wall_level: int, tower_level: int) -> int:
+## The defender's wall of level `wall` and towers of level `towers`: every level up to it in faction `faction`'s set
+## ("" the base set).
+static func wall_price(wall_level: int, tower_level: int, faction := "") -> int:
 	var n := 0
+	var wall: Dictionary = CampaignData.building(faction, "wall")
+	var towers: Dictionary = CampaignData.building(faction, "towers")
 	for i in wall_level:
-		n += CampaignData.BUILDINGS.wall.levels[i].cost
+		n += wall.levels[i].cost
 	for i in tower_level:
-		n += CampaignData.BUILDINGS.towers.levels[i].cost
+		n += towers.levels[i].cost
 	return n
 
 
-static func siege_price(wall_level: int, tower_level: int, ladder_count: int) -> int:
-	return wall_price(wall_level, tower_level) + ladder_count * CampaignData.QUICK_LADDER_PRICE
+static func siege_price(wall_level: int, tower_level: int, ladder_count: int, faction := "") -> int:
+	return wall_price(wall_level, tower_level, faction) + ladder_count * CampaignData.QUICK_LADDER_PRICE
 
 
 # ---- the state ----
@@ -130,7 +133,7 @@ func troops(side: int) -> int:
 func left(side: int) -> int:
 	var n := budget - price(sides[side].units)
 	if ground == "siege":
-		n -= wall_price(wall, towers) if side == DEFENDER else ladders * CampaignData.QUICK_LADDER_PRICE
+		n -= wall_price(wall, towers, sides[DEFENDER].faction) if side == DEFENDER else ladders * CampaignData.QUICK_LADDER_PRICE
 	return n
 
 
@@ -219,9 +222,10 @@ func _siege_defaults() -> void:
 ## "" when the wall of the town moved `d` levels; no wall takes the towers and the ladders with it.
 func step_wall(d: int) -> String:
 	var to := wall + d
-	if ground != "siege" or to < 0 or to > CampaignData.BUILDINGS.wall.levels.size():
+	var levels: Array = CampaignData.building(sides[DEFENDER].faction, "wall").levels
+	if ground != "siege" or to < 0 or to > levels.size():
 		return "No such wall."
-	if d > 0 and CampaignData.BUILDINGS.wall.levels[wall].cost > left(DEFENDER):
+	if d > 0 and levels[wall].cost > left(DEFENDER):
 		return "Not enough gold for the wall."
 	wall = to
 	if wall == 0:
@@ -233,11 +237,12 @@ func step_wall(d: int) -> String:
 
 func step_towers(d: int) -> String:
 	var to := towers + d
-	if ground != "siege" or to < 0 or to > CampaignData.BUILDINGS.towers.levels.size():
+	var towers_block: Dictionary = CampaignData.building(sides[DEFENDER].faction, "towers")
+	if ground != "siege" or to < 0 or to > towers_block.levels.size():
 		return "No such tower level."
-	if d > 0 and wall < CampaignData.BUILDINGS.towers.requires.wall:
+	if d > 0 and wall < towers_block.requires.wall:
 		return "Towers stand on a wall."
-	if d > 0 and CampaignData.BUILDINGS.towers.levels[towers].cost > left(DEFENDER):
+	if d > 0 and towers_block.levels[towers].cost > left(DEFENDER):
 		return "Not enough gold for the towers."
 	towers = to
 	_refresh()
@@ -495,7 +500,7 @@ func _refresh() -> void:
 	for row in _siege_rows:
 		row.visible = siege
 	if siege:
-		var wall_cap: Array = CampaignData.BUILDINGS.towers.count
+		var wall_cap: Array = CampaignData.building(sides[DEFENDER].faction, "towers").count
 		_wall_l.text = "Wall: " + (str("level ", wall) if wall > 0 else "none")
 		_towers_l.text = "Towers: %d" % wall_cap[towers]
 		_ladders_l.text = "Ladders: %d (%d g each)" % [ladders, CampaignData.QUICK_LADDER_PRICE]

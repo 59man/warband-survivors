@@ -4,7 +4,7 @@ class_name CampaignData
 
 ## Raise when the save format changes. Saves from SAVE_OLDEST on still load (a field added since gets its default in
 ## CampaignState.from_dict); older ones are refused with a plain message.
-const SAVE_VERSION := 9 # 4: armies have a `leader`; 5: cities have `slots` (building places); 6: the state has `map`; 7: armies and garrisons are regiments (phase E); 8: the living map, armies on cells; 9: every army has a `champion` (the leader and the fallen-hero fields are gone)
+const SAVE_VERSION := 10 # 4: armies have a `leader`; 5: cities have `slots` (building places); 6: the state has `map`; 7: armies and garrisons are regiments (phase E); 8: the living map, armies on cells; 9: every army has a `champion` (the leader and the fallen-hero fields are gone); 10: the state has `difficulty` (phase 8 Part 1)
 const SAVE_OLDEST := 3
 
 const RECRUIT_BATCH := 10 # troops hired at once (a unit block's `batch` overrides it: mages 2, engines 1; Campaign.batch)
@@ -227,6 +227,7 @@ const BUILDINGS := {
 	},
 	"barracks": {
 		name = "Barracks",
+		promotes = true, # the building whose level is the tier a promotion needs (Campaign.promote reads this, not the key)
 		levels = [
 			{ cost = 150, turns = 2, effect = "Hire basic infantry" },
 			{ cost = 300, turns = 3, effect = "Promote troops to the next type" },
@@ -309,15 +310,60 @@ const BUILDINGS := {
 }
 
 
-## Whether building `key` holds one of the city's building places.
-static func needs_place(key: String) -> bool:
-	return BUILDINGS[key].get("place", true)
+## Per-faction building sets (phase 8 Part 1). Empty for every faction in this part: `buildings_of` gives the base
+## BUILDINGS laid over by the faction's own blocks. A block here replaces the base block of the same key; a new key adds
+## a building; a block `{ removed = true }` takes one away. A faction's difference is this data, never a code branch.
+static var FACTION_BUILDINGS := { }
+static var _buildings_cache := { }
+
+
+## The building set of faction `kind`: the base BUILDINGS with FACTION_BUILDINGS[kind] laid over it. "" is the base set
+## (a neutral town). Cached per kind: clear_building_cache() after a change (a test that edits FACTION_BUILDINGS).
+static func buildings_of(kind: String) -> Dictionary:
+	if _buildings_cache.has(kind):
+		return _buildings_cache[kind]
+	var out := { }
+	for k: String in BUILDINGS:
+		out[k] = BUILDINGS[k]
+	for k: String in FACTION_BUILDINGS.get(kind, { }):
+		var block: Dictionary = FACTION_BUILDINGS[kind][k]
+		if block.get("removed", false):
+			out.erase(k)
+		else:
+			out[k] = block
+	_buildings_cache[kind] = out
+	return out
+
+
+## The block of building `key` in faction `kind`'s set, { } when its set has no such building.
+static func building(kind: String, key: String) -> Dictionary:
+	return buildings_of(kind).get(key, { })
+
+
+## The key in `kind`'s set whose block marks `promotes = true` (the building a promotion needs at its level; today the
+## barracks), "" when its set has none. Campaign.promote reads this instead of the key "barracks".
+static func promotes_key(kind: String) -> String:
+	var set := buildings_of(kind)
+	for k: String in set:
+		if set[k].get("promotes", false):
+			return k
+	return ""
+
+
+## Drops the cached building sets (after editing FACTION_BUILDINGS).
+static func clear_building_cache() -> void:
+	_buildings_cache.clear()
+
+
+## Whether building `key` holds one of the city's building places in faction `kind`'s set.
+static func needs_place(key: String, kind := "") -> bool:
+	return building(kind, key).get("place", true)
 
 
 ## What `key` gives at `level` (1 to its highest) in one short line: the effect template with the numbers of that level
 ## from the building's own arrays, so the text cannot drift from the rules.
-static func effect_text(key: String, level: int) -> String:
-	var b: Dictionary = BUILDINGS[key]
+static func effect_text(key: String, level: int, kind := "") -> String:
+	var b: Dictionary = building(kind, key)
 	return String(b.levels[level - 1].effect).format(
 		{
 			level = level,
@@ -332,6 +378,22 @@ static func effect_text(key: String, level: int) -> String:
 
 static func _at(values: Array, level: int) -> int:
 	return int(values[level]) if level < values.size() else 0
+
+
+## Per-faction economy switches (phase 8 Part 1). Empty for every faction in this part: `economy` gives the Humans'
+## block (gold and food). Later parts add the rules a faction runs; each rule is one function any faction's block may
+## name. `food = true` is the food-support rule (farms and upkeep); a missing block is `{ food = true }`.
+const ECONOMY := { }
+
+
+## The economy of faction `kind`, its rules as switches; a kind with no block is the Humans' (`{ food = true }`).
+static func economy(kind: String) -> Dictionary:
+	var e: Dictionary = ECONOMY.get(kind, { })
+	if e.has("food"):
+		return e
+	var out := e.duplicate()
+	out.food = true
+	return out
 
 
 ## The fixed map, 1000 x 600 map units. A node with a city name is a city, "" is a road stop. `seed` places the
@@ -561,3 +623,65 @@ const AI := {
 		loot = 1.0,
 	},
 }
+
+## The difficulty levels (phase 8 Part 1, design B): `name` for the screen and the decision knobs each level runs
+## (CampaignData.ai_level; the campaign AI, CampaignAI, and the battle AI, SideAI). Difficulty changes only the
+## computer's decisions, never gold, income, troops, sight or knowledge (owner): no knob here names a resource, and a
+## test keeps that true. Normal is the computer's today, its every knob read from the current AI constants so its code
+## path is the one that ran before this table; a knob that is false or 0 at a level leaves today's code path untouched.
+## `attack_odds`: odds the campaign AI needs to attack (easy attacks at 0.8 x normal, a lower bar: at worse odds).
+## `camp_raids`: whether it raids seen camps (easy false). `flank`: the battle AI's flank plan (easy false).
+## `gather`: wait for a second army before a target stronger than one army (hard). `defend`: send the nearest army home
+## when a known foe can reach an own town next turn (hard). `reserve`: share of front bands held behind the line in a
+## field battle (hard 0.15). `focus`: every band the battle AI aims at shares one target (hard). `fit_skills`: skill and
+## item picks weighted by the army's needs, not only the hero type (hard). `retreat_hero`: a hero of level 3 or higher
+## refuses an attack under these odds (hard 1.2; 0 keeps today's charge).
+const AI_LEVELS := {
+	easy = {
+		name = "Easy",
+		attack_odds = AI.attack_odds * 0.8,
+		camp_raids = false,
+		flank = false,
+		gather = false,
+		defend = false,
+		reserve = 0.0,
+		focus = false,
+		fit_skills = false,
+		retreat_hero = 0.0,
+	},
+	normal = {
+		name = "Normal",
+		attack_odds = AI.attack_odds,
+		camp_raids = true,
+		flank = true,
+		gather = false,
+		defend = false,
+		reserve = 0.0,
+		focus = false,
+		fit_skills = false,
+		retreat_hero = 0.0,
+	},
+	hard = {
+		name = "Hard",
+		attack_odds = AI.attack_odds,
+		camp_raids = true,
+		flank = true,
+		gather = true,
+		defend = true,
+		reserve = 0.15,
+		focus = true,
+		fit_skills = true,
+		retreat_hero = 1.2,
+	},
+}
+
+
+## The decision knobs of a difficulty level (CampaignData.AI_LEVELS), for a CampaignState (its `difficulty`) or the
+## level key itself. An unknown key (or a state with a stale one) reads as normal, so a battle or a turn always has knobs.
+static func ai_level(state_or_level) -> Dictionary:
+	var level := ""
+	if state_or_level is String or state_or_level is StringName:
+		level = String(state_or_level)
+	elif state_or_level != null:
+		level = String(state_or_level.difficulty)
+	return AI_LEVELS.get(level, AI_LEVELS.normal)
