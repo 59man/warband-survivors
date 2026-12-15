@@ -1086,3 +1086,28 @@ Design `docs/plans/phase-8-factions-design.md`, owner answers `docs/plans/phase-
   the identical `CAMPAIGN` line before and after (turns 81, recruited humans 16, dead 5872, dead 1020). Easy and hard
   differ (notes); Part 5 tunes them.
 - Measured: full selfcheck on `phase-8` 1473 passed, 0 failed, exit 0.
+
+## Phase 8 Part 2: the Dead (2026-12-15)
+
+Plan `docs/plans/phase-8-part2-dead.md`, notes `docs/plans/phase-8-notes.md`.
+
+- Bones and binding: a Ghoul regiment costs 120 bones. The Dead started with 100 bones and earned them only from
+  battles and graveyards, so a bot-played Dead faction recruited 0 men in a whole campaign. Now `START_BONES` 400 and
+  every Dead city gives `CITY_BONES` 20 a round before its graveyard (`bones_income`). Binding caps (keep 600 / 1500 /
+  2000 by level, graveyard 200 / 400 / 600) fit the 1400-man start horde with room. The Dead have no farm (they eat
+  nothing; their sieges never starve them). A refill pays bones and stays under the cap like a hire. A town that
+  changes owner loses the buildings its new owner's set lacks (`Campaign._take_city`).
+- Fear: `fear` 1.5 (the plan's first guess) flipped the `field` preset: whole Humans lines routed unhurt, and
+  `AUTO_LOSER` showed the beaten side losing 8 % fought against 70 % calculated. Measured on `field` seed 1: fear 0.5
+  still flips it, 0.25 and below give the pre-phase-8 result (Humans win). Set to 0.25 morale a second per Dead band
+  within `FEAR_RADIUS` 12 m.
+- Raising: the Rot Cantor raises within 40 m (its spell reach; at 15 m it stood behind the lines and raised nobody);
+  the Dead heroes 15 m; `RAISE_CHANCE` 0.5, at most 30 a band a battle.
+- Scripted campaigns (bot plays one faction, computer the other, 3 sizes x seeds 1-3), no SCRIPT ERROR: bot Dead
+  recruits 552 men on small (was 0), loses small 3/3, medium and large run to the turn cap; bot Humans loses small
+  3/3 too. The bot is weaker than the computer on both sides, so the win-each-way target of the plan is not met by the
+  bot; the computer Dead and computer Humans each take towns from the other on every size.
+- Auto-resolve after the Dead changes (fear 0.25): AUTO 21/24 loss_err 0.220, HOLDOUT 28/32 0.216, SIEGE 14/24 0.230,
+  ROSTER 3/8 0.244 (phase D2: 5/8 0.304), MANGONEL 3/4 0.218, AUTO_LOSER loser_err 0.507 (fought 0.190, calculated
+  0.696). Phase A had SIEGE 21/24 and LOSER 0.128: the drift is older than phase 8 and grew with it. A re-fit with
+  `tests/auto_resolve_fit.gd` that also counts fear and raising is added to Part 5 (open).
