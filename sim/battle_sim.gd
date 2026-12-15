@@ -78,6 +78,7 @@ var holder := -1
 ## attacker's climbers open it (_open_gate): either way it is `dead` for every rule from then on.
 var kind := "field"
 var defender := -1
+var defender_kind := "" # the defender's faction kind (BattleSetup.defender_kind): its building set built the city
 var gate: SimUnit # null without walls
 var gate_opened := false # opened from inside by the attacker's climbers (not broken): drawn open, keeps its hit points
 var gate_rect := Rect2()
@@ -215,6 +216,7 @@ func _init(setup: BattleSetup) -> void:
 	kind = setup.kind # _place needs the siege before the sides are laid out
 	morale_on = kind == "field" and setup.waves.is_empty()
 	defender = setup.defender
+	defender_kind = setup.defender_kind
 	holder = setup.holder
 	inner = setup.inner
 	_hl = setup.sides.size() * _tw * _th

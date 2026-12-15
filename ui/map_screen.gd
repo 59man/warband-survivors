@@ -190,6 +190,14 @@ func viewer() -> int:
 	return last
 
 
+## The building set kind of the faction whose panel is shown (viewer; "" when nobody plays). Phase 8 Part 1.
+func _viewer_kind() -> String:
+	var v := viewer()
+	if v < 0 or v >= c.state.factions.size():
+		return ""
+	return c.state.factions[v].key
+
+
 ## The cell the side panel describes.
 func focus_cell() -> Vector2i:
 	return _focus_cell
@@ -401,7 +409,7 @@ func _build() -> void:
 	_build_panel()
 	_build_report()
 	_build_confirm()
-	_help = CampaignHelp.new() # last: over everything
+	_help = CampaignHelp.new(_viewer_kind()) # last: over everything
 	add_child(_help)
 	help.pressed.connect(_help.open)
 
@@ -934,7 +942,7 @@ func _build_panel() -> void:
 	_buildings.columns = 1
 	_buildings.add_theme_constant_override("v_separation", 2)
 	buildings.add_child(_buildings)
-	for key: String in CampaignData.BUILDINGS:
+	for key: String in CampaignData.buildings_of(_viewer_kind()):
 		_make_cell(key)
 	_building_row = HBoxContainer.new()
 	_building_row.name = "Construction"
@@ -990,7 +998,7 @@ func _make_cell(key: String) -> void:
 	var pic := CityScreen.picture_rect(BUILDING_PIC)
 	pic.name = "Picture"
 	cell.add_child(pic)
-	var title := UiTheme.label(cell, CampaignData.BUILDINGS[key].name, WORD_FONT, UiTheme.INK)
+	var title := UiTheme.label(cell, CampaignData.building(_viewer_kind(), key).name, WORD_FONT, UiTheme.INK)
 	title.name = "Name"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var level := UiTheme.label(cell, "", COUNT_FONT, UiTheme.INK)
@@ -1231,13 +1239,15 @@ func ground_key(cell: Vector2i) -> String:
 
 ## The grid of building drawings with "level / max" beside each; a building under construction gets its own line.
 func _update_buildings(ct: Dictionary) -> void:
-	for key: String in CampaignData.BUILDINGS:
-		var info: Dictionary = CampaignData.BUILDINGS[key]
+	var kind: String = c.state.factions[ct.owner].key if ct.owner >= 0 else ""
+	for key: String in CampaignData.buildings_of(kind):
+		var info: Dictionary = CampaignData.building(kind, key)
 		var level: int = ct.buildings.get(key, 0)
 		var cell: Control = _cells[key]
 		(cell.find_child("Picture", true, false) as TextureRect).texture = CityScreen.picture(
 			key,
 			level,
+			kind,
 		)
 		(cell.find_child("Level", true, false) as Label).text = "%d / %d" % [level, info.levels.size()]
 		cell.tooltip_text = "%s, level %d of %d" % [info.name, level, info.levels.size()]
@@ -1245,9 +1255,9 @@ func _update_buildings(ct: Dictionary) -> void:
 		var key: String = ct.building.key
 		var left: int = ct.building.turns_left
 		_building_row.visible = true
-		_building_pic.texture = CityScreen.picture(key, ct.buildings.get(key, 0) + 1)
+		_building_pic.texture = CityScreen.picture(key, ct.buildings.get(key, 0) + 1, kind)
 		_building_turns.text = "%d %s left" % [left, "turn" if left == 1 else "turns"]
-		_building_row.tooltip_text = "Building %s: %d turns left" % [CampaignData.BUILDINGS[key].name, left]
+		_building_row.tooltip_text = "Building %s: %d turns left" % [CampaignData.building(kind, key).name, left]
 
 
 ## Compact unit cards, one per regiment in their order (phase E Task 16), in the colour of `col`: the men and a bar of

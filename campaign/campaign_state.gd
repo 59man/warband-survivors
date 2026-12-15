@@ -64,7 +64,9 @@ static func create(campaign_seed: int) -> CampaignState:
 ## the garrison becomes its regiments. `grid` gives the city its cell; without one the cell comes from the map itself.
 ## `hire_offer` is the hero types this city's owner was offered this turn (Campaign.hire_offer), { } until it is asked for.
 func add_city(c: Dictionary, grid: MapGrid = null) -> void:
-	var gate_hp: float = CampaignData.BUILDINGS.wall.gate_hp[c.buildings.get("wall", 0)]
+	var owner: int = c.get("owner", -1)
+	var kind: String = factions[owner].key if owner >= 0 and owner < factions.size() else ""
+	var gate_hp: float = CampaignData.building(kind, "wall").gate_hp[c.buildings.get("wall", 0)]
 	var city := c.duplicate(true)
 	if not city.has("cell"):
 		var g := grid if grid != null else MapGrid.of(map)

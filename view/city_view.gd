@@ -5,7 +5,7 @@ extends Node3D
 ## MultiMeshInstance3D, so the whole town is a handful of draw calls however many wall segments it has. The sim only
 ## knows the blocked rects; this node is the picture of them and never writes to the sim.
 ##
-## A building of the town (CampaignData.BUILDINGS key) is a block of that piece on its place (BattleSetup.add_city), so
+## A building of the town (a CampaignData.buildings_of key) is a block of that piece on its place (BattleSetup.add_city), so
 ## only a built one is drawn.
 ##
 ## Kit conventions: a model stands centred on its rect with the ground at its origin, front towards -x. Pieces in
@@ -45,12 +45,15 @@ var _gate_height := 0.0
 var _broken := false
 var _hidden := { } # piece to { instance index: true } of instances moved out of sight (a broken tower or wall piece and its whole twin)
 var _breached: Array[Rect2] = [] # the breaches drawn (break_section)
+var _kind := "" # the owner's faction kind: its building set says which pieces are buildings (CampaignData.buildings_of)
 
 
 ## `blocks` are the setup's {rect, piece}; `gate` is {rect, ...} or empty. The gate is drawn from `gate` (shut, with its
 ## open and broken twins hidden), whatever block of the same piece there is. `doors` are the stair doors' ground spots
 ## (BattleSim.doors), CityLayouts.DOOR_IN in front of the wall's inner face: a door arch stands in the face behind each.
-func setup(blocks: Array[Dictionary], gate: Dictionary, doors := PackedVector2Array()) -> void:
+## `kind` is the defender's faction kind: its building set stretches its buildings to their place ("" the base set).
+func setup(blocks: Array[Dictionary], gate: Dictionary, doors := PackedVector2Array(), kind := "") -> void:
+	_kind = kind
 	var rects: Array[Dictionary] = []
 	rects.assign(
 		blocks.filter(
@@ -216,7 +219,7 @@ func _add(by_piece: Dictionary, piece: String, rect: Rect2, from: Vector2) -> vo
 	var basis := Basis(Vector3.UP, yaw)
 	if piece == TOWER or piece == TOWER_BROKEN:
 		basis = basis.scaled_local(Vector3(rect.size.x / KIT_TOWER, 1, rect.size.y / KIT_TOWER))
-	if CampaignData.BUILDINGS.has(piece) and CampaignData.needs_place(piece): # stretched sideways (not up) to its place
+	if CampaignData.buildings_of(_kind).has(piece) and CampaignData.needs_place(piece, _kind): # stretched sideways (not up) to its place
 		var mesh := _mesh_of(piece)
 		if mesh != null:
 			var foot := mesh.get_aabb().size # the model's own footprint, so a new building needs no table here

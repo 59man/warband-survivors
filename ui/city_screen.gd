@@ -125,6 +125,15 @@ func open(camp: Campaign, idx: int) -> void:
 	_places[_focus_key].grab_focus()
 
 
+## The building set of the city's owner (Campaign.kind_of: "" for an unowned town, the base set). Phase 8 Part 1.
+func _kind() -> String:
+	return c.kind_of(city) if c != null and city >= 0 else ""
+
+
+func _building_set() -> Dictionary:
+	return CampaignData.buildings_of(_kind())
+
+
 ## Redraw everything from the campaign state.
 func refresh() -> void:
 	var ct: Dictionary = c.state.cities[city]
@@ -135,7 +144,7 @@ func refresh() -> void:
 		var level: int = ct.buildings.get(key, 0)
 		var b: Button = _places[key]
 		b.text = "%s\nLevel %d%s" % [
-			CampaignData.BUILDINGS[key].name,
+			CampaignData.building(_kind(), key).name,
 			level,
 			" > %d" % (level + 1) if ct.building.get("key", "") == key else "",
 		]
@@ -158,7 +167,7 @@ func refresh() -> void:
 ## The text of a building's row as plain words (the row's tooltip): name and level, then the next level (cost, turns)
 ## with the reason it cannot be started, or the build in progress with turns left.
 func row_text(key: String) -> String:
-	var info: Dictionary = CampaignData.BUILDINGS[key]
+	var info: Dictionary = CampaignData.building(_kind(), key)
 	var ct: Dictionary = c.state.cities[city]
 	var level: int = ct.buildings.get(key, 0)
 	var head := "%s   level %d of %d" % [info.name, level, info.levels.size()]
@@ -179,7 +188,7 @@ func row_text(key: String) -> String:
 
 ## "Gate 1200 / 30000, repairs 5000 per turn" for a damaged gate, else "".
 func _gate_line(key: String, ct: Dictionary, level: int) -> String:
-	var hp: Array = CampaignData.BUILDINGS.wall.gate_hp
+	var hp: Array = CampaignData.building(_kind(), "wall").get("gate_hp", [])
 	if key != "wall" or ct.gate_hp >= hp[level]:
 		return ""
 	return "Gate %d / %d, repairs %d per turn" % [ceili(ct.gate_hp), int(hp[level]), int(CampaignData.GATE_REPAIR)]
@@ -361,14 +370,14 @@ func _on_place_focus(key: String) -> void:
 
 ## The Build button and a click on a place ask first (one click spends gold); a building that cannot be started says why.
 func _build_pressed(key: String) -> void:
-	var name: String = CampaignData.BUILDINGS[key].name
+	var name: String = CampaignData.building(_kind(), key).name
 	var reason := c.can_build(city, key)
 	if reason != "":
 		say("%s: %s" % [name, reason])
 		refresh()
 		return
 	var level: int = c.state.cities[city].buildings.get(key, 0)
-	var step: Dictionary = CampaignData.BUILDINGS[key].levels[level]
+	var step: Dictionary = CampaignData.building(_kind(), key).levels[level]
 	_confirm.open(
 		"Build %s level %d?" % [name, level + 1],
 		"%d gold, %s." % [step.cost, _turns(step.turns)],
@@ -380,7 +389,7 @@ func _build_pressed(key: String) -> void:
 
 
 func _start_build(key: String) -> void:
-	var name: String = CampaignData.BUILDINGS[key].name
+	var name: String = CampaignData.building(_kind(), key).name
 	if c.start_build(city, key):
 		say("Started %s." % name)
 	else:
@@ -436,7 +445,7 @@ func _build() -> void:
 	add_child(Ink.parchment(PLAN_RECT, _seed))
 	_ink = _layer(_draw_ink)
 	_ink.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS # the 512 px pictures are drawn at about 100 px
-	for key: String in CampaignData.BUILDINGS: # the wall and towers stand where they stand, the buildings give way to them
+	for key: String in _building_set(): # the wall and towers stand where they stand, the buildings give way to them
 		if _is_structure(key):
 			_add_place(key, layout)
 	_add_place("keep", layout)
@@ -449,7 +458,7 @@ func _build() -> void:
 	_confirm.opened.connect(_set_plan_focus.bind(false))
 	_confirm.closed.connect(_confirm_closed)
 	add_child(_confirm)
-	_help = CampaignHelp.new() # last: over everything
+	_help = CampaignHelp.new(_kind()) # last: over everything
 	add_child(_help)
 	help.pressed.connect(_help.open)
 
@@ -460,16 +469,16 @@ func _build() -> void:
 ## nothing and takes no mouse click, the rows at the side start it.
 func _add_building_places(layout: Dictionary) -> void:
 	var by_place := { }
-	for key: String in CampaignData.BUILDINGS:
-		if CampaignData.needs_place(key) and c.place_of(city, key) >= 0:
+	for key: String in _building_set():
+		if CampaignData.needs_place(key, _kind()) and c.place_of(city, key) >= 0:
 			by_place[c.place_of(city, key)] = key
 	for i in layout.places.size():
 		if by_place.has(i):
 			_add_place(by_place[i], layout)
 		else:
 			_add_plot(layout.places[i])
-	for key: String in CampaignData.BUILDINGS:
-		if CampaignData.needs_place(key) and c.place_of(city, key) < 0:
+	for key: String in _building_set():
+		if CampaignData.needs_place(key, _kind()) and c.place_of(city, key) < 0:
 			_add_place(key, layout)
 
 
@@ -477,8 +486,8 @@ func _add_building_places(layout: Dictionary) -> void:
 ## place a building stands on, or (a ghost) the first free plot.
 func _add_place(key: String, layout: Dictionary) -> void:
 	var metres := Rect2()
-	var slot := c.place_of(city, key) if CampaignData.needs_place(key) else -1
-	var ghost := CampaignData.needs_place(key) and slot < 0
+	var slot := c.place_of(city, key) if CampaignData.needs_place(key, _kind()) else -1
+	var ghost := CampaignData.needs_place(key, _kind()) and slot < 0
 	if key == "keep":
 		metres = layout.keep.rect
 	elif key == "wall":
@@ -654,7 +663,7 @@ func _build_side() -> void:
 	list.add_theme_constant_override("separation", 2)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_child(list)
-	for key: String in CampaignData.BUILDINGS:
+	for key: String in _building_set():
 		_make_row(list, key)
 	_build_detail(box)
 	var buttons := HBoxContainer.new()
@@ -689,7 +698,7 @@ func _make_row(parent: Node, key: String) -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 6)
 	col.add_child(top)
-	var name_l := UiTheme.label(top, CampaignData.BUILDINGS[key].name, UiTheme.FONT, Ink.INK)
+	var name_l := UiTheme.label(top, CampaignData.building(_kind(), key).name, UiTheme.FONT, Ink.INK)
 	name_l.add_theme_font_override("font", UiTheme.font("bold"))
 	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_l.clip_text = true
@@ -702,7 +711,7 @@ func _make_row(parent: Node, key: String) -> void:
 	var low := HBoxContainer.new()
 	low.add_theme_constant_override("separation", 8)
 	col.add_child(low)
-	_part(low, "Pips", Ink.Pips.new(CampaignData.BUILDINGS[key].levels.size()))
+	_part(low, "Pips", Ink.Pips.new(CampaignData.building(_kind(), key).levels.size()))
 	var effect := UiTheme.label(low, "", 18, UiTheme.INK_DIM)
 	effect.name = "Effect"
 	effect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -739,8 +748,8 @@ static func plot_picture() -> Texture2D:
 static var _pictures := { }
 
 
-static func picture(key: String, level: int) -> Texture2D:
-	var path := PICTURES % [key, clampi(level, 0, CampaignData.BUILDINGS[key].levels.size())]
+static func picture(key: String, level: int, kind := "") -> Texture2D:
+	var path := PICTURES % [key, clampi(level, 0, CampaignData.building(kind, key).levels.size())]
 	if not _pictures.has(path):
 		var t := AtlasTexture.new() # without the empty border all sixteen pictures share
 		t.atlas = load(path)
@@ -777,7 +786,7 @@ func _build_detail(parent: Node) -> void:
 
 ## Fill a row from the state: picture and pips of the level, then the right side by what the building can do next.
 func _update_row(key: String, ct: Dictionary, level: int) -> void:
-	var info: Dictionary = CampaignData.BUILDINGS[key]
+	var info: Dictionary = CampaignData.building(_kind(), key)
 	var row: Control = _rows[key]
 	var top: int = info.levels.size()
 	var reason := c.can_build(city, key)
@@ -788,12 +797,13 @@ func _update_row(key: String, ct: Dictionary, level: int) -> void:
 	var cost := row.find_child("Cost", true, false) as Label
 	var turns := row.find_child("Turns", true, false) as Label
 	row.tooltip_text = row_text(key)
-	pic.texture = picture(key, level)
+	pic.texture = picture(key, level, _kind())
 	pic.modulate = Color(PICTURE_WASH, 0.7) if needs else PICTURE_WASH
 	(row.find_child("Pips", true, false) as Ink.Pips).built = level
 	(row.find_child("Effect", true, false) as Label).text = CampaignData.effect_text(
 		key,
 		level if done else level + 1,
+		_kind(),
 	)
 	var shown := { Lock = needs, Note = needs or done, Coin = false, Cost = false, Glass = false, Turns = false }
 	cost.add_theme_color_override("font_color", Ink.INK)
@@ -840,18 +850,18 @@ func _update_detail() -> void:
 	if c == null or not _rows.has(_focus_key):
 		return
 	var ct: Dictionary = c.state.cities[city]
-	var info: Dictionary = CampaignData.BUILDINGS[_focus_key]
+	var info: Dictionary = CampaignData.building(_kind(), _focus_key)
 	var level: int = ct.buildings.get(_focus_key, 0)
 	var top: int = info.levels.size()
 	var next := mini(level + 1, top)
 	var reason := c.can_build(city, _focus_key)
 	var done := level >= top
 	var gate := _gate_line(_focus_key, ct, level)
-	_big.texture = picture(_focus_key, next)
+	_big.texture = picture(_focus_key, next, _kind())
 	_d_name.text = info.name
 	_d_effect.text = (
 		("Complete. " if done else "Next level: ")
-		+ CampaignData.effect_text(_focus_key, next)
+		+ CampaignData.effect_text(_focus_key, next, _kind())
 		+ ("" if gate == "" else "\n" + gate)
 	)
 	if not _said:
@@ -1416,7 +1426,7 @@ func _draw_ink() -> void:
 	for i in layout.buildings.size(): # scenery: the houses (the buildings stand on the places)
 		var b: Dictionary = layout.buildings[i]
 		var px := _px(b.rect)
-		if CampaignData.BUILDINGS.has(b.piece) or _hits(px.position, px.size, FOOT_UP):
+		if _building_set().has(b.piece) or _hits(px.position, px.size, FOOT_UP):
 			continue
 		Ink.building(_ink, _px(b.rect), b.piece, 1, Ink.PAPER_DARK, _seed + i)
 	var reach := (PLAN_RECT.size.y / 2.0 - PLAN_MARGIN) / _scale # the wall runs across the whole plan, as across the field
@@ -1454,17 +1464,17 @@ func _picture_px(b: Button) -> Rect2:
 
 ## A place that is no building of the layout (the wall and the towers): drawn as walls, gate and tower blocks.
 func _is_structure(key: String) -> bool:
-	return key != "keep" and not CampaignData.needs_place(key)
+	return key != "keep" and not CampaignData.needs_place(key, _kind())
 
 
 ## A building with no place of its own on the plan (not built, or an old save's building over the places): its Button
 ## only carries the cursor.
 func _is_ghost(key: String) -> bool:
-	return CampaignData.needs_place(key) and c.place_of(city, key) < 0
+	return CampaignData.needs_place(key, _kind()) and c.place_of(city, key) < 0
 
 
 func _tower_count(ct: Dictionary) -> int:
-	var counts: Array = CampaignData.BUILDINGS.get("towers", { }).get("count", [0])
+	var counts: Array = CampaignData.buildings_of(_kind()).get("towers", { }).get("count", [0])
 	return int(counts[mini(ct.buildings.get("towers", 0), counts.size() - 1)])
 
 

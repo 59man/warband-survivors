@@ -7,9 +7,11 @@ var _close: Button
 var _body: Label
 var _page := 0
 var _page_line: Label
+var kind := "" # the building set the town pages describe (Campaign.kind_of; "" the base set). Phase 8 Part 1.
 
 
-func _init() -> void:
+func _init(k := "") -> void:
+	kind = k
 	theme = UiTheme.make() # top left, sized to the window in open()
 	visible = false
 	var dim := ColorRect.new()
@@ -49,9 +51,9 @@ func page() -> int:
 
 ## Page `i`, or the page `i` steps from this one (`step`), wrapping round.
 func show_page(i: int, step := false) -> void:
-	_page = posmod(_page + i if step else i, pages().size())
-	_body.text = pages()[_page]
-	_page_line.text = "Page %d / %d" % [_page + 1, pages().size()]
+	_page = posmod(_page + i if step else i, pages(kind).size())
+	_body.text = pages(kind)[_page]
+	_page_line.text = "Page %d / %d" % [_page + 1, pages(kind).size()]
 
 
 func open() -> void:
@@ -80,7 +82,7 @@ func _unhandled_input(e: InputEvent) -> void:
 ## The help is six pages (the map, the map's fog and panel, the sieges, the town, the garrison, the heroes and camps), each
 ## short enough for the panel at 1280x800. Keyboard keys and the mouse only (the pad comes in phase 11), built from the
 ## InputMap so it follows the bindings.
-static func pages() -> Array[String]:
+static func pages(kind := "") -> Array[String]:
 	var k := UiTheme.key_name
 	var t := "THE MAP\n"
 	t += "The campaign is played on a 3D landscape; the camera looks down on it at a tilt. Left click one of your armies to select it; left click the land to show the march (green up to the end of this turn, red beyond) and left click the same spot again to march. Left click a town to march there; Shift + left click marches into one of your own towns, a double click opens it. Left click a foe army you can see to order an attack: your army follows it and fights in the field as soon as it stands beside it. Right click clears the selection. The wheel zooms and a drag on the land pans the view.\n"
@@ -129,8 +131,8 @@ static func pages() -> Array[String]:
 		if GameData.UNITS[u].has("food") and _in_campaign(GameData.UNITS[u]):
 			light += " (a %s counts as %d %% of a troop)" % [GameData.UNITS[u].name, roundi(GameData.UNITS[u].food * 100)]
 	var gives := ""
-	for key: String in CampaignData.BUILDINGS:
-		var b: Dictionary = CampaignData.BUILDINGS[key]
+	for key: String in CampaignData.buildings_of(kind):
+		var b: Dictionary = CampaignData.buildings_of(kind)[key]
 		if b.has("support"):
 			var levels: Array = b.support.slice(1)
 			gives += " A %s adds %s troops at its levels." % [b.name, " / ".join(levels.map(str))]
@@ -146,8 +148,8 @@ static func pages() -> Array[String]:
 		roundi(CampaignData.AI.pressure_rate * 100),
 		roundi(CampaignData.AI.pressure_cap),
 	]
-	for key: String in CampaignData.BUILDINGS:
-		var b: Dictionary = CampaignData.BUILDINGS[key]
+	for key: String in CampaignData.buildings_of(kind):
+		var b: Dictionary = CampaignData.buildings_of(kind)[key]
 		if b.has("armour"):
 			var levels: Array = b.armour.slice(1)
 			t += "A %s adds %s armour at its levels to every troop and the Captain of its faction in battle (the faction's best counts); each point takes %d %% off a hit.\n" % [
@@ -158,14 +160,14 @@ static func pages() -> Array[String]:
 	var town := t
 	t = "THE GARRISON\n"
 	var hires: Array[String] = [] # "the barracks hires infantry troops", from the units' `recruit`
-	for key: String in CampaignData.BUILDINGS:
+	for key: String in CampaignData.buildings_of(kind):
 		var classes: Array[String] = []
 		for u: Dictionary in GameData.UNITS.values():
 			var cls: String = GameData.GROUP_NAMES.get(u.cls, "").to_lower()
 			if u.get("recruit", { }).get("building", "") == key and cls != "" and cls not in classes:
 				classes.append(cls)
 		if not classes.is_empty():
-			hires.append("the %s hires %s troops" % [String(CampaignData.BUILDINGS[key].name).to_lower(), " and ".join(classes)])
+			hires.append("the %s hires %s troops" % [String(CampaignData.buildings_of(kind)[key].name).to_lower(), " and ".join(classes)])
 	t += "The garrison panel: the cards on top hire a whole regiment of that type for the price shown, the hire price a man (%s; a card that cannot be hired says why when you hover it: %s; each at the level the reason names). Under them the garrison is on the left and the army standing here on the right, one card per regiment: its men are the number and the bar shows how full it is. Click a card to move that regiment to the other side, Shift-click to move every regiment of that type. A mauled regiment in a town that has the building which hires its type gets men back at the start of each of your turns, %d %% of a full regiment, at the hire price a man while the gold lasts (not in a besieged town). A Merge plate under a regiment that is not full, when another of its type stands in the same list, pours the smallest other one into it, so half-empty regiments become one. A Promote plate under a garrison card turns that whole regiment into the type above it, at its promotion price a man; a type with two choices has a plate for each, named after its target, at the same price (it is in the tooltip), so you choose how the army grows. %s Raise an army (%d gold, a city with barracks) puts a new army led by a captain in the town: move troops into it (it cannot march empty), or it disbands when your turn ends. A faction may have one army more than the cities it holds; every faction, the computer too, raises armies by the same rule. With several of your armies in the town, the list beside the Army heading picks the one shown. Without the mouse: arrows choose a card, %s uses it (one regiment), %s or %s closes the panel.\n" % [
 		_regiments(),
 		", ".join(hires),
@@ -216,8 +218,8 @@ static func footer() -> String:
 
 
 ## All the pages as one text.
-static func text() -> String:
-	return "\n".join(pages()) + "\n" + footer()
+static func text(kind := "") -> String:
+	return "\n".join(pages(kind)) + "\n" + footer()
 
 
 ## True when troop block `d` belongs to a faction of the campaign (GameData.campaign_factions; a quick-battle-only

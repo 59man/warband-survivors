@@ -1025,8 +1025,8 @@ static func _field_help2() -> String:
 	t += "\nARMOUR: each point of a troop's armour above the attacker's pierce takes %d %% off a hit on it. In a campaign a faction's best\n" % roundi(
 		GameData.ARMOUR_STEP * 100.0
 	)
-	for key: String in CampaignData.BUILDINGS:
-		var b: Dictionary = CampaignData.BUILDINGS[key]
+	for key: String in CampaignData.buildings_of(""):
+		var b: Dictionary = CampaignData.buildings_of("")[key]
 		if b.has("armour"):
 			t += "%s adds %s armour at its levels to all its troops and its Captain." % [
 				String(b.name).to_lower(),
@@ -1049,7 +1049,7 @@ static func _siege_help() -> String:
 	var gate: Dictionary = GameData.UNITS.gate
 	var t := "SIEGE   Walls, the gate and buildings block everyone; the computer plays attackers or defenders alike.\n"
 	var levels: Array[String] = [] # "30000 hit points at wall level 1", "60000 at level 2", ...
-	var hp: Array = CampaignData.BUILDINGS.wall.gate_hp
+	var hp: Array = CampaignData.building("", "wall").gate_hp
 	for n in range(1, hp.size()):
 		levels.append(
 			("%d hit points at wall level %d" if n == 1 else "%d at level %d") % [hp[n], n]

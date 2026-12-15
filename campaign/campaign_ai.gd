@@ -627,7 +627,7 @@ static func build(c: Campaign, faction: int, keep := 0) -> int:
 			if c.can_build(ci, want) not in ["", "Not enough gold"]:
 				continue
 			var cost: int = CampaignData \
-					.BUILDINGS[want] \
+					.building(c.state.factions[faction].key, want) \
 					.levels[c.state.cities[ci].buildings.get(want, 0)] \
 					.cost
 			if c.state.factions[faction].gold - cost >= batch + keep + saved:
@@ -651,9 +651,10 @@ static func _wanted(c: Campaign, faction: int) -> Array[String]:
 	var fields: Array[String] = ["income", "support", "armour", "gate_hp"]
 	if _near_support(c, faction):
 		fields = ["support", "income", "armour", "gate_hp"]
+	var set := CampaignData.buildings_of(c.state.factions[faction].key)
 	for field: String in fields:
-		for key: String in CampaignData.BUILDINGS:
-			if CampaignData.BUILDINGS[key].has(field) and key not in keys:
+		for key: String in set:
+			if set[key].has(field) and key not in keys:
 				keys.append(key)
 	return keys
 
@@ -664,7 +665,7 @@ static func _wanted(c: Campaign, faction: int) -> Array[String]:
 ## troops need. A farm: once the troops weigh `AI.farm_near` of the support, one at a time. A smithy: while its
 ## armour beats the faction's best (the armour is faction-wide), one at a time. Everything else (market, wall): always.
 static func _needed(c: Campaign, faction: int, ci: int, key: String) -> bool:
-	var b: Dictionary = CampaignData.BUILDINGS[key]
+	var b: Dictionary = CampaignData.building(c.state.factions[faction].key, key)
 	var level: int = c.state.cities[ci].buildings.get(key, 0)
 	var hired := _hired_level(c, faction, key)
 	var m := muster(c, faction)
@@ -697,8 +698,8 @@ static func _hired_level(c: Campaign, faction: int, key: String) -> int:
 			var need: Dictionary = GameData.UNITS[k].get("recruit", { })
 			if need.get("building", "") == key:
 				level = maxi(level, need.level)
-			if key == "barracks" and not GameData.UNITS[k].get("next", []).is_empty():
-				level = maxi(level, 2) # the first promotion (Campaign.promote: tier t needs barracks t); level 3 is not chased
+			if key == CampaignData.promotes_key(c.state.factions[faction].key) and not GameData.UNITS[k].get("next", []).is_empty():
+				level = maxi(level, 2) # the first promotion (Campaign.promote: tier t needs the promoting building t); level 3 is not chased
 	return level
 
 
@@ -827,8 +828,9 @@ static func _thinnest(c: Campaign, faction: int, city: int, key: String) -> Stri
 	var best := ""
 	var fewest := 1 << 30
 	var all := c.troops(faction)
+	var promotes := CampaignData.promotes_key(c.state.factions[faction].key)
 	for to: String in GameData.UNITS[key].get("next", []):
-		if c.state.cities[city].buildings.get("barracks", 0) >= GameData.UNITS[to].tier and all.get(to, 0) < fewest:
+		if c.state.cities[city].buildings.get(promotes, 0) >= GameData.UNITS[to].tier and all.get(to, 0) < fewest:
 			best = to
 			fewest = all.get(to, 0)
 	return best
@@ -930,7 +932,7 @@ static func sortie_odds(
 	var wall: int = known.get("wall", 0)
 	if wall > 0 and known.owner >= 0:
 		st.gate = { hp = known.get("gate_hp", ct.gate_hp) }
-		st.towers.resize(CampaignData.BUILDINGS.towers.count[known.get("towers", 0)])
+		st.towers.resize(CampaignData.buildings_of(c.state.factions[known.owner].key).towers.count[known.get("towers", 0)])
 		st.ladder_spots.resize(CityLayouts.BY_SIZE[known.size].ladders.size())
 		if c.siege_of(city).get("faction", -1) == faction: # already besieging: its ladders count
 			st.ladders = c.ladders(city)
@@ -1054,9 +1056,10 @@ static func _idle_army(c: Campaign, city: int) -> int:
 static func muster(c: Campaign, faction: int) -> int:
 	var best := -1
 	var most := -1
+	var promotes := CampaignData.promotes_key(c.state.factions[faction].key)
 	for i in c.state.cities.size():
 		var ct: Dictionary = c.state.cities[i]
-		if ct.owner == faction and ct.buildings.get("barracks", 0) >= 1 and Regiments.men(ct.garrison_regiments) > most:
+		if ct.owner == faction and ct.buildings.get(promotes, 0) >= 1 and Regiments.men(ct.garrison_regiments) > most:
 			best = i
 			most = Regiments.men(ct.garrison_regiments)
 	return best
