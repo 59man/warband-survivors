@@ -8,7 +8,7 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
   out (OpenCode stops with "exceed your available credits"): owner must top up, else tasks go to Claude tier agents.**
   Phase 8 (owner auto-approved; answers/design/plans Parts 1-5 in `docs/plans/phase-8-*.md` on main):
   - `phase-8` = Part 1 + Part 2 the Dead + fixes (bones start, Rot Cantor 40 m, fear 0.25, river test 600 s `c41940d`).
-    Full selfcheck `build/sc_p8p2.log` rerunning; exit 0 closes Part 2.
+    Full selfcheck STOPPED at the owner's stop (2026-12-15): rerun `tools/selfcheck_logged.sh build/sc_p8p2.log` in phase-8; exit 0 closes Part 2.
   - Part 3 the Beasts chain: `p8-3t1` camp -> `p8-3t2` raid/burn/meat -> `p8-3t3` sieges + rock thrower ->
     `p8-3t4` content (2 wip commits from OpenCode + my `2ca930c`: horde start 300 meat / 800 gold / 200 beasts, bot
     plays a horde as the computer, town tests use town factions). Beasts campaigns seed 1: small loss t59, medium and
