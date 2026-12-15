@@ -215,7 +215,7 @@ func test_hero_only_army_stays_in_siege() -> void:
 ## Phase D Task 2: SaveGame refuses every file from before the living map (version < SAVE_VERSION), so the old-shape
 ## defaults are checked through CampaignState.from_dict; a written older file is still refused.
 func test_old_save_shape_gets_a_champion() -> void:
-	T.eq(CampaignData.SAVE_VERSION, 9, "raised for the leader field, the building places, regiments, the living map, then the champion")
+	T.eq(CampaignData.SAVE_VERSION, 10, "raised for the leader field, the building places, regiments, the living map, the champion, then the difficulty")
 	T.eq(CampaignData.SAVE_OLDEST, 3, "phase C saves are the oldest shape from_dict still fills")
 	var c := Campaign.create(1)
 	c.state.cities[0].buildings.market = 2
