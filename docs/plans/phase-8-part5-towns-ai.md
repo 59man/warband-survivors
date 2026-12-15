@@ -92,3 +92,13 @@ pyres, iron spikes).
   ("play each faction": a campaign as the Dead, the Beasts, the Cult against computer Humans; try Hard).
 - [ ] Full self-check, exit 0; auto-resolve check shards + report (record AUTO lines); merge `phase-8` to `main`,
   `--import`, self-check on main.
+
+### Task (added 2026-12-15): re-fit auto-resolve for the new factions
+
+Auto-resolve drifted: SIEGE 21/24 in phase A, 14/24 after phase D2 and phase 8 Part 2; AUTO_LOSER 0.128 then 0.507;
+AUTO_ROSTER 3/8 (numbers in `docs/decisions.md` "Phase 8 Part 2"). It counts neither fear nor raising.
+- [ ] Trace when the drift began (auto-resolve report at the phase D Part 1, D2 Task 3 and Part 2 merge commits).
+- [ ] `campaign/auto_resolve.gd`: count a side's `fear` (foe morale) and `raise` (fallen kept) from the unit data,
+  numbers in `CampaignData.AUTO_*`; re-fit with `tests/auto_resolve_fit.gd` once the Beasts and the Cult are in.
+- [ ] Targets: SIEGE back to 18/24 or better, AUTO_LOSER under 0.25, no line worse than phase D2.
+
