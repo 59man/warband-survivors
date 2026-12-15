@@ -7,14 +7,16 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 - **NOW (2026-12-15, latest):** phase D2 MERGED to main (`0cc74a2`); owner task 34 added. **OpenRouter credit ran
   out (OpenCode stops with "exceed your available credits"): owner must top up, else tasks go to Claude tier agents.**
   Phase 8 (owner auto-approved; answers/design/plans Parts 1-5 in `docs/plans/phase-8-*.md` on main):
-  - `phase-8` = Part 1 + Part 2 the Dead + fixes (bones start, Rot Cantor 40 m, fear 0.25, river test 600 s `c41940d`).
-    Full selfcheck STOPPED at the owner's stop (2026-12-15): rerun `tools/selfcheck_logged.sh build/sc_p8p2.log` in phase-8; exit 0 closes Part 2.
-  - Part 3 the Beasts chain: `p8-3t1` camp -> `p8-3t2` raid/burn/meat -> `p8-3t3` sieges + rock thrower ->
-    `p8-3t4` content (2 wip commits from OpenCode + my `2ca930c`: horde start 300 meat / 800 gold / 200 beasts, bot
-    plays a horde as the computer, town tests use town factions). Beasts campaigns seed 1: small loss t59, medium and
-    large run to t81, recruit 40-100. Horde sits idle with gold t17-33 (tune in Part 5).
-  - NEXT: Part 3 Task 5: merge phase-8 into p8-3t4, full selfcheck, review (tier-careful), merge to phase-8, docs;
-    then Part 4 Cult, Part 5 (towns, smarter AI, auto-resolve re-fit).
+  - `phase-8` = Part 1 + Part 2 the Dead (selfcheck exit 0, 1498 tests, 2026-12-15: Part 2 CLOSED) + Part 3 the
+    Beasts' horde merged (`50a6ac2`). Part 3 review round `400a70d` (tier-careful review): beaten horde stays where it
+    broke (was `cities[-1]`), ruin is no foe land / no gate repair, encamp drops march order and only a real step breaks
+    the stay, camp rows ask the camp, camp screen focus; `tests/test_horde_screens.gd`; selfcheck adds a Beasts
+    scripted campaign (small, 16 s).
+    Full selfcheck of the merge RUNNING `build/sc_p8p3.log` in phase-8: exit 0 closes Part 3 (tick Task 5 in the plan).
+  - Review leftovers, not fixed (judged Part 5 AI tuning or owner rule): AI horde hovers near a strong town without
+    raiding (`_horde_order`); `_horde_recruit` keeps no gold reserve; a person whose home town is burned loses at once
+    (`_check_over`, ruin held by nobody) - ask owner; camp rows show no building picture.
+  - NEXT: Part 4 the Cult (`docs/plans/phase-8-part4-cult.md`), then Part 5 (towns, smarter AI, auto-resolve re-fit).
 - Owner's own tasks (play, listen, decide) live in `docs/user_task.md`: he ticks them and writes comments there. Read
   it first every session; add a new owner task there, never tick one for him. Once his comments are clear, move the
   task (comments verbatim + where they went) to `docs/user_task_finished.md` and keep only open tasks.
