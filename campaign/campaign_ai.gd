@@ -793,6 +793,8 @@ static func _wanted(c: Campaign, faction: int) -> Array[String]:
 ## armour beats the faction's best (the armour is faction-wide), one at a time. Everything else (market, wall): always.
 static func _needed(c: Campaign, faction: int, ci: int, key: String) -> bool:
 	var b: Dictionary = CampaignData.building(c.state.factions[faction].key, key)
+	if b.is_empty(): # not in this faction's set (the Dead have no farm)
+		return false
 	var level: int = c.state.cities[ci].buildings.get(key, 0)
 	var hired := _hired_level(c, faction, key)
 	var m := muster(c, faction)

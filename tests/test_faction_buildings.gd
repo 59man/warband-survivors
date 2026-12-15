@@ -71,8 +71,8 @@ func test_base_set_for_every_faction() -> void:
 	T.eq(CampaignData.building("dead", "market"), CampaignData.BUILDINGS.market, "a block the Dead lays nothing over: the base block")
 	T.eq(
 		CampaignData.buildings_of("dead").keys(),
-		CampaignData.BUILDINGS.keys() + ["graveyard"],
-		"the Dead's own set: the base set and its graveyard (phase 8 Part 2 Task 1)",
+		CampaignData.BUILDINGS.keys().filter(func(k: String) -> bool: return k != "farm") + ["graveyard"],
+		"the Dead's own set: the base set without the farm, and its graveyard (phase 8 Part 2 Task 1)",
 	)
 
 
@@ -91,7 +91,7 @@ func test_override_replaces_and_removes() -> void:
 	_restore()
 	T.eq(
 		CampaignData.buildings_of("dead").keys(),
-		CampaignData.BUILDINGS.keys() + ["graveyard"],
+		CampaignData.BUILDINGS.keys().filter(func(k: String) -> bool: return k != "farm") + ["graveyard"],
 		"restored after the test",
 	)
 

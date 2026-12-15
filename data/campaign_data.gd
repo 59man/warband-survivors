@@ -344,6 +344,7 @@ static var FACTION_BUILDINGS := {
 				{ cost = 320, turns = 3, effect = "{bones_income} bones a turn, {binding} bound troops" },
 			],
 		},
+		"farm": { removed = true }, # the Dead eat nothing: binding, not food, caps them
 	},
 }
 static var _buildings_cache := { }

@@ -213,10 +213,11 @@ func test_the_help_tells_the_bones_rule() -> void:
 	T.ok(CampaignHelp.text().contains("Upkeep: every troop costs"), "the Humans keep it")
 
 
-## The Dead's own set is the base one plus its graveyard; the Humans' set is the base one alone (phase 8 Part 1).
+## The Dead's own set is the base one without the farm, plus its graveyard; the Humans' set is the base one alone (phase 8 Part 1).
 func test_the_dead_buildings() -> void:
 	var dead := CampaignData.buildings_of("dead")
-	T.eq(dead.keys(), CampaignData.BUILDINGS.keys() + ["graveyard"], "the base set and the graveyard")
+	var want: Array = CampaignData.BUILDINGS.keys().filter(func(k: String) -> bool: return k != "farm")
+	T.eq(dead.keys(), want + ["graveyard"], "the base set without the farm, and the graveyard")
 	T.eq(CampaignData.needs_place("graveyard", "dead"), true, "it holds a building place")
 	T.eq(CampaignData.needs_place("keep", "dead"), false, "the keep holds none")
 	T.eq(CampaignData.building("dead", "keep").binding, [0, 600, 1500, 2000], "the keep's binding by level")
