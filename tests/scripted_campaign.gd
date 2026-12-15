@@ -323,6 +323,7 @@ func _bot_turn(c: Campaign, faction: int) -> void:
 			and c.raise_army(ci) >= 0
 		):
 			raised.append(c.state.armies[-1].id)
+	CampaignAI.place_converts(c, faction) # a converts faction places its pool as the computer does (phase 8 Part 4)
 	CampaignAI.economy(c, faction)
 	for id in raised:
 		var garrison: Array = c.state.cities[c.state.city_at_cell(c.state.armies[c.army_index(id)].cell)].garrison_regiments

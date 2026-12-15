@@ -89,6 +89,9 @@ var _bar_name: Label
 var _bar_gold: Label
 var _bar_bones: Label
 var _bar_bone_icon: Ink.Symbol
+var _bar_converts: Label # a converts faction's pool (the Cult, phase 8 Part 4); hidden for the others
+var _bar_converts_icon: Ink.Symbol
+var _place: Button # "Place converts" in the panel head: the pool becomes zealots in this town's garrison
 var _bar_upkeep: Label
 var _summary: Label
 var _msg: Label # under the effect: why the focused building cannot be built, or the message of the last action
@@ -222,6 +225,10 @@ func refresh() -> void:
 	_bar_bone_icon.visible = bones >= 0
 	_bar_bones.visible = bones >= 0
 	_bar_bones.text = "Bones %d" % bones if bones >= 0 else ""
+	var converts := _converts()
+	_bar_converts_icon.visible = converts >= 0
+	_bar_converts.visible = converts >= 0
+	_bar_converts.text = "Converts %d" % converts if converts >= 0 else ""
 	_bar_upkeep.text = _upkeep_text()
 	for key: String in _places:
 		var level: int = ct.buildings.get(key, 0)
@@ -528,6 +535,9 @@ func _build() -> void:
 	_bar_bone_icon = Ink.Symbol.new("bone", UiTheme.TEXT, 26.0)
 	bar.add_child(_bar_bone_icon)
 	_bar_bones = UiTheme.label(bar, "", 22, UiTheme.TEXT) # a bones faction's store (phase 8 Part 2); hidden for the others
+	_bar_converts_icon = Ink.Symbol.new("convert", UiTheme.TEXT, 26.0)
+	bar.add_child(_bar_converts_icon)
+	_bar_converts = UiTheme.label(bar, "", 22, UiTheme.TEXT)
 	_bar_upkeep = UiTheme.label(bar, "", UiTheme.FONT, UiTheme.DIM)
 	_bar_upkeep.mouse_filter = Control.MOUSE_FILTER_STOP # a Label ignores the pointer, and then shows no tooltip
 	var help := UiTheme.button(bar, "Help", Vector2(96, 40))
@@ -1167,6 +1177,9 @@ func _build_panel_body() -> void:
 	)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_panel_gold = UiTheme.label(head, "", 22)
+	_place = UiTheme.button(head, "Place converts", Vector2(0, 40))
+	_place.name = "PlaceConverts"
+	_place.pressed.connect(_place_pressed)
 	UiTheme.label(
 		_panel_box,
 		"Recruit (a regiment at a time)",
@@ -1318,6 +1331,7 @@ func _cell(card: UnitCard, strip: Control) -> Control:
 func _update_panel() -> void:
 	var ct: Dictionary = c.state.cities[city]
 	_panel_gold.text = "Gold %d" % _gold()
+	_update_place()
 	var army := _army_here()
 	for key: String in _recruit:
 		var card: UnitCard = _recruit[key]
@@ -1420,6 +1434,45 @@ func _update_merge(r: Dictionary, regs: Array) -> void:
 	if not mate.is_empty():
 		var moved := mini(mate.men, Regiments.size_of(r.key) - r.men)
 		plate.tooltip_text = "Merge: take %d men of a %d-man %s regiment into this one" % [moved, mate.men, GameData.UNITS[r.key].name]
+
+
+## The pool of converts the place's owner holds; -1 when its economy has none (phase 8 Part 4 Task 2).
+func _converts() -> int:
+	var owner: int = _owner()
+	if owner < 0 or not CampaignData.economy(c.faction_kind(owner)).get("converts", false):
+		return -1
+	return c.converts_of(owner)
+
+
+## The Place converts plate: only for a converts faction, enabled while the pool holds a regiment and the town is free of siege.
+func _update_place() -> void:
+	var pool := _converts()
+	_place.visible = pool >= 0
+	if pool < 0:
+		return
+	var eco := CampaignData.economy(c.faction_kind(_owner()))
+	var size := Regiments.size_of(String(eco.convert_unit))
+	var besieged: bool = not c.state.cities[city].siege.is_empty()
+	_place.disabled = pool < size or besieged
+	_place.tooltip_text = (
+		"Converts cannot join a town under siege"
+		if besieged
+		else (
+			"Place %d converts as zealots in this garrison" % (pool / size * size)
+			if pool >= size
+			else "Converts wait in the pool until there are %d" % size
+		)
+	)
+
+
+func place_plate() -> Button:
+	return _place
+
+
+func _place_pressed() -> void:
+	var n := c.place_converts({ city = city }, _converts())
+	say("%d converts join the garrison as zealots." % n if n > 0 else "No converts could be placed here.")
+	refresh()
 
 
 func _recruit_pressed(key: String) -> void:

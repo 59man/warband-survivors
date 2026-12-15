@@ -430,7 +430,7 @@ func _cast_and_step(s: BattleSim, m: SimUnit) -> bool:
 func test_the_cult_roster_is_data() -> void:
 	var f: Dictionary = GameData.FACTIONS.cult
 	T.eq(f.name, "The Sallow Covenant", "name")
-	T.eq(f.campaign, false, "quick battles only until phase 8")
+	T.ok(f.get("campaign", true), "a campaign faction since phase 8 Part 4")
 	T.eq(
 		f.recruits,
 		[["zealot", "slinger"], ["pyre_priest", "veiled_seer", "ember_mother"], ["fiend_caller", "horror_binder"], ["martyr_ram"]],
@@ -438,7 +438,7 @@ func test_the_cult_roster_is_data() -> void:
 	)
 	var mine: Array[String] = []
 	for k: String in GameData.UNITS:
-		if GameData.UNITS[k].get("faction", "") == "cult":
+		if GameData.UNITS[k].get("faction", "") == "cult" and GameData.UNITS[k].cls != "hero": # the heroes are in `heroes`
 			mine.append(k)
 	mine.sort()
 	var want: Array[String] = []
@@ -461,7 +461,7 @@ func test_the_cult_roster_is_data() -> void:
 	for k: String in value:
 		T.eq(Campaign.unit_value(k), value[k], "%s value" % k)
 	T.eq(GameData.SPELLS.ash_storm.friendly, 1.0, "the Cult burns its own")
-	T.ok(not GameData.campaign_factions().has("cult"), "no campaign holds the Cult")
+	T.eq(f.heroes, ["pyre_marshal", "ash_prophet", "veil_mother"], "three heroes, the Marshal first")
 
 
 func test_a_fiend_caller_never_has_more_than_max_alive_of_its_own() -> void:

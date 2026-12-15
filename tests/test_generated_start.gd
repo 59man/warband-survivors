@@ -132,9 +132,9 @@ func test_every_faction_count_of_every_size() -> void:
 func test_rivals_come_from_the_other_kinds_first() -> void:
 	var kinds := GameData.campaign_factions()
 	for kind: String in kinds:
-		var got := Campaign.faction_kinds(kind, 6)
+		var got := Campaign.faction_kinds(kind, kinds.size() * 2)
 		T.eq(got[0].key, kind, "%s: the person's kind first" % kind)
-		T.eq(got.size(), 6, "%s: six factions" % kind)
+		T.eq(got.size(), kinds.size() * 2, "%s: every kind and a rival of every kind" % kind)
 		var base := got.slice(0, kinds.size())
 		T.eq(
 			base.all(
@@ -186,14 +186,14 @@ func test_rivals_come_from_the_other_kinds_first() -> void:
 		CampaignData.MAP_SIZES.large.factions[1],
 		"the largest count is met",
 	)
-	var four := Campaign.faction_kinds("humans", 4)
+	var five := Campaign.faction_kinds("humans", 5)
 	T.eq(
-		four.map(
+		five.map(
 			func(f: Dictionary) -> String:
 				return f.key,
 		),
-		["humans", "dead", "beasts", "dead"],
-		"four: every kind once, then the Dead's rival before a second human faction",
+		["humans", "dead", "beasts", "cult", "dead"],
+		"five: every kind once, then the Dead's rival before a second human faction",
 	)
 
 
@@ -350,13 +350,15 @@ func test_ten_turns_with_every_faction_computer_played() -> void:
 		)
 
 
-## Phase 7 Task 13: a faction with `campaign = false` (the Cult until phase 8 Part 4) is never on a generated map.
+## Phase 7 Task 13: a faction with `campaign = false` is never on a generated map (none has it since phase 8 Part 4).
 func test_no_generated_campaign_has_a_faction_kept_out_of_the_campaign() -> void:
 	var out: Array[String] = []
 	for k: String in GameData.FACTIONS:
 		if not GameData.FACTIONS[k].get("campaign", true):
 			out.append(k)
-	T.ok("cult" in out, "the Cult is kept out")
+	var allowed := GameData.campaign_factions()
+	for k: String in GameData.FACTIONS:
+		T.eq(k in allowed, k not in out, "%s: a campaign faction exactly when it is not kept out" % k)
 	for kind: String in GameData.campaign_factions():
 		for size: String in CampaignData.MAP_SIZES:
 			var most: int = CampaignData.MAP_SIZES[size].factions[1]

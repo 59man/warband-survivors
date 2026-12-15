@@ -163,6 +163,51 @@ const UNITS := {
 		speed = 9.5,
 		radius = 0.65,
 	},
+	"ash_prophet": {
+		name = "Ash Prophet",
+		icon = "staff_prophet",
+		faction = "cult",
+		cls = "hero",
+		abilities = [],
+		start = { spell_power = 0.2 }, # every mage of his army casts 20 % stronger (BattleSim.spawn; first guess)
+		skill_weights = { banner_of_war = 2, hardened = 2, swift_march = 2, scout_eyes = 2, field_rations = 1 },
+		hp = 620.0,
+		dmg = 16.0,
+		reach = 6.0,
+		attack_time = 0.45,
+		speed = 9.0,
+		radius = 0.65,
+	},
+	"pyre_marshal": {
+		name = "Pyre Marshal",
+		icon = "cowl_marshal",
+		faction = "cult",
+		cls = "hero",
+		abilities = ["war_cry"],
+		start = { army_morale = 0.2 }, # the zealots' fervour: a fifth less morale lost (first guess; the zealots are the Cult's mass)
+		skill_weights = { banner_of_war = 3, iron_resolve = 2, hardened = 2, blade_master = 2, forced_march = 1 },
+		hp = 760.0,
+		dmg = 21.0,
+		reach = 6.0,
+		attack_time = 0.45,
+		speed = 9.0,
+		radius = 0.65,
+	},
+	"veil_mother": {
+		name = "Veil Mother",
+		icon = "cowl_mother",
+		faction = "cult",
+		cls = "hero",
+		abilities = [],
+		start = { summon_max = 1 }, # each summoner of her army keeps one more called troop alive at a time (BattleSim._cast_summon)
+		skill_weights = { iron_resolve = 2, hardened = 2, swift_march = 2, field_rations = 2, plunderer = 1 },
+		hp = 640.0,
+		dmg = 16.0,
+		reach = 6.0,
+		attack_time = 0.45,
+		speed = 9.0,
+		radius = 0.65,
+	},
 	"recruit": {
 		name = "Recruit",
 		icon = "helm_cap",
@@ -1493,7 +1538,7 @@ const UNITS := {
 ## Names of the game and the factions (owner's picks 2026-11-14, docs/decisions.md "Names and screens"). One place each.
 const TITLE := "Ashen Banners"
 ## hero: the unit key of the faction's start hero (the Humans' Captain, "" = none yet: the Hollow Host's Task 2 champion
-## comes from `heroes[0]`). heroes: the hero types it hires (phase D Part 2; data/game_data.gd has the types). campaign = false: quick battles only (campaign_factions). recruits: the unit keys it hires (the building each needs is the unit's `recruit`).
+## comes from `heroes[0]`). heroes: the hero types it hires (phase D Part 2; data/game_data.gd has the types). campaign = false: quick battles only (campaign_factions; no faction has it now). recruits: the unit keys it hires (the building each needs is the unit's `recruit`).
 ## raise_key: the troop a `raise` unit of this faction turns the fallen into in battle (phase 8 Part 2; "" none).
 ## rivals: more factions of this kind on a generated map (Campaign.generated), each with its own invented name and colour; at
 ## least 2 a kind, so the largest map (6 factions) can hold every kind twice.
@@ -1535,11 +1580,13 @@ const FACTIONS := {
 	"cult": {
 		name = "The Sallow Covenant",
 		colour = Color("#7a6a9e"),
-		campaign = false, # quick battles only until phase 8 gives them a hero, buildings and a home (campaign_factions)
-		hero = "",
-		heroes = [],
+		hero = "pyre_marshal",
+		heroes = ["pyre_marshal", "ash_prophet", "veil_mother"],
 		recruits = [["zealot", "slinger"], ["pyre_priest", "veiled_seer", "ember_mother"], ["fiend_caller", "horror_binder"], ["martyr_ram"]],
-		rivals = [],
+		rivals = [
+			{ name = "The Cinder Vigil", colour = Color("#b8a23a") },
+			{ name = "The Hollow Litany", colour = Color("#a34a6b") },
+		],
 	},
 }
 

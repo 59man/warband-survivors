@@ -1873,7 +1873,7 @@ const NO_CAP := 1 << 30 # scale_units cap that never lowers the size
 ## The effect keys a hero's record passes to a battle (BattleSetup side `bonus`); the campaign keys (`points`, `sight`,
 ## `upkeep`, `loot`, `ability`) never reach the sim.
 const BATTLE_BONUS_KEYS: Array[String] = [
-	"hero_hp", "hero_dmg", "army_dmg", "army_armour", "army_speed", "army_morale",
+	"hero_hp", "hero_dmg", "army_dmg", "army_armour", "army_speed", "army_morale", "spell_power", "summon_max",
 ]
 
 

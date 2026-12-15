@@ -225,7 +225,7 @@ func test_the_computers_centaurs_shoot_first() -> void:
 
 func test_the_beasts_are_a_campaign_faction_now() -> void:
 	T.ok("beasts" in GameData.campaign_factions(), "the Beasts may be in a campaign (phase 8 Part 3 Task 4)")
-	T.ok(not ("cult" in GameData.campaign_factions()), "the Cult still waits for its own part")
+	T.ok("cult" in GameData.campaign_factions(), "the Cult is one too (phase 8 Part 4 Task 2)")
 	T.ok(
 		"humans" in GameData.campaign_factions() and "dead" in GameData.campaign_factions(),
 		"the two are",

@@ -21,6 +21,7 @@ static func take_turn(c: Campaign, faction: int) -> void:
 			return
 		_horde_turn(c, faction)
 		return
+	place_converts(c, faction)
 	economy(c, faction)
 	_sally(c, faction)
 	if not c.state.pending_battle.is_empty():
@@ -317,6 +318,20 @@ static func _relief(c: Campaign, faction: int) -> int:
 			if f.faction != faction and c.sees_army(faction, id):
 				return id
 	return -1
+
+
+## A converts faction's pool (CampaignData.economy(kind).converts) is placed first every turn, before it builds and hires:
+## into the muster town's garrison, else the first own town that is not under siege. Only a remainder under one regiment
+## stays in the pool, so it never grows past one army's worth (phase 8 Part 4 Task 2, Review Focus 5).
+static func place_converts(c: Campaign, faction: int) -> void:
+	if not CampaignData.economy(c.faction_kind(faction)).get("converts", false) or c.converts_of(faction) <= 0:
+		return
+	var at: Array[int] = [muster(c, faction)]
+	for i in c.state.cities.size():
+		at.append(i)
+	for i in at:
+		if i >= 0 and c.state.cities[i].owner == faction and c.place_converts({ city = i }, c.converts_of(faction)) > 0:
+			return
 
 
 ## Builds and hires with the gold, in this order: the captain's price stays back while an army may still be raised, the

@@ -178,6 +178,9 @@ static func effect_words(e: Dictionary) -> String:
 		out.append("+%d armour" % int(e["army_armour"]))
 	_pct(out, e, "army_speed", "troop speed")
 	_pct(out, e, "army_morale", "troop morale")
+	_pct(out, e, "spell_power", "spell power")
+	if e.has("summon_max"):
+		out.append("+%d summoned troops alive per summoner" % int(e["summon_max"]))
 	if e.has("points"):
 		out.append("+%d movement points" % int(e["points"]))
 	if e.has("sight"):
