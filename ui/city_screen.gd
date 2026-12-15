@@ -1142,7 +1142,7 @@ func _update_panel() -> void:
 		var price: int = GameData.UNITS[key].up * n # the whole regiment, up a man
 		var plate: Button = _promote[id]
 		var tier: int = GameData.UNITS[to].tier
-		var low: bool = ct.buildings.get("barracks", 0) < tier # tier t needs barracks level t
+		var low: bool = ct.buildings.get(CampaignData.promotes_key(_kind()), 0) < tier # tier t needs barracks level t
 		plate.disabled = n <= 0 or _gold() < price or low
 		plate.tooltip_text = "Promote a regiment of %d %s to %s: %d g" % [n, GameData.UNITS[key].name, GameData.UNITS[to].name, price]
 		if low:

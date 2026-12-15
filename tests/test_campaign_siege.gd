@@ -15,6 +15,8 @@ func besieging() -> Campaign:
 	var c := Campaign.create(1)
 	for f: Dictionary in c.state.factions:
 		f.gold = 1000000 # the start armies are far above the support: with no gold to pay they would desert (test_upkeep)
+	# the besieged side must eat for these food and hunger rules: a rival Humans holder (the Dead never starve, test_bones)
+	c.state.factions[1].key = "humans"
 	c.state.armies[0].cell = c.node_cell(9)
 	var r := _go(c, 0, TOWN)
 	T.eq(r.get("kind"), "siege_started", "the march starts a siege")
@@ -512,7 +514,7 @@ func test_sally_makes_a_field_battle_of_garrison_and_army_against_the_besiegers(
 	var st := c.battle_setup(1.0)
 	T.eq(st.kind, "field", "no walls")
 	T.ok(st.gate.is_empty(), "no gate")
-	T.eq(st.sides[0].faction, "dead", "side 0 is the city's owner")
+	T.eq(st.sides[0].faction, c.state.factions[1].key, "side 0 is the city's owner")
 	T.eq(st.sides[1].faction, "humans", "side 1 the besiegers")
 	var want := garrison.duplicate()
 	want.swarm = want.get("swarm", 0) + 50
@@ -667,7 +669,7 @@ func test_a_sally_round_trips_through_a_save() -> void:
 	d.sally(TOWN)
 	SaveGame.save(d.state, "slot5", DIR)
 	var e := Campaign.from_state(SaveGame.load_slot("slot5", DIR).state)
-	T.eq(e.battle_setup(1.0).sides[0].faction, "dead", "pending sally loads")
+	T.eq(e.battle_setup(1.0).sides[0].faction, e.state.factions[1].key, "pending sally loads")
 
 
 func test_gate_repair_waits_for_the_end_of_the_siege() -> void:

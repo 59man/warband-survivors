@@ -223,3 +223,43 @@ func test_the_dead_buildings() -> void:
 	T.eq(CampaignData.building("dead", "keep").binding, [0, 600, 1500, 2000], "the keep's binding by level")
 	T.eq(CampaignData.building("dead", "graveyard").bones_income, [0, 20, 40, 70], "the graveyard's bones income")
 	T.eq(CampaignData.buildings_of("humans").keys(), CampaignData.BUILDINGS.keys(), "the Humans keep the base set")
+
+
+## Review fix: a refill pays bones like a hire, and stops at the binding cap.
+func test_refill_pays_bones_and_keeps_the_cap() -> void:
+	var c := _camp()
+	_empty_dead(c)
+	_garrison(c, CITY, { swarm = 50 })
+	c.state.factions[1].gold = 100000
+	c.state.factions[1].bones = 0
+	c.refill(1)
+	T.eq(Regiments.men(c.state.cities[CITY].garrison_regiments), 50, "no bones: no refill")
+	c.state.factions[1].bones = 100000
+	c.refill(1)
+	var men := Regiments.men(c.state.cities[CITY].garrison_regiments)
+	T.ok(men > 50, "with bones it refills")
+	T.eq(c.state.factions[1].bones, 100000 - (men - 50) * int(GameData.UNITS.swarm.bones), "and pays bones a man")
+
+
+## Review fix: a besieged Dead town eats nothing, so its siege never starves it.
+func test_a_dead_siege_never_starves() -> void:
+	var c := _camp()
+	var ct: Dictionary = c.state.cities[CITY]
+	ct.food = 0
+	ct.siege = { faction = 0, armies = [], turns = 1, ladder_points = 0 }
+	var before := Regiments.men(ct.garrison_regiments)
+	c._siege_round()
+	T.eq(Regiments.men(ct.garrison_regiments), before, "no men starve")
+
+
+## Review fix: a town taken by another faction loses the buildings its new owner's set lacks, places included.
+func test_a_taken_town_drops_buildings_its_new_owner_lacks() -> void:
+	var c := _camp()
+	var ct: Dictionary = c.state.cities[CITY]
+	ct.buildings.graveyard = 1
+	c.assign_places()
+	T.ok(ct.slots.has("graveyard"), "the graveyard holds a place")
+	c._take_city(CITY, 0)
+	T.ok(not ct.buildings.has("graveyard"), "the Humans tear it down")
+	T.ok(not ct.slots.has("graveyard"), "and free its place")
+	T.eq(ct.buildings.get("barracks", 0), 2, "a building both sets have stays")

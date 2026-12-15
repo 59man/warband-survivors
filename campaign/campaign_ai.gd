@@ -590,7 +590,7 @@ static func _gather(c: Campaign, a: Dictionary) -> Vector2i:
 		if b.faction == a.faction and b.id != a.id:
 			partner = b.id
 			break
-	if partner < 0:
+	if partner < 0 or c.state.armies[c.army_index(partner)].cell == a.cell: # gathered already: the pair attacks
 		return Campaign.NO_CELL
 	var mine := Regiments.counts(a.regiments)
 	var both := _pool(c, [a.id, partner])
@@ -788,8 +788,8 @@ static func _wanted(c: Campaign, faction: int) -> Array[String]:
 ## Whether the faction wants (the next level of) building `key` in city `ci` now. A building that hires, and a wall: only
 ## in the muster city (it hires there and its troops stand there; muster), or anywhere while the faction has no muster
 ## (no barracks left: it must be able to build one again), a building that hires up to the level its
-## troops need. A farm: once the troops weigh `AI.farm_near` of the support, one at a time. A graveyard: while the
-## faction's bones run low, one at a time (its bones pay for the troops). A smithy: while its
+## troops need. A farm: once the troops weigh `AI.farm_near` of the support, one at a time. A graveyard: one at a time
+## (its bones pay for the troops and it binds more). A smithy: while its
 ## armour beats the faction's best (the armour is faction-wide), one at a time. Everything else (market, wall): always.
 static func _needed(c: Campaign, faction: int, ci: int, key: String) -> bool:
 	var b: Dictionary = CampaignData.building(c.state.factions[faction].key, key)
