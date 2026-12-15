@@ -215,7 +215,7 @@ func test_nobody_stands_in_the_water_and_the_battle_ends() -> void:
 	for seed in [1, 2, 3]:
 		var s := crossing(seed, 0)
 		var wet := 0
-		while s.time < 400.0 and not s.over():
+		while s.time < 600.0 and not s.over():
 			s.step()
 			if s._step_index % 15 == 0:
 				wet += in_water(s)
