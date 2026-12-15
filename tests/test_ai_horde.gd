@@ -111,17 +111,18 @@ func test_ai_horde_raids_seen_towns_only() -> void:
 	a.cell = c.state.cities[city].cell
 	a.points = c.army_points(a)
 	var gold: int = c.state.factions[beast].gold
+	var meat := c.meat(beast) # the start herds (HOME.beasts.meat)
 	c.state.seen[beast] = PackedByteArray() # it has seen nothing yet
 	c.state.known_cities[beast] = { }
 	T.ok(c.in_foe_land(a.id), "the army stands in foe land")
 	T.ok(not CampaignAI._horde_raid(c, beast, a), "an unseen town is no raid target (the fog holds)")
 	T.eq(c.state.factions[beast].gold, gold, "so no gold is taken")
-	T.eq(c.meat(beast), 0, "and no meat")
+	T.eq(c.meat(beast), meat, "and no meat")
 	c.update_sight(beast) # what the turn's sight gives it (the town is well within SIGHT.army)
 	a.points = c.army_points(a)
 	T.ok(CampaignAI._horde_raid(c, beast, a), "having seen it, the horde raids")
 	T.eq(c.state.factions[beast].gold, gold + CampaignData.RAID_GOLD, "and takes RAID_GOLD")
-	T.eq(c.meat(beast), CampaignData.RAID_MEAT, "with RAID_MEAT")
+	T.eq(c.meat(beast), meat + CampaignData.RAID_MEAT, "with RAID_MEAT")
 	T.eq(a.points, 0.0, "a raid ends the army's move")
 
 

@@ -8,7 +8,7 @@ const DIR := "user://test_ai_map_saves"
 
 
 func _made() -> Campaign:
-	var c := Campaign.from_state(Campaign.generated(5, "medium", "humans", 3))
+	var c := Campaign.from_state(_towns(5, "medium", 3))
 	for f in c.state.factions.size():
 		_reveal(c, f)
 	for i in c.state.camps.size(): # this file is about towns; camps are Task 5's own tests (so a camp is never the target)
@@ -266,3 +266,18 @@ func test_income_pressure_from_turn_15_up_to_double() -> void:
 	c.state.turn = CampaignData.AI.pressure_turn + 100
 	T.eq(c.income(1), roundi(base * 2.0), "capped at double")
 	T.eq(c.income(0), person, "a person's faction feels none")
+
+
+## A generated campaign of `count` town factions, the person's Humans first (a horde has no town to march on or hold;
+## these tests are about towns). Like Campaign.generated, with the horde kinds left out.
+static func _towns(seed: int, size: String, count: int) -> CampaignState:
+	var kinds := Campaign.faction_kinds("humans", count + 4).filter(
+		func(e: Dictionary) -> bool: return not CampaignData.economy(e.key).get("horde", false)
+	)
+	var plan: Array[Dictionary] = []
+	for i in mini(count, kinds.size()):
+		var entry: Dictionary = kinds[i].duplicate()
+		entry.controller = "human" if i == 0 else "ai"
+		entry.hero = ""
+		plan.append(entry)
+	return Campaign.setup(seed, size, plan, "normal")

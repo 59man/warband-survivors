@@ -69,7 +69,7 @@ static func setup(seed: int, size: String, plan: Array[Dictionary], difficulty: 
 			home = m.homes[i],
 			alive = true,
 			bones = CampaignData.start_bones(key),
-			meat = 0, # the Beasts' second store (phase 8 Part 3 Task 2): taken by raiding and burning
+			meat = int(start.get("meat", 0)), # the Beasts' second store (phase 8 Part 3 Task 2): taken by raiding and burning
 		}
 		if entry.has("name"):
 			f.merge({ name = entry.name, colour = entry.colour })

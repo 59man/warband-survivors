@@ -221,18 +221,20 @@ func test_raid_only_in_foe_land() -> void:
 	var a := _army(c, beast)
 	var city := _foe_town(c, beast)
 	var store: Dictionary = c.state.factions[beast]
+	var gold: int = store.gold # the start chest and herds (HOME.beasts)
+	var meat := c.meat(beast)
 	a.cell = _far_cell(c, beast)
 	a.points = c.army_points(a)
 	T.eq(c.foe_town_near(a.cell, beast), -1, "the army stands out of foe land")
 	T.eq(c.raid(a.id), { }, "no foe town within RAID_REACH: no raid")
-	T.eq(store.gold, 300, "and no gold is taken")
+	T.eq(store.gold, gold, "and no gold is taken")
 	a.cell = c.state.cities[city].cell
 	a.points = c.army_points(a)
 	var out := c.raid(a.id)
 	T.ok(not out.is_empty(), "in foe land the raid happens")
 	T.eq(int(out.city), city, "on the foe town")
-	T.eq(store.gold, 300 + CampaignData.RAID_GOLD, "RAID_GOLD taken")
-	T.eq(c.meat(beast), CampaignData.RAID_MEAT, "and RAID_MEAT")
+	T.eq(store.gold, gold + CampaignData.RAID_GOLD, "RAID_GOLD taken")
+	T.eq(c.meat(beast), meat + CampaignData.RAID_MEAT, "and RAID_MEAT")
 	T.eq(a.points, 0.0, "the raid is an order: it ends the army's turn")
 
 
@@ -268,6 +270,7 @@ func test_burn_makes_a_ruin() -> void:
 	var ct: Dictionary = c.state.cities[city]
 	var worth := c.city_worth(city)
 	var gold: int = c.state.factions[beast].gold
+	var meat := c.meat(beast)
 	T.ok(worth > 0, "the town is worth something to burn")
 	c._burn(city, beast)
 	T.eq(ct.owner, -1, "the town is nobody's now")
@@ -276,7 +279,7 @@ func test_burn_makes_a_ruin() -> void:
 	T.eq(ct.garrison_regiments.size(), 0, "its garrison is gone")
 	T.eq(ct.gate_hp, 0.0, "and its gate")
 	T.eq(c.state.factions[beast].gold, gold + roundi(worth * CampaignData.BURN_SHARE), "BURN_SHARE of its building worth")
-	T.eq(c.meat(beast), CampaignData.BURN_MEAT, "and BURN_MEAT meat")
+	T.eq(c.meat(beast), meat + CampaignData.BURN_MEAT, "and BURN_MEAT meat")
 
 
 func test_ruin_can_be_taken_by_others() -> void:

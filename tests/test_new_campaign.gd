@@ -73,7 +73,8 @@ func test_rows_step_and_the_start_guard() -> void:
 	n._step_row(0, 1)
 	T.eq(n.rows[0].controller, "human", "Absent steps back to Person")
 	T.ok(n.can_start(), "Start is on again")
-	n._step_row(1, 1)
+	for r in range(1, n.rows.size()): # every other faction: Computer steps to Absent
+		n._step_row(r, 1)
 	T.eq(n.rows[1].controller, "absent", "the second faction steps to Absent")
 	T.eq(n.present_count(), 1, "one faction present")
 	T.ok(not n.can_start(), "at least two factions are needed")

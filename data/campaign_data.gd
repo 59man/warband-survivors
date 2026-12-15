@@ -690,9 +690,10 @@ const HOME := {
 		army = { swarm = 300, shooter = 30, charger = 20 },
 	},
 	"beasts": {
-		gold = 300,
+		gold = 800, # no town income: the horde starts with its plunder chest (phase 8 Part 3 Task 4 tune)
+		meat = 300, # its herds: the start host eats 4 a turn at home, so it can camp and grow before it must raid
 		town = false, # a horde: no town, no garrison, one army that carries its camp (phase 8 Part 3)
-		army = { brute = 60, centaur = 20, war_hound = 20 },
+		army = { brute = 120, centaur = 40, war_hound = 40 }, # its whole host: a town faction also has a garrison
 	},
 }
 
