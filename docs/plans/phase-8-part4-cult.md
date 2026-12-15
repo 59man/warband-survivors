@@ -44,12 +44,12 @@ turns pool men into regiments of `ECONOMY.cult.convert_unit` (the zealot). The r
 - Modify: `campaign/campaign_state.gd` (faction `converts`, default 0)
 - Create: `tests/test_converts.gd`
 
-- [ ] **Step 1: tests:** `test_won_battle_gives_converts`, `test_lost_or_draw_gives_none` (RF 1),
+- [x] **Step 1: tests:** `test_won_battle_gives_converts`, `test_lost_or_draw_gives_none` (RF 1),
   `test_dead_foes_give_none` (RF 2), `test_town_gives_converts_by_size`, `test_place_in_own_land_only` (RF 3),
   `test_place_fills_full_regiments_rest_stays` (RF 4), `test_humans_get_no_converts`.
-- [ ] **Step 2: run** `--only=converts`, fail. **Step 3: implement. Step 4: run** `--only=converts`,
+- [x] **Step 2: run** `--only=converts`, fail. **Step 3: implement. Step 4: run** `--only=converts`,
   `--only=campaign`, `--only=save`, `--only=setup`; pass.
-- [ ] **Step 5: commit** `feat: converts, the Cult economy (phase 8 Part 4 Task 1)`.
+- [x] **Step 5: commit** `feat: converts, the Cult economy (phase 8 Part 4 Task 1)`.
 
 ### Task 2: heroes, screens, AI, playable
 
