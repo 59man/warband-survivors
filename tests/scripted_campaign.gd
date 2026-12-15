@@ -310,6 +310,9 @@ func _hostile_on_one_node(c: Campaign) -> int:
 ## On a march turn the bot first raises an army in every city that may (Campaign.raise_army) and holds at least
 ## 2 x HOME_GUARD men, and fills it after hiring with the garrison above HOME_GUARD men; then every army of its marches.
 func _bot_turn(c: Campaign, faction: int) -> void:
+	if c.is_horde(faction): # a horde has no towns to raise armies in: the bot plays it as the computer does (phase 8)
+		CampaignAI.take_turn(c, faction)
+		return
 	var t := c.state.turn - 6
 	var march := t >= 0 and t % 6 == 0
 	var raised: Array[int] = []

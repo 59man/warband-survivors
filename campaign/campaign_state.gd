@@ -2,17 +2,22 @@ class_name CampaignState
 extends RefCounted
 ## Everything a campaign is, as plain data, so it saves as one Dictionary. No rules here (see Campaign).
 ## factions: {key (GameData.FACTIONS), controller ("human"|"ai"), gold, home (map node), alive, bones (phase 8 Part 2,
-##   0 for a faction whose economy does not run on bones and for a save from before it)}.
+##   0 for a faction whose economy does not run on bones and for a save from before it), meat (phase 8 Part 3 Task 2, the
+##   Beasts' second store, 0 for a faction whose economy does not run on meat and for a save from before it)}.
 ## difficulty: a CampaignData.AI_LEVELS key (phase 8 Part 1), the level the computer decides at ("normal" by default).
 ## cities: {node (map node), cell (Vector2i on the land grid), owner (factions index, -1 = nobody), size, buildings (key to level), gate_hp (gate hit points,
 ##   kept between battles, repaired each round),
 ##   slots (building key to the index of its place in CityLayouts places, given when first asked: Campaign.place_of),
 ##   building ({key, turns_left} or {}), garrison_regiments (regiments {id, key, men}, phase E), food (rounds of food left, CampaignData.FOOD at most),
+##   ruin (true for a town a horde burned: a neutral ruin no buildings stand in, Campaign._burn, phase 8 Part 3 Task 2),
+##   raided_by (the factions index that raided this town this turn, -1 = none: its income is cut, Campaign.raid),
 ##   siege ({} or {faction, armies (ids of the besieging armies, all standing on the city's cell), turns, ladder_points, men (the besiegers' strength when it began)}),
 ##   sally_turn (the round the city last sallied, -1 = never: one sally per round)}.
 ## armies: {id, faction (factions index), hero (the champion's unit key), champion (a Heroes record), regiments (regiments
 ##   {id, key, men}, phase E: men of one troop key, at most Regiments.size_of), cell, points (movement points left this
-##   turn), target (Vector2i, Campaign.NO_CELL = none), target_army (id, -1 = none)}.
+##   turn), target (Vector2i, Campaign.NO_CELL = none), target_army (id, -1 = none),
+##   camp ({level, buildings (key to level), growth, encamped, building ({key, turns_left})} for an army of a faction whose
+##   economy runs a horde (Campaign.is_horde); { } for every other army: phase 8 Part 3 Task 1)}.
 ## next_regiment: the id the next new regiment gets (ids are unique over every army and garrison).
 ## camps: the neutral camps (phase D Part 2 Task 4), {id, cell, regiments ({id, key, men}), loot, beaten}: built from the
 ##   map's `camps` on a new campaign and never moved. known_camps: per faction, a camp index to Campaign.camp_seen as last
@@ -54,7 +59,7 @@ static func create(campaign_seed: int) -> CampaignState:
 	rng.seed = campaign_seed
 	s.rng_state = rng.state
 	for f: Dictionary in CampaignData.START.factions:
-		s.factions.append(f.merged({ alive = true, bones = CampaignData.start_bones(String(f.key)) }))
+		s.factions.append(f.merged({ alive = true, bones = CampaignData.start_bones(String(f.key)), meat = 0 }))
 	var grid := MapGrid.of(s.map)
 	for c: Dictionary in CampaignData.START.cities:
 		s.add_city(c, grid)
@@ -83,6 +88,8 @@ func add_city(c: Dictionary, grid: MapGrid = null) -> void:
 				slots = { },
 				gate_hp = gate_hp,
 				food = CampaignData.FOOD[c.size],
+				ruin = false,
+				raided_by = -1,
 				siege = { },
 				sally_turn = -1,
 				hire_offer = { },
@@ -114,8 +121,26 @@ func add_army(a: Dictionary, grid: MapGrid = null) -> void:
 	army.erase("name")
 	army.regiments = new_regiments(army.get("units", { }))
 	army.erase("units")
+	if not army.has("camp"): # a horde faction's army carries its camp (phase 8 Part 3); no other does
+		army.camp = _default_camp(int(army.faction))
 	armies.append(army)
 	next_army_id += 1
+
+
+## The camp record an army of `faction` starts with: a horde faction's armies carry one (level 1, its core building, no
+## growth, not encamped); every other faction's armies carry none. Phase 8 Part 3 Task 1. `kind` and the core's key come
+## from the faction's data, never a literal.
+func _default_camp(faction: int) -> Dictionary:
+	if faction < 0 or faction >= factions.size():
+		return { }
+	var kind: String = factions[faction].key
+	if not CampaignData.economy(kind).get("horde", false):
+		return { }
+	var camp := { level = 1, buildings = { }, growth = 0, encamped = false, building = { } }
+	var core := CampaignData.camp_core(kind)
+	if core != "":
+		camp.buildings[core] = 1
+	return camp
 
 
 ## The champion record of an army being added: the one it already carries, else a new one of `hero`'s type (the faction's
@@ -193,8 +218,14 @@ static func from_dict(d: Dictionary) -> CampaignState:
 		if not (rec is Dictionary) or rec.is_empty():
 			a.champion = s._champion_of(a)
 			a.hero = a.champion.get("type", "")
+		if not a.has("camp"): # a save from before the horde: give the army its camp (or none) again
+			a.camp = s._default_camp(int(a.faction))
 	for f: Dictionary in s.factions:
 		f.bones = int(f.get("bones", 0)) # a save from before the Dead's economy (phase 8 Part 2): no bones
+		f.meat = int(f.get("meat", 0)) # a save from before the Beasts' plunder (phase 8 Part 3 Task 2): no meat
+	for c: Dictionary in s.cities:
+		c.ruin = bool(c.get("ruin", false)) # a save from before the burn (phase 8 Part 3 Task 2): not a ruin
+		c.raided_by = int(c.get("raided_by", -1)) # ... and not raided
 	if s.camps.is_empty() and s.map.has("camps"): # a save from before the camps: fill them from the map
 		s.add_camps(s.map)
 	return s

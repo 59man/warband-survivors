@@ -16,7 +16,7 @@ and `docs/design.md` (the approved design) when a task needs the why.
 - Self-check, the one command to run before saying anything works: `tools/selfcheck.sh`. It parse-checks every
   `.gd`, runs the tests (`godot --headless --path . -s tests/run.gd`, last line `TESTS passed=N failed=M`), eight
   scripted battles (the eighth, `roster`, has every troop type and the mages) with every side computer-played (`BATTLE preset=... step_avg=... peak_units=...` lines) and one
-  scripted campaign on each map size small, medium and large (`CAMPAIGN ...` lines), checks `assets/sounds/SOURCES.txt`, and exits non-zero on the first
+  scripted campaign on each map size small, medium and large plus one with the bot playing the Beasts' horde (`CAMPAIGN ...` lines), checks `assets/sounds/SOURCES.txt`, and exits non-zero on the first
   failure, a `SCRIPT ERROR`, or `last_stand` peaking under 300 units.
 - Self-check for agents and long waits: `tools/selfcheck_logged.sh [log]` (default `build/selfcheck.log`; the log always
   ends with `exit=N`, also on a crash) and `tools/wait_log.sh <log> [timeout_s]` (waits for that line, prints the result
@@ -89,6 +89,16 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   side's `raise_key`, `_raise_fallen`, `raise` events; the winner keeps them as a regiment). Dead tier 3 and a second
   promotion per line, the `bone_catapult` engine.
 - `data/regiments.gd` (`Regiments`, phase E): a band is a regiment. `size_of(key)` (a troop's full size: `GameData.CLASSES[cls].regiment`, overridden by a unit's `regiment`; the hero and structures count 1), `split`, `from_counts`, `counts`, `men`, `take_losses`, `losses_of`, `fit(regs, cap)` (what takes the field and what waits). Campaign armies and garrisons hold `{id, key, men}` lists.
+- The Beasts horde (phase 8 Part 3, `docs/plans/phase-8-part3-beasts.md`): `ECONOMY.beasts` switches `horde` (no towns:
+  every army carries its own camp) and `meat` (no food). Camp: an army's `camp` (buildings, growth, level, `encamped`,
+  `building`), `Campaign.is_horde` / `camp_of` / `encamp` / `can_build_camp` / `start_build_camp` / `can_recruit_camp` /
+  `recruit_camp`, growth `CampaignData.CAMP_GROWTH` / `CAMP_LEVELS`, `camp_core` (the Den). Plunder: `raid` (an army within
+  `RAID_REACH` of a foe town: `RAID_GOLD`, `RAID_MEAT`, `RAID_INCOME_CUT`), `in_foe_land`, a beaten town is `_burn`ed to a
+  neutral ruin (`BURN_SHARE`, `BURN_MEAT`; `_claim` for town factions), meat `state.factions[i].meat`, `meat`, `_eat`
+  (`HORDE_EAT` outside foe land, `HORDE_STARVE` when short). Computer: `CampaignAI._horde_turn` (encamp, build, recruit,
+  raid only seen towns, burn, go to foe land when meat is below `HORDE_MEAT_LOW`). Screens: `city_screen.gd` opens on a
+  camp (`CampaignScene.show_camp`), the map panel's Encamp / Raid / Open camp plates, tents and a totem on the map. Sieges:
+  the Horned Colossus on gates, the `rock_thrower` engine.
 - Heroes and camps (phase D Part 2, `docs/plans/phase-d2-notes.md`): data `GameData.HERO_SKILLS`, `GameData.ITEMS`, hero
   type blocks (`cls = "hero"`, the faction's `heroes` list), `CampaignData.HERO_*`, `CAMPS`, `CAMP_*`, `AI.camp_worth` /
   `hire_weights`. `campaign/heroes.gd` (`Heroes`: `new_record`, `effect`, `level_for`, `offer`, `wear`, `value`); an army's

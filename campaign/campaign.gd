@@ -69,11 +69,13 @@ static func setup(seed: int, size: String, plan: Array[Dictionary], difficulty: 
 			home = m.homes[i],
 			alive = true,
 			bones = CampaignData.start_bones(key),
+			meat = int(start.get("meat", 0)), # the Beasts' second store (phase 8 Part 3 Task 2): taken by raiding and burning
 		}
 		if entry.has("name"):
 			f.merge({ name = entry.name, colour = entry.colour })
 		s.factions.append(f)
-		s.add_city({ node = f.home, owner = faction, size = "town", buildings = start.buildings, garrison = start.garrison }, grid)
+		if start.get("town", true): # a horde (the Beasts) holds no town: its army alone (phase 8 Part 3)
+			s.add_city({ node = f.home, owner = faction, size = "town", buildings = start.buildings, garrison = start.garrison }, grid)
 		s.add_army({ faction = faction, node = f.home, units = start.army, hero = entry.get("hero", "") }, grid)
 	var near := { } # neutral city index -> cells to the nearest home
 	for node in m.nodes.size():
@@ -152,6 +154,7 @@ func is_human(faction: int) -> bool:
 func _take_city(city: int, faction: int) -> void:
 	var c: Dictionary = state.cities[city]
 	c.owner = faction
+	c.ruin = false # a faction that takes a burned town holds it: it is a town again, ready to rebuild (phase 8 Part 3 Task 2)
 	var set := CampaignData.buildings_of(faction_kind(faction))
 	for key: String in c.buildings.keys():
 		if not set.has(key):
@@ -159,6 +162,51 @@ func _take_city(city: int, faction: int) -> void:
 			c.get("slots", { }).erase(key)
 	if not c.building.is_empty() and not set.has(String(c.building.get("key", ""))):
 		c.building = { }
+
+
+## City `city` passes to `faction`: a horde burns it (it never holds a town), any other faction takes it. The one place a
+## town changes hands on an army entering it, in a siege win and in a battle result (phase 8 Part 3 Task 2).
+func _claim(city: int, faction: int) -> void:
+	if is_horde(faction):
+		_burn(city, faction)
+	else:
+		_take_city(city, faction)
+
+
+## A horde's win over a town: it plunders instead of holding it (design D). The faction takes BURN_SHARE of the town's
+## building worth as gold and BURN_MEAT meat; the town is left a neutral ruin (no buildings, no garrison, no gate) that
+## any faction (never a horde, which burns again) may take and rebuild. A ruin already burnt yields nothing.
+func _burn(city: int, faction: int) -> void:
+	var ct: Dictionary = state.cities[city]
+	var first: bool = not ct.get("ruin", false)
+	if first and faction >= 0:
+		state.factions[faction].gold += roundi(city_worth(city) * CampaignData.BURN_SHARE)
+		if CampaignData.economy(faction_kind(faction)).get("meat", false):
+			state.factions[faction].meat = meat(faction) + CampaignData.BURN_MEAT
+	ct.owner = -1
+	ct.ruin = true
+	ct.buildings = { }
+	ct.slots = { }
+	ct.building = { }
+	ct.garrison_regiments.assign([])
+	ct.gate_hp = 0.0
+	ct.siege = { }
+
+
+## What a town's buildings are worth: the gold cost of every level built of every standing building (the sum of the level
+## costs up to its level). 0 for a town with no buildings (a ruin). A horde takes BURN_SHARE of this when it burns the
+## town (Campaign._burn), phase 8 Part 3 Task 2.
+func city_worth(city: int) -> int:
+	var ct: Dictionary = state.cities[city]
+	var set := CampaignData.buildings_of(kind_of(city))
+	var worth := 0
+	for key: String in ct.buildings:
+		if not set.has(key):
+			continue
+		var levels: Array = set[key].levels
+		for i in mini(int(ct.buildings[key]), levels.size()):
+			worth += int(levels[i].cost)
+	return worth
 
 
 ## The faction kind of the city's owner: the key its building set and economy come from ("" for a town nobody holds,
@@ -498,15 +546,21 @@ func _hires(city: int, key: String) -> String:
 	var c: Dictionary = state.cities[city]
 	if c.owner < 0:
 		return "Not available here"
+	return _hires_in(faction_kind(c.owner), c.buildings, key)
+
+
+## "" when a faction of `kind` whose `buildings` stand may hire `key` (the faction's recruits list holds it and the
+## building it needs is level enough), else the reason. Shared by a town (can_recruit) and a horde's camp (can_recruit_camp).
+func _hires_in(kind: String, buildings: Dictionary, key: String) -> String:
 	var hired := false
-	for tier: Array in GameData.FACTIONS[state.factions[c.owner].key].recruits:
+	for tier: Array in GameData.FACTIONS[kind].recruits:
 		hired = hired or key in tier
 	var need: Dictionary = GameData.UNITS[key].get("recruit", { })
 	if not hired or need.is_empty():
 		return "Not available here"
-	if c.buildings.get(need.building, 0) < need.level:
+	if int(buildings.get(need.building, 0)) < need.level:
 		return "Needs %s level %d" % [
-			String(CampaignData.building(kind_of(city), need.building).name).to_lower(),
+			String(CampaignData.building(kind, need.building).name).to_lower(),
 			need.level,
 		]
 	return ""
@@ -611,6 +665,167 @@ func merge(rid_a: int, rid_b: int) -> bool:
 	if b.men <= 0:
 		home_b.regs.remove_at(home_b.index)
 	return true
+
+
+# ---- horde camps (phase 8 Part 3 Task 1, the Beasts) ----
+
+
+## Whether a faction's economy runs a horde (CampaignData.economy(kind).horde): it holds no towns and each of its armies
+## carries its own camp. One rule switch in data, read here, never a faction key.
+func is_horde(faction: int) -> bool:
+	return faction >= 0 and CampaignData.economy(faction_kind(faction)).get("horde", false)
+
+
+## An army's camp record ({level, buildings, growth, encamped, building}; CampaignState._default_camp), { } for an army
+## that carries none (a faction whose economy has no horde rule).
+func camp_of(army: int) -> Dictionary:
+	var i := army_index(army)
+	return state.armies[i].get("camp", { }) if i >= 0 else { }
+
+
+## The army encamps: an order that ends its movement for this turn, so its camp may grow, build and recruit (a march
+## breaks it, _walk). False when the army carries no camp.
+func encamp(army: int) -> bool:
+	var i := army_index(army)
+	if i < 0:
+		return false
+	var camp: Dictionary = state.armies[i].get("camp", { })
+	if camp.is_empty():
+		return false
+	camp.encamped = true
+	state.armies[i].points = 0.0
+	state.armies[i].target = NO_CELL # a standing march order would walk it off next round
+	state.armies[i].target_army = -1
+	return true
+
+
+## "" when the camp may hire one regiment of `key`, else the reason: it must be encamped, its own building at the troop's
+## level, room under the army's regiment limit, and the gold (a camp pays gold, as a town recruit; no bones).
+func can_recruit_camp(army: int, key: String) -> String:
+	var i := army_index(army)
+	if i < 0:
+		return "No such army"
+	var a: Dictionary = state.armies[i]
+	var camp: Dictionary = a.get("camp", { })
+	if camp.is_empty():
+		return "Not a camp"
+	if not camp.get("encamped", false):
+		return "Not encamped"
+	var why := _hires_in(faction_kind(a.faction), camp.buildings, key)
+	if why != "":
+		return why
+	if a.regiments.size() >= CampaignData.ARMY_LIMIT:
+		return "The camp is full"
+	if state.factions[a.faction].gold < GameData.UNITS[key].cost * Regiments.size_of(key):
+		return "Not enough gold"
+	return ""
+
+
+## Hires one full regiment of `key` into the camp's army at the hire price (a camp pays gold, as a town recruit).
+func recruit_camp(army: int, key: String) -> bool:
+	if can_recruit_camp(army, key) != "":
+		return false
+	var a: Dictionary = state.armies[army_index(army)]
+	var n := Regiments.size_of(key)
+	state.factions[a.faction].gold -= GameData.UNITS[key].cost * n
+	a.regiments.append_array(state.new_regiments({ key: n }))
+	recruited[a.faction] = recruited.get(a.faction, 0) + n
+	return true
+
+
+## "" when the camp may start this building, else the reason: the camp must be encamped and free, `key` one of the
+## faction's own buildings, its level under what its core building (the Den, `core`) allows and the gold enough. The core
+## itself is capped by the camp's level, what its growth has raised it to (CampaignData.CAMP_LEVELS).
+func can_build_camp(army: int, key: String) -> String:
+	var i := army_index(army)
+	if i < 0:
+		return "No such army"
+	var camp: Dictionary = state.armies[i].get("camp", { })
+	if camp.is_empty():
+		return "Not a camp"
+	if not camp.get("encamped", false):
+		return "Not encamped"
+	var kind := faction_kind(state.armies[i].faction)
+	var set := CampaignData.buildings_of(kind)
+	if not set.has(key):
+		return "Unknown building"
+	if not (camp.get("building", { }) as Dictionary).is_empty():
+		return "Already building"
+	var levels: Array = set[key].levels
+	var next: int = int(camp.buildings.get(key, 0)) + 1
+	if next > levels.size():
+		return "Highest level"
+	var core := CampaignData.camp_core(kind)
+	if core == "":
+		return "Not a camp"
+	if key == core:
+		if next > int(camp.get("level", 1)):
+			return "The camp is too small"
+	elif int(camp.buildings.get(core, 0)) < next:
+		return "Needs %s level %d" % [String(set[core].name).to_lower(), next]
+	if state.factions[state.armies[i].faction].gold < levels[next - 1].cost:
+		return "Not enough gold"
+	return ""
+
+
+## Starts a camp building: the gold is paid and it takes its turns only while the army stays encamped (a march pauses it,
+## _new_round).
+func start_build_camp(army: int, key: String) -> bool:
+	if can_build_camp(army, key) != "":
+		return false
+	var a: Dictionary = state.armies[army_index(army)]
+	var step: Dictionary = CampaignData.building(faction_kind(a.faction), key).levels[int(a.camp.buildings.get(key, 0))]
+	state.factions[a.faction].gold -= step.cost
+	a.camp.building = { key = key, turns_left = step.turns }
+	return true
+
+
+# ---- raiding and burning (phase 8 Part 3 Task 2, the Beasts' plunder) ----
+
+
+## The first town of another faction within CampaignData.RAID_REACH cells (Chebyshev) of `cell`, -1 when none: a horde's
+## foe land, where it may raid and eats free. A ruin (nobody's town) counts too; a town of the mover's own faction never
+## does. Phase 8 Part 3 Task 2.
+func foe_town_near(cell: Vector2i, faction: int) -> int:
+	for i in state.cities.size():
+		var ct: Dictionary = state.cities[i]
+		if ct.owner == faction or ct.get("ruin", false):
+			continue # a ruin has nothing left to raid or eat
+		if _cheb(cell, ct.cell) <= CampaignData.RAID_REACH:
+			return i
+	return -1
+
+
+## Whether army `army` stands in foe land (within CampaignData.RAID_REACH of a town of another faction): it may raid
+## (Campaign.raid) and eats free there (Campaign._eat). Phase 8 Part 3 Task 2.
+func in_foe_land(army: int) -> bool:
+	var i := army_index(army)
+	if i < 0:
+		return false
+	return foe_town_near(state.armies[i].cell, state.armies[i].faction) >= 0
+
+
+## A horde's raid: an order that must stand in foe land (Campaign.in_foe_land). The faction takes RAID_GOLD gold and
+## RAID_MEAT meat, the town is marked `raided_by` this turn (its income cut, Campaign.income) and the army's movement is
+## spent. Returns { city, gold, meat } on the raid, { } when the army is not a horde, not in foe land or has no movement
+## left. Phase 8 Part 3 Task 2.
+func raid(army: int) -> Dictionary:
+	var i := army_index(army)
+	if i < 0:
+		return { }
+	var a: Dictionary = state.armies[i]
+	if not CampaignData.economy(faction_kind(a.faction)).get("meat", false):
+		return { } # only a faction that lives off the land raids
+	if a.points <= 0.0:
+		return { } # the turn is already spent
+	var city := foe_town_near(a.cell, a.faction)
+	if city < 0:
+		return { }
+	state.factions[a.faction].gold += CampaignData.RAID_GOLD
+	state.factions[a.faction].meat = meat(a.faction) + CampaignData.RAID_MEAT
+	state.cities[city].raided_by = a.faction
+	a.points = 0.0
+	return { army = a.id, city = city, gold = CampaignData.RAID_GOLD, meat = CampaignData.RAID_MEAT }
 
 
 ## The array that holds regiment `rid` and its index there ({regs, index}); { } when it is nowhere.
@@ -843,6 +1058,7 @@ func city_seen(ct: Dictionary) -> Dictionary:
 	return {
 		owner = ct.owner,
 		size = ct.size,
+		ruin = ct.get("ruin", false), # a horde-burnt town reads as a ruin to whoever saw it (phase 8 Part 3)
 		turn = state.turn,
 		garrison = Regiments.counts(ct.garrison_regiments),
 		wall = ct.buildings.get("wall", 0),
@@ -1243,8 +1459,8 @@ func _walk(army: int, to: Vector2i, foe: int) -> Dictionary:
 		budget -= step
 		if a.cell != from:
 			walked.append(a.cell)
-		if city >= 0 and (owner < 0 or enemy_city): # empty, so taken
-			_take_city(city, a.faction)
+		if city >= 0 and (owner < 0 or enemy_city): # empty, so taken (a horde burns it: _claim)
+			_claim(city, a.faction)
 			state.cities[city].siege = { }
 			took = true
 		if a.cell != from or took:
@@ -1267,6 +1483,8 @@ func _walk(army: int, to: Vector2i, foe: int) -> Dictionary:
 		a.target = NO_CELL
 	if end == "" and took:
 		end = "taken"
+	if (walked.size() > 1 or end == "battle") and a.has("camp") and not a.camp.is_empty():
+		a.camp.encamped = false # a march breaks a horde camp's stay (phase 8 Part 3); an order with no step does not
 	state.move_log.append({ army = a.id, faction = a.faction, cells = walked, end = end })
 	_sync_sieges()
 	return out
@@ -1609,7 +1827,7 @@ func _siege_round() -> void:
 		if not defended:
 			if c.food <= 0: # the food ran out first, hunger emptied it
 				stats.starved += 1
-			_take_city(state.cities.find(c), s.faction)
+			_claim(state.cities.find(c), s.faction)
 			c.siege = { }
 			_drop_sight() # a city changed hands: the viewers changed
 			continue
@@ -1949,7 +2167,7 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 			CampaignData.building(kind_of(pb.city), "wall").gate_hp[ct.buildings.get("wall", 0)],
 		)
 	if taken:
-		_take_city(pb.city, parts[0].faction)
+		_claim(pb.city, parts[0].faction)
 		state.cities[pb.city].siege = { }
 		_drop_sight() # a city changed hands: the viewers changed
 		for id: int in parts[0].armies:
@@ -2029,6 +2247,9 @@ func _camp_loot(parts: Array[Dictionary], camp: int, winner: int) -> Array[Strin
 	if gold > 0 and parts[0].faction >= 0:
 		state.factions[parts[0].faction].gold += gold
 		lines.append("Gold: +%d" % gold)
+	if parts[0].faction >= 0 and CampaignData.economy(faction_kind(parts[0].faction)).get("meat", false):
+		state.factions[parts[0].faction].meat = meat(parts[0].faction) + CampaignData.CAMP_MEAT # a horde takes the camp's meat too
+		lines.append("Meat: +%d" % CampaignData.CAMP_MEAT)
 	if not rec.is_empty():
 		var xp := int(loot.get("xp", 0))
 		_hero_xp(rec, float(xp))
@@ -2227,7 +2448,9 @@ func _retreat(ids: Array) -> void:
 		var city := state.city_at_cell(a.cell)
 		if city >= 0 and state.cities[city].owner == a.faction:
 			continue
-		a.cell = node_cell(_rally_node(a.faction))
+		var rally := _rally_node(a.faction)
+		if rally >= 0: # a horde holds no town: it stays where it broke
+			a.cell = node_cell(rally)
 		a.points = 0.0
 		a.target = NO_CELL
 
@@ -2322,11 +2545,14 @@ func income(faction: int) -> int:
 	var set := CampaignData.buildings_of(kind)
 	for c: Dictionary in state.cities:
 		if c.owner == faction:
-			gold += CampaignData.CITY_INCOME
+			var city_gold := CampaignData.CITY_INCOME
 			for key: String in set:
 				var b: Dictionary = set[key]
 				if b.has("income"):
-					gold += int(b.income[c.buildings.get(key, 0)])
+					city_gold += int(b.income[c.buildings.get(key, 0)])
+			if int(c.get("raided_by", -1)) >= 0: # a raided town pays its raider (phase 8 Part 3 Task 2)
+				city_gold = floori(city_gold * (1.0 - CampaignData.RAID_INCOME_CUT))
+			gold += city_gold
 	return roundi(gold * pressure(faction))
 
 
@@ -2392,6 +2618,12 @@ func bones(faction: int) -> int:
 	return int(state.factions[faction].get("bones", 0)) if faction >= 0 else 0
 
 
+## The faction's meat store: what a horde has to feed its troops with (0 for a faction whose economy does not run on meat,
+## and for a save from before the Beasts' plunder: phase 8 Part 3 Task 2).
+func meat(faction: int) -> int:
+	return int(state.factions[faction].get("meat", 0)) if faction >= 0 else 0
+
+
 ## The bones one regiment of `key` of `men` men costs a bones faction: its `bones` price a man (GameData.UNITS).
 func bone_price(key: String, men: int) -> int:
 	return int(GameData.UNITS[key].get("bones", 0)) * men
@@ -2448,6 +2680,36 @@ func feed(faction: int, extra := { }) -> float:
 	for k: String in all:
 		f += all[k] * float(GameData.UNITS[k].get("food", 1.0))
 	return f
+
+
+## A meat faction's horde eats each round (phase 8 Part 3 Task 2): an army in foe land eats free (Campaign.in_foe_land),
+## any other costs HORDE_EAT meat per 100 men. When the store covers it the meat is spent; when it does not the store is
+## emptied and every hungry army loses HORDE_STARVE of each troop type (at least one man a type stays, so one starve tick
+## never wipes an army: Review Focus 2). Nothing for a faction whose economy has no meat rule.
+func _eat(faction: int) -> void:
+	if not CampaignData.economy(faction_kind(faction)).get("meat", false):
+		return
+	var hungry: Array[Dictionary] = []
+	var men := 0
+	for a: Dictionary in state.armies:
+		if a.faction != faction or in_foe_land(a.id):
+			continue
+		hungry.append(a)
+		men += Regiments.men(a.regiments)
+	if hungry.is_empty():
+		return
+	var cost := ceili(men * CampaignData.HORDE_EAT / 100.0)
+	if meat(faction) >= cost:
+		state.factions[faction].meat = meat(faction) - cost
+		return
+	state.factions[faction].meat = 0
+	for a: Dictionary in hungry:
+		var counts := Regiments.counts(a.regiments)
+		for key: String in counts:
+			var full := int(counts[key])
+			if full <= 1:
+				continue # a lone man is left: a starve tick never wipes a stack
+			Regiments.take_losses(a.regiments, key, clampi(ceili(full * CampaignData.HORDE_STARVE), 1, full - 1))
 
 
 ## Gold a faction pays each round. Per troop type over the whole faction, ceil(count / 10) tens pay the type's `upkeep`;
@@ -2513,10 +2775,11 @@ func _new_round() -> void:
 			if earned > 0:
 				state.factions[i].bones = bones(i) + earned
 			refill(i)
+			_eat(i) # a horde feeds on its meat, free in foe land (phase 8 Part 3 Task 2)
 	for c: Dictionary in state.cities:
 		var kind: String = state.factions[c.owner].key if c.owner >= 0 else ""
 		var gate_max: float = CampaignData.building(kind, "wall").gate_hp[c.buildings.get("wall", 0)]
-		if c.siege.is_empty(): # no repair under siege
+		if c.siege.is_empty() and not c.get("ruin", false): # no repair under siege; a ruin has no gate
 			c.gate_hp = minf(c.gate_hp + CampaignData.GATE_REPAIR, gate_max)
 		if c.building.is_empty():
 			continue
@@ -2527,6 +2790,20 @@ func _new_round() -> void:
 				c.gate_hp = CampaignData.building(kind, "wall").gate_hp[c.buildings.wall]
 			c.building = { }
 			assign_places()
+	for c: Dictionary in state.cities: # a raid marks a town for the one turn it pays off, then it is forgotten
+		c.raided_by = -1
+	for a: Dictionary in state.armies: # a horde camp grows and builds only while its army stays encamped (phase 8 Part 3)
+		var camp: Dictionary = a.get("camp", { })
+		if camp.is_empty() or not camp.get("encamped", false):
+			continue
+		camp.growth = int(camp.get("growth", 0)) + CampaignData.CAMP_GROWTH
+		camp.level = CampaignData.camp_level(int(camp.growth))
+		var build: Dictionary = camp.get("building", { })
+		if not build.is_empty():
+			build.turns_left -= 1
+			if build.turns_left <= 0:
+				camp.buildings[build.key] = int(camp.buildings.get(build.key, 0)) + 1
+				camp.building = { }
 	_siege_round()
 	for a: Dictionary in state.armies:
 		a.points = army_points(a)
@@ -2567,22 +2844,26 @@ func _continue_marches() -> void:
 ## A fallen hero's way back: his faction's home city, or its first city if another holds the home.
 func _rally_node(faction: int) -> int:
 	var home: int = state.factions[faction].home
-	if state.cities[state.city_at(home)].owner == faction:
+	var at := state.city_at(home)
+	if at >= 0 and state.cities[at].owner == faction:
 		return home
 	for c: Dictionary in state.cities:
 		if c.owner == faction:
 			return c.node
-	return home
+	return -1 # no town of its own (a horde): nowhere to fall back to
 
 
-## Marks factions without a city dead (their armies go), then looks for a loss (a human faction's home city is
-## held by another) or a win (nobody else owns a city). Returns { kind = "over", winner } or { }.
+## Marks factions without a city dead (their armies go) -- but a horde lives while any of its armies stands, town or none
+## (phase 8 Part 3) -- then looks for a loss (a human faction's home city is held by another, or a horde's last army is
+## gone) or a win (the last faction alive). Returns { kind = "over", winner } or { }.
 func _check_over() -> Dictionary:
 	var owned := { }
 	for c: Dictionary in state.cities:
 		owned[c.owner] = true
 	for i in state.factions.size():
 		if state.factions[i].alive and not owned.has(i):
+			if is_horde(i) and _has_army(i):
+				continue # a horde with no town is out only when its last army is (Review Focus 1)
 			state.factions[i].alive = false
 			state.armies.assign(
 				state.armies.filter(
@@ -2592,13 +2873,54 @@ func _check_over() -> Dictionary:
 			)
 	for i in state.factions.size():
 		var f: Dictionary = state.factions[i]
-		var holder: int = state.cities[state.city_at(f.home)].owner
-		if f.controller == "human" and holder != i:
+		if f.controller != "human":
+			continue
+		var home := state.city_at(int(f.home))
+		if home < 0: # a horde has no home town: it is out when its last army is
+			if not f.alive:
+				return { kind = "over", winner = _strongest() }
+			continue
+		var holder: int = state.cities[home].owner
+		if holder != i:
 			return { kind = "over", winner = holder }
 	for i in state.factions.size():
-		if owned.has(i) and owned.keys().all(
+		if not state.factions[i].alive:
+			continue
+		var others := false # another alive faction still fights: only the last one standing wins
+		for j in state.factions.size():
+			if j != i and state.factions[j].alive:
+				others = true
+				break
+		if others:
+			continue
+		if is_horde(i) or (owned.has(i) and owned.keys().all(
 				func(k):
 					return k == i or k == -1,
-			):
+			)):
 			return { kind = "over", winner = i }
 	return { }
+
+
+## Whether any army of `faction` stands on the map (a horde lives while one does).
+func _has_army(faction: int) -> bool:
+	for a: Dictionary in state.armies:
+		if a.faction == faction:
+			return true
+	return false
+
+
+## The alive faction holding the most towns, -1 when none: the winner named when a person's horde is out with no town to
+## name its conqueror.
+func _strongest() -> int:
+	var best := -1
+	var best_n := -1
+	for i in state.factions.size():
+		if not state.factions[i].alive:
+			continue
+		var n := 0
+		for c: Dictionary in state.cities:
+			n += 1 if c.owner == i else 0
+		if n > best_n:
+			best_n = n
+			best = i
+	return best

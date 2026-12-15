@@ -110,10 +110,9 @@ static func pages(kind := "") -> Array[String]:
 	t += "An army that marches onto a walled enemy city camps before it (the panel shows the siege). Each turn the siege builds ladders (the more troops besiege, the faster: the panel shows the rate and when the next one is done), the city eats its food (the garrison starves when it runs out) and the besiegers lose men.\n"
 	t += "Click the besieged city: the panel shows the turns of the siege, the food left and the ladders built over the ladders needed. Assault storms the walls once the ladders are ready, or at once with an army that breaks walls; End turn keeps waiting.\n"
 	t += _siege_units()
-	t += "A city no faction holds (grey, \"Unclaimed\") has a garrison that fights like an enemy's, stronger the farther it lies from the homes; winning makes the city yours.\n"
-	t += "An enemy or unclaimed city with no garrison and no army is taken on arrival, walled or not; one with no men and no defending army falls at the next round. An unwalled city with defenders is attacked at once. Marching the last besieging army away ends the siege and loses its ladders; the game asks first (Leave or Stay). A second army that stays keeps the siege. A city you take keeps its buildings and the damage to its gate.\n"
+	t += "An unclaimed town keeps a garrison that fights the harder the farther it lies from the homes. An enemy or unclaimed city with no garrison and no army is taken on arrival, walled or not; one with no men and no defending army falls at the next round. An unwalled city with defenders is attacked at once. Marching the last besieging army away ends the siege and loses its ladders; the game asks first (Leave or Stay). A second army that stays keeps the siege. A city you take keeps its buildings and the damage to its gate.\n"
 	t += "A besieged city of yours has Sally out: a battle in the open against the besiegers, once per turn. If you destroy them the siege ends.\n"
-	t += "A tag of one to five dots under each banner is the army's strength against the median army on the map (three dots is the median; strength grows with the square of the men, so five dots is about 1.7 times its men, one under 0.6 of them). A red arrow along the road from a foe's banner shows an army marching on a place within %d turns of one of your cities, and at the start of your turn the panel Marching on you lists each, with its dots and the turns it needs (Close or %s dismisses it).\n" % [CampaignData.ATTACK_WARN_TURNS, k.call(&"ui_cancel")]
+	t += "A tag of one to five dots under each banner is the army's strength against the median army on the map (three dots the median; strength grows with the square of the men). A red arrow along the road from a foe's banner shows an army marching on a place within %d turns of one of your cities, and at the start of your turn the panel Marching on you lists each, with its dots and the turns it needs (Close or %s dismisses it).\n" % [CampaignData.ATTACK_WARN_TURNS, k.call(&"ui_cancel")]
 	var sieges := t
 	t = "THE TOWN\n"
 	t += "Arrows choose a place on the plan. %s (or a click) asks to build or upgrade it: the question shows the cost and the turns, only Build spends the gold. %s opens the garrison and recruits, %s goes back to the map.\n" % [
@@ -206,7 +205,10 @@ static func pages(kind := "") -> Array[String]:
 		CampaignData.CAMPS.large.count,
 	]
 	heroes += "A hero whose army is wiped out escapes to the nearest own town that is not under siege with no troops, keeps his level and skills and loses his gear to the winner; with no such town he is lost.\n"
-	return [
+	var horde := ""
+	if CampaignData.economy(kind).get("horde", false): # a faction that holds no towns plays by its own rules (phase 8 Part 3)
+		horde = _horde_page(kind)
+	var out: Array[String] = [
 		map.strip_edges(),
 		fog.strip_edges(),
 		sieges.strip_edges(),
@@ -214,6 +216,38 @@ static func pages(kind := "") -> Array[String]:
 		t.strip_edges(),
 		heroes.strip_edges(),
 	]
+	if horde != "":
+		out.append(horde.strip_edges())
+	return out
+
+
+## The town page's rule paragraph for a horde faction (the Beasts, phase 8 Part 3), built from the data (the camp set,
+## RAID_*, BURN_*, HORDE_EAT, HORDE_STARVE) so the numbers cannot drift.
+static func _horde_page(kind: String) -> String:
+	var names: Array[String] = []
+	for key: String in CampaignData.buildings_of(kind):
+		names.append(String(CampaignData.buildings_of(kind)[key].name).to_lower())
+	var t := "THE HORDE\n"
+	t += (
+		"This faction holds no towns: every army carries its own camp. Its camp has its own buildings (%s); the Encamp order lets the army raise them while it stays put (a march pauses the work), and %s opens the camp screen. The camp grows while its army is encamped (the core building rises, then the rest to its level) and hires its own troops for gold, a whole regiment at a time.\n"
+		% [", ".join(names), UiTheme.key_name(&"map_city")]
+	)
+	t += (
+		"Gold and meat come from the land: a horde standing in foe land (within %d cells of a foe town) eats free and may Raid for %d gold and %d meat a turn, cutting that town's income by %d%%. Beating a town burns it: %d%% of its worth in gold and %d meat, and the town becomes a ruin any other faction may take and rebuild (a horde never holds one).\n"
+		% [
+			CampaignData.RAID_REACH,
+			CampaignData.RAID_GOLD,
+			CampaignData.RAID_MEAT,
+			roundi(CampaignData.RAID_INCOME_CUT * 100.0),
+			roundi(CampaignData.BURN_SHARE * 100.0),
+			CampaignData.BURN_MEAT,
+		]
+	)
+	t += (
+		"Away from foe land the horde lives on its meat: it eats about %s meat per hundred men a turn, and with none in store it loses %d%% of each troop type (never its last man) until it reaches foe land again. A horde is out only when its last army is gone.\n"
+		% [_cost(CampaignData.HORDE_EAT), roundi(CampaignData.HORDE_STARVE * 100.0)]
+	)
+	return t
 
 
 static func footer() -> String:
@@ -251,8 +285,8 @@ static func _siege_units() -> String:
 			continue
 		if d.get("breaks_walls", false):
 			walls.append(d.name)
-		if d.get("engine", false) and d.reach >= GameData.RANGED_REACH:
-			shoot.append(d.name)
+		if d.get("engine", false) and d.reach >= GameData.RANGED_REACH and not d.get("breaks_walls", false):
+			shoot.append(d.name) # a wall-breaker that shoots is named once, under "break walls"
 		if d.get("ladder_work", 1.0) != 1.0:
 			work.append("%s %s" % [d.name, String.num(d.ladder_work).trim_suffix(".0")])
 	var t := "Troops that break walls: %s." % ", ".join(walls) if not walls.is_empty() else ""

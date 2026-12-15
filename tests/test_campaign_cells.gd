@@ -6,7 +6,7 @@ const DIR := "res://tests/saves"
 
 
 func _made(seed: int, factions: int) -> Campaign:
-	return Campaign.from_state(Campaign.generated(seed, "small", "humans", factions))
+	return Campaign.from_state(_towns(seed, "small", factions))
 
 
 func _army(c: Campaign, faction: int, cell: Vector2i, men := 40) -> int:
@@ -212,3 +212,18 @@ func test_old_save_refused_plainly() -> void:
 		"This save is from before the new map and cannot be loaded.",
 		"the plain message",
 	)
+
+
+## A generated campaign of `count` town factions, the person's Humans first (a horde has no town to march on or hold;
+## these tests are about towns). Like Campaign.generated, with the horde kinds left out.
+static func _towns(seed: int, size: String, count: int) -> CampaignState:
+	var kinds := Campaign.faction_kinds("humans", count + 4).filter(
+		func(e: Dictionary) -> bool: return not CampaignData.economy(e.key).get("horde", false)
+	)
+	var plan: Array[Dictionary] = []
+	for i in mini(count, kinds.size()):
+		var entry: Dictionary = kinds[i].duplicate()
+		entry.controller = "human" if i == 0 else "ai"
+		entry.hero = ""
+		plan.append(entry)
+	return Campaign.setup(seed, size, plan, "normal")

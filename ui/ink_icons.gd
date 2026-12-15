@@ -28,6 +28,7 @@ const KINDS: Array[String] = [
 	"shovel",
 	"food",
 	"bone",
+	"meat",
 	"ladder",
 	"banner",
 	"march",
@@ -79,6 +80,7 @@ const ORDERS: Array[String] = [
 const GOLD := Color("#c79b3b")
 const STEEL := Color("#8d8a7c")
 const BONE := Color("#e6dcc0")
+const MEAT := Color("#9a4436") # the Beasts' own coin: a haunch of meat (phase 8 Part 3)
 const W := 2.2 # pen width at 28 px
 
 
@@ -427,6 +429,22 @@ static func draw(ci: CanvasItem, rect: Rect2, kind: String, colour := Ink.INK, s
 					var knob: Vector2 = e + across * 0.13 * s * side
 					ci.draw_circle(knob, 0.12 * s, BONE, true, -1.0, true)
 					Ink.ring(ci, knob, 0.12 * s, Ink.INK, 1.8, seed)
+		"meat": # a haunch of meat on the bone (the Beasts' own coin, phase 8 Part 3)
+			poly.call(
+				[
+					p.call(0.36, 0.26),
+					p.call(0.66, 0.26),
+					p.call(0.84, 0.46),
+					p.call(0.80, 0.70),
+					p.call(0.54, 0.84),
+					p.call(0.34, 0.70),
+					p.call(0.30, 0.44),
+				],
+				MEAT,
+			)
+			ln.call([p.call(0.32, 0.30), p.call(0.62, 0.28), p.call(0.80, 0.46)], Ink.INK, 1.6)
+			ln.call([p.call(0.34, 0.68), p.call(0.10, 0.92)], BONE, W + 1.6) # the bone the haunch hangs on
+			ci.draw_circle(p.call(0.08, 0.94), 0.09 * s, BONE, true, -1.0, true)
 		"ladder":
 			ln.call([p.call(0.28, 0.96), p.call(0.4, 0.04)], Ink.FADED, W + 0.8)
 			ln.call([p.call(0.72, 0.96), p.call(0.6, 0.04)], Ink.FADED, W + 0.8)

@@ -148,7 +148,7 @@ func test_built_gives_the_counts_bought_exactly() -> void:
 	T.eq(st.sides[1].units, units[1], "both sides")
 	T.eq(st.size, 1.0, "size stays 1")
 	T.eq(st.sides[0].faction, "beasts", "factions")
-	T.eq(st.sides[0].hero, "", "the Beasts have no Captain")
+	T.eq(st.sides[0].hero, GameData.FACTIONS.beasts.hero, "no hero named: the faction's first now (phase 8 Part 3)")
 	T.eq(st.kind, "field", "a field battle")
 	T.ok(not st.terrain.is_empty(), "forest ground")
 	var big := [{ spearman = 900 }, { swarm = 1500 }] # more than the game's own size cap would let through
@@ -301,6 +301,7 @@ func test_army_builder_hero_type() -> void:
 	T.eq(b.make_setup(1).sides[1].hero, "cairn_lord", "a Dead hero in the setup")
 	T.eq(b.men(), 2, "both heroes count against the cap")
 	b.set_faction(0, "beasts")
-	T.ok(b.hero_button(0, "brute") == null, "the Beasts offer no hero type")
-	T.eq(b.sides[0].hero, "", "and bring none")
+	T.ok(b.hero_button(0, "brute") == null, "a troop is no hero type")
+	T.ok(b.hero_button(0, "brood_chief") != null, "the Beasts' types now too (phase 8 Part 3)")
+	T.eq(b.sides[0].hero, "brood_chief", "and bring their first")
 	b.free()

@@ -1687,6 +1687,26 @@ func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
 		for o in _cleaved(u, t):
 			if not o.dead:
 				_hit(u, o, true)
+	if not swept and not u.splash.is_empty() and t.structure:
+		_splash(u, t.pos) # phase 8 Part 3 Task 3: a boulder bursts where it lands on its mark (_engine_mark)
+
+
+## A shot with `splash` (the Rock Thrower) bursts where it lands on its structure mark: every living man of either side
+## within splash.radius of `at`, on the ground or the wall-top (or a ladder), takes splash.dmg (as an area spell:
+## Combat.spell_damage, so the ground and the live effects count, never armour). Own men near the mark are hit too:
+## friendly fire is part of it, and the thrower's own band stands out of range (its mark is reach away). Never a structure
+## (the mark itself took the blow in _hit). One `rock` event for the view.
+func _splash(u: SimUnit, at: Vector2) -> void:
+	var sp: Dictionary = u.splash
+	var r: float = sp.radius
+	var power: float = sp.dmg
+	for i in _ids_near(at, r + SPELL_EDGE):
+		if _pos[i].distance_to(at) <= r + _rad[i]:
+			var t := units[i]
+			t.hp -= Combat.spell_damage(u, t, power)
+			if t.hp <= 0.0:
+				_die(t)
+	events.append({ kind = "rock", at = at, radius = r, by = u.id, side = u.side })
 
 
 ## Up to `u.cleave` - 1 more foes for a melee blow on `t`: living, on u's level (ground, wall-top or ladder), their edge

@@ -201,3 +201,214 @@ new troops), `test_campaign_ai` (the Dead's siege workshop is now level 2 for th
 the sanctum/workshop case read level 2). `test_upkeep` needed no change once `bone_catapult.upkeep` was set to the generic
 engine 15 (the Dead pay no upkeep at all; the number is only for the stat panel and the test).
 
+## Part 3 Task 1: the horde camp (the Beasts' campaign economy)
+
+The plan file the task names, `docs/plans/phase-8-part3-beasts.md`, does not exist in the tree (only `phase-8-part1-framework.md`
+and `phase-8-part2-dead.md` do); the task text was the spec. Its Global Constraints (Part 1's: no faction-key branch outside
+`data/`, numbers in `data/`, one turn loop) and Review Focus 1 were followed.
+
+The rules are data switches, as the plan asks. `CampaignData.ECONOMY.beasts = { food = false, horde = true, meat = true }`
+(`horde` = the faction holds no towns and each army carries a camp; `meat` is its second store, read by Part 3's later
+tasks; `food = false` means it eats no bread, so nothing starves it). `CampaignData.FACTION_BUILDINGS.beasts` is the camp
+set: `den` (the core, `core = true`, a Keep's role, levels 1-3), `pens` (a Barracks' role, `promotes = true`, hires the
+brute/war_hound/horn_caller and the colossus, and promotes), `run` (a Stable's role, the centaurs), `stone_pit` (a Siege
+workshop's role, the rock thrower of Task 2) and `totem` (a Smithy's role, `armour`); every base building a camp does not
+use (keep, barracks, stable, workshop, smithy, market, farm, wall, towers, range, sanctum) is removed, so
+`buildings_of("beasts")` is the camp alone. `CampaignData.HOME.beasts` has `town = false` (Campaign.setup gives such a
+faction its army and no town), an army (`brute 60, centaur 20, war_hound 20`) and gold 300; `CAPTAIN_NAMES.beasts` names
+its leaders. `CAMP_GROWTH := 4` and `CAMP_LEVELS := [0, 20, 60]` (growth for camp level 1, 2, 3;
+`CampaignData.camp_level`). The beast troops' own `recruit` buildings moved off the stand-ins to `pens`/`run`
+(`data/game_data.gd`), the point the phase-7 comment left for phase 8.
+
+The state: an army's `camp` (`CampaignState._default_camp`) is `{level = 1, buildings = {den = 1}, growth = 0,
+encamped = false, building = {}}` for a faction whose economy has `horde`, `{}` for every other army; `from_dict` fills a
+missing `camp`, so SAVE_VERSION stays 10 (no new save file). `Campaign` gained `is_horde(faction)`, `camp_of(army)`,
+`encamp(army)` (an order: it ends the army's movement, `points = 0`, and sets `camp.encamped`; a march in `_walk` breaks
+it), `can_recruit_camp`/`recruit_camp` (a full regiment joins the army, paid in gold as a town recruit; the camp must be
+encamped, its building stand, the army have room under `ARMY_LIMIT` and the gold be there), and
+`can_build_camp`/`start_build_camp` (one building at a time, turns counted only while encamped: `_new_round` grows every
+encamped camp by `CAMP_GROWTH`, recomputes its level, and advances its building; the Den, the `core`, may be raised to the
+camp's level, every other building to the Den's level). `_hires` was factored into `_hires_in(kind, buildings, key)` so a
+town and a camp share it. `_check_over`: a faction with no town lives while any of its armies stands (Review Focus 1) and
+is out only when its last army is; the win is now the last faction alive (a horde wins as the last one standing), so a
+horde that owns no town does not hand the Humans an instant win at setup. A person's horde with no home town is out when
+its last army is, its winner the largest survivor (`_strongest`).
+
+Files beyond the task's list, each needed so a data change does not break an old case: `tests/test_recruit_buildings.gd`
+(`test_every_hired_unit_names_its_building` reads the faction's own set now, not `CampaignData.BUILDINGS`: the camp
+buildings are not in the base set), `game/presets.gd` and `game/army_builder.gd` (a quick battle can put the Beasts in the
+defender's seat at a siege, and they have no `wall`/`towers` now: the town is dropped to no wall and their price is 0,
+rather than a missing-block error).
+
+Not this task, deferred: `FACTIONS.beasts.heroes` stays empty and `campaign = false` stays, so the three hero blocks
+(`brood_chief`, `stone_seer`, `howl_mother`) and their models are not added here: adding them would break
+`test_unit_models.test_beasts_models_exist` (it counts exactly ten Beasts types and every hero needs its own `_ss.glb`)
+and `test_army_builder` ("the Beasts offer no hero type"), both wired in Task 4 with the models. The Beast `meat` store,
+raiding and burning are later Part 3 tasks; the `meat` switch is data only for now.
+
+Focused tests, each in its own run, all failed=0: `--only=horde` (new file, 8 cases: the switches and the camp set, a
+horde starts with armies only and a camp, `encamp` ends movement and a march breaks it, a camp recruits only encamped and
+at a standing building, the camp grows `CAMP_GROWTH` a turn and levels at `CAMP_LEVELS`, a horde lives while an army
+lives and is out with none, a Humans campaign gives no army a camp), `--only=campaign` 189, `--only=setup` 5,
+`--only=save` 6, plus the files the extra edits touch: `--only=recruit_buildings` 10, `--only=army_builder` 17,
+`--only=beasts` 8, `--only=faction_buildings` 4. No scripted campaign was run (the beast AI reads no horde yet: Part 5);
+the camps are exercised through the API and the round change.
+
+## Part 3 Task 2: raid, burn, meat and starving (the Beasts' plunder economy)
+
+The plan file named, `docs/plans/phase-8-part3-beasts.md`, is still not in the tree; the task text was the spec. Its
+Global Constraints (Part 1's: no faction-key branch outside `data/`, numbers in `data/`, one turn loop, SAVE_VERSION 10
+with defaults in `from_dict`) and Review Focus 2 and 3 were followed. Only the task's four files changed.
+
+The numbers are data (`CampaignData`): `RAID_REACH := 3` cells, `RAID_GOLD := 60`, `RAID_MEAT := 40`,
+`RAID_INCOME_CUT := 0.5`, `BURN_SHARE := 0.4`, `BURN_MEAT := 120`, `HORDE_EAT := 2.0` (meat per 100 men a turn),
+`HORDE_STARVE := 0.1`, `CAMP_MEAT := 60`. First guesses (design Ruling 6): Task 4 tunes them with scripted campaigns.
+
+The state: every faction now carries `meat` (0, like `bones`, for a kind whose economy has no `meat` switch; a save from
+before it fills 0 in `from_dict`); every city carries `ruin` (false) and `raided_by` (-1), both filled in `add_city` and
+in `from_dict` for an older save, so SAVE_VERSION stays 10.
+
+`Campaign` gained the plunder rules, all keyed off `CampaignData.economy(kind).get("meat")`, never the faction:
+`meat(faction)` (the store, like `bones`), `foe_town_near(cell, faction)` (the first town of another faction within
+`RAID_REACH`, -1 none) and `in_foe_land(army)` (a horde's foe land, where it raids and eats free). `raid(army)` is an
+order: the army must be a meat faction, have movement left (`points > 0`) and stand in foe land; it takes `RAID_GOLD`
+gold and `RAID_MEAT` meat, marks the town `raided_by` this turn and spends the army's movement (`points = 0`). The town's
+income falls by `RAID_INCOME_CUT` in `income` (per city, floored), and `_new_round` clears every `raided_by` after the
+round's income is paid, so the mark lasts the one turn.
+
+Town hand-off is now one function, `_claim(city, faction)`: a horde burns (`_burn`), any other faction takes
+(`_take_city`). `_burn` gives `BURN_SHARE` of the town's `city_worth` (the gold cost of every level built, a new helper)
+as gold and `BURN_MEAT` meat, then leaves it a neutral ruin: `owner = -1`, `ruin = true`, buildings, slots, gate,
+garrison and siege gone. A ruin burnt again (a horde entering it) yields nothing (`first` gate) and stays a ruin, so a
+horde never holds a town (Review Focus 3); any other faction entering it through `_claim` takes it, `_take_city` clears
+`ruin`, and it can be rebuilt from the keep up. The three former `_take_city` sites (`_walk` on entering an empty town,
+`_siege_round` when an undefended town falls, `apply_result` on a won assault) now call `_claim`.
+
+Feeding: `_eat(faction)` runs each round for a meat faction after income, bones and refill. An army in foe land eats
+free; every other army costs `HORDE_EAT` meat per 100 men (the faction's hungry armies together). With the meat in store
+it is spent; without it the store goes to 0 and every hungry army loses `HORDE_STARVE` of each troop type, rounded up
+but clamped to `men - 1`, so a stack of more than one man always keeps at least one and one starve tick can never wipe an
+army (Review Focus 2). `_camp_loot` adds `CAMP_MEAT` to a meat faction that beats a camp (the result line "Meat: +n").
+
+Focused tests, each in its own run, all failed=0: `--only=horde` 15 (the eight Part 3 Task 1 cases plus seven of this
+task: a raid only in foe land and it ends the army's turn, a raid cuts the foe town's income by `RAID_INCOME_CUT` and the
+mark clears with the round, `_burn` makes a ruin (owner -1, buildings, garrison and gate gone, `BURN_SHARE` of the worth
+and `BURN_MEAT`), a ruin stays nobody's under a horde but another faction takes and rebuilds it, a horde in foe land eats
+free while one at home with no meat starves but is never wiped, and a beaten camp gives `CAMP_MEAT`), `--only=camp` 198
+(the campaign, camps and siege files), `--only=campaign` 189, `--only=upkeep` 17, plus `--only=save` 6 (the new faction
+and city fields default in `from_dict`), `--only=camps` 9, `--only=bones` 15 and `--only=siege` 121. No scripted campaign
+was run: the computer's horde still raids, burns and feeds nothing on its own (Task 4 reads the rules).
+
+Not this task, for Task 4: the map and city screens show no Raid/Encamp button, no meat in the top bar and no ruin look
+yet; `CampaignAI` does not encamp, raid or burn; and a fresh horde starts with 0 meat, so at home it starves on turn 1 and
+must march to foe land or raid (a start-meat number is the thing to add here if the owner wants a gentler opening).
+
+## Part 3 Task 3: beast sieges (the Colossus on gates, the rock thrower)
+
+The plan file the task names, `docs/plans/phase-8-part3-beasts.md`, is still not in the tree; the task text was the spec.
+Its Global Constraints (Part 1's: no faction-key branch outside `data/`, numbers in `data/`, one turn loop) and Review
+Focus 4 and 5 were followed.
+
+Numbers (`data/game_data.gd`): the Horned Colossus gained `gate_mult = 52.0`; a new `rock_thrower` (Beasts, `cls = siege`,
+`sub = "engine"`, `engine`, `breaks_walls`, `hp` 220, `dmg` 5000 on a structure, `reach` 120 as the Mangonel's, `splash =
+{ radius = 6.0, dmg = 180.0 }`, `attack_time` 8, `speed` 3, `cost` 260, `recruit = { building = "stone_pit", level = 1 }`),
+added to `FACTIONS.beasts.recruits` with the colossus. The Colossus's charge blow on the gate is a large one-off (charge
+2.5, x64.75 with BATTLE_PACE), so `gate_mult` was picked for the total time, not the sustained rate: 52 gives 180.4 s for a
+level 1 gate, inside the ram's measured 150 to 210 s (the ram's own 193.6 s in the same run). Matching the ram's dps alone
+(78) broke the gate in 90 s, twice as fast.
+
+The sim (`sim/battle_sim.gd`, `sim/sim_unit.gd`): `SimUnit.splash` (`{}` for every troop but the rock thrower) and, at the
+end of `_hit`, where a shooting engine's blow lands on its structure mark (`_engine_mark`'s section, tower or gate), a unit
+with a non-empty `splash` calls the new `_splash(u, t.pos)`: every living man of either side whose edge is within
+`splash.radius` of the landing point, ground, wall-top or ladder alike (`_ids_near`), takes `splash.dmg` through
+`Combat.spell_damage` (as an area spell: the ground and the live effects count, never armour; own men near the mark are hit
+too, so friendly fire is part of it). One `rock` event `{at, radius, by, side}` per shot for the view. The thrower's own
+band stands out of range (its mark is its reach away), which `test_splash_spares_the_thrower` checks (Review Focus 4). The
+thrower's `dmg` matches the Mangonel's (5000), so it breaks a level 1 section in the same 176.8 s.
+
+`campaign/auto_resolve.gd`: `_rams` now counts only melee engines that break walls (`reach < RANGED_REACH`), so the
+shooting, wall-breaking rock thrower is not double-counted as a ram and a Mangonel; `_mangonels` (engines that shoot)
+counts it, so it takes `AUTO_MANGONEL_WALL` of the wall's worth and a computer horde siege does not stall (Review Focus 5).
+Both read the fields (`engine`, `breaks_walls`, `reach`), never the key.
+
+The view (`view/battle_view.gd`): the `rock` event draws a one-shot dust burst where the boulder lands, reusing the
+Mangonel's shot tracer mesh (the same boulder, drawn as the shot's line) when it exists, else a small sphere made once and
+reused; the burst frees itself on its `finished` signal (not `get_tree().create_timer`, which is null when `_show_rock`
+runs before the view is in a tree — the dev shot script syncs from `_initialize`).
+
+Files beyond the task's list, each needed so the task's own checks pass: `ui/unit_icons.gd` gained an `engine_rock` icon
+(a frame and arm hurling a horned boulder; `InkIcons.has` fails without it and `--only=siege` runs `test_map_siege`, whose
+`test_every_unit_has_an_icon` walks every troop), and `tests/render_battle_shot.gd` gained `--rocks=N` (N rock throwers on
+the siege attacker, as `--mangonels`) and `--rock` (step on until the first boulder lands and look at its dust burst).
+
+Focused tests, each in its own run: `--only=rock` (new file, 8 cases: the block, a rock thrower breaks a wall section
+with `rock` events, the splash hurts the men on the wall-top, it hits both sides, it spares the thrower's own band at
+range, the Colossus breaks the gate in a ram's time, auto-resolve counts it like a Mangonel and not a ram, the same seed
+gives the same `state_hash`) passed 8; `--only=breach` 17, `--only=towers` 19, `--only=auto` 18, `--only=map_siege` 16,
+all failed=0, and `--only=siege` 121. (An earlier `--only=siege` run failed only
+`test_siege.gd::test_step_cost_siege_2000`, 16.1 ms against its 16.0 bar; it is load-bound, not this change: with the
+`_splash` call disabled by hand the same test measured 16.96 ms under a load average near 9 (other agent runs active), and
+the siege preset has no splash unit; a later run under lighter load passed at 15.5 ms.) One scripted siege battle,
+`tests/scripted_battle.gd -- --preset=siege` (winner 0 at 133.1 s, no SCRIPT ERROR), ran clean; the preset's armies are
+fixed (Humans against the Dead) and the script has no builder flag, so a Beasts attacker is not possible there — the Beasts
+attack is exercised in `tests/test_rock_thrower.gd` and in the shot below.
+
+The shot, `build/shots/p8p3_rock_siege.png` (xvfb, `render_battle_shot.gd --preset=siege --rocks=2 --rock --watch
+--towers=0 --seconds=15 --distance=55`): two boulders land on the wall at (176, 70.5) with their dust bursts and the two
+tracer lines, the camera on the landing point. What could not be finished here: the rock thrower has no model yet
+(`assets/models/rock_thrower_ss.glb`), so the two throwers themselves are invisible in the shot and `UnitRenderer` logs
+"no model mesh for unit key 'rock_thrower'"; the model is Task 4 (`tools/blender/units.py`). The icon is drawn (above).
+
+Not this task, for Task 4: `tests/test_beasts.gd` still asserts the old roster (exactly ten Beasts types, `f.recruits`
+without the rock thrower, no Beasts troop of `cls == "siege"`), so it fails until the Beasts' hero and model work updates
+it; the Beasts' `campaign = false` stays, so they are not yet a campaign faction and the computer does not yet build or
+use a rock thrower.
+
+## Part 3 Task 4: content, screens and the Beasts made playable
+
+The plan file named, `docs/plans/phase-8-part3-beasts.md`, is still not in the tree; the task text was the spec. Its
+Global Constraints (Part 1's: no faction-key branch outside `data/`, numbers in `data/`, one turn loop, SAVE_VERSION 10
+with defaults in `from_dict`) held. A previous run had stopped mid-task (commit `wip: Beast heroes and icons`): it had
+added the three hero blocks and their ink icons, removed `FACTIONS.beasts.campaign`, and left a parse error in
+`ui/unit_icons.gd` (`_giant` called with the new `d` parameter but declared without it) that broke every screen; fixed
+here. The rest is this task.
+
+**Heroes and models.** `GameData.UNITS` gains `brood_chief` (cav, war_horn), `stone_seer` (inf, hold_the_line) and
+`howl_mother` (inf, war_cry), their `skill_weights` from the existing HERO_SKILLS, and `FACTIONS.beasts.heroes` lists
+them with `brood_chief` first. `tools/blender/units.py` gains the four models (a `boulder` helper and a `stone` material
+for the Beast palette): a hulking horned rock thrower with a stone overhead and a sling of spares, a centaur Brood Chief
+with a boar-hide and a torn banner, a hoof-legged Stone Seer with a stone-crowned staff, and a Howl Mother with a
+wolf-hide cloak and a bone cleaver. Built with the documented two runs (`--only ...` then `--single-surface`) and
+`godot --headless --path . --import`.
+
+**The screens.** `ui/city_screen.gd` gained a camp mode (`open_camp`/`is_camp`): the town paths are untouched (a camp
+builds its own rows from `_building_set()` and hires its own troops), all through one set of dispatch helpers
+(`_can_build` / `_do_build` / `_can_recruit` / `_do_recruit`, and `_ct`), so no rule branches on the faction key. `ui/map_screen.gd`
+gained Encamp, Raid and Open camp plates for an own horde army and a meat line in the top bar for a meat faction (a new
+`meat` ink icon in `ui/ink_icons.gd`); `game/campaign_scene.gd` wires `camp_opened` to `CityScreen.open_camp`.
+`view/map_view.gd` draws an encamped army's camp (a ring of tents and a bone-skulled totem) and a burned town as a ruin.
+`ui/campaign_help.gd` gives a horde faction its own help page (built from the data: the camp set, RAID_*, BURN_*,
+HORDE_EAT, HORDE_STARVE). Numbers and the Encamp / Raid / Open camp buttons are in `docs/decisions.md`.
+
+**The computer horde.** `CampaignAI._horde_turn` runs when `CampaignData.economy(kind).horde` (never the faction key):
+each army marches at a known target within `HORDE_NEAR` (2 turns; a town it beats is burned on the way in), else raids
+the foe land it knows (`_horde_raid`, gated on a town it has seen: the fog holds), else marches for foe land while its
+meat is under `HORDE_MEAT_LOW` (80), else encamps and builds/hires in its camp (`_horde_build` / `_horde_recruit` /
+`_camp_wants`). `HORDE_NEAR` is new in `data/campaign_data.gd` (`HORDE_MEAT_LOW` was the previous run's).
+
+**Tests updated for the new content**, each with the reason in place: `test_beasts.gd` (the roster is fourteen types,
+`campaign` true, the rock thrower in the hired list, the class check allows the siege engine; the campaign-faction
+case names the Beasts now, not the Cult), `test_unit_models.gd` (fourteen Beasts models), `test_army_builder.gd` (the
+Beasts offer their three heroes now), `test_horde.gd` (`test_humans_unchanged`: only a horde army carries a camp, since
+a generated map may now hold a Beasts rival). New `tests/test_ai_horde.gd`: `test_ai_horde_recruits` (a far cell so
+there is nothing to march at: the camp raises the Pens and hires within 20 turns), `test_ai_horde_raids_seen_towns_only`
+(no raid on a town it has never seen, a raid on RAID_GOLD/RAID_MEAT once it has), `test_ai_horde_burns_a_town` (an
+undefended neutral town becomes a ruin).
+
+Focused tests, each in its own run (see the report for the exact lines). **Not** run here (the task's memory rules: one
+suite at a time; another run was active): the full self-check, which Task 5 runs.
+
+What could not be finished in Task 3 and is done here: the rock thrower's model (the Task 3 shot drew it invisible and
+`UnitRenderer` logged "no model mesh for unit key 'rock_thrower'").
+
+

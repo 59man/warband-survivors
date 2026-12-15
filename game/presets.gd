@@ -203,14 +203,19 @@ static func built(sides: Array[Dictionary], ground: String, siege: Dictionary, s
 	if ground == "siege":
 		var wall: int = siege.get("wall", 0)
 		var defender_kind: String = st.sides[1].faction
-		var gate_hp: float = CampaignData.building(defender_kind, "wall").gate_hp[wall]
+		var wall_block: Dictionary = CampaignData.building(defender_kind, "wall")
+		var tower_block: Dictionary = CampaignData.building(defender_kind, "towers")
+		if not wall_block.has("gate_hp"): # a faction with no wall holds its ground in the open (the Beasts)
+			wall = 0
+		var gate_hp: float = wall_block.gate_hp[wall] if wall > 0 else 0.0
+		var towers: int = siege.get("towers", 0) if tower_block.has("count") else 0
 		st.arena = BattleSetup.arena_for(st.total_units())
 		st.add_city(
 			CityLayouts.BY_SIZE.town,
 			1,
 			wall,
 			gate_hp,
-			CampaignData.building(defender_kind, "towers").count[siege.get("towers", 0)],
+			tower_block.count[towers] if towers > 0 else 0,
 			CityLayouts.DEFAULT_STANDING,
 			defender_kind,
 		)

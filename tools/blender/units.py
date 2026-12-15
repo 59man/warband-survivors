@@ -2202,7 +2202,7 @@ def martyr_ram(m):
             arm(m, L, (.26, -.40, 1.06), "sallow", "bone", "skin", r=.05)
 
 
-NO_VARIANTS = ("hero", "marshal", "ranger", "cairn_lord", "pale_herald", "grave_warden", "ram", "martyr_ram", "mangonel", "bone_catapult", "centaur_bow")  # one look only: the Captain, engines (their crew are tiny), a horned half-man
+NO_VARIANTS = ("hero", "marshal", "ranger", "cairn_lord", "pale_herald", "grave_warden", "brood_chief", "stone_seer", "howl_mother", "ram", "martyr_ram", "mangonel", "bone_catapult", "rock_thrower", "centaur_bow")  # one look only: the Captain, the heroes, engines (their crew are tiny), a horned half-man
 
 
 def write_variants(keys, n):
@@ -2274,6 +2274,7 @@ PALETTE.update({
     "fur_pale": ("#9a8764", 1.0, 0.0),  # dun belly and patches
     "horn": ("#a99b78", 0.8, 0.0),      # old yellowed horn and hoof, a shade darker than bone
     "briar": ("#55662f", 1.0, 0.0),     # thorned bark of the Bramblehide
+    "stone": ("#726b60", 1.0, 0.0),     # grey rough rock of the Beasts' boulders (phase 8 Part 3 Task 4)
 })
 TROT = [(.17, -.95, .30), (-.17, -.40, .10), (.17, 1.15, .28), (-.17, .85, .10)]  # hoof tops: a striding horse body
 
@@ -2786,6 +2787,103 @@ def grave_warden(m):
     shield_round(m, (.36, -.40, 1.10), r=.30, face="team", yaw=-.25, boss="steel")
     hr = arm(m, R, (-.22, -.30, 1.10), "mail", "mail", "leather", r=.06, hint=(-.4, .5, -1))
     polearm(m, hr, V((.05, -.35, .93)), back=.8, front=1.5, head="halberd")
+
+
+# ---------------- The Beasts' heroes and siege engine (phase 8 Part 3 Task 4)
+def boulder(m, c, r=.16):
+    """A rough grey rock at centre c: a chipped blob with a couple of flinty facets and grit. Returns c."""
+    m.blob(V(c), (r, r * .92, r * .88), "stone", n=6)
+    for k in range(3):
+        a = k * 2.1
+        p = V(c) + V((cos(a) * r * .7, sin(a) * r * .55, r * .45))
+        m.limb(p, p + V((cos(a) * r * .5, sin(a) * r * .35, r * .3)), r * .3, 0, "grey", n=4)
+    return c
+
+
+@unit("rock_thrower", "Rock Thrower", "enemy")
+def rock_thrower(m):
+    m.scale = FOOT * 1.16
+    # a hulking horned brute that hurls boulders: a stone held overhead and a spare in the sling at its hip, hide harness,
+    # bone spurs down the back (design D: it breaks walls and the burst hurts the men near where the rock lands)
+    hoof_legs(m, "pelt", stance=.26, fy=(-.18, .14), r=.11)
+    beast_torso(m, ["hide", "pelt", "hide"], bulk=1.42, lean=.16, d=.16)
+    skirt(m, "pelt", 1.02, .52, .19, .14, flare=1.4, jit=(0, .09, .02, .13, .06, .11))
+    belt(m, "leather", w=.44, d=.29)
+    m.blob((0, .06, 1.54), (.30, .19, .15), "pelt", n=6)  # shoulder hump
+    skirt(m, "team", 1.66, 1.14, .28, .20, cy=-.04, flare=1.45, mud=None, jit=(0, .1, .02, .12, .0, .08, .1, .03))
+    beast_head(m, 1.60, y=-.22, s=1.25, mat_="hide", snout=.12, tusks=True, horns=(.30, .16, .34))
+    thorns(m, [(x, .16, z) for x in (-.20, 0, .20) for z in (1.18, 1.40)], (0, 1, .5), .17, .03)  # bone spurs down the back
+    m.blob((.32, -.10, .92), (.13, .11, .10), "leather", n=5)  # the sling of spare stones
+    for k in range(3):
+        boulder(m, (.33 + .02 * k, -.12 + .02 * (k % 2), .93), .05)
+    hand = barm(m, R, (-.30, -.34, 1.74), lean=.16, r=.085, l=(.36, .34), sw=.34)
+    boulder(m, V(hand) + V((0, -.02, .13)), .17)
+    hl = barm(m, L, (.34, .16, 1.54), lean=.16, r=.085, l=(.36, .34), sw=.34, hint=(0, .5, .2))
+    boulder(m, V(hl), .13)
+
+
+@unit("brood_chief", "Brood Chief", "enemy")
+def brood_chief(m):
+    m.scale = 1.12
+    # the warband's chief: a scarred centaur with a boar-hide over the shoulders, a bone-bladed glaive and a torn team banner
+    centaur_body(m, "hide", "pelt", feet=GALLOP)
+    barrel_cloth(m, "team", .78, -.20, k=1.12, steps=5, drops=(.03, .18, .06, .22, .10))
+    for k in range(2):  # war-trophies strung along the flank
+        m.limb((.34, .30 + .24 * k, 1.32), (.37, .30 + .24 * k, 1.06), .012, .012, "leather", n=3)
+        m.blob((.37, .30 + .24 * k, 1.04), .045, "bone", n=5)
+    with m.at((0, -.64, .56)):
+        beast_torso(m, ["pelt", "hide", "pelt"], bulk=1.34, lean=.06, d=.16)
+        skirt(m, "team", 1.56, 1.18, .24, .17, flare=1.5, mud=None, jit=(0, .09, .02, .11, .04, .1, .0, .07))
+        for sx in (L, R):
+            m.blob((sx * .40, -.04, 1.50), (.18, .16, .12), "hide", n=6)
+        beast_head(m, 1.62, y=-.05, s=1.15, mat_="skin", snout=.11, tusks=True, horns=(.20, .18, .24))
+        m.limb((0, -.13, 1.48), (0, -.15, 1.30), .04, 0, "pelt", n=4)  # beard
+        arm(m, L, (.34, -.36, 1.30), "pelt", "hide", "horn", r=.062, hint=(0, .3, -1), sw=.30)
+        hand = arm(m, R, (-.34, -.30, 1.52), "pelt", "hide", "horn", r=.062, hint=(-.3, .6, -.3), sw=.30)
+        bone_spear(m, hand, V((0, -.7, .9)), back=1.0, front=2.0, head=.36, pennant=False)  # a bone-bladed glaive
+        m.limb((.16, .28, .98), (.16, .28, 2.70), .028, .02, "wood", n=5)  # the torn team war-banner
+        m.plate([(0, 0), (.70, -.06), (.52, -.36), (.68, -.70), (0, -.74)], .02, "team", X((.16, .28, 2.68)) @ RZ)
+
+
+@unit("stone_seer", "Stone Seer", "enemy")
+def stone_seer(m):
+    m.scale = FOOT
+    # a brooding beast-shaman: a heavy hide robe, a horned head, a staff crowned with a hurled stone and a second stone at
+    # the belt (design D: it lends the rock throwers their reach)
+    hoof_legs(m, "pelt", stance=.16, fy=(-.10, .10), r=.078)
+    torso(m, ["hide", "hide", "pelt"], bulk=1.06)
+    skirt(m, "pelt", 1.04, .34, .19, .15, flare=1.5, jit=(0, .1, .02, .12, .05, .09, .11, .03))
+    skirt(m, "team", 1.56, 1.10, .23, .16, flare=1.55, mud=None, jit=(0, .08, .02, .1, .0, .06, .09, .03))
+    belt(m, "leather", w=.34, d=.24)
+    beast_head(m, 1.62, y=-.02, s=1.05, mat_="hide", snout=.10, horns=(.18, .24, -.16))
+    m.limb((0, -.11, 1.50), (0, -.13, 1.32), .04, 0, "pelt", n=4)  # beard
+    barm(m, L, (.30, -.36, 1.12), r=.05, sleeve="hide", hint=(0, .3, -1), sw=.26, sz=1.40)
+    hand = barm(m, R, (-.28, -.40, 1.34), r=.05, sleeve="hide", sw=.26, sz=1.40)
+    d = V((0, -.30, 1)).normalized()
+    m.limb(V(hand) - d * 1.0, V(hand) + d * .95, .026, .022, "wood", n=5)  # the staff
+    boulder(m, V(hand) + d * 1.06, .14)
+    m.limb((.30, -.12, .98), (.30, -.14, .78), .01, .01, "leather", n=3)
+    boulder(m, (.30, -.14, .73), .07)
+
+
+@unit("howl_mother", "Howl Mother", "enemy")
+def howl_mother(m):
+    m.scale = FOOT * 1.02
+    # the pack's matriarch: a heavy pelted beast with a great curling horn, a pale wolf-hide cloak and a bone cleaver
+    hoof_legs(m, "pelt", stance=.17, fy=(-.11, .11), r=.082)
+    beast_torso(m, ["pelt", "fur_pale", "pelt"], bulk=1.18, lean=.08)
+    skirt(m, "pelt", 1.04, .50, .18, .14, flare=1.38, jit=(0, .09, .02, .12, .05, .1))
+    belt(m, "leather", w=.40, d=.27)
+    skirt(m, "fur_pale", 1.60, 1.06, .26, .19, cy=.02, flare=1.5, mud=None, jit=(0, .1, .03, .14, .06, .12, .0, .08))  # wolf cloak
+    beast_head(m, 1.60, y=-.04, s=1.1, mat_="hide", snout=.11, tusks=True, horns=(.30, .10, .10))
+    for sx in (L, R):  # team wraps on the horn roots
+        m.limb((sx * .10, -.06, 1.68), (sx * .16, -.06, 1.74), .04, .034, "team", n=5)
+    hand = barm(m, R, (-.30, -.34, 1.26), lean=.08, r=.078)
+    d = V((0, -.3, 1)).normalized()
+    m.limb(V(hand) - d * .26, V(hand) + d * .70, .028, .028, "wood", n=5)  # a heavy bone cleaver
+    m.plate([(0, .10), (.05, .28), (.32, .34), (.40, .06), (.34, -.24), (.05, -.20), (0, -.08)], .03, "bone",
+            X(V(hand) + d * .60) @ Matrix.Rotation(rad(-10), 4, "X"))
+    barm(m, L, (.32, -.28, 1.02), lean=.08, r=.078, hint=(0, .3, -1))
 
 
 main()

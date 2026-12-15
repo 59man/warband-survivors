@@ -86,13 +86,14 @@ func test_new_building_pictures_exist():
 		T.ok(ResourceLoader.exists("res://assets/ui/buildings/%s.png" % n), "picture %s" % n)
 
 
-## The Beasts' ten models (phase 7 Task 13b), now read from their GameData.UNITS blocks (Task 13).
+## The Beasts' fourteen models (phase 7 Task 13b, the rock thrower and three heroes phase 8 Part 3 Task 4), read from their
+## GameData.UNITS blocks (Task 13).
 func test_beasts_models_exist():
 	var keys: Array[String] = []
 	for key: String in GameData.UNITS:
 		if GameData.UNITS[key].get("faction", "") == "beasts":
 			keys.append(key)
-	T.eq(keys.size(), 10, "ten Beasts types")
+	T.eq(keys.size(), 14, "fourteen Beasts types")
 	for key in keys:
 		T.ok(ResourceLoader.exists("res://assets/models/%s.glb" % key), "%s.glb" % key)
 		var mi := _mesh_of(key)

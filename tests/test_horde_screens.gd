@@ -1,0 +1,76 @@
+extends RefCounted
+## Phase 8 Part 3 Task 4: the horde's screens. The map shows the Encamp / Raid / Open camp plates only for the person's
+## own horde army, and the camp screen (CityScreen.open_camp) reads the camp, never a town.
+
+var tree: SceneTree
+var vp: SubViewport
+
+
+func needs_tree() -> bool:
+	return true
+
+
+func setup() -> void:
+	Controls.ensure()
+	vp = SubViewport.new()
+	vp.size = Vector2i(1280, 800)
+	tree.root.add_child(vp)
+
+
+func teardown() -> void:
+	vp.free()
+
+
+## A campaign with a person's Beasts and a computer's Humans.
+func _campaign() -> Campaign:
+	var plan: Array[Dictionary] = [
+		{ key = "beasts", controller = "human", hero = "" },
+		{ key = "humans", controller = "ai", hero = "" },
+	]
+	return Campaign.from_state(Campaign.setup(1, "small", plan, "normal"))
+
+
+func _army_of(c: Campaign, faction: int) -> int:
+	for a: Dictionary in c.state.armies:
+		if a.faction == faction:
+			return a.id
+	return -1
+
+
+func test_horde_plates_only_for_own_horde_army() -> void:
+	var c := _campaign()
+	var m := MapScreen.new()
+	vp.add_child(m)
+	m.size = Vector2(1280, 800)
+	m.open(c)
+	m.select_army(_army_of(c, 0))
+	m.refresh()
+	T.ok(m._encamp.visible and m._raid.visible and m._open_camp.visible, "the person's horde army shows the plates")
+	m.select_army(_army_of(c, 1))
+	m.refresh()
+	T.ok(not m._encamp.visible and not m._raid.visible, "a foe's army shows none")
+
+
+func test_camp_screen_reads_the_camp() -> void:
+	var c := _campaign()
+	var id := _army_of(c, 0)
+	c.encamp(id)
+	c.state.factions[0].gold = 5000
+	var s := CityScreen.new()
+	vp.add_child(s)
+	s.open_camp(c, id)
+	T.ok(s.is_camp(), "the screen shows a camp")
+	s.open_panel()
+	T.ok(not s.panel_open, "a camp has no town panel to open")
+	T.eq(s._can_build("pens"), c.can_build_camp(id, "pens"), "the rows ask the camp what it may build")
+	T.eq(s._can_build("pens"), "", "an encamped camp with gold may build its pens")
+	c.camp_of(id).buildings.pens = 1 # the next pens level waits on the den
+	s.refresh()
+	T.ok(c.can_build_camp(id, "pens").begins_with("Needs"), "pens level 2 needs the den")
+	var locks := 0
+	for key: String in s._rows:
+		var why := c.can_build_camp(id, key)
+		var lock := (s._rows[key] as Control).find_child("Lock", true, false) as Control
+		T.eq(lock.visible, why.begins_with("Needs"), "the %s row's lock follows the camp (%s)" % [key, why])
+		locks += int(lock.visible)
+	T.ok(locks > 0 and locks < s._rows.size(), "some rows are locked, not all")

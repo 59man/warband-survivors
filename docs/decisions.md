@@ -215,6 +215,7 @@ Mouse/keyboard-only controls added since:
 - Pan and zoom of a generated map, phase 6 Task 10 (2026-11-24): the wheel zooms about the pointer, a drag on empty map (left or middle button) pans. Mouse only; the pad has no pointer. What the pad keeps: moving the cursor to a place brings it into the frame (the D-pad already works on a generated map); phase 11 needs a pad zoom (shoulder buttons) and a pan (right stick) for the overview.
 - `campaign_help` (H, or the Help button): the campaign help page on the map and town screens (2026-11-16).
 - Map side panel, phase B (2026-11-16): the Assault and Sally out buttons are mouse-only panel buttons (no key, no focus); a pad path needs them reachable from the map cursor. The panel's icon rows only have tooltips (a mouse hover), which a pad cannot show.
+- Encamp, Raid and Open camp, phase 8 Part 3 Task 4 (2026-12-15): the horde's three panel buttons on the map (Encamp grows the camp, Raid takes from the foe land, Open camp opens the camp screen) are mouse-only, like Assault and Sally out beside them; phase 11 needs them reachable from the map cursor.
 - Right-drag lines (2026-11-16): a right drag from a to b holds the selection along the line in battle and places it
   there in deployment. Right-click placement in deployment, selecting and the Start button are mouse-only too (a pad
   path needs a crosshair line: two points).
@@ -1111,3 +1112,40 @@ Plan `docs/plans/phase-8-part2-dead.md`, notes `docs/plans/phase-8-notes.md`.
   ROSTER 3/8 0.244 (phase D2: 5/8 0.304), MANGONEL 3/4 0.218, AUTO_LOSER loser_err 0.507 (fought 0.190, calculated
   0.696). Phase A had SIEGE 21/24 and LOSER 0.128: the drift is older than phase 8 and grew with it. A re-fit with
   `tests/auto_resolve_fit.gd` that also counts fear and raising is added to Part 5 (open).
+
+## Phase 8 Part 3: the Beasts, a horde (2026-12-15)
+
+Design `docs/plans/phase-8-factions-design.md` section D; the plan Task 4 worked from is written in
+`docs/plans/phase-8-part3-beasts.md` as the code was built, notes in `docs/plans/phase-8-notes.md`. The Beasts are a
+campaign faction now (`FACTIONS.beasts.campaign = false` removed, `heroes = [brood_chief, stone_seer, howl_mother]`); the
+Cult still waits for its part. Its economy is data (`ECONOMY.beasts = { food = false, horde = true, meat = true }`), read
+by shared code; no rule branches on the faction key.
+
+**The horde (Task 1-2).** No towns: every army carries a camp (`army.camp = {level, buildings, growth, encamped,
+building}`, `Campaign.encamp`), which grows `CAMP_GROWTH` 4 a turn while encamped and levels at `CAMP_LEVELS` [0, 20, 60].
+Its buildings (`FACTION_BUILDINGS.beasts`): `den` (core, `keep` role, levels 0/300/600 cost, 0/3/4 turns), `pens` (hires
+and promotes, 150/300/500, 2/3/4), `run` (centaurs, 150/300, 2/3), `stone_pit` (200 -> 400, the rock thrower at level
+2), `totem` (armour 200/400, 3/4). Plunder: `RAID_REACH` 3 cells, `RAID_GOLD` 60, `RAID_MEAT` 40, `RAID_INCOME_CUT` 0.5, a
+beaten town burns for `BURN_SHARE` 0.4 of its worth and `BURN_MEAT` 120 and becomes a neutral ruin; `HORDE_EAT` 2 meat
+per 100 men a turn in its own land (free in foe land), `HORDE_STARVE` 0.1 of each troop type a turn with no meat (never
+its last man), `CAMP_MEAT` 60 from a beaten camp. All first guesses (design Ruling 6): the focused shots and the
+scripted campaigns below are the evidence they hold, not a balance judgement.
+
+**Sieges (Task 3).** The Horned Colossus `gate_mult` 52 breaks a level-1 gate in about a ram's time; the new rock thrower
+(`cls = siege`, `engine`, `breaks_walls`, reach 120, `dmg` 5000 on a structure, `splash = {radius = 6, dmg = 180}`, cost
+260, hired at the `stone_pit`) breaks wall sections and towers and its burst hurts every man of either side within 6 m of
+where it lands. Auto-resolve counts it like a Mangonel for walls.
+
+**The computer horde (Task 4).** `CampaignAI._horde_turn` runs when `economy(kind).horde`: each army marches at a known
+target within `HORDE_NEAR` 2 turns (in and burning a town it beats), else raids the foe land it knows, else marches for
+foe land while its meat is under `HORDE_MEAT_LOW` 80, else encamps to grow, build and hire. Fog holds: it targets and
+raids only what it has seen. **Screens:** the map's side panel gains Encamp, Raid and Open camp for an own horde army and
+a meat line in its top bar; the town screen opens on the camp (`CityScreen.open_camp`, its own buildings and recruits,
+no wall or towers); an encamped army draws tents and a totem on the 3D map, a burned town a ruin. The Encamp / Raid /
+Open camp buttons are mouse-only, listed under "Gamepad deferred to phase 11".
+
+**Review round (2026-12-15).** A horde beaten in the field has no town to fall back to: it stays on its cell with no
+moves left (`Campaign._retreat`, `_rally_node` returns -1). A ruin is not foe land: nothing to raid or eat free there,
+and its gate is not repaired. Encamping drops a standing march order, and only a step actually taken (or a battle)
+breaks the camp's stay, not an order the army has no moves for. The self-check runs one scripted campaign with the bot
+playing the Beasts (small map).

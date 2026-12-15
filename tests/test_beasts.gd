@@ -1,19 +1,24 @@
 extends RefCounted
 ## Phase 7 Task 13 (Ruling 1b): the Beasts (The Briarhorn Kin). Their roster as data, mounted shooters (a `cav` troop with
 ## a ranged weapon shoots as a shooter and rides as cavalry), `cleave` (a blow hits up to N foes in front), the Horn-Caller's
-## war horn, the computer's centaurs skirmishing from the start, and `campaign = false` (quick battles only until phase 8).
+## war horn, the computer's centaurs skirmishing from the start. Phase 8 Part 3 Task 4 made them a campaign faction (a
+## horde) and gave them three heroes and their siege engine, the rock thrower.
 
 const KEYS := [
 	"brute",
 	"gorehorn",
 	"bramblehide",
 	"colossus",
+	"rock_thrower",
 	"centaur",
 	"centaur_lancer",
 	"centaur_bow",
 	"stampede_lord",
 	"war_hound",
 	"horn_caller",
+	"brood_chief",
+	"stone_seer",
+	"howl_mother",
 ]
 
 
@@ -37,11 +42,11 @@ func _run(s: BattleSim, t: float) -> void:
 func test_the_roster_is_data() -> void:
 	var f: Dictionary = GameData.FACTIONS.beasts
 	T.eq(f.name, "The Briarhorn Kin", "name")
-	T.eq(f.campaign, false, "quick battles only until phase 8")
+	T.eq(f.get("campaign", true), true, "a campaign faction now (phase 8 Part 3 Task 4)")
 	T.eq(
 		f.recruits,
-		[["brute", "war_hound"], ["centaur"], ["horn_caller"], ["colossus"]],
-		"hired lists (Ruling 1b)",
+		[["brute", "war_hound"], ["centaur"], ["horn_caller"], ["colossus", "rock_thrower"]],
+		"hired lists (Ruling 1b, the rock thrower phase 8 Part 3 Task 3)",
 	)
 	var mine: Array[String] = []
 	for k: String in GameData.UNITS:
@@ -51,14 +56,14 @@ func test_the_roster_is_data() -> void:
 	var want: Array[String] = []
 	want.assign(KEYS)
 	want.sort()
-	T.eq(mine, want, "the ten types")
+	T.eq(mine, want, "the fourteen types")
 	for k: String in KEYS:
 		var d: Dictionary = GameData.UNITS[k]
 		T.ok(
 			not d.has("spell") or k == "horn_caller",
 			"%s: no mages (the Horn-Caller is no mage)" % k,
 		)
-		T.ok(d.cls != "mage" and d.cls != "siege", "%s: no mage or siege class" % k)
+		T.ok(d.cls != "mage", "%s: no mage class (the rock thrower is the Beasts' one siege engine)" % k)
 
 
 func test_promotion_lists_resolve() -> void:
@@ -218,8 +223,9 @@ func test_the_computers_centaurs_shoot_first() -> void:
 	)
 
 
-func test_no_campaign_holds_a_faction_without_campaign() -> void:
-	T.ok(not ("beasts" in GameData.campaign_factions()), "the Beasts are not a campaign faction")
+func test_the_beasts_are_a_campaign_faction_now() -> void:
+	T.ok("beasts" in GameData.campaign_factions(), "the Beasts may be in a campaign (phase 8 Part 3 Task 4)")
+	T.ok(not ("cult" in GameData.campaign_factions()), "the Cult still waits for its own part")
 	T.ok(
 		"humans" in GameData.campaign_factions() and "dead" in GameData.campaign_factions(),
 		"the two are",

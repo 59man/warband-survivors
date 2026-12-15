@@ -38,12 +38,13 @@ func _counts(regs: Array) -> Dictionary:
 
 func test_every_hired_unit_names_its_building() -> void:
 	for f in GameData.FACTIONS:
+		var set := CampaignData.buildings_of(f) # the faction's own set: the Beasts hire at their camp buildings (phase 8 Part 3)
 		for tier: Array in GameData.FACTIONS[f].recruits:
 			for k: String in tier:
 				var r: Dictionary = GameData.UNITS[k].get("recruit", { })
-				T.ok(CampaignData.BUILDINGS.has(r.get("building", "")), k + " has a building")
+				T.ok(set.has(r.get("building", "")), k + " has a building")
 				T.ok(
-					r.get("level", 0) <= CampaignData.BUILDINGS[r.building].levels.size(),
+					r.get("level", 0) <= set[r.building].levels.size(),
 					k + " level exists",
 				)
 

@@ -94,15 +94,19 @@ static func regiment_price(key: String) -> int:
 
 
 ## The defender's wall of level `wall` and towers of level `towers`: every level up to it in faction `faction`'s set
-## ("" the base set).
+## ("" the base set). A faction whose set has no wall or towers pays nothing for them (the Beasts, phase 8 Part 3).
 static func wall_price(wall_level: int, tower_level: int, faction := "") -> int:
 	var n := 0
 	var wall: Dictionary = CampaignData.building(faction, "wall")
 	var towers: Dictionary = CampaignData.building(faction, "towers")
+	var wall_levels: Array = wall.get("levels", [])
+	var tower_levels: Array = towers.get("levels", [])
 	for i in wall_level:
-		n += wall.levels[i].cost
+		if i < wall_levels.size():
+			n += wall_levels[i].cost
 	for i in tower_level:
-		n += towers.levels[i].cost
+		if i < tower_levels.size():
+			n += tower_levels[i].cost
 	return n
 
 
