@@ -327,7 +327,7 @@ static var FACTION_BUILDINGS := {
 		"keep": {
 			name = "Keep",
 			place = false,
-			binding = [0, 60, 120, 200],
+			binding = [0, 600, 1500, 2000], # men bound by the keep: level 2 (the Dead home) holds the 1400 start men with room
 			levels = [
 				{ cost = 0, turns = 0, effect = "Other buildings up to level {level}; {binding} bound troops" },
 				{ cost = 300, turns = 3, effect = "Other buildings up to level {level}; {binding} bound troops" },
@@ -337,7 +337,7 @@ static var FACTION_BUILDINGS := {
 		"graveyard": {
 			name = "Graveyard",
 			bones_income = [0, 20, 40, 70],
-			binding = [0, 40, 80, 120],
+			binding = [0, 200, 400, 600],
 			levels = [
 				{ cost = 120, turns = 2, effect = "{bones_income} bones a turn, {binding} bound troops" },
 				{ cost = 220, turns = 3, effect = "{bones_income} bones a turn, {binding} bound troops" },

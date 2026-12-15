@@ -5,7 +5,7 @@ extends RefCounted
 ## setting the same switches (and the Humans' own economy is untouched).
 
 const CITY := 2 # Vellmoor: the Dead's city (CampaignData.START: barracks 2, range 1, stable 2, keep 2)
-const CITIES := [2, 3] # the Dead's two cities: keep 2 binds 120 men each
+const CITIES := [2, 3] # the Dead's two cities: keep 2 binds 1500 men each
 
 
 ## The fixed campaign (CampaignData.START): faction 0 the Humans, faction 1 the Dead.
@@ -17,8 +17,7 @@ func _garrison(c: Campaign, city: int, counts: Dictionary) -> void:
 	c.state.cities[city].garrison_regiments = c.state.new_regiments(counts)
 
 
-## Empties the Dead's two cities: the fixed campaign starts them with 1400 men, far over their binding cap (240), so a
-## test that hires or fills the cap starts from a horde that fits it (see docs/plans/phase-8-notes.md, Part 2 Task 1).
+## Empties the Dead's two cities, so a test that hires or fills the binding cap starts from known numbers.
 func _empty_dead(c: Campaign) -> void:
 	for city: int in CITIES:
 		_garrison(c, city, { })
@@ -94,7 +93,7 @@ func test_no_bones_refuses() -> void:
 	T.eq(c.can_recruit(CITY, "swarm"), "Not enough bones", "one bone short is short")
 
 
-## The binding cap: the Keep binds 120 men a city (60 at level 1, 200 at level 3), a graveyard 40 more (80, 120).
+## The binding cap: the Keep binds 1500 men a city (600 at level 1, 2000 at level 3), a graveyard 200 more (400, 600).
 func test_binding_full_refuses() -> void:
 	var c := _camp()
 	_empty_dead(c)
@@ -104,7 +103,7 @@ func test_binding_full_refuses() -> void:
 	for city: int in CITIES:
 		cap += int(CampaignData.building("dead", "keep").binding[c.state.cities[city].buildings.keep])
 	T.eq(c.binding(1), cap, "the Dead's two keeps at level 2")
-	T.eq(c.binding(1), 240, "120 men each")
+	T.eq(c.binding(1), 3000, "1500 men each")
 	_garrison(c, CITY, { swarm = cap })
 	T.eq(c.bound(1), cap, "the men fill the cap")
 	T.eq(c.can_recruit(CITY, "swarm"), "Binding full", "nothing new is raised at the cap")
@@ -113,7 +112,7 @@ func test_binding_full_refuses() -> void:
 	T.eq(c.bound(1), cap - 140, "140 men under the cap")
 	T.eq(c.can_recruit(CITY, "swarm"), "", "room again")
 	c.state.cities[CITY].buildings.graveyard = 1
-	T.eq(c.binding(1), cap + 40, "a graveyard level 1 binds 40 more")
+	T.eq(c.binding(1), cap + 200, "a graveyard level 1 binds 200 more")
 	T.eq(c.bound(1), cap - 140, "and its men are not changed by it")
 
 
@@ -193,7 +192,7 @@ func test_the_graveyard_pictures_and_the_bone_icon_exist() -> void:
 	for level in 4:
 		T.ok(ResourceLoader.exists(CityScreen.PICTURES % ["graveyard", level]), "graveyard picture level %d" % level)
 	T.ok(InkIcons.has("bone"), "the ink bone icon")
-	T.eq(CampaignData.effect_text("graveyard", 1, "dead"), "20 bones a turn, 40 bound troops", "the level 1 effect text")
+	T.eq(CampaignData.effect_text("graveyard", 1, "dead"), "20 bones a turn, 200 bound troops", "the level 1 effect text")
 
 
 ## The town page of a bones faction tells its own rule, with the numbers from the data, and leaves the Humans' upkeep
@@ -220,6 +219,6 @@ func test_the_dead_buildings() -> void:
 	T.eq(dead.keys(), CampaignData.BUILDINGS.keys() + ["graveyard"], "the base set and the graveyard")
 	T.eq(CampaignData.needs_place("graveyard", "dead"), true, "it holds a building place")
 	T.eq(CampaignData.needs_place("keep", "dead"), false, "the keep holds none")
-	T.eq(CampaignData.building("dead", "keep").binding, [0, 60, 120, 200], "the keep's binding by level")
+	T.eq(CampaignData.building("dead", "keep").binding, [0, 600, 1500, 2000], "the keep's binding by level")
 	T.eq(CampaignData.building("dead", "graveyard").bones_income, [0, 20, 40, 70], "the graveyard's bones income")
 	T.eq(CampaignData.buildings_of("humans").keys(), CampaignData.BUILDINGS.keys(), "the Humans keep the base set")
