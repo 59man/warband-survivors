@@ -23,7 +23,9 @@ const SUPPORT_BASE := 400
 const OVER_SUPPORT_UPKEEP := 3
 const DESERT_SHARE := 0.05
 const BONES_PER_MAN := 0.5 # bones a bones faction takes from each fall
-const START_BONES := 100 # bones a bones faction starts a campaign with (CampaignData.start_bones)
+const START_BONES := 400 # bones a bones faction starts a campaign with (CampaignData.start_bones): three Ghoul regiments
+const CITY_BONES := 20 # bones every city of a bones faction gives each round before its graveyard (its own dead; without it
+# a Dead faction that has not fought yet could never hire: a Ghoul regiment costs 120 bones)
 const ARMY_POINTS := 8.0 # movement points per turn (CampaignData.MAP_TERRAIN costs)
 ## Armies within this Chebyshev distance of either fighter join its side of a field battle (Campaign._joiners).
 const JOIN_REACH := 2

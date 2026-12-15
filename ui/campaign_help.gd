@@ -299,9 +299,10 @@ static func _bones_rule(kind: String) -> String:
 		if b.has("binding"):
 			binds.append("A %s binds up to %d men" % [b.name, int(b.binding[b.binding.size() - 1])])
 	return (
-		"Bones: a battle pays this faction %s bones for each man of either side that fell (rounded down), and its graveyards give bones each turn.%s It starts a campaign with %d bones. Bones are its coin beside gold: a troop costs its own bones a man (in the unit's data) and a little gold, and the hire cards of its towns show both prices. It pays no upkeep and needs no food, so its troops never desert and its cities never starve. Binding: its buildings bind the men it may hold (%s); while its troops fill that cap nothing new can be hired, and nothing over it is ever taken away: the dead never desert or disband."
+		"Bones: a battle pays this faction %s bones for each man of either side that fell (rounded down), each of its cities gives %d bones a turn, and its graveyards give more.%s It starts a campaign with %d bones. Bones are its coin beside gold: a troop costs its own bones a man (in the unit's data) and a little gold, and the hire cards of its towns show both prices. It pays no upkeep and needs no food, so its troops never desert and its cities never starve. Binding: its buildings bind the men it may hold (%s); while its troops fill that cap nothing new can be hired, and nothing over it is ever taken away: the dead never desert or disband."
 		% [
 			_cost(CampaignData.BONES_PER_MAN),
+			CampaignData.CITY_BONES,
 			gives,
 			CampaignData.START_BONES,
 			", ".join(binds) + ".",

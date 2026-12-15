@@ -130,7 +130,7 @@ func test_the_dead_never_desert() -> void:
 	_round(c)
 	T.eq(_counts(c.state.cities[CITY].garrison_regiments), before, "the round took nobody")
 	T.eq(int(c.stats.deserted.get(1, 0)), 0, "and no round of desertion was counted")
-	T.eq(c.state.factions[1].bones, 500, "no bones were spent on it either")
+	T.eq(c.state.factions[1].bones, 500 + c.bones_income(1), "no bones were spent on it, only the round's income came in")
 
 
 ## A battle pays a bones faction for the fallen of both sides; a faction with no bones rule gets none.
@@ -159,17 +159,18 @@ func test_a_battle_with_forty_fallen_gives_the_dead_twenty_bones() -> void:
 func test_a_graveyard_gives_bones_each_round() -> void:
 	var c := _camp()
 	c.state.factions[1].bones = 0
-	T.eq(c.bones_income(1), 0, "no graveyard: no bones income")
+	var base := CampaignData.CITY_BONES * CITIES.size() # every Dead city gives its own dead
+	T.eq(c.bones_income(1), base, "no graveyard: the cities' base bones only")
 	_round(c)
-	T.eq(c.bones(1), 0, "and the round pays none")
+	T.eq(c.bones(1), base, "which the round pays")
 	c.state.cities[CITY].buildings.graveyard = 1
-	T.eq(c.bones_income(1), 20, "a graveyard level 1")
+	T.eq(c.bones_income(1), base + 20, "a graveyard level 1 adds 20")
 	_round(c)
-	T.eq(c.bones(1), 20, "which the round pays")
+	T.eq(c.bones(1), 2 * base + 20, "which the round pays")
 	c.state.cities[CITY].buildings.graveyard = 3
-	T.eq(c.bones_income(1), 70, "level 3")
+	T.eq(c.bones_income(1), base + 70, "level 3 adds 70")
 	_round(c)
-	T.eq(c.bones(1), 90, "and the round pays that")
+	T.eq(c.bones(1), 3 * base + 90, "and the round pays that")
 
 
 ## The Humans' economy is unchanged: the same upkeep and food as before this part (the rule of test_upkeep).

@@ -2378,6 +2378,7 @@ func bones_income(faction: int) -> int:
 	var set := CampaignData.buildings_of(kind)
 	for c: Dictionary in state.cities:
 		if c.owner == faction:
+			n += CampaignData.CITY_BONES
 			for key: String in set:
 				var b: Dictionary = set[key]
 				if b.has("bones_income"):

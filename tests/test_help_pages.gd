@@ -104,7 +104,11 @@ func test_terrain_descs_are_on_the_terrain_page() -> void:
 	var siege := _page("SIEGE")
 	T.ok(siege.begins_with("SIEGE"), "page 6 is the siege rules")
 	T.ok(siege.contains(GameData.WALL_TOP.desc), "siege page has the wall-top rule")
-	T.ok(siege.replace("\n", " ").contains("Hunters, Archers, Longbowmen, Gravebows, Centaur Bowmen and Ash Slingers shoot over walls for 60 %"), "siege page has the arcing-fire rule")
+	var flat := siege.replace("\n", " ")
+	T.ok(flat.contains("shoot over walls for 60 %"), "siege page has the arcing-fire rule")
+	for k: String in GameData.UNITS: # the list grows with the rosters (phase 8 added the Wight Archer)
+		if GameData.UNITS[k].get("arc", false):
+			T.ok(flat.contains(String(GameData.UNITS[k].name).trim_suffix("man")), "the arcing list names %s" % k)
 	var ways := _page("SIEGE: STAIRS")
 	T.ok(ways.contains("STAIR DOORS") and ways.contains("climb for %d s" % roundi(GameData.STAIR_TIME)), "stairs")
 	T.ok(ways.contains("Ladders:") and ways.contains("open it for good"), "ladders and openers")
