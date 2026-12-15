@@ -1118,3 +1118,9 @@ raids only what it has seen. **Screens:** the map's side panel gains Encamp, Rai
 a meat line in its top bar; the town screen opens on the camp (`CityScreen.open_camp`, its own buildings and recruits,
 no wall or towers); an encamped army draws tents and a totem on the 3D map, a burned town a ruin. The Encamp / Raid /
 Open camp buttons are mouse-only, listed under "Gamepad deferred to phase 11".
+
+**Review round (2026-12-15).** A horde beaten in the field has no town to fall back to: it stays on its cell with no
+moves left (`Campaign._retreat`, `_rally_node` returns -1). A ruin is not foe land: nothing to raid or eat free there,
+and its gate is not repaired. Encamping drops a standing march order, and only a step actually taken (or a battle)
+breaks the camp's stay, not an order the army has no moves for. The self-check runs one scripted campaign with the bot
+playing the Beasts (small map).

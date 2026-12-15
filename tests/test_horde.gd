@@ -94,10 +94,62 @@ func test_encamp_ends_movement() -> void:
 	T.eq(c.camp_of(a.id).encamped, true, "the camp is encamped")
 	var human := _army(c, 0)
 	T.ok(not c.encamp(human.id), "an army with no camp cannot encamp")
+	c.move_army(a.id, _step_cell(c, a.cell))
+	T.eq(c.camp_of(a.id).encamped, true, "an order with no movement left keeps the camp")
 	# a march breaks the camp
 	a.points = CampaignData.ARMY_POINTS
-	c.move_army(a.id, a.cell)
+	c.move_army(a.id, _step_cell(c, a.cell))
 	T.eq(c.camp_of(a.id).encamped, false, "a march breaks the camp")
+
+
+## A neighbour cell of `cell` one step away by road or land (the first the grid paths to in one step).
+func _step_cell(c: Campaign, cell: Vector2i) -> Vector2i:
+	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		if c.grid.path(cell, cell + d).size() == 2:
+			return cell + d
+	return cell
+
+
+func test_encamp_drops_the_march_order() -> void:
+	var c := _horde()
+	var a := _army(c, _beast(c))
+	a.target = a.cell + Vector2i(5, 0)
+	c.encamp(a.id)
+	T.eq(a.target, Campaign.NO_CELL, "encamping drops a standing march")
+	T.eq(a.target_army, -1, "and a follow order")
+	_round(c)
+	T.eq(c.camp_of(a.id).encamped, true, "so the next round does not walk it off")
+
+
+func test_beaten_horde_stays_where_it_broke() -> void:
+	var c := _horde()
+	var beast := _beast(c)
+	var a := _army(c, beast)
+	var cell := _far_cell(c, beast) # far from where it started
+	a.cell = cell
+	c._retreat([a.id])
+	T.eq(a.cell, cell, "a horde has no town to fall back to: it stays")
+	T.eq(a.points, 0.0, "with its movement spent")
+
+
+func test_save_keeps_the_horde() -> void:
+	var c := _horde()
+	var beast := _beast(c)
+	var a := _army(c, beast)
+	c.encamp(a.id)
+	c.state.factions[beast].gold = 5000
+	T.ok(c.start_build_camp(a.id, "pens"), "the pens start")
+	var city := _foe_town(c, beast)
+	c._burn(city, beast)
+	c.state.cities[0].raided_by = beast
+	var back := CampaignState.from_dict(bytes_to_var(var_to_bytes(c.state.to_dict())))
+	T.eq(back.factions[beast].meat, c.state.factions[beast].meat, "meat survives a save")
+	T.eq(back.cities[city].ruin, true, "a ruin survives")
+	T.eq(back.cities[0].raided_by, beast, "a raid mark survives")
+	var b: Dictionary = back.armies[c.army_index(a.id)].camp
+	T.eq(b.encamped, true, "the camp stays encamped")
+	T.eq(b.building.key, "pens", "its building goes on")
+	T.eq(int(b.building.turns_left), int(a.camp.building.turns_left), "with its turns left")
 
 
 # ---- recruit in a camp: only encamped, and only at a standing building ----
@@ -295,6 +347,17 @@ func test_ruin_can_be_taken_by_others() -> void:
 	T.eq(ct.owner, 0, "another faction takes the ruin")
 	T.eq(ct.ruin, false, "and it is a town again, ready to rebuild")
 	T.eq(c.can_build(city, "keep"), "", "the new owner may raise the keep again")
+
+
+func test_a_ruin_is_no_foe_land() -> void:
+	var c := _horde()
+	var beast := _beast(c)
+	var city := _foe_town(c, beast)
+	c._burn(city, beast)
+	T.ok(c.foe_town_near(c.state.cities[city].cell, beast) != city, "a ruin is nothing to raid or eat from")
+	var ct: Dictionary = c.state.cities[city]
+	_round(c)
+	T.eq(ct.gate_hp, 0.0, "and its gate is not rebuilt by itself")
 
 
 # ---- meat: eating in foe land and starving at home (phase 8 Part 3 Task 2) ----

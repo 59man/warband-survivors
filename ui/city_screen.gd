@@ -141,8 +141,7 @@ func open_camp(camp: Campaign, army: int) -> void:
 	var core := CampaignData.camp_core(_kind())
 	_focus_key = core if core != "" else _rows.keys()[0]
 	refresh()
-	if _rows.has(_focus_key):
-		(_rows[_focus_key] as Control).grab_focus()
+	_d_build.grab_focus() # a camp has no plan buttons: the focused row's Build plate takes the focus (rows cannot)
 
 
 ## Whether this screen shows a horde camp rather than a town.
@@ -378,7 +377,7 @@ func army_count(key: String) -> int:
 
 
 func open_panel() -> void:
-	if panel_open:
+	if panel_open or is_camp(): # a camp shows its recruits on the screen itself: no town panel
 		return
 	panel_open = true
 	_set_plan_focus(false)
@@ -1034,7 +1033,7 @@ func _update_row(key: String, ct: Dictionary, level: int) -> void:
 	var info: Dictionary = CampaignData.building(_kind(), key)
 	var row: Control = _rows[key]
 	var top: int = info.levels.size()
-	var reason := c.can_build(city, key)
+	var reason := _can_build(key)
 	var needs := reason.begins_with("Needs")
 	var done := level >= top
 	var pic := row.find_child("Picture", true, false) as TextureRect

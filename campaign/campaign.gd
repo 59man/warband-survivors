@@ -694,6 +694,8 @@ func encamp(army: int) -> bool:
 		return false
 	camp.encamped = true
 	state.armies[i].points = 0.0
+	state.armies[i].target = NO_CELL # a standing march order would walk it off next round
+	state.armies[i].target_army = -1
 	return true
 
 
@@ -787,8 +789,8 @@ func start_build_camp(army: int, key: String) -> bool:
 func foe_town_near(cell: Vector2i, faction: int) -> int:
 	for i in state.cities.size():
 		var ct: Dictionary = state.cities[i]
-		if ct.owner == faction:
-			continue
+		if ct.owner == faction or ct.get("ruin", false):
+			continue # a ruin has nothing left to raid or eat
 		if _cheb(cell, ct.cell) <= CampaignData.RAID_REACH:
 			return i
 	return -1
@@ -1355,9 +1357,6 @@ func _walk(army: int, to: Vector2i, foe: int) -> Dictionary:
 	if not state.pending_battle.is_empty() or can_march(army) != "":
 		return { }
 	_sync_sieges()
-	var a_camp: Dictionary = a.get("camp", { }) # a march breaks a horde camp's stay (phase 8 Part 3)
-	if not a_camp.is_empty():
-		a_camp.encamped = false
 	var follow := foe != -1
 	if follow and army_index(foe) < 0:
 		a.target_army = -1 # the target is gone: the order clears, the army stays
@@ -1484,6 +1483,8 @@ func _walk(army: int, to: Vector2i, foe: int) -> Dictionary:
 		a.target = NO_CELL
 	if end == "" and took:
 		end = "taken"
+	if (walked.size() > 1 or end == "battle") and a.has("camp") and not a.camp.is_empty():
+		a.camp.encamped = false # a march breaks a horde camp's stay (phase 8 Part 3); an order with no step does not
 	state.move_log.append({ army = a.id, faction = a.faction, cells = walked, end = end })
 	_sync_sieges()
 	return out
@@ -2447,7 +2448,9 @@ func _retreat(ids: Array) -> void:
 		var city := state.city_at_cell(a.cell)
 		if city >= 0 and state.cities[city].owner == a.faction:
 			continue
-		a.cell = node_cell(_rally_node(a.faction))
+		var rally := _rally_node(a.faction)
+		if rally >= 0: # a horde holds no town: it stays where it broke
+			a.cell = node_cell(rally)
 		a.points = 0.0
 		a.target = NO_CELL
 
@@ -2776,7 +2779,7 @@ func _new_round() -> void:
 	for c: Dictionary in state.cities:
 		var kind: String = state.factions[c.owner].key if c.owner >= 0 else ""
 		var gate_max: float = CampaignData.building(kind, "wall").gate_hp[c.buildings.get("wall", 0)]
-		if c.siege.is_empty(): # no repair under siege
+		if c.siege.is_empty() and not c.get("ruin", false): # no repair under siege; a ruin has no gate
 			c.gate_hp = minf(c.gate_hp + CampaignData.GATE_REPAIR, gate_max)
 		if c.building.is_empty():
 			continue
@@ -2841,12 +2844,13 @@ func _continue_marches() -> void:
 ## A fallen hero's way back: his faction's home city, or its first city if another holds the home.
 func _rally_node(faction: int) -> int:
 	var home: int = state.factions[faction].home
-	if state.cities[state.city_at(home)].owner == faction:
+	var at := state.city_at(home)
+	if at >= 0 and state.cities[at].owner == faction:
 		return home
 	for c: Dictionary in state.cities:
 		if c.owner == faction:
 			return c.node
-	return home
+	return -1 # no town of its own (a horde): nowhere to fall back to
 
 
 ## Marks factions without a city dead (their armies go) -- but a horde lives while any of its armies stands, town or none

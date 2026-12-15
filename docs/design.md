@@ -207,7 +207,7 @@ first four:
 |---|---|---|
 | The Humans | Balanced, disciplined lines, strong walls, few but solid troops | Captain; Recruit, Spearman, Swordsman, Halberdier; Hunter, Archer, Crossbowman, Longbowman; Squire, Rider, Outrider, Knight; Lamp Sister, Lantern Chaplain; Ram, Mangonel |
 | The Dead | Slow, endless numbers, never routs (crumbles), frightens the living, raises the fallen; runs on bones, not food (phase 8) | Ghoul, Ossuary Guard, Bone Spear, Deathless Guard; Hexer, Gravebow, Bone Crossbow, Wight Archer; Charger, Barrow Rider, Ghoul Hound, Doom Rider; Corpse-Candle, Rot Cantor; Gravedigger, Bone Catapult |
-| The Beasts | Fast, hard charges, weak in sieges; no mages, no siege | Tusk Brute, Gorehorn, Bramblehide, Horned Colossus; Centaur Skirmisher, Centaur Lancer, Centaur Bowman, Stampede Lord; War-Hound; Horn-Caller (war horn). Quick battle only until phase 8 |
+| The Beasts | Fast, hard charges, weak in sieges; no mages. A horde with no towns: each army carries a camp, raids and burns towns, eats meat (phase 8) | Tusk Brute, Gorehorn, Bramblehide, Horned Colossus; Centaur Skirmisher, Centaur Lancer, Centaur Bowman, Stampede Lord; War-Hound; Horn-Caller (war horn); Rock Thrower; heroes Brood Chief, Stone Seer, Howl Mother |
 | The Cult | Ranged and sorcery, fragile up close; no cavalry | Zealot, Flagellant, Ashguard, Pyre Warden; Ash Slinger, Penitent Crossbow; Pyre Priest, Veiled Seer, Ember Mother, Fiend-Caller (Ash Fiends), Horror-Binder (a Bound Horror); Martyr Ram. Quick battle only until phase 8 |
 
 The Charger and the Hexer belong to the Dead (a dead warhorse, a hooded corpse-witch); this table once listed them as the
