@@ -2,6 +2,7 @@ class_name CampaignState
 extends RefCounted
 ## Everything a campaign is, as plain data, so it saves as one Dictionary. No rules here (see Campaign).
 ## factions: {key (GameData.FACTIONS), controller ("human"|"ai"), gold, home (map node), alive}.
+## difficulty: a CampaignData.AI_LEVELS key (phase 8 Part 1), the level the computer decides at ("normal" by default).
 ## cities: {node (map node), cell (Vector2i on the land grid), owner (factions index, -1 = nobody), size, buildings (key to level), gate_hp (gate hit points,
 ##   kept between battles, repaired each round),
 ##   slots (building key to the index of its place in CityLayouts places, given when first asked: Campaign.place_of),
@@ -24,6 +25,7 @@ var turn := 1
 var seed := 0
 var rng_state := 0 # state of the campaign's RandomNumberGenerator, kept so a loaded campaign goes on the same way
 var current := 0 # factions index whose turn it is
+var difficulty := "normal" # a CampaignData.AI_LEVELS key: how the computer decides (phase 8 Part 1; never more resources)
 var factions: Array[Dictionary] = []
 var cities: Array[Dictionary] = []
 var armies: Array[Dictionary] = []

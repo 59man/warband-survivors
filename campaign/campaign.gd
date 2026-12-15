@@ -35,31 +35,38 @@ static func from_state(s: CampaignState) -> Campaign:
 	return c
 
 
-## A new campaign on a generated map (Ruling 9, 10): MapGen.make(seed, size, count) and one faction per home. The first
-## faction is the person's (`kind`, a GameData.FACTIONS key); the others are computer-played. Each starts in a town (its kind's
-## CampaignData.HOME) with one army; every other city is neutral (owner -1) and its size and garrison grow with its road
-## steps from the nearest home (CampaignData.NEUTRAL_GARRISON). The map brings its own seed; the campaign's generator starts
-## from the same number.
-static func generated(seed: int, size: String, kind: String, count: int) -> CampaignState:
-	var m := MapGen.make(seed, size, count)
+## A new campaign from a plan (phase 8 Part 1 Task 2): `plan` lists one entry per home the map makes, in home order,
+## each {key (a GameData.FACTIONS key), controller ("human"|"ai"|"absent"), hero (a hero type key, "" for the kind's
+## first)}. A "human" or "ai" entry becomes a faction in a town (its kind's CampaignData.HOME, with its gold, buildings,
+## garrison and one army; the army's champion is the plan's hero when it is a hero type of the kind); any other
+## controller is an absent faction: no faction, no city, no army, only its home slot is reserved and left empty. The
+## map is MapGen.make(seed, size, plan.size()) (its size's range clamps the count) and the campaign's generator starts
+## from `seed`; every other city is neutral (owner -1) and its size and garrison grow with its road steps from the
+## nearest home (CampaignData.NEUTRAL_GARRISON). Normal difficulty is the computer's today (CampaignData.AI_LEVELS).
+static func setup(seed: int, size: String, plan: Array[Dictionary], difficulty: String) -> CampaignState:
+	var m := MapGen.make(seed, size, plan.size())
 	var s := CampaignState.new()
 	s.seed = seed
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	s.rng_state = rng.state
+	s.difficulty = difficulty
 	s.map = m
 	var grid := MapGrid.of(m)
-	var kinds := faction_kinds(kind, m.homes.size())
-	for i in kinds.size():
-		var key: String = kinds[i].key
+	for i in mini(plan.size(), m.homes.size()):
+		var entry: Dictionary = plan[i]
+		var controller: String = entry.get("controller", "ai")
+		if controller != "human" and controller != "ai":
+			continue # absent: no faction, no city, no army; the home slot stays empty
+		var key: String = entry.key
 		var start: Dictionary = CampaignData.HOME[key]
-		var f := { key = key, controller = "human" if i == 0 else "ai", gold = start.gold, home = m.homes[i], alive = true }
-		if kinds[i].has("name"):
-			f.merge({ name = kinds[i].name, colour = kinds[i].colour })
+		var faction := s.factions.size()
+		var f := { key = key, controller = controller, gold = start.gold, home = m.homes[i], alive = true }
+		if entry.has("name"):
+			f.merge({ name = entry.name, colour = entry.colour })
 		s.factions.append(f)
-		s.add_city({ node = f.home, owner = i, size = "town", buildings = start.buildings, garrison = start.garrison }, grid)
-		s.add_army({ faction = i, node = f.home, units = start.army }, grid)
-	var homes := s.cities.size()
+		s.add_city({ node = f.home, owner = faction, size = "town", buildings = start.buildings, garrison = start.garrison }, grid)
+		s.add_army({ faction = faction, node = f.home, units = start.army, hero = entry.get("hero", "") }, grid)
 	var near := { } # neutral city index -> cells to the nearest home
 	for node in m.nodes.size():
 		if m.nodes[node].city == "" or node in m.homes:
@@ -76,6 +83,22 @@ static func generated(seed: int, size: String, kind: String, count: int) -> Camp
 		s.add_city({ node = node, owner = -1, size = sizes[tier], buildings = CampaignData.NEUTRAL_BUILDINGS, garrison = CampaignData.NEUTRAL_GARRISON[sizes[tier]] }, grid)
 	s.add_camps(m) # the neutral camps (phase D Part 2 Task 4)
 	return s
+
+
+## A new campaign on a generated map (Ruling 9, 10): MapGen.make(seed, size, count) and one faction per home. The first
+## faction is the person's (`kind`, a GameData.FACTIONS key); the others are computer-played. The wrapper around
+## Campaign.setup (phase 8 Part 1 Task 2) at difficulty "normal": the person's kind first as "human", the rest as
+## Campaign.faction_kinds gives them, "ai", each at its kind's first hero.
+static func generated(seed: int, size: String, kind: String, count: int) -> CampaignState:
+	var m := MapGen.make(seed, size, count)
+	var kinds := faction_kinds(kind, m.homes.size())
+	var plan: Array[Dictionary] = []
+	for i in kinds.size():
+		var entry: Dictionary = kinds[i].duplicate()
+		entry.controller = "human" if i == 0 else "ai"
+		entry.hero = ""
+		plan.append(entry)
+	return setup(seed, size, plan, "normal")
 
 
 ## The factions of a generated campaign, `count` of them: {key} for the person's kind first, then each other kind (a kind

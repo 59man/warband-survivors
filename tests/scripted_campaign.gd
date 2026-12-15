@@ -23,6 +23,7 @@ func _initialize() -> void:
 	var max_turns := 80
 	var size := "small" # a generated map by default; --size picks another
 	var map_seed := -1
+	var difficulty := "normal" # --difficulty picks a CampaignData.AI_LEVELS key (phase 8 Part 1)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seed="):
 			seed = int(a.substr(7))
@@ -32,7 +33,10 @@ func _initialize() -> void:
 			size = a.substr(7)
 		elif a.begins_with("--map-seed="):
 			map_seed = int(a.substr(11))
+		elif a.begins_with("--difficulty="):
+			difficulty = a.substr(13)
 	var c := Campaign.create(seed)
+	c.state.difficulty = difficulty
 	if size != "fixed": # --size=fixed keeps the old fixed hand-made map
 		map_seed = seed if map_seed < 0 else map_seed
 		var s := Campaign.generated(
@@ -42,6 +46,7 @@ func _initialize() -> void:
 			CampaignData.MAP_SIZES[size].factions[2],
 		)
 		s.seed = seed
+		s.difficulty = difficulty
 		var rng := RandomNumberGenerator.new()
 		rng.seed = seed
 		s.rng_state = rng.state
@@ -157,9 +162,9 @@ func _initialize() -> void:
 		hired.append("%s:%d" % [c.state.factions[f].key, c.recruited.get(f, 0)])
 		took.append("%s:%d" % [c.state.factions[f].key, taken.get(f, 0)])
 	print(
-		"CAMPAIGN seed=%d turns=%d result=%s battles=%d fought=%d calculated=%d cities=%s winner=%d changes=%d took=%s recruited=%s"
+		"CAMPAIGN seed=%d difficulty=%s turns=%d result=%s battles=%d fought=%d calculated=%d cities=%s winner=%d changes=%d took=%s recruited=%s"
 		% [
-			seed, c.state.turn, result, fought + calculated, fought, calculated, ",".join(owners),
+			seed, c.state.difficulty, c.state.turn, result, fought + calculated, fought, calculated, ",".join(owners),
 			winner, changes, ",".join(took), ",".join(hired),
 		]
 	)

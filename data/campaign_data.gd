@@ -4,7 +4,7 @@ class_name CampaignData
 
 ## Raise when the save format changes. Saves from SAVE_OLDEST on still load (a field added since gets its default in
 ## CampaignState.from_dict); older ones are refused with a plain message.
-const SAVE_VERSION := 9 # 4: armies have a `leader`; 5: cities have `slots` (building places); 6: the state has `map`; 7: armies and garrisons are regiments (phase E); 8: the living map, armies on cells; 9: every army has a `champion` (the leader and the fallen-hero fields are gone)
+const SAVE_VERSION := 10 # 4: armies have a `leader`; 5: cities have `slots` (building places); 6: the state has `map`; 7: armies and garrisons are regiments (phase E); 8: the living map, armies on cells; 9: every army has a `champion` (the leader and the fallen-hero fields are gone); 10: the state has `difficulty` (phase 8 Part 1)
 const SAVE_OLDEST := 3
 
 const RECRUIT_BATCH := 10 # troops hired at once (a unit block's `batch` overrides it: mages 2, engines 1; Campaign.batch)
@@ -622,4 +622,13 @@ const AI := {
 		upkeep = 1.0,
 		loot = 1.0,
 	},
+}
+
+## The difficulty levels (phase 8 Part 1 Task 2, design B): `name` for the screen. Difficulty changes only the
+## computer's decisions, never gold, income, troops, sight or knowledge (owner); `CampaignState.difficulty` names a key
+## of this table and Task 3 adds the knobs each level runs (the AI reads them).
+const AI_LEVELS := {
+	easy = { name = "Easy" },
+	normal = { name = "Normal" },
+	hard = { name = "Hard" },
 }
