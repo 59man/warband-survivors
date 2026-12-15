@@ -48,6 +48,9 @@ const BURN_MEAT := 120
 const HORDE_EAT := 2.0 # meat per 100 men per turn eaten in a horde's own land
 const HORDE_STARVE := 0.1 # share of each troop type a hungry army loses a turn with no meat
 const CAMP_MEAT := 60 # meat a beaten camp gives a horde
+## The computer horde (CampaignAI._horde_order) marches for foe land to feed and raid while its store is under this many
+## meat; at or above it, it may stay encamped to grow and hire. First guess (design Ruling 6).
+const HORDE_MEAT_LOW := 80
 const ARMY_POINTS := 8.0 # movement points per turn (CampaignData.MAP_TERRAIN costs)
 ## Armies within this Chebyshev distance of either fighter join its side of a field battle (Campaign._joiners).
 const JOIN_REACH := 2

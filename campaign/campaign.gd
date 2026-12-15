@@ -1056,6 +1056,7 @@ func city_seen(ct: Dictionary) -> Dictionary:
 	return {
 		owner = ct.owner,
 		size = ct.size,
+		ruin = ct.get("ruin", false), # a horde-burnt town reads as a ruin to whoever saw it (phase 8 Part 3)
 		turn = state.turn,
 		garrison = Regiments.counts(ct.garrison_regiments),
 		wall = ct.buildings.get("wall", 0),

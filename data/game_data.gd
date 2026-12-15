@@ -118,6 +118,51 @@ const UNITS := {
 		speed = 8.8,
 		radius = 0.68,
 	},
+	"brood_chief": {
+		name = "Brood Chief",
+		icon = "boar_chief",
+		faction = "beasts",
+		cls = "hero",
+		abilities = ["war_horn"],
+		start = { army_dmg = 0.1 },
+		skill_weights = { blade_master = 3, iron_swing = 2, hardened = 2, banner_of_war = 2, forced_march = 1 },
+		hp = 780.0,
+		dmg = 26.0,
+		reach = 6.5,
+		attack_time = 0.5,
+		speed = 12.0,
+		radius = 0.7,
+	},
+	"stone_seer": {
+		name = "Stone Seer",
+		icon = "giant_seer",
+		faction = "beasts",
+		cls = "hero",
+		abilities = ["hold_the_line"],
+		start = { army_armour = 1 },
+		skill_weights = { shield_drill = 3, iron_resolve = 2, hardened = 2, field_rations = 2 },
+		hp = 760.0,
+		dmg = 22.0,
+		reach = 6.0,
+		attack_time = 0.5,
+		speed = 9.0,
+		radius = 0.7,
+	},
+	"howl_mother": {
+		name = "Howl Mother",
+		icon = "horn_mother",
+		faction = "beasts",
+		cls = "hero",
+		abilities = ["war_cry"],
+		start = { army_morale = 0.15 },
+		skill_weights = { banner_of_war = 3, iron_resolve = 2, hardened = 2, swift_march = 2 },
+		hp = 700.0,
+		dmg = 20.0,
+		reach = 6.0,
+		attack_time = 0.45,
+		speed = 9.5,
+		radius = 0.65,
+	},
 	"recruit": {
 		name = "Recruit",
 		icon = "helm_cap",
@@ -854,8 +899,8 @@ const UNITS := {
 		morale = 30.0,
 		breaks = "crumble",
 	},
-	# The Beasts (The Briarhorn Kin, phase 7 Ruling 1b): no mages, no siege. Quick battles only until phase 8 (FACTIONS.beasts
-	# campaign = false); their `recruit` buildings are the camp's own (phase 8 Part 3: pens, run).
+	# The Beasts (The Briarhorn Kin, phase 7 Ruling 1b): no mages, a horde with its own camp and one siege engine (the rock
+	# thrower, phase 8 Part 3). Their `recruit` buildings are the camp's own (pens, run, stone_pit).
 	"brute": {
 		name = "Tusk Brute",
 		icon = "boar_plain",
@@ -1479,11 +1524,13 @@ const FACTIONS := {
 	"beasts": {
 		name = "The Briarhorn Kin",
 		colour = Color("#8b6a3e"),
-		campaign = false, # quick battles only until phase 8 gives them a hero, buildings and a home (campaign_factions)
-		hero = "",
-		heroes = [],
+		hero = "brood_chief",
+		heroes = ["brood_chief", "stone_seer", "howl_mother"],
 		recruits = [["brute", "war_hound"], ["centaur"], ["horn_caller"], ["colossus", "rock_thrower"]],
-		rivals = [],
+		rivals = [
+			{ name = "The Redmaw Clan", colour = Color("#a4572f") },
+			{ name = "The Stormhoof Herd", colour = Color("#4f7a52") },
+		],
 	},
 	"cult": {
 		name = "The Sallow Covenant",

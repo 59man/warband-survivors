@@ -15,11 +15,11 @@ const BASES := {
 	"bonehorse": ["bare", "lance", "hound", "doom"], # the Dead, riders
 	"ribbow": ["hex", "tall", "cross", "wight"], # the Dead, shooters
 	"spade": ["grave"], # the Dead, sappers
-	"boar": ["plain", "horned", "thorn"], # the Beasts, foot
+	"boar": ["plain", "horned", "thorn", "chief"], # the Beasts, foot
 	"hound": ["war"],
 	"centaur": ["javelin", "lance", "bow", "banner"],
-	"horn": ["blast"],
-	"giant": ["horned"],
+	"horn": ["blast", "mother"],
+	"giant": ["horned", "seer"],
 	"cowl": ["torch", "scourge", "shield", "pyre", "sling", "cross"], # the Cult, foot and shooters
 	"staff": ["lamp", "candle", "grave", "rot", "veil", "brazier", "ember", "fiend", "binder"], # every mage
 	"imp": ["ash", "bound"], # summoned
@@ -81,9 +81,9 @@ static func draw(ci: CanvasItem, rect: Rect2, icon: String, colour := Ink.INK, s
 		"centaur":
 			_centaur(g, d)
 		"horn":
-			_horn(g)
+			_horn(g, d)
 		"giant":
-			_giant(g)
+			_giant(g, d)
 		"cowl":
 			_cowl(g, d)
 		"staff":
@@ -411,6 +411,9 @@ static func _boar(g: G, d: String) -> void:
 	g.dot(0.66, 0.42, 0.045, eye)
 	g.ln([Vector2(0.3, 0.34), Vector2(0.4, 0.38)], Ink.INK, 1.8) # a scowl
 	g.ln([Vector2(0.7, 0.34), Vector2(0.6, 0.38)], Ink.INK, 1.8)
+	if d == "chief": # a team war-crest on a pole behind the head
+		g.ln([Vector2(0.88, 0.98), Vector2(0.88, 0.1)], WOOD, W + 0.6)
+		g.poly([Vector2(0.88, 0.1), Vector2(0.66, 0.16), Vector2(0.72, 0.3), Vector2(0.66, 0.44), Vector2(0.88, 0.42)], g.tint if g.tint != Ink.INK else Ink.FRESH)
 	for side: float in [-1.0, 1.0]: # the tusks curling up
 		var pts: Array = [Vector2(0.5 + side * 0.17, 0.8), Vector2(0.5 + side * 0.3, 0.94), Vector2(0.5 + side * 0.4, 0.76), Vector2(0.5 + side * 0.38, 0.56)]
 		g.tube(pts, 0.1, 0.02, BONE)
@@ -455,10 +458,13 @@ static func _centaur(g: G, d: String) -> void:
 		g.poly([Vector2(0.62, 0.14), Vector2(0.7, 0.0), Vector2(0.78, 0.14)], GOLD)
 
 
-static func _horn(g: G) -> void:
+static func _horn(g: G, d: String) -> void:
 	g.tube([Vector2(0.1, 0.92), Vector2(0.26, 0.86), Vector2(0.46, 0.7), Vector2(0.62, 0.48), Vector2(0.72, 0.24)], 0.07, 0.3, BONE)
 	g.ln([Vector2(0.04, 0.96), Vector2(0.12, 0.9)], IRON, W + 2.4)
 	g.ell(0.76, 0.12, 0.15, 0.06, HIDE)
+	if d == "mother": # a second, smaller horn beside the first: the mother and her young
+		g.tube([Vector2(0.18, 0.98), Vector2(0.3, 0.9), Vector2(0.44, 0.8), Vector2(0.52, 0.66)], 0.05, 0.02, BONE)
+		g.ell(0.9, 0.9, 0.12, 0.08, HIDE)
 	for k in 3: # the blast
 		g.arc(0.78, 0.2, 0.2 + 0.1 * k, deg_to_rad(-60.0), deg_to_rad(20.0), Ink.INK, W - 0.3)
 
@@ -473,6 +479,11 @@ static func _giant(g: G) -> void:
 	g.dot(0.56, 0.36, 0.035, Ink.FRESH)
 	g.ln([Vector2(0.42, 0.46), Vector2(0.58, 0.46)], Ink.INK, 2.0)
 	g.ln([Vector2(0.5, 0.64), Vector2(0.5, 0.96)], Ink.INK, 1.6)
+	if d == "seer": # a horned boulder hurled overhead
+		g.ell(0.82, 0.16, 0.14, 0.13, IRON)
+		for side: float in [-1.0, 1.0]:
+			g.ln([Vector2(0.82 + side * 0.08, 0.1), Vector2(0.82 + side * 0.2, 0.0)], BONE, W)
+		g.ln([Vector2(0.24, 0.7), Vector2(0.66, 0.28)], LEATHER, W + 0.6) # the casting arm
 
 
 # ---- the Cult ----
