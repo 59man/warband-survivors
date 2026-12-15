@@ -13,9 +13,10 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
     the stay, camp rows ask the camp, camp screen focus; `tests/test_horde_screens.gd`; selfcheck adds a Beasts
     scripted campaign (small, 16 s).
     Part 3 CLOSED 2026-12-15 (`build/sc_p8p3b.log` 1530/0, exit 0; five tests updated for the playable Beasts, `bbf49de`).
-  - Part 4 the Cult: Task 1 (converts) RUNNING as tier-careful agent `p8p4t1` in worktree `.claude/worktrees/p8p4t1`
-    (branch `p8p4-t1` off phase-8; OpenRouter credit $0.14 left, so Claude tier agents build). On its report: review the
-    diff, merge into phase-8, then Task 2 (heroes, screens, AI, playable).
+  - Part 4 the Cult: Task 1 (converts) MERGED into phase-8 (`5589953`; own land = near an own town; first-guess numbers
+    HOME.cult gold 400 / army, building costs, 8 captain names: list in decisions.md at Task 3). Full selfcheck of it RUNNING
+    `build/sc_p8p4t1.log` in phase-8. Task 2 (heroes, screens, AI, playable) RUNNING as tier-careful agent `p8p4t2` in
+    `.claude/worktrees/p8p4t2` (branch `p8p4-t2`). On its report: review diff + screenshots, merge, Task 3 (docs, selfcheck).
   - Review leftovers, not fixed (judged Part 5 AI tuning or owner rule): AI horde hovers near a strong town without
     raiding (`_horde_order`); `_horde_recruit` keeps no gold reserve; a person whose home town is burned loses at once
     (`_check_over`, ruin held by nobody) - ask owner; camp rows show no building picture.
