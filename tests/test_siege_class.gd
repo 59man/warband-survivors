@@ -72,6 +72,32 @@ func test_data_blocks() -> void:
 		["siege", false, 6.0, 3.0],
 		"the sapper",
 	)
+	var cat: Dictionary = GameData.UNITS.bone_catapult # phase 8 Part 2 Task 3
+	T.eq(
+		[cat.cls, cat.engine, cat.recruit.building, cat.recruit.level],
+		["siege", true, "workshop", 2],
+		"the bone catapult is a hired siege engine",
+	)
+	T.ok(cat.reach >= GameData.RANGED_REACH, "it shoots (so BattleSim._engine_mark marks it)")
+	T.ok(cat.radius * 2.0 <= BattleSim.CELL, "fits the crowd grid")
+
+
+## Phase 8 Part 2 Task 3: the Dead's bone catapult breaks a wall section like the Mangonel (a breach opens), then aims at
+## the gate.
+func test_a_bone_catapult_breaks_a_wall_section() -> void:
+	var s := siege({ bone_catapult = 1 }, { }, "ai")
+	var cat := first(s, "bone_catapult")
+	var on_section := 0
+	while s.time < 500.0 and s.breaches.is_empty():
+		s.step()
+		for e in s.events:
+			if e.kind == "hit" and e.attacker == cat.id and s.units[e.target].key == "section":
+				on_section += 1
+	T.ok(on_section > 0, "the catapult shot a wall section (%d blows)" % on_section)
+	T.ok(not s.breaches.is_empty(), "a section broke within 500 s")
+	for i in 30 * 4:
+		s.step()
+	T.eq(cat.target, s.gate, "with a breach open it aims at the gate")
 
 
 func test_a_ram_ignores_a_man_beside_it_and_hits_the_gate() -> void:

@@ -1,7 +1,7 @@
 class_name GameData
 ## All balance numbers, in metres and seconds (legacy pixel values / 20). Change stats only here.
 ## cls: hero / structure / a CLASSES key. charge = first-hit multiplier after a run of CHARGE_RUN metres.
-## cost = hire price, recruit = the building and level that hire it ({ building, level }; none = not hired), upkeep = gold a turn per 10 troops of the type (about 0.4 % of a troop's hire price a turn; every troop has it, the hero and the structures none; Campaign.upkeep), food = how much of a troop it counts for the support (default 1; Campaign.feed), up = promotion price per troop (the same for every choice), next = the units it promotes to, a list: one Promote plate per choice (phase 7 Ruling 7; the target's `tier` decides the barracks level it needs, Campaign.promote), icon = its ink picture, "<base>_<detail>" (UnitIcons.BASES: a promotion shares the base of the troop it comes from, every troop has its own detail).
+## cost = hire price, recruit = the building and level that hire it ({ building, level }; none = not hired), upkeep = gold a turn per 10 troops of the type (about 0.4 % of a troop's hire price a turn; every troop has it, the hero and the structures none; Campaign.upkeep), food = how much of a troop it counts for the support (default 1; Campaign.feed), bones = bones a man the troop costs a faction whose economy runs on bones (the Dead's troops: their `cost` is small then; Campaign.bone_price), up = promotion price per troop (the same for every choice), next = the units it promotes to, a list: one Promote plate per choice (phase 7 Ruling 7; the target's `tier` decides the barracks level it needs, Campaign.promote), icon = its ink picture, "<base>_<detail>" (UnitIcons.BASES: a promotion shares the base of the troop it comes from, every troop has its own detail).
 ## armour = 0 to 3, pierce = 0 to 3 (default 0 both; GameData.armour_factor, ARMOUR_STEP): the troop's own, the smithy adds to it
 ## (CampaignData.BUILDINGS.smithy.armour, added in battle to every troop and the Captain of its faction).
 ## sub = the troop's job inside its class (levy, spear, bow, horse, heavy ...), tier = 1 hired, 2 and 3 by promotion (phase 7 Rulings 5 and 6; rule code asks the trait fields below, never `sub`).
@@ -11,6 +11,7 @@ class_name GameData
 ## ranged_in = arrow damage it takes (an engine's roof); gate_mult = its damage on a structure is this many times its blow on a man; ladder_work = how many men it counts for the campaign's ladder points; breaks_walls = an army with one may assault a walled city at once.
 ## summoned = called onto the field by a summon spell (SPELLS kind "summon"), never hired: no army, no loss, vanishes when only summoned troops (and engines) of its side are left. martyr = an ember_mend heal takes its share (SPELLS sacrifice) from the nearest one.
 ## cleave = a melee blow also hits up to this many foes in all (the target first, then the nearest others in reach in front of the troop; BattleSim._hit). A cav troop with a reach of RANGED_REACH or more is a mounted shooter: it shoots as a shooter and rides as cavalry.
+## undead = immune to fear (phase 8 Part 2, design Ruling 5; fear_immune); fear = the morale a second its band takes from each living foe band within FEAR_RADIUS of one of its men; raise = { radius, max }: men of either side that die within radius of one of its band's men rise as its side's raise_key troop (RAISE_DELAY, RAISE_CHANCE, at most max a battle a band).
 ## spell = a SPELLS key: the troop is a mage (cls "mage"; the Beasts' Horn-Caller is infantry with a horn) that casts it every attack_time instead of shooting (BattleSim._cast); its dmg is the spell's power (damage, or health for a heal), melee_dmg its dagger inside min_reach. batch = troops hired at once (default CampaignData.RECRUIT_BATCH).
 ## Hero types (cls "hero", phase D Part 2): a faction's `heroes` list names them, the first its `hero`. Each adds `start`
 ## (an effect, the type's own strength: the same kinds the skills and items use, `Heroes.effect`) and `skill_weights`
@@ -68,6 +69,9 @@ const UNITS := {
 		icon = "skull",
 		faction = "dead",
 		cls = "hero",
+		undead = true, # immune to fear (phase 8 Part 2)
+		fear = 1.5, # a Dead hero's aura: morale a second off each foe band near him
+		raise = { radius = 15.0, max = 30 }, # the fallen near him rise as his side's raise_key
 		abilities = ["war_horn"],
 		start = { hero_hp = 0.2 },
 		skill_weights = { grave_pact = 3, horn_blast = 2, hardened = 2, iron_swing = 2, banner_of_war = 1 },
@@ -83,6 +87,9 @@ const UNITS := {
 		icon = "lantern",
 		faction = "dead",
 		cls = "hero",
+		undead = true, # immune to fear (phase 8 Part 2)
+		fear = 1.5, # a Dead hero's aura: morale a second off each foe band near him
+		raise = { radius = 15.0, max = 30 }, # the fallen near him rise as his side's raise_key
 		abilities = [],
 		start = { army_speed = 0.1 },
 		skill_weights = { swift_march = 3, horn_blast = 2, banner_of_war = 2, plunderer = 2 },
@@ -98,6 +105,9 @@ const UNITS := {
 		icon = "sword",
 		faction = "dead",
 		cls = "hero",
+		undead = true, # immune to fear (phase 8 Part 2)
+		fear = 1.5, # a Dead hero's aura: morale a second off each foe band near him
+		raise = { radius = 15.0, max = 30 }, # the fallen near him rise as his side's raise_key
 		abilities = ["hold_the_line"],
 		start = { army_armour = 1 },
 		skill_weights = { shield_drill = 3, iron_resolve = 2, hardened = 2, field_rations = 2 },
@@ -362,6 +372,8 @@ const UNITS := {
 		faction = "dead",
 		cls = "inf",
 		sub = "swarm",
+		undead = true, # immune to fear (phase 8 Part 2)
+		fear = 1.5, # a Dead band's aura: morale a second off each foe band near it
 		tier = 1,
 		regiment = 120, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		hp = 18.0,
@@ -372,10 +384,11 @@ const UNITS := {
 		food = 0.25, # counts as a quarter of a troop for the support (CampaignData.SUPPORT_BASE): the Dead eat little
 		upkeep = 0.3,
 		radius = 0.35,
-		cost = 8,
+		cost = 3, # about a third of the old price: a bones troop pays its bones a man as well (Campaign.bone_price)
+		bones = 1,
 		recruit = { building = "barracks", level = 1 },
 		up = 12,
-		next = ["ossuary_guard"],
+		next = ["ossuary_guard", "bone_spear"], # two tier 2 choices, as the Humans' levy (phase 8 Part 2 Task 3)
 		morale = 40.0,
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
@@ -385,6 +398,7 @@ const UNITS := {
 		faction = "dead",
 		cls = "cav",
 		sub = "horse",
+		undead = true, # immune to fear (phase 8 Part 2)
 		tier = 1,
 		hp = 50.0,
 		dmg = 14.0,
@@ -395,10 +409,11 @@ const UNITS := {
 		radius = 0.5,
 		charge = 2.0,
 		breaks_walls = true, # an army with one can assault a walled city without ladders (campaign siege)
-		cost = 30,
+		cost = 10, # a bones troop: its bones a man too (Campaign.bone_price)
+		bones = 3,
 		recruit = { building = "stable", level = 2 },
 		up = 40,
-		next = ["barrow_rider"],
+		next = ["barrow_rider", "ghoul_hound"],
 		morale = 50.0,
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
@@ -408,6 +423,7 @@ const UNITS := {
 		faction = "dead",
 		cls = "rng",
 		sub = "bolt",
+		undead = true, # immune to fear (phase 8 Part 2)
 		tier = 1,
 		hp = 26.0,
 		dmg = 6.0,
@@ -418,10 +434,11 @@ const UNITS := {
 		speed = 4.5,
 		upkeep = 0.8,
 		radius = 0.4,
-		cost = 20,
+		cost = 7, # a bones troop: its bones a man too (Campaign.bone_price)
+		bones = 2,
 		recruit = { building = "range", level = 1 },
 		up = 25,
-		next = ["gravebow"],
+		next = ["gravebow", "bone_crossbow"],
 		morale = 30.0,
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
@@ -431,7 +448,10 @@ const UNITS := {
 		faction = "dead",
 		cls = "inf",
 		sub = "sword",
+		undead = true, # immune to fear (phase 8 Part 2)
+		fear = 1.5, # a Dead band's aura: morale a second off each foe band near it
 		tier = 2,
+		bones = 2,
 		shield = true,
 		hp = 60.0,
 		dmg = 9.0,
@@ -444,6 +464,8 @@ const UNITS := {
 		radius = 0.4,
 		charge = 1.2,
 		morale = 50.0,
+		up = 60,
+		next = ["deathless_guard"], # its tier 3 (phase 8 Part 2 Task 3)
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
 	"gravebow": {
@@ -452,7 +474,9 @@ const UNITS := {
 		faction = "dead",
 		cls = "rng",
 		sub = "bow",
+		undead = true, # immune to fear (phase 8 Part 2)
 		tier = 2,
+		bones = 2,
 		hp = 35.0,
 		dmg = 11.0,
 		reach = 75.0,
@@ -466,6 +490,8 @@ const UNITS := {
 		upkeep = 1.0,
 		radius = 0.4,
 		morale = 35.0,
+		up = 50,
+		next = ["wight_archer"], # its tier 3 (phase 8 Part 2 Task 3)
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
 	"barrow_rider": {
@@ -474,7 +500,9 @@ const UNITS := {
 		faction = "dead",
 		cls = "cav",
 		sub = "heavy",
+		undead = true, # immune to fear (phase 8 Part 2)
 		tier = 2,
+		bones = 4,
 		hp = 110.0,
 		dmg = 18.0,
 		reach = 1.6,
@@ -486,7 +514,178 @@ const UNITS := {
 		radius = 0.5,
 		charge = 2.4,
 		morale = 60.0,
+		up = 70,
+		next = ["doom_rider"], # its tier 3 (phase 8 Part 2 Task 3)
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
+	},
+	# The Dead's second tier 2 choice of each line and its tier 3 troops (phase 8 Part 2 Task 3). Stats are first guesses
+	# (design Ruling 6); every icon reuses its line's base glyph (skull, ribbow, bonehorse), the models the Dead's parts.
+	"bone_spear": { # the inf line's braced choice: a wall of bone spears (no tier above it, as the Humans' Swordsman)
+		name = "Bone Spear",
+		icon = "skull_spear",
+		faction = "dead",
+		cls = "inf",
+		sub = "spear",
+		undead = true, # immune to fear (phase 8 Part 2)
+		fear = 1.5, # a Dead band's aura: morale a second off each foe band near it
+		tier = 2,
+		bones = 2,
+		brace = true,
+		vs = { cav = 1.25 },
+		hp = 90.0,
+		dmg = 13.0,
+		reach = 2.2,
+		attack_time = 0.8,
+		speed = 4.5,
+		food = 0.25,
+		upkeep = 0.6,
+		radius = 0.45,
+		charge = 1.2,
+		morale = 50.0,
+		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
+	},
+	"deathless_guard": { # the inf line's tier 3: rusted plate over bone, a great shield and a notched blade
+		name = "Deathless Guard",
+		icon = "skull_guard",
+		faction = "dead",
+		cls = "inf",
+		sub = "sword",
+		undead = true, # immune to fear (phase 8 Part 2)
+		fear = 1.5, # a Dead band's aura: morale a second off each foe band near it
+		tier = 3,
+		regiment = 40, # men in one regiment (Regiments.size_of; phase E Ruling 1)
+		bones = 4,
+		shield = true,
+		hp = 150.0,
+		dmg = 20.0,
+		reach = 1.6,
+		attack_time = 0.9,
+		speed = 4.5,
+		armour = 3,
+		pierce = 1,
+		food = 0.25,
+		upkeep = 1.0,
+		radius = 0.45,
+		charge = 1.3,
+		morale = 70.0,
+		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
+	},
+	"bone_crossbow": { # the rng line's flat-shooting choice: a bone crossbow (no tier above it)
+		name = "Bone Crossbow",
+		icon = "ribbow_cross",
+		faction = "dead",
+		cls = "rng",
+		sub = "crossbow",
+		undead = true, # immune to fear (phase 8 Part 2)
+		tier = 2,
+		bones = 2,
+		hp = 40.0,
+		dmg = 18.0,
+		reach = 60.0,
+		min_reach = 4.0, # inside it (plus the foe's radius) a hit is a melee hit for melee_dmg
+		melee_dmg = 7.2,
+		arc = false, # flat: cannot shoot over a wall from the ground
+		attack_time = 4.5,
+		speed = 4.5,
+		armour = 1,
+		pierce = 2,
+		food = 0.25,
+		upkeep = 1.0,
+		radius = 0.4,
+		morale = 35.0,
+		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
+	},
+	"wight_archer": { # the rng line's tier 3: a tall bone bow and a quiver of grave-feathered arrows
+		name = "Wight Archer",
+		icon = "ribbow_wight",
+		faction = "dead",
+		cls = "rng",
+		sub = "bow",
+		undead = true, # immune to fear (phase 8 Part 2)
+		tier = 3,
+		regiment = 40, # men in one regiment (Regiments.size_of; phase E Ruling 1)
+		bones = 3,
+		hp = 45.0,
+		dmg = 16.0,
+		reach = 90.0,
+		min_reach = 4.0,
+		melee_dmg = 6.4,
+		arc = true,
+		attack_time = 3.0,
+		speed = 4.5,
+		armour = 1,
+		pierce = 1,
+		food = 0.25,
+		upkeep = 1.2,
+		radius = 0.4,
+		morale = 45.0,
+		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
+	},
+	"ghoul_hound": { # the cav line's fast choice: a Dead hound (no tier above it)
+		name = "Ghoul Hound",
+		icon = "bonehorse_hound",
+		faction = "dead",
+		cls = "cav",
+		sub = "hound",
+		undead = true, # immune to fear (phase 8 Part 2)
+		tier = 2,
+		bones = 2,
+		hp = 70.0,
+		dmg = 13.0,
+		reach = 1.3,
+		attack_time = 0.5,
+		speed = 22.0,
+		upkeep = 1.0,
+		radius = 0.45,
+		charge = 1.6,
+		morale = 40.0,
+		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
+	},
+	"doom_rider": { # the cav line's tier 3: a barrow lord on a horned warhorse, a pennoned lance
+		name = "Doom Rider",
+		icon = "bonehorse_doom",
+		faction = "dead",
+		cls = "cav",
+		sub = "heavy",
+		undead = true, # immune to fear (phase 8 Part 2)
+		tier = 3,
+		regiment = 30, # men in one regiment (Regiments.size_of; phase E Ruling 1)
+		bones = 6,
+		hp = 150.0,
+		dmg = 24.0,
+		reach = 1.6,
+		attack_time = 0.7,
+		speed = 11.0,
+		armour = 3,
+		pierce = 1,
+		upkeep = 1.6,
+		radius = 0.55,
+		charge = 3.0,
+		morale = 75.0,
+		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
+	},
+	"bone_catapult": { # the Dead's second engine (phase 8 Part 2 Task 3): like the Mangonel it shoots the foe's towers, then its wall sections, then its gate; never a troop
+		name = "Bone Catapult",
+		icon = "engine_bone",
+		faction = "dead",
+		cls = "siege",
+		sub = "engine",
+		tier = 1, # hired; engines are never promoted
+		engine = true,
+		undead = true, # immune to fear (phase 8 Part 2, design Ruling 5)
+		hp = 180.0,
+		dmg = 4200.0, # on a structure only: first guess, one catapult breaks a level 1 wall's section in about 110 to 180 s
+		reach = 120.0, # beyond a tower's: it never shoots troops (tests/test_ranged.gd leaves engines out)
+		attack_time = 8.0,
+		speed = 3.0,
+		armour = 1,
+		upkeep = 15.0, # an engine 15 per 10 (Ruling 8); the Dead pay no upkeep at all (ECONOMY.dead.upkeep false)
+		food = 4.0,
+		radius = 1.2, # the crowd grid's largest (BattleSim.CELL); the model is longer
+		cost = 90, # a bones troop: its bones a man too (Campaign.bone_price)
+		bones = 30,
+		recruit = { building = "workshop", level = 2 },
+		batch = 1,
 	},
 	"lamp_sister": {
 		name = "Lamp Sister",
@@ -539,6 +738,7 @@ const UNITS := {
 		faction = "dead",
 		cls = "mage",
 		sub = "area",
+		undead = true, # immune to fear (phase 8 Part 2)
 		tier = 1, # hired (Ruling 6: tier 1 is hired); mages are never promoted
 		spell = "grave_fire",
 		hp = 30.0,
@@ -551,7 +751,8 @@ const UNITS := {
 		food = 0.25,
 		upkeep = 6.0,
 		radius = 0.4,
-		cost = 90,
+		cost = 30, # a bones troop: its bones a man too (Campaign.bone_price)
+		bones = 8,
 		recruit = { building = "sanctum", level = 1 },
 		batch = 2,
 		morale = 40.0,
@@ -563,6 +764,8 @@ const UNITS := {
 		faction = "dead",
 		cls = "mage",
 		sub = "curse",
+		undead = true, # immune to fear (phase 8 Part 2)
+		raise = { radius = 15.0, max = 30 }, # the fallen near it rise as its side's raise_key (phase 8 Part 2)
 		tier = 1, # hired (Ruling 6: tier 1 is hired); mages are never promoted
 		spell = "rot",
 		hp = 30.0,
@@ -575,7 +778,8 @@ const UNITS := {
 		food = 0.25,
 		upkeep = 6.0,
 		radius = 0.4,
-		cost = 80,
+		cost = 27, # a bones troop: its bones a man too (Campaign.bone_price)
+		bones = 7,
 		recruit = { building = "sanctum", level = 2 },
 		batch = 2,
 		morale = 40.0,
@@ -632,6 +836,7 @@ const UNITS := {
 		faction = "dead",
 		cls = "siege",
 		sub = "sapper",
+		undead = true, # immune to fear (phase 8 Part 2)
 		tier = 1,
 		gate_mult = 6.0,
 		ladder_work = 3.0,
@@ -643,7 +848,8 @@ const UNITS := {
 		upkeep = 0.3,
 		food = 0.25,
 		radius = 0.4,
-		cost = 12,
+		cost = 4, # a bones troop: its bones a man too (Campaign.bone_price)
+		bones = 5,
 		recruit = { building = "workshop", level = 1 },
 		morale = 30.0,
 		breaks = "crumble",
@@ -1217,6 +1423,7 @@ const UNITS := {
 const TITLE := "Ashen Banners"
 ## hero: the unit key of the faction's start hero (the Humans' Captain, "" = none yet: the Hollow Host's Task 2 champion
 ## comes from `heroes[0]`). heroes: the hero types it hires (phase D Part 2; data/game_data.gd has the types). campaign = false: quick battles only (campaign_factions). recruits: the unit keys it hires (the building each needs is the unit's `recruit`).
+## raise_key: the troop a `raise` unit of this faction turns the fallen into in battle (phase 8 Part 2; "" none).
 ## rivals: more factions of this kind on a generated map (Campaign.generated), each with its own invented name and colour; at
 ## least 2 a kind, so the largest map (6 factions) can hold every kind twice.
 const FACTIONS := {
@@ -1236,7 +1443,8 @@ const FACTIONS := {
 		colour = Color("#a63a34"),
 		hero = "", # Task 2 gives the start army a champion from heroes[0]; kept empty so Task 1 changes no campaign behaviour
 		heroes = ["cairn_lord", "pale_herald", "grave_warden"],
-		recruits = [["swarm", "shooter"], ["charger"], ["corpse_candle", "rot_cantor"], ["gravedigger"]],
+		raise_key = "swarm", # its raisers turn the fallen into Ghouls (phase 8 Part 2; design Ruling 4)
+		recruits = [["swarm", "shooter"], ["charger"], ["corpse_candle", "rot_cantor"], ["gravedigger", "bone_catapult"]],
 		rivals = [
 			{ name = "The Ashen Choir", colour = Color("#8a4b8f") },
 			{ name = "The Pale Procession", colour = Color("#2f8f83") },
@@ -1330,12 +1538,27 @@ const ADV := 1.5 # damage multiplier with advantage
 const DISADV := 0.7 # damage multiplier against your counter
 ## A hit's damage is multiplied by 1 - ARMOUR_STEP x max(0, the target's armour - the attacker's pierce), after the other factors.
 const ARMOUR_STEP := 0.12
+## Fear and raising the fallen (phase 8 Part 2; first guesses, design Ruling 6). A unit block's `fear` is the morale a
+## second its band takes from each living foe band with a man within FEAR_RADIUS of one of its men; `undead` troops,
+## called troops and engines feel none (design Ruling 5). A block's `raise` ({radius, max}) turns men of either side
+## that die within `radius` of one of its band's men into a man of its side's `raise_key` troop: RAISE_DELAY seconds
+## later, with RAISE_CHANCE, at most `max` a battle a band. The view draws RAISE_COLOUR at the spot.
+const FEAR_RADIUS := 12.0
+const RAISE_DELAY := 2.0
+const RAISE_CHANCE := 0.5
+const RAISE_COLOUR := Color(0.62, 0.72, 0.58)
 
 
 ## What a hit keeps of its damage against `armour` by an attacker with `pierce`: 1 - ARMOUR_STEP per point of armour
 ## above the pierce, exactly 1 at none (floats: AutoResolve passes a side's mean pierce). Used by Combat and AutoResolve.
 static func armour_factor(armour: float, pierce: float) -> float:
 	return 1.0 - ARMOUR_STEP * maxf(0.0, armour - pierce)
+
+
+## True when a unit of data block `d` feels no fear (phase 8 Part 2, design Ruling 5): an undead troop, a called troop
+## or an engine. The sim reads it in _fear_step.
+static func fear_immune(d: Dictionary) -> bool:
+	return d.get("undead", false) or d.get("summoned", false) or d.get("engine", false)
 
 
 ## The classes whose CLASSES `place` is `place`, in CLASSES order.

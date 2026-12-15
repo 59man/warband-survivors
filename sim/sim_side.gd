@@ -7,6 +7,8 @@ extends RefCounted
 
 var index: int
 var faction: String
+## Phase 8 Part 2: the troop this side's `raise` units turn the fallen into (BattleSetup side `raise_key`; "" none).
+var raise_key := ""
 var controller: String
 ## The difficulty knobs this side's computer decides at (BattleSetup side `ai_level`): CampaignData.ai_level. Empty reads
 ## as normal (SideAI.knobs), so a hand-made setup is the computer's today.

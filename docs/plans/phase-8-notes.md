@@ -18,3 +18,186 @@ SCRIPT ERROR):
 Easy changes the most and Hard the least in this run (fewer sieges, fewer cities taken); the numbers are first guesses
 for Part 5 to tune. Focused tests: `--only=difficulty`, `--only=ai`, `--only=field_ai`, `--only=flank`, `--only=ai_heroes`,
 `--only=campaign` (see the task report for the one pre-existing `--only=ai` failure, in `tests/test_raise_army.gd`).
+
+## Part 2 Task 1: Bones and binding (the Dead's campaign economy)
+
+The rules are data switches, as the plan asks: `CampaignData.ECONOMY.dead = { food = false, upkeep = false, bones = true,
+binding = true }`, every Dead troop carries a `bones` price a man (its gold `cost` fell to about a third: Ghoul 8 -> 3,
+Charger 30 -> 10, Hexer 20 -> 7, the mages and the Gravedigger with them), and `FACTION_BUILDINGS.dead` holds the Dead's
+own graveyard (`bones_income` [0, 20, 40, 70], `binding` [0, 40, 80, 120], three levels, `place = true`) and its keep (the
+base block with `binding` [0, 60, 120, 200]). `Campaign` gained `bones`, `bones_income`, `binding`, `bound` and
+`bone_price`; `can_recruit` refuses with "Not enough bones" and "Binding full" (bones before gold, so the card names the
+real reason); `recruit` takes the bones; `upkeep` is 0 for the troops of a faction whose economy has no upkeep and `_pay`
+never deserts it; `feed` weighs nothing without the food rule; `apply_result` pays `BONES_PER_MAN` bones for every fall of
+either side to every faction in the battle whose economy runs on bones; `_new_round` adds the graveyards' bones.
+`CampaignState.create` / `Campaign.setup` start such a faction with `START_BONES` and `from_dict` fills a missing `bones`
+with 0, so SAVE_VERSION stays 10. `support` itself keeps counting a faction's buildings' `support` lists (it is the
+Humans' rule and their tests read it): a faction with no food rule has no use for it, and `feed` weighs nothing, so the
+city screen shows its binding in place of both. The map and city bars show the ink bone icon (new `InkIcons` kind) with the store and
+"binding n / cap" (red at the cap), the recruit cards show the bone price under the coin, `UiTheme.upkeep_tip` explains the
+binding instead of the support, `CampaignHelp` gives a bones faction its own paragraph in place of the upkeep one, and the
+map's building grid skips a foe's own building it has no cell for (a Dead graveyard seen by a Human). `CampaignAI` hires
+within `can_recruit` (its per-batch price check counts the bones), wants a graveyard (`bones_income`) in `_wanted` and
+never a farm (the food rule off), and `python tools/blender/buildings.py --only graveyard` made the graveyard's four
+pictures.
+
+### Measured: the Dead start far over their binding cap (for Task 4 to tune)
+
+The plan's first-guess numbers leave a Dead faction unable to hire at the start of a real campaign: a Dead home city has
+keep 2 (120 men bound, `CampaignData.HOME.dead`) while its garrison and army hold 700, and the fixed campaign's two cities
+hold 1400 against 240. Three scripted campaigns with the person playing the Dead, no SCRIPT ERROR in any:
+`--seed=1 --size=small --faction=dead` -> `turns=48 result=loss recruited=dead:0,humans:1072`; `--size=medium` ->
+`turns=69 result=loss recruited=dead:0,humans:2028,humans:580`; `--size=large` -> `turns=81 result=none
+recruited=dead:0,humans:1916,humans:1268,dead:340`. A Dead faction hires again only once it has been beaten down under
+its cap (the large run's Dead rival: 340 men). The same cap is why a full Dead city (seven places: the six hiring
+buildings, the market and now the graveyard) leaves no place for a smithy, so `_wanted`'s armour step comes to nothing for
+them. Task 4 should raise the keep's and graveyard's `binding` numbers (or lower `CampaignData.HOME.dead`'s garrison and
+army) so a new Dead campaign starts inside its cap. No other number was tuned here: they are the plan's, untouched.
+
+Humans unchanged: `--seed=1 --size=medium` (the person the Humans) gives `recruited=humans:4,dead:2408,dead:440` where
+before this part it was `recruited=humans:16,dead:5872,dead:1020` - the Humans' own economy is the same code path (their
+`feed`, `support`, `upkeep`, `_desert`, the AI's building order: `test_bones` and the 17 `--only=upkeep` cases say so), but
+the whole campaign plays differently now because the Dead no longer grow; a Humans-only campaign is what Review Focus 5
+asks for and needs `--plan=` in the scripted campaign (not added here).
+
+Focused tests, each in its own run, all failed=0: `--only=bones` (new file, 12 cases: the switches, the bones a man and
+the reduced gold, 0 bones and one bone short, the cap and a graveyard's place in it, no upkeep and no desertion, a 40-fall
+battle giving the Dead 20 bones and the Humans none, a graveyard's 20 a round and 70 at level 3, the Humans' own upkeep
+and feed, the pictures, the icon and the help page), `--only=upkeep` 17, `--only=recruit` 10, `--only=city` 89,
+`--only=campaign` 189, `--only=ai` 305, `--only=help` 22, `--only=no_key_hints` 7, plus `--only=faction_buildings` 4,
+`--only=map_screen` 24, `--only=map_panel` 17, `--only=card` 10, `--only=promotion` 15, `--only=save` 6, `--only=camps` 9,
+`--only=auto` 18, `--only=new_campaign` 8, `--only=generated` 12.
+
+Old cases changed for the new economy, each with the reason in place: `test_upkeep` (the desertion cases run on a food
+faction, the doubled-army loop skips a faction with no food rule, and the upkeep-per-cost ratio is not asked of a bones
+troop), `test_campaign_ai` (the Dead's cases are given bones and, for the file, a lifted cap through the new
+`T.wide_binding`; three cases became the Dead's own rule: its graveyard in place of a farm, the graveyard gating keep 3,
+and the wall because a full city leaves no place for a smithy), `test_recruit_buildings` (its rich fixture starts the Dead
+empty with bones), `test_campaign_regiments` (the Dead's upkeep is 0), `test_raise_army` (bones and the lifted cap;
+this also clears the pre-existing `--only=ai` failure Part 1 noted), `test_faction_buildings` (it now saves and restores
+the real blocks instead of erasing the Dead's, which would have leaked the graveyard away for every later file).
+
+Screenshots of a Dead town: `build/shots/p8-2t1/dead_town.png` (`tests/render_city_shot.gd -- --city=2 --focus=graveyard
+--gold=5000`: the bar reads a bone icon, "Bones 100" and a red "binding 1400 / 240" over a horde that is far over its cap,
+and the Graveyard row with its detail reads "20 bones a turn, 40 bound troops" and Build level 1) and, from the campaign
+shot (`--campaign-shot=build/shots/p8-2t1/dead --map=small --map-seed=3 --faction=dead`, the `--faction` flag added to
+`game/main_menu.gd` and to `tests/scripted_campaign.gd`), `dead_city.png` (a town's own bar: "Bones 100", red
+"binding 700 / 120"), `dead_city_panel.png` (every recruit card shows the coin and the gold price with the bone and its
+bones under it), `dead_map.png` (the same store in the map bar) and `dead_help4.png` (the town page's bones paragraph).
+
+Not this task, seen on the way: `tests/test_handover.gd` still asserts `CampaignData.SAVE_VERSION == 9` (line 410) where
+Part 1 raised it to 10, so `--only=handover` fails that one case on this branch (31 run, 1 failed); left as it is.
+
+## Part 2 Task 2: Fear and raising the fallen (battle)
+
+The battle rules are unit fields, as the plan asks: `undead = true` on every Dead troop (immune to fear), `fear = 1.5` on
+the Dead's infantry and its three heroes, `raise = { radius = 15.0, max = 30 }` on the Rot Cantor and the heroes, and
+`GameData.FACTIONS.dead.raise_key = "swarm"`. Numbers (`GameData.FEAR_RADIUS := 12.0`, `RAISE_DELAY := 2.0`,
+`RAISE_CHANCE := 0.5`, `RAISE_COLOUR`, `CampaignData.AUTO_RAISE_SHARE := 0.3`) are the plan's first guesses (design
+Ruling 6). `GameData.fear_immune(d)` is the shared test (undead, called troops and engines, design Ruling 5).
+
+`BattleSim._fear_step` runs on the bands' morale step (`step`, after `_morale_bands`, only when `morale_on`): every band
+with `fear` takes that much morale a second from each living foe band with a man within `FEAR_RADIUS` of one of its men,
+once a foe band however many men stand near, a hero's aura included. It is cheap: a band-centre broad pass, then the
+exact man-to-man check only for the pairs that pass (the 3000-unit step cost in `test_sim_core` stays under its 19 ms
+limit). `BattleSim._die` calls `_raise_fallen`: a living raiser of either side with room under its `raise.max` nearest the
+spot (a band, or a hero by its own id) rolls `RAISE_CHANCE` through the sim's own rng, and the man rises `RAISE_DELAY` s
+later (`_spawn_raises`, at the start of a step) as its side's `raise_key` troop, gathered per raiser into one band like
+`_spawn_summons`; a `raise` event carries the spot. A `_raisers` flag (set on any raiser's spawn) keeps `_die` free of the
+search in a battle with no raiser. `BattleResult.raised` per side counts the raised still living at the end;
+`Campaign.apply_result` adds the winner's as a new regiment of its faction's `raise_key` to its first army (the loser's are
+lost); `AutoResolve` estimates them as `min(its raisers' bands x max, fallen_foe x RAISE_CHANCE x AUTO_RAISE_SHARE)`.
+
+The view draws a short green-grey ring where a raise event fired (`BattleView._show_raise`, the `_show_spell` ring path
+factored into `_ring_at`, colour from data). The battle help's second field-rules page gained a FEAR and a RAISING
+paragraph (numbers from data, the factions that carry the fields named from `FACTIONS`, never the literal "The Dead" that
+`test_help_table` forbids). `tests/render_battle_shot.gd` gained `--raise` (a small battle with a Dead hero, the camera on
+the first raise ring): `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd --
+--out=build/shots/p8-2t2/raise.png --seconds=8 --distance=35 --raise` prints `RAISE at (164.8, 88.3) rings 1 t=9.4` and
+writes the ring (green-grey, mid-melee) to `build/shots/p8-2t2/raise.png`.
+
+### Scripted battles, before (f661cea) and after
+
+- roster: `BATTLE preset=roster winner=1 time=189.3 ... step_avg=4.05 step_max=34.36 peak_units=1001` (before:
+  `winner=0 time=274.0 step_avg=3.83 step_max=33.56 peak_units=1001`). Fear and raising make the Dead win this seed; the
+  step cost is within noise. Task 4 tunes.
+- last_stand: `BATTLE preset=last_stand winner=1 time=153.2 ... step_avg=5.75 step_max=29.43 peak_units=1401` (before:
+  `step_avg=5.72 step_max=28.41 peak_units=1401`): waves battles have no morale, so no fear, and no raiser is in the
+  preset: unchanged.
+
+Seen while making the shot (for Task 4, not tuned here): in a field battle a Rot Cantor stands about 28 m behind the line
+(`AI_MAGE_BEHIND`), so its 15 m `raise.radius` almost never reaches a fall (roster seed 1: 0 raises over 40 deaths). The
+Dead's heroes are melee and do raise; the Rot Cantor's radius or its post is the number to look at if the owner wants it
+to raise in the open.
+
+Focused tests, each in its own run, all failed=0: `--only=dead_battle` (new file, 7 cases: the fields are data and the
+immunity helper; a Ghoul band drains a foe band's morale and a Humans band does not, by the exact fear x the ten morale
+steps; a Dead band next to a Dead band takes none; a Rot Cantor raises Swarm, count > 0 and <= max, deterministic for a
+seed; a campaign win adds the raised Swarm regiment to the winner's army and the loser gains none; the setup carries the
+faction's `raise_key`), `--only=morale` 53, `--only=band_morale` 9, `--only=mages` 32, `--only=auto` 18,
+`--only=campaign` 189, `--only=help` 22, plus `--only=sim_core` 18, `--only=classes` 7, `--only=armour` 12,
+`--only=hero_bonus` 5, `--only=battle_view` 12, `--only=effects` 14, `--only=presets` 4, `--only=bones` 12,
+`--only=faction_buildings` 4, `--only=no_key_hints` 7.
+
+Two old cases changed, each with the reason in place: `test_morale.test_crumble_ends` (the Ghoul's fear now breaks its
+1-man foe before the crumble test ends, so the foe band's morale is made huge: the test is about crumble), and
+`test_sim_core.test_events_report_deaths` (a man that routs off the field has a "fled" event, not a death, so the count
+excludes `u.fled`). `test_sim_core`, `test_armour`, `test_hero_bonus` and `test_classes` keep their field/crossing hashes:
+the field preset's armies are still out of `FEAR_RADIUS` for the steps those tests run.
+
+`game/presets.gd`'s `_side` now sets `raise_key` from the faction (the interface's "from the faction"), so a quick battle
+with a raiser raises too; the campaign sets it in `Campaign._base_setup`.
+
+## Part 2 Task 3: tier 3, second choices and the bone catapult (content)
+
+Every new block is data with first-guess numbers (design Ruling 6), no code names the Dead. `data/game_data.gd` gains six
+troops and an engine: `bone_spear` (inf t2, `brace` and `vs cav 1.25`), `deathless_guard` (inf t3, `shield`, regiment 40),
+`bone_crossbow` (rng t2, flat, `pierce 2`), `wight_archer` (rng t3, arc, reach 90), `ghoul_hound` (cav t2, speed 22),
+`doom_rider` (cav t3, armour 3, charge 3.0) and `bone_catapult` (siege engine: `engine = true`, reach 120, dmg 4200 on a
+structure, cost 90 gold and 30 bones, `recruit` workshop level 2). Each carries `bones`, `undead = true` and
+`breaks = "crumble"`; the two infantry also carry `fear = 1.5` (as Task 2's Dead infantry). Each line now has two tier 2
+choices like the Humans: `swarm.next = [ossuary_guard, bone_spear]`, `charger.next = [barrow_rider, ghoul_hound]`,
+`shooter.next = [gravebow, bone_crossbow]`; the first choice of each line promotes to its new tier 3
+(`ossuary_guard.next = [deathless_guard]`, `gravebow.next = [wight_archer]`, `barrow_rider.next = [doom_rider]`, `up` 60,
+50, 70), the second choice is a leaf, as the Humans' Swordsman, Crossbowman and Outrider. `FACTIONS.dead.recruits` tier 4
+is `[gravedigger, bone_catapult]`, so the Dead's siege workshop is now wanted to level 2 (the computer builds it with the
+other hiring buildings, as the Humans' Mangonel workshop).
+
+Icons reuse each line's base glyph (`ui/unit_icons.gd`): `skull_spear`, `skull_guard`, `ribbow_cross`, `ribbow_wight`,
+`bonehorse_hound`, `bonehorse_doom`, `engine_bone` — a promotion line keeps one base picture (test_icons).
+
+Models (`tools/blender/units.py`, the Dead's parts: bone, rag, barrow-iron/rust): a bone spear and shield; a heavy rust
+guard with bone pauldron spikes and a glow slit; a bone-stocked crossbow; a hooded wight with a tall bone longbow; a gaunt
+hound with a bone-ribbed spine; a barrow lord on a horned warhorse with a pennoned lance; and a bone-braced catapult with
+a skull for its stone and a crew of two. `--variants 3` wrote looks for the five human-sized troops (the hound and the
+catapult keep one, like the War-Hound and the Mangonel, `NO_VARIANTS`). `godot --headless --path . --import` then ran.
+
+### Shot
+
+`xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_units_shot.gd --
+--out=build/shots/dead_units.png` wrote the whole roster (372 units, err=0); the seven new models also got a close picture
+of their own (`--keys=bone_spear,deathless_guard,bone_crossbow,wight_archer,ghoul_hound,doom_rider,bone_catapult` ->
+`build/shots/p8-2t3/dead_new.png`, err=0) and a Cycles close render each (`build/preview/<key>_close.png`). Looked at:
+every model is complete and readable, the bone palette (pale bone, grey-green rot, rust) shows, no missing parts. The
+catapult reads as a stone-thrower with a skull in its cup; the hound as a dog, not a rider.
+
+### Roster battle, before (7d1f3e8) and after
+
+- roster: `BATTLE preset=roster winner=1 time=121.3 ... step_avg=5.16 step_max=29.25 peak_units=1001` (before:
+  `winner=1 time=189.3 step_avg=4.05 step_max=34.36 peak_units=1001`). `ROSTER_DEAD` now holds every Dead type: the new
+  ones added and `swarm` cut 354 -> 222, so the preset stays 1001 units with the Captain. The Dead win this seed, sooner;
+  the step cost rose a little (more types on the field) but stayed inside the test's limit. Task 4 tunes.
+
+Focused tests, each in its own run, all failed=0: `--only=unit_models` 13, `--only=promotion` 16, `--only=siege` 121,
+`--only=army_builder` 17, `--only=icons` 4, plus `--only=traits` 9, `--only=recruit_buildings` 10, `--only=dead_battle` 7,
+`--only=unit_stats` 26, `--only=mages` 32, `--only=groups` 13, `--only=campaign_ai` 55, `--only=faction_buildings` 4,
+`--only=auto` 18, `--only=upkeep` 17, `--only=recruit` 10, `--only=no_key_hints` 7, `--only=save` 6.
+
+Old cases changed for the new content, each with the reason in place: `test_promotion` (the pair count 21 -> 27; the
+Dead computer promotes a Ghoul all the way up its line now: 200 men, the Deathless Guard; a new case promotes a Dead t2
+to t3 at barracks 3), `test_traits` (the two new traited troops, `bone_spear` and `deathless_guard`), `test_recruit_buildings`
+(the Dead's tier 4 list with the bone catapult), `test_unit_models` (`MUST_HAVE` and `VARIED` gain the five human-sized
+new troops), `test_campaign_ai` (the Dead's siege workshop is now level 2 for the catapult, so the `builder` fixture and
+the sanctum/workshop case read level 2). `test_upkeep` needed no change once `bone_catapult.upkeep` was set to the generic
+engine 15 (the Dead pay no upkeep at all; the number is only for the stat panel and the test).
+

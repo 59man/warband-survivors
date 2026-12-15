@@ -1,7 +1,7 @@
 extends RefCounted
-## Phase 8 Part 1 Task 1: buildings per faction and the economy block. FACTION_BUILDINGS is empty for every faction in
-## this part, so each faction's set is the base BUILDINGS; a block laid over it replaces the base block of the same key,
-## a new key adds a building and `{ removed = true }` takes one away. The city screen, the computer and a promotion read
+## Phase 8 Part 1 Task 1: buildings per faction and the economy block. A faction with no blocks of its own gets the base
+## BUILDINGS; a block laid over it replaces the base block of the same key, a new key adds a building (the Dead's
+## graveyard, Part 2 Task 1) and `{ removed = true }` takes one away. The city screen, the computer and a promotion read
 ## the owner's set through CampaignData.buildings_of / building, and Campaign.promote reads the `promotes` field (never
 ## the key "barracks").
 
@@ -9,6 +9,7 @@ const SRC := "res://campaign/campaign.gd"
 
 var tree: SceneTree
 var vp: SubViewport
+var _saved := { } # the building blocks the data starts with, put back after every case
 
 
 func needs_tree() -> bool:
@@ -20,6 +21,7 @@ func setup() -> void:
 	vp = SubViewport.new()
 	vp.size = Vector2i(1280, 800)
 	tree.root.add_child(vp)
+	_saved = CampaignData.FACTION_BUILDINGS.duplicate(true)
 	_restore()
 
 
@@ -28,7 +30,7 @@ func teardown() -> void:
 	_restore()
 
 
-## The temporary Dead override the tests lay over the base set: no market, and the farm becomes the Ossuary.
+## The temporary Dead override the tests lay over the Dead's own set: no market, and the farm becomes the Ossuary.
 func _override() -> Dictionary:
 	return {
 		market = { removed = true },
@@ -45,12 +47,13 @@ func _override() -> Dictionary:
 
 
 func _apply() -> void:
-	CampaignData.FACTION_BUILDINGS["dead"] = _override()
+	var blocks: Dictionary = _saved.get("dead", { }).duplicate(true) # the Dead's own blocks stay under the override
+	CampaignData.FACTION_BUILDINGS["dead"] = blocks.merged(_override(), true)
 	CampaignData.clear_building_cache()
 
 
 func _restore() -> void:
-	CampaignData.FACTION_BUILDINGS.erase("dead")
+	CampaignData.FACTION_BUILDINGS = _saved.duplicate(true)
 	CampaignData.clear_building_cache()
 
 
@@ -61,13 +64,16 @@ func _screen(c: Campaign, city: int) -> CityScreen:
 	return s
 
 
-## The base set every faction uses while FACTION_BUILDINGS is empty.
+## A faction with no blocks of its own uses the base set; the Dead's own set is the base set plus its graveyard.
 func test_base_set_for_every_faction() -> void:
-	T.ok(CampaignData.FACTION_BUILDINGS.is_empty(), "no faction has its own blocks yet")
-	T.eq(CampaignData.buildings_of("dead").keys(), CampaignData.BUILDINGS.keys(), "the Dead set is the base set")
-	T.eq(CampaignData.buildings_of("humans").keys(), CampaignData.BUILDINGS.keys(), "so is the Humans'")
-	T.eq(CampaignData.buildings_of("").keys(), CampaignData.BUILDINGS.keys(), "and the base set")
-	T.eq(CampaignData.building("dead", "market"), CampaignData.BUILDINGS.market, "a block is the base block")
+	T.eq(CampaignData.buildings_of("humans").keys(), CampaignData.BUILDINGS.keys(), "a faction with no blocks: the base set")
+	T.eq(CampaignData.buildings_of("").keys(), CampaignData.BUILDINGS.keys(), "and the base set itself")
+	T.eq(CampaignData.building("dead", "market"), CampaignData.BUILDINGS.market, "a block the Dead lays nothing over: the base block")
+	T.eq(
+		CampaignData.buildings_of("dead").keys(),
+		CampaignData.BUILDINGS.keys().filter(func(k: String) -> bool: return k != "farm") + ["graveyard"],
+		"the Dead's own set: the base set without the farm, and its graveyard (phase 8 Part 2 Task 1)",
+	)
 
 
 ## A laid-over block replaces the base one; `removed` takes one away; every other faction is untouched.
@@ -83,7 +89,11 @@ func test_override_replaces_and_removes() -> void:
 	T.eq(CampaignData.buildings_of("humans").market, human_market, "and the Humans market block too")
 	T.eq(CampaignData.buildings_of("").keys(), CampaignData.BUILDINGS.keys(), "the base set too")
 	_restore()
-	T.eq(CampaignData.buildings_of("dead").keys(), CampaignData.BUILDINGS.keys(), "restored after the test")
+	T.eq(
+		CampaignData.buildings_of("dead").keys(),
+		CampaignData.BUILDINGS.keys().filter(func(k: String) -> bool: return k != "farm") + ["graveyard"],
+		"restored after the test",
+	)
 
 
 ## The city screen reads the owner's set: a Dead city with the market removed offers no market, and its free places

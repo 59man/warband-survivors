@@ -10,6 +10,11 @@ const SAVE_OLDEST := 3
 const RECRUIT_BATCH := 10 # troops hired at once (a unit block's `batch` overrides it: mages 2, engines 1; Campaign.batch)
 const REFILL_SHARE := 0.25 # share of a regiment's full size refilled per round in a town that hires its key
 const CITY_INCOME := 50 # gold per owned city per turn
+## Bones (phase 8 Part 2, the Dead's economy, design C): BONES_PER_MAN bones per fallen man of either side in a battle a
+## bones faction took part in (Campaign.apply_result), and a graveyard's `bones_income` each round (Campaign.bones_income);
+## a troop costs its own `bones` a man (Campaign.bone_price) besides a little gold, and the faction's men are capped by its
+## buildings' `binding` (Campaign.binding), the Dead's form of `support`: over it nothing new is hired (no desertion).
+## First guesses (design Ruling 6): Task 4 tunes them with scripted campaigns.
 ## Upkeep (Campaign.upkeep, GameData.UNITS `upkeep`): each round a faction pays it from its gold. Each city supports
 ## SUPPORT_BASE troops (a unit's `food` says how much of a troop it counts for), plus its farm's `support`; troops above the faction's total pay OVER_SUPPORT_UPKEEP times their
 ## upkeep. When the gold would go below 0 it stays 0 and every army and garrison loses DESERT_SHARE of each troop type
@@ -17,6 +22,8 @@ const CITY_INCOME := 50 # gold per owned city per turn
 const SUPPORT_BASE := 400
 const OVER_SUPPORT_UPKEEP := 3
 const DESERT_SHARE := 0.05
+const BONES_PER_MAN := 0.5 # bones a bones faction takes from each fall
+const START_BONES := 100 # bones a bones faction starts a campaign with (CampaignData.start_bones)
 const ARMY_POINTS := 8.0 # movement points per turn (CampaignData.MAP_TERRAIN costs)
 ## Armies within this Chebyshev distance of either fighter join its side of a field battle (Campaign._joiners).
 const JOIN_REACH := 2
@@ -133,6 +140,7 @@ const AUTO_FIELD_CLASS_DPS := { "inf": 1.0, "rng": 6.0, "cav": 3.0, "mage": 1.0,
 const AUTO_FIELD_LOSS := 0.7 # a calculated field battle's winner loses the square law's share to this power (under 1: flatter, a close winner pays more) (phase E Task 11 re-fit, tests/auto_resolve_fit.gd: AUTO 22/24, HOLDOUT 29/32)
 const AUTO_MORALE_POWER := 0.0 # a field battle counts a troop's hit points (morale / MORALE.default) to this power (0: plain hit points; troops that break early count less, no morale in a siege) (phase E Task 11 re-fit, tests/auto_resolve_fit.gd: AUTO 22/24, HOLDOUT 29/32)
 const AUTO_ROUT_KEEP := 0.35 # a calculated field battle's loser keeps this share of its troops (rounded down) and retreats; fitted to the fought loser's surviving share (phase E Task 11 re-fit, tests/auto_resolve_fit.gd: AUTO 22/24, HOLDOUT 29/32)
+const AUTO_RAISE_SHARE := 0.3 # phase 8 Part 2: a calculated battle estimates the winner's raised as min(its raisers' max, the foes' fallen x GameData.RAISE_CHANCE x this); the fought sim raises by chance (first guess)
 ## Phase D Part 2 Task 3: a hero's army effects in a calculated battle. Its `army_dmg` multiplies the side's strength by
 ## (1 + AUTO_HERO_DMG x army_dmg) and `army_morale` by (1 + AUTO_HERO_MORALE x army_morale); `army_armour` counts like the
 ## smithy (added to every troop's armour, AutoResolve._totals). Task 8 tunes them.
@@ -310,10 +318,36 @@ const BUILDINGS := {
 }
 
 
-## Per-faction building sets (phase 8 Part 1). Empty for every faction in this part: `buildings_of` gives the base
-## BUILDINGS laid over by the faction's own blocks. A block here replaces the base block of the same key; a new key adds
-## a building; a block `{ removed = true }` takes one away. A faction's difference is this data, never a code branch.
-static var FACTION_BUILDINGS := { }
+## Per-faction building sets (phase 8 Part 1). `buildings_of` gives the base BUILDINGS laid over by the faction's own
+## blocks. A block here replaces the base block of the same key; a new key adds a building; a block `{ removed = true }`
+## takes one away. A faction's difference is this data, never a code branch. The Dead's keep and its graveyard carry the
+## `binding` cap and the graveyard the `bones_income` (design C); the keep's block repeats the base one so the cap sits on
+## the building that stands in every city.
+static var FACTION_BUILDINGS := {
+	"dead": {
+		"keep": {
+			name = "Keep",
+			place = false,
+			binding = [0, 600, 1500, 2000], # men bound by the keep: level 2 (the Dead home) holds the 1400 start men with room
+			levels = [
+				{ cost = 0, turns = 0, effect = "Other buildings up to level {level}; {binding} bound troops" },
+				{ cost = 300, turns = 3, effect = "Other buildings up to level {level}; {binding} bound troops" },
+				{ cost = 600, turns = 4, effect = "Other buildings up to level {level}; {binding} bound troops" },
+			],
+		},
+		"graveyard": {
+			name = "Graveyard",
+			bones_income = [0, 20, 40, 70],
+			binding = [0, 200, 400, 600],
+			levels = [
+				{ cost = 120, turns = 2, effect = "{bones_income} bones a turn, {binding} bound troops" },
+				{ cost = 220, turns = 3, effect = "{bones_income} bones a turn, {binding} bound troops" },
+				{ cost = 320, turns = 3, effect = "{bones_income} bones a turn, {binding} bound troops" },
+			],
+		},
+		"farm": { removed = true }, # the Dead eat nothing: binding, not food, caps them
+	},
+}
 static var _buildings_cache := { }
 
 
@@ -368,6 +402,8 @@ static func effect_text(key: String, level: int, kind := "") -> String:
 		{
 			level = level,
 			income = _at(b.get("income", []), level),
+			bones_income = _at(b.get("bones_income", []), level),
+			binding = _at(b.get("binding", []), level),
 			support = _at(b.get("support", []), level),
 			armour = _at(b.get("armour", []), level),
 			gate_hp = _at(b.get("gate_hp", []), level),
@@ -380,10 +416,23 @@ static func _at(values: Array, level: int) -> int:
 	return int(values[level]) if level < values.size() else 0
 
 
-## Per-faction economy switches (phase 8 Part 1). Empty for every faction in this part: `economy` gives the Humans'
-## block (gold and food). Later parts add the rules a faction runs; each rule is one function any faction's block may
-## name. `food = true` is the food-support rule (farms and upkeep); a missing block is `{ food = true }`.
-const ECONOMY := { }
+## Per-faction economy switches (phase 8 Part 1). `economy` gives the Humans' block (gold and food) for a kind with none.
+## Each rule is one function any faction's block may name: `food` = the food-support rule (farms and upkeep), `upkeep` =
+## troops pay gold upkeep and desert when it cannot be paid, `bones` = bones from the fallen and from graveyards (a troop's
+## `bones` price, Campaign.bone_price), `binding` = the faction's men are capped by its buildings' `binding` lists.
+const ECONOMY := {
+	"dead": {
+		food = false,
+		upkeep = false,
+		bones = true,
+		binding = true,
+	},
+}
+
+
+## The bones a faction of `kind` starts a campaign with: START_BONES for a faction whose economy runs on bones, else 0.
+static func start_bones(kind: String) -> int:
+	return START_BONES if economy(kind).get("bones", false) else 0
 
 
 ## The economy of faction `kind`, its rules as switches; a kind with no block is the Humans' (`{ food = true }`).

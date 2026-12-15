@@ -122,6 +122,8 @@ var _bar_flag: Ink.Symbol
 var _bar_faction: Label
 var _bar_turn: Label
 var _bar_gold: Label
+var _bar_bones: Label
+var _bar_bone_icon: Ink.Symbol
 var _bar_income: Label
 
 
@@ -167,10 +169,22 @@ func refresh() -> void:
 	_bar_flag.queue_redraw()
 	_bar_turn.text = "Turn %d" % c.state.turn
 	_bar_gold.text = "Gold %d" % f.gold
-	var up := c.upkeep(c.state.current)
-	_bar_income.text = "%+d per turn, -%d upkeep" % [c.income(c.state.current), up]
-	_bar_income.add_theme_color_override("font_color", UiTheme.BAR_WARN if f.gold + c.income(c.state.current) < up else UiTheme.DIM)
-	_bar_income.tooltip_text = UiTheme.upkeep_tip(c, c.state.current)
+	var cur := c.state.current
+	var bones := c.bones(cur) if CampaignData.economy(c.faction_kind(cur)).get("bones", false) else -1
+	_bar_bone_icon.visible = bones >= 0
+	_bar_bones.visible = bones >= 0
+	_bar_bones.text = "Bones %d" % bones if bones >= 0 else ""
+	if bones >= 0: # a bones faction pays no upkeep: the line tells the binding its men fill instead (phase 8 Part 2)
+		_bar_income.text = "%+d per turn, binding %d / %d" % [c.income(cur), c.bound(cur), c.binding(cur)]
+		_bar_income.add_theme_color_override(
+			"font_color",
+			UiTheme.BAR_WARN if c.bound(cur) >= c.binding(cur) else UiTheme.DIM,
+		)
+	else:
+		var up := c.upkeep(cur)
+		_bar_income.text = "%+d per turn, -%d upkeep" % [c.income(cur), up]
+		_bar_income.add_theme_color_override("font_color", UiTheme.BAR_WARN if f.gold + c.income(cur) < up else UiTheme.DIM)
+	_bar_income.tooltip_text = UiTheme.upkeep_tip(c, cur)
 	_refresh_view()
 	_sync_marks()
 	_update_panel()
@@ -378,7 +392,11 @@ func _sync_marks() -> void:
 
 
 func bar_text() -> String:
-	return " ".join([_bar_faction.text, _bar_turn.text, _bar_gold.text, _bar_income.text])
+	var parts: Array[String] = [_bar_faction.text, _bar_turn.text, _bar_gold.text]
+	if _bar_bones.visible: # a bones faction shows its store between the gold and the income line (phase 8 Part 2)
+		parts.append(_bar_bones.text)
+	parts.append(_bar_income.text)
+	return " ".join(parts)
 
 
 # ---- building ----
@@ -396,6 +414,9 @@ func _build() -> void:
 	_bar_turn = UiTheme.label(bar, "", 22, UiTheme.TEXT)
 	bar.add_child(Ink.Symbol.new("coin", UiTheme.TEXT, 26.0))
 	_bar_gold = UiTheme.label(bar, "", 22, UiTheme.TEXT)
+	_bar_bone_icon = Ink.Symbol.new("bone", UiTheme.TEXT, 26.0)
+	bar.add_child(_bar_bone_icon)
+	_bar_bones = UiTheme.label(bar, "", 22, UiTheme.TEXT) # a bones faction's store (phase 8 Part 2); hidden for the others
 	_bar_income = UiTheme.label(bar, "", UiTheme.FONT, UiTheme.DIM)
 	_bar_income.mouse_filter = Control.MOUSE_FILTER_STOP # a Label ignores the pointer, and then shows no tooltip
 	var help := UiTheme.button(bar, "Help", Vector2(96, 40))
@@ -1241,6 +1262,8 @@ func ground_key(cell: Vector2i) -> String:
 func _update_buildings(ct: Dictionary) -> void:
 	var kind: String = c.state.factions[ct.owner].key if ct.owner >= 0 else ""
 	for key: String in CampaignData.buildings_of(kind):
+		if not _cells.has(key): # the grid is the viewer's own set: a foe's own building (the Dead's graveyard) has no cell
+			continue
 		var info: Dictionary = CampaignData.building(kind, key)
 		var level: int = ct.buildings.get(key, 0)
 		var cell: Control = _cells[key]

@@ -136,7 +136,7 @@ func test_upkeep_unchanged_for_same_men() -> void:
 	# Numbers of the start before regiments (phase E Task 13 measure): the same men cost the same.
 	T.eq(c.upkeep(0), 30, "Humans' upkeep")
 	T.eq(c.feed(0), 330.0, "Humans' feed")
-	T.eq(c.upkeep(1), 56, "the Dead's upkeep")
+	T.eq(c.upkeep(1), 0, "the Dead pay no upkeep: their economy has none (phase 8 Part 2 Task 1)")
 	T.eq(c.troops(0), { spearman = 60, recruit = 120, archer = 40, hunter = 80, squire = 30 }, "Humans' troops")
 	# The same men cut differently: two half regiments weigh what one full one does.
 	var gar: Array = c.state.cities[0].garrison_regiments

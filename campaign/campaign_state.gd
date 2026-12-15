@@ -1,7 +1,8 @@
 class_name CampaignState
 extends RefCounted
 ## Everything a campaign is, as plain data, so it saves as one Dictionary. No rules here (see Campaign).
-## factions: {key (GameData.FACTIONS), controller ("human"|"ai"), gold, home (map node), alive}.
+## factions: {key (GameData.FACTIONS), controller ("human"|"ai"), gold, home (map node), alive, bones (phase 8 Part 2,
+##   0 for a faction whose economy does not run on bones and for a save from before it)}.
 ## difficulty: a CampaignData.AI_LEVELS key (phase 8 Part 1), the level the computer decides at ("normal" by default).
 ## cities: {node (map node), cell (Vector2i on the land grid), owner (factions index, -1 = nobody), size, buildings (key to level), gate_hp (gate hit points,
 ##   kept between battles, repaired each round),
@@ -53,7 +54,7 @@ static func create(campaign_seed: int) -> CampaignState:
 	rng.seed = campaign_seed
 	s.rng_state = rng.state
 	for f: Dictionary in CampaignData.START.factions:
-		s.factions.append(f.merged({ alive = true }))
+		s.factions.append(f.merged({ alive = true, bones = CampaignData.start_bones(String(f.key)) }))
 	var grid := MapGrid.of(s.map)
 	for c: Dictionary in CampaignData.START.cities:
 		s.add_city(c, grid)
@@ -192,6 +193,8 @@ static func from_dict(d: Dictionary) -> CampaignState:
 		if not (rec is Dictionary) or rec.is_empty():
 			a.champion = s._champion_of(a)
 			a.hero = a.champion.get("type", "")
+	for f: Dictionary in s.factions:
+		f.bones = int(f.get("bones", 0)) # a save from before the Dead's economy (phase 8 Part 2): no bones
 	if s.camps.is_empty() and s.map.has("camps"): # a save from before the camps: fill them from the map
 		s.add_camps(s.map)
 	return s

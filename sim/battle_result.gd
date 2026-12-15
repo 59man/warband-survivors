@@ -10,3 +10,6 @@ var losses: Array[Dictionary] = []
 ## none: Campaign.apply_result then spreads the per-key losses (Regiments.losses_of).
 var regiment_losses: Array[Dictionary] = []
 var gate_hp := -1.0 # the siege gate's hit points left (0 = broken); -1 = the battle had no gate
+## Phase 8 Part 2: per side, the men raised in the battle (BattleSim `raise`) still living at the end. Campaign.apply_result
+## adds the winner's to its first army as a regiment of its faction's `raise_key`; AutoResolve estimates them.
+var raised: Array[int] = []

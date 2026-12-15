@@ -4,6 +4,7 @@ extends SceneTree
 ## --rams=N (a siege preset): the attacker brings N Rams (phase 7 Ruling 12); --mangonels=N: N Mangonels (Ruling 13).
 ## --spell: after --seconds the sim steps on with the view drawing every step until that spell is cast (at most 20 s more), and
 ## the camera looks at its ring (a spell's ring shows 0.6 s, BattleView._show_spell).
+## --raise: the same for the first raise event (phase 8 Part 2; BattleView._show_raise draws a short green-grey ring there).
 ## --ground (field preset): the terrain a campaign field battle on that ground gets (CampaignData.GROUND); use --distance=140 for the widest view.
 ## --all-buildings (a siege preset, after --size): every building that holds a place stands, one on each place.
 ## --river: lays a river (bridge and ford) across any field preset; the view does not draw it until phase 3 Task 6.
@@ -20,6 +21,7 @@ func _initialize() -> void:
 	var preset := "skirmish"
 	var seconds := 10.0
 	var spell := ""
+	var raise_wait := false # phase 8 Part 2: step until a raise event and look at its ring
 	var viewer := 0
 	var hold := false
 	var hill := false
@@ -55,6 +57,8 @@ func _initialize() -> void:
 			viewer = int(a.substr(9))
 		elif a.begins_with("--spell="):
 			spell = a.get_slice("=", 1)
+		elif a.begins_with("--raise"):
+			raise_wait = true
 		elif a.begins_with("--seconds="):
 			seconds = float(a.get_slice("=", 1))
 		elif a.begins_with("--yaw="):
@@ -103,6 +107,18 @@ func _initialize() -> void:
 			for i in mini(keys.size(), CityLayouts.BY_SIZE[city].places.size()):
 				standing[keys[i]] = i
 	var st := Presets.make(preset, seed_n, battle_size, city, towers, river, standing if not standing.is_empty() else CityLayouts.DEFAULT_STANDING)
+	if raise_wait: # phase 8 Part 2: a small battle where a Dead hero (raise, front) brings the fallen back, for the picture
+		st = Presets.built(
+			[
+				{ faction = "humans", controller = "ai", units = { spearman = 60, hunter = 20 } },
+				{ faction = "dead", controller = "ai", hero = "cairn_lord", units = { swarm = 60, ossuary_guard = 20 } },
+			],
+			"plain",
+			{ },
+			seed_n,
+		)
+		st.sides[0].at = Vector2(0.44 * st.arena.size.x, st.arena.size.y / 2.0)
+		st.sides[1].at = Vector2(0.56 * st.arena.size.x, st.arena.size.y / 2.0)
 	if cap > 0:
 		st.cap = cap
 	if ladders >= 0:
@@ -184,6 +200,21 @@ func _initialize() -> void:
 			sim.step()
 			view.sync(1.0, BattleSim.STEP)
 		print("SPELL ", spell, " at ", seen, " rings ", view.visible_spell_rings(), " t=", sim.time)
+		if seen != Vector2.INF and focus == Vector2.INF:
+			rig.focus = seen
+	if raise_wait: # phase 8 Part 2: the Dead bring the fallen back; wait for the first raise ring
+		var seen := Vector2.INF
+		var end := sim.time + 20.0
+		while seen == Vector2.INF and sim.time < end:
+			sim.step()
+			view.sync(1.0, BattleSim.STEP)
+			for e in sim.events:
+				if e.kind == "raise":
+					seen = e.at
+		for i in 3: # a few more steps: the ring grows and the risen man is drawn
+			sim.step()
+			view.sync(1.0, BattleSim.STEP)
+		print("RAISE at ", seen, " rings ", view.visible_spell_rings(), " t=", sim.time)
 		if seen != Vector2.INF and focus == Vector2.INF:
 			rig.focus = seen
 	if hold:

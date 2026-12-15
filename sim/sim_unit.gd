@@ -80,6 +80,7 @@ var routed := false # its band broke (BattleSim._break_band): running, no target
 var fled := false # reached the arena edge while routed: left the field, dead = true for every loop, a survivor in the result
 var flee_dir := Vector2.LEFT # where a routed unit runs, set when it thinks
 var mode: BattleSim.Mode = BattleSim.Mode.FREE # set when the unit thinks
+var raised := false # phase 8 Part 2: a man raised in this battle (BattleSim._spawn_raised); counted in BattleResult.raised
 
 
 ## Recomputes the cached multipliers from `fx` (call after it changed).

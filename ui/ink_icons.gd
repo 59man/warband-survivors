@@ -1,7 +1,7 @@
 class_name InkIcons
 extends RefCounted
 ## Small ink icons for the campaign map's side panel: one per kind of troop (GameData.UNITS[key].icon), plus food,
-## ladder, banner (tinted by `colour`), the phase 7 troop glyphs (crossbow, halberd, lantern, candle, roteye, ram, shovel), march and the five grounds (plain, hills, forest, marsh, river). Drawn on a CanvasItem inside a square `rect`, in the same pen as
+## bone (the Dead's coin, phase 8 Part 2), ladder, banner (tinted by `colour`), the phase 7 troop glyphs (crossbow, halberd, lantern, candle, roteye, ram, shovel), march and the five grounds (plain, hills, forest, marsh, river). Drawn on a CanvasItem inside a square `rect`, in the same pen as
 ## Ink.symbol (which hands any kind it does not know to draw()). Unit coordinates run 0..1 over the square.
 ## The stat panel's row symbols: heart (health), shield (armour), boots (speed), reach, clock (attack time), flame (morale),
 ## pierce (armour piercing), up / down (a damage bonus / malus); the damage rows use sword and bow, charge and the shapes the orders' icons.
@@ -27,6 +27,7 @@ const KINDS: Array[String] = [
 	"ram",
 	"shovel",
 	"food",
+	"bone",
 	"ladder",
 	"banner",
 	"march",
@@ -415,6 +416,17 @@ static func draw(ci: CanvasItem, rect: Rect2, kind: String, colour := Ink.INK, s
 						GOLD,
 					)
 			ci.draw_circle(p.call(0.5, 0.1), 0.07 * s, GOLD, true, -1.0, true)
+		"bone": # a bone: a shaft with a knob at each end (the Dead's coin, phase 8 Part 2)
+			var a: Vector2 = p.call(0.22, 0.78)
+			var b: Vector2 = p.call(0.78, 0.22)
+			var dir := (b - a).normalized()
+			var across := Vector2(-dir.y, dir.x)
+			poly.call([a + across * 0.075 * s, b + across * 0.075 * s, b - across * 0.075 * s, a - across * 0.075 * s], BONE)
+			for e: Vector2 in [a, b]:
+				for side: float in [-1.0, 1.0]:
+					var knob: Vector2 = e + across * 0.13 * s * side
+					ci.draw_circle(knob, 0.12 * s, BONE, true, -1.0, true)
+					Ink.ring(ci, knob, 0.12 * s, Ink.INK, 1.8, seed)
 		"ladder":
 			ln.call([p.call(0.28, 0.96), p.call(0.4, 0.04)], Ink.FADED, W + 0.8)
 			ln.call([p.call(0.72, 0.96), p.call(0.6, 0.04)], Ink.FADED, W + 0.8)

@@ -87,6 +87,8 @@ var _top: Control # the red focus outline (redrawn when focus moves)
 var _back: Button
 var _bar_name: Label
 var _bar_gold: Label
+var _bar_bones: Label
+var _bar_bone_icon: Ink.Symbol
 var _bar_upkeep: Label
 var _summary: Label
 var _msg: Label # under the effect: why the focused building cannot be built, or the message of the last action
@@ -139,6 +141,10 @@ func refresh() -> void:
 	var ct: Dictionary = c.state.cities[city]
 	_bar_name.text = "%s  (%s)" % [c.map().nodes[ct.node].city, ct.size]
 	_bar_gold.text = "Gold %d" % _gold()
+	var bones := _bones()
+	_bar_bone_icon.visible = bones >= 0
+	_bar_bones.visible = bones >= 0
+	_bar_bones.text = "Bones %d" % bones if bones >= 0 else ""
 	_bar_upkeep.text = _upkeep_text()
 	for key: String in _places:
 		var level: int = ct.buildings.get(key, 0)
@@ -434,6 +440,9 @@ func _build() -> void:
 	_summary = UiTheme.label(bar, "", UiTheme.FONT, UiTheme.TEXT) # garrison and army here
 	bar.add_child(Ink.Symbol.new("coin", UiTheme.TEXT, 26.0))
 	_bar_gold = UiTheme.label(bar, "", 22, UiTheme.TEXT)
+	_bar_bone_icon = Ink.Symbol.new("bone", UiTheme.TEXT, 26.0)
+	bar.add_child(_bar_bone_icon)
+	_bar_bones = UiTheme.label(bar, "", 22, UiTheme.TEXT) # a bones faction's store (phase 8 Part 2); hidden for the others
 	_bar_upkeep = UiTheme.label(bar, "", UiTheme.FONT, UiTheme.DIM)
 	_bar_upkeep.mouse_filter = Control.MOUSE_FILTER_STOP # a Label ignores the pointer, and then shows no tooltip
 	var help := UiTheme.button(bar, "Help", Vector2(96, 40))
@@ -1080,14 +1089,22 @@ func _update_panel() -> void:
 		var reason := c.can_recruit(city, key)
 		var batch := Regiments.size_of(key)
 		var price: int = GameData.UNITS[key].cost * batch
+		var bones: int = c.bone_price(key, batch) if _bones() >= 0 else -1 # the bones a regiment of it costs a bones faction
+		if bones <= 0:
+			bones = -1
 		var nm: String = GameData.UNITS[key].name
-		card.set_price(price, _gold() >= price)
+		card.set_price(price, _gold() >= price, bones)
 		card.disabled = reason != ""
 		card.modulate = DIM if reason != "" else Color.WHITE
-		card.tooltip_text = (
-			"%s: %s" % [nm, reason] if reason != ""
-			else "Hire a regiment of %d %s for %d g (upkeep %.1f g a turn per ten)" % [batch, nm, price, GameData.UNITS[key].get("upkeep", 0.0)]
-		)
+		if reason != "":
+			card.tooltip_text = "%s: %s" % [nm, reason]
+		elif bones >= 0:
+			card.tooltip_text = "Hire a regiment of %d %s for %d bones and %d g (no upkeep)" % [batch, nm, bones, price]
+		else:
+			card.tooltip_text = (
+				"Hire a regiment of %d %s for %d g (upkeep %.1f g a turn per ten)"
+				% [batch, nm, price, GameData.UNITS[key].get("upkeep", 0.0)]
+			)
 	var army_regs: Array = [] if army < 0 else c.state.armies[c.army_index(army)].regiments
 	_army_head.text = "Army here" if army >= 0 else "Army: none of yours stands here"
 	var reason := c.can_raise_army(city)
@@ -1125,7 +1142,7 @@ func _update_panel() -> void:
 		var price: int = GameData.UNITS[key].up * n # the whole regiment, up a man
 		var plate: Button = _promote[id]
 		var tier: int = GameData.UNITS[to].tier
-		var low: bool = ct.buildings.get("barracks", 0) < tier # tier t needs barracks level t
+		var low: bool = ct.buildings.get(CampaignData.promotes_key(_kind()), 0) < tier # tier t needs barracks level t
 		plate.disabled = n <= 0 or _gold() < price or low
 		plate.tooltip_text = "Promote a regiment of %d %s to %s: %d g" % [n, GameData.UNITS[key].name, GameData.UNITS[to].name, price]
 		if low:
@@ -1333,13 +1350,20 @@ func _merge_pressed(rid: int) -> void:
 # ---- helpers ----
 
 
-## "-upkeep" of the city's owner, red when the gold and income cannot pay it (the troops will desert).
+## What the bar says after the gold: "-upkeep", red when the gold and income cannot pay it (the troops will desert), or
+## for a bones faction (phase 8 Part 2) the men its buildings bind, red at the cap (nothing new can be hired there).
 func _upkeep_text() -> String:
 	var owner: int = c.state.cities[city].owner
 	if owner < 0:
 		return ""
-	var up := c.upkeep(owner)
 	_bar_upkeep.tooltip_text = UiTheme.upkeep_tip(c, owner)
+	if _bones() >= 0:
+		_bar_upkeep.add_theme_color_override(
+			"font_color",
+			UiTheme.BAR_WARN if c.bound(owner) >= c.binding(owner) else UiTheme.DIM,
+		)
+		return "binding %d / %d" % [c.bound(owner), c.binding(owner)]
+	var up := c.upkeep(owner)
 	_bar_upkeep.add_theme_color_override("font_color", UiTheme.BAR_WARN if _gold() + c.income(owner) < up else UiTheme.DIM)
 	return "-%d upkeep" % up
 
@@ -1347,6 +1371,14 @@ func _upkeep_text() -> String:
 func _gold() -> int:
 	var owner: int = c.state.cities[city].owner
 	return c.state.factions[owner].gold if owner >= 0 else 0
+
+
+## The bones the city's owner holds; -1 when its economy has none (its bar shows gold and upkeep alone). Phase 8 Part 2.
+func _bones() -> int:
+	var owner: int = c.state.cities[city].owner
+	if owner < 0 or not CampaignData.economy(c.faction_kind(owner)).get("bones", false):
+		return -1
+	return c.bones(owner)
 
 
 ## The id of the army of the city's owner standing in the city that the panel shows: the one the picker chose, else

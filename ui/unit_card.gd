@@ -3,8 +3,9 @@ extends Button
 ## A troop as the UI shows it everywhere (docs/plans/ui-design-pass.md "Shapes"): a small upright parchment card with an
 ## iron frame, the troop's ink icon (GameData.UNITS[k].icon), a faction-colour strip on top, its count (20 px) and a
 ## thin strength bar (living / start). `set_loss(n)` adds a blood-red "-n" line under the bar (the result panels);
-## the card grows by LOSS_H and nothing else moves; `set_price(n, ok)` does the same with a coin and a price (the
-## recruit cards of the town: red when it cannot be paid). The frame turns amber while the troops waver and red while they run or crumble;
+## the card grows by LOSS_H and nothing else moves; `set_price(n, ok, bones)` does the same with a coin and a price (the
+## recruit cards of the town: red when it cannot be paid), and under it a bone and the bones it costs (phase 8 Part 2).
+## The frame turns amber while the troops waver and red while they run or crumble;
 ## a gold outline marks a selected card, or a card the pad or keys have focused (only where the caller gives it a focus
 ## mode; the battle cards have none). No text but the count; the caller sets the tooltip. `shift` tells whether the
 ## last click held Shift (set by the press), for callers that add on Shift. `compact` is the 48 x 64 card of the map panel.
@@ -64,7 +65,9 @@ var compact := false:
 var _count: Label
 var _loss: Label
 var _price: Label
+var _bone: Label # the bone price line of a bones faction's card (phase 8 Part 2)
 var _priced := false
+var _boned := false
 var _tab: Label
 
 
@@ -172,17 +175,28 @@ func set_loss(n: int) -> void:
 
 
 ## Shows a coin and the price `n` under the bar (`ok` false: in blood red, it cannot be paid); a negative `n` hides it.
-func set_price(n: int, ok := true) -> void:
+## `bones` >= 0 (a bones faction's troop, phase 8 Part 2) adds a second line under it: a bone and the bones `n` it costs.
+func set_price(n: int, ok := true, bones := -1) -> void:
 	if _price == null:
 		_price = Label.new()
 		_price.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_price.add_theme_font_override("font", UiTheme.font("bold"))
 		_price.add_theme_font_size_override("font_size", COUNT_FONT)
 		add_child(_price)
+	if _bone == null:
+		_bone = Label.new()
+		_bone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_bone.add_theme_font_override("font", UiTheme.font("bold"))
+		_bone.add_theme_font_size_override("font_size", COUNT_FONT)
+		add_child(_bone)
 	_priced = n >= 0
 	_price.visible = _priced
 	_price.text = str(n) if _priced else ""
 	_price.add_theme_color_override("font_color", UiTheme.INK if ok else UiTheme.BLOOD)
+	_boned = bones >= 0
+	_bone.visible = _boned
+	_bone.text = str(bones) if _boned else ""
+	_bone.add_theme_color_override("font_color", UiTheme.INK if ok else UiTheme.BLOOD)
 	_layout()
 	queue_redraw()
 
@@ -213,6 +227,8 @@ func _layout() -> void:
 		return
 	var b := _base()
 	var extra := LOSS_H if (_loss != null and _loss.visible) or _priced else 0.0
+	if _boned: # the bone price has a line of its own under the coin's
+		extra += LOSS_H
 	custom_minimum_size = b + Vector2(0, extra)
 	_count.position = Vector2(0, 31 if compact else 54)
 	_count.size = Vector2(b.x, 26 if compact else 28)
@@ -222,11 +238,19 @@ func _layout() -> void:
 	if _price != null:
 		_price.position = Vector2(COIN + 6, b.y - 2)
 		_price.size = Vector2(b.x - COIN - 8, LOSS_H)
+	if _bone != null:
+		_bone.position = Vector2(COIN + 6, b.y - 2 + LOSS_H)
+		_bone.size = Vector2(b.x - COIN - 8, LOSS_H)
 	queue_redraw()
 
 
 func price_text() -> String:
 	return "" if _price == null else _price.text
+
+
+## The bones price line ("" when the card shows none: a faction whose economy has no bones).
+func bones_text() -> String:
+	return "" if _bone == null else _bone.text
 
 
 func loss_text() -> String:
@@ -272,6 +296,8 @@ func _draw() -> void:
 		draw_rect(Rect2(BORDER, BORDER, TAB.x, TAB.y), Ink.INK)
 	if _priced:
 		Ink.symbol(self, Rect2(5, b.y + 2, COIN, COIN), "coin")
+	if _boned:
+		Ink.symbol(self, Rect2(5, b.y + 2 + LOSS_H, COIN, COIN), "bone")
 	if selected or has_focus():
 		draw_rect(r.grow(BORDER / 2.0 + 1.0), outline_colour(), false, BORDER)
 

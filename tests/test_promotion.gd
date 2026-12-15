@@ -41,7 +41,7 @@ func _campaign_troop(key: String) -> bool:
 
 
 func test_next_is_a_list_of_units_one_tier_up() -> void:
-	T.ok(_pairs().size() == 21, "the four rosters have their promotions (the Beasts 5, the Cult 4): %d" % _pairs().size())
+	T.ok(_pairs().size() == 27, "the four rosters have their promotions (the Beasts 5, the Cult 4; the Dead's second choices add 6): %d" % _pairs().size())
 	for p in _pairs():
 		var src: Dictionary = GameData.UNITS[p[0]]
 		var dst: Dictionary = GameData.UNITS[p[1]]
@@ -108,6 +108,23 @@ func test_tier_three_needs_barracks_three() -> void:
 			T.eq(c.promote(city, rid, p[1]), want, "%s to %s (tier %d) with barracks %d" % [p[0], p[1], tier, level])
 
 
+## Phase 8 Part 2 Task 3: a Dead tier 2 troop promotes to its tier 3 (its `next`) with the promoting building (barracks) at 3.
+func test_a_dead_t2_promotes_to_its_tier_three_at_barracks_three() -> void:
+	for pair: Array in [["ossuary_guard", "deathless_guard"], ["gravebow", "wight_archer"], ["barrow_rider", "doom_rider"]]:
+		var c := _rich()
+		var n := Regiments.size_of(pair[0])
+		_garrison(c, 2, { pair[0]: n })
+		var rid: int = c.state.cities[2].garrison_regiments[0].id
+		c.state.cities[2].buildings.barracks = 2
+		T.ok(not c.promote(2, rid, pair[1]), "%s needs barracks 3" % pair[1])
+		T.eq(_counts(c.state.cities[2].garrison_regiments).get(pair[0], 0), n, "%s still there" % pair[0])
+		c.state.cities[2].buildings.barracks = 3
+		var gold: int = c.state.factions[1].gold
+		T.ok(c.promote(2, rid, pair[1]), "%s promotes at barracks 3" % pair[1])
+		T.eq(_counts(c.state.cities[2].garrison_regiments).get(pair[1], 0), n, "%s arrived" % pair[1])
+		T.eq(gold - c.state.factions[1].gold, n * GameData.UNITS[pair[0]].up, "%s paid the whole regiment's up" % pair[0])
+
+
 func test_barracks_has_three_levels_and_no_old_constant() -> void:
 	T.eq(CampaignData.BUILDINGS.barracks.levels.size(), 3, "barracks level 3")
 	T.eq(CampaignData.BUILDINGS.barracks.levels[2].cost, 500, "500 gold")
@@ -121,7 +138,7 @@ func test_barracks_has_three_levels_and_no_old_constant() -> void:
 
 func test_a_type_with_no_next_has_no_promotion() -> void:
 	var c := _rich()
-	for k in ["knight", "halberdier", "lamp_sister", "ram", "gravedigger", "ossuary_guard"]:
+	for k in ["knight", "halberdier", "lamp_sister", "ram", "gravedigger", "deathless_guard", "bone_spear"]:
 		var f: int = 0 if GameData.UNITS[k].faction == "humans" else 1
 		var city := 0 if f == 0 else 2
 		var n := Regiments.size_of(k)
@@ -219,8 +236,8 @@ func test_the_computer_respects_the_barracks_tier() -> void:
 func test_the_dead_computer_promotes_too() -> void:
 	var c := _rich()
 	_garrison(c, 2, { swarm = 100 })
-	T.eq(CampaignAI.promote(c, 1, 2, 0), 100, "a Ghoul has one choice")
-	T.eq(_counts(c.state.cities[2].garrison_regiments), { ossuary_guard = 100 }, "the Ossuary Guard")
+	T.eq(CampaignAI.promote(c, 1, 2, 0), 200, "a Ghoul goes up its line: to the Ossuary Guard, then its tier 3")
+	T.eq(_counts(c.state.cities[2].garrison_regiments), { deathless_guard = 100 }, "the Deathless Guard")
 
 
 func test_economy_promotes_in_the_muster_city_after_hiring() -> void:

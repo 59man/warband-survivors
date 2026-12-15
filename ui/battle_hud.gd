@@ -1041,6 +1041,27 @@ static func _field_help2() -> String:
 		roundi(rv.ford_w),
 	]
 	t += "\nREINFORCEMENTS: regiments past the battle limit wait and march in from your edge as room frees."
+	var fearers: Array[String] = [] # phase 8 Part 2: the factions whose troops carry `fear` and `raise` (from data)
+	var raisers: Array[String] = []
+	for k: String in GameData.UNITS:
+		var u: Dictionary = GameData.UNITS[k]
+		var fac: String = u.get("faction", "")
+		if fac == "" or not GameData.FACTIONS.has(fac):
+			continue
+		if float(u.get("fear", 0.0)) > 0.0 and not fearers.has(GameData.FACTIONS[fac].name):
+			fearers.append(GameData.FACTIONS[fac].name)
+		if not (u.get("raise", { }) as Dictionary).is_empty() and not raisers.has(GameData.FACTIONS[fac].name):
+			raisers.append(GameData.FACTIONS[fac].name)
+	if not fearers.is_empty():
+		t += "\nFEAR: a troop with `fear` takes that much morale a second from each foe regiment with a man within %d m of one\n" % roundi(GameData.FEAR_RADIUS)
+		t += "of its men; undead troops, called troops and engines feel none. %s cause it.\n" % " and ".join(fearers)
+	if not raisers.is_empty():
+		t += "RAISING: a troop with `raise` turns men of either side that fall within its radius into a new regiment of its\n"
+		t += "side's risen troop, %d s later, with a %d %% chance, up to its max a battle. %s raise the fallen." % [
+			roundi(GameData.RAISE_DELAY),
+			roundi(GameData.RAISE_CHANCE * 100.0),
+			" and ".join(raisers),
+		]
 	return t
 
 
