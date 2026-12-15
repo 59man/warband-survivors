@@ -181,3 +181,165 @@ func test_humans_unchanged() -> void:
 	for i in c.state.factions.size():
 		T.ok(not c.is_horde(i), "no faction of a Humans campaign is a horde")
 	T.ok(c.state.armies.size() > 0, "the campaign has armies")
+
+
+# ---- raid: an order for a horde in foe land (phase 8 Part 3 Task 2) ----
+
+
+## The first town held by a faction other than `faction` (a foe town), -1 when there is none.
+func _foe_town(c: Campaign, faction: int) -> int:
+	for i in c.state.cities.size():
+		var owner: int = c.state.cities[i].owner
+		if owner >= 0 and owner != faction:
+			return i
+	return -1
+
+
+## A land cell with no foe town within RAID_REACH of it (a horde's own land), the first found.
+func _far_cell(c: Campaign, faction: int) -> Vector2i:
+	for y in c.grid.size.y:
+		for x in c.grid.size.x:
+			var cell := Vector2i(x, y)
+			if c.foe_town_near(cell, faction) < 0:
+				return cell
+	return Vector2i(-1, -1)
+
+
+## The gold a single city of `owner` pays before a raid (CampaignData.CITY_INCOME plus its market), for the cut test.
+func _city_gold(c: Campaign, city: int) -> int:
+	var gold := CampaignData.CITY_INCOME
+	var set := CampaignData.buildings_of(c.faction_kind(c.state.cities[city].owner))
+	for key: String in set:
+		var b: Dictionary = set[key]
+		if b.has("income"):
+			gold += int(b.income[c.state.cities[city].buildings.get(key, 0)])
+	return gold
+
+
+func test_raid_only_in_foe_land() -> void:
+	var c := _horde()
+	var beast := _beast(c)
+	var a := _army(c, beast)
+	var city := _foe_town(c, beast)
+	var store: Dictionary = c.state.factions[beast]
+	a.cell = _far_cell(c, beast)
+	a.points = c.army_points(a)
+	T.eq(c.foe_town_near(a.cell, beast), -1, "the army stands out of foe land")
+	T.eq(c.raid(a.id), { }, "no foe town within RAID_REACH: no raid")
+	T.eq(store.gold, 300, "and no gold is taken")
+	a.cell = c.state.cities[city].cell
+	a.points = c.army_points(a)
+	var out := c.raid(a.id)
+	T.ok(not out.is_empty(), "in foe land the raid happens")
+	T.eq(int(out.city), city, "on the foe town")
+	T.eq(store.gold, 300 + CampaignData.RAID_GOLD, "RAID_GOLD taken")
+	T.eq(c.meat(beast), CampaignData.RAID_MEAT, "and RAID_MEAT")
+	T.eq(a.points, 0.0, "the raid is an order: it ends the army's turn")
+
+
+func test_raid_cuts_the_town_income() -> void:
+	var c := _horde()
+	var beast := _beast(c)
+	var a := _army(c, beast)
+	var city := _foe_town(c, beast)
+	var owner: int = c.state.cities[city].owner
+	var before := c.income(owner)
+	var city_gold := _city_gold(c, city)
+	a.cell = c.state.cities[city].cell
+	a.points = c.army_points(a)
+	T.ok(not c.raid(a.id).is_empty(), "the raid happens")
+	T.eq(c.state.cities[city].raided_by, beast, "the town is marked raided by the horde")
+	T.eq(
+		c.income(owner),
+		before - city_gold + floori(city_gold * (1.0 - CampaignData.RAID_INCOME_CUT)),
+		"its income falls by RAID_INCOME_CUT",
+	)
+	_round(c)
+	T.eq(c.state.cities[city].raided_by, -1, "the mark lasts the turn only")
+	T.eq(c.income(owner), before, "and the income comes back")
+
+
+# ---- burn: a horde's siege win leaves a ruin (phase 8 Part 3 Task 2) ----
+
+
+func test_burn_makes_a_ruin() -> void:
+	var c := _horde()
+	var beast := _beast(c)
+	var city := _foe_town(c, beast)
+	var ct: Dictionary = c.state.cities[city]
+	var worth := c.city_worth(city)
+	var gold: int = c.state.factions[beast].gold
+	T.ok(worth > 0, "the town is worth something to burn")
+	c._burn(city, beast)
+	T.eq(ct.owner, -1, "the town is nobody's now")
+	T.eq(ct.ruin, true, "it is a ruin")
+	T.eq(ct.buildings, { }, "its buildings are gone")
+	T.eq(ct.garrison_regiments.size(), 0, "its garrison is gone")
+	T.eq(ct.gate_hp, 0.0, "and its gate")
+	T.eq(c.state.factions[beast].gold, gold + roundi(worth * CampaignData.BURN_SHARE), "BURN_SHARE of its building worth")
+	T.eq(c.meat(beast), CampaignData.BURN_MEAT, "and BURN_MEAT meat")
+
+
+func test_ruin_can_be_taken_by_others() -> void:
+	var c := _horde()
+	var beast := _beast(c)
+	var city := _foe_town(c, beast)
+	var ct: Dictionary = c.state.cities[city]
+	c._burn(city, beast)
+	c._claim(city, beast)
+	T.eq(ct.owner, -1, "a horde never holds a town: it stays nobody's")
+	T.eq(ct.ruin, true, "and still a ruin")
+	c._claim(city, 0)
+	T.eq(ct.owner, 0, "another faction takes the ruin")
+	T.eq(ct.ruin, false, "and it is a town again, ready to rebuild")
+	T.eq(c.can_build(city, "keep"), "", "the new owner may raise the keep again")
+
+
+# ---- meat: eating in foe land and starving at home (phase 8 Part 3 Task 2) ----
+
+
+func test_horde_eats_free_in_foe_land() -> void:
+	var c := _horde()
+	var beast := _beast(c)
+	var a := _army(c, beast)
+	c.state.factions[beast].gold = 100000
+	c.state.factions[beast].meat = 0
+	a.cell = c.state.cities[_foe_town(c, beast)].cell
+	var men := Regiments.men(a.regiments)
+	T.ok(c.in_foe_land(a.id), "the army stands in foe land")
+	_round(c)
+	T.eq(Regiments.men(a.regiments), men, "it eats free: no man is lost")
+	T.eq(c.meat(beast), 0, "and no meat is spent")
+
+
+func test_starve_takes_men_not_all() -> void:
+	var c := _horde()
+	var beast := _beast(c)
+	var a := _army(c, beast)
+	c.state.factions[beast].gold = 100000
+	c.state.factions[beast].meat = 0
+	a.cell = _far_cell(c, beast)
+	var men := Regiments.men(a.regiments)
+	T.ok(not c.in_foe_land(a.id), "the army is at home, out of foe land")
+	_round(c)
+	var after := Regiments.men(a.regiments)
+	T.ok(after < men, "with no meat it starves: men are lost")
+	T.ok(after > 0, "but a single starve tick never wipes it (Review Focus 2)")
+
+
+# ---- camp: a beaten camp gives its meat (phase 8 Part 3 Task 2) ----
+
+
+func test_camp_gives_meat() -> void:
+	var c := _horde()
+	var beast := _beast(c)
+	var a := _army(c, beast)
+	c.state.camps.append(
+		{ id = c.state.camps.size(), cell = a.cell, regiments = [], loot = { gold = 100 }, beaten = false },
+	)
+	var camp := c.state.camps.size() - 1
+	var before := c.meat(beast)
+	var parts: Array[Dictionary] = [{ armies = [a.id], faction = beast }, { armies = [], faction = -1 }]
+	c._camp_loot(parts, camp, 0)
+	T.eq(c.state.camps[camp].beaten, true, "the camp is beaten")
+	T.eq(c.meat(beast), before + CampaignData.CAMP_MEAT, "a beaten camp gives its meat")

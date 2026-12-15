@@ -31,6 +31,23 @@ const CITY_BONES := 20 # bones every city of a bones faction gives each round be
 ## reaches level i + 1 (so its Den, the core building, may be raised: Campaign.can_build_camp). First guesses, Ruling 6.
 const CAMP_GROWTH := 4
 const CAMP_LEVELS := [0, 20, 60]
+## The Beasts' plunder economy (phase 8 Part 3 Task 2, design D): a horde's army in foe land (a cell within RAID_REACH of a
+## town of another faction) may raid each turn for RAID_GOLD gold and RAID_MEAT meat (Campaign.raid, an order that ends
+## the army's movement), and the raided town's income falls by RAID_INCOME_CUT while it is marked `raided_by` that turn.
+## A town a horde beats in a siege is burned, not held: BURN_SHARE of its building worth as gold and BURN_MEAT, and it is
+## left a neutral ruin any other faction may take and rebuild (a horde never holds a town). A horde feeds on meat: an army
+## outside foe land costs HORDE_EAT meat per 100 men a turn, and a faction that cannot pay loses HORDE_STARVE of each
+## hungry army's men a turn (one man a regiment stays, so no starve tick wipes it: Review Focus 2). A beaten camp gives
+## CAMP_MEAT (Campaign._camp_loot). First guesses (design Ruling 6): Task 4 tunes them with scripted campaigns.
+const RAID_REACH := 3 # cells (Chebyshev) from a foe town: a horde's foe land, where it raids and eats free
+const RAID_GOLD := 60
+const RAID_MEAT := 40
+const RAID_INCOME_CUT := 0.5 # share of a raided town's income lost that turn
+const BURN_SHARE := 0.4 # share of a burned town's building worth taken as gold
+const BURN_MEAT := 120
+const HORDE_EAT := 2.0 # meat per 100 men per turn eaten in a horde's own land
+const HORDE_STARVE := 0.1 # share of each troop type a hungry army loses a turn with no meat
+const CAMP_MEAT := 60 # meat a beaten camp gives a horde
 const ARMY_POINTS := 8.0 # movement points per turn (CampaignData.MAP_TERRAIN costs)
 ## Armies within this Chebyshev distance of either fighter join its side of a field battle (Campaign._joiners).
 const JOIN_REACH := 2
@@ -517,7 +534,7 @@ const ECONOMY := {
 	"beasts": {
 		food = false, # a horde eats free in foe land and from its meat elsewhere, never from a town (design D)
 		horde = true, # no towns: every army carries its own camp (Campaign.is_horde, encamp, recruit_camp)
-		meat = true, # its second store, taken by raiding and burning (phase 8 Part 3, later tasks)
+		meat = true, # its second store: taken by raiding and burning, spent on feeding the horde (phase 8 Part 3 Task 2)
 	},
 }
 

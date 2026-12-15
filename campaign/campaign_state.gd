@@ -2,12 +2,15 @@ class_name CampaignState
 extends RefCounted
 ## Everything a campaign is, as plain data, so it saves as one Dictionary. No rules here (see Campaign).
 ## factions: {key (GameData.FACTIONS), controller ("human"|"ai"), gold, home (map node), alive, bones (phase 8 Part 2,
-##   0 for a faction whose economy does not run on bones and for a save from before it)}.
+##   0 for a faction whose economy does not run on bones and for a save from before it), meat (phase 8 Part 3 Task 2, the
+##   Beasts' second store, 0 for a faction whose economy does not run on meat and for a save from before it)}.
 ## difficulty: a CampaignData.AI_LEVELS key (phase 8 Part 1), the level the computer decides at ("normal" by default).
 ## cities: {node (map node), cell (Vector2i on the land grid), owner (factions index, -1 = nobody), size, buildings (key to level), gate_hp (gate hit points,
 ##   kept between battles, repaired each round),
 ##   slots (building key to the index of its place in CityLayouts places, given when first asked: Campaign.place_of),
 ##   building ({key, turns_left} or {}), garrison_regiments (regiments {id, key, men}, phase E), food (rounds of food left, CampaignData.FOOD at most),
+##   ruin (true for a town a horde burned: a neutral ruin no buildings stand in, Campaign._burn, phase 8 Part 3 Task 2),
+##   raided_by (the factions index that raided this town this turn, -1 = none: its income is cut, Campaign.raid),
 ##   siege ({} or {faction, armies (ids of the besieging armies, all standing on the city's cell), turns, ladder_points, men (the besiegers' strength when it began)}),
 ##   sally_turn (the round the city last sallied, -1 = never: one sally per round)}.
 ## armies: {id, faction (factions index), hero (the champion's unit key), champion (a Heroes record), regiments (regiments
@@ -56,7 +59,7 @@ static func create(campaign_seed: int) -> CampaignState:
 	rng.seed = campaign_seed
 	s.rng_state = rng.state
 	for f: Dictionary in CampaignData.START.factions:
-		s.factions.append(f.merged({ alive = true, bones = CampaignData.start_bones(String(f.key)) }))
+		s.factions.append(f.merged({ alive = true, bones = CampaignData.start_bones(String(f.key)), meat = 0 }))
 	var grid := MapGrid.of(s.map)
 	for c: Dictionary in CampaignData.START.cities:
 		s.add_city(c, grid)
@@ -85,6 +88,8 @@ func add_city(c: Dictionary, grid: MapGrid = null) -> void:
 				slots = { },
 				gate_hp = gate_hp,
 				food = CampaignData.FOOD[c.size],
+				ruin = false,
+				raided_by = -1,
 				siege = { },
 				sally_turn = -1,
 				hire_offer = { },
@@ -217,6 +222,10 @@ static func from_dict(d: Dictionary) -> CampaignState:
 			a.camp = s._default_camp(int(a.faction))
 	for f: Dictionary in s.factions:
 		f.bones = int(f.get("bones", 0)) # a save from before the Dead's economy (phase 8 Part 2): no bones
+		f.meat = int(f.get("meat", 0)) # a save from before the Beasts' plunder (phase 8 Part 3 Task 2): no meat
+	for c: Dictionary in s.cities:
+		c.ruin = bool(c.get("ruin", false)) # a save from before the burn (phase 8 Part 3 Task 2): not a ruin
+		c.raided_by = int(c.get("raided_by", -1)) # ... and not raided
 	if s.camps.is_empty() and s.map.has("camps"): # a save from before the camps: fill them from the map
 		s.add_camps(s.map)
 	return s

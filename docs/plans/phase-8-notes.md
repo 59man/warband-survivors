@@ -254,3 +254,52 @@ lives and is out with none, a Humans campaign gives no army a camp), `--only=cam
 `--only=beasts` 8, `--only=faction_buildings` 4. No scripted campaign was run (the beast AI reads no horde yet: Part 5);
 the camps are exercised through the API and the round change.
 
+## Part 3 Task 2: raid, burn, meat and starving (the Beasts' plunder economy)
+
+The plan file named, `docs/plans/phase-8-part3-beasts.md`, is still not in the tree; the task text was the spec. Its
+Global Constraints (Part 1's: no faction-key branch outside `data/`, numbers in `data/`, one turn loop, SAVE_VERSION 10
+with defaults in `from_dict`) and Review Focus 2 and 3 were followed. Only the task's four files changed.
+
+The numbers are data (`CampaignData`): `RAID_REACH := 3` cells, `RAID_GOLD := 60`, `RAID_MEAT := 40`,
+`RAID_INCOME_CUT := 0.5`, `BURN_SHARE := 0.4`, `BURN_MEAT := 120`, `HORDE_EAT := 2.0` (meat per 100 men a turn),
+`HORDE_STARVE := 0.1`, `CAMP_MEAT := 60`. First guesses (design Ruling 6): Task 4 tunes them with scripted campaigns.
+
+The state: every faction now carries `meat` (0, like `bones`, for a kind whose economy has no `meat` switch; a save from
+before it fills 0 in `from_dict`); every city carries `ruin` (false) and `raided_by` (-1), both filled in `add_city` and
+in `from_dict` for an older save, so SAVE_VERSION stays 10.
+
+`Campaign` gained the plunder rules, all keyed off `CampaignData.economy(kind).get("meat")`, never the faction:
+`meat(faction)` (the store, like `bones`), `foe_town_near(cell, faction)` (the first town of another faction within
+`RAID_REACH`, -1 none) and `in_foe_land(army)` (a horde's foe land, where it raids and eats free). `raid(army)` is an
+order: the army must be a meat faction, have movement left (`points > 0`) and stand in foe land; it takes `RAID_GOLD`
+gold and `RAID_MEAT` meat, marks the town `raided_by` this turn and spends the army's movement (`points = 0`). The town's
+income falls by `RAID_INCOME_CUT` in `income` (per city, floored), and `_new_round` clears every `raided_by` after the
+round's income is paid, so the mark lasts the one turn.
+
+Town hand-off is now one function, `_claim(city, faction)`: a horde burns (`_burn`), any other faction takes
+(`_take_city`). `_burn` gives `BURN_SHARE` of the town's `city_worth` (the gold cost of every level built, a new helper)
+as gold and `BURN_MEAT` meat, then leaves it a neutral ruin: `owner = -1`, `ruin = true`, buildings, slots, gate,
+garrison and siege gone. A ruin burnt again (a horde entering it) yields nothing (`first` gate) and stays a ruin, so a
+horde never holds a town (Review Focus 3); any other faction entering it through `_claim` takes it, `_take_city` clears
+`ruin`, and it can be rebuilt from the keep up. The three former `_take_city` sites (`_walk` on entering an empty town,
+`_siege_round` when an undefended town falls, `apply_result` on a won assault) now call `_claim`.
+
+Feeding: `_eat(faction)` runs each round for a meat faction after income, bones and refill. An army in foe land eats
+free; every other army costs `HORDE_EAT` meat per 100 men (the faction's hungry armies together). With the meat in store
+it is spent; without it the store goes to 0 and every hungry army loses `HORDE_STARVE` of each troop type, rounded up
+but clamped to `men - 1`, so a stack of more than one man always keeps at least one and one starve tick can never wipe an
+army (Review Focus 2). `_camp_loot` adds `CAMP_MEAT` to a meat faction that beats a camp (the result line "Meat: +n").
+
+Focused tests, each in its own run, all failed=0: `--only=horde` 15 (the eight Part 3 Task 1 cases plus seven of this
+task: a raid only in foe land and it ends the army's turn, a raid cuts the foe town's income by `RAID_INCOME_CUT` and the
+mark clears with the round, `_burn` makes a ruin (owner -1, buildings, garrison and gate gone, `BURN_SHARE` of the worth
+and `BURN_MEAT`), a ruin stays nobody's under a horde but another faction takes and rebuilds it, a horde in foe land eats
+free while one at home with no meat starves but is never wiped, and a beaten camp gives `CAMP_MEAT`), `--only=camp` 198
+(the campaign, camps and siege files), `--only=campaign` 189, `--only=upkeep` 17, plus `--only=save` 6 (the new faction
+and city fields default in `from_dict`), `--only=camps` 9, `--only=bones` 15 and `--only=siege` 121. No scripted campaign
+was run: the computer's horde still raids, burns and feeds nothing on its own (Task 4 reads the rules).
+
+Not this task, for Task 4: the map and city screens show no Raid/Encamp button, no meat in the top bar and no ruin look
+yet; `CampaignAI` does not encamp, raid or burn; and a fresh horde starts with 0 meat, so at home it starves on turn 1 and
+must march to foe land or raid (a start-meat number is the thing to add here if the owner wants a gentler opening).
+

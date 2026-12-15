@@ -69,6 +69,7 @@ static func setup(seed: int, size: String, plan: Array[Dictionary], difficulty: 
 			home = m.homes[i],
 			alive = true,
 			bones = CampaignData.start_bones(key),
+			meat = 0, # the Beasts' second store (phase 8 Part 3 Task 2): taken by raiding and burning
 		}
 		if entry.has("name"):
 			f.merge({ name = entry.name, colour = entry.colour })
@@ -153,6 +154,7 @@ func is_human(faction: int) -> bool:
 func _take_city(city: int, faction: int) -> void:
 	var c: Dictionary = state.cities[city]
 	c.owner = faction
+	c.ruin = false # a faction that takes a burned town holds it: it is a town again, ready to rebuild (phase 8 Part 3 Task 2)
 	var set := CampaignData.buildings_of(faction_kind(faction))
 	for key: String in c.buildings.keys():
 		if not set.has(key):
@@ -160,6 +162,51 @@ func _take_city(city: int, faction: int) -> void:
 			c.get("slots", { }).erase(key)
 	if not c.building.is_empty() and not set.has(String(c.building.get("key", ""))):
 		c.building = { }
+
+
+## City `city` passes to `faction`: a horde burns it (it never holds a town), any other faction takes it. The one place a
+## town changes hands on an army entering it, in a siege win and in a battle result (phase 8 Part 3 Task 2).
+func _claim(city: int, faction: int) -> void:
+	if is_horde(faction):
+		_burn(city, faction)
+	else:
+		_take_city(city, faction)
+
+
+## A horde's win over a town: it plunders instead of holding it (design D). The faction takes BURN_SHARE of the town's
+## building worth as gold and BURN_MEAT meat; the town is left a neutral ruin (no buildings, no garrison, no gate) that
+## any faction (never a horde, which burns again) may take and rebuild. A ruin already burnt yields nothing.
+func _burn(city: int, faction: int) -> void:
+	var ct: Dictionary = state.cities[city]
+	var first: bool = not ct.get("ruin", false)
+	if first and faction >= 0:
+		state.factions[faction].gold += roundi(city_worth(city) * CampaignData.BURN_SHARE)
+		if CampaignData.economy(faction_kind(faction)).get("meat", false):
+			state.factions[faction].meat = meat(faction) + CampaignData.BURN_MEAT
+	ct.owner = -1
+	ct.ruin = true
+	ct.buildings = { }
+	ct.slots = { }
+	ct.building = { }
+	ct.garrison_regiments.assign([])
+	ct.gate_hp = 0.0
+	ct.siege = { }
+
+
+## What a town's buildings are worth: the gold cost of every level built of every standing building (the sum of the level
+## costs up to its level). 0 for a town with no buildings (a ruin). A horde takes BURN_SHARE of this when it burns the
+## town (Campaign._burn), phase 8 Part 3 Task 2.
+func city_worth(city: int) -> int:
+	var ct: Dictionary = state.cities[city]
+	var set := CampaignData.buildings_of(kind_of(city))
+	var worth := 0
+	for key: String in ct.buildings:
+		if not set.has(key):
+			continue
+		var levels: Array = set[key].levels
+		for i in mini(int(ct.buildings[key]), levels.size()):
+			worth += int(levels[i].cost)
+	return worth
 
 
 ## The faction kind of the city's owner: the key its building set and economy come from ("" for a town nobody holds,
@@ -729,6 +776,54 @@ func start_build_camp(army: int, key: String) -> bool:
 	state.factions[a.faction].gold -= step.cost
 	a.camp.building = { key = key, turns_left = step.turns }
 	return true
+
+
+# ---- raiding and burning (phase 8 Part 3 Task 2, the Beasts' plunder) ----
+
+
+## The first town of another faction within CampaignData.RAID_REACH cells (Chebyshev) of `cell`, -1 when none: a horde's
+## foe land, where it may raid and eats free. A ruin (nobody's town) counts too; a town of the mover's own faction never
+## does. Phase 8 Part 3 Task 2.
+func foe_town_near(cell: Vector2i, faction: int) -> int:
+	for i in state.cities.size():
+		var ct: Dictionary = state.cities[i]
+		if ct.owner == faction:
+			continue
+		if _cheb(cell, ct.cell) <= CampaignData.RAID_REACH:
+			return i
+	return -1
+
+
+## Whether army `army` stands in foe land (within CampaignData.RAID_REACH of a town of another faction): it may raid
+## (Campaign.raid) and eats free there (Campaign._eat). Phase 8 Part 3 Task 2.
+func in_foe_land(army: int) -> bool:
+	var i := army_index(army)
+	if i < 0:
+		return false
+	return foe_town_near(state.armies[i].cell, state.armies[i].faction) >= 0
+
+
+## A horde's raid: an order that must stand in foe land (Campaign.in_foe_land). The faction takes RAID_GOLD gold and
+## RAID_MEAT meat, the town is marked `raided_by` this turn (its income cut, Campaign.income) and the army's movement is
+## spent. Returns { city, gold, meat } on the raid, { } when the army is not a horde, not in foe land or has no movement
+## left. Phase 8 Part 3 Task 2.
+func raid(army: int) -> Dictionary:
+	var i := army_index(army)
+	if i < 0:
+		return { }
+	var a: Dictionary = state.armies[i]
+	if not CampaignData.economy(faction_kind(a.faction)).get("meat", false):
+		return { } # only a faction that lives off the land raids
+	if a.points <= 0.0:
+		return { } # the turn is already spent
+	var city := foe_town_near(a.cell, a.faction)
+	if city < 0:
+		return { }
+	state.factions[a.faction].gold += CampaignData.RAID_GOLD
+	state.factions[a.faction].meat = meat(a.faction) + CampaignData.RAID_MEAT
+	state.cities[city].raided_by = a.faction
+	a.points = 0.0
+	return { army = a.id, city = city, gold = CampaignData.RAID_GOLD, meat = CampaignData.RAID_MEAT }
 
 
 ## The array that holds regiment `rid` and its index there ({regs, index}); { } when it is nowhere.
@@ -1364,8 +1459,8 @@ func _walk(army: int, to: Vector2i, foe: int) -> Dictionary:
 		budget -= step
 		if a.cell != from:
 			walked.append(a.cell)
-		if city >= 0 and (owner < 0 or enemy_city): # empty, so taken
-			_take_city(city, a.faction)
+		if city >= 0 and (owner < 0 or enemy_city): # empty, so taken (a horde burns it: _claim)
+			_claim(city, a.faction)
 			state.cities[city].siege = { }
 			took = true
 		if a.cell != from or took:
@@ -1730,7 +1825,7 @@ func _siege_round() -> void:
 		if not defended:
 			if c.food <= 0: # the food ran out first, hunger emptied it
 				stats.starved += 1
-			_take_city(state.cities.find(c), s.faction)
+			_claim(state.cities.find(c), s.faction)
 			c.siege = { }
 			_drop_sight() # a city changed hands: the viewers changed
 			continue
@@ -2070,7 +2165,7 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 			CampaignData.building(kind_of(pb.city), "wall").gate_hp[ct.buildings.get("wall", 0)],
 		)
 	if taken:
-		_take_city(pb.city, parts[0].faction)
+		_claim(pb.city, parts[0].faction)
 		state.cities[pb.city].siege = { }
 		_drop_sight() # a city changed hands: the viewers changed
 		for id: int in parts[0].armies:
@@ -2150,6 +2245,9 @@ func _camp_loot(parts: Array[Dictionary], camp: int, winner: int) -> Array[Strin
 	if gold > 0 and parts[0].faction >= 0:
 		state.factions[parts[0].faction].gold += gold
 		lines.append("Gold: +%d" % gold)
+	if parts[0].faction >= 0 and CampaignData.economy(faction_kind(parts[0].faction)).get("meat", false):
+		state.factions[parts[0].faction].meat = meat(parts[0].faction) + CampaignData.CAMP_MEAT # a horde takes the camp's meat too
+		lines.append("Meat: +%d" % CampaignData.CAMP_MEAT)
 	if not rec.is_empty():
 		var xp := int(loot.get("xp", 0))
 		_hero_xp(rec, float(xp))
@@ -2443,11 +2541,14 @@ func income(faction: int) -> int:
 	var set := CampaignData.buildings_of(kind)
 	for c: Dictionary in state.cities:
 		if c.owner == faction:
-			gold += CampaignData.CITY_INCOME
+			var city_gold := CampaignData.CITY_INCOME
 			for key: String in set:
 				var b: Dictionary = set[key]
 				if b.has("income"):
-					gold += int(b.income[c.buildings.get(key, 0)])
+					city_gold += int(b.income[c.buildings.get(key, 0)])
+			if int(c.get("raided_by", -1)) >= 0: # a raided town pays its raider (phase 8 Part 3 Task 2)
+				city_gold = floori(city_gold * (1.0 - CampaignData.RAID_INCOME_CUT))
+			gold += city_gold
 	return roundi(gold * pressure(faction))
 
 
@@ -2513,6 +2614,12 @@ func bones(faction: int) -> int:
 	return int(state.factions[faction].get("bones", 0)) if faction >= 0 else 0
 
 
+## The faction's meat store: what a horde has to feed its troops with (0 for a faction whose economy does not run on meat,
+## and for a save from before the Beasts' plunder: phase 8 Part 3 Task 2).
+func meat(faction: int) -> int:
+	return int(state.factions[faction].get("meat", 0)) if faction >= 0 else 0
+
+
 ## The bones one regiment of `key` of `men` men costs a bones faction: its `bones` price a man (GameData.UNITS).
 func bone_price(key: String, men: int) -> int:
 	return int(GameData.UNITS[key].get("bones", 0)) * men
@@ -2569,6 +2676,36 @@ func feed(faction: int, extra := { }) -> float:
 	for k: String in all:
 		f += all[k] * float(GameData.UNITS[k].get("food", 1.0))
 	return f
+
+
+## A meat faction's horde eats each round (phase 8 Part 3 Task 2): an army in foe land eats free (Campaign.in_foe_land),
+## any other costs HORDE_EAT meat per 100 men. When the store covers it the meat is spent; when it does not the store is
+## emptied and every hungry army loses HORDE_STARVE of each troop type (at least one man a type stays, so one starve tick
+## never wipes an army: Review Focus 2). Nothing for a faction whose economy has no meat rule.
+func _eat(faction: int) -> void:
+	if not CampaignData.economy(faction_kind(faction)).get("meat", false):
+		return
+	var hungry: Array[Dictionary] = []
+	var men := 0
+	for a: Dictionary in state.armies:
+		if a.faction != faction or in_foe_land(a.id):
+			continue
+		hungry.append(a)
+		men += Regiments.men(a.regiments)
+	if hungry.is_empty():
+		return
+	var cost := ceili(men * CampaignData.HORDE_EAT / 100.0)
+	if meat(faction) >= cost:
+		state.factions[faction].meat = meat(faction) - cost
+		return
+	state.factions[faction].meat = 0
+	for a: Dictionary in hungry:
+		var counts := Regiments.counts(a.regiments)
+		for key: String in counts:
+			var full := int(counts[key])
+			if full <= 1:
+				continue # a lone man is left: a starve tick never wipes a stack
+			Regiments.take_losses(a.regiments, key, clampi(ceili(full * CampaignData.HORDE_STARVE), 1, full - 1))
 
 
 ## Gold a faction pays each round. Per troop type over the whole faction, ceil(count / 10) tens pay the type's `upkeep`;
@@ -2634,6 +2771,7 @@ func _new_round() -> void:
 			if earned > 0:
 				state.factions[i].bones = bones(i) + earned
 			refill(i)
+			_eat(i) # a horde feeds on its meat, free in foe land (phase 8 Part 3 Task 2)
 	for c: Dictionary in state.cities:
 		var kind: String = state.factions[c.owner].key if c.owner >= 0 else ""
 		var gate_max: float = CampaignData.building(kind, "wall").gate_hp[c.buildings.get("wall", 0)]
@@ -2648,6 +2786,8 @@ func _new_round() -> void:
 				c.gate_hp = CampaignData.building(kind, "wall").gate_hp[c.buildings.wall]
 			c.building = { }
 			assign_places()
+	for c: Dictionary in state.cities: # a raid marks a town for the one turn it pays off, then it is forgotten
+		c.raided_by = -1
 	for a: Dictionary in state.armies: # a horde camp grows and builds only while its army stays encamped (phase 8 Part 3)
 		var camp: Dictionary = a.get("camp", { })
 		if camp.is_empty() or not camp.get("encamped", false):
