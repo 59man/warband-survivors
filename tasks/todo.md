@@ -4,18 +4,15 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 `docs/decisions.md`. The 2D prototype's history (v1 to v3) is in git before the `phase-0` merge.
 
 ## Handoff (updated after every task; owner says just "continue" in a new session)
-- **NOW (2026-12-15):** phase D2 finishing + phase 8 started (owner auto-approve: "continue even after that ... do the
-  design, implementation and then start the coding process"). State:
-  - `phase-d2` = all D2 tasks (d2-t8 fast-forwarded). Its selfcheck (`.claude/worktrees/phase-d2/build/sc_d2all.log`)
-    showed 1 FAIL (test_campaign_flow, level panel kept the focus), fixed on `d2-fix`.
-  - `d2-fix` (on phase-d2): `9d5171e` review findings (hero escape only when the army had men or lost; second ability
-    plate + key H; camp loot to the first army with a hero; empty camp marked beaten; empty level offer clears
-    pending) + `4026c43` focus back to the summary. NEXT: selfcheck on d2-fix, ff phase-d2, merge to main, --import,
-    owner task 34 "play heroes and camps", plan.md row D done. Tell owner: v8 saves cannot load (SAVE_VERSION 9).
-  - Phase 8: owner answers `docs/plans/phase-8-owner-answers.md` (3 rounds), design `phase-8-factions-design.md`,
-    Part 1 plan `phase-8-part1-framework.md` (all on main). Part 1 Task 1 (OpenCode) running in worktree `p8-t1`
-    (branched from d2-fix). Parts 2-5 (Dead, Beasts, Cult, town kits + smarter AI) get their plans after Part 1.
-
+- **NOW (2026-12-15, latest):** phase D2 MERGED to main (`0cc74a2`, selfcheck 1454/0); owner task 34 added.
+  Phase 8 (owner auto-approved; answers/design/plans Parts 1-5 all in `docs/plans/phase-8-*.md` on main):
+  - `phase-8` branch = Part 1 (done, selfcheck 1473/0) + Part 2 Tasks 1-3 merged (`c4cb931`: bones/binding, fear,
+    raised fallen, Dead tier 3 + second promotions + Bone Catapult + 7 models) + docs `041ccaa` + `0e1e081` (every Dead
+    city 20 bones a turn, start 400: bot-played Dead recruited 0 before, a Ghoul regiment costs 120 bones).
+  - Part 2 Task 4 in progress: 18 scripted campaigns (bot = dead / humans, 3 sizes x 3 seeds) running; then
+    auto-resolve shards + report (AUTO_ROSTER not worse), decisions.md "Phase 8 Part 2: the Dead", full selfcheck.
+    Open tuning: Rot Cantor stands ~28 m back, its 15 m raise radius rarely reaches.
+  - NEXT after Part 2: Parts 3 (Beasts horde), 4 (Cult), 5 (town kits + smarter AI).
 - Owner's own tasks (play, listen, decide) live in `docs/user_task.md`: he ticks them and writes comments there. Read
   it first every session; add a new owner task there, never tick one for him. Once his comments are clear, move the
   task (comments verbatim + where they went) to `docs/user_task_finished.md` and keep only open tasks.
