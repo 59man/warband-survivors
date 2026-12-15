@@ -197,6 +197,9 @@ working. Phase 11 adds a pad path for every control listed here.
 
 Mouse/keyboard-only controls added since:
 
+- New Campaign screen rows, phase 8 Part 1 (2026-12-15): one row per faction (Person / Computer / Absent), the hero
+  type button on a person's row, and Difficulty are mouse buttons; the pad's focus moves through them as through any
+  menu button, but no dedicated pad path was designed.
 - Formation shapes, phase 3 Task 4 (2026-11-17): F5, F6 and F7 (line, shield wall, loose; one `shape_<key>` action per `GameData.SHAPES` key,
   `Controls.shape_action`) set the shape of the selection, keyboard only. A pad path needs a shape picker (for example a radial
   menu on a button) in phase 11.
@@ -1059,3 +1062,27 @@ army is wiped out (lost if his faction has no town; his gear goes to the winning
 **Auto-resolve with heroes at level 1, no gear** (Task 3, `phase-d2-notes.md`): AUTO 22/24 (0.220), HOLDOUT 29/32
 (0.201), SIEGE 14/24 (0.230), ROSTER 5/8 (0.304), MANGONEL 3/4. Agreement holds against phase E (23/24, 29/32, 14/24,
 4/8); loss_err rose for AUTO (+0.05) and ROSTER (+0.13). Left open: which change of D2 moved it was not traced.
+
+
+## Phase 8 Part 1: the faction framework (2026-12-15)
+
+Design `docs/plans/phase-8-factions-design.md`, owner answers `docs/plans/phase-8-owner-answers.md`, plan
+`docs/plans/phase-8-part1-framework.md`, notes `docs/plans/phase-8-notes.md`.
+
+- Buildings per faction: `CampaignData.buildings_of(kind)` is the base `BUILDINGS` with `FACTION_BUILDINGS[kind]` laid
+  over it (a block replaces, a new key adds, `{ removed = true }` takes one away; cached, `clear_building_cache()`).
+  Every rule and screen reads the owner's set; the promotion building is the block with `promotes = true`. A
+  faction's difference is data, never a code branch.
+- Economy per faction: `CampaignData.ECONOMY[kind]` names the rules a faction runs (`economy(kind)`, default
+  `{ food = true }`, the Humans' gold and food). Later parts add one rule per key (bones, horde, converts).
+- Campaign setup: `Campaign.setup(seed, size, plan, difficulty)`; `plan` is one entry per faction with `kind`,
+  `controller` (`human` / `ai` / `absent`) and `hero`. Absent factions are left out of the map. The New Campaign screen
+  has a row per faction, the hero type on person rows, Difficulty, and Start only with 2 or more present and 1 or
+  more person. SAVE_VERSION 10 (`state.difficulty`); v9 saves are refused like every older one.
+- Difficulty (owner: "should not affect how much resources the AI gets, it should just be smarter"):
+  `CampaignData.AI_LEVELS` easy / normal / hard hold decision knobs only (`attack_odds`, `camp_raids`, `flank`,
+  `gather`, `defend`, `reserve`, `focus`, `fit_skills`, `retreat_hero`); no knob names gold, income, troops, sight or
+  knowledge. Normal reads the existing `AI` constants, so a Normal campaign is the same as before: seed 1 medium gave
+  the identical `CAMPAIGN` line before and after (turns 81, recruited humans 16, dead 5872, dead 1020). Easy and hard
+  differ (notes); Part 5 tunes them.
+- Measured: full selfcheck on `phase-8` 1473 passed, 0 failed, exit 0.
