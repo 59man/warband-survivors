@@ -3,7 +3,8 @@ extends RefCounted
 ## Everything a campaign is, as plain data, so it saves as one Dictionary. No rules here (see Campaign).
 ## factions: {key (GameData.FACTIONS), controller ("human"|"ai"), gold, home (map node), alive, bones (phase 8 Part 2,
 ##   0 for a faction whose economy does not run on bones and for a save from before it), meat (phase 8 Part 3 Task 2, the
-##   Beasts' second store, 0 for a faction whose economy does not run on meat and for a save from before it)}.
+##   Beasts' second store, 0 for a faction whose economy does not run on meat and for a save from before it), converts (phase 8
+##   Part 4 Task 1, the Cult's pool of men waiting to be placed, 0 for any other economy and for a save from before it)}.
 ## difficulty: a CampaignData.AI_LEVELS key (phase 8 Part 1), the level the computer decides at ("normal" by default).
 ## cities: {node (map node), cell (Vector2i on the land grid), owner (factions index, -1 = nobody), size, buildings (key to level), gate_hp (gate hit points,
 ##   kept between battles, repaired each round),
@@ -59,7 +60,7 @@ static func create(campaign_seed: int) -> CampaignState:
 	rng.seed = campaign_seed
 	s.rng_state = rng.state
 	for f: Dictionary in CampaignData.START.factions:
-		s.factions.append(f.merged({ alive = true, bones = CampaignData.start_bones(String(f.key)), meat = 0 }))
+		s.factions.append(f.merged({ alive = true, bones = CampaignData.start_bones(String(f.key)), meat = 0, converts = 0 }))
 	var grid := MapGrid.of(s.map)
 	for c: Dictionary in CampaignData.START.cities:
 		s.add_city(c, grid)
@@ -223,6 +224,7 @@ static func from_dict(d: Dictionary) -> CampaignState:
 	for f: Dictionary in s.factions:
 		f.bones = int(f.get("bones", 0)) # a save from before the Dead's economy (phase 8 Part 2): no bones
 		f.meat = int(f.get("meat", 0)) # a save from before the Beasts' plunder (phase 8 Part 3 Task 2): no meat
+		f.converts = int(f.get("converts", 0)) # a save from before the Cult's converts (phase 8 Part 4 Task 1): none
 	for c: Dictionary in s.cities:
 		c.ruin = bool(c.get("ruin", false)) # a save from before the burn (phase 8 Part 3 Task 2): not a ruin
 		c.raided_by = int(c.get("raided_by", -1)) # ... and not raided
