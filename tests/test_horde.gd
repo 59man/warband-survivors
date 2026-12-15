@@ -172,14 +172,13 @@ func test_horde_out_with_no_army() -> void:
 	T.eq(c.state.factions[beast].alive, false, "out when its last army is gone")
 
 
-# ---- the Humans are unchanged: their armies carry no camp ----
+# ---- the Humans are unchanged: only a horde's armies carry a camp ----
 
 func test_humans_unchanged() -> void:
 	var c := Campaign.from_state(Campaign.generated(7, "small", "humans", 3))
+	T.ok(not c.is_horde(0), "the Humans are no horde")
 	for a: Dictionary in c.state.armies:
-		T.eq(a.camp, { }, "no Humans army carries a camp")
-	for i in c.state.factions.size():
-		T.ok(not c.is_horde(i), "no faction of a Humans campaign is a horde")
+		T.eq(a.camp.is_empty(), not c.is_horde(a.faction), "only a horde army carries a camp")
 	T.ok(c.state.armies.size() > 0, "the campaign has armies")
 
 

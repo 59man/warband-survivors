@@ -51,6 +51,9 @@ const CAMP_MEAT := 60 # meat a beaten camp gives a horde
 ## The computer horde (CampaignAI._horde_order) marches for foe land to feed and raid while its store is under this many
 ## meat; at or above it, it may stay encamped to grow and hire. First guess (design Ruling 6).
 const HORDE_MEAT_LOW := 80
+## The computer horde (CampaignAI._horde_order) marches at a known target within this many turns of march; a farther one is
+## left until its camp has nothing more to raise (it stays to grow, build and hire first). First guess (design Ruling 6).
+const HORDE_NEAR := 2
 const ARMY_POINTS := 8.0 # movement points per turn (CampaignData.MAP_TERRAIN costs)
 ## Armies within this Chebyshev distance of either fighter join its side of a field battle (Campaign._joiners).
 const JOIN_REACH := 2

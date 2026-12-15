@@ -16,6 +16,11 @@ static func take_turn(c: Campaign, faction: int) -> void:
 	for a: Dictionary in c.state.armies:
 		if a.faction == faction:
 			equip(c, a.id) # a person equips in the army panel (Task 7); the computer swaps its pack in at once
+	if c.is_horde(faction): # a horde holds no towns: it grows its army's camp, raids foe land and burns what it beats
+		if not c.state.pending_battle.is_empty():
+			return
+		_horde_turn(c, faction)
+		return
 	economy(c, faction)
 	_sally(c, faction)
 	if not c.state.pending_battle.is_empty():
@@ -43,6 +48,117 @@ static func take_turn(c: Campaign, faction: int) -> void:
 			continue
 		_garrison_if_home(c, id)
 	_sortie(c, faction)
+
+
+# ---- the horde (phase 8 Part 3 Task 4, a faction whose economy has the `horde` switch) ----
+
+
+## A horde faction's turn: no cities to build or hire in, so every army decides for itself (encamp to grow, build and hire;
+## march at a known target; raid foe land; burn what it beats). Reads CampaignData.economy(kind).horde, never the faction key.
+static func _horde_turn(c: Campaign, faction: int) -> void:
+	var stormed: Array[int] = [] # foe towns assaulted this turn
+	for a: Dictionary in c.state.armies.duplicate():
+		if not c.state.pending_battle.is_empty():
+			return
+		if a.faction != faction or c.army_index(a.id) < 0:
+			continue
+		equip(c, a.id) # a camp chief equips in the army panel (Task 7); the computer swaps its pack in at once
+		var besieged := c.besieged_city(a.id)
+		if besieged >= 0:
+			_besiege(c, a.id, besieged, stormed) # a horde storms a town it can (the win burns it: Campaign._burn)
+			if not c.state.pending_battle.is_empty():
+				return
+			continue
+		_horde_order(c, faction, a.id, a)
+
+
+## One horde army's order: raid when it stands in foe land it knows; feed (march for foe land) when its meat runs low;
+## march at a target near enough; else encamp to grow, build and hire. A far target is left until the camp has nothing
+## more to raise (nothing affordable to build or hire).
+static func _horde_order(c: Campaign, faction: int, id: int, a: Dictionary) -> void:
+	var target := _best_dest(c, faction, a.cell, Regiments.counts(a.regiments), a.hero)
+	if target != Campaign.NO_CELL and _turns(c, faction, a.cell, target) <= CampaignData.HORDE_NEAR:
+		a.target = target
+		c.move_army(id, target) # in reach: march at it (a town it beats is burned on the way in)
+		return
+	if _horde_raid(c, faction, a):
+		return # standing in foe land of a town it knows: take its gold and meat
+	if c.meat(faction) < CampaignData.HORDE_MEAT_LOW: # feed: get to foe land, where the horde eats free and raids
+		_move_or_explore(c, id, a, target)
+		return
+	c.encamp(id)
+	var did := _horde_build(c, faction, a)
+	did = _horde_recruit(c, faction, a) or did
+	if did or _camp_wants(c, faction, a) or not a.camp.get("building", { }).is_empty():
+		return # the camp stays planted: a building is going up, or there is one to start or a recruit to buy
+	_move_or_explore(c, id, a, target)
+
+
+## Sends army `id` at `target` (a cell) when there is one, else explores; used when a horde marches out of its camp.
+static func _move_or_explore(c: Campaign, id: int, a: Dictionary, target: Vector2i) -> void:
+	if target != Campaign.NO_CELL:
+		a.target = target
+		c.move_army(id, target)
+		return
+	var cell := explore(c, a)
+	a.target = cell
+	if cell != Campaign.NO_CELL:
+		c.move_army(id, cell)
+
+
+## Whether the horde army `a` raids now: it must stand in foe land of a town it has seen (Campaign.in_foe_land, which the
+## turn's sight fills in) and a raid must happen. Fog: a town the faction has never seen is no raid target.
+static func _horde_raid(c: Campaign, faction: int, a: Dictionary) -> bool:
+	if not c.in_foe_land(a.id) or _known_foe_town_near(c, faction, a.cell) < 0:
+		return false
+	return not c.raid(a.id).is_empty()
+
+
+## The first foe town the faction knows within CampaignData.RAID_REACH cells of `cell`, -1 when none: the AI's raid
+## target, read through the fog (Campaign.known_city), never off the true map.
+static func _known_foe_town_near(c: Campaign, faction: int, cell: Vector2i) -> int:
+	for i in c.state.cities.size():
+		var ct: Dictionary = c.state.cities[i]
+		if ct.owner == faction or c.known_city(faction, i).is_empty():
+			continue
+		if Campaign._cheb(cell, ct.cell) <= CampaignData.RAID_REACH:
+			return i
+	return -1
+
+
+## Starts one building the camp wants (its own set by need, _wanted, then its core as the camp grows). Returns whether one
+## was started. One at a time: a camp under construction can start nothing else.
+static func _horde_build(c: Campaign, faction: int, a: Dictionary) -> bool:
+	for key: String in _wanted(c, faction):
+		if c.start_build_camp(a.id, key):
+			return true
+	var core := CampaignData.camp_core(c.faction_kind(faction))
+	return core != "" and c.start_build_camp(a.id, core)
+
+
+## Hires one regiment of any troop the camp may raise (its whole recruit list, first tier first). Returns whether it hired.
+static func _horde_recruit(c: Campaign, faction: int, a: Dictionary) -> bool:
+	for tier: Array in GameData.FACTIONS[c.faction_kind(faction)].recruits:
+		for k: String in tier:
+			if c.recruit_camp(a.id, k):
+				return true
+	return false
+
+
+## Whether the camp has anything more to raise right now: a building it can start or a troop it can hire. False when it can
+## neither build nor hire (the horde marches out to raid for gold and foe land).
+static func _camp_wants(c: Campaign, faction: int, a: Dictionary) -> bool:
+	for key: String in _wanted(c, faction):
+		if c.can_build_camp(a.id, key) == "":
+			return true
+	var core := CampaignData.camp_core(c.faction_kind(faction))
+	if core != "" and c.can_build_camp(a.id, core) == "":
+		return true
+	for tier: Array in GameData.FACTIONS[c.faction_kind(faction)].recruits:
+		for k: String in tier:
+			if c.can_recruit_camp(a.id, k) == "":
+				return true
+	return false
 
 
 ## Phase D Part 2 Task 5: the skill a computer hero picks on a level-up: of the skills on offer (Campaign.level_offer)

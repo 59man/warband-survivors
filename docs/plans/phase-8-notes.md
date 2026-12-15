@@ -364,3 +364,51 @@ without the rock thrower, no Beasts troop of `cls == "siege"`), so it fails unti
 it; the Beasts' `campaign = false` stays, so they are not yet a campaign faction and the computer does not yet build or
 use a rock thrower.
 
+## Part 3 Task 4: content, screens and the Beasts made playable
+
+The plan file named, `docs/plans/phase-8-part3-beasts.md`, is still not in the tree; the task text was the spec. Its
+Global Constraints (Part 1's: no faction-key branch outside `data/`, numbers in `data/`, one turn loop, SAVE_VERSION 10
+with defaults in `from_dict`) held. A previous run had stopped mid-task (commit `wip: Beast heroes and icons`): it had
+added the three hero blocks and their ink icons, removed `FACTIONS.beasts.campaign`, and left a parse error in
+`ui/unit_icons.gd` (`_giant` called with the new `d` parameter but declared without it) that broke every screen; fixed
+here. The rest is this task.
+
+**Heroes and models.** `GameData.UNITS` gains `brood_chief` (cav, war_horn), `stone_seer` (inf, hold_the_line) and
+`howl_mother` (inf, war_cry), their `skill_weights` from the existing HERO_SKILLS, and `FACTIONS.beasts.heroes` lists
+them with `brood_chief` first. `tools/blender/units.py` gains the four models (a `boulder` helper and a `stone` material
+for the Beast palette): a hulking horned rock thrower with a stone overhead and a sling of spares, a centaur Brood Chief
+with a boar-hide and a torn banner, a hoof-legged Stone Seer with a stone-crowned staff, and a Howl Mother with a
+wolf-hide cloak and a bone cleaver. Built with the documented two runs (`--only ...` then `--single-surface`) and
+`godot --headless --path . --import`.
+
+**The screens.** `ui/city_screen.gd` gained a camp mode (`open_camp`/`is_camp`): the town paths are untouched (a camp
+builds its own rows from `_building_set()` and hires its own troops), all through one set of dispatch helpers
+(`_can_build` / `_do_build` / `_can_recruit` / `_do_recruit`, and `_ct`), so no rule branches on the faction key. `ui/map_screen.gd`
+gained Encamp, Raid and Open camp plates for an own horde army and a meat line in the top bar for a meat faction (a new
+`meat` ink icon in `ui/ink_icons.gd`); `game/campaign_scene.gd` wires `camp_opened` to `CityScreen.open_camp`.
+`view/map_view.gd` draws an encamped army's camp (a ring of tents and a bone-skulled totem) and a burned town as a ruin.
+`ui/campaign_help.gd` gives a horde faction its own help page (built from the data: the camp set, RAID_*, BURN_*,
+HORDE_EAT, HORDE_STARVE). Numbers and the Encamp / Raid / Open camp buttons are in `docs/decisions.md`.
+
+**The computer horde.** `CampaignAI._horde_turn` runs when `CampaignData.economy(kind).horde` (never the faction key):
+each army marches at a known target within `HORDE_NEAR` (2 turns; a town it beats is burned on the way in), else raids
+the foe land it knows (`_horde_raid`, gated on a town it has seen: the fog holds), else marches for foe land while its
+meat is under `HORDE_MEAT_LOW` (80), else encamps and builds/hires in its camp (`_horde_build` / `_horde_recruit` /
+`_camp_wants`). `HORDE_NEAR` is new in `data/campaign_data.gd` (`HORDE_MEAT_LOW` was the previous run's).
+
+**Tests updated for the new content**, each with the reason in place: `test_beasts.gd` (the roster is fourteen types,
+`campaign` true, the rock thrower in the hired list, the class check allows the siege engine; the campaign-faction
+case names the Beasts now, not the Cult), `test_unit_models.gd` (fourteen Beasts models), `test_army_builder.gd` (the
+Beasts offer their three heroes now), `test_horde.gd` (`test_humans_unchanged`: only a horde army carries a camp, since
+a generated map may now hold a Beasts rival). New `tests/test_ai_horde.gd`: `test_ai_horde_recruits` (a far cell so
+there is nothing to march at: the camp raises the Pens and hires within 20 turns), `test_ai_horde_raids_seen_towns_only`
+(no raid on a town it has never seen, a raid on RAID_GOLD/RAID_MEAT once it has), `test_ai_horde_burns_a_town` (an
+undefended neutral town becomes a ruin).
+
+Focused tests, each in its own run (see the report for the exact lines). **Not** run here (the task's memory rules: one
+suite at a time; another run was active): the full self-check, which Task 5 runs.
+
+What could not be finished in Task 3 and is done here: the rock thrower's model (the Task 3 shot drew it invisible and
+`UnitRenderer` logged "no model mesh for unit key 'rock_thrower'").
+
+

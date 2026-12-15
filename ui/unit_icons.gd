@@ -469,7 +469,7 @@ static func _horn(g: G, d: String) -> void:
 		g.arc(0.78, 0.2, 0.2 + 0.1 * k, deg_to_rad(-60.0), deg_to_rad(20.0), Ink.INK, W - 0.3)
 
 
-static func _giant(g: G) -> void:
+static func _giant(g: G, d: String) -> void:
 	g.poly([Vector2(0.04, 0.98), Vector2(0.14, 0.62), Vector2(0.36, 0.52), Vector2(0.64, 0.52), Vector2(0.86, 0.62), Vector2(0.96, 0.98)], HIDE)
 	g.ell(0.5, 0.38, 0.15, 0.16, LEATHER)
 	for side: float in [-1.0, 1.0]: # the great horns

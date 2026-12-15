@@ -113,12 +113,14 @@ var _hire_cards := { } # hero type key to its Button
 var _hire_offer: Array[String] = []
 var _picker: OptionButton # which own army the strip shows, when several stand here
 var _army_pick := -1 # the army id the picker chose (-1: the first one here)
+var camp_army := -1 # the army whose horde camp this screen shows (phase 8 Part 3 Task 4); -1 = a town
 
 
 ## Show city `idx` of campaign `camp`. Focus goes to the keep.
 func open(camp: Campaign, idx: int) -> void:
 	c = camp
 	city = idx
+	camp_army = -1
 	panel_open = false
 	_army_pick = -1
 	_build()
@@ -127,9 +129,80 @@ func open(camp: Campaign, idx: int) -> void:
 	_places[_focus_key].grab_focus()
 
 
-## The building set of the city's owner (Campaign.kind_of: "" for an unowned town, the base set). Phase 8 Part 1.
+## Show the horde camp of army `army` (phase 8 Part 3 Task 4): the Beasts hold no towns, so this is the one screen where a
+## camp builds its buildings and hires its troops (the same list, from Campaign.camp_of, and the same actions a town has).
+func open_camp(camp: Campaign, army: int) -> void:
+	c = camp
+	city = -1
+	camp_army = army
+	panel_open = false
+	_army_pick = -1
+	_build()
+	var core := CampaignData.camp_core(_kind())
+	_focus_key = core if core != "" else _rows.keys()[0]
+	refresh()
+	if _rows.has(_focus_key):
+		(_rows[_focus_key] as Control).grab_focus()
+
+
+## Whether this screen shows a horde camp rather than a town.
+func is_camp() -> bool:
+	return camp_army >= 0
+
+
+## The place this screen is about: a town's record, or the camp of the army shown (its live record, so a build in progress
+## is seen and set the same way).
+func _ct() -> Dictionary:
+	if is_camp():
+		return c.state.armies[c.army_index(camp_army)].camp
+	return c.state.cities[city]
+
+
+## The faction index the place belongs to (a camp's army, a town's owner).
+func _owner() -> int:
+	if is_camp():
+		return c.state.armies[c.army_index(camp_army)].faction
+	return c.state.cities[city].owner
+
+
+## The building set of the place's owner (Campaign.kind_of for a town, the faction kind for a camp; "" for an unowned
+## town, the base set). Phase 8 Part 1 and Part 3.
 func _kind() -> String:
-	return c.kind_of(city) if c != null and city >= 0 else ""
+	if c == null:
+		return ""
+	if is_camp():
+		var i := c.army_index(camp_army)
+		return "" if i < 0 else c.faction_kind(c.state.armies[i].faction)
+	return c.kind_of(city) if city >= 0 else ""
+
+
+## The title line: a town's name and size, or the camp army's name.
+func _place_title() -> String:
+	if is_camp():
+		return "%s  (camp)" % c.army_name(camp_army)
+	var ct: Dictionary = c.state.cities[city]
+	return "%s  (%s)" % [c.map().nodes[ct.node].city, ct.size]
+
+
+## "" when the focused place may start this building, else the reason: a town through Campaign.can_build, a camp through
+## Campaign.can_build_camp (phase 8 Part 3). The one dispatch the build rows and the detail use.
+func _can_build(key: String) -> String:
+	return c.can_build_camp(camp_army, key) if is_camp() else c.can_build(city, key)
+
+
+## Starts this building (a town through Campaign.start_build, a camp through Campaign.start_build_camp).
+func _do_build(key: String) -> bool:
+	return c.start_build_camp(camp_army, key) if is_camp() else c.start_build(city, key)
+
+
+## "" when the place may hire `key`, else the reason: a town or a camp (Campaign.can_recruit_camp).
+func _can_recruit(key: String) -> String:
+	return c.can_recruit_camp(camp_army, key) if is_camp() else c.can_recruit(city, key)
+
+
+## Hires one regiment of `key` (a town or a camp, Campaign.recruit_camp).
+func _do_recruit(key: String) -> bool:
+	return c.recruit_camp(camp_army, key) if is_camp() else c.recruit(city, key)
 
 
 func _building_set() -> Dictionary:
@@ -138,8 +211,13 @@ func _building_set() -> Dictionary:
 
 ## Redraw everything from the campaign state.
 func refresh() -> void:
+	if c == null:
+		return
+	if is_camp():
+		_refresh_camp()
+		return
 	var ct: Dictionary = c.state.cities[city]
-	_bar_name.text = "%s  (%s)" % [c.map().nodes[ct.node].city, ct.size]
+	_bar_name.text = _place_title()
 	_bar_gold.text = "Gold %d" % _gold()
 	var bones := _bones()
 	_bar_bone_icon.visible = bones >= 0
@@ -154,7 +232,7 @@ func refresh() -> void:
 			level,
 			" > %d" % (level + 1) if ct.building.get("key", "") == key else "",
 		]
-		b.disabled = c.can_build(city, key) != ""
+		b.disabled = _can_build(key) != ""
 		_update_row(key, ct, level)
 	var garrison := Regiments.men(ct.garrison_regiments)
 	var army := _army_here()
@@ -174,7 +252,7 @@ func refresh() -> void:
 ## with the reason it cannot be started, or the build in progress with turns left.
 func row_text(key: String) -> String:
 	var info: Dictionary = CampaignData.building(_kind(), key)
-	var ct: Dictionary = c.state.cities[city]
+	var ct: Dictionary = _ct()
 	var level: int = ct.buildings.get(key, 0)
 	var head := "%s   level %d of %d" % [info.name, level, info.levels.size()]
 	if _gate_line(key, ct, level) != "":
@@ -184,7 +262,7 @@ func row_text(key: String) -> String:
 	if level >= info.levels.size():
 		return head + "\nHighest level"
 	var step: Dictionary = info.levels[level]
-	var reason := c.can_build(city, key)
+	var reason := _can_build(key)
 	return head + "\nNext: %d g, %s - %s" % [
 		step.cost,
 		_turns(step.turns),
@@ -195,7 +273,7 @@ func row_text(key: String) -> String:
 ## "Gate 1200 / 30000, repairs 5000 per turn" for a damaged gate, else "".
 func _gate_line(key: String, ct: Dictionary, level: int) -> String:
 	var hp: Array = CampaignData.building(_kind(), "wall").get("gate_hp", [])
-	if key != "wall" or ct.gate_hp >= hp[level]:
+	if key != "wall" or hp.is_empty() or ct.get("gate_hp", 0.0) >= hp[level]:
 		return ""
 	return "Gate %d / %d, repairs %d per turn" % [ceili(ct.gate_hp), int(hp[level]), int(CampaignData.GATE_REPAIR)]
 
@@ -219,6 +297,8 @@ func back_button() -> Button:
 ## (where it would stand). Empty when no place has the cursor.
 func focus_outlines() -> Array[Rect2]:
 	var out: Array[Rect2] = []
+	if is_camp():
+		return out # a camp has no town plan to outline
 	if not _places.has(_focus_key) or _is_ghost(_focus_key) and _plots.is_empty():
 		return out # a building with no place and no free plot to show it on
 	var b: Button = _places[_focus_key]
@@ -377,12 +457,12 @@ func _on_place_focus(key: String) -> void:
 ## The Build button and a click on a place ask first (one click spends gold); a building that cannot be started says why.
 func _build_pressed(key: String) -> void:
 	var name: String = CampaignData.building(_kind(), key).name
-	var reason := c.can_build(city, key)
+	var reason := _can_build(key)
 	if reason != "":
 		say("%s: %s" % [name, reason])
 		refresh()
 		return
-	var level: int = c.state.cities[city].buildings.get(key, 0)
+	var level: int = _ct().buildings.get(key, 0)
 	var step: Dictionary = CampaignData.building(_kind(), key).levels[level]
 	_confirm.open(
 		"Build %s level %d?" % [name, level + 1],
@@ -396,10 +476,10 @@ func _build_pressed(key: String) -> void:
 
 func _start_build(key: String) -> void:
 	var name: String = CampaignData.building(_kind(), key).name
-	if c.start_build(city, key):
+	if _do_build(key):
 		say("Started %s." % name)
 	else:
-		say("%s: %s" % [name, c.can_build(city, key)])
+		say("%s: %s" % [name, _can_build(key)])
 	refresh()
 
 
@@ -409,13 +489,16 @@ func _confirm_closed() -> void:
 	_set_plan_focus(true)
 	if _places.has(_focus_key):
 		_places[_focus_key].grab_focus()
+	elif _rows.has(_focus_key):
+		(_rows[_focus_key] as Control).grab_focus()
 
 
 func _set_plan_focus(on: bool) -> void:
 	var mode := Control.FOCUS_ALL if on else Control.FOCUS_NONE
 	for b: Button in _places.values():
 		b.focus_mode = mode
-	_troops.focus_mode = mode
+	if _troops != null: # a camp has no "Garrison and recruits" plate
+		_troops.focus_mode = mode
 	_back.focus_mode = mode
 	_d_build.focus_mode = mode
 
@@ -423,6 +506,9 @@ func _set_plan_focus(on: bool) -> void:
 
 
 func _build() -> void:
+	if is_camp():
+		_build_camp()
+		return
 	for ch in get_children():
 		remove_child(ch)
 		ch.queue_free()
@@ -470,6 +556,156 @@ func _build() -> void:
 	_help = CampaignHelp.new(_kind()) # last: over everything
 	add_child(_help)
 	help.pressed.connect(_help.open)
+
+
+## The horde camp screen (phase 8 Part 3 Task 4): the army's name, its camp's buildings (the same rows as a town, no wall or
+## towers: a camp has none) and its recruits from the camp's own set. Its actions go through Campaign.can_build_camp /
+## start_build_camp / can_recruit_camp / recruit_camp (`_can_build`, `_do_build`, `_can_recruit`, `_do_recruit`).
+func _build_camp() -> void:
+	for ch in get_children():
+		remove_child(ch)
+		ch.queue_free()
+	_places.clear()
+	_plots.clear()
+	_metres.clear()
+	_rows.clear()
+	_recruit.clear()
+	_panel_msg = null
+	_ink = null # no town plan here: the ink layers and the side panel's plates are a town's
+	_top = null
+	_troops = null
+	_picker = null
+	theme = UiTheme.make()
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var bar := UiTheme.top_bar(self, MapScreen.TOP_RECT)
+	_bar_name = UiTheme.label(bar, "", UiTheme.TITLE, UiTheme.TEXT)
+	_bar_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_summary = UiTheme.label(bar, "", UiTheme.FONT, UiTheme.TEXT)
+	bar.add_child(Ink.Symbol.new("coin", UiTheme.TEXT, 26.0))
+	_bar_gold = UiTheme.label(bar, "", 22, UiTheme.TEXT)
+	_bar_bone_icon = Ink.Symbol.new("bone", UiTheme.TEXT, 26.0) # hidden for a camp: a horde has no bones
+	bar.add_child(_bar_bone_icon)
+	_bar_bones = UiTheme.label(bar, "", 22, UiTheme.TEXT)
+	_bar_upkeep = UiTheme.label(bar, "", UiTheme.FONT, UiTheme.DIM)
+	_bar_upkeep.mouse_filter = Control.MOUSE_FILTER_STOP # a Label ignores the pointer, and then shows no tooltip
+	var help := UiTheme.button(bar, "Help", Vector2(96, 40))
+	help.name = "Help"
+	help.focus_mode = Control.FOCUS_NONE
+	_add_camp_buildings()
+	_add_camp_recruits()
+	_confirm = ConfirmDialog.new()
+	_confirm.opened.connect(_set_plan_focus.bind(false))
+	_confirm.closed.connect(_confirm_closed)
+	add_child(_confirm)
+	_help = CampaignHelp.new(_kind()) # last: over everything
+	add_child(_help)
+	help.pressed.connect(_help.open)
+
+
+## The camp's buildings: a row per building of the faction's own camp set (no wall or towers: a camp has none), the detail
+## under them and the Back plate. `_make_row` and `_build_detail` are the town screen's, read through `_can_build`.
+func _add_camp_buildings() -> void:
+	var p := PanelContainer.new()
+	p.position = SIDE_RECT.position
+	p.custom_minimum_size = SIDE_RECT.size
+	p.size = SIDE_RECT.size
+	add_child(p)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	p.add_child(box)
+	UiTheme.heading(box, "Camp")
+	_list = ScrollContainer.new()
+	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_list.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(_list)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 2)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list.add_child(list)
+	for key: String in _building_set():
+		_make_row(list, key)
+	_build_detail(box)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 8)
+	box.add_child(buttons)
+	_back = UiTheme.button(buttons, "Back to the map", Vector2(0, 48))
+	_back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_back.pressed.connect(closed.emit)
+
+
+## The camp's recruits: a card per troop of the faction's recruit list (hired through Campaign.recruit_camp, `_recruit_pressed`),
+## and the horde's own regiments below.
+func _add_camp_recruits() -> void:
+	var p := PanelContainer.new()
+	p.position = PLAN_RECT.position
+	p.custom_minimum_size = PLAN_RECT.size
+	p.size = PLAN_RECT.size
+	add_child(p)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	p.add_child(box)
+	UiTheme.heading(box, "The horde: recruits")
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 8)
+	box.add_child(flow)
+	var fac: Color = c.faction_colour(_owner())
+	for tier: Array in GameData.FACTIONS[_kind()].recruits:
+		for key: String in tier:
+			var card := _card(key, fac)
+			card.count_label().text = "+%d" % Regiments.size_of(key)
+			card.pressed.connect(_recruit_pressed.bind(key))
+			flow.add_child(card)
+			_recruit[key] = card
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(sc)
+	var armyflow := HFlowContainer.new()
+	armyflow.add_theme_constant_override("h_separation", 8)
+	sc.add_child(armyflow)
+	for r: Dictionary in _camp_army_regs():
+		var card := _card(r.key, fac)
+		card.set_troop(GameData.UNITS[r.key].icon, r.men, r.men / float(Regiments.size_of(r.key)), 0, fac)
+		card.disabled = true
+		armyflow.add_child(card)
+	_msg = _wrapped(box, UiTheme.WARN, 600.0)
+
+
+## The camp army's regiments (the horde itself).
+func _camp_army_regs() -> Array:
+	var i := c.army_index(camp_army)
+	return [] if i < 0 else c.state.armies[i].regiments
+
+
+## Redraw the camp screen from the state: the bar (meat and whether the camp is encamped), the building rows, the detail
+## and the recruit cards' reasons.
+func _refresh_camp() -> void:
+	var ct: Dictionary = _ct()
+	_bar_name.text = _place_title()
+	_bar_gold.text = "Gold %d" % _gold()
+	_bar_bone_icon.visible = false
+	_bar_bones.visible = false
+	_bar_upkeep.text = _upkeep_text()
+	_summary.text = "Meat %d     %s" % [
+		c.meat(_owner()),
+		"encamped" if ct.get("encamped", false) else "on the march",
+	]
+	for key: String in _rows:
+		_update_row(key, ct, int(ct.buildings.get(key, 0)))
+	_style_rows()
+	_update_detail()
+	for key: String in _recruit:
+		var card: UnitCard = _recruit[key]
+		var reason := _can_recruit(key)
+		card.disabled = reason != ""
+		card.modulate = DIM if reason != "" else Color.WHITE
+		card.tooltip_text = "%s: %s" % [
+			GameData.UNITS[key].name,
+			reason
+			if reason != ""
+			else "hire a regiment of %d for %d g"
+					% [Regiments.size_of(key), GameData.UNITS[key].cost * Regiments.size_of(key)],
+		]
 
 
 ## The places of the buildings on the plan: every place of the layout is the Button of the building that stands on it,
@@ -806,7 +1042,7 @@ func _update_row(key: String, ct: Dictionary, level: int) -> void:
 	var cost := row.find_child("Cost", true, false) as Label
 	var turns := row.find_child("Turns", true, false) as Label
 	row.tooltip_text = row_text(key)
-	pic.texture = picture(key, level, _kind())
+	pic.texture = null if is_camp() else picture(key, level, _kind()) # a camp has no town pictures
 	pic.modulate = Color(PICTURE_WASH, 0.7) if needs else PICTURE_WASH
 	(row.find_child("Pips", true, false) as Ink.Pips).built = level
 	(row.find_child("Effect", true, false) as Label).text = CampaignData.effect_text(
@@ -858,15 +1094,15 @@ func _style_rows() -> void:
 func _update_detail() -> void:
 	if c == null or not _rows.has(_focus_key):
 		return
-	var ct: Dictionary = c.state.cities[city]
+	var ct: Dictionary = _ct()
 	var info: Dictionary = CampaignData.building(_kind(), _focus_key)
 	var level: int = ct.buildings.get(_focus_key, 0)
 	var top: int = info.levels.size()
 	var next := mini(level + 1, top)
-	var reason := c.can_build(city, _focus_key)
+	var reason := _can_build(_focus_key)
 	var done := level >= top
 	var gate := _gate_line(_focus_key, ct, level)
-	_big.texture = picture(_focus_key, next, _kind())
+	_big.texture = null if is_camp() else picture(_focus_key, next, _kind())
 	_d_name.text = info.name
 	_d_effect.text = (
 		("Complete. " if done else "Next level: ")
@@ -1189,10 +1425,10 @@ func _update_merge(r: Dictionary, regs: Array) -> void:
 
 func _recruit_pressed(key: String) -> void:
 	var name: String = GameData.UNITS[key].name
-	if c.recruit(city, key):
+	if _do_recruit(key):
 		say("Hired %d %s." % [Regiments.size_of(key), name])
 	else:
-		say("%s: %s" % [name, c.can_recruit(city, key)])
+		say("%s: %s" % [name, _can_recruit(key)])
 	refresh()
 
 
@@ -1353,7 +1589,7 @@ func _merge_pressed(rid: int) -> void:
 ## What the bar says after the gold: "-upkeep", red when the gold and income cannot pay it (the troops will desert), or
 ## for a bones faction (phase 8 Part 2) the men its buildings bind, red at the cap (nothing new can be hired there).
 func _upkeep_text() -> String:
-	var owner: int = c.state.cities[city].owner
+	var owner: int = _owner()
 	if owner < 0:
 		return ""
 	_bar_upkeep.tooltip_text = UiTheme.upkeep_tip(c, owner)
@@ -1369,13 +1605,13 @@ func _upkeep_text() -> String:
 
 
 func _gold() -> int:
-	var owner: int = c.state.cities[city].owner
+	var owner: int = _owner()
 	return c.state.factions[owner].gold if owner >= 0 else 0
 
 
-## The bones the city's owner holds; -1 when its economy has none (its bar shows gold and upkeep alone). Phase 8 Part 2.
+## The bones the place's owner holds; -1 when its economy has none (its bar shows gold and upkeep alone). Phase 8 Part 2.
 func _bones() -> int:
-	var owner: int = c.state.cities[city].owner
+	var owner: int = _owner()
 	if owner < 0 or not CampaignData.economy(c.faction_kind(owner)).get("bones", false):
 		return -1
 	return c.bones(owner)
