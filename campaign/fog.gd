@@ -18,13 +18,13 @@ static func circle(grid: MapGrid, cell: Vector2i, base: float) -> Array[Vector2i
 	return grid.circle(cell, radius(grid, cell, base))
 
 
-## One byte per grid cell, 1 where a viewer sees it: the union of the sight circles of the army cells (SIGHT.army) and
-## the town cells (SIGHT.town).
-static func sight(grid: MapGrid, army_cells: Array[Vector2i], town_cells: Array[Vector2i]) -> PackedByteArray:
+## One byte per grid cell, 1 where a viewer sees it: the union of the sight circles of the armies (SIGHT.army plus the
+## army's own `bonus`, a champion's `sight`) and the town cells (SIGHT.town).
+static func sight(grid: MapGrid, armies: Array[Dictionary], town_cells: Array[Vector2i]) -> PackedByteArray:
 	var out := PackedByteArray()
 	out.resize(grid.size.x * grid.size.y)
-	for cell: Vector2i in army_cells:
-		for c: Vector2i in circle(grid, cell, CampaignData.SIGHT.army):
+	for a: Dictionary in armies:
+		for c: Vector2i in circle(grid, a.cell, CampaignData.SIGHT.army + float(a.get("bonus", 0.0))):
 			out[grid.idx(c)] = 1
 	for cell: Vector2i in town_cells:
 		for c: Vector2i in circle(grid, cell, CampaignData.SIGHT.town):

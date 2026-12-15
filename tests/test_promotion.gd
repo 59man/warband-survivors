@@ -34,6 +34,12 @@ func _pairs() -> Array:
 	return out
 
 
+## Whether `key` is a troop of a faction that holds a town in the campaign (a foreign regiment promotes nowhere:
+## phase D Part 2 mixed armies).
+func _campaign_troop(key: String) -> bool:
+	return String(GameData.UNITS[key].faction) in ["humans", "dead"]
+
+
 func test_next_is_a_list_of_units_one_tier_up() -> void:
 	T.ok(_pairs().size() == 21, "the four rosters have their promotions (the Beasts 5, the Cult 4): %d" % _pairs().size())
 	for p in _pairs():
@@ -47,6 +53,8 @@ func test_next_is_a_list_of_units_one_tier_up() -> void:
 
 func test_every_choice_promotes_into_its_target_at_the_sources_price() -> void:
 	for p in _pairs():
+		if not _campaign_troop(p[0]):
+			continue # a troop of a faction with no town is not promoted at home (phase D Part 2 mixed armies)
 		var c := _rich()
 		var f: int = 0 if GameData.UNITS[p[0]].faction == "humans" else 1
 		var city := 0 if f == 0 else 2
@@ -58,6 +66,18 @@ func test_every_choice_promotes_into_its_target_at_the_sources_price() -> void:
 		T.eq(_counts(c.state.cities[city].garrison_regiments).get(p[1], 0), n, "%s arrived" % p[1])
 		T.ok(not _counts(c.state.cities[city].garrison_regiments).has(p[0]), "%s left" % p[0])
 		T.eq(gold - c.state.factions[f].gold, n * GameData.UNITS[p[0]].up, "%s: the source's up, the whole regiment" % p[0])
+
+
+## Phase D Part 2 mixed armies: a regiment of another faction's troop is not promoted in a town that is not its own.
+func test_a_foreign_regiment_is_not_promoted_at_home() -> void:
+	var c := _rich()
+	var n := Regiments.size_of("brute")
+	_garrison(c, 2, { brute = n }) # a Beasts troop in a Dead town
+	var rid: int = c.state.cities[2].garrison_regiments[0].id
+	var gold: int = c.state.factions[1].gold
+	T.ok(not c.promote(2, rid, "gorehorn"), "a Beasts regiment is not promoted in a Dead town")
+	T.eq(_counts(c.state.cities[2].garrison_regiments), { brute = n }, "nothing moved")
+	T.eq(c.state.factions[1].gold, gold, "and no gold paid")
 
 
 func test_a_target_that_is_not_a_choice_is_refused() -> void:
@@ -74,6 +94,8 @@ func test_a_target_that_is_not_a_choice_is_refused() -> void:
 
 func test_tier_three_needs_barracks_three() -> void:
 	for p in _pairs():
+		if not _campaign_troop(p[0]):
+			continue # no town of its own to be promoted in (phase D Part 2 mixed armies)
 		var tier: int = GameData.UNITS[p[1]].tier
 		var f: int = 0 if GameData.UNITS[p[0]].faction == "humans" else 1
 		var city := 0 if f == 0 else 2
@@ -120,8 +142,8 @@ func _walk(key: String) -> Array:
 
 func test_unit_value_is_hire_plus_the_promotions_on_the_path() -> void:
 	for k: String in GameData.UNITS:
-		if GameData.UNITS[k].get("structure", false) or k == "hero" or GameData.UNITS[k].get("summoned", false):
-			continue # a summoned troop is never hired, so it has no value
+		if GameData.UNITS[k].get("structure", false) or GameData.UNITS[k].cls == "hero" or GameData.UNITS[k].get("summoned", false):
+			continue # a summoned troop is never hired, so it has no value; a hero type is not hired by price
 		var w := _walk(k)
 		T.eq(Campaign.unit_value(k), w[0] + w[1], k + " is worth its hire plus its steps")
 		T.ok(Campaign.unit_value(k) > 0, k + " is worth something")

@@ -44,7 +44,9 @@ class Slot extends RefCounted:
 	var flash := 0.0 # seconds left
 	var dying := -1.0 # seconds since death started, -1 = alive
 	var radius := 0.5
-	var climb_y := -1.0 # height on a ladder (the sim's SimUnit.climb), -1 when not on one
+	var climb_y := -1.0 # height on a ladder or the stairs (the sim's SimUnit.climb, .stair), -1 when not on one
+	var on_wall := false # stands on a wall-top: its height is top_height's
+	var y := NAN # the height it was drawn at last frame (it eases towards the ground's: GameData.HEIGHT_EASE), NAN before the first
 
 
 var _colours: Array[Color] = []
@@ -57,6 +59,9 @@ var _rings := { } # unit id to ring MeshInstance3D, only for selected living uni
 var _ring_mesh: TorusMesh
 var _ring_material: StandardMaterial3D
 ## Ground point (Vector2, sim plane) -> height in metres. BattleView sets it to its terrain shape; flat by default.
+## Height of a unit on a wall-top at that point (BattleView: the gatehouse deck is higher than the wall's walkway); the ground's by default.
+var top_height := func(p: Vector2) -> float:
+	return ground_height.call(p)
 var ground_height := func(_p: Vector2) -> float:
 	return 0.0
 var _selected := { } # unit id to true
@@ -100,7 +105,12 @@ func sync(units: Array[SimUnit], blend: float, dt: float, sim_time: float) -> vo
 			s.prev_yaw = s.cur_yaw
 			s.cur_pos = u.pos
 			s.cur_yaw = atan2(u.facing.x, u.facing.y)
+			s.on_wall = u.on_wall
 			s.climb_y = GameData.WALL_HEIGHT * (1.0 - u.climb / GameData.CLIMB_TIME) if u.climb > 0.0 else -1.0
+			if u.stair > 0.0 and u.ride_to != Vector2.INF: # a ride on the stairs: carried from the one end to the other
+				var k := 1.0 - u.stair / GameData.STAIR_TIME
+				s.cur_pos = u.pos.lerp(u.ride_to, k)
+				s.climb_y = lerpf(_height(u.pos, u.on_wall), _height(u.ride_to, not u.on_wall), k)
 		s.seen = _stamp
 		if u.dead and s.dying < 0.0:
 			_start_dying(s)
@@ -134,7 +144,7 @@ func sync(units: Array[SimUnit], blend: float, dt: float, sim_time: float) -> vo
 			add_child(ring)
 			_rings[id] = ring
 		var at: Vector3 = s.node.position
-		_rings[id].position = Vector3(at.x, ground_height.call(Vector2(at.x, at.z)) + 0.03, at.z)
+		_rings[id].position = Vector3(at.x, at.y + 0.03, at.z)
 
 
 ## Reacts to sim events: hit makes the attacker lunge and the target flash, death starts the fall.
@@ -197,7 +207,12 @@ func _start_dying(s: Slot) -> void:
 func _pose(s: Slot, id: int, blend: float, dt: float) -> bool:
 	var p := s.prev_pos.lerp(s.cur_pos, blend)
 	var yaw := lerp_angle(s.prev_yaw, s.cur_yaw, blend)
-	var y: float = s.climb_y if s.climb_y >= 0.0 else ground_height.call(p)
+	var y: float = s.climb_y
+	if y < 0.0:
+		y = _height(p, s.on_wall)
+		if not is_nan(s.y): # a step in the geometry (the gatehouse, a tower) is a quick climb, never a pop
+			y = move_toward(s.y, y, GameData.HEIGHT_EASE * dt)
+	s.y = y
 	var sway := 0.0
 	var tip := 0.0
 	if s.flash > 0.0:
@@ -240,6 +255,13 @@ func snap(units: Array[SimUnit]) -> void:
 			s.prev_pos = u.pos
 			s.cur_yaw = atan2(u.facing.x, u.facing.y)
 			s.prev_yaw = s.cur_yaw
+			s.on_wall = u.on_wall
+			s.y = NAN # placed, not walked: no ease from where it was
+
+
+## The height at sim point `p` of a unit on the wall-top (`up`) or on the ground.
+func _height(p: Vector2, up: bool) -> float:
+	return top_height.call(p) if up else ground_height.call(p)
 
 
 ## Null when the unit's model is missing (reported once, the unit is not drawn).
@@ -251,6 +273,7 @@ func _new_slot(u: SimUnit) -> Slot:
 	s.side = u.side
 	s.prev_pos = u.pos
 	s.cur_pos = u.pos
+	s.on_wall = u.on_wall
 	s.prev_yaw = atan2(u.facing.x, u.facing.y)
 	s.cur_yaw = s.prev_yaw
 	if u.cls == "hero":
@@ -314,9 +337,10 @@ func _meshes_of(key: String) -> Array[Mesh]:
 	if _meshes.has(key):
 		return _meshes[key]
 	var out: Array[Mesh] = []
+	var model := GameData.model_of(key) # a hero type may share another type's model until it has its own
 	var i := 0
 	while true:
-		var path := "res://assets/models/%s%s_ss.glb" % [key, "" if i == 0 else "_v%d" % i]
+		var path := "res://assets/models/%s%s_ss.glb" % [model, "" if i == 0 else "_v%d" % i]
 		if not ResourceLoader.exists(path):
 			break
 		var mesh := _load_mesh(path)

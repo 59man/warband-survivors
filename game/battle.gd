@@ -37,7 +37,6 @@ const PAD_BOX_HOLD := 0.3 # seconds X is held before it draws a box
 const DOUBLE_PRESS_MS := 400 # a second press of a group key within this moves the camera to the group
 const WALL_CELL := 20.0 # metres: wall troops (no band) share a range ring per cell this wide
 const HOVER_PX := 36.0 # how near the pointer must be to a unit for Space to list its type
-const RANGE_ZOOM_FIT := 1.3 # Space backs the camera off to this times the longest own reach (75 m archers: 97.5 m), see _zoom_to_reach
 const STRUCTURE_PICK := 8.0 # metres: a right click this near a tower, wall section or the gate (on the wall-top plane) picks it
 const TICK := 0.2 # seconds between selection, marker and group-count updates
 
@@ -63,15 +62,13 @@ var human := -1 # side index of the person playing, -1 = watching
 var selection: Array[int] = [] # the units orders go to (own, living, never the hero)
 var selected_group := "all" # a group of GameData.GROUPS or "all" while the selection is that group; "" after a pick
 ## Control groups: slot 1..GROUP_SLOTS to a GameData group name (follows its class) or an Array[int] of unit ids (saved
-## with Ctrl+number). They start as GameData.default_slots() (each class at its CLASSES slot, every group at 4; 7 to 9 empty, Split fills them);
+## with Ctrl+number). They start empty (phase D2 Task 9: the person makes them; Split fills free slots);
 ## Ctrl+number overwrites them. Per battle, a view concept.
 var group_slots := { }
 const SPLIT_SLOTS: Array[int] = [7, 8, 9, 5, 6] # the slots a Split takes, in order (Ruling 16)
 var selected_slot := 0 # the slot the selection was last taken from, 0 after any other pick
 var _pointer := Vector2.ZERO # where the last mouse motion put the pointer (viewport pixels): Space lists the type under it
 var ranges_held := false # Space is down: the ground shows the reach of ranged troops and towers
-var _range_zoom := -1.0 # camera distance Space zoomed out to (restored on release if nobody zoomed since), -1 = none
-var _range_zoom_from := 0.0
 
 var _slot_press := 0 # the slot pressed last and when, for the double press that moves the camera to it
 var _slot_press_ms := 0
@@ -94,6 +91,9 @@ var _drag_add := false # shift was down at the press
 var _right_down := false # right button down, from _right_from (a ground point) / _right_px (the pixel)
 var _right_from := Vector2.ZERO
 var _right_px := Vector2.ZERO
+var _route_raw := PackedVector2Array() # a Ctrl + right drag's points so far (sim ground points), phase D2 Task 9
+var _lclick_band := -1 # the regiment a left click or card press picked last, and when: a second press centres the camera on it
+var _lclick_ms := 0
 var _rclick_ms := -DOUBLE_PRESS_MS * 2 # the last right click that moved the selection, for the double click that runs
 var _rclick_px := Vector2.ZERO
 var _box := Rect2() # the box being drawn, viewport pixels
@@ -165,7 +165,7 @@ func start(setup: BattleSetup) -> void:
 	hud.bar.regiment_pressed.connect(_bar_regiment)
 	hud.bar.waiting_moved.connect(_bar_waiting)
 	hud.bar.order_pressed.connect(run_order.bind(true)) # Hold from a plate: the pointer is on the plate
-	group_slots = GameData.default_slots()
+	group_slots = { } # phase D2 Task 9: no groups at the start of a battle, Ctrl + N makes one
 	select_group("all")
 	if human >= 0:
 		deploying = true
@@ -247,14 +247,10 @@ func _input(e: InputEvent) -> void:
 		# here, so the deployment's focused Start button never gets this Space; paused or over, the panels keep it
 		if e.pressed and human >= 0 and not paused and not over:
 			ranges_held = true
-			_zoom_to_reach()
 			_refresh_rings()
 			get_viewport().set_input_as_handled()
 		elif not e.pressed and ranges_held:
 			ranges_held = false
-			if _range_zoom >= 0.0 and is_equal_approx(camera.distance, _range_zoom):
-				camera.distance = _range_zoom_from
-			_range_zoom = -1.0
 			_refresh_rings()
 			get_viewport().set_input_as_handled()
 	if paused and not over: # here, not in _unhandled_input: a focused button would take Tab for focus movement
@@ -303,7 +299,13 @@ func _unhandled_input(e: InputEvent) -> void:
 		if not e.button_mask & MOUSE_BUTTON_MASK_RIGHT: # released over a HUD panel: that release never got here
 			_end_right()
 		elif e.position.distance_to(_right_px) >= DRAG_PX:
-			view.show_drag_line(_right_from, _point_at(e.position))
+			if e.ctrl_pressed: # Ctrl + drag draws a route: every point the pointer passes over
+				var p := _point_at(e.position)
+				if p.distance_to(_route_raw[_route_raw.size() - 1]) >= 1.0:
+					_route_raw.append(p)
+				view.show_route_drag(_route_raw)
+			else:
+				view.show_drag_line(_right_from, _point_at(e.position))
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT:
 		_right_button(e)
 	elif _pressed(e, &"hold"):
@@ -312,6 +314,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	for k: String in GameData.SHAPES:
 		actions.append(Controls.shape_action(k))
 	actions.append(&"ability")
+	actions.append(&"ability_2")
 	for a in actions:
 		if _pressed(e, a):
 			run_order(a)
@@ -320,7 +323,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		mode = "captain" if mode == "command" and _hero() != null else "command"
 
 
-## Runs order action `action` of Controls (hold, follow, charge, halt, run, shape_<GameData.SHAPES key>, ability) for the
+## Runs order action `action` of Controls (hold, follow, charge, halt, run, shape_<GameData.SHAPES key>, ability, ability_2) for the
 ## person's selection: the one path for the keys, the pad and the command bar's plates. Hold stands at the mouse pointer,
 ## or at the crosshair in the screen centre when `at_centre`. In deployment only the shapes run (set_shape).
 func run_order(action: StringName, at_centre := false) -> void:
@@ -350,6 +353,9 @@ func run_order(action: StringName, at_centre := false) -> void:
 		&"ability":
 			if not deploying:
 				sim.use_ability(human)
+		&"ability_2":
+			if not deploying:
+				sim.use_ability(human, 1)
 		&"split":
 			split_group()
 		_:
@@ -373,6 +379,26 @@ func _bar_regiment(band: int, add: bool) -> void:
 		if u.side == human and u.band == band and not u.dead:
 			ids.append(u.id)
 	select_units(ids, add)
+	_double_press(band)
+
+
+## Phase D2 Task 9: a second press on regiment `band` (its card or on the field) within DOUBLE_PRESS_MS puts the camera over
+## it, the distance kept.
+func _double_press(band: int) -> void:
+	var now := Time.get_ticks_msec()
+	if band == _lclick_band and now - _lclick_ms <= DOUBLE_PRESS_MS:
+		var sum := Vector2.ZERO
+		var n := 0
+		for u in sim.units:
+			if u.side == human and u.band == band and not u.dead:
+				sum += u.pos
+				n += 1
+		if n > 0:
+			camera.focus = sum / n
+		_lclick_band = -1
+	else:
+		_lclick_band = band
+		_lclick_ms = now
 
 
 ## A waiting card dropped on another in deployment (move_waiting); the bar shows the new order at once.
@@ -400,21 +426,68 @@ func _right_button(e: InputEventMouseButton) -> void:
 		_right_down = true
 		_right_px = e.position
 		_right_from = _point_at(e.position)
+		_route_raw = PackedVector2Array([_right_from])
 	elif _right_down:
 		var a := _right_from
 		var b := _point_at(e.position)
 		var dragged := e.position.distance_to(_right_px) >= DRAG_PX
+		var raw := _route_raw
 		_end_right()
-		if dragged:
+		if dragged and e.ctrl_pressed:
+			raw.append(b)
+			route_order(route_points(raw), e.alt_pressed)
+		elif dragged:
 			line_order(a, b)
+		elif e.ctrl_pressed and not deploying and face_target(e.position):
+			pass # Ctrl + click on a foe regiment: move up and face it, no charge
 		elif not right_click_target(e.position):
 			var now := Time.get_ticks_msec()
 			var twice := now - _rclick_ms <= DOUBLE_PRESS_MS and e.position.distance_to(_rclick_px) < PICK_PX
-			line_order(a, a)
+			if e.shift_pressed and not deploying:
+				route_order(sim.route_of(human, selection) + PackedVector2Array([a]), false) # a waypoint after the others
+			elif e.alt_pressed and not deploying:
+				route_order(PackedVector2Array([a]), true) # the regiments keep their places to each other
+			else:
+				line_order(a, a)
 			if twice and not deploying and human >= 0:
 				sim.set_run(human, selection, true) # the second click of a double click: run there
 			_rclick_ms = -DOUBLE_PRESS_MS * 2 if twice else now
 			_rclick_px = e.position
+
+
+## Phase D2 Task 9: the selection walks `points` in order (BattleSim.move_route; `keep`: each regiment keeps its place to the
+## others instead of forming one new line). Waypoints: each is a HOLD at its point; a plain order drops the rest.
+func route_order(points: PackedVector2Array, keep: bool) -> void:
+	if human < 0 or deploying or selection.is_empty() or points.is_empty():
+		return
+	if sim.move_route(human, selection, points, keep):
+		audio.order_given()
+		_slow_tick()
+
+
+## A drag's raw ground points as a route: the jitter smoothed out (each point the mean of the five round it, the ends kept),
+## then one point every GameData.ROUTE_STEP metres along it, the last point the drag's own end.
+static func route_points(raw: PackedVector2Array) -> PackedVector2Array:
+	if raw.size() < 3:
+		return raw
+	var smooth := PackedVector2Array([raw[0]])
+	for i in range(1, raw.size() - 1):
+		var sum := Vector2.ZERO
+		var n := 0
+		for k in range(maxi(i - 2, 0), mini(i + 2, raw.size() - 1) + 1):
+			sum += raw[k]
+			n += 1
+		smooth.append(sum / n)
+	smooth.append(raw[raw.size() - 1])
+	var out := PackedVector2Array([smooth[0]])
+	var carried := 0.0 # path length since the last point we kept
+	for i in range(1, smooth.size()):
+		carried += smooth[i].distance_to(smooth[i - 1])
+		if carried >= GameData.ROUTE_STEP and i < smooth.size() - 1:
+			out.append(smooth[i])
+			carried = 0.0
+	out.append(smooth[smooth.size() - 1])
+	return out
 
 
 ## The selection stands along a-b: a point (a == b) is one block at it. In deployment the units are placed at once;
@@ -508,6 +581,19 @@ func right_click_target(px: Vector2) -> bool:
 			return true
 	var key := foe_band_at(px, PICK_PX)
 	if key >= 0 and sim.attack(human, selection, key):
+		audio.order_given()
+		_slow_tick()
+		return true
+	return false
+
+
+## Ctrl + right click at screen point `px`, in battle: the selection walks up to the foe regiment there and faces it, a HOLD
+## (BattleSim.face). True when it did.
+func face_target(px: Vector2) -> bool:
+	if human < 0 or deploying or selection.is_empty():
+		return false
+	var key := foe_band_at(px, PICK_PX)
+	if key >= 0 and sim.face(human, selection, key):
 		audio.order_given()
 		_slow_tick()
 		return true
@@ -813,6 +899,7 @@ func _left_button(e: InputEventMouseButton) -> void:
 			var ids := pick_band(e.position, PICK_PX)
 			if not ids.is_empty():
 				select_units(ids, _drag_add)
+				_double_press(sim.units[ids[0]].band)
 			elif not _drag_add:
 				select_units([] as Array[int])
 		else:
@@ -1044,9 +1131,21 @@ func _slow_tick() -> void:
 			bands[k] = true
 	view.renderer.set_selected(rings)
 	view.set_hold_marks(human, sim.hold_marks(human))
+	_show_route()
 	view.set_banners(sim.band_banners(human), bands)
 	_refresh_rings()
 	hud.refresh_bar()
+
+
+## The line the selected regiments still walk (their anchor, then the points of their route), or none.
+func _show_route() -> void:
+	var line := PackedVector2Array()
+	if human >= 0 and not deploying and not selection.is_empty() and not sim.units[selection[0]].dead:
+		var way := sim.route_of(human, selection)
+		if not way.is_empty():
+			line.append(sim.sides[human].bands[sim.units[selection[0]].band].anchor)
+			line.append_array(way)
+	view.set_route_line(line)
 
 
 ## The rings Space shows, each {pos, r, kind, unit}: "own" = the reach of every ranged band of the selection (all own
@@ -1143,22 +1242,6 @@ func _refresh_stats() -> void:
 			hp_sum += u.hp
 			hp_n += 1
 	hud.show_stats(troop, side, men.get(troop, -1) if side == human else -1, side, hp_sum / hp_n if hp_n > 0 else -1.0)
-
-
-## Space pressed: the camera backs off (never closer) until the longest own reach of the selection (every own ranged
-## band with nothing selected) fits the view, so the zone edge is on screen at the play distance (owner: "don't see the
-## range of archers"). Release puts the distance back unless the person zoomed while holding.
-func _zoom_to_reach() -> void:
-	var reach := 0.0
-	for g: Dictionary in range_rings():
-		if g.kind == "own" and not sim.units[g.unit].structure:
-			reach = maxf(reach, g.r)
-	var want := minf(reach * RANGE_ZOOM_FIT, CameraRig.MAX_DISTANCE)
-	if want <= camera.distance:
-		return
-	_range_zoom_from = camera.distance
-	camera.distance = want
-	_range_zoom = camera.distance
 
 
 ## The living unit of either side (the Captain too, never a structure) nearest the pointer within HOVER_PX, or null.
@@ -1282,7 +1365,6 @@ func _shot_ranges(path: String) -> void:
 	select_group("rng") # at the play distance first: an archer band selected, the way the owner holds Space
 	ranges_held = true
 	camera.distance = 40.0
-	_zoom_to_reach() # what pressing Space at the play distance does
 	await get_tree().create_timer(TICK * 2.0).timeout
 	await _shot_at(sim.time, path.replace(".png", "_near.png"))
 	select_group("all")
@@ -1358,10 +1440,14 @@ func _shot_groups(path: String) -> void:
 	await _shot_at(sim.time, path)
 
 
-## The default groups (after _shot_groups changed two), photographed with the infantry selected, then again after Split on the
-## infantry and the cavalry: <prefix>_before.png and <prefix>_after.png.
+## The infantry and the cavalry saved as groups 1 and 3, photographed with the infantry selected, then again after Split on
+## both: <prefix>_before.png and <prefix>_after.png.
 func _shot_split(prefix: String) -> void:
-	group_slots = GameData.default_slots()
+	group_slots = { }
+	select_group("inf")
+	save_group(1)
+	select_group("cav")
+	save_group(3)
 	select_slot(1)
 	await _shot_at(sim.time, prefix + "_before.png")
 	split_group()

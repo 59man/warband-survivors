@@ -155,20 +155,17 @@ func test_card_click_selects_the_regiment() -> void:
 	T.ok(card.selected, "and its card shows gold")
 
 
-func test_class_boxes_have_a_heading_with_the_group_number() -> void:
+func test_boxes_have_a_heading_with_the_group_number_and_the_rest_are_ungrouped() -> void:
 	var b := start()
 	b._slow_tick()
-	var slots := GameData.default_slots()
-	for slot: int in slots:
-		var g: String = slots[slot]
-		if g == "all":
-			continue
-		var head: Button = b.hud.bar.head(slot)
-		if head.visible:
-			T.ok(head.text.begins_with(str(slot)), "the heading of box %d begins with its number: %s" % [slot, head.text])
-	for slot: int in slots:
-		if slots[slot] == "all":
-			T.ok(not b.hud.bar.head(slot).visible, "All has no box: its regiments are in the class boxes")
+	T.eq(b.hud.bar.head(0).text, "Ungrouped", "a new battle: every card is Ungrouped")
+	for slot in range(1, Controls.GROUP_SLOTS + 1):
+		T.ok(not b.hud.bar.head(slot).visible, "no group %d box yet" % slot)
+	b.select_group("inf") # Ctrl + 2 saves the infantry as group 2: its box is numbered, the others stay Ungrouped
+	b.save_group(2)
+	b._slow_tick()
+	T.ok(b.hud.bar.head(2).visible and b.hud.bar.head(2).text.begins_with("2"), "the heading of box 2 begins with its number: %s" % b.hud.bar.head(2).text)
+	T.ok(not b.hud.bar.head(1).visible, "a group nobody made has no box")
 
 
 func test_waiting_cards_and_the_reorder_drag() -> void:

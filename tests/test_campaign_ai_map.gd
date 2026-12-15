@@ -11,6 +11,8 @@ func _made() -> Campaign:
 	var c := Campaign.from_state(Campaign.generated(5, "medium", "humans", 3))
 	for f in c.state.factions.size():
 		_reveal(c, f)
+	for i in c.state.camps.size(): # this file is about towns; camps are Task 5's own tests (so a camp is never the target)
+		c.state.camps[i].beaten = true
 	return c
 
 
@@ -161,17 +163,19 @@ func test_the_garrison_stays_when_a_strong_foe_stands_two_steps_away() -> void:
 	)
 	T.eq(own.size(), 1, "no army raised from it")
 	T.eq(own[0].cell, c.node_cell(home), "and its army stays to defend")
-	# a weak foe at the same place is no threat (also once its army has marched off): the sortie goes
+	# a weak foe at the same place is no threat: the army is free and marches out (phase D Part 2: every army has a hero,
+	# so an idle home army no longer dissolves into the garrison; a weak foe does not hold it)
 	c = _threat_turn(0.25)
 	foe = _army_of(c, 2)
 	T.ok(
 		CampaignAI.sortie_odds(c, 2, _counts(foe.regiments), city, foe.hero) < CampaignData.AI.threat_odds,
 		"setup: the weak foe's odds are below the threat",
 	)
+	T.eq(CampaignAI._threat_steps(c, city, 1), -1, "so the city is not held")
 	CampaignAI.take_turn(c, 1)
 	T.ok(
-		Campaign.men(_counts(c.state.cities[city].garrison_regiments)) < Campaign.men(before),
-		"a weak foe does not hold the garrison",
+		_army_of(c, 1).cell != c.node_cell(home),
+		"a weak foe does not hold the army home",
 	)
 
 

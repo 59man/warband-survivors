@@ -17,8 +17,8 @@ const SIDE_W := 612.0
 const STEP_W := 48.0
 
 var sides: Array[Dictionary] = [
-	{ faction = "", controller = "human", units = { } },
-	{ faction = "", controller = "ai", units = { } },
+	{ faction = "", controller = "human", units = { }, hero = "" },
+	{ faction = "", controller = "ai", units = { }, hero = "" },
 ]
 var budget := CampaignData.QUICK_BUDGET_DEFAULT # gold each
 var ground := "plain"
@@ -45,6 +45,8 @@ func _init() -> void:
 	var keys := factions()
 	sides[0].faction = keys[0]
 	sides[1].faction = keys[1 % keys.size()]
+	for d in sides: # each side starts with its faction's `hero` type (none for a faction without one, such as the Beasts)
+		d.hero = GameData.FACTIONS[d.faction].hero
 
 
 func _ready() -> void:
@@ -107,11 +109,11 @@ static func siege_price(wall_level: int, tower_level: int, ladder_count: int) ->
 
 # ---- the state ----
 
-## Men in the battle, both sides, a Captain counted.
+## Men in the battle, both sides, each side's hero counted.
 func men() -> int:
 	var n := 0
 	for d in sides:
-		n += 1 if GameData.FACTIONS[d.faction].hero != "" else 0
+		n += 1 if d.hero != "" else 0
 		for c: int in d.units.values():
 			n += c
 	return n
@@ -161,9 +163,20 @@ func set_faction(side: int, key: String) -> void:
 	if sides[side].faction == key:
 		return
 	sides[side].faction = key
+	sides[side].hero = GameData.FACTIONS[key].hero
 	sides[side].units = { }
 	if _built:
 		_rebuild_cards(side)
+		_rebuild_heroes(side)
+	_refresh()
+
+
+## The hero type `side` brings (a GameData.UNITS key with cls "hero", one of its faction's `heroes`): level 1, no skills,
+## no gear. An unknown type of the faction is refused.
+func set_hero(side: int, key: String) -> void:
+	if not key in GameData.FACTIONS[sides[side].faction].heroes:
+		return
+	sides[side].hero = key
 	_refresh()
 
 
@@ -318,6 +331,11 @@ func _build_side(parent: Control, side: int) -> void:
 	ui.who = UiTheme.button(pick, "", Vector2(150, 44))
 	ui.who.tooltip_text = "Who plays this side: a person (one side at most) or the computer."
 	ui.who.pressed.connect(func() -> void: set_controller(side, "ai" if sides[side].controller == "human" else "human"))
+	ui.hero_row = HBoxContainer.new()
+	ui.hero_row.add_theme_constant_override("separation", 6)
+	box.add_child(ui.hero_row)
+	ui.hero_buttons = { }
+	_rebuild_heroes(side)
 	ui.gold = UiTheme.label(box, "", UiTheme.FONT, UiTheme.INK)
 	ui.flow = HFlowContainer.new()
 	ui.flow.add_theme_constant_override("h_separation", 6)
@@ -369,6 +387,40 @@ func _rebuild_cards(side: int) -> void:
 		card.gui_input.connect(_card_input.bind(side, key, card))
 		ui.flow.add_child(card)
 		ui.cards[key] = card
+
+
+## The hero-type buttons of `side`, one per type of its faction (a faction with no hero types, such as the Beasts, gets
+## none). The chosen one stays pressed; a click sets it (set_hero).
+func _rebuild_heroes(side: int) -> void:
+	var ui: Dictionary = _ui[side]
+	var row: HBoxContainer = ui.get("hero_row")
+	if row == null:
+		return
+	for ch in row.get_children():
+		row.remove_child(ch)
+		ch.queue_free()
+	ui.hero_buttons = { }
+	UiTheme.label(row, "Hero:", UiTheme.FONT, UiTheme.INK_DIM)
+	var heroes: Array = GameData.FACTIONS[sides[side].faction].heroes
+	if heroes.is_empty():
+		UiTheme.label(row, "none", UiTheme.FONT, UiTheme.INK_DIM)
+		return
+	for key: String in heroes:
+		var b := UiTheme.button(row, String(GameData.UNITS[key].name), Vector2(0, 40))
+		b.toggle_mode = true
+		b.button_pressed = key == sides[side].hero
+		b.tooltip_text = "%s: %s. Level 1, no skills, no gear." % [GameData.UNITS[key].name, HeroPanel.start_text(key)]
+		b.pressed.connect(_hero_pressed.bind(side, key))
+		ui.hero_buttons[key] = b
+
+
+func _hero_pressed(side: int, key: String) -> void:
+	set_hero(side, key)
+
+
+## The hero-type button of `side` (null when the faction offers none).
+func hero_button(side: int, key: String) -> Button:
+	return _ui[side].get("hero_buttons", { }).get(key)
 
 
 ## A right click or Delete on a card sells one regiment.
@@ -427,7 +479,10 @@ func _refresh() -> void:
 		ui.faction.text = f.name
 		ui.who.text = "Person" if d.controller == "human" else "Computer"
 		var gold := left(i)
-		ui.gold.text = "Gold left %d of %d, %d troops%s" % [gold, budget, troops(i), ", a Captain" if f.hero != "" else ""]
+		var hero := ", a hero: %s" % GameData.UNITS[d.hero].name if d.hero != "" else ""
+		ui.gold.text = "Gold left %d of %d, %d troops%s" % [gold, budget, troops(i), hero]
+		for key: String in ui.get("hero_buttons", { }):
+			(ui.hero_buttons[key] as Button).button_pressed = key == d.hero
 		for key: String in ui.cards:
 			var c: UnitCard = ui.cards[key]
 			var cost := regiment_price(key)

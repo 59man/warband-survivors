@@ -33,37 +33,27 @@ func test_every_troop_class_is_a_class() -> void:
 
 
 func test_every_class_has_its_fields() -> void:
-	var slots := { GameData.GROUP_ALL_SLOT: true }
 	for c: String in GameData.CLASSES:
 		var d: Dictionary = GameData.CLASSES[c]
-		for f in ["name", "place", "offset", "slot", "post"]:
+		for f in ["name", "place", "offset", "post"]:
 			T.ok(d.has(f), "%s has %s" % [c, f])
 		T.ok(d.place in ["front", "back", "flank", "rear"], c + " place")
 		T.ok(d.post in ["walls", "gate", "keep"], c + " post")
-		T.ok(not slots.has(d.slot), "%s: slot %d is its own" % [c, d.slot])
-		T.ok(d.slot >= 1 and d.slot <= Controls.GROUP_SLOTS, c + " slot in range")
-		slots[d.slot] = true
 
 
-## Ruling 3's table: the place and default slot of each class.
+## Ruling 3's table: the place and siege post of each class (phase D2 Task 9: no default control groups any more).
 func test_class_table() -> void:
 	var want := {
-		"inf": ["front", 1, "gate"],
-		"rng": ["back", 2, "walls"],
-		"cav": ["flank", 3, "keep"],
-		"mage": ["back", 5, "walls"],
-		"siege": ["rear", 6, "keep"],
+		"inf": ["front", "gate"],
+		"rng": ["back", "walls"],
+		"cav": ["flank", "keep"],
+		"mage": ["back", "walls"],
+		"siege": ["rear", "keep"],
 	}
 	T.eq(GameData.CLASSES.keys(), want.keys(), "the classes, old ones first")
 	for c: String in want:
 		var d: Dictionary = GameData.CLASSES[c]
-		T.eq([d.place, d.slot, d.post], want[c], c)
-	T.eq(GameData.GROUP_ALL_SLOT, 4, "slot 4 is every group")
-	T.eq(
-		GameData.default_slots(),
-		{ 1: "inf", 2: "rng", 3: "cav", 4: "all", 5: "mage", 6: "siege" },
-		"default slots",
-	)
+		T.eq([d.place, d.post], want[c], c)
 	T.eq(GameData.CLASSES.mage.behind, GameData.AI_MAGE_BEHIND, "mages behind the ranged")
 	T.eq(GameData.CLASSES.siege.behind, GameData.AI_SIEGE_BEHIND, "engines behind the line")
 

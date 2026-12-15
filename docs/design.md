@@ -187,6 +187,11 @@ a tree worth choosing in; until then unlocks come from buildings.
   last seen, land in sight of an army or town is clear. Computer factions get no shortcut: they know only what they
   have seen and explore like a person.
 - **(phase D)** The map is a 3D landscape seen from above, different each campaign; towns about two turns apart.
+- **(owner, 2026-12-13; built in phase D Part 2)** Every army is led by a hero, hired from a few of the faction's hero
+  types when the army is raised. A hero gains experience from won battles and camps, picks one of 2-3 skills at each
+  level and wears gear in a few slots by body part (weapon, armour, helmet, shield, banner, trinket) plus a pack. When
+  his army is wiped out he escapes home. Neutral camps guard a spot on the map; beating one gives any mix of gold,
+  experience, an item and recruits, which may be of another faction.
 - **(owner)** Generated at random for each campaign. **(proposal)** The generator guarantees every city is
   reachable, that you start with some room before the first attack, and that factions start apart.
 - Enemy factions own cities, recruit armies and send them out. They fight you and each other **(proposal)**.

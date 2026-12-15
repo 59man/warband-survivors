@@ -55,6 +55,17 @@ func _own_army(c: Campaign, faction: int) -> int:
 	return -1
 
 
+## A walkable cell `faction` has never seen (a place to hide a camp from it).
+func _unseen_cell(c: Campaign, faction: int) -> Vector2i:
+	var seen: PackedByteArray = c.state.seen[faction]
+	for i in seen.size():
+		if seen[i] == 0:
+			var cell := Vector2i(i % c.grid.size.x, i / c.grid.size.x)
+			if c.grid.cost(cell) < INF:
+				return cell
+	return Vector2i(0, 0)
+
+
 # ---- a foe town it has not seen is never a target ----
 
 func test_ai_never_targets_unseen_town() -> void:
@@ -119,6 +130,40 @@ func test_ai_never_walks_at_unseen_army() -> void:
 	CampaignAI.take_turn(d, 0)
 	T.eq(d.state.armies[d.army_index(own)].target_army, foe, "the free army attacks the foe on its city")
 	T.ok(d.sees_army(0, foe), "and it is a foe the faction sees")
+
+
+# ---- a camp it has not seen is never a target ----
+
+func test_ai_never_targets_unseen_camp() -> void:
+	var c := _made(7, "small", 2)
+	var checked := [0]
+	var check := func(cc: Campaign) -> void:
+		for a: Dictionary in cc.state.armies:
+			if a.target == NO_CELL:
+				continue
+			var camp := cc.camp_at(a.target)
+			if camp < 0:
+				continue
+			checked[0] += 1
+			T.ok(
+				not cc.known_camp(a.faction, camp).is_empty(),
+				"turn %d: army %d of faction %d targets camp %d it has seen" % [cc.state.turn, a.id, a.faction, camp],
+			)
+	_play(c, 12, check)
+	# direct: a camp the faction has never seen is never chosen, while one it has seen is
+	var d := _made(7, "small", 2)
+	var army: Dictionary = d.state.armies[d.army_index(_own_army(d, 0))]
+	var camp := 0
+	for i in d.state.camps.size():
+		d.state.camps[i].beaten = i != camp # only this camp is left, so the test is about it
+	d.state.camps[camp].regiments = d.state.new_regiments({ recruit = 4 }) # weak, but its prize hidden by the fog
+	d.state.camps[camp].loot = { gold = 100 }
+	d.state.camps[camp].cell = _unseen_cell(d, 0)
+	var units := Regiments.counts(army.regiments)
+	T.ok(d.known_camp(0, camp).is_empty(), "setup: the camp is out of sight")
+	T.eq(CampaignAI.best_camp(d, 0, army.cell, units, army.hero), -1, "an unseen camp is never a target")
+	d.state.known_camps[0][camp] = d.camp_seen(d.state.camps[camp])
+	T.eq(CampaignAI.best_camp(d, 0, army.cell, units, army.hero), camp, "seen, it is")
 
 
 # ---- a faction with nothing to do explores ----

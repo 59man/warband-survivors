@@ -268,6 +268,21 @@ Mouse/keyboard-only controls added since:
   shared-pin stepping) stop working; the pad keeps B (deselect), X (end turn), Y (open the city at the cursor) and Start
   (menu). Phase 11 needs a pad cursor on the 3D map (a place picker, and pan / zoom on the sticks or shoulders) and a pad
   path for the panel's Assault / Sally out plates.
+- Battle controls, phase D2 Task 9 (2026-12-13, owner notes `docs/user_task.md` task 32): Alt + right click (the regiments keep
+  their places to each other), Shift + right click (a waypoint; the selection walks the points in order, a route line shows them),
+  Ctrl + right drag (a drawn route, `Battle.route_points` -> `BattleSim.move_route`), Ctrl + right click on a foe regiment (move up
+  and face it, no charge, `BattleSim.face`), a double left click on a regiment or its card (the camera goes over it) and Ctrl + N
+  (control groups now start empty every battle, the rest of the cards are "Ungrouped"). All need a pointer and modifier keys:
+  mouse and keyboard only. Space (rings) no longer moves the camera. Phase 11 needs a pad path: a modifier button for the
+  waypoint, formation-keeping and face orders at the crosshair, a route as several crosshair points, and groups saved with a modifier + D-pad.
+- Heroes and camps screens, phase D2 Task 7 (2026-12-14): the town panel's "Raise an army" plate opens a hire panel of 2-3
+  hero-type cards, a click picks one (the army is raised with that hero); the map side panel's hero card (`HeroPanel`) shows
+  the level, xp bar, skill icons, the six gear slots and the pack, where a click or a drag moves an item between a slot and
+  the pack, and its "Level up" plate opens the level-up panel; the level-up panel (`LevelUpPanel`) shows 2-3 skill cards and a
+  click picks one; the map panel's camp section shows the guards as last seen. All are mouse-only. The cards and plates take
+  focus, so the pad's A presses them, but the drag, the hire panel and the camp panel need a pad path in phase 11 (a cursor
+  for the gear slots, and a button to confirm the level pick).
+- Second hero ability (H, phase D2 fix round): the second hero ability's plate (`ability_2`, shown with two abilities) and its key H are keyboard and mouse only; phase 11 adds a pad path.
 
 ## Gameplay phases A and B (2026-11-16)
 
@@ -1018,3 +1033,29 @@ draw_calls=390` (llvmpipe, not the owner's iGPU; the real number is his).
 **Numbers changed:** `MAP_SIZES.small.cities` 6 -> 7 (town spacing); `SIGHT` army 6 -> 8, town 8 -> 10 (the computer
 finds a town sooner); `AI.siege_max_turns` new 4 (no war stalls). **Rule changed:** `CampaignAI._besiege` storms when a
 give-up cannot retreat. `AI.give_up_share` stays 0.5.
+
+## Heroes and camps (phase D Part 2, 2026-12-14)
+
+Built from `docs/plans/phase-d2-heroes-camps.md` (design `phase-d2-heroes-camps-design.md`, notes `phase-d2-notes.md`).
+Every army has a hero (hired from `HERO_HIRE` types of the faction when an army is raised; a hero with no troops is an
+army of his own that pays `HERO_UPKEEP`), who levels up (`HERO_XP`, a pick of `HERO_OFFER` skills from
+`GameData.HERO_SKILLS`), wears gear in six slots plus a pack of `HERO_PACK` (`GameData.ITEMS`) and escapes home when his
+army is wiped out (lost if his faction has no town; his gear goes to the winning hero). Neutral camps guard a spot
+(`CampaignData.CAMPS` per map size) and give loot: gold, experience, an item, a recruit regiment of any faction.
+
+**Numbers set in Task 8 (scripted campaigns, seeds 1-3, each size):**
+- Camp guards `CAMPS.strength` small 30-90, medium 40-120, large 50-160 men (was 60-140 / 80-190 / 100-260), drawn
+  only from troops hired at a level-1 building for the camps nearer the homes and adding level-2 hires and tier-2
+  troops for the far half, never mages or siege troops (`MapGen._guard_pool`). Before, a 340-man start army had odds
+  0.2 to 0.6 against most camps and no faction ever beat one.
+- `AI.camp_worth` x3 (gold 1.5, xp 1.8, item 4.5, recruits 3.0), on the scale of `city_value`, so a camp the army can
+  beat competes with a town.
+- Battle experience is `HERO_XP_PER_MAN` 0.6 x the men the beaten side lost, split by the winners' men (was a factor
+  on the beaten side's AutoResolve strength, which grows with the square of its size: a 40-man camp gave 2 xp).
+- Result: computer factions beat 1 to 4 camps per map (the scripted bot playing the Humans does not raid camps); the
+  highest computer hero level reaches 2 to 4 by the end (80 turns). The plan's target was level 3 to 5 by turn 60: met
+  by the factions that win battles, not by those that sit at home. Balance is the owner's call when he plays.
+
+**Auto-resolve with heroes at level 1, no gear** (Task 3, `phase-d2-notes.md`): AUTO 22/24 (0.220), HOLDOUT 29/32
+(0.201), SIEGE 14/24 (0.230), ROSTER 5/8 (0.304), MANGONEL 3/4. Agreement holds against phase E (23/24, 29/32, 14/24,
+4/8); loss_err rose for AUTO (+0.05) and ROSTER (+0.13). Left open: which change of D2 moved it was not traced.

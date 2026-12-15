@@ -147,6 +147,30 @@ static func _cost(v: float) -> String:
 	return String.num(v, 1).trim_suffix(".0")
 
 
+## Phase D Part 2 Task 7: the campaign help has a "Heroes and camps" page that states every new rule with numbers read
+## from data (the hire offer, the level offers and table, the pack, the slots, the hero's upkeep, the camps per size).
+func test_help_names_hero_rules() -> void:
+	var t := CampaignHelp.text()
+	T.ok(t.contains("HEROES AND CAMPS"), "a heroes and camps page")
+	for slot: String in Heroes.SLOTS:
+		T.ok(t.contains(slot), "the help names the %s slot" % slot)
+	T.ok(
+		t.contains("%d of your faction's hero types" % CampaignData.HERO_HIRE),
+		"the hire offer: " + t,
+	)
+	T.ok(
+		t.contains("%d skills to pick one of" % CampaignData.HERO_OFFER),
+		"the skills a level offers",
+	)
+	T.ok(t.contains("up to %d more in his pack" % CampaignData.HERO_PACK), "the pack size")
+	T.ok(t.contains("%d gold a turn" % roundi(CampaignData.HERO_UPKEEP)), "a lone hero's upkeep")
+	T.ok(t.contains("up to level %d" % CampaignData.HERO_XP.size()), "the level cap")
+	T.ok(t.contains("a small map %d" % CampaignData.CAMPS.small.count), "camps on a small map")
+	T.ok(t.contains("survives a save"), "a waiting pick survives a save")
+	T.ok(t.contains("never move"), "camps never move")
+	T.ok(not t.contains(" · "), "no key · pad pairs")
+
+
 func test_the_menu_backdrop_exists_loads_and_fills_the_menus() -> void:
 	T.ok(ResourceLoader.exists(UiTheme.BACKDROP), "assets/ui/backdrop.png exists")
 	var tex := load(UiTheme.BACKDROP) as Texture2D

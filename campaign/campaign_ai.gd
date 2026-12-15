@@ -1,9 +1,11 @@
 class_name CampaignAI
 extends RefCounted
 ## The computer's campaign turn for any faction (the Humans too): build, hire troops, plan and march every army it has
-## (_plan: defend a threatened city, else the best target, best_target), and on CampaignData.AI's schedule raise an army
-## (Campaign.raise_army, the same price and limit as a person) in its biggest garrison and send it at its best target.
-## Every other faction is a foe, computer or person alike. Its plan is the army's `target` (saved; the map shows it).
+## (_plan: defend a threatened city, else the best target, best_target / best_camp), and on CampaignData.AI's schedule raise
+## an army (Campaign.raise_army, the same price and limit as a person) in its biggest garrison and send it at its best
+## target. It hires the hero type its plan wants (pick_hire), picks its level-up skills by weight (pick_skill) and wears
+## its better gear (equip). Every other faction is a foe, computer or person alike. Its plan is the army's `target` (saved;
+## the map shows it).
 ## Its only advantage is the income pressure from AI.pressure_turn on (Campaign.pressure); otherwise the same gold,
 ## buildings and battles as a person (it does read the other side's garrison counts, as the town plan shows them too).
 ## Its economy is `economy`: the building order is by need, read from the data fields of the buildings.
@@ -11,6 +13,9 @@ extends RefCounted
 
 static func take_turn(c: Campaign, faction: int) -> void:
 	c.update_sight(faction) # what it sees as the turn opens (advance does this too; it is cached)
+	for a: Dictionary in c.state.armies:
+		if a.faction == faction:
+			equip(c, a.id) # a person equips in the army panel (Task 7); the computer swaps its pack in at once
 	economy(c, faction)
 	_sally(c, faction)
 	if not c.state.pending_battle.is_empty():
@@ -40,24 +45,89 @@ static func take_turn(c: Campaign, faction: int) -> void:
 	_sortie(c, faction)
 
 
+## Phase D Part 2 Task 5: the skill a computer hero picks on a level-up: of the skills on offer (Campaign.level_offer)
+## the one the hero type's `skill_weights` gives the highest weight to (an equal weight keeps the offer's order); "" when
+## it has no level pending.
+static func pick_skill(c: Campaign, army: int) -> String:
+	var offer := c.level_offer(army)
+	var i := c.army_index(army)
+	if offer.is_empty() or i < 0:
+		return ""
+	var weights: Dictionary = GameData.UNITS[c.state.armies[i].hero].get("skill_weights", { })
+	var best := offer[0]
+	var best_w := _weight(weights, best)
+	for key: String in offer:
+		var w := _weight(weights, key)
+		if w > best_w:
+			best = key
+			best_w = w
+	return best
+
+
+## The weight a skill `key` carries for a hero type (`skill_weights`, -1 when the type does not list it: a skill it does
+## not want is picked only when nothing else is offered).
+static func _weight(weights: Dictionary, key: String) -> float:
+	return float(weights.get(key, -1.0))
+
+
+## Phase D Part 2 Task 5: the hero type a computer faction raises from `city`'s offer (Campaign.hire_offer), so the type
+## fits the faction's plan: of the `start` effects of the offered types, the one CampaignData.AI.hire_weights values most
+## (an effect kind to its weight; the effect's size counts too, so a bigger bonus at the same kind wins). The offer's
+## order breaks a tie; "" when the city offers no type.
+static func pick_hire(c: Campaign, city: int) -> String:
+	var offer := c.hire_offer(city)
+	var best := ""
+	var best_score := -INF
+	for t: String in offer:
+		var score := 0.0
+		var start: Dictionary = GameData.UNITS[t].get("start", { })
+		for k: String in start:
+			score += float(CampaignData.AI.hire_weights.get(k, 0.0)) * absf(float(start[k]))
+		if score > best_score:
+			best = t
+			best_score = score
+	return best
+
+
+## Phase D Part 2 Task 5: the computer wears its hero's better gear (a person does it in the army panel, Task 7). For
+## every item in the army's pack, if its slot is empty or the item is worth more than the one worn (GameData.ITEMS[].value),
+## it goes on and the worn item drops back into the pack.
+static func equip(c: Campaign, army: int) -> void:
+	var i := c.army_index(army)
+	if i < 0:
+		return
+	var rec: Dictionary = c.state.armies[i].get("champion", { })
+	if rec.is_empty():
+		return
+	var pack: Array = rec.get("pack", [])
+	for item: String in pack.duplicate():
+		var slot: String = GameData.ITEMS[item].slot
+		var worn: String = rec.gear.get(slot, "")
+		if worn == "" or int(GameData.ITEMS[item].value) > int(GameData.ITEMS[worn].value):
+			rec.pack.erase(item)
+			if worn != "":
+				rec.pack.append(worn)
+			rec.gear[slot] = item
+
+
 ## The order for one army this turn: answer a foe besieging an own city (attack it), else defend a threatened city or
-## take the best known town (_plan), else explore (an army with nothing better to do), else the home guard goes to its
-## muster. Everything is read through the fog (only towns and armies the faction knows).
+## take the best known target (_plan: a town, or a seen camp when it is worth more), else explore (an army with nothing
+## better to do), else the home guard goes to its muster. Everything is read through the fog (only what the faction
+## knows).
 static func _order(c: Campaign, id: int, a: Dictionary, guard: int) -> void:
 	var foe := _relief(c, a.faction)
 	if foe >= 0 and id != guard:
 		a.target_army = foe
 		c.attack_army(id, foe)
 		return
-	var to := _plan(c, a)
-	if to >= 0:
-		var dest := c.node_cell(to)
+	var dest := _plan(c, a)
+	if dest != Campaign.NO_CELL:
 		var ci := c.state.city_at_cell(dest)
 		if dest == a.cell and ci >= 0 and c.state.cities[ci].owner == a.faction:
 			a.target = Campaign.NO_CELL # already at the city it would defend: it holds
 		else:
 			a.target = dest
-			c.move_to_node(id, to)
+			c.move_army(id, dest)
 		return
 	if id != guard:
 		var cell := explore(c, a)
@@ -121,15 +191,37 @@ static func economy(c: Campaign, faction: int) -> void:
 		promote(c, faction, m, reserve + saved + CampaignData.AI.promote_keep)
 
 
-## The city node an army should march to this turn: an own city under threat (_defend), else the best foe town
-## (best_target). -1 when there is neither. Fog: only towns and armies the faction knows count (_known_cell).
-static func _plan(c: Campaign, a: Dictionary) -> int:
+## The cell an army should march to this turn: the cell of an own city under threat (_defend, it holds there), else the
+## best target (_best_dest: the best foe town, best_target, or the best seen camp, best_camp, whichever scores higher).
+## Campaign.NO_CELL when there is neither. Fog: only what the faction knows counts (_known_cell, known_city, known_camp).
+static func _plan(c: Campaign, a: Dictionary) -> Vector2i:
 	if c.can_march(a.id) != "":
-		return -1
+		return Campaign.NO_CELL
 	var to := _defend(c, a)
-	if to < 0:
-		to = best_target(c, a.faction, a.cell, Regiments.counts(a.regiments), a.hero)
-	return c.state.cities[to].node if to >= 0 else -1
+	if to >= 0:
+		return c.state.cities[to].cell
+	return _best_dest(c, a.faction, a.cell, Regiments.counts(a.regiments), a.hero)
+
+
+## The best cell for `faction`'s army at `from` (its `units`, its `hero`) to march at: the best city it knows (best_target)
+## or the best seen camp it can beat (best_camp), whichever scores higher; Campaign.NO_CELL when neither is worth it. The
+## loot a camp guards can outbid a far or small town (phase D Part 2 Task 5).
+static func _best_dest(
+	c: Campaign,
+	faction: int,
+	from: Vector2i,
+	units: Dictionary,
+	hero: String,
+) -> Vector2i:
+	var city := best_target(c, faction, from, units, hero)
+	var camp := best_camp(c, faction, from, units, hero)
+	var city_score := _city_target(c, faction, from, units, hero, city) if city >= 0 else 0.0
+	var camp_score := _camp_target(c, faction, from, units, hero, camp) if camp >= 0 else 0.0
+	if camp >= 0 and camp_score > city_score:
+		return c.state.camps[camp].cell
+	if city >= 0:
+		return c.state.cities[city].cell
+	return Campaign.NO_CELL
 
 
 # ---- fog: what a computer faction knows (phase D Task 5) ----
@@ -284,32 +376,98 @@ static func best_target(
 	units: Dictionary,
 	hero := "",
 ) -> int:
-	var ai: Dictionary = CampaignData.AI
 	var best := -1
 	var best_score := 0.0
-	var seen := _seen(c, faction)
 	for i in c.state.cities.size():
-		var ct: Dictionary = c.state.cities[i]
-		if ct.owner == faction:
-			continue
-		var known := c.known_city(faction, i)
-		if known.is_empty():
-			continue # never seen: not a target
-		var way := c.grid.path(from, ct.cell, { }, seen)
-		var steps := _turns(c, faction, from, ct.cell)
-		if steps < 0 or _in_the_way(c, faction, way):
-			continue
-		var odds := sortie_odds(c, faction, units, i, hero)
-		if odds < ai.attack_odds:
-			continue
-		var score: float = ai.city_value[known.get("size", ct.size)] * minf(odds, ai.odds_cap) / pow(
-			1.0 + steps,
-			ai.step_power,
-		)
+		var score := _city_target(c, faction, from, units, hero, i)
 		if score > best_score:
 			best = i
 			best_score = score
 	return best
+
+
+## The score of city `i` as a target for `faction`'s army at `from` (its `units`, its `hero`), 0.0 when it is no target
+## (its own, never seen, too strong, or a defended foe city on the way). AI.city_value of its size as last seen x the
+## odds (sortie_odds, up to AI.odds_cap) / (1 + turns over known land) ^ AI.step_power. Fog: only towns the faction knows.
+static func _city_target(
+	c: Campaign,
+	faction: int,
+	from: Vector2i,
+	units: Dictionary,
+	hero: String,
+	i: int,
+) -> float:
+	var ai: Dictionary = CampaignData.AI
+	var ct: Dictionary = c.state.cities[i]
+	if ct.owner == faction:
+		return 0.0
+	var known := c.known_city(faction, i)
+	if known.is_empty():
+		return 0.0 # never seen: not a target
+	var way := c.grid.path(from, ct.cell, { }, _seen(c, faction))
+	var steps := _turns(c, faction, from, ct.cell)
+	if steps < 0 or _in_the_way(c, faction, way):
+		return 0.0
+	var odds := sortie_odds(c, faction, units, i, hero)
+	if odds < ai.attack_odds:
+		return 0.0
+	return ai.city_value[known.get("size", ct.size)] * minf(odds, ai.odds_cap) / pow(1.0 + steps, ai.step_power)
+
+
+## The camp `faction`'s army (units, hero) at `from` should attack, -1 when none (phase D Part 2 Task 5): of the camps it
+## has seen (known_camp; a camp never seen is no target) whose odds of beating the guards in the field (camp_odds) are
+## AI.attack_odds or better, the best by the loot its prize is known to be worth (AI.camp_worth per kind of `loot_kinds`)
+## x the odds (up to AI.odds_cap) / (1 + turns over known land) ^ AI.step_power, as a city is scored. A tie: the lower
+## index.
+static func best_camp(c: Campaign, faction: int, from: Vector2i, units: Dictionary, hero := "") -> int:
+	var best := -1
+	var best_score := 0.0
+	for i in c.state.camps.size():
+		var score := _camp_target(c, faction, from, units, hero, i)
+		if score > best_score:
+			best = i
+			best_score = score
+	return best
+
+
+## The score of camp `i` as a target for `faction`'s army at `from` (its `units`, its `hero`), 0.0 when it is no target
+## (beaten, never seen, or its guards are too strong). `known` is a known_camp record; the prize's worth is the loot
+## kinds it is known to guard, never the item's key (fog).
+static func _camp_target(
+	c: Campaign,
+	faction: int,
+	from: Vector2i,
+	units: Dictionary,
+	hero: String,
+	i: int,
+) -> float:
+	var ai: Dictionary = CampaignData.AI
+	var known := c.known_camp(faction, i)
+	if known.is_empty():
+		return 0.0 # never seen: not a target
+	var steps := _turns(c, faction, from, known.cell)
+	if steps < 0:
+		return 0.0
+	var odds := camp_odds(c, faction, units, hero, known)
+	if odds < ai.attack_odds:
+		return 0.0
+	var worth := 0.0
+	for kind: String in known.get("loot_kinds", []):
+		worth += float(ai.camp_worth.get(kind, 0.0))
+	return worth * minf(odds, ai.odds_cap) / pow(1.0 + steps, ai.step_power)
+
+
+## Odds of `faction`'s army (`units` and its `hero`) beating a seen camp's guards in a field battle: the army's strength
+## over the camp's, the army with its faction's smithy armour (AutoResolve.side_strength, as sortie_odds is for a town).
+## INF when the camp has no guards. `known` is a known_camp record, so the odds are of the guards as last seen (fog).
+static func camp_odds(c: Campaign, faction: int, units: Dictionary, hero: String, known: Dictionary) -> float:
+	var st := BattleSetup.new()
+	st.sides = [
+		{ units = units, hero = hero, smithy = c.armour(faction) },
+		{ units = known.get("guards", { }) },
+	]
+	var other := AutoResolve.side_strength(st, 1)
+	return INF if other <= 0.0 else AutoResolve.side_strength(st, 0) / other
 
 
 ## Whether a march along `way` (land cells) meets a defended city of another faction or a neutral one (a garrison or an
@@ -842,7 +1000,8 @@ static func _sortie_due(c: Campaign, faction: int) -> bool:
 
 ## When a sortie is due: the largest garrison among the faction's cities that may raise an army (Campaign.raise_army),
 ## hold AI.min_garrison men and are not threatened (_threat_steps) sends all but keep_home of every key as a new army. It
-## goes at the best target of those troops (best_target) if there is one, and marches at once. It is the turn's last move.
+## goes at the best target of those troops (_best_dest: a city or a seen camp) if there is one, and marches at once. The
+## army's hero is the type pick_hire chooses. It is the turn's last move.
 static func _sortie(c: Campaign, faction: int) -> void:
 	if not _sortie_due(c, faction) or not c.state.pending_battle.is_empty():
 		return
@@ -866,16 +1025,16 @@ static func _sortie(c: Campaign, faction: int) -> void:
 	if id >= 0:
 		hero = c.state.armies[c.army_index(id)].hero
 		all = _pool(c, [id], units)
-	var target := best_target(c, faction, c.state.cities[from].cell, all, hero)
-	if target < 0:
+	var dest := _best_dest(c, faction, c.state.cities[from].cell, all, hero)
+	if dest == Campaign.NO_CELL:
 		return
 	if id < 0:
-		id = c.raise_army(from)
+		id = c.raise_army(from, pick_hire(c, from))
 	if id < 0:
 		return # cannot happen: `from` was picked by can_raise_army and nothing was spent since
 	for g: Dictionary in sent:
 		c.transfer(id, g.id, true)
-	c.move_to_node(id, c.state.cities[target].node)
+	c.move_army(id, dest)
 
 
 ## An army of the city's owner that stands in the city with no plan (target -1), -1 when none: a sortie fills it

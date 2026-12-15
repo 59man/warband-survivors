@@ -1,7 +1,9 @@
 extends RefCounted
 ## Phase 4 Task 2, Ruling 3 (owner: hire captains): a faction raises an army in a city with barracks for CAPTAIN_COST
-## gold, up to 1 + its cities armies; the army has a leader from CAPTAIN_NAMES, no hero and no troops, and goes at the
-## end of its faction's turn while it has nobody. The computer raises its sorties by the same action and price.
+## gold, up to 1 + its cities armies; the army has a hero (a `champion` record, the faction's first hero type by
+## default, named from CAPTAIN_NAMES) and no troops, and stays at the end of its faction's turn while it has a hero.
+## Phase D Part 2 Task 2: every army keeps its hero, so a hero-only army is never disbanded.
+## The computer raises its sorties by the same action and price.
 ## Harrowgate (city 0, node 0) is the Humans' (faction 0), Vellmoor (city 2) and Duskhallow (city 3) the Dead's.
 
 const DIR := "user://test_raise_saves"
@@ -82,7 +84,8 @@ func test_price_barracks_and_the_new_army() -> void:
 	T.eq(a.faction, 0, "the city owner's army")
 	T.eq(a.cell, c.state.cities[0].cell, "on the city's cell")
 	T.ok(a.regiments.is_empty(), "no troops")
-	T.eq(a.hero, "", "no hero")
+	T.eq(a.champion.type, GameData.FACTIONS.humans.heroes[0], "the faction's first hero type")
+	T.eq(a.hero, a.champion.type, "its hero is the champion's type")
 	T.eq(a.points, CampaignData.ARMY_POINTS, "may march this turn")
 	c.state.cities[0].buildings.barracks = 0
 	T.eq(c.can_raise_army(0), "Needs barracks level 1", "no barracks, no captain")
@@ -90,8 +93,8 @@ func test_price_barracks_and_the_new_army() -> void:
 	T.eq(c.can_raise_army(1), "Not available here", "nobody's ruin")
 
 
-## A faction with no entry in CAPTAIN_NAMES (a new one) still raises an army: no leader, so it is called by its faction
-## (Campaign.army_name). The tables are constants, so a key that is in neither stands in for the new faction.
+## A faction with no entry in CAPTAIN_NAMES (a new one) still raises an army: no hero type either, so it has no champion
+## and no name. The tables are constants, so a key that is in neither stands in for the new faction.
 func test_a_faction_without_captain_names_raises_an_army() -> void:
 	var c := Campaign.create(1)
 	c.state.factions[0].gold = 1000
@@ -99,7 +102,8 @@ func test_a_faction_without_captain_names_raises_an_army() -> void:
 	T.ok(not CampaignData.CAPTAIN_NAMES.has("wanderers"), "no captain names")
 	var id := c.raise_army(0)
 	T.ok(id >= 0, "raised")
-	T.eq(c.state.armies[c.army_index(id)].leader, "", "no leader to name")
+	T.ok(c.state.armies[c.army_index(id)].champion.is_empty(), "no hero type to name")
+	T.ok(c.state.armies[c.army_index(id)].regiments.is_empty(), "no troops")
 	T.eq(c.state.factions[0].gold, 800, "paid 200")
 
 
@@ -130,36 +134,32 @@ func test_raise_army_limits() -> void:
 	T.eq(c.state.factions[1].gold, 0, "all spent")
 
 
-func test_leader_names() -> void:
+func test_hero_names() -> void:
 	for key: String in GameData.campaign_factions():
 		T.ok(CampaignData.CAPTAIN_NAMES.get(key, []).size() >= 3, "names for every faction: " + key)
 	var c := _rich(Campaign.create(1))
 	var a := c.raise_army(2)
 	var b := c.raise_army(3)
 	var names: Array = CampaignData.CAPTAIN_NAMES.dead
-	var la: String = c.state.armies[c.army_index(a)].leader
-	var lb: String = c.state.armies[c.army_index(b)].leader
+	var la: String = c.state.armies[c.army_index(a)].champion.name
+	var lb: String = c.state.armies[c.army_index(b)].champion.name
 	T.ok(la in names and lb in names, "Dead names: %s, %s" % [la, lb])
-	T.ok(la != lb, "two living captains are not called the same")
-	T.eq(c.army_name(a), la, "an army is called by its leader")
-	T.eq(c.army_name(0), "Captain", "the hero's army by its hero")
-	T.eq(c.state.armies[0].leader, "", "the start army has no captain")
+	T.ok(la != lb, "two living heroes are not called the same")
+	T.eq(c.army_name(a), la, "an army is called by its hero's name")
+	T.ok(c.state.armies[0].champion.name in CampaignData.CAPTAIN_NAMES.humans, "the start army's hero has a captain's name")
+	T.eq(c.state.armies[0].champion.type, "hero", "the start army keeps the Captain")
 
 
-func test_empty_army_cannot_march() -> void:
+## Phase D Part 2 Task 2: every army has a hero, so a raised army (a lone hero) may march at once.
+func test_hero_only_army_may_march() -> void:
 	var c := _rich(Campaign.create(1))
 	c.state.cities[1].owner = -1 # the ruin, empty: taken on arrival by any army that reaches it
 	var id := c.raise_army(0)
-	T.eq(c.can_march(id), "This army has nobody in it: move troops into it in a town first.", "the reason")
-	T.eq(c.move_to_node(id, 5), { }, "no battle")
-	var a: Dictionary = c.state.armies[c.army_index(id)]
-	T.eq(a.cell, c.node_cell(0), "it stays in the town")
-	T.eq(a.points, CampaignData.ARMY_POINTS, "no move spent")
-	T.eq(a.target, Campaign.NO_CELL, "no march set")
-	c.transfer(id, _rid(c.state.cities[0].garrison_regiments, "recruit"), true) # a whole recruit regiment moves in
-	T.eq(c.can_march(id), "", "with troops it may")
+	T.eq(c.can_march(id), "", "a lone hero may march")
 	_send(c, id, 5)
-	T.eq(c.state.armies[c.army_index(id)].cell, c.node_cell(5), "and marches")
+	T.eq(c.state.armies[c.army_index(id)].cell, c.node_cell(5), "it marches to the road stop")
+	c.transfer(id, _rid(c.state.cities[0].garrison_regiments, "recruit"), true) # a whole recruit regiment moves in
+	T.eq(c.can_march(id), "", "with troops it may too")
 
 
 func test_computer_reserves_the_price_only_when_a_city_can_raise() -> void:
@@ -173,26 +173,25 @@ func test_computer_reserves_the_price_only_when_a_city_can_raise() -> void:
 	T.eq(c.state.cities[2].building.get("key", ""), "barracks", "the gold goes to a barracks, none kept back")
 
 
-func test_empty_army_disbands_at_its_turn_end() -> void:
+## Phase D Part 2 Task 2: every army keeps its hero, so a hero-only army is never disbanded.
+func test_hero_only_army_is_not_disbanded() -> void:
 	var c := _rich(Campaign.create(1))
-	var empty := c.raise_army(0)
-	var dead_empty := c.raise_army(2)
+	var hero_only := c.raise_army(0)
+	var dead_hero_only := c.raise_army(2)
 	var kept := c.raise_army(3)
 	c.transfer(kept, _rid(c.state.cities[3].garrison_regiments, "swarm"), true) # a whole swarm regiment moves in
-	var hero_only := c.add_army(0, 0, { }, "hero")
 	var gold: int = c.state.factions[0].gold
 	T.eq(c.state.current, 0, "the Humans' turn")
 	c.end_turn()
-	T.eq(c.army_index(empty), -1, "the empty army is gone")
-	T.ok(c.army_index(hero_only) >= 0, "a hero alone is an army")
-	T.ok(c.army_index(dead_empty) >= 0, "another faction's waits for its own turn end")
+	T.ok(c.army_index(hero_only) >= 0, "a hero-only army stays")
+	T.ok(c.army_index(dead_hero_only) >= 0, "another faction's too")
 	T.eq(c.state.factions[0].gold, gold, "the gold stays spent")
 	c.end_turn()
-	T.eq(c.army_index(dead_empty), -1, "gone at the Dead's turn end")
+	T.ok(c.army_index(dead_hero_only) >= 0, "it stays at the Dead's turn end")
 	T.ok(c.army_index(kept) >= 0, "an army with troops stays")
 
 
-func test_empty_army_disbands_in_siege() -> void:
+func test_hero_only_army_stays_in_siege() -> void:
 	var c := _rich(Campaign.create(1))
 	c.state.armies.clear() # Harrowgate holds with its garrison alone
 	var dead := c.add_army(1, 4, { swarm = 300 })
@@ -201,10 +200,10 @@ func test_empty_army_disbands_in_siege() -> void:
 	T.eq(c.siege_of(0).armies, [dead], "Harrowgate besieged")
 	c.end_turn()
 	c.state.current = 0
-	var empty := c.raise_army(0)
-	T.ok(empty >= 0, "a besieged city with barracks may raise")
+	var raised := c.raise_army(0)
+	T.ok(raised >= 0, "a besieged city with barracks may raise")
 	c.end_turn()
-	T.eq(c.army_index(empty), -1, "the empty army disbands")
+	T.ok(c.army_index(raised) >= 0, "the lone hero stays")
 	T.eq(c.siege_of(0).armies, [dead], "the siege goes on, nobody joined it")
 	T.eq(c.state.cities[0].owner, 0, "the city is still held")
 	T.ok(c.state.pending_battle.is_empty(), "no battle")
@@ -215,16 +214,17 @@ func test_empty_army_disbands_in_siege() -> void:
 
 ## Phase D Task 2: SaveGame refuses every file from before the living map (version < SAVE_VERSION), so the old-shape
 ## defaults are checked through CampaignState.from_dict; a written older file is still refused.
-func test_old_save_shape_gets_empty_leaders() -> void:
-	T.eq(CampaignData.SAVE_VERSION, 8, "raised for the leader field, the building places, regiments, then the living map")
+func test_old_save_shape_gets_a_champion() -> void:
+	T.eq(CampaignData.SAVE_VERSION, 9, "raised for the leader field, the building places, regiments, the living map, then the champion")
 	T.eq(CampaignData.SAVE_OLDEST, 3, "phase C saves are the oldest shape from_dict still fills")
 	var c := Campaign.create(1)
 	c.state.cities[0].buildings.market = 2
 	var d := c.state.to_dict()
 	for a: Dictionary in d.armies:
-		a.erase("leader")
+		a.erase("champion")
 	var back := CampaignState.from_dict(d)
-	T.eq(back.armies[0].leader, "", "armies get an empty leader")
+	T.ok(not back.armies[0].champion.is_empty(), "armies get a champion")
+	T.eq(back.armies[0].hero, back.armies[0].champion.type, "and its hero key")
 	T.eq(back.cities[0].buildings, c.state.cities[0].buildings, "buildings kept")
 	var path := DIR.path_join("slot1.save")
 	T.eq(SaveGame.write_file(path, 3, { version = 3, saved_at = 1.0, turn = 1, state = d }), OK, "a version 3 file")
@@ -251,7 +251,7 @@ func test_computer_pays_for_its_sortie() -> void:
 	CampaignAI.take_turn(c, 1)
 	var dead := c.state.armies.filter(func(a): return a.faction == 1)
 	T.eq(dead.size(), 1, "the price kept back from hiring, then a sortie raised")
-	T.ok(dead[0].leader in CampaignData.CAPTAIN_NAMES.dead, "led by a captain")
+	T.ok(dead[0].champion.name in CampaignData.CAPTAIN_NAMES.dead, "led by a hero with a captain's name")
 	T.ok(c.state.factions[1].gold < batch, "the rest hired")
 
 
@@ -298,12 +298,17 @@ func test_town_panel_raises_an_army() -> void:
 	T.ok(not s.army_picker().visible, "one army here: no picker")
 	_click(plate)
 	await _settle()
+	T.ok(s.hire_panel_open(), "the hire panel offers a hero")
+	var offer := s.hire_offer()
+	T.ok(offer.size() >= 2, "%d hero types" % offer.size())
+	_click(s.hire_card(offer[0]))
+	await _settle()
 	T.eq(c.state.factions[0].gold, 800, "paid")
 	var id: int = c.state.armies[-1].id
 	T.eq(s.shown_army(), id, "the strip shows the new army")
 	T.ok(s.army_picker().visible, "two armies here: the picker")
 	T.eq(s.army_picker().item_count, 2, "both listed")
-	T.ok(s.army_picker().get_item_text(1).contains(c.state.armies[-1].leader), "by leader")
+	T.ok(s.army_picker().get_item_text(1).contains(c.state.armies[-1].champion.name), "by its hero's name")
 	T.ok(s.army_card("spearman") == null, "the new army is empty")
 	_click(s.garrison_card("recruit"))
 	T.eq(_counts(c.state.armies[-1].regiments).get("recruit", 0), Regiments.size_of("recruit"), "a whole regiment moves into the shown army")

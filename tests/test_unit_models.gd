@@ -1,5 +1,6 @@
 extends RefCounted
-## Every troop has its model: assets/models/<key>_ss.glb, one mesh with one surface (what UnitRenderer draws).
+## Every troop has its model: assets/models/<key>_ss.glb, one mesh with one surface (what UnitRenderer draws). A block's
+## `model` names another key's model (a hero type until Task 6); the checks read GameData.model_of(key).
 ## Phase 7 Task 6 switched the checks from a fixed list of new keys to every non-structure key of GameData.UNITS (the
 ## rosters of Rulings 8 and 9 are in it now), so a type added later is checked too. The new buildings have their town pictures.
 
@@ -22,7 +23,7 @@ const BUILDING_PICTURES := [
 
 
 func _mesh_of(key: String) -> MeshInstance3D:
-	var path := "res://assets/models/%s_ss.glb" % key
+	var path := "res://assets/models/%s_ss.glb" % GameData.model_of(key)
 	if not ResourceLoader.exists(path):
 		return null
 	var root: Node = (load(path) as PackedScene).instantiate()
@@ -68,12 +69,15 @@ func test_every_unit_key_has_a_model():
 	for key in GameData.UNITS:
 		if GameData.UNITS[key].get("structure", false):
 			continue
-		T.ok(ResourceLoader.exists("res://assets/models/%s_ss.glb" % key), "%s has its _ss.glb" % key)
+		T.ok(
+			ResourceLoader.exists("res://assets/models/%s_ss.glb" % GameData.model_of(key)),
+			"%s has its _ss.glb" % key,
+		)
 
 
 func test_new_types_have_the_plain_model_too():
 	for key in troop_keys():
-		T.ok(ResourceLoader.exists("res://assets/models/%s.glb" % key), "%s.glb" % key)
+		T.ok(ResourceLoader.exists("res://assets/models/%s.glb" % GameData.model_of(key)), "%s.glb" % key)
 
 
 func test_new_building_pictures_exist():
@@ -162,3 +166,16 @@ func test_a_regiment_draws_variants_by_id_and_small_jitter():
 	T.ok(scales.size() > 5, "sizes differ")
 	T.ok(mats.size() > 1 and mats.size() <= UnitRenderer.TINTS, "a few tints")
 	r.free()
+
+
+## Phase D Part 2 Task 6: each hero type has a model of its own (not the Captain's or a trooper's), one surface.
+func test_every_hero_type_has_a_model() -> void:
+	var n := 0
+	for k: String in GameData.UNITS:
+		if GameData.UNITS[k].get("cls", "") != "hero" or k == "hero":
+			continue
+		n += 1
+		T.eq(GameData.model_of(k), k, "%s is drawn with its own model" % k)
+		T.ok(ResourceLoader.exists("res://assets/models/%s_ss.glb" % k), "%s has a single-surface model" % k)
+	T.ok(n >= 5, "the five hero types were checked (%d)" % n)
+

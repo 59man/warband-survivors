@@ -49,6 +49,9 @@ const UNIT_SCALE := 4.0 # unit models are man-sized; on a 10 m cell they are lif
 const BANNER_POLE := Color("#2a2118")
 const PIN_HEIGHT := 13.0 # metres the army's banner stands
 const PIN_SIZE := 6.0
+const CAMP_TENT := Color("#3b342b") # a camp's tents
+const CAMP_MARK := Color("#8a2a22") # a camp's strength stakes
+const CAMP_SCALE := 2.0 # a camp drawn this many times its tents' size, so it reads beside a town
 const LABEL_HEIGHT := 16.0
 const TOWN_HEIGHT := { village = 11.0, town = 17.0, city = 23.0 } # metres a town model is scaled to
 const BANNER_HEIGHT := { village = 16.0, town = 22.0, city = 28.0 }
@@ -87,6 +90,9 @@ var _water_root: Node3D
 var _crossing_root: Node3D
 var _atmo_root: Node3D
 var _army_nodes := { } # id -> Node3D
+var _camps_root: Node3D
+var _camp_nodes := { } # camp id -> Node3D
+var _camp_mats: Array[ShaderMaterial] = [] # the camps' two fogged materials (dropped from the fog list on a new set)
 var _army_cells := { } # id -> Vector2i
 var _town_cells := { } # city index -> Vector2i
 var _city_meshes := { } # piece -> Mesh
@@ -191,6 +197,65 @@ func set_armies(armies: Array[Dictionary]) -> void:
 		_armies_root.add_child(root)
 		_army_nodes[id] = root
 		_army_cells[id] = cell
+
+
+## Places the neutral camps: {id: int, cell: Vector2i, strength: int}. `strength` is 0 (no mark shown, the camp is not yet
+## sized up) to 3 marks. Each camp is a ring of dark tents (more with strength) round a plain grey banner
+## (`CampaignData.CAMP_COLOUR`); the tents read the map fog like every prop, so a camp on land never seen is not drawn.
+## Replaces the earlier camps.
+func set_camps(camps: Array[Dictionary]) -> void:
+	_clear_node(_camps_root)
+	_camp_nodes.clear()
+	_camps_root = Node3D.new()
+	_camps_root.name = "Camps"
+	add_child(_camps_root)
+	if grid == null:
+		return
+	var tent := CylinderMesh.new()
+	tent.top_radius = 0.0
+	tent.bottom_radius = 1.6
+	tent.height = 2.6
+	tent.radial_segments = 5
+	tent.rings = 1
+	var mark := BoxMesh.new()
+	mark.size = Vector3(0.9, 1.6, 0.9)
+	for m in _camp_mats:
+		_fog_materials.erase(m)
+	_camp_mats.clear()
+	var tent_mat := _matte(CAMP_TENT) as ShaderMaterial
+	var mark_mat := _matte(CAMP_MARK) as ShaderMaterial
+	_camp_mats.append_array([tent_mat, mark_mat])
+	_apply_fog(tent_mat)
+	_apply_fog(mark_mat)
+	for c: Dictionary in camps:
+		var cell: Vector2i = c.cell
+		if not grid.inside(cell):
+			continue
+		var strength := clampi(int(c.get("strength", 0)), 0, 3)
+		var centre := grid.centre(cell)
+		var root := Node3D.new()
+		root.position = Vector3(centre.x, ground_height(cell), centre.y)
+		root.scale = Vector3.ONE * CAMP_SCALE
+		var rng := _cell_rng(cell)
+		var tents := 2 + strength
+		for i in tents:
+			var mi := MeshInstance3D.new()
+			mi.mesh = tent
+			var a := TAU * (float(i) + rng.randf() * 0.3) / float(tents)
+			mi.position = Vector3(cos(a) * 3.2, tent.height * 0.5, sin(a) * 3.2)
+			mi.material_override = tent_mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(mi)
+		for i in strength: # the strength marks: a row of red stakes by the banner
+			var mi := MeshInstance3D.new()
+			mi.mesh = mark
+			mi.position = Vector3((float(i) - (strength - 1) * 0.5) * 1.4, mark.size.y * 0.5, 1.4)
+			mi.material_override = mark_mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(mi)
+		root.add_child(_banner(CampaignData.CAMP_COLOUR, PIN_HEIGHT * 0.8 / CAMP_SCALE, PIN_SIZE / CAMP_SCALE))
+		_camps_root.add_child(root)
+		_camp_nodes[int(c.get("id", -1))] = root
 
 
 ## A ribbon along `cells`' centres: green up to `ends[0]`, red after, a mark at every end. Replaces the earlier path.
@@ -838,7 +903,7 @@ func _unit_mesh(key: String) -> Mesh:
 		return null
 	if _unit_meshes.has(key):
 		return _unit_meshes[key]
-	var mesh := _load_first_mesh("res://assets/models/%s_ss.glb" % key)
+	var mesh := _load_first_mesh("res://assets/models/%s_ss.glb" % GameData.model_of(key))
 	if mesh == null:
 		push_error("MapView: no unit model '%s'" % key)
 	_unit_meshes[key] = mesh
@@ -1055,7 +1120,7 @@ func _get_noise() -> ImageTexture:
 
 func _clear() -> void:
 	for n: Node in [
-		terrain, trees, _towns_root, _armies_root, _path_root, _reach_root, _water_root, _crossing_root, _atmo_root,
+		terrain, trees, _towns_root, _armies_root, _camps_root, _path_root, _reach_root, _water_root, _crossing_root, _atmo_root,
 	]:
 		if n != null and is_instance_valid(n):
 			remove_child(n)
@@ -1064,6 +1129,8 @@ func _clear() -> void:
 	trees = null
 	_towns_root = null
 	_armies_root = null
+	_camps_root = null
+	_camp_nodes.clear()
 	_path_root = null
 	_reach_root = null
 	_water_root = null

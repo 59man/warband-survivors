@@ -68,12 +68,24 @@ Layers talk downward only: `game/` drives `campaign/`, `sim/` and `view/`; `camp
 battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read the sim and never write to it.
 
 - `data/game_data.gd` (`GameData`): every balance number (unit stats, the troop classes `CLASSES` (name, `place`
-  front / back / flank / rear, follow offset, default `slot`, siege `post`, `walls`, `climbs`; `GROUPS`, `GROUP_NAMES`,
+  front / back / flank / rear, follow offset, siege `post`, `walls`, `climbs`; `GROUPS`, `GROUP_NAMES`,
   `DEFAULT_POSTS`, `WALL_GROUPS`, `STAIR_GROUPS`, `CLIMB_GROUPS` are built from it, `class_of_place`, `place_of`,
-  `default_slots`), class counters `BEATS` (a list per class), timed effects `EFFECTS` (time, attack_speed, dmg, dmg_taken, armour, speed, reach, morale_loss), spells `SPELLS` (kind heal / buff / area / curse, targets, radius, effect, friendly, morale, colour, `ai_dps`, desc; a mage's unit block names its `spell`, its `dmg` is the power; `SPELL_WAIT`) and hero abilities `ABILITIES` (name, icon, radius, wait, effect, desc; the hero block's `abilities` lists them; `effect_product` / `effect_sum`, `abilities_of`, `hero_abilities`), charge, terrain with its help `desc`, factions, wall-top, towers, siege posts, deployment zones, field arena scale and time limit, unit `recruit` / `upkeep` / `armour` / `pierce`, `armour_factor`; a troop block's `cls`, `sub` (subclass), `tier`, `next` (promotion choices, a list), `up` (one promotion's price), `batch`, traits `brace` / `shield` / `vs`, siege fields `engine` / `breaks_walls` / `gate_mult` / `ladder_work` / `ranged_in`; `FACTIONS[].recruits` lists what each faction hires). `data/campaign_data.gd` (`CampaignData`:
+  ), class counters `BEATS` (a list per class), timed effects `EFFECTS` (time, attack_speed, dmg, dmg_taken, armour, speed, reach, morale_loss), spells `SPELLS` (kind heal / buff / area / curse, targets, radius, effect, friendly, morale, colour, `ai_dps`, desc; a mage's unit block names its `spell`, its `dmg` is the power; `SPELL_WAIT`) and hero abilities `ABILITIES` (name, icon, radius, wait, effect, desc; the hero block's `abilities` lists them; `effect_product` / `effect_sum`, `abilities_of`, `hero_abilities`), charge, terrain with its help `desc`, factions, wall-top, towers, siege posts, deployment zones, field arena scale and time limit, unit `recruit` / `upkeep` / `armour` / `pierce`, `armour_factor`; a troop block's `cls`, `sub` (subclass), `tier`, `next` (promotion choices, a list), `up` (one promotion's price), `batch`, traits `brace` / `shield` / `vs`, siege fields `engine` / `breaks_walls` / `gate_mult` / `ladder_work` / `ranged_in`; `FACTIONS[].recruits` lists what each faction hires). `data/campaign_data.gd` (`CampaignData`:
   buildings with `place` / `income` / `support` / `armour` lists, upkeep and desertion numbers, the map, start state, the computer's turn `AI`, gate repair, save version) and `data/city_layouts.gd`
   (`CityLayouts`: village, town, city; `places` for the buildings on even metres, `DEFAULT_STANDING`). Change balance only in `data/`.
 - `data/regiments.gd` (`Regiments`, phase E): a band is a regiment. `size_of(key)` (a troop's full size: `GameData.CLASSES[cls].regiment`, overridden by a unit's `regiment`; the hero and structures count 1), `split`, `from_counts`, `counts`, `men`, `take_losses`, `losses_of`, `fit(regs, cap)` (what takes the field and what waits). Campaign armies and garrisons hold `{id, key, men}` lists.
+- Heroes and camps (phase D Part 2, `docs/plans/phase-d2-notes.md`): data `GameData.HERO_SKILLS`, `GameData.ITEMS`, hero
+  type blocks (`cls = "hero"`, the faction's `heroes` list), `CampaignData.HERO_*`, `CAMPS`, `CAMP_*`, `AI.camp_worth` /
+  `hire_weights`. `campaign/heroes.gd` (`Heroes`: `new_record`, `effect`, `level_for`, `offer`, `wear`, `value`); an army's
+  `champion` record (type, name, xp, level, pending, skills, gear, pack); in `campaign.gd`: `hire_offer`,
+  `raise_army(city, type)`, `dismiss_hero`, `hero_escape`, `level_offer` / `choose_skill`, `equip` / `unequip`, camps
+  (`state.camps`, `camp_at`, `known_camp` / `camp_seen`, a camp battle and its loot `_camp_loot`, `beaten_by`); camps
+  placed by `MapGen` (`_guard_pool`). A side's `bonus` / `abilities` in `BattleSetup` carry the hero into battle and
+  `AutoResolve`. The computer: `CampaignAI.pick_hire`, `pick_skill`, `equip`, camps in its targets (`camp_odds`).
+  Screens: `ui/hero_panel.gd` (`HeroPanel`: level, xp, skills, gear slots and pack), `ui/level_up_panel.gd`
+  (`LevelUpPanel`), the hire choice in `city_screen.gd`, the camp panel in `map_screen.gd`, camps on the 3D map
+  (`MapView.set_camps`). Battle controls (Task 9): Alt / Shift / Ctrl + right button orders (`BattleSim.move_route`,
+  `face`), groups start empty (Ctrl + N), Space never moves the camera, double click centres it.
 - Living map (phase D, `docs/plans/phase-d-notes.md`): `campaign/map_grid.gd` (`MapGrid`: the map as square cells of
   `CampaignData.MAP_CELL`, ground kind and flags road / river / bridge / ford / town per cell, built from the map Dictionary
   every time (never saved); `path` (A*, ground `MAP_TERRAIN` costs, held cells, unknown cells priced as plain for the
@@ -159,8 +171,7 @@ Agents stalled for hours on 2026-11-20 and 2026-11-22 waiting for test runs that
   be a new block in `GameData.UNITS`, not new branches in code. Do not hard-code troops, classes or the single
   hero where a loop over `GameData` works. The Captain's war cry is data (`ABILITIES.war_cry`, `EFFECTS.war_cry`, listed in
   the hero block's `abilities`; `BattleSim.use_ability(side, k)`): a new ability or timed effect is a block, not a branch. (Control groups: `Controls.SELECT` / `GROUP_SET` are nine slots, key N
-  selects, Ctrl+N saves, `Battle.group_slots`; they start as `GameData.default_slots()` (each class at its `CLASSES` slot,
-  All at 4) and Ctrl+N overwrites them.)
+  selects, Ctrl+N saves, `Battle.group_slots`; they start empty every battle (the cards show as "Ungrouped") and Ctrl+N makes or overwrites one.)
 - Setting is medieval grimdark fantasy with Warhammer Fantasy as the mood reference (decided 2026-11-13, see
   `docs/design.md` "Setting and tone"). Names, models and colours follow it. Mood only: invent our own factions,
   names, symbols and unit designs, never reuse theirs.

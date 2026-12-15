@@ -29,6 +29,7 @@ const MAX_ROWS := 3
 const HEAD_H := 26.0 # a box's heading, above its cards
 const HEAD_FONT := 18
 const WAIT := -1 # the box key of the waiting regiments
+const UNGROUPED := 0 # the box key of the regiments in no saved group (phase D2 Task 9)
 const MAX_WAITING := 10 # ponytail: waiting cards shown (the heading says how many wait); a scroll if 10 is ever too few
 
 
@@ -218,7 +219,13 @@ func _init() -> void:
 	for k: String in GameData.SHAPES:
 		orders.append([Controls.shape_action(k), "shape_" + k, GameData.SHAPES[k].name, ""])
 	var first := GameData.hero_abilities()[0] # until a Captain's own is known (set_orders)
-	orders.append_array([[], [&"split", "split", "Split the group by troop type", ""], [], [&"ability", first.icon, first.name, ""]])
+	orders.append_array([
+		[],
+		[&"split", "split", "Split the group by troop type", ""],
+		[],
+		[&"ability", first.icon, first.name, ""],
+		[&"ability_2", first.icon, first.name, ""], # the second hero ability; shown only with two (set_orders)
+	])
 	for o: Array in orders:
 		if o.is_empty():
 			_gap(_plate_row)
@@ -329,9 +336,13 @@ func refresh(groups: Array[Dictionary], waiting: Array[Dictionary] = [], can_mov
 			tip = "Regiments that march in once there is room on the field"
 		else:
 			var g: Dictionary = groups.filter(func(x: Dictionary) -> bool: return x.slot == k)[0]
-			label = "%d %s" % [k, g.name]
-			var key := UiTheme.key_name(Controls.SELECT[k - 1])
-			tip = "%s: %d men (%s selects, Ctrl+%s saves the selection here; Shift+click adds)" % [g.name, g.men, key, key]
+			if k == UNGROUPED:
+				label = g.name
+				tip = "Regiments in no group: select one, then Ctrl + a number saves the selection as that group"
+			else:
+				label = "%d %s" % [k, g.name]
+				var key := UiTheme.key_name(Controls.SELECT[k - 1])
+				tip = "%s: %d men (%s selects, Ctrl+%s saves the selection here; Shift+click adds)" % [g.name, g.men, key, key]
 			head.selected = g.selected
 		head.text = label if frame.size.x >= 100.0 else label.get_slice(" ", 0)
 		head.tooltip_text = tip
@@ -362,12 +373,12 @@ func _wait_card(i: int) -> WaitCard:
 	return _waits[i]
 
 
-## The heading of box `k` (a slot, or WAIT), made on first use. Only a slot's heading takes clicks.
+## The heading of box `k` (a slot, UNGROUPED or WAIT), made on first use. Only a slot's heading takes clicks.
 func head_for(k: int) -> GroupHead:
 	if not _heads.has(k):
 		var h := GroupHead.new()
 		h.visible = false # refresh shows the boxes that have cards
-		if k == WAIT:
+		if k == WAIT or k == UNGROUPED:
 			h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		else:
 			h.pressed.connect(func() -> void: group_pressed.emit(k, h.shift))
@@ -383,28 +394,45 @@ func drop_waiting(from: int, to: int) -> void:
 
 
 ## Orders on or off: `orders` (anything selected), `shapes` (held troops selected, as the shape keys), `cry` the war
-## cry's seconds left (0 ready, -1 no Captain to cry); `ability` the Captain's ability block (GameData.ABILITIES). `deploying` shows only the formation plates (the other orders
-## wait for Start).
-func set_orders(orders: bool, shapes: bool, cry: float, deploying := false, ability := { }) -> void:
+## cry's seconds left (0 ready, -1 no Captain to cry); `ability` the Captain's ability block (GameData.ABILITIES). `cry2` and
+## `ability2` are the second ability's wait and block: its plate is shown only when the side has two (`ability2` not empty).
+## `deploying` shows only the formation plates (the other orders wait for Start).
+func set_orders(
+	orders: bool,
+	shapes: bool,
+	cry: float,
+	deploying := false,
+	ability := { },
+	cry2 := -1.0,
+	ability2 := { },
+) -> void:
 	for c in _plate_row.get_children(): # the gaps too: in deployment the formation plates stand as one group
 		c.visible = not deploying
 	for a: StringName in _plates:
 		if String(a).begins_with("shape_"):
 			_plates[a].visible = true
+	_plates[&"ability_2"].visible = _plates[&"ability_2"].visible and not ability2.is_empty()
 	for a: StringName in _plates:
 		var p: Plate = _plates[a]
 		var on := orders
 		if a == &"ability":
 			on = cry == 0.0
+		elif a == &"ability_2":
+			on = cry2 == 0.0
 		elif String(a).begins_with("shape_"):
 			on = shapes
 		if p.disabled == on:
 			p.disabled = not on
 			p.queue_redraw()
-	var cp: Plate = _plates[&"ability"]
+	_set_ability(_plates[&"ability"], &"ability", ability, cry)
+	_set_ability(_plates[&"ability_2"], &"ability_2", ability2, cry2)
+
+
+## The look and wait bar of one ability plate: its block's icon, name and key in the tooltip, and `cry` seconds left.
+func _set_ability(cp: Plate, action: StringName, ability: Dictionary, cry: float) -> void:
 	if not ability.is_empty() and cp.kind != ability.icon: # the Captain's own ability: its icon and name
 		cp.kind = ability.icon
-		var key := UiTheme.key_name(&"ability")
+		var key := UiTheme.key_name(action)
 		cp.tooltip_text = ability.name if key == "" else "%s (%s)" % [ability.name, key]
 		cp.queue_redraw()
 	var w := clampf(cry / ability.get("wait", 1.0), 0.0, 1.0)

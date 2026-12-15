@@ -28,7 +28,7 @@ enum Morale {
 }
 
 const THINK_EVERY := 6 # steps between re-thinks (0.2 s), staggered by unit id
-const STILL_MOVE := 0.05 # hero_move at most this long counts as standing still (_enter_door, set_hero_move)
+const STILL_MOVE := 0.05 # hero_move at most this long, or a Captain moving at most this share of his speed, counts as standing still (_enter_door, set_hero_move)
 const CELL := 2.4 # crowd grid cell, >= 2 x biggest unit radius
 const TARGET_CELL := 8.0 # coarse per-side grid for the nearest-enemy search
 const PUSH := 3.0 # metres per second per overlapping same-side neighbour
@@ -240,6 +240,9 @@ func _init(setup: BattleSetup) -> void:
 		s.title = d.get("name", "")
 		s.colour = d.get("colour", Color(0, 0, 0, 0))
 		s.smithy = d.get("smithy", 0)
+		s.bonus = d.get("bonus", { })
+		s.morale_keep = 1.0 - float(s.bonus.get("army_morale", 0.0))
+		s.abilities.assign(d.get("abilities", []))
 		sides.append(s)
 		var at: Vector2 = d.get("at", arena.get_center())
 		s.start = at
@@ -374,8 +377,17 @@ func spawn(key: String, side: int, pos: Vector2, band := -1) -> SimUnit:
 	var u := SimUnit.from_data(key, side, p, units.size())
 	if u.engine:
 		u.gate_mult *= _size # the gate's hp is the campaign's times the size, so one ram takes as long at every size
-	if not u.structure and side < sides.size(): # its side's smithy armours every troop and the Captain, not a gate or tower
-		u.armour += sides[side].smithy
+	if not u.structure and side < sides.size(): # its side's smithy and hero bonus armours every troop and the Captain, not a gate or tower
+		var bd: Dictionary = sides[side].bonus
+		u.armour += sides[side].smithy + int(bd.get("army_armour", 0))
+		if not bd.is_empty(): # the hero's effects, applied once at spawn (phase D Part 2 Task 3)
+			if u.cls == "hero":
+				u.max_hp *= 1.0 + float(bd.get("hero_hp", 0.0))
+				u.hp = u.max_hp
+				u.dmg *= 1.0 + float(bd.get("hero_dmg", 0.0))
+			else:
+				u.dmg *= 1.0 + float(bd.get("army_dmg", 0.0))
+				u.speed *= 1.0 + float(bd.get("army_speed", 0.0))
 	if nav != null and not u.structure and nav_for(side).is_blocked(p): # a gate stands in blocked ground on purpose
 		p = nav_for(side).nearest_free(p).clamp(
 			arena.position + Vector2(r, r),
@@ -490,6 +502,7 @@ func order_units(
 			f = p.direction_to(t.pos)
 	for b in bs:
 		var band: Dictionary = s.bands[b]
+		band.route.clear() # a new order ends a route
 		if order != Order.CHARGE or band.order != Order.CHARGE: # a charge already under way keeps its target band
 			band.target = -1
 		band.order = order
@@ -538,6 +551,84 @@ func attack(side: int, ids: Array[int], foe_band_key: int) -> bool:
 	for id in own:
 		sides[side].bands[units[id].band].target = foe_band_key
 	_orders_dirty = true
+	return true
+
+
+## Phase D2 Task 9 (Shift / Alt / Ctrl + right button): the whole bands of `ids` walk `points` in order, each a HOLD at the
+## last one. The first point is a plain HOLD order (the bands stand side by side there, or with `keep` each at its own place
+## round it: their places to each other stay what they are now); the rest are queued per band (`route`, shifted by the
+## band's place at the first point) and taken one by one as the band arrives (_march). Each leg faces along its way; a new
+## order ends the route. False, and nothing changes, when `points` is empty or no id takes orders.
+func move_route(side: int, ids: Array[int], points: PackedVector2Array, keep: bool) -> bool:
+	var own := _band_members(side, _own_ids(side, ids))
+	if points.is_empty() or own.is_empty():
+		return false
+	var s := sides[side]
+	var bs: Array[int] = []
+	var mid := Vector2.ZERO
+	for id in own:
+		var b := units[id].band
+		if not bs.has(b):
+			bs.append(b)
+			mid += s.bands[b].anchor
+	mid /= bs.size()
+	var dir := mid.direction_to(points[0])
+	if keep:
+		for b in bs:
+			var men: Array[int] = []
+			men.assign(own.filter(func(id: int) -> bool: return units[id].band == b))
+			order_units(side, men, Order.HOLD, points[0] + s.bands[b].anchor - mid, dir)
+	else:
+		order_units(side, own, Order.HOLD, points[0], dir)
+	for b in bs:
+		var band: Dictionary = s.bands[b]
+		var off: Vector2 = band.goal - points[0]
+		band.route = PackedVector2Array()
+		for i in range(1, points.size()):
+			band.route.append(points[i] + off)
+	return true
+
+
+## The points the first band of `ids` still walks, its goal first: [] when it is not on its way anywhere (move_route
+## uses it to add a waypoint to a route).
+func route_of(side: int, ids: Array[int]) -> PackedVector2Array:
+	var own := _own_ids(side, ids)
+	if own.is_empty():
+		return PackedVector2Array()
+	var band: Dictionary = sides[side].bands[units[own[0]].band]
+	if band.order != Order.HOLD or (band.anchor == band.goal and band.route.is_empty()):
+		return PackedVector2Array()
+	return PackedVector2Array([band.goal]) + band.route
+
+
+## Phase D2 Task 9 (Ctrl + right click on a foe regiment): the whole bands of `ids` walk up to the foe band `foe_band_key`
+## (a band_key) and stand in line facing it, GameData.FACE_GAP metres from his man nearest them, a HOLD: no charge, no
+## target. False, and nothing changes, when that band has nobody left standing (or no id takes orders).
+func face(side: int, ids: Array[int], foe_band_key: int) -> bool:
+	@warning_ignore("integer_division")
+	var fs := foe_band_key / 100000
+	var fb := foe_band_key % 100000
+	if foe_band_key < 0 or fs == side or fs >= sides.size() or not sides[fs].bands.has(fb) or not _band_stands(fs, fb):
+		return false
+	var own := _band_members(side, _own_ids(side, ids))
+	if own.is_empty():
+		return false
+	var from := Vector2.ZERO
+	for id in own:
+		from += units[id].pos / own.size()
+	var foes: Array[SimUnit] = []
+	var centre := Vector2.ZERO
+	for u in units:
+		if u.side == fs and u.band == fb and not u.dead and not u.routed:
+			foes.append(u)
+			centre += u.pos
+	centre /= foes.size()
+	var near := foes[0]
+	for u in foes:
+		if u.pos.distance_squared_to(from) < near.pos.distance_squared_to(from):
+			near = u
+	var dir := from.direction_to(centre)
+	order_units(side, own, Order.HOLD, near.pos - dir * GameData.FACE_GAP, dir)
 	return true
 
 
@@ -618,6 +709,7 @@ func halt_units(side: int, ids: Array[int]) -> void:
 		var band: Dictionary = s.bands[b]
 		var f: Vector2 = band.facing if band.order == Order.HOLD or not band.ranks.is_empty() else s.facing
 		band.shape = "line" # Halt puts the band back in a line (help: Formations); set_shape sets one after it
+		band.route.clear()
 		band.dirty = true
 		band.order = Order.HOLD
 		band.run = false
@@ -882,6 +974,7 @@ func _new_band(side: int, key: String, rid: int, order: int, at: Vector2, facing
 		slack = false,
 		dirty = true,
 		via = Vector2.INF,
+		route = PackedVector2Array(), # phase D2 Task 9: the points of a route still to walk after the goal (move_route)
 		target = -1,
 		rigid = false,
 		mark = -1,
@@ -929,7 +1022,7 @@ func use_ability(side: int, k := 0) -> bool:
 	var s := sides[side]
 	if s.hero == null or s.hero.dead or ability_wait(side, k) > 0.0:
 		return false
-	var keys: Array = GameData.UNITS[s.hero.key].get("abilities", [])
+	var keys: Array = s.abilities if not s.abilities.is_empty() else GameData.UNITS[s.hero.key].get("abilities", [])
 	if k < 0 or k >= keys.size():
 		return false
 	var a: Dictionary = GameData.ABILITIES[keys[k]]
@@ -1124,6 +1217,13 @@ func _march(side: int, b: int) -> void:
 		return
 	if band.order == Order.CHARGE and band.target >= 0: # it follows the foe man it marked (_aim) step by step
 		_close_in(band, band.anchor)
+	if not band.route.is_empty() and band.anchor == band.goal: # at a point of its route: on to the next
+		var next: Vector2 = band.route[0]
+		band.route.remove_at(0)
+		band.goal_facing = band.goal.direction_to(next)
+		band.goal = next
+		band.point = next
+		band.via = Formations.via(self, side, band)
 	var turn: bool = band.facing != band.goal_facing
 	var walk: bool = band.anchor != band.goal
 	if not (turn or walk or band.dirty):
@@ -1708,6 +1808,7 @@ func _fall(u: SimUnit) -> void:
 	var g := nav_for(u.side)
 	var p := g.nearest_free(u.pos) if g.is_blocked(u.pos) else u.pos
 	u.stair = 0.0
+	u.ride_to = Vector2.INF
 	u.door = -1
 	u.up_to = Vector2.INF
 	if _wall[u.id] == 1 and u.side != defender:
@@ -1742,7 +1843,7 @@ func _shake_band(side: int, b: int, by: float) -> void:
 	var bd: Dictionary = sides[side].bands[b]
 	if bd.max_morale <= 0.0 or bd.state == Morale.ROUTING or bd.state == Morale.SHATTERED:
 		return
-	_set_morale(side, b, bd.morale - by * GameData.MORALE.loss_scale)
+	_set_morale(side, b, bd.morale - by * GameData.MORALE.loss_scale * sides[side].morale_keep)
 
 
 ## Band `b`'s morale becomes `v` (clamped to 0 to its max) and its state follows: a fighting band breaks at 0
@@ -2376,6 +2477,7 @@ func _to_door(u: SimUnit) -> void:
 ## `u` takes the stairs of its door: STAIR_TIME seconds where it stands, fighting nobody.
 func _start_stair(u: SimUnit) -> void:
 	u.stair = GameData.STAIR_TIME
+	u.ride_to = doors[u.door] if u.on_wall else _door_top(u.door) # he stays put in the sim, the view carries him there
 	u.target = null
 	_push[u.id] = Vector2.ZERO
 	_via[u.id] = Vector2.INF
@@ -2386,7 +2488,7 @@ func _steered(u: SimUnit) -> bool:
 	return u == sides[u.side].hero and sides[u.side].controller == "human" and u.up_to == Vector2.INF
 
 
-## Captain mode: a steered Captain who stands still (hero_move about zero, walking resets the count) within STAIR_R of a
+## Captain mode: a steered Captain who stands still (he does not move, so a key held against the wall counts; walking resets the count) within STAIR_R of a
 ## door's spot (on the ground) or its top (on the wall-top) for STAIR_ENTER seconds, with no foe on the door
 ## (_door_free), takes the stairs. Every step; after a ride he has to leave the spot first (`door_wait` is negative
 ## till then).
@@ -2399,7 +2501,7 @@ func _enter_door(u: SimUnit) -> void:
 	if k < 0:
 		u.door_wait = 0.0
 	elif u.door_wait >= 0.0:
-		var still := sides[u.side].hero_move.length_squared() <= STILL_MOVE * STILL_MOVE
+		var still := u.speed_now <= STILL_MOVE * _speed[u.id] # he does not move: standing, or pressed against the wall with the key held
 		u.door_wait = u.door_wait + STEP if still and _door_free(k, u.side, u.on_wall) else 0.0
 		if u.door_wait >= GameData.STAIR_ENTER - STEP * 0.5:
 			u.door = k
@@ -2415,6 +2517,7 @@ func _stair_end(u: SimUnit) -> void:
 	var k := u.door
 	u.door = -1
 	u.stair = 0.0
+	u.ride_to = Vector2.INF
 	u.door_wait = -1.0 # a Captain steps out of the spot before the next ride
 	if u.on_wall and u.side != defender:
 		_go_down(u, doors[k])

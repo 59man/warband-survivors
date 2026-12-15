@@ -12,6 +12,10 @@ class_name GameData
 ## summoned = called onto the field by a summon spell (SPELLS kind "summon"), never hired: no army, no loss, vanishes when only summoned troops (and engines) of its side are left. martyr = an ember_mend heal takes its share (SPELLS sacrifice) from the nearest one.
 ## cleave = a melee blow also hits up to this many foes in all (the target first, then the nearest others in reach in front of the troop; BattleSim._hit). A cav troop with a reach of RANGED_REACH or more is a mounted shooter: it shoots as a shooter and rides as cavalry.
 ## spell = a SPELLS key: the troop is a mage (cls "mage"; the Beasts' Horn-Caller is infantry with a horn) that casts it every attack_time instead of shooting (BattleSim._cast); its dmg is the spell's power (damage, or health for a heal), melee_dmg its dagger inside min_reach. batch = troops hired at once (default CampaignData.RECRUIT_BATCH).
+## Hero types (cls "hero", phase D Part 2): a faction's `heroes` list names them, the first its `hero`. Each adds `start`
+## (an effect, the type's own strength: the same kinds the skills and items use, `Heroes.effect`) and `skill_weights`
+## (skill key -> weight, what a level-up offers). `model` is the model it is drawn with until its own exists (Task 6);
+## without one the model is the key itself (GameData.model_of). The hero block "hero" is the Humans' Captain.
 
 const UNITS := {
 	"hero": {
@@ -20,12 +24,89 @@ const UNITS := {
 		faction = "humans",
 		cls = "hero",
 		abilities = ["war_cry"],
+		start = { hero_dmg = 0.15 },
+		skill_weights = { blade_master = 3, iron_swing = 3, hardened = 2, banner_of_war = 2, forced_march = 1 },
 		hp = 700.0,
 		dmg = 22.0,
 		reach = 6.5,
 		attack_time = 0.4,
 		speed = 9.5,
 		radius = 0.65,
+	},
+	"marshal": {
+		name = "Marshal",
+		icon = "helm",
+		faction = "humans",
+		cls = "hero",
+		abilities = ["hold_the_line"],
+		start = { army_morale = 0.15 },
+		skill_weights = { shield_drill = 3, iron_resolve = 2, banner_of_war = 3, hardened = 2, field_rations = 2 },
+		hp = 780.0,
+		dmg = 20.0,
+		reach = 6.0,
+		attack_time = 0.45,
+		speed = 9.0,
+		radius = 0.65,
+	},
+	"ranger": {
+		name = "Ranger",
+		icon = "eye",
+		faction = "humans",
+		cls = "hero",
+		abilities = [],
+		start = { sight = 2, points = 2 },
+		skill_weights = { forced_march = 3, scout_eyes = 3, plunderer = 2, field_rations = 2, swift_march = 2 },
+		hp = 600.0,
+		dmg = 18.0,
+		reach = 6.0,
+		attack_time = 0.42,
+		speed = 10.5,
+		radius = 0.6,
+	},
+	"cairn_lord": {
+		name = "Cairn Lord",
+		icon = "skull",
+		faction = "dead",
+		cls = "hero",
+		abilities = ["war_horn"],
+		start = { hero_hp = 0.2 },
+		skill_weights = { grave_pact = 3, horn_blast = 2, hardened = 2, iron_swing = 2, banner_of_war = 1 },
+		hp = 820.0,
+		dmg = 24.0,
+		reach = 6.5,
+		attack_time = 0.5,
+		speed = 8.5,
+		radius = 0.7,
+	},
+	"pale_herald": {
+		name = "Pale Herald",
+		icon = "lantern",
+		faction = "dead",
+		cls = "hero",
+		abilities = [],
+		start = { army_speed = 0.1 },
+		skill_weights = { swift_march = 3, horn_blast = 2, banner_of_war = 2, plunderer = 2 },
+		hp = 640.0,
+		dmg = 19.0,
+		reach = 6.0,
+		attack_time = 0.45,
+		speed = 9.5,
+		radius = 0.65,
+	},
+	"grave_warden": {
+		name = "Grave Warden",
+		icon = "sword",
+		faction = "dead",
+		cls = "hero",
+		abilities = ["hold_the_line"],
+		start = { army_armour = 1 },
+		skill_weights = { shield_drill = 3, iron_resolve = 2, hardened = 2, field_rations = 2 },
+		hp = 760.0,
+		dmg = 23.0,
+		reach = 6.5,
+		attack_time = 0.5,
+		speed = 8.8,
+		radius = 0.68,
 	},
 	"recruit": {
 		name = "Recruit",
@@ -1134,7 +1215,8 @@ const UNITS := {
 
 ## Names of the game and the factions (owner's picks 2026-11-14, docs/decisions.md "Names and screens"). One place each.
 const TITLE := "Ashen Banners"
-## hero: the unit key of the faction's hero ("" = none). campaign = false: quick battles only (campaign_factions). recruits: the unit keys it hires (the building each needs is the unit's `recruit`).
+## hero: the unit key of the faction's start hero (the Humans' Captain, "" = none yet: the Hollow Host's Task 2 champion
+## comes from `heroes[0]`). heroes: the hero types it hires (phase D Part 2; data/game_data.gd has the types). campaign = false: quick battles only (campaign_factions). recruits: the unit keys it hires (the building each needs is the unit's `recruit`).
 ## rivals: more factions of this kind on a generated map (Campaign.generated), each with its own invented name and colour; at
 ## least 2 a kind, so the largest map (6 factions) can hold every kind twice.
 const FACTIONS := {
@@ -1142,6 +1224,7 @@ const FACTIONS := {
 		name = "The Lantern Holds",
 		colour = Color("#3f5f9e"),
 		hero = "hero",
+		heroes = ["hero", "marshal", "ranger"],
 		recruits = [["recruit", "hunter"], ["squire"], ["lamp_sister", "chaplain"], ["ram", "mangonel"]],
 		rivals = [
 			{ name = "The Ember Throne", colour = Color("#c97a2b") },
@@ -1151,7 +1234,8 @@ const FACTIONS := {
 	"dead": {
 		name = "The Hollow Host",
 		colour = Color("#a63a34"),
-		hero = "",
+		hero = "", # Task 2 gives the start army a champion from heroes[0]; kept empty so Task 1 changes no campaign behaviour
+		heroes = ["cairn_lord", "pale_herald", "grave_warden"],
 		recruits = [["swarm", "shooter"], ["charger"], ["corpse_candle", "rot_cantor"], ["gravedigger"]],
 		rivals = [
 			{ name = "The Ashen Choir", colour = Color("#8a4b8f") },
@@ -1163,6 +1247,7 @@ const FACTIONS := {
 		colour = Color("#8b6a3e"),
 		campaign = false, # quick battles only until phase 8 gives them a hero, buildings and a home (campaign_factions)
 		hero = "",
+		heroes = [],
 		recruits = [["brute", "war_hound"], ["centaur"], ["horn_caller"], ["colossus"]],
 		rivals = [],
 	},
@@ -1171,6 +1256,7 @@ const FACTIONS := {
 		colour = Color("#7a6a9e"),
 		campaign = false, # quick battles only until phase 8 gives them a hero, buildings and a home (campaign_factions)
 		hero = "",
+		heroes = [],
 		recruits = [["zealot", "slinger"], ["pyre_priest", "veiled_seer", "ember_mother"], ["fiend_caller", "horror_binder"], ["martyr_ram"]],
 		rivals = [],
 	},
@@ -1286,19 +1372,6 @@ static func _by_class(field: String) -> Dictionary:
 	return out
 
 
-## The control groups at the start, slot to group (each class at its CLASSES `slot`, "all" at GROUP_ALL_SLOT), in slot order.
-static func default_slots() -> Dictionary:
-	var by := { GROUP_ALL_SLOT: "all" }
-	for c: String in CLASSES:
-		by[CLASSES[c].slot] = c
-	var out := { }
-	var slots := by.keys()
-	slots.sort()
-	for k: int in slots:
-		out[k] = by[k]
-	return out
-
-
 static func _group_names() -> Dictionary:
 	var out := _by_class("name").duplicate()
 	out["all"] = "All groups"
@@ -1401,6 +1474,12 @@ const WALL_TOP := {
 const WALL_HEIGHT := 5.3
 ## The deck of the kit's tower (tools/blender/city.py: the crown starts at 9.4 m), where the view stands troops on a tower.
 const TOWER_HEIGHT := 9.4
+## The walkway over the kit's gatehouse (tools/blender/city.py: its deck is at 6.42 m, 1.1 m above the wall's): where the view
+## stands a unit that is on the wall-top over the gate. A unit on the ground in the gateway stays on the ground.
+const GATE_HEIGHT := 6.46
+## The view lets a standing height follow the geometry under a unit at most this many metres a second (a step from the
+## wall to the gatehouse or a tower is a quick climb, not a pop). A ride on the stairs sets the height itself.
+const HEIGHT_EASE := 8.0
 const WALL_SPACING := 1.2
 const WALL_RANKS := 2
 ## Phase 7 Task 14b: a wall stretch is cut into breakable sections about WALL_SECTION metres long (CityLayouts.section_rects);
@@ -1487,8 +1566,8 @@ const DEPLOY_WALL_GAP := 20.0
 ## The groups that take orders are the classes; the hero belongs to none. name: the group's name. place: where the
 ## computer stands the class (SideAI): "front" the line, "back" behind it (shooting), "flank" the riders' wings, "rear"
 ## behind the back; behind: metres it stands behind its place's point (default 0). offset: metres along the facing from
-## the hero when following (negative = behind); flank: split left and right of the other groups. slot: its control group
-## at the start (Battle.group_slots; GROUP_ALL_SLOT is every group). post: a siege defender's start post (DEFAULT_POSTS).
+## the hero when following (negative = behind); flank: split left and right of the other groups.
+## post: a siege defender's start post (DEFAULT_POSTS).
 ## walls: may stand on the wall-tops (WALL_GROUPS, STAIR_GROUPS); climbs: climbs ladders (CLIMB_GROUPS); gate_first: a besieger's
 ## troop of the class under Charge goes for the standing gate before any foe (BattleSim._think, Ruling 12). The old three
 ## come first: every loop over GROUPS keeps their order.
@@ -1499,7 +1578,6 @@ const CLASSES := {
 		impact = 0.25, # charge impact weight (Ruling 7)
 		place = "front",
 		offset = 3.5,
-		slot = 1,
 		post = "gate",
 		walls = true,
 		climbs = true,
@@ -1510,7 +1588,6 @@ const CLASSES := {
 		impact = 0.0, # charge impact weight (Ruling 7)
 		place = "back",
 		offset = -3.0,
-		slot = 2,
 		post = "walls",
 		walls = true,
 	},
@@ -1521,7 +1598,6 @@ const CLASSES := {
 		place = "flank",
 		offset = 0.0,
 		flank = true,
-		slot = 3,
 		post = "keep",
 	},
 	"mage": {
@@ -1531,7 +1607,6 @@ const CLASSES := {
 		place = "back",
 		behind = AI_MAGE_BEHIND,
 		offset = -7.0,
-		slot = 5,
 		post = "walls",
 		walls = true,
 	},
@@ -1542,7 +1617,6 @@ const CLASSES := {
 		place = "rear",
 		behind = AI_SIEGE_BEHIND,
 		offset = -12.0,
-		slot = 6,
 		post = "keep",
 		gate_first = true,
 	},
@@ -1558,7 +1632,8 @@ const IMPACT_DMG := 2.0 # extra damage of a full-speed charge blow, times dmg x 
 const IMPACT_MIN := 1.5 # m/s below which a blow has no impact
 const WALK_MULT := 0.6 # a walking band marches at its slowest man's speed x this; a running one (bands[b].run) at full speed
 const BAND_GAP := 3.0 # m between regiments standing side by side in one order (Formations.lay_bands)
-const GROUP_ALL_SLOT := 4 # the control group of every class
+const FACE_GAP := 10.0 # m from the foe's nearest man a regiment stands when told to face him (BattleSim.face, Ctrl + right click)
+const ROUTE_STEP := 6.0 # m between the points of a drawn route (Battle.route_points, Ctrl + right drag)
 ## Built from CLASSES (a const cannot call a function): the class keys in order, and each group's name ("all": every group).
 static var GROUPS: Array = _classes_with("")
 static var GROUP_NAMES: Dictionary = _group_names()
@@ -1651,6 +1726,266 @@ const ABILITIES := {
 		wait = 20.0,
 		effect = "war_cry",
 		desc = "troops within 20 m of the Captain attack twice as fast for 5 s (ready again after 20 s).",
+	},
+	"hold_the_line": {
+		name = "Hold the line",
+		icon = "shield",
+		radius = 20.0,
+		wait = 30.0,
+		effect = "steadfast",
+		desc = "troops within 20 m of the hero take 2 less damage and lose half as much morale for 8 s (ready again after 30 s).",
+	},
+	"war_horn": {
+		name = "War horn",
+		icon = "charge",
+		radius = 18.0,
+		wait = 30.0,
+		effect = "frenzy",
+		desc = "troops within 18 m of the hero move and strike 20 % faster for 8 s (ready again after 30 s).",
+	},
+}
+## Hero skills (phase D Part 2): the level-up offers a weighted pick of the hero type's `skill_weights`. One effect per
+## skill (the kinds of the plan's Global Constraints, `Heroes.effect` sums them); `max` is how many times it may be picked
+## before it stops being offered. name, icon (an InkIcons key), desc: the card's words, with the same numbers.
+const HERO_SKILLS := {
+	"blade_master": {
+		name = "Blade master",
+		icon = "sword",
+		max = 3,
+		effect = { hero_dmg = 0.15 },
+		desc = "the hero's own blows deal 15 % more damage.",
+	},
+	"iron_swing": {
+		name = "Iron swing",
+		icon = "sword",
+		max = 3,
+		effect = { hero_dmg = 0.1, army_dmg = 0.03 },
+		desc = "the hero's blows deal 10 % more and his troops 3 % more damage.",
+	},
+	"hardened": {
+		name = "Hardened",
+		icon = "heart",
+		max = 3,
+		effect = { hero_hp = 0.15 },
+		desc = "the hero has 15 % more health.",
+	},
+	"shield_drill": {
+		name = "Shield-wall drill",
+		icon = "shield",
+		max = 2,
+		effect = { army_armour = 1 },
+		desc = "his troops wear 1 more armour in battle.",
+	},
+	"iron_resolve": {
+		name = "Iron resolve",
+		icon = "shield",
+		max = 1,
+		effect = { ability = "hold_the_line" },
+		desc = "the hero gains the Hold the line ability.",
+	},
+	"banner_of_war": {
+		name = "Banner of war",
+		icon = "banner",
+		max = 3,
+		effect = { army_morale = 0.15 },
+		desc = "his troops lose 15 % less morale.",
+	},
+	"forced_march": {
+		name = "Forced march",
+		icon = "boots",
+		max = 3,
+		effect = { points = 2 },
+		desc = "his army gains 2 movement points a turn.",
+	},
+	"scout_eyes": {
+		name = "Scout's eyes",
+		icon = "eye",
+		max = 2,
+		effect = { sight = 2 },
+		desc = "his army sees 2 cells farther.",
+	},
+	"field_rations": {
+		name = "Field rations",
+		icon = "food",
+		max = 3,
+		effect = { upkeep = 0.1 },
+		desc = "his army costs 10 % less upkeep.",
+	},
+	"plunderer": {
+		name = "Plunderer",
+		icon = "lantern",
+		max = 2,
+		effect = { loot = 0.25 },
+		desc = "camps give 25 % more gold.",
+	},
+	"grave_pact": {
+		name = "Grave pact",
+		icon = "skull",
+		max = 3,
+		effect = { army_dmg = 0.1, army_speed = 0.05 },
+		desc = "his troops deal 10 % more damage and march 5 % faster.",
+	},
+	"horn_blast": {
+		name = "Horn blast",
+		icon = "charge",
+		max = 1,
+		effect = { ability = "war_horn" },
+		desc = "the hero gains the War horn ability.",
+	},
+	"swift_march": {
+		name = "Swift march",
+		icon = "boots",
+		max = 3,
+		effect = { army_speed = 0.1 },
+		desc = "his troops march 10 % faster in battle.",
+	},
+}
+## Hero gear (phase D Part 2): six slots (Heroes.SLOTS), three items each. `slot` is where it goes, `value` its rough worth
+## (the computer swaps by it, Heroes.value), `effect` the same kinds as a skill's, `icon` an InkIcons key.
+const ITEMS := {
+	"rusted_falchion": {
+		name = "Rusted Falchion",
+		icon = "sword",
+		slot = "weapon",
+		value = 100,
+		effect = { hero_dmg = 0.1 },
+		desc = "the hero's blows deal 10 % more damage.",
+	},
+	"warden_glaive": {
+		name = "Warden's Glaive",
+		icon = "spear",
+		slot = "weapon",
+		value = 220,
+		effect = { hero_dmg = 0.2, army_dmg = 0.05 },
+		desc = "the hero's blows deal 20 % more and his troops 5 % more damage.",
+	},
+	"oathbreaker_axe": {
+		name = "Oathbreaker Axe",
+		icon = "sword",
+		slot = "weapon",
+		value = 350,
+		effect = { hero_dmg = 0.35 },
+		desc = "the hero's blows deal 35 % more damage.",
+	},
+	"boiled_leather": {
+		name = "Boiled Leather",
+		icon = "shield",
+		slot = "armour",
+		value = 120,
+		effect = { army_armour = 1 },
+		desc = "his troops wear 1 more armour in battle.",
+	},
+	"mail_brigandine": {
+		name = "Mail Brigandine",
+		icon = "shield",
+		slot = "armour",
+		value = 260,
+		effect = { army_armour = 1, hero_hp = 0.1 },
+		desc = "his troops wear 1 more armour and the hero has 10 % more health.",
+	},
+	"grave_plate": {
+		name = "Grave Plate",
+		icon = "shield",
+		slot = "armour",
+		value = 400,
+		effect = { army_armour = 2 },
+		desc = "his troops wear 2 more armour in battle.",
+	},
+	"iron_helm": {
+		name = "Iron Helm",
+		icon = "helm",
+		slot = "helmet",
+		value = 90,
+		effect = { hero_hp = 0.1 },
+		desc = "the hero has 10 % more health.",
+	},
+	"crowned_helm": {
+		name = "Crowned Helm",
+		icon = "helm",
+		slot = "helmet",
+		value = 240,
+		effect = { hero_hp = 0.15, army_morale = 0.05 },
+		desc = "the hero has 15 % more health and his troops lose 5 % less morale.",
+	},
+	"death_mask": {
+		name = "Death Mask",
+		icon = "skull",
+		slot = "helmet",
+		value = 330,
+		effect = { hero_hp = 0.25 },
+		desc = "the hero has 25 % more health.",
+	},
+	"oaken_targe": {
+		name = "Oaken Targe",
+		icon = "shield",
+		slot = "shield",
+		value = 100,
+		effect = { army_armour = 1 },
+		desc = "his troops wear 1 more armour in battle.",
+	},
+	"iron_wall": {
+		name = "Iron Wall",
+		icon = "shield",
+		slot = "shield",
+		value = 230,
+		effect = { army_armour = 1, army_morale = 0.1 },
+		desc = "his troops wear 1 more armour and lose 10 % less morale.",
+	},
+	"tower_shield": {
+		name = "Tower Shield",
+		icon = "shield",
+		slot = "shield",
+		value = 320,
+		effect = { army_armour = 2 },
+		desc = "his troops wear 2 more armour in battle.",
+	},
+	"torn_standard": {
+		name = "Torn Standard",
+		icon = "banner",
+		slot = "banner",
+		value = 110,
+		effect = { army_morale = 0.1 },
+		desc = "his troops lose 10 % less morale.",
+	},
+	"blood_banner": {
+		name = "Blood Banner",
+		icon = "banner",
+		slot = "banner",
+		value = 250,
+		effect = { army_morale = 0.15, army_dmg = 0.05 },
+		desc = "his troops lose 15 % less morale and deal 5 % more damage.",
+	},
+	"ashen_banner": {
+		name = "Ashen Banner",
+		icon = "banner",
+		slot = "banner",
+		value = 360,
+		effect = { army_morale = 0.2, hero_dmg = 0.1 },
+		desc = "his troops lose 20 % less morale and the hero's blows deal 10 % more damage.",
+	},
+	"bone_charm": {
+		name = "Bone Charm",
+		icon = "candle",
+		slot = "trinket",
+		value = 80,
+		effect = { upkeep = 0.1 },
+		desc = "his army costs 10 % less upkeep.",
+	},
+	"lodestone": {
+		name = "Lodestone",
+		icon = "lantern",
+		slot = "trinket",
+		value = 200,
+		effect = { points = 1 },
+		desc = "his army gains 1 movement point a turn.",
+	},
+	"raven_eye": {
+		name = "Raven Eye",
+		icon = "eye",
+		slot = "trinket",
+		value = 300,
+		effect = { sight = 2, loot = 0.2 },
+		desc = "his army sees 2 cells farther and camps give 20 % more gold.",
 	},
 }
 
@@ -1800,6 +2135,12 @@ const SPELLS := {
 		desc = "once per battle, with a foe within 60 m, binds one Bound Horror within 3 m of the caster: a huge demon whose blows hit up to 3 foes.",
 	},
 }
+
+
+## The model key unit `key` is drawn with: its block's `model` (a hero type shares an existing model until Task 6 builds
+## its own), else the key itself (view/unit_renderer.gd, view/map_view.gd, tests).
+static func model_of(key: String) -> String:
+	return UNITS.get(key, { }).get("model", key)
 
 
 ## The ABILITIES blocks of unit block `key`, in the order its `abilities` lists them (none for a troop).

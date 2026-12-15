@@ -104,6 +104,11 @@ var _gar_strip: HFlowContainer
 var _army_strip: HFlowContainer
 var _army_head: Label
 var _raise: Button # the "Raise an army" plate beside the army heading
+var _hire: Control # the hire panel: 2-3 hero cards to choose from when raising an army (phase D Part 2 Task 7)
+var _hire_row: HFlowContainer
+var _hire_title: Label
+var _hire_cards := { } # hero type key to its Button
+var _hire_offer: Array[String] = []
 var _picker: OptionButton # which own army the strip shows, when several stand here
 var _army_pick := -1 # the army id the picker chose (-1: the first one here)
 
@@ -318,6 +323,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if e.is_action_pressed(&"campaign_help", false):
 		_help.open()
+	elif _hire != null and _hire.visible and (
+		e.is_action_pressed(&"ui_cancel", false) or e.is_action_pressed(&"pause", false)
+	):
+		close_hire()
 	elif e.is_action_pressed(&"ui_cancel", false) or e.is_action_pressed(&"pause", false):
 		if panel_open:
 			close_panel()
@@ -435,6 +444,7 @@ func _build() -> void:
 	_top = _layer(_draw_top)
 	_build_side()
 	_build_panel()
+	_build_hire()
 	_confirm = ConfirmDialog.new()
 	_confirm.opened.connect(_set_plan_focus.bind(false))
 	_confirm.closed.connect(_confirm_closed)
@@ -1180,12 +1190,107 @@ func _card_pressed(rid: int, garrison: bool, card: UnitCard) -> void:
 
 
 func _raise_pressed() -> void:
-	var id := c.raise_army(city)
+	if c.can_raise_army(city) != "":
+		say("Raise an army: %s" % c.can_raise_army(city))
+		refresh()
+		return
+	open_hire()
+
+
+## The hire panel (phase D Part 2 Task 7): the 2-3 hero types Campaign.hire_offer offers this city this turn (stable within
+## the turn, so reopening shows the same offer), each a card with the type's icon, name and starting numbers.
+func _build_hire() -> void:
+	_hire = ColorRect.new()
+	(_hire as ColorRect).color = Color(0, 0, 0, 0.78)
+	_hire.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hire.visible = false
+	add_child(_hire)
+	var centre := CenterContainer.new()
+	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hire.add_child(centre)
+	var p := PanelContainer.new()
+	centre.add_child(p)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	p.add_child(box)
+	_hire_title = UiTheme.heading(box, "")
+	_hire_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hire_row = HFlowContainer.new()
+	_hire_row.add_theme_constant_override("h_separation", 14)
+	_hire_row.add_theme_constant_override("v_separation", 14)
+	_hire_row.custom_minimum_size.x = 3 * 300.0 + 2 * 14.0 # three cards side by side
+	_hire_row.alignment = FlowContainer.ALIGNMENT_CENTER
+	box.add_child(_hire_row)
+	var cancel := UiTheme.button(box, "Cancel", Vector2(0, 48))
+	cancel.pressed.connect(close_hire)
+
+
+func open_hire() -> void:
+	_hire_offer = c.hire_offer(city)
+	if _hire_offer.is_empty():
+		say("Raise an army: %s" % c.can_raise_army(city))
+		refresh()
+		return
+	_fill_hire()
+	_hire.visible = true
+	if not _hire_cards.is_empty():
+		(_hire_cards.values()[0] as Button).grab_focus()
+
+
+func close_hire() -> void:
+	if _hire != null:
+		_hire.visible = false
+
+
+func hire_panel_open() -> bool:
+	return _hire != null and _hire.visible
+
+
+## The hero types the panel offers now (empty until open_hire).
+func hire_offer() -> Array[String]:
+	return _hire_offer.duplicate()
+
+
+## The card of hero type `key` (null when the panel shows none).
+func hire_card(key: String) -> Button:
+	return _hire_cards.get(key)
+
+
+func _fill_hire() -> void:
+	_hire_cards.clear()
+	for ch in _hire_row.get_children():
+		_hire_row.remove_child(ch)
+		ch.queue_free()
+	_hire_title.text = "Raise an army: choose a hero (%d gold)" % CampaignData.CAPTAIN_COST
+	for type: String in _hire_offer:
+		var card := VBoxContainer.new()
+		card.add_theme_constant_override("separation", 4)
+		_hire_row.add_child(card)
+		var sym := Ink.Symbol.new(String(GameData.UNITS[type].get("icon", "banner")), Ink.INK, 48.0)
+		sym.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		card.add_child(sym)
+		var words: String = HeroPanel.start_text(type)
+		var b := UiTheme.button(card, "%s\n%s" % [GameData.UNITS[type].name, words], Vector2(300, 150))
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.tooltip_text = "%s: %s. Raises an army here for %d gold." % [
+			GameData.UNITS[type].name,
+			words,
+			CampaignData.CAPTAIN_COST,
+		]
+		b.pressed.connect(_hire_pick.bind(type))
+		_hire_cards[type] = b
+
+
+## Picks the hero type: the army is raised with that champion (Campaign.raise_army), or the reason is said.
+func _hire_pick(type: String) -> void:
+	var id := c.raise_army(city, type)
 	if id >= 0:
 		_army_pick = id
 		say("%s raises an army here." % c.army_name(id))
 	else:
 		say("Raise an army: %s" % c.can_raise_army(city))
+	close_hire()
 	refresh()
 
 
