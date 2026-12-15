@@ -1670,6 +1670,7 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 				name = "Camp" if camp else faction_name(p.faction), # as on the map: a rival's own, "Unclaimed" for no faction
 				colour = CampaignData.CAMP_COLOUR if camp else faction_colour(p.faction),
 				controller = "ai" if camp else ("human" if is_human(p.faction) else "ai"),
+				ai_level = CampaignData.ai_level(state), # the campaign's difficulty, the computer's knobs in battle
 				hero = p.hero,
 				units = Regiments.counts(regs),
 				regiments = regs, # with the campaign ids: the losses come back per regiment (apply_result)

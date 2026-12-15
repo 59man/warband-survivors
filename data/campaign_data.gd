@@ -624,11 +624,64 @@ const AI := {
 	},
 }
 
-## The difficulty levels (phase 8 Part 1 Task 2, design B): `name` for the screen. Difficulty changes only the
-## computer's decisions, never gold, income, troops, sight or knowledge (owner); `CampaignState.difficulty` names a key
-## of this table and Task 3 adds the knobs each level runs (the AI reads them).
+## The difficulty levels (phase 8 Part 1, design B): `name` for the screen and the decision knobs each level runs
+## (CampaignData.ai_level; the campaign AI, CampaignAI, and the battle AI, SideAI). Difficulty changes only the
+## computer's decisions, never gold, income, troops, sight or knowledge (owner): no knob here names a resource, and a
+## test keeps that true. Normal is the computer's today, its every knob read from the current AI constants so its code
+## path is the one that ran before this table; a knob that is false or 0 at a level leaves today's code path untouched.
+## `attack_odds`: odds the campaign AI needs to attack (easy attacks at 0.8 x normal, a lower bar: at worse odds).
+## `camp_raids`: whether it raids seen camps (easy false). `flank`: the battle AI's flank plan (easy false).
+## `gather`: wait for a second army before a target stronger than one army (hard). `defend`: send the nearest army home
+## when a known foe can reach an own town next turn (hard). `reserve`: share of front bands held behind the line in a
+## field battle (hard 0.15). `focus`: every band the battle AI aims at shares one target (hard). `fit_skills`: skill and
+## item picks weighted by the army's needs, not only the hero type (hard). `retreat_hero`: a hero of level 3 or higher
+## refuses an attack under these odds (hard 1.2; 0 keeps today's charge).
 const AI_LEVELS := {
-	easy = { name = "Easy" },
-	normal = { name = "Normal" },
-	hard = { name = "Hard" },
+	easy = {
+		name = "Easy",
+		attack_odds = AI.attack_odds * 0.8,
+		camp_raids = false,
+		flank = false,
+		gather = false,
+		defend = false,
+		reserve = 0.0,
+		focus = false,
+		fit_skills = false,
+		retreat_hero = 0.0,
+	},
+	normal = {
+		name = "Normal",
+		attack_odds = AI.attack_odds,
+		camp_raids = true,
+		flank = true,
+		gather = false,
+		defend = false,
+		reserve = 0.0,
+		focus = false,
+		fit_skills = false,
+		retreat_hero = 0.0,
+	},
+	hard = {
+		name = "Hard",
+		attack_odds = AI.attack_odds,
+		camp_raids = true,
+		flank = true,
+		gather = true,
+		defend = true,
+		reserve = 0.15,
+		focus = true,
+		fit_skills = true,
+		retreat_hero = 1.2,
+	},
 }
+
+
+## The decision knobs of a difficulty level (CampaignData.AI_LEVELS), for a CampaignState (its `difficulty`) or the
+## level key itself. An unknown key (or a state with a stale one) reads as normal, so a battle or a turn always has knobs.
+static func ai_level(state_or_level) -> Dictionary:
+	var level := ""
+	if state_or_level is String or state_or_level is StringName:
+		level = String(state_or_level)
+	elif state_or_level != null:
+		level = String(state_or_level.difficulty)
+	return AI_LEVELS.get(level, AI_LEVELS.normal)

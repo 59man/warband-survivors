@@ -2193,6 +2193,7 @@ const AI_RANGED_BEHIND := 6.0 # metres the ranged group stands behind the infant
 const AI_MAGE_BEHIND := 4.0 # metres mages stand behind the ranged (CLASSES.mage.behind)
 const AI_SIEGE_BEHIND := 12.0 # metres engines stand behind the ranged (CLASSES.siege.behind)
 const AI_WING_BEHIND := 10.0 # metres the cavalry's two wings stand behind the line's front when no wing point is free
+const AI_RESERVE_BEHIND := 25.0 # metres a hard side's reserve bands hold behind the line (SideAI._field, AI_LEVELS.reserve)
 const AI_ADVANCE_STEP := 8.0 # metres the infantry's anchor moves towards the foe each second while advancing
 const AI_CHARGE_RANGE := 30.0 # an advancing side's infantry charge once its nearest foe is this close (the run-up)
 const AI_HILL_REACH := 90.0 # a hill this near the side's centre (and nearer to it than to the foe) is good ground

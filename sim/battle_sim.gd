@@ -239,6 +239,7 @@ func _init(setup: BattleSetup) -> void:
 		s.index = i
 		s.faction = d.get("faction", "")
 		s.controller = d.get("controller", "ai")
+		s.ai_level = d.get("ai_level", { })
 		s.title = d.get("name", "")
 		s.colour = d.get("colour", Color(0, 0, 0, 0))
 		s.smithy = d.get("smithy", 0)

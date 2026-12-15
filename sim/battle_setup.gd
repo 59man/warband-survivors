@@ -6,8 +6,9 @@ extends RefCounted
 ## Part 2 Task 3: {hero_hp, hero_dmg, army_dmg, army_armour, army_speed, army_morale}) and abilities (Array[String]: the hero
 ## type's plus its skills' ABILITIES keys, BattleSim.use_ability); optional name and colour: what the side is called and
 ## drawn as when it is not its faction kind's (a campaign rival, an unclaimed city), absent in presets and quick battles;
-## optional regiments: [{key, men, id}] (phase E; id the campaign regiment's, -1 none), used while they hold the men of
-## `units` (regiments_of); without them the sim cuts `units` with Regiments.from_counts}.
+## optional ai_level (the CampaignData.AI_LEVELS knobs the side's computer decides at, phase 8 Part 1 Task 3; absent
+## reads as normal, SideAI.knobs); optional regiments: [{key, men, id}] (phase E; id the campaign regiment's, -1 none),
+## used while they hold the men of `units` (regiments_of); without them the sim cuts `units` with Regiments.from_counts}.
 ## waves: {side, at_time, units (key to count), from_angle; regiments as a side's, set by scale_units}.
 ## blocks: {rect: Rect2, piece: String}, ground nobody enters (walls, gate, buildings); piece names a kit model for the view.
 
