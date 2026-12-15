@@ -855,7 +855,7 @@ const UNITS := {
 		breaks = "crumble",
 	},
 	# The Beasts (The Briarhorn Kin, phase 7 Ruling 1b): no mages, no siege. Quick battles only until phase 8 (FACTIONS.beasts
-	# campaign = false); their `recruit` buildings are stand-ins until phase 8 gives them their own.
+	# campaign = false); their `recruit` buildings are the camp's own (phase 8 Part 3: pens, run).
 	"brute": {
 		name = "Tusk Brute",
 		icon = "boar_plain",
@@ -871,7 +871,7 @@ const UNITS := {
 		upkeep = 1.0,
 		radius = 0.5,
 		cost = 25,
-		recruit = { building = "barracks", level = 1 },
+		recruit = { building = "pens", level = 1 },
 		up = 35,
 		next = ["gorehorn", "bramblehide"],
 		charge = 1.5, # Ruling 1b 1.8: 120 brutes beat 150 recruits (the same gold) 4/4 losing 1 %; 1.5: 2/4 (Task 13)
@@ -935,7 +935,7 @@ const UNITS := {
 		food = 4.0,
 		radius = 1.2, # the crowd grid's largest (BattleSim.CELL = 2 x it, as the ram's); the model is about 5 m tall
 		cost = 300,
-		recruit = { building = "barracks", level = 3 },
+		recruit = { building = "pens", level = 3 },
 		batch = 1,
 		charge = 2.5,
 		morale = 70.0,
@@ -958,7 +958,7 @@ const UNITS := {
 		upkeep = 1.8,
 		radius = 0.5,
 		cost = 45,
-		recruit = { building = "stable", level = 2 },
+		recruit = { building = "run", level = 2 },
 		up = 60,
 		next = ["centaur_lancer", "centaur_bow"],
 		morale = 40.0,
@@ -1039,7 +1039,7 @@ const UNITS := {
 		upkeep = 0.5,
 		radius = 0.4,
 		cost = 12,
-		recruit = { building = "barracks", level = 1 },
+		recruit = { building = "pens", level = 1 },
 		charge = 1.6,
 		morale = 30.0,
 	},
@@ -1061,7 +1061,7 @@ const UNITS := {
 		upkeep = 2.8,
 		radius = 0.45,
 		cost = 70,
-		recruit = { building = "barracks", level = 2 },
+		recruit = { building = "pens", level = 2 },
 		batch = 2,
 		morale = 45.0,
 	},

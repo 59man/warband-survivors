@@ -201,3 +201,56 @@ new troops), `test_campaign_ai` (the Dead's siege workshop is now level 2 for th
 the sanctum/workshop case read level 2). `test_upkeep` needed no change once `bone_catapult.upkeep` was set to the generic
 engine 15 (the Dead pay no upkeep at all; the number is only for the stat panel and the test).
 
+## Part 3 Task 1: the horde camp (the Beasts' campaign economy)
+
+The plan file the task names, `docs/plans/phase-8-part3-beasts.md`, does not exist in the tree (only `phase-8-part1-framework.md`
+and `phase-8-part2-dead.md` do); the task text was the spec. Its Global Constraints (Part 1's: no faction-key branch outside
+`data/`, numbers in `data/`, one turn loop) and Review Focus 1 were followed.
+
+The rules are data switches, as the plan asks. `CampaignData.ECONOMY.beasts = { food = false, horde = true, meat = true }`
+(`horde` = the faction holds no towns and each army carries a camp; `meat` is its second store, read by Part 3's later
+tasks; `food = false` means it eats no bread, so nothing starves it). `CampaignData.FACTION_BUILDINGS.beasts` is the camp
+set: `den` (the core, `core = true`, a Keep's role, levels 1-3), `pens` (a Barracks' role, `promotes = true`, hires the
+brute/war_hound/horn_caller and the colossus, and promotes), `run` (a Stable's role, the centaurs), `stone_pit` (a Siege
+workshop's role, the rock thrower of Task 2) and `totem` (a Smithy's role, `armour`); every base building a camp does not
+use (keep, barracks, stable, workshop, smithy, market, farm, wall, towers, range, sanctum) is removed, so
+`buildings_of("beasts")` is the camp alone. `CampaignData.HOME.beasts` has `town = false` (Campaign.setup gives such a
+faction its army and no town), an army (`brute 60, centaur 20, war_hound 20`) and gold 300; `CAPTAIN_NAMES.beasts` names
+its leaders. `CAMP_GROWTH := 4` and `CAMP_LEVELS := [0, 20, 60]` (growth for camp level 1, 2, 3;
+`CampaignData.camp_level`). The beast troops' own `recruit` buildings moved off the stand-ins to `pens`/`run`
+(`data/game_data.gd`), the point the phase-7 comment left for phase 8.
+
+The state: an army's `camp` (`CampaignState._default_camp`) is `{level = 1, buildings = {den = 1}, growth = 0,
+encamped = false, building = {}}` for a faction whose economy has `horde`, `{}` for every other army; `from_dict` fills a
+missing `camp`, so SAVE_VERSION stays 10 (no new save file). `Campaign` gained `is_horde(faction)`, `camp_of(army)`,
+`encamp(army)` (an order: it ends the army's movement, `points = 0`, and sets `camp.encamped`; a march in `_walk` breaks
+it), `can_recruit_camp`/`recruit_camp` (a full regiment joins the army, paid in gold as a town recruit; the camp must be
+encamped, its building stand, the army have room under `ARMY_LIMIT` and the gold be there), and
+`can_build_camp`/`start_build_camp` (one building at a time, turns counted only while encamped: `_new_round` grows every
+encamped camp by `CAMP_GROWTH`, recomputes its level, and advances its building; the Den, the `core`, may be raised to the
+camp's level, every other building to the Den's level). `_hires` was factored into `_hires_in(kind, buildings, key)` so a
+town and a camp share it. `_check_over`: a faction with no town lives while any of its armies stands (Review Focus 1) and
+is out only when its last army is; the win is now the last faction alive (a horde wins as the last one standing), so a
+horde that owns no town does not hand the Humans an instant win at setup. A person's horde with no home town is out when
+its last army is, its winner the largest survivor (`_strongest`).
+
+Files beyond the task's list, each needed so a data change does not break an old case: `tests/test_recruit_buildings.gd`
+(`test_every_hired_unit_names_its_building` reads the faction's own set now, not `CampaignData.BUILDINGS`: the camp
+buildings are not in the base set), `game/presets.gd` and `game/army_builder.gd` (a quick battle can put the Beasts in the
+defender's seat at a siege, and they have no `wall`/`towers` now: the town is dropped to no wall and their price is 0,
+rather than a missing-block error).
+
+Not this task, deferred: `FACTIONS.beasts.heroes` stays empty and `campaign = false` stays, so the three hero blocks
+(`brood_chief`, `stone_seer`, `howl_mother`) and their models are not added here: adding them would break
+`test_unit_models.test_beasts_models_exist` (it counts exactly ten Beasts types and every hero needs its own `_ss.glb`)
+and `test_army_builder` ("the Beasts offer no hero type"), both wired in Task 4 with the models. The Beast `meat` store,
+raiding and burning are later Part 3 tasks; the `meat` switch is data only for now.
+
+Focused tests, each in its own run, all failed=0: `--only=horde` (new file, 8 cases: the switches and the camp set, a
+horde starts with armies only and a camp, `encamp` ends movement and a march breaks it, a camp recruits only encamped and
+at a standing building, the camp grows `CAMP_GROWTH` a turn and levels at `CAMP_LEVELS`, a horde lives while an army
+lives and is out with none, a Humans campaign gives no army a camp), `--only=campaign` 189, `--only=setup` 5,
+`--only=save` 6, plus the files the extra edits touch: `--only=recruit_buildings` 10, `--only=army_builder` 17,
+`--only=beasts` 8, `--only=faction_buildings` 4. No scripted campaign was run (the beast AI reads no horde yet: Part 5);
+the camps are exercised through the API and the round change.
+

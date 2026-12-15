@@ -26,6 +26,11 @@ const BONES_PER_MAN := 0.5 # bones a bones faction takes from each fall
 const START_BONES := 400 # bones a bones faction starts a campaign with (CampaignData.start_bones): three Ghoul regiments
 const CITY_BONES := 20 # bones every city of a bones faction gives each round before its graveyard (its own dead; without it
 # a Dead faction that has not fought yet could never hire: a Ghoul regiment costs 120 bones)
+## The Beasts' horde camp (phase 8 Part 3 Task 1): an army that encamps carries a camp whose buildings, recruits and growth
+## stand in for a town. CAMP_GROWTH growth a turn the army stays encamped; CAMP_LEVELS[i] the growth at which the camp
+## reaches level i + 1 (so its Den, the core building, may be raised: Campaign.can_build_camp). First guesses, Ruling 6.
+const CAMP_GROWTH := 4
+const CAMP_LEVELS := [0, 20, 60]
 const ARMY_POINTS := 8.0 # movement points per turn (CampaignData.MAP_TERRAIN costs)
 ## Armies within this Chebyshev distance of either fighter join its side of a field battle (Campaign._joiners).
 const JOIN_REACH := 2
@@ -66,6 +71,16 @@ const CAPTAIN_NAMES := {
 		"The Rot Abbot",
 		"Gallow Kess",
 		"The Hollow Reeve",
+	],
+	"beasts": [
+		"Gorehoof",
+		"Bramblejaw",
+		"Old Tusk",
+		"Thornmaw",
+		"Snarltusk",
+		"Hollowhorn",
+		"Runebark",
+		"Bloodmane",
 	],
 }
 ## Heroes and their gear (phase D Part 2). HERO_XP[i]: experience to reach level i + 1, so the first at 0 and the level
@@ -349,6 +364,65 @@ static var FACTION_BUILDINGS := {
 		},
 		"farm": { removed = true }, # the Dead eat nothing: binding, not food, caps them
 	},
+	# The Beasts hold no towns (design D): every army carries its own camp, and its buildings are the Beasts' own set,
+	# laid over the base one. `den` is the camp's core (a Keep's role: it caps the others, its levels gated by the camp's
+	# growth); `pens` hires and promotes the troops (a Barracks' role, the faction's `promotes` building); `run`, `stone_pit`
+	# and `totem` are the stable, siege workshop and armour roles. Every base building a camp does not use is removed, so a
+	# camp offers only these.
+	"beasts": {
+		"den": {
+			name = "Den",
+			place = false,
+			core = true, # the camp's core building (the Keep's role): Campaign.can_build_camp
+			levels = [
+				{ cost = 0, turns = 0, effect = "Other camp buildings up to level {level}" },
+				{ cost = 300, turns = 3, effect = "Other camp buildings up to level {level}" },
+				{ cost = 600, turns = 4, effect = "Other camp buildings up to level {level}" },
+			],
+		},
+		"pens": {
+			name = "Pens",
+			promotes = true, # the camp building whose level is the tier a promotion needs (Campaign.promote)
+			levels = [
+				{ cost = 150, turns = 2, effect = "Hire basic troops" },
+				{ cost = 300, turns = 3, effect = "Promote troops to the next type" },
+				{ cost = 500, turns = 4, effect = "Promote to veteran troops" },
+			],
+		},
+		"run": {
+			name = "Run",
+			levels = [
+				{ cost = 150, turns = 2, effect = "Stalls for the centaurs" },
+				{ cost = 300, turns = 3, effect = "Hire the centaurs" },
+			],
+		},
+		"stone_pit": {
+			name = "Stone Pit",
+			levels = [
+				{ cost = 200, turns = 3, effect = "Hurlers and battering beasts" },
+				{ cost = 400, turns = 3, effect = "Build the rock thrower" },
+			],
+		},
+		"totem": {
+			name = "Totem",
+			armour = [0, 1, 2],
+			levels = [
+				{ cost = 200, turns = 3, effect = "+{armour} armour for all troops" },
+				{ cost = 400, turns = 4, effect = "+{armour} armour for all troops" },
+			],
+		},
+		"keep": { removed = true },
+		"barracks": { removed = true },
+		"stable": { removed = true },
+		"workshop": { removed = true },
+		"smithy": { removed = true },
+		"market": { removed = true },
+		"farm": { removed = true },
+		"wall": { removed = true },
+		"towers": { removed = true },
+		"range": { removed = true },
+		"sanctum": { removed = true },
+	},
 }
 static var _buildings_cache := { }
 
@@ -382,6 +456,16 @@ static func promotes_key(kind: String) -> String:
 	var set := buildings_of(kind)
 	for k: String in set:
 		if set[k].get("promotes", false):
+			return k
+	return ""
+
+
+## The key in `kind`'s set whose block marks `core = true` (a horde camp's Den, the building its other buildings may not
+## outgrow: Campaign.can_build_camp), "" when its set has none. Nothing names the key (data, phase 8 Part 3).
+static func camp_core(kind: String) -> String:
+	var set := buildings_of(kind)
+	for k: String in set:
+		if set[k].get("core", false):
 			return k
 	return ""
 
@@ -421,7 +505,8 @@ static func _at(values: Array, level: int) -> int:
 ## Per-faction economy switches (phase 8 Part 1). `economy` gives the Humans' block (gold and food) for a kind with none.
 ## Each rule is one function any faction's block may name: `food` = the food-support rule (farms and upkeep), `upkeep` =
 ## troops pay gold upkeep and desert when it cannot be paid, `bones` = bones from the fallen and from graveyards (a troop's
-## `bones` price, Campaign.bone_price), `binding` = the faction's men are capped by its buildings' `binding` lists.
+## `bones` price, Campaign.bone_price), `binding` = the faction's men are capped by its buildings' `binding` lists,
+## `horde` = the faction holds no towns and its armies carry a camp (phase 8 Part 3), `meat` = it raided and eats meat.
 const ECONOMY := {
 	"dead": {
 		food = false,
@@ -429,7 +514,22 @@ const ECONOMY := {
 		bones = true,
 		binding = true,
 	},
+	"beasts": {
+		food = false, # a horde eats free in foe land and from its meat elsewhere, never from a town (design D)
+		horde = true, # no towns: every army carries its own camp (Campaign.is_horde, encamp, recruit_camp)
+		meat = true, # its second store, taken by raiding and burning (phase 8 Part 3, later tasks)
+	},
 }
+
+
+## The camp level a growth total has reached: CAMP_LEVELS[i] is the growth for level i + 1, so level 1 at 0. Phase 8
+## Part 3 Task 1.
+static func camp_level(growth: int) -> int:
+	var lvl := 1
+	for i in CAMP_LEVELS.size():
+		if growth >= CAMP_LEVELS[i]:
+			lvl = i + 1
+	return lvl
 
 
 ## The bones a faction of `kind` starts a campaign with: START_BONES for a faction whose economy runs on bones, else 0.
@@ -551,7 +651,8 @@ const NEUTRAL_BUILDINGS := { keep = 1, barracks = 0, market = 0, wall = 0 }
 const NEUTRAL_KEY := "neutral"
 const UNOWNED := Color("#6b6a5c") # the colour of a city and a side that no faction holds
 ## What a faction of each kind starts a generated campaign with (Ruling 9): gold, its home town's buildings and garrison, and
-## its one army (with the kind's hero, else a captain from CAPTAIN_NAMES). Rivals of a kind start as the kind does.
+## its one army (with the kind's hero, else a captain from CAPTAIN_NAMES). Rivals of a kind start as the kind does. `town`
+## false: the faction holds no town (the Beasts' horde, phase 8 Part 3): Campaign.setup gives it its army alone.
 const HOME := {
 	"humans": {
 		gold = 400,
@@ -564,6 +665,11 @@ const HOME := {
 		buildings = { keep = 2, barracks = 2, range = 1, stable = 2, market = 1, wall = 1 },
 		garrison = { swarm = 300, shooter = 30, charger = 20 },
 		army = { swarm = 300, shooter = 30, charger = 20 },
+	},
+	"beasts": {
+		gold = 300,
+		town = false, # a horde: no town, no garrison, one army that carries its camp (phase 8 Part 3)
+		army = { brute = 60, centaur = 20, war_hound = 20 },
 	},
 }
 
