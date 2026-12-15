@@ -70,7 +70,7 @@ const UNITS := {
 		faction = "dead",
 		cls = "hero",
 		undead = true, # immune to fear (phase 8 Part 2)
-		fear = 1.5, # a Dead hero's aura: morale a second off each foe band near him
+		fear = 0.25, # a Dead hero's aura: morale a second off each foe band near him
 		raise = { radius = 15.0, max = 30 }, # the fallen near him rise as his side's raise_key
 		abilities = ["war_horn"],
 		start = { hero_hp = 0.2 },
@@ -88,7 +88,7 @@ const UNITS := {
 		faction = "dead",
 		cls = "hero",
 		undead = true, # immune to fear (phase 8 Part 2)
-		fear = 1.5, # a Dead hero's aura: morale a second off each foe band near him
+		fear = 0.25, # a Dead hero's aura: morale a second off each foe band near him
 		raise = { radius = 15.0, max = 30 }, # the fallen near him rise as his side's raise_key
 		abilities = [],
 		start = { army_speed = 0.1 },
@@ -106,7 +106,7 @@ const UNITS := {
 		faction = "dead",
 		cls = "hero",
 		undead = true, # immune to fear (phase 8 Part 2)
-		fear = 1.5, # a Dead hero's aura: morale a second off each foe band near him
+		fear = 0.25, # a Dead hero's aura: morale a second off each foe band near him
 		raise = { radius = 15.0, max = 30 }, # the fallen near him rise as his side's raise_key
 		abilities = ["hold_the_line"],
 		start = { army_armour = 1 },
@@ -373,7 +373,7 @@ const UNITS := {
 		cls = "inf",
 		sub = "swarm",
 		undead = true, # immune to fear (phase 8 Part 2)
-		fear = 1.5, # a Dead band's aura: morale a second off each foe band near it
+		fear = 0.25, # a Dead band's aura: morale a second off each foe band near it
 		tier = 1,
 		regiment = 120, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		hp = 18.0,
@@ -449,7 +449,7 @@ const UNITS := {
 		cls = "inf",
 		sub = "sword",
 		undead = true, # immune to fear (phase 8 Part 2)
-		fear = 1.5, # a Dead band's aura: morale a second off each foe band near it
+		fear = 0.25, # a Dead band's aura: morale a second off each foe band near it
 		tier = 2,
 		bones = 2,
 		shield = true,
@@ -527,7 +527,7 @@ const UNITS := {
 		cls = "inf",
 		sub = "spear",
 		undead = true, # immune to fear (phase 8 Part 2)
-		fear = 1.5, # a Dead band's aura: morale a second off each foe band near it
+		fear = 0.25, # a Dead band's aura: morale a second off each foe band near it
 		tier = 2,
 		bones = 2,
 		brace = true,
@@ -551,7 +551,7 @@ const UNITS := {
 		cls = "inf",
 		sub = "sword",
 		undead = true, # immune to fear (phase 8 Part 2)
-		fear = 1.5, # a Dead band's aura: morale a second off each foe band near it
+		fear = 0.25, # a Dead band's aura: morale a second off each foe band near it
 		tier = 3,
 		regiment = 40, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		bones = 4,
