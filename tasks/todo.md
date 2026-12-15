@@ -6,14 +6,13 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 ## Handoff (updated after every task; owner says just "continue" in a new session)
 - **NOW (2026-12-15, latest):** phase D2 MERGED to main (`0cc74a2`, selfcheck 1454/0); owner task 34 added.
   Phase 8 (owner auto-approved; answers/design/plans Parts 1-5 all in `docs/plans/phase-8-*.md` on main):
-  - `phase-8` branch = Part 1 (Tasks 1-4) DONE: selfcheck 1473/0 exit 0, docs `1c07bbc`.
-  - `p8-2t1` = Part 2 Task 1 bones + fixes + review fix round `03e554b` (refill pays bones under binding; Dead never
-    starve; `Campaign._take_city` drops buildings the new owner lacks; gathered armies go on; promotes_key in UI).
-  - `p8-2t2` = p8-2t1 + Task 2 fear/raised fallen (`ed82dc7`, merged `7d1f3e8`). Full selfcheck
-    `.claude/worktrees/p8-2t2/build/sc_p8p2.log` running. On exit 0: merge p8-2t2 into phase-8.
-  - `p8-2t3` (from p8-2t2) = Task 3 Dead roster + models: OpenCode running.
-  - NEXT: Task 4 (docs, tuning: a Rot Cantor stands ~28 m back so its 15 m raise radius rarely reaches; roster seed 1
-    now a Dead win), then Parts 3 (Beasts horde), 4 (Cult), 5 (town kits + smarter AI).
+  - `phase-8` branch = Part 1 (done, selfcheck 1473/0) + Part 2 Tasks 1-3 merged (`c4cb931`: bones/binding, fear,
+    raised fallen, Dead tier 3 + second promotions + Bone Catapult + 7 models) + docs `041ccaa` + `0e1e081` (every Dead
+    city 20 bones a turn, start 400: bot-played Dead recruited 0 before, a Ghoul regiment costs 120 bones).
+  - Part 2 Task 4 in progress: 18 scripted campaigns (bot = dead / humans, 3 sizes x 3 seeds) running; then
+    auto-resolve shards + report (AUTO_ROSTER not worse), decisions.md "Phase 8 Part 2: the Dead", full selfcheck.
+    Open tuning: Rot Cantor stands ~28 m back, its 15 m raise radius rarely reaches.
+  - NEXT after Part 2: Parts 3 (Beasts horde), 4 (Cult), 5 (town kits + smarter AI).
 - Owner's own tasks (play, listen, decide) live in `docs/user_task.md`: he ticks them and writes comments there. Read
   it first every session; add a new owner task there, never tick one for him. Once his comments are clear, move the
   task (comments verbatim + where they went) to `docs/user_task_finished.md` and keep only open tasks.
