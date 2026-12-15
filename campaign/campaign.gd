@@ -147,6 +147,20 @@ func is_human(faction: int) -> bool:
 	return faction >= 0 and state.factions[faction].controller == "human"
 
 
+## City `city` passes to `faction`: the buildings its new owner's set lacks (a Dead graveyard, a Humans farm) are torn
+## down with their places, so no ghost building holds a place (phase 8 Part 2 review).
+func _take_city(city: int, faction: int) -> void:
+	var c: Dictionary = state.cities[city]
+	c.owner = faction
+	var set := CampaignData.buildings_of(faction_kind(faction))
+	for key: String in c.buildings.keys():
+		if not set.has(key):
+			c.buildings.erase(key)
+			c.get("slots", { }).erase(key)
+	if not c.building.is_empty() and not set.has(String(c.building.get("key", ""))):
+		c.building = { }
+
+
 ## The faction kind of the city's owner: the key its building set and economy come from ("" for a town nobody holds,
 ## which uses the base set). Phase 8 Part 1.
 func kind_of(city: int) -> String:
@@ -619,7 +633,8 @@ func _own_troop(faction: int, key: String) -> bool:
 
 
 ## Each regiment of `faction` below full that stands in one of its cities where its key is hired gains
-## ceil(full x REFILL_SHARE) men, capped at full, at the hire price per man while gold lasts; none in a besieged city.
+## ceil(full x REFILL_SHARE) men, capped at full, at the hire price per man while gold lasts (a bones faction also pays
+## bones a man and stays under its binding cap); none in a besieged city.
 ## Regiment id order.
 func refill(faction: int) -> void:
 	var homes: Array = []
@@ -645,9 +660,16 @@ func refill(faction: int) -> void:
 		var want := mini(ceili(full * CampaignData.REFILL_SHARE), full - reg.men)
 		var price: int = GameData.UNITS[reg.key].cost
 		var men := mini(want, state.factions[faction].gold / price) if price > 0 else want
+		var bone: int = int(GameData.UNITS[reg.key].get("bones", 0))
+		if CampaignData.economy(faction_kind(faction)).get("bones", false): # bones and the binding cap, as a hire
+			if bone > 0:
+				men = mini(men, bones(faction) / bone)
+			men = mini(men, binding(faction) - bound(faction))
 		if men <= 0:
 			continue
 		state.factions[faction].gold -= men * price
+		if CampaignData.economy(faction_kind(faction)).get("bones", false):
+			state.factions[faction].bones = bones(faction) - bone * men
 		reg.men += men
 
 
@@ -1222,7 +1244,7 @@ func _walk(army: int, to: Vector2i, foe: int) -> Dictionary:
 		if a.cell != from:
 			walked.append(a.cell)
 		if city >= 0 and (owner < 0 or enemy_city): # empty, so taken
-			state.cities[city].owner = a.faction
+			_take_city(city, a.faction)
 			state.cities[city].siege = { }
 			took = true
 		if a.cell != from or took:
@@ -1587,7 +1609,7 @@ func _siege_round() -> void:
 		if not defended:
 			if c.food <= 0: # the food ran out first, hunger emptied it
 				stats.starved += 1
-			c.owner = s.faction
+			_take_city(state.cities.find(c), s.faction)
 			c.siege = { }
 			_drop_sight() # a city changed hands: the viewers changed
 			continue
@@ -1602,7 +1624,9 @@ func _siege_round() -> void:
 			if a.regiments.is_empty() and a.hero == "":
 				wiped.append(id)
 		s.ladder_points += men * CampaignData.LADDER_POINTS
-		if c.food > 0:
+		if not CampaignData.economy(faction_kind(c.owner)).get("food", true):
+			pass # the town's owner eats nothing (the Dead): its siege never starves it
+		elif c.food > 0:
 			c.food -= 1
 		else:
 			var counts := Regiments.counts(c.garrison_regiments)
@@ -1727,7 +1751,10 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 		if not st.gate.is_empty():
 			st.gate.max_hp = wall_block.gate_hp[wall] * st.size
 		st.ladders = ladders(pb.city)
-		st.sides[1].hungry = c.food <= 0 and not siege_of(pb.city).is_empty()
+		st.sides[1].hungry = (
+			c.food <= 0 and not siege_of(pb.city).is_empty()
+			and CampaignData.economy(kind_of(pb.city)).get("food", true)
+		)
 	else:
 		st.sides[0].at = Vector2(0.3 * st.arena.size.x, st.arena.size.y / 2.0)
 		st.sides[1].at = Vector2(0.7 * st.arena.size.x, st.arena.size.y / 2.0)
@@ -1922,7 +1949,7 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 			CampaignData.building(kind_of(pb.city), "wall").gate_hp[ct.buildings.get("wall", 0)],
 		)
 	if taken:
-		state.cities[pb.city].owner = parts[0].faction
+		_take_city(pb.city, parts[0].faction)
 		state.cities[pb.city].siege = { }
 		_drop_sight() # a city changed hands: the viewers changed
 		for id: int in parts[0].armies:

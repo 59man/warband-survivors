@@ -186,3 +186,18 @@ func test_hard_gathers() -> void:
 		c.state.armies[c.army_index(first)].cell != c.state.cities[1].cell,
 		"and it did not go at the stronger town alone",
 	)
+
+
+## Review fix: two armies that have gathered on one cell do not keep "gathering" in place; the pair goes on.
+func test_gathered_armies_do_not_wait_on_each_other() -> void:
+	var c := _made(1)
+	c.state.difficulty = "hard"
+	c.state.armies.clear()
+	var one := { swarm = 300, shooter = 30, charger = 20 }
+	c.state.cities[1].garrison_regiments = c.state.new_regiments({ swarm = 330, shooter = 33, charger = 22 })
+	var first := c.add_army(1, 4, one)
+	var second := c.add_army(1, 4, one)
+	_reveal(c, 1)
+	var a: Dictionary = c.state.armies[c.army_index(first)]
+	T.eq(a.cell, c.state.armies[c.army_index(second)].cell, "both armies stand on one cell")
+	T.eq(CampaignAI._gather(c, a), Campaign.NO_CELL, "gathered already: no gather point")
