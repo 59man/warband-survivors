@@ -87,3 +87,63 @@ bones under it), `dead_map.png` (the same store in the map bar) and `dead_help4.
 
 Not this task, seen on the way: `tests/test_handover.gd` still asserts `CampaignData.SAVE_VERSION == 9` (line 410) where
 Part 1 raised it to 10, so `--only=handover` fails that one case on this branch (31 run, 1 failed); left as it is.
+
+## Part 2 Task 2: Fear and raising the fallen (battle)
+
+The battle rules are unit fields, as the plan asks: `undead = true` on every Dead troop (immune to fear), `fear = 1.5` on
+the Dead's infantry and its three heroes, `raise = { radius = 15.0, max = 30 }` on the Rot Cantor and the heroes, and
+`GameData.FACTIONS.dead.raise_key = "swarm"`. Numbers (`GameData.FEAR_RADIUS := 12.0`, `RAISE_DELAY := 2.0`,
+`RAISE_CHANCE := 0.5`, `RAISE_COLOUR`, `CampaignData.AUTO_RAISE_SHARE := 0.3`) are the plan's first guesses (design
+Ruling 6). `GameData.fear_immune(d)` is the shared test (undead, called troops and engines, design Ruling 5).
+
+`BattleSim._fear_step` runs on the bands' morale step (`step`, after `_morale_bands`, only when `morale_on`): every band
+with `fear` takes that much morale a second from each living foe band with a man within `FEAR_RADIUS` of one of its men,
+once a foe band however many men stand near, a hero's aura included. It is cheap: a band-centre broad pass, then the
+exact man-to-man check only for the pairs that pass (the 3000-unit step cost in `test_sim_core` stays under its 19 ms
+limit). `BattleSim._die` calls `_raise_fallen`: a living raiser of either side with room under its `raise.max` nearest the
+spot (a band, or a hero by its own id) rolls `RAISE_CHANCE` through the sim's own rng, and the man rises `RAISE_DELAY` s
+later (`_spawn_raises`, at the start of a step) as its side's `raise_key` troop, gathered per raiser into one band like
+`_spawn_summons`; a `raise` event carries the spot. A `_raisers` flag (set on any raiser's spawn) keeps `_die` free of the
+search in a battle with no raiser. `BattleResult.raised` per side counts the raised still living at the end;
+`Campaign.apply_result` adds the winner's as a new regiment of its faction's `raise_key` to its first army (the loser's are
+lost); `AutoResolve` estimates them as `min(its raisers' bands x max, fallen_foe x RAISE_CHANCE x AUTO_RAISE_SHARE)`.
+
+The view draws a short green-grey ring where a raise event fired (`BattleView._show_raise`, the `_show_spell` ring path
+factored into `_ring_at`, colour from data). The battle help's second field-rules page gained a FEAR and a RAISING
+paragraph (numbers from data, the factions that carry the fields named from `FACTIONS`, never the literal "The Dead" that
+`test_help_table` forbids). `tests/render_battle_shot.gd` gained `--raise` (a small battle with a Dead hero, the camera on
+the first raise ring): `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd --
+--out=build/shots/p8-2t2/raise.png --seconds=8 --distance=35 --raise` prints `RAISE at (164.8, 88.3) rings 1 t=9.4` and
+writes the ring (green-grey, mid-melee) to `build/shots/p8-2t2/raise.png`.
+
+### Scripted battles, before (f661cea) and after
+
+- roster: `BATTLE preset=roster winner=1 time=189.3 ... step_avg=4.05 step_max=34.36 peak_units=1001` (before:
+  `winner=0 time=274.0 step_avg=3.83 step_max=33.56 peak_units=1001`). Fear and raising make the Dead win this seed; the
+  step cost is within noise. Task 4 tunes.
+- last_stand: `BATTLE preset=last_stand winner=1 time=153.2 ... step_avg=5.75 step_max=29.43 peak_units=1401` (before:
+  `step_avg=5.72 step_max=28.41 peak_units=1401`): waves battles have no morale, so no fear, and no raiser is in the
+  preset: unchanged.
+
+Seen while making the shot (for Task 4, not tuned here): in a field battle a Rot Cantor stands about 28 m behind the line
+(`AI_MAGE_BEHIND`), so its 15 m `raise.radius` almost never reaches a fall (roster seed 1: 0 raises over 40 deaths). The
+Dead's heroes are melee and do raise; the Rot Cantor's radius or its post is the number to look at if the owner wants it
+to raise in the open.
+
+Focused tests, each in its own run, all failed=0: `--only=dead_battle` (new file, 7 cases: the fields are data and the
+immunity helper; a Ghoul band drains a foe band's morale and a Humans band does not, by the exact fear x the ten morale
+steps; a Dead band next to a Dead band takes none; a Rot Cantor raises Swarm, count > 0 and <= max, deterministic for a
+seed; a campaign win adds the raised Swarm regiment to the winner's army and the loser gains none; the setup carries the
+faction's `raise_key`), `--only=morale` 53, `--only=band_morale` 9, `--only=mages` 32, `--only=auto` 18,
+`--only=campaign` 189, `--only=help` 22, plus `--only=sim_core` 18, `--only=classes` 7, `--only=armour` 12,
+`--only=hero_bonus` 5, `--only=battle_view` 12, `--only=effects` 14, `--only=presets` 4, `--only=bones` 12,
+`--only=faction_buildings` 4, `--only=no_key_hints` 7.
+
+Two old cases changed, each with the reason in place: `test_morale.test_crumble_ends` (the Ghoul's fear now breaks its
+1-man foe before the crumble test ends, so the foe band's morale is made huge: the test is about crumble), and
+`test_sim_core.test_events_report_deaths` (a man that routs off the field has a "fled" event, not a death, so the count
+excludes `u.fled`). `test_sim_core`, `test_armour`, `test_hero_bonus` and `test_classes` keep their field/crossing hashes:
+the field preset's armies are still out of `FEAR_RADIUS` for the steps those tests run.
+
+`game/presets.gd`'s `_side` now sets `raise_key` from the faction (the interface's "from the faction"), so a quick battle
+with a raiser raises too; the campaign sets it in `Campaign._base_setup`.

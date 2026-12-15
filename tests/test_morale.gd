@@ -342,6 +342,9 @@ func test_crumble_ends() -> void:
 	var f := s.units[0]
 	f.dmg = 0.0
 	f.hp = 1.0e9
+	var fb: Dictionary = s.sides[0].bands[f.band] # phase 8 Part 2: the Ghoul's fear cannot break the foe here (this is about crumble)
+	fb.max_morale = 1.0e9
+	fb.morale = 1.0e9
 	s._shake(g, g.max_morale * 10.0)
 	var steps := 0
 	var secs := 1.0 / (GameData.MORALE.crumble_rate / GameData.BATTLE_PACE) # 1250 s at the battle pace

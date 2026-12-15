@@ -1688,9 +1688,11 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 	for p in _battle_sides():
 		var regs := _side_regiments(p.pools)
 		var camp: bool = p.get("camp", false)
+		var kind: String = String(state.factions[p.faction].key) if p.faction >= 0 else CampaignData.NEUTRAL_KEY
 		st.sides.append(
 			{
-				faction = state.factions[p.faction].key if p.faction >= 0 else CampaignData.NEUTRAL_KEY,
+				faction = kind,
+				raise_key = GameData.FACTIONS.get(kind, { }).get("raise_key", ""), # its raisers bring the fallen back as this troop
 				name = "Camp" if camp else faction_name(p.faction), # as on the map: a rival's own, "Unclaimed" for no faction
 				colour = CampaignData.CAMP_COLOUR if camp else faction_colour(p.faction),
 				controller = "ai" if camp else ("human" if is_human(p.faction) else "ai"),
@@ -1904,6 +1906,14 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 			var fac: int = parts[i].faction
 			if fac >= 0 and CampaignData.economy(faction_kind(fac)).get("bones", false):
 				state.factions[fac].bones = bones(fac) + floori(fallen * CampaignData.BONES_PER_MAN)
+	# The raised (phase 8 Part 2): the winner's still-living risen men join its first army as a new regiment of its
+	# faction's `raise_key`; a beaten side's raised are lost with the rest of it.
+	if r.winner >= 0 and r.winner < r.raised.size() and r.raised[r.winner] > 0 and not parts[r.winner].armies.is_empty():
+		var rkey: String = GameData.FACTIONS.get(faction_kind(parts[r.winner].faction), { }).get("raise_key", "")
+		if rkey != "":
+			var ra: Dictionary = state.armies[army_index(parts[r.winner].armies[0])]
+			ra.regiments.append({ key = rkey, men = r.raised[r.winner], id = state.next_regiment })
+			state.next_regiment += 1
 	if pb.kind == "siege" and r.gate_hp >= 0.0: # back from the battle size, like the troops
 		var ct: Dictionary = state.cities[pb.city]
 		ct.gate_hp = clampf(

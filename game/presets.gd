@@ -239,7 +239,14 @@ static func _side(
 	units: Dictionary,
 	at: Vector2,
 ) -> Dictionary:
-	return { faction = faction, controller = controller, hero = hero, units = units, at = at }
+	return {
+		faction = faction,
+		controller = controller,
+		hero = hero,
+		units = units,
+		at = at,
+		raise_key = GameData.FACTIONS.get(faction, { }).get("raise_key", ""),
+	}
 
 
 ## Side 1 gets one wave per mix, `gap` seconds apart, each from its own seeded random direction.

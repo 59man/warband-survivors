@@ -189,6 +189,32 @@ static func resolve(setup: BattleSetup, rng: RandomNumberGenerator, tune := { })
 		r.survivors.append(alive)
 		r.losses.append(dead)
 		r.regiment_losses.append(Regiments.losses_of(BattleSetup.regiments_of(d), alive)) # the fullest regiments first
+	# The raised (phase 8 Part 2): a rough estimate for a faction whose units have `raise` (GameData.UNITS), never zero
+	# for a battle the Dead win (Review Focus 4); the fought sim raises by chance through its own rng.
+	for i in 2:
+		var fallen_foe := 0
+		for key: String in r.losses[1 - i]:
+			fallen_foe += int(r.losses[1 - i][key])
+		r.raised.append(
+			mini(
+				_raise_cap(setup.sides[i].units, setup.sides[i].get("hero", "")),
+				floori(fallen_foe * GameData.RAISE_CHANCE * CampaignData.AUTO_RAISE_SHARE),
+			)
+		)
 	if not setup.gate.is_empty():
 		r.gate_hp = setup.gate.hp if r.winner == setup.defender else 0.0
 	return r
+
+
+## How many men a side's `raise` units may bring back in a calculated battle: each raiser band its `raise.max` (a hero one
+## band; BattleSim caps the fought sim the same way, a band a battle).
+static func _raise_cap(units: Dictionary, hero := "") -> int:
+	var cap := 0
+	for key: String in units:
+		var r: Dictionary = GameData.UNITS[key].get("raise", { })
+		if r.is_empty() or units[key] <= 0:
+			continue
+		cap += ceili(units[key] / float(Regiments.size_of(key))) * int(r.get("max", 0))
+	if hero != "" and GameData.UNITS[hero].has("raise"):
+		cap += int(GameData.UNITS[hero].raise.get("max", 0))
+	return cap

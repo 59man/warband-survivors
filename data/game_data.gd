@@ -11,6 +11,7 @@ class_name GameData
 ## ranged_in = arrow damage it takes (an engine's roof); gate_mult = its damage on a structure is this many times its blow on a man; ladder_work = how many men it counts for the campaign's ladder points; breaks_walls = an army with one may assault a walled city at once.
 ## summoned = called onto the field by a summon spell (SPELLS kind "summon"), never hired: no army, no loss, vanishes when only summoned troops (and engines) of its side are left. martyr = an ember_mend heal takes its share (SPELLS sacrifice) from the nearest one.
 ## cleave = a melee blow also hits up to this many foes in all (the target first, then the nearest others in reach in front of the troop; BattleSim._hit). A cav troop with a reach of RANGED_REACH or more is a mounted shooter: it shoots as a shooter and rides as cavalry.
+## undead = immune to fear (phase 8 Part 2, design Ruling 5; fear_immune); fear = the morale a second its band takes from each living foe band within FEAR_RADIUS of one of its men; raise = { radius, max }: men of either side that die within radius of one of its band's men rise as its side's raise_key troop (RAISE_DELAY, RAISE_CHANCE, at most max a battle a band).
 ## spell = a SPELLS key: the troop is a mage (cls "mage"; the Beasts' Horn-Caller is infantry with a horn) that casts it every attack_time instead of shooting (BattleSim._cast); its dmg is the spell's power (damage, or health for a heal), melee_dmg its dagger inside min_reach. batch = troops hired at once (default CampaignData.RECRUIT_BATCH).
 ## Hero types (cls "hero", phase D Part 2): a faction's `heroes` list names them, the first its `hero`. Each adds `start`
 ## (an effect, the type's own strength: the same kinds the skills and items use, `Heroes.effect`) and `skill_weights`
@@ -68,6 +69,9 @@ const UNITS := {
 		icon = "skull",
 		faction = "dead",
 		cls = "hero",
+		undead = true, # immune to fear (phase 8 Part 2)
+		fear = 1.5, # a Dead hero's aura: morale a second off each foe band near him
+		raise = { radius = 15.0, max = 30 }, # the fallen near him rise as his side's raise_key
 		abilities = ["war_horn"],
 		start = { hero_hp = 0.2 },
 		skill_weights = { grave_pact = 3, horn_blast = 2, hardened = 2, iron_swing = 2, banner_of_war = 1 },
@@ -83,6 +87,9 @@ const UNITS := {
 		icon = "lantern",
 		faction = "dead",
 		cls = "hero",
+		undead = true, # immune to fear (phase 8 Part 2)
+		fear = 1.5, # a Dead hero's aura: morale a second off each foe band near him
+		raise = { radius = 15.0, max = 30 }, # the fallen near him rise as his side's raise_key
 		abilities = [],
 		start = { army_speed = 0.1 },
 		skill_weights = { swift_march = 3, horn_blast = 2, banner_of_war = 2, plunderer = 2 },
@@ -98,6 +105,9 @@ const UNITS := {
 		icon = "sword",
 		faction = "dead",
 		cls = "hero",
+		undead = true, # immune to fear (phase 8 Part 2)
+		fear = 1.5, # a Dead hero's aura: morale a second off each foe band near him
+		raise = { radius = 15.0, max = 30 }, # the fallen near him rise as his side's raise_key
 		abilities = ["hold_the_line"],
 		start = { army_armour = 1 },
 		skill_weights = { shield_drill = 3, iron_resolve = 2, hardened = 2, field_rations = 2 },
@@ -362,6 +372,8 @@ const UNITS := {
 		faction = "dead",
 		cls = "inf",
 		sub = "swarm",
+		undead = true, # immune to fear (phase 8 Part 2)
+		fear = 1.5, # a Dead band's aura: morale a second off each foe band near it
 		tier = 1,
 		regiment = 120, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		hp = 18.0,
@@ -386,6 +398,7 @@ const UNITS := {
 		faction = "dead",
 		cls = "cav",
 		sub = "horse",
+		undead = true, # immune to fear (phase 8 Part 2)
 		tier = 1,
 		hp = 50.0,
 		dmg = 14.0,
@@ -410,6 +423,7 @@ const UNITS := {
 		faction = "dead",
 		cls = "rng",
 		sub = "bolt",
+		undead = true, # immune to fear (phase 8 Part 2)
 		tier = 1,
 		hp = 26.0,
 		dmg = 6.0,
@@ -434,6 +448,8 @@ const UNITS := {
 		faction = "dead",
 		cls = "inf",
 		sub = "sword",
+		undead = true, # immune to fear (phase 8 Part 2)
+		fear = 1.5, # a Dead band's aura: morale a second off each foe band near it
 		tier = 2,
 		bones = 2,
 		shield = true,
@@ -456,6 +472,7 @@ const UNITS := {
 		faction = "dead",
 		cls = "rng",
 		sub = "bow",
+		undead = true, # immune to fear (phase 8 Part 2)
 		tier = 2,
 		bones = 2,
 		hp = 35.0,
@@ -479,6 +496,7 @@ const UNITS := {
 		faction = "dead",
 		cls = "cav",
 		sub = "heavy",
+		undead = true, # immune to fear (phase 8 Part 2)
 		tier = 2,
 		bones = 4,
 		hp = 110.0,
@@ -545,6 +563,7 @@ const UNITS := {
 		faction = "dead",
 		cls = "mage",
 		sub = "area",
+		undead = true, # immune to fear (phase 8 Part 2)
 		tier = 1, # hired (Ruling 6: tier 1 is hired); mages are never promoted
 		spell = "grave_fire",
 		hp = 30.0,
@@ -570,6 +589,8 @@ const UNITS := {
 		faction = "dead",
 		cls = "mage",
 		sub = "curse",
+		undead = true, # immune to fear (phase 8 Part 2)
+		raise = { radius = 15.0, max = 30 }, # the fallen near it rise as its side's raise_key (phase 8 Part 2)
 		tier = 1, # hired (Ruling 6: tier 1 is hired); mages are never promoted
 		spell = "rot",
 		hp = 30.0,
@@ -640,6 +661,7 @@ const UNITS := {
 		faction = "dead",
 		cls = "siege",
 		sub = "sapper",
+		undead = true, # immune to fear (phase 8 Part 2)
 		tier = 1,
 		gate_mult = 6.0,
 		ladder_work = 3.0,
@@ -1226,6 +1248,7 @@ const UNITS := {
 const TITLE := "Ashen Banners"
 ## hero: the unit key of the faction's start hero (the Humans' Captain, "" = none yet: the Hollow Host's Task 2 champion
 ## comes from `heroes[0]`). heroes: the hero types it hires (phase D Part 2; data/game_data.gd has the types). campaign = false: quick battles only (campaign_factions). recruits: the unit keys it hires (the building each needs is the unit's `recruit`).
+## raise_key: the troop a `raise` unit of this faction turns the fallen into in battle (phase 8 Part 2; "" none).
 ## rivals: more factions of this kind on a generated map (Campaign.generated), each with its own invented name and colour; at
 ## least 2 a kind, so the largest map (6 factions) can hold every kind twice.
 const FACTIONS := {
@@ -1245,6 +1268,7 @@ const FACTIONS := {
 		colour = Color("#a63a34"),
 		hero = "", # Task 2 gives the start army a champion from heroes[0]; kept empty so Task 1 changes no campaign behaviour
 		heroes = ["cairn_lord", "pale_herald", "grave_warden"],
+		raise_key = "swarm", # its raisers turn the fallen into Ghouls (phase 8 Part 2; design Ruling 4)
 		recruits = [["swarm", "shooter"], ["charger"], ["corpse_candle", "rot_cantor"], ["gravedigger"]],
 		rivals = [
 			{ name = "The Ashen Choir", colour = Color("#8a4b8f") },
@@ -1339,12 +1363,27 @@ const ADV := 1.5 # damage multiplier with advantage
 const DISADV := 0.7 # damage multiplier against your counter
 ## A hit's damage is multiplied by 1 - ARMOUR_STEP x max(0, the target's armour - the attacker's pierce), after the other factors.
 const ARMOUR_STEP := 0.12
+## Fear and raising the fallen (phase 8 Part 2; first guesses, design Ruling 6). A unit block's `fear` is the morale a
+## second its band takes from each living foe band with a man within FEAR_RADIUS of one of its men; `undead` troops,
+## called troops and engines feel none (design Ruling 5). A block's `raise` ({radius, max}) turns men of either side
+## that die within `radius` of one of its band's men into a man of its side's `raise_key` troop: RAISE_DELAY seconds
+## later, with RAISE_CHANCE, at most `max` a battle a band. The view draws RAISE_COLOUR at the spot.
+const FEAR_RADIUS := 12.0
+const RAISE_DELAY := 2.0
+const RAISE_CHANCE := 0.5
+const RAISE_COLOUR := Color(0.62, 0.72, 0.58)
 
 
 ## What a hit keeps of its damage against `armour` by an attacker with `pierce`: 1 - ARMOUR_STEP per point of armour
 ## above the pierce, exactly 1 at none (floats: AutoResolve passes a side's mean pierce). Used by Combat and AutoResolve.
 static func armour_factor(armour: float, pierce: float) -> float:
 	return 1.0 - ARMOUR_STEP * maxf(0.0, armour - pierce)
+
+
+## True when a unit of data block `d` feels no fear (phase 8 Part 2, design Ruling 5): an undead troop, a called troop
+## or an engine. The sim reads it in _fear_step.
+static func fear_immune(d: Dictionary) -> bool:
+	return d.get("undead", false) or d.get("summoned", false) or d.get("engine", false)
 
 
 ## The classes whose CLASSES `place` is `place`, in CLASSES order.

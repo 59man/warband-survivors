@@ -126,6 +126,10 @@ var _summons: Array[Dictionary] = [] # troops called this step, {key, side, pos,
 var _casts := 0 # summon casts so far: the troops of one cast are one band (_spawn_summons)
 var _summon_band := { } # caster id to the band its called troops join while one of them stands (_spawn_summons)
 var _summoned_alive := 0 # living summoned troops; while any live, _vanish_summons looks every step
+var _raises: Array[Dictionary] = [] # men rising this battle, {key, side, rk, pos, at}: they arrive at `at` s (_spawn_raises)
+var _raise_band := { } # raiser key (_raiser_key) to the band its risen men join while one of them stands (_spawn_raised)
+var _raised_count := { } # raiser key to the men it has raised this battle (GameData.UNITS raise.max)
+var _raisers := false # a unit with `raise` is on the field (set by spawn): no raiser, _die skips the search
 var _orders_dirty := false # an order changed: slots are recomputed and every unit re-thinks in the next step
 var _rethink := false
 var _ai_due := { } # side index to true: a unit spawned for a computer side, which decides again this step
@@ -238,6 +242,7 @@ func _init(setup: BattleSetup) -> void:
 		var s := SimSide.new()
 		s.index = i
 		s.faction = d.get("faction", "")
+		s.raise_key = d.get("raise_key", "")
 		s.controller = d.get("controller", "ai")
 		s.ai_level = d.get("ai_level", { })
 		s.title = d.get("name", "")
@@ -334,6 +339,7 @@ func step() -> void:
 	_fx_step()
 	_spawn_waves()
 	_spawn_summons()
+	_spawn_raises()
 	_reinforce()
 	var t0 := Time.get_ticks_usec() if profile else 0
 	_build_grids()
@@ -361,6 +367,7 @@ func step() -> void:
 		_vanish_summons()
 	if morale_on and _step_index % THINK_EVERY == THINK_EVERY - 1: # every man has thought once since the last (phase E Task 5)
 		_morale_bands()
+		_fear_step() # phase 8 Part 2: the Dead's aura, after the bands' own morale step
 	if profile:
 		var t3 := Time.get_ticks_usec()
 		prof_us.grid += t1 - t0
@@ -401,6 +408,8 @@ func spawn(key: String, side: int, pos: Vector2, band := -1) -> SimUnit:
 	u.terrain = terrain_at(u.pos)
 	if not u.structure:
 		u.mods = GameData.TERRAIN.get(u.terrain, { })
+	if not (GameData.UNITS[key].get("raise", { }) as Dictionary).is_empty(): # phase 8 Part 2: _die looks only while one is here
+		_raisers = true
 	units.append(u)
 	_speed.append(0.0)
 	_reach.append(0.0)
@@ -1365,6 +1374,7 @@ func result() -> BattleResult:
 		r.survivors.append({ })
 		r.losses.append({ })
 		r.regiment_losses.append({ })
+		r.raised.append(0)
 	if gate != null:
 		r.gate_hp = maxf(gate.hp, 0.0) / GameData.GATE_HP_SCALE # 0 once broken; an opened gate was not; campaign units
 	for u in units:
@@ -1376,6 +1386,8 @@ func result() -> BattleResult:
 		var rid: int = sides[u.side].bands[u.band].rid if lost and u.band >= 0 else -1
 		if rid >= 0:
 			r.regiment_losses[u.side][rid] = r.regiment_losses[u.side].get(rid, 0) + 1
+		if u.raised and not lost: # phase 8 Part 2: the raised still living (a fled one survived too)
+			r.raised[u.side] += 1
 	for s in sides: # regiments that never marched in are untouched survivors (a beaten side's engines are lost as above)
 		for w in s.waiting:
 			var lost: bool = GameData.UNITS[w.key].get("engine", false) and r.winner != s.index
@@ -1739,6 +1751,8 @@ func _die(t: SimUnit) -> void:
 		_breach(t)
 	elif t.structure:
 		events.append({ kind = "tower_break", id = t.id })
+	if _raisers and not t.structure and not t.summoned:
+		_raise_fallen(t) # phase 8 Part 2: a raiser of either side near the spot may bring him back
 
 
 ## The way through the gate is open for good, to everyone on one grid: battered down ("gate_break", from _die) or opened
@@ -3471,6 +3485,174 @@ func _spawn_summons() -> void:
 				_summon_band[c.by] = b
 		spawn(c.key, c.side, c.pos, b).summoner = c.by
 	_summons.clear()
+
+
+# ---------- fear and the raised (phase 8 Part 2) ----------
+
+
+## The key a raiser's risen men are gathered by (GameData.UNITS `raise`): its band (side x 100000 + band), or its own id
+## for a hero (no band).
+func _raiser_key(u: SimUnit) -> int:
+	return u.side * 100000 + u.band if u.band >= 0 else -1 - u.id
+
+
+## Every band with `fear` takes that much morale a second from each living foe band with a man within FEAR_RADIUS of one
+## of its men; undead troops, called troops and engines feel none (GameData.fear_immune). Runs on the bands' morale step
+## (step), after _morale_bands, so a band that breaks here breaks at once (_set_morale). A band's aura counts once a foe
+## band, however many of its men stand near. Cheap: a broad band-centre pass, then the exact man-to-man check only for
+## the pairs that pass (a 3000-unit battle runs this every six steps, tests/test_sim_core.gd).
+func _fear_step() -> void:
+	var dt := THINK_EVERY * STEP
+	var r: float = GameData.FEAR_RADIUS
+	var bands := { } # band key (side x 100000 + band) -> {side, band, key, men, c, rad, fear}
+	for u in units:
+		if u.dead or u.band < 0:
+			continue
+		var k := u.side * 100000 + u.band
+		if not bands.has(k):
+			bands[k] = {
+				side = u.side,
+				band = u.band,
+				key = u.key,
+				men = [] as Array[Vector2],
+				sum = Vector2.ZERO,
+				n = 0,
+				fear = float(GameData.UNITS[u.key].get("fear", 0.0)),
+			}
+		var d: Dictionary = bands[k]
+		d.sum += u.pos
+		d.n += 1
+		d.men.append(u.pos)
+	for k: int in bands:
+		var d: Dictionary = bands[k]
+		d.c = d.sum / d.n
+		var rad := 0.0
+		for p: Vector2 in d.men:
+			rad = maxf(rad, p.distance_to(d.c))
+		d.rad = rad
+	var drains := { } # target band key -> fear to take this step
+	for sk: int in bands: # band auras
+		var sd: Dictionary = bands[sk]
+		if sd.fear > 0.0:
+			_fear_spread(bands, drains, sk, sd.side, sd.c, sd.rad, sd.men, sd.fear, r)
+	for s in sides: # a hero's aura (a hero is in no band)
+		var h := s.hero
+		if h == null or h.dead:
+			continue
+		var f: float = GameData.UNITS[h.key].get("fear", 0.0)
+		if f > 0.0:
+			_fear_spread(bands, drains, -1 - h.id, s.index, h.pos, 0.0, [h.pos], f, r)
+	for tk: int in drains:
+		var side := tk / 100000
+		var b := tk % 100000
+		var bd: Dictionary = sides[side].bands[b]
+		_set_morale(side, b, bd.morale - drains[tk] * dt * sides[side].morale_keep)
+
+
+## One source's aura (its side, centre, radius, men and fear) over every foe band: a band-centre broad pass, then the
+## exact man-to-man check (FEAR_RADIUS); the drain lands once a foe band whatever the number of men near.
+func _fear_spread(
+	bands: Dictionary,
+	drains: Dictionary,
+	sk: int,
+	side: int,
+	c: Vector2,
+	rad: float,
+	men: Array,
+	fear: float,
+	r: float,
+) -> void:
+	for tk: int in bands:
+		if tk == sk:
+			continue
+		var td: Dictionary = bands[tk]
+		if td.side == side:
+			continue
+		if c.distance_to(td.c) > r + rad + td.rad:
+			continue
+		var bd: Dictionary = sides[td.side].bands[td.band]
+		if bd.max_morale <= 0.0 or bd.state == Morale.ROUTING or bd.state == Morale.SHATTERED:
+			continue
+		if GameData.fear_immune(GameData.UNITS[td.key]):
+			continue
+		if _men_within(men, td.men, r):
+			drains[tk] = drains.get(tk, 0.0) + fear
+
+
+## True when a man of `a` stands within `r` of a man of `b`.
+func _men_within(a: Array, b: Array, r: float) -> bool:
+	var r2 := r * r
+	for pa: Vector2 in a:
+		for pb: Vector2 in b:
+			if pa.distance_squared_to(pb) <= r2:
+				return true
+	return false
+
+
+## A man `t` died (BattleSim._die): if a living raiser of either side has him within its `raise.radius` and has men left
+## under its `raise.max`, he rises after RAISE_DELAY as its side's `raise_key`, with RAISE_CHANCE, through the sim's rng.
+func _raise_fallen(t: SimUnit) -> void:
+	var pick := _raiser_at(t.pos)
+	if pick.is_empty():
+		return
+	var side: int = pick.side
+	var key: String = sides[side].raise_key
+	if key == "":
+		return
+	if rng.randf() >= GameData.RAISE_CHANCE:
+		return
+	_raised_count[pick.key] = int(_raised_count.get(pick.key, 0)) + 1
+	_raises.append({ key = key, side = side, rk = pick.key, pos = t.pos, at = time + GameData.RAISE_DELAY })
+
+
+## The living raiser (GameData.UNITS `raise`) with room under its `max` nearest `at`, or { } for none. A hero has no band:
+## its risen men are gathered by its own id (_raiser_key).
+func _raiser_at(at: Vector2) -> Dictionary:
+	var best := { }
+	var best_d := INF
+	for u in units:
+		if u.dead:
+			continue
+		var r: Dictionary = GameData.UNITS.get(u.key, { }).get("raise", { })
+		if r.is_empty():
+			continue
+		var radius := float(r.get("radius", 0.0))
+		if radius <= 0.0:
+			continue
+		var d := u.pos.distance_squared_to(at)
+		if d > radius * radius:
+			continue
+		var k := _raiser_key(u)
+		if int(_raised_count.get(k, 0)) >= int(r.get("max", 0)):
+			continue
+		if d < best_d or (d == best_d and int(best.get("id", 1 << 30)) > u.id):
+			best_d = d
+			best = { side = u.side, key = k, id = u.id }
+	return best
+
+
+## The men whose RAISE_DELAY is up take the field, in the order they were raised; the rest wait.
+func _spawn_raises() -> void:
+	var wait: Array[Dictionary] = []
+	for r in _raises:
+		if time + STEP * 0.5 >= r.at:
+			_spawn_raised(r)
+		else:
+			wait.append(r)
+	_raises = wait
+
+
+## A risen man joins its raiser's band while that band stands and is steady, else a new one (as _spawn_summons). Emits a
+## `raise` event at the spot for the view.
+func _spawn_raised(r: Dictionary) -> void:
+	var side: int = r.side
+	var b: int = _raise_band.get(r.rk, -1)
+	if b < 0 or not _band_stands(side, b) or sides[side].bands[b].state != Morale.STEADY:
+		b = _new_band(side, r.key, -1, Order.FOLLOW, r.pos, sides[side].facing, Formations.rank_width(1))
+		_raise_band[r.rk] = b
+	var u := spawn(r.key, side, r.pos, b)
+	u.raised = true
+	events.append({ kind = "raise", id = u.id, at = r.pos })
 
 
 ## True while a man of band `b` of `side` lives and does not run.

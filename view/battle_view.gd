@@ -79,6 +79,7 @@ const SPELL_TIME := 0.6 # seconds a spell's ring grows and fades, and its target
 const SPELL_RING_MIN := 2.0 # metres: the ring round one target (a heal, a curse)
 const SPELL_RING_START := 0.3 # share of its radius a ring starts at
 const SPELL_RING_LIFT := 0.2 # metres above the ground
+const RAISE_RING_RADIUS := 3.5 # metres: the short green-grey ring a raise event draws (GameData.RAISE_COLOUR)
 
 
 class Banner extends RefCounted:
@@ -271,6 +272,8 @@ func sync(blend: float, dt: float) -> void:
 				_show_tracer(from.pos, shot_height(from), _sim.units[e.target].pos)
 			elif e.kind == "spell":
 				_show_spell(e)
+			elif e.kind == "raise":
+				_show_raise(e) # phase 8 Part 2: a short rising ring where the fallen came back
 
 
 ## Draws the units where the sim put them now, without the slide of a step (see UnitRenderer.snap).
@@ -678,6 +681,17 @@ func _show_spell(e: Dictionary) -> void:
 		b.flash = SPELL_TIME
 		b.flash_colour = colour
 		b.frame.modulate = colour
+	_ring_at(e.at, colour, e.radius)
+
+
+## A raise event (BattleSim._spawn_raised, phase 8 Part 2): a short green-grey ring where the fallen came back (the colour
+## from data, GameData.RAISE_COLOUR).
+func _show_raise(e: Dictionary) -> void:
+	_ring_at(e.at, GameData.RAISE_COLOUR, RAISE_RING_RADIUS)
+
+
+## A pooled flat ring in `colour` round `at`, growing to `radius` and fading over SPELL_TIME (the spell path).
+func _ring_at(at: Vector2, colour: Color, radius: float) -> void:
 	var r: SpellRing
 	for c in _spell_rings:
 		if c.life <= 0.0:
@@ -700,8 +714,7 @@ func _show_spell(e: Dictionary) -> void:
 		r.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(r.node)
 		_spell_rings.append(r)
-	var at: Vector2 = e.at
-	r.radius = maxf(e.radius, SPELL_RING_MIN)
+	r.radius = maxf(radius, SPELL_RING_MIN)
 	r.mat.albedo_color = colour
 	r.node.position = Vector3(at.x, ground_height_at(at) + SPELL_RING_LIFT, at.y)
 	r.life = SPELL_TIME
