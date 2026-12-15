@@ -20,8 +20,8 @@ const BASES := {
 	"centaur": ["javelin", "lance", "bow", "banner"],
 	"horn": ["blast", "mother"],
 	"giant": ["horned", "seer"],
-	"cowl": ["torch", "scourge", "shield", "pyre", "sling", "cross"], # the Cult, foot and shooters
-	"staff": ["lamp", "candle", "grave", "rot", "veil", "brazier", "ember", "fiend", "binder"], # every mage
+	"cowl": ["torch", "scourge", "shield", "pyre", "sling", "cross", "marshal", "mother"], # the Cult, foot and shooters
+	"staff": ["lamp", "candle", "grave", "rot", "veil", "brazier", "ember", "fiend", "binder", "prophet"], # every mage
 	"imp": ["ash", "bound"], # summoned
 	"engine": ["ram", "catapult", "martyr", "bone", "rock"],
 }
@@ -494,6 +494,9 @@ static func _cowl(g: G, d: String) -> void:
 		g.ln([Vector2(0.86, 0.98), Vector2(0.86, 0.3)], LEATHER, W + 0.6)
 		g.poly([Vector2(0.76, 0.3), Vector2(0.96, 0.3), Vector2(0.9, 0.4), Vector2(0.82, 0.4)], IRON)
 		g.flame(0.86, 0.3, 0.3)
+	if d == "marshal": # a pole with a torn banner, behind the hood
+		g.ln([Vector2(0.86, 0.98), Vector2(0.86, 0.08)], LEATHER, W + 0.6)
+		g.poly([Vector2(0.86, 0.1), Vector2(1.0, 0.16), Vector2(0.94, 0.24), Vector2(1.0, 0.32), Vector2(0.86, 0.36)], Ink.FRESH)
 	g.poly([Vector2(0.5, 0.04), Vector2(0.66, 0.3), Vector2(0.8, 0.62), Vector2(0.88, 0.96), Vector2(0.12, 0.96), Vector2(0.2, 0.62), Vector2(0.34, 0.3)], ASH)
 	g.ell(0.5, 0.4, 0.11, 0.14, Ink.INK)
 	g.dot(0.45, 0.4, 0.028, FLAME)
@@ -514,6 +517,12 @@ static func _cowl(g: G, d: String) -> void:
 		"pyre":
 			g.ln([Vector2(0.5, 0.04), Vector2(0.66, 0.3), Vector2(0.8, 0.62)], GOLD, W + 0.8)
 			g.ln([Vector2(0.5, 0.04), Vector2(0.34, 0.3), Vector2(0.2, 0.62)], GOLD, W + 0.8)
+		"marshal": # a gold circlet on the brow and a gold clasp
+			g.ln([Vector2(0.36, 0.26), Vector2(0.43, 0.2), Vector2(0.5, 0.26), Vector2(0.57, 0.2), Vector2(0.64, 0.26)], GOLD, W + 0.8)
+			g.dot(0.5, 0.74, 0.05, GOLD)
+		"mother": # a hanging veil over the face, and a lamp
+			g.poly([Vector2(0.36, 0.32), Vector2(0.64, 0.32), Vector2(0.7, 0.7), Vector2(0.5, 0.62), Vector2(0.3, 0.7)], Color("#3a3a52", 0.9))
+			g.dot(0.5, 0.2, 0.04, GOLD)
 		"sling": # a cord whirling a stone
 			g.ln([Vector2(0.76, 0.76), Vector2(0.9, 0.44)], WOOD, W)
 			g.arc(0.9, 0.28, 0.16, 0.0, TAU, Ink.FADED, W)
@@ -549,6 +558,9 @@ static func _staff(g: G, d: String) -> void:
 			g.ln([Vector2(0.5, 0.2), Vector2(0.5, 0.36)], Ink.INK, 2.0)
 			g.ln([Vector2(0.34, 0.5), Vector2(0.34, 0.62)], VIOLET, W + 0.4)
 			g.ln([Vector2(0.66, 0.5), Vector2(0.66, 0.66)], VIOLET, W + 0.4)
+		"prophet": # a crescent of ash round a coal
+			g.arc(0.5, 0.28, 0.22, deg_to_rad(40.0), deg_to_rad(320.0), ASH, W + 2.4)
+			g.flame(0.5, 0.36, 0.3, FLAME, GOLD)
 		"veil": # an eye behind a hanging veil
 			g.ell(0.5, 0.26, 0.24, 0.17, BONE)
 			g.dot(0.5, 0.26, 0.08, Ink.FRESH)

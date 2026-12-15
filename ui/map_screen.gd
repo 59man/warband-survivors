@@ -128,6 +128,9 @@ var _bar_bone_icon: Ink.Symbol
 var _bar_meat: Label # a meat faction's store (the Beasts, phase 8 Part 3); hidden for the others
 var _bar_meat_icon: Ink.Symbol
 var _bar_income: Label
+var _bar_converts: Label # a converts faction's pool (the Cult, phase 8 Part 4); hidden for the others
+var _bar_converts_icon: Ink.Symbol
+var _place: Button # "Place converts" (phase 8 Part 4 Task 2): the selected army's, or the town's garrison
 var _encamp: Button # a horde army's Encamp and Raid orders (phase 8 Part 3 Task 4)
 var _raid: Button
 var _open_camp: Button
@@ -184,6 +187,10 @@ func refresh() -> void:
 	_bar_meat_icon.visible = meat >= 0
 	_bar_meat.visible = meat >= 0
 	_bar_meat.text = "Meat %d" % meat if meat >= 0 else ""
+	var converts := c.converts_of(cur) if CampaignData.economy(c.faction_kind(cur)).get("converts", false) else -1
+	_bar_converts_icon.visible = converts >= 0
+	_bar_converts.visible = converts >= 0
+	_bar_converts.text = "Converts %d" % converts if converts >= 0 else ""
 	if bones >= 0: # a bones faction pays no upkeep: the line tells the binding its men fill instead (phase 8 Part 2)
 		_bar_income.text = "%+d per turn, binding %d / %d" % [c.income(cur), c.bound(cur), c.binding(cur)]
 		_bar_income.add_theme_color_override(
@@ -407,6 +414,8 @@ func bar_text() -> String:
 		parts.append(_bar_bones.text)
 	if _bar_meat.visible: # a meat faction shows its store too (the Beasts, phase 8 Part 3)
 		parts.append(_bar_meat.text)
+	if _bar_converts.visible: # a converts faction shows its pool too (the Cult, phase 8 Part 4)
+		parts.append(_bar_converts.text)
 	parts.append(_bar_income.text)
 	return " ".join(parts)
 
@@ -432,6 +441,11 @@ func _build() -> void:
 	_bar_meat_icon = Ink.Symbol.new("meat", UiTheme.TEXT, 26.0)
 	bar.add_child(_bar_meat_icon)
 	_bar_meat = UiTheme.label(bar, "", 22, UiTheme.TEXT) # a meat faction's store (the Beasts, phase 8 Part 3)
+	_bar_converts_icon = Ink.Symbol.new("convert", UiTheme.TEXT, 26.0)
+	bar.add_child(_bar_converts_icon)
+	_bar_converts = UiTheme.label(bar, "", 22, UiTheme.TEXT) # a converts faction's pool (the Cult, phase 8 Part 4)
+	_bar_converts.tooltip_text = "Converts: men won from beaten foes and taken towns. Place them as zealots in your own land."
+	_bar_converts.mouse_filter = Control.MOUSE_FILTER_STOP
 	_bar_income = UiTheme.label(bar, "", UiTheme.FONT, UiTheme.DIM)
 	_bar_income.mouse_filter = Control.MOUSE_FILTER_STOP # a Label ignores the pointer, and then shows no tooltip
 	var help := UiTheme.button(bar, "Help", Vector2(96, 40))
@@ -992,6 +1006,7 @@ func _build_panel() -> void:
 	_building_turns = UiTheme.label(_building_row, "", WORD_FONT, UiTheme.INK)
 	_assault = _panel_button(box, "Assault", _assault_pressed)
 	_sally = _panel_button(box, "Sally out", _sally_pressed)
+	_place = _panel_button(box, "Place converts", _place_pressed)
 	_encamp = _panel_button(box, "Encamp", _encamp_pressed)
 	_raid = _panel_button(box, "Raid", _raid_pressed)
 	_open_city = _panel_button(box, "Open city", _open_city_here)
@@ -1269,6 +1284,44 @@ func _update_panel() -> void:
 			else "No sally now: the city sallies once a round and needs men inside"
 		)
 	_update_horde_actions(me)
+	_update_place(me, city)
+
+
+## Where the Place converts plate puts the pool: the selected own army (near own land), else the focused own town's
+## garrison. {} when neither is a place (the plate is hidden).
+func _place_target(me: int, city: int) -> Dictionary:
+	if selected >= 0 and c.army_index(selected) >= 0 and c.state.armies[c.army_index(selected)].faction == me:
+		return { army = selected }
+	if city >= 0 and c.state.cities[city].owner == me:
+		return { city = city }
+	return { }
+
+
+## The Place converts plate (phase 8 Part 4 Task 2): shown for a converts faction with an own army selected or an own town
+## in focus; enabled when the pool holds a regiment and the place takes it (Campaign.place_converts refuses otherwise).
+func _update_place(me: int, city: int) -> void:
+	var on: bool = CampaignData.economy(c.faction_kind(me)).get("converts", false) and not _place_target(me, city).is_empty()
+	_place.visible = on
+	if not on:
+		return
+	var size := Regiments.size_of(String(CampaignData.economy(c.faction_kind(me)).convert_unit))
+	var pool := c.converts_of(me)
+	_place.disabled = pool < size
+	_place.tooltip_text = (
+		"Place %d converts as zealots here (a regiment at a time; own land only)" % (pool / size * size)
+		if pool >= size
+		else "Converts wait in the pool until there are %d: win battles and take towns" % size
+	)
+
+
+func _place_pressed() -> void:
+	var where := _place_target(c.state.current, c.state.city_at_cell(_focus_cell))
+	if where.is_empty():
+		return
+	var n := c.place_converts(where, c.converts_of(c.state.current))
+	say("%d converts join as zealots." % n if n > 0 else "No place here takes them: stand in your own land with room for a regiment.")
+	refresh()
+	army_moved.emit()
 
 
 ## The Encamp / Raid / Open camp plates (phase 8 Part 3 Task 4): shown when the selected army is the person's own horde army
@@ -1532,6 +1585,10 @@ func _open_camp_here() -> void:
 
 
 ## The Encamp, Raid and Open camp plates of the panel (the tests read them).
+func place_button() -> Button:
+	return _place
+
+
 func encamp_button() -> Button:
 	return _encamp
 

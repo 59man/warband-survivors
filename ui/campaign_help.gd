@@ -174,7 +174,7 @@ static func pages(kind := "") -> Array[String]:
 		if not classes.is_empty():
 			hires.append("the %s hires %s troops" % [String(CampaignData.buildings_of(kind)[key].name).to_lower(), " and ".join(classes)])
 	t += "The garrison panel: the cards on top hire a whole regiment of that type for the price shown, the hire price a man (%s; a card that cannot be hired says why when you hover it: %s; each at the level the reason names). Under them the garrison is on the left and the army standing here on the right, one card per regiment: its men are the number and the bar shows how full it is. Click a card to move that regiment to the other side, Shift-click to move every regiment of that type. A mauled regiment in a town that has the building which hires its type gets men back at the start of each of your turns, %d %% of a full regiment, at the hire price a man while the gold lasts (not in a besieged town). A Merge plate under a regiment that is not full, when another of its type stands in the same list, pours the smallest other one into it, so half-empty regiments become one. A Promote plate under a garrison card turns that whole regiment into the type above it, at its promotion price a man; a type with two choices has a plate for each, named after its target, at the same price (it is in the tooltip), so you choose how the army grows. %s Raise an army (%d gold, a city with barracks) puts a new army led by a captain in the town: move troops into it (it cannot march empty), or it disbands when your turn ends. A faction may have one army more than the cities it holds; every faction, the computer too, raises armies by the same rule. With several of your armies in the town, the list beside the Army heading picks the one shown. Without the mouse: arrows choose a card, %s uses it (one regiment), %s or %s closes the panel.\n" % [
-		_regiments(),
+		_regiments(kind),
 		", ".join(hires),
 		roundi(CampaignData.REFILL_SHARE * 100.0),
 		_tiers(),
@@ -218,7 +218,31 @@ static func pages(kind := "") -> Array[String]:
 	]
 	if horde != "":
 		out.append(horde.strip_edges())
+	if CampaignData.economy(kind).get("converts", false): # a faction that wins men over (phase 8 Part 4)
+		out.append(_converts_page(kind).strip_edges())
 	return out
+
+
+## The converts page (the Cult, phase 8 Part 4), built from the data (CONVERT_SHARE, CONVERT_TOWN, convert_unit) so the
+## numbers cannot drift.
+static func _converts_page(kind: String) -> String:
+	var unit: String = CampaignData.economy(kind).convert_unit
+	var size := Regiments.size_of(unit)
+	var t := "CONVERTS\n"
+	t += (
+		"This faction wins men over instead of only hiring them. A won battle gives %d%% of the beaten living men (not the dead, summoned troops or engines) to the Converts pool in the top bar, and a taken town gives %d (village), %d (town) or %d (city).\n"
+		% [
+			roundi(CampaignData.CONVERT_SHARE * 100.0),
+			CampaignData.CONVERT_TOWN.village,
+			CampaignData.CONVERT_TOWN.town,
+			CampaignData.CONVERT_TOWN.city,
+		]
+	)
+	t += (
+		"Converts cost nothing and are placed as free %s regiments of %d men: choose an own army standing in your own land, or an own town, and press Place converts (the plate in the army or town panel, and the garrison panel). A remainder under %d men waits in the pool. An army in foe land, a full army and a besieged town take none. The computer places its converts every turn.\n"
+		% [GameData.UNITS[unit].name.to_lower(), size, size]
+	)
+	return t
 
 
 ## The town page's rule paragraph for a horde faction (the Beasts, phase 8 Part 3), built from the data (the camp set,
@@ -298,10 +322,11 @@ static func _siege_units() -> String:
 
 
 ## The men in a regiment of each hired type (Regiments.size_of): "men a regiment: Recruit 60, ..., Ram 1".
-static func _regiments() -> String:
+static func _regiments(kind := "") -> String:
+	var mine := kind if kind != "" else "humans" # the page of one faction lists that faction's hires (all four would not fit a page)
 	var parts: Array[String] = []
 	for k: String in GameData.UNITS:
-		if GameData.UNITS[k].has("recruit") and _in_campaign(GameData.UNITS[k]):
+		if GameData.UNITS[k].has("recruit") and GameData.UNITS[k].get("faction", mine) == mine:
 			parts.append("%s %d" % [GameData.UNITS[k].name, Regiments.size_of(k)])
 	return "men a regiment: " + ", ".join(parts)
 

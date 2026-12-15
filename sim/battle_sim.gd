@@ -397,6 +397,8 @@ func spawn(key: String, side: int, pos: Vector2, band := -1) -> SimUnit:
 				u.dmg *= 1.0 + float(bd.get("hero_dmg", 0.0))
 			else:
 				u.dmg *= 1.0 + float(bd.get("army_dmg", 0.0))
+				if u.mage: # a mage's dmg is its spell's power (phase 8 Part 4 Task 2: the Ash Prophet)
+					u.dmg *= 1.0 + float(bd.get("spell_power", 0.0))
 				u.speed *= 1.0 + float(bd.get("army_speed", 0.0))
 	if nav != null and not u.structure and nav_for(side).is_blocked(p): # a gate stands in blocked ground on purpose
 		p = nav_for(side).nearest_free(p).clamp(
@@ -3469,12 +3471,13 @@ static func _cursed_before(a: SimUnit, b: SimUnit, effect: String, from: Vector2
 ## of the caster towards the foe. They arrive at the start of the next step (_spawn_summons), on its side, in the class
 ## band as any new troop. The event's amount is how many were called; its ring is drawn where they arrive.
 func _cast_summon(u: SimUnit, sp: Dictionary) -> bool:
-	if u.casts_left == 0 or u.called >= sp.max_alive:
+	var cap: int = sp.max_alive + int(sides[u.side].bonus.get("summon_max", 0)) # the Veil Mother's +1 (phase 8 Part 4 Task 2)
+	if u.casts_left == 0 or u.called >= cap:
 		return false
 	var f := _nearest_foe(u, u.pos, sp.near + CELL)
 	if f == null or u.pos.distance_to(f.pos) > sp.near + f.radius:
 		return false
-	var n := mini(sp.count, sp.max_alive - u.called)
+	var n := mini(sp.count, cap - u.called)
 	var ahead := u.pos.direction_to(f.pos)
 	var at: Vector2 = u.pos + ahead * sp.radius * 2.0 / 3.0
 	if _wall[u.id] == 1 and inner.has_area(): # a caster on the wall-top calls them into the town, never outside the wall

@@ -2202,7 +2202,7 @@ def martyr_ram(m):
             arm(m, L, (.26, -.40, 1.06), "sallow", "bone", "skin", r=.05)
 
 
-NO_VARIANTS = ("hero", "marshal", "ranger", "cairn_lord", "pale_herald", "grave_warden", "brood_chief", "stone_seer", "howl_mother", "ram", "martyr_ram", "mangonel", "bone_catapult", "rock_thrower", "centaur_bow")  # one look only: the Captain, the heroes, engines (their crew are tiny), a horned half-man
+NO_VARIANTS = ("hero", "marshal", "ranger", "cairn_lord", "pale_herald", "grave_warden", "brood_chief", "stone_seer", "howl_mother", "ash_prophet", "pyre_marshal", "veil_mother", "ram", "martyr_ram", "mangonel", "bone_catapult", "rock_thrower", "centaur_bow")  # one look only: the Captain, the heroes, engines (their crew are tiny), a horned half-man
 
 
 def write_variants(keys, n):
@@ -2710,6 +2710,78 @@ def ranger(m):
     bow(m, hl, h=1.55, bulge=.22)
     arm(m, R, (-.14, -.20, 1.34), "cloth_dark", "leather", "leather", r=.05, hint=(-.4, .5, -1))
     m.box((.25, -.14, .93), (.04, .03, .20), "bone")  # a hunting knife at the hip
+
+
+@unit("ash_prophet", "Ash Prophet", "enemy")
+def ash_prophet(m):
+    m.scale = FOOT * 1.08
+    # a gaunt old prophet in an ash-grey robe and a team mantle, a staff crowned with a ring of ash round a living coal, a skull-charm on a cord
+    cult_robe(m, "ash", .33, .16, .22, stoop=.06, hemmat="char")
+    skirt(m, "team", 1.44, 1.00, .24, .16, cy=-.04, n=8, flare=1.6, mud=None, jit=(0, .09, .02, .12, .04, .1, .0, .07))
+    with m.at((0, -.05, 0)):
+        head(m, 1.60, "skin")
+        hood(m, "char", 1.62)
+    m.box((0, -.15, 1.60), (.10, .02, .03), "ember")
+    hand = V((-.27, -.34, 1.18))
+    arm(m, R, hand, "ash", "ash", "skin", r=.05, hint=(-.5, .4, -1))
+    cult_staff(m, (-.27, -.30, 0), (-.27, -.38, 2.22))
+    m.limb(V((-.27, -.38, 2.40)) + V((-.20, 0, 0)), V((-.27, -.38, 2.40)) + V((.20, 0, 0)), .02, .02, "char", n=4)  # the ring of ash (a bar seen end-on reads as a ring from above)
+    for a in range(8):
+        t = a * pi / 4
+        m.blob(V((-.27 + .20 * cos(t), -.38, 2.40 + .20 * sin(t))), .035, "ash", n=4)
+    cult_flame(m, (-.27, -.38, 2.34), h=.30, r=.07)
+    hl = V((.26, -.44, 1.30))
+    arm(m, L, hl, "ash", "ash", "skin", r=.05, hint=(.5, .4, -1))
+    cult_chain(m, (.14, -.19, 1.40), (-.14, -.19, 1.40), sag=.12, n=6, r=.012, mat_="bone")
+    m.blob((0, -.20, 1.24), .035, "bone", n=4)
+
+
+@unit("pyre_marshal", "Pyre Marshal", "enemy")
+def pyre_marshal(m):
+    m.scale = FOOT * 1.10
+    # the zealots' warleader: a sallow smock under scorched iron plate, a horned iron helm, a torn team banner on a pole and a heavy cleaver
+    legs(m, trousers=("sallow_dark", "sallow"), boots=("char", "mud"), stance=.18, fy=(-.12, .12), r=.075)
+    torso(m, ["steel", "steel", "sallow"], bulk=1.18, d=.14)
+    skirt(m, "sallow", 1.00, .44, .19, .14, flare=1.35, jit=(0, .1, .02, .13, .04, .1, .01, .07))
+    belt(m, "leather", w=.38, d=.25)
+    for sx in (L, R):
+        m.blob((sx * .35, 0, 1.46), (.17, .15, .11), "char", n=6)
+    head(m, 1.62)
+    m.lathe([(.14, -.07), (.15, .05), (.12, .13), (0, .17)], 6, "steel", X((0, -.01, 1.64)))
+    m.box((0, -.14, 1.62), (.13, .02, .03), "ember")
+    cult_horns(m, (0, 0, 1.76), sx_out=.16, up=.30)
+    hr, hl = V((-.30, -.30, 1.18)), V((.28, -.34, 1.22))
+    arm(m, R, hr, "sallow", "steel", "skin", r=.06, hint=(-.4, .5, -1))
+    arm(m, L, hl, "sallow", "steel", "skin", r=.06, hint=(.4, .5, -1))
+    m.limb(hr - V((0, 0, .08)), hr + V((0, -.05, .62)), .024, .02, "wood", n=4)  # cleaver haft
+    m.plate([(0, .0), (-.03, .32), (.14, .38), (.24, .28), (.20, .0)], .025, "steel", X(hr + V((0, -.03, .32))) @ Matrix.Rotation(-pi / 2, 4, "Z"))
+    m.limb(V((.28, -.20, 0)), V((.28, -.20, 2.15)), .022, .02, "wood", n=4)  # banner pole
+    m.plate([(0, 0), (.38, -.04), (.30, -.22), (.38, -.40), (.0, -.52)], .015, "team", X((.28, -.20, 2.12)) @ Matrix.Rotation(pi / 2, 4, "X") @ Matrix.Rotation(-pi / 2, 4, "Z"))
+
+
+@unit("veil_mother", "Veil Mother", "enemy")
+def veil_mother(m):
+    m.scale = FOOT * 1.04
+    # a tall veiled matriarch: a dark robe, a team veil falling from a gold-pinned hood, a staff hung with a lamp and called imps' horns on her brow
+    cult_robe(m, "sallow_dark", .34, .16, .22, stoop=.03, hemmat="char")
+    m.box((0, -.150, .76), (.13, .02, .66), "sallow", rot=(.05, 0, 0))
+    skirt(m, "team", 1.44, 1.02, .24, .16, n=8, flare=1.55, mud=None, jit=(0, .08, .02, .1, .04, .09, .0, .06))
+    head(m, 1.62)
+    hood(m, "sallow_dark", 1.63)
+    m.plate([(-.14, .14), (.14, .14), (.20, -.34), (.10, -.38), (0, -.30), (-.10, -.39), (-.20, -.32)], .02, "team", X((0, -.14, 1.59)))
+    m.plate([(-.22, .0), (.22, .0), (.30, -.50), (0, -.40), (-.30, -.48)], .02, "team", X((0, .09, 1.52)))
+    cult_horns(m, (0, 0, 1.78), sx_out=.12, up=.22, mat_="bone")
+    hand = V((-.28, -.32, 1.12))
+    arm(m, R, hand, "sallow_dark", "bone", "bone", r=.05, hint=(-.5, .4, -1))
+    cult_staff(m, (-.28, -.28, .30), (-.28, -.34, 2.05))
+    m.blob(V((-.28, -.36, 2.12)), .09, "bone", n=6)
+    m.blob(V((-.28, -.445, 2.12)), (.04, .02, .04), "char", n=5)
+    m.limb(V((-.28, -.34, 1.90)), V((-.28, -.40, 1.72)), .01, .01, "steel", n=3)
+    m.blob(V((-.28, -.40, 1.64)), .07, "ember", n=5)  # a hanging lamp of embers
+    hl = V((.24, -.48, 1.32))
+    arm(m, L, hl, "sallow_dark", "bone", "bone", r=.05, hint=(.5, .4, -1))
+    for k in (-1, 0, 1):
+        m.limb(hl, hl + V((k * .04, -.10, .08)), .012, 0, "bone", n=3)
 
 
 @unit("cairn_lord", "Cairn Lord", "enemy")

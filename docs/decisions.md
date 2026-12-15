@@ -216,6 +216,7 @@ Mouse/keyboard-only controls added since:
 - `campaign_help` (H, or the Help button): the campaign help page on the map and town screens (2026-11-16).
 - Map side panel, phase B (2026-11-16): the Assault and Sally out buttons are mouse-only panel buttons (no key, no focus); a pad path needs them reachable from the map cursor. The panel's icon rows only have tooltips (a mouse hover), which a pad cannot show.
 - Encamp, Raid and Open camp, phase 8 Part 3 Task 4 (2026-12-15): the horde's three panel buttons on the map (Encamp grows the camp, Raid takes from the foe land, Open camp opens the camp screen) are mouse-only, like Assault and Sally out beside them; phase 11 needs them reachable from the map cursor.
+- Place converts, phase 8 Part 4 Task 2 (2026-12-15): the plate on the map's side panel (own army selected or own town in focus) and in the town's garrison panel is mouse-only, like Encamp and Raid; phase 11 needs it reachable from the map cursor. The computer places its pool itself every turn (`CampaignAI.place_converts`).
 - Right-drag lines (2026-11-16): a right drag from a to b holds the selection along the line in battle and places it
   there in deployment. Right-click placement in deployment, selecting and the Start button are mouse-only too (a pad
   path needs a crosshair line: two points).
@@ -1149,3 +1150,12 @@ moves left (`Campaign._retreat`, `_rally_node` returns -1). A ruin is not foe la
 and its gate is not repaired. Encamping drops a standing march order, and only a step actually taken (or a battle)
 breaks the camp's stay, not an order the army has no moves for. The self-check runs one scripted campaign with the bot
 playing the Beasts (small map).
+
+**Phase 8 Part 4 Task 2 (2026-12-15): the Cult is playable.** Three Cult heroes (`pyre_marshal` first: `army_morale` 0.2 and the war cry;
+`ash_prophet`: `spell_power` 0.2, every mage of his army casts that much stronger, read in `BattleSim.spawn` on a mage's `dmg`;
+`veil_mother`: `summon_max` 1, each summoner keeps one more called troop alive, read in `_cast_summon`). `spell_power` and
+`summon_max` are two new hero effect kinds (`Heroes.EFFECT_KEYS`, `Campaign.BATTLE_BONUS_KEYS`, the computer hires for them by `AI.hire_weights` 1.5 like `army_morale`; auto-resolve does not read them, a fought battle does);
+first-guess numbers. The Cult has two rivals (The Cinder Vigil, The Hollow Litany), so a
+five-faction map holds all four kinds. The top bar shows `Converts n`; the computer places its pool first thing every turn in the
+muster town, else the first own town, so the pool stays under one regiment (`tests/test_ai_converts.gd`). The self-check plays
+one scripted campaign as the Cult (small map).

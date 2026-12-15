@@ -905,6 +905,24 @@ func _horde_shots(prefix: String) -> void:
 	get_tree().quit()
 
 
+## The shots for a converts person (phase 8 Part 4 Task 2): the map with the Converts line in the bar and the Place
+## converts plate on the selected own army, then the town's garrison panel with its own plate.
+func _converts_shots(prefix: String) -> void:
+	var me: int = current.state.current
+	current.state.factions[me].converts = 130 # a prop: a pool of men waiting to be placed
+	for a: Dictionary in current.state.armies:
+		if a.faction == me:
+			map.select_army(a.id)
+			map.focus_on_cell(a.cell)
+			break
+	await _shot(prefix + "_converts.png")
+	map.selected = -1
+	show_city(0)
+	city_screen.open_panel()
+	await _shot(prefix + "_converts_panel.png")
+	_close_city()
+
+
 func _shots(prefix: String) -> void:
 	DirAccess.make_dir_recursive_absolute(prefix.get_base_dir())
 	var nodes: int = current.map().nodes.size()
@@ -919,6 +937,8 @@ func _shots(prefix: String) -> void:
 		# A horde holds no town: shoot its camp screen instead of the town shots (phase 8 Part 3 Task 4).
 		await _horde_shots(prefix)
 		return
+	if CampaignData.economy(current.faction_kind(current.state.current)).get("converts", false):
+		await _converts_shots(prefix)
 	if "--many-armies" in OS.get_cmdline_user_args():
 		# A prop for the picture only: 20 armies on the home node, to see the side panel scroll.
 		var own: int = current.state.current

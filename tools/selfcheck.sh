@@ -42,8 +42,8 @@ peak=$(grep -o 'peak_units=[0-9]*' <<<"$last_stand_line" | cut -d= -f2)
 peak=$(grep -o 'peak_units=[0-9]*' <<<"$field_line" | cut -d= -f2)
 [ "${peak:-0}" -ge 1000 ] || { echo "BATTLE FAIL: field peak_units=$peak < 1000"; exit 1; }
 # a whole scripted campaign (a bot for the person, the computer for the rest) must end without a script error, on every
-# map size (phase D Task 8), and once with the bot playing the Beasts' horde (phase 8 Part 3)
-for run in small:humans medium:humans large:humans small:beasts; do
+# map size (phase D Task 8), and once with the bot playing the Beasts' horde (phase 8 Part 3), and once as the Cult (phase 8 Part 4)
+for run in small:humans medium:humans large:humans small:beasts small:cult; do
 	size="${run%%:*}"
 	out=$(godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1 --size="$size" --faction="${run##*:}" 2>&1) || { echo "$out"; echo "CAMPAIGN FAIL: $run"; exit 1; }
 	if grep -q "SCRIPT ERROR" <<<"$out"; then echo "$out"; echo "CAMPAIGN FAIL: SCRIPT ERROR ($run)"; exit 1; fi
