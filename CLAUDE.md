@@ -79,6 +79,15 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   never resources; `state.difficulty`, carried to battles as the side's `ai_level`, `SideAI.knobs`), `Campaign.setup(seed,
   size, plan, difficulty)` (one plan entry per faction: kind, controller human / ai / absent, hero), `game/new_campaign.gd`
   (a row per faction, hero type, difficulty).
+- The Dead (phase 8 Part 2, `docs/plans/phase-8-part2-dead.md`): `ECONOMY.dead` switches `bones` and `binding` (no
+  food, upkeep or desertion). Bones: `state.factions[i].bones`, a troop's `bones` price beside its gold, the fallen of a
+  battle (`CampaignData.BONES_PER_MAN`), the graveyard's `bones_income`; `Campaign.bones` / `bone_price` / `binding`
+  (the `binding` lists of the Dead keep and graveyard) / `bound` (men in regiments, heroes not counted); `refill` pays
+  bones too. `Campaign._take_city` (every change of owner) tears down buildings the new owner's set lacks. In battle a
+  unit's `fear` (morale loss to living foes within `GameData.FEAR_RADIUS`, `_fear_step`; `undead` and `fear_immune` are
+  spared) and `raise = {radius, max}` (a man who falls near it rises after `RAISE_DELAY` with `RAISE_CHANCE` as the
+  side's `raise_key`, `_raise_fallen`, `raise` events; the winner keeps them as a regiment). Dead tier 3 and a second
+  promotion per line, the `bone_catapult` engine.
 - `data/regiments.gd` (`Regiments`, phase E): a band is a regiment. `size_of(key)` (a troop's full size: `GameData.CLASSES[cls].regiment`, overridden by a unit's `regiment`; the hero and structures count 1), `split`, `from_counts`, `counts`, `men`, `take_losses`, `losses_of`, `fit(regs, cap)` (what takes the field and what waits). Campaign armies and garrisons hold `{id, key, men}` lists.
 - Heroes and camps (phase D Part 2, `docs/plans/phase-d2-notes.md`): data `GameData.HERO_SKILLS`, `GameData.ITEMS`, hero
   type blocks (`cls = "hero"`, the faction's `heroes` list), `CampaignData.HERO_*`, `CAMPS`, `CAMP_*`, `AI.camp_worth` /
