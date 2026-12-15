@@ -111,7 +111,7 @@ func _init() -> void:
 	head.add_child(_icon)
 	_name = UiTheme.heading(head, "")
 	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_name.clip_text = true
+	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS # a long name ends in "..." before the level
 	_level = UiTheme.label(head, "", 20, UiTheme.BLOOD)
 	_level.add_theme_font_override("font", UiTheme.font("bold"))
 	_dot = LevelDot.new()

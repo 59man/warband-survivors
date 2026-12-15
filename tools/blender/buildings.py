@@ -520,7 +520,10 @@ def workshop(level):
 BUILDINGS = {"keep": (keep, 3), "barracks": (barracks, 3), "market": (market, 2), "wall": (wall, 2), "towers": (towers, 2),
              "range": (range_, 1), "stable": (stable, 2), "farm": (farm, 3), "smithy": (smithy, 2),
              "sanctum": (sanctum, 2), "workshop": (workshop, 2),
-             "graveyard": (graveyard, 3)}  # the Dead's own building (CampaignData.FACTION_BUILDINGS, phase 8 Part 2)
+             "graveyard": (graveyard, 3),  # the Dead's own building (CampaignData.FACTION_BUILDINGS, phase 8 Part 2)
+             # The Cult's set (phase 8 Part 4): each drawn as the base building of its role, levels as in the data.
+             # ponytail: stand-in pictures; give them their own look in Part 5 (town kits).
+             "pyre_yard": (barracks, 3), "penitent_hall": (range_, 1), "temple": (sanctum, 2), "martyr_works": (workshop, 1)}
 
 
 # ================================================================ render

@@ -1764,7 +1764,7 @@ func _draw_ink() -> void:
 			continue
 		var pic := _picture_px(_places[key])
 		var side := pic.size.x
-		_ink.draw_texture_rect(picture(key, ct.buildings.get(key, 0)), pic, false, PLAN_WASH)
+		_ink.draw_texture_rect(picture(key, ct.buildings.get(key, 0), _kind()), pic, false, PLAN_WASH)
 		if key == "keep": # the faction's pennant on the keep, as the plan's colour mark
 			var pole := Vector2(pic.get_center().x + side * 0.12, pic.position.y + side * 0.06)
 			Ink.line(_ink, PackedVector2Array([pole, pole + Vector2(0, 26)]), 2.0, Ink.INK, _seed + 300)

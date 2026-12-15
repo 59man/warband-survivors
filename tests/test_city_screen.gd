@@ -132,6 +132,13 @@ func test_every_building_level_has_a_picture_and_an_effect() -> void:
 		for level in range(1, info.levels.size() + 1):
 			var text := CampaignData.effect_text(key, level)
 			T.ok(text != "" and not text.contains("{"), "effect %s level %d: %s" % [key, level, text])
+	for kind: String in GameData.campaign_factions(): # a faction's own buildings too (phase 8: the Dead's, the Cult's)
+		if CampaignData.economy(kind).get("horde", false):
+			continue # a horde's camp has no town pictures
+		var set := CampaignData.buildings_of(kind)
+		for key: String in set:
+			for level in set[key].levels.size() + 1:
+				T.ok(ResourceLoader.exists(CityScreen.PICTURES % [key, level]), "%s picture %s level %d" % [kind, key, level])
 	T.eq(CampaignData.effect_text("market", 2), "+%d gold a turn" % CampaignData.BUILDINGS.market.income[2], "market income from the data")
 	T.eq(CampaignData.effect_text("wall", 1), "Gate with %d hp" % CampaignData.BUILDINGS.wall.gate_hp[1], "gate hp from the data")
 	T.eq(CampaignData.effect_text("towers", 2), "%d towers shoot attackers" % CampaignData.BUILDINGS.towers.count[2], "tower count from the data")
