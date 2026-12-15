@@ -388,7 +388,7 @@ const UNITS := {
 		bones = 1,
 		recruit = { building = "barracks", level = 1 },
 		up = 12,
-		next = ["ossuary_guard"],
+		next = ["ossuary_guard", "bone_spear"], # two tier 2 choices, as the Humans' levy (phase 8 Part 2 Task 3)
 		morale = 40.0,
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
@@ -413,7 +413,7 @@ const UNITS := {
 		bones = 3,
 		recruit = { building = "stable", level = 2 },
 		up = 40,
-		next = ["barrow_rider"],
+		next = ["barrow_rider", "ghoul_hound"],
 		morale = 50.0,
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
@@ -438,7 +438,7 @@ const UNITS := {
 		bones = 2,
 		recruit = { building = "range", level = 1 },
 		up = 25,
-		next = ["gravebow"],
+		next = ["gravebow", "bone_crossbow"],
 		morale = 30.0,
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
@@ -464,6 +464,8 @@ const UNITS := {
 		radius = 0.4,
 		charge = 1.2,
 		morale = 50.0,
+		up = 60,
+		next = ["deathless_guard"], # its tier 3 (phase 8 Part 2 Task 3)
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
 	"gravebow": {
@@ -488,6 +490,8 @@ const UNITS := {
 		upkeep = 1.0,
 		radius = 0.4,
 		morale = 35.0,
+		up = 50,
+		next = ["wight_archer"], # its tier 3 (phase 8 Part 2 Task 3)
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
 	"barrow_rider": {
@@ -510,7 +514,178 @@ const UNITS := {
 		radius = 0.5,
 		charge = 2.4,
 		morale = 60.0,
+		up = 70,
+		next = ["doom_rider"], # its tier 3 (phase 8 Part 2 Task 3)
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
+	},
+	# The Dead's second tier 2 choice of each line and its tier 3 troops (phase 8 Part 2 Task 3). Stats are first guesses
+	# (design Ruling 6); every icon reuses its line's base glyph (skull, ribbow, bonehorse), the models the Dead's parts.
+	"bone_spear": { # the inf line's braced choice: a wall of bone spears (no tier above it, as the Humans' Swordsman)
+		name = "Bone Spear",
+		icon = "skull_spear",
+		faction = "dead",
+		cls = "inf",
+		sub = "spear",
+		undead = true, # immune to fear (phase 8 Part 2)
+		fear = 1.5, # a Dead band's aura: morale a second off each foe band near it
+		tier = 2,
+		bones = 2,
+		brace = true,
+		vs = { cav = 1.25 },
+		hp = 90.0,
+		dmg = 13.0,
+		reach = 2.2,
+		attack_time = 0.8,
+		speed = 4.5,
+		food = 0.25,
+		upkeep = 0.6,
+		radius = 0.45,
+		charge = 1.2,
+		morale = 50.0,
+		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
+	},
+	"deathless_guard": { # the inf line's tier 3: rusted plate over bone, a great shield and a notched blade
+		name = "Deathless Guard",
+		icon = "skull_guard",
+		faction = "dead",
+		cls = "inf",
+		sub = "sword",
+		undead = true, # immune to fear (phase 8 Part 2)
+		fear = 1.5, # a Dead band's aura: morale a second off each foe band near it
+		tier = 3,
+		regiment = 40, # men in one regiment (Regiments.size_of; phase E Ruling 1)
+		bones = 4,
+		shield = true,
+		hp = 150.0,
+		dmg = 20.0,
+		reach = 1.6,
+		attack_time = 0.9,
+		speed = 4.5,
+		armour = 3,
+		pierce = 1,
+		food = 0.25,
+		upkeep = 1.0,
+		radius = 0.45,
+		charge = 1.3,
+		morale = 70.0,
+		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
+	},
+	"bone_crossbow": { # the rng line's flat-shooting choice: a bone crossbow (no tier above it)
+		name = "Bone Crossbow",
+		icon = "ribbow_cross",
+		faction = "dead",
+		cls = "rng",
+		sub = "crossbow",
+		undead = true, # immune to fear (phase 8 Part 2)
+		tier = 2,
+		bones = 2,
+		hp = 40.0,
+		dmg = 18.0,
+		reach = 60.0,
+		min_reach = 4.0, # inside it (plus the foe's radius) a hit is a melee hit for melee_dmg
+		melee_dmg = 7.2,
+		arc = false, # flat: cannot shoot over a wall from the ground
+		attack_time = 4.5,
+		speed = 4.5,
+		armour = 1,
+		pierce = 2,
+		food = 0.25,
+		upkeep = 1.0,
+		radius = 0.4,
+		morale = 35.0,
+		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
+	},
+	"wight_archer": { # the rng line's tier 3: a tall bone bow and a quiver of grave-feathered arrows
+		name = "Wight Archer",
+		icon = "ribbow_wight",
+		faction = "dead",
+		cls = "rng",
+		sub = "bow",
+		undead = true, # immune to fear (phase 8 Part 2)
+		tier = 3,
+		regiment = 40, # men in one regiment (Regiments.size_of; phase E Ruling 1)
+		bones = 3,
+		hp = 45.0,
+		dmg = 16.0,
+		reach = 90.0,
+		min_reach = 4.0,
+		melee_dmg = 6.4,
+		arc = true,
+		attack_time = 3.0,
+		speed = 4.5,
+		armour = 1,
+		pierce = 1,
+		food = 0.25,
+		upkeep = 1.2,
+		radius = 0.4,
+		morale = 45.0,
+		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
+	},
+	"ghoul_hound": { # the cav line's fast choice: a Dead hound (no tier above it)
+		name = "Ghoul Hound",
+		icon = "bonehorse_hound",
+		faction = "dead",
+		cls = "cav",
+		sub = "hound",
+		undead = true, # immune to fear (phase 8 Part 2)
+		tier = 2,
+		bones = 2,
+		hp = 70.0,
+		dmg = 13.0,
+		reach = 1.3,
+		attack_time = 0.5,
+		speed = 22.0,
+		upkeep = 1.0,
+		radius = 0.45,
+		charge = 1.6,
+		morale = 40.0,
+		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
+	},
+	"doom_rider": { # the cav line's tier 3: a barrow lord on a horned warhorse, a pennoned lance
+		name = "Doom Rider",
+		icon = "bonehorse_doom",
+		faction = "dead",
+		cls = "cav",
+		sub = "heavy",
+		undead = true, # immune to fear (phase 8 Part 2)
+		tier = 3,
+		regiment = 30, # men in one regiment (Regiments.size_of; phase E Ruling 1)
+		bones = 6,
+		hp = 150.0,
+		dmg = 24.0,
+		reach = 1.6,
+		attack_time = 0.7,
+		speed = 11.0,
+		armour = 3,
+		pierce = 1,
+		upkeep = 1.6,
+		radius = 0.55,
+		charge = 3.0,
+		morale = 75.0,
+		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
+	},
+	"bone_catapult": { # the Dead's second engine (phase 8 Part 2 Task 3): like the Mangonel it shoots the foe's towers, then its wall sections, then its gate; never a troop
+		name = "Bone Catapult",
+		icon = "engine_bone",
+		faction = "dead",
+		cls = "siege",
+		sub = "engine",
+		tier = 1, # hired; engines are never promoted
+		engine = true,
+		undead = true, # immune to fear (phase 8 Part 2, design Ruling 5)
+		hp = 180.0,
+		dmg = 4200.0, # on a structure only: first guess, one catapult breaks a level 1 wall's section in about 110 to 180 s
+		reach = 120.0, # beyond a tower's: it never shoots troops (tests/test_ranged.gd leaves engines out)
+		attack_time = 8.0,
+		speed = 3.0,
+		armour = 1,
+		upkeep = 15.0, # an engine 15 per 10 (Ruling 8); the Dead pay no upkeep at all (ECONOMY.dead.upkeep false)
+		food = 4.0,
+		radius = 1.2, # the crowd grid's largest (BattleSim.CELL); the model is longer
+		cost = 90, # a bones troop: its bones a man too (Campaign.bone_price)
+		bones = 30,
+		recruit = { building = "workshop", level = 2 },
+		batch = 1,
 	},
 	"lamp_sister": {
 		name = "Lamp Sister",
@@ -1269,7 +1444,7 @@ const FACTIONS := {
 		hero = "", # Task 2 gives the start army a champion from heroes[0]; kept empty so Task 1 changes no campaign behaviour
 		heroes = ["cairn_lord", "pale_herald", "grave_warden"],
 		raise_key = "swarm", # its raisers turn the fallen into Ghouls (phase 8 Part 2; design Ruling 4)
-		recruits = [["swarm", "shooter"], ["charger"], ["corpse_candle", "rot_cantor"], ["gravedigger"]],
+		recruits = [["swarm", "shooter"], ["charger"], ["corpse_candle", "rot_cantor"], ["gravedigger", "bone_catapult"]],
 		rivals = [
 			{ name = "The Ashen Choir", colour = Color("#8a4b8f") },
 			{ name = "The Pale Procession", colour = Color("#2f8f83") },

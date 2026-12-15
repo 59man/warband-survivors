@@ -188,15 +188,15 @@ func builder(gold: int, barracks: int, market: int, wall: int) -> Campaign:
 		range = 1,
 		stable = 2,
 		sanctum = 2, # phase 7: the mage and siege buildings are wanted after the other hiring buildings; done here
-		workshop = 1,
+		workshop = 2, # the Dead's siege workshop 2 hires the Gravedigger and the Bone Catapult (phase 8 Part 2 Task 3)
 		market = market,
 		wall = wall,
 	}
 	return c
 
 
-## Phase 7 Ruling 15: the sanctum (to level 2, for the second mage) and the workshop (level 1, rams) come with the other
-## hiring buildings, before the market.
+## Phase 7 Ruling 15: the sanctum (to level 2, for the second mage) and the workshop (to level 2, the Gravedigger and the
+## Dead's Bone Catapult since phase 8 Part 2 Task 3) come with the other hiring buildings, before the market.
 func test_ai_builds_the_sanctum_and_workshop_with_the_hiring_buildings() -> void:
 	var c := builder(5000, 2, 0, 1)
 	c.state.cities[2].buildings.erase("sanctum")
@@ -208,7 +208,7 @@ func test_ai_builds_the_sanctum_and_workshop_with_the_hiring_buildings() -> void
 	CampaignAI.build(c, 1)
 	T.eq(c.state.cities[2].building.get("key"), "workshop", "then the workshop")
 	c.state.cities[2].building = { }
-	c.state.cities[2].buildings.workshop = 1
+	c.state.cities[2].buildings.workshop = 2
 	CampaignAI.build(c, 1)
 	T.eq(c.state.cities[2].building.get("key"), "market", "then the rest")
 

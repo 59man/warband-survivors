@@ -147,3 +147,57 @@ the field preset's armies are still out of `FEAR_RADIUS` for the steps those tes
 
 `game/presets.gd`'s `_side` now sets `raise_key` from the faction (the interface's "from the faction"), so a quick battle
 with a raiser raises too; the campaign sets it in `Campaign._base_setup`.
+
+## Part 2 Task 3: tier 3, second choices and the bone catapult (content)
+
+Every new block is data with first-guess numbers (design Ruling 6), no code names the Dead. `data/game_data.gd` gains six
+troops and an engine: `bone_spear` (inf t2, `brace` and `vs cav 1.25`), `deathless_guard` (inf t3, `shield`, regiment 40),
+`bone_crossbow` (rng t2, flat, `pierce 2`), `wight_archer` (rng t3, arc, reach 90), `ghoul_hound` (cav t2, speed 22),
+`doom_rider` (cav t3, armour 3, charge 3.0) and `bone_catapult` (siege engine: `engine = true`, reach 120, dmg 4200 on a
+structure, cost 90 gold and 30 bones, `recruit` workshop level 2). Each carries `bones`, `undead = true` and
+`breaks = "crumble"`; the two infantry also carry `fear = 1.5` (as Task 2's Dead infantry). Each line now has two tier 2
+choices like the Humans: `swarm.next = [ossuary_guard, bone_spear]`, `charger.next = [barrow_rider, ghoul_hound]`,
+`shooter.next = [gravebow, bone_crossbow]`; the first choice of each line promotes to its new tier 3
+(`ossuary_guard.next = [deathless_guard]`, `gravebow.next = [wight_archer]`, `barrow_rider.next = [doom_rider]`, `up` 60,
+50, 70), the second choice is a leaf, as the Humans' Swordsman, Crossbowman and Outrider. `FACTIONS.dead.recruits` tier 4
+is `[gravedigger, bone_catapult]`, so the Dead's siege workshop is now wanted to level 2 (the computer builds it with the
+other hiring buildings, as the Humans' Mangonel workshop).
+
+Icons reuse each line's base glyph (`ui/unit_icons.gd`): `skull_spear`, `skull_guard`, `ribbow_cross`, `ribbow_wight`,
+`bonehorse_hound`, `bonehorse_doom`, `engine_bone` — a promotion line keeps one base picture (test_icons).
+
+Models (`tools/blender/units.py`, the Dead's parts: bone, rag, barrow-iron/rust): a bone spear and shield; a heavy rust
+guard with bone pauldron spikes and a glow slit; a bone-stocked crossbow; a hooded wight with a tall bone longbow; a gaunt
+hound with a bone-ribbed spine; a barrow lord on a horned warhorse with a pennoned lance; and a bone-braced catapult with
+a skull for its stone and a crew of two. `--variants 3` wrote looks for the five human-sized troops (the hound and the
+catapult keep one, like the War-Hound and the Mangonel, `NO_VARIANTS`). `godot --headless --path . --import` then ran.
+
+### Shot
+
+`xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_units_shot.gd --
+--out=build/shots/dead_units.png` wrote the whole roster (372 units, err=0); the seven new models also got a close picture
+of their own (`--keys=bone_spear,deathless_guard,bone_crossbow,wight_archer,ghoul_hound,doom_rider,bone_catapult` ->
+`build/shots/p8-2t3/dead_new.png`, err=0) and a Cycles close render each (`build/preview/<key>_close.png`). Looked at:
+every model is complete and readable, the bone palette (pale bone, grey-green rot, rust) shows, no missing parts. The
+catapult reads as a stone-thrower with a skull in its cup; the hound as a dog, not a rider.
+
+### Roster battle, before (7d1f3e8) and after
+
+- roster: `BATTLE preset=roster winner=1 time=121.3 ... step_avg=5.16 step_max=29.25 peak_units=1001` (before:
+  `winner=1 time=189.3 step_avg=4.05 step_max=34.36 peak_units=1001`). `ROSTER_DEAD` now holds every Dead type: the new
+  ones added and `swarm` cut 354 -> 222, so the preset stays 1001 units with the Captain. The Dead win this seed, sooner;
+  the step cost rose a little (more types on the field) but stayed inside the test's limit. Task 4 tunes.
+
+Focused tests, each in its own run, all failed=0: `--only=unit_models` 13, `--only=promotion` 16, `--only=siege` 121,
+`--only=army_builder` 17, `--only=icons` 4, plus `--only=traits` 9, `--only=recruit_buildings` 10, `--only=dead_battle` 7,
+`--only=unit_stats` 26, `--only=mages` 32, `--only=groups` 13, `--only=campaign_ai` 55, `--only=faction_buildings` 4,
+`--only=auto` 18, `--only=upkeep` 17, `--only=recruit` 10, `--only=no_key_hints` 7, `--only=save` 6.
+
+Old cases changed for the new content, each with the reason in place: `test_promotion` (the pair count 21 -> 27; the
+Dead computer promotes a Ghoul all the way up its line now: 200 men, the Deathless Guard; a new case promotes a Dead t2
+to t3 at barracks 3), `test_traits` (the two new traited troops, `bone_spear` and `deathless_guard`), `test_recruit_buildings`
+(the Dead's tier 4 list with the bone catapult), `test_unit_models` (`MUST_HAVE` and `VARIED` gain the five human-sized
+new troops), `test_campaign_ai` (the Dead's siege workshop is now level 2 for the catapult, so the `builder` fixture and
+the sanctum/workshop case read level 2). `test_upkeep` needed no change once `bone_catapult.upkeep` was set to the generic
+engine 15 (the Dead pay no upkeep at all; the number is only for the stat panel and the test).
+

@@ -16,6 +16,7 @@ static func troop_keys() -> Array[String]:
 const MUST_HAVE := [
 	"swordsman", "halberdier", "crossbowman", "longbowman", "outrider", "knight", "lamp_sister", "chaplain", "ram",
 	"ossuary_guard", "gravebow", "barrow_rider", "corpse_candle", "rot_cantor", "gravedigger",
+	"bone_spear", "deathless_guard", "bone_crossbow", "wight_archer", "doom_rider", # phase 8 Part 2 Task 3 (the hound and the catapult are not human-sized)
 ]
 const BUILDING_PICTURES := [
 	"sanctum_0", "sanctum_1", "sanctum_2", "workshop_0", "workshop_1", "workshop_2", "barracks_3",
@@ -110,6 +111,7 @@ const VARIED := [
 	"recruit", "spearman", "hunter", "archer", "squire", "rider", "swordsman", "halberdier", "crossbowman", "longbowman",
 	"outrider", "knight", "lamp_sister", "chaplain", "ossuary_guard", "gravebow", "barrow_rider", "zealot", "flagellant",
 	"ashguard", "pyre_warden", "slinger", "penitent_xbow", "pyre_priest", "veiled_seer", "ember_mother", "horror_binder",
+	"bone_spear", "deathless_guard", "bone_crossbow", "wight_archer", "doom_rider", # phase 8 Part 2 Task 3 (the hound and the catapult keep one look)
 ]
 
 

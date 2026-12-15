@@ -27,8 +27,9 @@ const ROSTER_HUMANS := {
 	squire = 20, rider = 30, outrider = 20, knight = 20, lamp_sister = 12, chaplain = 8, ram = 2,
 }
 const ROSTER_DEAD := {
-	swarm = 354, ossuary_guard = 60, shooter = 40, gravebow = 30, charger = 40, barrow_rider = 30, corpse_candle = 24,
-	rot_cantor = 16, gravedigger = 6,
+	swarm = 222, ossuary_guard = 60, bone_spear = 30, deathless_guard = 20, shooter = 40, gravebow = 30, bone_crossbow = 20,
+	wight_archer = 15, charger = 40, barrow_rider = 30, ghoul_hound = 30, doom_rider = 15, corpse_candle = 24,
+	rot_cantor = 16, gravedigger = 6, bone_catapult = 2,
 }
 # starters (phase 7 Tasks 13 and 13d, a dev preset, not in the self-check): every type of the Beasts (the person's side, no
 # Captain) against every hired type of the Cult but the Martyr Ram (a field battle; its summoners call the demons), about the

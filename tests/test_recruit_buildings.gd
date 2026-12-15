@@ -133,8 +133,8 @@ func test_the_lists_hold_the_rosters_and_every_troop_has_a_building() -> void:
 	)
 	T.eq(
 		GameData.FACTIONS.dead.recruits,
-		[["swarm", "shooter"], ["charger"], ["corpse_candle", "rot_cantor"], ["gravedigger"]],
-		"Dead hired lists",
+		[["swarm", "shooter"], ["charger"], ["corpse_candle", "rot_cantor"], ["gravedigger", "bone_catapult"]],
+		"Dead hired lists (the bone catapult since phase 8 Part 2 Task 3)",
 	)
 	for k: String in GameData.UNITS: # tier 2 and 3 are never hired
 		var hired := false
