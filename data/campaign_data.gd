@@ -24,6 +24,11 @@ const OVER_SUPPORT_UPKEEP := 3
 const DESERT_SHARE := 0.05
 const BONES_PER_MAN := 0.5 # bones a bones faction takes from each fall
 const START_BONES := 400 # bones a bones faction starts a campaign with (CampaignData.start_bones): three Ghoul regiments
+## Converts (phase 8 Part 4, the Cult's economy, design E): a won battle gives the Cult's faction CONVERT_SHARE of the beaten
+## men (living foes only, Campaign.convert_worth) and a town it takes CONVERT_TOWN[size] men. They wait in the faction's
+## `converts` pool until placed (Campaign.place_converts) as free regiments of ECONOMY.convert_unit. First guess.
+const CONVERT_SHARE := 0.15
+const CONVERT_TOWN := { village = 40, town = 80, city = 140 }
 const CITY_BONES := 20 # bones every city of a bones faction gives each round before its graveyard (its own dead; without it
 # a Dead faction that has not fought yet could never hire: a Ghoul regiment costs 120 bones)
 ## The Beasts' horde camp (phase 8 Part 3 Task 1): an army that encamps carries a camp whose buildings, recruits and growth
@@ -94,6 +99,16 @@ const CAPTAIN_NAMES := {
 		"The Rot Abbot",
 		"Gallow Kess",
 		"The Hollow Reeve",
+	],
+	"cult": [
+		"Brother Ashmael",
+		"Mother Cinder",
+		"Prior Vesper",
+		"The Lamp Warden",
+		"Sister Hollowgaze",
+		"Father Pyre",
+		"Deacon Marrow",
+		"The Veiled Penitent",
 	],
 	"beasts": [
 		"Gorehoof",
@@ -446,6 +461,45 @@ static var FACTION_BUILDINGS := {
 		"range": { removed = true },
 		"sanctum": { removed = true },
 	},
+	# The Cult's own building set (phase 8 Part 4, design E): the base roles under the faction's names, laid over the base
+	# set. `pyre_yard` hires and promotes the troops (the Barracks' role, the `promotes` building), `penitent_hall` hires the
+	# ranged (the Range), `temple` the priests and summoners (the Sanctum), `martyr_works` the rams (the Siege workshop). The
+	# Cult has no cavalry, so no stable. The keep, market, farm, smithy, wall and towers are the base ones.
+	"cult": {
+		"pyre_yard": {
+			name = "Pyre Yard",
+			promotes = true,
+			levels = [
+				{ cost = 150, turns = 2, effect = "Hire basic infantry" },
+				{ cost = 300, turns = 3, effect = "Promote troops to the next type" },
+				{ cost = 500, turns = 4, effect = "Promote to veteran troops" },
+			],
+		},
+		"penitent_hall": {
+			name = "Penitent Hall",
+			levels = [
+				{ cost = 150, turns = 2, effect = "Hire ranged troops" },
+			],
+		},
+		"temple": {
+			name = "Temple",
+			levels = [
+				{ cost = 250, turns = 3, effect = "Hire the first priests" },
+				{ cost = 450, turns = 4, effect = "Hire the summoners" },
+			],
+		},
+		"martyr_works": {
+			name = "Martyr Works",
+			levels = [
+				{ cost = 200, turns = 3, effect = "Build martyr rams" },
+			],
+		},
+		"barracks": { removed = true },
+		"range": { removed = true },
+		"sanctum": { removed = true },
+		"workshop": { removed = true },
+		"stable": { removed = true },
+	},
 }
 static var _buildings_cache := { }
 
@@ -541,6 +595,10 @@ const ECONOMY := {
 		food = false, # a horde eats free in foe land and from its meat elsewhere, never from a town (design D)
 		horde = true, # no towns: every army carries its own camp (Campaign.is_horde, encamp, recruit_camp)
 		meat = true, # its second store: taken by raiding and burning, spent on feeding the horde (phase 8 Part 3 Task 2)
+	},
+	"cult": {
+		converts = true, # beaten living foes and taken towns give converts (Campaign.apply_result, place_converts)
+		convert_unit = "zealot", # the troop a convert becomes, one full regiment at a time
 	},
 }
 
@@ -694,6 +752,12 @@ const HOME := {
 		meat = 300, # its herds: the start host eats 4 a turn at home, so it can camp and grow before it must raid
 		town = false, # a horde: no town, no garrison, one army that carries its camp (phase 8 Part 3)
 		army = { brute = 120, centaur = 40, war_hound = 40 }, # its whole host: a town faction also has a garrison
+	},
+	"cult": {
+		gold = 400,
+		buildings = { keep = 1, pyre_yard = 1, penitent_hall = 1, market = 1, wall = 1 },
+		garrison = { zealot = 60, slinger = 40 },
+		army = { zealot = 120, slinger = 60, pyre_priest = 4 },
 	},
 }
 

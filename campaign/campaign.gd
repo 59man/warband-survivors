@@ -70,6 +70,7 @@ static func setup(seed: int, size: String, plan: Array[Dictionary], difficulty: 
 			alive = true,
 			bones = CampaignData.start_bones(key),
 			meat = int(start.get("meat", 0)), # the Beasts' second store (phase 8 Part 3 Task 2): taken by raiding and burning
+			converts = 0, # the Cult's pool (phase 8 Part 4 Task 1)
 		}
 		if entry.has("name"):
 			f.merge({ name = entry.name, colour = entry.colour })
@@ -162,6 +163,8 @@ func _take_city(city: int, faction: int) -> void:
 			c.get("slots", { }).erase(key)
 	if not c.building.is_empty() and not set.has(String(c.building.get("key", ""))):
 		c.building = { }
+	if faction >= 0 and CampaignData.economy(faction_kind(faction)).get("converts", false):
+		state.factions[faction].converts = converts_of(faction) + int(CampaignData.CONVERT_TOWN.get(c.size, 0)) # the town's people (phase 8 Part 4 Task 1)
 
 
 ## City `city` passes to `faction`: a horde burns it (it never holds a town), any other faction takes it. The one place a
@@ -2151,6 +2154,11 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 			var fac: int = parts[i].faction
 			if fac >= 0 and CampaignData.economy(faction_kind(fac)).get("bones", false):
 				state.factions[fac].bones = bones(fac) + floori(fallen * CampaignData.BONES_PER_MAN)
+	# The converts (phase 8 Part 4 Task 1): the winner, when its economy converts, takes CONVERT_SHARE of the beaten living men.
+	if r.winner >= 0:
+		var win_fac: int = parts[r.winner].faction
+		if win_fac >= 0 and CampaignData.economy(faction_kind(win_fac)).get("converts", false):
+			state.factions[win_fac].converts = converts_of(win_fac) + floori(convert_worth(lost[1 - r.winner]) * CampaignData.CONVERT_SHARE)
 	# The raised (phase 8 Part 2): the winner's still-living risen men join its first army as a new regiment of its
 	# faction's `raise_key`; a beaten side's raised are lost with the rest of it.
 	if r.winner >= 0 and r.winner < r.raised.size() and r.raised[r.winner] > 0 and not parts[r.winner].armies.is_empty():
@@ -2616,6 +2624,59 @@ func bones_income(faction: int) -> int:
 ## and for a save from before the Dead's economy).
 func bones(faction: int) -> int:
 	return int(state.factions[faction].get("bones", 0)) if faction >= 0 else 0
+
+
+## The faction's converts: men waiting in its pool to be placed (0 for a faction whose economy does not convert, and for a
+## save from before the Cult: phase 8 Part 4 Task 1).
+func converts_of(faction: int) -> int:
+	return int(state.factions[faction].get("converts", 0)) if faction >= 0 else 0
+
+
+## The men of `lost` (unit key to men) that can turn: living ones only, so no troop that breaks by crumbling (the Dead), no
+## summoned one and no engine (read from the unit block, never a faction key).
+static func convert_worth(lost: Dictionary) -> int:
+	var n := 0
+	for key: String in lost:
+		var u: Dictionary = GameData.UNITS.get(key, { })
+		if u.get("breaks", "") != "crumble" and not u.get("summoned", false) and not u.get("engine", false):
+			n += int(lost[key])
+	return n
+
+
+## Places up to `n` of the faction's converts as free full regiments of its `convert_unit` (one regiment of
+## Regiments.size_of at a time; a remainder stays in the pool) in `where`: {army = id} or {city = i}. Refused (0) for an
+## army in foe land (in_foe_land) or one with no room (CampaignData.ARMY_LIMIT regiments), a town under siege or not the
+## faction's own, and a faction whose economy does not convert. Returns the men placed (phase 8 Part 4 Task 1).
+func place_converts(where: Dictionary, n: int) -> int:
+	var regs: Array
+	var faction: int
+	var room := 1 << 30
+	if where.has("army"):
+		var i := army_index(int(where.army))
+		if i < 0 or in_foe_land(int(where.army)):
+			return 0
+		faction = state.armies[i].faction
+		regs = state.armies[i].regiments
+		room = maxi(CampaignData.ARMY_LIMIT - regs.size(), 0)
+	elif where.has("city"):
+		var ct: Dictionary = state.cities[int(where.city)]
+		if ct.owner < 0 or not ct.siege.is_empty():
+			return 0
+		faction = ct.owner
+		regs = ct.garrison_regiments
+	else:
+		return 0
+	var eco := CampaignData.economy(faction_kind(faction))
+	if not eco.get("converts", false):
+		return 0
+	var unit: String = eco.convert_unit
+	var size := Regiments.size_of(unit)
+	var men := mini(floori(float(mini(n, converts_of(faction))) / size), room) * size
+	if men <= 0:
+		return 0
+	regs.append_array(state.new_regiments({ unit: men }))
+	state.factions[faction].converts = converts_of(faction) - men
+	return men
 
 
 ## The faction's meat store: what a horde has to feed its troops with (0 for a faction whose economy does not run on meat,
