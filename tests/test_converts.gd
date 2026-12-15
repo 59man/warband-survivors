@@ -146,6 +146,21 @@ func test_place_in_own_land_only() -> void:
 	T.ok(c.in_foe_land(far), "setup: the army stands in foe land")
 	T.eq(c.place_converts({ army = far }, 200), 0, "foe land refuses")
 	T.eq(c.converts_of(cult), 200, "nothing left the pool")
+	# an army in open country (no town of any faction in reach): refused
+	var open := Vector2i(-1, -1)
+	for x in 40:
+		for y in 40:
+			var cell := Vector2i(x, y)
+			if c.own_town_near(cell, cult) < 0 and c.foe_town_near(cell, cult) < 0:
+				open = cell
+	T.ok(open != Vector2i(-1, -1), "setup: the map has open country")
+	c.state.armies[c.army_index(far)].cell = open
+	T.eq(c.place_converts({ army = far }, 200), 0, "open country refuses")
+	c.state.armies[c.army_index(far)].cell = c.state.cities[home].cell
+	T.ok(c.own_town_near(c.state.cities[home].cell, cult) == home, "setup: an own town is in reach")
+	T.eq(c.place_converts({ army = far }, size), size, "an army by an own town takes one regiment")
+	c.state.factions[cult].converts = 200
+	c.state.armies[c.army_index(far)].regiments.pop_back()
 	# own town: placed
 	var before := Regiments.men(c.state.cities[home].garrison_regiments)
 	T.eq(c.place_converts({ city = home }, size), size, "an own town takes one regiment")

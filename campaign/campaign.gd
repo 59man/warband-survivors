@@ -799,6 +799,16 @@ func foe_town_near(cell: Vector2i, faction: int) -> int:
 	return -1
 
 
+## The first standing town of `faction` within CampaignData.RAID_REACH cells (Chebyshev) of `cell`, -1 when none: the
+## faction's own land (Campaign.place_converts). Phase 8 Part 4 Task 1.
+func own_town_near(cell: Vector2i, faction: int) -> int:
+	for i in state.cities.size():
+		var ct: Dictionary = state.cities[i]
+		if ct.owner == faction and not ct.get("ruin", false) and _cheb(cell, ct.cell) <= CampaignData.RAID_REACH:
+			return i
+	return -1
+
+
 ## Whether army `army` stands in foe land (within CampaignData.RAID_REACH of a town of another faction): it may raid
 ## (Campaign.raid) and eats free there (Campaign._eat). Phase 8 Part 3 Task 2.
 func in_foe_land(army: int) -> bool:
@@ -2653,9 +2663,11 @@ func place_converts(where: Dictionary, n: int) -> int:
 	var room := 1 << 30
 	if where.has("army"):
 		var i := army_index(int(where.army))
-		if i < 0 or in_foe_land(int(where.army)):
+		if i < 0 or in_foe_land(int(where.army)) or besieged_city(int(where.army)) >= 0:
 			return 0
 		faction = state.armies[i].faction
+		if own_town_near(state.armies[i].cell, faction) < 0:
+			return 0 # open country is no one's land: converts join an army near an own town
 		regs = state.armies[i].regiments
 		room = maxi(CampaignData.ARMY_LIMIT - regs.size(), 0)
 	elif where.has("city"):
