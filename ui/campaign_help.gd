@@ -136,13 +136,19 @@ static func pages(kind := "") -> Array[String]:
 		if b.has("support"):
 			var levels: Array = b.support.slice(1)
 			gives += " A %s adds %s troops at its levels." % [b.name, " / ".join(levels.map(str))]
-	t += "Upkeep: every troop costs gold each turn (ten troops of a type cost the amount in the unit's data, rounded up per ten; the hero costs none). Each city supports %d troops%s.%s Troops above that number cost %d times as much. When the gold and income cannot pay the upkeep, gold falls to 0 and every army and garrison loses %d %% of each troop type (at least one troop of a type) each turn. The computer faction is under the same rule.\n" % [
-		CampaignData.SUPPORT_BASE,
-		light,
-		gives,
-		CampaignData.OVER_SUPPORT_UPKEEP,
-		roundi(CampaignData.DESERT_SHARE * 100),
-	]
+	var rule := (
+		"Upkeep: every troop costs gold each turn (ten troops of a type cost the amount in the unit's data, rounded up per ten; the hero costs none). Each city supports %d troops%s.%s Troops above that number cost %d times as much. When the gold and income cannot pay the upkeep, gold falls to 0 and every army and garrison loses %d %% of each troop type (at least one troop of a type) each turn. The computer faction is under the same rule."
+		% [
+			CampaignData.SUPPORT_BASE,
+			light,
+			gives,
+			CampaignData.OVER_SUPPORT_UPKEEP,
+			roundi(CampaignData.DESERT_SHARE * 100),
+		]
+	)
+	if CampaignData.economy(kind).get("bones", false): # a faction that pays no upkeep plays by its own rule (phase 8 Part 2)
+		rule = _bones_rule(kind)
+	t += rule + "\n"
 	t += "Waiting is not safe: from turn %d every computer faction's income grows by %d %% a turn, up to %d times what it was.\n" % [
 		CampaignData.AI.pressure_turn,
 		roundi(CampaignData.AI.pressure_rate * 100),
@@ -276,3 +282,28 @@ static func _tiers() -> String:
 	for t in range(2, top + 1):
 		lvl.append("level %d for the %s tier" % [t, ["", "first", "second", "third"][t]])
 	return "A promotion needs the barracks at the level of the new type's tier: %s." % ", ".join(lvl)
+
+
+## The town page's rule paragraph for a faction whose economy runs on bones (the Dead, phase 8 Part 2), built from the
+## data (BONES_PER_MAN, START_BONES, a graveyard's `bones_income`, every `binding` list) so the numbers cannot drift.
+static func _bones_rule(kind: String) -> String:
+	var gives := ""
+	var binds: Array[String] = []
+	for key: String in CampaignData.buildings_of(kind):
+		var b: Dictionary = CampaignData.buildings_of(kind)[key]
+		if b.has("bones_income"):
+			gives = " A %s gives %s bones a turn at its levels." % [
+				b.name,
+				" / ".join(b.bones_income.slice(1).map(str)),
+			]
+		if b.has("binding"):
+			binds.append("A %s binds up to %d men" % [b.name, int(b.binding[b.binding.size() - 1])])
+	return (
+		"Bones: a battle pays this faction %s bones for each man of either side that fell (rounded down), and its graveyards give bones each turn.%s It starts a campaign with %d bones. Bones are its coin beside gold: a troop costs its own bones a man (in the unit's data) and a little gold, and the hire cards of its towns show both prices. It pays no upkeep and needs no food, so its troops never desert and its cities never starve. Binding: its buildings bind the men it may hold (%s); while its troops fill that cap nothing new can be hired, and nothing over it is ever taken away: the dead never desert or disband."
+		% [
+			_cost(CampaignData.BONES_PER_MAN),
+			gives,
+			CampaignData.START_BONES,
+			", ".join(binds) + ".",
+		]
+	)

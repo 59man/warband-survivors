@@ -1,6 +1,7 @@
 """Renders one picture per town building and level for the town screen: sepia Freestyle ink lines over a light wash,
 transparent background, so the drawing sits on the parchment. Writes assets/ui/buildings/<key>_<level>.png, 512 x 512,
-for every key in CampaignData.BUILDINGS and every level 0 (empty plot: stakes and rope) to its last.
+for every key in CampaignData.BUILDINGS (and a faction's own buildings, CampaignData.FACTION_BUILDINGS: the Dead's
+graveyard) and every level 0 (empty plot: stakes and rope) to its last.
 
 Run:  blender -b -P tools/blender/buildings.py -- [--only keep,wall] [--samples N] [--size 512]
 
@@ -362,6 +363,16 @@ def gravestone(m):
     m.box((0, 0, 1.15), (0.25, 0.9, 0.3), "stone_light", taper=0.55)
 
 
+def barrow(m):
+    """A barrow: a long ridge of dark earth with a stone doorway in its -x end and bone spikes along its top."""
+    m.prism_x([(-6.6, 0.0), (6.6, 0.0), (0.0, 3.4)], -6.0, 6.0, "mud")
+    for x in (-5.0, -1.7, 1.7, 5.0):
+        m.box((x, 0, 3.6 - abs(x) * 0.5), (0.4, 0.4, 1.6), "bone", taper=0.25)
+    m.box((-6.5, 0, 1.5), (1.2, 3.4, 3.0), "stone_dark")                     # the door frame
+    m.box((-7.0, 0, 1.3), (0.8, 2.0, 2.1), "dark")                           # the black doorway
+    m.box((-6.4, -1.2, 3.2), (0.5, 1.0, 0.6), "bone", rot=(0, 0, 25))        # a skull above the door
+
+
 def candle_stand(m):
     """A tall iron stand with a dish and three candles."""
     m.box((0, 0, 0.8), (0.14, 0.14, 1.6), "iron")
@@ -376,6 +387,26 @@ def skulls(m):
     for (x, y, z, r) in ((0, 0, 0.4, 0.5), (0.8, 0.3, 0.35, 0.45), (-0.7, 0.4, 0.35, 0.45), (0.3, -0.7, 0.35, 0.45), (0.1, 0.1, 0.95, 0.42), (0.6, -0.4, 0.8, 0.38)):
         m.box((x, y, z), (r * 1.6, r * 1.5, r * 1.5), "bone", taper=0.75)
     m.box((0.1, -0.1, 1.5), (0.5, 0.3, 0.4), "bone", rot=(0, 0, 20))
+
+
+def graveyard(level):
+    """The Dead's graveyard (phase 8 Part 2 Task 1): a yard of graves round a barrow that grows with its level."""
+    if level == 0:
+        return [part(stakes(14, 12))]
+    if level == 1:  # a fenced corner with three graves and a heap of bones
+        return [part(slab(24, 18), 0, 0), part(fence(10, 12), -6, 0), part(gravestone, 3, -5, rz=90, s=1.5),
+                part(gravestone, 6, 0, rz=90, s=1.5), part(gravestone, 3, 5, rz=90, s=1.5),
+                part(skulls, 7, -6.5, s=1.5)]
+    if level == 2:  # two rows of graves, a candle stand and the first barrow
+        return [part(slab(34, 26), 0, 0), part(barrow, 6, 0, s=0.65), part(fence(10, 22), -12, 0),
+                part(gravestone, -4, -6, rz=90, s=1.6), part(gravestone, -9, -6, rz=90, s=1.6),
+                part(gravestone, -4, 6, rz=90, s=1.6), part(gravestone, -9, 6, rz=90, s=1.6),
+                part(skulls, -13, -9, s=1.6), part(candle_stand, -13, 9, s=1.8)]
+    return [part(slab(42, 30), 0, 0), part(barrow, 9, 0, s=0.8), part(fence(10, 26), -16, 0),
+            part(gravestone, -4, -9, rz=90, s=1.7), part(gravestone, -10, -9, rz=90, s=1.7),
+            part(gravestone, -4, 9, rz=90, s=1.7), part(gravestone, -10, 9, rz=90, s=1.7),
+            part(skulls, -18, -10, s=1.8), part(skulls, -18, 10, s=1.8),
+            part(candle_stand, -14, 0, s=1.9), part(candle_stand, 2, 12, s=1.6)]
 
 
 def ram_frame(m):
@@ -488,7 +519,8 @@ def workshop(level):
 
 BUILDINGS = {"keep": (keep, 3), "barracks": (barracks, 3), "market": (market, 2), "wall": (wall, 2), "towers": (towers, 2),
              "range": (range_, 1), "stable": (stable, 2), "farm": (farm, 3), "smithy": (smithy, 2),
-             "sanctum": (sanctum, 2), "workshop": (workshop, 2)}
+             "sanctum": (sanctum, 2), "workshop": (workshop, 2),
+             "graveyard": (graveyard, 3)}  # the Dead's own building (CampaignData.FACTION_BUILDINGS, phase 8 Part 2)
 
 
 # ================================================================ render

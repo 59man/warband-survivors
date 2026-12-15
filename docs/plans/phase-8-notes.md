@@ -18,3 +18,72 @@ SCRIPT ERROR):
 Easy changes the most and Hard the least in this run (fewer sieges, fewer cities taken); the numbers are first guesses
 for Part 5 to tune. Focused tests: `--only=difficulty`, `--only=ai`, `--only=field_ai`, `--only=flank`, `--only=ai_heroes`,
 `--only=campaign` (see the task report for the one pre-existing `--only=ai` failure, in `tests/test_raise_army.gd`).
+
+## Part 2 Task 1: Bones and binding (the Dead's campaign economy)
+
+The rules are data switches, as the plan asks: `CampaignData.ECONOMY.dead = { food = false, upkeep = false, bones = true,
+binding = true }`, every Dead troop carries a `bones` price a man (its gold `cost` fell to about a third: Ghoul 8 -> 3,
+Charger 30 -> 10, Hexer 20 -> 7, the mages and the Gravedigger with them), and `FACTION_BUILDINGS.dead` holds the Dead's
+own graveyard (`bones_income` [0, 20, 40, 70], `binding` [0, 40, 80, 120], three levels, `place = true`) and its keep (the
+base block with `binding` [0, 60, 120, 200]). `Campaign` gained `bones`, `bones_income`, `binding`, `bound` and
+`bone_price`; `can_recruit` refuses with "Not enough bones" and "Binding full" (bones before gold, so the card names the
+real reason); `recruit` takes the bones; `upkeep` is 0 for the troops of a faction whose economy has no upkeep and `_pay`
+never deserts it; `feed` weighs nothing without the food rule; `apply_result` pays `BONES_PER_MAN` bones for every fall of
+either side to every faction in the battle whose economy runs on bones; `_new_round` adds the graveyards' bones.
+`CampaignState.create` / `Campaign.setup` start such a faction with `START_BONES` and `from_dict` fills a missing `bones`
+with 0, so SAVE_VERSION stays 10. `support` itself keeps counting a faction's buildings' `support` lists (it is the
+Humans' rule and their tests read it): a faction with no food rule has no use for it, and `feed` weighs nothing, so the
+city screen shows its binding in place of both. The map and city bars show the ink bone icon (new `InkIcons` kind) with the store and
+"binding n / cap" (red at the cap), the recruit cards show the bone price under the coin, `UiTheme.upkeep_tip` explains the
+binding instead of the support, `CampaignHelp` gives a bones faction its own paragraph in place of the upkeep one, and the
+map's building grid skips a foe's own building it has no cell for (a Dead graveyard seen by a Human). `CampaignAI` hires
+within `can_recruit` (its per-batch price check counts the bones), wants a graveyard (`bones_income`) in `_wanted` and
+never a farm (the food rule off), and `python tools/blender/buildings.py --only graveyard` made the graveyard's four
+pictures.
+
+### Measured: the Dead start far over their binding cap (for Task 4 to tune)
+
+The plan's first-guess numbers leave a Dead faction unable to hire at the start of a real campaign: a Dead home city has
+keep 2 (120 men bound, `CampaignData.HOME.dead`) while its garrison and army hold 700, and the fixed campaign's two cities
+hold 1400 against 240. Three scripted campaigns with the person playing the Dead, no SCRIPT ERROR in any:
+`--seed=1 --size=small --faction=dead` -> `turns=48 result=loss recruited=dead:0,humans:1072`; `--size=medium` ->
+`turns=69 result=loss recruited=dead:0,humans:2028,humans:580`; `--size=large` -> `turns=81 result=none
+recruited=dead:0,humans:1916,humans:1268,dead:340`. A Dead faction hires again only once it has been beaten down under
+its cap (the large run's Dead rival: 340 men). The same cap is why a full Dead city (seven places: the six hiring
+buildings, the market and now the graveyard) leaves no place for a smithy, so `_wanted`'s armour step comes to nothing for
+them. Task 4 should raise the keep's and graveyard's `binding` numbers (or lower `CampaignData.HOME.dead`'s garrison and
+army) so a new Dead campaign starts inside its cap. No other number was tuned here: they are the plan's, untouched.
+
+Humans unchanged: `--seed=1 --size=medium` (the person the Humans) gives `recruited=humans:4,dead:2408,dead:440` where
+before this part it was `recruited=humans:16,dead:5872,dead:1020` - the Humans' own economy is the same code path (their
+`feed`, `support`, `upkeep`, `_desert`, the AI's building order: `test_bones` and the 17 `--only=upkeep` cases say so), but
+the whole campaign plays differently now because the Dead no longer grow; a Humans-only campaign is what Review Focus 5
+asks for and needs `--plan=` in the scripted campaign (not added here).
+
+Focused tests, each in its own run, all failed=0: `--only=bones` (new file, 12 cases: the switches, the bones a man and
+the reduced gold, 0 bones and one bone short, the cap and a graveyard's place in it, no upkeep and no desertion, a 40-fall
+battle giving the Dead 20 bones and the Humans none, a graveyard's 20 a round and 70 at level 3, the Humans' own upkeep
+and feed, the pictures, the icon and the help page), `--only=upkeep` 17, `--only=recruit` 10, `--only=city` 89,
+`--only=campaign` 189, `--only=ai` 305, `--only=help` 22, `--only=no_key_hints` 7, plus `--only=faction_buildings` 4,
+`--only=map_screen` 24, `--only=map_panel` 17, `--only=card` 10, `--only=promotion` 15, `--only=save` 6, `--only=camps` 9,
+`--only=auto` 18, `--only=new_campaign` 8, `--only=generated` 12.
+
+Old cases changed for the new economy, each with the reason in place: `test_upkeep` (the desertion cases run on a food
+faction, the doubled-army loop skips a faction with no food rule, and the upkeep-per-cost ratio is not asked of a bones
+troop), `test_campaign_ai` (the Dead's cases are given bones and, for the file, a lifted cap through the new
+`T.wide_binding`; three cases became the Dead's own rule: its graveyard in place of a farm, the graveyard gating keep 3,
+and the wall because a full city leaves no place for a smithy), `test_recruit_buildings` (its rich fixture starts the Dead
+empty with bones), `test_campaign_regiments` (the Dead's upkeep is 0), `test_raise_army` (bones and the lifted cap;
+this also clears the pre-existing `--only=ai` failure Part 1 noted), `test_faction_buildings` (it now saves and restores
+the real blocks instead of erasing the Dead's, which would have leaked the graveyard away for every later file).
+
+Screenshots of a Dead town: `build/shots/p8-2t1/dead_town.png` (`tests/render_city_shot.gd -- --city=2 --focus=graveyard
+--gold=5000`: the bar reads a bone icon, "Bones 100" and a red "binding 1400 / 240" over a horde that is far over its cap,
+and the Graveyard row with its detail reads "20 bones a turn, 40 bound troops" and Build level 1) and, from the campaign
+shot (`--campaign-shot=build/shots/p8-2t1/dead --map=small --map-seed=3 --faction=dead`, the `--faction` flag added to
+`game/main_menu.gd` and to `tests/scripted_campaign.gd`), `dead_city.png` (a town's own bar: "Bones 100", red
+"binding 700 / 120"), `dead_city_panel.png` (every recruit card shows the coin and the gold price with the bone and its
+bones under it), `dead_map.png` (the same store in the map bar) and `dead_help4.png` (the town page's bones paragraph).
+
+Not this task, seen on the way: `tests/test_handover.gd` still asserts `CampaignData.SAVE_VERSION == 9` (line 410) where
+Part 1 raised it to 10, so `--only=handover` fails that one case on this branch (31 run, 1 failed); left as it is.

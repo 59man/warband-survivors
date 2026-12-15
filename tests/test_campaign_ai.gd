@@ -1,5 +1,30 @@
 extends RefCounted
 ## The computer's campaign turn (CampaignAI). The Dead are faction 1; their cities are at nodes 2 and 3, the ruin at 1.
+##
+## These cases are about the computer's gold, building and marching decisions with the Dead's old fixtures, whose
+## garrisons are hundreds of men. The Dead now pay for their troops with bones and are capped by the men their buildings
+## bind (phase 8 Part 2), and those fixtures are far over that cap, so the cap is lifted for this file and their bone
+## store filled: the bones, the cap and its refusal are tested in tests/test_bones.gd, and the fit of the campaign's own
+## start is measured in docs/plans/phase-8-notes.md (Part 2 Task 1).
+
+const BONES := 100000 # the Dead's bone store in these cases: a hoard, since gold is what they are about
+
+var tree: SceneTree # run.gd gives every test that asks for a tree one (see setup)
+var _dead := { } # the Dead's own building blocks in the data, put back in teardown
+
+
+## run.gd only calls setup / teardown for a test that asks for a tree.
+func needs_tree() -> bool:
+	return true
+
+
+## Widens the Dead's `binding` lists so their old garrisons fit (see the header); teardown puts the data back.
+func setup() -> void:
+	_dead = T.wide_binding()
+
+
+func teardown() -> void:
+	T.restore_binding("dead", _dead)
 
 
 func dead_armies(c: Campaign) -> Array:
@@ -42,9 +67,10 @@ func _reveal(c: Campaign, faction: int) -> void:
 	c.state.last_seen[faction] = last
 
 
-## Campaign.create(seed) with every faction given sight of the whole map (see _reveal).
+## Campaign.create(seed) with every faction given sight of the whole map (see _reveal) and the Dead a hoard of bones.
 func _made(seed: int) -> Campaign:
 	var c := Campaign.create(seed)
+	c.state.factions[1].bones = BONES
 	_reveal(c, 0)
 	_reveal(c, 1)
 	return c
@@ -153,6 +179,7 @@ func builder(gold: int, barracks: int, market: int, wall: int) -> Campaign:
 		market = 2,
 		smithy = 2,
 		wall = 2,
+		graveyard = 3,
 	} # nothing left to build there (a town of five places: the sanctum and workshop are only wanted in the muster), and the best smithy for the faction
 	c.state.cities[3].garrison_regiments = c.state.new_regiments({ swarm = 100 }) # the smaller garrison: city 2 is the muster once it has a barracks
 	c.state.cities[2].buildings = {
@@ -210,16 +237,14 @@ func test_a_sortie_takes_the_siege_troops_whole() -> void:
 	T.eq(sent.swarm, 360, "three of the four swarm regiments; a quarter stays")
 
 
-func test_ai_builds_barracks_market_smithy_then_wall() -> void:
+## The building order, read from the data: the barracks up to the level its troops need, then the market, then a graveyard
+## (the Dead's own bones income: phase 8 Part 2 Task 1), the wall last (a city has seven places: the graveyard fills the
+## muster's, so no smithy fits there, though the armour comes before the wall in the order).
+func test_ai_builds_barracks_market_graveyard_then_wall() -> void:
 	var gold := 10000 # enough above the whole-regiment batch the computer keeps back
-	var c := builder(gold, 0, 0, 0)
-	c.state.cities[3].buildings.erase("barracks") # no barracks anywhere: no muster, so any city may build one
+	var c := builder(gold, 1, 0, 0)
 	CampaignAI.build(c, 1)
-	T.eq(c.state.cities[2].building.get("key"), "barracks", "barracks first: the Dead hire from it")
-	T.eq(c.state.factions[1].gold, gold - 150 - 150, "paid level 1 in both cities (no muster yet)")
-	c = builder(gold, 1, 0, 0)
-	CampaignAI.build(c, 1)
-	T.eq(c.state.cities[2].building.get("key"), "barracks", "level 2 next: the first promotion")
+	T.eq(c.state.cities[2].building.get("key"), "barracks", "barracks first: level 2, the first promotion")
 	c = builder(gold, 2, 0, 0)
 	CampaignAI.build(c, 1)
 	T.eq(
@@ -228,41 +253,40 @@ func test_ai_builds_barracks_market_smithy_then_wall() -> void:
 		"level 2 is all the Dead hire and promote there: the market",
 	)
 	c = builder(gold, 2, 2, 0)
-	c.state.cities[3].buildings.erase("smithy")
-	c.state.cities[2].buildings.erase("smithy")
-	CampaignAI.build(c, 1)
-	T.eq(c.state.cities[2].building.get("key"), "smithy", "then the smithy (income first, wall last)")
-	T.ok(
-		c.state.cities[3].building.is_empty(),
-		"one smithy at a time: its armour is the faction's best",
-	)
-	c = builder(gold, 2, 2, 0)
 	CampaignAI.build(c, 1)
 	T.eq(
 		c.state.cities[2].building.get("key"),
-		"wall",
-		"a smithy elsewhere already gives the armour: the wall",
+		"graveyard",
+		"then a graveyard: the Dead's own bones income comes before the smithy (phase 8 Part 2 Task 1)",
+	)
+	c = builder(gold, 2, 2, 0)
+	c.state.cities[2].buildings.graveyard = 3 # its graveyard holds the muster's last place (a city has seven)
+	CampaignAI.build(c, 1)
+	T.eq(c.state.cities[2].building.get("key"), "wall", "no place left for a smithy there: the wall takes none")
+	T.ok(
+		CampaignAI._wanted(c, 1).find("smithy") < CampaignAI._wanted(c, 1).find("wall"),
+		"but the armour is wanted before the wall",
 	)
 	c = builder(gold, 2, 2, 2)
+	c.state.cities[2].buildings.graveyard = 3
 	CampaignAI.build(c, 1)
 	T.ok(c.state.cities[2].building.is_empty(), "nothing left to build")
 	T.eq(c.state.factions[1].gold, gold, "nothing spent")
 
 
-## A farm when the troops weigh near the support (CampaignData.AI.farm_near), not before.
-func test_ai_builds_a_farm_when_its_troops_near_the_support() -> void:
+## The Dead want their graveyard and never a farm: their economy has no food rule (phase 8 Part 2 Task 1), so no amount
+## of troops makes them want a farm, and one building of a kind is started at a time.
+func test_ai_builds_a_graveyard_and_never_a_farm() -> void:
 	var c := builder(10000, 2, 2, 2) # above the whole-regiment batch the computer keeps back
-	T.ok(c.feed(1) < CampaignData.AI.farm_near * c.support(1), "setup: well under the support")
+	_set_garrison(c, 3, "swarm", 9000) # far more men than any support would hold
+	T.ok(not CampaignAI._needed(c, 1, 2, "farm"), "no food rule: never a farm")
 	CampaignAI.build(c, 1)
-	T.ok(c.state.cities[2].building.is_empty(), "no farm while the support is plenty")
-	_set_garrison(c, 3, "swarm", int(CampaignData.AI.farm_near * c.support(1) * 4.0)) # a quarter of a troop each
-	T.ok(c.feed(1) >= CampaignData.AI.farm_near * c.support(1), "setup: near the support")
-	CampaignAI.build(c, 1)
-	T.eq(c.state.cities[2].building.get("key"), "farm", "the farm")
-	var farms := 0
+	T.eq(c.state.cities[2].building.get("key"), "graveyard", "its bones income takes the muster's last place")
+	T.eq(c.state.cities[3].building.get("key"), null, "the full town beside it starts nothing")
+	var graves := 0
 	for ct: Dictionary in c.state.cities:
-		farms += 1 if ct.building.get("key", "") == "farm" else 0
-	T.eq(farms, 1, "one farm at a time")
+		graves += 1 if ct.building.get("key", "") == "graveyard" else 0
+	T.eq(graves, 1, "one graveyard at a time")
 
 
 ## The building it cannot pay yet is saved for: hiring leaves its price and a whole regiment in the gold.
@@ -356,22 +380,22 @@ func test_ai_raises_no_army_it_cannot_fill() -> void:
 	T.ok(dead_armies(limit_c).size() <= limit, "and none past the limit (%d)" % limit)
 
 
-## Saving is not capped by the price: the keep's third level (600) is built when the farm 3 behind it is wanted.
+## Saving is not capped by the price: the keep's third level (600) is built when the graveyard 3 behind it is wanted
+## (the graveyard's third level needs keep 3, Campaign.can_build: the keep is built first).
 func test_ai_reaches_keep_3_when_it_is_wanted() -> void:
 	var c := _made(1)
 	for i in [2, 3]:
 		c.state.cities[i].buildings = {
 			keep = 2,
-			barracks = 1,
+			barracks = 2,
 			range = 1,
 			stable = 2,
 			market = 2,
-			farm = 2,
+			graveyard = 2,
 			smithy = 2,
 			wall = 2,
 		}
 	_set_garrison(c, 3, "swarm", 3000) # a quarter of a troop each: near the support of 1300
-	T.ok(c.feed(1) >= CampaignData.AI.farm_near * c.support(1), "setup: near the support")
 	for turn in 15:
 		CampaignAI.economy(c, 1)
 		c.state.current = c.state.factions.size()
@@ -384,10 +408,10 @@ func test_ai_reaches_keep_3_when_it_is_wanted() -> void:
 
 ## Once it saves for a building, no lower one spends the savings.
 func test_ai_saving_is_not_spent_on_a_lower_building() -> void:
-	var c := builder(300, 2, 1, 0) # market 2 (250 and a whole regiment) is out of reach, the wall (200) would fit
+	var c := builder(250, 2, 1, 0) # market 2 (250 and a batch of the Dead's cheap troops) is out of reach, the wall (200) would fit
 	T.eq(CampaignAI.build(c, 1), CampaignData.BUILDINGS.market.levels[1].cost + _batch(c, 1), "saves price and the batch")
 	T.ok(c.state.cities[2].building.is_empty(), "no wall out of the savings")
-	T.eq(c.state.factions[1].gold, 300, "gold kept")
+	T.eq(c.state.factions[1].gold, 250, "gold kept")
 
 
 ## A 3-place village over its support gets the farm before the market.
@@ -410,11 +434,11 @@ func test_ai_builds_a_farm_before_a_market_over_support() -> void:
 	T.eq(c.state.cities[0].building.get("key"), "farm", "over the support: the farm takes the place")
 
 
-## Saving cannot deadlock: a city that cannot take the farm (no free place, highest level) saves nothing, and the gold hires.
+## Saving cannot deadlock: a city that cannot take its graveyard (no free place, highest level) saves nothing, and the
+## gold hires.
 func test_ai_saving_never_deadlocks() -> void:
 	var c := builder(10000, 2, 2, 2) # above the whole-regiment batch the computer keeps back
-	T.eq(CampaignAI.build(c, 1), 0, "everything built: nothing to save for")
-	c.state.cities[2].buildings.farm = 3 # the highest level
+	c.state.cities[2].buildings.graveyard = 3 # the highest level
 	c.state.cities[3].buildings = {
 		keep = 2,
 		barracks = 1,
@@ -423,11 +447,10 @@ func test_ai_saving_never_deadlocks() -> void:
 		market = 2,
 		smithy = 2,
 		wall = 2,
+		graveyard = 3,
 	} # five places, all held
+	T.eq(CampaignAI.build(c, 1), 0, "no graveyard can start: nothing to save for")
 	_set_garrison(c, 3, "swarm", 3000)
-	T.ok(c.feed(1) >= CampaignData.AI.farm_near * c.support(1), "setup: near the support")
-	T.ok(c.feed(1) < c.support(1), "setup: not over it")
-	T.eq(CampaignAI.build(c, 1), 0, "no farm can start: nothing to save for")
 	var muster := CampaignAI.muster(c, 1)
 	T.eq(muster, 3, "setup: the 3000 swarm city is the muster")
 	var before: int = Regiments.men(c.state.cities[muster].garrison_regiments)
@@ -904,10 +927,10 @@ func test_ai_wants_the_barracks_for_the_first_promotion() -> void:
 func test_ai_hires_regiments() -> void:
 	var c := builder(5000, 2, 2, 2)
 	var before: int = c.state.cities[2].garrison_regiments.size()
-	c.state.factions[1].gold = 5 # under the price of every whole regiment
+	c.state.factions[1].gold = 3 # under the price of every whole regiment (the Dead's cheapest is a 4 g Gravedigger)
 	CampaignAI.recruit(c, 1)
 	T.eq(c.state.cities[2].garrison_regiments.size(), before, "short of a regiment: nothing hired")
-	T.eq(c.state.factions[1].gold, 5, "the gold is kept")
+	T.eq(c.state.factions[1].gold, 3, "the gold is kept")
 	c.state.factions[1].gold = 2000
 	CampaignAI.recruit(c, 1)
 	var hired: Array = c.state.cities[2].garrison_regiments.slice(before)

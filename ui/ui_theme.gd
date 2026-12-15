@@ -136,8 +136,16 @@ static func heading(parent: Node, text: String, size := TITLE) -> Label:
 	return label(parent, text, size, BLOOD)
 
 
-## The tooltip of the upkeep label on the top bars: what the faction's troops weigh against what its cities support.
+## The tooltip of the label that follows the gold on the top bars: what the faction's troops weigh against what its cities
+## support and what that costs, or for a faction whose economy runs on bones (the Dead, phase 8 Part 2) what its bones
+## are and how many men its buildings bind.
 static func upkeep_tip(c: Campaign, faction: int) -> String:
+	if not CampaignData.economy(c.faction_kind(faction)).get("food", true):
+		return "Bones: %d. Binding: %d of %d men. At the cap nothing new can be hired, and nobody ever deserts." % [
+			c.bones(faction),
+			c.bound(faction),
+			c.binding(faction),
+		]
 	return "Upkeep: troops %d / support %d. Troops above the support cost x%d upkeep." % [
 		roundi(c.feed(faction)),
 		c.support(faction),

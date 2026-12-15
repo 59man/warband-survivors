@@ -1,7 +1,7 @@
 class_name GameData
 ## All balance numbers, in metres and seconds (legacy pixel values / 20). Change stats only here.
 ## cls: hero / structure / a CLASSES key. charge = first-hit multiplier after a run of CHARGE_RUN metres.
-## cost = hire price, recruit = the building and level that hire it ({ building, level }; none = not hired), upkeep = gold a turn per 10 troops of the type (about 0.4 % of a troop's hire price a turn; every troop has it, the hero and the structures none; Campaign.upkeep), food = how much of a troop it counts for the support (default 1; Campaign.feed), up = promotion price per troop (the same for every choice), next = the units it promotes to, a list: one Promote plate per choice (phase 7 Ruling 7; the target's `tier` decides the barracks level it needs, Campaign.promote), icon = its ink picture, "<base>_<detail>" (UnitIcons.BASES: a promotion shares the base of the troop it comes from, every troop has its own detail).
+## cost = hire price, recruit = the building and level that hire it ({ building, level }; none = not hired), upkeep = gold a turn per 10 troops of the type (about 0.4 % of a troop's hire price a turn; every troop has it, the hero and the structures none; Campaign.upkeep), food = how much of a troop it counts for the support (default 1; Campaign.feed), bones = bones a man the troop costs a faction whose economy runs on bones (the Dead's troops: their `cost` is small then; Campaign.bone_price), up = promotion price per troop (the same for every choice), next = the units it promotes to, a list: one Promote plate per choice (phase 7 Ruling 7; the target's `tier` decides the barracks level it needs, Campaign.promote), icon = its ink picture, "<base>_<detail>" (UnitIcons.BASES: a promotion shares the base of the troop it comes from, every troop has its own detail).
 ## armour = 0 to 3, pierce = 0 to 3 (default 0 both; GameData.armour_factor, ARMOUR_STEP): the troop's own, the smithy adds to it
 ## (CampaignData.BUILDINGS.smithy.armour, added in battle to every troop and the Captain of its faction).
 ## sub = the troop's job inside its class (levy, spear, bow, horse, heavy ...), tier = 1 hired, 2 and 3 by promotion (phase 7 Rulings 5 and 6; rule code asks the trait fields below, never `sub`).
@@ -372,7 +372,8 @@ const UNITS := {
 		food = 0.25, # counts as a quarter of a troop for the support (CampaignData.SUPPORT_BASE): the Dead eat little
 		upkeep = 0.3,
 		radius = 0.35,
-		cost = 8,
+		cost = 3, # about a third of the old price: a bones troop pays its bones a man as well (Campaign.bone_price)
+		bones = 1,
 		recruit = { building = "barracks", level = 1 },
 		up = 12,
 		next = ["ossuary_guard"],
@@ -395,7 +396,8 @@ const UNITS := {
 		radius = 0.5,
 		charge = 2.0,
 		breaks_walls = true, # an army with one can assault a walled city without ladders (campaign siege)
-		cost = 30,
+		cost = 10, # a bones troop: its bones a man too (Campaign.bone_price)
+		bones = 3,
 		recruit = { building = "stable", level = 2 },
 		up = 40,
 		next = ["barrow_rider"],
@@ -418,7 +420,8 @@ const UNITS := {
 		speed = 4.5,
 		upkeep = 0.8,
 		radius = 0.4,
-		cost = 20,
+		cost = 7, # a bones troop: its bones a man too (Campaign.bone_price)
+		bones = 2,
 		recruit = { building = "range", level = 1 },
 		up = 25,
 		next = ["gravebow"],
@@ -432,6 +435,7 @@ const UNITS := {
 		cls = "inf",
 		sub = "sword",
 		tier = 2,
+		bones = 2,
 		shield = true,
 		hp = 60.0,
 		dmg = 9.0,
@@ -453,6 +457,7 @@ const UNITS := {
 		cls = "rng",
 		sub = "bow",
 		tier = 2,
+		bones = 2,
 		hp = 35.0,
 		dmg = 11.0,
 		reach = 75.0,
@@ -475,6 +480,7 @@ const UNITS := {
 		cls = "cav",
 		sub = "heavy",
 		tier = 2,
+		bones = 4,
 		hp = 110.0,
 		dmg = 18.0,
 		reach = 1.6,
@@ -551,7 +557,8 @@ const UNITS := {
 		food = 0.25,
 		upkeep = 6.0,
 		radius = 0.4,
-		cost = 90,
+		cost = 30, # a bones troop: its bones a man too (Campaign.bone_price)
+		bones = 8,
 		recruit = { building = "sanctum", level = 1 },
 		batch = 2,
 		morale = 40.0,
@@ -575,7 +582,8 @@ const UNITS := {
 		food = 0.25,
 		upkeep = 6.0,
 		radius = 0.4,
-		cost = 80,
+		cost = 27, # a bones troop: its bones a man too (Campaign.bone_price)
+		bones = 7,
 		recruit = { building = "sanctum", level = 2 },
 		batch = 2,
 		morale = 40.0,
@@ -643,7 +651,8 @@ const UNITS := {
 		upkeep = 0.3,
 		food = 0.25,
 		radius = 0.4,
-		cost = 12,
+		cost = 4, # a bones troop: its bones a man too (Campaign.bone_price)
+		bones = 5,
 		recruit = { building = "workshop", level = 1 },
 		morale = 30.0,
 		breaks = "crumble",

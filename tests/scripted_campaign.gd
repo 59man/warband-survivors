@@ -1,8 +1,9 @@
 extends SceneTree
 ## godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1 [--turns=80] [--size=small|medium|large [--map-seed=N]]
-## It plays a generated map (Campaign.generated, the size's default number of factions, the bot's faction the Humans) from
-## --map-seed (default --seed); --size picks the size (default small); --seed then seeds the campaign. (Pass --size=fixed
-## for the old fixed hand-made map.)
+##   [--faction=<kind>] [--difficulty=easy|normal|hard]
+## It plays a generated map (Campaign.generated, the size's default number of factions, the bot's faction the kind
+## --faction names: the Humans by default) from --map-seed (default --seed); --size picks the size (default small);
+## --seed then seeds the campaign. (Pass --size=fixed for the old fixed hand-made map.)
 ## A bot plays every "human" faction: it builds and hires as the computer does (CampaignAI.economy); from turn 6, every
 ## 6 turns, it raises an army where it may and marches every army at the nearest city it does not own; a besieging army
 ## storms the city whenever it can, else waits. The computer plays the rest (CampaignAI: builds, picks its fights by
@@ -24,6 +25,7 @@ func _initialize() -> void:
 	var size := "small" # a generated map by default; --size picks another
 	var map_seed := -1
 	var difficulty := "normal" # --difficulty picks a CampaignData.AI_LEVELS key (phase 8 Part 1)
+	var faction := "humans" # --faction picks the kind the person (and so the bot) plays (phase 8 Part 2)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seed="):
 			seed = int(a.substr(7))
@@ -35,6 +37,8 @@ func _initialize() -> void:
 			map_seed = int(a.substr(11))
 		elif a.begins_with("--difficulty="):
 			difficulty = a.substr(13)
+		elif a.begins_with("--faction="):
+			faction = a.substr(10)
 	var c := Campaign.create(seed)
 	c.state.difficulty = difficulty
 	if size != "fixed": # --size=fixed keeps the old fixed hand-made map
@@ -42,7 +46,7 @@ func _initialize() -> void:
 		var s := Campaign.generated(
 			map_seed,
 			size,
-			"humans",
+			faction,
 			CampaignData.MAP_SIZES[size].factions[2],
 		)
 		s.seed = seed

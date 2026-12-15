@@ -764,9 +764,9 @@ static func build(c: Campaign, faction: int, keep := 0) -> int:
 
 
 ## The building keys in order of need, read from the data: those that hire a troop of the faction, then those with an
-## `income` list, a `support` list (farms), an `armour` list (smithy), a `gate_hp` list (wall); the farms go before the
-## market once the troops weigh `AI.farm_near` of the support (a village has only three places). _needed says per city
-## whether one is wanted now.
+## `income` list, a `bones_income` list (a graveyard: the Dead's own income), a `support` list (farms), an `armour` list
+## (smithy), a `gate_hp` list (wall); the farms go before the market once the troops weigh `AI.farm_near` of the support
+## (a village has only three places). _needed says per city whether one is wanted now.
 static func _wanted(c: Campaign, faction: int) -> Array[String]:
 	var keys: Array[String] = []
 	for tier: Array in GameData.FACTIONS[c.state.factions[faction].key].recruits:
@@ -774,9 +774,9 @@ static func _wanted(c: Campaign, faction: int) -> Array[String]:
 			var b: String = GameData.UNITS[k].get("recruit", { }).get("building", "")
 			if b != "" and b not in keys:
 				keys.append(b)
-	var fields: Array[String] = ["income", "support", "armour", "gate_hp"]
+	var fields: Array[String] = ["income", "bones_income", "support", "armour", "gate_hp"]
 	if _near_support(c, faction):
-		fields = ["support", "income", "armour", "gate_hp"]
+		fields = ["support", "income", "bones_income", "armour", "gate_hp"]
 	var set := CampaignData.buildings_of(c.state.factions[faction].key)
 	for field: String in fields:
 		for key: String in set:
@@ -788,7 +788,8 @@ static func _wanted(c: Campaign, faction: int) -> Array[String]:
 ## Whether the faction wants (the next level of) building `key` in city `ci` now. A building that hires, and a wall: only
 ## in the muster city (it hires there and its troops stand there; muster), or anywhere while the faction has no muster
 ## (no barracks left: it must be able to build one again), a building that hires up to the level its
-## troops need. A farm: once the troops weigh `AI.farm_near` of the support, one at a time. A smithy: while its
+## troops need. A farm: once the troops weigh `AI.farm_near` of the support, one at a time. A graveyard: while the
+## faction's bones run low, one at a time (its bones pay for the troops). A smithy: while its
 ## armour beats the faction's best (the armour is faction-wide), one at a time. Everything else (market, wall): always.
 static func _needed(c: Campaign, faction: int, ci: int, key: String) -> bool:
 	var b: Dictionary = CampaignData.building(c.state.factions[faction].key, key)
@@ -799,7 +800,7 @@ static func _needed(c: Campaign, faction: int, ci: int, key: String) -> bool:
 		return false
 	if hired > 0:
 		return level < hired
-	if b.has("support") or b.has("armour"):
+	if b.has("support") or b.has("armour") or b.has("bones_income"):
 		for ct: Dictionary in c.state.cities:
 			if ct.owner == faction and ct.building.get("key", "") == key:
 				return false
@@ -810,8 +811,11 @@ static func _needed(c: Campaign, faction: int, ci: int, key: String) -> bool:
 	return true
 
 
-## The faction's troops weigh AI.farm_near of its support or more.
+## The faction's troops weigh AI.farm_near of its support or more. A faction whose economy has no food rule never wants a
+## farm: its troops are fed by something else (the Dead's bones, phase 8 Part 2).
 static func _near_support(c: Campaign, faction: int) -> bool:
+	if not CampaignData.economy(c.faction_kind(faction)).get("food", true):
+		return false
 	return c.feed(faction) >= CampaignData.AI.farm_near * c.support(faction)
 
 
@@ -895,11 +899,16 @@ static func _recruit_in(c: Campaign, faction: int, keep: int, cities: Array, nex
 				var n: int = next.get(ci, 0)
 				next[ci] = n + 1
 				var key := keys[n % keys.size()]
-				var price: int = GameData.UNITS[key].cost * Regiments.size_of(key)
+				var size := Regiments.size_of(key)
+				var price: int = GameData.UNITS[key].cost * size
+				var bones: int = c.bone_price(key, size)
 				if (
 					c.state.factions[faction].gold - price >= keep
+					and c.bones(faction) - bones >= 0
 					and not _capped(c, faction, ci, key)
-					and _affordable_upkeep(c, faction, key) and c.recruit(ci, key)
+					and _affordable_upkeep(c, faction, key)
+					and c.can_recruit(ci, key) == "" # the buildings, the binding cap and the gold: the rest is held back above
+					and c.recruit(ci, key)
 				):
 					bought = true
 					break
@@ -962,12 +971,14 @@ static func _thinnest(c: Campaign, faction: int, city: int, key: String) -> Stri
 	return best
 
 
-## The troops a city may hire: first entry three times, then every other unlocked entry once.
+## The troops a city may hire: first entry three times, then every other unlocked entry once. A reason that is about the
+## price (gold, a bones faction's bones) or its binding cap keeps the key in the cycle: the per-batch check refuses it
+## while it cannot be paid, and the AI hires it again once it can.
 static func _cycle(c: Campaign, city: int) -> Array[String]:
 	var keys: Array[String] = []
 	for tier: Array in GameData.FACTIONS[c.state.factions[c.state.cities[city].owner].key].recruits:
 		for k: String in tier:
-			if c.can_recruit(city, k) in ["", "Not enough gold"]: # the buildings allow it (gold is checked per batch)
+			if c.can_recruit(city, k) in ["", "Not enough gold", "Not enough bones", "Binding full"]:
 				keys.append(k)
 	if not keys.is_empty():
 		keys.insert(0, keys[0])
