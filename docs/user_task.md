@@ -14,6 +14,22 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
+## 34. Play heroes and neutral camps (phase D Part 2, merged 2026-12-15)
+
+- [ ] Run `tools/play.sh` on `main` and start a NEW campaign (saves from before 2026-12-15 no longer load: the save
+  format changed). Try:
+  - Raise an army in a town: pick its hero from the offer; open the hero panel (gear slots, skills, level).
+  - Beat a neutral camp (strength shown on the map once seen): loot gold, xp, an item or recruits.
+  - Level up a hero and pick a skill; a skill that gives an ability adds a second ability button in battle (key H).
+  - In battle: double click a regiment centres the camera; Space no longer zooms; Ctrl + right drag draws a route,
+    Ctrl + right click on a foe faces it, Shift + right click adds a waypoint, Alt + right click keeps formation;
+    Ctrl + number saves your own group (groups start empty each battle).
+  - Walk the hero (WASD) up the stairs, along the wall and over the gate deck (task 33's bug).
+- Things measured that you should judge by playing: the computer beats 1 to 4 camps per map and its heroes reach
+  levels 2 to 4 in 80 turns; camp strength small 30-90, medium 40-120, large 50-160 men.
+
+**Your comments:**
+
 ## 33. Bug: the hero steered with WASD moves badly on the walls and the stairs (owner, 2026-12-13): phase D2 Task 10
 
 His words: "also note that hero still cannot get on the walls which is incorrect, so as a bug", then corrected: "sorry
