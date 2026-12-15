@@ -303,3 +303,64 @@ Not this task, for Task 4: the map and city screens show no Raid/Encamp button, 
 yet; `CampaignAI` does not encamp, raid or burn; and a fresh horde starts with 0 meat, so at home it starves on turn 1 and
 must march to foe land or raid (a start-meat number is the thing to add here if the owner wants a gentler opening).
 
+## Part 3 Task 3: beast sieges (the Colossus on gates, the rock thrower)
+
+The plan file the task names, `docs/plans/phase-8-part3-beasts.md`, is still not in the tree; the task text was the spec.
+Its Global Constraints (Part 1's: no faction-key branch outside `data/`, numbers in `data/`, one turn loop) and Review
+Focus 4 and 5 were followed.
+
+Numbers (`data/game_data.gd`): the Horned Colossus gained `gate_mult = 52.0`; a new `rock_thrower` (Beasts, `cls = siege`,
+`sub = "engine"`, `engine`, `breaks_walls`, `hp` 220, `dmg` 5000 on a structure, `reach` 120 as the Mangonel's, `splash =
+{ radius = 6.0, dmg = 180.0 }`, `attack_time` 8, `speed` 3, `cost` 260, `recruit = { building = "stone_pit", level = 1 }`),
+added to `FACTIONS.beasts.recruits` with the colossus. The Colossus's charge blow on the gate is a large one-off (charge
+2.5, x64.75 with BATTLE_PACE), so `gate_mult` was picked for the total time, not the sustained rate: 52 gives 180.4 s for a
+level 1 gate, inside the ram's measured 150 to 210 s (the ram's own 193.6 s in the same run). Matching the ram's dps alone
+(78) broke the gate in 90 s, twice as fast.
+
+The sim (`sim/battle_sim.gd`, `sim/sim_unit.gd`): `SimUnit.splash` (`{}` for every troop but the rock thrower) and, at the
+end of `_hit`, where a shooting engine's blow lands on its structure mark (`_engine_mark`'s section, tower or gate), a unit
+with a non-empty `splash` calls the new `_splash(u, t.pos)`: every living man of either side whose edge is within
+`splash.radius` of the landing point, ground, wall-top or ladder alike (`_ids_near`), takes `splash.dmg` through
+`Combat.spell_damage` (as an area spell: the ground and the live effects count, never armour; own men near the mark are hit
+too, so friendly fire is part of it). One `rock` event `{at, radius, by, side}` per shot for the view. The thrower's own
+band stands out of range (its mark is its reach away), which `test_splash_spares_the_thrower` checks (Review Focus 4). The
+thrower's `dmg` matches the Mangonel's (5000), so it breaks a level 1 section in the same 176.8 s.
+
+`campaign/auto_resolve.gd`: `_rams` now counts only melee engines that break walls (`reach < RANGED_REACH`), so the
+shooting, wall-breaking rock thrower is not double-counted as a ram and a Mangonel; `_mangonels` (engines that shoot)
+counts it, so it takes `AUTO_MANGONEL_WALL` of the wall's worth and a computer horde siege does not stall (Review Focus 5).
+Both read the fields (`engine`, `breaks_walls`, `reach`), never the key.
+
+The view (`view/battle_view.gd`): the `rock` event draws a one-shot dust burst where the boulder lands, reusing the
+Mangonel's shot tracer mesh (the same boulder, drawn as the shot's line) when it exists, else a small sphere made once and
+reused; the burst frees itself on its `finished` signal (not `get_tree().create_timer`, which is null when `_show_rock`
+runs before the view is in a tree — the dev shot script syncs from `_initialize`).
+
+Files beyond the task's list, each needed so the task's own checks pass: `ui/unit_icons.gd` gained an `engine_rock` icon
+(a frame and arm hurling a horned boulder; `InkIcons.has` fails without it and `--only=siege` runs `test_map_siege`, whose
+`test_every_unit_has_an_icon` walks every troop), and `tests/render_battle_shot.gd` gained `--rocks=N` (N rock throwers on
+the siege attacker, as `--mangonels`) and `--rock` (step on until the first boulder lands and look at its dust burst).
+
+Focused tests, each in its own run: `--only=rock` (new file, 8 cases: the block, a rock thrower breaks a wall section
+with `rock` events, the splash hurts the men on the wall-top, it hits both sides, it spares the thrower's own band at
+range, the Colossus breaks the gate in a ram's time, auto-resolve counts it like a Mangonel and not a ram, the same seed
+gives the same `state_hash`) passed 8; `--only=breach` 17, `--only=towers` 19, `--only=auto` 18, `--only=map_siege` 16,
+all failed=0, and `--only=siege` 121. (An earlier `--only=siege` run failed only
+`test_siege.gd::test_step_cost_siege_2000`, 16.1 ms against its 16.0 bar; it is load-bound, not this change: with the
+`_splash` call disabled by hand the same test measured 16.96 ms under a load average near 9 (other agent runs active), and
+the siege preset has no splash unit; a later run under lighter load passed at 15.5 ms.) One scripted siege battle,
+`tests/scripted_battle.gd -- --preset=siege` (winner 0 at 133.1 s, no SCRIPT ERROR), ran clean; the preset's armies are
+fixed (Humans against the Dead) and the script has no builder flag, so a Beasts attacker is not possible there — the Beasts
+attack is exercised in `tests/test_rock_thrower.gd` and in the shot below.
+
+The shot, `build/shots/p8p3_rock_siege.png` (xvfb, `render_battle_shot.gd --preset=siege --rocks=2 --rock --watch
+--towers=0 --seconds=15 --distance=55`): two boulders land on the wall at (176, 70.5) with their dust bursts and the two
+tracer lines, the camera on the landing point. What could not be finished here: the rock thrower has no model yet
+(`assets/models/rock_thrower_ss.glb`), so the two throwers themselves are invisible in the shot and `UnitRenderer` logs
+"no model mesh for unit key 'rock_thrower'"; the model is Task 4 (`tools/blender/units.py`). The icon is drawn (above).
+
+Not this task, for Task 4: `tests/test_beasts.gd` still asserts the old roster (exactly ten Beasts types, `f.recruits`
+without the rock thrower, no Beasts troop of `cls == "siege"`), so it fails until the Beasts' hero and model work updates
+it; the Beasts' `campaign = false` stays, so they are not yet a campaign faction and the computer does not yet build or
+use a rock thrower.
+

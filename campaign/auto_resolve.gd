@@ -68,17 +68,20 @@ static func side_strength(setup: BattleSetup, side: int, tune := { }) -> float:
 	return s
 
 
-## How many rams are in `units`: engines that break walls (the Charger breaks walls too, but is no engine).
+## How many rams are in `units`: engines that break walls in melee (the Charger breaks walls too, but is no engine). A
+## shooting engine that breaks walls (the Rock Thrower, phase 8 Part 3 Task 3) counts with the mangonels below, not here:
+## it lowers the counted wall, never the counted gate. Read the fields, not the key.
 static func _rams(units: Dictionary) -> int:
 	var n := 0
 	for key: String in units:
 		var u: Dictionary = GameData.UNITS[key]
-		if u.get("engine", false) and u.get("breaks_walls", false):
+		if u.get("engine", false) and u.get("breaks_walls", false) and u.reach < GameData.RANGED_REACH:
 			n += units[key]
 	return n
 
 
-## How many mangonels are in `units`: engines that shoot (phase 7 Ruling 13).
+## How many mangonels are in `units`: engines that shoot (phase 7 Ruling 13). The Rock Thrower shoots too, so it counts
+## here (its `breaks_walls` does not matter: each of them takes AUTO_MANGONEL_WALL of the wall's worth).
 static func _mangonels(units: Dictionary) -> int:
 	var n := 0
 	for key: String in units:

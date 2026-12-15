@@ -931,6 +931,7 @@ const UNITS := {
 		speed = 8.0,
 		armour = 2,
 		pierce = 2,
+		gate_mult = 52.0, # its blow on a gate: with its charge blow on the gate it breaks a level 1 gate in about a ram's 150 to 210 s (phase 8 Part 3 Task 3, tests/test_rock_thrower.gd)
 		upkeep = 12.0,
 		food = 4.0,
 		radius = 1.2, # the crowd grid's largest (BattleSim.CELL = 2 x it, as the ram's); the model is about 5 m tall
@@ -939,6 +940,31 @@ const UNITS := {
 		batch = 1,
 		charge = 2.5,
 		morale = 70.0,
+	},
+	"rock_thrower": { # phase 8 Part 3 Task 3: the Beasts' siege engine, a horned brute that hurls boulders (design D). It shoots
+		# the foe's towers, then its wall sections, then its gate like the Mangonel (BattleSim._engine_mark); `splash` is new:
+		# where the boulder lands, every man of either side within `radius` (wall-top men included) takes `dmg` (BattleSim._splash).
+		name = "Rock Thrower",
+		icon = "engine_rock",
+		faction = "beasts",
+		cls = "siege",
+		sub = "engine",
+		tier = 1, # hired; engines are never promoted
+		engine = true,
+		breaks_walls = true, # an army with one can assault a walled city without ladders (Campaign.can_assault reads the field)
+		hp = 220.0,
+		dmg = 5000.0, # on a structure only: breaks a level 1 wall section in about a Mangonel's 120 to 240 s (tests/test_rock_thrower.gd)
+		reach = 120.0, # like the Mangonel, beyond a tower's: it never shoots troops
+		splash = { radius = 6.0, dmg = 180.0 }, # the boulder's burst: men of either side within 6 m of where it lands
+		attack_time = 8.0,
+		speed = 3.0,
+		armour = 1,
+		upkeep = 20.0,
+		food = 4.0,
+		radius = 1.2, # the crowd grid's largest (BattleSim.CELL)
+		cost = 260,
+		recruit = { building = "stone_pit", level = 1 },
+		batch = 1,
 	},
 	"centaur": {
 		name = "Centaur Skirmisher",
@@ -1456,7 +1482,7 @@ const FACTIONS := {
 		campaign = false, # quick battles only until phase 8 gives them a hero, buildings and a home (campaign_factions)
 		hero = "",
 		heroes = [],
-		recruits = [["brute", "war_hound"], ["centaur"], ["horn_caller"], ["colossus"]],
+		recruits = [["brute", "war_hound"], ["centaur"], ["horn_caller"], ["colossus", "rock_thrower"]],
 		rivals = [],
 	},
 	"cult": {
