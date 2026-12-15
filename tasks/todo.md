@@ -4,18 +4,16 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 `docs/decisions.md`. The 2D prototype's history (v1 to v3) is in git before the `phase-0` merge.
 
 ## Handoff (updated after every task; owner says just "continue" in a new session)
-- **NOW (2026-12-15):** phase D2 finishing + phase 8 started (owner auto-approve: "continue even after that ... do the
-  design, implementation and then start the coding process"). State:
-  - `phase-d2` = all D2 tasks (d2-t8 fast-forwarded). Its selfcheck (`.claude/worktrees/phase-d2/build/sc_d2all.log`)
-    showed 1 FAIL (test_campaign_flow, level panel kept the focus), fixed on `d2-fix`.
-  - `d2-fix` (on phase-d2): `9d5171e` review findings (hero escape only when the army had men or lost; second ability
-    plate + key H; camp loot to the first army with a hero; empty camp marked beaten; empty level offer clears
-    pending) + `4026c43` focus back to the summary. NEXT: selfcheck on d2-fix, ff phase-d2, merge to main, --import,
-    owner task 34 "play heroes and camps", plan.md row D done. Tell owner: v8 saves cannot load (SAVE_VERSION 9).
-  - Phase 8: owner answers `docs/plans/phase-8-owner-answers.md` (3 rounds), design `phase-8-factions-design.md`,
-    Part 1 plan `phase-8-part1-framework.md` (all on main). Part 1 Task 1 (OpenCode) running in worktree `p8-t1`
-    (branched from d2-fix). Parts 2-5 (Dead, Beasts, Cult, town kits + smarter AI) get their plans after Part 1.
-
+- **NOW (2026-12-15, later):** phase D2 MERGED to main (`0cc74a2`; d2-fix selfcheck 1454/0 exit 0); owner task 34
+  added, plan row D done. Phase 8 (all factions playable, owner auto-approved; answers `docs/plans/phase-8-owner-answers.md`,
+  design `phase-8-factions-design.md`, plans `phase-8-part1-framework.md`, `phase-8-part2-dead.md`):
+  - branch/worktree `phase-8` = main + Part 1 Tasks 1-3 (p8-t1 buildings per faction, p8-t2 setup screen + save 10,
+    p8-t3 difficulty knobs) + stale-test fix. Normal difficulty gives the same CAMPAIGN line as before (checked seed 1
+    medium). Full selfcheck `build/sc_p8p1.log` in phase-8 worktree running.
+  - Part 2 Task 1 (bones/binding) OpenCode running in worktree `p8-2t1` (from phase-8).
+  - NEXT: selfcheck result; Part 1 Task 4 (docs: CLAUDE.md, decisions incl. gamepad list for the new screen);
+    review p8-2t1, then Part 2 Tasks 2 (fear/raise) and 3 (content + models); then write Parts 3 (Beasts horde),
+    4 (Cult converts), 5 (town kits + smarter AI) plans.
 - Owner's own tasks (play, listen, decide) live in `docs/user_task.md`: he ticks them and writes comments there. Read
   it first every session; add a new owner task there, never tick one for him. Once his comments are clear, move the
   task (comments verbatim + where they went) to `docs/user_task_finished.md` and keep only open tasks.
