@@ -33,6 +33,11 @@ func _steps(c: Campaign, a: int, b: int) -> int:
 	return d.get(b, -1)
 
 
+## Whether a faction's kind starts with a home town (a horde, the Beasts, holds none: CampaignData.HOME[key].town).
+func _towned(f: Dictionary) -> bool:
+	return CampaignData.HOME[f.key].get("town", true)
+
+
 func _made(seed: int, size: String, kind: String, count: int) -> Campaign:
 	return Campaign.from_state(Campaign.generated(seed, size, kind, count))
 
@@ -51,12 +56,15 @@ func test_each_faction_has_one_home_and_one_army() -> void:
 			func(ct: Dictionary) -> bool:
 				return ct.owner == i,
 		)
-		T.eq(own.size(), 1, "faction %d holds one city" % i)
-		T.eq(own[0].node, f.home, "... its home")
-		T.eq(own[0].node, c.map().homes[i], "... the map's home %d" % i)
-		T.eq(own[0].size, "town", "... a town")
-		T.eq(own[0].buildings, CampaignData.HOME[f.key].buildings, "... with its kind's buildings")
-		T.eq(_counts(own[0].garrison_regiments), CampaignData.HOME[f.key].garrison, "... and garrison")
+		T.eq(f.home, c.map().homes[i], "faction %d starts at the map's home %d" % [i, i])
+		if not _towned(f):
+			T.eq(own.size(), 0, "faction %d (a horde) holds no city" % i)
+		else:
+			T.eq(own.size(), 1, "faction %d holds one city" % i)
+			T.eq(own[0].node, f.home, "... its home")
+			T.eq(own[0].size, "town", "... a town")
+			T.eq(own[0].buildings, CampaignData.HOME[f.key].buildings, "... with its kind's buildings")
+			T.eq(_counts(own[0].garrison_regiments), CampaignData.HOME[f.key].garrison, "... and garrison")
 		var armies := c.state.armies.filter(
 			func(a: Dictionary) -> bool:
 				return a.faction == i,
@@ -74,8 +82,11 @@ func test_each_faction_has_one_home_and_one_army() -> void:
 		c.map().nodes.filter(
 			func(n: Dictionary) -> bool:
 				return n.city != "",
+		).size() - c.state.factions.filter(
+			func(f: Dictionary) -> bool:
+				return not _towned(f),
 		).size(),
-		"a city for every city node",
+		"a city for every city node but a horde's home",
 	)
 	T.eq(c.state.map.seed, 7, "the map's seed")
 	T.eq(c.state.seed, 7, "the campaign's seed")
@@ -113,7 +124,7 @@ func test_every_faction_count_of_every_size() -> void:
 				)
 				T.eq(
 					neutral.size(),
-					c.state.cities.size() - n,
+					c.state.cities.size() - c.state.factions.filter(_towned).size(),
 					tag + ": every other city is neutral",
 				)
 
@@ -181,8 +192,8 @@ func test_rivals_come_from_the_other_kinds_first() -> void:
 			func(f: Dictionary) -> String:
 				return f.key,
 		),
-		["humans", "dead", "dead", "humans"],
-		"four: the Dead's rival before a second human faction",
+		["humans", "dead", "beasts", "dead"],
+		"four: every kind once, then the Dead's rival before a second human faction",
 	)
 
 
@@ -339,13 +350,13 @@ func test_ten_turns_with_every_faction_computer_played() -> void:
 		)
 
 
-## Phase 7 Task 13: a faction with `campaign = false` (the Beasts, the Cult until phase 8) is never on a generated map.
+## Phase 7 Task 13: a faction with `campaign = false` (the Cult until phase 8 Part 4) is never on a generated map.
 func test_no_generated_campaign_has_a_faction_kept_out_of_the_campaign() -> void:
 	var out: Array[String] = []
 	for k: String in GameData.FACTIONS:
 		if not GameData.FACTIONS[k].get("campaign", true):
 			out.append(k)
-	T.ok("beasts" in out, "the Beasts are kept out")
+	T.ok("cult" in out, "the Cult is kept out")
 	for kind: String in GameData.campaign_factions():
 		for size: String in CampaignData.MAP_SIZES:
 			var most: int = CampaignData.MAP_SIZES[size].factions[1]

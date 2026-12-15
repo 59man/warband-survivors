@@ -145,6 +145,6 @@ troop block with `engine`, `breaks_walls` and a new `splash` field; the sim's ex
 
 ### Task 5: docs and the full self-check
 
-- [ ] CLAUDE.md (horde files paragraph), `docs/design.md` §9, `docs/decisions.md` numbers, `phase-8-notes.md`.
-- [ ] `tools/selfcheck_logged.sh build/sc_p8p3.log` (background, then `tools/wait_log.sh`), exit 0.
+- [x] CLAUDE.md (horde files paragraph), `docs/design.md` §9, `docs/decisions.md` numbers, `phase-8-notes.md`.
+- [x] `tools/selfcheck_logged.sh build/sc_p8p3.log` (background, then `tools/wait_log.sh`), exit 0. Done 2026-12-15 `build/sc_p8p3b.log`: 1530/0, exit 0 (five tests updated for a playable Beasts: a horde has no home town).
 - [ ] Commit `docs: phase 8 Part 3 (the Beasts)`.
