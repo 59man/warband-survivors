@@ -1201,3 +1201,20 @@ with gate and tower weight 0, and then AUTO_HOLDOUT drops to 23 to 24/32 (target
 gate to count for nothing, the 300-troop held-out sieges want them. The fought attackers win most sieges at 2 times the garrison
 and the calculation says the defenders; a structural term (the attackers' ladders and the defenders' wall time, the towers' real
 damage over a siege) is needed, not another weight. Left at the phase D2 knobs. Open for the owner or a stronger tier.
+
+## Phase 8 Part 5: town kits and the smarter computer (2026-12-16)
+
+- **Town kits** (Task 1, `474ab41`): `tools/blender/city.py --style dead|beasts|cult` writes `assets/models/city/<style>/`,
+  every piece within 5 % of the Humans' size so collision and sieges do not change; `buildings.py --style` writes the
+  faction pictures (`assets/ui/buildings/<style>/` for shared buildings). The Dead and Cult keep the Humans' outlines in
+  their own materials; the Beasts' wall, tower, house and keep are new shapes (palisade, log tower, hide tent, long hall).
+- **Towns in their owner's style** (Task 2): `GameData.FACTIONS[k].town_style`, `GameData.town_style(kind)` ("" = base:
+  the Humans, a neutral town, a ruin). Used by `CityView` (siege), `MapView.set_towns` (`style`, redrawn on owner change)
+  and `CityScreen.picture` (style picture first, base fallback). The map's town keeps drew white before (no material for
+  the kit's vertex colours): fixed with `MapView._town_material`.
+- **Hard** (Task 3): new knobs in `CampaignData.AI_LEVELS` (`weak_bias`, `flank_engaged`, `clump`, `ability_bands`,
+  `patient`; `GameData.AI_ABILITY_NEAR` 30 m); Easy and Normal unchanged (Normal's scripted campaign line identical).
+  Hard beats Normal 7/10 in the mirror (`tests/test_hard_ai.gd`; 29/40 over 20 seeds). `patient` wins it. With `focus`
+  the ranged bands no longer join the shared melee target (it lost the mirror 8/20 against 10/20): owner to judge.
+- **Self-checks** (owner 2026-12-16): one full self-check per merged part, not per task branch.
+
