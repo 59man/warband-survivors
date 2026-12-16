@@ -98,7 +98,8 @@ var _camp_nodes := { } # camp id -> Node3D
 var _camp_mats: Array[ShaderMaterial] = [] # the camps' two fogged materials (dropped from the fog list on a new set)
 var _army_cells := { } # id -> Vector2i
 var _town_cells := { } # city index -> Vector2i
-var _city_meshes := { } # piece -> Mesh
+var _town_mat: StandardMaterial3D
+var _city_meshes := { } # model path -> Mesh
 var _unit_meshes := { } # model key -> Mesh
 var _tree_mesh: ArrayMesh
 var _noise: ImageTexture
@@ -136,7 +137,8 @@ func set_fog(seen: PackedByteArray, in_sight: PackedByteArray) -> void:
 	_set_fog_on_all()
 
 
-## Places the towns: {city: int, cell: Vector2i, size: String, colour: Color, name: String}. A city-kit piece scaled to
+## Places the towns: {city: int, cell: Vector2i, size: String, colour: Color, name: String, style: String (the owner's
+## town kit, GameData.town_style; "" or absent the Humans'; a neutral town and a ruin use the base kit)}. A city-kit piece scaled to
 ## the size, and a banner in the owner's colour. Replaces the earlier towns.
 func set_towns(towns: Array[Dictionary]) -> void:
 	_clear_node(_towns_root)
@@ -159,10 +161,11 @@ func set_towns(towns: Array[Dictionary]) -> void:
 			_towns_root.add_child(root)
 			_town_cells[int(t.get("city", -1))] = cell
 			continue
-		var mesh := _city_mesh("keep" if size != "village" else "house")
+		var mesh := _city_mesh("keep" if size != "village" else "house", String(t.get("style", "")))
 		if mesh != null:
 			var mi := MeshInstance3D.new()
 			mi.mesh = mesh
+			mi.material_override = _town_material() # the kit's colours are vertex colours; a bare mesh drew white
 			mi.scale = Vector3.ONE * _fit_scale(mesh, float(TOWN_HEIGHT.get(size, 17.0)))
 			root.add_child(mi)
 		var colour: Color = t.get("colour", Color.GRAY)
@@ -969,13 +972,16 @@ func _build_atmosphere() -> void:
 # --- towns and armies' pieces ---------------------------------------------------------------------------------------
 
 ## A city-kit model scaled so its height is `height` metres. Null when the model is missing.
-func _city_mesh(piece: String) -> Mesh:
-	if _city_meshes.has(piece):
-		return _city_meshes[piece]
-	var mesh := _load_first_mesh("res://assets/models/city/%s.glb" % piece)
+func _city_mesh(piece: String, style := "") -> Mesh:
+	var path := "res://assets/models/city/%s.glb" % piece
+	if style != "" and ResourceLoader.exists("res://assets/models/city/%s/%s.glb" % [style, piece]):
+		path = "res://assets/models/city/%s/%s.glb" % [style, piece]
+	if _city_meshes.has(path):
+		return _city_meshes[path]
+	var mesh := _load_first_mesh(path)
 	if mesh == null:
-		push_error("MapView: no city model '%s'" % piece)
-	_city_meshes[piece] = mesh
+		push_error("MapView: no city model '%s'" % path)
+	_city_meshes[path] = mesh
 	return mesh
 
 
@@ -1001,6 +1007,14 @@ func _load_first_mesh(path: String) -> Mesh:
 			mesh = (n as MeshInstance3D).mesh
 	root.free()
 	return mesh
+
+
+func _town_material() -> StandardMaterial3D:
+	if _town_mat == null:
+		_town_mat = StandardMaterial3D.new()
+		_town_mat.vertex_color_use_as_albedo = true
+		_town_mat.roughness = 1.0
+	return _town_mat
 
 
 func _fit_scale(mesh: Mesh, height: float) -> float:

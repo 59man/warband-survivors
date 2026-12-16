@@ -1555,6 +1555,7 @@ const FACTIONS := {
 		],
 	},
 	"dead": {
+		town_style = "dead",
 		name = "The Hollow Host",
 		colour = Color("#a63a34"),
 		hero = "", # Task 2 gives the start army a champion from heroes[0]; kept empty so Task 1 changes no campaign behaviour
@@ -1567,6 +1568,7 @@ const FACTIONS := {
 		],
 	},
 	"beasts": {
+		town_style = "beasts",
 		name = "The Briarhorn Kin",
 		colour = Color("#8b6a3e"),
 		hero = "brood_chief",
@@ -1578,6 +1580,7 @@ const FACTIONS := {
 		],
 	},
 	"cult": {
+		town_style = "cult",
 		name = "The Sallow Covenant",
 		colour = Color("#7a6a9e"),
 		hero = "pyre_marshal",
@@ -1589,6 +1592,12 @@ const FACTIONS := {
 		],
 	},
 }
+
+
+## The folder of a faction kind's town kit under assets/models/city/ and assets/ui/buildings/ (`town_style` in its FACTIONS
+## block; "" = the Humans' base kit, also for a neutral town, a ruin and an unknown kind). Phase 8 Part 5.
+static func town_style(kind: String) -> String:
+	return String(FACTIONS.get(kind, { }).get("town_style", ""))
 
 
 ## The FACTIONS a campaign may hold (the generator, the "You play" list, rivals): every one without `campaign = false`.

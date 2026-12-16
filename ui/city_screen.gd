@@ -31,6 +31,7 @@ const PLACE_SIZE := Vector2(180, 124)
 const NAME_WIDTH := 150.0 # a structure (wall, gate, towers) is only a name this wide
 const LABEL_GAP := 10.0 # at least this much paper between two name bands
 const PICTURE_PLAN := 164.0 # the picture on the plan is a square this big at most; it reaches up over the ground above its place
+const PICTURES_STYLE := "res://assets/ui/buildings/%s/%s_%d.png" # a faction's own version of a building (GameData.town_style), tried first
 const PICTURES := "res://assets/ui/buildings/%s_%d.png" # per building key and level, level 0 = the empty plot (tools/blender/buildings.py)
 const PICTURE_WASH := Color(0.86, 0.8, 0.74) # the light wash of the pictures is darkened a little to stand out on the parchment
 const PICTURE_CROP := Rect2(24, 24, 464, 464) # of the 512 px picture: the sixteen drawings fit in it
@@ -1003,7 +1004,11 @@ static var _pictures := { }
 
 
 static func picture(key: String, level: int, kind := "") -> Texture2D:
-	var path := PICTURES % [key, clampi(level, 0, CampaignData.building(kind, key).levels.size())]
+	var lv := clampi(level, 0, CampaignData.building(kind, key).levels.size())
+	var path := PICTURES % [key, lv]
+	var style := GameData.town_style(kind)
+	if style != "" and ResourceLoader.exists(PICTURES_STYLE % [style, key, lv]):
+		path = PICTURES_STYLE % [style, key, lv]
 	if not _pictures.has(path):
 		var t := AtlasTexture.new() # without the empty border all sixteen pictures share
 		t.atlas = load(path)

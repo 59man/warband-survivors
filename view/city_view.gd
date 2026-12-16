@@ -13,6 +13,7 @@ extends Node3D
 ## stretched to fill it exactly, so corners and ends meet with no gap. A gate also faces away from the keep.
 
 const KIT := "res://assets/models/city/%s.glb"
+const KIT_STYLE := "res://assets/models/city/%s/%s.glb" # a faction's own kit (GameData.town_style); a piece it lacks falls back to KIT
 const WALL := "wall"
 const GATE := "gate"
 const BROKEN := "gate_broken"
@@ -45,6 +46,7 @@ var _gate_height := 0.0
 var _broken := false
 var _hidden := { } # piece to { instance index: true } of instances moved out of sight (a broken tower or wall piece and its whole twin)
 var _breached: Array[Rect2] = [] # the breaches drawn (break_section)
+var _style := "" # the defender's town kit folder (GameData.town_style of `kind`; "" the Humans')
 var _kind := "" # the owner's faction kind: its building set says which pieces are buildings (CampaignData.buildings_of)
 
 
@@ -54,6 +56,7 @@ var _kind := "" # the owner's faction kind: its building set says which pieces a
 ## `kind` is the defender's faction kind: its building set stretches its buildings to their place ("" the base set).
 func setup(blocks: Array[Dictionary], gate: Dictionary, doors := PackedVector2Array(), kind := "") -> void:
 	_kind = kind
+	_style = GameData.town_style(kind)
 	var rects: Array[Dictionary] = []
 	rects.assign(
 		blocks.filter(
@@ -243,6 +246,8 @@ func _mesh_of(piece: String) -> Mesh:
 	if _meshes.has(piece):
 		return _meshes[piece]
 	var path := KIT % piece
+	if _style != "" and ResourceLoader.exists(KIT_STYLE % [_style, piece]):
+		path = KIT_STYLE % [_style, piece]
 	var mesh: Mesh = null
 	if ResourceLoader.exists(path):
 		var root: Node = (load(path) as PackedScene).instantiate()

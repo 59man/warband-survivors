@@ -1,7 +1,7 @@
 extends SceneTree
 ## Dev picture of the 3D campaign map (phase D Task 6), not a test. Run on a virtual display:
 ## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_map3d_shot.gd --
-##   --out=build/shots/map3d.png --size=large --seed=5 [--fog] [--camps]
+##   --out=build/shots/map3d.png --size=large --seed=5 [--fog] [--camps] [--town=N] [--factions=N]
 ## Builds a generated campaign map (small | medium | large), a MapView, a camera at the battle camera's 55 degree tilt
 ## looking at the middle, the map's towns and armies; --fog shows the fog of a fake sight circle round the first town.
 ## Saves the PNG and prints its mean brightness (a black frame is a failure), plus a `MAP3D build_ms=.. draw_calls=..`
@@ -15,6 +15,8 @@ func _initialize() -> void:
 	var fog := false
 	var camps := false
 	var focus := Vector2.ZERO
+	var town_n := -1
+	var factions_n := 0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.get_slice("=", 1)
@@ -24,10 +26,14 @@ func _initialize() -> void:
 			map_seed = int(a.get_slice("=", 1))
 		elif a == "--fog":
 			fog = true
+		elif a.begins_with("--town="): # close on city N (its owner's style); prints TOWN lines for every city
+			town_n = int(a.get_slice("=", 1))
+		elif a.begins_with("--factions="):
+			factions_n = int(a.get_slice("=", 1))
 		elif a == "--camps":
 			camps = true
 	await process_frame
-	var factions: int = CampaignData.MAP_SIZES[size].factions[2]
+	var factions: int = factions_n if factions_n > 0 else CampaignData.MAP_SIZES[size].factions[2]
 	var camp := Campaign.from_state(Campaign.generated(map_seed, size, "humans", factions))
 	var grid := camp.grid
 	var view := MapView.new()
@@ -44,6 +50,7 @@ func _initialize() -> void:
 				cell = ct.cell,
 				size = ct.size,
 				colour = camp.faction_colour(ct.owner),
+				style = GameData.town_style(camp.faction_kind(ct.owner)),
 				name = camp.map().nodes[ct.node].city,
 			}
 		)
@@ -74,6 +81,8 @@ func _initialize() -> void:
 			cl.append({ id = i, cell = t0c + Vector2i(4 + i * 3, 3 - i * 2), strength = i + 1 })
 		view.set_camps(cl)
 		focus = grid.centre(t0c + Vector2i(7, 1))
+	for i in camp.state.cities.size():
+		print("TOWN ", i, " owner=", camp.faction_kind(camp.state.cities[i].owner))
 	if fog:
 		_fake_fog(view, grid, camp.state.cities[0].cell)
 	var mid := grid.origin + Vector2(grid.size) * CampaignData.MAP_CELL * 0.5
@@ -82,6 +91,9 @@ func _initialize() -> void:
 	if camps: # close on the camps
 		mid = focus
 		span = 22.0 * CampaignData.MAP_CELL
+	if town_n >= 0:
+		mid = grid.centre(camp.state.cities[town_n].cell)
+		span = 12.0 * CampaignData.MAP_CELL
 	var cam := Camera3D.new()
 	var at := Vector3(mid.x, 0.0, mid.y) + Vector3(0.0, sin(pitch), cos(pitch)) * (span * 0.72)
 	cam.look_at_from_position(at, Vector3(mid.x, 0.0, mid.y), Vector3.UP)

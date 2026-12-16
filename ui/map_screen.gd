@@ -527,6 +527,7 @@ func _refresh_view() -> void:
 				size = String(known.get("size", ct.size)),
 				ruin = bool(known.get("ruin", ct.get("ruin", false))), # a horde-burnt town reads as a ruin (phase 8 Part 3)
 				colour = c.faction_colour(int(known.get("owner", ct.owner))),
+				style = GameData.town_style(c.faction_kind(int(known.get("owner", ct.owner)))),
 				name = c.map().nodes[ct.node].city,
 			}
 		)

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Dev picture of BattleView, not a test. Run on a virtual display (never on the desktop):
-## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/battle_10s.png [--seed=1] [--preset=skirmish] [--seconds=10] [--viewer=0|1 (whose wavering banners show)] [--select (gold banners for every band of side 0)] [--hold] [--hill] [--yaw=0] [--distance=45] [--focus=x,y] [--watch] [--size=village|town|city] [--towers=N] [--ladders=N] [--sally] [--battle-size=2.0] [--cap=N (men on the field at once; the rest wait and march in)] [--ground=plain|hills|forest|marsh] [--shape=<GameData.SHAPES key>] [--river] [--captain-wall] [--spell=<GameData.SPELLS key>|any] [--rams=N] [--mangonels=N]
+## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/battle_10s.png [--seed=1] [--preset=skirmish] [--seconds=10] [--viewer=0|1 (whose wavering banners show)] [--select (gold banners for every band of side 0)] [--hold] [--hill] [--yaw=0] [--distance=45] [--focus=x,y] [--watch] [--size=village|town|city] [--towers=N] [--ladders=N] [--sally] [--battle-size=2.0] [--cap=N (men on the field at once; the rest wait and march in)] [--ground=plain|hills|forest|marsh] [--shape=<GameData.SHAPES key>] [--river] [--captain-wall] [--spell=<GameData.SPELLS key>|any] [--rams=N] [--mangonels=N] [--style=humans|dead|beasts|cult (a siege: the defender's faction kind, so its town kit)]
 ## --rams=N (a siege preset): the attacker brings N Rams (phase 7 Ruling 12); --mangonels=N: N Mangonels (Ruling 13);
 ## --rocks=N: N Rock Throwers (phase 8 Part 3 Task 3); --rock: step on until the first boulder lands and look at its dust burst.
 ## --spell: after --seconds the sim steps on with the view drawing every step until that spell is cast (at most 20 s more), and
@@ -36,6 +36,7 @@ func _initialize() -> void:
 	var ladders := -1 # -1: as the preset has them
 	var sally := false
 	var battle_size := 1.0
+	var style := ""
 	var cap := 0
 	var ground := ""
 	var shape := ""
@@ -79,6 +80,8 @@ func _initialize() -> void:
 			towers = int(a.get_slice("=", 1))
 		elif a.begins_with("--ladders="): # ladders the attacker of a siege preset built
 			ladders = int(a.get_slice("=", 1))
+		elif a.begins_with("--style="):
+			style = a.get_slice("=", 1)
 		elif a.begins_with("--battle-size="): # army size multiplier, as the menu setting
 			battle_size = float(a.get_slice("=", 1))
 		elif a.begins_with("--cap="):
@@ -114,6 +117,8 @@ func _initialize() -> void:
 			for i in mini(keys.size(), CityLayouts.BY_SIZE[city].places.size()):
 				standing[keys[i]] = i
 	var st := Presets.make(preset, seed_n, battle_size, city, towers, river, standing if not standing.is_empty() else CityLayouts.DEFAULT_STANDING)
+	if style != "":
+		st.defender_kind = style
 	if raise_wait: # phase 8 Part 2: a small battle where a Dead hero (raise, front) brings the fallen back, for the picture
 		st = Presets.built(
 			[
