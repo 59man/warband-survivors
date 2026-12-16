@@ -14,8 +14,20 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
   18 missed**: the grid only reaches 18-20 with gate/tower weight 0, which breaks HOLDOUT; needs a structural siege term
   (ladders, wall time, tower damage) = open decision for the owner). `AUTO_RAISE_SHARE` 0.3 unchecked (no raised counts
   in the saved fights). Notes `docs/plans/phase-8-notes.md`, decisions "Phase 8 Part 5".
+  Open from Part 3/4 reviews, not fixed (AI tuning or owner rule): AI horde hovers near a strong town without
+    raiding (`_horde_order`); `_horde_recruit` keeps no gold reserve; a person whose home town is burned loses at once
+    (`_check_over`, ruin held by nobody) - ask owner; camp rows show no building picture.
+  Also open from Part 4: the scripted Cult/Beasts person bot barely hires (Cult 6 men, Beasts 100); medium/large Humans
+  scripted runs fight no battles (old).
   NEXT: phase 9 (Hero armies) is "not planned": ASK the owner's clarification questions before its plan (rule since
   2026-11-27). Old worktrees p8-* and phase-8 can be removed after the owner plays.
+- Owner's own tasks (play, listen, decide) live in `docs/user_task.md`: he ticks them and writes comments there. Read
+  it first every session; add a new owner task there, never tick one for him. Once his comments are clear, move the
+  task (comments verbatim + where they went) to `docs/user_task_finished.md` and keep only open tasks.
+- Design and 12-phase roadmap APPROVED by the owner 2026-11-13 (`docs/design.md`, `docs/plan.md`).
+- How work runs, owner's choice: subagent per task (superpowers:subagent-driven-development) with model-router tiers;
+  main session plans, briefs, checks evidence. Owner said 2026-11-13: work on without asking until the session limit;
+  only owner steps and destructive actions stop the work. A new phase plan is approved by the owner before building.
 - **Phase 0 DONE 2026-11-14**, merged to `main`. Plan: `docs/plans/phase-0-foundations.md`. Final whole-branch review
   and its fix wave are in git (battle ends when one side is left, units stand on hills, legacy 2D game and `spikes/`
   deleted, `last_stand` wave gap 6 s so it still loads 340-490 units).
