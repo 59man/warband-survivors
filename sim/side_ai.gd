@@ -260,8 +260,9 @@ static func _field(sim: BattleSim, side: int) -> void:
 		return # nobody to steer (the hero is not)
 	var ai := knobs(sim, side)
 	var reserve_share := float(ai.get("reserve", 0.0))
-	var focus := bool(ai.get("focus", false))
 	var s := sim.sides[side]
+	if int(ai.get("ability_bands", 0)) > 0:
+		_use_abilities(sim, side, int(ai.ability_bands))
 	if s.plan.is_empty():
 		s.plan = {
 			stance = "hold",
@@ -350,8 +351,6 @@ static func _field(sim: BattleSim, side: int) -> void:
 					best = d
 					front = sim.units[id].pos
 			rear = front - axis * GameData.AI_RANGED_BEHIND
-		if focus:
-			_aim(sim, side, sim.place_ids(side, "back"), LINE)
 		_hold_back(sim, side, rear, axis)
 		return
 	var line := _brace(sim, side, plan, inf)
@@ -372,10 +371,25 @@ static func _field(sim: BattleSim, side: int) -> void:
 		var ids := sim.group_ids(side, g)
 		if sim.shape_of(side, g) != shape and not ids.is_empty():
 			sim.set_shape(side, ids, shape)
-	if focus:
-		_aim(sim, side, sim.place_ids(side, "back"), LINE)
 	_hold_back(sim, side, rear, axis)
 	_flank(sim, side, plan, inf, shape)
+
+
+## Phase 8 Part 5 Task 3 (AI_LEVELS.ability_bands): the side's hero uses each ready ability once `bands` or more foe bands are
+## within AI_ABILITY_NEAR of it (a war cry is wasted on an empty field). Nothing when the hero is dead or there is none.
+static func _use_abilities(sim: BattleSim, side: int, bands: int) -> void:
+	var h := sim.sides[side].hero
+	if h == null or h.dead:
+		return
+	var near := { }
+	for u in sim.units:
+		if u.side != side and not u.dead and u.band >= 0 and u.pos.distance_to(h.pos) <= GameData.AI_ABILITY_NEAR:
+			near[BattleSim.band_key(u)] = true
+	if near.size() < bands:
+		return
+	var keys: Array = sim.sides[side].abilities if not sim.sides[side].abilities.is_empty() else GameData.UNITS[h.key].get("abilities", [])
+	for k in keys.size():
+		sim.use_ability(side, k)
 
 
 ## The ids of the front bands held back as a reserve (`share` of them, the last bands by id, at least one, never all): []
@@ -575,6 +589,8 @@ static func _stance(
 		return "engage"
 	if strength < GameData.AI_HILL_ODDS: # weak: waits for the foe on good ground unless it would only be shot at
 		return "advance" if outshot else "hold"
+	if knobs(sim, side).get("patient", false) and not outranged:
+		return "hold" # hard: at even odds the attacker does not walk into the holder's line, it waits (and shoots) until the stall rule closes
 	return "advance" if sim.holder != side or outranged else "hold" # strong: the holder waits, the attacker comes
 
 
@@ -744,7 +760,8 @@ static func _flank(
 			if t != null and not t.dead:
 				var gap: float = sim.units[id].pos.distance_to(t.pos) - sim.units[id].radius - t.radius
 				touching += 1 if gap <= GameData.AI_ENGAGED_GAP else 0
-		plan.flank = touching >= GameData.AI_FLANK_ENGAGED * inf.size() or _foe_near(sim, side, cav)
+		var share := float(knobs(sim, side).get("flank_engaged", GameData.AI_FLANK_ENGAGED))
+		plan.flank = touching >= share * inf.size() or _foe_near(sim, side, cav)
 	if plan.flank: # into the foe's line (its end band, from the wing: a flank), or the foe riders that came at them
 		_aim(sim, side, cav, [] if _foe_near(sim, side, cav) else LINE)
 		return

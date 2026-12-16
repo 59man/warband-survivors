@@ -882,7 +882,13 @@ const AI := {
 ## when a known foe can reach an own town next turn (hard). `reserve`: share of front bands held behind the line in a
 ## field battle (hard 0.15). `focus`: every band the battle AI aims at shares one target (hard). `fit_skills`: skill and
 ## item picks weighted by the army's needs, not only the hero type (hard). `retreat_hero`: a hero of level 3 or higher
-## refuses an attack under these odds (hard 1.2; 0 keeps today's charge).
+## refuses an attack under these odds (hard 1.2; 0 keeps today's charge). Phase 8 Part 5 Task 3: `weak_bias`: the odds
+## count to the power 1 + this in a town's score, so the weakest seen town wins over a richer, harder one (hard 0.5).
+## `flank_engaged`: the share of the infantry in contact that sends the riders in (hard 0.1: earlier). `clump`: a mage
+## casts an area spell at the foe group that covers the most foes, not the nearest (hard). `ability_bands`: the hero uses
+## a ready ability when this many foe bands are near it (hard 3; 0 never, as before). `patient`: at even odds the side that
+## would attack (not the holder) holds and shoots instead, until the stall rule closes (hard; measured on the mirror,
+## the one knob that wins it). The ranged bands no longer follow `focus` into the melee: that lost the mirror.
 const AI_LEVELS := {
 	easy = {
 		name = "Easy",
@@ -895,6 +901,11 @@ const AI_LEVELS := {
 		focus = false,
 		fit_skills = false,
 		retreat_hero = 0.0,
+		weak_bias = 0.0,
+		flank_engaged = GameData.AI_FLANK_ENGAGED,
+		clump = false,
+		ability_bands = 0,
+		patient = false,
 	},
 	normal = {
 		name = "Normal",
@@ -907,6 +918,11 @@ const AI_LEVELS := {
 		focus = false,
 		fit_skills = false,
 		retreat_hero = 0.0,
+		weak_bias = 0.0,
+		flank_engaged = GameData.AI_FLANK_ENGAGED,
+		clump = false,
+		ability_bands = 0,
+		patient = false,
 	},
 	hard = {
 		name = "Hard",
@@ -919,6 +935,11 @@ const AI_LEVELS := {
 		focus = true,
 		fit_skills = true,
 		retreat_hero = 1.2,
+		weak_bias = 0.5,
+		flank_engaged = 0.1,
+		clump = true,
+		ability_bands = 3,
+		patient = true,
 	},
 }
 
