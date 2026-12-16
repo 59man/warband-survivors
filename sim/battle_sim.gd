@@ -3396,6 +3396,8 @@ func _cast_area(u: SimUnit, sp: Dictionary, rch: float) -> bool:
 	var f := _nearest_foe(u, u.pos, rch + CELL)
 	if f == null or u.pos.distance_to(f.pos) > rch + f.radius or not can_shoot(u, f): # never through a standing wall
 		return false
+	if sides[u.side].ai_level.get("clump", false) and sides[u.side].controller == "ai":
+		f = _clump_foe(u, f, sp, rch)
 	var c: Vector2 = f.pos + u.pos.direction_to(f.pos) * sp.radius
 	var ids: Array[int] = []
 	var own := 0
@@ -3424,6 +3426,26 @@ func _cast_area(u: SimUnit, sp: Dictionary, rch: float) -> bool:
 			_shake(t, sp.morale)
 	_spell_event(u, f, sp.radius, done, harm, c)
 	return true
+
+
+## Phase 8 Part 5 Task 3 (AI_LEVELS.clump): of the foes in reach and in the line of fire, the one whose blast point (as in
+## _cast_area) covers the most foes and the fewest own troops, else `f`, the nearest. A tie keeps the nearer.
+func _clump_foe(u: SimUnit, f: SimUnit, sp: Dictionary, rch: float) -> SimUnit:
+	var best := f
+	var best_score := -INF
+	for i in _ids_near(u.pos, rch + CELL):
+		var t := units[i]
+		if t.side == u.side or u.pos.distance_to(t.pos) > rch + t.radius or not can_shoot(u, t):
+			continue
+		var c: Vector2 = t.pos + u.pos.direction_to(t.pos) * sp.radius
+		var score := 0.0
+		for j in _spell_ids(c, sp.radius, u.side, 0):
+			if _wall[j] == _wall[t.id]:
+				score += 1.0 if _side[j] != u.side else -2.0
+		if score > best_score or (score == best_score and u.pos.distance_to(t.pos) < u.pos.distance_to(best.pos)):
+			best = t
+			best_score = score
+	return best
 
 
 ## Curse: the foe in reach not yet under `effect` (all are: the best of them again) with the most health, the Captain

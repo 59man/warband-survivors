@@ -429,3 +429,26 @@ Full self-check `build/sc_p8p4t2.log`: 1542/0, exit 0. The scripted Cult campaig
 the bot recruited 6 men and took no town: the scripted bot does not hire well with the Cult's gold, like the Beasts' bot
 (recruited 100). The computer Cult on the large map took 34 towns, so the AI side works; the person bot is for Part 5's
 smarter AI. Medium and large Humans runs still fight no battles in 81 turns, as before Part 4.
+
+
+## Part 5 Task 3: the smarter computer (Hard), 2026-12-16
+
+Part 1 Task 3 had built gather, defend, reserve, focus, fit_skills and retreat_hero, so this task added only what was
+missing, in the same `AI_LEVELS` table (easy and normal keep today's values): `weak_bias` (a town's odds count to the power
+1 + 0.5, through `known_city` only, so fog is respected), `flank_engaged` (0.1 of the infantry in contact sends the riders),
+`clump` (a mage's area spell goes at the foe group covering the most foes and fewest own men, `BattleSim._clump_foe`),
+`ability_bands` (the Captain uses a ready ability when 3 foe bands are within `AI_ABILITY_NEAR`), `patient` (see below).
+Measured on the mirror preset, Hard on each side in turn, 10 seeds = 20 battles (own throwaway script):
+- the Part 1 knobs `reserve` + `focus` LOSE the mirror (Hard wins 8/20, 10/20 with `focus` off): the cause was `focus` also
+  sending the ranged bands (`_aim` on the back places) into the melee, so those two calls in `_field` are gone (a Part 1
+  behaviour change, Hard only; `focus` still shares one melee target). A sharper focus (weakest band within a reach of the
+  nearest) changed nothing and was dropped.
+- `patient` (at even odds the attacker holds and shoots until the stall rule closes) is the knob that wins: Hard 14 to 15
+  of 20 (the committed test, 10 seeds with Hard on alternate sides: 7/10 at the end; 20 seeds with the ranged-focus lines off 29/40).
+Honest note: the mirror is symmetric armies, so it only shows the battle plan, not the campaign knobs (`weak_bias`,
+`gather`, `defend`), which `test_hard_ai` / `test_difficulty` check as unit cases.
+`test_normal_unchanged` is the script itself: `godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1
+--size=medium` at Normal before and after is identical:
+`CAMPAIGN seed=1 difficulty=normal turns=81 result=none battles=0 fought=0 calculated=0 cities=0,1,-1,-1,-1,1,1,-1 winner=-1 changes=4 took=humans:0,dead:3,beasts:0 recruited=humans:16,dead:6144,beasts:40`
+Easy: `... turns=55 result=loss battles=3 fought=1 calculated=2 cities=1,1,-1,1,1,1,1,1 winner=1 ... recruited=humans:0,dead:7296,beasts:80`
+Hard: `... turns=81 result=none battles=0 ... cities=0,1,-1,-1,-1,1,-1,1 winner=-1 changes=4 ... recruited=humans:16,dead:6204,beasts:40`

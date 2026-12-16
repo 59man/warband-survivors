@@ -578,9 +578,14 @@ static func _city_target(
 	if steps < 0 or _in_the_way(c, faction, way):
 		return 0.0
 	var odds := sortie_odds(c, faction, units, i, hero)
-	if odds < float(CampaignData.ai_level(c.state).attack_odds):
+	var level := CampaignData.ai_level(c.state)
+	if odds < float(level.attack_odds):
 		return 0.0
-	return ai.city_value[known.get("size", ct.size)] * minf(odds, ai.odds_cap) / pow(1.0 + steps, ai.step_power)
+	var worth := minf(odds, ai.odds_cap)
+	var bias := float(level.get("weak_bias", 0.0))
+	if bias > 0.0: # hard: the weakest seen town counts for more (odds ^ (1 + bias)); 0 leaves today's score
+		worth = pow(worth, 1.0 + bias)
+	return ai.city_value[known.get("size", ct.size)] * worth / pow(1.0 + steps, ai.step_power)
 
 
 ## The camp `faction`'s army (units, hero) at `from` should attack, -1 when none (phase D Part 2 Task 5): of the camps it
