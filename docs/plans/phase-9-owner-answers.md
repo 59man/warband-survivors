@@ -20,3 +20,12 @@ Questions asked after phase 8 merged. Answers verbatim in meaning, owner's words
 
 Consequence (Claude): the UI and resolution work comes FIRST, as its own design (campaign controls, battle HUD,
 display settings), because the campaign cannot be played well without it.
+
+## UI round (2026-12-16, after the screenshot review)
+
+- **What he tried:** clicked the town's flag, thinking it was the hero, expecting that to select him. Wants selection and
+  picking done the way Total War handles it on the campaign map (check Game UI Database).
+- **Panel layout:** A, a Total War-style bottom panel for the selected army; the town opens as its own screen.
+- **Minimap:** both, campaign map and battle.
+- **Other annoyances:** the tutorial / help is long text; the town screen's graphics. The town's look goes to phase 10
+  (the looks pass), not to the UI overhaul.
