@@ -22,11 +22,10 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
   - Review leftovers, not fixed (judged Part 5 AI tuning or owner rule): AI horde hovers near a strong town without
     raiding (`_horde_order`); `_horde_recruit` keeps no gold reserve; a person whose home town is burned loses at once
     (`_check_over`, ruin held by nobody) - ask owner; camp rows show no building picture.
-  - Part 5 STARTED 2026-12-16 (OpenRouter credit spent, $0.14 left: tasks go to tier-careful agents). Task 1 (town
-    kits, worktree `p8-5t1`, brief `build/brief_p8-5t1.md`) and Task 3 (Hard AI, worktree `p8-5t3`, brief
-    `build/brief_p8-5t3.md`; Part 1 already built gather/defend/reserve/focus/fit_skills/retreat_hero, Task 3 adds the
-    rest + the Hard-beats-Normal 6/10 mirror measure) running in parallel. Then Task 2 (game uses the kits), the
-    auto-resolve re-fit, Task 4 exit.
+  - Part 5 STARTED 2026-12-16 (tasks go to tier-careful agents; OpenRouter free models only). Task 1 (town kits)
+    MERGED into `phase-8` (`474ab41`; selfcheck exit 0, 1544 tests; colour render checked). RUNNING in parallel: Task 2
+    (game uses the kits, worktree `p8-5t2`, brief `build/brief_p8-5t2.md`), Task 3 (Hard AI, `p8-5t3`,
+    `build/brief_p8-5t3.md`), the auto-resolve re-fit (`p8-5rf`, `build/brief_p8-5rf.md`). Then Task 4 exit.
 - Owner's own tasks (play, listen, decide) live in `docs/user_task.md`: he ticks them and writes comments there. Read
   it first every session; add a new owner task there, never tick one for him. Once his comments are clear, move the
   task (comments verbatim + where they went) to `docs/user_task_finished.md` and keep only open tasks.
