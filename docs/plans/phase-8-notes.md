@@ -452,3 +452,9 @@ Honest note: the mirror is symmetric armies, so it only shows the battle plan, n
 `CAMPAIGN seed=1 difficulty=normal turns=81 result=none battles=0 fought=0 calculated=0 cities=0,1,-1,-1,-1,1,1,-1 winner=-1 changes=4 took=humans:0,dead:3,beasts:0 recruited=humans:16,dead:6144,beasts:40`
 Easy: `... turns=55 result=loss battles=3 fought=1 calculated=2 cities=1,1,-1,1,1,1,1,1 winner=1 ... recruited=humans:0,dead:7296,beasts:80`
 Hard: `... turns=81 result=none battles=0 ... cities=0,1,-1,-1,-1,1,-1,1 winner=-1 changes=4 ... recruited=humans:16,dead:6204,beasts:40`
+## Part 5: auto-resolve re-fit, 2026-12-16
+
+See `docs/decisions.md` "Phase 8 Part 5: auto-resolve re-fit". Short: the loser drift (AUTO_LOSER 0.507) was the Dead's fear
+making the beaten flee alive (fought loser loss 0.52 -> 0.18), fixed with `AUTO_ROUT_KEEP` 0.85 and a fear term
+(`AUTO_FEAR` 16, `AutoResolve._fear_of`); AUTO 23/24, HOLDOUT 29/32, ROSTER 5/8, LOSER 0.122. SIEGE stays 14/24 (target 18
+missed: it conflicts with HOLDOUT on the gate and tower weights; battle-pace drift, not Part 2). Raise share unchecked.

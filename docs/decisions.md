@@ -1168,3 +1168,36 @@ hall 1, market 1, wall 1; garrison zealot 60, slinger 40; army zealot 120, sling
 pyre yard 3 levels (the barracks' role, promotes), temple 2 (the sanctum's), penitent hall 1 (the range's), martyr works
 1 (the workshop's); no stable. Their town pictures are the role's base drawing until Part 5. Eight invented captain
 names. All of it is judged by the owner playing.
+
+## Phase 8 Part 5: auto-resolve re-fit (2026-12-16)
+
+Trace. `tests/auto_resolve_check.gd` got `--only=field` (the 40 field matchups, about 6 min for 8 shards instead of 25).
+Fought the field matchups at `f661cea` (the commit before phase 8 Part 2 Task 2, `ed82dc7`) and at the branch: the fought
+loser's loss share fell from 0.52 to 0.18 (mean over 32 field matchups x 3 seeds). The cause is the Dead's fear (0.25 morale
+a second off each foe band near): the beaten living army routs early and flees alive, and `BattleSim.result` counts a fled
+man as a survivor. So `AUTO_LOSER` 0.507 was calculated 0.696 (keep 0.35) against fought 0.190: not a bug in
+`AutoResolve`, a truth it did not know. The fought winners also changed: Dead armies now beat Humans 3 times their size in the
+field (matchups 2, 5), which the calculation gave to the Humans. SIEGE did NOT move in Part 2: its 21/24 -> 14/24 is the
+battle pace (2026-11-22, see "Battle pace"), as the phase 6 and 7 plans already note. Not traced commit by commit (the
+brief's 15 min per commit); the siege shards are the 15 to 25 min part.
+
+Changes. `AutoResolve.side_strength` divides a field side's hit points by `1 + AUTO_FEAR x (the foe's mean fear) x (its own
+share of men who can feel fear)` (`_fear_of`, `_fearful_share`, `GameData.fear_immune`; read from unit data, no faction key;
+no fear in a siege). `AUTO_FEAR` 16 (plateau 12 to 24 on the fought shards). `AUTO_ROUT_KEEP` 0.35 -> 0.85 (fought loser loss
+0.19; 0.9 has the lowest mean error, 0.85 keeps the mean). Raising: `AUTO_RAISE_SHARE` 0.3 NOT checked, the saved fights hold
+no raised counts (open).
+
+| line | before (Part 2) | after |
+|---|---|---|
+| AUTO | 21/24 (0.220) | 23/24 (0.182) |
+| AUTO_HOLDOUT | 28/32 (0.216) | 29/32 (0.171) |
+| AUTO_SIEGE | 14/24 (0.230) | 14/24 (0.230), UNCHANGED, target 18 missed |
+| AUTO_ROSTER | 3/8 (0.244) | 5/8 (0.160) |
+| AUTO_MANGONEL | 3/4 (0.218) | 3/4 |
+| AUTO_LOSER | 0.507 | 0.122 |
+
+SIEGE is not fixed. A grid of 144 siege knob sets (rng 3 to 8, cav, gate, tower, wall weights) reaches SIEGE 18 to 20/24 only
+with gate and tower weight 0, and then AUTO_HOLDOUT drops to 23 to 24/32 (target 28): the main-mix sieges want towers and the
+gate to count for nothing, the 300-troop held-out sieges want them. The fought attackers win most sieges at 2 times the garrison
+and the calculation says the defenders; a structural term (the attackers' ladders and the defenders' wall time, the towers' real
+damage over a siege) is needed, not another weight. Left at the phase D2 knobs. Open for the owner or a stronger tier.

@@ -20,7 +20,7 @@ static func strength(units: Dictionary, hero: String) -> float:
 ## Armour: each troop's and the hero's armour plus the side's `smithy` (and its hero `bonus.army_armour`), against the other side's mean pierce.
 ## A hero's `army_dmg` multiplies the side's strength by (1 + AUTO_HERO_DMG x army_dmg) and `army_morale` by
 ## (1 + AUTO_HERO_MORALE x army_morale) (phase D Part 2 Task 3; BattleSetup side `bonus`).
-## `tune` is for tests/auto_resolve_fit.gd only: any of { weights (class weights), ram_gate, mangonel_tower, mangonel_wall, gate, tower, wall } in place of
+## `tune` is for tests/auto_resolve_fit.gd only: any of { weights (class weights), fear, ram_gate, mangonel_tower, mangonel_wall, gate, tower, wall } in place of
 ## the data's AUTO_* values.
 static func side_strength(setup: BattleSetup, side: int, tune := { }) -> float:
 	var d: Dictionary = setup.sides[side]
@@ -33,6 +33,9 @@ static func side_strength(setup: BattleSetup, side: int, tune := { }) -> float:
 		_pierce(setup.sides[1 - side].units, setup.sides[1 - side].get("hero", "")),
 		tune.get("weights", { }),
 	)
+	if _is_field(setup): # fear (phase 8 Part 5): the foe's aura wears down the men who can feel it, so they count for less
+		var f := _fear_of(setup, 1 - side) * _fearful_share(setup, side)
+		t.hp /= 1.0 + tune.get("fear", CampaignData.AUTO_FEAR) * f
 	if side == setup.defender:
 		if not setup.gate.is_empty():
 			var rammed := minf(
@@ -89,6 +92,32 @@ static func _mangonels(units: Dictionary) -> int:
 		if u.get("engine", false) and u.reach >= GameData.RANGED_REACH:
 			n += units[key]
 	return n
+
+
+## A side's mean `fear` (the morale a second a band takes off foes near it) over its fighting men and its hero.
+static func _fear_of(setup: BattleSetup, side: int) -> float:
+	return _mean_of(setup.sides[side], func(u: Dictionary) -> float: return u.get("fear", 0.0))
+
+
+## The share of a side's fighting men who can feel fear (not undead, called or engines: GameData.fear_immune).
+static func _fearful_share(setup: BattleSetup, side: int) -> float:
+	return _mean_of(setup.sides[side], func(u: Dictionary) -> float: return 0.0 if GameData.fear_immune(u) else 1.0)
+
+
+## The count-weighted mean of `f(unit data)` over a side's troops and hero, engines and called troops left out (_totals).
+static func _mean_of(d: Dictionary, f: Callable) -> float:
+	var all: Dictionary = d.units.duplicate()
+	if d.get("hero", "") != "":
+		all[d.hero] = all.get(d.hero, 0) + 1
+	var n := 0
+	var sum := 0.0
+	for key: String in all:
+		var u: Dictionary = GameData.UNITS[key]
+		if u.get("engine", false) or u.get("summoned", false):
+			continue
+		n += all[key]
+		sum += all[key] * f.call(u)
+	return sum / n if n > 0 else 0.0
 
 
 ## What is left of a wall's worth against the ladders put up: 1 with none, 1 - LADDER_WALL_SHARE with every ladder spot taken.
