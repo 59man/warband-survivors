@@ -13,3 +13,18 @@ Private reference for our own UI design (pattern, layout, behaviour), not game a
     bottom-centre province panel with one column per settlement, unit stats panel top left, tooltip on hover.
   - `campaign_province_buildings.jpg`: the same panel on its buildings tab.
   - `campaign_building_tree.jpg`: building chain popup over the map.
+- `total_war_warhammer3/`: Total War: Warhammer III (Creative Assembly, 2022), frames at 1280 px taken from two
+  no-commentary YouTube gameplay videos (Um3l56CJAzY "Gameplay (PC/UHD)", 4oK-wNnlu3g "Repanse de Lyonesse campaign
+  start"), 2026-12-17; the videos were deleted after.
+  - `campaign_map_army_minimap_endturn.jpg`: campaign HUD: lord portrait bottom left, minimap top right, event list,
+    round end-turn button bottom right, army on the map.
+  - `campaign_army_selected_panel.jpg`: army selected: portrait bottom left, unit-card panel bottom centre.
+  - `campaign_settlement_panel.jpg`: settlement selected: building slots in a bottom panel, province info left.
+  - `campaign_hover_tooltip.jpg`: hover tooltip on the map.
+  - `prebattle_odds_panel.jpg`: before battle: both armies' cards left and right, map of the field, attack/auto-resolve.
+  - `battle_deployment_cards.jpg`, `battle_deployment_banners.jpg`: deployment, Start Battle button top centre, unit
+    cards along the bottom, banners over each unit.
+  - `battle_hud_cards.jpg`, `battle_hud_snow.jpg`: battle HUD: general bottom left, card bar bottom centre, minimap
+    bottom right / top right, balance-of-power bar top.
+  - `battle_move_orders.jpg`, `battle_orders_tooltip.jpg`: move-order lines from units to targets, order tooltip.
+  - `battle_result.jpg`, `battle_result_siege.jpg`: result screen, deployed / losses / remaining per side.
