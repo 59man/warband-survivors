@@ -152,7 +152,9 @@ runs, prepare the next brief, review the last diff, or write docs: never sit idl
 
 Agents stalled for hours on 2026-11-20 and 2026-11-22 waiting for test runs that had already ended. Every brief follows this:
 - **While working, run only your own tests:** `godot --headless --path . -s tests/run.gd -- --only=<file part>` (minutes, fits
-  in one Bash call of 600000 ms). The full self-check runs once at the end of the task.
+  in one Bash call of 600000 ms). Task agents then commit without a full self-check: it runs
+  once on the phase branch after the part's tasks are merged, and on `main` only if that merge had a code conflict (owner,
+  2026-12-16: fewer self-checks).
 - **The full self-check:** `tools/selfcheck_logged.sh build/sc_<task>.log` with `run_in_background`, then
   `tools/wait_log.sh build/sc_<task>.log` in the foreground (repeat it if it times out). Never wait with
   `until ! pgrep -f "<text>"` (the waiting shell's command line contains the text, so it finds itself and never ends), and
