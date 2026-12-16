@@ -14,7 +14,7 @@ strength and target. Balance numbers live in `data/` only.
 
 **Tech stack:** Godot 4.7, GDScript, no addons.
 
-**Spec:** the owner's comments under task 25 in `docs/user_task_finished.md` (moved there with this plan; task 24 says
+**Spec:** the owner's comments under task 25 in `docs/owner/user_task_finished.md` (moved there with this plan; task 24 says
 "comments under 25"), `docs/plan.md` phase 6, `docs/design.md` 6.1, 6.2, 8 and 9.
 
 The owner's notes (2026-11-22, his words):
@@ -259,7 +259,7 @@ Review Focus 3. `tests/siege_balance.gd -- --ladders=2` before / after in the no
 - [ ] Whole-Part-1 review (fresh reviewer, tier-deep); one fix round with every finding.
 - [ ] `CLAUDE.md`, help pages, `docs/decisions.md`, `docs/design.md` 16; merge `phase-6` into `main`, `--import`, selfcheck
   on `main`.
-- [ ] Owner task 27 in `docs/user_task.md`: what to play (the six notes, the new numbers).
+- [ ] Owner task 27 in `docs/owner/user_task.md`: what to play (the six notes, the new numbers).
 
 ## Part 2: Map depth
 

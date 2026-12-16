@@ -17,7 +17,7 @@ where a field of a data block works.
 **Tech stack:** Godot 4.7, GDScript, no addons; Blender for models.
 
 **Spec:** `docs/plan.md` phase 7 (with the owner's 2026-11-19 and 2026-11-22 additions), `docs/design.md` 9, 10.4, 10.5,
-the owner's words under tasks 21, 25 and 26 in `docs/user_task_finished.md` / `docs/user_task.md`.
+the owner's words under tasks 21, 25 and 26 in `docs/owner/user_task_finished.md` / `docs/owner/user_task.md`.
 
 The owner's words (2026-11-22): "the next phase we will create roster for all factions and there should be other classes
 which will be siege and mages; mages could have subclasses like healer which would heal units and then support which would
@@ -27,7 +27,7 @@ equipment and towers included"; bows 50 to 90 m by tier.
 
 **Approval:** the owner asked (task 27, 2026-11-24) to give feedback on phases 6 and 7 together, so this phase is built
 **without an approval stop**. The Rulings below stand unless he vetoes one in owner task 28 (text at the end of this plan,
-for the main session to paste into `docs/user_task.md`).
+for the main session to paste into `docs/owner/user_task.md`).
 
 ## Global Constraints
 
@@ -683,12 +683,12 @@ Delegation: `price`, `siege_price` and their tests suit `or-agent`; the screen d
 - [x] Whole-Part-2 review (fresh reviewer, tier-deep) with Review Focus 3 and 6; one fix round.
 - [x] `CLAUDE.md`, `docs/plan.md` status, `docs/design.md` 9, 10.4, 16, `docs/decisions.md`; merge into `main`,
   `--import`, selfcheck on `main`.
-- [x] Owner play task for phases 6 and 7 together in `docs/user_task.md` (task 27 closes into it): the exit test (two
+- [x] Owner play task for phases 6 and 7 together in `docs/owner/user_task.md` (task 27 closes into it): the exit test (two
   armies of the same gold that play differently), the six task 27 points, the generated maps, the new roster.
 
 ---
 
-## Owner task text (for `docs/user_task.md`, written by the main session when building starts)
+## Owner task text (for `docs/owner/user_task.md`, written by the main session when building starts)
 
 ### 28. Phase 7 plan: Roster (being built, your veto)
 

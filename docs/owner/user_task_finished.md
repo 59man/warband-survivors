@@ -38,12 +38,12 @@ Open, not changed: the computer often wins the scripted test campaigns; balance 
 a - yeah they should have beetter stats the elites
 b - yes uts an siege uniuts so yes
 c yes
-![alt text](image.png)
+![alt text](../screenshots/owner/2026-11-29_task29_victory_panel.png)
 the ui if vicroty should cahnges again use icina table liie format instead of texts
 horned colososus should be also an siege unit whihc can faster - have big oinus againt gate destroying
-![alt text](image-1.png)
+![alt text](../screenshots/owner/2026-11-29_task29_health_menu.png)
 this menu shoudl show how much active healtmake it an healthi bar with currnect health as number inside the bar
-![alt text](image-2.png)
+![alt text](../screenshots/owner/2026-11-29_task29_unit_icons.png)
 every unit must have distinct unique icon icon should be simmillar for the units whhci are then being upgraded so user player recognize only formm looking at the icons
 icnos hsould also be able to tell what this iunt is and what it does
 
@@ -68,8 +68,8 @@ This task stays open for more comments while you play; it moves to the finished 
 
 
 ❯ stampede_lord.glb stampede_lord_ss.glb 
-![alt text](image-3.png)
-![](image-4.png)
+![alt text](../screenshots/owner/2026-11-29_task29_note_a.png)
+![](../screenshots/owner/2026-11-29_task29_note_b.png)
 tey have incorectly done horn on their horse back they are not direclty on their back they are flotting 
 als othe wapen of stameped horn has incoretle placed hornos on the weapon instead of this change weapaon to deatilesc big mace or double wielded axe
 

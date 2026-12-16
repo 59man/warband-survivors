@@ -74,7 +74,7 @@ Progress notes per task (what changed against this plan, measured numbers): `doc
 
 ### Task 1: Defenders start inside the walls; walls 4 m thick
 
-The owner, attacking a city, saw the defending soldiers outside the walls (`docs/user_task_finished.md` task 1).
+The owner, attacking a city, saw the defending soldiers outside the walls (`docs/owner/user_task_finished.md` task 1).
 Not yet explained. Suspect: `BattleSim._place` lays a side out in ranks of `Formations.rank_width(n)` around
 `setup.sides[i].at` with no regard for `inner`, so a big garrison spills past the walls (`data/city_layouts.gd`
 `inner` of a village is 48 x 40 m). Use superpowers:systematic-debugging: prove the cause before fixing it.
@@ -244,7 +244,7 @@ title "Deploy your army"), `view/battle_view.gd` (zone and drag line), `tests/te
 
 ### Task 7: Map side panel fixed size, army list scrolls
 
-Owner screenshots `docs/reference_screenshots/2026-11-15_map_panel_overflow.png` and `..._map_panel_resizes.png`:
+Owner screenshots `docs/screenshots/owner/2026-11-15_map_panel_overflow.png` and `..._map_panel_resizes.png`:
 the panel grows with its text, pushing End turn off the screen, and changes size when an army is selected; the
 bottom hint line runs into it.
 
@@ -315,7 +315,7 @@ archers", "+40 gold a turn"), `tests/test_city_screen.gd` (or the file that cove
   cost and turns labels show the next level's numbers, a fully built building shows no cost.
 - [ ] **Step 2: Implement; tests pass.**
 - [ ] **Step 3: Look:** `--campaign-shot` town screen at 1280x800: rows readable, nothing overflows; compare with
-  `docs/reference_screenshots/2026-11-15_town_panel_text.png` in the notes.
+  `docs/screenshots/owner/2026-11-15_town_panel_text.png` in the notes.
 - [ ] **Step 4:** selfcheck exit 0; commit `feat: town building list with pictures and symbols`.
 
 ### Task 11: Auto-resolve measured against fought battles
@@ -419,7 +419,7 @@ a crude mace or the existing `hatchet` helper, held so the haft is in the fist; 
 - [ ] `CLAUDE.md`, `docs/plan.md` status table, `tasks/todo.md` (tick the fixed items) updated.
 - [ ] Merge `phase-a` into `main` (`git merge --no-ff`), `godot --headless --path . --import` in the main checkout,
   check its output for ERROR.
-- [ ] Owner task in `docs/user_task.md`: play a campaign on `main` with `tools/play.sh` and say whether it is still
+- [ ] Owner task in `docs/owner/user_task.md`: play a campaign on `main` with `tools/play.sh` and say whether it is still
   too easy, whether set-up before battles works, how the town and map screens read, and how the arrow and the battle
   bed sound.
 - [ ] Then write the Phase B plan (siege rework) from the design, while the owner plays.

@@ -552,5 +552,5 @@ Selfcheck on `phase-b` before the merge: 570 tests, exit 0. Scripted battles and
 | campaign seed 1 | Humans win at turn 42, 5 battles | no winner at turn 81, 9 battles (sieges last turns; the bot keeps one army) |
 
 Left for the owner's playtest: siege_balance `gate_time` missed since the 8 m wall (1.5:1 attackers no longer break the
-gate before they lose); ladders help the computer only after the gate falls (question in `docs/user_task.md` task 18);
+gate before they lose); ladders help the computer only after the gate falls (question in `docs/owner/user_task.md` task 18);
 enemy range rings are faint on dark ground; the campaign help page is full to the screen edge.

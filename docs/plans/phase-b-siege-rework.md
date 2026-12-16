@@ -17,7 +17,7 @@ in `data/`.
 kit piece is missing (`tools/blender/city.py`).
 
 **Spec:** `docs/superpowers/specs/2026-11-16-gameplay-phases-design.md` (Phase B, items 1-10). Owner answers of
-2026-11-16 (this conversation, recorded in `docs/user_task.md` task 17 and below): the **Charger** carries the
+2026-11-16 (this conversation, recorded in `docs/owner/user_task.md` task 17 and below): the **Charger** carries the
 wall-breaking trait; **infantry may stand on the walls** too. Owner batches playtests: he plays after Phase B.
 
 ## Global Constraints
@@ -263,7 +263,7 @@ siege, food left ("Food: 3 turns" / "Starving"), ladders built and needed ("Ladd
 the existing End turn (= keep waiting). The "next step" box explains what to do ("Besieging Vellmoor: build ladders or
 starve it out. Assault when ready."). Battle panel: kind texts "City assault", "City defence", "Sally from X" /
 "Sally against you". Campaign help page gets a "Sieges" section.
-**Owner 2026-11-16 (`docs/reference_screenshots/2026-11-16_map_panel_text.png`): the side panel shows icons instead of
+**Owner 2026-11-16 (`docs/screenshots/owner/2026-11-16_map_panel_text.png`): the side panel shows icons instead of
 text**: buildings as their small pictures (`assets/ui/buildings/`) with the level as pips, garrison and army troops as
 unit icons with counts (the town screen's list style), food and ladders as symbols with numbers. Words stay only in
 the tooltip. Test: the panel's building and troop rows are icon nodes, not one text label.
@@ -392,5 +392,5 @@ hidden by default), `ui/battle_hud.gd` (help page), `tests/test_battle_scene.gd`
 - [ ] `CLAUDE.md` (files, commands), `docs/design.md` siege section, `docs/plan.md` status, `tasks/todo.md` handoff.
 - [ ] Merge `phase-b` into `main` (`git merge --no-ff`), `godot --headless --path . --import` in the main checkout,
   check its output for ERROR, selfcheck on `main`.
-- [ ] Owner task 17 in `docs/user_task.md` grows by the Phase B items (besiege, ladders, starve, assault, sally, the
+- [ ] Owner task 17 in `docs/owner/user_task.md` grows by the Phase B items (besiege, ladders, starve, assault, sally, the
   new siege map, field grounds).

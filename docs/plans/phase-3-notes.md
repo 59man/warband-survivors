@@ -773,5 +773,5 @@ arrow guard) and takes it again on rally; the sally river guard reads the `sally
 docs list the real keys; help text: the wall always halves arrows (arrows are front hits), the markers explained, the campaign river wording;
 `.uid` files for the three new scripts. All BATTLE lines and the CAMPAIGN line unchanged by the fix wave. Step cost (2000-unit field line,
 seed 1): 12.0 ms at the phase start, 9.3 ms now (armies form up first; engaged windows within about +/-10 %). Siege balance unchanged
-(walls_hold 5/5 95.2 s, assault gate 29.5 s). Auto-resolve: AUTO 22/24, HOLDOUT 28/32 (controller re-run). Owner playtest: `docs/user_task.md`
+(walls_hold 5/5 95.2 s, assault gate 29.5 s). Auto-resolve: AUTO 22/24, HOLDOUT 28/32 (controller re-run). Owner playtest: `docs/owner/user_task.md`
 task 19 with questions a to e.

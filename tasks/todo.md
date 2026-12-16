@@ -21,9 +21,9 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
   scripted runs fight no battles (old).
   NEXT: phase 9 (Hero armies) is "not planned": ASK the owner's clarification questions before its plan (rule since
   2026-11-27). Old worktrees p8-* and phase-8 can be removed after the owner plays.
-- Owner's own tasks (play, listen, decide) live in `docs/user_task.md`: he ticks them and writes comments there. Read
+- Owner's own tasks (play, listen, decide) live in `docs/owner/user_task.md`: he ticks them and writes comments there. Read
   it first every session; add a new owner task there, never tick one for him. Once his comments are clear, move the
-  task (comments verbatim + where they went) to `docs/user_task_finished.md` and keep only open tasks.
+  task (comments verbatim + where they went) to `docs/owner/user_task_finished.md` and keep only open tasks.
 - Design and 12-phase roadmap APPROVED by the owner 2026-11-13 (`docs/design.md`, `docs/plan.md`).
 - How work runs, owner's choice: subagent per task (superpowers:subagent-driven-development) with model-router tiers;
   main session plans, briefs, checks evidence. Owner said 2026-11-13: work on without asking until the session limit;
@@ -41,14 +41,14 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
   done 1, 2 (25 -> 15 ms, 5 ms goal missed), 3 (measured on the real GPU in headless gamescope: ceiling 2000,
   default 1.0; `docs/decisions.md` "Battle size (phase 1)"), 4 skipped (slow frames are sim spikes), 5, 6, 7, 8, 10,
   9 (merged 73ad660), 11, 12, 13 (f37439f), 14 (435010b), 15, 16, 17 (merged), 18. **Phase 1 is built**;
-  the owner played it 2026-11-15 (`docs/user_task_finished.md` task 1). Selfcheck 272 tests, six scripted battles,
+  the owner played it 2026-11-15 (`docs/owner/user_task_finished.md` task 1). Selfcheck 272 tests, six scripted battles,
   one scripted campaign, exit 0 (2026-11-15).
   Agent worktrees live in `.claude/worktrees/` (gitignored, `.gdignore`).
 - **Phase 2 BUILT 2026-11-15** on branch `phase-2` (Tasks 1-9, then two fixes: placement order from text keys,
   riders batter a gate nobody else can). Selfcheck 359 tests, exit 0; `tests/siege_balance.gd` meets its targets
   (`docs/decisions.md` "Siege balance (phase 2)"). CLAUDE.md, plan.md status, design.md 16 updated.
 - **NEXT ACTION:** owner played phase 1 and phase 2 (2026-11-15); his feedback is in "Owner feedback 2026-11-15"
-  below, open questions in `docs/user_task.md`. `phase-1` and `phase-2` MERGED into `main` 2026-11-15 (selfcheck
+  below, open questions in `docs/owner/user_task.md`. `phase-1` and `phase-2` MERGED into `main` 2026-11-15 (selfcheck
   359 tests, exit 0). Next: write the next phase plan in his order (proper assets, campaign map and town UI, map
   actions, the siege rework, then test again); get it approved before building. Work in worktrees
   (`.claude/worktrees/`), never in the main checkout: the owner plays there (it was on `phase-2` at the merge).
@@ -62,7 +62,7 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 - Owner 2026-11-15: keep 2000 as the unit cap (no sim rule change for 3000).
 - A sleep inhibitor (`systemd-inhibit ... sleep 43200`) keeps the desktop awake for this work, started 2026-11-15.
 
-## Owner feedback 2026-11-15 (phase 1 and phase 2 playtests; his words in `docs/user_task_finished.md`)
+## Owner feedback 2026-11-15 (phase 1 and phase 2 playtests; his words in `docs/owner/user_task_finished.md`)
 Next phase order (owner): build proper assets, the campaign map and proper map actions, then test again.
 Owner 2026-11-15 (answer to "what felt unfinished"): **how it looks**: UI, design, art and models first; gameplay
 later. So the next phase is a look pass (phase 10 pulled forward in part). Brainstorming it with him now (asked if he
@@ -84,7 +84,7 @@ grey-rectangle town plan, plain battle ground).
   wave (campaign panel key hints, walled-off shooters 90 -> 26 ms/step, deploy camera faces the enemy, right-drag stuck
   over HUD, computer builds its keep). Selfcheck on `main` 443 tests exit 0, `--import` 0 errors. Notes per task:
   `docs/plans/phase-a-notes.md`; numbers in `docs/decisions.md` ("Auto-resolve (phase A)", "Campaign difficulty
-  (phase A)"). Owner playtest task in `docs/user_task.md` (task 17): **owner plays after Phase B** (2026-11-16).
+  (phase A)"). Owner playtest task in `docs/owner/user_task.md` (task 17): **owner plays after Phase B** (2026-11-16).
 - **Owner 2026-11-16 night: "going to sleep, work on auto-approve; when you finish phase B move to the next phase."**
   So: finish Phase B (incl. Task 10 close and merge to `main`), then write the next phase plan (`docs/plan.md` order:
   phase 3 "Battle depth": formations, morale, computer tactics, rivers) and build it without an approval stop; the
@@ -99,11 +99,11 @@ grey-rectangle town plan, plain battle ground).
   `.claude/worktrees/phase-3/.superpowers/sdd/phase-3-battle-depth/progress.md` (gitignored; resume from it).
   Done and reviewed: Task 1 facing (f21d532), Task 2 morale and routing (71779d1), Task 3 markers (06b5fa9), Task 4 shapes (31f0f29), Task 5 rivers in the sim (97e9bf8), Task 6 rivers drawn (bec4685), Task 7 computer field plan (51d0b61; rulings: an outshot weak side and a strong non-holder advance), Task 8 flanks and chase (ee3b79f + notes beadc80), Task 9 river hold and force (edacf4e + review fix b8c77cd). Task 10 river grounds on the map (9b551da + review fix 07c5c7c), Task 11 retreat + auto-resolve re-fit (0f9f18a + fix f37a3ae; AUTO 22/24, HOLDOUT 28/32 with AUTO_MORALE_POWER 6). Next: Task 12 close (whole-branch review, docs, merge to main, owner playtest task), then STOP.
   **Phase 3 BUILT and MERGED into `main` 2026-11-17**: Tasks 1-12, whole-branch review + fix wave (6526487); selfcheck 725 tests exit 0;
-  AUTO 22/24, HOLDOUT 28/32; notes `docs/plans/phase-3-notes.md` ("Task 12: close"). Owner playtest: `docs/user_task.md` tasks 17 + 19
+  AUTO 22/24, HOLDOUT 28/32; notes `docs/plans/phase-3-notes.md` ("Task 12: close"). Owner playtest: `docs/owner/user_task.md` tasks 17 + 19
   (questions 19a-e) and 18. **NEXT ACTION: wait for the owner's playtest comments; do not start phase 4.**
   **Owner 2026-11-17: after phase 3 he playtests it together with the earlier phases on `main`.** So Task 12 merges `phase-3` into `main`
   (import + selfcheck there) and adds the phase 3 items to the owner playtest; then STOP and wait for his playtest: do not start phase 4.
-  **2026-11-17 later:** owner wrote playtest notes in `docs/user_task.md` task 17 (ladder count per turn, doors under the
+  **2026-11-17 later:** owner wrote playtest notes in `docs/owner/user_task.md` task 17 (ladder count per turn, doors under the
   walls, how ladders work on Charge, confirm before leaving a siege, longer archer range + a minimum range with weak
   melee, formation hotkeys, morale effect -30..40 %) and answered 18 (climbers open the gate from inside). Not acted on
   yet. He also asked for a UI design pass first: done as a proposal, `docs/plans/ui-design-pass.md` (f4b0083), owner
@@ -116,7 +116,7 @@ grey-rectangle town plan, plain battle ground).
   **Phase C BUILT and MERGED into `main` 2026-11-18** (1968d32): Tasks 1-12, whole-branch review + fix wave (14677ec);
   selfcheck on `main` 804 tests exit 0, `--import` no errors; AUTO 22/24, HOLDOUT 29/32, siege targets as before
   (gate_time missed since phase 3); numbers `docs/decisions.md` "Phase C", notes `docs/plans/phase-c-notes.md`.
-  Owner tasks 17-20 moved to `docs/user_task_finished.md`; new owner playtest task 21.
+  Owner tasks 17-20 moved to `docs/owner/user_task_finished.md`; new owner playtest task 21.
   Deferred minors to tell the owner or fix later (ledger in the phase-c worktree): a ground order to a group with
   wall troops brings them down; the computer's crumbling side never reads as broken (`side_ai._broken`); ladders cost
   the computer attacker men; banners of class bands overlap near the Captain; pad cannot scroll the map panel.
@@ -302,7 +302,7 @@ grey-rectangle town plan, plain battle ground).
   `docs/plans/phase-b-siege-rework.md` (10 tasks), branch `phase-b`, worktree `.claude/worktrees/phase-b`, notes
   `docs/plans/phase-b-notes.md`, ledger `.claude/worktrees/phase-b/.superpowers/sdd/phase-b-siege-rework/progress.md`
   (gitignored; resume from it). Owner answers: Charger breaks walls; infantry may stand on walls.
-  **Owner notes 2026-11-16 evening** (`docs/user_task_finished.md` 17a) added to the Phase B plan: camera stuck in
+  **Owner notes 2026-11-16 evening** (`docs/owner/user_task_finished.md` 17a) added to the Phase B plan: camera stuck in
   deployment (fixed on branch `phase-b-camfix`, worktree `.claude/worktrees/camfix`, merge into `phase-b` once Task 2
   is committed), wall 8 m (Task 9), own control groups (new Task 11), hold Space for ranges (new Task 12), map panel
   icons (Task 6), empty town taken without battle (Task 3). Heroes stay in phase 9 (owner).
@@ -335,8 +335,8 @@ grey-rectangle town plan, plain battle ground).
 - Towers: keep their strength for now, rebalance later (owner). 
 - Frame rate in his real window matches the hidden-display numbers (`docs/decisions.md` "Battle size (phase 1)").
 
-## Owner feedback after the look test (2026-11-15; his words in `docs/user_task_finished.md` task 13)
-Screenshots: `docs/reference_screenshots/2026-11-15_*.png`.
+## Owner feedback after the look test (2026-11-15; his words in `docs/owner/user_task_finished.md` task 13)
+Screenshots: `docs/screenshots/owner/2026-11-15_*.png`.
 - [x] (Phase A) Map side panel: text overflows the screen (End turn button pushed off the bottom with a long army list) and the
       panel changes size when an army is selected; the bottom hint line runs into the panel. Fixed-size panel,
       scroll or shorten the army list. (His window was the real 1280x800-ish desktop window, not xvfb.)
@@ -417,7 +417,7 @@ Screenshots: `docs/reference_screenshots/2026-11-15_*.png`.
   - OpenCode (`oc-agent`) rules learned today: run jobs ONE AT A TIME (two started together hung at init 27 min); it
     beat or-agent/Aider on a whole task (Task 1 bench). Owner wants OpenRouter/OpenCode used for every fitting piece:
     next ones are Task 14 (whole), Task 16 `ArmyBuilder.price`; briefs must say never run the full suite.
-  - Owner notes 2026-11-29 in `docs/user_task.md` task 29 (Stampede Lord, Zealot, Outrider) are answered there.
+  - Owner notes 2026-11-29 in `docs/owner/user_task.md` task 29 (Stampede Lord, Zealot, Outrider) are answered there.
 
 - **Resumed 2026-12-05 evening** (superseded by the 2026-12-06 entry below). Ledger:
   `.claude/worktrees/phase-e/.superpowers/sdd/phase-e-regiments/progress.md` (bottom lines). `phase-e` 35a629d has Tasks 0-8,
@@ -435,7 +435,7 @@ Screenshots: `docs/reference_screenshots/2026-11-15_*.png`.
   To finish: (1) merge d2-t8 into phase-d2; (2) `tools/selfcheck_logged.sh` on phase-d2 under
   `systemd-inhibit --what=sleep:idle` (the desktop suspends after 30 min idle); (3) whole-branch review (tier-careful,
   read-only; it was stopped before reporting); (4) merge phase-d2 to main, `--import`, selfcheck on main; (5) owner
-  task 34 "play heroes and camps" in `docs/user_task.md`, plan.md row D done. Open: auto-resolve loss_err up (AUTO
+  task 34 "play heroes and camps" in `docs/owner/user_task.md`, plan.md row D done. Open: auto-resolve loss_err up (AUTO
   0.220 vs 0.168, ROSTER 0.304 vs 0.171), not traced.
 - **2026-12-13: PHASE D Part 1 (living map) DONE on `main`** (merge a26e46a, selfcheck on main 1375/0 exit 0). Owner
   playtest task 31.
@@ -449,7 +449,7 @@ Screenshots: `docs/reference_screenshots/2026-11-15_*.png`.
   to main". Selfcheck on `phase-e` 1419475: 1339 passed, 0 failed, exit 0. Selfcheck on `main` after the merge was
   STOPPED by the owner ("stop all work", 2026-12-06) before it finished: no failure seen, run it first next session. Task 11 numbers and the "more regiments win" ruling: `docs/decisions.md` "Regiments (phase E
   Task 11)"; notes `docs/plans/phase-e-notes.md` Task 11; review round a21d890 (7 findings, all fixed). Owner task 30
-  (play regiments) is open in `docs/user_task.md`; task 29 moved to finished.
+  (play regiments) is open in `docs/owner/user_task.md`; task 29 moved to finished.
   - Open: the summon spells (call_fiends, bind_horror) win 5/5 in `tests/mage_check.gd` (target 3 or 4); not their
     strength, flank/rear morale, outnumber morale, ai_dps or charge impact (all tried). A tier-deep agent was looking in
     worktree `e-t11s` (branch e-t11s); stopped by the owner, its unfinished, unverified edits are the WIP commit on e-t11s.

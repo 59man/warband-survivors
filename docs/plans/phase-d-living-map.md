@@ -401,6 +401,6 @@ medium and large: three `CAMPAIGN` lines), `docs/decisions.md` ("Living map numb
 - [ ] Whole-branch review (one fix round; mechanical fixes through or-agent), selfcheck.
 - [ ] Docs: `CLAUDE.md` (files: `MapGrid`, `Fog`, `MapView`; commands: map shot), `docs/design.md` campaign map
   section, `docs/decisions.md`, `docs/plan.md` row D, `tasks/todo.md` handoff.
-- [ ] Merge `phase-d` to `main`, `--import`, selfcheck on `main`; owner task 31 into `docs/user_task.md`:
+- [ ] Merge `phase-d` to `main`, `--import`, selfcheck on `main`; owner task 31 into `docs/owner/user_task.md`:
   "Play a new campaign on each map size: walk armies, watch the fog, fight a battle in a forest and at a river, see
   whether the computer factions explore and take towns. Write what feels slow, unclear, ugly or unfair."

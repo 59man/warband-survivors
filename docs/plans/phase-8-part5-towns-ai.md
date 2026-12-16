@@ -88,7 +88,7 @@ pyres, iron spikes).
 
 ### Task 4: phase 8 exit
 
-- [ ] CLAUDE.md, `docs/design.md`, `docs/decisions.md`, `docs/plan.md` row 8, owner task in `docs/user_task.md`
+- [ ] CLAUDE.md, `docs/design.md`, `docs/decisions.md`, `docs/plan.md` row 8, owner task in `docs/owner/user_task.md`
   ("play each faction": a campaign as the Dead, the Beasts, the Cult against computer Humans; try Hard).
 - [ ] Full self-check, exit 0; auto-resolve check shards + report (record AUTO lines); merge `phase-8` to `main`,
   `--import`, self-check on main.

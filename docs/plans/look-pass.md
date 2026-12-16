@@ -203,7 +203,7 @@ kit; run them one after another or merge carefully.
 ### Task 9: Close (main session)
 
 - Whole-branch review (fresh reviewer agent), Review Focus 1-5, perf check, merge `look-pass` into `main`.
-- Owner task in `docs/user_task.md`: play a campaign and a battle on `main`, judge map, town, menus, units, sounds.
+- Owner task in `docs/owner/user_task.md`: play a campaign and a battle on `main`, judge map, town, menus, units, sounds.
 - Update `docs/plan.md` status, `tasks/todo.md` handoff, `CLAUDE.md` file list (new `ui/ink.gd`, fonts).
 
 ## Not in this pass

@@ -36,10 +36,10 @@ result, and checks the evidence itself before the next task starts (superpowers:
 | 1. Thin slice | **played by the owner 2026-11-15**, merged to `main`; his fixes listed in `tasks/todo.md` | `docs/plans/phase-1-thin-slice.md` |
 | 2. Sieges | **siege battles played 2026-11-15**, merged to `main`; exit test not met yet (fixes and siege rework in `tasks/todo.md`) | `docs/plans/phase-2-sieges.md` |
 | Look pass (part of 10, pulled forward 2026-11-15) | **built 2026-11-15**, merged to `main`; look test done by the owner 2026-11-15 | `docs/plans/look-pass.md` |
-| A. Fixes (owner's playtest list, 2026-11-16) | **built 2026-11-16**, merged to `main`; owner playtest open (`docs/user_task.md`) | `docs/plans/phase-a-fixes.md` |
-| B. Siege rework (2026-11-16) | **built 2026-11-17**, merged to `main`; owner playtest with task 17 (`docs/user_task.md`) | `docs/plans/phase-b-siege-rework.md` |
-| 3. Battle depth | **built 2026-11-17**, merged to `main`; owner playtest with tasks 17 and 19 (`docs/user_task.md`) | `docs/plans/phase-3-battle-depth.md` |
-| C. Owner fixes and UI pass (2026-11-17) | **built 2026-11-18**, merged to `main`; owner playtest task 21 (`docs/user_task.md`) | `docs/plans/phase-c-fixes-and-ui.md` |
+| A. Fixes (owner's playtest list, 2026-11-16) | **built 2026-11-16**, merged to `main`; owner playtest open (`docs/owner/user_task.md`) | `docs/plans/phase-a-fixes.md` |
+| B. Siege rework (2026-11-16) | **built 2026-11-17**, merged to `main`; owner playtest with task 17 (`docs/owner/user_task.md`) | `docs/plans/phase-b-siege-rework.md` |
+| 3. Battle depth | **built 2026-11-17**, merged to `main`; owner playtest with tasks 17 and 19 (`docs/owner/user_task.md`) | `docs/plans/phase-3-battle-depth.md` |
+| C. Owner fixes and UI pass (2026-11-17) | **built 2026-11-18**, merged to `main`; owner playtest task 21 (`docs/owner/user_task.md`) | `docs/plans/phase-c-fixes-and-ui.md` |
 | 4. Owner notes (task 21) + City depth | **built and merged to `main` 2026-11-21** (Part 1 2026-11-20; Part 2 City depth and the owner's task 23 notes 2026-11-21); owner playtest task 24 | `docs/plans/phase-4-notes-and-city.md` |
 | 6. Owner notes (task 25) + Map depth | **built** 2026-11-26: Part 1 merged to `main` 2026-11-23, Part 2 (Map depth) merged to `main` 2026-11-26; the owner plays phases 6 and 7 together | `docs/plans/phase-6-notes-and-map.md` |
 | 7. Roster | **built 2026-11-28**, merged to `main`: Part 1 (Humans and Dead tiers, mages, siege engines, groups), Part 2 (Beasts, Cult, Mangonel with wall breaches, quick battle builder); exit test measured; owner plays phases 6 and 7 (task 29) | `docs/plans/phase-7-roster.md` |

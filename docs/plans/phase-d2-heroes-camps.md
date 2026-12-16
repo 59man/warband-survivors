@@ -271,7 +271,7 @@ and camps" page), `docs/decisions.md` (gamepad deferred lines); tests `tests/tes
   card, level-up panel and a camp panel, looked at, readable at 1280 x 800.
 - [ ] **Step 5:** commit.
 
-### Task 9: Battle controls (owner notes 2026-12-13, `docs/user_task.md` task 32)
+### Task 9: Battle controls (owner notes 2026-12-13, `docs/owner/user_task.md` task 32)
 
 **Files:** `game/battle.gd`, `game/controls.gd`, `view/camera_rig.gd`, `sim/battle_sim.gd` (orders only),
 `ui/battle_hud.gd` (help tables), `ui/command_bar.gd` (group headings), `data/game_data.gd` (`default_slots` goes),
@@ -337,4 +337,4 @@ wall-top) or only the view draws him low; fix at the source.
 - [ ] Docs: `CLAUDE.md` (files: `Heroes`, `HeroPanel`, `LevelUpPanel`, camps; data blocks), `docs/design.md` sections
   8 and the hero section, `docs/plan.md` row D, `tasks/todo.md`.
 - [ ] Whole-branch review (tier-careful), all confirmed findings fixed in one round; full selfcheck on `phase-d2`;
-  merge to `main`; `--import`; selfcheck on `main`; owner task 32 (play heroes and camps) in `docs/user_task.md`.
+  merge to `main`; `--import`; selfcheck on `main`; owner task 32 (play heroes and camps) in `docs/owner/user_task.md`.

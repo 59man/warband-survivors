@@ -142,7 +142,7 @@ Each task: tests first (red, then green), selfcheck exit 0, screenshots for anyt
 
 ## Amendment 1 (owner 2026-11-29, task 29 comments)
 
-Owner's words in `docs/user_task.md` task 29. Where each went:
+Owner's words in `docs/owner/user_task.md` task 29. Where each went:
 - a) "they should have better stats the elites": Task 11 raises the tier-3 stats (not their price). Target:
   `tests/exit_test_p7.gd` Horse and bow wins at least 2 of 6, Shield and shot stays at 4 of 6 or more; every faction's
   tier-3 blocks get the same pass (a tier-3 regiment beats the same gold of its own tier-1 line in 2 of 3 seeds).
@@ -440,9 +440,9 @@ Delegation: `ArmyBuilder.price` over regiments with its test suits `or-agent`; t
 - [ ] `tests/exit_test_e.gd` and `tests/exit_test_p7.gd` on the final branch; scripted campaign seeds 1 to 3; auto-resolve.
 - [ ] Whole-branch review, one fix round (mechanical fixes through `or-agent`), selfcheck.
 - [ ] Docs: `CLAUDE.md`, `docs/design.md` 6.4 / 16, `docs/decisions.md`, `docs/plan.md` row E, `tasks/todo.md`.
-- [ ] Merge to `main`, `--import`, selfcheck on `main`; owner task 30 (below) into `docs/user_task.md`.
+- [ ] Merge to `main`, `--import`, selfcheck on `main`; owner task 30 (below) into `docs/owner/user_task.md`.
 
-## Owner task text (task 30, for `docs/user_task.md` at Task 17)
+## Owner task text (task 30, for `docs/owner/user_task.md` at Task 17)
 
 **30. Play regiments (phase E).** Run `tools/play.sh`. Field a battle and try: select regiments by their cards or on the
 field, right-drag a line, right-click a foe regiment to attack, send riders round a flank and into a rear, charge from a

@@ -9,7 +9,7 @@ The current campaign map is "lifeless": the movement mechanics are dull and ther
 enemies and other possible loot for levelling heroes". He wants a different map, "like Heroes of Might and Magic 3 ...
 or like a Total War campaign map with the neutral armies, but not this campaign map which we have now".
 
-His notes in `docs/user_task.md` (2026-11-27), verbatim:
+His notes in `docs/owner/user_task.md` (2026-11-27), verbatim:
 
 > The map should be more varied, there could / should be distance only 2 between each towns, there should be less
 > neutral towns. We should create other things on the map like neutral armies which could be defeated for equipment for

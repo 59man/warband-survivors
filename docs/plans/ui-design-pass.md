@@ -1,7 +1,7 @@
 # UI design pass: style guide and ranked fixes (proposal, not approved)
 
 Asked by the owner on 2026-11-17: "the design is now a pretty weak point of the game". This is a review, not a build.
-Nothing in the game changed. The owner picks which fixes to build (task 20 in `docs/user_task.md`).
+Nothing in the game changed. The owner picks which fixes to build (task 20 in `docs/owner/user_task.md`).
 
 **How it was made:** every screen photographed at 1280x800 on a virtual display (commands below), each one checked
 against the rules of the two UI skills now installed in `.claude/skills/` (`game-ui-ux`, `godot-ui-control`, from

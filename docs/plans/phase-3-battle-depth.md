@@ -534,13 +534,13 @@ fought data is re-made), `tests/test_handover.gd`, `tests/test_campaign_turns.gd
   with numbers, "Gamepad deferred to phase 11": F5 to F7), `tasks/todo.md` handoff.
 - [ ] Merge `phase-3` into `main` (`git merge --no-ff`), `godot --headless --path . --import` in the main checkout, check its
   output for ERROR, selfcheck on `main`.
-- [ ] Owner playtest in `docs/user_task.md` (a new task 19 beside 17 and 18, never ticked by Claude). Exit test: (1) `field`
+- [ ] Owner playtest in `docs/owner/user_task.md` (a new task 19 beside 17 and 18, never ticked by Claude). Exit test: (1) `field`
   as the Humans: **win by a flank charge that routs a larger force**, send the riders round a wing with a Hold, then Charge
   when the lines meet; look for the amber and red markers and the broken Dead running; (2) `crossing` as the Humans (200
   against 420): **hold the bridge**, shield wall at the mouth (F6), archers behind; and once as the Dead forcing it; (3) does
   the computer still "just charge"? (a field battle at normal size, and a campaign battle at node 6 on the river); (4) is
   the rout too quick or too slow; the Dead running away: right or should they never rout (question below); (5) beaten
   armies now retreat to their city after a field battle.
-- [ ] Owner questions in `docs/user_task.md`: should the Dead rout like everybody (phase 3) or never rout and crumble when a
+- [ ] Owner questions in `docs/owner/user_task.md`: should the Dead rout like everybody (phase 3) or never rout and crumble when a
   leader falls (design, needs their hero: phase 8)? Should marches be limited to bridges and fords (phase 6 with the random
   map)? Siege morale (defenders on a wall breaking) is left out: wanted?

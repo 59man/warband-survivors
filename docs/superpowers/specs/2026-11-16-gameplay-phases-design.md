@@ -1,7 +1,7 @@
 # Gameplay phases A and B: design
 
-Approved by the owner 2026-11-16 (conversation, and `docs/user_task_finished.md` task 14). Source of every item: his
-playtest notes of 2026-11-15 (`docs/user_task_finished.md` tasks 1, 10, 12, 13) as listed in `tasks/todo.md`.
+Approved by the owner 2026-11-16 (conversation, and `docs/owner/user_task_finished.md` task 14). Source of every item: his
+playtest notes of 2026-11-15 (`docs/owner/user_task_finished.md` tasks 1, 10, 12, 13) as listed in `tasks/todo.md`.
 
 ## Intent
 

@@ -13,7 +13,7 @@ places. Balance numbers live in `data/` only.
 
 **Tech stack:** Godot 4.7, GDScript, no addons. Blender scripts for models and building pictures.
 
-**Spec:** the owner's comments under task 21 in `docs/user_task_finished.md` (moved there with this plan), his three
+**Spec:** the owner's comments under task 21 in `docs/owner/user_task_finished.md` (moved there with this plan), his three
 answers of 2026-11-19 (below), `docs/plan.md` phase 4, `docs/design.md` 7.1-7.3 and 10.3.
 
 Owner's answers (2026-11-19):

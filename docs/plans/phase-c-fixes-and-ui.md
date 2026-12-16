@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** everything the owner asked for on 2026-11-17 (`docs/user_task.md` tasks 17, 18, 19, 20): calmer morale, the
+**Goal:** everything the owner asked for on 2026-11-17 (`docs/owner/user_task.md` tasks 17, 18, 19, 20): calmer morale, the
 Dead crumble instead of running, longer bows with a close-range melee, ladders that Charge uses and that open the
 gate from inside, stair doors to the wall-top, a clear ladder count and a warning before leaving a siege, auto-resolve
 for every battle, and the ten UI fixes of `docs/plans/ui-design-pass.md` in its order.
@@ -16,7 +16,7 @@ UI then shows; UI tasks 6-12 follow the design pass order.
 **Tech Stack:** Godot 4.7 GDScript, no addons. Before any new engine API read `docs/engine-reference/godot/` and the
 project skills `game-ui-ux` and `godot-ui-control` (`.claude/skills/`).
 
-**Spec:** the owner's comments in `docs/user_task.md` tasks 17, 18, 19 and 20 (verbatim, 2026-11-17) and
+**Spec:** the owner's comments in `docs/owner/user_task.md` tasks 17, 18, 19 and 20 (verbatim, 2026-11-17) and
 `docs/plans/ui-design-pass.md` (style guide and fixes 1-10). Code locations below were mapped on `main` at `d42cc53`.
 
 ## Global Constraints
@@ -315,6 +315,6 @@ overlap; the backdrop file exists and loads.
 - [ ] Docs: `CLAUDE.md` (new files `ui/unit_card.gd`, `ui/command_bar.gd`, rules), `docs/design.md` (morale, the Dead,
   bows, ladders, stairs), `docs/plan.md` status row and phase 6 river rule, "Gamepad deferred to phase 11" entries
   (command bar, card clicks, wall orders, confirm dialog).
-- [ ] Owner tasks: move 17, 18, 19, 20 with their comments to `docs/user_task_finished.md` (where each went); add one
+- [ ] Owner tasks: move 17, 18, 19, 20 with their comments to `docs/owner/user_task_finished.md` (where each went); add one
   playtest task for phase C.
 - [ ] Merge `phase-c` into `main`, `godot --headless --path . --import`, selfcheck on `main`, commit, handoff.

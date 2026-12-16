@@ -273,7 +273,7 @@ Mouse/keyboard-only controls added since:
   shared-pin stepping) stop working; the pad keeps B (deselect), X (end turn), Y (open the city at the cursor) and Start
   (menu). Phase 11 needs a pad cursor on the 3D map (a place picker, and pan / zoom on the sticks or shoulders) and a pad
   path for the panel's Assault / Sally out plates.
-- Battle controls, phase D2 Task 9 (2026-12-13, owner notes `docs/user_task.md` task 32): Alt + right click (the regiments keep
+- Battle controls, phase D2 Task 9 (2026-12-13, owner notes `docs/owner/user_task.md` task 32): Alt + right click (the regiments keep
   their places to each other), Shift + right click (a waypoint; the selection walks the points in order, a route line shows them),
   Ctrl + right drag (a drawn route, `Battle.route_points` -> `BattleSim.move_route`), Ctrl + right click on a foe regiment (move up
   and face it, no charge, `BattleSim.face`), a double left click on a regiment or its card (the camera goes over it) and Ctrl + N
@@ -637,7 +637,7 @@ or lost) or by recapture before the food (4 to 8 rounds) runs out. Balance is th
 ## Battle depth (phase 3, 2026-11-17)
 
 Planner rulings (made without the owner, `docs/plans/phase-3-battle-depth.md` "Rulings"; owner questions in
-`docs/user_task.md` task 19) and the controller's rulings during the build (`docs/plans/phase-3-notes.md`, per task):
+`docs/owner/user_task.md` task 19) and the controller's rulings during the build (`docs/plans/phase-3-notes.md`, per task):
 - Morale and routing only in field battles without waves (`BattleSim.morale_on`); sieges and wave presets fight to the
   last. Every unit has a `morale` number, the Dead too (their "never rout" needs their hero, phase 8). The hero never
   routs; his fall is a morale shock. A routed unit that reaches the edge has fled and is a survivor. A battle ends when a
@@ -916,7 +916,7 @@ Built on `phase-7` (plan `docs/plans/phase-7-roster.md`, notes `docs/plans/phase
 - **Campaign**: fixed map seed 1 unchanged (`turns=7 result=loss`, the bot loses its home at turn 7, an open balance
   question); medium map seed 1 runs to turn 50 (the Dead win). The computer builds barracks 2 to promote, a sanctum and a
   workshop in its muster city, mages up to 5 % of its men (`AI.mage_share`), siege troops up to 2 batches per city.
-- Answered by the owner 2026-11-28: towers reach 90 m, as far as the Longbowman (was 80 m; `docs/user_task.md` 28 item 9).
+- Answered by the owner 2026-11-28: towers reach 90 m, as far as the Longbowman (was 80 m; `docs/owner/user_task.md` 28 item 9).
 - Was open for the owner: a 150-man Humans
   army with 3 Lamp Sisters and 2 rams took a 300-Dead town losing no men in all 3 auto-resolve seeds (setup 85). Probed:
   not a bug (the Dead engage at the gate and in the yard, 24,446 hits land) but balance: a Ghoul's hit is about 1 health
