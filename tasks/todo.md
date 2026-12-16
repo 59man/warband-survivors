@@ -6,7 +6,7 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 ## Handoff (updated after every task; owner says just "continue" in a new session)
 - **NOW (2026-12-15, latest):** phase D2 MERGED to main (`0cc74a2`); owner task 34 added. **OpenRouter credit is
   spent (owner 2026-12-16): use OpenRouter only with FREE models (`oc-agent`/`or-agent` now default to
-  `particle-ai/particle-1:free`); never a paid `--model`; if the free model fails, the task goes to a Claude tier agent.**
+  `z-ai/glm-5.3:free`); never a paid `--model`; if the free model fails, the task goes to a Claude tier agent.**
   Phase 8 (owner auto-approved; answers/design/plans Parts 1-5 in `docs/plans/phase-8-*.md` on main):
   - `phase-8` = Part 1 + Part 2 the Dead (selfcheck exit 0, 1498 tests, 2026-12-15: Part 2 CLOSED) + Part 3 the
     Beasts' horde merged (`50a6ac2`). Part 3 review round `400a70d` (tier-careful review): beaten horde stays where it
