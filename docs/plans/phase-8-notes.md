@@ -412,3 +412,20 @@ What could not be finished in Task 3 and is done here: the rock thrower's model 
 `UnitRenderer` logged "no model mesh for unit key 'rock_thrower'").
 
 
+
+## Part 4: the Cult (converts), 2026-12-15 / 16
+
+Built by Claude tier-careful agents (OpenRouter credit was out). Task 1 (`2d2f079`, review fix `250aa86`): the converts
+economy and the Cult's building set, home, captain names. The review found "own land" meant only "not in foe land", so open
+country counted; now an army must stand within `RAID_REACH` of an own town (`own_town_near`). Task 2 (`600eac7`): three heroes
+with two new effect kinds (`spell_power`, `summon_max`: summons have no lifetime in the data, so "summons last longer"
+became one more kept alive), screens, help, the computer's `place_converts`, a scripted Cult campaign in the self-check, two
+Cult rivals so a five-faction map holds every kind. The help's regiment list now names only the viewed faction's hires, so
+the page fits at 1280x800. Controller fixes (`de0539a`): the town plan called `CityScreen.picture` without the faction
+kind, so the Cult's own buildings crashed it (`levels` on an empty block) and had no pictures; the four now reuse their
+role's drawing in `tools/blender/buildings.py` (stand-ins for Part 5), and `test_city_screen` checks every campaign
+faction's set. A long hero name in the map panel now ends in "..." before its level.
+Full self-check `build/sc_p8p4t2.log`: 1542/0, exit 0. The scripted Cult campaign (small, seed 1) is lost on turn 48 after
+the bot recruited 6 men and took no town: the scripted bot does not hire well with the Cult's gold, like the Beasts' bot
+(recruited 100). The computer Cult on the large map took 34 towns, so the AI side works; the person bot is for Part 5's
+smarter AI. Medium and large Humans runs still fight no battles in 81 turns, as before Part 4.

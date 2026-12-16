@@ -63,14 +63,14 @@ turns pool men into regiments of `ECONOMY.cult.convert_unit` (the zealot). The r
   economy block)
 - Create: `tests/test_ai_converts.gd` (RF 5)
 
-- [ ] **Step 1: tests** `test_ai_places_converts`, `test_ai_pool_stays_small` (seeded small map, 30 turns).
-- [ ] **Step 2: implement. Step 3: run** `--only=converts`, `--only=ai`, `--only=map_screen`, `--only=city`,
+- [x] **Step 1: tests** `test_ai_places_converts`, `test_ai_pool_stays_small` (seeded small map, 30 turns).
+- [x] **Step 2: implement. Step 3: run** `--only=converts`, `--only=ai`, `--only=map_screen`, `--only=city`,
   `--only=help`, `--only=no_key_hints`, `--only=unit_models`; scripted campaigns with a Cult computer, no SCRIPT ERROR.
-- [ ] **Step 4: shots:** map top bar with converts, the place-converts panel, the three hero models. Look at each.
-- [ ] **Step 5: commit** `feat: the Cult playable (phase 8 Part 4 Task 2)`.
+- [x] **Step 4: shots:** map top bar with converts, the place-converts panel, the three hero models. Look at each.
+- [x] **Step 5: commit** `feat: the Cult playable (phase 8 Part 4 Task 2)`.
 
 ### Task 3: docs and the full self-check
 
-- [ ] CLAUDE.md, `docs/design.md` §9, `docs/decisions.md` (numbers; the Place converts button needs no pad note if
+- [x] CLAUDE.md, `docs/design.md` §9, `docs/decisions.md` (numbers; the Place converts button needs no pad note if
   it is a plate the pad already reaches, else list it), `phase-8-notes.md`.
-- [ ] `tools/selfcheck_logged.sh build/sc_p8p4.log`, exit 0. Commit `docs: phase 8 Part 4 (the Cult)`.
+- [x] `tools/selfcheck_logged.sh build/sc_p8p4.log`, exit 0 (run as `build/sc_p8p4t2.log`: 1542/0, 2026-12-16). Commit `docs: phase 8 Part 4 (the Cult)`.

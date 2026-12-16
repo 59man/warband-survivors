@@ -218,7 +218,8 @@ kinds, not a renamed Humans tree.
 the Dead run on bones (from every battle's fallen and graveyards; troops cost bones and a little gold, no food, no
 upkeep, a binding cap from the keep and graveyards), never rout, cause fear and raise the fallen; the Beasts are a
 horde whose armies carry their own growing camps and live by raiding and burning; the Cult gains converts from
-beaten foes and taken towns. Difficulty makes the computer smarter, never richer. Design:
+beaten foes and taken towns (built in phase 8 Part 4: converts wait in a pool and join as zealot regiments,
+free, in an own town or an army near one). Difficulty makes the computer smarter, never richer. Design:
 `docs/plans/phase-8-factions-design.md`.
 
 What "all playable" means for how the game is built:

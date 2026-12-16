@@ -1159,3 +1159,12 @@ first-guess numbers. The Cult has two rivals (The Cinder Vigil, The Hollow Litan
 five-faction map holds all four kinds. The top bar shows `Converts n`; the computer places its pool first thing every turn in the
 muster town, else the first own town, so the pool stays under one regiment (`tests/test_ai_converts.gd`). The self-check plays
 one scripted campaign as the Cult (small map).
+
+**Phase 8 Part 4 Task 1 (2026-12-15): converts, first-guess numbers.** `CONVERT_SHARE` 0.15 of the beaten living men,
+`CONVERT_TOWN` village 40 / town 80 / city 140, a convert becomes a `zealot` (one full regiment at a time, a remainder
+waits in the pool). "Own land" for an army is within `RAID_REACH` cells of an own standing town (open country is no
+one's), never in foe land or a besieged town. The Cult's start (`HOME.cult`): 400 gold, keep 1, pyre yard 1, penitent
+hall 1, market 1, wall 1; garrison zealot 60, slinger 40; army zealot 120, slinger 60, pyre priest 4. Its buildings:
+pyre yard 3 levels (the barracks' role, promotes), temple 2 (the sanctum's), penitent hall 1 (the range's), martyr works
+1 (the workshop's); no stable. Their town pictures are the role's base drawing until Part 5. Eight invented captain
+names. All of it is judged by the owner playing.
