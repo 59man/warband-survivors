@@ -206,13 +206,24 @@ first four:
 | Faction | How it fights | Units today (phase 7) |
 |---|---|---|
 | The Humans | Balanced, disciplined lines, strong walls, few but solid troops | Captain; Recruit, Spearman, Swordsman, Halberdier; Hunter, Archer, Crossbowman, Longbowman; Squire, Rider, Outrider, Knight; Lamp Sister, Lantern Chaplain; Ram, Mangonel |
-| The Dead | Slow, endless numbers, never routs | Ghoul, Ossuary Guard; Hexer, Gravebow; Charger, Barrow Rider; Corpse-Candle, Rot Cantor; Gravedigger |
-| The Beasts | Fast, hard charges, weak in sieges; no mages, no siege | Tusk Brute, Gorehorn, Bramblehide, Horned Colossus; Centaur Skirmisher, Centaur Lancer, Centaur Bowman, Stampede Lord; War-Hound; Horn-Caller (war horn). Quick battle only until phase 8 |
+| The Dead | Slow, endless numbers, never routs (crumbles), frightens the living, raises the fallen; runs on bones, not food (phase 8) | Ghoul, Ossuary Guard, Bone Spear, Deathless Guard; Hexer, Gravebow, Bone Crossbow, Wight Archer; Charger, Barrow Rider, Ghoul Hound, Doom Rider; Corpse-Candle, Rot Cantor; Gravedigger, Bone Catapult |
+| The Beasts | Fast, hard charges, weak in sieges; no mages. A horde with no towns: each army carries a camp, raids and burns towns, eats meat (phase 8) | Tusk Brute, Gorehorn, Bramblehide, Horned Colossus; Centaur Skirmisher, Centaur Lancer, Centaur Bowman, Stampede Lord; War-Hound; Horn-Caller (war horn); Rock Thrower; heroes Brood Chief, Stone Seer, Howl Mother |
 | The Cult | Ranged and sorcery, fragile up close; no cavalry | Zealot, Flagellant, Ashguard, Pyre Warden; Ash Slinger, Penitent Crossbow; Pyre Priest, Veiled Seer, Ember Mother, Fiend-Caller (Ash Fiends), Horror-Binder (a Bound Horror); Martyr Ram. Quick battle only until phase 8 |
 
 The Charger and the Hexer belong to the Dead (a dead warhorse, a hooded corpse-witch); this table once listed them as the
 Beasts' and the Cult's first units (phase 7 Ruling 2). **(owner, 2026-11-27)** Every faction gets a roster of its own
 kinds, not a renamed Humans tree.
+
+**(owner, 2026-12-15, phase 8)** Every faction is made playable, each with its own economy and town look:
+the Dead run on bones (from every battle's fallen and graveyards; troops cost bones and a little gold, no food, no
+upkeep, a binding cap from the keep and graveyards), never rout, cause fear and raise the fallen; the Beasts are a
+horde whose armies carry their own growing camps and live by raiding and burning; the Cult gains converts from
+beaten foes and taken towns (built in phase 8 Part 4: converts wait in a pool and join as zealot regiments,
+free, in an own town or an army near one). Difficulty makes the computer smarter, never richer (Hard, built in phase 8 Part 5: attacks the weakest town it has
+seen, gathers before striking, holds and shoots at even odds, aims spells at the thickest foes, uses the Captain's
+abilities in the press). Each faction's towns have their own look (phase 8 Part 5): the Dead black barrow stone and
+bone spikes, the Beasts a log palisade, totems and hide tents, the Cult dark brick, braziers and iron spikes. Design:
+`docs/plans/phase-8-factions-design.md`.
 
 What "all playable" means for how the game is built:
 

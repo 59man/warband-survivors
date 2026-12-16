@@ -7,9 +7,11 @@ var _close: Button
 var _body: Label
 var _page := 0
 var _page_line: Label
+var kind := "" # the building set the town pages describe (Campaign.kind_of; "" the base set). Phase 8 Part 1.
 
 
-func _init() -> void:
+func _init(k := "") -> void:
+	kind = k
 	theme = UiTheme.make() # top left, sized to the window in open()
 	visible = false
 	var dim := ColorRect.new()
@@ -49,9 +51,9 @@ func page() -> int:
 
 ## Page `i`, or the page `i` steps from this one (`step`), wrapping round.
 func show_page(i: int, step := false) -> void:
-	_page = posmod(_page + i if step else i, pages().size())
-	_body.text = pages()[_page]
-	_page_line.text = "Page %d / %d" % [_page + 1, pages().size()]
+	_page = posmod(_page + i if step else i, pages(kind).size())
+	_body.text = pages(kind)[_page]
+	_page_line.text = "Page %d / %d" % [_page + 1, pages(kind).size()]
 
 
 func open() -> void:
@@ -80,7 +82,7 @@ func _unhandled_input(e: InputEvent) -> void:
 ## The help is six pages (the map, the map's fog and panel, the sieges, the town, the garrison, the heroes and camps), each
 ## short enough for the panel at 1280x800. Keyboard keys and the mouse only (the pad comes in phase 11), built from the
 ## InputMap so it follows the bindings.
-static func pages() -> Array[String]:
+static func pages(kind := "") -> Array[String]:
 	var k := UiTheme.key_name
 	var t := "THE MAP\n"
 	t += "The campaign is played on a 3D landscape; the camera looks down on it at a tilt. Left click one of your armies to select it; left click the land to show the march (green up to the end of this turn, red beyond) and left click the same spot again to march. Left click a town to march there; Shift + left click marches into one of your own towns, a double click opens it. Left click a foe army you can see to order an attack: your army follows it and fights in the field as soon as it stands beside it. Right click clears the selection. The wheel zooms and a drag on the land pans the view.\n"
@@ -108,10 +110,9 @@ static func pages() -> Array[String]:
 	t += "An army that marches onto a walled enemy city camps before it (the panel shows the siege). Each turn the siege builds ladders (the more troops besiege, the faster: the panel shows the rate and when the next one is done), the city eats its food (the garrison starves when it runs out) and the besiegers lose men.\n"
 	t += "Click the besieged city: the panel shows the turns of the siege, the food left and the ladders built over the ladders needed. Assault storms the walls once the ladders are ready, or at once with an army that breaks walls; End turn keeps waiting.\n"
 	t += _siege_units()
-	t += "A city no faction holds (grey, \"Unclaimed\") has a garrison that fights like an enemy's, stronger the farther it lies from the homes; winning makes the city yours.\n"
-	t += "An enemy or unclaimed city with no garrison and no army is taken on arrival, walled or not; one with no men and no defending army falls at the next round. An unwalled city with defenders is attacked at once. Marching the last besieging army away ends the siege and loses its ladders; the game asks first (Leave or Stay). A second army that stays keeps the siege. A city you take keeps its buildings and the damage to its gate.\n"
+	t += "An unclaimed town keeps a garrison that fights the harder the farther it lies from the homes. An enemy or unclaimed city with no garrison and no army is taken on arrival, walled or not; one with no men and no defending army falls at the next round. An unwalled city with defenders is attacked at once. Marching the last besieging army away ends the siege and loses its ladders; the game asks first (Leave or Stay). A second army that stays keeps the siege. A city you take keeps its buildings and the damage to its gate.\n"
 	t += "A besieged city of yours has Sally out: a battle in the open against the besiegers, once per turn. If you destroy them the siege ends.\n"
-	t += "A tag of one to five dots under each banner is the army's strength against the median army on the map (three dots is the median; strength grows with the square of the men, so five dots is about 1.7 times its men, one under 0.6 of them). A red arrow along the road from a foe's banner shows an army marching on a place within %d turns of one of your cities, and at the start of your turn the panel Marching on you lists each, with its dots and the turns it needs (Close or %s dismisses it).\n" % [CampaignData.ATTACK_WARN_TURNS, k.call(&"ui_cancel")]
+	t += "A tag of one to five dots under each banner is the army's strength against the median army on the map (three dots the median; strength grows with the square of the men). A red arrow along the road from a foe's banner shows an army marching on a place within %d turns of one of your cities, and at the start of your turn the panel Marching on you lists each, with its dots and the turns it needs (Close or %s dismisses it).\n" % [CampaignData.ATTACK_WARN_TURNS, k.call(&"ui_cancel")]
 	var sieges := t
 	t = "THE TOWN\n"
 	t += "Arrows choose a place on the plan. %s (or a click) asks to build or upgrade it: the question shows the cost and the turns, only Build spends the gold. %s opens the garrison and recruits, %s goes back to the map.\n" % [
@@ -129,25 +130,31 @@ static func pages() -> Array[String]:
 		if GameData.UNITS[u].has("food") and _in_campaign(GameData.UNITS[u]):
 			light += " (a %s counts as %d %% of a troop)" % [GameData.UNITS[u].name, roundi(GameData.UNITS[u].food * 100)]
 	var gives := ""
-	for key: String in CampaignData.BUILDINGS:
-		var b: Dictionary = CampaignData.BUILDINGS[key]
+	for key: String in CampaignData.buildings_of(kind):
+		var b: Dictionary = CampaignData.buildings_of(kind)[key]
 		if b.has("support"):
 			var levels: Array = b.support.slice(1)
 			gives += " A %s adds %s troops at its levels." % [b.name, " / ".join(levels.map(str))]
-	t += "Upkeep: every troop costs gold each turn (ten troops of a type cost the amount in the unit's data, rounded up per ten; the hero costs none). Each city supports %d troops%s.%s Troops above that number cost %d times as much. When the gold and income cannot pay the upkeep, gold falls to 0 and every army and garrison loses %d %% of each troop type (at least one troop of a type) each turn. The computer faction is under the same rule.\n" % [
-		CampaignData.SUPPORT_BASE,
-		light,
-		gives,
-		CampaignData.OVER_SUPPORT_UPKEEP,
-		roundi(CampaignData.DESERT_SHARE * 100),
-	]
+	var rule := (
+		"Upkeep: every troop costs gold each turn (ten troops of a type cost the amount in the unit's data, rounded up per ten; the hero costs none). Each city supports %d troops%s.%s Troops above that number cost %d times as much. When the gold and income cannot pay the upkeep, gold falls to 0 and every army and garrison loses %d %% of each troop type (at least one troop of a type) each turn. The computer faction is under the same rule."
+		% [
+			CampaignData.SUPPORT_BASE,
+			light,
+			gives,
+			CampaignData.OVER_SUPPORT_UPKEEP,
+			roundi(CampaignData.DESERT_SHARE * 100),
+		]
+	)
+	if CampaignData.economy(kind).get("bones", false): # a faction that pays no upkeep plays by its own rule (phase 8 Part 2)
+		rule = _bones_rule(kind)
+	t += rule + "\n"
 	t += "Waiting is not safe: from turn %d every computer faction's income grows by %d %% a turn, up to %d times what it was.\n" % [
 		CampaignData.AI.pressure_turn,
 		roundi(CampaignData.AI.pressure_rate * 100),
 		roundi(CampaignData.AI.pressure_cap),
 	]
-	for key: String in CampaignData.BUILDINGS:
-		var b: Dictionary = CampaignData.BUILDINGS[key]
+	for key: String in CampaignData.buildings_of(kind):
+		var b: Dictionary = CampaignData.buildings_of(kind)[key]
 		if b.has("armour"):
 			var levels: Array = b.armour.slice(1)
 			t += "A %s adds %s armour at its levels to every troop and the Captain of its faction in battle (the faction's best counts); each point takes %d %% off a hit.\n" % [
@@ -158,16 +165,16 @@ static func pages() -> Array[String]:
 	var town := t
 	t = "THE GARRISON\n"
 	var hires: Array[String] = [] # "the barracks hires infantry troops", from the units' `recruit`
-	for key: String in CampaignData.BUILDINGS:
+	for key: String in CampaignData.buildings_of(kind):
 		var classes: Array[String] = []
 		for u: Dictionary in GameData.UNITS.values():
 			var cls: String = GameData.GROUP_NAMES.get(u.cls, "").to_lower()
 			if u.get("recruit", { }).get("building", "") == key and cls != "" and cls not in classes:
 				classes.append(cls)
 		if not classes.is_empty():
-			hires.append("the %s hires %s troops" % [String(CampaignData.BUILDINGS[key].name).to_lower(), " and ".join(classes)])
+			hires.append("the %s hires %s troops" % [String(CampaignData.buildings_of(kind)[key].name).to_lower(), " and ".join(classes)])
 	t += "The garrison panel: the cards on top hire a whole regiment of that type for the price shown, the hire price a man (%s; a card that cannot be hired says why when you hover it: %s; each at the level the reason names). Under them the garrison is on the left and the army standing here on the right, one card per regiment: its men are the number and the bar shows how full it is. Click a card to move that regiment to the other side, Shift-click to move every regiment of that type. A mauled regiment in a town that has the building which hires its type gets men back at the start of each of your turns, %d %% of a full regiment, at the hire price a man while the gold lasts (not in a besieged town). A Merge plate under a regiment that is not full, when another of its type stands in the same list, pours the smallest other one into it, so half-empty regiments become one. A Promote plate under a garrison card turns that whole regiment into the type above it, at its promotion price a man; a type with two choices has a plate for each, named after its target, at the same price (it is in the tooltip), so you choose how the army grows. %s Raise an army (%d gold, a city with barracks) puts a new army led by a captain in the town: move troops into it (it cannot march empty), or it disbands when your turn ends. A faction may have one army more than the cities it holds; every faction, the computer too, raises armies by the same rule. With several of your armies in the town, the list beside the Army heading picks the one shown. Without the mouse: arrows choose a card, %s uses it (one regiment), %s or %s closes the panel.\n" % [
-		_regiments(),
+		_regiments(kind),
 		", ".join(hires),
 		roundi(CampaignData.REFILL_SHARE * 100.0),
 		_tiers(),
@@ -198,7 +205,10 @@ static func pages() -> Array[String]:
 		CampaignData.CAMPS.large.count,
 	]
 	heroes += "A hero whose army is wiped out escapes to the nearest own town that is not under siege with no troops, keeps his level and skills and loses his gear to the winner; with no such town he is lost.\n"
-	return [
+	var horde := ""
+	if CampaignData.economy(kind).get("horde", false): # a faction that holds no towns plays by its own rules (phase 8 Part 3)
+		horde = _horde_page(kind)
+	var out: Array[String] = [
 		map.strip_edges(),
 		fog.strip_edges(),
 		sieges.strip_edges(),
@@ -206,6 +216,62 @@ static func pages() -> Array[String]:
 		t.strip_edges(),
 		heroes.strip_edges(),
 	]
+	if horde != "":
+		out.append(horde.strip_edges())
+	if CampaignData.economy(kind).get("converts", false): # a faction that wins men over (phase 8 Part 4)
+		out.append(_converts_page(kind).strip_edges())
+	return out
+
+
+## The converts page (the Cult, phase 8 Part 4), built from the data (CONVERT_SHARE, CONVERT_TOWN, convert_unit) so the
+## numbers cannot drift.
+static func _converts_page(kind: String) -> String:
+	var unit: String = CampaignData.economy(kind).convert_unit
+	var size := Regiments.size_of(unit)
+	var t := "CONVERTS\n"
+	t += (
+		"This faction wins men over instead of only hiring them. A won battle gives %d%% of the beaten living men (not the dead, summoned troops or engines) to the Converts pool in the top bar, and a taken town gives %d (village), %d (town) or %d (city).\n"
+		% [
+			roundi(CampaignData.CONVERT_SHARE * 100.0),
+			CampaignData.CONVERT_TOWN.village,
+			CampaignData.CONVERT_TOWN.town,
+			CampaignData.CONVERT_TOWN.city,
+		]
+	)
+	t += (
+		"Converts cost nothing and are placed as free %s regiments of %d men: choose an own army standing in your own land, or an own town, and press Place converts (the plate in the army or town panel, and the garrison panel). A remainder under %d men waits in the pool. An army in foe land, a full army and a besieged town take none. The computer places its converts every turn.\n"
+		% [GameData.UNITS[unit].name.to_lower(), size, size]
+	)
+	return t
+
+
+## The town page's rule paragraph for a horde faction (the Beasts, phase 8 Part 3), built from the data (the camp set,
+## RAID_*, BURN_*, HORDE_EAT, HORDE_STARVE) so the numbers cannot drift.
+static func _horde_page(kind: String) -> String:
+	var names: Array[String] = []
+	for key: String in CampaignData.buildings_of(kind):
+		names.append(String(CampaignData.buildings_of(kind)[key].name).to_lower())
+	var t := "THE HORDE\n"
+	t += (
+		"This faction holds no towns: every army carries its own camp. Its camp has its own buildings (%s); the Encamp order lets the army raise them while it stays put (a march pauses the work), and %s opens the camp screen. The camp grows while its army is encamped (the core building rises, then the rest to its level) and hires its own troops for gold, a whole regiment at a time.\n"
+		% [", ".join(names), UiTheme.key_name(&"map_city")]
+	)
+	t += (
+		"Gold and meat come from the land: a horde standing in foe land (within %d cells of a foe town) eats free and may Raid for %d gold and %d meat a turn, cutting that town's income by %d%%. Beating a town burns it: %d%% of its worth in gold and %d meat, and the town becomes a ruin any other faction may take and rebuild (a horde never holds one).\n"
+		% [
+			CampaignData.RAID_REACH,
+			CampaignData.RAID_GOLD,
+			CampaignData.RAID_MEAT,
+			roundi(CampaignData.RAID_INCOME_CUT * 100.0),
+			roundi(CampaignData.BURN_SHARE * 100.0),
+			CampaignData.BURN_MEAT,
+		]
+	)
+	t += (
+		"Away from foe land the horde lives on its meat: it eats about %s meat per hundred men a turn, and with none in store it loses %d%% of each troop type (never its last man) until it reaches foe land again. A horde is out only when its last army is gone.\n"
+		% [_cost(CampaignData.HORDE_EAT), roundi(CampaignData.HORDE_STARVE * 100.0)]
+	)
+	return t
 
 
 static func footer() -> String:
@@ -216,8 +282,8 @@ static func footer() -> String:
 
 
 ## All the pages as one text.
-static func text() -> String:
-	return "\n".join(pages()) + "\n" + footer()
+static func text(kind := "") -> String:
+	return "\n".join(pages(kind)) + "\n" + footer()
 
 
 ## True when troop block `d` belongs to a faction of the campaign (GameData.campaign_factions; a quick-battle-only
@@ -243,8 +309,8 @@ static func _siege_units() -> String:
 			continue
 		if d.get("breaks_walls", false):
 			walls.append(d.name)
-		if d.get("engine", false) and d.reach >= GameData.RANGED_REACH:
-			shoot.append(d.name)
+		if d.get("engine", false) and d.reach >= GameData.RANGED_REACH and not d.get("breaks_walls", false):
+			shoot.append(d.name) # a wall-breaker that shoots is named once, under "break walls"
 		if d.get("ladder_work", 1.0) != 1.0:
 			work.append("%s %s" % [d.name, String.num(d.ladder_work).trim_suffix(".0")])
 	var t := "Troops that break walls: %s." % ", ".join(walls) if not walls.is_empty() else ""
@@ -256,10 +322,11 @@ static func _siege_units() -> String:
 
 
 ## The men in a regiment of each hired type (Regiments.size_of): "men a regiment: Recruit 60, ..., Ram 1".
-static func _regiments() -> String:
+static func _regiments(kind := "") -> String:
+	var mine := kind if kind != "" else "humans" # the page of one faction lists that faction's hires (all four would not fit a page)
 	var parts: Array[String] = []
 	for k: String in GameData.UNITS:
-		if GameData.UNITS[k].has("recruit") and _in_campaign(GameData.UNITS[k]):
+		if GameData.UNITS[k].has("recruit") and GameData.UNITS[k].get("faction", mine) == mine:
 			parts.append("%s %d" % [GameData.UNITS[k].name, Regiments.size_of(k)])
 	return "men a regiment: " + ", ".join(parts)
 
@@ -274,3 +341,29 @@ static func _tiers() -> String:
 	for t in range(2, top + 1):
 		lvl.append("level %d for the %s tier" % [t, ["", "first", "second", "third"][t]])
 	return "A promotion needs the barracks at the level of the new type's tier: %s." % ", ".join(lvl)
+
+
+## The town page's rule paragraph for a faction whose economy runs on bones (the Dead, phase 8 Part 2), built from the
+## data (BONES_PER_MAN, START_BONES, a graveyard's `bones_income`, every `binding` list) so the numbers cannot drift.
+static func _bones_rule(kind: String) -> String:
+	var gives := ""
+	var binds: Array[String] = []
+	for key: String in CampaignData.buildings_of(kind):
+		var b: Dictionary = CampaignData.buildings_of(kind)[key]
+		if b.has("bones_income"):
+			gives = " A %s gives %s bones a turn at its levels." % [
+				b.name,
+				" / ".join(b.bones_income.slice(1).map(str)),
+			]
+		if b.has("binding"):
+			binds.append("A %s binds up to %d men" % [b.name, int(b.binding[b.binding.size() - 1])])
+	return (
+		"Bones: a battle pays this faction %s bones for each man of either side that fell (rounded down), each of its cities gives %d bones a turn, and its graveyards give more.%s It starts a campaign with %d bones. Bones are its coin beside gold: a troop costs its own bones a man (in the unit's data) and a little gold, and the hire cards of its towns show both prices. It pays no upkeep and needs no food, so its troops never desert and its cities never starve. Binding: its buildings bind the men it may hold (%s); while its troops fill that cap nothing new can be hired, and nothing over it is ever taken away: the dead never desert or disband."
+		% [
+			_cost(CampaignData.BONES_PER_MAN),
+			CampaignData.CITY_BONES,
+			gives,
+			CampaignData.START_BONES,
+			", ".join(binds) + ".",
+		]
+	)

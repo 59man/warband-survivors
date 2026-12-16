@@ -4,12 +4,17 @@ class_name CampaignData
 
 ## Raise when the save format changes. Saves from SAVE_OLDEST on still load (a field added since gets its default in
 ## CampaignState.from_dict); older ones are refused with a plain message.
-const SAVE_VERSION := 9 # 4: armies have a `leader`; 5: cities have `slots` (building places); 6: the state has `map`; 7: armies and garrisons are regiments (phase E); 8: the living map, armies on cells; 9: every army has a `champion` (the leader and the fallen-hero fields are gone)
+const SAVE_VERSION := 10 # 4: armies have a `leader`; 5: cities have `slots` (building places); 6: the state has `map`; 7: armies and garrisons are regiments (phase E); 8: the living map, armies on cells; 9: every army has a `champion` (the leader and the fallen-hero fields are gone); 10: the state has `difficulty` (phase 8 Part 1)
 const SAVE_OLDEST := 3
 
 const RECRUIT_BATCH := 10 # troops hired at once (a unit block's `batch` overrides it: mages 2, engines 1; Campaign.batch)
 const REFILL_SHARE := 0.25 # share of a regiment's full size refilled per round in a town that hires its key
 const CITY_INCOME := 50 # gold per owned city per turn
+## Bones (phase 8 Part 2, the Dead's economy, design C): BONES_PER_MAN bones per fallen man of either side in a battle a
+## bones faction took part in (Campaign.apply_result), and a graveyard's `bones_income` each round (Campaign.bones_income);
+## a troop costs its own `bones` a man (Campaign.bone_price) besides a little gold, and the faction's men are capped by its
+## buildings' `binding` (Campaign.binding), the Dead's form of `support`: over it nothing new is hired (no desertion).
+## First guesses (design Ruling 6): Task 4 tunes them with scripted campaigns.
 ## Upkeep (Campaign.upkeep, GameData.UNITS `upkeep`): each round a faction pays it from its gold. Each city supports
 ## SUPPORT_BASE troops (a unit's `food` says how much of a troop it counts for), plus its farm's `support`; troops above the faction's total pay OVER_SUPPORT_UPKEEP times their
 ## upkeep. When the gold would go below 0 it stays 0 and every army and garrison loses DESERT_SHARE of each troop type
@@ -17,6 +22,43 @@ const CITY_INCOME := 50 # gold per owned city per turn
 const SUPPORT_BASE := 400
 const OVER_SUPPORT_UPKEEP := 3
 const DESERT_SHARE := 0.05
+const BONES_PER_MAN := 0.5 # bones a bones faction takes from each fall
+const START_BONES := 400 # bones a bones faction starts a campaign with (CampaignData.start_bones): three Ghoul regiments
+## Converts (phase 8 Part 4, the Cult's economy, design E): a won battle gives the Cult's faction CONVERT_SHARE of the beaten
+## men (living foes only, Campaign.convert_worth) and a town it takes CONVERT_TOWN[size] men. They wait in the faction's
+## `converts` pool until placed (Campaign.place_converts) as free regiments of ECONOMY.convert_unit. First guess.
+const CONVERT_SHARE := 0.15
+const CONVERT_TOWN := { village = 40, town = 80, city = 140 }
+const CITY_BONES := 20 # bones every city of a bones faction gives each round before its graveyard (its own dead; without it
+# a Dead faction that has not fought yet could never hire: a Ghoul regiment costs 120 bones)
+## The Beasts' horde camp (phase 8 Part 3 Task 1): an army that encamps carries a camp whose buildings, recruits and growth
+## stand in for a town. CAMP_GROWTH growth a turn the army stays encamped; CAMP_LEVELS[i] the growth at which the camp
+## reaches level i + 1 (so its Den, the core building, may be raised: Campaign.can_build_camp). First guesses, Ruling 6.
+const CAMP_GROWTH := 4
+const CAMP_LEVELS := [0, 20, 60]
+## The Beasts' plunder economy (phase 8 Part 3 Task 2, design D): a horde's army in foe land (a cell within RAID_REACH of a
+## town of another faction) may raid each turn for RAID_GOLD gold and RAID_MEAT meat (Campaign.raid, an order that ends
+## the army's movement), and the raided town's income falls by RAID_INCOME_CUT while it is marked `raided_by` that turn.
+## A town a horde beats in a siege is burned, not held: BURN_SHARE of its building worth as gold and BURN_MEAT, and it is
+## left a neutral ruin any other faction may take and rebuild (a horde never holds a town). A horde feeds on meat: an army
+## outside foe land costs HORDE_EAT meat per 100 men a turn, and a faction that cannot pay loses HORDE_STARVE of each
+## hungry army's men a turn (one man a regiment stays, so no starve tick wipes it: Review Focus 2). A beaten camp gives
+## CAMP_MEAT (Campaign._camp_loot). First guesses (design Ruling 6): Task 4 tunes them with scripted campaigns.
+const RAID_REACH := 3 # cells (Chebyshev) from a foe town: a horde's foe land, where it raids and eats free
+const RAID_GOLD := 60
+const RAID_MEAT := 40
+const RAID_INCOME_CUT := 0.5 # share of a raided town's income lost that turn
+const BURN_SHARE := 0.4 # share of a burned town's building worth taken as gold
+const BURN_MEAT := 120
+const HORDE_EAT := 2.0 # meat per 100 men per turn eaten in a horde's own land
+const HORDE_STARVE := 0.1 # share of each troop type a hungry army loses a turn with no meat
+const CAMP_MEAT := 60 # meat a beaten camp gives a horde
+## The computer horde (CampaignAI._horde_order) marches for foe land to feed and raid while its store is under this many
+## meat; at or above it, it may stay encamped to grow and hire. First guess (design Ruling 6).
+const HORDE_MEAT_LOW := 80
+## The computer horde (CampaignAI._horde_order) marches at a known target within this many turns of march; a farther one is
+## left until its camp has nothing more to raise (it stays to grow, build and hire first). First guess (design Ruling 6).
+const HORDE_NEAR := 2
 const ARMY_POINTS := 8.0 # movement points per turn (CampaignData.MAP_TERRAIN costs)
 ## Armies within this Chebyshev distance of either fighter join its side of a field battle (Campaign._joiners).
 const JOIN_REACH := 2
@@ -57,6 +99,26 @@ const CAPTAIN_NAMES := {
 		"The Rot Abbot",
 		"Gallow Kess",
 		"The Hollow Reeve",
+	],
+	"cult": [
+		"Brother Ashmael",
+		"Mother Cinder",
+		"Prior Vesper",
+		"The Lamp Warden",
+		"Sister Hollowgaze",
+		"Father Pyre",
+		"Deacon Marrow",
+		"The Veiled Penitent",
+	],
+	"beasts": [
+		"Gorehoof",
+		"Bramblejaw",
+		"Old Tusk",
+		"Thornmaw",
+		"Snarltusk",
+		"Hollowhorn",
+		"Runebark",
+		"Bloodmane",
 	],
 }
 ## Heroes and their gear (phase D Part 2). HERO_XP[i]: experience to reach level i + 1, so the first at 0 and the level
@@ -132,7 +194,9 @@ const AUTO_MANGONEL_WALL := 0.5 # ... and this share of the wall's worth (its br
 const AUTO_FIELD_CLASS_DPS := { "inf": 1.0, "rng": 6.0, "cav": 3.0, "mage": 1.0, "siege": 1.0 } # a field battle's class weights (phase E Task 11 re-fit, tests/auto_resolve_fit.gd: AUTO 22/24, HOLDOUT 29/32)
 const AUTO_FIELD_LOSS := 0.7 # a calculated field battle's winner loses the square law's share to this power (under 1: flatter, a close winner pays more) (phase E Task 11 re-fit, tests/auto_resolve_fit.gd: AUTO 22/24, HOLDOUT 29/32)
 const AUTO_MORALE_POWER := 0.0 # a field battle counts a troop's hit points (morale / MORALE.default) to this power (0: plain hit points; troops that break early count less, no morale in a siege) (phase E Task 11 re-fit, tests/auto_resolve_fit.gd: AUTO 22/24, HOLDOUT 29/32)
-const AUTO_ROUT_KEEP := 0.35 # a calculated field battle's loser keeps this share of its troops (rounded down) and retreats; fitted to the fought loser's surviving share (phase E Task 11 re-fit, tests/auto_resolve_fit.gd: AUTO 22/24, HOLDOUT 29/32)
+const AUTO_ROUT_KEEP := 0.85 # a calculated field battle's loser keeps this share of its troops (rounded down) and retreats; fitted to the fought loser's surviving share: 0.35 until phase 8 Part 2, 0.85 since (the beaten flee alive, `BattleSim.result` counts a fled man as a survivor, and the Dead's fear makes them flee; fought loser loss 0.52 -> 0.18; phase 8 Part 5, AUTO_LOSER 0.507 -> 0.122)
+const AUTO_FEAR := 16.0 # phase 8 Part 5: in a field battle a side's hit points are divided by 1 + AUTO_FEAR x (the foe's mean `fear`) x (its own share of men who can feel fear); fitted on the fought field matchups with the shards of 2026-12-16 (plateau 12 to 24: AUTO 23/24, HOLDOUT 29/32, ROSTER 5/8; 0 gave AUTO 21/24, ROSTER 3/8)
+const AUTO_RAISE_SHARE := 0.3 # phase 8 Part 2: a calculated battle estimates the winner's raised as min(its raisers' max, the foes' fallen x GameData.RAISE_CHANCE x this); the fought sim raises by chance (first guess)
 ## Phase D Part 2 Task 3: a hero's army effects in a calculated battle. Its `army_dmg` multiplies the side's strength by
 ## (1 + AUTO_HERO_DMG x army_dmg) and `army_morale` by (1 + AUTO_HERO_MORALE x army_morale); `army_armour` counts like the
 ## smithy (added to every troop's armour, AutoResolve._totals). Task 8 tunes them.
@@ -227,6 +291,7 @@ const BUILDINGS := {
 	},
 	"barracks": {
 		name = "Barracks",
+		promotes = true, # the building whose level is the tier a promotion needs (Campaign.promote reads this, not the key)
 		levels = [
 			{ cost = 150, turns = 2, effect = "Hire basic infantry" },
 			{ cost = 300, turns = 3, effect = "Promote troops to the next type" },
@@ -309,19 +374,200 @@ const BUILDINGS := {
 }
 
 
-## Whether building `key` holds one of the city's building places.
-static func needs_place(key: String) -> bool:
-	return BUILDINGS[key].get("place", true)
+## Per-faction building sets (phase 8 Part 1). `buildings_of` gives the base BUILDINGS laid over by the faction's own
+## blocks. A block here replaces the base block of the same key; a new key adds a building; a block `{ removed = true }`
+## takes one away. A faction's difference is this data, never a code branch. The Dead's keep and its graveyard carry the
+## `binding` cap and the graveyard the `bones_income` (design C); the keep's block repeats the base one so the cap sits on
+## the building that stands in every city.
+static var FACTION_BUILDINGS := {
+	"dead": {
+		"keep": {
+			name = "Keep",
+			place = false,
+			binding = [0, 600, 1500, 2000], # men bound by the keep: level 2 (the Dead home) holds the 1400 start men with room
+			levels = [
+				{ cost = 0, turns = 0, effect = "Other buildings up to level {level}; {binding} bound troops" },
+				{ cost = 300, turns = 3, effect = "Other buildings up to level {level}; {binding} bound troops" },
+				{ cost = 600, turns = 4, effect = "Other buildings up to level {level}; {binding} bound troops" },
+			],
+		},
+		"graveyard": {
+			name = "Graveyard",
+			bones_income = [0, 20, 40, 70],
+			binding = [0, 200, 400, 600],
+			levels = [
+				{ cost = 120, turns = 2, effect = "{bones_income} bones a turn, {binding} bound troops" },
+				{ cost = 220, turns = 3, effect = "{bones_income} bones a turn, {binding} bound troops" },
+				{ cost = 320, turns = 3, effect = "{bones_income} bones a turn, {binding} bound troops" },
+			],
+		},
+		"farm": { removed = true }, # the Dead eat nothing: binding, not food, caps them
+	},
+	# The Beasts hold no towns (design D): every army carries its own camp, and its buildings are the Beasts' own set,
+	# laid over the base one. `den` is the camp's core (a Keep's role: it caps the others, its levels gated by the camp's
+	# growth); `pens` hires and promotes the troops (a Barracks' role, the faction's `promotes` building); `run`, `stone_pit`
+	# and `totem` are the stable, siege workshop and armour roles. Every base building a camp does not use is removed, so a
+	# camp offers only these.
+	"beasts": {
+		"den": {
+			name = "Den",
+			place = false,
+			core = true, # the camp's core building (the Keep's role): Campaign.can_build_camp
+			levels = [
+				{ cost = 0, turns = 0, effect = "Other camp buildings up to level {level}" },
+				{ cost = 300, turns = 3, effect = "Other camp buildings up to level {level}" },
+				{ cost = 600, turns = 4, effect = "Other camp buildings up to level {level}" },
+			],
+		},
+		"pens": {
+			name = "Pens",
+			promotes = true, # the camp building whose level is the tier a promotion needs (Campaign.promote)
+			levels = [
+				{ cost = 150, turns = 2, effect = "Hire basic troops" },
+				{ cost = 300, turns = 3, effect = "Promote troops to the next type" },
+				{ cost = 500, turns = 4, effect = "Promote to veteran troops" },
+			],
+		},
+		"run": {
+			name = "Run",
+			levels = [
+				{ cost = 150, turns = 2, effect = "Stalls for the centaurs" },
+				{ cost = 300, turns = 3, effect = "Hire the centaurs" },
+			],
+		},
+		"stone_pit": {
+			name = "Stone Pit",
+			levels = [
+				{ cost = 200, turns = 3, effect = "Hurlers and battering beasts" },
+				{ cost = 400, turns = 3, effect = "Build the rock thrower" },
+			],
+		},
+		"totem": {
+			name = "Totem",
+			armour = [0, 1, 2],
+			levels = [
+				{ cost = 200, turns = 3, effect = "+{armour} armour for all troops" },
+				{ cost = 400, turns = 4, effect = "+{armour} armour for all troops" },
+			],
+		},
+		"keep": { removed = true },
+		"barracks": { removed = true },
+		"stable": { removed = true },
+		"workshop": { removed = true },
+		"smithy": { removed = true },
+		"market": { removed = true },
+		"farm": { removed = true },
+		"wall": { removed = true },
+		"towers": { removed = true },
+		"range": { removed = true },
+		"sanctum": { removed = true },
+	},
+	# The Cult's own building set (phase 8 Part 4, design E): the base roles under the faction's names, laid over the base
+	# set. `pyre_yard` hires and promotes the troops (the Barracks' role, the `promotes` building), `penitent_hall` hires the
+	# ranged (the Range), `temple` the priests and summoners (the Sanctum), `martyr_works` the rams (the Siege workshop). The
+	# Cult has no cavalry, so no stable. The keep, market, farm, smithy, wall and towers are the base ones.
+	"cult": {
+		"pyre_yard": {
+			name = "Pyre Yard",
+			promotes = true,
+			levels = [
+				{ cost = 150, turns = 2, effect = "Hire basic infantry" },
+				{ cost = 300, turns = 3, effect = "Promote troops to the next type" },
+				{ cost = 500, turns = 4, effect = "Promote to veteran troops" },
+			],
+		},
+		"penitent_hall": {
+			name = "Penitent Hall",
+			levels = [
+				{ cost = 150, turns = 2, effect = "Hire ranged troops" },
+			],
+		},
+		"temple": {
+			name = "Temple",
+			levels = [
+				{ cost = 250, turns = 3, effect = "Hire the first priests" },
+				{ cost = 450, turns = 4, effect = "Hire the summoners" },
+			],
+		},
+		"martyr_works": {
+			name = "Martyr Works",
+			levels = [
+				{ cost = 200, turns = 3, effect = "Build martyr rams" },
+			],
+		},
+		"barracks": { removed = true },
+		"range": { removed = true },
+		"sanctum": { removed = true },
+		"workshop": { removed = true },
+		"stable": { removed = true },
+	},
+}
+static var _buildings_cache := { }
+
+
+## The building set of faction `kind`: the base BUILDINGS with FACTION_BUILDINGS[kind] laid over it. "" is the base set
+## (a neutral town). Cached per kind: clear_building_cache() after a change (a test that edits FACTION_BUILDINGS).
+static func buildings_of(kind: String) -> Dictionary:
+	if _buildings_cache.has(kind):
+		return _buildings_cache[kind]
+	var out := { }
+	for k: String in BUILDINGS:
+		out[k] = BUILDINGS[k]
+	for k: String in FACTION_BUILDINGS.get(kind, { }):
+		var block: Dictionary = FACTION_BUILDINGS[kind][k]
+		if block.get("removed", false):
+			out.erase(k)
+		else:
+			out[k] = block
+	_buildings_cache[kind] = out
+	return out
+
+
+## The block of building `key` in faction `kind`'s set, { } when its set has no such building.
+static func building(kind: String, key: String) -> Dictionary:
+	return buildings_of(kind).get(key, { })
+
+
+## The key in `kind`'s set whose block marks `promotes = true` (the building a promotion needs at its level; today the
+## barracks), "" when its set has none. Campaign.promote reads this instead of the key "barracks".
+static func promotes_key(kind: String) -> String:
+	var set := buildings_of(kind)
+	for k: String in set:
+		if set[k].get("promotes", false):
+			return k
+	return ""
+
+
+## The key in `kind`'s set whose block marks `core = true` (a horde camp's Den, the building its other buildings may not
+## outgrow: Campaign.can_build_camp), "" when its set has none. Nothing names the key (data, phase 8 Part 3).
+static func camp_core(kind: String) -> String:
+	var set := buildings_of(kind)
+	for k: String in set:
+		if set[k].get("core", false):
+			return k
+	return ""
+
+
+## Drops the cached building sets (after editing FACTION_BUILDINGS).
+static func clear_building_cache() -> void:
+	_buildings_cache.clear()
+
+
+## Whether building `key` holds one of the city's building places in faction `kind`'s set.
+static func needs_place(key: String, kind := "") -> bool:
+	return building(kind, key).get("place", true)
 
 
 ## What `key` gives at `level` (1 to its highest) in one short line: the effect template with the numbers of that level
 ## from the building's own arrays, so the text cannot drift from the rules.
-static func effect_text(key: String, level: int) -> String:
-	var b: Dictionary = BUILDINGS[key]
+static func effect_text(key: String, level: int, kind := "") -> String:
+	var b: Dictionary = building(kind, key)
 	return String(b.levels[level - 1].effect).format(
 		{
 			level = level,
 			income = _at(b.get("income", []), level),
+			bones_income = _at(b.get("bones_income", []), level),
+			binding = _at(b.get("binding", []), level),
 			support = _at(b.get("support", []), level),
 			armour = _at(b.get("armour", []), level),
 			gate_hp = _at(b.get("gate_hp", []), level),
@@ -332,6 +578,55 @@ static func effect_text(key: String, level: int) -> String:
 
 static func _at(values: Array, level: int) -> int:
 	return int(values[level]) if level < values.size() else 0
+
+
+## Per-faction economy switches (phase 8 Part 1). `economy` gives the Humans' block (gold and food) for a kind with none.
+## Each rule is one function any faction's block may name: `food` = the food-support rule (farms and upkeep), `upkeep` =
+## troops pay gold upkeep and desert when it cannot be paid, `bones` = bones from the fallen and from graveyards (a troop's
+## `bones` price, Campaign.bone_price), `binding` = the faction's men are capped by its buildings' `binding` lists,
+## `horde` = the faction holds no towns and its armies carry a camp (phase 8 Part 3), `meat` = it raided and eats meat.
+const ECONOMY := {
+	"dead": {
+		food = false,
+		upkeep = false,
+		bones = true,
+		binding = true,
+	},
+	"beasts": {
+		food = false, # a horde eats free in foe land and from its meat elsewhere, never from a town (design D)
+		horde = true, # no towns: every army carries its own camp (Campaign.is_horde, encamp, recruit_camp)
+		meat = true, # its second store: taken by raiding and burning, spent on feeding the horde (phase 8 Part 3 Task 2)
+	},
+	"cult": {
+		converts = true, # beaten living foes and taken towns give converts (Campaign.apply_result, place_converts)
+		convert_unit = "zealot", # the troop a convert becomes, one full regiment at a time
+	},
+}
+
+
+## The camp level a growth total has reached: CAMP_LEVELS[i] is the growth for level i + 1, so level 1 at 0. Phase 8
+## Part 3 Task 1.
+static func camp_level(growth: int) -> int:
+	var lvl := 1
+	for i in CAMP_LEVELS.size():
+		if growth >= CAMP_LEVELS[i]:
+			lvl = i + 1
+	return lvl
+
+
+## The bones a faction of `kind` starts a campaign with: START_BONES for a faction whose economy runs on bones, else 0.
+static func start_bones(kind: String) -> int:
+	return START_BONES if economy(kind).get("bones", false) else 0
+
+
+## The economy of faction `kind`, its rules as switches; a kind with no block is the Humans' (`{ food = true }`).
+static func economy(kind: String) -> Dictionary:
+	var e: Dictionary = ECONOMY.get(kind, { })
+	if e.has("food"):
+		return e
+	var out := e.duplicate()
+	out.food = true
+	return out
 
 
 ## The fixed map, 1000 x 600 map units. A node with a city name is a city, "" is a road stop. `seed` places the
@@ -438,7 +733,8 @@ const NEUTRAL_BUILDINGS := { keep = 1, barracks = 0, market = 0, wall = 0 }
 const NEUTRAL_KEY := "neutral"
 const UNOWNED := Color("#6b6a5c") # the colour of a city and a side that no faction holds
 ## What a faction of each kind starts a generated campaign with (Ruling 9): gold, its home town's buildings and garrison, and
-## its one army (with the kind's hero, else a captain from CAPTAIN_NAMES). Rivals of a kind start as the kind does.
+## its one army (with the kind's hero, else a captain from CAPTAIN_NAMES). Rivals of a kind start as the kind does. `town`
+## false: the faction holds no town (the Beasts' horde, phase 8 Part 3): Campaign.setup gives it its army alone.
 const HOME := {
 	"humans": {
 		gold = 400,
@@ -451,6 +747,18 @@ const HOME := {
 		buildings = { keep = 2, barracks = 2, range = 1, stable = 2, market = 1, wall = 1 },
 		garrison = { swarm = 300, shooter = 30, charger = 20 },
 		army = { swarm = 300, shooter = 30, charger = 20 },
+	},
+	"beasts": {
+		gold = 800, # no town income: the horde starts with its plunder chest (phase 8 Part 3 Task 4 tune)
+		meat = 300, # its herds: the start host eats 4 a turn at home, so it can camp and grow before it must raid
+		town = false, # a horde: no town, no garrison, one army that carries its camp (phase 8 Part 3)
+		army = { brute = 120, centaur = 40, war_hound = 40 }, # its whole host: a town faction also has a garrison
+	},
+	"cult": {
+		gold = 400,
+		buildings = { keep = 1, pyre_yard = 1, penitent_hall = 1, market = 1, wall = 1 },
+		garrison = { zealot = 60, slinger = 40 },
+		army = { zealot = 120, slinger = 60, pyre_priest = 4 },
 	},
 }
 
@@ -555,9 +863,94 @@ const AI := {
 		army_armour = 1.5,
 		army_speed = 1.0,
 		army_morale = 1.5,
+		spell_power = 1.5,
+		summon_max = 1.5,
 		points = 1.0,
 		sight = 1.0,
 		upkeep = 1.0,
 		loot = 1.0,
 	},
 }
+
+## The difficulty levels (phase 8 Part 1, design B): `name` for the screen and the decision knobs each level runs
+## (CampaignData.ai_level; the campaign AI, CampaignAI, and the battle AI, SideAI). Difficulty changes only the
+## computer's decisions, never gold, income, troops, sight or knowledge (owner): no knob here names a resource, and a
+## test keeps that true. Normal is the computer's today, its every knob read from the current AI constants so its code
+## path is the one that ran before this table; a knob that is false or 0 at a level leaves today's code path untouched.
+## `attack_odds`: odds the campaign AI needs to attack (easy attacks at 0.8 x normal, a lower bar: at worse odds).
+## `camp_raids`: whether it raids seen camps (easy false). `flank`: the battle AI's flank plan (easy false).
+## `gather`: wait for a second army before a target stronger than one army (hard). `defend`: send the nearest army home
+## when a known foe can reach an own town next turn (hard). `reserve`: share of front bands held behind the line in a
+## field battle (hard 0.15). `focus`: every band the battle AI aims at shares one target (hard). `fit_skills`: skill and
+## item picks weighted by the army's needs, not only the hero type (hard). `retreat_hero`: a hero of level 3 or higher
+## refuses an attack under these odds (hard 1.2; 0 keeps today's charge). Phase 8 Part 5 Task 3: `weak_bias`: the odds
+## count to the power 1 + this in a town's score, so the weakest seen town wins over a richer, harder one (hard 0.5).
+## `flank_engaged`: the share of the infantry in contact that sends the riders in (hard 0.1: earlier). `clump`: a mage
+## casts an area spell at the foe group that covers the most foes, not the nearest (hard). `ability_bands`: the hero uses
+## a ready ability when this many foe bands are near it (hard 3; 0 never, as before). `patient`: at even odds the side that
+## would attack (not the holder) holds and shoots instead, until the stall rule closes (hard; measured on the mirror,
+## the one knob that wins it). The ranged bands no longer follow `focus` into the melee: that lost the mirror.
+const AI_LEVELS := {
+	easy = {
+		name = "Easy",
+		attack_odds = AI.attack_odds * 0.8,
+		camp_raids = false,
+		flank = false,
+		gather = false,
+		defend = false,
+		reserve = 0.0,
+		focus = false,
+		fit_skills = false,
+		retreat_hero = 0.0,
+		weak_bias = 0.0,
+		flank_engaged = GameData.AI_FLANK_ENGAGED,
+		clump = false,
+		ability_bands = 0,
+		patient = false,
+	},
+	normal = {
+		name = "Normal",
+		attack_odds = AI.attack_odds,
+		camp_raids = true,
+		flank = true,
+		gather = false,
+		defend = false,
+		reserve = 0.0,
+		focus = false,
+		fit_skills = false,
+		retreat_hero = 0.0,
+		weak_bias = 0.0,
+		flank_engaged = GameData.AI_FLANK_ENGAGED,
+		clump = false,
+		ability_bands = 0,
+		patient = false,
+	},
+	hard = {
+		name = "Hard",
+		attack_odds = AI.attack_odds,
+		camp_raids = true,
+		flank = true,
+		gather = true,
+		defend = true,
+		reserve = 0.15,
+		focus = true,
+		fit_skills = true,
+		retreat_hero = 1.2,
+		weak_bias = 0.5,
+		flank_engaged = 0.1,
+		clump = true,
+		ability_bands = 3,
+		patient = true,
+	},
+}
+
+
+## The decision knobs of a difficulty level (CampaignData.AI_LEVELS), for a CampaignState (its `difficulty`) or the
+## level key itself. An unknown key (or a state with a stale one) reads as normal, so a battle or a turn always has knobs.
+static func ai_level(state_or_level) -> Dictionary:
+	var level := ""
+	if state_or_level is String or state_or_level is StringName:
+		level = String(state_or_level)
+	elif state_or_level != null:
+		level = String(state_or_level.difficulty)
+	return AI_LEVELS.get(level, AI_LEVELS.normal)

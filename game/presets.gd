@@ -27,8 +27,9 @@ const ROSTER_HUMANS := {
 	squire = 20, rider = 30, outrider = 20, knight = 20, lamp_sister = 12, chaplain = 8, ram = 2,
 }
 const ROSTER_DEAD := {
-	swarm = 354, ossuary_guard = 60, shooter = 40, gravebow = 30, charger = 40, barrow_rider = 30, corpse_candle = 24,
-	rot_cantor = 16, gravedigger = 6,
+	swarm = 222, ossuary_guard = 60, bone_spear = 30, deathless_guard = 20, shooter = 40, gravebow = 30, bone_crossbow = 20,
+	wight_archer = 15, charger = 40, barrow_rider = 30, ghoul_hound = 30, doom_rider = 15, corpse_candle = 24,
+	rot_cantor = 16, gravedigger = 6, bone_catapult = 2,
 }
 # starters (phase 7 Tasks 13 and 13d, a dev preset, not in the self-check): every type of the Beasts (the person's side, no
 # Captain) against every hired type of the Cult but the Martyr Ram (a field battle; its summoners call the demons), about the
@@ -159,13 +160,15 @@ static func make(
 		keep_clear = st.sides[0].at
 	elif name == "siege" or name == "defence":
 		st.arena = BattleSetup.arena_for(st.total_units())
+		var defender_side := 0 if name == "defence" else 1
 		st.add_city(
 			CityLayouts.BY_SIZE[city],
-			0 if name == "defence" else 1,
+			defender_side,
 			1,
 			GameData.UNITS.gate.hp * st.size, # scaled with the troops (Campaign._base_setup does the same)
 			towers,
 			standing,
+			st.sides[defender_side].faction,
 		)
 		st.ladders = SIEGE_LADDERS
 		keep_clear = st.sides[0].at
@@ -199,9 +202,23 @@ static func built(sides: Array[Dictionary], ground: String, siege: Dictionary, s
 	rng.seed = seed
 	if ground == "siege":
 		var wall: int = siege.get("wall", 0)
-		var gate_hp: float = CampaignData.BUILDINGS.wall.gate_hp[wall]
+		var defender_kind: String = st.sides[1].faction
+		var wall_block: Dictionary = CampaignData.building(defender_kind, "wall")
+		var tower_block: Dictionary = CampaignData.building(defender_kind, "towers")
+		if not wall_block.has("gate_hp"): # a faction with no wall holds its ground in the open (the Beasts)
+			wall = 0
+		var gate_hp: float = wall_block.gate_hp[wall] if wall > 0 else 0.0
+		var towers: int = siege.get("towers", 0) if tower_block.has("count") else 0
 		st.arena = BattleSetup.arena_for(st.total_units())
-		st.add_city(CityLayouts.BY_SIZE.town, 1, wall, gate_hp, CampaignData.BUILDINGS.towers.count[siege.get("towers", 0)])
+		st.add_city(
+			CityLayouts.BY_SIZE.town,
+			1,
+			wall,
+			gate_hp,
+			tower_block.count[towers] if towers > 0 else 0,
+			CityLayouts.DEFAULT_STANDING,
+			defender_kind,
+		)
 		if not st.gate.is_empty():
 			st.gate.max_hp = gate_hp
 		st.ladders = siege.get("ladders", 0)
@@ -228,7 +245,14 @@ static func _side(
 	units: Dictionary,
 	at: Vector2,
 ) -> Dictionary:
-	return { faction = faction, controller = controller, hero = hero, units = units, at = at }
+	return {
+		faction = faction,
+		controller = controller,
+		hero = hero,
+		units = units,
+		at = at,
+		raise_key = GameData.FACTIONS.get(faction, { }).get("raise_key", ""),
+	}
 
 
 ## Side 1 gets one wave per mix, `gap` seconds apart, each from its own seeded random direction.

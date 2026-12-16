@@ -122,6 +122,7 @@ func _ready() -> void:
 	_layer.add_child(map)
 	map.end_turn_pressed.connect(_end_turn)
 	map.city_opened.connect(show_city)
+	map.camp_opened.connect(show_camp)
 	map.army_moved.connect(_after_move)
 	map.menu_pressed.connect(open_menu)
 	map.level_up.connect(_open_level_up)
@@ -211,6 +212,13 @@ func show_city(city: int) -> void:
 	map.lock(true)
 	city_screen.visible = true
 	city_screen.open(current, city)
+
+
+## The horde camp screen over the map (phase 8 Part 3 Task 4); the map takes no input until it closes, as for a city.
+func show_camp(army: int) -> void:
+	map.lock(true)
+	city_screen.visible = true
+	city_screen.open_camp(current, army)
 
 
 func _close_city() -> void:
@@ -873,6 +881,48 @@ func _quit_to_menu() -> void:
 # ---- dev aid: --campaign-shot ----
 
 
+## The shots for a horde person (phase 8 Part 3 Task 4): a horde holds no town, so instead of the town and menu shots below,
+## the map with the horde's own bar and its Encamp / Raid / Open camp plates, and the camp screen (its buildings and
+## recruits). Then it quits: a horde has no city for the rest of `_shots`.
+func _horde_shots(prefix: String) -> void:
+	var army: Dictionary = { }
+	for a: Dictionary in current.state.armies:
+		if a.faction == current.state.current:
+			army = a
+			break
+	if army.is_empty():
+		get_tree().quit()
+		return
+	current.state.factions[current.state.current].gold = 4000 # a prop: the camp can build and hire in the picture
+	current.state.factions[current.state.current].meat = 120
+	current.encamp(army.id) # a prop: an encamped camp (its rows are buildable and its hires affordable)
+	map.select_army(army.id)
+	map.focus_on_cell(army.cell)
+	await _shot(prefix + "_horde.png") # the map: the bar's meat line, the plates and the camp's tents
+	show_camp(army.id)
+	await _shot(prefix + "_camp.png") # the camp screen
+	_close_city()
+	get_tree().quit()
+
+
+## The shots for a converts person (phase 8 Part 4 Task 2): the map with the Converts line in the bar and the Place
+## converts plate on the selected own army, then the town's garrison panel with its own plate.
+func _converts_shots(prefix: String) -> void:
+	var me: int = current.state.current
+	current.state.factions[me].converts = 130 # a prop: a pool of men waiting to be placed
+	for a: Dictionary in current.state.armies:
+		if a.faction == me:
+			map.select_army(a.id)
+			map.focus_on_cell(a.cell)
+			break
+	await _shot(prefix + "_converts.png")
+	map.selected = -1
+	show_city(0)
+	city_screen.open_panel()
+	await _shot(prefix + "_converts_panel.png")
+	_close_city()
+
+
 func _shots(prefix: String) -> void:
 	DirAccess.make_dir_recursive_absolute(prefix.get_base_dir())
 	var nodes: int = current.map().nodes.size()
@@ -883,6 +933,12 @@ func _shots(prefix: String) -> void:
 	await map.scroll_panel_to_end() # the bottom of an own city's list: its buildings
 	await _shot(prefix + "_map_bottom.png")
 	await map.scroll_panel_to_end(false)
+	if current.is_horde(current.state.current):
+		# A horde holds no town: shoot its camp screen instead of the town shots (phase 8 Part 3 Task 4).
+		await _horde_shots(prefix)
+		return
+	if CampaignData.economy(current.faction_kind(current.state.current)).get("converts", false):
+		await _converts_shots(prefix)
 	if "--many-armies" in OS.get_cmdline_user_args():
 		# A prop for the picture only: 20 armies on the home node, to see the side panel scroll.
 		var own: int = current.state.current
@@ -904,7 +960,7 @@ func _shots(prefix: String) -> void:
 	show_city(0)
 	home.gate_hp = 1200.0 # a prop for the picture only: a damaged gate shows its line in the wall row
 	city_screen.refresh()
-	city_screen.build_button("barracks").grab_focus() # a disabled place: its reason shows
+	city_screen.build_button(CampaignData.promotes_key(current.faction_kind(current.state.current))).grab_focus() # a disabled place: its reason shows
 	await _shot(prefix + "_city.png")
 	city_screen.build_button("keep").pressed.emit() # the build confirm (Task 1 of phase 4)
 	await _shot(prefix + "_build_confirm.png")

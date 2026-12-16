@@ -111,7 +111,7 @@ func _init() -> void:
 	head.add_child(_icon)
 	_name = UiTheme.heading(head, "")
 	_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_name.clip_text = true
+	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS # a long name ends in "..." before the level
 	_level = UiTheme.label(head, "", 20, UiTheme.BLOOD)
 	_level.add_theme_font_override("font", UiTheme.font("bold"))
 	_dot = LevelDot.new()
@@ -178,6 +178,9 @@ static func effect_words(e: Dictionary) -> String:
 		out.append("+%d armour" % int(e["army_armour"]))
 	_pct(out, e, "army_speed", "troop speed")
 	_pct(out, e, "army_morale", "troop morale")
+	_pct(out, e, "spell_power", "spell power")
+	if e.has("summon_max"):
+		out.append("+%d summoned troops alive per summoner" % int(e["summon_max"]))
 	if e.has("points"):
 		out.append("+%d movement points" % int(e["points"]))
 	if e.has("sight"):

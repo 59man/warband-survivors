@@ -407,7 +407,7 @@ func test_river_ground_never_in_a_siege_or_sally() -> void: # the battle is move
 
 
 func test_river_ground_save_unchanged() -> void:
-	T.eq(CampaignData.SAVE_VERSION, 9, "save version")
+	T.ok(CampaignData.SAVE_VERSION >= 9, "save version")
 	var c := Campaign.create(1)
 	var d := c.state.to_dict()
 	T.eq(CampaignState.from_dict(d).to_dict(), d, "round trip")

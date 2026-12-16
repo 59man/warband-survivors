@@ -201,7 +201,7 @@ func test_events_report_deaths():
 		deaths,
 		s.units.filter(
 			func(u):
-				return u.dead,
+				return u.dead and not u.fled, # phase 8 Part 2: a routed man that fled has a "fled" event, not a death
 		).size(),
 		"one event per death",
 	)

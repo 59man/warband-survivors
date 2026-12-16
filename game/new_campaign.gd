@@ -1,19 +1,24 @@
 class_name NewCampaign
 extends Control
-## New campaign menu, opened from the main menu: map size, number of factions (the size's range), the faction the person
-## plays and the map's seed, with a preview of the map and who starts where. Each setting is one button: click or left /
-## right steps it. Start builds the campaign with Campaign.generated. Dev: `-- --seed=<n> --size=<key> --factions=<n>
-## --faction=<key>` set the choices (the shot script reads them), `--start` starts at once.
+## New campaign menu, opened from the main menu (phase 8 Part 1 Task 2): the map size, one row per campaign faction
+## (Person / Computer / Absent, the person's rows also stepping the faction's starting hero types), the difficulty
+## (Easy / Normal / Hard) and the map's seed, with a preview of the map and a legend of the present factions. Start
+## builds the campaign with Campaign.setup. Dev: `-- --seed=<n> --size=<key> --difficulty=<key> --plan=<key:controller:
+## hero,...> --start` set the choices (the shot script reads them), `--start` starts at once.
 
 const CAMPAIGN_SCENE := "res://game/campaign_scene.tscn"
 const MAIN_MENU := "res://game/main_menu.tscn"
 const BUTTON := Vector2(400, 48)
+const ROW_BUTTON := Vector2(300, 48)
+const HERO_BUTTON := Vector2(200, 48)
 const PREVIEW := Vector2(560, 336)
+const CONTROLLERS: Array[String] = ["human", "ai", "absent"]
+const CONTROLLER_NAMES := { human = "Person", ai = "Computer", absent = "Absent" }
 
 var seed_value := 0
 var size_key := "medium"
-var count := 3
-var kind := "humans"
+var difficulty := "normal"
+var rows: Array[Dictionary] = [] # one per campaign faction: {key, controller ("human"|"ai"|"absent"), hero}
 var _buttons := { }
 var _preview: MapPreview
 var _legend: VBoxContainer
@@ -22,20 +27,20 @@ var _legend: VBoxContainer
 func _ready() -> void:
 	Controls.ensure()
 	seed_value = randi() % 100000 # menu only; the campaign has its own seeded generator
-	count = _range()[2]
+	_default_rows()
 	var start := false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seed="):
 			seed_value = int(a.get_slice("=", 1))
 		elif a.begins_with("--size=") and CampaignData.MAP_SIZES.has(a.get_slice("=", 1)):
 			size_key = a.get_slice("=", 1)
-			count = _range()[2]
-		elif a.begins_with("--factions="):
-			count = clampi(int(a.get_slice("=", 1)), _range()[0], _range()[1])
-		elif a.begins_with("--faction=") and a.get_slice("=", 1) in GameData.campaign_factions():
-			kind = a.get_slice("=", 1)
+		elif a.begins_with("--difficulty=") and CampaignData.AI_LEVELS.has(a.get_slice("=", 1)):
+			difficulty = a.get_slice("=", 1)
+		elif a.begins_with("--plan="):
+			rows = _parse_plan(a.get_slice("=", 1))
 		elif a == "--start":
 			start = true
+	_cap_rows()
 	_build()
 	_refresh()
 	if start:
@@ -48,11 +53,92 @@ func button(key: String) -> Button:
 
 ## The campaign these choices make.
 func make() -> CampaignState:
-	return Campaign.generated(seed_value, size_key, kind, count)
+	return Campaign.setup(seed_value, size_key, plan(), difficulty)
 
 
-func _range() -> Array:
-	return CampaignData.MAP_SIZES[size_key].factions
+## The plan Campaign.setup reads: one entry a row, in home order, {key, controller, hero}.
+func plan() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for i in mini(rows.size(), _top()):
+		out.append({ key = rows[i].key, controller = rows[i].controller, hero = rows[i].hero })
+	return out
+
+
+## How many factions are present (a person's or the computer's): the map size's top count at most.
+func present_count() -> int:
+	var n := 0
+	for i in mini(rows.size(), _top()):
+		if _present(rows[i]):
+			n += 1
+	return n
+
+
+## How many of the present factions a person plays.
+func human_count() -> int:
+	var n := 0
+	for i in mini(rows.size(), _top()):
+		if rows[i].controller == "human":
+			n += 1
+	return n
+
+
+## Start is on when at least two factions are present and at least one of them is a person.
+func can_start() -> bool:
+	return present_count() >= 2 and human_count() >= 1
+
+
+## The map size's most factions: the range caps how many rows may be switched on (rows past it are Absent).
+func _top() -> int:
+	return CampaignData.MAP_SIZES[size_key].factions[1]
+
+
+static func _present(row: Dictionary) -> bool:
+	return row.controller == "human" or row.controller == "ai"
+
+
+## The faction's starting hero type: its `hero` when it is one of `heroes`, else the first (what a champion falls back to).
+static func _default_hero(key: String) -> String:
+	if not GameData.FACTIONS.has(key):
+		return ""
+	var heroes: Array = GameData.FACTIONS[key].heroes
+	var hero: String = GameData.FACTIONS[key].get("hero", "")
+	if hero != "" and hero in heroes:
+		return hero
+	return String(heroes[0]) if not heroes.is_empty() else ""
+
+
+## The default rows: every campaign faction, the first a person's and the rest the computer's, at its starting hero.
+func _default_rows() -> void:
+	rows.clear()
+	for key: String in GameData.campaign_factions():
+		rows.append({ key = key, controller = "absent", hero = "" })
+		_set_controller(rows.size() - 1, "human" if rows.size() == 1 else "ai")
+
+
+## Rows past the size's range are Absent and cannot be switched on (the preview and the plan use the first `_top`).
+func _cap_rows() -> void:
+	for i in range(mini(rows.size(), _top()), rows.size()):
+		rows[i].controller = "absent"
+		rows[i].hero = ""
+
+
+## `--plan=key:controller:hero,...` into rows. A bad controller is the computer's; a person's faction keeps its given
+## hero when it is a hero type, else its starting hero.
+func _parse_plan(text: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for part: String in text.split(",", false):
+		var bits := part.split(":")
+		if bits.size() == 0 or bits[0] == "":
+			continue
+		var key: String = bits[0]
+		var controller: String = bits[1] if bits.size() > 1 and bits[1] in CONTROLLERS else "ai"
+		var hero: String = bits[2] if bits.size() > 2 else ""
+		out.append({
+			key = key,
+			controller = controller,
+			hero = (hero if hero != "" else _default_hero(key)) if controller == "human" else "",
+		})
+	return out
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -81,8 +167,9 @@ func _build() -> void:
 	left.add_child(box)
 	UiTheme.heading(box, "New campaign").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_stepper(box, "size", _step_size)
-	_stepper(box, "count", _step_count)
-	_stepper(box, "kind", _step_kind)
+	for i in rows.size():
+		_row_controls(box, i)
+	_stepper(box, "difficulty", _step_difficulty)
 	_buttons.seed = UiTheme.button(box, "", BUTTON)
 	_buttons.seed.pressed.connect(_reroll)
 	_buttons.start = UiTheme.button(box, "Start", BUTTON)
@@ -102,9 +189,21 @@ func _build() -> void:
 	_buttons.size.grab_focus.call_deferred()
 
 
+## One faction's row: a button that steps Person / Computer / Absent, and (for a person's faction) a button that steps
+## its starting hero types.
+func _row_controls(parent: Node, i: int) -> void:
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 8)
+	parent.add_child(line)
+	var key: String = rows[i].key
+	_stepper(line, "row:%s" % key, _step_row.bind(i), ROW_BUTTON)
+	var hero := _stepper(line, "hero:%s" % key, _step_hero.bind(i), HERO_BUTTON)
+	hero.visible = false
+
+
 ## A button that steps a setting: a click steps on, left / right step either way (focus stays).
-func _stepper(parent: Node, key: String, step: Callable) -> void:
-	var b := UiTheme.button(parent, "", BUTTON)
+func _stepper(parent: Node, key: String, step: Callable, min_size := BUTTON) -> Button:
+	var b := UiTheme.button(parent, "", min_size)
 	b.pressed.connect(step.bind(1))
 	b.focus_neighbor_left = b.get_path()
 	b.focus_neighbor_right = b.get_path()
@@ -119,25 +218,46 @@ func _stepper(parent: Node, key: String, step: Callable) -> void:
 			b.accept_event(),
 	)
 	_buttons[key] = b
+	return b
 
 
 func _step_size(dir: int) -> void:
 	var keys := CampaignData.MAP_SIZES.keys()
 	size_key = keys[posmod(keys.find(size_key) + dir, keys.size())]
-	count = _range()[2]
+	_cap_rows()
 	_refresh()
 
 
-func _step_count(dir: int) -> void:
-	var r := _range()
-	count = r[0] + posmod(count - r[0] + dir, r[1] - r[0] + 1)
+func _step_difficulty(dir: int) -> void:
+	var keys := CampaignData.AI_LEVELS.keys()
+	difficulty = keys[posmod(keys.find(difficulty) + dir, keys.size())]
 	_refresh()
 
 
-func _step_kind(dir: int) -> void:
-	var keys := GameData.campaign_factions()
-	kind = keys[posmod(keys.find(kind) + dir, keys.size())]
+## Steps row `i`'s controller; a row past the size's range cannot be switched on (it stays Absent).
+func _step_row(i: int, dir: int) -> void:
+	if i >= _top():
+		return
+	var next: String = CONTROLLERS[posmod(CONTROLLERS.find(rows[i].controller) + dir, CONTROLLERS.size())]
+	_set_controller(i, next)
 	_refresh()
+
+
+## Steps the starting hero type of row `i` (a person's faction only, through its `heroes`).
+func _step_hero(i: int, dir: int) -> void:
+	if i >= _top() or rows[i].controller != "human":
+		return
+	var heroes: Array = GameData.FACTIONS[rows[i].key].heroes if GameData.FACTIONS.has(rows[i].key) else []
+	if heroes.is_empty():
+		return
+	rows[i].hero = String(heroes[posmod(heroes.find(rows[i].hero) + dir, heroes.size())])
+	_refresh()
+
+
+## Sets a row's controller and its hero (a person's faction takes its starting hero; the others have no hero of choice).
+func _set_controller(i: int, controller: String) -> void:
+	rows[i].controller = controller
+	rows[i].hero = _default_hero(rows[i].key) if controller == "human" else ""
 
 
 func _reroll() -> void:
@@ -146,32 +266,59 @@ func _reroll() -> void:
 
 
 func _refresh() -> void:
+	_cap_rows()
 	_buttons.size.text = "Map size: %s" % CampaignData.MAP_SIZES[size_key].name
-	_buttons.count.text = "Factions: %d" % count
-	_buttons.kind.text = "You play: %s" % GameData.FACTIONS[kind].name
+	_buttons.difficulty.text = "Difficulty: %s" % CampaignData.AI_LEVELS[difficulty].name
+	for i in rows.size():
+		var key: String = rows[i].key
+		var name: String = GameData.FACTIONS[key].name if GameData.FACTIONS.has(key) else key
+		var b: Button = _buttons["row:%s" % key]
+		b.text = "%s: %s" % [name, CONTROLLER_NAMES.get(rows[i].controller, "Absent")]
+		b.disabled = i >= _top()
+		var hero: Button = _buttons["hero:%s" % key]
+		hero.visible = i < _top() and rows[i].controller == "human" and not _heroes_of(key).is_empty()
+		if hero.visible:
+			hero.text = "Hero: %s" % GameData.UNITS[rows[i].hero].name
+	_buttons.start.disabled = not can_start()
 	_buttons.seed.text = "New map (now %d)" % seed_value
-	var kinds := Campaign.faction_kinds(kind, count)
-	var colours: Array[Color] = []
+	_refresh_legend()
+	_refresh_preview()
+
+
+func _refresh_legend() -> void:
 	for ch in _legend.get_children():
 		_legend.remove_child(ch)
 		ch.queue_free()
-	for i in kinds.size():
-		var colour: Color = kinds[i].get("colour", GameData.FACTIONS[kinds[i].key].colour)
-		colours.append(colour)
+	for i in mini(rows.size(), _top()):
+		if not _present(rows[i]):
+			continue
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 10)
 		_legend.add_child(line)
 		var flag := ColorRect.new()
-		flag.color = colour
+		flag.color = GameData.FACTIONS[rows[i].key].colour
 		flag.custom_minimum_size = Vector2(18, 18)
 		flag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		line.add_child(flag)
-		var nm: String = kinds[i].get("name", GameData.FACTIONS[kinds[i].key].name)
-		UiTheme.label(line, nm + ("  (you)" if i == 0 else ""), UiTheme.FONT, UiTheme.INK)
-	_preview.show_map(MapGen.make(seed_value, size_key, count), colours)
+		var nm: String = GameData.FACTIONS[rows[i].key].name
+		UiTheme.label(line, nm + ("  (you)" if rows[i].controller == "human" else ""), UiTheme.FONT, UiTheme.INK)
+
+
+func _refresh_preview() -> void:
+	var n := mini(rows.size(), _top())
+	var colours: Array[Color] = []
+	for i in n:
+		colours.append(GameData.FACTIONS[rows[i].key].colour if _present(rows[i]) else CampaignData.UNOWNED)
+	_preview.show_map(MapGen.make(seed_value, size_key, n), colours)
+
+
+static func _heroes_of(key: String) -> Array:
+	return GameData.FACTIONS[key].heroes if GameData.FACTIONS.has(key) else []
 
 
 func _start() -> void:
+	if not can_start():
+		return
 	CampaignScene.current = Campaign.from_state(make())
 	get_tree().change_scene_to_file(CAMPAIGN_SCENE)
 

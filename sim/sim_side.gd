@@ -7,7 +7,12 @@ extends RefCounted
 
 var index: int
 var faction: String
+## Phase 8 Part 2: the troop this side's `raise` units turn the fallen into (BattleSetup side `raise_key`; "" none).
+var raise_key := ""
 var controller: String
+## The difficulty knobs this side's computer decides at (BattleSetup side `ai_level`): CampaignData.ai_level. Empty reads
+## as normal (SideAI.knobs), so a hand-made setup is the computer's today.
+var ai_level := { }
 var title := "" # the side's own name (BattleSetup side `name`); "" = name it by its faction kind
 var colour := Color(0, 0, 0, 0) # the side's own colour (side `colour`); alpha 0 = none, colour it by its faction kind
 var smithy := 0 # armour BattleSim.spawn adds to every troop and the hero of this side (BattleSetup side `smithy`)

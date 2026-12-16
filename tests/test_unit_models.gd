@@ -16,6 +16,7 @@ static func troop_keys() -> Array[String]:
 const MUST_HAVE := [
 	"swordsman", "halberdier", "crossbowman", "longbowman", "outrider", "knight", "lamp_sister", "chaplain", "ram",
 	"ossuary_guard", "gravebow", "barrow_rider", "corpse_candle", "rot_cantor", "gravedigger",
+	"bone_spear", "deathless_guard", "bone_crossbow", "wight_archer", "doom_rider", # phase 8 Part 2 Task 3 (the hound and the catapult are not human-sized)
 ]
 const BUILDING_PICTURES := [
 	"sanctum_0", "sanctum_1", "sanctum_2", "workshop_0", "workshop_1", "workshop_2", "barracks_3",
@@ -85,13 +86,14 @@ func test_new_building_pictures_exist():
 		T.ok(ResourceLoader.exists("res://assets/ui/buildings/%s.png" % n), "picture %s" % n)
 
 
-## The Beasts' ten models (phase 7 Task 13b), now read from their GameData.UNITS blocks (Task 13).
+## The Beasts' fourteen models (phase 7 Task 13b, the rock thrower and three heroes phase 8 Part 3 Task 4), read from their
+## GameData.UNITS blocks (Task 13).
 func test_beasts_models_exist():
 	var keys: Array[String] = []
 	for key: String in GameData.UNITS:
 		if GameData.UNITS[key].get("faction", "") == "beasts":
 			keys.append(key)
-	T.eq(keys.size(), 10, "ten Beasts types")
+	T.eq(keys.size(), 14, "fourteen Beasts types")
 	for key in keys:
 		T.ok(ResourceLoader.exists("res://assets/models/%s.glb" % key), "%s.glb" % key)
 		var mi := _mesh_of(key)
@@ -110,6 +112,7 @@ const VARIED := [
 	"recruit", "spearman", "hunter", "archer", "squire", "rider", "swordsman", "halberdier", "crossbowman", "longbowman",
 	"outrider", "knight", "lamp_sister", "chaplain", "ossuary_guard", "gravebow", "barrow_rider", "zealot", "flagellant",
 	"ashguard", "pyre_warden", "slinger", "penitent_xbow", "pyre_priest", "veiled_seer", "ember_mother", "horror_binder",
+	"bone_spear", "deathless_guard", "bone_crossbow", "wight_archer", "doom_rider", # phase 8 Part 2 Task 3 (the hound and the catapult keep one look)
 ]
 
 

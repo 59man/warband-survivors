@@ -1,8 +1,9 @@
 extends SceneTree
 ## godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1 [--turns=80] [--size=small|medium|large [--map-seed=N]]
-## It plays a generated map (Campaign.generated, the size's default number of factions, the bot's faction the Humans) from
-## --map-seed (default --seed); --size picks the size (default small); --seed then seeds the campaign. (Pass --size=fixed
-## for the old fixed hand-made map.)
+##   [--faction=<kind>] [--difficulty=easy|normal|hard]
+## It plays a generated map (Campaign.generated, the size's default number of factions, the bot's faction the kind
+## --faction names: the Humans by default) from --map-seed (default --seed); --size picks the size (default small);
+## --seed then seeds the campaign. (Pass --size=fixed for the old fixed hand-made map.)
 ## A bot plays every "human" faction: it builds and hires as the computer does (CampaignAI.economy); from turn 6, every
 ## 6 turns, it raises an army where it may and marches every army at the nearest city it does not own; a besieging army
 ## storms the city whenever it can, else waits. The computer plays the rest (CampaignAI: builds, picks its fights by
@@ -23,6 +24,8 @@ func _initialize() -> void:
 	var max_turns := 80
 	var size := "small" # a generated map by default; --size picks another
 	var map_seed := -1
+	var difficulty := "normal" # --difficulty picks a CampaignData.AI_LEVELS key (phase 8 Part 1)
+	var faction := "humans" # --faction picks the kind the person (and so the bot) plays (phase 8 Part 2)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seed="):
 			seed = int(a.substr(7))
@@ -32,16 +35,22 @@ func _initialize() -> void:
 			size = a.substr(7)
 		elif a.begins_with("--map-seed="):
 			map_seed = int(a.substr(11))
+		elif a.begins_with("--difficulty="):
+			difficulty = a.substr(13)
+		elif a.begins_with("--faction="):
+			faction = a.substr(10)
 	var c := Campaign.create(seed)
+	c.state.difficulty = difficulty
 	if size != "fixed": # --size=fixed keeps the old fixed hand-made map
 		map_seed = seed if map_seed < 0 else map_seed
 		var s := Campaign.generated(
 			map_seed,
 			size,
-			"humans",
+			faction,
 			CampaignData.MAP_SIZES[size].factions[2],
 		)
 		s.seed = seed
+		s.difficulty = difficulty
 		var rng := RandomNumberGenerator.new()
 		rng.seed = seed
 		s.rng_state = rng.state
@@ -157,9 +166,9 @@ func _initialize() -> void:
 		hired.append("%s:%d" % [c.state.factions[f].key, c.recruited.get(f, 0)])
 		took.append("%s:%d" % [c.state.factions[f].key, taken.get(f, 0)])
 	print(
-		"CAMPAIGN seed=%d turns=%d result=%s battles=%d fought=%d calculated=%d cities=%s winner=%d changes=%d took=%s recruited=%s"
+		"CAMPAIGN seed=%d difficulty=%s turns=%d result=%s battles=%d fought=%d calculated=%d cities=%s winner=%d changes=%d took=%s recruited=%s"
 		% [
-			seed, c.state.turn, result, fought + calculated, fought, calculated, ",".join(owners),
+			seed, c.state.difficulty, c.state.turn, result, fought + calculated, fought, calculated, ",".join(owners),
 			winner, changes, ",".join(took), ",".join(hired),
 		]
 	)
@@ -301,6 +310,9 @@ func _hostile_on_one_node(c: Campaign) -> int:
 ## On a march turn the bot first raises an army in every city that may (Campaign.raise_army) and holds at least
 ## 2 x HOME_GUARD men, and fills it after hiring with the garrison above HOME_GUARD men; then every army of its marches.
 func _bot_turn(c: Campaign, faction: int) -> void:
+	if c.is_horde(faction): # a horde has no towns to raise armies in: the bot plays it as the computer does (phase 8)
+		CampaignAI.take_turn(c, faction)
+		return
 	var t := c.state.turn - 6
 	var march := t >= 0 and t % 6 == 0
 	var raised: Array[int] = []
@@ -311,6 +323,7 @@ func _bot_turn(c: Campaign, faction: int) -> void:
 			and c.raise_army(ci) >= 0
 		):
 			raised.append(c.state.armies[-1].id)
+	CampaignAI.place_converts(c, faction) # a converts faction places its pool as the computer does (phase 8 Part 4)
 	CampaignAI.economy(c, faction)
 	for id in raised:
 		var garrison: Array = c.state.cities[c.state.city_at_cell(c.state.armies[c.army_index(id)].cell)].garrison_regiments

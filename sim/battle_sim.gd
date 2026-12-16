@@ -78,6 +78,7 @@ var holder := -1
 ## attacker's climbers open it (_open_gate): either way it is `dead` for every rule from then on.
 var kind := "field"
 var defender := -1
+var defender_kind := "" # the defender's faction kind (BattleSetup.defender_kind): its building set built the city
 var gate: SimUnit # null without walls
 var gate_opened := false # opened from inside by the attacker's climbers (not broken): drawn open, keeps its hit points
 var gate_rect := Rect2()
@@ -125,6 +126,10 @@ var _summons: Array[Dictionary] = [] # troops called this step, {key, side, pos,
 var _casts := 0 # summon casts so far: the troops of one cast are one band (_spawn_summons)
 var _summon_band := { } # caster id to the band its called troops join while one of them stands (_spawn_summons)
 var _summoned_alive := 0 # living summoned troops; while any live, _vanish_summons looks every step
+var _raises: Array[Dictionary] = [] # men rising this battle, {key, side, rk, pos, at}: they arrive at `at` s (_spawn_raises)
+var _raise_band := { } # raiser key (_raiser_key) to the band its risen men join while one of them stands (_spawn_raised)
+var _raised_count := { } # raiser key to the men it has raised this battle (GameData.UNITS raise.max)
+var _raisers := false # a unit with `raise` is on the field (set by spawn): no raiser, _die skips the search
 var _orders_dirty := false # an order changed: slots are recomputed and every unit re-thinks in the next step
 var _rethink := false
 var _ai_due := { } # side index to true: a unit spawned for a computer side, which decides again this step
@@ -215,6 +220,7 @@ func _init(setup: BattleSetup) -> void:
 	kind = setup.kind # _place needs the siege before the sides are laid out
 	morale_on = kind == "field" and setup.waves.is_empty()
 	defender = setup.defender
+	defender_kind = setup.defender_kind
 	holder = setup.holder
 	inner = setup.inner
 	_hl = setup.sides.size() * _tw * _th
@@ -236,7 +242,9 @@ func _init(setup: BattleSetup) -> void:
 		var s := SimSide.new()
 		s.index = i
 		s.faction = d.get("faction", "")
+		s.raise_key = d.get("raise_key", "")
 		s.controller = d.get("controller", "ai")
+		s.ai_level = d.get("ai_level", { })
 		s.title = d.get("name", "")
 		s.colour = d.get("colour", Color(0, 0, 0, 0))
 		s.smithy = d.get("smithy", 0)
@@ -331,6 +339,7 @@ func step() -> void:
 	_fx_step()
 	_spawn_waves()
 	_spawn_summons()
+	_spawn_raises()
 	_reinforce()
 	var t0 := Time.get_ticks_usec() if profile else 0
 	_build_grids()
@@ -358,6 +367,7 @@ func step() -> void:
 		_vanish_summons()
 	if morale_on and _step_index % THINK_EVERY == THINK_EVERY - 1: # every man has thought once since the last (phase E Task 5)
 		_morale_bands()
+		_fear_step() # phase 8 Part 2: the Dead's aura, after the bands' own morale step
 	if profile:
 		var t3 := Time.get_ticks_usec()
 		prof_us.grid += t1 - t0
@@ -387,6 +397,8 @@ func spawn(key: String, side: int, pos: Vector2, band := -1) -> SimUnit:
 				u.dmg *= 1.0 + float(bd.get("hero_dmg", 0.0))
 			else:
 				u.dmg *= 1.0 + float(bd.get("army_dmg", 0.0))
+				if u.mage: # a mage's dmg is its spell's power (phase 8 Part 4 Task 2: the Ash Prophet)
+					u.dmg *= 1.0 + float(bd.get("spell_power", 0.0))
 				u.speed *= 1.0 + float(bd.get("army_speed", 0.0))
 	if nav != null and not u.structure and nav_for(side).is_blocked(p): # a gate stands in blocked ground on purpose
 		p = nav_for(side).nearest_free(p).clamp(
@@ -398,6 +410,8 @@ func spawn(key: String, side: int, pos: Vector2, band := -1) -> SimUnit:
 	u.terrain = terrain_at(u.pos)
 	if not u.structure:
 		u.mods = GameData.TERRAIN.get(u.terrain, { })
+	if not (GameData.UNITS[key].get("raise", { }) as Dictionary).is_empty(): # phase 8 Part 2: _die looks only while one is here
+		_raisers = true
 	units.append(u)
 	_speed.append(0.0)
 	_reach.append(0.0)
@@ -1362,6 +1376,7 @@ func result() -> BattleResult:
 		r.survivors.append({ })
 		r.losses.append({ })
 		r.regiment_losses.append({ })
+		r.raised.append(0)
 	if gate != null:
 		r.gate_hp = maxf(gate.hp, 0.0) / GameData.GATE_HP_SCALE # 0 once broken; an opened gate was not; campaign units
 	for u in units:
@@ -1373,6 +1388,8 @@ func result() -> BattleResult:
 		var rid: int = sides[u.side].bands[u.band].rid if lost and u.band >= 0 else -1
 		if rid >= 0:
 			r.regiment_losses[u.side][rid] = r.regiment_losses[u.side].get(rid, 0) + 1
+		if u.raised and not lost: # phase 8 Part 2: the raised still living (a fled one survived too)
+			r.raised[u.side] += 1
 	for s in sides: # regiments that never marched in are untouched survivors (a beaten side's engines are lost as above)
 		for w in s.waiting:
 			var lost: bool = GameData.UNITS[w.key].get("engine", false) and r.winner != s.index
@@ -1672,6 +1689,26 @@ func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
 		for o in _cleaved(u, t):
 			if not o.dead:
 				_hit(u, o, true)
+	if not swept and not u.splash.is_empty() and t.structure:
+		_splash(u, t.pos) # phase 8 Part 3 Task 3: a boulder bursts where it lands on its mark (_engine_mark)
+
+
+## A shot with `splash` (the Rock Thrower) bursts where it lands on its structure mark: every living man of either side
+## within splash.radius of `at`, on the ground or the wall-top (or a ladder), takes splash.dmg (as an area spell:
+## Combat.spell_damage, so the ground and the live effects count, never armour). Own men near the mark are hit too:
+## friendly fire is part of it, and the thrower's own band stands out of range (its mark is reach away). Never a structure
+## (the mark itself took the blow in _hit). One `rock` event for the view.
+func _splash(u: SimUnit, at: Vector2) -> void:
+	var sp: Dictionary = u.splash
+	var r: float = sp.radius
+	var power: float = sp.dmg
+	for i in _ids_near(at, r + SPELL_EDGE):
+		if _pos[i].distance_to(at) <= r + _rad[i]:
+			var t := units[i]
+			t.hp -= Combat.spell_damage(u, t, power)
+			if t.hp <= 0.0:
+				_die(t)
+	events.append({ kind = "rock", at = at, radius = r, by = u.id, side = u.side })
 
 
 ## Up to `u.cleave` - 1 more foes for a melee blow on `t`: living, on u's level (ground, wall-top or ladder), their edge
@@ -1736,6 +1773,8 @@ func _die(t: SimUnit) -> void:
 		_breach(t)
 	elif t.structure:
 		events.append({ kind = "tower_break", id = t.id })
+	if _raisers and not t.structure and not t.summoned:
+		_raise_fallen(t) # phase 8 Part 2: a raiser of either side near the spot may bring him back
 
 
 ## The way through the gate is open for good, to everyone on one grid: battered down ("gate_break", from _die) or opened
@@ -3357,6 +3396,8 @@ func _cast_area(u: SimUnit, sp: Dictionary, rch: float) -> bool:
 	var f := _nearest_foe(u, u.pos, rch + CELL)
 	if f == null or u.pos.distance_to(f.pos) > rch + f.radius or not can_shoot(u, f): # never through a standing wall
 		return false
+	if sides[u.side].ai_level.get("clump", false) and sides[u.side].controller == "ai":
+		f = _clump_foe(u, f, sp, rch)
 	var c: Vector2 = f.pos + u.pos.direction_to(f.pos) * sp.radius
 	var ids: Array[int] = []
 	var own := 0
@@ -3385,6 +3426,26 @@ func _cast_area(u: SimUnit, sp: Dictionary, rch: float) -> bool:
 			_shake(t, sp.morale)
 	_spell_event(u, f, sp.radius, done, harm, c)
 	return true
+
+
+## Phase 8 Part 5 Task 3 (AI_LEVELS.clump): of the foes in reach and in the line of fire, the one whose blast point (as in
+## _cast_area) covers the most foes and the fewest own troops, else `f`, the nearest. A tie keeps the nearer.
+func _clump_foe(u: SimUnit, f: SimUnit, sp: Dictionary, rch: float) -> SimUnit:
+	var best := f
+	var best_score := -INF
+	for i in _ids_near(u.pos, rch + CELL):
+		var t := units[i]
+		if t.side == u.side or u.pos.distance_to(t.pos) > rch + t.radius or not can_shoot(u, t):
+			continue
+		var c: Vector2 = t.pos + u.pos.direction_to(t.pos) * sp.radius
+		var score := 0.0
+		for j in _spell_ids(c, sp.radius, u.side, 0):
+			if _wall[j] == _wall[t.id]:
+				score += 1.0 if _side[j] != u.side else -2.0
+		if score > best_score or (score == best_score and u.pos.distance_to(t.pos) < u.pos.distance_to(best.pos)):
+			best = t
+			best_score = score
+	return best
 
 
 ## Curse: the foe in reach not yet under `effect` (all are: the best of them again) with the most health, the Captain
@@ -3432,12 +3493,13 @@ static func _cursed_before(a: SimUnit, b: SimUnit, effect: String, from: Vector2
 ## of the caster towards the foe. They arrive at the start of the next step (_spawn_summons), on its side, in the class
 ## band as any new troop. The event's amount is how many were called; its ring is drawn where they arrive.
 func _cast_summon(u: SimUnit, sp: Dictionary) -> bool:
-	if u.casts_left == 0 or u.called >= sp.max_alive:
+	var cap: int = sp.max_alive + int(sides[u.side].bonus.get("summon_max", 0)) # the Veil Mother's +1 (phase 8 Part 4 Task 2)
+	if u.casts_left == 0 or u.called >= cap:
 		return false
 	var f := _nearest_foe(u, u.pos, sp.near + CELL)
 	if f == null or u.pos.distance_to(f.pos) > sp.near + f.radius:
 		return false
-	var n := mini(sp.count, sp.max_alive - u.called)
+	var n := mini(sp.count, cap - u.called)
 	var ahead := u.pos.direction_to(f.pos)
 	var at: Vector2 = u.pos + ahead * sp.radius * 2.0 / 3.0
 	if _wall[u.id] == 1 and inner.has_area(): # a caster on the wall-top calls them into the town, never outside the wall
@@ -3468,6 +3530,174 @@ func _spawn_summons() -> void:
 				_summon_band[c.by] = b
 		spawn(c.key, c.side, c.pos, b).summoner = c.by
 	_summons.clear()
+
+
+# ---------- fear and the raised (phase 8 Part 2) ----------
+
+
+## The key a raiser's risen men are gathered by (GameData.UNITS `raise`): its band (side x 100000 + band), or its own id
+## for a hero (no band).
+func _raiser_key(u: SimUnit) -> int:
+	return u.side * 100000 + u.band if u.band >= 0 else -1 - u.id
+
+
+## Every band with `fear` takes that much morale a second from each living foe band with a man within FEAR_RADIUS of one
+## of its men; undead troops, called troops and engines feel none (GameData.fear_immune). Runs on the bands' morale step
+## (step), after _morale_bands, so a band that breaks here breaks at once (_set_morale). A band's aura counts once a foe
+## band, however many of its men stand near. Cheap: a broad band-centre pass, then the exact man-to-man check only for
+## the pairs that pass (a 3000-unit battle runs this every six steps, tests/test_sim_core.gd).
+func _fear_step() -> void:
+	var dt := THINK_EVERY * STEP
+	var r: float = GameData.FEAR_RADIUS
+	var bands := { } # band key (side x 100000 + band) -> {side, band, key, men, c, rad, fear}
+	for u in units:
+		if u.dead or u.band < 0:
+			continue
+		var k := u.side * 100000 + u.band
+		if not bands.has(k):
+			bands[k] = {
+				side = u.side,
+				band = u.band,
+				key = u.key,
+				men = [] as Array[Vector2],
+				sum = Vector2.ZERO,
+				n = 0,
+				fear = float(GameData.UNITS[u.key].get("fear", 0.0)),
+			}
+		var d: Dictionary = bands[k]
+		d.sum += u.pos
+		d.n += 1
+		d.men.append(u.pos)
+	for k: int in bands:
+		var d: Dictionary = bands[k]
+		d.c = d.sum / d.n
+		var rad := 0.0
+		for p: Vector2 in d.men:
+			rad = maxf(rad, p.distance_to(d.c))
+		d.rad = rad
+	var drains := { } # target band key -> fear to take this step
+	for sk: int in bands: # band auras
+		var sd: Dictionary = bands[sk]
+		if sd.fear > 0.0:
+			_fear_spread(bands, drains, sk, sd.side, sd.c, sd.rad, sd.men, sd.fear, r)
+	for s in sides: # a hero's aura (a hero is in no band)
+		var h := s.hero
+		if h == null or h.dead:
+			continue
+		var f: float = GameData.UNITS[h.key].get("fear", 0.0)
+		if f > 0.0:
+			_fear_spread(bands, drains, -1 - h.id, s.index, h.pos, 0.0, [h.pos], f, r)
+	for tk: int in drains:
+		var side := tk / 100000
+		var b := tk % 100000
+		var bd: Dictionary = sides[side].bands[b]
+		_set_morale(side, b, bd.morale - drains[tk] * dt * sides[side].morale_keep)
+
+
+## One source's aura (its side, centre, radius, men and fear) over every foe band: a band-centre broad pass, then the
+## exact man-to-man check (FEAR_RADIUS); the drain lands once a foe band whatever the number of men near.
+func _fear_spread(
+	bands: Dictionary,
+	drains: Dictionary,
+	sk: int,
+	side: int,
+	c: Vector2,
+	rad: float,
+	men: Array,
+	fear: float,
+	r: float,
+) -> void:
+	for tk: int in bands:
+		if tk == sk:
+			continue
+		var td: Dictionary = bands[tk]
+		if td.side == side:
+			continue
+		if c.distance_to(td.c) > r + rad + td.rad:
+			continue
+		var bd: Dictionary = sides[td.side].bands[td.band]
+		if bd.max_morale <= 0.0 or bd.state == Morale.ROUTING or bd.state == Morale.SHATTERED:
+			continue
+		if GameData.fear_immune(GameData.UNITS[td.key]):
+			continue
+		if _men_within(men, td.men, r):
+			drains[tk] = drains.get(tk, 0.0) + fear
+
+
+## True when a man of `a` stands within `r` of a man of `b`.
+func _men_within(a: Array, b: Array, r: float) -> bool:
+	var r2 := r * r
+	for pa: Vector2 in a:
+		for pb: Vector2 in b:
+			if pa.distance_squared_to(pb) <= r2:
+				return true
+	return false
+
+
+## A man `t` died (BattleSim._die): if a living raiser of either side has him within its `raise.radius` and has men left
+## under its `raise.max`, he rises after RAISE_DELAY as its side's `raise_key`, with RAISE_CHANCE, through the sim's rng.
+func _raise_fallen(t: SimUnit) -> void:
+	var pick := _raiser_at(t.pos)
+	if pick.is_empty():
+		return
+	var side: int = pick.side
+	var key: String = sides[side].raise_key
+	if key == "":
+		return
+	if rng.randf() >= GameData.RAISE_CHANCE:
+		return
+	_raised_count[pick.key] = int(_raised_count.get(pick.key, 0)) + 1
+	_raises.append({ key = key, side = side, rk = pick.key, pos = t.pos, at = time + GameData.RAISE_DELAY })
+
+
+## The living raiser (GameData.UNITS `raise`) with room under its `max` nearest `at`, or { } for none. A hero has no band:
+## its risen men are gathered by its own id (_raiser_key).
+func _raiser_at(at: Vector2) -> Dictionary:
+	var best := { }
+	var best_d := INF
+	for u in units:
+		if u.dead:
+			continue
+		var r: Dictionary = GameData.UNITS.get(u.key, { }).get("raise", { })
+		if r.is_empty():
+			continue
+		var radius := float(r.get("radius", 0.0))
+		if radius <= 0.0:
+			continue
+		var d := u.pos.distance_squared_to(at)
+		if d > radius * radius:
+			continue
+		var k := _raiser_key(u)
+		if int(_raised_count.get(k, 0)) >= int(r.get("max", 0)):
+			continue
+		if d < best_d or (d == best_d and int(best.get("id", 1 << 30)) > u.id):
+			best_d = d
+			best = { side = u.side, key = k, id = u.id }
+	return best
+
+
+## The men whose RAISE_DELAY is up take the field, in the order they were raised; the rest wait.
+func _spawn_raises() -> void:
+	var wait: Array[Dictionary] = []
+	for r in _raises:
+		if time + STEP * 0.5 >= r.at:
+			_spawn_raised(r)
+		else:
+			wait.append(r)
+	_raises = wait
+
+
+## A risen man joins its raiser's band while that band stands and is steady, else a new one (as _spawn_summons). Emits a
+## `raise` event at the spot for the view.
+func _spawn_raised(r: Dictionary) -> void:
+	var side: int = r.side
+	var b: int = _raise_band.get(r.rk, -1)
+	if b < 0 or not _band_stands(side, b) or sides[side].bands[b].state != Morale.STEADY:
+		b = _new_band(side, r.key, -1, Order.FOLLOW, r.pos, sides[side].facing, Formations.rank_width(1))
+		_raise_band[r.rk] = b
+	var u := spawn(r.key, side, r.pos, b)
+	u.raised = true
+	events.append({ kind = "raise", id = u.id, at = r.pos })
 
 
 ## True while a man of band `b` of `side` lives and does not run.

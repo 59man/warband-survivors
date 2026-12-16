@@ -117,19 +117,23 @@ func _new_campaign() -> void:
 	change_scene(NEW_SCENE)
 
 
-## Dev aid: `--campaign-shot` starts at once on a generated map: small by default, or the `--map=<size>` size
-## (the first faction Humans, the size's default number of factions). With `--map-perf=<s>` the default is large.
+## Dev aid: `--campaign-shot` starts at once on a generated map: small by default, or the `--map=<size>` size (the first
+## faction Humans, or the kind `--faction=` names; the size's default number of factions). With `--map-perf=<s>` the
+## default is large.
 func _dev_campaign() -> void:
 	var size := (
 		"large" if Array(OS.get_cmdline_user_args()).any(func(a: String) -> bool: return a.begins_with("--map-perf=")) else "small"
 	)
+	var kind := "humans"
 	var map_seed := randi()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--map="):
 			size = a.get_slice("=", 1)
 		elif a.begins_with("--map-seed="):
 			map_seed = int(a.get_slice("=", 1))
-	_start(Campaign.from_state(Campaign.generated(map_seed, size, "humans", CampaignData.MAP_SIZES[size].factions[2])))
+		elif a.begins_with("--faction="):
+			kind = a.get_slice("=", 1)
+	_start(Campaign.from_state(Campaign.generated(map_seed, size, kind, CampaignData.MAP_SIZES[size].factions[2])))
 
 
 ## The newest slot that loads, "" if none.

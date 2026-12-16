@@ -16,7 +16,7 @@ and `docs/design.md` (the approved design) when a task needs the why.
 - Self-check, the one command to run before saying anything works: `tools/selfcheck.sh`. It parse-checks every
   `.gd`, runs the tests (`godot --headless --path . -s tests/run.gd`, last line `TESTS passed=N failed=M`), eight
   scripted battles (the eighth, `roster`, has every troop type and the mages) with every side computer-played (`BATTLE preset=... step_avg=... peak_units=...` lines) and one
-  scripted campaign on each map size small, medium and large (`CAMPAIGN ...` lines), checks `assets/sounds/SOURCES.txt`, and exits non-zero on the first
+  scripted campaign on each map size small, medium and large plus one each with the bot playing the Beasts' horde and the Cult (`CAMPAIGN ...` lines), checks `assets/sounds/SOURCES.txt`, and exits non-zero on the first
   failure, a `SCRIPT ERROR`, or `last_stand` peaking under 300 units.
 - Self-check for agents and long waits: `tools/selfcheck_logged.sh [log]` (default `build/selfcheck.log`; the log always
   ends with `exit=N`, also on a crash) and `tools/wait_log.sh <log> [timeout_s]` (waits for that line, prints the result
@@ -70,10 +70,45 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
 - `data/game_data.gd` (`GameData`): every balance number (unit stats, the troop classes `CLASSES` (name, `place`
   front / back / flank / rear, follow offset, siege `post`, `walls`, `climbs`; `GROUPS`, `GROUP_NAMES`,
   `DEFAULT_POSTS`, `WALL_GROUPS`, `STAIR_GROUPS`, `CLIMB_GROUPS` are built from it, `class_of_place`, `place_of`,
-  ), class counters `BEATS` (a list per class), timed effects `EFFECTS` (time, attack_speed, dmg, dmg_taken, armour, speed, reach, morale_loss), spells `SPELLS` (kind heal / buff / area / curse, targets, radius, effect, friendly, morale, colour, `ai_dps`, desc; a mage's unit block names its `spell`, its `dmg` is the power; `SPELL_WAIT`) and hero abilities `ABILITIES` (name, icon, radius, wait, effect, desc; the hero block's `abilities` lists them; `effect_product` / `effect_sum`, `abilities_of`, `hero_abilities`), charge, terrain with its help `desc`, factions, wall-top, towers, siege posts, deployment zones, field arena scale and time limit, unit `recruit` / `upkeep` / `armour` / `pierce`, `armour_factor`; a troop block's `cls`, `sub` (subclass), `tier`, `next` (promotion choices, a list), `up` (one promotion's price), `batch`, traits `brace` / `shield` / `vs`, siege fields `engine` / `breaks_walls` / `gate_mult` / `ladder_work` / `ranged_in`; `FACTIONS[].recruits` lists what each faction hires). `data/campaign_data.gd` (`CampaignData`:
+  ), class counters `BEATS` (a list per class), timed effects `EFFECTS` (time, attack_speed, dmg, dmg_taken, armour, speed, reach, morale_loss), spells `SPELLS` (kind heal / buff / area / curse, targets, radius, effect, friendly, morale, colour, `ai_dps`, desc; a mage's unit block names its `spell`, its `dmg` is the power; `SPELL_WAIT`) and hero abilities `ABILITIES` (name, icon, radius, wait, effect, desc; the hero block's `abilities` lists them; `effect_product` / `effect_sum`, `abilities_of`, `hero_abilities`), charge, terrain with its help `desc`, factions, wall-top, towers, siege posts, deployment zones, field arena scale and time limit, unit `recruit` / `upkeep` / `armour` / `pierce`, `armour_factor`; a troop block's `cls`, `sub` (subclass), `tier`, `next` (promotion choices, a list), `up` (one promotion's price), `batch`, traits `brace` / `shield` / `vs`, siege fields `engine` / `breaks_walls` / `gate_mult` / `ladder_work` / `ranged_in`; `FACTIONS[].recruits` lists what each faction hires; `FACTIONS[].town_style` names the faction's town kit folder, `GameData.town_style(kind)`, "" = the Humans' base kit). `data/campaign_data.gd` (`CampaignData`:
   buildings with `place` / `income` / `support` / `armour` lists, upkeep and desertion numbers, the map, start state, the computer's turn `AI`, gate repair, save version) and `data/city_layouts.gd`
   (`CityLayouts`: village, town, city; `places` for the buildings on even metres, `DEFAULT_STANDING`). Change balance only in `data/`.
+- Factions (phase 8, `docs/plans/phase-8-factions-design.md`): `CampaignData.buildings_of(kind)` / `building(kind, key)`
+  (the base `BUILDINGS` with `FACTION_BUILDINGS[kind]` laid over; `promotes_key`), `CampaignData.ECONOMY` / `economy(kind)`
+  (the rules a faction runs: food, bones, ...), `CampaignData.AI_LEVELS` / `ai_level` (difficulty = decision knobs only,
+  never resources; `state.difficulty`, carried to battles as the side's `ai_level`, `SideAI.knobs`; Hard's knobs `gather`,
+  `defend`, `reserve`, `focus`, `weak_bias`, `flank_engaged`, `clump`, `ability_bands`, `patient`, test `test_hard_ai.gd`;
+  auto-resolve counts fear with `CampaignData.AUTO_FEAR`), `Campaign.setup(seed,
+  size, plan, difficulty)` (one plan entry per faction: kind, controller human / ai / absent, hero), `game/new_campaign.gd`
+  (a row per faction, hero type, difficulty).
+- The Dead (phase 8 Part 2, `docs/plans/phase-8-part2-dead.md`): `ECONOMY.dead` switches `bones` and `binding` (no
+  food, upkeep or desertion). Bones: `state.factions[i].bones`, a troop's `bones` price beside its gold, the fallen of a
+  battle (`CampaignData.BONES_PER_MAN`), the graveyard's `bones_income`; `Campaign.bones` / `bone_price` / `binding`
+  (the `binding` lists of the Dead keep and graveyard) / `bound` (men in regiments, heroes not counted); `refill` pays
+  bones too. `Campaign._take_city` (every change of owner) tears down buildings the new owner's set lacks. In battle a
+  unit's `fear` (morale loss to living foes within `GameData.FEAR_RADIUS`, `_fear_step`; `undead` and `fear_immune` are
+  spared) and `raise = {radius, max}` (a man who falls near it rises after `RAISE_DELAY` with `RAISE_CHANCE` as the
+  side's `raise_key`, `_raise_fallen`, `raise` events; the winner keeps them as a regiment). Dead tier 3 and a second
+  promotion per line, the `bone_catapult` engine.
+- The Cult's converts (phase 8 Part 4, `docs/plans/phase-8-part4-cult.md`): `ECONOMY.cult` switches `converts`
+  (`convert_unit` zealot). A won battle gives `CONVERT_SHARE` of the beaten living men (`Campaign.convert_worth`: no
+  `breaks = "crumble"`, no `summoned`, no `engine`), a taken town `CONVERT_TOWN[size]`; the pool `state.factions[i].converts`,
+  `converts_of`, `place_converts({army = id} | {city = i}, n)` (full regiments only, the rest waits; an army only near an own
+  town, `own_town_near`, never in foe land or a besieged town). Buildings `FACTION_BUILDINGS.cult` (pyre yard, penitent hall,
+  temple, martyr works; town pictures are stand-ins of their role). Heroes' effects `spell_power` / `summon_max`
+  (`BattleSim.spawn`, `_cast_summon`; auto-resolve does not read them). Computer: `CampaignAI.place_converts` first every turn.
+  Screens: `Converts n` in the top bars, Place converts plates on the map panel and the garrison panel, a help page.
 - `data/regiments.gd` (`Regiments`, phase E): a band is a regiment. `size_of(key)` (a troop's full size: `GameData.CLASSES[cls].regiment`, overridden by a unit's `regiment`; the hero and structures count 1), `split`, `from_counts`, `counts`, `men`, `take_losses`, `losses_of`, `fit(regs, cap)` (what takes the field and what waits). Campaign armies and garrisons hold `{id, key, men}` lists.
+- The Beasts horde (phase 8 Part 3, `docs/plans/phase-8-part3-beasts.md`): `ECONOMY.beasts` switches `horde` (no towns:
+  every army carries its own camp) and `meat` (no food). Camp: an army's `camp` (buildings, growth, level, `encamped`,
+  `building`), `Campaign.is_horde` / `camp_of` / `encamp` / `can_build_camp` / `start_build_camp` / `can_recruit_camp` /
+  `recruit_camp`, growth `CampaignData.CAMP_GROWTH` / `CAMP_LEVELS`, `camp_core` (the Den). Plunder: `raid` (an army within
+  `RAID_REACH` of a foe town: `RAID_GOLD`, `RAID_MEAT`, `RAID_INCOME_CUT`), `in_foe_land`, a beaten town is `_burn`ed to a
+  neutral ruin (`BURN_SHARE`, `BURN_MEAT`; `_claim` for town factions), meat `state.factions[i].meat`, `meat`, `_eat`
+  (`HORDE_EAT` outside foe land, `HORDE_STARVE` when short). Computer: `CampaignAI._horde_turn` (encamp, build, recruit,
+  raid only seen towns, burn, go to foe land when meat is below `HORDE_MEAT_LOW`). Screens: `city_screen.gd` opens on a
+  camp (`CampaignScene.show_camp`), the map panel's Encamp / Raid / Open camp plates, tents and a totem on the map. Sieges:
+  the Horned Colossus on gates, the `rock_thrower` engine.
 - Heroes and camps (phase D Part 2, `docs/plans/phase-d2-notes.md`): data `GameData.HERO_SKILLS`, `GameData.ITEMS`, hero
   type blocks (`cls = "hero"`, the faction's `heroes` list), `CampaignData.HERO_*`, `CAMPS`, `CAMP_*`, `AI.camp_worth` /
   `hire_weights`. `campaign/heroes.gd` (`Heroes`: `new_record`, `effect`, `level_for`, `offer`, `wear`, `value`); an army's
@@ -95,7 +130,7 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   fog: `update_sight`, `in_sight`, `sees_cell`, `has_seen`, `sees_army`, `known_city` / `city_seen` (a town as last seen:
   owner, size, garrison, wall, towers, gate, armour) and `state.last_seen` / `army_seen`. The computer (`campaign_ai.gd`)
   reads foes only through these and explores unseen land (`explore`, `AI_MEMORY`, `AI_EXPLORE_COST`). The 3D map:
-  `view/map_view.gd` (`MapView`: terrain mesh, river ribbons, bridges, fords, trees, towns, armies, path and reach marks,
+  `view/map_view.gd` (`MapView`: terrain mesh, river ribbons, bridges, fords, trees, towns (`set_towns` entries carry the owner's `style`: the keep comes from `assets/models/city/<style>/`), armies, path and reach marks,
   `pick`, `walk`) with `map_terrain.gdshader`, `map_prop.gdshader` and the fog `map_fog.gdshaderinc`.
 - `campaign/`: the campaign rules as plain objects, no drawing. `campaign_state.gd` (everything a campaign is, to and
   from a Dictionary; armies' `regiments` and cities' `garrison_regiments` are lists of `{id, key, men}`, `new_regiments`,

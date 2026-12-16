@@ -24,6 +24,7 @@ extends Control
 
 signal end_turn_pressed
 signal city_opened(city: int)
+signal camp_opened(army: int) # a horde army's camp screen (phase 8 Part 3 Task 4): the scene opens CityScreen.open_camp
 ## An army was moved by the person; the scene asks the campaign what comes next (a battle may be pending).
 signal army_moved
 signal menu_pressed # the Game menu plate in the top bar (the scene opens its in-game menu, as Esc does)
@@ -122,7 +123,17 @@ var _bar_flag: Ink.Symbol
 var _bar_faction: Label
 var _bar_turn: Label
 var _bar_gold: Label
+var _bar_bones: Label
+var _bar_bone_icon: Ink.Symbol
+var _bar_meat: Label # a meat faction's store (the Beasts, phase 8 Part 3); hidden for the others
+var _bar_meat_icon: Ink.Symbol
 var _bar_income: Label
+var _bar_converts: Label # a converts faction's pool (the Cult, phase 8 Part 4); hidden for the others
+var _bar_converts_icon: Ink.Symbol
+var _place: Button # "Place converts" (phase 8 Part 4 Task 2): the selected army's, or the town's garrison
+var _encamp: Button # a horde army's Encamp and Raid orders (phase 8 Part 3 Task 4)
+var _raid: Button
+var _open_camp: Button
 
 
 ## Show a campaign for the faction whose turn it is. The camera goes to that faction's home on the first open of a campaign.
@@ -167,10 +178,30 @@ func refresh() -> void:
 	_bar_flag.queue_redraw()
 	_bar_turn.text = "Turn %d" % c.state.turn
 	_bar_gold.text = "Gold %d" % f.gold
-	var up := c.upkeep(c.state.current)
-	_bar_income.text = "%+d per turn, -%d upkeep" % [c.income(c.state.current), up]
-	_bar_income.add_theme_color_override("font_color", UiTheme.BAR_WARN if f.gold + c.income(c.state.current) < up else UiTheme.DIM)
-	_bar_income.tooltip_text = UiTheme.upkeep_tip(c, c.state.current)
+	var cur := c.state.current
+	var bones := c.bones(cur) if CampaignData.economy(c.faction_kind(cur)).get("bones", false) else -1
+	_bar_bone_icon.visible = bones >= 0
+	_bar_bones.visible = bones >= 0
+	_bar_bones.text = "Bones %d" % bones if bones >= 0 else ""
+	var meat := c.meat(cur) if CampaignData.economy(c.faction_kind(cur)).get("meat", false) else -1
+	_bar_meat_icon.visible = meat >= 0
+	_bar_meat.visible = meat >= 0
+	_bar_meat.text = "Meat %d" % meat if meat >= 0 else ""
+	var converts := c.converts_of(cur) if CampaignData.economy(c.faction_kind(cur)).get("converts", false) else -1
+	_bar_converts_icon.visible = converts >= 0
+	_bar_converts.visible = converts >= 0
+	_bar_converts.text = "Converts %d" % converts if converts >= 0 else ""
+	if bones >= 0: # a bones faction pays no upkeep: the line tells the binding its men fill instead (phase 8 Part 2)
+		_bar_income.text = "%+d per turn, binding %d / %d" % [c.income(cur), c.bound(cur), c.binding(cur)]
+		_bar_income.add_theme_color_override(
+			"font_color",
+			UiTheme.BAR_WARN if c.bound(cur) >= c.binding(cur) else UiTheme.DIM,
+		)
+	else:
+		var up := c.upkeep(cur)
+		_bar_income.text = "%+d per turn, -%d upkeep" % [c.income(cur), up]
+		_bar_income.add_theme_color_override("font_color", UiTheme.BAR_WARN if f.gold + c.income(cur) < up else UiTheme.DIM)
+	_bar_income.tooltip_text = UiTheme.upkeep_tip(c, cur)
 	_refresh_view()
 	_sync_marks()
 	_update_panel()
@@ -188,6 +219,14 @@ func viewer() -> int:
 		if c.is_human(i):
 			last = i
 	return last
+
+
+## The building set kind of the faction whose panel is shown (viewer; "" when nobody plays). Phase 8 Part 1.
+func _viewer_kind() -> String:
+	var v := viewer()
+	if v < 0 or v >= c.state.factions.size():
+		return ""
+	return c.state.factions[v].key
 
 
 ## The cell the side panel describes.
@@ -370,7 +409,15 @@ func _sync_marks() -> void:
 
 
 func bar_text() -> String:
-	return " ".join([_bar_faction.text, _bar_turn.text, _bar_gold.text, _bar_income.text])
+	var parts: Array[String] = [_bar_faction.text, _bar_turn.text, _bar_gold.text]
+	if _bar_bones.visible: # a bones faction shows its store between the gold and the income line (phase 8 Part 2)
+		parts.append(_bar_bones.text)
+	if _bar_meat.visible: # a meat faction shows its store too (the Beasts, phase 8 Part 3)
+		parts.append(_bar_meat.text)
+	if _bar_converts.visible: # a converts faction shows its pool too (the Cult, phase 8 Part 4)
+		parts.append(_bar_converts.text)
+	parts.append(_bar_income.text)
+	return " ".join(parts)
 
 
 # ---- building ----
@@ -388,6 +435,17 @@ func _build() -> void:
 	_bar_turn = UiTheme.label(bar, "", 22, UiTheme.TEXT)
 	bar.add_child(Ink.Symbol.new("coin", UiTheme.TEXT, 26.0))
 	_bar_gold = UiTheme.label(bar, "", 22, UiTheme.TEXT)
+	_bar_bone_icon = Ink.Symbol.new("bone", UiTheme.TEXT, 26.0)
+	bar.add_child(_bar_bone_icon)
+	_bar_bones = UiTheme.label(bar, "", 22, UiTheme.TEXT) # a bones faction's store (phase 8 Part 2); hidden for the others
+	_bar_meat_icon = Ink.Symbol.new("meat", UiTheme.TEXT, 26.0)
+	bar.add_child(_bar_meat_icon)
+	_bar_meat = UiTheme.label(bar, "", 22, UiTheme.TEXT) # a meat faction's store (the Beasts, phase 8 Part 3)
+	_bar_converts_icon = Ink.Symbol.new("convert", UiTheme.TEXT, 26.0)
+	bar.add_child(_bar_converts_icon)
+	_bar_converts = UiTheme.label(bar, "", 22, UiTheme.TEXT) # a converts faction's pool (the Cult, phase 8 Part 4)
+	_bar_converts.tooltip_text = "Converts: men won from beaten foes and taken towns. Place them as zealots in your own land."
+	_bar_converts.mouse_filter = Control.MOUSE_FILTER_STOP
 	_bar_income = UiTheme.label(bar, "", UiTheme.FONT, UiTheme.DIM)
 	_bar_income.mouse_filter = Control.MOUSE_FILTER_STOP # a Label ignores the pointer, and then shows no tooltip
 	var help := UiTheme.button(bar, "Help", Vector2(96, 40))
@@ -401,7 +459,7 @@ func _build() -> void:
 	_build_panel()
 	_build_report()
 	_build_confirm()
-	_help = CampaignHelp.new() # last: over everything
+	_help = CampaignHelp.new(_viewer_kind()) # last: over everything
 	add_child(_help)
 	help.pressed.connect(_help.open)
 
@@ -467,7 +525,9 @@ func _refresh_view() -> void:
 				city = i,
 				cell = ct.cell,
 				size = String(known.get("size", ct.size)),
+				ruin = bool(known.get("ruin", ct.get("ruin", false))), # a horde-burnt town reads as a ruin (phase 8 Part 3)
 				colour = c.faction_colour(int(known.get("owner", ct.owner))),
+				style = GameData.town_style(c.faction_kind(int(known.get("owner", ct.owner)))),
 				name = c.map().nodes[ct.node].city,
 			}
 		)
@@ -488,6 +548,7 @@ func _refresh_view() -> void:
 				colour = c.faction_colour(a.faction),
 				count = on_cell[a.cell],
 				selected = a.id == selected,
+				camp = bool(a.get("camp", { }).get("encamped", false)), # an encamped horde shows its camp (phase 8 Part 3)
 			}
 		)
 	_view.set_armies(armies)
@@ -934,7 +995,7 @@ func _build_panel() -> void:
 	_buildings.columns = 1
 	_buildings.add_theme_constant_override("v_separation", 2)
 	buildings.add_child(_buildings)
-	for key: String in CampaignData.BUILDINGS:
+	for key: String in CampaignData.buildings_of(_viewer_kind()):
 		_make_cell(key)
 	_building_row = HBoxContainer.new()
 	_building_row.name = "Construction"
@@ -946,7 +1007,11 @@ func _build_panel() -> void:
 	_building_turns = UiTheme.label(_building_row, "", WORD_FONT, UiTheme.INK)
 	_assault = _panel_button(box, "Assault", _assault_pressed)
 	_sally = _panel_button(box, "Sally out", _sally_pressed)
+	_place = _panel_button(box, "Place converts", _place_pressed)
+	_encamp = _panel_button(box, "Encamp", _encamp_pressed)
+	_raid = _panel_button(box, "Raid", _raid_pressed)
 	_open_city = _panel_button(box, "Open city", _open_city_here)
+	_open_camp = _panel_button(box, "Open camp", _open_camp_here)
 	_panel_button(box, "End turn", _ask_end_turn)
 
 
@@ -990,7 +1055,7 @@ func _make_cell(key: String) -> void:
 	var pic := CityScreen.picture_rect(BUILDING_PIC)
 	pic.name = "Picture"
 	cell.add_child(pic)
-	var title := UiTheme.label(cell, CampaignData.BUILDINGS[key].name, WORD_FONT, UiTheme.INK)
+	var title := UiTheme.label(cell, CampaignData.building(_viewer_kind(), key).name, WORD_FONT, UiTheme.INK)
 	title.name = "Name"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var level := UiTheme.label(cell, "", COUNT_FONT, UiTheme.INK)
@@ -1219,6 +1284,75 @@ func _update_panel() -> void:
 			if not _sally.disabled
 			else "No sally now: the city sallies once a round and needs men inside"
 		)
+	_update_horde_actions(me)
+	_update_place(me, city)
+
+
+## Where the Place converts plate puts the pool: the selected own army (near own land), else the focused own town's
+## garrison. {} when neither is a place (the plate is hidden).
+func _place_target(me: int, city: int) -> Dictionary:
+	if selected >= 0 and c.army_index(selected) >= 0 and c.state.armies[c.army_index(selected)].faction == me:
+		return { army = selected }
+	if city >= 0 and c.state.cities[city].owner == me:
+		return { city = city }
+	return { }
+
+
+## The Place converts plate (phase 8 Part 4 Task 2): shown for a converts faction with an own army selected or an own town
+## in focus; enabled when the pool holds a regiment and the place takes it (Campaign.place_converts refuses otherwise).
+func _update_place(me: int, city: int) -> void:
+	var on: bool = CampaignData.economy(c.faction_kind(me)).get("converts", false) and not _place_target(me, city).is_empty()
+	_place.visible = on
+	if not on:
+		return
+	var size := Regiments.size_of(String(CampaignData.economy(c.faction_kind(me)).convert_unit))
+	var pool := c.converts_of(me)
+	_place.disabled = pool < size
+	_place.tooltip_text = (
+		"Place %d converts as zealots here (a regiment at a time; own land only)" % (pool / size * size)
+		if pool >= size
+		else "Converts wait in the pool until there are %d: win battles and take towns" % size
+	)
+
+
+func _place_pressed() -> void:
+	var where := _place_target(c.state.current, c.state.city_at_cell(_focus_cell))
+	if where.is_empty():
+		return
+	var n := c.place_converts(where, c.converts_of(c.state.current))
+	say("%d converts join as zealots." % n if n > 0 else "No place here takes them: stand in your own land with room for a regiment.")
+	refresh()
+	army_moved.emit()
+
+
+## The Encamp / Raid / Open camp plates (phase 8 Part 3 Task 4): shown when the selected army is the person's own horde army
+## (a faction whose economy has the `horde` switch). Encamp ends the army's move and grows its camp; Raid takes gold and
+## meat from the foe land it stands in; Open camp opens its camp screen.
+func _update_horde_actions(me: int) -> void:
+	var sel := selected if selected >= 0 and c.army_index(selected) >= 0 else -1
+	var a: Dictionary = c.state.armies[c.army_index(sel)] if sel >= 0 else { }
+	var mine: bool = sel >= 0 and int(a.get("faction", -1)) == me and c.is_horde(int(a.get("faction", -1)))
+	_encamp.visible = mine
+	_raid.visible = mine
+	_open_camp.visible = mine
+	if not mine:
+		return
+	var camp: Dictionary = a.get("camp", { })
+	var encamped := bool(camp.get("encamped", false))
+	_encamp.disabled = a.points <= 0.0 and not encamped
+	_encamp.tooltip_text = (
+		"The camp is encamped: it grows, builds and hires. It stays until the army marches."
+		if encamped
+		else "Encamp: end the army's move to grow, build and hire in its camp this turn"
+	)
+	var can_raid: bool = a.points > 0.0 and c.in_foe_land(sel)
+	_raid.disabled = not can_raid
+	_raid.tooltip_text = (
+		"Raid this foe land: take gold and meat, cut the town's income. It ends the army's move."
+		if can_raid
+		else "Raid: stand in foe land (within %d cells of a foe town) with a move left" % CampaignData.RAID_REACH
+	)
+	_open_camp.tooltip_text = "Open the camp: its buildings and recruits"
 
 
 ## The ground kind of a cell as a CampaignData.GROUND key (a river cell reads River, a road or ford reads its land).
@@ -1231,13 +1365,17 @@ func ground_key(cell: Vector2i) -> String:
 
 ## The grid of building drawings with "level / max" beside each; a building under construction gets its own line.
 func _update_buildings(ct: Dictionary) -> void:
-	for key: String in CampaignData.BUILDINGS:
-		var info: Dictionary = CampaignData.BUILDINGS[key]
+	var kind: String = c.state.factions[ct.owner].key if ct.owner >= 0 else ""
+	for key: String in CampaignData.buildings_of(kind):
+		if not _cells.has(key): # the grid is the viewer's own set: a foe's own building (the Dead's graveyard) has no cell
+			continue
+		var info: Dictionary = CampaignData.building(kind, key)
 		var level: int = ct.buildings.get(key, 0)
 		var cell: Control = _cells[key]
 		(cell.find_child("Picture", true, false) as TextureRect).texture = CityScreen.picture(
 			key,
 			level,
+			kind,
 		)
 		(cell.find_child("Level", true, false) as Label).text = "%d / %d" % [level, info.levels.size()]
 		cell.tooltip_text = "%s, level %d of %d" % [info.name, level, info.levels.size()]
@@ -1245,9 +1383,9 @@ func _update_buildings(ct: Dictionary) -> void:
 		var key: String = ct.building.key
 		var left: int = ct.building.turns_left
 		_building_row.visible = true
-		_building_pic.texture = CityScreen.picture(key, ct.buildings.get(key, 0) + 1)
+		_building_pic.texture = CityScreen.picture(key, ct.buildings.get(key, 0) + 1, kind)
 		_building_turns.text = "%d %s left" % [left, "turn" if left == 1 else "turns"]
-		_building_row.tooltip_text = "Building %s: %d turns left" % [CampaignData.BUILDINGS[key].name, left]
+		_building_row.tooltip_text = "Building %s: %d turns left" % [CampaignData.building(kind, key).name, left]
 
 
 ## Compact unit cards, one per regiment in their order (phase E Task 16), in the colour of `col`: the men and a bar of
@@ -1424,6 +1562,44 @@ func _sally_pressed() -> void:
 	if city >= 0 and not c.sally(city).is_empty():
 		refresh()
 		army_moved.emit()
+
+
+## Phase 8 Part 3 Task 4: the horde orders. Encamp plants the selected army's camp (ending its move); Raid takes from the
+## foe land it stands in; Open camp opens its camp screen.
+func _encamp_pressed() -> void:
+	if selected >= 0 and c.encamp(selected):
+		say("%s encamps." % c.army_name(selected))
+		refresh()
+		army_moved.emit()
+
+
+func _raid_pressed() -> void:
+	if selected >= 0 and not c.raid(selected).is_empty():
+		say("%s raids the foe land." % c.army_name(selected))
+		refresh()
+		army_moved.emit()
+
+
+func _open_camp_here() -> void:
+	if selected >= 0 and c.army_index(selected) >= 0:
+		camp_opened.emit(selected)
+
+
+## The Encamp, Raid and Open camp plates of the panel (the tests read them).
+func place_button() -> Button:
+	return _place
+
+
+func encamp_button() -> Button:
+	return _encamp
+
+
+func raid_button() -> Button:
+	return _raid
+
+
+func camp_button() -> Button:
+	return _open_camp
 
 
 ## The map nodes of the cities under siege (each carries the besiegers' tents).

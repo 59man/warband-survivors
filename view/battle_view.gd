@@ -39,6 +39,9 @@ const TRACER_COLOUR := Color("#ffe9a8")
 const TRACER_WIDTH := 0.05 # metres
 const TRACER_HEIGHT := 1.0 # metres above the ground at both ends
 const TRACER_TIME := 0.15 # seconds
+const ROCK_DUST_TIME := 1.2 # seconds a rock event's dust puff lives (phase 8 Part 3: the Rock Thrower's boulder landing)
+const ROCK_DUST_COLOUR := Color("#8a8172")
+const ROCK_DUST_HEIGHT := 0.6 # metres above the ground the burst starts
 const MARKER_LENGTH := 3.0 # metres, tip to tail
 const MARKER_WIDTH := 1.8
 const MARKER_LIFT := 0.06 # metres above the ground, above the grass and the forest floor
@@ -79,6 +82,7 @@ const SPELL_TIME := 0.6 # seconds a spell's ring grows and fades, and its target
 const SPELL_RING_MIN := 2.0 # metres: the ring round one target (a heal, a curse)
 const SPELL_RING_START := 0.3 # share of its radius a ring starts at
 const SPELL_RING_LIFT := 0.2 # metres above the ground
+const RAISE_RING_RADIUS := 3.5 # metres: the short green-grey ring a raise event draws (GameData.RAISE_COLOUR)
 
 
 class Banner extends RefCounted:
@@ -137,6 +141,7 @@ var _last_sim_time := -1.0
 var _tracers: Array[Tracer] = []
 var _tracer_mesh: BoxMesh
 var _tracer_material: StandardMaterial3D
+var _rock_mesh: SphereMesh # the stone of a rock event's dust burst, made once and reused (phase 8 Part 3)
 var _spell_rings: Array[SpellRing] = []
 var _spell_mesh: TorusMesh
 var _markers := { } # side to its pooled MeshInstance3D markers
@@ -182,7 +187,7 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 		city.name = "City"
 		city.ground_height = _land_height_at # the town stands on the land, not on its own walls
 		add_child(city)
-		city.setup(sim.blocks, { rect = sim.gate_rect } if sim.gate != null else { }, sim.doors)
+		city.setup(sim.blocks, { rect = sim.gate_rect } if sim.gate != null else { }, sim.doors, sim.defender_kind)
 	for p in sim.ladder_spots:
 		var l := _ladder_node(p, sim.ladder_spots[0].x - sim.gate_rect.get_center().x)
 		add_child(l)
@@ -271,6 +276,10 @@ func sync(blend: float, dt: float) -> void:
 				_show_tracer(from.pos, shot_height(from), _sim.units[e.target].pos)
 			elif e.kind == "spell":
 				_show_spell(e)
+			elif e.kind == "raise":
+				_show_raise(e) # phase 8 Part 2: a short rising ring where the fallen came back
+			elif e.kind == "rock":
+				_show_rock(e) # phase 8 Part 3: a dust burst where a boulder landed
 
 
 ## Draws the units where the sim put them now, without the slide of a step (see UnitRenderer.snap).
@@ -678,6 +687,56 @@ func _show_spell(e: Dictionary) -> void:
 		b.flash = SPELL_TIME
 		b.flash_colour = colour
 		b.frame.modulate = colour
+	_ring_at(e.at, colour, e.radius)
+
+
+## A raise event (BattleSim._spawn_raised, phase 8 Part 2): a short green-grey ring where the fallen came back (the colour
+## from data, GameData.RAISE_COLOUR).
+func _show_raise(e: Dictionary) -> void:
+	_ring_at(e.at, GameData.RAISE_COLOUR, RAISE_RING_RADIUS)
+
+
+## A rock event (BattleSim._splash, phase 8 Part 3): a one-shot puff of dust where the Rock Thrower's boulder landed. Its
+## stone mesh is the Mangonel's shot tracer (the same boulder, drawn as the shot's line) when one has been built already,
+## else a small sphere of its own, made once and reused.
+func _show_rock(e: Dictionary) -> void:
+	var at: Vector2 = e.at
+	var mesh: Mesh = _tracer_mesh
+	if mesh == null:
+		if _rock_mesh == null:
+			_rock_mesh = SphereMesh.new()
+			_rock_mesh.radius = 0.5
+			_rock_mesh.height = 1.0
+			_rock_mesh.radial_segments = 6
+			_rock_mesh.rings = 3
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.vertex_color_use_as_albedo = true
+			_rock_mesh.material = mat
+		mesh = _rock_mesh
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.amount = 24
+	p.lifetime = ROCK_DUST_TIME
+	p.explosiveness = 0.95
+	p.direction = Vector3.UP
+	p.spread = 80.0
+	p.initial_velocity_min = 1.0
+	p.initial_velocity_max = 3.0
+	p.gravity = Vector3(0, -0.6, 0)
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.5
+	p.color = ROCK_DUST_COLOUR
+	p.mesh = mesh
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.position = Vector3(at.x, ground_height_at(at) + ROCK_DUST_HEIGHT, at.y)
+	add_child(p)
+	p.finished.connect(p.queue_free) # a one-shot burst frees itself (no Timer: _show_rock may run before the view is in a tree)
+	p.emitting = true
+
+
+## A pooled flat ring in `colour` round `at`, growing to `radius` and fading over SPELL_TIME (the spell path).
+func _ring_at(at: Vector2, colour: Color, radius: float) -> void:
 	var r: SpellRing
 	for c in _spell_rings:
 		if c.life <= 0.0:
@@ -700,8 +759,7 @@ func _show_spell(e: Dictionary) -> void:
 		r.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(r.node)
 		_spell_rings.append(r)
-	var at: Vector2 = e.at
-	r.radius = maxf(e.radius, SPELL_RING_MIN)
+	r.radius = maxf(radius, SPELL_RING_MIN)
 	r.mat.albedo_color = colour
 	r.node.position = Vector3(at.x, ground_height_at(at) + SPELL_RING_LIFT, at.y)
 	r.life = SPELL_TIME

@@ -20,7 +20,7 @@ static func strength(units: Dictionary, hero: String) -> float:
 ## Armour: each troop's and the hero's armour plus the side's `smithy` (and its hero `bonus.army_armour`), against the other side's mean pierce.
 ## A hero's `army_dmg` multiplies the side's strength by (1 + AUTO_HERO_DMG x army_dmg) and `army_morale` by
 ## (1 + AUTO_HERO_MORALE x army_morale) (phase D Part 2 Task 3; BattleSetup side `bonus`).
-## `tune` is for tests/auto_resolve_fit.gd only: any of { weights (class weights), ram_gate, mangonel_tower, mangonel_wall, gate, tower, wall } in place of
+## `tune` is for tests/auto_resolve_fit.gd only: any of { weights (class weights), fear, ram_gate, mangonel_tower, mangonel_wall, gate, tower, wall } in place of
 ## the data's AUTO_* values.
 static func side_strength(setup: BattleSetup, side: int, tune := { }) -> float:
 	var d: Dictionary = setup.sides[side]
@@ -33,6 +33,9 @@ static func side_strength(setup: BattleSetup, side: int, tune := { }) -> float:
 		_pierce(setup.sides[1 - side].units, setup.sides[1 - side].get("hero", "")),
 		tune.get("weights", { }),
 	)
+	if _is_field(setup): # fear (phase 8 Part 5): the foe's aura wears down the men who can feel it, so they count for less
+		var f := _fear_of(setup, 1 - side) * _fearful_share(setup, side)
+		t.hp /= 1.0 + tune.get("fear", CampaignData.AUTO_FEAR) * f
 	if side == setup.defender:
 		if not setup.gate.is_empty():
 			var rammed := minf(
@@ -68,17 +71,20 @@ static func side_strength(setup: BattleSetup, side: int, tune := { }) -> float:
 	return s
 
 
-## How many rams are in `units`: engines that break walls (the Charger breaks walls too, but is no engine).
+## How many rams are in `units`: engines that break walls in melee (the Charger breaks walls too, but is no engine). A
+## shooting engine that breaks walls (the Rock Thrower, phase 8 Part 3 Task 3) counts with the mangonels below, not here:
+## it lowers the counted wall, never the counted gate. Read the fields, not the key.
 static func _rams(units: Dictionary) -> int:
 	var n := 0
 	for key: String in units:
 		var u: Dictionary = GameData.UNITS[key]
-		if u.get("engine", false) and u.get("breaks_walls", false):
+		if u.get("engine", false) and u.get("breaks_walls", false) and u.reach < GameData.RANGED_REACH:
 			n += units[key]
 	return n
 
 
-## How many mangonels are in `units`: engines that shoot (phase 7 Ruling 13).
+## How many mangonels are in `units`: engines that shoot (phase 7 Ruling 13). The Rock Thrower shoots too, so it counts
+## here (its `breaks_walls` does not matter: each of them takes AUTO_MANGONEL_WALL of the wall's worth).
 static func _mangonels(units: Dictionary) -> int:
 	var n := 0
 	for key: String in units:
@@ -86,6 +92,32 @@ static func _mangonels(units: Dictionary) -> int:
 		if u.get("engine", false) and u.reach >= GameData.RANGED_REACH:
 			n += units[key]
 	return n
+
+
+## A side's mean `fear` (the morale a second a band takes off foes near it) over its fighting men and its hero.
+static func _fear_of(setup: BattleSetup, side: int) -> float:
+	return _mean_of(setup.sides[side], func(u: Dictionary) -> float: return u.get("fear", 0.0))
+
+
+## The share of a side's fighting men who can feel fear (not undead, called or engines: GameData.fear_immune).
+static func _fearful_share(setup: BattleSetup, side: int) -> float:
+	return _mean_of(setup.sides[side], func(u: Dictionary) -> float: return 0.0 if GameData.fear_immune(u) else 1.0)
+
+
+## The count-weighted mean of `f(unit data)` over a side's troops and hero, engines and called troops left out (_totals).
+static func _mean_of(d: Dictionary, f: Callable) -> float:
+	var all: Dictionary = d.units.duplicate()
+	if d.get("hero", "") != "":
+		all[d.hero] = all.get(d.hero, 0) + 1
+	var n := 0
+	var sum := 0.0
+	for key: String in all:
+		var u: Dictionary = GameData.UNITS[key]
+		if u.get("engine", false) or u.get("summoned", false):
+			continue
+		n += all[key]
+		sum += all[key] * f.call(u)
+	return sum / n if n > 0 else 0.0
 
 
 ## What is left of a wall's worth against the ladders put up: 1 with none, 1 - LADDER_WALL_SHARE with every ladder spot taken.
@@ -189,6 +221,32 @@ static func resolve(setup: BattleSetup, rng: RandomNumberGenerator, tune := { })
 		r.survivors.append(alive)
 		r.losses.append(dead)
 		r.regiment_losses.append(Regiments.losses_of(BattleSetup.regiments_of(d), alive)) # the fullest regiments first
+	# The raised (phase 8 Part 2): a rough estimate for a faction whose units have `raise` (GameData.UNITS), never zero
+	# for a battle the Dead win (Review Focus 4); the fought sim raises by chance through its own rng.
+	for i in 2:
+		var fallen_foe := 0
+		for key: String in r.losses[1 - i]:
+			fallen_foe += int(r.losses[1 - i][key])
+		r.raised.append(
+			mini(
+				_raise_cap(setup.sides[i].units, setup.sides[i].get("hero", "")),
+				floori(fallen_foe * GameData.RAISE_CHANCE * CampaignData.AUTO_RAISE_SHARE),
+			)
+		)
 	if not setup.gate.is_empty():
 		r.gate_hp = setup.gate.hp if r.winner == setup.defender else 0.0
 	return r
+
+
+## How many men a side's `raise` units may bring back in a calculated battle: each raiser band its `raise.max` (a hero one
+## band; BattleSim caps the fought sim the same way, a band a battle).
+static func _raise_cap(units: Dictionary, hero := "") -> int:
+	var cap := 0
+	for key: String in units:
+		var r: Dictionary = GameData.UNITS[key].get("raise", { })
+		if r.is_empty() or units[key] <= 0:
+			continue
+		cap += ceili(units[key] / float(Regiments.size_of(key))) * int(r.get("max", 0))
+	if hero != "" and GameData.UNITS[hero].has("raise"):
+		cap += int(GameData.UNITS[hero].raise.get("max", 0))
+	return cap

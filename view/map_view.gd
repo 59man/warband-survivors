@@ -52,6 +52,9 @@ const PIN_SIZE := 6.0
 const CAMP_TENT := Color("#3b342b") # a camp's tents
 const CAMP_MARK := Color("#8a2a22") # a camp's strength stakes
 const CAMP_SCALE := 2.0 # a camp drawn this many times its tents' size, so it reads beside a town
+const TOTEM_WOOD := Color("#5a4326") # an encamped horde's totem pole (phase 8 Part 3 Task 4)
+const TOTEM_BONE := Color("#cfc6a8") # the skull on a totem (phase 8 Part 3 Task 4)
+const RUIN_CHAR := Color("#221d18") # a burned town's charred timbers (phase 8 Part 3 Task 4)
 const LABEL_HEIGHT := 16.0
 const TOWN_HEIGHT := { village = 11.0, town = 17.0, city = 23.0 } # metres a town model is scaled to
 const BANNER_HEIGHT := { village = 16.0, town = 22.0, city = 28.0 }
@@ -95,7 +98,8 @@ var _camp_nodes := { } # camp id -> Node3D
 var _camp_mats: Array[ShaderMaterial] = [] # the camps' two fogged materials (dropped from the fog list on a new set)
 var _army_cells := { } # id -> Vector2i
 var _town_cells := { } # city index -> Vector2i
-var _city_meshes := { } # piece -> Mesh
+var _town_mat: StandardMaterial3D
+var _city_meshes := { } # model path -> Mesh
 var _unit_meshes := { } # model key -> Mesh
 var _tree_mesh: ArrayMesh
 var _noise: ImageTexture
@@ -133,7 +137,8 @@ func set_fog(seen: PackedByteArray, in_sight: PackedByteArray) -> void:
 	_set_fog_on_all()
 
 
-## Places the towns: {city: int, cell: Vector2i, size: String, colour: Color, name: String}. A city-kit piece scaled to
+## Places the towns: {city: int, cell: Vector2i, size: String, colour: Color, name: String, style: String (the owner's
+## town kit, GameData.town_style; "" or absent the Humans'; a neutral town and a ruin use the base kit)}. A city-kit piece scaled to
 ## the size, and a banner in the owner's colour. Replaces the earlier towns.
 func set_towns(towns: Array[Dictionary]) -> void:
 	_clear_node(_towns_root)
@@ -151,16 +156,49 @@ func set_towns(towns: Array[Dictionary]) -> void:
 		var centre := grid.centre(cell)
 		var root := Node3D.new()
 		root.position = Vector3(centre.x, ground_height(cell), centre.y)
-		var mesh := _city_mesh("keep" if size != "village" else "house")
+		if bool(t.get("ruin", false)):
+			_add_ruin(root, cell, size) # a horde-burned town: charred timbers, no banner (phase 8 Part 3 Task 4)
+			_towns_root.add_child(root)
+			_town_cells[int(t.get("city", -1))] = cell
+			continue
+		var mesh := _city_mesh("keep" if size != "village" else "house", String(t.get("style", "")))
 		if mesh != null:
 			var mi := MeshInstance3D.new()
 			mi.mesh = mesh
+			mi.material_override = _town_material() # the kit's colours are vertex colours; a bare mesh drew white
 			mi.scale = Vector3.ONE * _fit_scale(mesh, float(TOWN_HEIGHT.get(size, 17.0)))
 			root.add_child(mi)
 		var colour: Color = t.get("colour", Color.GRAY)
 		root.add_child(_banner(colour, float(BANNER_HEIGHT.get(size, 22.0)), float(BANNER_SIZE.get(size, 8.0))))
 		_towns_root.add_child(root)
 		_town_cells[int(t.get("city", -1))] = cell
+
+
+## A burned town: a low scorched mound with a few charred, leaning timbers, so a ruin reads as a town that was (phase 8
+## Part 3 Task 4). Plain materials (a town is drawn only where the viewer has seen it, as its banner is).
+func _add_ruin(root: Node3D, cell: Vector2i, size: String) -> void:
+	var rng := _cell_rng(cell)
+	var char_mat := _matte(RUIN_CHAR, false)
+	var soot := SphereMesh.new()
+	soot.radius = 4.0
+	soot.height = 3.0
+	soot.radial_segments = 8
+	soot.rings = 3
+	var mound := MeshInstance3D.new()
+	mound.mesh = soot
+	mound.material_override = char_mat
+	mound.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mound)
+	var beam := BoxMesh.new()
+	beam.size = Vector3(15.0, 1.6, 1.6)
+	for i in 3: # charred timbers fallen across the fire
+		var mi := MeshInstance3D.new()
+		mi.mesh = beam
+		mi.material_override = char_mat
+		mi.position = Vector3((rng.randf() - 0.5) * 6.0, 1.5 + i * 0.6, (rng.randf() - 0.5) * 6.0)
+		mi.rotation = Vector3(0.0, rng.randf() * TAU, deg_to_rad(8.0 + rng.randf() * 14.0) * (1.0 if i % 2 == 0 else -1.0))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
 
 
 ## Places the armies: {id: int, cell: Vector2i, model: String, colour: Color, count: int, selected: bool}. One unit model
@@ -189,6 +227,8 @@ func set_armies(armies: Array[Dictionary]) -> void:
 			mi.scale = Vector3.ONE * UNIT_SCALE
 			mi.rotation.y = _cell_rng(cell).randf() * TAU
 			root.add_child(mi)
+		if bool(a.get("camp", false)):
+			_add_army_camp(root, cell) # an encamped horde: tents and a totem round its army (phase 8 Part 3 Task 4)
 		var colour: Color = a.get("colour", Color.GRAY)
 		var pin := _banner(colour.lightened(0.15) if a.get("selected", false) else colour, PIN_HEIGHT, PIN_SIZE)
 		root.add_child(pin)
@@ -197,6 +237,50 @@ func set_armies(armies: Array[Dictionary]) -> void:
 		_armies_root.add_child(root)
 		_army_nodes[id] = root
 		_army_cells[id] = cell
+
+
+## An encamped horde army: a ring of hide tents round it and a totem pole with a bone skull, so a camp reads beside the
+## army (phase 8 Part 3 Task 4). Plain materials (an army is drawn only where the viewer sees it).
+func _add_army_camp(root: Node3D, cell: Vector2i) -> void:
+	var rng := _cell_rng(cell)
+	var tent := CylinderMesh.new()
+	tent.top_radius = 0.0
+	tent.bottom_radius = 2.6
+	tent.height = 5.4
+	tent.radial_segments = 5
+	tent.rings = 1
+	var tent_mat := _matte(CAMP_TENT, false)
+	for i in 4:
+		var mi := MeshInstance3D.new()
+		mi.mesh = tent
+		var a := TAU * (float(i) + rng.randf() * 0.25) / 4.0
+		mi.position = Vector3(cos(a) * 8.0, tent.height * 0.5, sin(a) * 8.0)
+		mi.material_override = tent_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+	var pole := CylinderMesh.new()
+	pole.top_radius = 0.8
+	pole.bottom_radius = 1.1
+	pole.height = 15.0
+	pole.radial_segments = 6
+	pole.rings = 1
+	var pmi := MeshInstance3D.new()
+	pmi.mesh = pole
+	pmi.position = Vector3(0.0, 7.5, -9.0)
+	pmi.material_override = _matte(TOTEM_WOOD, false)
+	pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(pmi)
+	var skull := SphereMesh.new()
+	skull.radius = 1.6
+	skull.height = 2.8
+	skull.radial_segments = 6
+	skull.rings = 4
+	var smi := MeshInstance3D.new()
+	smi.mesh = skull
+	smi.position = Vector3(0.0, 15.4, -9.0)
+	smi.material_override = _matte(TOTEM_BONE, false)
+	smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(smi)
 
 
 ## Places the neutral camps: {id: int, cell: Vector2i, strength: int}. `strength` is 0 (no mark shown, the camp is not yet
@@ -888,13 +972,16 @@ func _build_atmosphere() -> void:
 # --- towns and armies' pieces ---------------------------------------------------------------------------------------
 
 ## A city-kit model scaled so its height is `height` metres. Null when the model is missing.
-func _city_mesh(piece: String) -> Mesh:
-	if _city_meshes.has(piece):
-		return _city_meshes[piece]
-	var mesh := _load_first_mesh("res://assets/models/city/%s.glb" % piece)
+func _city_mesh(piece: String, style := "") -> Mesh:
+	var path := "res://assets/models/city/%s.glb" % piece
+	if style != "" and ResourceLoader.exists("res://assets/models/city/%s/%s.glb" % [style, piece]):
+		path = "res://assets/models/city/%s/%s.glb" % [style, piece]
+	if _city_meshes.has(path):
+		return _city_meshes[path]
+	var mesh := _load_first_mesh(path)
 	if mesh == null:
-		push_error("MapView: no city model '%s'" % piece)
-	_city_meshes[piece] = mesh
+		push_error("MapView: no city model '%s'" % path)
+	_city_meshes[path] = mesh
 	return mesh
 
 
@@ -920,6 +1007,14 @@ func _load_first_mesh(path: String) -> Mesh:
 			mesh = (n as MeshInstance3D).mesh
 	root.free()
 	return mesh
+
+
+func _town_material() -> StandardMaterial3D:
+	if _town_mat == null:
+		_town_mat = StandardMaterial3D.new()
+		_town_mat.vertex_color_use_as_albedo = true
+		_town_mat.roughness = 1.0
+	return _town_mat
 
 
 func _fit_scale(mesh: Mesh, height: float) -> float:

@@ -10,12 +10,19 @@ func setup() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
 
 
+## A rich campaign: every named building stands in both test cities at keep 3 (the Dead's keep 3 binds 200 men a city),
+## and both factions are rich. The Dead start with no men and plenty of bones, so their binding cap leaves room for what
+## a test hires (their own bones and binding are tested in tests/test_bones.gd).
 func _rich(buildings: Dictionary) -> Campaign:
 	var c := Campaign.create(1)
 	c.state.cities[0].buildings = { keep = 3 }.merged(buildings)
 	c.state.cities[2].buildings = { keep = 3 }.merged(buildings)
 	c.state.factions[0].gold = 100000
 	c.state.factions[1].gold = 100000
+	c.state.factions[1].bones = 100000
+	for city in c.state.cities.size():
+		if c.state.cities[city].owner == 1:
+			_garrison(c, city, { })
 	return c
 
 
@@ -31,12 +38,13 @@ func _counts(regs: Array) -> Dictionary:
 
 func test_every_hired_unit_names_its_building() -> void:
 	for f in GameData.FACTIONS:
+		var set := CampaignData.buildings_of(f) # the faction's own set: the Beasts hire at their camp buildings (phase 8 Part 3)
 		for tier: Array in GameData.FACTIONS[f].recruits:
 			for k: String in tier:
 				var r: Dictionary = GameData.UNITS[k].get("recruit", { })
-				T.ok(CampaignData.BUILDINGS.has(r.get("building", "")), k + " has a building")
+				T.ok(set.has(r.get("building", "")), k + " has a building")
 				T.ok(
-					r.get("level", 0) <= CampaignData.BUILDINGS[r.building].levels.size(),
+					r.get("level", 0) <= set[r.building].levels.size(),
 					k + " level exists",
 				)
 
@@ -126,8 +134,8 @@ func test_the_lists_hold_the_rosters_and_every_troop_has_a_building() -> void:
 	)
 	T.eq(
 		GameData.FACTIONS.dead.recruits,
-		[["swarm", "shooter"], ["charger"], ["corpse_candle", "rot_cantor"], ["gravedigger"]],
-		"Dead hired lists",
+		[["swarm", "shooter"], ["charger"], ["corpse_candle", "rot_cantor"], ["gravedigger", "bone_catapult"]],
+		"Dead hired lists (the bone catapult since phase 8 Part 2 Task 3)",
 	)
 	for k: String in GameData.UNITS: # tier 2 and 3 are never hired
 		var hired := false

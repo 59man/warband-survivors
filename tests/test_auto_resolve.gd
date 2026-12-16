@@ -332,3 +332,22 @@ func test_the_loser_of_a_field_battle_loses_its_engines() -> void:
 		var r := AutoResolve.resolve(st, rng)
 		T.eq(r.winner, 0, "the spearmen win")
 		T.eq(r.survivors[1].get("ram", 0), 0, "no ram survives the loss")
+
+
+## Phase 8 Part 5: fear counts in a calculated field battle. A fearing band makes the foe's men count for less, but only
+## those who can feel it (undead feel none); a siege counts no fear.
+func test_fear_lowers_the_fearful_foes_strength() -> void:
+	var dead := { swarm = 60 } # `swarm` has fear in the data
+	var living := { spearman = 60 }
+	T.ok(GameData.UNITS.swarm.get("fear", 0.0) > 0.0, "the Dead swarm has fear")
+	var with_fear := AutoResolve.side_strength(_setup(living, dead), 0)
+	var none := AutoResolve.side_strength(_setup(living, { spearman = 60 }), 0)
+	T.ok(with_fear < none, "living men facing fear count for less (%f < %f)" % [with_fear, none])
+	# undead foes feel nothing: the Dead facing the Dead are not worn down
+	var dead_vs_dead := AutoResolve.side_strength(_setup({ swarm = 60 }, dead), 0)
+	var dead_vs_men := AutoResolve.side_strength(_setup({ swarm = 60 }, { spearman = 60 }), 0)
+	T.near(dead_vs_dead, dead_vs_men, 0.0001, "undead are immune")
+	# a siege has no fear step in the numbers
+	var siege := AutoResolve.side_strength(_setup(living, dead, true), 0)
+	var siege_plain := AutoResolve.side_strength(_setup(living, { spearman = 60 }, true), 0)
+	T.near(siege, siege_plain, 0.0001, "no fear in a siege")

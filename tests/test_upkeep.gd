@@ -72,8 +72,9 @@ func test_every_troop_has_upkeep_and_nothing_else_does() -> void:
 		if b.has("cost") and b.cls == "mage": # phase 7 Ruling 8: a mage costs 6 a turn per 10, about 1 % of its price
 			T.eq(b.upkeep, 6.0, "%s mage upkeep" % k)
 		elif b.has("cost") and b.cls == "siege": # Rulings 8 and 9: an engine 15 per 10 (1 % of its price), a sapper 0.3 (the Ghoul's)
-			T.eq(b.upkeep, (20.0 if k == "mangonel" else 15.0) if b.get("engine", false) else 0.3, "%s siege upkeep" % k) # the Mangonel 20 (Ruling 8)
-		elif b.has("cost"):
+			var big: bool = k in ["mangonel", "rock_thrower"] # 20 (Ruling 8; the Beasts' rock thrower like the Mangonel)
+			T.eq(b.upkeep, (20.0 if big else 15.0) if b.get("engine", false) else 0.3, "%s siege upkeep" % k)
+		elif b.has("cost") and not b.has("bones"): # a bones troop (the Dead) pays no upkeep, so its upkeep stays the old number while its gold price fell to a third (phase 8 Part 2)
 			T.ok(
 				absf(b.upkeep * 0.1 / b.cost - 0.004) < 0.0015,
 				"%s upkeep is about 0.4 %% of its cost a turn" % k,
@@ -152,11 +153,12 @@ func test_desertion_at_zero_gold() -> void:
 
 func test_the_computer_deserts_by_the_same_rule() -> void:
 	var c := _camp({ })
-	_garrison(c, 2, { swarm = 20000 })
+	c.state.factions[1].key = "humans" # a computer faction of a food economy: a faction with no upkeep never deserts (phase 8 Part 2; tests/test_bones.gd)
+	_garrison(c, 2, { recruit = 20000 })
 	c.state.factions[1].gold = 0
 	_round(c)
 	T.eq(c.state.factions[1].gold, 0, "gold stays at 0")
-	T.eq(_counts(c.state.cities[2].garrison_regiments).swarm, 19000, "5 % of 20000")
+	T.eq(_counts(c.state.cities[2].garrison_regiments).recruit, 19000, "5 % of 20000")
 
 
 func test_desertion_floor() -> void:
@@ -233,9 +235,11 @@ func test_old_save_without_farm() -> void:
 	T.ok(g.upkeep(0) > 0, "upkeep counts")
 
 
-## The Humans besiege Duskhallow (city 3). The Dead's other city holds so many troops they cannot pay.
+## The Humans besiege Duskhallow (city 3). Its owner is a food faction (a faction with no upkeep never deserts: phase 8
+## Part 2) whose other city holds so many troops it cannot pay for them.
 func _siege_of_duskhallow() -> Campaign:
 	var c := Campaign.create(1)
+	c.state.factions[1].key = "humans"
 	c.state.armies[0].cell = c.node_cell(9)
 	_garrison(c, 2, { swarm = 20000 })
 	_garrison(c, 3, { swarm = 20000 })
@@ -313,6 +317,8 @@ func test_a_doubled_army_needs_farms_or_gold() -> void:
 	for a: Dictionary in c.state.armies:
 		a.regiments = c.state.new_regiments(_doubled(_counts(a.regiments)))
 	for f in c.state.factions.size():
+		if not CampaignData.economy(c.state.factions[f].key).get("food", true):
+			continue # a faction whose economy has no food rule has no support and no upkeep (the Dead: phase 8 Part 2)
 		T.ok(c.feed(f) > c.support(f), "faction %d doubled: over the support" % f)
 		T.ok(
 			c.upkeep(f) > 0.5 * c.income(f),

@@ -197,6 +197,9 @@ working. Phase 11 adds a pad path for every control listed here.
 
 Mouse/keyboard-only controls added since:
 
+- New Campaign screen rows, phase 8 Part 1 (2026-12-15): one row per faction (Person / Computer / Absent), the hero
+  type button on a person's row, and Difficulty are mouse buttons; the pad's focus moves through them as through any
+  menu button, but no dedicated pad path was designed.
 - Formation shapes, phase 3 Task 4 (2026-11-17): F5, F6 and F7 (line, shield wall, loose; one `shape_<key>` action per `GameData.SHAPES` key,
   `Controls.shape_action`) set the shape of the selection, keyboard only. A pad path needs a shape picker (for example a radial
   menu on a button) in phase 11.
@@ -212,6 +215,8 @@ Mouse/keyboard-only controls added since:
 - Pan and zoom of a generated map, phase 6 Task 10 (2026-11-24): the wheel zooms about the pointer, a drag on empty map (left or middle button) pans. Mouse only; the pad has no pointer. What the pad keeps: moving the cursor to a place brings it into the frame (the D-pad already works on a generated map); phase 11 needs a pad zoom (shoulder buttons) and a pan (right stick) for the overview.
 - `campaign_help` (H, or the Help button): the campaign help page on the map and town screens (2026-11-16).
 - Map side panel, phase B (2026-11-16): the Assault and Sally out buttons are mouse-only panel buttons (no key, no focus); a pad path needs them reachable from the map cursor. The panel's icon rows only have tooltips (a mouse hover), which a pad cannot show.
+- Encamp, Raid and Open camp, phase 8 Part 3 Task 4 (2026-12-15): the horde's three panel buttons on the map (Encamp grows the camp, Raid takes from the foe land, Open camp opens the camp screen) are mouse-only, like Assault and Sally out beside them; phase 11 needs them reachable from the map cursor.
+- Place converts, phase 8 Part 4 Task 2 (2026-12-15): the plate on the map's side panel (own army selected or own town in focus) and in the town's garrison panel is mouse-only, like Encamp and Raid; phase 11 needs it reachable from the map cursor. The computer places its pool itself every turn (`CampaignAI.place_converts`).
 - Right-drag lines (2026-11-16): a right drag from a to b holds the selection along the line in battle and places it
   there in deployment. Right-click placement in deployment, selecting and the Start button are mouse-only too (a pad
   path needs a crosshair line: two points).
@@ -1059,3 +1064,157 @@ army is wiped out (lost if his faction has no town; his gear goes to the winning
 **Auto-resolve with heroes at level 1, no gear** (Task 3, `phase-d2-notes.md`): AUTO 22/24 (0.220), HOLDOUT 29/32
 (0.201), SIEGE 14/24 (0.230), ROSTER 5/8 (0.304), MANGONEL 3/4. Agreement holds against phase E (23/24, 29/32, 14/24,
 4/8); loss_err rose for AUTO (+0.05) and ROSTER (+0.13). Left open: which change of D2 moved it was not traced.
+
+
+## Phase 8 Part 1: the faction framework (2026-12-15)
+
+Design `docs/plans/phase-8-factions-design.md`, owner answers `docs/plans/phase-8-owner-answers.md`, plan
+`docs/plans/phase-8-part1-framework.md`, notes `docs/plans/phase-8-notes.md`.
+
+- Buildings per faction: `CampaignData.buildings_of(kind)` is the base `BUILDINGS` with `FACTION_BUILDINGS[kind]` laid
+  over it (a block replaces, a new key adds, `{ removed = true }` takes one away; cached, `clear_building_cache()`).
+  Every rule and screen reads the owner's set; the promotion building is the block with `promotes = true`. A
+  faction's difference is data, never a code branch.
+- Economy per faction: `CampaignData.ECONOMY[kind]` names the rules a faction runs (`economy(kind)`, default
+  `{ food = true }`, the Humans' gold and food). Later parts add one rule per key (bones, horde, converts).
+- Campaign setup: `Campaign.setup(seed, size, plan, difficulty)`; `plan` is one entry per faction with `kind`,
+  `controller` (`human` / `ai` / `absent`) and `hero`. Absent factions are left out of the map. The New Campaign screen
+  has a row per faction, the hero type on person rows, Difficulty, and Start only with 2 or more present and 1 or
+  more person. SAVE_VERSION 10 (`state.difficulty`); v9 saves are refused like every older one.
+- Difficulty (owner: "should not affect how much resources the AI gets, it should just be smarter"):
+  `CampaignData.AI_LEVELS` easy / normal / hard hold decision knobs only (`attack_odds`, `camp_raids`, `flank`,
+  `gather`, `defend`, `reserve`, `focus`, `fit_skills`, `retreat_hero`); no knob names gold, income, troops, sight or
+  knowledge. Normal reads the existing `AI` constants, so a Normal campaign is the same as before: seed 1 medium gave
+  the identical `CAMPAIGN` line before and after (turns 81, recruited humans 16, dead 5872, dead 1020). Easy and hard
+  differ (notes); Part 5 tunes them.
+- Measured: full selfcheck on `phase-8` 1473 passed, 0 failed, exit 0.
+
+## Phase 8 Part 2: the Dead (2026-12-15)
+
+Plan `docs/plans/phase-8-part2-dead.md`, notes `docs/plans/phase-8-notes.md`.
+
+- Bones and binding: a Ghoul regiment costs 120 bones. The Dead started with 100 bones and earned them only from
+  battles and graveyards, so a bot-played Dead faction recruited 0 men in a whole campaign. Now `START_BONES` 400 and
+  every Dead city gives `CITY_BONES` 20 a round before its graveyard (`bones_income`). Binding caps (keep 600 / 1500 /
+  2000 by level, graveyard 200 / 400 / 600) fit the 1400-man start horde with room. The Dead have no farm (they eat
+  nothing; their sieges never starve them). A refill pays bones and stays under the cap like a hire. A town that
+  changes owner loses the buildings its new owner's set lacks (`Campaign._take_city`).
+- Fear: `fear` 1.5 (the plan's first guess) flipped the `field` preset: whole Humans lines routed unhurt, and
+  `AUTO_LOSER` showed the beaten side losing 8 % fought against 70 % calculated. Measured on `field` seed 1: fear 0.5
+  still flips it, 0.25 and below give the pre-phase-8 result (Humans win). Set to 0.25 morale a second per Dead band
+  within `FEAR_RADIUS` 12 m.
+- Raising: the Rot Cantor raises within 40 m (its spell reach; at 15 m it stood behind the lines and raised nobody);
+  the Dead heroes 15 m; `RAISE_CHANCE` 0.5, at most 30 a band a battle.
+- Scripted campaigns (bot plays one faction, computer the other, 3 sizes x seeds 1-3), no SCRIPT ERROR: bot Dead
+  recruits 552 men on small (was 0), loses small 3/3, medium and large run to the turn cap; bot Humans loses small
+  3/3 too. The bot is weaker than the computer on both sides, so the win-each-way target of the plan is not met by the
+  bot; the computer Dead and computer Humans each take towns from the other on every size.
+- Auto-resolve after the Dead changes (fear 0.25): AUTO 21/24 loss_err 0.220, HOLDOUT 28/32 0.216, SIEGE 14/24 0.230,
+  ROSTER 3/8 0.244 (phase D2: 5/8 0.304), MANGONEL 3/4 0.218, AUTO_LOSER loser_err 0.507 (fought 0.190, calculated
+  0.696). Phase A had SIEGE 21/24 and LOSER 0.128: the drift is older than phase 8 and grew with it. A re-fit with
+  `tests/auto_resolve_fit.gd` that also counts fear and raising is added to Part 5 (open).
+
+## Phase 8 Part 3: the Beasts, a horde (2026-12-15)
+
+Design `docs/plans/phase-8-factions-design.md` section D; the plan Task 4 worked from is written in
+`docs/plans/phase-8-part3-beasts.md` as the code was built, notes in `docs/plans/phase-8-notes.md`. The Beasts are a
+campaign faction now (`FACTIONS.beasts.campaign = false` removed, `heroes = [brood_chief, stone_seer, howl_mother]`); the
+Cult still waits for its part. Its economy is data (`ECONOMY.beasts = { food = false, horde = true, meat = true }`), read
+by shared code; no rule branches on the faction key.
+
+**The horde (Task 1-2).** No towns: every army carries a camp (`army.camp = {level, buildings, growth, encamped,
+building}`, `Campaign.encamp`), which grows `CAMP_GROWTH` 4 a turn while encamped and levels at `CAMP_LEVELS` [0, 20, 60].
+Its buildings (`FACTION_BUILDINGS.beasts`): `den` (core, `keep` role, levels 0/300/600 cost, 0/3/4 turns), `pens` (hires
+and promotes, 150/300/500, 2/3/4), `run` (centaurs, 150/300, 2/3), `stone_pit` (200 -> 400, the rock thrower at level
+2), `totem` (armour 200/400, 3/4). Plunder: `RAID_REACH` 3 cells, `RAID_GOLD` 60, `RAID_MEAT` 40, `RAID_INCOME_CUT` 0.5, a
+beaten town burns for `BURN_SHARE` 0.4 of its worth and `BURN_MEAT` 120 and becomes a neutral ruin; `HORDE_EAT` 2 meat
+per 100 men a turn in its own land (free in foe land), `HORDE_STARVE` 0.1 of each troop type a turn with no meat (never
+its last man), `CAMP_MEAT` 60 from a beaten camp. All first guesses (design Ruling 6): the focused shots and the
+scripted campaigns below are the evidence they hold, not a balance judgement.
+
+**Sieges (Task 3).** The Horned Colossus `gate_mult` 52 breaks a level-1 gate in about a ram's time; the new rock thrower
+(`cls = siege`, `engine`, `breaks_walls`, reach 120, `dmg` 5000 on a structure, `splash = {radius = 6, dmg = 180}`, cost
+260, hired at the `stone_pit`) breaks wall sections and towers and its burst hurts every man of either side within 6 m of
+where it lands. Auto-resolve counts it like a Mangonel for walls.
+
+**The computer horde (Task 4).** `CampaignAI._horde_turn` runs when `economy(kind).horde`: each army marches at a known
+target within `HORDE_NEAR` 2 turns (in and burning a town it beats), else raids the foe land it knows, else marches for
+foe land while its meat is under `HORDE_MEAT_LOW` 80, else encamps to grow, build and hire. Fog holds: it targets and
+raids only what it has seen. **Screens:** the map's side panel gains Encamp, Raid and Open camp for an own horde army and
+a meat line in its top bar; the town screen opens on the camp (`CityScreen.open_camp`, its own buildings and recruits,
+no wall or towers); an encamped army draws tents and a totem on the 3D map, a burned town a ruin. The Encamp / Raid /
+Open camp buttons are mouse-only, listed under "Gamepad deferred to phase 11".
+
+**Review round (2026-12-15).** A horde beaten in the field has no town to fall back to: it stays on its cell with no
+moves left (`Campaign._retreat`, `_rally_node` returns -1). A ruin is not foe land: nothing to raid or eat free there,
+and its gate is not repaired. Encamping drops a standing march order, and only a step actually taken (or a battle)
+breaks the camp's stay, not an order the army has no moves for. The self-check runs one scripted campaign with the bot
+playing the Beasts (small map).
+
+**Phase 8 Part 4 Task 2 (2026-12-15): the Cult is playable.** Three Cult heroes (`pyre_marshal` first: `army_morale` 0.2 and the war cry;
+`ash_prophet`: `spell_power` 0.2, every mage of his army casts that much stronger, read in `BattleSim.spawn` on a mage's `dmg`;
+`veil_mother`: `summon_max` 1, each summoner keeps one more called troop alive, read in `_cast_summon`). `spell_power` and
+`summon_max` are two new hero effect kinds (`Heroes.EFFECT_KEYS`, `Campaign.BATTLE_BONUS_KEYS`, the computer hires for them by `AI.hire_weights` 1.5 like `army_morale`; auto-resolve does not read them, a fought battle does);
+first-guess numbers. The Cult has two rivals (The Cinder Vigil, The Hollow Litany), so a
+five-faction map holds all four kinds. The top bar shows `Converts n`; the computer places its pool first thing every turn in the
+muster town, else the first own town, so the pool stays under one regiment (`tests/test_ai_converts.gd`). The self-check plays
+one scripted campaign as the Cult (small map).
+
+**Phase 8 Part 4 Task 1 (2026-12-15): converts, first-guess numbers.** `CONVERT_SHARE` 0.15 of the beaten living men,
+`CONVERT_TOWN` village 40 / town 80 / city 140, a convert becomes a `zealot` (one full regiment at a time, a remainder
+waits in the pool). "Own land" for an army is within `RAID_REACH` cells of an own standing town (open country is no
+one's), never in foe land or a besieged town. The Cult's start (`HOME.cult`): 400 gold, keep 1, pyre yard 1, penitent
+hall 1, market 1, wall 1; garrison zealot 60, slinger 40; army zealot 120, slinger 60, pyre priest 4. Its buildings:
+pyre yard 3 levels (the barracks' role, promotes), temple 2 (the sanctum's), penitent hall 1 (the range's), martyr works
+1 (the workshop's); no stable. Their town pictures are the role's base drawing until Part 5. Eight invented captain
+names. All of it is judged by the owner playing.
+
+## Phase 8 Part 5: auto-resolve re-fit (2026-12-16)
+
+Trace. `tests/auto_resolve_check.gd` got `--only=field` (the 40 field matchups, about 6 min for 8 shards instead of 25).
+Fought the field matchups at `f661cea` (the commit before phase 8 Part 2 Task 2, `ed82dc7`) and at the branch: the fought
+loser's loss share fell from 0.52 to 0.18 (mean over 32 field matchups x 3 seeds). The cause is the Dead's fear (0.25 morale
+a second off each foe band near): the beaten living army routs early and flees alive, and `BattleSim.result` counts a fled
+man as a survivor. So `AUTO_LOSER` 0.507 was calculated 0.696 (keep 0.35) against fought 0.190: not a bug in
+`AutoResolve`, a truth it did not know. The fought winners also changed: Dead armies now beat Humans 3 times their size in the
+field (matchups 2, 5), which the calculation gave to the Humans. SIEGE did NOT move in Part 2: its 21/24 -> 14/24 is the
+battle pace (2026-11-22, see "Battle pace"), as the phase 6 and 7 plans already note. Not traced commit by commit (the
+brief's 15 min per commit); the siege shards are the 15 to 25 min part.
+
+Changes. `AutoResolve.side_strength` divides a field side's hit points by `1 + AUTO_FEAR x (the foe's mean fear) x (its own
+share of men who can feel fear)` (`_fear_of`, `_fearful_share`, `GameData.fear_immune`; read from unit data, no faction key;
+no fear in a siege). `AUTO_FEAR` 16 (plateau 12 to 24 on the fought shards). `AUTO_ROUT_KEEP` 0.35 -> 0.85 (fought loser loss
+0.19; 0.9 has the lowest mean error, 0.85 keeps the mean). Raising: `AUTO_RAISE_SHARE` 0.3 NOT checked, the saved fights hold
+no raised counts (open).
+
+| line | before (Part 2) | after |
+|---|---|---|
+| AUTO | 21/24 (0.220) | 23/24 (0.182) |
+| AUTO_HOLDOUT | 28/32 (0.216) | 29/32 (0.171) |
+| AUTO_SIEGE | 14/24 (0.230) | 14/24 (0.230), UNCHANGED, target 18 missed |
+| AUTO_ROSTER | 3/8 (0.244) | 5/8 (0.160) |
+| AUTO_MANGONEL | 3/4 (0.218) | 3/4 |
+| AUTO_LOSER | 0.507 | 0.122 |
+
+SIEGE is not fixed. A grid of 144 siege knob sets (rng 3 to 8, cav, gate, tower, wall weights) reaches SIEGE 18 to 20/24 only
+with gate and tower weight 0, and then AUTO_HOLDOUT drops to 23 to 24/32 (target 28): the main-mix sieges want towers and the
+gate to count for nothing, the 300-troop held-out sieges want them. The fought attackers win most sieges at 2 times the garrison
+and the calculation says the defenders; a structural term (the attackers' ladders and the defenders' wall time, the towers' real
+damage over a siege) is needed, not another weight. Left at the phase D2 knobs. Open for the owner or a stronger tier.
+
+## Phase 8 Part 5: town kits and the smarter computer (2026-12-16)
+
+- **Town kits** (Task 1, `474ab41`): `tools/blender/city.py --style dead|beasts|cult` writes `assets/models/city/<style>/`,
+  every piece within 5 % of the Humans' size so collision and sieges do not change; `buildings.py --style` writes the
+  faction pictures (`assets/ui/buildings/<style>/` for shared buildings). The Dead and Cult keep the Humans' outlines in
+  their own materials; the Beasts' wall, tower, house and keep are new shapes (palisade, log tower, hide tent, long hall).
+- **Towns in their owner's style** (Task 2): `GameData.FACTIONS[k].town_style`, `GameData.town_style(kind)` ("" = base:
+  the Humans, a neutral town, a ruin). Used by `CityView` (siege), `MapView.set_towns` (`style`, redrawn on owner change)
+  and `CityScreen.picture` (style picture first, base fallback). The map's town keeps drew white before (no material for
+  the kit's vertex colours): fixed with `MapView._town_material`.
+- **Hard** (Task 3): new knobs in `CampaignData.AI_LEVELS` (`weak_bias`, `flank_engaged`, `clump`, `ability_bands`,
+  `patient`; `GameData.AI_ABILITY_NEAR` 30 m); Easy and Normal unchanged (Normal's scripted campaign line identical).
+  Hard beats Normal 7/10 in the mirror (`tests/test_hard_ai.gd`; 29/40 over 20 seeds). `patient` wins it. With `focus`
+  the ranged bands no longer join the shared melee target (it lost the mirror 8/20 against 10/20): owner to judge.
+- **Self-checks** (owner 2026-12-16): one full self-check per merged part, not per task branch.
+

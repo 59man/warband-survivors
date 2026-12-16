@@ -36,6 +36,7 @@ var martyr := false # a Zealot-line troop: an ember_mend heal takes its share fr
 var engine := false # a siege engine (GameData.UNITS engine): hits only structures, not fighting, no morale, never healed
 var gate_mult := 1.0 # x its damage on a structure (GameData.UNITS gate_mult: a sapper's blow on a gate; Combat.hit_multiplier)
 var ranged_in := 1.0 # arrow damage it takes (GameData.UNITS ranged_in: an engine's roof, a gate's planks; Combat.hit_multiplier)
+var splash := { } # a shot that bursts: { radius, dmg } hurts every man of either side within radius of the landing point, wall-top men included (BattleSim._splash; the Rock Thrower)
 var structure := false # a gate: never moves or thinks, not a troop (GameData.UNITS.gate)
 var on_wall := false # on a wall-top: GameData.WALL_TOP mods; a defender's is in a band of its own (BattleSim._wall_band)
 var stair := 0.0 # seconds left on the stairs of door `door` (BattleSim._start_stair); 0 when not on them
@@ -80,6 +81,7 @@ var routed := false # its band broke (BattleSim._break_band): running, no target
 var fled := false # reached the arena edge while routed: left the field, dead = true for every loop, a survivor in the result
 var flee_dir := Vector2.LEFT # where a routed unit runs, set when it thinks
 var mode: BattleSim.Mode = BattleSim.Mode.FREE # set when the unit thinks
+var raised := false # phase 8 Part 2: a man raised in this battle (BattleSim._spawn_raised); counted in BattleResult.raised
 
 
 ## Recomputes the cached multipliers from `fx` (call after it changed).
@@ -128,6 +130,7 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.engine = d.get("engine", false)
 	u.gate_mult = d.get("gate_mult", 1.0)
 	u.ranged_in = d.get("ranged_in", 1.0)
+	u.splash = d.get("splash", { })
 	u.armour = d.get("armour", 0)
 	u.pierce = d.get("pierce", 0)
 	u.slot = pos

@@ -16,6 +16,12 @@ static func take_turn(c: Campaign, faction: int) -> void:
 	for a: Dictionary in c.state.armies:
 		if a.faction == faction:
 			equip(c, a.id) # a person equips in the army panel (Task 7); the computer swaps its pack in at once
+	if c.is_horde(faction): # a horde holds no towns: it grows its army's camp, raids foe land and burns what it beats
+		if not c.state.pending_battle.is_empty():
+			return
+		_horde_turn(c, faction)
+		return
+	place_converts(c, faction)
 	economy(c, faction)
 	_sally(c, faction)
 	if not c.state.pending_battle.is_empty():
@@ -45,6 +51,117 @@ static func take_turn(c: Campaign, faction: int) -> void:
 	_sortie(c, faction)
 
 
+# ---- the horde (phase 8 Part 3 Task 4, a faction whose economy has the `horde` switch) ----
+
+
+## A horde faction's turn: no cities to build or hire in, so every army decides for itself (encamp to grow, build and hire;
+## march at a known target; raid foe land; burn what it beats). Reads CampaignData.economy(kind).horde, never the faction key.
+static func _horde_turn(c: Campaign, faction: int) -> void:
+	var stormed: Array[int] = [] # foe towns assaulted this turn
+	for a: Dictionary in c.state.armies.duplicate():
+		if not c.state.pending_battle.is_empty():
+			return
+		if a.faction != faction or c.army_index(a.id) < 0:
+			continue
+		equip(c, a.id) # a camp chief equips in the army panel (Task 7); the computer swaps its pack in at once
+		var besieged := c.besieged_city(a.id)
+		if besieged >= 0:
+			_besiege(c, a.id, besieged, stormed) # a horde storms a town it can (the win burns it: Campaign._burn)
+			if not c.state.pending_battle.is_empty():
+				return
+			continue
+		_horde_order(c, faction, a.id, a)
+
+
+## One horde army's order: raid when it stands in foe land it knows; feed (march for foe land) when its meat runs low;
+## march at a target near enough; else encamp to grow, build and hire. A far target is left until the camp has nothing
+## more to raise (nothing affordable to build or hire).
+static func _horde_order(c: Campaign, faction: int, id: int, a: Dictionary) -> void:
+	var target := _best_dest(c, faction, a.cell, Regiments.counts(a.regiments), a.hero)
+	if target != Campaign.NO_CELL and _turns(c, faction, a.cell, target) <= CampaignData.HORDE_NEAR:
+		a.target = target
+		c.move_army(id, target) # in reach: march at it (a town it beats is burned on the way in)
+		return
+	if _horde_raid(c, faction, a):
+		return # standing in foe land of a town it knows: take its gold and meat
+	if c.meat(faction) < CampaignData.HORDE_MEAT_LOW: # feed: get to foe land, where the horde eats free and raids
+		_move_or_explore(c, id, a, target)
+		return
+	c.encamp(id)
+	var did := _horde_build(c, faction, a)
+	did = _horde_recruit(c, faction, a) or did
+	if did or _camp_wants(c, faction, a) or not a.camp.get("building", { }).is_empty():
+		return # the camp stays planted: a building is going up, or there is one to start or a recruit to buy
+	_move_or_explore(c, id, a, target)
+
+
+## Sends army `id` at `target` (a cell) when there is one, else explores; used when a horde marches out of its camp.
+static func _move_or_explore(c: Campaign, id: int, a: Dictionary, target: Vector2i) -> void:
+	if target != Campaign.NO_CELL:
+		a.target = target
+		c.move_army(id, target)
+		return
+	var cell := explore(c, a)
+	a.target = cell
+	if cell != Campaign.NO_CELL:
+		c.move_army(id, cell)
+
+
+## Whether the horde army `a` raids now: it must stand in foe land of a town it has seen (Campaign.in_foe_land, which the
+## turn's sight fills in) and a raid must happen. Fog: a town the faction has never seen is no raid target.
+static func _horde_raid(c: Campaign, faction: int, a: Dictionary) -> bool:
+	if not c.in_foe_land(a.id) or _known_foe_town_near(c, faction, a.cell) < 0:
+		return false
+	return not c.raid(a.id).is_empty()
+
+
+## The first foe town the faction knows within CampaignData.RAID_REACH cells of `cell`, -1 when none: the AI's raid
+## target, read through the fog (Campaign.known_city), never off the true map.
+static func _known_foe_town_near(c: Campaign, faction: int, cell: Vector2i) -> int:
+	for i in c.state.cities.size():
+		var ct: Dictionary = c.state.cities[i]
+		if ct.owner == faction or c.known_city(faction, i).is_empty():
+			continue
+		if Campaign._cheb(cell, ct.cell) <= CampaignData.RAID_REACH:
+			return i
+	return -1
+
+
+## Starts one building the camp wants (its own set by need, _wanted, then its core as the camp grows). Returns whether one
+## was started. One at a time: a camp under construction can start nothing else.
+static func _horde_build(c: Campaign, faction: int, a: Dictionary) -> bool:
+	for key: String in _wanted(c, faction):
+		if c.start_build_camp(a.id, key):
+			return true
+	var core := CampaignData.camp_core(c.faction_kind(faction))
+	return core != "" and c.start_build_camp(a.id, core)
+
+
+## Hires one regiment of any troop the camp may raise (its whole recruit list, first tier first). Returns whether it hired.
+static func _horde_recruit(c: Campaign, faction: int, a: Dictionary) -> bool:
+	for tier: Array in GameData.FACTIONS[c.faction_kind(faction)].recruits:
+		for k: String in tier:
+			if c.recruit_camp(a.id, k):
+				return true
+	return false
+
+
+## Whether the camp has anything more to raise right now: a building it can start or a troop it can hire. False when it can
+## neither build nor hire (the horde marches out to raid for gold and foe land).
+static func _camp_wants(c: Campaign, faction: int, a: Dictionary) -> bool:
+	for key: String in _wanted(c, faction):
+		if c.can_build_camp(a.id, key) == "":
+			return true
+	var core := CampaignData.camp_core(c.faction_kind(faction))
+	if core != "" and c.can_build_camp(a.id, core) == "":
+		return true
+	for tier: Array in GameData.FACTIONS[c.faction_kind(faction)].recruits:
+		for k: String in tier:
+			if c.can_recruit_camp(a.id, k) == "":
+				return true
+	return false
+
+
 ## Phase D Part 2 Task 5: the skill a computer hero picks on a level-up: of the skills on offer (Campaign.level_offer)
 ## the one the hero type's `skill_weights` gives the highest weight to (an equal weight keeps the offer's order); "" when
 ## it has no level pending.
@@ -54,20 +171,40 @@ static func pick_skill(c: Campaign, army: int) -> String:
 	if offer.is_empty() or i < 0:
 		return ""
 	var weights: Dictionary = GameData.UNITS[c.state.armies[i].hero].get("skill_weights", { })
+	var fit: bool = bool(CampaignData.ai_level(c.state).get("fit_skills", false))
 	var best := offer[0]
-	var best_w := _weight(weights, best)
+	var best_w := _skill_weight(weights, best, fit)
 	for key: String in offer:
-		var w := _weight(weights, key)
+		var w := _skill_weight(weights, key, fit)
 		if w > best_w:
 			best = key
 			best_w = w
 	return best
 
 
+## A skill's weight on offer: the hero type's own `skill_weights` (fit_skills off), or that plus what the army values of
+## its effect (`_fit_worth`, the AI's hire_weights), so the pick fits the army and not only the hero type.
+static func _skill_weight(weights: Dictionary, key: String, fit: bool) -> float:
+	var w := _weight(weights, key)
+	if not fit:
+		return w
+	return w + _fit_worth(GameData.HERO_SKILLS[key].get("effect", { }))
+
+
 ## The weight a skill `key` carries for a hero type (`skill_weights`, -1 when the type does not list it: a skill it does
 ## not want is picked only when nothing else is offered).
 static func _weight(weights: Dictionary, key: String) -> float:
 	return float(weights.get(key, -1.0))
+
+
+## What an effect block is worth to the computer's army (phase 8 Part 1 Task 3, fit_skills): the sum of the army effect
+## kinds it grants times AI.hire_weights, the same scale the hero hire uses; an `ability` (a string) counts nothing.
+static func _fit_worth(effect: Dictionary) -> float:
+	var worth := 0.0
+	for k: String in effect:
+		if effect[k] is float or effect[k] is int:
+			worth += float(CampaignData.AI.hire_weights.get(k, 0.0)) * absf(float(effect[k]))
+	return worth
 
 
 ## Phase D Part 2 Task 5: the hero type a computer faction raises from `city`'s offer (Campaign.hire_offer), so the type
@@ -99,15 +236,24 @@ static func equip(c: Campaign, army: int) -> void:
 	var rec: Dictionary = c.state.armies[i].get("champion", { })
 	if rec.is_empty():
 		return
+	var fit: bool = bool(CampaignData.ai_level(c.state).get("fit_skills", false))
 	var pack: Array = rec.get("pack", [])
 	for item: String in pack.duplicate():
 		var slot: String = GameData.ITEMS[item].slot
 		var worn: String = rec.gear.get(slot, "")
-		if worn == "" or int(GameData.ITEMS[item].value) > int(GameData.ITEMS[worn].value):
+		if worn == "" or _item_worth(item, fit) > _item_worth(worn, fit):
 			rec.pack.erase(item)
 			if worn != "":
 				rec.pack.append(worn)
 			rec.gear[slot] = item
+
+
+## What an item is worth to the computer (fit_skills off: its `value`). With fit_skills the army's needs decide: the item's
+## effect kinds (`_fit_worth`) come first, its `value` only breaking a tie (so gear with no effect is never worn).
+static func _item_worth(item: String, fit: bool) -> float:
+	if not fit:
+		return float(GameData.ITEMS[item].value)
+	return _fit_worth(GameData.ITEMS[item].get("effect", { })) * 100.0 + float(GameData.ITEMS[item].value)
 
 
 ## The order for one army this turn: answer a foe besieging an own city (attack it), else defend a threatened city or
@@ -116,7 +262,7 @@ static func equip(c: Campaign, army: int) -> void:
 ## knows).
 static func _order(c: Campaign, id: int, a: Dictionary, guard: int) -> void:
 	var foe := _relief(c, a.faction)
-	if foe >= 0 and id != guard:
+	if foe >= 0 and id != guard and not _holds_back(c, a, foe):
 		a.target_army = foe
 		c.attack_army(id, foe)
 		return
@@ -174,6 +320,20 @@ static func _relief(c: Campaign, faction: int) -> int:
 	return -1
 
 
+## A converts faction's pool (CampaignData.economy(kind).converts) is placed first every turn, before it builds and hires:
+## into the muster town's garrison, else the first own town that is not under siege. Only a remainder under one regiment
+## stays in the pool, so it never grows past one army's worth (phase 8 Part 4 Task 2, Review Focus 5).
+static func place_converts(c: Campaign, faction: int) -> void:
+	if not CampaignData.economy(c.faction_kind(faction)).get("converts", false) or c.converts_of(faction) <= 0:
+		return
+	var at: Array[int] = [muster(c, faction)]
+	for i in c.state.cities.size():
+		at.append(i)
+	for i in at:
+		if i >= 0 and c.state.cities[i].owner == faction and c.place_converts({ city = i }, c.converts_of(faction)) > 0:
+			return
+
+
 ## Builds and hires with the gold, in this order: the captain's price stays back while an army may still be raised, the
 ## buildings it needs are started (`build`), the gold for the next one it cannot pay yet is held back, regiments that fit
 ## into one are merged (`merge_regiments`), the rest hires whole regiments (a regiment is saved for: the gold stays until
@@ -200,6 +360,15 @@ static func _plan(c: Campaign, a: Dictionary) -> Vector2i:
 	var to := _defend(c, a)
 	if to >= 0:
 		return c.state.cities[to].cell
+	var ai: Dictionary = CampaignData.ai_level(c.state)
+	if ai.get("defend", false): # hard: an army turns home for a town a known foe can reach next turn
+		var home := _home_threat(c, a)
+		if home >= 0:
+			return c.state.cities[home].cell
+	if ai.get("gather", false): # hard: wait for a second army before a target stronger than one alone
+		var gather := _gather(c, a)
+		if gather != Campaign.NO_CELL:
+			return gather
 	return _best_dest(c, a.faction, a.cell, Regiments.counts(a.regiments), a.hero)
 
 
@@ -409,9 +578,14 @@ static func _city_target(
 	if steps < 0 or _in_the_way(c, faction, way):
 		return 0.0
 	var odds := sortie_odds(c, faction, units, i, hero)
-	if odds < ai.attack_odds:
+	var level := CampaignData.ai_level(c.state)
+	if odds < float(level.attack_odds):
 		return 0.0
-	return ai.city_value[known.get("size", ct.size)] * minf(odds, ai.odds_cap) / pow(1.0 + steps, ai.step_power)
+	var worth := minf(odds, ai.odds_cap)
+	var bias := float(level.get("weak_bias", 0.0))
+	if bias > 0.0: # hard: the weakest seen town counts for more (odds ^ (1 + bias)); 0 leaves today's score
+		worth = pow(worth, 1.0 + bias)
+	return ai.city_value[known.get("size", ct.size)] * worth / pow(1.0 + steps, ai.step_power)
 
 
 ## The camp `faction`'s army (units, hero) at `from` should attack, -1 when none (phase D Part 2 Task 5): of the camps it
@@ -442,6 +616,8 @@ static func _camp_target(
 	i: int,
 ) -> float:
 	var ai: Dictionary = CampaignData.AI
+	if not CampaignData.ai_level(c.state).get("camp_raids", true):
+		return 0.0 # easy: it does not raid camps
 	var known := c.known_camp(faction, i)
 	if known.is_empty():
 		return 0.0 # never seen: not a target
@@ -449,7 +625,7 @@ static func _camp_target(
 	if steps < 0:
 		return 0.0
 	var odds := camp_odds(c, faction, units, hero, known)
-	if odds < ai.attack_odds:
+	if odds < float(CampaignData.ai_level(c.state).attack_odds):
 		return 0.0
 	var worth := 0.0
 	for kind: String in known.get("loot_kinds", []):
@@ -508,6 +684,92 @@ static func _defend(c: Campaign, a: Dictionary) -> int:
 			best = ci
 			best_steps = steps
 	return best
+
+
+## Phase 8 Part 1 Task 3 (AI_LEVELS.defend): the own city nearest the army that a known foe army can reach next turn
+## (_threat_soon), whether or not the army can arrive in time, -1 when none. Where _defend is a race the army might win,
+## this is the hard computer's plain "get home": it moves even arriving a turn late.
+static func _home_threat(c: Campaign, a: Dictionary) -> int:
+	var best := -1
+	var best_steps := 1 << 30
+	for ci in c.state.cities.size():
+		if c.state.cities[ci].owner != a.faction or not _threat_soon(c, ci, a.faction):
+			continue
+		var steps := _turns(c, a.faction, a.cell, c.state.cities[ci].cell)
+		if steps >= 0 and steps < best_steps:
+			best = ci
+			best_steps = steps
+	return best
+
+
+## Whether a foe army `faction` knows (sees now or remembers) can reach city `city` next turn (one turn of march or
+## less, _turns).
+static func _threat_soon(c: Campaign, city: int, faction: int) -> bool:
+	for a: Dictionary in c.state.armies:
+		if a.faction == faction:
+			continue
+		var seen := _known_army(c, faction, a)
+		if seen.is_empty():
+			continue
+		var steps := _turns(c, faction, seen.cell, c.state.cities[city].cell)
+		if steps >= 0 and steps <= 1:
+			return true
+	return false
+
+
+## Phase 8 Part 1 Task 3 (AI_LEVELS.gather): the cell of the faction's other army to gather on, NO_CELL when there is no
+## such need or no other army. A need is a known foe town this army alone would lose against (odds under 1) but two of
+## its armies together could take (CampaignData.AI.attack_odds): it waits for the second army instead of attacking alone.
+static func _gather(c: Campaign, a: Dictionary) -> Vector2i:
+	var partner := -1
+	for b: Dictionary in c.state.armies:
+		if b.faction == a.faction and b.id != a.id:
+			partner = b.id
+			break
+	if partner < 0 or c.state.armies[c.army_index(partner)].cell == a.cell: # gathered already: the pair attacks
+		return Campaign.NO_CELL
+	var mine := Regiments.counts(a.regiments)
+	var both := _pool(c, [a.id, partner])
+	for i in c.state.cities.size():
+		if c.state.cities[i].owner == a.faction or c.known_city(a.faction, i).is_empty():
+			continue
+		var alone := sortie_odds(c, a.faction, mine, i, a.hero)
+		var together := sortie_odds(c, a.faction, both, i, _hero(c, [a.id, partner]))
+		if alone < 1.0 and together >= float(CampaignData.AI.attack_odds):
+			return c.state.armies[c.army_index(partner)].cell
+	return Campaign.NO_CELL
+
+
+## Phase 8 Part 1 Task 3 (AI_LEVELS.retreat_hero): whether the army holds its champion back from a relief attack on foe
+## army `foe`. At `retreat_hero` a hero of level RETREAT_HERO_LEVEL or higher refuses an attack whose odds are under the
+## level's floor, so the army keeps its level rather than trading it away cheaply. False when the knob is 0 (normal).
+static func _holds_back(c: Campaign, a: Dictionary, foe: int) -> bool:
+	var floor := float(CampaignData.ai_level(c.state).get("retreat_hero", 0.0))
+	if floor <= 0.0:
+		return false
+	var rec: Dictionary = a.get("champion", { })
+	if rec.is_empty() or int(rec.get("level", 1)) < RETREAT_HERO_LEVEL:
+		return false
+	var seen := _known_army(c, a.faction, c.state.armies[c.army_index(foe)])
+	if seen.is_empty():
+		return false
+	return _army_odds(c, a, seen) < floor
+
+
+## The level a hero must reach before it counts as worth keeping (AI_LEVELS.retreat_hero).
+const RETREAT_HERO_LEVEL := 3
+
+
+## Odds of army `a` beating a foe army as `seen` (a known_army record: units, hero, armour): its strength over the foe's,
+## each with its own smithy's armour (AutoResolve.side_strength, as sortie_odds and camp_odds). Fog: the foe only as seen.
+static func _army_odds(c: Campaign, a: Dictionary, seen: Dictionary) -> float:
+	var st := BattleSetup.new()
+	st.sides = [
+		{ units = Regiments.counts(a.regiments), hero = a.hero, smithy = c.armour(a.faction) },
+		{ units = seen.get("units", { }), hero = seen.get("hero", ""), smithy = int(seen.get("armour", 0)) },
+	]
+	var other := AutoResolve.side_strength(st, 1)
+	return INF if other <= 0.0 else AutoResolve.side_strength(st, 0) / other
 
 
 ## A besieging army: lifts the siege when the besiegers are worn down, else storms when it can (ladders, or Chargers)
@@ -627,7 +889,7 @@ static func build(c: Campaign, faction: int, keep := 0) -> int:
 			if c.can_build(ci, want) not in ["", "Not enough gold"]:
 				continue
 			var cost: int = CampaignData \
-					.BUILDINGS[want] \
+					.building(c.state.factions[faction].key, want) \
 					.levels[c.state.cities[ci].buildings.get(want, 0)] \
 					.cost
 			if c.state.factions[faction].gold - cost >= batch + keep + saved:
@@ -638,9 +900,9 @@ static func build(c: Campaign, faction: int, keep := 0) -> int:
 
 
 ## The building keys in order of need, read from the data: those that hire a troop of the faction, then those with an
-## `income` list, a `support` list (farms), an `armour` list (smithy), a `gate_hp` list (wall); the farms go before the
-## market once the troops weigh `AI.farm_near` of the support (a village has only three places). _needed says per city
-## whether one is wanted now.
+## `income` list, a `bones_income` list (a graveyard: the Dead's own income), a `support` list (farms), an `armour` list
+## (smithy), a `gate_hp` list (wall); the farms go before the market once the troops weigh `AI.farm_near` of the support
+## (a village has only three places). _needed says per city whether one is wanted now.
 static func _wanted(c: Campaign, faction: int) -> Array[String]:
 	var keys: Array[String] = []
 	for tier: Array in GameData.FACTIONS[c.state.factions[faction].key].recruits:
@@ -648,12 +910,13 @@ static func _wanted(c: Campaign, faction: int) -> Array[String]:
 			var b: String = GameData.UNITS[k].get("recruit", { }).get("building", "")
 			if b != "" and b not in keys:
 				keys.append(b)
-	var fields: Array[String] = ["income", "support", "armour", "gate_hp"]
+	var fields: Array[String] = ["income", "bones_income", "support", "armour", "gate_hp"]
 	if _near_support(c, faction):
-		fields = ["support", "income", "armour", "gate_hp"]
+		fields = ["support", "income", "bones_income", "armour", "gate_hp"]
+	var set := CampaignData.buildings_of(c.state.factions[faction].key)
 	for field: String in fields:
-		for key: String in CampaignData.BUILDINGS:
-			if CampaignData.BUILDINGS[key].has(field) and key not in keys:
+		for key: String in set:
+			if set[key].has(field) and key not in keys:
 				keys.append(key)
 	return keys
 
@@ -661,10 +924,13 @@ static func _wanted(c: Campaign, faction: int) -> Array[String]:
 ## Whether the faction wants (the next level of) building `key` in city `ci` now. A building that hires, and a wall: only
 ## in the muster city (it hires there and its troops stand there; muster), or anywhere while the faction has no muster
 ## (no barracks left: it must be able to build one again), a building that hires up to the level its
-## troops need. A farm: once the troops weigh `AI.farm_near` of the support, one at a time. A smithy: while its
+## troops need. A farm: once the troops weigh `AI.farm_near` of the support, one at a time. A graveyard: one at a time
+## (its bones pay for the troops and it binds more). A smithy: while its
 ## armour beats the faction's best (the armour is faction-wide), one at a time. Everything else (market, wall): always.
 static func _needed(c: Campaign, faction: int, ci: int, key: String) -> bool:
-	var b: Dictionary = CampaignData.BUILDINGS[key]
+	var b: Dictionary = CampaignData.building(c.state.factions[faction].key, key)
+	if b.is_empty(): # not in this faction's set (the Dead have no farm)
+		return false
 	var level: int = c.state.cities[ci].buildings.get(key, 0)
 	var hired := _hired_level(c, faction, key)
 	var m := muster(c, faction)
@@ -672,7 +938,7 @@ static func _needed(c: Campaign, faction: int, ci: int, key: String) -> bool:
 		return false
 	if hired > 0:
 		return level < hired
-	if b.has("support") or b.has("armour"):
+	if b.has("support") or b.has("armour") or b.has("bones_income"):
 		for ct: Dictionary in c.state.cities:
 			if ct.owner == faction and ct.building.get("key", "") == key:
 				return false
@@ -683,8 +949,11 @@ static func _needed(c: Campaign, faction: int, ci: int, key: String) -> bool:
 	return true
 
 
-## The faction's troops weigh AI.farm_near of its support or more.
+## The faction's troops weigh AI.farm_near of its support or more. A faction whose economy has no food rule never wants a
+## farm: its troops are fed by something else (the Dead's bones, phase 8 Part 2).
 static func _near_support(c: Campaign, faction: int) -> bool:
+	if not CampaignData.economy(c.faction_kind(faction)).get("food", true):
+		return false
 	return c.feed(faction) >= CampaignData.AI.farm_near * c.support(faction)
 
 
@@ -697,8 +966,8 @@ static func _hired_level(c: Campaign, faction: int, key: String) -> int:
 			var need: Dictionary = GameData.UNITS[k].get("recruit", { })
 			if need.get("building", "") == key:
 				level = maxi(level, need.level)
-			if key == "barracks" and not GameData.UNITS[k].get("next", []).is_empty():
-				level = maxi(level, 2) # the first promotion (Campaign.promote: tier t needs barracks t); level 3 is not chased
+			if key == CampaignData.promotes_key(c.state.factions[faction].key) and not GameData.UNITS[k].get("next", []).is_empty():
+				level = maxi(level, 2) # the first promotion (Campaign.promote: tier t needs the promoting building t); level 3 is not chased
 	return level
 
 
@@ -768,11 +1037,16 @@ static func _recruit_in(c: Campaign, faction: int, keep: int, cities: Array, nex
 				var n: int = next.get(ci, 0)
 				next[ci] = n + 1
 				var key := keys[n % keys.size()]
-				var price: int = GameData.UNITS[key].cost * Regiments.size_of(key)
+				var size := Regiments.size_of(key)
+				var price: int = GameData.UNITS[key].cost * size
+				var bones: int = c.bone_price(key, size)
 				if (
 					c.state.factions[faction].gold - price >= keep
+					and c.bones(faction) - bones >= 0
 					and not _capped(c, faction, ci, key)
-					and _affordable_upkeep(c, faction, key) and c.recruit(ci, key)
+					and _affordable_upkeep(c, faction, key)
+					and c.can_recruit(ci, key) == "" # the buildings, the binding cap and the gold: the rest is held back above
+					and c.recruit(ci, key)
 				):
 					bought = true
 					break
@@ -827,19 +1101,22 @@ static func _thinnest(c: Campaign, faction: int, city: int, key: String) -> Stri
 	var best := ""
 	var fewest := 1 << 30
 	var all := c.troops(faction)
+	var promotes := CampaignData.promotes_key(c.state.factions[faction].key)
 	for to: String in GameData.UNITS[key].get("next", []):
-		if c.state.cities[city].buildings.get("barracks", 0) >= GameData.UNITS[to].tier and all.get(to, 0) < fewest:
+		if c.state.cities[city].buildings.get(promotes, 0) >= GameData.UNITS[to].tier and all.get(to, 0) < fewest:
 			best = to
 			fewest = all.get(to, 0)
 	return best
 
 
-## The troops a city may hire: first entry three times, then every other unlocked entry once.
+## The troops a city may hire: first entry three times, then every other unlocked entry once. A reason that is about the
+## price (gold, a bones faction's bones) or its binding cap keeps the key in the cycle: the per-batch check refuses it
+## while it cannot be paid, and the AI hires it again once it can.
 static func _cycle(c: Campaign, city: int) -> Array[String]:
 	var keys: Array[String] = []
 	for tier: Array in GameData.FACTIONS[c.state.factions[c.state.cities[city].owner].key].recruits:
 		for k: String in tier:
-			if c.can_recruit(city, k) in ["", "Not enough gold"]: # the buildings allow it (gold is checked per batch)
+			if c.can_recruit(city, k) in ["", "Not enough gold", "Not enough bones", "Binding full"]:
 				keys.append(k)
 	if not keys.is_empty():
 		keys.insert(0, keys[0])
@@ -930,7 +1207,7 @@ static func sortie_odds(
 	var wall: int = known.get("wall", 0)
 	if wall > 0 and known.owner >= 0:
 		st.gate = { hp = known.get("gate_hp", ct.gate_hp) }
-		st.towers.resize(CampaignData.BUILDINGS.towers.count[known.get("towers", 0)])
+		st.towers.resize(CampaignData.buildings_of(c.state.factions[known.owner].key).towers.count[known.get("towers", 0)])
 		st.ladder_spots.resize(CityLayouts.BY_SIZE[known.size].ladders.size())
 		if c.siege_of(city).get("faction", -1) == faction: # already besieging: its ladders count
 			st.ladders = c.ladders(city)
@@ -1054,9 +1331,10 @@ static func _idle_army(c: Campaign, city: int) -> int:
 static func muster(c: Campaign, faction: int) -> int:
 	var best := -1
 	var most := -1
+	var promotes := CampaignData.promotes_key(c.state.factions[faction].key)
 	for i in c.state.cities.size():
 		var ct: Dictionary = c.state.cities[i]
-		if ct.owner == faction and ct.buildings.get("barracks", 0) >= 1 and Regiments.men(ct.garrison_regiments) > most:
+		if ct.owner == faction and ct.buildings.get(promotes, 0) >= 1 and Regiments.men(ct.garrison_regiments) > most:
 			best = i
 			most = Regiments.men(ct.garrison_regiments)
 	return best

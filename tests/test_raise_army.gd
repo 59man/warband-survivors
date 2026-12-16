@@ -10,6 +10,7 @@ const DIR := "user://test_raise_saves"
 
 var tree: SceneTree
 var vp: SubViewport
+var _dead := { } # the Dead's own building blocks in the data, put back in teardown (phase 8 Part 2 Task 1)
 
 
 func needs_tree() -> bool:
@@ -22,10 +23,14 @@ func setup() -> void:
 	vp.size = Vector2i(1280, 800)
 	tree.root.add_child(vp)
 	DirAccess.make_dir_recursive_absolute(DIR)
+	# The Dead's binding cap is far under this file's old fixtures (garrisons of hundreds of men): the cases here are
+	# about captains and sorties, so it is lifted (tests/test_bones.gd tests the cap itself).
+	_dead = T.wide_binding()
 
 
 func teardown() -> void:
 	vp.free()
+	T.restore_binding("dead", _dead)
 
 
 func _rich(c: Campaign) -> Campaign:
@@ -215,7 +220,7 @@ func test_hero_only_army_stays_in_siege() -> void:
 ## Phase D Task 2: SaveGame refuses every file from before the living map (version < SAVE_VERSION), so the old-shape
 ## defaults are checked through CampaignState.from_dict; a written older file is still refused.
 func test_old_save_shape_gets_a_champion() -> void:
-	T.eq(CampaignData.SAVE_VERSION, 9, "raised for the leader field, the building places, regiments, the living map, then the champion")
+	T.eq(CampaignData.SAVE_VERSION, 10, "raised for the leader field, the building places, regiments, the living map, the champion, then the difficulty")
 	T.eq(CampaignData.SAVE_OLDEST, 3, "phase C saves are the oldest shape from_dict still fills")
 	var c := Campaign.create(1)
 	c.state.cities[0].buildings.market = 2
@@ -244,6 +249,7 @@ func test_computer_pays_for_its_sortie() -> void:
 	for i in [2, 3]: # everything built: nothing to save for, so the rest is hired
 		c.state.cities[i].buildings = { keep = 2, barracks = 2, range = 1, stable = 2, market = 2, smithy = 2, wall = 2 }
 	c.state.cities[2].buildings.merge({ sanctum = 2, workshop = 1 }) # the muster city's hiring buildings (phase 7), a city of seven places
+	c.state.factions[1].bones = 100000 # the Dead's own coin beside gold (phase 8 Part 2 Task 1): the rest of the gold hires
 	c.state.turn = CampaignData.AI.first_attack_turn
 	_reveal(c, 1) # the sortie needs a town to go at (see _reveal)
 	var batch: int = GameData.UNITS.swarm.cost * Regiments.size_of("swarm") # the Dead's cheapest whole regiment

@@ -1,6 +1,7 @@
 extends RefCounted
-## The new campaign screen: its settings step within the size's ranges, the preview follows them, Start's campaign has what was
-## chosen and no widget leaves the 1280x800 screen.
+## The new campaign screen (phase 8 Part 1 Task 2): the size, one row a campaign faction (Person / Computer / Absent,
+## the person's rows stepping the faction's starting hero types), the difficulty, the preview and legend of the present
+## factions; Start's campaign carries the choices and no widget leaves the 1280x800 screen.
 
 const SCREEN := Rect2(0, 0, 1280, 800)
 
@@ -29,77 +30,102 @@ func _screen() -> NewCampaign:
 	return n
 
 
-func test_defaults_and_stepping() -> void:
+func test_defaults() -> void:
 	var n := _screen()
 	T.eq(n.size_key, "medium", "medium by default")
-	T.eq(
-		n.count,
-		CampaignData.MAP_SIZES.medium.factions[2],
-		"the size's default number of factions",
-	)
-	T.eq(n.button("size").text, "Map size: Medium", "the size shows")
+	T.eq(n.difficulty, "normal", "normal difficulty by default")
+	T.eq(n.rows.size(), GameData.campaign_factions().size(), "one row a campaign faction")
+	T.eq(n.rows[0].controller, "human", "the first faction is the person's")
+	T.eq(n.rows[0].hero, NewCampaign._default_hero(n.rows[0].key), "at its starting hero")
+	for i in range(1, n.rows.size()):
+		T.eq(n.rows[i].controller, "ai", "the rest are the computer's")
+	T.ok(n.can_start(), "two factions present and a person: Start is on")
+
+
+func test_the_size_steps_and_wraps() -> void:
+	var n := _screen()
 	n.button("size").pressed.emit()
 	T.eq(n.size_key, "large", "a click steps the size on")
-	T.eq(
-		n.count,
-		CampaignData.MAP_SIZES.large.factions[2],
-		"and the count follows the new size's default",
-	)
 	n._step_size(1)
 	T.eq(n.size_key, "small", "the sizes wrap")
-	for size: String in CampaignData.MAP_SIZES:
-		n.size_key = size
-		n.count = CampaignData.MAP_SIZES[size].factions[0]
-		var seen := { }
-		for i in 10:
-			n._step_count(1)
-			seen[n.count] = true
-			T.ok(
-				n.count >= CampaignData.MAP_SIZES[size].factions[0]
-				and n.count <= CampaignData.MAP_SIZES[size].factions[1],
-				"%s: the count stays in range" % size,
-			)
-		T.eq(
-			seen.size(),
-			CampaignData.MAP_SIZES[size].factions[1] - CampaignData.MAP_SIZES[size].factions[0] + 1,
-			"%s: every count is reachable" % size,
-		)
-	var kinds := { }
-	for i in GameData.FACTIONS.size():
-		n._step_kind(1)
-		kinds[n.kind] = true
-	T.eq(kinds.size(), GameData.campaign_factions().size(), "the person may pick every campaign faction")
-	T.ok(not kinds.has("beasts"), "never the Beasts (campaign = false until phase 8)")
 
 
 func test_left_and_right_keys_step() -> void:
 	var n := _screen()
 	var e := InputEventAction.new()
-	e.action = &"ui_right"
-	e.pressed = true
-	n.button("count").gui_input.emit(e)
-	T.eq(n.count, CampaignData.MAP_SIZES.medium.factions[2] + 1, "right steps the count up")
 	e.action = &"ui_left"
-	n.button("count").gui_input.emit(e)
-	T.eq(n.count, CampaignData.MAP_SIZES.medium.factions[2], "left steps it back")
+	e.pressed = true
+	n.button("size").gui_input.emit(e)
+	T.eq(n.size_key, "small", "left steps the size back")
+	e.action = &"ui_right"
+	n.button("size").gui_input.emit(e)
+	T.eq(n.size_key, "medium", "right steps it on")
+
+
+func test_rows_step_and_the_start_guard() -> void:
+	var n := _screen()
+	n._step_row(0, 1)
+	T.eq(n.rows[0].controller, "ai", "Person steps to Computer")
+	T.eq(n.human_count(), 0, "no person is left")
+	T.ok(not n.can_start(), "Start is off with no person")
+	n._step_row(0, 1)
+	T.eq(n.rows[0].controller, "absent", "Computer steps to Absent")
+	n._step_row(0, 1)
+	T.eq(n.rows[0].controller, "human", "Absent steps back to Person")
+	T.ok(n.can_start(), "Start is on again")
+	for r in range(1, n.rows.size()): # every other faction: Computer steps to Absent
+		n._step_row(r, 1)
+	T.eq(n.rows[1].controller, "absent", "the second faction steps to Absent")
+	T.eq(n.present_count(), 1, "one faction present")
+	T.ok(not n.can_start(), "at least two factions are needed")
+
+
+func test_the_person_steps_his_starting_hero() -> void:
+	var n := _screen()
+	var heroes: Array = GameData.FACTIONS[n.rows[0].key].heroes
+	var start: String = NewCampaign._default_hero(n.rows[0].key)
+	T.eq(n.rows[0].hero, start, "the starting hero")
+	n._step_hero(0, 1)
+	T.eq(
+		n.rows[0].hero,
+		heroes[posmod(heroes.find(start) + 1, heroes.size())],
+		"a click steps through the hero types",
+	)
+	n._step_hero(0, -1)
+	T.eq(n.rows[0].hero, start, "left steps it back")
+	n._step_hero(1, 1)
+	T.eq(n.rows[1].hero, "", "the computer's row keeps no hero of choice")
+
+
+func test_difficulty_steps_easy_normal_hard() -> void:
+	var n := _screen()
+	var seen := { }
+	for _i in 5:
+		seen[n.difficulty] = true
+		n._step_difficulty(1)
+	T.eq(seen.size(), CampaignData.AI_LEVELS.size(), "every level is reachable")
+	T.eq(
+		n.button("difficulty").text,
+		"Difficulty: %s" % CampaignData.AI_LEVELS[n.difficulty].name,
+		"the level shows",
+	)
 
 
 func test_preview_and_start_follow_the_choices() -> void:
 	var n := _screen()
 	n.seed_value = 42
-	n.size_key = "large"
-	n.count = 5
-	n.kind = "dead"
+	n.size_key = "medium"
 	n._refresh()
 	var m: Dictionary = n._preview._map
 	T.eq(m.seed, 42, "the preview is the map of the seed")
-	T.eq(m.size, "large", "... and the size")
-	T.eq(m.homes.size(), 5, "... with a home for every faction")
-	T.eq(n._legend.get_child_count(), 5, "the legend lists every faction")
+	T.eq(m.size, "medium", "... and the size")
+	T.eq(m.homes.size(), n.rows.size(), "... with a home for every row")
+	T.eq(n._legend.get_child_count(), n.present_count(), "the legend lists the present factions")
 	var s := n.make()
-	T.eq(s.factions.size(), 5, "Start: five factions")
-	T.eq(s.factions[0].key, "dead", "Start: the person's kind first")
-	T.eq(s.factions[0].controller, "human", "Start: the person plays it")
+	T.eq(s.factions.size(), n.present_count(), "Start: one faction a present row")
+	T.eq(s.factions[0].controller, "human", "Start: the person plays the first")
+	T.eq(s.factions[0].key, n.rows[0].key, "Start: the first kind is the first row's")
+	T.eq(s.difficulty, n.difficulty, "Start: the difficulty chosen")
 	T.eq(s.map.homes, m.homes, "Start: the map is the one shown")
 	n._reroll()
 	T.eq(n._preview._map.seed, n.seed_value, "a new map shows its own seed")
@@ -107,8 +133,8 @@ func test_preview_and_start_follow_the_choices() -> void:
 
 func test_text_stays_on_the_screen() -> void:
 	var n := _screen()
-	n.count = CampaignData.MAP_SIZES.large.factions[1]
-	n.size_key = "large"
+	n.rows[1].controller = "human"
+	n.rows[1].hero = NewCampaign._default_hero(n.rows[1].key)
 	n._refresh()
 	n.get_viewport().size = Vector2i(1280, 800)
 	for i in 3:

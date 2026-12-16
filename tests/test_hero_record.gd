@@ -254,7 +254,7 @@ func test_points_and_sight_follow_the_effect() -> void:
 
 
 func test_save_v9_round_trip() -> void:
-	T.eq(CampaignData.SAVE_VERSION, 9, "the save version was raised for the champion")
+	T.ok(CampaignData.SAVE_VERSION >= 9, "the save version was raised for the champion")
 	var c := Campaign.create(1)
 	c.state.factions[0].gold = 1000
 	var id := c.raise_army(0, "ranger")

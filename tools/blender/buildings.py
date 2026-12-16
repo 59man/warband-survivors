@@ -1,8 +1,9 @@
 """Renders one picture per town building and level for the town screen: sepia Freestyle ink lines over a light wash,
 transparent background, so the drawing sits on the parchment. Writes assets/ui/buildings/<key>_<level>.png, 512 x 512,
-for every key in CampaignData.BUILDINGS and every level 0 (empty plot: stakes and rope) to its last.
+for every key in CampaignData.BUILDINGS (and a faction's own buildings, CampaignData.FACTION_BUILDINGS: the Dead's
+graveyard) and every level 0 (empty plot: stakes and rope) to its last.
 
-Run:  blender -b -P tools/blender/buildings.py -- [--only keep,wall] [--samples N] [--size 512]
+Run:  blender -b -P tools/blender/buildings.py -- [--style humans|dead|beasts|cult] [--only keep,wall] [--samples N] [--size 512]
 
 The shapes are the parts of city.py (keep, tower, wall, gate, barracks, stall) put together, plus a few new parts here
 (palisade, yard, weapon racks, hall, plot). Three-quarter view from above, orthographic. All levels of one building share
@@ -362,6 +363,16 @@ def gravestone(m):
     m.box((0, 0, 1.15), (0.25, 0.9, 0.3), "stone_light", taper=0.55)
 
 
+def barrow(m):
+    """A barrow: a long ridge of dark earth with a stone doorway in its -x end and bone spikes along its top."""
+    m.prism_x([(-6.6, 0.0), (6.6, 0.0), (0.0, 3.4)], -6.0, 6.0, "mud")
+    for x in (-5.0, -1.7, 1.7, 5.0):
+        m.box((x, 0, 3.6 - abs(x) * 0.5), (0.4, 0.4, 1.6), "bone", taper=0.25)
+    m.box((-6.5, 0, 1.5), (1.2, 3.4, 3.0), "stone_dark")                     # the door frame
+    m.box((-7.0, 0, 1.3), (0.8, 2.0, 2.1), "dark")                           # the black doorway
+    m.box((-6.4, -1.2, 3.2), (0.5, 1.0, 0.6), "bone", rot=(0, 0, 25))        # a skull above the door
+
+
 def candle_stand(m):
     """A tall iron stand with a dish and three candles."""
     m.box((0, 0, 0.8), (0.14, 0.14, 1.6), "iron")
@@ -376,6 +387,26 @@ def skulls(m):
     for (x, y, z, r) in ((0, 0, 0.4, 0.5), (0.8, 0.3, 0.35, 0.45), (-0.7, 0.4, 0.35, 0.45), (0.3, -0.7, 0.35, 0.45), (0.1, 0.1, 0.95, 0.42), (0.6, -0.4, 0.8, 0.38)):
         m.box((x, y, z), (r * 1.6, r * 1.5, r * 1.5), "bone", taper=0.75)
     m.box((0.1, -0.1, 1.5), (0.5, 0.3, 0.4), "bone", rot=(0, 0, 20))
+
+
+def graveyard(level):
+    """The Dead's graveyard (phase 8 Part 2 Task 1): a yard of graves round a barrow that grows with its level."""
+    if level == 0:
+        return [part(stakes(14, 12))]
+    if level == 1:  # a fenced corner with three graves and a heap of bones
+        return [part(slab(24, 18), 0, 0), part(fence(10, 12), -6, 0), part(gravestone, 3, -5, rz=90, s=1.5),
+                part(gravestone, 6, 0, rz=90, s=1.5), part(gravestone, 3, 5, rz=90, s=1.5),
+                part(skulls, 7, -6.5, s=1.5)]
+    if level == 2:  # two rows of graves, a candle stand and the first barrow
+        return [part(slab(34, 26), 0, 0), part(barrow, 6, 0, s=0.65), part(fence(10, 22), -12, 0),
+                part(gravestone, -4, -6, rz=90, s=1.6), part(gravestone, -9, -6, rz=90, s=1.6),
+                part(gravestone, -4, 6, rz=90, s=1.6), part(gravestone, -9, 6, rz=90, s=1.6),
+                part(skulls, -13, -9, s=1.6), part(candle_stand, -13, 9, s=1.8)]
+    return [part(slab(42, 30), 0, 0), part(barrow, 9, 0, s=0.8), part(fence(10, 26), -16, 0),
+            part(gravestone, -4, -9, rz=90, s=1.7), part(gravestone, -10, -9, rz=90, s=1.7),
+            part(gravestone, -4, 9, rz=90, s=1.7), part(gravestone, -10, 9, rz=90, s=1.7),
+            part(skulls, -18, -10, s=1.8), part(skulls, -18, 10, s=1.8),
+            part(candle_stand, -14, 0, s=1.9), part(candle_stand, 2, 12, s=1.6)]
 
 
 def ram_frame(m):
@@ -486,9 +517,167 @@ def workshop(level):
             part(log_pile, 3, -2, rz=0, s=1.2), part(ladders, -15, 0, rz=90, s=1.4), part(ladders, -15, 3, rz=90, s=1.4)]
 
 
+# ---- the Beasts' camp (phase 8 Part 5): hide tents and totems inside a log palisade, drawn with the beasts style kit
+def pole(h, r=0.3):
+    return lambda m: city.totem(m, (0, 0, 0), h, r)
+
+
+def den(level):
+    """The camp's core (a Keep's role): the great long hall of logs with its totems, a palisade round it at level 3."""
+    if level == 0:
+        return [part(stakes(14, 12))]
+    k = (0.7, 0.9, 1.1)[level - 1]
+    e = 17 * k / 2 + 3.5  # the hall's edge and a little more
+    ob = [part(slab(17 * k + 14, 17 * k + 12)), part(city.keep, 0, 0, s=k), part(pole(6.5 + level), -e, 0)]
+    for i in range(level):
+        ob.append(part(city.house, -e + 1.5, -5 + 5 * i - 2.5 * (level - 1), rz=20 * i, s=0.8))
+    if level == 3:
+        ob += [part(palisade(-e - 1, e + 1, -e - 2)), part(palisade(-e - 1, e + 1, e + 2)), part(pole(9), -e, 6), part(pole(9), -e, -6)]
+    return ob
+
+
+def pens(level):
+    """Hires and promotes (a Barracks' role): fenced pens of beasts and hide tents, a weapon rack, taller banners."""
+    if level == 0:
+        return [part(stakes(12, 8))]
+    ob = [part(slab(32, 18), -2, 0), part(city.barracks, 6, 0, s=0.8), part(fence(10, 10), -8, 0), part(city.house, -8, 0, s=0.6),
+          part(rack, -6, 6), part(pole(5), -12, 5)]
+    if level >= 2:
+        ob += [part(slab(36, 24), -2, 2), part(fence(10, 10), -8, -9), part(city.house, -8, -9, s=0.6), part(city.barracks, 6, -9, s=0.8),
+               part(rack, -6, -6), part(pole(6), -12, -5)]
+    if level == 3:
+        ob += [part(palisade(-14, 12, -15)), part(city.house, 4, 9, s=0.9), part(pole(8), -14, 0)]
+    return ob
+
+
+def run(level):
+    """The stable's role: a fenced paddock with a long lean-to, a second one and a totem at level 2."""
+    if level == 0:
+        return [part(stakes(12, 8))]
+    ob = [part(slab(30, 17)), part(city.stable, 4, 0, s=0.9), part(fence(12, 14), -9, 0), part(pole(4), -13, 6)]
+    if level == 2:
+        ob = [part(slab(32, 27), 0, -4), part(city.stable, 4, 0, s=0.9), part(city.stable, 4, -11, s=0.8),
+              part(fence(12, 24), -9, -5), part(pole(5), -14, 6), part(pole(5), -14, -16)]
+    return ob
+
+
+def stone_pit(level):
+    """The siege workshop's role: a pit of heaped stones, logs and ladders; at level 2 a ram, a throwing arm and a shed."""
+    if level == 0:
+        return [part(stakes(10, 7))]
+    heap = lambda m: (m.box((0, 0, 0.5), (3, 2.4, 1.0), "stone", taper=0.5), m.box((0.5, 0.4, 1.2), (1.6, 1.4, 0.7), "stone_light", taper=0.4))
+    ob = [part(slab(30, 22)), part(heap, -4, -5), part(heap, 0, 6, s=1.2), part(log_pile, 3, -2, rz=0, s=1.2),
+          part(ladders, -10, 0, rz=90, s=1.4), part(palisade(-10, 10, -14))]
+    if level == 2:
+        ob = [part(slab(40, 26), 0, 0), part(city.workshop, 12, -6, s=1.0), part(ram_frame, -9, -7, s=1.15),
+              part(mangonel, -1, 6.8, s=1.45), part(heap, -12, 6), part(heap, -4, -9, s=1.2), part(log_pile, 3, -2, rz=0, s=1.2),
+              part(ladders, -15, 2, rz=90, s=1.4), part(palisade(-12, 12, -19))]
+    return ob
+
+
+def totem_yard(level):
+    """The armour's role: carved poles, a bone fire and a heap of hides; a ring of three poles at level 2."""
+    if level == 0:
+        return [part(stakes(10, 7))]
+    fire = lambda m: (m.box((0, 0, 0.3), (2.2, 2.2, 0.6), "stone_dark", taper=0.8), city.brazier(m, (0, 0, 0.6), 0.9))
+    hides = lambda m: (m.box((0, 0, 0.5), (2.4, 1.8, 1.0), "hide", taper=0.6), m.box((0.3, 0.2, 1.1), (1.5, 1.2, 0.5), "hide_dark", taper=0.5))
+    ob = [part(slab(24, 18)), part(pole(10, 0.45), 4, 0), part(fire, -4, 0), part(hides, -6, 5), part(skulls, 0, -7, s=1.2)]
+    if level == 2:
+        ob += [part(slab(30, 24)), part(pole(8, 0.4), -1, 8), part(pole(8, 0.4), -1, -8), part(hides, -9, -6), part(fence(10, 10), -12, 0)]
+    return ob
+
+
+# ---- the Cult's set (phase 8 Part 4 data, Part 5 pictures): dark brick, braziers, pyres, iron spikes
+def spikes(w, d, h=1.6):
+    """An iron-spiked fence round a yard w by d (the -x side open in the middle)."""
+    def f(m):
+        for sy in (-1, 1):
+            for i in range(int(w // 1.0) + 1):
+                city.cone(m, (-w / 2 + i * 1.0, sy * d / 2, 0), 0.14, h, "iron", n=4)
+        for sx in (-1, 1):
+            for i in range(int(d // 1.0) + 1):
+                y = -d / 2 + i * 1.0
+                if sx == -1 and abs(y) < 1.6:
+                    continue
+                city.cone(m, (sx * w / 2, y, 0), 0.14, h, "iron", n=4)
+    return f
+
+
+def pyre(m, h=3.0):
+    """Logs laid crosswise in a pile with a stake in the middle and flames on top."""
+    n = max(int(h / 0.5), 2)
+    for i in range(n):
+        for k in (0, 1):
+            m.box((0, 0, 0.25 + i * 0.4), (2.8 - i * 0.2, 0.4, 0.4) if k == 0 else (0.4, 2.8 - i * 0.2, 0.4), "timber_light" if i % 2 else "timber")
+    m.box((0, 0, h / 2 + 0.6), (0.3, 0.3, h + 1.2), "iron")
+    for dx, dy in ((0.4, 0.2), (-0.3, 0.4), (0.0, -0.5)):
+        city.cone(m, (dx, dy, 0.4 + n * 0.4), 0.45, 1.5, "flame", n=4)
+
+
+def cage(m):
+    """A hanging iron cage on a post, a gallows arm."""
+    m.box((0, 0, 2.0), (0.3, 0.3, 4.0), "timber")
+    m.box((-0.8, 0, 3.9), (1.8, 0.2, 0.2), "timber")
+    for dx in (-1.4, -0.7):
+        for dy in (-0.35, 0.35):
+            m.box((dx, dy, 2.9), (0.08, 0.08, 1.2), "iron")
+    m.box((-1.05, 0, 3.5), (0.9, 0.9, 0.1), "iron")
+    m.box((-1.05, 0, 2.3), (0.9, 0.9, 0.1), "iron")
+
+
+def pyre_yard(level):
+    """Hires and promotes (a Barracks' role): a spiked yard with a pyre, a hall and banners, more wings with each level."""
+    if level == 0:
+        return [part(stakes(12, 8))]
+    ob = [part(slab(32, 17), -2, 0), part(city.barracks, 6, 0), part(spikes(12, 12), -9, 0), part(pyre, -9, 0, s=0.8),
+          part(rack, -6, 4.5), part(rack, -6, -4.5)]
+    if level >= 2:
+        ob += [part(slab(36, 24), -2, 2), part(city.barracks, 2, -9.5), part(rack, -6, 5.5), part(pyre, -13, 6, s=0.6)]
+    if level == 3:
+        ob += [part(city.barracks, 6, 9.5), part(city.tower, -4, -9.5, s=1.1), part(palisade(-12, 12, -15.5)), part(cage, -4, 6.5)]
+    return ob
+
+
+def penitent_hall(level):
+    """The range's role: a hall of whipping posts and chains behind iron spikes."""
+    if level == 0:
+        return [part(stakes(12, 8))]
+    return [part(slab(21, 12)), part(city.range_, 3, 0), part(spikes(8, 10), -7, 0), part(cage, -6, 4.2), part(rack, -3, -4.5),
+            part(pyre, -9, 0, s=0.5)]
+
+
+def temple(level):
+    """The sanctum's role: a dark chapel with braziers either side of its door; at level 2 a second chapel and a pyre court."""
+    if level == 0:
+        return [part(stakes(12, 8))]
+    ob = [part(slab(26, 16)), part(chapel, 0, 0), part(lambda m: city.brazier(m, (0, 0, 0), 1.0), -9, 2), part(lambda m: city.brazier(m, (0, 0, 0), 1.0), -9, -2)]
+    if level == 2:
+        ob = [part(slab(32, 24), -2, 0), part(chapel, 0, 0, s=1.0), part(chapel, 0, -9, s=0.8, rz=0),
+              part(lambda m: city.brazier(m, (0, 0, 0), 1.2), -10, 2), part(lambda m: city.brazier(m, (0, 0, 0), 1.2), -10, -2),
+              part(pyre, -13, -9, s=0.8), part(spikes(8, 10), -14, 2)]
+    return ob
+
+
+def martyr_works(level):
+    """The siege workshop's role: a workshop beside iron cages, a pyre and ladders."""
+    if level == 0:
+        return [part(stakes(10, 7))]
+    return [part(slab(40, 26), 0, 0), part(city.workshop, 12, -6, s=1.0), part(city.workshop, 12, 6.5, s=1.0),
+            part(ram_frame, -9, -7, s=1.15), part(cage, -2, 6), part(cage, -2, 10), part(pyre, -10, 6, s=0.8),
+            part(ladders, -15, 0, rz=90, s=1.4)]
+
+
+# The Humans' set is BUILDINGS (drawn by default: `--style humans`). A style draws its own keys to <key>_<level>.png and the
+# shared keys it keeps in its own style kit to <style>/<key>_<level>.png (the city screen looks there first).
 BUILDINGS = {"keep": (keep, 3), "barracks": (barracks, 3), "market": (market, 2), "wall": (wall, 2), "towers": (towers, 2),
              "range": (range_, 1), "stable": (stable, 2), "farm": (farm, 3), "smithy": (smithy, 2),
              "sanctum": (sanctum, 2), "workshop": (workshop, 2)}
+OWN = {"dead": {"graveyard": (graveyard, 3)},
+       "beasts": {"den": (den, 3), "pens": (pens, 3), "run": (run, 2), "stone_pit": (stone_pit, 2), "totem": (totem_yard, 2)},
+       "cult": {"pyre_yard": (pyre_yard, 3), "penitent_hall": (penitent_hall, 1), "temple": (temple, 2), "martyr_works": (martyr_works, 1)}}
+SHARED = {"dead": ["keep", "barracks", "range", "stable", "sanctum", "workshop", "market", "smithy", "wall", "towers"],
+          "beasts": [],
+          "cult": ["keep", "market", "farm", "smithy", "wall", "towers"]}  # CampaignData.buildings_of(kind): test_town_kits checks
 
 
 # ================================================================ render
@@ -555,16 +744,23 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="")
+    ap.add_argument("--style", default="humans", choices=["humans", "dead", "beasts", "cult"])
     ap.add_argument("--samples", type=int, default=16)
     ap.add_argument("--size", type=int, default=512)
     args = ap.parse_args(argv)
-    os.makedirs(OUT, exist_ok=True)
+    city.set_style(args.style)
+    jobs = {k: (v, OUT) for k, v in BUILDINGS.items()} if args.style == "humans" else {}
+    if args.style != "humans":
+        jobs = {k: (v, OUT) for k, v in OWN[args.style].items()}
+        jobs.update({k: (BUILDINGS[k], os.path.join(OUT, args.style)) for k in SHARED[args.style]})
+    for _, out in jobs.values():
+        os.makedirs(out, exist_ok=True)
     cam = setup(args.size, args.samples)
     cam.rotation_euler = V((0.55, 0.45, -0.70)).to_track_quat("-Z", "Y").to_euler()  # from the front-left, above
     bpy.context.view_layer.update()
     fwd = cam.matrix_world.to_3x3() @ V((0, 0, -1))
     sc = bpy.context.scene
-    for key, (fn, last) in BUILDINGS.items():
+    for key, ((fn, last), out) in jobs.items():
         if args.only and key not in args.only.split(","):
             continue
         # one frame for the whole building: measure every level, then render each one in that frame
@@ -584,7 +780,7 @@ def main():
                 a, b = extents(objs, cam)
                 cam.data.ortho_scale = max(b[0] - a[0], b[1] - a[1]) * 1.6
                 cam.location = right * (a[0] + b[0]) / 2 + up * (a[1] + b[1]) / 2 - fwd * 200
-            sc.render.filepath = os.path.join(OUT, "%s_%d.png" % (key, lv))
+            sc.render.filepath = os.path.join(out, "%s_%d.png" % (key, lv))
             bpy.ops.render.render(write_still=True)
             print("BUILDING %s_%d %s" % (key, lv, os.path.getsize(sc.render.filepath)))
             clear()
