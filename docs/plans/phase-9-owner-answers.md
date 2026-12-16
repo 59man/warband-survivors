@@ -1,0 +1,22 @@
+# Phase 9 (Hero armies): owner answers (2026-12-16)
+
+Questions asked after phase 8 merged. Answers verbatim in meaning, owner's words where quoted.
+
+1. **Finished picture / blocker (owner):** "it's almost impossible to play the campaign because I don't know how to move
+   the hero and how clicks work, so there should be a proper UI for the campaign." Also: a proper display setting for
+   resolution, so the game accepts most resolutions and wide screens without manual setup each time. "The UI of the
+   battles and the campaign still does not feel great, so it possibly needs a full redesign / check." The owner offered
+   pointers on what to overhaul if asked. He asked to look at UI examples from games and to search for skills/plugins.
+2. **Hero stories:** C, a shared pool of general events plus one personal moment per hero type.
+3. **What a story can change:** a skill or trait for the hero; a foe faction's attitude (a grudge); a debt that comes due
+   some turns later. (Not: a troop only he leads, not gold/food.)
+4. **A beaten hero:** A, wounded for a few turns, a plain captain leads until he is back.
+5. **Heroes apart from armies:** A, one hero per army; add swapping heroes between two armies standing together.
+6. **Split and merge armies:** A, merge two armies on one spot; split regiments off into a new army (hero from the town or
+   a plain captain).
+7. **Choosing which battle to fight:** A, a list of the turn's battles with odds, fight or auto-resolve each.
+8. **More hero types:** B, one more per faction (16 in all).
+9. **Calculated sieges:** A, fix in phase 9: a siege rule counting ladders, wall time and tower damage.
+
+Consequence (Claude): the UI and resolution work comes FIRST, as its own design (campaign controls, battle HUD,
+display settings), because the campaign cannot be played well without it.
