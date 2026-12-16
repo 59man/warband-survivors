@@ -1,6 +1,8 @@
 """Builds the city kit of Warband Survivors from primitives and exports one .glb per piece into assets/models/city/.
 
-Run:  blender -b -P tools/blender/city.py -- [--only wall,gate] [--render]
+Run:  blender -b -P tools/blender/city.py -- [--style humans|dead|beasts|cult] [--only wall,gate] [--render]
+Other styles (phase 8 Part 5) write the same pieces to assets/models/city/<style>/ at the Humans' sizes: another palette,
+plus detail added inside the Humans' bounds (STYLED below). The default style, humans, is the plain kit above.
 
 Conventions (as units.py, but pieces are scenery): metres, Z up, origin at the middle of the footprint on the ground,
 the part below Z = 0 is a plinth that hides the join with uneven ground. The front faces -X, the gate side of the
@@ -35,6 +37,7 @@ PALETTE = {
     "timber": "#3c2815", "timber_light": "#5a4026", "plaster": "#756a52", "thatch": "#5d4d2b",
     "slate": "#363a40", "tile": "#5a3626", "rust": "#6a3a1b", "iron": "#33353a", "mud": "#2a2017",
     "cloth": "#5f5745", "cloth_dark": "#3a352d", "dark": "#0f0d0b", "team": "#27365a", "bone": "#9a917a",
+    "glow": "#7aa08a", "ember": "#d8722a", "flame": "#e8a03c", "paint": "#8a2f1f", "hide": "#6f5b3c", "hide_dark": "#4a3c28",
 }
 
 
@@ -125,6 +128,11 @@ class Kit:
                     self.box((p, s * (half - mt / 2), z + mh / 2), (ml, mt, mh), col)
                 if "y" in sides:
                     self.box((s * (half - mt / 2), p, z + mh / 2), (mt, ml, mh), col)
+
+    def bounds(self):
+        """((min x, y, z), (max x, y, z)) of everything built so far."""
+        pts = [v.co for v in self.bm.verts]
+        return tuple(min(p[i] for p in pts) for i in range(3)), tuple(max(p[i] for p in pts) for i in range(3))
 
     def finish(self):
         bm = self.bm
@@ -531,6 +539,328 @@ def door(m):
     m.box((-1.0, 0, 0.08), (0.9, 2.2, 0.16), "stone_dark")
 
 
+# ================================================================ styles (phase 8 Part 5)
+# The Dead: black barrow stone, bone, crypts. The Beasts: logs, totems, hide. The Cult: dark brick, braziers, iron.
+# Everything a style adds stays inside the Humans' bounds of the piece (the sim never changes for a kit); main() checks it.
+BASE_PALETTE = dict(PALETTE)
+PALETTES = {
+    "humans": {},
+    "dead": {
+        "stone": "#2d2f34", "stone_dark": "#1a1b1e", "stone_light": "#4a4d54", "stone_wet": "#212327", "timber": "#231a13",
+        "timber_light": "#3a2d21", "plaster": "#47433e", "thatch": "#34312b", "slate": "#1f2227", "tile": "#2a2a31",
+        "rust": "#4a3224", "iron": "#2b2d31", "cloth": "#3d3b38", "cloth_dark": "#26252a", "bone": "#b3aa90",
+    },
+    "beasts": {
+        "stone": "#5b4630", "stone_dark": "#33261a", "stone_light": "#7a6244", "stone_wet": "#2a2418", "timber": "#4a3320",
+        "timber_light": "#6b4d2e", "plaster": "#7d6a4a", "thatch": "#6e5a3a", "slate": "#3d3226", "tile": "#5a4630",
+        "rust": "#7a3a1e", "iron": "#3a3836", "cloth": "#6a5a3c", "cloth_dark": "#3e3426", "bone": "#b0a68a",
+    },
+    "cult": {
+        "stone": "#4a2c27", "stone_dark": "#2f1c19", "stone_light": "#6a423a", "stone_wet": "#241513", "timber": "#2a1e17",
+        "timber_light": "#46342a", "plaster": "#5a4538", "thatch": "#3a2f26", "slate": "#2a2326", "tile": "#3a2322",
+        "rust": "#8a4418", "iron": "#26262b", "cloth": "#6a2a24", "cloth_dark": "#3a1c1a",
+    },
+}
+BASE = dict(PIECES)        # key -> the Humans' function
+REPLACE, DECOR = {}, {}    # (style, key) -> a function(m): a whole new build, or detail added after the base one
+STYLE = "humans"
+
+
+def styled(style, key, replace=False):
+    def deco(fn):
+        (REPLACE if replace else DECOR)[(style, key)] = fn
+        return fn
+    return deco
+
+
+def _ring(c, r, z, n, ex=1.0, ey=1.0):
+    return [V((c[0] + r * ex * cos(2 * pi * i / n), c[1] + r * ey * sin(2 * pi * i / n), z)) for i in range(n)]
+
+
+def post(m, c, r, h, col, n=6, tip=0.0, top=1.0):
+    """An upright log or pole, its base at c, h high, a pointed end `tip` above that."""
+    rings = [_ring(c, r, c[2], n), _ring(c, r * top, c[2] + h, n)]
+    if tip:
+        rings.append([V((c[0], c[1], c[2] + h + tip))])
+    m.solid(rings, col)
+
+
+def cone(m, c, r, h, col, n=5, rot=(0, 0, 0)):
+    """A spike, base at c, pointing up (turned by rot degrees about c)."""
+    m.solid([_ring(c, r, c[2], n), [V((c[0], c[1], c[2] + h))]], col, rot=rot, pivot=c)
+
+
+def skull(m, c, s, col="bone"):
+    """A skull cube looking towards -x."""
+    m.box(c, (s, s * 0.9, s * 0.8), col)
+    for e in (-1, 1):
+        m.box((c[0] - s * 0.5, c[1] + e * s * 0.22, c[2] + s * 0.1), (0.05, s * 0.22, s * 0.22), "dark")
+    m.box((c[0] - s * 0.45, c[1], c[2] - s * 0.4), (s * 0.2, s * 0.6, s * 0.18), col)
+
+
+def brazier(m, c, s=1.0, flame="flame"):
+    """An iron bowl on a pole with embers and a flame: 1.9 s high."""
+    x, y, z = c
+    m.box((x, y, z + 0.6 * s), (0.14 * s, 0.14 * s, 1.2 * s), "iron")
+    m.box((x, y, z + 1.3 * s), (0.7 * s, 0.7 * s, 0.35 * s), "iron", taper=1.5)
+    m.box((x, y, z + 1.5 * s), (0.6 * s, 0.6 * s, 0.1 * s), "ember")
+    cone(m, (x, y, z + 1.55 * s), 0.25 * s, 0.35 * s, flame, n=4)
+
+
+def totem(m, c, h, r=0.45):
+    """A carved pole h high (horns included), the face towards -x, painted bands, arms and a pair of horns."""
+    x, y, z = c
+    body = h - 0.5
+    n = max(int(body / 1.5), 2)
+    seg = body / n
+    for i in range(n):
+        m.box((x, y, z + (i + 0.5) * seg), (2 * r, 2 * r, seg * 0.94), "timber_light" if i % 2 else "timber")
+        m.box((x - r, y, z + (i + 0.5) * seg), (0.08, r * 1.3, seg * 0.38), "paint" if i % 2 else "bone")
+    m.box((x, y, z + body * 0.55), (0.14, r * 5, 0.26), "timber_light")  # arms
+    for s in (-1, 1):
+        cone(m, (x, y + s * r * 0.6, z + body), 0.13, 0.5, "bone", n=4, rot=(s * 28, 0, 0))
+
+
+def tusk_post(m, x, y, h):
+    cone(m, (x, y, 0), 0.22, h, "bone")
+    skull(m, (x - 0.25, y, h * 0.5), 0.42)
+
+
+def totem_post(m, x, y, h):
+    totem(m, (x, y, 0), h, 0.28)
+
+
+def brazier_post(m, x, y, h):
+    brazier(m, (x, y, 0), min(h / 1.9, 1.0))
+
+
+POSTS = {"dead": tusk_post, "beasts": totem_post, "cult": brazier_post}
+FOOT = ("house", "barracks", "market", "range", "stable", "smithy", "farm", "sanctum", "workshop")  # get corner posts
+_human = {}
+
+
+def human_bounds(key):
+    """The Humans' piece's bounds, built once."""
+    if key not in _human:
+        k = Kit(key)
+        BASE[key](k)
+        _human[key] = k.bounds()
+        k.bm.free()
+    return _human[key]
+
+
+def _building_posts(key):
+    def f(m):
+        lo, hi = human_bounds(key)
+        hx, hy = (hi[0] - lo[0]) / 2 - 0.9, (hi[1] - lo[1]) / 2 - 0.9  # inside the Humans' bounds, room for the post's width
+        cx, cy = (hi[0] + lo[0]) / 2, (hi[1] + lo[1]) / 2
+        h = min(max(hi[2] * 0.5, 2.0), 3.5)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                POSTS[STYLE](m, cx + sx * hx, cy + sy * hy, h)
+    return f
+
+
+def _crest(m, col, z=5.22, h=0.75):
+    """Spikes along the wall walk, between the merlons."""
+    for y in (-1.5, -0.5, 0.5, 1.5):
+        cone(m, (0, y, z), 0.14, h, col, n=4)
+
+
+# ---- the Dead
+@styled("dead", "wall")
+def dead_wall(m):
+    _crest(m, "bone")
+    for y in (-1.2, 1.2):
+        skull(m, (-3.62, y, 3.2), 0.42)
+
+
+@styled("dead", "gate")
+@styled("dead", "gate_open")
+def dead_gate(m):
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            cone(m, (sx * 2.2, sy * 2.6, 6.46), 0.16, 0.5, "bone", n=4)
+    skull(m, (-3.95, 0, 5.3), 0.45)
+
+
+@styled("dead", "tower")
+def dead_tower(m):
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            cone(m, (sx * 2.4, sy * 2.4, 9.4), 0.13, 0.6, "bone", n=4)
+    skull(m, (-2.7, 0, 5.4), 0.5)
+
+
+@styled("dead", "keep")
+def dead_keep(m):
+    for sx in (-1, 0, 1):
+        for sy in (-1, 1):
+            cone(m, (sx * 3.4, sy * 3.4, 13.0), 0.2, 0.85, "bone", n=4)
+    for y, x in ((-2.4, -7.3), (2.4, -7.3), (-2.9, -7.35), (2.9, -7.35)):  # the crypt door's heaps of skulls
+        skull(m, (x, y, 0.3), 0.45)
+    for s in (-1, 1):  # corpse-light pillars
+        m.box((-7.4, s * 1.9, 0.6), (0.4, 0.4, 1.2), "stone_light")
+        m.box((-7.4, s * 1.9, 1.35), (0.3, 0.3, 0.3), "glow")
+
+
+# ---- the Cult
+@styled("cult", "wall")
+def cult_wall(m):
+    _crest(m, "iron", h=0.7)
+    brazier(m, (0, 0, 5.22), 0.4)
+
+
+@styled("cult", "gate")
+@styled("cult", "gate_open")
+def cult_gate(m):
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            cone(m, (sx * 2.2, sy * 2.6, 6.46), 0.16, 0.5, "iron", n=4)
+    for s in (-1, 1):
+        brazier(m, (-1.5, s * 1.6, 6.46), 0.28)
+
+
+@styled("cult", "tower")
+def cult_tower(m):
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            cone(m, (sx * 2.4, sy * 2.4, 9.4), 0.13, 0.6, "iron", n=4)
+    brazier(m, (0, 0, 9.4), 0.3)
+
+
+@styled("cult", "keep")
+def cult_keep(m):
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            brazier(m, (sx * 3.4, sy * 3.4, 13.0), 0.45)
+    for s in (-1, 1):
+        brazier(m, (-7.45, s * 2.2, 0), 0.9)
+        for dz in (4.4, 5.6):  # iron spikes over the door
+            cone(m, (-7.3, s * 1.0, dz), 0.1, 0.5, "iron", n=4, rot=(0, 90, 0))
+
+
+# ---- the Beasts: a log palisade, watch towers, hide tents, a great long hall
+@styled("beasts", "wall", replace=True)
+def beast_wall(m):
+    m.prism_y([(-4.0, -0.5), (4.0, -0.5), (3.88, 1.2), (-3.88, 1.2)], -2, 2, "stone_dark")   # the earth bank
+    m.prism_y([(-3.88, 1.2), (3.88, 1.2), (3.4, 5.2), (-3.4, 5.2)], -2, 2, "timber")           # the log core
+    m.box((0, 0, 5.22), (5.2, 4.0, 0.08), "timber_light")                                         # the walk
+    for s in (-1, 1):
+        for i in range(8):
+            y = -1.75 + i * 0.5
+            post(m, (s * 3.5, y, 0.9), 0.24, 4.3, "stone" if i % 2 else "stone_light")           # the facing logs
+            post(m, (s * 2.65, y, 5.2), 0.22, 0.45, "stone_light" if i % 2 else "stone", tip=0.35)  # the parapet, pointed
+        m.box((s * 3.78, 0, 3.0), (0.1, 4.0, 0.15), "hide_dark")                                  # a lashing
+        m.box((s * 3.78, 0, 4.4), (0.1, 4.0, 0.15), "hide_dark")
+
+
+@styled("beasts", "gate")
+@styled("beasts", "gate_open")
+def beast_gate(m):
+    for sx in (-1, 1):
+        for i in range(6):
+            post(m, (sx * 2.2, -2.5 + i, 6.42), 0.2, 0.3, "stone_light", tip=0.25)  # pointed logs on the deck
+    for s in (-1, 1):  # horned skulls on the gate's front
+        skull(m, (-3.95, s * 2.5, 5.0), 0.45)
+        cone(m, (-3.95, s * 2.5 + s * 0.25, 5.2), 0.1, 0.5, "bone", n=4, rot=(s * 40, 0, 0))
+    m.box((-4.0, 0, 5.3), (0.1, 3.2, 0.3), "paint")
+
+
+@styled("beasts", "tower", replace=True)
+def beast_tower(m):
+    m.box((0, 0, 0.45), (6.0, 6.0, 1.9), "stone_dark", taper=0.97)
+    m.box((0, 0, 5.0), (5.4, 5.4, 7.2), "timber", taper=0.95)
+    m.box((0, 0, 9.0), (6.2, 6.2, 0.8), "timber_light")
+    for i in range(8):
+        u = -2.45 + i * 0.7
+        col = "stone" if i % 2 else "stone_light"
+        for s in (-1, 1):
+            post(m, (s * 2.62, u, 1.4), 0.3, 7.2, col)
+            post(m, (u, s * 2.62, 1.4), 0.3, 7.2, col)
+    for i in range(11):
+        u = -3.0 + i * 0.6
+        for s in (-1, 1):
+            post(m, (s * 3.0, u, 9.4), 0.2, 0.4, "stone_light", tip=0.2)
+            post(m, (u, s * 3.0, 9.4), 0.2, 0.4, "stone_light", tip=0.2)
+    m.box((-3.0, 0, 3.4), (0.12, 3.0, 0.12), "iron")
+    m.panel(-3.05, [(-0.7, 3.35), (0.7, 3.35), (0.7, 1.4), (0.0, 1.9), (-0.7, 1.4)], 0.06, "team")
+
+
+@styled("beasts", "house", replace=True)
+def beast_house(m):
+    lo, hi = human_bounds("house")
+    hx, hy, top = (hi[0] - lo[0]) / 2, (hi[1] - lo[1]) / 2, hi[2]
+    m.box((0, 0, lo[2] + 0.3), (hx * 2, hy * 2, 0.6), "stone_dark")                           # a trodden mound
+    z0 = lo[2] + 0.6
+    m.solid([_ring((0, 0), 1.0, z0, 8, hx - 0.15, hy - 0.15), _ring((0, 0), 1.0, top - 1.3, 8, 0.12, 0.1)], "hide")
+    for i in range(4):  # patches of darker hide
+        a = i * pi / 2 + 0.4
+        m.box((cos(a) * hx * 0.55, sin(a) * hy * 0.55, z0 + 1.6), (1.1, 0.9, 1.7), "hide_dark", rot=(0, 0, a * 180 / pi))
+    for a in (0.3, 1.9, 3.4, 5.0):  # crossed poles through the top
+        post(m, (cos(a) * 0.6, sin(a) * 0.5, top - 3.2), 0.1, 3.0, "timber_light", n=4, tip=0.0)
+    cone(m, (0, 0, top - 1.4), 0.12, 1.4, "timber_light", n=4)
+    m.box((-hx + 0.25, 0, z0 + 1.2), (0.12, 1.5, 2.2), "dark")                                  # the flap, open
+    skull(m, (-hx - 0.0, 0, z0 + 2.5), 0.4)
+
+
+@styled("beasts", "keep", replace=True)
+def beast_keep(m):
+    m.box((0, 0, 0.45), (16.9, 16.9, 1.9), "stone_dark", taper=0.97)                         # the mound
+    m.box((0, 0, 4.2), (14, 9.0, 4.6), "timber")                                                # the long hall
+    for i in range(14):
+        u = -6.5 + i
+        for s in (-1, 1):
+            post(m, (u, s * 4.65, 1.9), 0.3, 4.3, "stone" if i % 2 else "stone_light")
+    gable(m, 7.0, 4.6, 6.5, 3.6, 0.6, "thatch", x_over=0.5)                                      # a steep hide roof
+    m.box((-7.05, 0, 3.0), (0.2, 2.6, 3.4), "dark")                                             # the doorway
+    m.box((-7.2, 0, 4.9), (0.2, 3.4, 0.4), "paint")
+    for sx in (-1, 1):                                                                           # the four great totems
+        for sy in (-1, 1):
+            totem(m, (sx * 7.2, sy * 7.2, 0.5), 13.5, 0.55)
+    for s in (-1, 1):                                                                            # crossed horns over the door
+        cone(m, (-7.4, s * 0.8, 6.6), 0.18, 2.4, "bone", n=5, rot=(s * -20, 0, 0))
+    for i in range(15):                                                                          # the stockade round the mound's edge
+        u = -7.0 + i
+        for s in (-1, 1):
+            if abs(u) < 5.9:
+                post(m, (u, s * 7.6, 1.4), 0.2, 0.9, "stone_light", tip=0.3)
+                post(m, (s * 7.6, u, 1.4), 0.2, 0.9, "stone_light", tip=0.3)
+    m.box((-7.3, 0, 8.6), (0.12, 3.0, 0.12), "iron")
+    m.panel(-7.3, [(-1.0, 8.55), (1.0, 8.55), (1.0, 5.4), (0.0, 6.2), (-1.0, 5.4)], 0.08, "team")
+
+
+for _style in POSTS:  # the other buildings: a post at each corner of the footprint, in the faction's style
+    for _key in FOOT:
+        if (_style, _key) not in REPLACE:
+            DECOR[(_style, _key)] = _building_posts(_key)
+
+
+def styled_fn(key, style):
+    base = REPLACE.get((style, key), BASE[key])
+    extra = DECOR.get((style, key))
+    if not extra:
+        return base
+
+    def f(m):
+        base(m)
+        extra(m)
+    return f
+
+
+def set_style(style):
+    """Colours and shapes of `style` from now on, also for the module-level piece functions the picture script calls."""
+    global STYLE
+    STYLE = style
+    PALETTE.clear()
+    PALETTE.update(BASE_PALETTE)
+    PALETTE.update(PALETTES[style])
+    for key, fn in BASE.items():
+        globals()[fn.__name__] = styled_fn(key, style)
+    PIECES.clear()
+    PIECES.update({key: styled_fn(key, style) for key in BASE})
+
+
 # ================================================================ export
 def export(ob):
     bpy.ops.object.select_all(action="DESELECT")
@@ -564,7 +894,7 @@ def render(objs):
         cam = bpy.context.active_object
         cam.rotation_euler = (c - cam.location).to_track_quat("-Z", "Y").to_euler()
         sc.camera = cam
-        sc.render.filepath = os.path.join(PREVIEW_DIR, "city_%s.png" % key)
+        sc.render.filepath = os.path.join(PREVIEW_DIR, "city_%s%s.png" % (STYLE + "_" if STYLE != "humans" else "", key))
         bpy.ops.render.render(write_still=True)
         bpy.data.objects.remove(cam)
 
@@ -574,8 +904,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="")
     ap.add_argument("--render", action="store_true")
+    ap.add_argument("--style", default="humans", choices=list(PALETTES))
     args = ap.parse_args(argv)
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    set_style(args.style)
+    global OUT_DIR
+    if args.style != "humans":
+        OUT_DIR = os.path.join(OUT_DIR, args.style)
     os.makedirs(OUT_DIR, exist_ok=True)
     objs = {}
     for key, fn in PIECES.items():
@@ -588,6 +923,12 @@ def main():
         tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
         d = ob.dimensions
         print("PIECE %-12s tris=%4d size=%.1f x %.1f x %.1f m" % (key, tris, d.x, d.y, d.z))
+        if args.style != "humans":  # the sim never changes for a kit: the Humans' size, within 5 %
+            lo, hi = human_bounds(key)
+            for ax, want in zip("xyz", (hi[i] - lo[i] for i in range(3))):
+                got = d["xyz".index(ax)]
+                if abs(got - want) > want * 0.04:
+                    print("WARN %s %s: %.2f against the Humans' %.2f" % (key, ax, got, want))
     if args.render:
         render(objs)
 
