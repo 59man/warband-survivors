@@ -25,10 +25,10 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
   - Part 5 STARTED 2026-12-16 (tasks go to tier-careful agents; OpenRouter free models only). Task 1 (town kits)
     MERGED into `phase-8` (`474ab41`; selfcheck exit 0, 1544 tests; colour render checked). Task 3 (Hard AI) MERGED (`a6cfd1d`;
     selfcheck exit 0, 1547 tests; Hard beats Normal 7/10 mirror via `patient`; ranged bands no longer follow `focus`).
-    STATE 19:54: Task 2 (game uses the kits, worktree `p8-5t2`, brief `build/brief_p8-5t2.md`) code done, 8 files
-    uncommitted, its own self-check `build/sc_p8-5t2.log` running. Re-fit (`p8-5rf`, `build/brief_p8-5rf.md`) code done,
-    6 files uncommitted; told to SKIP its self-check, run its own tests and commit. If either agent is gone after a
-    restart: check the worktree, finish the commit by hand (named files), review, merge into `phase-8`.
+    Task 2 (towns in owner's style) MERGED (`178064e`; its selfcheck exit 0, 1548 tests; siege + map shots checked;
+    also fixed map town keeps drawing white). Re-fit (`p8-5rf`, `build/brief_p8-5rf.md`) code done, uncommitted; told to
+    SKIP its self-check, run its own tests and commit. If the agent is gone after a restart: check the worktree, commit
+    its named files by hand, review, merge into `phase-8`.
     NEXT (Task 4): ONE full self-check on `phase-8` with all merged (owner 2026-12-16: one per merged part, not per
     task; `main` only on a code conflict), auto-resolve report, docs (CLAUDE.md, design, decisions, plan row 8, owner
     task "play each faction, try Hard"), merge `phase-8` to `main`, `--import`. Owner to judge: Hard's ranged bands no
