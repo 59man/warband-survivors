@@ -14,6 +14,25 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
+## 35. Play each faction, try Hard (phase 8, merging to `main` 2026-12-16)
+
+- [ ] Played
+
+Run `tools/play.sh` on `main` and start NEW campaigns: one as the Dead, one as the Beasts, one as the Cult, each against
+computer Humans; then one on Hard. Look at the towns on the map, in a siege and on the town screen: each faction has its
+own kit now (Dead black stone and bone spikes, Beasts log palisade, totems and hide tents, Cult dark brick and braziers).
+Write what feels wrong, too strong, too weak or confusing.
+
+Things measured that you should judge by playing (Claude, 2026-12-16):
+- Hard beats Normal 7 of 10 in mirror battles, mostly by holding and shooting at even odds until the stall rule makes
+  someone close. On Hard, archers and crossbows no longer join the shared melee target (it lost more). Say if Hard feels
+  passive or unfair.
+- Auto-resolve now counts the Dead's fear, and a beaten army keeps far more of its men (85 % instead of 35 %), because in
+  fought battles the beaten side mostly flees alive. Calculated sieges still disagree with fought ones about as often as
+  before (14 of 24): if a calculated siege result looks wrong, fight it and say so.
+- The Dead and Cult towns keep the Humans' shapes in their own colours; only the Beasts' are new shapes. Say if they
+  should look more different.
+
 ## 34. Play heroes and neutral camps (phase D Part 2, merged 2026-12-15)
 
 - [ ] Run `tools/play.sh` on `main` and start a NEW campaign (saves from before 2026-12-15 no longer load: the save
