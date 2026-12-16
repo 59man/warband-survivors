@@ -4,42 +4,18 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 `docs/decisions.md`. The 2D prototype's history (v1 to v3) is in git before the `phase-0` merge.
 
 ## Handoff (updated after every task; owner says just "continue" in a new session)
-- **NOW (2026-12-15, latest):** phase D2 MERGED to main (`0cc74a2`); owner task 34 added. **OpenRouter credit is
-  spent (owner 2026-12-16): use OpenRouter only with FREE models (`oc-agent`/`or-agent` now default to
-  `z-ai/glm-5.3:free`); never a paid `--model`; if the free model fails, the task goes to a Claude tier agent.**
-  Phase 8 (owner auto-approved; answers/design/plans Parts 1-5 in `docs/plans/phase-8-*.md` on main):
-  - `phase-8` = Part 1 + Part 2 the Dead (selfcheck exit 0, 1498 tests, 2026-12-15: Part 2 CLOSED) + Part 3 the
-    Beasts' horde merged (`50a6ac2`). Part 3 review round `400a70d` (tier-careful review): beaten horde stays where it
-    broke (was `cities[-1]`), ruin is no foe land / no gate repair, encamp drops march order and only a real step breaks
-    the stay, camp rows ask the camp, camp screen focus; `tests/test_horde_screens.gd`; selfcheck adds a Beasts
-    scripted campaign (small, 16 s).
-    Part 3 CLOSED 2026-12-15 (`build/sc_p8p3b.log` 1530/0, exit 0; five tests updated for the playable Beasts, `bbf49de`).
-  - Part 4 the Cult CLOSED 2026-12-16 on phase-8 (`d3ba05e`; selfcheck `build/sc_p8p4t2.log` 1542/0, exit 0). Converts,
-    Cult buildings / home / heroes (`spell_power`, `summon_max` new effects), screens, computer places converts, a scripted
-    Cult campaign in the selfcheck. Cult town pictures are stand-ins (their role's drawing) for Part 5. First-guess numbers in
-    decisions.md "Phase 8 Part 4 Task 1". Open for Part 5: the scripted Cult/Beasts person bot barely hires (Cult 6 men,
-    Beasts 100); medium/large Humans scripted runs fight no battles (old).
-  - Review leftovers, not fixed (judged Part 5 AI tuning or owner rule): AI horde hovers near a strong town without
-    raiding (`_horde_order`); `_horde_recruit` keeps no gold reserve; a person whose home town is burned loses at once
-    (`_check_over`, ruin held by nobody) - ask owner; camp rows show no building picture.
-  - Part 5 STARTED 2026-12-16 (tasks go to tier-careful agents; OpenRouter free models only). Task 1 (town kits)
-    MERGED into `phase-8` (`474ab41`; selfcheck exit 0, 1544 tests; colour render checked). Task 3 (Hard AI) MERGED (`a6cfd1d`;
-    selfcheck exit 0, 1547 tests; Hard beats Normal 7/10 mirror via `patient`; ranged bands no longer follow `focus`).
-    Task 2 (towns in owner's style) MERGED (`178064e`; its selfcheck exit 0, 1548 tests; siege + map shots checked;
-    also fixed map town keeps drawing white). Re-fit (`p8-5rf`, `build/brief_p8-5rf.md`) code done, uncommitted; told to
-    SKIP its self-check, run its own tests and commit. If the agent is gone after a restart: check the worktree, commit
-    its named files by hand, review, merge into `phase-8`.
-    NEXT (Task 4): ONE full self-check on `phase-8` with all merged (owner 2026-12-16: one per merged part, not per
-    task; `main` only on a code conflict), auto-resolve report, docs (CLAUDE.md, design, decisions, plan row 8, owner
-    task "play each faction, try Hard"), merge `phase-8` to `main`, `--import`. Owner to judge: Hard's ranged bands no
-    longer follow `focus` (Task 3 change).
-- Owner's own tasks (play, listen, decide) live in `docs/user_task.md`: he ticks them and writes comments there. Read
-  it first every session; add a new owner task there, never tick one for him. Once his comments are clear, move the
-  task (comments verbatim + where they went) to `docs/user_task_finished.md` and keep only open tasks.
-- Design and 12-phase roadmap APPROVED by the owner 2026-11-13 (`docs/design.md`, `docs/plan.md`).
-- How work runs, owner's choice: subagent per task (superpowers:subagent-driven-development) with model-router tiers;
-  main session plans, briefs, checks evidence. Owner said 2026-11-13: work on without asking until the session limit;
-  only owner steps and destructive actions stop the work. A new phase plan is approved by the owner before building.
+- **NOW (2026-12-16, latest):** PHASE 8 (playable factions) MERGED to `main` (`61eeaba`). Combined self-check on
+  `phase-8` exit 0 (1554 tests, 8 battles, 5 campaigns); main's code identical to it, `--import` clean. Owner task 35
+  (play each faction, try Hard). **OpenRouter: free models only** (credit spent; `oc-agent`/`or-agent` default
+  `z-ai/glm-5.3:free`, fallback `--model nvidia/nemotron-3.5-super-vl:free`, then a Claude tier agent). One full
+  self-check per merged part, not per task (owner 2026-12-16).
+  Part 5: town kits (Task 1), towns in owner's style (Task 2), Hard AI (Task 3, 7/10 mirror), auto-resolve re-fit
+  (fear counted, `AUTO_ROUT_KEEP` 0.85; AUTO 23/24, HOLDOUT 29/32, ROSTER 5/8, LOSER 0.122; **SIEGE still 14/24, target
+  18 missed**: the grid only reaches 18-20 with gate/tower weight 0, which breaks HOLDOUT; needs a structural siege term
+  (ladders, wall time, tower damage) = open decision for the owner). `AUTO_RAISE_SHARE` 0.3 unchecked (no raised counts
+  in the saved fights). Notes `docs/plans/phase-8-notes.md`, decisions "Phase 8 Part 5".
+  NEXT: phase 9 (Hero armies) is "not planned": ASK the owner's clarification questions before its plan (rule since
+  2026-11-27). Old worktrees p8-* and phase-8 can be removed after the owner plays.
 - **Phase 0 DONE 2026-11-14**, merged to `main`. Plan: `docs/plans/phase-0-foundations.md`. Final whole-branch review
   and its fix wave are in git (battle ends when one side is left, units stand on hills, legacy 2D game and `spikes/`
   deleted, `last_stand` wave gap 6 s so it still loads 340-490 units).
