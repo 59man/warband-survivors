@@ -2,7 +2,8 @@ extends SceneTree
 ## Phase A Task 11: does a calculated battle (AutoResolve) match a fought one? Not part of the test run or selfcheck.
 ##   godot --headless --path . -s tests/auto_resolve_check.gd -- --fight=I/N     fights shard I of N (0-based) and
 ##       writes build/auto_fought_I.json; run the N shards as parallel processes (a siege takes 10 to 20 s);
-##       with --only=mangonel it re-fights only the mangonel set into the shard files already there (phase 7 Task 14b)
+##       with --only=mangonel it re-fights only the mangonel set into the shard files already there (phase 7 Task 14b);
+##       with --only=field it fights only the field matchups (no siege: about a quarter of the time; used to trace a drift)
 ##   godot --headless --path . -s tests/auto_resolve_check.gd                     reads those files, auto-resolves
 ##       the same matchups with the same seeds, prints one MATCH line each and `AUTO agree=N/24 loss_err=X`
 ## Phase B Task 5: 24 more siege matchups (56 to 79), `AUTO_SIEGE agree=N/24 loss_err=X`: village (180 Dead) and town
@@ -130,7 +131,7 @@ func _initialize() -> void:
 			out = JSON.parse_string(FileAccess.get_file_as_string(path))
 		var all := matchups()
 		for m in all.size():
-			if m % n != i or (only == "mangonel" and not all[m].get("mangonel_set", false)):
+			if m % n != i or (only == "mangonel" and not all[m].get("mangonel_set", false)) or (only == "field" and all[m].kind != "field"):
 				continue
 			var t0 := Time.get_ticks_msec()
 			out[str(m)] = SEEDS.map(

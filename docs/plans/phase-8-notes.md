@@ -429,3 +429,11 @@ Full self-check `build/sc_p8p4t2.log`: 1542/0, exit 0. The scripted Cult campaig
 the bot recruited 6 men and took no town: the scripted bot does not hire well with the Cult's gold, like the Beasts' bot
 (recruited 100). The computer Cult on the large map took 34 towns, so the AI side works; the person bot is for Part 5's
 smarter AI. Medium and large Humans runs still fight no battles in 81 turns, as before Part 4.
+
+
+## Part 5: auto-resolve re-fit, 2026-12-16
+
+See `docs/decisions.md` "Phase 8 Part 5: auto-resolve re-fit". Short: the loser drift (AUTO_LOSER 0.507) was the Dead's fear
+making the beaten flee alive (fought loser loss 0.52 -> 0.18), fixed with `AUTO_ROUT_KEEP` 0.85 and a fear term
+(`AUTO_FEAR` 16, `AutoResolve._fear_of`); AUTO 23/24, HOLDOUT 29/32, ROSTER 5/8, LOSER 0.122. SIEGE stays 14/24 (target 18
+missed: it conflicts with HOLDOUT on the gate and tower weights; battle-pace drift, not Part 2). Raise share unchecked.
