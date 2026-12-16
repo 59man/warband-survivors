@@ -143,7 +143,9 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
 ## Agents (subagents building a task)
 
 Speed up the work with OpenCode and subagents (owner, 2026-12-10 and 2026-12-13). Every plan task's code is written
-first by `oc-agent` (OpenCode on OpenRouter: `oc-agent -d <worktree> -f <brief>`; one run at a time, parallel runs hang),
+first by `oc-agent` (OpenCode on OpenRouter: `oc-agent -d <worktree> -f <brief>`; one run at a time, parallel runs hang;
+**free models only since 2026-12-16, the paid credit is spent: never pass a paid `--model`; if the free model fails,
+the task goes to a Claude `tier-*` agent**),
 from a brief that copies the task text verbatim. The main session plans, reviews the diff, fixes what it left and runs
 the selfcheck. Reviews, broad searches and finishing work go to the cheapest fitting `tier-*` agent. While one task
 runs, prepare the next brief, review the last diff, or write docs: never sit idle on the critical path.
