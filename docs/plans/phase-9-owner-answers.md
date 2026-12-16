@@ -29,3 +29,12 @@ display settings), because the campaign cannot be played well without it.
 - **Minimap:** both, campaign map and battle.
 - **Other annoyances:** the tutorial / help is long text; the town screen's graphics. The town's look goes to phase 10
   (the looks pass), not to the UI overhaul.
+
+## UI round 2 (2026-12-16, after the Total War Troy references)
+
+1. Clicks: switch to Total War's: left click selects, right click moves or attacks.
+2. Armies on the map: a big hero figure with a banner and a men-count shield, beside the town, leaving it to march.
+3. Battle references: search other sites or YouTube; download Total War: Warhammer videos and extract UI and battle frames.
+4. Tutorial: short first-time tips and hover names on every button; the full help stays behind Help.
+5. Order of work: Claude decides.
+6. Docs: no more cleanup needed.
