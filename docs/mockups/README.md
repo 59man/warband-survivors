@@ -6,7 +6,7 @@ Our own design mockups (the references from other games are in `docs/refs/`).
   hero pictures from the game's models, `tools/mockups/model_portraits.gd`). Red text = design notes; button symbols are
   stand-ins for our ink icons. Owner's answers: `docs/plans/phase-9-owner-answers.md` "UI round 3".
   - `settings.jpg`: display settings. **OK (owner).**
-  - `campaign.jpg` (round 2): each army is its hero's own model (three hero types per faction look different), banner
+  - `campaign.jpg` (round 2, figures 25 % smaller per owner): each army is its hero's own model (three hero types per faction look different), banner
     and men count on a shield; town labels as icons (pennant, name, garrison, wall, towers); hover on a foe town shows
     right mouse button -> siege as icons; regiment cards with model pictures. Waiting for the owner.
   - `battle.jpg` (round 2): one card bar, no groups by kind; cards show the unit's model. Waiting for the owner.

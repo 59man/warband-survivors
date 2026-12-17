@@ -47,3 +47,6 @@ display settings), because the campaign cannot be played well without it.
    icons (banner, garrison, wall, towers).
 3. Battle: no card groups by kind (Line / Bows / Riders); one card bar. The unit pictures on the cards must be more
    detailed than the ink glyphs.
+4. Hero figure size on the map (asked: real size or mockup only): 25 % smaller than in round 2 of the mockup, i.e.
+   somewhat under a town keep's height; it is a 3D model, so it scales with zoom, with a minimum size on screen when
+   zoomed far out (Claude's proposal, not objected to); banner and men count stay readable.

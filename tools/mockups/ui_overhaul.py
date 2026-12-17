@@ -111,7 +111,7 @@ def figure(ov, d, key, x, y, height, colour, men, sel=False):
     im = model(key)
     im = im.resize((int(im.width * height / im.height), height), Image.LANCZOS)
     ring = GOLD if sel else colour
-    d.ellipse((x - 34, y - 8, x + 34, y + 12), outline=ring, width=4)
+    d.ellipse((x - 26, y - 6, x + 26, y + 9), outline=ring, width=3)
     ov.alpha_composite(im, (x - im.width // 2, y - height))
     px = x + 26
     d.line((px, y - height - 20, px, y), fill=(60, 40, 20), width=4)
@@ -181,9 +181,9 @@ def campaign():
     # --- the army on the map: a hero figure with a banner and a men-count shield, beside the town
     tx, ty = 404, 256  # own town on the base (left middle one)
     hx, hy = tx + 70, ty + 40
-    figure(ov, d, "marshal", hx, hy + 28, 110, BLUE, 650, sel=True)
-    figure(ov, d, "ranger", 250, 470, 96, BLUE, 320)  # a second own army: another hero type, another model
-    figure(ov, d, "cairn_lord", 640, 200, 96, RED, "~480")  # a foe army: the Dead's hero
+    figure(ov, d, "marshal", hx, hy + 28, 82, BLUE, 650, sel=True)
+    figure(ov, d, "ranger", 250, 470, 72, BLUE, 320)  # a second own army: another hero type, another model
+    figure(ov, d, "cairn_lord", 640, 200, 72, RED, "~480")  # a foe army: the Dead's hero
     # town banner with the garrison count
     town_plate(ov, d, tx - 20, ty - 70, "Corvin's Rest", BLUE, 230, 2)
     # path: green this turn, red next turn, flag at the end
