@@ -1,4 +1,4 @@
-# Phase 9, Part 1: UI overhaul (design, for the owner's approval)
+# Phase 9, Part 1: UI overhaul (design, approved by the owner 2026-12-17, all proposals stand)
 
 Why: the owner cannot play the campaign ("I don't know how to move the hero and how clicks work"), the battle and
 campaign UI "still do not feel great", and the game must take most resolutions and wide screens without setup

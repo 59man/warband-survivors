@@ -1,3 +1,13 @@
+## 36. Approve the UI overhaul design (2026-12-17)
+
+Read `docs/plans/phase-9-ui-design.md` (two pages; pictures in `docs/mockups/ui_overhaul_2026-12-17/`). Items marked
+(proposal) are Claude's calls: say which to change. Once you approve it, the plan is written and the build starts.
+
+- [x] Approved
+
+**Your comments:**
+"ok approved continue" (chat, 2026-12-17). All (proposal) items stand. Went to: the plan `docs/plans/phase-9-ui.md`.
+
 ## 29. Play phases 6 and 7 together (full feedback) — done 2026-12-06 (phase E merged)
 
 - [ ] Played
