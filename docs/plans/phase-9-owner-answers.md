@@ -38,3 +38,12 @@ display settings), because the campaign cannot be played well without it.
 4. Tutorial: short first-time tips and hover names on every button; the full help stays behind Help.
 5. Order of work: Claude decides.
 6. Docs: no more cleanup needed.
+
+## UI round 3 (2026-12-17, on the mockups in `docs/mockups/ui_overhaul_2026-12-17/`)
+
+1. Settings: OK as drawn.
+2. Campaign map: each army's figure is its hero's own model, so every hero type looks different (three per faction,
+   `FACTIONS[].heroes`). The town label ("Ashmoor ~200" and its hover box) must not be plain boxed text: use the UI's
+   icons (banner, garrison, wall, towers).
+3. Battle: no card groups by kind (Line / Bows / Riders); one card bar. The unit pictures on the cards must be more
+   detailed than the ink glyphs.

@@ -59,26 +59,106 @@ def tip(d, x, y, w, title, lines):
 def card(d, img, x, y, ic, men, full, w=58, h=78, sel=False, colour=BLUE):
     d.rectangle((x, y, x + w, y + h), fill=PARCH, outline=GOLD if sel else (60, 50, 40), width=3 if sel else 1)
     d.rectangle((x + 2, y + 2, x + w - 2, y + 7), fill=colour)
-    i2 = ic.resize((w - 16, w - 16))
-    img.paste(i2, (x + 8, y + 10))
+    i2 = ic.copy()
+    i2.thumbnail((w - 6, h - 30), Image.LANCZOS)
+    d.rectangle((x + 3, y + 9, x + w - 3, y + h - 28), fill=(196, 180, 146))
+    img.paste(i2, (x + (w - i2.width) // 2, y + 10), i2 if i2.mode == "RGBA" else None)
     d.text((x + w // 2, y + h - 20), f"{men}/{full}", font=font(14), fill=INK, anchor="mm")
     d.rectangle((x + 5, y + h - 9, x + w - 5, y + h - 5), fill=(110, 100, 80))
     d.rectangle((x + 5, y + h - 9, x + 5 + int((w - 10) * men / full), y + h - 5), fill=INK)
-
-
-def portrait(d, cx, cy, r, colour, letter):
-    d.ellipse((cx - r - 5, cy - r - 5, cx + r + 5, cy + r + 5), fill=IRON, outline=GOLD, width=3)
-    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(70, 60, 50))
-    # simple helmeted head silhouette
-    d.ellipse((cx - r * 0.38, cy - r * 0.55, cx + r * 0.38, cy + r * 0.15), fill=(150, 150, 150))
-    d.rectangle((cx - r * 0.38, cy - r * 0.2, cx + r * 0.38, cy - r * 0.12), fill=(60, 60, 60))
-    d.pieslice((cx - r * 0.8, cy + r * 0.05, cx + r * 0.8, cy + r * 1.4), 180, 360, fill=colour)
 
 
 # icons from the battle banners (infantry, bow, horse, sword)
 bb = Image.open(OUT + "battle_base.png").convert("RGB")
 ICON = {"inf": bb.crop((483, 628, 519, 660)), "bow": bb.crop((484, 458, 520, 490)),
         "horse": bb.crop((850, 22, 886, 54)), "sword": bb.crop((769, 185, 805, 217))}
+
+
+def model(key, part=1.0):
+    """The model's portrait cropped to the figure; part < 1 keeps the top (head and chest) for card art."""
+    im = Image.open(OUT + "portraits/%s.png" % key).convert("RGBA")
+    im = im.crop(im.getbbox())
+    return im.crop((0, 0, im.width, int(im.height * part))) if part < 1 else im
+
+
+def bust(key, top=0.0, size=0.42):
+    """Square crop of head and chest, centred on the body, not on a long spear or banner."""
+    im = model(key)
+    a = im.getchannel("A")
+    h = im.height
+    xs = sorted(x for y in range(int(h * 0.25), int(h * 0.6)) for x in range(im.width) if a.getpixel((x, y)))
+    mid = xs[len(xs) // 2]
+    half = int(h * 0.08)
+    head = next(y for y in range(h)
+                if sum(1 for x in range(max(0, mid - half), min(im.width, mid + half)) if a.getpixel((x, y))) > h * 0.04)
+    sz = int(h * size)
+    y0 = max(0, head - int(h * 0.03) + int(h * top))
+    return im.crop((mid - sz // 2, y0, mid + sz // 2, y0 + sz))
+
+
+def face(ov, key, cx, cy, r):
+    """Round hero portrait from the model's head."""
+    head = bust(key, 0.08, 0.3).resize((2 * r, 2 * r), Image.LANCZOS)
+    bg = Image.new("RGBA", (2 * r, 2 * r), (196, 180, 146, 255))
+    bg.alpha_composite(head)
+    mask = Image.new("L", (2 * r, 2 * r), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, 2 * r - 1, 2 * r - 1), fill=255)
+    ov.paste(bg, (cx - r, cy - r), mask)
+
+
+def figure(ov, d, key, x, y, height, colour, men, sel=False):
+    """An army on the map: the hero's own model standing, a banner, the men count on a shield."""
+    im = model(key)
+    im = im.resize((int(im.width * height / im.height), height), Image.LANCZOS)
+    ring = GOLD if sel else colour
+    d.ellipse((x - 34, y - 8, x + 34, y + 12), outline=ring, width=4)
+    ov.alpha_composite(im, (x - im.width // 2, y - height))
+    px = x + 26
+    d.line((px, y - height - 20, px, y), fill=(60, 40, 20), width=4)
+    d.polygon([(px + 2, y - height - 20), (px + 40, y - height - 14), (px + 34, y - height),
+               (px + 40, y - height + 14), (px + 2, y - height + 10)], fill=colour)
+    sx, sy = x - 44, y - height // 2
+    d.polygon([(sx - 14, sy - 14), (sx + 14, sy - 14), (sx + 14, sy + 8), (sx, sy + 18), (sx - 14, sy + 8)],
+              fill=PARCH, outline=INK, width=2)
+    d.text((sx, sy), str(men), font=font(13), fill=INK, anchor="mm")
+
+
+def wall_icon(d, x, y, s=16, col=TEXT):
+    d.rectangle((x, y + s * 0.35, x + s, y + s), fill=col)
+    for i in range(3):
+        d.rectangle((x + i * s * 0.4, y + s * 0.1, x + i * s * 0.4 + s * 0.2, y + s * 0.35), fill=col)
+
+
+def tower_icon(d, x, y, s=16, col=TEXT):
+    d.rectangle((x + s * 0.2, y + s * 0.25, x + s * 0.8, y + s), fill=col)
+    for i in range(3):
+        d.rectangle((x + s * 0.1 + i * s * 0.3, y, x + s * 0.1 + i * s * 0.3 + s * 0.2, y + s * 0.25), fill=col)
+
+
+def men_icon(ov, x, y, s=18):
+    ov.paste(ICON["inf"].resize((s, s)), (x, y))
+
+
+def mouse_icon(d, x, y, right=True):
+    d.rounded_rectangle((x, y, x + 14, y + 20), 6, outline=TEXT, width=2)
+    d.line((x + 7, y, x + 7, y + 8), fill=TEXT, width=2)
+    d.pieslice((x + 1, y + 1, x + 13, y + 15), 270 if right else 180, 360 if right else 270, fill=GOLD)
+
+
+def town_plate(ov, d, cx, cy, name, colour, men, towers):
+    """Town label: faction pennant, name on a small ribbon, icons for garrison, wall and towers."""
+    w = int(d.textlength(name, font=font(14, H))) + 40
+    iron(d, (cx - w // 2, cy - 14, cx + w // 2, cy + 12))
+    d.polygon([(cx - w // 2 + 6, cy - 10), (cx - w // 2 + 22, cy - 10), (cx - w // 2 + 22, cy + 8),
+               (cx - w // 2 + 14, cy + 3), (cx - w // 2 + 6, cy + 8)], fill=colour)
+    d.text((cx - w // 2 + 30, cy), name, font=font(14, H), fill=TEXT, anchor="lm")
+    y = cy + 16
+    iron(d, (cx - 62, y, cx + 62, y + 24))
+    men_icon(ov, cx - 58, y + 3)
+    d.text((cx - 38, y + 12), str(men), font=font(14), fill=TEXT, anchor="lm")
+    wall_icon(d, cx + 4, y + 4)
+    tower_icon(d, cx + 28, y + 4)
+    d.text((cx + 48, y + 12), str(towers), font=font(14), fill=TEXT, anchor="lm")
 
 
 def campaign():
@@ -101,17 +181,11 @@ def campaign():
     # --- the army on the map: a hero figure with a banner and a men-count shield, beside the town
     tx, ty = 404, 256  # own town on the base (left middle one)
     hx, hy = tx + 70, ty + 40
-    d.ellipse((hx - 34, hy + 18, hx + 34, hy + 38), outline=GOLD, width=4)  # selection ring
-    d.line((hx + 14, hy - 70, hx + 14, hy + 26), fill=(60, 40, 20), width=4)  # banner pole
-    d.polygon([(hx + 16, hy - 70), (hx + 56, hy - 64), (hx + 50, hy - 50), (hx + 56, hy - 36), (hx + 16, hy - 40)], fill=BLUE)
-    d.ellipse((hx - 12, hy - 34, hx + 4, hy - 18), fill=(170, 170, 170))  # head
-    d.polygon([(hx - 18, hy - 16), (hx + 10, hy - 16), (hx + 8, hy + 28), (hx - 16, hy + 28)], fill=(60, 70, 110))
-    d.polygon([(hx - 40, hy - 10), (hx - 14, hy - 10), (hx - 14, hy + 12), (hx - 27, hy + 22), (hx - 40, hy + 12)],
-              fill=PARCH, outline=INK, width=2)  # men shield
-    d.text((hx - 27, hy + 3), "650", font=font(13), fill=INK, anchor="mm")
+    figure(ov, d, "marshal", hx, hy + 28, 110, BLUE, 650, sel=True)
+    figure(ov, d, "ranger", 250, 470, 96, BLUE, 320)  # a second own army: another hero type, another model
+    figure(ov, d, "cairn_lord", 640, 200, 96, RED, "~480")  # a foe army: the Dead's hero
     # town banner with the garrison count
-    d.rectangle((tx - 30, ty - 62, tx + 30, ty - 38), fill=BLUE, outline=INK)
-    d.text((tx, ty - 50), "Corvin's Rest  230", font=font(13), fill=TEXT, anchor="mm")
+    town_plate(ov, d, tx - 20, ty - 70, "Corvin's Rest", BLUE, 230, 2)
     # path: green this turn, red next turn, flag at the end
     pts = [(hx + 30, hy + 20), (560, 360), (660, 420), (760, 470), (860, 520), (960, 560)]
     for i in range(len(pts) - 1):
@@ -125,16 +199,22 @@ def campaign():
     d.text((966, 548), "2", font=font(16), fill=TEXT, stroke_width=2, stroke_fill=INK)
     # foe town with a hover tooltip
     fx, fy = 735, 225
-    d.rectangle((fx - 30, fy - 62, fx + 30, fy - 38), fill=RED, outline=INK)
-    d.text((fx, fy - 50), "Ashmoor  ~200", font=font(13), fill=TEXT, anchor="mm")
-    tooltip(d, fx + 40, fy - 70, "Ashmoor", ["The Hollow Host (the Dead)", "Garrison about 200, wall, 2 towers",
-                                             "Right click: march on it and lay siege"])
+    town_plate(ov, d, fx + 10, fy - 70, "Ashmoor", RED, "~200", 2)
+    # hover: what a right click does, as icons (right mouse button, ladder = lay siege)
+    iron(d, (fx + 80, fy - 56, fx + 196, fy - 28))
+    mouse_icon(d, fx + 88, fy - 52)
+    d.text((fx + 108, fy - 42), "\u2192", font=font(16, S), fill=TEXT, anchor="lm")
+    for i in range(3):  # ladder
+        d.line((fx + 134, fy - 52 + i * 7, fx + 148, fy - 52 + i * 7), fill=TEXT, width=2)
+    d.line((fx + 134, fy - 54, fx + 134, fy - 34), fill=TEXT, width=2)
+    d.line((fx + 148, fy - 54, fx + 148, fy - 34), fill=TEXT, width=2)
+    d.text((fx + 156, fy - 42), "siege", font=font(13), fill=DIM, anchor="lm")
     # --- first-time tip
-    tip(d, 16, 56, 360, "Moving an army", ["Left click an army to select it.", "Right click the ground to march there.",
+    tip(d, 860, 250, 360, "Moving an army", ["Left click an army to select it.", "Right click the ground to march there.",
                                            "Right click a foe army or town to attack."])
     # --- bottom left: hero portrait card
     iron(d, (8, 600, 238, 792))
-    portrait(d, 70, 668, 46, BLUE, "A")
+    face(ov, "marshal", 70, 668, 44)
     d.text((128, 628), "Aldric Vane", font=font(19, H), fill=TEXT)
     d.text((128, 652), "Marshal, level 3", font=font(15), fill=DIM)
     d.text((128, 674), "xp 140 / 300", font=font(14), fill=DIM)
@@ -148,10 +228,10 @@ def campaign():
     iron(d, (246, 640, 952, 792))
     d.text((262, 650), "Army of Aldric Vane", font=font(18, H), fill=TEXT)
     d.text((936, 652), "7 / 20 regiments   650 men   upkeep -45", font=font(15), fill=DIM, anchor="ra")
-    kinds = [("inf", 120, 120), ("inf", 120, 120), ("sword", 100, 100), ("bow", 80, 80), ("bow", 74, 80),
-             ("horse", 60, 60), ("horse", 40, 60)]
+    kinds = [("spearman", 120, 120), ("spearman", 120, 120), ("halberdier", 100, 100), ("archer", 80, 80),
+             ("crossbowman", 74, 80), ("rider", 60, 60), ("knight", 40, 60)]
     for i, (k, men, full) in enumerate(kinds):
-        card(d, ov, 262 + i * 64, 680, ICON[k], men, full, sel=(i == 3))
+        card(d, ov, 262 + i * 64, 680, bust(k), men, full, sel=(i == 3))
     for i in range(len(kinds), 10):
         d.rectangle((262 + i * 64, 680, 320 + i * 64, 758), outline=IRON_EDGE, width=1)
     for i, (g, hot) in enumerate((("✂", False), ("⊕", False), ("⌂", False))):
@@ -172,8 +252,8 @@ def campaign():
     # design notes
     note(d, (980, 60), "Map fills the screen;", "la")
     note(d, (980, 80), "no side panel.", "la")
-    note(d, (520, 300), "hero figure beside the town,", "la")
-    note(d, (520, 320), "men count on the shield", "la")
+    note(d, (520, 300), "each hero type: its own model,", "la")
+    note(d, (520, 320), "banner + men count on the shield", "la")
     note(d, (1040, 566), "minimap + end turn", "la")
     return Image.alpha_composite(img, ov).convert("RGB")
 
@@ -194,7 +274,7 @@ def battle():
         icon_btn(d, 1160 + i * 38, 28, 15, g, hot)
     # --- bottom left: the Captain and his abilities
     iron(d, (8, 640, 226, 792))
-    portrait(d, 64, 700, 42, BLUE, "A")
+    face(ov, "marshal", 64, 700, 42)
     d.text((118, 664), "Aldric Vane", font=font(18, H), fill=TEXT)
     d.rectangle((118, 692, 214, 700), fill=(70, 64, 54)); d.rectangle((118, 692, 200, 700), fill=GREEN)
     d.text((118, 704), "health", font=font(12), fill=DIM)
@@ -209,17 +289,13 @@ def battle():
         d.text((x + 20, 618), g, font=font(18, S), fill=TEXT, anchor="mm")
     tooltip(d, 470, 520, "Charge", ["The selected regiments run at their target.", "Impact grows with speed."])
     iron(d, (236, 642, 1010, 792))
-    groups = [("1  Line", [("inf", 120, 120, True), ("inf", 116, 120, True), ("sword", 100, 100, False)]),
-              ("2  Bows", [("bow", 80, 80, False), ("bow", 71, 80, False)]),
-              ("3  Riders", [("horse", 60, 60, False), ("horse", 52, 60, False)])]
-    x = 250
-    for name, cards in groups:
-        d.text((x, 650), name, font=font(14), fill=DIM)
-        for k, men, full, sel in cards:
-            card(d, ov, x, 670, ICON[k], men, full, w=60, h=110, sel=sel)
-            d.rectangle((x + 5, 670 + 110 - 16, x + 55, 670 + 110 - 13), fill=GREEN)  # morale
-            x += 66
-        x += 14
+    cards = [("spearman", 120, 120, True), ("spearman", 116, 120, True), ("halberdier", 100, 100, False),
+             ("archer", 80, 80, False), ("crossbowman", 71, 80, False), ("rider", 60, 60, False), ("knight", 52, 60, False)]
+    x = 254
+    for k, men, full, sel in cards:
+        card(d, ov, x, 652, bust(k), men, full, w=82, h=130, sel=sel)
+        d.rectangle((x + 5, 652 + 130 - 16, x + 77, 652 + 130 - 13), fill=GREEN)  # morale
+        x += 88
     # --- bottom right: minimap
     iron(d, (1020, 600, 1272, 792))
     d.rectangle((1028, 610, 1264, 784), fill=(74, 88, 58))  # top-down field: forests, hills
