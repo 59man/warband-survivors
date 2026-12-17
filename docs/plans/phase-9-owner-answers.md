@@ -50,3 +50,5 @@ display settings), because the campaign cannot be played well without it.
 4. Hero figure size on the map (asked: real size or mockup only): 25 % smaller than in round 2 of the mockup, i.e.
    somewhat under a town keep's height; it is a 3D model, so it scales with zoom, with a minimum size on screen when
    zoomed far out (Claude's proposal, not objected to); banner and men count stay readable.
+5. Top bar: every value (turn, gold, food, ...) sits in its own sunken slot with the icon in its own square, so the
+   bar's colour never hides them; numbers only, the name comes on hover, income in green beside the amount.

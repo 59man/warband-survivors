@@ -171,11 +171,17 @@ def campaign():
     d.rectangle((0, 0, W, 40), fill=IRON + (240,), outline=IRON_EDGE)
     d.rectangle((14, 9, 34, 31), fill=BLUE)
     d.text((44, 20), "The Lantern Holds", font=font(22, H), fill=TEXT, anchor="lm")
-    x = 430
-    for g, t in (("⌛", "Turn 4"), ("●", "Gold 1 240  +95"), ("❀", "Food 310  +12")):
-        d.text((x, 20), g, font=font(16, S2 if g == "⌛" else S), fill=GOLD, anchor="lm")
-        d.text((x + 22, 20), t, font=font(18), fill=TEXT, anchor="lm")
-        x += d.textlength(t, font=font(18)) + 60
+    # each value in its own sunken slot, the icon in its own square, so the bar colour never hides them
+    x = 400
+    for g, t, plus in (("⌛", "4", ""), ("●", "1 240", "+95"), ("❀", "310", "+12")):
+        w = 44 + int(d.textlength(t, font=font(18))) + (int(d.textlength(plus, font=font(14))) + 10 if plus else 0) + 12
+        d.rounded_rectangle((x, 5, x + w, 35), 4, fill=(18, 16, 13), outline=IRON_EDGE, width=1)
+        d.rectangle((x + 3, 8, x + 31, 32), fill=(58, 50, 40), outline=(120, 104, 80))
+        d.text((x + 17, 20), g, font=font(16, S2 if g == "⌛" else S), fill=GOLD, anchor="mm")
+        d.text((x + 40, 20), t, font=font(18), fill=TEXT, anchor="lm")
+        if plus:
+            d.text((x + 50 + d.textlength(t, font=font(18)), 21), plus, font=font(14), fill=(140, 200, 110), anchor="lm")
+        x += w + 14
     icon_btn(d, W - 70, 20, 15, "?")
     icon_btn(d, W - 30, 20, 15, "≡")
     # --- the army on the map: a hero figure with a banner and a men-count shield, beside the town
