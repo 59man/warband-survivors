@@ -1,0 +1,61 @@
+<h2>Menus and panels: which style?</h2>
+<p class="subtitle">Map and town are decided (drawn map, inked town plan). Now the frames, buttons and text used on every screen: main menu, side panels, pause menu, battle orders. In every option each action shows its key and its pad button next to it, and Back is Esc plus a Back button.</p>
+
+<div class="cards">
+  <div class="card" data-choice="a-iron-parchment" onclick="toggleSelect(this)">
+    <div class="card-image" style="background:#141210;padding:14px">
+      <div style="border:6px solid #3d3a36;outline:2px solid #6b6359;background:#c8b385;padding:12px;font-family:Georgia,serif;color:#2a1d10;box-shadow:inset 0 0 30px #5a3d1d">
+        <div style="font-size:20px;font-weight:bold;letter-spacing:1px;color:#5a1010;border-bottom:2px solid #5a1010;margin-bottom:8px">HARROWGATE</div>
+        <div style="font-size:13px">The Lantern Holds &middot; Garrison 100</div>
+        <div style="margin-top:10px;display:flex;flex-direction:column;gap:6px">
+          <div style="background:#3d3a36;color:#e6d7b0;padding:6px 8px;border:1px solid #1e1c1a;display:flex;justify-content:space-between"><span>Open city</span><span><kbd style="background:#e6d7b0;color:#222;padding:0 5px;border-radius:3px">C</kbd> <b style="color:#e3c35a">Y</b></span></div>
+          <div style="background:#3d3a36;color:#e6d7b0;padding:6px 8px;border:1px solid #1e1c1a;display:flex;justify-content:space-between"><span>End turn</span><span><kbd style="background:#e6d7b0;color:#222;padding:0 5px;border-radius:3px">X</kbd> <b style="color:#5a8ee3">X</b></span></div>
+          <div style="background:#2a2826;color:#bfb08a;padding:6px 8px;border:1px solid #1e1c1a;display:flex;justify-content:space-between"><span>&larr; Back</span><span><kbd style="background:#bfb08a;color:#222;padding:0 5px;border-radius:3px">Esc</kbd></span></div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>A. Iron frame, parchment inside</h3>
+      <p>Panels are parchment sheets held in dark iron frames; buttons are iron plates. Headings in a hard serif, blood red.</p>
+      <p><b>+</b> ties the drawn map and town to a harsh, heavy feel; text on parchment reads well at 1280x800. <b>-</b> heavier frames take a little space.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="b-all-parchment" onclick="toggleSelect(this)">
+    <div class="card-image" style="background:#a8946a;padding:14px">
+      <div style="background:#d8c49a;padding:12px;font-family:Georgia,serif;color:#2a1d10;transform:rotate(-1deg);box-shadow:3px 4px 0 #6b4f2a;clip-path:polygon(0 3%,97% 0,100% 96%,3% 100%)">
+        <div style="font-size:20px;font-style:italic;color:#3a2a18;border-bottom:1px dashed #3a2a18;margin-bottom:8px">Harrowgate</div>
+        <div style="font-size:13px">The Lantern Holds &middot; Garrison 100</div>
+        <div style="margin-top:10px;display:flex;flex-direction:column;gap:6px;font-style:italic">
+          <div style="display:flex;justify-content:space-between;border-bottom:1px solid #6b4f2a"><span>~ Open city</span><span>[C] / (Y)</span></div>
+          <div style="display:flex;justify-content:space-between;border-bottom:1px solid #6b4f2a"><span>~ End turn</span><span>[X] / (X)</span></div>
+          <div style="display:flex;justify-content:space-between;border-bottom:1px solid #6b4f2a"><span>~ Back</span><span>[Esc]</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>B. All parchment</h3>
+      <p>Every panel is a torn note pinned on the map; actions are handwritten lines, no button boxes.</p>
+      <p><b>+</b> fully one with the map. <b>-</b> buttons look less like buttons; harder to read in a hectic battle; on the 3D battle screen it looks out of place.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="c-dark-clean" onclick="toggleSelect(this)">
+    <div class="card-image" style="background:#141414;padding:14px">
+      <div style="background:#1f1f1c;border:1px solid #4a4436;padding:12px;font-family:Helvetica,Arial,sans-serif;color:#ddd">
+        <div style="font-size:18px;font-weight:600;color:#d9b04a;margin-bottom:8px">Harrowgate</div>
+        <div style="font-size:13px;color:#aaa">The Lantern Holds &middot; Garrison 100</div>
+        <div style="margin-top:10px;display:flex;flex-direction:column;gap:6px">
+          <div style="background:#2b2a26;padding:6px 8px;display:flex;justify-content:space-between;border-left:3px solid #d9b04a"><span>Open city</span><span style="color:#999">C &middot; Y</span></div>
+          <div style="background:#2b2a26;padding:6px 8px;display:flex;justify-content:space-between"><span>End turn</span><span style="color:#999">X &middot; X</span></div>
+          <div style="background:#2b2a26;padding:6px 8px;display:flex;justify-content:space-between"><span>&larr; Back</span><span style="color:#999">Esc</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>C. Dark and clean</h3>
+      <p>Today's dark panels, tidied: thin gold lines, a clean font, key hints in grey.</p>
+      <p><b>+</b> easiest to read, least work. <b>-</b> little grimdark mood; looks like a tool, not a world.</p>
+    </div>
+  </div>
+</div>
