@@ -45,10 +45,11 @@ func test_horde_plates_only_for_own_horde_army() -> void:
 	m.open(c)
 	m.select_army(_army_of(c, 0))
 	m.refresh()
-	T.ok(m._encamp.visible and m._raid.visible and m._open_camp.visible, "the person's horde army shows the plates")
+	var p := m._army_panel
+	T.ok(p.encamp_button().visible and p.raid_button().visible and p.open_camp_button().visible, "the person's horde army shows the plates")
 	m.select_army(_army_of(c, 1))
 	m.refresh()
-	T.ok(not m._encamp.visible and not m._raid.visible, "a foe's army shows none")
+	T.ok(not p.encamp_button().visible and not p.raid_button().visible, "a foe.s army shows none")
 
 
 func test_camp_screen_reads_the_camp() -> void:
