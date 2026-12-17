@@ -365,22 +365,17 @@ func test_main_menu_buttons_and_continue() -> void:
 	T.ok(m2.button("continue").visible, "Continue with a save")
 
 
-func test_main_menu_battle_size_steps() -> void:
+func test_main_menu_options_opens_and_closes() -> void:
 	var m := _menu()
-	Settings.battle_size = 1.0
-	var b := m.button("size")
-	T.eq(b.text, "Battle size x1.0", "shows the size")
-	b.grab_focus()
-	_action(&"ui_right")
-	T.eq(Settings.battle_size, 1.5, "right steps up")
-	T.eq(b.text, "Battle size x1.5", "label follows")
-	_action(&"ui_left")
-	_action(&"ui_left")
-	T.eq(Settings.battle_size, 0.75, "left steps down")
-	T.eq(vp.gui_get_focus_owner(), b, "focus stays on the row")
-	var cf := ConfigFile.new()
-	cf.load(m.settings_path)
-	T.near(float(cf.get_value("game", "battle_size", 0.0)), 0.75, 0.001, "saved")
+	m.button("options").pressed.emit()
+	T.ok(not m.button("new").is_visible_in_tree(), "the buttons are hidden under the Options screen")
+	var o: OptionsScreen = null
+	for c in m.get_children():
+		if c is OptionsScreen:
+			o = c
+	T.ok(o != null, "the Options screen is open")
+	o.close()
+	T.ok(m.button("new").is_visible_in_tree(), "the menu is back")
 
 
 func test_load_shows_the_message_for_an_old_save() -> void:

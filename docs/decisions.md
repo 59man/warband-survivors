@@ -197,6 +197,10 @@ working. Phase 11 adds a pad path for every control listed here.
 
 Mouse/keyboard-only controls added since:
 
+- Options screen, phase 9 UI Task 1 (2026-12-17): dropdowns (Screen, Resolution, Monitor, Frame limit, Battle size), two
+  sliders (Interface size, 3D sharpness), check boxes and the Keep / Back bar are mouse and keyboard (Tab / arrows / Enter,
+  Esc = Back). They are ordinary focusable controls, so the pad's focus moves through them, but no pad path was designed
+  (a slider needs left / right, which the focus walk does not give it).
 - New Campaign screen rows, phase 8 Part 1 (2026-12-15): one row per faction (Person / Computer / Absent), the hero
   type button on a person's row, and Difficulty are mouse buttons; the pad's focus moves through them as through any
   menu button, but no dedicated pad path was designed.

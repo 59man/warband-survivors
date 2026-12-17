@@ -1221,8 +1221,24 @@ func _build_help() -> void:
 		"Leave unfought" if Battle.in_campaign() else "Leave the battle",
 		Vector2(340, 48),
 	)
+	var options := UiTheme.button(row, "Options", Vector2(200, 48))
+	row.move_child(options, 1) # Continue, Options, Leave
 	_help_continue.pressed.connect(_battle.set_paused.bind(false))
+	options.pressed.connect(_open_options)
 	leave.pressed.connect(_battle.leave)
+
+
+## The Options screen over the paused battle (phase 9 UI Task 1); closing it shows the pause panel again.
+func _open_options() -> void:
+	var o := OptionsScreen.new()
+	o.closed.connect(
+		func() -> void:
+			o.queue_free()
+			_help.visible = true
+			_help_continue.grab_focus()
+	)
+	_help.visible = false
+	add_child(o)
 
 
 func _build_result() -> void:
