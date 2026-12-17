@@ -4,11 +4,14 @@ extends Control
 ## side panel around it (Total War style). The map reads the campaign and changes it only through Campaign calls
 ## (move_army, attack_army); ending the turn and opening a city are signals for the scene around it.
 ##
-## Clicks (mouse and keyboard only; the pad path is phase 11): left on one of your armies selects it (again on the same
-## cell: the next army there); left on land with an army selected shows the march (plan) and marches on a second left
-## click on the same cell; left on a foe army you can see orders an attack; left on a town marches there (Shift + left
-## into your own town); double click on your own town opens it; right click deselects. The wheel zooms, a drag on empty
-## land (or the middle button) pans.
+## Clicks (Total War rules; mouse and keyboard only, the pad path is phase 11): the left button selects. Left on one of
+## your armies selects it (again on the same cell: the next army there), left on a town selects the town (the panel
+## describes it, double click opens your own), left on anything else selects nothing; a double click on empty ground
+## centres the camera. The right button orders the selected army with one click: on land or a town it marches (a foe or
+## neutral town is besieged on arrival), on a foe army you can see it attacks; with nothing selected it does nothing.
+## With an army selected the mouse held still for `HOVER_WAIT` s shows the march (`hover_at`, planned once per cell);
+## `hover_action` says what a right click there would do. Esc deselects. The wheel zooms, a drag on empty land (or the
+## middle button) pans.
 ##
 ## The fog shown is `viewer()`'s: the faction whose turn it is when a person plays it, else the last person's. Towns are
 ## drawn only where `known_city` knows them, foe armies only where `sees_army` sees them.
@@ -33,6 +36,7 @@ signal level_up(army: int) # the hero card's Level up plate: the scene opens the
 const TOP_RECT := Rect2(16, 8, 1248, 52) # the iron top bar
 const MAP_RECT := Rect2(16, 68, 930, 716)
 const PANEL_RECT := Rect2(962, 68, 302, 716)
+const HOVER_WAIT := 0.1 # s the mouse must be still before the march is planned and shown
 const PANEL_TEXT_W := 248.0 # PANEL_RECT width less the panel's content margins: wider text pushes the frame off screen
 const NEXT_H := 56.0 # two lines of the next-step text (the siege line has its own words in the Siege section)
 const SCROLL_TEXT_W := 226.0 # PANEL_TEXT_W less the scroll bar
@@ -65,11 +69,13 @@ var _sub: SubViewport
 var _container: SubViewportContainer
 var _marks_layer: Control
 var _focus_cell := NO_CELL # the cell the side panel describes
-var _shown_cell := NO_CELL # the cell whose plan is drawn (a second click marches)
+var _hover_cell := NO_CELL # the cell whose plan is drawn (planned once per cell)
 var _plan: Dictionary = { } # the plan drawn now ({cells, ends} or {})
 var _marks: Array[Dictionary] = [] # Campaign.attack_marks(viewer()), worked out in refresh
 var _locked := false
 var _left_down := false
+var _hover_local := Vector2.ZERO # the still mouse, in map coordinates
+var _hover_timer: Timer
 var _mid_down := false
 var _dragged := false
 var _double := false
@@ -456,6 +462,11 @@ func _build() -> void:
 	menu.focus_mode = Control.FOCUS_NONE # Esc / Start open it too
 	menu.pressed.connect(menu_pressed.emit)
 	_build_map()
+	_hover_timer = Timer.new()
+	_hover_timer.one_shot = true
+	_hover_timer.wait_time = HOVER_WAIT
+	_hover_timer.timeout.connect(func() -> void: hover_at(_hover_local))
+	add_child(_hover_timer)
 	_build_panel()
 	_build_report()
 	_build_confirm()
@@ -636,7 +647,7 @@ func _gui_input(e: InputEvent) -> void:
 				accept_event()
 			MOUSE_BUTTON_RIGHT:
 				if e.pressed:
-					_deselect()
+					_order_click(e.position - MAP_RECT.position)
 				accept_event()
 			MOUSE_BUTTON_MIDDLE:
 				_mid_down = e.pressed
@@ -652,7 +663,7 @@ func _gui_input(e: InputEvent) -> void:
 				else:
 					_left_down = false
 					if not _dragged:
-						_click_map(e.position - MAP_RECT.position, e.shift_pressed, _double)
+						_click_map(e.position - MAP_RECT.position, _double)
 					_double = false
 				accept_event()
 	elif e is InputEventMouseMotion and (_left_down or _mid_down):
@@ -660,74 +671,102 @@ func _gui_input(e: InputEvent) -> void:
 			_dragged = true
 		_pan(e.relative)
 		accept_event()
+	elif e is InputEventMouseMotion and selected >= 0:
+		_hover_local = e.position - MAP_RECT.position
+		_hover_timer.start() # the path shows once the mouse has been still for HOVER_WAIT
 
 
-## A left click on the map: what stands under the pointer decides what happens.
-func _click_map(local: Vector2, shift: bool, double: bool) -> void:
-	var hit := _view.pick(local)
-	var cell: Vector2i = hit.cell
+## A left click on the map selects what stands under the pointer: one of your armies, a town, or nothing.
+func _click_map(local: Vector2, double: bool) -> void:
+	var cell: Vector2i = _view.pick(local).cell
 	if cell == NO_CELL:
 		return
 	_focus_cell = cell
 	var own := _own_army_at_cell(cell)
 	var city := c.state.city_at_cell(cell)
+	if double and city >= 0 and c.state.cities[city].owner == c.state.current:
+		city_opened.emit(city)
+		return
 	if own >= 0:
-		if selected == own and city >= 0 and c.state.cities[city].owner != c.state.current and _can_take_cell(cell):
-			_order_move(cell) # the winner of a field battle here besieges the city under it
-			return
 		if selected == own:
 			var ids := _own_ids_on(cell) # again on the same cell: the next army there
 			if ids.size() > 1:
 				selected = ids[(ids.find(own) + 1) % ids.size()]
 		else:
 			selected = own
-		_clear_plan()
-		refresh()
-		return
-	if hit.army >= 0 and c.state.armies[c.army_index(hit.army)].faction != c.state.current:
-		if selected >= 0:
-			_order_attack(hit.army) # a foe army the viewer can see
-		else:
-			say("Select one of your armies first.")
-			refresh()
-		return
-	if city >= 0:
-		if c.state.cities[city].owner == c.state.current:
-			if shift:
-				_order_move(cell)
-			elif double:
-				city_opened.emit(city)
-			else:
-				say("Shift + click marches into your own city; double click opens it.")
-				refresh()
-			return
-		_order_move(cell) # a foe or neutral town: march there
-		return
-	_land_click(cell)
+	else:
+		selected = -1
+		if double and city < 0:
+			_rig.focus = c.grid.centre(cell) # a double click on empty ground centres the camera
+	_clear_plan()
+	refresh()
 
 
-## A left click on land with an army selected: the first shows the march (plan), a second on the same cell marches.
-func _land_click(cell: Vector2i) -> void:
+## A right click orders the selected army: a foe army you can see is attacked, anything else is marched to (a foe or
+## neutral town is besieged on arrival). With nothing selected it does nothing.
+func _order_click(local: Vector2) -> void:
 	if selected < 0:
 		return
-	var a: Dictionary = c.state.armies[c.army_index(selected)]
-	if cell == a.cell:
+	var hit := _view.pick(local)
+	if hit.cell == NO_CELL:
 		return
-	if cell == _shown_cell and not _plan.is_empty():
-		_order_move(cell)
+	_focus_cell = hit.cell
+	if hit.army >= 0 and c.state.armies[c.army_index(hit.army)].faction != c.state.current:
+		_order_attack(hit.army)
+	else:
+		_order_move(hit.cell)
+
+
+## What the mouse at `local` (map coordinates) can do now: "select" (a left click picks one of your armies or your own
+## town), and with an army selected "attack" (a foe army you can see), "siege" (a town it can take), "march" (other
+## ground), each by a right click; "" for nothing.
+func hover_action(local: Vector2) -> String:
+	if c == null or _view == null:
+		return ""
+	var hit := _view.pick(local)
+	var cell: Vector2i = hit.cell
+	if cell == NO_CELL:
+		return ""
+	var own := _own_army_at_cell(cell)
+	var city := c.state.city_at_cell(cell)
+	if selected < 0 or (own >= 0 and own != selected):
+		if own >= 0 or (city >= 0 and c.state.cities[city].owner == c.state.current):
+			return "select"
+		return ""
+	if hit.army >= 0 and c.state.armies[c.army_index(hit.army)].faction != c.state.current:
+		return "attack"
+	if _can_take_cell(cell):
+		return "siege"
+	return "select" if own == selected else "march"
+
+
+## The mouse has been still at `local`: with an army selected, plans its march to the cell under it and shows the path.
+## The plan is made once per cell. The still-mouse timer calls this; the tests call it directly.
+func hover_at(local: Vector2) -> void:
+	if c == null or _view == null or selected < 0 or _playing:
 		return
-	var p := c.plan(selected, cell)
-	if p.reason != "":
-		say(p.reason)
+	var cell: Vector2i = _view.pick(local).cell
+	if cell == _hover_cell:
+		return
+	if hover_action(local) in ["march", "siege"]:
+		_show_plan(cell)
+	else:
 		_clear_plan()
-		refresh()
+		_hover_cell = cell
+
+
+## Plans the selected army's march to `cell` and draws it (nothing is drawn when there is no plan).
+func _show_plan(cell: Vector2i) -> void:
+	var a: Dictionary = c.state.armies[c.army_index(selected)]
+	var p := c.plan(selected, cell)
+	_clear_plan()
+	_hover_cell = cell
+	if cell == a.cell or p.reason != "":
 		return
-	_shown_cell = cell
 	_plan = p
 	_view.show_path(p.cells, p.ends)
 	_view.show_reach(_reach_cells(a))
 	_marks_layer.queue_redraw()
-	say("")
 	_update_panel()
 
 
@@ -826,7 +865,7 @@ func _deselect() -> void:
 
 
 func _clear_plan() -> void:
-	_shown_cell = NO_CELL
+	_hover_cell = NO_CELL
 	_plan = { }
 	if _view != null:
 		_view.show_path([] as Array[Vector2i], [] as Array[int])
@@ -1619,7 +1658,7 @@ func sally_button() -> Button:
 	return _sally
 
 
-## A left click on a place: select an own army there, else march the selected one (used by the dev shots and tests).
+## A click on a place: select an own army there, else march the selected one (used by the dev shots and tests).
 func _activate(n: int) -> void:
 	if c == null or n < 0:
 		return
@@ -1641,11 +1680,11 @@ func _move_selected(n: int) -> void:
 	_order_move(_focus_cell)
 
 
-## Shows the selected army's march to a map node without marching (the dev shots: the first click of the two-click march).
+## Shows the selected army's march to a map node without marching (the dev shots: what hovering shows).
 func preview_to_node(n: int) -> void:
 	if c == null or n < 0 or selected < 0:
 		return
-	_land_click(c.node_cell(n))
+	_show_plan(c.node_cell(n))
 
 
 ## Opens the city on the focused cell, when it is one of the faction whose turn it is.
@@ -1686,7 +1725,7 @@ func _next_text() -> String:
 	var a: Dictionary = c.state.armies[c.army_index(selected)]
 	if a.points <= 0.0:
 		return "This army has marched this turn."
-	return "Choose where to march: left click the land, again to go."
+	return "Choose where to march: right click the land."
 
 
 func _action_lines(cell: Vector2i, city: int) -> Array[String]:

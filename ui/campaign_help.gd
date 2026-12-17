@@ -85,7 +85,7 @@ func _unhandled_input(e: InputEvent) -> void:
 static func pages(kind := "") -> Array[String]:
 	var k := UiTheme.key_name
 	var t := "THE MAP\n"
-	t += "The campaign is played on a 3D landscape; the camera looks down on it at a tilt. Left click one of your armies to select it; left click the land to show the march (green up to the end of this turn, red beyond) and left click the same spot again to march. Left click a town to march there; Shift + left click marches into one of your own towns, a double click opens it. Left click a foe army you can see to order an attack: your army follows it and fights in the field as soon as it stands beside it. Right click clears the selection. The wheel zooms and a drag on the land pans the view.\n"
+	t += "The campaign is played on a 3D landscape; the camera looks down on it at a tilt. Left click selects: one of your armies, a town (a double click opens your own), or nothing. Right click orders the selected army with one click: on the land or a town it marches there (green up to the end of this turn, red beyond; the march shows when the mouse rests over a place), on a foe army you can see it attacks (your army follows it and fights in the field as soon as it stands beside it). Esc clears the selection. A double click on empty land centres the view. The wheel zooms and a drag on the land pans the view.\n"
 	t += "An army has %s movement points a turn. Every cell it enters costs points: a road %s, plain %s, hills %s, forest %s, marsh %s, a ford %s. A river can be crossed only at a bridge or a ford; the rest of it cannot be crossed. A mark shows where each turn's march ends; an order longer than a turn goes on by itself.\n" % [
 		_cost(CampaignData.ARMY_POINTS),
 		_cost(CampaignData.MAP_TERRAIN.road.cost),

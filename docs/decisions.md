@@ -197,6 +197,9 @@ working. Phase 11 adds a pad path for every control listed here.
 
 Mouse/keyboard-only controls added since:
 
+- Campaign right click and hover path, phase 9 UI Task 2 (2026-12-17): the right button orders the selected army and the
+  path shown when the mouse rests over a place (`MapScreen.hover_at`) are mouse only; the pad's map controls stay as they
+  are, and a pad path (a cursor with an order button) is phase 11.
 - Options screen, phase 9 UI Task 1 (2026-12-17): dropdowns (Screen, Resolution, Monitor, Frame limit, Battle size), two
   sliders (Interface size, 3D sharpness), check boxes and the Keep / Back bar are mouse and keyboard (Tab / arrows / Enter,
   Esc = Back). They are ordinary focusable controls, so the pad's focus moves through them, but no pad path was designed
@@ -1222,3 +1225,19 @@ damage over a siege) is needed, not another weight. Left at the phase D2 knobs. 
   the ranged bands no longer join the shared melee target (it lost the mirror 8/20 against 10/20): owner to judge.
 - **Self-checks** (owner 2026-12-16): one full self-check per merged part, not per task branch.
 
+## Phase 9 Part 1: campaign clicks (2026-12-17)
+
+Total War rules on the campaign map (phase 9 UI Task 2, design `docs/plans/phase-9-ui-design.md`): the left button
+selects, the right button orders.
+
+- Left click: one of your armies (again on the same cell: the next army there), a town (the panel describes it; a double
+  click opens your own), or nothing (any other cell, a foe army, a foe town: the selection is dropped). A double click
+  on empty ground centres the camera. Left never marches or attacks.
+- Right click with an army selected: one click marches (a foe or neutral town is besieged on arrival; leaving a siege
+  asks first), on a foe army you can see it attacks. With nothing selected it does nothing; with no moves left it says
+  why and does not march. A right click no longer deselects (Esc does).
+- Hover: with an army selected and the mouse still for 0.1 s (`MapScreen.HOVER_WAIT`) the march is planned and drawn
+  (`Campaign.plan`, `MapView.show_path`), once per cell. `MapScreen.hover_action(local)` returns "", "select", "march",
+  "attack" or "siege" for the hover icons of Task 3.
+- Removed: the two-click march (`_shown_cell`, `_land_click`), Shift + left into an own town (now a right click), the
+  "Select one of your armies first" hint. Right click and hover are mouse only, listed under "Gamepad deferred to phase 11".

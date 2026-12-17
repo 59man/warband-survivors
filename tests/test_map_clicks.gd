@@ -1,8 +1,9 @@
 extends RefCounted
-## Phase 6 Task 1 and phase D Task 7: on the 3D campaign map a left click on one of your armies selects it, a left click
-## on the land shows the march and a second left click on the same spot marches, a left click on a foe army you can see
-## orders an attack, a right click deselects and never marches, Esc deselects. Input goes through the viewport like real
-## input; the click tests project a map cell to the screen with the camera (MapScreen.screen_of).
+## Phase 9 UI Task 2 (Total War rules): on the 3D campaign map the left button selects (one of your armies, a town, or
+## nothing) and the right button orders (march, attack, siege) with one click; hovering with an army selected shows the
+## march. Esc deselects. Input goes through the viewport like real input; the click tests project a map cell to the
+## screen with the camera (MapScreen.screen_of). Hover is driven through MapScreen.hover_at (the 0.1 s still-mouse timer
+## calls it), so the tests need no real time.
 
 const SCREEN := Rect2(0, 0, 1280, 800)
 
@@ -89,16 +90,19 @@ func _cell_near(c: Campaign, from: Vector2i, dist: int) -> Vector2i:
 	return from
 
 
-func test_second_click_marches() -> void:
+const R := MOUSE_BUTTON_RIGHT
+
+
+func _local(m: MapScreen, cell: Vector2i) -> Vector2:
+	return m.screen_of(cell) - MapScreen.MAP_RECT.position
+
+
+func test_right_click_marches_in_one_click() -> void:
 	var c := Campaign.create(1)
 	var m := _map(c)
 	m.selected = c.state.armies[0].id
-	var p := _at(m, 4)
-	_click(p)
-	T.eq(c.state.armies[0].cell, c.node_cell(0), "the first click only shows the march")
-	T.ok(not m.path_points().is_empty(), "the path is drawn")
-	_click(p)
-	T.eq(c.state.armies[0].cell, c.node_cell(4), "the second click on the same spot marches")
+	_click(_at(m, 4), R)
+	T.eq(c.state.armies[0].cell, c.node_cell(4), "one right click marches")
 
 
 func test_left_click_on_an_own_army_selects_it() -> void:
@@ -109,61 +113,122 @@ func test_left_click_on_an_own_army_selects_it() -> void:
 	T.eq(c.state.armies[0].cell, c.node_cell(0), "and moves nothing")
 
 
-func test_left_click_with_nothing_selected_marches_nothing() -> void:
+func test_left_click_on_ground_deselects_and_never_marches() -> void:
 	var c := Campaign.create(1)
 	var m := _map(c)
+	m.selected = c.state.armies[0].id
 	var p := _at(m, 4)
 	_click(p)
 	_click(p)
+	T.eq(c.state.armies[0].cell, c.node_cell(0), "a left click never marches")
+	T.eq(m.selected, -1, "it selects nothing")
+
+
+func test_right_click_with_nothing_selected_does_nothing() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	var p := _at(m, 4)
+	_click(p, R)
 	T.eq(c.state.armies[0].cell, c.node_cell(0), "an unselected army stays")
 	T.eq(m.selected, -1, "and nothing got selected")
 
 
-func test_right_click_deselects_and_never_marches() -> void:
+func test_right_click_keeps_the_selection_and_esc_deselects() -> void:
 	var c := Campaign.create(1)
 	var m := _map(c)
 	m.selected = c.state.armies[0].id
-	_click(_at(m, 4), MOUSE_BUTTON_RIGHT)
-	T.eq(c.state.armies[0].cell, c.node_cell(0), "a right click on a place moves nothing")
-	T.eq(m.selected, -1, "it deselects")
-	m.selected = c.state.armies[0].id
-	_click(Vector2(900, 700), MOUSE_BUTTON_RIGHT)
-	T.eq(m.selected, -1, "a right click on empty map deselects")
-	T.eq(c.state.armies[0].cell, c.node_cell(0), "still home")
-
-
-func test_esc_deselects_and_a_left_click_on_empty_map_does_nothing() -> void:
-	var c := Campaign.create(1)
-	var m := _map(c)
-	m.selected = c.state.armies[0].id
-	_click(Vector2(900, 700))
-	T.eq(m.selected, c.state.armies[0].id, "a left click on empty map keeps the selection")
+	_click(_at(m, 4), R)
+	T.eq(m.selected, c.state.armies[0].id, "a right click orders, it does not deselect")
 	_key(KEY_ESCAPE)
 	T.eq(m.selected, -1, "Esc deselects")
 
 
-func test_left_click_march_guards() -> void:
+func test_right_click_march_guards() -> void:
 	var c := Campaign.create(1)
 	var m := _map(c)
 	m.selected = c.state.armies[0].id
-	var p := _at(m, 4)
-	_click(p)
-	_click(p)
+	_click(_at(m, 4), R)
 	T.eq(c.state.armies[0].cell, c.node_cell(4), "marched")
 	var left: float = c.state.armies[0].points
 	T.ok(m.playing(), "the walk is playing")
-	_click(_at(m, 5))
+	_click(_at(m, 5), R)
 	T.eq(c.state.armies[0].cell, c.node_cell(4), "a click during the walk moves nothing")
 	T.eq(c.state.armies[0].points, left, "and costs nothing")
-	_click(_at(m, 4))
-	_click(_at(m, 4))
-	T.eq(c.state.armies[0].points, left, "a click on the army's own cell costs nothing")
+	_click(_at(m, 4), R)
+	T.eq(c.state.armies[0].points, left, "a right click on the army's own cell costs nothing")
+
+
+## Review focus 2: no moves left, a right click on own ground plans nothing, shows the reason and never marches.
+func test_right_click_with_no_moves_left_shows_the_reason() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
 	m.selected = c.state.armies[0].id
 	c.state.armies[0].points = 0.0
-	var q := _at(m, 5)
-	_click(q)
-	_click(q)
-	T.eq(c.state.armies[0].cell, c.node_cell(4), "no move with 0 moves left")
+	_click(_at(m, 5), R)
+	T.eq(c.state.armies[0].cell, c.node_cell(0), "no move with 0 moves left")
+	T.ok(m._msg.text != "", "the reason is shown")
+	T.ok(m.path_points().is_empty(), "no path is drawn")
+
+
+## Hover: with an army selected the still mouse plans and shows the path, cached per cell.
+func test_hover_shows_the_path_and_caches_it() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	m.hover_at(_local(m, c.node_cell(4)))
+	T.ok(m.path_points().is_empty(), "nothing selected, no path")
+	m.selected = c.state.armies[0].id
+	var cell := c.node_cell(4)
+	m.focus_node(4)
+	m.hover_at(_local(m, cell))
+	T.ok(not m.path_points().is_empty(), "the path is drawn")
+	T.eq(c.state.armies[0].cell, c.node_cell(0), "hovering moves nothing")
+	m._plan["marker"] = true
+	m.hover_at(_local(m, cell))
+	T.ok(m._plan.has("marker"), "the same cell is not planned again")
+	m.hover_at(_local(m, c.node_cell(0)))
+	T.ok(m.path_points().is_empty(), "hovering the army's own cell shows no path")
+	m.hover_at(_local(m, cell))
+	_click(m.screen_of(cell), R)
+	T.eq(c.state.armies[0].cell, cell, "the right click marches the hovered way")
+	T.ok(m.path_points().is_empty(), "and the path is gone")
+
+
+func test_hover_action() -> void:
+	var c := Campaign.create(1)
+	var a0: Dictionary = c.state.armies[0]
+	var foe_cell := _cell_near(c, a0.cell, 5)
+	c.state.add_army({ faction = 1, cell = foe_cell, units = { spearman = 100 }, hero = "" })
+	var far := _cell_near(c, a0.cell, 14)
+	c.state.add_army({ faction = 1, cell = far, units = { spearman = 100 }, hero = "" })
+	var land := _cell_near(c, a0.cell, 3)
+	var m := _map(c)
+	m.focus_on_cell(foe_cell)
+	T.eq(m.hover_action(_local(m, a0.cell)), "select", "an own army selects")
+	T.eq(m.hover_action(_local(m, foe_cell)), "", "nothing selected: a foe army is not an action")
+	T.eq(m.hover_action(_local(m, land)), "", "nothing selected: land is not an action")
+	T.eq(m.hover_action(Vector2(-50, -50)), "", "off the map nothing")
+	m.select_army(a0.id)
+	T.eq(m.hover_action(_local(m, foe_cell)), "attack", "a seen foe army: attack")
+	T.eq(m.hover_action(_local(m, land)), "march", "land: march")
+	T.eq(m.hover_action(_local(m, a0.cell)), "select", "the selected army's own cell: select")
+	var foe_city := -1
+	for i in c.state.cities.size():
+		if c.state.cities[i].owner != c.state.current:
+			foe_city = i
+			break
+	m.focus_on_cell(c.state.cities[foe_city].cell)
+	T.eq(m.hover_action(_local(m, c.state.cities[foe_city].cell)), "siege", "a foe town: siege")
+
+
+func test_double_left_on_empty_ground_centres_the_camera() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	var cell := _cell_near(c, c.node_cell(0), 4)
+	m.focus_node(0)
+	var before: Vector2 = m._rig.focus
+	_double_click(m.screen_of(cell))
+	T.ok(m._rig.focus.distance_to(c.grid.centre(cell)) < before.distance_to(c.grid.centre(cell)), "the camera moved to the cell")
+	T.eq(m._focus_cell, cell, "and the panel describes it")
 
 
 ## Phase D Part 2 Task 2: every army has a hero, so a raised army (a lone hero) may march at once; the map moves it.
@@ -178,7 +243,7 @@ func test_a_hero_only_army_may_march() -> void:
 	T.ok(not m._msg.text.contains("nobody"), "no 'nobody in it' reason any more: " + m._msg.text)
 
 
-func test_a_pending_battle_blocks_a_left_click_march() -> void:
+func test_a_pending_battle_blocks_a_right_click_march() -> void:
 	var c := Campaign.create(1)
 	c.state.armies[0].cell = c.node_cell(5)
 	c.add_army(1, 6, { swarm = 100 })
@@ -189,10 +254,8 @@ func test_a_pending_battle_blocks_a_left_click_march() -> void:
 	m.selected = c.state.armies[0].id
 	var cell: Vector2i = c.state.armies[0].cell
 	var left: float = c.state.armies[0].points
-	var p := _at(m, 4)
-	_click(p)
-	_click(p)
-	T.eq(c.state.armies[0].cell, cell, "a left click marches nothing while a battle is pending")
+	_click(_at(m, 4), R)
+	T.eq(c.state.armies[0].cell, cell, "a right click marches nothing while a battle is pending")
 	T.eq(c.state.armies[0].points, left, "and costs nothing")
 
 
@@ -211,7 +274,7 @@ func test_click_cycles_armies_on_cell() -> void:
 	T.ok(m.selected == c.state.armies[0].id or m.selected == other, "it is one of the two")
 
 
-## A foe army the viewer can see: a left click on it orders an attack.
+## A foe army the viewer can see: a right click on it orders an attack; a left click only describes it.
 func test_click_foe_attacks() -> void:
 	var c := Campaign.create(1)
 	var a0: Dictionary = c.state.armies[0]
@@ -224,7 +287,10 @@ func test_click_foe_attacks() -> void:
 	m.select_army(a0.id)
 	m.focus_on_cell(cell)
 	_click(m.screen_of(cell))
-	T.eq(c.state.armies[c.army_index(a0.id)].target_army, foe, "the click ordered an attack on the foe")
+	T.eq(c.state.armies[c.army_index(a0.id)].target_army, -1, "a left click orders nothing")
+	m.select_army(a0.id)
+	_click(m.screen_of(cell), R)
+	T.eq(c.state.armies[c.army_index(a0.id)].target_army, foe, "the right click ordered an attack on the foe")
 
 
 ## A foe army outside the viewer's sight is not drawn and not clickable.
@@ -238,9 +304,8 @@ func test_unseen_army_not_clickable() -> void:
 	var m := _map(c)
 	m.select_army(a0.id)
 	m.focus_on_cell(cell)
-	_click(m.screen_of(cell))
-	T.eq(m.selected, a0.id, "the click did not change the selection")
-	T.eq(c.state.armies[c.army_index(a0.id)].target_army, -1, "and ordered no attack")
+	_click(m.screen_of(cell), R)
+	T.eq(c.state.armies[c.army_index(a0.id)].target_army, -1, "the right click ordered no attack on an unseen army")
 
 
 func test_a_left_click_on_another_own_armys_place_switches_the_selection() -> void:
@@ -254,7 +319,7 @@ func test_a_left_click_on_another_own_armys_place_switches_the_selection() -> vo
 	T.eq(c.state.armies[c.army_index(other)].cell, c.node_cell(5), "nor the second")
 
 
-func test_leaving_a_siege_by_left_click_asks_first() -> void:
+func test_leaving_a_siege_by_right_click_asks_first() -> void:
 	var c := Campaign.create(1)
 	c.state.armies[0].cell = c.node_cell(9)
 	c.state.armies[0].points = CampaignData.ARMY_POINTS * 30.0
@@ -263,20 +328,18 @@ func test_leaving_a_siege_by_left_click_asks_first() -> void:
 	var m := _map(c) # the march used the turn up; a new turn gives the points back
 	m.selected = 0
 	var p := _at(m, 9)
-	_click(p)
-	_click(p)
-	T.ok(m._confirm.is_open, "a left click on another place asks before leaving the siege")
+	_click(p, R)
+	T.ok(m._confirm.is_open, "a right click on another place asks before leaving the siege")
 	T.eq(c.state.armies[0].cell, c.node_cell(3), "nothing moved yet")
 	m._confirm.no.pressed.emit()
 	T.eq(c.state.armies[0].cell, c.node_cell(3), "No keeps the siege")
-	_click(p)
-	_click(p)
+	_click(p, R)
 	m._confirm.yes.pressed.emit()
 	T.eq(c.state.armies[0].cell, c.node_cell(9), "Leave marches")
 
 
-## The first press of a double click on an own city must not march the army (a march spends the move and cannot be
-## undone). A plain left click on an own city only says how; Shift + left click marches into it.
+## A left click on an own city selects the town (the army is deselected) and a double click opens it; neither marches
+## the army. A right click on it marches the selected army in.
 func test_double_click_on_an_own_city_opens_it_without_marching() -> void:
 	var c := Campaign.create(1)
 	c.state.armies[0].cell = c.node_cell(4)
@@ -290,8 +353,11 @@ func test_double_click_on_an_own_city_opens_it_without_marching() -> void:
 	T.eq(opened, [0], "the double click opened the city")
 	T.eq(c.state.armies[0].cell, c.node_cell(4), "and the army did not march")
 	T.eq(c.state.armies[0].points, left, "no move spent")
-	_click(p, MOUSE_BUTTON_LEFT, true)
-	T.eq(c.state.armies[0].cell, c.node_cell(0), "Shift + left click marches into an own city")
+	T.eq(m.selected, -1, "the town is selected, not the army")
+	T.eq(m._focus_cell, c.node_cell(0), "the panel describes the town")
+	m.selected = c.state.armies[0].id
+	_click(p, R)
+	T.eq(c.state.armies[0].cell, c.node_cell(0), "a right click marches into an own city")
 
 
 ## A click during a playback skips to the end.

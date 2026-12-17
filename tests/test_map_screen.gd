@@ -96,12 +96,16 @@ func _click(pos: Vector2, button := MOUSE_BUTTON_LEFT) -> void:
 		_send(e)
 
 
-## Two left clicks on the same spot: show the march, then march.
+## One right click: the selected army marches there.
 func _march(m: MapScreen, node: int) -> void:
 	m.focus_node(node)
-	var p := m.node_pos(node)
-	_click(p)
-	_click(p)
+	_click(m.node_pos(node), MOUSE_BUTTON_RIGHT)
+
+
+## The mouse rests over a node: the path shows (what the 0.1 s still-mouse timer calls).
+func _hover(m: MapScreen, node: int) -> void:
+	m.focus_node(node)
+	m.hover_at(m.node_pos(node) - MapScreen.MAP_RECT.position)
 
 
 func _widgets(root: Node, out: Array[Control] = []) -> Array[Control]:
@@ -139,37 +143,37 @@ func test_select_army_and_move_it() -> void:
 	T.near(c.state.armies[0].points, 0.0, 0.01, "the whole march's points used")
 
 
-func test_left_click_moves_the_selected_army() -> void:
+func test_right_click_moves_the_selected_army() -> void:
 	var c := Campaign.create(1)
 	var m := _map(c)
 	m.select_army(c.state.armies[0].id)
 	c.state.armies[0].points = CampaignData.ARMY_POINTS * 30.0
 	_march(m, 4)
-	T.eq(c.state.armies[0].cell, c.node_cell(4), "two left clicks moved the army")
+	T.eq(c.state.armies[0].cell, c.node_cell(4), "one right click moved the army")
 
 
 ## The winner of a field battle on an enemy city's cell must be able to send its army to that same cell to besiege it.
-func test_left_click_on_the_enemy_city_the_army_stands_on_besieges_it() -> void:
+func test_right_click_on_the_enemy_city_the_army_stands_on_besieges_it() -> void:
 	var c := Campaign.create(1)
 	c.state.armies[0].cell = c.node_cell(3) # Duskhallow, the Dead's walled town
 	var m := _map(c)
 	m.select_army(c.state.armies[0].id)
 	m.focus_node(3)
 	var p := m.node_pos(3)
-	_click(p)
+	_click(p, MOUSE_BUTTON_RIGHT)
 	T.eq(c.besieged_city(0), 3, "the siege began")
 	var again: float = c.state.armies[0].points
-	_click(p)
+	_click(p, MOUSE_BUTTON_RIGHT)
 	T.eq(c.siege_of(3).armies, [0], "a second click changes nothing")
 	T.eq(c.state.armies[0].points, again, "and costs nothing")
 
 
-func test_left_click_on_the_own_city_the_army_stands_on_does_nothing() -> void:
+func test_right_click_on_the_own_city_the_army_stands_on_does_nothing() -> void:
 	var c := Campaign.create(1)
 	var m := _map(c)
 	m.select_army(c.state.armies[0].id)
 	m.focus_node(0)
-	_click(m.node_pos(0))
+	_click(m.node_pos(0), MOUSE_BUTTON_RIGHT)
 	T.eq(c.state.armies[0].points, CampaignData.ARMY_POINTS, "no move spent")
 	T.eq(m._msg.text, "", "no message")
 
@@ -225,16 +229,14 @@ func test_path_only_for_the_selected_army() -> void:
 	T.ok(m.path_points().is_empty(), "no path without a selection")
 	T.ok(m.reachable().is_empty(), "nothing marked without a selection")
 	m.select_army(c.state.armies[0].id)
-	m.focus_node(5)
-	_click(m.node_pos(5))
+	_hover(m, 5)
 	var p := m.path_points()
 	var home_centre: Vector2 = m.screen_of(c.state.armies[0].cell)
 	T.eq(p[0], home_centre, "the path starts at the selected army")
-	T.eq(p[p.size() - 1], m.screen_of(c.node_cell(5)), "and ends at the clicked place")
+	T.eq(p[p.size() - 1], m.screen_of(c.node_cell(5)), "and ends at the hovered place")
 	T.ok(m.reachable().size() >= 1, "places within the march's points are marked")
 	m.select_army(second)
-	m.focus_node(5)
-	_click(m.node_pos(5))
+	_hover(m, 5)
 	T.eq(
 		m.path_points()[0],
 		m.screen_of(c.state.armies[c.army_index(second)].cell),
