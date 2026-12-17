@@ -28,3 +28,11 @@ Private reference for our own UI design (pattern, layout, behaviour), not game a
     bottom right / top right, balance-of-power bar top.
   - `battle_move_orders.jpg`, `battle_orders_tooltip.jpg`: move-order lines from units to targets, order tooltip.
   - `battle_result.jpg`, `battle_result_siege.jpg`: result screen, deployed / losses / remaining per side.
+  - Added 2026-12-17 from two more videos (rMQfJllD6rM optimisation guide, wtif6n0DGxE prologue no commentary; deleted
+    after):
+  - `settings_graphics.jpg`: options, graphics tab: left menu, dropdown grid, resolution scale and UI scale sliders.
+  - `settings_game_tooltips.jpg`: in-battle options: advisor frequency, UI scale, tooltip delays, colour profile.
+  - `tip_campaign_camera.jpg`: first-time tip: advisor portrait with one line top left, a small "Camera" box under it
+    with mouse/key icons per control.
+  - `tip_battle_objective.jpg`: battle tip: "Camera Controls" lines plus the current objective with a marker on the
+    field.
