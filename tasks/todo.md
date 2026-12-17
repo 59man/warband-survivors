@@ -4,7 +4,7 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 `docs/decisions.md`. The 2D prototype's history (v1 to v3) is in git before the `phase-0` merge.
 
 ## Handoff (updated after every task; owner says just "continue" in a new session)
-- **NOW (2026-12-17):** UI overhaul mockups round 2 in `docs/mockups/ui_overhaul_2026-12-17/` (index `docs/mockups/README.md`; owner answers round 3 in `docs/plans/phase-9-owner-answers.md`: settings OK, hero models per type, town labels as icons, one card bar with model pictures). Waiting for his comments on campaign and battle round 2, then the UI overhaul design doc.
+- **NOW (2026-12-17):** UI overhaul DESIGN written, `docs/plans/phase-9-ui-design.md` (mockups `docs/mockups/ui_overhaul_2026-12-17/`, owner answers `docs/plans/phase-9-owner-answers.md` rounds 1-3). Waiting for owner approval (task 36); then write the plan `docs/plans/phase-9-ui.md` and build in order 1-6 of the design.
 - **NOW (2026-12-16, latest):** PHASE 8 (playable factions) MERGED to `main` (`61eeaba`). Combined self-check on
   `phase-8` exit 0 (1554 tests, 8 battles, 5 campaigns); main's code identical to it, `--import` clean. Owner task 35
   (play each faction, try Hard). **OpenRouter: free models only** (credit spent; `oc-agent`/`or-agent` default

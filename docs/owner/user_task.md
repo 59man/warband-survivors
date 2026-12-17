@@ -14,6 +14,15 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
+## 36. Approve the UI overhaul design (2026-12-17)
+
+Read `docs/plans/phase-9-ui-design.md` (two pages; pictures in `docs/mockups/ui_overhaul_2026-12-17/`). Items marked
+(proposal) are Claude's calls: say which to change. Once you approve it, the plan is written and the build starts.
+
+- [ ] Approved
+
+**Your comments:**
+
 ## 35. Play each faction, try Hard (phase 8, merging to `main` 2026-12-16)
 
 - [ ] Played
