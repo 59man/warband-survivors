@@ -4,7 +4,7 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 `docs/decisions.md`. The 2D prototype's history (v1 to v3) is in git before the `phase-0` merge.
 
 ## Handoff (updated after every task; owner says just "continue" in a new session)
-- **NOW (2026-12-17):** phase 9 Part 1 (UI overhaul) design APPROVED; plan `docs/plans/phase-9-ui.md` (7 tasks), branch `phase-9`, worktree `.claude/worktrees/p9`. Next: Task 1 (display settings) via oc-agent in worktree `p9-t1` off `phase-9`.
+- **NOW (2026-12-17):** phase 9 Part 1 (UI overhaul) design APPROVED; plan `docs/plans/phase-9-ui.md` (7 tasks), branch `phase-9`, worktree `.claude/worktrees/p9`. Task 1 (display settings, options screen) MERGED into `phase-9` (0701b80; free model failed, built by tier-careful). Task 2 (campaign clicks) running via oc-agent in worktree `p9-t2`; briefs for 2-7 in the session scratchpad, rebuild them from the plan text if lost.
 - **NOW (2026-12-16, latest):** PHASE 8 (playable factions) MERGED to `main` (`61eeaba`). Combined self-check on
   `phase-8` exit 0 (1554 tests, 8 battles, 5 campaigns); main's code identical to it, `--import` clean. Owner task 35
   (play each faction, try Hard). **OpenRouter: free models only** (credit spent; `oc-agent`/`or-agent` default
