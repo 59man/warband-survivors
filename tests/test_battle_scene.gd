@@ -424,8 +424,11 @@ func test_the_leave_button_leaves_a_paused_battle():
 	var b := start("skirmish")
 	press(KEY_ESCAPE)
 	b._leave_ok_at = 0
-	var leave: Button = b.hud._help.get_meta("box").get_child(-1).get_child(1)
-	T.ok(leave.text.begins_with("Leave"), "the second button is Leave: " + leave.text)
+	var leave: Button = null
+	for btn in b.hud._help.get_meta("box").get_child(-1).get_children():
+		if btn is Button and (btn as Button).text.begins_with("Leave"):
+			leave = btn
+	T.ok(leave != null, "the pause row has a Leave button")
 	leave.grab_focus()
 	press(KEY_ENTER) # Enter presses the focused Leave button
 	T.ok(b.left, "Enter on the focused Leave button leaves")

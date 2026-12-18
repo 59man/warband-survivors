@@ -48,7 +48,7 @@ func _initialize() -> void:
 	for i in 3:
 		await process_frame
 	if zoom != 1.0:
-		m.zoom_at(MapScreen.MAP_RECT.get_center(), zoom)
+		m.zoom_at(Vector2(m.size.x * 0.5, m.size.y * 0.5), zoom)
 	if pan != Vector2.ZERO:
 		m.pan_by(pan)
 	if select:

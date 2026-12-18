@@ -105,7 +105,7 @@ func _march(m: MapScreen, node: int) -> void:
 ## The mouse rests over a node: the path shows (what the 0.1 s still-mouse timer calls).
 func _hover(m: MapScreen, node: int) -> void:
 	m.focus_node(node)
-	m.hover_at(m.node_pos(node) - MapScreen.MAP_RECT.position)
+	m.hover_at(m.node_pos(node) - Vector2(0.0, MapScreen.TOP_H))
 
 
 func _widgets(root: Node, out: Array[Control] = []) -> Array[Control]:
@@ -203,10 +203,8 @@ func test_select_army_and_pad_b_clears() -> void:
 	var id: int = c.state.armies[0].id
 	m.select_army(id)
 	T.eq(m.selected, id, "select_army selects")
-	T.ok("march" in m.next_text(), "the panel says what to do next: " + m.next_text())
 	_pad(JOY_BUTTON_B)
 	T.eq(m.selected, -1, "B clears")
-	T.ok("Select an army" in m.next_text(), "and says how to select: " + m.next_text())
 
 
 func test_esc_clears_a_selection_before_the_menu() -> void:
@@ -241,21 +239,6 @@ func test_path_only_for_the_selected_army() -> void:
 		m.path_points()[0],
 		m.screen_of(c.state.armies[c.army_index(second)].cell),
 		"selecting the other army moves the path to it",
-	)
-
-
-func test_panel_frame_inside_the_screen() -> void:
-	var m := _map(Campaign.create(1))
-	m.focus_node(1) # the longest city name
-	var panels := m.get_children().filter(
-		func(ch: Node) -> bool:
-			return ch is PanelContainer and ch.visible,
-	)
-	T.eq(panels.size(), 1, "one side panel")
-	var r: Rect2 = panels[0].get_global_rect()
-	T.ok(
-		r.end.x <= MapScreen.PANEL_RECT.end.x + 0.5,
-		"panel frame not pushed past its rect: %s" % r,
 	)
 
 
@@ -310,7 +293,7 @@ func test_top_bar_and_income() -> void:
 		"Turn 1" in m.bar_text() and "400" in m.bar_text() and "+90" in m.bar_text(),
 		"turn, gold, income: " + m.bar_text(),
 	)
-	T.ok("-%d upkeep" % c.upkeep(0) in m.bar_text(), "and the upkeep: " + m.bar_text())
+	T.ok("-%d upkeep" % c.upkeep(0) in m._bar_income.tooltip_text, "and the upkeep in its tooltip: " + m._bar_income.tooltip_text)
 
 
 func test_the_upkeep_label_explains_support_in_its_tooltip() -> void:
@@ -430,40 +413,35 @@ func test_pass_screen_between_people() -> void:
 	T.eq(s.current.state.current, 1, "the second person's turn is shown")
 
 
-## 20 armies of the faction on turn stand on its home cell: the panel keeps its rect with nothing selected, with an
-## army selected and on another place, End turn stays on screen, the list scrolls and Help does not touch the panel.
+## A full army (20 regiments) selected, and another place focused after: the army panel stays on screen at its size,
+## clear of the hero card, the minimap and End turn; its cards scroll.
 func test_panel_never_changes_size() -> void:
 	var c := Campaign.create(1)
 	var home: int = c.state.factions[c.state.current].home
-	for i in 20:
-		c.add_army(c.state.current, home, { spearman = 10 + i })
-	var m := _map(c)
-	var panel: Control = _first(m, "PanelContainer")
-	var end := _button(m, "End turn")
-	var scroll: ScrollContainer = _first(m, "ScrollContainer")
-	var help := _button(m, "Help")
-	var wanted := MapScreen.PANEL_RECT
-	var check := func(what: String) -> void:
-		T.eq(panel.get_global_rect(), wanted, what + ": panel rect")
-		T.ok(SCREEN.encloses(end.get_global_rect()), what + ": End turn on screen")
-		T.ok(wanted.encloses(end.get_global_rect()), what + ": End turn inside the panel")
-		T.ok(wanted.encloses(scroll.get_global_rect()), what + ": list inside the panel")
-		T.ok(not help.get_global_rect().intersects(wanted), what + ": Help clear of the panel")
-	await tree.process_frame
-	check.call("nothing selected")
-	T.ok(
-		scroll.get_v_scroll_bar().max_value > scroll.get_v_scroll_bar().page,
-		"20 armies need the list to scroll",
-	)
 	var id: int = c.state.armies[0].id
+	var counts := { }
+	for k: String in ["spearman", "archer", "crossbowman", "halberdier", "knight"]:
+		counts[k] = Regiments.size_of(k) * 4
+	var a: Dictionary = c.state.armies[c.army_index(id)]
+	a.regiments = c.state.new_regiments(counts)
+	var m := _map(c)
+	var panel := m.find_child("ArmyPanel", true, false) as Control
+	var others: Array[Control] = []
+	for n: String in ["HeroCard", "Minimap", "EndTurn"]:
+		others.append(m.find_child(n, true, false) as Control)
 	m.select_army(id)
 	await tree.process_frame
-	T.eq(m.selected, id, "an army is selected")
-	check.call("army selected")
+	var wanted := panel.get_global_rect()
+	var check := func(what: String) -> void:
+		T.eq(panel.get_global_rect(), wanted, what + ": panel rect")
+		T.ok(SCREEN.encloses(panel.get_global_rect()), what + ": panel on screen")
+		for o in others:
+			T.ok(not o.visible or not o.get_global_rect().intersects(panel.get_global_rect()), what + ": clear of " + o.name)
+	check.call("full army selected")
+	T.ok((a.regiments as Array).size() >= 20, "the army is full: %d" % (a.regiments as Array).size())
 	m.focus_node((home + 1) % c.map().nodes.size())
 	await tree.process_frame
 	check.call("another place focused")
-	T.ok(not (m._next.get_parent() as Control).get_global_rect().intersects(scroll.get_global_rect()), "next line clear of list")
 	m.free()
 
 

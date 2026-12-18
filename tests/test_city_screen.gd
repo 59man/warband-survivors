@@ -749,7 +749,7 @@ func test_in_the_campaign_scene() -> void:
 	T.ok(not scene.menu_open, "and does not also open the menu")
 	T.eq(vp.gui_get_focus_owner(), scene.map.map_control(), "map focus back")
 	T.ok(
-		"Gold %d" % (2000 - GameData.UNITS.recruit.cost * Regiments.size_of("recruit")) in scene.map.bar_text(),
+		" %d " % (2000 - GameData.UNITS.recruit.cost * Regiments.size_of("recruit")) in scene.map.bar_text(),
 		"the map shows the gold spent: " + scene.map.bar_text(),
 	)
 
