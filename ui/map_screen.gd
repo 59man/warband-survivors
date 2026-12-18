@@ -1001,13 +1001,13 @@ func _army_model(a: Dictionary) -> String:
 	return ""
 
 
-## The men on an army's shield: the exact number for the viewer's own, "~" and the nearest ten for a foe's.
+## The men on an army's shield: the exact number for the viewer's own, "~" and rounded (`_rough`) for a foe's.
 func _men_text(a: Dictionary, v: int) -> String:
 	var n := Regiments.men(a.regiments)
-	return str(n) if a.faction == v else "~%d" % (roundi(n / 10.0) * 10)
+	return str(n) if a.faction == v else "~%d" % _rough(n) # rounded as in the army panel
 
 
-## One plate per town the viewer knows: its name and owner's colour, the garrison (a foe's as last seen, "~" and rounded;
+## One plate per town the viewer knows: its name and owner's colour, the garrison (a foe's as last seen, "~" and `_rough`;
 ## nothing when never counted), the wall and the towers. Rebuilt with the view.
 func _refresh_plates(v: int, towns: Array[Dictionary]) -> void:
 	for p: TownPlate in _plates.values():
@@ -1024,7 +1024,7 @@ func _refresh_plates(v: int, towns: Array[Dictionary]) -> void:
 			for k: String in known.garrison:
 				n += int(known.garrison[k])
 			if n > 0 or int(known.owner) == v:
-				garrison = str(n) if int(known.owner) == v else "~%d" % (roundi(n / 10.0) * 10)
+				garrison = str(n) if int(known.owner) == v else "~%d" % _rough(n)
 		var plate := TownPlate.new()
 		plate.name = "Plate%d" % i
 		_plates_layer.add_child(plate)

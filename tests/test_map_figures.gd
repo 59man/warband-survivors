@@ -55,7 +55,7 @@ func test_men_text_exact_for_own_rounded_for_foes() -> void:
 	var a: Dictionary = c.state.armies[0]
 	var n := Regiments.men(a.regiments)
 	T.eq(m._men_text(a, a.faction), str(n), "own army: the exact number")
-	T.eq(m._men_text(a, a.faction + 1), "~%d" % (roundi(n / 10.0) * 10), "a foe's: nearest ten with a tilde")
+	T.eq(m._men_text(a, a.faction + 1), "~%d" % m._rough(n), "a foe's: rounded as in the army panel, with a tilde")
 
 
 func test_figure_never_below_min_px() -> void:
