@@ -91,7 +91,10 @@ func test_bottom_panels_do_not_overlap() -> void:
 		var end: Rect2 = m._end_turn.get_global_rect()
 		T.ok(not hero.intersects(army), "size %s: hero card clear of army panel: %s vs %s" % [size, hero, army])
 		T.ok(not army.intersects(mini), "size %s: army panel clear of minimap: %s vs %s" % [size, army, mini])
-		T.ok(not mini.intersects(end), "size %s: minimap clear of End turn: %s vs %s" % [size, mini, end])
+		# the mockup puts End turn over the minimap's bottom right corner; it must stay on screen and off the army panel
+		T.ok(Rect2(Vector2.ZERO, Vector2(size)).encloses(end), "size %s: End turn on screen: %s" % [size, end])
+		T.ok(end.get_center().x > mini.get_center().x and end.get_center().y > mini.get_center().y, "size %s: End turn at the minimap's bottom right" % [size])
+		T.ok(not army.intersects(end), "size %s: army panel clear of End turn" % [size])
 		T.ok(hero.position.x < army.position.x, "size %s: hero card left of army panel" % [size])
 		T.ok(army.get_center().x < mini.position.x, "size %s: army panel left of minimap" % [size])
 
@@ -163,3 +166,17 @@ func test_event_button_for_a_pending_skill() -> void:
 	rec.pending = 1
 	var m := await _map(c, Vector2i(1280, 800))
 	T.ok(m._events.find_child("skill", true, false) != null, "a pending-skill event button appears")
+
+
+## The army panel's upkeep is the army's own (its regiments and hero), not the faction's total.
+func test_army_panel_upkeep_is_the_armys_own() -> void:
+	var c := Campaign.create(1)
+	var small := c.add_army(c.state.current, c.state.factions[c.state.current].home, { spearman = Regiments.size_of("spearman") })
+	T.ok(c.army_upkeep(small) < c.upkeep(c.state.current), "one regiment costs less than the whole faction")
+	T.ok(c.army_upkeep(small) > 0, "and more than nothing")
+	var m := await _map(c, SIZES[0])
+	m.select_army(small)
+	await tree.process_frame
+	var line := (m.find_child("ArmyPanel", true, false) as ArmyPanel)._line.text
+	T.ok(line.ends_with("%d upkeep" % c.army_upkeep(small)), "the panel shows it: " + line)
+	m.free()

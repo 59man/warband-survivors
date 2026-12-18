@@ -188,6 +188,7 @@ static func top_bar(parent: Control, rect: Rect2) -> HBoxContainer:
 static func stat_slot(parent: Control, symbol: String, tip: String) -> Label:
 	var slot := Panel.new()
 	slot.name = "StatSlot"
+	slot.custom_minimum_size = Vector2(132, 38)
 	var st := _plate("normal")
 	st.set_content_margin_all(0)
 	slot.add_theme_stylebox_override("panel", st)

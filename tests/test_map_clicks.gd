@@ -94,7 +94,7 @@ const R := MOUSE_BUTTON_RIGHT
 
 
 func _local(m: MapScreen, cell: Vector2i) -> Vector2:
-	return m.screen_of(cell) - MapScreen.MAP_RECT.position
+	return m.screen_of(cell) - Vector2(0.0, MapScreen.TOP_H)
 
 
 func test_right_click_marches_in_one_click() -> void:

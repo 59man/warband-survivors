@@ -30,30 +30,24 @@ signal army_moved
 signal menu_pressed # the Game menu plate in the top bar (the scene opens its in-game menu, as Esc does)
 signal level_up(army: int) # the hero card's Level up plate: the scene opens the level-up panel
 
-const TOP_RECT := Rect2(16, 8, 1248, 52) # the iron top bar (kept for reference; the bar now anchors to the top)
-const MAP_RECT := Rect2(16, 68, 930, 716) # the map area (kept for reference; the map now anchors below the top bar)
-const PANEL_RECT := Rect2(962, 68, 302, 716) # the old side panel (kept for reference; panels now anchor bottom)
+const TOP_RECT := Rect2(16, 8, 1248, 52) # the iron top bar as the town screen still draws it (the map anchors its own bar)
 const HOVER_WAIT := 0.1 # s the mouse must be still before the march is planned and shown
 const NO_CELL := Vector2i(-1, -1)
 const CAMERA_PITCH := 60.0 # degrees: steeper than the battle camera, to read the land from above
 const CAMERA_MIN := 60.0 # metres
 const CAMERA_START := 200.0 # metres: an army's sight round it fills the view; the wheel zooms out to the whole map
 const ROUND := 100 # other factions' armies are shown rounded to this
-const NAME_FONT := 22
-const ICON := 26.0 # a siege, ground or moves icon in the panel
-const WORD_FONT := 18 # the word beside an icon
-const HEADING_FONT := 20
-const COUNT_FONT := 20
-const BUILDING_PIC := 40.0 # a row of the Buildings list: drawing, name, "level / max"
 const BACKDROP := Color("#14160f")
 const DRAG_PX := 6.0 # a left drag past this many pixels pans instead of clicking
 const WHEEL_STEP := 1.18 # one wheel notch's zoom factor
 const OWN_WALK_SECS := 0.8 # a person's army walks its turn-length in this long
 const FOE_WALK_SECS := 0.4 # a computer's army inside the viewer's sight
 const TOP_H := 52.0 # height of the iron top bar
-const BOTTOM_H := 170.0 # height of the bottom panel strip
-const MINIMAP := 160.0 # diameter of the round minimap
-const END_TURN := 140.0 # diameter of the round End turn button
+const BOTTOM_H := 190.0 # height of the bottom panels
+const MINIMAP := 190.0 # diameter of the round minimap
+const END_TURN := 92.0 # diameter of the round End turn button, over the minimap's bottom right corner
+const ARMY_W := 700.0 # width of the army panel (it stays this wide on a wide screen: only the map widens)
+const HERO_W := 250.0
 const EVENT_W := 60.0 # width of the right-edge event-button strip
 const RESOURCES := ["food", "bones", "meat", "converts"] # economy stores shown after gold, in this order
 const RES_SYMBOL := { "gold": "coin", "food": "food", "bones": "bone", "meat": "meat", "converts": "convert" }
@@ -101,6 +95,10 @@ var _stat_slot: Dictionary = { } # resource key to its slot Panel
 var _stat_label: Dictionary = { } # resource key to its number Label
 # bottom panels
 var _hero_card: HeroCard
+var _hero_panel: HeroPanel # the full hero card (gear, skills, dismiss) in an overlay opened from the hero card
+var _hero_overlay: Control
+var _msg: Label # a short line above the army panel (`say`)
+var _panel_key: Array = [] # what the panels showed last: [selected, focus cell]
 var _army_panel: ArmyPanel
 var _minimap: Minimap
 var _end_turn: Button
@@ -158,7 +156,7 @@ func refresh() -> void:
 	# the stat slots: gold always, then each economy store that is on
 	var cur := c.state.current
 	var econ := CampaignData.economy(c.faction_kind(cur))
-	_bar_gold.text = "Gold %d" % f.gold
+	_bar_gold.text = str(f.gold)
 	_var_income(cur, f)
 	for key: String in RESOURCES:
 		if not econ.get(key, false):
@@ -167,13 +165,13 @@ func refresh() -> void:
 		if label == null:
 			continue
 		if key == "food":
-			label.text = "Food %d" % roundi(c.support(cur))
+			label.text = str(roundi(c.support(cur)))
 		elif key == "bones":
-			label.text = "Bones %d" % c.bones(cur)
+			label.text = str(c.bones(cur))
 		elif key == "meat":
-			label.text = "Meat %d" % c.meat(cur)
+			label.text = str(c.meat(cur))
 		elif key == "converts":
-			label.text = "Converts %d" % c.converts_of(cur)
+			label.text = str(c.converts_of(cur))
 		_stat_slot.get(key, null).get_node("Row/Income").visible = false
 	_refresh_view()
 	_sync_marks()
@@ -187,13 +185,13 @@ func refresh() -> void:
 func _var_income(cur: int, f: Dictionary) -> void:
 	var up := c.upkeep(cur)
 	var inc := c.income(cur)
-	_bar_income.text = "%+d per turn, -%d upkeep" % [inc, up]
+	_bar_income.text = "%+d" % inc # the upkeep and what it is made of are in the tooltip
 	_bar_income.visible = true
 	_bar_income.add_theme_color_override(
 		"font_color",
 		UiTheme.INCOME if f.gold + inc >= up else UiTheme.BLOOD,
 	)
-	_bar_income.tooltip_text = UiTheme.upkeep_tip(c, cur)
+	_bar_income.tooltip_text = "%+d income, -%d upkeep a turn.\n%s" % [inc, up, UiTheme.upkeep_tip(c, cur)]
 
 
 ## The faction whose fog is shown: the current faction if a person plays it, else the last person's.
@@ -344,17 +342,6 @@ func skip_playback() -> void:
 	_finish_play()
 
 
-## The headings of the panel's parts that show now, in order (Siege, Army, Garrison, Buildings).
-func headings() -> PackedStringArray:
-	# the bottom panels use their own headings; nothing to report here anymore
-	return PackedStringArray()
-
-
-## The panel's first line: what to do next, with the keys.
-func next_text() -> String:
-	return _next_text()
-
-
 ## The top bar as a single line of text: faction, turn, gold, each resource and the income (used by tests and older screens).
 func bar_text() -> String:
 	var parts: Array[String] = [_bar_faction.text, _bar_turn.text, _bar_gold.text]
@@ -367,10 +354,10 @@ func bar_text() -> String:
 	return " ".join(parts)
 
 
-## A line under the panel's actions, cleared when focus moves (and by open()).
+## A short line above the army panel (why an order failed, what it did), cleared when focus moves (and by open()).
 func say(text: String) -> void:
-	# shown in the army panel's area when there is no army focused; kept as a message for the scene
-	pass
+	_msg.text = text
+	_msg.visible = text != ""
 
 
 ## Stops the map taking input (a menu or panel is on top). Unlocking puts the focus back on the map.
@@ -489,27 +476,36 @@ func _update_minimap() -> void:
 
 ## Updates the bottom panels (hero card and army panel) from the selection / focus.
 func _update_panels() -> void:
-	if c == null:
-		return
-	var city := c.state.city_at_cell(_focus_cell)
+	var city := _panel_city()
+	var key := [selected, _focus_cell]
+	if key != _panel_key: # the line belongs to what was selected or focused when it was said
+		_panel_key = key
+		say("")
+	_hero_card.visible = false
+	_army_panel.visible = true
 	if selected >= 0:
 		var a: Dictionary = c.state.armies[c.army_index(selected)]
-		var rec: Dictionary = a.get("champion", { }) as Dictionary
-		if not rec.is_empty():
+		if not (a.get("champion", { }) as Dictionary).is_empty():
 			_hero_card.show_hero(c, selected)
 			_hero_card.visible = true
-		else:
-			_hero_card.visible = false
-		_army_panel.show_army(c, selected)
-		_army_panel.visible = true
+			_hero_panel.show_army(c, selected)
+		_army_panel.show_army(c, selected, city)
 	elif city >= 0:
-		_hero_card.visible = false
-		_army_panel.show_town(c, city)
-		_army_panel.visible = true
+		_army_panel.show_town(c, city, viewer())
 	else:
-		_hero_card.visible = false
-		_army_panel.clear()
-		_army_panel.visible = false
+		var camp := c.camp_at(_focus_cell)
+		var known: Dictionary = c.known_camp(viewer(), camp) if camp >= 0 else { }
+		if known.is_empty():
+			_army_panel.clear()
+			_army_panel.visible = false
+		else:
+			_army_panel.show_camp(c, known)
+
+
+## The town the bottom panel is about: the one the selected army besieges, else the one on the focused cell.
+func _panel_city() -> int:
+	var city := c.besieged_city(selected) if selected >= 0 else -1
+	return city if city >= 0 else c.state.city_at_cell(_focus_cell)
 
 
 ## The right-edge event buttons: marching foes (`attack_marks`), a pending skill pick and a finished building.
@@ -596,13 +592,13 @@ func _city_node(city: int) -> int:
 
 func _build() -> void:
 	theme = UiTheme.make()
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	# the iron top bar, anchored to the top
 	var bar := Control.new()
 	bar.name = "TopBar"
 	bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	bar.offset_bottom = -TOP_H
+	bar.offset_bottom = TOP_H
 	add_child(bar)
 	var plate := Panel.new()
 	plate.name = "Plate"
@@ -624,15 +620,12 @@ func _build() -> void:
 	_bar_flag = Ink.Symbol.new("banner", Ink.INK, 30.0)
 	row.add_child(_bar_flag)
 	_bar_faction = UiTheme.label(row, "", UiTheme.TITLE, UiTheme.TEXT)
-	_bar_faction.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bar_spacer(row)
 	row.add_child(Ink.Symbol.new("hourglass", UiTheme.TEXT, 26.0))
 	_bar_turn = UiTheme.label(row, "", 22, UiTheme.TEXT)
 	# the stat slots: gold always, then each economy store that is on
 	_build_stat_slots(row)
-	# the income line beside the gold slot
-	_bar_income = UiTheme.label(row, "", 18, UiTheme.INCOME)
-	_bar_income.visible = false
-	_bar_income.mouse_filter = Control.MOUSE_FILTER_STOP
+	_bar_spacer(row)
 	var help := UiTheme.button(row, "Help", Vector2(96, 40))
 	help.name = "Help"
 	help.focus_mode = Control.FOCUS_NONE
@@ -663,6 +656,13 @@ func _build() -> void:
 	_no = _confirm.no
 
 
+func _bar_spacer(row: HBoxContainer) -> void:
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(sp)
+
+
 ## The stat slots of the top bar: one per resource (gold always, then each economy store that is on).
 func _build_stat_slots(row: HBoxContainer) -> void:
 	if c == null:
@@ -681,6 +681,8 @@ func _build_stat_slots(row: HBoxContainer) -> void:
 		_stat_slot[key] = label.get_parent().get_parent() # the slot Panel
 		if key == "gold":
 			_bar_gold = label
+			_bar_income = label.get_parent().get_node("Income") as Label # green income beside the number
+			_bar_income.mouse_filter = Control.MOUSE_FILTER_STOP # a Label ignores the pointer, and then shows no tooltip
 
 
 ## The tooltip (resource name on hover) of a stat slot.
@@ -731,6 +733,7 @@ func _build_map() -> void:
 	_marks_layer = Control.new()
 	_marks_layer.name = "Marks"
 	_marks_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_marks_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE # draws only; clicks go to the screen
 	_container.add_child(_marks_layer)
 	_marks_layer.draw.connect(_draw_marks)
 
@@ -741,42 +744,112 @@ func _build_bottom_panels() -> void:
 	_hero_card = HeroCard.new()
 	_hero_card.name = "HeroCard"
 	_hero_card.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_hero_card.offset_left = 16.0
-	_hero_card.offset_bottom = -16.0
-	_hero_card.offset_right = 16.0 + 260.0
-	_hero_card.offset_top = -(16.0 + BOTTOM_H)
-	_hero_card.open_hero.connect(func() -> void: level_up.emit(selected))
+	_hero_card.offset_left = 8.0
+	_hero_card.offset_bottom = -8.0
+	_hero_card.offset_right = 8.0 + HERO_W
+	_hero_card.offset_top = -(8.0 + BOTTOM_H)
+	_hero_card.open_hero.connect(_open_hero_panel)
 	add_child(_hero_card)
 	# army panel: bottom centre
 	_army_panel = ArmyPanel.new()
 	_army_panel.name = "ArmyPanel"
-	_army_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	_army_panel.offset_left = -280.0
-	_army_panel.offset_right = 280.0
-	_army_panel.offset_bottom = -16.0
-	_army_panel.offset_top = -(16.0 + BOTTOM_H)
+	_army_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_army_panel.offset_left = -ARMY_W * 0.5
+	_army_panel.offset_right = ARMY_W * 0.5
+	_army_panel.offset_bottom = -8.0
+	_army_panel.offset_top = -(8.0 + BOTTOM_H)
+	_army_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN # a tall order column grows up, never off the screen
 	_army_panel.action.connect(_army_action)
 	add_child(_army_panel)
+	# the short message line above the army panel
+	_msg = UiTheme.label(self, "", 20, UiTheme.GOLD)
+	_msg.name = "Message"
+	_msg.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_msg.offset_left = -ARMY_W * 0.5
+	_msg.offset_right = ARMY_W * 0.5
+	_msg.offset_bottom = -(8.0 + BOTTOM_H + 4.0)
+	_msg.offset_top = _msg.offset_bottom - 28.0
+	_msg.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_msg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_msg.add_theme_color_override("font_outline_color", Color.BLACK)
+	_msg.add_theme_constant_override("outline_size", 6)
+	_msg.visible = false
 	# minimap: bottom right
 	_minimap = Minimap.new()
 	_minimap.name = "Minimap"
 	_minimap.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_minimap.offset_right = -16.0
-	_minimap.offset_bottom = -16.0
-	_minimap.offset_left = -16.0 - MINIMAP
-	_minimap.offset_top = -(16.0 + MINIMAP)
+	_minimap.offset_right = -8.0
+	_minimap.offset_bottom = -8.0
+	_minimap.offset_left = -8.0 - MINIMAP
+	_minimap.offset_top = -(8.0 + MINIMAP)
 	_minimap.jump.connect(func(w: Vector2) -> void: _jump_minimap(w))
 	add_child(_minimap)
-	# End turn: bottom right, beside the minimap
+	# End turn: round, over the minimap's bottom right corner (the mockup)
 	_end_turn = UiTheme.button(self, "End turn", Vector2(END_TURN, END_TURN))
 	_end_turn.name = "EndTurn"
 	_end_turn.focus_mode = Control.FOCUS_NONE
 	_end_turn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_end_turn.offset_right = -16.0 - MINIMAP - 16.0
-	_end_turn.offset_bottom = -16.0
-	_end_turn.offset_left = _end_turn.offset_right + END_TURN
-	_end_turn.offset_top = _end_turn.offset_bottom + END_TURN
+	_end_turn.offset_right = -4.0
+	_end_turn.offset_bottom = -4.0
+	_end_turn.offset_left = _end_turn.offset_right - END_TURN
+	_end_turn.offset_top = _end_turn.offset_bottom - END_TURN
+	for state in ["normal", "hover", "pressed", "focus"]:
+		var round_box := UiTheme.box(UiTheme.PANEL, UiTheme.GOLD if state != "pressed" else UiTheme.BLOOD, 4)
+		round_box.set_corner_radius_all(int(END_TURN * 0.5))
+		_end_turn.add_theme_stylebox_override(state, round_box)
+	_end_turn.add_theme_font_size_override("font_size", 18)
 	_end_turn.pressed.connect(_ask_end_turn)
+	_build_hero_overlay()
+
+
+## The hero overlay: the hero's full card (skills, gear, pack, dismiss) over the map, opened by the hero card's button.
+## Moved here from the old side panel so equipping and dismissing stay possible; closing it hands the map back.
+func _build_hero_overlay() -> void:
+	_hero_overlay = Control.new()
+	_hero_overlay.name = "HeroOverlay"
+	_hero_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hero_overlay.visible = false
+	add_child(_hero_overlay)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.5)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_hero_overlay.add_child(dim)
+	var centre := CenterContainer.new()
+	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
+	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hero_overlay.add_child(centre)
+	var card := PanelContainer.new()
+	centre.add_child(card)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	card.add_child(box)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(HeroPanel.TEXT_W + 40.0, 520.0)
+	box.add_child(scroll)
+	_hero_panel = HeroPanel.new()
+	_hero_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hero_panel.dismiss_pressed.connect(
+		func() -> void:
+			_hero_overlay.visible = false
+			_ask_dismiss(_hero_panel.army)
+	)
+	_hero_panel.level_up_pressed.connect(
+		func() -> void:
+			_hero_overlay.visible = false
+			level_up.emit(_hero_panel.army)
+	)
+	scroll.add_child(_hero_panel)
+	var close := UiTheme.button(box, "Close")
+	close.name = "HeroClose"
+	close.pressed.connect(func() -> void: _hero_overlay.visible = false)
+
+
+func _open_hero_panel() -> void:
+	if selected >= 0:
+		_hero_panel.show_army(c, selected)
+		_hero_overlay.visible = true
 
 
 ## The right-edge event strip.
@@ -805,7 +878,9 @@ func _jump_minimap(w: Vector2) -> void:
 
 ## Handles the army panel's `action` signal.
 func _army_action(name: String) -> void:
-	if c == null or selected < 0:
+	if c == null:
+		return
+	if selected < 0 and name in ["split", "merge", "encamp", "raid", "open_camp"]:
 		return
 	match name:
 		"split":
@@ -1301,13 +1376,6 @@ func _place_target(me: int, city: int) -> Dictionary:
 	return { }
 
 
-## The Place converts plate (phase 8 Part 4 Task 2): shown for a converts faction with an own army selected or an own town
-## in focus; enabled when the pool holds a regiment and the place takes it (Campaign.place_converts refuses otherwise).
-func _update_place(me: int, city: int) -> void:
-	# now driven by the army panel's place_converts button; kept for the legacy API
-	pass
-
-
 func _place_pressed() -> void:
 	var where := _place_target(c.state.current, c.state.city_at_cell(_focus_cell))
 	if where.is_empty():
@@ -1318,97 +1386,33 @@ func _place_pressed() -> void:
 	army_moved.emit()
 
 
-## The Encamp / Raid / Open camp plates (phase 8 Part 3 Task 4): shown when the selected army is the person's own horde
-## army (a faction whose economy has the `horde` switch). Encamp ends the army's move and grows its camp; Raid takes gold
-## and meat from the foe land it stands in; Open camp opens its camp screen.
-## Now driven by the army panel; kept for the legacy API.
-func _update_horde_actions(me: int) -> void:
-	pass
-
-
-## The ground kind of a cell as a CampaignData.GROUND key (a river cell reads River, a road or ford reads its land).
-func ground_key(cell: Vector2i) -> String:
-	if c.grid.has(cell, MapGrid.RIVER):
-		return "river"
-	var g := c.grid.ground_at(cell)
-	return String(CampaignData.MAP_TERRAIN[g].get("battle", "plain"))
-
-
-## The grid of building drawings with "level / max" beside each; a building under construction gets its own line.
-## Now handled by the town screen and the army panel; kept for the legacy API.
-func _update_buildings(ct: Dictionary) -> void:
-	pass
-
-
-## Compact unit cards, one per regiment in their order (phase E Task 16), in the colour of `col`: the men and a bar of
-## men over a full regiment. `hero` (a unit key or "") is a card of one first.
-func _troop_cards(parent: Node, regs: Array, hero: String, col: Color) -> void:
-	if hero != "":
-		_card(parent, hero, 1, col)
-	for r: Dictionary in regs:
-		_card(parent, r.key, r.men, col)
-
-
-func _card(parent: Node, key: String, n: int, col: Color) -> UnitCard:
-	var card := UnitCard.new()
-	card.compact = true
-	card.hover_light = false # it does nothing on a click: it must not look like a button
-	card.mouse_filter = Control.MOUSE_FILTER_PASS # a wheel over a card still scrolls the list
-	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var full := Regiments.size_of(key)
-	card.set_troop(GameData.UNITS[key].icon, n, n / float(full), 0, col)
-	card.tooltip_text = "%s: %d" % [GameData.UNITS[key].name, n] + (" of %d" % full if full > 1 else "")
-	parent.add_child(card)
-	return card
-
-
-## "+0.5 per turn, next in 3 turns" for the siege of a city (what is wrong when none is coming).
-func ladder_eta_text(city: int) -> String:
-	var e := c.ladder_eta(city)
-	if e.turns < 0:
-		return "No more ladders can be built" if e.per_turn > 0.0 else "No troops to build ladders"
-	return "+%s per turn, next in %d %s" % [
-		snappedf(e.per_turn, 0.01),
-		e.turns,
-		"turn" if e.turns == 1 else "turns",
-	]
-
-
-## The Siege section: who besieges, turns of siege, food left, ladders built over the ladders needed and how fast.
-## Fog: only the besieger, the town's owner and a faction that sees the town know of the siege.
-func _siege_section(city: int) -> void:
-	pass
-
-
-## The Camp section: the guards as last seen (a compact card per troop key) and the kinds of loot it guards. Never the
-## item's key: the prize itself shows only once the camp is beaten (phase D Part 2 Global Constraints).
-func _camp_section(known: Dictionary) -> void:
-	pass
-
-
-## One army of the Army section: its faction's banner and name (leader, hero, or faction), then (own army) its troops as cards and its moves left,
-## or (another faction's) the rough count. Shown for the armies on the focused cell and for the selected one.
-func _army_block(id: int) -> void:
-	pass
-
-
 ## The hero card of army `id` in the panel (the map's own card; null when the panel shows none).
 func hero_panel(id: int) -> HeroPanel:
-	return null
+	return _hero_panel if _hero_panel.army == id else null
 
 
 ## Asks before dismissing a hero-only army (his level, skills and gear go with him).
 func _ask_dismiss(id: int) -> void:
-	pass
+	ask(
+		"Dismiss %s?" % c.army_name(id),
+		"His level, skills and gear are lost.",
+		"Dismiss",
+		"Keep",
+		func() -> void: _do_dismiss(id),
+		true,
+	)
 
 
 func _do_dismiss(id: int) -> void:
-	pass
+	if c.dismiss_hero(id):
+		selected = -1
+		say("The hero is gone.")
+	refresh()
 
 
 ## The city the focused cell holds if it is under siege, else -1.
 func _sieged_focus() -> int:
-	var city := c.state.city_at_cell(_focus_cell)
+	var city := _panel_city()
 	return city if city >= 0 and not c.siege_of(city).is_empty() else -1
 
 
@@ -1524,56 +1528,6 @@ func ask(title: String, text: String, yes: String, no: String, on_yes: Callable,
 	_confirm.open(title, text, yes, no, on_yes, safe)
 
 
-## What to do next: pick an army, or where to march; in a siege, what the siege wants.
-func _next_text() -> String:
-	if selected >= 0:
-		var besieged := c.besieged_city(selected)
-		if besieged >= 0:
-			var name: String = c.map().nodes[c.state.cities[besieged].node].city
-			if c.can_assault(besieged):
-				return "%s: the siege is ready. Assault now, or wait." % name
-			return "Besieging %s. Ladders: %s." % [name, ladder_eta_text(besieged)]
-	else:
-		for i in c.state.cities.size():
-			if c.state.cities[i].owner == c.state.current and not c.siege_of(i).is_empty():
-				var name: String = c.map().nodes[c.state.cities[i].node].city
-				return "%s is besieged: sally out, or hold." % name
-	if selected < 0:
-		for a: Dictionary in c.state.armies:
-			if a.faction == c.state.current:
-				return "Select an army: click it on the map."
-		return "No army in the field."
-	var a: Dictionary = c.state.armies[c.army_index(selected)]
-	if a.points <= 0.0:
-		return "This army has marched this turn."
-	return "Choose where to march: right click the land."
-
-
-func _action_lines(cell: Vector2i, city: int) -> Array[String]:
-	var out: Array[String] = []
-	var own := _own_army_at_cell(cell)
-	if own >= 0 and own != selected:
-		out.append("Select this army")
-	elif selected >= 0 and own < 0:
-		var a: Dictionary = c.state.armies[c.army_index(selected)]
-		var p := c.plan(selected, cell)
-		if cell == a.cell or p.cells.is_empty():
-			pass
-		elif a.points <= 0.0:
-			out.append("No moves left this turn")
-		else:
-			var turns: int = p.ends.size()
-			out.append(
-				"%s (%d steps, %s)"
-				% [
-					"Attack" if _hostile_cell(cell, city) else "March here",
-					p.cells.size() - 1,
-					"this turn" if turns <= 1 else "%d turns" % turns,
-				],
-			)
-	return out # "Open the city" is the plate below, not a line
-
-
 # ---- helpers ----
 
 func _can_take_cell(cell: Vector2i) -> bool:
@@ -1586,17 +1540,6 @@ func _can_take_cell(cell: Vector2i) -> bool:
 		ct.owner != int(a.get("faction", c.state.current))
 		and ct.siege.get("faction", -1) != int(a.get("faction", c.state.current))
 	)
-
-
-## Fog: by what the viewer knows (a town as last seen, an army only in sight).
-func _hostile_cell(cell: Vector2i, city: int) -> bool:
-	var known := c.known_city(viewer(), city) if city >= 0 else { }
-	if not known.is_empty() and known.owner >= 0 and known.owner != c.state.current:
-		return true
-	for id in c.state.armies_on(cell):
-		if c.state.armies[c.army_index(id)].faction != c.state.current and c.sees_army(viewer(), id):
-			return true
-	return false
 
 
 ## The ids of the faction whose turn it is on a cell.
