@@ -446,6 +446,11 @@ func test_panel_never_changes_size() -> void:
 
 
 ## The number on an army is how many armies the viewer sees on that cell, shown only when more than one (never its men).
+## The armies-on-cell number labels of an army node (not the men shield's "Men" label).
+func _count_labels(n: Node3D) -> Array:
+	return n.find_children("*", "Label3D", true, false).filter(func(l: Node) -> bool: return l.name != "Men")
+
+
 func test_army_number_counts_armies_on_cell() -> void:
 	var c := Campaign.create(1)
 	var m := _map(c)
@@ -454,13 +459,13 @@ func test_army_number_counts_armies_on_cell() -> void:
 	T.ok(lone != null, "the own army is drawn")
 	if lone == null:
 		return
-	T.eq(lone.find_children("*", "Label3D", true, false).size(), 0, "one army on its cell: no number")
+	T.eq(_count_labels(lone).size(), 0, "one army on its cell: no number")
 	var twin: Dictionary = own.duplicate(true)
 	twin.id = c.state.next_army_id
 	c.state.next_army_id += 1
 	c.state.armies.append(twin) # a second army on the same cell
 	m.refresh()
-	var labels := (m._view.army_node(own.id) as Node3D).find_children("*", "Label3D", true, false)
+	var labels := _count_labels(m._view.army_node(own.id))
 	T.eq(labels.size(), 1, "two armies on the cell: a number")
 	if labels.size() == 1:
 		T.eq((labels[0] as Label3D).text, "2", "the number is the armies there")

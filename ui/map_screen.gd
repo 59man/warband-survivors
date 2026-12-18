@@ -63,6 +63,10 @@ var _rig: CameraRig
 var _sub: SubViewport
 var _container: SubViewportContainer
 var _marks_layer: Control
+var _plates_layer: Control # the town plates, placed over the map each frame (phase 9 UI Task 4)
+var _plates := { } # city index -> TownPlate
+var _plate_size := { } # city index -> the town's size (where its plate hangs)
+var _hint_city := -1 # the town whose plate shows the right-click hint
 var _focus_cell := NO_CELL # the cell the bottom panel describes
 var _hover_cell := NO_CELL # the cell whose plan is drawn (planned once per cell)
 var _plan: Dictionary = { } # the plan drawn now ({cells, ends} or {})
@@ -123,7 +127,7 @@ func open(camp: Campaign) -> void:
 	_play_queue.clear()
 	_walking = false
 	_walk_node = null
-	set_process(false)
+	# _process stays on: it also hangs the town plates (phase 9 UI Task 4)
 	say("")
 	_confirm.close()
 	lock(false)
@@ -736,6 +740,11 @@ func _build_map() -> void:
 	_marks_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE # draws only; clicks go to the screen
 	_container.add_child(_marks_layer)
 	_marks_layer.draw.connect(_draw_marks)
+	_plates_layer = Control.new()
+	_plates_layer.name = "Plates"
+	_plates_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_plates_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_container.add_child(_plates_layer)
 
 
 ## The bottom panels: hero card (bottom left), army panel (bottom centre), minimap + End turn (bottom right).
@@ -938,6 +947,7 @@ func _refresh_view() -> void:
 			}
 		)
 	_view.set_towns(towns)
+	_refresh_plates(v, towns)
 	var armies: Array[Dictionary] = []
 	var on_cell := { } # cell -> armies the viewer sees there (MapView shows a number when more than one)
 	for a: Dictionary in c.state.armies:
@@ -951,6 +961,9 @@ func _refresh_view() -> void:
 				id = a.id,
 				cell = a.cell,
 				model = _army_model(a),
+				hero = String(a.hero),
+				men = Regiments.men(a.regiments),
+				men_text = _men_text(a, v),
 				colour = c.faction_colour(a.faction),
 				count = on_cell[a.cell],
 				selected = a.id == selected,
@@ -975,13 +988,81 @@ func _camp_strength(known: Dictionary) -> int:
 	return clampi(Campaign.pips_for(ratio) - 1, 1, 3)
 
 
-## The unit model a campaign army is drawn with: its first regiment's key, else its hero's.
+## The unit model a campaign army is drawn with: its hero's (each hero type has its own model), else its faction's base
+## troop (the first it recruits), else its first regiment's key.
 func _army_model(a: Dictionary) -> String:
-	if not a.regiments.is_empty():
-		return String(a.regiments[0].key)
 	if a.hero != "":
 		return a.hero
+	var recruits: Array = GameData.FACTIONS.get(c.faction_kind(a.faction), { }).get("recruits", [])
+	if not recruits.is_empty() and not recruits[0].is_empty():
+		return String(recruits[0][0])
+	if not a.regiments.is_empty():
+		return String(a.regiments[0].key)
 	return ""
+
+
+## The men on an army's shield: the exact number for the viewer's own, "~" and the nearest ten for a foe's.
+func _men_text(a: Dictionary, v: int) -> String:
+	var n := Regiments.men(a.regiments)
+	return str(n) if a.faction == v else "~%d" % (roundi(n / 10.0) * 10)
+
+
+## One plate per town the viewer knows: its name and owner's colour, the garrison (a foe's as last seen, "~" and rounded;
+## nothing when never counted), the wall and the towers. Rebuilt with the view.
+func _refresh_plates(v: int, towns: Array[Dictionary]) -> void:
+	for p: TownPlate in _plates.values():
+		p.queue_free()
+	_plates.clear()
+	_plate_size.clear()
+	_hint_city = -1
+	for t: Dictionary in towns:
+		var i: int = t.city
+		var known := c.known_city(v, i)
+		var garrison := ""
+		if not bool(t.ruin) and known.has("garrison"):
+			var n := 0
+			for k: String in known.garrison:
+				n += int(known.garrison[k])
+			if n > 0 or int(known.owner) == v:
+				garrison = str(n) if int(known.owner) == v else "~%d" % (roundi(n / 10.0) * 10)
+		var plate := TownPlate.new()
+		plate.name = "Plate%d" % i
+		_plates_layer.add_child(plate)
+		plate.show_town(String(t.name), t.colour, garrison, int(known.get("wall", 0)) > 0, int(known.get("towers", 0)))
+		_plates[i] = plate
+		_plate_size[i] = String(t.size)
+
+
+## The plate of town `city`, or null when the viewer has not seen the town.
+func town_plate(city: int) -> TownPlate:
+	return _plates.get(city)
+
+
+## Hangs every plate over its town: a camera projection each frame, hidden behind the camera or outside the map view.
+func _place_plates() -> void:
+	if _rig == null or _view == null or _container == null or not _rig.camera.is_inside_tree():
+		return
+	var cam := _rig.camera
+	var view := Rect2(Vector2.ZERO, _container.size)
+	for i: int in _plates:
+		var p: TownPlate = _plates[i]
+		var top := _view.town_top(i, String(_plate_size[i]))
+		if cam.is_position_behind(top):
+			p.visible = false
+			continue
+		var at := cam.unproject_position(top)
+		p.hang_at(at, 4.0)
+		p.visible = view.has_point(at) # a town on screen; its plate is kept whole on screen at the edges
+		p.position = p.position.clamp(view.position, view.end - p.size).round()
+
+
+## Shows the siege hint on town `city`'s plate and clears it on the others (-1: none).
+func _set_hint_city(city: int) -> void:
+	if city == _hint_city:
+		return
+	_hint_city = city
+	for i: int in _plates:
+		(_plates[i] as TownPlate).set_hint("siege" if i == city else "")
 
 
 func _draw_marks() -> void:
@@ -1137,12 +1218,17 @@ func hover_action(local: Vector2) -> String:
 ## The mouse has been still at `local`: with an army selected, plans its march to the cell under it and shows the path.
 ## The plan is made once per cell. The still-mouse timer calls this; the tests call it directly.
 func hover_at(local: Vector2) -> void:
-	if c == null or _view == null or selected < 0 or _playing:
+	if c == null or _view == null:
+		return
+	if selected < 0 or _playing:
+		_set_hint_city(-1)
 		return
 	var cell: Vector2i = _view.pick(local).cell
+	var action := hover_action(local)
+	_set_hint_city(c.state.city_at_cell(cell) if action == "siege" and cell != NO_CELL else -1)
 	if cell == _hover_cell:
 		return
-	if hover_action(local) in ["march", "siege"]:
+	if action in ["march", "siege"]:
 		_show_plan(cell)
 	else:
 		_clear_plan()
@@ -1336,6 +1422,7 @@ func _play_visible(m: Dictionary) -> bool:
 
 
 func _process(delta: float) -> void:
+	_place_plates()
 	if not _walking or _walk_node == null:
 		return
 	_walk_t += delta
@@ -1360,7 +1447,6 @@ func _finish_play() -> void:
 	_playing = false
 	_walking = false
 	_walk_node = null
-	set_process(false)
 	refresh()
 
 
