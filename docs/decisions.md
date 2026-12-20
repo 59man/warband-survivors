@@ -296,6 +296,7 @@ Mouse/keyboard-only controls added since:
   for the gear slots, and a button to confirm the level pick).
 - Second hero ability (H, phase D2 fix round): the second hero ability's plate (`ability_2`, shown with two abilities) and its key H are keyboard and mouse only; phase 11 adds a pad path.
 - First-time tips and hover names, phase 9 UI Task 7 (2026-12-17): tips appear the first time something can be done and hover names show on buttons after a short delay; both are mouse only and can be switched off in Settings (first-time tips, hover names). A pad path needs them reachable from the pad cursor.
+- Phase 9 UI layout (2026-12-20): a click on the round minimap jumps the camera (campaign map and battle); the campaign hero card (open the hero panel), the army panel's order plates (split, merge, encamp, raid, open town, assault, sally), the round End turn plate and the battle Captain card's ability buttons are mouse-only buttons with no focus path. Phase 11 needs them in the pad's focus order.
 
 ## Gameplay phases A and B (2026-11-16)
 

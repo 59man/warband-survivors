@@ -1035,6 +1035,7 @@ func _refresh_plates(v: int, towns: Array[Dictionary]) -> void:
 		p.queue_free()
 	_plates.clear()
 	_plate_size.clear()
+	var hint := _hint_city # the hovered town keeps its hint across the rebuild
 	_hint_city = -1
 	for t: Dictionary in towns:
 		var i: int = t.city
@@ -1052,6 +1053,7 @@ func _refresh_plates(v: int, towns: Array[Dictionary]) -> void:
 		plate.show_town(String(t.name), t.colour, garrison, int(known.get("wall", 0)) > 0, int(known.get("towers", 0)))
 		_plates[i] = plate
 		_plate_size[i] = String(t.size)
+	_set_hint_city(hint)
 
 
 ## The plate of town `city`, or null when the viewer has not seen the town.

@@ -100,3 +100,20 @@ func test_plate_shows_the_siege_hint_on_a_hovered_foe_town() -> void:
 	T.ok(p.hint_kind == "siege", "hint on the hovered foe town")
 	m.hover_at(Vector2(-50, -50))
 	T.ok(p.hint_kind == "", "gone when the mouse leaves")
+
+
+## Review fix: a refresh rebuilds the plates; the hovered town keeps its siege hint on the new plate.
+func test_siege_hint_survives_a_refresh() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	var foe := _foe_town(c)
+	var fc: Vector2i = c.state.cities[foe].cell
+	c.state.armies[0].cell = fc + Vector2i(1, 0)
+	c.update_sight(c.state.current)
+	m.select_army(c.state.armies[0].id)
+	m.focus_on_cell(fc)
+	m.hover_at(m.screen_of(fc) - Vector2(0.0, MapScreen.TOP_H))
+	T.ok(m.town_plate(foe) != null and m.town_plate(foe).hint_kind == "siege", "hint before the refresh")
+	m.refresh()
+	var p := m.town_plate(foe)
+	T.ok(p != null and p.hint_kind == "siege", "hint still on the rebuilt plate")
