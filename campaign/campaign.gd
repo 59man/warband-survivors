@@ -9,6 +9,7 @@ const NO_CELL := Vector2i(-1, -1) # no target
 var state: CampaignState
 var grid: MapGrid # the land cells built from state.map (never saved)
 var rng := RandomNumberGenerator.new() # state kept in state.rng_state; call sync_rng() after drawing
+var stories: Dictionary = GameData.HERO_STORIES # hero type -> its moments (a test may swap it)
 var recruited := { } # faction -> troops hired in this session (a measure for tests/scripted_campaign.gd, not saved)
 var stats := { sieges = 0, assaults = 0, sallies = 0, starved = 0, fields = 0, deserted = { }, attacks = [] } # sieges begun, assaults, sallies, cities that fell to hunger, field battles queued (sallies too), rounds a faction's troops deserted (faction index to count), attacks on another faction's defended city ({turn, by, on}: a siege begun or a battle at an unwalled city) (same use, not saved)
 var _sight: Dictionary = { } # faction -> its in-sight cells (PackedByteArray), the fog cache (Campaign.in_sight)
@@ -2450,6 +2451,50 @@ func choose_skill(army: int, key: String) -> bool:
 	rec.skills.append(key)
 	rec.pending = int(rec.pending) - 1
 	rec.offer = [] # the next level (or the next pending pick) draws a fresh offer
+	return true
+
+
+## The story moment army `army`'s hero is due now ({ } when none): the next of its type's HERO_STORIES (the record's `story` counts
+## those done) once its trigger (level, won, took) is met, and at most one a turn (`story_turn`). A gone army has no story.
+func story_due(army: int) -> Dictionary:
+	var i := army_index(army)
+	if i < 0:
+		return { }
+	var rec: Dictionary = state.armies[i].get("champion", { })
+	if rec.is_empty() or int(rec.get("story_turn", -1)) == state.turn:
+		return { }
+	var list: Array = stories.get(rec.type, [])
+	if int(rec.story) >= list.size():
+		return { }
+	var m: Dictionary = list[int(rec.story)]
+	for k: String in m.trigger:
+		if int(rec.get(k, 0)) < int(m.trigger[k]):
+			return { }
+	return m
+
+
+## The hero of army `army` takes choice `i` of the moment that is due: its effect lands on the record (a skill past its max is
+## not added), `story` +1 and no other moment this turn. False when none is due or `i` is no choice.
+func choose_story(army: int, i: int) -> bool:
+	var m := story_due(army)
+	if m.is_empty() or i < 0 or i >= m.choices.size():
+		return false
+	var a: Dictionary = state.armies[army_index(army)]
+	var rec: Dictionary = a.champion
+	var e: Dictionary = m.choices[i].effect
+	if e.has("trait"):
+		rec.traits.append(e.trait.duplicate())
+	if e.has("skill") and rec.skills.count(e.skill) < int(GameData.HERO_SKILLS[e.skill].get("max", 1)):
+		rec.skills.append(e.skill)
+	if e.has("item"):
+		Heroes.wear(rec, e.item)
+	if e.has("gold"):
+		state.factions[a.faction].gold = maxi(0, int(state.factions[a.faction].gold) + int(e.gold))
+	rec.story = int(rec.story) + 1
+	rec.story_turn = state.turn
+	if e.has("xp"):
+		_hero_xp(rec, float(e.xp))
+		_level_up(army, rec)
 	return true
 
 

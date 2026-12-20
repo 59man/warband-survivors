@@ -2341,6 +2341,146 @@ const ITEMS := {
 	},
 }
 
+## Hero stories (phase 9 Part 2): per hero type a list of moments in the order they come (the record's `story` counts those done).
+## trigger: { level | won | took: n } met when the record's level, battles won or towns taken reaches n (empty = at once);
+## title, text; choices: [{ label, effect }], an effect holding any of `trait` (an effect dict of Heroes.EFFECT_KEYS added
+## to the record's traits), `skill` (a HERO_SKILLS key, within its max), `item` (an ITEMS key, to the hero), `gold`, `xp`.
+## Task 5 writes the real moments; these are placeholders, one per type.
+const HERO_STORIES := {
+	"hero": [
+		{
+			trigger = { won = 1 },
+			title = "A first victory",
+			text = "The men look to him after the fight. What does he give them?",
+			choices = [
+				{ label = "Share the spoils", effect = { "trait": { army_morale = 0.05 } } },
+				{ label = "Press on", effect = { "trait": { army_speed = 0.05 } } },
+			],
+		},
+	],
+	"marshal": [
+		{
+			trigger = { won = 1 },
+			title = "A first victory",
+			text = "The men look to him after the fight. What does he give them?",
+			choices = [
+				{ label = "Share the spoils", effect = { "trait": { army_morale = 0.05 } } },
+				{ label = "Press on", effect = { "trait": { army_speed = 0.05 } } },
+			],
+		},
+	],
+	"ranger": [
+		{
+			trigger = { won = 1 },
+			title = "A first victory",
+			text = "The men look to him after the fight. What does he give them?",
+			choices = [
+				{ label = "Share the spoils", effect = { "trait": { army_morale = 0.05 } } },
+				{ label = "Press on", effect = { "trait": { army_speed = 0.05 } } },
+			],
+		},
+	],
+	"cairn_lord": [
+		{
+			trigger = { won = 1 },
+			title = "A first victory",
+			text = "The men look to him after the fight. What does he give them?",
+			choices = [
+				{ label = "Share the spoils", effect = { "trait": { army_morale = 0.05 } } },
+				{ label = "Press on", effect = { "trait": { army_speed = 0.05 } } },
+			],
+		},
+	],
+	"pale_herald": [
+		{
+			trigger = { won = 1 },
+			title = "A first victory",
+			text = "The men look to him after the fight. What does he give them?",
+			choices = [
+				{ label = "Share the spoils", effect = { "trait": { army_morale = 0.05 } } },
+				{ label = "Press on", effect = { "trait": { army_speed = 0.05 } } },
+			],
+		},
+	],
+	"grave_warden": [
+		{
+			trigger = { won = 1 },
+			title = "A first victory",
+			text = "The men look to him after the fight. What does he give them?",
+			choices = [
+				{ label = "Share the spoils", effect = { "trait": { army_morale = 0.05 } } },
+				{ label = "Press on", effect = { "trait": { army_speed = 0.05 } } },
+			],
+		},
+	],
+	"brood_chief": [
+		{
+			trigger = { won = 1 },
+			title = "A first victory",
+			text = "The men look to him after the fight. What does he give them?",
+			choices = [
+				{ label = "Share the spoils", effect = { "trait": { army_morale = 0.05 } } },
+				{ label = "Press on", effect = { "trait": { army_speed = 0.05 } } },
+			],
+		},
+	],
+	"stone_seer": [
+		{
+			trigger = { won = 1 },
+			title = "A first victory",
+			text = "The men look to him after the fight. What does he give them?",
+			choices = [
+				{ label = "Share the spoils", effect = { "trait": { army_morale = 0.05 } } },
+				{ label = "Press on", effect = { "trait": { army_speed = 0.05 } } },
+			],
+		},
+	],
+	"howl_mother": [
+		{
+			trigger = { won = 1 },
+			title = "A first victory",
+			text = "The men look to him after the fight. What does he give them?",
+			choices = [
+				{ label = "Share the spoils", effect = { "trait": { army_morale = 0.05 } } },
+				{ label = "Press on", effect = { "trait": { army_speed = 0.05 } } },
+			],
+		},
+	],
+	"ash_prophet": [
+		{
+			trigger = { won = 1 },
+			title = "A first victory",
+			text = "The men look to him after the fight. What does he give them?",
+			choices = [
+				{ label = "Share the spoils", effect = { "trait": { army_morale = 0.05 } } },
+				{ label = "Press on", effect = { "trait": { army_speed = 0.05 } } },
+			],
+		},
+	],
+	"pyre_marshal": [
+		{
+			trigger = { won = 1 },
+			title = "A first victory",
+			text = "The men look to him after the fight. What does he give them?",
+			choices = [
+				{ label = "Share the spoils", effect = { "trait": { army_morale = 0.05 } } },
+				{ label = "Press on", effect = { "trait": { army_speed = 0.05 } } },
+			],
+		},
+	],
+	"veil_mother": [
+		{
+			trigger = { won = 1 },
+			title = "A first victory",
+			text = "The men look to him after the fight. What does he give them?",
+			choices = [
+				{ label = "Share the spoils", effect = { "trait": { army_morale = 0.05 } } },
+				{ label = "Press on", effect = { "trait": { army_speed = 0.05 } } },
+			],
+		},
+	],
+}
+
 const SPELL_WAIT := 0.5 # seconds a mage waits before it looks again when its spell has no target (or a blast would hit as many own troops as foes)
 ## Spells (phase 7 Ruling 10), cast by a troop whose UNITS block has `spell`. kind: "heal" | "buff" | "area" | "curse" | "summon".
 ## Summon (Task 13d): unit (a `summoned` UNITS key), count called per cast within radius of the caster, max_alive of the caster's own at once, uses (0 = no limit), near (casts only with a foe this close).
