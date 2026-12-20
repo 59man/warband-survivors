@@ -1252,3 +1252,13 @@ selects, the right button orders.
 - The town screen shows no tips of its own; the map's town and siege tips belong to the map.
 - In a battle: the deploy tip while deploying, then the camera tip, and in a later battle the orders tip.
 - Tests never touch the owner's `user://settings.cfg`: the runner sets `Settings.file` to a scratch file and tips off.
+
+## Audit fixes (2026-12-20)
+
+Owner asked for every item of the outside audit (`docs/plans/audit-2026-12-20.txt`, plan `docs/plans/audit-fixes.md`).
+- A faction is out only when it holds no towns (a horde: no armies left). Losing the home town alone no longer ends
+  the campaign (BUG-03).
+- Balance numbers from the audit are applied (PLAY-12, PLAY-13) and checked with scripted campaigns; the owner judges
+  them in play.
+- New sound files, arrow ammunition and a MultiMesh trial for units are in scope.
+- Gamepad parts of the audit stay deferred to phase 11 (gear panel A button, new-campaign D-pad focus, pad glyphs).
