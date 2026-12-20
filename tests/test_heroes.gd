@@ -21,7 +21,7 @@ func _unique(a: Array) -> Array:
 func test_new_record_shape() -> void:
 	T.eq(
 		Heroes.new_record("hero", "Aldric Vane"),
-		{ type = "hero", name = "Aldric Vane", level = 1, xp = 0, skills = [], gear = { }, pack = [], pending = 0 },
+		{ type = "hero", name = "Aldric Vane", level = 1, xp = 0, skills = [], gear = { }, pack = [], pending = 0, main = false, wounded = 0, won = 0, took = 0, story = 0, traits = [] },
 		"a fresh record"
 	)
 
@@ -156,4 +156,4 @@ func test_every_skill_and_item_effect_key_is_known() -> void:
 			if GameData.ITEMS[k].slot == slot:
 				n += 1
 		T.eq(n, 3, "three items for the %s slot" % slot)
-	T.eq(known.size(), 13, "the eleven effect kinds of the plan and the Cult's spell_power and summon_max (phase 8 Part 4)")
+	T.eq(known.size(), 14, "the eleven effect kinds of the plan, the Cult's spell_power and summon_max (phase 8 Part 4) and deathless (phase 9 Part 2)")

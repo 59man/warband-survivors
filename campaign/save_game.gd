@@ -94,7 +94,7 @@ static func _read(path: String) -> Dictionary:
 	if b.size() <= HEADER or b.slice(0, 4).get_string_from_ascii() != MAGIC:
 		return { error = "damaged", data = { } }
 	var version := b.decode_u32(4)
-	if version < CampaignData.SAVE_VERSION: # every save from before the living map is refused, never converted
+	if version < CampaignData.SAVE_LOADABLE: # every save from before the difficulty is refused, never converted
 		return { error = "old_version", data = { } }
 	var body := b.slice(HEADER)
 	if version > CampaignData.SAVE_VERSION or b.slice(8, HEADER) != _checksum(body):

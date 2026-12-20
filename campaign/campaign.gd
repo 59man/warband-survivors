@@ -9,6 +9,7 @@ const NO_CELL := Vector2i(-1, -1) # no target
 var state: CampaignState
 var grid: MapGrid # the land cells built from state.map (never saved)
 var rng := RandomNumberGenerator.new() # state kept in state.rng_state; call sync_rng() after drawing
+var stories: Dictionary = GameData.HERO_STORIES # hero type -> its moments (a test may swap it)
 var recruited := { } # faction -> troops hired in this session (a measure for tests/scripted_campaign.gd, not saved)
 var stats := { sieges = 0, assaults = 0, sallies = 0, starved = 0, fields = 0, deserted = { }, attacks = [] } # sieges begun, assaults, sallies, cities that fell to hunger, field battles queued (sallies too), rounds a faction's troops deserted (faction index to count), attacks on another faction's defended city ({turn, by, on}: a siege begun or a battle at an unwalled city) (same use, not saved)
 var _sight: Dictionary = { } # faction -> its in-sight cells (PackedByteArray), the fog cache (Campaign.in_sight)
@@ -77,7 +78,7 @@ static func setup(seed: int, size: String, plan: Array[Dictionary], difficulty: 
 		s.factions.append(f)
 		if start.get("town", true): # a horde (the Beasts) holds no town: its army alone (phase 8 Part 3)
 			s.add_city({ node = f.home, owner = faction, size = "town", buildings = start.buildings, garrison = start.garrison }, grid)
-		s.add_army({ faction = faction, node = f.home, units = start.army, hero = entry.get("hero", "") }, grid)
+		s.add_army({ faction = faction, node = f.home, units = start.army, hero = entry.get("hero", ""), main = true }, grid)
 	var near := { } # neutral city index -> cells to the nearest home
 	for node in m.nodes.size():
 		if m.nodes[node].city == "" or node in m.homes:
@@ -372,6 +373,9 @@ func hero_escape(army: int) -> Array[String]:
 		gear.append(item)
 	rec.gear = { }
 	a.regiments.clear()
+	if _dies(rec):
+		state.armies.remove_at(i)
+		return gear
 	var city := _nearest_own_town(a.faction, a.cell)
 	if city < 0:
 		state.armies.remove_at(i)
@@ -380,7 +384,20 @@ func hero_escape(army: int) -> Array[String]:
 	a.points = 0.0
 	a.target = NO_CELL
 	a.target_army = -1
+	rec.wounded = CampaignData.HERO_WOUND_TURNS
 	return gear
+
+
+## Whether a beaten hero dies instead of going home wounded: the main hero and a deathless hero
+## never die, else the campaign's generator rolls HERO_DEATH_CHANCE (the same seed gives the same roll).
+func _dies(rec: Dictionary) -> bool:
+	if bool(rec.get("main", false)):
+		return false
+	if bool(Heroes.effect(rec).get("deathless", 0)):
+		return false
+	var roll := rng.randf()
+	sync_rng() # the roll is part of the saved state
+	return roll < CampaignData.HERO_DEATH_CHANCE
 
 
 ## The index of the nearest city of `faction` that is not under siege, -1 when it holds none (a hero with no such town is
@@ -431,8 +448,14 @@ func hero_upkeep(a: Dictionary) -> float:
 
 
 ## "" when the army may march, else the reason. Every army has a hero, so an army with no troops still marches (a lone
-## hero crosses the land); the hook stays for a rule that needs to stop a march.
-func can_march(_id: int) -> String:
+## hero crosses the land); a wounded hero cannot march until his count reaches 0.
+func can_march(id: int) -> String:
+	var i := army_index(id)
+	if i < 0:
+		return "No such army"
+	var rec: Dictionary = state.armies[i].get("champion", { })
+	if not rec.is_empty() and int(rec.get("wounded", 0)) > 0:
+		return "His hero is wounded"
 	return ""
 
 
@@ -667,6 +690,49 @@ func merge(rid_a: int, rid_b: int) -> bool:
 	b.men -= moved
 	if b.men <= 0:
 		home_b.regs.remove_at(home_b.index)
+	return true
+
+
+## "" when regiment `rid` may move from army `a` to army `b` of the same faction, else the reason: both armies stand
+## on neighbouring cells (Chebyshev 1) or in the same town, the target has room under `CampaignData.ARMY_CAP`, and
+## the giver's hero is not wounded. A wounded army may receive regiments but not give them.
+func can_exchange(a: int, b: int) -> String:
+	var ai := army_index(a)
+	var bi := army_index(b)
+	if ai < 0 or bi < 0:
+		return "No such army"
+	if ai == bi:
+		return "The same army"
+	var A: Dictionary = state.armies[ai]
+	var B: Dictionary = state.armies[bi]
+	if A.faction != B.faction:
+		return "Different factions"
+	var town_a: int = state.city_at_cell(A.cell)
+	var town_b: int = state.city_at_cell(B.cell)
+	if town_a < 0 or town_a != town_b:
+		if _cheb(A.cell, B.cell) > 1:
+			return "Too far apart"
+	if B.regiments.size() >= CampaignData.ARMY_CAP:
+		return "The other army is full"
+	var rec: Dictionary = A.get("champion", { })
+	if int(rec.get("wounded", 0)) > 0:
+		return "The giver's hero is wounded"
+	return ""
+
+
+## Moves regiment `rid` from army `a` to army `b` (can_exchange's rules): the regiment keeps its id and its men.
+## False and nothing changes when not allowed or `rid` is not in `a`. Moving the last regiment leaves `a` with its
+## hero and no troops.
+func exchange(a: int, rid: int, b: int) -> bool:
+	if can_exchange(a, b) != "":
+		return false
+	var ai := army_index(a)
+	var regs: Array = state.armies[ai].regiments
+	var i := _regiment_index(regs, rid)
+	if i < 0:
+		return false
+	var reg: Dictionary = regs.pop_at(i)
+	state.armies[army_index(b)].regiments.append(reg)
 	return true
 
 
@@ -1476,6 +1542,9 @@ func _walk(army: int, to: Vector2i, foe: int) -> Dictionary:
 			_claim(city, a.faction)
 			state.cities[city].siege = { }
 			took = true
+			var rec: Dictionary = a.get("champion", { })
+			if not rec.is_empty():
+				rec.took = int(rec.get("took", 0)) + 1 # his army took a town
 		if a.cell != from or took:
 			_sight_step(a.faction)
 		if at:
@@ -2189,7 +2258,11 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 		state.cities[pb.city].siege = { }
 		_drop_sight() # a city changed hands: the viewers changed
 		for id: int in parts[0].armies:
-			state.armies[army_index(id)].cell = pb.cell
+			var at := army_index(id)
+			state.armies[at].cell = pb.cell
+			var rec: Dictionary = state.armies[at].get("champion", { })
+			if not rec.is_empty():
+				rec.took = int(rec.get("took", 0)) + 1 # his army took a town
 	var spoils: Array[String] = [] # the gear of beaten heroes, for the winner (phase D Part 2 Task 3)
 	for i in 2:
 		for id: int in parts[i].armies:
@@ -2330,6 +2403,7 @@ func _award_heroes(parts: Array[Dictionary], winner: int, beaten_men: int, spoil
 		var rec: Dictionary = state.armies[at].get("champion", { })
 		if rec.is_empty():
 			continue
+		rec.won = int(rec.get("won", 0)) + 1 # a won battle for each winning hero
 		var mine: float = float(Regiments.men(state.armies[at].regiments)) / men if men > 0 else 1.0 / maxi(armies.size(), 1)
 		_hero_xp(rec, CampaignData.HERO_XP_PER_MAN * beaten_men * mine)
 		_level_up(id, rec)
@@ -2407,6 +2481,50 @@ func choose_skill(army: int, key: String) -> bool:
 	rec.skills.append(key)
 	rec.pending = int(rec.pending) - 1
 	rec.offer = [] # the next level (or the next pending pick) draws a fresh offer
+	return true
+
+
+## The story moment army `army`'s hero is due now ({ } when none): the next of its type's HERO_STORIES (the record's `story` counts
+## those done) once its trigger (level, won, took) is met, and at most one a turn (`story_turn`). A gone army has no story.
+func story_due(army: int) -> Dictionary:
+	var i := army_index(army)
+	if i < 0:
+		return { }
+	var rec: Dictionary = state.armies[i].get("champion", { })
+	if rec.is_empty() or int(rec.get("story_turn", -1)) == state.turn:
+		return { }
+	var list: Array = stories.get(rec.type, [])
+	if int(rec.story) >= list.size():
+		return { }
+	var m: Dictionary = list[int(rec.story)]
+	for k: String in m.trigger:
+		if int(rec.get(k, 0)) < int(m.trigger[k]):
+			return { }
+	return m
+
+
+## The hero of army `army` takes choice `i` of the moment that is due: its effect lands on the record (a skill past its max is
+## not added), `story` +1 and no other moment this turn. False when none is due or `i` is no choice.
+func choose_story(army: int, i: int) -> bool:
+	var m := story_due(army)
+	if m.is_empty() or i < 0 or i >= m.choices.size():
+		return false
+	var a: Dictionary = state.armies[army_index(army)]
+	var rec: Dictionary = a.champion
+	var e: Dictionary = m.choices[i].effect
+	if e.has("trait"):
+		rec.traits.append(e.trait.duplicate())
+	if e.has("skill") and rec.skills.count(e.skill) < int(GameData.HERO_SKILLS[e.skill].get("max", 1)):
+		rec.skills.append(e.skill)
+	if e.has("item"):
+		Heroes.wear(rec, e.item)
+	if e.has("gold"):
+		state.factions[a.faction].gold = maxi(0, int(state.factions[a.faction].gold) + int(e.gold))
+	rec.story = int(rec.story) + 1
+	rec.story_turn = state.turn
+	if e.has("xp"):
+		_hero_xp(rec, float(e.xp))
+		_level_up(army, rec)
 	return true
 
 
@@ -2524,6 +2642,20 @@ func _disband_empty(faction: int) -> void:
 	)
 
 
+## At the start of faction `faction`'s turn every wounded hero counts down by one; at 0 he
+## marches again (Campaign.hero_escape sets HERO_WOUND_TURNS).
+func _wound_step(faction: int) -> void:
+	for a: Dictionary in state.armies:
+		if a.faction != faction:
+			continue
+		var rec: Dictionary = a.get("champion", { })
+		if rec.is_empty():
+			continue
+		var w := int(rec.get("wounded", 0))
+		if w > 0:
+			rec.wounded = w - 1
+
+
 ## Runs until a person is needed: { kind = "battle", battle }, { kind = "turn", faction }, { kind = "over", winner }.
 ## With no human faction left to wait for it returns { kind = "round", turn } after each finished round instead.
 func advance() -> Dictionary:
@@ -2547,6 +2679,7 @@ func advance() -> Dictionary:
 		if not f.alive:
 			end_turn()
 		else:
+			_wound_step(state.current) # the wounded count down at the start of their faction's turn
 			update_sight(state.current) # the faction opens its turn knowing what its armies and towns see
 			if f.controller == "human":
 				return { kind = "turn", faction = state.current }

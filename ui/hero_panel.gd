@@ -91,6 +91,8 @@ var _bar: XpBar
 var _xp: Label
 var _effect: Label
 var _skills: HFlowContainer
+var _wound: Label
+var _traits: Label
 var _slots: HBoxContainer
 var _pack: HFlowContainer
 var _actions: VBoxContainer
@@ -120,7 +122,11 @@ func _init() -> void:
 	_bar = XpBar.new()
 	add_child(_bar)
 	_xp = UiTheme.label(self, "", 18, UiTheme.INK_DIM)
+	_wound = UiTheme.label(self, "", 18, UiTheme.BLOOD)
+	_wound.name = "Wound"
 	_effect = _wrapped(UiTheme.INK)
+	_traits = _wrapped(UiTheme.INK_DIM) # what the hero's story moments gave him, a line each
+	_traits.name = "Traits"
 	_skills = HFlowContainer.new()
 	_skills.add_theme_constant_override("h_separation", 4)
 	_skills.add_theme_constant_override("v_separation", 2)
@@ -161,6 +167,19 @@ func effect_text() -> String:
 	if rec.is_empty():
 		return ""
 	return effect_words(Heroes.effect(rec))
+
+
+## One line per trait the hero took in a story moment ("Story: +10% troop morale"), "" with none.
+func traits_text() -> String:
+	var lines: Array[String] = []
+	for t: Dictionary in _rec().get("traits", []):
+		lines.append("Story: " + effect_words(t))
+	return "\n".join(lines)
+
+
+## "Wounded n" while the hero is hurt, else "".
+func wound_text() -> String:
+	return _wound.text if _wound.visible else ""
 
 
 ## The same words for a hero type's own starting strength (the hire panel's card, `start` in its data block).
@@ -349,6 +368,11 @@ func _refresh() -> void:
 	_bar.share = xp_share()
 	_bar.queue_redraw()
 	_effect.text = effect_text()
+	var hurt := int(rec.get("wounded", 0))
+	_wound.text = "Wounded %d" % hurt
+	_wound.visible = hurt > 0
+	_traits.text = traits_text()
+	_traits.visible = _traits.text != ""
 	_dot.lit = int(rec.get("pending", 0)) > 0
 	_dot.queue_redraw()
 	_level_button.visible = _dot.lit
@@ -427,8 +451,10 @@ func _wrapped(colour: Color) -> Label:
 	return l
 
 
-## Adds "+15% hero damage" (or "-10% upkeep") for effect key `key` when the record has it.
+## Adds "+15% hero damage" (or "-10% upkeep") for effect key `key` when the record has it: the sign follows the value; with
+## `off` (the `upkeep` discount, positive = cheaper) it is flipped, so +0.1 reads "-10% upkeep" and -0.08 "+8% upkeep".
 static func _pct(out: Array[String], e: Dictionary, key: String, word: String, off := false) -> void:
 	if not e.has(key) or is_zero_approx(float(e[key])):
 		return
-	out.append("%s%d%% %s" % ["-" if off else "+", roundi(absf(float(e[key])) * 100.0), word])
+	var plus := (float(e[key]) > 0.0) != off
+	out.append("%s%d%% %s" % ["+" if plus else "-", roundi(absf(float(e[key])) * 100.0), word])

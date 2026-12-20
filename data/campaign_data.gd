@@ -4,8 +4,10 @@ class_name CampaignData
 
 ## Raise when the save format changes. Saves from SAVE_OLDEST on still load (a field added since gets its default in
 ## CampaignState.from_dict); older ones are refused with a plain message.
-const SAVE_VERSION := 10 # 4: armies have a `leader`; 5: cities have `slots` (building places); 6: the state has `map`; 7: armies and garrisons are regiments (phase E); 8: the living map, armies on cells; 9: every army has a `champion` (the leader and the fallen-hero fields are gone); 10: the state has `difficulty` (phase 8 Part 1)
+const SAVE_VERSION := 11 # 4: armies have a `leader`; 5: cities have `slots` (building places); 6: the state has `map`; 7: armies and garrisons are regiments (phase E); 8: the living map, armies on cells; 9: every army has a `champion` (the leader and the fallen-hero fields are gone); 10: the state has `difficulty` (phase 8 Part 1); 11: the hero record has main / wounded / won / took / story / traits (phase 9 Part 2)
 const SAVE_OLDEST := 3
+## The oldest version SaveGame still loads (from_dict fills what a later version added); every older file is refused.
+const SAVE_LOADABLE := 10
 
 const RECRUIT_BATCH := 10 # troops hired at once (a unit block's `batch` overrides it: mages 2, engines 1; Campaign.batch)
 const REFILL_SHARE := 0.25 # share of a regiment's full size refilled per round in a town that hires its key
@@ -130,6 +132,8 @@ const HERO_HIRE := 3 # hero types a raise-army screen offers
 const HERO_OFFER := 3 # skills a level-up offers
 const HERO_PACK := 4 # spare items an army's hero carries
 const HERO_UPKEEP := 2.0 # gold a turn for an army of a hero and no troops
+const HERO_WOUND_TURNS := 3 # a beaten hero is wounded this many turns (Campaign.hero_escape, the turn-start count-down)
+const HERO_DEATH_CHANCE := 0.1 # a beaten hero dies with this chance (Campaign.hero_escape): main and deathless never do
 ## Neutral camps (phase D Part 2, Task 4): per map size, how many are placed, the guards' total men (`strength`, [min, max]:
 ## stronger farther from every home) and the cells kept free of a town (`gap`). `loot` is the odds each kind of loot is
 ## rolled when the map is made: an item, gold (x the beaten camp's strength), experience and a recruit regiment.
@@ -156,7 +160,8 @@ const CAMPS := {
 const CAMP_COLOUR := Color("#8c8c8c") # a camp's neutral grey (BattleSetup side colour)
 ## Most regiments one army holds (phase D Part 2 Task 4): a camp's recruits beyond this are lost, and the winner's pack
 ## drops its lowest item past HERO_PACK (Heroes.wear).
-const ARMY_LIMIT := 8
+const ARMY_LIMIT := 8 # most regiments a camp's recruit may add at once (can_recruit_camp)
+const ARMY_CAP := 20 # most regiments one army holds at all: the army panel's "n / 20" and an exchange target's room
 const CAMP_GOLD_PER_MEN := 1.5 # gold a camp's loot is worth per guard (rolled at map time, x 1 + the hero's `loot`)
 const CAMP_XP_PER_MEN := 1.0 # experience a camp's loot gives per guard
 const LOOT_SHARE := 0.25 # the winner gets this share of the gold value of the loser's losses

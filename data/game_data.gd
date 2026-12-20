@@ -26,7 +26,7 @@ const UNITS := {
 		cls = "hero",
 		abilities = ["war_cry"],
 		start = { hero_dmg = 0.15 },
-		skill_weights = { blade_master = 3, iron_swing = 3, hardened = 2, banner_of_war = 2, forced_march = 1 },
+		skill_weights = { blade_master = 3, iron_swing = 3, hardened = 2, banner_of_war = 2, forced_march = 1, hard_to_kill = 1 },
 		hp = 700.0,
 		dmg = 22.0,
 		reach = 6.5,
@@ -41,7 +41,7 @@ const UNITS := {
 		cls = "hero",
 		abilities = ["hold_the_line"],
 		start = { army_morale = 0.15 },
-		skill_weights = { shield_drill = 3, iron_resolve = 2, banner_of_war = 3, hardened = 2, field_rations = 2 },
+		skill_weights = { shield_drill = 3, iron_resolve = 2, banner_of_war = 3, hardened = 2, field_rations = 2, hard_to_kill = 1 },
 		hp = 780.0,
 		dmg = 20.0,
 		reach = 6.0,
@@ -56,7 +56,7 @@ const UNITS := {
 		cls = "hero",
 		abilities = [],
 		start = { sight = 2, points = 2 },
-		skill_weights = { forced_march = 3, scout_eyes = 3, plunderer = 2, field_rations = 2, swift_march = 2 },
+		skill_weights = { forced_march = 3, scout_eyes = 3, plunderer = 2, field_rations = 2, swift_march = 2, hard_to_kill = 1 },
 		hp = 600.0,
 		dmg = 18.0,
 		reach = 6.0,
@@ -74,7 +74,7 @@ const UNITS := {
 		raise = { radius = 15.0, max = 30 }, # the fallen near him rise as his side's raise_key
 		abilities = ["war_horn"],
 		start = { hero_hp = 0.2 },
-		skill_weights = { grave_pact = 3, horn_blast = 2, hardened = 2, iron_swing = 2, banner_of_war = 1 },
+		skill_weights = { grave_pact = 3, horn_blast = 2, hardened = 2, iron_swing = 2, banner_of_war = 1, hard_to_kill = 1 },
 		hp = 820.0,
 		dmg = 24.0,
 		reach = 6.5,
@@ -92,7 +92,7 @@ const UNITS := {
 		raise = { radius = 15.0, max = 30 }, # the fallen near him rise as his side's raise_key
 		abilities = [],
 		start = { army_speed = 0.1 },
-		skill_weights = { swift_march = 3, horn_blast = 2, banner_of_war = 2, plunderer = 2 },
+		skill_weights = { swift_march = 3, horn_blast = 2, banner_of_war = 2, plunderer = 2, hard_to_kill = 1 },
 		hp = 640.0,
 		dmg = 19.0,
 		reach = 6.0,
@@ -110,7 +110,7 @@ const UNITS := {
 		raise = { radius = 15.0, max = 30 }, # the fallen near him rise as his side's raise_key
 		abilities = ["hold_the_line"],
 		start = { army_armour = 1 },
-		skill_weights = { shield_drill = 3, iron_resolve = 2, hardened = 2, field_rations = 2 },
+		skill_weights = { shield_drill = 3, iron_resolve = 2, hardened = 2, field_rations = 2, hard_to_kill = 1 },
 		hp = 760.0,
 		dmg = 23.0,
 		reach = 6.5,
@@ -125,7 +125,7 @@ const UNITS := {
 		cls = "hero",
 		abilities = ["war_horn"],
 		start = { army_dmg = 0.1 },
-		skill_weights = { blade_master = 3, iron_swing = 2, hardened = 2, banner_of_war = 2, forced_march = 1 },
+		skill_weights = { blade_master = 3, iron_swing = 2, hardened = 2, banner_of_war = 2, forced_march = 1, hard_to_kill = 1 },
 		hp = 780.0,
 		dmg = 26.0,
 		reach = 6.5,
@@ -140,7 +140,7 @@ const UNITS := {
 		cls = "hero",
 		abilities = ["hold_the_line"],
 		start = { army_armour = 1 },
-		skill_weights = { shield_drill = 3, iron_resolve = 2, hardened = 2, field_rations = 2 },
+		skill_weights = { shield_drill = 3, iron_resolve = 2, hardened = 2, field_rations = 2, hard_to_kill = 1 },
 		hp = 760.0,
 		dmg = 22.0,
 		reach = 6.0,
@@ -155,7 +155,7 @@ const UNITS := {
 		cls = "hero",
 		abilities = ["war_cry"],
 		start = { army_morale = 0.15 },
-		skill_weights = { banner_of_war = 3, iron_resolve = 2, hardened = 2, swift_march = 2 },
+		skill_weights = { banner_of_war = 3, iron_resolve = 2, hardened = 2, swift_march = 2, hard_to_kill = 1 },
 		hp = 700.0,
 		dmg = 20.0,
 		reach = 6.0,
@@ -170,7 +170,7 @@ const UNITS := {
 		cls = "hero",
 		abilities = [],
 		start = { spell_power = 0.2 }, # every mage of his army casts 20 % stronger (BattleSim.spawn; first guess)
-		skill_weights = { banner_of_war = 2, hardened = 2, swift_march = 2, scout_eyes = 2, field_rations = 1 },
+		skill_weights = { banner_of_war = 2, hardened = 2, swift_march = 2, scout_eyes = 2, field_rations = 1, hard_to_kill = 1 },
 		hp = 620.0,
 		dmg = 16.0,
 		reach = 6.0,
@@ -185,7 +185,7 @@ const UNITS := {
 		cls = "hero",
 		abilities = ["war_cry"],
 		start = { army_morale = 0.2 }, # the zealots' fervour: a fifth less morale lost (first guess; the zealots are the Cult's mass)
-		skill_weights = { banner_of_war = 3, iron_resolve = 2, hardened = 2, blade_master = 2, forced_march = 1 },
+		skill_weights = { banner_of_war = 3, iron_resolve = 2, hardened = 2, blade_master = 2, forced_march = 1, hard_to_kill = 1 },
 		hp = 760.0,
 		dmg = 21.0,
 		reach = 6.0,
@@ -200,7 +200,7 @@ const UNITS := {
 		cls = "hero",
 		abilities = [],
 		start = { summon_max = 1 }, # each summoner of her army keeps one more called troop alive at a time (BattleSim._cast_summon)
-		skill_weights = { iron_resolve = 2, hardened = 2, swift_march = 2, field_rations = 2, plunderer = 1 },
+		skill_weights = { iron_resolve = 2, hardened = 2, swift_march = 2, field_rations = 2, plunderer = 1, hard_to_kill = 1 },
 		hp = 640.0,
 		dmg = 16.0,
 		reach = 6.0,
@@ -2191,6 +2191,13 @@ const HERO_SKILLS := {
 		effect = { army_speed = 0.1 },
 		desc = "his troops march 10 % faster in battle.",
 	},
+	"hard_to_kill": {
+		name = "Hard to kill",
+		icon = "heart",
+		max = 1,
+		effect = { deathless = 1 },
+		desc = "he never dies in defeat, only wounds.",
+	},
 }
 ## Hero gear (phase D Part 2): six slots (Heroes.SLOTS), three items each. `slot` is where it goes, `value` its rough worth
 ## (the computer swaps by it, Heroes.value), `effect` the same kinds as a skill's, `icon` an InkIcons key.
@@ -2339,6 +2346,362 @@ const ITEMS := {
 		effect = { sight = 2, loot = 0.2 },
 		desc = "his army sees 2 cells farther and camps give 20 % more gold.",
 	},
+}
+
+## Hero stories (phase 9 Part 2): per hero type a list of moments in the order they come (the record's `story` counts those done).
+## trigger: { level | won | took: n } met when the record's level, battles won or towns taken reaches n (empty = at once);
+## title, text; choices: [{ label, effect }], an effect holding any of `trait` (an effect dict of Heroes.EFFECT_KEYS added
+## to the record's traits), `skill` (a HERO_SKILLS key, within its max), `item` (an ITEMS key, to the hero), `gold`, `xp`.
+## Three moments per hero type, written for its voice; every choice is a gain and a cost of about one skill's weight.
+const HERO_STORIES := {
+	"hero": [
+		{
+			trigger = { level = 2 },
+			title = "Unpaid wages",
+			text = "The Lantern Holds owe the Captain's company four months of pay, and the sergeants have started to count out loud. A paymaster waits by the cart with a ledger and a tired face.",
+			choices = [
+				{ label = "Pay them from the strongbox", effect = { "trait": { army_morale = 0.1 }, "gold": -120 } },
+				{ label = "Promise it after the next town", effect = { "trait": { army_morale = -0.05, loot = 0.15 } } },
+			],
+		},
+		{
+			trigger = { won = 3 },
+			title = "The hanged man",
+			text = "After the third fight the company finds a deserter swinging from a milestone, a Lantern badge pinned to his chest. Somebody must say what it means.",
+			choices = [
+				{ label = "Hang the next runaway too", effect = { "trait": { army_morale = 0.1, upkeep = -0.05 } } },
+				{ label = "Cut him down and bury him", effect = { "trait": { army_dmg = 0.05, army_morale = -0.03 }, "xp": 60 } },
+			],
+		},
+		{
+			trigger = { took = 1 },
+			title = "The keys of the town",
+			text = "The gates are open and the burghers kneel in the mud, the keys on a cushion that was once white. The soldiers want the cellars.",
+			choices = [
+				{ label = "Let them have the cellars", effect = { "trait": { army_dmg = 0.08, upkeep = -0.08 } } },
+				{ label = "Take the tithe and keep order", effect = { "trait": { army_morale = -0.05 }, "gold": 150 } },
+			],
+		},
+	],
+	"marshal": [
+		{
+			trigger = { level = 2 },
+			title = "The old manual",
+			text = "The Marshal's staff still carries the field manual of three wars ago, every page stained. A young officer says half of it is written for armies that no longer exist.",
+			choices = [
+				{ label = "Drill to the manual", effect = { "trait": { army_armour = 1, army_speed = -0.05 } } },
+				{ label = "Burn the manual and improvise", effect = { "trait": { army_speed = 0.1, army_morale = -0.05 } } },
+			],
+		},
+		{
+			trigger = { won = 3 },
+			title = "A broken pike line",
+			text = "After the fight the pikemen sit among their dead, and a sergeant asks if the line really had to stand where it stood.",
+			choices = [
+				{ label = "Own the order", effect = { "trait": { army_morale = 0.12, hero_hp = -0.05 } } },
+				{ label = "Name the captain who failed", effect = { "trait": { army_dmg = 0.06 }, "xp": 80, "gold": -40 } },
+			],
+		},
+		{
+			trigger = { won = 6 },
+			title = "The staff officer's letter",
+			text = "A letter from the capital arrives with a wax seal and a request: send the best regiments home to defend the court. The Marshal's orders say otherwise.",
+			choices = [
+				{ label = "Obey the court", effect = { "trait": { army_dmg = -0.05 }, "gold": 200 } },
+				{ label = "Burn the letter", effect = { "trait": { army_dmg = 0.08, upkeep = -0.08 } } },
+			],
+		},
+	],
+	"ranger": [
+		{
+			trigger = { level = 2 },
+			title = "The wolf road",
+			text = "Where the border track bends through dead pines the Ranger finds old tracks: boots, wheels, no birds. A shepherd swears the road is cursed and sells a quicker way for a coin.",
+			choices = [
+				{ label = "Take the cursed road", effect = { "trait": { points = 1, army_morale = -0.07 } } },
+				{ label = "Pay the shepherd and go round", effect = { "trait": { sight = 1, army_speed = 0.05 }, "gold": -60 } },
+			],
+		},
+		{
+			trigger = { took = 1 },
+			title = "The hunter's cache",
+			text = "In the cellar of the town they took lies a trapper's cache: furs, powder, a bundle of maps with the ink gone brown.",
+			choices = [
+				{ label = "Sell the furs", effect = { "trait": { sight = -1 }, "gold": 140 } },
+				{ label = "Keep the maps", effect = { "trait": { sight = 2, loot = -0.1 } } },
+			],
+		},
+		{
+			trigger = { level = 3 },
+			title = "Trapper's pride",
+			text = "An old trapper offers the Ranger a place in the high hunting lodge. The lodge asks for his company to winter there on short rations.",
+			choices = [
+				{ label = "Winter at the lodge", effect = { "trait": { hero_hp = 0.15, army_speed = -0.08 } } },
+				{ label = "March on through the snow", effect = { "trait": { army_speed = 0.08, army_morale = -0.07 } } },
+			],
+		},
+	],
+	"cairn_lord": [
+		{
+			trigger = { level = 2 },
+			title = "The oath in the stone",
+			text = "A barrow that has been quiet for six hundred years opens a hand's breadth. The Cairn Lord hears a name spoken inside, and it is his own.",
+			choices = [
+				{ label = "Answer it", effect = { "trait": { hero_dmg = 0.15, hero_hp = -0.08 } } },
+				{ label = "Seal the barrow", effect = { "trait": { hero_hp = 0.12, army_morale = -0.06 } } },
+			],
+		},
+		{
+			trigger = { won = 3 },
+			title = "Hungry bones",
+			text = "The fallen of the last fight lie in their ranks and the Cairn Lord can feel the old oath pulling at them, asking for more than service.",
+			choices = [
+				{ label = "Raise them again", effect = { "trait": { army_dmg = 0.1, upkeep = -0.08 } } },
+				{ label = "Let them rest", effect = { "trait": { army_morale = 0.1, army_dmg = -0.04 }, "xp": 70 } },
+			],
+		},
+		{
+			trigger = { took = 1 },
+			title = "A crown in the cellar",
+			text = "Beneath a town hall the Cairn Lord finds an iron crown that belonged to his own dynasty, left to rust in a toolbox.",
+			choices = [
+				{ label = "Wear it", effect = { "trait": { army_morale = -0.06 }, "item": "crowned_helm" } },
+				{ label = "Melt it for coin", effect = { "gold": 220 } },
+			],
+		},
+	],
+	"pale_herald": [
+		{
+			trigger = { level = 2 },
+			title = "The unread proclamation",
+			text = "The Pale Herald carries a scroll sealed with grave-wax. The words are written in a script nobody has used since the kingdom fell.",
+			choices = [
+				{ label = "Read it aloud to the army", effect = { "trait": { army_dmg = 0.08, army_morale = -0.06 } } },
+				{ label = "Read it in silence", effect = { "trait": { spell_power = 0.1, upkeep = -0.05 } } },
+			],
+		},
+		{
+			trigger = { won = 3 },
+			title = "A voice from the pit",
+			text = "After the third battle a captured soldier whispers to the Herald that the dead in the pit have a message. The camp does not like it.",
+			choices = [
+				{ label = "Listen to the pit", effect = { "trait": { army_morale = -0.06 }, "xp": 100 } },
+				{ label = "Silence the prisoner", effect = { "trait": { army_morale = 0.08, sight = -1 } } },
+			],
+		},
+		{
+			trigger = { took = 1 },
+			title = "The empty throne",
+			text = "In the great hall of the town stands a throne, and the dust on its arms is disturbed in the shape of two hands.",
+			choices = [
+				{ label = "Announce the new king", effect = { "trait": { army_dmg = 0.1, upkeep = -0.08 } } },
+				{ label = "Sweep the hall and say nothing", effect = { "trait": { spell_power = -0.05 }, "gold": 120 } },
+			],
+		},
+	],
+	"grave_warden": [
+		{
+			trigger = { level = 2 },
+			title = "The sunken cemetery",
+			text = "The graveyard the Warden swore to guard lies under a flooded field, and the water reaches the marker stones. Someone has been moving the markers.",
+			choices = [
+				{ label = "Stand watch over the water", effect = { "trait": { army_armour = 1, army_speed = -0.08 } } },
+				{ label = "Move the dead to high ground", effect = { "trait": { army_morale = 0.1 }, "gold": -70 } },
+			],
+		},
+		{
+			trigger = { won = 3 },
+			title = "Grave robbers",
+			text = "Three living men in the camp are caught with a sack of rings and a dead girl's teeth. They plead hunger.",
+			choices = [
+				{ label = "Hang them on the wall", effect = { "trait": { army_morale = 0.1, army_speed = -0.05 } } },
+				{ label = "Let them dig in the ranks", effect = { "trait": { army_morale = -0.06 }, "gold": 80 } },
+			],
+		},
+		{
+			trigger = { level = 3 },
+			title = "The long vigil",
+			text = "The Warden hears the bell of a church that burned down a hundred years ago, and each toll lasts a little longer than the one before.",
+			choices = [
+				{ label = "Keep vigil till dawn", effect = { "trait": { hero_hp = 0.15, points = -1 } } },
+				{ label = "March through the night", effect = { "trait": { points = 1, hero_hp = -0.08 } } },
+			],
+		},
+	],
+	"brood_chief": [
+		{
+			trigger = { level = 2 },
+			title = "The challenger",
+			text = "A younger beast with a split horn walks into camp and demands the Brood Chief's place. The herd goes quiet and forms a ring.",
+			choices = [
+				{ label = "Fight him in the ring", effect = { "trait": { hero_hp = -0.1 }, "xp": 90 } },
+				{ label = "Break his horn from behind", effect = { "trait": { army_dmg = 0.08, army_morale = -0.07 } } },
+			],
+		},
+		{
+			trigger = { won = 3 },
+			title = "Share of the kill",
+			text = "The herd has driven off a fortified column and dragged the carts home. The old and the young both want the best meat.",
+			choices = [
+				{ label = "Feed the young", effect = { "trait": { army_morale = 0.1, upkeep = -0.05 } } },
+				{ label = "Feed the strong", effect = { "trait": { army_dmg = 0.1, army_morale = -0.06 } } },
+			],
+		},
+		{
+			trigger = { took = 1 },
+			title = "The burned granary",
+			text = "The fires are out and the town granary stands black and half full. The Chief could carry the grain, or leave the ruin as a warning.",
+			choices = [
+				{ label = "Carry the grain away", effect = { "trait": { loot = 0.2, army_speed = -0.07 } } },
+				{ label = "Leave a burning sign", effect = { "trait": { army_dmg = 0.08, upkeep = -0.08 } } },
+			],
+		},
+	],
+	"stone_seer": [
+		{
+			trigger = { level = 2 },
+			title = "The singing stone",
+			text = "At the edge of the Seer's route a standing stone hums at dusk. The herd will not pass it. A smaller, quieter sound answers from below.",
+			choices = [
+				{ label = "Lay a hand on the stone", effect = { "trait": { spell_power = 0.12, hero_hp = -0.08 } } },
+				{ label = "Walk round it three times", effect = { "trait": { army_morale = 0.1, army_speed = -0.05 } } },
+			],
+		},
+		{
+			trigger = { won = 3 },
+			title = "The omen of three crows",
+			text = "After the fight three crows sit on the Seer's staff and none will leave. The camp reads the omen aloud, and nobody agrees what it is.",
+			choices = [
+				{ label = "Call it a victory sign", effect = { "trait": { army_morale = 0.12, army_dmg = -0.04 } } },
+				{ label = "Call it a warning", effect = { "trait": { army_armour = 1, army_speed = -0.05 } } },
+			],
+		},
+		{
+			trigger = { level = 3 },
+			title = "A wound that talks",
+			text = "An old wound on the Seer's arm has started to whisper the names of those killed. It is accurate, and it will not stop.",
+			choices = [
+				{ label = "Listen and learn", effect = { "trait": { army_morale = -0.06 }, "xp": 120 } },
+				{ label = "Burn it out", effect = { "trait": { hero_hp = -0.1, army_morale = 0.1 } } },
+			],
+		},
+	],
+	"howl_mother": [
+		{
+			trigger = { level = 2 },
+			title = "The unnamed cub",
+			text = "Among the camp followers is a cub with no pack. It sleeps at the Howl Mother's feet and bites the first soldier who touches it.",
+			choices = [
+				{ label = "Adopt the cub", effect = { "trait": { army_morale = 0.1, upkeep = -0.05 } } },
+				{ label = "Drive it off", effect = { "trait": { army_speed = 0.08, army_morale = -0.05 } } },
+			],
+		},
+		{
+			trigger = { won = 3 },
+			title = "Moon-hunt",
+			text = "The night after the third battle the whole herd lifts its head and sings. The sound carries for miles, and a hunting party answers from the hills.",
+			choices = [
+				{ label = "Answer the howl", effect = { "trait": { army_dmg = 0.08, sight = -1 } } },
+				{ label = "Keep the camp silent", effect = { "trait": { sight = 2, army_morale = -0.05 } } },
+			],
+		},
+		{
+			trigger = { took = 1 },
+			title = "The collars",
+			text = "In the town they took lies a kennel of chained mastiffs, bred to hunt beastfolk. They stare at the Howl Mother and do not bark.",
+			choices = [
+				{ label = "Free them and let them run", effect = { "trait": { army_speed = 0.08, army_armour = -1 } } },
+				{ label = "Break their chains and keep them", effect = { "trait": { army_dmg = 0.1, upkeep = -0.08 } } },
+			],
+		},
+	],
+	"pyre_marshal": [
+		{
+			trigger = { level = 2 },
+			title = "The first brand",
+			text = "The company gathers to be marked with ash and a lit coal. The Pyre Marshal holds the iron and the faithful wait in lines.",
+			choices = [
+				{ label = "Brand every man", effect = { "trait": { army_morale = 0.12, upkeep = -0.05 } } },
+				{ label = "Brand only the sworn", effect = { "trait": { army_dmg = 0.08, army_morale = -0.05 } } },
+			],
+		},
+		{
+			trigger = { won = 3 },
+			title = "Penitents at the gate",
+			text = "Three days after the victory a procession of strangers shows up at camp, each with a pile of wood on their back, asking to burn.",
+			choices = [
+				{ label = "Let them burn", effect = { "trait": { army_dmg = 0.1, army_morale = -0.07 } } },
+				{ label = "Put them in the ranks", effect = { "trait": { army_morale = 0.08, upkeep = -0.08 } } },
+			],
+		},
+		{
+			trigger = { took = 1 },
+			title = "The reliquary",
+			text = "Under the town's altar is a reliquary of a saint the Marshal does not recognise, with a bone that has gone black.",
+			choices = [
+				{ label = "Carry it into battle", effect = { "trait": { army_speed = -0.06 }, "item": "torn_standard" } },
+				{ label = "Burn it on the square", effect = { "trait": { army_morale = 0.05 }, "gold": 100 } },
+			],
+		},
+	],
+	"ash_prophet": [
+		{
+			trigger = { level = 2 },
+			title = "Tomorrow's ash",
+			text = "The Ash Prophet wakes with soot in the mouth and a clear picture of the fire that will burn the army's camp on the fourth night.",
+			choices = [
+				{ label = "Move camp at once", effect = { "trait": { points = 1, upkeep = -0.07 } } },
+				{ label = "Tell nobody and let it burn", effect = { "trait": { army_morale = -0.07 }, "xp": 90 } },
+			],
+		},
+		{
+			trigger = { won = 3 },
+			title = "A crowd of mourners",
+			text = "Villagers kneel in the road asking the Prophet to name their dead. The names come, though not always correctly.",
+			choices = [
+				{ label = "Name them all", effect = { "trait": { army_morale = 0.1, sight = -1 } } },
+				{ label = "Name only the useful ones", effect = { "trait": { army_morale = -0.05 }, "gold": 100 } },
+			],
+		},
+		{
+			trigger = { level = 3 },
+			title = "The grey sun",
+			text = "For a full day the sun hangs grey and small, and the Prophet insists the world has started to forget the faith.",
+			choices = [
+				{ label = "Preach harder", effect = { "trait": { spell_power = 0.12, upkeep = -0.07 } } },
+				{ label = "Hide in the baggage train", effect = { "trait": { hero_hp = 0.12, army_dmg = -0.05 } } },
+			],
+		},
+	],
+	"veil_mother": [
+		{
+			trigger = { level = 2 },
+			title = "The veiled petitioner",
+			text = "A woman in a veil asks the Veil Mother to take her only son into the company, and will not say what he has done.",
+			choices = [
+				{ label = "Take the son", effect = { "trait": { army_dmg = 0.08, army_morale = -0.05 } } },
+				{ label = "Take the gold instead", effect = { "trait": { spell_power = -0.04 }, "gold": 110 } },
+			],
+		},
+		{
+			trigger = { won = 3 },
+			title = "A guest in the tent",
+			text = "After the third victory something sits in the Veil Mother's tent, wearing the shape of a general the army killed last month.",
+			choices = [
+				{ label = "Question it", effect = { "trait": { army_morale = -0.06 }, "xp": 100 } },
+				{ label = "Cast it out", effect = { "trait": { hero_hp = 0.1, spell_power = -0.05 } } },
+			],
+		},
+		{
+			trigger = { took = 1 },
+			title = "The cellar of masks",
+			text = "A town merchant kept a hundred wax masks in his cellar, each one lined with a dead person's hair.",
+			choices = [
+				{ label = "Wear one at the front", effect = { "trait": { spell_power = 0.1, army_morale = -0.05 } } },
+				{ label = "Burn them in the square", effect = { "trait": { army_morale = 0.08, upkeep = -0.06 } } },
+			],
+		},
+	],
 }
 
 const SPELL_WAIT := 0.5 # seconds a mage waits before it looks again when its spell has no target (or a blast would hit as many own troops as foes)

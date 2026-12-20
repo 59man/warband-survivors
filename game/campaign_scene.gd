@@ -31,6 +31,7 @@ static var save_dir := SaveGame.DIR
 
 var map: MapScreen
 var city_screen: CityScreen
+var story_panel: StoryPanel # a hero's story moment at the start of a turn (phase 9 Part 2 Task 6)
 var level_panel: LevelUpPanel # the level-up panel over the summary (phase D Part 2 Task 7)
 var flow_a: Button # the panel's first button: Fight, Continue or Main menu
 var flow_x: Button # its second button: Auto-resolve before a battle, hidden on the summary
@@ -135,6 +136,7 @@ func _ready() -> void:
 	_build_menu()
 	_build_pass()
 	_build_level()
+	_build_story()
 	if not _apply_waiting_result():
 		_advance()
 	if shot != "":
@@ -271,6 +273,8 @@ func _enter_turn(faction: int, moves: Array, battle: bool) -> void:
 	map.play(moves)
 	if battle:
 		_show_battle_panel()
+	elif current.is_human(faction):
+		story_panel.open_for(current, faction) # a hero's story moment waits for a choice
 
 
 ## Whether the pass plate must go up before `faction`'s turn: with two or more people, whenever the person who plays it is
@@ -821,6 +825,19 @@ func _build_level() -> void:
 	level_panel = LevelUpPanel.new()
 	_layer.add_child(level_panel)
 	level_panel.done.connect(_level_done)
+
+
+## The story panel (phase 9 Part 2 Task 6): a due moment of one of the person's heroes, the next one after each pick.
+func _build_story() -> void:
+	story_panel = StoryPanel.new()
+	_layer.add_child(story_panel)
+	story_panel.done.connect(_story_done)
+
+
+## The last moment was picked: the cards and bars show the trait or gold, and the map has the focus again.
+func _story_done() -> void:
+	map.refresh()
+	map.map_control().grab_focus()
 
 
 ## Opens the level-up panel for the person's first hero with a pick waiting.
