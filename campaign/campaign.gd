@@ -678,6 +678,8 @@ func can_exchange(a: int, b: int) -> String:
 	var bi := army_index(b)
 	if ai < 0 or bi < 0:
 		return "No such army"
+	if ai == bi:
+		return "The same army"
 	var A: Dictionary = state.armies[ai]
 	var B: Dictionary = state.armies[bi]
 	if A.faction != B.faction:

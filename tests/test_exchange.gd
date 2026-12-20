@@ -139,3 +139,10 @@ func test_exchange_last_regiment() -> void:
 	T.eq(A.champion, champ, "a keeps its hero")
 	var B := c.state.armies[c.army_index(b)]
 	T.eq(B.regiments.size(), 2, "b holds both regiments now")
+
+
+## An army cannot exchange with itself.
+func test_same_army_refused() -> void:
+	var c := Campaign.create(1)
+	var id: int = c.state.armies[0].id
+	T.ok(c.can_exchange(id, id) != "", "the same army is refused")
