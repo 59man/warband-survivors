@@ -11,6 +11,7 @@ extends PanelContainer
 signal action(name: String)
 signal exchange_card(from_army: int, rid: int, to_army: int, all: bool)
 
+var _base_top := NAN # the top offset the screen gave the panel (see _fit_up)
 const EXCHANGE_H := 300.0 # the panel grows up to this tall while the two strips are up
 const ROUND := 100 # a foe town's garrison is shown rounded to this
 
@@ -412,8 +413,16 @@ func _toggle_exchange() -> void:
 		return
 	_exchanging = not _exchanging
 	custom_minimum_size.y = EXCHANGE_H if _exchanging else 0.0
-	reset_size() # shrinks back to the content when the strips close
 	show_army(_c, _id)
+	_fit_up()
+
+
+## Keeps the bottom edge where the screen put it and moves the top edge: up while the exchange strips are open,
+## back toward the screen's own top (`_base_top`, read the first time) when they close, never shorter than the content.
+func _fit_up() -> void:
+	if is_nan(_base_top):
+		_base_top = offset_top
+	offset_top = minf(_base_top, offset_bottom - get_combined_minimum_size().y) # never shorter than its content
 
 
 func _next_partner() -> void:
@@ -426,9 +435,12 @@ func _next_partner() -> void:
 
 
 func _stop_exchange() -> void:
+	var was := _exchanging
 	_exchanging = false
 	_partner = -1
 	custom_minimum_size.y = 0.0
+	if was:
+		_fit_up()
 	if _strip2 != null:
 		_clear(_strip2)
 		_title2.text = ""
