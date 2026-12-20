@@ -100,6 +100,15 @@ func play_events(events: Array[Dictionary], sim: BattleSim) -> void:
 		_play(key)
 
 
+## Stops every player and drops its stream, so no playback handle outlives the node (they leaked at exit).
+func _exit_tree() -> void:
+	for p in get_children():
+		if p is AudioStreamPlayer:
+			p.stop()
+			p.stream = null
+	_streams.clear()
+
+
 func order_given() -> void:
 	if _horn != null:
 		_horn.play()
@@ -135,7 +144,13 @@ func tick(delta: float) -> void:
 
 
 func _in_range(e: Dictionary, sim: BattleSim) -> bool:
-	return sim.units[e.target].pos.distance_to(_camera.focus) <= HEAR_RADIUS
+	var at: Variant = e.get("pos", null)
+	if at == null:
+		var id: int = e.get("target", -1)
+		if id < 0 or id >= sim.units.size():
+			return false
+		at = sim.units[id].pos
+	return (at as Vector2).distance_to(_camera.focus) <= HEAR_RADIUS
 
 
 func _play(key: String) -> void:

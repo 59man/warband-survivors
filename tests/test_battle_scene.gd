@@ -1411,3 +1411,31 @@ func test_fast_forward_never_leaks_time_scale() -> void:
 	b.free()
 	T.eq(Engine.time_scale, 1.0, "freeing the node resets it")
 	Engine.time_scale = 1.0
+
+
+## BUG-07: a unit behind the camera is mirrored onto the screen by unproject_position; no pick, box or right-click
+## attack may reach it.
+func test_units_behind_the_camera_are_not_picked() -> void:
+	var b := start("field")
+	var own: SimUnit = null
+	var foe: SimUnit = null
+	for u in b.sim.units:
+		if u.dead or u.structure or u == b.sim.sides[b.human].hero:
+			continue
+		if own == null and u.side == b.human:
+			own = u
+		elif foe == null and u.side != b.human:
+			foe = u
+	for u in b.sim.units: # only these two are left alive, so anything picked is one of them
+		if u != own and u != foe and u != b.sim.sides[b.human].hero:
+			u.dead = true
+	var cam := b.camera.camera
+	var fwd := Vector2(-cam.global_transform.basis.z.x, -cam.global_transform.basis.z.z).normalized()
+	var behind := Vector2(cam.global_position.x, cam.global_position.z) - fwd * 120.0
+	own.pos = behind
+	foe.pos = behind + Vector2(1, 0)
+	T.ok(cam.is_position_behind(Vector3(behind.x, b.view.ground_height_at(behind) + 1.0, behind.y)), "set up: behind the camera")
+	T.eq(b.pick_band(Vector2(640, 400), 100000.0).size(), 0, "no own unit behind the camera is picked")
+	T.eq(b.units_in_box(Vector2.ZERO, Vector2(1280, 800)).has(own.id), false, "a drag box skips it")
+	T.eq(b.foe_band_at(Vector2(640, 400), 100000.0), -1, "nor is a foe regiment for a right click attack")
+	T.ok(b.unit_under_pointer() != own, "nor hovered")

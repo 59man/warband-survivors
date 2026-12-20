@@ -50,7 +50,7 @@ var group_number := 0:
 			_tab.visible = v > 0
 		queue_redraw()
 ## A regiment card of the battle bar (phase E Task 9, `set_regiment`): the count reads "men/full", a second bar shows the
-## regiment's morale, and the card is drawn to its own size (full 74 x 100, small 50 x 70) instead of SIZE.
+## regiment's morale, and the card is drawn to its own size (full 74 x 100, small 50 x 78) instead of SIZE.
 var regiment := false
 var men := 0
 var full := 0
@@ -234,7 +234,7 @@ func set_price(n: int, ok := true, bones := -1) -> void:
 
 const REG_FONT := 18
 const REG_FULL := Vector2(74, 100)
-const REG_SMALL := Vector2(50, 70)
+const REG_SMALL := Vector2(50, 78)
 
 
 ## The size of a regiment card (CommandBar.CARD_W x CARD_H, SMALL_W x SMALL_H).
@@ -339,7 +339,7 @@ func _draw_regiment() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	draw_rect(r, Ink.PAPER.lightened(0.12) if hover_light and is_hovered() else Ink.PAPER)
 	draw_rect(Rect2(0, 0, size.x, 5.0), colour)
-	var side := minf(size.x - 12.0, size.y - 52.0)
+	var side := minf(size.x - 12.0, size.y - 46.0) # the picture ends where the count line begins
 	_draw_picture(Rect2((size.x - side) / 2.0, 8.0, side, side))
 	var men_bar := Rect2(6, size.y - 14, size.x - 12, 5)
 	draw_rect(men_bar, Ink.PAPER_DARK)

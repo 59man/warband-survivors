@@ -200,7 +200,7 @@ static func stat_slot(parent: Control, symbol: String, tip: String) -> Label:
 	row.set_anchors_preset(Control.PRESET_FULL_RECT)
 	row.add_theme_constant_override("separation", 8)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	var icon := Ink.Symbol.new(symbol, Ink.INK, 26.0)
+	var icon := Ink.Symbol.new(symbol, UiTheme.TEXT, 26.0)
 	icon.name = "Icon"
 	row.add_child(icon)
 	var num := UiTheme.label(row, "", UiTheme.FONT, UiTheme.TEXT)

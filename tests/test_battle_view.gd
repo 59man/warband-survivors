@@ -117,6 +117,19 @@ func test_ranged_hit_shows_a_tracer_that_goes_away():
 	T.eq(view.tracer_pool_size(), 1, "the pooled tracer was reused")
 
 
+## BUG-11: a boulder's dust puff is round stone, also after an arrow tracer (a box) has been built.
+func test_rock_dust_never_uses_the_tracer_box():
+	sim.time = 1.0
+	sim.events = events([{ kind = "hit", attacker = 0, target = 1, ranged = true, charged = false }])
+	view.sync(1.0, 0.016)
+	T.ok(view.tracer_pool_size() == 1, "a tracer (and its box) exists")
+	var before := view.get_child_count()
+	view._show_rock({ at = Vector2(10, 10) })
+	var p: CPUParticles3D = view.get_child(view.get_child_count() - 1)
+	T.eq(view.get_child_count(), before + 1, "one puff added")
+	T.ok(p.mesh is SphereMesh, "the puff is a sphere, not the tracer box")
+
+
 func mark(p: Vector2, f: Vector2) -> Dictionary:
 	return { anchor = p, facing = f }
 

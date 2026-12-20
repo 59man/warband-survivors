@@ -697,23 +697,20 @@ func _show_raise(e: Dictionary) -> void:
 
 
 ## A rock event (BattleSim._splash, phase 8 Part 3): a one-shot puff of dust where the Rock Thrower's boulder landed. Its
-## stone mesh is the Mangonel's shot tracer (the same boulder, drawn as the shot's line) when one has been built already,
-## else a small sphere of its own, made once and reused.
+## stone mesh is a small sphere of its own, made once and reused (never the arrow tracer box).
 func _show_rock(e: Dictionary) -> void:
 	var at: Vector2 = e.at
-	var mesh: Mesh = _tracer_mesh
-	if mesh == null:
-		if _rock_mesh == null:
-			_rock_mesh = SphereMesh.new()
-			_rock_mesh.radius = 0.5
-			_rock_mesh.height = 1.0
-			_rock_mesh.radial_segments = 6
-			_rock_mesh.rings = 3
-			var mat := StandardMaterial3D.new()
-			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			mat.vertex_color_use_as_albedo = true
-			_rock_mesh.material = mat
-		mesh = _rock_mesh
+	if _rock_mesh == null:
+		_rock_mesh = SphereMesh.new()
+		_rock_mesh.radius = 0.5
+		_rock_mesh.height = 1.0
+		_rock_mesh.radial_segments = 6
+		_rock_mesh.rings = 3
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.vertex_color_use_as_albedo = true
+		_rock_mesh.material = mat
+	var mesh: Mesh = _rock_mesh
 	var p := CPUParticles3D.new()
 	p.one_shot = true
 	p.amount = 24

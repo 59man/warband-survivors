@@ -76,6 +76,28 @@ func test_play_events_uses_pool_without_new_players() -> void:
 	T.ok(a.loop_volume_db() > -60.0, "battle loop audible with many hits")
 	a.free()
 	rig.free()
+	await tree.create_timer(0.2).timeout # real time: the audio thread must drop the stopped playbacks, frames are not enough (they leaked at exit)
+
+
+func test_play_events_survives_bad_targets() -> void:
+	var sim := _sim_with_targets([1.0])
+	var a := BattleAudio.new()
+	var rig := CameraRig.new()
+	tree.root.add_child(rig)
+	tree.root.add_child(a)
+	a.setup(rig)
+	rig.focus = Vector2(100, 100)
+	var ev: Array[Dictionary] = [
+		{ kind = "hit", attacker = 0, target = 99999 },
+		{ kind = "hit", attacker = 0, target = -1 },
+		{ kind = "hit", attacker = 0 },
+		{ kind = "hit", attacker = 0, pos = Vector2(101, 100) },
+	]
+	a.play_events(ev, sim) # a missing or out of range target is skipped, never indexed
+	a.tick(0.5)
+	a.free()
+	rig.free()
+	await tree.create_timer(0.2).timeout
 
 
 func test_loop_floor_while_running_silent_otherwise() -> void:
@@ -99,6 +121,7 @@ func test_loop_floor_while_running_silent_otherwise() -> void:
 	T.eq(a.loop_volume_db(), BattleAudio.LOOP_SILENT_DB, "silent after LOOP_FADE")
 	a.free()
 	rig.free()
+	await tree.create_timer(0.2).timeout # real time: the audio thread must drop the stopped playbacks, frames are not enough (they leaked at exit)
 
 
 func test_sources_file_matches_oggs() -> void:

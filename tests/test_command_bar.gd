@@ -237,6 +237,48 @@ func test_plate_emits_order_pressed() -> void:
 	T.eq(got[0], &"hold", "order_pressed carries the plate action")
 
 
+## BUG-49: the pad's "+" is centred on the screen and gone when the battle is over; a small card's portrait stays readable.
+func test_crosshair_centred_hidden_when_over_and_small_portrait() -> void:
+	var b := start("skirmish")
+	b.hud.set_pad(true)
+	b.hud._since = 1.0
+	b.hud.refresh()
+	var cross: Label = b.hud._cross
+	T.ok(cross.visible, "the crosshair shows for the pad")
+	await tree.process_frame
+	var mid := Vector2(vp.size) / 2.0
+	T.ok(cross.get_global_rect().get_center().distance_to(mid) < 2.0, "centred on the screen: %s" % cross.get_global_rect())
+	b.over = true
+	b.hud._since = 1.0
+	b.hud.refresh()
+	T.ok(not cross.visible, "hidden when the battle is over")
+	T.ok(UnitCard.REG_SMALL.y - 46.0 >= 28.0 and CommandBar.SMALL_H == UnitCard.REG_SMALL.y, "a small card's portrait is at least 28 px")
+
+
+## BUG-09: the order plates stay clear of the minimap at 1280, also with both ability plates shown.
+func test_plates_clear_of_minimap_at_1280() -> void:
+	var bar := CommandBar.new()
+	bar.theme = UiTheme.make()
+	bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bar.offset_bottom = -CommandBar.MARGIN
+	bar.reserved_left = BattleHud.CAPTAIN_W + 8.0
+	bar.reserved_right = BattleHud.MINIMAP_W + 8.0
+	vp.add_child(bar)
+	await tree.process_frame
+	bar.plate(&"ability_2").visible = true
+	bar.refresh([], [], false)
+	await tree.process_frame
+	var minimap_left := 1280.0 - CommandBar.MARGIN - BattleHud.MINIMAP_W
+	var right := 0.0
+	var left := 99999.0
+	for p in bar.get_children()[0].get_child(1).get_children():
+		if p is CommandBar.Plate and p.visible:
+			right = maxf(right, p.get_global_rect().end.x)
+			left = minf(left, p.get_global_rect().position.x)
+	T.ok(right <= minimap_left, "rightmost plate ends at %s, minimap starts at %s" % [right, minimap_left])
+	T.ok(left >= BattleHud.CAPTAIN_W, "leftmost plate starts at %s, clear of the Captain card" % left)
+
+
 ## Review Focus 5: 20 regiments plus 4 waiting at 1280 fit without overlapping the Captain card or the minimap.
 func test_twenty_regiments_plus_four_waiting_fit_1280() -> void:
 	var cards: Array[Dictionary] = []
@@ -315,6 +357,13 @@ func test_ability_plates() -> void:
 	T.ok(b2.hud.bar.plate(&"ability_2").visible, "the second plate shows with two abilities")
 	click(b2.hud.bar.plate(&"ability_2"))
 	T.ok(b2.sim.ability_wait(0, 1) > 0.0, "clicking it uses ability 1")
+	# BUG-08: the seconds label is set by the refresh, not by _draw
+	b2._slow_tick()
+	var shown := ""
+	for n in b2.hud._captain.find_children("*", "Button", true, false):
+		if n is HeroCard.AbilityButton and n.wait > 0.0:
+			shown = n.seconds.text
+	T.ok(shown != "" and int(shown) > 0, "the waiting ability button shows its seconds: '%s'" % shown)
 
 
 ## Ruling 10: each command bar card shows its control-group number in a dark tab; a card without one (0) has no tab.
