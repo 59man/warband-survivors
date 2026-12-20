@@ -152,7 +152,7 @@ func test_bar_groups() -> void:
 	click(bar.head(1), true)
 	T.eq(b.selection.size(), b.slot_ids(1).size() + b.slot_ids(2).size(), "Shift adds")
 	T.eq(bar.men_in(2), b.slot_ids(2).size(), "the cards of the box count the living")
-	var icons := bar.cards_in(1).map(func(c: UnitCard) -> String: return c.kind)
+	var icons := bar.cards_in(1).map(func(c: UnitCard) -> String: return c.ink_icon())
 	T.ok(icons.has(GameData.UNITS[b.sim.units[b.slot_ids(1)[0]].key].icon), "icon from the unit data")
 
 
