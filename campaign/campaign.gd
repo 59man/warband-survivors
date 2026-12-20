@@ -2698,6 +2698,9 @@ func advance() -> Dictionary:
 	while true:
 		if not state.pending_battle.is_empty():
 			return { kind = "battle", battle = state.pending_battle }
+		if not state.march_queue.is_empty(): # a battle stopped the round change: the other armies march on (BUG-05)
+			_continue_marches(false)
+			continue
 		var over := _check_over()
 		if not over.is_empty():
 			return over
@@ -3067,13 +3070,13 @@ func _new_round() -> void:
 ## An order longer than one turn goes on by itself: every army with a target (or an attack order) marches on until a
 ## battle is pending. An attack order follows its foe while it is in sight, marches to the last cell it was seen on and
 ## clears once out of sight, and clears at once when the foe is gone.
-func _continue_marches() -> void:
-	for id: int in state.armies.map(
-		func(a: Dictionary) -> int:
-			return a.id,
-	):
+func _continue_marches(fresh := true) -> void:
+	if fresh:
+		state.march_queue.assign(state.armies.map(func(a: Dictionary) -> int: return a.id))
+	while not state.march_queue.is_empty():
 		if not state.pending_battle.is_empty():
-			return
+			return # the rest of the queue waits: advance() resumes it when the battle is resolved (BUG-05)
+		var id: int = state.march_queue.pop_front()
 		var i := army_index(id)
 		if i < 0:
 			continue
@@ -3108,8 +3111,8 @@ func _rally_node(faction: int) -> int:
 
 
 ## Marks factions without a city dead (their armies go) -- but a horde lives while any of its armies stands, town or none
-## (phase 8 Part 3) -- then looks for a loss (a human faction's home city is held by another, or a horde's last army is
-## gone) or a win (the last faction alive). Returns { kind = "over", winner } or { }.
+## (phase 8 Part 3) -- then looks for a loss (a human faction is out: no town left, or a horde's last army is gone; its
+## home town alone does not count) or a win (the last faction alive). Returns { kind = "over", winner } or { }.
 func _check_over() -> Dictionary:
 	var owned := { }
 	for c: Dictionary in state.cities:
@@ -3129,14 +3132,8 @@ func _check_over() -> Dictionary:
 		var f: Dictionary = state.factions[i]
 		if f.controller != "human":
 			continue
-		var home := state.city_at(int(f.home))
-		if home < 0: # a horde has no home town: it is out when its last army is
-			if not f.alive:
-				return { kind = "over", winner = _strongest() }
-			continue
-		var holder: int = state.cities[home].owner
-		if holder != i:
-			return { kind = "over", winner = holder }
+		if not f.alive: # owner rule (BUG-03): out only with no town left (a horde: no army), a lost home alone is not the end
+			return { kind = "over", winner = _strongest() }
 	for i in state.factions.size():
 		if not state.factions[i].alive:
 			continue

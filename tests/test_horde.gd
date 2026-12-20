@@ -420,3 +420,14 @@ func test_horde_out_with_only_a_troopless_hero() -> void:
 			a.champion.wounded = CampaignData.HERO_WOUND_TURNS
 	c._check_over()
 	T.eq(c.state.factions[beast].alive, false, "a hero with no troops keeps no horde alive")
+
+
+## BUG-04: the Beasts' economy says plainly it pays no troop upkeep, and the per-army figure agrees with the faction's.
+func test_horde_pays_no_troop_upkeep() -> void:
+	var c := _horde()
+	var beast := _beast(c)
+	T.eq(CampaignData.economy("beasts").get("upkeep", true), false, "the data says no upkeep")
+	var a := _army(c, beast)
+	T.eq(c.army_upkeep(a.id), c.upkeep(beast), "the army's upkeep is the faction's")
+	var hero := c.hero_upkeep(a)
+	T.eq(c.upkeep(beast), hero, "only a hero is paid for")

@@ -598,6 +598,7 @@ const ECONOMY := {
 		binding = true,
 	},
 	"beasts": {
+		upkeep = false, # no gold upkeep either (BUG-04: army_upkeep showed it while upkeep() was 0)
 		food = false, # a horde eats free in foe land and from its meat elsewhere, never from a town (design D)
 		horde = true, # no towns: every army carries its own camp (Campaign.is_horde, encamp, recruit_camp)
 		meat = true, # its second store: taken by raiding and burning, spent on feeding the horde (phase 8 Part 3 Task 2)

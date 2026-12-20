@@ -321,3 +321,31 @@ func test_move_log_records_walk() -> void:
 	T.eq(moves[0].cells[moves[0].cells.size() - 1], target, "the last is where it ended")
 	T.eq(moves[0].end, "", "a plain walk ends in nothing")
 	T.eq(c.take_moves(), [], "take_moves clears it")
+
+
+## BUG-05: a battle that starts during the round change must not drop the march of the armies after it.
+func test_a_battle_in_the_round_change_keeps_the_later_marches() -> void:
+	var c := _open_campaign()
+	var a0 := _west_cell(c)
+	var first := _army(c, 0, a0)
+	var foe := _army(c, 1, Vector2i(a0.x + 5, a0.y))
+	var b := _army(c, 0, Vector2i(a0.x, a0.y + 3))
+	var d := _army(c, 0, Vector2i(a0.x, a0.y - 3))
+	_at(c, first).points = 0.6
+	c.attack_army(first, foe) # a one-step start: the order goes on at the next round change
+	for id in [b, d]:
+		_at(c, id).points = 0.6
+		c.move_to_node(id, 1) # a long march, one step this turn
+	var from_b: Vector2i = _at(c, b).cell
+	var from_d: Vector2i = _at(c, d).cell
+	for a: Dictionary in c.state.armies:
+		a.points = CampaignData.ARMY_POINTS * 10.0
+	c._continue_marches()
+	T.ok(not c.state.pending_battle.is_empty(), "the first army's order started a battle")
+	T.eq(c.state.march_queue.size(), c.state.armies.size() - 1 - c.state.armies.find_custom(func(a): return a.id == first), "the later armies wait in the queue")
+	T.eq(_at(c, b).cell, from_b, "the second army has not moved yet")
+	c.state.pending_battle = { } # the battle is resolved
+	c.advance()
+	T.ok(c.state.march_queue.is_empty(), "the queue is used up")
+	T.ok(_at(c, b).cell != from_b, "the second army marched on")
+	T.ok(_at(c, d).cell != from_d, "and the third")
