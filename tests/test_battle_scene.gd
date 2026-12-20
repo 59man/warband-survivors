@@ -249,7 +249,7 @@ func test_tab_switches_modes_and_hero_death_forces_command():
 
 
 func test_watched_battle_ignores_orders():
-	var b := start("field")
+	var b := start("mirror")
 	press(KEY_F3)
 	click(Vector2(600, 300))
 	for i in b.sim.sides.size():
@@ -471,7 +471,7 @@ func _key_event(key: Key) -> InputEventKey:
 
 
 func test_a_draw_ends_the_battle():
-	var b := start("field")
+	var b := start("mirror")
 	for u in b.sim.units:
 		u.dead = true
 	var got := [null]

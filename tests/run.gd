@@ -78,5 +78,8 @@ func _initialize() -> void:
 		print("FAIL no tests discovered")
 		failed = 1
 	print("TESTS passed=%d failed=%d" % [passed, failed])
+	# real time, not frames: the audio thread drops the playbacks of freed players only then, and quitting at once
+	# reports them as leaked resources at exit (BUG-06)
+	await create_timer(0.3).timeout
 	OS.remove_logger(errors)
 	quit(1 if failed > 0 else 0)
