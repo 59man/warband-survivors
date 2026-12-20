@@ -14,6 +14,15 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
+## 37. Play hero armies (phase 9 Part 2, 2026-12-20)
+
+- [ ] Played
+
+Start a new campaign (saves from before this load, but the new hero fields start empty). Raise a second hero, march him
+beside your first army, select one and press Exchange: click regiment cards to move them. Lose a battle with the second
+hero: he comes home wounded for 3 turns, or dies (1 in 10; never your starting hero, never with the skill Hard to kill).
+Level a hero to 2 for his first story moment at the start of a turn. Write what feels wrong, too harsh or too cheap.
+
 ## 36. Play the new UI (phase 9 Part 1, merged to `main` 2026-12-20)
 
 - [ ] Played
