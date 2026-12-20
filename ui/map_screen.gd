@@ -789,6 +789,7 @@ func _build_bottom_panels() -> void:
 	_army_panel.offset_top = -(8.0 + BOTTOM_H)
 	_army_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN # a tall order column grows up, never off the screen
 	_army_panel.action.connect(_army_action)
+	_army_panel.exchange_card.connect(_exchange_card)
 	add_child(_army_panel)
 	# the short message line above the army panel
 	_msg = UiTheme.label(self, "", 20, UiTheme.GOLD)
@@ -906,6 +907,28 @@ func _jump_minimap(w: Vector2) -> void:
 	refresh()
 
 
+## A card of the exchange strips was clicked: move the regiment (every one of its type when `all`) to the other army.
+func _exchange_card(from_army: int, rid: int, to_army: int, all: bool) -> void:
+	if c == null or c.army_index(from_army) < 0:
+		return
+	var regs: Array = c.state.armies[c.army_index(from_army)].regiments
+	var i: int = regs.find_custom(func(r: Dictionary) -> bool: return r.id == rid)
+	if i < 0:
+		return
+	var key: String = regs[i].key
+	var ids: Array = regs.filter(func(r: Dictionary) -> bool: return r.id == rid or (all and r.key == key)).map(
+		func(r: Dictionary) -> int: return r.id
+	)
+	var men := 0
+	for id: int in ids:
+		var r: Dictionary = regs[regs.find_custom(func(g: Dictionary) -> bool: return g.id == id)]
+		if c.exchange(from_army, id, to_army):
+			men += int(r.men)
+	say("Moved %d %s to %s." % [men, GameData.UNITS[key].name, c.army_name(to_army)] if men > 0 else "Could not move it.")
+	refresh()
+	army_moved.emit()
+
+
 ## Handles the army panel's `action` signal.
 func _army_action(name: String) -> void:
 	if c == null:
@@ -985,6 +1008,7 @@ func _refresh_view() -> void:
 				hero = String(a.hero),
 				men = Regiments.men(a.regiments),
 				men_text = _men_text(a, v),
+				wounded = int(a.get("champion", { }).get("wounded", 0)) if a.faction == v else 0,
 				colour = c.faction_colour(a.faction),
 				count = on_cell[a.cell],
 				selected = a.id == selected,

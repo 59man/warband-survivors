@@ -185,6 +185,8 @@ func test_a_result_is_applied_when_the_scene_comes_back() -> void:
 	T.ok(s.flow_visible(), "the summary waits under it")
 	_key(KEY_ENTER)
 	T.ok(not s.flow_visible(), "continue closes the summary")
+	T.ok(s.story_panel.is_open(), "the level-2 hero's first story moment waits at the start of the turn (phase 9 Part 2)")
+	T.ok(s.story_panel.pick(0), "the person chooses")
 	T.eq(vp.gui_get_focus_owner(), s.map.map_control(), "and the map has the focus")
 
 

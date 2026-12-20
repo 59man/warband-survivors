@@ -4,9 +4,14 @@ extends PanelContainer
 ## garrison and siege orders. It only reads the campaign and asks for orders through the `action` signal (names:
 ## "split", "merge", "encamp", "raid", "open_camp", "place_converts", "open_town", "assault", "sally"). Split and
 ## merge emit but the screen shows "Comes later in phase 9" until those rules exist.
+## The Exchange plate (phase 9 Part 2 Task 6) shows with an own army beside (Campaign.can_exchange either way): it turns the
+## panel into two card strips, the selected army above and the other below; a click on a card asks for that regiment to move
+## to the other army, a Shift-click for every regiment of its type, through `exchange_card`.
 
 signal action(name: String)
+signal exchange_card(from_army: int, rid: int, to_army: int, all: bool)
 
+const EXCHANGE_H := 300.0 # the panel grows up to this tall while the two strips are up
 const ROUND := 100 # a foe town's garrison is shown rounded to this
 
 var _c: Campaign
@@ -17,6 +22,12 @@ var _title: Label
 var _line: Label
 var _cards: HFlowContainer
 var _chips: HBoxContainer
+var _strip2: HFlowContainer # the partner's regiments, shown while exchanging
+var _title2: Label
+var _exchange: Button
+var _next: Button
+var _exchanging := false
+var _partner := -1 # the army below the selected one while exchanging
 var _split: Button
 var _merge: Button
 var _encamp: Button
@@ -53,16 +64,32 @@ func _init() -> void:
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(scroll)
 	_cards = HFlowContainer.new()
+	_cards.name = "Strip1"
 	_cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_cards.add_theme_constant_override("h_separation", 6)
 	_cards.add_theme_constant_override("v_separation", 4)
-	scroll.add_child(_cards)
+	var strips := VBoxContainer.new()
+	strips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	strips.add_theme_constant_override("separation", 4)
+	scroll.add_child(strips)
+	strips.add_child(_cards)
+	_title2 = UiTheme.label(strips, "", 18, UiTheme.TEXT)
+	_strip2 = HFlowContainer.new()
+	_strip2.name = "Strip2"
+	_strip2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_strip2.add_theme_constant_override("h_separation", 6)
+	_strip2.add_theme_constant_override("v_separation", 4)
+	strips.add_child(_strip2)
 	var acts := VBoxContainer.new() # the orders in a column on the right
 	acts.add_theme_constant_override("separation", 4)
 	acts.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(acts)
 	_split = _action_button(acts, "Split", "split")
 	_merge = _action_button(acts, "Merge", "merge")
+	_exchange = _action_button(acts, "Exchange", "exchange")
+	_exchange.pressed.connect(_toggle_exchange)
+	_next = _action_button(acts, "Next army", "next")
+	_next.pressed.connect(_next_partner)
 	_encamp = _action_button(acts, "Encamp", "encamp")
 	_raid = _action_button(acts, "Raid", "raid")
 	_open_camp = _action_button(acts, "Open camp", "open_camp")
@@ -77,6 +104,8 @@ func _init() -> void:
 ## shows its chips and the Assault / Sally out orders beside the army's own.
 func show_army(camp: Campaign, id: int, city := -1) -> void:
 	_c = camp
+	if id != _id:
+		_stop_exchange() # another army: the two strips go
 	_id = id
 	_city = -1
 	var a: Dictionary = _c.state.armies[_c.army_index(id)]
@@ -93,6 +122,7 @@ func show_army(camp: Campaign, id: int, city := -1) -> void:
 	_hide_orders()
 	_split.visible = true
 	_merge.visible = true
+	_exchange_update(a)
 	_encamp.visible = horde
 	_raid.visible = horde
 	_open_camp.visible = horde
@@ -121,6 +151,7 @@ func show_army(camp: Campaign, id: int, city := -1) -> void:
 ## as a rough number, never its men): the garrison as cards for the viewer's own town, `Open town`, and the siege.
 func show_town(camp: Campaign, city: int, viewer := -1) -> void:
 	_c = camp
+	_stop_exchange()
 	_id = -1
 	_city = city
 	var ct: Dictionary = _c.state.cities[city]
@@ -154,6 +185,7 @@ func show_town(camp: Campaign, city: int, viewer := -1) -> void:
 ## never the item itself (phase D Part 2).
 func show_camp(camp: Campaign, known: Dictionary) -> void:
 	_c = camp
+	_stop_exchange()
 	_id = -1
 	_city = -1
 	_title.text = "Camp"
@@ -250,7 +282,7 @@ func _fill_cards(regs: Array, col: Color) -> void:
 
 
 func _hide_orders() -> void:
-	for b: Button in [_split, _merge, _encamp, _raid, _open_camp, _place, _open_town, _assault, _sally]:
+	for b: Button in [_split, _merge, _exchange, _next, _encamp, _raid, _open_camp, _place, _open_town, _assault, _sally]:
 		b.visible = false
 
 
@@ -277,6 +309,7 @@ func clear() -> void:
 	_c = null
 	_id = -1
 	_city = -1
+	_stop_exchange()
 	_title.text = ""
 	_line.text = ""
 	_clear(_cards)
@@ -320,6 +353,124 @@ func split_button() -> Button:
 
 func merge_button() -> Button:
 	return _merge
+
+
+func exchange_button() -> Button:
+	return _exchange
+
+
+## Whether the two strips are up.
+func exchanging() -> bool:
+	return _exchanging
+
+
+## The cards of strip `i` (0 the selected army, 1 the other), empty when the strips are down.
+func strip_cards(i: int) -> Array[Node]:
+	var out: Array[Node] = []
+	if i == 1 and not _exchanging:
+		return out
+	for ch in (_cards if i == 0 else _strip2).get_children():
+		if not ch.is_queued_for_deletion():
+			out.append(ch)
+	return out
+
+
+# ---- exchange ----
+
+## The own armies that may swap regiments with the selected one (either way), in army order.
+func _partners(a: Dictionary) -> Array[int]:
+	var out: Array[int] = []
+	if a.faction != _c.state.current:
+		return out
+	for b: Dictionary in _c.state.armies:
+		if b.faction == a.faction and b.id != a.id and (_c.can_exchange(a.id, b.id) == "" or _c.can_exchange(b.id, a.id) == ""):
+			out.append(b.id)
+	return out
+
+
+## The Exchange plate for the selected army `a`; keeps the strips in step while they are up (the refresh after a move).
+func _exchange_update(a: Dictionary) -> void:
+	var partners := _partners(a)
+	_exchange.visible = not partners.is_empty()
+	if partners.is_empty() or _partner not in partners:
+		_stop_exchange()
+		if not partners.is_empty():
+			_partner = partners[0]
+	_exchange.text = "Done" if _exchanging else "Exchange"
+	_exchange.tooltip_text = "Swap regiments with %s, beside this army" % _c.army_name(_partner) if _partner >= 0 else ""
+	_next.visible = _exchanging and partners.size() > 1
+	if _exchanging:
+		_fill_exchange(a)
+	else:
+		_clear(_strip2)
+		_title2.visible = false
+		_strip2.visible = false
+
+
+func _toggle_exchange() -> void:
+	if _c == null or _id < 0:
+		return
+	_exchanging = not _exchanging
+	custom_minimum_size.y = EXCHANGE_H if _exchanging else 0.0
+	reset_size() # shrinks back to the content when the strips close
+	show_army(_c, _id)
+
+
+func _next_partner() -> void:
+	var a: Dictionary = _c.state.armies[_c.army_index(_id)]
+	var list := _partners(a)
+	if list.is_empty():
+		return
+	_partner = list[(maxi(list.find(_partner), 0) + 1) % list.size()]
+	show_army(_c, _id)
+
+
+func _stop_exchange() -> void:
+	_exchanging = false
+	_partner = -1
+	custom_minimum_size.y = 0.0
+	if _strip2 != null:
+		_clear(_strip2)
+		_title2.text = ""
+		_title2.visible = false
+		_strip2.visible = false
+
+
+## Both strips: the selected army's cards (they give to the partner) and the partner's (they give back); a card is dimmed
+## and disabled when Campaign.can_exchange refuses, its tooltip says why.
+func _fill_exchange(a: Dictionary) -> void:
+	var b: Dictionary = _c.state.armies[_c.army_index(_partner)]
+	_clear(_cards)
+	_clear(_strip2)
+	_title2.text = _c.army_name(_partner)
+	_title2.visible = true
+	_strip2.visible = true
+	_line.text = "Exchange with %s" % _c.army_name(_partner)
+	_strip(_cards, a, b)
+	_strip(_strip2, b, a)
+
+
+func _strip(box: HFlowContainer, from: Dictionary, to: Dictionary) -> void:
+	var why: String = _c.can_exchange(from.id, to.id)
+	var col := _c.faction_colour(from.faction)
+	for r: Dictionary in from.regiments:
+		var card := _regiment_card(r.key, r.men, col)
+		card.disabled = why != ""
+		card.modulate = Color.WHITE if why == "" else Color(1, 1, 1, 0.45)
+		card.tooltip_text += (
+			". Click: move it to %s. Shift-click: every %s regiment." % [_c.army_name(to.id), GameData.UNITS[r.key].name]
+			if why == "" else ". %s." % why
+		)
+		var rid: int = r.id
+		var fid: int = from.id
+		var tid: int = to.id
+		card.pressed.connect(
+			func() -> void:
+				var all := card.shift
+				card.shift = false
+				exchange_card.emit(fid, rid, tid, all)
+		)
+		box.add_child(card)
 
 
 # ---- internals ----

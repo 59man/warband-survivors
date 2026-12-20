@@ -208,7 +208,8 @@ func _add_ruin(root: Node3D, cell: Vector2i, size: String) -> void:
 
 
 ## Places the armies: {id: int, cell: Vector2i, model: String, colour: Color, count: int, selected: bool, men: int
-## (0 = no shield), men_text: String (the shield's text, default the number)}. One figure (the hero's model) with a banner
+## (0 = no shield), men_text: String (the shield's text, default the number), wounded: int (turns the hero is hurt, 0 = not;
+## a red mark above the shield)}. One figure (the hero's model) with a banner
 ## pin and a men shield, the count as a label when it is more than one. Replaces the earlier armies.
 func set_armies(armies: Array[Dictionary]) -> void:
 	_clear_node(_armies_root)
@@ -249,6 +250,8 @@ func set_armies(armies: Array[Dictionary]) -> void:
 		fig.add_child(pin)
 		if int(a.get("men", 0)) > 0:
 			root.add_child(_men_shield(String(a.get("men_text", str(int(a.men))))))
+		if int(a.get("wounded", 0)) > 0:
+			root.add_child(_wound_mark(int(a.wounded)))
 		if int(a.get("count", 0)) > 1:
 			root.add_child(_count_label(int(a.count)))
 		_armies_root.add_child(root)
@@ -1087,13 +1090,31 @@ func _men_shield(text: String) -> Node3D:
 	l.no_depth_test = true
 	l.fixed_size = true
 	l.pixel_size = SHIELD_PIXEL
-	l.font_size = 52
+	l.font_size = 96
 	l.modulate = Color("#2a1c10")
 	l.outline_size = 0
 	l.offset = SHIELD_OFFSET
 	l.render_priority = 1
 	root.add_child(l)
 	return root
+
+
+## A red "+n" over the men shield: the army's hero is wounded for n turns. Fixed screen size like the shield.
+func _wound_mark(turns: int) -> Label3D:
+	var l := Label3D.new()
+	l.name = "Wounded"
+	l.text = "+%d" % turns
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.fixed_size = true
+	l.pixel_size = SHIELD_PIXEL
+	l.font_size = 96
+	l.modulate = Color("#d83a2e")
+	l.outline_size = 24
+	l.outline_modulate = Color("#1a0d0a")
+	l.offset = SHIELD_OFFSET + Vector2(0.0, 70.0)
+	l.render_priority = 2
+	return l
 
 
 var _shield_tex: ImageTexture

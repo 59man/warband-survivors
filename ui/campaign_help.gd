@@ -79,7 +79,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## The help is six pages (the map, the map's fog and panel, the sieges, the town, the garrison, the heroes and camps), each
+## The help is seven pages (the map, the map's fog and panel, the sieges, the town, the garrison, the heroes and camps, the heroes in the field), each
 ## short enough for the panel at 1280x800. Keyboard keys and the mouse only (the pad comes in phase 11), built from the
 ## InputMap so it follows the bindings.
 static func pages(kind := "") -> Array[String]:
@@ -204,7 +204,13 @@ static func pages(kind := "") -> Array[String]:
 		CampaignData.CAMPS.medium.count,
 		CampaignData.CAMPS.large.count,
 	]
-	heroes += "A hero whose army is wiped out escapes to the nearest own town that is not under siege with no troops, keeps his level and skills and loses his gear to the winner; with no such town he is lost.\n"
+	var field := "HEROES IN THE FIELD\n"
+	field += "A hero whose army is wiped out loses his gear to the winner and dies with a %d%% chance (your main hero and a hero with the Hard to kill skill never die). Otherwise he escapes to the nearest own town that is not under siege with no troops, keeps his level and skills and is wounded for %d turns: he cannot march, and he gives no regiments in an exchange, but he can still receive them; with no such town he is lost.\n" % [
+		roundi(CampaignData.HERO_DEATH_CHANCE * 100.0),
+		CampaignData.HERO_WOUND_TURNS,
+	]
+	field += "Exchange: two of your armies side by side, or in one town, swap regiments. Pick an army, press Exchange and click a regiment to move it to the other army (Shift-click moves every regiment of its type); an army holds at most %d regiments.\n" % CampaignData.ARMY_CAP
+	field += "A hero's story: from time to time a moment comes up at the start of your turn (once he reaches a level, wins battles or takes a town) with choices that give or cost gold, experience, a skill, an item or a lasting trait, written in numbers. One moment a turn; a trait is listed on his card.\n"
 	var horde := ""
 	if CampaignData.economy(kind).get("horde", false): # a faction that holds no towns plays by its own rules (phase 8 Part 3)
 		horde = _horde_page(kind)
@@ -215,6 +221,7 @@ static func pages(kind := "") -> Array[String]:
 		town.strip_edges(),
 		t.strip_edges(),
 		heroes.strip_edges(),
+		field.strip_edges(),
 	]
 	if horde != "":
 		out.append(horde.strip_edges())

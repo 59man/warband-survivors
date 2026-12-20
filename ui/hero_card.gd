@@ -26,6 +26,7 @@ var _type: Label
 var _xp: Label
 var _moves: ProgressBar
 var _moves_text: Label
+var _wound: Label
 var _star: Ink.Symbol
 var _hero_button: Button
 # battle mode
@@ -76,6 +77,9 @@ func _init() -> void:
 	_type = UiTheme.label(words, "", 18, UiTheme.DIM)
 	_type.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_xp = UiTheme.label(words, "", 18, UiTheme.DIM)
+	_wound = UiTheme.label(words, "", 18, UiTheme.BLOOD.lightened(0.35))
+	_wound.name = "Wound"
+	_wound.visible = false
 	var moves_row := HBoxContainer.new()
 	_moves_row = moves_row
 	moves_row.add_theme_constant_override("separation", 8)
@@ -137,6 +141,10 @@ func show_hero(camp: Campaign, id: int) -> void:
 	_face.texture = tex
 	_face_icon.visible = tex == null
 	_star.visible = int(rec.get("pending", 0)) > 0
+	var hurt := int(rec.get("wounded", 0))
+	_wound.text = "Wounded %d" % hurt
+	_wound.tooltip_text = "Cannot march for %d turns, and gives no regiments" % hurt
+	_wound.visible = hurt > 0
 	var a: Dictionary = _c.state.armies[_c.army_index(id)]
 	var max_pts := _c.army_points(a)
 	var pts := float(a.get("points", 0.0))
@@ -172,6 +180,11 @@ func _xp_text(rec: Dictionary) -> String:
 	if hi <= lo:
 		return "Max level"
 	return "xp %d / %d" % [int(rec.get("xp", 0)), hi]
+
+
+## "Wounded n" while the hero is hurt, else "".
+func wound_text() -> String:
+	return _wound.text if _wound.visible else ""
 
 
 func hero_button() -> Button:
