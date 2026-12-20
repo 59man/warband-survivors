@@ -13,6 +13,7 @@ const GOLD := Color("#e0b84a")
 const TEXT := Color("#e8e4d4")
 const DIM := Color("#a8a592")
 const BAR_WARN := Color("#ee8470") # a warning on the iron bars (upkeep the gold cannot pay); WARN is the dark red for parchment
+const INCOME := Color("#5e8a3d") # income shown beside a store's number
 const PANEL := Color("#23261c")
 const INK := Color("#2a1c10")
 const INK_DIM := Color("#5a4630")
@@ -117,6 +118,9 @@ static func make() -> Theme:
 	t.set_stylebox(&"panel", &"TooltipPanel", box(Color("#e6d6ae"), INK, 2))
 	t.set_color(&"font_color", &"TooltipLabel", INK)
 	t.set_font_size(&"font_size", &"TooltipLabel", 18)
+	# names on hover after the engine's tooltip delay: 0.5 s when hover_names is on, a very long delay (tooltips
+	# off) when it is off (phase 9 UI Task 7)
+	ProjectSettings.set_setting("gui/timers/tooltip_delay_sec", 0.5 if Settings.hover_names else 3600.0)
 	return t
 
 
@@ -181,6 +185,37 @@ static func top_bar(parent: Control, rect: Rect2) -> HBoxContainer:
 	return row
 
 
+## A sunken slot in a bar: an icon square (`symbol`) and a number label (the value, returned). The slot's tooltip is
+## `tip` (the resource's name on hover). A small income label (green) sits beside the number as a child named
+## "Income"; callers show it for the gold slot only.
+static func stat_slot(parent: Control, symbol: String, tip: String) -> Label:
+	var slot := Panel.new()
+	slot.name = "StatSlot"
+	slot.custom_minimum_size = Vector2(132, 38)
+	var st := _plate("normal")
+	st.set_content_margin_all(0)
+	slot.add_theme_stylebox_override("panel", st)
+	var row := HBoxContainer.new()
+	row.name = "Row"
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.add_theme_constant_override("separation", 8)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var icon := Ink.Symbol.new(symbol, Ink.INK, 26.0)
+	icon.name = "Icon"
+	row.add_child(icon)
+	var num := UiTheme.label(row, "", UiTheme.FONT, UiTheme.TEXT)
+	num.name = "Number"
+	num.add_theme_font_override("font", UiTheme.font("bold"))
+	var inc := UiTheme.label(row, "", 18, INCOME)
+	inc.name = "Income"
+	inc.visible = false
+	slot.add_child(row)
+	parent.add_child(slot)
+	slot.tooltip_text = tip
+	slot.mouse_filter = Control.MOUSE_FILTER_STOP
+	return num
+
+
 ## The menu backdrop: BACKDROP over the whole parent, covering it (cropped, never stretched), taking no clicks.
 static func backdrop(parent: Control) -> TextureRect:
 	var t := TextureRect.new()
@@ -193,10 +228,13 @@ static func backdrop(parent: Control) -> TextureRect:
 	return t
 
 
-static func button(parent: Node, text: String, min_size := Vector2(0, 48)) -> Button:
+## A button with a hover name: `tip` ("Name" plus one line of use) is its tooltip; when `tip` is empty the tooltip is
+## the button's text itself (phase 9 UI Task 7: every button has a hover name).
+static func button(parent: Node, text: String, min_size := Vector2(0, 48), tip := "") -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = min_size
+	b.tooltip_text = tip if tip != "" else text
 	parent.add_child(b)
 	return b
 

@@ -24,6 +24,7 @@ class ErrorCounter extends Logger:
 
 
 func _initialize() -> void:
+	Settings.file = "user://test_runner_settings.cfg" # never the owner's settings
 	await process_frame # root is only inside the tree from the first frame on; tests that need it rely on this
 	var errors := ErrorCounter.new()
 	OS.add_logger(errors)
@@ -53,6 +54,10 @@ func _initialize() -> void:
 			T.current = "%s::%s" % [f, m]
 			var before := T.failures
 			var errs_before := errors.count
+			# every test starts with no tips (a box would take its clicks; test_tips turns them on) and no saved file
+			Settings.tips = false
+			Settings.seen_tips = PackedStringArray()
+			DirAccess.remove_absolute(Settings.file)
 			var inst = script.new()
 			var with_tree: bool = inst.has_method("needs_tree") and inst.needs_tree()
 			if with_tree:

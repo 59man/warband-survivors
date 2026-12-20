@@ -247,9 +247,10 @@ is borderless, `WINDOW_MODE_EXCLUSIVE_FULLSCREEN` exclusive, `WINDOW_MODE_WINDOW
 
 ### Close-out
 
-- [ ] Merge the task branches into `phase-9`; `tools/selfcheck_logged.sh build/sc_p9ui.log` in the background,
+- [x] Merge the task branches into `phase-9`; `tools/selfcheck_logged.sh build/sc_p9ui.log` in the background,
   `tools/wait_log.sh` until `exit=0`.
-- [ ] Screenshots of every screen at 1280x800, 1920x1080 and 3440x1440; look; fix what is off.
-- [ ] Update `CLAUDE.md` (files, commands), `docs/plan.md` status, `docs/decisions.md`; owner task: play the campaign
+- [x] Screenshots of every screen at 1280x800, 1920x1080 and 3440x1440; look; fix what is off.
+- [x] Update `CLAUDE.md` (files, commands), `docs/plan.md` status, `docs/decisions.md`; owner task: play the campaign
   and a battle with the new UI and run `tools/perf_game.sh` (frame rate with the hero figures and minimap).
-- [ ] tier-careful review of the branch; one fix round; merge `phase-9` into `main` after the owner's go.
+- [x] tier-careful review of the branch; one fix round (89e61c4 and the plates hint);
+- [ ] merge `phase-9` into `main` after the owner's go.

@@ -96,12 +96,16 @@ func _click(pos: Vector2, button := MOUSE_BUTTON_LEFT) -> void:
 		_send(e)
 
 
-## Two left clicks on the same spot: show the march, then march.
+## One right click: the selected army marches there.
 func _march(m: MapScreen, node: int) -> void:
 	m.focus_node(node)
-	var p := m.node_pos(node)
-	_click(p)
-	_click(p)
+	_click(m.node_pos(node), MOUSE_BUTTON_RIGHT)
+
+
+## The mouse rests over a node: the path shows (what the 0.1 s still-mouse timer calls).
+func _hover(m: MapScreen, node: int) -> void:
+	m.focus_node(node)
+	m.hover_at(m.node_pos(node) - Vector2(0.0, MapScreen.TOP_H))
 
 
 func _widgets(root: Node, out: Array[Control] = []) -> Array[Control]:
@@ -139,37 +143,37 @@ func test_select_army_and_move_it() -> void:
 	T.near(c.state.armies[0].points, 0.0, 0.01, "the whole march's points used")
 
 
-func test_left_click_moves_the_selected_army() -> void:
+func test_right_click_moves_the_selected_army() -> void:
 	var c := Campaign.create(1)
 	var m := _map(c)
 	m.select_army(c.state.armies[0].id)
 	c.state.armies[0].points = CampaignData.ARMY_POINTS * 30.0
 	_march(m, 4)
-	T.eq(c.state.armies[0].cell, c.node_cell(4), "two left clicks moved the army")
+	T.eq(c.state.armies[0].cell, c.node_cell(4), "one right click moved the army")
 
 
 ## The winner of a field battle on an enemy city's cell must be able to send its army to that same cell to besiege it.
-func test_left_click_on_the_enemy_city_the_army_stands_on_besieges_it() -> void:
+func test_right_click_on_the_enemy_city_the_army_stands_on_besieges_it() -> void:
 	var c := Campaign.create(1)
 	c.state.armies[0].cell = c.node_cell(3) # Duskhallow, the Dead's walled town
 	var m := _map(c)
 	m.select_army(c.state.armies[0].id)
 	m.focus_node(3)
 	var p := m.node_pos(3)
-	_click(p)
+	_click(p, MOUSE_BUTTON_RIGHT)
 	T.eq(c.besieged_city(0), 3, "the siege began")
 	var again: float = c.state.armies[0].points
-	_click(p)
+	_click(p, MOUSE_BUTTON_RIGHT)
 	T.eq(c.siege_of(3).armies, [0], "a second click changes nothing")
 	T.eq(c.state.armies[0].points, again, "and costs nothing")
 
 
-func test_left_click_on_the_own_city_the_army_stands_on_does_nothing() -> void:
+func test_right_click_on_the_own_city_the_army_stands_on_does_nothing() -> void:
 	var c := Campaign.create(1)
 	var m := _map(c)
 	m.select_army(c.state.armies[0].id)
 	m.focus_node(0)
-	_click(m.node_pos(0))
+	_click(m.node_pos(0), MOUSE_BUTTON_RIGHT)
 	T.eq(c.state.armies[0].points, CampaignData.ARMY_POINTS, "no move spent")
 	T.eq(m._msg.text, "", "no message")
 
@@ -199,10 +203,8 @@ func test_select_army_and_pad_b_clears() -> void:
 	var id: int = c.state.armies[0].id
 	m.select_army(id)
 	T.eq(m.selected, id, "select_army selects")
-	T.ok("march" in m.next_text(), "the panel says what to do next: " + m.next_text())
 	_pad(JOY_BUTTON_B)
 	T.eq(m.selected, -1, "B clears")
-	T.ok("Select an army" in m.next_text(), "and says how to select: " + m.next_text())
 
 
 func test_esc_clears_a_selection_before_the_menu() -> void:
@@ -225,35 +227,18 @@ func test_path_only_for_the_selected_army() -> void:
 	T.ok(m.path_points().is_empty(), "no path without a selection")
 	T.ok(m.reachable().is_empty(), "nothing marked without a selection")
 	m.select_army(c.state.armies[0].id)
-	m.focus_node(5)
-	_click(m.node_pos(5))
+	_hover(m, 5)
 	var p := m.path_points()
 	var home_centre: Vector2 = m.screen_of(c.state.armies[0].cell)
 	T.eq(p[0], home_centre, "the path starts at the selected army")
-	T.eq(p[p.size() - 1], m.screen_of(c.node_cell(5)), "and ends at the clicked place")
+	T.eq(p[p.size() - 1], m.screen_of(c.node_cell(5)), "and ends at the hovered place")
 	T.ok(m.reachable().size() >= 1, "places within the march's points are marked")
 	m.select_army(second)
-	m.focus_node(5)
-	_click(m.node_pos(5))
+	_hover(m, 5)
 	T.eq(
 		m.path_points()[0],
 		m.screen_of(c.state.armies[c.army_index(second)].cell),
 		"selecting the other army moves the path to it",
-	)
-
-
-func test_panel_frame_inside_the_screen() -> void:
-	var m := _map(Campaign.create(1))
-	m.focus_node(1) # the longest city name
-	var panels := m.get_children().filter(
-		func(ch: Node) -> bool:
-			return ch is PanelContainer and ch.visible,
-	)
-	T.eq(panels.size(), 1, "one side panel")
-	var r: Rect2 = panels[0].get_global_rect()
-	T.ok(
-		r.end.x <= MapScreen.PANEL_RECT.end.x + 0.5,
-		"panel frame not pushed past its rect: %s" % r,
 	)
 
 
@@ -308,7 +293,7 @@ func test_top_bar_and_income() -> void:
 		"Turn 1" in m.bar_text() and "400" in m.bar_text() and "+90" in m.bar_text(),
 		"turn, gold, income: " + m.bar_text(),
 	)
-	T.ok("-%d upkeep" % c.upkeep(0) in m.bar_text(), "and the upkeep: " + m.bar_text())
+	T.ok("-%d upkeep" % c.upkeep(0) in m._bar_income.tooltip_text, "and the upkeep in its tooltip: " + m._bar_income.tooltip_text)
 
 
 func test_the_upkeep_label_explains_support_in_its_tooltip() -> void:
@@ -365,22 +350,17 @@ func test_main_menu_buttons_and_continue() -> void:
 	T.ok(m2.button("continue").visible, "Continue with a save")
 
 
-func test_main_menu_battle_size_steps() -> void:
+func test_main_menu_options_opens_and_closes() -> void:
 	var m := _menu()
-	Settings.battle_size = 1.0
-	var b := m.button("size")
-	T.eq(b.text, "Battle size x1.0", "shows the size")
-	b.grab_focus()
-	_action(&"ui_right")
-	T.eq(Settings.battle_size, 1.5, "right steps up")
-	T.eq(b.text, "Battle size x1.5", "label follows")
-	_action(&"ui_left")
-	_action(&"ui_left")
-	T.eq(Settings.battle_size, 0.75, "left steps down")
-	T.eq(vp.gui_get_focus_owner(), b, "focus stays on the row")
-	var cf := ConfigFile.new()
-	cf.load(m.settings_path)
-	T.near(float(cf.get_value("game", "battle_size", 0.0)), 0.75, 0.001, "saved")
+	m.button("options").pressed.emit()
+	T.ok(not m.button("new").is_visible_in_tree(), "the buttons are hidden under the Options screen")
+	var o: OptionsScreen = null
+	for c in m.get_children():
+		if c is OptionsScreen:
+			o = c
+	T.ok(o != null, "the Options screen is open")
+	o.close()
+	T.ok(m.button("new").is_visible_in_tree(), "the menu is back")
 
 
 func test_load_shows_the_message_for_an_old_save() -> void:
@@ -433,44 +413,44 @@ func test_pass_screen_between_people() -> void:
 	T.eq(s.current.state.current, 1, "the second person's turn is shown")
 
 
-## 20 armies of the faction on turn stand on its home cell: the panel keeps its rect with nothing selected, with an
-## army selected and on another place, End turn stays on screen, the list scrolls and Help does not touch the panel.
+## A full army (20 regiments) selected, and another place focused after: the army panel stays on screen at its size,
+## clear of the hero card, the minimap and End turn; its cards scroll.
 func test_panel_never_changes_size() -> void:
 	var c := Campaign.create(1)
 	var home: int = c.state.factions[c.state.current].home
-	for i in 20:
-		c.add_army(c.state.current, home, { spearman = 10 + i })
-	var m := _map(c)
-	var panel: Control = _first(m, "PanelContainer")
-	var end := _button(m, "End turn")
-	var scroll: ScrollContainer = _first(m, "ScrollContainer")
-	var help := _button(m, "Help")
-	var wanted := MapScreen.PANEL_RECT
-	var check := func(what: String) -> void:
-		T.eq(panel.get_global_rect(), wanted, what + ": panel rect")
-		T.ok(SCREEN.encloses(end.get_global_rect()), what + ": End turn on screen")
-		T.ok(wanted.encloses(end.get_global_rect()), what + ": End turn inside the panel")
-		T.ok(wanted.encloses(scroll.get_global_rect()), what + ": list inside the panel")
-		T.ok(not help.get_global_rect().intersects(wanted), what + ": Help clear of the panel")
-	await tree.process_frame
-	check.call("nothing selected")
-	T.ok(
-		scroll.get_v_scroll_bar().max_value > scroll.get_v_scroll_bar().page,
-		"20 armies need the list to scroll",
-	)
 	var id: int = c.state.armies[0].id
+	var counts := { }
+	for k: String in ["spearman", "archer", "crossbowman", "halberdier", "knight"]:
+		counts[k] = Regiments.size_of(k) * 4
+	var a: Dictionary = c.state.armies[c.army_index(id)]
+	a.regiments = c.state.new_regiments(counts)
+	var m := _map(c)
+	var panel := m.find_child("ArmyPanel", true, false) as Control
+	var others: Array[Control] = []
+	for n: String in ["HeroCard", "Minimap", "EndTurn"]:
+		others.append(m.find_child(n, true, false) as Control)
 	m.select_army(id)
 	await tree.process_frame
-	T.eq(m.selected, id, "an army is selected")
-	check.call("army selected")
+	var wanted := panel.get_global_rect()
+	var check := func(what: String) -> void:
+		T.eq(panel.get_global_rect(), wanted, what + ": panel rect")
+		T.ok(SCREEN.encloses(panel.get_global_rect()), what + ": panel on screen")
+		for o in others:
+			T.ok(not o.visible or not o.get_global_rect().intersects(panel.get_global_rect()), what + ": clear of " + o.name)
+	check.call("full army selected")
+	T.ok((a.regiments as Array).size() >= 20, "the army is full: %d" % (a.regiments as Array).size())
 	m.focus_node((home + 1) % c.map().nodes.size())
 	await tree.process_frame
 	check.call("another place focused")
-	T.ok(not (m._next.get_parent() as Control).get_global_rect().intersects(scroll.get_global_rect()), "next line clear of list")
 	m.free()
 
 
 ## The number on an army is how many armies the viewer sees on that cell, shown only when more than one (never its men).
+## The armies-on-cell number labels of an army node (not the men shield's "Men" label).
+func _count_labels(n: Node3D) -> Array:
+	return n.find_children("*", "Label3D", true, false).filter(func(l: Node) -> bool: return l.name != "Men")
+
+
 func test_army_number_counts_armies_on_cell() -> void:
 	var c := Campaign.create(1)
 	var m := _map(c)
@@ -479,13 +459,36 @@ func test_army_number_counts_armies_on_cell() -> void:
 	T.ok(lone != null, "the own army is drawn")
 	if lone == null:
 		return
-	T.eq(lone.find_children("*", "Label3D", true, false).size(), 0, "one army on its cell: no number")
+	T.eq(_count_labels(lone).size(), 0, "one army on its cell: no number")
 	var twin: Dictionary = own.duplicate(true)
 	twin.id = c.state.next_army_id
 	c.state.next_army_id += 1
 	c.state.armies.append(twin) # a second army on the same cell
 	m.refresh()
-	var labels := (m._view.army_node(own.id) as Node3D).find_children("*", "Label3D", true, false)
+	var labels := _count_labels(m._view.army_node(own.id))
 	T.eq(labels.size(), 1, "two armies on the cell: a number")
 	if labels.size() == 1:
 		T.eq((labels[0] as Label3D).text, "2", "the number is the armies there")
+
+
+## Review fix: the minimap shows no ground the viewer has never seen (the same fog as the 3D map), dims ground seen
+## before but out of sight now, and shows ground in sight at full colour.
+func test_minimap_ground_keeps_the_fog() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	var v := m.viewer()
+	var img: Image = m._minimap_ground()
+	var seen: PackedByteArray = c.state.seen[v]
+	var sight := c.in_sight(v)
+	var unseen := 0
+	var lit := 0
+	for i in seen.size():
+		var cell := Vector2i(i % c.grid.size.x, i / c.grid.size.x)
+		var col := img.get_pixelv(cell)
+		if seen[i] == 0:
+			unseen += 1
+			T.ok(col.is_equal_approx(MapScreen.UNKNOWN_GROUND), "never-seen cell %s is unknown" % cell)
+		elif sight[i] != 0:
+			lit += 1
+			T.ok(not col.is_equal_approx(MapScreen.UNKNOWN_GROUND), "a cell in sight shows its ground")
+	T.ok(unseen > 0 and lit > 0, "the start has seen and unseen cells: %d unseen, %d in sight" % [unseen, lit])

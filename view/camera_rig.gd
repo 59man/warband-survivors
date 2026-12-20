@@ -76,5 +76,17 @@ func ground_point(screen_pos: Vector2, height := 0.0) -> Vector2:
 	return Vector2(hit.x, hit.z)
 
 
+## The four corners of the viewport on the ground (top-left, top-right, bottom-right, bottom-left, sim points): the
+## camera's view box for the minimap.
+func view_corners() -> PackedVector2Array:
+	var s := camera.get_viewport().get_visible_rect().size
+	var corners := PackedVector2Array()
+	corners.append(ground_point(Vector2.ZERO))
+	corners.append(ground_point(Vector2(s.x, 0.0)))
+	corners.append(ground_point(s))
+	corners.append(ground_point(Vector2(0.0, s.y)))
+	return corners
+
+
 func centre_point() -> Vector2:
 	return ground_point(camera.get_viewport().get_visible_rect().size / 2.0)

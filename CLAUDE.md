@@ -50,6 +50,7 @@ and `docs/design.md` (the approved design) when a task needs the why.
 - Building pictures for the town screen (ink lines, light wash, transparent, 512 px; each building at levels 0 to last):
   `blender -b -P tools/blender/buildings.py -- [--only keep,wall] [--samples N]` writes `assets/ui/buildings/<key>_<level>.png`
   (about 8 s for all 16; contact sheet: `montage` them, see `docs/plans/phase-a-notes.md` Task 9).
+- Unit pictures for the cards (`assets/ui/portraits/<key>.png`, 256 px, from the models): `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tools/make_portraits.gd [-- --only=a,b]`, then `godot --headless --path . --import`.
 - Unit models: `blender -b -P tools/blender/units.py -- [--only key1,key2] [--samples N] [--no-render]` writes
   `assets/models/<key>.glb` and the single-surface `<key>_ss.glb` the game draws. Look at one: `tools/view_model.sh <key>`.
 - GDScript language server for Claude Code: `tools/godot-lsp.sh` (headless editor on port 6005, about 0.65 GB RAM),
@@ -153,6 +154,7 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   band banners (`set_banners`: one billboard per band from `BattleSim.band_banners`, troop icon on the side colour,
   amber / red / gold frame; selected bands show gold there, only the Captain keeps a ring), light, effects, ground height incl. wall-tops, spell rings from `spell` events (`_show_spell`, the target's banner flashes)), `camera_rig.gd`,
   `city_view.gd` (the town from the kit), `battle_audio.gd`.
+- Phase 9 Part 1 UI (`docs/plans/phase-9-ui.md`, design `phase-9-ui-design.md`): `game/options_screen.gd` (Display rows; `Settings.apply(window)`, `Settings.file` the settings path, tests point it at a scratch file), `ui/minimap.gd` (`Minimap`: round, drawn from data, `set_world` / `set_ground` / `set_marks` / `set_view`, `jump`; campaign and battle), `ui/hero_card.gd` (`HeroCard`: campaign bottom-left hero, or the battle Captain card with abilities), `ui/army_panel.gd` (`ArmyPanel`: the campaign bottom panel, orders through `action`), `ui/tips.gd` (`Tips.show(parent, key, near)`: one first-time tip at a time, `Settings.tips` / `seen_tips`; the test runner turns tips off), unit pictures `UnitCard.portrait_of(key)` on every card.
 - `ui/`: `battle_hud.gd` (selection, deploy panel and hint, help pages `help_pages()` built from the control tables
   `help_tables()`), `top_bar.gd` (`TopBar`, the battle top bar: sides, balance, time, Captain, his ability, siege line), `command_bar.gd` (the battle
   command bar: unit cards per control group, order and formation plates and the Captain's ability plate from his `abilities`; `Battle.run_order` is the one order path),

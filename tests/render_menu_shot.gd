@@ -1,6 +1,6 @@
 extends SceneTree
 ## Dev picture of a menu scene, not a test. Run on a virtual display (never on the desktop):
-## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_menu_shot.gd -- --out=build/shots/menu.png [--scene=main_menu|quick_battle] [--focus=<n>]
+## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_menu_shot.gd -- --out=build/shots/menu.png [--scene=main_menu|quick_battle|options] [--focus=<n>]
 ## --focus=N (quick battle): focuses the N-th button, so the side panel shows that preset's text.
 ## army_builder: [--faction0=<key>] [--faction1=<key>] [--ground=plain|hills|forest|marsh|river|siege] [--budget=<gold>]
 ## [--hover=<unit key>] shows that card's info line on the left side, [--spend=<share>] buys every troop type in turn until that share of each side's gold is spent; in a siege
@@ -21,7 +21,7 @@ func _initialize() -> void:
 			focus = int(a.get_slice("=", 1))
 		elif a.begins_with("--"):
 			opt[a.get_slice("=", 0).trim_prefix("--")] = a.get_slice("=", 1)
-	var m: Node = load("res://game/%s.tscn" % scene).instantiate()
+	var m: Node = OptionsScreen.new() if scene == "options" else load("res://game/%s.tscn" % scene).instantiate()
 	root.add_child(m)
 	for i in 3:
 		await process_frame

@@ -1,7 +1,7 @@
 extends RefCounted
-## Phase E Task 9: the regiment card bar (layout B), the help, the end panel cards and the health bar of the stat card.
-## The battle cases are built the way the game builds them: Presets.make for the armies, the sim's own _die and
-## _set_morale for the damage, Battle._slow_tick for the refresh, BattleHud.show_result with the sim's result().
+## Task 6: the one regiment card bar (no class boxes, group badges, waiting strip at the end).
+## The battle is built the way the game does: Presets.make, Battle.start, BattleHud.cards(). The bar layout is tested
+## directly against CommandBar.layout with 20 regiments and 4 waiting at 1280 wide.
 
 var tree: SceneTree
 var vp: SubViewport
@@ -30,7 +30,14 @@ func start(preset := "skirmish") -> Battle:
 	return b
 
 
-## The first band of the person's side with at least `n` living men: its id.
+func living(b: Battle, band: int) -> Array[SimUnit]:
+	var out: Array[SimUnit] = []
+	for u in b.sim.units:
+		if u.side == b.human and u.band == band and not u.dead:
+			out.append(u)
+	return out
+
+
 func band_with(b: Battle, n: int) -> int:
 	var men := { }
 	for u in b.sim.units:
@@ -42,110 +49,46 @@ func band_with(b: Battle, n: int) -> int:
 	return -1
 
 
-func living(b: Battle, band: int) -> Array[SimUnit]:
-	var out: Array[SimUnit] = []
-	for u in b.sim.units:
-		if u.side == b.human and u.band == band and not u.dead:
-			out.append(u)
-	return out
-
-
-func test_layout_one_row() -> void:
-	var cards: Array[Dictionary] = []
-	for i in 1:
-		cards.append({box = "hero"})
-	for i in 4:
-		cards.append({box = "inf"})
-	for i in 3:
-		cards.append({box = "rng"})
-	for i in 2:
-		cards.append({box = "cav"})
-	var out := CommandBar.layout(cards, 1280.0)
-	T.eq(out.size(), 10, "one result per card")
-	for r: Dictionary in out:
-		T.eq(r.w, CommandBar.CARD_W, "full card width")
-		T.eq(r.h, CommandBar.CARD_H, "full card height")
-		T.eq(r.y, CommandBar.BOX_PAD, "one row, at the top pad")
-	for i in range(1, out.size()):
-		T.ok(out[i].x > out[i - 1].x, "cards laid left to right")
-	T.ok(out[0].x >= 0.0, "the first card is on screen")
-	T.ok(out[-1].x + out[-1].w <= 1280.0, "the last card is on screen")
-	var gap: float = out[5].x - (out[4].x + out[4].w) # last inf (index 4) to first rng (index 5)
-	T.ok(gap > CommandBar.CARD_GAP, "a box gap between classes")
-
-
-func test_layout_wraps_big_army() -> void:
-	var cards: Array[Dictionary] = []
-	for i in 1:
-		cards.append({box = "hero"})
-	for i in 10:
-		cards.append({box = "inf"})
-	for i in 8:
-		cards.append({box = "rng"})
-	for i in 5:
-		cards.append({box = "cav"})
-	var out := CommandBar.layout(cards, 1280.0)
-	T.eq(out.size(), 24, "one result per card")
-	var max_y := 0.0
-	for r: Dictionary in out:
-		T.eq(r.w, CommandBar.SMALL_W, "small card width")
-		T.ok(r.x >= 0.0 and r.x + r.w <= 1280.0, "the card is on screen")
-		T.ok(
-			r.y + r.h <= 3.0 * (CommandBar.SMALL_H + CommandBar.CARD_GAP) + CommandBar.BOX_PAD,
-			"at most three rows",
-		)
-		max_y = maxf(max_y, r.y)
-	T.ok(max_y > CommandBar.BOX_PAD, "more than one row")
-	for i in out.size():
-		for j in range(i + 1, out.size()):
-			var a: Dictionary = out[i]
-			var b: Dictionary = out[j]
-			T.ok(
-				not Rect2(a.x, a.y, a.w, a.h).intersects(Rect2(b.x, b.y, b.w, b.h)),
-				"cards do not overlap",
-			)
-
-
-func test_layout_empty() -> void:
-	var cards: Array[Dictionary] = []
-	T.eq(CommandBar.layout(cards, 1280.0).size(), 0, "no cards, no layout")
-
-
-func test_card_shows_men_and_morale() -> void:
-	var c := UnitCard.new()
-	vp.add_child(c)
-	c.set_troop("sword", 60, 0.7, 0, Color.RED)
-	c.set_regiment(41, 60, 0.4, 1)
-	T.eq(c.count_text(), "41/60", "a regiment card says men over full")
-	T.ok(is_equal_approx(c.morale_share(), 0.4), "and holds its morale share")
-	T.eq(c.border_colour(), UnitCard.AMBER, "wavering: amber")
-	# the same through the game: cut a regiment down, shake it, break it
+## No class boxes, no headings: one flat card per regiment in army order, each with a group field (0 = none).
+func test_cards_are_flat_in_army_order_with_a_group_field() -> void:
 	var b := start()
-	var band := band_with(b, 10)
+	b._slow_tick()
+	var cards := b.hud.cards()
+	T.ok(cards.size() > 0, "the person's side has regiments")
+	var last := -1
+	for c: Dictionary in cards:
+		T.ok(c.has("band") and c.has("key") and c.has("icon") and c.has("men")
+			and c.has("full") and c.has("morale") and c.has("state")
+			and c.has("selected") and c.has("name") and c.has("group"), "card has every field: " + str(c))
+		T.ok(c.group == 0 or (c.group >= 1 and c.group <= Controls.GROUP_SLOTS), "group is 0 or a slot: " + str(c.group))
+		T.ok(c.band > last, "army order, bands ascending")
+		last = c.band
+		T.ok(c.men <= c.full and c.men > 0, "men over full, at least one man")
+		T.ok(c.morale >= 0.0 and c.morale <= 1.0, "morale 0..1")
+		T.ok(c.state >= 0 and c.state <= 2, "state 0 steady / 1 wavering / 2 routing")
+
+
+## A regiment in saved group 3 shows badge "3" on its card.
+func test_a_group_three_card_shows_badge_three() -> void:
+	var b := start("skirmish")
+	b.select_group("inf")
+	b.save_group(3)
+	b._slow_tick()
+	var band := band_with(b, 5)
 	T.ok(band >= 0, "the person's side has a regiment")
-	var full: int = b.sim.sides[b.human].bands[band].men0
-	for i in 5:
-		var u := living(b, band)[0]
-		u.hp = 0.0
-		b.sim._die(u)
-	var bd: Dictionary = b.sim.sides[b.human].bands[band]
-	b.sim._set_morale(b.human, band, bd.max_morale * 0.2)
-	b._slow_tick()
 	var card := b.hud.bar.regiment_card(band)
-	T.ok(card != null and card.is_visible_in_tree(), "the regiment has a card")
-	T.eq(card.count_text(), "%d/%d" % [full - 5, full], "men over the men it started with")
-	T.ok(is_equal_approx(card.morale_share(), 0.2), "its morale")
-	T.eq(card.border_colour(), UnitCard.AMBER, "wavering below the waver line")
-	b.sim._set_morale(b.human, band, 0.0)
-	b._slow_tick()
-	T.eq(card.border_colour(), UnitCard.RED, "a broken regiment is red")
+	T.ok(card != null, "the regiment has a card")
+	T.eq(card.group_number, 3, "badge 3 on a group-3 card: " + str(card.group_number))
 
 
+## Clicking a card selects that regiment, as today.
 func test_card_click_selects_the_regiment() -> void:
 	var b := start()
 	var band := band_with(b, 10)
+	T.ok(band >= 0, "the person's side has a regiment")
 	b._slow_tick()
 	var card := b.hud.bar.regiment_card(band)
+	T.ok(card != null, "the regiment has a card")
 	card.pressed.emit()
 	var ids: Array[int] = []
 	for u in living(b, band):
@@ -155,43 +98,82 @@ func test_card_click_selects_the_regiment() -> void:
 	T.ok(card.selected, "and its card shows gold")
 
 
-func test_boxes_have_a_heading_with_the_group_number_and_the_rest_are_ungrouped() -> void:
-	var b := start()
-	b._slow_tick()
-	T.eq(b.hud.bar.head(0).text, "Ungrouped", "a new battle: every card is Ungrouped")
-	for slot in range(1, Controls.GROUP_SLOTS + 1):
-		T.ok(not b.hud.bar.head(slot).visible, "no group %d box yet" % slot)
-	b.select_group("inf") # Ctrl + 2 saves the infantry as group 2: its box is numbered, the others stay Ungrouped
-	b.save_group(2)
-	b._slow_tick()
-	T.ok(b.hud.bar.head(2).visible and b.hud.bar.head(2).text.begins_with("2"), "the heading of box 2 begins with its number: %s" % b.hud.bar.head(2).text)
-	T.ok(not b.hud.bar.head(1).visible, "a group nobody made has no box")
+## Cards shrink to 70 % then wrap to a second row, and never overlap.
+func test_layout_shrinks_and_wraps() -> void:
+	var cards: Array[Dictionary] = []
+	for i in 20:
+		cards.append({})
+	var out := CommandBar.layout(cards, 1280.0)
+	T.eq(out.size(), 20, "one result per card")
+	var small := 0
+	for r: Rect2 in out:
+		if r.size.x < CommandBar.CARD_W:
+			small += 1
+		T.ok(r.position.x >= 0.0 and r.position.x + r.size.x <= 1280.0, "the card is on screen")
+		T.ok(r.size.y == CommandBar.CARD_H or r.size.y == CommandBar.SMALL_H, "full or shrunken height")
+	T.ok(small > 0, "cards shrank to 70 %")
+	for i in out.size():
+		for j in range(i + 1, out.size()):
+			T.ok(not out[i].intersects(out[j]), "cards do not overlap")
 
 
-func test_waiting_cards_and_the_reorder_drag() -> void:
-	var b: Battle = load("res://game/battle.tscn").instantiate()
-	vp.add_child(b)
-	b.start(load("res://tests/test_reinforcements.gd").new().setup(8, 60, 300)) # the creator the cap tests use
-	T.ok(b.deploying, "in deployment")
-	b._slow_tick()
-	var w: Array[Dictionary] = b.sim.waiting(b.human)
-	T.ok(w.size() >= 2, "regiments wait")
-	T.eq(b.hud.bar.waiting_cards().size(), w.size(), "a card for each waiting regiment")
-	var first: int = w[0].id
-	b.hud.bar.drop_waiting(0, w.size() - 1) # what dropping the first card on the last does
-	T.eq(b.sim.waiting(b.human)[w.size() - 1].id, first, "the first now enters last")
-	T.eq(b.hud.bar.waiting_cards().size(), w.size(), "still a card for each")
-	b._deploy_done()
-	b.hud.bar.drop_waiting(0, 1)
-	T.eq(b.sim.waiting(b.human)[0].id, w[1].id, "after Start a drop changes nothing")
+## Review Focus 5: 20 regiments plus 4 waiting at 1280 fit without overlapping the Captain card or the minimap.
+func test_twenty_regiments_plus_four_waiting_fit_1280() -> void:
+	var cards: Array[Dictionary] = []
+	for i in 20:
+		cards.append({band = i, key = "spearman", icon = "spear", men = 40, full = 60, morale = 0.8, state = 0, selected = i == 0, name = "Spearmen", group = 0})
+	var waiting: Array[Dictionary] = []
+	for i in 4:
+		waiting.append({icon = "spear", men = 60, full = 60, name = "Spearmen"})
+	var bar := CommandBar.new()
+	bar.theme = UiTheme.make()
+	bar.colour = Color("#3f5f9e")
+	bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bar.offset_bottom = -CommandBar.MARGIN
+	# reserve the Captain card's end and the minimap's end of the bottom edge, as the battle HUD does
+	bar.reserved_left = BattleHud.CAPTAIN_W + 8.0
+	bar.reserved_right = BattleHud.MINIMAP_W + 8.0
+	vp.add_child(bar)
+	await tree.process_frame
+	bar.refresh(cards, waiting, false)
+	await tree.process_frame
+	var screen := Rect2(0, 0, 1280, 800)
+	var captain := Rect2(0, 800 - CommandBar.MARGIN - BattleHud.CAPTAIN_H, BattleHud.CAPTAIN_W, BattleHud.CAPTAIN_H)
+	var minimap := Rect2(1280 - CommandBar.MARGIN - BattleHud.MINIMAP_W, 800 - CommandBar.MARGIN - BattleHud.MINIMAP_H, BattleHud.MINIMAP_W, BattleHud.MINIMAP_H)
+	var rects: Array[Rect2] = []
+	var n := 0
+	for ch in bar.get_children():
+		_collect_rects(ch, rects)
+	T.eq(rects.size(), 24, "a card for every regiment and every waiting regiment")
+	for r: Rect2 in rects:
+		T.ok(screen.encloses(r), "on screen: " + str(r))
+		T.ok(not r.intersects(captain), "clear of the Captain card: " + str(r))
+		T.ok(not r.intersects(minimap), "clear of the minimap: " + str(r))
+	for i in rects.size():
+		for j in range(i + 1, rects.size()):
+			T.ok(not rects[i].intersects(rects[j]), "no overlap: %s %s" % [rects[i], rects[j]])
 
 
-func test_help_mentions_flank_front() -> void:
-	var t := BattleHud.help_text()
-	for word in ["REGIMENTS", "ranks", "front", "flank", "charge", "rallies", "shattered", "waiting", "card"]:
-		T.ok(t.contains(word), "the help says '%s'" % word)
-	var low := t.to_lower()
-	T.ok(low.contains("facing") and low.contains("side or back"), "the flank rule is by the regiment's facing")
+func _collect_rects(node: Node, out: Array[Rect2]) -> void:
+	for ch in node.get_children():
+		if ch is UnitCard:
+			out.append(ch.get_global_rect())
+		_collect_rects(ch, out)
+
+
+## The waiting strip shows a card for each waiting regiment.
+func test_waiting_strip_shows_each_waiting_regiment() -> void:
+	var waiting: Array[Dictionary] = []
+	for i in 4:
+		waiting.append({icon = "spear", men = 60, full = 60, name = "Spearmen"})
+	var bar := CommandBar.new()
+	bar.theme = UiTheme.make()
+	vp.add_child(bar)
+	await tree.process_frame
+	var empty: Array[Dictionary] = []
+	bar.refresh(empty, waiting, false)
+	await tree.process_frame
+	T.eq(bar.waiting_cards().size(), 4, "a waiting card for each waiting regiment")
 
 
 func test_end_panel_cards() -> void:
@@ -215,7 +197,7 @@ func test_end_panel_cards() -> void:
 		T.eq(cards.size(), keys.size(), "side %d: a card per troop type" % side)
 		for i in mini(cards.size(), keys.size()):
 			var k := keys[i]
-			T.eq(cards[i].kind, GameData.UNITS[k].icon, "the card's icon is its troop's")
+			T.eq(cards[i].ink_icon(), GameData.UNITS[k].icon, "the card's icon is its troop's")
 			T.eq(cards[i].count_text(), str(r.survivors[side].get(k, 0)), "survivors of %s" % k)
 			var lost: int = r.losses[side].get(k, 0)
 			T.eq(cards[i].loss_text(), "-%d" % lost if lost > 0 else "", "losses of %s (no line when none)" % k)

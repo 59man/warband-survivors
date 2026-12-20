@@ -294,7 +294,7 @@ func test_screen_draws_arrows_along_the_path() -> void:
 	T.eq(arrows[0], want, "its points are the path's nodes on the screen")
 
 
-func test_screen_report_opens_and_closes() -> void:
+func test_screen_event_button_for_marching_foe() -> void:
 	var c := _bare()
 	var home: int = c.state.factions[0].home
 	var foe := _foe_marching(c, c.node_cell(home))
@@ -302,39 +302,34 @@ func test_screen_report_opens_and_closes() -> void:
 	var m := MapScreen.new()
 	vp.add_child(m)
 	m.open(c)
-	T.ok(m.report_open(), "the report is open at the start of the turn")
-	T.eq(m.report_lines(), PackedStringArray(c.turn_report(0)), "it lists the report")
-	m.report_close_button().pressed.emit()
-	T.ok(not m.report_open(), "Close closes it")
-	m.open(c)
-	T.ok(not m.report_open(), "and it stays closed for the same turn")
-	c.state.turn += 1
-	m.open(c)
-	T.ok(m.report_open(), "a new turn opens it again")
+	T.ok(c.attack_marks(0).size() > 0, "setup: a foe marches on the viewer")
+	T.ok(m._events.find_child("foe", true, false) != null, "a marching-foe event button appears on the right edge")
 
 
-func test_screen_no_report_without_an_attack() -> void:
+## With no foe marching on the viewer, no event button shows.
+func test_screen_no_event_button_without_an_attack() -> void:
 	var c := _made() # turn 1: no army has a plan yet
 	var m := MapScreen.new()
 	vp.add_child(m)
 	m.open(c)
-	T.ok(not m.report_open(), "nothing marches on you, no panel")
+	T.ok(m._events.find_child("foe", true, false) == null, "no marching foe, no event button")
 	T.eq(m.attack_arrows().size(), 0, "and no arrow")
 
 
-func test_report_panel_inside_the_frame_and_text_readable() -> void:
+## The event buttons sit inside the screen, on the right edge.
+func test_event_button_inside_the_frame() -> void:
 	var c := _bare()
 	var home: int = c.state.factions[0].home
-	var one := _foe_marching(c, c.node_cell(home))
-	var two := _foe_marching(c, c.node_cell(home))
-	_spy(c, c.state.armies[c.army_index(one)].cell) # the viewer sees both foes' cells
-	_spy(c, c.state.armies[c.army_index(two)].cell)
+	var foe := _foe_marching(c, c.node_cell(home))
+	_spy(c, c.state.armies[c.army_index(foe)].cell) # the viewer sees the foe's cell
 	var m := MapScreen.new()
+	m.size = Vector2(1280, 800)
 	vp.add_child(m)
 	m.open(c)
 	await tree.process_frame
-	await tree.process_frame
-	var r := m.report_rect()
-	T.ok(MapScreen.MAP_RECT.encloses(r), "the panel sits inside the map frame: %s" % str(r))
-	for l: Label in m.report_labels():
-		T.ok(l.get_theme_font_size("font_size") >= 18, "text of 18 px or more")
+	var b := m._events.find_child("foe", true, false) as Button
+	T.ok(b != null, "the event button exists")
+	if b != null:
+		var r: Rect2 = b.get_global_rect()
+		T.ok(r.position.x >= 0 and r.position.y >= 0, "the button is on screen: %s" % str(r))
+		T.ok(r.end.x <= 1280.0 and r.end.y <= 800.0, "the button is inside the screen: %s" % str(r))

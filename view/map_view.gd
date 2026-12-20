@@ -46,6 +46,10 @@ const REACH_COLOUR := Color(1.0, 1.0, 1.0, 0.14)
 const TREE_TRUNK := Color("#3a2c1c")
 const TREE_FOLIAGE := Color("#26361f")
 const UNIT_SCALE := 4.0 # unit models are man-sized; on a 10 m cell they are lifted to read
+const FIGURE_SCALE := 3.0 # an army's figure: 0.75 x UNIT_SCALE, standing a bit under a keep (phase 9 UI Task 4)
+const FIGURE_MIN_PX := 40.0 # the figure is scaled up so its height on screen never drops below this
+const SHIELD_OFFSET := Vector2(110.0, 50.0) # texture pixels: the shield stands right of the feet, a fixed screen distance
+const SHIELD_PIXEL := 0.00048 # the men shield and its number: fixed screen size (about 60 px wide)
 const BANNER_POLE := Color("#2a2118")
 const PIN_HEIGHT := 13.0 # metres the army's banner stands
 const PIN_SIZE := 6.0
@@ -93,6 +97,8 @@ var _water_root: Node3D
 var _crossing_root: Node3D
 var _atmo_root: Node3D
 var _army_nodes := { } # id -> Node3D
+var _figures := { } # id -> {node: Node3D (the figure, pin and shield: scaled up when far), height: float (metres)}
+var _figure_view := Transform3D() # the camera the figures were last sized for
 var _camps_root: Node3D
 var _camp_nodes := { } # camp id -> Node3D
 var _camp_mats: Array[ShaderMaterial] = [] # the camps' two fogged materials (dropped from the fog list on a new set)
@@ -201,11 +207,14 @@ func _add_ruin(root: Node3D, cell: Vector2i, size: String) -> void:
 		root.add_child(mi)
 
 
-## Places the armies: {id: int, cell: Vector2i, model: String, colour: Color, count: int, selected: bool}. One unit model
-## and a banner pin each, and the count as a label when it is more than one. Replaces the earlier armies.
+## Places the armies: {id: int, cell: Vector2i, model: String, colour: Color, count: int, selected: bool, men: int
+## (0 = no shield), men_text: String (the shield's text, default the number)}. One figure (the hero's model) with a banner
+## pin and a men shield, the count as a label when it is more than one. Replaces the earlier armies.
 func set_armies(armies: Array[Dictionary]) -> void:
 	_clear_node(_armies_root)
 	_army_nodes.clear()
+	_figures.clear()
+	_figure_view = Transform3D()
 	_army_cells.clear()
 	_armies_root = Node3D.new()
 	_armies_root.name = "Armies"
@@ -220,18 +229,26 @@ func set_armies(armies: Array[Dictionary]) -> void:
 		var centre := grid.centre(cell)
 		var root := Node3D.new()
 		root.position = Vector3(centre.x, ground_height(cell), centre.y)
+		var fig := Node3D.new() # figure, pin and shield: scaled up together when the camera is far
+		fig.name = "Figure"
+		root.add_child(fig)
 		var mesh := _unit_mesh(String(a.get("model", "")))
+		var height := PIN_HEIGHT
 		if mesh != null:
 			var mi := MeshInstance3D.new()
 			mi.mesh = mesh
-			mi.scale = Vector3.ONE * UNIT_SCALE
+			mi.scale = Vector3.ONE * FIGURE_SCALE
 			mi.rotation.y = _cell_rng(cell).randf() * TAU
-			root.add_child(mi)
+			fig.add_child(mi)
+			height = mesh.get_aabb().size.y * FIGURE_SCALE
+		_figures[id] = { node = fig, height = height }
 		if bool(a.get("camp", false)):
 			_add_army_camp(root, cell) # an encamped horde: tents and a totem round its army (phase 8 Part 3 Task 4)
 		var colour: Color = a.get("colour", Color.GRAY)
 		var pin := _banner(colour.lightened(0.15) if a.get("selected", false) else colour, PIN_HEIGHT, PIN_SIZE)
-		root.add_child(pin)
+		fig.add_child(pin)
+		if int(a.get("men", 0)) > 0:
+			root.add_child(_men_shield(String(a.get("men_text", str(int(a.men))))))
 		if int(a.get("count", 0)) > 1:
 			root.add_child(_count_label(int(a.count)))
 		_armies_root.add_child(root)
@@ -1048,6 +1065,104 @@ func _banner(colour: Color, height: float, size: float) -> Node3D:
 	return root
 
 
+## The men shield beside an army's feet: a parchment shield, the men as a number on it. Both keep one size and place on screen
+## (the figure may be scaled up when far; the shield is not its child).
+func _men_shield(text: String) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Shield"
+	var back := Sprite3D.new()
+	back.texture = _shield_texture()
+	back.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	back.no_depth_test = true
+	back.fixed_size = true
+	back.pixel_size = SHIELD_PIXEL
+	back.shaded = false
+	back.offset = SHIELD_OFFSET
+	back.render_priority = 0
+	root.add_child(back)
+	var l := Label3D.new()
+	l.name = "Men"
+	l.text = text
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.fixed_size = true
+	l.pixel_size = SHIELD_PIXEL
+	l.font_size = 52
+	l.modulate = Color("#2a1c10")
+	l.outline_size = 0
+	l.offset = SHIELD_OFFSET
+	l.render_priority = 1
+	root.add_child(l)
+	return root
+
+
+var _shield_tex: ImageTexture
+
+
+## A heater shield, parchment inside, dark ink border; made once.
+func _shield_texture() -> ImageTexture:
+	if _shield_tex != null:
+		return _shield_tex
+	var w := 128
+	var h := 80
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y in h:
+		for x in w:
+			var half := (w * 0.5 - 2.0) * (1.0 if y < h * 0.55 else 1.0 - (y - h * 0.55) / (h * 0.45 + 1.0))
+			var dx := absf(x + 0.5 - w * 0.5)
+			if y < 2 or dx > half:
+				continue
+			var edge := dx > half - 4.0 or y < 6 or y > h - 3 or half - dx < 4.0
+			img.set_pixel(x, y, Color("#2a1c10") if edge else Color("#e4d6b0"))
+	_shield_tex = ImageTexture.create_from_image(img)
+	return _shield_tex
+
+
+## Scales each figure up so it stands at least FIGURE_MIN_PX tall on screen (never below its own size). Run each frame
+## the camera moves; the tests call it directly.
+func update_figures() -> void:
+	var cam := _camera()
+	if cam == null or _figures.is_empty():
+		return
+	if cam.global_transform == _figure_view:
+		return
+	_figure_view = cam.global_transform
+	for id: int in _figures:
+		var f: Dictionary = _figures[id]
+		var fig: Node3D = f.node
+		var root := fig.get_parent() as Node3D
+		fig.scale = Vector3.ONE
+		var px := _projected_px(cam, root.global_position, float(f.height))
+		fig.scale = Vector3.ONE * (maxf(1.0, FIGURE_MIN_PX / px) if px > 0.01 else 1.0)
+
+
+func _projected_px(cam: Camera3D, base: Vector3, height: float) -> float:
+	if cam.is_position_behind(base):
+		return 0.0
+	return absf(cam.unproject_position(base).y - cam.unproject_position(base + Vector3.UP * height).y)
+
+
+## The height in screen pixels an army's figure shows at now (0 when there is none or it is behind the camera).
+func figure_px(id: int) -> float:
+	var cam := _camera()
+	if cam == null or not _figures.has(id):
+		return 0.0
+	var f: Dictionary = _figures[id]
+	var fig: Node3D = f.node
+	return _projected_px(cam, (fig.get_parent() as Node3D).global_position, float(f.height) * fig.scale.y)
+
+
+func _process(_delta: float) -> void:
+	update_figures()
+
+
+## Where a town's plate hangs: above its keep's banner (a point in the map's 3D space), for the town of `city`.
+func town_top(city: int, size: String) -> Vector3:
+	var cell: Vector2i = _town_cells.get(city, Vector2i(-1, -1))
+	var centre := grid.centre(cell)
+	return Vector3(centre.x, ground_height(cell) + float(BANNER_HEIGHT.get(size, 22.0)) + 3.0, centre.y)
+
+
 func _count_label(count: int) -> Label3D:
 	var l := Label3D.new()
 	l.text = str(count)
@@ -1232,6 +1347,7 @@ func _clear() -> void:
 	_crossing_root = null
 	_atmo_root = null
 	_army_nodes.clear()
+	_figures.clear()
 	_army_cells.clear()
 	_town_cells.clear()
 	_fog_materials.clear()

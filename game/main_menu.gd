@@ -1,8 +1,9 @@
 class_name MainMenu
 extends Control
 ## Main scene: New campaign (opens NewCampaign), Continue (newest loadable save, hidden without one), Load (the saves; one that cannot be
-## loaded shows why and the menu stays), Quick battle, Battle size (left / right or A steps through
-## GameData.BATTLE_SIZES, kept in Settings), Quit. Focus with the D-pad and A, arrows and Enter, or the mouse.
+## loaded shows why and the menu stays), Quick battle, Options (OptionsScreen: display, tips and the battle size, kept in
+## Settings), Quit. Focus with the D-pad and A, arrows and Enter, or the mouse. The first start applies the saved display
+## settings to the window (not on a dev run with `--` arguments).
 ## Dev aid: `-- --campaign-shot=<prefix>` starts a new campaign at once (see CampaignScene); `-- --preset=...` and
 ## `-- --shot=...` go straight to the quick battle, which starts it (not together with `--campaign-shot`, which then
 ## fights its own siege).
@@ -13,7 +14,9 @@ const NEW_SCENE := "res://game/new_campaign.tscn"
 const BUTTON := Vector2(460, 52)
 
 var save_dir := SaveGame.DIR
-var settings_path := "user://settings.cfg"
+var settings_path := "" # "" = Settings.file (user://settings.cfg; the test runner points it elsewhere)
+var _centre: CenterContainer
+var _options: OptionsScreen
 var _main: VBoxContainer
 var _slots: VBoxContainer
 var _title: Label
@@ -25,14 +28,16 @@ var _slot_buttons := { }
 func _ready() -> void:
 	Controls.ensure()
 	Settings.load_settings(settings_path)
+	if OS.get_cmdline_user_args().is_empty():
+		Settings.apply(get_window())
 	theme = UiTheme.make()
 	UiTheme.backdrop(self)
-	var centre := CenterContainer.new()
-	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(centre)
+	_centre = CenterContainer.new()
+	_centre.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_centre)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
-	centre.add_child(col)
+	_centre.add_child(col)
 	_title = UiTheme.label(col, GameData.TITLE, 56, UiTheme.GOLD)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var panel := PanelContainer.new()
@@ -55,12 +60,8 @@ func _ready() -> void:
 	_add("continue", "Continue", _continue)
 	_add("load", "Load", _open_load)
 	_add("quick", "Quick battle", change_scene.bind(QUICK_SCENE))
-	_add("size", "", _step_size.bind(1))
+	_add("options", "Options", _open_options)
 	_add("quit", "Quit", get_tree().quit)
-	_buttons.size.focus_neighbor_left = _buttons.size.get_path() # left / right change the size, not the focus
-	_buttons.size.focus_neighbor_right = _buttons.size.get_path()
-	_buttons.size.gui_input.connect(_size_input)
-	_show_size()
 	_buttons.continue.visible = _newest_slot() != ""
 	_buttons.new.grab_focus()
 	var args := OS.get_cmdline_user_args()
@@ -189,27 +190,16 @@ func _close_load() -> void:
 	_buttons.load.grab_focus()
 
 
-func _show_size() -> void:
-	_buttons.size.text = "Battle size x%s" % str(Settings.battle_size)
+func _open_options() -> void:
+	_options = OptionsScreen.new()
+	_options.settings_path = settings_path
+	_options.closed.connect(_close_options)
+	_centre.visible = false
+	add_child(_options)
 
 
-## Steps through GameData.BATTLE_SIZES, wrapping, and keeps the choice.
-func _step_size(dir: int) -> void:
-	var sizes := GameData.BATTLE_SIZES
-	var i := 0
-	for k in sizes.size():
-		if is_equal_approx(sizes[k], Settings.battle_size):
-			i = k
-	Settings.battle_size = sizes[posmod(i + dir, sizes.size())]
-	Settings.save_settings(settings_path)
-	_show_size()
-
-
-func _size_input(e: InputEvent) -> void:
-	if e.is_action_pressed(&"ui_left"):
-		_step_size(-1)
-	elif e.is_action_pressed(&"ui_right"):
-		_step_size(1)
-	else:
-		return
-	_buttons.size.accept_event()
+func _close_options() -> void:
+	_options.queue_free()
+	_options = null
+	_centre.visible = true
+	_buttons.options.grab_focus()

@@ -1,0 +1,189 @@
+extends RefCounted
+## Display settings (phase 9 UI Task 1): first-start defaults, the saved round trip, the interface size from the screen
+## height and the fall-back to the native size when a saved monitor or resolution is gone (Steam Deck, unplugged screen).
+
+const PATH := "user://test_settings.cfg"
+
+var tree: SceneTree
+var vp: SubViewport
+var _saved_size := 1.0
+
+
+func needs_tree() -> bool:
+	return true
+
+
+func setup() -> void:
+	vp = SubViewport.new()
+	vp.size = Vector2i(1280, 800)
+	tree.root.add_child(vp)
+	_saved_size = Settings.battle_size
+
+
+func teardown() -> void:
+	vp.free()
+	DirAccess.remove_absolute(PATH)
+	Settings.reset_display()
+	Settings.battle_size = _saved_size
+
+
+func _options() -> OptionsScreen:
+	var o := OptionsScreen.new()
+	o.settings_path = PATH
+	vp.add_child(o)
+	return o
+
+
+func test_defaults_on_first_start() -> void:
+	DirAccess.remove_absolute(PATH)
+	Settings.reset_display()
+	Settings.load_settings(PATH)
+	T.eq(Settings.window_mode, DisplayServer.WINDOW_MODE_FULLSCREEN, "borderless fullscreen")
+	T.eq(Settings.resolution, Vector2i.ZERO, "native resolution")
+	T.eq(Settings.monitor, 0, "first monitor")
+	T.eq(Settings.max_fps, 0, "monitor rate")
+	T.near(Settings.ui_scale, 0.0, 0.0001, "interface size automatic")
+	T.near(Settings.render_scale, 1.0, 0.0001, "full 3D sharpness")
+	T.ok(Settings.vsync, "v-sync on")
+	T.ok(Settings.tips, "tips on")
+	T.ok(Settings.hover_names, "hover names on")
+	T.eq(Settings.seen_tips.size(), 0, "no tip seen")
+
+
+func test_round_trip() -> void:
+	Settings.battle_size = 2.0
+	Settings.window_mode = DisplayServer.WINDOW_MODE_WINDOWED
+	Settings.resolution = Vector2i(1600, 900)
+	Settings.monitor = 1
+	Settings.max_fps = 60
+	Settings.ui_scale = 1.25
+	Settings.render_scale = 0.75
+	Settings.vsync = false
+	Settings.tips = false
+	Settings.hover_names = false
+	Settings.seen_tips = PackedStringArray(["a", "b"])
+	Settings.save_settings(PATH)
+	Settings.reset_display()
+	Settings.battle_size = GameData.BATTLE_SIZE_DEFAULT
+	Settings.load_settings(PATH)
+	T.near(Settings.battle_size, 2.0, 0.001, "battle size")
+	T.eq(Settings.window_mode, DisplayServer.WINDOW_MODE_WINDOWED, "mode")
+	T.eq(Settings.resolution, Vector2i(1600, 900), "resolution")
+	T.eq(Settings.monitor, 1, "monitor")
+	T.eq(Settings.max_fps, 60, "frame limit")
+	T.near(Settings.ui_scale, 1.25, 0.0001, "interface size")
+	T.near(Settings.render_scale, 0.75, 0.0001, "3D sharpness")
+	T.ok(not Settings.vsync, "v-sync")
+	T.ok(not Settings.tips, "tips")
+	T.ok(not Settings.hover_names, "hover names")
+	T.eq(Settings.seen_tips, PackedStringArray(["a", "b"]), "seen tips")
+	Settings.battle_size = GameData.BATTLE_SIZE_DEFAULT
+
+
+func test_auto_ui_scale() -> void:
+	T.near(Settings.auto_ui_scale(Vector2i(1280, 800)), 1.0, 0.0001, "800 high")
+	T.near(Settings.auto_ui_scale(Vector2i(1920, 1080)), 1.35, 0.0001, "1080 high")
+	T.near(Settings.auto_ui_scale(Vector2i(2560, 1440)), 1.8, 0.0001, "1440 high")
+	T.near(Settings.auto_ui_scale(Vector2i(1024, 600)), 1.0, 0.0001, "smaller than the base stays 1")
+	T.near(Settings.auto_ui_scale(Vector2i(7680, 4320)), 2.5, 0.0001, "capped")
+
+
+func test_missing_monitor_falls_back() -> void:
+	var screen := Vector2i(1280, 800)
+	Settings.monitor = 7
+	Settings.resolution = Vector2i(9999, 9999)
+	T.eq(Settings.effective_resolution(screen, 1), screen, "monitor and size both gone: the native size of screen 0")
+	Settings.monitor = 0
+	T.eq(Settings.effective_resolution(screen, 1), screen, "a size larger than the screen: native")
+	Settings.resolution = Vector2i(1024, 600)
+	T.eq(Settings.effective_resolution(screen, 1), Vector2i(1024, 600), "a size that fits is kept")
+	Settings.resolution = Vector2i.ZERO
+	T.eq(Settings.effective_resolution(screen, 1), screen, "(0, 0) is native")
+	Settings.monitor = 1
+	Settings.resolution = Vector2i(1024, 600)
+	T.eq(Settings.effective_monitor(2), 1, "a monitor that exists is kept")
+	T.eq(Settings.effective_monitor(1), 0, "a monitor that is gone: screen 0")
+
+
+func test_battle_size_still_loads() -> void:
+	var cf := ConfigFile.new()
+	cf.set_value("game", "battle_size", 1.5)
+	cf.save(PATH)
+	Settings.reset_display()
+	Settings.battle_size = GameData.BATTLE_SIZE_DEFAULT
+	Settings.load_settings(PATH)
+	T.near(Settings.battle_size, 1.5, 0.001, "battle size from an old file")
+	T.eq(Settings.window_mode, DisplayServer.WINDOW_MODE_FULLSCREEN, "display fields default")
+	T.eq(Settings.resolution, Vector2i.ZERO, "resolution default")
+	Settings.battle_size = GameData.BATTLE_SIZE_DEFAULT
+
+
+func test_content_factor_is_what_the_stretch_does_not_give() -> void:
+	T.near(Settings.content_factor(0.0, Vector2i(1920, 1080)), 1.0, 0.0001, "auto at 1080 is the stretch alone")
+	T.near(Settings.content_factor(0.0, Vector2i(1280, 800)), 1.0, 0.0001, "auto at the base size")
+	T.near(Settings.content_factor(2.7, Vector2i(1920, 1080)), 2.0, 0.0001, "twice the stretch")
+	T.near(Settings.content_factor(1.0, Vector2i(2560, 1440)), 1.0 / 1.8, 0.0001, "smaller than the stretch")
+
+
+func test_options_screen_apply_saves_and_sets_settings() -> void:
+	DirAccess.remove_absolute(PATH)
+	Settings.reset_display()
+	var o := _options()
+	var tips := o.control("tips") as CheckBox
+	var fps := o.control("fps") as OptionButton
+	var size := o.control("size") as OptionButton
+	T.ok(tips.button_pressed, "tips on at first")
+	tips.button_pressed = false
+	fps.select(2) # 60
+	size.select(size.item_count - 1)
+	o.apply()
+	T.ok(not Settings.tips, "tips off")
+	T.eq(Settings.max_fps, 60, "frame limit")
+	T.near(Settings.battle_size, GameData.BATTLE_SIZES[GameData.BATTLE_SIZES.size() - 1], 0.001, "battle size")
+	T.ok(not o.keep_visible(), "no question for a change that cannot lock the screen")
+	var cf := ConfigFile.new()
+	cf.load(PATH)
+	T.ok(not bool(cf.get_value("game", "tips", true)), "saved")
+	T.eq(int(cf.get_value("display", "max_fps", -1)), 60, "saved frame limit")
+
+
+func test_mode_change_asks_and_goes_back_when_nobody_answers() -> void:
+	DirAccess.remove_absolute(PATH)
+	Settings.reset_display()
+	var o := _options()
+	var mode := o.control("screen") as OptionButton
+	mode.select(2) # windowed
+	o.apply()
+	T.ok(o.keep_visible(), "Keep this resolution? is asked")
+	T.eq(Settings.window_mode, DisplayServer.WINDOW_MODE_WINDOWED, "the new mode is on")
+	T.ok(not FileAccess.file_exists(PATH), "nothing saved until Keep")
+	for i in OptionsScreen.KEEP_SECONDS - 1:
+		o._tick()
+	T.ok(o.keep_visible(), "still asking one second before the end")
+	o._tick()
+	T.ok(not o.keep_visible(), "the bar is gone")
+	T.eq(Settings.window_mode, DisplayServer.WINDOW_MODE_FULLSCREEN, "the old mode is back")
+
+
+func test_keep_saves_the_new_mode() -> void:
+	DirAccess.remove_absolute(PATH)
+	Settings.reset_display()
+	var o := _options()
+	(o.control("screen") as OptionButton).select(2)
+	o.apply()
+	o.keep()
+	T.ok(not o.keep_visible(), "answered")
+	var cf := ConfigFile.new()
+	cf.load(PATH)
+	T.eq(int(cf.get_value("display", "window_mode", -1)), DisplayServer.WINDOW_MODE_WINDOWED, "saved")
+
+
+func test_back_closes_without_applying() -> void:
+	Settings.reset_display()
+	var o := _options()
+	var n := [0]
+	o.closed.connect(func() -> void: n[0] += 1)
+	(o.control("tips") as CheckBox).button_pressed = false
+	o.close()
+	T.eq(n[0], 1, "closed once")
+	T.ok(Settings.tips, "nothing applied")

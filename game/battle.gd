@@ -56,6 +56,8 @@ var audio: BattleAudio
 var mode := "command" # "command" or "captain"
 var paused := false
 var over := false
+## Where battle tips show: top left under the top bar, off the field's middle where clicks go.
+const TIP_AT := Rect2(8, 64, 0, 0)
 var deploying := false # a person is still placing the army: the sim does not step
 var left := false # leave() was called
 var human := -1 # side index of the person playing, -1 = watching
@@ -161,7 +163,6 @@ func start(setup: BattleSetup) -> void:
 	hud = BattleHud.new()
 	add_child(hud)
 	hud.setup(self)
-	hud.bar.group_pressed.connect(_bar_group)
 	hud.bar.regiment_pressed.connect(_bar_regiment)
 	hud.bar.waiting_moved.connect(_bar_waiting)
 	hud.bar.order_pressed.connect(run_order.bind(true)) # Hold from a plate: the pointer is on the plate
@@ -172,7 +173,7 @@ func start(setup: BattleSetup) -> void:
 		mode = "command" # captain mode follows the Captain, who stands still until Start: the camera would be stuck
 		view.show_deploy_zone(sim.deploy_zone(human))
 		hud.deploy_done.connect(_deploy_done)
-		hud.show_deploy()
+		hud.show_deploy() # it shows the deploy tip beside Start
 
 
 func _process(delta: float) -> void:
@@ -364,14 +365,6 @@ func run_order(action: StringName, at_centre := false) -> void:
 					set_shape(k)
 
 
-## A unit card of the command bar: a click selects its control group as the number key does, Shift adds it.
-func _bar_group(slot: int, add: bool) -> void:
-	if add:
-		select_units(slot_ids(slot), true)
-	else:
-		select_slot(slot)
-
-
 ## A regiment card of the command bar: a click selects that regiment, Shift adds it.
 func _bar_regiment(band: int, add: bool) -> void:
 	var ids: Array[int] = []
@@ -414,6 +407,11 @@ func _deploy_done() -> void:
 	_end_right()
 	view.hide_deploy_zone()
 	hud.hide_deploy()
+	if human >= 0: # one tip at a time: the camera first, the orders in a later battle
+		for k: String in ["battle_camera", "battle_orders"]:
+			if not Settings.seen_tips.has(k):
+				Tips.show(hud, k, TIP_AT)
+				break
 
 
 ## Right button (phase E Task 8, Total War): a click on a foe regiment attacks it, on a tower, wall section or the gate
@@ -900,6 +898,7 @@ func _left_button(e: InputEventMouseButton) -> void:
 			if not ids.is_empty():
 				select_units(ids, _drag_add)
 				_double_press(sim.units[ids[0]].band)
+				Tips.show(hud, "battle_select", TIP_AT)
 			elif not _drag_add:
 				select_units([] as Array[int])
 		else:

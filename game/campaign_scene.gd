@@ -53,6 +53,7 @@ var _side_cards: Array[HFlowContainer] = []
 var _balance_row: HBoxContainer
 var _balance: TopBar.Balance
 var _menu: Control
+var _menu_centre: CenterContainer
 var _menu_buttons := { }
 var _menu_msg: Label
 var _pass: Control # the "Pass to <faction>" plate between two people's turns (phase D Task 7)
@@ -430,7 +431,7 @@ func _fill_sides(info: Dictionary, res: Variant) -> void:
 			card.compact = not merged and regs.size() > ROW_CARDS
 			card.mouse_filter = Control.MOUSE_FILTER_PASS
 			card.set_troop(
-				GameData.UNITS[g.key].icon,
+				g.key,
 				g.men - gone,
 				(g.men - gone) / float(g.men),
 				0,
@@ -583,6 +584,19 @@ func close_menu() -> void:
 		flow_a.grab_focus() # the panel under the menu still has the map locked
 	else:
 		map.lock(false)
+
+
+## The Options screen over the game menu (phase 9 UI Task 1); closing it shows the menu again.
+func _open_options() -> void:
+	var o := OptionsScreen.new()
+	o.closed.connect(
+		func() -> void:
+			o.queue_free()
+			_menu_centre.visible = true
+			_menu_buttons.options.grab_focus()
+	)
+	_menu_centre.visible = false
+	_menu.add_child(o)
 
 
 func menu_button(key: String) -> Button:
@@ -745,11 +759,11 @@ func _build_menu() -> void:
 	_menu.theme = UiTheme.make()
 	_menu.visible = false
 	_layer.add_child(_menu)
-	var centre := CenterContainer.new()
-	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_menu.add_child(centre)
+	_menu_centre = CenterContainer.new()
+	_menu_centre.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu.add_child(_menu_centre)
 	var p := PanelContainer.new()
-	centre.add_child(p)
+	_menu_centre.add_child(p)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	p.add_child(box)
@@ -768,6 +782,8 @@ func _build_menu() -> void:
 		_menu_buttons["load" + slot.trim_prefix("slot")] = load_b
 	_menu_buttons.loadauto = UiTheme.button(box, "", Vector2(640, 52))
 	_menu_buttons.loadauto.pressed.connect(_load_from.bind("auto"))
+	_menu_buttons.options = UiTheme.button(box, "Options", Vector2(640, 52))
+	_menu_buttons.options.pressed.connect(_open_options)
 	_menu_buttons.quit = UiTheme.button(box, "Quit to main menu", Vector2(640, 52))
 	_menu_buttons.quit.pressed.connect(_quit_to_menu)
 	_menu_msg = UiTheme.label(box, "", UiTheme.FONT, UiTheme.WARN)

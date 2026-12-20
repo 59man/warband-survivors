@@ -51,9 +51,10 @@ func press(key: Key, ctrl := false) -> void:
 
 
 func shown(b: Battle) -> Array:
+	b.hud.refresh_bar()
 	var out := []
 	for i in range(1, Controls.GROUP_SLOTS + 1):
-		if b.hud.bar.head(i).visible:
+		if b.hud.bar.regiment_cards().any(func(c: UnitCard) -> bool: return c.group_number == i):
 			out.append(i)
 	return out
 
@@ -96,8 +97,7 @@ func test_groups_start_empty_and_the_cards_are_ungrouped() -> void:
 	var b := start({ recruit = 10, hunter = 10, squire = 10, lamp_sister = 4, ram = 2 })
 	T.eq(shown(b), [], "no numbered box in a new battle")
 	T.ok(b.group_slots.is_empty(), "no group at all")
-	T.ok(b.hud.bar.head(0).visible, "every regiment is in the Ungrouped box")
-	T.eq(b.hud.bar.head(0).text, "Ungrouped", "its heading")
+	T.ok(b.hud.bar.regiment_cards().all(func(c: UnitCard) -> bool: return c.group_number == 0), "every regiment is ungrouped")
 
 
 func test_a_class_group_has_no_box_for_a_class_with_no_men() -> void:
@@ -203,7 +203,7 @@ func test_ctrl_number_over_a_default_slot_replaces_it() -> void:
 	press(KEY_5)
 	T.eq(b.selection, ids, "5 selects them")
 	b.hud.refresh_bar()
-	T.eq(shown(b), [1, 2, 5], "the box of 5 shows them")
+	T.eq(shown(b), [2, 5], "the badge 5 sits on them, 1 has no regiment left")
 
 
 func test_split_of_a_saved_group_with_the_captain() -> void:

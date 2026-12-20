@@ -2807,6 +2807,18 @@ func upkeep(faction: int, extra := { }) -> int:
 	return maxi(0, ceili(total - 0.000001))
 
 
+## One army's own upkeep a turn: its regiments at the base rate and its hero (the faction's total adds the
+## over-support cost on top, see upkeep). 0 for a faction whose economy pays no upkeep, apart from the hero.
+func army_upkeep(id: int) -> int:
+	var a: Dictionary = state.armies[army_index(id)]
+	var total := hero_upkeep(a)
+	if CampaignData.economy(faction_kind(a.faction)).get("upkeep", true):
+		var all := Regiments.counts(a.regiments)
+		for k: String in all:
+			total += ceili(all[k] / 10.0) * float(GameData.UNITS[k].get("upkeep", 0.0))
+	return maxi(0, ceili(total - 0.000001))
+
+
 ## Pays the round's upkeep from gold plus income. Short of it, gold goes to 0 and the troops desert (a faction whose
 ## economy has no upkeep never deserts: its troops are the faction's bones, not hired men).
 func _pay(faction: int) -> void:
