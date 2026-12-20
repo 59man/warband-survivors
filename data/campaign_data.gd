@@ -156,7 +156,8 @@ const CAMPS := {
 const CAMP_COLOUR := Color("#8c8c8c") # a camp's neutral grey (BattleSetup side colour)
 ## Most regiments one army holds (phase D Part 2 Task 4): a camp's recruits beyond this are lost, and the winner's pack
 ## drops its lowest item past HERO_PACK (Heroes.wear).
-const ARMY_LIMIT := 8
+const ARMY_LIMIT := 8 # most regiments a camp's recruit may add at once (can_recruit_camp)
+const ARMY_CAP := 20 # most regiments one army holds at all: the army panel's "n / 20" and an exchange target's room
 const CAMP_GOLD_PER_MEN := 1.5 # gold a camp's loot is worth per guard (rolled at map time, x 1 + the hero's `loot`)
 const CAMP_XP_PER_MEN := 1.0 # experience a camp's loot gives per guard
 const LOOT_SHARE := 0.25 # the winner gets this share of the gold value of the loser's losses
