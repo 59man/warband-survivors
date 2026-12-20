@@ -1,5 +1,6 @@
 extends RefCounted
-## Saves kept across versions: version 10 (the state's difficulty, phase 8 Part 1) loads and plays a turn; every save
+## Saves kept across versions: version 11 (the hero record's main / wounded / won / took / story / traits, phase 9 Part 2)
+## and version 10 (the state's difficulty, phase 8 Part 1; its heroes get the defaults) load and play a turn; every save
 ## from before the new map (1 to 7), version 8 (the leader field, before the champion) and version 9 (before the
 ## difficulty) is refused with a plain message and never converted.
 
@@ -13,13 +14,33 @@ func _init() -> void:
 		DirAccess.remove_absolute(TMP.path_join(f))
 
 
-func test_v10_has_a_save_file() -> void:
+func test_v10_and_v11_have_save_files() -> void:
 	T.ok(FileAccess.file_exists(DIR.path_join("v10.save")), "version 10 has a save file")
+	T.ok(FileAccess.file_exists(DIR.path_join("v11.save")), "version 11 has a save file")
 
 
 func test_v10_loads_and_plays_a_turn() -> void:
-	var got := SaveGame.load_slot("v10", DIR)
-	T.eq(got.error, "", "version 10 loads without error")
+	_loads_and_plays("v10")
+
+
+func test_v11_loads_and_plays_a_turn() -> void:
+	_loads_and_plays("v11")
+
+
+func test_v10_heroes_get_the_defaults() -> void:
+	var s: CampaignState = SaveGame.load_slot("v10", DIR).state
+	var first := { }
+	for a: Dictionary in s.armies:
+		T.eq(a.champion.traits, [], "traits default")
+		T.eq(a.champion.wounded, 0, "wounded default")
+		if not first.has(a.faction):
+			first[a.faction] = a.id
+		T.eq(a.champion.main, first[a.faction] == a.id, "the first army of a faction is its main hero")
+
+
+func _loads_and_plays(slot: String) -> void:
+	var got := SaveGame.load_slot(slot, DIR)
+	T.eq(got.error, "", "%s loads without error" % slot)
 	T.ok(got.state != null, "it gives a state")
 	if got.state == null:
 		return

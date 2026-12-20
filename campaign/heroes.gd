@@ -2,7 +2,9 @@ class_name Heroes
 extends RefCounted
 ## Phase D Part 2 Task 1: a hero's record and the numbers its type, skills and gear add up to. Pure helpers over
 ## GameData and CampaignData; campaign/, game/ and ui/ may all use them. The record:
-## {type, name, level, xp, skills: [keys], gear: {slot: item key}, pack: [item keys], pending: int}.
+## {type, name, level, xp, skills: [keys], gear: {slot: item key}, pack: [item keys], pending: int, main: bool (the
+## faction's main hero), wounded: int (turns left), won / took: int (battles won, towns taken), story: int (moments done),
+## traits: [effect dicts] (summed by `effect` like a skill's)}.
 
 ## The effect keys a hero type's `start`, a skill or an item may set (the plan's Global Constraints). Summed by `effect`
 ## except `ability`, which collects the ABILITIES keys the hero gains.
@@ -24,10 +26,16 @@ static func new_record(type: String, name: String) -> Dictionary:
 		gear = { },
 		pack = [],
 		pending = 0,
+		main = false,
+		wounded = 0,
+		won = 0,
+		took = 0,
+		story = 0,
+		traits = [],
 	}
 
 
-## The summed effect of the type's `start`, every picked skill and every worn item. Numeric keys add (army_armour as the
+## The summed effect of the type's `start`, every picked skill, every worn item and every trait. Numeric keys add (army_armour as the
 ## smithy does, the rest fractions on the hero's or his troops' stats); `ability` is the distinct ABILITIES keys the
 ## record grants (an Array, absent when none).
 static func effect(rec: Dictionary) -> Dictionary:
@@ -37,6 +45,8 @@ static func effect(rec: Dictionary) -> Dictionary:
 		_merge(out, GameData.HERO_SKILLS[s].effect)
 	for slot: String in rec.gear:
 		_merge(out, GameData.ITEMS[rec.gear[slot]].effect)
+	for t: Dictionary in rec.get("traits", []):
+		_merge(out, t)
 	return out
 
 

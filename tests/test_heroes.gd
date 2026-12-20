@@ -21,7 +21,7 @@ func _unique(a: Array) -> Array:
 func test_new_record_shape() -> void:
 	T.eq(
 		Heroes.new_record("hero", "Aldric Vane"),
-		{ type = "hero", name = "Aldric Vane", level = 1, xp = 0, skills = [], gear = { }, pack = [], pending = 0 },
+		{ type = "hero", name = "Aldric Vane", level = 1, xp = 0, skills = [], gear = { }, pack = [], pending = 0, main = false, wounded = 0, won = 0, took = 0, story = 0, traits = [] },
 		"a fresh record"
 	)
 

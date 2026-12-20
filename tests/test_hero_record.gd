@@ -289,3 +289,53 @@ func test_save_v8_refused() -> void:
 		"This save is from before the new map and cannot be loaded.",
 		"its plain message",
 	)
+
+
+## Phase 9 Part 2 Task 1: the new record fields, the traits in the effect, and the main hero of each faction.
+func test_new_record_has_the_part_2_fields() -> void:
+	var rec := Heroes.new_record(GameData.FACTIONS.humans.heroes[0], "Aldric")
+	T.eq(rec.main, false, "not a main hero")
+	for k: String in ["wounded", "won", "took", "story"]:
+		T.eq(rec[k], 0, "%s starts at 0" % k)
+	T.eq(rec.traits, [], "no traits")
+
+
+func test_traits_add_to_the_effect() -> void:
+	var rec := Heroes.new_record(GameData.FACTIONS.humans.heroes[0], "Aldric")
+	var before: float = Heroes.effect(rec).get("army_dmg", 0.0)
+	rec.traits = [{ army_dmg = 0.1 }]
+	T.near(Heroes.effect(rec).army_dmg, before + 0.1, 0.0001, "a trait adds to the effect")
+
+
+func test_start_armies_are_main_and_later_ones_are_not() -> void:
+	var c := Campaign.create(1)
+	for a: Dictionary in c.state.armies:
+		T.eq(a.champion.main, true, "a starting army's hero is the main hero")
+	var g := Campaign.from_state(Campaign.generated(7, "small", "humans", 2))
+	for f in g.state.factions.size():
+		var mine := g.state.armies.filter(func(a: Dictionary) -> bool: return a.faction == f)
+		T.eq(mine.size(), 1, "one army a faction at the start")
+		T.eq(mine[0].champion.main, true, "a generated start army is main")
+	c.state.factions[0].gold = 1000
+	var id := c.raise_army(0, "ranger")
+	T.eq(c.state.armies[c.army_index(id)].champion.main, false, "a raised army's hero is not")
+
+
+## A state from version 10 (no new fields): the defaults, and the lowest-id army of each faction is its main hero.
+func test_old_champions_get_the_defaults() -> void:
+	var c := Campaign.create(1)
+	c.state.factions[0].gold = 1000
+	c.raise_army(0, "ranger")
+	var d := c.state.to_dict()
+	for a: Dictionary in d.armies:
+		for k: String in ["main", "wounded", "won", "took", "story", "traits"]:
+			a.champion.erase(k)
+	var back := CampaignState.from_dict(d)
+	var seen := { }
+	for a: Dictionary in back.armies:
+		T.eq(a.champion.traits, [], "traits default")
+		T.eq(a.champion.wounded, 0, "wounded default")
+		T.eq(a.champion.story, 0, "story default")
+		T.eq(a.champion.main, not seen.has(a.faction), "main only the first army of a faction")
+		seen[a.faction] = true
+	T.eq(CampaignState.from_dict(back.to_dict()).to_dict(), back.to_dict(), "a second load changes nothing")

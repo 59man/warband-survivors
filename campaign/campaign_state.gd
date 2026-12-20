@@ -65,7 +65,7 @@ static func create(campaign_seed: int) -> CampaignState:
 	for c: Dictionary in CampaignData.START.cities:
 		s.add_city(c, grid)
 	for a: Dictionary in CampaignData.START.armies:
-		s.add_army(a, grid)
+		s.add_army(a.merged({ main = true }), grid) # the start armies' heroes are their factions' main heroes
 	return s
 
 
@@ -120,6 +120,7 @@ func add_army(a: Dictionary, grid: MapGrid = null) -> void:
 	army.champion = _champion_of(army)
 	army.hero = army.champion.get("type", "")
 	army.erase("name")
+	army.erase("main")
 	army.regiments = new_regiments(army.get("units", { }))
 	army.erase("units")
 	if not army.has("camp"): # a horde faction's army carries its camp (phase 8 Part 3); no other does
@@ -164,7 +165,9 @@ func _champion_of(a: Dictionary) -> Dictionary:
 	if name == "":
 		var names: Array = CampaignData.CAPTAIN_NAMES.get(key, [])
 		name = names[next_army_id % names.size()] if not names.is_empty() else GameData.UNITS[type].name
-	return Heroes.new_record(type, name)
+	var rec := Heroes.new_record(type, name)
+	rec.main = bool(a.get("main", false))
+	return rec
 
 
 ## The neutral camps from a map's `camps` list (phase D Part 2 Task 4): {id, cell, regiments, loot, beaten}, the camps'
@@ -214,13 +217,25 @@ static func from_dict(d: Dictionary) -> CampaignState:
 			(s.get(k) as Array).assign(v.duplicate(true)) # keeps the typed array
 		else:
 			s.set(k, v.duplicate(true) if v is Dictionary else v)
+	var mains := { } # factions that have a main hero already (a version 11 save), else the lowest army id gets it
 	for a in s.armies:
 		var rec: Variant = a.get("champion", { })
 		if not (rec is Dictionary) or rec.is_empty():
 			a.champion = s._champion_of(a)
 			a.hero = a.champion.get("type", "")
+		if a.champion.get("main", false):
+			mains[a.faction] = true
 		if not a.has("camp"): # a save from before the horde: give the army its camp (or none) again
 			a.camp = s._default_camp(int(a.faction))
+	for a in s.armies: # version 10 and older: the part 2 hero fields (phase 9 Part 2 Task 1)
+		var rec: Dictionary = a.champion
+		if rec.is_empty():
+			continue
+		var fresh := Heroes.new_record(rec.type, "")
+		fresh.main = not mains.has(a.faction)
+		if not rec.has("main"):
+			mains[a.faction] = true
+		rec.merge(fresh) # only what is missing: a field already there wins
 	for f: Dictionary in s.factions:
 		f.bones = int(f.get("bones", 0)) # a save from before the Dead's economy (phase 8 Part 2): no bones
 		f.meat = int(f.get("meat", 0)) # a save from before the Beasts' plunder (phase 8 Part 3 Task 2): no meat

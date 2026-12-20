@@ -77,7 +77,7 @@ static func setup(seed: int, size: String, plan: Array[Dictionary], difficulty: 
 		s.factions.append(f)
 		if start.get("town", true): # a horde (the Beasts) holds no town: its army alone (phase 8 Part 3)
 			s.add_city({ node = f.home, owner = faction, size = "town", buildings = start.buildings, garrison = start.garrison }, grid)
-		s.add_army({ faction = faction, node = f.home, units = start.army, hero = entry.get("hero", "") }, grid)
+		s.add_army({ faction = faction, node = f.home, units = start.army, hero = entry.get("hero", ""), main = true }, grid)
 	var near := { } # neutral city index -> cells to the nearest home
 	for node in m.nodes.size():
 		if m.nodes[node].city == "" or node in m.homes:

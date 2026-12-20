@@ -4,8 +4,10 @@ class_name CampaignData
 
 ## Raise when the save format changes. Saves from SAVE_OLDEST on still load (a field added since gets its default in
 ## CampaignState.from_dict); older ones are refused with a plain message.
-const SAVE_VERSION := 10 # 4: armies have a `leader`; 5: cities have `slots` (building places); 6: the state has `map`; 7: armies and garrisons are regiments (phase E); 8: the living map, armies on cells; 9: every army has a `champion` (the leader and the fallen-hero fields are gone); 10: the state has `difficulty` (phase 8 Part 1)
+const SAVE_VERSION := 11 # 4: armies have a `leader`; 5: cities have `slots` (building places); 6: the state has `map`; 7: armies and garrisons are regiments (phase E); 8: the living map, armies on cells; 9: every army has a `champion` (the leader and the fallen-hero fields are gone); 10: the state has `difficulty` (phase 8 Part 1); 11: the hero record has main / wounded / won / took / story / traits (phase 9 Part 2)
 const SAVE_OLDEST := 3
+## The oldest version SaveGame still loads (from_dict fills what a later version added); every older file is refused.
+const SAVE_LOADABLE := 10
 
 const RECRUIT_BATCH := 10 # troops hired at once (a unit block's `batch` overrides it: mages 2, engines 1; Campaign.batch)
 const REFILL_SHARE := 0.25 # share of a regiment's full size refilled per round in a town that hires its key
