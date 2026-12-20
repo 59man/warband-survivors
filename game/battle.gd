@@ -56,6 +56,8 @@ var audio: BattleAudio
 var mode := "command" # "command" or "captain"
 var paused := false
 var over := false
+## Where battle tips show: top left under the top bar, off the field's middle where clicks go.
+const TIP_AT := Rect2(8, 64, 0, 0)
 var deploying := false # a person is still placing the army: the sim does not step
 var left := false # leave() was called
 var human := -1 # side index of the person playing, -1 = watching
@@ -173,7 +175,7 @@ func start(setup: BattleSetup) -> void:
 		view.show_deploy_zone(sim.deploy_zone(human))
 		hud.deploy_done.connect(_deploy_done)
 		hud.show_deploy()
-		Tips.show(hud, "battle_camera", Rect2())
+		Tips.show(hud, "deploy", TIP_AT)
 
 
 func _process(delta: float) -> void:
@@ -415,8 +417,11 @@ func _deploy_done() -> void:
 	_end_right()
 	view.hide_deploy_zone()
 	hud.hide_deploy()
-	if human >= 0:
-		Tips.show(hud, "battle_orders", Rect2())
+	if human >= 0: # one tip at a time: the camera first, the orders in a later battle
+		for k: String in ["battle_camera", "battle_orders"]:
+			if not Settings.seen_tips.has(k):
+				Tips.show(hud, k, TIP_AT)
+				break
 
 
 ## Right button (phase E Task 8, Total War): a click on a foe regiment attacks it, on a tower, wall section or the gate
@@ -903,7 +908,7 @@ func _left_button(e: InputEventMouseButton) -> void:
 			if not ids.is_empty():
 				select_units(ids, _drag_add)
 				_double_press(sim.units[ids[0]].band)
-				Tips.show(hud, "battle_select", Rect2())
+				Tips.show(hud, "battle_select", TIP_AT)
 			elif not _drag_add:
 				select_units([] as Array[int])
 		else:

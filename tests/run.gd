@@ -24,6 +24,8 @@ class ErrorCounter extends Logger:
 
 
 func _initialize() -> void:
+	Settings.file = "user://test_settings.cfg" # never the owner's settings
+	Settings.tips = false # no tip box over the clicks of the tests (test_tips turns them on)
 	await process_frame # root is only inside the tree from the first frame on; tests that need it rely on this
 	var errors := ErrorCounter.new()
 	OS.add_logger(errors)

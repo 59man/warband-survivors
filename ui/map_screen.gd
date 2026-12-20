@@ -488,6 +488,8 @@ func _update_panels() -> void:
 		say("")
 	_hero_card.visible = false
 	_army_panel.visible = true
+	if city >= 0 and c.known_city(c.state.current, city).get("owner", c.state.current) != c.state.current:
+		Tips.show(self, "siege", _tips_near()) # the town as seen: a never-seen town tells nothing
 	if selected >= 0:
 		var a: Dictionary = c.state.armies[c.army_index(selected)]
 		if not (a.get("champion", { }) as Dictionary).is_empty():
