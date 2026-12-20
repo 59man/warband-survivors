@@ -1011,6 +1011,7 @@ const UNITS := {
 		faction = "beasts",
 		cls = "inf",
 		sub = "monster",
+		no_climb = true, # too big for a ladder, a wall-top or a stair door: it batters the gate (BattleSim, audit BUG-22)
 		tier = 1, # hired; never promoted
 		regiment = 1, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		cleave = 3,
@@ -1447,6 +1448,7 @@ const UNITS := {
 		faction = "cult",
 		cls = "inf",
 		sub = "demon",
+		no_climb = true, # a giant: no ladder, wall-top or stair door (audit BUG-22)
 		tier = 1,
 		regiment = 1, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		summoned = true,
@@ -1668,7 +1670,7 @@ const DISADV := 0.7 # damage multiplier against your counter
 ## A hit's damage is multiplied by 1 - ARMOUR_STEP x max(0, the target's armour - the attacker's pierce), after the other factors.
 const ARMOUR_STEP := 0.12
 ## Fear and raising the fallen (phase 8 Part 2; first guesses, design Ruling 6). A unit block's `fear` is the morale a
-## second its band takes from each living foe band with a man within FEAR_RADIUS of one of its men; `undead` troops,
+## second (x MORALE.loss_scale, BUG-20) its band takes from each living foe band with a man within FEAR_RADIUS of one of its men; `undead` troops,
 ## called troops and engines feel none (design Ruling 5). A block's `raise` ({radius, max}) turns men of either side
 ## that die within `radius` of one of its band's men into a man of its side's `raise_key` troop: RAISE_DELAY seconds
 ## later, with RAISE_CHANCE, at most `max` a battle a band. The view draws RAISE_COLOUR at the spot.
@@ -2085,7 +2087,7 @@ const ABILITIES := {
 		radius = 20.0,
 		wait = 30.0,
 		effect = "steadfast",
-		desc = "troops within 20 m of the hero take 2 less damage and lose half as much morale for 8 s (ready again after 30 s).",
+		desc = "troops within 20 m of the hero have 2 more armour and lose half as much morale for 8 s (ready again after 30 s).",
 	},
 	"war_horn": {
 		name = "War horn",
@@ -2093,7 +2095,7 @@ const ABILITIES := {
 		radius = 18.0,
 		wait = 30.0,
 		effect = "frenzy",
-		desc = "troops within 18 m of the hero move and strike 20 % faster for 8 s (ready again after 30 s).",
+		desc = "troops within 18 m of the hero move 20 % faster and deal 20 % more damage for 8 s (ready again after 30 s).",
 	},
 }
 ## Hero skills (phase D Part 2): the level-up offers a weighted pick of the hero type's `skill_weights`. One effect per

@@ -142,11 +142,12 @@ static func _horde_build(c: Campaign, faction: int, a: Dictionary) -> bool:
 
 ## Hires one regiment of any troop the camp may raise (its whole recruit list, first tier first). Returns whether it hired.
 static func _horde_recruit(c: Campaign, faction: int, a: Dictionary) -> bool:
+	var did := false
 	for tier: Array in GameData.FACTIONS[c.faction_kind(faction)].recruits:
 		for k: String in tier:
-			if c.recruit_camp(a.id, k):
-				return true
-	return false
+			if c.recruit_camp(a.id, k): # BUG-28: every troop it can pay for this turn, not one hire
+				did = true
+	return did
 
 
 ## Whether the camp has anything more to raise right now: a building it can start or a troop it can hire. False when it can
@@ -368,7 +369,7 @@ static func _exchange(c: Campaign, faction: int) -> void:
 ## knows).
 static func _order(c: Campaign, id: int, a: Dictionary, guard: int) -> void:
 	var foe := _relief(c, a.faction)
-	if foe >= 0 and id != guard and not _holds_back(c, a, foe):
+	if foe >= 0 and id != guard and not _holds_back(c, a, foe) and _relief_odds(c, a, foe):
 		a.target_army = foe
 		c.attack_army(id, foe)
 		return
@@ -823,15 +824,24 @@ static func _threat_soon(c: Campaign, city: int, faction: int) -> bool:
 	return false
 
 
+## The nearest other army of the faction with troops in it (BUG-28: not the first listed), -1 for none.
+static func _partner(c: Campaign, a: Dictionary) -> int:
+	var partner := -1
+	var near := 1 << 30
+	for b: Dictionary in c.state.armies:
+		if b.faction == a.faction and b.id != a.id and not b.regiments.is_empty():
+			var d := maxi(absi(b.cell.x - a.cell.x), absi(b.cell.y - a.cell.y))
+			if d < near:
+				near = d
+				partner = b.id
+	return partner
+
+
 ## Phase 8 Part 1 Task 3 (AI_LEVELS.gather): the cell of the faction's other army to gather on, NO_CELL when there is no
 ## such need or no other army. A need is a known foe town this army alone would lose against (odds under 1) but two of
 ## its armies together could take (CampaignData.AI.attack_odds): it waits for the second army instead of attacking alone.
 static func _gather(c: Campaign, a: Dictionary) -> Vector2i:
-	var partner := -1
-	for b: Dictionary in c.state.armies:
-		if b.faction == a.faction and b.id != a.id:
-			partner = b.id
-			break
+	var partner := _partner(c, a)
 	if partner < 0 or c.state.armies[c.army_index(partner)].cell == a.cell: # gathered already: the pair attacks
 		return Campaign.NO_CELL
 	var mine := Regiments.counts(a.regiments)
@@ -860,6 +870,16 @@ static func _holds_back(c: Campaign, a: Dictionary, foe: int) -> bool:
 	if seen.is_empty():
 		return false
 	return _army_odds(c, a, seen) < floor
+
+
+## BUG-28: a free army answers a besieger or raider only at odds of RELIEF_ODDS or better (a tiny army no longer marches
+## to certain death); an army seen too little to weigh (no record) goes as before.
+const RELIEF_ODDS := 0.7
+
+
+static func _relief_odds(c: Campaign, a: Dictionary, foe: int) -> bool:
+	var seen := _known_army(c, a.faction, c.state.armies[c.army_index(foe)])
+	return seen.is_empty() or _army_odds(c, a, seen) >= RELIEF_ODDS
 
 
 ## The level a hero must reach before it counts as worth keeping (AI_LEVELS.retreat_hero).
@@ -998,7 +1018,7 @@ static func build(c: Campaign, faction: int, keep := 0) -> int:
 					.building(c.state.factions[faction].key, want) \
 					.levels[c.state.cities[ci].buildings.get(want, 0)] \
 					.cost
-			if c.state.factions[faction].gold - cost >= batch + keep + saved:
+			if c.state.factions[faction].gold - cost >= keep + (saved if saved > 0 else batch): # saved already holds a batch (BUG-28)
 				c.start_build(ci, want)
 			elif saved == 0:
 				saved = cost + batch
@@ -1175,9 +1195,13 @@ static func _capped(c: Campaign, faction: int, city: int, key: String) -> bool:
 			mages += all[k] if GameData.UNITS[k].has("spell") else 0
 		return mages + Regiments.size_of(key) > CampaignData.AI.mage_share * Campaign.men(all)
 	if GameData.place_of(u.cls) == "rear": # the siege class
-		var held := 0
+		var held := 0 # this kind of engine in the faction's armies and this garrison, so a field army's rams count too (BUG-28)
 		for g: Dictionary in c.state.cities[city].garrison_regiments:
-			held += g.men if GameData.place_of(GameData.UNITS[g.key].cls) == "rear" else 0
+			held += g.men if g.key == key else 0
+		for a: Dictionary in c.state.armies:
+			if a.faction == faction:
+				for g: Dictionary in a.regiments:
+					held += g.men if g.key == key else 0
 		return held >= CampaignData.AI.rams * Regiments.size_of(key)
 	return false
 
@@ -1195,9 +1219,9 @@ static func promote(c: Campaign, faction: int, city: int, keep: int) -> int:
 			if to == "" or c.state.factions[faction].gold - g.men * GameData.UNITS[g.key].up < keep:
 				continue
 			var n: int = g.men
-			again = c.promote(city, g.id, to)
-			if again:
+			if c.promote(city, g.id, to):
 				done += n
+				again = true
 				break # the counts changed: choose afresh
 	return done
 
@@ -1354,7 +1378,7 @@ static func _sortie_regiments(garrison: Array) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for g: Dictionary in garrison:
 		var home := 0 if GameData.place_of(GameData.UNITS[g.key].cls) == "rear" else roundi(total[g.key] * CampaignData.AI.keep_home) # engines and sappers go with the army
-		if counts[g.key] - g.men > home - g.men / 2.0:
+		if total[g.key] == g.men or counts[g.key] - g.men > home - g.men / 2.0: # a key of one regiment goes at any keep_home (BUG-28)
 			counts[g.key] -= g.men
 			out.append(g)
 	return out

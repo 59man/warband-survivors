@@ -15,6 +15,7 @@ var controller: String
 var ai_level := { }
 var title := "" # the side's own name (BattleSetup side `name`); "" = name it by its faction kind
 var colour := Color(0, 0, 0, 0) # the side's own colour (side `colour`); alpha 0 = none, colour it by its faction kind
+var hungry := false # a starving side (a besieged city at food 0): every unit it spawns deals GameData.HUNGRY_DMG of its damage
 var smithy := 0 # armour BattleSim.spawn adds to every troop and the hero of this side (BattleSetup side `smithy`)
 ## The hero's battle effects (BattleSetup side `bonus`): `hero_hp` / `hero_dmg` on the hero's stats, `army_dmg` /
 ## `army_speed` on every troop's stats, `army_armour` added like the smithy, `army_morale` as a share off the band's

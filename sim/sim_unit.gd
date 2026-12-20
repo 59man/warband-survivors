@@ -33,6 +33,7 @@ var summoner := -1 # a summoned troop: its caster's id
 var called := 0 # a summoner: its summoned troops alive or on their way (max_alive counts these)
 var casts_left := -1 # a summoner with `uses`: casts left this battle; -1 = no limit
 var martyr := false # a Zealot-line troop: an ember_mend heal takes its share from it (GameData.SPELLS sacrifice)
+var no_climb := false # a giant (GameData.UNITS no_climb): never climbs a ladder, stands on a wall-top or uses a stair door (audit BUG-22)
 var engine := false # a siege engine (GameData.UNITS engine): hits only structures, not fighting, no morale, never healed
 var gate_mult := 1.0 # x its damage on a structure (GameData.UNITS gate_mult: a sapper's blow on a gate; Combat.hit_multiplier)
 var ranged_in := 1.0 # arrow damage it takes (GameData.UNITS ranged_in: an engine's roof, a gate's planks; Combat.hit_multiplier)
@@ -128,6 +129,7 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.summoned = d.get("summoned", false)
 	u.martyr = d.get("martyr", false)
 	u.engine = d.get("engine", false)
+	u.no_climb = d.get("no_climb", false)
 	u.gate_mult = d.get("gate_mult", 1.0)
 	u.ranged_in = d.get("ranged_in", 1.0)
 	u.splash = d.get("splash", { })

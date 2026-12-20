@@ -32,6 +32,7 @@ static func side_strength(setup: BattleSetup, side: int, tune := { }) -> float:
 		d.get("smithy", 0) + int(bonus.get("army_armour", 0)),
 		_pierce(setup.sides[1 - side].units, setup.sides[1 - side].get("hero", "")),
 		tune.get("weights", { }),
+		bonus,
 	)
 	if _is_field(setup): # fear (phase 8 Part 5): the foe's aura wears down the men who can feel it, so they count for less
 		var f := _fear_of(setup, 1 - side) * _fearful_share(setup, side)
@@ -155,6 +156,7 @@ static func _totals(
 	smithy := 0,
 	pierce := 0.0,
 	weights := { },
+	bonus := { }, # the hero's battle effects: hero_hp, hero_dmg on the Captain, spell_power on the mages (BUG-29)
 ) -> Dictionary:
 	if weights.is_empty():
 		weights = CampaignData.AUTO_FIELD_CLASS_DPS if field else CampaignData.AUTO_CLASS_DPS
@@ -167,9 +169,15 @@ static func _totals(
 		if u.get("engine", false) or u.get("summoned", false):
 			continue # an engine does not fight (phase 7 Ruling 12; a ram lowers the counted gate instead, side_strength), a summoned troop is never in an army (Ruling 1b)
 		var dps: float = GameData.SPELLS[u.spell].ai_dps if u.has("spell") else GameData.dmg_of(u) / u.attack_time # a mage: its spell (Ruling 17)
+		var hp_mult := 1.0
+		if u.cls == "hero":
+			dps *= 1.0 + float(bonus.get("hero_dmg", 0.0))
+			hp_mult = 1.0 + float(bonus.get("hero_hp", 0.0))
+		elif u.has("spell"):
+			dps *= 1.0 + float(bonus.get("spell_power", 0.0))
 		t.dps += all[key] * dps * weights.get(u.cls, 1.0)
 		t.hp += (
-			all[key] * GameData.hp_of(u) * (_morale_factor(u) if field else 1.0)
+			all[key] * GameData.hp_of(u) * hp_mult * (_morale_factor(u) if field else 1.0)
 			/ GameData.armour_factor(u.get("armour", 0) + smithy, pierce)
 		)
 	return t
@@ -212,6 +220,8 @@ static func resolve(setup: BattleSetup, rng: RandomNumberGenerator, tune := { })
 		for key: String in d.units:
 			var n: int = d.units[key]
 			var lost: int = floori(n * share) if i == r.winner else n - keep_of(key, n, field)
+			if i == r.winner and n == 1 and not GameData.UNITS[key].get("engine", false): # BUG-29: a lone monster can fall
+				lost = 1 if rng.randf() < share else 0
 			if lost > 0:
 				dead[key] = lost
 			if d.units[key] - lost > 0:
@@ -224,9 +234,13 @@ static func resolve(setup: BattleSetup, rng: RandomNumberGenerator, tune := { })
 	# The raised (phase 8 Part 2): a rough estimate for a faction whose units have `raise` (GameData.UNITS), never zero
 	# for a battle the Dead win (Review Focus 4); the fought sim raises by chance through its own rng.
 	for i in 2:
+		if i != r.winner: # BUG-29: only the winner's raisers get to raise
+			r.raised.append(0)
+			continue
 		var fallen_foe := 0
 		for key: String in r.losses[1 - i]:
-			fallen_foe += int(r.losses[1 - i][key])
+			if not GameData.UNITS[key].get("engine", false) and GameData.UNITS[key].cls != "hero": # no engine or hero rises
+				fallen_foe += int(r.losses[1 - i][key])
 		r.raised.append(
 			mini(
 				_raise_cap(setup.sides[i].units, setup.sides[i].get("hero", "")),
