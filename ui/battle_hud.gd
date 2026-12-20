@@ -347,7 +347,11 @@ func show_deploy() -> void:
 	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	p.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_deploy_start.grab_focus()
-	Tips.show(self, "deploy", Rect2(_deploy_start.position, _deploy_start.size))
+	# a frame later: the button has no place before the panel has been laid out
+	var tip := func() -> void:
+		if is_instance_valid(_deploy_start) and _deploy_start.is_inside_tree():
+			Tips.show(self, "deploy", _deploy_start.get_global_rect())
+	tip.call_deferred()
 
 
 func hide_deploy() -> void:

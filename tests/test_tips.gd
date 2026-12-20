@@ -139,3 +139,28 @@ func test_second_tip_replaces_first_and_sits_above() -> void:
 	T.ok(tip != null, "the new box is the Tip")
 	if tip != null:
 		T.ok(not Rect2(tip.position, tip.size).intersects(near), "the box does not cover the rect it is about")
+
+
+## BUG-41: an unknown key shows nothing (no typed null assignment); a non-Control parent clamps to its viewport, not the
+## window; the battle's deploy tip sits at the Start button's real place.
+func test_unknown_key_and_viewport_clamp_and_deploy_anchor() -> void:
+	var parent := Node.new()
+	vp.add_child(parent)
+	Tips.show(parent, "no_such_tip", Rect2())
+	T.ok(parent.get_node_or_null("Tip") == null, "an unknown key shows nothing")
+	Tips.show(parent, "deploy", Rect2(5000.0, 5000.0, 10.0, 10.0))
+	var tip := parent.get_node_or_null("Tip") as Control
+	T.ok(tip != null, "a tip shows under a plain Node")
+	if tip != null:
+		T.ok(Rect2(Vector2.ZERO, Vector2(vp.size)).encloses(Rect2(tip.position, tip.size)), "inside the viewport, not the window")
+	var b: Battle = load("res://game/battle.tscn").instantiate() as Battle
+	vp.add_child(b)
+	b.start(Presets.make("skirmish", 1))
+	await tree.process_frame
+	await tree.process_frame
+	var tip2 := b.hud.get_node_or_null("Tip") as Control
+	T.ok(tip2 != null, "the deploy tip shows")
+	if tip2 != null and b.hud._deploy_start != null:
+		var start := b.hud._deploy_start.get_global_rect()
+		T.ok(start.size != Vector2.ZERO and not Rect2(tip2.position, tip2.size).intersects(start), "above the laid out Start button, not over it")
+		T.ok(absf(tip2.position.y + tip2.size.y + 8.0 - start.position.y) < 2.0, "right on top of it (%s, %s)" % [tip2.position, start])
