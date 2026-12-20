@@ -118,6 +118,9 @@ static func make() -> Theme:
 	t.set_stylebox(&"panel", &"TooltipPanel", box(Color("#e6d6ae"), INK, 2))
 	t.set_color(&"font_color", &"TooltipLabel", INK)
 	t.set_font_size(&"font_size", &"TooltipLabel", 18)
+	# names on hover after the engine's tooltip delay: 0.5 s when hover_names is on, a very long delay (tooltips
+	# off) when it is off (phase 9 UI Task 7)
+	ProjectSettings.set_setting("gui/timers/tooltip_delay_sec", 0.5 if Settings.hover_names else 3600.0)
 	return t
 
 
@@ -225,10 +228,13 @@ static func backdrop(parent: Control) -> TextureRect:
 	return t
 
 
-static func button(parent: Node, text: String, min_size := Vector2(0, 48)) -> Button:
+## A button with a hover name: `tip` ("Name" plus one line of use) is its tooltip; when `tip` is empty the tooltip is
+## the button's text itself (phase 9 UI Task 7: every button has a hover name).
+static func button(parent: Node, text: String, min_size := Vector2(0, 48), tip := "") -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = min_size
+	b.tooltip_text = tip if tip != "" else text
 	parent.add_child(b)
 	return b
 
