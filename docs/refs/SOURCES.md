@@ -36,3 +36,11 @@ Private reference for our own UI design (pattern, layout, behaviour), not game a
     with mouse/key icons per control.
   - `tip_battle_objective.jpg`: battle tip: "Camera Controls" lines plus the current objective with a marker on the
     field.
+
+## owner/ (our own game, screenshots by the owner, 2026-12-20)
+
+What NOT to keep: the owner's examples of menus with too much text and clutter, to be redesigned before phase 9 Part 2.
+- `2026-12-20_main_menu.png`: main menu, a tall stack of six wide text slabs on parchment.
+- `2026-12-20_quick_battle.png`: quick battle, eleven text slabs (presets, Build armies, "New seed (now 68071)", Back)
+  and a long description box; the worst case named by the owner.
+- `2026-12-20_game_menu.png`: in-campaign Menu, three Save/Load slot rows plus an autosave line with date and time.
