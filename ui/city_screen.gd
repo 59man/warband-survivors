@@ -1274,12 +1274,15 @@ func _sync_strip(strip: HFlowContainer, cards: Dictionary, regs: Array, garrison
 	var fac: Color = c.faction_colour(c.state.cities[city].owner) if c.state.cities[city].owner >= 0 else Color.GRAY
 	var lost_focus := false
 	var focus := get_viewport().gui_get_focus_owner()
+	# tier 2 is the lowest promotion; the faction's own promoting building decides (not a fixed "barracks")
+	var promotion: bool = garrison and c.state.cities[city].buildings.get(CampaignData.promotes_key(_kind()), 0) >= 2
 	var keys := { } # regiment id to its key
 	for r: Dictionary in regs:
 		keys[r.id] = r.key
 	for rid: int in cards.keys():
 		var card: UnitCard = cards[rid]
-		if keys.get(rid, "") == card.get_meta("key"):
+		# a card whose cell was built for the other promotion state (the building just reached level 2) is rebuilt
+		if keys.get(rid, "") == card.get_meta("key") and card.get_meta("promotion", false) == promotion:
 			continue
 		var cell := _cell(card, strip)
 		lost_focus = lost_focus or (focus != null and (cell == focus or cell.is_ancestor_of(focus)))
@@ -1298,9 +1301,9 @@ func _sync_strip(strip: HFlowContainer, cards: Dictionary, regs: Array, garrison
 		if not cards.has(r.id):
 			var card := _card(r.key, fac)
 			card.set_meta("key", r.key)
+			card.set_meta("promotion", promotion)
 			card.pressed.connect(_card_pressed.bind(r.id, garrison, card))
 			cards[r.id] = card
-			var promotion: bool = garrison and c.state.cities[city].buildings.get("barracks", 0) >= 2 # tier 2 is the lowest promotion
 			# where promotion is open every garrison cell is as wide as the plate, so the gaps stay even
 			var cell := VBoxContainer.new()
 			cell.custom_minimum_size.x = CELL_W if promotion else UnitCard.SIZE.x + 8.0
@@ -1396,11 +1399,12 @@ func _update_panel() -> void:
 		var price: int = GameData.UNITS[key].up * n # the whole regiment, up a man
 		var plate: Button = _promote[id]
 		var tier: int = GameData.UNITS[to].tier
-		var low: bool = ct.buildings.get(CampaignData.promotes_key(_kind()), 0) < tier # tier t needs barracks level t
+		var promoter := CampaignData.promotes_key(_kind())
+		var low: bool = ct.buildings.get(promoter, 0) < tier # tier t needs that building at level t
 		plate.disabled = n <= 0 or _gold() < price or low
 		plate.tooltip_text = "Promote a regiment of %d %s to %s: %d g" % [n, GameData.UNITS[key].name, GameData.UNITS[to].name, price]
 		if low:
-			plate.tooltip_text += " (needs barracks level %d)" % tier
+			plate.tooltip_text += " (needs %s level %d)" % [String(CampaignData.building(_kind(), promoter).get("name", "barracks")).to_lower(), tier]
 		elif n > 0 and _gold() < price:
 			plate.tooltip_text += " (not enough gold)"
 

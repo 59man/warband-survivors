@@ -124,6 +124,11 @@ func _fill() -> void:
 		if b.disabled:
 			b.tooltip_text = "Not enough gold"
 		_buttons.append(b)
+	focus_first()
+
+
+## Gives the first plate that can be chosen the keyboard focus (also after the game menu that opened over the panel closes).
+func focus_first() -> void:
 	for b: Button in _buttons:
 		if not b.disabled:
 			b.grab_focus()
@@ -132,5 +137,7 @@ func _fill() -> void:
 
 ## The panel takes every key press while it is open, so nothing under it reacts.
 func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action(&"pause") or e.is_action(&"ui_cancel"): # the scene's game menu (and its Options) opens over the panel
+		return
 	if _open and (e is InputEventKey or e is InputEventJoypadButton):
 		get_viewport().set_input_as_handled()

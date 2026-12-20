@@ -110,11 +110,21 @@ static func _plate_box() -> StyleBoxFlat:
 	return sb
 
 
-## A small hand-drawn mark: "wall" (a run of wall with merlons), "tower" (a tall tower), "mouse" (a mouse, left button
-## lit, then an arrow).
+## A small hand-drawn mark: "wall" (a run of wall with merlons), "tower" (a tall tower), "mouse" (a mouse, right button
+## lit, then an arrow: the hint is a right click).
 class Glyph:
 	extends Control
 	var kind := ""
+
+
+	## The mouse outline, and its lit button: the right one (a right click besieges).
+	static func mouse_body() -> Rect2:
+		return Rect2(2.0, 1.0, 14.0, GLYPH - 2.0)
+
+
+	static func lit_button() -> Rect2:
+		var m := mouse_body()
+		return Rect2(m.end.x - 7.0, m.position.y + 1.0, 6.0, 7.0)
 
 
 	func _init(k := "") -> void:
@@ -131,9 +141,8 @@ class Glyph:
 			"tower":
 				ci_merlons(Rect2(5.0, 3.0, GLYPH - 10.0, 15.0), 3, ink)
 			"mouse":
-				var m := Rect2(2.0, 1.0, 14.0, GLYPH - 2.0)
-				draw_rect(m, ink, false, 2.0)
-				draw_rect(Rect2(m.position.x + 1.0, m.position.y + 1.0, 6.0, 7.0), ink) # the left button, lit
+				draw_rect(mouse_body(), ink, false, 2.0)
+				draw_rect(lit_button(), ink) # the right button, lit
 				draw_line(Vector2(19.0, GLYPH * 0.5), Vector2(32.0, GLYPH * 0.5), ink, 2.0)
 				draw_colored_polygon(
 					PackedVector2Array([Vector2(35.0, GLYPH * 0.5), Vector2(29.0, GLYPH * 0.5 - 4.0), Vector2(29.0, GLYPH * 0.5 + 4.0)]),

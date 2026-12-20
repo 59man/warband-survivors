@@ -137,6 +137,7 @@ func _ready() -> void:
 	_build_pass()
 	_build_level()
 	_build_story()
+	_layer.move_child(_menu, -1) # the game menu (and Options) shows over the level-up and story panels, not under them
 	if not _apply_waiting_result():
 		_advance()
 	if shot != "":
@@ -584,7 +585,11 @@ func open_menu() -> void:
 func close_menu() -> void:
 	menu_open = false
 	_menu.visible = false
-	if _flow.visible:
+	if level_panel.is_open():
+		level_panel.focus_first() # the panel under the menu still waits for its pick
+	elif story_panel.is_open():
+		story_panel.focus_first()
+	elif _flow.visible:
 		flow_a.grab_focus() # the panel under the menu still has the map locked
 	else:
 		map.lock(false)

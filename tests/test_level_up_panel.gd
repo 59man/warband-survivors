@@ -77,3 +77,21 @@ func test_no_offer_no_panel() -> void:
 	T.ok(not p.is_open(), "nothing pending: no panel")
 	T.ok(not p.visible, "and it is not shown")
 	p.free()
+
+
+## BUG-50: every skill card carries the skill's icon, as the hero card shows it.
+func test_cards_show_the_skill_icon() -> void:
+	var c := Campaign.create(1)
+	var id: int = c.state.armies[0].id
+	c.state.armies[0].champion.pending = 1
+	var p := LevelUpPanel.new()
+	vp.add_child(p)
+	p.open(c, id)
+	await tree.process_frame
+	for card: Button in p.cards():
+		var found := false
+		for ch in card.get_children():
+			if ch is Ink.Symbol and ch.kind == String(GameData.HERO_SKILLS[card.get_meta("skill")].icon):
+				found = true
+		T.ok(found, "the card of %s has its icon" % card.get_meta("skill"))
+	p.free()

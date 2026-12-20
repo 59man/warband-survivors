@@ -561,6 +561,32 @@ func test_promote_needs_barracks_two() -> void:
 
 
 ## Phase 7 Ruling 7: one Promote plate per choice, named after the target; a tier 3 plate waits for barracks 3.
+## BUG-12: a faction whose promoting building is not the barracks gets Promote plates, the tooltip names that building,
+## and the plates appear at once when it reaches level 2 with the screen open.
+func test_promote_follows_the_factions_building() -> void:
+	var c := Campaign.create(1)
+	c.state.factions[0].key = "cult"
+	CampaignData.clear_building_cache()
+	c.state.factions[0].gold = 100000
+	c.state.cities[0].buildings = { keep = 1, pyre_yard = 1 }
+	_garrison(c, 0, { zealot = Regiments.size_of("zealot") })
+	var s := _screen(c)
+	s.open_panel()
+	await _settle()
+	T.ok(s.promote_plate("zealot", "flagellant") == null, "no plate at pyre yard level 1")
+	c.state.cities[0].buildings.pyre_yard = 2
+	s.refresh()
+	await _settle()
+	var b := s.promote_plate("zealot", "flagellant")
+	T.ok(b != null, "the plate shows when the pyre yard reaches level 2, no reopen")
+	if b != null:
+		T.ok(not b.disabled, "and is enabled")
+	var hi := s.promote_plate("zealot", "ashguard")
+	if hi != null and hi.disabled:
+		T.ok("pyre yard" in hi.tooltip_text and not "barracks" in hi.tooltip_text, "the tooltip names the building: " + hi.tooltip_text)
+	CampaignData.clear_building_cache()
+
+
 func test_two_promote_plates_and_the_tier_rule() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[0].buildings = { keep = 3, barracks = 2 }

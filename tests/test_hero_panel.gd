@@ -151,3 +151,57 @@ func test_the_card_marks_a_pending_level() -> void:
 	T.ok(p.level_pending(), "the gold dot is lit")
 	T.ok(p.level_button().visible, "and the Level up plate shows")
 	p.free()
+
+
+## BUG-15: Enter on a focused gear or pack button does what a click does; the focus shows (drawn, not a stylebox).
+func test_enter_equips_and_unequips() -> void:
+	var c := Campaign.create(1)
+	var rec: Dictionary = c.state.armies[0].champion
+	Heroes.wear(rec, "oathbreaker_axe")
+	Heroes.wear(rec, "warden_glaive") # to the pack
+	var p := _panel(c)
+	await tree.process_frame
+	var pack := p.pack_button(0)
+	T.eq(pack.focus_mode, Control.FOCUS_ALL, "a pack button takes the focus")
+	pack.grab_focus()
+	_enter()
+	T.eq(p.worn("weapon"), "warden_glaive", "Enter on a pack item wears it")
+	var slot := p.slot_button("weapon")
+	slot.grab_focus()
+	_enter()
+	T.eq(p.worn("weapon"), "", "Enter on a worn item takes it off")
+	p.free()
+
+
+func _enter() -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.physical_keycode = KEY_ENTER
+		e.keycode = KEY_ENTER
+		e.pressed = down
+		vp.push_input(e, true)
+
+
+## BUG-51: an ability the hero type has and a skill grants again shows once.
+func test_a_repeated_ability_shows_once() -> void:
+	var c := Campaign.create(1)
+	var rec: Dictionary = c.state.armies[0].champion
+	rec.type = "cairn_lord" # blows the war horn already
+	rec.skills.append("horn_blast") # and the skill grants the war horn
+	var p := _panel(c)
+	await tree.process_frame
+	T.eq(p.skill_count(), 2, "the skill's icon and the war horn once")
+	p.free()
+
+
+## BUG-51: dropping an item on a slot it does not fit says so on the slot.
+func test_a_wrong_slot_drop_says_why() -> void:
+	var c := Campaign.create(1)
+	var rec: Dictionary = c.state.armies[0].champion
+	Heroes.wear(rec, "oathbreaker_axe")
+	Heroes.wear(rec, "warden_glaive") # to the pack
+	var p := _panel(c)
+	await tree.process_frame
+	_drag(p.pack_button(0), p.slot_button("helmet"))
+	T.ok("weapon" in p.slot_button("helmet").tooltip_text, "the helmet slot's tooltip names the right slot")
+	p.free()
