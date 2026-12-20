@@ -498,13 +498,9 @@ func test_orders_wait_until_the_battle_starts() -> void:
 	b._slow_tick()
 	_layout(b.hud.bar)
 	T.ok(not b.hud.bar.plate(&"charge").is_visible_in_tree(), "the order plates wait too")
-	T.ok(b.hud.bar.head(1).is_visible_in_tree(), "the group boxes select in deployment")
-	for i in Controls.GROUP_SLOTS:
-		for c in b.hud.bar.cards_in(i + 1):
-			T.ok(
-				not c.get_global_rect().intersects(b.hud._deploy.get_global_rect()),
-				"the Start panel sits above the cards of box %d" % [i + 1],
-			)
+	T.ok(not b.hud.bar.regiment_cards().is_empty(), "the cards select in deployment")
+	for c in b.hud.bar.regiment_cards():
+		T.ok(not c.get_global_rect().intersects(b.hud._deploy.get_global_rect()), "the Start panel sits above the cards")
 
 
 func test_panel_is_readable_and_on_screen() -> void:

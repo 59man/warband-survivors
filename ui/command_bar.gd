@@ -66,6 +66,7 @@ var _regs: Array[UnitCard] = [] # pooled regiment cards, in the order of the las
 var _waits: Array[WaitCard] = []
 var _deck: Control # holds the regiment cards and the waiting strip at absolute positions
 var _plate_row: HBoxContainer
+var _plate_pad: Control # first in the plate row: keeps the plates clear of the Captain card
 var _plates := {} # action to Plate
 
 ## The dark iron frame behind the whole card deck.
@@ -151,8 +152,12 @@ func _init() -> void:
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(spacer) # push the plates and the cards to the bottom edge
 	_plate_row = _row(box)
+	_plate_pad = Control.new()
+	_plate_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_plate_row.add_child(_plate_pad)
 	var orders: Array = [
 		[&"hold", "hold", "Hold at the screen centre", "at the pointer"],
 		[&"follow", "follow", "Follow the Captain", ""],
@@ -214,6 +219,7 @@ func _gap(row: HBoxContainer) -> void:
 ## order), the `waiting` regiments [{icon, men, full, name}] in the order they enter, and `can_move` (waiting cards can
 ## be dragged in deployment). Cards are laid out by `layout`; the waiting strip stands below them at the end of the deck.
 func refresh(cards: Array[Dictionary], waiting: Array[Dictionary] = [], can_move := false) -> void:
+	_plate_pad.custom_minimum_size.x = reserved_left + MARGIN
 	var available := size.x - reserved_left - reserved_right
 	var width := available - 2.0 * MARGIN
 	if width < 0.0:
@@ -308,6 +314,7 @@ func set_orders(
 ) -> void:
 	for c in _plate_row.get_children(): # the gaps too: in deployment the formation plates stand as one group
 		c.visible = not deploying
+	_plate_pad.visible = true
 	for a: StringName in _plates:
 		if String(a).begins_with("shape_"):
 			_plates[a].visible = true
@@ -349,6 +356,24 @@ func regiment_card(band: int) -> UnitCard:
 		if c.visible and c.get_meta(&"band") == band:
 			return c
 	return null
+
+
+## The shown regiment cards, in army order.
+func regiment_cards() -> Array[UnitCard]:
+	var out: Array[UnitCard] = []
+	for c in _regs:
+		if c.visible:
+			out.append(c)
+	return out
+
+
+## The men on the shown cards that carry group badge `group`.
+func men_in(group: int) -> int:
+	var n := 0
+	for c in regiment_cards():
+		if c.group_number == group:
+			n += c.men
+	return n
 
 
 ## The shown waiting cards, in the order the regiments enter.

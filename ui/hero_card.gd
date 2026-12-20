@@ -30,6 +30,8 @@ var _star: Ink.Symbol
 var _hero_button: Button
 # battle mode
 var _hp: ProgressBar
+var _moves_row: HBoxContainer
+var _hp_row: HBoxContainer
 var _hp_text: Label
 var _ability_row: HBoxContainer
 var _ability_buttons: Array[AbilityButton] = []
@@ -75,6 +77,7 @@ func _init() -> void:
 	_type.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_xp = UiTheme.label(words, "", 18, UiTheme.DIM)
 	var moves_row := HBoxContainer.new()
+	_moves_row = moves_row
 	moves_row.add_theme_constant_override("separation", 8)
 	col.add_child(moves_row)
 	UiTheme.label(moves_row, "Moves", 18, UiTheme.TEXT)
@@ -95,6 +98,7 @@ func _init() -> void:
 	_hero_button.pressed.connect(func() -> void: open_hero.emit())
 	# battle mode (the Captain card): health bar and ability buttons, built hidden
 	var hp_row := HBoxContainer.new()
+	_hp_row = hp_row
 	hp_row.add_theme_constant_override("separation", 8)
 	col.add_child(hp_row)
 	UiTheme.label(hp_row, "Health", 18, UiTheme.TEXT)
@@ -124,6 +128,7 @@ func show_hero(camp: Campaign, id: int) -> void:
 		visible = false
 		return
 	visible = true
+	_set_mode(false)
 	var type_key := String(rec.get("type", ""))
 	_name.text = String(rec.get("name", ""))
 	_type.text = "%s, level %d" % [String(GameData.UNITS[type_key].get("name", "")), int(rec.get("level", 1))]
@@ -137,6 +142,16 @@ func show_hero(camp: Campaign, id: int) -> void:
 	var pts := float(a.get("points", 0.0))
 	_moves.value = clampf(pts / max_pts, 0.0, 1.0) if max_pts > 0.0 else 0.0
 	_moves_text.text = "%d / %d" % [floori(pts), floori(max_pts)]
+
+
+## Campaign rows (moves, hero panel, skill star) or battle rows (health, abilities).
+func _set_mode(battle: bool) -> void:
+	_moves_row.visible = not battle
+	_hero_button.visible = not battle
+	_hp_row.visible = battle
+	_ability_row.visible = battle
+	if battle:
+		_star.visible = false
 
 
 ## The hero's face picture (Task 5's portrait) or null when none exists yet.
@@ -181,12 +196,13 @@ func show_captain(battle: Battle, side: int) -> void:
 		visible = false
 		return
 	visible = true
+	_set_mode(true)
 	var key := hero.key
 	var tex := _portrait(key)
 	_face.texture = tex
 	_face_icon.visible = tex == null
 	_name.text = GameData.UNITS[key].name
-	_type.text = "Captain"
+	_type.text = ""
 	_xp.text = ""
 	var hp := ceili(maxf(hero.hp, 0.0))
 	var mhp := ceili(maxf(hero.max_hp, 0.0))
@@ -200,11 +216,7 @@ func show_captain(battle: Battle, side: int) -> void:
 	for ch in _ability_row.get_children():
 		_ability_row.remove_child(ch)
 		ch.queue_free()
-	var keys: Array[String] = (
-		battle.sim.sides[side].abilities
-		if not battle.sim.sides[side].abilities.is_empty()
-		else GameData.UNITS[key].get("abilities", []) as Array[String]
-	)
+	var keys := _ability_keys(battle, side, key)
 	for k in range(keys.size()):
 		var ab: Dictionary = GameData.ABILITIES[keys[k]]
 		var btn := AbilityButton.new(ab.icon)
@@ -234,15 +246,17 @@ func refresh_captain() -> void:
 	_refresh_ability_buttons()
 
 
+## The Captain's ability keys: the side's own list (type plus skills) or his type's.
+func _ability_keys(battle: Battle, side: int, key: String) -> Array:
+	var own: Array = battle.sim.sides[side].abilities
+	return own if not own.is_empty() else GameData.UNITS[key].get("abilities", [])
+
+
 func _refresh_ability_buttons() -> void:
 	if _battle == null:
 		return
 	var hero := _battle.sim.sides[_side].hero
-	var keys: Array[String] = (
-		_battle.sim.sides[_side].abilities
-		if not _battle.sim.sides[_side].abilities.is_empty()
-		else GameData.UNITS[hero.key].get("abilities", []) as Array[String]
-	)
+	var keys := _ability_keys(_battle, _side, hero.key)
 	for i in _ability_buttons.size():
 		var btn := _ability_buttons[i]
 		var ab: Dictionary = GameData.ABILITIES[keys[i]]

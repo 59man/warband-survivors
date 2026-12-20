@@ -31,6 +31,7 @@ var _stats: UnitStats
 var _result_rows: VBoxContainer
 var _result_side_cards: Array[Array] = []
 var _captain: HeroCard # battle mode: the Captain card
+var _captain_shown := false # show_captain runs once, at the first refresh
 var _minimap: Minimap # the field: both sides' bands and the camera's view
 var _deploy_up := 0.0 # how far the deployment panel is lifted over the bar
 var _cross: Label
@@ -75,13 +76,18 @@ func setup(battle: Battle) -> void:
 	_captain.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	_captain.offset_bottom = -CommandBar.MARGIN
 	_captain.offset_left = CommandBar.MARGIN
+	_captain.offset_right = CommandBar.MARGIN + CAPTAIN_W
+	_captain.offset_top = -CommandBar.MARGIN - CAPTAIN_H
+	_captain.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_captain.ability_pressed.connect(func(i: int) -> void: _battle.run_order([&"ability", &"ability_2"][i]))
 	add_child(_captain)
 	_minimap = Minimap.new()
 	_minimap.custom_minimum_size = Vector2(MINIMAP_W, MINIMAP_H)
 	_minimap.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	_minimap.offset_bottom = -CommandBar.MARGIN
-	_minimap.offset_right = CommandBar.MARGIN
+	_minimap.offset_right = -CommandBar.MARGIN
+	_minimap.offset_left = -CommandBar.MARGIN - MINIMAP_W
+	_minimap.offset_top = -CommandBar.MARGIN - MINIMAP_H
 	_minimap.jump.connect(func(p: Vector2) -> void: _battle.camera.focus = p)
 	add_child(_minimap)
 	_stats = UnitStats.new()
@@ -131,6 +137,9 @@ func refresh_bar() -> void:
 		return
 	bar.refresh(cards(), waiting_cards(), _battle.deploying)
 	_place_deploy()
+	if not _captain_shown:
+		_captain_shown = true
+		_captain.show_captain(_battle, h)
 	_captain.refresh_captain()
 	_refresh_minimap()
 	var s := _battle.sim.sides[h]
@@ -175,14 +184,14 @@ func cards() -> Array[Dictionary]:
 	var picked := { }
 	for id in _battle.selection:
 		picked[id] = true
-	var bands := { } # band id to {key, men, sel}
+	var bands := { } # band id to {key, cls, men, sel}
 	for u in sim.units:
 		if u.side == h and u.band >= 0 and not u.dead:
-			var d: Dictionary = bands.get(u.band, { key = u.key, men = 0, sel = 0 })
+			var d: Dictionary = bands.get(u.band, { key = u.key, cls = u.cls, men = 0, sel = 0 })
 			d.men += 1
 			d.sel += 1 if picked.has(u.id) else 0
 			bands[u.band] = d
-	var band_group := { } # band id to the saved control group slot it belongs to, 0 = none
+	var band_group := { } # band id to the saved control group slot it belongs to, 0 = none; the highest slot wins
 	for slot in range(1, Controls.GROUP_SLOTS + 1):
 		var g: Variant = _battle.group_slots.get(slot)
 		if g is Array:
@@ -190,6 +199,10 @@ func cards() -> Array[Dictionary]:
 				var u: SimUnit = sim.units[id]
 				if not u.dead and u.band >= 0:
 					band_group[u.band] = slot
+		elif g is String and g != "all": # a class slot: every regiment of that class
+			for b: int in bands:
+				if bands[b].cls == g:
+					band_group[b] = slot
 	var ids: Array = bands.keys()
 	ids.sort()
 	for b: int in ids:

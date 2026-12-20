@@ -286,13 +286,11 @@ func test_ctrl_number_saves_group() -> void:
 	key(KEY_2, true)
 	key(KEY_2, false)
 	T.eq(b.selection, ids, "2 selects it")
-	var heads: Array[int] = []
-	for g in b.hud.card_groups():
-		heads.append(g.slot)
-	T.ok(2 in heads, "its box shows under its number")
-	T.ok(0 in heads, "the regiments in no group are boxed as Ungrouped (slot 0)")
-	T.ok(b.hud.bar.head(2).text.begins_with("2"), "the heading of group 2 is numbered")
-	T.eq(b.hud.bar.head(0).text, "Ungrouped", "and the rest are Ungrouped")
+	var badges: Array[int] = []
+	for c in b.hud.bar.regiment_cards():
+		badges.append(c.group_number)
+	T.ok(2 in badges, "its regiments carry the badge 2")
+	T.ok(0 in badges, "the regiments in no group carry no badge (0)")
 
 
 func test_ctrl_right_click_on_foe_faces_it() -> void:

@@ -171,7 +171,7 @@ func test_campaign_after_a_card_click() -> void:
 	var b := _campaign()
 	_ready_for_keys(b)
 	b.select_units([] as Array[int])
-	b._bar_group(1, false) # the first card of the command bar, as a click on it does
+	b._bar_regiment(b.hud.bar.regiment_cards()[0].get_meta(&"band"), false) # the first card of the command bar, as a click on it does
 	_every_key(b, "campaign, after a card click", _only_inf)
 
 
