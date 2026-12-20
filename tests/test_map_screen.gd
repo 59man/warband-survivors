@@ -469,3 +469,26 @@ func test_army_number_counts_armies_on_cell() -> void:
 	T.eq(labels.size(), 1, "two armies on the cell: a number")
 	if labels.size() == 1:
 		T.eq((labels[0] as Label3D).text, "2", "the number is the armies there")
+
+
+## Review fix: the minimap shows no ground the viewer has never seen (the same fog as the 3D map), dims ground seen
+## before but out of sight now, and shows ground in sight at full colour.
+func test_minimap_ground_keeps_the_fog() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	var v := m.viewer()
+	var img: Image = m._minimap_ground()
+	var seen: PackedByteArray = c.state.seen[v]
+	var sight := c.in_sight(v)
+	var unseen := 0
+	var lit := 0
+	for i in seen.size():
+		var cell := Vector2i(i % c.grid.size.x, i / c.grid.size.x)
+		var col := img.get_pixelv(cell)
+		if seen[i] == 0:
+			unseen += 1
+			T.ok(col.is_equal_approx(MapScreen.UNKNOWN_GROUND), "never-seen cell %s is unknown" % cell)
+		elif sight[i] != 0:
+			lit += 1
+			T.ok(not col.is_equal_approx(MapScreen.UNKNOWN_GROUND), "a cell in sight shows its ground")
+	T.ok(unseen > 0 and lit > 0, "the start has seen and unseen cells: %d unseen, %d in sight" % [unseen, lit])

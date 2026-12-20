@@ -121,7 +121,7 @@ func refresh(dt := 0.0) -> void:
 	var h := _battle.human
 	bar.visible = h >= 0 and not _battle.paused and not _battle.over
 	_minimap.visible = bar.visible
-	_captain.visible = h >= 0 and not _battle.paused and not _battle.over
+	_captain.visible = bar.visible and _captain.has_captain()
 	_cross.visible = _pad and h >= 0 and not _battle.paused
 	if _deploy != null and _deploy.visible == _battle.paused: # hidden under the help, back after it
 		_deploy.visible = not _battle.paused

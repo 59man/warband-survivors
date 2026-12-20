@@ -220,6 +220,14 @@ func show_captain(battle: Battle, side: int) -> void:
 	_refresh_ability_buttons()
 
 
+## Whether the card has a living Captain to show (the HUD hides it while paused or after the battle).
+func has_captain() -> bool:
+	if _battle == null or _side < 0:
+		return false
+	var hero := _battle.sim.sides[_side].hero
+	return hero != null and not hero.dead
+
+
 ## Call every refresh while the Captain card shows: health and ability cooldowns follow the Battle.
 func refresh_captain() -> void:
 	if not visible or _battle == null or _side < 0:

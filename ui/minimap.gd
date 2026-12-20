@@ -27,8 +27,10 @@ func set_world(rect: Rect2) -> void:
 	queue_redraw()
 
 
-## The ground picture (one pixel per cell is enough; the caller dims unfogged cells).
+## The ground picture, one pixel per cell, drawn with nearest filtering so cells stay sharp blocks (the caller applies
+## the fog).
 func set_ground(img: Image) -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_ground = img
 	_ground_tex = ImageTexture.create_from_image(img)
 	queue_redraw()

@@ -30,6 +30,8 @@ signal army_moved
 signal menu_pressed # the Game menu plate in the top bar (the scene opens its in-game menu, as Esc does)
 signal level_up(army: int) # the hero card's Level up plate: the scene opens the level-up panel
 
+## A never-seen cell on the minimap.
+const UNKNOWN_GROUND := Color("#1c1a17")
 const TOP_RECT := Rect2(16, 8, 1248, 52) # the iron top bar as the town screen still draws it (the map anchors its own bar)
 const HOVER_WAIT := 0.1 # s the mouse must be still before the march is planned and shown
 const NO_CELL := Vector2i(-1, -1)
@@ -105,6 +107,8 @@ var _msg: Label # a short line above the army panel (`say`)
 var _panel_key: Array = [] # what the panels showed last: [selected, focus cell]
 var _army_panel: ArmyPanel
 var _minimap: Minimap
+var _minimap_cam := Transform3D() # the camera the minimap's view box was drawn for
+var _minimap_fog := [] # [viewer, seen, sight] the ground picture was built from: rebuilt only when it changes
 var _end_turn: Button
 # right-edge event buttons
 var _events: Control
@@ -396,15 +400,18 @@ func _sync_marks() -> void:
 	_marks = c.attack_marks(viewer())
 
 
-## The minimap's ground picture: one block per cell, coloured by ground kind and dimmed where the viewer has no sight.
+## The minimap's ground picture, one pixel per cell (the minimap scales it with nearest filtering), with the same fog as
+## the 3D map: a never-seen cell is UNKNOWN_GROUND, a cell seen before but out of sight now is dimmed, in sight is full.
 func _minimap_ground() -> Image:
 	var g: MapGrid = c.grid
-	var n := g.size
-	var img := Image.create(n.x * 4, n.y * 4, true, Image.FORMAT_RGBA8)
-	var seen := PackedByteArray()
 	var v := viewer()
+	if v < 0:
+		v = c.state.current
+	var seen := PackedByteArray()
 	if v >= 0 and v < c.state.seen.size():
 		seen = c.state.seen[v]
+	var sight := c.in_sight(v)
+	var img := Image.create(g.size.x, g.size.y, false, Image.FORMAT_RGBA8)
 	var colours := {
 		"plain": Color("#c9b88a"),
 		"hills": Color("#8a7a5a"),
@@ -412,17 +419,17 @@ func _minimap_ground() -> Image:
 		"marsh": Color("#6a7a6a"),
 		"river": Color("#5a7a8a"),
 	}
-	for y in n.y:
-		for x in n.x:
+	for y in g.size.y:
+		for x in g.size.x:
 			var cell := Vector2i(x, y)
-			var key := g.ground_at(cell)
-			var col: Color = colours.get(key, Color("#a8a592")) as Color
-			var fogged := seen.size() == 0 or seen[g.idx(cell)] == 0
-			if fogged:
-				col = col * 0.5
-			for dy in 4:
-				for dx in 4:
-					img.set_pixel(x * 4 + dx, y * 4 + dy, col)
+			var i := g.idx(cell)
+			var col := UNKNOWN_GROUND
+			if i < seen.size() and seen[i] != 0:
+				col = colours.get(g.ground_at(cell), Color("#a8a592")) as Color
+				if i >= sight.size() or sight[i] == 0:
+					col = col * 0.6
+					col.a = 1.0
+			img.set_pixel(x, y, col)
 	return img
 
 
@@ -474,7 +481,11 @@ func _update_minimap() -> void:
 	if c == null or _minimap == null:
 		return
 	_minimap.set_world(Rect2(c.grid.origin, Vector2(c.grid.size) * CampaignData.MAP_CELL))
-	_minimap.set_ground(_minimap_ground())
+	var v := viewer() if viewer() >= 0 else c.state.current
+	var fog := [v, c.state.seen[v].duplicate() if v < c.state.seen.size() else PackedByteArray(), c.in_sight(v)]
+	if fog != _minimap_fog:
+		_minimap_fog = fog
+		_minimap.set_ground(_minimap_ground())
 	_minimap.set_marks(_minimap_marks())
 	_minimap.set_view(_minimap_view())
 
@@ -1437,6 +1448,9 @@ func _play_visible(m: Dictionary) -> bool:
 
 func _process(delta: float) -> void:
 	_place_plates()
+	if _minimap != null and _rig != null and _rig.camera.global_transform != _minimap_cam:
+		_minimap_cam = _rig.camera.global_transform # the view box follows every camera move (wheel, drag, keys)
+		_minimap.set_view(_minimap_view())
 	if not _walking or _walk_node == null:
 		return
 	_walk_t += delta
