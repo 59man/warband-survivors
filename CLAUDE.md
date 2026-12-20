@@ -50,6 +50,7 @@ and `docs/design.md` (the approved design) when a task needs the why.
 - Building pictures for the town screen (ink lines, light wash, transparent, 512 px; each building at levels 0 to last):
   `blender -b -P tools/blender/buildings.py -- [--only keep,wall] [--samples N]` writes `assets/ui/buildings/<key>_<level>.png`
   (about 8 s for all 16; contact sheet: `montage` them, see `docs/plans/phase-a-notes.md` Task 9).
+- Unit pictures for the cards (`assets/ui/portraits/<key>.png`, 256 px, from the models): `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tools/make_portraits.gd [-- --only=a,b]`, then `godot --headless --path . --import`.
 - Unit models: `blender -b -P tools/blender/units.py -- [--only key1,key2] [--samples N] [--no-render]` writes
   `assets/models/<key>.glb` and the single-surface `<key>_ss.glb` the game draws. Look at one: `tools/view_model.sh <key>`.
 - GDScript language server for Claude Code: `tools/godot-lsp.sh` (headless editor on port 6005, about 0.65 GB RAM),

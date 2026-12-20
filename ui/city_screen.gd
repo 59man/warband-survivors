@@ -675,7 +675,7 @@ func _add_camp_recruits() -> void:
 	sc.add_child(armyflow)
 	for r: Dictionary in _camp_army_regs():
 		var card := _card(r.key, fac)
-		card.set_troop(GameData.UNITS[r.key].icon, r.men, r.men / float(Regiments.size_of(r.key)), 0, fac)
+		card.set_troop(r.key, r.men, r.men / float(Regiments.size_of(r.key)), 0, fac)
 		card.disabled = true
 		armyflow.add_child(card)
 	_msg = _wrapped(box, UiTheme.WARN, 600.0)
@@ -1221,7 +1221,7 @@ func _card(key: String, col: Color) -> UnitCard:
 	var card := UnitCard.new()
 	card.focus_mode = Control.FOCUS_ALL
 	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN # a flow row must not stretch it to the tallest cell
-	card.set_troop(GameData.UNITS[key].icon, 0, 1.0, 0, col)
+	card.set_troop(key, 0, 1.0, 0, col)
 	return card
 
 
@@ -1409,7 +1409,7 @@ func _update_panel() -> void:
 ## card is dimmed and disabled and its tooltip says so.
 func _set_troop_card(card: UnitCard, r: Dictionary, can: bool, garrison: bool) -> void:
 	var full := Regiments.size_of(r.key)
-	card.set_troop(GameData.UNITS[r.key].icon, r.men, r.men / float(full), 0, card.colour)
+	card.set_troop(r.key, r.men, r.men / float(full), 0, card.colour)
 	card.disabled = not can
 	card.modulate = Color.WHITE if can else DIM
 	var to := "the army" if garrison else "the garrison"

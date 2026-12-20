@@ -175,3 +175,72 @@ func test_waiting_strip_shows_each_waiting_regiment() -> void:
 	bar.refresh(empty, waiting, false)
 	await tree.process_frame
 	T.eq(bar.waiting_cards().size(), 4, "a waiting card for each waiting regiment")
+
+
+func test_end_panel_cards() -> void:
+	var b := start()
+	for i in 4: # a few dead of each side so there are losses to show
+		for side in 2:
+			for u in b.sim.units:
+				if u.side == side and u.band >= 0 and not u.dead:
+					u.hp = 0.0
+					b.sim._die(u)
+					break
+	var r := b.sim.result()
+	b.hud.show_result(r)
+	T.ok(not b.hud.result_text().contains("survivors"), "no survivor sentence any more")
+	for side in r.survivors.size():
+		var keys: Array[String] = []
+		for k: String in GameData.UNITS:
+			if r.survivors[side].has(k) or r.losses[side].has(k):
+				keys.append(k)
+		var cards := b.hud.result_cards(side)
+		T.eq(cards.size(), keys.size(), "side %d: a card per troop type" % side)
+		for i in mini(cards.size(), keys.size()):
+			var k := keys[i]
+			T.eq(cards[i].ink_icon(), GameData.UNITS[k].icon, "the card's icon is its troop's")
+			T.eq(cards[i].count_text(), str(r.survivors[side].get(k, 0)), "survivors of %s" % k)
+			var lost: int = r.losses[side].get(k, 0)
+			T.eq(cards[i].loss_text(), "-%d" % lost if lost > 0 else "", "losses of %s (no line when none)" % k)
+
+
+func test_health_bar_current() -> void:
+	var b := start()
+	var key := ""
+	for u in b.sim.units:
+		if u.side == b.human and u.band >= 0 and not u.dead:
+			key = u.key
+			break
+	var mine: Array[SimUnit] = []
+	for u in b.sim.units:
+		if u.side == b.human and u.key == key and not u.dead:
+			mine.append(u)
+	var full := roundi(mine[0].max_hp)
+	# the values: with the average current health known, "current / full" and the share
+	var rows := UnitStats.rows(key, b.human, b.sim, mine.size(), full * 0.5)
+	var hp: Array = rows.filter(func(r: Array) -> bool: return r[0] == "Health")[0]
+	T.eq(hp[1], "%d / %d" % [roundi(full * 0.5), full], "current over full")
+	T.ok(hp.size() > 3 and is_equal_approx(hp[3], 0.5), "the bar's share")
+	var plain: Array = UnitStats.rows(key, b.human, b.sim).filter(func(r: Array) -> bool: return r[0] == "Health")[0]
+	T.eq(plain[1], str(full), "with no current health known it is the full number, as before")
+	# the panel through the game: hurt every man of the type to a third, select them, hold Space
+	for u in mine:
+		u.hp = u.max_hp / 3.0
+	b.selection.assign(mine.map(func(u: SimUnit) -> int: return u.id))
+	b.ranges_held = true
+	b._refresh_stats()
+	var bars := bars_in(b.hud.stats_panel())
+	var found := false
+	for bar in bars:
+		if bar.text == "%d / %d" % [roundi(full / 3.0), full]:
+			found = true
+			T.ok(is_equal_approx(bar.share, 1.0 / 3.0), "filled to a third")
+	T.ok(found, "the stat card shows the average current health inside the bar")
+
+
+func bars_in(root: Node, out: Array = []) -> Array:
+	for ch in root.get_children():
+		if ch is UnitStats.HealthBar:
+			out.append(ch)
+		bars_in(ch, out)
+	return out

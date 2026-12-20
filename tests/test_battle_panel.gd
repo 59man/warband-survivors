@@ -69,7 +69,7 @@ func _shown(s: CampaignScene, side: int) -> Dictionary:
 func _icons(units: Dictionary) -> Dictionary:
 	var out := { }
 	for k: String in units:
-		out[GameData.UNITS[k].icon] = units[k]
+		out[k] = units[k]
 	return out
 
 
@@ -91,7 +91,7 @@ func test_a_siege_defender_counts_army_and_garrison() -> void:
 	var want := { }
 	for pool: Array in c._battle_sides()[1].pools:
 		for g: Dictionary in pool:
-			want[GameData.UNITS[g.key].icon] = want.get(GameData.UNITS[g.key].icon, 0) + g.men
+			want[g.key] = want.get(g.key, 0) + g.men
 	var s := _scene(c)
 	T.eq(_shown(s, 1), want, "army plus garrison, merged per type")
 	T.eq(_shown(s, 0), _icons({ swarm = 300 }), "the besiegers")
@@ -150,7 +150,7 @@ func test_result_cards_show_losses_equal_start_minus_end() -> void:
 		for card in s.cards(i):
 			var key := ""
 			for k: String in setup.sides[i].units:
-				if GameData.UNITS[k].icon == card.kind:
+				if k == card.kind:
 					key = k
 			var start: int = setup.sides[i].units[key]
 			var end := int(start * 0.6)

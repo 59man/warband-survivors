@@ -200,7 +200,7 @@ func cards() -> Array[Dictionary]:
 			{
 				band = b,
 				key = d.key,
-				icon = GameData.UNITS[d.key].icon,
+				icon = d.key,
 				men = d.men,
 				full = maxi(bd.men0, d.men),
 				morale = bd.morale / bd.max_morale if bd.max_morale > 0.0 else 1.0,
@@ -218,7 +218,7 @@ func waiting_cards() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if _battle.human >= 0:
 		for w in _battle.sim.waiting(_battle.human):
-			out.append({ icon = GameData.UNITS[w.key].icon, men = w.men, full = w.men, name = GameData.UNITS[w.key].name })
+			out.append({ icon = w.key, men = w.men, full = w.men, name = GameData.UNITS[w.key].name })
 	return out
 
 
@@ -485,7 +485,7 @@ func _fill_result_cards(r: BattleResult) -> void:
 			c.compact = crowded
 			c.hover_light = false
 			c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			c.set_troop(GameData.UNITS[k].icon, alive, float(alive) / (alive + lost), 0, _battle.view.side_colour(i))
+			c.set_troop(k, alive, float(alive) / (alive + lost), 0, _battle.view.side_colour(i))
 			c.set_loss(lost)
 			c.tooltip_text = "%s: %d left, %d lost" % [GameData.UNITS[k].name, alive, lost]
 			flow.add_child(c)
