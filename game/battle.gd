@@ -879,11 +879,13 @@ func _own_units() -> Array[SimUnit]:
 	return out
 
 
-## Where a unit is on the screen: a metre above its feet, about its middle.
+## Where a unit is on the screen: a metre above its feet, about its middle. Vector2.INF for a unit behind the camera
+## (unproject mirrors such a point onto the screen): no pick, box or distance test reaches it.
 func _screen_of(u: SimUnit) -> Vector2:
-	return camera.camera.unproject_position(
-		Vector3(u.pos.x, view.ground_height_at(u.pos) + 1.0, u.pos.y)
-	)
+	var at := Vector3(u.pos.x, view.ground_height_at(u.pos) + 1.0, u.pos.y)
+	if camera.camera.is_position_behind(at):
+		return Vector2.INF
+	return camera.camera.unproject_position(at)
 
 
 func _left_button(e: InputEventMouseButton) -> void:
@@ -1253,9 +1255,7 @@ func unit_under_pointer() -> SimUnit:
 	for u in sim.units:
 		if u.dead or u.structure:
 			continue
-		if camera.camera.is_position_behind(Vector3(u.pos.x, view.ground_height_at(u.pos) + 1.0, u.pos.y)):
-			continue # unproject mirrors a point behind the camera onto the screen
-		var d := _screen_of(u).distance_to(p)
+		var d := _screen_of(u).distance_to(p) # INF behind the camera
 		if d <= best_d:
 			best = u
 			best_d = d
