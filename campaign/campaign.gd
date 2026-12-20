@@ -372,6 +372,9 @@ func hero_escape(army: int) -> Array[String]:
 		gear.append(item)
 	rec.gear = { }
 	a.regiments.clear()
+	if _dies(rec):
+		state.armies.remove_at(i)
+		return gear
 	var city := _nearest_own_town(a.faction, a.cell)
 	if city < 0:
 		state.armies.remove_at(i)
@@ -380,7 +383,18 @@ func hero_escape(army: int) -> Array[String]:
 	a.points = 0.0
 	a.target = NO_CELL
 	a.target_army = -1
+	rec.wounded = CampaignData.HERO_WOUND_TURNS
 	return gear
+
+
+## Whether a beaten hero dies instead of going home wounded: the main hero and a deathless hero
+## never die, else the campaign's generator rolls HERO_DEATH_CHANCE (the same seed gives the same roll).
+func _dies(rec: Dictionary) -> bool:
+	if bool(rec.get("main", false)):
+		return false
+	if bool(Heroes.effect(rec).get("deathless", 0)):
+		return false
+	return rng.randf() < CampaignData.HERO_DEATH_CHANCE
 
 
 ## The index of the nearest city of `faction` that is not under siege, -1 when it holds none (a hero with no such town is
@@ -431,8 +445,14 @@ func hero_upkeep(a: Dictionary) -> float:
 
 
 ## "" when the army may march, else the reason. Every army has a hero, so an army with no troops still marches (a lone
-## hero crosses the land); the hook stays for a rule that needs to stop a march.
-func can_march(_id: int) -> String:
+## hero crosses the land); a wounded hero cannot march until his count reaches 0.
+func can_march(id: int) -> String:
+	var i := army_index(id)
+	if i < 0:
+		return "No such army"
+	var rec: Dictionary = state.armies[i].get("champion", { })
+	if not rec.is_empty() and int(rec.get("wounded", 0)) > 0:
+		return "His hero is wounded"
 	return ""
 
 
@@ -1519,6 +1539,9 @@ func _walk(army: int, to: Vector2i, foe: int) -> Dictionary:
 			_claim(city, a.faction)
 			state.cities[city].siege = { }
 			took = true
+			var rec: Dictionary = a.get("champion", { })
+			if not rec.is_empty():
+				rec.took = int(rec.get("took", 0)) + 1 # his army took a town
 		if a.cell != from or took:
 			_sight_step(a.faction)
 		if at:
@@ -2232,7 +2255,11 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 		state.cities[pb.city].siege = { }
 		_drop_sight() # a city changed hands: the viewers changed
 		for id: int in parts[0].armies:
-			state.armies[army_index(id)].cell = pb.cell
+			var at := army_index(id)
+			state.armies[at].cell = pb.cell
+			var rec: Dictionary = state.armies[at].get("champion", { })
+			if not rec.is_empty():
+				rec.took = int(rec.get("took", 0)) + 1 # his army took a town
 	var spoils: Array[String] = [] # the gear of beaten heroes, for the winner (phase D Part 2 Task 3)
 	for i in 2:
 		for id: int in parts[i].armies:
@@ -2373,6 +2400,7 @@ func _award_heroes(parts: Array[Dictionary], winner: int, beaten_men: int, spoil
 		var rec: Dictionary = state.armies[at].get("champion", { })
 		if rec.is_empty():
 			continue
+		rec.won = int(rec.get("won", 0)) + 1 # a won battle for each winning hero
 		var mine: float = float(Regiments.men(state.armies[at].regiments)) / men if men > 0 else 1.0 / maxi(armies.size(), 1)
 		_hero_xp(rec, CampaignData.HERO_XP_PER_MAN * beaten_men * mine)
 		_level_up(id, rec)
@@ -2567,6 +2595,20 @@ func _disband_empty(faction: int) -> void:
 	)
 
 
+## At the start of faction `faction`'s turn every wounded hero counts down by one; at 0 he
+## marches again (Campaign.hero_escape sets HERO_WOUND_TURNS).
+func _wound_step(faction: int) -> void:
+	for a: Dictionary in state.armies:
+		if a.faction != faction:
+			continue
+		var rec: Dictionary = a.get("champion", { })
+		if rec.is_empty():
+			continue
+		var w := int(rec.get("wounded", 0))
+		if w > 0:
+			rec.wounded = w - 1
+
+
 ## Runs until a person is needed: { kind = "battle", battle }, { kind = "turn", faction }, { kind = "over", winner }.
 ## With no human faction left to wait for it returns { kind = "round", turn } after each finished round instead.
 func advance() -> Dictionary:
@@ -2590,6 +2632,7 @@ func advance() -> Dictionary:
 		if not f.alive:
 			end_turn()
 		else:
+			_wound_step(state.current) # the wounded count down at the start of their faction's turn
 			update_sight(state.current) # the faction opens its turn knowing what its armies and towns see
 			if f.controller == "human":
 				return { kind = "turn", faction = state.current }

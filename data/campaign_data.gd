@@ -132,6 +132,8 @@ const HERO_HIRE := 3 # hero types a raise-army screen offers
 const HERO_OFFER := 3 # skills a level-up offers
 const HERO_PACK := 4 # spare items an army's hero carries
 const HERO_UPKEEP := 2.0 # gold a turn for an army of a hero and no troops
+const HERO_WOUND_TURNS := 3 # a beaten hero is wounded this many turns (Campaign.hero_escape, the turn-start count-down)
+const HERO_DEATH_CHANCE := 0.1 # a beaten hero dies with this chance (Campaign.hero_escape): main and deathless never do
 ## Neutral camps (phase D Part 2, Task 4): per map size, how many are placed, the guards' total men (`strength`, [min, max]:
 ## stronger farther from every home) and the cells kept free of a town (`gap`). `loot` is the odds each kind of loot is
 ## rolled when the map is made: an item, gold (x the beaten camp's strength), experience and a recruit regiment.

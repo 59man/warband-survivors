@@ -9,7 +9,7 @@ extends RefCounted
 ## The effect keys a hero type's `start`, a skill or an item may set (the plan's Global Constraints). Summed by `effect`
 ## except `ability`, which collects the ABILITIES keys the hero gains.
 const EFFECT_KEYS: Array[String] = [
-	"hero_hp", "hero_dmg", "army_dmg", "army_armour", "army_speed", "army_morale", "spell_power", "summon_max", "points", "sight", "upkeep", "loot", "ability",
+	"hero_hp", "hero_dmg", "army_dmg", "army_armour", "army_speed", "army_morale", "spell_power", "summon_max", "points", "sight", "upkeep", "loot", "ability", "deathless",
 ]
 ## The gear slots, one item each (phase D Part 2).
 const SLOTS: Array[String] = ["weapon", "armour", "helmet", "shield", "banner", "trinket"]
