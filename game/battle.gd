@@ -161,7 +161,6 @@ func start(setup: BattleSetup) -> void:
 	hud = BattleHud.new()
 	add_child(hud)
 	hud.setup(self)
-	hud.bar.group_pressed.connect(_bar_group)
 	hud.bar.regiment_pressed.connect(_bar_regiment)
 	hud.bar.waiting_moved.connect(_bar_waiting)
 	hud.bar.order_pressed.connect(run_order.bind(true)) # Hold from a plate: the pointer is on the plate
@@ -362,14 +361,6 @@ func run_order(action: StringName, at_centre := false) -> void:
 			for k: String in GameData.SHAPES:
 				if action == Controls.shape_action(k):
 					set_shape(k)
-
-
-## A unit card of the command bar: a click selects its control group as the number key does, Shift adds it.
-func _bar_group(slot: int, add: bool) -> void:
-	if add:
-		select_units(slot_ids(slot), true)
-	else:
-		select_slot(slot)
 
 
 ## A regiment card of the command bar: a click selects that regiment, Shift adds it.

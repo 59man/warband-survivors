@@ -2,15 +2,22 @@ class_name HeroCard
 extends PanelContainer
 ## The bottom-left card of the campaign screen: the selected army's hero (face, name, type and level, xp, moves bar) and a
 ## gold mark when a skill pick waits. `open_hero` is emitted when the person asks for the full hero panel (skills, gear,
-## dismiss). An army without a hero shows nothing here. Until Task 5's portraits exist the face is a helm symbol.
+## dismiss). An army without a hero shows nothing here.
+## In battle mode (the Captain card, bottom left of the battle HUD) it shows the human side's Captain: his face, a health
+## bar and his ability buttons (a ready / waiting ring on each). `ability_pressed` emits the ability index the person
+## pressed. Until Task 5's portraits exist the face is a helm symbol.
 
 signal open_hero
+signal ability_pressed(index: int) # battle mode: the person pressed this Captain ability
 
 const FACE := 72.0 # the face picture
 const STAR := 18.0 # the gold mark of a pending level pick
+const ABILITY := 40.0 # an ability button, round
 
 var _c: Campaign
 var _id := -1
+var _battle: Battle # battle mode: the battle the Captain belongs to
+var _side := -1 # battle mode: the human side
 
 var _face: TextureRect
 var _face_icon: Ink.Symbol # shown while the hero type has no portrait
@@ -21,6 +28,11 @@ var _moves: ProgressBar
 var _moves_text: Label
 var _star: Ink.Symbol
 var _hero_button: Button
+# battle mode
+var _hp: ProgressBar
+var _hp_text: Label
+var _ability_row: HBoxContainer
+var _ability_buttons: Array[AbilityButton] = []
 
 
 func _init() -> void:
@@ -81,6 +93,25 @@ func _init() -> void:
 	_hero_button.focus_mode = Control.FOCUS_NONE
 	_hero_button.tooltip_text = "The hero: skills, gear and pack"
 	_hero_button.pressed.connect(func() -> void: open_hero.emit())
+	# battle mode (the Captain card): health bar and ability buttons, built hidden
+	var hp_row := HBoxContainer.new()
+	hp_row.add_theme_constant_override("separation", 8)
+	col.add_child(hp_row)
+	UiTheme.label(hp_row, "Health", 18, UiTheme.TEXT)
+	_hp = ProgressBar.new()
+	_hp.show_percentage = false
+	_hp.min_value = 0.0
+	_hp.max_value = 1.0
+	_hp.custom_minimum_size = Vector2(0, 10)
+	_hp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_hp.add_theme_stylebox_override("background", UiTheme.box(Color(0, 0, 0, 0.5), UiTheme.INK_DIM, 1))
+	_hp.add_theme_stylebox_override("fill", UiTheme.box(UiTheme.BLOOD, UiTheme.BLOOD, 0))
+	hp_row.add_child(_hp)
+	_hp_text = UiTheme.label(hp_row, "", 18, UiTheme.TEXT)
+	_ability_row = HBoxContainer.new()
+	_ability_row.add_theme_constant_override("separation", 8)
+	col.add_child(_ability_row)
 	visible = false
 
 
@@ -138,3 +169,129 @@ func _xp_text(rec: Dictionary) -> String:
 
 func hero_button() -> Button:
 	return _hero_button
+
+
+## Battle mode: show the human side's Captain (face, health bar, ability buttons). Nothing when the side has no
+## living Captain. `refresh` keeps the health bar and the ability cooldowns in step with the Battle.
+func show_captain(battle: Battle, side: int) -> void:
+	_battle = battle
+	_side = side
+	var hero := battle.sim.sides[side].hero
+	if hero == null or hero.dead:
+		visible = false
+		return
+	visible = true
+	var key := hero.key
+	var tex := _portrait(key)
+	_face.texture = tex
+	_face_icon.visible = tex == null
+	_name.text = GameData.UNITS[key].name
+	_type.text = "Captain"
+	_xp.text = ""
+	var hp := ceili(maxf(hero.hp, 0.0))
+	var mhp := ceili(maxf(hero.max_hp, 0.0))
+	_hp.max_value = mhp
+	_hp.value = hp
+	_hp_text.text = "%d / %d" % [hp, mhp]
+	# ability buttons: one per ability of the Captain's type or his skill-granted list
+	for b in _ability_buttons:
+		b.queue_free()
+	_ability_buttons.clear()
+	for ch in _ability_row.get_children():
+		_ability_row.remove_child(ch)
+		ch.queue_free()
+	var keys: Array[String] = (
+		battle.sim.sides[side].abilities
+		if not battle.sim.sides[side].abilities.is_empty()
+		else GameData.UNITS[key].get("abilities", []) as Array[String]
+	)
+	for k in range(keys.size()):
+		var ab: Dictionary = GameData.ABILITIES[keys[k]]
+		var btn := AbilityButton.new(ab.icon)
+		btn.tooltip_text = ab.name
+		var cb := func(i: int): ability_pressed.emit(i)
+		btn.pressed.connect(cb.bind(k))
+		_ability_row.add_child(btn)
+		_ability_buttons.append(btn)
+	_refresh_ability_buttons()
+
+
+## Call every refresh while the Captain card shows: health and ability cooldowns follow the Battle.
+func refresh_captain() -> void:
+	if not visible or _battle == null or _side < 0:
+		return
+	var hero := _battle.sim.sides[_side].hero
+	if hero == null or hero.dead:
+		visible = false
+		return
+	visible = true
+	var hp := ceili(maxf(hero.hp, 0.0))
+	var mhp := ceili(maxf(hero.max_hp, 0.0))
+	if not is_equal_approx(_hp.max_value, mhp):
+		_hp.max_value = mhp
+	_hp.value = hp
+	_hp_text.text = "%d / %d" % [hp, mhp]
+	_refresh_ability_buttons()
+
+
+func _refresh_ability_buttons() -> void:
+	if _battle == null:
+		return
+	var hero := _battle.sim.sides[_side].hero
+	var keys: Array[String] = (
+		_battle.sim.sides[_side].abilities
+		if not _battle.sim.sides[_side].abilities.is_empty()
+		else GameData.UNITS[hero.key].get("abilities", []) as Array[String]
+	)
+	for i in _ability_buttons.size():
+		var btn := _ability_buttons[i]
+		var ab: Dictionary = GameData.ABILITIES[keys[i]]
+		var wait := _battle.sim.ability_wait(_side, i)
+		btn.disabled = wait > 0.0
+		btn.wait = wait
+		btn.wait_total = ab.wait
+		btn.tooltip_text = ab.name if wait <= 0.0 else "%s (%d s)" % [ab.name, ceili(wait)]
+		btn.queue_redraw()
+
+
+## A round ability button: its ink icon and a ready / waiting ring; the seconds left show while it waits.
+class AbilityButton:
+	extends Button
+	var kind := ""
+	var wait := -1.0
+	var wait_total := 1.0
+	var seconds: Label
+
+
+	func _init(k: String) -> void:
+		kind = k
+		custom_minimum_size = Vector2.ONE * ABILITY
+		focus_mode = Control.FOCUS_NONE
+		seconds = Label.new()
+		seconds.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		seconds.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		seconds.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		seconds.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		seconds.add_theme_font_override("font", UiTheme.font("bold"))
+		seconds.add_theme_font_size_override("font_size", 16)
+		seconds.add_theme_color_override("font_color", UiTheme.TEXT)
+		seconds.add_theme_color_override("font_outline_color", Color.BLACK)
+		seconds.add_theme_constant_override("outline_size", 4)
+		add_child(seconds)
+
+
+	func _draw() -> void:
+		var s := size
+		var centre := s * 0.5
+		var r := minf(s.x, s.y) * 0.5 - 6.0
+		if r <= 0.0:
+			return
+		var pen := UiTheme.TEXT if not disabled else Color(UiTheme.TEXT, 0.35)
+		InkIcons.draw(self, Rect2(centre - Vector2(r, r), Vector2(r * 2.0, r * 2.0)), kind, pen)
+		if wait > 0.0:
+			var share := clampf(wait / wait_total, 0.0, 1.0)
+			var sweep := 360.0 * share
+			draw_arc(centre, r, -90.0, -90.0 + sweep, 32, Color(UiTheme.TEXT, 0.7), 4.0, true)
+			seconds.text = str(ceili(wait))
+		else:
+			seconds.text = ""

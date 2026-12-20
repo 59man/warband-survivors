@@ -16,6 +16,10 @@ const GOLD := UiTheme.GOLD
 const DIM := UiTheme.DIM
 const RESULT_W := 840 # the result panel's card rows wrap at this width
 const REFRESH := 0.25 # seconds between text updates (the command bar follows the Battle's slow tick: refresh_bar)
+const CAPTAIN_W := 220.0 # the Captain card, bottom left
+const CAPTAIN_H := 150.0
+const MINIMAP_W := 200.0 # the battle minimap, bottom right
+const MINIMAP_H := 200.0
 
 ## The command bar; the Battle connects its signals.
 var bar: CommandBar
@@ -26,6 +30,8 @@ var _box: Panel
 var _stats: UnitStats
 var _result_rows: VBoxContainer
 var _result_side_cards: Array[Array] = []
+var _captain: HeroCard # battle mode: the Captain card
+var _minimap: Minimap # the field: both sides' bands and the camera's view
 var _deploy_up := 0.0 # how far the deployment panel is lifted over the bar
 var _cross: Label
 var _theme: Theme
@@ -51,11 +57,33 @@ func setup(battle: Battle) -> void:
 		colours.append(battle.view.side_colour(i))
 	top_bar = TopBar.new(colours)
 	add_child(top_bar)
+	top_bar.pause_requested.connect(func() -> void: _battle.set_paused(true); Engine.time_scale = 1.0)
+	top_bar.play_requested.connect(func() -> void: _battle.set_paused(false); Engine.time_scale = 1.0)
+	top_bar.fast_requested.connect(func() -> void: _battle.set_paused(false); Engine.time_scale = 2.0)
 	bar = CommandBar.new()
 	bar.theme = _theme
 	if battle.human >= 0:
 		bar.colour = battle.view.side_colour(battle.human)
 	add_child(bar)
+	bar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bar.offset_bottom = -CommandBar.MARGIN
+	# the Captain card keeps the left end and the minimap the right end of the bottom edge
+	bar.reserved_left = CAPTAIN_W + 8.0
+	bar.reserved_right = MINIMAP_W + 8.0
+	_captain = HeroCard.new()
+	_captain.custom_minimum_size = Vector2(CAPTAIN_W, CAPTAIN_H)
+	_captain.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_captain.offset_bottom = -CommandBar.MARGIN
+	_captain.offset_left = CommandBar.MARGIN
+	_captain.ability_pressed.connect(func(i: int) -> void: _battle.run_order([&"ability", &"ability_2"][i]))
+	add_child(_captain)
+	_minimap = Minimap.new()
+	_minimap.custom_minimum_size = Vector2(MINIMAP_W, MINIMAP_H)
+	_minimap.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_minimap.offset_bottom = -CommandBar.MARGIN
+	_minimap.offset_right = CommandBar.MARGIN
+	_minimap.jump.connect(func(p: Vector2) -> void: _battle.camera.focus = p)
+	add_child(_minimap)
 	_stats = UnitStats.new()
 	add_child(_stats)
 	_box = Panel.new()
@@ -86,6 +114,8 @@ func refresh(dt := 0.0) -> void:
 	top_bar.update(top_info())
 	var h := _battle.human
 	bar.visible = h >= 0 and not _battle.paused and not _battle.over
+	_minimap.visible = bar.visible
+	_captain.visible = h >= 0 and not _battle.paused and not _battle.over
 	_cross.visible = _pad and h >= 0 and not _battle.paused
 	if _deploy != null and _deploy.visible == _battle.paused: # hidden under the help, back after it
 		_deploy.visible = not _battle.paused
@@ -99,8 +129,10 @@ func refresh_bar() -> void:
 	var h := _battle.human
 	if h < 0:
 		return
-	bar.refresh(card_groups(), waiting_cards(), _battle.deploying)
+	bar.refresh(cards(), waiting_cards(), _battle.deploying)
 	_place_deploy()
+	_captain.refresh_captain()
+	_refresh_minimap()
 	var s := _battle.sim.sides[h]
 	bar.set_orders(
 		not _battle.selection.is_empty(),
@@ -130,12 +162,11 @@ func _ability(h: int, k := 0) -> Dictionary:
 	return GameData.ABILITIES[keys[k]]
 
 
-## One dict per box of the command bar: {slot, name, selected, men, cards: [{band, icon, men, full, morale, state, selected,
-## name}]} (CommandBar.refresh). A class slot holds the regiments of its class, a saved group the regiments of its living
-## units; the All slot has no box (its regiments are in the class boxes). A regiment is a band of the person's side with a
-## living man: men = its living, full = the men it started with, morale = its share of its top morale, state 0 steady /
-## 1 wavering / 2 routing, shattered or crumbling (BattleSim.Morale), selected = all its living men are.
-func card_groups() -> Array[Dictionary]:
+## One dict per regiment of the person's side: {band, key, icon, men, full, morale, state, selected, name, group}, in
+## army order; group 0 = none, else the saved control group slot (1..9) the regiment belongs to. A regiment is a band of
+## the person's side with a living man: men = its living, full = the men it started with, morale = its share of its top
+## morale, state 0 steady / 1 wavering / 2 routing (BattleSim.Morale), selected = all its living men are.
+func cards() -> Array[Dictionary]:
 	var sim := _battle.sim
 	var h := _battle.human
 	var out: Array[Dictionary] = []
@@ -144,67 +175,42 @@ func card_groups() -> Array[Dictionary]:
 	var picked := { }
 	for id in _battle.selection:
 		picked[id] = true
-	var bands := { } # band id to {key, cls, men, sel}
+	var bands := { } # band id to {key, men, sel}
 	for u in sim.units:
 		if u.side == h and u.band >= 0 and not u.dead:
-			var d: Dictionary = bands.get(u.band, { key = u.key, cls = u.cls, men = 0, sel = 0 })
+			var d: Dictionary = bands.get(u.band, { key = u.key, men = 0, sel = 0 })
 			d.men += 1
 			d.sel += 1 if picked.has(u.id) else 0
 			bands[u.band] = d
-	var ids: Array = bands.keys()
-	ids.sort()
-	var grouped := { } # band ids in some saved group: the rest are Ungrouped (slot 0)
+	var band_group := { } # band id to the saved control group slot it belongs to, 0 = none
 	for slot in range(1, Controls.GROUP_SLOTS + 1):
 		var g: Variant = _battle.group_slots.get(slot)
-		if g == null or (g is String and g == "all"):
-			continue
-		var in_group := { } # band id to how many of its men are in the group (a class slot: every man)
 		if g is Array:
 			for id: int in g:
-				if not sim.units[id].dead and sim.units[id].band >= 0:
-					in_group[sim.units[id].band] = in_group.get(sim.units[id].band, 0) + 1
-		else:
-			for b: int in ids:
-				if bands[b].cls == g:
-					in_group[b] = bands[b].men
-		if in_group.is_empty():
-			continue
-		grouped.merge(in_group)
-		var box := _card_box(slot, GameData.GROUP_NAMES[g] if g is String else "Group", ids.filter(func(b: int) -> bool: return in_group.has(b)), bands, in_group)
-		if not box.is_empty():
-			out.append(box)
-	var loose := ids.filter(func(b: int) -> bool: return not grouped.has(b))
-	if not loose.is_empty():
-		out.append(_card_box(0, "Ungrouped", loose, bands, { }))
-	return out
-
-
-## One box of the bar: slot (0: Ungrouped), its regiments `members` (band ids) as cards. `in_group` gives a saved group's men
-## of a regiment (a regiment missing from it shows all its living men).
-func _card_box(slot: int, title: String, members: Array, bands: Dictionary, in_group: Dictionary) -> Dictionary:
-	var h := _battle.human
-	var sim := _battle.sim
-	var cards: Array[Dictionary] = []
-	var total := 0
-	for b: int in members:
+				var u: SimUnit = sim.units[id]
+				if not u.dead and u.band >= 0:
+					band_group[u.band] = slot
+	var ids: Array = bands.keys()
+	ids.sort()
+	for b: int in ids:
 		var d: Dictionary = bands[b]
 		var bd: Dictionary = sim.sides[h].bands[b]
 		var st: int = sim.band_state(h, b)
-		var men: int = in_group.get(b, d.men) # a saved group may hold only some of a regiment's men
-		total += men
-		cards.append(
+		out.append(
 			{
 				band = b,
+				key = d.key,
 				icon = GameData.UNITS[d.key].icon,
-				men = men,
+				men = d.men,
 				full = maxi(bd.men0, d.men),
 				morale = bd.morale / bd.max_morale if bd.max_morale > 0.0 else 1.0,
 				state = 0 if st == BattleSim.Morale.STEADY else (1 if st == BattleSim.Morale.WAVERING else 2),
 				selected = d.sel > 0 and d.sel == d.men,
 				name = GameData.UNITS[d.key].name,
+				group = band_group.get(b, 0),
 			}
 		)
-	return { slot = slot, name = title, selected = slot > 0 and _battle.selected_slot == slot, men = total, cards = cards }
+	return out
 
 
 ## The person's waiting regiments for the bar, in the order they enter: [{icon, men, full, name}].
@@ -272,7 +278,29 @@ func box_visible() -> bool:
 
 ## How tall the command bar stands now: the cards' deck (as high as the army needs), the plates and the gaps.
 func bar_height() -> float:
-	return bar.deck_height() + CommandBar.PLATE + CommandBar.GAP + 2 + CommandBar.MARGIN
+	return bar.deck_height() + CommandBar.MARGIN
+
+
+## Both sides' bands as minimap marks and the camera's view polygon; redrawn on the Battle's slow tick.
+func _refresh_minimap() -> void:
+	var sim := _battle.sim
+	_minimap.set_world(sim.arena)
+	var acc := { } # band key to {sum of positions, n, side}
+	for u in sim.units:
+		if u.band < 0 or u.dead:
+			continue
+		var k := u.side * 100000 + u.band
+		if not acc.has(k):
+			acc[k] = { sum = Vector2.ZERO, n = 0, side = u.side }
+		var a: Dictionary = acc[k]
+		a.sum += u.pos
+		a.n += 1
+	var marks: Array[Dictionary] = []
+	for k in acc:
+		var a: Dictionary = acc[k]
+		marks.append({ pos = a.sum / a.n, colour = _battle.view.side_colour(a.side), size = 4.0 })
+	_minimap.set_marks(marks)
+	_minimap.set_view(_battle.camera.view_corners())
 
 
 ## Lifts the deployment panel over the command bar as it is now: its deck of cards is as tall as the army needs.
@@ -895,9 +923,10 @@ static func _regiments_help() -> String:
 	t += "An army is regiments of up to a few dozen men of one kind (fewer for engines and mages). A card shows its icon, its men over\n"
 	t += "the men it started with, a bar of men and a bar of morale (green steady, amber wavering below %d%%, red routing); its frame\n" % roundi(m.waver_at * 100.0)
 	t += "goes amber, then red, with it.\n"
-	t += "The cards stand in boxes by class under a number: click a card for that regiment, Shift + click adds one, click the number\n"
-	t += "for the whole box. Ctrl + number saves the selection as that group. Regiments that do not fit on the field yet wait in the\n"
-	t += "last box and march in from your back edge, one a second, as men fall; in deployment drag a waiting card to change the order.\n"
+	t += "The cards stand in one bar in army order: click a card for that regiment, Shift + click adds one. A regiment in a\n"
+	t += "saved control group (Ctrl + number) shows its number as a badge on its card; press its number for the whole group.\n"
+	t += "Regiments that do not fit on the field yet wait in the last strip and march in from your back edge, one a second,\n"
+	t += "as men fall; in deployment drag a waiting card to change the order.\n"
 	t += "RANKS: a regiment stands in ranks. Only its front rank strikes (spears the second rank too), the rest wait their turn and step\n"
 	t += "up as the front falls. A hit is front, flank or rear by the regiment's facing: the front is the way it faces, so take the foe on\n"
 	t += "the flank (x%.2f) or from behind (x%.1f) with a second regiment while the first holds it.\n" % [GameData.FLANK_DMG, GameData.REAR_DMG]

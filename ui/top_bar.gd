@@ -1,10 +1,14 @@
 class_name TopBar
 extends PanelContainer
 ## The battle top bar (docs/plans/ui-design-pass.md fix 2) on a dark iron plate, top centre: each side's colour swatch, faction
-## display name and living count with a strength-balance bar between the first two; below it time, Captain health, the war
-## cry as an icon with its cooldown, the selection count, the mode and FPS; and the siege line when there is one. Made once;
-## the HUD calls update() a few times a second and only changed text is written. It takes no clicks (the selection count
-## has a tooltip and so passes them on).
+## display name and living count with a slim strength-balance bar between the first two; below it time, Captain health, the war
+## cry as an icon with its cooldown, the selection count, the mode and FPS; and the siege line when there is one. At the top
+## right, pause / play / fast-forward. Made once; the HUD calls update() a few times a second and only changed text is written.
+## It takes no clicks (the selection count has a tooltip and so passes them on).
+
+signal pause_requested
+signal play_requested
+signal fast_requested
 
 const FONT := 20
 const IRON := Color("#1b1d17")
@@ -23,6 +27,9 @@ var _sel_text: Label
 var _mode: Label
 var _fps: Label
 var _siege: Label
+var _speed_pause: Button
+var _speed_play: Button
+var _speed_fast: Button
 
 
 ## The strength-balance bar: one segment per side in its colour, as wide as its share.
@@ -33,7 +40,7 @@ class Balance:
 
 
 	func _init() -> void:
-		custom_minimum_size = Vector2(240, 14)
+		custom_minimum_size = Vector2(160, 10)
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -115,6 +122,11 @@ func _init(colours: Array[Color] = []) -> void:
 	_mode = _label(info)
 	_fps = _label(info)
 	_fps.custom_minimum_size.x = 76
+	var speed := _row(info, 4)
+	speed.alignment = BoxContainer.ALIGNMENT_CENTER
+	_speed_pause = _speed_button(speed, "Pause", &"pause_requested")
+	_speed_play = _speed_button(speed, "Play", &"play_requested")
+	_speed_fast = _speed_button(speed, "Fast", &"fast_requested")
 	for c in _counts:
 		c.custom_minimum_size.x = 48
 		c.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -143,6 +155,14 @@ func _label(parent: Control, bold := false) -> Label:
 static func _put(l: Label, t: String) -> void:
 	if l.text != t:
 		l.text = t
+
+
+func _speed_button(parent: Control, label: String, sig: StringName) -> Button:
+	var b := UiTheme.button(parent, label, Vector2(52, 30))
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(func() -> void: emit_signal(sig))
+	b.tooltip_text = label
+	return b
 
 
 ## `d`: names, counts (Arrays by side), time, captain (""= none to show), cry (seconds left, 0 ready, -1 no Captain),
