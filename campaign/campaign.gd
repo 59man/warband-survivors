@@ -394,7 +394,9 @@ func _dies(rec: Dictionary) -> bool:
 		return false
 	if bool(Heroes.effect(rec).get("deathless", 0)):
 		return false
-	return rng.randf() < CampaignData.HERO_DEATH_CHANCE
+	var roll := rng.randf()
+	sync_rng() # the roll is part of the saved state
+	return roll < CampaignData.HERO_DEATH_CHANCE
 
 
 ## The index of the nearest city of `faction` that is not under siege, -1 when it holds none (a hero with no such town is
