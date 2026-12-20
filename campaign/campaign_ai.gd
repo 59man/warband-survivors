@@ -19,6 +19,7 @@ static func take_turn(c: Campaign, faction: int) -> void:
 	if c.is_horde(faction): # a horde holds no towns: it grows its army's camp, raids foe land and burns what it beats
 		if not c.state.pending_battle.is_empty():
 			return
+		_choose_stories(c, faction)
 		_horde_turn(c, faction)
 		return
 	place_converts(c, faction)
@@ -307,6 +308,15 @@ static func _choose_stories(c: Campaign, faction: int) -> void:
 ## The computer exchanges regiments between its own armies side by side: of two armies on neighbouring cells (or in one
 ## town) that both have an unwounded hero, the weaker hero's regiments move to the stronger hero's army until that army
 ## holds CampaignData.ARMY_CAP regiments. A wounded army neither gives nor is reinforced here - it stays put.
+## An army that is in use and must keep its men: it besieges a town, marches on a target, or stands in an own town
+## that is under siege.
+static func _busy(c: Campaign, a: Dictionary) -> bool:
+	if c.besieged_city(a.id) >= 0 or a.get("target", Campaign.NO_CELL) != Campaign.NO_CELL or int(a.get("target_army", -1)) >= 0:
+		return true
+	var city := c.state.city_at_cell(a.cell)
+	return city >= 0 and not c.siege_of(city).is_empty()
+
+
 static func _exchange(c: Campaign, faction: int) -> void:
 	var ids: Array[int] = []
 	for a: Dictionary in c.state.armies:
@@ -344,6 +354,8 @@ static func _exchange(c: Campaign, faction: int) -> void:
 			else:
 				giver = A
 				taker = B
+			if _busy(c, giver):
+				continue # a besieging, marching or besieged army keeps its men
 			while taker.regiments.size() < CampaignData.ARMY_CAP and not giver.regiments.is_empty():
 				var g: Dictionary = giver.regiments[0]
 				if not c.exchange(giver.id, g.id, taker.id):
@@ -1413,7 +1425,8 @@ static func _sortie(c: Campaign, faction: int) -> void:
 static func _idle_army(c: Campaign, city: int) -> int:
 	for id in c.state.armies_on(c.state.cities[city].cell):
 		var a: Dictionary = c.state.armies[c.army_index(id)]
-		if a.faction == c.state.cities[city].owner and a.target == Campaign.NO_CELL:
+		if a.faction == c.state.cities[city].owner and a.target == Campaign.NO_CELL \
+				and int(a.get("champion", { }).get("wounded", 0)) == 0: # a wounded hero cannot march out
 			return id
 	return -1
 

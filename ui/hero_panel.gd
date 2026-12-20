@@ -377,7 +377,7 @@ func _refresh() -> void:
 	_dot.queue_redraw()
 	_level_button.visible = _dot.lit
 	var a: Dictionary = c.state.armies[c.army_index(army)]
-	_dismiss.visible = a.regiments.is_empty()
+	_dismiss.visible = a.regiments.is_empty() and not bool(a.champion.get("main", false)) # the main hero stays
 	_actions.visible = _level_button.visible or _dismiss.visible
 	_skills.visible = skill_count() > 0 or not rec.get("skills", []).is_empty() or not rec.get("gear", { }).is_empty()
 	_fill_skills(rec)

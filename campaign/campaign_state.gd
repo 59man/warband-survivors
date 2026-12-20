@@ -227,7 +227,9 @@ static func from_dict(d: Dictionary) -> CampaignState:
 			mains[a.faction] = true
 		if not a.has("camp"): # a save from before the horde: give the army its camp (or none) again
 			a.camp = s._default_camp(int(a.faction))
-	for a in s.armies: # version 10 and older: the part 2 hero fields (phase 9 Part 2 Task 1)
+	var by_id := s.armies.duplicate() # the lowest army id of a faction becomes its main hero, whatever the array order
+	by_id.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return int(x.id) < int(y.id))
+	for a in by_id: # version 10 and older: the part 2 hero fields (phase 9 Part 2 Task 1)
 		var rec: Dictionary = a.champion
 		if rec.is_empty():
 			continue

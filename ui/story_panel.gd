@@ -119,9 +119,15 @@ func _fill() -> void:
 		var b := UiTheme.button(_plates, "%s\n%s" % [ch.label, effect_text(ch.effect)], Vector2(0, PLATE_H))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.pressed.connect(pick.bind(i))
+		var a: Dictionary = c.state.armies[c.army_index(army)]
+		b.disabled = not c.can_pay_story(a.faction, ch.effect)
+		if b.disabled:
+			b.tooltip_text = "Not enough gold"
 		_buttons.append(b)
-	if not _buttons.is_empty():
-		_buttons[0].grab_focus()
+	for b: Button in _buttons:
+		if not b.disabled:
+			b.grab_focus()
+			break
 
 
 ## The panel takes every key press while it is open, so nothing under it reacts.
