@@ -65,10 +65,14 @@ func test_wound_counts_down_at_turn_start() -> void:
 	rec.wounded = CampaignData.HERO_WOUND_TURNS # 3
 	T.eq(c.advance().get("faction", -1), 0, "faction 0's turn")
 	T.eq(_rec(c, id).wounded, 2, "counts down at the turn start")
-	T.eq(c.advance().get("faction", -1), 0, "faction 0's turn again")
-	T.eq(_rec(c, id).wounded, 1, "counts down again")
-	T.eq(c.advance().get("faction", -1), 0, "faction 0's turn again")
-	T.eq(_rec(c, id).wounded, 0, "back at 0: he marches again")
+	c.advance()
+	T.eq(_rec(c, id).wounded, 2, "a second advance() in the same turn counts nothing")
+	for n: int in [1, 0]:
+		var turn := int(c.state.turn)
+		while int(c.state.turn) == turn or int(c.state.current) != 0: # round the factions to faction 0's next turn
+			c.end_turn()
+			c.advance()
+		T.eq(_rec(c, id).wounded, n, "one step at each of his faction's turns")
 
 
 ## While wounded > 0 can_exchange refuses to take regiments from him (he may still receive).

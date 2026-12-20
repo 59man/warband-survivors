@@ -352,13 +352,16 @@ func dismiss_hero(army: int) -> bool:
 	var i := army_index(army)
 	if i < 0 or not state.armies[i].regiments.is_empty():
 		return false
+	if bool(state.armies[i].get("champion", { }).get("main", false)): # the faction's main hero stays
+		return false
 	state.armies.remove_at(i)
 	return true
 
 
 ## A beaten hero's way home (called where a hero's army is wiped out): his army becomes a troop-less one on the nearest
 ## own town that is not under siege (his level, xp and skills kept), and his gear is stripped off and returned for the
-## winner to take. With no such town the army is removed and only its gear comes back. Returns the stripped gear.
+## winner to take. With no such town the army is removed (the main hero stays where he fell) and only its gear comes back.
+## Returns the stripped gear.
 func hero_escape(army: int) -> Array[String]:
 	var i := army_index(army)
 	var gear: Array[String] = []
@@ -373,18 +376,23 @@ func hero_escape(army: int) -> Array[String]:
 		gear.append(item)
 	rec.gear = { }
 	a.regiments.clear()
-	if _dies(rec):
+	# a hero already wounded was out of the fight: no second death roll, he only goes home again
+	if int(rec.get("wounded", 0)) == 0 and _dies(rec):
 		state.armies.remove_at(i)
 		return gear
 	var city := _nearest_own_town(a.faction, a.cell)
-	if city < 0:
+	if city < 0 and not bool(rec.get("main", false)):
 		state.armies.remove_at(i)
 		return gear
-	a.cell = state.cities[city].cell
+	if city >= 0:
+		a.cell = state.cities[city].cell
+	else: # the main hero with no town to go to (a horde, every town besieged, the last town taken) stays near where he fell
+		a.cell = _free_cell_near(a.cell, a.faction)
 	a.points = 0.0
 	a.target = NO_CELL
 	a.target_army = -1
 	rec.wounded = CampaignData.HERO_WOUND_TURNS
+	rec.wound_turn = state.turn # the turn he was hurt counts as counted down (see _wound_step)
 	return gear
 
 
@@ -662,6 +670,8 @@ func transfer(army: int, rid: int, to_army: bool) -> bool:
 	var a: Dictionary = state.armies[army_index(army)]
 	var city := state.city_at_cell(a.cell)
 	if city < 0 or state.cities[city].owner != a.faction:
+		return false
+	if to_army and int(a.get("champion", { }).get("wounded", 0)) > 0: # a wounded hero takes no regiments out
 		return false
 	var from: Array = state.cities[city].garrison_regiments if to_army else a.regiments
 	var i := _regiment_index(from, rid)
@@ -1625,8 +1635,8 @@ func _camp_battle(mover: Dictionary, camp: int) -> Dictionary:
 func _joiners(faction: int, cells: Array[Vector2i], first: int) -> Array[int]:
 	var out: Array[int] = [first]
 	for a: Dictionary in state.armies:
-		if a.faction != faction or a.id == first:
-			continue
+		if a.faction != faction or a.id == first or int(a.get("champion", { }).get("wounded", 0)) > 0:
+			continue # a wounded hero joins no battle
 		for c: Vector2i in cells:
 			if _cheb(a.cell, c) <= CampaignData.JOIN_REACH:
 				out.append(a.id)
@@ -2157,7 +2167,7 @@ func _battle_sides() -> Array[Dictionary]:
 		for id: int in p.armies:
 			var a: Dictionary = state.armies[army_index(id)]
 			p.pools.append(a.regiments)
-			if p.hero == "" and a.hero != "":
+			if p.hero == "" and a.hero != "" and int(a.champion.get("wounded", 0)) == 0: # a wounded hero does not lead
 				p.hero = a.hero
 				p.hero_army = id
 				p.champion = a.champion
@@ -2401,7 +2411,7 @@ func _award_heroes(parts: Array[Dictionary], winner: int, beaten_men: int, spoil
 		if at < 0:
 			continue
 		var rec: Dictionary = state.armies[at].get("champion", { })
-		if rec.is_empty():
+		if rec.is_empty() or int(rec.get("wounded", 0)) > 0: # a wounded hero sat it out
 			continue
 		rec.won = int(rec.get("won", 0)) + 1 # a won battle for each winning hero
 		var mine: float = float(Regiments.men(state.armies[at].regiments)) / men if men > 0 else 1.0 / maxi(armies.size(), 1)
@@ -2503,6 +2513,11 @@ func story_due(army: int) -> Dictionary:
 	return m
 
 
+## Whether faction `faction` can pay story effect `e`'s gold cost (a gain or no gold always can).
+func can_pay_story(faction: int, e: Dictionary) -> bool:
+	return int(e.get("gold", 0)) >= 0 or int(state.factions[faction].gold) >= -int(e.gold)
+
+
 ## The hero of army `army` takes choice `i` of the moment that is due: its effect lands on the record (a skill past its max is
 ## not added), `story` +1 and no other moment this turn. False when none is due or `i` is no choice.
 func choose_story(army: int, i: int) -> bool:
@@ -2512,6 +2527,8 @@ func choose_story(army: int, i: int) -> bool:
 	var a: Dictionary = state.armies[army_index(army)]
 	var rec: Dictionary = a.champion
 	var e: Dictionary = m.choices[i].effect
+	if not can_pay_story(a.faction, e):
+		return false
 	if e.has("trait"):
 		rec.traits.append(e.trait.duplicate())
 	if e.has("skill") and rec.skills.count(e.skill) < int(GameData.HERO_SKILLS[e.skill].get("max", 1)):
@@ -2519,7 +2536,7 @@ func choose_story(army: int, i: int) -> bool:
 	if e.has("item"):
 		Heroes.wear(rec, e.item)
 	if e.has("gold"):
-		state.factions[a.faction].gold = maxi(0, int(state.factions[a.faction].gold) + int(e.gold))
+		state.factions[a.faction].gold = int(state.factions[a.faction].gold) + int(e.gold)
 	rec.story = int(rec.story) + 1
 	rec.story_turn = state.turn
 	if e.has("xp"):
@@ -2570,6 +2587,24 @@ func unequip(army: int, slot: String) -> bool:
 	pack.append(rec.gear[slot])
 	rec.gear.erase(slot)
 	return true
+
+
+## The nearest walkable cell to `at` (at itself first) that is no town and holds no other faction's army, for an army
+## that must stand somewhere with no town to go to; `at` when none is found within 6 cells.
+func _free_cell_near(at: Vector2i, faction: int) -> Vector2i:
+	for r in 7:
+		var ring := grid.circle(at, float(r))
+		ring.sort_custom(func(x: Vector2i, y: Vector2i) -> bool: return (x - at).length_squared() < (y - at).length_squared())
+		for cell: Vector2i in ring:
+			if grid.cost(cell) == INF or state.city_at_cell(cell) >= 0:
+				continue
+			var foe := false
+			for id: int in state.armies_on(cell):
+				if state.armies[army_index(id)].faction != faction:
+					foe = true
+			if not foe:
+				return cell
+	return at
 
 
 ## The beaten armies of a field battle (both sides after a draw) that are still there go to their faction's rally city and have no moves left
@@ -2652,8 +2687,9 @@ func _wound_step(faction: int) -> void:
 		if rec.is_empty():
 			continue
 		var w := int(rec.get("wounded", 0))
-		if w > 0:
+		if w > 0 and int(rec.get("wound_turn", -1)) != state.turn: # once a turn, however often advance() runs
 			rec.wounded = w - 1
+			rec.wound_turn = state.turn
 
 
 ## Runs until a person is needed: { kind = "battle", battle }, { kind = "turn", faction }, { kind = "over", winner }.
@@ -3119,10 +3155,11 @@ func _check_over() -> Dictionary:
 	return { }
 
 
-## Whether any army of `faction` stands on the map (a horde lives while one does).
+## Whether any army of `faction` with troops stands on the map (a horde lives while one does; its main hero alone,
+## beaten and wounded, does not).
 func _has_army(faction: int) -> bool:
 	for a: Dictionary in state.armies:
-		if a.faction == faction:
+		if a.faction == faction and not a.regiments.is_empty(): # a beaten main hero alone does not keep a horde alive
 			return true
 	return false
 
