@@ -26,6 +26,8 @@ static func take_turn(c: Campaign, faction: int) -> void:
 	_sally(c, faction)
 	if not c.state.pending_battle.is_empty():
 		return # a person is needed: nothing else may move this turn
+	_choose_stories(c, faction) # a due story: the computer picks the higher-value choice
+	_exchange(c, faction) # regiments move from the weaker hero's army to the stronger one's
 	var ids: Array[int] = []
 	for a: Dictionary in c.state.armies:
 		if a.faction == faction:
@@ -254,6 +256,107 @@ static func _item_worth(item: String, fit: bool) -> float:
 	if not fit:
 		return float(GameData.ITEMS[item].value)
 	return _fit_worth(GameData.ITEMS[item].get("effect", { })) * 100.0 + float(GameData.ITEMS[item].value)
+
+
+## What choice `e` of the story due for `rec` would add to Heroes.value: an item's value (worn or carried), a level
+## reached through its xp (100 per level), nothing for a trait, skill or gold. Computed on a copy; `rec` is not touched.
+static func _story_gain(rec: Dictionary, e: Dictionary) -> float:
+	var before := Heroes.value(rec)
+	var copy: Dictionary = {
+		type = rec.type,
+		level = rec.level,
+		xp = rec.xp,
+		skills = rec.get("skills", []).duplicate(),
+		gear = rec.get("gear", { }).duplicate(),
+		pack = rec.get("pack", []).duplicate(),
+		traits = [],
+	}
+	for t: Dictionary in rec.get("traits", []):
+		copy.traits.append(t.duplicate())
+	if e.has("trait"):
+		copy.traits.append(e.trait.duplicate())
+	if e.has("skill"):
+		var key: String = e.skill
+		if copy.skills.count(key) < int(GameData.HERO_SKILLS.get(key, { }).get("max", 1)):
+			copy.skills.append(key)
+	if e.has("item"):
+		Heroes.wear(copy, e.item)
+	if e.has("xp"):
+		copy.xp = int(copy.xp) + int(e.xp)
+		copy.level = Heroes.level_for(int(copy.xp))
+	return Heroes.value(copy) - before
+
+
+## For every army of `faction` whose hero has a story due this turn, the computer picks the choice whose effect gives the
+## higher Heroes.value gain (the first on a tie). One moment per hero per turn (choose_story enforces it). A wounded
+## hero's story still comes up: a story is a choice, not a march.
+static func _choose_stories(c: Campaign, faction: int) -> void:
+	for a: Dictionary in c.state.armies:
+		if a.faction != faction:
+			continue
+		var i := c.army_index(a.id)
+		if i < 0:
+			continue
+		var m := c.story_due(a.id)
+		if m.is_empty():
+			continue
+		var rec: Dictionary = a.get("champion", { })
+		if rec.is_empty():
+			continue
+		var best: int = 0
+		var best_gain: float = _story_gain(rec, m.choices[0].effect)
+		for k in range(1, m.choices.size()):
+			var g: float = _story_gain(rec, m.choices[k].effect)
+			if g > best_gain:
+				best_gain = g
+				best = k
+		c.choose_story(a.id, best)
+
+
+## The computer exchanges regiments between its own armies side by side: of two armies on neighbouring cells (or in one
+## town) that both have an unwounded hero, the weaker hero's regiments move to the stronger hero's army until that army
+## holds CampaignData.ARMY_CAP regiments. A wounded army neither gives nor is reinforced here - it stays put.
+static func _exchange(c: Campaign, faction: int) -> void:
+	var ids: Array[int] = []
+	for a: Dictionary in c.state.armies:
+		if a.faction == faction:
+			ids.append(a.id)
+	for i in ids.size():
+		var ai := c.army_index(ids[i])
+		if ai < 0:
+			continue
+		var A: Dictionary = c.state.armies[ai]
+		var recA: Dictionary = A.get("champion", { })
+		if recA.is_empty() or int(recA.get("wounded", 0)) > 0:
+			continue
+		if A.regiments.is_empty():
+			continue
+		var va: float = Heroes.value(recA)
+		for j in range(i + 1, ids.size()):
+			var bi := c.army_index(ids[j])
+			if bi < 0:
+				continue
+			var B: Dictionary = c.state.armies[bi]
+			var recB: Dictionary = B.get("champion", { })
+			if recB.is_empty() or int(recB.get("wounded", 0)) > 0:
+				continue
+			if B.regiments.size() >= CampaignData.ARMY_CAP:
+				continue
+			if c.can_exchange(A.id, B.id) != "":
+				continue
+			var vb: float = Heroes.value(recB)
+			var giver: Dictionary
+			var taker: Dictionary
+			if va >= vb:
+				giver = B
+				taker = A
+			else:
+				giver = A
+				taker = B
+			while taker.regiments.size() < CampaignData.ARMY_CAP and not giver.regiments.is_empty():
+				var g: Dictionary = giver.regiments[0]
+				if not c.exchange(giver.id, g.id, taker.id):
+					break
 
 
 ## The order for one army this turn: answer a foe besieging an own city (attack it), else defend a threatened city or
