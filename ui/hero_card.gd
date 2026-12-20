@@ -5,7 +5,7 @@ extends PanelContainer
 ## dismiss). An army without a hero shows nothing here.
 ## In battle mode (the Captain card, bottom left of the battle HUD) it shows the human side's Captain: his face, a health
 ## bar and his ability buttons (a ready / waiting ring on each). `ability_pressed` emits the ability index the person
-## pressed. Until Task 5's portraits exist the face is a helm symbol.
+## pressed. The face is the hero type's picture (`UnitCard.portrait_of`), a helm symbol when it has none.
 
 signal open_hero
 signal ability_pressed(index: int) # battle mode: the person pressed this Captain ability
@@ -133,7 +133,7 @@ func show_hero(camp: Campaign, id: int) -> void:
 	_name.text = String(rec.get("name", ""))
 	_type.text = "%s, level %d" % [String(GameData.UNITS[type_key].get("name", "")), int(rec.get("level", 1))]
 	_xp.text = _xp_text(rec)
-	var tex: Texture2D = _portrait(type_key)
+	var tex: Texture2D = UnitCard.portrait_of(type_key)
 	_face.texture = tex
 	_face_icon.visible = tex == null
 	_star.visible = int(rec.get("pending", 0)) > 0
@@ -152,14 +152,6 @@ func _set_mode(battle: bool) -> void:
 	_ability_row.visible = battle
 	if battle:
 		_star.visible = false
-
-
-## The hero's face picture (Task 5's portrait) or null when none exists yet.
-func _portrait(type_key: String) -> Texture2D:
-	var path := "res://assets/ui/portraits/%s.png" % type_key
-	if FileAccess.file_exists(path):
-		return load(path)
-	return null
 
 
 ## The champion record of the selected army, { } when it has none.
@@ -198,7 +190,7 @@ func show_captain(battle: Battle, side: int) -> void:
 	visible = true
 	_set_mode(true)
 	var key := hero.key
-	var tex := _portrait(key)
+	var tex := UnitCard.portrait_of(key)
 	_face.texture = tex
 	_face_icon.visible = tex == null
 	_name.text = GameData.UNITS[key].name

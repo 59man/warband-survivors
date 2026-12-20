@@ -1242,3 +1242,11 @@ selects, the right button orders.
   "attack" or "siege" for the hover icons of Task 3.
 - Removed: the two-click march (`_shown_cell`, `_land_click`), Shift + left into an own town (now a right click), the
   "Select one of your armies first" hint. Right click and hover are mouse only, listed under "Gamepad deferred to phase 11".
+
+## Phase 9 Part 1: tips (2026-12-20)
+
+- One first-time tip at a time (`Tips.show`); a new one replaces the old. A tip about a control sits above it (below
+  when there is no room) and never covers it; battle tips sit top left under the top bar, off the field where clicks go.
+- The town screen shows no tips of its own; the map's town and siege tips belong to the map.
+- In a battle: the deploy tip while deploying, then the camera tip, and in a later battle the orders tip.
+- Tests never touch the owner's `user://settings.cfg`: the runner sets `Settings.file` to a scratch file and tips off.
