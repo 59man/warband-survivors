@@ -108,3 +108,26 @@ func test_story_not_chosen_when_not_due() -> void:
 	CampaignAI._choose_stories(c, 0)
 	T.eq(int(rec.story), 99, "nothing was taken")
 	T.eq(int(rec.xp), 0, "no xp was gained")
+
+
+## A trait against a trait: the computer takes the one with the better gain for its cost, not always the first.
+func test_story_weighs_traits() -> void:
+	var c := _empty()
+	var a := _army(c, 0, CELL, { })
+	var rec := _rec(c, a)
+	c.stories = {
+		hero = [
+			{
+				trigger = { },
+				title = "T",
+				text = "x",
+				choices = [
+					{ label = "weak", effect = { "trait": { army_dmg = 0.05, army_morale = -0.1 } } },
+					{ label = "strong", effect = { "trait": { army_dmg = 0.1, upkeep = -0.02 } } },
+				],
+			},
+		],
+	}
+	CampaignAI._choose_stories(c, 0)
+	T.eq(rec.traits.size(), 1, "a trait was taken")
+	T.ok(is_equal_approx(float(rec.traits[0].get("army_dmg", 0.0)), 0.1), "the second, better choice: %s" % [rec.traits])

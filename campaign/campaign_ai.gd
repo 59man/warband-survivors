@@ -258,33 +258,24 @@ static func _item_worth(item: String, fit: bool) -> float:
 	return _fit_worth(GameData.ITEMS[item].get("effect", { })) * 100.0 + float(GameData.ITEMS[item].value)
 
 
-## What choice `e` of the story due for `rec` would add to Heroes.value: an item's value (worn or carried), a level
-## reached through its xp (100 per level), nothing for a trait, skill or gold. Computed on a copy; `rec` is not touched.
-static func _story_gain(rec: Dictionary, e: Dictionary) -> float:
-	var before := Heroes.value(rec)
-	var copy: Dictionary = {
-		type = rec.type,
-		level = rec.level,
-		xp = rec.xp,
-		skills = rec.get("skills", []).duplicate(),
-		gear = rec.get("gear", { }).duplicate(),
-		pack = rec.get("pack", []).duplicate(),
-		traits = [],
-	}
-	for t: Dictionary in rec.get("traits", []):
-		copy.traits.append(t.duplicate())
-	if e.has("trait"):
-		copy.traits.append(e.trait.duplicate())
+## How much the computer likes story choice `e`: a trait's numbers summed as fractions (a point of army armour counts
+## as STORY_ARMOUR, `upkeep` is a discount so it adds as it is), a skill STORY_SKILL, gold, xp and an item's value
+## per STORY_GOLD. Costs (negative numbers) subtract, so a choice with the better gain-for-cost wins.
+const STORY_ARMOUR := 0.05
+const STORY_SKILL := 0.1
+const STORY_GOLD := 1000.0 # gold, xp and item value are divided by this to compare with trait fractions
+static func _story_gain(_rec: Dictionary, e: Dictionary) -> float:
+	var g := 0.0
+	var t: Dictionary = e.get("trait", { })
+	for k: String in t:
+		if t[k] is float or t[k] is int:
+			g += float(t[k]) * (STORY_ARMOUR if k == "army_armour" else 1.0)
 	if e.has("skill"):
-		var key: String = e.skill
-		if copy.skills.count(key) < int(GameData.HERO_SKILLS.get(key, { }).get("max", 1)):
-			copy.skills.append(key)
+		g += STORY_SKILL
+	g += (float(e.get("gold", 0)) + float(e.get("xp", 0))) / STORY_GOLD
 	if e.has("item"):
-		Heroes.wear(copy, e.item)
-	if e.has("xp"):
-		copy.xp = int(copy.xp) + int(e.xp)
-		copy.level = Heroes.level_for(int(copy.xp))
-	return Heroes.value(copy) - before
+		g += float(GameData.ITEMS[e.item].value) / STORY_GOLD
+	return g
 
 
 ## For every army of `faction` whose hero has a story due this turn, the computer picks the choice whose effect gives the
