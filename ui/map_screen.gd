@@ -1205,7 +1205,7 @@ func _gui_input(e: InputEvent) -> void:
 
 ## A left click on the map selects what stands under the pointer: one of your armies, a town, or nothing.
 func _click_map(local: Vector2, double: bool) -> void:
-	var cell: Vector2i = _view.pick(local).cell
+	var cell: Vector2i = _view.pick(local, _pick_order()).cell
 	if cell == NO_CELL:
 		return
 	_focus_cell = cell
@@ -1242,7 +1242,7 @@ func _is_foe_army(id: int) -> bool:
 func _order_click(local: Vector2) -> void:
 	if selected < 0:
 		return
-	var hit := _view.pick(local)
+	var hit := _view.pick(local, _pick_order())
 	if hit.cell == NO_CELL:
 		return
 	_focus_cell = hit.cell
@@ -1258,7 +1258,7 @@ func _order_click(local: Vector2) -> void:
 func hover_action(local: Vector2) -> String:
 	if c == null or _view == null:
 		return ""
-	var hit := _view.pick(local)
+	var hit := _view.pick(local, _pick_order())
 	var cell: Vector2i = hit.cell
 	if cell == NO_CELL:
 		return ""
@@ -1283,7 +1283,7 @@ func hover_at(local: Vector2) -> void:
 	if selected < 0 or _playing:
 		_set_hint_city(-1)
 		return
-	var cell: Vector2i = _view.pick(local).cell
+	var cell: Vector2i = _view.pick(local, _pick_order()).cell
 	var action := hover_action(local)
 	_set_hint_city(c.state.city_at_cell(cell) if action == "siege" and cell != NO_CELL else -1)
 	if cell == _hover_cell:
@@ -1338,7 +1338,6 @@ func _leave_siege_then(go: Callable) -> void:
 
 ## The walk order: marches the selected army to `cell` (through Campaign.move_army) and plays the walk.
 func _order_move(cell: Vector2i) -> void:
-	Tips.show(self, "march", _tips_near())
 	var blocked := _order_blocked()
 	if blocked == "-":
 		return
@@ -1352,6 +1351,7 @@ func _order_move(cell: Vector2i) -> void:
 	if p.reason != "":
 		say(p.reason)
 		return
+	Tips.show(self, "march", _tips_near()) # only a march that is valid
 	var id := selected
 	if cell == a.cell:
 		_do_move(id, cell)
@@ -1369,13 +1369,13 @@ func _do_move(id: int, cell: Vector2i) -> void:
 
 ## Orders an attack on the army `foe` and plays the walk.
 func _order_attack(foe: int) -> void:
-	Tips.show(self, "attack", _tips_near())
 	var blocked := _order_blocked()
 	if blocked == "-":
 		return
 	if blocked != "":
 		say(blocked)
 		return
+	Tips.show(self, "attack", _tips_near())
 	var id := selected
 	_leave_siege_then(func() -> void: _do_attack(id, foe))
 
@@ -1737,6 +1737,15 @@ func _own_ids_on(cell: Vector2i) -> Array[int]:
 	for id in c.state.armies_on(cell):
 		if c.state.armies[c.army_index(id)].faction == c.state.current:
 			out.append(id)
+	return out
+
+
+## Army ids a click on a stacked cell prefers: the selected army, then the viewer's own.
+func _pick_order() -> Array:
+	var out: Array = [selected] if selected >= 0 else []
+	for a: Dictionary in c.state.armies:
+		if a.faction == c.state.current:
+			out.append(a.id)
 	return out
 
 

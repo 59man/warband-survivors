@@ -429,7 +429,8 @@ func show_reach(cells: Array[Vector2i]) -> void:
 
 ## What stands under `screen_pos`: {cell: Vector2i, army: int (-1), city: int (-1)}. The ray of the viewport's current
 ## camera (a CameraRig's or a Camera3D the caller set) onto the terrain height; the cell is where it lands.
-func pick(screen_pos: Vector2) -> Dictionary:
+## `prefer`: army ids in order of preference when several stand on the cell (the selected one, then the viewer's own).
+func pick(screen_pos: Vector2, prefer: Array = []) -> Dictionary:
 	var miss := { cell = NO_CELL, army = -1, city = -1 }
 	if grid == null:
 		return miss
@@ -447,10 +448,15 @@ func pick(screen_pos: Vector2) -> Dictionary:
 	if not grid.inside(cell):
 		return miss
 	var army := -1
-	for id: int in _army_cells:
-		if _army_cells[id] == cell:
+	for id: int in prefer:
+		if _army_cells.get(id, NO_CELL) == cell:
 			army = id
 			break
+	if army < 0:
+		for id: int in _army_cells:
+			if _army_cells[id] == cell:
+				army = id
+				break
 	var city := -1
 	for k: int in _town_cells:
 		if _town_cells[k] == cell:

@@ -428,3 +428,43 @@ func test_army_moved_waits_for_the_walk() -> void:
 	T.eq(n[0], 1, "at the end of the walk")
 	m._moved()
 	T.eq(n[0], 2, "at once when nothing plays")
+
+
+## BUG-51: the march tip shows only for a march that is valid.
+func test_march_tip_only_after_validation() -> void:
+	var c := Campaign.create(1)
+	var a0: Dictionary = c.state.armies[0]
+	var m := _map(c)
+	Settings.tips = true
+	Settings.seen_tips = PackedStringArray()
+	var cell := _cell_near(c, a0.cell, 3)
+	m._order_move(cell) # nothing selected
+	T.ok(m.get_node_or_null("Tip") == null, "no army selected: no tip")
+	m.select_army(a0.id)
+	a0.points = 0.0
+	if m.get_node_or_null("Tip") != null: # the select tip, not ours
+		m.get_node("Tip").free()
+	m._order_move(cell)
+	T.ok(m.get_node_or_null("Tip") == null, "no moves left: no tip")
+	a0.points = CampaignData.ARMY_POINTS * 30.0
+	m._order_move(cell)
+	T.ok(m.get_node_or_null("Tip") != null, "a valid march shows the tip")
+	Settings.tips = false
+
+
+## BUG-51: on a cell with stacked armies a click takes the selected army, then the viewer's own.
+func test_pick_prefers_selected_then_own() -> void:
+	var c := Campaign.create(1)
+	var a0: Dictionary = c.state.armies[0]
+	var foe: int = c.state.next_army_id
+	c.state.add_army({ faction = 1, cell = a0.cell, units = { spearman = 10 }, hero = "" })
+	var own2: int = c.state.next_army_id
+	c.state.add_army({ faction = 0, cell = a0.cell, units = { spearman = 10 }, hero = "" })
+	var m := _map(c)
+	m.focus_on_cell(a0.cell)
+	var at := m.screen_of(a0.cell) - Vector2(0.0, MapScreen.TOP_H)
+	m.select_army(own2)
+	T.eq(m._view.pick(at, m._pick_order()).army, own2, "the selected army")
+	m.select_army(-1)
+	var got: int = m._view.pick(at, m._pick_order()).army
+	T.ok(got != foe and got >= 0, "else one of the viewer's own, never the foe (got %d)" % got)
