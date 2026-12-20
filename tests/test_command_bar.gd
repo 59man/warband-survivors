@@ -339,6 +339,13 @@ func test_ability_plates() -> void:
 	T.ok(b2.hud.bar.plate(&"ability_2").visible, "the second plate shows with two abilities")
 	click(b2.hud.bar.plate(&"ability_2"))
 	T.ok(b2.sim.ability_wait(0, 1) > 0.0, "clicking it uses ability 1")
+	# BUG-08: the seconds label is set by the refresh, not by _draw
+	b2._slow_tick()
+	var shown := ""
+	for n in b2.hud._captain.find_children("*", "Button", true, false):
+		if n is HeroCard.AbilityButton and n.wait > 0.0:
+			shown = n.seconds.text
+	T.ok(shown != "" and int(shown) > 0, "the waiting ability button shows its seconds: '%s'" % shown)
 
 
 ## Ruling 10: each command bar card shows its control-group number in a dark tab; a card without one (0) has no tab.
