@@ -670,6 +670,49 @@ func merge(rid_a: int, rid_b: int) -> bool:
 	return true
 
 
+## "" when regiment `rid` may move from army `a` to army `b` of the same faction, else the reason: both armies stand
+## on neighbouring cells (Chebyshev 1) or in the same town, the target has room under `CampaignData.ARMY_CAP`, and
+## the giver's hero is not wounded. A wounded army may receive regiments but not give them.
+func can_exchange(a: int, b: int) -> String:
+	var ai := army_index(a)
+	var bi := army_index(b)
+	if ai < 0 or bi < 0:
+		return "No such army"
+	if ai == bi:
+		return "The same army"
+	var A: Dictionary = state.armies[ai]
+	var B: Dictionary = state.armies[bi]
+	if A.faction != B.faction:
+		return "Different factions"
+	var town_a: int = state.city_at_cell(A.cell)
+	var town_b: int = state.city_at_cell(B.cell)
+	if town_a < 0 or town_a != town_b:
+		if _cheb(A.cell, B.cell) > 1:
+			return "Too far apart"
+	if B.regiments.size() >= CampaignData.ARMY_CAP:
+		return "The other army is full"
+	var rec: Dictionary = A.get("champion", { })
+	if int(rec.get("wounded", 0)) > 0:
+		return "The giver's hero is wounded"
+	return ""
+
+
+## Moves regiment `rid` from army `a` to army `b` (can_exchange's rules): the regiment keeps its id and its men.
+## False and nothing changes when not allowed or `rid` is not in `a`. Moving the last regiment leaves `a` with its
+## hero and no troops.
+func exchange(a: int, rid: int, b: int) -> bool:
+	if can_exchange(a, b) != "":
+		return false
+	var ai := army_index(a)
+	var regs: Array = state.armies[ai].regiments
+	var i := _regiment_index(regs, rid)
+	if i < 0:
+		return false
+	var reg: Dictionary = regs.pop_at(i)
+	state.armies[army_index(b)].regiments.append(reg)
+	return true
+
+
 # ---- horde camps (phase 8 Part 3 Task 1, the Beasts) ----
 
 

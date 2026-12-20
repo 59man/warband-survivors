@@ -7,7 +7,6 @@ extends PanelContainer
 
 signal action(name: String)
 
-const REGIMENT_CAP := 20 # regiments the "n / 20" line counts against
 const ROUND := 100 # a foe town's garrison is shown rounded to this
 
 var _c: Campaign
@@ -88,7 +87,7 @@ func show_army(camp: Campaign, id: int, city := -1) -> void:
 	var n: int = regs.size()
 	var men: int = Regiments.men(regs)
 	var up: int = _c.army_upkeep(id)
-	_line.text = "%d / %d regiments, %d men, %d upkeep" % [n, REGIMENT_CAP, men, up]
+	_line.text = "%d / %d regiments, %d men, %d upkeep" % [n, CampaignData.ARMY_CAP, men, up]
 	_fill_cards(regs, col)
 	var horde: bool = a.faction == me and _c.is_horde(a.faction)
 	_hide_orders()
@@ -134,7 +133,7 @@ func show_town(camp: Campaign, city: int, viewer := -1) -> void:
 	_clear(_cards)
 	if own:
 		var regs: Array = ct.garrison_regiments as Array
-		_line.text = "%d / %d regiments, %d men, garrison" % [regs.size(), REGIMENT_CAP, Regiments.men(regs)]
+		_line.text = "%d / %d regiments, %d men, garrison" % [regs.size(), CampaignData.ARMY_CAP, Regiments.men(regs)]
 		_fill_cards(regs, _c.faction_colour(ct.owner))
 	elif known.is_empty(): # never seen: neither its owner nor its garrison (fog)
 		_line.text = "Not yet seen"
