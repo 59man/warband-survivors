@@ -103,7 +103,10 @@ func setup(battle: Battle) -> void:
 	add_child(_box)
 	_cross = _label(self, 32)
 	_cross.text = "+"
-	_cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_cross.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT) # the "+" centred on the screen, not its corner
+	_cross.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cross.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cross.visible = false
 	_build_help()
 	show_help_page(0)
@@ -122,7 +125,7 @@ func refresh(dt := 0.0) -> void:
 	bar.visible = h >= 0 and not _battle.paused and not _battle.over
 	_minimap.visible = bar.visible
 	_captain.visible = bar.visible and _captain.has_captain()
-	_cross.visible = _pad and h >= 0 and not _battle.paused
+	_cross.visible = _pad and h >= 0 and not _battle.paused and not _battle.over
 	if _deploy != null and _deploy.visible == _battle.paused: # hidden under the help, back after it
 		_deploy.visible = not _battle.paused
 		if _deploy.visible:
@@ -347,11 +350,12 @@ func show_deploy() -> void:
 	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	p.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_deploy_start.grab_focus()
-	# a frame later: the button has no place before the panel has been laid out
-	var tip := func() -> void:
-		if is_instance_valid(_deploy_start) and _deploy_start.is_inside_tree():
-			Tips.show(self, "deploy", _deploy_start.get_global_rect())
-	tip.call_deferred()
+	call_deferred("_deploy_tip") # a frame later: the button has no place before the panel has been laid out
+
+
+func _deploy_tip() -> void:
+	if is_instance_valid(_deploy_start) and _deploy_start.is_inside_tree():
+		Tips.show(self, "deploy", _deploy_start.get_global_rect())
 
 
 func hide_deploy() -> void:

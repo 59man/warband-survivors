@@ -237,6 +237,24 @@ func test_plate_emits_order_pressed() -> void:
 	T.eq(got[0], &"hold", "order_pressed carries the plate action")
 
 
+## BUG-49: the pad's "+" is centred on the screen and gone when the battle is over; a small card's portrait stays readable.
+func test_crosshair_centred_hidden_when_over_and_small_portrait() -> void:
+	var b := start("skirmish")
+	b.hud.set_pad(true)
+	b.hud._since = 1.0
+	b.hud.refresh()
+	var cross: Label = b.hud._cross
+	T.ok(cross.visible, "the crosshair shows for the pad")
+	await tree.process_frame
+	var mid := Vector2(vp.size) / 2.0
+	T.ok(cross.get_global_rect().get_center().distance_to(mid) < 2.0, "centred on the screen: %s" % cross.get_global_rect())
+	b.over = true
+	b.hud._since = 1.0
+	b.hud.refresh()
+	T.ok(not cross.visible, "hidden when the battle is over")
+	T.ok(UnitCard.REG_SMALL.y - 46.0 >= 28.0 and CommandBar.SMALL_H == UnitCard.REG_SMALL.y, "a small card's portrait is at least 28 px")
+
+
 ## BUG-09: the order plates stay clear of the minimap at 1280, also with both ability plates shown.
 func test_plates_clear_of_minimap_at_1280() -> void:
 	var bar := CommandBar.new()

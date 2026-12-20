@@ -21,7 +21,7 @@ const CARD_W := 74.0 # a regiment card, full size
 const CARD_H := 100.0
 const SHRINK := 0.7 # cards shrink to 70 % before they wrap to a second row
 const SMALL_W := CARD_W * SHRINK
-const SMALL_H := 70.0
+const SMALL_H := 78.0 # tall enough for a 30 px portrait above the count and the bars
 const CARD_GAP := 4.0 # between cards in a row
 const MAX_WAITING := 10 # waiting cards shown (the waiting strip says how many wait)
 
