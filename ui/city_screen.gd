@@ -131,9 +131,6 @@ func open(camp: Campaign, idx: int) -> void:
 	_focus_key = "keep"
 	refresh()
 	_places[_focus_key].grab_focus()
-	Tips.show(self, "town", Rect2())
-	if not c.siege_of(city).is_empty():
-		Tips.show(self, "siege", Rect2())
 
 
 ## Show the horde camp of army `army` (phase 8 Part 3 Task 4): the Beasts hold no towns, so this is the one screen where a

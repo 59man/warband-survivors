@@ -64,7 +64,8 @@ static func show(parent: Node, key: String, near: Rect2) -> void:
 	if data == null:
 		return
 	var old := parent.get_node_or_null("Tip")
-	if old != null:
+	if old != null: # out of the tree now, so the new box can take the name "Tip"
+		parent.remove_child(old)
 		old.queue_free()
 	var panel := _make_panel(key, data)
 	panel.name = "Tip"
@@ -75,8 +76,14 @@ static func show(parent: Node, key: String, near: Rect2) -> void:
 		screen = parent.size
 	if screen == Vector2i.ZERO:
 		screen = DisplayServer.window_get_size()
-	var at := near.position + Vector2(10.0, 10.0)
-	if near == Rect2(): # no particular place: centre the box on the parent
+	# above the thing it is about (below when there is no room), so the box never covers it; a rect with no size is
+	# the box's own top-left corner; no rect at all centres it
+	var at := Vector2(near.position.x, near.position.y - size.y - 8.0)
+	if at.y < 0.0:
+		at.y = near.end.y + 8.0
+	if near.size == Vector2.ZERO:
+		at = near.position
+	if near == Rect2():
 		at = (Vector2(screen) - size) * 0.5
 	at.x = clampf(at.x, 0.0, maxf(screen.x - size.x, 0.0))
 	at.y = clampf(at.y, 0.0, maxf(screen.y - size.y, 0.0))

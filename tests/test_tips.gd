@@ -121,3 +121,21 @@ func _check_buttons(root: Node, where: String) -> void:
 			T.ok(n.tooltip_text != "", "%s: button '%s' has no tooltip text" % [where, n.name])
 		for ch in n.get_children():
 			stack.push_back(ch)
+
+
+## One tip at a time: a second tip in the same frame replaces the first (the old one once kept the name "Tip", the new
+## one was renamed and two boxes stayed on screen); a tip about a rect sits above it, never over it.
+func test_second_tip_replaces_first_and_sits_above() -> void:
+	var parent := Control.new()
+	parent.size = Vector2(1280, 800)
+	vp.add_child(parent)
+	Tips.show(parent, "deploy", Rect2())
+	var near := Rect2(400.0, 600.0, 300.0, 150.0)
+	Tips.show(parent, "battle_camera", near)
+	await tree.process_frame
+	var boxes := parent.get_children().filter(func(n: Node) -> bool: return n is PanelContainer)
+	T.eq(boxes.size(), 1, "one tip box")
+	var tip := parent.get_node_or_null("Tip") as Control
+	T.ok(tip != null, "the new box is the Tip")
+	if tip != null:
+		T.ok(not Rect2(tip.position, tip.size).intersects(near), "the box does not cover the rect it is about")

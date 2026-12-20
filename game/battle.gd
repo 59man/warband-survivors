@@ -173,8 +173,7 @@ func start(setup: BattleSetup) -> void:
 		mode = "command" # captain mode follows the Captain, who stands still until Start: the camera would be stuck
 		view.show_deploy_zone(sim.deploy_zone(human))
 		hud.deploy_done.connect(_deploy_done)
-		hud.show_deploy()
-		Tips.show(hud, "deploy", TIP_AT)
+		hud.show_deploy() # it shows the deploy tip beside Start
 
 
 func _process(delta: float) -> void:
