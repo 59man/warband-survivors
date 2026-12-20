@@ -340,7 +340,7 @@ func _regiment_card(key: String, n: int, col: Color) -> UnitCard:
 	card.mouse_filter = Control.MOUSE_FILTER_PASS
 	card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var full: int = Regiments.size_of(key)
-	card.set_troop(GameData.UNITS[key].icon, n, n / float(full), 0, col)
+	card.set_troop(key, n, n / float(full), 0, col)
 	card.tooltip_text = "%s: %d" % [GameData.UNITS[key].name, n] + (" of %d" % full if full > 1 else "")
 	return card
 

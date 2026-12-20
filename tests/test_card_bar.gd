@@ -215,7 +215,7 @@ func test_end_panel_cards() -> void:
 		T.eq(cards.size(), keys.size(), "side %d: a card per troop type" % side)
 		for i in mini(cards.size(), keys.size()):
 			var k := keys[i]
-			T.eq(cards[i].kind, GameData.UNITS[k].icon, "the card's icon is its troop's")
+			T.eq(cards[i].ink_icon(), GameData.UNITS[k].icon, "the card's icon is its troop's")
 			T.eq(cards[i].count_text(), str(r.survivors[side].get(k, 0)), "survivors of %s" % k)
 			var lost: int = r.losses[side].get(k, 0)
 			T.eq(cards[i].loss_text(), "-%d" % lost if lost > 0 else "", "losses of %s (no line when none)" % k)

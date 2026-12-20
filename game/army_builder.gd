@@ -389,7 +389,7 @@ func _rebuild_cards(side: int) -> void:
 		var card := UnitCard.new()
 		card.focus_mode = Control.FOCUS_ALL
 		card.size_flags_vertical = Control.SIZE_SHRINK_BEGIN # a flow row must not stretch it to the tallest card
-		card.set_troop(GameData.UNITS[key].icon, 0, 1.0, 0, col)
+		card.set_troop(key, 0, 1.0, 0, col)
 		card.pressed.connect(func() -> void: _say(buy(side, key)))
 		card.mouse_entered.connect(_describe.bind(side, key))
 		card.focus_entered.connect(_describe.bind(side, key))
@@ -497,7 +497,7 @@ func _refresh() -> void:
 			var cost := regiment_price(key)
 			var n: int = d.units.get(key, 0)
 			var ok := cost <= gold and men() + Regiments.size_of(key) <= GameData.MAX_BATTLE_UNITS
-			c.set_troop(GameData.UNITS[key].icon, n, 1.0, 0, f.colour)
+			c.set_troop(key, n, 1.0, 0, f.colour)
 			c.set_price(cost, ok)
 	if not _pointed.is_empty():
 		_describe(_pointed[0], _pointed[1])

@@ -1,7 +1,7 @@
 class_name UnitCard
 extends Button
 ## A troop as the UI shows it everywhere (docs/plans/ui-design-pass.md "Shapes"): a small upright parchment card with an
-## iron frame, the troop's ink icon (GameData.UNITS[k].icon), a faction-colour strip on top, its count (20 px) and a
+## iron frame, the troop's picture (assets/ui/portraits, made from its model; else GameData.UNITS[k].icon, an ink icon), a faction-colour strip on top, its count (20 px) and a
 ## thin strength bar (living / start). `set_loss(n)` adds a blood-red "-n" line under the bar (the result panels);
 ## the card grows by LOSS_H and nothing else moves; `set_price(n, ok, bones)` does the same with a coin and a price (the
 ## recruit cards of the town: red when it cannot be paid), and under it a bone and the bones it costs (phase 8 Part 2).
@@ -24,7 +24,14 @@ const LOSS_H := 28.0 # the extra height of the loss line, and of the price line
 const TAB := Vector2(26, 26) # the control-group tab in the top-left corner
 const TAB_FONT := 18
 
-var kind := "" # the ink icon (Button already has an `icon`)
+## A unit key (its portrait, `portrait_of`) or an ink icon name (`InkIcons`); a key with no portrait (a structure) draws
+## its block's ink icon. (Button already has an `icon`.)
+var kind := "":
+	set(v):
+		kind = v
+		portrait = portrait_of(v)
+		queue_redraw()
+var portrait: Texture2D # the unit's picture, null when there is none
 var count := 0
 var strength := 1.0 # 0..1
 var state := 0 # 0 steady, 1 wavering, 2 routed or crumbling
@@ -117,7 +124,31 @@ func _on_gui_input(e: InputEvent) -> void:
 			shift = false
 
 
-## Shows `n` troops of ink icon `icon_kind` at `share` of their start, in `st` (0 steady, 1 wavering, 2 routed or
+static var _portraits := { }
+
+
+## The picture of unit `key` (assets/ui/portraits/<key>.png, made by tools/make_portraits.gd); cached; null when missing.
+static func portrait_of(key: String) -> Texture2D:
+	if not _portraits.has(key):
+		var path := "res://assets/ui/portraits/%s.png" % key
+		_portraits[key] = load(path) if GameData.UNITS.has(key) and ResourceLoader.exists(path) else null
+	return _portraits[key]
+
+
+## The ink icon `kind` stands for: a unit key's block `icon`, else `kind` itself.
+func ink_icon() -> String:
+	return String(GameData.UNITS[kind].get("icon", kind)) if GameData.UNITS.has(kind) else kind
+
+
+## Draws the unit's picture in `r`, else its ink icon.
+func _draw_picture(r: Rect2) -> void:
+	if portrait != null:
+		draw_texture_rect(portrait, r, false)
+	else:
+		InkIcons.draw(self, r, ink_icon(), colour) # the colour tints a banner or a pennant
+
+
+## Shows `n` troops of unit key (or ink icon) `icon_kind` at `share` of their start, in `st` (0 steady, 1 wavering, 2 routed or
 ## crumbling), with faction colour `col`. Redraws only when something changed.
 func set_troop(icon_kind: String, n: int, share: float, st: int, col: Color) -> void:
 	share = clampf(share, 0.0, 1.0)
@@ -287,7 +318,7 @@ func _draw() -> void:
 	var strip := 5.0 if compact else STRIP
 	draw_rect(Rect2(0, 0, size.x, strip), colour)
 	var icon := Rect2(10, strip + 3, 28, 28) if compact else Rect2(14, STRIP + 4, 44, 44)
-	InkIcons.draw(self, icon, kind, colour) # the colour tints a banner or a pennant
+	_draw_picture(icon)
 	var bar := Rect2(6, b.y - 8, size.x - 12, 4) if compact else Rect2(9, b.y - 14, size.x - 18, 6)
 	draw_rect(bar, Ink.PAPER_DARK)
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * strength, bar.size.y)), Ink.INK)
@@ -309,7 +340,7 @@ func _draw_regiment() -> void:
 	draw_rect(r, Ink.PAPER.lightened(0.12) if hover_light and is_hovered() else Ink.PAPER)
 	draw_rect(Rect2(0, 0, size.x, 5.0), colour)
 	var side := minf(size.x - 12.0, size.y - 52.0)
-	InkIcons.draw(self, Rect2((size.x - side) / 2.0, 8.0, side, side), kind, colour)
+	_draw_picture(Rect2((size.x - side) / 2.0, 8.0, side, side))
 	var men_bar := Rect2(6, size.y - 14, size.x - 12, 5)
 	draw_rect(men_bar, Ink.PAPER_DARK)
 	draw_rect(Rect2(men_bar.position, Vector2(men_bar.size.x * strength, men_bar.size.y)), Ink.INK)

@@ -431,7 +431,7 @@ func _fill_sides(info: Dictionary, res: Variant) -> void:
 			card.compact = not merged and regs.size() > ROW_CARDS
 			card.mouse_filter = Control.MOUSE_FILTER_PASS
 			card.set_troop(
-				GameData.UNITS[g.key].icon,
+				g.key,
 				g.men - gone,
 				(g.men - gone) / float(g.men),
 				0,
