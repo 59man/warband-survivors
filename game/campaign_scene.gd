@@ -249,7 +249,7 @@ func _advance() -> void:
 			_show_flow(
 				"over",
 				"VICTORY" if won else "DEFEAT",
-				"%s has beaten every other faction." % name if won else "%s has taken the home city." % name,
+				"%s has beaten every other faction." % name if won else "%s has taken your last town." % name,
 				"Main menu",
 				"",
 				"victory" if won else "defeat",

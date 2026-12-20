@@ -1387,3 +1387,27 @@ func test_move_waiting_in_deployment():
 	T.ok(not b.move_waiting(-1, 0), "out of range")
 	b._deploy_done()
 	T.ok(not b.move_waiting(0, 1), "not after Start")
+
+
+## BUG-02: the Fast button's Engine.time_scale = 2 must not outlive a pause, the end of the battle, leave or the node.
+func test_fast_forward_never_leaks_time_scale() -> void:
+	var b := start("skirmish", true)
+	b.hud.top_bar.fast_requested.emit()
+	T.eq(Engine.time_scale, 2.0, "fast sets 2x")
+	b.set_paused(true)
+	T.eq(Engine.time_scale, 1.0, "pause resets it")
+	b.hud.top_bar.fast_requested.emit()
+	for u in b.sim.units:
+		if u.side == 0:
+			u.dead = true
+	advance_seconds(b, 1.0)
+	T.ok(b.over, "the battle ended")
+	T.eq(Engine.time_scale, 1.0, "the end resets it")
+	b.hud.top_bar.fast_requested.emit()
+	b._leave_ok_at = 0
+	b.leave()
+	T.eq(Engine.time_scale, 1.0, "leave resets it")
+	b.hud.top_bar.fast_requested.emit()
+	b.free()
+	T.eq(Engine.time_scale, 1.0, "freeing the node resets it")
+	Engine.time_scale = 1.0

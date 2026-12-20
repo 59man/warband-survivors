@@ -1667,6 +1667,8 @@ const ADV := 1.5 # damage multiplier with advantage
 const DISADV := 0.7 # damage multiplier against your counter
 ## A hit's damage is multiplied by 1 - ARMOUR_STEP x max(0, the target's armour - the attacker's pierce), after the other factors.
 const ARMOUR_STEP := 0.12
+## The least a hit keeps of its damage however much armour is stacked (BUG-01: without it 9+ armour healed the target).
+const ARMOUR_MIN_FACTOR := 0.2
 ## Fear and raising the fallen (phase 8 Part 2; first guesses, design Ruling 6). A unit block's `fear` is the morale a
 ## second its band takes from each living foe band with a man within FEAR_RADIUS of one of its men; `undead` troops,
 ## called troops and engines feel none (design Ruling 5). A block's `raise` ({radius, max}) turns men of either side
@@ -1679,9 +1681,10 @@ const RAISE_COLOUR := Color(0.62, 0.72, 0.58)
 
 
 ## What a hit keeps of its damage against `armour` by an attacker with `pierce`: 1 - ARMOUR_STEP per point of armour
-## above the pierce, exactly 1 at none (floats: AutoResolve passes a side's mean pierce). Used by Combat and AutoResolve.
+## above the pierce, exactly 1 at none, never below ARMOUR_MIN_FACTOR (floats: AutoResolve passes a side's mean pierce).
+## Used by Combat and AutoResolve.
 static func armour_factor(armour: float, pierce: float) -> float:
-	return 1.0 - ARMOUR_STEP * maxf(0.0, armour - pierce)
+	return maxf(ARMOUR_MIN_FACTOR, 1.0 - ARMOUR_STEP * maxf(0.0, armour - pierce))
 
 
 ## True when a unit of data block `d` feels no fear (phase 8 Part 2, design Ruling 5): an undead troop, a called troop

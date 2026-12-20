@@ -157,10 +157,11 @@ static func pages(kind := "") -> Array[String]:
 		var b: Dictionary = CampaignData.buildings_of(kind)[key]
 		if b.has("armour"):
 			var levels: Array = b.armour.slice(1)
-			t += "A %s adds %s armour at its levels to every troop and the Captain of its faction in battle (the faction's best counts); each point takes %d %% off a hit.\n" % [
+			t += "A %s adds %s armour at its levels to every troop and the Captain of its faction in battle (the faction's best counts); each point takes %d %% off a hit (a hit always keeps %d %%).\n" % [
 				b.name,
 				" / ".join(levels.map(str)),
 				roundi(GameData.ARMOUR_STEP * 100.0),
+				roundi(GameData.ARMOUR_MIN_FACTOR * 100.0),
 			]
 	var town := t
 	t = "THE GARRISON\n"

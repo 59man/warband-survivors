@@ -948,10 +948,15 @@ func _end_box() -> void:
 	hud.hide_box()
 
 
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0 # also when the node is freed without leave() (tests, scene change by the campaign)
+
+
 func set_paused(on: bool) -> void:
 	paused = on
 	_refresh_rings()
 	if on:
+		Engine.time_scale = 1.0 # the Fast button's 2x must not outlive a pause (BUG-02)
 		_end_box()
 		_end_right()
 		_leave_ok_at = Time.get_ticks_msec() + LEAVE_LOCK_MS
@@ -971,6 +976,7 @@ func leave() -> void:
 	if Time.get_ticks_msec() < _leave_ok_at:
 		return
 	left = true
+	Engine.time_scale = 1.0
 	var scene := return_scene
 	return_scene = MENU_SCENE
 	if scene == MENU_SCENE:
@@ -1067,6 +1073,7 @@ func _check_end() -> bool:
 	if not sim.over():
 		return false
 	over = true
+	Engine.time_scale = 1.0
 	_refresh_rings()
 	set_paused(false)
 	_leave_ok_at = Time.get_ticks_msec() + LEAVE_LOCK_MS

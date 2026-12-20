@@ -1065,9 +1065,10 @@ static func _field_help2() -> String:
 		sh.wedge.charge_out,
 		sh.wedge.flank_taken,
 	]
-	t += "\nARMOUR: each point of a troop's armour above the attacker's pierce takes %d %% off a hit on it. In a campaign a faction's best\n" % roundi(
-		GameData.ARMOUR_STEP * 100.0
-	)
+	t += "\nARMOUR: each point of a troop's armour above the attacker's pierce takes %d %% off a hit on it, but a hit always keeps %d %%. In a campaign a faction's best\n" % [
+		roundi(GameData.ARMOUR_STEP * 100.0),
+		roundi(GameData.ARMOUR_MIN_FACTOR * 100.0),
+	]
 	for key: String in CampaignData.buildings_of(""):
 		var b: Dictionary = CampaignData.buildings_of("")[key]
 		if b.has("armour"):
