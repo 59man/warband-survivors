@@ -408,3 +408,15 @@ func test_camp_gives_meat() -> void:
 	c._camp_loot(parts, camp, 0)
 	T.eq(c.state.camps[camp].beaten, true, "the camp is beaten")
 	T.eq(c.meat(beast), before + CampaignData.CAMP_MEAT, "a beaten camp gives its meat")
+
+
+## A horde whose only army is its beaten main hero, troop-less and wounded, is out (phase 9 Part 2 review).
+func test_horde_out_with_only_a_troopless_hero() -> void:
+	var c := _horde()
+	var beast := _beast(c)
+	for a: Dictionary in c.state.armies:
+		if a.faction == beast:
+			a.regiments.clear()
+			a.champion.wounded = CampaignData.HERO_WOUND_TURNS
+	c._check_over()
+	T.eq(c.state.factions[beast].alive, false, "a hero with no troops keeps no horde alive")

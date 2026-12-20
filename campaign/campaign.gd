@@ -3155,10 +3155,11 @@ func _check_over() -> Dictionary:
 	return { }
 
 
-## Whether any army of `faction` stands on the map (a horde lives while one does).
+## Whether any army of `faction` with troops stands on the map (a horde lives while one does; its main hero alone,
+## beaten and wounded, does not).
 func _has_army(faction: int) -> bool:
 	for a: Dictionary in state.armies:
-		if a.faction == faction:
+		if a.faction == faction and not a.regiments.is_empty(): # a beaten main hero alone does not keep a horde alive
 			return true
 	return false
 
