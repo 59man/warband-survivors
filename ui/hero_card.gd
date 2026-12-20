@@ -147,7 +147,7 @@ func show_hero(camp: Campaign, id: int) -> void:
 	_wound.visible = hurt > 0
 	var a: Dictionary = _c.state.armies[_c.army_index(id)]
 	var max_pts := _c.army_points(a)
-	var pts := float(a.get("points", 0.0))
+	var pts := 0.0 if hurt > 0 else float(a.get("points", 0.0)) # a wounded hero cannot march
 	_moves.value = clampf(pts / max_pts, 0.0, 1.0) if max_pts > 0.0 else 0.0
 	_moves_text.text = "%d / %d" % [floori(pts), floori(max_pts)]
 
