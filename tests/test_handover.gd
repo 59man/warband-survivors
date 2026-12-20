@@ -175,8 +175,12 @@ func test_assault_win_takes_the_city() -> void:
 	var out := c.apply_result(st, r)
 	T.eq(c.state.cities[0].owner, 1, "owner changed")
 	T.eq(_counts(c.state.cities[0].garrison_regiments), { }, "garrison emptied")
-	T.eq(c.state.armies.size(), 1, "defending army removed")
 	T.eq(c.state.armies[c.army_index(id)].cell, c.node_cell(0), "attacker on the city's cell")
+	for a: Dictionary in c.state.armies: # the defenders' main hero survives his last town, wounded, off its cell
+		if a.faction != 1:
+			T.ok(bool(a.champion.get("main", false)), "only a main hero of the defenders is left")
+			T.ok(a.cell != c.node_cell(0), "not on the taken town's cell")
+			T.eq(int(a.champion.wounded), CampaignData.HERO_WOUND_TURNS, "wounded")
 	T.ok(out.city_taken, "summary")
 	# loser lost 120 recruits (20), 80 hunters (25), 60 spearmen (20 + 30), 40 archers (25 + 35), 30 squires (30)
 	var value := 120 * 20 + 80 * 25 + 60 * 50 + 40 * 60 + 30 * 30

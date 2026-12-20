@@ -384,8 +384,10 @@ func hero_escape(army: int) -> Array[String]:
 	if city < 0 and not bool(rec.get("main", false)):
 		state.armies.remove_at(i)
 		return gear
-	if city >= 0: # the main hero with no town to go to (a horde, every town besieged) stays where he fell
+	if city >= 0:
 		a.cell = state.cities[city].cell
+	else: # the main hero with no town to go to (a horde, every town besieged, the last town taken) stays near where he fell
+		a.cell = _free_cell_near(a.cell, a.faction)
 	a.points = 0.0
 	a.target = NO_CELL
 	a.target_army = -1
@@ -2585,6 +2587,24 @@ func unequip(army: int, slot: String) -> bool:
 	pack.append(rec.gear[slot])
 	rec.gear.erase(slot)
 	return true
+
+
+## The nearest walkable cell to `at` (at itself first) that is no town and holds no other faction's army, for an army
+## that must stand somewhere with no town to go to; `at` when none is found within 6 cells.
+func _free_cell_near(at: Vector2i, faction: int) -> Vector2i:
+	for r in 7:
+		var ring := grid.circle(at, float(r))
+		ring.sort_custom(func(x: Vector2i, y: Vector2i) -> bool: return (x - at).length_squared() < (y - at).length_squared())
+		for cell: Vector2i in ring:
+			if grid.cost(cell) == INF or state.city_at_cell(cell) >= 0:
+				continue
+			var foe := false
+			for id: int in state.armies_on(cell):
+				if state.armies[army_index(id)].faction != faction:
+					foe = true
+			if not foe:
+				return cell
+	return at
 
 
 ## The beaten armies of a field battle (both sides after a draw) that are still there go to their faction's rally city and have no moves left
