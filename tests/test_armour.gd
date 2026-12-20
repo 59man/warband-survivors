@@ -35,6 +35,18 @@ func test_the_factor_by_armour_over_pierce() -> void:
 	)
 
 
+func test_the_factor_has_a_floor() -> void:
+	for gap in 16:
+		T.ok(GameData.armour_factor(gap, 0) >= GameData.ARMOUR_MIN_FACTOR, "armour %d keeps the floor" % gap)
+	T.eq(GameData.armour_factor(13, 0), GameData.ARMOUR_MIN_FACTOR, "armour 13: the floor")
+	var a := SimUnit.from_data("recruit", 0, Vector2.ZERO, 0)
+	var t := SimUnit.from_data("recruit", 1, Vector2(1, 0), 1)
+	t.armour = 13
+	T.ok(Combat.damage(a, t) > 0.0, "a hit on armour 13 still hurts")
+	var tot := AutoResolve._totals({ knight = 10 }, "", false, 12)
+	T.ok(is_finite(tot.hp) and tot.hp > 0.0, "auto-resolve hp stays finite and positive under max armour")
+
+
 func test_a_hit_counts_armour_after_the_other_factors() -> void:
 	var a := SimUnit.from_data("recruit", 0, Vector2.ZERO, 0)
 	var t := SimUnit.from_data("recruit", 1, Vector2(1, 0), 1)
