@@ -365,3 +365,25 @@ func test_a_sally_against_the_person_is_named_so() -> void:
 	var s := _scene(c)
 	T.ok(s.flow_visible(), "a sally with a person in it is pending")
 	T.ok(s.flow_text().contains("Sally against you"), "kind: " + s.flow_text())
+
+
+## BUG-50: Esc opens the game menu over a level-up panel (the panel used to swallow it), and closing it gives the pick
+## back its focus.
+func test_esc_opens_the_menu_over_the_level_up_panel() -> void:
+	var c := _field(4)
+	var setup := c.battle_setup(1.0)
+	c.state.armies[0].champion.pending = 1
+	var r := BattleResult.new()
+	r.winner = 0
+	r.survivors = [setup.sides[0].units.duplicate(), { }]
+	r.losses = [{ }, { }]
+	Battle.last_setup = setup
+	Battle.last_result = r
+	var s := _scene(c)
+	T.ok(s.level_panel.is_open(), "the level-up panel is open")
+	_key(KEY_ESCAPE)
+	T.ok(s.menu_open, "Esc opened the game menu over the panel")
+	_key(KEY_ESCAPE)
+	T.ok(not s.menu_open, "Esc closed it again")
+	T.ok(s.level_panel.is_open(), "the pick is still waiting")
+	T.ok(s.level_panel.cards()[0].has_focus(), "and its first card has the focus")

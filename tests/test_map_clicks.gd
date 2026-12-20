@@ -370,3 +370,61 @@ func test_playback_skip() -> void:
 	T.ok(m.playing(), "the playback runs")
 	m.skip_playback()
 	T.ok(not m.playing(), "skip ends it")
+
+
+## BUG-17: a stale army id (a foe that was destroyed) is no foe and never wraps to armies[-1].
+func test_a_stale_army_id_is_no_foe() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	T.ok(not m._is_foe_army(-1), "no army")
+	T.ok(not m._is_foe_army(987654), "an id that no longer exists")
+	var foe: int = c.state.next_army_id
+	c.state.add_army({ faction = 1, cell = _cell_near(c, c.state.armies[0].cell, 5), units = { spearman = 10 }, hero = "" })
+	T.ok(m._is_foe_army(foe), "a living foe army")
+
+
+## BUG-18: an attack order is refused by the same guards as a march (no moves left says so, nothing selected is quiet).
+func test_attack_order_has_the_march_guards() -> void:
+	var c := Campaign.create(1)
+	var a0: Dictionary = c.state.armies[0]
+	var cell := _cell_near(c, a0.cell, 5)
+	var foe: int = c.state.next_army_id
+	c.state.add_army({ faction = 1, cell = cell, units = { spearman = 100 }, hero = "" })
+	var m := _map(c)
+	m._order_attack(foe) # nothing selected
+	T.eq(a0.get("target_army", -1), -1, "nothing selected: no order")
+	m.select_army(a0.id)
+	a0.points = 0.0
+	m._order_attack(foe)
+	T.eq(c.state.armies[c.army_index(a0.id)].target_army, -1, "no moves left: no order")
+	T.eq(m._msg.text, "This army has no moves left this turn.", "and it says why")
+
+
+## BUG-16: a drag pans by vertical field of view (the same ground per pixel at any window shape), and a button released
+## outside the window (a motion event with the button up) ends the drag.
+func test_drag_ground_scale_and_stuck_button() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	var want := 2.0 * m._rig.distance * tan(deg_to_rad(m._rig.camera.fov * 0.5)) / m._container.size.y
+	T.near(m._ground_per_px(), want, 0.0001, "the scale divides by the height (the fov is the vertical one)")
+	m._left_down = true
+	var e := InputEventMouseMotion.new()
+	e.position = Vector2(100, 100)
+	e.button_mask = 0
+	m._gui_input(e)
+	T.ok(not m._left_down, "a motion with the left button up ends the drag")
+
+
+## BUG-19: the pre-battle hand-over (`army_moved`) waits for the end of the walk it came with.
+func test_army_moved_waits_for_the_walk() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	var n := [0]
+	m.army_moved.connect(func() -> void: n[0] += 1)
+	m._playing = true
+	m._moved()
+	T.eq(n[0], 0, "not while the walk plays")
+	m._finish_play()
+	T.eq(n[0], 1, "at the end of the walk")
+	m._moved()
+	T.eq(n[0], 2, "at once when nothing plays")

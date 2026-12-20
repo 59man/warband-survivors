@@ -83,6 +83,7 @@ var _double := false
 var _press_px := Vector2.ZERO
 var _centred_on: Campaign # the campaign the camera was centred for: reopening keeps the view
 var _playing := false
+var _moved_after_play := false # the `army_moved` of an order waits for the end of its walk (`_moved`)
 var _skip := false
 var _play_queue: Array = []
 var _walking := false
@@ -127,6 +128,7 @@ func open(camp: Campaign) -> void:
 	selected = -1
 	_clear_plan()
 	_playing = false
+	_moved_after_play = false
 	_skip = false
 	_play_queue.clear()
 	_walking = false
@@ -933,13 +935,9 @@ func _exchange_card(from_army: int, rid: int, to_army: int, all: bool) -> void:
 func _army_action(name: String) -> void:
 	if c == null:
 		return
-	if selected < 0 and name in ["split", "merge", "encamp", "raid", "open_camp"]:
+	if selected < 0 and name in ["encamp", "raid", "open_camp"]:
 		return
 	match name:
-		"split":
-			say("Comes later in phase 9.")
-		"merge":
-			say("Comes later in phase 9.")
 		"encamp":
 			if c.encamp(selected):
 				say("%s encamps." % c.army_name(selected))
@@ -1189,6 +1187,13 @@ func _gui_input(e: InputEvent) -> void:
 					_double = false
 				accept_event()
 	elif e is InputEventMouseMotion and (_left_down or _mid_down):
+		# a button released outside the window never reports its release: the motion's own mask says it is up
+		if _left_down and not (e.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			_left_down = false
+		if _mid_down and not (e.button_mask & MOUSE_BUTTON_MASK_MIDDLE):
+			_mid_down = false
+		if not (_left_down or _mid_down):
+			return
 		if _left_down and e.position.distance_to(_press_px) > DRAG_PX:
 			_dragged = true
 		_pan(e.relative)
@@ -1226,6 +1231,12 @@ func _click_map(local: Vector2, double: bool) -> void:
 	refresh()
 
 
+## Whether army `id` still exists and belongs to another faction than the one whose turn it is (a stale id is none).
+func _is_foe_army(id: int) -> bool:
+	var i := c.army_index(id) if id >= 0 else -1
+	return i >= 0 and c.state.armies[i].faction != c.state.current
+
+
 ## A right click orders the selected army: a foe army you can see is attacked, anything else is marched to (a foe or
 ## neutral town is besieged on arrival). With nothing selected it does nothing.
 func _order_click(local: Vector2) -> void:
@@ -1235,7 +1246,7 @@ func _order_click(local: Vector2) -> void:
 	if hit.cell == NO_CELL:
 		return
 	_focus_cell = hit.cell
-	if hit.army >= 0 and c.state.armies[c.army_index(hit.army)].faction != c.state.current:
+	if _is_foe_army(hit.army):
 		_order_attack(hit.army)
 	else:
 		_order_move(hit.cell)
@@ -1257,7 +1268,7 @@ func hover_action(local: Vector2) -> String:
 		if own >= 0 or (city >= 0 and c.state.cities[city].owner == c.state.current):
 			return "select"
 		return ""
-	if hit.army >= 0 and c.state.armies[c.army_index(hit.army)].faction != c.state.current:
+	if _is_foe_army(hit.army):
 		return "attack"
 	if _can_take_cell(cell):
 		return "siege"
@@ -1299,38 +1310,53 @@ func _show_plan(cell: Vector2i) -> void:
 	_update_panels()
 
 
+## The checks every order shares. "-" when nothing may be said (no army, a battle waiting, a walk playing), "" when the
+## selected army may go, else the reason it may not.
+func _order_blocked() -> String:
+	if selected < 0 or c == null or c.army_index(selected) < 0 or not c.state.pending_battle.is_empty() or _playing:
+		return "-"
+	if c.state.armies[c.army_index(selected)].points <= 0.0:
+		return "This army has no moves left this turn."
+	return c.can_march(selected)
+
+
+## Runs `go`, after a confirmation when the selected army is the only one besieging a town (it leaves the siege).
+func _leave_siege_then(go: Callable) -> void:
+	var city := c.besieged_city(selected)
+	if city >= 0 and c.siege_of(city).armies == [selected]:
+		ask(
+			"Leave the siege of %s?" % c.map().nodes[c.state.cities[city].node].city,
+			"The ladders built are lost.",
+			"Leave",
+			"Stay",
+			go,
+			true,
+		)
+		return
+	go.call()
+
+
 ## The walk order: marches the selected army to `cell` (through Campaign.move_army) and plays the walk.
 func _order_move(cell: Vector2i) -> void:
 	Tips.show(self, "march", _tips_near())
-	if selected < 0 or c == null or not c.state.pending_battle.is_empty() or _playing:
+	var blocked := _order_blocked()
+	if blocked == "-":
 		return
 	var a: Dictionary = c.state.armies[c.army_index(selected)]
 	if cell == a.cell and not _can_take_cell(cell):
 		return
-	if a.points <= 0.0:
-		say("This army has no moves left this turn.")
-		return
-	if c.can_march(selected) != "":
-		say(c.can_march(selected))
+	if blocked != "":
+		say(blocked)
 		return
 	var p := c.plan(selected, cell)
 	if p.reason != "":
 		say(p.reason)
 		return
-	var city := c.besieged_city(selected)
-	if city >= 0 and cell != a.cell and c.siege_of(city).armies == [selected]:
-		var name: String = c.map().nodes[c.state.cities[city].node].city
-		var id := selected
-		ask(
-			"Leave the siege of %s?" % name,
-			"The ladders built are lost.",
-			"Leave",
-			"Stay",
-			func() -> void: _do_move(id, cell),
-			true,
-		)
-		return
-	_do_move(selected, cell)
+	var id := selected
+	if cell == a.cell:
+		_do_move(id, cell)
+	else:
+		_leave_siege_then(func() -> void: _do_move(id, cell))
 
 
 func _do_move(id: int, cell: Vector2i) -> void:
@@ -1338,17 +1364,37 @@ func _do_move(id: int, cell: Vector2i) -> void:
 	_clear_plan()
 	refresh()
 	play(c.take_moves())
-	army_moved.emit()
+	_moved()
 
 
 ## Orders an attack on the army `foe` and plays the walk.
 func _order_attack(foe: int) -> void:
 	Tips.show(self, "attack", _tips_near())
-	c.attack_army(selected, foe)
+	var blocked := _order_blocked()
+	if blocked == "-":
+		return
+	if blocked != "":
+		say(blocked)
+		return
+	var id := selected
+	_leave_siege_then(func() -> void: _do_attack(id, foe))
+
+
+func _do_attack(id: int, foe: int) -> void:
+	c.attack_army(id, foe)
 	_clear_plan()
 	refresh()
 	play(c.take_moves())
-	army_moved.emit()
+	_moved()
+
+
+## The `army_moved` after an order: the scene opens the pre-battle panel on it, so while the march plays it waits for the
+## end of the playback (`_finish_play`), else the panel would cover the walk.
+func _moved() -> void:
+	if _playing:
+		_moved_after_play = true
+	else:
+		army_moved.emit()
 
 
 ## The cells the army can still reach this turn (a Dijkstra flood over the ground costs, bounded by its points).
@@ -1436,7 +1482,7 @@ func pan_by(delta: Vector2) -> void:
 ## Metres of ground one screen pixel covers at the focus, for a drag.
 func _ground_per_px() -> float:
 	var half := deg_to_rad(_rig.camera.fov * 0.5)
-	return 2.0 * _rig.distance * tan(half) / maxf(_container.size.x, 1.0)
+	return 2.0 * _rig.distance * tan(half) / maxf(_container.size.y, 1.0) # the camera fov is the vertical one
 
 
 # ---- playback ----
@@ -1502,6 +1548,9 @@ func _finish_play() -> void:
 	_walking = false
 	_walk_node = null
 	refresh()
+	if _moved_after_play:
+		_moved_after_play = false
+		army_moved.emit()
 
 
 # ---- the place actions ----

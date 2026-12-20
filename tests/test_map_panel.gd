@@ -251,3 +251,11 @@ func test_camp_panel_hides_item() -> void:
 	T.ok(not words.contains(item), "never the item's key: " + words)
 	T.ok(not words.contains(GameData.ITEMS[item].name), "never the item's name: " + words)
 
+
+
+## BUG-14: the besiege hint is a right click, so the mouse glyph lights its right button.
+func test_mouse_glyph_lights_the_right_button() -> void:
+	var body := TownPlate.Glyph.mouse_body()
+	var lit := TownPlate.Glyph.lit_button()
+	T.ok(lit.get_center().x > body.get_center().x, "the lit button is on the right half of the mouse")
+	T.ok(body.encloses(lit), "and inside the mouse")
