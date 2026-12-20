@@ -14,18 +14,16 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
-## 36. Play the new UI (phase 9 Part 1, branch `phase-9`, 2026-12-20)
+## 36. Play the new UI (phase 9 Part 1, merged to `main` 2026-12-20)
 
 - [ ] Played
 - [ ] Ran `tools/perf_game.sh`
-- [ ] Go to merge `phase-9` into `main`
 
 The UI overhaul is built: Options (screen mode, resolution, interface size, sharpness, frame limit), Total War clicks on
 the campaign map (left selects, right marches or attacks, hover shows the path), the new campaign layout (hero card
 bottom left, army panel bottom centre, round minimap and End turn bottom right), hero figures on the map, unit pictures
 on every card, the battle HUD (Captain card, one card bar, minimap) and first-time tips (switch them off in a tip with
-"No more tips", or in Options). To play it before the merge: `cd ~/Desktop/SCRIPTS_coding/game_create/.claude/worktrees/p9 && tools/play.sh`
-(that folder holds the `phase-9` branch; your `main` checkout is untouched). Start a new campaign and fight one battle yourself. Write what is hard to find, too small at your
+"No more tips", or in Options). Play it on `main` with `tools/play.sh`. Start a new campaign and fight one battle yourself. Write what is hard to find, too small at your
 screen size, or still confusing. Then run `tools/perf_game.sh` and say if the frame rate dropped.
 Also in Options, switch "Hover names" off and back on: say if button names still appear after you switched it off
 (Claude could not test that without a real mouse).

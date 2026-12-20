@@ -253,4 +253,4 @@ is borderless, `WINDOW_MODE_EXCLUSIVE_FULLSCREEN` exclusive, `WINDOW_MODE_WINDOW
 - [x] Update `CLAUDE.md` (files, commands), `docs/plan.md` status, `docs/decisions.md`; owner task: play the campaign
   and a battle with the new UI and run `tools/perf_game.sh` (frame rate with the hero figures and minimap).
 - [x] tier-careful review of the branch; one fix round (89e61c4 and the plates hint);
-- [ ] merge `phase-9` into `main` after the owner's go.
+- [x] merge `phase-9` into `main` (7ee8f96, 2026-12-20; owner: merges to main need no approval).
