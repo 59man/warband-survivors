@@ -347,6 +347,7 @@ func show_deploy() -> void:
 	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	p.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_deploy_start.grab_focus()
+	Tips.show(self, "deploy", Rect2(_deploy_start.position, _deploy_start.size))
 
 
 func hide_deploy() -> void:

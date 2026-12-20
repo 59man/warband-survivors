@@ -295,6 +295,7 @@ Mouse/keyboard-only controls added since:
   focus, so the pad's A presses them, but the drag, the hire panel and the camp panel need a pad path in phase 11 (a cursor
   for the gear slots, and a button to confirm the level pick).
 - Second hero ability (H, phase D2 fix round): the second hero ability's plate (`ability_2`, shown with two abilities) and its key H are keyboard and mouse only; phase 11 adds a pad path.
+- First-time tips and hover names, phase 9 UI Task 7 (2026-12-17): tips appear the first time something can be done and hover names show on buttons after a short delay; both are mouse only and can be switched off in Settings (first-time tips, hover names). A pad path needs them reachable from the pad cursor.
 
 ## Gameplay phases A and B (2026-11-16)
 

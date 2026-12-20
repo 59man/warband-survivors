@@ -11,6 +11,8 @@ const UI_SCALE_MAX := 2.5
 const FRAME_LIMITS: Array[int] = [0, 30, 60, 120] # 0 = monitor rate
 
 static var battle_size := GameData.BATTLE_SIZE_DEFAULT
+## Where load_settings / save_settings read and write by default; the test runner points it at a scratch file.
+static var file := "user://settings.cfg"
 static var tips := true # first-time tips on (phase 9 UI Task 7)
 static var hover_names := true # names on hover for buttons
 static var seen_tips := PackedStringArray()
@@ -58,7 +60,8 @@ static func set_display_values(d: Dictionary) -> void:
 
 ## Missing or unreadable file, or a size that is not one of GameData.BATTLE_SIZES: the default stays. Display fields
 ## missing from an older file keep their first-start values.
-static func load_settings(path := "user://settings.cfg") -> void:
+static func load_settings(path := "") -> void:
+	path = path if path != "" else file
 	reset_display()
 	var cf := ConfigFile.new()
 	if cf.load(path) != OK:
@@ -79,7 +82,8 @@ static func load_settings(path := "user://settings.cfg") -> void:
 	vsync = bool(cf.get_value("display", "vsync", vsync))
 
 
-static func save_settings(path := "user://settings.cfg") -> void:
+static func save_settings(path := "") -> void:
+	path = path if path != "" else file
 	var cf := ConfigFile.new()
 	cf.set_value("game", "battle_size", battle_size)
 	cf.set_value("game", "tips", tips)

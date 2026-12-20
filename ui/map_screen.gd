@@ -240,6 +240,7 @@ func select_army(id: int) -> void:
 	selected = id
 	_clear_plan()
 	refresh()
+	Tips.show(self, "select_army", _tips_near())
 
 
 ## Puts the camera (and the panel) on a land cell, so a test can click it.
@@ -487,6 +488,8 @@ func _update_panels() -> void:
 		say("")
 	_hero_card.visible = false
 	_army_panel.visible = true
+	if city >= 0 and c.known_city(c.state.current, city).get("owner", c.state.current) != c.state.current:
+		Tips.show(self, "siege", _tips_near()) # the town as seen: a never-seen town tells nothing
 	if selected >= 0:
 		var a: Dictionary = c.state.armies[c.army_index(selected)]
 		if not (a.get("champion", { }) as Dictionary).is_empty():
@@ -494,6 +497,7 @@ func _update_panels() -> void:
 			_hero_card.visible = true
 			_hero_panel.show_army(c, selected)
 		_army_panel.show_army(c, selected, city)
+		Tips.show(self, "army_panel", _tips_near())
 	elif city >= 0:
 		_army_panel.show_town(c, city, viewer())
 	else:
@@ -510,6 +514,11 @@ func _update_panels() -> void:
 func _panel_city() -> int:
 	var city := c.besieged_city(selected) if selected >= 0 else -1
 	return city if city >= 0 else c.state.city_at_cell(_focus_cell)
+
+
+## Where a tip about the bottom panels is shown: beside the army panel, centred on the screen before the panel exists.
+func _tips_near() -> Rect2:
+	return Rect2(_army_panel.position, _army_panel.size) if _army_panel != null else Rect2()
 
 
 ## The right-edge event buttons: marching foes (`attack_marks`), a pending skill pick and a finished building.
@@ -809,6 +818,7 @@ func _build_bottom_panels() -> void:
 		_end_turn.add_theme_stylebox_override(state, round_box)
 	_end_turn.add_theme_font_size_override("font_size", 18)
 	_end_turn.pressed.connect(_ask_end_turn)
+	Tips.show(self, "end_turn", Rect2(_end_turn.position, _end_turn.size))
 	_build_hero_overlay()
 
 
@@ -1159,6 +1169,8 @@ func _click_map(local: Vector2, double: bool) -> void:
 	_focus_cell = cell
 	var own := _own_army_at_cell(cell)
 	var city := c.state.city_at_cell(cell)
+	if city >= 0 and c.state.cities[city].owner == c.state.current:
+		Tips.show(self, "town", _tips_near())
 	if double and city >= 0 and c.state.cities[city].owner == c.state.current:
 		city_opened.emit(city)
 		return
@@ -1252,6 +1264,7 @@ func _show_plan(cell: Vector2i) -> void:
 
 ## The walk order: marches the selected army to `cell` (through Campaign.move_army) and plays the walk.
 func _order_move(cell: Vector2i) -> void:
+	Tips.show(self, "march", _tips_near())
 	if selected < 0 or c == null or not c.state.pending_battle.is_empty() or _playing:
 		return
 	var a: Dictionary = c.state.armies[c.army_index(selected)]
@@ -1293,6 +1306,7 @@ func _do_move(id: int, cell: Vector2i) -> void:
 
 ## Orders an attack on the army `foe` and plays the walk.
 func _order_attack(foe: int) -> void:
+	Tips.show(self, "attack", _tips_near())
 	c.attack_army(selected, foe)
 	_clear_plan()
 	refresh()
