@@ -97,9 +97,9 @@ func test_fear_drains_a_foe_band() -> void:
 	T.ok(dead_band.morale < human_band.morale, "fear drains faster than no fear")
 	T.near(
 		dead_band.max_morale - dead_band.morale,
-		10 * GameData.UNITS.swarm.fear * BattleSim.THINK_EVERY * BattleSim.STEP,
+		10 * GameData.UNITS.swarm.fear * BattleSim.THINK_EVERY * BattleSim.STEP * GameData.MORALE.loss_scale,
 		0.01,
-		"fear x the ten morale steps of 2 s",
+		"fear x the ten morale steps of 2 s x MORALE.loss_scale (BUG-20)",
 	)
 
 
@@ -171,3 +171,31 @@ func test_the_campaign_setup_carries_the_raise_key() -> void:
 	var st := c.battle_setup(1.0)
 	T.eq(st.sides[1].get("raise_key", ""), "swarm", "the Dead side's raise_key")
 	T.eq(st.sides[0].get("raise_key", ""), "", "the Humans' none")
+
+
+## Audit BUG-27: a destroyed engine or a fallen hero is never raised.
+func test_no_engine_or_hero_rises() -> void:
+	var s := field(
+		side("humans", { }, Vector2(300, 100)),
+		side("dead", { }, Vector2(100, 100), "", "swarm"),
+		7,
+	)
+	lone(s, "rot_cantor", 1, Vector2(100, 100))
+	var dead: Array[SimUnit] = [lone(s, "mangonel", 0, Vector2(102, 100)), lone(s, "ram", 0, Vector2(104, 100))]
+	freeze(s)
+	for u in dead:
+		kill(s, u)
+	T.eq(s._raises.size(), 0, "nothing queued to rise")
+	T.eq(s.result().raised[1], 0, "none raised")
+
+
+## Audit BUG-27: with the side's hero dead or absent the risen fight (charge) instead of idling in a Follow band.
+func test_the_risen_charge_when_no_hero_lives() -> void:
+	var s := raise_battle(7, 20)
+	var bands := { }
+	for u in s.units:
+		if u.raised and not u.dead:
+			bands[u.band] = s.sides[1].bands[u.band].order
+	T.ok(not bands.is_empty(), "setup: some rose")
+	for b in bands:
+		T.eq(bands[b], BattleSim.Order.CHARGE, "band %d charges" % b)

@@ -1098,7 +1098,7 @@ static func _field_help2() -> String:
 			raisers.append(GameData.FACTIONS[fac].name)
 	if not fearers.is_empty():
 		t += "\nFEAR: a troop with `fear` takes that much morale a second from each foe regiment with a man within %d m of one\n" % roundi(GameData.FEAR_RADIUS)
-		t += "of its men; undead troops, called troops and engines feel none. %s cause it.\n" % " and ".join(fearers)
+		t += "of its men (scaled like every morale loss); undead troops, called troops and engines feel none. %s cause it.\n" % " and ".join(fearers)
 	if not raisers.is_empty():
 		t += "RAISING: a troop with `raise` turns men of either side that fall within its radius into a new regiment of its\n"
 		t += "side's risen troop, %d s later, with a %d %% chance, up to its max a battle. %s raise the fallen." % [

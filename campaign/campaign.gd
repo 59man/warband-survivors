@@ -1126,6 +1126,12 @@ func update_sight(faction: int) -> void:
 	for a: Dictionary in state.armies:
 		if a.faction != faction and grid.inside(a.cell) and sight[grid.idx(a.cell)] != 0:
 			last[a.id] = army_seen(a)
+	for id: int in last.keys(): # BUG-24: a remembered army whose cell is in sight with nobody there (or that is gone) is forgotten
+		var at: Vector2i = last[id].cell
+		if grid.inside(at) and sight[grid.idx(at)] != 0:
+			var k := army_index(id)
+			if k < 0 or state.armies[k].cell != at:
+				last.erase(id)
 
 
 ## A foe army as a faction in sight of it sees it: {cell, turn, units (troop key -> men), hero, armour (its gear)}. The computer weighs an
@@ -1468,6 +1474,8 @@ func _walk(army: int, to: Vector2i, foe: int) -> Dictionary:
 			dest = state.armies[fi].cell
 			if sees_army(a.faction, foe):
 				a.target = dest # the last cell it was seen on (the order's fallback)
+			elif a.target != NO_CELL:
+				dest = a.target # BUG-24: out of sight, it marches to where it last saw the foe, not to its true cell
 		else:
 			a.target = to
 		var hit := _contact(a, dest, foe, follow)
@@ -1923,6 +1931,11 @@ func _siege_round() -> void:
 			c.siege = { }
 			_drop_sight() # a city changed hands: the viewers changed
 			continue
+		var troops := 0 # BUG-23: a siege held only by troop-less heroes starves nobody and builds nothing
+		for id: int in s.armies:
+			troops += Regiments.men(state.armies[army_index(id)].regiments)
+		if troops == 0:
+			continue
 		s.turns += 1
 		var men := 0.0
 		for id: int in s.armies:
@@ -2248,14 +2261,28 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 		var win_fac: int = parts[r.winner].faction
 		if win_fac >= 0 and CampaignData.economy(faction_kind(win_fac)).get("converts", false):
 			state.factions[win_fac].converts = converts_of(win_fac) + floori(convert_worth(lost[1 - r.winner]) * CampaignData.CONVERT_SHARE)
-	# The raised (phase 8 Part 2): the winner's still-living risen men join its first army as a new regiment of its
-	# faction's `raise_key`; a beaten side's raised are lost with the rest of it.
-	if r.winner >= 0 and r.winner < r.raised.size() and r.raised[r.winner] > 0 and not parts[r.winner].armies.is_empty():
-		var rkey: String = GameData.FACTIONS.get(faction_kind(parts[r.winner].faction), { }).get("raise_key", "")
-		if rkey != "":
-			var ra: Dictionary = state.armies[army_index(parts[r.winner].armies[0])]
-			ra.regiments.append({ key = rkey, men = r.raised[r.winner], id = state.next_regiment })
-			state.next_regiment += 1
+	# The raised (phase 8 Part 2): the winner's still-living risen men fill the partial regiments of its faction's
+	# `raise_key` first, the rest join as new regiments (Regiments.split) while its first army has room (ARMY_LIMIT) and
+	# the faction's `binding` cap holds; with no army (a garrison's sally or defence) they join the town's garrison. A
+	# beaten side's raised are lost with the rest of it, and so are the men over a limit (BUG-21).
+	if r.winner >= 0 and r.winner < r.raised.size() and r.raised[r.winner] > 0:
+		var rfac: int = parts[r.winner].faction
+		var rkey: String = GameData.FACTIONS.get(faction_kind(rfac), { }).get("raise_key", "") if rfac >= 0 else ""
+		var pool: Array = []
+		var limit := -1 # regiments the pool may hold, -1 no limit (a garrison)
+		var has_pool := false
+		if not parts[r.winner].armies.is_empty():
+			pool = state.armies[army_index(parts[r.winner].armies[0])].regiments
+			limit = CampaignData.ARMY_LIMIT
+			has_pool = true
+		elif pb.get("city", -1) >= 0 and (pb.kind == "siege" and r.winner == 1 or pb.get("sally", false) and r.winner == 0):
+			pool = state.cities[pb.city].garrison_regiments
+			has_pool = true
+		if rkey != "" and has_pool:
+			var n: int = r.raised[r.winner]
+			if CampaignData.economy(faction_kind(rfac)).get("binding", false):
+				n = clampi(binding(rfac) - bound(rfac), 0, n)
+			_add_raised(pool, rkey, n, limit)
 	if pb.kind == "siege" and r.gate_hp >= 0.0: # back from the battle size, like the troops
 		var ct: Dictionary = state.cities[pb.city]
 		ct.gate_hp = clampf(
@@ -2318,6 +2345,23 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 		city_taken = taken,
 		loot = loot,
 	}
+
+
+## BUG-21: `n` men of `key` into a regiment list: first the partial regiments of that key up to Regiments.size_of, then new
+## regiments (the fewest, Regiments.split) while the list holds fewer than `limit` (-1 = no limit); the rest are lost.
+func _add_raised(pool: Array, key: String, n: int, limit: int) -> void:
+	var full := Regiments.size_of(key)
+	for reg: Dictionary in pool:
+		if n > 0 and reg.key == key and int(reg.men) < full:
+			var add := mini(n, full - int(reg.men))
+			reg.men = int(reg.men) + add
+			n -= add
+	for part: Dictionary in Regiments.split(key, n):
+		if limit >= 0 and pool.size() >= limit:
+			break
+		part.id = state.next_regiment
+		state.next_regiment += 1
+		pool.append(part)
 
 
 ## Phase D Part 2 Task 4: a won camp's loot. The camp is beaten; its rolled loot goes to the winning army: gold to its

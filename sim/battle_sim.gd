@@ -248,6 +248,7 @@ func _init(setup: BattleSetup) -> void:
 		s.title = d.get("name", "")
 		s.colour = d.get("colour", Color(0, 0, 0, 0))
 		s.smithy = d.get("smithy", 0)
+		s.hungry = d.get("hungry", false)
 		s.bonus = d.get("bonus", { })
 		s.morale_keep = 1.0 - float(s.bonus.get("army_morale", 0.0))
 		s.abilities.assign(d.get("abilities", []))
@@ -291,11 +292,6 @@ func _init(setup: BattleSetup) -> void:
 		w.max_hp = w.hp
 		sections.append(w)
 		section_rects.append(r)
-	for i in sides.size(): # a starving side's whole damage is cut, towers included (AutoResolve does the same)
-		if setup.sides[i].get("hungry", false):
-			for u in units:
-				if u.side == i:
-					u.dmg *= GameData.HUNGRY_DMG
 	ladder_spots = setup.ladder_spots.slice(0, mini(setup.ladders, setup.ladder_spots.size()))
 	ladder_down.resize(ladder_spots.size())
 	doors = setup.stair_spots
@@ -378,6 +374,15 @@ func step() -> void:
 	_step_index += 1
 
 
+## Every blow of `u` (its dmg, a ranged unit's melee_dmg and a bursting shot's splash dmg) times `f` (BUG-26).
+func _scale_dmg(u: SimUnit, f: float) -> void:
+	u.dmg *= f
+	u.melee_dmg *= f
+	if not u.splash.is_empty():
+		u.splash = u.splash.duplicate() # the data's block is shared: never scale it in place
+		u.splash.dmg = float(u.splash.dmg) * f
+
+
 ## A new unit `key` of `side` at `pos` (moved inside the arena and off blocked ground). A troop joins band `band` (its
 ## ranks too, while the band's order lets it, Formations.in_ranks), or with -1 a band of its own; the hero and
 ## structures are in none.
@@ -394,12 +399,14 @@ func spawn(key: String, side: int, pos: Vector2, band := -1) -> SimUnit:
 			if u.cls == "hero":
 				u.max_hp *= 1.0 + float(bd.get("hero_hp", 0.0))
 				u.hp = u.max_hp
-				u.dmg *= 1.0 + float(bd.get("hero_dmg", 0.0))
+				_scale_dmg(u, 1.0 + float(bd.get("hero_dmg", 0.0)))
 			else:
-				u.dmg *= 1.0 + float(bd.get("army_dmg", 0.0))
+				_scale_dmg(u, 1.0 + float(bd.get("army_dmg", 0.0)))
 				if u.mage: # a mage's dmg is its spell's power (phase 8 Part 4 Task 2: the Ash Prophet)
 					u.dmg *= 1.0 + float(bd.get("spell_power", 0.0))
 				u.speed *= 1.0 + float(bd.get("army_speed", 0.0))
+	if side < sides.size() and sides[side].hungry: # a starving side's whole damage is cut, every later spawn too (BUG-26)
+		_scale_dmg(u, GameData.HUNGRY_DMG)
 	if nav != null and not u.structure and nav_for(side).is_blocked(p): # a gate stands in blocked ground on purpose
 		p = nav_for(side).nearest_free(p).clamp(
 			arena.position + Vector2(r, r),
@@ -1773,7 +1780,7 @@ func _die(t: SimUnit) -> void:
 		_breach(t)
 	elif t.structure:
 		events.append({ kind = "tower_break", id = t.id })
-	if _raisers and not t.structure and not t.summoned:
+	if _raisers and not t.structure and not t.summoned and not t.engine and t.cls != "hero": # BUG-27: no engine or hero rises
 		_raise_fallen(t) # phase 8 Part 2: a raiser of either side near the spot may bring him back
 
 
@@ -2172,7 +2179,7 @@ func _take_posts() -> void:
 		if guard_at.has(u.cls) and not guard_at[u.cls].is_empty():
 			_put_on_wall(u, guard_at[u.cls].pop_front())
 			up.append(u.id)
-		elif post == "walls" and u.cls in GameData.WALL_GROUPS and next < spots.size():
+		elif post == "walls" and u.cls in GameData.WALL_GROUPS and not u.no_climb and next < spots.size():
 			_put_on_wall(u, spots[next])
 			up.append(u.id)
 			next += 1
@@ -2228,7 +2235,7 @@ func _top(k: int) -> Vector2:
 ## (Phase B kept the computer off the ladders until the gate fell, because men queueing at a foot were missing from the
 ## gate; the owner wants Charge to use them, so only the nearer way and a free place decide now.)
 func _ladder_for(u: SimUnit) -> int:
-	if ladder_spots.is_empty() or not (u.cls in GameData.CLIMB_GROUPS) or u.went_down:
+	if ladder_spots.is_empty() or not (u.cls in GameData.CLIMB_GROUPS) or u.no_climb or u.went_down:
 		return -1
 	var best := -1
 	var bd := INF
@@ -2284,7 +2291,7 @@ func _ladder_columns(side: int, ids: Array[int]) -> Array[int]:
 	for u in units: # every column man, from any earlier Charge: one column a ladder
 		if (
 			u.side != side or u.dead or u.routed or u.band == -1 or u.went_down or _wall[u.id] != 0
-			or not (u.cls in GameData.CLIMB_GROUPS)
+			or not (u.cls in GameData.CLIMB_GROUPS) or u.no_climb
 		):
 			continue
 		if _column(u) >= 0:
@@ -2295,7 +2302,7 @@ func _ladder_columns(side: int, ids: Array[int]) -> Array[int]:
 	var rest: Array[int] = []
 	for id in ids:
 		var u := units[id]
-		if not (u.cls in GameData.CLIMB_GROUPS) or u.went_down or u.on_wall:
+		if not (u.cls in GameData.CLIMB_GROUPS) or u.no_climb or u.went_down or u.on_wall:
 			rest.append(id)
 		elif _column(u) < 0:
 			free.append(id)
@@ -2430,7 +2437,7 @@ func wall_order(side: int, ids: Array[int], a: Vector2, b: Vector2) -> bool:
 	var up: Array[int] = []
 	var rest: Array[int] = []
 	for id in own:
-		(up if units[id].cls in GameData.STAIR_GROUPS else rest).append(id)
+		(up if units[id].cls in GameData.STAIR_GROUPS and not units[id].no_climb else rest).append(id)
 	var places := _free_places(up.size() + (1 if hero_up else 0), a, b, up)
 	if hero_up and places.size() > up.size():
 		hero.up_to = places[up.size()] # _think walks him to a door
@@ -2672,7 +2679,7 @@ func _deploy_on_wall(ids: Array[int], a: Vector2, b: Vector2) -> Array[int]:
 	var up: Array[int] = []
 	var rest: Array[int] = []
 	for id in ids:
-		if units[id].cls in GameData.WALL_GROUPS:
+		if units[id].cls in GameData.WALL_GROUPS and not units[id].no_climb:
 			up.append(id)
 		else:
 			rest.append(id)
@@ -2887,6 +2894,8 @@ func _keep_phase() -> void:
 	var alone := -1
 	var contested := false
 	for o in _ids_near(keep.pos, keep.r):
+		if units[o].routed or units[o].engine: # BUG-40: a man who runs or an unescorted engine neither holds nor takes the keep
+			continue
 		if _side[o] == defender:
 			contested = true
 		elif alone == -1:
@@ -2907,7 +2916,7 @@ func _keep_phase() -> void:
 func _gate_phase() -> void:
 	var openers := 0
 	for o in _ids_near(gate_inside(GATE_HOLD_OFF), GameData.GATE_OPEN_R):
-		if _wall[o]:
+		if _wall[o] or units[o].routed: # BUG-40: a routed man contests nothing
 			continue
 		if _side[o] == defender:
 			openers = -1
@@ -2985,7 +2994,7 @@ func _think(u: SimUnit) -> void:
 	var steered := _steered(u)
 	if (
 		not ladder_spots.is_empty() and u.side != defender
-		and u.cls in GameData.CLIMB_GROUPS and not steered
+		and u.cls in GameData.CLIMB_GROUPS and not u.no_climb and not steered
 	):
 		if _column(u) >= 0: # waiting in a column: keeps its place there
 			_take_ladder_place(u, _column(u))
@@ -3590,8 +3599,7 @@ func _fear_step() -> void:
 	for tk: int in drains:
 		var side := tk / 100000
 		var b := tk % 100000
-		var bd: Dictionary = sides[side].bands[b]
-		_set_morale(side, b, bd.morale - drains[tk] * dt * sides[side].morale_keep)
+		_shake_band(side, b, drains[tk] * dt) # x MORALE.loss_scale x morale_keep like every other loss; nothing for a band that runs
 
 
 ## One source's aura (its side, centre, radius, men and fear) over every foe band: a band-centre broad pass, then the
@@ -3692,8 +3700,10 @@ func _spawn_raises() -> void:
 func _spawn_raised(r: Dictionary) -> void:
 	var side: int = r.side
 	var b: int = _raise_band.get(r.rk, -1)
-	if b < 0 or not _band_stands(side, b) or sides[side].bands[b].state != Morale.STEADY:
-		b = _new_band(side, r.key, -1, Order.FOLLOW, r.pos, sides[side].facing, Formations.rank_width(1))
+	var hero: SimUnit = sides[side].hero
+	var order := Order.FOLLOW if hero != null and not hero.dead else Order.CHARGE # BUG-27: with no hero to follow they fight
+	if b < 0 or not _band_stands(side, b) or sides[side].bands[b].state != Morale.STEADY or (order == Order.CHARGE and sides[side].bands[b].order != Order.CHARGE):
+		b = _new_band(side, r.key, -1, order, r.pos, sides[side].facing, Formations.rank_width(1))
 		_raise_band[r.rk] = b
 	var u := spawn(r.key, side, r.pos, b)
 	u.raised = true

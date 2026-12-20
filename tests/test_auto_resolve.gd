@@ -351,3 +351,34 @@ func test_fear_lowers_the_fearful_foes_strength() -> void:
 	var siege := AutoResolve.side_strength(_setup(living, dead, true), 0)
 	var siege_plain := AutoResolve.side_strength(_setup(living, { spearman = 60 }, true), 0)
 	T.near(siege, siege_plain, 0.0001, "no fear in a siege")
+
+
+## Audit BUG-29: the hero's hero_hp / hero_dmg and the mages' spell_power count in the calculated strength.
+func test_hero_bonus_counts_in_the_strength() -> void:
+	var hero: String = GameData.FACTIONS.humans.heroes[0]
+	var st := _setup({ spearman = 20, lamp_sister = 4 }, { spearman = 20 })
+	st.sides[0].hero = hero
+	var plain := AutoResolve.side_strength(st, 0)
+	st.sides[0].bonus = { hero_hp = 1.0, hero_dmg = 1.0 }
+	T.ok(AutoResolve.side_strength(st, 0) > plain * 1.001, "a stronger Captain is a stronger army")
+	st.sides[0].bonus = { spell_power = 1.0 }
+	var mages: bool = GameData.UNITS.lamp_sister.has("spell")
+	T.ok(not mages or AutoResolve.side_strength(st, 0) > plain, "spell power lifts the mages")
+
+
+## Audit BUG-29: a lone non-engine regiment of the winner can fall; only the winner raises, never from engines or heroes.
+func test_a_lone_monster_can_fall_and_only_the_winner_raises() -> void:
+	var fell := false
+	for foes in [2, 3, 4, 5, 6]:
+		for seed_i in 20:
+			var rng := RandomNumberGenerator.new()
+			rng.seed = seed_i
+			var r := AutoResolve.resolve(_setup({ colossus = 1 }, { spearman = foes }), rng)
+			if r.winner == 0 and r.losses[0].get("colossus", 0) == 1:
+				fell = true
+	T.ok(fell, "in some seed the winning colossus is lost")
+	var st2 := _setup({ spearman = 100 }, { rot_cantor = 3, swarm = 5 })
+	var rng2 := RandomNumberGenerator.new()
+	rng2.seed = 3
+	var r2 := AutoResolve.resolve(st2, rng2)
+	T.eq(r2.raised[1 - r2.winner], 0, "the loser raises nothing")
