@@ -21,7 +21,7 @@ const RESOLUTIONS: Array[Vector2i] = [
 const ROW_LABEL := 170
 const ROW_WIDTH := 260
 
-var settings_path := "user://settings.cfg"
+var settings_path := "" # "" = Settings.file (user://settings.cfg; the test runner points it elsewhere)
 var _mode: OptionButton
 var _res: OptionButton
 var _monitor: OptionButton

@@ -71,7 +71,6 @@ func test_cards_are_flat_in_army_order_with_a_group_field() -> void:
 ## A regiment in saved group 3 shows badge "3" on its card.
 func test_a_group_three_card_shows_badge_three() -> void:
 	var b := start("skirmish")
-	print("DEBUG hud=", b.hud, " sim=", b.sim, " human=", b.human)
 	b.select_group("inf")
 	b.save_group(3)
 	b._slow_tick()

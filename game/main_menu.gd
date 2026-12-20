@@ -14,7 +14,7 @@ const NEW_SCENE := "res://game/new_campaign.tscn"
 const BUTTON := Vector2(460, 52)
 
 var save_dir := SaveGame.DIR
-var settings_path := "user://settings.cfg"
+var settings_path := "" # "" = Settings.file (user://settings.cfg; the test runner points it elsewhere)
 var _centre: CenterContainer
 var _options: OptionsScreen
 var _main: VBoxContainer
