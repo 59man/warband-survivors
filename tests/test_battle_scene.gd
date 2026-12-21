@@ -1210,6 +1210,19 @@ func test_banner_click_picks_its_band_and_drag_blocks_match_the_line() -> void:
 	T.eq(blocks.size(), maxi(bands.size(), 1) if bands.size() > 1 else 1, "one block per regiment")
 
 
+## PLAY-15: the battle minimap bakes terrain and the river into its ground picture, once.
+func test_minimap_ground_shows_terrain_and_river() -> void:
+	var b := start("crossing")
+	b.hud._refresh_minimap()
+	var img: Image = b.hud._minimap._ground
+	T.ok(img != null and img.get_width() > 10, "the ground picture is set")
+	var colours := { }
+	for y in img.get_height():
+		for x in img.get_width():
+			colours[img.get_pixel(x, y)] = true
+	T.ok(colours.size() >= 3, "ground, river and more than one terrain colour (%d)" % colours.size())
+
+
 func test_selected_band_banner_is_gold_and_has_no_rings() -> void:
 	var b := start_field(0.1)
 	press(KEY_1) # the infantry group

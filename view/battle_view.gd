@@ -11,8 +11,8 @@ const NOISE_SIZE := 256 # pixels of the seamless noise the ground shader samples
 const OUTER_GROUND_TINT := Color("#5a5a52") # multiplies the ground look: darker beyond the arena edge
 const OUTER_MARGIN := 200.0 # metres of darker ground beyond each arena edge
 const OUTER_DROP := 0.5 # metres the outer ground lies below the arena: any closer and the depth buffer z-fights the two at max zoom-out (stripes)
-const HILL_TOP_COLOUR := Color("#b9ab7c") # tints the ground shader: dry, pale grass on the crest
-const HILL_EDGE_COLOUR := Color("#7a6a4c") # darker at the foot, so the mound reads from above
+const HILL_TOP_COLOUR := Color("#dccb92") # tints the ground shader: dry, pale grass on the crest
+const HILL_EDGE_COLOUR := Color("#9a875f") # darker at the foot, so the mound reads from above
 const HILL_HEIGHT := 2.0 # metres at the middle
 const FOREST_GROUND_TINT := Color("#5b6a4c") # dark leaf mould
 const TREE_FOLIAGE := Color("#1d3a22")
@@ -1043,7 +1043,7 @@ func _build_feature(f: Dictionary) -> Node3D:
 			root.add_child(
 				_mesh_node(
 					_mound_mesh(r, HILL_HEIGHT),
-					_ground_material(Color(1.9, 1.7, 1.35), 0.7, 1.0, 0.0),
+					_ground_material(Color.WHITE, 0.7, 1.0, 0.0),
 				)
 			)
 		"forest":

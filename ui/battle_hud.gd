@@ -47,6 +47,8 @@ var _deploy: Control
 var _deploy_start: Button
 var _deploy_hint: Label
 var _pad := false
+var _minimap_ground_set := false
+var _minimap_cam := Transform3D()
 var _since := REFRESH
 
 
@@ -117,6 +119,9 @@ func setup(battle: Battle) -> void:
 ## Call every frame; texts are rebuilt a few times a second.
 func refresh(dt := 0.0) -> void:
 	_since += dt
+	if _battle.camera != null and _battle.camera.camera.global_transform != _minimap_cam:
+		_minimap_cam = _battle.camera.camera.global_transform # the view box follows the camera every frame (PLAY-15)
+		_minimap.set_view(_battle.camera.view_corners())
 	if _since < REFRESH:
 		return
 	_since = 0.0
@@ -300,6 +305,9 @@ func bar_height() -> float:
 ## Both sides' bands as minimap marks and the camera's view polygon; redrawn on the Battle's slow tick.
 func _refresh_minimap() -> void:
 	var sim := _battle.sim
+	if not _minimap_ground_set: # terrain, river and walls do not change: baked once (PLAY-15)
+		_minimap_ground_set = true
+		_minimap.set_ground(_minimap_ground(sim))
 	_minimap.set_world(sim.arena)
 	var acc := { } # band key to {sum of positions, n, side}
 	for u in sim.units:
@@ -307,16 +315,55 @@ func _refresh_minimap() -> void:
 			continue
 		var k := u.side * 100000 + u.band
 		if not acc.has(k):
-			acc[k] = { sum = Vector2.ZERO, n = 0, side = u.side }
+			acc[k] = { sum = Vector2.ZERO, n = 0, side = u.side, routed = sim.band_state(u.side, u.band) >= BattleSim.Morale.ROUTING }
 		var a: Dictionary = acc[k]
 		a.sum += u.pos
 		a.n += 1
 	var marks: Array[Dictionary] = []
 	for k in acc:
 		var a: Dictionary = acc[k]
-		marks.append({ pos = a.sum / a.n, colour = _battle.view.side_colour(a.side), size = 4.0 })
+		var col: Color = _battle.view.side_colour(a.side)
+		if a.routed: # a broken regiment shows red and flashes
+			col = col.lerp(Color(0.9, 0.12, 0.1), 0.75)
+		marks.append({ pos = a.sum / a.n, colour = col, size = 4.0, pulse = a.routed })
 	_minimap.set_marks(marks)
 	_minimap.set_view(_battle.camera.view_corners())
+
+
+const MINIMAP_CELL := 2.0 # metres per pixel of the minimap's ground picture
+const MINIMAP_GROUND := {
+	"": Color("#8a8466"),
+	"hill": Color("#b0a070"),
+	"forest": Color("#4f6040"),
+	"marsh": Color("#4a6a66"),
+	"river": Color("#4f7a90"),
+	"wall": Color("#2c2a28"),
+}
+
+
+## The field as a small picture: ground, hills, forests, marshes, the river and the town's walls and buildings.
+func _minimap_ground(sim: BattleSim) -> Image:
+	var w := maxi(int(sim.arena.size.x / MINIMAP_CELL), 1)
+	var h := maxi(int(sim.arena.size.y / MINIMAP_CELL), 1)
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(MINIMAP_GROUND[""])
+	for y in h:
+		for x in w:
+			var p := sim.arena.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * MINIMAP_CELL
+			var kind := sim.terrain_at(p)
+			if kind != "":
+				img.set_pixel(x, h - 1 - y, MINIMAP_GROUND[kind] if MINIMAP_GROUND.has(kind) else MINIMAP_GROUND[""]) # north up
+	for b: Dictionary in sim.blocks:
+		var r: Rect2 = b.rect
+		var col: Color = MINIMAP_GROUND["river" if b.piece == "river" else "wall"]
+		var x0 := clampi(int((r.position.x - sim.arena.position.x) / MINIMAP_CELL), 0, w - 1)
+		var x1 := clampi(ceili((r.end.x - sim.arena.position.x) / MINIMAP_CELL), 0, w)
+		var y0 := clampi(int((r.position.y - sim.arena.position.y) / MINIMAP_CELL), 0, h - 1)
+		var y1 := clampi(ceili((r.end.y - sim.arena.position.y) / MINIMAP_CELL), 0, h)
+		for y in range(y0, y1):
+			for x in range(x0, x1):
+				img.set_pixel(x, h - 1 - y, col)
+	return img
 
 
 ## Lifts the deployment panel over the command bar as it is now: its deck of cards is as tall as the army needs.

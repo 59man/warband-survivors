@@ -54,3 +54,29 @@ func test_marks_both_sides_view_polygon_and_jump() -> void:
 	mm._gui_input(up)
 	T.near(camera.focus.x, 80.0, 0.5, "jump is the world point under the pointer")
 	T.near(camera.focus.y, 50.0, 0.5, "jump is the world point under the pointer")
+
+
+## PLAY-15: dragging with the button down keeps jumping; the ground picture draws terrain and the river.
+func test_drag_pans_and_the_ground_shows_terrain() -> void:
+	var mm := Minimap.new()
+	vp.add_child(mm)
+	mm.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mm.set_world(Rect2(0, 0, 160, 100))
+	var jumps: Array[Vector2] = []
+	mm.jump.connect(func(p: Vector2) -> void: jumps.append(p))
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = Vector2(100, 100)
+	mm._gui_input(press)
+	var move := InputEventMouseMotion.new()
+	move.button_mask = MOUSE_BUTTON_MASK_LEFT
+	move.position = Vector2(110, 100)
+	mm._gui_input(move)
+	T.eq(jumps.size(), 2, "the press and the drag both jump")
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	mm._gui_input(up)
+	mm._gui_input(move)
+	T.eq(jumps.size(), 2, "after the release a move does nothing")

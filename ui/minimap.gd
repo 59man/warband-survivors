@@ -99,6 +99,8 @@ func _draw() -> void:
 	for m: Dictionary in _marks:
 		var p := _to_local(Vector2(m.get("pos", Vector2.ZERO)))
 		var size := float(m.get("size", 5.0))
+		if m.get("pulse", false): # a routing regiment flashes
+			size += 1.5 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.012))
 		draw_circle(p, size, Color(m.get("colour", Color.WHITE)))
 	# the view box
 	if _view.size() >= 4:
@@ -110,10 +112,21 @@ func _draw() -> void:
 		draw_circle(poly[0], 3.0, Color(0.95, 0.82, 0.55))
 
 
+var _dragging := false
+
+
+## A left press on the ground jumps there, and the pointer held down keeps panning the camera along.
 func _gui_input(e: InputEvent) -> void:
-	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		var r := _image_rect()
-		if _world.size.x > 0.0 and _world.size.y > 0.0 and r.has_point(e.position):
-			var sim := _to_world(e.position)
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		if not e.pressed:
+			_dragging = false
+		elif _world.size.x > 0.0 and _world.size.y > 0.0 and _image_rect().has_point(e.position):
+			_dragging = true
 			get_viewport().set_input_as_handled()
-			jump.emit(sim)
+			jump.emit(_to_world(e.position))
+	elif e is InputEventMouseMotion and _dragging:
+		if not e.button_mask & MOUSE_BUTTON_MASK_LEFT: # released outside the control
+			_dragging = false
+		else:
+			get_viewport().set_input_as_handled()
+			jump.emit(_to_world(e.position))
