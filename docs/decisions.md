@@ -207,6 +207,10 @@ Mouse/keyboard-only controls added since:
 - New Campaign screen rows, phase 8 Part 1 (2026-12-15): one row per faction (Person / Computer / Absent), the hero
   type button on a person's row, and Difficulty are mouse buttons; the pad's focus moves through them as through any
   menu button, but no dedicated pad path was designed.
+- Audit task 5 (2026-12-21): the Sound tab sliders, the help pages' Previous / Next page buttons, the Pause speed button and its
+  keys (P stops the clock, T toggles 2x speed; keyboard only), the order cues, the Leave / Quit / Save / Load / Auto-resolve
+  and army builder yes / no questions are mouse and keyboard. The questions' focus starts on No and the pad's focus walk
+  reaches them, but no dedicated pad path was designed. The new-campaign row <-> Hero focus fix covers arrow keys only.
 - Formation shapes, phase 3 Task 4 (2026-11-17): F5, F6 and F7 (line, shield wall, loose; one `shape_<key>` action per `GameData.SHAPES` key,
   `Controls.shape_action`) set the shape of the selection, keyboard only. A pad path needs a shape picker (for example a radial
   menu on a button) in phase 11.
@@ -1262,3 +1266,12 @@ Owner asked for every item of the outside audit (`docs/plans/audit-2026-12-20.tx
   them in play.
 - New sound files, arrow ammunition and a MultiMesh trial for units are in scope.
 - Gamepad parts of the audit stay deferred to phase 11 (gear panel A button, new-campaign D-pad focus, pad glyphs).
+
+### Audit task 5: options, sound, pause (2026-12-21)
+- Volumes are `Settings.master_vol` / `sfx_vol` / `music_vol` (0..1, `[audio]` in the settings file) on three buses made in
+  code (`Settings.ensure_buses`: SFX and Music send to Master). Effects and clicks play on SFX, the battle loop on Music.
+- The "3D sharpness" slider is hidden under the Compatibility renderer (it ignores the scale).
+- P is a tactical pause (`Battle.tactical`): the clock stops, orders, selection and the camera work, no help panel. Esc is
+  still the menu with its help pages and stops everything. T toggles 2x speed. The top bar's Pause button is the same pause.
+- Order cues use the existing order horn at other pitches (run, halt, ability, split); gate_break has its own two voices.
+  New sound files are a later pass.

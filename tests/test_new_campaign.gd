@@ -148,3 +148,21 @@ func test_text_stays_on_the_screen() -> void:
 			T.ok(SCREEN.encloses(r), "%s inside the screen: %s" % [c.name, r])
 			if c is Label:
 				T.ok((c as Label).get_theme_font_size("font_size") >= 18, "text is at least 18 px")
+
+
+func test_right_moves_focus_from_the_row_to_its_hero_button() -> void:
+	var n := _screen()
+	var key: String = n.rows[0].key
+	var row := n.button("row:%s" % key)
+	var hero := n.button("hero:%s" % key)
+	T.ok(hero.visible, "a person's row has a hero button")
+	var before: String = n.rows[0].controller
+	var e := InputEventAction.new()
+	e.action = &"ui_right"
+	e.pressed = true
+	row.gui_input.emit(e)
+	T.eq(n.rows[0].controller, before, "right did not step the row")
+	T.ok(hero.has_focus(), "right moved the focus to Hero")
+	e.action = &"ui_left"
+	hero.gui_input.emit(e)
+	T.ok(row.has_focus(), "left comes back to the row")

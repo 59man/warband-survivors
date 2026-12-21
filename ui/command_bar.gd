@@ -160,7 +160,7 @@ func _init() -> void:
 	_plate_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_plate_row.add_child(_plate_pad)
 	var orders: Array = [
-		[&"hold", "hold", "Hold at the screen centre", "at the pointer"],
+		[&"hold", "hold", "Hold at the screen centre", "holds at the pointer"],
 		[&"follow", "follow", "Follow the Captain", ""],
 		[&"charge", "charge", "Charge", ""],
 		[&"halt", "halt", "Halt where they stand", ""],

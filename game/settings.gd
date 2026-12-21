@@ -2,7 +2,8 @@ class_name Settings
 extends RefCounted
 ## Player settings kept between runs in user://settings.cfg (ConfigFile): section "game" (battle_size, tips,
 ## hover_names, seen_tips) and section "display" (window mode, resolution, monitor, frame limit, interface size,
-## 3D sharpness, v-sync). The first start has no file: borderless fullscreen at the native size, interface size by the
+## 3D sharpness, v-sync, battle size) and section "audio" (master, sfx and music volume 0..1, played on the Master / SFX /
+## Music AudioServer buses). The first start has no file: borderless fullscreen at the native size, interface size by the
 ## screen height, nothing to set up (phase 9 UI Task 1). `apply` puts the display part on a window.
 
 const BASE_SIZE := Vector2i(1280, 800) # project.godot window/size; the interface is 100 % here
@@ -21,8 +22,11 @@ static var resolution := Vector2i.ZERO # (0, 0) = the native size of the monitor
 static var monitor := 0
 static var max_fps := 0 # 0 = monitor rate
 static var ui_scale := 0.0 # total interface size, 1.0 = 100 % at 1280 x 800; 0.0 = auto from the screen height
-static var render_scale := 1.0 # 3D sharpness (Viewport.scaling_3d_scale; the Compatibility renderer ignores it)
+static var render_scale := 1.0 # 3D sharpness (Viewport.scaling_3d_scale; the Compatibility renderer ignores it, so the Options screen hides the slider there)
 static var vsync := true
+static var master_vol := 1.0 # linear 0..1 on the Master bus
+static var sfx_vol := 1.0 # the SFX bus: clicks, battle effects, horns
+static var music_vol := 1.0 # the Music bus: the battle loop
 static var _applied := "" # the last values `apply` put on a window
 
 
@@ -38,13 +42,16 @@ static func reset_display() -> void:
 	ui_scale = 0.0
 	render_scale = 1.0
 	vsync = true
+	master_vol = 1.0
+	sfx_vol = 1.0
+	music_vol = 1.0
 
 
 ## The display fields as a Dictionary and back: the Options screen keeps the old ones while "Keep this resolution?" counts down.
 static func display_values() -> Dictionary:
 	return {
 		window_mode = window_mode, resolution = resolution, monitor = monitor, max_fps = max_fps,
-		ui_scale = ui_scale, render_scale = render_scale, vsync = vsync,
+		ui_scale = ui_scale, render_scale = render_scale, vsync = vsync, battle_size = battle_size,
 	}
 
 
@@ -56,6 +63,7 @@ static func set_display_values(d: Dictionary) -> void:
 	ui_scale = d.ui_scale
 	render_scale = d.render_scale
 	vsync = d.vsync
+	battle_size = d.battle_size
 
 
 ## Missing or unreadable file, or a size that is not one of GameData.BATTLE_SIZES: the default stays. Display fields
@@ -80,6 +88,9 @@ static func load_settings(path := "") -> void:
 	ui_scale = float(cf.get_value("display", "ui_scale", ui_scale))
 	render_scale = clampf(float(cf.get_value("display", "render_scale", render_scale)), 0.5, 1.0)
 	vsync = bool(cf.get_value("display", "vsync", vsync))
+	master_vol = clampf(float(cf.get_value("audio", "master", master_vol)), 0.0, 1.0)
+	sfx_vol = clampf(float(cf.get_value("audio", "sfx", sfx_vol)), 0.0, 1.0)
+	music_vol = clampf(float(cf.get_value("audio", "music", music_vol)), 0.0, 1.0)
 
 
 static func save_settings(path := "") -> void:
@@ -97,6 +108,9 @@ static func save_settings(path := "") -> void:
 	cf.set_value("display", "ui_scale", ui_scale)
 	cf.set_value("display", "render_scale", render_scale)
 	cf.set_value("display", "vsync", vsync)
+	cf.set_value("audio", "master", master_vol)
+	cf.set_value("audio", "sfx", sfx_vol)
+	cf.set_value("audio", "music", music_vol)
 	if cf.save(path) != OK:
 		push_warning("could not save settings to " + path)
 
@@ -138,9 +152,29 @@ static func content_factor(scale: float, size: Vector2i) -> float:
 	return total / maxf(stretch, 0.01)
 
 
+## The SFX and Music buses (sending to Master), made once; a bus that exists is left alone.
+static func ensure_buses() -> void:
+	for n in ["SFX", "Music"]:
+		if AudioServer.get_bus_index(n) < 0:
+			AudioServer.add_bus()
+			var i := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, n)
+			AudioServer.set_bus_send(i, "Master")
+
+
+## The three volumes on their buses (0 is silent, not -80 dB of a half-open gate).
+static func apply_audio() -> void:
+	ensure_buses()
+	for p: Array in [["Master", master_vol], ["SFX", sfx_vol], ["Music", music_vol]]:
+		var i := AudioServer.get_bus_index(p[0])
+		AudioServer.set_bus_volume_db(i, linear_to_db(p[1]) if p[1] > 0.0 else -80.0)
+		AudioServer.set_bus_mute(i, p[1] <= 0.0)
+
+
 ## Puts the display settings on `w` (the root window). No window calls under --headless; the values only change when
 ## they differ from the last call, so coming back to the main menu does not re-centre a moved window.
 static func apply(w: Window) -> void:
+	apply_audio()
 	if DisplayServer.get_name() == "headless":
 		return
 	var key := "%s|%s|%s|%s|%s|%s|%s" % [window_mode, resolution, monitor, max_fps, ui_scale, render_scale, vsync]

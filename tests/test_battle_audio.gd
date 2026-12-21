@@ -157,3 +157,43 @@ func test_sources_file_matches_oggs() -> void:
 		"defeat",
 	]:
 		T.ok(named.has(n + ".ogg"), "clip present: " + n)
+
+
+func test_buses_and_priority_voice() -> void:
+	var sim := _sim_with_targets([1.0])
+	var a := BattleAudio.new()
+	var rig := CameraRig.new()
+	tree.root.add_child(rig)
+	tree.root.add_child(a)
+	a.setup(rig)
+	rig.focus = Vector2(100, 100)
+	for n in ["SFX", "Music"]:
+		T.ok(AudioServer.get_bus_index(n) >= 0, "bus %s exists" % n)
+	T.eq(a._loop.bus, &"Music", "the loop plays on Music")
+	T.eq(a._voices[0].bus, &"SFX", "effects play on SFX")
+	# a gate break goes to a priority voice; a melee storm after it does not stop that player
+	var gb: Array[Dictionary] = [{ kind = "gate_break" }]
+	a.play_events(gb, sim)
+	var p: AudioStreamPlayer = a._prio[(a._prio_next - 1 + a._prio.size()) % a._prio.size()]
+	var storm: Array[Dictionary] = []
+	for i in 50:
+		storm.append({ kind = "hit", attacker = 0, target = 0 })
+	for k in 5:
+		a.play_events(storm, sim)
+	T.ok(not a._voices.has(p), "the gate break has a voice of its own")
+	a.order_given("run") # cues use the cue player at another pitch, the horn is untouched
+	T.near(a._cue.pitch_scale, BattleAudio.CUE_PITCH.run, 0.001, "run cue pitch")
+	a.free()
+	rig.free()
+	await tree.create_timer(0.2).timeout
+
+
+func test_volumes_on_buses() -> void:
+	Settings.reset_display()
+	Settings.master_vol = 0.5
+	Settings.sfx_vol = 0.0
+	Settings.apply_audio()
+	T.near(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Master")), linear_to_db(0.5), 0.01, "master gain")
+	T.ok(AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")), "zero mutes the bus")
+	Settings.reset_display()
+	Settings.apply_audio()

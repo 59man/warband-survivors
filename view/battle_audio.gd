@@ -3,10 +3,12 @@ extends Node
 ## Battle sounds. Sim events become clips near the camera focus: melee clashes, arrows, gate hits and the gate
 ## break, plus a distant-battle loop that never drops below LOOP_FLOOR_DB while the battle runs (silent in deployment
 ## and pause) and swells with the hits per second heard, an order horn and the result
-## stings. Players are pooled (MAX_VOICES one-shots, one loop, one sting); none is created while playing.
+## stings. Players are pooled (MAX_VOICES one-shots, PRIORITY_VOICES for the crashes of a gate, tower or wall, one loop, one
+## sting, the horn and a cue player); none is created while playing. Effects play on the SFX bus, the loop on Music.
 ## Sounds are not positional: a hit is heard or not by its distance to the camera focus (HEAR_RADIUS).
 
 const MAX_VOICES := 8
+const PRIORITY_VOICES := 2 # their own players: a melee clash can never cut a gate_break off
 const HEAR_RADIUS := 60.0 # metres from the camera focus
 const DIR := "res://assets/sounds/"
 const CLASH := ["clash_1", "clash_2", "clash_3"]
@@ -22,6 +24,9 @@ var running := true # false in deployment and pause (set by Battle): the loop is
 var _camera: CameraRig
 var _voices: Array[AudioStreamPlayer] = []
 var _next := 0
+var _prio: Array[AudioStreamPlayer] = []
+var _prio_next := 0
+var _cue: AudioStreamPlayer # the run / halt / ability / split cues, apart from the horn
 var _loop: AudioStreamPlayer
 var _horn: AudioStreamPlayer
 var _sting: AudioStreamPlayer
@@ -73,8 +78,11 @@ func setup(camera: CameraRig) -> void:
 	_rng.seed = 1
 	for i in MAX_VOICES:
 		_voices.append(_player(HIT_DB))
-	_loop = _player(LOOP_SILENT_DB)
+	for i in PRIORITY_VOICES:
+		_prio.append(_player(HIT_DB))
+	_loop = _player(LOOP_SILENT_DB, "Music")
 	_horn = _player(-6.0)
+	_cue = _player(-8.0)
 	_sting = _player(-4.0)
 	_loop.stream = _stream("battle_loop")
 	if _loop.stream is AudioStreamOggVorbis:
@@ -97,7 +105,7 @@ func play_events(events: Array[Dictionary], sim: BattleSim) -> void:
 				key = "arrow" if e.get("ranged", false) else CLASH[_rng.randi() % CLASH.size()]
 			"gate_break", "tower_break", "wall_break":
 				key = "gate_break"
-		_play(key)
+		_play(key, key == "gate_break")
 
 
 ## Stops every player and drops its stream, so no playback handle outlives the node (they leaked at exit).
@@ -109,8 +117,19 @@ func _exit_tree() -> void:
 	_streams.clear()
 
 
-func order_given() -> void:
-	if _horn != null:
+## The order horn. `cue` says which order it was: "run", "halt", "ability" and "split" sound the horn on the cue player at another
+## pitch (the files are the same; new sounds are a later pass), anything else the plain horn.
+const CUE_PITCH := { run = 1.3, halt = 0.75, ability = 1.6, split = 1.15 }
+
+
+func order_given(cue := "") -> void:
+	if _horn == null:
+		return
+	if CUE_PITCH.has(cue):
+		_cue.stream = _stream("order_horn")
+		_cue.pitch_scale = CUE_PITCH[cue]
+		_cue.play()
+	else:
 		_horn.play()
 
 
@@ -153,9 +172,14 @@ func _in_range(e: Dictionary, sim: BattleSim) -> bool:
 	return (at as Vector2).distance_to(_camera.focus) <= HEAR_RADIUS
 
 
-func _play(key: String) -> void:
-	var p := _voices[_next]
-	_next = (_next + 1) % _voices.size()
+func _play(key: String, priority := false) -> void:
+	var p: AudioStreamPlayer
+	if priority:
+		p = _prio[_prio_next]
+		_prio_next = (_prio_next + 1) % _prio.size()
+	else:
+		p = _voices[_next]
+		_next = (_next + 1) % _voices.size()
 	p.stream = _stream(key)
 	p.pitch_scale = _rng.randf_range(0.92, 1.08)
 	p.play()
@@ -172,8 +196,10 @@ func _stream(key: String) -> AudioStream:
 	return _streams[key]
 
 
-func _player(db: float) -> AudioStreamPlayer:
+func _player(db: float, bus := "SFX") -> AudioStreamPlayer:
+	Settings.ensure_buses()
 	var p := AudioStreamPlayer.new()
 	p.volume_db = db
+	p.bus = bus
 	add_child(p)
 	return p

@@ -1,7 +1,8 @@
 class_name OptionsScreen
 extends Control
 ## The Options screen (phase 9 UI Task 1): a full-screen panel over whatever opened it (main menu, the campaign's game menu,
-## the battle's pause panel). Only Display has rows so far (Sound, Controls and Game are greyed). Apply puts the values on the
+## the battle's pause panel). Two tabs: Display and Sound (volumes move the audio buses at once; Back puts the saved ones
+## back). The rows sit in a scroll box, so a big interface size never pushes a row off the screen. Apply puts the values on the
 ## window and saves them; a change of screen mode, resolution or monitor first asks "Keep this resolution?" for KEEP_SECONDS and
 ## goes back to the old values when nobody answers, so a mode the screen cannot show never locks the owner out. Back closes
 ## without applying. Mouse and keyboard only (Esc = Back); gamepad deferred to phase 11.
@@ -30,6 +31,13 @@ var _ui: HSlider
 var _ui_text: Label
 var _sharp: HSlider
 var _sharp_text: Label
+var _master: HSlider
+var _sfx: HSlider
+var _music: HSlider
+var _pages := { } # tab name -> its rows
+var _tab_buttons := { }
+var _heading: Label
+var _audio_saved := { }
 var _vsync: CheckBox
 var _tips: CheckBox
 var _names: CheckBox
@@ -59,9 +67,10 @@ func _ready() -> void:
 	gap.custom_minimum_size.y = 150
 	left.add_child(gap)
 	UiTheme.label(left, "Options", 32, UiTheme.GOLD)
-	for name in ["Display", "Sound", "Controls", "Game"]:
-		var l := UiTheme.label(left, "   " + name, UiTheme.FONT + 2, UiTheme.GOLD if name == "Display" else UiTheme.DIM)
-		l.modulate.a = 1.0 if name == "Display" else 0.55
+	for name in ["Display", "Sound"]:
+		var tb := UiTheme.button(left, name, Vector2(170, 40))
+		tb.pressed.connect(show_tab.bind(name))
+		_tab_buttons[name] = tb
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", UiTheme.box(Color(0.11, 0.11, 0.09, 0.94), Color("#6b6652"), 2))
 	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -77,10 +86,17 @@ func _ready() -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
 	margin.add_child(col)
-	UiTheme.label(col, "Display", 34, UiTheme.TEXT)
+	_heading = UiTheme.label(col, "Display", 34, UiTheme.TEXT)
+	var scroll := FitScroll.new() # the rows scroll when a big interface size makes them taller than the screen
+	scroll.max_share = 0.7
+	col.add_child(scroll)
+	var pages := VBoxContainer.new()
+	pages.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(pages)
 	var body := HBoxContainer.new()
 	body.add_theme_constant_override("separation", 24)
-	col.add_child(body)
+	pages.add_child(body)
+	_pages["Display"] = body
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 10)
 	body.add_child(rows)
@@ -92,6 +108,7 @@ func _ready() -> void:
 	_ui_text = _ui.get_meta("text")
 	_sharp = _slider(rows, "3D sharpness", 0.5, 1.0, 0.05, "sharp")
 	_sharp_text = _sharp.get_meta("text")
+	_sharp.get_parent().visible = RenderingServer.get_current_rendering_method() != "gl_compatibility" # it ignores the scale
 	_vsync = _check(rows, "V-sync", "vsync")
 	_tips = _check(rows, "Show first-time tips", "tips")
 	_names = _check(rows, "Hover names on buttons", "names")
@@ -108,9 +125,16 @@ func _ready() -> void:
 	var small := UiTheme.label(sv, "Readable at 1280 x 800 (Steam Deck) and on wide screens up to 3440 x 1440.", UiTheme.FONT - 4)
 	small.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	small.custom_minimum_size.x = 210
-	var grow := Control.new()
-	grow.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	col.add_child(grow)
+	var sound := VBoxContainer.new()
+	sound.add_theme_constant_override("separation", 10)
+	sound.visible = false
+	pages.add_child(sound)
+	_pages["Sound"] = sound
+	_master = _slider(sound, "Master volume", 0.0, 1.0, 0.05, "master")
+	_sfx = _slider(sound, "Sound effects", 0.0, 1.0, 0.05, "sfx")
+	_music = _slider(sound, "Music", 0.0, 1.0, 0.05, "music")
+	for sl in [_master, _sfx, _music]:
+		sl.value_changed.connect(_on_volume)
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 16)
 	col.add_child(bottom)
@@ -125,7 +149,7 @@ func _ready() -> void:
 	_keep_text = UiTheme.label(kb, "")
 	_keep_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_keep = UiTheme.button(kb, "Keep", Vector2(110, 40))
-	_revert = UiTheme.button(kb, "Back", Vector2(110, 40))
+	_revert = UiTheme.button(kb, "Revert", Vector2(110, 40))
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(spacer)
@@ -143,8 +167,30 @@ func _ready() -> void:
 	_monitor.item_selected.connect(_on_monitor)
 	_ui.value_changed.connect(_on_ui)
 	_sharp.value_changed.connect(_on_sharp)
+	_audio_saved = _audio_values()
 	_fill()
+	show_tab("Display")
 	_apply.grab_focus()
+
+
+## Shows the rows of tab `name` ("Display" or "Sound"); the other tab's button stays plain.
+func show_tab(name: String) -> void:
+	for n: String in _pages:
+		_pages[n].visible = n == name
+		_tab_buttons[n].modulate = Color.WHITE if n == name else Color(1, 1, 1, 0.6)
+	_heading.text = name
+
+
+func _audio_values() -> Dictionary:
+	return { master = Settings.master_vol, sfx = Settings.sfx_vol, music = Settings.music_vol }
+
+
+func _on_volume(_v: float) -> void:
+	Settings.master_vol = _master.value
+	Settings.sfx_vol = _sfx.value
+	Settings.music_vol = _music.value
+	Settings.apply_audio()
+	_show_texts()
 
 
 func control(key: String) -> Control:
@@ -249,6 +295,9 @@ func _fill() -> void:
 	_select_meta(_fps, Settings.max_fps)
 	_ui.set_value_no_signal(_ui_total())
 	_sharp.set_value_no_signal(Settings.render_scale)
+	_master.set_value_no_signal(Settings.master_vol)
+	_sfx.set_value_no_signal(Settings.sfx_vol)
+	_music.set_value_no_signal(Settings.music_vol)
 	_vsync.button_pressed = Settings.vsync
 	_tips.button_pressed = Settings.tips
 	_names.button_pressed = Settings.hover_names
@@ -304,6 +353,8 @@ func _show_texts() -> void:
 	var auto := is_equal_approx(_ui.value, Settings.auto_ui_scale(_shown_size()))
 	_ui_text.text = "%d %%%s" % [roundi(_ui.value * 100.0), "  auto" if auto else ""]
 	_sharp_text.text = "%d %%" % roundi(_sharp.value * 100.0)
+	for sl: HSlider in [_master, _sfx, _music]:
+		sl.get_meta("text").text = "%d %%" % roundi(sl.value * 100.0)
 
 
 func _show_res_enabled() -> void:
@@ -341,6 +392,8 @@ func apply() -> void:
 	Settings.tips = _tips.button_pressed
 	Settings.hover_names = _names.button_pressed
 	Settings.battle_size = _size.get_item_metadata(_size.selected)
+	_on_volume(0.0)
+	_audio_saved = _audio_values()
 	var risky: bool = (
 		before.window_mode != Settings.window_mode
 		or before.resolution != Settings.resolution
@@ -399,4 +452,8 @@ func _end_keep() -> void:
 func close() -> void:
 	if _keep_bar.visible:
 		revert()
+	Settings.master_vol = _audio_saved.master # volumes not applied go back
+	Settings.sfx_vol = _audio_saved.sfx
+	Settings.music_vol = _audio_saved.music
+	Settings.apply_audio()
 	closed.emit()
