@@ -440,6 +440,11 @@ func _bake_banner(vp: SubViewport, tex: ImageTexture) -> void:
 
 
 ## Test hooks: the banners shown, the frame colour / node / picture of a band's banner, the banners in a state.
+## The band keys of the banners shown.
+func banner_keys() -> Array:
+	return _banners.keys()
+
+
 func banner_count() -> int:
 	return _banners.size()
 
@@ -501,10 +506,37 @@ func deploy_zone_visible() -> bool:
 
 
 ## The ghost line of a right drag from `a` to `b` (sim points), over the ground.
-func show_drag_line(a: Vector2, b: Vector2) -> void:
+## `blocks` (Battle.drag_blocks): one {anchor, facing, width} per regiment the drag would lay, drawn as a row of slot dots
+## and a facing arrow each, so the final placement is seen before the button is released.
+func show_drag_line(a: Vector2, b: Vector2, blocks: Array[Dictionary] = []) -> void:
 	hide_drag_line()
 	_drag_line = _ribbon_node(_sampled(PackedVector2Array([a, b])), DRAG_LINE, DRAG_COLOUR)
+	if not blocks.is_empty():
+		_drag_line.add_child(_blocks_node(blocks))
 	add_child(_drag_line)
+
+
+func _blocks_node(blocks: Array[Dictionary]) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for bl in blocks:
+		var f: Vector2 = bl.facing
+		var side := f.orthogonal()
+		var n := mini(int(bl.width), 60)
+		for i in n: # slot dots along the block, a SPACING apart
+			var c: Vector2 = bl.anchor + side * (float(i) - (n - 1) * 0.5) * BattleSim.SPACING
+			var h := ground_height_at(c) + ZONE_LIFT * 2.0
+			for q in [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]:
+				st.add_vertex(Vector3(c.x + q[0] * 0.3, h, c.y + q[1] * 0.3))
+		var tip: Vector2 = bl.anchor + f * 3.5 # the arrow: points the way the regiment will face
+		var h2 := ground_height_at(bl.anchor) + ZONE_LIFT * 2.0
+		for p: Vector2 in [bl.anchor + f * 1.0 + side * 0.9, bl.anchor + f * 1.0 - side * 0.9, tip]:
+			st.add_vertex(Vector3(p.x, h2, p.y))
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	m.material_override = _flat(DRAG_COLOUR)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return m
 
 
 ## The ghost line of a Ctrl + right drag: the route so far (sim points, at least two), over the ground.

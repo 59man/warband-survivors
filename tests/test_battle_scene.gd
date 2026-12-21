@@ -1187,6 +1187,29 @@ func test_banners_equal_the_living_bands() -> void:
 	T.ok(living_bands(b).size() < n, "the band was gone")
 
 
+## PLAY-14: a click on a banner (no man under it) picks its regiment; the drag preview lays one block per regiment.
+func test_banner_click_picks_its_band_and_drag_blocks_match_the_line() -> void:
+	var b := start_field(0.1)
+	b._slow_tick()
+	b.camera.camera.force_update_transform()
+	var own: Array[int] = []
+	for k: int in b.view.banner_keys():
+		if k / 100000 == b.human:
+			own.append(k)
+	T.ok(not own.is_empty(), "the human has banners")
+	var at := b.camera.camera.unproject_position(b.view.banner_node(own[0]).global_position)
+	var ids := b.pick_band(at + Vector2(0, -3), 1.0) # radius 1 px: no man is that close, the banner is 3 px away
+	T.ok(not ids.is_empty() and BattleSim.band_key(b.sim.units[ids[0]]) == own[0], "the banner picks its regiment")
+	press(KEY_1)
+	var a := b.sim.units[b.selection[0]].pos
+	var blocks := b.drag_blocks(a, a + Vector2(30, 0))
+	T.ok(not blocks.is_empty(), "a drag over a selection previews blocks")
+	var bands := { }
+	for id in b.selection:
+		bands[b.sim.units[id].band] = true
+	T.eq(blocks.size(), maxi(bands.size(), 1) if bands.size() > 1 else 1, "one block per regiment")
+
+
 func test_selected_band_banner_is_gold_and_has_no_rings() -> void:
 	var b := start_field(0.1)
 	press(KEY_1) # the infantry group
