@@ -14,6 +14,14 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
+## 38. Play the audit fixes (merged to `main` 2026-12-21)
+
+- [ ] Played
+
+Run `tools/play.sh` and play one battle and a few campaign turns. New: archers have limited arrows (the card shows
+"Shots") and close in as melee when out; P is a tactical pause, T is 2x speed; three volume sliders in Options; new
+sound clips (first takes, say which sound bad). Write anything that broke or feels off.
+
 ## 37. Play hero armies (phase 9 Part 2, 2026-12-20)
 
 - [ ] Played
