@@ -13,7 +13,7 @@ extends Node
 ## Going back: Esc (the pause panel continues, the result panel leaves) and pad B (leaves from both), plus the panels'
 ## Leave / Back buttons that Enter or A press when focused. Enter itself never leaves.
 ## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), _deploy_drag.png (a right drag in deployment), <prefix>_1s.png, _15s.png, _groups.png (control groups as cards in the command bar), _split_before.png and _split_after.png (the default groups, then Split on the infantry and the cavalry), _ranges_near.png (Space held at the play distance, archers selected), _ranges.png (Space held from 80 m; in a siege also _ranges_towers.png), _stats_archers.png, _stats_mixed.png and _stats_foe.png (the Space stat cards, Captain first: archers selected, the whole army selected, the pointer on a foe; with `--stats-keys=a,b` also _stats_a.png ...), _drag.png (mid-drag), _tooltip.png (the pointer on the Charge plate) and _help.png, _help2.png, _help3.png, _help4.png, _help5.png, _help6.png (the help pages), then quits.
-## Dev aid: `-- --vsync=off` removes the frame cap; `-- --measure=<s>` is the frame-rate test: command mode, camera at the
+## Dev aid: `-- --multimesh=on` draws the units by MultiMesh this run; `-- --vsync=off` removes the frame cap; `-- --measure=<s>` is the frame-rate test: command mode, camera at the
 ## highest point over the middle of the field, 3 s of warm-up, then `s` seconds (or to the battle's end) of frame
 ## times, one PERF line printed and appended to build/perf/game.txt, then quit.
 
@@ -110,6 +110,8 @@ var _held := { } # action to true while a trigger axis is past its threshold, fo
 func _ready() -> void:
 	Controls.ensure()
 	UiSound.ensure(self)
+	if OS.get_cmdline_user_args().has("--multimesh=on"): # dev aid: the frame-rate test of Settings.multimesh_units, nothing saved
+		Settings.multimesh_units = true
 	if pending != null:
 		var setup := pending
 		pending = null
@@ -357,6 +359,8 @@ func run_order(action: StringName, at_centre := false) -> void:
 			order(BattleSim.Order.FOLLOW)
 		&"charge":
 			order(BattleSim.Order.CHARGE)
+			if not deploying and selection.any(func(id: int) -> bool: return sim.units[id].cls == "cav"):
+				audio.order_given("charge") # the hooves and shouts of a charge (the horn of order() sounds as well)
 		&"halt":
 			if not deploying:
 				sim.halt_units(human, selection)

@@ -4,6 +4,8 @@ extends Node3D
 ## Draws every living sim unit as one MeshInstance3D (shared mesh per key, shared material per side), places it from
 ## sim state, animates by code. Approach-specific details stay in this file and team_colour.gdshader; the public API
 ## (setup, sync, play, set_selected) does not change if the drawing approach does.
+## With `multimesh` (Settings.multimesh_units, off by default, audit OPT-27) a troop's look is one MultiMesh instead of one
+## node per man: the same poses, written every sync into one buffer per look (team_colour_mm.gdshader).
 
 # View tuning (not rules data).
 const HERO_SCALE := 1.15
@@ -28,8 +30,20 @@ const TINTS := 5 # shared materials per side, evenly from 1 - TINT_JITTER to 1 +
 const MOVE_EPS := 0.0005 # metres per step that count as moving
 
 
+## One look of one troop key drawn as a MultiMesh: its buffer holds MM_STRIDE floats per instance (transform, custom data).
+class Group extends RefCounted:
+	var mm: MultiMesh
+	var node: MultiMeshInstance3D
+	var buf := PackedFloat32Array()
+	var n := 0
+
+
+const MM_STRIDE := 16 # 12 floats of transform and 4 of INSTANCE_CUSTOM
+
 class Slot extends RefCounted:
-	var node: MeshInstance3D
+	var node: MeshInstance3D # null when drawn by a Group
+	var group: Group
+	var pos := Vector3.ZERO # where it was drawn last (the selection ring follows it)
 	var side := 0
 	var prev_pos := Vector2.ZERO
 	var cur_pos := Vector2.ZERO
@@ -53,6 +67,9 @@ class Slot extends RefCounted:
 var _colours: Array[Color] = []
 var _materials: Array[ShaderMaterial] = [] # side * TINTS + tint
 var _flash_material: StandardMaterial3D # shared white overlay for every hit unit
+var multimesh := false # set before setup(): draw by MultiMesh (the view takes Settings.multimesh_units)
+var _groups := { } # key + look index -> Group
+var _mm_shader: Shader
 var _meshes := { } # key to Array[Mesh]: the looks of that troop (empty when the model could not be loaded)
 var _slots := { } # unit id to Slot
 var _free: Array[MeshInstance3D] = []
@@ -78,7 +95,8 @@ func setup(side_colours: Array[Color]) -> void:
 	_colours = side_colours
 	_materials.clear()
 	for s: Slot in _slots.values(): # a second setup recolours what is already drawn
-		s.node.material_override = _material_of(s.side, s.tint)
+		if s.node != null:
+			s.node.material_override = _material_of(s.side, s.tint)
 
 
 ## Places every living unit (and every unit whose death animation is still running) between its previous and its
@@ -90,6 +108,8 @@ func sync(units: Array[SimUnit], blend: float, dt: float, sim_time: float) -> vo
 	_clock += dt
 	_stamp += 1
 	var drawn := 0
+	for g: Group in _groups.values():
+		g.n = 0
 	for u in units:
 		if u.fled: # ran off the field: gone at once, no fall
 			if _slots.has(u.id):
@@ -118,6 +138,8 @@ func sync(units: Array[SimUnit], blend: float, dt: float, sim_time: float) -> vo
 			_start_dying(s)
 		if _pose(s, u.id, blend, dt):
 			drawn += 1
+	for g: Group in _groups.values():
+		_flush(g)
 	if drawn != _slots.size(): # some slot's unit left the list
 		for id: int in _slots:
 			if _slots[id].seen != _stamp:
@@ -151,7 +173,7 @@ func sync(units: Array[SimUnit], blend: float, dt: float, sim_time: float) -> vo
 				ring.visible = true
 			ring.scale = Vector3(s.radius * 1.4, 1.0, s.radius * 1.4)
 			_rings[id] = ring
-		var at: Vector3 = s.node.position
+		var at: Vector3 = s.pos
 		_rings[id].position = Vector3(at.x, at.y + 0.03, at.z)
 
 
@@ -188,7 +210,7 @@ func variant_count(key: String) -> int:
 func visible_count() -> int:
 	var n := 0
 	for s: Slot in _slots.values():
-		if s.node.visible:
+		if s.group != null or s.node.visible:
 			n += 1
 	return n
 
@@ -196,7 +218,7 @@ func visible_count() -> int:
 ## Test hook, approach B only: the node drawing a unit, or null.
 func node_of(id: int) -> Node3D:
 	var s: Slot = _slots.get(id)
-	return s.node if s != null else null
+	return s.node if s != null else null # null in multimesh mode
 
 
 ## Test hook, approach B only: the selection ring of a unit, or null.
@@ -227,10 +249,12 @@ func _pose(s: Slot, id: int, blend: float, dt: float) -> bool:
 		var first := not s.flash_on
 		s.flash = maxf(s.flash - dt, 0.0)
 		s.flash_on = s.flash > 0.0 or first
-		s.node.material_overlay = _flash_overlay() if s.flash_on else null
+		if s.node != null:
+			s.node.material_overlay = _flash_overlay() if s.flash_on else null
 	elif s.flash_on:
 		s.flash_on = false
-		s.node.material_overlay = null
+		if s.node != null:
+			s.node.material_overlay = null
 	if s.dying >= 0.0:
 		s.dying += dt
 		if s.dying >= DEATH_TIME:
@@ -254,7 +278,11 @@ func _pose(s: Slot, id: int, blend: float, dt: float) -> bool:
 		b *= Basis(Vector3.FORWARD, sway)
 	if s.scale != 1.0:
 		b = b.scaled_local(Vector3.ONE * s.scale)
-	s.node.transform = Transform3D(b, Vector3(p.x, y, p.y))
+	s.pos = Vector3(p.x, y, p.y)
+	if s.group != null:
+		_write(s, b)
+	else:
+		s.node.transform = Transform3D(b, s.pos)
 	return true
 
 
@@ -296,6 +324,10 @@ func _new_slot(u: SimUnit) -> Slot:
 		s.tint = mini(int(_noise(u.id, 2) * TINTS), TINTS - 1)
 	s.phase = fmod(u.id * 0.7, TAU)
 	s.radius = u.radius
+	if multimesh:
+		s.group = _group_of(u.key, u.id % meshes.size(), meshes[u.id % meshes.size()])
+		_slots[u.id] = s
+		return s
 	var n: MeshInstance3D = _free.pop_back() if not _free.is_empty() else MeshInstance3D.new()
 	n.mesh = meshes[u.id % meshes.size()]
 	n.material_override = _material_of(u.side, s.tint)
@@ -310,9 +342,72 @@ func _new_slot(u: SimUnit) -> Slot:
 
 func _release(id: int) -> void:
 	var s: Slot = _slots[id]
-	s.node.visible = false
-	_free.append(s.node)
+	if s.node != null:
+		s.node.visible = false
+		_free.append(s.node)
 	_slots.erase(id)
+
+
+func _group_of(key: String, look: int, mesh: Mesh) -> Group:
+	var gk := "%s#%d" % [key, look]
+	var g: Group = _groups.get(gk)
+	if g == null:
+		g = Group.new()
+		g.mm = MultiMesh.new()
+		g.mm.transform_format = MultiMesh.TRANSFORM_3D
+		g.mm.use_custom_data = true
+		g.mm.mesh = mesh
+		g.mm.custom_aabb = AABB(Vector3(-600, -10, -600), Vector3(1200, 60, 1200)) # units spread over the arena: never culled by the origin
+		g.node = MultiMeshInstance3D.new()
+		g.node.multimesh = g.mm
+		if _mm_shader == null:
+			_mm_shader = load("res://view/team_colour_mm.gdshader")
+		var m := ShaderMaterial.new()
+		m.shader = _mm_shader
+		g.node.material_override = m
+		add_child(g.node)
+		_groups[gk] = g
+	return g
+
+
+## Appends the pose of `s` (basis `b`, position s.pos) to its group's buffer.
+func _write(s: Slot, b: Basis) -> void:
+	var g := s.group
+	var at := g.n * MM_STRIDE
+	if at + MM_STRIDE > g.buf.size():
+		g.buf.resize(maxi(g.buf.size() * 2, 64 * MM_STRIDE))
+	var c := _colours[s.side] if s.side < _colours.size() else FALLBACK_COLOUR
+	c = c.srgb_to_linear()
+	var tint := 1.0 + (s.tint / float(TINTS - 1) * 2.0 - 1.0) * TINT_JITTER
+	var buf := g.buf
+	buf[at] = b.x.x
+	buf[at + 1] = b.y.x
+	buf[at + 2] = b.z.x
+	buf[at + 3] = s.pos.x
+	buf[at + 4] = b.x.y
+	buf[at + 5] = b.y.y
+	buf[at + 6] = b.z.y
+	buf[at + 7] = s.pos.y
+	buf[at + 8] = b.x.z
+	buf[at + 9] = b.y.z
+	buf[at + 10] = b.z.z
+	buf[at + 11] = s.pos.z
+	buf[at + 12] = c.r
+	buf[at + 13] = c.g
+	buf[at + 14] = c.b
+	buf[at + 15] = tint + (2.0 if s.flash_on else 0.0)
+	g.buf = buf
+	g.n += 1
+
+
+## Hands a group's buffer to the MultiMesh: room for every instance written, only those drawn.
+func _flush(g: Group) -> void:
+	var cap := g.buf.size() / MM_STRIDE
+	if g.mm.instance_count != cap:
+		g.mm.instance_count = cap
+	g.mm.visible_instance_count = g.n
+	if g.n > 0:
+		g.mm.buffer = g.buf
 
 
 func _flash_overlay() -> StandardMaterial3D:

@@ -19,6 +19,9 @@ const LOOP_FULL_DB := -8.0
 const LOOP_SMOOTH := 1.5 # seconds the heard hit rate is averaged over
 const LOOP_FADE := 0.4 # seconds the bed takes to cover its whole range: no jump (a click) on pause or at the end
 const HIT_DB := -6.0
+const WIND_DB := -22.0
+## Seconds before a clip of the same key sounds again: a rout or a death comes once per man, the ear needs one voice.
+const CALL_GAP := { rout_horn = 3.0, rally_horn = 3.0, spell = 0.5, heal = 0.5, raise = 1.0, death = 0.25, crumble = 0.25, charge = 2.0, war_cry = 2.0 }
 
 var running := true # false in deployment and pause (set by Battle): the loop is silent
 var _camera: CameraRig
@@ -30,6 +33,11 @@ var _cue: AudioStreamPlayer # the run / halt / ability / split cues, apart from 
 var _loop: AudioStreamPlayer
 var _horn: AudioStreamPlayer
 var _sting: AudioStreamPlayer
+var _call: AudioStreamPlayer # the rout and rally horns and the war cry: one at a time, apart from every other voice
+var _magic: AudioStreamPlayer # spell, heal and raise
+var _wind: AudioStreamPlayer # the open-field wind bed under the battle loop (Music bus)
+var _clock := 0.0
+var _last := { } # clip key -> clock of its last play, for CALL_GAP
 var _streams := { }
 var _rate := 0.0 # smoothed heard hits per second
 var _heard := 0 # hits heard since the last _process
@@ -84,11 +92,18 @@ func setup(camera: CameraRig) -> void:
 	_horn = _player(-6.0)
 	_cue = _player(-8.0)
 	_sting = _player(-4.0)
+	_call = _player(-6.0)
+	_magic = _player(-8.0)
+	_wind = _player(WIND_DB, "Music")
 	_loop.stream = _stream("battle_loop")
 	if _loop.stream is AudioStreamOggVorbis:
 		_loop.stream.loop = true
 	_horn.stream = _stream("order_horn")
+	_wind.stream = _stream("wind")
+	if _wind.stream is AudioStreamOggVorbis:
+		_wind.stream.loop = true
 	_loop.play()
+	_wind.play()
 
 
 ## Plays what pick() chose; call after each sim step with `sim.events`.
@@ -98,6 +113,8 @@ func play_events(events: Array[Dictionary], sim: BattleSim) -> void:
 	for e in events:
 		if e.get("kind", "") == "hit" and _in_range(e, sim):
 			_heard += 1
+		else:
+			_event_sound(e, sim)
 	for e in pick(events, sim, _camera.focus):
 		var key := "gate_hit"
 		match e.kind:
@@ -106,6 +123,49 @@ func play_events(events: Array[Dictionary], sim: BattleSim) -> void:
 			"gate_break", "tower_break", "wall_break":
 				key = "gate_break"
 		_play(key, key == "gate_break")
+
+
+## The clips of the other sim events, heard like a hit (near the camera focus) and not too often (CALL_GAP): a rout or a
+## rally sounds a horn, a death or a crumble a short cry or clatter, a spell its kind (a heal its own chime), raise the grave.
+func _event_sound(e: Dictionary, sim: BattleSim) -> void:
+	var key := ""
+	var player := _call
+	match e.get("kind", ""):
+		"rout":
+			key = "rout_horn"
+		"rally":
+			key = "rally_horn"
+		"death":
+			key = "death"
+		"crumble":
+			key = "crumble"
+		"spell":
+			key = "heal" if GameData.SPELLS.get(e.get("spell", ""), { }).get("kind", "") == "heal" else "spell"
+			player = _magic
+		"raise":
+			key = "raise"
+			player = _magic
+		_:
+			return
+	if _camera == null or not _event_heard(e, sim) or _clock - _last.get(key, -99.0) < CALL_GAP[key]:
+		return
+	_last[key] = _clock
+	if key == "death" or key == "crumble":
+		_play(key)
+		return
+	player.stream = _stream(key)
+	player.pitch_scale = _rng.randf_range(0.95, 1.05)
+	player.play()
+
+
+func _event_heard(e: Dictionary, sim: BattleSim) -> bool:
+	var at: Variant = e.get("at", null)
+	if at == null:
+		var id: int = e.get("id", -1)
+		if id < 0 or id >= sim.units.size():
+			return false
+		at = sim.units[id].pos
+	return (at as Vector2).distance_to(_camera.focus) <= HEAR_RADIUS
 
 
 ## Stops every player and drops its stream, so no playback handle outlives the node (they leaked at exit).
@@ -117,13 +177,22 @@ func _exit_tree() -> void:
 	_streams.clear()
 
 
-## The order horn. `cue` says which order it was: "run", "halt", "ability" and "split" sound the horn on the cue player at another
-## pitch (the files are the same; new sounds are a later pass), anything else the plain horn.
-const CUE_PITCH := { run = 1.3, halt = 0.75, ability = 1.6, split = 1.15 }
+## The order horn. `cue` says which order it was: "run", "halt" and "split" sound the horn on the cue player at another
+## pitch, "ability" the war cry and "charge" the hooves and shouts of a charge (cavalry; the computer's charges are not
+## cued), anything else the plain horn.
+const CUE_PITCH := { run = 1.3, halt = 0.75, split = 1.15 }
+const CUE_CLIP := { ability = "war_cry", charge = "charge" }
 
 
 func order_given(cue := "") -> void:
 	if _horn == null:
+		return
+	if CUE_CLIP.has(cue):
+		if _clock - _last.get(CUE_CLIP[cue], -99.0) >= CALL_GAP[CUE_CLIP[cue]]:
+			_last[CUE_CLIP[cue]] = _clock
+			_cue.stream = _stream(CUE_CLIP[cue])
+			_cue.pitch_scale = 1.0
+			_cue.play()
 		return
 	if CUE_PITCH.has(cue):
 		_cue.stream = _stream("order_horn")
@@ -159,6 +228,8 @@ func tick(delta: float) -> void:
 	_heard = 0
 	var swell := clampf(_rate / LOOP_FULL_HPS, 0.0, 1.0)
 	var target := lerpf(LOOP_FLOOR_DB, LOOP_FULL_DB, swell) if running else LOOP_SILENT_DB
+	_clock += delta
+	_wind.volume_db = WIND_DB if running else LOOP_SILENT_DB
 	_loop.volume_db = move_toward(_loop.volume_db, target, (LOOP_FULL_DB - LOOP_SILENT_DB) / LOOP_FADE * delta)
 
 
