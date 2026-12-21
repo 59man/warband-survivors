@@ -20,6 +20,7 @@ extends Node
 signal finished(result: BattleResult)
 
 const MENU_SCENE := "res://game/quick_battle.tscn"
+const SHAKE_BREAK := 0.35 # metres of camera shake when a gate, tower or wall section breaks (PLAY-18)
 const MAX_STEPS := 5 # per frame; a longer hitch drops the backlog instead of simulating it
 const COLOURS: Array[Color] = [Color("#3f5f9e"), Color("#a63a34")] # by side index, for sides of one faction
 const START_DISTANCE := 30.0 # metres, the camera's starting zoom
@@ -205,6 +206,9 @@ func _process(delta: float) -> void:
 			var t0 := Time.get_ticks_usec() if _recording else 0
 			sim.step()
 			_frame_events.append_array(sim.events) # BUG-56: the view plays the events of every step of the frame
+			for e in sim.events:
+				if e.kind in ["gate_break", "tower_break", "wall_break"]:
+					camera.shake(SHAKE_BREAK) # PLAY-18
 			audio.play_events(sim.events, sim)
 			if _recording:
 				_measure_step_us += Time.get_ticks_usec() - t0

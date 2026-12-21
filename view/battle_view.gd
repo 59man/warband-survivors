@@ -39,7 +39,11 @@ const FOG_DENSITY := 0.0018
 const TRACER_COLOUR := Color("#ffe9a8")
 const TRACER_WIDTH := 0.05 # metres
 const TRACER_HEIGHT := 1.0 # metres above the ground at both ends
-const TRACER_TIME := 0.15 # seconds
+const TRACER_TIME := 0.25 # seconds an arrow takes to fly
+const TRACER_LENGTH := 1.6 # metres: the arrow is a short dash that flies along its arc (PLAY-18)
+const TRACER_ARC := 0.12 # arc height as a share of the shot's length, at most TRACER_ARC_MAX metres
+const TRACER_ARC_MAX := 8.0
+const PUFF_AMOUNT := 5 # a landing arrow's dust: a few specks, the rock's burst is 24
 const ROCK_DUST_TIME := 1.2 # seconds a rock event's dust puff lives (phase 8 Part 3: the Rock Thrower's boulder landing)
 const ROCK_DUST_COLOUR := Color("#8a8172")
 const ROCK_DUST_HEIGHT := 0.6 # metres above the ground the burst starts
@@ -104,6 +108,9 @@ class Banner extends RefCounted:
 class Tracer extends RefCounted:
 	var node: MeshInstance3D
 	var life := 0.0 # seconds left, 0 = hidden and free
+	var from := Vector3.ZERO # where the arrow left and where it lands (PLAY-18: it flies a parabola between them)
+	var to := Vector3.ZERO
+	var lift := 0.0 # metres the arc rises above the straight line at its middle
 
 
 class SpellRing extends RefCounted:
@@ -146,6 +153,7 @@ var _tracers: Array[Tracer] = []
 var _tracer_mesh: BoxMesh
 var _tracer_material: StandardMaterial3D
 var _rock_pool: Array[CPUParticles3D] = [] # finished dust bursts, reused
+var _puff_pool: Array[CPUParticles3D] = [] # finished arrow-landing puffs, reused
 var _rock_mesh: SphereMesh # the stone of a rock event's dust burst, made once and reused (phase 8 Part 3)
 var _spell_rings: Array[SpellRing] = []
 var _spell_mesh: TorusMesh
@@ -261,6 +269,9 @@ func sync(blend: float, dt: float, step_events: Variant = null) -> void:
 			if t.life <= 0.0:
 				t.life = 0.0
 				t.node.visible = false
+				_dust(Vector2(t.to.x, t.to.z), _puff_pool, PUFF_AMOUNT, 1.2, 0.35) # the arrow lands
+			else:
+				_fly(t)
 	if city != null:
 		for i in _sim.towers.size():
 			if _sim.towers[i].dead: # state, as the gate below
@@ -794,7 +805,12 @@ func _show_raise(e: Dictionary) -> void:
 ## A rock event (BattleSim._splash, phase 8 Part 3): a one-shot puff of dust where the Rock Thrower's boulder landed. Its
 ## stone mesh is a small sphere of its own, made once and reused (never the arrow tracer box).
 func _show_rock(e: Dictionary) -> void:
-	var at: Vector2 = e.at
+	_dust(e.at, _rock_pool, 24, 3.0, 1.0)
+
+
+## A one-shot burst of `amount` dust specks at `at`, from the pool `pool` (finished bursts wait in it, OPT-25): the rock's
+## big burst and an arrow's small puff (PLAY-18) are the same node, so the stone mesh is shared.
+func _dust(at: Vector2, pool: Array[CPUParticles3D], amount: int, speed: float, size: float) -> void:
 	if _rock_mesh == null:
 		_rock_mesh = SphereMesh.new()
 		_rock_mesh.radius = 0.5
@@ -806,26 +822,26 @@ func _show_rock(e: Dictionary) -> void:
 		mat.vertex_color_use_as_albedo = true
 		_rock_mesh.material = mat
 	var p: CPUParticles3D
-	if _rock_pool.is_empty():
+	if pool.is_empty():
 		p = CPUParticles3D.new()
 		p.one_shot = true
-		p.amount = 24
+		p.amount = amount
 		p.lifetime = ROCK_DUST_TIME
 		p.explosiveness = 0.95
 		p.direction = Vector3.UP
 		p.spread = 80.0
-		p.initial_velocity_min = 1.0
-		p.initial_velocity_max = 3.0
+		p.initial_velocity_min = speed / 3.0
+		p.initial_velocity_max = speed
 		p.gravity = Vector3(0, -0.6, 0)
-		p.scale_amount_min = 0.7
-		p.scale_amount_max = 1.5
+		p.scale_amount_min = 0.7 * size
+		p.scale_amount_max = 1.5 * size
 		p.color = ROCK_DUST_COLOUR
 		p.mesh = _rock_mesh
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(p)
-		p.finished.connect(_rock_pool.append.bind(p)) # a finished burst waits for the next rock (OPT-25)
+		p.finished.connect(pool.append.bind(p))
 	else:
-		p = _rock_pool.pop_back()
+		p = pool.pop_back()
 	p.position = Vector3(at.x, ground_height_at(at) + ROCK_DUST_HEIGHT, at.y)
 	p.restart()
 
@@ -926,12 +942,29 @@ func _show_tracer(from: Vector2, y0: float, to: Vector2) -> void:
 		t.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(t.node)
 		_tracers.append(t)
-	var mid := Vector3((from.x + to.x) * 0.5, y0 + d.y * 0.5, (from.y + to.y) * 0.5)
-	t.node.transform = Transform3D(Basis.looking_at(d.normalized()).scaled_local(
-			Vector3(1.0, 1.0, d.length())
-		), mid)
-	t.node.visible = true
+	t.from = Vector3(from.x, y0, from.y)
+	t.to = Vector3(to.x, y0 + d.y, to.y)
+	t.lift = minf(d.length() * TRACER_ARC, TRACER_ARC_MAX)
 	t.life = TRACER_TIME
+	_fly(t)
+
+
+## Puts the arrow `t` where it is on its parabola now (PLAY-18): the dash lies along the way it is going.
+func _fly(t: Tracer) -> void:
+	var k := 1.0 - t.life / TRACER_TIME
+	var at := _arc_point(t, k)
+	var ahead := _arc_point(t, minf(k + 0.05, 1.0))
+	var way := ahead - at if ahead != at else (t.to - t.from)
+	if way.length_squared() < 0.000001:
+		t.node.visible = false
+		return
+	t.node.transform = Transform3D(Basis.looking_at(way.normalized()).scaled_local(Vector3(1.0, 1.0, TRACER_LENGTH)), at)
+	t.node.visible = true
+
+
+func _arc_point(t: Tracer, k: float) -> Vector3:
+	return t.from.lerp(t.to, k) + Vector3.UP * (t.lift * 4.0 * k * (1.0 - k))
+
 
 # --- ground, light, sky, fog ---------------------------------------------------------------------------------------
 

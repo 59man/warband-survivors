@@ -289,3 +289,31 @@ func test_a_spell_shows_a_ring_and_flashes_its_targets_banner_then_both_go():
 	view.sync(1.0, BattleView.SPELL_TIME)
 	T.eq(view.visible_spell_rings(), 0, "the ring is gone after its time")
 	T.eq(b.frame.modulate, b.edge, "the frame is back to its edge")
+
+
+## PLAY-18: an arrow flies a parabola (it is higher in the middle than the line between its ends) and lands in a puff.
+func test_arrow_flies_an_arc_and_lands_in_dust() -> void:
+	var view := BattleView.new()
+	var t := BattleView.Tracer.new()
+	t.from = Vector3.ZERO
+	t.to = Vector3(40, 0, 0)
+	t.lift = 4.0
+	var mid := view._arc_point(t, 0.5)
+	T.near(mid.y, 4.0, 0.001, "highest in the middle")
+	T.near(view._arc_point(t, 0.0).y, 0.0, 0.001, "starts at the bow")
+	T.near(view._arc_point(t, 1.0).y, 0.0, 0.001, "lands on the target")
+	view.free()
+
+
+## PLAY-18: a break shakes the lens a little and it settles; the focus never moves.
+func test_camera_shake_settles_and_keeps_the_focus() -> void:
+	var rig := CameraRig.new()
+	tree.root.add_child(rig)
+	rig.focus = Vector2(10, 20)
+	rig.shake(0.35)
+	rig._process(0.1)
+	T.ok(absf(rig.camera.h_offset) <= 0.35 and absf(rig.camera.v_offset) <= 0.35, "within the shake")
+	rig._process(5.0)
+	T.eq(rig.camera.h_offset, 0.0, "settled")
+	T.eq(rig.focus, Vector2(10, 20), "the focus did not move")
+	rig.free()

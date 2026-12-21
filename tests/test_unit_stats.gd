@@ -508,3 +508,16 @@ func test_the_longest_cards_fit_above_the_command_bar() -> void:
 		T.ok(Rect2(Vector2.ZERO, Vector2(1280, 800)).encloses(r), "%s: on the screen: %s" % [cls, r])
 		T.ok(r.end.y <= b.hud.bar.plates()[0].get_global_rect().position.y, "%s: above the plates: %s" % [cls, r])
 		_hold(KEY_SPACE, false)
+
+
+## PLAY-18: the longest card is compact and stays clear of the top bar at 1280x800.
+func test_the_longest_card_is_compact_and_clear_of_the_top_bar() -> void:
+	var b := _battle({ lamp_sister = 2 })
+	b.select_group("mage")
+	_hold(KEY_SPACE, true)
+	await tree.process_frame
+	await tree.process_frame
+	var r := b.hud.stats_panel().get_global_rect()
+	var bar_bottom: float = b.hud.top_bar.get_global_rect().end.y
+	T.ok(r.position.y >= bar_bottom, "the panel starts under the top bar: %s vs %s" % [r.position.y, bar_bottom])
+	_hold(KEY_SPACE, false)

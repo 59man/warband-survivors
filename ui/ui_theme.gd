@@ -255,10 +255,7 @@ static func key_name(action: StringName) -> String:
 		if e is InputEventKey:
 			var ke := e as InputEventKey
 			var k := ke.as_text_keycode() if ke.physical_keycode == KEY_NONE else ke.as_text_physical_keycode()
-			var mods := "" # BUG-56: Ctrl+ / Shift+ / Alt+ stay in the name
-			for m: Array in [[ke.ctrl_pressed, "Ctrl+"], [ke.shift_pressed, "Shift+"], [ke.alt_pressed, "Alt+"]]:
-				mods += m[1] if m[0] else ""
-			return mods + KEY_NAMES.get(k, k)
+			return KEY_NAMES.get(k, k) # as_text_*keycode already carries Ctrl+ / Shift+ / Alt+ (BUG-56: checked, nothing dropped)
 	return ""
 
 

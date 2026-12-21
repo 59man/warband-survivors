@@ -228,11 +228,23 @@ func cards() -> Array[Dictionary]:
 				full = maxi(bd.men0, d.men),
 				morale = bd.morale / bd.max_morale if bd.max_morale > 0.0 else 1.0,
 				state = 0 if st == BattleSim.Morale.STEADY else (1 if st == BattleSim.Morale.WAVERING else 2),
+				marks = _order_marks(bd),
 				selected = d.sel > 0 and d.sel == d.men,
 				name = GameData.UNITS[d.key].name,
 				group = band_group.get(b, 0),
 			}
 		)
+	return out
+
+
+## PLAY-18: the little pictures on a regiment card that say what it was told: its order, its formation if not the line, and
+## a run on the march (hold with run on, the way a double right click sends it).
+func _order_marks(bd: Dictionary) -> Array[String]:
+	var out: Array[String] = ["hold" if bd.order == BattleSim.Order.HOLD else ("charge" if bd.order == BattleSim.Order.CHARGE else "follow")]
+	if bd.shape != "line":
+		out.append("shape_" + bd.shape)
+	if bd.run and bd.order == BattleSim.Order.HOLD:
+		out.append("march")
 	return out
 
 

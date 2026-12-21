@@ -197,6 +197,8 @@ working. Phase 11 adds a pad path for every control listed here.
 
 Mouse/keyboard-only controls added since:
 
+- Minimap left-drag pans the camera and a click on a regiment's banner selects that regiment (audit task 8, 2026-12-21):
+  mouse only; the pad has no minimap or banner cursor yet.
 - Campaign right click and hover path, phase 9 UI Task 2 (2026-12-17): the right button orders the selected army and the
   path shown when the mouse rests over a place (`MapScreen.hover_at`) are mouse only; the pad's map controls stay as they
   are, and a pad path (a cursor with an order button) is phase 11.

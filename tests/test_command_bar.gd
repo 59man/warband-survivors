@@ -366,6 +366,13 @@ func test_ability_plates() -> void:
 	T.ok(shown != "" and int(shown) > 0, "the waiting ability button shows its seconds: '%s'" % shown)
 
 
+## QA-04 (BUG-08): the cooldown arc is drawn in radians, a full wait is one turn and no more.
+func test_cooldown_arc_is_in_radians() -> void:
+	T.near(HeroCard.AbilityButton.sweep(1.0), TAU, 0.0001, "a full wait is one turn")
+	T.near(HeroCard.AbilityButton.sweep(0.5), PI, 0.0001, "half a wait is half a turn")
+	T.ok(HeroCard.AbilityButton.sweep(7.0) <= TAU, "never past a full turn")
+
+
 ## Ruling 10: each command bar card shows its control-group number in a dark tab; a card without one (0) has no tab.
 func test_card_group_number() -> void:
 	var c := UnitCard.new()

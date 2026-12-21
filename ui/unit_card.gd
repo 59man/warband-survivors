@@ -58,6 +58,7 @@ var group_number := 0:
 var regiment := false
 var men := 0
 var full := 0
+var marks: Array = [] # ink icon kinds of the orders given to a regiment card (set_marks)
 var morale := 1.0 # 0..1 of the regiment's top morale
 var small := false:
 	set(v):
@@ -186,6 +187,14 @@ func set_regiment(n_men: int, n_full: int, morale_share: float, st: int) -> void
 	strength = clampf(float(n_men) / maxf(n_full, 1.0), 0.0, 1.0)
 	_count.text = str(n_men) if small else "%d/%d" % [n_men, n_full]
 	_layout() # ends with queue_redraw
+
+
+## PLAY-18: the ink icon kinds drawn small along the foot of the picture (the order, the formation, a run).
+func set_marks(kinds: Array) -> void:
+	if kinds == marks:
+		return
+	marks = kinds.duplicate()
+	queue_redraw()
 
 
 func morale_share() -> float:
@@ -342,6 +351,11 @@ func _draw_regiment() -> void:
 	draw_rect(Rect2(0, 0, size.x, 5.0), colour)
 	var side := minf(size.x - 12.0, size.y - 46.0) # the picture ends where the count line begins
 	_draw_picture(Rect2((size.x - side) / 2.0, 8.0, side, side))
+	var mark := minf(side * 0.3, 18.0) # the order icons stand on the picture's lower left, on a paper chip
+	for i in marks.size():
+		var m := Rect2((size.x - side) / 2.0 + i * mark, 8.0 + side - mark, mark, mark)
+		draw_rect(m, Color(Ink.PAPER, 0.85))
+		InkIcons.draw(self, m.grow(-1.0), marks[i], Ink.INK)
 	var men_bar := Rect2(6, size.y - 14, size.x - 12, 5)
 	draw_rect(men_bar, Ink.PAPER_DARK)
 	draw_rect(Rect2(men_bar.position, Vector2(men_bar.size.x * strength, men_bar.size.y)), Ink.INK)

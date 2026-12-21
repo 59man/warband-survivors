@@ -256,6 +256,7 @@ func refresh(cards: Array[Dictionary], waiting: Array[Dictionary] = [], can_move
 		card.colour = colour
 		card.small = r.size.x < CARD_W
 		card.set_regiment(d.get("men", 0), d.get("full", 0), d.get("morale", 1.0), d.get("state", 0))
+		card.set_marks(d.get("marks", []))
 		card.selected = d.get("selected", false)
 		card.group_number = d.get("group", 0) # the badge: 0 shows none
 		card.set_meta(&"band", d.get("band", -1))
