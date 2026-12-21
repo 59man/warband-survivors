@@ -2540,10 +2540,14 @@ func _to_door(u: SimUnit) -> void:
 	var k := _door_for(u.pos, u.side)
 	u.door = k
 	u.slot = _door_top(k)
-	if u.pos.distance_squared_to(u.slot) <= GameData.STAIR_R * GameData.STAIR_R and _door_free(k, u.side):
-		_start_stair(u)
-	else:
-		_push[u.id] = _crowd_push(u)
+	if u.pos.distance_squared_to(u.slot) <= GameData.STAIR_R * GameData.STAIR_R:
+		# PLAY-02: a door held by foes would freeze the man for good: after STAIR_BLOCK_WAIT s he fights his way down
+		u.door_block = 0.0 if _door_free(k, u.side) else u.door_block + THINK_EVERY * STEP
+		if u.door_block == 0.0 or u.door_block >= GameData.STAIR_BLOCK_WAIT:
+			u.door_block = 0.0
+			_start_stair(u)
+			return
+	_push[u.id] = _crowd_push(u)
 
 
 ## `u` takes the stairs of its door: STAIR_TIME seconds where it stands, fighting nobody.
@@ -2973,6 +2977,30 @@ func _ids_near(c: Vector2, r: float) -> PackedInt32Array:
 	return out
 
 
+## PLAY-03: the computer's siege defender Captain goes up the stairs to meet wall-top climbers while the yard is quiet (no
+## foe in `inner`), follows them along the wall-top, and comes down again once none is left up there.
+func _captain_wall_duty(u: SimUnit) -> void:
+	if kind != "siege" or u.side != defender or sides[u.side].controller == "human" or doors.is_empty() or u.stair > 0.0:
+		return
+	var best: SimUnit = null
+	var yard_quiet := true
+	for o in units:
+		if o.side == u.side or o.dead or o.routed or o.structure:
+			continue
+		if o.on_wall:
+			if best == null or u.pos.distance_squared_to(o.pos) < u.pos.distance_squared_to(best.pos):
+				best = o
+		elif inner.has_point(o.pos):
+			yard_quiet = false
+	if best == null:
+		u.wall_post = false # none left up there: down the stairs
+	elif u.on_wall:
+		u.slot = best.pos
+	elif yard_quiet and u.cls in GameData.STAIR_GROUPS and u.up_to == Vector2.INF:
+		u.wall_post = true
+		u.up_to = best.pos
+
+
 ## Terrain under the unit, target, push away from overlapping same-side units.
 ## Target by mode: a human side's hero hits the nearest enemy in reach and never walks to it; a unit in formation
 ## (FOLLOW or HOLD) only fights enemies near its slot; everyone else takes the nearest enemy anywhere.
@@ -2985,6 +3013,8 @@ func _think(u: SimUnit) -> void:
 		return
 	if _wall[u.id] == 2 or u.stair > 0.0: # on a ladder or the stairs: climbs, looks for nobody
 		return
+	if u == sides[u.side].hero and (_step_index + u.id) % THINK_EVERY == 0:
+		_captain_wall_duty(u)
 	if _wall[u.id]: # keeps its WALL_TOP mods
 		if not breaches.is_empty() and _in_breach(u.pos): # walked onto the rubble of a breach
 			_fall(u)
@@ -3006,7 +3036,7 @@ func _think(u: SimUnit) -> void:
 		# melee: the nearest enemy on the wall-top or a ladder within WALL_FIGHT_R of its post (a defender) or of
 		# itself (a besieger, which goes down into the town when there is none)
 		var from := u.slot if u.side == defender else u.pos
-		var lim := GameData.WALL_FIGHT_R
+		var lim := GameData.WALL_FIGHT_R if u.side == defender else GameData.WALL_SEEK_R # PLAY-02: a climber clears the wall-top nearby before it goes down
 		_top_only = true
 		var e := _nearest(u, from, lim)
 		_top_only = false

@@ -1900,6 +1900,10 @@ const LADDER_CLIMBERS := 2
 ## straight out from the foot, one man every LADDER_QUEUE_GAP metres, the first at the foot.
 const LADDER_QUEUE_GAP := 1.2
 const WALL_FIGHT_R := 10.0
+## A besieger on the wall-top looks this far for a wall-top foe before it goes down the stairs (PLAY-02); a defender keeps WALL_FIGHT_R round its post.
+const WALL_SEEK_R := 25.0
+## Seconds a besieger waits at the top of a stair door that foes hold on the ground before it goes down anyway (PLAY-02).
+const STAIR_BLOCK_WAIT := 8.0
 const LADDER_GUARDS := { inf = 4 }
 ## Stair doors (CityLayouts.stair_spots), on the town side of the wall: a unit within STAIR_R of a door's spot (on the
 ## ground) or of its top (on the wall-top) takes the stairs for STAIR_TIME seconds, up or down, unless a foe stands on the
