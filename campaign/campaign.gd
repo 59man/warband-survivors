@@ -1684,11 +1684,11 @@ func _approach_city(a: Dictionary, cell: Vector2i, city: int, defenders: Array[i
 	var ct: Dictionary = state.cities[city]
 	if ct.owner >= 0:
 		stats.attacks.append({ turn = state.turn, by = a.faction, on = ct.owner })
-	a.cell = cell # BUG-39: also with no wall, the army stands at the town and its friends nearby join
 	a.points = 0.0
 	a.target = NO_CELL
-	if ct.buildings.get("wall", 0) <= 0:
+	if ct.buildings.get("wall", 0) <= 0: # BUG-39: friends near the town join; the army stays outside (a beaten one is not left in the town)
 		return _start_battle("siege", cell, city, _joiners(a.faction, [cell], a.id), ct.owner, defenders)
+	a.cell = cell
 	if not ct.siege.is_empty():
 		if a.id in ct.siege.armies: # already besieging: nothing to add
 			return { }
