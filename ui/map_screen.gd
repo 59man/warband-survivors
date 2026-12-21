@@ -108,6 +108,12 @@ var _msg: Label # a short line above the army panel (`say`)
 var _panel_key: Array = [] # what the panels showed last: [selected, focus cell]
 var _army_panel: ArmyPanel
 var _minimap: Minimap
+var _arrows_key: Array = []
+var _arrows_cache: Array[PackedVector2Array] = []
+var _reach_key: Array = [] # what _reach_cache was flooded for
+var _reach_cache: Array[Vector2i] = []
+var _plates_cam := Transform3D() # the camera (and map size) the plates were last hung for
+var _plates_size := Vector2.ZERO
 var _minimap_cam := Transform3D() # the camera the minimap's view box was drawn for
 var _minimap_fog := [] # [viewer, seen, sight] the ground picture was built from: rebuilt only when it changes
 var _end_turn: Button
@@ -315,7 +321,12 @@ func reachable() -> Array[int]:
 ## The foe armies' marches on the viewer, as screen points along the way they will take (the same cells as
 ## Campaign.attack_marks); one polyline each, drawn as red marks over the 3D view.
 func attack_arrows() -> Array[PackedVector2Array]:
+	var key := [hash(_marks), _container.position, _rig.camera.global_transform if _rig != null else null]
+	if key == _arrows_key: # projected again only when the marks or the camera change (OPT-32)
+		return _arrows_cache
 	var out: Array[PackedVector2Array] = []
+	_arrows_key = key
+	_arrows_cache = out
 	for m: Dictionary in _marks:
 		var pts := PackedVector2Array()
 		for cell: Vector2i in m.path:
@@ -1053,10 +1064,10 @@ func _men_text(a: Dictionary, v: int) -> String:
 ## One plate per town the viewer knows: its name and owner's colour, the garrison (a foe's as last seen, "~" and `_rough`;
 ## nothing when never counted), the wall and the towers. Rebuilt with the view.
 func _refresh_plates(v: int, towns: Array[Dictionary]) -> void:
-	for p: TownPlate in _plates.values():
-		p.queue_free()
+	var old := _plates.duplicate() # plates are reused by town: a selection does not rebuild them (OPT-31)
 	_plates.clear()
 	_plate_size.clear()
+	_plates_cam = Transform3D() # hang them again
 	var hint := _hint_city # the hovered town keeps its hint across the rebuild
 	_hint_city = -1
 	for t: Dictionary in towns:
@@ -1069,12 +1080,17 @@ func _refresh_plates(v: int, towns: Array[Dictionary]) -> void:
 				n += int(known.garrison[k])
 			if n > 0 or int(known.owner) == v:
 				garrison = str(n) if int(known.owner) == v else "~%d" % _rough(n)
-		var plate := TownPlate.new()
-		plate.name = "Plate%d" % i
-		_plates_layer.add_child(plate)
+		var plate: TownPlate = old.get(i)
+		old.erase(i)
+		if plate == null:
+			plate = TownPlate.new()
+			plate.name = "Plate%d" % i
+			_plates_layer.add_child(plate)
 		plate.show_town(String(t.name), t.colour, garrison, int(known.get("wall", 0)) > 0, int(known.get("towers", 0)))
 		_plates[i] = plate
 		_plate_size[i] = String(t.size)
+	for p: TownPlate in old.values():
+		p.queue_free()
 	_set_hint_city(hint)
 
 
@@ -1088,6 +1104,10 @@ func _place_plates() -> void:
 	if _rig == null or _view == null or _container == null or not _rig.camera.is_inside_tree():
 		return
 	var cam := _rig.camera
+	if cam.global_transform == _plates_cam and _container.size == _plates_size:
+		return # nothing moved: the plates hang where they were
+	_plates_cam = cam.global_transform
+	_plates_size = _container.size
 	var view := Rect2(Vector2.ZERO, _container.size)
 	for i: int in _plates:
 		var p: TownPlate = _plates[i]
@@ -1106,6 +1126,7 @@ func _set_hint_city(city: int) -> void:
 	if city == _hint_city:
 		return
 	_hint_city = city
+	_plates_cam = Transform3D() # the hint changes a plate's size: hang them again
 	for i: int in _plates:
 		(_plates[i] as TownPlate).set_hint("siege" if i == city else "")
 
@@ -1255,10 +1276,10 @@ func _order_click(local: Vector2) -> void:
 ## What the mouse at `local` (map coordinates) can do now: "select" (a left click picks one of your armies or your own
 ## town), and with an army selected "attack" (a foe army you can see), "siege" (a town it can take), "march" (other
 ## ground), each by a right click; "" for nothing.
-func hover_action(local: Vector2) -> String:
+func hover_action(local: Vector2, picked := { }) -> String:
 	if c == null or _view == null:
 		return ""
-	var hit := _view.pick(local, _pick_order())
+	var hit: Dictionary = picked if not picked.is_empty() else _view.pick(local, _pick_order()) # hover_at picks once (OPT-29)
 	var cell: Vector2i = hit.cell
 	if cell == NO_CELL:
 		return ""
@@ -1283,8 +1304,9 @@ func hover_at(local: Vector2) -> void:
 	if selected < 0 or _playing:
 		_set_hint_city(-1)
 		return
-	var cell: Vector2i = _view.pick(local, _pick_order()).cell
-	var action := hover_action(local)
+	var hit: Dictionary = _view.pick(local, _pick_order())
+	var cell: Vector2i = hit.cell
+	var action := hover_action(local, hit)
 	_set_hint_city(c.state.city_at_cell(cell) if action == "siege" and cell != NO_CELL else -1)
 	if cell == _hover_cell:
 		return
@@ -1399,7 +1421,12 @@ func _moved() -> void:
 
 ## The cells the army can still reach this turn (a Dijkstra flood over the ground costs, bounded by its points).
 func _reach_cells(a: Dictionary) -> Array[Vector2i]:
+	var key := [a.id, a.cell, a.points, c.state.armies.size()] # the flood is repeated only when one of these moves (OPT-29)
+	if key == _reach_key:
+		return _reach_cache
 	var out: Array[Vector2i] = []
+	_reach_key = key
+	_reach_cache = out
 	if a.points <= 0.0:
 		return out
 	var best := { a.cell: 0.0 }
@@ -1428,9 +1455,9 @@ func _reach_cells(a: Dictionary) -> Array[Vector2i]:
 				if nd > a.points + 0.0001:
 					continue
 				if not best.has(n) or nd < best[n] - 0.0001:
-					best[n] = nd
-					if not open.has(n):
+					if not best.has(n):
 						open.append(n)
+					best[n] = nd # a cell is queued once: it is in `open` exactly when it is in `best` and not yet taken
 	return out
 
 

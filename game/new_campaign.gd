@@ -312,12 +312,20 @@ func _refresh_legend() -> void:
 		UiTheme.label(line, nm + ("  (you)" if rows[i].controller == "human" else ""), UiTheme.FONT, UiTheme.INK)
 
 
+var _map_key: Array = []
+var _map: Dictionary = { }
+
+
 func _refresh_preview() -> void:
 	var n := mini(rows.size(), _top())
 	var colours: Array[Color] = []
 	for i in n:
 		colours.append(GameData.FACTIONS[rows[i].key].colour if _present(rows[i]) else CampaignData.UNOWNED)
-	_preview.show_map(MapGen.make(seed_value, size_key, n), colours)
+	var key := [seed_value, size_key, n]
+	if key != _map_key: # toggling difficulty or a hero does not make the map again (OPT-34)
+		_map_key = key
+		_map = MapGen.make(seed_value, size_key, n)
+	_preview.show_map(_map, colours)
 
 
 static func _heroes_of(key: String) -> Array:

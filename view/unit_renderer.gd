@@ -42,6 +42,7 @@ class Slot extends RefCounted:
 	var lunge := 0.0 # seconds left
 	var lunge_dir := Vector2.ZERO
 	var flash := 0.0 # seconds left
+	var flash_on := false # the overlay is on (a frame hitch longer than FLASH_TIME still shows it for one frame)
 	var dying := -1.0 # seconds since death started, -1 = alive
 	var radius := 0.5
 	var climb_y := -1.0 # height on a ladder or the stairs (the sim's SimUnit.climb, .stair), -1 when not on one
@@ -56,6 +57,7 @@ var _meshes := { } # key to Array[Mesh]: the looks of that troop (empty when the
 var _slots := { } # unit id to Slot
 var _free: Array[MeshInstance3D] = []
 var _rings := { } # unit id to ring MeshInstance3D, only for selected living units
+var _ring_pool: Array[MeshInstance3D] = [] # hidden rings waiting for the next selection
 var _ring_mesh: TorusMesh
 var _ring_material: StandardMaterial3D
 ## Ground point (Vector2, sim plane) -> height in metres. BattleView sets it to its terrain shape; flat by default.
@@ -129,7 +131,8 @@ func sync(units: Array[SimUnit], blend: float, dt: float, sim_time: float) -> vo
 			if s == null or s.dying >= 0.0 or not _selected.has(id):
 				_gone.append(id)
 		for id in _gone:
-			_rings[id].free()
+			_rings[id].visible = false
+			_ring_pool.append(_rings[id]) # selection toggling reuses rings (OPT-25)
 			_rings.erase(id)
 		_gone.clear()
 	for id: int in _selected: # rings of selected living units appear and follow
@@ -137,11 +140,16 @@ func sync(units: Array[SimUnit], blend: float, dt: float, sim_time: float) -> vo
 		if s == null or s.dying >= 0.0:
 			continue
 		if not _rings.has(id):
-			var ring := MeshInstance3D.new()
-			ring.mesh = _get_ring_mesh()
+			var ring: MeshInstance3D
+			if _ring_pool.is_empty():
+				ring = MeshInstance3D.new()
+				ring.mesh = _get_ring_mesh()
+				ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				add_child(ring)
+			else:
+				ring = _ring_pool.pop_back()
+				ring.visible = true
 			ring.scale = Vector3(s.radius * 1.4, 1.0, s.radius * 1.4)
-			ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(ring)
 			_rings[id] = ring
 		var at: Vector3 = s.node.position
 		_rings[id].position = Vector3(at.x, at.y + 0.03, at.z)
@@ -156,7 +164,7 @@ func play(event: Dictionary) -> void:
 			var t: Slot = _slots.get(event.target)
 			if t != null:
 				t.flash = FLASH_TIME
-			if a != null and t != null:
+			if a != null and t != null and not event.get("ranged", false): # an archer shooting does not lunge
 				a.lunge = LUNGE_TIME
 				a.lunge_dir = (t.cur_pos - a.cur_pos).normalized()
 		"death":
@@ -216,8 +224,13 @@ func _pose(s: Slot, id: int, blend: float, dt: float) -> bool:
 	var sway := 0.0
 	var tip := 0.0
 	if s.flash > 0.0:
+		var first := not s.flash_on
 		s.flash = maxf(s.flash - dt, 0.0)
-		s.node.material_overlay = _flash_overlay() if s.flash > 0.0 else null
+		s.flash_on = s.flash > 0.0 or first
+		s.node.material_overlay = _flash_overlay() if s.flash_on else null
+	elif s.flash_on:
+		s.flash_on = false
+		s.node.material_overlay = null
 	if s.dying >= 0.0:
 		s.dying += dt
 		if s.dying >= DEATH_TIME:

@@ -186,6 +186,19 @@ func test_lunge_moves_attacker_toward_target_then_back():
 	T.near(r.node_of(1).position.x, 0.0, 0.01, "lunge over")
 
 
+func test_ranged_hit_does_not_lunge_and_long_frame_still_flashes_once():
+	var a := unit(1, "spearman", 0, Vector2(0, 0))
+	var t := unit(2, "swarm", 1, Vector2(1, 0))
+	var us: Array[SimUnit] = [a, t]
+	frame(us, 0)
+	r.play({ kind = "hit", attacker = 1, target = 2, ranged = true, charged = false })
+	frame(us, 0, 1.0, 0.5) # a frame hitch longer than FLASH_TIME
+	T.near(r.node_of(1).position.x, 0.0, 0.01, "an archer does not lunge")
+	T.ok(r.node_of(2).material_overlay != null, "the hit still shows for one frame")
+	frame(us, 0, 1.0, 0.5)
+	T.eq(r.node_of(2).material_overlay, null, "and ends the next")
+
+
 func test_dying_unit_does_not_freeze_mid_flash():
 	var u := unit(1, "spearman", 0, Vector2(0, 0))
 	var us: Array[SimUnit] = [u, unit(2, "swarm", 1, Vector2(1, 0))]

@@ -32,6 +32,7 @@ const MEASURE_WARMUP := 3.0 # sim seconds skipped before --measure records
 const PERF_FILE := "res://build/perf/game.txt"
 const DRAG_PX := 6.0 # a left drag shorter than this is a click
 const PICK_PX := 18.0 # a click picks the nearest unit this close (screen pixels)
+const BANNER_PICK_PX := 22.0 # a click picks a banner this close (screen pixels), PLAY-14: zoomed out, the men are specks
 const PAD_PICK_PX := 60.0 # the crosshair is less exact than the mouse
 const PAD_BOX_HOLD := 0.3 # seconds X is held before it draws a box
 const DOUBLE_PRESS_MS := 400 # a second press of a group key within this moves the camera to the group
@@ -150,6 +151,7 @@ func start(setup: BattleSetup) -> void:
 	camera = CameraRig.new()
 	add_child(camera)
 	camera.bounds = sim.arena
+	camera.height_at = view.land_height_at
 	audio = BattleAudio.new()
 	add_child(audio)
 	audio.setup(camera)
@@ -317,7 +319,8 @@ func _unhandled_input(e: InputEvent) -> void:
 					_route_raw.append(p)
 				view.show_route_drag(_route_raw)
 			else:
-				view.show_drag_line(_right_from, _point_at(e.position))
+				var to := _point_at(e.position)
+				view.show_drag_line(_right_from, to, drag_blocks(_right_from, to))
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT:
 		_right_button(e)
 	elif _pressed(e, &"hold"):
@@ -444,7 +447,7 @@ func _right_button(e: InputEventMouseButton) -> void:
 		var dragged := e.position.distance_to(_right_px) >= DRAG_PX
 		var raw := _route_raw
 		_end_right()
-		if dragged and e.ctrl_pressed:
+		if dragged and (e.ctrl_pressed or raw.size() > 1): # Ctrl let go before the button still keeps the drawn route
 			raw.append(b)
 			route_order(route_points(raw), e.alt_pressed)
 		elif dragged:
@@ -557,6 +560,35 @@ func _selected_bands() -> Array[Array]:
 
 ## Several regiments selected: each stands in its own share of the line a-b (line_slots), all facing as one line.
 func _line_regiments(a: Vector2, b: Vector2) -> void:
+	var plan := _line_plan(a, b)
+	var bands: Array[Array] = plan.bands
+	var slots: Array[Dictionary] = plan.slots
+	var facing: Vector2 = plan.facing
+	for i in bands.size():
+		var ids: Array[int] = []
+		ids.assign(bands[i])
+		sim.order_units(human, ids, BattleSim.Order.HOLD, slots[i].anchor, facing, slots[i].width)
+	audio.order_given()
+	_slow_tick()
+
+
+## The blocks a right drag a-b would lay, for the ghost line (PLAY-14): one {anchor, facing, width} per selected regiment, in
+## the order they will stand. A single regiment is one block over the whole line.
+func drag_blocks(a: Vector2, b: Vector2) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if human < 0 or deploying or selection.is_empty() or a.distance_to(b) < BattleSim.SPACING:
+		return out
+	if _selected_bands().size() > 1:
+		out.assign(_line_plan(a, b).slots)
+		for d in out:
+			d.facing = sim.line_facing(human, a, b)
+	else:
+		out.append({ anchor = (a + b) / 2.0, facing = sim.line_facing(human, a, b), width = floori(a.distance_to(b) / BattleSim.SPACING) })
+	return out
+
+
+## The selected regiments sorted along a-b with the slot each takes: {bands, slots, facing}.
+func _line_plan(a: Vector2, b: Vector2) -> Dictionary:
 	var bands := _selected_bands()
 	var dir := (b - a).normalized()
 	var along := func(ids: Array) -> float: # where the regiment stands now, along the line: they keep their order, no crossing
@@ -568,14 +600,7 @@ func _line_regiments(a: Vector2, b: Vector2) -> void:
 	var men: Array[int] = []
 	for ids in bands:
 		men.append(ids.size())
-	var facing := sim.line_facing(human, a, b)
-	var slots := line_slots(men, a, b)
-	for i in bands.size():
-		var ids: Array[int] = []
-		ids.assign(bands[i])
-		sim.order_units(human, ids, BattleSim.Order.HOLD, slots[i].anchor, facing, slots[i].width)
-	audio.order_given()
-	_slow_tick()
+	return { bands = bands, slots = line_slots(men, a, b), facing = sim.line_facing(human, a, b) }
 
 
 ## A right click without a drag at screen point `px`, in battle: on a foe regiment the selection attacks it
@@ -629,6 +654,26 @@ func foe_band_at(px: Vector2, radius_px: float) -> int:
 			if d <= best_d:
 				best = BattleSim.band_key(u)
 				best_d = d
+	if best < 0:
+		best = _banner_at(px, BANNER_PICK_PX, false)
+	return best
+
+
+## The band_key of the banner nearest screen point `px` within `radius_px`, of the human's own bands (`own`) or the others';
+## -1 when none.
+func _banner_at(px: Vector2, radius_px: float, own: bool) -> int:
+	var best := -1
+	var best_d := radius_px
+	for k: int in view.banner_keys():
+		if (k / 100000 == human) != own:
+			continue
+		var at := view.banner_node(k).global_position
+		if camera.camera.is_position_behind(at):
+			continue
+		var d := camera.camera.unproject_position(at).distance_to(px)
+		if d <= best_d:
+			best = k
+			best_d = d
 	return best
 
 
@@ -841,7 +886,10 @@ func select_slot(slot: int) -> void:
 	if g is String:
 		select_group(g)
 	else:
-		select_units(slot_ids(slot))
+		var ids := slot_ids(slot)
+		if ids.is_empty():
+			return # every man of the group is dead: keep the selection, a second press does not recentre either
+		select_units(ids)
 	selected_slot = slot
 	var now := Time.get_ticks_msec()
 	if slot == _slot_press and now - _slot_press_ms <= DOUBLE_PRESS_MS and not selection.is_empty():
@@ -863,6 +911,12 @@ func pick_band(screen_pos: Vector2, radius_px: float) -> Array[int]:
 		if d <= best_d:
 			best = u.id
 			best_d = d
+	if best < 0 and not deploying:
+		var k := _banner_at(screen_pos, BANNER_PICK_PX, true) # no man under the click: the banner above his regiment
+		for u in _own_units():
+			if k >= 0 and BattleSim.band_key(u) == k:
+				best = u.id
+				break
 	if best >= 0 and deploying and sim.units[best].on_wall:
 		return [best] # in deployment a wall unit is picked alone (its band holds the whole wall)
 	return sim.band_ids(human, best) if best >= 0 else ([] as Array[int])

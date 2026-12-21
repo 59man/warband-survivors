@@ -717,8 +717,9 @@ func test_a_dead_unit_drops_out_of_a_group():
 	T.eq(b.selection, [ids[1], ids[2]], "two left")
 	b.sim.units[ids[1]].dead = true
 	b.sim.units[ids[2]].dead = true
+	var before := b.selection.duplicate()
 	press(KEY_6)
-	T.eq(b.selection.size(), 0, "an empty group selects nothing")
+	T.eq(b.selection, before, "an all-dead group leaves the selection alone (BUG-48)")
 
 
 func test_an_unsaved_group_leaves_the_selection():
@@ -1186,6 +1187,42 @@ func test_banners_equal_the_living_bands() -> void:
 	b._slow_tick()
 	T.eq(b.view.banner_count(), living_bands(b).size(), "a band with no living unit has no banner")
 	T.ok(living_bands(b).size() < n, "the band was gone")
+
+
+## PLAY-14: a click on a banner (no man under it) picks its regiment; the drag preview lays one block per regiment.
+func test_banner_click_picks_its_band_and_drag_blocks_match_the_line() -> void:
+	var b := start_field(0.1)
+	b._slow_tick()
+	b.camera.camera.force_update_transform()
+	var own: Array[int] = []
+	for k: int in b.view.banner_keys():
+		if k / 100000 == b.human:
+			own.append(k)
+	T.ok(not own.is_empty(), "the human has banners")
+	var at := b.camera.camera.unproject_position(b.view.banner_node(own[0]).global_position)
+	var ids := b.pick_band(at + Vector2(0, -3), 1.0) # radius 1 px: no man is that close, the banner is 3 px away
+	T.ok(not ids.is_empty() and BattleSim.band_key(b.sim.units[ids[0]]) == own[0], "the banner picks its regiment")
+	press(KEY_1)
+	var a := b.sim.units[b.selection[0]].pos
+	var blocks := b.drag_blocks(a, a + Vector2(30, 0))
+	T.ok(not blocks.is_empty(), "a drag over a selection previews blocks")
+	var bands := { }
+	for id in b.selection:
+		bands[b.sim.units[id].band] = true
+	T.eq(blocks.size(), maxi(bands.size(), 1) if bands.size() > 1 else 1, "one block per regiment")
+
+
+## PLAY-15: the battle minimap bakes terrain and the river into its ground picture, once.
+func test_minimap_ground_shows_terrain_and_river() -> void:
+	var b := start("crossing")
+	b.hud._refresh_minimap()
+	var img: Image = b.hud._minimap._ground
+	T.ok(img != null and img.get_width() > 10, "the ground picture is set")
+	var colours := { }
+	for y in img.get_height():
+		for x in img.get_width():
+			colours[img.get_pixel(x, y)] = true
+	T.ok(colours.size() >= 3, "ground, river and more than one terrain colour (%d)" % colours.size())
 
 
 func test_selected_band_banner_is_gold_and_has_no_rings() -> void:

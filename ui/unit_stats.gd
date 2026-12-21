@@ -17,7 +17,8 @@ const ALPHA := 0.88 # the parchment lets the ground show a little
 const BOTTOM := 190 # the panel ends this far above the screen's bottom: clear of the command bar's plates and cards
 const LEFT := 8
 
-var _signature := ""
+static var _short_re: RegEx # compiled once
+var _signature := 0 # hash of the cards shown (0: none)
 var _keys: Array[String] = []
 var _captain_side := -1
 
@@ -211,7 +212,7 @@ func show_cards(troop: String, side: int, picked: int, captain_side: int, sim: B
 		_keys.append(c[0])
 	_captain_side = captain_side
 	visible = true
-	var sig := "%s" % [cards]
+	var sig := hash(cards) # the values, not their text (OPT-33)
 	if sig == _signature:
 		return
 	_signature = sig
@@ -224,7 +225,7 @@ func show_cards(troop: String, side: int, picked: int, captain_side: int, sim: B
 
 func hide_cards() -> void:
 	visible = false
-	_signature = ""
+	_signature = 0
 	_keys.clear()
 	_captain_side = -1
 
@@ -241,8 +242,9 @@ func captain_side() -> int:
 
 ## "75.0 m, min 4.0" as "75 m, min 4": the cards are narrow.
 static func _short(v: String) -> String:
-	var re := RegEx.create_from_string("(\\d)\\.0(?!\\d)")
-	return re.sub(v, "$1", true)
+	if _short_re == null:
+		_short_re = RegEx.create_from_string("(\\d)\\.0(?!\\d)")
+	return _short_re.sub(v, "$1", true)
 
 
 func _card(key: String, rs: Array, colour: Color) -> Control:

@@ -14,6 +14,9 @@ const EDGE_EPS := 0.001
 
 var camera := Camera3D.new()
 var pitch_deg := 55.0
+## Ground height at a sim point (BattleView.land_height_at); the camera looks at the land under its focus, not at sea level.
+## Unset (the campaign map, tests) = flat at 0.
+var height_at := Callable()
 ## How far the camera may zoom in and out. The battle keeps MIN_DISTANCE / MAX_DISTANCE; the campaign map (phase D Task 7)
 ## raises `max_distance` to frame a map hundreds of metres across (CameraRig cannot know the map's size).
 var min_distance := MIN_DISTANCE
@@ -45,9 +48,14 @@ func _ready() -> void:
 func _apply() -> void:
 	var p := deg_to_rad(pitch_deg)
 	var fwd := Vector2.UP.rotated(-yaw)
-	var target := Vector3(focus.x, 0, focus.y)
+	var target := Vector3(focus.x, target_height(), focus.y)
 	var offset := Vector3(-fwd.x * cos(p), sin(p), -fwd.y * cos(p)) * distance
 	camera.transform = Transform3D(Basis.looking_at(-offset, Vector3.UP), target + offset)
+
+
+## Height of the point the camera looks at.
+func target_height() -> float:
+	return float(height_at.call(focus)) if height_at.is_valid() else 0.0
 
 
 func pan(dir: Vector2, dt: float) -> void:

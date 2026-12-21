@@ -82,6 +82,8 @@ var trees: MultiMeshInstance3D
 ## The fog texture's image (one R8 texel per cell: 0 dark, 0.5 greyed, 1 clear); the test reads it.
 var fog_image: Image
 var fog_texture: ImageTexture
+static var _ground_palette: Array[Color] = []
+var _fog_bytes := PackedByteArray() # what fog_image holds, one byte per cell
 
 var _corner_h := PackedFloat32Array()
 var _cols := 0
@@ -101,6 +103,11 @@ var _figures := { } # id -> {node: Node3D (the figure, pin and shield: scaled up
 var _figure_view := Transform3D() # the camera the figures were last sized for
 var _camps_root: Node3D
 var _camp_nodes := { } # camp id -> Node3D
+var _town_nodes := { } # city index -> {sig, node}, see _diff_node
+var _army_cache := { } # army id -> {sig, node}
+var _camp_cache := { } # camp id -> {sig, node}
+var _camp_tent: CylinderMesh
+var _camp_mark: BoxMesh
 var _camp_mats: Array[ShaderMaterial] = [] # the camps' two fogged materials (dropped from the fog list on a new set)
 var _army_cells := { } # id -> Vector2i
 var _town_cells := { } # city index -> Vector2i
@@ -129,55 +136,82 @@ func build(g: MapGrid) -> void:
 func set_fog(seen: PackedByteArray, in_sight: PackedByteArray) -> void:
 	if grid == null:
 		return
-	fog_image = Image.create_empty(grid.size.x, grid.size.y, false, Image.FORMAT_R8)
-	for y in grid.size.y:
-		for x in grid.size.x:
-			var i := y * grid.size.x + x
-			var v := 0.0
-			if i < in_sight.size() and in_sight[i] != 0:
-				v = 1.0
-			elif i < seen.size() and seen[i] != 0:
-				v = 0.5
-			fog_image.set_pixel(x, y, Color(v, 0.0, 0.0))
-	fog_texture = ImageTexture.create_from_image(fog_image)
-	_set_fog_on_all()
+	var bytes := PackedByteArray()
+	bytes.resize(grid.size.x * grid.size.y)
+	for i in bytes.size():
+		bytes[i] = 255 if i < in_sight.size() and in_sight[i] != 0 else (128 if i < seen.size() and seen[i] != 0 else 0)
+	if bytes == _fog_bytes: # nothing changed (a click, a selection): no new texture (OPT-19)
+		return
+	_fog_bytes = bytes
+	fog_image.set_data(grid.size.x, grid.size.y, false, Image.FORMAT_R8, bytes)
+	fog_texture.update(fog_image) # the same texture object, so no material is rebound
 
 
 ## Places the towns: {city: int, cell: Vector2i, size: String, colour: Color, name: String, style: String (the owner's
 ## town kit, GameData.town_style; "" or absent the Humans'; a neutral town and a ruin use the base kit)}. A city-kit piece scaled to
 ## the size, and a banner in the owner's colour. Replaces the earlier towns.
 func set_towns(towns: Array[Dictionary]) -> void:
-	_clear_node(_towns_root)
 	_town_cells.clear()
-	_towns_root = Node3D.new()
-	_towns_root.name = "Towns"
-	add_child(_towns_root)
-	if grid == null:
-		return
-	for t: Dictionary in towns:
-		var cell: Vector2i = t.cell
-		if not grid.inside(cell):
-			continue
-		var size := String(t.get("size", "town"))
-		var centre := grid.centre(cell)
-		var root := Node3D.new()
-		root.position = Vector3(centre.x, ground_height(cell), centre.y)
-		if bool(t.get("ruin", false)):
-			_add_ruin(root, cell, size) # a horde-burned town: charred timbers, no banner (phase 8 Part 3 Task 4)
-			_towns_root.add_child(root)
-			_town_cells[int(t.get("city", -1))] = cell
-			continue
-		var mesh := _city_mesh("keep" if size != "village" else "house", String(t.get("style", "")))
-		if mesh != null:
-			var mi := MeshInstance3D.new()
-			mi.mesh = mesh
-			mi.material_override = _town_material() # the kit's colours are vertex colours; a bare mesh drew white
-			mi.scale = Vector3.ONE * _fit_scale(mesh, float(TOWN_HEIGHT.get(size, 17.0)))
-			root.add_child(mi)
-		var colour: Color = t.get("colour", Color.GRAY)
-		root.add_child(_banner(colour, float(BANNER_HEIGHT.get(size, 22.0)), float(BANNER_SIZE.get(size, 8.0))))
-		_towns_root.add_child(root)
-		_town_cells[int(t.get("city", -1))] = cell
+	if _towns_root == null:
+		_towns_root = Node3D.new()
+		_towns_root.name = "Towns"
+		add_child(_towns_root)
+	var keep := { }
+	if grid != null:
+		for t: Dictionary in towns:
+			var cell: Vector2i = t.cell
+			if not grid.inside(cell):
+				continue
+			var city := int(t.get("city", -1))
+			keep[city] = true
+			_town_cells[city] = cell
+			_diff_node(_town_nodes, city, t, _towns_root, _build_town)
+	_drop_missing(_town_nodes, keep)
+
+
+## One town's node: the keep and its banner, or a ruin.
+func _build_town(t: Dictionary) -> Node3D:
+	var cell: Vector2i = t.cell
+	var size := String(t.get("size", "town"))
+	var centre := grid.centre(cell)
+	var root := Node3D.new()
+	root.position = Vector3(centre.x, ground_height(cell), centre.y)
+	if bool(t.get("ruin", false)):
+		_add_ruin(root, cell, size) # a horde-burned town: charred timbers, no banner (phase 8 Part 3 Task 4)
+		return root
+	var mesh := _city_mesh("keep" if size != "village" else "house", String(t.get("style", "")))
+	if mesh != null:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = _town_material() # the kit's colours are vertex colours; a bare mesh drew white
+		mi.scale = Vector3.ONE * _fit_scale(mesh, float(TOWN_HEIGHT.get(size, 17.0)))
+		root.add_child(mi)
+	var colour: Color = t.get("colour", Color.GRAY)
+	root.add_child(_banner(colour, float(BANNER_HEIGHT.get(size, 22.0)), float(BANNER_SIZE.get(size, 8.0))))
+	return root
+
+
+## The diff the three setters share (OPT-20): an entry whose data is unchanged keeps its node, a changed one is rebuilt,
+## so selecting an army no longer rebuilds every keep, tent and figure on the map. `cache` is key -> {sig, node}.
+func _diff_node(cache: Dictionary, key: int, data: Dictionary, parent: Node3D, build: Callable) -> Node3D:
+	var sig := data.hash()
+	var old: Variant = cache.get(key)
+	if old != null and old.sig == sig:
+		return old.node
+	if old != null:
+		_clear_node(old.node)
+	var node: Node3D = build.call(data)
+	parent.add_child(node)
+	cache[key] = { sig = sig, node = node }
+	return node
+
+
+## Frees the cached nodes whose key is not in `keep`.
+func _drop_missing(cache: Dictionary, keep: Dictionary) -> void:
+	for key: int in cache.keys():
+		if not keep.has(key):
+			_clear_node(cache[key].node)
+			cache.erase(key)
 
 
 ## A burned town: a low scorched mound with a few charred, leaning timbers, so a ruin reads as a town that was (phase 8
@@ -212,51 +246,62 @@ func _add_ruin(root: Node3D, cell: Vector2i, size: String) -> void:
 ## a red mark above the shield)}. One figure (the hero's model) with a banner
 ## pin and a men shield, the count as a label when it is more than one. Replaces the earlier armies.
 func set_armies(armies: Array[Dictionary]) -> void:
-	_clear_node(_armies_root)
-	_army_nodes.clear()
-	_figures.clear()
-	_figure_view = Transform3D()
 	_army_cells.clear()
-	_armies_root = Node3D.new()
-	_armies_root.name = "Armies"
-	add_child(_armies_root)
-	if grid == null:
-		return
-	for a: Dictionary in armies:
-		var cell: Vector2i = a.cell
-		if not grid.inside(cell):
-			continue
-		var id := int(a.get("id", -1))
-		var centre := grid.centre(cell)
-		var root := Node3D.new()
-		root.position = Vector3(centre.x, ground_height(cell), centre.y)
-		var fig := Node3D.new() # figure, pin and shield: scaled up together when the camera is far
-		fig.name = "Figure"
-		root.add_child(fig)
-		var mesh := _unit_mesh(String(a.get("model", "")))
-		var height := PIN_HEIGHT
-		if mesh != null:
-			var mi := MeshInstance3D.new()
-			mi.mesh = mesh
-			mi.scale = Vector3.ONE * FIGURE_SCALE
-			mi.rotation.y = _cell_rng(cell).randf() * TAU
-			fig.add_child(mi)
-			height = mesh.get_aabb().size.y * FIGURE_SCALE
-		_figures[id] = { node = fig, height = height }
-		if bool(a.get("camp", false)):
-			_add_army_camp(root, cell) # an encamped horde: tents and a totem round its army (phase 8 Part 3 Task 4)
-		var colour: Color = a.get("colour", Color.GRAY)
-		var pin := _banner(colour.lightened(0.15) if a.get("selected", false) else colour, PIN_HEIGHT, PIN_SIZE)
-		fig.add_child(pin)
-		if int(a.get("men", 0)) > 0:
-			root.add_child(_men_shield(String(a.get("men_text", str(int(a.men))))))
-		if int(a.get("wounded", 0)) > 0:
-			root.add_child(_wound_mark(int(a.wounded)))
-		if int(a.get("count", 0)) > 1:
-			root.add_child(_count_label(int(a.count)))
-		_armies_root.add_child(root)
-		_army_nodes[id] = root
-		_army_cells[id] = cell
+	if _armies_root == null:
+		_armies_root = Node3D.new()
+		_armies_root.name = "Armies"
+		add_child(_armies_root)
+	var keep := { }
+	if grid != null:
+		for a: Dictionary in armies:
+			var cell: Vector2i = a.cell
+			if not grid.inside(cell):
+				continue
+			var id := int(a.get("id", -1))
+			keep[id] = true
+			_army_cells[id] = cell
+			_army_nodes[id] = _diff_node(_army_cache, id, a, _armies_root, _build_army)
+	_drop_missing(_army_cache, keep)
+	for id: int in _army_nodes.keys():
+		if not keep.has(id):
+			_army_nodes.erase(id)
+			_figures.erase(id)
+	_figure_view = Transform3D() # a new army is sized at the next update_figures, camera still or not
+	update_figures()
+
+
+## One army's node: figure, banner pin, men shield, count and wound marks. Registers its `_figures` entry.
+func _build_army(a: Dictionary) -> Node3D:
+	var cell: Vector2i = a.cell
+	var id := int(a.get("id", -1))
+	var centre := grid.centre(cell)
+	var root := Node3D.new()
+	root.position = Vector3(centre.x, ground_height(cell), centre.y)
+	var fig := Node3D.new() # figure, pin and shield: scaled up together when the camera is far
+	fig.name = "Figure"
+	root.add_child(fig)
+	var mesh := _unit_mesh(String(a.get("model", "")))
+	var height := PIN_HEIGHT
+	if mesh != null:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.scale = Vector3.ONE * FIGURE_SCALE
+		mi.rotation.y = _cell_rng(cell).randf() * TAU
+		fig.add_child(mi)
+		height = mesh.get_aabb().size.y * FIGURE_SCALE
+	_figures[id] = { node = fig, height = height }
+	if bool(a.get("camp", false)):
+		_add_army_camp(root, cell) # an encamped horde: tents and a totem round its army (phase 8 Part 3 Task 4)
+	var colour: Color = a.get("colour", Color.GRAY)
+	var pin := _banner(colour.lightened(0.15) if a.get("selected", false) else colour, PIN_HEIGHT, PIN_SIZE)
+	fig.add_child(pin)
+	if int(a.get("men", 0)) > 0:
+		root.add_child(_men_shield(String(a.get("men_text", str(int(a.men))))))
+	if int(a.get("wounded", 0)) > 0:
+		root.add_child(_wound_mark(int(a.wounded)))
+	if int(a.get("count", 0)) > 1:
+		root.add_child(_count_label(int(a.count)))
+	return root
 
 
 ## An encamped horde army: a ring of hide tents round it and a totem pole with a bone skull, so a camp reads beside the
@@ -308,58 +353,66 @@ func _add_army_camp(root: Node3D, cell: Vector2i) -> void:
 ## (`CampaignData.CAMP_COLOUR`); the tents read the map fog like every prop, so a camp on land never seen is not drawn.
 ## Replaces the earlier camps.
 func set_camps(camps: Array[Dictionary]) -> void:
-	_clear_node(_camps_root)
-	_camp_nodes.clear()
-	_camps_root = Node3D.new()
-	_camps_root.name = "Camps"
-	add_child(_camps_root)
-	if grid == null:
-		return
-	var tent := CylinderMesh.new()
-	tent.top_radius = 0.0
-	tent.bottom_radius = 1.6
-	tent.height = 2.6
-	tent.radial_segments = 5
-	tent.rings = 1
-	var mark := BoxMesh.new()
-	mark.size = Vector3(0.9, 1.6, 0.9)
-	for m in _camp_mats:
-		_fog_materials.erase(m)
-	_camp_mats.clear()
-	var tent_mat := _matte(CAMP_TENT) as ShaderMaterial
-	var mark_mat := _matte(CAMP_MARK) as ShaderMaterial
-	_camp_mats.append_array([tent_mat, mark_mat])
-	_apply_fog(tent_mat)
-	_apply_fog(mark_mat)
-	for c: Dictionary in camps:
-		var cell: Vector2i = c.cell
-		if not grid.inside(cell):
-			continue
-		var strength := clampi(int(c.get("strength", 0)), 0, 3)
-		var centre := grid.centre(cell)
-		var root := Node3D.new()
-		root.position = Vector3(centre.x, ground_height(cell), centre.y)
-		root.scale = Vector3.ONE * CAMP_SCALE
-		var rng := _cell_rng(cell)
-		var tents := 2 + strength
-		for i in tents:
-			var mi := MeshInstance3D.new()
-			mi.mesh = tent
-			var a := TAU * (float(i) + rng.randf() * 0.3) / float(tents)
-			mi.position = Vector3(cos(a) * 3.2, tent.height * 0.5, sin(a) * 3.2)
-			mi.material_override = tent_mat
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			root.add_child(mi)
-		for i in strength: # the strength marks: a row of red stakes by the banner
-			var mi := MeshInstance3D.new()
-			mi.mesh = mark
-			mi.position = Vector3((float(i) - (strength - 1) * 0.5) * 1.4, mark.size.y * 0.5, 1.4)
-			mi.material_override = mark_mat
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			root.add_child(mi)
-		root.add_child(_banner(CampaignData.CAMP_COLOUR, PIN_HEIGHT * 0.8 / CAMP_SCALE, PIN_SIZE / CAMP_SCALE))
-		_camps_root.add_child(root)
-		_camp_nodes[int(c.get("id", -1))] = root
+	if _camps_root == null:
+		_camps_root = Node3D.new()
+		_camps_root.name = "Camps"
+		add_child(_camps_root)
+	if _camp_tent == null: # one mesh and one material pair for every camp
+		_camp_tent = CylinderMesh.new()
+		_camp_tent.top_radius = 0.0
+		_camp_tent.bottom_radius = 1.6
+		_camp_tent.height = 2.6
+		_camp_tent.radial_segments = 5
+		_camp_tent.rings = 1
+		_camp_mark = BoxMesh.new()
+		_camp_mark.size = Vector3(0.9, 1.6, 0.9)
+		var tent_mat := _matte(CAMP_TENT) as ShaderMaterial
+		var mark_mat := _matte(CAMP_MARK) as ShaderMaterial
+		_camp_mats.append_array([tent_mat, mark_mat])
+		_apply_fog(tent_mat)
+		_apply_fog(mark_mat)
+	var keep := { }
+	if grid != null:
+		for c: Dictionary in camps:
+			var cell: Vector2i = c.cell
+			if not grid.inside(cell):
+				continue
+			var id := int(c.get("id", -1))
+			keep[id] = true
+			_camp_nodes[id] = _diff_node(_camp_cache, id, c, _camps_root, _build_camp)
+	_drop_missing(_camp_cache, keep)
+	for id: int in _camp_nodes.keys():
+		if not keep.has(id):
+			_camp_nodes.erase(id)
+
+
+## One camp's node: a ring of tents, the strength stakes and a grey banner.
+func _build_camp(c: Dictionary) -> Node3D:
+	var cell: Vector2i = c.cell
+	var strength := clampi(int(c.get("strength", 0)), 0, 3)
+	var centre := grid.centre(cell)
+	var root := Node3D.new()
+	root.position = Vector3(centre.x, ground_height(cell), centre.y)
+	root.scale = Vector3.ONE * CAMP_SCALE
+	var rng := _cell_rng(cell)
+	var tents := 2 + strength
+	for i in tents:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _camp_tent
+		var a := TAU * (float(i) + rng.randf() * 0.3) / float(tents)
+		mi.position = Vector3(cos(a) * 3.2, _camp_tent.height * 0.5, sin(a) * 3.2)
+		mi.material_override = _camp_mats[0]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+	for i in strength: # the strength marks: a row of red stakes by the banner
+		var mi := MeshInstance3D.new()
+		mi.mesh = _camp_mark
+		mi.position = Vector3((float(i) - (strength - 1) * 0.5) * 1.4, _camp_mark.size.y * 0.5, 1.4)
+		mi.material_override = _camp_mats[1]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(mi)
+	root.add_child(_banner(CampaignData.CAMP_COLOUR, PIN_HEIGHT * 0.8 / CAMP_SCALE, PIN_SIZE / CAMP_SCALE))
+	return root
 
 
 ## A ribbon along `cells`' centres: green up to `ends[0]`, red after, a mark at every end. Replaces the earlier path.
@@ -637,7 +690,10 @@ func _build_terrain() -> void:
 
 
 func _ground_colour(index: int) -> Color:
-	return GROUND_COLOURS.get(String(CampaignData.MAP_TERRAIN.keys()[index]), GROUND_COLOURS.plain)
+	if _ground_palette.is_empty(): # by ground id, built once (OPT-22)
+		for k in CampaignData.MAP_TERRAIN.keys():
+			_ground_palette.append(GROUND_COLOURS.get(String(k), GROUND_COLOURS.plain))
+	return _ground_palette[index]
 
 
 # --- trees ----------------------------------------------------------------------------------------------------------
@@ -889,8 +945,8 @@ func _build_crossings() -> void:
 	_crossing_root = Node3D.new()
 	_crossing_root.name = "Crossings"
 	add_child(_crossing_root)
-	var bridges := ArrayMesh.new()
-	var stones := ArrayMesh.new()
+	var bridges := { } # colour -> SurfaceTool: one surface and one material per colour, not per plank and pebble (OPT-21)
+	var stones := { }
 	for y in grid.size.y:
 		for x in grid.size.x:
 			var c := Vector2i(x, y)
@@ -898,19 +954,16 @@ func _build_crossings() -> void:
 				_add_bridge(bridges, c)
 			elif grid.has(c, MapGrid.FORD):
 				_add_stones(stones, c)
-	if bridges.get_surface_count() > 0:
-		var bm := MeshInstance3D.new()
-		bm.name = "Bridges"
-		bm.mesh = bridges
-		_crossing_root.add_child(bm)
-	if stones.get_surface_count() > 0:
-		var sm := MeshInstance3D.new()
-		sm.name = "FordStones"
-		sm.mesh = stones
-		_crossing_root.add_child(sm)
+	for part: Array in [["Bridges", bridges], ["FordStones", stones]]:
+		var mesh := _commit_surfaces(part[1])
+		if mesh.get_surface_count() > 0:
+			var mi := MeshInstance3D.new()
+			mi.name = part[0]
+			mi.mesh = mesh
+			_crossing_root.add_child(mi)
 
 
-func _add_bridge(out: ArrayMesh, c: Vector2i) -> void:
+func _add_bridge(out: Dictionary, c: Vector2i) -> void:
 	var s := CampaignData.MAP_CELL
 	var hit := _river_hit(grid.centre(c))
 	if hit.is_empty():
@@ -923,15 +976,15 @@ func _add_bridge(out: ArrayMesh, c: Vector2i) -> void:
 	var basis := Basis(Vector3.UP, atan2(across.x, across.y))
 	var deck := BoxMesh.new()
 	deck.size = Vector3(s * 0.7, 0.4, s * 1.9) # long axis local +z, turned to run across the river
-	_append_surface(out, deck, Transform3D(basis, at + Vector3(0.0, 0.4, 0.0)), _matte(PLANK_COLOUR))
+	_append_surface(out, deck, Transform3D(basis, at + Vector3(0.0, 0.4, 0.0)), PLANK_COLOUR)
 	var rail := BoxMesh.new()
 	rail.size = Vector3(0.25, 1.0, s * 1.9)
 	for side in [-1.0, 1.0]:
 		var off: Vector3 = Vector3(dir.x, 0.0, dir.y) * side * s * 0.35 # rails run along the deck, apart across the river
-		_append_surface(out, rail, Transform3D(basis, at + Vector3(0.0, 1.0, 0.0) + off), _matte(RAIL_COLOUR))
+		_append_surface(out, rail, Transform3D(basis, at + Vector3(0.0, 1.0, 0.0) + off), RAIL_COLOUR)
 
 
-func _add_stones(out: ArrayMesh, c: Vector2i) -> void:
+func _add_stones(out: Dictionary, c: Vector2i) -> void:
 	var rng := _cell_rng(c)
 	var centre := grid.centre(c)
 	var y := ground_height(c) + WATER_LIFT
@@ -949,15 +1002,25 @@ func _add_stones(out: ArrayMesh, c: Vector2i) -> void:
 				centre.y + rng.randf_range(-0.4, 0.4) * CampaignData.MAP_CELL,
 			),
 		)
-		_append_surface(out, stone, t, _matte(STONE_COLOUR))
+		_append_surface(out, stone, t, STONE_COLOUR)
 
 
-func _append_surface(out: ArrayMesh, src: Mesh, xform: Transform3D, mat: Material) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.append_from(src, 0, xform)
-	st.set_material(mat)
-	st.commit(out)
+func _append_surface(out: Dictionary, src: Mesh, xform: Transform3D, colour: Color) -> void:
+	if not out.has(colour):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		out[colour] = st
+	(out[colour] as SurfaceTool).append_from(src, 0, xform)
+
+
+## One surface per colour, each with a single fogged material.
+func _commit_surfaces(parts: Dictionary) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	for colour: Color in parts:
+		var st: SurfaceTool = parts[colour]
+		st.set_material(_matte(colour))
+		st.commit(mesh)
+	return mesh
 
 
 # --- atmosphere -----------------------------------------------------------------------------------------------------
@@ -1208,6 +1271,7 @@ func _count_label(count: int) -> Label3D:
 func _init_fog() -> void:
 	fog_image = Image.create_empty(grid.size.x, grid.size.y, false, Image.FORMAT_R8)
 	fog_image.fill(Color(1.0, 0.0, 0.0))
+	_fog_bytes = PackedByteArray() # unknown, the first set_fog always writes
 	fog_texture = ImageTexture.create_from_image(fog_image)
 	_set_fog_on_all()
 
@@ -1368,6 +1432,11 @@ func _clear() -> void:
 	_armies_root = null
 	_camps_root = null
 	_camp_nodes.clear()
+	_town_nodes.clear()
+	_army_cache.clear()
+	_camp_cache.clear()
+	_camp_tent = null
+	_camp_mats.clear()
 	_path_root = null
 	_reach_root = null
 	_water_root = null
@@ -1384,5 +1453,5 @@ func _clear() -> void:
 
 func _clear_node(n: Node3D) -> void:
 	if n != null and is_instance_valid(n):
-		remove_child(n)
+		n.get_parent().remove_child(n)
 		n.queue_free()
