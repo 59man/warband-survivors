@@ -209,6 +209,8 @@ func test_hover_action() -> void:
 	T.eq(m.hover_action(Vector2(-50, -50)), "", "off the map nothing")
 	m.select_army(a0.id)
 	T.eq(m.hover_action(_local(m, foe_cell)), "attack", "a seen foe army: attack")
+	m.hover_at(_local(m, foe_cell)) # PLAY-16: hovering a foe army keeps the path and cost preview
+	T.ok(not m.path_points().is_empty(), "the way to a foe army is drawn")
 	T.eq(m.hover_action(_local(m, land)), "march", "land: march")
 	T.eq(m.hover_action(_local(m, a0.cell)), "select", "the selected army's own cell: select")
 	var foe_city := -1
