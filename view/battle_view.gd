@@ -156,7 +156,7 @@ var _banner_frame: ImageTexture
 var _marker_mesh: ArrayMesh
 var _tree_mesh: ArrayMesh
 var _reed_mesh: CylinderMesh
-static var _ground_noise: ImageTexture # made once per run, shared by every battle (OPT-26)
+var _ground_noise: ImageTexture # made once per run, shared by every battle (OPT-26)
 
 
 ## The colour side `side` is drawn in (grey for a side it has none for).
@@ -1136,18 +1136,18 @@ func _get_ground_noise() -> ImageTexture:
 			n.seed = 7 + i * 101 # fixed: the ground looks the same in every battle
 			n.frequency = [0.012, 0.03, 0.09][i]
 			channels.append(n.get_seamless_image(NOISE_SIZE, NOISE_SIZE))
-		var img := Image.create(NOISE_SIZE, NOISE_SIZE, true, Image.FORMAT_RGB8)
-		for y in NOISE_SIZE:
-			for x in NOISE_SIZE:
-				img.set_pixel(
-					x,
-					y,
-					Color(
-						channels[0].get_pixel(x, y).r,
-						channels[1].get_pixel(x, y).r,
-						channels[2].get_pixel(x, y).r,
-					),
-				)
+		# Interleaved from the channels' bytes: the same texels as 65k get_pixel / set_pixel calls, a fraction of the time.
+		var bytes := PackedByteArray()
+		bytes.resize(NOISE_SIZE * NOISE_SIZE * 3)
+		var datas: Array[PackedByteArray] = []
+		for ch in channels:
+			ch.convert(Image.FORMAT_L8)
+			datas.append(ch.get_data())
+		for i in NOISE_SIZE * NOISE_SIZE:
+			bytes[i * 3] = datas[0][i]
+			bytes[i * 3 + 1] = datas[1][i]
+			bytes[i * 3 + 2] = datas[2][i]
+		var img := Image.create_from_data(NOISE_SIZE, NOISE_SIZE, false, Image.FORMAT_RGB8, bytes)
 		img.generate_mipmaps()
 		_ground_noise = ImageTexture.create_from_image(img)
 	return _ground_noise

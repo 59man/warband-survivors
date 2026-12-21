@@ -715,8 +715,9 @@ func test_a_dead_unit_drops_out_of_a_group():
 	T.eq(b.selection, [ids[1], ids[2]], "two left")
 	b.sim.units[ids[1]].dead = true
 	b.sim.units[ids[2]].dead = true
+	var before := b.selection.duplicate()
 	press(KEY_6)
-	T.eq(b.selection.size(), 0, "an empty group selects nothing")
+	T.eq(b.selection, before, "an all-dead group leaves the selection alone (BUG-48)")
 
 
 func test_an_unsaved_group_leaves_the_selection():

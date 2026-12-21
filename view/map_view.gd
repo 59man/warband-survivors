@@ -945,8 +945,8 @@ func _build_crossings() -> void:
 	_crossing_root = Node3D.new()
 	_crossing_root.name = "Crossings"
 	add_child(_crossing_root)
-	var bridges := ArrayMesh.new()
-	var stones := ArrayMesh.new()
+	var bridges := { } # colour -> SurfaceTool: one surface and one material per colour, not per plank and pebble (OPT-21)
+	var stones := { }
 	for y in grid.size.y:
 		for x in grid.size.x:
 			var c := Vector2i(x, y)
@@ -954,19 +954,16 @@ func _build_crossings() -> void:
 				_add_bridge(bridges, c)
 			elif grid.has(c, MapGrid.FORD):
 				_add_stones(stones, c)
-	if bridges.get_surface_count() > 0:
-		var bm := MeshInstance3D.new()
-		bm.name = "Bridges"
-		bm.mesh = bridges
-		_crossing_root.add_child(bm)
-	if stones.get_surface_count() > 0:
-		var sm := MeshInstance3D.new()
-		sm.name = "FordStones"
-		sm.mesh = stones
-		_crossing_root.add_child(sm)
+	for part: Array in [["Bridges", bridges], ["FordStones", stones]]:
+		var mesh := _commit_surfaces(part[1])
+		if mesh.get_surface_count() > 0:
+			var mi := MeshInstance3D.new()
+			mi.name = part[0]
+			mi.mesh = mesh
+			_crossing_root.add_child(mi)
 
 
-func _add_bridge(out: ArrayMesh, c: Vector2i) -> void:
+func _add_bridge(out: Dictionary, c: Vector2i) -> void:
 	var s := CampaignData.MAP_CELL
 	var hit := _river_hit(grid.centre(c))
 	if hit.is_empty():
@@ -979,15 +976,15 @@ func _add_bridge(out: ArrayMesh, c: Vector2i) -> void:
 	var basis := Basis(Vector3.UP, atan2(across.x, across.y))
 	var deck := BoxMesh.new()
 	deck.size = Vector3(s * 0.7, 0.4, s * 1.9) # long axis local +z, turned to run across the river
-	_append_surface(out, deck, Transform3D(basis, at + Vector3(0.0, 0.4, 0.0)), _matte(PLANK_COLOUR))
+	_append_surface(out, deck, Transform3D(basis, at + Vector3(0.0, 0.4, 0.0)), PLANK_COLOUR)
 	var rail := BoxMesh.new()
 	rail.size = Vector3(0.25, 1.0, s * 1.9)
 	for side in [-1.0, 1.0]:
 		var off: Vector3 = Vector3(dir.x, 0.0, dir.y) * side * s * 0.35 # rails run along the deck, apart across the river
-		_append_surface(out, rail, Transform3D(basis, at + Vector3(0.0, 1.0, 0.0) + off), _matte(RAIL_COLOUR))
+		_append_surface(out, rail, Transform3D(basis, at + Vector3(0.0, 1.0, 0.0) + off), RAIL_COLOUR)
 
 
-func _add_stones(out: ArrayMesh, c: Vector2i) -> void:
+func _add_stones(out: Dictionary, c: Vector2i) -> void:
 	var rng := _cell_rng(c)
 	var centre := grid.centre(c)
 	var y := ground_height(c) + WATER_LIFT
@@ -1005,15 +1002,25 @@ func _add_stones(out: ArrayMesh, c: Vector2i) -> void:
 				centre.y + rng.randf_range(-0.4, 0.4) * CampaignData.MAP_CELL,
 			),
 		)
-		_append_surface(out, stone, t, _matte(STONE_COLOUR))
+		_append_surface(out, stone, t, STONE_COLOUR)
 
 
-func _append_surface(out: ArrayMesh, src: Mesh, xform: Transform3D, mat: Material) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.append_from(src, 0, xform)
-	st.set_material(mat)
-	st.commit(out)
+func _append_surface(out: Dictionary, src: Mesh, xform: Transform3D, colour: Color) -> void:
+	if not out.has(colour):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		out[colour] = st
+	(out[colour] as SurfaceTool).append_from(src, 0, xform)
+
+
+## One surface per colour, each with a single fogged material.
+func _commit_surfaces(parts: Dictionary) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	for colour: Color in parts:
+		var st: SurfaceTool = parts[colour]
+		st.set_material(_matte(colour))
+		st.commit(mesh)
+	return mesh
 
 
 # --- atmosphere -----------------------------------------------------------------------------------------------------

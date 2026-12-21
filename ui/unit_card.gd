@@ -28,6 +28,8 @@ const TAB_FONT := 18
 ## its block's ink icon. (Button already has an `icon`.)
 var kind := "":
 	set(v):
+		if v == kind:
+			return
 		kind = v
 		portrait = portrait_of(v)
 		queue_redraw()
@@ -44,6 +46,8 @@ var selected := false:
 ## The control-group number (1-9) of a command bar card, in a dark tab top left; 0 (the default) shows no tab.
 var group_number := 0:
 	set(v):
+		if v == group_number:
+			return
 		group_number = v
 		if _tab != null:
 			_tab.text = str(v) if v > 0 else ""
@@ -181,8 +185,7 @@ func set_regiment(n_men: int, n_full: int, morale_share: float, st: int) -> void
 	count = n_men
 	strength = clampf(float(n_men) / maxf(n_full, 1.0), 0.0, 1.0)
 	_count.text = str(n_men) if small else "%d/%d" % [n_men, n_full]
-	_layout()
-	queue_redraw()
+	_layout() # ends with queue_redraw
 
 
 func morale_share() -> float:
@@ -201,8 +204,7 @@ func set_loss(n: int) -> void:
 	_loss.visible = n >= 0
 	_loss.text = "-%d" % n if n > 0 else "" # no line for a troop that lost none
 	_loss.add_theme_color_override("font_color", UiTheme.BLOOD if n > 0 else UiTheme.INK_DIM)
-	_layout()
-	queue_redraw()
+	_layout() # ends with queue_redraw
 
 
 ## Shows a coin and the price `n` under the bar (`ok` false: in blood red, it cannot be paid); a negative `n` hides it.
@@ -228,8 +230,7 @@ func set_price(n: int, ok := true, bones := -1) -> void:
 	_bone.visible = _boned
 	_bone.text = str(bones) if _boned else ""
 	_bone.add_theme_color_override("font_color", UiTheme.INK if ok else UiTheme.BLOOD)
-	_layout()
-	queue_redraw()
+	_layout() # ends with queue_redraw
 
 
 const REG_FONT := 18

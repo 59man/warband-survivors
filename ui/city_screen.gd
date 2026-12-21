@@ -1391,8 +1391,13 @@ func _update_panel() -> void:
 	for r: Dictionary in army_regs:
 		_set_troop_card(_army_cards[r.id], r, true, false)
 		_update_merge(r, army_regs)
+	var by_id := { } # regiment id -> regiment, once for all the plates (OPT-36)
+	for r: Dictionary in ct.garrison_regiments:
+		by_id[r.id] = r
+	for r: Dictionary in army_regs:
+		by_id[r.id] = r
 	for id: String in _promote:
-		var reg := _regiment(int(id.get_slice(">", 0)))
+		var reg: Dictionary = by_id.get(int(id.get_slice(">", 0)), { })
 		var key: String = reg.key
 		var to := id.get_slice(">", 1)
 		var n: int = reg.men

@@ -105,6 +105,7 @@ var _bar: XpBar
 var _xp: Label
 var _effect: Label
 var _skills: HFlowContainer
+var _skills_sig := 0
 var _wound: Label
 var _traits: Label
 var _slots: HBoxContainer
@@ -405,9 +406,6 @@ func _refresh() -> void:
 
 
 func _fill_skills(rec: Dictionary) -> void:
-	for ch in _skills.get_children():
-		_skills.remove_child(ch)
-		ch.queue_free()
 	var kinds: Array[String] = []
 	var tooltips: Array[String] = []
 	for key: String in rec.get("skills", []):
@@ -422,6 +420,13 @@ func _fill_skills(rec: Dictionary) -> void:
 		shown.append(ability)
 		kinds.append(String(GameData.ABILITIES[ability].icon))
 		tooltips.append("%s: %s" % [GameData.ABILITIES[ability].name, GameData.ABILITIES[ability].desc])
+	var sig := hash([kinds, tooltips])
+	if sig == _skills_sig: # the same skills and abilities keep their icons (OPT-35)
+		return
+	_skills_sig = sig
+	for ch in _skills.get_children():
+		_skills.remove_child(ch)
+		ch.queue_free()
 	for i in kinds.size():
 		var sym := Ink.Symbol.new(kinds[i], Ink.INK, ICON)
 		sym.tooltip_text = tooltips[i]

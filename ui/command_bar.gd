@@ -293,8 +293,9 @@ func refresh(cards: Array[Dictionary], waiting: Array[Dictionary] = [], can_move
 		bottom = maxf(bottom, wy + SMALL_H)
 	for i in range(n_wait, _waits.size()):
 		_waits[i].visible = false
-	_deck.custom_minimum_size = Vector2(0, bottom)
-	_deck.queue_redraw()
+	if not is_equal_approx(_deck.custom_minimum_size.y, bottom): # the deck draws its own height only
+		_deck.custom_minimum_size = Vector2(0, bottom)
+		_deck.queue_redraw()
 
 
 func _reg_card(i: int) -> UnitCard:

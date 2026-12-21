@@ -57,6 +57,7 @@ var _meshes := { } # key to Array[Mesh]: the looks of that troop (empty when the
 var _slots := { } # unit id to Slot
 var _free: Array[MeshInstance3D] = []
 var _rings := { } # unit id to ring MeshInstance3D, only for selected living units
+var _ring_pool: Array[MeshInstance3D] = [] # hidden rings waiting for the next selection
 var _ring_mesh: TorusMesh
 var _ring_material: StandardMaterial3D
 ## Ground point (Vector2, sim plane) -> height in metres. BattleView sets it to its terrain shape; flat by default.
@@ -130,7 +131,8 @@ func sync(units: Array[SimUnit], blend: float, dt: float, sim_time: float) -> vo
 			if s == null or s.dying >= 0.0 or not _selected.has(id):
 				_gone.append(id)
 		for id in _gone:
-			_rings[id].free()
+			_rings[id].visible = false
+			_ring_pool.append(_rings[id]) # selection toggling reuses rings (OPT-25)
 			_rings.erase(id)
 		_gone.clear()
 	for id: int in _selected: # rings of selected living units appear and follow
@@ -138,11 +140,16 @@ func sync(units: Array[SimUnit], blend: float, dt: float, sim_time: float) -> vo
 		if s == null or s.dying >= 0.0:
 			continue
 		if not _rings.has(id):
-			var ring := MeshInstance3D.new()
-			ring.mesh = _get_ring_mesh()
+			var ring: MeshInstance3D
+			if _ring_pool.is_empty():
+				ring = MeshInstance3D.new()
+				ring.mesh = _get_ring_mesh()
+				ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				add_child(ring)
+			else:
+				ring = _ring_pool.pop_back()
+				ring.visible = true
 			ring.scale = Vector3(s.radius * 1.4, 1.0, s.radius * 1.4)
-			ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			add_child(ring)
 			_rings[id] = ring
 		var at: Vector3 = s.node.position
 		_rings[id].position = Vector3(at.x, at.y + 0.03, at.z)
