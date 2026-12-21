@@ -197,3 +197,35 @@ func test_volumes_on_buses() -> void:
 	T.ok(AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")), "zero mutes the bus")
 	Settings.reset_display()
 	Settings.apply_audio()
+
+
+## Audit PLAY-05: every event kind of the sim that has a sound is played from the camera's reach, once per CALL_GAP.
+func test_event_clips_exist_and_play_once_per_gap() -> void:
+	for k in ["charge", "rout_horn", "rally_horn", "spell", "heal", "raise", "war_cry", "death", "crumble", "wind", "menu_music", "campaign_music"]:
+		T.ok(ResourceLoader.exists("res://assets/sounds/%s.ogg" % k), k + " is in assets/sounds")
+	var sim := _sim_with_targets([1.0])
+	var a := BattleAudio.new()
+	var rig := CameraRig.new()
+	tree.root.add_child(rig)
+	tree.root.add_child(a)
+	a.setup(rig)
+	rig.focus = sim.units[0].pos
+	a.play_events([{ kind = "rout", id = 0 }] as Array[Dictionary], sim)
+	T.ok(a._call.playing, "a rout sounds the rout horn")
+	T.eq(a._last.size(), 1, "one clip noted")
+	a.play_events([{ kind = "rally", id = 0 }] as Array[Dictionary], sim)
+	T.ok(a._last.has("rally_horn"), "a rally has its own horn")
+	var t: float = a._last.rout_horn
+	a._clock += 0.5
+	a.play_events([{ kind = "rout", id = 0 }] as Array[Dictionary], sim)
+	T.eq(a._last.rout_horn, t, "a second rout inside the gap is silent")
+	a.play_events([{ kind = "spell", spell = "mend", at = sim.units[0].pos }] as Array[Dictionary], sim)
+	a.play_events([{ kind = "raise", id = 0, at = sim.units[0].pos }] as Array[Dictionary], sim)
+	T.ok(a._last.has("heal") and a._last.has("raise"), "a mend is the heal chime, raise sounds too")
+	sim.units[0].pos += Vector2(500, 0)
+	a._clock += 10.0
+	a.play_events([{ kind = "death", id = 0 }] as Array[Dictionary], sim)
+	T.ok(not a._last.has("death"), "a death out of hearing is silent")
+	a.free()
+	rig.free()
+	await tree.create_timer(0.2).timeout

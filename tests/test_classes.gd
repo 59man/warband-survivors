@@ -13,13 +13,15 @@ extends RefCounted
 ## Phase E Task 3 (rigid melee: men in ranks strike from their slots, only the front ranks; a Charge attacks the nearest
 ## band in ranks) moved three on purpose; they were skirmish 2160148354, last_stand 2320565347, mirror 2264181111.
 ## Phase E Task 4 (charge impact by speed) moved mirror on purpose; it was 139101345.
+## Audit PLAY-07 (arrow ammunition, shots spoiled by allies round the target, riding away) moved skirmish, last_stand, mirror and defence on purpose;
+## they were skirmish 1503574147, last_stand 424132138, mirror 3755329911, defence 2870118630.
 const HASHES := {
-	skirmish = 1503574147,
-	last_stand = 424132138,
-	mirror = 3755329911,
+	skirmish = 1888619441,
+	last_stand = 1486526955,
+	mirror = 3261893378,
 	field = 3612095543,
 	siege = 3782221037,
-	defence = 2870118630,
+	defence = 3528188392,
 	crossing = 2844477419,
 }
 

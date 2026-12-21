@@ -31,6 +31,8 @@ var mage := false # spell != "", cached for the per-step loops
 var summoned := false # called by a summon spell (GameData.UNITS summoned): no loss, no survivor, not fighting for the end of a battle
 var summoner := -1 # a summoned troop: its caster's id
 var called := 0 # a summoner: its summoned troops alive or on their way (max_alive counts these)
+var ammo := -1 # a shooter's shots left (GameData.UNITS ammo; BattleSim._hit counts it down); -1 = no limit; at 0 its reach shrinks to min_reach and it fights as a weak melee man
+var kite := 0.0 # a mounted shooter: under Charge it rides away from a foe closer than this x its reach (GameData.UNITS kite; BattleSim._update)
 var casts_left := -1 # a summoner with `uses`: casts left this battle; -1 = no limit
 var martyr := false # a Zealot-line troop: an ember_mend heal takes its share from it (GameData.SPELLS sacrifice)
 var no_climb := false # a giant (GameData.UNITS no_climb): never climbs a ladder, stands on a wall-top or uses a stair door (audit BUG-22)
@@ -110,6 +112,8 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.dmg = GameData.dmg_of(d)
 	u.reach = d.reach
 	u.min_reach = d.get("min_reach", 0.0)
+	u.ammo = d.get("ammo", -1)
+	u.kite = d.get("kite", 0.0)
 	u.melee_dmg = GameData.dmg_of(d, "melee_dmg")
 	u.attack_time = d.attack_time
 	u.speed = d.speed

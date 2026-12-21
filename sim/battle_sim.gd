@@ -418,6 +418,8 @@ func spawn(key: String, side: int, pos: Vector2, band := -1) -> SimUnit:
 		)
 		u.pos = p
 		u.slot = p
+	if side == defender: # a siege's defenders are stocked (PLAY-07)
+		u.ammo = -1
 	u.terrain = terrain_at(u.pos)
 	if not u.structure:
 		u.mods = GameData.TERRAIN.get(u.terrain, { })
@@ -1501,6 +1503,11 @@ func _update(u: SimUnit) -> void:
 			and (u.mode == Mode.FREE or (u.mode == Mode.FORMATION and not u.ranged and u.rank < 0))
 		):
 			vel = u.pos.direction_to(t.pos if via == Vector2.INF else via) * speed
+		if ( # a mounted shooter whose foe is inside half its reach rides away from him, shooting as it goes (PLAY-07)
+			u.kite > 0.0 and dist < rch * u.kite and u.mode != Mode.HERO and not u.routed
+			and sides[u.side].bands[u.band].order == Order.CHARGE
+		):
+			vel = u.pos.direction_to(t.pos) * -speed # ponytail: pinned at the arena edge it just stands; no flee-path search
 		var slack := GameData.SLOT_SLACK if u.rank >= 0 and not u.ranged else 0.0 # a man in ranks strikes from his slot
 		if u.cooldown <= 0.0 and dist <= rch + t.radius + slack and not u.mage:
 			if not u.ranged or can_shoot(u, t):
@@ -1620,6 +1627,8 @@ func _set_mods(u: SimUnit) -> void:
 		sp *= GameData.SHAPES[u.shape].get("speed", 1.0)
 	_speed[u.id] = sp * u.fx_speed
 	_reach[u.id] = u.reach * (m.get("range", 1.0) if u.ranged else 1.0) * u.fx_reach
+	if u.ammo == 0: # out of arrows: only the blow of a man at min_reach is left (PLAY-07)
+		_reach[u.id] = u.min_reach
 
 
 ## A shot is ready but its line is blocked by a wall: aim at the nearest enemy it can shoot instead (fires next step), or,
@@ -1660,6 +1669,16 @@ func hits_melee(u: SimUnit, t: SimUnit) -> bool:
 	)
 
 
+## The share of a shot of `u` at `t` lost to allies of `u` standing round `t` (GameData.FRIENDLY_FIRE): firing into a melee.
+func _friendly_fire(u: SimUnit, t: SimUnit) -> float:
+	var ff := GameData.FRIENDLY_FIRE
+	var n := 0
+	for i in _ids_near(t.pos, ff.radius):
+		if _side[i] == u.side and i != u.id:
+			n += 1
+	return minf(n * ff.per_man, ff.max) * (ff.arc if u.arc else 1.0)
+
+
 ## One blow or shot of `u` at `t`. A melee blow of a troop with `cleave` also sweeps up to cleave - 1 foes beside the
 ## target (_cleaved; `swept`: one of those, after the blow, so its charge bonus lands on the target only).
 func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
@@ -1672,6 +1691,12 @@ func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
 	var dmg := Combat.damage(u, t, side, melee)
 	if u.ranged and not melee and over_wall(u, t):
 		dmg *= GameData.ARC_DMG
+	if u.ranged and not melee and not t.structure:
+		dmg *= 1.0 - _friendly_fire(u, t)
+		if u.ammo > 0:
+			u.ammo -= 1
+			if u.ammo == 0:
+				_reach[u.id] = u.min_reach
 	dmg += imp
 	if not swept:
 		u.blocked = false

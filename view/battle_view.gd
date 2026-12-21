@@ -171,6 +171,7 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 		renderer = UnitRenderer.new()
 	if renderer.get_parent() == null:
 		add_child(renderer)
+	renderer.set(&"multimesh", Settings.multimesh_units) # a stand-in renderer without the property ignores it
 	renderer.setup(side_colours)
 	renderer.set(&"ground_height", ground_height_at) # a stand-in renderer without the property ignores it
 	renderer.set(&"top_height", wall_top_height_at)

@@ -13,6 +13,8 @@ class_name GameData
 ## cleave = a melee blow also hits up to this many foes in all (the target first, then the nearest others in reach in front of the troop; BattleSim._hit). A cav troop with a reach of RANGED_REACH or more is a mounted shooter: it shoots as a shooter and rides as cavalry.
 ## undead = immune to fear (phase 8 Part 2, design Ruling 5; fear_immune); fear = the morale a second its band takes from each living foe band within FEAR_RADIUS of one of its men; raise = { radius, max }: men of either side that die within radius of one of its band's men rise as its side's raise_key troop (RAISE_DELAY, RAISE_CHANCE, at most max a battle a band).
 ## spell = a SPELLS key: the troop is a mage (cls "mage"; the Beasts' Horn-Caller is infantry with a horn) that casts it every attack_time instead of shooting (BattleSim._cast); its dmg is the spell's power (damage, or health for a heal), melee_dmg its dagger inside min_reach. batch = troops hired at once (default CampaignData.RECRUIT_BATCH).
+## ammo = a shooter's shots in a battle (absent = no limit; a siege's defenders have none); at 0 its reach is min_reach and it fights as a melee man (audit PLAY-07).
+## kite = a mounted shooter rides away from a foe closer than this x its reach while its band has Charge (BattleSim._update).
 ## Hero types (cls "hero", phase D Part 2): a faction's `heroes` list names them, the first its `hero`. Each adds `start`
 ## (an effect, the type's own strength: the same kinds the skills and items use, `Heroes.effect`) and `skill_weights`
 ## (skill key -> weight, what a level-up offers). `model` is the model it is drawn with until its own exists (Task 6);
@@ -261,6 +263,7 @@ const UNITS := {
 		dmg = 7.0,
 		reach = 50.0,
 		min_reach = 4.0, # inside it (plus the foe's radius) a hit is a melee hit for melee_dmg (0.4 x dmg)
+		ammo = 24, # shots in a battle (a siege's defenders have no limit); then it fights as a melee man
 		melee_dmg = 2.8,
 		arc = true,
 		attack_time = 3.3, # owner 2026-11-21: bows shoot slower (was 2.2)
@@ -284,6 +287,7 @@ const UNITS := {
 		dmg = 13.0,
 		reach = 75.0,
 		min_reach = 4.0, # inside it (plus the foe's radius) a hit is a melee hit for melee_dmg (0.4 x dmg)
+		ammo = 30, # shots in a battle (a siege's defenders have no limit); then it fights as a melee man
 		melee_dmg = 5.2,
 		arc = true,
 		attack_time = 3.0, # owner 2026-11-21: bows shoot slower (was 2.0)
@@ -387,6 +391,7 @@ const UNITS := {
 		dmg = 22.0,
 		reach = 60.0,
 		min_reach = 4.0,
+		ammo = 20, # shots in a battle (a siege's defenders have no limit); then it fights as a melee man
 		melee_dmg = 8.8,
 		arc = false, # flat: cannot shoot over a wall from the ground
 		attack_time = 4.5,
@@ -409,6 +414,7 @@ const UNITS := {
 		dmg = 15.0,
 		reach = 90.0,
 		min_reach = 4.0,
+		ammo = 30, # shots in a battle (a siege's defenders have no limit); then it fights as a melee man
 		melee_dmg = 6.0,
 		arc = true,
 		attack_time = 3.0,
@@ -519,6 +525,7 @@ const UNITS := {
 		dmg = 6.0,
 		reach = 60.0,
 		min_reach = 4.0, # inside it (plus the foe's radius) a hit is a melee hit for melee_dmg (0.4 x dmg)
+		ammo = 24, # shots in a battle (a siege's defenders have no limit); then it fights as a melee man
 		melee_dmg = 2.4,
 		attack_time = 3.0,
 		speed = 4.5,
@@ -571,6 +578,7 @@ const UNITS := {
 		dmg = 11.0,
 		reach = 75.0,
 		min_reach = 4.0,
+		ammo = 30, # shots in a battle (a siege's defenders have no limit); then it fights as a melee man
 		melee_dmg = 4.4,
 		arc = true,
 		attack_time = 3.0,
@@ -673,6 +681,7 @@ const UNITS := {
 		dmg = 18.0,
 		reach = 60.0,
 		min_reach = 4.0, # inside it (plus the foe's radius) a hit is a melee hit for melee_dmg
+		ammo = 20, # shots in a battle (a siege's defenders have no limit); then it fights as a melee man
 		melee_dmg = 7.2,
 		arc = false, # flat: cannot shoot over a wall from the ground
 		attack_time = 4.5,
@@ -699,6 +708,7 @@ const UNITS := {
 		dmg = 16.0,
 		reach = 90.0,
 		min_reach = 4.0,
+		ammo = 30, # shots in a battle (a siege's defenders have no limit); then it fights as a melee man
 		melee_dmg = 6.4,
 		arc = true,
 		attack_time = 3.0,
@@ -1068,6 +1078,8 @@ const UNITS := {
 		dmg = 12.0,
 		reach = 35.0, # javelins, flat (no arc): a mounted shooter
 		min_reach = 4.0,
+		ammo = 30, # shots in a battle (a siege's defenders have no limit); then it fights as a melee man
+		kite = 0.5, # under Charge it rides away from a foe inside half its reach
 		melee_dmg = 4.8,
 		attack_time = 2.5,
 		speed = 16.0,
@@ -1112,6 +1124,8 @@ const UNITS := {
 		dmg = 12.0,
 		reach = 65.0, # a mounted shooter
 		min_reach = 4.0,
+		ammo = 24, # shots in a battle (a siege's defenders have no limit); then it fights as a melee man
+		kite = 0.5, # under Charge it rides away from a foe inside half its reach
 		melee_dmg = 4.8,
 		arc = true,
 		attack_time = 3.0,
@@ -1282,6 +1296,7 @@ const UNITS := {
 		dmg = 8.0,
 		reach = 45.0, # a sling reaches less than any bow (Ruling 6)
 		min_reach = 4.0,
+		ammo = 36, # shots in a battle (a siege's defenders have no limit); then it fights as a melee man
 		melee_dmg = 3.2,
 		attack_time = 2.5,
 		speed = 9.0,
@@ -1304,6 +1319,7 @@ const UNITS := {
 		dmg = 20.0,
 		reach = 60.0, # flat
 		min_reach = 4.0,
+		ammo = 20, # shots in a battle (a siege's defenders have no limit); then it fights as a melee man
 		melee_dmg = 8.0,
 		attack_time = 4.5,
 		speed = 8.5,
@@ -1755,6 +1771,10 @@ const RANGED_REACH := 5.0
 ## A ranged shot may not cross a wall unless the shooter or its target stands on a wall-top, or the shooter has `arc`
 ## (a bow, shooting high: Hunter, Archer; not the Hexer's bolts). Arcing fire over a wall does this share of its damage.
 const ARC_DMG := 0.6
+
+## Firing into a melee (audit PLAY-07): allies of the shooter within `radius` of the target spoil the shot, each man
+## `per_man` of its damage up to `max`; an arcing shot (`arc`) loses `arc` x that, since it comes down from above.
+const FRIENDLY_FIRE := { radius = 2.5, per_man = 0.05, max = 0.4, arc = 0.5 }
 const SHIELD_RANGED_IN := 0.6 # arrows into the front of a unit with `shield` keep this share (a shield wall's 0.5 is better: they do not stack)
 ## A flat shooter whose line is walled off and that finds nothing it may shoot waits this many seconds before it
 ## searches again (the search costs a line test per enemy in reach: 1500 blocked Hexers cost 90 ms a step at 0.2 s,
