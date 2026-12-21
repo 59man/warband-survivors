@@ -87,10 +87,8 @@ func _ready() -> void:
 	col.add_theme_constant_override("separation", 10)
 	margin.add_child(col)
 	_heading = UiTheme.label(col, "Display", 34, UiTheme.TEXT)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.follow_focus = true
+	var scroll := FitScroll.new() # the rows scroll when a big interface size makes them taller than the screen
+	scroll.max_share = 0.7
 	col.add_child(scroll)
 	var pages := VBoxContainer.new()
 	pages.size_flags_horizontal = Control.SIZE_EXPAND_FILL

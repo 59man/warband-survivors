@@ -285,10 +285,8 @@ func build_ui() -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	margin.add_child(col)
-	var scroll := ScrollContainer.new() # the two sides scroll when a big interface size makes them taller than the screen
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.follow_focus = true
+	var scroll := FitScroll.new() # the two sides scroll when a big interface size makes them taller than the screen
+	scroll.max_share = 0.72
 	col.add_child(scroll)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
