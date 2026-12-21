@@ -2,8 +2,9 @@ class_name CampaignData
 ## Every campaign number: buildings, economy, the fixed map, the start, the computer's turn, the save version.
 ## All values are proposals, tuned by the owner playing.
 
-## Raise when the save format changes. Saves from SAVE_OLDEST on still load (a field added since gets its default in
-## CampaignState.from_dict); older ones are refused with a plain message.
+## Raise when the save format changes. Only saves from SAVE_LOADABLE on load (a field added since gets its default in
+## CampaignState.from_dict); every older one is refused with a plain message (SaveGame, BUG-54). SAVE_OLDEST is the oldest
+## shape from_dict can still fill (the migration tests build such a state by hand); SaveGame never loads below SAVE_LOADABLE.
 const SAVE_VERSION := 11 # 4: armies have a `leader`; 5: cities have `slots` (building places); 6: the state has `map`; 7: armies and garrisons are regiments (phase E); 8: the living map, armies on cells; 9: every army has a `champion` (the leader and the fallen-hero fields are gone); 10: the state has `difficulty` (phase 8 Part 1); 11: the hero record has main / wounded / won / took / story / traits (phase 9 Part 2)
 const SAVE_OLDEST := 3
 ## The oldest version SaveGame still loads (from_dict fills what a later version added); every older file is refused.

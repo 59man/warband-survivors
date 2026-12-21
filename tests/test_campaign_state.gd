@@ -124,7 +124,7 @@ func test_slots_newest_first() -> void:
 func test_message_for_old_version() -> void:
 	T.eq(
 		SaveGame.message("old_version"),
-		"This save is from before the new map and cannot be loaded.",
+		"This save is from an older version of the game and cannot be loaded.",
 		"copy",
 	)
 	T.ok(SaveGame.message("damaged") != "", "damaged has a message")
