@@ -120,6 +120,8 @@ static func rows(key: String, side: int, sim: BattleSim, selected := -1, hp := -
 	var armour := str(u.armour + smithy) + (" (smithy +%d)" % smithy if smithy > 0 else "")
 	out.append(["Armour", armour, "shield"])
 	out.append(["Reach", _n(u.reach) + " m" + (", min " + _n(u.min_reach) if u.min_reach > 0.0 else ""), "reach"])
+	if u.ammo >= 0:
+		out.append(["Shots", str(u.ammo) + " in a battle", "reach"])
 	out.append(["Speed", _n(u.speed) + " m/s", "boots"])
 	out.append(["Every", _n(u.attack_time) + " s", "clock"])
 	if u.max_morale > 0.0:

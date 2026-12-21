@@ -983,6 +983,8 @@ static func _traits_help() -> String:
 			parts.append("each blow hits up to %d foes in front of it" % d.cleave)
 		if GameData.place_of(d.cls) == "flank" and d.reach >= GameData.RANGED_REACH:
 			parts.append("a mounted shooter: shoots as a shooter, rides as cavalry (the computer's ride out and shoot at once)")
+			if d.get("kite", 0.0) > 0.0:
+				parts.append("rides off from close foes on Charge")
 		if d.get("martyr", false):
 			parts.append("an Ember Mother's heal takes its share from it")
 		if d.get("summoned", false):
@@ -1093,6 +1095,14 @@ static func _field_help() -> String:
 static func _field_help2() -> String:
 	var t := "FIELD RULES (continued)\n"
 	var sh: Dictionary = GameData.SHAPES
+	var ff: Dictionary = GameData.FRIENDLY_FIRE
+	t += "ARROWS: a shooter has a limited store (the troop card shows its shots); empty, it fights as a weak melee man.\n"
+	t += "A siege's defenders never run out. Friends within %d m of the target spoil a shot: %d%% of its damage each, up to %d%%\n" % [
+		roundi(ff.radius),
+		roundi(ff.per_man * 100.0),
+		roundi(ff.max * 100.0),
+	]
+	t += "(an arcing bow loses x%.1f of that). A mounted shooter on Charge rides away from a foe inside half its reach.\n" % ff.arc
 	t += "SHAPES: a band that holds stands in a shape (the Formations page tells how to set one).\n"
 	t += "%s: %.1f m between files, %.1f m between ranks.\n" % [
 		sh.line.name,
