@@ -121,7 +121,7 @@ to small generated maps); gamepad on the map (phase 11).
 ## Anti-goals (it fails even if it works when)
 
 - the land looks like tiles or a board game grid;
-- the map runs badly on the owner's integrated GPU (target: 60 fps on a large map at 1280 x 800, as battles are
+- the map runs badly on the owner's desktop (target: 60 fps on a large map at 1280 x 800, as battles are
   measured; the computer's whole turn under about 1 s per faction);
 - the computer visibly cheats: it walks straight at an army or a town it has not seen;
 - a computer faction sits idle at home because it has found nothing (it must explore until it finds foes);

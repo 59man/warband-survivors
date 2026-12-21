@@ -36,7 +36,7 @@ the 3D view where the ink map was.
 - Saves: `CampaignData.SAVE_VERSION` 7 -> 8. Version 7 and older are refused with a plain message, never converted.
 - Mouse and keyboard only on the map; each mouse-only map control is listed under "Gamepad deferred to phase 11" in
   `docs/decisions.md`.
-- Anti-goals: no tiled board look; 60 fps on a large map at 1280 x 800 on the owner's iGPU; one computer faction's turn
+- Anti-goals: no tiled board look; 60 fps on a large map at 1280 x 800 on the owner's desktop; one computer faction's turn
   under 1 s; no more clicks per turn than today.
 - Help text (`ui/campaign_help.gd`) changes in the same task as the rule it describes.
 - While working run only your own tests (`godot --headless --path . -s tests/run.gd -- --only=<file part>`); the full

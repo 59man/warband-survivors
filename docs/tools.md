@@ -6,14 +6,14 @@ plus the Chatterbox weights in `~/.cache/huggingface`; CachyOS desktop only, not
 only the clips picked for the game are copied into the project, each with its source and licence written down
 (design section 12.5).
 
-All local generators run on the CPU (the desktop has an integrated GPU only); ACE-Step also uses Vulkan.
+All local generators run on the CPU (set up while the desktop had an integrated GPU only; since 2026-12-21 it has a Radeon RX 9060 XT 16 GB, so they may move to the GPU); ACE-Step also uses Vulkan.
 
 | Need | Tool | Command | Speed measured | Licence |
 |---|---|---|---|---|
 | Sound effects from text | Sony Woosh-DFlow | `~/.local/share/warband-tools/bin/woosh-sfx "steel sword on wooden shield" out/prefix 4` | 4 variants of 5 s in about 30 s (model load included) | Code MIT + Apache-2.0, weights trained on public data; check `Woosh/LICENSE.*` before shipping |
 | Sound effects from text (second model) | Stable Audio 3 Small-SFX (Stability AI) | `~/.local/share/warband-tools/bin/sa3-sfx "steel sword hitting wooden shield" out/prefix 4 3` (variants, seconds; max 120 s) | 4 variants of 3 s in about 19 s (model load included) | Stability AI Community License (free under $1M yearly revenue) plus Gemma Terms of Use for its text encoder; trained on licensed and CC audio |
 | Voices, shouted orders | Chatterbox (Resemble AI) | `~/.local/share/warband-tools/bin/chatterbox-say "Hold the line!" out.wav 1.2 [voice_sample.wav]` | One short line in about 22 s | MIT. Adds an inaudible Perth watermark |
-| Music from text | ACE-Step 1.5 (`acestep.cpp`, Vulkan build) | see "ACE-Step" below | 30 s of music in about 90 s on the integrated GPU (Vulkan) | MIT (project claims royalty-free training data) |
+| Music from text | ACE-Step 1.5 (`acestep.cpp`, Vulkan build) | see "ACE-Step" below | 30 s of music in about 90 s on the old integrated GPU (Vulkan; faster on the RX 9060 XT, not re-measured) | MIT (project claims royalty-free training data) |
 | Music written as notes | `midi-render` (mido + sfizz + Sonatina Symphonic Orchestra) | `~/.local/share/warband-tools/bin/midi-render song.mid out.wav` | 30 s piece, 5 parts, in 2 s | SSO: CC Sampling Plus 1.0. VSCO-2-CE samples: CC0 |
 | Search real recordings | Freesound MCP server (`freesound`) | Claude tool `search_sounds`, results show each sound's licence | – | Per sound; use CC0 or CC-BY only and record it |
 | Paid effects, voices, music | ElevenLabs MCP server (`elevenlabs`) | Claude tools `text_to_sound_effects` (0.5 to 5 s), `text_to_speech`, `compose_music` | – | Paid credits (free tier 10k per month); output files land in `audio_raw/` |

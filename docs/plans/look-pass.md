@@ -34,7 +34,7 @@ that is hard to see (the D-pad must stay usable); a drop below the measured fram
 2000 >= 60 avg in `tools/perf_game.sh`); art that only works for the four hand-made cities (the map generator of
 phase 6 must reuse it); look of other franchises (mood only, see `docs/design.md` "Setting and tone").
 
-**Constraints:** Godot 4.7, no addons; integrated GPU and Steam Deck; every look element must be testable by a
+**Constraints:** Godot 4.7, no addons; Steam Deck (the performance floor); every look element must be testable by a
 screenshot under `xvfb-run`; data-driven (new troop types, buildings and factions must not need new drawing code).
 
 ### Approaches considered (Claude's call)

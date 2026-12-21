@@ -317,7 +317,7 @@ Local multiplayer, diplomacy, trade, flying units. See design section 18.
 
 | Risk | What is done about it |
 |---|---|
-| Frame rate on the integrated GPU or the Deck | Desktop measured in phase 0 before anything was built on a drawing approach, re-measured when unit counts or model detail rise; the Deck is measured in phase 11, last (owner, 2026-11-14) |
+| Frame rate on the desktop or the Deck | Desktop measured in phase 0 before anything was built on a drawing approach, re-measured when unit counts or model detail rise; the Deck is measured in phase 11, last (owner, 2026-11-14) |
 | The whole thing is too big to finish | Every phase ends playable. Stopping after any phase leaves a game, not a half-built engine |
 | City, map and siege turn out not to be fun together | Phase 1 exists to find this out for the price of a few sessions |
 | Three more factions triple the content work | Factions are data on shared rules; phase 8 can stop after any faction |

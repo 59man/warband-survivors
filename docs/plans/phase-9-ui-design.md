@@ -110,5 +110,5 @@ call, open to change.
   select / right order); the card bar without class boxes (`test_card_bar`); pictures present for every troop and hero
   type in `GameData`.
 - `tools/selfcheck.sh` on the merged part; the frame rate on the large map with the hero models
-  (`tools/perf_game.sh`, owner), since figures and the minimap must not cost the iGPU much (the minimap draws from data
+  (`tools/perf_game.sh`, owner), since figures and the minimap must not cost the Steam Deck much (the minimap draws from data
   on a Control, not a second 3D camera) **(proposal)**.

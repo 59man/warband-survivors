@@ -1262,3 +1262,10 @@ Owner asked for every item of the outside audit (`docs/plans/audit-2026-12-20.tx
   them in play.
 - New sound files, arrow ammunition and a MultiMesh trial for units are in scope.
 - Gamepad parts of the audit stay deferred to phase 11 (gear panel A button, new-campaign D-pad focus, pad glyphs).
+
+## Desktop GPU (2026-12-21)
+
+The owner's desktop now has a dedicated AMD Radeon RX 9060 XT 16 GB (Mesa radeonsi / RADV). The "integrated GPU only"
+limit is gone from the docs. The Steam Deck is the performance floor: effects, shadows and unit counts are still judged
+against it. Earlier frame-rate numbers in this file were measured on the old integrated GPU (Radeon 610M) and stay as
+history; re-measure with `tools/perf_game.sh` when a number matters.

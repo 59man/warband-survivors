@@ -27,7 +27,7 @@ models via `tools/blender/units.py`. Tests are plain GDScript run headless by a 
 - The sim is deterministic: fixed step of 1/30 s, its own seeded `RandomNumberGenerator`, no use of global
   `randf()`, no dependence on frame rate, stable iteration order.
 - Every unit, building and number is data in `data/`; no stat is written in code.
-- Performance bar: 60 fps on the desktop (integrated GPU) with 400 units; Steam Deck 30 fps (measured later).
+- Performance bar: 60 fps on the desktop with 400 units; Steam Deck 30 fps (measured later).
 - Never open a window on the owner's desktop. Rendering runs use `xvfb-run -a -s "-screen 0 1280x800x24"`;
   everything else uses `--headless`. Steps marked **OWNER STEP** are run by the owner himself.
 - Readable at 1280x800; every action has a gamepad binding.

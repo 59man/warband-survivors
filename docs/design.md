@@ -66,7 +66,7 @@ Success is that he plays it for many evenings because he wants to see his city s
 | Hero | The Captain fights and commands |
 | Troop death | Permanent |
 | Controls | Bannerlord and Total War conventions |
-| Platforms | CachyOS desktop with an integrated GPU, and Steam Deck |
+| Platforms | CachyOS desktop (Radeon RX 9060 XT since 2026-12-21), and Steam Deck (the performance floor) |
 | Build order | A thin slice of the whole game first, then deepen each part |
 | Language | English |
 
@@ -694,7 +694,7 @@ and sounds are not made for mechanics that later change.
 - Units, buildings, research, factions and map settings are data, not code branches.
 - Each layer (battle, city, map, campaign) has a scripted self-check that plays it without a person, as the
   battle prototype has today.
-- Performance is measured, not assumed: frame rate on the integrated GPU is checked whenever unit counts or model
+- Performance is measured, not assumed: frame rate on the desktop is checked whenever unit counts or model
   detail go up. The Deck is tested last, in phase 11, once version one is complete (owner, 2026-11-14).
 - One save format with a version number. While the game is being built, a save from an older phase may stop
   working; the game then says so and offers a new campaign instead of crashing. Keeping old saves alive across

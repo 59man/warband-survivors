@@ -249,7 +249,7 @@ Done as written, with these differences from the plan:
   triangles now wind `(a, b, c), (b, d, c)` with corner normals from the height field's gradient, so hills shade and the
   sun reads. The map's light is a `DirectionalLight3D` (`SUN_ENERGY` 1.6) plus a **colour** ambient (`AMBIENT_COLOUR`,
   energy 1.1), not sky ambient: in the Compatibility renderer `ambient_light_energy` does not scale the sky's ambient, so
-  the map stayed dark whatever the energy. The sun casts no shadow (a map this wide wants no shadow pass on the iGPU).
+  the map stayed dark whatever the energy. The sun casts no shadow (a map this wide wants no shadow pass; decided on the old iGPU, the Deck is the floor now).
 - **`build` also builds the light, sky and distance fog** (as `BattleView._build_atmosphere` does), so a standalone
   `MapView` renders; the fog density is 0.00003 (a battle's 0.0018 saturates a 1 km view to a flat grey).
 - **The shot uses a plain `Camera3D` at the battle camera's 55 degree tilt.** `CameraRig`'s `MAX_DISTANCE` is 140 m (a
