@@ -37,6 +37,7 @@ var _ground_b: Button
 var _budget_b: Button
 var _seed_b: Button
 var _msg: Label
+var _ask_dlg: ConfirmDialog # "Start this army again?" before a click on faction or budget drops bought regiments
 var _info: Label # what the card under the pointer (or focus) is
 var _pointed := [] # that card's [side, key]
 
@@ -283,10 +284,16 @@ func build_ui() -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	margin.add_child(col)
+	var scroll := ScrollContainer.new() # the two sides scroll when a big interface size makes them taller than the screen
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	col.add_child(scroll)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_child(row)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(row)
 	for i in sides.size():
 		_build_side(row, i)
 	_info = UiTheme.label(col, "Click a troop to hire a regiment, right click to sell one.", UiTheme.FONT, UiTheme.TEXT)
@@ -311,6 +318,8 @@ func build_ui() -> void:
 	go.pressed.connect(_start)
 	var back := UiTheme.button(bottom, "Back", Vector2(110, 48))
 	back.pressed.connect(func() -> void: get_tree().change_scene_to_file(QUICK_BATTLE))
+	_ask_dlg = ConfirmDialog.new()
+	add_child(_ask_dlg)
 	_built = true
 	_refresh()
 	go.grab_focus.call_deferred()
@@ -335,7 +344,8 @@ func _build_side(parent: Control, side: int) -> void:
 	ui.faction.pressed.connect(
 		func() -> void:
 			var keys := factions()
-			set_faction(side, keys[(keys.find(sides[side].faction) + 1) % keys.size()]),
+			var next: String = keys[(keys.find(sides[side].faction) + 1) % keys.size()]
+			_ask_wipe(not sides[side].units.is_empty(), "Change faction?", set_faction.bind(side, next)),
 	)
 	ui.who = UiTheme.button(pick, "", Vector2(150, 44))
 	ui.who.tooltip_text = "Who plays this side: a person (one side at most) or the computer."
@@ -472,7 +482,23 @@ func _describe(side: int, key: String) -> void:
 
 func _next_budget() -> void:
 	var list := CampaignData.QUICK_BUDGETS
-	set_budget(list[(list.find(budget) + 1) % list.size()])
+	var any := sides.any(func(d: Dictionary) -> bool: return not d.units.is_empty())
+	_ask_wipe(any, "Change the budget?", set_budget.bind(list[(list.find(budget) + 1) % list.size()]))
+
+
+## Runs `go` at once, or after a yes when an army would be dropped (the clicks only; set_faction / set_budget stay plain).
+func _ask_wipe(armies_bought: bool, title: String, go: Callable) -> void:
+	if not armies_bought or _ask_dlg == null:
+		go.call()
+		return
+	var from := get_viewport().gui_get_focus_owner()
+	_ask_dlg.open(title, "The regiments bought so far are dropped.", "Change", "No", go, true)
+	_ask_dlg.closed.connect(
+		func() -> void:
+			if from != null and from.is_visible_in_tree():
+				from.grab_focus(),
+		CONNECT_ONE_SHOT,
+	)
 
 
 func _refresh() -> void:

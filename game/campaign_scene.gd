@@ -57,6 +57,8 @@ var _menu: Control
 var _menu_centre: CenterContainer
 var _menu_buttons := { }
 var _menu_msg: Label
+var _ask_dlg: ConfirmDialog # the yes / no over the game menu and the pre-battle panel (destructive steps)
+var _clean_hash := 0 # the state as last saved, loaded or started: a Load or Quit over a different one asks first
 var _pass: Control # the "Pass to <faction>" plate between two people's turns (phase D Task 7)
 var _pass_label: Label
 var _pass_button: Button
@@ -138,6 +140,10 @@ func _ready() -> void:
 	_build_level()
 	_build_story()
 	_layer.move_child(_menu, -1) # the game menu (and Options) shows over the level-up and story panels, not under them
+	_ask_dlg = ConfirmDialog.new()
+	_ask_dlg.theme = UiTheme.make()
+	_layer.add_child(_ask_dlg) # last: over the menu
+	_mark_clean()
 	if not _apply_waiting_result():
 		_advance()
 	if shot != "":
@@ -550,6 +556,31 @@ func _fight() -> void:
 
 
 ## Auto-resolve: the battle is calculated, not played.
+## Asks before the numbers settle a battle (the X key and the Auto-resolve plate); nothing can be taken back.
+func _ask_auto_resolve() -> void:
+	_ask("Auto-resolve?", "The battle is settled by the numbers and you do not fight it.", "Auto-resolve", _auto_resolve)
+
+
+## The one yes / no of this scene: focus starts on No, and goes back where it was when the dialog closes.
+func _ask(title: String, text: String, yes_text: String, on_yes: Callable) -> void:
+	var from := get_viewport().gui_get_focus_owner()
+	_ask_dlg.open(title, text, yes_text, "No", on_yes, true)
+	_ask_dlg.closed.connect(
+		func() -> void:
+			if from != null and from.is_visible_in_tree():
+				from.grab_focus(),
+		CONNECT_ONE_SHOT,
+	)
+
+
+func _mark_clean() -> void:
+	_clean_hash = JSON.stringify(current.state.to_dict()).hash()
+
+
+func _is_dirty() -> bool:
+	return JSON.stringify(current.state.to_dict()).hash() != _clean_hash
+
+
 func _auto_resolve() -> void:
 	var info := _battle_info()
 	_show_summary(info, current.auto_resolve())
@@ -575,6 +606,7 @@ func _after_move() -> void:
 
 
 func open_menu() -> void:
+	_menu_msg.text = ""
 	_refresh_menu()
 	menu_open = true
 	map.lock(true)
@@ -591,6 +623,8 @@ func close_menu() -> void:
 		story_panel.focus_first()
 	elif _flow.visible:
 		flow_a.grab_focus() # the panel under the menu still has the map locked
+	elif city_screen.visible:
+		pass # the town screen under the menu keeps the map locked
 	else:
 		map.lock(false)
 
@@ -613,13 +647,13 @@ func menu_button(key: String) -> Button:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if map.confirm_open:
+	if map.confirm_open or _ask_dlg.is_open:
 		return
 	if (
 		_flow.visible and flow_x.visible and not menu_open
 		and e.is_action_pressed(&"map_end_turn", false)
 	):
-		_auto_resolve()
+		_ask_auto_resolve()
 		get_viewport().set_input_as_handled()
 		return
 	if (
@@ -648,7 +682,9 @@ func _build_flow() -> void:
 	centre.add_child(_flow_panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
-	_flow_panel.add_child(box)
+	var flow_scroll := FitScroll.new() # up to 28 cards a side: the panel scrolls instead of leaving the screen
+	_flow_panel.add_child(flow_scroll)
+	flow_scroll.add_child(box)
 	_flow_plate = PanelContainer.new()
 	box.add_child(_flow_plate)
 	_flow_title = UiTheme.heading(_flow_plate, "")
@@ -701,7 +737,7 @@ func _build_flow() -> void:
 	flow_a = UiTheme.button(row, "", Vector2(240, 52))
 	flow_a.pressed.connect(_flow_a_pressed)
 	flow_x = UiTheme.button(row, "", Vector2(240, 52))
-	flow_x.pressed.connect(_auto_resolve)
+	flow_x.pressed.connect(_ask_auto_resolve)
 
 
 ## `tone`: "" (a question: bare plate, blood heading), "victory" (iron plate, gold), "defeat" (blood plate, light text) or
@@ -784,17 +820,19 @@ func _build_menu() -> void:
 		row.add_theme_constant_override("separation", 10)
 		box.add_child(row)
 		var save := UiTheme.button(row, "", Vector2(355, 52))
-		save.pressed.connect(_save_to.bind(slot))
+		save.pressed.connect(_ask_save.bind(slot))
 		var load_b := UiTheme.button(row, "Load", Vector2(275, 52))
-		load_b.pressed.connect(_load_from.bind(slot))
+		load_b.pressed.connect(_ask_load.bind(slot))
 		_menu_buttons["save" + slot.trim_prefix("slot")] = save
 		_menu_buttons["load" + slot.trim_prefix("slot")] = load_b
 	_menu_buttons.loadauto = UiTheme.button(box, "", Vector2(640, 52))
-	_menu_buttons.loadauto.pressed.connect(_load_from.bind("auto"))
+	_menu_buttons.loadauto.pressed.connect(_ask_load.bind("auto"))
 	_menu_buttons.options = UiTheme.button(box, "Options", Vector2(640, 52))
 	_menu_buttons.options.pressed.connect(_open_options)
 	_menu_buttons.quit = UiTheme.button(box, "Quit to main menu", Vector2(640, 52))
-	_menu_buttons.quit.pressed.connect(_quit_to_menu)
+	_menu_buttons.quit.pressed.connect(
+		_ask.bind("Quit to the main menu?", "Turns played since the last save are lost.", "Quit", _quit_to_menu),
+	)
 	_menu_msg = UiTheme.label(box, "", UiTheme.FONT, UiTheme.WARN)
 	_menu_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_menu_msg.custom_minimum_size.x = 640
@@ -892,6 +930,22 @@ func _refresh_menu() -> void:
 	_menu_buttons.loadauto.disabled = auto.is_empty() or auto.error != ""
 
 
+## Save asks first when the slot already holds a game.
+func _ask_save(slot: String) -> void:
+	if SaveGame.slots(save_dir).any(func(e: Dictionary) -> bool: return e.slot == slot):
+		_ask("Overwrite %s?" % slot_name(slot), "The game saved there is replaced.", "Overwrite", _save_to.bind(slot))
+	else:
+		_save_to(slot)
+
+
+## Load asks first when the campaign moved on since it was started, saved or loaded.
+func _ask_load(slot: String) -> void:
+	if _is_dirty():
+		_ask("Load this game?", "Turns played since the last save are lost.", "Load", _load_from.bind(slot))
+	else:
+		_load_from(slot)
+
+
 func _save_to(slot: String) -> void:
 	var err := SaveGame.save(current.state, slot, save_dir)
 	_menu_msg.text = (
@@ -899,6 +953,8 @@ func _save_to(slot: String) -> void:
 		if err == OK
 		else "Could not save: %s" % error_string(err)
 	)
+	if err == OK:
+		_mark_clean()
 	_refresh_menu()
 
 
@@ -908,6 +964,7 @@ func _load_from(slot: String) -> void:
 		_menu_msg.text = SaveGame.message(r.error)
 		return
 	current = Campaign.from_state(r.state)
+	_mark_clean()
 	close_menu()
 	_advance()
 

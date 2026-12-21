@@ -39,6 +39,8 @@ var _theme: Theme
 var _help: Control
 var _help_page := 0
 var _help_continue: Button
+var _options: OptionsScreen # the Options screen over the pause panel, while it is open
+var _leave_ask: ConfirmDialog # "Leave the battle?" over the pause panel
 var _result: Control
 var _result_head: Label
 var _result_label: Label
@@ -1238,16 +1240,26 @@ func _label(parent: Node, size: int, outline := true) -> Label:
 
 ## A hidden full-screen centring container holding a parchment panel (UiTheme) with a VBox, which is its meta "box".
 func _centred_panel() -> Control:
+	var dim := ColorRect.new() # the battle shows dimmed behind the panel
+	dim.color = Color(0, 0, 0, 0.55)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.visible = false
+	add_child(dim)
 	var c := CenterContainer.new()
 	c.set_anchors_preset(Control.PRESET_FULL_RECT)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.visible = false
+	c.visibility_changed.connect(func() -> void: dim.visible = c.visible)
 	add_child(c)
 	var p := PanelContainer.new()
 	p.theme = _theme
 	c.add_child(p)
+	var scroll := FitScroll.new() # a tall panel (the help pages, a long result) scrolls on a small screen
+	p.add_child(scroll)
 	var v := VBoxContainer.new()
-	p.add_child(v)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(v)
 	c.set_meta("box", v)
 	return c
 
@@ -1277,14 +1289,34 @@ func _build_help() -> void:
 	row.move_child(options, 1) # Continue, Options, Leave
 	_help_continue.pressed.connect(_battle.set_paused.bind(false))
 	options.pressed.connect(_open_options)
-	leave.pressed.connect(_battle.leave)
+	_leave_ask = ConfirmDialog.new()
+	_leave_ask.theme = _theme
+	add_child(_leave_ask)
+	leave.pressed.connect(
+		_leave_ask.open.bind(
+			"Leave the battle?",
+			"The battle is dropped" + (" unfought; the campaign takes it as not fought." if Battle.in_campaign() else "."),
+			"Leave",
+			"No",
+			_battle.leave,
+			true,
+		),
+	)
+	_leave_ask.closed.connect(func() -> void: _help_continue.grab_focus())
+
+
+## True while a panel over the pause panel (Options, the Leave question) owns the keys: Esc and Start must not unpause.
+func modal_open() -> bool:
+	return _options != null or (_leave_ask != null and _leave_ask.is_open)
 
 
 ## The Options screen over the paused battle (phase 9 UI Task 1); closing it shows the pause panel again.
 func _open_options() -> void:
 	var o := OptionsScreen.new()
+	_options = o
 	o.closed.connect(
 		func() -> void:
+			_options = null
 			o.queue_free()
 			_help.visible = true
 			_help_continue.grab_focus()

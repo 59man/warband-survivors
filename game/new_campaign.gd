@@ -196,26 +196,33 @@ func _row_controls(parent: Node, i: int) -> void:
 	line.add_theme_constant_override("separation", 8)
 	parent.add_child(line)
 	var key: String = rows[i].key
-	_stepper(line, "row:%s" % key, _step_row.bind(i), ROW_BUTTON)
-	var hero := _stepper(line, "hero:%s" % key, _step_hero.bind(i), HERO_BUTTON)
+	_stepper(line, "row:%s" % key, _step_row.bind(i), ROW_BUTTON, "", "hero:%s" % key)
+	var hero := _stepper(line, "hero:%s" % key, _step_hero.bind(i), HERO_BUTTON, "row:%s" % key)
 	hero.visible = false
 
 
-## A button that steps a setting: a click steps on, left / right step either way (focus stays).
-func _stepper(parent: Node, key: String, step: Callable, min_size := BUTTON) -> Button:
+## A button that steps a setting: a click steps on, left / right step either way (focus stays up and down). `left_key` /
+## `right_key` name a visible sibling button that left / right move the focus to instead (the row button and its hero button).
+func _stepper(parent: Node, key: String, step: Callable, min_size := BUTTON, left_key := "", right_key := "") -> Button:
 	var b := UiTheme.button(parent, "", min_size)
 	b.pressed.connect(step.bind(1))
 	b.focus_neighbor_left = b.get_path()
 	b.focus_neighbor_right = b.get_path()
 	b.gui_input.connect(
 		func(e: InputEvent) -> void:
+			var dir := 0
 			if e.is_action_pressed(&"ui_left"):
-				step.call(-1)
+				dir = -1
 			elif e.is_action_pressed(&"ui_right"):
-				step.call(1)
+				dir = 1
 			else:
 				return
-			b.accept_event(),
+			b.accept_event()
+			var to: String = left_key if dir < 0 else right_key
+			if to != "" and _buttons[to].visible:
+				_buttons[to].grab_focus()
+			elif not (dir < 0 and left_key != ""): # the hero button has no "back" step: left only goes to the row
+				step.call(dir),
 	)
 	_buttons[key] = b
 	return b

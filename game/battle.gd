@@ -277,6 +277,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		if _pressed(e, &"leave") or _pressed(e, &"pause"): # Esc and B go back; Enter only presses the Back button
 			leave()
 		return
+	if paused and hud.modal_open(): # Options or the Leave question is up: Esc and Start belong to it
+		return
 	if _pressed(e, &"pause"):
 		set_paused(not paused)
 		return

@@ -38,7 +38,9 @@ func _init() -> void:
 	centre.add_child(p)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
-	p.add_child(box)
+	var scroll := FitScroll.new()
+	p.add_child(scroll)
+	scroll.add_child(box)
 	_title = UiTheme.heading(box, "Level up")
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_note = UiTheme.label(box, "Pick one", UiTheme.FONT, UiTheme.INK_DIM)
