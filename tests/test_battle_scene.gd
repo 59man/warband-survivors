@@ -1441,3 +1441,58 @@ func test_units_behind_the_camera_are_not_picked() -> void:
 	T.eq(b.units_in_box(Vector2.ZERO, Vector2(1280, 800)).has(own.id), false, "a drag box skips it")
 	T.eq(b.foe_band_at(Vector2(640, 400), 100000.0), -1, "nor is a foe regiment for a right click attack")
 	T.ok(b.unit_under_pointer() != own, "nor hovered")
+
+
+func test_tactical_pause_freezes_the_clock_but_orders_work() -> void:
+	var b := start("skirmish")
+	advance_seconds(b, 0.5)
+	press(KEY_P)
+	T.ok(b.tactical and not b.paused, "P stops the clock without the Esc menu")
+	var t := b.sim.time
+	advance_seconds(b, 1.0)
+	T.eq(b.sim.time, t, "the sim clock stands still")
+	T.ok(not b.hud._help.visible, "no help panel")
+	b.run_order(&"charge") # an order still goes through
+	T.ok(b.hud.top_bar._speed_pause.modulate == TopBar.ACTIVE, "the Pause button is lit")
+	press(KEY_P)
+	T.ok(not b.tactical, "P again runs it")
+	advance_seconds(b, 0.5)
+	T.ok(b.sim.time > t, "time moves again")
+	press(KEY_T)
+	T.eq(Engine.time_scale, 2.0, "T doubles the speed")
+	press(KEY_T)
+	T.eq(Engine.time_scale, 1.0, "and back")
+	b.hud.top_bar.pause_requested.emit()
+	T.ok(b.tactical, "the Pause button is the same pause")
+	b.hud.top_bar.play_requested.emit()
+	T.ok(not b.tactical, "Play resumes")
+	b.free()
+
+
+func test_help_pager_buttons_page_with_the_mouse() -> void:
+	var b := start("skirmish")
+	b.set_paused(true)
+	var row: Node = b.hud._help.get_meta("box").get_child(-2)
+	var buttons := row.get_children().filter(func(c: Node) -> bool: return c is Button)
+	T.eq(buttons.size(), 2, "a Previous and a Next button")
+	(buttons[1] as Button).pressed.emit()
+	T.eq(b.hud.help_page(), 1, "Next turns to page 2")
+	(buttons[0] as Button).pressed.emit()
+	(buttons[0] as Button).pressed.emit()
+	T.eq(b.hud.help_page(), BattleHud.help_pages().size() - 1, "Previous wraps to the last page")
+	var p := BattleHud.help_pages()[4]
+	T.ok(p.contains("Hold the line") or p.contains("Second ability"), "the Captain page names the second ability too")
+	b.free()
+
+
+func test_options_over_the_pause_menu_keeps_start_from_unpausing() -> void:
+	var b := start("skirmish")
+	b.set_paused(true)
+	b.hud._open_options()
+	T.ok(b.hud.modal_open(), "Options is a modal")
+	var e := InputEventAction.new()
+	e.action = &"pause"
+	e.pressed = true
+	b._unhandled_input(e)
+	T.ok(b.paused, "Start does not unpause under Options")
+	b.free()

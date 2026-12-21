@@ -51,7 +51,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	UiSound.ensure(get_tree())
+	UiSound.ensure(self)
 	Controls.ensure()
 	seed_value = randi() % 100000 # menu only; the sim has its own seeded generator
 	build_ui()
@@ -492,7 +492,7 @@ func _ask_wipe(armies_bought: bool, title: String, go: Callable) -> void:
 	if not armies_bought or _ask_dlg == null:
 		go.call()
 		return
-	var from := get_viewport().gui_get_focus_owner()
+	var from := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	_ask_dlg.open(title, "The regiments bought so far are dropped.", "Change", "No", go, true)
 	_ask_dlg.closed.connect(
 		func() -> void:

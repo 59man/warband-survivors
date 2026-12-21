@@ -33,7 +33,7 @@ var _buttons: Array[Button] = []
 
 func _ready() -> void:
 	Controls.ensure()
-	UiSound.ensure(get_tree())
+	UiSound.ensure(self)
 	Settings.load_settings()
 	battle_size = Settings.battle_size
 	seed_value = randi() % 100000 # menu only; the sim has its own seeded generator

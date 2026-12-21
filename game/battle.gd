@@ -108,7 +108,7 @@ var _held := { } # action to true while a trigger axis is past its threshold, fo
 
 func _ready() -> void:
 	Controls.ensure()
-	UiSound.ensure(get_tree())
+	UiSound.ensure(self)
 	if pending != null:
 		var setup := pending
 		pending = null
