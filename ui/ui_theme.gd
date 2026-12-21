@@ -118,9 +118,6 @@ static func make() -> Theme:
 	t.set_stylebox(&"panel", &"TooltipPanel", box(Color("#e6d6ae"), INK, 2))
 	t.set_color(&"font_color", &"TooltipLabel", INK)
 	t.set_font_size(&"font_size", &"TooltipLabel", 18)
-	# names on hover after the engine's tooltip delay: 0.5 s when hover_names is on, a very long delay (tooltips
-	# off) when it is off (phase 9 UI Task 7)
-	ProjectSettings.set_setting("gui/timers/tooltip_delay_sec", 0.5 if Settings.hover_names else 3600.0)
 	return t
 
 
@@ -258,7 +255,10 @@ static func key_name(action: StringName) -> String:
 		if e is InputEventKey:
 			var ke := e as InputEventKey
 			var k := ke.as_text_keycode() if ke.physical_keycode == KEY_NONE else ke.as_text_physical_keycode()
-			return KEY_NAMES.get(k, k)
+			var mods := "" # BUG-56: Ctrl+ / Shift+ / Alt+ stay in the name
+			for m: Array in [[ke.ctrl_pressed, "Ctrl+"], [ke.shift_pressed, "Shift+"], [ke.alt_pressed, "Alt+"]]:
+				mods += m[1] if m[0] else ""
+			return mods + KEY_NAMES.get(k, k)
 	return ""
 
 

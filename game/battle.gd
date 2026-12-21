@@ -23,6 +23,7 @@ const MENU_SCENE := "res://game/quick_battle.tscn"
 const MAX_STEPS := 5 # per frame; a longer hitch drops the backlog instead of simulating it
 const COLOURS: Array[Color] = [Color("#3f5f9e"), Color("#a63a34")] # by side index, for sides of one faction
 const START_DISTANCE := 30.0 # metres, the camera's starting zoom
+const CAPTAIN_FOLLOW_NEAR := 40.0 # metres: after deployment Start the camera follows the Captain only when it is this near him
 const EDGE_PX := 6.0 # command mode: the pointer this close to the window edge pans the camera
 const STICK_ZOOM := 20.0 # metres per second at full right-stick deflection
 const WHEEL_ZOOM := 3.0 # metres per wheel notch
@@ -78,6 +79,7 @@ var _slot_press := 0 # the slot pressed last and when, for the double press that
 var _slot_press_ms := 0
 var _acc := 0.0
 var _size := 1.0 # the setup's battle size multiplier
+var _frame_events: Array[Dictionary] = [] # the sim events of the steps run since the last view sync
 var _mid := Vector2.ZERO # middle of the sides' starting points
 var _measure := 0.0 # --measure seconds, 0 = off
 var _recording := false # --measure is past its warm-up
@@ -130,6 +132,7 @@ func start(setup: BattleSetup) -> void:
 	last_result = null
 	sim = BattleSim.new(setup)
 	_size = setup.size
+	_mid = Vector2.ZERO # BUG-56: start() can run again
 	for d in setup.sides:
 		_mid += d.get("at", sim.arena.get_center()) / setup.sides.size()
 	var cols: Array[Color] = []
@@ -201,6 +204,7 @@ func _process(delta: float) -> void:
 		while _acc >= BattleSim.STEP and n < MAX_STEPS:
 			var t0 := Time.get_ticks_usec() if _recording else 0
 			sim.step()
+			_frame_events.append_array(sim.events) # BUG-56: the view plays the events of every step of the frame
 			audio.play_events(sim.events, sim)
 			if _recording:
 				_measure_step_us += Time.get_ticks_usec() - t0
@@ -220,7 +224,9 @@ func _process(delta: float) -> void:
 			_pad_x += delta
 			if _pad_x >= PAD_BOX_HOLD:
 				_set_box(_pad_corner(), get_viewport().get_visible_rect().size / 2.0)
-	view.sync(blend, delta)
+	# no steps run: the view takes the sim's own events (the spawn events before the first step)
+	view.sync(blend, delta, _frame_events if not _frame_events.is_empty() else null)
+	_frame_events = []
 	_tick += delta
 	if _tick >= TICK:
 		_slow_tick()
@@ -417,7 +423,8 @@ func _bar_waiting(from: int, to: int) -> void:
 
 
 func _deploy_done() -> void:
-	if deploying and _hero() != null:
+	# BUG-56: the camera the person put somewhere during deployment stays; only a camera already near him follows him
+	if deploying and _hero() != null and camera.focus.distance_to(_hero().pos) <= CAPTAIN_FOLLOW_NEAR:
 		mode = "captain"
 	deploying = false
 	_end_right()
@@ -665,7 +672,7 @@ func _banner_at(px: Vector2, radius_px: float, own: bool) -> int:
 	var best := -1
 	var best_d := radius_px
 	for k: int in view.banner_keys():
-		if (k / 100000 == human) != own:
+		if (k / BattleSim.BAND_KEY == human) != own:
 			continue
 		var at := view.banner_node(k).global_position
 		if camera.camera.is_position_behind(at):
@@ -1231,15 +1238,22 @@ func _slow_tick() -> void:
 	hud.refresh_bar()
 
 
-## The line the selected regiments still walk (their anchor, then the points of their route), or none.
+## The line each selected regiment still walks (its anchor, then the points of its route); none for one without a route.
 func _show_route() -> void:
-	var line := PackedVector2Array()
-	if human >= 0 and not deploying and not selection.is_empty() and not sim.units[selection[0]].dead:
-		var way := sim.route_of(human, selection)
-		if not way.is_empty():
-			line.append(sim.sides[human].bands[sim.units[selection[0]].band].anchor)
-			line.append_array(way)
-	view.set_route_line(line)
+	var lines: Array[PackedVector2Array] = []
+	if human >= 0 and not deploying:
+		var seen := {}
+		for id in selection:
+			var u: SimUnit = sim.units[id]
+			if u.dead or seen.has(u.band):
+				continue
+			seen[u.band] = true
+			var way := sim.route_of(human, [id])
+			if not way.is_empty():
+				var line := PackedVector2Array([sim.sides[human].bands[u.band].anchor])
+				line.append_array(way)
+				lines.append(line)
+	view.set_route_lines(lines)
 
 
 ## The rings Space shows, each {pos, r, kind, unit}: "own" = the reach of every ranged band of the selection (all own

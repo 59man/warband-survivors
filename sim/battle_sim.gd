@@ -28,6 +28,7 @@ enum Morale {
 }
 
 const ROUT_AHEAD := 30.0 # metres ahead a routed runner looks for blocked ground (nav waypoint)
+const BAND_KEY := 100000 # BUG-56: a band key is side * BAND_KEY + band (more bands than this on one side never happen)
 const THINK_EVERY := 6 # steps between re-thinks (0.2 s), staggered by unit id
 const STILL_MOVE := 0.05 # hero_move at most this long, or a Captain moving at most this share of his speed, counts as standing still (_enter_door, set_hero_move)
 const CELL := 2.4 # crowd grid cell, >= 2 x biggest unit radius
@@ -570,8 +571,8 @@ func _band_members(side: int, own: Array[int]) -> Array[int]:
 ## does. False, and nothing changes, when that band has no living, unrouted man left (or no id of `ids` takes orders).
 func attack(side: int, ids: Array[int], foe_band_key: int) -> bool:
 	@warning_ignore("integer_division")
-	var fs := foe_band_key / 100000
-	var fb := foe_band_key % 100000
+	var fs := foe_band_key / BAND_KEY
+	var fb := foe_band_key % BAND_KEY
 	if foe_band_key < 0 or fs == side or fs >= sides.size() or not sides[fs].bands.has(fb):
 		return false
 	var own := _band_members(side, _own_ids(side, ids))
@@ -636,8 +637,8 @@ func route_of(side: int, ids: Array[int]) -> PackedVector2Array:
 ## target. False, and nothing changes, when that band has nobody left standing (or no id takes orders).
 func face(side: int, ids: Array[int], foe_band_key: int) -> bool:
 	@warning_ignore("integer_division")
-	var fs := foe_band_key / 100000
-	var fb := foe_band_key % 100000
+	var fs := foe_band_key / BAND_KEY
+	var fb := foe_band_key % BAND_KEY
 	if foe_band_key < 0 or fs == side or fs >= sides.size() or not sides[fs].bands.has(fb) or not _band_stands(fs, fb):
 		return false
 	var own := _band_members(side, _own_ids(side, ids))
@@ -904,7 +905,7 @@ func morale_marks(viewer: int) -> Array[Dictionary]:
 
 ## The key of a band across both sides (band ids repeat from 0 on each side).
 static func band_key(u: SimUnit) -> int:
-	return u.side * 100000 + u.band
+	return u.side * BAND_KEY + u.band
 
 
 ## One banner per band with a living unit, both sides, for the view: {key (band_key), side, pos (centre of its living
@@ -1198,7 +1199,7 @@ func _aim() -> void:
 	for s in sides:
 		for b: int in s.bands:
 			var band: Dictionary = s.bands[b]
-			var own := s.index * 100000 + b
+			var own := s.index * BAND_KEY + b
 			if band.order != Order.CHARGE or not _band_men.has(own):
 				continue
 			var c: Vector2 = sum[own] / _band_men[own].size()
@@ -1210,7 +1211,7 @@ func _aim() -> void:
 					if o.index == s.index:
 						continue
 					for fb: int in o.bands:
-						var k := o.index * 100000 + fb
+						var k := o.index * BAND_KEY + fb
 						if not _band_men.has(k) or (standing and stand[k] == 0):
 							continue
 						var d := c.distance_squared_to(sum[k] / _band_men[k].size())
@@ -3268,7 +3269,7 @@ func _close_in(band: Dictionary, a: Vector2) -> void:
 ## while it is a face nearly as good, so a band at a corner does not swing between two faces.
 func _square_to(key: int, dir: Vector2, cur: Vector2) -> Vector2:
 	@warning_ignore("integer_division")
-	var tb: Dictionary = sides[key / 100000].bands[key % 100000]
+	var tb: Dictionary = sides[key / BAND_KEY].bands[key % BAND_KEY]
 	if tb.ranks.is_empty() or tb.order == Order.CHARGE:
 		return dir
 	var f: Vector2 = tb.facing
@@ -3621,10 +3622,10 @@ func _spawn_summons() -> void:
 # ---------- fear and the raised (phase 8 Part 2) ----------
 
 
-## The key a raiser's risen men are gathered by (GameData.UNITS `raise`): its band (side x 100000 + band), or its own id
+## The key a raiser's risen men are gathered by (GameData.UNITS `raise`): its band (side x BAND_KEY + band), or its own id
 ## for a hero (no band).
 func _raiser_key(u: SimUnit) -> int:
-	return u.side * 100000 + u.band if u.band >= 0 else -1 - u.id
+	return u.side * BAND_KEY + u.band if u.band >= 0 else -1 - u.id
 
 
 ## Every band with `fear` takes that much morale a second from each living foe band with a man within FEAR_RADIUS of one
@@ -3637,11 +3638,11 @@ func _fear_step() -> void:
 		return
 	var dt := THINK_EVERY * STEP
 	var r: float = GameData.FEAR_RADIUS
-	var bands := { } # band key (side x 100000 + band) -> {side, band, key, men, c, rad, fear}
+	var bands := { } # band key (side x BAND_KEY + band) -> {side, band, key, men, c, rad, fear}
 	for u in units:
 		if u.dead or u.band < 0:
 			continue
-		var k := u.side * 100000 + u.band
+		var k := u.side * BAND_KEY + u.band
 		if not bands.has(k):
 			bands[k] = {
 				side = u.side,
@@ -3676,8 +3677,8 @@ func _fear_step() -> void:
 		if f > 0.0:
 			_fear_spread(bands, drains, -1 - h.id, s.index, h.pos, 0.0, [h.pos], f, r)
 	for tk: int in drains:
-		var side := tk / 100000
-		var b := tk % 100000
+		var side := tk / BAND_KEY
+		var b := tk % BAND_KEY
 		_shake_band(side, b, drains[tk] * dt) # x MORALE.loss_scale x morale_keep like every other loss; nothing for a band that runs
 
 

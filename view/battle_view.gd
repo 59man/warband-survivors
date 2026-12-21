@@ -136,7 +136,7 @@ var _drag_line: MeshInstance3D # the ghost line of a right drag, null when not s
 var _route_key := 0 # hash of the route drawn, so an unchanged route is not rebuilt
 var _door_ring: MeshInstance3D # PLAY-06: the ring round a Captain at a stair door, null until first shown
 var _rings_key := 0 # hash of the rings drawn
-var _route_line: MeshInstance3D # the route the selected regiments still walk (phase D2 Task 9), null when none
+var _route_line: Node3D # the route the selected regiments still walk (phase D2 Task 9), null when none
 var _rings: MeshInstance3D # every range ring in one mesh (Space), null when not shown
 var _ring_count := 0
 var _ring_fill_tris := 0 # triangles of the zone fans in the ring mesh
@@ -246,9 +246,9 @@ func land_height_at(p: Vector2) -> float:
 
 ## Call every frame. blend (0 to 1) is how far the frame lies between the sim's previous and current step, dt the frame
 ## time. The events of a sim step play on the first call after that step (a different sim.time) and never again.
-## When a frame runs several steps the sim only keeps the last step's events, so the others are never played; that is
-## acceptable in phase 0.
-func sync(blend: float, dt: float) -> void:
+## When a frame runs several steps the sim only keeps the last step's events: the caller passes `step_events`, the events
+## of every step it ran this frame (BUG-56), and then they play instead of the sim's last ones.
+func sync(blend: float, dt: float, step_events: Variant = null) -> void:
 	var new_step := _sim.time != _last_sim_time
 	_last_sim_time = _sim.time
 	renderer.sync(_sim.units, blend, dt, _sim.time) # first, so units of this step have their slots when events arrive
@@ -274,8 +274,8 @@ func sync(blend: float, dt: float) -> void:
 			city.break_gate() # state, not the gate_break event: a frame of several steps keeps only the last step's events
 		else:
 			city.set_gate_open(_sim.gate_open())
-	if new_step:
-		for e in _sim.events:
+	if step_events != null or new_step:
+		for e: Dictionary in (_sim.events if step_events == null else step_events):
 			renderer.play(e)
 			if e.kind == "hit" and e.ranged:
 				var from := _sim.units[e.attacker]
@@ -549,31 +549,36 @@ func show_route_drag(points: PackedVector2Array) -> void:
 		add_child(_drag_line)
 
 
-## The route of the selected regiments (anchor, then each point to go): a line with a ring on each waypoint; an empty or
-## one-point array hides it. Replaced on every call.
-func set_route_line(points: PackedVector2Array) -> void:
-	var key := hash(points)
-	if _route_line != null and key == _route_key: # same route: keep the mesh (OPT-24)
+## The routes of the selected regiments, one array per regiment (anchor, then each point to go): a line with a ring on
+## each waypoint; an array with no route of two points or more hides them. Replaced on every call (BUG-56: every
+## selected regiment, not only the first).
+func set_route_lines(lines: Array[PackedVector2Array]) -> void:
+	var key := hash(lines)
+	if _route_line != null and key == _route_key: # same routes: keep the meshes (OPT-24)
 		return
 	_route_key = key
 	if _route_line != null:
 		remove_child(_route_line)
 		_route_line.queue_free()
 		_route_line = null
-	if points.size() < 2:
-		return
-	_route_line = _ribbon_node(_sampled(points), DRAG_LINE * 0.7, ROUTE_COLOUR)
-	for i in range(1, points.size()):
-		var ring := MeshInstance3D.new()
-		var torus := TorusMesh.new()
-		torus.inner_radius = 0.9
-		torus.outer_radius = 1.3
-		ring.mesh = torus
-		ring.material_override = _flat(ROUTE_COLOUR)
-		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		ring.position = Vector3(points[i].x, ground_height_at(points[i]) + ZONE_LIFT, points[i].y)
-		_route_line.add_child(ring)
-	add_child(_route_line)
+	for points in lines:
+		if points.size() < 2:
+			continue
+		if _route_line == null:
+			_route_line = Node3D.new()
+			add_child(_route_line)
+		var ribbon := _ribbon_node(_sampled(points), DRAG_LINE * 0.7, ROUTE_COLOUR)
+		_route_line.add_child(ribbon)
+		for k in range(1, points.size()):
+			var ring := MeshInstance3D.new()
+			var torus := TorusMesh.new()
+			torus.inner_radius = 0.9
+			torus.outer_radius = 1.3
+			ring.mesh = torus
+			ring.material_override = _flat(ROUTE_COLOUR)
+			ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			ring.position = Vector3(points[k].x, ground_height_at(points[k]) + ZONE_LIFT, points[k].y)
+			ribbon.add_child(ring)
 
 
 ## PLAY-06: a ring that closes round a Captain waiting at a stair door (BattleSim.door_progress); hidden when nobody waits.

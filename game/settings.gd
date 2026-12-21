@@ -16,6 +16,7 @@ static var battle_size := GameData.BATTLE_SIZE_DEFAULT
 static var file := "user://settings.cfg"
 static var tips := true # first-time tips on (phase 9 UI Task 7)
 static var hover_names := true # names on hover for buttons
+static var show_fps := false # BUG-56: the FPS count in the battle top bar
 static var seen_tips := PackedStringArray()
 static var window_mode := DisplayServer.WINDOW_MODE_FULLSCREEN # borderless; EXCLUSIVE_FULLSCREEN and WINDOWED the others
 static var resolution := Vector2i.ZERO # (0, 0) = the native size of the monitor
@@ -34,6 +35,7 @@ static var _applied := "" # the last values `apply` put on a window
 static func reset_display() -> void:
 	tips = true
 	hover_names = true
+	show_fps = false
 	seen_tips = PackedStringArray()
 	window_mode = DisplayServer.WINDOW_MODE_FULLSCREEN
 	resolution = Vector2i.ZERO
@@ -80,6 +82,7 @@ static func load_settings(path := "") -> void:
 			battle_size = s
 	tips = bool(cf.get_value("game", "tips", tips))
 	hover_names = bool(cf.get_value("game", "hover_names", hover_names))
+	show_fps = bool(cf.get_value("game", "show_fps", show_fps))
 	seen_tips = PackedStringArray(cf.get_value("game", "seen_tips", seen_tips))
 	window_mode = int(cf.get_value("display", "window_mode", window_mode))
 	resolution = Vector2i(int(cf.get_value("display", "width", 0)), int(cf.get_value("display", "height", 0)))
@@ -99,6 +102,7 @@ static func save_settings(path := "") -> void:
 	cf.set_value("game", "battle_size", battle_size)
 	cf.set_value("game", "tips", tips)
 	cf.set_value("game", "hover_names", hover_names)
+	cf.set_value("game", "show_fps", show_fps)
 	cf.set_value("game", "seen_tips", seen_tips)
 	cf.set_value("display", "window_mode", window_mode)
 	cf.set_value("display", "width", resolution.x)
@@ -175,6 +179,9 @@ static func apply_audio() -> void:
 ## they differ from the last call, so coming back to the main menu does not re-centre a moved window.
 static func apply(w: Window) -> void:
 	apply_audio()
+	# names on hover after the engine's tooltip delay: 0.5 s when hover_names is on, a very long delay (tooltips off)
+	# when it is off (phase 9 UI Task 7; BUG-56: here, not in UiTheme.make())
+	ProjectSettings.set_setting("gui/timers/tooltip_delay_sec", 0.5 if hover_names else 3600.0)
 	if DisplayServer.get_name() == "headless":
 		return
 	var key := "%s|%s|%s|%s|%s|%s|%s" % [window_mode, resolution, monitor, max_fps, ui_scale, render_scale, vsync]

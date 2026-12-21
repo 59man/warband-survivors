@@ -1923,6 +1923,9 @@ static var STAIR_GROUPS := _classes_with("walls", ["hero"])
 const DEPLOY_DEPTH := 60.0
 const DEPLOY_WALL_GAP := 20.0
 
+const AI_MAGE_BEHIND := 4.0 # metres mages stand behind the ranged (CLASSES.mage.behind)
+const AI_SIEGE_BEHIND := 12.0 # metres engines stand behind the ranged (CLASSES.siege.behind)
+
 ## Troop classes (phase 7 Ruling 3): every troop's `cls` is a key here (the hero's "hero" and the structures' are not).
 ## The groups that take orders are the classes; the hero belongs to none. name: the group's name. place: where the
 ## computer stands the class (SideAI): "front" the line, "back" behind it (shooting), "flank" the riders' wings, "rear"
@@ -2915,8 +2918,6 @@ const AI_HOLDER_STALL := 120.0 # the same for a strong holder at a river: it wai
 ## the battle pace a trickle of arrows kills a man every half minute and would keep two waiting sides waiting for ever).
 const AI_STALL_SHARE := 0.03
 const AI_RANGED_BEHIND := 6.0 # metres the ranged group stands behind the infantry's rear rank
-const AI_MAGE_BEHIND := 4.0 # metres mages stand behind the ranged (CLASSES.mage.behind)
-const AI_SIEGE_BEHIND := 12.0 # metres engines stand behind the ranged (CLASSES.siege.behind)
 const AI_WING_BEHIND := 10.0 # metres the cavalry's two wings stand behind the line's front when no wing point is free
 const AI_RESERVE_WAIT := 20.0 # s a hard side's reserve holds back in engage unless half its line is in contact sooner (BUG-38)
 const AI_RESERVE_BEHIND := 25.0 # metres a hard side's reserve bands hold behind the line (SideAI._field, AI_LEVELS.reserve)

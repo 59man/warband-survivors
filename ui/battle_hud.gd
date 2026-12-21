@@ -315,7 +315,7 @@ func _refresh_minimap() -> void:
 	for u in sim.units:
 		if u.band < 0 or u.dead:
 			continue
-		var k := u.side * 100000 + u.band
+		var k := BattleSim.band_key(u)
 		if not acc.has(k):
 			acc[k] = { sum = Vector2.ZERO, n = 0, side = u.side, routed = sim.band_state(u.side, u.band) >= BattleSim.Morale.ROUTING }
 		var a: Dictionary = acc[k]
