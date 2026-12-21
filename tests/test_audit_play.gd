@@ -2,7 +2,7 @@ extends RefCounted
 ## Audit task 8 (PLAY-xx): siege AI, stairs, deployment, reinforcements.
 
 
-func siege(attackers: Dictionary, defenders: Dictionary, hero := "", ai := false) -> BattleSim:
+func siege(attackers: Dictionary, defenders: Dictionary, hero := "", ai := false, layout := CityLayouts.TOWN) -> BattleSim:
 	var st := BattleSetup.new()
 	st.seed = 5
 	var c := "ai" if ai else "human"
@@ -10,7 +10,7 @@ func siege(attackers: Dictionary, defenders: Dictionary, hero := "", ai := false
 		{ faction = "dead", controller = c, hero = "", units = attackers },
 		{ faction = "humans", controller = c, hero = hero, units = defenders },
 	]
-	st.add_city(CityLayouts.TOWN, 1, 1, 3000.0)
+	st.add_city(layout, 1, 1, 3000.0)
 	st.sides[0].at = st.keep.pos + Vector2(-75, 0)
 	return BattleSim.new(st)
 
@@ -165,3 +165,19 @@ func test_play09_reinforcements_take_the_sides_order() -> void:
 			break
 	T.ok(band >= 0, "a regiment came in")
 	T.eq(s.sides[0].bands[band].order, BattleSim.Order.CHARGE, "it charges with the line")
+
+
+## PLAY-10: a multi-rank line dragged past the back of a village zone keeps distinct, non-overlapping men.
+func test_play10_back_edge_drag_does_not_stack() -> void:
+	var s := siege({ spearman = 5 }, { spearman = 60 }, "", false, CityLayouts.VILLAGE)
+	var ids: Array[int] = []
+	for u in s.units:
+		if u.side == 1 and not u.dead and not u.structure:
+			ids.append(u.id)
+	var z := s.deploy_zone(1)
+	T.ok(s.deploy_line(1, ids, Vector2(z.end.x + 5.0, 12.0), Vector2(z.end.x + 5.0, 32.0)), "accepted")
+	var best := INF
+	for i in ids.size():
+		for j in range(i + 1, ids.size()):
+			best = minf(best, s.units[ids[i]].pos.distance_to(s.units[ids[j]].pos))
+	T.ok(best >= 0.9, "closest pair %.2f m apart" % best)

@@ -2777,6 +2777,14 @@ func _deploy_ground(side: int, ids: Array[int], a: Vector2, b: Vector2) -> void:
 	# The ranks stand FORMATION_ROW apart behind the line: widen it until ceil(n / width) ranks fit the zone.
 	# ponytail: ceiling = one block's depth; class offsets and a zone narrower than the widened line are not counted
 	# (the clamp below then stacks the overflow at the edge). Upgrade: free-cell fill.
+	# PLAY-10: a line dragged against the back of the zone moves forward until its ranks fit, instead of the overflow
+	# ranks being clamped onto the edge and stacked.
+	var rows := ceili(ids.size() / float(width)) if width > 0 else 1
+	var deficit := (rows - 1) * GameData.FORMATION_ROW - _depth_behind(mid, f, zone)
+	if deficit > 0.0 and deficit <= _depth_behind(mid, -f, zone): # only when the ranks then fit; a zone too shallow keeps the widening below
+		a = _deploy_point(a + f * deficit, zone)
+		b = _deploy_point(b + f * deficit, zone)
+		mid = (a + b) / 2.0
 	var ranks := maxi(floori(_depth_behind(mid, f, zone) / GameData.FORMATION_ROW) + 1, 1)
 	var need := ceili(ids.size() / float(ranks))
 	if width > 0 and need > width:
