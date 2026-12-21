@@ -127,5 +127,5 @@ static func damage(a: SimUnit, t: SimUnit, side := -1, melee := false) -> float:
 ## live effects of both (a rotting caster deals less, a rotting target takes more).
 static func spell_damage(a: SimUnit, t: SimUnit, power: float) -> float:
 	return (
-		power * t.mods.get("ranged_in", 1.0) * GameData.SHAPES[t.shape].get("ranged_in", 1.0) * a.fx_dmg * t.fx_taken
+		power * t.mods.get("ranged_in", 1.0) * _guard(a, t, -1).get("ranged_in", 1.0) * a.fx_dmg * t.fx_taken # BUG-36: a front_only shape guards the front arc only
 	)

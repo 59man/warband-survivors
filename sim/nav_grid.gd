@@ -23,6 +23,7 @@ var _clear := PackedInt32Array()
 var _dirty := true
 var _astar := AStarGrid2D.new()
 var _pw := 0 # PATH_CELL cells across and down
+var _mixed := PackedByteArray() # per PATH_CELL cell, 1 if a blocked cell lies in it (BUG-35: goals there are keyed finely)
 var _ph := 0
 var _paths := { } # cache key (see _key) to PackedVector2Array of cell centres; empty = no path
 var _made := 0
@@ -37,6 +38,7 @@ func _init(arena: Rect2) -> void:
 	_clear.resize(_w * _h)
 	_pw = ceili(arena.size.x / PATH_CELL) + 1
 	_ph = ceili(arena.size.y / PATH_CELL) + 1
+	_mixed.resize(_pw * _ph)
 	_astar.region = Rect2i(0, 0, _w, _h)
 	_astar.cell_size = Vector2(CELL, CELL)
 	_astar.offset = _origin + Vector2(CELL, CELL) * 0.5 # point positions are cell centres
@@ -104,7 +106,8 @@ func nearest_free(p: Vector2) -> Vector2:
 
 ## Where a unit at `from` should head to reach `to`: `to` itself if the line is clear; else the farthest of the next
 ## LOOK_AHEAD points of the cached path that `from` can see; Vector2.INF if no path exists; `to` when this step's budget
-## of new paths is spent (the unit slides along the wall and asks again at its next think).
+## of new paths is spent (the unit slides along the wall and asks again at its next think; waiting in place instead stalled
+## the defence preset, BUG-35).
 ## A goal in blocked ground (a gate, a wall) is reached as near as the free ground allows.
 func waypoint(from: Vector2, to: Vector2) -> Vector2:
 	if line_clear(from, to):
@@ -124,14 +127,14 @@ func waypoint(from: Vector2, to: Vector2) -> Vector2:
 		return Vector2.INF
 	var tc := _path_cell(to)
 	var fc := _path_cell(from)
-	var path = _path(_key(fc.y * _pw + fc.x, tc, false, wet), a, b)
+	var path = _path(_key(fc.y * _pw + fc.x, tc, false, wet, b), a, b)
 	if path == null:
 		return to
 	var w := _visible(path, from)
 	if w != Vector2.INF or path.is_empty():
 		return w
 	# `from` sees none of the shared path (it came from across a wall in the same PATH_CELL cell): a path of its own
-	path = _path(_key(a.y * _w + a.x, tc, true, wet), a, b)
+	path = _path(_key(a.y * _w + a.x, tc, true, wet, b), a, b)
 	if path == null:
 		return to
 	w = _visible(path, from)
@@ -174,9 +177,11 @@ func _rebuild() -> void:
 	queue.resize(n) # OPT-09: a cell enters the clearance search once at most, so n is room enough: no append growth
 	var tail := 0
 	_clear.fill(_w + _h)
+	_mixed.fill(0)
 	for i in n:
 		if _count[i] > 0:
 			_clear[i] = 0
+			_mixed[int(i / _w * CELL / PATH_CELL) * _pw + int(i % _w * CELL / PATH_CELL)] = 1
 			queue[tail] = i
 			tail += 1
 	var head := 0
@@ -246,8 +251,12 @@ func _nearest_index(path: PackedVector2Array, p: Vector2) -> int:
 ## Shared paths are keyed by the PATH_CELL cells of both ends; a unit's own path by its CELL cell instead. A goal in
 ## blocked ground (`wet`) has keys of its own: its path stops short on this side, and one cached for it must never
 ## serve a free goal in the same PATH_CELL cell (phase E: a slot walking off a river left a man on the bank for good).
-func _key(from_cell: int, to: Vector2i, own: bool, wet := false) -> int:
-	return ((from_cell * _pw * _ph + to.y * _pw + to.x) << 2) | (2 if wet else 0) | (1 if own else 0)
+## BUG-35: a goal in a PATH_CELL cell that holds blocked ground is keyed by its own CELL cell `b`, since two goals there
+## may lie either side of a thin wall and must not share a path.
+func _key(from_cell: int, to: Vector2i, own: bool, wet: bool, b: Vector2i) -> int:
+	var fine := _mixed[to.y * _pw + to.x] == 1
+	var code := b.y * _w + b.x if fine else to.y * _pw + to.x
+	return ((from_cell * _w * _h + code) << 3) | (4 if fine else 0) | (2 if wet else 0) | (1 if own else 0)
 
 
 func _index(p: Vector2) -> int:

@@ -370,7 +370,7 @@ static func _homes(count: int, roads: Array, cities: int, factions: int, gap: in
 	var roomy: Array[int] = []
 	for i in cities:
 		for j in cities:
-			if j != i and steps[i][j] <= 2:
+			if j != i and steps[i][j] >= 0 and steps[i][j] <= 2:
 				roomy.append(i)
 				break
 	var best: Array[int] = []

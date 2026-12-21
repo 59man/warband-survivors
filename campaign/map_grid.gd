@@ -353,7 +353,7 @@ func _settle_roads(map: Dictionary) -> void:
 					ground[idx(c)] = _plain
 				walk.set_point_weight_scale(c, cost(c))
 				changed = true
-			walk.update()
+		walk.update() # BUG-39: once per round, not per link (weights apply to the next search without it anyway)
 		if not changed:
 			return
 
@@ -383,13 +383,10 @@ func _fords(map: Dictionary, rivers: Array) -> void:
 		for c: Vector2i in cells:
 			if not has(c, FORD) and not _near_road(c, 3):
 				usable.append(c)
-		for i in count:
-			if usable.is_empty():
-				break
-			var at := int((i + 1) * usable.size() / float(count + 1))
-			at = clampi(at, 0, usable.size() - 1)
-			var c: Vector2i = usable[at]
-			usable.remove_at(at)
+		var spots: Array[Vector2i] = [] # BUG-39: spaced along the whole stretch, before any is taken out of `usable`
+		for i in mini(count, usable.size()):
+			spots.append(usable[clampi(int((i + 1) * usable.size() / float(count + 1)), 0, usable.size() - 1)])
+		for c: Vector2i in spots:
 			flags[idx(c)] = flags[idx(c)] | FORD
 
 

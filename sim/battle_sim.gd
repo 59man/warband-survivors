@@ -1253,7 +1253,8 @@ func _march(side: int, b: int) -> void:
 	if not band.route.is_empty() and band.anchor == band.goal: # at a point of its route: on to the next
 		var next: Vector2 = band.route[0]
 		band.route.remove_at(0)
-		band.goal_facing = band.goal.direction_to(next)
+		if next != band.goal: # BUG-34: a repeated point must not zero the facing
+			band.goal_facing = band.goal.direction_to(next)
 		band.goal = next
 		band.point = next
 		band.via = Formations.via(self, side, band)
@@ -1538,7 +1539,7 @@ func _update(u: SimUnit) -> void:
 	_pos[u.id] = u.pos
 	u.speed_now = before.distance_to(u.pos) / STEP
 	if vel != Vector2.ZERO:
-		u.run += speed * STEP
+		u.run += before.distance_to(u.pos) # BUG-34: the ground really covered, none when pressed against a wall
 	if u.routed and _at_edge(u):
 		_flee_field(u)
 
@@ -1702,7 +1703,7 @@ func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
 			cost += GameData.MORALE.rear_hit / GameData.BATTLE_PACE
 		if cost > 0.0:
 			_shake(t, cost)
-	if imp > 0.0 and morale_on: # phase E Ruling 7: the impact shakes the hit band (its morale, Task 5), weighed as the blow
+	if imp > 0.0 and morale_on and not t.dead: # phase E Ruling 7: the impact shakes the hit band (its morale, Task 5), weighed as the blow; BUG-34: not after a killing blow (_death_shock did). A called troop's impact still shakes, on purpose
 		_shake(t, GameData.MORALE.impact_shock * Combat.impact_weight(u) * Combat.impact_fraction(u))
 	if u.cleave > 1 and not swept and not u.ranged and not t.structure:
 		for o in _cleaved(u, t):
@@ -2275,6 +2276,18 @@ func _take_ladder_place(u: SimUnit, k: int) -> void:
 
 
 ## The ladder whose column `u` waits in (its band's `ladder`), -1 for none.
+## BUG-34: a shooting engine's lane across the line of fire: its place among its side's living shooting engines, by id,
+## in 5 lanes (the old `id % 5` put two engines whose ids collide on one spot).
+func _engine_lane(u: SimUnit) -> int:
+	var n := 0
+	for o in units:
+		if o.id >= u.id:
+			break
+		if o.side == u.side and o.engine and o.ranged and not o.dead:
+			n += 1
+	return n % 5
+
+
 func _column(u: SimUnit) -> int:
 	return u.column
 
@@ -2338,6 +2351,7 @@ func _ladder_columns(side: int, ids: Array[int]) -> Array[int]:
 			)
 			for id: int in mine.slice(maxi(cap - (col.size() - mine.size()), 0)):
 				_leave_ladder_place(units[id])
+				units[id].column = -1 # BUG-34
 				rest.append(id)
 		elif col.size() < cap and not free.is_empty():
 			# the nearest free men to the foot, one linear scan a man (take is 1 or 2 a second); `free` is sorted by id,
@@ -3049,7 +3063,7 @@ func _think(u: SimUnit) -> void:
 			u.slot = u.pos
 		elif _charging(u): # side by side across the line of fire, ENGINE_GAP apart (ponytail: by id, 5 lanes; ids of one block are consecutive)
 			var d := t.pos.direction_to(u.pos)
-			u.slot = t.pos + d * rch * STOP_AT + d.orthogonal() * ENGINE_GAP * (u.id % 5 - 2)
+			u.slot = t.pos + d * rch * STOP_AT + d.orthogonal() * ENGINE_GAP * (_engine_lane(u) - 2)
 	elif (
 		gate != null and not gate.dead and u.side != defender
 		and GameData.CLASSES.get(u.cls, { }).get("gate_first", false) and _charging(u)
