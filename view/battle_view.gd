@@ -134,6 +134,7 @@ var _towers: Array[Rect2] = [] # the sim's tower blocks: units on them stand at 
 var _zone: Node3D # the deployment zone (outline + wash), null when not shown
 var _drag_line: MeshInstance3D # the ghost line of a right drag, null when not shown
 var _route_key := 0 # hash of the route drawn, so an unchanged route is not rebuilt
+var _door_ring: MeshInstance3D # PLAY-06: the ring round a Captain at a stair door, null until first shown
 var _rings_key := 0 # hash of the rings drawn
 var _route_line: MeshInstance3D # the route the selected regiments still walk (phase D2 Task 9), null when none
 var _rings: MeshInstance3D # every range ring in one mesh (Space), null when not shown
@@ -253,6 +254,7 @@ func sync(blend: float, dt: float) -> void:
 	renderer.sync(_sim.units, blend, dt, _sim.time) # first, so units of this step have their slots when events arrive
 	_follow_banners(dt)
 	_grow_spell_rings(dt)
+	_show_door_progress()
 	for t in _tracers:
 		if t.life > 0.0:
 			t.life -= dt
@@ -572,6 +574,36 @@ func set_route_line(points: PackedVector2Array) -> void:
 		ring.position = Vector3(points[i].x, ground_height_at(points[i]) + ZONE_LIFT, points[i].y)
 		_route_line.add_child(ring)
 	add_child(_route_line)
+
+
+## PLAY-06: a ring that closes round a Captain waiting at a stair door (BattleSim.door_progress); hidden when nobody waits.
+func _show_door_progress() -> void:
+	var who: SimUnit = null
+	var progress := 0.0
+	for side in _sim.sides:
+		if side.hero != null and not side.hero.dead and _sim.door_progress(side.hero) > progress:
+			who = side.hero
+			progress = _sim.door_progress(who)
+	if who == null:
+		if _door_ring != null:
+			_door_ring.visible = false
+		return
+	if _door_ring == null:
+		_door_ring = MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 1.2
+		torus.outer_radius = 1.5
+		_door_ring.mesh = torus
+		_door_ring.material_override = _flat(ROUTE_COLOUR)
+		_door_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_door_ring)
+	_door_ring.visible = true
+	_door_ring.scale = Vector3.ONE * lerpf(2.2, 1.0, progress)
+	_door_ring.position = Vector3(who.pos.x, ground_height_at(who.pos) + ZONE_LIFT, who.pos.y)
+
+
+func door_ring_visible() -> bool:
+	return _door_ring != null and _door_ring.visible
 
 
 func route_line_visible() -> bool:

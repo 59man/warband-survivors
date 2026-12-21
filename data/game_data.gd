@@ -1989,6 +1989,7 @@ const RANK_SLACK_MAX := 4.0 # m a man may fall behind his slot before the anchor
 const SLOT_SLACK := 0.6 # m beyond his reach a man in ranks may strike from his slot
 const SECOND_RANK_REACH := 2.0 # reach at which rank 2 strikes too (spears, pikes, halberds; phase E Task 3: 2.2 left the spearman, reach 2.0, out)
 const CONTACT_GAP := 1.2 # m an attacking band's goal stops short of the foe's front
+const CAV_CONTACT_GAP := 2.0 # PLAY-08: the same for riders, wider so the rear ranks have room to reach full speed before the front rank stops
 const IMPACT_DMG := 2.0 # extra damage of a full-speed charge blow, times dmg x class impact
 const IMPACT_MIN := 1.5 # m/s below which a blow has no impact
 const WALK_MULT := 0.6 # a walking band marches at its slowest man's speed x this; a running one (bands[b].run) at full speed

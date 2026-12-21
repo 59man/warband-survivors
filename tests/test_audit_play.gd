@@ -80,3 +80,88 @@ func test_play03_ai_captain_meets_wall_climbers() -> void:
 		s.step()
 		up = h.on_wall
 	T.ok(up, "the Captain climbed to the wall-top by %.1f s" % s.time)
+
+
+## PLAY-06: door_progress climbs from 0 to 1 while the Captain waits at a stair door, and is 0 on the stairs.
+func test_play06_door_progress() -> void:
+	var st := BattleSetup.new()
+	st.seed = 5
+	st.sides = [
+		{ faction = "dead", controller = "human", hero = "", units = { spearman = 4 } },
+		{ faction = "humans", controller = "human", hero = "hero", units = { archer = 2 } },
+	]
+	st.add_city(CityLayouts.TOWN, 1, 1, 3000.0)
+	st.sides[0].at = st.keep.pos + Vector2(-75, 0)
+	var s := BattleSim.new(st)
+	var h: SimUnit = s.sides[1].hero
+	T.near(s.door_progress(h), 0.0, 0.001, "none before he goes to a door")
+	s._teleport(h, s.doors[0] + Vector2(8.0, 0.0))
+	s.set_hero_move(1, Vector2.LEFT)
+	var peak := 0.0
+	while s.time < 20.0 and h.stair <= 0.0:
+		s.step()
+		peak = maxf(peak, s.door_progress(h))
+	T.ok(peak > 0.0 and peak <= 1.0, "progress showed while waiting: %.2f" % peak)
+	T.near(s.door_progress(h), 0.0, 0.001, "none on the stairs")
+
+
+func field(a: Dictionary, b: Dictionary) -> BattleSim:
+	var st := BattleSetup.new()
+	st.seed = 3
+	st.arena = Rect2(Vector2.ZERO, Vector2(500, 200))
+	st.sides = [
+		{ faction = "humans", controller = "human", hero = "", units = a, at = Vector2(100, 100) },
+		{ faction = "humans", controller = "human", hero = "", units = b, at = Vector2(160, 100) },
+	]
+	return BattleSim.new(st)
+
+
+## PLAY-08: a riders' band stops CAV_CONTACT_GAP short of its mark, a foot band CONTACT_GAP.
+func test_play08_riders_stop_wider() -> void:
+	T.ok(GameData.CAV_CONTACT_GAP > GameData.CONTACT_GAP, "the riders' gap is wider")
+	for key in ["rider", "spearman"]:
+		var s := field({ rider = 10 } if key == "rider" else { spearman = 10 }, { spearman = 10 })
+		var band: Dictionary = s.sides[0].bands[0]
+		var m := first_of(s, 1)
+		band.mark = m.id
+		band.goal_facing = Vector2.RIGHT
+		var a := m.pos - Vector2(20.0, 0.0)
+		s._close_in(band, a)
+		var want := GameData.CAV_CONTACT_GAP if key == "rider" else GameData.CONTACT_GAP
+		T.near(band.goal.x, a.x + 20.0 - want, 0.001, key + " goal stops %.1f m short" % want)
+
+
+## PLAY-09: with no Captain, a reinforcing regiment joins a charging line instead of holding at the map edge.
+func test_play09_reinforcements_take_the_sides_order() -> void:
+	var st := BattleSetup.new()
+	st.seed = 5
+	st.arena = Rect2(Vector2.ZERO, Vector2(400, 200))
+	st.cap = 2000
+	var r := []
+	for i in 20:
+		r.append({ key = "spearman", men = 60, id = i })
+	st.sides = [
+		{ faction = "humans", controller = "human", hero = "", at = Vector2(100, 100), regiments = r, units = { spearman = 1200 } },
+		{ faction = "humans", controller = "human", hero = "", at = Vector2(300, 100), regiments = r.duplicate(true), units = { spearman = 1200 } },
+	]
+	var s := BattleSim.new(st)
+	s.morale_on = false
+	var ids: Array[int] = []
+	for u in s.units:
+		if u.side == 0 and not u.dead and u.band >= 0:
+			ids.append(u.id)
+	s.order_units(0, ids, BattleSim.Order.CHARGE)
+	for u in s.units:
+		if u.id in ids.slice(0, 60):
+			u.hp = 0.0
+			s._die(u)
+	var band := -1
+	for i in 120:
+		s.step()
+		for e in s.events:
+			if e.kind == "reinforce" and e.side == 0:
+				band = e.band
+		if band >= 0:
+			break
+	T.ok(band >= 0, "a regiment came in")
+	T.eq(s.sides[0].bands[band].order, BattleSim.Order.CHARGE, "it charges with the line")

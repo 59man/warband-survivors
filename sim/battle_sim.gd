@@ -2568,6 +2568,11 @@ func _steered(u: SimUnit) -> bool:
 ## door's spot (on the ground) or its top (on the wall-top) for STAIR_ENTER seconds, with no foe on the door
 ## (_door_free), takes the stairs. Every step; after a ride he has to leave the spot first (`door_wait` is negative
 ## till then).
+## PLAY-06: how far a Captain who waits at a stair door is on his way in, 0 to 1 (0 when he is not waiting; the view draws a ring).
+func door_progress(u: SimUnit) -> float:
+	return clampf(u.door_wait / GameData.STAIR_ENTER, 0.0, 1.0) if u.stair <= 0.0 else 0.0
+
+
 func _enter_door(u: SimUnit) -> void:
 	var k := -1
 	for i in doors.size():
@@ -3229,7 +3234,8 @@ func _close_in(band: Dictionary, a: Vector2) -> void:
 	if m.dead:
 		return
 	var reach: float = GameData.UNITS[band.key].reach
-	var gap := reach * STOP_AT if reach >= GameData.RANGED_REACH else GameData.CONTACT_GAP
+	var contact := GameData.CAV_CONTACT_GAP if GameData.UNITS[band.key].cls == "cav" else GameData.CONTACT_GAP
+	var gap := reach * STOP_AT if reach >= GameData.RANGED_REACH else contact
 	if m.routed and reach < GameData.RANGED_REACH:
 		gap = -gap
 	var f: Vector2 = band.goal_facing
@@ -4225,6 +4231,25 @@ func entry_point(side: int) -> Vector2:
 ## Once a second: a side with a regiment waiting lets the next one in at its entry point when its men fit under the side's
 ## share of the cap with the men already on the field, and no foe stands within ENTRY_CLEAR of the point (a side with no man
 ## fighting enters anyway: routers and engines cannot hold it back, or a field battle with no time limit never ends). One regiment per side per second.
+## PLAY-09: with no Captain to follow, a reinforcing band takes the side's most common order (a charging line is joined
+## by its reinforcements; with none charging the band holds where it entered, as before).
+func _inherit_order(s: SimSide, b: int) -> void:
+	var charging := 0
+	var holding := 0
+	for o: int in s.bands:
+		if o == b or s.bands[o].men.is_empty():
+			continue
+		match s.bands[o].order:
+			Order.CHARGE:
+				charging += 1
+			Order.HOLD:
+				holding += 1
+	if charging > holding:
+		var ids: Array[int] = []
+		ids.assign(s.bands[b].men.map(func(u: SimUnit) -> int: return u.id))
+		order_units(s.index, ids, Order.CHARGE)
+
+
 func _reinforce() -> void:
 	if _step_index % roundi(1.0 / STEP) != 0:
 		return
@@ -4246,6 +4271,8 @@ func _reinforce() -> void:
 			continue
 		s.waiting.pop_front()
 		var b := _spawn_band(s.index, r, at, s.facing)
+		if s.hero == null or s.hero.dead:
+			_inherit_order(s, b)
 		events.append({ kind = "reinforce", side = s.index, band = b })
 
 
