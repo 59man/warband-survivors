@@ -126,9 +126,27 @@ func test_play08_riders_stop_wider() -> void:
 		band.mark = m.id
 		band.goal_facing = Vector2.RIGHT
 		var a := m.pos - Vector2(20.0, 0.0)
-		s._close_in(band, a)
+		s._close_in(band, a, [])
 		var want := GameData.CAV_CONTACT_GAP if key == "rider" else GameData.CONTACT_GAP
 		T.near(band.goal.x, a.x + 20.0 - want, 0.001, key + " goal stops %.1f m short" % want)
+
+
+## PLAY-07: a charging archer band stops at bow range while it has arrows, and closes to the contact gap once all are spent
+## (two archer armies out of arrows stood apart until the time limit).
+func test_play07_archers_out_of_arrows_close_in() -> void:
+	var s := field({ archer = 10 }, { spearman = 10 })
+	var band: Dictionary = s.sides[0].bands[0]
+	var m := first_of(s, 1)
+	band.mark = m.id
+	band.goal_facing = Vector2.RIGHT
+	var a := m.pos - Vector2(100.0, 0.0)
+	var men: Array = s.units.filter(func(u: SimUnit) -> bool: return u.side == 0).map(func(u: SimUnit) -> int: return u.id)
+	s._close_in(band, a, men)
+	T.near(band.goal.x, a.x + 100.0 - GameData.UNITS.archer.reach * BattleSim.STOP_AT, 0.001, "with arrows: bow range")
+	for id: int in men:
+		s.units[id].ammo = 0
+	s._close_in(band, a, men)
+	T.near(band.goal.x, a.x + 100.0 - GameData.CONTACT_GAP, 0.001, "out of arrows: the contact gap")
 
 
 ## PLAY-09: with no Captain, a reinforcing regiment joins a charging line instead of holding at the map edge.
