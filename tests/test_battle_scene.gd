@@ -428,8 +428,10 @@ func test_the_leave_button_leaves_a_paused_battle():
 			leave = btn
 	T.ok(leave != null, "the pause row has a Leave button")
 	leave.grab_focus()
-	press(KEY_ENTER) # Enter presses the focused Leave button
-	T.ok(b.left, "Enter on the focused Leave button leaves")
+	press(KEY_ENTER) # Enter presses the focused Leave button, which asks first
+	T.ok(b.hud._leave_ask.is_open and not b.left, "Leave asks before it leaves")
+	b.hud._leave_ask.yes.pressed.emit()
+	T.ok(b.left, "Enter on the focused Leave button, then Yes, leaves")
 
 
 func test_a_right_after_the_result_does_not_leave():
@@ -1159,7 +1161,7 @@ func test_space_is_a_key_only_action():
 func test_the_help_explains_the_range_key_and_the_war_cry():
 	var pages := BattleHud.help_pages()
 	T.ok(pages[0].contains("Holding Space") and pages[0].contains("Show how far shooters reach: hold Space"), "the camera page names the range key")
-	T.ok(pages[4].contains("War cry: G") and pages[4].contains("War cry: troops within"), "the Captain page names the war cry")
+	T.ok(pages[4].contains("War cry") and pages[4].contains("War cry: troops within"), "the Captain page names the war cry")
 
 
 ## Phase C Task 8: one banner per living band of both sides; a selected band's banner is gold; a banner band has no

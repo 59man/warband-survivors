@@ -11,6 +11,7 @@ signal play_requested
 signal fast_requested
 
 const FONT := 20
+const ACTIVE := Color(1.0, 0.82, 0.35) # the lit speed button
 const IRON := Color("#1b1d17")
 const IRON_EDGE := Color("#55574a")
 
@@ -127,6 +128,10 @@ func _init(colours: Array[Color] = []) -> void:
 	_speed_pause = _speed_button(speed, "Pause", &"pause_requested")
 	_speed_play = _speed_button(speed, "Play", &"play_requested")
 	_speed_fast = _speed_button(speed, "Fast", &"fast_requested")
+	_speed_pause.tooltip_text = "Pause the clock: orders, selection and the camera still work"
+	_speed_play.tooltip_text = "Normal speed"
+	_speed_fast.tooltip_text = "Twice the speed"
+	set_speed(1.0, false)
 	for c in _counts:
 		c.custom_minimum_size.x = 48
 		c.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -157,11 +162,17 @@ static func _put(l: Label, t: String) -> void:
 		l.text = t
 
 
+## Lights the button of the running speed: Pause while the clock is stopped, else Play (1x) or Fast (2x).
+func set_speed(scale: float, stopped: bool) -> void:
+	_speed_pause.modulate = ACTIVE if stopped else Color.WHITE
+	_speed_play.modulate = ACTIVE if not stopped and scale <= 1.0 else Color.WHITE
+	_speed_fast.modulate = ACTIVE if not stopped and scale > 1.0 else Color.WHITE
+
+
 func _speed_button(parent: Control, label: String, sig: StringName) -> Button:
-	var b := UiTheme.button(parent, label, Vector2(52, 30))
+	var b := UiTheme.button(parent, label, Vector2(76, 34)) # the plate's own margins take 32 px of it
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(func() -> void: emit_signal(sig))
-	b.tooltip_text = label
 	return b
 
 

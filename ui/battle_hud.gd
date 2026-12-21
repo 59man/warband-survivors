@@ -60,9 +60,9 @@ func setup(battle: Battle) -> void:
 		colours.append(battle.view.side_colour(i))
 	top_bar = TopBar.new(colours)
 	add_child(top_bar)
-	top_bar.pause_requested.connect(func() -> void: _battle.set_paused(true); Engine.time_scale = 1.0)
-	top_bar.play_requested.connect(func() -> void: _battle.set_paused(false); Engine.time_scale = 1.0)
-	top_bar.fast_requested.connect(func() -> void: _battle.set_paused(false); Engine.time_scale = 2.0)
+	top_bar.pause_requested.connect(func() -> void: _battle.set_tactical(true))
+	top_bar.play_requested.connect(func() -> void: _battle.set_speed(1.0))
+	top_bar.fast_requested.connect(func() -> void: _battle.set_speed(2.0))
 	bar = CommandBar.new()
 	bar.theme = _theme
 	if battle.human >= 0:
@@ -429,11 +429,12 @@ func show_help_page(i: int) -> void:
 	body.text = "" if is_table else pages[_help_page]
 	if is_table:
 		_fill_table(table, tables[_help_page])
-	_help.get_meta("title").text = "Page %d / %d     next page: %s     previous page: Shift+%s" % [
+	_help.get_meta("title").text = "Page %d / %d     next page: %s     previous page: Shift+%s or %s" % [
 		_help_page + 1,
 		pages.size(),
 		UiTheme.hint(&"help_next"),
-		UiTheme.hint(&"help_prev"),
+		UiTheme.key_name(&"help_prev"),
+		UiTheme.pad_name(&"help_prev"),
 	]
 
 
@@ -614,6 +615,19 @@ func _clock(seconds: float) -> String:
 	return "%d:%02d" % [floori(seconds / 60.0), int(seconds) % 60]
 
 
+## What the war-cry key (k = 0) or the second-ability key (k = 1) does: the name of every Captain's k-th ability, once each.
+static func _ability_names(k: int) -> String:
+	var names: Array[String] = []
+	for u: String in GameData.UNITS:
+		if GameData.UNITS[u].cls == "hero":
+			var list := GameData.abilities_of(u)
+			if list.size() > k and not names.has(list[k].name):
+				names.append(list[k].name)
+	if names.is_empty():
+		return "Second ability (a Captain's skill grants it)" if k > 0 else "Ability"
+	return " / ".join(names)
+
+
 ## The help pages: the controls as tables (action | keys, mouse, pad), one page each for Camera, Select, Orders,
 ## Formations and the Captain, then the rules as text pages. Every page fits the panel at 1280x800 with the 18 px font.
 ## Keys come from the InputMap, numbers and terrain rules from GameData: the text follows the rules.
@@ -726,8 +740,11 @@ static func help_tables() -> Array[Dictionary]:
 	var abilities := GameData.hero_abilities() # the first one is the key's
 	var captain: Array = [
 		["Switch Captain mode and Command mode", h.call(&"mode"), [&"mode"]],
-		[abilities[0].name if not abilities.is_empty() else "Ability", "%s · %s" % [h.call(&"ability"), h.call(&"ability_2")], [&"ability", &"ability_2"]],
-		["Pause and this help", h.call(&"pause"), [&"pause"]],
+		[_ability_names(0), h.call(&"ability"), [&"ability"]],
+		[_ability_names(1), h.call(&"ability_2"), [&"ability_2"]],
+		["Stop the clock; orders, selection and the camera still work", "the Pause button · %s" % k.call(&"tactical_pause"), [&"tactical_pause"]],
+		["Twice the speed, and back", "the Fast button · %s" % k.call(&"fast"), [&"fast"]],
+		["This menu and its help", h.call(&"pause"), [&"pause"]],
 		[
 			"Leave the battle",
 			"the Leave button · after the battle: %s · %s, or the Back button"
@@ -736,7 +753,7 @@ static func help_tables() -> Array[Dictionary]:
 		],
 		[
 			"Turn the help pages while paused",
-			"%s · %s next, Shift + %s · %s previous"
+			"next: %s or %s; previous: Shift + %s or %s; or the page buttons"
 			% [
 				k.call(&"help_next"),
 				UiTheme.pad_name(&"help_next"),
@@ -1255,11 +1272,8 @@ func _centred_panel() -> Control:
 	var p := PanelContainer.new()
 	p.theme = _theme
 	c.add_child(p)
-	var scroll := FitScroll.new() # a tall panel (the help pages, a long result) scrolls on a small screen
-	p.add_child(scroll)
 	var v := VBoxContainer.new()
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(v)
+	p.add_child(v)
 	c.set_meta("box", v)
 	return c
 
@@ -1270,11 +1284,17 @@ func _build_help() -> void:
 	UiTheme.heading(v, "Paused")
 	var page := UiTheme.label(v, "", FONT, UiTheme.INK_DIM)
 	_help.set_meta("title", page)
-	var body := UiTheme.label(v, "", FONT)
+	var scroll := FitScroll.new() # a long page scrolls on a small screen; the buttons below stay in view
+	scroll.max_share = 0.6
+	v.add_child(scroll)
+	var pagebox := VBoxContainer.new()
+	pagebox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(pagebox)
+	var body := UiTheme.label(pagebox, "", FONT)
 	_help.set_meta("body", body)
 	var table := VBoxContainer.new() # the control pages: a title, action | keys rows, a note
 	table.add_theme_constant_override("separation", 8)
-	v.add_child(table)
+	pagebox.add_child(table)
 	_help.set_meta("table", table)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
@@ -1287,6 +1307,15 @@ func _build_help() -> void:
 	)
 	var options := UiTheme.button(row, "Options", Vector2(200, 48))
 	row.move_child(options, 1) # Continue, Options, Leave
+	var pager := HBoxContainer.new() # mouse paging: the help has 15 pages
+	pager.add_theme_constant_override("separation", 16)
+	pager.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(pager)
+	v.move_child(pager, row.get_index())
+	var prev_b := UiTheme.button(pager, "Previous page", Vector2(200, 40))
+	var next_b := UiTheme.button(pager, "Next page", Vector2(200, 40))
+	prev_b.pressed.connect(func() -> void: show_help_page(_help_page - 1))
+	next_b.pressed.connect(func() -> void: show_help_page(_help_page + 1))
 	_help_continue.pressed.connect(_battle.set_paused.bind(false))
 	options.pressed.connect(_open_options)
 	_leave_ask = ConfirmDialog.new()
@@ -1332,6 +1361,10 @@ func _build_result() -> void:
 	_result_label = UiTheme.label(v, "", FONT + 2)
 	_result_rows = VBoxContainer.new()
 	_result_rows.add_theme_constant_override("separation", 6)
-	v.add_child(_result_rows)
+	_result_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var rscroll := FitScroll.new()
+	rscroll.max_share = 0.6
+	v.add_child(rscroll)
+	rscroll.add_child(_result_rows)
 	_result_back = UiTheme.button(v, "Back", Vector2(0, 52))
 	_result_back.pressed.connect(_battle.leave)

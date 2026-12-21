@@ -54,7 +54,8 @@ var camera: CameraRig
 var hud: BattleHud
 var audio: BattleAudio
 var mode := "command" # "command" or "captain"
-var paused := false
+var paused := false # the Esc menu and its help pages: nothing moves, no orders
+var tactical := false # the clock stands still (P, the top bar's Pause) but orders, selection and the camera work
 var over := false
 ## Where battle tips show: top left under the top bar, off the field's middle where clicks go.
 const TIP_AT := Rect2(8, 64, 0, 0)
@@ -182,7 +183,7 @@ func _process(delta: float) -> void:
 		return
 	var blend := _acc / BattleSim.STEP
 	var move := Vector2.ZERO
-	audio.running = not (paused or over or deploying)
+	audio.running = not (paused or tactical or over or deploying)
 	if not paused and not over:
 		if mode == "captain" and _hero() == null:
 			mode = "command" # the Captain fell
@@ -192,7 +193,7 @@ func _process(delta: float) -> void:
 				human,
 				move.rotated(-camera.yaw) if mode == "captain" else Vector2.ZERO,
 			)
-		if not deploying:
+		if not deploying and not tactical:
 			_acc += delta
 		var n := 0
 		while _acc >= BattleSim.STEP and n < MAX_STEPS:
@@ -283,6 +284,13 @@ func _unhandled_input(e: InputEvent) -> void:
 	if _pressed(e, &"pause"):
 		set_paused(not paused)
 		return
+	if not paused and not over and not deploying:
+		if _pressed(e, &"tactical_pause"):
+			set_tactical(not tactical)
+			return
+		if _pressed(e, &"fast"):
+			set_speed(1.0 if Engine.time_scale > 1.0 else 2.0)
+			return
 	if paused:
 		if _pressed(e, &"leave"): # pad B closes the pause panel like Esc; only the Leave button leaves (no leave by accident)
 			set_paused(false)
@@ -960,11 +968,29 @@ func _exit_tree() -> void:
 	Engine.time_scale = 1.0 # also when the node is freed without leave() (tests, scene change by the campaign)
 
 
+## The top bar's Pause / Play / Fast and the P and T keys: the clock stops (`tactical`) or runs at `scale` times.
+func set_tactical(on: bool) -> void:
+	tactical = on
+	if on:
+		Engine.time_scale = 1.0 # the camera must not glide at 2x while the battle stands still
+	_refresh_rings()
+	hud.top_bar.set_speed(1.0 if on else Engine.time_scale, on)
+
+
+func set_speed(scale: float) -> void:
+	if paused:
+		set_paused(false) # Play / Fast from the Esc menu resume, as the buttons always did
+	tactical = false
+	Engine.time_scale = scale
+	hud.top_bar.set_speed(scale, false)
+
+
 func set_paused(on: bool) -> void:
 	paused = on
 	_refresh_rings()
 	if on:
 		Engine.time_scale = 1.0 # the Fast button's 2x must not outlive a pause (BUG-02)
+		hud.top_bar.set_speed(1.0, tactical)
 		_end_box()
 		_end_right()
 		_leave_ok_at = Time.get_ticks_msec() + LEAVE_LOCK_MS
