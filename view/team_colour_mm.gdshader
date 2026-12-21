@@ -1,6 +1,6 @@
 shader_type spatial;
 // The MultiMesh twin of team_colour.gdshader (Settings.multimesh_units, audit OPT-27): the side colour, the tint and the hit
-// flash come per instance in INSTANCE_CUSTOM (rgb = the side's colour in linear space, a = the tint, plus 2.0 while flashing)
+// flash come per instance in INSTANCE_CUSTOM (rgb = the side's colour as given (sRGB: the Compatibility renderer writes ALBEDO unconverted, like team_colour.gdshader), a = the tint, plus 2.0 while flashing)
 // because one material serves every side. COLOR stays the model's vertex colour with the team mask in its alpha.
 varying vec4 unit;
 

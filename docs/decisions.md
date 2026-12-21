@@ -1275,3 +1275,27 @@ Owner asked for every item of the outside audit (`docs/plans/audit-2026-12-20.tx
   still the menu with its help pages and stops everything. T toggles 2x speed. The top bar's Pause button is the same pause.
 - Order cues use the existing order horn at other pitches (run, halt, ability, split); gate_break has its own two voices.
   New sound files are a later pass.
+
+### Audit task 9: arrow ammunition, new sounds, MultiMesh trial (2026-12-21)
+- PLAY-07: every shooter (`ammo` in its `GameData.UNITS` block: bows 24-30, crossbows 20, slinger 36) has a limited store
+  per battle; a siege's defenders are exempt (`ammo` is -1 for `BattleSim.defender`). At 0 its reach is `min_reach` and it fights
+  as a weak melee man (`melee_dmg`). Mages are not shooters (no ammo). The troop card shows "Shots", the help page "FIELD RULES
+  (continued)" says it.
+- PLAY-07: a shot loses `GameData.FRIENDLY_FIRE.per_man` (5 %) of its damage for each ally of the shooter within 2.5 m of the
+  target, up to 40 %; an arcing bow loses half of that share (it comes down from above). Computed in `BattleSim._friendly_fire`.
+- PLAY-07: a mounted shooter (`kite = 0.5`: the two centaur archers) under Charge rides away from a foe closer than half its
+  reach, shooting as it goes (`BattleSim._update`; pinned at the arena edge it just stands, no flee-path search).
+- These moved the preset state hashes of `test_classes` on purpose (skirmish, last_stand, mirror, defence).
+- PLAY-05 clips (Stable Audio 3 Small-SFX, ACE-Step for music; each has its `SOURCES.txt` line; first takes, not yet auditioned by
+  the owner): `charge` (the Captain's Charge order given to cavalry), `rout_horn`, `rally_horn`, `spell`, `heal` (a `mend`-kind
+  spell), `raise`, `war_cry` (the Captain's ability cue, was the order horn at 1.6x pitch), `death`, `crumble`, `wind` (a loop on the
+  Music bus under the battle loop), `menu_music` (menus) and `campaign_music` (map and town screens; `UiSound.ensure(host, track)`,
+  a looping Music-bus player that carries on between screens with the same track). Event clips are heard only within
+  `HEAR_RADIUS` of the camera and at most once per `BattleAudio.CALL_GAP[key]` (a rout comes once per man).
+- OPT-27: `Settings.multimesh_units` ("Draw units in batches (experimental)" in Options, off by default) draws every troop look as
+  one MultiMesh (`UnitRenderer.multimesh`, `team_colour_mm.gdshader`; the side colour, tint and hit flash travel in
+  INSTANCE_CUSTOM; the instance colour stays white because the Compatibility renderer corrupts the model's vertex colour
+  otherwise). Measured on the owner's desktop (`--preset=field --size=N --measure=20 --vsync=off`, 1280x800, Compatibility):
+  size 2 (2001 units) 49.7 fps single nodes, 57.8 MultiMesh; size 3 (3001 units) 22.1 vs 24.5 (a first run 21.5 vs 24.4), p99 frame
+  about the same. Gain 10-16 %, since the 12-19 ms sim step dominates: left off until the owner sees it is worth it. `--multimesh=on`
+  is the dev flag for the frame-rate test.

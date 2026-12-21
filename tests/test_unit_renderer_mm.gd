@@ -61,10 +61,10 @@ func test_position_and_side_colour_in_the_buffer() -> void:
 	var b := g.multimesh.buffer
 	T.near(b[3], 12.0, 0.01, "x")
 	T.near(b[11], 5.0, 0.01, "z")
-	var red := Color.RED.srgb_to_linear()
-	T.near(b[12], red.r, 0.001, "side colour r")
-	T.near(b[13], red.g, 0.001, "side colour g")
-	T.ok(b[15] > 0.5 and b[15] < 1.5, "tint, no flash")
+	var red := Color.RED
+	T.near(b[16], red.r, 0.001, "side colour r")
+	T.near(b[17], red.g, 0.001, "side colour g")
+	T.ok(b[19] > 0.5 and b[19] < 1.5, "tint, no flash")
 
 
 func test_flash_and_death_and_release() -> void:
@@ -73,7 +73,7 @@ func test_flash_and_death_and_release() -> void:
 	frame(us, 0)
 	r.play({ kind = "hit", attacker = 9, target = 1 })
 	frame(us, 1)
-	T.ok(groups()[0].multimesh.buffer[15] > 1.5, "flashing: tint + 2")
+	T.ok(groups()[0].multimesh.buffer[19] > 1.5, "flashing: tint + 2")
 	r.play({ kind = "death", id = 1 })
 	u.dead = true
 	for i in 100:

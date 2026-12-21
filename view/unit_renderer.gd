@@ -38,7 +38,7 @@ class Group extends RefCounted:
 	var n := 0
 
 
-const MM_STRIDE := 16 # 12 floats of transform and 4 of INSTANCE_CUSTOM
+const MM_STRIDE := 20 # 12 floats of transform, 4 of colour (always white: the model's vertex colour must pass unchanged) and 4 of INSTANCE_CUSTOM
 
 class Slot extends RefCounted:
 	var node: MeshInstance3D # null when drawn by a Group
@@ -348,6 +348,14 @@ func _release(id: int) -> void:
 	_slots.erase(id)
 
 
+func _exit_tree() -> void:
+	for g: Group in _groups.values(): # no MultiMesh outlives the node (they leaked at exit)
+		g.node.multimesh = null
+		g.mm.mesh = null
+	_groups.clear()
+	_slots.clear()
+
+
 func _group_of(key: String, look: int, mesh: Mesh) -> Group:
 	var gk := "%s#%d" % [key, look]
 	var g: Group = _groups.get(gk)
@@ -355,6 +363,7 @@ func _group_of(key: String, look: int, mesh: Mesh) -> Group:
 		g = Group.new()
 		g.mm = MultiMesh.new()
 		g.mm.transform_format = MultiMesh.TRANSFORM_3D
+		g.mm.use_colors = true
 		g.mm.use_custom_data = true
 		g.mm.mesh = mesh
 		g.mm.custom_aabb = AABB(Vector3(-600, -10, -600), Vector3(1200, 60, 1200)) # units spread over the arena: never culled by the origin
@@ -377,7 +386,6 @@ func _write(s: Slot, b: Basis) -> void:
 	if at + MM_STRIDE > g.buf.size():
 		g.buf.resize(maxi(g.buf.size() * 2, 64 * MM_STRIDE))
 	var c := _colours[s.side] if s.side < _colours.size() else FALLBACK_COLOUR
-	c = c.srgb_to_linear()
 	var tint := 1.0 + (s.tint / float(TINTS - 1) * 2.0 - 1.0) * TINT_JITTER
 	var buf := g.buf
 	buf[at] = b.x.x
@@ -392,10 +400,14 @@ func _write(s: Slot, b: Basis) -> void:
 	buf[at + 9] = b.y.z
 	buf[at + 10] = b.z.z
 	buf[at + 11] = s.pos.z
-	buf[at + 12] = c.r
-	buf[at + 13] = c.g
-	buf[at + 14] = c.b
-	buf[at + 15] = tint + (2.0 if s.flash_on else 0.0)
+	buf[at + 12] = 1.0
+	buf[at + 13] = 1.0
+	buf[at + 14] = 1.0
+	buf[at + 15] = 1.0
+	buf[at + 16] = c.r
+	buf[at + 17] = c.g
+	buf[at + 18] = c.b
+	buf[at + 19] = tint + (2.0 if s.flash_on else 0.0)
 	g.buf = buf
 	g.n += 1
 
