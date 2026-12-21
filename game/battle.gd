@@ -148,6 +148,7 @@ func start(setup: BattleSetup) -> void:
 	camera = CameraRig.new()
 	add_child(camera)
 	camera.bounds = sim.arena
+	camera.height_at = view.land_height_at
 	audio = BattleAudio.new()
 	add_child(audio)
 	audio.setup(camera)
@@ -431,7 +432,7 @@ func _right_button(e: InputEventMouseButton) -> void:
 		var dragged := e.position.distance_to(_right_px) >= DRAG_PX
 		var raw := _route_raw
 		_end_right()
-		if dragged and e.ctrl_pressed:
+		if dragged and (e.ctrl_pressed or raw.size() > 1): # Ctrl let go before the button still keeps the drawn route
 			raw.append(b)
 			route_order(route_points(raw), e.alt_pressed)
 		elif dragged:
@@ -827,7 +828,10 @@ func select_slot(slot: int) -> void:
 	if g is String:
 		select_group(g)
 	else:
-		select_units(slot_ids(slot))
+		var ids := slot_ids(slot)
+		if ids.is_empty():
+			return # every man of the group is dead: keep the selection, a second press does not recentre either
+		select_units(ids)
 	selected_slot = slot
 	var now := Time.get_ticks_msec()
 	if slot == _slot_press and now - _slot_press_ms <= DOUBLE_PRESS_MS and not selection.is_empty():

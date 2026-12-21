@@ -185,7 +185,7 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 	if sim.kind == "siege":
 		city = CityView.new()
 		city.name = "City"
-		city.ground_height = _land_height_at # the town stands on the land, not on its own walls
+		city.ground_height = land_height_at # the town stands on the land, not on its own walls
 		add_child(city)
 		city.setup(sim.blocks, { rect = sim.gate_rect } if sim.gate != null else { }, sim.doors, sim.defender_kind)
 	for p in sim.ladder_spots:
@@ -210,14 +210,14 @@ func ground_height_at(p: Vector2) -> float:
 			return GameData.TOWER_HEIGHT
 	for r in _sim.breaches if _sim != null else []: # the rubble of a breach is ground
 		if r.has_point(p):
-			return _land_height_at(p)
+			return land_height_at(p)
 	for r in _walls:
 		if r.has_point(p):
 			return GameData.WALL_HEIGHT
 	for r in _bridges:
 		if r.has_point(p):
 			return BRIDGE_LIFT
-	return _land_height_at(p)
+	return land_height_at(p)
 
 
 ## Height in metres where a unit standing on the wall-top at sim point `p` stands: the gatehouse's deck over the gate (the
@@ -230,7 +230,7 @@ func wall_top_height_at(p: Vector2) -> float:
 
 
 ## Height in metres of the drawn land at sim point `p`: the highest hill mound over it (see _dome_point), else 0.
-func _land_height_at(p: Vector2) -> float:
+func land_height_at(p: Vector2) -> float:
 	var y := 0.0
 	for h: Dictionary in _hills:
 		var k: float = p.distance_squared_to(h.pos) / (h.r * h.r)
@@ -567,7 +567,7 @@ func show_rings(rings: Array[Dictionary]) -> void:
 				var dir := Vector2.from_angle(TAU * i / n)
 				for e in [[inner, 0.0], [ring.r, RING_FILL]]:
 					var p: Vector2 = ring.pos + dir * e[0]
-					fverts.append(Vector3(p.x, _land_height_at(p) + RING_FILL_LIFT, p.y))
+					fverts.append(Vector3(p.x, land_height_at(p) + RING_FILL_LIFT, p.y))
 					fcols.append(Color(c, e[1]))
 				var j := fbase + i * 2
 				var k := fbase + ((i + 1) % n) * 2
@@ -577,7 +577,7 @@ func show_rings(rings: Array[Dictionary]) -> void:
 			var dir := Vector2.from_angle(TAU * i / n)
 			for w in [-0.5, 0.5]:
 				var p: Vector2 = ring.pos + dir * (ring.r + w * RING_WIDTH)
-				verts.append(Vector3(p.x, _land_height_at(p) + RING_LIFT, p.y))
+				verts.append(Vector3(p.x, land_height_at(p) + RING_LIFT, p.y))
 				cols.append(c)
 			var j := base + i * 2
 			var k := base + ((i + 1) % n) * 2
@@ -1025,7 +1025,8 @@ func _scatter(
 				rng.randf_range(-tilt, tilt),
 			)
 		b = b.scaled_local(Vector3.ONE * rng.randf_range(scale_min, scale_max))
-		mm.set_instance_transform(i, Transform3D(b, Vector3(cos(ang) * rad, 0.0, sin(ang) * rad)))
+		var off := Vector2(cos(ang), sin(ang)) * rad
+		mm.set_instance_transform(i, Transform3D(b, Vector3(off.x, land_height_at(f.pos + off), off.y))) # on the hill, not under it
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	return mi

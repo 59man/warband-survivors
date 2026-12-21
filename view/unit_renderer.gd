@@ -42,6 +42,7 @@ class Slot extends RefCounted:
 	var lunge := 0.0 # seconds left
 	var lunge_dir := Vector2.ZERO
 	var flash := 0.0 # seconds left
+	var flash_on := false # the overlay is on (a frame hitch longer than FLASH_TIME still shows it for one frame)
 	var dying := -1.0 # seconds since death started, -1 = alive
 	var radius := 0.5
 	var climb_y := -1.0 # height on a ladder or the stairs (the sim's SimUnit.climb, .stair), -1 when not on one
@@ -156,7 +157,7 @@ func play(event: Dictionary) -> void:
 			var t: Slot = _slots.get(event.target)
 			if t != null:
 				t.flash = FLASH_TIME
-			if a != null and t != null:
+			if a != null and t != null and not event.get("ranged", false): # an archer shooting does not lunge
 				a.lunge = LUNGE_TIME
 				a.lunge_dir = (t.cur_pos - a.cur_pos).normalized()
 		"death":
@@ -216,8 +217,13 @@ func _pose(s: Slot, id: int, blend: float, dt: float) -> bool:
 	var sway := 0.0
 	var tip := 0.0
 	if s.flash > 0.0:
+		var first := not s.flash_on
 		s.flash = maxf(s.flash - dt, 0.0)
-		s.node.material_overlay = _flash_overlay() if s.flash > 0.0 else null
+		s.flash_on = s.flash > 0.0 or first
+		s.node.material_overlay = _flash_overlay() if s.flash_on else null
+	elif s.flash_on:
+		s.flash_on = false
+		s.node.material_overlay = null
 	if s.dying >= 0.0:
 		s.dying += dt
 		if s.dying >= DEATH_TIME:
