@@ -253,7 +253,9 @@ func test_the_target_survives_a_save() -> void:
 func test_income_pressure_from_turn_15_up_to_double() -> void:
 	T.eq(CampaignData.AI.pressure_turn, 15, "from turn 15")
 	T.eq(CampaignData.AI.pressure_rate, 0.03, "3 % a turn")
-	T.eq(CampaignData.AI.pressure_cap, 2.0, "at most double")
+	T.eq(CampaignData.ai_level("hard").pressure_cap, 2.0, "at most double on Hard")
+	T.eq(CampaignData.ai_level("normal").pressure_cap, 1.5, "one and a half times on Normal")
+	T.eq(CampaignData.ai_level("easy").pressure_cap, 1.0, "none on Easy")
 	var c := Campaign.create(1) # faction 0 a person, faction 1 the computer
 	var person := c.income(0)
 	var base := c.income(1)
@@ -264,7 +266,12 @@ func test_income_pressure_from_turn_15_up_to_double() -> void:
 	c.state.turn = CampaignData.AI.pressure_turn + 9
 	T.eq(c.income(1), roundi(base * 1.3), "30 % ten turns on")
 	c.state.turn = CampaignData.AI.pressure_turn + 100
-	T.eq(c.income(1), roundi(base * 2.0), "capped at double")
+	T.eq(c.income(1), roundi(base * 1.5), "capped at one and a half on Normal")
+	c.state.difficulty = "hard"
+	T.eq(c.income(1), roundi(base * 2.0), "capped at double on Hard")
+	c.state.difficulty = "easy"
+	T.eq(c.income(1), base, "none on Easy")
+	c.state.difficulty = "normal"
 	T.eq(c.income(0), person, "a person's faction feels none")
 
 

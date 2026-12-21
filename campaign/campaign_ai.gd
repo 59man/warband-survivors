@@ -912,6 +912,12 @@ static func _army_odds(c: Campaign, a: Dictionary, seen: Dictionary) -> float:
 	return INF if other <= 0.0 else AutoResolve.side_strength(st, 0) / other
 
 
+## PLAY-12: how many rounds a besieger sits before it gives up: a supplied one (own town near, or a horde) waits for the food.
+static func _siege_turns(c: Campaign, a: Dictionary) -> int:
+	var supplied := c.is_horde(a.faction) or c.own_town_near(a.cell, a.faction) >= 0
+	return CampaignData.AI.siege_max_turns_supplied if supplied else CampaignData.AI.siege_max_turns
+
+
 ## A besieging army: lifts the siege when the besiegers are worn down, else storms when it can (ladders, or Chargers)
 ## and the odds are assault_odds or better, else waits (the ladders grow, the city starves, so the odds improve).
 static func _besiege(c: Campaign, id: int, city: int, stormed: Array[int]) -> void:
@@ -920,7 +926,7 @@ static func _besiege(c: Campaign, id: int, city: int, stormed: Array[int]) -> vo
 	var units := _pool(c, s.armies)
 	if (
 		Campaign.men(units) < s.get("men", 0) * CampaignData.AI.give_up_share
-		or int(s.get("turns", 0)) >= CampaignData.AI.siege_max_turns
+		or int(s.get("turns", 0)) >= _siege_turns(c, a)
 	):
 		var home := _nearest_own_city(c, a.faction, a.cell)
 		if home >= 0 and a.points > 0.0:

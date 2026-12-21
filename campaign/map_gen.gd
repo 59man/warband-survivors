@@ -132,7 +132,7 @@ static func _camps(
 		var t := 0.0 if dmax <= dmin else float(dists[i] - dmin) / float(dmax - dmin)
 		var men := maxi(roundi(lerpf(float(camps.strength[0]), float(camps.strength[1]), t)), 1)
 		var guards := _guard_pool(pool, t >= 0.5)
-		out.append({ cell = cells[i], units = _guard_units(rng, guards, men), loot = _camp_loot(rng, camps, men, pool) })
+		out.append({ cell = cells[i], units = _guard_units(rng, guards, men), loot = _camp_loot(rng, camps, men, pool, t) })
 	return out
 
 
@@ -197,8 +197,10 @@ static func _guard_units(rng: RandomNumberGenerator, pool: Array[String], men: i
 
 
 ## A camp's loot, rolled from `camps.loot` odds: gold (x CAMP_GOLD_PER_MEN men), experience (x CAMP_XP_PER_MEN), an item
-## (a random ITEMS key) and a recruit regiment (a full regiment of a random troop key). Kinds not rolled stay empty.
-static func _camp_loot(rng: RandomNumberGenerator, camps: Dictionary, men: int, pool: Array[String]) -> Dictionary:
+## (an ITEMS key) and a recruit regiment (a full regiment of a troop key). Kinds not rolled stay empty. PLAY-13: the
+## camp's tier `t` (0 near the homes, 1 far) scales the prizes: a near camp gives cheap items and the guards' own kind of
+## recruits (`_guard_pool`), a far one the dear items and the level-2 troops too.
+static func _camp_loot(rng: RandomNumberGenerator, camps: Dictionary, men: int, pool: Array[String], t := 0.5) -> Dictionary:
 	var odds: Dictionary = camps.loot
 	var loot := { gold = 0, xp = 0, item = "", recruits = { } }
 	if rng.randf() < float(odds.get("gold", 0.0)):
@@ -207,9 +209,14 @@ static func _camp_loot(rng: RandomNumberGenerator, camps: Dictionary, men: int, 
 		loot.xp = roundi(men * CampaignData.CAMP_XP_PER_MEN)
 	if rng.randf() < float(odds.get("item", 0.0)):
 		var items: Array = GameData.ITEMS.keys()
-		loot.item = String(items[rng.randi_range(0, items.size() - 1)])
+		items.sort_custom(func(a: String, b: String) -> bool: return GameData.ITEMS[a].value < GameData.ITEMS[b].value)
+		var n := items.size()
+		var hi := clampi(roundi(lerpf(n * 0.4, float(n), t)) - 1, 0, n - 1) # the dearest item a camp of this tier may give
+		var lo := clampi(roundi(lerpf(0.0, n * 0.5, t)), 0, hi)
+		loot.item = String(items[rng.randi_range(lo, hi)])
 	if rng.randf() < float(odds.get("recruits", 0.0)):
-		var key: String = pool[rng.randi_range(0, pool.size() - 1)]
+		var from := _guard_pool(pool, t >= 0.5)
+		var key: String = from[rng.randi_range(0, from.size() - 1)]
 		loot.recruits = { key = key, men = Regiments.size_of(key) }
 	return loot
 

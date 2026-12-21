@@ -199,7 +199,7 @@ const AUTO_MANGONEL_WALL := 0.5 # ... and this share of the wall's worth (its br
 const AUTO_FIELD_CLASS_DPS := { "inf": 1.0, "rng": 6.0, "cav": 3.0, "mage": 1.0, "siege": 1.0 } # a field battle's class weights (phase E Task 11 re-fit, tests/auto_resolve_fit.gd: AUTO 22/24, HOLDOUT 29/32)
 const AUTO_FIELD_LOSS := 0.7 # a calculated field battle's winner loses the square law's share to this power (under 1: flatter, a close winner pays more) (phase E Task 11 re-fit, tests/auto_resolve_fit.gd: AUTO 22/24, HOLDOUT 29/32)
 const AUTO_MORALE_POWER := 0.0 # a field battle counts a troop's hit points (morale / MORALE.default) to this power (0: plain hit points; troops that break early count less, no morale in a siege) (phase E Task 11 re-fit, tests/auto_resolve_fit.gd: AUTO 22/24, HOLDOUT 29/32)
-const AUTO_ROUT_KEEP := 0.85 # a calculated field battle's loser keeps this share of its troops (rounded down) and retreats; fitted to the fought loser's surviving share: 0.35 until phase 8 Part 2, 0.85 since (the beaten flee alive, `BattleSim.result` counts a fled man as a survivor, and the Dead's fear makes them flee; fought loser loss 0.52 -> 0.18; phase 8 Part 5, AUTO_LOSER 0.507 -> 0.122)
+const AUTO_ROUT_KEEP := 0.75 # PLAY-12 (was 0.85, owner decision 2026-12-20: fewer chase ping-pongs; not re-fitted to the fought shards); a calculated field battle's loser keeps this share of its troops (rounded down) and retreats; fitted to the fought loser's surviving share: 0.35 until phase 8 Part 2, 0.85 since (the beaten flee alive, `BattleSim.result` counts a fled man as a survivor, and the Dead's fear makes them flee; fought loser loss 0.52 -> 0.18; phase 8 Part 5, AUTO_LOSER 0.507 -> 0.122)
 const AUTO_FEAR := 16.0 # phase 8 Part 5: in a field battle a side's hit points are divided by 1 + AUTO_FEAR x (the foe's mean `fear`) x (its own share of men who can feel fear); fitted on the fought field matchups with the shards of 2026-12-16 (plateau 12 to 24: AUTO 23/24, HOLDOUT 29/32, ROSTER 5/8; 0 gave AUTO 21/24, ROSTER 3/8)
 const AUTO_RAISE_SHARE := 0.3 # phase 8 Part 2: a calculated battle estimates the winner's raised as min(its raisers' max, the foes' fallen x GameData.RAISE_CHANCE x this); the fought sim raises by chance (first guess)
 ## Phase D Part 2 Task 3: a hero's army effects in a calculated battle. Its `army_dmg` multiplies the side's strength by
@@ -750,9 +750,9 @@ const HOME := {
 	},
 	"dead": {
 		gold = 300,
-		buildings = { keep = 2, barracks = 2, range = 1, stable = 2, market = 1, wall = 1 },
-		garrison = { swarm = 300, shooter = 30, charger = 20 },
-		army = { swarm = 300, shooter = 30, charger = 20 },
+		buildings = { keep = 2, barracks = 2, range = 1, stable = 2, market = 1, wall = 1, graveyard = 1 },
+		garrison = { swarm = 200, shooter = 20, charger = 15 }, # PLAY-12: was 300 / 30 / 20 each (700 men to the Humans' 330)
+		army = { swarm = 200, shooter = 20, charger = 15 },
 	},
 	"beasts": {
 		gold = 800, # no town income: the horde starts with its plunder chest (phase 8 Part 3 Task 4 tune)
@@ -823,7 +823,7 @@ const START := {
 ## (1 + road steps) ^ step_power, so a weak near city comes before a far strong one. A foe army within threat_steps road
 ## steps whose odds against a city (its defence as it stands) are threat_odds or better threatens it: the city keeps its
 ## garrison home, and an army of the city's faction that gets there no later than the foe marches back. Pressure: from
-## turn pressure_turn a computer faction's income grows by pressure_rate of itself a turn (linear), up to pressure_cap
+## turn pressure_turn a computer faction's income grows by pressure_rate of itself a turn (linear), up to the difficulty's pressure_cap
 ## times (design 8: waiting is not safe). A besieger (it has the ladders, or Chargers)
 ## assaults at assault_odds or better (the odds of the army against the city with its walls, gate, towers and hunger),
 ## else waits; it lifts the siege and marches home when its army is below give_up_share of what it began with. A
@@ -851,17 +851,20 @@ const AI := {
 	step_power = 1.5,
 	pressure_turn = 15,
 	pressure_rate = 0.03,
-	pressure_cap = 2.0,
+	## PLAY-12: the cap of the income pressure is the difficulty's (AI_LEVELS pressure_cap: easy 1 = none, normal 1.5, hard 2).
 	assault_odds = 1.3 * 1.3,
 	sally_odds = 1.5 * 1.5,
 	give_up_share = 0.5,
 	## A besieger lifts the siege (and marches home, or storms if held ground blocks the retreat) once the siege has run
 	## this many rounds: no war stalls (phase D Task 8).
 	siege_max_turns = 4,
+	## ... or this many while the besieger is supplied (an own town within RAID_REACH, or a horde with its camp): the city's
+	## food runs out (FOOD: village 4, town 6, city 8 rounds) before the siege is given up (PLAY-12).
+	siege_max_turns_supplied = 7,
 	## Heroes and camps (phase D Part 2 Task 5). camp_worth: what each kind of loot a seen camp is known to guard is
 	## worth to the computer (CampaignAI.best_camp), on the scale of city_value; hire_weights: what the computer wants
 	## of a hero type's `start` effect (CampaignAI.pick_hire), an effect kind to its weight.
-	camp_worth = { gold = 1.5, xp = 1.8, item = 4.5, recruits = 3.0 },
+	camp_worth = { gold = 1.5, xp = 1.8, item = 2.5, recruits = 3.0 }, # PLAY-13: item was 4.5, above a city (3.0)
 	hire_weights = {
 		hero_dmg = 1.0,
 		hero_hp = 1.0,
@@ -879,9 +882,10 @@ const AI := {
 }
 
 ## The difficulty levels (phase 8 Part 1, design B): `name` for the screen and the decision knobs each level runs
-## (CampaignData.ai_level; the campaign AI, CampaignAI, and the battle AI, SideAI). Difficulty changes only the
-## computer's decisions, never gold, income, troops, sight or knowledge (owner): no knob here names a resource, and a
-## test keeps that true. Normal is the computer's today, its every knob read from the current AI constants so its code
+## (CampaignData.ai_level; the campaign AI, CampaignAI, and the battle AI, SideAI). Difficulty changes the computer's
+## decisions, never its starting gold, troops, sight or knowledge (owner): no knob here names a resource, and a test
+## keeps that true. The one exception is the late-game income pressure (AI.pressure_turn, Campaign.pressure): its cap
+## is the level's `pressure_cap` (easy 1 = none, normal 1.5, hard 2; PLAY-12, BUG-55). Normal is the computer's today, its every knob read from the current AI constants so its code
 ## path is the one that ran before this table; a knob that is false or 0 at a level leaves today's code path untouched.
 ## `attack_odds`: odds the campaign AI needs to attack (easy attacks at 0.8 x normal, a lower bar: at worse odds).
 ## `camp_raids`: whether it raids seen camps (easy false). `flank`: the battle AI's flank plan (easy false).
@@ -913,6 +917,7 @@ const AI_LEVELS := {
 		clump = false,
 		ability_bands = 0,
 		patient = false,
+		pressure_cap = 1.0, # PLAY-12: the most the computer's income pressure reaches (easy 1 = none; AI.pressure_turn and pressure_rate set when and how fast)
 	},
 	normal = {
 		name = "Normal",
@@ -930,6 +935,7 @@ const AI_LEVELS := {
 		clump = false,
 		ability_bands = 0,
 		patient = false,
+		pressure_cap = 1.5, # PLAY-12: the most the computer's income pressure reaches (easy 1 = none; AI.pressure_turn and pressure_rate set when and how fast)
 	},
 	hard = {
 		name = "Hard",
@@ -947,6 +953,7 @@ const AI_LEVELS := {
 		clump = true,
 		ability_bands = 3,
 		patient = true,
+		pressure_cap = 2.0, # PLAY-12: the most the computer's income pressure reaches (easy 1 = none; AI.pressure_turn and pressure_rate set when and how fast)
 	},
 }
 

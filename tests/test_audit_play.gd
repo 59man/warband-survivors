@@ -226,3 +226,37 @@ func test_play11_slots_stay_on_the_field() -> void:
 	for id in band.ranks:
 		low = minf(low, s.arena.end.y - s.units[id].slot.y)
 	T.ok(low >= 0.0, "every slot is on the field")
+
+
+## PLAY-13: a near camp (t = 0) never gives the dearest items or level-2 recruits; a far one (t = 1) never the cheapest half.
+func test_play13_camp_loot_scales_with_tier() -> void:
+	var camps := { loot = { item = 1.0, gold = 0.0, xp = 0.0, recruits = 1.0 } }
+	var pool := MapGen._troop_pool()
+	var worth := func(k: String) -> int: return int(GameData.ITEMS[k].value)
+	var values: Array[int] = []
+	for k: String in GameData.ITEMS:
+		values.append(GameData.ITEMS[k].value)
+	values.sort()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for i in 80:
+		var near := MapGen._camp_loot(rng, camps, 60, pool, 0.0)
+		var far := MapGen._camp_loot(rng, camps, 60, pool, 1.0)
+		T.ok(worth.call(near.item) <= values[roundi(values.size() * 0.4) - 1], "near item %s is cheap" % near.item)
+		T.ok(worth.call(far.item) >= values[roundi(values.size() * 0.5)], "far item %s is dear" % far.item)
+		T.ok(MapGen._guard_pool(pool, false).has(near.recruits.key), "near recruit %s is a level-1 troop" % near.recruits.key)
+
+
+## PLAY-12: the Dead start with a graveyard and under twice the Humans' men; a horde or a besieger beside an own town waits longer.
+func test_play12_dead_start_and_supplied_sieges() -> void:
+	var dead: Dictionary = CampaignData.HOME.dead
+	T.ok(dead.buildings.get("graveyard", 0) >= 1, "a starting graveyard")
+	var men := func(h: Dictionary) -> int:
+		var n := 0
+		for part in [h.get("garrison", { }), h.army]:
+			for k in part:
+				n += int(part[k])
+		return n
+	T.ok(men.call(dead) < 2 * men.call(CampaignData.HOME.humans), "the Dead start under twice the Humans' men: %d" % men.call(dead))
+	T.ok(CampaignData.AI.siege_max_turns_supplied > CampaignData.AI.siege_max_turns, "a supplied siege lasts longer")
+	T.ok(CampaignData.AUTO_ROUT_KEEP < 0.85, "the beaten keep less in a calculated field battle")
