@@ -13,6 +13,7 @@ var no: Button
 var _title: Label
 var _text: Label
 var _on_yes := Callable()
+var clock: Callable = Time.get_ticks_msec # msec; a test swaps in a fake one (QA-05)
 var _opened_at := 0 # msec; mouse presses on the buttons are ignored for GUARD_MS after open() (a double click)
 
 const GUARD_MS := 250
@@ -41,11 +42,11 @@ func _init() -> void:
 	yes = UiTheme.button(row, "Yes", Vector2(230, 52))
 	yes.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	yes.pressed.connect(_confirmed)
-	yes.gui_input.connect(_guard)
+	yes.gui_input.connect(_guard.bind(yes))
 	no = UiTheme.button(row, "No", Vector2(230, 52))
 	no.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	no.pressed.connect(close)
-	no.gui_input.connect(_guard)
+	no.gui_input.connect(_guard.bind(no))
 
 
 func open(
@@ -63,7 +64,7 @@ func open(
 	no.text = no_text
 	_on_yes = on_yes
 	is_open = true
-	_opened_at = Time.get_ticks_msec()
+	_opened_at = clock.call()
 	opened.emit()
 	position = Vector2.ZERO
 	size = get_viewport_rect().size
@@ -79,9 +80,9 @@ func close() -> void:
 	closed.emit()
 
 
-func _guard(e: InputEvent) -> void:
-	if e is InputEventMouseButton and Time.get_ticks_msec() - _opened_at < GUARD_MS:
-		(yes as Control).accept_event()
+func _guard(e: InputEvent, button: Control) -> void:
+	if e is InputEventMouseButton and int(clock.call()) - _opened_at < GUARD_MS:
+		button.accept_event()
 
 
 func _confirmed() -> void:

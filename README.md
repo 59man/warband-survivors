@@ -39,7 +39,7 @@ Total War and Bannerlord conventions.
 godot --path . -- --preset=siege --seed=1
 ```
 
-Presets: `skirmish`, `last_stand`, `mirror`, `field`, `siege`, `defence`, `crossing`, `roster`.
+Presets: `skirmish`, `last_stand`, `mirror`, `field`, `siege`, `defence`, `crossing`, `roster`, `starters`.
 
 ## Tests
 

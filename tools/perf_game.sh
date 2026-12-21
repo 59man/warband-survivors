@@ -5,6 +5,11 @@
 # Opens a window: run it on the desktop for real numbers, under xvfb-run only as a smoke test.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# QA-10: the screenshot and perf scripts need a display; xvfb-run is the headless one (Arch: pacman -S xorg-server-xvfb)
+if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && ! command -v xvfb-run >/dev/null; then
+	echo "perf_game: no display and no xvfb-run; install xorg-server-xvfb (Arch) or run it on the desktop" >&2
+	exit 1
+fi
 secs=30
 for a in "$@"; do
 	case $a in --seconds=*) secs=${a#--seconds=} ;; *) echo "usage: $0 [--seconds=N]" >&2; exit 2 ;; esac
