@@ -2,8 +2,8 @@ class_name ArmyPanel
 extends PanelContainer
 ## The bottom-centre panel of the campaign screen: the selected army's regiments and orders, or a focused town's
 ## garrison and siege orders. It only reads the campaign and asks for orders through the `action` signal (names:
-## "split", "merge", "encamp", "raid", "open_camp", "place_converts", "open_town", "assault", "sally"). Split and
-## merge emit but the screen shows "Comes later in phase 9" until those rules exist.
+## "encamp", "raid", "open_camp", "place_converts", "open_town", "assault", "sally"). Splitting and merging regiments
+## is the Exchange view and the town screen's Merge plates, not plates here.
 ## The Exchange plate (phase 9 Part 2 Task 6) shows with an own army beside (Campaign.can_exchange either way): it turns the
 ## panel into two card strips, the selected army above and the other below; a click on a card asks for that regiment to move
 ## to the other army, a Shift-click for every regiment of its type, through `exchange_card`.
@@ -29,8 +29,6 @@ var _exchange: Button
 var _next: Button
 var _exchanging := false
 var _partner := -1 # the army below the selected one while exchanging
-var _split: Button
-var _merge: Button
 var _encamp: Button
 var _raid: Button
 var _open_camp: Button
@@ -85,8 +83,6 @@ func _init() -> void:
 	acts.add_theme_constant_override("separation", 4)
 	acts.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(acts)
-	_split = _action_button(acts, "Split", "split")
-	_merge = _action_button(acts, "Merge", "merge")
 	_exchange = _action_button(acts, "Exchange", "exchange")
 	_exchange.pressed.connect(_toggle_exchange)
 	_next = _action_button(acts, "Next army", "next")
@@ -121,8 +117,6 @@ func show_army(camp: Campaign, id: int, city := -1) -> void:
 	_fill_cards(regs, col)
 	var horde: bool = a.faction == me and _c.is_horde(a.faction)
 	_hide_orders()
-	_split.visible = true
-	_merge.visible = true
 	_exchange_update(a)
 	_encamp.visible = horde
 	_raid.visible = horde
@@ -283,7 +277,7 @@ func _fill_cards(regs: Array, col: Color) -> void:
 
 
 func _hide_orders() -> void:
-	for b: Button in [_split, _merge, _exchange, _next, _encamp, _raid, _open_camp, _place, _open_town, _assault, _sally]:
+	for b: Button in [_exchange, _next, _encamp, _raid, _open_camp, _place, _open_town, _assault, _sally]:
 		b.visible = false
 
 
@@ -346,14 +340,6 @@ func open_camp_button() -> Button:
 
 func open_town_button() -> Button:
 	return _open_town
-
-
-func split_button() -> Button:
-	return _split
-
-
-func merge_button() -> Button:
-	return _merge
 
 
 func exchange_button() -> Button:

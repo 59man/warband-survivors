@@ -27,6 +27,8 @@ enum Morale {
 	CRUMBLING,
 }
 
+const ROUT_AHEAD := 30.0 # metres ahead a routed runner looks for blocked ground (nav waypoint)
+const BAND_KEY := 100000 # BUG-56: a band key is side * BAND_KEY + band (more bands than this on one side never happen)
 const THINK_EVERY := 6 # steps between re-thinks (0.2 s), staggered by unit id
 const STILL_MOVE := 0.05 # hero_move at most this long, or a Captain moving at most this share of his speed, counts as standing still (_enter_door, set_hero_move)
 const CELL := 2.4 # crowd grid cell, >= 2 x biggest unit radius
@@ -121,6 +123,7 @@ var _deaths: Array[Vector2] = [] # (sim time, side) of every death of the last A
 
 var _step_index := 0
 var _ai_steps := roundi(GameData.AI_THINK_EVERY / STEP)
+var _fx_expired: Array[String] = [] # _fx_step's scratch
 var _fx_units: Array[SimUnit] = [] # the units that carry a timed effect, in id order (apply_effect, _fx_step)
 var _summons: Array[Dictionary] = [] # troops called this step, {key, side, pos, by, cast}: they arrive at the start of the next (_spawn_summons)
 var _casts := 0 # summon casts so far: the troops of one cast are one band (_spawn_summons)
@@ -129,6 +132,8 @@ var _summoned_alive := 0 # living summoned troops; while any live, _vanish_summo
 var _raises: Array[Dictionary] = [] # men rising this battle, {key, side, rk, pos, at}: they arrive at `at` s (_spawn_raises)
 var _raise_band := { } # raiser key (_raiser_key) to the band its risen men join while one of them stands (_spawn_raised)
 var _raised_count := { } # raiser key to the men it has raised this battle (GameData.UNITS raise.max)
+var _raiser_ids: Array[int] = [] # ids of the units with a `raise`, in spawn order
+var _has_fear := false # a unit with `fear` has been spawned
 var _raisers := false # a unit with `raise` is on the field (set by spawn): no raiser, _die skips the search
 var _orders_dirty := false # an order changed: slots are recomputed and every unit re-thinks in the next step
 var _rethink := false
@@ -180,6 +185,7 @@ var _found := PackedInt32Array() # _nearest's scratch, see there
 var _found_d := PackedFloat64Array()
 var _ring_at := PackedInt32Array()
 var _cand := PackedInt64Array()
+var _ring_buf := PackedInt32Array() # _ring's result, reused (callers loop over it before the next call)
 var _f32 := PackedFloat32Array([0.0]) # rounds a float to 32 bits as the old search stored its cell distances
 var _best := -1 # nearest-enemy search state (unit id, distance), see _nearest
 var _best_d := INF
@@ -248,6 +254,7 @@ func _init(setup: BattleSetup) -> void:
 		s.title = d.get("name", "")
 		s.colour = d.get("colour", Color(0, 0, 0, 0))
 		s.smithy = d.get("smithy", 0)
+		s.hungry = d.get("hungry", false)
 		s.bonus = d.get("bonus", { })
 		s.morale_keep = 1.0 - float(s.bonus.get("army_morale", 0.0))
 		s.abilities.assign(d.get("abilities", []))
@@ -291,11 +298,6 @@ func _init(setup: BattleSetup) -> void:
 		w.max_hp = w.hp
 		sections.append(w)
 		section_rects.append(r)
-	for i in sides.size(): # a starving side's whole damage is cut, towers included (AutoResolve does the same)
-		if setup.sides[i].get("hungry", false):
-			for u in units:
-				if u.side == i:
-					u.dmg *= GameData.HUNGRY_DMG
 	ladder_spots = setup.ladder_spots.slice(0, mini(setup.ladders, setup.ladder_spots.size()))
 	ladder_down.resize(ladder_spots.size())
 	doors = setup.stair_spots
@@ -378,6 +380,15 @@ func step() -> void:
 	_step_index += 1
 
 
+## Every blow of `u` (its dmg, a ranged unit's melee_dmg and a bursting shot's splash dmg) times `f` (BUG-26).
+func _scale_dmg(u: SimUnit, f: float) -> void:
+	u.dmg *= f
+	u.melee_dmg *= f
+	if not u.splash.is_empty():
+		u.splash = u.splash.duplicate() # the data's block is shared: never scale it in place
+		u.splash.dmg = float(u.splash.dmg) * f
+
+
 ## A new unit `key` of `side` at `pos` (moved inside the arena and off blocked ground). A troop joins band `band` (its
 ## ranks too, while the band's order lets it, Formations.in_ranks), or with -1 a band of its own; the hero and
 ## structures are in none.
@@ -394,12 +405,14 @@ func spawn(key: String, side: int, pos: Vector2, band := -1) -> SimUnit:
 			if u.cls == "hero":
 				u.max_hp *= 1.0 + float(bd.get("hero_hp", 0.0))
 				u.hp = u.max_hp
-				u.dmg *= 1.0 + float(bd.get("hero_dmg", 0.0))
+				_scale_dmg(u, 1.0 + float(bd.get("hero_dmg", 0.0)))
 			else:
-				u.dmg *= 1.0 + float(bd.get("army_dmg", 0.0))
+				_scale_dmg(u, 1.0 + float(bd.get("army_dmg", 0.0)))
 				if u.mage: # a mage's dmg is its spell's power (phase 8 Part 4 Task 2: the Ash Prophet)
 					u.dmg *= 1.0 + float(bd.get("spell_power", 0.0))
 				u.speed *= 1.0 + float(bd.get("army_speed", 0.0))
+	if side < sides.size() and sides[side].hungry: # a starving side's whole damage is cut, every later spawn too (BUG-26)
+		_scale_dmg(u, GameData.HUNGRY_DMG)
 	if nav != null and not u.structure and nav_for(side).is_blocked(p): # a gate stands in blocked ground on purpose
 		p = nav_for(side).nearest_free(p).clamp(
 			arena.position + Vector2(r, r),
@@ -407,11 +420,16 @@ func spawn(key: String, side: int, pos: Vector2, band := -1) -> SimUnit:
 		)
 		u.pos = p
 		u.slot = p
+	if side == defender: # a siege's defenders are stocked (PLAY-07)
+		u.ammo = -1
 	u.terrain = terrain_at(u.pos)
 	if not u.structure:
 		u.mods = GameData.TERRAIN.get(u.terrain, { })
 	if not (GameData.UNITS[key].get("raise", { }) as Dictionary).is_empty(): # phase 8 Part 2: _die looks only while one is here
 		_raisers = true
+		_raiser_ids.append(u.id) # OPT-05: _raiser_at looks at these only
+	if float(GameData.UNITS[key].get("fear", 0.0)) > 0.0:
+		_has_fear = true # OPT-02: _fear_step does nothing until one is here
 	units.append(u)
 	_speed.append(0.0)
 	_reach.append(0.0)
@@ -438,6 +456,7 @@ func spawn(key: String, side: int, pos: Vector2, band := -1) -> SimUnit:
 			bd.morale = u.max_morale
 			bd.breaks = u.breaks
 		bd.men0 += 1
+		bd.men.append(u)
 		if Formations.in_ranks(self, u, bd):
 			bd.ranks.append(u.id)
 			Formations._set_index(u, bd.ranks.size() - 1, bd.width)
@@ -490,7 +509,7 @@ func order_units(
 		if same:
 			return
 	for id in own: # nobody of them waits in a ladder column any more, heads up the stairs or keeps a wall post
-		var u := units[id]
+		var u: SimUnit = units[id]
 		if u.column >= 0:
 			_leave_ladder_place(u)
 			u.column = -1
@@ -554,8 +573,8 @@ func _band_members(side: int, own: Array[int]) -> Array[int]:
 ## does. False, and nothing changes, when that band has no living, unrouted man left (or no id of `ids` takes orders).
 func attack(side: int, ids: Array[int], foe_band_key: int) -> bool:
 	@warning_ignore("integer_division")
-	var fs := foe_band_key / 100000
-	var fb := foe_band_key % 100000
+	var fs := foe_band_key / BAND_KEY
+	var fb := foe_band_key % BAND_KEY
 	if foe_band_key < 0 or fs == side or fs >= sides.size() or not sides[fs].bands.has(fb):
 		return false
 	var own := _band_members(side, _own_ids(side, ids))
@@ -620,8 +639,8 @@ func route_of(side: int, ids: Array[int]) -> PackedVector2Array:
 ## target. False, and nothing changes, when that band has nobody left standing (or no id takes orders).
 func face(side: int, ids: Array[int], foe_band_key: int) -> bool:
 	@warning_ignore("integer_division")
-	var fs := foe_band_key / 100000
-	var fb := foe_band_key % 100000
+	var fs := foe_band_key / BAND_KEY
+	var fb := foe_band_key % BAND_KEY
 	if foe_band_key < 0 or fs == side or fs >= sides.size() or not sides[fs].bands.has(fb) or not _band_stands(fs, fb):
 		return false
 	var own := _band_members(side, _own_ids(side, ids))
@@ -706,7 +725,7 @@ func halt_units(side: int, ids: Array[int]) -> void:
 		return
 	var by := { } # band id to its men here
 	for id in own:
-		var u := units[id]
+		var u: SimUnit = units[id]
 		if not by.has(u.band):
 			by[u.band] = []
 		by[u.band].append(u)
@@ -888,7 +907,7 @@ func morale_marks(viewer: int) -> Array[Dictionary]:
 
 ## The key of a band across both sides (band ids repeat from 0 on each side).
 static func band_key(u: SimUnit) -> int:
-	return u.side * 100000 + u.band
+	return u.side * BAND_KEY + u.band
 
 
 ## One banner per band with a living unit, both sides, for the view: {key (band_key), side, pos (centre of its living
@@ -998,6 +1017,7 @@ func _new_band(side: int, key: String, rid: int, order: int, at: Vector2, facing
 		breaks = "rout",
 		state = Morale.STEADY,
 		men0 = 0,
+		men = [] as Array[SimUnit], # OPT-06: every man spawned into the band, dead ones too (_spread_rout)
 		rallied = false,
 		calm_t = 0.0, # a ROUTING band: seconds with no foe within MORALE.rally_safe of any of its men
 		# what its men's thinks saw since the last _morale_bands: thinks, outnumbered (x fx_morale), not calm, by the hero, unsafe runner
@@ -1081,11 +1101,14 @@ func _fx_step() -> void:
 			u.fx.clear()
 			continue
 		var ended := false
-		for k: String in u.fx.keys():
+		_fx_expired.clear() # OPT-08: one scratch list, not a keys() copy per carrier
+		for k: String in u.fx:
 			u.fx[k] -= STEP
 			if u.fx[k] <= 0.0:
-				u.fx.erase(k)
-				ended = true
+				_fx_expired.append(k)
+		for k in _fx_expired:
+			u.fx.erase(k)
+			ended = true
 		if ended:
 			u.refresh_fx()
 			_set_mods(u)
@@ -1178,7 +1201,7 @@ func _aim() -> void:
 	for s in sides:
 		for b: int in s.bands:
 			var band: Dictionary = s.bands[b]
-			var own := s.index * 100000 + b
+			var own := s.index * BAND_KEY + b
 			if band.order != Order.CHARGE or not _band_men.has(own):
 				continue
 			var c: Vector2 = sum[own] / _band_men[own].size()
@@ -1190,7 +1213,7 @@ func _aim() -> void:
 					if o.index == s.index:
 						continue
 					for fb: int in o.bands:
-						var k := o.index * 100000 + fb
+						var k := o.index * BAND_KEY + fb
 						if not _band_men.has(k) or (standing and stand[k] == 0):
 							continue
 						var d := c.distance_squared_to(sum[k] / _band_men[k].size())
@@ -1216,7 +1239,7 @@ func _aim() -> void:
 			var tc: Vector2 = sum[band.target] / _band_men[band.target].size()
 			if a != tc:
 				band.goal_facing = _square_to(band.target, a.direction_to(tc), band.goal_facing)
-			_close_in(band, a)
+			_close_in(band, a, _band_men[own])
 
 
 ## Phase E Ruling 4, once per step per band in id order: band `b` of `side` wheels its facing towards goal_facing at
@@ -1230,11 +1253,12 @@ func _march(side: int, b: int) -> void:
 	if r.is_empty():
 		return
 	if band.order == Order.CHARGE and band.target >= 0: # it follows the foe man it marked (_aim) step by step
-		_close_in(band, band.anchor)
+		_close_in(band, band.anchor, _band_men.get(side * BAND_KEY + b, r))
 	if not band.route.is_empty() and band.anchor == band.goal: # at a point of its route: on to the next
 		var next: Vector2 = band.route[0]
 		band.route.remove_at(0)
-		band.goal_facing = band.goal.direction_to(next)
+		if next != band.goal: # BUG-34: a repeated point must not zero the facing
+			band.goal_facing = band.goal.direction_to(next)
 		band.goal = next
 		band.point = next
 		band.via = Formations.via(self, side, band)
@@ -1481,6 +1505,11 @@ func _update(u: SimUnit) -> void:
 			and (u.mode == Mode.FREE or (u.mode == Mode.FORMATION and not u.ranged and u.rank < 0))
 		):
 			vel = u.pos.direction_to(t.pos if via == Vector2.INF else via) * speed
+		if ( # a mounted shooter whose foe is inside half its reach rides away from him, shooting as it goes (PLAY-07)
+			u.kite > 0.0 and dist < rch * u.kite and u.mode != Mode.HERO and not u.routed
+			and sides[u.side].bands[u.band].order == Order.CHARGE
+		):
+			vel = u.pos.direction_to(t.pos) * -speed # ponytail: pinned at the arena edge it just stands; no flee-path search
 		var slack := GameData.SLOT_SLACK if u.rank >= 0 and not u.ranged else 0.0 # a man in ranks strikes from his slot
 		if u.cooldown <= 0.0 and dist <= rch + t.radius + slack and not u.mage:
 			if not u.ranged or can_shoot(u, t):
@@ -1497,9 +1526,7 @@ func _update(u: SimUnit) -> void:
 		u.facing = vel.normalized()
 	elif t != null and t.pos != u.pos:
 		u.facing = u.pos.direction_to(t.pos)
-	if vel != Vector2.ZERO:
-		u.run += speed * STEP
-	elif u.rank < 0 or sides[u.side].bands[u.band].order != Order.CHARGE:
+	if vel == Vector2.ZERO and (u.rank < 0 or sides[u.side].bands[u.band].order != Order.CHARGE):
 		u.run = 0.0 # a man in the ranks of a charging band stands at his slot or at contact: his run counts until his first blow (_hit). Task 4 replaces the run by speed.
 	var mv := (vel + _push[u.id] * PUSH) * STEP
 	if u.rank >= 0: # in ranks he does not walk into a foe he touches: only along him or away
@@ -1520,6 +1547,8 @@ func _update(u: SimUnit) -> void:
 	u.pos = np
 	_pos[u.id] = u.pos
 	u.speed_now = before.distance_to(u.pos) / STEP
+	if vel != Vector2.ZERO:
+		u.run += before.distance_to(u.pos) # BUG-34: the ground really covered, none when pressed against a wall
 	if u.routed and _at_edge(u):
 		_flee_field(u)
 
@@ -1600,6 +1629,8 @@ func _set_mods(u: SimUnit) -> void:
 		sp *= GameData.SHAPES[u.shape].get("speed", 1.0)
 	_speed[u.id] = sp * u.fx_speed
 	_reach[u.id] = u.reach * (m.get("range", 1.0) if u.ranged else 1.0) * u.fx_reach
+	if u.ammo == 0: # out of arrows: only the blow of a man at min_reach is left (PLAY-07)
+		_reach[u.id] = u.min_reach
 
 
 ## A shot is ready but its line is blocked by a wall: aim at the nearest enemy it can shoot instead (fires next step), or,
@@ -1640,6 +1671,16 @@ func hits_melee(u: SimUnit, t: SimUnit) -> bool:
 	)
 
 
+## The share of a shot of `u` at `t` lost to allies of `u` standing round `t` (GameData.FRIENDLY_FIRE): firing into a melee.
+func _friendly_fire(u: SimUnit, t: SimUnit) -> float:
+	var ff := GameData.FRIENDLY_FIRE
+	var n := 0
+	for i in _ids_near(t.pos, ff.radius):
+		if _side[i] == u.side and i != u.id:
+			n += 1
+	return minf(n * ff.per_man, ff.max) * (ff.arc if u.arc else 1.0)
+
+
 ## One blow or shot of `u` at `t`. A melee blow of a troop with `cleave` also sweeps up to cleave - 1 foes beside the
 ## target (_cleaved; `swept`: one of those, after the blow, so its charge bonus lands on the target only).
 func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
@@ -1652,6 +1693,12 @@ func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
 	var dmg := Combat.damage(u, t, side, melee)
 	if u.ranged and not melee and over_wall(u, t):
 		dmg *= GameData.ARC_DMG
+	if u.ranged and not melee and not t.structure:
+		dmg *= 1.0 - _friendly_fire(u, t)
+		if u.ammo > 0:
+			u.ammo -= 1
+			if u.ammo == 0:
+				_reach[u.id] = u.min_reach
 	dmg += imp
 	if not swept:
 		u.blocked = false
@@ -1683,7 +1730,7 @@ func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
 			cost += GameData.MORALE.rear_hit / GameData.BATTLE_PACE
 		if cost > 0.0:
 			_shake(t, cost)
-	if imp > 0.0 and morale_on: # phase E Ruling 7: the impact shakes the hit band (its morale, Task 5), weighed as the blow
+	if imp > 0.0 and morale_on and not t.dead: # phase E Ruling 7: the impact shakes the hit band (its morale, Task 5), weighed as the blow; BUG-34: not after a killing blow (_death_shock did). A called troop's impact still shakes, on purpose
 		_shake(t, GameData.MORALE.impact_shock * Combat.impact_weight(u) * Combat.impact_fraction(u))
 	if u.cleave > 1 and not swept and not u.ranged and not t.structure:
 		for o in _cleaved(u, t):
@@ -1773,7 +1820,7 @@ func _die(t: SimUnit) -> void:
 		_breach(t)
 	elif t.structure:
 		events.append({ kind = "tower_break", id = t.id })
-	if _raisers and not t.structure and not t.summoned:
+	if _raisers and not t.structure and not t.summoned and not t.engine and t.cls != "hero": # BUG-27: no engine or hero rises
 		_raise_fallen(t) # phase 8 Part 2: a raiser of either side near the spot may bring him back
 
 
@@ -1947,8 +1994,8 @@ func _break_band(side: int, b: int) -> void:
 func _spread_rout(side: int, b: int) -> void:
 	var r: float = GameData.MORALE.ally_rout_r
 	var near := { }
-	for m in units:
-		if m.side != side or m.band != b or m.dead:
+	for m: SimUnit in sides[side].bands[b].men:
+		if m.dead:
 			continue
 		var lo := _cell(m.pos - Vector2(r, r), CELL)
 		var hi := _cell(m.pos + Vector2(r, r), CELL)
@@ -2085,8 +2132,8 @@ func _rally(u: SimUnit) -> void:
 
 
 ## Sets where a routed unit runs: away from the nearest foe within rout_look, else the way to its side's edge. True when
-## no foe is within rally_safe (it is out of reach and may rally). ponytail: a straight run, no path round blocked
-## ground: a unit boxed in by it stays where it is, routed, until it is cut down or rallies; it never blocks the end
+## no foe is within rally_safe (it is out of reach and may rally). PLAY-11: a straight run, but blocked ground ahead is rounded by the nav waypoint (ROUT_AHEAD);
+## a unit boxed in with no path stays where it is, routed, until it is cut down or rallies; it never blocks the end
 ## (only fighting units count) and never loops.
 func _run_from_foe(u: SimUnit) -> bool:
 	u.terrain = terrain_at(u.pos) # the ground's slowing counts for a runner too
@@ -2098,6 +2145,12 @@ func _run_from_foe(u: SimUnit) -> bool:
 	var d2 := INF if foe == null else u.pos.distance_squared_to(foe.pos)
 	var away := u.pos - foe.pos if foe != null and d2 <= look * look else Vector2.ZERO
 	u.flee_dir = away.normalized() if away != Vector2.ZERO else _edge_dir[u.side]
+	var g := nav_for(u.side)
+	if g != null: # PLAY-11: round blocked ground (a wall, a building, a river) instead of pressing against it
+		var goal := u.pos + u.flee_dir * ROUT_AHEAD
+		var w := g.waypoint(u.pos, goal)
+		if w != Vector2.INF and w != goal and w != u.pos:
+			u.flee_dir = u.pos.direction_to(w)
 	return d2 > safe * safe
 
 
@@ -2172,7 +2225,7 @@ func _take_posts() -> void:
 		if guard_at.has(u.cls) and not guard_at[u.cls].is_empty():
 			_put_on_wall(u, guard_at[u.cls].pop_front())
 			up.append(u.id)
-		elif post == "walls" and u.cls in GameData.WALL_GROUPS and next < spots.size():
+		elif post == "walls" and u.cls in GameData.WALL_GROUPS and not u.no_climb and next < spots.size():
 			_put_on_wall(u, spots[next])
 			up.append(u.id)
 			next += 1
@@ -2228,7 +2281,7 @@ func _top(k: int) -> Vector2:
 ## (Phase B kept the computer off the ladders until the gate fell, because men queueing at a foot were missing from the
 ## gate; the owner wants Charge to use them, so only the nearer way and a free place decide now.)
 func _ladder_for(u: SimUnit) -> int:
-	if ladder_spots.is_empty() or not (u.cls in GameData.CLIMB_GROUPS) or u.went_down:
+	if ladder_spots.is_empty() or not (u.cls in GameData.CLIMB_GROUPS) or u.no_climb or u.went_down:
 		return -1
 	var best := -1
 	var bd := INF
@@ -2256,6 +2309,18 @@ func _take_ladder_place(u: SimUnit, k: int) -> void:
 
 
 ## The ladder whose column `u` waits in (its band's `ladder`), -1 for none.
+## BUG-34: a shooting engine's lane across the line of fire: its place among its side's living shooting engines, by id,
+## in 5 lanes (the old `id % 5` put two engines whose ids collide on one spot).
+func _engine_lane(u: SimUnit) -> int:
+	var n := 0
+	for o in units:
+		if o.id >= u.id:
+			break
+		if o.side == u.side and o.engine and o.ranged and not o.dead:
+			n += 1
+	return n % 5
+
+
 func _column(u: SimUnit) -> int:
 	return u.column
 
@@ -2284,7 +2349,7 @@ func _ladder_columns(side: int, ids: Array[int]) -> Array[int]:
 	for u in units: # every column man, from any earlier Charge: one column a ladder
 		if (
 			u.side != side or u.dead or u.routed or u.band == -1 or u.went_down or _wall[u.id] != 0
-			or not (u.cls in GameData.CLIMB_GROUPS)
+			or not (u.cls in GameData.CLIMB_GROUPS) or u.no_climb
 		):
 			continue
 		if _column(u) >= 0:
@@ -2294,8 +2359,8 @@ func _ladder_columns(side: int, ids: Array[int]) -> Array[int]:
 	var free: Array[int] = []
 	var rest: Array[int] = []
 	for id in ids:
-		var u := units[id]
-		if not (u.cls in GameData.CLIMB_GROUPS) or u.went_down or u.on_wall:
+		var u: SimUnit = units[id]
+		if not (u.cls in GameData.CLIMB_GROUPS) or u.no_climb or u.went_down or u.on_wall:
 			rest.append(id)
 		elif _column(u) < 0:
 			free.append(id)
@@ -2319,6 +2384,7 @@ func _ladder_columns(side: int, ids: Array[int]) -> Array[int]:
 			)
 			for id: int in mine.slice(maxi(cap - (col.size() - mine.size()), 0)):
 				_leave_ladder_place(units[id])
+				units[id].column = -1 # BUG-34
 				rest.append(id)
 		elif col.size() < cap and not free.is_empty():
 			# the nearest free men to the foot, one linear scan a man (take is 1 or 2 a second); `free` is sorted by id,
@@ -2430,7 +2496,7 @@ func wall_order(side: int, ids: Array[int], a: Vector2, b: Vector2) -> bool:
 	var up: Array[int] = []
 	var rest: Array[int] = []
 	for id in own:
-		(up if units[id].cls in GameData.STAIR_GROUPS else rest).append(id)
+		(up if units[id].cls in GameData.STAIR_GROUPS and not units[id].no_climb else rest).append(id)
 	var places := _free_places(up.size() + (1 if hero_up else 0), a, b, up)
 	if hero_up and places.size() > up.size():
 		hero.up_to = places[up.size()] # _think walks him to a door
@@ -2507,10 +2573,14 @@ func _to_door(u: SimUnit) -> void:
 	var k := _door_for(u.pos, u.side)
 	u.door = k
 	u.slot = _door_top(k)
-	if u.pos.distance_squared_to(u.slot) <= GameData.STAIR_R * GameData.STAIR_R and _door_free(k, u.side):
-		_start_stair(u)
-	else:
-		_push[u.id] = _crowd_push(u)
+	if u.pos.distance_squared_to(u.slot) <= GameData.STAIR_R * GameData.STAIR_R:
+		# PLAY-02: a door held by foes would freeze the man for good: after STAIR_BLOCK_WAIT s he fights his way down
+		u.door_block = 0.0 if _door_free(k, u.side) else u.door_block + THINK_EVERY * STEP
+		if u.door_block == 0.0 or u.door_block >= GameData.STAIR_BLOCK_WAIT:
+			u.door_block = 0.0
+			_start_stair(u)
+			return
+	_push[u.id] = _crowd_push(u)
 
 
 ## `u` takes the stairs of its door: STAIR_TIME seconds where it stands, fighting nobody.
@@ -2531,6 +2601,11 @@ func _steered(u: SimUnit) -> bool:
 ## door's spot (on the ground) or its top (on the wall-top) for STAIR_ENTER seconds, with no foe on the door
 ## (_door_free), takes the stairs. Every step; after a ride he has to leave the spot first (`door_wait` is negative
 ## till then).
+## PLAY-06: how far a Captain who waits at a stair door is on his way in, 0 to 1 (0 when he is not waiting; the view draws a ring).
+func door_progress(u: SimUnit) -> float:
+	return clampf(u.door_wait / GameData.STAIR_ENTER, 0.0, 1.0) if u.stair <= 0.0 else 0.0
+
+
 func _enter_door(u: SimUnit) -> void:
 	var k := -1
 	for i in doors.size():
@@ -2672,7 +2747,7 @@ func _deploy_on_wall(ids: Array[int], a: Vector2, b: Vector2) -> Array[int]:
 	var up: Array[int] = []
 	var rest: Array[int] = []
 	for id in ids:
-		if units[id].cls in GameData.WALL_GROUPS:
+		if units[id].cls in GameData.WALL_GROUPS and not units[id].no_climb:
 			up.append(id)
 		else:
 			rest.append(id)
@@ -2735,6 +2810,14 @@ func _deploy_ground(side: int, ids: Array[int], a: Vector2, b: Vector2) -> void:
 	# The ranks stand FORMATION_ROW apart behind the line: widen it until ceil(n / width) ranks fit the zone.
 	# ponytail: ceiling = one block's depth; class offsets and a zone narrower than the widened line are not counted
 	# (the clamp below then stacks the overflow at the edge). Upgrade: free-cell fill.
+	# PLAY-10: a line dragged against the back of the zone moves forward until its ranks fit, instead of the overflow
+	# ranks being clamped onto the edge and stacked.
+	var rows := ceili(ids.size() / float(width)) if width > 0 else 1
+	var deficit := (rows - 1) * GameData.FORMATION_ROW - _depth_behind(mid, f, zone)
+	if deficit > 0.0 and deficit <= _depth_behind(mid, -f, zone): # only when the ranks then fit; a zone too shallow keeps the widening below
+		a = _deploy_point(a + f * deficit, zone)
+		b = _deploy_point(b + f * deficit, zone)
+		mid = (a + b) / 2.0
 	var ranks := maxi(floori(_depth_behind(mid, f, zone) / GameData.FORMATION_ROW) + 1, 1)
 	var need := ceili(ids.size() / float(ranks))
 	if width > 0 and need > width:
@@ -2887,6 +2970,8 @@ func _keep_phase() -> void:
 	var alone := -1
 	var contested := false
 	for o in _ids_near(keep.pos, keep.r):
+		if units[o].routed or units[o].engine: # BUG-40: a man who runs or an unescorted engine neither holds nor takes the keep
+			continue
 		if _side[o] == defender:
 			contested = true
 		elif alone == -1:
@@ -2907,7 +2992,7 @@ func _keep_phase() -> void:
 func _gate_phase() -> void:
 	var openers := 0
 	for o in _ids_near(gate_inside(GATE_HOLD_OFF), GameData.GATE_OPEN_R):
-		if _wall[o]:
+		if _wall[o] or units[o].routed: # BUG-40: a routed man contests nothing
 			continue
 		if _side[o] == defender:
 			openers = -1
@@ -2938,6 +3023,30 @@ func _ids_near(c: Vector2, r: float) -> PackedInt32Array:
 	return out
 
 
+## PLAY-03: the computer's siege defender Captain goes up the stairs to meet wall-top climbers while the yard is quiet (no
+## foe in `inner`), follows them along the wall-top, and comes down again once none is left up there.
+func _captain_wall_duty(u: SimUnit) -> void:
+	if kind != "siege" or u.side != defender or sides[u.side].controller == "human" or doors.is_empty() or u.stair > 0.0:
+		return
+	var best: SimUnit = null
+	var yard_quiet := true
+	for o in units:
+		if o.side == u.side or o.dead or o.routed or o.structure:
+			continue
+		if o.on_wall:
+			if best == null or u.pos.distance_squared_to(o.pos) < u.pos.distance_squared_to(best.pos):
+				best = o
+		elif inner.has_point(o.pos):
+			yard_quiet = false
+	if best == null:
+		u.wall_post = false # none left up there: down the stairs
+	elif u.on_wall:
+		u.slot = best.pos
+	elif yard_quiet and u.cls in GameData.STAIR_GROUPS and u.up_to == Vector2.INF:
+		u.wall_post = true
+		u.up_to = best.pos
+
+
 ## Terrain under the unit, target, push away from overlapping same-side units.
 ## Target by mode: a human side's hero hits the nearest enemy in reach and never walks to it; a unit in formation
 ## (FOLLOW or HOLD) only fights enemies near its slot; everyone else takes the nearest enemy anywhere.
@@ -2950,6 +3059,8 @@ func _think(u: SimUnit) -> void:
 		return
 	if _wall[u.id] == 2 or u.stair > 0.0: # on a ladder or the stairs: climbs, looks for nobody
 		return
+	if u == sides[u.side].hero and (_step_index + u.id) % THINK_EVERY == 0:
+		_captain_wall_duty(u)
 	if _wall[u.id]: # keeps its WALL_TOP mods
 		if not breaches.is_empty() and _in_breach(u.pos): # walked onto the rubble of a breach
 			_fall(u)
@@ -2971,7 +3082,7 @@ func _think(u: SimUnit) -> void:
 		# melee: the nearest enemy on the wall-top or a ladder within WALL_FIGHT_R of its post (a defender) or of
 		# itself (a besieger, which goes down into the town when there is none)
 		var from := u.slot if u.side == defender else u.pos
-		var lim := GameData.WALL_FIGHT_R
+		var lim := GameData.WALL_FIGHT_R if u.side == defender else GameData.WALL_SEEK_R # PLAY-02: a climber clears the wall-top nearby before it goes down
 		_top_only = true
 		var e := _nearest(u, from, lim)
 		_top_only = false
@@ -2985,7 +3096,7 @@ func _think(u: SimUnit) -> void:
 	var steered := _steered(u)
 	if (
 		not ladder_spots.is_empty() and u.side != defender
-		and u.cls in GameData.CLIMB_GROUPS and not steered
+		and u.cls in GameData.CLIMB_GROUPS and not u.no_climb and not steered
 	):
 		if _column(u) >= 0: # waiting in a column: keeps its place there
 			_take_ladder_place(u, _column(u))
@@ -3028,7 +3139,7 @@ func _think(u: SimUnit) -> void:
 			u.slot = u.pos
 		elif _charging(u): # side by side across the line of fire, ENGINE_GAP apart (ponytail: by id, 5 lanes; ids of one block are consecutive)
 			var d := t.pos.direction_to(u.pos)
-			u.slot = t.pos + d * rch * STOP_AT + d.orthogonal() * ENGINE_GAP * (u.id % 5 - 2)
+			u.slot = t.pos + d * rch * STOP_AT + d.orthogonal() * ENGINE_GAP * (_engine_lane(u) - 2)
 	elif (
 		gate != null and not gate.dead and u.side != defender
 		and GameData.CLASSES.get(u.cls, { }).get("gate_first", false) and _charging(u)
@@ -3159,13 +3270,15 @@ func _in_contact(u: SimUnit, t: SimUnit) -> bool:
 ## sideways only as far as keeps him in front of its front rank: bands side by side stay side by side, and a band at a corner
 ## of its target does not walk round it. A runner is chased, CONTACT_GAP beyond him. Every think cycle (_aim) and, in ranks,
 ## every step (_march), so two blocks that run at each other stop at contact, not a think's run past it.
-func _close_in(band: Dictionary, a: Vector2) -> void:
+func _close_in(band: Dictionary, a: Vector2, men: Array) -> void:
 	var m := units[band.mark]
 	if m.dead:
 		return
 	var reach: float = GameData.UNITS[band.key].reach
-	var gap := reach * STOP_AT if reach >= GameData.RANGED_REACH else GameData.CONTACT_GAP
-	if m.routed and reach < GameData.RANGED_REACH:
+	var contact := GameData.CAV_CONTACT_GAP if GameData.UNITS[band.key].cls == "cav" else GameData.CONTACT_GAP
+	var shoots := reach >= GameData.RANGED_REACH and _shoots(men) # a band out of arrows closes as melee (PLAY-07)
+	var gap := reach * STOP_AT if shoots else contact
+	if m.routed and not shoots:
 		gap = -gap
 	var f: Vector2 = band.goal_facing
 	var across := f.orthogonal()
@@ -3175,6 +3288,14 @@ func _close_in(band: Dictionary, a: Vector2) -> void:
 	band.goal = a + f * maxf(d.dot(f) - gap, 0.0) + across * signf(lat) * maxf(absf(lat) - half, 0.0)
 
 
+## True while one of `men` (unit ids) has a shot left (ammo -1 is no limit).
+func _shoots(men: Array) -> bool:
+	for id: int in men:
+		if units[id].ammo != 0:
+			return true
+	return false
+
+
 ## The way to face band `key` (a band_key) for a band coming at it along `dir`: square to the side of its block it comes
 ## at (its front, a flank or its rear), so the two lines meet parallel and no corner walks into the other block; `dir`
 ## when the band stands in no ranks or charges itself (it turns as it goes: two charging bands squaring to each other
@@ -3182,7 +3303,7 @@ func _close_in(band: Dictionary, a: Vector2) -> void:
 ## while it is a face nearly as good, so a band at a corner does not swing between two faces.
 func _square_to(key: int, dir: Vector2, cur: Vector2) -> Vector2:
 	@warning_ignore("integer_division")
-	var tb: Dictionary = sides[key / 100000].bands[key % 100000]
+	var tb: Dictionary = sides[key / BAND_KEY].bands[key % BAND_KEY]
 	if tb.ranks.is_empty() or tb.order == Order.CHARGE:
 		return dir
 	var f: Vector2 = tb.facing
@@ -3217,7 +3338,7 @@ func _band_man(key: int, from: Vector2, r: float) -> SimUnit:
 func aim(side: int, ids: Array[int], structure: SimUnit) -> bool:
 	var engines: Array[int] = []
 	for id in _own_ids(side, ids):
-		var u := units[id]
+		var u: SimUnit = units[id]
 		if u.engine and u.ranged:
 			engines.append(id)
 	if engines.is_empty() or structure == null or structure.dead:
@@ -3535,10 +3656,10 @@ func _spawn_summons() -> void:
 # ---------- fear and the raised (phase 8 Part 2) ----------
 
 
-## The key a raiser's risen men are gathered by (GameData.UNITS `raise`): its band (side x 100000 + band), or its own id
+## The key a raiser's risen men are gathered by (GameData.UNITS `raise`): its band (side x BAND_KEY + band), or its own id
 ## for a hero (no band).
 func _raiser_key(u: SimUnit) -> int:
-	return u.side * 100000 + u.band if u.band >= 0 else -1 - u.id
+	return u.side * BAND_KEY + u.band if u.band >= 0 else -1 - u.id
 
 
 ## Every band with `fear` takes that much morale a second from each living foe band with a man within FEAR_RADIUS of one
@@ -3547,13 +3668,15 @@ func _raiser_key(u: SimUnit) -> int:
 ## band, however many of its men stand near. Cheap: a broad band-centre pass, then the exact man-to-man check only for
 ## the pairs that pass (a 3000-unit battle runs this every six steps, tests/test_sim_core.gd).
 func _fear_step() -> void:
+	if not _has_fear:
+		return
 	var dt := THINK_EVERY * STEP
 	var r: float = GameData.FEAR_RADIUS
-	var bands := { } # band key (side x 100000 + band) -> {side, band, key, men, c, rad, fear}
+	var bands := { } # band key (side x BAND_KEY + band) -> {side, band, key, men, c, rad, fear}
 	for u in units:
 		if u.dead or u.band < 0:
 			continue
-		var k := u.side * 100000 + u.band
+		var k := u.side * BAND_KEY + u.band
 		if not bands.has(k):
 			bands[k] = {
 				side = u.side,
@@ -3588,10 +3711,9 @@ func _fear_step() -> void:
 		if f > 0.0:
 			_fear_spread(bands, drains, -1 - h.id, s.index, h.pos, 0.0, [h.pos], f, r)
 	for tk: int in drains:
-		var side := tk / 100000
-		var b := tk % 100000
-		var bd: Dictionary = sides[side].bands[b]
-		_set_morale(side, b, bd.morale - drains[tk] * dt * sides[side].morale_keep)
+		var side := tk / BAND_KEY
+		var b := tk % BAND_KEY
+		_shake_band(side, b, drains[tk] * dt) # x MORALE.loss_scale x morale_keep like every other loss; nothing for a band that runs
 
 
 ## One source's aura (its side, centre, radius, men and fear) over every foe band: a band-centre broad pass, then the
@@ -3655,7 +3777,8 @@ func _raise_fallen(t: SimUnit) -> void:
 func _raiser_at(at: Vector2) -> Dictionary:
 	var best := { }
 	var best_d := INF
-	for u in units:
+	for id in _raiser_ids:
+		var u: SimUnit = units[id]
 		if u.dead:
 			continue
 		var r: Dictionary = GameData.UNITS.get(u.key, { }).get("raise", { })
@@ -3692,8 +3815,10 @@ func _spawn_raises() -> void:
 func _spawn_raised(r: Dictionary) -> void:
 	var side: int = r.side
 	var b: int = _raise_band.get(r.rk, -1)
-	if b < 0 or not _band_stands(side, b) or sides[side].bands[b].state != Morale.STEADY:
-		b = _new_band(side, r.key, -1, Order.FOLLOW, r.pos, sides[side].facing, Formations.rank_width(1))
+	var hero: SimUnit = sides[side].hero
+	var order := Order.FOLLOW if hero != null and not hero.dead else Order.CHARGE # BUG-27: with no hero to follow they fight
+	if b < 0 or not _band_stands(side, b) or sides[side].bands[b].state != Morale.STEADY or (order == Order.CHARGE and sides[side].bands[b].order != Order.CHARGE):
+		b = _new_band(side, r.key, -1, order, r.pos, sides[side].facing, Formations.rank_width(1))
 		_raise_band[r.rk] = b
 	var u := spawn(r.key, side, r.pos, b)
 	u.raised = true
@@ -3986,7 +4111,8 @@ func _ring_last(s: int, cx: int, cy: int) -> int:
 ## Occupied cells (in the current layer) of side `s` exactly `k` cells (Chebyshev) from (cx, cy), inside its occupied
 ## box.
 func _ring(s: int, cx: int, cy: int, k: int) -> PackedInt32Array:
-	var out := PackedInt32Array()
+	var out := _ring_buf
+	out.clear()
 	var b := s * 4
 	var x0 := _tbox[b]
 	var y0 := _tbox[b + 1]
@@ -4028,15 +4154,13 @@ func _scan(cav: bool, from: Vector2, i: int) -> void:
 	while i != -1:
 		var o := i
 		i = _tnext[_nlayer + i]
-		if (
-			_dead[o] or (top and not _wall[o])
-			or (_shooter != null and not can_shoot(_shooter, units[o]))
-		):
+		if _dead[o] or (top and not _wall[o]):
 			continue
 		var d := from.distance_squared_to(_pos[o])
 		if cav and _is_rng[o]:
 			d *= CAV_PREFERS_RANGED
-		if d < _best_d:
+		# OPT-04: the line test last, only for a foe that would be the new best
+		if d < _best_d and (_shooter == null or can_shoot(_shooter, units[o])):
 			_best_d = d
 			_best = o
 
@@ -4157,6 +4281,25 @@ func entry_point(side: int) -> Vector2:
 ## Once a second: a side with a regiment waiting lets the next one in at its entry point when its men fit under the side's
 ## share of the cap with the men already on the field, and no foe stands within ENTRY_CLEAR of the point (a side with no man
 ## fighting enters anyway: routers and engines cannot hold it back, or a field battle with no time limit never ends). One regiment per side per second.
+## PLAY-09: with no Captain to follow, a reinforcing band takes the side's most common order (a charging line is joined
+## by its reinforcements; with none charging the band holds where it entered, as before).
+func _inherit_order(s: SimSide, b: int) -> void:
+	var charging := 0
+	var holding := 0
+	for o: int in s.bands:
+		if o == b or s.bands[o].men.is_empty():
+			continue
+		match s.bands[o].order:
+			Order.CHARGE:
+				charging += 1
+			Order.HOLD:
+				holding += 1
+	if charging > holding:
+		var ids: Array[int] = []
+		ids.assign(s.bands[b].men.map(func(u: SimUnit) -> int: return u.id))
+		order_units(s.index, ids, Order.CHARGE)
+
+
 func _reinforce() -> void:
 	if _step_index % roundi(1.0 / STEP) != 0:
 		return
@@ -4178,6 +4321,8 @@ func _reinforce() -> void:
 			continue
 		s.waiting.pop_front()
 		var b := _spawn_band(s.index, r, at, s.facing)
+		if s.hero == null or s.hero.dead:
+			_inherit_order(s, b)
 		events.append({ kind = "reinforce", side = s.index, band = b })
 
 

@@ -6,18 +6,22 @@ extends HBoxContainer
 ## label and the value. `rows` is the data (what applies in battle: the scaled hit points and damage of GameData.hp_of /
 ## dmg_of, the side's smithy in the armour, the damage bonuses from GameData.BEATS / ADV / DISADV, the band's
 ## formation), built only from GameData.UNITS and the sim, so a new troop type or class shows with no code. The panel only
-## draws it. Mouse-transparent; text 18 px and up (the values bold).
+## draws it. Mouse-transparent; text 18 px (the values bold); a long card (LONG_CARD rows) has smaller icons and a tighter line so the panel fits 1280x800.
 
 const CARD_W := 300.0
 const LABEL_W := 100.0
 const ICON := 26.0
 const FONT := 18
 const HEAD_FONT := 20
+const LONG_CARD := 11 # PLAY-18: a card with more rows than this is drawn compact (smaller icons, a tighter line) to fit 1280x800
+const ICON_COMPACT := 20.0 # the text stays 18 px (test_panel_is_readable...); the icons and the line gap shrink instead
+const GAP_COMPACT := -6 # line spacing of a compact row: 20 px a row instead of 26
 const ALPHA := 0.88 # the parchment lets the ground show a little
 const BOTTOM := 190 # the panel ends this far above the screen's bottom: clear of the command bar's plates and cards
 const LEFT := 8
 
-var _signature := ""
+static var _short_re: RegEx # compiled once
+var _signature := 0 # hash of the cards shown (0: none)
 var _keys: Array[String] = []
 var _captain_side := -1
 
@@ -119,6 +123,8 @@ static func rows(key: String, side: int, sim: BattleSim, selected := -1, hp := -
 	var armour := str(u.armour + smithy) + (" (smithy +%d)" % smithy if smithy > 0 else "")
 	out.append(["Armour", armour, "shield"])
 	out.append(["Reach", _n(u.reach) + " m" + (", min " + _n(u.min_reach) if u.min_reach > 0.0 else ""), "reach"])
+	if u.ammo >= 0:
+		out.append(["Shots", str(u.ammo) + " in a battle", "reach"])
 	out.append(["Speed", _n(u.speed) + " m/s", "boots"])
 	out.append(["Every", _n(u.attack_time) + " s", "clock"])
 	if u.max_morale > 0.0:
@@ -211,7 +217,7 @@ func show_cards(troop: String, side: int, picked: int, captain_side: int, sim: B
 		_keys.append(c[0])
 	_captain_side = captain_side
 	visible = true
-	var sig := "%s" % [cards]
+	var sig := hash(cards) # the values, not their text (OPT-33)
 	if sig == _signature:
 		return
 	_signature = sig
@@ -224,7 +230,7 @@ func show_cards(troop: String, side: int, picked: int, captain_side: int, sim: B
 
 func hide_cards() -> void:
 	visible = false
-	_signature = ""
+	_signature = 0
 	_keys.clear()
 	_captain_side = -1
 
@@ -241,8 +247,9 @@ func captain_side() -> int:
 
 ## "75.0 m, min 4.0" as "75 m, min 4": the cards are narrow.
 static func _short(v: String) -> String:
-	var re := RegEx.create_from_string("(\\d)\\.0(?!\\d)")
-	return re.sub(v, "$1", true)
+	if _short_re == null:
+		_short_re = RegEx.create_from_string("(\\d)\\.0(?!\\d)")
+	return _short_re.sub(v, "$1", true)
 
 
 func _card(key: String, rs: Array, colour: Color) -> Control:
@@ -258,11 +265,15 @@ func _card(key: String, rs: Array, colour: Color) -> Control:
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_theme_constant_override("separation", 0)
 	card.add_child(col)
+	var compact := rs.size() > LONG_CARD
+	var icon_px := ICON_COMPACT if compact else ICON
+	var font_px := FONT
+	var gap := GAP_COMPACT if compact else 0
 	var d: Dictionary = GameData.UNITS[key]
 	var head := HBoxContainer.new()
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_theme_constant_override("separation", 8)
-	head.add_child(Icon.new(d.get("icon", ""), colour, 36.0))
+	head.add_child(Icon.new(d.get("icon", ""), colour, 30.0 if compact else 36.0))
 	var n := _text(d.name, HEAD_FONT, UiTheme.BLOOD, "head")
 	n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(n)
@@ -271,10 +282,10 @@ func _card(key: String, rs: Array, colour: Color) -> Control:
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override("separation", 8)
-		var ic := Icon.new(r[2], Ink.INK, ICON)
+		var ic := Icon.new(r[2], Ink.INK, icon_px)
 		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(ic)
-		var lab := _text(r[0], FONT, UiTheme.INK_DIM)
+		var lab := _text(r[0], font_px, UiTheme.INK_DIM, "body", gap)
 		lab.custom_minimum_size = Vector2(LABEL_W, 0)
 		lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(lab)
@@ -284,21 +295,22 @@ func _card(key: String, rs: Array, colour: Color) -> Control:
 			row.add_child(bar)
 			lab.size_flags_horizontal = Control.SIZE_FILL
 		else:
-			var val := _text(_short(r[1]), FONT, UiTheme.BLOOD if r[2] == "down" else UiTheme.INK, "bold")
+			var val := _text(_short(r[1]), font_px, UiTheme.BLOOD if r[2] == "down" else UiTheme.INK, "bold", gap)
 			val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			row.add_child(val)
 		col.add_child(row)
 	var words := spell_text(key)
 	if words != "":
-		var w := _text(words, FONT, UiTheme.INK_DIM)
+		var w := _text(words, font_px, UiTheme.INK_DIM)
 		w.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		w.custom_minimum_size = Vector2(CARD_W - 16.0, 0)
 		col.add_child(w)
 	return card
 
 
-func _text(s: String, size: int, colour: Color, font := "body") -> Label:
+func _text(s: String, size: int, colour: Color, font := "body", spacing := 0) -> Label:
 	var l := Label.new()
+	l.add_theme_constant_override("line_spacing", spacing)
 	l.text = s
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	l.add_theme_font_override("font", UiTheme.font(font))

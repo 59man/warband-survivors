@@ -28,6 +28,8 @@ const TAB_FONT := 18
 ## its block's ink icon. (Button already has an `icon`.)
 var kind := "":
 	set(v):
+		if v == kind:
+			return
 		kind = v
 		portrait = portrait_of(v)
 		queue_redraw()
@@ -44,16 +46,19 @@ var selected := false:
 ## The control-group number (1-9) of a command bar card, in a dark tab top left; 0 (the default) shows no tab.
 var group_number := 0:
 	set(v):
+		if v == group_number:
+			return
 		group_number = v
 		if _tab != null:
 			_tab.text = str(v) if v > 0 else ""
 			_tab.visible = v > 0
 		queue_redraw()
 ## A regiment card of the battle bar (phase E Task 9, `set_regiment`): the count reads "men/full", a second bar shows the
-## regiment's morale, and the card is drawn to its own size (full 74 x 100, small 50 x 70) instead of SIZE.
+## regiment's morale, and the card is drawn to its own size (full 74 x 100, small 50 x 78) instead of SIZE.
 var regiment := false
 var men := 0
 var full := 0
+var marks: Array = [] # ink icon kinds of the orders given to a regiment card (set_marks)
 var morale := 1.0 # 0..1 of the regiment's top morale
 var small := false:
 	set(v):
@@ -181,7 +186,14 @@ func set_regiment(n_men: int, n_full: int, morale_share: float, st: int) -> void
 	count = n_men
 	strength = clampf(float(n_men) / maxf(n_full, 1.0), 0.0, 1.0)
 	_count.text = str(n_men) if small else "%d/%d" % [n_men, n_full]
-	_layout()
+	_layout() # ends with queue_redraw
+
+
+## PLAY-18: the ink icon kinds drawn small along the foot of the picture (the order, the formation, a run).
+func set_marks(kinds: Array) -> void:
+	if kinds == marks:
+		return
+	marks = kinds.duplicate()
 	queue_redraw()
 
 
@@ -201,8 +213,7 @@ func set_loss(n: int) -> void:
 	_loss.visible = n >= 0
 	_loss.text = "-%d" % n if n > 0 else "" # no line for a troop that lost none
 	_loss.add_theme_color_override("font_color", UiTheme.BLOOD if n > 0 else UiTheme.INK_DIM)
-	_layout()
-	queue_redraw()
+	_layout() # ends with queue_redraw
 
 
 ## Shows a coin and the price `n` under the bar (`ok` false: in blood red, it cannot be paid); a negative `n` hides it.
@@ -228,13 +239,12 @@ func set_price(n: int, ok := true, bones := -1) -> void:
 	_bone.visible = _boned
 	_bone.text = str(bones) if _boned else ""
 	_bone.add_theme_color_override("font_color", UiTheme.INK if ok else UiTheme.BLOOD)
-	_layout()
-	queue_redraw()
+	_layout() # ends with queue_redraw
 
 
 const REG_FONT := 18
 const REG_FULL := Vector2(74, 100)
-const REG_SMALL := Vector2(50, 70)
+const REG_SMALL := Vector2(50, 78)
 
 
 ## The size of a regiment card (CommandBar.CARD_W x CARD_H, SMALL_W x SMALL_H).
@@ -339,8 +349,13 @@ func _draw_regiment() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	draw_rect(r, Ink.PAPER.lightened(0.12) if hover_light and is_hovered() else Ink.PAPER)
 	draw_rect(Rect2(0, 0, size.x, 5.0), colour)
-	var side := minf(size.x - 12.0, size.y - 52.0)
+	var side := minf(size.x - 12.0, size.y - 46.0) # the picture ends where the count line begins
 	_draw_picture(Rect2((size.x - side) / 2.0, 8.0, side, side))
+	var mark := minf(side * 0.3, 18.0) # the order icons stand on the picture's lower left, on a paper chip
+	for i in marks.size():
+		var m := Rect2((size.x - side) / 2.0 + i * mark, 8.0 + side - mark, mark, mark)
+		draw_rect(m, Color(Ink.PAPER, 0.85))
+		InkIcons.draw(self, m.grow(-1.0), marks[i], Ink.INK)
 	var men_bar := Rect2(6, size.y - 14, size.x - 12, 5)
 	draw_rect(men_bar, Ink.PAPER_DARK)
 	draw_rect(Rect2(men_bar.position, Vector2(men_bar.size.x * strength, men_bar.size.y)), Ink.INK)

@@ -132,8 +132,10 @@ func test_the_compact_card_fits_four_digits() -> void:
 	T.eq(card.size, UnitCard.COMPACT_SIZE, "still 48 x 64")
 	var width := UiTheme.font("bold").get_string_size("9999", HORIZONTAL_ALIGNMENT_LEFT, -1, UnitCard.COUNT_FONT).x
 	T.ok(width <= 44.0, "four digits fit the card: %f" % width)
-	T.eq(UnitCard.new().custom_minimum_size, UnitCard.SIZE, "the plain card is as before")
-	T.ok(UnitCard.new().hover_light, "other screens' cards still brighten on hover")
+	var plain := UnitCard.new()
+	T.eq(plain.custom_minimum_size, UnitCard.SIZE, "the plain card is as before")
+	T.ok(plain.hover_light, "other screens' cards still brighten on hover")
+	plain.free() # never in the tree: an unfreed card kept unit_card.gd and its caches alive to the exit leak report
 
 
 func test_top_bar_is_an_iron_plate_with_words_and_help() -> void:
@@ -251,3 +253,11 @@ func test_camp_panel_hides_item() -> void:
 	T.ok(not words.contains(item), "never the item's key: " + words)
 	T.ok(not words.contains(GameData.ITEMS[item].name), "never the item's name: " + words)
 
+
+
+## BUG-14: the besiege hint is a right click, so the mouse glyph lights its right button.
+func test_mouse_glyph_lights_the_right_button() -> void:
+	var body := TownPlate.Glyph.mouse_body()
+	var lit := TownPlate.Glyph.lit_button()
+	T.ok(lit.get_center().x > body.get_center().x, "the lit button is on the right half of the mouse")
+	T.ok(body.encloses(lit), "and inside the mouse")

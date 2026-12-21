@@ -39,6 +39,8 @@ var _theme: Theme
 var _help: Control
 var _help_page := 0
 var _help_continue: Button
+var _options: OptionsScreen # the Options screen over the pause panel, while it is open
+var _leave_ask: ConfirmDialog # "Leave the battle?" over the pause panel
 var _result: Control
 var _result_head: Label
 var _result_label: Label
@@ -47,6 +49,8 @@ var _deploy: Control
 var _deploy_start: Button
 var _deploy_hint: Label
 var _pad := false
+var _minimap_ground_set := false
+var _minimap_cam := Transform3D()
 var _since := REFRESH
 
 
@@ -58,9 +62,9 @@ func setup(battle: Battle) -> void:
 		colours.append(battle.view.side_colour(i))
 	top_bar = TopBar.new(colours)
 	add_child(top_bar)
-	top_bar.pause_requested.connect(func() -> void: _battle.set_paused(true); Engine.time_scale = 1.0)
-	top_bar.play_requested.connect(func() -> void: _battle.set_paused(false); Engine.time_scale = 1.0)
-	top_bar.fast_requested.connect(func() -> void: _battle.set_paused(false); Engine.time_scale = 2.0)
+	top_bar.pause_requested.connect(func() -> void: _battle.set_tactical(true))
+	top_bar.play_requested.connect(func() -> void: _battle.set_speed(1.0))
+	top_bar.fast_requested.connect(func() -> void: _battle.set_speed(2.0))
 	bar = CommandBar.new()
 	bar.theme = _theme
 	if battle.human >= 0:
@@ -103,7 +107,10 @@ func setup(battle: Battle) -> void:
 	add_child(_box)
 	_cross = _label(self, 32)
 	_cross.text = "+"
-	_cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_cross.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT) # the "+" centred on the screen, not its corner
+	_cross.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cross.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cross.visible = false
 	_build_help()
 	show_help_page(0)
@@ -114,6 +121,9 @@ func setup(battle: Battle) -> void:
 ## Call every frame; texts are rebuilt a few times a second.
 func refresh(dt := 0.0) -> void:
 	_since += dt
+	if _battle.camera != null and _battle.camera.camera.global_transform != _minimap_cam:
+		_minimap_cam = _battle.camera.camera.global_transform # the view box follows the camera every frame (PLAY-15)
+		_minimap.set_view(_battle.camera.view_corners())
 	if _since < REFRESH:
 		return
 	_since = 0.0
@@ -122,7 +132,7 @@ func refresh(dt := 0.0) -> void:
 	bar.visible = h >= 0 and not _battle.paused and not _battle.over
 	_minimap.visible = bar.visible
 	_captain.visible = bar.visible and _captain.has_captain()
-	_cross.visible = _pad and h >= 0 and not _battle.paused
+	_cross.visible = _pad and h >= 0 and not _battle.paused and not _battle.over
 	if _deploy != null and _deploy.visible == _battle.paused: # hidden under the help, back after it
 		_deploy.visible = not _battle.paused
 		if _deploy.visible:
@@ -218,11 +228,23 @@ func cards() -> Array[Dictionary]:
 				full = maxi(bd.men0, d.men),
 				morale = bd.morale / bd.max_morale if bd.max_morale > 0.0 else 1.0,
 				state = 0 if st == BattleSim.Morale.STEADY else (1 if st == BattleSim.Morale.WAVERING else 2),
+				marks = _order_marks(bd),
 				selected = d.sel > 0 and d.sel == d.men,
 				name = GameData.UNITS[d.key].name,
 				group = band_group.get(b, 0),
 			}
 		)
+	return out
+
+
+## PLAY-18: the little pictures on a regiment card that say what it was told: its order, its formation if not the line, and
+## a run on the march (hold with run on, the way a double right click sends it).
+func _order_marks(bd: Dictionary) -> Array[String]:
+	var out: Array[String] = ["hold" if bd.order == BattleSim.Order.HOLD else ("charge" if bd.order == BattleSim.Order.CHARGE else "follow")]
+	if bd.shape != "line":
+		out.append("shape_" + bd.shape)
+	if bd.run and bd.order == BattleSim.Order.HOLD:
+		out.append("march")
 	return out
 
 
@@ -297,23 +319,65 @@ func bar_height() -> float:
 ## Both sides' bands as minimap marks and the camera's view polygon; redrawn on the Battle's slow tick.
 func _refresh_minimap() -> void:
 	var sim := _battle.sim
+	if not _minimap_ground_set: # terrain, river and walls do not change: baked once (PLAY-15)
+		_minimap_ground_set = true
+		_minimap.set_ground(_minimap_ground(sim))
 	_minimap.set_world(sim.arena)
 	var acc := { } # band key to {sum of positions, n, side}
 	for u in sim.units:
 		if u.band < 0 or u.dead:
 			continue
-		var k := u.side * 100000 + u.band
+		var k := BattleSim.band_key(u)
 		if not acc.has(k):
-			acc[k] = { sum = Vector2.ZERO, n = 0, side = u.side }
+			acc[k] = { sum = Vector2.ZERO, n = 0, side = u.side, routed = sim.band_state(u.side, u.band) >= BattleSim.Morale.ROUTING }
 		var a: Dictionary = acc[k]
 		a.sum += u.pos
 		a.n += 1
 	var marks: Array[Dictionary] = []
 	for k in acc:
 		var a: Dictionary = acc[k]
-		marks.append({ pos = a.sum / a.n, colour = _battle.view.side_colour(a.side), size = 4.0 })
+		var col: Color = _battle.view.side_colour(a.side)
+		if a.routed: # a broken regiment shows red and flashes
+			col = col.lerp(Color(0.9, 0.12, 0.1), 0.75)
+		marks.append({ pos = a.sum / a.n, colour = col, size = 4.0, pulse = a.routed })
 	_minimap.set_marks(marks)
 	_minimap.set_view(_battle.camera.view_corners())
+
+
+const MINIMAP_CELL := 2.0 # metres per pixel of the minimap's ground picture
+const MINIMAP_GROUND := {
+	"": Color("#8a8466"),
+	"hill": Color("#b0a070"),
+	"forest": Color("#4f6040"),
+	"marsh": Color("#4a6a66"),
+	"river": Color("#4f7a90"),
+	"wall": Color("#2c2a28"),
+}
+
+
+## The field as a small picture: ground, hills, forests, marshes, the river and the town's walls and buildings.
+func _minimap_ground(sim: BattleSim) -> Image:
+	var w := maxi(int(sim.arena.size.x / MINIMAP_CELL), 1)
+	var h := maxi(int(sim.arena.size.y / MINIMAP_CELL), 1)
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	img.fill(MINIMAP_GROUND[""])
+	for y in h:
+		for x in w:
+			var p := sim.arena.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * MINIMAP_CELL
+			var kind := sim.terrain_at(p)
+			if kind != "":
+				img.set_pixel(x, h - 1 - y, MINIMAP_GROUND[kind] if MINIMAP_GROUND.has(kind) else MINIMAP_GROUND[""]) # north up
+	for b: Dictionary in sim.blocks:
+		var r: Rect2 = b.rect
+		var col: Color = MINIMAP_GROUND["river" if b.piece == "river" else "wall"]
+		var x0 := clampi(int((r.position.x - sim.arena.position.x) / MINIMAP_CELL), 0, w - 1)
+		var x1 := clampi(ceili((r.end.x - sim.arena.position.x) / MINIMAP_CELL), 0, w)
+		var y0 := clampi(int((r.position.y - sim.arena.position.y) / MINIMAP_CELL), 0, h - 1)
+		var y1 := clampi(ceili((r.end.y - sim.arena.position.y) / MINIMAP_CELL), 0, h)
+		for y in range(y0, y1):
+			for x in range(x0, x1):
+				img.set_pixel(x, h - 1 - y, col)
+	return img
 
 
 ## Lifts the deployment panel over the command bar as it is now: its deck of cards is as tall as the army needs.
@@ -347,7 +411,12 @@ func show_deploy() -> void:
 	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	p.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_deploy_start.grab_focus()
-	Tips.show(self, "deploy", Rect2(_deploy_start.position, _deploy_start.size))
+	call_deferred("_deploy_tip") # a frame later: the button has no place before the panel has been laid out
+
+
+func _deploy_tip() -> void:
+	if is_instance_valid(_deploy_start) and _deploy_start.is_inside_tree():
+		Tips.show(self, "deploy", _deploy_start.get_global_rect())
 
 
 func hide_deploy() -> void:
@@ -419,11 +488,12 @@ func show_help_page(i: int) -> void:
 	body.text = "" if is_table else pages[_help_page]
 	if is_table:
 		_fill_table(table, tables[_help_page])
-	_help.get_meta("title").text = "Page %d / %d     next page: %s     previous page: Shift+%s" % [
+	_help.get_meta("title").text = "Page %d / %d     next page: %s     previous page: Shift+%s or %s" % [
 		_help_page + 1,
 		pages.size(),
 		UiTheme.hint(&"help_next"),
-		UiTheme.hint(&"help_prev"),
+		UiTheme.key_name(&"help_prev"),
+		UiTheme.pad_name(&"help_prev"),
 	]
 
 
@@ -604,6 +674,19 @@ func _clock(seconds: float) -> String:
 	return "%d:%02d" % [floori(seconds / 60.0), int(seconds) % 60]
 
 
+## What the war-cry key (k = 0) or the second-ability key (k = 1) does: the name of every Captain's k-th ability, once each.
+static func _ability_names(k: int) -> String:
+	var names: Array[String] = []
+	for u: String in GameData.UNITS:
+		if GameData.UNITS[u].cls == "hero":
+			var list := GameData.abilities_of(u)
+			if list.size() > k and not names.has(list[k].name):
+				names.append(list[k].name)
+	if names.is_empty():
+		return "Second ability (a Captain's skill grants it)" if k > 0 else "Ability"
+	return " / ".join(names)
+
+
 ## The help pages: the controls as tables (action | keys, mouse, pad), one page each for Camera, Select, Orders,
 ## Formations and the Captain, then the rules as text pages. Every page fits the panel at 1280x800 with the 18 px font.
 ## Keys come from the InputMap, numbers and terrain rules from GameData: the text follows the rules.
@@ -716,8 +799,11 @@ static func help_tables() -> Array[Dictionary]:
 	var abilities := GameData.hero_abilities() # the first one is the key's
 	var captain: Array = [
 		["Switch Captain mode and Command mode", h.call(&"mode"), [&"mode"]],
-		[abilities[0].name if not abilities.is_empty() else "Ability", "%s · %s" % [h.call(&"ability"), h.call(&"ability_2")], [&"ability", &"ability_2"]],
-		["Pause and this help", h.call(&"pause"), [&"pause"]],
+		[_ability_names(0), h.call(&"ability"), [&"ability"]],
+		[_ability_names(1), h.call(&"ability_2"), [&"ability_2"]],
+		["Stop the clock; orders, selection and the camera still work", "the Pause button · %s" % k.call(&"tactical_pause"), [&"tactical_pause"]],
+		["Twice the speed, and back", "the Fast button · %s" % k.call(&"fast"), [&"fast"]],
+		["This menu and its help", h.call(&"pause"), [&"pause"]],
 		[
 			"Leave the battle",
 			"the Leave button · after the battle: %s · %s, or the Back button"
@@ -726,7 +812,7 @@ static func help_tables() -> Array[Dictionary]:
 		],
 		[
 			"Turn the help pages while paused",
-			"%s · %s next, Shift + %s · %s previous"
+			"next: %s or %s; previous: Shift + %s or %s; or the page buttons"
 			% [
 				k.call(&"help_next"),
 				UiTheme.pad_name(&"help_next"),
@@ -909,6 +995,8 @@ static func _traits_help() -> String:
 			parts.append("each blow hits up to %d foes in front of it" % d.cleave)
 		if GameData.place_of(d.cls) == "flank" and d.reach >= GameData.RANGED_REACH:
 			parts.append("a mounted shooter: shoots as a shooter, rides as cavalry (the computer's ride out and shoot at once)")
+			if d.get("kite", 0.0) > 0.0:
+				parts.append("rides off from close foes on Charge")
 		if d.get("martyr", false):
 			parts.append("an Ember Mother's heal takes its share from it")
 		if d.get("summoned", false):
@@ -1019,6 +1107,14 @@ static func _field_help() -> String:
 static func _field_help2() -> String:
 	var t := "FIELD RULES (continued)\n"
 	var sh: Dictionary = GameData.SHAPES
+	var ff: Dictionary = GameData.FRIENDLY_FIRE
+	t += "ARROWS: a shooter has a limited store (the troop card shows its shots); empty, it fights as a weak melee man.\n"
+	t += "A siege's defenders never run out. Friends within %d m of the target spoil a shot: %d%% of its damage each, up to %d%%\n" % [
+		roundi(ff.radius),
+		roundi(ff.per_man * 100.0),
+		roundi(ff.max * 100.0),
+	]
+	t += "(an arcing bow loses x%.1f of that). A mounted shooter on Charge rides away from a foe inside half its reach.\n" % ff.arc
 	t += "SHAPES: a band that holds stands in a shape (the Formations page tells how to set one).\n"
 	t += "%s: %.1f m between files, %.1f m between ranks.\n" % [
 		sh.line.name,
@@ -1065,9 +1161,10 @@ static func _field_help2() -> String:
 		sh.wedge.charge_out,
 		sh.wedge.flank_taken,
 	]
-	t += "\nARMOUR: each point of a troop's armour above the attacker's pierce takes %d %% off a hit on it. In a campaign a faction's best\n" % roundi(
-		GameData.ARMOUR_STEP * 100.0
-	)
+	t += "\nARMOUR: each point of a troop's armour above the attacker's pierce takes %d %% off a hit on it, but a hit always keeps %d %%. In a campaign a faction's best\n" % [
+		roundi(GameData.ARMOUR_STEP * 100.0),
+		roundi(GameData.ARMOUR_MIN_FACTOR * 100.0),
+	]
 	for key: String in CampaignData.buildings_of(""):
 		var b: Dictionary = CampaignData.buildings_of("")[key]
 		if b.has("armour"):
@@ -1097,7 +1194,7 @@ static func _field_help2() -> String:
 			raisers.append(GameData.FACTIONS[fac].name)
 	if not fearers.is_empty():
 		t += "\nFEAR: a troop with `fear` takes that much morale a second from each foe regiment with a man within %d m of one\n" % roundi(GameData.FEAR_RADIUS)
-		t += "of its men; undead troops, called troops and engines feel none. %s cause it.\n" % " and ".join(fearers)
+		t += "of its men (scaled like every morale loss); undead troops, called troops and engines feel none. %s cause it.\n" % " and ".join(fearers)
 	if not raisers.is_empty():
 		t += "RAISING: a troop with `raise` turns men of either side that fall within its radius into a new regiment of its\n"
 		t += "side's risen troop, %d s later, with a %d %% chance, up to its max a battle. %s raise the fallen." % [
@@ -1229,10 +1326,17 @@ func _label(parent: Node, size: int, outline := true) -> Label:
 
 ## A hidden full-screen centring container holding a parchment panel (UiTheme) with a VBox, which is its meta "box".
 func _centred_panel() -> Control:
+	var dim := ColorRect.new() # the battle shows dimmed behind the panel
+	dim.color = Color(0, 0, 0, 0.55)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.visible = false
+	add_child(dim)
 	var c := CenterContainer.new()
 	c.set_anchors_preset(Control.PRESET_FULL_RECT)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.visible = false
+	c.visibility_changed.connect(func() -> void: dim.visible = c.visible)
 	add_child(c)
 	var p := PanelContainer.new()
 	p.theme = _theme
@@ -1249,11 +1353,17 @@ func _build_help() -> void:
 	UiTheme.heading(v, "Paused")
 	var page := UiTheme.label(v, "", FONT, UiTheme.INK_DIM)
 	_help.set_meta("title", page)
-	var body := UiTheme.label(v, "", FONT)
+	var scroll := FitScroll.new() # a long page scrolls on a small screen; the buttons below stay in view
+	scroll.max_share = 0.6
+	v.add_child(scroll)
+	var pagebox := VBoxContainer.new()
+	pagebox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(pagebox)
+	var body := UiTheme.label(pagebox, "", FONT)
 	_help.set_meta("body", body)
 	var table := VBoxContainer.new() # the control pages: a title, action | keys rows, a note
 	table.add_theme_constant_override("separation", 8)
-	v.add_child(table)
+	pagebox.add_child(table)
 	_help.set_meta("table", table)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
@@ -1266,16 +1376,45 @@ func _build_help() -> void:
 	)
 	var options := UiTheme.button(row, "Options", Vector2(200, 48))
 	row.move_child(options, 1) # Continue, Options, Leave
+	var pager := HBoxContainer.new() # mouse paging: the help has 15 pages
+	pager.add_theme_constant_override("separation", 16)
+	pager.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(pager)
+	v.move_child(pager, row.get_index())
+	var prev_b := UiTheme.button(pager, "Previous page", Vector2(200, 40))
+	var next_b := UiTheme.button(pager, "Next page", Vector2(200, 40))
+	prev_b.pressed.connect(func() -> void: show_help_page(_help_page - 1))
+	next_b.pressed.connect(func() -> void: show_help_page(_help_page + 1))
 	_help_continue.pressed.connect(_battle.set_paused.bind(false))
 	options.pressed.connect(_open_options)
-	leave.pressed.connect(_battle.leave)
+	_leave_ask = ConfirmDialog.new()
+	_leave_ask.theme = _theme
+	add_child(_leave_ask)
+	leave.pressed.connect(
+		_leave_ask.open.bind(
+			"Leave the battle?",
+			"The battle is dropped" + (" unfought; the campaign takes it as not fought." if Battle.in_campaign() else "."),
+			"Leave",
+			"No",
+			_battle.leave,
+			true,
+		),
+	)
+	_leave_ask.closed.connect(func() -> void: _help_continue.grab_focus())
+
+
+## True while a panel over the pause panel (Options, the Leave question) owns the keys: Esc and Start must not unpause.
+func modal_open() -> bool:
+	return _options != null or (_leave_ask != null and _leave_ask.is_open)
 
 
 ## The Options screen over the paused battle (phase 9 UI Task 1); closing it shows the pause panel again.
 func _open_options() -> void:
 	var o := OptionsScreen.new()
+	_options = o
 	o.closed.connect(
 		func() -> void:
+			_options = null
 			o.queue_free()
 			_help.visible = true
 			_help_continue.grab_focus()
@@ -1291,6 +1430,10 @@ func _build_result() -> void:
 	_result_label = UiTheme.label(v, "", FONT + 2)
 	_result_rows = VBoxContainer.new()
 	_result_rows.add_theme_constant_override("separation", 6)
-	v.add_child(_result_rows)
+	_result_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var rscroll := FitScroll.new()
+	rscroll.max_share = 0.6
+	v.add_child(rscroll)
+	rscroll.add_child(_result_rows)
 	_result_back = UiTheme.button(v, "Back", Vector2(0, 52))
 	_result_back.pressed.connect(_battle.leave)

@@ -71,6 +71,7 @@ var _plate_size := { } # city index -> the town's size (where its plate hangs)
 var _hint_city := -1 # the town whose plate shows the right-click hint
 var _focus_cell := NO_CELL # the cell the bottom panel describes
 var _hover_cell := NO_CELL # the cell whose plan is drawn (planned once per cell)
+var _hover_said := "" # PLAY-16: the reason the last hover said, so only that line is cleared
 var _plan: Dictionary = { } # the plan drawn now ({cells, ends} or {})
 var _marks: Array[Dictionary] = [] # Campaign.attack_marks(viewer()), worked out in refresh
 var _locked := false
@@ -83,6 +84,7 @@ var _double := false
 var _press_px := Vector2.ZERO
 var _centred_on: Campaign # the campaign the camera was centred for: reopening keeps the view
 var _playing := false
+var _moved_after_play := false # the `army_moved` of an order waits for the end of its walk (`_moved`)
 var _skip := false
 var _play_queue: Array = []
 var _walking := false
@@ -107,6 +109,12 @@ var _msg: Label # a short line above the army panel (`say`)
 var _panel_key: Array = [] # what the panels showed last: [selected, focus cell]
 var _army_panel: ArmyPanel
 var _minimap: Minimap
+var _arrows_key: Array = []
+var _arrows_cache: Array[PackedVector2Array] = []
+var _reach_key: Array = [] # what _reach_cache was flooded for
+var _reach_cache: Array[Vector2i] = []
+var _plates_cam := Transform3D() # the camera (and map size) the plates were last hung for
+var _plates_size := Vector2.ZERO
 var _minimap_cam := Transform3D() # the camera the minimap's view box was drawn for
 var _minimap_fog := [] # [viewer, seen, sight] the ground picture was built from: rebuilt only when it changes
 var _end_turn: Button
@@ -127,6 +135,7 @@ func open(camp: Campaign) -> void:
 	selected = -1
 	_clear_plan()
 	_playing = false
+	_moved_after_play = false
 	_skip = false
 	_play_queue.clear()
 	_walking = false
@@ -313,7 +322,12 @@ func reachable() -> Array[int]:
 ## The foe armies' marches on the viewer, as screen points along the way they will take (the same cells as
 ## Campaign.attack_marks); one polyline each, drawn as red marks over the 3D view.
 func attack_arrows() -> Array[PackedVector2Array]:
+	var key := [hash(_marks), _container.position, _rig.camera.global_transform if _rig != null else null]
+	if key == _arrows_key: # projected again only when the marks or the camera change (OPT-32)
+		return _arrows_cache
 	var out: Array[PackedVector2Array] = []
+	_arrows_key = key
+	_arrows_cache = out
 	for m: Dictionary in _marks:
 		var pts := PackedVector2Array()
 		for cell: Vector2i in m.path:
@@ -933,13 +947,9 @@ func _exchange_card(from_army: int, rid: int, to_army: int, all: bool) -> void:
 func _army_action(name: String) -> void:
 	if c == null:
 		return
-	if selected < 0 and name in ["split", "merge", "encamp", "raid", "open_camp"]:
+	if selected < 0 and name in ["encamp", "raid", "open_camp"]:
 		return
 	match name:
-		"split":
-			say("Comes later in phase 9.")
-		"merge":
-			say("Comes later in phase 9.")
 		"encamp":
 			if c.encamp(selected):
 				say("%s encamps." % c.army_name(selected))
@@ -1055,10 +1065,10 @@ func _men_text(a: Dictionary, v: int) -> String:
 ## One plate per town the viewer knows: its name and owner's colour, the garrison (a foe's as last seen, "~" and `_rough`;
 ## nothing when never counted), the wall and the towers. Rebuilt with the view.
 func _refresh_plates(v: int, towns: Array[Dictionary]) -> void:
-	for p: TownPlate in _plates.values():
-		p.queue_free()
+	var old := _plates.duplicate() # plates are reused by town: a selection does not rebuild them (OPT-31)
 	_plates.clear()
 	_plate_size.clear()
+	_plates_cam = Transform3D() # hang them again
 	var hint := _hint_city # the hovered town keeps its hint across the rebuild
 	_hint_city = -1
 	for t: Dictionary in towns:
@@ -1071,12 +1081,17 @@ func _refresh_plates(v: int, towns: Array[Dictionary]) -> void:
 				n += int(known.garrison[k])
 			if n > 0 or int(known.owner) == v:
 				garrison = str(n) if int(known.owner) == v else "~%d" % _rough(n)
-		var plate := TownPlate.new()
-		plate.name = "Plate%d" % i
-		_plates_layer.add_child(plate)
+		var plate: TownPlate = old.get(i)
+		old.erase(i)
+		if plate == null:
+			plate = TownPlate.new()
+			plate.name = "Plate%d" % i
+			_plates_layer.add_child(plate)
 		plate.show_town(String(t.name), t.colour, garrison, int(known.get("wall", 0)) > 0, int(known.get("towers", 0)))
 		_plates[i] = plate
 		_plate_size[i] = String(t.size)
+	for p: TownPlate in old.values():
+		p.queue_free()
 	_set_hint_city(hint)
 
 
@@ -1090,6 +1105,10 @@ func _place_plates() -> void:
 	if _rig == null or _view == null or _container == null or not _rig.camera.is_inside_tree():
 		return
 	var cam := _rig.camera
+	if cam.global_transform == _plates_cam and _container.size == _plates_size:
+		return # nothing moved: the plates hang where they were
+	_plates_cam = cam.global_transform
+	_plates_size = _container.size
 	var view := Rect2(Vector2.ZERO, _container.size)
 	for i: int in _plates:
 		var p: TownPlate = _plates[i]
@@ -1108,6 +1127,7 @@ func _set_hint_city(city: int) -> void:
 	if city == _hint_city:
 		return
 	_hint_city = city
+	_plates_cam = Transform3D() # the hint changes a plate's size: hang them again
 	for i: int in _plates:
 		(_plates[i] as TownPlate).set_hint("siege" if i == city else "")
 
@@ -1121,7 +1141,12 @@ func _draw_marks() -> void:
 		var local := PackedVector2Array()
 		for p in pts:
 			local.append(p - _container.position)
-		_marks_layer.draw_polyline(local, Color(0.76, 0.35, 0.29, 0.9), 4.0)
+		var red := Color(0.76, 0.35, 0.29, 0.9)
+		_marks_layer.draw_polyline(local, red, 4.0)
+		# PLAY-16: an arrowhead at the foe end
+		var tip := local[local.size() - 1]
+		var back := (local[local.size() - 2] - tip).normalized() * 14.0
+		_marks_layer.draw_colored_polygon(PackedVector2Array([tip, tip + back.rotated(0.5), tip + back.rotated(-0.5)]), red)
 
 
 # ---- input ----
@@ -1189,6 +1214,13 @@ func _gui_input(e: InputEvent) -> void:
 					_double = false
 				accept_event()
 	elif e is InputEventMouseMotion and (_left_down or _mid_down):
+		# a button released outside the window never reports its release: the motion's own mask says it is up
+		if _left_down and not (e.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			_left_down = false
+		if _mid_down and not (e.button_mask & MOUSE_BUTTON_MASK_MIDDLE):
+			_mid_down = false
+		if not (_left_down or _mid_down):
+			return
 		if _left_down and e.position.distance_to(_press_px) > DRAG_PX:
 			_dragged = true
 		_pan(e.relative)
@@ -1200,7 +1232,7 @@ func _gui_input(e: InputEvent) -> void:
 
 ## A left click on the map selects what stands under the pointer: one of your armies, a town, or nothing.
 func _click_map(local: Vector2, double: bool) -> void:
-	var cell: Vector2i = _view.pick(local).cell
+	var cell: Vector2i = _view.pick(local, _pick_order()).cell
 	if cell == NO_CELL:
 		return
 	_focus_cell = cell
@@ -1226,16 +1258,22 @@ func _click_map(local: Vector2, double: bool) -> void:
 	refresh()
 
 
+## Whether army `id` still exists and belongs to another faction than the one whose turn it is (a stale id is none).
+func _is_foe_army(id: int) -> bool:
+	var i := c.army_index(id) if id >= 0 else -1
+	return i >= 0 and c.state.armies[i].faction != c.state.current
+
+
 ## A right click orders the selected army: a foe army you can see is attacked, anything else is marched to (a foe or
 ## neutral town is besieged on arrival). With nothing selected it does nothing.
 func _order_click(local: Vector2) -> void:
 	if selected < 0:
 		return
-	var hit := _view.pick(local)
+	var hit := _view.pick(local, _pick_order())
 	if hit.cell == NO_CELL:
 		return
 	_focus_cell = hit.cell
-	if hit.army >= 0 and c.state.armies[c.army_index(hit.army)].faction != c.state.current:
+	if _is_foe_army(hit.army):
 		_order_attack(hit.army)
 	else:
 		_order_move(hit.cell)
@@ -1244,10 +1282,10 @@ func _order_click(local: Vector2) -> void:
 ## What the mouse at `local` (map coordinates) can do now: "select" (a left click picks one of your armies or your own
 ## town), and with an army selected "attack" (a foe army you can see), "siege" (a town it can take), "march" (other
 ## ground), each by a right click; "" for nothing.
-func hover_action(local: Vector2) -> String:
+func hover_action(local: Vector2, picked := { }) -> String:
 	if c == null or _view == null:
 		return ""
-	var hit := _view.pick(local)
+	var hit: Dictionary = picked if not picked.is_empty() else _view.pick(local, _pick_order()) # hover_at picks once (OPT-29)
 	var cell: Vector2i = hit.cell
 	if cell == NO_CELL:
 		return ""
@@ -1257,7 +1295,7 @@ func hover_action(local: Vector2) -> String:
 		if own >= 0 or (city >= 0 and c.state.cities[city].owner == c.state.current):
 			return "select"
 		return ""
-	if hit.army >= 0 and c.state.armies[c.army_index(hit.army)].faction != c.state.current:
+	if _is_foe_army(hit.army):
 		return "attack"
 	if _can_take_cell(cell):
 		return "siege"
@@ -1272,12 +1310,13 @@ func hover_at(local: Vector2) -> void:
 	if selected < 0 or _playing:
 		_set_hint_city(-1)
 		return
-	var cell: Vector2i = _view.pick(local).cell
-	var action := hover_action(local)
+	var hit: Dictionary = _view.pick(local, _pick_order())
+	var cell: Vector2i = hit.cell
+	var action := hover_action(local, hit)
 	_set_hint_city(c.state.city_at_cell(cell) if action == "siege" and cell != NO_CELL else -1)
 	if cell == _hover_cell:
 		return
-	if action in ["march", "siege"]:
+	if action in ["march", "siege", "attack"]: # PLAY-16: a foe army shows the way and the cost to it too
 		_show_plan(cell)
 	else:
 		_clear_plan()
@@ -1290,6 +1329,12 @@ func _show_plan(cell: Vector2i) -> void:
 	var p := c.plan(selected, cell)
 	_clear_plan()
 	_hover_cell = cell
+	if _hover_said != "" and _msg.text == _hover_said: # PLAY-16: the last hover's reason goes when the mouse moves on
+		say("")
+	_hover_said = ""
+	if cell != a.cell and p.reason != "":
+		_hover_said = p.reason # PLAY-16: an unreachable cell says why
+		say(p.reason)
 	if cell == a.cell or p.reason != "":
 		return
 	_plan = p
@@ -1299,38 +1344,53 @@ func _show_plan(cell: Vector2i) -> void:
 	_update_panels()
 
 
+## The checks every order shares. "-" when nothing may be said (no army, a battle waiting, a walk playing), "" when the
+## selected army may go, else the reason it may not.
+func _order_blocked() -> String:
+	if selected < 0 or c == null or c.army_index(selected) < 0 or not c.state.pending_battle.is_empty() or _playing:
+		return "-"
+	if c.state.armies[c.army_index(selected)].points <= 0.0:
+		return "This army has no moves left this turn."
+	return c.can_march(selected)
+
+
+## Runs `go`, after a confirmation when the selected army is the only one besieging a town (it leaves the siege).
+func _leave_siege_then(go: Callable) -> void:
+	var city := c.besieged_city(selected)
+	if city >= 0 and c.siege_of(city).armies == [selected]:
+		ask(
+			"Leave the siege of %s?" % c.map().nodes[c.state.cities[city].node].city,
+			"The ladders built are lost.",
+			"Leave",
+			"Stay",
+			go,
+			true,
+		)
+		return
+	go.call()
+
+
 ## The walk order: marches the selected army to `cell` (through Campaign.move_army) and plays the walk.
 func _order_move(cell: Vector2i) -> void:
-	Tips.show(self, "march", _tips_near())
-	if selected < 0 or c == null or not c.state.pending_battle.is_empty() or _playing:
+	var blocked := _order_blocked()
+	if blocked == "-":
 		return
 	var a: Dictionary = c.state.armies[c.army_index(selected)]
 	if cell == a.cell and not _can_take_cell(cell):
 		return
-	if a.points <= 0.0:
-		say("This army has no moves left this turn.")
-		return
-	if c.can_march(selected) != "":
-		say(c.can_march(selected))
+	if blocked != "":
+		say(blocked)
 		return
 	var p := c.plan(selected, cell)
 	if p.reason != "":
 		say(p.reason)
 		return
-	var city := c.besieged_city(selected)
-	if city >= 0 and cell != a.cell and c.siege_of(city).armies == [selected]:
-		var name: String = c.map().nodes[c.state.cities[city].node].city
-		var id := selected
-		ask(
-			"Leave the siege of %s?" % name,
-			"The ladders built are lost.",
-			"Leave",
-			"Stay",
-			func() -> void: _do_move(id, cell),
-			true,
-		)
-		return
-	_do_move(selected, cell)
+	Tips.show(self, "march", _tips_near()) # only a march that is valid
+	var id := selected
+	if cell == a.cell:
+		_do_move(id, cell)
+	else:
+		_leave_siege_then(func() -> void: _do_move(id, cell))
 
 
 func _do_move(id: int, cell: Vector2i) -> void:
@@ -1338,22 +1398,47 @@ func _do_move(id: int, cell: Vector2i) -> void:
 	_clear_plan()
 	refresh()
 	play(c.take_moves())
-	army_moved.emit()
+	_moved()
 
 
 ## Orders an attack on the army `foe` and plays the walk.
 func _order_attack(foe: int) -> void:
+	var blocked := _order_blocked()
+	if blocked == "-":
+		return
+	if blocked != "":
+		say(blocked)
+		return
 	Tips.show(self, "attack", _tips_near())
-	c.attack_army(selected, foe)
+	var id := selected
+	_leave_siege_then(func() -> void: _do_attack(id, foe))
+
+
+func _do_attack(id: int, foe: int) -> void:
+	c.attack_army(id, foe)
 	_clear_plan()
 	refresh()
 	play(c.take_moves())
-	army_moved.emit()
+	_moved()
+
+
+## The `army_moved` after an order: the scene opens the pre-battle panel on it, so while the march plays it waits for the
+## end of the playback (`_finish_play`), else the panel would cover the walk.
+func _moved() -> void:
+	if _playing:
+		_moved_after_play = true
+	else:
+		army_moved.emit()
 
 
 ## The cells the army can still reach this turn (a Dijkstra flood over the ground costs, bounded by its points).
 func _reach_cells(a: Dictionary) -> Array[Vector2i]:
+	var key := [a.id, a.cell, a.points, c.state.armies.size()] # the flood is repeated only when one of these moves (OPT-29)
+	if key == _reach_key:
+		return _reach_cache
 	var out: Array[Vector2i] = []
+	_reach_key = key
+	_reach_cache = out
 	if a.points <= 0.0:
 		return out
 	var best := { a.cell: 0.0 }
@@ -1382,9 +1467,9 @@ func _reach_cells(a: Dictionary) -> Array[Vector2i]:
 				if nd > a.points + 0.0001:
 					continue
 				if not best.has(n) or nd < best[n] - 0.0001:
-					best[n] = nd
-					if not open.has(n):
+					if not best.has(n):
 						open.append(n)
+					best[n] = nd # a cell is queued once: it is in `open` exactly when it is in `best` and not yet taken
 	return out
 
 
@@ -1436,7 +1521,7 @@ func pan_by(delta: Vector2) -> void:
 ## Metres of ground one screen pixel covers at the focus, for a drag.
 func _ground_per_px() -> float:
 	var half := deg_to_rad(_rig.camera.fov * 0.5)
-	return 2.0 * _rig.distance * tan(half) / maxf(_container.size.x, 1.0)
+	return 2.0 * _rig.distance * tan(half) / maxf(_container.size.y, 1.0) # the camera fov is the vertical one
 
 
 # ---- playback ----
@@ -1502,6 +1587,9 @@ func _finish_play() -> void:
 	_walking = false
 	_walk_node = null
 	refresh()
+	if _moved_after_play:
+		_moved_after_play = false
+		army_moved.emit()
 
 
 # ---- the place actions ----
@@ -1688,6 +1776,15 @@ func _own_ids_on(cell: Vector2i) -> Array[int]:
 	for id in c.state.armies_on(cell):
 		if c.state.armies[c.army_index(id)].faction == c.state.current:
 			out.append(id)
+	return out
+
+
+## Army ids a click on a stacked cell prefers: the selected army, then the viewer's own.
+func _pick_order() -> Array:
+	var out: Array = [selected] if selected >= 0 else []
+	for a: Dictionary in c.state.armies:
+		if a.faction == c.state.current:
+			out.append(a.id)
 	return out
 
 

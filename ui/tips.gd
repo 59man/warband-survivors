@@ -54,15 +54,15 @@ const TIPS := {
 
 ## Shows the tip for `key` near `near` (parent coordinates) when tips are on and the key has not been seen. Only one
 ## tip shows at a time: showing another replaces it. `parent` may be any node (a CanvasLayer for the battle HUD):
-## when it is not a Control, the window size places the tip.
+## when it is not a Control, the viewport size places the tip.
 static func show(parent: Node, key: String, near: Rect2) -> void:
 	if not Settings.tips:
 		return
 	if Settings.seen_tips.has(key):
 		return
-	var data: Dictionary = TIPS.get(key)
-	if data == null:
+	if not TIPS.has(key):
 		return
+	var data: Dictionary = TIPS[key]
 	var old := parent.get_node_or_null("Tip")
 	if old != null: # out of the tree now, so the new box can take the name "Tip"
 		parent.remove_child(old)
@@ -71,11 +71,11 @@ static func show(parent: Node, key: String, near: Rect2) -> void:
 	panel.name = "Tip"
 	parent.add_child(panel)
 	var size := panel.get_combined_minimum_size()
-	var screen: Vector2i
-	if parent is Control:
+	# the viewport's own size, not the window's: they differ under ui_scale, a SubViewport and a non-native resolution
+	var vp := parent.get_viewport()
+	var screen: Vector2 = vp.get_visible_rect().size if vp != null else Vector2(DisplayServer.window_get_size())
+	if parent is Control and parent.size != Vector2.ZERO:
 		screen = parent.size
-	if screen == Vector2i.ZERO:
-		screen = DisplayServer.window_get_size()
 	# above the thing it is about (below when there is no room), so the box never covers it; a rect with no size is
 	# the box's own top-left corner; no rect at all centres it
 	var at := Vector2(near.position.x, near.position.y - size.y - 8.0)
@@ -84,7 +84,7 @@ static func show(parent: Node, key: String, near: Rect2) -> void:
 	if near.size == Vector2.ZERO:
 		at = near.position
 	if near == Rect2():
-		at = (Vector2(screen) - size) * 0.5
+		at = (screen - size) * 0.5
 	at.x = clampf(at.x, 0.0, maxf(screen.x - size.x, 0.0))
 	at.y = clampf(at.y, 0.0, maxf(screen.y - size.y, 0.0))
 	panel.position = at

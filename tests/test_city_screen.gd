@@ -561,6 +561,32 @@ func test_promote_needs_barracks_two() -> void:
 
 
 ## Phase 7 Ruling 7: one Promote plate per choice, named after the target; a tier 3 plate waits for barracks 3.
+## BUG-12: a faction whose promoting building is not the barracks gets Promote plates, the tooltip names that building,
+## and the plates appear at once when it reaches level 2 with the screen open.
+func test_promote_follows_the_factions_building() -> void:
+	var c := Campaign.create(1)
+	c.state.factions[0].key = "cult"
+	CampaignData.clear_building_cache()
+	c.state.factions[0].gold = 100000
+	c.state.cities[0].buildings = { keep = 1, pyre_yard = 1 }
+	_garrison(c, 0, { zealot = Regiments.size_of("zealot") })
+	var s := _screen(c)
+	s.open_panel()
+	await _settle()
+	T.ok(s.promote_plate("zealot", "flagellant") == null, "no plate at pyre yard level 1")
+	c.state.cities[0].buildings.pyre_yard = 2
+	s.refresh()
+	await _settle()
+	var b := s.promote_plate("zealot", "flagellant")
+	T.ok(b != null, "the plate shows when the pyre yard reaches level 2, no reopen")
+	if b != null:
+		T.ok(not b.disabled, "and is enabled")
+	var hi := s.promote_plate("zealot", "ashguard")
+	if hi != null and hi.disabled:
+		T.ok("pyre yard" in hi.tooltip_text and not "barracks" in hi.tooltip_text, "the tooltip names the building: " + hi.tooltip_text)
+	CampaignData.clear_building_cache()
+
+
 func test_two_promote_plates_and_the_tier_rule() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[0].buildings = { keep = 3, barracks = 2 }
@@ -866,6 +892,8 @@ func test_a_fast_second_click_cannot_hit_build() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[0].buildings.keep = 2
 	var s := _screen(c)
+	var now := [1000] # QA-05: the dialog's own clock is a fake, so no wall-clock wait and no stall can flip the guard
+	s._confirm.clock = func() -> int: return now[0]
 	s.build_button("market").pressed.emit()
 	await _settle() # the dialog lays out on the next frame, well inside the 0.25 s guard
 	var pos := s._confirm.yes.get_global_rect().get_center()
@@ -878,7 +906,7 @@ func test_a_fast_second_click_cannot_hit_build() -> void:
 		_send(e)
 	T.eq(c.state.factions[0].gold, 400, "a click right after the dialog opened builds nothing")
 	T.ok(s._confirm.is_open, "and the dialog stays")
-	await tree.create_timer(0.3).timeout
+	now[0] += ConfirmDialog.GUARD_MS + 50
 	for down in [true, false]:
 		var e := InputEventMouseButton.new()
 		e.button_index = MOUSE_BUTTON_LEFT

@@ -34,16 +34,30 @@ class GearButton:
 		focus_mode = Control.FOCUS_ALL
 		for s in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled", &"focus"]:
 			add_theme_stylebox_override(s, StyleBoxEmpty.new())
+		focus_entered.connect(queue_redraw) # the focus frame is drawn in _draw, not by a stylebox
+		focus_exited.connect(queue_redraw)
+
+
+	## A drop this slot refuses (the item belongs in slot `wanted`): the slot flashes red and its tooltip says why.
+	func refuse(wanted: String) -> void:
+		tooltip_text = "%s slot: that item goes in the %s slot." % [slot.capitalize(), wanted]
+		modulate = Color(1.0, 0.45, 0.4)
+		if is_inside_tree():
+			create_tween().tween_property(self, "modulate", Color.WHITE, 0.5)
 
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
 		draw_rect(r, Ink.PAPER_DARK if item == "" else Ink.PAPER)
 		if item != "":
-			InkIcons.draw(self, r.grow(-6.0), kind, Color.WHITE)
-		elif slot != "": # an empty slot shows faintly what it takes
-			InkIcons.draw(self, r.grow(-8.0), InkIcons.SLOT_ICONS.get(slot, ""), Color(1, 1, 1, 0.35))
+			InkIcons.draw(self, r.grow(-6.0), kind, Ink.INK)
+		elif slot != "": # an empty slot shows faintly what it takes: the icon under a veil of the slot's own paper
+			InkIcons.draw(self, r.grow(-8.0), InkIcons.SLOT_ICONS.get(slot, ""), Ink.INK)
+			draw_rect(r, Color(Ink.PAPER_DARK, 0.65))
 		draw_rect(r.grow(-1.0), Ink.INK_SOFT, false, 2.0)
+		if has_focus(): # the keyboard's place: a heavy ink frame with a light edge inside it
+			draw_rect(r.grow(-2.0), Ink.INK, false, 3.0)
+			draw_rect(r.grow(-5.0), Ink.PAPER, false, 1.0)
 
 
 ## The xp bar under the level: ink on dark parchment, the level's share filled.
@@ -91,6 +105,7 @@ var _bar: XpBar
 var _xp: Label
 var _effect: Label
 var _skills: HFlowContainer
+var _skills_sig := 0
 var _wound: Label
 var _traits: Label
 var _slots: HBoxContainer
@@ -299,6 +314,10 @@ func _build_gear() -> void:
 ## A press remembers the item; a release resolves it: on the same control it is a click (a swap), on another control a
 ## drag (a drop). Released on nothing, nothing happens.
 func _item_input(e: InputEvent, b: GearButton) -> void:
+	if e.is_action_pressed(&"ui_accept", false, true): # Enter or the pad's A on the focused item: the same as a click
+		_activate(b)
+		b.accept_event()
+		return
 	if not (e is InputEventMouseButton):
 		return
 	var m := e as InputEventMouseButton
@@ -344,6 +363,8 @@ func _drop_on(from: GearButton, target: GearButton) -> void:
 	if from.index >= 0 and target.slot != "":
 		if c.equip(army, from.index, target.slot):
 			_refresh()
+		else: # the wrong slot: say so on the slot, not silently
+			target.refuse(String(GameData.ITEMS[from.item].slot))
 	elif from.slot != "" and target.index >= 0:
 		if c.unequip(army, from.slot):
 			_refresh()
@@ -385,9 +406,6 @@ func _refresh() -> void:
 
 
 func _fill_skills(rec: Dictionary) -> void:
-	for ch in _skills.get_children():
-		_skills.remove_child(ch)
-		ch.queue_free()
 	var kinds: Array[String] = []
 	var tooltips: Array[String] = []
 	for key: String in rec.get("skills", []):
@@ -395,12 +413,20 @@ func _fill_skills(rec: Dictionary) -> void:
 		kinds.append(String(s.icon))
 		tooltips.append("%s: %s" % [s.name, s.desc])
 	var type_key := String(rec.get("type", ""))
-	for ability: String in GameData.UNITS[type_key].get("abilities", []):
+	var shown: Array[String] = [] # an ability the type already has and a skill or item grants again shows once
+	for ability: String in GameData.UNITS[type_key].get("abilities", []) + Heroes.effect(rec).get("ability", []):
+		if ability in shown:
+			continue
+		shown.append(ability)
 		kinds.append(String(GameData.ABILITIES[ability].icon))
 		tooltips.append("%s: %s" % [GameData.ABILITIES[ability].name, GameData.ABILITIES[ability].desc])
-	for ability: String in Heroes.effect(rec).get("ability", []):
-		kinds.append(String(GameData.ABILITIES[ability].icon))
-		tooltips.append("%s: %s" % [GameData.ABILITIES[ability].name, GameData.ABILITIES[ability].desc])
+	var sig := hash([kinds, tooltips])
+	if sig == _skills_sig: # the same skills and abilities keep their icons (OPT-35)
+		return
+	_skills_sig = sig
+	for ch in _skills.get_children():
+		_skills.remove_child(ch)
+		ch.queue_free()
 	for i in kinds.size():
 		var sym := Ink.Symbol.new(kinds[i], Ink.INK, ICON)
 		sym.tooltip_text = tooltips[i]

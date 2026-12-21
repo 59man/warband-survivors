@@ -6,7 +6,7 @@ extends RefCounted
 
 const GATE_INFANTRY := 8.0 # metres inside the gate where the defenders' gate post holds
 const GATE_PLUG := 3.0 # and once the gate is broken, so the gap stays plugged
-const CAV_WAIT := 40.0 # metres outside the gate where attacking cavalry waits while the gate stands
+const CAV_WAIT := GameData.UNITS.tower.reach + 10.0 # PLAY-01: metres outside the gate where attacking cavalry waits while the gate stands, past tower fire
 const RANGE_FRACTION := 0.8 # attacking ranged troops stand at this share of their reach from the gate
 const LINE: Array[String] = ["front", "back"] # the places a melee band aims for (_aim): the foe's foot and shooters, not riders
 
@@ -36,10 +36,9 @@ static func think(sim: BattleSim, side: int) -> void:
 ## (GameData.DEFAULT_POSTS): the keep post holds the keep's yard, any other the gate post, just inside the gate (GATE_PLUG
 ## once it is broken). When the attackers inside the walls outnumber the ground defenders, or already hold the
 ## keep's yard (the clock runs), every group holds the keep's yard. Without walls everybody charges. While the gate
-## stands, a breach (phase 7 Task 14b) takes the gate post's place, just inside the first one (ponytail: the first
-## breach only; a second one is left open). While the town is shut, infantry goes up the stairs to a ladder with
+## stands, a breach (phase 7 Task 14b) takes the gate post's place, just inside the first one (with several, the groups share them). While the town is shut, infantry goes up the stairs to a ladder with
 ## attackers at its foot (_help_ladders).
-## ponytail: no hysteresis at the keep fall-back; a fight at parity inside can flip it every second.
+## The keep fall-back has hysteresis: it is left only when the ground defenders outnumber the attackers inside by a quarter.
 static func _defend(sim: BattleSim, side: int) -> void:
 	if sim.gate == null and sim.wall_spots.is_empty():
 		sim.give_order(side, "all", BattleSim.Order.CHARGE)
@@ -47,36 +46,50 @@ static func _defend(sim: BattleSim, side: int) -> void:
 	var ground := 0
 	var inner := 0
 	for u in sim.units:
-		if u.dead or u.structure or u.engine: # an engine at the keep holds no ground
+		if u.dead or u.routed or u.structure or u.engine: # an engine at the keep holds no ground; a routed man none (BUG-25)
 			continue
 		if u.side == side:
 			ground += 0 if u.on_wall else 1
 		elif sim.inner.has_point(u.pos):
 			inner += 1
 	var fall_back := inner > ground or sim.keep_hold > 0.0 # or attackers stand alone in the yard, the keep clock running
+	var pl: Dictionary = sim.sides[side].plan
+	if pl.is_empty():
+		pl = { helped = { } }
+		sim.sides[side].plan = pl
+	if not fall_back and pl.get("fell_back", false): # hysteresis (BUG-25): back out of the keep only when clearly ahead
+		fall_back = ground < inner * 1.25
+	pl.fell_back = fall_back
 	var gate_post := sim.gate_inside(
 		GATE_PLUG if sim.gate != null and sim.gate.dead else GATE_INFANTRY
 	)
-	if sim.gate != null and not sim.gate.dead and not sim.breaches.is_empty(): # the gate holds: plug the first breach
-		var b: Rect2 = sim.breaches[0]
-		gate_post = b.get_center() + Vector2(signf(sim.keep.pos.x - b.get_center().x), 0.0) * (b.size.x * 0.5 + GATE_PLUG)
+	var posts: Array[Vector2] = [gate_post] # BUG-25: with the gate standing every breach gets a post, the groups share them
+	if sim.gate != null and not sim.gate.dead and not sim.breaches.is_empty():
+		posts.clear()
+		for b: Rect2 in sim.breaches:
+			posts.append(b.get_center() + Vector2(signf(sim.keep.pos.x - b.get_center().x), 0.0) * (b.size.x * 0.5 + GATE_PLUG))
+	var gi := 0
 	for g: String in GameData.GROUPS:
 		var keep: bool = fall_back or GameData.DEFAULT_POSTS.get(g, "gate") == "keep"
-		_hold(sim, side, g, sim.keep.pos if keep else gate_post)
+		_hold(sim, side, g, sim.keep.pos if keep else posts[gi % posts.size()])
+		gi += 0 if keep else 1
+	if int(knobs(sim, side).get("ability_bands", 0)) > 0:
+		_use_abilities(sim, side, int(knobs(sim, side).ability_bands))
 	if not fall_back and sim.town_shut():
 		_help_ladders(sim, side)
 
 
-## Once per ladder, when an attacker stands on the ground within AI_LADDER_ALERT of its foot: AI_LADDER_HELP of the ground
-## infantry go up the stairs to the places nearest its top (BattleSim.wall_order, as a person's wall order). The highest
-## ids go, so the gate post's band (anchor_of reads the lowest id) stays where it is; one man always stays below.
+## When an attacker stands on the ground within AI_LADDER_ALERT of a ladder's foot and no earlier helpers of it still
+## stand: whole regiments of the ground infantry (the highest bands first, until AI_LADDER_HELP men) go up the stairs to
+## the places nearest its top (BattleSim.wall_order, as a person's wall order). The lowest band, the gate post's
+## (anchor_of reads the lowest id), always stays below (BUG-25: a second wave comes when the first has fallen).
 static func _help_ladders(sim: BattleSim, side: int) -> void:
 	var s := sim.sides[side]
 	if s.plan.is_empty():
 		s.plan = { helped = { } }
 	var r2 := GameData.AI_LADDER_ALERT * GameData.AI_LADDER_ALERT
 	for k in sim.ladder_spots.size():
-		if s.plan.helped.has(k):
+		if s.plan.helped.has(k) and s.plan.helped[k].any(func(id: int) -> bool: return not sim.units[id].dead and not sim.units[id].routed):
 			continue
 		var foot := sim._foot(k)
 		var threat := false
@@ -89,12 +102,22 @@ static func _help_ladders(sim: BattleSim, side: int) -> void:
 				break
 		if not threat:
 			continue
-		var inf := sim.place_ids(side, "front")
-		var n := mini(GameData.AI_LADDER_HELP, inf.size() - 1)
-		if n <= 0:
+		var by_band := { } # band -> its ground infantry ids
+		for id in sim.place_ids(side, "front"):
+			if not sim.units[id].on_wall and not sim.units[id].routed:
+				by_band.get_or_add(sim.units[id].band, [] as Array[int]).append(id)
+		var bands := by_band.keys()
+		bands.sort()
+		var go: Array[int] = []
+		while bands.size() > 1 and go.size() < GameData.AI_LADDER_HELP: # the lowest band stays at the gate
+			go.append_array(by_band[bands.pop_back()])
+		if bands.size() == 1 and go.is_empty(): # a lone regiment: AI_LADDER_HELP of its highest ids go, the rest hold the gate
+			var ids: Array[int] = by_band[bands[0]]
+			go.assign(ids.slice(ids.size() - mini(GameData.AI_LADDER_HELP, ids.size() - 1)))
+		if go.is_empty():
 			return
-		s.plan.helped[k] = true
-		sim.wall_order(side, inf.slice(inf.size() - n), sim._top(k), sim._top(k))
+		s.plan.helped[k] = go
+		sim.wall_order(side, go, sim._top(k), sim._top(k))
 
 
 ## While the gate stands: the infantry charges, which with ladders puts column_men of it in a file at each ladder's
@@ -106,6 +129,8 @@ static func _help_ladders(sim: BattleSim, side: int) -> void:
 ## gate first (BattleSim._think), the engines stop when it is down (phase 7 Ruling 12).
 static func _attack(sim: BattleSim, side: int) -> void:
 	_order_place(sim, side, "rear", BattleSim.Order.CHARGE)
+	if int(knobs(sim, side).get("ability_bands", 0)) > 0:
+		_use_abilities(sim, side, int(knobs(sim, side).ability_bands))
 	var melee := 0
 	var reach := { } # class to the shortest reach of its units, for the classes that stand back (the ranged, the mages)
 	var ground := 0 # living defenders not on a wall
@@ -146,7 +171,7 @@ static func _attack(sim: BattleSim, side: int) -> void:
 					sim,
 					side,
 					g,
-					sim.gate_outside(RANGE_FRACTION * reach[g] - CityLayouts.WALL_T * 0.5),
+					sim.gate_outside(maxf(0.0, RANGE_FRACTION * reach[g] - CityLayouts.WALL_T * 0.5)), # BUG-25: never inside the wall
 				)
 
 
@@ -340,7 +365,27 @@ static func _field(sim: BattleSim, side: int) -> void:
 	var axis: Vector2 = plan.axis
 	var rear: Vector2 = plan.anchor - axis * (depth + GameData.AI_RANGED_BEHIND)
 	if stance == "engage":
-		_aim(sim, side, inf, LINE)
+		var committed: Array[int] = inf
+		var kept: Array[int] = []
+		if not plan.get("reserve_out", false):
+			kept = _reserve_ids(sim, inf, reserve_share)
+		if not kept.is_empty(): # BUG-38: a hard reserve joins when half the line is in contact or after AI_RESERVE_WAIT, not at once
+			var touching := 0
+			committed = [] as Array[int]
+			for id in inf:
+				if id in kept:
+					continue
+				committed.append(id)
+				var t := sim.units[id].target
+				if t != null and not t.dead:
+					var gap: float = sim.units[id].pos.distance_to(t.pos) - sim.units[id].radius - t.radius
+					touching += 1 if gap <= GameData.AI_ENGAGED_GAP else 0
+			if touching * 2 >= committed.size() or sim.time - plan.since >= GameData.AI_RESERVE_WAIT:
+				plan.reserve_out = true
+				committed = inf
+			else:
+				_hold_ids(sim, side, kept, plan.anchor - axis * (depth + GameData.AI_RANGED_BEHIND + GameData.AI_RESERVE_BEHIND), axis)
+		_aim(sim, side, committed, LINE)
 		_flank(sim, side, plan, inf, shape)
 		if not inf.is_empty(): # the ranged keep pace, behind the foremost of the infantry
 			var front := plan.anchor as Vector2
@@ -748,9 +793,7 @@ static func _flank(
 	shape: String,
 	rest := Vector2.INF,
 ) -> void:
-	var cav := sim.place_ids(side, "flank")
-	if rest == Vector2.INF:
-		cav = _skirmish(sim, side, cav)
+	var cav := _skirmish(sim, side, sim.place_ids(side, "flank")) # BUG-38: on a river map too
 	if cav.is_empty():
 		return
 	if not plan.flank:
@@ -942,9 +985,13 @@ static func _foe_on_bank(sim: BattleSim, side: int, b: int) -> bool:
 ## crossings are wide (the crossings are sorted by y), so each crossing gets the troops that stand nearest it. A forcing side
 ## shares it as _force_posts says.
 static func _posts(sim: BattleSim, plan: Dictionary, b: int, inf: Array[int]) -> Array:
+	var force: bool = plan.stance == "force"
+	if not plan.posts.is_empty() and force != plan.get("posts_force", false):
+		plan.posts.clear() # BUG-38: the stance went hold -> force, the shares are made again (AI_FORD_SHARE)
 	if not plan.posts.is_empty() or inf.is_empty():
 		return plan.posts
-	if plan.stance == "force":
+	plan.posts_force = force
+	if force:
 		return _force_posts(sim, plan, b, inf)
 	var total := 0.0
 	for c: Dictionary in sim.crossings:

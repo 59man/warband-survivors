@@ -13,14 +13,15 @@ signal regiment_pressed(band: int, add: bool)
 signal order_pressed(action: StringName)
 signal waiting_moved(from: int, to: int) # deployment: the waiting regiment `from` enters at place `to`
 
-const PLATE := 56.0 # an order plate's height
+const PLATE := 56.0 # an order plate's side, with room
+const PLATE_MIN := 40.0 # plates shrink to this to stay clear of the Captain card and the minimap
 const GAP := 6
 const MARGIN := 12 # from the bottom of the screen
 const CARD_W := 74.0 # a regiment card, full size
 const CARD_H := 100.0
 const SHRINK := 0.7 # cards shrink to 70 % before they wrap to a second row
 const SMALL_W := CARD_W * SHRINK
-const SMALL_H := 70.0
+const SMALL_H := 78.0 # tall enough for a 30 px portrait above the count and the bars
 const CARD_GAP := 4.0 # between cards in a row
 const MAX_WAITING := 10 # waiting cards shown (the waiting strip says how many wait)
 
@@ -159,7 +160,7 @@ func _init() -> void:
 	_plate_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_plate_row.add_child(_plate_pad)
 	var orders: Array = [
-		[&"hold", "hold", "Hold at the screen centre", "at the pointer"],
+		[&"hold", "hold", "Hold at the screen centre", "holds at the pointer"],
 		[&"follow", "follow", "Follow the Captain", ""],
 		[&"charge", "charge", "Charge", ""],
 		[&"halt", "halt", "Halt where they stand", ""],
@@ -215,6 +216,26 @@ func _gap(row: HBoxContainer) -> void:
 	row.add_child(g)
 
 
+## Plates square, PLATE wide, or narrower when the visible ones would run past `width` (the room between the Captain
+## card and the minimap): 13 of them are wider than the 1280 px screen leaves.
+func _fit_plates(width: float) -> void:
+	var plates := 0
+	var gaps := 0
+	for c in _plate_row.get_children():
+		if c != _plate_pad and c.visible:
+			if c is Plate:
+				plates += 1
+			else:
+				gaps += 1
+	if plates == 0:
+		return
+	var gap_w := PLATE / 3.0
+	var room := width - gaps * gap_w - (plates + gaps - 1) * GAP
+	var side := clampf(floorf(room / plates), PLATE_MIN, PLATE)
+	for p: Plate in _plates.values():
+		p.custom_minimum_size = Vector2.ONE * side
+
+
 ## The regiment cards from `cards` (one {band, key, icon, men, full, morale, state, selected, name, group} each, army
 ## order), the `waiting` regiments [{icon, men, full, name}] in the order they enter, and `can_move` (waiting cards can
 ## be dragged in deployment). Cards are laid out by `layout`; the waiting strip stands below them at the end of the deck.
@@ -224,6 +245,7 @@ func refresh(cards: Array[Dictionary], waiting: Array[Dictionary] = [], can_move
 	var width := available - 2.0 * MARGIN
 	if width < 0.0:
 		width = 0.0
+	_fit_plates(width)
 	var rects := layout(cards, width)
 	var bottom := 0.0
 	for i in rects.size():
@@ -234,6 +256,7 @@ func refresh(cards: Array[Dictionary], waiting: Array[Dictionary] = [], can_move
 		card.colour = colour
 		card.small = r.size.x < CARD_W
 		card.set_regiment(d.get("men", 0), d.get("full", 0), d.get("morale", 1.0), d.get("state", 0))
+		card.set_marks(d.get("marks", []))
 		card.selected = d.get("selected", false)
 		card.group_number = d.get("group", 0) # the badge: 0 shows none
 		card.set_meta(&"band", d.get("band", -1))
@@ -271,8 +294,9 @@ func refresh(cards: Array[Dictionary], waiting: Array[Dictionary] = [], can_move
 		bottom = maxf(bottom, wy + SMALL_H)
 	for i in range(n_wait, _waits.size()):
 		_waits[i].visible = false
-	_deck.custom_minimum_size = Vector2(0, bottom)
-	_deck.queue_redraw()
+	if not is_equal_approx(_deck.custom_minimum_size.y, bottom): # the deck draws its own height only
+		_deck.custom_minimum_size = Vector2(0, bottom)
+		_deck.queue_redraw()
 
 
 func _reg_card(i: int) -> UnitCard:

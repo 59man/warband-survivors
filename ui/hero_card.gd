@@ -277,6 +277,7 @@ func _refresh_ability_buttons() -> void:
 		btn.disabled = wait > 0.0
 		btn.wait = wait
 		btn.wait_total = ab.wait
+		btn.seconds.text = str(ceili(wait)) if wait > 0.0 else ""
 		btn.tooltip_text = ab.name if wait <= 0.0 else "%s (%d s)" % [ab.name, ceili(wait)]
 		btn.queue_redraw()
 
@@ -288,6 +289,11 @@ class AbilityButton:
 	var wait := -1.0
 	var wait_total := 1.0
 	var seconds: Label
+
+
+	## The angle in radians the cooldown arc covers at `share` (0..1) of the wait left (BUG-08, QA-04: never more than TAU).
+	static func sweep(share: float) -> float:
+		return TAU * clampf(share, 0.0, 1.0)
 
 
 	func _init(k: String) -> void:
@@ -317,8 +323,4 @@ class AbilityButton:
 		InkIcons.draw(self, Rect2(centre - Vector2(r, r), Vector2(r * 2.0, r * 2.0)), kind, pen)
 		if wait > 0.0:
 			var share := clampf(wait / wait_total, 0.0, 1.0)
-			var sweep := 360.0 * share
-			draw_arc(centre, r, -90.0, -90.0 + sweep, 32, Color(UiTheme.TEXT, 0.7), 4.0, true)
-			seconds.text = str(ceili(wait))
-		else:
-			seconds.text = ""
+			draw_arc(centre, r, -PI * 0.5, -PI * 0.5 + sweep(share), 32, Color(UiTheme.TEXT, 0.7), 4.0, true)

@@ -13,6 +13,8 @@ class_name GameData
 ## cleave = a melee blow also hits up to this many foes in all (the target first, then the nearest others in reach in front of the troop; BattleSim._hit). A cav troop with a reach of RANGED_REACH or more is a mounted shooter: it shoots as a shooter and rides as cavalry.
 ## undead = immune to fear (phase 8 Part 2, design Ruling 5; fear_immune); fear = the morale a second its band takes from each living foe band within FEAR_RADIUS of one of its men; raise = { radius, max }: men of either side that die within radius of one of its band's men rise as its side's raise_key troop (RAISE_DELAY, RAISE_CHANCE, at most max a battle a band).
 ## spell = a SPELLS key: the troop is a mage (cls "mage"; the Beasts' Horn-Caller is infantry with a horn) that casts it every attack_time instead of shooting (BattleSim._cast); its dmg is the spell's power (damage, or health for a heal), melee_dmg its dagger inside min_reach. batch = troops hired at once (default CampaignData.RECRUIT_BATCH).
+## ammo = a shooter's shots in a battle (absent = no limit; a siege's defenders have none); at 0 its reach is min_reach and it fights as a melee man (audit PLAY-07).
+## kite = a mounted shooter rides away from a foe closer than this x its reach while its band has Charge (BattleSim._update).
 ## Hero types (cls "hero", phase D Part 2): a faction's `heroes` list names them, the first its `hero`. Each adds `start`
 ## (an effect, the type's own strength: the same kinds the skills and items use, `Heroes.effect`) and `skill_weights`
 ## (skill key -> weight, what a level-up offers). `model` is the model it is drawn with until its own exists (Task 6);
@@ -261,6 +263,7 @@ const UNITS := {
 		dmg = 7.0,
 		reach = 50.0,
 		min_reach = 4.0, # inside it (plus the foe's radius) a hit is a melee hit for melee_dmg (0.4 x dmg)
+		ammo = 24, # shots in a battle (a siege's defenders have no limit); then it fights as a melee man
 		melee_dmg = 2.8,
 		arc = true,
 		attack_time = 3.3, # owner 2026-11-21: bows shoot slower (was 2.2)
@@ -284,6 +287,7 @@ const UNITS := {
 		dmg = 13.0,
 		reach = 75.0,
 		min_reach = 4.0, # inside it (plus the foe's radius) a hit is a melee hit for melee_dmg (0.4 x dmg)
+		ammo = 30, # shots in a battle (a siege's defenders have no limit); then it fights as a melee man
 		melee_dmg = 5.2,
 		arc = true,
 		attack_time = 3.0, # owner 2026-11-21: bows shoot slower (was 2.0)
@@ -387,6 +391,7 @@ const UNITS := {
 		dmg = 22.0,
 		reach = 60.0,
 		min_reach = 4.0,
+		ammo = 20, # shots in a battle (a siege's defenders have no limit); then it fights as a melee man
 		melee_dmg = 8.8,
 		arc = false, # flat: cannot shoot over a wall from the ground
 		attack_time = 4.5,
@@ -409,6 +414,7 @@ const UNITS := {
 		dmg = 15.0,
 		reach = 90.0,
 		min_reach = 4.0,
+		ammo = 30, # shots in a battle (a siege's defenders have no limit); then it fights as a melee man
 		melee_dmg = 6.0,
 		arc = true,
 		attack_time = 3.0,
@@ -519,6 +525,7 @@ const UNITS := {
 		dmg = 6.0,
 		reach = 60.0,
 		min_reach = 4.0, # inside it (plus the foe's radius) a hit is a melee hit for melee_dmg (0.4 x dmg)
+		ammo = 24, # shots in a battle (a siege's defenders have no limit); then it fights as a melee man
 		melee_dmg = 2.4,
 		attack_time = 3.0,
 		speed = 4.5,
@@ -571,6 +578,7 @@ const UNITS := {
 		dmg = 11.0,
 		reach = 75.0,
 		min_reach = 4.0,
+		ammo = 30, # shots in a battle (a siege's defenders have no limit); then it fights as a melee man
 		melee_dmg = 4.4,
 		arc = true,
 		attack_time = 3.0,
@@ -673,6 +681,7 @@ const UNITS := {
 		dmg = 18.0,
 		reach = 60.0,
 		min_reach = 4.0, # inside it (plus the foe's radius) a hit is a melee hit for melee_dmg
+		ammo = 20, # shots in a battle (a siege's defenders have no limit); then it fights as a melee man
 		melee_dmg = 7.2,
 		arc = false, # flat: cannot shoot over a wall from the ground
 		attack_time = 4.5,
@@ -699,6 +708,7 @@ const UNITS := {
 		dmg = 16.0,
 		reach = 90.0,
 		min_reach = 4.0,
+		ammo = 30, # shots in a battle (a siege's defenders have no limit); then it fights as a melee man
 		melee_dmg = 6.4,
 		arc = true,
 		attack_time = 3.0,
@@ -1011,6 +1021,7 @@ const UNITS := {
 		faction = "beasts",
 		cls = "inf",
 		sub = "monster",
+		no_climb = true, # too big for a ladder, a wall-top or a stair door: it batters the gate (BattleSim, audit BUG-22)
 		tier = 1, # hired; never promoted
 		regiment = 1, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		cleave = 3,
@@ -1045,7 +1056,7 @@ const UNITS := {
 		hp = 220.0,
 		dmg = 5000.0, # on a structure only: breaks a level 1 wall section in about a Mangonel's 120 to 240 s (tests/test_rock_thrower.gd)
 		reach = 120.0, # like the Mangonel, beyond a tower's: it never shoots troops
-		splash = { radius = 6.0, dmg = 180.0 }, # the boulder's burst: men of either side within 6 m of where it lands
+		splash = { radius = 6.0, dmg = 900.0 }, # the boulder's burst: men of either side within 6 m of where it lands; dmg is a data number like `dmg` (TROOP_DMG_SCALE makes 180 in battle: BUG-37), no armour (a boulder, like a spell)
 		attack_time = 8.0,
 		speed = 3.0,
 		armour = 1,
@@ -1067,6 +1078,8 @@ const UNITS := {
 		dmg = 12.0,
 		reach = 35.0, # javelins, flat (no arc): a mounted shooter
 		min_reach = 4.0,
+		ammo = 30, # shots in a battle (a siege's defenders have no limit); then it fights as a melee man
+		kite = 0.5, # under Charge it rides away from a foe inside half its reach
 		melee_dmg = 4.8,
 		attack_time = 2.5,
 		speed = 16.0,
@@ -1111,6 +1124,8 @@ const UNITS := {
 		dmg = 12.0,
 		reach = 65.0, # a mounted shooter
 		min_reach = 4.0,
+		ammo = 24, # shots in a battle (a siege's defenders have no limit); then it fights as a melee man
+		kite = 0.5, # under Charge it rides away from a foe inside half its reach
 		melee_dmg = 4.8,
 		arc = true,
 		attack_time = 3.0,
@@ -1281,6 +1296,7 @@ const UNITS := {
 		dmg = 8.0,
 		reach = 45.0, # a sling reaches less than any bow (Ruling 6)
 		min_reach = 4.0,
+		ammo = 36, # shots in a battle (a siege's defenders have no limit); then it fights as a melee man
 		melee_dmg = 3.2,
 		attack_time = 2.5,
 		speed = 9.0,
@@ -1303,6 +1319,7 @@ const UNITS := {
 		dmg = 20.0,
 		reach = 60.0, # flat
 		min_reach = 4.0,
+		ammo = 20, # shots in a battle (a siege's defenders have no limit); then it fights as a melee man
 		melee_dmg = 8.0,
 		attack_time = 4.5,
 		speed = 8.5,
@@ -1447,6 +1464,7 @@ const UNITS := {
 		faction = "cult",
 		cls = "inf",
 		sub = "demon",
+		no_climb = true, # a giant: no ladder, wall-top or stair door (audit BUG-22)
 		tier = 1,
 		regiment = 1, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		summoned = true,
@@ -1667,8 +1685,10 @@ const ADV := 1.5 # damage multiplier with advantage
 const DISADV := 0.7 # damage multiplier against your counter
 ## A hit's damage is multiplied by 1 - ARMOUR_STEP x max(0, the target's armour - the attacker's pierce), after the other factors.
 const ARMOUR_STEP := 0.12
+## The least a hit keeps of its damage however much armour is stacked (BUG-01: without it 9+ armour healed the target).
+const ARMOUR_MIN_FACTOR := 0.2
 ## Fear and raising the fallen (phase 8 Part 2; first guesses, design Ruling 6). A unit block's `fear` is the morale a
-## second its band takes from each living foe band with a man within FEAR_RADIUS of one of its men; `undead` troops,
+## second (x MORALE.loss_scale, BUG-20) its band takes from each living foe band with a man within FEAR_RADIUS of one of its men; `undead` troops,
 ## called troops and engines feel none (design Ruling 5). A block's `raise` ({radius, max}) turns men of either side
 ## that die within `radius` of one of its band's men into a man of its side's `raise_key` troop: RAISE_DELAY seconds
 ## later, with RAISE_CHANCE, at most `max` a battle a band. The view draws RAISE_COLOUR at the spot.
@@ -1679,9 +1699,10 @@ const RAISE_COLOUR := Color(0.62, 0.72, 0.58)
 
 
 ## What a hit keeps of its damage against `armour` by an attacker with `pierce`: 1 - ARMOUR_STEP per point of armour
-## above the pierce, exactly 1 at none (floats: AutoResolve passes a side's mean pierce). Used by Combat and AutoResolve.
+## above the pierce, exactly 1 at none, never below ARMOUR_MIN_FACTOR (floats: AutoResolve passes a side's mean pierce).
+## Used by Combat and AutoResolve.
 static func armour_factor(armour: float, pierce: float) -> float:
-	return 1.0 - ARMOUR_STEP * maxf(0.0, armour - pierce)
+	return maxf(ARMOUR_MIN_FACTOR, 1.0 - ARMOUR_STEP * maxf(0.0, armour - pierce))
 
 
 ## True when a unit of data block `d` feels no fear (phase 8 Part 2, design Ruling 5): an undead troop, a called troop
@@ -1750,6 +1771,10 @@ const RANGED_REACH := 5.0
 ## A ranged shot may not cross a wall unless the shooter or its target stands on a wall-top, or the shooter has `arc`
 ## (a bow, shooting high: Hunter, Archer; not the Hexer's bolts). Arcing fire over a wall does this share of its damage.
 const ARC_DMG := 0.6
+
+## Firing into a melee (audit PLAY-07): allies of the shooter within `radius` of the target spoil the shot, each man
+## `per_man` of its damage up to `max`; an arcing shot (`arc`) loses `arc` x that, since it comes down from above.
+const FRIENDLY_FIRE := { radius = 2.5, per_man = 0.05, max = 0.4, arc = 0.5 }
 const SHIELD_RANGED_IN := 0.6 # arrows into the front of a unit with `shield` keep this share (a shield wall's 0.5 is better: they do not stack)
 ## A flat shooter whose line is walled off and that finds nothing it may shoot waits this many seconds before it
 ## searches again (the search costs a line test per enemy in reach: 1500 blocked Hexers cost 90 ms a step at 0.2 s,
@@ -1895,6 +1920,10 @@ const LADDER_CLIMBERS := 2
 ## straight out from the foot, one man every LADDER_QUEUE_GAP metres, the first at the foot.
 const LADDER_QUEUE_GAP := 1.2
 const WALL_FIGHT_R := 10.0
+## A besieger on the wall-top looks this far for a wall-top foe before it goes down the stairs (PLAY-02); a defender keeps WALL_FIGHT_R round its post.
+const WALL_SEEK_R := 25.0
+## Seconds a besieger waits at the top of a stair door that foes hold on the ground before it goes down anyway (PLAY-02).
+const STAIR_BLOCK_WAIT := 8.0
 const LADDER_GUARDS := { inf = 4 }
 ## Stair doors (CityLayouts.stair_spots), on the town side of the wall: a unit within STAIR_R of a door's spot (on the
 ## ground) or of its top (on the wall-top) takes the stairs for STAIR_TIME seconds, up or down, unless a foe stands on the
@@ -1913,6 +1942,9 @@ static var STAIR_GROUPS := _classes_with("walls", ["hero"])
 ## its start; a siege attacker stays this far west of the wall line.
 const DEPLOY_DEPTH := 60.0
 const DEPLOY_WALL_GAP := 20.0
+
+const AI_MAGE_BEHIND := 4.0 # metres mages stand behind the ranged (CLASSES.mage.behind)
+const AI_SIEGE_BEHIND := 12.0 # metres engines stand behind the ranged (CLASSES.siege.behind)
 
 ## Troop classes (phase 7 Ruling 3): every troop's `cls` is a key here (the hero's "hero" and the structures' are not).
 ## The groups that take orders are the classes; the hero belongs to none. name: the group's name. place: where the
@@ -1980,6 +2012,7 @@ const RANK_SLACK_MAX := 4.0 # m a man may fall behind his slot before the anchor
 const SLOT_SLACK := 0.6 # m beyond his reach a man in ranks may strike from his slot
 const SECOND_RANK_REACH := 2.0 # reach at which rank 2 strikes too (spears, pikes, halberds; phase E Task 3: 2.2 left the spearman, reach 2.0, out)
 const CONTACT_GAP := 1.2 # m an attacking band's goal stops short of the foe's front
+const CAV_CONTACT_GAP := 2.0 # PLAY-08: the same for riders, wider so the rear ranks have room to reach full speed before the front rank stops
 const IMPACT_DMG := 2.0 # extra damage of a full-speed charge blow, times dmg x class impact
 const IMPACT_MIN := 1.5 # m/s below which a blow has no impact
 const WALK_MULT := 0.6 # a walking band marches at its slowest man's speed x this; a running one (bands[b].run) at full speed
@@ -2085,7 +2118,7 @@ const ABILITIES := {
 		radius = 20.0,
 		wait = 30.0,
 		effect = "steadfast",
-		desc = "troops within 20 m of the hero take 2 less damage and lose half as much morale for 8 s (ready again after 30 s).",
+		desc = "troops within 20 m of the hero have 2 more armour and lose half as much morale for 8 s (ready again after 30 s).",
 	},
 	"war_horn": {
 		name = "War horn",
@@ -2093,7 +2126,7 @@ const ABILITIES := {
 		radius = 18.0,
 		wait = 30.0,
 		effect = "frenzy",
-		desc = "troops within 18 m of the hero move and strike 20 % faster for 8 s (ready again after 30 s).",
+		desc = "troops within 18 m of the hero move 20 % faster and deal 20 % more damage for 8 s (ready again after 30 s).",
 	},
 }
 ## Hero skills (phase D Part 2): the level-up offers a weighted pick of the hero type's `skill_weights`. One effect per
@@ -2905,9 +2938,8 @@ const AI_HOLDER_STALL := 120.0 # the same for a strong holder at a river: it wai
 ## the battle pace a trickle of arrows kills a man every half minute and would keep two waiting sides waiting for ever).
 const AI_STALL_SHARE := 0.03
 const AI_RANGED_BEHIND := 6.0 # metres the ranged group stands behind the infantry's rear rank
-const AI_MAGE_BEHIND := 4.0 # metres mages stand behind the ranged (CLASSES.mage.behind)
-const AI_SIEGE_BEHIND := 12.0 # metres engines stand behind the ranged (CLASSES.siege.behind)
 const AI_WING_BEHIND := 10.0 # metres the cavalry's two wings stand behind the line's front when no wing point is free
+const AI_RESERVE_WAIT := 20.0 # s a hard side's reserve holds back in engage unless half its line is in contact sooner (BUG-38)
 const AI_RESERVE_BEHIND := 25.0 # metres a hard side's reserve bands hold behind the line (SideAI._field, AI_LEVELS.reserve)
 const AI_ADVANCE_STEP := 8.0 # metres the infantry's anchor moves towards the foe each second while advancing
 const AI_CHARGE_RANGE := 30.0 # an advancing side's infantry charge once its nearest foe is this close (the run-up)

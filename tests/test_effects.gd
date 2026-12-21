@@ -181,7 +181,9 @@ func test_fx_units_stay_in_id_order() -> void:
 ## Phase E Task 4 (charge impact by speed) changed both on purpose: last_stand 27987685 -> 1033138589, field 2609508529 -> 2525343492.
 ## Phase E Task 5 (band morale: one morale per regiment, it routs as one) changed field on purpose: 2525343492 -> 2301362116
 ## (last_stand has waves, no morale: unchanged).
-const CRY_HASHES := { last_stand = 1033138589, field = 2301362116 }
+## Audit tasks 8 and 9 (PLAY-07 arrow ammunition and friendly fire, PLAY-08..11 riders, reinforcements, deploy line) changed
+## both on purpose: last_stand 1033138589 -> 988127971, field 2301362116 -> 3167635929.
+const CRY_HASHES := { last_stand = 988127971, field = 3167635929 }
 
 
 func test_war_cry_hash_equals_before_the_change() -> void:

@@ -226,6 +226,24 @@ func test_lose_when_home_falls() -> void:
 	T.eq(c.advance(), { kind = "over", winner = 1 }, "lost")
 
 
+## BUG-03 (owner): a lost home town is not the end while the faction holds another town.
+func test_home_lost_but_another_town_held_goes_on() -> void:
+	var c := fresh()
+	c.state.cities[0].owner = 1
+	c.state.cities[1].owner = 0
+	T.eq(c.advance().get("kind"), "turn", "still playing with one town left")
+	T.ok(c.state.factions[0].alive, "alive")
+	c.state.cities[1].owner = 1
+	T.eq(c.advance(), { kind = "over", winner = 1 }, "out with no town left")
+
+
+## A burnt home (owner -1) with no other town names the strongest survivor, never -1.
+func test_burnt_last_town_names_a_winner() -> void:
+	var c := fresh()
+	c._burn(0, 1)
+	T.eq(c.advance(), { kind = "over", winner = 1 }, "the burner wins")
+
+
 func test_win_when_no_enemy_city() -> void:
 	var c := fresh()
 	c.state.cities[2].owner = 0

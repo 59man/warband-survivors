@@ -233,7 +233,13 @@ func test_auto_resolve_offered() -> void:
 	)
 	T.ok(strong.flow_x.visible, "offered with more troops")
 	_pad(JOY_BUTTON_X)
-	T.ok(strong.current.state.pending_battle.is_empty(), "X resolved the battle")
+	T.ok(strong._ask_dlg.is_open, "X asks first")
+	T.ok(not strong.current.state.pending_battle.is_empty(), "and the battle waits")
+	strong._ask_dlg.no.pressed.emit()
+	T.ok(not strong.current.state.pending_battle.is_empty(), "No leaves it")
+	_pad(JOY_BUTTON_X)
+	strong._ask_dlg.yes.pressed.emit()
+	T.ok(strong.current.state.pending_battle.is_empty(), "X then Yes resolved the battle")
 	T.ok(strong.flow_text().contains("VICTORY"), "the stronger side won: " + strong.flow_text())
 	T.ok(strong.flow_a.visible and not strong.flow_x.visible, "the summary offers Continue only")
 
@@ -365,3 +371,25 @@ func test_a_sally_against_the_person_is_named_so() -> void:
 	var s := _scene(c)
 	T.ok(s.flow_visible(), "a sally with a person in it is pending")
 	T.ok(s.flow_text().contains("Sally against you"), "kind: " + s.flow_text())
+
+
+## BUG-50: Esc opens the game menu over a level-up panel (the panel used to swallow it), and closing it gives the pick
+## back its focus.
+func test_esc_opens_the_menu_over_the_level_up_panel() -> void:
+	var c := _field(4)
+	var setup := c.battle_setup(1.0)
+	c.state.armies[0].champion.pending = 1
+	var r := BattleResult.new()
+	r.winner = 0
+	r.survivors = [setup.sides[0].units.duplicate(), { }]
+	r.losses = [{ }, { }]
+	Battle.last_setup = setup
+	Battle.last_result = r
+	var s := _scene(c)
+	T.ok(s.level_panel.is_open(), "the level-up panel is open")
+	_key(KEY_ESCAPE)
+	T.ok(s.menu_open, "Esc opened the game menu over the panel")
+	_key(KEY_ESCAPE)
+	T.ok(not s.menu_open, "Esc closed it again")
+	T.ok(s.level_panel.is_open(), "the pick is still waiting")
+	T.ok(s.level_panel.cards()[0].has_focus(), "and its first card has the focus")

@@ -335,3 +335,31 @@ func test_mages_do_not_pull_the_archers_to_the_wall() -> void:
 			sum += u.slot.distance_to(c)
 		dist.append(sum / maxf(archers.size(), 1))
 	T.near(dist[0], dist[1], 3.0, "archers' slots with / without mages: %.1f / %.1f m from the gate" % [dist[0], dist[1]])
+
+
+## Audit BUG-25: a computer hero on Hard uses its abilities in a siege, as the field plan does.
+func test_a_hard_hero_uses_its_abilities_in_a_siege() -> void:
+	var st := BattleSetup.new()
+	st.seed = 5
+	st.sides = [
+		{ faction = "humans", controller = "ai", hero = GameData.FACTIONS.humans.heroes[0], units = { spearman = 20 }, ai_level = CampaignData.ai_level("hard") },
+		{ faction = "dead", controller = "ai", hero = "", units = { spearman = 200 } },
+	]
+	st.add_city(CityLayouts.TOWN, 1, 1, 1.0e9)
+	st.sides[0].at = st.keep.pos + Vector2(-30, 0)
+	var s := BattleSim.new(st)
+	T.ok(s.sides[0].hero != null, "setup: the attacker has a hero")
+	T.eq(s.ability_wait(0, 0), 0.0, "setup: ready")
+	for u in s.units:
+		if u.side == 1 and u.band >= 0:
+			s.sides[0].hero.pos = u.pos # the hero stands among the defenders: three bands of them within reach
+			break
+	run(s, 8 * 30)
+	T.ok(s.ability_wait(0, 0) > 0.0, "an ability was used: wait %.1f" % s.ability_wait(0, 0))
+
+
+## Audit BUG-25: a short-range class stays outside the wall: its post is never nearer the keep than the gate.
+func test_short_reach_ranged_stays_outside_the_wall() -> void:
+	var s := siege({ spearman = 10, archer = 10 }, { spearman = 10 }, 1, Vector2(-75, 0), 1.0e9)
+	var out := s.gate_outside(0.0)
+	T.ok(out.distance_to(s.keep.pos) >= s.gate_inside(0.0).distance_to(s.keep.pos), "a zero-reach post is no deeper than the gate")

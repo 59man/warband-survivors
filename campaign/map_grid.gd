@@ -129,8 +129,6 @@ func path(from: Vector2i, to: Vector2i, avoid: Dictionary = { }, unknown := Pack
 			continue
 		_astar.set_point_solid(c, true)
 		made_solid.append(c)
-	if not made_solid.is_empty() or not made_open.is_empty():
-		_astar.update()
 	var found := _astar.get_id_path(from, to)
 	var cells: Array[Vector2i] = []
 	cells.assign(found)
@@ -140,9 +138,7 @@ func path(from: Vector2i, to: Vector2i, avoid: Dictionary = { }, unknown := Pack
 		_astar.set_point_solid(c, true)
 	for c in weighed:
 		_astar.set_point_weight_scale(c, _base_weight(c))
-	if not made_solid.is_empty() or not made_open.is_empty() or not weighed.is_empty():
-		_astar.update()
-	return cells
+	return cells # OPT-13: no update() either way: solid and weight changes take effect at once (update is for the region)
 
 
 ## The weight the base path grid gives a cell: its cost, or 1 for an impassable one (AStarGrid2D wants a positive weight).
@@ -357,7 +353,7 @@ func _settle_roads(map: Dictionary) -> void:
 					ground[idx(c)] = _plain
 				walk.set_point_weight_scale(c, cost(c))
 				changed = true
-			walk.update()
+		walk.update() # BUG-39: once per round, not per link (weights apply to the next search without it anyway)
 		if not changed:
 			return
 
@@ -387,13 +383,10 @@ func _fords(map: Dictionary, rivers: Array) -> void:
 		for c: Vector2i in cells:
 			if not has(c, FORD) and not _near_road(c, 3):
 				usable.append(c)
-		for i in count:
-			if usable.is_empty():
-				break
-			var at := int((i + 1) * usable.size() / float(count + 1))
-			at = clampi(at, 0, usable.size() - 1)
-			var c: Vector2i = usable[at]
-			usable.remove_at(at)
+		var spots: Array[Vector2i] = [] # BUG-39: spaced along the whole stretch, before any is taken out of `usable`
+		for i in mini(count, usable.size()):
+			spots.append(usable[clampi(int((i + 1) * usable.size() / float(count + 1)), 0, usable.size() - 1)])
+		for c: Vector2i in spots:
 			flags[idx(c)] = flags[idx(c)] | FORD
 
 

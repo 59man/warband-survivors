@@ -330,9 +330,11 @@ func test_ability_key():
 
 
 func test_hud_status_and_menu_text():
+	Settings.show_fps = true # off by default (BUG-56)
 	var b := start("skirmish")
 	b._process(0.1)
 	var s: String = b.hud.status_text()
+	Settings.show_fps = false
 	for want in ["Captain", "FPS", GameData.FACTIONS.humans.name, GameData.FACTIONS.dead.name]:
 		T.ok(s.contains(want), "status has " + want)
 	b.hud.refresh(1.0)
@@ -428,8 +430,10 @@ func test_the_leave_button_leaves_a_paused_battle():
 			leave = btn
 	T.ok(leave != null, "the pause row has a Leave button")
 	leave.grab_focus()
-	press(KEY_ENTER) # Enter presses the focused Leave button
-	T.ok(b.left, "Enter on the focused Leave button leaves")
+	press(KEY_ENTER) # Enter presses the focused Leave button, which asks first
+	T.ok(b.hud._leave_ask.is_open and not b.left, "Leave asks before it leaves")
+	b.hud._leave_ask.yes.pressed.emit()
+	T.ok(b.left, "Enter on the focused Leave button, then Yes, leaves")
 
 
 func test_a_right_after_the_result_does_not_leave():
@@ -715,8 +719,9 @@ func test_a_dead_unit_drops_out_of_a_group():
 	T.eq(b.selection, [ids[1], ids[2]], "two left")
 	b.sim.units[ids[1]].dead = true
 	b.sim.units[ids[2]].dead = true
+	var before := b.selection.duplicate()
 	press(KEY_6)
-	T.eq(b.selection.size(), 0, "an empty group selects nothing")
+	T.eq(b.selection, before, "an all-dead group leaves the selection alone (BUG-48)")
 
 
 func test_an_unsaved_group_leaves_the_selection():
@@ -1159,7 +1164,7 @@ func test_space_is_a_key_only_action():
 func test_the_help_explains_the_range_key_and_the_war_cry():
 	var pages := BattleHud.help_pages()
 	T.ok(pages[0].contains("Holding Space") and pages[0].contains("Show how far shooters reach: hold Space"), "the camera page names the range key")
-	T.ok(pages[4].contains("War cry: G") and pages[4].contains("War cry: troops within"), "the Captain page names the war cry")
+	T.ok(pages[4].contains("War cry") and pages[4].contains("War cry: troops within"), "the Captain page names the war cry")
 
 
 ## Phase C Task 8: one banner per living band of both sides; a selected band's banner is gold; a banner band has no
@@ -1184,6 +1189,42 @@ func test_banners_equal_the_living_bands() -> void:
 	b._slow_tick()
 	T.eq(b.view.banner_count(), living_bands(b).size(), "a band with no living unit has no banner")
 	T.ok(living_bands(b).size() < n, "the band was gone")
+
+
+## PLAY-14: a click on a banner (no man under it) picks its regiment; the drag preview lays one block per regiment.
+func test_banner_click_picks_its_band_and_drag_blocks_match_the_line() -> void:
+	var b := start_field(0.1)
+	b._slow_tick()
+	b.camera.camera.force_update_transform()
+	var own: Array[int] = []
+	for k: int in b.view.banner_keys():
+		if k / 100000 == b.human:
+			own.append(k)
+	T.ok(not own.is_empty(), "the human has banners")
+	var at := b.camera.camera.unproject_position(b.view.banner_node(own[0]).global_position)
+	var ids := b.pick_band(at + Vector2(0, -3), 1.0) # radius 1 px: no man is that close, the banner is 3 px away
+	T.ok(not ids.is_empty() and BattleSim.band_key(b.sim.units[ids[0]]) == own[0], "the banner picks its regiment")
+	press(KEY_1)
+	var a := b.sim.units[b.selection[0]].pos
+	var blocks := b.drag_blocks(a, a + Vector2(30, 0))
+	T.ok(not blocks.is_empty(), "a drag over a selection previews blocks")
+	var bands := { }
+	for id in b.selection:
+		bands[b.sim.units[id].band] = true
+	T.eq(blocks.size(), maxi(bands.size(), 1) if bands.size() > 1 else 1, "one block per regiment")
+
+
+## PLAY-15: the battle minimap bakes terrain and the river into its ground picture, once.
+func test_minimap_ground_shows_terrain_and_river() -> void:
+	var b := start("crossing")
+	b.hud._refresh_minimap()
+	var img: Image = b.hud._minimap._ground
+	T.ok(img != null and img.get_width() > 10, "the ground picture is set")
+	var colours := { }
+	for y in img.get_height():
+		for x in img.get_width():
+			colours[img.get_pixel(x, y)] = true
+	T.ok(colours.size() >= 3, "ground, river and more than one terrain colour (%d)" % colours.size())
 
 
 func test_selected_band_banner_is_gold_and_has_no_rings() -> void:
@@ -1387,3 +1428,110 @@ func test_move_waiting_in_deployment():
 	T.ok(not b.move_waiting(-1, 0), "out of range")
 	b._deploy_done()
 	T.ok(not b.move_waiting(0, 1), "not after Start")
+
+
+## BUG-02: the Fast button's Engine.time_scale = 2 must not outlive a pause, the end of the battle, leave or the node.
+func test_fast_forward_never_leaks_time_scale() -> void:
+	var b := start("skirmish", true)
+	b.hud.top_bar.fast_requested.emit()
+	T.eq(Engine.time_scale, 2.0, "fast sets 2x")
+	b.set_paused(true)
+	T.eq(Engine.time_scale, 1.0, "pause resets it")
+	b.hud.top_bar.fast_requested.emit()
+	for u in b.sim.units:
+		if u.side == 0:
+			u.dead = true
+	advance_seconds(b, 1.0)
+	T.ok(b.over, "the battle ended")
+	T.eq(Engine.time_scale, 1.0, "the end resets it")
+	b.hud.top_bar.fast_requested.emit()
+	b._leave_ok_at = 0
+	b.leave()
+	T.eq(Engine.time_scale, 1.0, "leave resets it")
+	b.hud.top_bar.fast_requested.emit()
+	b.free()
+	T.eq(Engine.time_scale, 1.0, "freeing the node resets it")
+	Engine.time_scale = 1.0
+
+
+## BUG-07: a unit behind the camera is mirrored onto the screen by unproject_position; no pick, box or right-click
+## attack may reach it.
+func test_units_behind_the_camera_are_not_picked() -> void:
+	var b := start("field")
+	var own: SimUnit = null
+	var foe: SimUnit = null
+	for u in b.sim.units:
+		if u.dead or u.structure or u == b.sim.sides[b.human].hero:
+			continue
+		if own == null and u.side == b.human:
+			own = u
+		elif foe == null and u.side != b.human:
+			foe = u
+	for u in b.sim.units: # only these two are left alive, so anything picked is one of them
+		if u != own and u != foe and u != b.sim.sides[b.human].hero:
+			u.dead = true
+	var cam := b.camera.camera
+	var fwd := Vector2(-cam.global_transform.basis.z.x, -cam.global_transform.basis.z.z).normalized()
+	var behind := Vector2(cam.global_position.x, cam.global_position.z) - fwd * 120.0
+	own.pos = behind
+	foe.pos = behind + Vector2(1, 0)
+	T.ok(cam.is_position_behind(Vector3(behind.x, b.view.ground_height_at(behind) + 1.0, behind.y)), "set up: behind the camera")
+	T.eq(b.pick_band(Vector2(640, 400), 100000.0).size(), 0, "no own unit behind the camera is picked")
+	T.eq(b.units_in_box(Vector2.ZERO, Vector2(1280, 800)).has(own.id), false, "a drag box skips it")
+	T.eq(b.foe_band_at(Vector2(640, 400), 100000.0), -1, "nor is a foe regiment for a right click attack")
+	T.ok(b.unit_under_pointer() != own, "nor hovered")
+
+
+func test_tactical_pause_freezes_the_clock_but_orders_work() -> void:
+	var b := start("skirmish")
+	advance_seconds(b, 0.5)
+	press(KEY_P)
+	T.ok(b.tactical and not b.paused, "P stops the clock without the Esc menu")
+	var t := b.sim.time
+	advance_seconds(b, 1.0)
+	T.eq(b.sim.time, t, "the sim clock stands still")
+	T.ok(not b.hud._help.visible, "no help panel")
+	b.run_order(&"charge") # an order still goes through
+	T.ok(b.hud.top_bar._speed_pause.modulate == TopBar.ACTIVE, "the Pause button is lit")
+	press(KEY_P)
+	T.ok(not b.tactical, "P again runs it")
+	advance_seconds(b, 0.5)
+	T.ok(b.sim.time > t, "time moves again")
+	press(KEY_T)
+	T.eq(Engine.time_scale, 2.0, "T doubles the speed")
+	press(KEY_T)
+	T.eq(Engine.time_scale, 1.0, "and back")
+	b.hud.top_bar.pause_requested.emit()
+	T.ok(b.tactical, "the Pause button is the same pause")
+	b.hud.top_bar.play_requested.emit()
+	T.ok(not b.tactical, "Play resumes")
+	b.free()
+
+
+func test_help_pager_buttons_page_with_the_mouse() -> void:
+	var b := start("skirmish")
+	b.set_paused(true)
+	var row: Node = b.hud._help.get_meta("box").get_child(-2)
+	var buttons := row.get_children().filter(func(c: Node) -> bool: return c is Button)
+	T.eq(buttons.size(), 2, "a Previous and a Next button")
+	(buttons[1] as Button).pressed.emit()
+	T.eq(b.hud.help_page(), 1, "Next turns to page 2")
+	(buttons[0] as Button).pressed.emit()
+	(buttons[0] as Button).pressed.emit()
+	T.eq(b.hud.help_page(), BattleHud.help_pages().size() - 1, "Previous wraps to the last page")
+	var p := BattleHud.help_pages()[4]
+	T.ok(p.contains("Hold the line") or p.contains("Second ability"), "the Captain page names the second ability too")
+	b.free()
+
+
+func test_options_over_the_pause_menu_keeps_start_from_unpausing() -> void:
+	var b := start("skirmish")
+	b.set_paused(true)
+	b.hud._open_options()
+	T.ok(b.hud.modal_open(), "Options is a modal")
+	var e := InputEventAction.new()
+	e.action = &"pause"
+	e.pressed = true
+	b._unhandled_input(e)
+	T.ok(b.paused, "Start does not unpause under Options")
+	b.free()

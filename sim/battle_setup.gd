@@ -91,7 +91,7 @@ func side_cap(i: int) -> int:
 		room -= Regiments.men(regiments_of(w))
 	var regs := regiments_of(sides[i])
 	var mine := Regiments.men(regs)
-	if all <= room:
+	if all <= room or all <= 0: # no men at all (BUG-33): nothing to divide, and mine is 0
 		return mine
 	var biggest := 0
 	for r in regs:

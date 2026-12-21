@@ -87,6 +87,14 @@ func test_share_follows_the_men() -> void:
 	T.eq(tiny.side_cap(0), 100, "at least its largest regiment")
 
 
+## BUG-33: no men on any side and heroes taking the room below zero used to divide by zero.
+func test_side_cap_with_no_men_and_no_room() -> void:
+	var st := BattleSetup.new()
+	st.cap = 0
+	st.sides = [{ hero = "hero", units = { } }, { hero = "hero", units = { } }]
+	T.eq(st.side_cap(0), 0, "no men: nothing to divide, nothing fielded")
+
+
 func test_enters_when_room() -> void:
 	var s := battle(20, 60, 2000) # 1200 a side, 960 start, 4 wait
 	T.eq(s.waiting(0).size(), 4, "four wait")

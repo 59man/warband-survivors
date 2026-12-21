@@ -31,8 +31,11 @@ var mage := false # spell != "", cached for the per-step loops
 var summoned := false # called by a summon spell (GameData.UNITS summoned): no loss, no survivor, not fighting for the end of a battle
 var summoner := -1 # a summoned troop: its caster's id
 var called := 0 # a summoner: its summoned troops alive or on their way (max_alive counts these)
+var ammo := -1 # a shooter's shots left (GameData.UNITS ammo; BattleSim._hit counts it down); -1 = no limit; at 0 its reach shrinks to min_reach and it fights as a weak melee man
+var kite := 0.0 # a mounted shooter: under Charge it rides away from a foe closer than this x its reach (GameData.UNITS kite; BattleSim._update)
 var casts_left := -1 # a summoner with `uses`: casts left this battle; -1 = no limit
 var martyr := false # a Zealot-line troop: an ember_mend heal takes its share from it (GameData.SPELLS sacrifice)
+var no_climb := false # a giant (GameData.UNITS no_climb): never climbs a ladder, stands on a wall-top or uses a stair door (audit BUG-22)
 var engine := false # a siege engine (GameData.UNITS engine): hits only structures, not fighting, no morale, never healed
 var gate_mult := 1.0 # x its damage on a structure (GameData.UNITS gate_mult: a sapper's blow on a gate; Combat.hit_multiplier)
 var ranged_in := 1.0 # arrow damage it takes (GameData.UNITS ranged_in: an engine's roof, a gate's planks; Combat.hit_multiplier)
@@ -43,6 +46,7 @@ var stair := 0.0 # seconds left on the stairs of door `door` (BattleSim._start_s
 var ride_to := Vector2.INF # where the ride on the stairs ends (the door's top going up, its spot going down); the view lifts him along it
 var door := -1 # the stair door (BattleSim.doors) the unit heads for or is on; -1 for none
 var door_wait := 0.0 # a person's Captain in a door's spot: seconds there (BattleSim._enter_door); negative after a ride until he leaves it
+var door_block := 0.0 # a man on a wall-top waiting at a door foes hold: seconds so far (BattleSim._to_door, STAIR_BLOCK_WAIT)
 var up_to := Vector2.INF # a defender on its way up the stairs: the wall place it takes at the top (BattleSim.wall_order)
 var climb := 0.0 # seconds left on a ladder (a siege attacker climbing, see BattleSim); 0 when not on one
 var ladder := -1 # a siege attacker on its way to this ladder's foot holds one of its places (BattleSim._ladder_for)
@@ -109,6 +113,8 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.dmg = GameData.dmg_of(d)
 	u.reach = d.reach
 	u.min_reach = d.get("min_reach", 0.0)
+	u.ammo = d.get("ammo", -1)
+	u.kite = d.get("kite", 0.0)
 	u.melee_dmg = GameData.dmg_of(d, "melee_dmg")
 	u.attack_time = d.attack_time
 	u.speed = d.speed
@@ -128,9 +134,13 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.summoned = d.get("summoned", false)
 	u.martyr = d.get("martyr", false)
 	u.engine = d.get("engine", false)
+	u.no_climb = d.get("no_climb", false)
 	u.gate_mult = d.get("gate_mult", 1.0)
 	u.ranged_in = d.get("ranged_in", 1.0)
 	u.splash = d.get("splash", { })
+	if not u.splash.is_empty():
+		u.splash = u.splash.duplicate() # BUG-37: its dmg in battle numbers, like `dmg`
+		u.splash.dmg = GameData.dmg_of(u.splash)
 	u.armour = d.get("armour", 0)
 	u.pierce = d.get("pierce", 0)
 	u.slot = pos

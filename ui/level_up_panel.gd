@@ -9,6 +9,7 @@ signal done
 
 const CARD_W := 320.0
 const CARD_H := 168.0
+const ICON := 44.0
 
 var c: Campaign
 var army := -1
@@ -37,7 +38,9 @@ func _init() -> void:
 	centre.add_child(p)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
-	p.add_child(box)
+	var scroll := FitScroll.new()
+	p.add_child(scroll)
+	scroll.add_child(box)
 	_title = UiTheme.heading(box, "Level up")
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_note = UiTheme.label(box, "Pick one", UiTheme.FONT, UiTheme.INK_DIM)
@@ -70,6 +73,12 @@ func is_open() -> bool:
 ## The skill keys on offer now.
 func offer() -> Array[String]:
 	return c.level_offer(army) if c != null and army >= 0 else [] as Array[String]
+
+
+## Gives the first card the keyboard focus (after the game menu that opened over the panel closes).
+func focus_first() -> void:
+	if not _buttons.is_empty():
+		_buttons[0].grab_focus()
 
 
 func cards() -> Array[Button]:
@@ -106,6 +115,9 @@ func _fill() -> void:
 		var card := UiTheme.button(_cards, "%s\n%s" % [s.name, s.desc], Vector2(CARD_W, CARD_H))
 		card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		card.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var icon := Ink.Symbol.new(String(s.icon), Ink.PAPER, ICON) # the skill's icon, as on the hero card
+		icon.position = Vector2(CARD_W - ICON - 10.0, 10.0)
+		card.add_child(icon)
 		card.pressed.connect(pick.bind(key))
 		card.set_meta("skill", key)
 		_buttons.append(card)
@@ -116,6 +128,8 @@ func _fill() -> void:
 ## The panel takes every key press while it is open, so nothing under it reacts.
 func _unhandled_input(e: InputEvent) -> void:
 	if not _open:
+		return
+	if e.is_action(&"pause") or e.is_action(&"ui_cancel"): # the scene's game menu (and its Options) opens over the panel
 		return
 	if e is InputEventKey or e is InputEventJoypadButton:
 		get_viewport().set_input_as_handled()

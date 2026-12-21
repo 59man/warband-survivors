@@ -3,10 +3,12 @@ extends Node
 ## Battle sounds. Sim events become clips near the camera focus: melee clashes, arrows, gate hits and the gate
 ## break, plus a distant-battle loop that never drops below LOOP_FLOOR_DB while the battle runs (silent in deployment
 ## and pause) and swells with the hits per second heard, an order horn and the result
-## stings. Players are pooled (MAX_VOICES one-shots, one loop, one sting); none is created while playing.
+## stings. Players are pooled (MAX_VOICES one-shots, PRIORITY_VOICES for the crashes of a gate, tower or wall, one loop, one
+## sting, the horn and a cue player); none is created while playing. Effects play on the SFX bus, the loop on Music.
 ## Sounds are not positional: a hit is heard or not by its distance to the camera focus (HEAR_RADIUS).
 
 const MAX_VOICES := 8
+const PRIORITY_VOICES := 2 # their own players: a melee clash can never cut a gate_break off
 const HEAR_RADIUS := 60.0 # metres from the camera focus
 const DIR := "res://assets/sounds/"
 const CLASH := ["clash_1", "clash_2", "clash_3"]
@@ -17,14 +19,25 @@ const LOOP_FULL_DB := -8.0
 const LOOP_SMOOTH := 1.5 # seconds the heard hit rate is averaged over
 const LOOP_FADE := 0.4 # seconds the bed takes to cover its whole range: no jump (a click) on pause or at the end
 const HIT_DB := -6.0
+const WIND_DB := -22.0
+## Seconds before a clip of the same key sounds again: a rout or a death comes once per man, the ear needs one voice.
+const CALL_GAP := { rout_horn = 3.0, rally_horn = 3.0, spell = 0.5, heal = 0.5, raise = 1.0, death = 0.25, crumble = 0.25, charge = 2.0, war_cry = 2.0 }
 
 var running := true # false in deployment and pause (set by Battle): the loop is silent
 var _camera: CameraRig
 var _voices: Array[AudioStreamPlayer] = []
 var _next := 0
+var _prio: Array[AudioStreamPlayer] = []
+var _prio_next := 0
+var _cue: AudioStreamPlayer # the run / halt / ability / split cues, apart from the horn
 var _loop: AudioStreamPlayer
 var _horn: AudioStreamPlayer
 var _sting: AudioStreamPlayer
+var _call: AudioStreamPlayer # the rout and rally horns and the war cry: one at a time, apart from every other voice
+var _magic: AudioStreamPlayer # spell, heal and raise
+var _wind: AudioStreamPlayer # the open-field wind bed under the battle loop (Music bus)
+var _clock := 0.0
+var _last := { } # clip key -> clock of its last play, for CALL_GAP
 var _streams := { }
 var _rate := 0.0 # smoothed heard hits per second
 var _heard := 0 # hits heard since the last _process
@@ -73,14 +86,24 @@ func setup(camera: CameraRig) -> void:
 	_rng.seed = 1
 	for i in MAX_VOICES:
 		_voices.append(_player(HIT_DB))
-	_loop = _player(LOOP_SILENT_DB)
+	for i in PRIORITY_VOICES:
+		_prio.append(_player(HIT_DB))
+	_loop = _player(LOOP_SILENT_DB, "Music")
 	_horn = _player(-6.0)
+	_cue = _player(-8.0)
 	_sting = _player(-4.0)
+	_call = _player(-6.0)
+	_magic = _player(-8.0)
+	_wind = _player(WIND_DB, "Music")
 	_loop.stream = _stream("battle_loop")
 	if _loop.stream is AudioStreamOggVorbis:
 		_loop.stream.loop = true
 	_horn.stream = _stream("order_horn")
+	_wind.stream = _stream("wind")
+	if _wind.stream is AudioStreamOggVorbis:
+		_wind.stream.loop = true
 	_loop.play()
+	_wind.play()
 
 
 ## Plays what pick() chose; call after each sim step with `sim.events`.
@@ -90,6 +113,8 @@ func play_events(events: Array[Dictionary], sim: BattleSim) -> void:
 	for e in events:
 		if e.get("kind", "") == "hit" and _in_range(e, sim):
 			_heard += 1
+		else:
+			_event_sound(e, sim)
 	for e in pick(events, sim, _camera.focus):
 		var key := "gate_hit"
 		match e.kind:
@@ -97,11 +122,83 @@ func play_events(events: Array[Dictionary], sim: BattleSim) -> void:
 				key = "arrow" if e.get("ranged", false) else CLASH[_rng.randi() % CLASH.size()]
 			"gate_break", "tower_break", "wall_break":
 				key = "gate_break"
+		_play(key, key == "gate_break")
+
+
+## The clips of the other sim events, heard like a hit (near the camera focus) and not too often (CALL_GAP): a rout or a
+## rally sounds a horn, a death or a crumble a short cry or clatter, a spell its kind (a heal its own chime), raise the grave.
+func _event_sound(e: Dictionary, sim: BattleSim) -> void:
+	var key := ""
+	var player := _call
+	match e.get("kind", ""):
+		"rout":
+			key = "rout_horn"
+		"rally":
+			key = "rally_horn"
+		"death":
+			key = "death"
+		"crumble":
+			key = "crumble"
+		"spell":
+			key = "heal" if GameData.SPELLS.get(e.get("spell", ""), { }).get("kind", "") == "heal" else "spell"
+			player = _magic
+		"raise":
+			key = "raise"
+			player = _magic
+		_:
+			return
+	if _camera == null or not _event_heard(e, sim) or _clock - _last.get(key, -99.0) < CALL_GAP[key]:
+		return
+	_last[key] = _clock
+	if key == "death" or key == "crumble":
 		_play(key)
+		return
+	player.stream = _stream(key)
+	player.pitch_scale = _rng.randf_range(0.95, 1.05)
+	player.play()
 
 
-func order_given() -> void:
-	if _horn != null:
+func _event_heard(e: Dictionary, sim: BattleSim) -> bool:
+	var at: Variant = e.get("at", null)
+	if at == null:
+		var id: int = e.get("id", -1)
+		if id < 0 or id >= sim.units.size():
+			return false
+		at = sim.units[id].pos
+	return (at as Vector2).distance_to(_camera.focus) <= HEAR_RADIUS
+
+
+## Stops every player and drops its stream, so no playback handle outlives the node (they leaked at exit).
+func _exit_tree() -> void:
+	for p in get_children():
+		if p is AudioStreamPlayer:
+			p.stop()
+			p.stream = null
+	_streams.clear()
+
+
+## The order horn. `cue` says which order it was: "run", "halt" and "split" sound the horn on the cue player at another
+## pitch, "ability" the war cry and "charge" the hooves and shouts of a charge (cavalry; the computer's charges are not
+## cued), anything else the plain horn.
+const CUE_PITCH := { run = 1.3, halt = 0.75, split = 1.15 }
+const CUE_CLIP := { ability = "war_cry", charge = "charge" }
+
+
+func order_given(cue := "") -> void:
+	if _horn == null:
+		return
+	if CUE_CLIP.has(cue):
+		if _clock - _last.get(CUE_CLIP[cue], -99.0) >= CALL_GAP[CUE_CLIP[cue]]:
+			_last[CUE_CLIP[cue]] = _clock
+			_cue.stream = _stream(CUE_CLIP[cue])
+			_cue.pitch_scale = 1.0
+			_cue.play()
+		return
+	if CUE_PITCH.has(cue):
+		_cue.stream = _stream("order_horn")
+		_cue.pitch_scale = CUE_PITCH[cue]
+		_cue.play()
+	else:
 		_horn.play()
 
 
@@ -131,16 +228,29 @@ func tick(delta: float) -> void:
 	_heard = 0
 	var swell := clampf(_rate / LOOP_FULL_HPS, 0.0, 1.0)
 	var target := lerpf(LOOP_FLOOR_DB, LOOP_FULL_DB, swell) if running else LOOP_SILENT_DB
+	_clock += delta
+	_wind.volume_db = WIND_DB if running else LOOP_SILENT_DB
 	_loop.volume_db = move_toward(_loop.volume_db, target, (LOOP_FULL_DB - LOOP_SILENT_DB) / LOOP_FADE * delta)
 
 
 func _in_range(e: Dictionary, sim: BattleSim) -> bool:
-	return sim.units[e.target].pos.distance_to(_camera.focus) <= HEAR_RADIUS
+	var at: Variant = e.get("pos", null)
+	if at == null:
+		var id: int = e.get("target", -1)
+		if id < 0 or id >= sim.units.size():
+			return false
+		at = sim.units[id].pos
+	return (at as Vector2).distance_to(_camera.focus) <= HEAR_RADIUS
 
 
-func _play(key: String) -> void:
-	var p := _voices[_next]
-	_next = (_next + 1) % _voices.size()
+func _play(key: String, priority := false) -> void:
+	var p: AudioStreamPlayer
+	if priority:
+		p = _prio[_prio_next]
+		_prio_next = (_prio_next + 1) % _prio.size()
+	else:
+		p = _voices[_next]
+		_next = (_next + 1) % _voices.size()
 	p.stream = _stream(key)
 	p.pitch_scale = _rng.randf_range(0.92, 1.08)
 	p.play()
@@ -157,8 +267,10 @@ func _stream(key: String) -> AudioStream:
 	return _streams[key]
 
 
-func _player(db: float) -> AudioStreamPlayer:
+func _player(db: float, bus := "SFX") -> AudioStreamPlayer:
+	Settings.ensure_buses()
 	var p := AudioStreamPlayer.new()
 	p.volume_db = db
+	p.bus = bus
 	add_child(p)
 	return p

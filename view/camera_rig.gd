@@ -11,9 +11,13 @@ const ROTATE_SPEED := 1.5 # rad per unit of rotate_by
 const ZOOM_SPEED := 1.0 # m per unit of zoom_by
 const FOLLOW_RATE := 6.0
 const EDGE_EPS := 0.001
+const SHAKE_DECAY := 0.7 # metres of shake lost per second
 
 var camera := Camera3D.new()
 var pitch_deg := 55.0
+## Ground height at a sim point (BattleView.land_height_at); the camera looks at the land under its focus, not at sea level.
+## Unset (the campaign map, tests) = flat at 0.
+var height_at := Callable()
 ## How far the camera may zoom in and out. The battle keeps MIN_DISTANCE / MAX_DISTANCE; the campaign map (phase D Task 7)
 ## raises `max_distance` to frame a map hundreds of metres across (CameraRig cannot know the map's size).
 var min_distance := MIN_DISTANCE
@@ -36,18 +40,38 @@ var distance := 40.0:
 		_apply()
 
 
+var _shake := 0.0 # metres of shake left
+
+
 func _ready() -> void:
 	add_child(camera)
 	camera.current = true
 	_apply()
 
 
+## A short jolt of the picture, `metres` at first and fading out (PLAY-18: a gate, tower or wall breaking). It moves the lens
+## sideways, never the focus, so panning and picking stay exact.
+func shake(metres: float) -> void:
+	_shake = maxf(_shake, metres)
+
+
+func _process(dt: float) -> void:
+	_shake = move_toward(_shake, 0.0, dt * SHAKE_DECAY)
+	camera.h_offset = randf_range(-1.0, 1.0) * _shake
+	camera.v_offset = randf_range(-1.0, 1.0) * _shake
+
+
 func _apply() -> void:
 	var p := deg_to_rad(pitch_deg)
 	var fwd := Vector2.UP.rotated(-yaw)
-	var target := Vector3(focus.x, 0, focus.y)
+	var target := Vector3(focus.x, target_height(), focus.y)
 	var offset := Vector3(-fwd.x * cos(p), sin(p), -fwd.y * cos(p)) * distance
 	camera.transform = Transform3D(Basis.looking_at(-offset, Vector3.UP), target + offset)
+
+
+## Height of the point the camera looks at.
+func target_height() -> float:
+	return float(height_at.call(focus)) if height_at.is_valid() else 0.0
 
 
 func pan(dir: Vector2, dt: float) -> void:

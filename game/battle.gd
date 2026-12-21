@@ -13,16 +13,18 @@ extends Node
 ## Going back: Esc (the pause panel continues, the result panel leaves) and pad B (leaves from both), plus the panels'
 ## Leave / Back buttons that Enter or A press when focused. Enter itself never leaves.
 ## Dev aid: `-- --shot=<prefix>` saves <prefix>_deploy.png (only when deploying), _deploy_drag.png (a right drag in deployment), <prefix>_1s.png, _15s.png, _groups.png (control groups as cards in the command bar), _split_before.png and _split_after.png (the default groups, then Split on the infantry and the cavalry), _ranges_near.png (Space held at the play distance, archers selected), _ranges.png (Space held from 80 m; in a siege also _ranges_towers.png), _stats_archers.png, _stats_mixed.png and _stats_foe.png (the Space stat cards, Captain first: archers selected, the whole army selected, the pointer on a foe; with `--stats-keys=a,b` also _stats_a.png ...), _drag.png (mid-drag), _tooltip.png (the pointer on the Charge plate) and _help.png, _help2.png, _help3.png, _help4.png, _help5.png, _help6.png (the help pages), then quits.
-## Dev aid: `-- --vsync=off` removes the frame cap; `-- --measure=<s>` is the frame-rate test: command mode, camera at the
+## Dev aid: `-- --multimesh=on` draws the units by MultiMesh this run; `-- --vsync=off` removes the frame cap; `-- --measure=<s>` is the frame-rate test: command mode, camera at the
 ## highest point over the middle of the field, 3 s of warm-up, then `s` seconds (or to the battle's end) of frame
 ## times, one PERF line printed and appended to build/perf/game.txt, then quit.
 
 signal finished(result: BattleResult)
 
 const MENU_SCENE := "res://game/quick_battle.tscn"
+const SHAKE_BREAK := 0.35 # metres of camera shake when a gate, tower or wall section breaks (PLAY-18)
 const MAX_STEPS := 5 # per frame; a longer hitch drops the backlog instead of simulating it
 const COLOURS: Array[Color] = [Color("#3f5f9e"), Color("#a63a34")] # by side index, for sides of one faction
 const START_DISTANCE := 30.0 # metres, the camera's starting zoom
+const CAPTAIN_FOLLOW_NEAR := 40.0 # metres: after deployment Start the camera follows the Captain only when it is this near him
 const EDGE_PX := 6.0 # command mode: the pointer this close to the window edge pans the camera
 const STICK_ZOOM := 20.0 # metres per second at full right-stick deflection
 const WHEEL_ZOOM := 3.0 # metres per wheel notch
@@ -32,6 +34,7 @@ const MEASURE_WARMUP := 3.0 # sim seconds skipped before --measure records
 const PERF_FILE := "res://build/perf/game.txt"
 const DRAG_PX := 6.0 # a left drag shorter than this is a click
 const PICK_PX := 18.0 # a click picks the nearest unit this close (screen pixels)
+const BANNER_PICK_PX := 22.0 # a click picks a banner this close (screen pixels), PLAY-14: zoomed out, the men are specks
 const PAD_PICK_PX := 60.0 # the crosshair is less exact than the mouse
 const PAD_BOX_HOLD := 0.3 # seconds X is held before it draws a box
 const DOUBLE_PRESS_MS := 400 # a second press of a group key within this moves the camera to the group
@@ -54,7 +57,8 @@ var camera: CameraRig
 var hud: BattleHud
 var audio: BattleAudio
 var mode := "command" # "command" or "captain"
-var paused := false
+var paused := false # the Esc menu and its help pages: nothing moves, no orders
+var tactical := false # the clock stands still (P, the top bar's Pause) but orders, selection and the camera work
 var over := false
 ## Where battle tips show: top left under the top bar, off the field's middle where clicks go.
 const TIP_AT := Rect2(8, 64, 0, 0)
@@ -76,6 +80,7 @@ var _slot_press := 0 # the slot pressed last and when, for the double press that
 var _slot_press_ms := 0
 var _acc := 0.0
 var _size := 1.0 # the setup's battle size multiplier
+var _frame_events: Array[Dictionary] = [] # the sim events of the steps run since the last view sync
 var _mid := Vector2.ZERO # middle of the sides' starting points
 var _measure := 0.0 # --measure seconds, 0 = off
 var _recording := false # --measure is past its warm-up
@@ -107,6 +112,9 @@ var _held := { } # action to true while a trigger axis is past its threshold, fo
 
 func _ready() -> void:
 	Controls.ensure()
+	UiSound.ensure(self)
+	if OS.get_cmdline_user_args().has("--multimesh=on"): # dev aid: the frame-rate test of Settings.multimesh_units, nothing saved
+		Settings.multimesh_units = true
 	if pending != null:
 		var setup := pending
 		pending = null
@@ -127,6 +135,7 @@ func start(setup: BattleSetup) -> void:
 	last_result = null
 	sim = BattleSim.new(setup)
 	_size = setup.size
+	_mid = Vector2.ZERO # BUG-56: start() can run again
 	for d in setup.sides:
 		_mid += d.get("at", sim.arena.get_center()) / setup.sides.size()
 	var cols: Array[Color] = []
@@ -148,6 +157,7 @@ func start(setup: BattleSetup) -> void:
 	camera = CameraRig.new()
 	add_child(camera)
 	camera.bounds = sim.arena
+	camera.height_at = view.land_height_at
 	audio = BattleAudio.new()
 	add_child(audio)
 	audio.setup(camera)
@@ -181,7 +191,7 @@ func _process(delta: float) -> void:
 		return
 	var blend := _acc / BattleSim.STEP
 	var move := Vector2.ZERO
-	audio.running = not (paused or over or deploying)
+	audio.running = not (paused or tactical or over or deploying)
 	if not paused and not over:
 		if mode == "captain" and _hero() == null:
 			mode = "command" # the Captain fell
@@ -191,12 +201,16 @@ func _process(delta: float) -> void:
 				human,
 				move.rotated(-camera.yaw) if mode == "captain" else Vector2.ZERO,
 			)
-		if not deploying:
+		if not deploying and not tactical:
 			_acc += delta
 		var n := 0
 		while _acc >= BattleSim.STEP and n < MAX_STEPS:
 			var t0 := Time.get_ticks_usec() if _recording else 0
 			sim.step()
+			_frame_events.append_array(sim.events) # BUG-56: the view plays the events of every step of the frame
+			for e in sim.events:
+				if e.kind in ["gate_break", "tower_break", "wall_break"]:
+					camera.shake(SHAKE_BREAK) # PLAY-18
 			audio.play_events(sim.events, sim)
 			if _recording:
 				_measure_step_us += Time.get_ticks_usec() - t0
@@ -216,7 +230,9 @@ func _process(delta: float) -> void:
 			_pad_x += delta
 			if _pad_x >= PAD_BOX_HOLD:
 				_set_box(_pad_corner(), get_viewport().get_visible_rect().size / 2.0)
-	view.sync(blend, delta)
+	# no steps run: the view takes the sim's own events (the spawn events before the first step)
+	view.sync(blend, delta, _frame_events if not _frame_events.is_empty() else null)
+	_frame_events = []
 	_tick += delta
 	if _tick >= TICK:
 		_slow_tick()
@@ -277,9 +293,18 @@ func _unhandled_input(e: InputEvent) -> void:
 		if _pressed(e, &"leave") or _pressed(e, &"pause"): # Esc and B go back; Enter only presses the Back button
 			leave()
 		return
+	if paused and hud.modal_open(): # Options or the Leave question is up: Esc and Start belong to it
+		return
 	if _pressed(e, &"pause"):
 		set_paused(not paused)
 		return
+	if not paused and not over and not deploying:
+		if _pressed(e, &"tactical_pause"):
+			set_tactical(not tactical)
+			return
+		if _pressed(e, &"fast"):
+			set_speed(1.0 if Engine.time_scale > 1.0 else 2.0)
+			return
 	if paused:
 		if _pressed(e, &"leave"): # pad B closes the pause panel like Esc; only the Leave button leaves (no leave by accident)
 			set_paused(false)
@@ -306,7 +331,8 @@ func _unhandled_input(e: InputEvent) -> void:
 					_route_raw.append(p)
 				view.show_route_drag(_route_raw)
 			else:
-				view.show_drag_line(_right_from, _point_at(e.position))
+				var to := _point_at(e.position)
+				view.show_drag_line(_right_from, to, drag_blocks(_right_from, to))
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT:
 		_right_button(e)
 	elif _pressed(e, &"hold"):
@@ -343,20 +369,24 @@ func run_order(action: StringName, at_centre := false) -> void:
 			order(BattleSim.Order.FOLLOW)
 		&"charge":
 			order(BattleSim.Order.CHARGE)
+			if not deploying and selection.any(func(id: int) -> bool: return sim.units[id].cls == "cav"):
+				audio.order_given("charge") # the hooves and shouts of a charge (the horn of order() sounds as well)
 		&"halt":
 			if not deploying:
 				sim.halt_units(human, selection)
+				audio.order_given("halt")
 				_slow_tick()
 		&"run": # phase E Task 8: the selected regiments walk if the first one runs, else they run
 			var bs := _selected_bands()
 			if not deploying and not bs.is_empty():
 				sim.set_run(human, selection, not sim.sides[human].bands[sim.units[bs[0][0]].band].run)
+				audio.order_given("run")
 		&"ability":
-			if not deploying:
-				sim.use_ability(human)
+			if not deploying and sim.use_ability(human):
+				audio.order_given("ability")
 		&"ability_2":
-			if not deploying:
-				sim.use_ability(human, 1)
+			if not deploying and sim.use_ability(human, 1):
+				audio.order_given("ability")
 		&"split":
 			split_group()
 		_:
@@ -401,7 +431,8 @@ func _bar_waiting(from: int, to: int) -> void:
 
 
 func _deploy_done() -> void:
-	if deploying and _hero() != null:
+	# BUG-56: the camera the person put somewhere during deployment stays; only a camera already near him follows him
+	if deploying and _hero() != null and camera.focus.distance_to(_hero().pos) <= CAPTAIN_FOLLOW_NEAR:
 		mode = "captain"
 	deploying = false
 	_end_right()
@@ -431,7 +462,7 @@ func _right_button(e: InputEventMouseButton) -> void:
 		var dragged := e.position.distance_to(_right_px) >= DRAG_PX
 		var raw := _route_raw
 		_end_right()
-		if dragged and e.ctrl_pressed:
+		if dragged and (e.ctrl_pressed or raw.size() > 1): # Ctrl let go before the button still keeps the drawn route
 			raw.append(b)
 			route_order(route_points(raw), e.alt_pressed)
 		elif dragged:
@@ -544,6 +575,35 @@ func _selected_bands() -> Array[Array]:
 
 ## Several regiments selected: each stands in its own share of the line a-b (line_slots), all facing as one line.
 func _line_regiments(a: Vector2, b: Vector2) -> void:
+	var plan := _line_plan(a, b)
+	var bands: Array[Array] = plan.bands
+	var slots: Array[Dictionary] = plan.slots
+	var facing: Vector2 = plan.facing
+	for i in bands.size():
+		var ids: Array[int] = []
+		ids.assign(bands[i])
+		sim.order_units(human, ids, BattleSim.Order.HOLD, slots[i].anchor, facing, slots[i].width)
+	audio.order_given()
+	_slow_tick()
+
+
+## The blocks a right drag a-b would lay, for the ghost line (PLAY-14): one {anchor, facing, width} per selected regiment, in
+## the order they will stand. A single regiment is one block over the whole line.
+func drag_blocks(a: Vector2, b: Vector2) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if human < 0 or deploying or selection.is_empty() or a.distance_to(b) < BattleSim.SPACING:
+		return out
+	if _selected_bands().size() > 1:
+		out.assign(_line_plan(a, b).slots)
+		for d in out:
+			d.facing = sim.line_facing(human, a, b)
+	else:
+		out.append({ anchor = (a + b) / 2.0, facing = sim.line_facing(human, a, b), width = floori(a.distance_to(b) / BattleSim.SPACING) })
+	return out
+
+
+## The selected regiments sorted along a-b with the slot each takes: {bands, slots, facing}.
+func _line_plan(a: Vector2, b: Vector2) -> Dictionary:
 	var bands := _selected_bands()
 	var dir := (b - a).normalized()
 	var along := func(ids: Array) -> float: # where the regiment stands now, along the line: they keep their order, no crossing
@@ -555,14 +615,7 @@ func _line_regiments(a: Vector2, b: Vector2) -> void:
 	var men: Array[int] = []
 	for ids in bands:
 		men.append(ids.size())
-	var facing := sim.line_facing(human, a, b)
-	var slots := line_slots(men, a, b)
-	for i in bands.size():
-		var ids: Array[int] = []
-		ids.assign(bands[i])
-		sim.order_units(human, ids, BattleSim.Order.HOLD, slots[i].anchor, facing, slots[i].width)
-	audio.order_given()
-	_slow_tick()
+	return { bands = bands, slots = line_slots(men, a, b), facing = sim.line_facing(human, a, b) }
 
 
 ## A right click without a drag at screen point `px`, in battle: on a foe regiment the selection attacks it
@@ -616,6 +669,26 @@ func foe_band_at(px: Vector2, radius_px: float) -> int:
 			if d <= best_d:
 				best = BattleSim.band_key(u)
 				best_d = d
+	if best < 0:
+		best = _banner_at(px, BANNER_PICK_PX, false)
+	return best
+
+
+## The band_key of the banner nearest screen point `px` within `radius_px`, of the human's own bands (`own`) or the others';
+## -1 when none.
+func _banner_at(px: Vector2, radius_px: float, own: bool) -> int:
+	var best := -1
+	var best_d := radius_px
+	for k: int in view.banner_keys():
+		if (k / BattleSim.BAND_KEY == human) != own:
+			continue
+		var at := view.banner_node(k).global_position
+		if camera.camera.is_position_behind(at):
+			continue
+		var d := camera.camera.unproject_position(at).distance_to(px)
+		if d <= best_d:
+			best = k
+			best_d = d
 	return best
 
 
@@ -785,6 +858,7 @@ func split_group() -> void:
 	select_units(kept)
 	selected_slot = slot
 	hud.refresh_bar()
+	audio.order_given("split")
 
 
 func _slot_has_men(slot: int) -> bool:
@@ -827,7 +901,10 @@ func select_slot(slot: int) -> void:
 	if g is String:
 		select_group(g)
 	else:
-		select_units(slot_ids(slot))
+		var ids := slot_ids(slot)
+		if ids.is_empty():
+			return # every man of the group is dead: keep the selection, a second press does not recentre either
+		select_units(ids)
 	selected_slot = slot
 	var now := Time.get_ticks_msec()
 	if slot == _slot_press and now - _slot_press_ms <= DOUBLE_PRESS_MS and not selection.is_empty():
@@ -849,6 +926,12 @@ func pick_band(screen_pos: Vector2, radius_px: float) -> Array[int]:
 		if d <= best_d:
 			best = u.id
 			best_d = d
+	if best < 0 and not deploying:
+		var k := _banner_at(screen_pos, BANNER_PICK_PX, true) # no man under the click: the banner above his regiment
+		for u in _own_units():
+			if k >= 0 and BattleSim.band_key(u) == k:
+				best = u.id
+				break
 	if best >= 0 and deploying and sim.units[best].on_wall:
 		return [best] # in deployment a wall unit is picked alone (its band holds the whole wall)
 	return sim.band_ids(human, best) if best >= 0 else ([] as Array[int])
@@ -879,11 +962,13 @@ func _own_units() -> Array[SimUnit]:
 	return out
 
 
-## Where a unit is on the screen: a metre above its feet, about its middle.
+## Where a unit is on the screen: a metre above its feet, about its middle. Vector2.INF for a unit behind the camera
+## (unproject mirrors such a point onto the screen): no pick, box or distance test reaches it.
 func _screen_of(u: SimUnit) -> Vector2:
-	return camera.camera.unproject_position(
-		Vector3(u.pos.x, view.ground_height_at(u.pos) + 1.0, u.pos.y)
-	)
+	var at := Vector3(u.pos.x, view.ground_height_at(u.pos) + 1.0, u.pos.y)
+	if camera.camera.is_position_behind(at):
+		return Vector2.INF
+	return camera.camera.unproject_position(at)
 
 
 func _left_button(e: InputEventMouseButton) -> void:
@@ -948,10 +1033,33 @@ func _end_box() -> void:
 	hud.hide_box()
 
 
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0 # also when the node is freed without leave() (tests, scene change by the campaign)
+
+
+## The top bar's Pause / Play / Fast and the P and T keys: the clock stops (`tactical`) or runs at `scale` times.
+func set_tactical(on: bool) -> void:
+	tactical = on
+	if on:
+		Engine.time_scale = 1.0 # the camera must not glide at 2x while the battle stands still
+	_refresh_rings()
+	hud.top_bar.set_speed(1.0 if on else Engine.time_scale, on)
+
+
+func set_speed(scale: float) -> void:
+	if paused:
+		set_paused(false) # Play / Fast from the Esc menu resume, as the buttons always did
+	tactical = false
+	Engine.time_scale = scale
+	hud.top_bar.set_speed(scale, false)
+
+
 func set_paused(on: bool) -> void:
 	paused = on
 	_refresh_rings()
 	if on:
+		Engine.time_scale = 1.0 # the Fast button's 2x must not outlive a pause (BUG-02)
+		hud.top_bar.set_speed(1.0, tactical)
 		_end_box()
 		_end_right()
 		_leave_ok_at = Time.get_ticks_msec() + LEAVE_LOCK_MS
@@ -971,6 +1079,7 @@ func leave() -> void:
 	if Time.get_ticks_msec() < _leave_ok_at:
 		return
 	left = true
+	Engine.time_scale = 1.0
 	var scene := return_scene
 	return_scene = MENU_SCENE
 	if scene == MENU_SCENE:
@@ -1067,6 +1176,7 @@ func _check_end() -> bool:
 	if not sim.over():
 		return false
 	over = true
+	Engine.time_scale = 1.0
 	_refresh_rings()
 	set_paused(false)
 	_leave_ok_at = Time.get_ticks_msec() + LEAVE_LOCK_MS
@@ -1136,15 +1246,22 @@ func _slow_tick() -> void:
 	hud.refresh_bar()
 
 
-## The line the selected regiments still walk (their anchor, then the points of their route), or none.
+## The line each selected regiment still walks (its anchor, then the points of its route); none for one without a route.
 func _show_route() -> void:
-	var line := PackedVector2Array()
-	if human >= 0 and not deploying and not selection.is_empty() and not sim.units[selection[0]].dead:
-		var way := sim.route_of(human, selection)
-		if not way.is_empty():
-			line.append(sim.sides[human].bands[sim.units[selection[0]].band].anchor)
-			line.append_array(way)
-	view.set_route_line(line)
+	var lines: Array[PackedVector2Array] = []
+	if human >= 0 and not deploying:
+		var seen := {}
+		for id in selection:
+			var u: SimUnit = sim.units[id]
+			if u.dead or seen.has(u.band):
+				continue
+			seen[u.band] = true
+			var way := sim.route_of(human, [id])
+			if not way.is_empty():
+				var line := PackedVector2Array([sim.sides[human].bands[u.band].anchor])
+				line.append_array(way)
+				lines.append(line)
+	view.set_route_lines(lines)
 
 
 ## The rings Space shows, each {pos, r, kind, unit}: "own" = the reach of every ranged band of the selection (all own
@@ -1253,9 +1370,7 @@ func unit_under_pointer() -> SimUnit:
 	for u in sim.units:
 		if u.dead or u.structure:
 			continue
-		if camera.camera.is_position_behind(Vector3(u.pos.x, view.ground_height_at(u.pos) + 1.0, u.pos.y)):
-			continue # unproject mirrors a point behind the camera onto the screen
-		var d := _screen_of(u).distance_to(p)
+		var d := _screen_of(u).distance_to(p) # INF behind the camera
 		if d <= best_d:
 			best = u
 			best_d = d

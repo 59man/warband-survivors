@@ -9,5 +9,8 @@ uniform float tint = 1.0;
 
 void fragment() {
 	ALBEDO = mix(COLOR.rgb, side_color, COLOR.a) * tint;
-	ROUGHNESS = 0.9;
+	ROUGHNESS = 0.8;
+	// A thin rim in the side's colour on the team-coloured parts: friend and foe still read under the overcast light.
+	float rim = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 3.0);
+	EMISSION = side_color * rim * 0.35 * COLOR.a;
 }

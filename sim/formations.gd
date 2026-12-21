@@ -39,16 +39,17 @@ static func assign(sim: BattleSim, side: SimSide) -> void:
 				sim.halt_units(side.index, _members(sim, side.index, b))
 	var by := { } # band id to its living men, in id order
 	var columns := { } # ladder to the men waiting in its column
-	for u in sim.units:
-		if u.side != side.index or u.dead or u.band == -1:
-			continue
-		if not by.has(u.band):
-			by[u.band] = []
-		by[u.band].append(u)
-		if u.column >= 0 and not u.routed and sim._wall[u.id] == 0:
-			if not columns.has(u.column):
-				columns[u.column] = []
-			columns[u.column].append(u)
+	for bid: int in side.bands: # OPT-07: the band's own men list, not every unit of the battle
+		for u: SimUnit in side.bands[bid].men:
+			if u.dead:
+				continue
+			if not by.has(bid):
+				by[bid] = []
+			by[bid].append(u)
+			if u.column >= 0 and not u.routed and sim._wall[u.id] == 0:
+				if not columns.has(u.column):
+					columns[u.column] = []
+				columns[u.column].append(u)
 	var follow: Array[int] = []
 	var men := { }
 	for b: int in side.bands:
@@ -287,7 +288,7 @@ static func rank_slots(sim: BattleSim, side: SimSide, b: int) -> void:
 		for i in n: # the hot loop of a marching band: one pass, no calls without blocked ground
 			var u := units[r[i]]
 			var o := offs[i]
-			var p := a + across * o.x + f * o.y
+			var p := (a + across * o.x + f * o.y).clamp(sim._lo[u.id], sim._hi[u.id]) # PLAY-11: a slot off the field is unreachable, the band would wait on it for good
 			if inside:
 				p = p.clamp(room.position, room.end)
 			u.slot = p
@@ -299,6 +300,7 @@ static func rank_slots(sim: BattleSim, side: SimSide, b: int) -> void:
 	else:
 		for id in r:
 			var u := units[id]
+			u.slot = u.slot.clamp(sim._lo[id], sim._hi[id])
 			if inside:
 				u.slot = u.slot.clamp(room.position, room.end)
 			u.rank_face = f
@@ -487,8 +489,8 @@ static func _keep_inside(sim: BattleSim, list: Array, c: Vector2) -> void:
 ## Living units of `side` in band `b`, in id order.
 static func _members(sim: BattleSim, side: int, b: int) -> Array[int]:
 	var out: Array[int] = []
-	for u in sim.units:
-		if u.side == side and not u.dead and u.band == b:
+	for u: SimUnit in sim.sides[side].bands[b].men:
+		if not u.dead:
 			out.append(u.id)
 	return out
 

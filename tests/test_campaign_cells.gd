@@ -209,7 +209,7 @@ func test_old_save_refused_plainly() -> void:
 	T.eq(got.error, "old_version", "refused")
 	T.eq(
 		SaveGame.message(got.error),
-		"This save is from before the new map and cannot be loaded.",
+		"This save is from an older version of the game and cannot be loaded.",
 		"the plain message",
 	)
 

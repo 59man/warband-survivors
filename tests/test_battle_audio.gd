@@ -76,6 +76,28 @@ func test_play_events_uses_pool_without_new_players() -> void:
 	T.ok(a.loop_volume_db() > -60.0, "battle loop audible with many hits")
 	a.free()
 	rig.free()
+	await tree.create_timer(0.2).timeout # real time: the audio thread must drop the stopped playbacks, frames are not enough (they leaked at exit)
+
+
+func test_play_events_survives_bad_targets() -> void:
+	var sim := _sim_with_targets([1.0])
+	var a := BattleAudio.new()
+	var rig := CameraRig.new()
+	tree.root.add_child(rig)
+	tree.root.add_child(a)
+	a.setup(rig)
+	rig.focus = Vector2(100, 100)
+	var ev: Array[Dictionary] = [
+		{ kind = "hit", attacker = 0, target = 99999 },
+		{ kind = "hit", attacker = 0, target = -1 },
+		{ kind = "hit", attacker = 0 },
+		{ kind = "hit", attacker = 0, pos = Vector2(101, 100) },
+	]
+	a.play_events(ev, sim) # a missing or out of range target is skipped, never indexed
+	a.tick(0.5)
+	a.free()
+	rig.free()
+	await tree.create_timer(0.2).timeout
 
 
 func test_loop_floor_while_running_silent_otherwise() -> void:
@@ -99,6 +121,7 @@ func test_loop_floor_while_running_silent_otherwise() -> void:
 	T.eq(a.loop_volume_db(), BattleAudio.LOOP_SILENT_DB, "silent after LOOP_FADE")
 	a.free()
 	rig.free()
+	await tree.create_timer(0.2).timeout # real time: the audio thread must drop the stopped playbacks, frames are not enough (they leaked at exit)
 
 
 func test_sources_file_matches_oggs() -> void:
@@ -134,3 +157,75 @@ func test_sources_file_matches_oggs() -> void:
 		"defeat",
 	]:
 		T.ok(named.has(n + ".ogg"), "clip present: " + n)
+
+
+func test_buses_and_priority_voice() -> void:
+	var sim := _sim_with_targets([1.0])
+	var a := BattleAudio.new()
+	var rig := CameraRig.new()
+	tree.root.add_child(rig)
+	tree.root.add_child(a)
+	a.setup(rig)
+	rig.focus = Vector2(100, 100)
+	for n in ["SFX", "Music"]:
+		T.ok(AudioServer.get_bus_index(n) >= 0, "bus %s exists" % n)
+	T.eq(a._loop.bus, &"Music", "the loop plays on Music")
+	T.eq(a._voices[0].bus, &"SFX", "effects play on SFX")
+	# a gate break goes to a priority voice; a melee storm after it does not stop that player
+	var gb: Array[Dictionary] = [{ kind = "gate_break" }]
+	a.play_events(gb, sim)
+	var p: AudioStreamPlayer = a._prio[(a._prio_next - 1 + a._prio.size()) % a._prio.size()]
+	var storm: Array[Dictionary] = []
+	for i in 50:
+		storm.append({ kind = "hit", attacker = 0, target = 0 })
+	for k in 5:
+		a.play_events(storm, sim)
+	T.ok(not a._voices.has(p), "the gate break has a voice of its own")
+	a.order_given("run") # cues use the cue player at another pitch, the horn is untouched
+	T.near(a._cue.pitch_scale, BattleAudio.CUE_PITCH.run, 0.001, "run cue pitch")
+	a.free()
+	rig.free()
+	await tree.create_timer(0.2).timeout
+
+
+func test_volumes_on_buses() -> void:
+	Settings.reset_display()
+	Settings.master_vol = 0.5
+	Settings.sfx_vol = 0.0
+	Settings.apply_audio()
+	T.near(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Master")), linear_to_db(0.5), 0.01, "master gain")
+	T.ok(AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")), "zero mutes the bus")
+	Settings.reset_display()
+	Settings.apply_audio()
+
+
+## Audit PLAY-05: every event kind of the sim that has a sound is played from the camera's reach, once per CALL_GAP.
+func test_event_clips_exist_and_play_once_per_gap() -> void:
+	for k in ["charge", "rout_horn", "rally_horn", "spell", "heal", "raise", "war_cry", "death", "crumble", "wind", "menu_music", "campaign_music"]:
+		T.ok(ResourceLoader.exists("res://assets/sounds/%s.ogg" % k), k + " is in assets/sounds")
+	var sim := _sim_with_targets([1.0])
+	var a := BattleAudio.new()
+	var rig := CameraRig.new()
+	tree.root.add_child(rig)
+	tree.root.add_child(a)
+	a.setup(rig)
+	rig.focus = sim.units[0].pos
+	a.play_events([{ kind = "rout", id = 0 }] as Array[Dictionary], sim)
+	T.ok(a._call.playing, "a rout sounds the rout horn")
+	T.eq(a._last.size(), 1, "one clip noted")
+	a.play_events([{ kind = "rally", id = 0 }] as Array[Dictionary], sim)
+	T.ok(a._last.has("rally_horn"), "a rally has its own horn")
+	var t: float = a._last.rout_horn
+	a._clock += 0.5
+	a.play_events([{ kind = "rout", id = 0 }] as Array[Dictionary], sim)
+	T.eq(a._last.rout_horn, t, "a second rout inside the gap is silent")
+	a.play_events([{ kind = "spell", spell = "mend", at = sim.units[0].pos }] as Array[Dictionary], sim)
+	a.play_events([{ kind = "raise", id = 0, at = sim.units[0].pos }] as Array[Dictionary], sim)
+	T.ok(a._last.has("heal") and a._last.has("raise"), "a mend is the heal chime, raise sounds too")
+	sim.units[0].pos += Vector2(500, 0)
+	a._clock += 10.0
+	a.play_events([{ kind = "death", id = 0 }] as Array[Dictionary], sim)
+	T.ok(not a._last.has("death"), "a death out of hearing is silent")
+	a.free()
+	rig.free()
+	await tree.create_timer(0.2).timeout

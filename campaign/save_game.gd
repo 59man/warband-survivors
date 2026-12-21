@@ -12,11 +12,13 @@ const HEADER := 40 # magic 4 + version 4 + checksum 32 bytes
 const MESSAGES := {
 	"missing": "There is no save in this slot.",
 	"damaged": "This save is damaged and cannot be loaded. Load another save or start a new campaign.",
-	"old_version": "This save is from before the new map and cannot be loaded.",
+	"old_version": "This save is from an older version of the game and cannot be loaded.",
 }
 
 
 static func save(state: CampaignState, slot: String, dir := DIR) -> Error:
+	if not slot.is_valid_filename(): # BUG-54: a slot is a plain file name, never a path ("a/../b")
+		return ERR_INVALID_PARAMETER
 	var data := {
 		version = CampaignData.SAVE_VERSION,
 		saved_at = Time.get_unix_time_from_system(),

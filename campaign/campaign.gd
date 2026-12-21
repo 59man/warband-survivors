@@ -85,13 +85,16 @@ static func setup(seed: int, size: String, plan: Array[Dictionary], difficulty: 
 			continue
 		var d := 1 << 30
 		for h: int in m.homes:
-			d = mini(d, grid.path(grid.town_cell(m, node), grid.town_cell(m, h)).size() - 1)
+			var way := grid.path(grid.town_cell(m, node), grid.town_cell(m, h))
+			if not way.is_empty(): # BUG-39: no way is not a distance of -1
+				d = mini(d, way.size() - 1)
 		near[node] = d
-	var lo: int = near.values().min() if not near.is_empty() else 0
-	var hi: int = near.values().max() if not near.is_empty() else 0
+	var reach: Array = near.values().filter(func(d: int) -> bool: return d < 1 << 30)
+	var lo: int = reach.min() if not reach.is_empty() else 0
+	var hi: int = reach.max() if not reach.is_empty() else 0 # a town with no way to any home is in the farthest tier
 	var sizes := CampaignData.NEUTRAL_GARRISON.keys() # village, town, city: nearest third to the farthest
 	for node: int in near: # (cities come first among the nodes, so the order is the map's)
-		var tier := floori(float((near[node] - lo) * sizes.size()) / (hi - lo + 1))
+		var tier := sizes.size() - 1 if near[node] >= 1 << 30 else floori(float((near[node] - lo) * sizes.size()) / (hi - lo + 1))
 		s.add_city({ node = node, owner = -1, size = sizes[tier], buildings = CampaignData.NEUTRAL_BUILDINGS, garrison = CampaignData.NEUTRAL_GARRISON[sizes[tier]] }, grid)
 	s.add_camps(m) # the neutral camps (phase D Part 2 Task 4)
 	return s
@@ -293,8 +296,10 @@ func raise_army(city: int, type := "") -> int:
 	var owner: int = state.cities[city].owner
 	var key: String = state.factions[owner].key
 	var heroes: Array = GameData.FACTIONS[key].heroes if GameData.FACTIONS.has(key) else []
-	var offer := hire_offer(city)
-	var hero: String = type if type != "" else (offer[0] if not offer.is_empty() else "")
+	var hero := type # BUG-39: an explicit type rolls no offer (hire_offer draws the rng)
+	if hero == "":
+		var offer := hire_offer(city)
+		hero = offer[0] if not offer.is_empty() else ""
 	if hero != "" and not hero in heroes:
 		return -1
 	state.factions[owner].gold -= CampaignData.CAPTAIN_COST
@@ -375,6 +380,7 @@ func hero_escape(army: int) -> Array[String]:
 	for item: String in rec.gear.values():
 		gear.append(item)
 	rec.gear = { }
+	# BUG-39: his pack stays with him: only what he wore is taken (a hero who dies takes the pack with him)
 	a.regiments.clear()
 	# a hero already wounded was out of the fight: no second death roll, he only goes home again
 	if int(rec.get("wounded", 0)) == 0 and _dies(rec):
@@ -1075,7 +1081,8 @@ func _drop_sight() -> void:
 
 ## A walk step of `faction`: its sight may have changed, so drop the cache and mark what it sees now.
 func _sight_step(faction: int) -> void:
-	_drop_sight()
+	_sight.erase(faction) # OPT-12: only this faction's viewers moved (the others' cache is signed by their own viewers)
+	_sight_sign.erase(faction)
 	update_sight(faction)
 
 
@@ -1126,6 +1133,12 @@ func update_sight(faction: int) -> void:
 	for a: Dictionary in state.armies:
 		if a.faction != faction and grid.inside(a.cell) and sight[grid.idx(a.cell)] != 0:
 			last[a.id] = army_seen(a)
+	for id: int in last.keys(): # BUG-24: a remembered army whose cell is in sight with nobody there (or that is gone) is forgotten
+		var at: Vector2i = last[id].cell
+		if grid.inside(at) and sight[grid.idx(at)] != 0:
+			var k := army_index(id)
+			if k < 0 or state.armies[k].cell != at:
+				last.erase(id)
 
 
 ## A foe army as a faction in sight of it sees it: {cell, turn, units (troop key -> men), hero, armour (its gear)}. The computer weighs an
@@ -1335,9 +1348,10 @@ static func pips_for(ratio: float) -> int:
 
 ## The strength mark of an army (by id): 1 to 5 pips, 3 for the median army. Strength is squared in the troops, so 5 is
 ## about 1.7 times the median's men and 1 is under 0.6 of them. With no army to compare (all of them empty) it is 3.
-func strength_pips(army: int) -> int:
+func strength_pips(army: int, median := -1.0) -> int:
 	var a: Dictionary = state.armies[army_index(army)]
-	var median := median_strength()
+	if median < 0.0:
+		median = median_strength() # attack_marks passes it in (OPT-15): one sort per call, not per army
 	return pips_for(AutoResolve.strength(Regiments.counts(a.regiments), a.hero) / median if median > 0.0 else 1.0)
 
 
@@ -1348,6 +1362,7 @@ func strength_pips(army: int) -> int:
 ## get there)}. A march to one of its own cities is no attack.
 func attack_marks(viewer: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	var median := -1.0
 	for a: Dictionary in state.armies:
 		if a.faction == viewer or a.target == NO_CELL:
 			continue
@@ -1363,11 +1378,15 @@ func attack_marks(viewer: int) -> Array[Dictionary]:
 		for ct: Dictionary in state.cities:
 			if ct.owner != viewer:
 				continue
+			if _cheb(a.target, ct.cell) * float(CampaignData.MAP_TERRAIN.road.cost) / CampaignData.ARMY_POINTS > CampaignData.ATTACK_WARN_TURNS:
+				continue # OPT-15: the road is the cheapest cell: too far even on a road, no search needed
 			var turns := turns_between(a.target, ct.cell)
 			if turns >= 0 and turns <= CampaignData.ATTACK_WARN_TURNS:
 				near = true
 				break
 		if near:
+			if median < 0.0:
+				median = median_strength()
 			var city := state.city_at_cell(a.target)
 			out.append(
 				{
@@ -1376,7 +1395,7 @@ func attack_marks(viewer: int) -> Array[Dictionary]:
 					target = a.target,
 					city = state.map.nodes[state.cities[city].node].city if city >= 0 else "the road",
 					path = road,
-					pips = strength_pips(a.id),
+					pips = strength_pips(a.id, median),
 					turns = ceili(grid.path_cost(road) / CampaignData.ARMY_POINTS),
 				},
 			)
@@ -1468,6 +1487,8 @@ func _walk(army: int, to: Vector2i, foe: int) -> Dictionary:
 			dest = state.armies[fi].cell
 			if sees_army(a.faction, foe):
 				a.target = dest # the last cell it was seen on (the order's fallback)
+			elif a.target != NO_CELL:
+				dest = a.target # BUG-24: out of sight, it marches to where it last saw the foe, not to its true cell
 		else:
 			a.target = to
 		var hit := _contact(a, dest, foe, follow)
@@ -1663,11 +1684,11 @@ func _approach_city(a: Dictionary, cell: Vector2i, city: int, defenders: Array[i
 	var ct: Dictionary = state.cities[city]
 	if ct.owner >= 0:
 		stats.attacks.append({ turn = state.turn, by = a.faction, on = ct.owner })
-	if ct.buildings.get("wall", 0) <= 0:
-		return _start_battle("siege", cell, city, [a.id], ct.owner, defenders)
-	a.cell = cell
 	a.points = 0.0
 	a.target = NO_CELL
+	if ct.buildings.get("wall", 0) <= 0: # BUG-39: friends near the town join; the army stays outside (a beaten one is not left in the town)
+		return _start_battle("siege", cell, city, _joiners(a.faction, [cell], a.id), ct.owner, defenders)
+	a.cell = cell
 	if not ct.siege.is_empty():
 		if a.id in ct.siege.armies: # already besieging: nothing to add
 			return { }
@@ -1922,6 +1943,11 @@ func _siege_round() -> void:
 			_claim(state.cities.find(c), s.faction)
 			c.siege = { }
 			_drop_sight() # a city changed hands: the viewers changed
+			continue
+		var troops := 0 # BUG-23: a siege held only by troop-less heroes starves nobody and builds nothing
+		for id: int in s.armies:
+			troops += Regiments.men(state.armies[army_index(id)].regiments)
+		if troops == 0:
 			continue
 		s.turns += 1
 		var men := 0.0
@@ -2248,14 +2274,28 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 		var win_fac: int = parts[r.winner].faction
 		if win_fac >= 0 and CampaignData.economy(faction_kind(win_fac)).get("converts", false):
 			state.factions[win_fac].converts = converts_of(win_fac) + floori(convert_worth(lost[1 - r.winner]) * CampaignData.CONVERT_SHARE)
-	# The raised (phase 8 Part 2): the winner's still-living risen men join its first army as a new regiment of its
-	# faction's `raise_key`; a beaten side's raised are lost with the rest of it.
-	if r.winner >= 0 and r.winner < r.raised.size() and r.raised[r.winner] > 0 and not parts[r.winner].armies.is_empty():
-		var rkey: String = GameData.FACTIONS.get(faction_kind(parts[r.winner].faction), { }).get("raise_key", "")
-		if rkey != "":
-			var ra: Dictionary = state.armies[army_index(parts[r.winner].armies[0])]
-			ra.regiments.append({ key = rkey, men = r.raised[r.winner], id = state.next_regiment })
-			state.next_regiment += 1
+	# The raised (phase 8 Part 2): the winner's still-living risen men fill the partial regiments of its faction's
+	# `raise_key` first, the rest join as new regiments (Regiments.split) while its first army has room (ARMY_LIMIT) and
+	# the faction's `binding` cap holds; with no army (a garrison's sally or defence) they join the town's garrison. A
+	# beaten side's raised are lost with the rest of it, and so are the men over a limit (BUG-21).
+	if r.winner >= 0 and r.winner < r.raised.size() and r.raised[r.winner] > 0:
+		var rfac: int = parts[r.winner].faction
+		var rkey: String = GameData.FACTIONS.get(faction_kind(rfac), { }).get("raise_key", "") if rfac >= 0 else ""
+		var pool: Array = []
+		var limit := -1 # regiments the pool may hold, -1 no limit (a garrison)
+		var has_pool := false
+		if not parts[r.winner].armies.is_empty():
+			pool = state.armies[army_index(parts[r.winner].armies[0])].regiments
+			limit = CampaignData.ARMY_LIMIT
+			has_pool = true
+		elif pb.get("city", -1) >= 0 and (pb.kind == "siege" and r.winner == 1 or pb.get("sally", false) and r.winner == 0):
+			pool = state.cities[pb.city].garrison_regiments
+			has_pool = true
+		if rkey != "" and has_pool:
+			var n: int = r.raised[r.winner]
+			if CampaignData.economy(faction_kind(rfac)).get("binding", false):
+				n = clampi(binding(rfac) - bound(rfac), 0, n)
+			_add_raised(pool, rkey, n, limit)
 	if pb.kind == "siege" and r.gate_hp >= 0.0: # back from the battle size, like the troops
 		var ct: Dictionary = state.cities[pb.city]
 		ct.gate_hp = clampf(
@@ -2318,6 +2358,23 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 		city_taken = taken,
 		loot = loot,
 	}
+
+
+## BUG-21: `n` men of `key` into a regiment list: first the partial regiments of that key up to Regiments.size_of, then new
+## regiments (the fewest, Regiments.split) while the list holds fewer than `limit` (-1 = no limit); the rest are lost.
+func _add_raised(pool: Array, key: String, n: int, limit: int) -> void:
+	var full := Regiments.size_of(key)
+	for reg: Dictionary in pool:
+		if n > 0 and reg.key == key and int(reg.men) < full:
+			var add := mini(n, full - int(reg.men))
+			reg.men = int(reg.men) + add
+			n -= add
+	for part: Dictionary in Regiments.split(key, n):
+		if limit >= 0 and pool.size() >= limit:
+			break
+		part.id = state.next_regiment
+		state.next_regiment += 1
+		pool.append(part)
 
 
 ## Phase D Part 2 Task 4: a won camp's loot. The camp is beaten; its rolled loot goes to the winning army: gold to its
@@ -2421,6 +2478,13 @@ func _award_heroes(parts: Array[Dictionary], winner: int, beaten_men: int, spoil
 		return
 	var hero_army: int = parts[winner].hero_army
 	var w := army_index(hero_army) if hero_army >= 0 else -1
+	if w >= 0 and state.armies[w].regiments.is_empty() and armies.size() > 1:
+		# BUG-39: a winning hero whose army was wiped went home (hero_escape): the spoils go to a winner still standing
+		for id: int in armies:
+			var at := army_index(id)
+			if at >= 0 and not state.armies[at].regiments.is_empty() and not state.armies[at].get("champion", { }).is_empty():
+				w = at
+				break
 	var wrec: Dictionary = state.armies[w].get("champion", { }) if w >= 0 else { }
 	if wrec.is_empty():
 		return # a winner with no hero (a camp, a town's garrison): the gear is lost
@@ -2698,6 +2762,9 @@ func advance() -> Dictionary:
 	while true:
 		if not state.pending_battle.is_empty():
 			return { kind = "battle", battle = state.pending_battle }
+		if not state.march_queue.is_empty(): # a battle stopped the round change: the other armies march on (BUG-05)
+			_continue_marches(false)
+			continue
 		var over := _check_over()
 		if not over.is_empty():
 			return over
@@ -2744,12 +2811,12 @@ func income(faction: int) -> int:
 
 
 ## The computer's income factor (Ruling 11, design 8): 1 for a person's faction and before AI.pressure_turn, then
-## AI.pressure_rate more each turn from that turn on, at most AI.pressure_cap.
+## AI.pressure_rate more each turn from that turn on, at most the difficulty's pressure_cap (AI_LEVELS, PLAY-12).
 func pressure(faction: int) -> float:
 	var ai: Dictionary = CampaignData.AI
 	if faction < 0 or is_human(faction) or state.turn < ai.pressure_turn:
 		return 1.0
-	return minf(1.0 + ai.pressure_rate * (state.turn - ai.pressure_turn + 1), ai.pressure_cap)
+	return minf(1.0 + ai.pressure_rate * (state.turn - ai.pressure_turn + 1), CampaignData.ai_level(state).pressure_cap)
 
 
 ## Troops of a faction: unit key to count, over all its armies and garrisons (heroes are not in the counts), plus the
@@ -2914,11 +2981,11 @@ func armour(faction: int) -> int:
 
 ## What the faction's troops weigh against `support`: each counts its unit's `food` (default 1). 0 for a faction whose
 ## economy has no food rule (the Dead eat bones, not bread: phase 8 Part 2), so nothing ever starves its troops.
-func feed(faction: int, extra := { }) -> float:
+func feed(faction: int, extra := { }, counts := { }) -> float:
 	if not CampaignData.economy(faction_kind(faction)).get("food", true):
 		return 0.0
 	var f := 0.0
-	var all := troops(faction, extra)
+	var all := counts if not counts.is_empty() else troops(faction, extra) # `counts`: troops() already made (OPT-14)
 	for k: String in all:
 		f += all[k] * float(GameData.UNITS[k].get("food", 1.0))
 	return f
@@ -2963,7 +3030,7 @@ func upkeep(faction: int, extra := { }) -> int:
 	var total := 0.0
 	if CampaignData.economy(faction_kind(faction)).get("upkeep", true):
 		var all := troops(faction, extra)
-		var load := feed(faction, extra)
+		var load := feed(faction, extra, all)
 		if load > 0.0:
 			var base := 0.0
 			for k: String in all:
@@ -3067,13 +3134,13 @@ func _new_round() -> void:
 ## An order longer than one turn goes on by itself: every army with a target (or an attack order) marches on until a
 ## battle is pending. An attack order follows its foe while it is in sight, marches to the last cell it was seen on and
 ## clears once out of sight, and clears at once when the foe is gone.
-func _continue_marches() -> void:
-	for id: int in state.armies.map(
-		func(a: Dictionary) -> int:
-			return a.id,
-	):
+func _continue_marches(fresh := true) -> void:
+	if fresh:
+		state.march_queue.assign(state.armies.map(func(a: Dictionary) -> int: return a.id))
+	while not state.march_queue.is_empty():
 		if not state.pending_battle.is_empty():
-			return
+			return # the rest of the queue waits: advance() resumes it when the battle is resolved (BUG-05)
+		var id: int = state.march_queue.pop_front()
 		var i := army_index(id)
 		if i < 0:
 			continue
@@ -3108,8 +3175,8 @@ func _rally_node(faction: int) -> int:
 
 
 ## Marks factions without a city dead (their armies go) -- but a horde lives while any of its armies stands, town or none
-## (phase 8 Part 3) -- then looks for a loss (a human faction's home city is held by another, or a horde's last army is
-## gone) or a win (the last faction alive). Returns { kind = "over", winner } or { }.
+## (phase 8 Part 3) -- then looks for a loss (a human faction is out: no town left, or a horde's last army is gone; its
+## home town alone does not count) or a win (the last faction alive). Returns { kind = "over", winner } or { }.
 func _check_over() -> Dictionary:
 	var owned := { }
 	for c: Dictionary in state.cities:
@@ -3129,14 +3196,8 @@ func _check_over() -> Dictionary:
 		var f: Dictionary = state.factions[i]
 		if f.controller != "human":
 			continue
-		var home := state.city_at(int(f.home))
-		if home < 0: # a horde has no home town: it is out when its last army is
-			if not f.alive:
-				return { kind = "over", winner = _strongest() }
-			continue
-		var holder: int = state.cities[home].owner
-		if holder != i:
-			return { kind = "over", winner = holder }
+		if not f.alive: # owner rule (BUG-03): out only with no town left (a horde: no army), a lost home alone is not the end
+			return { kind = "over", winner = _strongest() }
 	for i in state.factions.size():
 		if not state.factions[i].alive:
 			continue

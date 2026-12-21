@@ -148,19 +148,21 @@ static func pages(kind := "") -> Array[String]:
 	if CampaignData.economy(kind).get("bones", false): # a faction that pays no upkeep plays by its own rule (phase 8 Part 2)
 		rule = _bones_rule(kind)
 	t += rule + "\n"
-	t += "Waiting is not safe: from turn %d every computer faction's income grows by %d %% a turn, up to %d times what it was.\n" % [
+	t += "Waiting is not safe: from turn %d computer income grows %d %% a turn, up to %s times on Hard, %s on Normal.\n" % [
 		CampaignData.AI.pressure_turn,
 		roundi(CampaignData.AI.pressure_rate * 100),
-		roundi(CampaignData.AI.pressure_cap),
+		("%.1f" % CampaignData.ai_level("hard").pressure_cap).trim_suffix(".0"),
+		("%.1f" % CampaignData.ai_level("normal").pressure_cap).trim_suffix(".0"),
 	]
 	for key: String in CampaignData.buildings_of(kind):
 		var b: Dictionary = CampaignData.buildings_of(kind)[key]
 		if b.has("armour"):
 			var levels: Array = b.armour.slice(1)
-			t += "A %s adds %s armour at its levels to every troop and the Captain of its faction in battle (the faction's best counts); each point takes %d %% off a hit.\n" % [
+			t += "A %s adds %s armour at its levels to every troop and the Captain of its faction in battle (the faction's best counts); each point takes %d %% off a hit (a hit always keeps %d %%).\n" % [
 				b.name,
 				" / ".join(levels.map(str)),
 				roundi(GameData.ARMOUR_STEP * 100.0),
+				roundi(GameData.ARMOUR_MIN_FACTOR * 100.0),
 			]
 	var town := t
 	t = "THE GARRISON\n"

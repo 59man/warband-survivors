@@ -14,6 +14,12 @@ func _init() -> void:
 		DirAccess.remove_absolute(TMP.path_join(f))
 
 
+func test_a_slot_must_be_a_plain_file_name() -> void:
+	var c := Campaign.create(1)
+	T.eq(SaveGame.save(c.state, "../escape", DIR), ERR_INVALID_PARAMETER, "a path is refused")
+	T.eq(SaveGame.save(c.state, "", DIR), ERR_INVALID_PARAMETER, "an empty slot is refused")
+
+
 func test_v10_and_v11_have_save_files() -> void:
 	T.ok(FileAccess.file_exists(DIR.path_join("v10.save")), "version 10 has a save file")
 	T.ok(FileAccess.file_exists(DIR.path_join("v11.save")), "version 11 has a save file")
@@ -72,7 +78,7 @@ func test_v9_fixture_is_refused() -> void:
 	T.eq(got.error, "old_version", "version 9 is refused")
 	T.eq(
 		SaveGame.message(got.error),
-		"This save is from before the new map and cannot be loaded.",
+		"This save is from an older version of the game and cannot be loaded.",
 		"version 9's plain message",
 	)
 
@@ -90,6 +96,6 @@ func test_v1_to_v9_are_refused() -> void:
 		T.eq(got.error, "old_version", "version %d is refused" % v)
 		T.eq(
 			SaveGame.message(got.error),
-			"This save is from before the new map and cannot be loaded.",
+			"This save is from an older version of the game and cannot be loaded.",
 			"version %d's plain message" % v,
 		)

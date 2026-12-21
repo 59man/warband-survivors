@@ -112,7 +112,7 @@ func test_attackers_go_for_the_gate() -> void:
 			# the archers hold at 0.8 x their reach (75 m since phase 4 Task 3) from the gate, plus their ranks' depth
 			var close: float = SideAI.RANGE_FRACTION * GameData.UNITS.archer.reach + 12.0
 			for u in s.units:
-				if u.side == 0 and not u.dead:
+				if u.side == 0 and not u.dead and u.cls != "cav": # PLAY-01: riders wait past tower reach while the gate stands
 					n += 1
 					near += 1 if u.pos.distance_to(s.gate.pos) < close else 0
 			T.ok(near >= n * 0.9, "attackers at the gate: %d of %d" % [near, n])
@@ -508,3 +508,26 @@ func test_blocked_shooters_do_not_stall_a_siege() -> void:
 	run_until(s, s.over, steps)
 	T.ok(s.over(), "the siege ended at %.0f s" % s.time)
 	T.ok(s.winner() != -1 or s.time >= GameData.SIEGE_TIME_LIMIT, "winner %d" % s.winner())
+
+
+## Audit BUG-40: an engine alone in the keep zone does not take the keep, and a routed man neither holds nor takes it.
+func test_an_unescorted_engine_does_not_take_the_keep() -> void:
+	var s := custom({ spearman = 6 }, { swarm = 1 }, Vector2(0, 0), Vector2(-30, 25))
+	var ram := s.spawn("ram", 0, s.keep.pos)
+	for u in s.units:
+		if u.side == 0 and u != ram:
+			u.dead = true
+	for i in 400:
+		s.step()
+	T.eq(s.keep_hold, 0.0, "the clock never runs for an engine")
+	T.ok(s.keep_taken_by < 0, "not taken")
+
+
+func test_a_routed_defender_does_not_contest_the_keep() -> void:
+	var s := custom({ spearman = 6 }, { swarm = 1 }, Vector2(0, 0), Vector2(1, 1))
+	s.deploy_line(1, [6] as Array[int], s.keep.pos, s.keep.pos)
+	s.units[6].hp = 1.0e9
+	s.units[6].routed = true
+	for i in 400:
+		s.step()
+	T.ok(s.keep_taken_by == 0 or s.over() or s.keep_hold > 0.0, "a routed defender holds nothing")

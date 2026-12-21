@@ -88,6 +88,8 @@ static func ensure() -> void:
 	_act("show_range", [KEY_SPACE]) # held: draws the ranges on the ground; keyboard only until phase 11
 	_act("mode", [KEY_TAB], [JOY_BUTTON_RIGHT_STICK])
 	_act("pause", [KEY_ESCAPE], [JOY_BUTTON_START])
+	_act("tactical_pause", [KEY_P]) # freezes the battle clock; orders, selection and the camera still work. Keyboard and mouse only until phase 11
+	_act("fast", [KEY_T]) # toggles 2x speed; keyboard only until phase 11
 	_act("leave", [], [JOY_BUTTON_B]) # no key: Enter never goes back (owner, 2026-11-15); on the keyboard Esc leaves the result panel and the Leave button of the pause panel takes Enter / A when focused. Not pad A: A is the war cry
 	# help pages, only read while paused (Tab is the mode switch and LB / RB the orders otherwise); Shift+Tab also
 	# matches help_next in Battle, which checks the shift itself

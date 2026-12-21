@@ -25,6 +25,8 @@ func _initialize() -> void:
 	root.add_child(m)
 	for i in 3:
 		await process_frame
+	if scene == "options" and opt.get("tab", "") != "":
+		m.show_tab(opt.tab)
 	if scene == "army_builder":
 		_set_up_builder(m, opt)
 	if scene == "quick_battle":

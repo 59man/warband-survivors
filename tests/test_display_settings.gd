@@ -61,6 +61,7 @@ func test_round_trip() -> void:
 	Settings.vsync = false
 	Settings.tips = false
 	Settings.hover_names = false
+	Settings.multimesh_units = true
 	Settings.seen_tips = PackedStringArray(["a", "b"])
 	Settings.save_settings(PATH)
 	Settings.reset_display()
@@ -76,6 +77,7 @@ func test_round_trip() -> void:
 	T.ok(not Settings.vsync, "v-sync")
 	T.ok(not Settings.tips, "tips")
 	T.ok(not Settings.hover_names, "hover names")
+	T.ok(Settings.multimesh_units, "batch drawing")
 	T.eq(Settings.seen_tips, PackedStringArray(["a", "b"]), "seen tips")
 	Settings.battle_size = GameData.BATTLE_SIZE_DEFAULT
 
@@ -187,3 +189,45 @@ func test_back_closes_without_applying() -> void:
 	o.close()
 	T.eq(n[0], 1, "closed once")
 	T.ok(Settings.tips, "nothing applied")
+
+
+func test_sound_tab_volumes_persist_and_move_the_buses() -> void:
+	DirAccess.remove_absolute(PATH)
+	Settings.reset_display()
+	var o := _options()
+	var master := o.control("master") as HSlider
+	var music := o.control("music") as HSlider
+	T.ok(not (o._pages["Sound"] as Control).visible, "Display is shown first")
+	o.show_tab("Sound")
+	T.ok((o._pages["Sound"] as Control).visible and not (o._pages["Display"] as Control).visible, "the Sound tab shows its rows")
+	master.value = 0.5
+	music.value = 0.0
+	T.near(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Master")), linear_to_db(0.5), 0.01, "master gain moves at once")
+	T.ok(AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")), "zero mutes the music")
+	o.apply()
+	var cf := ConfigFile.new()
+	cf.load(PATH)
+	T.near(float(cf.get_value("audio", "master", -1.0)), 0.5, 0.001, "master saved")
+	T.near(float(cf.get_value("audio", "music", -1.0)), 0.0, 0.001, "music saved")
+	Settings.reset_display()
+	Settings.load_settings(PATH)
+	T.near(Settings.master_vol, 0.5, 0.001, "master loaded again")
+	# a volume moved but not applied goes back when the screen closes
+	master.value = 0.9
+	o.close()
+	T.near(Settings.master_vol, 0.5, 0.001, "Back puts the applied volume back")
+	Settings.reset_display()
+	Settings.apply_audio()
+
+
+func test_revert_button_and_battle_size_revert() -> void:
+	DirAccess.remove_absolute(PATH)
+	Settings.reset_display()
+	var o := _options()
+	T.eq((o._revert as Button).text, "Revert", "the two buttons are told apart")
+	var before := Settings.battle_size
+	var d := Settings.display_values()
+	T.ok(d.has("battle_size"), "the snapshot holds the battle size")
+	Settings.battle_size = 0.5
+	Settings.set_display_values(d)
+	T.near(Settings.battle_size, before, 0.001, "revert brings the battle size back")

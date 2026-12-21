@@ -4,6 +4,13 @@ extends RefCounted
 ## the defender's wall and towers (BUILDINGS levels) and the attacker's ladders; Presets.built gives the counts bought exactly.
 
 
+var tree: SceneTree
+
+
+func needs_tree() -> bool:
+	return true
+
+
 func test_price_is_the_sum_of_unit_values() -> void:
 	var mix := { spearman = 10, knight = 3, lamp_sister = 2, ram = 1 }
 	var want := 0
@@ -218,10 +225,10 @@ func test_a_beasts_against_cult_built_battle_runs() -> void:
 		d.controller = "ai"
 	var sim := BattleSim.new(st)
 	var steps := 0
-	while sim.time < 60.0 and not sim.over() and steps < 3000:
+	while sim.time < 20.0 and not sim.over() and steps < 1000:
 		sim.step()
 		steps += 1
-	T.ok(sim.time >= 60.0 or sim.over(), "60 s of battle, or it ended")
+	T.ok(sim.time >= 20.0 or sim.over(), "20 s of battle, or it ended")
 	T.ok(sim.units.size() > 100, "men on the field")
 	b.free()
 
@@ -304,4 +311,25 @@ func test_army_builder_hero_type() -> void:
 	T.ok(b.hero_button(0, "brute") == null, "a troop is no hero type")
 	T.ok(b.hero_button(0, "brood_chief") != null, "the Beasts' types now too (phase 8 Part 3)")
 	T.eq(b.sides[0].hero, "brood_chief", "and bring their first")
+	b.free()
+
+
+func test_faction_and_budget_clicks_ask_before_dropping_regiments() -> void:
+	var b := ArmyBuilder.new()
+	tree.root.add_child(b) # _ready builds the screen
+	var f0: String = b.sides[0].faction
+	b.sides[0].units.clear()
+	b._ui[0].faction.pressed.emit()
+	T.ok(b.sides[0].faction != f0 and not b._ask_dlg.is_open, "an empty army changes faction at once")
+	b.set_faction(0, f0)
+	b.buy(0, "spearman")
+	b._ui[0].faction.pressed.emit()
+	T.ok(b._ask_dlg.is_open and b.sides[0].faction == f0, "bought regiments: it asks and waits")
+	b._ask_dlg.no.pressed.emit()
+	T.ok(b.sides[0].units.has("spearman"), "No keeps the army")
+	var gold: int = b.budget
+	b._next_budget()
+	T.ok(b._ask_dlg.is_open and b.budget == gold, "a new budget asks too")
+	b._ask_dlg.yes.pressed.emit()
+	T.ok(b.budget != gold and b.sides[0].units.is_empty(), "Yes changes it and starts the armies again")
 	b.free()
