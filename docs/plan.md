@@ -277,7 +277,7 @@ heavy art arrives here (owner asked 2026-11-14).
 
 ## Phase 5. Research
 
-**Deferred (owner 2026-11-27): dropped for now; not planned or built until he brings it back.**
+**Deferred (owner 2026-11-27): dropped for now; not planned or built until he brings it back.** Owner 2026-12-21: "we will probably not even try" the Deck; no frame-rate target for it.
 
 **Goal:** a campaign has a direction you choose.
 
@@ -294,13 +294,13 @@ not deep enough yet for a proper research tree. Until then troops and upgrades u
 
 ## Phase 11. Steam Deck
 
-**Deferred (owner 2026-11-27): dropped for now; not planned or built until he brings it back.** The rule that new features
+**Deferred (owner 2026-11-27): dropped for now; not planned or built until he brings it back.** Owner 2026-12-21: "we will probably not even try" the Deck; no frame-rate target for it. The rule that new features
 get no gamepad path still holds (keep the existing pad bindings working).
 
 **Goal:** it plays well on the Deck.
 
 **Work:** export templates and a native Linux build; installing it on the Deck; gamepad polish on every screen;
-text size; frame rate at 400 units and whatever tuning that needs; battery and heat sanity.
+text size; battery and heat sanity (no frame-rate target, owner 2026-12-21).
 
 **Exit test:** the owner plays a full evening on the Deck without touching a keyboard.
 
@@ -317,7 +317,7 @@ Local multiplayer, diplomacy, trade, flying units. See design section 18.
 
 | Risk | What is done about it |
 |---|---|
-| Frame rate on the desktop or the Deck | Desktop measured in phase 0 before anything was built on a drawing approach, re-measured when unit counts or model detail rise; the Deck is measured in phase 11, last (owner, 2026-11-14) |
+| Frame rate on the desktop | Desktop measured in phase 0 before anything was built on a drawing approach, re-measured when unit counts or model detail rise; no Deck frame-rate target (owner, 2026-12-21) |
 | The whole thing is too big to finish | Every phase ends playable. Stopping after any phase leaves a game, not a half-built engine |
 | City, map and siege turn out not to be fun together | Phase 1 exists to find this out for the price of a few sessions |
 | Three more factions triple the content work | Factions are data on shared rules; phase 8 can stop after any faction |

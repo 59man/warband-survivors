@@ -1,6 +1,6 @@
 # Warband Survivors
 
-Single-player game made for its owner to play, on a CachyOS desktop (dedicated AMD Radeon RX 9060 XT 16 GB since 2026-12-21; no integrated-GPU limits any more) and a Steam Deck. The Deck is the performance floor.
+Single-player game made for its owner to play, on a CachyOS desktop (dedicated AMD Radeon RX 9060 XT 16 GB since 2026-12-21; no integrated-GPU limits any more) and a Steam Deck. No frame-rate limit for the Deck either (owner, 2026-12-21): the desktop is the only performance target.
 Godot 4.7, GDScript, no addons.
 
 **Start here, in this order:** `docs/owner/user_task.md` (the owner's open tasks; read his comments there and act on them; finished ones move to `docs/owner/user_task_finished.md`), `tasks/todo.md` (handoff and next action), `docs/plan.md` (12 phases, status table,
@@ -221,7 +221,8 @@ Agents stalled for hours on 2026-11-20 and 2026-11-22 waiting for test runs that
   Never write "player" and "enemy" as two different kinds of thing in new code: a faction is controlled by a person
   or by the computer as a setting, and the computer must be able to play every faction. Local multiplayer may come
   later, so never assume exactly one human. See `docs/design.md` sections 9 and 18.
-- A Steam Deck must be able to play it in the end: text must be readable at 1280x800. Gamepad support for new
+- Steam Deck: the owner will probably never port to it (2026-12-21); phase 11 stays deferred, no Deck performance
+  target. Until he decides for good, keep text readable at 1280x800. Gamepad support for new
   features is deferred to phase 11 (owner, 2026-11-16): build them for mouse and keyboard only, keep the existing pad
   bindings working, and list each mouse-only control under "Gamepad deferred to phase 11" in `docs/decisions.md`.
   Testing on the Deck itself is the last phase (owner, 2026-11-14).

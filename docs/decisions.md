@@ -1266,6 +1266,6 @@ Owner asked for every item of the outside audit (`docs/plans/audit-2026-12-20.tx
 ## Desktop GPU (2026-12-21)
 
 The owner's desktop now has a dedicated AMD Radeon RX 9060 XT 16 GB (Mesa radeonsi / RADV). The "integrated GPU only"
-limit is gone from the docs. The Steam Deck is the performance floor: effects, shadows and unit counts are still judged
-against it. Earlier frame-rate numbers in this file were measured on the old integrated GPU (Radeon 610M) and stay as
+limit is gone from the docs. The owner also dropped the Steam Deck frame-rate bar the same day: the desktop is the only
+performance target. He will probably not port to the Deck at all (phase 11 stays deferred). Earlier frame-rate numbers in this file were measured on the old integrated GPU (Radeon 610M) and stay as
 history; re-measure with `tools/perf_game.sh` when a number matters.
