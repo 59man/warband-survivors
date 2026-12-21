@@ -365,7 +365,27 @@ static func _field(sim: BattleSim, side: int) -> void:
 	var axis: Vector2 = plan.axis
 	var rear: Vector2 = plan.anchor - axis * (depth + GameData.AI_RANGED_BEHIND)
 	if stance == "engage":
-		_aim(sim, side, inf, LINE)
+		var committed: Array[int] = inf
+		var kept: Array[int] = []
+		if not plan.get("reserve_out", false):
+			kept = _reserve_ids(sim, inf, reserve_share)
+		if not kept.is_empty(): # BUG-38: a hard reserve joins when half the line is in contact or after AI_RESERVE_WAIT, not at once
+			var touching := 0
+			committed = [] as Array[int]
+			for id in inf:
+				if id in kept:
+					continue
+				committed.append(id)
+				var t := sim.units[id].target
+				if t != null and not t.dead:
+					var gap: float = sim.units[id].pos.distance_to(t.pos) - sim.units[id].radius - t.radius
+					touching += 1 if gap <= GameData.AI_ENGAGED_GAP else 0
+			if touching * 2 >= committed.size() or sim.time - plan.since >= GameData.AI_RESERVE_WAIT:
+				plan.reserve_out = true
+				committed = inf
+			else:
+				_hold_ids(sim, side, kept, plan.anchor - axis * (depth + GameData.AI_RANGED_BEHIND + GameData.AI_RESERVE_BEHIND), axis)
+		_aim(sim, side, committed, LINE)
 		_flank(sim, side, plan, inf, shape)
 		if not inf.is_empty(): # the ranged keep pace, behind the foremost of the infantry
 			var front := plan.anchor as Vector2
@@ -773,9 +793,7 @@ static func _flank(
 	shape: String,
 	rest := Vector2.INF,
 ) -> void:
-	var cav := sim.place_ids(side, "flank")
-	if rest == Vector2.INF:
-		cav = _skirmish(sim, side, cav)
+	var cav := _skirmish(sim, side, sim.place_ids(side, "flank")) # BUG-38: on a river map too
 	if cav.is_empty():
 		return
 	if not plan.flank:
@@ -967,9 +985,13 @@ static func _foe_on_bank(sim: BattleSim, side: int, b: int) -> bool:
 ## crossings are wide (the crossings are sorted by y), so each crossing gets the troops that stand nearest it. A forcing side
 ## shares it as _force_posts says.
 static func _posts(sim: BattleSim, plan: Dictionary, b: int, inf: Array[int]) -> Array:
+	var force: bool = plan.stance == "force"
+	if not plan.posts.is_empty() and force != plan.get("posts_force", false):
+		plan.posts.clear() # BUG-38: the stance went hold -> force, the shares are made again (AI_FORD_SHARE)
 	if not plan.posts.is_empty() or inf.is_empty():
 		return plan.posts
-	if plan.stance == "force":
+	plan.posts_force = force
+	if force:
 		return _force_posts(sim, plan, b, inf)
 	var total := 0.0
 	for c: Dictionary in sim.crossings:

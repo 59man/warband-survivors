@@ -39,16 +39,17 @@ static func assign(sim: BattleSim, side: SimSide) -> void:
 				sim.halt_units(side.index, _members(sim, side.index, b))
 	var by := { } # band id to its living men, in id order
 	var columns := { } # ladder to the men waiting in its column
-	for u in sim.units:
-		if u.side != side.index or u.dead or u.band == -1:
-			continue
-		if not by.has(u.band):
-			by[u.band] = []
-		by[u.band].append(u)
-		if u.column >= 0 and not u.routed and sim._wall[u.id] == 0:
-			if not columns.has(u.column):
-				columns[u.column] = []
-			columns[u.column].append(u)
+	for bid: int in side.bands: # OPT-07: the band's own men list, not every unit of the battle
+		for u: SimUnit in side.bands[bid].men:
+			if u.dead:
+				continue
+			if not by.has(bid):
+				by[bid] = []
+			by[bid].append(u)
+			if u.column >= 0 and not u.routed and sim._wall[u.id] == 0:
+				if not columns.has(u.column):
+					columns[u.column] = []
+				columns[u.column].append(u)
 	var follow: Array[int] = []
 	var men := { }
 	for b: int in side.bands:
@@ -487,8 +488,8 @@ static func _keep_inside(sim: BattleSim, list: Array, c: Vector2) -> void:
 ## Living units of `side` in band `b`, in id order.
 static func _members(sim: BattleSim, side: int, b: int) -> Array[int]:
 	var out: Array[int] = []
-	for u in sim.units:
-		if u.side == side and not u.dead and u.band == b:
+	for u: SimUnit in sim.sides[side].bands[b].men:
+		if not u.dead:
 			out.append(u.id)
 	return out
 

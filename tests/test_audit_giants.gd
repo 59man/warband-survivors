@@ -45,9 +45,9 @@ func test_a_hungry_sides_late_spawns_deal_hungry_dmg() -> void:
 	var late := s.spawn("rock_thrower", 1, Vector2(300, 100))
 	var data: Dictionary = GameData.UNITS.rock_thrower
 	T.near(late.dmg, GameData.dmg_of(data) * GameData.HUNGRY_DMG, 0.0001, "late spawn dmg")
-	T.near(late.splash.dmg, float(data.splash.dmg) * GameData.HUNGRY_DMG, 0.0001, "splash dmg")
+	T.near(late.splash.dmg, GameData.dmg_of(data.splash) * GameData.HUNGRY_DMG, 0.0001, "splash dmg")
 	T.near(float(data.splash.dmg), float(GameData.UNITS.rock_thrower.splash.dmg), 0.0, "the data block is untouched")
 	var fresh := s.spawn("rock_thrower", 0, Vector2(100, 100))
-	T.near(fresh.splash.dmg, float(data.splash.dmg), 0.0001, "the other side's is full")
+	T.near(fresh.splash.dmg, GameData.dmg_of(data.splash), 0.0001, "the other side's is full")
 	var archer := s.spawn("archer", 1, Vector2(300, 120))
 	T.near(archer.melee_dmg, GameData.dmg_of(GameData.UNITS.archer, "melee_dmg") * GameData.HUNGRY_DMG, 0.0001, "melee dmg")

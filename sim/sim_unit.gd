@@ -133,6 +133,9 @@ static func from_data(key: String, side: int, pos: Vector2, id: int) -> SimUnit:
 	u.gate_mult = d.get("gate_mult", 1.0)
 	u.ranged_in = d.get("ranged_in", 1.0)
 	u.splash = d.get("splash", { })
+	if not u.splash.is_empty():
+		u.splash = u.splash.duplicate() # BUG-37: its dmg in battle numbers, like `dmg`
+		u.splash.dmg = GameData.dmg_of(u.splash)
 	u.armour = d.get("armour", 0)
 	u.pierce = d.get("pierce", 0)
 	u.slot = pos

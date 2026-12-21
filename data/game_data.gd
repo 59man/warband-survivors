@@ -1046,7 +1046,7 @@ const UNITS := {
 		hp = 220.0,
 		dmg = 5000.0, # on a structure only: breaks a level 1 wall section in about a Mangonel's 120 to 240 s (tests/test_rock_thrower.gd)
 		reach = 120.0, # like the Mangonel, beyond a tower's: it never shoots troops
-		splash = { radius = 6.0, dmg = 180.0 }, # the boulder's burst: men of either side within 6 m of where it lands
+		splash = { radius = 6.0, dmg = 900.0 }, # the boulder's burst: men of either side within 6 m of where it lands; dmg is a data number like `dmg` (TROOP_DMG_SCALE makes 180 in battle: BUG-37), no armour (a boulder, like a spell)
 		attack_time = 8.0,
 		speed = 3.0,
 		armour = 1,
@@ -2913,6 +2913,7 @@ const AI_RANGED_BEHIND := 6.0 # metres the ranged group stands behind the infant
 const AI_MAGE_BEHIND := 4.0 # metres mages stand behind the ranged (CLASSES.mage.behind)
 const AI_SIEGE_BEHIND := 12.0 # metres engines stand behind the ranged (CLASSES.siege.behind)
 const AI_WING_BEHIND := 10.0 # metres the cavalry's two wings stand behind the line's front when no wing point is free
+const AI_RESERVE_WAIT := 20.0 # s a hard side's reserve holds back in engage unless half its line is in contact sooner (BUG-38)
 const AI_RESERVE_BEHIND := 25.0 # metres a hard side's reserve bands hold behind the line (SideAI._field, AI_LEVELS.reserve)
 const AI_ADVANCE_STEP := 8.0 # metres the infantry's anchor moves towards the foe each second while advancing
 const AI_CHARGE_RANGE := 30.0 # an advancing side's infantry charge once its nearest foe is this close (the run-up)
