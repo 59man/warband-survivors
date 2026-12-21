@@ -207,7 +207,7 @@ func to_dict() -> Dictionary:
 	return d
 
 
-## Missing keys keep their defaults; so do army fields added since CampaignData.SAVE_OLDEST. A state from before
+## Missing keys keep their defaults; so do army fields added since CampaignData.SAVE_OLDEST (SaveGame itself loads from SAVE_LOADABLE only). A state from before
 ## regiments (save version 6 and older) is converted first (migrate_regiments, in `d` itself).
 static func from_dict(d: Dictionary) -> CampaignState:
 	migrate_regiments(d)

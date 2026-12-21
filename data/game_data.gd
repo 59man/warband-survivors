@@ -1920,6 +1920,10 @@ const LADDER_CLIMBERS := 2
 ## straight out from the foot, one man every LADDER_QUEUE_GAP metres, the first at the foot.
 const LADDER_QUEUE_GAP := 1.2
 const WALL_FIGHT_R := 10.0
+## A besieger on the wall-top looks this far for a wall-top foe before it goes down the stairs (PLAY-02); a defender keeps WALL_FIGHT_R round its post.
+const WALL_SEEK_R := 25.0
+## Seconds a besieger waits at the top of a stair door that foes hold on the ground before it goes down anyway (PLAY-02).
+const STAIR_BLOCK_WAIT := 8.0
 const LADDER_GUARDS := { inf = 4 }
 ## Stair doors (CityLayouts.stair_spots), on the town side of the wall: a unit within STAIR_R of a door's spot (on the
 ## ground) or of its top (on the wall-top) takes the stairs for STAIR_TIME seconds, up or down, unless a foe stands on the
@@ -1938,6 +1942,9 @@ static var STAIR_GROUPS := _classes_with("walls", ["hero"])
 ## its start; a siege attacker stays this far west of the wall line.
 const DEPLOY_DEPTH := 60.0
 const DEPLOY_WALL_GAP := 20.0
+
+const AI_MAGE_BEHIND := 4.0 # metres mages stand behind the ranged (CLASSES.mage.behind)
+const AI_SIEGE_BEHIND := 12.0 # metres engines stand behind the ranged (CLASSES.siege.behind)
 
 ## Troop classes (phase 7 Ruling 3): every troop's `cls` is a key here (the hero's "hero" and the structures' are not).
 ## The groups that take orders are the classes; the hero belongs to none. name: the group's name. place: where the
@@ -2005,6 +2012,7 @@ const RANK_SLACK_MAX := 4.0 # m a man may fall behind his slot before the anchor
 const SLOT_SLACK := 0.6 # m beyond his reach a man in ranks may strike from his slot
 const SECOND_RANK_REACH := 2.0 # reach at which rank 2 strikes too (spears, pikes, halberds; phase E Task 3: 2.2 left the spearman, reach 2.0, out)
 const CONTACT_GAP := 1.2 # m an attacking band's goal stops short of the foe's front
+const CAV_CONTACT_GAP := 2.0 # PLAY-08: the same for riders, wider so the rear ranks have room to reach full speed before the front rank stops
 const IMPACT_DMG := 2.0 # extra damage of a full-speed charge blow, times dmg x class impact
 const IMPACT_MIN := 1.5 # m/s below which a blow has no impact
 const WALK_MULT := 0.6 # a walking band marches at its slowest man's speed x this; a running one (bands[b].run) at full speed
@@ -2930,8 +2938,6 @@ const AI_HOLDER_STALL := 120.0 # the same for a strong holder at a river: it wai
 ## the battle pace a trickle of arrows kills a man every half minute and would keep two waiting sides waiting for ever).
 const AI_STALL_SHARE := 0.03
 const AI_RANGED_BEHIND := 6.0 # metres the ranged group stands behind the infantry's rear rank
-const AI_MAGE_BEHIND := 4.0 # metres mages stand behind the ranged (CLASSES.mage.behind)
-const AI_SIEGE_BEHIND := 12.0 # metres engines stand behind the ranged (CLASSES.siege.behind)
 const AI_WING_BEHIND := 10.0 # metres the cavalry's two wings stand behind the line's front when no wing point is free
 const AI_RESERVE_WAIT := 20.0 # s a hard side's reserve holds back in engage unless half its line is in contact sooner (BUG-38)
 const AI_RESERVE_BEHIND := 25.0 # metres a hard side's reserve bands hold behind the line (SideAI._field, AI_LEVELS.reserve)

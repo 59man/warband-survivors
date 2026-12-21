@@ -208,7 +208,8 @@ func update(d: Dictionary) -> void:
 	_put(_sel_text, str(d.selected))
 	_put(_mode, d.mode)
 	_mode.visible = d.mode != ""
-	_put(_fps, "FPS %d" % d.fps)
+	_fps.visible = Settings.show_fps
+	_put(_fps, "FPS %d" % d.fps if Settings.show_fps else "")
 	_put(_siege, d.siege)
 	_siege.visible = d.siege != ""
 

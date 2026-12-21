@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 for ((t = 0; t < limit; t += 5)); do
 	last=$(tail -n 1 "$log" 2>/dev/null)
 	if [[ $last == exit=* ]]; then
-		grep -E "^(TESTS|BATTLE|CAMPAIGN) |FAIL|SCRIPT ERROR" "$log" | head -30
+		grep -E "^(TESTS|BATTLE|CAMPAIGN) |FAIL|SCRIPT ERROR|^ERROR:|leaked|resources still in use" "$log" | head -30
 		echo "$last"
 		exit "${last#exit=}"
 	fi

@@ -15,13 +15,15 @@ extends RefCounted
 ## Phase E Task 4 (charge impact by speed) moved mirror on purpose; it was 139101345.
 ## Audit PLAY-07 (arrow ammunition, shots spoiled by allies round the target, riding away) moved skirmish, last_stand, mirror and defence on purpose;
 ## they were skirmish 1503574147, last_stand 424132138, mirror 3755329911, defence 2870118630.
+## Audit task 8 (PLAY-08 riders stop wider, PLAY-09/10/11 reinforcements, deploy line, routed men) moved last_stand, mirror and
+## defence again on purpose (merged after PLAY-07); they were last_stand 1486526955, mirror 3261893378, defence 3528188392.
 const HASHES := {
 	skirmish = 1888619441,
-	last_stand = 1486526955,
-	mirror = 3261893378,
+	last_stand = 3098834130,
+	mirror = 2243775386,
 	field = 3612095543,
 	siege = 3782221037,
-	defence = 3528188392,
+	defence = 2846690696,
 	crossing = 2844477419,
 }
 

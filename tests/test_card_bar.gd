@@ -243,3 +243,21 @@ func bars_in(root: Node, out: Array = []) -> Array:
 			out.append(ch)
 		bars_in(ch, out)
 	return out
+
+
+## PLAY-18: a card says what its regiment was told: the order, a formation other than the line, a run.
+func test_cards_carry_order_marks() -> void:
+	var b := start()
+	b._slow_tick()
+	for c: Dictionary in b.hud.cards():
+		T.ok(c.marks.size() >= 1 and c.marks[0] in ["hold", "follow", "charge"], "the first mark is the order")
+	var band := -1
+	for c: Dictionary in b.hud.cards():
+		band = c.band
+		break
+	b.sim.sides[b.human].bands[band].shape = "wedge"
+	var found := false
+	for c: Dictionary in b.hud.cards():
+		if c.band == band:
+			found = "shape_wedge" in c.marks
+	T.ok(found, "a wedge shows its formation mark")

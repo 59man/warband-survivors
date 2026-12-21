@@ -11,6 +11,7 @@ const ROTATE_SPEED := 1.5 # rad per unit of rotate_by
 const ZOOM_SPEED := 1.0 # m per unit of zoom_by
 const FOLLOW_RATE := 6.0
 const EDGE_EPS := 0.001
+const SHAKE_DECAY := 0.7 # metres of shake lost per second
 
 var camera := Camera3D.new()
 var pitch_deg := 55.0
@@ -39,10 +40,25 @@ var distance := 40.0:
 		_apply()
 
 
+var _shake := 0.0 # metres of shake left
+
+
 func _ready() -> void:
 	add_child(camera)
 	camera.current = true
 	_apply()
+
+
+## A short jolt of the picture, `metres` at first and fading out (PLAY-18: a gate, tower or wall breaking). It moves the lens
+## sideways, never the focus, so panning and picking stay exact.
+func shake(metres: float) -> void:
+	_shake = maxf(_shake, metres)
+
+
+func _process(dt: float) -> void:
+	_shake = move_toward(_shake, 0.0, dt * SHAKE_DECAY)
+	camera.h_offset = randf_range(-1.0, 1.0) * _shake
+	camera.v_offset = randf_range(-1.0, 1.0) * _shake
 
 
 func _apply() -> void:

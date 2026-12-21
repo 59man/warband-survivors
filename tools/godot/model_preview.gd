@@ -3,18 +3,16 @@ extends Node3D
 # surface overridden (front row: player units dark red, enemies deep blue). Prints facts per model.
 # Run off-screen: xvfb-run -a -s "-screen 0 1280x800x24" godot --path . res://tools/godot/model_preview.tscn -- --out=/tmp/x.png
 
-const KEYS := [
-	"recruit",
-	"spearman",
-	"hunter",
-	"archer",
-	"hero",
-	"squire",
-	"rider",
-	"swarm",
-	"charger",
-	"shooter",
-]
+## QA-07: every unit of GameData.UNITS that has a model file, the structures (tower, gate, ...) left out.
+static func _keys() -> Array[String]:
+	var out: Array[String] = []
+	for key: String in GameData.UNITS:
+		if GameData.UNITS[key].cls != "structure" and ResourceLoader.exists("res://assets/models/%s.glb" % key):
+			out.append(key)
+	return out
+
+
+var KEYS: Array[String] = _keys()
 const ENEMIES := ["swarm", "charger", "shooter"]
 const SPACING := 2.8
 

@@ -892,6 +892,8 @@ func test_a_fast_second_click_cannot_hit_build() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[0].buildings.keep = 2
 	var s := _screen(c)
+	var now := [1000] # QA-05: the dialog's own clock is a fake, so no wall-clock wait and no stall can flip the guard
+	s._confirm.clock = func() -> int: return now[0]
 	s.build_button("market").pressed.emit()
 	await _settle() # the dialog lays out on the next frame, well inside the 0.25 s guard
 	var pos := s._confirm.yes.get_global_rect().get_center()
@@ -904,7 +906,7 @@ func test_a_fast_second_click_cannot_hit_build() -> void:
 		_send(e)
 	T.eq(c.state.factions[0].gold, 400, "a click right after the dialog opened builds nothing")
 	T.ok(s._confirm.is_open, "and the dialog stays")
-	await tree.create_timer(0.3).timeout
+	now[0] += ConfirmDialog.GUARD_MS + 50
 	for down in [true, false]:
 		var e := InputEventMouseButton.new()
 		e.button_index = MOUSE_BUTTON_LEFT

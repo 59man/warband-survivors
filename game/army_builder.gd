@@ -449,7 +449,7 @@ func _card_input(e: InputEvent, side: int, key: String, c: UnitCard) -> void:
 		sells = m.pressed and m.button_index == MOUSE_BUTTON_RIGHT
 	elif e is InputEventKey:
 		var k := e as InputEventKey
-		sells = k.pressed and k.keycode in [KEY_DELETE, KEY_BACKSPACE]
+		sells = k.pressed and (k.physical_keycode in [KEY_DELETE, KEY_BACKSPACE] or k.keycode in [KEY_DELETE, KEY_BACKSPACE])
 	if sells:
 		_say("" if sell(side, key) else "No %s to sell." % GameData.UNITS[key].name)
 		c.accept_event()
@@ -540,6 +540,7 @@ func _refresh() -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed(&"ui_cancel", false):
+		get_viewport().set_input_as_handled() # BUG-56
 		get_tree().change_scene_to_file(QUICK_BATTLE)
 
 

@@ -6,7 +6,7 @@ extends RefCounted
 
 const GATE_INFANTRY := 8.0 # metres inside the gate where the defenders' gate post holds
 const GATE_PLUG := 3.0 # and once the gate is broken, so the gap stays plugged
-const CAV_WAIT := 40.0 # metres outside the gate where attacking cavalry waits while the gate stands
+const CAV_WAIT := GameData.UNITS.tower.reach + 10.0 # PLAY-01: metres outside the gate where attacking cavalry waits while the gate stands, past tower fire
 const RANGE_FRACTION := 0.8 # attacking ranged troops stand at this share of their reach from the gate
 const LINE: Array[String] = ["front", "back"] # the places a melee band aims for (_aim): the foe's foot and shooters, not riders
 

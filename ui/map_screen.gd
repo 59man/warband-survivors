@@ -71,6 +71,7 @@ var _plate_size := { } # city index -> the town's size (where its plate hangs)
 var _hint_city := -1 # the town whose plate shows the right-click hint
 var _focus_cell := NO_CELL # the cell the bottom panel describes
 var _hover_cell := NO_CELL # the cell whose plan is drawn (planned once per cell)
+var _hover_said := "" # PLAY-16: the reason the last hover said, so only that line is cleared
 var _plan: Dictionary = { } # the plan drawn now ({cells, ends} or {})
 var _marks: Array[Dictionary] = [] # Campaign.attack_marks(viewer()), worked out in refresh
 var _locked := false
@@ -1140,7 +1141,12 @@ func _draw_marks() -> void:
 		var local := PackedVector2Array()
 		for p in pts:
 			local.append(p - _container.position)
-		_marks_layer.draw_polyline(local, Color(0.76, 0.35, 0.29, 0.9), 4.0)
+		var red := Color(0.76, 0.35, 0.29, 0.9)
+		_marks_layer.draw_polyline(local, red, 4.0)
+		# PLAY-16: an arrowhead at the foe end
+		var tip := local[local.size() - 1]
+		var back := (local[local.size() - 2] - tip).normalized() * 14.0
+		_marks_layer.draw_colored_polygon(PackedVector2Array([tip, tip + back.rotated(0.5), tip + back.rotated(-0.5)]), red)
 
 
 # ---- input ----
@@ -1310,7 +1316,7 @@ func hover_at(local: Vector2) -> void:
 	_set_hint_city(c.state.city_at_cell(cell) if action == "siege" and cell != NO_CELL else -1)
 	if cell == _hover_cell:
 		return
-	if action in ["march", "siege"]:
+	if action in ["march", "siege", "attack"]: # PLAY-16: a foe army shows the way and the cost to it too
 		_show_plan(cell)
 	else:
 		_clear_plan()
@@ -1323,6 +1329,12 @@ func _show_plan(cell: Vector2i) -> void:
 	var p := c.plan(selected, cell)
 	_clear_plan()
 	_hover_cell = cell
+	if _hover_said != "" and _msg.text == _hover_said: # PLAY-16: the last hover's reason goes when the mouse moves on
+		say("")
+	_hover_said = ""
+	if cell != a.cell and p.reason != "":
+		_hover_said = p.reason # PLAY-16: an unreachable cell says why
+		say(p.reason)
 	if cell == a.cell or p.reason != "":
 		return
 	_plan = p

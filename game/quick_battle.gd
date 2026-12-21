@@ -112,6 +112,7 @@ func _build() -> void:
 	var q := UiTheme.button(box, "Back", Vector2(440, 44))
 	q.pressed.connect(get_tree().change_scene_to_file.bind(MAIN_MENU))
 	_buttons.append(q)
+	_describe(Presets.names()[0]) # BUG-56: the description is there on the first frame, before the deferred focus
 	_buttons[0].grab_focus.call_deferred()
 
 
@@ -133,6 +134,7 @@ func _seed_text() -> String:
 func _reroll() -> void:
 	seed_value = randi() % 100000
 	_seed_button.text = _seed_text()
+	_describe("seed") # BUG-56
 
 
 func _text(parent: Node, t: String, size: int, colour: Color) -> Label:

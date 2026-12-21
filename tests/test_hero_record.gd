@@ -286,7 +286,7 @@ func test_save_v8_refused() -> void:
 	T.eq(got.error, "old_version", "version 8 is refused")
 	T.eq(
 		SaveGame.message(got.error),
-		"This save is from before the new map and cannot be loaded.",
+		"This save is from an older version of the game and cannot be loaded.",
 		"its plain message",
 	)
 

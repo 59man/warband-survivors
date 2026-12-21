@@ -42,6 +42,7 @@ var _vsync: CheckBox
 var _tips: CheckBox
 var _batch: CheckBox
 var _names: CheckBox
+var _show_fps: CheckBox
 var _size: OptionButton
 var _apply: Button
 var _back: Button
@@ -114,6 +115,7 @@ func _ready() -> void:
 	_tips = _check(rows, "Show first-time tips", "tips")
 	_names = _check(rows, "Hover names on buttons", "names")
 	_batch = _check(rows, "Draw units in batches (experimental)", "batch")
+	_show_fps = _check(rows, "Show FPS in battle", "show_fps")
 	_size = _dropdown(rows, "Battle size", "size")
 	var sample := PanelContainer.new()
 	sample.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -304,6 +306,7 @@ func _fill() -> void:
 	_tips.button_pressed = Settings.tips
 	_names.button_pressed = Settings.hover_names
 	_batch.button_pressed = Settings.multimesh_units
+	_show_fps.button_pressed = Settings.show_fps
 	_size.clear()
 	for s in GameData.BATTLE_SIZES:
 		_size.add_item("x%s" % str(s))
@@ -395,6 +398,7 @@ func apply() -> void:
 	Settings.tips = _tips.button_pressed
 	Settings.hover_names = _names.button_pressed
 	Settings.multimesh_units = _batch.button_pressed
+	Settings.show_fps = _show_fps.button_pressed
 	Settings.battle_size = _size.get_item_metadata(_size.selected)
 	_on_volume(0.0)
 	_audio_saved = _audio_values()

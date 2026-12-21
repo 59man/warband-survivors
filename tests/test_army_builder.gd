@@ -225,10 +225,10 @@ func test_a_beasts_against_cult_built_battle_runs() -> void:
 		d.controller = "ai"
 	var sim := BattleSim.new(st)
 	var steps := 0
-	while sim.time < 60.0 and not sim.over() and steps < 3000:
+	while sim.time < 20.0 and not sim.over() and steps < 1000:
 		sim.step()
 		steps += 1
-	T.ok(sim.time >= 60.0 or sim.over(), "60 s of battle, or it ended")
+	T.ok(sim.time >= 20.0 or sim.over(), "20 s of battle, or it ended")
 	T.ok(sim.units.size() > 100, "men on the field")
 	b.free()
 

@@ -291,6 +291,11 @@ class AbilityButton:
 	var seconds: Label
 
 
+	## The angle in radians the cooldown arc covers at `share` (0..1) of the wait left (BUG-08, QA-04: never more than TAU).
+	static func sweep(share: float) -> float:
+		return TAU * clampf(share, 0.0, 1.0)
+
+
 	func _init(k: String) -> void:
 		kind = k
 		custom_minimum_size = Vector2.ONE * ABILITY
@@ -318,4 +323,4 @@ class AbilityButton:
 		InkIcons.draw(self, Rect2(centre - Vector2(r, r), Vector2(r * 2.0, r * 2.0)), kind, pen)
 		if wait > 0.0:
 			var share := clampf(wait / wait_total, 0.0, 1.0)
-			draw_arc(centre, r, -PI * 0.5, -PI * 0.5 + TAU * share, 32, Color(UiTheme.TEXT, 0.7), 4.0, true)
+			draw_arc(centre, r, -PI * 0.5, -PI * 0.5 + sweep(share), 32, Color(UiTheme.TEXT, 0.7), 4.0, true)

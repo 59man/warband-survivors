@@ -330,9 +330,11 @@ func test_ability_key():
 
 
 func test_hud_status_and_menu_text():
+	Settings.show_fps = true # off by default (BUG-56)
 	var b := start("skirmish")
 	b._process(0.1)
 	var s: String = b.hud.status_text()
+	Settings.show_fps = false
 	for want in ["Captain", "FPS", GameData.FACTIONS.humans.name, GameData.FACTIONS.dead.name]:
 		T.ok(s.contains(want), "status has " + want)
 	b.hud.refresh(1.0)
