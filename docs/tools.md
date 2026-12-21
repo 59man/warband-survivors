@@ -50,6 +50,7 @@ A=~/.local/share/warband-tools/acestep.cpp
 $A/build/ace-lm --models $A/models --request battle.json      # writes battle0.json
 $A/build/ace-synth --models $A/models --request battle0.json  # writes battle00.wav
 # Past about 60 s add `--vae-chunk 256` (the default tile loses the Vulkan device on the RX 9060 XT; 150 s takes about 12 s).
+# Or the one command for a game track (cuts out its silences, sets loudness, prints gaps): tools/make_music.sh <key> <seconds> "<caption>" [--loop]
 ```
 
 Full request reference: `$A/docs/ARCHITECTURE.md`. A browser UI: `$A/build/ace-server --models $A/models`.

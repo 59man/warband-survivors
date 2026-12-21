@@ -57,7 +57,7 @@ and `docs/design.md` (the approved design) when a task needs the why.
   started by the project SessionStart hook. If the editor stops mid-session, the LSP tool fails until Claude Code restarts.
 - Format: `gdscript-formatter <files>` (0.24.0). Its output can flip between two layouts on a second run; check the
   diff and revert a flipped hunk by hand.
-- Sound effects, voices, music and crowd-animation tools (installed outside the repo): `docs/tools.md`.
+- Sound effects, voices, music and crowd-animation tools (installed outside the repo): `docs/tools.md`. One music track: `tools/make_music.sh <key> <seconds> "<caption>" [--loop]`; `<key>_2`, `<key>_3` ... files make a playlist (`UiSound.tracks`).
 
 Godot is the official binary in `~/.local/bin/godot`, not a pacman package.
 Godot 4.5 to 4.7 came out after the models' training data: before writing Godot API code, read

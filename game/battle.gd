@@ -112,7 +112,7 @@ var _held := { } # action to true while a trigger axis is past its threshold, fo
 
 func _ready() -> void:
 	Controls.ensure()
-	UiSound.ensure(self)
+	UiSound.ensure(self, "battle_music")
 	if OS.get_cmdline_user_args().has("--multimesh=on"): # dev aid: the frame-rate test of Settings.multimesh_units, nothing saved
 		Settings.multimesh_units = true
 	if pending != null:

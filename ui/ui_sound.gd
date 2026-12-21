@@ -2,12 +2,14 @@ class_name UiSound
 extends Node
 ## Interface sounds for the menu and campaign screens: a click on every Button pressed anywhere in the tree below
 ## `get_tree()`'s root, and a bell for a new turn. Two pooled players, nothing created while playing. A screen may also ask
-## for a music track (`ensure(host, "menu_music")`): a looping player on the Music bus that carries on from where the last
-## screen with the same track left it.
+## for music (`ensure(host, "menu_music")`): the tracks `menu_music.ogg`, `menu_music_2.ogg`, ... (tracks()) on the Music
+## bus. One track loops; several play one after another in a shuffled order, never the same track twice in a row. A screen
+## with the same music carries on with the track and the place the last one left.
 
 const MUSIC_DB := -10.0
-static var _music_key := ""
+static var _music_key := "" # the track playing, e.g. "campaign_music_2"
 static var _music_pos := 0.0
+var _set := PackedStringArray() # the tracks of this screen's music
 var _music: AudioStreamPlayer
 
 var _click: AudioStreamPlayer
@@ -39,13 +41,47 @@ func _ready() -> void:
 	_hook(get_tree().root)
 
 
+## The tracks of music `key`: `key`, then `key_2`, `key_3`, ... while the files exist.
+static func tracks(key: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	var n := 1
+	while true:
+		var k := key if n == 1 else "%s_%d" % [key, n]
+		if not ResourceLoader.exists("res://assets/sounds/%s.ogg" % k):
+			return out
+		out.append(k)
+		n += 1
+	return out
+
+
 func _start_music(key: String) -> void:
-	_music = _player(key, MUSIC_DB)
+	_set = tracks(key)
+	if _set.is_empty():
+		return
+	_music = _player(_set[0], MUSIC_DB)
 	_music.bus = "Music"
-	if _music.stream is AudioStreamOggVorbis:
-		_music.stream.loop = true
-	_music.play(_music_pos if _music_key == key else 0.0)
-	_music_key = key
+	if _set.size() == 1:
+		if _music.stream is AudioStreamOggVorbis:
+			_music.stream.loop = true
+	else:
+		_music.finished.connect(_next_track)
+	if _music_key in _set:
+		_play(_music_key, _music_pos)
+	else:
+		_play(_set[randi() % _set.size()] if _set.size() > 1 else _set[0], 0.0)
+
+
+func _play(track: String, from: float) -> void:
+	if _music.stream == null or _music.stream.resource_path.get_file().get_basename() != track:
+		_music.stream = load("res://assets/sounds/%s.ogg" % track)
+	_music_key = track
+	_music.play(from)
+
+
+## The next track of a playlist: any other one of the set, picked at random.
+func _next_track() -> void:
+	var others := Array(_set).filter(func(k: String) -> bool: return k != _music_key)
+	_play(others.pick_random() if not others.is_empty() else _music_key, 0.0)
 
 
 func _exit_tree() -> void:

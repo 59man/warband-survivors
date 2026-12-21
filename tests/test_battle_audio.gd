@@ -201,7 +201,7 @@ func test_volumes_on_buses() -> void:
 
 ## Audit PLAY-05: every event kind of the sim that has a sound is played from the camera's reach, once per CALL_GAP.
 func test_event_clips_exist_and_play_once_per_gap() -> void:
-	for k in ["charge", "rout_horn", "rally_horn", "spell", "heal", "raise", "war_cry", "death", "crumble", "wind", "menu_music", "campaign_music"]:
+	for k in ["charge", "rout_horn", "rally_horn", "spell", "heal", "raise", "war_cry", "death", "crumble", "wind", "menu_music", "campaign_music", "campaign_music_2", "campaign_music_3", "battle_music", "battle_music_2", "battle_music_3"]:
 		T.ok(ResourceLoader.exists("res://assets/sounds/%s.ogg" % k), k + " is in assets/sounds")
 	var sim := _sim_with_targets([1.0])
 	var a := BattleAudio.new()
@@ -229,3 +229,20 @@ func test_event_clips_exist_and_play_once_per_gap() -> void:
 	a.free()
 	rig.free()
 	await tree.create_timer(0.2).timeout
+
+
+## Owner 2026-12-22: the campaign and battles play several tracks one after another, the menu one looping track.
+func test_music_playlists() -> void:
+	T.eq(UiSound.tracks("menu_music").size(), 1, "one menu track")
+	T.eq(UiSound.tracks("campaign_music").size(), 3, "three campaign tracks")
+	T.eq(UiSound.tracks("battle_music").size(), 3, "three battle tracks")
+	T.eq(UiSound.tracks("no_such_music").size(), 0, "no files, no tracks")
+	var host := Node.new()
+	tree.root.add_child(host)
+	var s := UiSound.ensure(host, "battle_music")
+	await tree.process_frame
+	var first := UiSound._music_key
+	T.ok(first.begins_with("battle_music"), "a battle track plays: %s" % first)
+	s._next_track()
+	T.ok(UiSound._music_key != first and UiSound._music_key.begins_with("battle_music"), "the next track is another one")
+	host.free()
