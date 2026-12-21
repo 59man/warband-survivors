@@ -28,6 +28,7 @@ var _slot_buttons := { }
 func _ready() -> void:
 	Controls.ensure()
 	Settings.load_settings(settings_path)
+	UiSound.ensure(get_tree())
 	if OS.get_cmdline_user_args().is_empty():
 		Settings.apply(get_window())
 	theme = UiTheme.make()

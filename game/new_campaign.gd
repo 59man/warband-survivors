@@ -25,6 +25,7 @@ var _legend: VBoxContainer
 
 
 func _ready() -> void:
+	UiSound.ensure(get_tree())
 	Controls.ensure()
 	seed_value = randi() % 100000 # menu only; the campaign has its own seeded generator
 	_default_rows()

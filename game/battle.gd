@@ -107,6 +107,7 @@ var _held := { } # action to true while a trigger axis is past its threshold, fo
 
 func _ready() -> void:
 	Controls.ensure()
+	UiSound.ensure(get_tree())
 	if pending != null:
 		var setup := pending
 		pending = null
@@ -348,17 +349,19 @@ func run_order(action: StringName, at_centre := false) -> void:
 		&"halt":
 			if not deploying:
 				sim.halt_units(human, selection)
+				audio.order_given("halt")
 				_slow_tick()
 		&"run": # phase E Task 8: the selected regiments walk if the first one runs, else they run
 			var bs := _selected_bands()
 			if not deploying and not bs.is_empty():
 				sim.set_run(human, selection, not sim.sides[human].bands[sim.units[bs[0][0]].band].run)
+				audio.order_given("run")
 		&"ability":
-			if not deploying:
-				sim.use_ability(human)
+			if not deploying and sim.use_ability(human):
+				audio.order_given("ability")
 		&"ability_2":
-			if not deploying:
-				sim.use_ability(human, 1)
+			if not deploying and sim.use_ability(human, 1):
+				audio.order_given("ability")
 		&"split":
 			split_group()
 		_:
@@ -787,6 +790,7 @@ func split_group() -> void:
 	select_units(kept)
 	selected_slot = slot
 	hud.refresh_bar()
+	audio.order_given("split")
 
 
 func _slot_has_men(slot: int) -> bool:

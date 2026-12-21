@@ -3,11 +3,24 @@ extends Node
 ## Interface sounds for the menu and campaign screens: a click on every Button pressed anywhere in the tree below
 ## `get_tree()`'s root, and a bell for a new turn. Two pooled players, nothing created while playing.
 
+static var _inst: UiSound
+
 var _click: AudioStreamPlayer
 var _bell: AudioStreamPlayer
 
 
+## The one UiSound of the game, made on first use and kept on the tree's root across scenes: the main menu, the quick
+## battle, the army builder, the campaign and the battle HUD all get their clicks from it.
+static func ensure(tree: SceneTree) -> UiSound:
+	if not is_instance_valid(_inst):
+		_inst = UiSound.new()
+		_inst.name = "UiSound"
+		tree.root.add_child.call_deferred(_inst)
+	return _inst
+
+
 func _ready() -> void:
+	Settings.ensure_buses()
 	_click = _player("ui_click", -8.0)
 	_bell = _player("turn_bell", -6.0)
 	get_tree().node_added.connect(_on_node_added)
@@ -37,5 +50,6 @@ func _player(key: String, db: float) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.stream = load("res://assets/sounds/%s.ogg" % key)
 	p.volume_db = db
+	p.bus = "SFX"
 	add_child(p)
 	return p

@@ -115,8 +115,7 @@ func _ready() -> void:
 	set_process(false) # _process is only the --map-perf dev aid
 	if _map_perf > 0.0:
 		set_process(true)
-	ui_sound = UiSound.new()
-	add_child(ui_sound)
+	ui_sound = UiSound.ensure(get_tree())
 	if current == null:
 		var seed := randi()
 		current = Campaign.from_state(Campaign.generated(seed, "small", "humans", CampaignData.MAP_SIZES.small.factions[2]))

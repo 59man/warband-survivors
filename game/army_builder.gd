@@ -51,6 +51,7 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	UiSound.ensure(get_tree())
 	Controls.ensure()
 	seed_value = randi() % 100000 # menu only; the sim has its own seeded generator
 	build_ui()
