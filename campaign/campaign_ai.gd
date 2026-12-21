@@ -524,7 +524,17 @@ static func _known_cost(c: Campaign, seen: PackedByteArray, cell: Vector2i) -> f
 ## Turns of march over the land `faction` knows (unknown cells cost plain and may be passed), -1 when no way leads there.
 static func _turns(c: Campaign, faction: int, from: Vector2i, to: Vector2i) -> int:
 	var seen := _seen(c, faction)
-	var cells := c.grid.path(from, to, { }, seen)
+	return _turns_on(c, seen, c.grid.path(from, to, { }, seen))
+
+
+## OPT-16: whether `to` is more than `turns` turns from `from` even on a road all the way (0.6, the cheapest cell, a
+## step): no search can bring it nearer, so the caller skips it.
+static func _too_far(from: Vector2i, to: Vector2i, turns: int) -> bool:
+	return maxi(absi(from.x - to.x), absi(from.y - to.y)) * float(CampaignData.MAP_TERRAIN.road.cost) > turns * CampaignData.ARMY_POINTS
+
+
+## _turns over a path already found (OPT-13: _city_target needs the path and its turns from one search).
+static func _turns_on(c: Campaign, seen: PackedByteArray, cells: Array[Vector2i]) -> int:
 	if cells.is_empty():
 		return -1
 	var cost := 0.0
@@ -592,10 +602,14 @@ static func _frontier(c: Campaign, seen: PackedByteArray) -> Array[Vector2i]:
 
 ## The unseen cells within `radius` of `cell`.
 static func _unseen_in(c: Campaign, seen: PackedByteArray, cell: Vector2i, radius: float) -> int:
-	var n := 0
-	for o: Vector2i in c.grid.circle(cell, radius):
-		if seen[c.grid.idx(o)] == 0:
-			n += 1
+	var n := 0 # OPT-11: no cell list, the same disc (MapGrid.circle) counted in place
+	var reach := ceili(maxf(radius, 0.0))
+	var r2 := radius * radius + 0.0001
+	var w := c.grid.size.x
+	for y in range(maxi(cell.y - reach, 0), mini(cell.y + reach, c.grid.size.y - 1) + 1):
+		for x in range(maxi(cell.x - reach, 0), mini(cell.x + reach, w - 1) + 1):
+			if float((x - cell.x) * (x - cell.x) + (y - cell.y) * (y - cell.y)) <= r2 and seen[y * w + x] == 0:
+				n += 1
 	return n
 
 
@@ -681,7 +695,7 @@ static func _city_target(
 	if known.is_empty():
 		return 0.0 # never seen: not a target
 	var way := c.grid.path(from, ct.cell, { }, _seen(c, faction))
-	var steps := _turns(c, faction, from, ct.cell)
+	var steps := _turns_on(c, _seen(c, faction), way)
 	if steps < 0 or _in_the_way(c, faction, way):
 		return 0.0
 	var odds := sortie_odds(c, faction, units, i, hero)
@@ -816,7 +830,7 @@ static func _threat_soon(c: Campaign, city: int, faction: int) -> bool:
 		if a.faction == faction:
 			continue
 		var seen := _known_army(c, faction, a)
-		if seen.is_empty():
+		if seen.is_empty() or _too_far(seen.cell, c.state.cities[city].cell, 1):
 			continue
 		var steps := _turns(c, faction, seen.cell, c.state.cities[city].cell)
 		if steps >= 0 and steps <= 1:
@@ -1152,6 +1166,7 @@ static func recruit(c: Campaign, faction: int, keep := 0) -> void:
 
 ## recruit's loop over these cities (indices; those of other owners are skipped).
 static func _recruit_in(c: Campaign, faction: int, keep: int, cities: Array, next: Dictionary) -> void:
+	var income := c.income(faction) # OPT-14: buying troops changes no income, so once for the whole loop
 	var bought := true
 	while bought:
 		bought = false
@@ -1170,7 +1185,7 @@ static func _recruit_in(c: Campaign, faction: int, keep: int, cities: Array, nex
 					c.state.factions[faction].gold - price >= keep
 					and c.bones(faction) - bones >= 0
 					and not _capped(c, faction, ci, key)
-					and _affordable_upkeep(c, faction, key)
+					and _affordable_upkeep(c, faction, key, income)
 					and c.can_recruit(ci, key) == "" # the buildings, the binding cap and the gold: the rest is held back above
 					and c.recruit(ci, key)
 				):
@@ -1179,9 +1194,9 @@ static func _recruit_in(c: Campaign, faction: int, keep: int, cities: Array, nex
 
 
 ## Whether the upkeep after one more batch of `key` stays within the share of the income the computer allows itself.
-static func _affordable_upkeep(c: Campaign, faction: int, key: String) -> bool:
+static func _affordable_upkeep(c: Campaign, faction: int, key: String, income := -1) -> bool:
 	var after := c.upkeep(faction, { key: Regiments.size_of(key) })
-	return after <= c.income(faction) * CampaignData.AI.upkeep_share
+	return after <= (income if income >= 0 else c.income(faction)) * CampaignData.AI.upkeep_share
 
 
 ## Whether one more batch of `key` is more than the faction wants: mages (a troop with a spell) stop at AI.mage_share of
@@ -1356,7 +1371,7 @@ static func _threat_steps(c: Campaign, city: int, faction: int) -> int:
 		if a.faction == faction:
 			continue
 		var seen := _known_army(c, faction, a)
-		if seen.is_empty():
+		if seen.is_empty() or _too_far(seen.cell, c.state.cities[city].cell, CampaignData.AI.threat_steps):
 			continue
 		var steps := _turns(c, faction, seen.cell, c.state.cities[city].cell)
 		if steps < 0 or steps > CampaignData.AI.threat_steps or (nearest >= 0 and steps >= nearest):

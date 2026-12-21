@@ -129,8 +129,6 @@ func path(from: Vector2i, to: Vector2i, avoid: Dictionary = { }, unknown := Pack
 			continue
 		_astar.set_point_solid(c, true)
 		made_solid.append(c)
-	if not made_solid.is_empty() or not made_open.is_empty():
-		_astar.update()
 	var found := _astar.get_id_path(from, to)
 	var cells: Array[Vector2i] = []
 	cells.assign(found)
@@ -140,9 +138,7 @@ func path(from: Vector2i, to: Vector2i, avoid: Dictionary = { }, unknown := Pack
 		_astar.set_point_solid(c, true)
 	for c in weighed:
 		_astar.set_point_weight_scale(c, _base_weight(c))
-	if not made_solid.is_empty() or not made_open.is_empty() or not weighed.is_empty():
-		_astar.update()
-	return cells
+	return cells # OPT-13: no update() either way: solid and weight changes take effect at once (update is for the region)
 
 
 ## The weight the base path grid gives a cell: its cost, or 1 for an impassable one (AStarGrid2D wants a positive weight).

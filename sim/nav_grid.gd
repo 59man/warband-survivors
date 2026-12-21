@@ -171,13 +171,16 @@ func _rebuild() -> void:
 	_dirty = false
 	var n := _w * _h
 	var queue := PackedInt32Array()
+	queue.resize(n) # OPT-09: a cell enters the clearance search once at most, so n is room enough: no append growth
+	var tail := 0
 	_clear.fill(_w + _h)
 	for i in n:
 		if _count[i] > 0:
 			_clear[i] = 0
-			queue.append(i)
+			queue[tail] = i
+			tail += 1
 	var head := 0
-	while head < queue.size():
+	while head < tail:
 		var i := queue[head]
 		head += 1
 		var x := i % _w
@@ -188,7 +191,8 @@ func _rebuild() -> void:
 				var j := yy * _w + xx
 				if _clear[j] > d:
 					_clear[j] = d
-					queue.append(j)
+					queue[tail] = j
+					tail += 1
 	_region.fill(-1)
 	var r := 0
 	for start in n:

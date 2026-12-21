@@ -1075,7 +1075,8 @@ func _drop_sight() -> void:
 
 ## A walk step of `faction`: its sight may have changed, so drop the cache and mark what it sees now.
 func _sight_step(faction: int) -> void:
-	_drop_sight()
+	_sight.erase(faction) # OPT-12: only this faction's viewers moved (the others' cache is signed by their own viewers)
+	_sight_sign.erase(faction)
 	update_sight(faction)
 
 
@@ -1341,9 +1342,10 @@ static func pips_for(ratio: float) -> int:
 
 ## The strength mark of an army (by id): 1 to 5 pips, 3 for the median army. Strength is squared in the troops, so 5 is
 ## about 1.7 times the median's men and 1 is under 0.6 of them. With no army to compare (all of them empty) it is 3.
-func strength_pips(army: int) -> int:
+func strength_pips(army: int, median := -1.0) -> int:
 	var a: Dictionary = state.armies[army_index(army)]
-	var median := median_strength()
+	if median < 0.0:
+		median = median_strength() # attack_marks passes it in (OPT-15): one sort per call, not per army
 	return pips_for(AutoResolve.strength(Regiments.counts(a.regiments), a.hero) / median if median > 0.0 else 1.0)
 
 
@@ -1354,6 +1356,7 @@ func strength_pips(army: int) -> int:
 ## get there)}. A march to one of its own cities is no attack.
 func attack_marks(viewer: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	var median := -1.0
 	for a: Dictionary in state.armies:
 		if a.faction == viewer or a.target == NO_CELL:
 			continue
@@ -1369,11 +1372,15 @@ func attack_marks(viewer: int) -> Array[Dictionary]:
 		for ct: Dictionary in state.cities:
 			if ct.owner != viewer:
 				continue
+			if _cheb(a.target, ct.cell) * float(CampaignData.MAP_TERRAIN.road.cost) / CampaignData.ARMY_POINTS > CampaignData.ATTACK_WARN_TURNS:
+				continue # OPT-15: the road is the cheapest cell: too far even on a road, no search needed
 			var turns := turns_between(a.target, ct.cell)
 			if turns >= 0 and turns <= CampaignData.ATTACK_WARN_TURNS:
 				near = true
 				break
 		if near:
+			if median < 0.0:
+				median = median_strength()
 			var city := state.city_at_cell(a.target)
 			out.append(
 				{
@@ -1382,7 +1389,7 @@ func attack_marks(viewer: int) -> Array[Dictionary]:
 					target = a.target,
 					city = state.map.nodes[state.cities[city].node].city if city >= 0 else "the road",
 					path = road,
-					pips = strength_pips(a.id),
+					pips = strength_pips(a.id, median),
 					turns = ceili(grid.path_cost(road) / CampaignData.ARMY_POINTS),
 				},
 			)
@@ -2961,11 +2968,11 @@ func armour(faction: int) -> int:
 
 ## What the faction's troops weigh against `support`: each counts its unit's `food` (default 1). 0 for a faction whose
 ## economy has no food rule (the Dead eat bones, not bread: phase 8 Part 2), so nothing ever starves its troops.
-func feed(faction: int, extra := { }) -> float:
+func feed(faction: int, extra := { }, counts := { }) -> float:
 	if not CampaignData.economy(faction_kind(faction)).get("food", true):
 		return 0.0
 	var f := 0.0
-	var all := troops(faction, extra)
+	var all := counts if not counts.is_empty() else troops(faction, extra) # `counts`: troops() already made (OPT-14)
 	for k: String in all:
 		f += all[k] * float(GameData.UNITS[k].get("food", 1.0))
 	return f
@@ -3010,7 +3017,7 @@ func upkeep(faction: int, extra := { }) -> int:
 	var total := 0.0
 	if CampaignData.economy(faction_kind(faction)).get("upkeep", true):
 		var all := troops(faction, extra)
-		var load := feed(faction, extra)
+		var load := feed(faction, extra, all)
 		if load > 0.0:
 			var base := 0.0
 			for k: String in all:
