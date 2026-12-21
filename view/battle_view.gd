@@ -29,6 +29,7 @@ const REED_COLOUR := Color("#7b7448")
 const REED_AREA := 5.0 # m2 of marsh per reed tuft
 const SUN_COLOUR := Color("#c2d0ea") # cold, low
 const SUN_ENERGY := 1.35
+const SHADOW_DISTANCE := 220.0 # metres from the camera; the farthest zoom-out is 140
 const SUN_ROTATION := Vector3(-33.0, 35.0, 0.0) # degrees, low so shadows run long
 const SKY_TOP := Color("#4a5260")
 const SKY_HORIZON := Color("#7f8890")
@@ -132,6 +133,8 @@ var _bridges: Array[Rect2] = [] # the sim's bridge gaps: units on them stand at 
 var _towers: Array[Rect2] = [] # the sim's tower blocks: units on them stand at GameData.TOWER_HEIGHT
 var _zone: Node3D # the deployment zone (outline + wash), null when not shown
 var _drag_line: MeshInstance3D # the ghost line of a right drag, null when not shown
+var _route_key := 0 # hash of the route drawn, so an unchanged route is not rebuilt
+var _rings_key := 0 # hash of the rings drawn
 var _route_line: MeshInstance3D # the route the selected regiments still walk (phase D2 Task 9), null when none
 var _rings: MeshInstance3D # every range ring in one mesh (Space), null when not shown
 var _ring_count := 0
@@ -141,6 +144,7 @@ var _last_sim_time := -1.0
 var _tracers: Array[Tracer] = []
 var _tracer_mesh: BoxMesh
 var _tracer_material: StandardMaterial3D
+var _rock_pool: Array[CPUParticles3D] = [] # finished dust bursts, reused
 var _rock_mesh: SphereMesh # the stone of a rock event's dust burst, made once and reused (phase 8 Part 3)
 var _spell_rings: Array[SpellRing] = []
 var _spell_mesh: TorusMesh
@@ -152,7 +156,7 @@ var _banner_frame: ImageTexture
 var _marker_mesh: ArrayMesh
 var _tree_mesh: ArrayMesh
 var _reed_mesh: CylinderMesh
-var _ground_noise: ImageTexture
+static var _ground_noise: ImageTexture # made once per run, shared by every battle (OPT-26)
 
 
 ## The colour side `side` is drawn in (grey for a side it has none for).
@@ -417,8 +421,22 @@ func _banner_tex(icon: String, colour: Color) -> Texture2D:
 	)
 	vp.add_child(c)
 	add_child(vp)
-	_banner_texes[id] = vp.get_texture()
-	return _banner_texes[id]
+	# Baked: the picture is a plain texture (blank until the viewport has drawn once) and the viewport is freed (OPT-23).
+	var tex := ImageTexture.create_from_image(Image.create_empty(BANNER_PX, BANNER_PX, false, Image.FORMAT_RGBA8))
+	_banner_texes[id] = tex
+	_bake_banner(vp, tex)
+	return tex
+
+
+func _bake_banner(vp: SubViewport, tex: ImageTexture) -> void:
+	await RenderingServer.frame_post_draw
+	if not is_instance_valid(vp): # the battle ended first
+		return
+	var img := vp.get_texture().get_image()
+	if img != null and not img.is_empty() and img.get_width() == tex.get_width():
+		img.convert(Image.FORMAT_RGBA8)
+		tex.update(img)
+	vp.queue_free()
 
 
 ## Test hooks: the banners shown, the frame colour / node / picture of a band's banner, the banners in a state.
@@ -500,6 +518,10 @@ func show_route_drag(points: PackedVector2Array) -> void:
 ## The route of the selected regiments (anchor, then each point to go): a line with a ring on each waypoint; an empty or
 ## one-point array hides it. Replaced on every call.
 func set_route_line(points: PackedVector2Array) -> void:
+	var key := hash(points)
+	if _route_line != null and key == _route_key: # same route: keep the mesh (OPT-24)
+		return
+	_route_key = key
 	if _route_line != null:
 		remove_child(_route_line)
 		_route_line.queue_free()
@@ -542,9 +564,13 @@ func drag_line_visible() -> bool:
 ## Stacking is capped by the shape, not by a stencil (BaseMaterial3D stencil does nothing in the Compatibility renderer,
 ## measured on 4.7.2): only the thin bands can overlap, each at most RING_FILL, and the ground between them stays bare.
 func show_rings(rings: Array[Dictionary]) -> void:
+	var key := hash(rings)
+	if _rings != null and key == _rings_key: # same rings as the last call: keep the mesh (OPT-24)
+		return
 	hide_rings()
 	if rings.is_empty():
 		return
+	_rings_key = key
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
 	var idx := PackedInt32Array()
@@ -710,26 +736,29 @@ func _show_rock(e: Dictionary) -> void:
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.vertex_color_use_as_albedo = true
 		_rock_mesh.material = mat
-	var mesh: Mesh = _rock_mesh
-	var p := CPUParticles3D.new()
-	p.one_shot = true
-	p.amount = 24
-	p.lifetime = ROCK_DUST_TIME
-	p.explosiveness = 0.95
-	p.direction = Vector3.UP
-	p.spread = 80.0
-	p.initial_velocity_min = 1.0
-	p.initial_velocity_max = 3.0
-	p.gravity = Vector3(0, -0.6, 0)
-	p.scale_amount_min = 0.7
-	p.scale_amount_max = 1.5
-	p.color = ROCK_DUST_COLOUR
-	p.mesh = mesh
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var p: CPUParticles3D
+	if _rock_pool.is_empty():
+		p = CPUParticles3D.new()
+		p.one_shot = true
+		p.amount = 24
+		p.lifetime = ROCK_DUST_TIME
+		p.explosiveness = 0.95
+		p.direction = Vector3.UP
+		p.spread = 80.0
+		p.initial_velocity_min = 1.0
+		p.initial_velocity_max = 3.0
+		p.gravity = Vector3(0, -0.6, 0)
+		p.scale_amount_min = 0.7
+		p.scale_amount_max = 1.5
+		p.color = ROCK_DUST_COLOUR
+		p.mesh = _rock_mesh
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(p)
+		p.finished.connect(_rock_pool.append.bind(p)) # a finished burst waits for the next rock (OPT-25)
+	else:
+		p = _rock_pool.pop_back()
 	p.position = Vector3(at.x, ground_height_at(at) + ROCK_DUST_HEIGHT, at.y)
-	add_child(p)
-	p.finished.connect(p.queue_free) # a one-shot burst frees itself (no Timer: _show_rock may run before the view is in a tree)
-	p.emitting = true
+	p.restart()
 
 
 ## A pooled flat ring in `colour` round `at`, growing to `radius` and fading over SPELL_TIME (the spell path).
@@ -847,6 +876,7 @@ func _build_ground() -> void:
 	ground.mesh = plane
 	ground.material_override = _ground_material(Color.WHITE, 0.3, 1.0, 1.0)
 	ground.position = Vector3(a.get_center().x, 0.0, a.get_center().y)
+	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # a flat plane shades nothing
 	add_child(ground)
 	var outer := MeshInstance3D.new() # darker ground beyond the edge, so the arena does not end in a void
 	outer.name = "OuterGround"
@@ -855,6 +885,7 @@ func _build_ground() -> void:
 	outer.mesh = big
 	outer.material_override = _ground_material(OUTER_GROUND_TINT, 0.3, 1.0, 0.0)
 	outer.position = Vector3(a.get_center().x, -OUTER_DROP, a.get_center().y)
+	outer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(outer)
 
 
@@ -944,6 +975,8 @@ func _build_atmosphere() -> void:
 	sun.light_color = SUN_COLOUR
 	sun.light_energy = SUN_ENERGY
 	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS # two cascades, not four (OPT-18)
+	sun.directional_shadow_max_distance = SHADOW_DISTANCE
 	add_child(sun)
 	var sky_mat := ProceduralSkyMaterial.new()
 	sky_mat.sky_top_color = SKY_TOP
@@ -989,7 +1022,9 @@ func _build_feature(f: Dictionary) -> Node3D:
 		"marsh":
 			var mat := _ground_material(MARSH_TINT, 0.0, MARSH_ROUGHNESS, 1.0)
 			root.add_child(_mesh_node(_disc_mesh(r), mat, 0.02))
-			root.add_child(_scatter(_get_reed_mesh(), f, REED_AREA, 0.9, 0.7, 1.3, 0.5))
+			var reeds := _scatter(_get_reed_mesh(), f, REED_AREA, 0.9, 0.7, 1.3, 0.5)
+			reeds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # tufts too small to read a shadow
+			root.add_child(reeds)
 		"ford":
 			pass # drawn with the river
 		_:

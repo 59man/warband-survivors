@@ -37,6 +37,9 @@ const HIDE_DROP := 100.0 # metres an instance out of sight is sunk under the gro
 var ground_height := func(_p: Vector2) -> float:
 	return 0.0
 
+var _dust_pool: Array[CPUParticles3D] = [] # finished dust puffs, reused
+var _dust_mesh: SphereMesh
+var _dust_fade: Gradient
 var _meshes := { } # piece to its model's mesh, loaded once
 var _nodes := { } # piece to its MultiMeshInstance3D
 var _transforms := { } # piece to the Array[Transform3D] given to its MultiMesh (the headless renderer cannot read them back)
@@ -271,36 +274,41 @@ func _get_material() -> StandardMaterial3D:
 
 ## One puff of dust at sim point `at`, `height` metres up, gone by itself.
 func _dust(at: Vector2, height: float) -> void:
-	var p := CPUParticles3D.new()
-	p.one_shot = true
-	p.amount = 28
-	p.lifetime = DUST_TIME
-	p.explosiveness = 0.95
-	p.direction = Vector3.UP
-	p.spread = 80.0
-	p.initial_velocity_min = 1.0
-	p.initial_velocity_max = 3.0
-	p.gravity = Vector3(0, -0.6, 0)
-	p.scale_amount_min = 0.7
-	p.scale_amount_max = 1.5
-	var fade := Gradient.new()
-	fade.set_color(0, Color.WHITE)
-	fade.set_color(1, Color(1, 1, 1, 0))
-	p.color_ramp = fade
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.5
-	sphere.height = 1.0
-	sphere.radial_segments = 6
-	sphere.rings = 3
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.vertex_color_use_as_albedo = true
-	mat.albedo_color = DUST_COLOUR
-	sphere.material = mat
-	p.mesh = sphere
-	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var p: CPUParticles3D
+	if _dust_pool.is_empty():
+		p = CPUParticles3D.new()
+		p.one_shot = true
+		p.amount = 28
+		p.lifetime = DUST_TIME
+		p.explosiveness = 0.95
+		p.direction = Vector3.UP
+		p.spread = 80.0
+		p.initial_velocity_min = 1.0
+		p.initial_velocity_max = 3.0
+		p.gravity = Vector3(0, -0.6, 0)
+		p.scale_amount_min = 0.7
+		p.scale_amount_max = 1.5
+		if _dust_mesh == null: # one mesh, material and fade for every puff (OPT-25)
+			_dust_fade = Gradient.new()
+			_dust_fade.set_color(0, Color.WHITE)
+			_dust_fade.set_color(1, Color(1, 1, 1, 0))
+			_dust_mesh = SphereMesh.new()
+			_dust_mesh.radius = 0.5
+			_dust_mesh.height = 1.0
+			_dust_mesh.radial_segments = 6
+			_dust_mesh.rings = 3
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.vertex_color_use_as_albedo = true
+			mat.albedo_color = DUST_COLOUR
+			_dust_mesh.material = mat
+		p.color_ramp = _dust_fade
+		p.mesh = _dust_mesh
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(p)
+		p.finished.connect(_dust_pool.append.bind(p)) # a finished puff waits for the next one
+	else:
+		p = _dust_pool.pop_back()
 	p.position = Vector3(at.x, height, at.y)
-	add_child(p)
-	p.emitting = true
-	get_tree().create_timer(DUST_TIME + 0.5).timeout.connect(p.queue_free)
+	p.restart()
