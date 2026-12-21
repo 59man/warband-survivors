@@ -1239,7 +1239,7 @@ func _aim() -> void:
 			var tc: Vector2 = sum[band.target] / _band_men[band.target].size()
 			if a != tc:
 				band.goal_facing = _square_to(band.target, a.direction_to(tc), band.goal_facing)
-			_close_in(band, a)
+			_close_in(band, a, _band_men[own])
 
 
 ## Phase E Ruling 4, once per step per band in id order: band `b` of `side` wheels its facing towards goal_facing at
@@ -1253,7 +1253,7 @@ func _march(side: int, b: int) -> void:
 	if r.is_empty():
 		return
 	if band.order == Order.CHARGE and band.target >= 0: # it follows the foe man it marked (_aim) step by step
-		_close_in(band, band.anchor)
+		_close_in(band, band.anchor, _band_men.get(side * BAND_KEY + b, r))
 	if not band.route.is_empty() and band.anchor == band.goal: # at a point of its route: on to the next
 		var next: Vector2 = band.route[0]
 		band.route.remove_at(0)
@@ -3270,14 +3270,15 @@ func _in_contact(u: SimUnit, t: SimUnit) -> bool:
 ## sideways only as far as keeps him in front of its front rank: bands side by side stay side by side, and a band at a corner
 ## of its target does not walk round it. A runner is chased, CONTACT_GAP beyond him. Every think cycle (_aim) and, in ranks,
 ## every step (_march), so two blocks that run at each other stop at contact, not a think's run past it.
-func _close_in(band: Dictionary, a: Vector2) -> void:
+func _close_in(band: Dictionary, a: Vector2, men: Array) -> void:
 	var m := units[band.mark]
 	if m.dead:
 		return
 	var reach: float = GameData.UNITS[band.key].reach
 	var contact := GameData.CAV_CONTACT_GAP if GameData.UNITS[band.key].cls == "cav" else GameData.CONTACT_GAP
-	var gap := reach * STOP_AT if reach >= GameData.RANGED_REACH else contact
-	if m.routed and reach < GameData.RANGED_REACH:
+	var shoots := reach >= GameData.RANGED_REACH and _shoots(men) # a band out of arrows closes as melee (PLAY-07)
+	var gap := reach * STOP_AT if shoots else contact
+	if m.routed and not shoots:
 		gap = -gap
 	var f: Vector2 = band.goal_facing
 	var across := f.orthogonal()
@@ -3285,6 +3286,14 @@ func _close_in(band: Dictionary, a: Vector2) -> void:
 	var lat := d.dot(across)
 	var half: float = absf(band.offs[0].x) if not band.offs.is_empty() else 0.0 # half its front rank's width
 	band.goal = a + f * maxf(d.dot(f) - gap, 0.0) + across * signf(lat) * maxf(absf(lat) - half, 0.0)
+
+
+## True while one of `men` (unit ids) has a shot left (ammo -1 is no limit).
+func _shoots(men: Array) -> bool:
+	for id: int in men:
+		if units[id].ammo != 0:
+			return true
+	return false
 
 
 ## The way to face band `key` (a band_key) for a band coming at it along `dir`: square to the side of its block it comes

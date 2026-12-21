@@ -410,7 +410,7 @@ func test_odd_armies_do_not_error() -> void:
 	]
 	for c: Array in cases:
 		var s := duel(c[0], c[1])
-		for i in 30 * 1500: # at the battle pace the longest (12 archers a side) ends at 862 s
+		for i in 30 * 1500: # at the battle pace the longest (12 archers a side, out of arrows by 100 s, then weak blows) ends at 1139 s
 			if s.over():
 				break
 			s.step()

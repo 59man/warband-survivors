@@ -148,10 +148,11 @@ static func pages(kind := "") -> Array[String]:
 	if CampaignData.economy(kind).get("bones", false): # a faction that pays no upkeep plays by its own rule (phase 8 Part 2)
 		rule = _bones_rule(kind)
 	t += rule + "\n"
-	t += "Waiting is not safe: from turn %d every computer faction's income grows by %d %% a turn, up to %d times what it was on Hard (1.5 on Normal, none on Easy).\n" % [
+	t += "Waiting is not safe: from turn %d computer income grows %d %% a turn, up to %s times on Hard, %s on Normal.\n" % [
 		CampaignData.AI.pressure_turn,
 		roundi(CampaignData.AI.pressure_rate * 100),
-		roundi(CampaignData.ai_level("hard").pressure_cap),
+		("%.1f" % CampaignData.ai_level("hard").pressure_cap).trim_suffix(".0"),
+		("%.1f" % CampaignData.ai_level("normal").pressure_cap).trim_suffix(".0"),
 	]
 	for key: String in CampaignData.buildings_of(kind):
 		var b: Dictionary = CampaignData.buildings_of(kind)[key]
