@@ -181,3 +181,48 @@ func test_play10_back_edge_drag_does_not_stack() -> void:
 		for j in range(i + 1, ids.size()):
 			best = minf(best, s.units[ids[i]].pos.distance_to(s.units[ids[j]].pos))
 	T.ok(best >= 0.9, "closest pair %.2f m apart" % best)
+
+
+## PLAY-11: a routed man whose straight run ends at the river is led to a crossing and over it, instead of pressing against it.
+func test_play11_routed_man_runs_round_blocked_ground() -> void:
+	var st := BattleSetup.new()
+	st.seed = 2
+	st.arena = Rect2(0, 0, 320, 200)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2
+	st.add_river(rng, 1)
+	st.sides = [
+		{ faction = "humans", controller = "human", hero = "", units = { spearman = 1 }, at = Vector2(40, 100) },
+		{ faction = "dead", controller = "human", hero = "", units = { spearman = 1 }, at = Vector2(260, 100) },
+	]
+	var s := BattleSim.new(st)
+	var u := first_of(s, 0)
+	var foe := first_of(s, 1)
+	var y := 100.0
+	for c: Dictionary in s.crossings: # a spot on the bank that is not level with a crossing
+		if absf(c.rect.get_center().y - y) < 40.0:
+			y = 20.0 if y > 60.0 else 180.0
+	s._teleport(u, Vector2(s.river.position.x - 6.0, y))
+	s._teleport(foe, Vector2(s.river.position.x - 12.0, y))
+	tough(foe)
+	u.routed = true
+	var far := 0.0
+	for i in 600:
+		s.step()
+		far = maxf(far, u.pos.x)
+	T.ok(far > s.river.end.x, "crossed the river: furthest x %.1f" % far)
+
+
+## PLAY-11: slots off the field are clamped to it, so a band at the edge does not wait on them for ever.
+func test_play11_slots_stay_on_the_field() -> void:
+	var s := field({ spearman = 40 }, { spearman = 10 })
+	var band: Dictionary = s.sides[0].bands[0]
+	band.anchor = Vector2(100.0, 99.0)
+	band.goal = band.anchor
+	band.facing = Vector2.UP
+	band.dirty = true
+	Formations.rank_slots(s, s.sides[0], 0)
+	var low := s.arena.end.y
+	for id in band.ranks:
+		low = minf(low, s.arena.end.y - s.units[id].slot.y)
+	T.ok(low >= 0.0, "every slot is on the field")

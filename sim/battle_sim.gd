@@ -27,6 +27,7 @@ enum Morale {
 	CRUMBLING,
 }
 
+const ROUT_AHEAD := 30.0 # metres ahead a routed runner looks for blocked ground (nav waypoint)
 const THINK_EVERY := 6 # steps between re-thinks (0.2 s), staggered by unit id
 const STILL_MOVE := 0.05 # hero_move at most this long, or a Captain moving at most this share of his speed, counts as standing still (_enter_door, set_hero_move)
 const CELL := 2.4 # crowd grid cell, >= 2 x biggest unit radius
@@ -2105,8 +2106,8 @@ func _rally(u: SimUnit) -> void:
 
 
 ## Sets where a routed unit runs: away from the nearest foe within rout_look, else the way to its side's edge. True when
-## no foe is within rally_safe (it is out of reach and may rally). ponytail: a straight run, no path round blocked
-## ground: a unit boxed in by it stays where it is, routed, until it is cut down or rallies; it never blocks the end
+## no foe is within rally_safe (it is out of reach and may rally). PLAY-11: a straight run, but blocked ground ahead is rounded by the nav waypoint (ROUT_AHEAD);
+## a unit boxed in with no path stays where it is, routed, until it is cut down or rallies; it never blocks the end
 ## (only fighting units count) and never loops.
 func _run_from_foe(u: SimUnit) -> bool:
 	u.terrain = terrain_at(u.pos) # the ground's slowing counts for a runner too
@@ -2118,6 +2119,12 @@ func _run_from_foe(u: SimUnit) -> bool:
 	var d2 := INF if foe == null else u.pos.distance_squared_to(foe.pos)
 	var away := u.pos - foe.pos if foe != null and d2 <= look * look else Vector2.ZERO
 	u.flee_dir = away.normalized() if away != Vector2.ZERO else _edge_dir[u.side]
+	var g := nav_for(u.side)
+	if g != null: # PLAY-11: round blocked ground (a wall, a building, a river) instead of pressing against it
+		var goal := u.pos + u.flee_dir * ROUT_AHEAD
+		var w := g.waypoint(u.pos, goal)
+		if w != Vector2.INF and w != goal and w != u.pos:
+			u.flee_dir = u.pos.direction_to(w)
 	return d2 > safe * safe
 
 

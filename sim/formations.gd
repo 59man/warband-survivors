@@ -288,7 +288,7 @@ static func rank_slots(sim: BattleSim, side: SimSide, b: int) -> void:
 		for i in n: # the hot loop of a marching band: one pass, no calls without blocked ground
 			var u := units[r[i]]
 			var o := offs[i]
-			var p := a + across * o.x + f * o.y
+			var p := (a + across * o.x + f * o.y).clamp(sim._lo[u.id], sim._hi[u.id]) # PLAY-11: a slot off the field is unreachable, the band would wait on it for good
 			if inside:
 				p = p.clamp(room.position, room.end)
 			u.slot = p
@@ -300,6 +300,7 @@ static func rank_slots(sim: BattleSim, side: SimSide, b: int) -> void:
 	else:
 		for id in r:
 			var u := units[id]
+			u.slot = u.slot.clamp(sim._lo[id], sim._hi[id])
 			if inside:
 				u.slot = u.slot.clamp(room.position, room.end)
 			u.rank_face = f
