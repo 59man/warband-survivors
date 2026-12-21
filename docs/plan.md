@@ -49,7 +49,7 @@ result, and checks the evidence itself before the next task starts (superpowers:
 | 9. Hero armies | **Part 1 UI overhaul built and merged to `main` 2026-12-20** (options, campaign clicks and layout, hero figures, unit pictures, battle HUD, tips); Part 2 hero armies **built and merged to `main` 2026-12-20** (exchange, wounds and death, stories; `docs/plans/phase-9-part2.md`); Part 3 (hero types 13-16, turn's battle list, calculated sieges) not planned | `docs/plans/phase-9-ui.md` |
 | 10. Look and sound | not planned | – |
 | 5. Research (moved after 10 by the owner, 2026-11-19) | **deferred** (owner 2026-11-27: dropped for now) | – |
-| 11. Steam Deck | **deferred** (owner 2026-11-27: dropped for now) | – |
+| 11. Steam Deck | **dropped** (owner 2026-12-21: desktop only) | – |
 
 Sizes below are rough guesses in work sessions (one session = one usage window), to be corrected as phases finish.
 
@@ -277,7 +277,7 @@ heavy art arrives here (owner asked 2026-11-14).
 
 ## Phase 5. Research
 
-**Deferred (owner 2026-11-27): dropped for now; not planned or built until he brings it back.** Owner 2026-12-21: "we will probably not even try" the Deck; no frame-rate target for it.
+**Deferred (owner 2026-11-27): dropped for now; not planned or built until he brings it back.**
 
 **Goal:** a campaign has a direction you choose.
 
@@ -294,8 +294,8 @@ not deep enough yet for a proper research tree. Until then troops and upgrades u
 
 ## Phase 11. Steam Deck
 
-**Deferred (owner 2026-11-27): dropped for now; not planned or built until he brings it back.** Owner 2026-12-21: "we will probably not even try" the Deck; no frame-rate target for it. The rule that new features
-get no gamepad path still holds (keep the existing pad bindings working).
+**Dropped (owner 2026-12-21): desktop only.** No Deck port, no gamepad path, no 1280x800 rule. The text below is kept
+for history only.
 
 **Goal:** it plays well on the Deck.
 

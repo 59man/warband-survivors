@@ -28,7 +28,7 @@ Success is that he plays it for many evenings because he wants to see his city s
 - Battles are commanded, not just watched: groups, orders, terrain, counters, charges, walls.
 - A whole campaign loop (city, map, battle, save) is playable early, then deepened phase by phase. **(owner)**
 - Every phase ends with a build the owner can play and judge.
-- Playable on a Steam Deck with a gamepad alone.
+- ~~Playable on a Steam Deck with a gamepad alone.~~ Dropped by the owner 2026-12-21: desktop, mouse and keyboard only.
 
 **Non-goals**
 - Online multiplayer, mod support, selling the game, localisation.
@@ -66,7 +66,7 @@ Success is that he plays it for many evenings because he wants to see his city s
 | Hero | The Captain fights and commands |
 | Troop death | Permanent |
 | Controls | Bannerlord and Total War conventions |
-| Platforms | CachyOS desktop (Radeon RX 9060 XT since 2026-12-21), and Steam Deck (no performance target) |
+| Platforms | CachyOS desktop (Radeon RX 9060 XT since 2026-12-21); desktop only (Steam Deck dropped 2026-12-21) |
 | Build order | A thin slice of the whole game first, then deepen each part |
 | Language | English |
 
@@ -601,7 +601,7 @@ barracks (200 gold, at most 1 + cities held). Numbers in `docs/decisions.md` "Ph
 ## 11. Controls
 
 - Battle keeps today's scheme (full table in section 10.5): select a group, give an order; keyboard and mouse or gamepad.
-- City and map screens must work with a gamepad alone and be readable at 1280x800 on a Steam Deck.
+- City and map screens are built for mouse and keyboard on the desktop (gamepad and 1280x800 rules dropped 2026-12-21).
 - **(proposal)** On a gamepad the map is moved through from city to city and army to army along the roads, and
   the city screen from building place to building place; there is no free pointer. The mouse works as usual.
 - Total War and Bannerlord conventions wherever a choice exists.

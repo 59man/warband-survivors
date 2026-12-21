@@ -1269,3 +1269,9 @@ The owner's desktop now has a dedicated AMD Radeon RX 9060 XT 16 GB (Mesa radeon
 limit is gone from the docs. The owner also dropped the Steam Deck frame-rate bar the same day: the desktop is the only
 performance target. He will probably not port to the Deck at all (phase 11 stays deferred). Earlier frame-rate numbers in this file were measured on the old integrated GPU (Radeon 610M) and stay as
 history; re-measure with `tools/perf_game.sh` when a number matters.
+
+## Desktop only (2026-12-21)
+
+The owner dropped the Steam Deck: no port, no gamepad requirement and no 1280x800 readability rule. New features are
+built for mouse and keyboard at the desktop resolution. The "Gamepad deferred to phase 11" list is closed; existing pad
+bindings may stay in `game/controls.gd` but need not be kept working. Phase 11 is dropped.
