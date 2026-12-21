@@ -1,7 +1,13 @@
 extends SceneTree
-## godot --headless --path . -s tests/run.gd [-- --only=test_siege]
+## godot --headless --path . -s tests/run.gd [-- --only=test_siege] [--exclude=a,b] [--fast] [--strict-orphans]
+## --fast skips SLOW_FILES (the minutes-long ones), --exclude= skips the files whose name contains one of the parts.
+## Prints one `FILE name tests=N ms=M` line per file as it ends, `SLOW` for a test over SLOW_MS and `ORPHANS` when a
+## test leaves nodes behind (a failure only with --strict-orphans: older tests still leak a few).
 ## Runs every res://tests/test_*.gd (sorted), each test_* method on a fresh instance.
 ## A runtime script error during a test (Godot logs it and aborts the method) fails that test.
+
+const SLOW_FILES := ["test_city_layouts", "test_river_ai", "test_presets", "test_armour"]
+const SLOW_MS := 2000
 
 
 class ErrorCounter extends Logger:
@@ -29,13 +35,22 @@ func _initialize() -> void:
 	var errors := ErrorCounter.new()
 	OS.add_logger(errors)
 	var only := "" # --only=name: just the test files whose name contains it
+	var skip: Array[String] = []
+	var strict_orphans := false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
 			only = a.get_slice("=", 1)
+		elif a.begins_with("--exclude="):
+			skip.append_array(a.get_slice("=", 1).split(",", false))
+		elif a == "--fast":
+			skip.append_array(SLOW_FILES)
+		elif a == "--strict-orphans":
+			strict_orphans = true
 	var files: Array = []
 	for f in DirAccess.get_files_at("res://tests"):
 		if f.begins_with("test_") and f.ends_with(".gd") and (only == "" or f.contains(only)):
-			files.append(f)
+			if not skip.any(func(part: String) -> bool: return f.contains(part)):
+				files.append(f)
 	files.sort()
 	var passed := 0
 	var failed := 0
@@ -50,8 +65,11 @@ func _initialize() -> void:
 			if m.name.begins_with("test_"):
 				methods.append(m.name)
 		methods.sort()
+		var file_t0 := Time.get_ticks_msec()
 		for m in methods:
 			T.current = "%s::%s" % [f, m]
+			var t0 := Time.get_ticks_msec()
+			var orphans0 := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 			var before := T.failures
 			var errs_before := errors.count
 			# every test starts with no tips (a box would take its clicks; test_tips turns them on) and no saved file
@@ -74,6 +92,16 @@ func _initialize() -> void:
 				failed += 1
 			else:
 				passed += 1
+			var ms := Time.get_ticks_msec() - t0
+			if ms > SLOW_MS:
+				print("SLOW ", f, "::", m, " ms=", ms)
+			var leaked := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) - orphans0)
+			if leaked > 0:
+				print("ORPHANS ", f, "::", m, " +", leaked)
+				if strict_orphans:
+					print("FAIL ", f, ".", m, ": left ", leaked, " orphan nodes")
+					failed += 1
+		print("FILE ", f, " tests=", methods.size(), " ms=", Time.get_ticks_msec() - file_t0)
 	if passed + failed == 0:
 		print("FAIL no tests discovered")
 		failed = 1
