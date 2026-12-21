@@ -8,7 +8,7 @@ extends Control
 ## GameData.MAX_BATTLE_UNITS men (a Captain counts). The state and its rules are plain members, the screen follows them.
 ## Mouse and keyboard only (docs/decisions.md "Gamepad deferred to phase 11").
 
-const QUICK_BATTLE := "res://game/quick_battle.tscn"
+const MAIN_MENU := "res://game/main_menu.tscn" # owner 2026-12-21: quick battle is this builder, the ready battles are dev-only
 const BATTLE_SCENE := "res://game/battle.tscn"
 const GROUNDS: Array[String] = ["plain", "hills", "forest", "marsh", "river", "siege"]
 const ATTACKER := 0 # in a siege: this side brings the ladders,
@@ -40,15 +40,23 @@ var _msg: Label
 var _ask_dlg: ConfirmDialog # "Start this army again?" before a click on faction or budget drops bought regiments
 var _info: Label # what the card under the pointer (or focus) is
 var _pointed := [] # that card's [side, key]
+var _rng := RandomNumberGenerator.new() # the Random buttons; randomized, each click a new army
+## The choices of the last battle started here, so the builder opens with them again after it (empty at first).
+static var last := { }
 
 
 func _init() -> void:
+	_rng.randomize()
 	var keys := factions()
 	sides[0].faction = keys[0]
 	sides[1].faction = keys[1 % keys.size()]
 	for d in sides: # each side starts with its faction's `hero` type (none for a faction without one, such as the Beasts)
 		d.hero = GameData.FACTIONS[d.faction].hero
+	for k: String in last: # back from a battle: the same armies and ground again
+		set(k, last[k].duplicate(true) if last[k] is Array else last[k])
 
+	for k: String in last:
+		set(k, last[k].duplicate(true) if last[k] is Array else last[k])
 
 func _ready() -> void:
 	UiSound.ensure(self, "menu_music")
@@ -154,6 +162,38 @@ func buy(side: int, key: String) -> String:
 	units[key] = units.get(key, 0) + Regiments.size_of(key)
 	_refresh()
 	return ""
+
+
+## How often Random picks a troop of each place: a line first, then shooters, then riders. Engines ("rear") only for the
+## attacker of a siege, mages (a troop with a spell) seldom.
+const RANDOM_WEIGHT := { front = 3.0, back = 2.0, flank = 1.5, rear = 0.0 }
+const RANDOM_ENGINE := 0.4
+const RANDOM_MAGE := 0.3
+
+
+## Drops `side`'s regiments and buys a random mix of its faction's troops (RANDOM_WEIGHT) until no regiment fits the gold
+## or the battle's cap. The hero choice stays.
+func randomize_army(side: int, rng: RandomNumberGenerator) -> void:
+	sides[side].units = { }
+	var keys := buyable(sides[side].faction)
+	while true:
+		var pick: Array[String] = []
+		var weights := PackedFloat32Array()
+		for k in keys:
+			var u: Dictionary = GameData.UNITS[k]
+			var w: float = RANDOM_WEIGHT.get(GameData.place_of(u.cls), 1.0)
+			if GameData.place_of(u.cls) == "rear" and ground == "siege" and side != DEFENDER:
+				w = RANDOM_ENGINE
+			if u.has("spell"):
+				w = minf(w, RANDOM_MAGE)
+			if w > 0.0 and regiment_price(k) <= left(side) and men() + Regiments.size_of(k) <= GameData.MAX_BATTLE_UNITS:
+				pick.append(k)
+				weights.append(w)
+		if pick.is_empty():
+			break
+		var key := pick[rng.rand_weighted(weights)]
+		sides[side].units[key] = sides[side].units.get(key, 0) + Regiments.size_of(key)
+	_refresh()
 
 
 ## Sells one regiment of `key` back; false when the side has none.
@@ -316,7 +356,7 @@ func build_ui() -> void:
 	var go := UiTheme.button(bottom, "Fight", Vector2(150, 48))
 	go.pressed.connect(_start)
 	var back := UiTheme.button(bottom, "Back", Vector2(110, 48))
-	back.pressed.connect(func() -> void: get_tree().change_scene_to_file(QUICK_BATTLE))
+	back.pressed.connect(func() -> void: get_tree().change_scene_to_file(MAIN_MENU))
 	_ask_dlg = ConfirmDialog.new()
 	add_child(_ask_dlg)
 	_built = true
@@ -349,6 +389,12 @@ func _build_side(parent: Control, side: int) -> void:
 	ui.who = UiTheme.button(pick, "", Vector2(150, 44))
 	ui.who.tooltip_text = "Who plays this side: a person (one side at most) or the computer."
 	ui.who.pressed.connect(func() -> void: set_controller(side, "ai" if sides[side].controller == "human" else "human"))
+	ui.random = UiTheme.button(pick, "Random", Vector2(110, 44))
+	ui.random.tooltip_text = "Fill this army for its gold with a random mix of its faction's troops."
+	ui.random.pressed.connect(
+		func() -> void:
+			_ask_wipe(not sides[side].units.is_empty(), "Random army?", randomize_army.bind(side, _rng)),
+	)
 	ui.hero_row = HBoxContainer.new()
 	ui.hero_row.add_theme_constant_override("separation", 6)
 	box.add_child(ui.hero_row)
@@ -541,7 +587,7 @@ func _refresh() -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed(&"ui_cancel", false):
 		get_viewport().set_input_as_handled() # BUG-56
-		get_tree().change_scene_to_file(QUICK_BATTLE)
+		get_tree().change_scene_to_file(MAIN_MENU)
 
 
 ## Why the battle cannot start yet, or "": each side needs a troop that fights (engines do not), and both armies with
@@ -563,5 +609,6 @@ func _start() -> void:
 	if why != "":
 		_say(why)
 		return
+	last = { sides = sides.duplicate(true), budget = budget, ground = ground, wall = wall, towers = towers, ladders = ladders }
 	Battle.pending = make_setup(seed_value)
 	get_tree().change_scene_to_file(BATTLE_SCENE)

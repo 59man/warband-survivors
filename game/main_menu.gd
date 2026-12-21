@@ -9,7 +9,8 @@ extends Control
 ## fights its own siege).
 
 const CAMPAIGN_SCENE := "res://game/campaign_scene.tscn"
-const QUICK_SCENE := "res://game/quick_battle.tscn"
+const QUICK_SCENE := "res://game/army_builder.tscn" # quick battle = the army builder (owner 2026-12-21)
+const PRESET_SCENE := "res://game/quick_battle.tscn" # the ready battles, dev arguments only
 const NEW_SCENE := "res://game/new_campaign.tscn"
 const BUTTON := Vector2(460, 52)
 
@@ -74,7 +75,7 @@ func _ready() -> void:
 		if a.begins_with("--campaign-shot=") or a.begins_with("--map-perf="):
 			_dev_campaign.call_deferred()
 		elif (a.begins_with("--preset=") or a.begins_with("--shot=")) and not dev_campaign:
-			change_scene.call_deferred(QUICK_SCENE) # the quick battle reads the dev arguments itself
+			change_scene.call_deferred(PRESET_SCENE) # the preset screen reads the dev arguments itself
 			break # once: a second deferred change finds this menu already out of the tree
 
 

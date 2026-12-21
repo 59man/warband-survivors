@@ -333,3 +333,49 @@ func test_faction_and_budget_clicks_ask_before_dropping_regiments() -> void:
 	b._ask_dlg.yes.pressed.emit()
 	T.ok(b.budget != gold and b.sides[0].units.is_empty(), "Yes changes it and starts the armies again")
 	b.free()
+
+
+## Owner 2026-12-21: Random fills a side for its gold with a mix of its faction's troops; nothing more fits afterwards.
+func test_random_fills_a_side_for_its_gold() -> void:
+	var rng := RandomNumberGenerator.new()
+	for f: String in ArmyBuilder.factions():
+		var b := ArmyBuilder.new()
+		b.set_faction(0, f)
+		rng.seed = 7
+		b.randomize_army(0, rng)
+		var units: Dictionary = b.sides[0].units
+		T.ok(units.size() >= 2, "%s: a mix of troops, got %s" % [f, units])
+		T.ok(b.left(0) >= 0 and b.men() <= GameData.MAX_BATTLE_UNITS, "%s: within gold and cap" % f)
+		var buyable := ArmyBuilder.buyable(f)
+		for k: String in units:
+			T.ok(k in buyable, "%s: %s is its own troop" % [f, k])
+			T.ok(GameData.place_of(GameData.UNITS[k].cls) != "rear", "%s: no engines in a field battle" % f)
+			T.eq(units[k] % Regiments.size_of(k), 0, "%s: whole regiments of %s" % [f, k])
+		for k: String in buyable:
+			var fits := ArmyBuilder.regiment_price(k) <= b.left(0) and b.men() + Regiments.size_of(k) <= GameData.MAX_BATTLE_UNITS
+			T.ok(not fits or GameData.place_of(GameData.UNITS[k].cls) == "rear", "%s: %s would still fit" % [f, k])
+		b.free()
+	var c := ArmyBuilder.new()
+	rng.seed = 7
+	c.randomize_army(1, rng)
+	var first: Dictionary = c.sides[1].units.duplicate()
+	c.randomize_army(1, rng)
+	T.ok(c.sides[1].units != first or first.size() <= 1, "a second click makes another army")
+	c.free()
+
+
+## Back from a quick battle the builder opens with the armies and ground of the battle just fought.
+func test_the_builder_keeps_the_last_armies() -> void:
+	ArmyBuilder.last = { }
+	var b := ArmyBuilder.new()
+	b.ground = "hills"
+	T.eq(b.buy(0, "recruit"), "", "a regiment")
+	b.last = { sides = b.sides.duplicate(true), budget = b.budget, ground = b.ground, wall = 0, towers = 0, ladders = 0 }
+	var again := ArmyBuilder.new()
+	T.eq(again.sides[0].units, b.sides[0].units, "the same army")
+	T.eq(again.ground, "hills", "the same ground")
+	again.sides[0].units.clear()
+	T.ok(not ArmyBuilder.last.sides[0].units.is_empty(), "a copy: changing it leaves the saved choice")
+	ArmyBuilder.last = { }
+	b.free()
+	again.free()
