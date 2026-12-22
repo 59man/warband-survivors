@@ -456,8 +456,8 @@ static func draw(ci: CanvasItem, rect: Rect2, kind: String, colour := Ink.INK, s
 			ci.draw_circle(p.call(0.5, 0.5), 0.1 * s, Ink.INK, true, -1.0, true)
 			poly.call([p.call(0.5, 0.02), p.call(0.6, 0.16), p.call(0.5, 0.3), p.call(0.4, 0.16)], GOLD)
 		"pause": # the clock's buttons (TopBar)
-			for x in [0.34, 0.66]:
-				ln.call([p.call(x, 0.2), p.call(x, 0.8)], colour, W + 2.4)
+			for x in [0.2, 0.58]:
+				ci.draw_colored_polygon(PackedVector2Array([p.call(x, 0.16), p.call(x + 0.22, 0.16), p.call(x + 0.22, 0.84), p.call(x, 0.84)]), colour)
 		"town": # a wall between two towers
 			var wall := PackedVector2Array()
 			for q: Array in [[0.06, 0.9], [0.06, 0.2], [0.32, 0.2], [0.32, 0.45], [0.68, 0.45], [0.68, 0.2], [0.94, 0.2], [0.94, 0.9], [0.62, 0.9], [0.62, 0.66], [0.38, 0.66], [0.38, 0.9]]:

@@ -617,7 +617,7 @@ func top_info() -> Dictionary:
 	elif s.hero.dead:
 		d.captain = "Captain fallen"
 	else:
-		d.captain = "Captain %d/%d" % [ceili(maxf(s.hero.hp, 0.0)), int(s.hero.max_hp)]
+		d.captain = "Captain %d/%d" % [ceili(maxf(s.hero.hp, 0.0)), ceili(s.hero.max_hp)]
 		d.cry = maxf(_battle.sim.ability_wait(h, 0), 0.0)
 		d.ability = _ability(h)
 	d.mode = "%s mode" % _battle.mode.capitalize()
