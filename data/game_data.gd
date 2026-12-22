@@ -3112,6 +3112,9 @@ const AI_CLASS_DPS := { "inf": 1.0, "rng": 20.0, "cav": 0.5, "mage": 1.0, "siege
 ## ranged_dmg_mult x a shooter's damage, harm_mult x the power of a damaging (area) spell, mount_speed_mult x a rider's speed,
 ## engine_speed_mult x an engine's speed, impact_mult x charge impact, ai_stall_mult x the time the computer waits (AI_STALL),
 ## map_cost_mult x a campaign move's cost, sight cells added to an army's sight (negative = less). desc is the help page's words.
+## look is what the battle view draws (WeatherFx; a key left out changes nothing, clear has none): fog_density / fog_colour (depth fog),
+## sky_tint (the sky and its ambient light), light_mult x the sun and ambient energy, rain (drops per second, 0 = none), lightning
+## (a flash every 8 to 20 s with thunder after it), loops (the sound clips under the battle, BattleAudio).
 const WEATHER := {
 	"clear": {
 		name = "Clear",
@@ -3126,6 +3129,7 @@ const WEATHER := {
 		ai_stall_mult = 1.0,
 		map_cost_mult = 1.0,
 		sight = 0,
+		look = { },
 	},
 	"rain": {
 		name = "Rain",
@@ -3140,6 +3144,7 @@ const WEATHER := {
 		ai_stall_mult = 1.0,
 		map_cost_mult = 1.1,
 		sight = 0,
+		look = { fog_density = 0.006, fog_colour = Color("#6a727c"), sky_tint = Color("#5c646e"), light_mult = 0.8, rain = 2400, lightning = false, loops = ["rain_loop"] },
 	},
 	"fog": {
 		name = "Fog",
@@ -3154,6 +3159,7 @@ const WEATHER := {
 		ai_stall_mult = 1.25,
 		map_cost_mult = 1.0,
 		sight = -1,
+		look = { fog_density = 0.014, fog_colour = Color("#aab1b5"), sky_tint = Color("#a4abaf"), light_mult = 0.9, rain = 0, lightning = false, loops = [] },
 	},
 	"storm": {
 		name = "Storm",
@@ -3168,6 +3174,7 @@ const WEATHER := {
 		ai_stall_mult = 1.0,
 		map_cost_mult = 1.3,
 		sight = 0,
+		look = { fog_density = 0.01, fog_colour = Color("#454c55"), sky_tint = Color("#373e47"), light_mult = 0.6, rain = 4800, lightning = true, loops = ["wind_loop", "rain_loop"] },
 	},
 }
 ## The weather block of `kind` (clear for an unknown or empty one).

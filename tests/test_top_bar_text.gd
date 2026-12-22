@@ -86,3 +86,19 @@ func test_siege_line_in_the_bar() -> void:
 	T.ok(b.hud.status_text().contains("Time left 15:00"), "siege line: " + b.hud.status_text())
 	var f := start("skirmish")
 	T.ok(not f.hud.status_text().contains("Time left"), "no siege line in a field battle")
+
+
+func test_the_weather_shows_when_not_clear() -> void:
+	var b := start("skirmish")
+	T.ok(not b.hud.top_bar.text().contains("Rain"), "clear: no weather word")
+	b.free()
+	var st := Presets.make("skirmish", 1)
+	st.weather = "rain"
+	var r: Battle = load("res://game/battle.tscn").instantiate()
+	vp.add_child(r)
+	r.start(st)
+	r._deploy_done()
+	r.hud.refresh(1.0)
+	T.ok(r.hud.top_bar.text().contains("Rain"), "rain: its name in the bar")
+	T.ok(r.view.weather_fx.rain != null, "the battle dressed itself in rain")
+	T.eq(r.audio.weather_loops(), ["rain_loop"], "and plays the rain")

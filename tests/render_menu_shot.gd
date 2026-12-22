@@ -43,6 +43,9 @@ func _set_up_builder(m: ArmyBuilder, opt: Dictionary) -> void:
 	for i in 2:
 		if opt.has("faction%d" % i):
 			m.set_faction(i, opt["faction%d" % i])
+	if opt.has("weather"):
+		m.weather = opt.weather
+		m._refresh()
 	if opt.has("budget"):
 		m.set_budget(int(opt.budget))
 	if opt.has("ground"):

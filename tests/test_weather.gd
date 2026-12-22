@@ -141,3 +141,100 @@ func test_help_lists_the_weathers_from_data() -> void:
 	for k: String in GameData.WEATHER:
 		if k != "clear":
 			T.ok(text.replace("\n", " ").contains(GameData.WEATHER[k].desc), "help names %s" % k)
+
+
+## Phase 10 Part 3 Task 2: the look (WeatherFx), built on a bare sun and environment (in the tree: the rain reads the camera).
+func _dressed(kind: String) -> Array:
+	var tree: SceneTree = Engine.get_main_loop()
+	var env := Environment.new()
+	env.sky = Sky.new()
+	env.sky.sky_material = ProceduralSkyMaterial.new()
+	var sun := DirectionalLight3D.new()
+	var cam := Camera3D.new()
+	cam.look_at_from_position(Vector3(0, 30, 30), Vector3.ZERO)
+	var fx := WeatherFx.new()
+	for n: Node in [fx, sun, cam]:
+		tree.root.add_child(n)
+	fx.setup(kind, env, sun, cam)
+	return [fx, env, sun, cam]
+
+
+func test_clear_adds_nothing_and_changes_nothing() -> void:
+	var fresh_env := Environment.new()
+	var fresh_sun := DirectionalLight3D.new()
+	var fresh_energy := fresh_sun.light_energy
+	fresh_sun.free()
+	var d := _dressed("clear")
+	T.eq(d[0].get_child_count(), 0, "no node")
+	T.eq(d[1].fog_density, fresh_env.fog_density, "fog density unchanged")
+	T.ok(not d[1].fog_enabled, "no fog")
+	T.eq(d[1].ambient_light_energy, fresh_env.ambient_light_energy, "ambient unchanged")
+	T.eq(d[2].light_energy, fresh_energy, "sun unchanged")
+	T.ok(d[0].rain == null and d[0].until_flash < 0.0, "no rain, no lightning")
+	for n: Node in [d[0], d[2], d[3]]:
+		n.free()
+
+
+func test_each_weather_builds_its_look_from_data() -> void:
+	for k: String in ["rain", "fog", "storm"]:
+		var look: Dictionary = GameData.WEATHER[k].look
+		var d := _dressed(k)
+		var fx: WeatherFx = d[0]
+		T.eq(fx.rain != null, look.rain > 0, "%s: rain node iff the data has rain" % k)
+		T.eq(fx.until_flash >= 0.0, look.lightning, "%s: lightning iff the data says so" % k)
+		T.near(d[1].fog_density, look.fog_density, 0.00001, "%s: fog density" % k)
+		T.ok(d[1].fog_enabled, "%s: depth fog on" % k)
+		T.ok(d[2].light_energy < 1.0, "%s: darker sun" % k)
+		for n: Node in [fx, d[2], d[3]]:
+			n.free()
+	var storm := _dressed("storm")
+	T.ok(storm[0].until_flash >= WeatherFx.FLASH_MIN and storm[0].until_flash <= WeatherFx.FLASH_MAX, "first flash in 8 to 20 s")
+	T.ok(storm[0].rain.amount > _rain_amount("rain"), "a storm rains harder")
+	for n: Node in [storm[0], storm[2], storm[3]]:
+		n.free()
+
+
+func _rain_amount(kind: String) -> int:
+	var d := _dressed(kind)
+	var n: int = d[0].rain.amount
+	for x: Node in [d[0], d[2], d[3]]:
+		x.free()
+	return n
+
+
+func test_a_flash_lights_up_then_thunders_then_fades() -> void:
+	var d := _dressed("storm")
+	var fx: WeatherFx = d[0]
+	var calm: float = d[2].light_energy
+	var heard: Array[int] = [0]
+	fx.thunder.connect(func() -> void: heard[0] += 1)
+	fx.flash()
+	T.ok(fx.flashing() and d[2].light_energy > calm + 1.0, "the sun blazes")
+	fx.tick(WeatherFx.FLASH_TIME + 0.01)
+	T.ok(not fx.flashing(), "the flash ends")
+	T.near(d[2].light_energy, calm, 0.0001, "the light is back")
+	T.eq(heard[0], 0, "no thunder yet")
+	fx.tick(WeatherFx.THUNDER_MAX + 0.1)
+	T.eq(heard[0], 1, "thunder follows within THUNDER_MAX")
+	fx.until_flash = 0.01
+	fx.tick(0.02)
+	T.eq(fx.flashes, 2, "the timer flashes on its own")
+	for n: Node in [fx, d[2], d[3]]:
+		n.free()
+
+
+func test_the_rain_follows_the_camera() -> void:
+	var d := _dressed("rain")
+	var fx: WeatherFx = d[0]
+	fx.tick(0.01)
+	T.near(fx.rain.global_position.y, WeatherFx.RAIN_TOP, 0.01, "the box rides above the ground")
+	T.ok(absf(fx.rain.global_position.z) < 1.0, "over the ground the camera looks at (the origin)")
+	T.ok(fx.rain.local_coords == false, "drops stay in the world")
+	T.ok(fx.rain.emission_shape == CPUParticles3D.EMISSION_SHAPE_BOX, "a box of rain")
+	for n: Node in [fx, d[2], d[3]]:
+		n.free()
+
+
+func test_the_sim_knows_its_weather_key() -> void:
+	T.eq(BattleSim.new(_setup(["spearman"], "fog")).weather_key, "fog", "key kept")
+	T.eq(BattleSim.new(_setup(["spearman"])).weather_key, "clear", "clear by default")

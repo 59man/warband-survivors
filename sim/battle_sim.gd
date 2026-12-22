@@ -60,6 +60,7 @@ var arena: Rect2
 var terrain: Array[Dictionary] = []
 var time := 0.0
 var rng := RandomNumberGenerator.new()
+var weather_key := "clear" # its key (the view and the sound pick the weather's look by it)
 var weather: Dictionary = GameData.WEATHER.clear # the battle's GameData.WEATHER block (BattleSetup.weather), read by spawn and the computer's stall time
 var _size := 1.0 # BattleSetup.size: an engine's blow on a gate scales with it, its count does not (BattleSetup._scaled)
 ## Filled during a step, emptied at the start of the next. Spawn events from _init and from spawn() calls
@@ -209,6 +210,7 @@ func _init(setup: BattleSetup) -> void:
 	rng.seed = setup.seed
 	_size = setup.size
 	weather = GameData.weather(setup.weather)
+	weather_key = setup.weather if GameData.WEATHER.has(setup.weather) else "clear"
 	var ats: Array[Vector2] = []
 	arena = setup.arena
 	blocks = setup.blocks

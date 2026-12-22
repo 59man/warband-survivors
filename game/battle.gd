@@ -161,6 +161,9 @@ func start(setup: BattleSetup) -> void:
 	audio = BattleAudio.new()
 	add_child(audio)
 	audio.setup(camera)
+	view.set_weather(camera.camera) # camera.camera joins the tree in the rig's _ready, which add_child ran
+	audio.set_weather(sim.weather_key)
+	view.weather_fx.thunder.connect(audio.thunder)
 	for i in sim.sides.size():
 		if sim.sides[i].controller == "human":
 			human = i

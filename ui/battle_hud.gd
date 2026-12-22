@@ -601,7 +601,11 @@ func top_info() -> Dictionary:
 	var d := {
 		names = names, counts = counts, time = "t %s" % _clock(sim.time), captain = "", cry = -1.0,
 		selected = _battle.selection.size(), mode = "", fps = Engine.get_frames_per_second(), siege = siege_text(),
+		weather = "", weather_desc = "",
 	}
+	if sim.weather_key != "clear": # the weather's name and, as its tooltip, what it does
+		d.weather = sim.weather.name
+		d.weather_desc = "%s: %s" % [sim.weather.name, sim.weather.desc]
 	var h := _battle.human
 	if h < 0:
 		d.mode = "Watching"
