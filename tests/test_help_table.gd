@@ -65,7 +65,7 @@ func test_the_control_pages_are_tables_and_list_every_battle_action() -> void:
 	for t in tables:
 		T.ok(t.rows.size() >= 3, "%s has rows" % t.title)
 		for r: Array in t.rows:
-			T.eq(r.size(), 3, "a row is what, keys, actions")
+			T.eq(r.size(), 6, "a row is what, keys, actions, icon, short name, chips")
 			for a in r[2]:
 				listed[a] = true
 	for a in InputMap.get_actions():
@@ -75,15 +75,14 @@ func test_the_control_pages_are_tables_and_list_every_battle_action() -> void:
 	var b := _battle()
 	b.set_paused(true)
 	b.hud.show_help_page(0)
-	T.ok(
-		b.hud._help.get_meta("table").visible and not b.hud._help.get_meta("body").visible,
-		"a control page shows its table",
-	)
-	b.hud.show_help_page(tables.size())
-	T.ok(
-		not b.hud._help.get_meta("table").visible and b.hud._help.get_meta("body").visible,
-		"a rules page shows text",
-	)
+	var grid := func() -> Node: return b.hud._help.get_meta("table").get_child(0)
+	T.eq(grid.call().get_child_count(), tables[0].rows.size() + 1, "a tile per control, and one for the note")
+	for i in range(tables.size(), BattleHud.help_pages().size()):
+		b.hud.show_help_page(i)
+		T.ok(grid.call().get_child_count() >= 3, "rules page %d is cut into tiles" % (i + 1))
+		var about: Label = b.hud._help.get_meta("about")
+		grid.call().get_child(0).mouse_entered.emit()
+		T.ok(about.text.length() > 20 and about.text != BattleHud.ABOUT, "pointing at a tile tells its rule")
 
 
 func test_the_rules_text_has_no_faction_or_unit_key() -> void:

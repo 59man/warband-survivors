@@ -21,6 +21,9 @@ const DEATH_TIME := 1.0 # tip over for the first part, sink for the rest
 const DEATH_TIP := 0.4 # fraction of DEATH_TIME spent tipping
 const DEATH_SINK := 0.6 # metres
 const FALLBACK_COLOUR := Color(0.5, 0.5, 0.5)
+const POINTED := 1024 # added to a man's blend code while the pointer is on his regiment
+const POINT_FOE := Color(0.75, 0.08, 0.04)
+const POINT_OWN := Color(0.5, 0.38, 0.1)
 const RING_COLOUR := Color(1.0, 0.8, 0.2)
 ## Variety inside a regiment (phase E Task 10, view only): a unit draws look id % count of its troop (<key>_ss.glb, then
 ## <key>_v1_ss.glb ...), is SIZE_JITTER larger or smaller and TINT_JITTER lighter or darker, all from its id.
@@ -37,14 +40,15 @@ const STALL := 0.1
 
 ## One look of one troop key drawn as a MultiMesh: its buffer holds MM_STRIDE floats per instance (transform, custom data).
 class Group extends RefCounted:
+	var side := 0
 	var mm: MultiMesh
 	var node: MultiMeshInstance3D
 	var buf := PackedFloat32Array()
 	var n := 0
 
 
-const ROLL_STEP := 16.0 # as in unit_anim.gdshaderinc: the clip time carries floor(roll x ROLL_STEPS) of these
-const ROLL_STEPS := 256.0
+const ROLL_STEPS := 128 # of a wheel's turn (team_colour_mm.gdshader)
+const FADE_TIME := 0.12 # seconds one clip takes to go over into the next
 const MM_STRIDE := 20 # 12 floats of transform, 4 of colour (always white: the model's vertex colour must pass unchanged) and 4 of INSTANCE_CUSTOM
 
 class Slot extends RefCounted:
@@ -52,6 +56,7 @@ class Slot extends RefCounted:
 	var group: Group
 	var pos := Vector3.ZERO # where it was drawn last (the selection ring follows it)
 	var side := 0
+	var band := -2 # its band_key, -2 for a man in none (set_pointed)
 	var prev_pos := Vector2.ZERO
 	var cur_pos := Vector2.ZERO
 	var prev_yaw := 0.0
@@ -60,6 +65,13 @@ class Slot extends RefCounted:
 	var tint := TINTS / 2 # index into the side's tint materials
 	var phase := 0.0
 	var rig := "none" # GameData.rig_of; the rigs of GameData.GAITS have clips
+	var shield := false # a man with a shield blocks where another flinches
+	var blows := 0 # one-shots played, picks the next way to do it
+	var fade := 0.0 # 1 to 0: the share left of last_clip, which stands at last_u
+	var last_clip := 0
+	var last_u := 0.0
+	var under := 0 # the gait that moves the legs under a one-shot (0 = none), at under_u
+	var under_u := 0.0
 	var roll := 0.0 # turns a wheel has made (an engine rig only), packed into the clip time for the shader
 	var attack := "" # the clip its blow plays (GameData.attack_clip_of)
 	var speed := 0.0 # metres per second it moved over the last sim step
@@ -85,7 +97,7 @@ var _materials: Array[ShaderMaterial] = [] # side * TINTS + tint
 var _flash_material: StandardMaterial3D # shared white overlay for every hit unit
 var multimesh := false # set before setup(): draw by MultiMesh (the view takes Settings.multimesh_units)
 var held := { } # ids of dead units that stay standing until a `death` event plays (BattleView holds them while their killing missile flies)
-var _groups := { } # key + look index -> Group
+var _groups := { } # key, look index and side -> Group
 var _mm_shader: Shader
 var _meshes := { } # key to Array[Mesh]: the looks of that troop (empty when the model could not be loaded)
 var _slots := { } # unit id to Slot
@@ -100,6 +112,8 @@ var top_height := func(p: Vector2) -> float:
 	return ground_height.call(p)
 var ground_height := func(_p: Vector2) -> float:
 	return 0.0
+var _pointed := -1 # the band_key of the regiment under the pointer, -1 for none
+var _human := -1 # the side the person plays, for the colour of that light
 var _selected := { } # unit id to true
 var _shader: Shader
 var _stamp := 0
@@ -114,6 +128,8 @@ var _gone: Array[int] = [] # scratch list, reused
 func setup(side_colours: Array[Color]) -> void:
 	_colours = side_colours
 	_materials.clear()
+	for g: Group in _groups.values():
+		g.node.material_override.set_shader_parameter("side_color", _colour_of(g.side))
 	for s: Slot in _slots.values(): # a second setup recolours what is already drawn
 		if s.node != null:
 			s.node.material_override = _material_of(s.side, s.tint)
@@ -212,8 +228,8 @@ func play(event: Dictionary) -> void:
 			var t: Slot = _slots.get(event.target)
 			if t != null:
 				t.flash = FLASH_TIME
-				if t.once.is_empty() and t.dying < 0.0: # not in the middle of its own blow
-					_play_once(t, GameData.clip_for(t.rig, "flinch"))
+				if (t.once.is_empty() or GameData.ANIM[t.once].get("rest", false)) and t.dying < 0.0: # not in the middle of its own blow
+					_play_once(t, GameData.clip_for(t.rig, "block" if t.shield and t.rig == "man" else "flinch"))
 			if a != null and a.dying < 0.0:
 				_play_once(a, _blow_of(a, event.get("ranged", false)))
 			if a != null and t != null and not event.get("ranged", false): # an archer shooting does not lunge
@@ -235,9 +251,13 @@ func play(event: Dictionary) -> void:
 
 ## Starts a one-shot clip on a slot ("" = the rig has none: nothing plays).
 func _play_once(s: Slot, clip: String) -> void:
-	if clip != "":
-		s.once = clip
-		s.once_t = 0.0
+	if clip == "":
+		return
+	var alts: Array = GameData.ANIM[clip].get("alts", [])
+	s.blows += 1
+	var pick := (s.blows + int(s.phase * 100.0)) % (alts.size() + 1) # each man goes round the ways to do it, from his own start
+	s.once = clip if pick == 0 else alts[pick - 1]
+	s.once_t = 0.0
 
 
 ## The clip of a blow, in the slot's rig: a shooter's own for a shot, strike for a blow in melee (an archer out of arrows), an
@@ -251,18 +271,38 @@ func _blow_of(a: Slot, ranged: bool) -> String:
 ## The ANIM id a slot draws now (0 = none: a rig with no clips, a corpse): a climber climbs, a one-shot plays out, else
 ## the motion decides (GameData.GAITS: idle, walk, run, or a mount's gaits). View only; the sim already did everything.
 func clip_of(s: Slot) -> int:
-	if not GameData.GAITS.has(s.rig) or s.dying >= 0.0:
+	if not GameData.GAITS.has(s.rig):
 		return 0
+	if s.dying >= 0.0:
+		return GameData.ANIM[s.once].id if GameData.ANIM.has(s.once) and GameData.ANIM[s.once].get("hold", false) else 0
 	if s.climb_y >= 0.0:
 		return GameData.ANIM.climb.id
 	if not s.once.is_empty():
 		return GameData.ANIM[s.once].id
+	return _gait_of(s)
+
+
+## The clip of the way it moves now.
+func _gait_of(s: Slot) -> int:
 	var v := 0.0 if _since_step > STALL else s.speed / s.base_speed
 	var gait := ""
 	for g: Array in GameData.GAITS[s.rig]: # slowest first: the last one reached plays
 		if v >= g[0]:
 			gait = g[1]
 	return GameData.ANIM[gait].id
+
+
+## Lights up the men of band `key` (a BattleSim.band_key, -1 for none): red for a foe of side `human`, gold for his own.
+func set_pointed(key: int, human: int) -> void:
+	_pointed = key
+	if human != _human:
+		_human = human
+		for g: Group in _groups.values():
+			g.node.material_override.set_shader_parameter("point_color", _point_colour(g.side))
+
+
+func _point_colour(side: int) -> Color:
+	return POINT_OWN if side == _human else POINT_FOE
 
 
 func set_selected(ids: Array[int]) -> void:
@@ -305,6 +345,8 @@ func ring_of(id: int) -> Node3D:
 ## The corpse stays where it fell: without this the blend would carry it back to the previous step's place.
 func _start_dying(s: Slot) -> void:
 	s.dying = 0.0
+	s.once = ""
+	_play_once(s, GameData.clip_for(s.rig, "die"))
 	s.prev_pos = s.cur_pos
 	s.prev_yaw = s.cur_yaw
 
@@ -339,6 +381,8 @@ func _pose(s: Slot, id: int, blend: float, dt: float) -> bool:
 		var k := s.dying / DEATH_TIME
 		tip = smoothstep(0.0, DEATH_TIP, k) * (PI / 2.0)
 		y -= DEATH_SINK * smoothstep(DEATH_TIP, 1.0, k)
+		if s.group != null:
+			_advance(s, dt)
 	else:
 		if s.group != null and GameData.GAITS.has(s.rig): # the clips replace bob, sway and lunge
 			_advance(s, dt)
@@ -352,7 +396,7 @@ func _pose(s: Slot, id: int, blend: float, dt: float) -> bool:
 				p += s.lunge_dir * (sin(PI * (1.0 - s.lunge / LUNGE_TIME)) * LUNGE_DIST)
 	var b := Basis(Vector3.UP, yaw)
 	if tip != 0.0:
-		b *= Basis(Vector3.RIGHT, -tip)
+		b *= Basis(Vector3.RIGHT.rotated(Vector3.UP, _fall_of(s)), -tip)
 	if sway != 0.0:
 		b *= Basis(Vector3.FORWARD, sway)
 	if s.scale != 1.0:
@@ -365,20 +409,43 @@ func _pose(s: Slot, id: int, blend: float, dt: float) -> bool:
 	return true
 
 
+## Which way a dead man falls, in radians from straight back: men any way, a mount or beast on its side, an engine back.
+func _fall_of(s: Slot) -> float:
+	match s.rig:
+		"man", "giant":
+			return s.phase * 0.5 - PI * 0.5 if int(s.phase * 100.0) % 4 != 0 else s.phase # most on the back half, some on the face
+		"rider", "beast":
+			return PI * 0.5 if s.phase > PI else -PI * 0.5
+	return 0.0
+
+
 ## Moves a man's clip on by dt: a one-shot ends after its length, a new clip starts at 0, a walk or run keeps pace with the
 ## ground it covers (ANIM stride), the others run in real time.
 func _advance(s: Slot, dt: float) -> void:
 	if not s.once.is_empty():
 		s.once_t += dt
-		if s.once_t >= GameData.ANIM[s.once].length:
+		var o: Dictionary = GameData.ANIM[s.once]
+		if o.get("rest", false) and s.speed > 0.05 * s.base_speed and _since_step <= STALL:
+			s.once = "" # a stance is for standing
+		elif s.once_t >= o.length and not o.get("hold", false):
 			s.once = GameData.ANIM[s.once].get("then", "") # the arm winds back after the shot
 			s.once_t = 0.0
 	if s.rig == "engine" and _since_step <= STALL: # wheels roll with the ground covered, and only then
 		s.roll = fposmod(s.roll + s.speed * dt / GameData.WHEEL_CIRCUMFERENCE, 1.0)
 	var c := clip_of(s)
+	s.fade = maxf(s.fade - dt / FADE_TIME, 0.0)
 	if c != s.clip:
+		s.last_clip = s.clip
+		s.last_u = minf(_u_of(s), 31.0 / 32.0)
+		s.fade = 1.0 if s.clip > 0 else 0.0
 		s.clip = c
 		s.clip_t = 0.0
+	s.under = 0
+	if not s.once.is_empty() and s.dying < 0.0 and s.speed > 0.05 * s.base_speed and _since_step <= STALL:
+		s.under = _gait_of(s) # it strikes on the move: the legs go on
+		var g: Dictionary = _tables.clips[s.under]
+		if g.get("stride", 0.0) > 0.0:
+			s.under_u = fposmod(s.under_u + dt * minf(s.speed / g.stride, MAX_RATE / g.length), 1.0)
 	var a: Dictionary = _tables.clips[c] if c > 0 else {}
 	if a.is_empty():
 		return
@@ -388,6 +455,27 @@ func _advance(s: Slot, dt: float) -> void:
 		s.clip_t = fposmod(s.clip_t + dt * minf(s.speed / a.stride, MAX_RATE / a.length) * a.length, a.length)
 	else:
 		s.clip_t = fposmod(s.clip_t + dt, a.length)
+
+
+## How far along its clip a slot is, 0 to 1.
+func _u_of(s: Slot) -> float:
+	if s.clip == 0:
+		return 0.0
+	var a: Dictionary = _tables.clips[s.clip]
+	var u: float = (s.clip_t + _clip_offset(s)) / a.length
+	return fposmod(u, 1.0) if a.loop else clampf(u, 0.0, 1.0)
+
+
+## The clip number for the shader: the clip, and the time of the one that fades out or moves the legs (unit_anim.gdshaderinc).
+func _clip_code(s: Slot) -> int:
+	return s.clip + 64 * (int((s.under_u if s.under > 0 else s.last_u) * 32.0) % 32)
+
+
+## The other clip and its share: 15 = it is a gait that moves the legs, 1 to 14 = it fades out.
+func _blend_code(s: Slot) -> int:
+	if s.clip > 0 and s.under > 0:
+		return s.under + 64 * 15
+	return s.last_clip + 64 * ceili(s.fade * 14.0) if s.clip > 0 and s.last_clip > 0 else 0
 
 
 ## Shows every drawn unit at its sim position at once, without the slide from the previous step: for units the sim
@@ -416,6 +504,7 @@ func _new_slot(u: SimUnit) -> Slot:
 		return null
 	var s := Slot.new()
 	s.side = u.side
+	s.band = BattleSim.band_key(u) if u.band != -1 else -2
 	s.prev_pos = u.pos
 	s.cur_pos = u.pos
 	s.on_wall = u.on_wall
@@ -429,10 +518,14 @@ func _new_slot(u: SimUnit) -> Slot:
 	s.phase = fmod(u.id * 0.7, TAU)
 	s.rig = GameData.rig_of(u.key)
 	s.attack = GameData.attack_clip_of(u.key)
+	s.shield = GameData.UNITS[u.key].get("shield", false)
+	s.blows = 0
+	s.fade = 0.0
+	s.under = 0
 	s.base_speed = maxf(u.speed, 0.1)
 	s.radius = u.radius
 	if multimesh:
-		s.group = _group_of(u.key, u.id % meshes.size(), meshes[u.id % meshes.size()])
+		s.group = _group_of(u.key, u.side, u.id % meshes.size(), meshes[u.id % meshes.size()])
 		_slots[u.id] = s
 		return s
 	var n: MeshInstance3D = _free.pop_back() if not _free.is_empty() else MeshInstance3D.new()
@@ -463,8 +556,8 @@ func _exit_tree() -> void:
 	_slots.clear()
 
 
-func _group_of(key: String, look: int, mesh: Mesh) -> Group:
-	var gk := "%s#%d" % [key, look]
+func _group_of(key: String, side: int, look: int, mesh: Mesh) -> Group:
+	var gk := "%s#%d#%d" % [key, look, side]
 	var g: Group = _groups.get(gk)
 	if g == null:
 		g = Group.new()
@@ -481,10 +574,18 @@ func _group_of(key: String, look: int, mesh: Mesh) -> Group:
 		var m := ShaderMaterial.new()
 		m.shader = _mm_shader
 		m.set_shader_parameter("clip_tex", anim_tables().texture)
+		m.set_shader_parameter("side_color", _colour_of(side))
+		m.set_shader_parameter("tint_jitter", TINT_JITTER)
+		m.set_shader_parameter("point_color", _point_colour(side))
+		g.side = side
 		g.node.material_override = m
 		add_child(g.node)
 		_groups[gk] = g
 	return g
+
+
+func _colour_of(side: int) -> Color:
+	return _colours[side] if side < _colours.size() else FALLBACK_COLOUR
 
 
 ## Appends the pose of `s` (basis `b`, position s.pos) to its group's buffer.
@@ -493,8 +594,6 @@ func _write(s: Slot, b: Basis) -> void:
 	var at := g.n * MM_STRIDE
 	if at + MM_STRIDE > g.buf.size():
 		g.buf.resize(maxi(g.buf.size() * 2, 64 * MM_STRIDE))
-	var c := _colours[s.side] if s.side < _colours.size() else FALLBACK_COLOUR
-	var tint := 1.0 + (s.tint / float(TINTS - 1) * 2.0 - 1.0) * TINT_JITTER
 	var buf := g.buf
 	buf[at] = b.x.x
 	buf[at + 1] = b.y.x
@@ -512,17 +611,12 @@ func _write(s: Slot, b: Basis) -> void:
 	buf[at + 13] = 1.0
 	buf[at + 14] = 1.0
 	buf[at + 15] = 1.0
-	buf[at + 16] = pack_colour(c)
-	buf[at + 17] = tint + (2.0 if s.flash_on else 0.0)
-	buf[at + 18] = s.clip
-	buf[at + 19] = s.clip_t + _clip_offset(s) + ROLL_STEP * floorf(s.roll * ROLL_STEPS) # a wheel's turn rides on the time (unit_anim.gdshaderinc)
+	buf[at + 16] = _blend_code(s) + (POINTED if s.band == _pointed else 0)
+	buf[at + 17] = s.tint + (8 if s.flash_on else 0) + 16 * (int(s.roll * ROLL_STEPS) % ROLL_STEPS)
+	buf[at + 18] = _clip_code(s)
+	buf[at + 19] = s.clip_t + _clip_offset(s)
 	g.buf = buf
 	g.n += 1
-
-
-## A colour as one float: r * 65536 + g * 256 + b, each channel 0 to 255 (exact in a 32-bit float), unpacked by the shader.
-static func pack_colour(c: Color) -> float:
-	return float(c.r8 * 65536 + c.g8 * 256 + c.b8)
 
 
 ## Where in its loop a man's clip starts: his own random share of the clip's length, so a band is never in step.
@@ -532,25 +626,60 @@ func _clip_offset(s: Slot) -> float:
 	return s.phase / TAU * _tables.clips[s.clip].length
 
 
-## GameData.ANIM for the shader: `texture` (see unit_anim.gdshaderinc: width PARTS + 2, a row per clip id) and
+const CLIP_ROWS := 13 # and CLIP_FRAMES: as in unit_anim.gdshaderinc
+const CLIP_FRAMES := 32
+const HIPS := { man = 0.85, rider = 1.5, mount = 1.5, beast = 9.0, giant = 1.5, engine = 9.0 } # metres: a trunk twists and bows above them
+
+
+## GameData.ANIM for the shader: `texture` (see unit_anim.gdshaderinc: CLIP_ROWS rows per clip id, sampled poses) and
 ## `clips[id]` = the clip's block (id 0 is empty), for the renderer's own timing. Built once.
 func anim_tables() -> Dictionary:
 	if _tables.is_empty():
-		var parts := GameData.PARTS.size()
-		var img := Image.create_empty(parts + 2, GameData.ANIM_MAX_CLIPS, false, Image.FORMAT_RGBAF)
+		var img := Image.create_empty(CLIP_FRAMES + 1, GameData.ANIM_MAX_CLIPS * CLIP_ROWS, false, Image.FORMAT_RGBAF)
 		var clips: Array[Dictionary] = []
 		clips.resize(GameData.ANIM_MAX_CLIPS)
 		for name: String in GameData.ANIM:
 			var a: Dictionary = GameData.ANIM[name]
 			clips[a.id] = a
-			img.set_pixel(parts, a.id, Color(a.length, 1.0 if a.loop else 0.0, a.get("lean", 0.0), 0.0))
-			var bob: Array = a.get("bob", [0.0, 0.0, 0.0])
-			img.set_pixel(parts + 1, a.id, Color(bob[0], bob[1], bob[2], 0.0))
-			for part: String in a.swings:
-				var w: Array = a.swings[part]
-				img.set_pixel(GameData.PARTS[part], a.id, Color(w[0], w[1], w[2] if w.size() > 2 else 1.0, w[3] if w.size() > 3 else 0.0))
+			var row: int = a.id * CLIP_ROWS
+			for x in CLIP_FRAMES + 1:
+				img.set_pixel(x, row, Color(a.length, 1.0 if a.loop else 0.0, HIPS[a.rig], 0.0))
+				for part: String in GameData.PARTS:
+					if part != "body":
+						img.set_pixel(x, row + GameData.PARTS[part], pose_at(a, part, x / float(CLIP_FRAMES)))
+				img.set_pixel(x, row + CLIP_ROWS - 1, pose_at(a, "body", x / float(CLIP_FRAMES)))
 		_tables = { texture = ImageTexture.create_from_image(img), clips = clips }
 	return _tables
+
+
+## The pose of `part` at u = 0 to 1 along clip block `a`: its swing plus its keys. (pitch, sweep, slide, bend), and for
+## "body" (lean, twist, bow, rise).
+static func pose_at(a: Dictionary, part: String, u: float) -> Color:
+	var out := Color(0, 0, 0, 0)
+	if part == "body":
+		out.r = a.get("lean", 0.0) * (1.0 if a.loop else sin(PI * u))
+		if a.has("bob"):
+			out.a = a.bob[0] * (0.5 + 0.5 * sin(TAU * (u * a.bob[1] + a.bob[2])))
+	elif a.swings.has(part):
+		var w: Array = a.swings[part]
+		var sw := sin(TAU * (u * (w[2] if w.size() > 2 else 1.0) + w[1]))
+		out.r = w[0] * sw
+		out.b = (w[3] if w.size() > 3 else 0.0) * sw
+	var keys: Array = a.get("keys", {}).get(part, [])
+	if keys.is_empty():
+		return out
+	var from: Array = [0.0]
+	var to: Array = [1.0]
+	for k: Array in keys:
+		if k[0] <= u:
+			from = k
+		else:
+			to = k
+			break
+	var e := 0.0 if to[0] <= from[0] else smoothstep(from[0], to[0], u)
+	for i in 4:
+		out[i] += lerpf(from[i + 1] if from.size() > i + 1 else 0.0, to[i + 1] if to.size() > i + 1 else 0.0, e)
+	return out
 
 
 ## Hands a group's buffer to the MultiMesh: room for every instance written, only those drawn.

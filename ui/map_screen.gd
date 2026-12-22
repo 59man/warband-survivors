@@ -33,6 +33,7 @@ signal level_up(army: int) # the hero card's Level up plate: the scene opens the
 ## A never-seen cell on the minimap.
 const UNKNOWN_GROUND := Color("#1c1a17")
 const TOP_RECT := Rect2(16, 8, 1248, 52) # the iron top bar as the town screen still draws it (the map anchors its own bar)
+const CURSOR_MS := 50 # at most one look at the pointer per this many ms of mouse motion
 const HOVER_WAIT := 0.1 # s the mouse must be still before the march is planned and shown
 const NO_CELL := Vector2i(-1, -1)
 const CAMERA_PITCH := 60.0 # degrees: steeper than the battle camera, to read the land from above
@@ -77,6 +78,7 @@ var _plan: Dictionary = { } # the plan drawn now ({cells, ends} or {})
 var _marks: Array[Dictionary] = [] # Campaign.attack_marks(viewer()), worked out in refresh
 var _locked := false
 var _left_down := false
+var _cursor_ms := 0 # when the pointer was last chosen (_show_cursor)
 var _hover_local := Vector2.ZERO # the still mouse, in map coordinates
 var _hover_timer: Timer
 var _mid_down := false
@@ -635,6 +637,27 @@ func _ribbon_army(id: int) -> void:
 	select_army(id)
 
 
+## A battle of the strip: shows the place and asks; on yes the attack goes out, and the pre-battle panel offers to fight or
+## to calculate it.
+func _ribbon_battle(o: Dictionary) -> void:
+	if _locked:
+		return
+	focus_on_cell(o.cell)
+	ask(
+		"%s?" % c.option_name(o),
+		"%d men against %d, %d%% of the strength is yours." % [o.men[0], o.men[1], RealmRibbon.share(o.odds)],
+		"Attack",
+		"Wait",
+		func() -> void:
+			c.start_option(o)
+			_clear_plan()
+			refresh()
+			play(c.take_moves())
+			_moved(),
+		true,
+	)
+
+
 func _ribbon_city(city: int, open: bool) -> void:
 	if _locked:
 		return
@@ -745,12 +768,15 @@ func _build() -> void:
 	_ribbon.offset_bottom = -(BOTTOM_H + 20.0)
 	_ribbon.army_picked.connect(_ribbon_army)
 	_ribbon.city_picked.connect(_ribbon_city)
+	_ribbon.battle_picked.connect(_ribbon_battle)
 	add_child(_ribbon)
 	# input timer
 	_hover_timer = Timer.new()
 	_hover_timer.one_shot = true
 	_hover_timer.wait_time = HOVER_WAIT
-	_hover_timer.timeout.connect(func() -> void: hover_at(_hover_local))
+	_hover_timer.timeout.connect(func() -> void: hover_at(_hover_local); _show_cursor())
+	mouse_exited.connect(Cursors.use.bind("point")) # onto a panel or a button
+	tree_exiting.connect(Cursors.use.bind("point"))
 	add_child(_hover_timer)
 	_help = CampaignHelp.new(_viewer_kind()) # last: over everything
 	add_child(_help)
@@ -1324,6 +1350,15 @@ func _gui_input(e: InputEvent) -> void:
 	elif e is InputEventMouseMotion:
 		_hover_local = e.position - Vector2(0.0, TOP_H)
 		_hover_timer.start() # the path shows once the mouse has been still for HOVER_WAIT
+		if Time.get_ticks_msec() - _cursor_ms >= CURSOR_MS:
+			_show_cursor()
+
+
+## The pointer says what a click at the mouse would do (hover_action).
+func _show_cursor() -> void:
+	_cursor_ms = Time.get_ticks_msec()
+	var action := hover_action(_hover_local)
+	Cursors.use(action if action != "" else "point")
 
 
 ## A left click on the map selects what stands under the pointer: one of your armies, a town, or nothing.

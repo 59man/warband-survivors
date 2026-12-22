@@ -49,7 +49,7 @@ func test_one_instance_per_man_in_few_nodes() -> void:
 	for g in groups():
 		total += g.multimesh.visible_instance_count
 	T.eq(total, 40, "all 40 are instances")
-	T.ok(groups().size() <= r.variant_count("spearman"), "one node per look, not per man: %d" % groups().size())
+	T.ok(groups().size() <= 2 * r.variant_count("spearman"), "one node per look and side, not per man: %d" % groups().size())
 	T.ok(r.node_of(0) == null, "no node per man")
 
 
@@ -61,8 +61,8 @@ func test_position_and_side_colour_in_the_buffer() -> void:
 	var b := g.multimesh.buffer
 	T.near(b[3], 12.0, 0.01, "x")
 	T.near(b[11], 5.0, 0.01, "z")
-	T.eq(b[16], UnitRenderer.pack_colour(Color.RED), "side colour packed")
-	T.ok(b[17] > 0.5 and b[17] < 1.5, "tint, no flash")
+	T.eq(groups()[0].material_override.get_shader_parameter("side_color"), Color.RED, "the side colour is the group's")
+	T.ok(b[17] >= 0.0 and b[17] < 8.0, "tint step, no flash")
 
 
 func test_flash_and_death_and_release() -> void:
@@ -71,7 +71,7 @@ func test_flash_and_death_and_release() -> void:
 	frame(us, 0)
 	r.play({ kind = "hit", attacker = 9, target = 1 })
 	frame(us, 1)
-	T.ok(groups()[0].multimesh.buffer[17] > 1.5, "flashing: tint + 2")
+	T.ok(groups()[0].multimesh.buffer[17] >= 8.0, "flashing: tint step + 8")
 	r.play({ kind = "death", id = 1 })
 	u.dead = true
 	for i in 100:

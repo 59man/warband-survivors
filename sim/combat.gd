@@ -79,9 +79,10 @@ static func hit_multiplier(a: SimUnit, t: SimUnit, side := -1, melee := false) -
 static func charge_applies(a: SimUnit, t: SimUnit, side := -1) -> bool:
 	if a.ranged or a.charge <= 1.0 or a.run < GameData.CHARGE_RUN or a.rest > 0.0 or a.mods.has("no_charge"):
 		return false
-	if not t.brace and (t.cls != "inf" or t.run != 0.0):
+	var closed: bool = t.cls == "inf" and t.run == 0.0 and GameData.SHAPES[t.shape].get("all_round", false)
+	if not t.brace and not closed: # only spears and a closed square or ring stop horses (owner 2026-12-22)
 		return true
-	return (side if side >= 0 else hit_side(a, t)) != FRONT # standing infantry (and a `brace` unit, walking or not) is braced from the front
+	return (side if side >= 0 else hit_side(a, t)) != FRONT
 
 
 ## The share of a full impact `a`'s last step earned (phase E Ruling 7): 0.0 at IMPACT_MIN, 1.0 at its run speed

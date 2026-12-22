@@ -12,6 +12,7 @@ extends Button
 
 const SIZE := Vector2(72, 96)
 const COMPACT_SIZE := Vector2(48, 64) # the map panel's cards: icon, count and bar only
+const DOING_ICONS := { fight = "sword", shoot = "arrows", march = "boots" }
 const STEADY := Color("#55585c") # iron
 const AMBER := Color("#d98b1c")
 const RED := Color("#b3261a")
@@ -59,12 +60,15 @@ var regiment := false
 var men := 0
 var full := 0
 var marks: Array = [] # ink icon kinds of the orders given to a regiment card (set_marks)
+var doing := "" # what the regiment is at: "fight", "shoot", "march" or "" (set_doing)
+var edge := 0 # its melee: 1 it wins, -1 it loses
 var morale := 1.0 # 0..1 of the regiment's top morale
 var small := false:
 	set(v):
 		if v != small:
 			small = v
 			_layout()
+var _name_panel: PanelContainer
 var shift := false # Shift was down when the current click began
 var hover_light := true # the card brightens under the mouse; off for a card that does nothing on a click
 ## The small card of the map panel (48 x 64): the same drawing at a smaller scale. Set it before the loss or price line.
@@ -116,6 +120,65 @@ func _init() -> void:
 			queue_redraw(),
 	)
 	gui_input.connect(_on_gui_input)
+	mouse_entered.connect(_show_name)
+	mouse_exited.connect(_hide_name)
+	visibility_changed.connect(_hide_name)
+	set_process(false)
+
+
+## The name panel (owner 2026-12-22): pointing at a card shows at once what its tooltip_text says, the name on top in
+## bold and the rest under it. It takes the place of the slow system tooltip and follows the text while it is up.
+func _show_name() -> void:
+	if tooltip_text == "" or _name_panel != null:
+		return
+	_name_panel = PanelContainer.new()
+	_name_panel.name = "NamePanel"
+	_name_panel.top_level = true
+	_name_panel.z_index = 100
+	_name_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color("#f3e6c4")
+	box.border_color = UiTheme.INK
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(4)
+	box.set_content_margin_all(8)
+	_name_panel.add_theme_stylebox_override("panel", box)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	_name_panel.add_child(v)
+	UiTheme.label(v, "", 22, UiTheme.INK).add_theme_font_override("font", UiTheme.font("bold"))
+	UiTheme.label(v, "", 18, UiTheme.INK_DIM)
+	add_child(_name_panel)
+	set_process(true)
+	_process(0.0)
+
+
+func _hide_name() -> void:
+	if _name_panel != null:
+		_name_panel.queue_free()
+		_name_panel = null
+		set_process(false)
+
+
+func _process(_dt: float) -> void:
+	if _name_panel == null:
+		return
+	var parts := tooltip_text.split(": ", true, 1)
+	var lines := _name_panel.get_child(0)
+	lines.get_child(0).text = parts[0]
+	lines.get_child(1).text = parts[1] if parts.size() > 1 else ""
+	lines.get_child(1).visible = parts.size() > 1
+	_name_panel.reset_size()
+	var at := get_global_rect()
+	var up := at.position.y - _name_panel.size.y - 6.0
+	_name_panel.position = Vector2(
+		clampf(at.get_center().x - _name_panel.size.x / 2.0, 4.0, maxf(4.0, get_viewport_rect().size.x - _name_panel.size.x - 4.0)),
+		up if up >= 4.0 else at.end.y + 6.0,
+	)
+
+
+func _get_tooltip(_at: Vector2) -> String:
+	return "" # the name panel tells it
 
 
 ## `shift` comes from the press only. A release that is not a click (off the card, or on a disabled card) forgets it, so
@@ -194,6 +257,16 @@ func set_marks(kinds: Array) -> void:
 	if kinds == marks:
 		return
 	marks = kinds.duplicate()
+	queue_redraw()
+
+
+## What the regiment is doing, drawn in the picture's top right corner: a sword (on green while it wins its melee, on red
+## while it loses), arrows while it shoots, a boot on the march; nothing while it stands.
+func set_doing(what: String, winning: int) -> void:
+	if what == doing and winning == edge:
+		return
+	doing = what
+	edge = winning
 	queue_redraw()
 
 
@@ -356,6 +429,10 @@ func _draw_regiment() -> void:
 		var m := Rect2((size.x - side) / 2.0 + i * mark, 8.0 + side - mark, mark, mark)
 		draw_rect(m, Color(Ink.PAPER, 0.85))
 		InkIcons.draw(self, m.grow(-1.0), marks[i], Ink.INK)
+	if doing != "":
+		var c := Rect2((size.x + side) / 2.0 - mark - 4.0, 8.0, mark + 4.0, mark + 4.0)
+		draw_rect(c, GOOD.lightened(0.3) if edge > 0 else (RED.lightened(0.15) if edge < 0 else Color(Ink.PAPER, 0.9)))
+		InkIcons.draw(self, c.grow(-1.0), DOING_ICONS[doing], Ink.INK)
 	var men_bar := Rect2(6, size.y - 14, size.x - 12, 5)
 	draw_rect(men_bar, Ink.PAPER_DARK)
 	draw_rect(Rect2(men_bar.position, Vector2(men_bar.size.x * strength, men_bar.size.y)), Ink.INK)

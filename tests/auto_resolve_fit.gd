@@ -8,9 +8,9 @@ extends SceneTree
 ## AutoResolve.resolve. Score = agreements (the same side wins most of the 3 seeds) first, then the summed errors of the
 ## winner's and the loser's loss share. Prints the best combinations; the last line `FIT_CHECK` is the current
 ## CampaignData values scored the same way, to compare with the real report (they must agree).
-## Phase 7 Task 11: `-- --roster` (or after the field grid) searches the mage and siege class weights and AUTO_RAM_GATE over
-## the 8 roster setups (matchups 80 to 87, the only ones with mages, sappers or rams), calculated by AutoResolve.resolve itself
-## (its `tune`), so it scores exactly as the report; `ROSTER_CHECK` is the current values.
+## `-- --siege` (or after the field grid): a random search with a fixed seed over the class weights and AUTO_SIEGE on every
+## siege setup, calculated by AutoResolve.resolve itself (its `tune`), so it scores exactly as the report; `SIEGE_CHECK` is
+## the current values. About a minute (`--tries=N`).
 
 const Check := preload("res://tests/auto_resolve_check.gd")
 const SEEDS := [1, 2, 3]
@@ -23,17 +23,16 @@ var _rngs: Array = RNG
 var _cavs: Array = CAV
 var _powers: Array = POWER
 const JITTER := [0.1, 0.2, 0.3]
-const MAGE := [0.0, 0.25, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0]
-const SIEGE := [0.25, 0.5, 1.0, 2.0, 4.0, 8.0]
-const RAM_GATE := [0.0, 0.1, 0.15, 0.2, 0.25, 0.3, 0.375]
 
 
 func _initialize() -> void:
 	var top := 12
-	var roster_only := false
+	var siege_only := false
 	for a in OS.get_cmdline_user_args():
-		if a == "--roster":
-			roster_only = true
+		if a == "--siege":
+			siege_only = true
+		elif a.begins_with("--tries="):
+			_tries = int(a.substr(8))
 		elif a.begins_with("--top="):
 			top = int(a.substr(6))
 		elif a.begins_with("--weights="): # --weights=10,0.5 : search only with these class weights (the computer's odds do not move)
@@ -51,15 +50,15 @@ func _initialize() -> void:
 		if not FileAccess.file_exists(path):
 			break
 		fought.merge(JSON.parse_string(FileAccess.get_file_as_string(path)))
-	if roster_only:
-		_fit_roster(fought, top)
+	if siege_only:
+		_fit_siege(fought)
 		quit(0)
 		return
 	var cases: Array[Dictionary] = [] # one per field matchup: its fought summary and the raw sums per seed
 	var all: Array[Dictionary] = Check.matchups()
 	for m in all.size():
 		var mm: Dictionary = all[m]
-		if mm.kind != "field" or mm.get("roster", false): # the roster setups have their own search (_fit_roster)
+		if mm.kind != "field" or mm.get("roster", false): # the roster setups are scored in the report only
 			continue
 		var per_seed := []
 		for s: int in SEEDS:
@@ -144,171 +143,73 @@ func _initialize() -> void:
 	)
 	print("FIT_CHECK (current values)")
 	_print(cur)
-	_fit_roster(fought, top)
+	_fit_siege(fought)
 	quit(0)
 
 
-## Phase 7 Task 11. The field `mage` weight over the roster's field setups (the only field ones with mages; the field `siege`
-## weight has no setup to fit it, no sappers there, and stays). Then the siege knobs over every siege setup (the 12 fitted, 16
-## held-out, 24 ladder and hunger, 4 roster ones), in two stages: the old knobs (rng, cav, gate, tower, wall) with the new ones
-## at their data values, then mage, siege and ram_gate for the best old sets. A row passes when the siege part keeps AUTO and
-## AUTO_HOLDOUT at their targets (the field part fixed: 12/12 and 15/16 now, so sieges >= 8/12 and >= 13/16). Order: passing,
-## roster agreements, all agreements, the summed winner loss error. `ROSTER_CHECK` is the current values.
-func _fit_roster(fought: Dictionary, top: int) -> void:
+## [lowest, highest] of each number the siege search may try: class weights, then AUTO_SIEGE.
+const SIEGE_RANGE := {
+	weights = { rng = [1.0, 10.0], cav = [0.3, 3.0], mage = [0.5, 6.0], siege = [0.5, 4.0] },
+	siege = { shots = [0.02, 3.0], tower = [0.3, 12.0], men = [0.02, 3.0], climb = [10.0, 900.0] },
+}
+var _tries := 3000
+
+
+func _fit_siege(fought: Dictionary) -> void:
 	var all: Array[Dictionary] = Check.matchups()
-	var field_cases := []
-	var siege_cases := []
+	var cases := []
 	for m in all.size():
 		var mm: Dictionary = all[m]
-		var roster: bool = mm.get("roster", false)
-		if mm.kind == "field" and not roster:
+		if mm.kind == "field":
 			continue
-		var g: int = 3 if roster else (
+		var g: int = 4 if mm.get("mangonel_set", false) else (3 if mm.get("roster", false) else (
 			2 if mm.get("siege_set", false) else (1 if mm.held_out else 0)
-		)
-		(field_cases if mm.kind == "field" else siege_cases).append(
-			{
-				m = m,
-				g = g,
-				label = mm.label,
-				field = mm.kind == "field",
-				fought = fought[str(m)],
-				setups = SEEDS.map(
-					func(sd: int) -> BattleSetup:
-						return Check.setup(mm, sd),
-				),
-			},
-		)
-	print("ROSTER_FIELD_MAGE")
-	for fm: float in MAGE:
-		var w := CampaignData.AUTO_FIELD_CLASS_DPS.duplicate()
-		w.mage = fm
-		_print_siege(_score_cases(field_cases, { weights = w }), "field_mage=%.2f" % fm)
-	var cur: Dictionary = _siege_tune()
-	var rows := []
-	for rg: float in SIEGE_RNG:
-		for cv: float in SIEGE_CAV:
-			for gt: float in GATE:
-				for tw: float in TOWER:
-					for wl: float in WALL:
-						var t := cur.duplicate(true)
-						t.weights.rng = rg
-						t.weights.cav = cv
-						t.gate = gt
-						t.tower = tw
-						t.wall = wl
-						rows.append(_score_cases(siege_cases, t))
-	rows.sort_custom(_better)
-	var rows2 := []
-	var bases: Array = [cur] # the data's old knobs first: the new ones fitted with nothing else moved
-	for i in mini(20, rows.size()):
-		if rows[i].tune != cur:
-			bases.append(rows[i].tune)
-	var same := [] # rows2 entries built on `cur`
-	for b: Dictionary in bases:
-		for mg: float in MAGE:
-			for sg: float in SIEGE:
-				for rgate: float in RAM_GATE:
-					var t: Dictionary = b.duplicate(true)
-					t.weights.mage = mg
-					t.weights.siege = sg
-					t.ram_gate = rgate
-					rows2.append(_score_cases(siege_cases, t))
-					if b == cur:
-						same.append(rows2[-1])
-	rows2.sort_custom(_better)
-	same.sort_custom(_better)
-	print("SIEGE_BEST_WITH_CURRENT_OLD_KNOBS (only mage, siege and ram_gate move)")
-	for i in mini(top, same.size()):
-		_print_siege(same[i], "")
-	print("SIEGE_BEST")
-	for i in mini(top, rows2.size()):
-		_print_siege(rows2[i], "")
-	print("SIEGE_BEST_ROSTER (most roster agreements, AUTO and AUTO_HOLDOUT targets ignored)")
-	var by_roster := rows + rows2
-	by_roster.sort_custom(
-		func(a: Dictionary, b: Dictionary) -> bool:
-			return a.agree[3] > b.agree[3] or (a.agree[3] == b.agree[3] and _better(a, b)),
-	)
-	for i in mini(5, by_roster.size()):
-		_print_siege(by_roster[i], "")
-	var now := _score_cases(siege_cases, cur)
-	print("ROSTER_CHECK (current values, sieges)")
-	_print_siege(now, "")
-	for c: Dictionary in siege_cases + field_cases:
-		if c.g == 3:
-			print("  %s %s" % [c.label, _score_cases([c], cur if not c.field else { }).rows[0]])
+		))
+		cases.append({ g = g, label = mm.label, fought = fought[str(m)], setups = SEEDS.map(func(sd: int) -> BattleSetup: return Check.setup(mm, sd)) })
+	var cur := { weights = CampaignData.AUTO_CLASS_DPS.duplicate(), siege = CampaignData.AUTO_SIEGE.duplicate() }
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	var best: Array = [_score_cases(cases, cur)]
+	_print_siege(best[0], "SIEGE_CHECK")
+	for i in _tries:
+		var r := _score_cases(cases, _vary(best[i % best.size()].tune if i % 3 > 0 else { }, cur, rng))
+		best.append(r)
+		best.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.score > b.score)
+		best.resize(mini(best.size(), 6))
+	for r: Dictionary in best:
+		_print_siege(r, "SIEGE_BEST")
+	for i in cases.size():
+		print("  %s %s" % [cases[i].label, best[0].rows[i]])
 
 
-const SIEGE_RNG := [1.0, 2.0, 4.0, 8.0, 16.0]
-const SIEGE_CAV := [0.5, 1.0, 2.0]
-const GATE := [0.0, 0.5, 1.0, 2.0, 4.0]
-const TOWER := [0.0, 1.0, 2.0, 4.0, 8.0]
-const WALL := [0.0, 0.15, 0.5, 1.0]
-
-
-## The data's siege values as a `tune`.
-static func _siege_tune() -> Dictionary:
-	return {
-		weights = CampaignData.AUTO_CLASS_DPS.duplicate(),
-		ram_gate = CampaignData.AUTO_RAM_GATE,
-		gate = CampaignData.AUTO_GATE_WEIGHT,
-		tower = CampaignData.AUTO_TOWER_WEIGHT,
-		wall = CampaignData.AUTO_WALL_WEIGHT,
-	}
-
-
-static func _passes(r: Dictionary) -> bool:
-	return r.agree[0] >= 8 and r.agree[1] >= 13
-
-
-static func _better(a: Dictionary, b: Dictionary) -> bool:
-	if _passes(a) != _passes(b):
-		return _passes(a)
-	if a.agree[3] != b.agree[3]:
-		return a.agree[3] > b.agree[3]
-	var ta: int = a.agree[0] + a.agree[1] + a.agree[2] + a.agree[3]
-	var tb: int = b.agree[0] + b.agree[1] + b.agree[2] + b.agree[3]
-	if ta != tb:
-		return ta > tb
-	return a.err_sum < b.err_sum
+## A new set of numbers: half of `from`'s moved by about a third, or all of them drawn anew when `from` is empty.
+func _vary(from: Dictionary, cur: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	var t: Dictionary = (cur if from.is_empty() else from).duplicate(true)
+	for part: String in SIEGE_RANGE:
+		for k: String in SIEGE_RANGE[part]:
+			var lo: float = SIEGE_RANGE[part][k][0]
+			var hi: float = SIEGE_RANGE[part][k][1]
+			if from.is_empty():
+				t[part][k] = exp(rng.randf_range(log(lo), log(hi)))
+			elif rng.randf() < 0.5:
+				t[part][k] = clampf(t[part][k] * exp(rng.randfn(0.0, 0.35)), lo, hi)
+	return t
 
 
 func _print_siege(r: Dictionary, head: String) -> void:
-	var t: Dictionary = r.tune
-	if head == "":
-		head = (
-			"rng=%.1f cav=%.2f gate=%.2f tower=%.1f wall=%.2f mage=%.2f siege=%.2f ram_gate=%.3f"
-			% [
-				t.weights.rng,
-				t.weights.cav,
-				t.gate,
-				t.tower,
-				t.wall,
-				t.weights.mage,
-				t.weights.siege,
-				t.ram_gate,
-			]
-		)
 	var parts := []
-	for g in 4:
+	for g in 5:
 		if r.n[g] > 0:
-			parts.append(
-				"%s=%d/%d (%.3f)"
-				% [["fit", "held", "siege", "roster"][g], r.agree[g], r.n[g], r.err[g] / r.n[g]]
-			)
-	print(
-		"%s  %s%s"
-		% [head, " ".join(parts), "" if _passes(r) or r.n[0] == 0 else "  (fails AUTO/HOLDOUT)"]
-	)
+			parts.append("%s=%d/%d (%.3f)" % [["fit", "held", "siege", "roster", "mangonel"][g], r.agree[g], r.n[g], r.err[g] / r.n[g]])
+	print("%s %s  %s %s" % [head, " ".join(parts), r.tune.weights, r.tune.siege])
 
 
-## Agreements and winner loss errors per group (0 fitted, 1 held-out, 2 ladder/hunger, 3 roster) with `tune` passed to
+## Agreements and winner loss errors per group (0 fitted, 1 held-out, 2 ladder/hunger, 3 roster, 4 mangonel) with `tune` passed to
 ## AutoResolve.resolve.
 func _score_cases(cases: Array, tune: Dictionary) -> Dictionary:
-	var agree := [0, 0, 0, 0]
-	var err := [0.0, 0.0, 0.0, 0.0]
-	var n := [0, 0, 0, 0]
+	var agree := [0, 0, 0, 0, 0]
+	var err := [0.0, 0.0, 0.0, 0.0, 0.0]
+	var n := [0, 0, 0, 0, 0]
 	var rows := []
 	for c: Dictionary in cases:
 		var calc := []
@@ -325,10 +226,10 @@ func _score_cases(cases: Array, tune: Dictionary) -> Dictionary:
 		err[c.g] += absf(fl - cl)
 		n[c.g] += 1
 		rows.append("fought=%d/3 %.2f calc=%d/3 %.2f" % [fw, fl, cw, cl])
-	var e := 0.0
-	for x: float in err:
-		e += x
-	return { tune = tune, agree = agree, err = err, n = n, err_sum = e, rows = rows }
+	var score: float = -err.reduce(func(a: float, b: float) -> float: return a + b, 0.0) / cases.size() # agreements first, then the mean error
+	for k: int in agree:
+		score += k
+	return { tune = tune, agree = agree, err = err, n = n, score = score, rows = rows }
 
 
 func _print(r: Dictionary) -> void:

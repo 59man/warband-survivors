@@ -1,5 +1,20 @@
 # Decisions
 
+## Cavalry in melee and arrows (owner, 2026-12-22)
+
+The owner: cavalry mashed together and did not fight. Checked against a recorded Total War: WARHAMMER III charge (clips
+outside the repo). Causes: riders stood 1.5 x 1.4 m apart with horses 4 to 5 m long, so they overlapped and the rear
+ranks never reached a foe; any standing infantry cancelled a front charge; the block stopped at the first man it met.
+
+- `CLASSES.cav.room` (1.4, 2.3) widens a riders' files and ranks (`Formations.spacing_of`); `engage` 6.5 m brings the ranks behind in.
+- Only a `brace` troop (spears) or a standing square or ring stops a charge from the front (`Combat.charge_applies`).
+- A landed charge rides in (`BattleSim._ride_in`): the men within `IMPACT_KNOCK_R` are thrown back and take half the
+  impact (`IMPACT_BOWL`), and the regiment rides on `RIDE_IN` 6 m. Riders of every rank arrive at speed.
+- Measured, 60 riders: against 160 swarm 5 kills in the first 2 s before, 22 now, at most 15 fighting before, 52 now;
+  against 80 spearmen up to 48 fight, and no spearman falls in 12 s: a frontal charge into spears stays a mistake.
+- The calculated battles (`CampaignData.AUTO_*`) were fitted to the old rule and must be measured again.
+- Arrows, bolts and javelins have a shaft, an iron head and (not the javelin) feathers (`Missiles._shaft_mesh`).
+
 ## Unit drawing
 
 Status: decided 2026-11-14. **Approach B, renderer `gl_compatibility`.**
@@ -1366,3 +1381,65 @@ own rules unless the owner says otherwise.
 - Detail went into the shared builders, so all men of all factions gained it at once; no troop was redesigned.
 - Every quiver was checked from behind: Archer, Hunter, Longbowman, Gravebow and Wight Archer carry it on the back. The
   crossbowmen keep their bolt case on the hip on purpose.
+
+## Phase 9 Part 3: the turn's battles (2026-12-22)
+
+- Battles start the moment an army reaches its foe, so none ever wait in a row. The strip on the campaign map lists instead
+  what the player can start this turn (storms, sallies, foes, camps and open towns in reach), best odds first. A click
+  asks; then the usual panel offers Fight or Auto-resolve.
+- Bug fixed: the army that attacked kept its unused movement points and could attack again the same turn, while the armies
+  that joined it lost theirs. An attack now ends the day for all of them, for every faction.
+
+## Owner notes of the evening (2026-12-22)
+
+- Cavalry: riders keep 0.95 m from their own side's men (`CLASSES.cav.elbow`), foes still at their body's radius, so
+  horses no longer stand inside each other while a charge still closes.
+- Bonus damage: "30 % more impactful" was read as every bonus above x1 growing by 30 %: the class advantage and the rear x1.5 to
+  x1.65, the flank x1.25 to x1.325, a charge x2.0 to x2.6, each troop's `vs` bonus likewise. Penalties below x1 stay.
+- Shots at or from the wall-top fly over the parapet. The simulation always allowed them; only the picture went through.
+- War cry, battle din and wind follow the effects volume.
+- Pause menu: picture tabs and tiles. The words of a rule show only for the tile under the pointer.
+- Battle screen, after watching Warhammer III's: the regiment under the pointer lights up, a red line runs to the foe a
+  selected regiment was sent at, flags carry bars for men and own morale, cards show what the regiment does and whether
+  it wins its melee (it loses 1.5 times less of itself than its foe over about 4 s). A foe's morale is never shown.
+- Sides had no colour on the field since the MultiMesh drawing: the colour was packed into one number, which the
+  renderer keeps only in half precision. It is a material value now.
+- Models: loose parts joined, the 56 basic models older than the detailed faces and hands rebuilt.
+
+## Phase 9 Part 3: a fourth hero type (2026-12-22)
+
+- Castellan (Humans, armour and "Man the walls"), Bone Reeve (Dead, cheaper upkeep, raises 60 men within 22 m, the weakest
+  blows), Sky Reader (Beasts, march points and speed, "Tail wind"), Chain Warden (Cult, morale, "Tighten the chains").
+- `tests/hero_check.gd`: equal armies in the open, the new hero against each older one, both sides, one seed. Won 3/6,
+  1/6, 2/6 and 3/6. The Chain Warden first won 6/6 with 5 % army damage and 10 % damage in the ability; both were removed.
+  Six battles are few: a rough check, not proof of balance.
+
+## Phase 9 Part 3 Task 4: cheaper melee, measured and left alone (2026-12-22)
+
+- The `field` preset (1,001 men at the peak) costs 6.0 ms a step on average on a quiet machine: 0.4 grid, 0.7 orders, 2.7
+  thinking, 2.1 moving. `_nearest`, `_crowd_push` and `_band_man` take about 10 %, 8 % and 5 % of it: no single large cost.
+- Tried: `_band_man` over the crowd grid instead of the band's list (same battles, no gain beyond the noise) and one
+  length and one normalisation less per pair in `_crowd_push` (same battles, 249.4 to 248.7 thousand million instructions,
+  0.3 %). Neither is worth its code. A real gain needs native code or fewer decisions a second, which changes the battles.
+- Measure with `perf stat -e instructions:u`, not with `step_avg`: the same battle read 6 to 29 ms while other jobs ran.
+
+## Phase 9 Part 3 Task 1: calculated sieges (2026-12-22)
+
+- The rule: a walled defender's strength is multiplied by what the way in costs the attacker (`AutoResolve._approach`). His
+  men stand under the walls until the gate breaks (rams, mangonels, their own blows) or the ladders are up, whichever is
+  first. All that time the towers and the garrison's shooters take a share of them; e^(-loss) get in, and by the square law
+  that counts twice. Hunger cuts those shots like every blow. The old weights on the gate's hit points, the towers, the
+  wall, ladders, rams and breaches (eight numbers) are gone; `CampaignData.AUTO_SIEGE` has six.
+- All 92 setups were fought again today with today's troops (three seeds each) and both rules measured on them:
+  `AUTO_SIEGE` (ladders and hunger) 22/24, target 18; the fitted sieges 11/12, the held-out ones 15/16, mangonels 4/4,
+  roster sieges 2/4: 54 of 60. The old rule on the same fights: 13/24, 11/12, 15/16, 4/4 and 1/4, 44 of 60, and its
+  error in the winner's losses was 1.5 to 1.8 times as large on the three big groups.
+- Reports: `AUTO` 22/24 (0.085), `AUTO_HOLDOUT` 31/32 (0.081), `AUTO_ROSTER` 6/8 (0.197), `AUTO_MANGONEL` 4/4 (0.083).
+- On cases left out of the search (five parts, three times) the new rule was right in 84 %, the old one, searched the same
+  way, in 69 %.
+- Shooters (10), mages (6) and towers (12 times their own damage) stand at the edge of the range searched. A wider range won
+  one more siege; the limits stay, so that armies the fights do not cover are not judged by an extreme number.
+- Still wrong: 600 swarm against a strong Human attacker (the fought battle goes to the Humans, the calculated one to the
+  Dead), and two roster sieges (the ram at 3 to 1, gravediggers at 1 to 1).
+- More ladders never lower the attacker's odds, more towers never raise them (`tests/test_auto_resolve.gd`).
+

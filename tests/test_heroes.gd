@@ -107,13 +107,13 @@ func test_value_counts_level_and_items() -> void:
 	T.near(Heroes.value(rec), 2.0 * 100.0 + 350 + 80, 0.001, "level and items")
 
 
-func test_every_faction_has_three_hero_types() -> void:
+func test_every_faction_has_four_hero_types() -> void:
 	T.ok(GameData.campaign_factions().has("humans"), "the Humans fight in campaigns")
 	T.ok(GameData.campaign_factions().has("dead"), "the Hollow Host fights in campaigns")
 	for f: String in GameData.campaign_factions():
 		var fac: Dictionary = GameData.FACTIONS[f]
 		var heroes: Array = fac.heroes
-		T.eq(heroes.size(), 3, "%s: three hero types" % f)
+		T.eq(heroes.size(), 4, "%s: four hero types" % f)
 		T.eq(fac.hero, "" if fac.hero == "" else heroes[0], "%s: a set hero field is the first of them" % f)
 		for h: String in heroes:
 			T.ok(GameData.UNITS.has(h), "%s: %s is a unit" % [f, h])
@@ -127,6 +127,22 @@ func test_every_faction_has_three_hero_types() -> void:
 	T.eq(GameData.FACTIONS.humans.hero, "hero", "the Humans keep the Captain as their first")
 	for h in ["hero", "marshal", "ranger"]:
 		T.ok(h in GameData.FACTIONS.humans.heroes, "the Humans' %s" % h)
+
+
+func test_every_hero_ability_and_its_effect_exist() -> void:
+	for f: String in GameData.FACTIONS:
+		for h: String in GameData.FACTIONS[f].get("heroes", []):
+			for a: String in GameData.UNITS[h].abilities:
+				T.ok(GameData.ABILITIES.has(a), "%s: ability %s" % [h, a])
+				T.ok(GameData.EFFECTS.has(GameData.ABILITIES[a].effect), "%s: its effect" % a)
+
+
+func test_the_bone_reeve_raises_most_and_strikes_least() -> void:
+	var reeve: Dictionary = GameData.UNITS.bone_reeve
+	for h: String in GameData.FACTIONS.dead.heroes:
+		if h != "bone_reeve":
+			T.ok(reeve.raise.max > GameData.UNITS[h].raise.max and reeve.raise.radius > GameData.UNITS[h].raise.radius, "raises more than %s" % h)
+			T.ok(reeve.dmg < GameData.UNITS[h].dmg, "strikes less than %s" % h)
 
 
 func test_every_skill_and_item_effect_key_is_known() -> void:

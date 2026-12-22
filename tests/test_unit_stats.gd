@@ -101,7 +101,7 @@ func test_bonus_rows_from_the_counter_table() -> void:
 	var rows := UnitStats.rows("spearman", 0, sim)
 	var dmg := GameData.dmg_of(GameData.UNITS.spearman)
 	var up: String = _row(rows, "Dmg vs Cavalry")
-	T.eq(up, "+" + String.num(dmg * (GameData.ADV * 1.25 - 1.0), 1), "a Spearman gains ADV x its vs 1.25, less 1, of its damage on cavalry")
+	T.eq(up, "+" + String.num(dmg * (GameData.ADV * 1.325 - 1.0), 1), "a Spearman gains ADV x its vs 1.325, less 1, of its damage on cavalry")
 	T.eq(_row(UnitStats.rows("recruit", 0, sim), "Dmg vs Cavalry"), "+" + String.num(GameData.dmg_of(GameData.UNITS.recruit) * (GameData.ADV - 1.0), 1), "infantry without the trait: ADV - 1")
 	var down: String = _row(rows, "Dmg vs Ranged")
 	T.eq(down, "-" + String.num(dmg * (1.0 - GameData.DISADV), 1), "and loses 1 - DISADV to ranged")

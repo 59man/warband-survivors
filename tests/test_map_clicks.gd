@@ -523,3 +523,26 @@ func test_keys_move_the_camera_and_march_on_confirms() -> void:
 	T.eq(a0.cell, at, "he waits")
 	m._army_action("march_on")
 	T.ok(a0.cell != at, "and goes when told")
+
+
+## Phase 9 Part 3 Task 2: a battle in reach has a row on the strip; a click asks, yes sends the attack out.
+func test_ribbon_lists_the_battles_in_reach() -> void:
+	var c := Campaign.create(1)
+	var a0: Dictionary = c.state.armies[0]
+	var spot := Campaign.NO_CELL
+	for o in c.grid.circle(a0.cell, 3.0):
+		if c.grid.cost(o) < INF and maxi(absi(o.x - a0.cell.x), absi(o.y - a0.cell.y)) == 2 and c.state.city_at_cell(o) < 0:
+			spot = o
+			break
+	var foe := c.state.next_army_id
+	c.state.add_army({ faction = 1, cell = spot, units = { swarm = 30 } })
+	T.ok(spot != Campaign.NO_CELL and c.army_index(foe) >= 0, "a foe near him")
+	c.update_sight(0)
+	var m := _map(c)
+	var row := m._ribbon.find_child("Battle0", true, false) as Button
+	T.ok(row != null, "the battle has a row")
+	row.pressed.emit()
+	T.ok(c.state.pending_battle.is_empty(), "a click only asks")
+	m._yes.pressed.emit()
+	T.ok(not c.state.pending_battle.is_empty(), "yes starts the battle")
+	T.eq(c.state.armies[c.army_index(a0.id)].points, 0.0, "and ends his day")

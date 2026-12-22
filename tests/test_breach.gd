@@ -269,7 +269,7 @@ func test_mangonels_lower_the_counted_wall() -> void:
 	var st := BattleSetup.new()
 	st.sides = [
 		{ faction = "humans", controller = "ai", hero = "", units = { spearman = 100 }, at = Vector2.ZERO },
-		{ faction = "dead", controller = "ai", hero = "", units = { swarm = 100 }, at = Vector2.ZERO },
+		{ faction = "dead", controller = "ai", hero = "", units = { shooter = 100 }, at = Vector2.ZERO },
 	]
 	st.add_city(CityLayouts.TOWN, 1, 1, 30000.0, 0)
 	var base := AutoResolve.side_strength(st, 1)

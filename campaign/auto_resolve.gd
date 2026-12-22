@@ -12,16 +12,12 @@ static func strength(units: Dictionary, hero: String) -> float:
 	return t.dps * t.hp
 
 
-## A side's strength in a setup. A siege defender's gate adds hit points (AUTO_GATE_WEIGHT each) and its towers add
-## damage (AUTO_TOWER_WEIGHT x a tower's dps each) to the sums before they are multiplied; its wall multiplies its
-## troops' hit points by 1 + AUTO_WALL_WEIGHT x wall_factor. Each of the attacker's rams takes AUTO_RAM_GATE of the
-## counted gate (AUTO_RAM_GATE_MAX at most); each of its mangonels AUTO_MANGONEL_TOWER of the counted tower damage (all of it at
-## most) and AUTO_MANGONEL_WALL of the wall's worth (all of it at most). A hungry side's whole dps is cut to GameData.HUNGRY_DMG.
+## A side's strength in a setup. A walled defender's is multiplied by what the way in costs the attacker (_approach). A hungry
+## side's whole dps is cut to GameData.HUNGRY_DMG.
 ## Armour: each troop's and the hero's armour plus the side's `smithy` (and its hero `bonus.army_armour`), against the other side's mean pierce.
 ## A hero's `army_dmg` multiplies the side's strength by (1 + AUTO_HERO_DMG x army_dmg) and `army_morale` by
 ## (1 + AUTO_HERO_MORALE x army_morale) (phase D Part 2 Task 3; BattleSetup side `bonus`).
-## `tune` is for tests/auto_resolve_fit.gd only: any of { weights (class weights), fear, ram_gate, mangonel_tower, mangonel_wall, gate, tower, wall } in place of
-## the data's AUTO_* values.
+## `tune` is for tests/auto_resolve_fit.gd only: any of { weights (class weights), fear, siege (AUTO_SIEGE) } in place of the data's values.
 static func side_strength(setup: BattleSetup, side: int, tune := { }) -> float:
 	var d: Dictionary = setup.sides[side]
 	var bonus: Dictionary = d.get("bonus", { })
@@ -38,33 +34,11 @@ static func side_strength(setup: BattleSetup, side: int, tune := { }) -> float:
 	if _is_field(setup): # fear (phase 8 Part 5): the foe's aura wears down the men who can feel it, so they count for less
 		var f := _fear_of(setup, 1 - side) * _fearful_share(setup, side)
 		t.hp /= 1.0 + tune.get("fear", CampaignData.AUTO_FEAR) * f
-	if side == setup.defender:
-		if not setup.gate.is_empty():
-			var rammed := minf(
-				CampaignData.AUTO_RAM_GATE_MAX,
-				tune.get("ram_gate", CampaignData.AUTO_RAM_GATE)
-				* _rams(setup.sides[1 - side].units),
-			)
-			var breached := minf( # a mangonel breaks the wall too (phase 7 Task 14b)
-				1.0,
-				tune.get("mangonel_wall", CampaignData.AUTO_MANGONEL_WALL) * _mangonels(setup.sides[1 - side].units),
-			)
-			t.hp = (
-				t.hp * (1.0 + tune.get("wall", CampaignData.AUTO_WALL_WEIGHT) * wall_factor(setup) * (1.0 - breached))
-				+ setup.gate.hp * tune.get("gate", CampaignData.AUTO_GATE_WEIGHT) * (1.0 - rammed)
-			)
-		var tower: Dictionary = GameData.UNITS.tower
-		var broken := minf(
-			1.0,
-			tune.get("mangonel_tower", CampaignData.AUTO_MANGONEL_TOWER) * _mangonels(setup.sides[1 - side].units),
-		)
-		t.dps += (
-			setup.towers.size() * tune.get("tower", CampaignData.AUTO_TOWER_WEIGHT) * tower.dmg / tower.attack_time
-			* (1.0 - broken)
-		)
 	if d.get("hungry", false):
 		t.dps *= GameData.HUNGRY_DMG
 	var s: float = t.dps * t.hp
+	if side == setup.defender and not setup.gate.is_empty():
+		s *= _approach(setup, tune)
 	if not bonus.is_empty(): # the hero's army effects on the calculated strength (phase D Part 2 Task 3)
 		s *= (
 			(1.0 + CampaignData.AUTO_HERO_DMG * float(bonus.get("army_dmg", 0.0)))
@@ -75,7 +49,7 @@ static func side_strength(setup: BattleSetup, side: int, tune := { }) -> float:
 
 ## How many rams are in `units`: engines that break walls in melee (the Charger breaks walls too, but is no engine). A
 ## shooting engine that breaks walls (the Rock Thrower, phase 8 Part 3 Task 3) counts with the mangonels below, not here:
-## it lowers the counted wall, never the counted gate. Read the fields, not the key.
+## _approach adds both. Read the fields, not the key.
 static func _rams(units: Dictionary) -> int:
 	var n := 0
 	for key: String in units:
@@ -86,7 +60,7 @@ static func _rams(units: Dictionary) -> int:
 
 
 ## How many mangonels are in `units`: engines that shoot (phase 7 Ruling 13). The Rock Thrower shoots too, so it counts
-## here (its `breaks_walls` does not matter: each of them takes AUTO_MANGONEL_WALL of the wall's worth).
+## here (its `breaks_walls` does not matter: each of them breaks a way in like a ram).
 static func _mangonels(units: Dictionary) -> int:
 	var n := 0
 	for key: String in units:
@@ -122,12 +96,42 @@ static func _mean_of(d: Dictionary, f: Callable) -> float:
 	return sum / n if n > 0 else 0.0
 
 
-## What is left of a wall's worth against the ladders put up: 1 with none, 1 - LADDER_WALL_SHARE with every ladder spot taken.
-static func wall_factor(setup: BattleSetup) -> float:
+## What the way in costs the attacker of a walled town, as a factor on the defender's strength (1 = nothing): his men stand
+## under the walls until the gate breaks (rams, mangonels, his men's own blows) or the ladders are up, whichever is first,
+## and all that time the towers and the garrison's shooters take a share of them: e^(-loss) of his men get in, and by the
+## square law that counts twice.
+static func _approach(setup: BattleSetup, tune: Dictionary) -> float:
+	var k: Dictionary = tune.get("siege", CampaignData.AUTO_SIEGE)
+	var w: Dictionary = tune.get("weights", CampaignData.AUTO_CLASS_DPS)
+	var def: Dictionary = setup.sides[setup.defender]
+	var att: Dictionary = setup.sides[1 - setup.defender]
+	var engines := _rams(att.units) + _mangonels(att.units)
+	var weather := GameData.weather(setup.weather)
+	var a := _totals(
+		att.units, att.get("hero", ""), false, att.get("smithy", 0),
+		_pierce(def.units, def.get("hero", "")), { "rng": 0.0, "mage": 0.0 },
+	)
+	var time: float = minf(setup.gate.hp / maxf(k.men * a.dps + k.ram * engines, 1.0), k.time_max)
+	var ladders := ladder_share(setup)
+	if ladders > 0.0:
+		time = minf(time, k.climb / ladders)
+	var tower: Dictionary = GameData.UNITS.tower
+	var broken := minf(1.0, CampaignData.AUTO_MANGONEL_TOWER * _mangonels(att.units))
+	var shots: float = _totals(
+		def.units, "", false, 0, 0.0,
+		{ "inf": 0.0, "cav": 0.0, "siege": 0.0, "rng": w.rng, "mage": w.mage },
+		def.get("bonus", { }), weather,
+	).dps
+	shots += setup.towers.size() * k.tower * tower.dmg / tower.attack_time * (1.0 - broken)
+	if def.get("hungry", false):
+		shots *= GameData.HUNGRY_DMG
+	return exp(minf(2.0 * k.shots * time * shots / maxf(a.hp, 1.0), 50.0))
+
+
+## The share of the wall's ladder spots with a ladder up, 0 to 1.
+static func ladder_share(setup: BattleSetup) -> float:
 	var spots := setup.ladder_spots.size()
-	if spots == 0:
-		return 1.0
-	return 1.0 - CampaignData.LADDER_WALL_SHARE * minf(setup.ladders, spots) / spots
+	return minf(setup.ladders, spots) / spots if spots > 0 else 0.0
 
 
 ## No city is attacked (`add_city` sets the defender).

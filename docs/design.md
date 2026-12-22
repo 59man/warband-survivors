@@ -397,11 +397,11 @@ in-combat rates follow the same pace. A charge needs a fresh run (6 m, and 3 s w
 same share of a target as before; a man fighting in the line keeps his foe.
 
 **Class counters (rock-paper-scissors).** Infantry beats Cavalry beats Ranged beats Infantry.
-- With the advantage: x1.5 damage. Against your counter: x0.7.
+- With the advantage: x1.65 damage. Against your counter: x0.7.
 - Same class, or the hero: no modifier.
 - Cavalry of every faction goes for ranged units first. Protecting your shooters is a job for your line.
 - **(phase 7, as built)** The counters are lists in `GameData.CLASSES` (`beats`), so mages and siege fit in: cavalry
-  beats mages too (x1.5, and riders hunt them as they hunt shooters); siege troops are nobody's counter.
+  beats mages too (x1.65, and riders hunt them as they hunt shooters); siege troops are nobody's counter.
 
 **Traits, spells, abilities (phase 7, as built).** All are data, so a new troop is a new block:
 - **Traits** on a troop block: `brace` (spears hit a charging rider harder, halberds also while walking), `shield`
@@ -565,7 +565,7 @@ bows shoot slower than the phase 4 Part 1 2.2 / 2.0).
 
 **Built in phase 3 (2026-11-17)**, numbers in `data/game_data.gd` (`MORALE`, `FLANK_*`/`REAR_*`, `SHAPES`, `RIVER`, `AI_*`), the
 rulings and measured results in `docs/plans/phase-3-notes.md` and `docs/decisions.md` "Battle depth (phase 3)":
-- **Facing.** A melee hit from the side is x1.25, from behind x1.5; arrows and hits on gates are front hits. Infantry
+- **Facing.** A melee hit from the side is x1.325, from behind x1.65; arrows and hits on gates are front hits. Infantry
   braces only against a charge into its front.
 - **Morale.** Field battles without waves only (sieges and wave battles fight to the last). Every unit has a morale
   number; it falls when allies die near it, when charged, when outnumbered, and when the Captain falls; it recovers with

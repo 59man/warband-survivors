@@ -27,6 +27,7 @@ var _slot_buttons := { }
 
 
 func _ready() -> void:
+	Cursors.use("point")
 	Controls.ensure()
 	Settings.load_settings(settings_path)
 	UiSound.ensure(self, "menu_music")

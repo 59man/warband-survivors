@@ -28,6 +28,7 @@ enum Morale {
 }
 
 const ROUT_AHEAD := 30.0 # metres ahead a routed runner looks for blocked ground (nav waypoint)
+const MARCH_SPEED := 0.4 # m/s: a man faster than this is on the move (band_banners)
 const BAND_KEY := 100000 # BUG-56: a band key is side * BAND_KEY + band (more bands than this on one side never happen)
 const THINK_EVERY := 6 # steps between re-thinks (0.2 s), staggered by unit id
 const STILL_MOVE := 0.05 # hero_move at most this long, or a Captain moving at most this share of his speed, counts as standing still (_enter_door, set_hero_move)
@@ -154,6 +155,7 @@ var _dead := PackedByteArray()
 var _side := PackedInt32Array()
 var _is_rng := PackedByteArray()
 var _rad := PackedFloat64Array()
+var _elbow := PackedFloat64Array() # as _rad, towards its own side (GameData.CLASSES elbow)
 var _wall := PackedByteArray() # 1 = on a wall (SimUnit.on_wall), 2 = on a ladder (climbing), for the hot loops
 var _ground := { } # unit id to where it stood before _put_on_wall, for _take_off_wall
 # Per unit id, from its terrain mods, recomputed whenever they change (spawn, think): speed, reach, and the corners
@@ -452,6 +454,7 @@ func spawn(key: String, side: int, pos: Vector2, band := -1) -> SimUnit:
 	_side.append(side)
 	_is_rng.append(1 if u.cls == "rng" or u.mage else 0) # cavalry hunts shooters and mages (CAV_PREFERS_RANGED)
 	_rad.append(u.radius)
+	_elbow.append(maxf(u.radius, GameData.CLASSES.get(u.cls, {}).get("elbow", 0.0)))
 	_wall.append(0)
 	if u.cls in GameData.GROUPS:
 		if band < 0:
@@ -920,8 +923,10 @@ static func band_key(u: SimUnit) -> int:
 ## One banner per band with a living unit, both sides, for the view: {key (band_key), side, pos (centre of its living
 ## units on the ground, or of those up on the wall-top and ladders when they are more), icon (ink icon of its most common
 ## troop), troop (its key), state}. state from the band (phase E Task 5): 2 when it is broken (routing, shattered or crumbling), 1 when it
-## wavers and is the viewer's (a foe's wavering is not shown), else 0 (also in battles without morale). The hero and
-## structures are in no band.
+## wavers and is the viewer's (a foe's wavering is not shown), else 0 (also in battles without morale). For the bars: men (its
+## living share) and morale (0 to 1; -1 for a foe's, which is not shown, and without morale). For the cards: hp (its hit points
+## as a share of the full band's), doing ("fight", "shoot", "march" or "") and foe (the band_key most of its men strike at, -1
+## none). The hero and structures are in no band.
 func band_banners(viewer: int) -> Array[Dictionary]:
 	var bands := { } # key to [n, band, sum of positions below, side, {unit key: count}, n up, sum up]
 	for u in units:
@@ -929,9 +934,20 @@ func band_banners(viewer: int) -> Array[Dictionary]:
 			continue
 		var k := band_key(u)
 		if not bands.has(k):
-			bands[k] = [0, u.band, Vector2.ZERO, u.side, { }, 0, Vector2.ZERO]
+			bands[k] = [0, u.band, Vector2.ZERO, u.side, { }, 0, Vector2.ZERO, 0.0, 0, 0, 0, { }]
 		var b: Array = bands[k]
 		b[0] += 1
+		b[7] += u.hp / u.max_hp
+		if u.speed_now > MARCH_SPEED:
+			b[10] += 1
+		if u.cooldown > 0.0 and u.target != null and not u.target.dead: # he has just struck or shot
+			if (u.ranged or u.mage) and not hits_melee(u, u.target):
+				b[9] += 1
+			else:
+				b[8] += 1
+				if u.target.band != -1:
+					var fk := band_key(u.target)
+					b[11][fk] = b[11].get(fk, 0) + 1
 		if _wall[u.id]: # on a wall-top or a ladder
 			b[5] += 1
 			b[6] += u.pos
@@ -953,7 +969,28 @@ func band_banners(viewer: int) -> Array[Dictionary]:
 			elif st == Morale.WAVERING and b[3] == viewer:
 				state = 1
 		var pos: Vector2 = b[6] / b[5] if b[5] * 2 > b[0] else b[2] / (b[0] - b[5]) # over the larger part (Review Focus 2)
-		out.append({ key = k, side = b[3], pos = pos, icon = GameData.UNITS[top].icon, troop = top, state = state })
+		var foe := -1
+		for fk: int in b[11]:
+			if foe < 0 or b[11][fk] > b[11][foe]:
+				foe = fk
+		var band: Dictionary = sides[b[3]].bands[b[1]]
+		var full := float(maxi(band.men0, b[0]))
+		var few := maxi(1, b[0] / 12) # the front rank is enough: the others wait behind it
+		out.append(
+			{
+				key = k,
+				side = b[3],
+				pos = pos,
+				icon = GameData.UNITS[top].icon,
+				troop = top,
+				state = state,
+				men = b[0] / full,
+				morale = clampf(band.morale / band.max_morale, 0.0, 1.0) if morale_on and b[3] == viewer and band.max_morale > 0.0 else -1.0,
+				hp = b[7] / full,
+				doing = "fight" if b[8] >= few else ("shoot" if b[9] >= few else ("march" if b[10] * 2 > b[0] else "")),
+				foe = foe,
+			}
+		)
 	return out
 
 
@@ -1020,6 +1057,7 @@ func _new_band(side: int, key: String, rid: int, order: int, at: Vector2, facing
 		mark = -1,
 		near_at = -1, # _brawl_target: the step `near` was found at; near: a foe within reach of its block then
 		near = false,
+		ride = 0.0, # metres its landed charge still carries it on into the foe (GameData.RIDE_IN, _ride_in, _march)
 		fight = Vector2.ZERO, # melee at contact: the sum of its fighting men's ways to their foes last step (_update); _march halts towards it
 		# morale (phase E Task 5), set by the first man that joins (spawn): max_morale his, men0 the men it started with
 		morale = 0.0,
@@ -1278,14 +1316,20 @@ func _march(side: int, b: int) -> void:
 		band.via = Formations.via(self, side, band)
 	var turn: bool = band.facing != band.goal_facing
 	var walk: bool = band.anchor != band.goal
-	if not (turn or walk or band.dirty):
+	if not (turn or walk or band.dirty or band.ride > 0.0):
 		return
 	if turn:
 		var a: float = band.facing.angle_to(band.goal_facing)
 		var files := maxi(mini(band.width, r.size()), GameData.WHEEL_WIDTH)
 		var by := GameData.WHEEL_RATE * GameData.WHEEL_WIDTH / float(files) * STEP
 		band.facing = band.goal_facing if absf(a) <= by else band.facing.rotated(signf(a) * by).normalized()
-	if walk and not band.slack and (band.goal - band.anchor).dot(fight) <= 0.0: # any order: never on through a foe it fights
+	if band.ride > 0.0: # its charge landed: on through the foe it fights, straight ahead
+		var by: float = minf(band.pace * STEP, band.ride)
+		band.ride -= by
+		var on: Vector2 = band.anchor + band.facing * by
+		if nav_for(side) == null or not nav_for(side).is_blocked(on):
+			band.anchor = on
+	elif walk and not band.slack and (band.goal - band.anchor).dot(fight) <= 0.0: # any order: never on through a foe it fights
 		var pace: float = band.pace if band.run else band.pace * GameData.WALK_MULT
 		var dest: Vector2 = band.goal
 		if band.via != Vector2.INF: # round blocked ground along the nav path; at a waypoint, the next one
@@ -1523,8 +1567,8 @@ func _update(u: SimUnit) -> void:
 			and (u.mode == Mode.FREE or (u.mode == Mode.FORMATION and (u.brawl or (not u.ranged and u.rank < 0))))
 		):
 			vel = u.pos.direction_to(t.pos if via == Vector2.INF else via) * speed
-			if u.brawl and (u.rank > 0 or not sides[u.side].bands[u.band].run):
-				vel *= GameData.WALK_MULT # only a running band's front rank closes at a run: the men who come up behind walk in, no charge impact
+			if u.brawl and ((u.rank > 0 and u.cls != "cav") or not sides[u.side].bands[u.band].run):
+				vel *= GameData.WALK_MULT # only a running band's front rank closes at a run: the men who come up behind walk in, no charge impact (riders of every rank ride in)
 		if ( # a mounted shooter whose foe is inside half its reach rides away from him, shooting as it goes (PLAY-07)
 			u.kite > 0.0 and dist < rch * u.kite and u.mode != Mode.HERO and not u.routed
 			and sides[u.side].bands[u.band].order == Order.CHARGE
@@ -1551,6 +1595,11 @@ func _update(u: SimUnit) -> void:
 	if vel == Vector2.ZERO and (u.rank < 0 or sides[u.side].bands[u.band].order != Order.CHARGE):
 		u.run = 0.0 # a man in the ranks of a charging band stands at his slot or at contact: his run counts until his first blow (_hit). Task 4 replaces the run by speed.
 	var mv := (vel + _push[u.id] * PUSH) * STEP
+	if u.knock != Vector2.ZERO:
+		mv = u.knock * STEP # thrown: his own steps do not count until it has faded
+		u.knock *= GameData.KNOCK_FADE
+		if u.knock.length_squared() < 1.0:
+			u.knock = Vector2.ZERO
 	if u.rank >= 0: # in ranks he does not walk into a foe he touches: only along him or away
 		var out := _fpush[u.id]
 		if mv.dot(out) < 0.0:
@@ -1783,12 +1832,32 @@ func _hit(u: SimUnit, t: SimUnit, swept := false) -> void:
 			_shake(t, cost)
 	if imp > 0.0 and morale_on and not t.dead: # phase E Ruling 7: the impact shakes the hit band (its morale, Task 5), weighed as the blow; BUG-34: not after a killing blow (_death_shock did). A called troop's impact still shakes, on purpose
 		_shake(t, GameData.MORALE.impact_shock * Combat.impact_weight(u) * Combat.impact_fraction(u))
+	if imp > 0.0 and u.cls == "cav" and not t.structure and _wall[t.id] == 0:
+		_ride_in(u, t, imp)
 	if u.cleave > 1 and not swept and not u.ranged and not t.structure:
 		for o in _cleaved(u, t):
 			if not o.dead:
 				_hit(u, o, true)
 	if not swept and not u.splash.is_empty() and t.structure:
 		_splash(u, t.pos) # phase 8 Part 3 Task 3: a boulder bursts where it lands on its mark (_engine_mark)
+
+
+## A landed cavalry charge breaks into the block: the man it hits and the foes round him are thrown back, away from the
+## rider, and those round him take IMPACT_BOWL of the impact. The rider then closes on his foe through the gap.
+## A `brace` troop is never thrown (and from the front Combat.impact is 0, so no charge gets here).
+func _ride_in(u: SimUnit, t: SimUnit, imp: float) -> void:
+	var v := GameData.IMPACT_KNOCK * Combat.impact_fraction(u)
+	if u.rank == 0 and sides[u.side].bands[u.band].order == Order.CHARGE:
+		sides[u.side].bands[u.band].ride = GameData.RIDE_IN
+	for i in _ids_near(t.pos, GameData.IMPACT_KNOCK_R):
+		var o := units[i]
+		if o.side == u.side or o.dead or o.structure or o.brace or o.engine or _wall[i] != 0 or o.cls == "cav":
+			continue
+		o.knock = u.pos.direction_to(o.pos) * v
+		if o != t:
+			o.hp -= imp * GameData.IMPACT_BOWL
+			if o.hp <= 0.0:
+				_die(o)
 
 
 ## A shot with `splash` (the Rock Thrower) bursts where it lands on its structure mark: every living man of either side
@@ -3246,7 +3315,7 @@ func _think(u: SimUnit) -> void:
 					not u.mage and u.kite <= 0.0 and hits_melee(u, u.target)
 					and u.slot.distance_to(u.target.pos) <= GameData.MELEE_ENGAGE_R + u.target.radius
 				)
-			if u.brawl and u.rank > 0:
+			if u.brawl and u.rank > 0 and u.cls != "cav":
 				u.run = 0.0 # a man who comes up from behind the front rank brings no charge (Combat.impact): the charge was the front's
 		elif ( # a melee man fighting a foe in his reach keeps it: a newcomer at his flank or rear is not met (shooters take the nearest)
 			u.ranged or t == null or t.dead or t.routed or u.pos.distance_to(t.pos) > rch + t.radius
@@ -3363,11 +3432,11 @@ func _close_foe(u: SimUnit) -> SimUnit:
 ## of it, as in ranks), null when none (he walks back to it).
 ## Any rank: the men behind come up when the foe is near their slots, or as they step up into the gaps (Formations.step_up).
 func _brawl_target(u: SimUnit, b: Dictionary) -> SimUnit:
-	var r := GameData.MELEE_ENGAGE_R
+	var r: float = GameData.CLASSES[u.cls].get("engage", GameData.MELEE_ENGAGE_R)
 	var t := u.target
 	if t == null: # not fighting: is a foe near its block at all? Found once per band per step, not by every man (step cost)
 		if b.near_at != _step_index:
-			var sh: Dictionary = GameData.SHAPES[u.shape]
+			var sh: Dictionary = Formations.spacing_of(u.shape, u.cls)
 			var deep: float = ceilf(b.ranks.size() / float(b.width)) * sh.row
 			b.near_at = _step_index
 			b.near = _enemy_cell_within(u.side, b.anchor, b.width * sh.file * 0.5 + deep + r + sqrt(_moved2) + 1.0)
@@ -4023,6 +4092,7 @@ func _crowd_push(u: SimUnit) -> Vector2:
 	var side := u.side
 	var pos := u.pos
 	var rad := u.radius
+	var elbow := _elbow[u.id]
 	var level := _wall[id]
 	var walled := _walled # locals: the loop below is hot
 	var foes := 0
@@ -4049,7 +4119,7 @@ func _crowd_push(u: SimUnit) -> Vector2:
 					continue
 				friends += 1
 				var d := pos - _pos[o]
-				var m := rad + _rad[o]
+				var m := elbow + _elbow[o]
 				if d.length_squared() < m * m:
 					push += (d.normalized()
 						if d != Vector2.ZERO

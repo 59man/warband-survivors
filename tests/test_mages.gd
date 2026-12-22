@@ -461,7 +461,7 @@ func test_the_cult_roster_is_data() -> void:
 	for k: String in value:
 		T.eq(Campaign.unit_value(k), value[k], "%s value" % k)
 	T.eq(GameData.SPELLS.ash_storm.friendly, 1.0, "the Cult burns its own")
-	T.eq(f.heroes, ["pyre_marshal", "ash_prophet", "veil_mother"], "three heroes, the Marshal first")
+	T.eq(f.heroes, ["pyre_marshal", "ash_prophet", "veil_mother", "chain_warden"], "four heroes, the Marshal first")
 
 
 func test_a_fiend_caller_never_has_more_than_max_alive_of_its_own() -> void:

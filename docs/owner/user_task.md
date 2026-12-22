@@ -14,6 +14,26 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
+## 45. Play the evening's notes and the new heroes (2026-12-22)
+
+- [ ] Played a battle and a siege
+- [ ] Played some campaign turns
+
+Your notes of the evening are built. Look at these first:
+- **Battle:** each side's troops show their colour again (a drawing error had left them black). Horses keep apart. Men strike,
+  block, flinch and fall in several ways. Bonuses count 30 % more.
+- **Battle screen:** the regiment under the mouse lights up (red a foe, gold yours), the pointer becomes a sword or a bow over
+  a foe, a red line runs to the foe a regiment was sent at, bars under the flags show men and morale, a mark on each card
+  shows fighting (green winning, red losing), shooting or marching. Pointing at a card shows its name at once.
+- **Pause menu:** pictures instead of text; the words of a rule appear when you point at its tile.
+- **Heroes:** each faction has a fourth one: Castellan, Bone Reeve, Sky Reader, Chain Warden.
+- **Campaign:** a list of the battles you can start this turn, and pointers that show what a click does.
+
+Say above all: is the 30 % right, do the men lit red help or distract, and is any melee still a clump?
+Not judged by anyone yet: the sound of the war cry on the effects volume, and the frame rate on your card.
+
+**Your comments:**
+
 ## 44. Look at the towns and men, listen to the battle (phase 10 Parts 4b to 7, 2026-12-22)
 
 - [ ] Played

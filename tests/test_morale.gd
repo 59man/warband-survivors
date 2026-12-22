@@ -2,8 +2,8 @@ extends RefCounted
 ## Morale, routing, rally and the end of a field battle (phase 3 Task 2). Direct calls of _hit, _shake and _think
 ## keep each rule on its own; the stepped tests run the whole sim.
 
-const MORALE_STATE_SKIRMISH := 1094427468 # owner 2026-12-22 (TROOP_HP_SCALE 8.5 -> 6.375, 25 % less health) changed it on purpose: 1732466266 -> 3270371948; phase E Task 3 (rigid melee: men in ranks strike from their slots, only the front ranks; a Charge attacks the nearest band in ranks) changed it on purpose: 1045805931 -> 1732466266 (siege unchanged); phase E Task 2 (regiments: a band per regiment at spawn, ranks that march and wheel, walking orders) changed it on purpose: 2345268417 -> 1045805931 and siege 2921230849 -> 493692735; phase 6 Task 5 (TROOP_HP_SCALE 8.5) changed it on purpose: 146621716 -> 2345268417; battle pace 45 and fresh charges (owner 2026-11-21) changed it on purpose: 2271303924 -> 146621716 and siege 1691041733 -> 3458582643; battle pace (owner 2026-11-21: troop hp x10, dmg x0.2) changed it on purpose: 714866701 -> 2271303924 and siege 516847146 -> 1691041733; 1359149996 -> 714866701 and siege 2836829270 -> 516847146 by the owner's slower bows (2026-11-21) on purpose; state_hash after 300 steps, seed 1, before morale existed (phase 3 after Task 1); 3289519271 -> 1359149996 and the siege hash 1697559780 -> 3216371890 by phase 4 Task 3 (bow reach and fire rate) on purpose
-const MORALE_STATE_SIEGE := 1287334825 # owner 2026-12-22 (TROOP_HP_SCALE 8.5 -> 6.375) changed it on purpose: 493692735 -> 2147655742; phase E Task 2 (regiments: a band per regiment at spawn, ranks that march and wheel, walking orders) changed it on purpose: 2921230849 -> 493692735; phase 7 Task 14b (wall sections are structure units) changed it on purpose: 2220296395 -> 2921230849, the BATTLE line stays the same; phase 7 Task 14 (towers get hit points, Ruling 13) changed it on purpose: 2063900317 -> 2220296395, only the towers' hp (with the old hp written back the hash is the old one); phase 6 Task 5 (TROOP_HP_SCALE 8.5, GATE_HP_SCALE 3.75) changed it on purpose: 1372694149 -> 2063900317; 3458582643 -> 1372694149 by the scaled towers and gate x4 (2026-11-22) on purpose; 3216371890 -> 2836829270 by phase 4 Task 5 on purpose: the siege preset brings 2 ladders
+const MORALE_STATE_SKIRMISH := 3050852634 # owner 2026-12-22 (TROOP_HP_SCALE 8.5 -> 6.375, 25 % less health) changed it on purpose: 1732466266 -> 3270371948; phase E Task 3 (rigid melee: men in ranks strike from their slots, only the front ranks; a Charge attacks the nearest band in ranks) changed it on purpose: 1045805931 -> 1732466266 (siege unchanged); phase E Task 2 (regiments: a band per regiment at spawn, ranks that march and wheel, walking orders) changed it on purpose: 2345268417 -> 1045805931 and siege 2921230849 -> 493692735; phase 6 Task 5 (TROOP_HP_SCALE 8.5) changed it on purpose: 146621716 -> 2345268417; battle pace 45 and fresh charges (owner 2026-11-21) changed it on purpose: 2271303924 -> 146621716 and siege 1691041733 -> 3458582643; battle pace (owner 2026-11-21: troop hp x10, dmg x0.2) changed it on purpose: 714866701 -> 2271303924 and siege 516847146 -> 1691041733; 1359149996 -> 714866701 and siege 2836829270 -> 516847146 by the owner's slower bows (2026-11-21) on purpose; state_hash after 300 steps, seed 1, before morale existed (phase 3 after Task 1); 3289519271 -> 1359149996 and the siege hash 1697559780 -> 3216371890 by phase 4 Task 3 (bow reach and fire rate) on purpose
+const MORALE_STATE_SIEGE := 660327917 # owner 2026-12-22 (TROOP_HP_SCALE 8.5 -> 6.375) changed it on purpose: 493692735 -> 2147655742; phase E Task 2 (regiments: a band per regiment at spawn, ranks that march and wheel, walking orders) changed it on purpose: 2921230849 -> 493692735; phase 7 Task 14b (wall sections are structure units) changed it on purpose: 2220296395 -> 2921230849, the BATTLE line stays the same; phase 7 Task 14 (towers get hit points, Ruling 13) changed it on purpose: 2063900317 -> 2220296395, only the towers' hp (with the old hp written back the hash is the old one); phase 6 Task 5 (TROOP_HP_SCALE 8.5, GATE_HP_SCALE 3.75) changed it on purpose: 1372694149 -> 2063900317; 3458582643 -> 1372694149 by the scaled towers and gate x4 (2026-11-22) on purpose; 3216371890 -> 2836829270 by phase 4 Task 5 on purpose: the siege preset brings 2 ladders
 
 
 func side(faction: String, units: Dictionary, at: Vector2, hero := "") -> Dictionary:
@@ -733,6 +733,30 @@ func test_band_banners_one_per_living_band_with_icon_and_state() -> void:
 	for u in troops(s, 0):
 		u.dead = true
 	T.eq(s.band_banners(0).size(), 1, "a band with no living unit has no banner")
+
+
+## Owner 2026-12-22 (as in Total War): the flag's bars and the card's state mark come from band_banners.
+func test_band_banners_say_what_a_band_does_and_what_is_left_of_it() -> void:
+	var s := marks_sim()
+	var of := func(side: int) -> Dictionary: return s.band_banners(0).filter(func(x: Dictionary) -> bool: return x.side == side)[0]
+	T.near(of.call(0).men, 1.0, 0.001, "every man stands")
+	T.near(of.call(0).morale, 1.0, 0.001, "his own morale shows")
+	T.eq(of.call(1).morale, -1.0, "a foe's morale does not")
+	T.eq(of.call(0).doing, "", "nobody has struck or moved")
+	var mine := troops(s, 0)
+	var foes := troops(s, 1)
+	for u in mine:
+		u.target = foes[0]
+		u.cooldown = 0.5
+	T.eq(of.call(0).doing, "fight", "blows fall")
+	T.eq(of.call(0).foe, BattleSim.band_key(foes[0]), "on that band")
+	for u in mine:
+		u.cooldown = 0.0
+		u.speed_now = 2.0
+	T.eq(of.call(0).doing, "march", "on the move")
+	mine[0].dead = true
+	T.near(of.call(0).men, 1.0 - 1.0 / mine.size(), 0.001, "one man less")
+	T.near(of.call(0).hp, 1.0 - 1.0 / mine.size(), 0.001, "and his hit points")
 
 
 

@@ -1,15 +1,18 @@
-// Clips swung in the vertex shader (phase 10 Part 2, GameData.ANIM, UnitRenderer.anim_tables). The model's vertices carry a
-// part id (UV.x, GameData.PARTS) and the part's joint (UV2 = pivot height, pivot depth, model space: Y up, +Z forward). A part
-// turns about the axis through the joint parallel to X; forward is positive. clip_tex holds the clip table: texel (part, clip)
-// = (amplitude in degrees, phase in turns, cycles per clip, slide in metres), texel (CLIP_PARTS, clip) = (length in s, 1 = loops, lean in degrees),
-// texel (CLIP_PARTS + 1, clip) = (bob, the rise of the whole model in metres, bob cycles per clip, bob phase in turns). The clip time t also carries a
-// wheel's roll: t = seconds + ROLL_STEP x floor(turns x ROLL_STEPS) (UnitRenderer._write), so a wheel keeps its angle while
-// the clip changes; the WHEEL part turns by it about its hub.
+// Clips played in the vertex shader (phase 10 Part 2, GameData.ANIM, UnitRenderer.anim_tables). The model's vertices carry a
+// part id (UV.x, GameData.PARTS) and the part's joint (UV2 = pivot height, pivot depth, model space: Y up, +Z forward).
+// clip_tex holds the clips as sampled poses: CLIP_ROWS rows per clip, CLIP_FRAMES + 1 columns from the clip's start to its
+// end. Row 0 = (length in s, 1 = loops, hip height in m, 0); row 1 to 11 = that part's pose (pitch in degrees, forward
+// positive; sweep in degrees, across the body from the right positive; slide forward in m; bend of the knee in degrees);
+// row 12 = the body (lean of the whole model about its feet, twist and bow of what is above the hips, rise in m).
+// Every number per man must stay under 2048: the Compatibility renderer keeps INSTANCE_CUSTOM in half precision, exact for
+// whole numbers up to there. code = clip + 64 x the other clip's time in 32nds; blend = other clip + 64 x k. k 0 to 14: the
+// other clip fades out (k / 14 is its share); k 15: the other clip is a gait and moves the legs, while the first moves the
+// rest. roll = a wheel's turn, 0 to 1: the WHEEL part turns by it about its hub.
 uniform sampler2D clip_tex : filter_nearest, repeat_disable;
 const int CLIP_PARTS = 12;
+const int CLIP_ROWS = 13;
+const float CLIP_FRAMES = 32.0;
 const int WHEEL_PART = 11;
-const float ROLL_STEP = 16.0;
-const float ROLL_STEPS = 256.0;
 
 // Turns p (and its normal n) about the X axis through (y = py, z = pz) by a radians; a > 0 tips the top towards +Z.
 void turn_x(inout vec3 p, inout vec3 n, float py, float pz, float a) {
@@ -37,33 +40,73 @@ float flame_flicker(inout vec3 p, float flag, float seed) {
 	return 1.0;
 }
 
-void unit_anim(inout vec3 p, inout vec3 n, vec2 part_tag, vec2 pivot, float clip, float t) {
-	int id = int(clip + 0.5);
-	if (id <= 0) {
+// Turns p and n about the vertical axis at depth pz; a > 0 brings the model's right side forward.
+void turn_y(inout vec3 p, inout vec3 n, float pz, float a) {
+	float c = cos(a);
+	float s = sin(a);
+	vec2 r = vec2(p.x, p.z - pz);
+	p.xz = vec2(r.x * c + r.y * s, r.y * c - r.x * s + pz);
+	n.xz = vec2(n.x * c + n.z * s, n.z * c - n.x * s);
+}
+
+// Row `row` of clip `id` at u = 0 to 1 along it.
+vec4 clip_at(int id, int row, float u) {
+	float f = u * CLIP_FRAMES;
+	int k = min(int(f), int(CLIP_FRAMES) - 1);
+	int y = id * CLIP_ROWS + row;
+	return mix(texelFetch(clip_tex, ivec2(k, y), 0), texelFetch(clip_tex, ivec2(k + 1, y), 0), f - float(k));
+}
+
+void unit_anim(inout vec3 p, inout vec3 n, vec2 part_tag, vec2 pivot, float code, float blend, float t, float roll) {
+	int c = int(code + 0.5);
+	int id = c & 63;
+	if (id == 0) {
 		return;
 	}
-	float roll_k = floor(t / ROLL_STEP);
-	float roll = roll_k / ROLL_STEPS;
-	t -= roll_k * ROLL_STEP;
-	vec4 info = texelFetch(clip_tex, ivec2(CLIP_PARTS, id), 0);
-	bool loops = info.y > 0.5;
-	float u = loops ? fract(t / info.x) : clamp(t / info.x, 0.0, 1.0);
+	int b = int(blend + 0.5);
+	int other = b & 63;
+	int k = b >> 6;
+	float other_u = float(c >> 6) / 32.0;
 	int part = int(part_tag.x + 0.5);
 	if (part == WHEEL_PART) {
 		turn_x(p, n, pivot.x, pivot.y, 6.2831853 * roll);
-	} else if (part > 0 && part < CLIP_PARTS) {
-		vec4 w = texelFetch(clip_tex, ivec2(part, id), 0);
-		if (w.x != 0.0) {
-			float sw = sin(6.2831853 * (u * w.z + w.y));
-			turn_x(p, n, pivot.x, pivot.y, -radians(w.x * sw));
-			p.z += w.w * sw; // and slides forward by w.w metres at the same beat (a ram on its chains)
+	}
+	vec4 info = texelFetch(clip_tex, ivec2(0, id * CLIP_ROWS), 0);
+	float u = info.y > 0.5 ? fract(t / info.x) : clamp(t / info.x, 0.0, 1.0);
+	bool leg = part == 1 || part == 2 || (part >= 5 && part <= 8);
+	bool limb = part > 0 && part < WHEEL_PART;
+	vec4 w = limb ? clip_at(id, part, u) : vec4(0.0);
+	vec4 body = clip_at(id, CLIP_PARTS, u);
+	if (other > 0 && k > 0) {
+		vec4 ob = clip_at(other, CLIP_PARTS, other_u);
+		if (k == 15) { // the gait goes on under a blow
+			if (leg) {
+				w = clip_at(other, part, other_u);
+			}
+			body.x += ob.x;
+			body.w = ob.w;
+		} else {
+			float share = float(k) / 14.0;
+			if (limb) {
+				w = mix(w, clip_at(other, part, other_u), share);
+			}
+			body = mix(body, ob, share);
 		}
 	}
-	if (info.z != 0.0) { // the whole body tips about its feet: held in a loop, a hump in a one-shot clip
-		turn_x(p, n, 0.0, 0.0, radians(info.z * (loops ? 1.0 : sin(3.1415927 * u))));
+	if (limb) {
+		if (leg && w.w != 0.0) { // the knee, half way down: the shin folds back
+			float knee = pivot.x * 0.5;
+			turn_x(p, n, knee, pivot.y, radians(w.w) * (1.0 - smoothstep(knee - 0.05, knee + 0.05, p.y)));
+		}
+		turn_x(p, n, pivot.x, pivot.y, -radians(w.x));
+		turn_y(p, n, pivot.y, radians(w.y));
+		p.z += w.z;
 	}
-	vec4 bob = texelFetch(clip_tex, ivec2(CLIP_PARTS + 1, id), 0);
-	if (bob.x != 0.0) { // the whole model rises and falls
-		p.y += bob.x * (0.5 + 0.5 * sin(6.2831853 * (u * bob.y + bob.z)));
+	if (!leg && part != 9 && part != WHEEL_PART) { // the arms follow the trunk whole, the trunk itself from the hips up
+		float up = part == 0 ? smoothstep(info.z * 0.85, info.z * 1.3, p.y) : 1.0;
+		turn_y(p, n, 0.0, radians(body.y) * up);
+		turn_x(p, n, info.z, 0.0, radians(body.z) * up);
 	}
+	turn_x(p, n, 0.0, 0.0, radians(body.x));
+	p.y += body.w;
 }

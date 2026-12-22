@@ -349,3 +349,40 @@ func test_a_battle_in_the_round_change_keeps_the_later_marches() -> void:
 	T.ok(c.state.march_queue.is_empty(), "the queue is used up")
 	T.ok(_at(c, b).cell != from_b, "the second army marched on")
 	T.ok(_at(c, d).cell != from_d, "and the third")
+
+
+## Phase 9 Part 3 Task 2: the battles the current faction can start this turn, tried on a copy.
+func test_battle_options() -> void:
+	var c := _open_campaign()
+	var at := _west_cell(c) + Vector2i(6, 0)
+	var me := _army(c, 0, at, 60)
+	var near := _army(c, 1, at + Vector2i(3, 0), 40)
+	var far := _army(c, 1, at + Vector2i(30, 0), 40)
+	c.update_sight(0)
+	var before := JSON.stringify(c.state.to_dict()).hash()
+	var list := c.battle_options()
+	T.eq(JSON.stringify(c.state.to_dict()).hash(), before, "listing changes nothing")
+	T.eq(list.map(func(o: Dictionary) -> int: return o.target), [near], "the near foe only, not the far one %d" % far)
+	T.eq([list[0].kind, list[0].army, list[0].men], ["army", me, [60, 40]], "who fights whom")
+	T.ok(not c.start_option(list[0]).is_empty(), "the order starts the battle")
+	T.ok(is_equal_approx(c.odds(), list[0].odds), "the odds shown are the odds of the battle")
+	T.eq(c.battle_options(), [] as Array[Dictionary], "no list while a battle waits")
+	c.state.pending_battle = { }
+	T.eq(c.battle_options(), [] as Array[Dictionary], "an army that attacked is spent")
+
+
+## A real large map: every option listed starts a battle, whatever order they are taken in, and the list is quick.
+func test_battle_options_on_a_large_map() -> void:
+	var c := Campaign.from_state(Campaign.generated(3, "large", "humans", 4))
+	var a: Dictionary = c.state.armies.filter(func(x: Dictionary) -> bool: return x.faction == 0)[0]
+	c.state.current = 0
+	var camp: Dictionary = c.state.camps[0]
+	a.cell = _land_neighbor(c, camp.cell)
+	a.points = 8.0
+	c.update_sight(0)
+	var t0 := Time.get_ticks_msec()
+	var list := c.battle_options()
+	print("battle_options: %d in %d ms" % [list.size(), Time.get_ticks_msec() - t0])
+	T.ok(list.any(func(o: Dictionary) -> bool: return o.kind == "camp" and o.target == 0), "the camp beside him is listed")
+	for o in list:
+		T.ok(not c._trial().start_option(o).is_empty(), "starts: %s" % o)

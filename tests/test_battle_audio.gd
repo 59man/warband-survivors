@@ -169,7 +169,8 @@ func test_buses_and_priority_voice() -> void:
 	rig.focus = Vector2(100, 100)
 	for n in ["SFX", "Music"]:
 		T.ok(AudioServer.get_bus_index(n) >= 0, "bus %s exists" % n)
-	T.eq(a._loop.bus, &"Music", "the loop plays on Music")
+	T.eq(a._loop.bus, &"SFX", "the battle din is an effect, not music (owner 2026-12-22)")
+	T.eq(a._wind.bus, &"SFX", "and so is the wind")
 	T.eq(a._voices[0].bus, &"SFX", "effects play on SFX")
 	# a gate break goes to a priority voice; a melee storm after it does not stop that player
 	var gb: Array[Dictionary] = [{ kind = "gate_break" }]

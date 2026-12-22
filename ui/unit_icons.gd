@@ -20,7 +20,7 @@ const BASES := {
 	"centaur": ["javelin", "lance", "bow", "banner"],
 	"horn": ["blast", "mother"],
 	"giant": ["horned", "seer"],
-	"cowl": ["torch", "scourge", "shield", "pyre", "sling", "cross", "marshal", "mother"], # the Cult, foot and shooters
+	"cowl": ["torch", "scourge", "shield", "pyre", "sling", "cross", "marshal", "mother", "chain"], # the Cult, foot and shooters
 	"staff": ["lamp", "candle", "grave", "rot", "veil", "brazier", "ember", "fiend", "binder", "prophet"], # every mage
 	"imp": ["ash", "bound"], # summoned
 	"engine": ["ram", "catapult", "martyr", "bone", "rock"],
@@ -527,6 +527,9 @@ static func _cowl(g: G, d: String) -> void:
 			g.ln([Vector2(0.76, 0.76), Vector2(0.9, 0.44)], WOOD, W)
 			g.arc(0.9, 0.28, 0.16, 0.0, TAU, Ink.FADED, W)
 			g.dot(0.9, 0.12, 0.05, IRON)
+		"chain": # a chain of four links across the chest
+			for k in 4:
+				g.arc(0.29 + k * 0.14, 0.72 + 0.05 * absf(k - 1.5), 0.085, 0.0, TAU, IRON, W + 1.0)
 		"cross": # a crossbow held across the front
 			g.ln([Vector2(0.12, 0.78), Vector2(0.9, 0.78)], WOOD, W + 1.6)
 			g.arc(0.9, 0.78, 0.3, deg_to_rad(110.0), deg_to_rad(250.0), Ink.INK, W + 0.8)

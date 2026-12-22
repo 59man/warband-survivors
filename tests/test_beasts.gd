@@ -19,6 +19,7 @@ const KEYS := [
 	"brood_chief",
 	"stone_seer",
 	"howl_mother",
+	"sky_reader",
 ]
 
 

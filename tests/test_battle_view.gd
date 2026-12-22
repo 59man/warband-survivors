@@ -264,7 +264,7 @@ func test_a_hero_blow_launches_no_missile():
 
 
 ## BUG-11: a boulder's dust puff is round stone, also after a missile has flown.
-func test_rock_dust_is_a_sphere_after_a_missile():
+func test_rock_dust_puffs_after_a_missile():
 	var sh := _shooter()
 	sim.time = 1.0
 	sim.events = events([{ kind = "hit", attacker = sh.id, target = 1 if sh.id != 1 else 0, ranged = true, charged = false }])
@@ -274,7 +274,7 @@ func test_rock_dust_is_a_sphere_after_a_missile():
 	view._show_rock({ at = Vector2(10, 10) })
 	var p: CPUParticles3D = view.get_child(view.get_child_count() - 1)
 	T.eq(view.get_child_count(), before + 1, "one puff added")
-	T.ok(p.mesh is SphereMesh, "the puff is a sphere")
+	T.ok(p.mesh is QuadMesh, "the puff is a soft card")
 
 
 func mark(p: Vector2, f: Vector2) -> Dictionary:
@@ -355,6 +355,16 @@ func test_banners_one_per_band_reused_hidden_and_coloured_by_state() -> void:
 	T.eq(view.banner_count(), 1, "banners of gone bands are dropped")
 	view.set_banners([] as Array[Dictionary], { })
 	T.eq(view.banner_count(), 0, "cleared")
+
+
+func test_flag_bars_show_the_men_left_and_only_ones_own_morale() -> void:
+	T.eq(view._bars_cell(1.0, -1.0).position.y, 0.0, "a foe's flag has no morale bar")
+	T.ok(view._bars_cell(1.0, 0.0).position.y > 0.0, "one's own has, empty at 0")
+	T.ok(view._bars_cell(0.01, -1.0).position.x > 0.0, "a last man still shows")
+	var tex := Rect2(Vector2.ZERO, view._bars_tex().get_size())
+	for men: float in [0.0, 0.5, 1.0, 2.0]:
+		for morale: float in [-1.0, 0.0, 0.5, 1.0]:
+			T.ok(tex.encloses(view._bars_cell(men, morale)), "men %.1f morale %.1f: a cell of the picture" % [men, morale])
 
 
 func make_view(preset: String) -> BattleView:
@@ -633,3 +643,16 @@ func test_a_broken_tower_and_a_dead_gate_each_start_one_smoke_column() -> void:
 	v.sync(1.0, 100.0)
 	T.eq(v.smoke_columns(), 2, "the columns burn on")
 	v.free()
+
+
+## Owner 2026-12-22, better battlefield: every shape faces outwards (a wrong winding draws a hollow shell), and the land
+## goes on beyond the field with trees that stand outside it.
+func test_terrain_shapes_face_outwards() -> void:
+	var m := BattleView._lump(1.0, 0.8, 0.2, 1)
+	var v: PackedVector3Array = m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var out := 0
+	for i in range(0, v.size(), 3):
+		var n := (v[i + 2] - v[i]).cross(v[i + 1] - v[i]) # Godot's front faces wind clockwise
+		if n.length() > 0.0001:
+			out += 1 if n.dot(v[i] + v[i + 1] + v[i + 2]) > 0.0 else -100
+	T.ok(out > 0, "no face looks inwards")

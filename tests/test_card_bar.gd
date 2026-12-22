@@ -261,3 +261,30 @@ func test_cards_carry_order_marks() -> void:
 		if c.band == band:
 			found = "shape_wedge" in c.marks
 	T.ok(found, "a wedge shows its formation mark")
+
+
+## Owner 2026-12-22 (as in Total War): a card shows what its regiment is at, and whether it wins its melee.
+func test_a_card_takes_the_state_of_its_regiment() -> void:
+	var c := UnitCard.new()
+	T.eq(c.doing, "", "standing: no mark")
+	c.set_doing("fight", -1)
+	T.eq([c.doing, c.edge], ["fight", -1], "a melee it loses")
+	for what: String in ["fight", "shoot", "march"]:
+		T.ok(InkIcons.KINDS.has(UnitCard.DOING_ICONS[what]), "%s has a picture" % what)
+	c.free()
+
+
+func test_pointing_at_a_card_shows_its_name_at_once() -> void:
+	var c := UnitCard.new()
+	vp.add_child(c)
+	c.position = Vector2(1200, 700)
+	c.tooltip_text = "Archer: 20 of 40 men, morale 80%"
+	c.mouse_entered.emit()
+	var p: Control = c.get_node("NamePanel")
+	T.eq(p.get_child(0).get_child(0).text, "Archer", "the name on top")
+	T.eq(p.get_child(0).get_child(1).text, "20 of 40 men, morale 80%", "the rest under it")
+	T.ok(Rect2(0, 0, 1280, 800).encloses(p.get_global_rect()), "inside the screen: %s" % p.get_global_rect())
+	T.ok(p.get_global_rect().end.y <= 700.0, "above the card")
+	c.mouse_exited.emit()
+	T.ok(p.is_queued_for_deletion(), "gone when the mouse leaves")
+	c.free()

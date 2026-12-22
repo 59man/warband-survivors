@@ -85,3 +85,12 @@ func test_a_missile_lands_after_its_shooter_is_gone() -> void:
 	m.step(3.0)
 	T.eq(n[0], 1, "landed")
 	m.free()
+
+
+## Owner 2026-12-22: arrows did not look like arrows (a plain stick). Shaft, iron head and feathers; a javelin has none.
+func test_an_arrow_has_a_shaft_a_head_and_feathers() -> void:
+	for k: String in ["arrow", "bolt", "javelin"]:
+		var spec: Dictionary = GameData.MISSILES[k]
+		var m := Missiles._shaft_mesh(spec)
+		T.eq(m.get_surface_count(), 3 if spec.has("vanes") else 2, k + ": its parts")
+		T.near(m.get_aabb().size.y, spec.length, 0.01, k + ": as long as its block says")

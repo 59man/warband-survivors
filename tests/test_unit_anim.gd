@@ -45,7 +45,8 @@ func march(u: SimUnit, speed: float, steps: int, from: int) -> int:
 func clip_name(id: int) -> String:
 	for k: String in GameData.ANIM:
 		if GameData.ANIM[k].id == id:
-			return k
+			var tail := k.get_slice("_", k.get_slice_count("_") - 1)
+			return k.trim_suffix("_" + tail) if tail.is_valid_int() else k # strike_2 is a strike
 	return "none"
 
 
@@ -65,7 +66,7 @@ func test_clip_of_motion() -> void:
 
 func test_one_shot_plays_then_ends_and_the_target_flinches() -> void:
 	var a := unit(1, "spearman", Vector2(0, 0))
-	var t := unit(2, "swordsman", Vector2(1, 0))
+	var t := unit(2, "archer", Vector2(1, 0))
 	var us: Array[SimUnit] = [a, t]
 	frame(us, 0)
 	r.play({ kind = "hit", attacker = 1, target = 2 })
@@ -75,7 +76,7 @@ func test_one_shot_plays_then_ends_and_the_target_flinches() -> void:
 	T.ok(r._slots[1].clip_t > 0.0, "the clip runs")
 	for i in 40:
 		frame(us, 2 + i)
-	T.eq(clip_name(r.clip_of(r._slots[1])), "idle", "the blow ended")
+	T.eq(clip_name(r.clip_of(r._slots[1])), "guard", "the blow ended, he stands ready")
 	T.eq(clip_name(r.clip_of(r._slots[2])), "idle", "the flinch ended")
 
 
@@ -114,15 +115,22 @@ func test_band_is_out_of_step() -> void:
 	T.ok(offsets.size() >= 4, "men of one band stand at different points of the idle loop: %d" % offsets.size())
 
 
-func test_colour_packs_and_unpacks() -> void:
-	for c: Color in [Color.RED, Color(0.2, 0.4, 0.9), Color(1, 1, 1), Color(0, 0, 0), Color8(255, 254, 1)]:
-		var p := UnitRenderer.pack_colour(c)
-		var rr := floorf(p / 65536.0)
-		var gg := floorf((p - rr * 65536.0) / 256.0)
-		var bb := p - rr * 65536.0 - gg * 256.0
-		T.near(rr / 255.0, c.r, 1.0 / 255.0, "r")
-		T.near(gg / 255.0, c.g, 1.0 / 255.0, "g")
-		T.near(bb / 255.0, c.b, 1.0 / 255.0, "b")
+## The Compatibility renderer keeps the per-instance numbers in half precision: whole numbers are exact only up to 2048.
+func test_instance_numbers_survive_half_precision() -> void:
+	var u := unit(1, "knight", Vector2(5, 5))
+	var m := unit(2, "ram", Vector2(5, 20))
+	var us: Array[SimUnit] = [u, m]
+	for i in 60:
+		if i % 9 == 0:
+			r.play({ kind = "hit", attacker = 1, target = -1 })
+		u.pos.x += u.speed * STEP
+		m.pos.x += m.speed * STEP
+		frame(us, i)
+		for g: UnitRenderer.Group in r._groups.values():
+			for at in g.n:
+				for c in 3:
+					var v: float = g.mm.buffer[at * UnitRenderer.MM_STRIDE + 16 + c]
+					T.ok(v >= 0.0 and v < 2048.0 and v == floorf(v), "a whole number under 2048: %s" % v)
 
 
 func test_rig_and_attack_clip_defaults() -> void:
@@ -149,9 +157,9 @@ func test_clip_table_is_consistent() -> void:
 		for p: String in a.swings:
 			T.ok(GameData.PARTS.has(p), "%s swings a known part: %s" % [k, p])
 	var tex: ImageTexture = r.anim_tables().texture
-	T.eq(tex.get_width(), GameData.PARTS.size() + 2, "table width")
-	var walk := tex.get_image().get_pixel(GameData.PARTS.leg_l, GameData.ANIM.walk.id)
-	T.near(walk.r, 32.0, 0.001, "the left leg's amplitude is in the table")
+	T.eq(tex.get_size(), Vector2(UnitRenderer.CLIP_FRAMES + 1, GameData.ANIM_MAX_CLIPS * UnitRenderer.CLIP_ROWS), "table size")
+	var walk := tex.get_image().get_pixel(UnitRenderer.CLIP_FRAMES / 4, GameData.ANIM.walk.id * UnitRenderer.CLIP_ROWS + GameData.PARTS.leg_l)
+	T.near(walk.r, 32.0, 0.001, "a quarter into the walk the left leg is all the way forward")
 
 
 ## The clip `u` draws now, by name.
@@ -304,12 +312,83 @@ func test_every_clip_names_the_rig_that_has_it() -> void:
 func test_blows_move_the_weapon_arm_visibly() -> void:
 	for base: String in ["strike", "thrust", "shoot", "throw"]:
 		for rig: String in ["", "rider_"]:
-			var clip: Dictionary = GameData.ANIM[rig + base]
-			var arm: Array = clip.swings.arm_r
-			T.ok(absf(arm[0]) >= 60.0 or (arm.size() > 3 and absf(arm[3]) >= 0.3), "%s moves the weapon arm visibly" % (rig + base))
-	var draw: Array = GameData.ANIM.shoot.swings.arm_r
-	T.ok(draw[0] < 0.0 and draw[3] < 0.0, "the draw arm of a shot goes back (angle and slide negative)")
-	T.ok(GameData.ANIM.thrust.swings.arm_r[3] >= 0.4, "a thrust pushes the point forward by at least 0.4 m")
+			var first: Dictionary = GameData.ANIM[rig + base]
+			for name: String in [rig + base] + first.get("alts", []):
+				var lo := Color(0, 0, 0, 0)
+				var hi := Color(0, 0, 0, 0)
+				for i in 33:
+					var pose := UnitRenderer.pose_at(GameData.ANIM[name], "arm_r", i / 32.0)
+					for c in 3:
+						lo[c] = minf(lo[c], pose[c])
+						hi[c] = maxf(hi[c], pose[c])
+				T.ok(hi.r - lo.r >= 60.0 or hi.g - lo.g >= 60.0 or hi.b - lo.b >= 0.6, "%s moves the weapon arm visibly" % name)
+	var draw := UnitRenderer.pose_at(GameData.ANIM.shoot, "arm_r", 0.08)
+	T.ok(draw.r < 0.0 and draw.b < 0.0, "the draw arm of a shot goes back (angle and slide negative)")
+	T.ok(UnitRenderer.pose_at(GameData.ANIM.thrust, "arm_r", 0.44).b >= 0.4, "a thrust pushes the point forward by at least 0.4 m")
+
+
+## A clip that ends starts and ends at rest (a loop where it began), so nothing jumps; keys are in order and name known parts.
+func test_keyed_clips_close() -> void:
+	for name: String in GameData.ANIM:
+		var a: Dictionary = GameData.ANIM[name]
+		for part: String in a.get("keys", {}):
+			T.ok(GameData.PARTS.has(part), "%s keys a known part: %s" % [name, part])
+			var last := -1.0
+			for k: Array in a.keys[part]:
+				T.ok(k[0] > last and k[0] <= 1.0 and k.size() <= 5, "%s %s: keys in order" % [name, part])
+				last = k[0]
+			if a.loop:
+				var d := UnitRenderer.pose_at(a, part, 0.0) - UnitRenderer.pose_at(a, part, 1.0)
+				T.ok(absf(d.r) + absf(d.g) + absf(d.b) + absf(d.a) < 0.01, "%s %s closes" % [name, part])
+		for other: String in a.get("alts", []):
+			T.ok(GameData.ANIM.has(other), "%s goes round %s" % [name, other])
+
+
+func test_a_man_goes_round_his_blows_and_blocks_with_a_shield() -> void:
+	var a := unit(1, "swordsman", Vector2(0, 0))
+	var t := unit(2, "archer", Vector2(1, 0))
+	var us: Array[SimUnit] = [a, t]
+	frame(us, 0)
+	var seen := { }
+	for i in 3:
+		r.play({ kind = "hit", attacker = 1, target = 2 })
+		seen[r._slots[1].once] = true
+	T.eq(seen.size(), 3, "three blows, three ways")
+	r._slots[1].once = ""
+	r.play({ kind = "hit", attacker = 2, target = 1 })
+	frame(us, 1)
+	T.eq(now(1), "block", "a shield goes up")
+	for i in 40:
+		frame(us, 2 + i)
+	T.eq(now(1), "guard", "then he stands ready")
+	for i in 110:
+		frame(us, 50 + i)
+	T.eq(now(1), "idle", "and at ease")
+
+
+## A blow on the move: the gait keeps the legs (code 15 in the packed number), and a stance is dropped.
+func test_legs_go_on_under_a_blow() -> void:
+	var u := unit(1, "knight", Vector2(5, 5))
+	var step := march(u, u.speed, 10, 0)
+	r.play({ kind = "hit", attacker = 1, target = -1 })
+	march(u, u.speed, 4, step)
+	var code := r._blend_code(r._slots[1])
+	T.eq(now(1), "rider_thrust", "he thrusts")
+	T.eq(code >> 6, 15, "over a gait")
+	T.eq(code & 63, GameData.ANIM.gallop.id, "at the gallop")
+
+
+func test_the_fallen_do_not_all_fall_alike() -> void:
+	var us: Array[SimUnit] = []
+	for i in 12:
+		us.append(unit(i, "swordsman", Vector2(i, 0)))
+	frame(us, 0)
+	var ways := { }
+	for i in 12:
+		r.play({ kind = "death", id = i })
+		ways[snappedf(r._fall_of(r._slots[i]), 0.2)] = true
+		T.ok(r._slots[i].once.begins_with("die"), "a dying man plays his fall")
+	T.ok(ways.size() >= 5, "directions: %d" % ways.size())
 
 
 ## Flames flicker in the vertex shader, keyed by UV.y (1 + base height); a vertex with UV.y 0 is left alone, whatever the clip.

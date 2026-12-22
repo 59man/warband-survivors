@@ -1,6 +1,6 @@
 extends RefCounted
-## AutoResolve's strength: Lanchester's square law, (sum of count x dps) x (sum of count x hp), with the gate and
-## towers added to the defender's sums. Whether it follows fought battles is measured by tests/auto_resolve_check.gd.
+## AutoResolve's strength: Lanchester's square law, (sum of count x dps) x (sum of count x hp), a walled
+## defender's times what the way in costs the attacker. Whether it follows fought battles is measured by tests/auto_resolve_check.gd.
 
 
 func _setup(a: Dictionary, b: Dictionary, walls := false) -> BattleSetup:
@@ -158,6 +158,34 @@ func test_more_ladders_weaken_the_defender() -> void:
 	T.ok(AutoResolve.side_strength(open, 1) < s4, "even with every ladder the wall still counts")
 
 
+## The way in counts for itself (phase 9 Part 3 Task 1): with a ladder on every spot the time under the walls is
+## AUTO_SIEGE.climb, with half of them twice that, and never longer than breaking the gate takes.
+func test_ladders_shorten_the_time_under_the_walls() -> void:
+	var bare := AutoResolve.side_strength(_open(_walled(0)), 1)
+	var full := log(AutoResolve.side_strength(_walled(4), 1) / bare)
+	var half := log(AutoResolve.side_strength(_walled(2), 1) / bare)
+	T.near(half, 2.0 * full, full * 0.001, "half the ladders, twice the time: %f %f" % [half, full])
+	var broken := _walled(1)
+	broken.gate.hp = 1.0
+	T.ok(AutoResolve.side_strength(broken, 1) < AutoResolve.side_strength(_walled(4), 1), "a gate about to break is the quicker way in")
+
+
+## The same setup with its gate broken: nothing to wait for.
+func _open(st: BattleSetup) -> BattleSetup:
+	st.gate.hp = 0.0
+	return st
+
+
+func test_more_towers_never_weaken_the_defender() -> void:
+	var st := _walled(0)
+	var last := 0.0
+	for n in 5:
+		st.towers.resize(n)
+		var s := AutoResolve.side_strength(st, 1)
+		T.ok(s > last, "%d towers: %f after %f" % [n, s, last])
+		last = s
+
+
 func test_a_hungry_side_is_weaker_by_hungry_dmg() -> void:
 	var st := _setup({ spearman = 30, archer = 10 }, { spearman = 30, archer = 10 })
 	var fed := AutoResolve.side_strength(st, 1)
@@ -275,37 +303,14 @@ func _rammed(rams: int) -> BattleSetup:
 	return st
 
 
-## Each ram takes AUTO_RAM_GATE of the gate's counted hit points, AUTO_RAM_GATE_MAX at most; the attacker's own strength
-## does not change (an engine is no fighter).
-func test_rams_lower_the_counted_gate() -> void:
+## Rams break the gate sooner, so the attacker stands under the walls for a shorter time; an engine is no fighter, so his own
+## strength does not change.
+func test_rams_shorten_the_time_at_the_gate() -> void:
 	var s0 := AutoResolve.side_strength(_rammed(0), 1)
 	var s1 := AutoResolve.side_strength(_rammed(1), 1)
 	var s9 := AutoResolve.side_strength(_rammed(9), 1)
 	T.ok(s0 > s1 and s1 > s9, "0 > 1 > 9 rams: %f %f %f" % [s0, s1, s9])
-	var st := _rammed(0)
-	st.gate.hp *= 1.0 - CampaignData.AUTO_RAM_GATE
-	T.near(
-		s1,
-		AutoResolve.side_strength(st, 1),
-		s1 * 0.0001,
-		"one ram = the gate x (1 - AUTO_RAM_GATE)",
-	)
-	var capped := ceili(CampaignData.AUTO_RAM_GATE_MAX / CampaignData.AUTO_RAM_GATE)
-	T.near(
-		s9,
-		AutoResolve.side_strength(_rammed(capped), 1),
-		s9 * 0.0001,
-		"capped at AUTO_RAM_GATE_MAX",
-	)
-	st = _rammed(0)
-	st.gate.hp *= 1.0 - CampaignData.AUTO_RAM_GATE_MAX
-	T.near(
-		s9,
-		AutoResolve.side_strength(st, 1),
-		s9 * 0.0001,
-		"the cap leaves 1 - AUTO_RAM_GATE_MAX",
-	)
-	T.ok(CampaignData.AUTO_RAM_GATE_MAX < 1.0, "a gate is never rammed to nothing in the count")
+	T.ok(s9 > AutoResolve.side_strength(_open(_rammed(0)), 1), "a gate still costs something against nine")
 	T.near(
 		AutoResolve.side_strength(_rammed(2), 0),
 		AutoResolve.side_strength(_rammed(0), 0),

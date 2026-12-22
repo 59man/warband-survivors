@@ -220,6 +220,7 @@ func cards() -> Array[Dictionary]:
 		var d: Dictionary = bands[b]
 		var bd: Dictionary = sim.sides[h].bands[b]
 		var st: int = sim.band_state(h, b)
+		var info: Dictionary = _battle.band_info.get(h * BattleSim.BAND_KEY + b, { })
 		out.append(
 			{
 				band = b,
@@ -230,6 +231,8 @@ func cards() -> Array[Dictionary]:
 				morale = bd.morale / bd.max_morale if bd.max_morale > 0.0 else 1.0,
 				state = 0 if st == BattleSim.Morale.STEADY else (1 if st == BattleSim.Morale.WAVERING else 2),
 				marks = _order_marks(bd),
+				doing = info.get("doing", ""),
+				edge = info.get("edge", 0),
 				selected = d.sel > 0 and d.sel == d.men,
 				name = GameData.UNITS[d.key].name,
 				group = band_group.get(b, 0),
@@ -481,39 +484,113 @@ func show_help_page(i: int) -> void:
 	var pages := help_pages()
 	_help_page = posmod(i, pages.size())
 	var tables := help_tables()
-	var is_table := _help_page < tables.size()
-	var body: Label = _help.get_meta("body")
+	var buttons: Array[Node] = _help.get_meta("tabs").find_children("*", "Button", false, false)
+	for b in buttons.size():
+		buttons[b].set_pressed_no_signal(b == _help_page)
+	_help.get_meta("title").text = buttons[_help_page].tooltip_text
+	var tiles: Array[Array] = [] # [icon, short name, chips, the text it shows when pointed at]
+	if _help_page < tables.size():
+		var t := tables[_help_page]
+		for r: Array in t.rows:
+			tiles.append([r[3], r[4], r[5], "%s: %s" % [r[0], r[1]]])
+		tiles.append(["trinket", "More", [], str(t.note).replace("\n", " ")])
+	else:
+		for r in rule_tiles(pages[_help_page], RULE_ICONS[_help_page - tables.size()]):
+			tiles.append([r[0], r[1], [], r[2]])
+	_fill_tiles(tiles)
+
+
+## A rules page cut into its rules: [icon, name, text] for each line that starts with a name ("FACING: ...", "Hill: ..."),
+## the lines after it included. A troop or a terrain has its own icon, a rule word one from RULE_WORDS, else `icon`.
+static func rule_tiles(page: String, icon: String) -> Array[Array]:
+	var head := RegEx.create_from_string("^([A-Z][A-Za-z' \\-]{2,28}?)( \\([^)]*\\))?(:| {3})\\s*(.*)$")
+	var out: Array[Array] = []
+	var lines := page.split("\n")
+	for i in lines.size():
+		var m := head.search(lines[i])
+		if i == 0 and m != null: # the page's own title, which its tab shows: only what follows it counts
+			var rest := m.get_string(4)
+			m = head.search(rest)
+			if m == null:
+				if rest.length() > 40:
+					out.append([icon, "In short", rest])
+				continue
+		if m != null:
+			var title := m.get_string(1)
+			if title == title.to_upper():
+				title = title[0] + title.substr(1).to_lower()
+			out.append([_rule_icon(title, icon), title, (m.get_string(2) + " " + m.get_string(4)).strip_edges()])
+		elif i > 0 and out.is_empty():
+			out.append([icon, "In short", lines[i]])
+		elif not out.is_empty():
+			out[-1][2] += " " + lines[i].strip_edges()
+	return out
+
+
+static func _page_title(page: String) -> String:
+	var line := page.get_slice("\n", 0).get_slice("   ", 0)
+	return line[0] + line.substr(1).to_lower()
+
+
+static func _rule_icon(title: String, icon: String) -> String:
+	for u: Dictionary in GameData.UNITS.values():
+		if u.name == title and u.has("icon"):
+			return u.icon
+	for word: String in RULE_WORDS:
+		if title.to_lower().contains(word):
+			return RULE_WORDS[word]
+	return icon
+
+
+## The page's tiles, three a row, and under them the strip that tells about the one under the mouse. The strip is as
+## high as the page's longest text, so nothing moves while the mouse goes over the tiles.
+func _fill_tiles(tiles: Array[Array]) -> void:
 	var table: VBoxContainer = _help.get_meta("table")
-	body.visible = not is_table
-	table.visible = is_table
-	body.text = "" if is_table else pages[_help_page]
-	if is_table:
-		_fill_table(table, tables[_help_page])
-	_help.get_meta("title").text = "Page %d / %d     next page: %s     previous page: Shift+%s or %s" % [
-		_help_page + 1,
-		pages.size(),
-		UiTheme.hint(&"help_next"),
-		UiTheme.key_name(&"help_prev"),
-		UiTheme.pad_name(&"help_prev"),
-	]
-
-
-## A control page: its title, a grid of action | keys rows, and the note under it.
-func _fill_table(table: VBoxContainer, t: Dictionary) -> void:
 	for ch in table.get_children():
 		table.remove_child(ch)
 		ch.queue_free()
-	UiTheme.label(table, t.title.to_upper(), FONT, UiTheme.BLOOD)
 	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 28)
-	grid.add_theme_constant_override("v_separation", 6)
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 8)
 	table.add_child(grid)
-	for r: Array in t.rows:
-		var what := UiTheme.label(grid, r[0], FONT, UiTheme.INK)
-		what.custom_minimum_size.x = 330
-		UiTheme.label(grid, r[1], FONT, UiTheme.INK_DIM)
-	UiTheme.label(table, t.note, FONT, UiTheme.INK)
+	var about: Label = _help.get_meta("about")
+	about.text = ABOUT
+	var tall := 0.0
+	for r in tiles:
+		grid.add_child(_help_tile(r, about))
+		tall = maxf(tall, about.get_theme_font(&"font").get_multiline_string_size(r[3], HORIZONTAL_ALIGNMENT_LEFT, HELP_WIDTH - 10.0, FONT).y)
+	about.custom_minimum_size = Vector2(HELP_WIDTH, tall * 1.12 + 8.0)
+
+
+## One tile: its icon, a short name, and for a control the keys and mouse buttons as pictures.
+func _help_tile(r: Array, about: Label) -> Control:
+	var tile := PanelContainer.new()
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(UiTheme.INK, 0.07)
+	box.set_corner_radius_all(6)
+	box.set_content_margin_all(6)
+	tile.add_theme_stylebox_override("panel", box)
+	tile.custom_minimum_size = Vector2((HELP_WIDTH - 24.0) / 3.0, 50)
+	tile.mouse_entered.connect(
+		func() -> void:
+			box.bg_color = Color(UiTheme.BLOOD, 0.18)
+			about.text = r[3]
+	)
+	tile.mouse_exited.connect(func() -> void: box.bg_color = Color(UiTheme.INK, 0.07))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.add_child(row)
+	var icon := UnitStats.Icon.new(r[0], UiTheme.INK, 36.0)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(icon)
+	var l := UiTheme.label(row, r[1], FONT, UiTheme.INK)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for c: String in r[2]:
+		row.add_child(InputChip.new(c))
+	return tile
 
 
 ## Next (+1) or previous (-1) help page.
@@ -719,7 +796,21 @@ static func help_pages() -> Array[String]:
 	return pages
 
 
-## The control pages as data: { title, rows: [[what, keys and mouse and pad, [Controls actions it covers]]], note }.
+const RULE_ICONS: Array[String] = ["sword", "candle", "flame", "shield", "forest", "banner", "plain", "hills", "town", "ladder"] # the rule pages' tabs, in help_pages' order
+const RULE_WORDS := { # a word in a rule's name to its icon (rule_tiles)
+	"hill": "hills", "forest": "forest", "marsh": "marsh", "ford": "river", "river": "river", "bridge": "river", "rain": "rain", "storm": "storm",
+	"fog": "fog", "charge": "charge", "morale": "banner", "rank": "shape_line", "arrow": "arrows", "over the wall": "arrows", "armour": "armour",
+	"shield wall": "shape_wall", "loose": "shape_loose", "square": "shape_square", "circle": "shape_circle", "ring": "shape_circle", "wedge": "shape_wedge",
+	"line": "shape_line", "shape": "shape_square", "fear": "skull", "raising": "skull", "facing": "eye", "counter": "sword", "before": "clock", "time": "clock",
+	"ladder": "ladder", "climb": "ladder", "stair": "ladder", "gate": "town", "keep": "crown", "wall": "town", "engine": "ram", "called": "skull",
+	"card": "shape_square", "mage": "candle", "casting": "flame", "computer": "helm",
+}
+const HELP_WIDTH := 960.0 # of the pause panel's tiles and text
+const ABOUT := "Point at a picture to read about it."
+
+
+## The control pages as data: { title, icon, rows: [[what, keys and mouse and pad, [Controls actions it covers], icon, short
+## name, [InputChip kinds]]], note }. The pause menu shows icon, short name and chips; the long texts are its tooltips.
 ## A test checks that every battle action of Controls is in some row.
 static func help_tables() -> Array[Dictionary]:
 	Controls.ensure()
@@ -732,57 +823,48 @@ static func help_tables() -> Array[Dictionary]:
 		[
 			"Move the Captain (Captain mode)",
 			"%s · arrows · %s" % [wasd, UiTheme.pad_name(&"move_left")],
-			[&"move_left", &"move_right", &"move_up", &"move_down"],
-		],
+			[&"move_left", &"move_right", &"move_up", &"move_down"], "boots", "Move the hero", ["W", "A", "S", "D"]],
 		[
 			"Move the camera (Command mode)",
 			"%s · arrows · mouse at the screen edge · %s" % [wasd, UiTheme.pad_name(&"move_left")],
-			[],
-		],
+			[], "plain", "Move the camera", ["W", "A", "S", "D"]],
 		[
 			"Turn the camera",
 			"%s %s · middle-mouse drag · %s left-right"
 			% [k.call(&"cam_left"), k.call(&"cam_right"), UiTheme.pad_name(&"cam_left")],
-			[&"cam_left", &"cam_right"],
-		],
-		["Zoom", "mouse wheel · %s up-down" % UiTheme.pad_name(&"cam_in"), [&"cam_in", &"cam_out"]],
+			[&"cam_left", &"cam_right"], "follow", "Turn", [k.call(&"cam_left"), k.call(&"cam_right"), "middle_drag"]],
+		["Zoom", "mouse wheel · %s up-down" % UiTheme.pad_name(&"cam_in"), [&"cam_in", &"cam_out"], "eye", "Zoom", ["wheel"]],
 		[
 			"Show how far shooters reach",
 			"hold %s (keyboard only)" % k.call(&"show_range"),
-			[&"show_range"],
-		],
+			[&"show_range"], "reach", "Show ranges", [k.call(&"show_range")]],
 	]
 	var pick := UiTheme.pad_name(&"pick")
 	var select: Array = [
-		["Select a regiment", "left click · %s" % pick, [&"pick"]],
+		["Select a regiment", "left click · %s" % pick, [&"pick"], "helm", "Select", ["left"]],
 		[
 			"Add a regiment to the selection",
 			"Shift + left click · %s" % UiTheme.pad_name(&"pick_add"),
-			[&"pick_add"],
-		],
-		["Select with a box", "left drag (a man in the box picks his regiment) · hold %s and move the camera" % pick, []],
+			[&"pick_add"], "helm", "Add", ["Shift", "left"]],
+		["Select with a box", "left drag (a man in the box picks his regiment) · hold %s and move the camera" % pick, [], "shape_square", "Box", ["left_drag"]],
 		[
 			"Select a group",
 			"keys 1 to 9 · the D-pad for the first four",
-			Controls.SELECT.duplicate(),
-		],
+			Controls.SELECT.duplicate(), "banner", "Group", ["1", "9"]],
 		[
 			"Split the selected group by troop type",
 			"%s (keyboard only) · the Split plate" % k.call(&"split"),
-			[&"split"],
-		],
+			[&"split"], "split", "Split by type", [k.call(&"split")]],
 		[
 			"Save the selection as a group",
 			"Ctrl + 1 to 9 (with nothing selected: empties it)",
-			Controls.GROUP_SET.duplicate(),
-		],
-		["Camera over a group", "press its number twice quickly", []],
-		["Camera over a regiment", "double click it or its card (the zoom stays)", []],
+			Controls.GROUP_SET.duplicate(), "banner", "Save group", ["Ctrl", "1", "9"]],
+		["Camera over a group", "press its number twice quickly", [], "eye", "Look at group", ["1", "1"]],
+		["Camera over a regiment", "double click it or its card (the zoom stays)", [], "eye", "Look at troops", ["left_twice"]],
 		[
 			"Clear the selection",
 			"click empty ground · %s" % UiTheme.pad_name(&"clear_pick"),
-			[&"clear_pick"],
-		],
+			[&"clear_pick"], "shape_loose", "Select none", ["left"]],
 	]
 	var shapes: Array = []
 	var sh: Dictionary = GameData.SHAPES
@@ -793,8 +875,7 @@ static func help_tables() -> Array[Dictionary]:
 			[
 				sh[key].name,
 				OS.get_keycode_string(Controls.shape_keycode(i)) + " (keyboard only)",
-				[Controls.shape_action(key)],
-			]
+				[Controls.shape_action(key)], "shape_" + key, sh[key].name, [OS.get_keycode_string(Controls.shape_keycode(i))]]
 		)
 		i += 1
 	shape_note = "A band that holds stands in a shape; troops that do not hold are halted first. A unit whose type cannot take the shape\n"
@@ -803,19 +884,18 @@ static func help_tables() -> Array[Dictionary]:
 	shape_note += "The numbers of each shape are on the field rules page."
 	var abilities := GameData.hero_abilities() # the first one is the key's
 	var captain: Array = [
-		["Switch Captain mode and Command mode", h.call(&"mode"), [&"mode"]],
-		[_ability_names(0), h.call(&"ability"), [&"ability"]],
-		[_ability_names(1), h.call(&"ability_2"), [&"ability_2"]],
-		["The Captain fights by himself and uses his abilities, on and off; the move keys still steer him", "the Auto button · %s" % k.call(&"hero_auto"), [&"hero_auto"]],
-		["Stop the clock; orders, selection and the camera still work", "the Pause button · %s" % k.call(&"tactical_pause"), [&"tactical_pause"]],
-		["Twice the speed, and back", "the Fast button · %s" % k.call(&"fast"), [&"fast"]],
-		["This menu and its help", h.call(&"pause"), [&"pause"]],
+		["Switch Captain mode and Command mode", h.call(&"mode"), [&"mode"], "crown", "Hero or command", [k.call(&"mode")]],
+		[_ability_names(0), h.call(&"ability"), [&"ability"], "war_cry", "First ability", [k.call(&"ability")]],
+		[_ability_names(1), h.call(&"ability_2"), [&"ability_2"], "flame", "Second ability", [k.call(&"ability_2")]],
+		["The Captain fights by himself and uses his abilities, on and off; the move keys still steer him", "the Auto button · %s" % k.call(&"hero_auto"), [&"hero_auto"], "sword", "Hero fights alone", [k.call(&"hero_auto")]],
+		["Stop the clock; orders, selection and the camera still work", "the Pause button · %s" % k.call(&"tactical_pause"), [&"tactical_pause"], "pause", "Stop the clock", [k.call(&"tactical_pause")]],
+		["Twice the speed, and back", "the Fast button · %s" % k.call(&"fast"), [&"fast"], "fast", "Double speed", [k.call(&"fast")]],
+		["This menu and its help", h.call(&"pause"), [&"pause"], "town", "This menu", [k.call(&"pause")]],
 		[
 			"Leave the battle",
 			"the Leave button · after the battle: %s · %s, or the Back button"
 			% [k.call(&"pause"), UiTheme.pad_name(&"leave")],
-			[&"leave"],
-		],
+			[&"leave"], "march", "Leave after battle", [k.call(&"pause")]],
 		[
 			"Turn the help pages while paused",
 			"next: %s or %s; previous: Shift + %s or %s; or the page buttons"
@@ -825,8 +905,7 @@ static func help_tables() -> Array[Dictionary]:
 				k.call(&"help_prev"),
 				UiTheme.pad_name(&"help_prev"),
 			],
-			[&"help_next", &"help_prev"],
-		],
+			[&"help_next", &"help_prev"], "trinket", "Next page", [k.call(&"help_next")]],
 	]
 	var cry := ""
 	for a in abilities:
@@ -834,45 +913,43 @@ static func help_tables() -> Array[Dictionary]:
 	cry += "Enter never goes back, it only presses the focused button (Continue is focused while paused)."
 	return [
 		{
-			title = "Camera",
+			title = "Camera", icon = "eye",
 			rows = camera,
 			note = "In Captain mode the camera follows the Captain; in Command mode you move the camera yourself. Holding %s tints the\nground inside how far your shooters and towers reach (the selected troops, or all when none are) and rings its edge, the foe's darker; the war cry is a ring.\nIt also shows the stats of one troop type (under the pointer, else your most numerous selected) and of the Captain."
 			% k.call(&"show_range"),
 		},
 		{
-			title = "Select troops",
+			title = "Select troops", icon = "helm",
 			rows = select,
 			note = "Groups start empty in every battle: Ctrl + a number saves the selection as that group. A group is a box of cards at the\nbottom under its number (the rest are Ungrouped): click a card to select it, Shift + click adds. Orders go to the selection.",
 		},
 		{
-			title = "Orders",
+			title = "Orders", icon = "march",
 			rows = [
 				[
 					"Hold position at the pointer",
 					"%s · right click on the ground · %s at the crosshair"
 					% [k.call(&"hold"), UiTheme.pad_name(&"hold")],
-					[&"hold"],
-				],
-				["Run there", "right click twice quickly · %s walks or runs" % k.call(&"run"), [&"run"]],
-				["Keep the formation", "Alt + right click (the regiments keep their places to each other and move together)", []],
-				["Add a waypoint", "Shift + right click (the selection walks the points in order, a line on the ground shows them)", []],
-				["Walk a drawn route", "Ctrl + right drag (the line you draw; Alt too keeps the formation)", []],
-				["Face a foe regiment, no charge", "Ctrl + right click on it (they stand up to it and wait)", []],
-				["Attack a foe regiment", "right click on it (shooters shoot it)", []],
-				["Aim engines at a tower, wall section or gate", "right click on it with engines selected", []],
+					[&"hold"], "hold", "Go and hold", ["right"]],
+				["Run there", "right click twice quickly · %s walks or runs" % k.call(&"run"), [&"run"], "boots", "Run there", ["right_twice"]],
+				["Keep the formation", "Alt + right click (the regiments keep their places to each other and move together)", [], "shape_line", "Keep formation", ["Alt", "right"]],
+				["Add a waypoint", "Shift + right click (the selection walks the points in order, a line on the ground shows them)", [], "banner", "Waypoint", ["Shift", "right"]],
+				["Walk a drawn route", "Ctrl + right drag (the line you draw; Alt too keeps the formation)", [], "march", "Draw a route", ["Ctrl", "right_drag"]],
+				["Face a foe regiment, no charge", "Ctrl + right click on it (they stand up to it and wait)", [], "shield", "Face a foe", ["Ctrl", "right"]],
+				["Attack a foe regiment", "right click on it (shooters shoot it)", [], "sword", "Attack", ["right"]],
+				["Aim engines at a tower, wall section or gate", "right click on it with engines selected", [], "ram", "Aim engines", ["right"]],
 				[
 					"Hold along a line",
 					"right drag (each selected regiment takes a share of the line, facing away from it)",
-					[],
-				],
-				["Follow me", h.call(&"follow"), [&"follow"]],
-				["Charge", h.call(&"charge"), [&"charge"]],
-				["Halt where they stand", h.call(&"halt"), [&"halt"]],
+					[], "shape_line", "Form a line", ["right_drag"]],
+				["Follow me", h.call(&"follow"), [&"follow"], "follow", "Follow me", [k.call(&"follow")]],
+				["Charge", h.call(&"charge"), [&"charge"], "charge", "Charge", [k.call(&"charge")]],
+				["Halt where they stand", h.call(&"halt"), [&"halt"], "halt", "Halt", [k.call(&"halt")]],
 			],
 			note = "The iron plates above the group cards give the same orders (the Hold plate holds at the screen centre).\nAn order moves whole regiments. Hold: they walk there in ranks and wheel to face the nearest foe; a long line wheels slower.\nFollow: march in formation around the Captain (no Captain: stand still).\nCharge: run in ranks at the nearest foe regiment; where they meet, the front breaks into melee.",
 		},
-		{ title = "Formations", rows = shapes, note = shape_note },
-		{ title = "The Captain and the pause", rows = captain, note = cry },
+		{ title = "Formations", icon = "shape_line", rows = shapes, note = shape_note },
+		{ title = "The Captain and the pause", icon = "crown", rows = captain, note = cry },
 	]
 
 
@@ -907,7 +984,8 @@ static func _counters_help() -> String:
 		GameData.CHARGE_REST,
 		roundi(1.0 + (best_cav_charge - 1.0) * GameData.BATTLE_PACE),
 	]
-	o += "No bonus against infantry that stands still and is hit from the front (braced), and none in forest or marsh. Pull back, then charge again.\n"
+	o += "No bonus against spears hit from the front, a standing square or ring, or in forest or marsh. Pull back, then charge again.\n"
+	o += "Riders whose charge lands break into the block and throw its men back.\n"
 	o += "BEFORE THE BATTLE: it starts paused, the zone where you may stand is outlined. Select troops, then right click to place\n"
 	o += "them at the point or right drag a line to place them along it; the formation keys and plates work too (with nothing\n"
 	o += "selected they shape the whole army). Start begins the battle. Defending a town: a line that starts on a wall or tower\n"
@@ -928,7 +1006,7 @@ static func _mages_help() -> String:
 	var stand: Array[String] = [] # one clause per class, from CLASSES: where its band stands when the army forms up
 	for c: String in GameData.CLASSES:
 		stand.append("%s %s" % [GameData.CLASSES[c].name, GameData.CLASSES[c].place])
-	o += _wrap("Bands stand by class (front, back, flank, rear): " + ", ".join(stand) + ". Hold Space over a band for its tier, kind, traits and spell.")
+	o += _wrap("Places: bands stand by class (front, back, flank, rear), " + ", ".join(stand) + ". Hold Space over a band for its tier, kind, traits and spell.")
 	var shooter := 0.0
 	var called: Array[String] = [] # the troops a summon calls
 	for k: String in GameData.UNITS:
@@ -938,7 +1016,7 @@ static func _mages_help() -> String:
 			called.append(GameData.UNITS[k].name)
 	o += _wrap(
 		(
-			"A mage casts its spell at its attack time when it has a target in reach, instead of shooting; with nothing to cast it stabs a foe within %d m. A blast or a curse never passes a standing wall."
+			"Casting: a mage casts its spell at its attack time when it has a target in reach, instead of shooting; with nothing to cast it stabs a foe within %d m. A blast or a curse never passes a standing wall."
 			% roundi(shooter)
 		)
 		+ " Spells pass armour and the class counters, but forest, a wall-top, loose order and a shield wall's front blunt them as"
@@ -947,11 +1025,11 @@ static func _mages_help() -> String:
 	)
 	if not called.is_empty():
 		o += _wrap(
-			"Called troops (%s) appear beside their summoner and fight with the infantry; their blows shake no regiment's morale (only a charge's impact does), they never rout, never count as losses or join an army, and vanish when only called troops of their side are left: that side is beaten."
+			"Called troops: these (%s) appear beside their summoner and fight with the infantry; their blows shake no regiment's morale (only a charge's impact does), they never rout, never count as losses or join an army, and vanish when only called troops of their side are left: that side is beaten."
 			% ", ".join(called)
 		)
 	o += _wrap(
-		"Against mages: cavalry (x%.1f, and they are soft; riders go for them as for shooters), loose order and forest against a blast, the Captain kept back from a curse."
+		"Against mages: cavalry (x%.2f, and they are soft; riders go for them as for shooters), loose order and forest against a blast, the Captain kept back from a curse."
 		% GameData.ADV
 	)
 	return o.strip_edges()
@@ -1034,8 +1112,9 @@ static func _regiments_help() -> String:
 	var t := "REGIMENTS   the cards at the bottom\n"
 	t += "An army is regiments of up to a few dozen men of one kind (fewer for engines and mages). A card shows its icon, its men over\n"
 	t += "the men it started with, a bar of men and a bar of morale (green steady, amber wavering below %d%%, red routing); its frame\n" % roundi(m.waver_at * 100.0)
-	t += "goes amber, then red, with it.\n"
-	t += "The cards stand in one bar in army order: click a card for that regiment, Shift + click adds one. A regiment in a\n"
+	t += "goes amber, then red, with it. In its corner a sword means it fights (green: it wins, red: it loses its melee), arrows that it\n"
+	t += "shoots, a boot that it marches. Pointing at a card or at a regiment on the field lights its men up: gold yours, red a foe.\n"
+	t += "Cards: they stand in one bar in army order: click a card for that regiment, Shift + click adds one. A regiment in a\n"
 	t += "saved control group (Ctrl + number) shows its number as a badge on its card; press its number for the whole group.\n"
 	t += "Regiments that do not fit on the field yet wait in the last strip and march in from your back edge, one a second,\n"
 	t += "as men fall; in deployment drag a waiting card to change the order.\n"
@@ -1043,11 +1122,11 @@ static func _regiments_help() -> String:
 	t += "place break ranks and fight man to man, the rest wait and come up as the front falls; when no foe is near they form up again.\n"
 	t += "A shield wall, square, ring or wedge keeps its ranks (only its front strikes, spears the second rank too).\n"
 	t += "A hit is front, flank or rear by the regiment's facing: the front is the way it faces, so take the foe on\n"
-	t += "the flank (x%.2f) or from behind (x%.1f) with a second regiment while the first holds it.\n" % [GameData.FLANK_DMG, GameData.REAR_DMG]
+	t += "the flank (x%.2f) or from behind (x%.2f) with a second regiment while the first holds it.\n" % [GameData.FLANK_DMG, GameData.REAR_DMG]
 	t += "CHARGE: a Charge orders the regiment in ranks at the nearest foe regiment. The first blow gets the charge bonus only after a\n"
 	t += "run of %d m and in proportion to the speed it hits at: a regiment that has to walk, or is stopped, strikes as if standing.\n" % roundi(GameData.CHARGE_RUN)
-	t += "A walking regiment moves at x%.1f of its speed; double right click runs there. Infantry that stands still braces against a\n" % GameData.WALK_MULT
-	t += "charge from the front.\n"
+	t += "A walking regiment moves at x%.1f of its speed; double right click runs there. Only spears, and a square or\n" % GameData.WALK_MULT
+	t += "ring that stands still, stop a charge from the front; riders break into any other block and throw its men back.\n"
 	t += "MORALE: a regiment that breaks runs, and every regiment of its side near it loses morale too (a rout spreads). It rallies\n"
 	t += "once if it still has half its men; breaking twice, or with under half its men, it is shattered and leaves the field.\n"
 	return t.strip_edges()
@@ -1065,14 +1144,14 @@ static func _field_help() -> String:
 		roundi(rad_to_deg(acos(GameData.FLANK_COS))),
 		roundi(rad_to_deg(acos(GameData.REAR_COS))),
 	]
-	t += "does x%.2f damage, from behind x%.1f. Arrows and hits on gates are always front hits. A unit faces the way it last moved or\n" % [
+	t += "does x%.2f damage, from behind x%.2f. Arrows and hits on gates are always front hits. A unit faces the way it last moved or\n" % [
 		GameData.FLANK_DMG,
 		GameData.REAR_DMG,
 	]
 	t += "fought; a man in a regiment's ranks is hit front, side or back by his regiment's facing (two regiments locked\n"
 	t += "face to face stay a front fight however their men mix). A man fighting a foe in reach keeps\n"
-	t += "fighting it: a new foe at his side or back is not met until that fight ends. Infantry that stands still braces against a charge from the front\n"
-	t += "only: a charge into its side or back gets the full bonus. A shooter with a foe within %d m drops the bow and fights him hand to hand (x%.1f damage,\n" % [
+	t += "fighting it: a new foe at his side or back is not met until that fight ends. Spears stop a charge from the front\n"
+	t += "only: a charge into their side or back gets the full bonus. A shooter with a foe within %d m drops the bow and fights him hand to hand (x%.1f damage,\n" % [
 		roundi(shooter.min_reach),
 		shooter.melee_dmg / shooter.dmg,
 	]
@@ -1110,7 +1189,8 @@ static func _field_help() -> String:
 			m.waver_at * 100.0
 		)
 	t += "BANNERS: each band has a banner over it (its troop's picture on its side's colour). Its frame is amber when the band wavers (morale\n"
-	t += "low), red when it routs, gold when you have it selected; the Captain, alone, gets a gold ring. A group's card has an amber frame\n"
+	t += "low), red when it routs, gold when you have it selected; the Captain, alone, gets a gold ring. Under it one bar\n"
+	t += "shows the men left, a second (yours only) the morale. A red line runs from a selected band to the foe it was sent at. A group's card has an amber frame\n"
 	t += "when a third of it wavers, red when a third runs or crumbles. A battle ends when a side has nobody left fighting: armies are beaten, not\n"
 	t += "killed. Every side follows these rules; units differ in their numbers and in how they break (run or crumble)."
 	return t
@@ -1228,7 +1308,7 @@ static func _siege_help() -> String:
 		levels.append(
 			("%d hit points at wall level %d" if n == 1 else "%d at level %d") % [hp[n], n]
 		)
-	t += "The gate has %s (times the battle size) and breaks for good.\n" % ", ".join(levels)
+	t += "Gate: it has %s (times the battle size) and breaks for good.\n" % ", ".join(levels)
 	t += "Your own troops can pass your gate; the enemy must break it or open it from inside.\n"
 	t += "Melee troops batter it, arrows do only %d %% damage and cavalry %d %%.\n" % [
 		roundi(gate.ranged_in * 100.0),
@@ -1242,7 +1322,7 @@ static func _siege_help() -> String:
 			var nm: String = GameData.UNITS[k].name
 			arcs.append(nm.trim_suffix("man") + "men" if nm.ends_with("man") else nm + "s")
 	t += _wrap( # the list grows with the rosters
-		"%s shoot over walls for %d %% damage; other shooters need a clear line (from or at the wall-top, towers always shoot)." % [
+		"Over the wall: %s shoot over walls for %d %% damage; other shooters need a clear line (from or at the wall-top, towers always shoot)." % [
 			(", ".join(arcs.slice(0, -1)) + " and " + arcs[-1]) if arcs.size() > 1 else ", ".join(arcs),
 			roundi(GameData.ARC_DMG * 100.0),
 		]
@@ -1256,8 +1336,8 @@ static func _siege_help() -> String:
 			str(tower.attack_time),
 		]
 	)
-	t += "The city falls when attackers of one side alone stand in the yard before the keep for %d s, or when the defenders are all dead.\n" % GameData.KEEP_TAKE_TIME
-	t += "A siege not decided after %d minutes ends with the defenders as winners.\n" % roundi(
+	t += "Keep: the city falls when attackers of one side alone stand in the yard before the keep for %d s, or when the defenders are all dead.\n" % GameData.KEEP_TAKE_TIME
+	t += "Time limit: a siege not decided after %d minutes ends with the defenders as winners.\n" % roundi(
 		GameData.SIEGE_TIME_LIMIT / 60.0
 	)
 	return t
@@ -1306,14 +1386,14 @@ static func _siege_help2() -> String:
 		roundi(GameData.CLIMB_TIME),
 		GameData.LADDER_CLIMBERS,
 	]
-	t += "Charge while the gate stands: %d %% of the infantry (up to %d a ladder) wait in a file at the ladders and climb in turn.\n" % [
+	t += "Climbers: on a Charge while the gate stands %d %% of the infantry (up to %d a ladder) wait in a file at the ladders and climb in turn.\n" % [
 		roundi(GameData.AI_LADDER_SHARE * 100.0),
 		GameData.AI_LADDER_COLUMN,
 	]
 	t += "The rest batter the gate; when it falls, the men still waiting at a ladder go through it. The computer charges so too.\n"
 	t += "A charging man cut off from his foe goes to the nearer of the gate and a ladder with a free place; once the gate is down only such a man climbs.\n"
-	t += "Holding a town, the computer sends %d infantry up the stairs to a ladder with foes at its foot.\n" % GameData.AI_LADDER_HELP
-	t += "%d climbers in the town who stand at the inner gate for %d s with no defender there open it for good.\n" % [
+	t += "Computer defenders: holding a town, the computer sends %d infantry up the stairs to a ladder with foes at its foot.\n" % GameData.AI_LADDER_HELP
+	t += "Opening the gate: %d climbers in the town who stand at the inner gate for %d s with no defender there open it for good.\n" % [
 		GameData.GATE_OPENERS,
 		roundi(GameData.GATE_OPEN_TIME),
 	]
@@ -1372,12 +1452,14 @@ func _build_help() -> void:
 	var pagebox := VBoxContainer.new()
 	pagebox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(pagebox)
-	var body := UiTheme.label(pagebox, "", FONT)
-	_help.set_meta("body", body)
 	var table := VBoxContainer.new() # the control pages: a title, action | keys rows, a note
 	table.add_theme_constant_override("separation", 8)
 	pagebox.add_child(table)
 	_help.set_meta("table", table)
+	var about := UiTheme.label(pagebox, ABOUT, FONT, UiTheme.INK) # the text of the tile under the mouse
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.custom_minimum_size.x = HELP_WIDTH
+	_help.set_meta("about", about)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	v.add_child(row)
@@ -1389,15 +1471,31 @@ func _build_help() -> void:
 	)
 	var options := UiTheme.button(row, "Options", Vector2(200, 48))
 	row.move_child(options, 1) # Continue, Options, Leave
-	var pager := HBoxContainer.new() # mouse paging: the help has 15 pages
-	pager.add_theme_constant_override("separation", 16)
-	pager.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_child(pager)
-	v.move_child(pager, row.get_index())
-	var prev_b := UiTheme.button(pager, "Previous page", Vector2(200, 40))
-	var next_b := UiTheme.button(pager, "Next page", Vector2(200, 40))
-	prev_b.pressed.connect(func() -> void: show_help_page(_help_page - 1))
-	next_b.pressed.connect(func() -> void: show_help_page(_help_page + 1))
+	var tabs := HBoxContainer.new() # one icon per page: the controls, then the rules
+	tabs.add_theme_constant_override("separation", 6)
+	v.add_child(tabs)
+	v.move_child(tabs, page.get_index())
+	_help.set_meta("tabs", tabs)
+	var controls := help_tables()
+	var pages := help_pages()
+	for i in pages.size():
+		if i == controls.size():
+			tabs.add_child(VSeparator.new())
+		var tip: String = controls[i].title if i < controls.size() else _page_title(pages[i])
+		var tab := UiTheme.button(tabs, "", Vector2(52, 52), tip)
+		tab.toggle_mode = true
+		for state: String in ["normal", "hover", "pressed", "hover_pressed"]: # parchment: the ink icons need a light ground
+			var face := StyleBoxFlat.new()
+			face.bg_color = Color("#e8d3a0") if state == "normal" else Color("#f8ecca")
+			face.border_color = UiTheme.BLOOD if state.contains("pressed") else UiTheme.INK_DIM
+			face.set_border_width_all(3 if state.contains("pressed") else 1)
+			face.set_corner_radius_all(5)
+			tab.add_theme_stylebox_override(state, face)
+		tab.focus_mode = Control.FOCUS_NONE
+		var icon := UnitStats.Icon.new(controls[i].icon if i < controls.size() else RULE_ICONS[i - controls.size()], UiTheme.INK)
+		icon.position = Vector2(8, 8)
+		tab.add_child(icon)
+		tab.pressed.connect(show_help_page.bind(i))
 	_help_continue.pressed.connect(_battle.set_paused.bind(false))
 	options.pressed.connect(_open_options)
 	_leave_ask = ConfirmDialog.new()
