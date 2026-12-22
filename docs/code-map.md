@@ -128,6 +128,10 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   `auto_resolve_fit.gd`, and the dev shot scripts (`render_menu_shot.gd`: main menu and quick battle).
 - `assets/models/`: unit models built by `tools/blender/units.py`; `assets/models/city/` by `tools/blender/city.py`.
   `assets/sounds/` with `SOURCES.txt` (source and licence of every clip).
+- Graphics settings (phase 10 Part 7): `Settings.QUALITY` (Low, Medium, High, Ultra) sets `shadows`, `msaa`, `detail`;
+  the Graphics tab of `game/options_screen.gd`. `Settings.apply` sets the viewport and the shadow atlas and calls
+  `apply_graphics` on the group `graphics` (`BattleView`: sun shadows, grass share), so a running battle changes at once;
+  dust and blood read `Settings.detail` per burst. Test: `test_display_settings.gd`.
 - Town dressing in a siege (phase 10 Part 4b): `view/town_dress.gd` (`TownDress`, built by `BattleView.setup` next to
   `CityView`): earth yard, street from the gate to the keep, a lane to every building, clutter along the walls
   (`clutter_spots`), rows of far houses outside the arena. Looks only, the sim knows none of it. The kits' colours are

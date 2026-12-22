@@ -1345,3 +1345,10 @@ own rules unless the owner says otherwise.
   need the room; more real houses would be a rule change.
 - The kits are lighter (Humans 1.3, Dead 1.75, Beasts 1.25, Cult 1.4 times), which also changes the towns on the campaign map.
 - On the campaign map a keep has 5, 9 or 16 small houses round it, by size; what picks a town with a click is unchanged.
+
+## Phase 10 Part 7: graphics settings (2026-12-22)
+
+- Built before parts 5 and 6, because the light and grass of part 4 cost frame rate and had no off switch.
+- High is the first start and equals the look of part 4. Low has no shadows, no edge smoothing and no grass. Terrain
+  props stay at every level: they show where the ground slows men.
+- 3D sharpness and v-sync moved to the Graphics tab. Sharpness stays hidden, the Compatibility renderer ignores it.

@@ -235,3 +235,35 @@ func test_revert_button_and_battle_size_revert() -> void:
 	Settings.battle_size = 0.5
 	Settings.set_display_values(d)
 	T.near(Settings.battle_size, before, 0.001, "revert brings the battle size back")
+
+
+## Phase 10 Part 7: a preset fills the rows, a changed row makes it Custom, Apply saves them and reaches a running battle.
+func test_graphics_quality() -> void:
+	Settings.reset_display()
+	T.eq(Settings.quality_of(Settings.shadows, Settings.msaa, Settings.detail), "High", "the first start")
+	var view := BattleView.new()
+	vp.add_child(view)
+	view.setup(BattleSim.new(Presets.make("skirmish", 1)), [Color.BLUE, Color.RED] as Array[Color])
+	var o := _options()
+	o.show_tab("Graphics")
+	var quality: OptionButton = o.control("quality")
+	var pick := func(b: OptionButton, i: int) -> void:
+		b.select(i)
+		b.item_selected.emit(i)
+	pick.call(quality, 0)
+	T.eq(o.control("shadows").selected, 0, "Low turns shadows off")
+	o.apply()
+	T.eq([Settings.shadows, Settings.msaa, Settings.detail], [0, 0, 0], "Low applied")
+	T.ok(not (view.get_node("Sun") as DirectionalLight3D).shadow_enabled, "the running battle lost its shadows")
+	T.eq((view.get_node("Grass") as MultiMeshInstance3D).multimesh.visible_instance_count, 0, "and its grass")
+	pick.call(o.control("shadows"), 3)
+	T.eq(quality.get_item_text(quality.selected), "Custom", "a row of its own")
+	o.apply()
+	Settings.reset_display()
+	Settings.load_settings(PATH)
+	T.eq([Settings.shadows, Settings.msaa, Settings.detail], [3, 0, 0], "saved")
+	Settings.reset_display()
+	Settings.apply(tree.root)
+	T.ok((view.get_node("Sun") as DirectionalLight3D).shadow_enabled, "back on")
+	view.free()
+	o.free()

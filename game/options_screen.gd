@@ -1,7 +1,7 @@
 class_name OptionsScreen
 extends Control
 ## The Options screen (phase 9 UI Task 1): a full-screen panel over whatever opened it (main menu, the campaign's game menu,
-## the battle's pause panel). Two tabs: Display and Sound (volumes move the audio buses at once; Back puts the saved ones
+## the battle's pause panel). Three tabs: Display, Graphics (a quality preset and its rows) and Sound (volumes move the audio buses at once; Back puts the saved ones
 ## back). The rows sit in a scroll box, so a big interface size never pushes a row off the screen. Apply puts the values on the
 ## window and saves them; a change of screen mode, resolution or monitor first asks "Keep this resolution?" for KEEP_SECONDS and
 ## goes back to the old values when nobody answers, so a mode the screen cannot show never locks the owner out. Back closes
@@ -45,6 +45,10 @@ var _show_fps: CheckBox
 var _size: OptionButton
 var _apply: Button
 var _back: Button
+var _quality: OptionButton
+var _shadows: OptionButton
+var _msaa: OptionButton
+var _detail: OptionButton
 var _keep_bar: PanelContainer
 var _keep_text: Label
 var _keep: Button
@@ -68,7 +72,7 @@ func _ready() -> void:
 	gap.custom_minimum_size.y = 150
 	left.add_child(gap)
 	UiTheme.label(left, "Options", 32, UiTheme.GOLD)
-	for name in ["Display", "Sound"]:
+	for name in ["Display", "Graphics", "Sound"]:
 		var tb := UiTheme.button(left, name, Vector2(170, 40))
 		tb.pressed.connect(show_tab.bind(name))
 		_tab_buttons[name] = tb
@@ -107,10 +111,19 @@ func _ready() -> void:
 	_fps = _dropdown(rows, "Frame limit", "fps")
 	_ui = _slider(rows, "Interface size", 0.75, Settings.UI_SCALE_MAX, 0.05, "ui")
 	_ui_text = _ui.get_meta("text")
-	_sharp = _slider(rows, "3D sharpness", 0.5, 1.0, 0.05, "sharp")
+	var gfx := VBoxContainer.new()
+	gfx.add_theme_constant_override("separation", 10)
+	gfx.visible = false
+	pages.add_child(gfx)
+	_pages["Graphics"] = gfx
+	_quality = _dropdown(gfx, "Quality", "quality")
+	_shadows = _dropdown(gfx, "Shadows", "shadows")
+	_msaa = _dropdown(gfx, "Edge smoothing", "msaa")
+	_detail = _dropdown(gfx, "Grass and dust", "detail")
+	_sharp = _slider(gfx, "3D sharpness", 0.5, 1.0, 0.05, "sharp")
 	_sharp_text = _sharp.get_meta("text")
 	_sharp.get_parent().visible = RenderingServer.get_current_rendering_method() != "gl_compatibility" # it ignores the scale
-	_vsync = _check(rows, "V-sync", "vsync")
+	_vsync = _check(gfx, "V-sync", "vsync")
 	_tips = _check(rows, "Show first-time tips", "tips")
 	_names = _check(rows, "Hover names on buttons", "names")
 	_show_fps = _check(rows, "Show FPS in battle", "show_fps")
@@ -124,7 +137,7 @@ func _ready() -> void:
 	UiTheme.heading(sv, "Text sample", UiTheme.FONT + 2)
 	UiTheme.label(sv, "Spearmen  120/120")
 	UiTheme.label(sv, "Upkeep -45 gold per turn")
-	var small := UiTheme.label(sv, "Readable at 1280 x 800 (Steam Deck) and on wide screens up to 3440 x 1440.", UiTheme.FONT - 4)
+	var small := UiTheme.label(sv, "Interface size changes all text and buttons.", UiTheme.FONT - 4)
 	small.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	small.custom_minimum_size.x = 210
 	var sound := VBoxContainer.new()
@@ -169,13 +182,31 @@ func _ready() -> void:
 	_monitor.item_selected.connect(_on_monitor)
 	_ui.value_changed.connect(_on_ui)
 	_sharp.value_changed.connect(_on_sharp)
+	_quality.item_selected.connect(_on_quality)
+	for o: OptionButton in [_shadows, _msaa, _detail]:
+		o.item_selected.connect(func(_i: int) -> void: _show_quality())
 	_audio_saved = _audio_values()
 	_fill()
 	show_tab("Display")
 	_apply.grab_focus()
 
 
-## Shows the rows of tab `name` ("Display" or "Sound"); the other tab's button stays plain.
+## A preset sets the three rows under it; "Custom" leaves them.
+func _on_quality(i: int) -> void:
+	var q: Dictionary = Settings.QUALITY.get(_quality.get_item_text(i), { })
+	if q.is_empty():
+		return
+	_shadows.select(q.shadows)
+	_msaa.select(q.msaa)
+	_detail.select(q.detail)
+
+
+func _show_quality() -> void:
+	var name := Settings.quality_of(_shadows.selected, _msaa.selected, _detail.selected)
+	_quality.select((Settings.QUALITY.keys() + ["Custom"]).find(name))
+
+
+## Shows the rows of tab `name` ("Display", "Graphics" or "Sound"); the other tab's button stays plain.
 func show_tab(name: String) -> void:
 	for n: String in _pages:
 		_pages[n].visible = n == name
@@ -295,6 +326,14 @@ func _fill() -> void:
 		_fps.add_item(("Monitor rate (%d)" % roundi(hz) if hz > 0.0 else "Monitor rate") if f == 0 else "%d" % f)
 		_fps.set_item_metadata(_fps.item_count - 1, f)
 	_select_meta(_fps, Settings.max_fps)
+	for p: Array in [[_quality, Settings.QUALITY.keys() + ["Custom"]], [_shadows, Settings.SHADOWS], [_msaa, Settings.MSAA], [_detail, Settings.DETAIL]]:
+		p[0].clear()
+		for text: String in p[1]:
+			p[0].add_item(text)
+	_shadows.select(Settings.shadows)
+	_msaa.select(Settings.msaa)
+	_detail.select(Settings.detail)
+	_show_quality()
 	_ui.set_value_no_signal(_ui_total())
 	_sharp.set_value_no_signal(Settings.render_scale)
 	_master.set_value_no_signal(Settings.master_vol)
@@ -392,6 +431,9 @@ func apply() -> void:
 	Settings.ui_scale = 0.0 if is_equal_approx(_ui.value, Settings.auto_ui_scale(_shown_size())) else snappedf(_ui.value, 0.05)
 	Settings.render_scale = _sharp.value
 	Settings.vsync = _vsync.button_pressed
+	Settings.shadows = _shadows.selected
+	Settings.msaa = _msaa.selected
+	Settings.detail = _detail.selected
 	Settings.tips = _tips.button_pressed
 	Settings.hover_names = _names.button_pressed
 	Settings.show_fps = _show_fps.button_pressed

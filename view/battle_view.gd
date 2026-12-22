@@ -22,7 +22,9 @@ const LEAF_COLOUR := Color("#3d4527")
 const LEAF_DARK := Color("#2c361e")
 const GRASS_COLOUR := Color("#625c36")
 const GRASS_AREA := 11.0 # m2 of open ground per tuft of grass
-const GRASS_MAX := 16000
+const GRASS_MAX := 16000 # at High
+const GRASS_SHARE: Array[float] = [0.0, 0.5, 1.0, 1.5] # of the tufts, by Settings.detail
+const BURST_SHARE: Array[float] = [0.4, 0.7, 1.0, 1.0] # of the specks in a burst of dust or blood
 const TOWN_EARTH := Color(1.0, 0.95, 0.86) # trodden ground behind the wall
 const STREET_TINT := Color(1.2, 1.28, 1.36) # worn, dusty road: over 1, the tint multiplies the dark mud
 const DEAD_WOOD := Color("#5c5145")
@@ -129,6 +131,7 @@ var renderer
 var ground: MeshInstance3D
 ## The town of a siege (blocks in the sim), else null.
 var city: CityView
+var _grass_tufts: MultiMeshInstance3D
 ## One root node per sim terrain feature, in the order of sim.terrain, named "<kind>_<index>".
 var terrain_nodes: Array[Node3D] = []
 ## One node per ladder of a siege (sim.ladder_spots), leaning from its foot to the wall-top.
@@ -549,7 +552,7 @@ func _fx_burst(kind: String, at: Vector2) -> void:
 		p = CPUParticles3D.new()
 		p.one_shot = true
 		p.emitting = false
-		p.amount = spec.amount
+		p.amount = maxi(1, roundi(spec.amount * BURST_SHARE[Settings.detail]))
 		p.lifetime = spec.life
 		p.explosiveness = 0.95
 		p.direction = Vector3.UP
@@ -1014,7 +1017,7 @@ func _dust(at: Vector2, pool: Array[CPUParticles3D], amount: int, speed: float, 
 	if pool.is_empty():
 		p = CPUParticles3D.new()
 		p.one_shot = true
-		p.amount = amount
+		p.amount = maxi(1, roundi(amount * BURST_SHARE[Settings.detail]))
 		p.lifetime = ROCK_DUST_TIME
 		p.explosiveness = 0.95
 		p.direction = Vector3.UP
@@ -1167,7 +1170,8 @@ func _build_ground() -> void:
 	outer.position = Vector3(a.get_center().x, -OUTER_DROP, a.get_center().y)
 	outer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(outer)
-	add_child(_grass())
+	_grass_tufts = _grass()
+	add_child(_grass_tufts)
 
 
 ## Tufts of dry grass over the open ground: none in a terrain feature, on a crossing, in the river or in a town.
@@ -1184,7 +1188,7 @@ func _grass() -> MultiMeshInstance3D:
 			town = b.rect if not town.has_area() else town.merge(b.rect)
 	clear.append(town)
 	var at: Array[Transform3D] = []
-	for i in mini(roundi(a.get_area() / GRASS_AREA), GRASS_MAX):
+	for i in roundi(minf(a.get_area() / GRASS_AREA, GRASS_MAX) * GRASS_SHARE[-1]): # all; apply_graphics shows a share
 		var p := a.position + Vector2(rng.randf(), rng.randf()) * a.size
 		var turn := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.6, 1.3))
 		if _sim.terrain_at(p) == "" and not clear.any(func(r: Rect2) -> bool: return r.has_point(p)):
@@ -1285,6 +1289,16 @@ func _ford_node(rect: Rect2) -> Node3D:
 	return root
 
 
+## Shadows and grass by the player's graphics settings; Settings.apply calls it again when they change in a battle.
+func apply_graphics() -> void:
+	if _sun != null:
+		_sun.shadow_enabled = Settings.shadows > 0
+		_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if Settings.shadows > 1 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	if _grass_tufts != null:
+		var mm := _grass_tufts.multimesh
+		mm.visible_instance_count = roundi(mm.instance_count * GRASS_SHARE[Settings.detail] / GRASS_SHARE[-1])
+
+
 func _build_atmosphere() -> void:
 	var sun := DirectionalLight3D.new()
 	_sun = sun
@@ -1292,10 +1306,10 @@ func _build_atmosphere() -> void:
 	sun.rotation_degrees = SUN_ROTATION
 	sun.light_color = SUN_COLOUR
 	sun.light_energy = SUN_ENERGY
-	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS # four since the RX 9060 XT (two for the integrated GPU, OPT-18)
 	sun.directional_shadow_max_distance = SHADOW_DISTANCE
 	add_child(sun)
+	add_to_group(&"graphics")
+	apply_graphics()
 	var sky_mat := ProceduralSkyMaterial.new()
 	sky_mat.sky_top_color = SKY_TOP
 	sky_mat.sky_horizon_color = SKY_HORIZON
