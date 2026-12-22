@@ -5,3 +5,10 @@
   in a clump, one of them fights the skeletons in front, the rest wait behind him.
 - [ ] **Own mouse cursors** that change over things that can be clicked, on the campaign map and in battle, as in Total
   War: over an enemy regiment the cursor becomes a sword.
+
+## Added the same evening
+
+- [ ] Battle UI: take over what works in Warhammer III's battle screen, seen while recording it (reference clips stay
+      outside the repo, `/mnt/nvme_storage/tw_reference`). Similar is fine, no copied art.
+- [ ] The battlefield needs to look better, above all the marshes, the forests and the things standing on the map.
+- [ ] Arrows in flight do not look like arrows.
