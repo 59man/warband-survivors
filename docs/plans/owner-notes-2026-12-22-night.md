@@ -22,3 +22,4 @@
 - [ ] Bonus damage counts for more: every bonus (class against class, flank and rear, charge impact) 30 % bigger, so x1.5
       becomes x1.65. Penalties below x1 stay.
 - [ ] The archers' arrows stand upside down in the quiver: the feathers belong on top.
+- [ ] Centaurs that throw javelins have no quiver to take them from.
