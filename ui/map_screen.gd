@@ -635,6 +635,27 @@ func _ribbon_army(id: int) -> void:
 	select_army(id)
 
 
+## A battle of the strip: shows the place and asks; on yes the attack goes out, and the pre-battle panel offers to fight or
+## to calculate it.
+func _ribbon_battle(o: Dictionary) -> void:
+	if _locked:
+		return
+	focus_on_cell(o.cell)
+	ask(
+		"%s?" % c.option_name(o),
+		"%d men against %d, %d%% of the strength is yours." % [o.men[0], o.men[1], RealmRibbon.share(o.odds)],
+		"Attack",
+		"Wait",
+		func() -> void:
+			c.start_option(o)
+			_clear_plan()
+			refresh()
+			play(c.take_moves())
+			_moved(),
+		true,
+	)
+
+
 func _ribbon_city(city: int, open: bool) -> void:
 	if _locked:
 		return
@@ -745,6 +766,7 @@ func _build() -> void:
 	_ribbon.offset_bottom = -(BOTTOM_H + 20.0)
 	_ribbon.army_picked.connect(_ribbon_army)
 	_ribbon.city_picked.connect(_ribbon_city)
+	_ribbon.battle_picked.connect(_ribbon_battle)
 	add_child(_ribbon)
 	# input timer
 	_hover_timer = Timer.new()

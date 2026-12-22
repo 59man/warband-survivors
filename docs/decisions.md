@@ -1366,3 +1366,11 @@ own rules unless the owner says otherwise.
 - Detail went into the shared builders, so all men of all factions gained it at once; no troop was redesigned.
 - Every quiver was checked from behind: Archer, Hunter, Longbowman, Gravebow and Wight Archer carry it on the back. The
   crossbowmen keep their bolt case on the hip on purpose.
+
+## Phase 9 Part 3: the turn's battles (2026-12-22)
+
+- Battles start the moment an army reaches its foe, so none ever wait in a row. The strip on the campaign map lists instead
+  what the player can start this turn (storms, sallies, foes, camps and open towns in reach), best odds first. A click
+  asks; then the usual panel offers Fight or Auto-resolve.
+- Bug fixed: the army that attacked kept its unused movement points and could attack again the same turn, while the armies
+  that joined it lost theirs. An attack now ends the day for all of them, for every faction.

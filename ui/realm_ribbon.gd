@@ -1,10 +1,11 @@
 class_name RealmRibbon
 extends ScrollContainer
 ## The strip down the left edge of the campaign map: the current faction's armies (their heroes), then its towns. A click
-## picks one, a double click opens a town. It only reads the campaign (owner 2026-12-22).
+## picks one, a double click opens a town. Above them the battles he can start this turn, with the odds. It only reads the campaign (owner 2026-12-22).
 
 signal army_picked(id: int)
 signal city_picked(city: int, open: bool)
+signal battle_picked(option: Dictionary) # an entry of Campaign.battle_options
 
 const WIDTH := 220.0
 const ROW_H := 50.0
@@ -28,6 +29,12 @@ func show_realm(c: Campaign, selected: int) -> void:
 		_list.remove_child(n)
 		n.queue_free()
 	var me := c.state.current
+	var battles := c.battle_options()
+	for i in battles.size():
+		var o: Dictionary = battles[i]
+		var state := "%d against %d, %d%%" % [o.men[0], o.men[1], share(o.odds)]
+		var b := _row("Battle%d" % i, null, "sword", c.option_name(o), state, false)
+		b.pressed.connect(func() -> void: battle_picked.emit(o))
 	for a: Dictionary in c.state.armies:
 		if a.faction != me:
 			continue
@@ -53,6 +60,11 @@ func show_realm(c: Campaign, selected: int) -> void:
 				if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 					city_picked.emit(i, e.double_click)
 		)
+
+
+## The person's part of both strengths, in percent (as the pre-battle panel's balance bar).
+static func share(odds: float) -> int:
+	return 100 if is_inf(odds) else roundi(100.0 * odds / (1.0 + odds))
 
 
 func _row(id: String, picture: Texture2D, icon: String, title: String, state: String, on: bool) -> Button:

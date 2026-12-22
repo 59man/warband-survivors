@@ -17,10 +17,9 @@ defender's strength, so ladders, the time spent under the walls and the towers' 
 
 ## Task 2: the turn's battles
 
-- [ ] When several battles wait in one turn, a list shows each with its place, both armies' men, the odds and the ground;
-  Fight or Calculate for each, in any order. A single battle keeps the panel it has now.
-- [ ] Model test: resolving them in any order leaves no battle over, and a battle whose army is gone drops off the list.
-- [ ] Screenshots at 1280 x 800 and 2560 x 1440.
+- [x] Battles never wait in a row (each starts at contact), so the strip lists the ones the player can start this turn, with
+  men and odds; a click asks, then the usual panel offers Fight or Auto-resolve.
+- [x] Model tests (`test_campaign_contact.gd`), strip test (`test_map_clicks.gd`), screenshot at 1280 x 800.
 
 ## Task 3: a fourth hero type per faction
 

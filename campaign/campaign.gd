@@ -1593,7 +1593,7 @@ func _walk(army: int, to: Vector2i, foe: int) -> Dictionary:
 			end = "sighted"
 			break
 		seen = now
-	a.points = budget
+	a.points = 0.0 if end == "battle" or end == "siege" else budget # an attack ends his day, as for the armies that join (_queue_battle)
 	if not follow and a.cell == to:
 		a.target = NO_CELL
 	if end == "" and took:
@@ -2723,6 +2723,101 @@ func auto_resolve() -> Dictionary:
 	var r := AutoResolve.resolve(st, rng)
 	sync_rng()
 	return apply_result(st, r)
+
+## The battles the current faction can start this turn (phase 9 Part 3 Task 2), best odds first: {kind ("army" | "camp" |
+## "city" | "assault" | "sally"), army (id, -1 for a sally or an assault), target (foe army id, or city or camp index), cell, odds (as
+## odds()), men ([mine, theirs])}. Only foes in sight count. Each attack is tried on a copy of the campaign, so the march, joining
+## and siege rules are the real ones and nothing here changes.
+func battle_options() -> Array[Dictionary]:
+	var me := state.current
+	var out: Array[Dictionary] = []
+	if not is_human(me) or not state.pending_battle.is_empty():
+		return out
+	for city in state.cities.size():
+		var s := siege_of(city)
+		if not s.is_empty() and int(s.faction) == me and can_assault(city):
+			_try_battle(out, "assault", -1, city, state.cities[city].cell)
+		elif can_sally(city):
+			_try_battle(out, "sally", -1, city, state.cities[city].cell)
+	for a: Dictionary in state.armies:
+		if a.faction != me or a.points <= 0.0 or can_march(a.id) != "" or besieged_city(a.id) >= 0:
+			continue
+		for f: Dictionary in state.armies:
+			if f.faction != me and sees_army(me, f.id) and state.city_at_cell(f.cell) < 0 and _may_reach(a, f.cell):
+				_try_battle(out, "army", a.id, f.id, f.cell)
+		for i in state.camps.size():
+			var cell: Vector2i = state.camps[i].cell
+			if camp_at(cell) == i and sees_cell(me, cell) and _may_reach(a, cell):
+				_try_battle(out, "camp", a.id, i, cell)
+		for i in state.cities.size():
+			var ct: Dictionary = state.cities[i]
+			if ct.owner != me and sees_cell(me, ct.cell) and int(ct.buildings.get("wall", 0)) <= 0 and _may_reach(a, ct.cell):
+				_try_battle(out, "city", a.id, i, ct.cell)
+	out.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.odds > y.odds)
+	return out
+
+
+## Whether army `a` might get next to `cell` this turn: a cheap test before the real one.
+func _may_reach(a: Dictionary, cell: Vector2i) -> bool:
+	if _cheb(a.cell, cell) <= 1:
+		return true
+	var cells := grid.path(a.cell, cell)
+	return not cells.is_empty() and grid.path_cost(cells.slice(0, -1)) <= a.points + 0.0001
+
+
+## Orders one attack of battle_options on this campaign. Returns the battle, { } when none came of it.
+func start_option(o: Dictionary) -> Dictionary:
+	match String(o.kind):
+		"assault":
+			assault(o.target)
+		"sally":
+			sally(o.target)
+		"army":
+			attack_army(o.army, o.target)
+		_:
+			move_army(o.army, o.cell)
+	return state.pending_battle
+
+
+## A copy to try an order on: its own state, the same map and grid (no order changes them).
+func _trial() -> Campaign:
+	var d := state.to_dict()
+	d.erase("map")
+	var c := Campaign.new()
+	c.state = CampaignState.from_dict(d.duplicate(true))
+	c.state.map = state.map
+	c.grid = grid
+	c.rng.state = rng.state
+	return c
+
+
+## What the list calls an option: "Storm Harrow", "Attack the camp".
+func option_name(o: Dictionary) -> String:
+	match String(o.kind):
+		"army":
+			return "Attack %s" % army_name(o.target)
+		"camp":
+			return "Attack the camp"
+	var town: String = state.map.nodes[state.cities[o.target].node].city
+	return { assault = "Storm %s", sally = "Sally from %s", city = "Attack %s" }[o.kind] % town
+
+
+func _try_battle(out: Array[Dictionary], kind: String, army: int, target: int, cell: Vector2i) -> void:
+	var o := { kind = kind, army = army, target = target, cell = cell }
+	var c := _trial()
+	if c.start_option(o).is_empty():
+		return
+	var mine := 0 if c.attacker_faction() == state.current else 1
+	var men: Array[int] = []
+	for side: Dictionary in c.battle_units():
+		var n := 0
+		for k: String in side:
+			n += int(side[k])
+		men.append(n)
+	o.odds = c.odds()
+	o.men = [men[mine], men[1 - mine]]
+	out.append(o)
+
 
 # ---- the turn loop ----
 
