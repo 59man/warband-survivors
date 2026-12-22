@@ -17,9 +17,12 @@ const HILL_HEIGHT := 2.0 # metres at the middle
 const FOREST_GROUND_TINT := Color("#5b6a4c") # dark leaf mould
 const TREE_FOLIAGE := Color("#1d3a22")
 const TREE_TRUNK := Color("#4a3622")
-const TREE_FOLIAGE_TOP := Color("#294a2c") # the upper tiers catch the light
-const LEAF_COLOUR := Color("#46552a")
-const LEAF_DARK := Color("#34441f")
+const TREE_FOLIAGE_TOP := Color("#24392a") # the upper tiers catch the light
+const LEAF_COLOUR := Color("#3d4527")
+const LEAF_DARK := Color("#2c361e")
+const GRASS_COLOUR := Color("#625c36")
+const GRASS_AREA := 11.0 # m2 of open ground per tuft of grass
+const GRASS_MAX := 16000
 const DEAD_WOOD := Color("#5c5145")
 const ROCK_COLOUR := Color("#4d4a45")
 const ROCK_DARK := Color("#3b3935")
@@ -35,15 +38,15 @@ const RAIL_COLOUR := Color("#3e2f20")
 const STONE_COLOUR := Color("#4a4034") # stones in the ford
 const REED_COLOUR := Color("#7b7448")
 const REED_AREA := 5.0 # m2 of marsh per reed tuft
-const SUN_COLOUR := Color("#c2d0ea") # cold, low
-const SUN_ENERGY := 1.35
+const SUN_COLOUR := Color("#dcd6cc") # a pale, low evening sun against the cold sky (phase 10 Part 4)
+const SUN_ENERGY := 1.5
 const SHADOW_DISTANCE := 220.0 # metres from the camera; the farthest zoom-out is 140
 const SUN_ROTATION := Vector3(-33.0, 35.0, 0.0) # degrees, low so shadows run long
 const SKY_TOP := Color("#4a5260")
 const SKY_HORIZON := Color("#7f8890")
-const AMBIENT_ENERGY := 0.9
+const AMBIENT_ENERGY := 1.05
 const FOG_COLOUR := Color("#76808c")
-const FOG_DENSITY := 0.0018
+const FOG_DENSITY := 0.001
 const SHOT_HEIGHT := 1.0 # metres above the ground at both ends of a shot
 const PUFF_AMOUNT := 5 # a landing arrow's dust: a few specks, the rock's burst is 24
 const ROCK_DUST_TIME := 1.2 # seconds a rock event's dust puff lives (phase 8 Part 3: the Rock Thrower's boulder landing)
@@ -1158,6 +1161,43 @@ func _build_ground() -> void:
 	outer.position = Vector3(a.get_center().x, -OUTER_DROP, a.get_center().y)
 	outer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(outer)
+	add_child(_grass())
+
+
+## Tufts of dry grass over the open ground: none in a terrain feature, on a crossing, in the river or in a town.
+func _grass() -> MultiMeshInstance3D:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var a := _sim.arena
+	var clear: Array[Rect2] = [_sim.river]
+	for b: Dictionary in _sim.blocks:
+		clear.append(b.rect)
+	var town := Rect2()
+	for b: Dictionary in _sim.blocks:
+		if b.piece != "river":
+			town = b.rect if not town.has_area() else town.merge(b.rect)
+	clear.append(town)
+	var at: Array[Transform3D] = []
+	for i in mini(roundi(a.get_area() / GRASS_AREA), GRASS_MAX):
+		var p := a.position + Vector2(rng.randf(), rng.randf()) * a.size
+		var turn := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.6, 1.3))
+		if _sim.terrain_at(p) == "" and not clear.any(func(r: Rect2) -> bool: return r.has_point(p)):
+			at.append(Transform3D(turn, Vector3(p.x, 0.0, p.y)))
+	var parts := []
+	for i in 6: # wide blades, to read from the battle camera
+		var lean := Basis(Vector3.UP, i * 1.05) * Basis(Vector3.RIGHT, 0.4 + 0.08 * i)
+		parts.append([_cone(0.11, 0.0, 0.85, 3), Transform3D(lean, lean.y * 0.35), GRASS_COLOUR])
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _join(parts)
+	mm.instance_count = at.size()
+	for i in at.size():
+		mm.set_instance_transform(i, at[i])
+	var n := MultiMeshInstance3D.new()
+	n.name = "Grass"
+	n.multimesh = mm
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return n
 
 
 ## The river from sim state: water for each stretch between the crossings, a bridge deck with rails and a ford of
@@ -1247,7 +1287,7 @@ func _build_atmosphere() -> void:
 	sun.light_color = SUN_COLOUR
 	sun.light_energy = SUN_ENERGY
 	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS # two cascades, not four (OPT-18)
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS # four since the RX 9060 XT (two for the integrated GPU, OPT-18)
 	sun.directional_shadow_max_distance = SHADOW_DISTANCE
 	add_child(sun)
 	var sky_mat := ProceduralSkyMaterial.new()
@@ -1264,6 +1304,7 @@ func _build_atmosphere() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_energy = AMBIENT_ENERGY
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC # deeper darks, no burnt lights
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL # the fog mode Compatibility supports
 	env.fog_light_color = FOG_COLOUR

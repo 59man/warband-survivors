@@ -142,8 +142,12 @@ func test_ground_terrain_keeps_off_the_river() -> void:
 		feats.append_array(BattleSetup.random_terrain(rng, ARENA, 12, Vector2.ZERO, clear))
 		T.ok(feats.size() > 5, "features exist")
 		for f in feats:
-			var d: float = f.pos.clamp(strip.position, strip.end).distance_to(f.pos)
-			T.ok(d >= f.r + GameData.RIVER.terrain_gap, "%s r=%.1f is %.1f from the river" % [f.kind, f.r, d])
+			var edge := TerrainShape.outline(f) # uneven (phase 10 Part 4)
+			var d := INF
+			for i in edge.size():
+				var p: Vector2 = f.pos + Vector2.from_angle(TAU * i / edge.size()) * edge[i]
+				d = minf(d, p.clamp(strip.position, strip.end).distance_to(p))
+			T.ok(d >= GameData.RIVER.terrain_gap and not strip.has_point(f.pos), "%s r=%.1f: its edge is %.1f from the river" % [f.kind, f.r, d])
 
 
 func test_a_unit_ordered_across_walks_through_the_bridge_never_the_water() -> void:
