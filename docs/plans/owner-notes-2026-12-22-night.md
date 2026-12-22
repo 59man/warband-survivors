@@ -15,3 +15,6 @@
 - [ ] Pointing the mouse at a unit's picture shows the unit's name.
 - [ ] Much more detailed animation. Default order (the owner may name another): fighting (several strikes, blocks, hit
       reactions, falls), then horses (gallop, rearing, riders striking down), then idle and walking.
+- [ ] Slingers shoot through the wall (`docs/refs/owner/2026-12-22_slingers_shoot_through_wall.png`).
+- [ ] The battle's pause menu has too much text: turn it into icons and pictures
+      (`docs/refs/owner/2026-12-22_pause_menu_too_much_text.png`).
