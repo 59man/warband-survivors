@@ -297,3 +297,30 @@ func test_every_clip_names_the_rig_that_has_it() -> void:
 		if a.has("then"):
 			T.ok(GameData.ANIM.has(a.then), k + " is followed by a clip that exists")
 		T.ok(a.get("bob", [0, 0, 0]).size() == 3, k + " bob is metres, cycles, phase")
+
+
+## Owner 2026-12-22: "the unit moves but its weapon stays on the same spot". Every blow clip swings or slides the weapon arm far
+## enough to read from the battle camera (a slide of 0.3 m or a swing of 60 degrees), and the draw arm of a shot goes backward.
+func test_blows_move_the_weapon_arm_visibly() -> void:
+	for base: String in ["strike", "thrust", "shoot", "throw"]:
+		for rig: String in ["", "rider_"]:
+			var clip: Dictionary = GameData.ANIM[rig + base]
+			var arm: Array = clip.swings.arm_r
+			T.ok(absf(arm[0]) >= 60.0 or (arm.size() > 3 and absf(arm[3]) >= 0.3), "%s moves the weapon arm visibly" % (rig + base))
+	var draw: Array = GameData.ANIM.shoot.swings.arm_r
+	T.ok(draw[0] < 0.0 and draw[3] < 0.0, "the draw arm of a shot goes back (angle and slide negative)")
+	T.ok(GameData.ANIM.thrust.swings.arm_r[3] >= 0.4, "a thrust pushes the point forward by at least 0.4 m")
+
+
+## Flames flicker in the vertex shader, keyed by UV.y (1 + base height); a vertex with UV.y 0 is left alone, whatever the clip.
+func test_flame_flicker_touches_only_flame_vertices() -> void:
+	var inc := FileAccess.get_file_as_string("res://view/unit_anim.gdshaderinc")
+	var sh := FileAccess.get_file_as_string("res://view/team_colour_mm.gdshader")
+	var f := inc.substr(inc.find("float flame_flicker"))
+	f = f.substr(0, f.find("\n}"))
+	T.ok(f.contains("if (flag < 0.5) {\n\t\treturn 0.0;"), "a non-flame vertex returns before any change")
+	T.ok(f.contains("TIME") and f.contains("seed"), "the flicker runs on real time with a seed per instance")
+	T.ok(f.find("flag < 0.5") < f.find("p.y +="), "the early return comes before the vertex moves")
+	T.ok(sh.contains("flame_flicker(VERTEX, UV.y"), "the vertex shader flickers by UV.y")
+	T.ok(sh.find("flame_flicker") < sh.find("unit_anim(VERTEX"), "the flame is lit and flickered before the arm clip moves it (it follows its arm)")
+	T.ok(sh.contains("albedo * flame"), "a flame vertex glows")

@@ -1833,10 +1833,15 @@ const ANIM := {
 		id = 3, rig = "man", length = 0.7, loop = true, stride = 6.5, lean = 12.0,
 		swings = { leg_l = [55.0, 0.0], leg_r = [55.0, 0.5], arm_l = [50.0, 0.5], arm_r = [50.0, 0.0] },
 	},
-	strike = { id = 4, rig = "man", length = 0.5, loop = false, lean = 12.0, swings = { arm_r = [100.0, 0.0], arm_l = [20.0, 0.0] } },
-	thrust = { id = 5, rig = "man", length = 0.5, loop = false, lean = 18.0, swings = { arm_r = [-10.0, 0.0], arm_l = [-10.0, 0.0] } },
-	shoot = { id = 6, rig = "man", length = 0.8, loop = false, swings = { arm_l = [80.0, 0.0, 0.5], arm_r = [-60.0, 0.0, 0.5] } },
-	throw = { id = 7, rig = "man", length = 0.6, loop = false, lean = 10.0, swings = { arm_r = [-100.0, 0.0, 0.5] } }, # the slinger's arm starts raised: forward-down is the negative way
+	# Blows (owner 2026-12-22: the weapon must visibly move from the battle camera, 10 to 25 m up). A slide moves the whole arm and
+	# its weapon forward (the shoulder stays), so a spear thrust really pushes the point out; a chop raises the arm high and brings it
+	# down again, the body leans into it.
+	strike = { id = 4, rig = "man", length = 0.4, loop = false, lean = 14.0, swings = { arm_r = [130.0, 0.0, 0.5, 0.15], arm_l = [30.0, 0.0, 0.5] } },
+	thrust = { id = 5, rig = "man", length = 0.5, loop = false, lean = 18.0, swings = { arm_r = [14.0, 0.0, 0.5, 0.55], arm_l = [14.0, 0.0, 0.5, 0.3] } },
+	# Shoot starts when the missile leaves (UnitRenderer clip start): the bow arm lifts and the draw arm is pulled back (angle and slide
+	# both negative = backward) and comes home.
+	shoot = { id = 6, rig = "man", length = 0.8, loop = false, swings = { arm_l = [65.0, 0.0, 0.5], arm_r = [-75.0, 0.0, 0.5, -0.25] } },
+	throw = { id = 7, rig = "man", length = 0.6, loop = false, lean = 12.0, swings = { arm_r = [-150.0, 0.0, 0.5] } }, # the slinger's arm starts raised: forward-down is the negative way
 	cast = { id = 8, rig = "man", length = 1.0, loop = false, lean = -5.0, swings = { arm_l = [150.0, 0.0, 0.5], arm_r = [150.0, 0.0, 0.5] } },
 	flinch = { id = 9, rig = "man", length = 0.3, loop = false, lean = -14.0, swings = { arm_l = [25.0, 0.0, 0.5], arm_r = [25.0, 0.0, 0.5] } },
 	climb = {
@@ -1858,10 +1863,10 @@ const ANIM := {
 		id = 14, rig = "mount", length = 0.55, loop = true, stride = 8.0, lean = 5.0, bob = [0.08, 1.0, 0.25],
 		swings = { mount_fl = [48.0, 0.0], mount_fr = [48.0, 0.04], mount_bl = [48.0, 0.35], mount_br = [48.0, 0.39], neck = [9.0, 0.1], arm_r = [5.0, 0.5] },
 	},
-	rider_strike = { id = 15, rig = "rider", length = 0.5, loop = false, lean = 6.0, swings = { arm_r = [100.0, 0.0], arm_l = [15.0, 0.0], neck = [8.0, 0.0, 0.5] } },
-	rider_thrust = { id = 16, rig = "rider", length = 0.5, loop = false, lean = 10.0, swings = { arm_r = [-10.0, 0.0], arm_l = [-10.0, 0.0], neck = [8.0, 0.0, 0.5] } },
-	rider_shoot = { id = 17, rig = "rider", length = 0.8, loop = false, swings = { arm_l = [80.0, 0.0, 0.5], arm_r = [-60.0, 0.0, 0.5] } },
-	rider_throw = { id = 18, rig = "rider", length = 0.6, loop = false, lean = 5.0, swings = { arm_r = [-100.0, 0.0, 0.5] } },
+	rider_strike = { id = 15, rig = "rider", length = 0.4, loop = false, lean = 6.0, swings = { arm_r = [130.0, 0.0, 0.5, 0.15], arm_l = [20.0, 0.0, 0.5], neck = [8.0, 0.0, 0.5] } },
+	rider_thrust = { id = 16, rig = "rider", length = 0.5, loop = false, lean = 10.0, swings = { arm_r = [14.0, 0.0, 0.5, 0.6], arm_l = [14.0, 0.0, 0.5, 0.3], neck = [8.0, 0.0, 0.5] } },
+	rider_shoot = { id = 17, rig = "rider", length = 0.8, loop = false, swings = { arm_l = [65.0, 0.0, 0.5], arm_r = [-75.0, 0.0, 0.5, -0.25] } },
+	rider_throw = { id = 18, rig = "rider", length = 0.6, loop = false, lean = 5.0, swings = { arm_r = [-130.0, 0.0, 1.0] } }, # wind-up back, then forward
 	rider_flinch = { id = 19, rig = "rider", length = 0.3, loop = false, lean = -8.0, swings = { arm_l = [20.0, 0.0, 0.5], arm_r = [20.0, 0.0, 0.5], neck = [-6.0, 0.0, 0.5] } },
 	beast_strike = { id = 20, rig = "beast", length = 0.6, loop = false, lean = 10.0, swings = { neck = [12.0, 0.0, 0.5], mount_fl = [35.0, 0.0, 0.5], mount_fr = [35.0, 0.0, 0.5] } },
 	beast_flinch = { id = 21, rig = "beast", length = 0.3, loop = false, lean = -10.0, swings = { neck = [-8.0, 0.0, 0.5] } },

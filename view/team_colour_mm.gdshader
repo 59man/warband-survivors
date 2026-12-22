@@ -7,6 +7,7 @@ shader_type spatial;
 #include "res://view/unit_anim.gdshaderinc"
 
 varying vec4 unit;
+varying float flame;
 
 void vertex() {
 	float packed = INSTANCE_CUSTOM.r;
@@ -14,6 +15,7 @@ void vertex() {
 	float g = floor((packed - r * 65536.0) / 256.0);
 	float b = packed - r * 65536.0 - g * 256.0;
 	unit = vec4(vec3(r, g, b) / 255.0, INSTANCE_CUSTOM.g);
+	flame = flame_flicker(VERTEX, UV.y, MODEL_MATRIX[3].x * 3.7 + MODEL_MATRIX[3].z * 5.3);
 	unit_anim(VERTEX, NORMAL, UV, UV2, INSTANCE_CUSTOM.b, INSTANCE_CUSTOM.a);
 }
 
@@ -24,5 +26,5 @@ void fragment() {
 	ALBEDO = mix(albedo, vec3(1.0), flash * 0.55); // like the white overlay of the single-node path
 	ROUGHNESS = 0.8;
 	float rim = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 3.0);
-	EMISSION = unit.rgb * rim * 0.35 * COLOR.a;
+	EMISSION = unit.rgb * rim * 0.35 * COLOR.a + albedo * flame * (1.8 + 0.5 * sin(TIME * 13.0 + albedo.r * 9.0)); // flames glow
 }
