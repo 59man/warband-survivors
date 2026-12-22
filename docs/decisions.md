@@ -1344,3 +1344,4 @@ own rules unless the owner says otherwise.
 - Looks only: no new blocked ground, so siege balance is untouched. The empty middle stays empty on purpose, both sides
   need the room; more real houses would be a rule change.
 - The kits are lighter (Humans 1.3, Dead 1.75, Beasts 1.25, Cult 1.4 times), which also changes the towns on the campaign map.
+- On the campaign map a keep has 5, 9 or 16 small houses round it, by size; what picks a town with a click is unchanged.

@@ -131,7 +131,8 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
 - Town dressing in a siege (phase 10 Part 4b): `view/town_dress.gd` (`TownDress`, built by `BattleView.setup` next to
   `CityView`): earth yard, street from the gate to the keep, a lane to every building, clutter along the walls
   (`clutter_spots`), rows of far houses outside the arena. Looks only, the sim knows none of it. The kits' colours are
-  lightened at export (`LIGHTEN`, `LIT` in `tools/blender/city.py`). Test: `test_city_view.gd`.
+  lightened at export (`LIGHTEN`, `LIT` in `tools/blender/city.py`). On the campaign map
+  `MapView._add_houses` puts a ring of small houses round a town's keep (`TOWN_HOUSES` by size). Test: `test_city_view.gd`.
 - Terrain outlines (phase 10 Part 4): `sim/terrain_shape.gd` (`TerrainShape.outline(f)`: 48 radii made from the feature's
   position, `r` is the farthest one, a ford stays round; `radius`, `AREA`). The sim (`BattleSim.terrain_at`), the placing
   (`BattleSetup._fits`, `_touch`) and the view (`_patch_mesh`, `_scatter`, `ground_height_at`) all use it, so the drawn
