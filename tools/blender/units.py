@@ -19,7 +19,10 @@ Part tags (phase 10 Part 2): every vertex carries a part id (BODY, LEG_L ... WHE
 the shader turns a part round its joint per animation clip. Helpers set the part (legs per leg, arm per side, a weapon or
 shield takes the arm whose hand holds it, horse legs and neck, engine arms and wheels); builder code that places things by
 hand wraps them in `with m.part(ARM_R, shoulder_point):`. The export writes UV0 = (part, 0) and UV1 = (pivot height,
-pivot depth), the pivot in Godot axes (Y up, depth along +Z = the way the model faces).
+pivot depth), the pivot in Godot axes (Y up, depth along +Z = the way the model faces). A weapon or shield built by hand
+(not through an @held helper) in an arm's hand is wrapped in `with m.carry(hand_point):` (the arm whose hand is there).
+Flames (`with m.flame(base_z):`, used by cult_flame and the candles) also write UV0.y = 1 + the flame's base height in
+metres (0 = not a flame): the shader flickers and lights them whatever part they belong to (they keep their arm).
 
 Adding a troop type: write a short function with the @unit decorator at the bottom and call the shared parts
 (legs, torso, arm, head, kettle, shield_heater, polearm, bow, horse ...). Add its key to the game's data table.
@@ -148,7 +151,9 @@ class Model:
         self.part_id = BODY  # tag for the vertices made now, and the joint (a point, offset included) it swings round
         self.pivot = V((0, 0, 0))
         self.hands = []  # (hand point with offset, part id, pivot) of every arm built: a weapon takes the nearest one
-        self.pl = (self.bm.verts.layers.int.new("part"), self.bm.verts.layers.float.new("piv_y"), self.bm.verts.layers.float.new("piv_z"))
+        self.flame_base = None  # a flame being built: its base height (offset included)
+        self.pl = (self.bm.verts.layers.int.new("part"), self.bm.verts.layers.float.new("piv_y"), self.bm.verts.layers.float.new("piv_z"),
+                   self.bm.verts.layers.float.new("flame"))
 
     @contextmanager
     def at(self, offset):
@@ -190,9 +195,38 @@ class Model:
         finally:
             self.part_id, self.pivot = old
 
+    @contextmanager
+    def carry(self, hand):
+        """What is built inside moves with the arm whose hand is nearest to `hand` (a weapon, banner or staff built by
+        hand, at any distance from the fist: the whole pole follows). Inside an explicit part it does nothing."""
+        best = None
+        if self.part_id == BODY:
+            g = V(hand) + self.off
+            for hp, pid, piv in self.hands:
+                if best is None or (hp - g).length < best[0]:
+                    best = ((hp - g).length, pid, piv)
+        old = self.part_id, self.pivot
+        if best is not None:
+            self.part_id, self.pivot = best[1], best[2]
+        try:
+            yield
+        finally:
+            self.part_id, self.pivot = old
+
+    @contextmanager
+    def flame(self, base_z):
+        """Vertices made inside are a flame standing at height base_z: the shader flickers and lights them."""
+        old = self.flame_base
+        self.flame_base = base_z + self.off.z
+        try:
+            yield
+        finally:
+            self.flame_base = old
+
     def _vert(self, p):
         v = self.bm.verts.new(p + self.off)
         v[self.pl[0]], v[self.pl[1]], v[self.pl[2]] = self.part_id, self.pivot.y, self.pivot.z
+        v[self.pl[3]] = 0.0 if self.flame_base is None else 1.0 + self.flame_base
         return v
 
     def _mi(self, name):
@@ -289,6 +323,8 @@ class Model:
         for v in bm.verts:  # the pivots follow the same scale and lift
             v[self.pl[1]] *= self.scale
             v[self.pl[2]] = v[self.pl[2]] * self.scale - zmin
+            if v[self.pl[3]] > 0:
+                v[self.pl[3]] = (v[self.pl[3]] - 1.0) * self.scale - zmin + 1.0
         me = bpy.data.meshes.new(self.name)
         bm.to_mesh(me)
         bm.free()
@@ -815,15 +851,16 @@ def hero(m):
     hr, hl = V((-.07, -.30, 1.14)), V((.06, -.30, .98))
     arm(m, R, hr, "steel", "steel", "steel", r=.06, hint=(-.4, .5, -1), l=(.31, .29))
     arm(m, L, hl, "steel", "cloth_dark", "steel", r=.06, hint=(.4, .6, -1), l=(.31, .29))
-    g = V((0, -.31, .78))
-    d = V((0, -.10, 1)).normalized()
-    m.limb(g, g + d * .62, .022, .022, "leather", n=4)
-    m.blob(g, .045, "rust", n=5)
-    m.limb(g + d * .62 - V((.17, 0, 0)), g + d * .62 + V((.17, 0, 0)), .02, .02, "steel")
-    b0 = g + d * .65
-    m.limb(b0, b0 + d * 1.30, 1, .8, "steel", wide=(.04, .010))
-    m.limb(b0 + d * 1.30, b0 + d * 1.52, .8, 0, "steel", wide=(.04, .010))
-    m.limb(b0 + d * .55 + V((.045, 0, 0)), b0 + d * .75 + V((.05, 0, 0)), .018, .018, "rust", wide=(1, .4))  # notch
+    with m.carry(hr):
+        g = V((0, -.31, .78))
+        d = V((0, -.10, 1)).normalized()
+        m.limb(g, g + d * .62, .022, .022, "leather", n=4)
+        m.blob(g, .045, "rust", n=5)
+        m.limb(g + d * .62 - V((.17, 0, 0)), g + d * .62 + V((.17, 0, 0)), .02, .02, "steel")
+        b0 = g + d * .65
+        m.limb(b0, b0 + d * 1.30, 1, .8, "steel", wide=(.04, .010))
+        m.limb(b0 + d * 1.30, b0 + d * 1.52, .8, 0, "steel", wide=(.04, .010))
+        m.limb(b0 + d * .55 + V((.045, 0, 0)), b0 + d * .75 + V((.05, 0, 0)), .018, .018, "rust", wide=(1, .4))  # notch
     # trophy skull on the belt
     m.blob((.25, -.20, .93), (.055, .05, .06), "bone", n=5)
     m.box((.25, -.215, .88), (.05, .03, .03), "bone")
@@ -880,7 +917,8 @@ def rider(m):
         shield_heater(m, (.34, -.37, 1.14), w=.21, h=.32, yaw=-.35)
         hand = arm(m, R, (-.27, -.28, 1.20), "steel", "steel", "steel", r=.056)
         tip = polearm(m, hand, V((0, -.97, .10)), back=.8, front=2.9, head="spear")
-        m.plate([(0, .05), (.30, .14), (.20, .04), (.52, -.04), (.30, -.10), (0, -.05)], .02, "team", X(tip + V((0, .12, 0))) @ RZ)  # pennant
+        with m.carry(hand):
+            m.plate([(0, .05), (.30, .14), (.20, .04), (.52, -.04), (.30, -.10), (0, -.05)], .02, "team", X(tip + V((0, .12, 0))) @ RZ)  # pennant
 
 
 # ---------------------------------------------------------------- enemies
@@ -1117,7 +1155,8 @@ def knight(m):
         shield_heater(m, (.35, -.38, 1.12), w=.24, h=.38, yaw=-.35)
         hand = arm(m, R, (-.27, -.28, 1.20), "steel", "steel", "steel", r=.058)
         tip = polearm(m, hand, V((0, -.97, .10)), back=.8, front=3.2, head="spear")
-        m.plate([(0, .05), (.34, .15), (.22, .04), (.58, -.04), (.34, -.11), (0, -.06)], .02, "team", X(tip + V((0, .12, 0))) @ RZ)
+        with m.carry(hand):
+            m.plate([(0, .05), (.34, .15), (.22, .04), (.58, -.04), (.34, -.11), (0, -.06)], .02, "team", X(tip + V((0, .12, 0))) @ RZ)
 
 
 @unit("lamp_sister", "Lamp Sister", "player")
@@ -1157,10 +1196,12 @@ def chaplain(m):
     m.lathe([(.125, -.04), (.13, .03), (.09, .10), (0, .13)], 6, "steel", X((0, -.01, 1.65)))  # skullcap
     m.blob((.30, 0, 1.46), (.13, .12, .08), "steel", n=6)
     hand = arm(m, R, (-.30, -.36, 1.12), "cloth_dark", "mail", "leather", r=.054)
-    censer(m, hand + V((0, -.02, .10)), drop=.56)
+    with m.carry(hand):
+        censer(m, hand + V((0, -.02, .10)), drop=.56)
     arm(m, L, (.10, -.28, 1.16), "cloth_dark", "mail", "leather", r=.054, hint=(0, .3, -1))
-    m.box((.10, -.34, 1.18), (.17, .05, .22), "leather", rot=(.2, 0, 0))  # book held to the chest
-    m.box((.10, -.37, 1.18), (.03, .02, .20), "steel")
+    with m.carry(V((.10, -.28, 1.16))):
+        m.box((.10, -.34, 1.18), (.17, .05, .22), "leather", rot=(.2, 0, 0))  # book held to the chest
+        m.box((.10, -.37, 1.18), (.03, .02, .20), "steel")
 
 
 def ram_crew(m, off):
@@ -1293,7 +1334,8 @@ def export_single_surface(ob):
     uv0, uv1 = me.uv_layers.new(name="part"), me.uv_layers.new(name="pivot")
     for p in me.polygons:
         for li, vi in zip(p.loop_indices, p.vertices):
-            uv0.data[li].uv = (at["part"].data[vi].value, 1.0)
+            fl = at["flame"].data[vi].value
+            uv0.data[li].uv = (at["part"].data[vi].value, 1.0 if fl <= 0 else 1.0 - fl)
             uv1.data[li].uv = (at["piv_z"].data[vi].value, 1.0 + at["piv_y"].data[vi].value)
     me.materials.clear()
     flat = bpy.data.materials.new("surface")
@@ -1418,7 +1460,8 @@ def candle(m, base, h=.5, r=.04, flame=True):
         p = b + V((r * .85 * cos(a), r * .85 * sin(a), h * f))
         m.limb(p, p - V((0, 0, .07)), .014, .006, "bone", n=3)
     if flame:
-        m.blob(b + V((0, 0, h + .07)), (r * 1.1, r * 1.1, .085), "glow", n=5)
+        with m.flame(b.z + h):
+            m.blob(b + V((0, 0, h + .07)), (r * 1.1, r * 1.1, .085), "glow", n=5)
 
 
 def rot_censer(m, c, r=.085):
@@ -1461,7 +1504,8 @@ def ossuary_guard(m):
     sword(m, hand + V((0, .02, -.06)), V((0, -.45, .88)), blade=.78, mat_="rust")
     arm(m, L, (.25, -.26, 1.06), "mail", "rot", "bone", r=.054)
     shield_heater(m, (.29, -.34, 1.02), w=.28, h=.44, rim="rust")
-    m.blob((.29, -.40, 1.10), (.055, .04, .065), "bone", n=5)  # a skull nailed to the shield face
+    with m.carry(V((.25, -.26, 1.06))):
+        m.blob((.29, -.40, 1.10), (.055, .04, .065), "bone", n=5)  # a skull nailed to the shield face
 
 
 @unit("gravebow", "Gravebow", "enemy")
@@ -1515,7 +1559,8 @@ def barrow_rider(m):
         shield_heater(m, (.34, -.37, 1.14), w=.21, h=.32, yaw=-.35, rim="rust")
         hand = arm(m, R, (-.27, -.28, 1.20), "rust", "rust", "bone", r=.056)
         tip = polearm(m, hand, V((0, -.97, .10)), back=.8, front=2.9, head="spear")
-        m.plate([(0, .05), (.30, .14), (.20, .04), (.52, -.04), (.30, -.10), (0, -.05)], .02, "team", X(tip + V((0, .12, 0))) @ RZ)
+        with m.carry(hand):
+            m.plate([(0, .05), (.30, .14), (.20, .04), (.52, -.04), (.30, -.10), (0, -.05)], .02, "team", X(tip + V((0, .12, 0))) @ RZ)
 
 
 @unit("corpse_candle", "Corpse-Candle", "enemy")
@@ -1543,12 +1588,14 @@ def corpse_candle(m):
     hr, hl = V((-.18, -.36, 1.10)), V((.20, -.40, 1.46))
     arm(m, R, hr, "padded", "bone", "bone", r=.045, hint=(-.5, .4, -1))
     arm(m, L, hl, "padded", "bone", "bone", r=.045, hint=(.5, .4, -1))
-    pt = V((0, -.38, 2.35))
-    m.limb(V((0, -.34, 0.0)), pt, .028, .024, "wood", n=6)
-    m.lathe([(.06, 0), (.15, .08), (.17, .14), (.14, .15)], 8, "rust", X(pt - V((0, 0, .06))))  # bowl
-    m.blob(pt + V((0, 0, .16)), (.10, .10, .17), "glow", n=6)
-    for a in (0, 2.1, 4.2):
-        m.limb(pt + V((.09 * cos(a), .09 * sin(a), .10)), pt + V((.15 * cos(a), .15 * sin(a), .28)), .02, 0, "rust", n=3)
+    with m.carry(hr):
+        pt = V((0, -.38, 2.35))
+        m.limb(V((0, -.34, 0.0)), pt, .028, .024, "wood", n=6)
+        m.lathe([(.06, 0), (.15, .08), (.17, .14), (.14, .15)], 8, "rust", X(pt - V((0, 0, .06))))  # bowl
+        with m.flame(pt.z):
+            m.blob(pt + V((0, 0, .16)), (.10, .10, .17), "glow", n=6)
+        for a in (0, 2.1, 4.2):
+            m.limb(pt + V((.09 * cos(a), .09 * sin(a), .10)), pt + V((.15 * cos(a), .15 * sin(a), .28)), .02, 0, "rust", n=3)
     m.blob((.20, -.20, .88), (.05, .045, .055), "bone", n=5)  # skull on the belt
 
 
@@ -1575,16 +1622,18 @@ def rot_cantor(m):
     hr = V((-.30, -.40, 1.28))
     arm(m, R, hr, "cloth", "bone", "bone", r=.05, hint=(-.5, .4, -1))
     cc = V((-.34, -.46, .66))
-    m.limb(hr, cc + V((0, 0, .10)), .008, .008, "mud", n=3)
-    rot_censer(m, cc)
-    for i, (dx, dz, rr) in enumerate(((0, .18, .06), (.03, .30, .07), (-.02, .43, .08))):
-        m.blob(cc + V((dx, 0, dz)), rr, "rot", n=5)
+    with m.carry(hr):
+        m.limb(hr, cc + V((0, 0, .10)), .008, .008, "mud", n=3)
+        rot_censer(m, cc)
+        for i, (dx, dz, rr) in enumerate(((0, .18, .06), (.03, .30, .07), (-.02, .43, .08))):
+            m.blob(cc + V((dx, 0, dz)), rr, "rot", n=5)
     # left hand holds the book
     hl = V((.24, -.38, 1.12))
     arm(m, L, hl, "cloth", "rot", "bone", r=.05, hint=(.5, .4, -1))
-    m.box(hl + V((0, -.06, .08)), (.22, .05, .28), "leather", rot=(.25, 0, 0))
-    m.box(hl + V((0, -.087, .08)), (.19, .015, .25), "bone", rot=(.25, 0, 0))
-    m.box(hl + V((0, -.095, .08)), (.07, .012, .07), "glow", rot=(.25, 0, 0))
+    with m.carry(hl):
+        m.box(hl + V((0, -.06, .08)), (.22, .05, .28), "leather", rot=(.25, 0, 0))
+        m.box(hl + V((0, -.087, .08)), (.19, .015, .25), "bone", rot=(.25, 0, 0))
+        m.box(hl + V((0, -.095, .08)), (.07, .012, .07), "glow", rot=(.25, 0, 0))
 
 
 @unit("gravedigger", "Gravedigger", "enemy")
@@ -1654,7 +1703,8 @@ def deathless_guard(m):
     sword(m, hand + V((0, .02, -.05)), V((0, -.5, .86)), blade=.82, mat_="rust")
     arm(m, L, (.26, -.30, 1.08), "rust", "bone", "bone", r=.058)
     shield_heater(m, (.32, -.40, 1.06), w=.30, h=.46, rim="rust")
-    m.blob((.32, -.46, 1.14), (.06, .045, .07), "bone", n=5)  # a skull nailed to the shield face
+    with m.carry(V((.26, -.30, 1.08))):
+        m.blob((.32, -.46, 1.14), (.06, .045, .07), "bone", n=5)  # a skull nailed to the shield face
 
 
 @unit("bone_crossbow", "Bone Crossbow", "enemy")
@@ -1757,7 +1807,8 @@ def doom_rider(m):
         shield_heater(m, (.34, -.37, 1.14), w=.22, h=.34, yaw=-.35, rim="rust")
         hand = arm(m, R, (-.27, -.28, 1.20), "rust", "rust", "bone", r=.058)
         tip = polearm(m, hand, V((0, -.97, .10)), back=.8, front=3.0, head="spear")
-        m.plate([(0, .05), (.32, .15), (.22, .04), (.56, -.05), (.32, -.11), (0, -.05)], .02, "team", X(tip + V((0, .12, 0))) @ RZ)
+        with m.carry(hand):
+            m.plate([(0, .05), (.32, .15), (.22, .04), (.56, -.05), (.32, -.11), (0, -.05)], .02, "team", X(tip + V((0, .12, 0))) @ RZ)
 
 
 @unit("bone_catapult", "Bone Catapult", "enemy")
@@ -1822,8 +1873,9 @@ def mat(name):
 def cult_flame(m, c, h=.30, r=.07):
     """A small flame standing at c: an orange cone with a yellow heart."""
     c = V(c)
-    m.lathe([(0, -.02), (r, 0), (r * .8, h * .35), (r * .4, h * .7), (0, h)], 5, "ember", X(c))
-    m.lathe([(r * .5, 0), (r * .35, h * .3), (0, h * .62)], 5, "ember_hot", X(c + V((0, 0, .01))))
+    with m.flame(c.z):
+        m.lathe([(0, -.02), (r, 0), (r * .8, h * .35), (r * .4, h * .7), (0, h)], 5, "ember", X(c))
+        m.lathe([(r * .5, 0), (r * .35, h * .3), (0, h * .62)], 5, "ember_hot", X(c + V((0, 0, .01))))
 
 
 def cult_chain(m, a, b, sag=.10, n=7, r=.012, mat_="steel"):
@@ -1913,11 +1965,13 @@ def zealot(m):
     hood(m, "sallow_dark", 1.61)
     m.box((0, -.105, 1.60), (.13, .02, .03), "mud")  # eye slit
     hand = arm(m, R, (-.28, -.20, 1.14), "sallow", "bone", "skin", r=.05)
-    m.limb(hand - V((0, 0, .06)), hand + V((0, -.05, .50)), .02, .018, "wood", n=4)  # cleaver haft, ending inside the blade
-    # the blade grows from the haft towards the foe (-Y): the edge is its far side, u = .18 to .20 (RZ would send u backwards)
-    m.plate([(0, .0), (-.02, .26), (.12, .30), (.20, .22), (.18, .0)], .02, "steel", X(hand + V((0, -.03, .26))) @ Matrix.Rotation(-pi / 2, 4, "Z"))
+    with m.carry(hand):
+        m.limb(hand - V((0, 0, .06)), hand + V((0, -.05, .50)), .02, .018, "wood", n=4)  # cleaver haft, ending inside the blade
+        # the blade grows from the haft towards the foe (-Y): the edge is its far side, u = .18 to .20 (RZ would send u backwards)
+        m.plate([(0, .0), (-.02, .26), (.12, .30), (.20, .22), (.18, .0)], .02, "steel", X(hand + V((0, -.03, .26))) @ Matrix.Rotation(-pi / 2, 4, "Z"))
     hl = arm(m, L, (.27, -.32, 1.34), "sallow", "bone", "skin", r=.05, hint=(.5, .2, -1))
-    cult_torch(m, hl, V((0, -.10, 1)), length=.50)
+    with m.carry(hl):
+        cult_torch(m, hl, V((0, -.10, 1)), length=.50)
 
 
 @unit("flagellant", "Flagellant", "enemy")
@@ -1940,11 +1994,13 @@ def flagellant(m):
     for a in range(5):
         m.limb((.11 * cos(a * 1.26), -.01 + .11 * sin(a * 1.26), 1.70), (.15 * cos(a * 1.26), -.01 + .15 * sin(a * 1.26), 1.80), .015, 0, "rust", n=3)
     hand = arm(m, R, (-.26, -.22, 1.46), "skin", "skin", "steel", r=.052, hint=(-.5, .2, -1))  # whirling the flail overhead
-    m.limb(hand, hand + V((-.02, -.04, .30)), .022, .02, "wood", n=4)
-    cult_chain(m, hand + V((-.02, -.04, .30)), (.05, -.60, 1.95), sag=.0, n=5, r=.012)
-    cult_spikeball(m, (.05, -.66, 1.95))
+    with m.carry(hand):
+        m.limb(hand, hand + V((-.02, -.04, .30)), .022, .02, "wood", n=4)
+        cult_chain(m, hand + V((-.02, -.04, .30)), (.05, -.60, 1.95), sag=.0, n=5, r=.012)
+        cult_spikeball(m, (.05, -.66, 1.95))
     arm(m, L, (.30, -.22, 1.12), "skin", "steel", "steel", r=.052, hint=(.5, .2, -1))
-    m.limb((.20, -.15, 1.05), (.34, -.12, .55), .012, .012, "steel", n=3)  # a loose chain from the left fist
+    with m.carry(V((.30, -.22, 1.12))):
+        m.limb((.20, -.15, 1.05), (.34, -.12, .55), .012, .012, "steel", n=3)  # a loose chain from the left fist
 
 
 @unit("ashguard", "Ashguard", "enemy")
@@ -1967,7 +2023,8 @@ def ashguard(m):
     sword(m, hand, V((0, -.45, .90)), blade=.74, mat_="char")
     arm(m, L, (.28, -.30, 1.08), "ash", "char", "char", r=.056)
     shield_heater(m, (.31, -.38, 1.04), w=.26, h=.42, rim="char")
-    m.plate([(0, .20), (.07, .0), (0, -.20), (-.07, .0)], .02, "ember", X((.31, -.43, 1.06)))  # the sigil
+    with m.carry(V((.28, -.30, 1.08))):
+        m.plate([(0, .20), (.07, .0), (0, -.20), (-.07, .0)], .02, "ember", X((.31, -.43, 1.06)))  # the sigil
 
 
 @unit("pyre_warden", "Pyre Warden", "enemy")
@@ -1993,8 +2050,9 @@ def pyre_warden(m):
     p0 = V((-.04, -.20, .90))
     arm(m, R, p0 + d * .15, "char", "char", "steel", r=.058)
     arm(m, L, p0 + d * .45, "char", "char", "steel", r=.058)
-    cult_staff(m, p0 - d * .70, p0 + d * 1.75, "wood", .03)
-    cult_brazier(m, p0 + d * 1.85, s=.85)
+    with m.carry(p0 + d * .15):
+        cult_staff(m, p0 - d * .70, p0 + d * 1.75, "wood", .03)
+        cult_brazier(m, p0 + d * 1.85, s=.85)
 
 
 @unit("slinger", "Ash Slinger", "enemy")
@@ -2014,12 +2072,14 @@ def slinger(m):
     hand = arm(m, R, (-.22, -.10, 1.94), "sallow", "bone", "skin", r=.046, hint=(-.3, .2, 1))
     top = hand + V((.0, -.02, .02))
     pouch = V((.30, -.18, 2.14))
-    cult_chain(m, top, pouch, sag=.0, n=3, r=.008, mat_="leather")
-    cult_chain(m, top + V((-.02, 0, .03)), pouch + V((.02, .02, .0)), sag=.06, n=3, r=.008, mat_="leather")
-    m.blob(pouch, (.05, .045, .035), "leather", n=5)
-    m.blob(pouch + V((0, -.02, .0)), .03, "char", n=4)
+    with m.carry(hand):
+        cult_chain(m, top, pouch, sag=.0, n=3, r=.008, mat_="leather")
+        cult_chain(m, top + V((-.02, 0, .03)), pouch + V((.02, .02, .0)), sag=.06, n=3, r=.008, mat_="leather")
+        m.blob(pouch, (.05, .045, .035), "leather", n=5)
+        m.blob(pouch + V((0, -.02, .0)), .03, "char", n=4)
     arm(m, L, (.20, -.30, 1.16), "sallow", "cloth_dark", "skin", r=.046, hint=(.5, .2, -1))
-    m.blob((.20, -.32, 1.18), .035, "char", n=4)  # a stone ready in the left hand
+    with m.carry(V((.20, -.30, 1.16))):
+        m.blob((.20, -.32, 1.18), .035, "char", n=4)  # a stone ready in the left hand
 
 
 @unit("penitent_xbow", "Penitent Crossbow", "enemy")
@@ -2058,11 +2118,13 @@ def pyre_priest(m):
     m.box((0, -.145, 1.60), (.10, .02, .03), "ember")
     hand = V((-.27, -.34, 1.18))
     arm(m, R, hand, "sallow", "ash", "skin", r=.05, hint=(-.5, .4, -1))
-    cult_staff(m, (-.27, -.30, 0), (-.27, -.38, 2.30))
-    cult_brazier(m, (-.27, -.38, 2.36), s=1.15)
+    with m.carry(hand):
+        cult_staff(m, (-.27, -.30, 0), (-.27, -.38, 2.30))
+        cult_brazier(m, (-.27, -.38, 2.36), s=1.15)
     hl = V((.26, -.44, 1.34))
     arm(m, L, hl, "sallow", "ash", "skin", r=.05, hint=(.5, .4, -1))
-    cult_flame(m, hl + V((0, -.02, .08)), h=.26, r=.06)
+    with m.carry(hl):
+        cult_flame(m, hl + V((0, -.02, .08)), h=.26, r=.06)
     m.blob((.18, -.16, .90), (.05, .045, .055), "bone", n=5)
 
 
@@ -2079,16 +2141,18 @@ def veiled_seer(m):
     m.plate([(-.20, .0), (.20, .0), (.26, -.42), (0, -.34), (-.26, -.40)], .02, "team", X((0, .08, 1.50)))  # veil behind
     hand = V((-.28, -.30, 1.10))
     arm(m, R, hand, "sallow_dark", "bone", "bone", r=.05, hint=(-.5, .4, -1))
-    cult_staff(m, (-.28, -.26, .42), (-.28, -.32, 1.78))
-    eye = V((-.28, -.32, 1.88))
-    m.blob(eye, .10, "bone", n=6)
-    m.blob(eye + V((0, -.085, 0)), (.045, .02, .045), "char", n=5)
-    for a in (0, 2.1, 4.2):
-        m.limb(eye - V((0, 0, .06)), eye + V((.10 * cos(a), .10 * sin(a), -.16)), .02, 0, "rust", n=3)
+    with m.carry(hand):
+        cult_staff(m, (-.28, -.26, .42), (-.28, -.32, 1.78))
+        eye = V((-.28, -.32, 1.88))
+        m.blob(eye, .10, "bone", n=6)
+        m.blob(eye + V((0, -.085, 0)), (.045, .02, .045), "char", n=5)
+        for a in (0, 2.1, 4.2):
+            m.limb(eye - V((0, 0, .06)), eye + V((.10 * cos(a), .10 * sin(a), -.16)), .02, 0, "rust", n=3)
     hl = V((.24, -.48, 1.32))
     arm(m, L, hl, "sallow_dark", "bone", "bone", r=.05, hint=(.5, .4, -1))
-    for k in (-1, 0, 1):  # an open hand, fingers spread to curse
-        m.limb(hl, hl + V((k * .04, -.10, .08)), .012, 0, "bone", n=3)
+    with m.carry(hl):
+        for k in (-1, 0, 1):  # an open hand, fingers spread to curse
+            m.limb(hl, hl + V((k * .04, -.10, .08)), .012, 0, "bone", n=3)
 
 
 @unit("ember_mother", "Ember Mother", "enemy")
@@ -2104,9 +2168,10 @@ def ember_mother(m):
     hl, hr = V((.15, -.44, 1.08)), V((-.15, -.44, 1.08))
     arm(m, L, hl, "sallow", "skin", "skin", r=.048, hint=(.5, .4, -1))
     arm(m, R, hr, "sallow", "skin", "skin", r=.048, hint=(-.5, .4, -1))
-    m.lathe([(.04, -.07), (.12, -.03), (.15, .03), (.13, .05)], 8, "rust", X((0, -.46, 1.10)))
-    m.blob((0, -.46, 1.14), (.12, .12, .06), "ember", n=6)
-    cult_flame(m, (0, -.46, 1.14), h=.24, r=.07)
+    with m.carry(hl):
+        m.lathe([(.04, -.07), (.12, -.03), (.15, .03), (.13, .05)], 8, "rust", X((0, -.46, 1.10)))
+        m.blob((0, -.46, 1.14), (.12, .12, .06), "ember", n=6)
+        cult_flame(m, (0, -.46, 1.14), h=.24, r=.07)
     cult_chain(m, (.14, -.19, 1.40), (-.14, -.19, 1.40), sag=.14, n=6, r=.012, mat_="bone")
     for k in range(3):
         m.blob((-.07 + k * .07, -.20, 1.24 + (k % 2) * .03), .03, "bone", n=4)
@@ -2126,14 +2191,16 @@ def fiend_caller(m):
     cult_horns(m, (0, -.03, 1.70), sx_out=.20, up=.40, r=.035)
     hand = V((-.28, -.36, 1.50))
     arm(m, R, hand, "char", "sallow_dark", "bone", r=.05, hint=(-.5, .4, -1))
-    cult_staff(m, (-.28, -.32, .30), (-.28, -.40, 2.15), "bone")
-    m.limb((-.28, -.40, 2.15), (-.16, -.46, 2.34), .03, 0, "bone", n=3)
-    m.limb((-.28, -.40, 2.15), (-.40, -.46, 2.34), .03, 0, "bone", n=3)
-    m.blob((-.28, -.40, 2.12), .06, "ember", n=5)
+    with m.carry(hand):
+        cult_staff(m, (-.28, -.32, .30), (-.28, -.40, 2.15), "bone")
+        m.limb((-.28, -.40, 2.15), (-.16, -.46, 2.34), .03, 0, "bone", n=3)
+        m.limb((-.28, -.40, 2.15), (-.40, -.46, 2.34), .03, 0, "bone", n=3)
+        m.blob((-.28, -.40, 2.12), .06, "ember", n=5)
     hl = V((.34, -.36, 1.22))
     arm(m, L, hl, "char", "sallow_dark", "bone", r=.05, hint=(.5, .4, -1))
-    cult_chain(m, hl, (.46, -.55, .03), sag=.10, n=6, r=.012)  # a leash trailing to the circle
-    m.blob((.46, -.55, .05), (.05, .05, .04), "rust", n=4)
+    with m.carry(hl):
+        cult_chain(m, hl, (.46, -.55, .03), sag=.10, n=6, r=.012)  # a leash trailing to the circle
+        m.blob((.46, -.55, .05), (.05, .05, .04), "rust", n=4)
 
 
 @unit("horror_binder", "Horror-Binder", "enemy")
@@ -2535,9 +2602,10 @@ def gorehorn(m):
     hand = barm(m, R, (-.30, -.58, 1.12), lean=.26, r=.08)
     barm(m, L, (.26, -.56, 1.16), lean=.26, r=.08, hint=(0, .3, -1))
     d = V((0, -.30, 1))  # a short two-handed axe with a bone blade
-    m.limb(V(hand) - d * .30, V(hand) + d * .50, .026, .026, "wood", n=5)
-    m.plate([(0, .06), (.04, .14), (.24, .17), (.28, .04), (.26, -.12), (.04, -.10), (0, -.04)], .03, "bone",
-            X(V(hand) + d * .46) @ Matrix.Rotation(rad(-15), 4, "X"))
+    with m.carry(hand):
+        m.limb(V(hand) - d * .30, V(hand) + d * .50, .026, .026, "wood", n=5)
+        m.plate([(0, .06), (.04, .14), (.24, .17), (.28, .04), (.26, -.12), (.04, -.10), (0, -.04)], .03, "bone",
+                X(V(hand) + d * .46) @ Matrix.Rotation(rad(-15), 4, "X"))
 
 
 @unit("bramblehide", "Bramblehide", "enemy")
@@ -2598,10 +2666,11 @@ def horn_caller(m):
     m.limb((0, -.11, 1.50), (0, -.13, 1.34), .04, 0, "pelt", n=4)  # goat beard
     # the horn: mouthpiece at the lips, rising forward to a flared bell
     mp, mid, bell = V((0, -.20, 1.56)), V((.04, -.60, 1.72)), V((.10, -1.05, 2.10))
-    m.limb(mp, mid, .022, .045, "horn", n=6)
-    m.limb(mid, bell - V((0, .08, .12)), .045, .075, "horn", n=6)
-    m.limb(bell - V((0, .08, .12)), bell + V((.01, -.09, .10)), .075, .19, "bone", n=6)  # flared bell
-    m.plate([(0, .05), (-.12, .10), (-.34, .05), (-.40, -.08), (-.22, -.10), (0, -.06)], .02, "team", X(mid + V((0, .02, -.04)), (0, 0, 0)) @ RZ)
+    with m.carry(V((.12, -.62, 1.66))):
+        m.limb(mp, mid, .022, .045, "horn", n=6)
+        m.limb(mid, bell - V((0, .08, .12)), .045, .075, "horn", n=6)
+        m.limb(bell - V((0, .08, .12)), bell + V((.01, -.09, .10)), .075, .19, "bone", n=6)  # flared bell
+        m.plate([(0, .05), (-.12, .10), (-.34, .05), (-.40, -.08), (-.22, -.10), (0, -.06)], .02, "team", X(mid + V((0, .02, -.04)), (0, 0, 0)) @ RZ)
     barm(m, R, (-.05, -.38, 1.56), r=.05, sleeve="pelt", hint=(0, .3, -1), sw=.24, sz=1.40)
     barm(m, L, (.12, -.62, 1.66), r=.05, sleeve="pelt", hint=(0, .3, -1), sw=.24, sz=1.40)
 
@@ -2839,12 +2908,13 @@ def ash_prophet(m):
     m.box((0, -.15, 1.60), (.10, .02, .03), "ember")
     hand = V((-.27, -.34, 1.18))
     arm(m, R, hand, "ash", "ash", "skin", r=.05, hint=(-.5, .4, -1))
-    cult_staff(m, (-.27, -.30, 0), (-.27, -.38, 2.22))
-    m.limb(V((-.27, -.38, 2.40)) + V((-.20, 0, 0)), V((-.27, -.38, 2.40)) + V((.20, 0, 0)), .02, .02, "char", n=4)  # the ring of ash (a bar seen end-on reads as a ring from above)
-    for a in range(8):
-        t = a * pi / 4
-        m.blob(V((-.27 + .20 * cos(t), -.38, 2.40 + .20 * sin(t))), .035, "ash", n=4)
-    cult_flame(m, (-.27, -.38, 2.34), h=.30, r=.07)
+    with m.carry(hand):
+        cult_staff(m, (-.27, -.30, 0), (-.27, -.38, 2.22))
+        m.limb(V((-.27, -.38, 2.40)) + V((-.20, 0, 0)), V((-.27, -.38, 2.40)) + V((.20, 0, 0)), .02, .02, "char", n=4)  # the ring of ash (a bar seen end-on reads as a ring from above)
+        for a in range(8):
+            t = a * pi / 4
+            m.blob(V((-.27 + .20 * cos(t), -.38, 2.40 + .20 * sin(t))), .035, "ash", n=4)
+        cult_flame(m, (-.27, -.38, 2.34), h=.30, r=.07)
     hl = V((.26, -.44, 1.30))
     arm(m, L, hl, "ash", "ash", "skin", r=.05, hint=(.5, .4, -1))
     cult_chain(m, (.14, -.19, 1.40), (-.14, -.19, 1.40), sag=.12, n=6, r=.012, mat_="bone")
@@ -2868,10 +2938,12 @@ def pyre_marshal(m):
     hr, hl = V((-.30, -.30, 1.18)), V((.28, -.34, 1.22))
     arm(m, R, hr, "sallow", "steel", "skin", r=.06, hint=(-.4, .5, -1))
     arm(m, L, hl, "sallow", "steel", "skin", r=.06, hint=(.4, .5, -1))
-    m.limb(hr - V((0, 0, .08)), hr + V((0, -.05, .62)), .024, .02, "wood", n=4)  # cleaver haft
-    m.plate([(0, .0), (-.03, .32), (.14, .38), (.24, .28), (.20, .0)], .025, "steel", X(hr + V((0, -.03, .32))) @ Matrix.Rotation(-pi / 2, 4, "Z"))
-    m.limb(V((.28, -.20, 0)), V((.28, -.20, 2.15)), .022, .02, "wood", n=4)  # banner pole
-    m.plate([(0, 0), (.38, -.04), (.30, -.22), (.38, -.40), (.0, -.52)], .015, "team", X((.28, -.20, 2.12)) @ Matrix.Rotation(pi / 2, 4, "X") @ Matrix.Rotation(-pi / 2, 4, "Z"))
+    with m.carry(hr):
+        m.limb(hr - V((0, 0, .08)), hr + V((0, -.05, .62)), .024, .02, "wood", n=4)  # cleaver haft
+        m.plate([(0, .0), (-.03, .32), (.14, .38), (.24, .28), (.20, .0)], .025, "steel", X(hr + V((0, -.03, .32))) @ Matrix.Rotation(-pi / 2, 4, "Z"))
+    with m.carry(hl):
+        m.limb(V((.28, -.20, 0)), V((.28, -.20, 2.15)), .022, .02, "wood", n=4)  # banner pole
+        m.plate([(0, 0), (.38, -.04), (.30, -.22), (.38, -.40), (.0, -.52)], .015, "team", X((.28, -.20, 2.12)) @ Matrix.Rotation(pi / 2, 4, "X") @ Matrix.Rotation(-pi / 2, 4, "Z"))
 
 
 @unit("veil_mother", "Veil Mother", "enemy")
@@ -2888,15 +2960,17 @@ def veil_mother(m):
     cult_horns(m, (0, 0, 1.78), sx_out=.12, up=.22, mat_="bone")
     hand = V((-.28, -.32, 1.12))
     arm(m, R, hand, "sallow_dark", "bone", "bone", r=.05, hint=(-.5, .4, -1))
-    cult_staff(m, (-.28, -.28, .30), (-.28, -.34, 2.05))
-    m.blob(V((-.28, -.36, 2.12)), .09, "bone", n=6)
-    m.blob(V((-.28, -.445, 2.12)), (.04, .02, .04), "char", n=5)
-    m.limb(V((-.28, -.34, 1.90)), V((-.28, -.40, 1.72)), .01, .01, "steel", n=3)
-    m.blob(V((-.28, -.40, 1.64)), .07, "ember", n=5)  # a hanging lamp of embers
+    with m.carry(hand):
+        cult_staff(m, (-.28, -.28, .30), (-.28, -.34, 2.05))
+        m.blob(V((-.28, -.36, 2.12)), .09, "bone", n=6)
+        m.blob(V((-.28, -.445, 2.12)), (.04, .02, .04), "char", n=5)
+        m.limb(V((-.28, -.34, 1.90)), V((-.28, -.40, 1.72)), .01, .01, "steel", n=3)
+        m.blob(V((-.28, -.40, 1.64)), .07, "ember", n=5)  # a hanging lamp of embers
     hl = V((.24, -.48, 1.32))
     arm(m, L, hl, "sallow_dark", "bone", "bone", r=.05, hint=(.5, .4, -1))
-    for k in (-1, 0, 1):
-        m.limb(hl, hl + V((k * .04, -.10, .08)), .012, 0, "bone", n=3)
+    with m.carry(hl):
+        for k in (-1, 0, 1):
+            m.limb(hl, hl + V((k * .04, -.10, .08)), .012, 0, "bone", n=3)
 
 
 @unit("cairn_lord", "Cairn Lord", "enemy")
@@ -2922,13 +2996,14 @@ def cairn_lord(m):
     hr, hl = V((-.08, -.30, 1.14)), V((.06, -.30, .98))
     arm(m, R, hr, "rust", "rust", "steel", r=.06, hint=(-.4, .5, -1), l=(.31, .29))
     arm(m, L, hl, "rust", "bone", "steel", r=.06, hint=(.4, .6, -1), l=(.31, .29))
-    g = V((0, -.31, .80))
-    d = V((0, -.12, 1)).normalized()
-    m.limb(g, g + d * .55, .022, .022, "leather", n=4)
-    m.limb(g + d * .55 - V((.15, 0, 0)), g + d * .55 + V((.15, 0, 0)), .02, .02, "rust")
-    b0 = g + d * .58
-    m.limb(b0, b0 + d * 1.20, 1, .8, "rust", wide=(.045, .010))
-    m.limb(b0 + d * 1.20, b0 + d * 1.42, .8, 0, "rust", wide=(.045, .010))
+    with m.carry(hr):
+        g = V((0, -.31, .80))
+        d = V((0, -.12, 1)).normalized()
+        m.limb(g, g + d * .55, .022, .022, "leather", n=4)
+        m.limb(g + d * .55 - V((.15, 0, 0)), g + d * .55 + V((.15, 0, 0)), .02, .02, "rust")
+        b0 = g + d * .58
+        m.limb(b0, b0 + d * 1.20, 1, .8, "rust", wide=(.045, .010))
+        m.limb(b0 + d * 1.20, b0 + d * 1.42, .8, 0, "rust", wide=(.045, .010))
     m.blob((.25, -.20, .93), (.055, .05, .06), "bone", n=5)
 
 
@@ -3048,8 +3123,9 @@ def stone_seer(m):
     barm(m, L, (.30, -.36, 1.12), r=.05, sleeve="hide", hint=(0, .3, -1), sw=.26, sz=1.40)
     hand = barm(m, R, (-.28, -.40, 1.34), r=.05, sleeve="hide", sw=.26, sz=1.40)
     d = V((0, -.30, 1)).normalized()
-    m.limb(V(hand) - d * 1.0, V(hand) + d * .95, .026, .022, "wood", n=5)  # the staff
-    boulder(m, V(hand) + d * 1.06, .14)
+    with m.carry(hand):
+        m.limb(V(hand) - d * 1.0, V(hand) + d * .95, .026, .022, "wood", n=5)  # the staff
+        boulder(m, V(hand) + d * 1.06, .14)
     m.limb((.30, -.12, .98), (.30, -.14, .78), .01, .01, "leather", n=3)
     boulder(m, (.30, -.14, .73), .07)
 
@@ -3068,9 +3144,10 @@ def howl_mother(m):
         m.limb((sx * .10, -.06, 1.68), (sx * .16, -.06, 1.74), .04, .034, "team", n=5)
     hand = barm(m, R, (-.30, -.34, 1.26), lean=.08, r=.078)
     d = V((0, -.3, 1)).normalized()
-    m.limb(V(hand) - d * .26, V(hand) + d * .70, .028, .028, "wood", n=5)  # a heavy bone cleaver
-    m.plate([(0, .10), (.05, .28), (.32, .34), (.40, .06), (.34, -.24), (.05, -.20), (0, -.08)], .03, "bone",
-            X(V(hand) + d * .60) @ Matrix.Rotation(rad(-10), 4, "X"))
+    with m.carry(hand):
+        m.limb(V(hand) - d * .26, V(hand) + d * .70, .028, .028, "wood", n=5)  # a heavy bone cleaver
+        m.plate([(0, .10), (.05, .28), (.32, .34), (.40, .06), (.34, -.24), (.05, -.20), (0, -.08)], .03, "bone",
+                X(V(hand) + d * .60) @ Matrix.Rotation(rad(-10), 4, "X"))
     barm(m, L, (.32, -.28, 1.02), lean=.08, r=.078, hint=(0, .3, -1))
 
 

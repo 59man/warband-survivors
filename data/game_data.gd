@@ -1833,10 +1833,15 @@ const ANIM := {
 		id = 3, rig = "man", length = 0.7, loop = true, stride = 6.5, lean = 12.0,
 		swings = { leg_l = [55.0, 0.0], leg_r = [55.0, 0.5], arm_l = [50.0, 0.5], arm_r = [50.0, 0.0] },
 	},
-	strike = { id = 4, rig = "man", length = 0.5, loop = false, lean = 12.0, swings = { arm_r = [100.0, 0.0], arm_l = [20.0, 0.0] } },
-	thrust = { id = 5, rig = "man", length = 0.5, loop = false, lean = 18.0, swings = { arm_r = [-10.0, 0.0], arm_l = [-10.0, 0.0] } },
-	shoot = { id = 6, rig = "man", length = 0.8, loop = false, swings = { arm_l = [80.0, 0.0, 0.5], arm_r = [-60.0, 0.0, 0.5] } },
-	throw = { id = 7, rig = "man", length = 0.6, loop = false, lean = 10.0, swings = { arm_r = [-100.0, 0.0, 0.5] } }, # the slinger's arm starts raised: forward-down is the negative way
+	# Blows (owner 2026-12-22: the weapon must visibly move from the battle camera, 10 to 25 m up). A slide moves the whole arm and
+	# its weapon forward (the shoulder stays), so a spear thrust really pushes the point out; a chop raises the arm high and brings it
+	# down again, the body leans into it.
+	strike = { id = 4, rig = "man", length = 0.4, loop = false, lean = 14.0, swings = { arm_r = [130.0, 0.0, 0.5, 0.15], arm_l = [30.0, 0.0, 0.5] } },
+	thrust = { id = 5, rig = "man", length = 0.5, loop = false, lean = 18.0, swings = { arm_r = [14.0, 0.0, 0.5, 0.55], arm_l = [14.0, 0.0, 0.5, 0.3] } },
+	# Shoot starts when the missile leaves (UnitRenderer clip start): the bow arm lifts and the draw arm is pulled back (angle and slide
+	# both negative = backward) and comes home.
+	shoot = { id = 6, rig = "man", length = 0.8, loop = false, swings = { arm_l = [65.0, 0.0, 0.5], arm_r = [-75.0, 0.0, 0.5, -0.25] } },
+	throw = { id = 7, rig = "man", length = 0.6, loop = false, lean = 12.0, swings = { arm_r = [-150.0, 0.0, 0.5] } }, # the slinger's arm starts raised: forward-down is the negative way
 	cast = { id = 8, rig = "man", length = 1.0, loop = false, lean = -5.0, swings = { arm_l = [150.0, 0.0, 0.5], arm_r = [150.0, 0.0, 0.5] } },
 	flinch = { id = 9, rig = "man", length = 0.3, loop = false, lean = -14.0, swings = { arm_l = [25.0, 0.0, 0.5], arm_r = [25.0, 0.0, 0.5] } },
 	climb = {
@@ -1858,10 +1863,10 @@ const ANIM := {
 		id = 14, rig = "mount", length = 0.55, loop = true, stride = 8.0, lean = 5.0, bob = [0.08, 1.0, 0.25],
 		swings = { mount_fl = [48.0, 0.0], mount_fr = [48.0, 0.04], mount_bl = [48.0, 0.35], mount_br = [48.0, 0.39], neck = [9.0, 0.1], arm_r = [5.0, 0.5] },
 	},
-	rider_strike = { id = 15, rig = "rider", length = 0.5, loop = false, lean = 6.0, swings = { arm_r = [100.0, 0.0], arm_l = [15.0, 0.0], neck = [8.0, 0.0, 0.5] } },
-	rider_thrust = { id = 16, rig = "rider", length = 0.5, loop = false, lean = 10.0, swings = { arm_r = [-10.0, 0.0], arm_l = [-10.0, 0.0], neck = [8.0, 0.0, 0.5] } },
-	rider_shoot = { id = 17, rig = "rider", length = 0.8, loop = false, swings = { arm_l = [80.0, 0.0, 0.5], arm_r = [-60.0, 0.0, 0.5] } },
-	rider_throw = { id = 18, rig = "rider", length = 0.6, loop = false, lean = 5.0, swings = { arm_r = [-100.0, 0.0, 0.5] } },
+	rider_strike = { id = 15, rig = "rider", length = 0.4, loop = false, lean = 6.0, swings = { arm_r = [130.0, 0.0, 0.5, 0.15], arm_l = [20.0, 0.0, 0.5], neck = [8.0, 0.0, 0.5] } },
+	rider_thrust = { id = 16, rig = "rider", length = 0.5, loop = false, lean = 10.0, swings = { arm_r = [14.0, 0.0, 0.5, 0.6], arm_l = [14.0, 0.0, 0.5, 0.3], neck = [8.0, 0.0, 0.5] } },
+	rider_shoot = { id = 17, rig = "rider", length = 0.8, loop = false, swings = { arm_l = [65.0, 0.0, 0.5], arm_r = [-75.0, 0.0, 0.5, -0.25] } },
+	rider_throw = { id = 18, rig = "rider", length = 0.6, loop = false, lean = 5.0, swings = { arm_r = [-130.0, 0.0, 1.0] } }, # wind-up back, then forward
 	rider_flinch = { id = 19, rig = "rider", length = 0.3, loop = false, lean = -8.0, swings = { arm_l = [20.0, 0.0, 0.5], arm_r = [20.0, 0.0, 0.5], neck = [-6.0, 0.0, 0.5] } },
 	beast_strike = { id = 20, rig = "beast", length = 0.6, loop = false, lean = 10.0, swings = { neck = [12.0, 0.0, 0.5], mount_fl = [35.0, 0.0, 0.5], mount_fr = [35.0, 0.0, 0.5] } },
 	beast_flinch = { id = 21, rig = "beast", length = 0.3, loop = false, lean = -10.0, swings = { neck = [-8.0, 0.0, 0.5] } },
@@ -2003,8 +2008,9 @@ static var DEFAULT_POSTS := _by_class("post")
 ## structures too, has TROOP_HP_SCALE x its `hp` and deals TROOP_DMG_SCALE x its `dmg` and `melee_dmg` in battle, and a
 ## siege gate is tougher too (GATE_HP_SCALE), so everything in a battle happens about BATTLE_PACE times slower. The owner chose health with less damage over health
 ## alone. Read through hp_of and dmg_of, in battle and calculated. Phase 6 (owner 2026-11-22: 20 to 40 % shorter): 9 -> 8.5,
-## with the rout spread and loss_scale 0.95 an even mirror is 209 -> 134 s (seeds 1 to 10).
-const TROOP_HP_SCALE := 8.5
+## with the rout spread and loss_scale 0.95 an even mirror is 209 -> 134 s (seeds 1 to 10). Owner 2026-12-22: every unit
+## 25 % less health for a little faster battles: 8.5 -> 6.375 (morale rates follow through BATTLE_PACE).
+const TROOP_HP_SCALE := 6.375
 const TROOP_DMG_SCALE := 0.2
 ## Troops kill each other BATTLE_PACE times slower than before the pace change; morale's in-combat losses and rates (flank_hit,
 ## rear_hit, outnumber_rate, hero_aura_rate, crumble_rate) are divided
@@ -3110,6 +3116,82 @@ static func effect_sum(keys: Array, field: String, table := EFFECTS) -> float:
 		m += table[k].get(field, 0.0)
 	return m
 const AI_CLASS_DPS := { "inf": 1.0, "rng": 20.0, "cav": 0.5, "mage": 1.0, "siege": 1.0 } # (phase 7 Ruling 17: a mage counts its spell's ai_dps, a sapper as infantry, an engine not at all: SideAI.power skips it) a troop's damage per second counts this much by class in the computer's odds (the weights Tasks 7 to 9 were tuned with, rng doubled in phase 4 Task 3 because bows fire half as fast: a bow counts what it did; auto-resolve's own field weights, CampaignData.AUTO_FIELD_CLASS_DPS, are fitted to fought battles and moved in Task 11)
+## Weather (phase 10 Part 3, light: owner 2026-12-22). A battle's weather is a block of multipliers, read the same way for every
+## kind (BattleSim.apply_weather at spawn, AutoResolve, SideAI's stall time, the campaign's map costs and sight): reach_mult x a
+## shooter's reach (towers and mages too), reach_cap (0 = none) the most a shooter reaches in metres (engines keep theirs),
+## ranged_dmg_mult x a shooter's damage, harm_mult x the power of a damaging (area) spell, mount_speed_mult x a rider's speed,
+## engine_speed_mult x an engine's speed, impact_mult x charge impact, ai_stall_mult x the time the computer waits (AI_STALL),
+## map_cost_mult x a campaign move's cost, sight cells added to an army's sight (negative = less). desc is the help page's words.
+## look is what the battle view draws (WeatherFx; a key left out changes nothing, clear has none): fog_density / fog_colour (depth fog),
+## sky_tint (the sky and its ambient light), light_mult x the sun and ambient energy, rain (drops per second, 0 = none), lightning
+## (a flash every 8 to 20 s with thunder after it), loops (the sound clips under the battle, BattleAudio).
+const WEATHER := {
+	"clear": {
+		name = "Clear",
+		desc = "no effect.",
+		reach_mult = 1.0,
+		reach_cap = 0.0,
+		ranged_dmg_mult = 1.0,
+		harm_mult = 1.0,
+		mount_speed_mult = 1.0,
+		engine_speed_mult = 1.0,
+		impact_mult = 1.0,
+		ai_stall_mult = 1.0,
+		map_cost_mult = 1.0,
+		sight = 0,
+		look = { },
+	},
+	"rain": {
+		name = "Rain",
+		desc = "wet strings and slick arrows: shooters reach 12 % less and hit 12 % softer, fire spells burn 15 % weaker. On the map a march costs 10 % more.",
+		reach_mult = 0.88,
+		reach_cap = 0.0,
+		ranged_dmg_mult = 0.88,
+		harm_mult = 0.85,
+		mount_speed_mult = 1.0,
+		engine_speed_mult = 1.0,
+		impact_mult = 1.0,
+		ai_stall_mult = 1.0,
+		map_cost_mult = 1.1,
+		sight = 0,
+		look = { fog_density = 0.006, fog_colour = Color("#6a727c"), sky_tint = Color("#5c646e"), light_mult = 0.8, rain = 2400, lightning = false, loops = ["rain_loop"] },
+	},
+	"fog": {
+		name = "Fog",
+		desc = "nobody sees far: shooters and towers reach 55 m at most (engines keep their reach), and a waiting computer side waits 25 % longer. On the map armies see one cell less.",
+		reach_mult = 1.0,
+		reach_cap = 55.0,
+		ranged_dmg_mult = 1.0,
+		harm_mult = 1.0,
+		mount_speed_mult = 1.0,
+		engine_speed_mult = 1.0,
+		impact_mult = 1.0,
+		ai_stall_mult = 1.25,
+		map_cost_mult = 1.0,
+		sight = -1,
+		look = { fog_density = 0.014, fog_colour = Color("#aab1b5"), sky_tint = Color("#a4abaf"), light_mult = 0.9, rain = 0, lightning = false, loops = [] },
+	},
+	"storm": {
+		name = "Storm",
+		desc = "rain's effects, and heavy mud: riders and engines move 15 % slower and a charge hits 15 % softer. On the map a march costs 30 % more.",
+		reach_mult = 0.88,
+		reach_cap = 0.0,
+		ranged_dmg_mult = 0.88,
+		harm_mult = 0.85,
+		mount_speed_mult = 0.85,
+		engine_speed_mult = 0.85,
+		impact_mult = 0.85,
+		ai_stall_mult = 1.0,
+		map_cost_mult = 1.3,
+		sight = 0,
+		look = { fog_density = 0.01, fog_colour = Color("#454c55"), sky_tint = Color("#373e47"), light_mult = 0.6, rain = 4800, lightning = true, loops = ["wind_loop", "rain_loop"] },
+	},
+}
+## The weather block of `kind` (clear for an unknown or empty one).
+static func weather(kind: String) -> Dictionary:
+	return WEATHER.get(kind, WEATHER.clear)
+
+
 const AI_THINK_EVERY := 1.0 # seconds of sim time between a computer side's decisions
 ## The computer's field plan (phase 3, SideAI._field): it forms a line, shoots first and holds good ground. odds = its power over
 ## its foes' (SideAI.odds, Lanchester with AI_CLASS_DPS).

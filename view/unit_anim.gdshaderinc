@@ -20,6 +20,23 @@ void turn_x(inout vec3 p, inout vec3 n, float py, float pz, float a) {
 	n.yz = vec2(n.y * c - n.z * s, n.y * s + n.z * c);
 }
 
+// Flames (UV.y > 0.5 marks a flame vertex: UV.y = 1 + the height of the flame's base in the model, tools/blender/units.py
+// Model.flame): they flicker whatever clip plays (even none): the tip stretches and sways about the base, by real time
+// and a seed per instance (its place on the ground), so a regiment's torches do not beat together. Applied before
+// unit_anim, so a flame on a pole still follows the arm. Returns 1 for a flame vertex (the fragment makes it glow).
+float flame_flicker(inout vec3 p, float flag, float seed) {
+	if (flag < 0.5) {
+		return 0.0;
+	}
+	float k = max(p.y - (flag - 1.0), 0.0); // height above the base
+	float tt = TIME * 9.0 + seed;
+	float lick = sin(tt) * 0.5 + sin(tt * 1.7 + 1.3) * 0.3 + sin(tt * 2.9 + 0.4) * 0.2;
+	p.y += k * 0.35 * lick;
+	p.x += k * 0.40 * sin(tt * 0.8 + 2.0);
+	p.z += k * 0.40 * sin(tt * 1.1);
+	return 1.0;
+}
+
 void unit_anim(inout vec3 p, inout vec3 n, vec2 part_tag, vec2 pivot, float clip, float t) {
 	int id = int(clip + 0.5);
 	if (id <= 0) {

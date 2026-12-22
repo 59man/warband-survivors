@@ -90,6 +90,7 @@ func _init() -> void:
 ## that stands in a band.
 static func rows(key: String, side: int, sim: BattleSim, selected := -1, hp := -1.0) -> Array:
 	var u := SimUnit.from_data(key, side, Vector2.ZERO, 0)
+	sim.apply_weather(u) # the troop as it fights in this battle's weather
 	var smithy: int = sim.sides[side].smithy if not u.structure and side < sim.sides.size() else 0
 	var alive := 0
 	var total := 0

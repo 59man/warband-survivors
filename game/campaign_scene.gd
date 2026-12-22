@@ -47,6 +47,8 @@ var _flow_panel: PanelContainer
 var _flow_body: Label
 var _flow_ground: HBoxContainer # the ground icon and its name, field battles only
 var _ground_icon: GroundIcon
+var _flow_weather: HBoxContainer # the battle's weather: glyph, name and its desc (phase 10 Part 3)
+var _weather_icon: Ink.Symbol
 var _flow_sides: VBoxContainer # per side a heading and a flow of UnitCards; the balance bar sits between them
 var _side_heads: Array[Label] = []
 var _side_swatches: Array[ColorRect] = []
@@ -373,6 +375,12 @@ func _show_battle_panel() -> void:
 		_ground_icon.queue_redraw()
 		(_flow_ground.get_child(1) as Label).text = "Ground: " + CampaignData.GROUND[info.ground].name
 		_flow_ground.visible = true
+	var w := GameData.weather(current.pending_weather())
+	_weather_icon.kind = current.pending_weather()
+	_weather_icon.queue_redraw()
+	(_flow_weather.get_child(1) as Label).text = "Weather: " + w.name
+	_flow_weather.tooltip_text = w.desc
+	_flow_weather.visible = true
 	var o := current.odds() # the person's side over the other
 	var mine_share := 1.0 if is_inf(o) else o / (1.0 + o)
 	var left := mine_share if info.mine == info.factions[0] else 1.0 - mine_share
@@ -485,6 +493,8 @@ func flow_text() -> String:
 			t += "\n" + h.text
 	if _flow_ground.visible:
 		t += "\n" + (_flow_ground.get_child(1) as Label).text
+	if _flow_weather.visible:
+		t += "\n" + (_flow_weather.get_child(1) as Label).text
 	return t
 
 
@@ -695,6 +705,13 @@ func _build_flow() -> void:
 	_ground_icon = GroundIcon.new()
 	_flow_ground.add_child(_ground_icon)
 	UiTheme.label(_flow_ground, "")
+	_flow_weather = HBoxContainer.new()
+	_flow_weather.add_theme_constant_override("separation", 10)
+	_flow_weather.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(_flow_weather)
+	_weather_icon = Ink.Symbol.new("clear", Ink.INK, 30.0)
+	_flow_weather.add_child(_weather_icon)
+	UiTheme.label(_flow_weather, "")
 	_flow_body = UiTheme.label(box, "")
 	_flow_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_flow_body.custom_minimum_size.x = 720
@@ -771,6 +788,7 @@ func _show_flow(
 	_flow_title.add_theme_color_override(&"font_color", ink)
 	_flow_sides.visible = false
 	_flow_ground.visible = false
+	_flow_weather.visible = false
 	_balance_row.visible = false
 	flow_a.text = a_text
 	flow_x.text = x_text
@@ -1017,13 +1035,31 @@ func _converts_shots(prefix: String) -> void:
 	_close_city()
 
 
+## A prop for the picture only (`--weather`): mid autumn, the regions cycling rain, fog, storm and clear, the forecast one step on.
+func _weather_prop() -> void:
+	current.state.turn = 2 * CampaignData.TURNS_PER_SEASON + 3
+	var n := current.grid.regions(CampaignData.WEATHER_REGION)
+	var now: Array[String] = []
+	var next := []
+	for i in n.x * n.y:
+		now.append(["rain", "fog", "storm", "clear"][i % 4])
+		next.append(["fog", "storm", "clear", "rain"][i % 4])
+	current.state.weather = { now = now, next = next }
+	current.grid.set_weather(CampaignData.WEATHER_REGION, now)
+
+
 func _shots(prefix: String) -> void:
 	DirAccess.make_dir_recursive_absolute(prefix.get_base_dir())
 	var nodes: int = current.map().nodes.size()
 	# A prop for the picture only: a Dead army on a far place, to see a rough-strength marker.
 	current.add_army(1, clampi(12, 0, nodes - 1), { swarm = 663 })
+	if "--weather" in OS.get_cmdline_user_args():
+		_weather_prop()
 	map.refresh()
 	await _shot(prefix + "_map.png")
+	if "--weather" in OS.get_cmdline_user_args():
+		map._show_weather_tip(Vector2(640.0, 330.0)) # the plate the mouse's rest on the land brings up
+		await _shot(prefix + "_weather_tip.png")
 	await map.scroll_panel_to_end() # the bottom of an own city's list: its buildings
 	await _shot(prefix + "_map_bottom.png")
 	await map.scroll_panel_to_end(false)

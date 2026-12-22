@@ -601,7 +601,11 @@ func top_info() -> Dictionary:
 	var d := {
 		names = names, counts = counts, time = "t %s" % _clock(sim.time), captain = "", cry = -1.0,
 		selected = _battle.selection.size(), mode = "", fps = Engine.get_frames_per_second(), siege = siege_text(),
+		weather = "", weather_desc = "",
 	}
+	if sim.weather_key != "clear": # the weather's name and, as its tooltip, what it does
+		d.weather = sim.weather.name
+		d.weather_desc = "%s: %s" % [sim.weather.name, sim.weather.desc]
 	var h := _battle.human
 	if h < 0:
 		d.mode = "Watching"
@@ -1010,6 +1014,10 @@ static func _terrain_help() -> String:
 	var t := "TERRAIN   works the same for every side\n"
 	for k: String in GameData.TERRAIN:
 		t += "%s: %s\n" % [GameData.TERRAIN[k].name, GameData.TERRAIN[k].desc]
+	t += "WEATHER   a battle's weather is the same for every side\n"
+	for k: String in GameData.WEATHER:
+		if k != "clear":
+			t += _wrap("%s: %s" % [GameData.WEATHER[k].name, GameData.WEATHER[k].desc], 110)
 	return t.strip_edges()
 
 

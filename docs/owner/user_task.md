@@ -14,6 +14,19 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
+## 41. Play the weather (phase 10 Part 3, 2026-12-22)
+
+- [ ] Played
+
+Quick battle: the builder's "Weather" button (Clear, Rain, Fog, Storm); fight once in rain and once in fog. Rain:
+shooters -12 % reach and damage, fire spells -15 %; fog: shooting only to 55 m; storm: rain plus riders and engines
+-15 % speed and charge. Light on purpose (your answer). Campaign: seasons of 6 turns (summer clear, autumn rain and
+storm, winter storm, spring fog), weather by region with tomorrow's forecast (hover the map), rain and storm make
+marching cost more; play past a season change. Siege engines ignore rain and fog (storm still slows them): say if
+they should not. Listen to the rain, wind and thunder. Say if any weather is too strong, too weak or too frequent.
+
+**Your comments:**
+
 ## 40. Look at the animation (phase 10 Part 2, 2026-12-22)
 
 - [ ] Played

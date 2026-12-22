@@ -247,3 +247,18 @@ func test_text_is_18_or_more() -> void:
 			seen += 1
 			T.ok(n.get_theme_font_size(&"font_size") >= 18, "font size of '%s'" % n.get("text"))
 	T.ok(seen > 4, "the cards' counts and the headings were checked")
+
+
+## Phase 10 Part 3 Task 4: the pre-battle panel names the weather of the battle's region, with its glyph.
+func test_the_panel_names_the_battle_weather() -> void:
+	var c := _field()
+	var n := c.grid.regions(CampaignData.WEATHER_REGION)
+	var kinds: Array[String] = []
+	kinds.resize(n.x * n.y)
+	kinds.fill("storm")
+	c.grid.set_weather(CampaignData.WEATHER_REGION, kinds)
+	var s := _scene(c)
+	T.ok(s.flow_text().contains("Weather: " + GameData.weather("storm").name), "the panel names the storm: " + s.flow_text())
+	T.eq(s._weather_icon.kind, "storm", "with the storm glyph")
+	T.ok(InkIcons.has("storm"), "an icon InkIcons draws")
+	T.eq(s._flow_weather.tooltip_text, GameData.weather("storm").desc, "and the weather's desc as its tooltip")

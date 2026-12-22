@@ -45,6 +45,7 @@ const WHEEL_STEP := 1.18 # one wheel notch's zoom factor
 const OWN_WALK_SECS := 0.8 # a person's army walks its turn-length in this long
 const FOE_WALK_SECS := 0.4 # a computer's army inside the viewer's sight
 const TOP_H := 52.0 # height of the iron top bar
+const SEASON_GLYPH := { spring = "plain", summer = "clear", autumn = "forest", winter = "fog" } # the ink glyph beside the season in the top bar
 const BOTTOM_H := 190.0 # height of the bottom panels
 const MINIMAP := 190.0 # diameter of the round minimap
 const END_TURN := 92.0 # diameter of the round End turn button, over the minimap's bottom right corner
@@ -97,6 +98,9 @@ var _walk_secs := 0.0
 var _bar_flag: Ink.Symbol
 var _bar_faction: Label
 var _bar_turn: Label
+var _bar_season: Label # "Autumn 3/6" (phase 10 Part 3)
+var _bar_season_glyph: Ink.Symbol
+var _weather_tip: PanelContainer # the weather under the mouse: glyph, now, glyph, next
 var _bar_gold: Label # the gold number label, from stat_slot
 var _bar_income: Label # the income line beside the gold slot
 var _stat_slot: Dictionary = { } # resource key to its slot Panel
@@ -170,6 +174,9 @@ func refresh() -> void:
 	_bar_flag.colour = colour
 	_bar_flag.queue_redraw()
 	_bar_turn.text = "Turn %d" % c.state.turn
+	_bar_season.text = season_text()
+	_bar_season_glyph.kind = SEASON_GLYPH.get(c.season(), "clear")
+	_bar_season_glyph.queue_redraw()
 	# the stat slots: gold always, then each economy store that is on
 	var cur := c.state.current
 	var econ := CampaignData.economy(c.faction_kind(cur))
@@ -365,9 +372,26 @@ func skip_playback() -> void:
 	_finish_play()
 
 
+## The season and the turn in it ("Autumn 3/6"): CampaignData.SEASONS and TURNS_PER_SEASON.
+func season_text() -> String:
+	return "%s %d/%d" % [c.season().capitalize(), (c.state.turn - 1) % CampaignData.TURNS_PER_SEASON + 1, CampaignData.TURNS_PER_SEASON]
+
+
+## The weather on `cell` as one line: "Rain now (march x1.1), Storm next turn". An effect shows only where it is not 1.
+func weather_text(cell: Vector2i) -> String:
+	var now := GameData.weather(c.weather_at(cell))
+	var next := GameData.weather(c.forecast_at(cell))
+	var fx: Array[String] = []
+	if not is_equal_approx(float(now.map_cost_mult), 1.0):
+		fx.append("march x%s" % str(snappedf(now.map_cost_mult, 0.01)))
+	if int(now.sight) != 0:
+		fx.append("sight %d" % int(now.sight))
+	return "%s now%s, %s next turn" % [now.name, " (%s)" % ", ".join(fx) if not fx.is_empty() else "", next.name]
+
+
 ## The top bar as a single line of text: faction, turn, gold, each resource and the income (used by tests and older screens).
 func bar_text() -> String:
-	var parts: Array[String] = [_bar_faction.text, _bar_turn.text, _bar_gold.text]
+	var parts: Array[String] = [_bar_faction.text, _bar_turn.text, _bar_season.text, _bar_gold.text]
 	if _bar_income != null:
 		parts.append(_bar_income.text)
 	for key: String in RESOURCES:
@@ -386,6 +410,8 @@ func say(text: String) -> void:
 ## Stops the map taking input (a menu or panel is on top). Unlocking puts the focus back on the map.
 func lock(on: bool) -> void:
 	_locked = on
+	if on and _weather_tip != null:
+		_weather_tip.visible = false
 	if not on and _container != null and is_inside_tree():
 		_container.grab_focus()
 
@@ -661,6 +687,9 @@ func _build() -> void:
 	_bar_spacer(row)
 	row.add_child(Ink.Symbol.new("hourglass", UiTheme.TEXT, 26.0))
 	_bar_turn = UiTheme.label(row, "", 22, UiTheme.TEXT)
+	_bar_season_glyph = Ink.Symbol.new("plain", UiTheme.TEXT, 26.0)
+	row.add_child(_bar_season_glyph)
+	_bar_season = UiTheme.label(row, "", 22, UiTheme.TEXT)
 	# the stat slots: gold always, then each economy store that is on
 	_build_stat_slots(row)
 	_bar_spacer(row)
@@ -819,6 +848,22 @@ func _build_bottom_panels() -> void:
 	_msg.add_theme_color_override("font_outline_color", Color.BLACK)
 	_msg.add_theme_constant_override("outline_size", 6)
 	_msg.visible = false
+	# the weather under the mouse, a small plate under the top bar (phase 10 Part 3)
+	_weather_tip = PanelContainer.new()
+	_weather_tip.name = "WeatherTip"
+	_weather_tip.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_weather_tip.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_weather_tip.offset_top = TOP_H + 8.0
+	_weather_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_weather_tip.visible = false
+	_weather_tip.add_theme_stylebox_override("panel", UiTheme.box(Color(UiTheme.PANEL, 0.85), UiTheme.DIM, 1))
+	var tip_row := HBoxContainer.new()
+	tip_row.add_theme_constant_override("separation", 8)
+	_weather_tip.add_child(tip_row)
+	tip_row.add_child(Ink.Symbol.new("clear", UiTheme.TEXT, 24.0))
+	UiTheme.label(tip_row, "", 18, UiTheme.TEXT)
+	tip_row.add_child(Ink.Symbol.new("clear", UiTheme.TEXT, 24.0))
+	add_child(_weather_tip)
 	# minimap: bottom right
 	_minimap = Minimap.new()
 	_minimap.name = "Minimap"
@@ -1025,6 +1070,7 @@ func _refresh_view() -> void:
 				camp = bool(a.get("camp", { }).get("encamped", false)), # an encamped horde shows its camp (phase 8 Part 3)
 			}
 		)
+	_view.set_weather(CampaignData.WEATHER_REGION, c.state.weather.get("now", []))
 	_view.set_armies(armies)
 	var camps: Array[Dictionary] = []
 	for i in c.state.camps.size():
@@ -1225,7 +1271,7 @@ func _gui_input(e: InputEvent) -> void:
 			_dragged = true
 		_pan(e.relative)
 		accept_event()
-	elif e is InputEventMouseMotion and selected >= 0:
+	elif e is InputEventMouseMotion:
 		_hover_local = e.position - Vector2(0.0, TOP_H)
 		_hover_timer.start() # the path shows once the mouse has been still for HOVER_WAIT
 
@@ -1307,6 +1353,7 @@ func hover_action(local: Vector2, picked := { }) -> String:
 func hover_at(local: Vector2) -> void:
 	if c == null or _view == null:
 		return
+	_show_weather_tip(local)
 	if selected < 0 or _playing:
 		_set_hint_city(-1)
 		return
@@ -1321,6 +1368,20 @@ func hover_at(local: Vector2) -> void:
 	else:
 		_clear_plan()
 		_hover_cell = cell
+
+
+## The weather of the cell under `local` in the small plate under the top bar; hidden over no land.
+func _show_weather_tip(local: Vector2) -> void:
+	var cell: Vector2i = _view.pick(local, _pick_order()).cell
+	_weather_tip.visible = cell != NO_CELL
+	if cell == NO_CELL:
+		return
+	var row := _weather_tip.get_child(0)
+	row.get_child(0).kind = c.weather_at(cell)
+	row.get_child(1).text = weather_text(cell)
+	row.get_child(2).kind = c.forecast_at(cell)
+	for k in [0, 2]:
+		row.get_child(k).queue_redraw()
 
 
 ## Plans the selected army's march to `cell` and draws it (nothing is drawn when there is no plan).

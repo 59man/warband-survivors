@@ -22,6 +22,7 @@ var sides: Array[Dictionary] = [
 ]
 var budget := CampaignData.QUICK_BUDGET_DEFAULT # gold each
 var ground := "plain"
+var weather := "clear" # a GameData.WEATHER key (quick battles only; a campaign battle takes the map's)
 var wall := 0 # wall level of the town (a siege only; 0 = none), its tower level and the ladders brought
 var towers := 0
 var ladders := 0
@@ -34,6 +35,7 @@ var _wall_l: Label
 var _towers_l: Label
 var _ladders_l: Label
 var _ground_b: Button
+var _weather_b: Button
 var _budget_b: Button
 var _seed_b: Button
 var _msg: Label
@@ -248,6 +250,13 @@ func set_budget(gold: int) -> void:
 	_refresh()
 
 
+## The weather row: the next GameData.WEATHER key in order (Clear, Rain, Fog, Storm).
+func next_weather() -> void:
+	var keys: Array = GameData.WEATHER.keys()
+	weather = keys[(keys.find(weather) + 1) % keys.size()]
+	_refresh()
+
+
 func set_ground(g: String) -> void:
 	ground = g
 	_siege_defaults()
@@ -309,7 +318,7 @@ func step_ladders(d: int) -> String:
 
 
 func make_setup(seed: int) -> BattleSetup:
-	return Presets.built(sides, ground, { wall = wall, towers = towers, ladders = ladders }, seed)
+	return Presets.built(sides, ground, { wall = wall, towers = towers, ladders = ladders }, seed, weather)
 
 
 # ---- the screen ----
@@ -345,6 +354,8 @@ func build_ui() -> void:
 	col.add_child(bottom)
 	_ground_b = UiTheme.button(bottom, "", Vector2(250, 48))
 	_ground_b.pressed.connect(func() -> void: set_ground(GROUNDS[(GROUNDS.find(ground) + 1) % GROUNDS.size()]))
+	_weather_b = UiTheme.button(bottom, "", Vector2(200, 48))
+	_weather_b.pressed.connect(next_weather)
 	_budget_b = UiTheme.button(bottom, "", Vector2(250, 48))
 	_budget_b.pressed.connect(_next_budget)
 	_seed_b = UiTheme.button(bottom, "", Vector2(250, 48))
@@ -580,6 +591,8 @@ func _refresh() -> void:
 		_towers_l.text = "Towers: %d" % wall_cap[towers]
 		_ladders_l.text = "Ladders: %d (%d g each)" % [ladders, CampaignData.QUICK_LADDER_PRICE]
 	_ground_b.text = "Ground: " + ("Siege of a town" if siege else CampaignData.GROUND[ground].name)
+	_weather_b.text = "Weather: " + GameData.weather(weather).name
+	_weather_b.tooltip_text = GameData.weather(weather).desc
 	_budget_b.text = "Gold each: %d" % budget
 	_seed_b.text = "New map (seed %d)" % seed_value
 
@@ -604,11 +617,16 @@ func start_problem() -> String:
 	return ""
 
 
+## Keeps the choices in `last`, so the builder opens with them again after the battle.
+func remember() -> void:
+	last = { sides = sides.duplicate(true), budget = budget, ground = ground, weather = weather, wall = wall, towers = towers, ladders = ladders }
+
+
 func _start() -> void:
 	var why := start_problem()
 	if why != "":
 		_say(why)
 		return
-	last = { sides = sides.duplicate(true), budget = budget, ground = ground, wall = wall, towers = towers, ladders = ladders }
+	remember()
 	Battle.pending = make_setup(seed_value)
 	get_tree().change_scene_to_file(BATTLE_SCENE)

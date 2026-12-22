@@ -71,7 +71,7 @@ func test_values_are_what_applies_in_battle() -> void:
 	var sim := _sim()
 	var d: Dictionary = GameData.UNITS.spearman
 	var rows := UnitStats.rows("spearman", 0, sim)
-	T.eq(_row(rows, "Health"), str(int(GameData.hp_of(d))), "health is the battle one, scaled")
+	T.eq(_row(rows, "Health"), str(roundi(GameData.hp_of(d))), "health is the battle one, scaled")
 	T.eq(_row(rows, "Melee"), String.num(GameData.dmg_of(d), 1), "damage per hit is the battle one, scaled")
 	T.ok(not _labels(rows).has("Ranged"), "a melee unit has no ranged row")
 	T.eq(_row(rows, "Pierce"), "0", "no armour piercing")
@@ -148,7 +148,7 @@ func test_a_crumbling_unit_says_so() -> void:
 func test_hero_rows() -> void:
 	var rows := UnitStats.rows("hero", 0, _sim())
 	var d: Dictionary = GameData.UNITS.hero
-	T.eq(_row(rows, "Health"), str(int(GameData.hp_of(d))), "hero health")
+	T.eq(_row(rows, "Health"), str(roundi(GameData.hp_of(d))), "hero health")
 	T.eq(_row(rows, "Class"), "Captain", "hero class")
 	T.ok(not _labels(rows).has("Morale"), "the Captain never breaks, no morale row")
 	T.ok(not _labels(rows).has("Alive / start"), "no men row for one man")

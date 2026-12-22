@@ -626,7 +626,7 @@ static func _stance(
 ) -> String:
 	if plan.stance == "charge":
 		return "charge"
-	if _broken(sim, side) or melee == 0 or sim.stalled(GameData.AI_STALL, side):
+	if _broken(sim, side) or melee == 0 or sim.stalled(GameData.AI_STALL * sim.weather.ai_stall_mult, side):
 		return "charge" # a broken foe, no infantry left (riders and shooters alone), or two sides that both wait
 	if strength >= GameData.AI_CHARGE_ODDS:
 		return "charge" if sim.time >= GameData.AI_FORM_TIME else "advance"
@@ -983,7 +983,7 @@ static func _river_stance(
 		return "charge"
 	var holds := sim.holder == side or strength < GameData.AI_HILL_ODDS
 	var strong_holder := sim.holder == side and strength >= GameData.AI_HILL_ODDS
-	var stall := GameData.AI_HOLDER_STALL if strong_holder else GameData.AI_STALL
+	var stall: float = (GameData.AI_HOLDER_STALL if strong_holder else GameData.AI_STALL) * sim.weather.ai_stall_mult
 	if sim.stalled(stall, side):
 		return "charge"
 	if plan.stance == "force" or not holds:

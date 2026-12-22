@@ -189,8 +189,9 @@ static func make(
 ## CampaignData.GROUND key or "siege" (the second side holds a "town" with `siege` = {wall, towers, ladders}: the wall level,
 ## the tower level and the ladders the first side brings, as ArmyBuilder prices them). The counts are used as given: no battle
 ## size, no cap (the builder keeps to GameData.MAX_BATTLE_UNITS). The terrain is drawn from `seed`.
-static func built(sides: Array[Dictionary], ground: String, siege: Dictionary, seed: int) -> BattleSetup:
+static func built(sides: Array[Dictionary], ground: String, siege: Dictionary, seed: int, weather := "clear") -> BattleSetup:
 	var st := BattleSetup.new()
+	st.weather = weather
 	st.seed = seed
 	var person := false
 	for d in sides:

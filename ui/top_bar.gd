@@ -20,6 +20,7 @@ var _counts: Array[Label] = []
 var _swatches: Array[ColorRect] = []
 var _balance: Balance
 var _time: Label
+var _weather: Label
 var _captain: Label
 var _cry: Glyph
 var _cry_text: Label
@@ -106,6 +107,8 @@ func _init(colours: Array[Color] = []) -> void:
 	var info := _row(rows, 18)
 	info.alignment = BoxContainer.ALIGNMENT_CENTER
 	_time = _label(info)
+	_weather = _label(info)
+	_weather.mouse_filter = Control.MOUSE_FILTER_PASS # for its tooltip
 	_captain = _label(info)
 	var cry := _row(info, 4)
 	cry.mouse_filter = Control.MOUSE_FILTER_PASS # for its tooltip; clicks still reach the battle
@@ -191,6 +194,9 @@ func update(d: Dictionary) -> void:
 		_balance.shares = shares
 		_balance.queue_redraw()
 	_put(_time, d.time)
+	_put(_weather, d.get("weather", ""))
+	_weather.visible = d.get("weather", "") != ""
+	_weather.tooltip_text = d.get("weather_desc", "")
 	_put(_captain, d.captain)
 	_captain.visible = d.captain != ""
 	var cry: float = d.cry
@@ -237,7 +243,7 @@ func text() -> String:
 	for i in _names.size():
 		t += "%s %s    " % [_names[i].text, _counts[i].text]
 	t += "\n%s    %s    %s %s    %s    %s    %s\n%s" % [
-		_time.text, _captain.text, _cry.get_parent().tooltip_text if _cry.get_parent().visible else "", _cry_text.text,
+		_time.text + ("  " + _weather.text if _weather.visible else ""), _captain.text, _cry.get_parent().tooltip_text if _cry.get_parent().visible else "", _cry_text.text,
 		_sel_text.text if _sel.visible else "", _mode.text, _fps.text, _siege.text,
 	]
 	return t

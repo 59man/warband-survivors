@@ -501,3 +501,42 @@ func test_minimap_ground_keeps_the_fog() -> void:
 			lit += 1
 			T.ok(not col.is_equal_approx(MapScreen.UNKNOWN_GROUND), "a cell in sight shows its ground")
 	T.ok(unseen > 0 and lit > 0, "the start has seen and unseen cells: %d unseen, %d in sight" % [unseen, lit])
+
+
+## Phase 10 Part 3 Task 4: the season and the turn in it in the top bar, and the weather line for a cell.
+func test_the_top_bar_shows_the_season_by_turn() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	var per := CampaignData.TURNS_PER_SEASON
+	T.eq(m._bar_season.text, "Spring 1/%d" % per, "turn 1 is spring 1")
+	c.state.turn = per + 3
+	m.refresh()
+	T.eq(m._bar_season.text, "Summer 3/%d" % per, "turn %d is summer 3" % (per + 3))
+	c.state.turn = 3 * per + per
+	m.refresh()
+	T.eq(m._bar_season.text, "Winter %d/%d" % [per, per], "the last turn of winter")
+	T.ok("Winter" in m.bar_text(), "the single-line bar carries it: " + m.bar_text())
+	m.free()
+
+
+func test_the_weather_line_gives_now_and_next_with_the_march_cost() -> void:
+	var c := Campaign.create(1)
+	var side := CampaignData.WEATHER_REGION
+	var n := c.grid.regions(side)
+	var now: Array[String] = []
+	now.resize(n.x * n.y)
+	now.fill("rain")
+	c.grid.set_weather(side, now)
+	var next := []
+	next.resize(n.x * n.y)
+	next.fill("storm")
+	c.state.weather.next = next
+	var m := _map(c)
+	var line := m.weather_text(Vector2i(2, 2))
+	T.ok(line.begins_with("Rain now"), line)
+	T.ok(line.contains("march x%s" % str(snappedf(GameData.weather("rain").map_cost_mult, 0.01))), "the map cost: " + line)
+	T.ok(line.ends_with("Storm next turn"), line)
+	now.fill("clear")
+	c.grid.set_weather(side, now)
+	T.ok(m.weather_text(Vector2i(2, 2)).begins_with("Clear now, "), "clear shows no effect: " + m.weather_text(Vector2i(2, 2)))
+	m.free()

@@ -78,6 +78,7 @@ var fx_armour := 0.0
 var fx_speed := 1.0
 var fx_reach := 1.0
 var fx_morale := 1.0
+var impact_k := 1.0 # x its charge impact (the battle's weather, BattleSim.apply_weather; Combat.impact)
 var survived := 0
 var max_morale := 0.0 # its troop's morale; field battles keep it on the band (BattleSim bands[b].morale, phase E Task 5); 0 = never routs
 var breaks := "rout" # at 0 morale: "rout" runs, "crumble" fights on and loses hit points (GameData.MORALE.crumble_rate)

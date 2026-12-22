@@ -246,3 +246,26 @@ func test_music_playlists() -> void:
 	s._next_track()
 	T.ok(UiSound._music_key != first and UiSound._music_key.begins_with("battle_music"), "the next track is another one")
 	host.free()
+
+
+func test_the_weather_loops_by_kind() -> void:
+	var a := BattleAudio.new()
+	var rig := CameraRig.new()
+	tree.root.add_child(rig)
+	tree.root.add_child(a)
+	a.setup(rig)
+	a.set_weather("clear")
+	T.eq(a.weather_loops(), [], "clear: none")
+	a.set_weather("rain")
+	T.eq(a.weather_loops(), ["rain_loop"], "rain")
+	a.set_weather("fog")
+	T.eq(a.weather_loops(), [], "fog: none")
+	a.set_weather("storm")
+	T.eq(a.weather_loops(), ["wind_loop", "rain_loop"], "storm: wind and rain")
+	for k: String in ["rain_loop", "wind_loop"]:
+		var s: AudioStreamOggVorbis = load(DIR + k + ".ogg")
+		T.ok(s != null, k + " loads")
+		T.ok(a._weather.any(func(p: AudioStreamPlayer) -> bool: return p.stream.loop), "a loop loops")
+	a.free()
+	rig.free()
+	await tree.create_timer(0.2).timeout

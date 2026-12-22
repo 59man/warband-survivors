@@ -18,7 +18,16 @@ const NO_CELL := Vector2i(-1, -1)
 const WATER_SHADER := preload("res://view/water.gdshader")
 const TERRAIN_SHADER := preload("res://view/map_terrain.gdshader")
 const PROP_SHADER := preload("res://view/map_prop.gdshader")
+const WEATHER_SHADER := preload("res://view/map_weather.gdshader")
 const NOISE_SIZE := 256
+const WEATHER_SPAN := 400.0 # metres: a whole region, what WEATHER_RAIN_DIVISOR counts for
+const WEATHER_LIFT := 14.0 # metres above the highest ground the weather sheets lie
+const WEATHER_FOG_ALPHA := 0.45
+const WEATHER_RAIN_ALPHA := 0.24
+const WEATHER_STORM_ALPHA := 0.4
+const WEATHER_RAIN_DIVISOR := 8 # GameData.WEATHER rain (drops a second in a battle) / this = streaks over one 400 m region
+const WEATHER_RAIN_SPEED := 40.0 # metres a second
+const WEATHER_STREAK := Color(0.78, 0.84, 0.92, 0.55)
 
 # Look tuning (not rules data). Grimdark: cold greens, browns and grey rock.
 const GROUND_COLOURS := {
@@ -98,6 +107,8 @@ var _reach_root: Node3D
 var _water_root: Node3D
 var _crossing_root: Node3D
 var _atmo_root: Node3D
+var _weather_root: Node3D # one node per region with rain, fog or a storm (set_weather)
+var _weather_sig := [] # the region side and kinds the weather nodes were built for
 var _army_nodes := { } # id -> Node3D
 var _figures := { } # id -> {node: Node3D (the figure, pin and shield: scaled up when far), height: float (metres)}
 var _figure_view := Transform3D() # the camera the figures were last sized for
@@ -1058,6 +1069,86 @@ func _build_atmosphere() -> void:
 	_atmo_root.add_child(we)
 
 
+## The weather over the land: `kinds` is one GameData.WEATHER key per region of `side` cells square, row by row (the campaign's
+## state.weather.now). A region with rain, fog or a storm gets a node "Region<i>": a soft tinted sheet above the land (fog
+## a pale one, rain and storm a dark one) and, for rain and storm, one CPUParticles3D of falling streaks. Clear regions get
+## nothing. Rebuilt only when the weather changed, so a refresh costs nothing.
+func set_weather(side: int, kinds: Array) -> void:
+	if grid == null:
+		return
+	var sig := [side, kinds.duplicate()]
+	if sig == _weather_sig and _weather_root != null and is_instance_valid(_weather_root):
+		return
+	_weather_sig = sig
+	_clear_node(_weather_root)
+	_weather_root = Node3D.new()
+	_weather_root.name = "Weather"
+	add_child(_weather_root)
+	var across := grid.regions(side).x
+	var top := 0.0
+	for h in _corner_h:
+		top = maxf(top, h)
+	var span := side * CampaignData.MAP_CELL
+	for i in kinds.size():
+		var look: Dictionary = GameData.weather(String(kinds[i])).look
+		if look.is_empty():
+			continue # clear
+		# the region's square cut to the map (the last column and row of regions are partial)
+		var lo := grid.origin + Vector2(i % across, i / across) * span
+		var hi := (lo + Vector2.ONE * span).min(grid.origin + Vector2(grid.size) * CampaignData.MAP_CELL)
+		var mid := (lo + hi) * 0.5
+		var node := Node3D.new()
+		node.name = "Region%d" % i
+		node.position = Vector3(mid.x, top + WEATHER_LIFT, mid.y)
+		node.set_meta("kind", String(kinds[i]))
+		_weather_root.add_child(node)
+		var sheet := MeshInstance3D.new()
+		sheet.name = "Sheet"
+		var quad := QuadMesh.new()
+		quad.orientation = PlaneMesh.FACE_Y
+		quad.size = hi - lo
+		sheet.mesh = quad
+		var mat := ShaderMaterial.new()
+		mat.shader = WEATHER_SHADER
+		var fog_like: bool = look.rain == 0
+		var tint: Color = look.fog_colour if fog_like else look.sky_tint
+		tint.a = WEATHER_FOG_ALPHA if fog_like else (WEATHER_STORM_ALPHA if look.lightning else WEATHER_RAIN_ALPHA)
+		mat.set_shader_parameter("tint", tint)
+		sheet.material_override = mat
+		sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(sheet)
+		if not fog_like:
+			node.add_child(_rain_streaks(hi - lo, int(look.rain) / WEATHER_RAIN_DIVISOR))
+
+
+## The falling streaks over one region: a pooled CPUParticles3D box that starts already in flight.
+func _rain_streaks(extent: Vector2, amount: int) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.name = "Streaks"
+	p.amount = maxi(int(amount * extent.x * extent.y / (WEATHER_SPAN * WEATHER_SPAN)), 8)
+	p.lifetime = 1.0
+	p.preprocess = 1.0
+	p.local_coords = false
+	p.position.y = -WEATHER_LIFT # the node sits at the sheet: the streaks start at the highest ground and fall
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(extent.x * 0.5, 1.0, extent.y * 0.5)
+	p.direction = Vector3(0.25, -1.0, 0.0)
+	p.spread = 3.0
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = WEATHER_RAIN_SPEED
+	p.initial_velocity_max = WEATHER_RAIN_SPEED * 1.15
+	var m := BoxMesh.new()
+	m.size = Vector3(0.6, 9.0, 0.6)
+	p.mesh = m
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = WEATHER_STREAK
+	p.material_override = mat
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
+
+
 # --- towns and armies' pieces ---------------------------------------------------------------------------------------
 
 ## A city-kit model scaled so its height is `height` metres. Null when the model is missing.
@@ -1421,7 +1512,7 @@ func _get_noise() -> ImageTexture:
 
 func _clear() -> void:
 	for n: Node in [
-		terrain, trees, _towns_root, _armies_root, _camps_root, _path_root, _reach_root, _water_root, _crossing_root, _atmo_root,
+		terrain, trees, _towns_root, _armies_root, _camps_root, _path_root, _reach_root, _water_root, _crossing_root, _atmo_root, _weather_root,
 	]:
 		if n != null and is_instance_valid(n):
 			remove_child(n)
@@ -1442,6 +1533,8 @@ func _clear() -> void:
 	_water_root = null
 	_crossing_root = null
 	_atmo_root = null
+	_weather_root = null
+	_weather_sig = []
 	_army_nodes.clear()
 	_figures.clear()
 	_army_cells.clear()

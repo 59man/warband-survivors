@@ -123,6 +123,9 @@ var ladders: Array[MeshInstance3D] = []
 ## The river's pieces: "Water_<i>" per strip between the crossings, "Bridge_<i>" and "Ford_<i>" per crossing. Empty without a river.
 var river_nodes: Array[Node3D] = []
 
+var weather_fx: WeatherFx ## the weather's look, null until set_weather
+var _sun: DirectionalLight3D
+var _env: Environment
 var _sim: BattleSim
 var _hills: Array[Dictionary] = [] # {pos: Vector2, r: float}, the hill features of the sim
 var _gates: Array[Rect2] = [] # the sim's gate blocks: a unit on the wall-top over one stands at GameData.GATE_HEIGHT
@@ -1225,6 +1228,7 @@ func _ford_node(rect: Rect2) -> Node3D:
 
 func _build_atmosphere() -> void:
 	var sun := DirectionalLight3D.new()
+	_sun = sun
 	sun.name = "Sun"
 	sun.rotation_degrees = SUN_ROTATION
 	sun.light_color = SUN_COLOUR
@@ -1242,6 +1246,7 @@ func _build_atmosphere() -> void:
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	var env := Environment.new()
+	_env = env
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -1254,6 +1259,16 @@ func _build_atmosphere() -> void:
 	we.name = "WorldEnvironment"
 	we.environment = env
 	add_child(we)
+
+
+## Dresses the battle in the sim's weather (WeatherFx): `camera` is what the rain follows. Call once, after setup.
+func set_weather(camera: Camera3D) -> void:
+	if weather_fx != null:
+		return
+	weather_fx = WeatherFx.new()
+	weather_fx.name = "Weather"
+	add_child(weather_fx)
+	weather_fx.setup(_sim.weather_key, _env, _sun, camera)
 
 # --- terrain ---------------------------------------------------------------------------------------------------------
 

@@ -20,6 +20,8 @@ const LOOP_SMOOTH := 1.5 # seconds the heard hit rate is averaged over
 const LOOP_FADE := 0.4 # seconds the bed takes to cover its whole range: no jump (a click) on pause or at the end
 const HIT_DB := -6.0
 const WIND_DB := -22.0
+const WEATHER_DB := -14.0 # a weather loop (GameData.WEATHER look.loops) on the SFX bus, so the SFX volume setting rules it
+const THUNDER_DB := -6.0
 ## Seconds before a clip of the same key sounds again: a rout or a death comes once per man, the ear needs one voice.
 const CALL_GAP := { rout_horn = 3.0, rally_horn = 3.0, spell = 0.5, heal = 0.5, raise = 1.0, death = 0.25, crumble = 0.25, charge = 2.0, war_cry = 2.0 }
 
@@ -35,6 +37,8 @@ var _horn: AudioStreamPlayer
 var _sting: AudioStreamPlayer
 var _call: AudioStreamPlayer # the rout and rally horns and the war cry: one at a time, apart from every other voice
 var _magic: AudioStreamPlayer # spell, heal and raise
+var _weather: Array[AudioStreamPlayer] = [] # the weather's loops, made by set_weather
+var _thunder: AudioStreamPlayer
 var _wind: AudioStreamPlayer # the open-field wind bed under the battle loop (Music bus)
 var _clock := 0.0
 var _last := { } # clip key -> clock of its last play, for CALL_GAP
@@ -104,6 +108,37 @@ func setup(camera: CameraRig) -> void:
 		_wind.stream.loop = true
 	_loop.play()
 	_wind.play()
+
+
+## The weather's sound under the battle: one looping player per clip of GameData.WEATHER[kind].look.loops (none when clear or fog).
+func set_weather(kind: String) -> void:
+	for p in _weather:
+		p.queue_free()
+	_weather.clear()
+	for key: String in GameData.weather(kind).get("look", { }).get("loops", []):
+		var p := _player(WEATHER_DB)
+		p.stream = _stream(key)
+		if p.stream is AudioStreamOggVorbis:
+			p.stream.loop = true
+		p.play()
+		_weather.append(p)
+	if _thunder == null:
+		_thunder = _player(THUNDER_DB)
+		_thunder.stream = _stream("thunder")
+
+
+## The thunder clip (WeatherFx.thunder), heard everywhere on the field.
+func thunder() -> void:
+	if _thunder != null and running:
+		_thunder.play()
+
+
+## The clips of the weather loops now playing, for tests.
+func weather_loops() -> Array[String]:
+	var out: Array[String] = []
+	for p in _weather:
+		out.append(p.stream.resource_path.get_file().get_basename())
+	return out
 
 
 ## Plays what pick() chose; call after each sim step with `sim.events`.
@@ -230,6 +265,8 @@ func tick(delta: float) -> void:
 	var target := lerpf(LOOP_FLOOR_DB, LOOP_FULL_DB, swell) if running else LOOP_SILENT_DB
 	_clock += delta
 	_wind.volume_db = WIND_DB if running else LOOP_SILENT_DB
+	for p in _weather:
+		p.volume_db = WEATHER_DB if running else LOOP_SILENT_DB
 	_loop.volume_db = move_toward(_loop.volume_db, target, (LOOP_FULL_DB - LOOP_SILENT_DB) / LOOP_FADE * delta)
 
 
