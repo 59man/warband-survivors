@@ -161,6 +161,6 @@ func test_unknown_key_and_viewport_clamp_and_deploy_anchor() -> void:
 	var tip2 := b.hud.get_node_or_null("Tip") as Control
 	T.ok(tip2 != null, "the deploy tip shows")
 	if tip2 != null and b.hud._deploy_start != null:
-		var start := b.hud._deploy_start.get_global_rect()
-		T.ok(start.size != Vector2.ZERO and not Rect2(tip2.position, tip2.size).intersects(start), "above the laid out Start button, not over it")
+		var start: Rect2 = b.hud._deploy.get_global_rect()
+		T.ok(start.size != Vector2.ZERO and not Rect2(tip2.position, tip2.size).intersects(start), "above the laid out deployment panel, not over its hint line")
 		T.ok(absf(tip2.position.y + tip2.size.y + 8.0 - start.position.y) < 2.0, "right on top of it (%s, %s)" % [tip2.position, start])

@@ -420,7 +420,7 @@ func show_deploy() -> void:
 
 func _deploy_tip() -> void:
 	if is_instance_valid(_deploy_start) and _deploy_start.is_inside_tree():
-		Tips.show(self, "deploy", _deploy_start.get_global_rect())
+		Tips.show(self, "deploy", _deploy.get_global_rect()) # above the whole panel, not over its hint line
 
 
 func hide_deploy() -> void:
