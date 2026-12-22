@@ -247,9 +247,23 @@ static func _loose(u: SimUnit) -> void:
 static func _spacing(band: Dictionary) -> Dictionary:
 	var sh: Dictionary = GameData.SHAPES[band.shape]
 	var classes: Array = sh.get("classes", [])
-	if not classes.is_empty() and not (GameData.UNITS[band.key].cls in classes):
-		return GameData.SHAPES.line
-	return sh
+	var cls: String = GameData.UNITS[band.key].cls
+	return spacing_of(band.shape if classes.is_empty() or cls in classes else "line", cls)
+
+
+static var _roomy := { } # [shape, class] to its spacing, for the classes with `room`
+
+
+## SHAPES[shape] with the file and row that class `cls` needs (CLASSES `room`: riders stand wider and deeper).
+static func spacing_of(shape: String, cls: String) -> Dictionary:
+	var sh: Dictionary = GameData.SHAPES[shape]
+	var room: Vector2 = GameData.CLASSES.get(cls, { }).get("room", Vector2.ONE)
+	if room == Vector2.ONE:
+		return sh
+	var k := [shape, cls]
+	if not _roomy.has(k):
+		_roomy[k] = sh.merged({ file = sh.file * room.x, row = sh.row * room.y }, true)
+	return _roomy[k]
 
 
 ## Slots of the ranked men of band `b`, from its anchor and facing (BattleSim._march, every step it moves or its ranks
@@ -508,4 +522,4 @@ static func _block(list: Array, c: Vector2, f: Vector2, w := 0) -> void:
 
 ## The shape the units of one class block stand in (all of them share their band's): its file and row spacing.
 static func _shape(list: Array) -> Dictionary:
-	return GameData.SHAPES[list[0].shape if not list.is_empty() else "line"]
+	return spacing_of(list[0].shape, list[0].cls) if not list.is_empty() else GameData.SHAPES.line

@@ -120,7 +120,7 @@ func test_field_rules_page_states_the_facing_rule() -> void:
 	T.ok(page.contains("FACING"), "facing paragraph")
 	T.ok(page.contains("x%.2f" % GameData.FLANK_DMG), "flank number from GameData")
 	T.ok(page.contains("x%.1f" % GameData.REAR_DMG), "rear number from GameData")
-	T.ok(BattleHud.help_text().contains("stands still and is hit from the front"), "the braced line says front")
+	T.ok(BattleHud.help_text().contains("spears hit from the front"), "the braced line says front")
 
 
 func test_field_rules_page_states_the_morale_rules() -> void:

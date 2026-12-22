@@ -11,6 +11,7 @@ signal landed(info: Dictionary)
 const MAX_FLYING := 600 # per kind; a shot launched beyond it is not drawn
 const MAX_STUCK := 600 # landed missiles kept, all kinds together
 const STUCK_SINK := 0.35 # share of its length a stuck missile is buried
+const IRON := Color("#3b3d42")
 const MIN_FLIGHT := 0.05 # seconds, so a point-blank shot still shows one frame
 
 ## Set by the view: ground height at an (x, z) point; without it a landing stays at the aim point's height.
@@ -203,6 +204,59 @@ static func _along(at: Vector3, way: Vector3) -> Transform3D:
 	return Transform3D(Basis(x, y, x.cross(y)), at)
 
 
+## An arrow, bolt or javelin along Y, tip up: a wooden shaft (surface 0), an iron head, and with `vanes` in its block
+## three feathers at the tail. Head and feathers are drawn larger than life, to read from the battle camera.
+static func _shaft_mesh(spec: Dictionary) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	var l: float = spec.length
+	var r: float = spec.radius
+	var head := 0.2 * l
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var c := CylinderMesh.new()
+	c.top_radius = r
+	c.bottom_radius = r
+	c.height = l - head
+	c.radial_segments = 5
+	c.rings = 1
+	st.append_from(c, 0, Transform3D(Basis(), Vector3.DOWN * head / 2.0))
+	st.commit(out)
+	st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	c = CylinderMesh.new()
+	c.top_radius = 0.0
+	c.bottom_radius = r * 3.2
+	c.height = head
+	c.radial_segments = 4
+	c.rings = 1
+	st.append_from(c, 0, Transform3D(Basis(), Vector3.UP * (l - head) / 2.0))
+	st.set_material(_plain(IRON))
+	st.commit(out)
+	if spec.has("vanes"):
+		st = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in 3:
+			var side := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 3.0) * r * 5.0
+			var tail := Vector3.DOWN * l / 2.0
+			var nock := tail + Vector3.UP * 0.05 * l
+			var front := tail + Vector3.UP * 0.32 * l
+			for p: Vector3 in [nock, tail + side, front, front, tail + side, tail + side + Vector3.UP * 0.18 * l]:
+				st.set_normal(Vector3.UP)
+				st.add_vertex(p)
+		var m := _plain(spec.vanes)
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		st.set_material(m)
+		st.commit(out)
+	return out
+
+
+static func _plain(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 0.9
+	return m
+
+
 func _kind(kind: String) -> Kind:
 	var k: Kind = _kinds.get(kind)
 	if k != null:
@@ -217,14 +271,8 @@ func _kind(kind: String) -> Kind:
 		s.radial_segments = 8
 		s.rings = 4
 		mesh = s
-	else: # a shaft along Y
-		var c := CylinderMesh.new()
-		c.top_radius = k.spec.radius
-		c.bottom_radius = k.spec.radius
-		c.height = k.spec.length
-		c.radial_segments = 4
-		c.rings = 1
-		mesh = c
+	else:
+		mesh = _shaft_mesh(k.spec)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = k.spec.colour
 	mat.roughness = 0.9

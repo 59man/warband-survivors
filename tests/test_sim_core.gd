@@ -266,7 +266,7 @@ func test_field_hash_unchanged(): # recorded before the Task 2 speed-ups; a pure
 	for i in 900:
 		s.step()
 	print("SIM field hash: %d" % s.state_hash())
-	T.eq(s.state_hash(), 2897873940, "same field result") # owner 2026-12-22 TROOP_HP_SCALE 8.5 -> 6.375: 2143159033 -> 4193330235 on purpose
+	T.eq(s.state_hash(), 3165987948, "same field result") # owner 2026-12-22 TROOP_HP_SCALE 8.5 -> 6.375: 2143159033 -> 4193330235 on purpose
 
 
 func test_step_cost_at_3000_units(): # field x3, armies engaged: measure steps 300 to 600

@@ -30,7 +30,7 @@ func test_impact_scales_with_speed():
 
 
 func test_braced_front_no_impact():
-	var t := u("recruit") # standing infantry (no brace, run 0): braced from the front
+	var t := u("spearman") # a brace troop: only spears stop a charge from the front
 	t.facing = Vector2.RIGHT
 	var a := u("rider")
 	a.pos = Vector2.RIGHT * 10.0 # in front of the target
@@ -41,6 +41,51 @@ func test_braced_front_no_impact():
 	var shooter := charging("archer", "recruit") # a ranged unit never charges
 	shooter[0].speed_now = shooter[0].speed
 	T.near(Combat.impact(shooter[0], shooter[1]), 0.0, 0.0001, "a shooter has no impact")
+
+
+## A riders' regiment charging a deep block breaks into it: it does not stop at the first man (owner 2026-12-22: cavalry
+## mashed and did not fight). Measured before the fix: at most 15 of 60 fought, 5 foes fell in the first seconds.
+func test_a_charge_rides_into_the_block():
+	for foe in ["swarm", "spearman"]:
+		var st := Presets.make("field", 1)
+		st.sides[0].units = { rider = 60 }
+		st.sides[1].units = { foe: 160 if foe == "swarm" else 80 }
+		for sd in st.sides:
+			sd.controller = "human"
+			sd.hero = ""
+		var s := BattleSim.new(st)
+		var own: Array[int] = []
+		var foes: Array[int] = []
+		for x in s.units:
+			if not x.structure:
+				(own if x.side == 0 else foes).append(x.id)
+		s.order_units(1, foes, BattleSim.Order.HOLD, s.units[foes[0]].pos, Vector2.LEFT)
+		s.order_units(0, own, BattleSim.Order.CHARGE, s.units[foes[0]].pos, Vector2.ZERO, 0)
+		var met := -1
+		var most := 0
+		var thrown := 0
+		for i in 30 * 60:
+			s.step()
+			if met < 0 and s.events.any(func(e: Dictionary) -> bool: return e.kind == "hit" and s.units[e.attacker].cls == "cav"):
+				met = i
+			if met >= 0:
+				var n := 0
+				for id: int in own:
+					var r := s.units[id]
+					if not r.dead and r.target != null and r.pos.distance_to(r.target.pos) <= r.reach + r.target.radius + GameData.SLOT_SLACK:
+						n += 1
+				most = maxi(most, n)
+				for id: int in foes:
+					thrown += int(s.units[id].knock != Vector2.ZERO)
+				if i > met + 30 * 6:
+					break
+		T.ok(met >= 0, foe + ": the riders reach them")
+		T.ok(most >= 35, "%s: most of the 60 riders fight (%d)" % [foe, most])
+		if foe == "swarm":
+			T.ok(thrown > 0, "men without spears are thrown back")
+			T.ok(s.alive(1).size() <= 140, "the charge kills (%d of 160 left)" % s.alive(1).size())
+		else:
+			T.eq(thrown, 0, "spears are not thrown")
 
 
 ## A side for a test battle (human: no computer orders interfere).

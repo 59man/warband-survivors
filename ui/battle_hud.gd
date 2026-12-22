@@ -907,7 +907,8 @@ static func _counters_help() -> String:
 		GameData.CHARGE_REST,
 		roundi(1.0 + (best_cav_charge - 1.0) * GameData.BATTLE_PACE),
 	]
-	o += "No bonus against infantry that stands still and is hit from the front (braced), and none in forest or marsh. Pull back, then charge again.\n"
+	o += "No bonus against spears hit from the front, a standing square or ring, or in forest or marsh. Pull back, then charge again.\n"
+	o += "Riders whose charge lands break into the block and throw its men back.\n"
 	o += "BEFORE THE BATTLE: it starts paused, the zone where you may stand is outlined. Select troops, then right click to place\n"
 	o += "them at the point or right drag a line to place them along it; the formation keys and plates work too (with nothing\n"
 	o += "selected they shape the whole army). Start begins the battle. Defending a town: a line that starts on a wall or tower\n"
@@ -1046,8 +1047,8 @@ static func _regiments_help() -> String:
 	t += "the flank (x%.2f) or from behind (x%.1f) with a second regiment while the first holds it.\n" % [GameData.FLANK_DMG, GameData.REAR_DMG]
 	t += "CHARGE: a Charge orders the regiment in ranks at the nearest foe regiment. The first blow gets the charge bonus only after a\n"
 	t += "run of %d m and in proportion to the speed it hits at: a regiment that has to walk, or is stopped, strikes as if standing.\n" % roundi(GameData.CHARGE_RUN)
-	t += "A walking regiment moves at x%.1f of its speed; double right click runs there. Infantry that stands still braces against a\n" % GameData.WALK_MULT
-	t += "charge from the front.\n"
+	t += "A walking regiment moves at x%.1f of its speed; double right click runs there. Only spears, and a square or\n" % GameData.WALK_MULT
+	t += "ring that stands still, stop a charge from the front; riders break into any other block and throw its men back.\n"
 	t += "MORALE: a regiment that breaks runs, and every regiment of its side near it loses morale too (a rout spreads). It rallies\n"
 	t += "once if it still has half its men; breaking twice, or with under half its men, it is shattered and leaves the field.\n"
 	return t.strip_edges()
@@ -1071,8 +1072,8 @@ static func _field_help() -> String:
 	]
 	t += "fought; a man in a regiment's ranks is hit front, side or back by his regiment's facing (two regiments locked\n"
 	t += "face to face stay a front fight however their men mix). A man fighting a foe in reach keeps\n"
-	t += "fighting it: a new foe at his side or back is not met until that fight ends. Infantry that stands still braces against a charge from the front\n"
-	t += "only: a charge into its side or back gets the full bonus. A shooter with a foe within %d m drops the bow and fights him hand to hand (x%.1f damage,\n" % [
+	t += "fighting it: a new foe at his side or back is not met until that fight ends. Spears stop a charge from the front\n"
+	t += "only: a charge into their side or back gets the full bonus. A shooter with a foe within %d m drops the bow and fights him hand to hand (x%.1f damage,\n" % [
 		roundi(shooter.min_reach),
 		shooter.melee_dmg / shooter.dmg,
 	]

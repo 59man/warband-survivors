@@ -69,15 +69,16 @@ func test_charge_needs_run():
 	r.rest = 0.1 # it hit something less than CHARGE_REST s ago: no fresh charge
 	T.ok(not Combat.charge_applies(r, u("shooter")), "no rest since its last hit")
 
-func test_braced_infantry_ignores_charge():
-	var f := hit_from("rider", 0.0, "recruit") # in front of a recruit (no brace: only standing)
+func test_only_spears_stop_a_charge_from_the_front():
+	var f := hit_from("rider", 0.0, "spearman")
 	var r := f[0]
 	var s := f[1]
 	r.run = 10.0
 	s.run = 0.0
-	T.ok(not Combat.charge_applies(r, s), "standing infantry")
-	s.run = 1.0
-	T.ok(Combat.charge_applies(r, s), "moving infantry")
+	T.ok(not Combat.charge_applies(r, s), "standing spears")
+	f = hit_from("rider", 0.0, "recruit")
+	f[0].run = 10.0
+	T.ok(Combat.charge_applies(f[0], f[1]), "standing infantry without spears is ridden into (owner 2026-12-22)")
 
 
 func test_no_charge_from_forest_or_marsh():

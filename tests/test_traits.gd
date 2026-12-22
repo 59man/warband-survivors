@@ -52,7 +52,7 @@ func test_a_walking_braced_spearman_takes_no_charge_bonus_from_the_front() -> vo
 	var recruit := _u("recruit", 0, Vector2.ZERO)
 	for t: SimUnit in [spear, recruit]:
 		t.run = 0.0
-		T.ok(not _charges(t, front), "%s standing: braced from the front" % t.key)
+		T.eq(_charges(t, front), t.key == "recruit", "%s standing: only a brace troop stops it from the front" % t.key)
 		T.ok(_charges(t, flank), "%s standing: a charge into the flank counts" % t.key)
 		t.run = 6.0
 	T.ok(not _charges(spear, front), "a walking Spearman is still braced from the front")

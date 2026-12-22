@@ -5,7 +5,7 @@ class_name GameData
 ## armour = 0 to 3, pierce = 0 to 3 (default 0 both; GameData.armour_factor, ARMOUR_STEP): the troop's own, the smithy adds to it
 ## (CampaignData.BUILDINGS.smithy.armour, added in battle to every troop and the Captain of its faction).
 ## sub = the troop's job inside its class (levy, spear, bow, horse, heavy ...), tier = 1 hired, 2 and 3 by promotion (phase 7 Rulings 5 and 6; rule code asks the trait fields below, never `sub`).
-## Traits (phase 7 Ruling 5, all optional): brace = braced against a charge into its front also while walking (standing infantry is braced anyway; Combat.charge_applies);
+## Traits (phase 7 Ruling 5, all optional): brace = braced against a charge into its front also while walking (others only in a standing square or ring; Combat.charge_applies);
 ## shield = arrows into its front do SHIELD_RANGED_IN of their damage (Combat.hit_multiplier); vs = { class: multiplier } extra damage against that class, on top of the class counters; arc (below) = shoots over a wall.
 ## Siege (phase 7 Rulings 12 and 13): engine = hits only structures (a gate; one that shoots, the Mangonel, the foe's towers first), not fighting (a side with only engines left is beaten and loses them), no morale, stays at the keep in a garrison, counts 0 in the field odds;
 ## ranged_in = arrow damage it takes (an engine's roof); gate_mult = its damage on a structure is this many times its blow on a man; ladder_work = how many men it counts for the campaign's ladder points; breaks_walls = an army with one may assault a walled city at once.
@@ -1803,9 +1803,9 @@ const RANGED_REACH := 5.0
 ## as a share of the shot's length up to arc_max metres, length and radius of the model in metres, colour, stick = seconds a landed
 ## one stays in the ground (0 = vanishes), scatter = metres round the target a landing spreads (view only, the sim has no misses).
 const MISSILES := {
-	arrow = { clip = "shoot", speed = 70.0, arc = 0.12, arc_max = 8.0, length = 1.1, radius = 0.025, colour = Color("#e8d9a8"), stick = 6.0, scatter = 1.2 },
-	bolt = { clip = "shoot", speed = 85.0, arc = 0.06, arc_max = 4.0, length = 0.7, radius = 0.03, colour = Color("#c9c2b0"), stick = 6.0, scatter = 0.8 },
-	javelin = { clip = "throw", speed = 45.0, arc = 0.15, arc_max = 6.0, length = 1.6, radius = 0.035, colour = Color("#d8c08a"), stick = 8.0, scatter = 1.0 },
+	arrow = { clip = "shoot", speed = 70.0, arc = 0.12, arc_max = 8.0, length = 1.2, radius = 0.022, colour = Color("#8a6a42"), vanes = Color("#efe9da"), stick = 6.0, scatter = 1.2 },
+	bolt = { clip = "shoot", speed = 85.0, arc = 0.06, arc_max = 4.0, length = 0.75, radius = 0.028, colour = Color("#7a5c3a"), vanes = Color("#c9b98f"), stick = 6.0, scatter = 0.8 },
+	javelin = { clip = "throw", speed = 45.0, arc = 0.15, arc_max = 6.0, length = 1.8, radius = 0.03, colour = Color("#a5824f"), stick = 8.0, scatter = 1.0 },
 	sling_stone = { clip = "throw", speed = 60.0, arc = 0.1, arc_max = 6.0, length = 0.18, radius = 0.07, colour = Color("#9a958a"), stick = 0.0, scatter = 1.0 },
 	stone = { speed = 35.0, arc = 0.35, arc_max = 25.0, length = 0.9, radius = 0.45, colour = Color("#7f7a70"), stick = 0.0, scatter = 0.0 },
 	rock = { speed = 30.0, arc = 0.4, arc_max = 30.0, length = 1.4, radius = 0.7, colour = Color("#6e6558"), stick = 0.0, scatter = 0.0 },
@@ -2117,6 +2117,8 @@ const CLASSES := {
 		name = "Cavalry",
 		regiment = 40, # men in one regiment (phase E Ruling 1)
 		impact = 1.0, # charge impact weight (Ruling 7)
+		room = Vector2(1.4, 2.3), # x the file and row of its shape: a horse is 3 m long (owner 2026-12-22, Formations.spacing_of)
+		engage = 6.5, # its own MELEE_ENGAGE_R: with ranks 3.2 m apart the riders behind still come up into the fight
 		place = "flank",
 		offset = 0.0,
 		flank = true,
@@ -2152,6 +2154,11 @@ const SECOND_RANK_REACH := 2.0 # reach at which rank 2 strikes too (spears, pike
 const CONTACT_GAP := 1.2 # m an attacking band's goal stops short of the foe's front
 const CAV_CONTACT_GAP := 2.0 # PLAY-08: the same for riders, wider so the rear ranks have room to reach full speed before the front rank stops
 const IMPACT_DMG := 2.0 # extra damage of a full-speed charge blow, times dmg x class impact
+const IMPACT_KNOCK := 9.0 # m/s a full-speed cavalry impact throws a man back (about 2 m in all: x KNOCK_FADE each step)
+const IMPACT_KNOCK_R := 1.8 # m round the man it hits: the foes there are thrown too, and take IMPACT_BOWL of the impact
+const IMPACT_BOWL := 0.5
+const KNOCK_FADE := 0.85
+const RIDE_IN := 6.0 # m a riders' regiment rides on into the foe's block once its front rank's charge has landed
 const IMPACT_MIN := 1.5 # m/s below which a blow has no impact
 const WALK_MULT := 0.6 # a walking band marches at its slowest man's speed x this; a running one (bands[b].run) at full speed
 const BAND_GAP := 3.0 # m between regiments standing side by side in one order (Formations.lay_bands)

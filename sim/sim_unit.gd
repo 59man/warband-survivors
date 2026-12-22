@@ -54,6 +54,7 @@ var went_down := false # a siege attacker that came down off the wall-top into t
 var cooldown := 0.0
 var blocked := false # a ranged unit whose shot a wall blocks and that has no other target: walks on towards its target
 var run := 0.0 # metres moved without stopping
+var knock := Vector2.ZERO # m/s he is thrown back by a cavalry impact, fading (BattleSim._ride_in)
 var speed_now := 0.0 # metres moved last step x 30 (set by BattleSim; phase E Ruling 7)
 var rest := 0.0 # seconds until a charge counts again after the unit's last hit (GameData.CHARGE_REST); counts down
 var dead := false

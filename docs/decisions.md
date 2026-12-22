@@ -1,5 +1,20 @@
 # Decisions
 
+## Cavalry in melee and arrows (owner, 2026-12-22)
+
+The owner: cavalry mashed together and did not fight. Checked against a recorded Total War: WARHAMMER III charge (clips
+outside the repo). Causes: riders stood 1.5 x 1.4 m apart with horses 4 to 5 m long, so they overlapped and the rear
+ranks never reached a foe; any standing infantry cancelled a front charge; the block stopped at the first man it met.
+
+- `CLASSES.cav.room` (1.4, 2.3) widens a riders' files and ranks (`Formations.spacing_of`); `engage` 6.5 m brings the ranks behind in.
+- Only a `brace` troop (spears) or a standing square or ring stops a charge from the front (`Combat.charge_applies`).
+- A landed charge rides in (`BattleSim._ride_in`): the men within `IMPACT_KNOCK_R` are thrown back and take half the
+  impact (`IMPACT_BOWL`), and the regiment rides on `RIDE_IN` 6 m. Riders of every rank arrive at speed.
+- Measured, 60 riders: against 160 swarm 5 kills in the first 2 s before, 22 now, at most 15 fighting before, 52 now;
+  against 80 spearmen up to 48 fight, and no spearman falls in 12 s: a frontal charge into spears stays a mistake.
+- The calculated battles (`CampaignData.AUTO_*`) were fitted to the old rule and must be measured again.
+- Arrows, bolts and javelins have a shaft, an iron head and (not the javelin) feathers (`Missiles._shaft_mesh`).
+
 ## Unit drawing
 
 Status: decided 2026-11-14. **Approach B, renderer `gl_compatibility`.**
