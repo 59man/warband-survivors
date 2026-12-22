@@ -80,7 +80,7 @@ func stuck() -> int:
 
 ## Sends one missile of `kind` from `from` towards `to`. A kind that sticks lands on the ground within its `scatter`
 ## of `to`, any other ends at `to`.
-func launch(kind: String, from: Vector3, to: Vector3, target_id: int) -> void:
+func launch(kind: String, from: Vector3, to: Vector3, target_id: int, least_lift := 0.0) -> void:
 	var k := _kind(kind)
 	if k.flying >= MAX_FLYING:
 		return
@@ -98,7 +98,7 @@ func launch(kind: String, from: Vector3, to: Vector3, target_id: int) -> void:
 	m.from = from
 	m.to = end
 	var dist := from.distance_to(end)
-	m.lift = minf(dist * float(spec.arc), float(spec.arc_max))
+	m.lift = maxf(minf(dist * float(spec.arc), float(spec.arc_max)), least_lift) # least_lift: over a wall in its way
 	m.dur = maxf(flight_time(kind, dist), MIN_FLIGHT)
 	m.t = 0.0
 	m.target_id = target_id

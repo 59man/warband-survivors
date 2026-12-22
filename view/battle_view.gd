@@ -59,6 +59,10 @@ const PUFF_AMOUNT := 5 # a landing arrow's dust: a few specks, the rock's burst 
 const ROCK_DUST_TIME := 1.2 # seconds a rock event's dust puff lives (phase 8 Part 3: the Rock Thrower's boulder landing)
 const ROCK_DUST_COLOUR := Color("#8a8172")
 const ROCK_DUST_HEIGHT := 0.6 # metres above the ground the burst starts
+const WALL_SAMPLE := 1.0 # m between two looks for a wall under a shot's path (_wall_lift)
+const WALL_STAND := 3.0 # m round a man on a wall-top whose own wall does not count
+const WALL_CLEAR := 1.2 # m over the wall-walk: above the merlons
+const WALL_LIFT_MAX := 30.0
 const MARKER_LENGTH := 3.0 # metres, tip to tail
 const MARKER_WIDTH := 1.8
 const MARKER_LIFT := 0.06 # metres above the ground, above the grass and the forest floor
@@ -1120,13 +1124,32 @@ func _launch_shots(evs: Array) -> void:
 			_held_deaths[e.id] = true
 
 
+## The lift a shot from `a` to `b` needs to clear every wall on its way (owner 2026-12-22: slingers' stones flew through the
+## wall). 0.0 in the open, at or from a structure, and for the stone under a man's own feet on a wall-top.
+func _wall_lift(from: SimUnit, to: SimUnit, a: Vector3, b: Vector3) -> float:
+	if _sim.defender < 0 or from.structure or to.structure:
+		return 0.0
+	var nav := _sim.nav_for(from.side)
+	var dist := from.pos.distance_to(to.pos)
+	var lift := 0.0
+	var d := WALL_SAMPLE
+	while nav != null and d < dist:
+		if not (from.on_wall and d < WALL_STAND) and not (to.on_wall and dist - d < WALL_STAND) and nav.is_blocked(from.pos.lerp(to.pos, d / dist)):
+			var k := d / dist
+			lift = maxf(lift, (GameData.WALL_HEIGHT + WALL_CLEAR - lerpf(a.y, b.y, k)) / (4.0 * k * (1.0 - k)))
+		d += WALL_SAMPLE
+	return minf(lift, WALL_LIFT_MAX)
+
+
 ## Sends one missile of the shooter's kind from its shot height to the target; false when none flies.
 func _show_shot(from: SimUnit, to: SimUnit) -> bool:
 	var kind: String = GameData.UNITS[from.key].get("missile", "")
 	if kind.is_empty() or from.pos.distance_to(to.pos) < 0.01:
 		return false
 	var flying := missiles.in_flight()
-	missiles.launch(kind, Vector3(from.pos.x, shot_height(from), from.pos.y), Vector3(to.pos.x, ground_height_at(to.pos) + SHOT_HEIGHT, to.pos.y), to.id)
+	var a := Vector3(from.pos.x, shot_height(from), from.pos.y)
+	var b := Vector3(to.pos.x, ground_height_at(to.pos) + SHOT_HEIGHT, to.pos.y)
+	missiles.launch(kind, a, b, to.id, _wall_lift(from, to, a, b))
 	return missiles.in_flight() > flying # not when MAX_FLYING is reached
 
 

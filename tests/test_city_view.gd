@@ -287,3 +287,30 @@ func test_the_town_dressing_keeps_out_of_the_way() -> void:
 		T.ok(not s.gate_rect.grow(2.0).has_point(p), "%s not in the gateway" % p)
 	T.eq(s.state_hash(), before, "looks only")
 	v.free()
+
+
+## Owner 2026-12-22: slingers' stones flew through the wall. A shot that crosses the wall flies over it.
+func test_a_shot_over_the_wall_clears_it() -> void:
+	var s := BattleSim.new(Presets.make("siege", 1))
+	var v := BattleView.new()
+	v._sim = s
+	var out: SimUnit = s.alive(0)[0]
+	var within: SimUnit = s.alive(1).filter(func(u: SimUnit) -> bool: return not u.structure and not u.on_wall)[0]
+	var y := s.inner.get_center().y + s.inner.size.y * 0.3 # beside the gate
+	out.pos = Vector2(s.inner.position.x - 20.0, y)
+	within.pos = Vector2(s.inner.position.x + 12.0, y)
+	var a := Vector3(out.pos.x, 1.3, y)
+	var b := Vector3(within.pos.x, 1.0, y)
+	var lift := v._wall_lift(out, within, a, b)
+	T.ok(lift > GameData.WALL_HEIGHT, "it needs a high arc (%.1f m)" % lift)
+	var nav := s.nav_for(0)
+	var crossed := 0
+	for i in range(1, 100):
+		var p := Missiles.arc_point(a, b, lift, i / 100.0)
+		if nav.is_blocked(Vector2(p.x, p.z)):
+			crossed += 1
+			T.ok(p.y > GameData.WALL_HEIGHT + 0.5, "above the merlons at %d %% of its way (%.1f m)" % [i, p.y])
+	T.ok(crossed > 0, "the wall is in its way")
+	within.pos = out.pos + Vector2(-15.0, 0.0)
+	T.eq(v._wall_lift(out, within, a, Vector3(within.pos.x, 1.0, y)), 0.0, "in the open it keeps its own arc")
+	v.free()
