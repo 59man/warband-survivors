@@ -182,7 +182,8 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
 
 Speed up the work with OpenCode and subagents (owner, 2026-12-10 and 2026-12-13). Every plan task's code is written
 first by `oc-agent` (OpenCode on OpenRouter: `oc-agent -d <worktree> -f <brief>`; one run at a time, parallel runs hang;
-**free models only since 2026-12-16, the paid credit is spent: never pass a paid `--model`; if the free model fails,
+**Since 2026-12-22 run it local first: `oc-agent --local` (Qwen3.6-35B-A3B on the desktop GPU, free, 2.5-12 min, passed
+3/3 bench tasks; `--local=fast` gpt-oss-20b, check its diff); then the free OpenRouter model;** **free models only since 2026-12-16, the paid credit is spent: never pass a paid `--model`; if the free model fails,
 the task goes to a Claude `tier-*` agent**),
 from a brief that copies the task text verbatim. The main session plans, reviews the diff, fixes what it left and runs
 the selfcheck. Reviews, broad searches and finishing work go to the cheapest fitting `tier-*` agent. While one task
