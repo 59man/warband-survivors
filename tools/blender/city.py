@@ -92,7 +92,8 @@ class Kit:
             self._face(vr[-1], col)
 
     def box(self, c, s, col, taper=1.0, **kw):
-        """Box centred on c with size s; the top is `taper` times the base."""
+        """Box centred on c with size s; the top is `taper` times the base. `rot` turns it about its own centre, or `pivot`."""
+        kw.setdefault("pivot", c)  # not the piece's origin: that threw turned rubble into walls and into the air
         hx, hy, hz = s[0] / 2, s[1] / 2, s[2] / 2
         t = taper
         c = V(c)
@@ -260,6 +261,8 @@ def keep(m):
             m.box((x, s * 6.95, 6.0), (0.3, 0.15, 1.3), "dark")
     for y in (-2.0, 2.0):
         m.box((-4.65, y, 11.8), (0.15, 0.3, 1.2), "dark")
+    for y in (-1.3, 1.3):  # brackets that hold the banner pole to the wall
+        m.box((-7.0, y, 8.6), (0.7, 0.1, 0.1), "iron")
     m.box((-7.3, 0, 8.6), (0.12, 3.0, 0.12), "iron")  # banner pole and banner
     m.panel(-7.3, [(-1.0, 8.55), (1.0, 8.55), (1.0, 5.4), (0.0, 6.2), (-1.0, 5.4)], 0.08, "team")
 
@@ -288,7 +291,7 @@ def tower_broken(m):
     m.box((0, 0, 5.0), (5.4, 5.4, 7.2), "stone", taper=0.95)
     m.box((0.3, 0.2, 9.0), (5.6, 5.8, 0.8), "stone_dark", rot=(2, -3, 0))  # the deck, cracked and sagging
     for (x, y, h) in ((-2.6, -2.6, 0.5), (2.6, -2.6, 0.3), (2.6, 2.6, 0.6)):
-        m.box((x, y, 9.4 + h / 2), (1.0, 1.0, h), "stone_light", rot=(0, 0, 12))  # merlon stumps
+        m.box((x, y, 9.2 + h / 2), (1.0, 1.0, h + 0.4), "stone_light", rot=(0, 0, 12))  # merlon stumps
     m.box((-2.72, 0.6, 6.4), (0.12, 1.6, 4.0), "dark", rot=(8, 0, 0))  # a scar down the outer face
     for z in (4.2, 7.0):
         for s in (-1, 1):
@@ -428,9 +431,9 @@ def workshop(m):
     for x in (0.6, 3.4):  # the ram on the floor: frame, wheels, log
         for y in (-1.2, 1.2):
             m.box((x, y, 0.45), (0.25, 0.9, 0.9), "timber_light")
-    m.box((2.0, 0, 1.1), (3.6, 2.2, 0.2), "timber")
-    m.box((2.0, 0, 1.6), (4.6, 0.5, 0.5), "timber_light")
-    m.box((4.4, 0, 1.6), (0.5, 0.6, 0.6), "iron")
+    m.box((2.0, 0, 1.0), (3.6, 2.2, 0.22), "timber")
+    m.box((2.0, 0, 1.35), (4.6, 0.5, 0.5), "timber_light")
+    m.box((4.4, 0, 1.35), (0.5, 0.6, 0.6), "iron")
     for y in (-2.6, -2.0, -1.4):  # log pile in the yard
         m.box((-4.0, y, 0.3), (3.0, 0.5, 0.5), "timber_light")
     m.box((-4.0, -2.0, 0.75), (3.0, 0.5, 0.5), "timber")
@@ -453,8 +456,8 @@ def stable(m):
         m.box((x, -2.25, 1.9), (2.0, 0.12, 1.8), "dark")
         m.box((x, -2.35, 1.3), (2.0, 0.12, 0.9), "timber_light")
     m.prism_x([(-2.9 + 0.6, 3.4), (3.5 + 0.6, 3.4), (0.6, 5.2)], -6.2, 6.2, "tile")
-    m.box((-5.95, 0.6, 2.2), (0.12, 1.6, 1.6), "dark")  # loft door in the end
-    m.box((-5.95, 0.6, 3.5), (0.14, 1.8, 0.2), "timber")
+    m.box((-5.86, 0.6, 2.2), (0.14, 1.6, 1.6), "dark")  # loft door in the end
+    m.box((-5.88, 0.6, 3.1), (0.2, 1.8, 0.2), "timber")
     m.box((0, -3.0, 0.35), (8.0, 0.5, 0.5), "timber")  # trough
     m.box((0, -3.0, 0.15), (8.0, 0.2, 0.3), "timber_light")
     for x in (-3.5, 0.0, 3.5):  # hitching rail
@@ -507,8 +510,8 @@ def farm(m):
     m.box((1.05, 0, 1.6), (0.12, 2.4, 2.6), "timber")  # big door
     m.box((1.0, 0, 1.6), (0.08, 0.1, 2.6), "iron")
     for i in range(5):  # furrows
-        m.box((-3.2, -3.0 + i * 1.5, 0.28), (5.2, 0.45, 0.25), "thatch")
-        m.box((-3.2, -2.25 + i * 1.5, 0.2), (5.2, 0.3, 0.1), "mud")
+        m.box((-3.2, -3.0 + i * 1.5, 0.2), (5.2, 0.45, 0.25), "thatch")
+        m.box((-3.2, -2.25 + i * 1.5, 0.12), (5.2, 0.3, 0.1), "mud")
     m.box((-1.0, 0.0, 0.85), (0.14, 0.14, 1.7), "timber_light")  # scarecrow
     m.box((-1.0, 0.0, 1.35), (0.1, 1.3, 0.12), "timber_light")
     m.box((-1.0, 0.0, 1.85), (0.4, 0.4, 0.4), "cloth")
@@ -785,7 +788,7 @@ def beast_tower(m):
         for s in (-1, 1):
             post(m, (s * 3.0, u, 9.4), 0.2, 0.4, "stone_light", tip=0.2)
             post(m, (u, s * 3.0, 9.4), 0.2, 0.4, "stone_light", tip=0.2)
-    m.box((-3.0, 0, 3.4), (0.12, 3.0, 0.12), "iron")
+    m.box((-2.96, 0, 3.4), (0.2, 3.0, 0.12), "iron")
     m.panel(-3.05, [(-0.7, 3.35), (0.7, 3.35), (0.7, 1.4), (0.0, 1.9), (-0.7, 1.4)], 0.06, "team")
 
 
@@ -828,6 +831,8 @@ def beast_keep(m):
             if abs(u) < 5.9:
                 post(m, (u, s * 7.6, 1.4), 0.2, 0.9, "stone_light", tip=0.3)
                 post(m, (s * 7.6, u, 1.4), 0.2, 0.9, "stone_light", tip=0.3)
+    for y in (-1.3, 1.3):  # brackets that hold the banner pole to the wall
+        m.box((-7.0, y, 8.6), (0.7, 0.1, 0.1), "iron")
     m.box((-7.3, 0, 8.6), (0.12, 3.0, 0.12), "iron")
     m.panel(-7.3, [(-1.0, 8.55), (1.0, 8.55), (1.0, 5.4), (0.0, 6.2), (-1.0, 5.4)], 0.08, "team")
 
