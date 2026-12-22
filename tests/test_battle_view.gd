@@ -458,3 +458,73 @@ func test_camera_shake_settles_and_keeps_the_focus() -> void:
 	T.eq(rig.camera.h_offset, 0.0, "settled")
 	T.eq(rig.focus, Vector2(10, 20), "the focus did not move")
 	rig.free()
+
+
+## Phase 10 Part 1 Task 5: dust under marching bands, charge bursts, blood.
+func _move_band(key: int, x: float, troop := "") -> void:
+	var d := banner(1)
+	d.pos = Vector2(x, 10)
+	d.troop = troop
+	view.set_banners([d] as Array[Dictionary], { })
+	view.sync(1.0, 0.5)
+
+
+func test_a_moving_band_raises_dust_riders_more_and_a_stopped_one_none() -> void:
+	_move_band(1, 10.0, "squire")
+	T.eq(view.dust_emitters().size(), 0, "a new band has not moved")
+	_move_band(1, 10.0 + BattleView.DUST_SPEED * 0.5 * 0.5, "squire") # half the speed it needs
+	T.eq(view.dust_emitters().size(), 0, "a slow band raises none")
+	_move_band(1, 30.0, "squire")
+	T.eq(view.dust_emitters().size(), 1, "a fast band has one emitter")
+	var riders: int = view.dust_emitters()[0].amount
+	_move_band(1, 30.0, "squire")
+	T.eq(view.dust_emitters().size(), 0, "a stopped band raises none")
+	_move_band(1, 60.0, "spearman")
+	T.eq(view.dust_emitters().size(), 1, "the same emitter again")
+	T.ok(riders > view.dust_emitters()[0].amount, "riders raise more than foot")
+	view.set_banners([] as Array[Dictionary], { })
+	view.sync(1.0, 0.1)
+	T.eq(view.dust_emitters().size(), 0, "a band that is gone has none")
+
+
+func test_charged_hit_bursts_big_and_melee_blood_is_capped_per_frame() -> void:
+	var foe: SimUnit = sim.units[0]
+	var other: SimUnit = sim.units[1]
+	var hit := { kind = "hit", attacker = other.id, target = foe.id, ranged = false, charged = false }
+	sim.time = 1.0
+	sim.events = events([hit])
+	view.sync(1.0, 0.016)
+	T.eq(view.burst_starts.blood, 1, "a melee hit sprays blood")
+	T.eq(view.burst_starts.charge, 0, "no charge burst for a plain hit")
+	var many: Array = []
+	for i in 20:
+		many.append(hit)
+	sim.time = 2.0
+	sim.events = events(many)
+	view.sync(1.0, 0.016)
+	T.eq(view.burst_starts.blood, 1 + BattleView.BLOOD_PER_FRAME, "at most BLOOD_PER_FRAME sprays in a frame")
+	var charged := hit.duplicate()
+	charged.charged = true
+	sim.time = 3.0
+	sim.events = events([charged])
+	view.sync(1.0, 0.016)
+	T.eq(view.burst_starts.charge, 1, "a charged hit makes a burst")
+	T.ok(view.last_burst_amount.charge > view.last_burst_amount.blood, "bigger than a blood spray")
+	for k in 40: # pools stay capped even when no burst ever finishes
+		sim.time = 10.0 + k
+		sim.events = events(many)
+		view.sync(1.0, 0.016)
+	T.ok(view._fx_made.blood <= BattleView.BLOOD_POOL, "blood nodes capped")
+
+
+func test_a_flying_shot_flashes_its_target_when_it_lands() -> void:
+	var sh := _shooter()
+	var foe := _foe_of(sh)
+	sim.time = 1.0
+	sim.events = events([{ kind = "hit", attacker = sh.id, target = foe.id, ranged = true, charged = false }])
+	var before := stub.plays
+	view.sync(1.0, 0.016)
+	T.eq(stub.plays, before, "no flash while the arrow flies")
+	T.eq(view.burst_starts.blood, 0, "an arrow draws no blood spray")
+	view.sync(1.0, 5.0)
+	T.eq(stub.plays, before + 1, "the target flashes at the landing")

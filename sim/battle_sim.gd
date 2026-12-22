@@ -912,7 +912,7 @@ static func band_key(u: SimUnit) -> int:
 
 ## One banner per band with a living unit, both sides, for the view: {key (band_key), side, pos (centre of its living
 ## units on the ground, or of those up on the wall-top and ladders when they are more), icon (ink icon of its most common
-## troop), state}. state from the band (phase E Task 5): 2 when it is broken (routing, shattered or crumbling), 1 when it
+## troop), troop (its key), state}. state from the band (phase E Task 5): 2 when it is broken (routing, shattered or crumbling), 1 when it
 ## wavers and is the viewer's (a foe's wavering is not shown), else 0 (also in battles without morale). The hero and
 ## structures are in no band.
 func band_banners(viewer: int) -> Array[Dictionary]:
@@ -946,7 +946,7 @@ func band_banners(viewer: int) -> Array[Dictionary]:
 			elif st == Morale.WAVERING and b[3] == viewer:
 				state = 1
 		var pos: Vector2 = b[6] / b[5] if b[5] * 2 > b[0] else b[2] / (b[0] - b[5]) # over the larger part (Review Focus 2)
-		out.append({ key = k, side = b[3], pos = pos, icon = GameData.UNITS[top].icon, state = state })
+		out.append({ key = k, side = b[3], pos = pos, icon = GameData.UNITS[top].icon, troop = top, state = state })
 	return out
 
 
