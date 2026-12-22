@@ -49,7 +49,7 @@ func frame(s: BattleSim, v: BattleView) -> void:
 
 
 func drawn_y(v: BattleView, u: SimUnit) -> float:
-	return v.renderer.node_of(u.id).position.y
+	return v.renderer.drawn_at(u.id).y
 
 
 ## Fault 1: walking the wall-top across the gate section he stays on the wall-top, and the view keeps him at wall height
@@ -163,7 +163,7 @@ func test_troops_ride_smoothly() -> void:
 	T.ok(not ids.is_empty(), "archers posted on the wall")
 	s.order_units(1, ids, BattleSim.Order.HOLD, s.keep.pos)
 	var u := s.units[ids[0]]
-	var last := drawn_y(v, u) if v.renderer.node_of(u.id) != null else GameData.WALL_HEIGHT
+	var last := drawn_y(v, u) if v.renderer.drawn_at(u.id) != Vector3.INF else GameData.WALL_HEIGHT
 	frame(s, v)
 	last = drawn_y(v, u)
 	var worst := 0.0

@@ -16,7 +16,7 @@ static var battle_size := GameData.BATTLE_SIZE_DEFAULT
 static var file := "user://settings.cfg"
 static var tips := true # first-time tips on (phase 9 UI Task 7)
 static var hover_names := true # names on hover for buttons
-static var multimesh_units := false # draw the battle's units by MultiMesh (UnitRenderer.multimesh, audit OPT-27): off unless measured better
+static var multimesh_units := true # draw the battle's units by MultiMesh (UnitRenderer.multimesh, audit OPT-27): on since phase 10 Part 2, the clips (GameData.ANIM) exist only there (a node per man would need 2000 instance variables in a siege, over the 4096 limit)
 static var show_fps := false # BUG-56: the FPS count in the battle top bar
 static var seen_tips := PackedStringArray()
 static var window_mode := DisplayServer.WINDOW_MODE_FULLSCREEN # borderless; EXCLUSIVE_FULLSCREEN and WINDOWED the others
@@ -36,7 +36,7 @@ static var _applied := "" # the last values `apply` put on a window
 static func reset_display() -> void:
 	tips = true
 	hover_names = true
-	multimesh_units = false
+	multimesh_units = true
 	show_fps = false
 	seen_tips = PackedStringArray()
 	window_mode = DisplayServer.WINDOW_MODE_FULLSCREEN

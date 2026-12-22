@@ -996,10 +996,10 @@ func test_placed_units_are_drawn_at_once():
 	right_click(p) # nothing selected yet: the default selection is all
 	b._process(BattleSim.STEP)
 	T.eq(b.sim.time, 0.0, "no step yet")
-	var n: Node3D = b.view.renderer.node_of(u.id)
-	T.ok(n != null, "drawn")
+	var n: Vector3 = b.view.renderer.drawn_at(u.id)
+	T.ok(n != Vector3.INF, "drawn")
 	T.ok(
-		Vector2(n.position.x, n.position.z).distance_to(u.pos) < 0.05,
+		Vector2(n.x, n.z).distance_to(u.pos) < 0.05,
 		"at its placed spot, not where it started",
 	)
 

@@ -61,7 +61,7 @@ func test_round_trip() -> void:
 	Settings.vsync = false
 	Settings.tips = false
 	Settings.hover_names = false
-	Settings.multimesh_units = true
+	Settings.multimesh_units = false
 	Settings.seen_tips = PackedStringArray(["a", "b"])
 	Settings.save_settings(PATH)
 	Settings.reset_display()
@@ -77,7 +77,7 @@ func test_round_trip() -> void:
 	T.ok(not Settings.vsync, "v-sync")
 	T.ok(not Settings.tips, "tips")
 	T.ok(not Settings.hover_names, "hover names")
-	T.ok(Settings.multimesh_units, "batch drawing")
+	T.ok(not Settings.multimesh_units, "batch drawing")
 	T.eq(Settings.seen_tips, PackedStringArray(["a", "b"]), "seen tips")
 	Settings.battle_size = GameData.BATTLE_SIZE_DEFAULT
 

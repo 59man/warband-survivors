@@ -1786,18 +1786,52 @@ const REAR_DMG := 1.5
 ## A unit with reach >= this is ranged.
 const RANGED_REACH := 5.0
 
-## What a shot looks like in flight (phase 10 Part 1, view/missiles.gd, one MultiMeshInstance3D per kind): speed in m/s, arc = lift
+## What a shot looks like in flight (phase 10 Part 1, view/missiles.gd, one MultiMeshInstance3D per kind): clip = the ANIM clip its shooter plays (the shooter's `attack_clip`; none = the man's own), speed in m/s, arc = lift
 ## as a share of the shot's length up to arc_max metres, length and radius of the model in metres, colour, stick = seconds a landed
 ## one stays in the ground (0 = vanishes), scatter = metres round the target a landing spreads (view only, the sim has no misses).
 const MISSILES := {
-	arrow = { speed = 70.0, arc = 0.12, arc_max = 8.0, length = 1.1, radius = 0.025, colour = Color("#e8d9a8"), stick = 6.0, scatter = 1.2 },
-	bolt = { speed = 85.0, arc = 0.06, arc_max = 4.0, length = 0.7, radius = 0.03, colour = Color("#c9c2b0"), stick = 6.0, scatter = 0.8 },
-	javelin = { speed = 45.0, arc = 0.15, arc_max = 6.0, length = 1.6, radius = 0.035, colour = Color("#d8c08a"), stick = 8.0, scatter = 1.0 },
-	sling_stone = { speed = 60.0, arc = 0.1, arc_max = 6.0, length = 0.18, radius = 0.07, colour = Color("#9a958a"), stick = 0.0, scatter = 1.0 },
+	arrow = { clip = "shoot", speed = 70.0, arc = 0.12, arc_max = 8.0, length = 1.1, radius = 0.025, colour = Color("#e8d9a8"), stick = 6.0, scatter = 1.2 },
+	bolt = { clip = "shoot", speed = 85.0, arc = 0.06, arc_max = 4.0, length = 0.7, radius = 0.03, colour = Color("#c9c2b0"), stick = 6.0, scatter = 0.8 },
+	javelin = { clip = "throw", speed = 45.0, arc = 0.15, arc_max = 6.0, length = 1.6, radius = 0.035, colour = Color("#d8c08a"), stick = 8.0, scatter = 1.0 },
+	sling_stone = { clip = "throw", speed = 60.0, arc = 0.1, arc_max = 6.0, length = 0.18, radius = 0.07, colour = Color("#9a958a"), stick = 0.0, scatter = 1.0 },
 	stone = { speed = 35.0, arc = 0.35, arc_max = 25.0, length = 0.9, radius = 0.45, colour = Color("#7f7a70"), stick = 0.0, scatter = 0.0 },
 	rock = { speed = 30.0, arc = 0.4, arc_max = 30.0, length = 1.4, radius = 0.7, colour = Color("#6e6558"), stick = 0.0, scatter = 0.0 },
 	bone_load = { speed = 33.0, arc = 0.35, arc_max = 25.0, length = 1.0, radius = 0.4, colour = Color("#d9d3bf"), stick = 0.0, scatter = 0.0 },
 }
+## Animation clips (phase 10 Part 2, view/unit_renderer.gd and view/team_colour_mm.gdshader): a model's vertices carry a part
+## id (PARTS, tagged by tools/blender/units.py) and the vertex shader swings each part round its joint. Per clip: id (1 up,
+## 0 = none; at most ANIM_MAX_CLIPS), rig (what it moves), length (s), loop (else plays once), lean (degrees the whole body tips
+## forward, backward when negative; a once clip tips it by a hump of the clip), stride (metres of ground per loop: the loop
+## runs at speed / stride, so feet do not skate; none = real time), swings = { part: [amplitude in degrees, phase in turns,
+## cycles per clip (default 1)] }: a part's angle is amplitude x sin(turn x (u x cycles + phase)), u = 0..1 along the clip,
+## forward (towards the model's +Z) positive; an arm that hangs swings forward-up, one that starts raised (the slinger's) forward-down when negative. A half cycle (0.5) is one hump and back; one cycle swings positive first, then negative.
+const PARTS := {
+	body = 0, leg_l = 1, leg_r = 2, arm_l = 3, arm_r = 4, mount_fl = 5, mount_fr = 6, mount_bl = 7, mount_br = 8,
+	neck = 9, engine_arm = 10, wheel = 11,
+}
+const ANIM_MAX_CLIPS := 24
+const ANIM := {
+	idle = { id = 1, rig = "man", length = 3.0, loop = true, swings = { arm_l = [3.0, 0.0], arm_r = [3.0, 0.5] } },
+	walk = {
+		id = 2, rig = "man", length = 1.0, loop = true, stride = 4.0, lean = 3.0,
+		swings = { leg_l = [32.0, 0.0], leg_r = [32.0, 0.5], arm_l = [22.0, 0.5], arm_r = [22.0, 0.0] },
+	},
+	run = {
+		id = 3, rig = "man", length = 0.7, loop = true, stride = 6.5, lean = 12.0,
+		swings = { leg_l = [55.0, 0.0], leg_r = [55.0, 0.5], arm_l = [50.0, 0.5], arm_r = [50.0, 0.0] },
+	},
+	strike = { id = 4, rig = "man", length = 0.5, loop = false, lean = 12.0, swings = { arm_r = [100.0, 0.0], arm_l = [20.0, 0.0] } },
+	thrust = { id = 5, rig = "man", length = 0.5, loop = false, lean = 18.0, swings = { arm_r = [-10.0, 0.0], arm_l = [-10.0, 0.0] } },
+	shoot = { id = 6, rig = "man", length = 0.8, loop = false, swings = { arm_l = [80.0, 0.0, 0.5], arm_r = [-60.0, 0.0, 0.5] } },
+	throw = { id = 7, rig = "man", length = 0.6, loop = false, lean = 10.0, swings = { arm_r = [-100.0, 0.0, 0.5] } }, # the slinger's arm starts raised: forward-down is the negative way
+	cast = { id = 8, rig = "man", length = 1.0, loop = false, lean = -5.0, swings = { arm_l = [150.0, 0.0, 0.5], arm_r = [150.0, 0.0, 0.5] } },
+	flinch = { id = 9, rig = "man", length = 0.3, loop = false, lean = -14.0, swings = { arm_l = [25.0, 0.0, 0.5], arm_r = [25.0, 0.0, 0.5] } },
+	climb = {
+		id = 10, rig = "man", length = 1.0, loop = true, lean = 8.0,
+		swings = { leg_l = [30.0, 0.0], leg_r = [30.0, 0.5], arm_l = [50.0, 0.5], arm_r = [50.0, 0.0] },
+	},
+}
+
 ## A ranged shot may not cross a wall unless the shooter or its target stands on a wall-top, or the shooter has `arc`
 ## (a bow, shooting high: Hunter, Archer; not the Hexer's bolts). Arcing fire over a wall does this share of its damage.
 const ARC_DMG := 0.6
@@ -2929,6 +2963,35 @@ const SPELLS := {
 ## its own), else the key itself (view/unit_renderer.gd, view/map_view.gd, tests).
 static func model_of(key: String) -> String:
 	return UNITS.get(key, { }).get("model", key)
+
+
+## The rig a troop's model is drawn with (phase 10 Part 2): its block's `rig`, else man (infantry, shooters, mages, heroes),
+## engine (`engine`), none (structures), rider (cavalry). Clips of other rigs come with Tasks 3 and 4.
+static func rig_of(key: String) -> String:
+	var d: Dictionary = UNITS[key]
+	if d.has("rig"):
+		return d.rig
+	if d.get("cls", "") == "structure":
+		return "none"
+	if d.get("engine", false):
+		return "engine"
+	return "rider" if d.get("cls", "") == "cav" else "man"
+
+
+## The ANIM clip a troop plays when it hits: its block's `attack_clip`, else its missile's `clip` (arrow, bolt: shoot;
+## javelin, sling stone: throw), cast for a mage, thrust for a troop that braces (spear and halberd men), else strike.
+## "" for a rig with no clips of its own yet.
+static func attack_clip_of(key: String) -> String:
+	var d: Dictionary = UNITS[key]
+	if d.has("attack_clip"):
+		return d.attack_clip
+	if rig_of(key) in ["none", "engine"]:
+		return ""
+	if d.get("spell", "") != "":
+		return "cast"
+	if d.has("missile") and MISSILES[d.missile].has("clip"):
+		return MISSILES[d.missile].clip
+	return "thrust" if d.get("brace", false) else "strike"
 
 
 ## The ABILITIES blocks of unit block `key`, in the order its `abilities` lists them (none for a troop).

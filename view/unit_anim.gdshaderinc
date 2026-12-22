@@ -1,0 +1,35 @@
+// Clips swung in the vertex shader (phase 10 Part 2, GameData.ANIM, UnitRenderer.anim_tables). The model's vertices carry a
+// part id (UV.x, GameData.PARTS) and the part's joint (UV2 = pivot height, pivot depth, model space: Y up, +Z forward). A part
+// turns about the axis through the joint parallel to X; forward is positive. clip_tex holds the clip table: texel (part, clip)
+// = (amplitude in degrees, phase in turns, cycles per clip), texel (CLIP_PARTS, clip) = (length in s, 1 = loops, lean in degrees).
+uniform sampler2D clip_tex : filter_nearest, repeat_disable;
+const int CLIP_PARTS = 12;
+
+// Turns p (and its normal n) about the X axis through (y = py, z = pz) by a radians; a > 0 tips the top towards +Z.
+void turn_x(inout vec3 p, inout vec3 n, float py, float pz, float a) {
+	float c = cos(a);
+	float s = sin(a);
+	vec2 r = p.yz - vec2(py, pz);
+	p.yz = vec2(r.x * c - r.y * s, r.x * s + r.y * c) + vec2(py, pz);
+	n.yz = vec2(n.y * c - n.z * s, n.y * s + n.z * c);
+}
+
+void unit_anim(inout vec3 p, inout vec3 n, vec2 part_tag, vec2 pivot, float clip, float t) {
+	int id = int(clip + 0.5);
+	if (id <= 0) {
+		return;
+	}
+	vec4 info = texelFetch(clip_tex, ivec2(CLIP_PARTS, id), 0);
+	bool loops = info.y > 0.5;
+	float u = loops ? fract(t / info.x) : clamp(t / info.x, 0.0, 1.0);
+	int part = int(part_tag.x + 0.5);
+	if (part > 0 && part < CLIP_PARTS) {
+		vec4 w = texelFetch(clip_tex, ivec2(part, id), 0);
+		if (w.x != 0.0) {
+			turn_x(p, n, pivot.x, pivot.y, -radians(w.x * sin(6.2831853 * (u * w.z + w.y))));
+		}
+	}
+	if (info.z != 0.0) { // the whole body tips about its feet: held in a loop, a hump in a one-shot clip
+		turn_x(p, n, 0.0, 0.0, radians(info.z * (loops ? 1.0 : sin(3.1415927 * u))));
+	}
+}
