@@ -46,6 +46,8 @@ and `docs/design.md` (the approved design) when a task needs the why.
   `godot --headless --path . -s tests/hero_check.gd -- --faction=humans [--seeds=N]`
 - Film strip of animation clips: see the header of `tests/render_clip_strip.gd`. Loose parts of a model after a change in
   `units.py` or `city.py`: `blender -b -P tools/blender/check_parts.py -- <file.glb> ...`
+- Play the real game with a mouse on a hidden screen (agents as playtesters): `tools/playtest.sh start 511 [game args]`,
+  `tools/playtest.sh do 511 out.png click 800 475 wait 2`, `tools/playtest.sh stop 511` (steps in its header).
 - After raising `CampaignData.SAVE_VERSION`: `godot --headless --path . -s tests/make_save_fixture.gd` writes
   `tests/saves/v<N>.save`; commit it (`tests/test_save_versions.gd` loads one save per kept version).
 - After adding or renaming a script with `class_name`: `godot --headless --path . --import`
