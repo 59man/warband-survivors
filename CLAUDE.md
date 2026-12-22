@@ -149,6 +149,15 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   `battle_result.gd` (what goes into and comes out of a battle; side `smithy`; `add_city` builds a siege, `standing` says which buildings stand on which place, `add_river` a river with a
   bridge and a ford, `holder` the side that waits), `nav_grid.gd` (blocked ground, paths).
 - Regiments in the sim (phase E): a band is a regiment, made once at spawn (`BattleSim._new_band`), with an anchor, facing, width, ranks, `morale`, `state` (`enum BattleSim.Morale`: STEADY, WAVERING, ROUTING, SHATTERED, CRUMBLING; `band_state(side, b)`, `band_ids`). Men keep slots (`Formations.lay_bands` sets several bands of one Hold side by side; `Formations.step_up` fills a gap from behind) and fight only foes in reach of their slot, so ranks and flank hits matter. Orders go to whole bands: `attack(side, ids, target_band)`, `aim(side, ids, structure)` (engines), `set_run`. Charge damage grows with speed (`Combat.impact`, `Combat.impact_fraction`, `SimUnit.speed_now`, `GameData.IMPACT_*`). Morale is the band's (`_shake_band`, `_break_band`, `_spread_rout`: one break can spread). A field bigger than `BattleSetup.cap` keeps the rest waiting (`BattleSetup.side_cap` / `fit`, `SimSide.waiting`, `BattleSim.waiting` / `entry_point` / `set_waiting_order`).
+- Weather (phase 10 Part 3, `docs/plans/phase-10-part3-weather.md`): `GameData.WEATHER` (clear / rain / fog / storm: battle
+  multipliers, `map_cost_mult`, `sight`, `look`, `desc`), `BattleSetup.weather`, `BattleSim.apply_weather` at spawn
+  (engines keep their reach), auto-resolve `_weather_dps`; `view/weather_fx.gd` (`WeatherFx`: rain, depth fog, storm
+  light and lightning), `BattleAudio.set_weather`, the builder's Weather button, the top bar label. Campaign:
+  `CampaignData.SEASONS` / `TURNS_PER_SEASON` / `WEATHER_REGION` / `WEATHER_ODDS`, `state.weather {now, next}` (save 12),
+  `Campaign.season` / `weather_at` / `forecast_at` / `pending_weather`, `MapGrid.set_weather` (path costs), `Fog.radius`
+  (sight), `MapView.set_weather`, the map's season text and hover line, the pre-battle weather row, help page 8.
+  Model building also has `Model.carry(hand)` (everything built inside follows that arm) and `flame` (UV.y flag: flames
+  flicker and glow in the shader whatever the clip).
 - Animation (phase 10 Part 2, `docs/plans/phase-10-part2-animation.md`): every `_ss.glb` vertex carries a part tag (UV.x:
   `GameData.PARTS`, body, legs, arms with what each hand holds, mount legs and neck, engine arm, wheel) and its joint
   (UV2: pivot height, depth), set by `tools/blender/units.py` (`Model.part`, `@held`). `view/unit_anim.gdshaderinc` turns
