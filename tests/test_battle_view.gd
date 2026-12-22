@@ -357,6 +357,16 @@ func test_banners_one_per_band_reused_hidden_and_coloured_by_state() -> void:
 	T.eq(view.banner_count(), 0, "cleared")
 
 
+func test_flag_bars_show_the_men_left_and_only_ones_own_morale() -> void:
+	T.eq(view._bars_cell(1.0, -1.0).position.y, 0.0, "a foe's flag has no morale bar")
+	T.ok(view._bars_cell(1.0, 0.0).position.y > 0.0, "one's own has, empty at 0")
+	T.ok(view._bars_cell(0.01, -1.0).position.x > 0.0, "a last man still shows")
+	var tex := Rect2(Vector2.ZERO, view._bars_tex().get_size())
+	for men: float in [0.0, 0.5, 1.0, 2.0]:
+		for morale: float in [-1.0, 0.0, 0.5, 1.0]:
+			T.ok(tex.encloses(view._bars_cell(men, morale)), "men %.1f morale %.1f: a cell of the picture" % [men, morale])
+
+
 func make_view(preset: String) -> BattleView:
 	var v := BattleView.new()
 	v.renderer = StubRenderer.new()

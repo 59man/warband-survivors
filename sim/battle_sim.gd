@@ -28,6 +28,7 @@ enum Morale {
 }
 
 const ROUT_AHEAD := 30.0 # metres ahead a routed runner looks for blocked ground (nav waypoint)
+const MARCH_SPEED := 0.4 # m/s: a man faster than this is on the move (band_banners)
 const BAND_KEY := 100000 # BUG-56: a band key is side * BAND_KEY + band (more bands than this on one side never happen)
 const THINK_EVERY := 6 # steps between re-thinks (0.2 s), staggered by unit id
 const STILL_MOVE := 0.05 # hero_move at most this long, or a Captain moving at most this share of his speed, counts as standing still (_enter_door, set_hero_move)
@@ -922,8 +923,10 @@ static func band_key(u: SimUnit) -> int:
 ## One banner per band with a living unit, both sides, for the view: {key (band_key), side, pos (centre of its living
 ## units on the ground, or of those up on the wall-top and ladders when they are more), icon (ink icon of its most common
 ## troop), troop (its key), state}. state from the band (phase E Task 5): 2 when it is broken (routing, shattered or crumbling), 1 when it
-## wavers and is the viewer's (a foe's wavering is not shown), else 0 (also in battles without morale). The hero and
-## structures are in no band.
+## wavers and is the viewer's (a foe's wavering is not shown), else 0 (also in battles without morale). For the bars: men (its
+## living share) and morale (0 to 1; -1 for a foe's, which is not shown, and without morale). For the cards: hp (its hit points
+## as a share of the full band's), doing ("fight", "shoot", "march" or "") and foe (the band_key most of its men strike at, -1
+## none). The hero and structures are in no band.
 func band_banners(viewer: int) -> Array[Dictionary]:
 	var bands := { } # key to [n, band, sum of positions below, side, {unit key: count}, n up, sum up]
 	for u in units:
@@ -931,9 +934,20 @@ func band_banners(viewer: int) -> Array[Dictionary]:
 			continue
 		var k := band_key(u)
 		if not bands.has(k):
-			bands[k] = [0, u.band, Vector2.ZERO, u.side, { }, 0, Vector2.ZERO]
+			bands[k] = [0, u.band, Vector2.ZERO, u.side, { }, 0, Vector2.ZERO, 0.0, 0, 0, 0, { }]
 		var b: Array = bands[k]
 		b[0] += 1
+		b[7] += u.hp / u.max_hp
+		if u.speed_now > MARCH_SPEED:
+			b[10] += 1
+		if u.cooldown > 0.0 and u.target != null and not u.target.dead: # he has just struck or shot
+			if (u.ranged or u.mage) and not hits_melee(u, u.target):
+				b[9] += 1
+			else:
+				b[8] += 1
+				if u.target.band != -1:
+					var fk := band_key(u.target)
+					b[11][fk] = b[11].get(fk, 0) + 1
 		if _wall[u.id]: # on a wall-top or a ladder
 			b[5] += 1
 			b[6] += u.pos
@@ -955,7 +969,28 @@ func band_banners(viewer: int) -> Array[Dictionary]:
 			elif st == Morale.WAVERING and b[3] == viewer:
 				state = 1
 		var pos: Vector2 = b[6] / b[5] if b[5] * 2 > b[0] else b[2] / (b[0] - b[5]) # over the larger part (Review Focus 2)
-		out.append({ key = k, side = b[3], pos = pos, icon = GameData.UNITS[top].icon, troop = top, state = state })
+		var foe := -1
+		for fk: int in b[11]:
+			if foe < 0 or b[11][fk] > b[11][foe]:
+				foe = fk
+		var band: Dictionary = sides[b[3]].bands[b[1]]
+		var full := float(maxi(band.men0, b[0]))
+		var few := maxi(1, b[0] / 12) # the front rank is enough: the others wait behind it
+		out.append(
+			{
+				key = k,
+				side = b[3],
+				pos = pos,
+				icon = GameData.UNITS[top].icon,
+				troop = top,
+				state = state,
+				men = b[0] / full,
+				morale = clampf(band.morale / band.max_morale, 0.0, 1.0) if morale_on and b[3] == viewer and band.max_morale > 0.0 else -1.0,
+				hp = b[7] / full,
+				doing = "fight" if b[8] >= few else ("shoot" if b[9] >= few else ("march" if b[10] * 2 > b[0] else "")),
+				foe = foe,
+			}
+		)
 	return out
 
 

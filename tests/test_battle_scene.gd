@@ -1559,3 +1559,42 @@ func test_the_pointer_follows_what_it_is_on() -> void:
 	T.eq(b.cursor_at(b._screen_of(own)), "select", "an own man: he can be picked")
 	b.paused = true
 	T.eq(b.cursor_at(b._screen_of(own)), "point", "paused: the plain pointer")
+
+
+## Owner 2026-12-22 (as in Total War): the regiment under the pointer lights up, a red line runs to the foe it was sent at.
+func test_the_regiment_under_the_pointer_lights_up_and_an_attack_shows_its_line() -> void:
+	var b := start("field")
+	for i in 5:
+		b.sim.step()
+	var foe: SimUnit = b.sim.alive(1).filter(func(u: SimUnit) -> bool: return u.band != -1)[0]
+	b.camera.focus = foe.pos
+	b._process(0.0)
+	var key := b.band_at(b._screen_of(foe))
+	T.eq(key / BattleSim.BAND_KEY, 1, "a foe's regiment")
+	b.view.renderer.set_pointed(key, b.human)
+	b._process(0.0)
+	var lit := 0
+	for g: UnitRenderer.Group in b.view.renderer._groups.values():
+		for i in g.n:
+			if g.buf[i * UnitRenderer.MM_STRIDE + 16] >= UnitRenderer.POINTED:
+				lit += 1
+				T.eq(g.side, 1, "only the foe's men")
+	T.eq(lit, b.sim.alive(1).filter(func(u: SimUnit) -> bool: return BattleSim.band_key(u) == key).size(), "every man of it")
+	press(KEY_1)
+	b._slow_tick()
+	T.ok(b.view._route_line == null, "no order, no line")
+	T.ok(b.sim.attack(b.human, b.selection, key), "sent at it")
+	b._slow_tick()
+	T.ok(b.view._route_line != null, "a line to the foe")
+
+
+func test_who_loses_faster_is_losing_his_melee() -> void:
+	var b := start("field")
+	var d := func(key: int, hp: float, foe: int) -> Dictionary: return { key = key, hp = hp, doing = "fight", foe = foe }
+	b.band_info = { }
+	for i in 20:
+		b._watch_bands([d.call(1, 1.0 - 0.01 * i, 2), d.call(2, 1.0 - 0.04 * i, 1)] as Array[Dictionary], 0.2)
+	T.eq([b.band_info[1].edge, b.band_info[2].edge], [1, -1], "the first loses a quarter as much: it wins")
+	for i in 200:
+		b._watch_bands([d.call(1, 0.8, 2), d.call(2, 0.2, 1)] as Array[Dictionary], 0.2)
+	T.eq(b._loss_rate[2] < 0.001, true, "with no more losses the rate fades")

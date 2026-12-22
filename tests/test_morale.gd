@@ -735,6 +735,30 @@ func test_band_banners_one_per_living_band_with_icon_and_state() -> void:
 	T.eq(s.band_banners(0).size(), 1, "a band with no living unit has no banner")
 
 
+## Owner 2026-12-22 (as in Total War): the flag's bars and the card's state mark come from band_banners.
+func test_band_banners_say_what_a_band_does_and_what_is_left_of_it() -> void:
+	var s := marks_sim()
+	var of := func(side: int) -> Dictionary: return s.band_banners(0).filter(func(x: Dictionary) -> bool: return x.side == side)[0]
+	T.near(of.call(0).men, 1.0, 0.001, "every man stands")
+	T.near(of.call(0).morale, 1.0, 0.001, "his own morale shows")
+	T.eq(of.call(1).morale, -1.0, "a foe's morale does not")
+	T.eq(of.call(0).doing, "", "nobody has struck or moved")
+	var mine := troops(s, 0)
+	var foes := troops(s, 1)
+	for u in mine:
+		u.target = foes[0]
+		u.cooldown = 0.5
+	T.eq(of.call(0).doing, "fight", "blows fall")
+	T.eq(of.call(0).foe, BattleSim.band_key(foes[0]), "on that band")
+	for u in mine:
+		u.cooldown = 0.0
+		u.speed_now = 2.0
+	T.eq(of.call(0).doing, "march", "on the move")
+	mine[0].dead = true
+	T.near(of.call(0).men, 1.0 - 1.0 / mine.size(), 0.001, "one man less")
+	T.near(of.call(0).hp, 1.0 - 1.0 / mine.size(), 0.001, "and his hit points")
+
+
 
 ## Phase 6 Task 5: a rout spreads. Phase E Task 5: from band to band, once: the runner's band, a band with a man within
 ## ally_rout_r and one beyond it.

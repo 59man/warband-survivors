@@ -21,6 +21,9 @@ const DEATH_TIME := 1.0 # tip over for the first part, sink for the rest
 const DEATH_TIP := 0.4 # fraction of DEATH_TIME spent tipping
 const DEATH_SINK := 0.6 # metres
 const FALLBACK_COLOUR := Color(0.5, 0.5, 0.5)
+const POINTED := 1024 # added to a man's blend code while the pointer is on his regiment
+const POINT_FOE := Color(0.75, 0.08, 0.04)
+const POINT_OWN := Color(0.5, 0.38, 0.1)
 const RING_COLOUR := Color(1.0, 0.8, 0.2)
 ## Variety inside a regiment (phase E Task 10, view only): a unit draws look id % count of its troop (<key>_ss.glb, then
 ## <key>_v1_ss.glb ...), is SIZE_JITTER larger or smaller and TINT_JITTER lighter or darker, all from its id.
@@ -53,6 +56,7 @@ class Slot extends RefCounted:
 	var group: Group
 	var pos := Vector3.ZERO # where it was drawn last (the selection ring follows it)
 	var side := 0
+	var band := -2 # its band_key, -2 for a man in none (set_pointed)
 	var prev_pos := Vector2.ZERO
 	var cur_pos := Vector2.ZERO
 	var prev_yaw := 0.0
@@ -108,6 +112,8 @@ var top_height := func(p: Vector2) -> float:
 	return ground_height.call(p)
 var ground_height := func(_p: Vector2) -> float:
 	return 0.0
+var _pointed := -1 # the band_key of the regiment under the pointer, -1 for none
+var _human := -1 # the side the person plays, for the colour of that light
 var _selected := { } # unit id to true
 var _shader: Shader
 var _stamp := 0
@@ -284,6 +290,19 @@ func _gait_of(s: Slot) -> int:
 		if v >= g[0]:
 			gait = g[1]
 	return GameData.ANIM[gait].id
+
+
+## Lights up the men of band `key` (a BattleSim.band_key, -1 for none): red for a foe of side `human`, gold for his own.
+func set_pointed(key: int, human: int) -> void:
+	_pointed = key
+	if human != _human:
+		_human = human
+		for g: Group in _groups.values():
+			g.node.material_override.set_shader_parameter("point_color", _point_colour(g.side))
+
+
+func _point_colour(side: int) -> Color:
+	return POINT_OWN if side == _human else POINT_FOE
 
 
 func set_selected(ids: Array[int]) -> void:
@@ -485,6 +504,7 @@ func _new_slot(u: SimUnit) -> Slot:
 		return null
 	var s := Slot.new()
 	s.side = u.side
+	s.band = BattleSim.band_key(u) if u.band != -1 else -2
 	s.prev_pos = u.pos
 	s.cur_pos = u.pos
 	s.on_wall = u.on_wall
@@ -556,6 +576,7 @@ func _group_of(key: String, side: int, look: int, mesh: Mesh) -> Group:
 		m.set_shader_parameter("clip_tex", anim_tables().texture)
 		m.set_shader_parameter("side_color", _colour_of(side))
 		m.set_shader_parameter("tint_jitter", TINT_JITTER)
+		m.set_shader_parameter("point_color", _point_colour(side))
 		g.side = side
 		g.node.material_override = m
 		add_child(g.node)
@@ -590,7 +611,7 @@ func _write(s: Slot, b: Basis) -> void:
 	buf[at + 13] = 1.0
 	buf[at + 14] = 1.0
 	buf[at + 15] = 1.0
-	buf[at + 16] = _blend_code(s)
+	buf[at + 16] = _blend_code(s) + (POINTED if s.band == _pointed else 0)
 	buf[at + 17] = s.tint + (8 if s.flash_on else 0) + 16 * (int(s.roll * ROLL_STEPS) % ROLL_STEPS)
 	buf[at + 18] = _clip_code(s)
 	buf[at + 19] = s.clip_t + _clip_offset(s)

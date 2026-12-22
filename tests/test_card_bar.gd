@@ -263,6 +263,17 @@ func test_cards_carry_order_marks() -> void:
 	T.ok(found, "a wedge shows its formation mark")
 
 
+## Owner 2026-12-22 (as in Total War): a card shows what its regiment is at, and whether it wins its melee.
+func test_a_card_takes_the_state_of_its_regiment() -> void:
+	var c := UnitCard.new()
+	T.eq(c.doing, "", "standing: no mark")
+	c.set_doing("fight", -1)
+	T.eq([c.doing, c.edge], ["fight", -1], "a melee it loses")
+	for what: String in ["fight", "shoot", "march"]:
+		T.ok(InkIcons.KINDS.has(UnitCard.DOING_ICONS[what]), "%s has a picture" % what)
+	c.free()
+
+
 func test_pointing_at_a_card_shows_its_name_at_once() -> void:
 	var c := UnitCard.new()
 	vp.add_child(c)

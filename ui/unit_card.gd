@@ -12,6 +12,7 @@ extends Button
 
 const SIZE := Vector2(72, 96)
 const COMPACT_SIZE := Vector2(48, 64) # the map panel's cards: icon, count and bar only
+const DOING_ICONS := { fight = "sword", shoot = "arrows", march = "boots" }
 const STEADY := Color("#55585c") # iron
 const AMBER := Color("#d98b1c")
 const RED := Color("#b3261a")
@@ -59,6 +60,8 @@ var regiment := false
 var men := 0
 var full := 0
 var marks: Array = [] # ink icon kinds of the orders given to a regiment card (set_marks)
+var doing := "" # what the regiment is at: "fight", "shoot", "march" or "" (set_doing)
+var edge := 0 # its melee: 1 it wins, -1 it loses
 var morale := 1.0 # 0..1 of the regiment's top morale
 var small := false:
 	set(v):
@@ -257,6 +260,16 @@ func set_marks(kinds: Array) -> void:
 	queue_redraw()
 
 
+## What the regiment is doing, drawn in the picture's top right corner: a sword (on green while it wins its melee, on red
+## while it loses), arrows while it shoots, a boot on the march; nothing while it stands.
+func set_doing(what: String, winning: int) -> void:
+	if what == doing and winning == edge:
+		return
+	doing = what
+	edge = winning
+	queue_redraw()
+
+
 func morale_share() -> float:
 	return morale
 
@@ -416,6 +429,10 @@ func _draw_regiment() -> void:
 		var m := Rect2((size.x - side) / 2.0 + i * mark, 8.0 + side - mark, mark, mark)
 		draw_rect(m, Color(Ink.PAPER, 0.85))
 		InkIcons.draw(self, m.grow(-1.0), marks[i], Ink.INK)
+	if doing != "":
+		var c := Rect2((size.x + side) / 2.0 - mark - 4.0, 8.0, mark + 4.0, mark + 4.0)
+		draw_rect(c, GOOD.lightened(0.3) if edge > 0 else (RED.lightened(0.15) if edge < 0 else Color(Ink.PAPER, 0.9)))
+		InkIcons.draw(self, c.grow(-1.0), DOING_ICONS[doing], Ink.INK)
 	var men_bar := Rect2(6, size.y - 14, size.x - 12, 5)
 	draw_rect(men_bar, Ink.PAPER_DARK)
 	draw_rect(Rect2(men_bar.position, Vector2(men_bar.size.x * strength, men_bar.size.y)), Ink.INK)

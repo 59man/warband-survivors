@@ -76,6 +76,8 @@ const BANNER_LIFT := 4.0 # metres above the ground: over the heads of the band, 
 const BANNER_PIXEL := 0.0006 # Sprite3D pixel_size of a fixed-size picture: its edge on screen is about BANNER_PX x this x the view height
 const BANNER_PX := 128 # the picture's pixels
 const BANNER_FRAME_SCALE := 1.2 # the frame is this much bigger than the picture: a rim of it shows
+const BARS_STEPS := 16 # steps a flag's bars have (men and morale), one cell of _bars_tex each
+const BARS_SIZE := Vector2i(128, 30) # a cell's pixels, on the scale of the picture
 const BANNER_FOLLOW := 10.0 # per second: how fast a banner catches up with its band
 const BANNER_EDGE := Color("#1c140c") # calm: a dark rim
 const BANNER_GOLD := Color("#e0b84a") # selected (the style guide's GOLD)
@@ -89,6 +91,7 @@ const ZONE_LIFT := 0.12 # metres above the ground
 const DRAG_COLOUR := Color("#e6c36a") # the ghost line of a right drag
 const DRAG_LINE := 0.6
 const ROUTE_COLOUR := Color("#8fd0e8") # the route line of the selected regiments (their waypoints)
+const ATTACK_COLOUR := Color("#d2402e") # the line to the foe a selected regiment was sent at
 const RING_WIDTH := 0.8 # metres: the range rings Space shows
 const RING_LIFT := 0.15 # above the ground, over the zone wash
 const RING_OWN_LIGHTEN := 0.45 # own reach: the side colour, light
@@ -110,6 +113,7 @@ class Banner extends RefCounted:
 	var root: Node3D
 	var plate: Sprite3D
 	var frame: Sprite3D
+	var bars: Sprite3D
 	var target: Vector3
 	var icon := ""
 	var side := -1
@@ -178,6 +182,7 @@ var _banners := { } # band key to its Banner
 var _banner_stamp := 0
 var _banner_texes := { } # icon|colour to its picture
 var _banner_frame: ImageTexture
+var _banner_bars: ImageTexture # see _bars_tex
 var _marker_mesh: ArrayMesh
 var _tree_mesh: ArrayMesh
 var _reed_mesh: ArrayMesh
@@ -384,7 +389,7 @@ func set_hold_marks(side: int, marks: Array[Dictionary]) -> void:
 ## One banner per band ({key, side, pos, icon, state}, see BattleSim.band_banners) a few metres over its centre, a
 ## billboard: the troop's ink icon on parchment under a strip in the side's colour, in a frame that is amber when
 ## the band wavers (state 1), red when it runs or crumbles (2), gold when its key is in `selected` (a dict of band
-## keys), else dark. Red outranks gold. Nodes are kept by band key and follow the band smoothly (the marks come
+## keys), else dark. Red outranks gold. Under it stand the bars: the men it has left and one's own morale. Nodes are kept by band key and follow the band smoothly (the marks come
 ## a few times a second); a banner of a band no longer listed goes. Pictures are drawn once per icon and colour.
 func set_banners(list: Array[Dictionary], selected: Dictionary) -> void:
 	_banner_stamp += 1
@@ -398,6 +403,10 @@ func set_banners(list: Array[Dictionary], selected: Dictionary) -> void:
 			b.plate = _banner_sprite(null, 1.0, 1)
 			b.root.add_child(b.frame)
 			b.root.add_child(b.plate)
+			b.bars = _banner_sprite(_bars_tex(), 1.0, 1)
+			b.bars.region_enabled = true
+			b.bars.offset.y = -0.5 * (BANNER_PX * BANNER_FRAME_SCALE + BARS_SIZE.y)
+			b.root.add_child(b.bars)
 			add_child(b.root)
 			b.fresh = true
 			_banners[k] = b
@@ -417,6 +426,7 @@ func set_banners(list: Array[Dictionary], selected: Dictionary) -> void:
 			b.icon = d.icon
 			b.side = d.side
 			b.plate.texture = _banner_tex(b.icon, side_colour(b.side))
+		b.bars.region_rect = _bars_cell(d.get("men", 1.0), d.get("morale", -1.0))
 		b.state = d.state
 		b.edge = (
 			ROUT_COLOUR if d.state == 2
@@ -630,6 +640,30 @@ func _banner_sprite(tex: Texture2D, scale: float, priority: int) -> Sprite3D:
 	return sp
 
 
+## The bars under a flag, every look in one picture so a flag costs one node for them: across, the men left (0 to
+## BARS_STEPS); down, the morale (row 0 = not shown, a foe's; then 0 to BARS_STEPS), green, amber or red.
+func _bars_tex() -> ImageTexture:
+	if _banner_bars == null:
+		var img := Image.create_empty(BARS_SIZE.x * (BARS_STEPS + 1), BARS_SIZE.y * (BARS_STEPS + 2), false, Image.FORMAT_RGBA8)
+		var room := BARS_SIZE.x - 8
+		for x in BARS_STEPS + 1:
+			for y in BARS_STEPS + 2:
+				var at := Vector2i(x, y) * BARS_SIZE
+				img.fill_rect(Rect2i(at, Vector2i(BARS_SIZE.x, BARS_SIZE.y if y > 0 else 18)), BANNER_EDGE)
+				img.fill_rect(Rect2i(at + Vector2i(4, 4), Vector2i(roundi(float(room * x) / BARS_STEPS), 10)), BANNER_PARCHMENT)
+				if y > 0:
+					var m := float(y - 1) / BARS_STEPS
+					var pen := UnitCard.GOOD.lightened(0.25) if m > 0.5 else (WAVER_COLOUR if m > 0.25 else ROUT_COLOUR)
+					img.fill_rect(Rect2i(at + Vector2i(4, 18), Vector2i(roundi(room * m), 8)), pen)
+		_banner_bars = ImageTexture.create_from_image(img)
+	return _banner_bars
+
+
+func _bars_cell(men: float, morale: float) -> Rect2:
+	var cell := Vector2i(ceili(clampf(men, 0.0, 1.0) * BARS_STEPS), 0 if morale < 0.0 else 1 + ceili(minf(morale, 1.0) * BARS_STEPS))
+	return Rect2(cell * BARS_SIZE, BARS_SIZE)
+
+
 ## The plain white square the frame colours (modulate), made once.
 func _banner_frame_tex() -> ImageTexture:
 	if _banner_frame == null:
@@ -790,8 +824,8 @@ func show_route_drag(points: PackedVector2Array) -> void:
 ## The routes of the selected regiments, one array per regiment (anchor, then each point to go): a line with a ring on
 ## each waypoint; an array with no route of two points or more hides them. Replaced on every call (BUG-56: every
 ## selected regiment, not only the first).
-func set_route_lines(lines: Array[PackedVector2Array]) -> void:
-	var key := hash(lines)
+func set_route_lines(lines: Array[PackedVector2Array], attacks: Array[PackedVector2Array] = []) -> void:
+	var key := hash([lines, attacks])
 	if _route_line != null and key == _route_key: # same routes: keep the meshes (OPT-24)
 		return
 	_route_key = key
@@ -799,13 +833,14 @@ func set_route_lines(lines: Array[PackedVector2Array]) -> void:
 		remove_child(_route_line)
 		_route_line.queue_free()
 		_route_line = null
-	for points in lines:
+	for points in lines + attacks:
 		if points.size() < 2:
 			continue
+		var colour := ATTACK_COLOUR if points in attacks else ROUTE_COLOUR
 		if _route_line == null:
 			_route_line = Node3D.new()
 			add_child(_route_line)
-		var ribbon := _ribbon_node(_sampled(points), DRAG_LINE * 0.7, ROUTE_COLOUR)
+		var ribbon := _ribbon_node(_sampled(points), DRAG_LINE * 0.7, colour)
 		_route_line.add_child(ribbon)
 		for k in range(1, points.size()):
 			var ring := MeshInstance3D.new()
@@ -813,7 +848,7 @@ func set_route_lines(lines: Array[PackedVector2Array]) -> void:
 			torus.inner_radius = 0.9
 			torus.outer_radius = 1.3
 			ring.mesh = torus
-			ring.material_override = _flat(ROUTE_COLOUR)
+			ring.material_override = _flat(colour)
 			ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			ring.position = Vector3(points[k].x, ground_height_at(points[k]) + ZONE_LIFT, points[k].y)
 			ribbon.add_child(ring)

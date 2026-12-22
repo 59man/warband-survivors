@@ -220,6 +220,7 @@ func cards() -> Array[Dictionary]:
 		var d: Dictionary = bands[b]
 		var bd: Dictionary = sim.sides[h].bands[b]
 		var st: int = sim.band_state(h, b)
+		var info: Dictionary = _battle.band_info.get(h * BattleSim.BAND_KEY + b, { })
 		out.append(
 			{
 				band = b,
@@ -230,6 +231,8 @@ func cards() -> Array[Dictionary]:
 				morale = bd.morale / bd.max_morale if bd.max_morale > 0.0 else 1.0,
 				state = 0 if st == BattleSim.Morale.STEADY else (1 if st == BattleSim.Morale.WAVERING else 2),
 				marks = _order_marks(bd),
+				doing = info.get("doing", ""),
+				edge = info.get("edge", 0),
 				selected = d.sel > 0 and d.sel == d.men,
 				name = GameData.UNITS[d.key].name,
 				group = band_group.get(b, 0),

@@ -42,6 +42,8 @@ const WALL_CELL := 20.0 # metres: wall troops (no band) share a range ring per c
 const HOVER_PX := 36.0 # how near the pointer must be to a unit for Space to list its type
 const STRUCTURE_PICK := 8.0 # metres: a right click this near a tower, wall section or the gate (on the wall-top plane) picks it
 const CURSOR_EVERY := 0.1 # seconds between two looks at what the mouse points at (cursor_at)
+const EDGE_TIME := 4.0 # seconds over which a regiment's losses are smoothed to say who wins a melee (_watch_bands)
+const EDGE_RATIO := 1.5 # it wins (or loses) when it loses this many times less (or more) of itself than its foe
 const TICK := 0.2 # seconds between selection, marker and group-count updates
 
 ## The setup the next battle scene starts with (set by the start menu before switching scenes).
@@ -74,6 +76,11 @@ var selected_group := "all" # a group of GameData.GROUPS or "all" while the sele
 var group_slots := { }
 const SPLIT_SLOTS: Array[int] = [7, 8, 9, 5, 6] # the slots a Split takes, in order (Ruling 16)
 var selected_slot := 0 # the slot the selection was last taken from, 0 after any other pick
+## What each regiment does (BattleSim.band_banners by band_key, with `edge`: 1 it wins its melee, -1 it loses it, 0 even or no
+## melee), from the last slow tick: the cards show it.
+var band_info := { }
+var _watched_at := 0.0 # sim time of the last _watch_bands
+var _loss_rate := { } # band_key -> the share of its hit points it loses a second, smoothed over EDGE_TIME
 var _cursor_in := 0.0 # seconds to the next look at what the pointer stands on (cursor_at)
 var _pointer := Vector2.ZERO # where the last mouse motion put the pointer (viewport pixels): Space lists the type under it
 var ranges_held := false # Space is down: the ground shows the reach of ranged troops and towers
@@ -248,7 +255,7 @@ func _process(delta: float) -> void:
 	_cursor_in -= delta
 	if _cursor_in <= 0.0:
 		_cursor_in = CURSOR_EVERY
-		Cursors.use(cursor_at(_pointer) if get_viewport().gui_get_hovered_control() == null else "point")
+		_point()
 	if _measure > 0.0:
 		_measure_frame(delta)
 
@@ -693,15 +700,59 @@ func foe_band_at(px: Vector2, radius_px: float) -> int:
 
 ## The pointer (Cursors) for the mouse at screen point `px`: with troops selected a sword on a foe ("shoot" when every one
 ## of them is a shooter with arrows left) and a ram on a gate, tower or wall an engine can hit; gold ticks on own troops.
-func cursor_at(px: Vector2) -> String:
+func cursor_at(px: Vector2, key := band_at(px)) -> String:
 	if human < 0 or paused or over:
 		return "point"
 	if not deploying and not selection.is_empty():
 		if _selection_has_engine() and structure_at(px) != null:
 			return "siege"
-		if foe_band_at(px, PICK_PX) >= 0:
+		if key >= 0 and _side_of(key) != human:
 			return "shoot" if selection.all(func(id: int) -> bool: return sim.units[id].ranged and sim.units[id].ammo != 0) else "attack"
-	return "select" if not pick_band(px, PICK_PX).is_empty() else "point"
+	return "select" if key >= 0 and _side_of(key) == human else "point"
+
+
+## The band_key of the regiment at screen point `px`: a foe's first, else the person's own; -1 when none.
+func band_at(px: Vector2) -> int:
+	if human < 0:
+		return -1
+	var key := foe_band_at(px, PICK_PX)
+	if key < 0:
+		var own := pick_band(px, PICK_PX)
+		if not own.is_empty():
+			key = BattleSim.band_key(sim.units[own[0]])
+	return key
+
+
+func _side_of(key: int) -> int:
+	@warning_ignore("integer_division")
+	return key / BattleSim.BAND_KEY
+
+
+## The pointer, and the men it stands on lit up: red for a foe, gold for one's own; a card lights its regiment too.
+func _point() -> void:
+	var on := get_viewport().gui_get_hovered_control()
+	var key := -1
+	if on == null:
+		key = band_at(_pointer)
+	elif on is UnitCard and on.has_meta(&"band") and human >= 0:
+		key = human * BattleSim.BAND_KEY + int(on.get_meta(&"band"))
+	Cursors.use(cursor_at(_pointer, key) if on == null else "point")
+	view.renderer.set_pointed(key if not paused and not over else -1, human)
+
+
+## Keeps `band_info` and the losses behind its `edge`: `dt` seconds since the last call.
+func _watch_bands(list: Array[Dictionary], dt: float) -> void:
+	var info := { }
+	var share := 1.0 - exp(-dt / EDGE_TIME)
+	for d in list:
+		var old: float = band_info[d.key].hp if band_info.has(d.key) else d.hp
+		_loss_rate[d.key] = lerpf(_loss_rate.get(d.key, 0.0), maxf(old - d.hp, 0.0) / maxf(dt, 0.001), share)
+		info[d.key] = d
+	for d in list:
+		var own: float = _loss_rate[d.key]
+		var foe: float = _loss_rate.get(d.foe, 0.0) if d.doing == "fight" and d.foe >= 0 else own
+		d.edge = 1 if own * EDGE_RATIO < foe else (-1 if foe * EDGE_RATIO < own else 0)
+	band_info = info
 
 
 ## The band_key of the banner nearest screen point `px` within `radius_px`, of the human's own bands (`own`) or the others';
@@ -1272,15 +1323,20 @@ func _slow_tick() -> void:
 			bands[k] = true
 	view.renderer.set_selected(rings)
 	view.set_hold_marks(human, sim.hold_marks(human))
+	var list := sim.band_banners(human)
+	_watch_bands(list, sim.time - _watched_at)
+	_watched_at = sim.time
 	_show_route()
-	view.set_banners(sim.band_banners(human), bands)
+	view.set_banners(list, bands)
 	_refresh_rings()
 	hud.refresh_bar()
 
 
-## The line each selected regiment still walks (its anchor, then the points of its route); none for one without a route.
+## The line each selected regiment still walks (its anchor, then the points of its route), and a red one to the foe it was
+## sent at; none for one without either.
 func _show_route() -> void:
 	var lines: Array[PackedVector2Array] = []
+	var attacks: Array[PackedVector2Array] = []
 	if human >= 0 and not deploying:
 		var seen := {}
 		for id in selection:
@@ -1293,7 +1349,11 @@ func _show_route() -> void:
 				var line := PackedVector2Array([sim.sides[human].bands[u.band].anchor])
 				line.append_array(way)
 				lines.append(line)
-	view.set_route_lines(lines)
+			elif u.band >= 0:
+				var foe: Dictionary = band_info.get(sim.sides[human].bands[u.band].target, { })
+				if not foe.is_empty():
+					attacks.append(PackedVector2Array([sim.sides[human].bands[u.band].anchor, foe.pos]))
+	view.set_route_lines(lines, attacks)
 
 
 ## The rings Space shows, each {pos, r, kind, unit}: "own" = the reach of every ranged band of the selection (all own
