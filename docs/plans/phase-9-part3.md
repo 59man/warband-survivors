@@ -33,13 +33,14 @@ a portrait and a personal story moment. No new branches in code.
 | The Beasts | Sky Reader | speed on the map and in the charge |
 | The Cult | Chain Warden | keeps converts and summons in line |
 
-- [ ] `test_every_faction_has_three_hero_types` becomes four; saves with three still load.
-- [ ] The computer factions hire them from the same offer.
-- [ ] Balance check: with equal armies no new hero wins more than 60 % against the older ones of his faction.
+- [x] `test_every_faction_has_three_hero_types` becomes four; saves with three still load.
+- [x] The computer factions hire them from the same offer.
+- [x] Balance check: with equal armies no new hero wins more than 60 % against the older ones of his faction.
 
 ## Task 4: cheaper melee
 
-- [ ] Profile the step of a big melee (field preset, 1000 men), cut the largest cost, results unchanged (same state hash).
+- [x] Profile the step of a big melee (field preset, 1000 men), cut the largest cost, results unchanged (same state hash).
+  Measured: no single large cost, two trims without gain, nothing changed (`docs/decisions.md`).
 
 ## Task 5: three playtester agents (owner, 2026-12-22)
 

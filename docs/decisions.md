@@ -1413,3 +1413,12 @@ own rules unless the owner says otherwise.
 - `tests/hero_check.gd`: equal armies in the open, the new hero against each older one, both sides, one seed. Won 3/6,
   1/6, 2/6 and 3/6. The Chain Warden first won 6/6 with 5 % army damage and 10 % damage in the ability; both were removed.
   Six battles are few: a rough check, not proof of balance.
+
+## Phase 9 Part 3 Task 4: cheaper melee, measured and left alone (2026-12-22)
+
+- The `field` preset (1,001 men at the peak) costs 6.0 ms a step on average on a quiet machine: 0.4 grid, 0.7 orders, 2.7
+  thinking, 2.1 moving. `_nearest`, `_crowd_push` and `_band_man` take about 10 %, 8 % and 5 % of it: no single large cost.
+- Tried: `_band_man` over the crowd grid instead of the band's list (same battles, no gain beyond the noise) and one
+  length and one normalisation less per pair in `_crowd_push` (same battles, 249.4 to 248.7 thousand million instructions,
+  0.3 %). Neither is worth its code. A real gain needs native code or fewer decisions a second, which changes the battles.
+- Measure with `perf stat -e instructions:u`, not with `step_avg`: the same battle read 6 to 29 ms while other jobs ran.

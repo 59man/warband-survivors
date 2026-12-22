@@ -158,6 +158,29 @@ func test_more_ladders_weaken_the_defender() -> void:
 	T.ok(AutoResolve.side_strength(open, 1) < s4, "even with every ladder the wall still counts")
 
 
+## Who climbs over needs no gate: ladders on every spot take AUTO_LADDER_GATE of its counted hit points, half of them half.
+func test_ladders_lower_the_counted_gate() -> void:
+	var st := _walled(4)
+	var full := AutoResolve.side_strength(st, 1)
+	var gate: float = st.gate.hp
+	st.gate.hp = gate * (1.0 - CampaignData.AUTO_LADDER_GATE)
+	T.near(AutoResolve.side_strength(st, 1, { ladder_gate = 0.0 }), full, full * 0.0001, "= that much less gate")
+	st.gate.hp = gate * (1.0 - CampaignData.AUTO_LADDER_GATE / 2.0)
+	var half := AutoResolve.side_strength(_walled(2), 1)
+	st.ladders = 2
+	T.near(AutoResolve.side_strength(st, 1, { ladder_gate = 0.0 }), half, half * 0.0001, "half the ladders, half of it")
+
+
+func test_more_towers_never_weaken_the_defender() -> void:
+	var st := _walled(0)
+	var last := 0.0
+	for n in 5:
+		st.towers.resize(n)
+		var s := AutoResolve.side_strength(st, 1)
+		T.ok(s > last, "%d towers: %f after %f" % [n, s, last])
+		last = s
+
+
 func test_a_hungry_side_is_weaker_by_hungry_dmg() -> void:
 	var st := _setup({ spearman = 30, archer = 10 }, { spearman = 30, archer = 10 })
 	var fed := AutoResolve.side_strength(st, 1)

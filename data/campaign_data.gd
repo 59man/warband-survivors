@@ -227,6 +227,7 @@ const LADDER_WALL_SHARE := 0.3 # wall_factor = 1 - this x ladders / ladder spots
 const AUTO_CLASS_DPS := { "inf": 1.0, "rng": 4.0, "cav": 0.5, "mage": 3.0, "siege": 1.0 } # a troop's damage per second counts this much by class
 const AUTO_RAM_GATE := 0.25 # in a calculated siege each of the attacker's rams (engines that break walls) takes this share of the gate's counted hit points ...
 const AUTO_RAM_GATE_MAX := 0.75 # ... and all of them together at most this share
+const AUTO_LADDER_GATE := 0.8 # ... and a ladder on every ladder spot this share of what the rams leave (who climbs over needs no gate)
 const AUTO_MANGONEL_TOWER := 0.5 # in a calculated siege each of the attacker's mangonels (engines that shoot) takes this share of the towers' counted damage (all of it at most); fitted in phase 7 Task 14 (tests/auto_resolve_check.gd AUTO_MANGONEL_FIT: 0, 0.125 ... 0.5, the lowest loss_err)
 const AUTO_MANGONEL_WALL := 0.5 # ... and this share of the wall's worth (its breaches, phase 7 Task 14b; all of it at most); fitted against tests/auto_resolve_check.gd AUTO_MANGONEL_WALL_FIT: 0 -> 0.158, 0.25 -> 0.156, 0.5 and 1 -> 0.155 (all 4/4)
 # A field battle (no city attacked) has its own numbers (docs/decisions.md "Auto-resolve (phase A)" Task 15 and "Auto-resolve (phase 3)"):
