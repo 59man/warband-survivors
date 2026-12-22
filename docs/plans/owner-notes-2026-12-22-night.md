@@ -18,3 +18,4 @@
 - [ ] Slingers shoot through the wall (`docs/refs/owner/2026-12-22_slingers_shoot_through_wall.png`).
 - [ ] The battle's pause menu has too much text: turn it into icons and pictures
       (`docs/refs/owner/2026-12-22_pause_menu_too_much_text.png`).
+- [ ] The war cry or other battle sounds are treated as music: they belong under the effects volume, not the music volume.
