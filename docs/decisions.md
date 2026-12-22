@@ -1336,3 +1336,33 @@ own rules unless the owner says otherwise.
 - Battle results on the same seed changed with the ground; the pinned hashes were recorded again.
 - Light: a pale grey sun (energy 1.5, was a blue 1.35), ambient 1.05, less fog (0.001), filmic tone mapping, four shadow
   cascades on an 8192 map, MSAA 4x. Chosen for the RX 9060 XT; the frame rate has not been measured yet.
+
+## Phase 10 Part 4b: town design (2026-12-22)
+
+- The owner auto-approved the work, so the question "what bothers you most about the towns" was answered from pictures:
+  sieges came first, because a town was a few near-black boxes on a meadow. The town screen is unchanged.
+- Looks only: no new blocked ground, so siege balance is untouched. The empty middle stays empty on purpose, both sides
+  need the room; more real houses would be a rule change.
+- The kits are lighter (Humans 1.3, Dead 1.75, Beasts 1.25, Cult 1.4 times), which also changes the towns on the campaign map.
+- On the campaign map a keep has 5, 9 or 16 small houses round it, by size; what picks a town with a click is unchanged.
+
+## Phase 10 Part 7: graphics settings (2026-12-22)
+
+- Built before parts 5 and 6, because the light and grass of part 4 cost frame rate and had no off switch.
+- High is the first start and equals the look of part 4. Low has no shadows, no edge smoothing and no grass. Terrain
+  props stay at every level: they show where the ground slows men.
+- 3D sharpness and v-sync moved to the Graphics tab. Sharpness stays hidden, the Compatibility renderer ignores it.
+
+## Phase 10 Part 6: sound and music (2026-12-22)
+
+- The Humans keep the six tracks already in the game; the Dead, the Beasts and the Cult got three campaign and three
+  battle tracks each, made locally with ACE-Step.
+- Battle noise has two crowd beds on top of the old distant loop: melee (full at 90 men near the camera) and hooves
+  (full at 30 riders). Both fade with zoom, up to 150 m from the camera.
+- All of it was checked by spectrogram and loudness only. Whether it sounds right is the owner's call (owner task 44).
+
+## Phase 10 Part 5: unit models (2026-12-22)
+
+- Detail went into the shared builders, so all men of all factions gained it at once; no troop was redesigned.
+- Every quiver was checked from behind: Archer, Hunter, Longbowman, Gravebow and Wight Archer carry it on the back. The
+  crossbowmen keep their bolt case on the hip on purpose.

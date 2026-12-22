@@ -71,6 +71,8 @@ const TOTEM_WOOD := Color("#5a4326") # an encamped horde's totem pole (phase 8 P
 const TOTEM_BONE := Color("#cfc6a8") # the skull on a totem (phase 8 Part 3 Task 4)
 const RUIN_CHAR := Color("#221d18") # a burned town's charred timbers (phase 8 Part 3 Task 4)
 const LABEL_HEIGHT := 16.0
+const TOWN_HOUSES := { village = 5, town = 9, city = 16 } # small houses round the keep
+const HOUSE_HEIGHT := 4.5
 const TOWN_HEIGHT := { village = 11.0, town = 17.0, city = 23.0 } # metres a town model is scaled to
 const BANNER_HEIGHT := { village = 16.0, town = 22.0, city = 28.0 }
 const BANNER_SIZE := { village = 6.0, town = 8.0, city = 10.0 }
@@ -201,7 +203,35 @@ func _build_town(t: Dictionary) -> Node3D:
 		root.add_child(mi)
 	var colour: Color = t.get("colour", Color.GRAY)
 	root.add_child(_banner(colour, float(BANNER_HEIGHT.get(size, 22.0)), float(BANNER_SIZE.get(size, 8.0))))
+	_add_houses(root, cell, size, String(t.get("style", "")))
 	return root
+
+
+## The town around its keep: a loose ring of small houses, more for a bigger town, on the ground under each.
+func _add_houses(root: Node3D, cell: Vector2i, size: String, style: String) -> void:
+	var mesh := _city_mesh("house", style)
+	if mesh == null:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(cell)
+	var n := int(TOWN_HOUSES.get(size, 9))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = n
+	var fit := _fit_scale(mesh, HOUSE_HEIGHT)
+	var middle := Vector2(root.position.x, root.position.z)
+	for i in n:
+		var dir := Vector2.from_angle(TAU * (i + rng.randf_range(-0.3, 0.3)) / n)
+		var off := dir * (float(TOWN_HEIGHT.get(size, 17.0)) * 0.75 + 3.0 + rng.randf_range(0.0, 5.0))
+		var y := ground_height_at(middle + off) - root.position.y
+		var turn := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * fit * rng.randf_range(0.8, 1.2))
+		mm.set_instance_transform(i, Transform3D(turn, Vector3(off.x, y, off.y)))
+	var mi := MultiMeshInstance3D.new()
+	mi.name = "Houses"
+	mi.multimesh = mm
+	mi.material_override = _town_material()
+	root.add_child(mi)
 
 
 ## The diff the three setters share (OPT-20): an entry whose data is unchanged keeps its node, a changed one is rebuilt,

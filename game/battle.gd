@@ -112,7 +112,6 @@ var _held := { } # action to true while a trigger axis is past its threshold, fo
 
 func _ready() -> void:
 	Controls.ensure()
-	UiSound.ensure(self, "battle_music")
 	if OS.get_cmdline_user_args().has("--multimesh=on"): # dev aid: the frame-rate test of Settings.multimesh_units, nothing saved
 		Settings.multimesh_units = true
 	if pending != null:
@@ -172,6 +171,7 @@ func start(setup: BattleSetup) -> void:
 	mode = "captain" if hero != null else "command"
 	if human >= 0:
 		sim.sides[human].hero_auto = Settings.hero_auto
+	UiSound.ensure(self, UiSound.faction_music("battle_music", sim.sides[maxi(human, 0)].faction))
 	camera.focus = _start_focus()
 	camera.distance = START_DISTANCE
 	camera.yaw = _start_yaw()
@@ -197,6 +197,7 @@ func _process(delta: float) -> void:
 	var blend := _acc / BattleSim.STEP
 	var move := Vector2.ZERO
 	audio.running = not (paused or tactical or over or deploying)
+	audio.hear_crowd(sim, delta)
 	if not paused and not over:
 		if mode == "captain" and _hero() == null:
 			mode = "command" # the Captain fell

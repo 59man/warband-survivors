@@ -13,10 +13,10 @@ and `docs/design.md` (the approved design) when a task needs the why.
   fonts/models fail to load). It opens the main menu (new campaign, continue, load, quick battle, battle size). In a battle
   Esc or Start shows all controls (six help pages). Dev: `godot --path . -- --preset=siege [--seed=N]` starts a
   battle at once (presets in `game/presets.gd`: skirmish, last_stand, mirror, field, siege, defence, crossing, roster).
-- Self-check, the one command to run before saying anything works: `tools/selfcheck.sh`. It parse-checks every
+- Self-check, the one command to run before saying anything works: `tools/selfcheck.sh`. About 10 min: it runs the jobs below five at a time (`JOBS=N`) after the step-timing tests, which run alone; one log per job in `build/selfcheck/`, the failures listed at the end. It parse-checks every
   `.gd`, runs the tests (`godot --headless --path . -s tests/run.gd`, last line `TESTS passed=N failed=M`), eight
   scripted battles (the eighth, `roster`, has every troop type and the mages) with every side computer-played (`BATTLE preset=... step_avg=... peak_units=...` lines) and one
-  scripted campaign on each map size small, medium and large plus one each with the bot playing the Beasts' horde and the Cult (`CAMPAIGN ...` lines), checks `assets/sounds/SOURCES.txt`, and exits non-zero on the first
+  scripted campaign on each map size small, medium and large plus one each with the bot playing the Beasts' horde and the Cult (`CAMPAIGN ...` lines), checks `assets/sounds/SOURCES.txt`, and exits non-zero on any
   failure, a `SCRIPT ERROR`, or `last_stand` peaking under 300 units.
 - Self-check for agents and long waits: `tools/selfcheck_logged.sh [log]` (default `build/selfcheck.log`; the log always
   ends with `exit=N`, also on a crash) and `tools/wait_log.sh <log> [timeout_s]` (waits for that line, prints the result

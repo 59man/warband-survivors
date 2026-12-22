@@ -117,7 +117,7 @@ func _ready() -> void:
 	set_process(false) # _process is only the --map-perf dev aid
 	if _map_perf > 0.0:
 		set_process(true)
-	ui_sound = UiSound.ensure(self, "campaign_music")
+	ui_sound = UiSound.ensure(self) # its music starts with the map (show_map)
 	if current == null:
 		var seed := randi()
 		current = Campaign.from_state(Campaign.generated(seed, "small", "humans", CampaignData.MAP_SIZES.small.factions[2]))
@@ -216,6 +216,7 @@ func _finish_map_perf() -> void:
 
 func show_map() -> void:
 	map.open(current)
+	_play_music()
 
 
 ## The city screen over the map; the map takes no input until it closes.
@@ -283,6 +284,12 @@ func _enter_turn(faction: int, moves: Array, battle: bool) -> void:
 		_show_battle_panel()
 	elif current.is_human(faction):
 		story_panel.open_for(current, faction) # a hero's story moment waits for a choice
+
+
+## The music of the faction whose map is shown.
+func _play_music() -> void:
+	var v := map.viewer()
+	UiSound.ensure(self, UiSound.faction_music("campaign_music", current.faction_kind(v)))
 
 
 ## Whether the pass plate must go up before `faction`'s turn: with two or more people, whenever the person who plays it is

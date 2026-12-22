@@ -365,6 +365,8 @@ def legs(m, trousers=("cloth_dark", "cloth_dark"), boots=("leather", "leather"),
             m.limb(hip, knee, r * 1.15, r * .85, trousers[i])
             m.limb(knee, top, r * .85, r * .72, (shin or trousers)[i])
             m.limb(top, ank, r * .95, r * .88, boots[i])
+            m.limb(top - V((0, 0, .035)), top + V((0, 0, .02)), r * 1.12, r * 1.12, boots[i])  # boot cuff
+            m.blob(knee + V((0, -r * .55, 0)), (r * .72, r * .45, r * .85), (shin or boots)[i], n=4)  # knee patch or cop
             m.lathe([(.5, 0), (.5, .08), (.45, .13)], 4, ["mud", boots[i]], X((sx * stance, ank.y - .07, 0), (0, 0, -sx * .18), (.12, .30, 1)))
 
 
@@ -394,6 +396,8 @@ def hatchet(m, hand, lean=.15):
 
 def belt(m, mat_="leather", z=.99, w=.34, d=.23):
     m.box((0, 0, z), (w, d, .07), mat_)
+    m.box((.02, -d / 2 - .008, z), (.065, .02, .075), "steel")  # buckle
+    m.box((-w * .36, -d / 2 - .02, z - .045), (.085, .055, .10), mat_, taper=.8)  # pouch
 
 
 def skirt(m, mat_, zt, zb, rx, ry, cy=0.0, n=8, flare=1.25, band=.14, mud="mud",
@@ -420,13 +424,35 @@ def arm(m, sx, hand, sleeve, forearm, glove="leather", hint=(0, .4, -1), r=.052,
     with m.part(pid, sh):
         m.limb(sh, el, r * 1.2, r, sleeve)
         m.limb(el, hand, r, r * .8, forearm)
-        m.box(hand, (.085, .095, .09), glove)
+        d = (hand - el).normalized()
+        m.limb(hand - d * .085, hand - d * .035, r * 1.05, r * 1.15, glove)  # cuff
+        m.box(hand, (.078, .09, .085), glove, taper=.82)
+        m.limb(hand + V((-sx * .035, -.02, -.01)), hand + V((-sx * .05, -.055, .045)), .02, .015, glove, n=3)  # thumb
     m.hands.append((V(hand) + m.off, pid, V(sh) + m.off))
     return hand
 
 
+def face(m, z, mat_, s=1.0, y=0.0):
+    """Eyes, brow, nose and jaw on the front of a head at height z; bone gets hollow sockets and teeth instead."""
+    f = -.095 * s + y
+    dark = "rot" if mat_ == "flesh_dead" else "hair"
+    for sx in (L, R):
+        m.box((sx * .036 * s, f, z + .012 * s), ((.034 if mat_ == "bone" else .024) * s, .03, (.034 if mat_ == "bone" else .016) * s), "hair")
+    m.box((0, f - .004, z + .037 * s), (.115 * s, .035, .016 * s), mat_ if mat_ == "bone" else dark)  # brow
+    if mat_ == "bone":
+        m.box((0, f + .004, z - .025 * s), (.018 * s, .03, .026 * s), "hair")
+        m.box((0, f + .012, z - .07 * s), (.075 * s, .04, .045 * s), "bone", taper=1.2)
+        m.box((0, f + .008, z - .06 * s), (.06 * s, .04, .010 * s), "hair")
+        return
+    m.limb((0, f, z + .03 * s), (0, f - .028 * s, z - .025 * s), .010 * s, .018 * s, mat_, n=3)  # nose
+    m.box((0, f + .016, z - .072 * s), (.08 * s, .05, .05 * s), mat_, taper=1.25)  # jaw
+    m.box((0, f + .004, z - .05 * s), (.045 * s, .03, .009 * s), dark)  # mouth
+
+
 def head(m, z=1.61, mat_="skin", s=1.0):
     m.blob((0, -.01, z), (.088 * s, .10 * s, .11 * s), mat_)
+    m.face_mat = mat_
+    face(m, z, mat_, s)
     if VARIANT and mat_ == "skin":  # human heads only
         m.varied = True
         if VARIANT == 1:  # dark full beard
@@ -458,9 +484,15 @@ def cap(m, z=1.66, mat_="cloth_dark", s=1.0):
             m.limb((.09 * s, -.02, z + .02), (.15 * s, .10, z + .12), .02, 0, "grey", n=4, wide=(.3, 1))
 
 
-def hood(m, mat_="cloth_dark", z=1.61, peak=-1):
-    """Pulled-up hood with a drooping point at the back."""
+def hood(m, mat_="cloth_dark", z=1.61, peak=-1, veiled=False):
+    """Pulled-up hood with a drooping point at the back; veiled = no face in the opening, a veil hangs over it."""
     m.lathe([(.125, -.10), (.13, .0), (.105, .09), (0, .15)], 6, mat_, X((0, -.01, z)))
+    if not veiled:
+        # the opening: a dark oval on the front with the face in its shade
+        m.plate([(-.062, .035), (-.03, .075), (.03, .075), (.062, .035), (.055, -.06), (0, -.095), (-.055, -.06)], .02, "hair", X((0, -.122, z)))
+        skin = getattr(m, "face_mat", "skin")
+        m.blob((0, -.105, z - .012), (.05, .045, .062), skin, n=5)
+        face(m, z - .008, skin, .72, y=-.075)
     m.limb((0, .10, z + .06), (0, .22 * -peak, z - .12), .07, 0, mat_, n=4)
     if VARIANT:
         m.varied = True
@@ -481,6 +513,9 @@ def shield_heater(m, c, face="team", rim="steel", w=.20, h=.32, yaw=-.20, notch=
     if patch:
         m.plate([(-w * .8, h * .1), (-w * .1, h * .1), (-w * .1, -h * .35), (-w * .8, -h * .2)], .06, ("cloth", "cloth", "cloth"), M @ X((0, -.01, 0)))
     m.blob(M @ V((0, -.05, h * .15)), .06, "steel", n=5, flat=.35)
+    for u, v in ((-w * .82, h * .72), (w * .82, h * .72), (-w * .82, h * .2), (w * .82, h * .2), (0, -h * .82)):
+        m.blob(M @ V((u, -.028, v)), .018, "steel", n=4)  # rivets
+    m.plate([(w * .15, -h * .05), (w * .22, -h * .05), (w * .62, -h * .32), (w * .55, -h * .34)], .052, "wood", M)  # a blade's scar
     m.plate([(-w, h), (w, h), (w, h - .035), (-w, h - .035)], .06, rim, M)
 
 
@@ -544,6 +579,9 @@ def quiver(m, a, b, r=.055, arrows=3, mat_="leather"):
     a, b = V(a), V(b)
     m.limb(a, b, r * .8, r, mat_, n=6)
     d = (b - a).normalized()
+    m.limb(b - d * .05, b + d * .012, r * 1.14, r * 1.14, "cloth_dark" if mat_ == "leather" else "leather", n=6)  # rim
+    if a.y > .1 and b.z > 1.3:  # worn on the back: the strap runs over the shoulder and across the chest
+        m.limb((-.17 if b.x < 0 else .17, -.02, 1.50), (.14 if b.x < 0 else -.14, -.165, 1.04), .028, .028, mat_, n=4, wide=(1, .4))
     for i in range(arrows):
         s = V(((i - 1) * .025, (i % 2) * .02, 0))
         m.limb(b + s - d * .02, b + s + d * .22, .008, .008, "wood", n=3)
@@ -1308,6 +1346,8 @@ def weathered(me, mats):
             base = [b + (r - b) * .55 for b, r in zip(base, rust_c)]
         if p.normal.z < -.5:
             f *= .72
+        elif p.normal.z > .6:  # sun-bleached and rubbed on top, so shoulders and helmets read from above
+            f *= 1.12
         corners = []
         for vi in p.vertices:
             z = me.vertices[vi].co.z
@@ -2136,7 +2176,7 @@ def veiled_seer(m):
     m.box((0, -.145, .78), (.12, .02, .68), "sallow", rot=(.05, 0, 0))
     skirt(m, "sallow", 1.44, 1.08, .21, .14, n=8, flare=1.5, mud=None, jit=(0, .08, .02, .1, .04, .09, .0, .06))
     head(m, 1.60)
-    hood(m, "sallow_dark", 1.61)
+    hood(m, "sallow_dark", 1.61, veiled=True)
     m.plate([(-.13, .14), (.13, .14), (.18, -.30), (.09, -.34), (0, -.26), (-.09, -.35), (-.18, -.28)], .02, "team", X((0, -.135, 1.57)))  # veil
     m.plate([(-.20, .0), (.20, .0), (.26, -.42), (0, -.34), (-.26, -.40)], .02, "team", X((0, .08, 1.50)))  # veil behind
     hand = V((-.28, -.30, 1.10))
@@ -2954,7 +2994,7 @@ def veil_mother(m):
     m.box((0, -.150, .76), (.13, .02, .66), "sallow", rot=(.05, 0, 0))
     skirt(m, "team", 1.44, 1.02, .24, .16, n=8, flare=1.55, mud=None, jit=(0, .08, .02, .1, .04, .09, .0, .06))
     head(m, 1.62)
-    hood(m, "sallow_dark", 1.63)
+    hood(m, "sallow_dark", 1.63, veiled=True)
     m.plate([(-.14, .14), (.14, .14), (.20, -.34), (.10, -.38), (0, -.30), (-.10, -.39), (-.20, -.32)], .02, "team", X((0, -.14, 1.59)))
     m.plate([(-.22, .0), (.22, .0), (.30, -.50), (0, -.40), (-.30, -.48)], .02, "team", X((0, .09, 1.52)))
     cult_horns(m, (0, 0, 1.78), sx_out=.12, up=.22, mat_="bone")

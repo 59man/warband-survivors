@@ -543,6 +543,8 @@ def door(m):
 # The Dead: black barrow stone, bone, crypts. The Beasts: logs, totems, hide. The Cult: dark brick, braziers, iron.
 # Everything a style adds stays inside the Humans' bounds of the piece (the sim never changes for a kit); main() checks it.
 BASE_PALETTE = dict(PALETTE)
+LIGHTEN = {"humans": 1.3, "dead": 1.75, "beasts": 1.25, "cult": 1.4}
+LIT = ("stone", "stone_dark", "stone_wet", "timber", "timber_light", "plaster", "thatch", "slate", "tile", "cloth")
 PALETTES = {
     "humans": {},
     "dead": {
@@ -855,6 +857,9 @@ def set_style(style):
     PALETTE.clear()
     PALETTE.update(BASE_PALETTE)
     PALETTE.update(PALETTES[style])
+    for key in LIT: # the colours above were picked before the battle light (phase 10 Part 4); from above they read as black
+        h = PALETTE[key].lstrip("#")
+        PALETTE[key] = "#" + "".join("%02x" % min(255, round(int(h[i:i + 2], 16) * LIGHTEN[style])) for i in (0, 2, 4))
     for key, fn in BASE.items():
         globals()[fn.__name__] = styled_fn(key, style)
     PIECES.clear()

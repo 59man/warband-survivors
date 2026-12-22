@@ -10,6 +10,18 @@ const BASE_SIZE := Vector2i(1280, 800) # project.godot window/size; the interfac
 const UI_SCALE_MIN := 1.0 # auto_ui_scale range
 const UI_SCALE_MAX := 2.5
 const FRAME_LIMITS: Array[int] = [0, 30, 60, 120] # 0 = monitor rate
+## The Quality row of the Options screen: each sets the three rows below it (phase 10 Part 7). High is the first start.
+const QUALITY := {
+	"Low": { shadows = 0, msaa = 0, detail = 0 },
+	"Medium": { shadows = 2, msaa = 1, detail = 1 },
+	"High": { shadows = 3, msaa = 2, detail = 2 },
+	"Ultra": { shadows = 4, msaa = 3, detail = 3 },
+}
+const SHADOWS: Array[String] = ["Off", "Low", "Medium", "High", "Ultra"] # sizes: SHADOW_SIZE, SHADOW_SOFT
+const SHADOW_SIZE: Array[int] = [2048, 2048, 4096, 8192, 8192]
+const SHADOW_SOFT: Array[int] = [0, 1, 2, 3, 5] # RenderingServer.ShadowQuality
+const MSAA: Array[String] = ["Off", "2x", "4x", "8x"] # Viewport.MSAA
+const DETAIL: Array[String] = ["Low", "Medium", "High", "Ultra"] # BattleView.GRASS_SHARE, BURST_SHARE
 
 static var battle_size := GameData.BATTLE_SIZE_DEFAULT
 ## Where load_settings / save_settings read and write by default; the test runner points it at a scratch file.
@@ -28,6 +40,9 @@ static var max_fps := 0 # 0 = monitor rate
 static var ui_scale := 0.0 # total interface size, 1.0 = 100 % at 1280 x 800; 0.0 = auto from the screen height
 static var render_scale := 1.0 # 3D sharpness (Viewport.scaling_3d_scale; the Compatibility renderer ignores it, so the Options screen hides the slider there)
 static var vsync := true
+static var shadows := 3 # index in SHADOWS
+static var msaa := 2 # index in MSAA
+static var detail := 2 # index in DETAIL: grass, dust and blood
 static var master_vol := 1.0 # linear 0..1 on the Master bus
 static var sfx_vol := 1.0 # the SFX bus: clicks, battle effects, horns
 static var music_vol := 1.0 # the Music bus: the battle loop
@@ -48,6 +63,7 @@ static func reset_display() -> void:
 	ui_scale = 0.0
 	render_scale = 1.0
 	vsync = true
+	set_quality("High")
 	master_vol = 1.0
 	sfx_vol = 1.0
 	music_vol = 1.0
@@ -58,6 +74,7 @@ static func display_values() -> Dictionary:
 	return {
 		window_mode = window_mode, resolution = resolution, monitor = monitor, max_fps = max_fps,
 		ui_scale = ui_scale, render_scale = render_scale, vsync = vsync, battle_size = battle_size,
+		shadows = shadows, msaa = msaa, detail = detail,
 	}
 
 
@@ -69,6 +86,9 @@ static func set_display_values(d: Dictionary) -> void:
 	ui_scale = d.ui_scale
 	render_scale = d.render_scale
 	vsync = d.vsync
+	shadows = d.shadows
+	msaa = d.msaa
+	detail = d.detail
 	battle_size = d.battle_size
 
 
@@ -97,6 +117,9 @@ static func load_settings(path := "") -> void:
 	ui_scale = float(cf.get_value("display", "ui_scale", ui_scale))
 	render_scale = clampf(float(cf.get_value("display", "render_scale", render_scale)), 0.5, 1.0)
 	vsync = bool(cf.get_value("display", "vsync", vsync))
+	shadows = clampi(int(cf.get_value("display", "shadows", shadows)), 0, SHADOWS.size() - 1)
+	msaa = clampi(int(cf.get_value("display", "msaa", msaa)), 0, MSAA.size() - 1)
+	detail = clampi(int(cf.get_value("display", "detail", detail)), 0, DETAIL.size() - 1)
 	master_vol = clampf(float(cf.get_value("audio", "master", master_vol)), 0.0, 1.0)
 	sfx_vol = clampf(float(cf.get_value("audio", "sfx", sfx_vol)), 0.0, 1.0)
 	music_vol = clampf(float(cf.get_value("audio", "music", music_vol)), 0.0, 1.0)
@@ -120,11 +143,29 @@ static func save_settings(path := "") -> void:
 	cf.set_value("display", "ui_scale", ui_scale)
 	cf.set_value("display", "render_scale", render_scale)
 	cf.set_value("display", "vsync", vsync)
+	cf.set_value("display", "shadows", shadows)
+	cf.set_value("display", "msaa", msaa)
+	cf.set_value("display", "detail", detail)
 	cf.set_value("audio", "master", master_vol)
 	cf.set_value("audio", "sfx", sfx_vol)
 	cf.set_value("audio", "music", music_vol)
 	if cf.save(path) != OK:
 		push_warning("could not save settings to " + path)
+
+
+## Sets the graphics rows of a QUALITY preset.
+static func set_quality(name: String) -> void:
+	shadows = QUALITY[name].shadows
+	msaa = QUALITY[name].msaa
+	detail = QUALITY[name].detail
+
+
+## The preset these rows make, "Custom" for none.
+static func quality_of(s: int, m: int, d: int) -> String:
+	for name: String in QUALITY:
+		if QUALITY[name] == { shadows = s, msaa = m, detail = d }:
+			return name
+	return "Custom"
 
 
 ## Interface size for a screen: its height over 800, so 1280 x 800 is 1.0 and 1080 high is 1.35.
@@ -187,11 +228,16 @@ static func apply_audio() -> void:
 ## they differ from the last call, so coming back to the main menu does not re-centre a moved window.
 static func apply(w: Window) -> void:
 	apply_audio()
+	if w.is_inside_tree():
+		w.get_tree().call_group(&"graphics", &"apply_graphics") # a battle that is running
 	# names on hover after the engine's tooltip delay: 0.5 s when hover_names is on, a very long delay (tooltips off)
 	# when it is off (phase 9 UI Task 7; BUG-56: here, not in UiTheme.make())
 	ProjectSettings.set_setting("gui/timers/tooltip_delay_sec", 0.5 if hover_names else 3600.0)
 	if DisplayServer.get_name() == "headless":
 		return
+	w.msaa_3d = msaa as Viewport.MSAA
+	RenderingServer.directional_shadow_atlas_set_size(SHADOW_SIZE[shadows], true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(SHADOW_SOFT[shadows] as RenderingServer.ShadowQuality)
 	var key := "%s|%s|%s|%s|%s|%s|%s" % [window_mode, resolution, monitor, max_fps, ui_scale, render_scale, vsync]
 	if key == _applied:
 		return
