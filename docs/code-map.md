@@ -128,6 +128,11 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   `auto_resolve_fit.gd`, and the dev shot scripts (`render_menu_shot.gd`: main menu and quick battle).
 - `assets/models/`: unit models built by `tools/blender/units.py`; `assets/models/city/` by `tools/blender/city.py`.
   `assets/sounds/` with `SOURCES.txt` (source and licence of every clip).
+- Terrain outlines (phase 10 Part 4): `sim/terrain_shape.gd` (`TerrainShape.outline(f)`: 48 radii made from the feature's
+  position, `r` is the farthest one, a ford stays round; `radius`, `AREA`). The sim (`BattleSim.terrain_at`), the placing
+  (`BattleSetup._fits`, `_touch`) and the view (`_patch_mesh`, `_scatter`, `ground_height_at`) all use it, so the drawn
+  edge is the rule's edge. Props in `view/battle_view.gd`: pines, leafy and dead trees, bushes, boulders, reeds, `_grass`.
+  Tests: `tests/test_terrain_shape.gd`.
 - Fix round 2026-12-22 (`docs/plans/fix-round-2026-12-22.md`): battle: `SimSide.hero_auto` (a person's Captain fights by
   himself, `BattleSim._auto_target`, `_steered`; the Auto button of `HeroCard`, action `hero_auto`, `Settings.hero_auto`);
   a shooter with a foe inside his `min_reach` fights him hand to hand (`BattleSim._close_foe`, `SHOOTER_MELEE_REACH`).
