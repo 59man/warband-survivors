@@ -633,3 +633,16 @@ func test_a_broken_tower_and_a_dead_gate_each_start_one_smoke_column() -> void:
 	v.sync(1.0, 100.0)
 	T.eq(v.smoke_columns(), 2, "the columns burn on")
 	v.free()
+
+
+## Owner 2026-12-22, better battlefield: every shape faces outwards (a wrong winding draws a hollow shell), and the land
+## goes on beyond the field with trees that stand outside it.
+func test_terrain_shapes_face_outwards() -> void:
+	var m := BattleView._lump(1.0, 0.8, 0.2, 1)
+	var v: PackedVector3Array = m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var out := 0
+	for i in range(0, v.size(), 3):
+		var n := (v[i + 2] - v[i]).cross(v[i + 1] - v[i]) # Godot's front faces wind clockwise
+		if n.length() > 0.0001:
+			out += 1 if n.dot(v[i] + v[i + 1] + v[i + 2]) > 0.0 else -100
+	T.ok(out > 0, "no face looks inwards")

@@ -8,19 +8,22 @@ extends Node3D
 const WATER_SHADER := preload("res://view/water.gdshader") # murky water, muddy banks, shallow ford
 const GROUND_SHADER := preload("res://view/ground.gdshader") # mud, ruts and grass patches from world-space noise
 const NOISE_SIZE := 256 # pixels of the seamless noise the ground shader samples
-const OUTER_GROUND_TINT := Color("#5a5a52") # multiplies the ground look: darker beyond the arena edge
 const OUTER_MARGIN := 200.0 # metres of darker ground beyond each arena edge
 const OUTER_DROP := 0.5 # metres the outer ground lies below the arena: any closer and the depth buffer z-fights the two at max zoom-out (stripes)
-const HILL_TOP_COLOUR := Color("#fff2b8") # tints the ground shader: dry, pale grass on the crest
-const HILL_EDGE_COLOUR := Color("#cdb882") # darker at the foot, so the mound reads from above
+const HILL_TOP_COLOUR := Color("#fff6d6") # tints the ground shader: dry, pale grass on the crest
+const HILL_EDGE_COLOUR := Color("#d8cfae") # darker at the foot, so the mound reads from above
 const HILL_HEIGHT := 2.0 # metres at the middle
-const FOREST_GROUND_TINT := Color("#5b6a4c") # dark leaf mould
+const FOREST_GROUND_TINT := Color("#7d7a58") # dark leaf mould
 const TREE_FOLIAGE := Color("#1d3a22")
-const TREE_TRUNK := Color("#4a3622")
+const TREE_TRUNK := Color("#3d3226")
 const TREE_FOLIAGE_TOP := Color("#24392a") # the upper tiers catch the light
 const LEAF_COLOUR := Color("#3d4527")
 const LEAF_DARK := Color("#2c361e")
-const GRASS_COLOUR := Color("#625c36")
+const GRASS_COLOUR := Color("#565a30")
+const SURROUND_TREES := 900 # beyond the field's edge
+const SURROUND_GAP := 6.0
+const SURROUND_DEPTH := 110.0
+const LITTER_AREA := 900.0 # m2 of field per stone, bush and log lying about
 const GRASS_AREA := 11.0 # m2 of open ground per tuft of grass
 const GRASS_MAX := 16000 # at High
 const GRASS_SHARE: Array[float] = [0.0, 0.5, 1.0, 1.5] # of the tufts, by Settings.detail
@@ -33,8 +36,8 @@ const ROCK_DARK := Color("#3b3935")
 const ROCK_AREA := 45.0 # m2 of hill per pair of stones
 const BUSH_AREA := 14.0 # m2 of forest per bush
 const TREE_AREA := 8.0 # m2 of forest per tree
-const MARSH_TINT := Color("#3a5656") # black-green bog water over the same mud
-const MARSH_ROUGHNESS := 0.15
+const MARSH_TINT := Color("#8f9478") # black-green bog water over the same mud
+const MARSH_ROUGHNESS := 0.8 # its mud and moss; the pools in it are smooth (ground.gdshader bog)
 const WATER_LIFT := 0.03 # metres the water lies above the ground
 const BRIDGE_LIFT := 0.12 # metres the bridge deck is above the ground: units on it stand at this height
 const PLANK_COLOUR := Color("#6a5238")
@@ -175,6 +178,8 @@ var _banner_frame: ImageTexture
 var _marker_mesh: ArrayMesh
 var _tree_mesh: ArrayMesh
 var _reed_mesh: ArrayMesh
+var _log_mesh: ArrayMesh
+var _tussock_mesh: ArrayMesh
 var _leaf_tree_mesh: ArrayMesh
 var _dead_tree_mesh: ArrayMesh
 var _bush_mesh: ArrayMesh
@@ -1166,12 +1171,78 @@ func _build_ground() -> void:
 	var big := PlaneMesh.new()
 	big.size = a.size + Vector2.ONE * 2.0 * OUTER_MARGIN
 	outer.mesh = big
-	outer.material_override = _ground_material(OUTER_GROUND_TINT, 0.3, 1.0, 0.0)
+	var beyond := _ground_material(Color.WHITE, 0.3, 1.0, 1.0)
+	beyond.set_shader_parameter(&"field", Vector4(a.position.x, a.position.y, a.end.x, a.end.y))
+	outer.material_override = beyond
 	outer.position = Vector3(a.get_center().x, -OUTER_DROP, a.get_center().y)
 	outer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(outer)
 	_grass_tufts = _grass()
 	add_child(_grass_tufts)
+	_build_surroundings()
+
+
+## The land beyond the field's edge: thin woods of pines and bare trees from SURROUND_GAP metres out, thicker further off,
+## and stones, bushes and logs lying about on the field itself. Looks only; nothing here blocks anyone.
+func _build_surroundings() -> void:
+	var a := _sim.arena
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var woods: Array[Transform3D] = []
+	for i in SURROUND_TREES:
+		var out := SURROUND_GAP + (SURROUND_DEPTH - SURROUND_GAP) * sqrt(rng.randf())
+		var r := a.grow(out)
+		var along := rng.randf() * 2.0 * (r.size.x + r.size.y) # a point on the outline of the field grown by `out`
+		var p := r.position
+		if along < 2.0 * r.size.x:
+			p += Vector2(fmod(along, r.size.x), 0.0 if along < r.size.x else r.size.y)
+		else:
+			along -= 2.0 * r.size.x
+			p += Vector2(0.0 if along < r.size.y else r.size.x, fmod(along, r.size.y))
+		if _sim.river.has_area() and absf(p.x - _sim.river.get_center().x) < _sim.river.size.x:
+			continue
+		woods.append(_stood(rng, p, 0.8, 1.6, -OUTER_DROP))
+	var cut := roundi(woods.size() * 0.72)
+	add_child(_copies(_get_tree_mesh(), woods.slice(0, cut), rng, "Woods"))
+	add_child(_copies(_get_dead_tree_mesh(), woods.slice(cut), rng, "BareWoods"))
+	var town := Rect2()
+	for b: Dictionary in _sim.blocks:
+		town = b.rect if not town.has_area() else town.merge(b.rect)
+	var k := 0
+	for mesh: ArrayMesh in [_get_boulder_mesh(), _get_bush_mesh(), _get_log_mesh()]:
+		var at: Array[Transform3D] = []
+		for i in roundi(a.get_area() / LITTER_AREA):
+			var p := a.position + Vector2(rng.randf(), rng.randf()) * a.size
+			if _sim.terrain_at(p) == "" and not town.grow(4.0).has_point(p) and not _sim.river.has_point(p):
+				at.append(_stood(rng, p, 0.3, 0.75, 0.0))
+		add_child(_copies(mesh, at, rng, "Litter%d" % k))
+		k += 1
+
+
+func _stood(rng: RandomNumberGenerator, p: Vector2, lo: float, hi: float, y: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(lo, hi)), Vector3(p.x, y, p.y))
+
+
+## A MultiMeshInstance3D of `mesh` at each of `at`, every copy a little lighter or darker, greener or browner.
+func _copies(mesh: Mesh, at: Array[Transform3D], rng: RandomNumberGenerator, title: String) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = at.size()
+	for i in at.size():
+		mm.set_instance_transform(i, at[i])
+		mm.set_instance_color(i, _shade(rng))
+	var n := MultiMeshInstance3D.new()
+	n.name = title
+	n.multimesh = mm
+	return n
+
+
+static func _shade(rng: RandomNumberGenerator) -> Color:
+	var v := rng.randf_range(0.72, 1.28)
+	var warm := rng.randf_range(-0.06, 0.08)
+	return Color(v * (1.0 + warm), v, v * (1.0 - warm))
 
 
 ## Tufts of dry grass over the open ground: none in a terrain feature, on a crossing, in the river or in a town.
@@ -1194,9 +1265,10 @@ func _grass() -> MultiMeshInstance3D:
 		if _sim.terrain_at(p) == "" and not clear.any(func(r: Rect2) -> bool: return r.has_point(p)):
 			at.append(Transform3D(turn, Vector3(p.x, 0.0, p.y)))
 	var parts := []
-	for i in 6: # wide blades, to read from the battle camera
-		var lean := Basis(Vector3.UP, i * 1.05) * Basis(Vector3.RIGHT, 0.4 + 0.08 * i)
-		parts.append([_cone(0.11, 0.0, 0.85, 3), Transform3D(lean, lean.y * 0.35), GRASS_COLOUR])
+	for i in 10: # a clump of thin blades, the outer ones leaning out
+		var lean := Basis(Vector3.UP, i * 2.4) * Basis(Vector3.RIGHT, 0.08 + 0.055 * i)
+		var h := 0.75 - 0.035 * i
+		parts.append([_cone(0.05, 0.0, h, 3), Transform3D(lean, lean.y * h * 0.45 + lean.z * 0.02 * i), GRASS_COLOUR])
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = _join(parts)
@@ -1352,17 +1424,22 @@ func _build_feature(f: Dictionary) -> Node3D:
 	var edge := TerrainShape.outline(f)
 	match f.kind:
 		"hill":
-			root.add_child(_mesh_node(_patch_mesh(edge, HILL_HEIGHT), _ground_material(Color.WHITE, 0.7, 1.0, 0.0)))
+			root.add_child(_mesh_node(_patch_mesh(edge, HILL_HEIGHT), _blend_material(Color.WHITE, 0.62, 1.0, 0.0)))
 			root.add_child(_scatter(_get_boulder_mesh(), f, ROCK_AREA, 0.95, 0.4, 1.5, 0.4))
 			root.add_child(_scatter(_get_bush_mesh(), f, BUSH_AREA * 3.0, 0.9, 0.5, 1.0, 0.1, 5))
 		"forest":
-			root.add_child(_mesh_node(_patch_mesh(edge, 0.0), _patch_material(FOREST_GROUND_TINT, 0.2, 1.0, 0.0), 0.02))
-			root.add_child(_scatter(_get_tree_mesh(), f, TREE_AREA * 1.5, 0.88, 0.75, 1.45, 0.03))
+			root.add_child(_mesh_node(_patch_mesh(edge, 0.0), _blend_material(FOREST_GROUND_TINT, 0.1, 1.0, 0.0), 0.02))
+			root.add_child(_scatter(_get_tree_mesh(), f, TREE_AREA * 1.7, 0.88, 0.7, 1.35, 0.05))
 			root.add_child(_scatter(_get_leaf_tree_mesh(), f, TREE_AREA * 3.6, 0.95, 0.75, 1.25, 0.05, 1))
 			root.add_child(_scatter(_get_dead_tree_mesh(), f, TREE_AREA * 14.0, 0.95, 0.8, 1.2, 0.12, 2))
 			root.add_child(_scatter(_get_bush_mesh(), f, BUSH_AREA, 1.0, 0.6, 1.3, 0.1, 3))
+			root.add_child(_scatter(_get_log_mesh(), f, TREE_AREA * 9.0, 1.0, 0.7, 1.2, 0.06, 4))
 		"marsh":
-			root.add_child(_mesh_node(_patch_mesh(edge, 0.0), _patch_material(MARSH_TINT, 0.0, MARSH_ROUGHNESS, 1.0), 0.03))
+			var bog := _blend_material(MARSH_TINT, 0.35, MARSH_ROUGHNESS, 0.4)
+			bog.set_shader_parameter(&"bog", 1.0)
+			root.add_child(_mesh_node(_patch_mesh(edge, 0.0), bog, 0.03))
+			root.add_child(_scatter(_get_tussock_mesh(), f, REED_AREA * 3.0, 0.95, 0.5, 1.4, 0.1, 6))
+			root.add_child(_scatter(_get_log_mesh(), f, TREE_AREA * 14.0, 0.85, 0.7, 1.1, 0.12, 4))
 			var reeds := _scatter(_get_reed_mesh(), f, REED_AREA, 0.95, 0.7, 1.3, 0.3)
 			reeds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # tufts too small to read a shadow
 			root.add_child(reeds)
@@ -1393,6 +1470,7 @@ func _scatter(
 	var count := maxi(roundi(PI * TerrainShape.AREA * f.r * f.r / area), 3)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
 	mm.mesh = mesh
 	mm.instance_count = count
 	for i in count:
@@ -1407,6 +1485,7 @@ func _scatter(
 		b = b.scaled_local(Vector3.ONE * rng.randf_range(scale_min, scale_max))
 		var off := Vector2(cos(ang), sin(ang)) * rad
 		mm.set_instance_transform(i, Transform3D(b, Vector3(off.x, land_height_at(f.pos + off), off.y))) # on the hill, not under it
+		mm.set_instance_color(i, _shade(rng))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	return mi
@@ -1505,6 +1584,13 @@ func _patch_material(tint: Color, grass_cover: float, roughness: float, puddles:
 	return m
 
 
+## A feature's ground that turns into the open ground round it at its rim.
+func _blend_material(tint: Color, grass_cover: float, roughness: float, puddles: float) -> ShaderMaterial:
+	var m := _ground_material(tint, grass_cover, roughness, puddles)
+	m.set_shader_parameter(&"blend", 1.0)
+	return m
+
+
 ## The ground of a feature inside its outline `edge`: flat, or with `h` > 0 a mound, `h` high at the middle and falling to
 ## 0 at the edge along a parabola (land_height_at). UV.x is the share of the way to the edge.
 func _patch_mesh(edge: PackedFloat32Array, h: float) -> ArrayMesh:
@@ -1539,7 +1625,9 @@ func _join(parts: Array) -> ArrayMesh:
 			tools[part[2]].begin(Mesh.PRIMITIVE_TRIANGLES)
 		tools[part[2]].append_from(part[0], 0, part[1])
 	for c: Color in tools:
-		tools[c].set_material(_matte(c))
+		var mat := _matte(c)
+		mat.vertex_color_use_as_albedo = true # each copy's own shade (_shade)
+		tools[c].set_material(mat)
 		tools[c].commit(out)
 	return out
 
@@ -1554,28 +1642,22 @@ func _cone(bottom: float, top: float, height: float, sides := 7) -> CylinderMesh
 	return m
 
 
-func _blob(r: float) -> SphereMesh:
-	var m := SphereMesh.new()
-	m.radius = r
-	m.height = r * 1.7
-	m.radial_segments = 7
-	m.rings = 4
-	return m
-
-
 static func _up(y: float, x := 0.0, z := 0.0, turn := Basis.IDENTITY) -> Transform3D:
 	return Transform3D(turn, Vector3(x, y, z))
 
 
-## A broad-leaved tree: a trunk under three clumps of leaves.
+## A broad-leaved tree, 6 m: a forked trunk under six ragged clumps of leaves.
 func _get_leaf_tree_mesh() -> ArrayMesh:
 	if _leaf_tree_mesh == null:
-		_leaf_tree_mesh = _join([
-			[_cone(0.24, 0.13, 2.2, 6), _up(1.1), TREE_TRUNK],
-			[_blob(1.25), _up(2.9), LEAF_COLOUR],
-			[_blob(0.95), _up(2.5, 0.85, 0.3), LEAF_DARK],
-			[_blob(0.85), _up(2.6, -0.7, -0.55), LEAF_DARK],
-		])
+		var parts := [[_cone(0.3, 0.14, 3.4, 6), _up(1.7), TREE_TRUNK]]
+		for b: Array in [[0.0, 2.6, 1.0], [2.2, 3.0, 0.9], [4.1, 2.8, 1.1]]: # turn, height, lean of a bough
+			var turn := Basis(Vector3.UP, b[0]) * Basis(Vector3.RIGHT, b[2])
+			parts.append([_cone(0.1, 0.04, 1.6, 4), Transform3D(turn, Vector3(0.0, b[1], 0.0) + turn.y * 0.7), TREE_TRUNK])
+		var i := 0
+		for b: Array in [[1.35, 4.9, 0.0, 0.0], [1.05, 4.0, 1.1, 0.4], [1.0, 4.2, -0.9, 0.8], [1.05, 3.8, -0.2, -1.1], [0.8, 5.7, 0.4, -0.3], [0.7, 3.5, 0.9, -0.9]]:
+			parts.append([_lump(b[0], 0.8, 0.3, i), _up(b[1], b[2], b[3]), LEAF_COLOUR if i % 2 == 0 else LEAF_DARK])
+			i += 1
+		_leaf_tree_mesh = _join(parts)
 	return _leaf_tree_mesh
 
 
@@ -1592,39 +1674,120 @@ func _get_dead_tree_mesh() -> ArrayMesh:
 
 func _get_bush_mesh() -> ArrayMesh:
 	if _bush_mesh == null:
-		_bush_mesh = _join([[_blob(0.5), _up(0.25), LEAF_DARK], [_blob(0.36), _up(0.22, 0.42, 0.15), LEAF_COLOUR]])
+		_bush_mesh = _join([
+			[_lump(0.55, 0.75, 0.35, 1), _up(0.28), LEAF_DARK],
+			[_lump(0.4, 0.8, 0.35, 2), _up(0.24, 0.45, 0.15), LEAF_COLOUR],
+			[_lump(0.32, 0.8, 0.35, 3), _up(0.18, -0.3, 0.4), LEAF_COLOUR],
+		])
 	return _bush_mesh
+
+
+## A fallen trunk, half sunk, with a broken stub and moss along its back.
+func _get_log_mesh() -> ArrayMesh:
+	if _log_mesh == null:
+		var lie := Basis(Vector3.FORWARD, PI / 2.0 - 0.05)
+		_log_mesh = _join([
+			[_cone(0.24, 0.17, 2.8, 7), _up(0.14, 0.0, 0.0, lie), DEAD_WOOD],
+			[_cone(0.07, 0.02, 0.6, 4), _up(0.4, 0.5, 0.1, Basis(Vector3.RIGHT, 0.6)), DEAD_WOOD],
+			[_lump(0.3, 0.45, 0.3, 4), _up(0.27, -0.5, 0.0), LEAF_COLOUR],
+		])
+	return _log_mesh
+
+
+## A mossy hump in the bog with a few blades on it.
+func _get_tussock_mesh() -> ArrayMesh:
+	if _tussock_mesh == null:
+		var parts := [[_lump(0.6, 0.45, 0.25, 5), _up(0.05), LEAF_COLOUR]]
+		for i in 9:
+			var turn := Basis(Vector3.UP, i * 2.4) * Basis(Vector3.RIGHT, 0.15 + 0.07 * i)
+			parts.append([_cone(0.035, 0.0, 0.75, 3), Transform3D(turn, Vector3(0.0, 0.2, 0.0) + turn.y * 0.3 + turn.z * 0.03 * i), REED_COLOUR])
+		_tussock_mesh = _join(parts)
+	return _tussock_mesh
 
 
 ## A boulder and a smaller stone against it, half in the ground.
 func _get_boulder_mesh() -> ArrayMesh:
 	if _boulder_mesh == null:
 		_boulder_mesh = _join([
-			[_cone(0.75, 0.4, 0.8, 5), _up(0.2, 0.0, 0.0, Basis(Vector3(1, 0, 0.4).normalized(), 0.35)), ROCK_COLOUR],
-			[_cone(0.4, 0.2, 0.5, 5), _up(0.1, 0.8, 0.25, Basis(Vector3.FORWARD, 0.5)), ROCK_DARK],
+			[_lump(0.85, 0.75, 0.45, 6), _up(0.2), ROCK_COLOUR],
+			[_lump(0.45, 0.7, 0.45, 7), _up(0.08, 0.95, 0.3), ROCK_DARK],
+			[_lump(0.28, 0.7, 0.45, 8), _up(0.05, -0.6, 0.75), ROCK_COLOUR],
 		])
 	return _boulder_mesh
 
 
-## A pine: three tiers of dark boughs on a brown trunk, a surface per colour.
+## A pine, 7 m: seven ragged rings of drooping boughs on a brown trunk, a surface per colour.
 func _get_tree_mesh() -> ArrayMesh:
 	if _tree_mesh == null:
-		_tree_mesh = _join([
-			[_cone(0.22, 0.12, 1.4, 6), _up(0.7), TREE_TRUNK],
-			[_cone(1.35, 0.35, 1.7), _up(1.75), TREE_FOLIAGE],
-			[_cone(1.05, 0.2, 1.5), _up(2.8, 0.0, 0.0, Basis(Vector3.UP, 0.5)), TREE_FOLIAGE_TOP],
-			[_cone(0.7, 0.0, 1.5), _up(3.9, 0.0, 0.0, Basis(Vector3.UP, 1.0)), TREE_FOLIAGE_TOP],
-		])
+		var parts := [[_cone(0.24, 0.05, 7.0, 6), _up(3.5), TREE_TRUNK]]
+		for i in 7:
+			var k := i / 6.0
+			parts.append([_boughs(lerpf(1.55, 0.35, k), lerpf(1.35, 1.0, k), i), _up(lerpf(1.7, 6.5, k), 0.0, 0.0, Basis(Vector3.UP, i * 0.9)), TREE_FOLIAGE if i % 2 == 0 else TREE_FOLIAGE_TOP])
+		_tree_mesh = _join(parts)
 	return _tree_mesh
 
 
-## A tuft of five reeds.
+## One ring of a pine's drooping boughs: a ragged cone `r` wide and `h` high, its points of uneven length.
+static func _boughs(r: float, h: float, salt: int) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 100 + salt
+	const POINTS := 9
+	var rim: Array[Vector3] = []
+	for i in POINTS * 2:
+		var tip := i % 2 == 0
+		var d := r * (rng.randf_range(0.82, 1.15) if tip else rng.randf_range(0.42, 0.55))
+		var a := TAU * (i + rng.randf_range(-0.2, 0.2)) / (POINTS * 2)
+		rim.append(Vector3(cos(a) * d, -h * (rng.randf_range(0.5, 0.65) if tip else 0.3), sin(a) * d))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in rim.size():
+		var b := rim[(i + 1) % rim.size()]
+		for p: Vector3 in [Vector3.UP * h * 0.4, rim[i], b, Vector3.DOWN * h * 0.25, b, rim[i]]: # above, and the dark underside
+			st.add_vertex(p)
+	st.generate_normals()
+	return st.commit()
+
+
+## A ball of radius `r` squashed to `flat` of its height, every corner pushed in or out by up to `rough` of the radius: a
+## clump of leaves or a stone. Flat faces.
+static func _lump(r: float, flat: float, rough: float, salt: int) -> ArrayMesh:
+	const RINGS := 5
+	const SIDES := 8
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 200 + salt
+	var at: Array[Vector3] = []
+	for y in RINGS + 1:
+		for s in SIDES:
+			var polar := PI * y / RINGS
+			var a := TAU * (s + 0.5 * (y % 2)) / SIDES
+			var d := r * (1.0 + rng.randf_range(-rough, rough) * (1.0 if y > 0 and y < RINGS else 0.0))
+			at.append(Vector3(sin(polar) * cos(a) * d, cos(polar) * d * flat, sin(polar) * sin(a) * d))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for y in RINGS:
+		for s in SIDES:
+			var a := y * SIDES + s
+			var b := y * SIDES + (s + 1) % SIDES
+			var tris := [a, a + SIDES, b, b, a + SIDES, b + SIDES]
+			if y % 2 == 1:
+				tris = [a, b + SIDES, b, a, a + SIDES, b + SIDES]
+			for i: int in tris:
+				st.add_vertex(at[i])
+	st.generate_normals()
+	return st.commit()
+
+
+## A stand of reeds, a few with a brown head.
 func _get_reed_mesh() -> ArrayMesh:
 	if _reed_mesh == null:
 		var parts := []
-		for i in 5:
-			var turn := Basis(Vector3.UP, i * 1.3) * Basis(Vector3.RIGHT, 0.08 + 0.06 * i)
-			parts.append([_cone(0.05, 0.0, 1.1 + 0.15 * (i % 3), 3), Transform3D(turn, turn.z * 0.12 * i + Vector3.UP * 0.55), REED_COLOUR])
+		for i in 11:
+			var turn := Basis(Vector3.UP, i * 2.4) * Basis(Vector3.RIGHT, 0.05 + 0.03 * i)
+			var h := 1.2 + 0.2 * (i % 4)
+			var foot := Vector3(cos(i * 2.4), 0.0, sin(i * 2.4)) * 0.05 * i
+			parts.append([_cone(0.035, 0.0, h, 3), Transform3D(turn, foot + turn.y * h / 2.0), REED_COLOUR])
+			if i % 3 == 0: # a bulrush's brown head
+				parts.append([_cone(0.06, 0.05, 0.28, 5), Transform3D(turn, foot + turn.y * h * 0.86), TREE_TRUNK])
 		_reed_mesh = _join(parts)
 	return _reed_mesh
 
