@@ -584,8 +584,9 @@ def quiver(m, a, b, r=.055, arrows=3, mat_="leather"):
         m.limb((-.17 if b.x < 0 else .17, -.02, 1.50), (.14 if b.x < 0 else -.14, -.165, 1.04), .028, .028, mat_, n=4, wide=(1, .4))
     for i in range(arrows):
         s = V(((i - 1) * .025, (i % 2) * .02, 0))
-        m.limb(b + s - d * .02, b + s + d * .22, .008, .008, "wood", n=3)
-        m.limb(b + s + d * .17, b + s + d * .24, .02, .004, "bone", n=3)
+        m.limb(b + s - d * .02, b + s + d * .24, .008, .008, "wood", n=3)
+        for w in ((.034, .004), (.004, .034)):  # the feathers stand on top, narrow towards the head down in the quiver
+            m.limb(b + s + d * .08, b + s + d * .21, .25, 1, "bone", n=4, wide=w)
 
 
 @held
@@ -2718,13 +2719,20 @@ def horn_caller(m):
 # ---------------------------------------------------------------- the centaurs
 @unit("centaur", "Centaur Skirmisher", "enemy")
 def centaur(m):
-    # light and fast: a lean horse body, a bare-chested horned man-half with a javelin cocked, spare javelins slung at the flank
+    # light and fast: a lean horse body, a bare-chested horned man-half with a javelin cocked, a quiver of spare javelins on each flank
     centaur_body(m, "hide", "pelt", feet=GALLOP)
     barrel_cloth(m, "team", .62, -.20, k=1.09, steps=4, drops=(.02, .14, .04, .10))
-    for k in range(3):  # spare javelins in a sling along the flank
-        z = 1.30 + .05 * k
-        m.limb((.33, .78, z + .05), (.38, -.62, z + .22), .014, .014, "wood", n=3)
-        m.limb((.38, -.62, z + .22), (.39, -.86, z + .26), .03, 0, "bone", wide=(1, .4))
+    for sx in (L, R):  # a leather javelin quiver on each flank, the points up out of it (owner 2026-12-22)
+        a, b = V((sx * .37, .62, .96)), V((sx * .43, .12, 1.52))
+        d = (b - a).normalized()
+        m.limb(a, b, .075, .105, "leather", n=6)
+        m.limb(b - d * .05, b + d * .02, .118, .118, "cloth_dark", n=6)  # rim
+        m.limb(a + d * .22, a + d * .27, .098, .1, "cloth_dark", n=6)  # strap band
+        m.limb((sx * .40, .36, 1.28), (0, .30, 1.56), .03, .03, "leather", n=4)  # the strap over the back
+        for x, y in ((-.045, -.03), (.045, -.02), (0, .045), (.01, -.05)):
+            s = V((x, y, abs(x)))
+            m.limb(b + s, b + s + d * .48, .014, .014, "wood", n=3)
+            m.limb(b + s + d * .46, b + s + d * .66, .034, 0, "bone", wide=(1, .4))
     with m.at((0, -.64, .56)):
         torso(m, ["skin", "skin", "pelt"], bulk=1.12)
         m.limb((.20, -.10, 1.44), (-.14, -.06, .98), .05, .05, "team", wide=(1, .4))  # sash
