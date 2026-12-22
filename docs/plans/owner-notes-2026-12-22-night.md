@@ -23,3 +23,5 @@
       becomes x1.65. Penalties below x1 stay.
 - [ ] The archers' arrows stand upside down in the quiver: the feathers belong on top.
 - [ ] Centaurs that throw javelins have no quiver to take them from.
+- [ ] Afterwards: check the quality of every asset (sizes that do not match, parts that reach too far, inconsistencies,
+      one part inside another), and upgrade the assets' quality where possible.
