@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Parse-check every .gd (except .godot/), then run the tests and nine scripted battles. Stops at the first failure.
+# Parse-check every .gd (except .godot/), run every test file, nine scripted battles and six scripted campaigns.
+# The step-timing tests run first and alone (load makes them fail); the rest runs JOBS at a time (default 5), each job
+# with its own user:// folder, so tests cannot touch each other's saves or the owner's. Every job runs even after a
+# failure; the end lists the failures. One log per job in build/selfcheck/.
 set -euo pipefail
 # One run at a time across all worktrees, each in its own memory-capped scope: the test suite peaks near 8 GB, and five
 # runs at once (agents, 2026-11-29) filled RAM and swap until systemd-oomd killed the editor with every agent in it.
@@ -11,10 +14,6 @@ if [ -z "${SELFCHECK_GUARDED:-}" ] && command -v systemd-run >/dev/null && comma
 		systemd-run --user --scope --quiet -p MemoryMax=12G -p MemorySwapMax=2G "$(realpath "$0")" "$@"
 fi
 cd "$(dirname "$0")/.."
-while IFS= read -r f; do
-	out=$(godot --headless --path . --check-only -s "$f" 2>&1) || { echo "$out"; echo "PARSE FAIL: $f"; exit 1; }
-	if grep -qE "SCRIPT ERROR|Parse Error" <<<"$out"; then echo "$out"; echo "PARSE FAIL: $f"; exit 1; fi
-done < <(find . -name '*.gd' -not -path './.godot/*' -not -path './.claude/*' | sort)
 # every sound clip has a SOURCES.txt line (source and licence) and every line names an existing file
 for f in assets/sounds/*.ogg; do
 	grep -q "^$(basename "$f") |" assets/sounds/SOURCES.txt || { echo "SOURCES FAIL: $f not listed in assets/sounds/SOURCES.txt"; exit 1; }
@@ -24,34 +23,73 @@ while IFS='|' read -r name _; do
 	[ -z "$name" ] || [ -f "assets/sounds/$name" ] || { echo "SOURCES FAIL: $name listed but missing"; exit 1; }
 done < assets/sounds/SOURCES.txt
 # QA-02: engine errors and leak warnings fail a run too, not only SCRIPT ERROR (BUG-06 leaked audio streams at exit)
-BAD='SCRIPT ERROR|^ERROR:|WARNING:.*leaked|ObjectDB instances leaked|resources still in use'
-out=$(godot --headless --path . -s tests/run.gd 2>&1) && rc=0 || rc=$?
-echo "$out"
-[ "$rc" -eq 0 ] || exit "$rc"
-if grep -qE "$BAD" <<<"$out"; then echo "TESTS FAIL: engine error or leak warning in the test run"; exit 1; fi
+export BAD='SCRIPT ERROR|Parse Error|^ERROR:|WARNING:.*leaked|ObjectDB instances leaked|resources still in use'
+export OUT=build/selfcheck
+mkdir -p "$OUT"
+find "$OUT" -maxdepth 1 -type f -delete
+
+# job <name> <command...>: its output in $OUT/<name>.log, its verdict as a line of $OUT/result
+job() {
+	local name=$1 rc=0 t=$SECONDS data verdict=ok
+	shift
+	data=$(mktemp -d)
+	XDG_DATA_HOME=$data "$@" > "$OUT/$name.log" 2>&1 || rc=$?
+	rm -rf "$data"
+	if [ "$rc" -ne 0 ] || grep -qE "$BAD" "$OUT/$name.log"; then verdict=FAILED; fi
+	echo "$verdict $name rc=$rc $((SECONDS - t))s" >> "$OUT/result"
+}
+parse() { # the files on stdin
+	local f bad=0
+	while IFS= read -r f; do
+		godot --headless --path . --check-only -s "$f" 2>&1 || { echo "PARSE FAIL: $f"; bad=1; }
+	done
+	return $bad
+}
+parse_part() { parse < "$1"; }
+export -f job parse parse_part
+
+G='godot --headless --path . -s'
+job timing_sim $G tests/run.gd -- --only=test_sim_core.gd --test=step_cost
+job timing_siege $G tests/run.gd -- --only=test_siege.gd --test=step_cost
+find . -name '*.gd' -not -path './.godot/*' -not -path './.claude/*' | sort | split -n l/4 - "$OUT/parse_files."
+{
+	# the longest first, so none of them is left running alone at the end
+	for s in village town city; do echo "job city_$s $G tests/run.gd -- --only=test_city_layouts.gd --test=battle_ends_$s"; done
+	echo "job test_city_layouts $G tests/run.gd -- --only=test_city_layouts.gd --no-test=battle_ends_"
+	LONG='test_ladders test_siege test_presets test_battle_scene test_river test_river_ai'
+	for f in $LONG $(basename -s .gd tests/test_*.gd | grep -vxF "$(tr ' ' '\n' <<<"$LONG test_city_layouts")"); do
+		echo "job $f $G tests/run.gd -- --only=$f.gd --no-test=step_cost"
+	done
+	for p in defence siege crossing last_stand field skirmish mirror roster starters; do
+		echo "job battle_$p $G tests/scripted_battle.gd -- --preset=$p --seed=1"
+	done
+	# a bot plays a whole campaign: every map size, and the Beasts' horde, the Cult and the Dead
+	for r in large:humans medium:humans small:humans small:beasts small:cult small:dead; do
+		echo "job campaign_${r/:/_} $G tests/scripted_campaign.gd -- --seed=1 --size=${r%%:*} --faction=${r##*:}"
+	done
+	for l in "$OUT"/parse_files.*; do echo "job parse_${l##*.} parse_part $l"; done
+} | tr '\n' '\0' | xargs -0 -P "${JOBS:-5}" -I{} bash -c '{}'
+
+fail=0
+flunk() { echo "FAIL: $*"; fail=1; }
+grep -hE '^(FAIL|PARSE FAIL|SCRIPT ERROR)' "$OUT"/*.log | cut -c1-300 || true
+while read -r line; do flunk "${line#FAILED } (log $OUT/$(cut -d' ' -f2 <<<"$line").log)"; done < <(grep '^FAILED' "$OUT/result" || true)
+# a test file that ran nothing would pass unseen
+for l in "$OUT"/test_*.log "$OUT"/city_*.log "$OUT"/timing_*.log; do grep -q '^TESTS passed=[1-9]' "$l" || flunk "no passed test in $l"; done
 for p in skirmish last_stand mirror field siege defence crossing roster starters; do
-	out=$(godot --headless --path . -s tests/scripted_battle.gd -- --preset=$p --seed=1 2>&1) || { echo "$out"; echo "BATTLE FAIL: $p"; exit 1; }
-	if grep -qE "$BAD" <<<"$out"; then echo "$out"; echo "BATTLE FAIL: engine error or leak warning in $p"; exit 1; fi
-	line=$(grep "^BATTLE preset=$p " <<<"$out") && echo "$line" || { echo "$out"; echo "BATTLE FAIL: no line for $p"; exit 1; }
-	[ "$p" = last_stand ] && last_stand_line=$line
-	[ "$p" = field ] && field_line=$line
-	# a siege, the river crossing and the skirmish must end with a winner, not at the time cap (nobody idle at a closed gate)
-	if [ "$p" = siege ] || [ "$p" = defence ] || [ "$p" = crossing ] || [ "$p" = skirmish ]; then
-		grep -q 'winner=-1' <<<"$line" && { echo "$line"; echo "BATTLE FAIL: $p ended without a winner"; exit 1; }
-	fi
+	line=$(grep "^BATTLE preset=$p " "$OUT/battle_$p.log") && echo "$line" || { flunk "no BATTLE line for $p"; continue; }
+	peak=$(grep -o 'peak_units=[0-9]*' <<<"$line" | cut -d= -f2)
+	case $p in
+		# these must end with a winner, not at the time cap (nobody idle at a closed gate)
+		siege | defence | crossing | skirmish) ! grep -q 'winner=-1' <<<"$line" || flunk "$p ended without a winner" ;;
+		last_stand) [ "${peak:-0}" -ge 300 ] || flunk "last_stand peak_units=$peak < 300" ;;
+		field) [ "${peak:-0}" -ge 1000 ] || flunk "field peak_units=$peak < 1000" ;; # both armies in full at t = 0
+	esac
 done
-# last_stand must really reach the intended scale (the owner reads the frame rate at its peak)
-peak=$(grep -o 'peak_units=[0-9]*' <<<"$last_stand_line" | cut -d= -f2)
-[ "${peak:-0}" -ge 300 ] || { echo "BATTLE FAIL: last_stand peak_units=$peak < 300"; exit 1; }
-# field must deploy both armies in full (battle size 1 = 1001 units at t = 0)
-peak=$(grep -o 'peak_units=[0-9]*' <<<"$field_line" | cut -d= -f2)
-[ "${peak:-0}" -ge 1000 ] || { echo "BATTLE FAIL: field peak_units=$peak < 1000"; exit 1; }
-# a whole scripted campaign (a bot for the person, the computer for the rest) must end without a script error, on every
-# map size (phase D Task 8), and once with the bot playing the Beasts' horde (phase 8 Part 3), and once as the Cult (phase 8 Part 4)
-for run in small:humans medium:humans large:humans small:beasts small:cult small:dead; do
-	size="${run%%:*}"
-	out=$(godot --headless --path . -s tests/scripted_campaign.gd -- --seed=1 --size="$size" --faction="${run##*:}" 2>&1) || { echo "$out"; echo "CAMPAIGN FAIL: $run"; exit 1; }
-	if grep -qE "$BAD" <<<"$out"; then echo "$out"; echo "CAMPAIGN FAIL: engine error or leak warning ($run)"; exit 1; fi
-	grep "^CAMPAIGN seed=1 " <<<"$out" || { echo "$out"; echo "CAMPAIGN FAIL: no line ($run)"; exit 1; }
-	if ! grep -q "^CAMPAIGN_NODES seed=1 hostile_shared=0 field=[0-9]*$" <<<"$out"; then echo "$out"; echo "CAMPAIGN FAIL: hostile armies shared a cell ($run)"; exit 1; fi
+for r in large_humans medium_humans small_humans small_beasts small_cult small_dead; do
+	grep '^CAMPAIGN seed=1 ' "$OUT/campaign_$r.log" || flunk "no CAMPAIGN line ($r)"
+	grep -q '^CAMPAIGN_NODES seed=1 hostile_shared=0 field=[0-9]*$' "$OUT/campaign_$r.log" || flunk "hostile armies shared a cell ($r)"
 done
+awk -F'[= ]' '/^TESTS /{p += $3; f += $5} END {printf "TESTS passed=%d failed=%d\n", p, f}' "$OUT"/*.log
+echo "selfcheck: $(wc -l < "$OUT/result") jobs, $((SECONDS / 60)) min"
+exit $fail

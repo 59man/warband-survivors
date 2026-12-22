@@ -71,3 +71,27 @@ func _men(regs: Array) -> Array:
 	for r: Dictionary in regs:
 		out.append(r.men)
 	return out
+
+
+## The direct sum in take_losses gives what taking the men one at a time from the fullest gave.
+func test_losses_equal_one_man_at_a_time() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for _i in 300:
+		var a: Array = []
+		for _k in rng.randi_range(1, 7):
+			a.append({ key = "spearman" if rng.randf() < 0.7 else "archer", men = rng.randi_range(1, 12) })
+		var b: Array = a.duplicate(true)
+		var n := rng.randi_range(0, 50)
+		Regiments.take_losses(a, "spearman", n)
+		for _m in n:
+			var best := -1
+			for k in b.size():
+				if b[k].key == "spearman" and (best < 0 or b[k].men > b[best].men):
+					best = k
+			if best < 0:
+				break
+			b[best].men -= 1
+			if b[best].men <= 0:
+				b.remove_at(best)
+		T.eq(a, b, "%d men taken" % n)
