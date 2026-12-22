@@ -15,6 +15,8 @@ uniform float grass_cover : hint_range(0.0, 1.0) = 0.45; // share of the ground 
 uniform float roughness : hint_range(0.0, 1.0) = 1.0;
 uniform float puddles : hint_range(0.0, 1.0) = 0.0; // darkening of low, wet patches
 
+uniform float ragged : hint_range(0.0, 1.0) = 0.0; // 1: UV.x is the share of the way to the feature's edge, which frays there
+
 varying vec2 wpos;
 
 void vertex() {
@@ -27,6 +29,9 @@ void fragment() {
 	float fine = texture(noise, wpos * 0.9).b;
 	float rut = texture(noise, vec2(wpos.x * 0.12, wpos.y * 0.013) + 0.61).g * texture(noise, vec2(wpos.x * 0.011, wpos.y * 0.1) + 0.19).g; // long cart and boot ruts
 	float cover = smoothstep(0.62 - grass_cover * 0.5, 0.74 - grass_cover * 0.5, big * 0.75 + mid * 0.35);
+	if (ragged > 0.5 && UV.x > 0.86 + 0.14 * smoothstep(0.35, 0.65, mid * 0.6 + fine * 0.4)) {
+		discard;
+	}
 	vec3 mud = mix(mud_dark, mud_light, clamp(mid * 0.9 + fine * 0.5 - rut * 0.5, 0.0, 1.0));
 	vec3 grass = mix(grass_dark, grass_light, clamp(mid * 0.7 + fine * 0.6, 0.0, 1.0));
 	vec3 c = mix(mud, grass, cover * (0.55 + 0.45 * fine));
