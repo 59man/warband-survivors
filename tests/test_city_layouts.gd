@@ -338,17 +338,34 @@ func _stand(l: Dictionary, full: bool) -> Dictionary:
 
 ## Every size at 20 and at 2000 troops (the 2000-troop town and city stalled to the time limit until the attackers
 ## inside charged instead of holding the keep's yard, Phase B Task 2; about 10 s of wall clock each now).
-func test_a_battle_ends() -> void:
+## One test per size: tools/selfcheck.sh runs them side by side.
+func test_a_battle_ends_village() -> void:
+	_battle_ends("village")
+
+
+func test_a_battle_ends_town() -> void:
+	_battle_ends("town")
+
+
+func test_a_battle_ends_city() -> void:
+	_battle_ends("city")
+
+
+func test_every_size_has_a_battle_test() -> void:
 	for size: String in CityLayouts.BY_SIZE:
-		var l: Dictionary = CityLayouts.BY_SIZE[size]
-		for n: int in COUNTS:
-			for full: bool in [false, true]:
-				var s := BattleSim.new(_setup(l, n / 2, n / 2, "ai", _stand(l, full)))
-				var steps := 0
-				while not s.over() and steps < STEP_CAP:
-					s.step()
-					steps += 1
-				T.ok(s.over(), "%s%s, %d troops: ended after %.0f s" % [size, " all places" if full else "", n, s.time])
+		T.ok(has_method("test_a_battle_ends_" + size), size)
+
+
+func _battle_ends(size: String) -> void:
+	var l: Dictionary = CityLayouts.BY_SIZE[size]
+	for n: int in COUNTS:
+		for full: bool in [false, true]:
+			var s := BattleSim.new(_setup(l, n / 2, n / 2, "ai", _stand(l, full)))
+			var steps := 0
+			while not s.over() and steps < STEP_CAP:
+				s.step()
+				steps += 1
+			T.ok(s.over(), "%s%s, %d troops: ended after %.0f s" % [size, " all places" if full else "", n, s.time])
 
 
 func test_the_start_cities_use_the_sizes() -> void:

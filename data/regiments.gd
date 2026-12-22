@@ -47,18 +47,36 @@ static func men(regs: Array) -> int:
 	return n
 
 
-## Removes `n` men of `key`, one at a time from the fullest regiment of that key (first on a tie); drops a regiment at 0.
+## Removes `n` men of `key`, as if one at a time from the fullest regiment of that key (first on a tie); drops a regiment
+## at 0. Computed at once: every regiment over a level comes down to it, then the first ones give one man more.
 static func take_losses(regs: Array, key: String, n: int) -> void:
-	for _i in n:
-		var best := -1
-		for i in regs.size():
-			if regs[i].key == key and (best < 0 or regs[i].men > regs[best].men):
-				best = i
-		if best < 0:
-			return
-		regs[best].men -= 1
-		if regs[best].men <= 0:
-			regs.remove_at(best)
+	if n <= 0:
+		return
+	var mine := regs.filter(func(r: Dictionary) -> bool: return r.key == key)
+	var over := func(level: int) -> int: # the men above `level`
+		var sum := 0
+		for r: Dictionary in mine:
+			sum += maxi(r.men - level, 0)
+		return sum
+	var lo := 0
+	var hi := 0
+	for r: Dictionary in mine:
+		hi = maxi(hi, r.men)
+	while lo < hi: # the lowest level that `n` men reach
+		@warning_ignore("integer_division")
+		var mid := (lo + hi) / 2
+		if over.call(mid) <= n:
+			hi = mid
+		else:
+			lo = mid + 1
+	var rest: int = n - over.call(lo)
+	for r: Dictionary in mine:
+		if r.men >= lo:
+			r.men = lo - (1 if rest > 0 else 0)
+			rest -= 1
+	for k in range(regs.size() - 1, -1, -1):
+		if regs[k].key == key and regs[k].men <= 0:
+			regs.remove_at(k)
 
 
 ## Men lost per regiment, id to men, when the men of each key not in `survivors` (key to men) are taken from `regs`

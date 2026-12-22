@@ -1,6 +1,7 @@
 extends SceneTree
 ## godot --headless --path . -s tests/run.gd [-- --only=test_siege] [--exclude=a,b] [--fast] [--strict-orphans]
 ## --fast skips SLOW_FILES (the minutes-long ones), --exclude= skips the files whose name contains one of the parts.
+## --test= runs just the test methods whose name contains the part, --no-test= all but those (tools/selfcheck.sh).
 ## Prints one `FILE name tests=N ms=M` line per file as it ends, `SLOW` for a test over SLOW_MS and `ORPHANS` when a
 ## test leaves nodes behind (a failure only with --strict-orphans: older tests still leak a few).
 ## Runs every res://tests/test_*.gd (sorted), each test_* method on a fresh instance.
@@ -37,11 +38,17 @@ func _initialize() -> void:
 	var only := "" # --only=name: just the test files whose name contains it
 	var skip: Array[String] = []
 	var strict_orphans := false
+	var test_part := ""
+	var no_test := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
 			only = a.get_slice("=", 1)
 		elif a.begins_with("--exclude="):
 			skip.append_array(a.get_slice("=", 1).split(",", false))
+		elif a.begins_with("--test="):
+			test_part = a.get_slice("=", 1)
+		elif a.begins_with("--no-test="):
+			no_test = a.get_slice("=", 1)
 		elif a == "--fast":
 			skip.append_array(SLOW_FILES)
 		elif a == "--strict-orphans":
@@ -62,7 +69,7 @@ func _initialize() -> void:
 			continue
 		var methods: Array = []
 		for m in script.get_script_method_list():
-			if m.name.begins_with("test_"):
+			if m.name.begins_with("test_") and (test_part == "" or test_part in m.name) and (no_test == "" or no_test not in m.name):
 				methods.append(m.name)
 		methods.sort()
 		var file_t0 := Time.get_ticks_msec()
