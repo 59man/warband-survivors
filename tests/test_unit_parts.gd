@@ -15,7 +15,7 @@ const EXACT := {
 	# robed casters: the hem hides the legs, only the arms swing
 	"pale_herald": [3, 4], "ash_prophet": [3, 4], "veil_mother": [3, 4], "shooter": [3, 4], "lamp_sister": [3, 4],
 	"corpse_candle": [3, 4], "rot_cantor": [3, 4], "pyre_priest": [3, 4], "veiled_seer": [3, 4], "ember_mother": [3, 4],
-	"fiend_caller": [3, 4], "horror_binder": [3, 4],
+	"fiend_caller": [3, 4], "horror_binder": [3, 4], "bone_reeve": [3, 4],
 	# horned half-men: four horse legs and two arms, no human legs, no neck
 	"centaur": [3, 4, 5, 6, 7, 8], "centaur_lancer": [3, 4, 5, 6, 7, 8], "centaur_bow": [3, 4, 5, 6, 7, 8],
 	"stampede_lord": [3, 4, 5, 6, 7, 8], "brood_chief": [3, 4, 5, 6, 7, 8],

@@ -93,7 +93,7 @@ func test_beasts_models_exist():
 	for key: String in GameData.UNITS:
 		if GameData.UNITS[key].get("faction", "") == "beasts":
 			keys.append(key)
-	T.eq(keys.size(), 14, "fourteen Beasts types")
+	T.eq(keys.size(), 15, "fifteen Beasts types")
 	for key in keys:
 		T.ok(ResourceLoader.exists("res://assets/models/%s.glb" % key), "%s.glb" % key)
 		var mi := _mesh_of(key)

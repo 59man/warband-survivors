@@ -67,6 +67,21 @@ const UNITS := {
 		speed = 10.5,
 		radius = 0.6,
 	},
+	"castellan": {
+		name = "Castellan",
+		icon = "town",
+		faction = "humans",
+		cls = "hero",
+		abilities = ["man_the_walls"],
+		start = { army_armour = 1 },
+		skill_weights = { shield_drill = 3, iron_resolve = 3, hardened = 2, field_rations = 2, banner_of_war = 1, hard_to_kill = 1 },
+		hp = 800.0,
+		dmg = 20.0,
+		reach = 6.0,
+		attack_time = 0.48,
+		speed = 8.8,
+		radius = 0.66,
+	},
 	"cairn_lord": {
 		name = "Cairn Lord",
 		icon = "skull",
@@ -121,6 +136,24 @@ const UNITS := {
 		speed = 8.8,
 		radius = 0.68,
 	},
+	"bone_reeve": {
+		name = "Bone Reeve",
+		icon = "bone",
+		faction = "dead",
+		cls = "hero",
+		undead = true, # immune to fear (phase 8 Part 2)
+		fear = 0.25, # a Dead hero's aura: morale a second off each foe band near him
+		raise = { radius = 22.0, max = 60 }, # his trade: a wider reach and twice the men of the other Dead heroes
+		abilities = ["bone_call"],
+		start = { upkeep = -0.1 },
+		skill_weights = { field_rations = 3, iron_resolve = 2, swift_march = 2, hardened = 1, hard_to_kill = 1 },
+		hp = 660.0,
+		dmg = 14.0,
+		reach = 6.0,
+		attack_time = 0.5,
+		speed = 8.8,
+		radius = 0.65,
+	},
 	"brood_chief": {
 		name = "Brood Chief",
 		rig = "rider", # a centaur model: mount legs, no human legs
@@ -167,6 +200,21 @@ const UNITS := {
 		speed = 9.5,
 		radius = 0.65,
 	},
+	"sky_reader": {
+		name = "Sky Reader",
+		icon = "storm",
+		faction = "beasts",
+		cls = "hero",
+		abilities = ["tail_wind"],
+		start = { points = 2, army_speed = 0.05 },
+		skill_weights = { forced_march = 3, swift_march = 3, plunderer = 2, banner_of_war = 1, hard_to_kill = 1 },
+		hp = 660.0,
+		dmg = 19.0,
+		reach = 6.0,
+		attack_time = 0.45,
+		speed = 10.5,
+		radius = 0.65,
+	},
 	"ash_prophet": {
 		name = "Ash Prophet",
 		icon = "staff_prophet",
@@ -211,6 +259,21 @@ const UNITS := {
 		attack_time = 0.45,
 		speed = 9.0,
 		radius = 0.65,
+	},
+	"chain_warden": {
+		name = "Chain Warden",
+		icon = "cowl_chain",
+		faction = "cult",
+		cls = "hero",
+		abilities = ["tighten_the_chains"],
+		start = { army_morale = 0.1 },
+		skill_weights = { iron_resolve = 3, shield_drill = 2, hardened = 2, banner_of_war = 2, hard_to_kill = 1 },
+		hp = 780.0,
+		dmg = 20.0,
+		reach = 6.0,
+		attack_time = 0.48,
+		speed = 8.8,
+		radius = 0.67,
 	},
 	"recruit": {
 		name = "Recruit",
@@ -1595,7 +1658,7 @@ const FACTIONS := {
 		name = "The Lantern Holds",
 		colour = Color("#3f5f9e"),
 		hero = "hero",
-		heroes = ["hero", "marshal", "ranger"],
+		heroes = ["hero", "marshal", "ranger", "castellan"],
 		recruits = [["recruit", "hunter"], ["squire"], ["lamp_sister", "chaplain"], ["ram", "mangonel"]],
 		rivals = [
 			{ name = "The Ember Throne", colour = Color("#c97a2b") },
@@ -1607,7 +1670,7 @@ const FACTIONS := {
 		name = "The Hollow Host",
 		colour = Color("#a63a34"),
 		hero = "", # Task 2 gives the start army a champion from heroes[0]; kept empty so Task 1 changes no campaign behaviour
-		heroes = ["cairn_lord", "pale_herald", "grave_warden"],
+		heroes = ["cairn_lord", "pale_herald", "grave_warden", "bone_reeve"],
 		raise_key = "swarm", # its raisers turn the fallen into Ghouls (phase 8 Part 2; design Ruling 4)
 		recruits = [["swarm", "shooter"], ["charger"], ["corpse_candle", "rot_cantor"], ["gravedigger", "bone_catapult"]],
 		rivals = [
@@ -1620,7 +1683,7 @@ const FACTIONS := {
 		name = "The Briarhorn Kin",
 		colour = Color("#8b6a3e"),
 		hero = "brood_chief",
-		heroes = ["brood_chief", "stone_seer", "howl_mother"],
+		heroes = ["brood_chief", "stone_seer", "howl_mother", "sky_reader"],
 		recruits = [["brute", "war_hound"], ["centaur"], ["horn_caller"], ["colossus", "rock_thrower"]],
 		rivals = [
 			{ name = "The Redmaw Clan", colour = Color("#a4572f") },
@@ -1632,7 +1695,7 @@ const FACTIONS := {
 		name = "The Sallow Covenant",
 		colour = Color("#7a6a9e"),
 		hero = "pyre_marshal",
-		heroes = ["pyre_marshal", "ash_prophet", "veil_mother"],
+		heroes = ["pyre_marshal", "ash_prophet", "veil_mother", "chain_warden"],
 		recruits = [["zealot", "slinger"], ["pyre_priest", "veiled_seer", "ember_mother"], ["fiend_caller", "horror_binder"], ["martyr_ram"]],
 		rivals = [
 			{ name = "The Cinder Vigil", colour = Color("#b8a23a") },
@@ -2505,6 +2568,10 @@ const EFFECTS := {
 	"rot": { time = 12.0, dmg = 0.6, dmg_taken = 1.4 },
 	"frenzy": { time = 8.0, speed = 1.2, dmg = 1.2 }, # the war horn's (Task 13 mage_check: dmg 1.15, radius 10, every 10 s won 0/5; 1.2, 12 m, every 8 s 3/5)
 	"blind": { time = 18.0, reach = 0.6, attack_speed = 0.5 }, # phase E Task 11 mage_check: 20 s 5/5, 10 and 15 s 1/5, 18 s 3/5; the Veiled Seer's (Task 13d mage_check: the plan's x1.5 attack time for 10 s won 0/5 or 1/5 at any power; x2 for 20 s: see the Seer's dmg)
+	"bulwark": { time = 10.0, armour = 2.0, dmg_taken = 0.8 }, # the Castellan's (phase 9 Part 3; the four are first guesses, see tests/hero_check.gd)
+	"grave_vigour": { time = 10.0, attack_speed = 1.25, dmg_taken = 0.85 }, # the Bone Reeve's
+	"tail_wind": { time = 8.0, speed = 1.35 }, # the Sky Reader's
+	"chained": { time = 10.0, morale_loss = 0.25 }, # the Chain Warden's
 }
 ## Hero abilities (a hero block lists its keys in `abilities`). name, icon (InkIcons key), radius: own units within it of the hero get `effect` (EFFECTS key), wait: seconds until the ability is ready again, desc: the help page's words, with the same numbers.
 const ABILITIES := {
@@ -2531,6 +2598,38 @@ const ABILITIES := {
 		wait = 30.0,
 		effect = "frenzy",
 		desc = "troops within 18 m of the hero move 20 % faster and deal 20 % more damage for 8 s (ready again after 30 s).",
+	},
+	"man_the_walls": {
+		name = "Man the walls",
+		icon = "shield",
+		radius = 18.0,
+		wait = 35.0,
+		effect = "bulwark",
+		desc = "troops within 18 m of the hero have 2 more armour and take 20 % less damage for 10 s (ready again after 35 s).",
+	},
+	"bone_call": {
+		name = "Bone call",
+		icon = "bone",
+		radius = 18.0,
+		wait = 30.0,
+		effect = "grave_vigour",
+		desc = "troops within 18 m of the hero attack 25 % faster and take 15 % less damage for 10 s (ready again after 30 s).",
+	},
+	"tail_wind": {
+		name = "Tail wind",
+		icon = "march",
+		radius = 22.0,
+		wait = 30.0,
+		effect = "tail_wind",
+		desc = "troops within 22 m of the hero move 35 % faster for 8 s (ready again after 30 s).",
+	},
+	"tighten_the_chains": {
+		name = "Tighten the chains",
+		icon = "convert",
+		radius = 20.0,
+		wait = 30.0,
+		effect = "chained",
+		desc = "troops within 20 m of the hero lose a quarter as much morale for 10 s (ready again after 30 s).",
 	},
 }
 ## Hero skills (phase D Part 2): the level-up offers a weighted pick of the hero type's `skill_weights`. One effect per
@@ -2877,7 +2976,36 @@ const HERO_STORIES := {
 				{ label = "March on through the snow", effect = { "trait": { army_speed = 0.08, army_morale = -0.07 } } },
 			],
 		},
+	],	"castellan": [
+		{
+			trigger = { level = 2 },
+			title = "The cracked lintel",
+			text = "A mason shows the Castellan a crack over the gate of an old keep, wide enough for a hand. He swears it was not there at dusk.",
+			choices = [
+				{ label = "Rebuild it stone by stone", effect = { "trait": { army_armour = 1, army_speed = -0.05 } } },
+				{ label = "Wedge it and march", effect = { "trait": { army_speed = 0.06, hero_hp = -0.05 } } },
+			],
+		},
+		{
+			trigger = { won = 3 },
+			title = "The names on the wall",
+			text = "The garrison scratches the names of the fallen into the parapet, and the list has passed the last merlon. A boy asks where his own should go.",
+			choices = [
+				{ label = "Leave him a clean stone", effect = { "trait": { army_morale = 0.1, army_dmg = -0.03 } } },
+				{ label = "Hand him a hammer and a post", effect = { "trait": { army_dmg = 0.08, army_morale = -0.05 } } },
+			],
+		},
+		{
+			trigger = { took = 1 },
+			title = "The keys of the town",
+			text = "The beaten steward hands over a ring of keys and keeps one behind his back. It opens a door that is on no plan.",
+			choices = [
+				{ label = "Take the key and wall up the door", effect = { "trait": { army_armour = 1, loot = -0.1 } } },
+				{ label = "See what is behind it", effect = { "gold": 200, "trait": { army_morale = -0.04 } } },
+			],
+		},
 	],
+
 	"cairn_lord": [
 		{
 			trigger = { level = 2 },
@@ -2964,7 +3092,36 @@ const HERO_STORIES := {
 				{ label = "March through the night", effect = { "trait": { points = 1, hero_hp = -0.08 } } },
 			],
 		},
+	],	"bone_reeve": [
+		{
+			trigger = { level = 2 },
+			title = "A tally that is off by one",
+			text = "The Bone Reeve counts the ranks at midnight and finds one more than the ledger allows. The spare one stands in the third row and will not give its name.",
+			choices = [
+				{ label = "Enter it in the ledger", effect = { "trait": { upkeep = -0.08, army_morale = -0.05 } } },
+				{ label = "Send it back to its grave", effect = { "trait": { army_morale = 0.1, hero_hp = -0.05 } } },
+			],
+		},
+		{
+			trigger = { won = 3 },
+			title = "The widow at the cart",
+			text = "A woman follows the bone cart for two days and asks for one arm, which she would know by the ring. The Reeve has the ring in his pocket.",
+			choices = [
+				{ label = "Give her the arm", effect = { "xp": 70, "trait": { army_morale = 0.05, upkeep = 0.04 } } },
+				{ label = "Sell her the ring", effect = { "gold": 150, "trait": { army_morale = -0.05 } } },
+			],
+		},
+		{
+			trigger = { took = 1 },
+			title = "The charnel house",
+			text = "Under the chapel of the taken town lie nine generations, sorted by trade. The bakers have been put to the left of the thieves.",
+			choices = [
+				{ label = "Raise the soldiers alone", effect = { "trait": { army_dmg = 0.08, loot = -0.1 } } },
+				{ label = "Raise them all and sort them later", effect = { "trait": { upkeep = -0.1, army_speed = -0.05 } } },
+			],
+		},
 	],
+
 	"brood_chief": [
 		{
 			trigger = { level = 2 },
@@ -3051,7 +3208,36 @@ const HERO_STORIES := {
 				{ label = "Break their chains and keep them", effect = { "trait": { army_dmg = 0.1, upkeep = -0.08 } } },
 			],
 		},
+	],	"sky_reader": [
+		{
+			trigger = { level = 2 },
+			title = "The bird that would not fly",
+			text = "A crow lands on the wind hoop and stays there through rain and drum. The Sky Reader has not slept since it began to look at him.",
+			choices = [
+				{ label = "Follow where it looks", effect = { "trait": { points = 1, army_morale = -0.05 } } },
+				{ label = "Pluck it for the cloak", effect = { "trait": { army_morale = 0.08, sight = -1 } } },
+			],
+		},
+		{
+			trigger = { won = 3 },
+			title = "Red weather",
+			text = "After the third battle the clouds stand still and the rain comes down the colour of rust. The herd drinks it and laughs.",
+			choices = [
+				{ label = "Let them drink", effect = { "trait": { army_dmg = 0.1, army_armour = -1 } } },
+				{ label = "Break camp before dawn", effect = { "trait": { army_speed = 0.08, upkeep = 0.04 } } },
+			],
+		},
+		{
+			trigger = { took = 1 },
+			title = "The weathercock",
+			text = "On the roof of the taken hall an iron cock turns against the wind. The townsfolk say it has pointed at every army that ever came for them.",
+			choices = [
+				{ label = "Bolt it to the staff", effect = { "trait": { sight = 2, army_speed = -0.04 } } },
+				{ label = "Throw it down the well", effect = { "trait": { army_morale = 0.1, sight = -1 } } },
+			],
+		},
 	],
+
 	"pyre_marshal": [
 		{
 			trigger = { level = 2 },
@@ -3138,7 +3324,36 @@ const HERO_STORIES := {
 				{ label = "Burn them in the square", effect = { "trait": { army_morale = 0.08, upkeep = -0.06 } } },
 			],
 		},
+	],	"chain_warden": [
+		{
+			trigger = { level = 2 },
+			title = "The link that opened",
+			text = "One of the converted slips his chain at night and is found at dawn still sitting beside it. He says he only wanted to know if he could.",
+			choices = [
+				{ label = "Leave the chain off him", effect = { "trait": { army_morale = 0.1, army_armour = -1 } } },
+				{ label = "Forge it shut", effect = { "trait": { army_armour = 1, army_morale = -0.05 } } },
+			],
+		},
+		{
+			trigger = { won = 3 },
+			title = "What the fiend asked",
+			text = "A called thing speaks to the Chain Warden in the voice of his brother and asks for one link less. He had no brother before the war.",
+			choices = [
+				{ label = "Take off one link", effect = { "trait": { army_dmg = 0.1, hero_hp = -0.08 } } },
+				{ label = "Add ten", effect = { "trait": { army_morale = 0.08, army_speed = -0.05 } } },
+			],
+		},
+		{
+			trigger = { took = 1 },
+			title = "The full cells",
+			text = "The gaol of the taken town is crowded and the gaoler has run off with the bread. The prisoners look at the hooks on the wagon and grow quiet.",
+			choices = [
+				{ label = "Open the doors to whoever kneels", effect = { "trait": { upkeep = -0.08, army_morale = -0.04 } } },
+				{ label = "Sell them back to their kin", effect = { "gold": 200, "trait": { army_morale = -0.03 } } },
+			],
+		},
 	],
+
 }
 
 const SPELL_WAIT := 0.5 # seconds a mage waits before it looks again when its spell has no target (or a blast would hit as many own troops as foes)
