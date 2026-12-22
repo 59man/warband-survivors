@@ -60,6 +60,7 @@ var arena: Rect2
 var terrain: Array[Dictionary] = []
 var time := 0.0
 var rng := RandomNumberGenerator.new()
+var weather: Dictionary = GameData.WEATHER.clear # the battle's GameData.WEATHER block (BattleSetup.weather), read by spawn and the computer's stall time
 var _size := 1.0 # BattleSetup.size: an engine's blow on a gate scales with it, its count does not (BattleSetup._scaled)
 ## Filled during a step, emptied at the start of the next. Spawn events from _init and from spawn() calls
 ## between steps are cleared by the next step() unseen, so a view builds its first picture from `units`.
@@ -207,6 +208,7 @@ var _band_men := { } # band_key to the ids of its living men, filed by _aim each
 func _init(setup: BattleSetup) -> void:
 	rng.seed = setup.seed
 	_size = setup.size
+	weather = GameData.weather(setup.weather)
 	var ats: Array[Vector2] = []
 	arena = setup.arena
 	blocks = setup.blocks
@@ -413,6 +415,7 @@ func spawn(key: String, side: int, pos: Vector2, band := -1) -> SimUnit:
 				u.speed *= 1.0 + float(bd.get("army_speed", 0.0))
 	if side < sides.size() and sides[side].hungry: # a starving side's whole damage is cut, every later spawn too (BUG-26)
 		_scale_dmg(u, GameData.HUNGRY_DMG)
+	apply_weather(u)
 	if nav != null and not u.structure and nav_for(side).is_blocked(p): # a gate stands in blocked ground on purpose
 		p = nav_for(side).nearest_free(p).clamp(
 			arena.position + Vector2(r, r),
@@ -1620,6 +1623,28 @@ func _update_tower(t: SimUnit) -> void:
 	var e := t.target
 	if e != null and t.cooldown <= 0.0 and t.pos.distance_to(e.pos) <= _reach[t.id] + e.radius:
 		_hit(t, e)
+
+
+## The battle's weather (GameData.WEATHER) on one unit's own numbers, once at spawn (the step cost does not grow): a shooter's
+## reach and damage (a mage's spell power for a damaging spell; engines are left alone), a rider's and an
+## engine's speed, every unit's charge impact. Also the Space card's way to show a troop as it fights (UnitStats).
+func apply_weather(u: SimUnit) -> void:
+	var w := weather
+	if u.ranged and not u.engine: # an engine keeps its reach and its blow in every weather
+		u.reach = minf(u.reach * w.reach_mult, w.reach_cap) if w.reach_cap > 0.0 else u.reach * w.reach_mult
+		if u.mage:
+			if GameData.SPELLS[u.spell].kind == "area":
+				u.dmg *= w.harm_mult
+		else: # the shot (and a bursting shot's splash), not the melee blow at min_reach
+			u.dmg *= w.ranged_dmg_mult
+			if not u.splash.is_empty():
+				u.splash = u.splash.duplicate()
+				u.splash.dmg = float(u.splash.dmg) * w.ranged_dmg_mult
+	if u.cls == "cav":
+		u.speed *= w.mount_speed_mult
+	if u.engine:
+		u.speed *= w.engine_speed_mult
+	u.impact_k = w.impact_mult
 
 
 func _set_mods(u: SimUnit) -> void:

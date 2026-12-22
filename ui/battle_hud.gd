@@ -1010,6 +1010,10 @@ static func _terrain_help() -> String:
 	var t := "TERRAIN   works the same for every side\n"
 	for k: String in GameData.TERRAIN:
 		t += "%s: %s\n" % [GameData.TERRAIN[k].name, GameData.TERRAIN[k].desc]
+	t += "WEATHER   a battle's weather is the same for every side\n"
+	for k: String in GameData.WEATHER:
+		if k != "clear":
+			t += _wrap("%s: %s" % [GameData.WEATHER[k].name, GameData.WEATHER[k].desc], 110)
 	return t.strip_edges()
 
 

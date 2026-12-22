@@ -29,6 +29,7 @@ var blocks: Array[Dictionary] = []
 var size := 1.0 # the battle size multiplier the counts were scaled by (see scale_units)
 ## The most men a battle holds on the field at once (phase E Ruling 9; Campaign.battle_setup sets it). Each side fields
 ## its regiments in order while they fit its share (side_cap); the rest wait and march in (BattleSim._reinforce).
+var weather := "clear" # a GameData.WEATHER key (phase 10 Part 3): applied to every unit once at spawn (BattleSim.apply_weather); "clear" changes nothing
 var cap := 1 << 30
 ## A river (see add_river): the strip, and the gaps in it as {kind: "bridge" | "ford", rect: Rect2}. Its blocked stretches are
 ## in `blocks` (piece "river"). holder: the side that waits on its bank for the other to cross (-1: none; read by the computer's plan).

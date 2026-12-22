@@ -93,7 +93,7 @@ static func impact_fraction(a: SimUnit) -> float:
 static func impact(a: SimUnit, t: SimUnit, side := -1) -> float:
 	if not charge_applies(a, t, side):
 		return 0.0
-	return a.dmg * GameData.IMPACT_DMG * impact_weight(a) * impact_fraction(a)
+	return a.dmg * GameData.IMPACT_DMG * impact_weight(a) * impact_fraction(a) * a.impact_k
 
 
 ## The weight of `a`'s impact: its troop block's own `impact`, else its class's (cavalry 1.0, infantry 0.25, others 0).
