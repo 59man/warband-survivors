@@ -1314,3 +1314,14 @@ history; re-measure with `tools/perf_game.sh` when a number matters.
 The owner dropped the Steam Deck: no port, no gamepad requirement and no 1280x800 readability rule. New features are
 built for mouse and keyboard at the desktop resolution. The "Gamepad deferred to phase 11" list is closed; existing pad
 bindings may stay in `game/controls.gd` but need not be kept working. Phase 11 is dropped.
+
+## Melee at contact: Total War style (owner, 2026-12-22)
+
+The owner saw two regiments meet and stay in neat overlapping rows (reference
+`docs/refs/owner/2026-12-22_bands_hold_formation_in_melee.png`). Decision: regiments stop at contact and never walk
+through each other; at contact the front breaks into a melee: each man steps to the nearest foe within a short
+engage radius of his slot, rear ranks push in to fill gaps, and the block loosens into a fighting crowd while it stays
+a regiment (band morale, orders, banner). When no foe is near any more, the men walk back to their slots (the ranks
+re-form). This replaces phase E Ruling 5/6's "only rank 1 (and rank 2 with long reach) fight, the rest hold" for
+melee; shooters keep shooting from their slots; figure shapes (shield wall, hollow square, ring, wedge) keep their
+own rules unless the owner says otherwise.

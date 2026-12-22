@@ -9,6 +9,7 @@ class StubRenderer extends Node3D:
 	var syncs := 0
 	var plays := 0
 	var deaths: Array[int] = [] # ids of the death events it was given
+	var hits: Array[Dictionary] = [] # the hit events it was given
 
 
 	func setup(_colours: Array[Color]) -> void:
@@ -21,6 +22,8 @@ class StubRenderer extends Node3D:
 
 	func play(event: Dictionary) -> void:
 		plays += 1
+		if event.kind == "hit":
+			hits.append(event)
 		if event.kind == "death":
 			deaths.append(event.id)
 
@@ -522,12 +525,16 @@ func test_a_flying_shot_flashes_its_target_when_it_lands() -> void:
 	var foe := _foe_of(sh)
 	sim.time = 1.0
 	sim.events = events([{ kind = "hit", attacker = sh.id, target = foe.id, ranged = true, charged = false }])
-	var before := stub.plays
+	stub.hits.clear()
 	view.sync(1.0, 0.016)
-	T.eq(stub.plays, before, "no flash while the arrow flies")
+	T.eq(stub.hits.size(), 1, "the shooter's half of the hit plays at once (owner 2026-12-22: archers did not move when shooting)")
+	T.eq(stub.hits[0].attacker, sh.id, "it carries the shooter: his shoot clip starts")
+	T.eq(stub.hits[0].target, -1, "no target yet: no flash while the arrow flies")
 	T.eq(view.burst_starts.blood, 0, "an arrow draws no blood spray")
 	view.sync(1.0, 5.0)
-	T.eq(stub.plays, before + 1, "the target flashes at the landing")
+	T.eq(stub.hits.size(), 2, "the target's half plays at the landing")
+	T.eq(stub.hits[1].target, foe.id, "the target flashes at the landing")
+	T.eq(stub.hits[1].attacker, -1, "the shooter does not play a second shot")
 ## Phase 10 Part 1 Task 3: engine shots, tower shots, debris and smoke.
 
 ## A siege view with its sim; the first unit of `key` and the first structure of kind `skey` (a section, tower or gate).

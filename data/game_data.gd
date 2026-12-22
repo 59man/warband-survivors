@@ -2003,8 +2003,9 @@ static var DEFAULT_POSTS := _by_class("post")
 ## structures too, has TROOP_HP_SCALE x its `hp` and deals TROOP_DMG_SCALE x its `dmg` and `melee_dmg` in battle, and a
 ## siege gate is tougher too (GATE_HP_SCALE), so everything in a battle happens about BATTLE_PACE times slower. The owner chose health with less damage over health
 ## alone. Read through hp_of and dmg_of, in battle and calculated. Phase 6 (owner 2026-11-22: 20 to 40 % shorter): 9 -> 8.5,
-## with the rout spread and loss_scale 0.95 an even mirror is 209 -> 134 s (seeds 1 to 10).
-const TROOP_HP_SCALE := 8.5
+## with the rout spread and loss_scale 0.95 an even mirror is 209 -> 134 s (seeds 1 to 10). Owner 2026-12-22: every unit
+## 25 % less health for a little faster battles: 8.5 -> 6.375 (morale rates follow through BATTLE_PACE).
+const TROOP_HP_SCALE := 6.375
 const TROOP_DMG_SCALE := 0.2
 ## Troops kill each other BATTLE_PACE times slower than before the pace change; morale's in-combat losses and rates (flank_hit,
 ## rear_hit, outnumber_rate, hero_aura_rate, crumble_rate) are divided
