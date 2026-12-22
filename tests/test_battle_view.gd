@@ -1,5 +1,5 @@
 extends RefCounted
-## BattleView: terrain nodes, ground, events played once per sim step, tracers, hold markers. Needs the tree.
+## BattleView: terrain nodes, ground, events played once per sim step, missiles, hold markers. Needs the tree.
 
 const STEP := 1.0 / 30.0
 
@@ -8,6 +8,7 @@ const STEP := 1.0 / 30.0
 class StubRenderer extends Node3D:
 	var syncs := 0
 	var plays := 0
+	var deaths: Array[int] = [] # ids of the death events it was given
 
 
 	func setup(_colours: Array[Color]) -> void:
@@ -18,8 +19,10 @@ class StubRenderer extends Node3D:
 		syncs += 1
 
 
-	func play(_event: Dictionary) -> void:
+	func play(event: Dictionary) -> void:
 		plays += 1
+		if event.kind == "death":
+			deaths.append(event.id)
 
 
 var tree: SceneTree
@@ -95,39 +98,180 @@ func test_sync_forwards_every_call_and_plays_events_once_per_step():
 	T.eq(stub.plays, 3, "nothing replayed")
 
 
-func test_ranged_hit_shows_a_tracer_that_goes_away():
+## A unit of `view`'s sim whose block has a missile (a shooter), and one foe of it.
+func _shooter() -> SimUnit:
+	for u in sim.units:
+		if GameData.UNITS[u.key].has("missile"):
+			return u
+	return null
+
+
+func test_ranged_hit_launches_a_missile_that_lands_and_is_reused():
+	var sh := _shooter()
+	T.ok(sh != null, "the preset has a shooter")
+	var foe: SimUnit = sim.units[0] if sim.units[0].side != sh.side else sim.units[sim.units.size() - 1]
+	var miss: Missiles = view.missiles
 	sim.time = 1.0
-	sim.events = events(
-		[{ kind = "hit", attacker = 0, target = 1, ranged = false, charged = false }]
-	)
+	sim.events = events([{ kind = "hit", attacker = sh.id, target = foe.id, ranged = false, charged = false }])
 	view.sync(1.0, 0.016)
-	T.eq(view.visible_tracers(), 0, "melee hit has no tracer")
+	T.eq(miss.in_flight(), 0, "melee hit has no missile")
 	sim.time = 2.0
-	sim.events = events(
-		[{ kind = "hit", attacker = 0, target = 1, ranged = true, charged = false }]
-	)
+	sim.events = events([{ kind = "hit", attacker = sh.id, target = foe.id, ranged = true, charged = false }])
 	view.sync(1.0, 0.016)
-	T.eq(view.visible_tracers(), 1, "ranged hit has a tracer")
-	T.eq(view.tracer_pool_size(), 1, "one tracer made")
-	view.sync(1.0, 0.5)
-	T.eq(view.visible_tracers(), 0, "tracer hidden after its time")
+	T.eq(miss.in_flight(), 1, "ranged hit has a missile")
+	view.sync(1.0, 5.0)
+	T.eq(miss.in_flight(), 0, "gone after its flight")
 	sim.time = 3.0
-	view.sync(1.0, 0.016) # same events list again, but a new step: the pooled tracer is reused
-	T.eq(view.visible_tracers(), 1, "tracer shown again")
-	T.eq(view.tracer_pool_size(), 1, "the pooled tracer was reused")
+	view.sync(1.0, 0.016) # same events list again, but a new step
+	T.eq(miss.in_flight(), 1, "a missile again")
 
 
-## BUG-11: a boulder's dust puff is round stone, also after an arrow tracer (a box) has been built.
-func test_rock_dust_never_uses_the_tracer_box():
+func _foe_of(sh: SimUnit) -> SimUnit:
+	return sim.units[0] if sim.units[0] != sh else sim.units[1] # the preset starts with one side's units only
+
+
+func _shot_events(sh: SimUnit, foe: SimUnit) -> Array[Dictionary]:
+	return events([
+		{ kind = "hit", attacker = sh.id, target = foe.id, ranged = true, charged = false },
+		{ kind = "death", id = foe.id },
+	])
+
+
+## Phase 10 Part 1 Task 2: a unit a missile kills stands (the renderer is held off) until the missile lands.
+func test_a_missiles_target_falls_when_it_lands():
+	var sh := _shooter()
+	var foe := _foe_of(sh)
 	sim.time = 1.0
-	sim.events = events([{ kind = "hit", attacker = 0, target = 1, ranged = true, charged = false }])
+	sim.events = _shot_events(sh, foe)
 	view.sync(1.0, 0.016)
-	T.ok(view.tracer_pool_size() == 1, "a tracer (and its box) exists")
+	T.eq(stub.deaths.size(), 0, "no fall while the missile flies")
+	T.ok(view._held_deaths.has(foe.id), "the death is held")
+	view.sync(1.0, 0.016)
+	T.eq(stub.deaths.size(), 0, "still flying, still standing")
+	view.sync(1.0, 5.0)
+	T.eq(stub.deaths, [foe.id] as Array[int], "it falls once the missile landed")
+	T.ok(view._held_deaths.is_empty(), "nothing held any more")
+	view.sync(1.0, 5.0)
+	T.eq(stub.deaths.size(), 1, "never twice")
+
+
+func test_a_melee_kill_falls_at_once():
+	var sh := _shooter()
+	var foe := _foe_of(sh)
+	sim.time = 1.0
+	sim.events = events([
+		{ kind = "hit", attacker = sh.id, target = foe.id, ranged = false, charged = false },
+		{ kind = "death", id = foe.id },
+	])
+	view.sync(1.0, 0.016)
+	T.eq(stub.deaths, [foe.id] as Array[int], "played at once")
+	T.ok(view._held_deaths.is_empty(), "nothing held")
+
+
+func test_each_step_of_a_frame_holds_its_own_death():
+	var sh := _shooter()
+	var foes: Array[SimUnit] = []
+	for u in sim.units:
+		if u != sh and foes.size() < 2:
+			foes.append(u)
+	sim.time = 1.0
+	var both := _shot_events(sh, foes[0])
+	both.append_array(_shot_events(sh, foes[1]))
+	view.sync(1.0, 0.016, both)
+	T.eq(stub.deaths.size(), 0, "both held")
+	T.eq(view.missiles.in_flight(), 2, "two missiles fly")
+	view.sync(1.0, 5.0)
+	T.eq(stub.deaths.size(), 2, "both fall after their flights")
+
+
+func test_two_missiles_on_one_target_let_it_fall_once():
+	var sh := _shooter()
+	var foe := _foe_of(sh)
+	sim.time = 1.0
+	var evs := _shot_events(sh, foe)
+	evs.insert(1, evs[0].duplicate())
+	view.sync(1.0, 0.016, evs)
+	T.eq(view.missiles.in_flight(), 2, "two missiles")
+	view.sync(1.0, 5.0)
+	T.eq(stub.deaths, [foe.id] as Array[int], "one fall")
+
+
+func test_a_shot_never_drawn_holds_no_death():
+	var sh := _shooter()
+	var foe := _foe_of(sh)
+	sim.time = 1.0
+	foe.pos = sh.pos # point blank: no missile is drawn
+	sim.events = _shot_events(sh, foe)
+	view.sync(1.0, 0.016)
+	T.eq(view.missiles.in_flight(), 0, "nothing flies")
+	T.eq(stub.deaths, [foe.id] as Array[int], "it falls at once")
+
+
+func test_flush_deaths_plays_every_held_death_and_free_leaks_nothing():
+	var sh := _shooter()
+	var foe := _foe_of(sh)
+	sim.time = 1.0
+	sim.events = _shot_events(sh, foe)
+	view.sync(1.0, 0.016)
+	T.eq(stub.deaths.size(), 0, "held")
+	view.flush_deaths()
+	T.eq(stub.deaths, [foe.id] as Array[int], "flush plays it")
+	view.flush_deaths()
+	T.eq(stub.deaths.size(), 1, "and only once")
+	view.sync(1.0, 5.0)
+	T.eq(stub.deaths.size(), 1, "the landing adds none")
+	sim.time = 2.0
+	sim.events = _shot_events(sh, _foe_of(sh))
+	view.sync(1.0, 0.016) # held again, then the view is freed by teardown with a death held
+
+
+## A held unit the sim has dead stays drawn standing (real renderer), then falls on the death event.
+func test_the_real_renderer_keeps_a_held_dead_unit_standing():
+	var r := UnitRenderer.new()
+	var v := BattleView.new()
+	v.renderer = r
+	tree.root.add_child(v)
+	v.setup(sim, [Color.BLUE, Color.RED] as Array[Color])
+	var sh := _shooter()
+	var foe := _foe_of(sh)
+	sim.time = 1.0
+	v.sync(1.0, 0.016)
+	foe.dead = true
+	sim.time = 2.0
+	sim.events = _shot_events(sh, foe)
+	v.sync(1.0, 0.016)
+	T.ok(r._slots[foe.id].dying < 0.0, "the dead unit still stands while the missile flies")
+	v.sync(1.0, 5.0) # the missile lands, the fall starts
+	T.ok(not r._slots.has(foe.id) or r._slots[foe.id].dying >= 0.0, "it falls after the landing")
+	v.free()
+
+
+## Phase 10 Part 1: a hero's melee hit says ranged (reach over RANGED_REACH) but it has no missile: nothing flies.
+func test_a_hero_blow_launches_no_missile():
+	var hero: SimUnit = null
+	for u in sim.units:
+		if u.cls == "hero":
+			hero = u
+			break
+	T.ok(hero != null, "a hero stands in the preset")
+	sim.time = 1.0
+	sim.events = events([{ kind = "hit", attacker = hero.id, target = 1, ranged = true, charged = false }])
+	view.sync(1.0, 0.016)
+	T.eq(view.missiles.in_flight(), 0, "no missile for a hero")
+
+
+## BUG-11: a boulder's dust puff is round stone, also after a missile has flown.
+func test_rock_dust_is_a_sphere_after_a_missile():
+	var sh := _shooter()
+	sim.time = 1.0
+	sim.events = events([{ kind = "hit", attacker = sh.id, target = 1 if sh.id != 1 else 0, ranged = true, charged = false }])
+	view.sync(1.0, 0.016)
+	T.eq(view.missiles.in_flight(), 1, "a missile flies")
 	var before := view.get_child_count()
 	view._show_rock({ at = Vector2(10, 10) })
 	var p: CPUParticles3D = view.get_child(view.get_child_count() - 1)
 	T.eq(view.get_child_count(), before + 1, "one puff added")
-	T.ok(p.mesh is SphereMesh, "the puff is a sphere, not the tracer box")
+	T.ok(p.mesh is SphereMesh, "the puff is a sphere")
 
 
 func mark(p: Vector2, f: Vector2) -> Dictionary:
@@ -270,7 +414,7 @@ func test_unit_on_the_bridge_stands_on_the_deck() -> void:
 	v.free()
 
 
-func test_a_spell_shows_a_ring_and_flashes_its_targets_banner_then_both_go():
+func test_a_spell_plays_its_effect_and_flashes_its_targets_banner_then_both_go():
 	var t: SimUnit = null
 	for u in sim.units:
 		if u.band != -1 and not u.dead:
@@ -282,27 +426,24 @@ func test_a_spell_shows_a_ring_and_flashes_its_targets_banner_then_both_go():
 		[{ kind = "spell", spell = "grave_fire", at = t.pos, radius = 3.5, side = 1, caster = 0, target = t.id, amount = 1.0, harm = 0.0 }]
 	)
 	view.sync(1.0, 0.016)
-	T.eq(view.visible_spell_rings(), 1, "a ring")
+	T.eq(view.spell_fx.active("burst"), 1, "grave_fire plays its burst")
+	T.eq(view.visible_spell_rings(), 0, "no flat ring any more")
 	var b = view._banners[BattleSim.band_key(t)]
 	T.ok(b.flash > 0.0, "the target's banner flashes")
 	T.ok(b.frame.modulate != b.edge, "in the spell's colour")
 	view.sync(1.0, BattleView.SPELL_TIME)
 	T.eq(view.visible_spell_rings(), 0, "the ring is gone after its time")
+	view.sync(1.0, float(SpellFx.LOOKS.burst.time) + 3.0)
+	T.eq(view.spell_fx.active(), 0, "the effect is over")
 	T.eq(b.frame.modulate, b.edge, "the frame is back to its edge")
 
 
-## PLAY-18: an arrow flies a parabola (it is higher in the middle than the line between its ends) and lands in a puff.
-func test_arrow_flies_an_arc_and_lands_in_dust() -> void:
-	var view := BattleView.new()
-	var t := BattleView.Tracer.new()
-	t.from = Vector3.ZERO
-	t.to = Vector3(40, 0, 0)
-	t.lift = 4.0
-	var mid := view._arc_point(t, 0.5)
-	T.near(mid.y, 4.0, 0.001, "highest in the middle")
-	T.near(view._arc_point(t, 0.0).y, 0.0, 0.001, "starts at the bow")
-	T.near(view._arc_point(t, 1.0).y, 0.0, 0.001, "lands on the target")
-	view.free()
+## PLAY-18: a shot flies a parabola (higher in the middle than the line between its ends).
+func test_arrow_flies_an_arc() -> void:
+	var to := Vector3(40, 0, 0)
+	T.near(Missiles.arc_point(Vector3.ZERO, to, 4.0, 0.5).y, 4.0, 0.001, "highest in the middle")
+	T.near(Missiles.arc_point(Vector3.ZERO, to, 4.0, 0.0).y, 0.0, 0.001, "starts at the bow")
+	T.near(Missiles.arc_point(Vector3.ZERO, to, 4.0, 1.0).y, 0.0, 0.001, "lands on the target")
 
 
 ## PLAY-18: a break shakes the lens a little and it settles; the focus never moves.
@@ -317,3 +458,170 @@ func test_camera_shake_settles_and_keeps_the_focus() -> void:
 	T.eq(rig.camera.h_offset, 0.0, "settled")
 	T.eq(rig.focus, Vector2(10, 20), "the focus did not move")
 	rig.free()
+
+
+## Phase 10 Part 1 Task 5: dust under marching bands, charge bursts, blood.
+func _move_band(key: int, x: float, troop := "") -> void:
+	var d := banner(1)
+	d.pos = Vector2(x, 10)
+	d.troop = troop
+	view.set_banners([d] as Array[Dictionary], { })
+	view.sync(1.0, 0.5)
+
+
+func test_a_moving_band_raises_dust_riders_more_and_a_stopped_one_none() -> void:
+	_move_band(1, 10.0, "squire")
+	T.eq(view.dust_emitters().size(), 0, "a new band has not moved")
+	_move_band(1, 10.0 + BattleView.DUST_SPEED * 0.5 * 0.5, "squire") # half the speed it needs
+	T.eq(view.dust_emitters().size(), 0, "a slow band raises none")
+	_move_band(1, 30.0, "squire")
+	T.eq(view.dust_emitters().size(), 1, "a fast band has one emitter")
+	var riders: int = view.dust_emitters()[0].amount
+	_move_band(1, 30.0, "squire")
+	T.eq(view.dust_emitters().size(), 0, "a stopped band raises none")
+	_move_band(1, 60.0, "spearman")
+	T.eq(view.dust_emitters().size(), 1, "the same emitter again")
+	T.ok(riders > view.dust_emitters()[0].amount, "riders raise more than foot")
+	view.set_banners([] as Array[Dictionary], { })
+	view.sync(1.0, 0.1)
+	T.eq(view.dust_emitters().size(), 0, "a band that is gone has none")
+
+
+func test_charged_hit_bursts_big_and_melee_blood_is_capped_per_frame() -> void:
+	var foe: SimUnit = sim.units[0]
+	var other: SimUnit = sim.units[1]
+	var hit := { kind = "hit", attacker = other.id, target = foe.id, ranged = false, charged = false }
+	sim.time = 1.0
+	sim.events = events([hit])
+	view.sync(1.0, 0.016)
+	T.eq(view.burst_starts.blood, 1, "a melee hit sprays blood")
+	T.eq(view.burst_starts.charge, 0, "no charge burst for a plain hit")
+	var many: Array = []
+	for i in 20:
+		many.append(hit)
+	sim.time = 2.0
+	sim.events = events(many)
+	view.sync(1.0, 0.016)
+	T.eq(view.burst_starts.blood, 1 + BattleView.BLOOD_PER_FRAME, "at most BLOOD_PER_FRAME sprays in a frame")
+	var charged := hit.duplicate()
+	charged.charged = true
+	sim.time = 3.0
+	sim.events = events([charged])
+	view.sync(1.0, 0.016)
+	T.eq(view.burst_starts.charge, 1, "a charged hit makes a burst")
+	T.ok(view.last_burst_amount.charge > view.last_burst_amount.blood, "bigger than a blood spray")
+	for k in 40: # pools stay capped even when no burst ever finishes
+		sim.time = 10.0 + k
+		sim.events = events(many)
+		view.sync(1.0, 0.016)
+	T.ok(view._fx_made.blood <= BattleView.BLOOD_POOL, "blood nodes capped")
+
+
+func test_a_flying_shot_flashes_its_target_when_it_lands() -> void:
+	var sh := _shooter()
+	var foe := _foe_of(sh)
+	sim.time = 1.0
+	sim.events = events([{ kind = "hit", attacker = sh.id, target = foe.id, ranged = true, charged = false }])
+	var before := stub.plays
+	view.sync(1.0, 0.016)
+	T.eq(stub.plays, before, "no flash while the arrow flies")
+	T.eq(view.burst_starts.blood, 0, "an arrow draws no blood spray")
+	view.sync(1.0, 5.0)
+	T.eq(stub.plays, before + 1, "the target flashes at the landing")
+## Phase 10 Part 1 Task 3: engine shots, tower shots, debris and smoke.
+
+## A siege view with its sim; the first unit of `key` and the first structure of kind `skey` (a section, tower or gate).
+func _siege_unit(v: BattleView, key: String) -> SimUnit:
+	for u in v.get("_sim").units:
+		if u.key == key:
+			return u
+	return null
+
+
+func test_a_stone_on_a_wall_makes_debris_and_dust_on_men_only_dust() -> void:
+	var v := make_view("siege")
+	var s: BattleSim = v.get("_sim")
+	var wall: SimUnit = _siege_unit(v, "section")
+	var eng: SimUnit = s.spawn("mangonel", 1 - wall.side, Vector2(120, 80))
+	var man: SimUnit = s.spawn("spearman", wall.side, Vector2(180, 80))
+	s.time = 1.0
+	s.events = events([{ kind = "hit", attacker = eng.id, target = wall.id, ranged = true, charged = false }])
+	v.sync(1.0, 0.016)
+	T.eq(v.missiles.in_flight(), 1, "the stone flies")
+	T.ok(v.missiles._kinds["stone"].recs[0].lift >= 15.0, "the stone arcs high (lift %.1f)" % v.missiles._kinds["stone"].recs[0].lift)
+	T.eq(v.debris_bursts(), 0, "no debris while it flies")
+	v.sync(1.0, 5.0)
+	T.eq(v.debris_bursts(), 1, "debris where it landed on the wall")
+	T.eq(v.smoke_columns(), 0, "a wall hit starts no smoke")
+	var nodes := v.get_child_count()
+	s.time = 2.0
+	s.events = events([{ kind = "hit", attacker = eng.id, target = man.id, ranged = true, charged = false }])
+	v.sync(1.0, 0.016)
+	v.sync(1.0, 5.0)
+	T.eq(v.debris_bursts(), 1, "a stone on a man throws no debris")
+	T.eq(v.get_child_count(), nodes + 1, "a puff of dust only: one new pooled node")
+	v.free()
+
+
+func test_a_rock_bursts_once_at_its_landing() -> void:
+	var v := make_view("siege")
+	var s: BattleSim = v.get("_sim")
+	var wall: SimUnit = _siege_unit(v, "section")
+	var eng: SimUnit = s.spawn("mangonel", 1 - wall.side, Vector2(120, 80))
+	eng.splash = { radius = 6.0, dmg = 1.0 } # as the Rock Thrower's block: its `rock` event follows the hit
+	s.time = 1.0
+	s.events = events([
+		{ kind = "hit", attacker = eng.id, target = wall.id, ranged = true, charged = false },
+		{ kind = "rock", at = wall.pos, radius = 6.0, by = eng.id, side = eng.side },
+	])
+	var before := v.get_child_count()
+	v.sync(1.0, 0.016)
+	T.eq(v.get_child_count(), before, "no burst at hit time: the boulder flies")
+	v.sync(1.0, 5.0)
+	T.eq(v.get_child_count(), before + 2, "one dust burst and one debris burst at the landing")
+	T.ok(v.get("_rock_flying").is_empty(), "nothing left waiting")
+	v.free()
+
+
+func test_a_tower_shot_leaves_the_tower_top() -> void:
+	var v := make_view("siege")
+	var s: BattleSim = v.get("_sim")
+	var tower: SimUnit = _siege_unit(v, "tower")
+	T.ok(tower != null, "the siege has a tower")
+	if tower == null:
+		v.free()
+		return
+	var foe: SimUnit = null
+	for u in s.units:
+		if not u.structure and u.side != tower.side:
+			foe = u
+			break
+	s.time = 1.0
+	s.events = events([{ kind = "hit", attacker = tower.id, target = foe.id, ranged = true, charged = false }])
+	v.sync(1.0, 0.016)
+	T.eq(v.missiles.in_flight(), 1, "the tower's arrow flies")
+	T.near(v.shot_height(tower), float(GameData.UNITS.tower.top), 0.001, "from the tower top")
+	T.eq(v.missiles._kinds["arrow"].recs[0].from.y, v.shot_height(tower), "it starts there")
+	v.free()
+
+
+func test_a_broken_tower_and_a_dead_gate_each_start_one_smoke_column() -> void:
+	var v := make_view("siege")
+	var s: BattleSim = v.get("_sim")
+	T.ok(not s.towers.is_empty(), "the siege has towers")
+	v.sync(1.0, 0.016)
+	T.eq(v.smoke_columns(), 0, "no smoke in a whole town")
+	s.towers[0].dead = true
+	s.time = 1.0
+	v.sync(1.0, 0.016)
+	T.eq(v.smoke_columns(), 1, "a broken tower smokes")
+	s.time = 2.0
+	v.sync(1.0, 0.016)
+	T.eq(v.smoke_columns(), 1, "once")
+	s.gate.dead = true
+	s.time = 3.0
+	v.sync(1.0, 0.016)
+	T.eq(v.smoke_columns(), 2, "a dead gate smokes too")
+	v.sync(1.0, 100.0)
+	T.eq(v.smoke_columns(), 2, "the columns burn on")
+	v.free()

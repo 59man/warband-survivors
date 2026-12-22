@@ -1176,6 +1176,7 @@ func _check_end() -> bool:
 	if not sim.over():
 		return false
 	over = true
+	view.flush_deaths() # a unit a missile in flight kills falls now, not never
 	Engine.time_scale = 1.0
 	_refresh_rings()
 	set_paused(false)

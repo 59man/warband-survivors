@@ -5,6 +5,7 @@ extends SceneTree
 ## --rocks=N: N Rock Throwers (phase 8 Part 3 Task 3); --rock: step on until the first boulder lands and look at its dust burst.
 ## --spell: after --seconds the sim steps on with the view drawing every step until that spell is cast (at most 20 s more), and
 ## the camera looks at its ring (a spell's ring shows 0.6 s, BattleView._show_spell).
+## --live=S: after the rest, S more seconds with the view drawing a frame every step (missiles fly, dust and blood play; phase 10).
 ## --raise: the same for the first raise event (phase 8 Part 2; BattleView._show_raise draws a short green-grey ring there).
 ## --ground (field preset): the terrain a campaign field battle on that ground gets (CampaignData.GROUND); use --distance=140 for the widest view.
 ## --all-buildings (a siege preset, after --size): every building that holds a place stands, one on each place.
@@ -21,6 +22,7 @@ func _initialize() -> void:
 	var seed_n := 1
 	var preset := "skirmish"
 	var seconds := 10.0
+	var live := 0.0
 	var spell := ""
 	var raise_wait := false # phase 8 Part 2: step until a raise event and look at its ring
 	var viewer := 0
@@ -63,6 +65,8 @@ func _initialize() -> void:
 			spell = a.get_slice("=", 1)
 		elif a.begins_with("--raise"):
 			raise_wait = true
+		elif a.begins_with("--live="):
+			live = float(a.get_slice("=", 1))
 		elif a.begins_with("--seconds="):
 			seconds = float(a.get_slice("=", 1))
 		elif a.begins_with("--yaw="):
@@ -186,6 +190,7 @@ func _initialize() -> void:
 	view.setup(sim, [Color("#27365a"), Color("#62191a")] as Array[Color])
 	var rig := CameraRig.new()
 	root.add_child(rig)
+	await process_frame # the tree starts on its first frame: pooled particles need to be in it
 	rig.bounds = sim.arena
 	var sum := Vector2.ZERO
 	var n := 0
@@ -213,7 +218,7 @@ func _initialize() -> void:
 		for i in 6: # a few more steps: the ring grows, others may join it
 			sim.step()
 			view.sync(1.0, BattleSim.STEP)
-		print("SPELL ", spell, " at ", seen, " rings ", view.visible_spell_rings(), " t=", sim.time)
+		print("SPELL ", spell, " at ", seen, " effects ", view.spell_fx.active(), " t=", sim.time)
 		if seen != Vector2.INF and focus == Vector2.INF:
 			rig.focus = seen
 	if raise_wait: # phase 8 Part 2: the Dead bring the fallen back; wait for the first raise ring
@@ -246,6 +251,17 @@ func _initialize() -> void:
 		print("ROCK at ", seen, " t=", sim.time)
 		if seen != Vector2.INF:
 			rig.focus = seen # the boulder's landing point is what this shot is for
+	var live_end := sim.time + live
+	while sim.time < live_end:
+		sim.step()
+		view.sync(1.0, BattleSim.STEP, sim.events)
+		await process_frame
+	if live > 0.0 and focus == Vector2.INF: # look where the newest arrows came down
+		for m in view.missiles._queue:
+			if m.stuck:
+				rig.focus = Vector2(m.to.x, m.to.z)
+	if live > 0.0:
+		print("LIVE t=", sim.time, " missiles=", view.missiles.in_flight(), " stuck=", view.missiles.stuck(), " dust=", view.dust_emitters(), " debris=", view.debris_bursts(), " smoke=", view.smoke_columns(), " spells=", view.spell_fx.active())
 	if hold:
 		var centre: Vector2 = rig.focus
 		var marks: Array[Dictionary] = []

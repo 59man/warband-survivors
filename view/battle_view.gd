@@ -1,6 +1,6 @@
 class_name BattleView
 extends Node3D
-## The 3D battlefield around the units: ground, terrain, light, sky, fog, ranged-hit tracers and hold markers. Feeds the
+## The 3D battlefield around the units: ground, terrain, light, sky, fog, missiles and hold markers. Feeds the
 ## sim's state and events to the unit renderer. Sim (x, y) maps to 3D (x, ground_height_at(x, y), y); the sim itself
 ## stays flat, a hill only lifts what is drawn on it.
 
@@ -36,13 +36,7 @@ const SKY_HORIZON := Color("#7f8890")
 const AMBIENT_ENERGY := 0.9
 const FOG_COLOUR := Color("#76808c")
 const FOG_DENSITY := 0.0018
-const TRACER_COLOUR := Color("#ffe9a8")
-const TRACER_WIDTH := 0.05 # metres
-const TRACER_HEIGHT := 1.0 # metres above the ground at both ends
-const TRACER_TIME := 0.25 # seconds an arrow takes to fly
-const TRACER_LENGTH := 1.6 # metres: the arrow is a short dash that flies along its arc (PLAY-18)
-const TRACER_ARC := 0.12 # arc height as a share of the shot's length, at most TRACER_ARC_MAX metres
-const TRACER_ARC_MAX := 8.0
+const SHOT_HEIGHT := 1.0 # metres above the ground at both ends of a shot
 const PUFF_AMOUNT := 5 # a landing arrow's dust: a few specks, the rock's burst is 24
 const ROCK_DUST_TIME := 1.2 # seconds a rock event's dust puff lives (phase 8 Part 3: the Rock Thrower's boulder landing)
 const ROCK_DUST_COLOUR := Color("#8a8172")
@@ -83,8 +77,8 @@ const RING_BAND := 12.0 # metres: the band inside the line fades from RING_FILL 
 const RING_FILL_LIFT := 0.10 # the zone lies under the ring line
 const RING_SEGMENT := 2.0 # metres of arc per segment, at least 24 segments per ring
 const RIBBON_STEP := 3.0 # metres between the height samples of a ribbon
-const SPELL_TIME := 0.6 # seconds a spell's ring grows and fades, and its target's banner flashes (GameData.SPELLS colour)
-const SPELL_RING_MIN := 2.0 # metres: the ring round one target (a heal, a curse)
+const SPELL_TIME := 0.6 # seconds a spell's target banner flashes (GameData.SPELLS colour), and a raise ring grows and fades
+const SPELL_RING_MIN := 2.0 # metres: the smallest raise ring
 const SPELL_RING_START := 0.3 # share of its radius a ring starts at
 const SPELL_RING_LIFT := 0.2 # metres above the ground
 const RAISE_RING_RADIUS := 3.5 # metres: the short green-grey ring a raise event draws (GameData.RAISE_COLOUR)
@@ -103,14 +97,11 @@ class Banner extends RefCounted:
 	var fresh := false
 	var flash := 0.0 # seconds left of a spell's flash on the frame
 	var flash_colour := Color.WHITE
-
-
-class Tracer extends RefCounted:
-	var node: MeshInstance3D
-	var life := 0.0 # seconds left, 0 = hidden and free
-	var from := Vector3.ZERO # where the arrow left and where it lands (PLAY-18: it flies a parabola between them)
-	var to := Vector3.ZERO
-	var lift := 0.0 # metres the arc rises above the straight line at its middle
+	var troop := "" # the band's most common troop key (riders raise more dust)
+	var last := Vector2.ZERO # the anchor when `speed` was last measured
+	var since := 0.0 # seconds since then
+	var speed := 0.0 # m/s of the anchor between the last two marks
+	var dust: CPUParticles3D # its dust emitter while it has one
 
 
 class SpellRing extends RefCounted:
@@ -149,9 +140,9 @@ var _ring_count := 0
 var _ring_fill_tris := 0 # triangles of the zone fans in the ring mesh
 var _colours: Array[Color] = []
 var _last_sim_time := -1.0
-var _tracers: Array[Tracer] = []
-var _tracer_mesh: BoxMesh
-var _tracer_material: StandardMaterial3D
+var missiles: Missiles ## the shots in flight (phase 10 Part 1)
+var spell_fx: SpellFx ## what a spell looks like (phase 10 Part 1), by GameData.SPELLS[k].fx
+var _held_deaths := { } # id of a unit a missile in flight kills -> true; it falls when that missile lands (flush_deaths)
 var _rock_pool: Array[CPUParticles3D] = [] # finished dust bursts, reused
 var _puff_pool: Array[CPUParticles3D] = [] # finished arrow-landing puffs, reused
 var _rock_mesh: SphereMesh # the stone of a rock event's dust burst, made once and reused (phase 8 Part 3)
@@ -182,6 +173,18 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 		add_child(renderer)
 	renderer.set(&"multimesh", Settings.multimesh_units) # a stand-in renderer without the property ignores it
 	renderer.setup(side_colours)
+	if missiles == null:
+		missiles = Missiles.new()
+		missiles.name = "Missiles"
+		missiles.ground = ground_height_at
+		missiles.landed.connect(_on_missile_landed)
+		add_child(missiles)
+	if spell_fx == null:
+		spell_fx = SpellFx.new()
+		spell_fx.name = "SpellFx"
+		spell_fx.ground = ground_height_at
+		add_child(spell_fx)
+	renderer.set(&"held", _held_deaths) # the renderer lets these units stand though the sim has them dead
 	renderer.set(&"ground_height", ground_height_at) # a stand-in renderer without the property ignores it
 	renderer.set(&"top_height", wall_top_height_at)
 	for f in sim.terrain:
@@ -260,23 +263,23 @@ func land_height_at(p: Vector2) -> float:
 func sync(blend: float, dt: float, step_events: Variant = null) -> void:
 	var new_step := _sim.time != _last_sim_time
 	_last_sim_time = _sim.time
+	var evs: Array = []
+	_blood_frame = 0
+	if step_events != null or new_step:
+		evs = _sim.events if step_events == null else step_events
+		_launch_shots(evs) # before the renderer syncs: a unit a missile kills is held standing
 	renderer.sync(_sim.units, blend, dt, _sim.time) # first, so units of this step have their slots when events arrive
 	_follow_banners(dt)
+	_band_dust()
 	_grow_spell_rings(dt)
 	_show_door_progress()
-	for t in _tracers:
-		if t.life > 0.0:
-			t.life -= dt
-			if t.life <= 0.0:
-				t.life = 0.0
-				t.node.visible = false
-				_dust(Vector2(t.to.x, t.to.z), _puff_pool, PUFF_AMOUNT, 1.2, 0.35) # the arrow lands
-			else:
-				_fly(t)
+	missiles.step(dt)
+	spell_fx.step(dt)
 	if city != null:
 		for i in _sim.towers.size():
 			if _sim.towers[i].dead: # state, as the gate below
 				city.break_tower(i)
+				_smoke_start("tower%d" % i, _sim.towers[i].pos)
 		for r in _sim.breaches:
 			city.break_section(r)
 		for k in ladders.size():
@@ -284,20 +287,25 @@ func sync(blend: float, dt: float, step_events: Variant = null) -> void:
 	if city != null and _sim.gate != null:
 		if _sim.gate.dead and not _sim.gate_opened: # an opened gate is dead to the sim too, but drawn open
 			city.break_gate() # state, not the gate_break event: a frame of several steps keeps only the last step's events
+			_smoke_start("gate", _sim.gate.pos)
 		else:
 			city.set_gate_open(_sim.gate_open())
 	if step_events != null or new_step:
-		for e: Dictionary in (_sim.events if step_events == null else step_events):
-			renderer.play(e)
-			if e.kind == "hit" and e.ranged:
-				var from := _sim.units[e.attacker]
-				_show_tracer(from.pos, shot_height(from), _sim.units[e.target].pos)
-			elif e.kind == "spell":
+		for i in evs.size():
+			var e: Dictionary = evs[i]
+			if e.kind == "death" and _held_deaths.has(e.id):
+				continue # falls when its missile lands
+			if e.kind == "hit":
+				_hit_fx(e, _flown.has(i))
+			if not _flown.has(i):
+				renderer.play(e) # a shot that flies flashes its target when it lands (_on_missile_landed)
+			if e.kind == "spell":
 				_show_spell(e)
 			elif e.kind == "raise":
 				_show_raise(e) # phase 8 Part 2: a short rising ring where the fallen came back
 			elif e.kind == "rock":
 				_show_rock(e) # phase 8 Part 3: a dust burst where a boulder landed
+		_rock_flying.clear()
 
 
 ## Draws the units where the sim put them now, without the slide of a step (see UnitRenderer.snap).
@@ -360,7 +368,13 @@ func set_banners(list: Array[Dictionary], selected: Dictionary) -> void:
 		b.target = Vector3(p.x, ground_height_at(p) + BANNER_LIFT, p.y)
 		if b.fresh:
 			b.root.position = b.target
+			b.last = p
 			b.fresh = false
+		if b.since > 0.0: # speed from the anchor between marks (the view never writes the sim)
+			b.speed = p.distance_to(b.last) / b.since
+			b.last = p
+			b.since = 0.0
+		b.troop = d.get("troop", "")
 		if b.icon != d.icon or b.side != d.side:
 			b.icon = d.icon
 			b.side = d.side
@@ -375,6 +389,9 @@ func set_banners(list: Array[Dictionary], selected: Dictionary) -> void:
 		b.frame.modulate = b.edge
 	for k: int in _banners.keys():
 		if _banners[k].seen != _banner_stamp:
+			if _banners[k].dust != null: # its emitter waits for the next moving band
+				_banners[k].dust.emitting = false
+				_dust_idle.append(_banners[k].dust)
 			_banners[k].root.free()
 			_banners.erase(k)
 
@@ -383,12 +400,152 @@ func set_banners(list: Array[Dictionary], selected: Dictionary) -> void:
 func _follow_banners(dt: float) -> void:
 	var t := 1.0 - exp(-BANNER_FOLLOW * dt)
 	for b: Banner in _banners.values():
+		b.since += dt
 		b.root.position = b.root.position.lerp(b.target, t)
 		if b.flash > 0.0:
 			b.flash = maxf(b.flash - dt, 0.0)
 			b.frame.modulate = b.edge.lerp(b.flash_colour, b.flash / SPELL_TIME)
 
 
+# --- combat feel: dust under marching bands, charge bursts, blood (phase 10 Part 1 Task 5) -------------------------
+
+const DUST_SPEED := 2.0 # m/s an anchor must move to raise dust; a stopped band raises none
+const DUST_AMOUNT := 10 # specks of a foot band's emitter (alive at once); riders' is DUST_RIDER_MULT times
+const DUST_RIDER_MULT := 3
+const DUST_LIFE := 1.2
+const DUST_COLOUR := Color(0.55, 0.5, 0.42, 0.45)
+const BLOOD_PER_FRAME := 4 # sprays one frame may start, however many blows land
+const BLOOD_POOL := 24 # nodes ever made for blood
+const CHARGE_POOL := 12 # nodes ever made for charge bursts
+const BLOOD_COLOUR := Color("#4a0c0c") # dark, grim, not gore
+const FX_BURSTS := {
+	blood = { amount = 5, speed = 2.2, size = 0.12, life = 0.45, colour = BLOOD_COLOUR, cap = BLOOD_POOL, lift = 1.0 },
+	charge = { amount = 14, speed = 3.2, size = 0.6, life = 0.9, colour = ROCK_DUST_COLOUR, cap = CHARGE_POOL, lift = 0.5 },
+}
+
+var _flown := { } # indexes in this frame's events of the hits whose shot flies a missile
+var _blood_frame := 0 # sprays started this frame
+var _fx_pools := { blood = [], charge = [] } # finished bursts waiting for reuse
+var _fx_made := { blood = 0, charge = 0 } # nodes made per kind (the cap)
+var _fx_mesh: SphereMesh
+var _dust_idle: Array[CPUParticles3D] = [] # emitters of bands that left
+var burst_starts := { blood = 0, charge = 0 } # test aid: bursts started, by kind
+var last_burst_amount := { blood = 0, charge = 0 } # test aid: the specks of the latest one
+
+
+## Test hook: the dust emitters that are emitting now.
+func dust_emitters() -> Array[CPUParticles3D]:
+	var out: Array[CPUParticles3D] = []
+	for b: Banner in _banners.values():
+		if b.dust != null and b.dust.emitting:
+			out.append(b.dust)
+	return out
+
+
+## One continuous emitter per band whose anchor moves faster than DUST_SPEED, at its anchor, more for riders; it stops
+## when the band does.
+func _band_dust() -> void:
+	for b: Banner in _banners.values():
+		var moving := b.speed > DUST_SPEED
+		if b.dust == null:
+			if not moving:
+				continue
+			b.dust = _dust_idle.pop_back() if not _dust_idle.is_empty() else _new_dust_emitter()
+		var rider: bool = GameData.UNITS.get(b.troop, { }).get("cls", "") == "cav"
+		var n := DUST_AMOUNT * (DUST_RIDER_MULT if rider else 1)
+		if b.dust.amount != n:
+			b.dust.amount = n
+		var at := Vector2(b.root.position.x, b.root.position.z)
+		b.dust.position = Vector3(at.x, ground_height_at(at) + ROCK_DUST_HEIGHT, at.y)
+		b.dust.emitting = moving
+
+
+func _new_dust_emitter() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.emitting = false
+	p.lifetime = DUST_LIFE
+	p.local_coords = false # specks stay where they were raised, so a marching band leaves a trail
+	p.direction = Vector3.UP
+	p.spread = 35.0
+	p.initial_velocity_min = 0.2
+	p.initial_velocity_max = 0.9
+	p.gravity = Vector3(0, -0.2, 0)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 2.5
+	p.scale_amount_min = 0.8
+	p.scale_amount_max = 1.6
+	var fade := Gradient.new()
+	fade.set_color(0, DUST_COLOUR)
+	fade.set_color(1, Color(DUST_COLOUR, 0.0))
+	p.color_ramp = fade
+	p.mesh = _fx_speck()
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(p)
+	return p
+
+
+func _fx_speck() -> SphereMesh:
+	if _fx_mesh == null:
+		_fx_mesh = SphereMesh.new()
+		_fx_mesh.radius = 0.5
+		_fx_mesh.height = 1.0
+		_fx_mesh.radial_segments = 6
+		_fx_mesh.rings = 3
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.vertex_color_use_as_albedo = true
+		_fx_mesh.material = mat
+	return _fx_mesh
+
+
+## The look of a `hit` event. A charged blow throws a big burst of dust at its target; a melee blow (not a shot that
+## flies) sprays a little dark blood, at most BLOOD_PER_FRAME a frame, never on the undead or a structure.
+func _hit_fx(e: Dictionary, flown: bool) -> void:
+	var t := _sim.units[e.target]
+	if e.get("charged", false):
+		_fx_burst("charge", t.pos)
+	if not flown and not t.structure and not GameData.UNITS[t.key].get("undead", false) and _blood_frame < BLOOD_PER_FRAME:
+		_blood_frame += 1
+		_fx_burst("blood", t.pos)
+
+
+## A pooled one-shot burst of the kind `kind` (FX_BURSTS) at `at`; none when its pool is empty and its cap is reached.
+func _fx_burst(kind: String, at: Vector2) -> void:
+	var spec: Dictionary = FX_BURSTS[kind]
+	var pool: Array = _fx_pools[kind]
+	var p: CPUParticles3D
+	if not pool.is_empty():
+		p = pool.pop_back()
+	elif _fx_made[kind] < spec.cap:
+		_fx_made[kind] += 1
+		p = CPUParticles3D.new()
+		p.one_shot = true
+		p.emitting = false
+		p.amount = spec.amount
+		p.lifetime = spec.life
+		p.explosiveness = 0.95
+		p.direction = Vector3.UP
+		p.spread = 75.0
+		p.initial_velocity_min = spec.speed / 3.0
+		p.initial_velocity_max = spec.speed
+		p.gravity = Vector3(0, -6.0 if kind == "blood" else -0.6, 0)
+		p.scale_amount_min = 0.7 * spec.size
+		p.scale_amount_max = 1.5 * spec.size
+		p.color = spec.colour
+		p.mesh = _fx_speck()
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(p)
+		p.finished.connect(pool.append.bind(p))
+	else:
+		return
+	p.position = Vector3(at.x, ground_height_at(at) + spec.lift, at.y)
+	p.restart()
+	burst_starts[kind] += 1
+	last_burst_amount[kind] = p.amount
+
+
+## Breaks the pool cycles (a pooled node's `finished` holds its pool).
 ## A billboard that shows over units and ground alike; `priority` orders the frame behind its plate.
 func _banner_sprite(tex: Texture2D, scale: float, priority: int) -> Sprite3D:
 	var sp := Sprite3D.new()
@@ -784,8 +941,8 @@ func hold_markers(side: int) -> Array:
 	return _markers.get(side, [])
 
 
-## A spell event (BattleSim._cast): a flat ring in the spell's colour round `at` that grows to its radius and fades over
-## SPELL_TIME, and the target's band banner flashes that colour. Rings are pooled. Real spell effects wait for phase 10.
+## A spell event (BattleSim._cast): the spell's look (SpellFx, from GameData.SPELLS[k].fx) from the caster to `at`, and
+## the target's band banner flashes the spell's colour.
 func _show_spell(e: Dictionary) -> void:
 	var colour: Color = GameData.SPELLS[e.spell].colour
 	var t := _sim.units[e.target]
@@ -794,7 +951,8 @@ func _show_spell(e: Dictionary) -> void:
 		b.flash = SPELL_TIME
 		b.flash_colour = colour
 		b.frame.modulate = colour
-	_ring_at(e.at, colour, e.radius)
+	var c := _sim.units[e.caster]
+	spell_fx.play(e, Vector3(c.pos.x, ground_height_at(c.pos) + SHOT_HEIGHT * 1.5, c.pos.y), Vector3(e.at.x, ground_height_at(e.at), e.at.y))
 
 
 ## A raise event (BattleSim._spawn_raised, phase 8 Part 2): a short green-grey ring where the fallen came back (the colour
@@ -804,8 +962,11 @@ func _show_raise(e: Dictionary) -> void:
 
 
 ## A rock event (BattleSim._splash, phase 8 Part 3): a one-shot puff of dust where the Rock Thrower's boulder landed. Its
-## stone mesh is a small sphere of its own, made once and reused (never the arrow tracer box).
+## stone mesh is a small sphere of its own, made once and reused (never a missile).
 func _show_rock(e: Dictionary) -> void:
+	if _rock_flying.get(e.get("by", -1), 0) > 0: # its boulder flies: the burst comes with the landing (_on_missile_landed), once
+		_rock_flying[e.by] -= 1
+		return
 	_dust(e.at, _rock_pool, 24, 3.0, 1.0)
 
 
@@ -847,7 +1008,7 @@ func _dust(at: Vector2, pool: Array[CPUParticles3D], amount: int, speed: float, 
 	p.restart()
 
 
-## A pooled flat ring in `colour` round `at`, growing to `radius` and fading over SPELL_TIME (the spell path).
+## A pooled flat ring in `colour` round `at`, growing to `radius` and fading over SPELL_TIME (the raise path).
 func _ring_at(at: Vector2, colour: Color, radius: float) -> void:
 	var r: SpellRing
 	for c in _spell_rings:
@@ -892,7 +1053,7 @@ func _grow_spell_rings(dt: float) -> void:
 		r.node.visible = r.life > 0.0
 
 
-## Test hook: spell rings on screen now.
+## Test hook: raise rings on screen now.
 func visible_spell_rings() -> int:
 	var n := 0
 	for r in _spell_rings:
@@ -901,70 +1062,59 @@ func visible_spell_rings() -> int:
 	return n
 
 
-## Test hook: tracers on screen now.
-func visible_tracers() -> int:
-	var n := 0
-	for t in _tracers:
-		if t.life > 0.0:
-			n += 1
-	return n
-
-
-## Test hook: tracers ever created (they are pooled).
-func tracer_pool_size() -> int:
-	return _tracers.size()
-
-
 ## Height in metres a unit's shot leaves from: the top of a tower (UNITS top), else a little above the ground it stands on.
 func shot_height(u: SimUnit) -> float:
-	return GameData.UNITS[u.key].get("top", ground_height_at(u.pos) + TRACER_HEIGHT)
+	return GameData.UNITS[u.key].get("top", ground_height_at(u.pos) + SHOT_HEIGHT)
 
 
-func _show_tracer(from: Vector2, y0: float, to: Vector2) -> void:
-	if from.distance_to(to) < 0.01:
-		return
-	var d := Vector3(to.x - from.x, ground_height_at(to) + TRACER_HEIGHT - y0, to.y - from.y)
-	var t: Tracer
-	for c in _tracers:
-		if c.life <= 0.0:
-			t = c
-			break
-	if t == null:
-		t = Tracer.new()
-		t.node = MeshInstance3D.new()
-		if _tracer_mesh == null:
-			_tracer_mesh = BoxMesh.new()
-			_tracer_mesh.size = Vector3(TRACER_WIDTH, TRACER_WIDTH, 1.0)
-			_tracer_material = StandardMaterial3D.new()
-			_tracer_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			_tracer_material.albedo_color = TRACER_COLOUR
-			_tracer_mesh.material = _tracer_material
-		t.node.mesh = _tracer_mesh
-		t.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(t.node)
-		_tracers.append(t)
-	t.from = Vector3(from.x, y0, from.y)
-	t.to = Vector3(to.x, y0 + d.y, to.y)
-	t.lift = minf(d.length() * TRACER_ARC, TRACER_ARC_MAX)
-	t.life = TRACER_TIME
-	_fly(t)
+## The ranged `hit` events of one frame's events: each flies a missile (a hero's melee hit says ranged too, through its
+## long reach: only troops with a `missile` field shoot one). A unit that dies in the same list from a missile that
+## flies is held in `_held_deaths`: it stands till the missile lands (a shot never drawn holds nothing).
+func _launch_shots(evs: Array) -> void:
+	var shot := { } # id of a target a missile flies at
+	_flown.clear()
+	for i in evs.size():
+		var e: Dictionary = evs[i]
+		if e.kind == "hit" and e.ranged:
+			if _show_shot(_sim.units[e.attacker], _sim.units[e.target]):
+				shot[e.target] = true
+				_flown[i] = true
+				if not _sim.units[e.attacker].splash.is_empty() and _sim.units[e.target].structure:
+					_rock_flying[e.attacker] = _rock_flying.get(e.attacker, 0) + 1
+		elif e.kind == "death" and shot.has(e.id):
+			_held_deaths[e.id] = true
 
 
-## Puts the arrow `t` where it is on its parabola now (PLAY-18): the dash lies along the way it is going.
-func _fly(t: Tracer) -> void:
-	var k := 1.0 - t.life / TRACER_TIME
-	var at := _arc_point(t, k)
-	var ahead := _arc_point(t, minf(k + 0.05, 1.0))
-	var way := ahead - at if ahead != at else (t.to - t.from)
-	if way.length_squared() < 0.000001:
-		t.node.visible = false
-		return
-	t.node.transform = Transform3D(Basis.looking_at(way.normalized()).scaled_local(Vector3(1.0, 1.0, TRACER_LENGTH)), at)
-	t.node.visible = true
+## Sends one missile of the shooter's kind from its shot height to the target; false when none flies.
+func _show_shot(from: SimUnit, to: SimUnit) -> bool:
+	var kind: String = GameData.UNITS[from.key].get("missile", "")
+	if kind.is_empty() or from.pos.distance_to(to.pos) < 0.01:
+		return false
+	var flying := missiles.in_flight()
+	missiles.launch(kind, Vector3(from.pos.x, shot_height(from), from.pos.y), Vector3(to.pos.x, ground_height_at(to.pos) + SHOT_HEIGHT, to.pos.y), to.id)
+	return missiles.in_flight() > flying # not when MAX_FLYING is reached
 
 
-func _arc_point(t: Tracer, k: float) -> Vector3:
-	return t.from.lerp(t.to, k) + Vector3.UP * (t.lift * 4.0 * k * (1.0 - k))
+func _on_missile_landed(info: Dictionary) -> void:
+	renderer.play({ kind = "hit", attacker = -1, target = info.target_id, ranged = true }) # the target flashes as it lands
+	var at := Vector2(info.at.x, info.at.z)
+	if info.target_id < _sim.units.size() and _sim.units[info.target_id].structure:
+		_debris(at, info.at.y) # a shot on a wall, gate or tower: chunks and dust
+		if info.kind == "rock":
+			_dust(at, _rock_pool, 24, 3.0, 1.0) # the Rock Thrower's burst, once, where its boulder lands
+		else:
+			_dust(at, _puff_pool, PUFF_AMOUNT * 2, 1.6, 0.5)
+	else:
+		_dust(at, _puff_pool, PUFF_AMOUNT, 1.2, 0.35) # the shot lands on men
+	if _held_deaths.erase(info.target_id): # the first missile to land on a held unit lets it fall
+		renderer.play({ kind = "death", id = info.target_id })
+
+
+## Lets every held unit fall now (the battle ends, or a missile was lost): none stays standing for good.
+func flush_deaths() -> void:
+	for id: int in _held_deaths.keys():
+		renderer.play({ kind = "death", id = id })
+	_held_deaths.clear()
 
 
 # --- ground, light, sky, fog ---------------------------------------------------------------------------------------
@@ -1353,3 +1503,117 @@ func _get_marker_mesh() -> ArrayMesh:
 			st.add_vertex(p)
 		_marker_mesh = st.commit()
 	return _marker_mesh
+
+
+# --- engine shots: debris and smoke (phase 10 Part 1 Task 3) -----------------------------------------------------------
+
+const DEBRIS_AMOUNT := 14 # chunks of one burst
+const DEBRIS_TIME := 1.1 # seconds a burst lives
+const DEBRIS_COLOUR := Color("#6b6256")
+const SMOKE_MAX := 12 # columns of a battle: a town has few towers and one gate
+const SMOKE_COLOUR := Color(0.16, 0.15, 0.14, 0.6)
+
+var _rock_flying := { } # attacker id -> boulders it flew this frame, whose `rock` event must not burst a second time
+var _debris_pool: Array[CPUParticles3D] = [] # finished bursts, reused
+var _debris_all: Array[CPUParticles3D] = []
+var _debris_mesh: BoxMesh
+var _smoke_cols := { } # "tower<i>" / "gate" -> its column; one per broken thing, kept till the battle ends
+var _smoke_mesh: SphereMesh
+var _smoke_fade: Gradient
+
+
+func _exit_tree() -> void: # the pools and the emitters' finished signal hold each other: cut those cycles
+	for pool: Array in [_rock_pool, _puff_pool, _debris_pool]:
+		pool.clear()
+	_debris_all.clear()
+	_smoke_cols.clear()
+	for k: String in _fx_pools: # Task 5's dust, charge and blood pools
+		_fx_pools[k].clear()
+
+
+## A one-shot burst of stone chunks at sim point `at`, `y` metres up, from a pool (no node made once it is warm).
+func _debris(at: Vector2, y: float) -> void:
+	var p: CPUParticles3D
+	if _debris_pool.is_empty():
+		if _debris_mesh == null:
+			_debris_mesh = BoxMesh.new()
+			_debris_mesh.size = Vector3.ONE * 0.3
+			var mat := StandardMaterial3D.new()
+			mat.vertex_color_use_as_albedo = true
+			mat.roughness = 1.0
+			_debris_mesh.material = mat
+		p = CPUParticles3D.new()
+		p.one_shot = true
+		p.amount = DEBRIS_AMOUNT
+		p.lifetime = DEBRIS_TIME
+		p.explosiveness = 1.0
+		p.direction = Vector3.UP
+		p.spread = 70.0
+		p.initial_velocity_min = 3.0
+		p.initial_velocity_max = 8.0
+		p.gravity = Vector3(0, -18.0, 0)
+		p.scale_amount_min = 0.5
+		p.scale_amount_max = 1.5
+		p.color = DEBRIS_COLOUR
+		p.mesh = _debris_mesh
+		p.local_coords = false
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(p)
+		_debris_all.append(p)
+		p.finished.connect(_debris_pool.append.bind(p))
+	else:
+		p = _debris_pool.pop_back()
+	p.position = Vector3(at.x, y, at.y)
+	p.restart()
+
+
+## Test hook: debris bursts still flying.
+func debris_bursts() -> int:
+	var n := 0
+	for p in _debris_all:
+		if p.emitting:
+			n += 1
+	return n
+
+
+## A smoke column over a broken tower or a dead gate, started once per `key` and left burning till the battle ends.
+func _smoke_start(key: String, at: Vector2) -> void:
+	if _smoke_cols.has(key) or _smoke_cols.size() >= SMOKE_MAX:
+		return
+	if _smoke_mesh == null:
+		_smoke_fade = Gradient.new()
+		_smoke_fade.set_color(0, Color.WHITE)
+		_smoke_fade.set_color(1, Color(1, 1, 1, 0))
+		_smoke_mesh = SphereMesh.new()
+		_smoke_mesh.radius = 0.5
+		_smoke_mesh.height = 1.0
+		_smoke_mesh.radial_segments = 6
+		_smoke_mesh.rings = 3
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.vertex_color_use_as_albedo = true
+		_smoke_mesh.material = mat
+	var p := CPUParticles3D.new()
+	p.amount = 16
+	p.lifetime = 5.0
+	p.direction = Vector3.UP
+	p.spread = 10.0
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 3.5
+	p.gravity = Vector3(0.4, 0.3, 0.0) # a slight wind leans the column
+	p.scale_amount_min = 1.5
+	p.scale_amount_max = 3.0
+	p.color = SMOKE_COLOUR
+	p.color_ramp = _smoke_fade
+	p.mesh = _smoke_mesh
+	p.local_coords = false
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.position = Vector3(at.x, ground_height_at(at) + 1.5, at.y)
+	add_child(p)
+	_smoke_cols[key] = p
+
+
+## Test hook: smoke columns burning.
+func smoke_columns() -> int:
+	return _smoke_cols.size()
