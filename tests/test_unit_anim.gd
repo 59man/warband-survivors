@@ -1,5 +1,5 @@
 extends RefCounted
-## Phase 10 Part 2 Task 2: the clip a man plays (UnitRenderer.clip_of, _advance), the rig and attack clip of a troop, the
+## Phase 10 Part 2 Tasks 2 to 4 (Task 3: riders, beasts, giants; Task 4: engines): the clip a man plays (UnitRenderer.clip_of, _advance), the rig and attack clip of a troop, the
 ## colour packed into one float, the clip table the shader reads. Needs the tree.
 
 const DT := 1.0 / 60.0
@@ -129,14 +129,15 @@ func test_rig_and_attack_clip_defaults() -> void:
 	var want := {
 		archer = ["man", "shoot"], crossbowman = ["man", "shoot"], spearman = ["man", "thrust"], swordsman = ["man", "strike"],
 		hunter = ["man", "shoot"], slinger = ["man", "throw"], lamp_sister = ["man", "cast"], rider = ["rider", "strike"],
-		mangonel = ["engine", ""],
+		mangonel = ["engine", ""], knight = ["rider", "thrust"], charger = ["beast", "strike"],
+		rock_thrower = ["giant", "throw"], colossus = ["giant", "strike"], brood_chief = ["rider", "strike"],
 	}
 	for k: String in want:
 		T.eq(GameData.rig_of(k), want[k][0], "rig of " + k)
 		T.eq(GameData.attack_clip_of(k), want[k][1], "attack clip of " + k)
 	for k: String in GameData.UNITS:
 		var c := GameData.attack_clip_of(k)
-		T.ok(c == "" or GameData.ANIM.has(c), "%s names a clip that exists: %s" % [k, c])
+		T.ok(c == "" or GameData.clip_for(GameData.rig_of(k), c) != "", "%s names a clip that exists: %s" % [k, c])
 
 
 func test_clip_table_is_consistent() -> void:
@@ -148,6 +149,100 @@ func test_clip_table_is_consistent() -> void:
 		for p: String in a.swings:
 			T.ok(GameData.PARTS.has(p), "%s swings a known part: %s" % [k, p])
 	var tex: ImageTexture = r.anim_tables().texture
-	T.eq(tex.get_width(), GameData.PARTS.size() + 1, "table width")
+	T.eq(tex.get_width(), GameData.PARTS.size() + 2, "table width")
 	var walk := tex.get_image().get_pixel(GameData.PARTS.leg_l, GameData.ANIM.walk.id)
 	T.near(walk.r, 32.0, 0.001, "the left leg's amplitude is in the table")
+
+
+## The clip `u` draws now, by name.
+func now(id: int) -> String:
+	return clip_name(r.clip_of(r._slots[id]))
+
+
+func test_a_rider_picks_its_gait_by_speed() -> void:
+	for key in ["squire", "charger", "brood_chief"]:
+		var u := unit(1, key, Vector2(5, 5))
+		var us: Array[SimUnit] = [u]
+		frame(us, 0)
+		frame(us, 1)
+		T.eq(now(1), "mount_idle", key + " stands")
+		var step := march(u, u.speed * GameData.WALK_MULT * 0.3, 10, 2)
+		T.eq(now(1), "mount_walk", key + " walks")
+		step = march(u, u.speed * 0.5, 10, step)
+		T.eq(now(1), "trot", key + " trots")
+		step = march(u, u.speed, 10, step)
+		T.eq(now(1), "gallop", key + " gallops")
+		r._slots.erase(1)
+
+
+func test_mounts_have_mount_legs_and_a_rig_with_gaits() -> void:
+	var parts = load("res://tests/test_unit_parts.gd").new()
+	var seen := 0
+	for k: String in GameData.UNITS:
+		var rig := GameData.rig_of(k)
+		if rig not in ["rider", "beast"]:
+			continue
+		seen += 1
+		var ids: Dictionary = parts._parts_of("res://assets/models/%s_ss.glb" % GameData.model_of(k)).ids
+		for p in [5, 6, 7, 8]:
+			T.ok(ids.has(p), "%s (%s) has the mount leg %d" % [k, rig, p])
+		if rig == "beast":
+			T.ok(not ids.has(3) and not ids.has(4), k + " has no rider's arms")
+		T.ok(GameData.GAITS.has(rig), rig + " has gaits")
+	T.ok(seen >= 12, "riders, centaurs and beasts: %d" % seen)
+	for k in ["charger", "ghoul_hound", "war_hound"]:
+		T.eq(GameData.rig_of(k), "beast", k)
+	for k in ["centaur", "centaur_lancer", "centaur_bow", "stampede_lord", "brood_chief", "knight", "squire"]:
+		T.eq(GameData.rig_of(k), "rider", k)
+
+
+func test_a_rider_strikes_thrusts_and_the_horse_flinches() -> void:
+	var a := unit(1, "knight", Vector2(0, 0))
+	var b := unit(2, "charger", Vector2(1, 0))
+	var c := unit(3, "colossus", Vector2(4, 0))
+	var us: Array[SimUnit] = [a, b, c]
+	frame(us, 0)
+	r.play({ kind = "hit", attacker = 1, target = 2 })
+	r.play({ kind = "hit", attacker = 3, target = 1 })
+	frame(us, 1)
+	T.eq(now(1), "rider_thrust", "a knight thrusts his lance and is not interrupted by the blow he takes")
+	T.eq(now(2), "beast_flinch", "a horse flinches")
+	T.eq(now(3), "giant_strike", "a giant strikes with both hands")
+	for i in 40:
+		frame(us, 2 + i)
+	T.eq(now(1), "mount_idle", "and stands again")
+	r.play({ kind = "hit", attacker = 1, target = 3 })
+	frame(us, 50)
+	T.eq(now(1), "rider_thrust", "a knight thrusts his lance")
+
+
+func test_giants_walk_heavy_and_a_rock_thrower_throws() -> void:
+	var g := unit(1, "colossus", Vector2(5, 5))
+	var t := unit(2, "rock_thrower", Vector2(40, 5))
+	var us: Array[SimUnit] = [g, t]
+	frame(us, 0)
+	frame(us, 1)
+	T.eq(now(1), "giant_idle", "a giant stands")
+	var step := 2
+	for i in 10:
+		g.pos.x += g.speed * 0.8 / 30.0
+		frame(us, step)
+		frame(us, step)
+		step += 1
+	T.eq(now(1), "giant_walk", "a giant walks")
+	r.play({ kind = "hit", attacker = 2, target = -1, ranged = true })
+	frame(us, step)
+	T.eq(now(2), "giant_throw", "the rock thrower throws with its engine arm")
+	T.ok(GameData.ANIM.giant_throw.swings.has("engine_arm"), "the throw swings part 10")
+
+
+func test_every_clip_names_the_rig_that_has_it() -> void:
+	for rig: String in GameData.GAITS:
+		for g: Array in GameData.GAITS[rig]:
+			T.ok(GameData.ANIM.has(g[1]), "%s gait %s exists" % [rig, g[1]])
+			T.eq(GameData.ANIM[g[1]].rig, "mount" if rig in ["rider", "beast"] else rig, "%s gait %s is of the rig" % [rig, g[1]])
+	for k: String in GameData.ANIM:
+		var a: Dictionary = GameData.ANIM[k]
+		if a.has("then"):
+			T.ok(GameData.ANIM.has(a.then), k + " is followed by a clip that exists")
+		T.ok(a.get("bob", [0, 0, 0]).size() == 3, k + " bob is metres, cycles, phase")

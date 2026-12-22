@@ -5,7 +5,7 @@ extends Node3D
 ## sim state, animates by code. Approach-specific details stay in this file and team_colour.gdshader; the public API
 ## (setup, sync, play, set_selected) does not change if the drawing approach does.
 ## With `multimesh` (Settings.multimesh_units, on by default since phase 10 Part 2, audit OPT-27) a troop's look is one MultiMesh instead of one
-## node per man: the same poses, written every sync into one buffer per look (team_colour_mm.gdshader), where the clips of GameData.ANIM play too; the node per man keeps bob and lunge.
+## node per man: the same poses, written every sync into one buffer per look (team_colour_mm.gdshader), where the clips of GameData.ANIM play too (the rigs of GameData.GAITS: man, rider, beast, giant, engine); a rig without clips keeps bob and lunge.
 
 # View tuning (not rules data).
 const HERO_SCALE := 1.15
@@ -28,11 +28,9 @@ const SIZE_JITTER := 0.04 # fraction of its size
 const TINT_JITTER := 0.06 # fraction of its brightness
 const TINTS := 5 # shared materials per side, evenly from 1 - TINT_JITTER to 1 + TINT_JITTER
 const MOVE_EPS := 0.0005 # metres per step that count as moving
-## Clips (phase 10 Part 2, GameData.ANIM, view/team_colour_mm.gdshader): a man moving at less than IDLE_SPEED of his speed stands,
-## at less than RUN_SPEED walks, else runs; a loop runs at most MAX_RATE times its normal rate; no sim step for STALL seconds
+## Clips (phase 10 Part 2, GameData.ANIM, view/team_colour_mm.gdshader): the clip a rig plays by the share of its top speed it
+## moves at (GameData.GAITS); a loop runs at most MAX_RATE times its normal rate; no sim step for STALL seconds
 ## (the battle is over or paused) stands everyone still.
-const IDLE_SPEED := 0.05
-const RUN_SPEED := 0.8
 const MAX_RATE := 2.5
 const STALL := 0.1
 
@@ -59,7 +57,7 @@ class Slot extends RefCounted:
 	var scale := 1.0
 	var tint := TINTS / 2 # index into the side's tint materials
 	var phase := 0.0
-	var rig := "none" # GameData.rig_of: only "man" has clips so far
+	var rig := "none" # GameData.rig_of; the rigs of GameData.GAITS have clips
 	var attack := "" # the clip its blow plays (GameData.attack_clip_of)
 	var speed := 0.0 # metres per second it moved over the last sim step
 	var base_speed := 1.0 # its top speed, the walk and run are shares of it
@@ -211,46 +209,53 @@ func play(event: Dictionary) -> void:
 			var t: Slot = _slots.get(event.target)
 			if t != null:
 				t.flash = FLASH_TIME
-				if t.rig == "man" and t.once.is_empty() and t.dying < 0.0:
-					t.once = "flinch" # not in the middle of its own blow
-					t.once_t = 0.0
-			if a != null and a.rig == "man" and a.dying < 0.0:
-				a.once = _blow_of(a, event.get("ranged", false))
-				a.once_t = 0.0
+				if t.once.is_empty() and t.dying < 0.0: # not in the middle of its own blow
+					_play_once(t, GameData.clip_for(t.rig, "flinch"))
+			if a != null and a.dying < 0.0:
+				_play_once(a, _blow_of(a, event.get("ranged", false)))
 			if a != null and t != null and not event.get("ranged", false): # an archer shooting does not lunge
 				a.lunge = LUNGE_TIME
 				a.lunge_dir = (t.cur_pos - a.cur_pos).normalized()
 		"spell":
 			var c: Slot = _slots.get(event.get("caster", -1))
-			if c != null and c.rig == "man" and c.dying < 0.0:
-				c.once = "cast"
-				c.once_t = 0.0
+			if c != null and c.dying < 0.0:
+				_play_once(c, GameData.clip_for(c.rig, "cast"))
 		"death":
 			var s: Slot = _slots.get(event.id)
 			if s != null and s.dying < 0.0:
 				_start_dying(s)
 
 
-## The clip of a blow: a shooter's own for a shot, strike for a blow in melee (an archer out of arrows).
+## Starts a one-shot clip on a slot ("" = the rig has none: nothing plays).
+func _play_once(s: Slot, clip: String) -> void:
+	if clip != "":
+		s.once = clip
+		s.once_t = 0.0
+
+
+## The clip of a blow, in the slot's rig: a shooter's own for a shot, strike for a blow in melee (an archer out of arrows), an
+## engine's own (fire, ram) whatever it hits. "" when the rig has none.
 func _blow_of(a: Slot, ranged: bool) -> String:
-	if ranged or a.attack in ["strike", "thrust"]:
-		return a.attack
-	return "strike"
+	var base := a.attack if ranged or a.attack in ["strike", "thrust"] else "strike"
+	var c := GameData.clip_for(a.rig, base)
+	return c if c != "" else GameData.clip_for(a.rig, "strike")
 
 
 ## The ANIM id a slot draws now (0 = none: a rig with no clips, a corpse): a climber climbs, a one-shot plays out, else
-## the motion decides: idle, walk, run. View only; the sim already did everything.
+## the motion decides (GameData.GAITS: idle, walk, run, or a mount's gaits). View only; the sim already did everything.
 func clip_of(s: Slot) -> int:
-	if s.rig != "man" or s.dying >= 0.0:
+	if not GameData.GAITS.has(s.rig) or s.dying >= 0.0:
 		return 0
 	if s.climb_y >= 0.0:
 		return GameData.ANIM.climb.id
 	if not s.once.is_empty():
 		return GameData.ANIM[s.once].id
 	var v := 0.0 if _since_step > STALL else s.speed / s.base_speed
-	if v < IDLE_SPEED:
-		return GameData.ANIM.idle.id
-	return GameData.ANIM.walk.id if v < RUN_SPEED else GameData.ANIM.run.id
+	var gait := ""
+	for g: Array in GameData.GAITS[s.rig]: # slowest first: the last one reached plays
+		if v >= g[0]:
+			gait = g[1]
+	return GameData.ANIM[gait].id
 
 
 func set_selected(ids: Array[int]) -> void:
@@ -328,7 +333,7 @@ func _pose(s: Slot, id: int, blend: float, dt: float) -> bool:
 		tip = smoothstep(0.0, DEATH_TIP, k) * (PI / 2.0)
 		y -= DEATH_SINK * smoothstep(DEATH_TIP, 1.0, k)
 	else:
-		if s.group != null and s.rig == "man": # the clips replace bob, sway and lunge
+		if s.group != null and GameData.GAITS.has(s.rig): # the clips replace bob, sway and lunge
 			_advance(s, dt)
 		else:
 			if s.cur_pos.distance_to(s.prev_pos) > MOVE_EPS:
@@ -517,18 +522,20 @@ func _clip_offset(s: Slot) -> float:
 	return s.phase / TAU * _tables.clips[s.clip].length
 
 
-## GameData.ANIM for the shader: `texture` (see unit_anim.gdshaderinc: width PARTS + 1, a row per clip id) and
+## GameData.ANIM for the shader: `texture` (see unit_anim.gdshaderinc: width PARTS + 2, a row per clip id) and
 ## `clips[id]` = the clip's block (id 0 is empty), for the renderer's own timing. Built once.
 func anim_tables() -> Dictionary:
 	if _tables.is_empty():
 		var parts := GameData.PARTS.size()
-		var img := Image.create_empty(parts + 1, GameData.ANIM_MAX_CLIPS, false, Image.FORMAT_RGBAF)
+		var img := Image.create_empty(parts + 2, GameData.ANIM_MAX_CLIPS, false, Image.FORMAT_RGBAF)
 		var clips: Array[Dictionary] = []
 		clips.resize(GameData.ANIM_MAX_CLIPS)
 		for name: String in GameData.ANIM:
 			var a: Dictionary = GameData.ANIM[name]
 			clips[a.id] = a
 			img.set_pixel(parts, a.id, Color(a.length, 1.0 if a.loop else 0.0, a.get("lean", 0.0), 0.0))
+			var bob: Array = a.get("bob", [0.0, 0.0, 0.0])
+			img.set_pixel(parts + 1, a.id, Color(bob[0], bob[1], bob[2], 0.0))
 			for part: String in a.swings:
 				var w: Array = a.swings[part]
 				img.set_pixel(GameData.PARTS[part], a.id, Color(w[0], w[1], w[2] if w.size() > 2 else 1.0, 0.0))

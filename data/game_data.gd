@@ -123,6 +123,7 @@ const UNITS := {
 	},
 	"brood_chief": {
 		name = "Brood Chief",
+		rig = "rider", # a centaur model: mount legs, no human legs
 		icon = "boar_chief",
 		faction = "beasts",
 		cls = "hero",
@@ -449,6 +450,7 @@ const UNITS := {
 	},
 	"knight": {
 		name = "Knight",
+		attack_clip = "thrust", # the lance
 		icon = "horse_barded",
 		faction = "humans",
 		cls = "cav",
@@ -495,6 +497,7 @@ const UNITS := {
 	},
 	"charger": {
 		name = "Charger",
+		rig = "beast",
 		icon = "bonehorse_bare",
 		faction = "dead",
 		cls = "cav",
@@ -732,6 +735,7 @@ const UNITS := {
 	},
 	"ghoul_hound": { # the cav line's fast choice: a Dead hound (no tier above it)
 		name = "Ghoul Hound",
+		rig = "beast",
 		icon = "bonehorse_hound",
 		faction = "dead",
 		cls = "cav",
@@ -1028,6 +1032,7 @@ const UNITS := {
 	},
 	"colossus": {
 		name = "Horned Colossus",
+		rig = "giant",
 		icon = "giant_horned",
 		faction = "beasts",
 		cls = "inf",
@@ -1057,6 +1062,7 @@ const UNITS := {
 		# the foe's towers, then its wall sections, then its gate like the Mangonel (BattleSim._engine_mark); `splash` is new:
 		# where the boulder lands, every man of either side within `radius` (wall-top men included) takes `dmg` (BattleSim._splash).
 		name = "Rock Thrower",
+		rig = "giant", attack_clip = "throw", # a giant whose right arm is the engine arm
 		missile = "rock",
 		icon = "engine_rock",
 		faction = "beasts",
@@ -1107,6 +1113,7 @@ const UNITS := {
 	},
 	"centaur_lancer": {
 		name = "Centaur Lancer",
+		attack_clip = "thrust",
 		icon = "centaur_lance",
 		faction = "beasts",
 		cls = "cav",
@@ -1170,6 +1177,7 @@ const UNITS := {
 	},
 	"war_hound": {
 		name = "War-Hound",
+		rig = "beast",
 		icon = "hound_war",
 		faction = "beasts",
 		cls = "cav",
@@ -1476,6 +1484,7 @@ const UNITS := {
 	},
 	"bound_horror": {
 		name = "Bound Horror",
+		rig = "giant",
 		icon = "imp_bound",
 		faction = "cult",
 		cls = "inf",
@@ -1804,12 +1813,12 @@ const MISSILES := {
 ## forward, backward when negative; a once clip tips it by a hump of the clip), stride (metres of ground per loop: the loop
 ## runs at speed / stride, so feet do not skate; none = real time), swings = { part: [amplitude in degrees, phase in turns,
 ## cycles per clip (default 1)] }: a part's angle is amplitude x sin(turn x (u x cycles + phase)), u = 0..1 along the clip,
-## forward (towards the model's +Z) positive; an arm that hangs swings forward-up, one that starts raised (the slinger's) forward-down when negative. A half cycle (0.5) is one hump and back; one cycle swings positive first, then negative.
+## `bob` = [metres, cycles per clip, phase] (the whole model rises and falls), `then` (a one-shot's follow-up clip), `rig`. Forward (towards the model's +Z) is positive; an arm that hangs swings forward-up, one that starts raised (the slinger's) forward-down when negative. A half cycle (0.5) is one hump and back; one cycle swings positive first, then negative.
 const PARTS := {
 	body = 0, leg_l = 1, leg_r = 2, arm_l = 3, arm_r = 4, mount_fl = 5, mount_fr = 6, mount_bl = 7, mount_br = 8,
 	neck = 9, engine_arm = 10, wheel = 11,
 }
-const ANIM_MAX_CLIPS := 24
+const ANIM_MAX_CLIPS := 48
 const ANIM := {
 	idle = { id = 1, rig = "man", length = 3.0, loop = true, swings = { arm_l = [3.0, 0.0], arm_r = [3.0, 0.5] } },
 	walk = {
@@ -1830,6 +1839,45 @@ const ANIM := {
 		id = 10, rig = "man", length = 1.0, loop = true, lean = 8.0,
 		swings = { leg_l = [30.0, 0.0], leg_r = [30.0, 0.5], arm_l = [50.0, 0.5], arm_r = [50.0, 0.0] },
 	},
+	# Mounts (rider = a man on a horse or a centaur, beast = a horse or hound without a rider; they share the gaits). `bob` =
+	# [metres, cycles per clip, phase]: the whole model rises and falls. Legs: front-left + back-right swing together in walk and trot.
+	mount_idle = { id = 11, rig = "mount", length = 4.0, loop = true, swings = { neck = [3.0, 0.0], arm_r = [2.0, 0.5] } },
+	mount_walk = {
+		id = 12, rig = "mount", length = 1.0, loop = true, stride = 3.2, lean = 1.0, bob = [0.02, 2.0, 0.0],
+		swings = { mount_fl = [24.0, 0.0], mount_br = [24.0, 0.0], mount_fr = [24.0, 0.5], mount_bl = [24.0, 0.5], neck = [5.0, 0.1] },
+	},
+	trot = {
+		id = 13, rig = "mount", length = 0.6, loop = true, stride = 5.0, lean = 2.0, bob = [0.045, 2.0, 0.25],
+		swings = { mount_fl = [34.0, 0.0], mount_br = [34.0, 0.0], mount_fr = [34.0, 0.5], mount_bl = [34.0, 0.5], neck = [3.0, 0.0, 2.0], arm_r = [3.0, 0.5] },
+	},
+	gallop = {
+		id = 14, rig = "mount", length = 0.55, loop = true, stride = 8.0, lean = 5.0, bob = [0.08, 1.0, 0.25],
+		swings = { mount_fl = [48.0, 0.0], mount_fr = [48.0, 0.04], mount_bl = [48.0, 0.35], mount_br = [48.0, 0.39], neck = [9.0, 0.1], arm_r = [5.0, 0.5] },
+	},
+	rider_strike = { id = 15, rig = "rider", length = 0.5, loop = false, lean = 6.0, swings = { arm_r = [100.0, 0.0], arm_l = [15.0, 0.0], neck = [8.0, 0.0, 0.5] } },
+	rider_thrust = { id = 16, rig = "rider", length = 0.5, loop = false, lean = 10.0, swings = { arm_r = [-10.0, 0.0], arm_l = [-10.0, 0.0], neck = [8.0, 0.0, 0.5] } },
+	rider_shoot = { id = 17, rig = "rider", length = 0.8, loop = false, swings = { arm_l = [80.0, 0.0, 0.5], arm_r = [-60.0, 0.0, 0.5] } },
+	rider_throw = { id = 18, rig = "rider", length = 0.6, loop = false, lean = 5.0, swings = { arm_r = [-100.0, 0.0, 0.5] } },
+	rider_flinch = { id = 19, rig = "rider", length = 0.3, loop = false, lean = -8.0, swings = { arm_l = [20.0, 0.0, 0.5], arm_r = [20.0, 0.0, 0.5], neck = [-6.0, 0.0, 0.5] } },
+	beast_strike = { id = 20, rig = "beast", length = 0.6, loop = false, lean = 10.0, swings = { neck = [12.0, 0.0, 0.5], mount_fl = [35.0, 0.0, 0.5], mount_fr = [35.0, 0.0, 0.5] } },
+	beast_flinch = { id = 21, rig = "beast", length = 0.3, loop = false, lean = -10.0, swings = { neck = [-8.0, 0.0, 0.5] } },
+	# Giants (rig giant: Colossus, Bound Horror, Rock Thrower, whose right arm is the engine arm): heavy and slow.
+	giant_idle = { id = 22, rig = "giant", length = 4.0, loop = true, swings = { arm_l = [3.0, 0.0], arm_r = [3.0, 0.5] } },
+	giant_walk = {
+		id = 23, rig = "giant", length = 1.4, loop = true, stride = 5.5, lean = 3.0, bob = [0.05, 2.0, 0.25],
+		swings = { leg_l = [22.0, 0.0], leg_r = [22.0, 0.5], arm_l = [16.0, 0.5], arm_r = [16.0, 0.0], engine_arm = [16.0, 0.0] },
+	},
+	giant_strike = { id = 24, rig = "giant", length = 0.9, loop = false, lean = 12.0, swings = { arm_l = [140.0, 0.0, 0.5], arm_r = [140.0, 0.0, 0.5] } },
+	giant_throw = { id = 25, rig = "giant", length = 1.1, loop = false, lean = 8.0, swings = { engine_arm = [-100.0, 0.0, 0.5], arm_l = [30.0, 0.0, 0.5] } },
+}
+
+## What a rig plays while it moves: [share of the troop's top speed it moves at least at, clip] from the slowest up; the clip of
+## the last entry that is reached plays (a rig not listed here has no clips). Riders and beasts share the gaits.
+const GAITS := {
+	man = [[0.0, "idle"], [0.05, "walk"], [0.8, "run"]],
+	rider = [[0.0, "mount_idle"], [0.05, "mount_walk"], [0.3, "trot"], [0.8, "gallop"]],
+	beast = [[0.0, "mount_idle"], [0.05, "mount_walk"], [0.3, "trot"], [0.8, "gallop"]],
+	giant = [[0.0, "giant_idle"], [0.05, "giant_walk"]],
 }
 
 ## A ranged shot may not cross a wall unless the shooter or its target stands on a wall-top, or the shooter has `arc`
@@ -2966,7 +3014,8 @@ static func model_of(key: String) -> String:
 
 
 ## The rig a troop's model is drawn with (phase 10 Part 2): its block's `rig`, else man (infantry, shooters, mages, heroes),
-## engine (`engine`), none (structures), rider (cavalry). Clips of other rigs come with Tasks 3 and 4.
+## engine (`engine`), none (structures), rider (cavalry: a man on a horse, a centaur); the data says beast (a horse or hound
+## without a rider) and giant. GAITS names the rigs that have clips.
 static func rig_of(key: String) -> String:
 	var d: Dictionary = UNITS[key]
 	if d.has("rig"):
@@ -2978,9 +3027,9 @@ static func rig_of(key: String) -> String:
 	return "rider" if d.get("cls", "") == "cav" else "man"
 
 
-## The ANIM clip a troop plays when it hits: its block's `attack_clip`, else its missile's `clip` (arrow, bolt: shoot;
-## javelin, sling stone: throw), cast for a mage, thrust for a troop that braces (spear and halberd men), else strike.
-## "" for a rig with no clips of its own yet.
+## The ANIM clip a troop plays when it hits (a name without its rig: `clip_for` completes it): its block's `attack_clip`, else
+## its missile's `clip` (arrow, bolt: shoot; javelin, sling stone: throw), cast for a mage, thrust for a troop that braces
+## (spear and halberd men), else strike. "" for a rig with no blow of its own (an engine without `attack_clip`).
 static func attack_clip_of(key: String) -> String:
 	var d: Dictionary = UNITS[key]
 	if d.has("attack_clip"):
@@ -2992,6 +3041,13 @@ static func attack_clip_of(key: String) -> String:
 	if d.has("missile") and MISSILES[d.missile].has("clip"):
 		return MISSILES[d.missile].clip
 	return "thrust" if d.get("brace", false) else "strike"
+
+
+## The one-shot clip `base` (strike, flinch, cast, fire ...) of a rig: the man's has its bare name, another rig's is
+## "<rig>_<base>"; "" when the rig has none (it then plays nothing).
+static func clip_for(rig: String, base: String) -> String:
+	var n := base if rig == "man" else "%s_%s" % [rig, base]
+	return n if ANIM.has(n) else ""
 
 
 ## The ABILITIES blocks of unit block `key`, in the order its `abilities` lists them (none for a troop).

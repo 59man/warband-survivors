@@ -1,7 +1,8 @@
 // Clips swung in the vertex shader (phase 10 Part 2, GameData.ANIM, UnitRenderer.anim_tables). The model's vertices carry a
 // part id (UV.x, GameData.PARTS) and the part's joint (UV2 = pivot height, pivot depth, model space: Y up, +Z forward). A part
 // turns about the axis through the joint parallel to X; forward is positive. clip_tex holds the clip table: texel (part, clip)
-// = (amplitude in degrees, phase in turns, cycles per clip), texel (CLIP_PARTS, clip) = (length in s, 1 = loops, lean in degrees).
+// = (amplitude in degrees, phase in turns, cycles per clip), texel (CLIP_PARTS, clip) = (length in s, 1 = loops, lean in degrees),
+// texel (CLIP_PARTS + 1, clip) = (bob, the rise of the whole model in metres, bob cycles per clip, bob phase in turns)..
 uniform sampler2D clip_tex : filter_nearest, repeat_disable;
 const int CLIP_PARTS = 12;
 
@@ -31,5 +32,9 @@ void unit_anim(inout vec3 p, inout vec3 n, vec2 part_tag, vec2 pivot, float clip
 	}
 	if (info.z != 0.0) { // the whole body tips about its feet: held in a loop, a hump in a one-shot clip
 		turn_x(p, n, 0.0, 0.0, radians(info.z * (loops ? 1.0 : sin(3.1415927 * u))));
+	}
+	vec4 bob = texelFetch(clip_tex, ivec2(CLIP_PARTS + 1, id), 0);
+	if (bob.x != 0.0) { // the whole model rises and falls
+		p.y += bob.x * (0.5 + 0.5 * sin(6.2831853 * (u * bob.y + bob.z)));
 	}
 }
