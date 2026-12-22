@@ -19,6 +19,16 @@ const LOOP_FULL_DB := -8.0
 const LOOP_SMOOTH := 1.5 # seconds the heard hit rate is averaged over
 const LOOP_FADE := 0.4 # seconds the bed takes to cover its whole range: no jump (a click) on pause or at the end
 const HIT_DB := -6.0
+## The crowd beds (phase 10 Part 6): loops that swell with the men fighting hand to hand and the horses riding near the
+## camera. `full` = the men (weighted by their distance, crowd()) at which the bed is at its `db`.
+const BEDS := {
+	melee = { clip = "melee_loop", full = 90.0, db = -9.0 },
+	hooves = { clip = "hooves_loop", full = 30.0, db = -10.0 },
+}
+const BED_REACH := 150.0 # metres from the camera itself (zoom counts) at which a man is not heard any more
+const BED_EVERY := 0.25 # seconds between two counts of the crowd
+const BED_FADE := 40.0 # dB per second
+const RIDE_SPEED := 4.0 # m/s: a slower horse makes no bed
 const WIND_DB := -22.0
 const WEATHER_DB := -14.0 # a weather loop (GameData.WEATHER look.loops) on the SFX bus, so the SFX volume setting rules it
 const THUNDER_DB := -6.0
@@ -39,6 +49,9 @@ var _call: AudioStreamPlayer # the rout and rally horns and the war cry: one at 
 var _magic: AudioStreamPlayer # spell, heal and raise
 var _weather: Array[AudioStreamPlayer] = [] # the weather's loops, made by set_weather
 var _thunder: AudioStreamPlayer
+var _beds := { } # BEDS key -> its player
+var _bed_db := { } # and the volume it moves to
+var _bed_wait := 0.0
 var _wind: AudioStreamPlayer # the open-field wind bed under the battle loop (Music bus)
 var _clock := 0.0
 var _last := { } # clip key -> clock of its last play, for CALL_GAP
@@ -108,6 +121,14 @@ func setup(camera: CameraRig) -> void:
 		_wind.stream.loop = true
 	_loop.play()
 	_wind.play()
+	for key: String in BEDS:
+		var p := _player(LOOP_SILENT_DB)
+		p.stream = _stream(BEDS[key].clip)
+		if p.stream is AudioStreamOggVorbis:
+			p.stream.loop = true
+		p.play()
+		_beds[key] = p
+		_bed_db[key] = LOOP_SILENT_DB
 
 
 ## The weather's sound under the battle: one looping player per clip of GameData.WEATHER[kind].look.loops (none when clear or fog).
@@ -245,6 +266,36 @@ func defeat() -> void:
 	_sting_play("defeat")
 
 
+## The men heard fighting hand to hand and the horses heard riding, each weighted from 1 at the camera to 0 at BED_REACH.
+static func crowd(sim: BattleSim, focus: Vector2, zoom: float) -> Dictionary:
+	var out := { melee = 0.0, hooves = 0.0 }
+	for u in sim.units:
+		if u.dead or u.structure:
+			continue
+		var fights := not u.ranged and u.cooldown > 0.0
+		var rides := u.cls == "cav" and u.speed_now > RIDE_SPEED
+		if not fights and not rides:
+			continue
+		var w := maxf(0.0, 1.0 - Vector2(u.pos.distance_to(focus), zoom).length() / BED_REACH)
+		if fights:
+			out.melee += w
+		if rides:
+			out.hooves += w
+	return out
+
+
+## Counts the crowd every BED_EVERY seconds and sets the volume each bed moves to; call once a frame.
+func hear_crowd(sim: BattleSim, delta: float) -> void:
+	_bed_wait -= delta
+	if _bed_wait > 0.0 or _camera == null:
+		return
+	_bed_wait = BED_EVERY
+	var heard := crowd(sim, _camera.focus, _camera.distance)
+	for key: String in BEDS:
+		var share := clampf(heard[key] / BEDS[key].full, 0.0, 1.0)
+		_bed_db[key] = BEDS[key].db + linear_to_db(sqrt(share)) if share > 0.001 else LOOP_SILENT_DB
+
+
 ## Current volume of the battle loop in dB (tests, tuning).
 func loop_volume_db() -> float:
 	return _loop.volume_db
@@ -267,6 +318,8 @@ func tick(delta: float) -> void:
 	_wind.volume_db = WIND_DB if running else LOOP_SILENT_DB
 	for p in _weather:
 		p.volume_db = WEATHER_DB if running else LOOP_SILENT_DB
+	for key: String in _beds:
+		_beds[key].volume_db = move_toward(_beds[key].volume_db, _bed_db[key] if running else LOOP_SILENT_DB, BED_FADE * delta)
 	_loop.volume_db = move_toward(_loop.volume_db, target, (LOOP_FULL_DB - LOOP_SILENT_DB) / LOOP_FADE * delta)
 
 

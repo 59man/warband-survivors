@@ -22,6 +22,8 @@ var _bell: AudioStreamPlayer
 static func ensure(host: Node, music := "") -> UiSound:
 	for c in host.get_children():
 		if c is UiSound:
+			if music != "":
+				c._start_music(music)
 			return c
 	var n := UiSound.new()
 	host.add_child(n)
@@ -54,10 +56,19 @@ static func tracks(key: String) -> PackedStringArray:
 	return out
 
 
+## The music `key` of a faction kind: `key_kind` when it has tracks of its own, else `key` (the Humans' and everyone's).
+static func faction_music(key: String, kind: String) -> String:
+	var own := "%s_%s" % [key, kind]
+	return own if not tracks(own).is_empty() else key
+
+
 func _start_music(key: String) -> void:
-	_set = tracks(key)
-	if _set.is_empty():
+	var wanted := tracks(key)
+	if wanted.is_empty() or (_music != null and wanted == _set):
 		return
+	_set = wanted
+	if _music != null:
+		_music.queue_free()
 	_music = _player(_set[0], MUSIC_DB)
 	_music.bus = "Music"
 	if _set.size() == 1:

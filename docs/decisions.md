@@ -1352,3 +1352,17 @@ own rules unless the owner says otherwise.
 - High is the first start and equals the look of part 4. Low has no shadows, no edge smoothing and no grass. Terrain
   props stay at every level: they show where the ground slows men.
 - 3D sharpness and v-sync moved to the Graphics tab. Sharpness stays hidden, the Compatibility renderer ignores it.
+
+## Phase 10 Part 6: sound and music (2026-12-22)
+
+- The Humans keep the six tracks already in the game; the Dead, the Beasts and the Cult got three campaign and three
+  battle tracks each, made locally with ACE-Step.
+- Battle noise has two crowd beds on top of the old distant loop: melee (full at 90 men near the camera) and hooves
+  (full at 30 riders). Both fade with zoom, up to 150 m from the camera.
+- All of it was checked by spectrogram and loudness only. Whether it sounds right is the owner's call (owner task 44).
+
+## Phase 10 Part 5: unit models (2026-12-22)
+
+- Detail went into the shared builders, so all men of all factions gained it at once; no troop was redesigned.
+- Every quiver was checked from behind: Archer, Hunter, Longbowman, Gravebow and Wight Archer carry it on the back. The
+  crossbowmen keep their bolt case on the hip on purpose.

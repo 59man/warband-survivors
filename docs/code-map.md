@@ -128,6 +128,15 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   `auto_resolve_fit.gd`, and the dev shot scripts (`render_menu_shot.gd`: main menu and quick battle).
 - `assets/models/`: unit models built by `tools/blender/units.py`; `assets/models/city/` by `tools/blender/city.py`.
   `assets/sounds/` with `SOURCES.txt` (source and licence of every clip).
+- Unit detail (phase 10 Part 5): the shared builders in `tools/blender/units.py` give every man a face (`face`: eyes, brow,
+  nose, jaw; bone gets sockets and teeth), cuffs and thumbs (`arm`), knee caps and boot cuffs (`legs`), a buckle and a pouch
+  (`belt`), a rim and a chest strap on a back quiver (`quiver`), rivets and a scar on heater shields. Median model: 846
+  triangles (was 660).
+- Crowd beds and faction music (phase 10 Part 6): `BattleAudio.BEDS` (`melee_loop`, `hooves_loop`): `hear_crowd` counts
+  the men fighting hand to hand and the horses riding (`crowd`, weighted by the distance from the camera, zoom included)
+  four times a second and sets each bed's volume. `UiSound.faction_music(key, kind)` picks `campaign_music_<kind>` or
+  `battle_music_<kind>` (dead, beasts, cult; the Humans use the plain keys): the campaign plays the viewer's faction
+  (`CampaignScene.show_map`), a battle the person's side (`Battle.start`). Tests: `test_battle_audio.gd`.
 - Graphics settings (phase 10 Part 7): `Settings.QUALITY` (Low, Medium, High, Ultra) sets `shadows`, `msaa`, `detail`;
   the Graphics tab of `game/options_screen.gd`. `Settings.apply` sets the viewport and the shadow atlas and calls
   `apply_graphics` on the group `graphics` (`BattleView`: sun shadows, grass share), so a running battle changes at once;

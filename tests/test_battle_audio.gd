@@ -269,3 +269,58 @@ func test_the_weather_loops_by_kind() -> void:
 	a.free()
 	rig.free()
 	await tree.create_timer(0.2).timeout
+
+
+## Phase 10 Part 6: the crowd beds swell with the men fighting and the horses riding near the camera, and fall silent.
+func test_the_crowd_beds_follow_the_fighting() -> void:
+	var sim := _sim_with_targets([])
+	for u in sim.units:
+		u.pos = Vector2(100, 100)
+		u.cooldown = 0.0
+		u.speed_now = 0.0
+	T.eq(BattleAudio.crowd(sim, Vector2(100, 100), 40.0), { melee = 0.0, hooves = 0.0 }, "nobody fights or rides")
+	for u in sim.units:
+		u.cooldown = 0.5
+		u.cls = "cav"
+		u.ranged = false
+		u.speed_now = 8.0
+	var near := BattleAudio.crowd(sim, Vector2(100, 100), 40.0)
+	T.ok(near.melee > 1.0 and near.hooves > 1.0, "both heard: %s" % near)
+	T.ok(BattleAudio.crowd(sim, Vector2(100, 100), 120.0).melee < near.melee, "fainter from high up")
+	T.eq(BattleAudio.crowd(sim, Vector2(400, 100), 40.0).melee, 0.0, "not from far off")
+	var a := BattleAudio.new()
+	var rig := CameraRig.new()
+	tree.root.add_child(rig)
+	tree.root.add_child(a)
+	a.setup(rig)
+	rig.focus = Vector2(100, 100)
+	a.hear_crowd(sim, 1.0)
+	a.tick(5.0)
+	T.ok(a._beds.melee.volume_db > -30.0, "the melee bed is up: %.1f" % a._beds.melee.volume_db)
+	a.running = false
+	a.tick(5.0)
+	T.eq(a._beds.melee.volume_db, BattleAudio.LOOP_SILENT_DB, "silent in a pause")
+	a.free()
+	rig.free()
+	await tree.create_timer(0.2).timeout
+
+
+## Each faction has three campaign and three battle tracks; the Humans use the common ones.
+func test_music_per_faction() -> void:
+	for key in ["campaign_music", "battle_music"]:
+		T.eq(UiSound.faction_music(key, "humans"), key, "Humans")
+		T.eq(UiSound.faction_music(key, ""), key, "nobody")
+		for kind in ["dead", "beasts", "cult"]:
+			var own := UiSound.faction_music(key, kind)
+			T.eq(own, "%s_%s" % [key, kind], "own music")
+			T.eq(UiSound.tracks(own).size(), 3, "three tracks: %s" % own)
+	var host := Node.new()
+	tree.root.add_child(host)
+	var s := UiSound.ensure(host, "campaign_music")
+	await tree.process_frame
+	UiSound.ensure(host, "campaign_music_dead")
+	T.ok(UiSound._music_key.begins_with("campaign_music_dead"), "the next person's music: %s" % UiSound._music_key)
+	var now := s._music
+	UiSound.ensure(host, "campaign_music_dead")
+	T.eq(s._music, now, "the same music plays on")
+	host.free()
