@@ -219,7 +219,7 @@ func test_health_bar_current() -> void:
 	var rows := UnitStats.rows(key, b.human, b.sim, mine.size(), full * 0.5)
 	var hp: Array = rows.filter(func(r: Array) -> bool: return r[0] == "Health")[0]
 	T.eq(hp[1], "%d / %d" % [roundi(full * 0.5), full], "current over full")
-	T.ok(hp.size() > 3 and is_equal_approx(hp[3], 0.5), "the bar's share")
+	T.ok(hp.size() > 3 and absf(hp[3] - 0.5) < 0.01, "the bar's share") # full is rounded, max_hp is not
 	var plain: Array = UnitStats.rows(key, b.human, b.sim).filter(func(r: Array) -> bool: return r[0] == "Health")[0]
 	T.eq(plain[1], str(full), "with no current health known it is the full number, as before")
 	# the panel through the game: hurt every man of the type to a third, select them, hold Space

@@ -184,7 +184,8 @@ func test_fx_units_stay_in_id_order() -> void:
 ## Audit tasks 8 and 9 (PLAY-07 arrow ammunition and friendly fire, PLAY-08..11 riders, reinforcements, deploy line) changed
 ## both on purpose: last_stand 1033138589 -> 988127971, field 2301362116 -> 3167635929.
 ## Owner 2026-12-22 TROOP_HP_SCALE 8.5 -> 6.375 changed both on purpose: last_stand 988127971 -> 198129342, field 3167635929 -> 997939241.
-const CRY_HASHES := { last_stand = 198129342, field = 997939241 }
+## Melee at contact (owner 2026-12-22) moved both on purpose: last_stand 198129342, field 997939241 before.
+const CRY_HASHES := { last_stand = 2284947233, field = 2400111512 }
 
 
 func test_war_cry_hash_equals_before_the_change() -> void:

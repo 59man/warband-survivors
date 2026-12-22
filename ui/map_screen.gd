@@ -656,7 +656,7 @@ func _event_button(icon: String, name: String, tip: String) -> Button:
 	b.add_theme_stylebox_override("normal", UiTheme.box(UiTheme.PANEL, UiTheme.INK_DIM, 1))
 	b.add_theme_stylebox_override("hover", UiTheme.box(UiTheme.PANEL, UiTheme.GOLD, 1))
 	b.add_theme_stylebox_override("pressed", UiTheme.box(UiTheme.PANEL, UiTheme.BLOOD, 1))
-	var sym := Ink.Symbol.new(icon, Ink.INK, EVENT_W * 0.5)
+	var sym := Ink.Symbol.new(icon, InkIcons.BONE, EVENT_W * 0.5)
 	sym.position = Vector2((EVENT_W - EVENT_W * 0.5) * 0.5, (EVENT_W - EVENT_W * 0.5) * 0.5)
 	sym.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(sym)

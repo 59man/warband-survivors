@@ -3446,11 +3446,13 @@ func _square_to(key: int, dir: Vector2, cur: Vector2) -> Vector2:
 ## The living man of band `key` (a band_key; filed by _aim) nearest `from` with his edge within `r` of it; null if none.
 func _band_man(key: int, from: Vector2, r: float) -> SimUnit:
 	var best: SimUnit = null
-	var bd := INF
+	var bd := (r + CELL * 0.5) * (r + CELL * 0.5) # squared; CELL is twice the largest radius
 	for id: int in _band_men.get(key, []):
+		var d := from.distance_squared_to(_pos[id]) # the distance first: most men are far (step cost)
+		if d >= bd:
+			continue
 		var o := units[id]
-		var d := from.distance_to(o.pos)
-		if not o.dead and d <= r + o.radius and d < bd:
+		if not o.dead and d <= (r + o.radius) * (r + o.radius):
 			bd = d
 			best = o
 	return best

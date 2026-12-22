@@ -128,3 +128,10 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   `auto_resolve_fit.gd`, and the dev shot scripts (`render_menu_shot.gd`: main menu and quick battle).
 - `assets/models/`: unit models built by `tools/blender/units.py`; `assets/models/city/` by `tools/blender/city.py`.
   `assets/sounds/` with `SOURCES.txt` (source and licence of every clip).
+- Fix round 2026-12-22 (`docs/plans/fix-round-2026-12-22.md`): battle: `SimSide.hero_auto` (a person's Captain fights by
+  himself, `BattleSim._auto_target`, `_steered`; the Auto button of `HeroCard`, action `hero_auto`, `Settings.hero_auto`);
+  a shooter with a foe inside his `min_reach` fights him hand to hand (`BattleSim._close_foe`, `SHOOTER_MELEE_REACH`).
+  Campaign: a person's march order of an earlier turn waits (`Campaign.has_order` / `march_on` / `cancel_march`;
+  `_new_round` moves only the computer's armies on), `ui/realm_ribbon.gd` (`RealmRibbon`: the heroes and towns down the
+  left edge), `MapView.pick` counts the drawn figure and the town (`_figure_at`, `_town_at`, `skip` = the army being
+  ordered), move keys pan the map, `Settings.map_range` (Range plate, action `map_range`) keeps the reach drawn.
