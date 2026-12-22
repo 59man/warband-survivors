@@ -85,6 +85,7 @@ static func ensure() -> void:
 	_act("run", [KEY_F12]) # phase E Task 8: toggles run / walk of the selected regiments; keyboard only until phase 11
 	_act("ability", [KEY_G], [JOY_BUTTON_A]) # the war cry; Space moved to show_range (owner, 2026-11-16)
 	_act("ability_2", [KEY_H]) # the second hero ability; keyboard only until phase 11 (phase D2 fix round)
+	_act("hero_auto", [KEY_J]) # the Captain fights by himself, on and off
 	_act("show_range", [KEY_SPACE]) # held: draws the ranges on the ground; keyboard only until phase 11
 	_act("mode", [KEY_TAB], [JOY_BUTTON_RIGHT_STICK])
 	_act("pause", [KEY_ESCAPE], [JOY_BUTTON_START])

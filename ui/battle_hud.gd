@@ -83,6 +83,7 @@ func setup(battle: Battle) -> void:
 	_captain.offset_right = CommandBar.MARGIN + CAPTAIN_W
 	_captain.offset_top = -CommandBar.MARGIN - CAPTAIN_H
 	_captain.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_captain.auto_pressed.connect(func() -> void: _battle.run_order(&"hero_auto"))
 	_captain.ability_pressed.connect(func(i: int) -> void: _battle.run_order([&"ability", &"ability_2"][i]))
 	add_child(_captain)
 	_minimap = Minimap.new()
@@ -805,6 +806,7 @@ static func help_tables() -> Array[Dictionary]:
 		["Switch Captain mode and Command mode", h.call(&"mode"), [&"mode"]],
 		[_ability_names(0), h.call(&"ability"), [&"ability"]],
 		[_ability_names(1), h.call(&"ability_2"), [&"ability_2"]],
+		["The Captain fights by himself and uses his abilities, on and off; the move keys still steer him", "the Auto button · %s" % k.call(&"hero_auto"), [&"hero_auto"]],
 		["Stop the clock; orders, selection and the camera still work", "the Pause button · %s" % k.call(&"tactical_pause"), [&"tactical_pause"]],
 		["Twice the speed, and back", "the Fast button · %s" % k.call(&"fast"), [&"fast"]],
 		["This menu and its help", h.call(&"pause"), [&"pause"]],
@@ -1070,7 +1072,7 @@ static func _field_help() -> String:
 	t += "fought; a man in a regiment's ranks is hit front, side or back by his regiment's facing (two regiments locked\n"
 	t += "face to face stay a front fight however their men mix). A man fighting a foe in reach keeps\n"
 	t += "fighting it: a new foe at his side or back is not met until that fight ends. Infantry that stands still braces against a charge from the front\n"
-	t += "only: a charge into its side or back gets the full bonus. A shooter with a foe within %d m hits it as weak melee (x%.1f damage,\n" % [
+	t += "only: a charge into its side or back gets the full bonus. A shooter with a foe within %d m drops the bow and fights him hand to hand (x%.1f damage,\n" % [
 		roundi(shooter.min_reach),
 		shooter.melee_dmg / shooter.dmg,
 	]

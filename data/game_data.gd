@@ -2233,6 +2233,7 @@ const FLANK_STEP := 1.6 # spacing of flank units
 const FLANK_FILES := 3 # flank units stand this many files deep before starting a new rank
 const FORMATION_TURN := 0.8 # share of the way the follow formation turns to the threat per 0.2 s
 const SLOT_TOLERANCE := 0.3 # a unit this close to its slot is there
+const SHOOTER_MELEE_REACH := 1.5 # m: a shooter who fights a foe inside his min_reach steps up to him this near (BattleSim._close_foe)
 const MELEE_ENGAGE_R := 3.5 # m: a melee man of a line or loose regiment leaves his slot to fight a foe this near it (Total War style, owner 2026-12-22)
 const HOLD_ENGAGE := 8.0 # in formation a unit fights enemies within max(reach, this) of its slot
 const HOLD_MARGIN := 9.0 # a hold point is kept this far inside the arena edge (half a full rank)
@@ -3219,6 +3220,7 @@ const AI_FLANK_CONTACT := 10.0 # riders waiting at the wing charge when a foe co
 const AI_ROUND_CLEAR := 8.0 # m riders riding to the wing point keep from any foe band: else they ride round it by a waypoint (SideAI._ride_round)
 const AI_FLANK_STEADY := 5.0 # the wing point must move this far before the riders are sent to it again
 # Regiment orders (phase E Task 7, SideAI._aim and _brace).
+const HERO_AUTO_R := 30.0 # metres: a person's Captain who fights by himself (SimSide.hero_auto) goes for a foe this near; else he joins his own troops' fight
 const AI_ABILITY_NEAR := 30.0 # metres: a hard side's hero uses its abilities when AI_LEVELS.ability_bands foe bands are this close (SideAI._use_abilities)
 const AI_TARGET_SHARE := 1.0 # a foe band another own band already attacks counts (1 + this x those bands) times further away
 const AI_BRACE_RANGE := 35.0 # metres from a braced (`brace`) foot band to foe riders at which it turns to face them while holding

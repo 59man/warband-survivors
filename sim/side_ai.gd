@@ -74,7 +74,7 @@ static func _defend(sim: BattleSim, side: int) -> void:
 		_hold(sim, side, g, sim.keep.pos if keep else posts[gi % posts.size()])
 		gi += 0 if keep else 1
 	if int(knobs(sim, side).get("ability_bands", 0)) > 0:
-		_use_abilities(sim, side, int(knobs(sim, side).ability_bands))
+		use_abilities(sim, side, int(knobs(sim, side).ability_bands))
 	if not fall_back and sim.town_shut():
 		_help_ladders(sim, side)
 
@@ -130,7 +130,7 @@ static func _help_ladders(sim: BattleSim, side: int) -> void:
 static func _attack(sim: BattleSim, side: int) -> void:
 	_order_place(sim, side, "rear", BattleSim.Order.CHARGE)
 	if int(knobs(sim, side).get("ability_bands", 0)) > 0:
-		_use_abilities(sim, side, int(knobs(sim, side).ability_bands))
+		use_abilities(sim, side, int(knobs(sim, side).ability_bands))
 	var melee := 0
 	var reach := { } # class to the shortest reach of its units, for the classes that stand back (the ranged, the mages)
 	var ground := 0 # living defenders not on a wall
@@ -287,7 +287,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 	var reserve_share := float(ai.get("reserve", 0.0))
 	var s := sim.sides[side]
 	if int(ai.get("ability_bands", 0)) > 0:
-		_use_abilities(sim, side, int(ai.ability_bands))
+		use_abilities(sim, side, int(ai.ability_bands))
 	if s.plan.is_empty():
 		s.plan = {
 			stance = "hold",
@@ -422,7 +422,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 
 ## Phase 8 Part 5 Task 3 (AI_LEVELS.ability_bands): the side's hero uses each ready ability once `bands` or more foe bands are
 ## within AI_ABILITY_NEAR of it (a war cry is wasted on an empty field). Nothing when the hero is dead or there is none.
-static func _use_abilities(sim: BattleSim, side: int, bands: int) -> void:
+static func use_abilities(sim: BattleSim, side: int, bands: int) -> void:
 	var h := sim.sides[side].hero
 	if h == null or h.dead:
 		return

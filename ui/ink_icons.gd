@@ -9,6 +9,7 @@ extends RefCounted
 ## drawn in `colour` as the pen (ORDERS).
 
 const KINDS: Array[String] = [
+	"pause", "play", "fast",
 	"crown",
 	"sword",
 	"spear",
@@ -454,6 +455,14 @@ static func draw(ci: CanvasItem, rect: Rect2, kind: String, colour := Ink.INK, s
 			poly.call([p.call(0.5, 0.3), p.call(0.72, 0.56), p.call(0.82, 0.94), p.call(0.18, 0.94), p.call(0.28, 0.56)], Color("#6a4a5a"))
 			ci.draw_circle(p.call(0.5, 0.5), 0.1 * s, Ink.INK, true, -1.0, true)
 			poly.call([p.call(0.5, 0.02), p.call(0.6, 0.16), p.call(0.5, 0.3), p.call(0.4, 0.16)], GOLD)
+		"pause": # the clock's buttons (TopBar)
+			for x in [0.34, 0.66]:
+				ln.call([p.call(x, 0.2), p.call(x, 0.8)], colour, W + 2.4)
+		"play":
+			ci.draw_colored_polygon(PackedVector2Array([p.call(0.26, 0.14), p.call(0.86, 0.5), p.call(0.26, 0.86)]), colour)
+		"fast":
+			for x in [0.08, 0.5]:
+				ci.draw_colored_polygon(PackedVector2Array([p.call(x, 0.18), p.call(x + 0.42, 0.5), p.call(x, 0.82)]), colour)
 		"ladder":
 			ln.call([p.call(0.28, 0.96), p.call(0.4, 0.04)], Ink.FADED, W + 0.8)
 			ln.call([p.call(0.72, 0.96), p.call(0.6, 0.04)], Ink.FADED, W + 0.8)

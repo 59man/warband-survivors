@@ -128,9 +128,9 @@ func _init(colours: Array[Color] = []) -> void:
 	_fps.custom_minimum_size.x = 76
 	var speed := _row(info, 4)
 	speed.alignment = BoxContainer.ALIGNMENT_CENTER
-	_speed_pause = _speed_button(speed, "Pause", &"pause_requested")
-	_speed_play = _speed_button(speed, "Play", &"play_requested")
-	_speed_fast = _speed_button(speed, "Fast", &"fast_requested")
+	_speed_pause = _speed_button(speed, "pause", &"pause_requested")
+	_speed_play = _speed_button(speed, "play", &"play_requested")
+	_speed_fast = _speed_button(speed, "fast", &"fast_requested")
 	_speed_pause.tooltip_text = "Pause the clock: orders, selection and the camera still work"
 	_speed_play.tooltip_text = "Normal speed"
 	_speed_fast.tooltip_text = "Twice the speed"
@@ -172,8 +172,11 @@ func set_speed(scale: float, stopped: bool) -> void:
 	_speed_fast.modulate = ACTIVE if not stopped and scale > 1.0 else Color.WHITE
 
 
-func _speed_button(parent: Control, label: String, sig: StringName) -> Button:
-	var b := UiTheme.button(parent, label, Vector2(76, 34)) # the plate's own margins take 32 px of it
+func _speed_button(parent: Control, icon: String, sig: StringName) -> Button:
+	var b := UiTheme.button(parent, "", Vector2(56, 34))
+	var mark := Ink.Symbol.new(icon, InkIcons.BONE, 22.0)
+	b.add_child(mark)
+	mark.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(func() -> void: emit_signal(sig))
 	return b
