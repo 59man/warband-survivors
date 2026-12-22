@@ -806,7 +806,11 @@ static func _flank(
 		var share := float(knobs(sim, side).get("flank_engaged", GameData.AI_FLANK_ENGAGED))
 		plan.flank = touching >= share * inf.size() or _foe_near(sim, side, cav)
 	if plan.flank: # into the foe's line (its end band, from the wing: a flank), or the foe riders that came at them
-		_aim(sim, side, cav, [] if _foe_near(sim, side, cav) else LINE)
+		var busy := engaged_riders(sim, side, _centre(sim, cav))
+		if busy >= 0: # first the foe riders that fight our men: they stand in the way and turn their flank to us
+			sim.attack(side, cav, busy)
+		else:
+			_aim(sim, side, cav, [] if _foe_near(sim, side, cav) else LINE)
 		return
 	if rest != Vector2.INF: # a river: no wing across the water, the riders wait where they are told
 		_hold_ids(sim, side, cav, rest, plan.axis)
@@ -830,8 +834,75 @@ static func _flank(
 	if prev != Vector2.INF and w.distance_to(prev) <= GameData.AI_FLANK_STEADY:
 		w = prev
 	plan.wing = w
-	_hold_ids(sim, side, cav, w, w.direction_to(sim.nearest_enemy(side, w).pos))
 	sim.set_run(side, cav, true) # phase E: bands walk by default; the riders ride round to the wing
+	var via := _ride_round(sim, side, _centre(sim, cav), w) # no band rides through another (melee at contact): round it
+	var was: Vector2 = plan.get("via", Vector2.INF)
+	if via != Vector2.INF:
+		if was == Vector2.INF or via.distance_to(was) > GameData.AI_FLANK_STEADY or w != prev:
+			sim.move_route(side, cav, PackedVector2Array([via, w]), true)
+			plan.via = via
+		return
+	plan.via = Vector2.INF
+	_hold_ids(sim, side, cav, w, w.direction_to(sim.nearest_enemy(side, w).pos))
+
+
+## Melee at contact (owner 2026-12-22: no band walks through another, so riders cannot ride through foe riders to the foe's
+## foot): the band_key of the foe's melee rider band (flank place) with a man fighting one of `side`'s men (AI_ENGAGED_GAP),
+## the one nearest `from`; -1 with none. Our riders charge it before the foe's line: it is busy, so their blow lands in its
+## flank or rear. The person's flank plan of tests/exit_test_e.gd asks the same.
+static func engaged_riders(sim: BattleSim, side: int, from: Vector2) -> int:
+	var best := -1
+	var best_d := INF
+	for u in sim.units:
+		if u.side == side or u.dead or u.routed or u.band < 0 or u.ranged or GameData.place_of(u.cls) != "flank":
+			continue
+		var t := u.target
+		if t == null or t.dead or t.side != side or u.pos.distance_to(t.pos) - u.radius - t.radius > GameData.AI_ENGAGED_GAP:
+			continue
+		var d := u.pos.distance_to(from)
+		if d < best_d:
+			best_d = d
+			best = BattleSim.band_key(u)
+	return best
+
+
+## A waypoint round the foe band nearest the straight way from `from` to `to` when one of its men stands within
+## AI_ROUND_CLEAR of that way: its centre moved off the way, on the side the way passes it, by its spread plus
+## AI_ROUND_CLEAR (kept HOLD_MARGIN inside the arena); Vector2.INF when the way is clear.
+static func _ride_round(sim: BattleSim, side: int, from: Vector2, to: Vector2) -> Vector2:
+	var seg := to - from
+	var len2 := seg.length_squared()
+	if len2 < 1.0:
+		return Vector2.INF
+	var near := GameData.AI_ROUND_CLEAR
+	var hit: SimUnit = null
+	for u in sim.units:
+		if u.side == side or u.dead or u.routed or u.band < 0 or u.structure:
+			continue
+		var q := from + seg * clampf((u.pos - from).dot(seg) / len2, 0.0, 1.0)
+		var d := u.pos.distance_to(q)
+		if d < near:
+			near = d
+			hit = u
+	if hit == null:
+		return Vector2.INF
+	var c := Vector2.ZERO
+	var n := 0
+	for u in sim.units:
+		if u.side == hit.side and u.band == hit.band and not u.dead and not u.routed:
+			c += u.pos
+			n += 1
+	c /= n
+	var spread := 0.0
+	for u in sim.units:
+		if u.side == hit.side and u.band == hit.band and not u.dead and not u.routed:
+			spread = maxf(spread, u.pos.distance_to(c))
+	var q := from + seg * clampf((c - from).dot(seg) / len2, 0.0, 1.0)
+	var off := c.direction_to(q)
+	if off == Vector2.ZERO:
+		off = seg.normalized().orthogonal()
+	var m := Vector2(GameData.HOLD_MARGIN, GameData.HOLD_MARGIN)
+	return (c + off * (spread + GameData.AI_ROUND_CLEAR)).clamp(sim.arena.position + m, sim.arena.end - m)
 
 
 ## Mounted shooters (ranged troops of the flank place: centaurs) do not wait at the wing: they charge from the first second,

@@ -3134,6 +3134,7 @@ const AI_FLANK_ENGAGED := 0.2 # the riders charge when this share of the infantr
 const AI_FLANK_FOE_CAV := 40.0 # of two free wings, the one with fewer foe riders within this many metres of it wins
 const AI_ENGAGED_GAP := 3.0 # a foe this close (edge to edge) is in contact
 const AI_FLANK_CONTACT := 10.0 # riders waiting at the wing charge when a foe comes this close to one of them (a second's march; the wing point is AI_FLANK_MARGIN from the foe line)
+const AI_ROUND_CLEAR := 8.0 # m riders riding to the wing point keep from any foe band: else they ride round it by a waypoint (SideAI._ride_round)
 const AI_FLANK_STEADY := 5.0 # the wing point must move this far before the riders are sent to it again
 # Regiment orders (phase E Task 7, SideAI._aim and _brace).
 const AI_ABILITY_NEAR := 30.0 # metres: a hard side's hero uses its abilities when AI_LEVELS.ability_bands foe bands are this close (SideAI._use_abilities)

@@ -1059,7 +1059,8 @@ static func _field_help() -> String:
 		GameData.FLANK_DMG,
 		GameData.REAR_DMG,
 	]
-	t += "fought; a man in a regiment's ranks is hit front, side or back by his regiment's facing. A man fighting a foe in reach keeps\n"
+	t += "fought; a man in a regiment's ranks is hit front, side or back by his regiment's facing (two regiments locked\n"
+	t += "face to face stay a front fight however their men mix). A man fighting a foe in reach keeps\n"
 	t += "fighting it: a new foe at his side or back is not met until that fight ends. Infantry that stands still braces against a charge from the front\n"
 	t += "only: a charge into its side or back gets the full bonus. A shooter with a foe within %d m hits it as weak melee (x%.1f damage,\n" % [
 		roundi(shooter.min_reach),

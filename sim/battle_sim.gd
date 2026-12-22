@@ -1510,8 +1510,8 @@ func _update(u: SimUnit) -> void:
 			and (u.mode == Mode.FREE or (u.mode == Mode.FORMATION and not u.ranged and (u.rank < 0 or u.brawl)))
 		):
 			vel = u.pos.direction_to(t.pos if via == Vector2.INF else via) * speed
-			if u.brawl and not sides[u.side].bands[u.band].run:
-				vel *= GameData.WALK_MULT # a walking band's men close at a walk: no charge impact they did not run for
+			if u.brawl and (u.rank > 0 or not sides[u.side].bands[u.band].run):
+				vel *= GameData.WALK_MULT # only a running band's front rank closes at a run: the men who come up behind walk in, no charge impact
 		if ( # a mounted shooter whose foe is inside half its reach rides away from him, shooting as it goes (PLAY-07)
 			u.kite > 0.0 and dist < rch * u.kite and u.mode != Mode.HERO and not u.routed
 			and sides[u.side].bands[u.band].order == Order.CHARGE
@@ -3186,6 +3186,8 @@ func _think(u: SimUnit) -> void:
 		if u.rank >= 0: # phase E Task 3: in ranks he strikes from his slot (_rank_target), or breaks out to fight (brawl)
 			u.target = _rank_target(u, s.bands[u.band])
 			u.brawl = u.target != null and not u.ranged and not GameData.SHAPES[u.shape].get("holds_ranks", false)
+			if u.brawl and u.rank > 0:
+				u.run = 0.0 # a man who comes up from behind the front rank brings no charge (Combat.impact): the charge was the front's
 		elif ( # a melee man fighting a foe in his reach keeps it: a newcomer at his flank or rear is not met (shooters take the nearest)
 			u.ranged or t == null or t.dead or t.routed or u.pos.distance_to(t.pos) > rch + t.radius
 			or u.slot.distance_squared_to(t.pos) > lim * lim
