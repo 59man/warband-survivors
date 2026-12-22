@@ -65,6 +65,7 @@ var small := false:
 		if v != small:
 			small = v
 			_layout()
+var _name_panel: PanelContainer
 var shift := false # Shift was down when the current click began
 var hover_light := true # the card brightens under the mouse; off for a card that does nothing on a click
 ## The small card of the map panel (48 x 64): the same drawing at a smaller scale. Set it before the loss or price line.
@@ -116,6 +117,65 @@ func _init() -> void:
 			queue_redraw(),
 	)
 	gui_input.connect(_on_gui_input)
+	mouse_entered.connect(_show_name)
+	mouse_exited.connect(_hide_name)
+	visibility_changed.connect(_hide_name)
+	set_process(false)
+
+
+## The name panel (owner 2026-12-22): pointing at a card shows at once what its tooltip_text says, the name on top in
+## bold and the rest under it. It takes the place of the slow system tooltip and follows the text while it is up.
+func _show_name() -> void:
+	if tooltip_text == "" or _name_panel != null:
+		return
+	_name_panel = PanelContainer.new()
+	_name_panel.name = "NamePanel"
+	_name_panel.top_level = true
+	_name_panel.z_index = 100
+	_name_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color("#f3e6c4")
+	box.border_color = UiTheme.INK
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(4)
+	box.set_content_margin_all(8)
+	_name_panel.add_theme_stylebox_override("panel", box)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	_name_panel.add_child(v)
+	UiTheme.label(v, "", 22, UiTheme.INK).add_theme_font_override("font", UiTheme.font("bold"))
+	UiTheme.label(v, "", 18, UiTheme.INK_DIM)
+	add_child(_name_panel)
+	set_process(true)
+	_process(0.0)
+
+
+func _hide_name() -> void:
+	if _name_panel != null:
+		_name_panel.queue_free()
+		_name_panel = null
+		set_process(false)
+
+
+func _process(_dt: float) -> void:
+	if _name_panel == null:
+		return
+	var parts := tooltip_text.split(": ", true, 1)
+	var lines := _name_panel.get_child(0)
+	lines.get_child(0).text = parts[0]
+	lines.get_child(1).text = parts[1] if parts.size() > 1 else ""
+	lines.get_child(1).visible = parts.size() > 1
+	_name_panel.reset_size()
+	var at := get_global_rect()
+	var up := at.position.y - _name_panel.size.y - 6.0
+	_name_panel.position = Vector2(
+		clampf(at.get_center().x - _name_panel.size.x / 2.0, 4.0, maxf(4.0, get_viewport_rect().size.x - _name_panel.size.x - 4.0)),
+		up if up >= 4.0 else at.end.y + 6.0,
+	)
+
+
+func _get_tooltip(_at: Vector2) -> String:
+	return "" # the name panel tells it
 
 
 ## `shift` comes from the press only. A release that is not a click (off the card, or on a disabled card) forgets it, so
