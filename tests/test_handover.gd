@@ -335,7 +335,7 @@ func _field_on(node: int) -> Campaign:
 func _cover_of(st: BattleSetup) -> float:
 	var area := 0.0
 	for f in st.terrain:
-		area += PI * f.r * f.r
+		area += PI * TerrainShape.AREA * f.r * f.r
 	return area / (st.arena.size.x * st.arena.size.y)
 
 

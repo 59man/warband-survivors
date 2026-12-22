@@ -1325,3 +1325,14 @@ a regiment (band morale, orders, banner). When no foe is near any more, the men 
 re-form). This replaces phase E Ruling 5/6's "only rank 1 (and rank 2 with long reach) fight, the rest hold" for
 melee; shooters keep shooting from their slots; figure shapes (shield wall, hollow square, ring, wedge) keep their
 own rules unless the owner says otherwise.
+
+## Phase 10 Part 4: terrain and light (2026-12-22)
+
+- Forests, hills and marshes have uneven outlines instead of circles. The outline comes from the feature's position, so
+  saves store nothing new. The deepest bay cuts in 38 % of `r`; the shape covers about 66 % of the old circle, and
+  the generator places enough features to keep the cover targets of `CampaignData.GROUND`.
+- Features may stand closer than their full circles as long as the outlines keep `TERRAIN_GAP`, also at the deploy strips and
+  the river.
+- Battle results on the same seed changed with the ground; the pinned hashes were recorded again.
+- Light: a pale grey sun (energy 1.5, was a blue 1.35), ambient 1.05, less fog (0.001), filmic tone mapping, four shadow
+  cascades on an 8192 map, MSAA 4x. Chosen for the RX 9060 XT; the frame rate has not been measured yet.

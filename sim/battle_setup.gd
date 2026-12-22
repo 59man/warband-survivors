@@ -325,13 +325,38 @@ static func random_terrain(
 
 ## True when a feature of radius `r` at `p` overlaps none of `placed` (TERRAIN_GAP apart) and touches none of `clear`.
 static func _fits(p: Vector2, r: float, placed: Array[Dictionary], clear: Array[Rect2]) -> bool:
+	var f := { kind = "", pos = p, r = r }
+	var edge := PackedFloat32Array() # made only when a full circle would touch: the outlines may still pass each other
 	for z in clear:
 		if p.clamp(z.position, z.end).distance_to(p) < r + TERRAIN_GAP:
+			if edge.is_empty():
+				edge = TerrainShape.outline(f)
+			var keep := z.grow(TERRAIN_GAP)
+			if keep.has_point(p):
+				return false
+			for i in edge.size():
+				if keep.has_point(p + Vector2.from_angle(TAU * i / edge.size()) * edge[i]):
+					return false
+	for o in placed:
+		var d: float = o.pos.distance_to(p)
+		if d >= o.r + r + TERRAIN_GAP:
+			continue
+		if d < maxf(o.r, r):
 			return false
-	for f in placed:
-		if f.pos.distance_to(p) < f.r + r + TERRAIN_GAP:
+		if edge.is_empty():
+			edge = TerrainShape.outline(f)
+		if _touch(p, edge, o.pos, TerrainShape.outline(o)) or _touch(o.pos, TerrainShape.outline(o), p, edge):
 			return false
 	return true
+
+
+## Whether a point of outline `a` (round `pa`) comes within TERRAIN_GAP of outline `b` (round `pb`).
+static func _touch(pa: Vector2, a: PackedFloat32Array, pb: Vector2, b: PackedFloat32Array) -> bool:
+	for i in a.size():
+		var off := pa + Vector2.from_angle(TAU * i / a.size()) * a[i] - pb
+		if off.length() < TerrainShape.radius(b, off) + TERRAIN_GAP:
+			return true
+	return false
 
 
 ## A field battle's ground (CampaignData.GROUND): `g.clumps` large features, the first of the ground's own kind (its
@@ -356,7 +381,7 @@ static func ground_terrain(
 			own = k
 	var out: Array[Dictionary] = []
 	var mains: Array[Dictionary] = []
-	var mean_r := sqrt(goal * g.main_share / g.clumps / PI)
+	var mean_r := sqrt(goal * g.main_share / g.clumps / (PI * TerrainShape.AREA))
 	for i in g.clumps:
 		var kind := own
 		if i > 0:
@@ -382,22 +407,23 @@ static func ground_terrain(
 	# copses beside the mains, radius from the area left over, until the share is reached or the cap
 	var covered := 0.0
 	for f in out:
-		covered += PI * f.r * f.r
-	var copse_r := sqrt(maxf(goal - covered, 0.0) / maxf(mains.size() * g.copses, 1.0) / PI)
+		covered += PI * TerrainShape.AREA * f.r * f.r
+	var copse_r := sqrt(maxf(goal - covered, 0.0) / maxf(mains.size() * g.copses, 1.0) / (PI * TerrainShape.AREA))
 	var tries := 0
 	while (
 		covered < goal
 		and out.size() < CampaignData.GROUND_MAX_FEATURES
 		and not mains.is_empty()
-		and tries < 400
+		and tries < 600
 	):
 		tries += 1
 		var m: Dictionary = mains[tries % mains.size()]
-		var r := copse_r * rng.randf_range(0.7, 1.3) * (0.6 if tries > 200 else 1.0)
-		var off: float = m.r + r + TERRAIN_GAP + rng.randf() * g.copse_reach
-		var p: Vector2 = m.pos + Vector2.from_angle(rng.randf() * TAU) * off
+		var r := copse_r * rng.randf_range(0.7, 1.3) * (1.0 if tries <= 200 else (0.6 if tries <= 400 else 0.4)) # no room: smaller ones
+		var gap: float = r + TERRAIN_GAP + rng.randf() * g.copse_reach
+		var dir := Vector2.from_angle(rng.randf() * TAU)
+		var p: Vector2 = m.pos + dir * (TerrainShape.radius(TerrainShape.outline(m), dir) + gap)
 		if not arena.grow(-r).has_point(p) or not _fits(p, r, out, clear):
 			continue
 		out.append({ kind = m.kind, pos = p, r = r })
-		covered += PI * r * r
+		covered += PI * TerrainShape.AREA * r * r
 	return out

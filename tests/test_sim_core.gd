@@ -258,7 +258,7 @@ func test_random_terrain_is_seeded_and_apart():
 	for i in f.size():
 		T.ok(f[i].pos.distance_to(arena.get_center()) >= f[i].r, "start area clear")
 		for j in i:
-			T.ok(f[i].pos.distance_to(f[j].pos) >= f[i].r + f[j].r, "no overlap")
+			T.ok(not BattleSetup._touch(f[i].pos, TerrainShape.outline(f[i]), f[j].pos, TerrainShape.outline(f[j])), "no overlap")
 
 
 func test_field_hash_unchanged(): # recorded before the Task 2 speed-ups; a pure speed-up keeps it. Task 15 (the field arena twice as big) changed it on purpose: 370813494 -> 613130864; phase B Task 9 (both deploy strips kept clear of terrain) changed it on purpose: 613130864 -> 3875844776; phase 3 Task 1 (facing hits, idle formation units turn to their band) changed it on purpose: 3875844776 -> 2354434292; phase 3 Task 2 (morale and routing in field battles) changed it on purpose: 2354434292 -> 4129782303; morale review fix (the morale searches no longer prefer ranged foes for cavalry, a routing unit loses its stale push) changed it on purpose: 4129782303 -> 399031827; phase 3 Task 7 (the computer's field plan: the armies form up and hold instead of charging at once) changed it on purpose: 399031827 -> 3591800975; phase 3 Task 7 fix (an outshot weak side and the attacker advance) changed it on purpose: 3591800975 -> 3353342400; phase 3 Task 8 (the computer's riders go to a wing point and charge the flank) changed it on purpose: 3353342400 -> 4114271224; phase 4 Task 3 (bows reach 50 to 90 m and fire half as fast) changed it on purpose: 4114271224 -> 709677197; owner 2026-11-21 (hunter and archer shoot every 3.3 / 3.0 s) changed it on purpose: 709677197 -> 3481769580; battle pace (owner 2026-11-21: troop hp x10, dmg x0.2) changed it on purpose: 3481769580 -> 267023263; battle pace 45 and fresh charges (owner 2026-11-21) changed it on purpose: 267023263 -> 910529504; phase 6 Task 5 (TROOP_HP_SCALE 8.5, loss_scale 0.95, routs spread) changed it on purpose: 910529504 -> 1885484682; phase E Task 2 (regiments: a band per regiment at spawn, ranks that march and wheel, walking orders) changed it on purpose: 1885484682 -> 2781843018; phase E Task 3 (rigid melee: men in ranks strike from their slots, only the front ranks; a Charge attacks the nearest band in ranks) changed it on purpose: 2781843018 -> 2143159033
@@ -266,7 +266,7 @@ func test_field_hash_unchanged(): # recorded before the Task 2 speed-ups; a pure
 	for i in 900:
 		s.step()
 	print("SIM field hash: %d" % s.state_hash())
-	T.eq(s.state_hash(), 881149001, "same field result") # owner 2026-12-22 TROOP_HP_SCALE 8.5 -> 6.375: 2143159033 -> 4193330235 on purpose
+	T.eq(s.state_hash(), 2897873940, "same field result") # owner 2026-12-22 TROOP_HP_SCALE 8.5 -> 6.375: 2143159033 -> 4193330235 on purpose
 
 
 func test_step_cost_at_3000_units(): # field x3, armies engaged: measure steps 300 to 600

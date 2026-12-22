@@ -321,8 +321,9 @@ func test_ground_height_follows_the_hill_mound():
 	tree.root.add_child(v)
 	v.setup(BattleSim.new(st), [Color.BLUE, Color.RED] as Array[Color])
 	T.near(v.ground_height_at(Vector2(50, 50)), BattleView.HILL_HEIGHT, 0.001, "top of the mound")
+	var edge := TerrainShape.radius(TerrainShape.outline(st.terrain[0]), Vector2.RIGHT) # uneven (phase 10 Part 4)
 	T.near(
-		v.ground_height_at(Vector2(55, 50)),
+		v.ground_height_at(Vector2(50 + edge * 0.5, 50)),
 		BattleView.HILL_HEIGHT * 0.75,
 		0.001,
 		"half way out",

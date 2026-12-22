@@ -193,6 +193,7 @@ var _best := -1 # nearest-enemy search state (unit id, distance), see _nearest
 var _best_d := INF
 var _ter_pos := PackedVector2Array() # terrain, as packed arrays for terrain_at
 var _ter_r2 := PackedFloat64Array()
+var _ter_edge: Array[PackedFloat32Array] = [] # TerrainShape.outline of each
 var _ter_kind := PackedStringArray()
 var _waves: Array[Dictionary] = [] # {side, angle, next_t, gap, keys: Array of regiments (pop_back order)}
 var _nav_own: NavGrid # the defender's grid while its gate stands: every block but the gate; null otherwise
@@ -246,6 +247,7 @@ func _init(setup: BattleSetup) -> void:
 	for f in terrain:
 		_ter_pos.append(f.pos)
 		_ter_r2.append(f.r * f.r)
+		_ter_edge.append(TerrainShape.outline(f))
 		_ter_kind.append(f.kind)
 	for i in setup.sides.size():
 		var d: Dictionary = setup.sides[i]
@@ -1322,7 +1324,11 @@ func crossing_mouth(k: int, bank: int, d: float) -> Vector2:
 
 func terrain_at(p: Vector2) -> String:
 	for i in _ter_r2.size():
-		if p.distance_squared_to(_ter_pos[i]) < _ter_r2[i]:
+		var d2 := p.distance_squared_to(_ter_pos[i])
+		if d2 >= _ter_r2[i]:
+			continue
+		var e := TerrainShape.radius(_ter_edge[i], p - _ter_pos[i])
+		if d2 < e * e:
 			return _ter_kind[i]
 	return ""
 

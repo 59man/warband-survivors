@@ -147,13 +147,20 @@ func _node_with(ground: String) -> int:
 
 
 func _touches(f: Dictionary, zone: Rect2) -> bool:
-	return f.pos.clamp(zone.position, zone.end).distance_to(f.pos) < f.r
+	# the real outline (phase 10 Part 4), walked finely: no ground of the feature in the zone
+	var edge := TerrainShape.outline(f)
+	for i in 360:
+		var d := Vector2.from_angle(TAU * i / 360.0)
+		for k: float in [0.25, 0.5, 0.75, 1.0]:
+			if zone.has_point(f.pos + d * TerrainShape.radius(edge, d) * k):
+				return true
+	return zone.has_point(f.pos)
 
 
 func _cover(terrain: Array[Dictionary], arena: Rect2) -> float:
 	var area := 0.0
 	for f in terrain:
-		area += PI * f.r * f.r
+		area += PI * TerrainShape.AREA * f.r * f.r
 	return area / (arena.size.x * arena.size.y)
 
 
@@ -161,7 +168,7 @@ func _area_of(terrain: Array[Dictionary], kind: String) -> float:
 	var area := 0.0
 	for f in terrain:
 		if f.kind == kind:
-			area += PI * f.r * f.r
+			area += PI * TerrainShape.AREA * f.r * f.r
 	return area
 
 
