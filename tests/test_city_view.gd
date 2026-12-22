@@ -266,3 +266,24 @@ func test_an_old_save_with_more_buildings_than_places_blocks_only_the_placed_one
 		drawn += pair[1].piece_count(key)
 	T.eq(drawn, 3, "the fourth has no place and is neither blocked nor drawn")
 	pair[1].free()
+
+
+## The town's dressing (phase 10 Part 4b) is there in a siege, stands clear of every block and of the way in, and the
+## far houses stand outside the field.
+func test_the_town_dressing_keeps_out_of_the_way() -> void:
+	var s := BattleSim.new(Presets.make("siege", 1))
+	var v := BattleView.new()
+	tree.root.add_child(v)
+	v.setup(s, [Color.BLUE, Color.RED] as Array[Color])
+	var dress := v.get_node_or_null("TownDress")
+	T.ok(dress != null and dress.has_node("Yard") and dress.has_node("Streets"), "a yard and streets")
+	T.ok(dress.has_node("FarHouses"), "houses beyond the field")
+	var before := s.state_hash()
+	var spots := TownDress.clutter_spots(s)
+	T.ok(spots.size() > 10, "%d pieces of clutter" % spots.size())
+	for p in spots:
+		T.ok(s.arena.has_point(p), "%s in the field" % p)
+		T.ok(not s.blocks.any(func(b: Dictionary) -> bool: return b.rect.has_point(p)), "%s in no wall or building" % p)
+		T.ok(not s.gate_rect.grow(2.0).has_point(p), "%s not in the gateway" % p)
+	T.eq(s.state_hash(), before, "looks only")
+	v.free()

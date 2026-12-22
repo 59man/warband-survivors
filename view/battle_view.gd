@@ -23,6 +23,8 @@ const LEAF_DARK := Color("#2c361e")
 const GRASS_COLOUR := Color("#625c36")
 const GRASS_AREA := 11.0 # m2 of open ground per tuft of grass
 const GRASS_MAX := 16000
+const TOWN_EARTH := Color(1.0, 0.95, 0.86) # trodden ground behind the wall
+const STREET_TINT := Color(1.2, 1.28, 1.36) # worn, dusty road: over 1, the tint multiplies the dark mud
 const DEAD_WOOD := Color("#5c5145")
 const ROCK_COLOUR := Color("#4d4a45")
 const ROCK_DARK := Color("#3b3935")
@@ -223,6 +225,10 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 		city.ground_height = land_height_at # the town stands on the land, not on its own walls
 		add_child(city)
 		city.setup(sim.blocks, { rect = sim.gate_rect } if sim.gate != null else { }, sim.doors, sim.defender_kind)
+		var dress := TownDress.new() # the town around the blocks, looks only
+		dress.name = "TownDress"
+		add_child(dress)
+		dress.setup(sim, _ground_material(TOWN_EARTH, -0.2, 1.0, 0.3), _patch_material(STREET_TINT, -1.0, 0.9, 0.4), city.house_mesh(), city.kit_material())
 	for p in sim.ladder_spots:
 		var l := _ladder_node(p, sim.ladder_spots[0].x - sim.gate_rect.get_center().x)
 		add_child(l)

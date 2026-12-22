@@ -1336,3 +1336,11 @@ own rules unless the owner says otherwise.
 - Battle results on the same seed changed with the ground; the pinned hashes were recorded again.
 - Light: a pale grey sun (energy 1.5, was a blue 1.35), ambient 1.05, less fog (0.001), filmic tone mapping, four shadow
   cascades on an 8192 map, MSAA 4x. Chosen for the RX 9060 XT; the frame rate has not been measured yet.
+
+## Phase 10 Part 4b: town design (2026-12-22)
+
+- The owner auto-approved the work, so the question "what bothers you most about the towns" was answered from pictures:
+  sieges came first, because a town was a few near-black boxes on a meadow. The town screen is unchanged.
+- Looks only: no new blocked ground, so siege balance is untouched. The empty middle stays empty on purpose, both sides
+  need the room; more real houses would be a rule change.
+- The kits are lighter (Humans 1.3, Dead 1.75, Beasts 1.25, Cult 1.4 times), which also changes the towns on the campaign map.

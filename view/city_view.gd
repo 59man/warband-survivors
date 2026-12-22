@@ -245,6 +245,15 @@ func _lift(c: Vector2, size: Vector2) -> float:
 	return y
 
 
+## The town's own house and the kit's material, for the houses beyond the field (TownDress).
+func house_mesh() -> Mesh:
+	return _mesh_of("house")
+
+
+func kit_material() -> Material:
+	return _get_material()
+
+
 func _mesh_of(piece: String) -> Mesh:
 	if _meshes.has(piece):
 		return _meshes[piece]
