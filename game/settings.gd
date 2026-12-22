@@ -14,6 +14,7 @@ const FRAME_LIMITS: Array[int] = [0, 30, 60, 120] # 0 = monitor rate
 static var battle_size := GameData.BATTLE_SIZE_DEFAULT
 ## Where load_settings / save_settings read and write by default; the test runner points it at a scratch file.
 static var file := "user://settings.cfg"
+static var map_range := false # the campaign map shows how far the selected army can go
 static var hero_auto := false # the person's Captain fights by himself (the Auto button of the Captain card)
 static var tips := true # first-time tips on (phase 9 UI Task 7)
 static var hover_names := true # names on hover for buttons
@@ -84,6 +85,7 @@ static func load_settings(path := "") -> void:
 		if is_equal_approx(s, v):
 			battle_size = s
 	tips = bool(cf.get_value("game", "tips", tips))
+	map_range = bool(cf.get_value("game", "map_range", map_range))
 	hero_auto = bool(cf.get_value("game", "hero_auto", hero_auto))
 	hover_names = bool(cf.get_value("game", "hover_names", hover_names))
 	show_fps = bool(cf.get_value("game", "show_fps", show_fps))
@@ -105,6 +107,7 @@ static func save_settings(path := "") -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("game", "battle_size", battle_size)
 	cf.set_value("game", "tips", tips)
+	cf.set_value("game", "map_range", map_range)
 	cf.set_value("game", "hero_auto", hero_auto)
 	cf.set_value("game", "hover_names", hover_names)
 	cf.set_value("game", "show_fps", show_fps)

@@ -97,6 +97,7 @@ static func ensure() -> void:
 	_act("help_next", [KEY_TAB], [JOY_BUTTON_RIGHT_SHOULDER])
 	_act("help_prev", [KEY_TAB], [JOY_BUTTON_LEFT_SHOULDER])
 	_act("reroll", [KEY_R], [JOY_BUTTON_Y])
+	_act("map_range", [KEY_R]) # how far the selected army can go this turn, on and off
 	_act("map_city", [KEY_C], [JOY_BUTTON_Y])
 	_act("map_end_turn", [KEY_X], [JOY_BUTTON_X])
 	_act("city_panel", [KEY_X], [JOY_BUTTON_X])

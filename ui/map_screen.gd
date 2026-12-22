@@ -115,6 +115,9 @@ var _army_panel: ArmyPanel
 var _minimap: Minimap
 var _arrows_key: Array = []
 var _arrows_cache: Array[PackedVector2Array] = []
+var _order_key: Array = [] # what _order_plan was searched for
+var _order_plan := { }
+var _ribbon: RealmRibbon
 var _reach_key: Array = [] # what _reach_cache was flooded for
 var _reach_cache: Array[Vector2i] = []
 var _plates_cam := Transform3D() # the camera (and map size) the plates were last hung for
@@ -167,6 +170,7 @@ func refresh() -> void:
 		if i < 0 or c.state.armies[i].faction != c.state.current:
 			selected = -1
 			_clear_plan()
+	_ribbon.show_realm(c, selected)
 	var f: Dictionary = c.state.factions[c.state.current]
 	var colour := c.faction_colour(c.state.current)
 	_bar_faction.text = c.faction_name(c.state.current)
@@ -590,6 +594,13 @@ func _show_events() -> void:
 		var b := _event_button("march", "foe", tip)
 		b.pressed.connect(func() -> void: _jump_event(m.target))
 		_event_buttons.append(b)
+	# marches ordered before, waiting for the person's word: the first such army
+	for a: Dictionary in c.state.armies:
+		if a.faction == me and c.has_order(a.id) and a.points > 0.0:
+			var b := _event_button("banner", "orders", "%s waits to march on" % c.army_name(a.id))
+			b.pressed.connect(_ribbon_army.bind(int(a.id)))
+			_event_buttons.append(b)
+			break
 	# a pending skill pick: the first own hero with a level waiting
 	for a: Dictionary in c.state.armies:
 		if a.faction != me:
@@ -615,6 +626,24 @@ func _show_events() -> void:
 		b.position = Vector2(EVENT_W * 0.5 - b.get_combined_minimum_size().x * 0.5, y)
 		b.size = Vector2(EVENT_W, EVENT_W)
 		y += EVENT_W + 10.0
+
+
+func _ribbon_army(id: int) -> void:
+	if _locked or c.army_index(id) < 0:
+		return
+	focus_on_cell(c.state.armies[c.army_index(id)].cell)
+	select_army(id)
+
+
+func _ribbon_city(city: int, open: bool) -> void:
+	if _locked:
+		return
+	if open:
+		city_opened.emit(city)
+		return
+	selected = -1
+	_clear_plan()
+	focus_node(c.state.cities[city].node)
 
 
 ## One round event button on the right edge.
@@ -706,6 +735,17 @@ func _build() -> void:
 	_build_bottom_panels()
 	# the right-edge event strip
 	_build_events()
+	# the person's heroes and towns down the left edge
+	_ribbon = RealmRibbon.new()
+	_ribbon.name = "Ribbon"
+	_ribbon.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	_ribbon.offset_left = 8.0
+	_ribbon.offset_right = 8.0 + RealmRibbon.WIDTH
+	_ribbon.offset_top = TOP_H + 12.0
+	_ribbon.offset_bottom = -(BOTTOM_H + 20.0)
+	_ribbon.army_picked.connect(_ribbon_army)
+	_ribbon.city_picked.connect(_ribbon_city)
+	add_child(_ribbon)
 	# input timer
 	_hover_timer = Timer.new()
 	_hover_timer.one_shot = true
@@ -1011,6 +1051,14 @@ func _army_action(name: String) -> void:
 			_place_pressed()
 		"open_town":
 			_open_city_here()
+		"march_on":
+			_march_on_pressed()
+		"cancel_march":
+			c.cancel_march(selected)
+			_clear_plan()
+			refresh()
+		"range":
+			_toggle_range()
 		"assault":
 			_assault_pressed()
 		"sally":
@@ -1206,6 +1254,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		_help.open()
 	elif e.is_action_pressed(&"map_end_turn", false):
 		_ask_end_turn()
+	elif e.is_action_pressed(&"map_range", false):
+		_toggle_range()
 	elif e.is_action_pressed(&"map_city", false):
 		_open_city_here()
 	elif (
@@ -1315,7 +1365,7 @@ func _is_foe_army(id: int) -> bool:
 func _order_click(local: Vector2) -> void:
 	if selected < 0:
 		return
-	var hit := _view.pick(local, _pick_order())
+	var hit := _view.pick(local, _pick_order(), selected)
 	if hit.cell == NO_CELL:
 		return
 	_focus_cell = hit.cell
@@ -1357,7 +1407,7 @@ func hover_at(local: Vector2) -> void:
 	if selected < 0 or _playing:
 		_set_hint_city(-1)
 		return
-	var hit: Dictionary = _view.pick(local, _pick_order())
+	var hit: Dictionary = _view.pick(local, _pick_order(), selected)
 	var cell: Vector2i = hit.cell
 	var action := hover_action(local, hit)
 	_set_hint_city(c.state.city_at_cell(cell) if action == "siege" and cell != NO_CELL else -1)
@@ -1541,12 +1591,55 @@ func _deselect() -> void:
 		refresh()
 
 
+## No hovered march: what stays drawn is the selected army's standing order and, with the Range toggle on, its reach.
 func _clear_plan() -> void:
 	_hover_cell = NO_CELL
 	_plan = { }
-	if _view != null:
-		_view.show_path([] as Array[Vector2i], [] as Array[int])
-		_view.show_reach([] as Array[Vector2i])
+	if _view == null:
+		return
+	var cells: Array[Vector2i] = []
+	var ends: Array[int] = []
+	var reach: Array[Vector2i] = []
+	var i := c.army_index(selected) if c != null and selected >= 0 else -1
+	if i >= 0 and not _playing:
+		var a: Dictionary = c.state.armies[i]
+		if a.target != NO_CELL:
+			var key := [a.id, a.cell, a.target, a.points]
+			if key != _order_key: # hovering clears the plan at every cell: the way is searched once
+				_order_key = key
+				_order_plan = c.plan(selected, a.target)
+			if _order_plan.reason == "":
+				cells = _order_plan.cells
+				ends = _order_plan.ends
+		if Settings.map_range:
+			reach = _reach_cells(a)
+	_view.show_path(cells, ends)
+	_view.show_reach(reach)
+
+
+func _toggle_range() -> void:
+	Settings.map_range = not Settings.map_range
+	Settings.save_settings()
+	_clear_plan()
+	refresh()
+
+
+## The person confirms the selected army's march of an earlier turn.
+func _march_on_pressed() -> void:
+	var blocked := _order_blocked()
+	if blocked != "":
+		if blocked != "-":
+			say(blocked)
+		return
+	var id := selected
+	_leave_siege_then(
+		func() -> void:
+			c.march_on(id)
+			_clear_plan()
+			refresh()
+			play(c.take_moves())
+			_moved()
+	)
 
 
 ## The zoom and pan of the map camera. `zoom_at` / `pan_by` are the dev-shot and test entry points.
@@ -1619,6 +1712,10 @@ func _play_visible(m: Dictionary) -> bool:
 
 
 func _process(delta: float) -> void:
+	if c != null and _rig != null and not _locked and not confirm_open and not _help.visible and is_visible_in_tree():
+		var dir := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
+		if dir != Vector2.ZERO:
+			_rig.pan(dir, delta)
 	_place_plates()
 	if _minimap != null and _rig != null and _rig.camera.global_transform != _minimap_cam:
 		_minimap_cam = _rig.camera.global_transform # the view box follows every camera move (wheel, drag, keys)

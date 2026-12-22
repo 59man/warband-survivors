@@ -56,6 +56,8 @@ const TREE_TRUNK := Color("#3a2c1c")
 const TREE_FOLIAGE := Color("#26361f")
 const UNIT_SCALE := 4.0 # unit models are man-sized; on a 10 m cell they are lifted to read
 const FIGURE_SCALE := 3.0 # an army's figure: 0.75 x UNIT_SCALE, standing a bit under a keep (phase 9 UI Task 4)
+const PICK_PAD := 8.0 # px round a figure that still picks it
+const TOWN_PICK_R := 12.0 # m from a town's middle to the side of what picks it
 const FIGURE_MIN_PX := 40.0 # the figure is scaled up so its height on screen never drops below this
 const SHIELD_OFFSET := Vector2(110.0, 50.0) # texture pixels: the shield stands right of the feet, a fixed screen distance
 const SHIELD_PIXEL := 0.00048 # the men shield and its number: fixed screen size (about 60 px wide)
@@ -494,7 +496,8 @@ func show_reach(cells: Array[Vector2i]) -> void:
 ## What stands under `screen_pos`: {cell: Vector2i, army: int (-1), city: int (-1)}. The ray of the viewport's current
 ## camera (a CameraRig's or a Camera3D the caller set) onto the terrain height; the cell is where it lands.
 ## `prefer`: army ids in order of preference when several stand on the cell (the selected one, then the viewer's own).
-func pick(screen_pos: Vector2, prefer: Array = []) -> Dictionary:
+## `skip` is an army whose figure does not count: the ground behind the army being ordered stays clickable.
+func pick(screen_pos: Vector2, prefer: Array = [], skip := -1) -> Dictionary:
 	var miss := { cell = NO_CELL, army = -1, city = -1 }
 	if grid == null:
 		return miss
@@ -511,6 +514,15 @@ func pick(screen_pos: Vector2, prefer: Array = []) -> Dictionary:
 	var cell := grid.cell_of(Vector2(hit.x, hit.z))
 	if not grid.inside(cell):
 		return miss
+	# the drawn figure counts too, not only the cell under its feet (owner 2026-12-22)
+	if not _army_cells.values().has(cell):
+		var fig := _figure_at(cam, screen_pos, prefer, skip)
+		if fig >= 0:
+			cell = _army_cells[fig]
+		elif not _town_cells.values().has(cell):
+			var town := _town_at(cam, screen_pos)
+			if town >= 0:
+				cell = _town_cells[town]
 	var army := -1
 	for id: int in prefer:
 		if _army_cells.get(id, NO_CELL) == cell:
@@ -527,6 +539,46 @@ func pick(screen_pos: Vector2, prefer: Array = []) -> Dictionary:
 			city = k
 			break
 	return { cell = cell, army = army, city = city }
+
+
+## The army whose drawn figure (PICK_PAD px round it) lies under `screen_pos`, the nearest one, those of `prefer` first; -1.
+func _figure_at(cam: Camera3D, screen_pos: Vector2, prefer: Array, skip: int) -> int:
+	var best := -1
+	var best_d := INF
+	for id: int in _figures:
+		var root := (_figures[id].node as Node3D).get_parent() as Node3D
+		if id == skip or not _army_cells.has(id) or cam.is_position_behind(root.global_position):
+			continue
+		var px := figure_px(id)
+		var foot := cam.unproject_position(root.global_position)
+		var box := Rect2(foot.x - px * 0.5, foot.y - px, px, px).grow(PICK_PAD)
+		if not box.has_point(screen_pos):
+			continue
+		var d := box.get_center().distance_to(screen_pos) - (10000.0 if id in prefer else 0.0)
+		if d < best_d:
+			best_d = d
+			best = id
+	return best
+
+
+## The town whose walls or keep lie under `screen_pos` (from its ground to its banner, TOWN_PICK_R m to each side); -1.
+func _town_at(cam: Camera3D, screen_pos: Vector2) -> int:
+	var best := -1
+	var best_d := INF
+	for k: int in _town_cells:
+		var c := grid.centre(_town_cells[k])
+		var base := Vector3(c.x, ground_height(_town_cells[k]), c.y)
+		if cam.is_position_behind(base):
+			continue
+		var foot := cam.unproject_position(base)
+		var r := maxf(foot.distance_to(cam.unproject_position(base + cam.global_basis.x * TOWN_PICK_R)), PICK_PAD)
+		var top := cam.unproject_position(town_top(k, "")).y
+		var box := Rect2(foot.x - r, top, r * 2.0, maxf(foot.y - top, 0.0) + r * 0.6)
+		var d := foot.distance_to(screen_pos)
+		if box.has_point(screen_pos) and d < best_d:
+			best_d = d
+			best = k
+	return best
 
 
 ## Walks the army's node over the cells' centres at the ground height in `seconds`, then emits `walked(id)`. Ends exactly

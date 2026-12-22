@@ -86,7 +86,7 @@ static func pages(kind := "") -> Array[String]:
 	var k := UiTheme.key_name
 	var t := "THE MAP\n"
 	t += "The campaign is played on a 3D landscape; the camera looks down on it at a tilt. Left click selects: one of your armies, a town (a double click opens your own), or nothing. Right click orders the selected army with one click: on the land or a town it marches there (green up to the end of this turn, red beyond; the march shows when the mouse rests over a place), on a foe army you can see it attacks (your army follows it and fights in the field as soon as it stands beside it). Esc clears the selection. A double click on empty land centres the view. The wheel zooms and a drag on the land pans the view.\n"
-	t += "An army has %s movement points a turn. Every cell it enters costs points: a road %s, plain %s, hills %s, forest %s, marsh %s, a ford %s. A river can be crossed only at a bridge or a ford; the rest of it cannot be crossed. A mark shows where each turn's march ends; an order longer than a turn goes on by itself.\n" % [
+	t += "An army has %s movement points a turn. Every cell it enters costs points: a road %s, plain %s, hills %s, forest %s, marsh %s, a ford %s. A river can be crossed only at a bridge or a ford; the rest of it cannot be crossed. A mark shows where each turn's march ends; an order longer than a turn waits at the start of your next turn: March on goes on with it, Cancel march drops it.\n" % [
 		_cost(CampaignData.ARMY_POINTS),
 		_cost(CampaignData.MAP_TERRAIN.road.cost),
 		_cost(CampaignData.MAP_TERRAIN.plain.cost),
@@ -100,6 +100,7 @@ static func pages(kind := "") -> Array[String]:
 	var map := t
 	t = "THE MAP: FOG AND THE PANEL\n"
 	t += "Fog of war: land you have never seen is dark; land you have seen before is grey, and a town there shows the owner and size it had when you last saw it; land in sight now is clear. Foe armies show only in sight. Hills see farther, forests less.\n"
+	t += "The strip on the left lists your heroes and towns: a click selects and shows one, a double click opens the town. %s and the arrow keys move the camera. Range (%s) shows how far the selected army can go this turn.\n" % ["".join([&"move_up", &"move_left", &"move_down", &"move_right"].map(func(a: StringName) -> String: return k.call(a))), k.call(&"map_range")]
 	t += "Several of your armies on one cell: click it again to step to the next. %s opens the city at the cursor. %s ends the turn (it asks first). %s opens the menu (save, load).\n" % [k.call(&"map_city"), k.call(&"map_end_turn"), k.call(&"pause")]
 	t += "The side panel tells about the place you click: Next step, the ground, then headings Siege, Garrison, Army and Buildings. The top bar shows the turn, gold, income and upkeep (red when they cannot pay it) and Help.\n"
 	t += "After a battle in the open the beaten army, if any troops are left, retreats to its faction's home city (or the first city it holds) and cannot march until the next turn; the winner keeps the ground.\n"

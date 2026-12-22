@@ -3225,10 +3225,33 @@ func _new_round() -> void:
 	_siege_round()
 	for a: Dictionary in state.armies:
 		a.points = army_points(a)
-	_continue_marches()
+	# a person confirms his own standing marches in his turn (march_on; owner 2026-12-22)
+	state.march_queue.assign(
+		state.armies.filter(func(a: Dictionary) -> bool: return not is_human(a.faction)).map(func(a: Dictionary) -> int: return a.id)
+	)
+	_continue_marches(false)
 
 
-## An order longer than one turn goes on by itself: every army with a target (or an attack order) marches on until a
+## Whether army `id` has a march or attack order from before that it has not finished.
+func has_order(id: int) -> bool:
+	var a: Dictionary = state.armies[army_index(id)]
+	return a.target != NO_CELL or a.target_army != -1
+
+
+## The person confirms army `id`'s standing order: it goes on with this turn's points.
+func march_on(id: int) -> void:
+	state.march_queue.assign([id])
+	_continue_marches(false)
+
+
+## Army `id` drops its standing order and stays.
+func cancel_march(id: int) -> void:
+	var a: Dictionary = state.armies[army_index(id)]
+	a.target = NO_CELL
+	a.target_army = -1
+
+
+## A computer army's order longer than one turn goes on by itself (a person's through march_on): every army with a target (or an attack order) marches on until a
 ## battle is pending. An attack order follows its foe while it is in sight, marches to the last cell it was seen on and
 ## clears once out of sight, and clears at once when the foe is gone.
 func _continue_marches(fresh := true) -> void:

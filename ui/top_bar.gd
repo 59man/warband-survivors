@@ -176,7 +176,11 @@ func _speed_button(parent: Control, icon: String, sig: StringName) -> Button:
 	var b := UiTheme.button(parent, "", Vector2(56, 34))
 	var mark := Ink.Symbol.new(icon, InkIcons.BONE, 22.0)
 	b.add_child(mark)
-	mark.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
+	mark.set_anchors_preset(Control.PRESET_CENTER)
+	mark.offset_left = -11.0
+	mark.offset_right = 11.0
+	mark.offset_top = -11.0
+	mark.offset_bottom = 11.0
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(func() -> void: emit_signal(sig))
 	return b

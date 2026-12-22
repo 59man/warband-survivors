@@ -9,7 +9,7 @@ extends RefCounted
 ## drawn in `colour` as the pen (ORDERS).
 
 const KINDS: Array[String] = [
-	"pause", "play", "fast",
+	"pause", "play", "fast", "town",
 	"crown",
 	"sword",
 	"spear",
@@ -458,6 +458,11 @@ static func draw(ci: CanvasItem, rect: Rect2, kind: String, colour := Ink.INK, s
 		"pause": # the clock's buttons (TopBar)
 			for x in [0.34, 0.66]:
 				ln.call([p.call(x, 0.2), p.call(x, 0.8)], colour, W + 2.4)
+		"town": # a wall between two towers
+			var wall := PackedVector2Array()
+			for q: Array in [[0.06, 0.9], [0.06, 0.2], [0.32, 0.2], [0.32, 0.45], [0.68, 0.45], [0.68, 0.2], [0.94, 0.2], [0.94, 0.9], [0.62, 0.9], [0.62, 0.66], [0.38, 0.66], [0.38, 0.9]]:
+				wall.append(p.call(q[0], q[1]))
+			ci.draw_colored_polygon(wall, colour)
 		"play":
 			ci.draw_colored_polygon(PackedVector2Array([p.call(0.26, 0.14), p.call(0.86, 0.5), p.call(0.26, 0.86)]), colour)
 		"fast":

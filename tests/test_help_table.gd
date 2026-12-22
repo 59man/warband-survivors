@@ -3,7 +3,7 @@ extends RefCounted
 ## pages, the menu backdrop, town name bands that never meet, and the deploy hint that goes after the first placement.
 
 const SCREEN := Vector2(1280, 800)
-const NOT_BATTLE := ["map_city", "map_end_turn", "city_panel", "campaign_help", "reroll"] # campaign and menu actions
+const NOT_BATTLE := ["map_city", "map_range", "map_end_turn", "city_panel", "campaign_help", "reroll"] # campaign and menu actions
 
 var tree: SceneTree
 var vp: SubViewport
