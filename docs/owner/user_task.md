@@ -14,6 +14,19 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
+## 42. Play your fix round and the new melee (2026-12-22)
+
+- [ ] Played
+
+Battle: the Auto button on the Captain's card (key J) lets him fight by himself; archers strike by hand when a foe is
+too close to shoot; pause, play and fast are icons; men step out of the ranks to fight when the lines meet. Campaign
+map: an army with an old march order waits for you (March on / Cancel march); the ribbon on the left lists your heroes
+and towns (click selects, double click opens the town); heroes and towns are easier to click; WASD moves the map; the
+Range button (key R) shows how far the hero can go. Say what still feels wrong, and what bothers you most about the
+look of the towns: that is the next part to plan.
+
+**Your comments:**
+
 ## 41. Play the weather (phase 10 Part 3, 2026-12-22)
 
 - [ ] Played

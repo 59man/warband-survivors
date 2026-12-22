@@ -33,7 +33,13 @@ func show_realm(c: Campaign, selected: int) -> void:
 			continue
 		var id: int = a.id
 		var type := String((a.get("champion", { }) as Dictionary).get("type", a.hero))
-		var state := "waits to march on" if c.has_order(id) and a.points > 0.0 else ("%.0f moves" % a.points if a.points > 0.0 else "no moves left")
+		var hurt := int((a.get("champion", { }) as Dictionary).get("wounded", 0))
+		var moves := 0 if hurt > 0 else floori(a.points) # as the hero card counts them
+		var state := "%d moves" % moves if moves > 0 else "no moves left"
+		if hurt > 0:
+			state = "wounded %d" % hurt
+		elif c.has_order(id) and a.points > 0.0:
+			state = "waits to march on"
 		var b := _row("Army%d" % id, UnitCard.portrait_of(type), "banner", c.army_name(id), state, id == selected)
 		b.pressed.connect(func() -> void: army_picked.emit(id))
 	for i in c.state.cities.size():

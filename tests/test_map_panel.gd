@@ -170,14 +170,18 @@ func test_nothing_outside_the_screen() -> void:
 	var m := _map(c)
 	var end := m.find_child("EndTurn", true, false) as Control
 	var panel := m.find_child("ArmyPanel", true, false) as Control
+	var ribbon := m.find_child("Ribbon", true, false) as Control
 	for node in [HOME, RUIN, VELLMOOR, TOWN, 12, 5]:
 		await _focus(m, node)
 		var box := panel.get_global_rect()
+		var side := ribbon.get_global_rect()
 		T.ok(SCREEN.encloses(end.get_global_rect()), "node %d: End turn on screen" % node)
 		T.ok(SCREEN.encloses(box), "node %d: army panel on screen: %s" % [node, box])
 		for w in _widgets(m):
 			var r := w.get_global_rect()
-			if _in_scroll(w): # the list scrolls: only its width is held
+			if ribbon.is_ancestor_of(w):
+				T.ok(r.position.x >= side.position.x and r.end.x <= side.end.x and SCREEN.encloses(side), "node %d: '%s' inside the ribbon's width: %s" % [node, w.get("text"), r])
+			elif _in_scroll(w): # the list scrolls: only its width is held
 				T.ok(r.position.x >= box.position.x and r.end.x <= box.end.x, "node %d: '%s' inside the panel's width: %s" % [node, w.get("text"), r])
 			else:
 				T.ok(SCREEN.encloses(r), "node %d: '%s' on screen: %s" % [node, w.get("text"), r])

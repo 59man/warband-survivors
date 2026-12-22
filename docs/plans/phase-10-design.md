@@ -62,6 +62,12 @@ Today: rigid models in a MultiMesh; walk is a bob, a hit a lunge, death a tip an
 Hills, forests and marshes in irregular shapes (not circles), better tree, rock and marsh assets, ground detail,
 better light and shadows. The sim's terrain areas follow the same shapes.
 
+## 4b. Town design and looks (owner, 2026-12-22)
+
+A part of its own: towns look better and more like towns, on the battlefield (sieges), on the campaign map and on the
+town screen, each faction in its own style. Ask the owner what bothers him most before its plan. Order: after terrain and
+lighting, since the towns stand on that ground.
+
 ## 5. Unit models
 
 More detail and wear; the archer quiver on the back (and the Hunter's checked). Portraits remade after.
