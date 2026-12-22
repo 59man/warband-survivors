@@ -2,7 +2,9 @@ extends RefCounted
 ## Phase 10 Part 2 Task 1: every unit model carries part tags for the shader's clips. UV0 = (part id, 0), UV1 = (pivot
 ## height, pivot depth) in Godot axes; ids are BODY 0, LEG_L 1, LEG_R 2, ARM_L 3, ARM_R 4, mount legs 5 to 8, mount neck 9,
 ## engine arm 10, wheel 11 (tools/blender/units.py). Same mesh as before the tags: tests/unit_part_baseline.json holds the
-## vertex count of every _ss.glb (variants too) taken before they were added.
+## vertex count of every _ss.glb (variants too) taken before they were added. UV0.y is 0, or for a flame vertex 1 + the height
+## of the flame's base (the shader flickers and lights it, view/unit_anim.gdshaderinc). Owner 2026-12-22: "the unit moves but its
+## weapon stays on the same spot": a weapon or shield must be tagged with its arm, never BODY (test_weapons_move_with_the_arms).
 
 const BASELINE := "res://tests/unit_part_baseline.json"
 const MAN := [1, 2, 3, 4]
@@ -25,6 +27,26 @@ const EXACT := {
 	# the rock thrower is a giant whose right arm is the engine arm (the boulder in its hand)
 	"rock_thrower": [1, 2, 3, 10],
 }
+## Troops allowed BODY vertices far from the torso (more than WEAPON_REACH in front of it or above WEAPON_UP), with the reason.
+## Every other foot troop, hero and mage must have its weapon, shield, staff and banner on an arm part.
+const WEAPON_REACH := 0.62
+const WEAPON_UP := 2.6
+const FAR_BODY := {
+	"hero": "the banner on the Captain's back, a standard carried on the body, 4.3 m up",
+	"bramblehide": "its horns and briars grow from the body, they are not carried",
+	"gorehorn": "a bull-man's horns are part of the head",
+	"horn_caller": "the war horn at the mouth is blown, not swung",
+	"fiend_caller": "the ring of ash chains round its feet lies on the ground",
+	"horror_binder": "the chains and the binding ring lie on the ground round it",
+	"bound_horror": "a monster: horns, tentacles and bound chains are its body",
+	"ash_fiend": "a demon: horns and claws are its body",
+	"swarm": "a ghoul's jaw and claws are its body",
+	"shooter": "the Hexer's hood front and bone charm hang on the head and chest",
+	"brute": "a tusked brute's tusks and horns are its head",
+	"colossus": "the giant is 2.4 times a man's size: its body passes both limits, the club is tagged (spiked_club is @held)",
+	"brood_chief": "a centaur-bodied chief: the horse half's head and horns are body, the glaive is tagged (bone_spear is @held)",
+}
+const NOT_CHECKED_CLASSES := ["cav", "siege"]  # mounts and engines: the horse's head and the engine's frame are body
 const HORSES := ["squire", "rider", "outrider", "knight", "barrow_rider", "doom_rider"]  # man on a horse: man parts + 5 to 9
 
 
@@ -44,18 +66,29 @@ func _parts_of(path: String) -> Dictionary:
 	var n: int = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 	var box := mi.mesh.get_aabb().grow(0.01)
 	var ids := {}
+	var far := 0
+	var flames := 0
+	var flame_ok := true
+	var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var pivots_ok := true
 	var integral := uv.size() > 0
 	for i in uv.size():
 		var id := int(round(uv[i].x))
 		ids[id] = true
-		if absf(uv[i].x - id) > 0.001 or absf(uv[i].y) > 0.001:
+		if absf(uv[i].x - id) > 0.001 or (absf(uv[i].y) > 0.001 and uv[i].y < 1.0):
 			integral = false
+		if uv[i].y >= 1.0:
+			flames += 1
+			var base := uv[i].y - 1.0 # the flame's base height: inside the model's box, below its top
+			if base < box.position.y or base > box.end.y:
+				flame_ok = false
+		if id == 0 and (verts[i].z > WEAPON_REACH or verts[i].y > WEAPON_UP):
+			far += 1
 		if id != 0 and uv2.size() > i:
 			if uv2[i].x < box.position.y or uv2[i].x > box.end.y or uv2[i].y < box.position.z or uv2[i].y > box.end.z:
 				pivots_ok = false
 	root.free()
-	return {"count": n, "ids": ids, "uv_ok": uv.size() == n, "uv2_ok": uv2.size() == n, "integral": integral, "pivots_ok": pivots_ok}
+	return {"count": n, "ids": ids, "uv_ok": uv.size() == n, "uv2_ok": uv2.size() == n, "integral": integral, "pivots_ok": pivots_ok, "far": far, "flames": flames, "flame_ok": flame_ok}
 
 
 ## The part ids a unit's model must have: the class default unless EXACT names it.
@@ -98,3 +131,35 @@ func test_vertex_counts_and_tags_of_every_model_and_variant():
 		T.ok(r.pivots_ok, "%s pivots lie inside the model's box" % name)
 		for id: int in r.ids:
 			T.ok(id >= 0 and id <= 11, "%s part id %d is 0..11" % [name, id])
+
+
+func test_weapons_move_with_the_arms():
+	for key: String in GameData.UNITS:
+		var u: Dictionary = GameData.UNITS[key]
+		if u.get("structure", false) or NOT_CHECKED_CLASSES.has(u.get("cls", "")):
+			continue
+		var r := _parts_of("res://assets/models/%s_ss.glb" % GameData.model_of(key))
+		if FAR_BODY.has(key):
+			continue
+		T.eq(r.far, 0, "%s has no weapon, shield or staff left on the body (BODY vertices beyond %.2f m forward or %.1f m up)" % [key, WEAPON_REACH, WEAPON_UP])
+	# the exception list names real models, with a reason
+	for key: String in FAR_BODY:
+		T.ok(GameData.UNITS.has(key) and FAR_BODY[key] != "", "%s is a unit and its exception has a reason" % key)
+
+
+## Models with a flame, one entry per model (the pyres of the Cult, the corpse candles of the Dead): their flame vertices carry
+## UV0.y = 1 + base height and every other model carries none.
+const FLAMES := ["corpse_candle", "pyre_warden", "pyre_priest", "ember_mother", "ash_prophet", "zealot", "ash_fiend", "martyr_ram"]
+
+
+func test_flames_are_tagged_and_nothing_else_is():
+	for key: String in GameData.UNITS:
+		var u: Dictionary = GameData.UNITS[key]
+		if u.get("structure", false):
+			continue
+		var r := _parts_of("res://assets/models/%s_ss.glb" % GameData.model_of(key))
+		if FLAMES.has(key):
+			T.ok(r.flames > 20, "%s has flame vertices (%d)" % [key, r.flames])
+			T.ok(r.flame_ok, "%s flame bases lie inside the model" % key)
+		else:
+			T.eq(r.flames, 0, "%s has no flame vertices" % key)
