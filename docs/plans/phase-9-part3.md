@@ -38,6 +38,17 @@ a portrait and a personal story moment. No new branches in code.
 - [ ] The computer factions hire them from the same offer.
 - [ ] Balance check: with equal armies no new hero wins more than 60 % against the older ones of his faction.
 
+## Task 4: cheaper melee
+
+- [ ] Profile the step of a big melee (field preset, 1000 men), cut the largest cost, results unchanged (same state hash).
+
+## Task 5: three playtester agents (owner, 2026-12-22)
+
+After tasks 1 to 4 are on `main`: three agents play the real game on virtual displays and write notes with issues and
+improvements, each with a screenshot or a seed that shows it. One plays the campaign, one battles and sieges, one plays as
+a newcomer who knows only what the game tells him. They change no code. Claude merges the notes into one ranked list in
+`docs/plans/playtest-2026-12.md`, fixes clear bugs and leaves matters of taste to the owner.
+
 ## Order
 
-1, 2, 3; one full self-check on the merged branch, then `main`.
+1, 2, 3, 4; one full self-check on the merged branch, then `main`; then 5.
