@@ -203,10 +203,6 @@ const CAMP_XP_PER_MEN := 1.0 # experience a camp's loot gives per guard
 const LOOT_SHARE := 0.25 # the winner gets this share of the gold value of the loser's losses
 const AUTO_RESOLVE_ODDS := 3.0 # only the scripted campaign bot (tests/scripted_campaign.gd) calculates at this ratio of squared (Lanchester) strengths or better (3 is about 1.7 x the troops); the panel offers Auto-resolve always
 const AUTO_JITTER := 0.2 # a calculated battle's strength varies by up to this share
-const AUTO_GATE_WEIGHT := 2.0 # in a calculated siege, each gate hit point counts this much among the defender's hit points
-const AUTO_TOWER_WEIGHT := 4.0 # ... and each tower this many times its own damage per second among its damage
-const AUTO_WALL_WEIGHT := 0.15 # a walled defender's troop hit points count (1 + this x wall_factor) times
-const LADDER_WALL_SHARE := 0.3 # wall_factor = 1 - this x ladders / ladder spots: every ladder up takes that share of the wall's worth
 # Phase 4 Task 3 (bows 50 to 90 m, half the fire rate): re-fitted on the 12 shards re-fought: siege rng 6 -> 48, wall 1.5 -> 0.15,
 # tower 25 -> 17, gate 0.25 -> 0.1; field rng 6 -> 12, loss 1.0 -> 0.8, rout keep 0.25 -> 0.15. See docs/plans/phase-4-notes.md Task 3.
 # Phase B: the gate, tower and wall weights were re-fitted on 80 setups (the 56 below plus 24 sieges with ladders and a hungry
@@ -224,12 +220,18 @@ const LADDER_WALL_SHARE := 0.3 # wall_factor = 1 - this x ladders / ladder spots
 # its dmg / attack_time times `siege`; an engine counts nothing (each ram lowers the counted gate instead, AUTO_RAM_GATE). Fitted on
 # 8 roster setups (tests/auto_resolve_fit.gd -- --roster): siege mage 3 (the Corpse-Candles' siege loss), field mage 1 (flat from
 # 0 to 1), siege 1 both (sappers as infantry: no setup moves with it), AUTO_RAM_GATE 0.25 (no value flips a setup; rams point that way).
+# Phase 9 Part 3 Task 1: the way in counts for itself (AutoResolve._approach) instead of as hit points and wall factors, fitted on the
+# sieges re-fought on 2026-12-22 (docs/decisions.md "Calculated sieges", tests/auto_resolve_fit.gd -- --siege).
+const AUTO_SIEGE := {
+	shots = 0.262, # the share of the garrison's and towers' damage per second that lands on men under the walls
+	tower = 8.0, # a tower counts this many times its own damage per second
+	men = 0.1, # the share of the attackers' blows that goes into the gate
+	ram = 180.0, # gate hit points an engine takes a second, its walk to the gate included (one ram: a level 1 gate in 150 to 210 s)
+	climb = 20.0, # seconds until men are over the wall with a ladder on every spot; half the ladders, twice as long
+	time_max = 900.0, # a siege battle's limit in seconds
+}
 const AUTO_CLASS_DPS := { "inf": 1.0, "rng": 4.0, "cav": 0.5, "mage": 3.0, "siege": 1.0 } # a troop's damage per second counts this much by class
-const AUTO_RAM_GATE := 0.25 # in a calculated siege each of the attacker's rams (engines that break walls) takes this share of the gate's counted hit points ...
-const AUTO_RAM_GATE_MAX := 0.75 # ... and all of them together at most this share
-const AUTO_LADDER_GATE := 0.8 # ... and a ladder on every ladder spot this share of what the rams leave (who climbs over needs no gate)
 const AUTO_MANGONEL_TOWER := 0.5 # in a calculated siege each of the attacker's mangonels (engines that shoot) takes this share of the towers' counted damage (all of it at most); fitted in phase 7 Task 14 (tests/auto_resolve_check.gd AUTO_MANGONEL_FIT: 0, 0.125 ... 0.5, the lowest loss_err)
-const AUTO_MANGONEL_WALL := 0.5 # ... and this share of the wall's worth (its breaches, phase 7 Task 14b; all of it at most); fitted against tests/auto_resolve_check.gd AUTO_MANGONEL_WALL_FIT: 0 -> 0.158, 0.25 -> 0.156, 0.5 and 1 -> 0.155 (all 4/4)
 # A field battle (no city attacked) has its own numbers (docs/decisions.md "Auto-resolve (phase A)" Task 15 and "Auto-resolve (phase 3)"):
 # the arena is twice as long and wide, and since phase 3 troops rout (morale), so they were re-fitted to 80 fought setups on the
 # campaign's field (a river ground gets its river, the defender holds). Sieges keep the numbers above.

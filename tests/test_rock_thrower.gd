@@ -141,7 +141,7 @@ func test_colossus_breaks_the_gate() -> void:
 	T.ok(s.time >= 150.0 and s.time <= 215.0, "in %.1f s (about the ram's 150 to 210)" % s.time)
 
 
-## Review Focus 5: auto-resolve counts the rock thrower like the Mangonel for walls (AUTO_MANGONEL_WALL), never as a ram.
+## Review Focus 5: auto-resolve counts the rock thrower like the Mangonel (it breaks a way in and the towers), never twice as a ram.
 func test_auto_resolve_counts_the_rock_thrower() -> void:
 	T.eq(AutoResolve._mangonels({ rock_thrower = 1 }), 1, "counts as a shooter (Mangonel) for the wall")
 	T.eq(AutoResolve._rams({ rock_thrower = 1 }), 0, "not as a ram for the gate")
@@ -149,7 +149,7 @@ func test_auto_resolve_counts_the_rock_thrower() -> void:
 	var st := BattleSetup.new()
 	st.sides = [
 		{ faction = "beasts", controller = "ai", hero = "", units = { brute = 100 }, at = Vector2.ZERO },
-		{ faction = "humans", controller = "ai", hero = "", units = { spearman = 100 }, at = Vector2.ZERO },
+		{ faction = "humans", controller = "ai", hero = "", units = { archer = 100 }, at = Vector2.ZERO },
 	]
 	st.add_city(CityLayouts.TOWN, 1, 1, CampaignData.BUILDINGS.wall.gate_hp[1], 0)
 	var base := AutoResolve.side_strength(st, 1)

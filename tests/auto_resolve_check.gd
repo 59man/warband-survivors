@@ -99,13 +99,9 @@ const ROSTER_MIXES := [
 	},
 ]
 # Phase 7 Task 14 (Ruling 13): 4 mangonel setups (matchups 88 to 91), `AUTO_MANGONEL agree=N/4 loss_err=X`: the main Humans mix
-# attacks a Dead town of 300 with four towers at 1 and 1.5 x, each without and with two Mangonels (which the sizing ignores);
-# `AUTO_MANGONEL_FIT` lines score other AUTO_MANGONEL_TOWER values on them (AutoResolve's `tune`).
+# attacks a Dead town of 300 with four towers at 1 and 1.5 x, each without and with two Mangonels (which the sizing ignores).
 const MANGONEL_TOWERS := 4
 const MANGONEL_EXTRA := { "mangonel": 2 }
-const MANGONEL_FIT := [0.0, 0.125, 0.25, 0.375, 0.5]
-## Task 14b: `AUTO_MANGONEL_WALL_FIT` lines score AUTO_MANGONEL_WALL values on the same set (the mangonels breach the wall).
-const MANGONEL_WALL_FIT := [0.0, 0.125, 0.25, 0.5, 1.0]
 const HELD_OUT_SIZES := [300]
 const HELD_OUT_RATIOS := [1.0, 2.0]
 const CAP := 20.0 * 60.0 * 60.0 # sim seconds
@@ -349,8 +345,6 @@ func _report() -> void:
 	var agree := [0, 0, 0, 0, 0] # fitted, held out, siege variants, roster (phase 7), mangonel (Task 14)
 	var err := [0.0, 0.0, 0.0, 0.0, 0.0]
 	var n := [0, 0, 0, 0, 0]
-	var fit := { } # AUTO_MANGONEL_TOWER candidate -> [agreements, summed winner loss error] over the mangonel set
-	var fit_wall := { } # the same for AUTO_MANGONEL_WALL
 	var loser := { err = 0.0, fought = 0.0, calc = 0.0, n = 0 } # the beaten side of the field battles (Task 11)
 	for m in all.size():
 		if not fought.has(str(m)):
@@ -372,29 +366,6 @@ func _report() -> void:
 		var g: int = 4 if all[m].get("mangonel_set", false) else (3 if all[m].get("roster", false) else (
 			2 if all[m].get("siege_set", false) else (1 if all[m].held_out else 0)
 		))
-		if g == 4:
-			for w: float in MANGONEL_FIT:
-				var cw2: Array[Dictionary] = []
-				for s: int in SEEDS:
-					var rng2 := RandomNumberGenerator.new()
-					rng2.seed = s
-					var st2 := setup(all[m], s)
-					cw2.append(_summary(st2, AutoResolve.resolve(st2, rng2, { mangonel_tower = w })))
-				var r: Array = fit.get(w, [0, 0.0])
-				r[0] += 1 if (fw * 2 > SEEDS.size()) == (_att_wins(cw2) * 2 > SEEDS.size()) else 0
-				r[1] += absf(fl - _winner_loss(cw2))
-				fit[w] = r
-			for w: float in MANGONEL_WALL_FIT:
-				var cw3: Array[Dictionary] = []
-				for s: int in SEEDS:
-					var rng3 := RandomNumberGenerator.new()
-					rng3.seed = s
-					var st3 := setup(all[m], s)
-					cw3.append(_summary(st3, AutoResolve.resolve(st3, rng3, { mangonel_wall = w })))
-				var r: Array = fit_wall.get(w, [0, 0.0])
-				r[0] += 1 if (fw * 2 > SEEDS.size()) == (_att_wins(cw3) * 2 > SEEDS.size()) else 0
-				r[1] += absf(fl - _winner_loss(cw3))
-				fit_wall[w] = r
 		agree[g] += 1 if ok else 0
 		err[g] += absf(fl - cl)
 		n[g] += 1
@@ -427,13 +398,6 @@ func _report() -> void:
 	print("AUTO_SIEGE agree=%d/%d loss_err=%.3f" % [agree[2], n[2], err[2] / n[2]])
 	print("AUTO_ROSTER agree=%d/%d loss_err=%.3f" % [agree[3], n[3], err[3] / n[3]])
 	print("AUTO_MANGONEL agree=%d/%d loss_err=%.3f" % [agree[4], n[4], err[4] / n[4]])
-	for w: float in MANGONEL_FIT:
-		print("AUTO_MANGONEL_FIT mangonel_tower=%.3f agree=%d/%d loss_err=%.3f" % [w, fit[w][0], n[4], fit[w][1] / n[4]])
-	for w: float in MANGONEL_WALL_FIT:
-		print(
-			"AUTO_MANGONEL_WALL_FIT mangonel_wall=%.3f agree=%d/%d loss_err=%.3f"
-			% [w, fit_wall[w][0], n[4], fit_wall[w][1] / n[4]]
-		)
 	print(
 		"AUTO_LOSER loser_err=%.3f fought_loss=%.3f calc_loss=%.3f n=%d"
 		% [loser.err / loser.n, loser.fought / loser.n, loser.calc / loser.n, loser.n]

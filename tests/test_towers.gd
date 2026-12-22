@@ -131,16 +131,24 @@ func test_campaign_siege_gets_the_built_towers() -> void:
 	T.eq(c.battle_setup(1.0).towers.size(), 0, "none built, none in the battle")
 
 
+## _setup with `men` recruits attacking (one man alone is lost under any number of towers).
+func _against(men: int, towers: int) -> BattleSetup:
+	var st := _setup(towers)
+	st.sides[0].units = { recruit = men }
+	st.sides[1].units = { swarm = 50 } # towers alone hold no town
+	return st
+
+
 func test_auto_resolve_counts_towers() -> void:
-	var base := AutoResolve.side_strength(_setup(0), 1)
-	T.ok(AutoResolve.side_strength(_setup(2), 1) > base, "two towers add strength")
+	var base := AutoResolve.side_strength(_against(200, 0), 1)
+	T.ok(AutoResolve.side_strength(_against(200, 2), 1) > base, "two towers add strength")
 	T.ok(
-		AutoResolve.side_strength(_setup(4), 1) > AutoResolve.side_strength(_setup(2), 1),
+		AutoResolve.side_strength(_against(200, 4), 1) > AutoResolve.side_strength(_against(200, 2), 1),
 		"four add more",
 	)
 	T.near(
-		AutoResolve.side_strength(_setup(2), 0),
-		AutoResolve.side_strength(_setup(0), 0),
+		AutoResolve.side_strength(_against(200, 2), 0),
+		AutoResolve.side_strength(_against(200, 0), 0),
 		0.001,
 		"the attacker gets none",
 	)
@@ -357,15 +365,15 @@ func test_a_broken_tower_is_drawn_without_its_crown() -> void:
 
 
 func test_mangonels_lower_the_counted_tower_damage() -> void:
-	var st := _setup(2)
+	var st := _against(200, 2)
 	var base := AutoResolve.side_strength(st, 1)
-	st.sides[0].units = { recruit = 1, mangonel = 1 }
+	st.sides[0].units = { recruit = 200, mangonel = 1 }
 	var one := AutoResolve.side_strength(st, 1)
-	st.sides[0].units = { recruit = 1, mangonel = 8 }
+	st.sides[0].units = { recruit = 200, mangonel = 8 }
 	var many := AutoResolve.side_strength(st, 1)
 	T.ok(one < base, "one mangonel lowers the defender's strength")
 	T.ok(many < one, "more lower it more")
-	T.ok(many >= AutoResolve.side_strength(_setup(0), 1), "never below no towers at all")
+	T.ok(many >= AutoResolve.side_strength(_against(200, 0), 1), "never below no towers at all")
 
 
 class StubRenderer extends Node3D:
