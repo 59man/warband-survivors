@@ -863,7 +863,7 @@ static func help_tables() -> Array[Dictionary]:
 				["Charge", h.call(&"charge"), [&"charge"]],
 				["Halt where they stand", h.call(&"halt"), [&"halt"]],
 			],
-			note = "The iron plates above the group cards give the same orders (the Hold plate holds at the screen centre).\nAn order moves whole regiments. Hold: they walk there in ranks and wheel to face the nearest foe; a long line wheels slower.\nFollow: march in formation around the Captain (no Captain: stand still).\nCharge: run in ranks at the nearest foe regiment and fight it; only the front rank strikes (spears also the second).",
+			note = "The iron plates above the group cards give the same orders (the Hold plate holds at the screen centre).\nAn order moves whole regiments. Hold: they walk there in ranks and wheel to face the nearest foe; a long line wheels slower.\nFollow: march in formation around the Captain (no Captain: stand still).\nCharge: run in ranks at the nearest foe regiment; where they meet, the front breaks into melee.",
 		},
 		{ title = "Formations", rows = shapes, note = shape_note },
 		{ title = "The Captain and the pause", rows = captain, note = cry },
@@ -1029,8 +1029,10 @@ static func _regiments_help() -> String:
 	t += "saved control group (Ctrl + number) shows its number as a badge on its card; press its number for the whole group.\n"
 	t += "Regiments that do not fit on the field yet wait in the last strip and march in from your back edge, one a second,\n"
 	t += "as men fall; in deployment drag a waiting card to change the order.\n"
-	t += "RANKS: a regiment stands in ranks. Only its front rank strikes (spears the second rank too), the rest wait their turn and step\n"
-	t += "up as the front falls. A hit is front, flank or rear by the regiment's facing: the front is the way it faces, so take the foe on\n"
+	t += "RANKS: a regiment marches in ranks and stops where it meets a foe regiment. Then the men with a foe within %d m of their\n" % roundi(GameData.MELEE_ENGAGE_R)
+	t += "place break ranks and fight man to man, the rest wait and come up as the front falls; when no foe is near they form up again.\n"
+	t += "A shield wall, square, ring or wedge keeps its ranks (only its front strikes, spears the second rank too).\n"
+	t += "A hit is front, flank or rear by the regiment's facing: the front is the way it faces, so take the foe on\n"
 	t += "the flank (x%.2f) or from behind (x%.1f) with a second regiment while the first holds it.\n" % [GameData.FLANK_DMG, GameData.REAR_DMG]
 	t += "CHARGE: a Charge orders the regiment in ranks at the nearest foe regiment. The first blow gets the charge bonus only after a\n"
 	t += "run of %d m and in proportion to the speed it hits at: a regiment that has to walk, or is stopped, strikes as if standing.\n" % roundi(GameData.CHARGE_RUN)

@@ -2182,12 +2182,14 @@ const SHAPES := {
 		ranged_in = 0.5,
 		charge_taken = 0.5,
 		front_only = true,
+		holds_ranks = true, # its men fight from their slots, they do not break out into melee (BattleSim._rank_target)
 	},
 	"loose": { name = "Loose", file = 3.0, row = 2.4, ranged_in = 0.6, dmg_out = 0.8 },
 	"square": {
 		name = "Hollow square",
 		classes = ["inf", "rng"],
 		figure = "square",
+		holds_ranks = true,
 		file = FORMATION_FILE,
 		row = FORMATION_ROW,
 		speed = 0.4,
@@ -2199,6 +2201,7 @@ const SHAPES := {
 		name = "Ring",
 		classes = ["inf", "rng"],
 		figure = "ring",
+		holds_ranks = true,
 		file = FORMATION_FILE,
 		row = FORMATION_ROW,
 		speed = 0.5,
@@ -2209,6 +2212,7 @@ const SHAPES := {
 		name = "Wedge",
 		classes = ["inf", "cav"],
 		figure = "wedge",
+		holds_ranks = true,
 		file = FORMATION_FILE,
 		row = FORMATION_ROW,
 		speed = 1.0,
@@ -2223,6 +2227,7 @@ const FLANK_STEP := 1.6 # spacing of flank units
 const FLANK_FILES := 3 # flank units stand this many files deep before starting a new rank
 const FORMATION_TURN := 0.8 # share of the way the follow formation turns to the threat per 0.2 s
 const SLOT_TOLERANCE := 0.3 # a unit this close to its slot is there
+const MELEE_ENGAGE_R := 3.5 # m: a melee man of a line or loose regiment leaves his slot to fight a foe this near it (Total War style, owner 2026-12-22)
 const HOLD_ENGAGE := 8.0 # in formation a unit fights enemies within max(reach, this) of its slot
 const HOLD_MARGIN := 9.0 # a hold point is kept this far inside the arena edge (half a full rank)
 ## Timed effects (phase 7 Ruling 11). A unit carries its live effects, one entry per kind; applying one again refreshes its time, different kinds multiply (armour adds).
