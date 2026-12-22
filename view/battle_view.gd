@@ -136,6 +136,7 @@ var _ring_fill_tris := 0 # triangles of the zone fans in the ring mesh
 var _colours: Array[Color] = []
 var _last_sim_time := -1.0
 var missiles: Missiles ## the shots in flight (phase 10 Part 1)
+var _held_deaths := { } # id of a unit a missile in flight kills -> true; it falls when that missile lands (flush_deaths)
 var _rock_pool: Array[CPUParticles3D] = [] # finished dust bursts, reused
 var _puff_pool: Array[CPUParticles3D] = [] # finished arrow-landing puffs, reused
 var _rock_mesh: SphereMesh # the stone of a rock event's dust burst, made once and reused (phase 8 Part 3)
@@ -172,6 +173,7 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 		missiles.ground = ground_height_at
 		missiles.landed.connect(_on_missile_landed)
 		add_child(missiles)
+	renderer.set(&"held", _held_deaths) # the renderer lets these units stand though the sim has them dead
 	renderer.set(&"ground_height", ground_height_at) # a stand-in renderer without the property ignores it
 	renderer.set(&"top_height", wall_top_height_at)
 	for f in sim.terrain:
@@ -250,6 +252,10 @@ func land_height_at(p: Vector2) -> float:
 func sync(blend: float, dt: float, step_events: Variant = null) -> void:
 	var new_step := _sim.time != _last_sim_time
 	_last_sim_time = _sim.time
+	var evs: Array = []
+	if step_events != null or new_step:
+		evs = _sim.events if step_events == null else step_events
+		_launch_shots(evs) # before the renderer syncs: a unit a missile kills is held standing
 	renderer.sync(_sim.units, blend, dt, _sim.time) # first, so units of this step have their slots when events arrive
 	_follow_banners(dt)
 	_grow_spell_rings(dt)
@@ -269,11 +275,11 @@ func sync(blend: float, dt: float, step_events: Variant = null) -> void:
 		else:
 			city.set_gate_open(_sim.gate_open())
 	if step_events != null or new_step:
-		for e: Dictionary in (_sim.events if step_events == null else step_events):
+		for e: Dictionary in evs:
+			if e.kind == "death" and _held_deaths.has(e.id):
+				continue # falls when its missile lands
 			renderer.play(e)
-			if e.kind == "hit" and e.ranged:
-				_show_shot(_sim.units[e.attacker], _sim.units[e.target])
-			elif e.kind == "spell":
+			if e.kind == "spell":
 				_show_spell(e)
 			elif e.kind == "raise":
 				_show_raise(e) # phase 8 Part 2: a short rising ring where the fallen came back
@@ -887,17 +893,40 @@ func shot_height(u: SimUnit) -> float:
 	return GameData.UNITS[u.key].get("top", ground_height_at(u.pos) + SHOT_HEIGHT)
 
 
-## A ranged `hit` event: a missile of the shooter's kind flies from its shot height to the target. Only troops with a
-## `missile` field shoot one (a hero's melee hit says ranged too, through its long reach).
-func _show_shot(from: SimUnit, to: SimUnit) -> void:
+## The ranged `hit` events of one frame's events: each flies a missile (a hero's melee hit says ranged too, through its
+## long reach: only troops with a `missile` field shoot one). A unit that dies in the same list from a missile that
+## flies is held in `_held_deaths`: it stands till the missile lands (a shot never drawn holds nothing).
+func _launch_shots(evs: Array) -> void:
+	var shot := { } # id of a target a missile flies at
+	for e: Dictionary in evs:
+		if e.kind == "hit" and e.ranged:
+			if _show_shot(_sim.units[e.attacker], _sim.units[e.target]):
+				shot[e.target] = true
+		elif e.kind == "death" and shot.has(e.id):
+			_held_deaths[e.id] = true
+
+
+## Sends one missile of the shooter's kind from its shot height to the target; false when none flies.
+func _show_shot(from: SimUnit, to: SimUnit) -> bool:
 	var kind: String = GameData.UNITS[from.key].get("missile", "")
 	if kind.is_empty() or from.pos.distance_to(to.pos) < 0.01:
-		return
+		return false
+	var flying := missiles.in_flight()
 	missiles.launch(kind, Vector3(from.pos.x, shot_height(from), from.pos.y), Vector3(to.pos.x, ground_height_at(to.pos) + SHOT_HEIGHT, to.pos.y), to.id)
+	return missiles.in_flight() > flying # not when MAX_FLYING is reached
 
 
 func _on_missile_landed(info: Dictionary) -> void:
 	_dust(Vector2(info.at.x, info.at.z), _puff_pool, PUFF_AMOUNT, 1.2, 0.35) # the shot lands
+	if _held_deaths.erase(info.target_id): # the first missile to land on a held unit lets it fall
+		renderer.play({ kind = "death", id = info.target_id })
+
+
+## Lets every held unit fall now (the battle ends, or a missile was lost): none stays standing for good.
+func flush_deaths() -> void:
+	for id: int in _held_deaths.keys():
+		renderer.play({ kind = "death", id = id })
+	_held_deaths.clear()
 
 
 # --- ground, light, sky, fog ---------------------------------------------------------------------------------------

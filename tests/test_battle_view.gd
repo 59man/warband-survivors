@@ -8,6 +8,7 @@ const STEP := 1.0 / 30.0
 class StubRenderer extends Node3D:
 	var syncs := 0
 	var plays := 0
+	var deaths: Array[int] = [] # ids of the death events it was given
 
 
 	func setup(_colours: Array[Color]) -> void:
@@ -18,8 +19,10 @@ class StubRenderer extends Node3D:
 		syncs += 1
 
 
-	func play(_event: Dictionary) -> void:
+	func play(event: Dictionary) -> void:
 		plays += 1
+		if event.kind == "death":
+			deaths.append(event.id)
 
 
 var tree: SceneTree
@@ -121,6 +124,126 @@ func test_ranged_hit_launches_a_missile_that_lands_and_is_reused():
 	sim.time = 3.0
 	view.sync(1.0, 0.016) # same events list again, but a new step
 	T.eq(miss.in_flight(), 1, "a missile again")
+
+
+func _foe_of(sh: SimUnit) -> SimUnit:
+	return sim.units[0] if sim.units[0] != sh else sim.units[1] # the preset starts with one side's units only
+
+
+func _shot_events(sh: SimUnit, foe: SimUnit) -> Array[Dictionary]:
+	return events([
+		{ kind = "hit", attacker = sh.id, target = foe.id, ranged = true, charged = false },
+		{ kind = "death", id = foe.id },
+	])
+
+
+## Phase 10 Part 1 Task 2: a unit a missile kills stands (the renderer is held off) until the missile lands.
+func test_a_missiles_target_falls_when_it_lands():
+	var sh := _shooter()
+	var foe := _foe_of(sh)
+	sim.time = 1.0
+	sim.events = _shot_events(sh, foe)
+	view.sync(1.0, 0.016)
+	T.eq(stub.deaths.size(), 0, "no fall while the missile flies")
+	T.ok(view._held_deaths.has(foe.id), "the death is held")
+	view.sync(1.0, 0.016)
+	T.eq(stub.deaths.size(), 0, "still flying, still standing")
+	view.sync(1.0, 5.0)
+	T.eq(stub.deaths, [foe.id] as Array[int], "it falls once the missile landed")
+	T.ok(view._held_deaths.is_empty(), "nothing held any more")
+	view.sync(1.0, 5.0)
+	T.eq(stub.deaths.size(), 1, "never twice")
+
+
+func test_a_melee_kill_falls_at_once():
+	var sh := _shooter()
+	var foe := _foe_of(sh)
+	sim.time = 1.0
+	sim.events = events([
+		{ kind = "hit", attacker = sh.id, target = foe.id, ranged = false, charged = false },
+		{ kind = "death", id = foe.id },
+	])
+	view.sync(1.0, 0.016)
+	T.eq(stub.deaths, [foe.id] as Array[int], "played at once")
+	T.ok(view._held_deaths.is_empty(), "nothing held")
+
+
+func test_each_step_of_a_frame_holds_its_own_death():
+	var sh := _shooter()
+	var foes: Array[SimUnit] = []
+	for u in sim.units:
+		if u != sh and foes.size() < 2:
+			foes.append(u)
+	sim.time = 1.0
+	var both := _shot_events(sh, foes[0])
+	both.append_array(_shot_events(sh, foes[1]))
+	view.sync(1.0, 0.016, both)
+	T.eq(stub.deaths.size(), 0, "both held")
+	T.eq(view.missiles.in_flight(), 2, "two missiles fly")
+	view.sync(1.0, 5.0)
+	T.eq(stub.deaths.size(), 2, "both fall after their flights")
+
+
+func test_two_missiles_on_one_target_let_it_fall_once():
+	var sh := _shooter()
+	var foe := _foe_of(sh)
+	sim.time = 1.0
+	var evs := _shot_events(sh, foe)
+	evs.insert(1, evs[0].duplicate())
+	view.sync(1.0, 0.016, evs)
+	T.eq(view.missiles.in_flight(), 2, "two missiles")
+	view.sync(1.0, 5.0)
+	T.eq(stub.deaths, [foe.id] as Array[int], "one fall")
+
+
+func test_a_shot_never_drawn_holds_no_death():
+	var sh := _shooter()
+	var foe := _foe_of(sh)
+	sim.time = 1.0
+	foe.pos = sh.pos # point blank: no missile is drawn
+	sim.events = _shot_events(sh, foe)
+	view.sync(1.0, 0.016)
+	T.eq(view.missiles.in_flight(), 0, "nothing flies")
+	T.eq(stub.deaths, [foe.id] as Array[int], "it falls at once")
+
+
+func test_flush_deaths_plays_every_held_death_and_free_leaks_nothing():
+	var sh := _shooter()
+	var foe := _foe_of(sh)
+	sim.time = 1.0
+	sim.events = _shot_events(sh, foe)
+	view.sync(1.0, 0.016)
+	T.eq(stub.deaths.size(), 0, "held")
+	view.flush_deaths()
+	T.eq(stub.deaths, [foe.id] as Array[int], "flush plays it")
+	view.flush_deaths()
+	T.eq(stub.deaths.size(), 1, "and only once")
+	view.sync(1.0, 5.0)
+	T.eq(stub.deaths.size(), 1, "the landing adds none")
+	sim.time = 2.0
+	sim.events = _shot_events(sh, _foe_of(sh))
+	view.sync(1.0, 0.016) # held again, then the view is freed by teardown with a death held
+
+
+## A held unit the sim has dead stays drawn standing (real renderer), then falls on the death event.
+func test_the_real_renderer_keeps_a_held_dead_unit_standing():
+	var r := UnitRenderer.new()
+	var v := BattleView.new()
+	v.renderer = r
+	tree.root.add_child(v)
+	v.setup(sim, [Color.BLUE, Color.RED] as Array[Color])
+	var sh := _shooter()
+	var foe := _foe_of(sh)
+	sim.time = 1.0
+	v.sync(1.0, 0.016)
+	foe.dead = true
+	sim.time = 2.0
+	sim.events = _shot_events(sh, foe)
+	v.sync(1.0, 0.016)
+	T.ok(r._slots[foe.id].dying < 0.0, "the dead unit still stands while the missile flies")
+	v.sync(1.0, 5.0) # the missile lands, the fall starts
+	T.ok(not r._slots.has(foe.id) or r._slots[foe.id].dying >= 0.0, "it falls after the landing")
+	v.free()
 
 
 ## Phase 10 Part 1: a hero's melee hit says ranged (reach over RANGED_REACH) but it has no missile: nothing flies.

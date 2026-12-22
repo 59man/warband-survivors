@@ -68,6 +68,7 @@ var _colours: Array[Color] = []
 var _materials: Array[ShaderMaterial] = [] # side * TINTS + tint
 var _flash_material: StandardMaterial3D # shared white overlay for every hit unit
 var multimesh := false # set before setup(): draw by MultiMesh (the view takes Settings.multimesh_units)
+var held := { } # ids of dead units that stay standing until a `death` event plays (BattleView holds them while their killing missile flies)
 var _groups := { } # key + look index -> Group
 var _mm_shader: Shader
 var _meshes := { } # key to Array[Mesh]: the looks of that troop (empty when the model could not be loaded)
@@ -134,7 +135,7 @@ func sync(units: Array[SimUnit], blend: float, dt: float, sim_time: float) -> vo
 				s.cur_pos = u.pos.lerp(u.ride_to, k)
 				s.climb_y = lerpf(_height(u.pos, u.on_wall), _height(u.ride_to, not u.on_wall), k)
 		s.seen = _stamp
-		if u.dead and s.dying < 0.0:
+		if u.dead and s.dying < 0.0 and not held.has(u.id): # held: a missile in flight still kills it (BattleView)
 			_start_dying(s)
 		if _pose(s, u.id, blend, dt):
 			drawn += 1
