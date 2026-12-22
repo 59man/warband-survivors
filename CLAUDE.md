@@ -149,6 +149,14 @@ battle hand-over (`BattleSetup` in, `BattleResult` out); `view/` and `ui/` read 
   `battle_result.gd` (what goes into and comes out of a battle; side `smithy`; `add_city` builds a siege, `standing` says which buildings stand on which place, `add_river` a river with a
   bridge and a ford, `holder` the side that waits), `nav_grid.gd` (blocked ground, paths).
 - Regiments in the sim (phase E): a band is a regiment, made once at spawn (`BattleSim._new_band`), with an anchor, facing, width, ranks, `morale`, `state` (`enum BattleSim.Morale`: STEADY, WAVERING, ROUTING, SHATTERED, CRUMBLING; `band_state(side, b)`, `band_ids`). Men keep slots (`Formations.lay_bands` sets several bands of one Hold side by side; `Formations.step_up` fills a gap from behind) and fight only foes in reach of their slot, so ranks and flank hits matter. Orders go to whole bands: `attack(side, ids, target_band)`, `aim(side, ids, structure)` (engines), `set_run`. Charge damage grows with speed (`Combat.impact`, `Combat.impact_fraction`, `SimUnit.speed_now`, `GameData.IMPACT_*`). Morale is the band's (`_shake_band`, `_break_band`, `_spread_rout`: one break can spread). A field bigger than `BattleSetup.cap` keeps the rest waiting (`BattleSetup.side_cap` / `fit`, `SimSide.waiting`, `BattleSim.waiting` / `entry_point` / `set_waiting_order`).
+- Animation (phase 10 Part 2, `docs/plans/phase-10-part2-animation.md`): every `_ss.glb` vertex carries a part tag (UV.x:
+  `GameData.PARTS`, body, legs, arms with what each hand holds, mount legs and neck, engine arm, wheel) and its joint
+  (UV2: pivot height, depth), set by `tools/blender/units.py` (`Model.part`, `@held`). `view/unit_anim.gdshaderinc` turns
+  each part about its joint by the clip in `GameData.ANIM` (swings, lean, bob; a table texture from
+  `UnitRenderer.anim_tables()`); `team_colour_mm.gdshader` reads clip id and time from INSTANCE_CUSTOM (colour packed in
+  one float). `GameData.rig_of` (man, rider, beast, giant, engine, none; a block's `rig`), `attack_clip_of` (a block's
+  `attack_clip`, else from its missile, spell or `brace`), `GAITS`, `clip_for`; `UnitRenderer.clip_of(slot)`. Units always
+  draw by MultiMesh (`Settings.multimesh_units`, not saved, no Options row): the node path has no clips.
 - `view/`: 3D pictures of the sim. `unit_renderer.gd` + `team_colour.gdshader` (approach B, `docs/decisions.md`),
   `battle_view.gd` (ground via `ground.gdshader`, hill/forest/marsh, the river via `water.gdshader` with bridge and ford,
   band banners (`set_banners`: one billboard per band from `BattleSim.band_banners`, troop icon on the side colour,

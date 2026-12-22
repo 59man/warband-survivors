@@ -14,6 +14,19 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
+## 40. Look at the animation (phase 10 Part 2, 2026-12-22)
+
+- [ ] Played
+
+Run `tools/play.sh` and play a field battle with infantry, archers and cavalry, and a siege with a Mangonel and a ram.
+New: men walk and run, swing, thrust, draw bows, throw, cast and flinch, out of step with each other; horses walk, trot
+and gallop and their riders strike or lower lances; beasts, centaurs and giants move; engines roll on turning wheels,
+the throwing arm flings and winds back, the ram swings at the gate. The "Draw units in batches" option is gone: units
+always draw that way now (it is faster and the motion lives there). Motion numbers are first guesses: say what looks
+stiff, too fast, too slow or silly. Run `tools/perf_game.sh` and write the frame rates.
+
+**Your comments:**
+
 ## 39. Look at the battle effects (phase 10 Part 1, 2026-12-22)
 
 - [ ] Played
