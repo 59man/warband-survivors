@@ -16,7 +16,7 @@ static var battle_size := GameData.BATTLE_SIZE_DEFAULT
 static var file := "user://settings.cfg"
 static var tips := true # first-time tips on (phase 9 UI Task 7)
 static var hover_names := true # names on hover for buttons
-static var multimesh_units := true # draw the battle's units by MultiMesh (UnitRenderer.multimesh, audit OPT-27): on since phase 10 Part 2, the clips (GameData.ANIM) exist only there (a node per man would need 2000 instance variables in a siege, over the 4096 limit)
+static var multimesh_units := true # not saved, no Options row (phase 10 Part 2: always on for players; tests and --multimesh=off may still turn it off); draw the battle's units by MultiMesh (UnitRenderer.multimesh, audit OPT-27): on since phase 10 Part 2, the clips (GameData.ANIM) exist only there (a node per man would need 2000 instance variables in a siege, over the 4096 limit)
 static var show_fps := false # BUG-56: the FPS count in the battle top bar
 static var seen_tips := PackedStringArray()
 static var window_mode := DisplayServer.WINDOW_MODE_FULLSCREEN # borderless; EXCLUSIVE_FULLSCREEN and WINDOWED the others
@@ -84,7 +84,6 @@ static func load_settings(path := "") -> void:
 			battle_size = s
 	tips = bool(cf.get_value("game", "tips", tips))
 	hover_names = bool(cf.get_value("game", "hover_names", hover_names))
-	multimesh_units = bool(cf.get_value("game", "multimesh_units", multimesh_units))
 	show_fps = bool(cf.get_value("game", "show_fps", show_fps))
 	seen_tips = PackedStringArray(cf.get_value("game", "seen_tips", seen_tips))
 	window_mode = int(cf.get_value("display", "window_mode", window_mode))
@@ -105,7 +104,6 @@ static func save_settings(path := "") -> void:
 	cf.set_value("game", "battle_size", battle_size)
 	cf.set_value("game", "tips", tips)
 	cf.set_value("game", "hover_names", hover_names)
-	cf.set_value("game", "multimesh_units", multimesh_units)
 	cf.set_value("game", "show_fps", show_fps)
 	cf.set_value("game", "seen_tips", seen_tips)
 	cf.set_value("display", "window_mode", window_mode)

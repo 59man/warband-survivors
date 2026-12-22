@@ -40,7 +40,6 @@ var _heading: Label
 var _audio_saved := { }
 var _vsync: CheckBox
 var _tips: CheckBox
-var _batch: CheckBox
 var _names: CheckBox
 var _show_fps: CheckBox
 var _size: OptionButton
@@ -114,7 +113,6 @@ func _ready() -> void:
 	_vsync = _check(rows, "V-sync", "vsync")
 	_tips = _check(rows, "Show first-time tips", "tips")
 	_names = _check(rows, "Hover names on buttons", "names")
-	_batch = _check(rows, "Draw units in batches (experimental)", "batch")
 	_show_fps = _check(rows, "Show FPS in battle", "show_fps")
 	_size = _dropdown(rows, "Battle size", "size")
 	var sample := PanelContainer.new()
@@ -305,7 +303,6 @@ func _fill() -> void:
 	_vsync.button_pressed = Settings.vsync
 	_tips.button_pressed = Settings.tips
 	_names.button_pressed = Settings.hover_names
-	_batch.button_pressed = Settings.multimesh_units
 	_show_fps.button_pressed = Settings.show_fps
 	_size.clear()
 	for s in GameData.BATTLE_SIZES:
@@ -397,7 +394,6 @@ func apply() -> void:
 	Settings.vsync = _vsync.button_pressed
 	Settings.tips = _tips.button_pressed
 	Settings.hover_names = _names.button_pressed
-	Settings.multimesh_units = _batch.button_pressed
 	Settings.show_fps = _show_fps.button_pressed
 	Settings.battle_size = _size.get_item_metadata(_size.selected)
 	_on_volume(0.0)

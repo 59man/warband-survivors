@@ -64,6 +64,10 @@ func test_round_trip() -> void:
 	Settings.multimesh_units = false
 	Settings.seen_tips = PackedStringArray(["a", "b"])
 	Settings.save_settings(PATH)
+	var old := ConfigFile.new() # a settings file from before phase 10 Part 2 may say batch drawing is off
+	old.load(PATH)
+	old.set_value("game", "multimesh_units", false)
+	old.save(PATH)
 	Settings.reset_display()
 	Settings.battle_size = GameData.BATTLE_SIZE_DEFAULT
 	Settings.load_settings(PATH)
@@ -77,7 +81,7 @@ func test_round_trip() -> void:
 	T.ok(not Settings.vsync, "v-sync")
 	T.ok(not Settings.tips, "tips")
 	T.ok(not Settings.hover_names, "hover names")
-	T.ok(not Settings.multimesh_units, "batch drawing")
+	T.ok(Settings.multimesh_units, "batch drawing stays on: units animate only there, an old saved 'off' is ignored")
 	T.eq(Settings.seen_tips, PackedStringArray(["a", "b"]), "seen tips")
 	Settings.battle_size = GameData.BATTLE_SIZE_DEFAULT
 
