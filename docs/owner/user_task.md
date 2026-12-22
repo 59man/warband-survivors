@@ -14,6 +14,19 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
+## 39. Look at the battle effects (phase 10 Part 1, 2026-12-22)
+
+- [ ] Played
+
+Run `tools/play.sh`, play a field battle with archers and a siege with Mangonels (quick battle builder). New: arrows,
+bolts, javelins and stones fly and stick in the ground; a man hit by a missile falls when it lands; each spell has its own
+look (rising motes, a pulse, a fire burst, dark wisps, a summoning circle); dust under marching bands, bigger when riders
+charge; a little blood in melee; stones throw wall debris; a broken tower or gate smokes. Sizes, colours and amounts are
+first guesses: say what reads too small, too big or wrong (arrows are thin from far away). Also run `tools/perf_game.sh`
+and write the frame rates.
+
+**Your comments:**
+
 ## 38. Play the audit fixes (merged to `main` 2026-12-21)
 
 - [ ] Played
