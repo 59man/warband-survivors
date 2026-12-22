@@ -42,6 +42,10 @@ and `docs/design.md` (the approved design) when a task needs the why.
   - menus: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_menu_shot.gd -- --out=build/shots/menu.png [--scene=quick_battle] [--focus=N]`
   - unit models: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_units_shot.gd -- --out=build/shots/units.png [--action]`
   - mouse picking in the real window: see the header of `tests/check_picking.gd`
+- Balance of a faction's newest hero against its older ones (`HERO` line, target at most 60 %; one process per faction):
+  `godot --headless --path . -s tests/hero_check.gd -- --faction=humans [--seeds=N]`
+- Film strip of animation clips: see the header of `tests/render_clip_strip.gd`. Loose parts of a model after a change in
+  `units.py` or `city.py`: `blender -b -P tools/blender/check_parts.py -- <file.glb> ...`
 - After raising `CampaignData.SAVE_VERSION`: `godot --headless --path . -s tests/make_save_fixture.gd` writes
   `tests/saves/v<N>.save`; commit it (`tests/test_save_versions.gd` loads one save per kept version).
 - After adding or renaming a script with `class_name`: `godot --headless --path . --import`

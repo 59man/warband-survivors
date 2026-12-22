@@ -1389,3 +1389,27 @@ own rules unless the owner says otherwise.
   asks; then the usual panel offers Fight or Auto-resolve.
 - Bug fixed: the army that attacked kept its unused movement points and could attack again the same turn, while the armies
   that joined it lost theirs. An attack now ends the day for all of them, for every faction.
+
+## Owner notes of the evening (2026-12-22)
+
+- Cavalry: riders keep 0.95 m from their own side's men (`CLASSES.cav.elbow`), foes still at their body's radius, so
+  horses no longer stand inside each other while a charge still closes.
+- Bonus damage: "30 % more impactful" was read as every bonus above x1 growing by 30 %: the class advantage and the rear x1.5 to
+  x1.65, the flank x1.25 to x1.325, a charge x2.0 to x2.6, each troop's `vs` bonus likewise. Penalties below x1 stay.
+- Shots at or from the wall-top fly over the parapet. The simulation always allowed them; only the picture went through.
+- War cry, battle din and wind follow the effects volume.
+- Pause menu: picture tabs and tiles. The words of a rule show only for the tile under the pointer.
+- Battle screen, after watching Warhammer III's: the regiment under the pointer lights up, a red line runs to the foe a
+  selected regiment was sent at, flags carry bars for men and own morale, cards show what the regiment does and whether
+  it wins its melee (it loses 1.5 times less of itself than its foe over about 4 s). A foe's morale is never shown.
+- Sides had no colour on the field since the MultiMesh drawing: the colour was packed into one number, which the
+  renderer keeps only in half precision. It is a material value now.
+- Models: loose parts joined, the 56 basic models older than the detailed faces and hands rebuilt.
+
+## Phase 9 Part 3: a fourth hero type (2026-12-22)
+
+- Castellan (Humans, armour and "Man the walls"), Bone Reeve (Dead, cheaper upkeep, raises 60 men within 22 m, the weakest
+  blows), Sky Reader (Beasts, march points and speed, "Tail wind"), Chain Warden (Cult, morale, "Tighten the chains").
+- `tests/hero_check.gd`: equal armies in the open, the new hero against each older one, both sides, one seed. Won 3/6,
+  1/6, 2/6 and 3/6. The Chain Warden first won 6/6 with 5 % army damage and 10 % damage in the ability; both were removed.
+  Six battles are few: a rough check, not proof of balance.
