@@ -12,3 +12,4 @@
       outside the repo, `/mnt/nvme_storage/tw_reference`). Similar is fine, no copied art.
 - [ ] The battlefield needs to look better, above all the marshes, the forests and the things standing on the map.
 - [ ] Arrows in flight do not look like arrows.
+- [ ] Pointing the mouse at a unit's picture shows the unit's name.
