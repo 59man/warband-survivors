@@ -14,6 +14,18 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
+## 43. Look at the new ground and light (phase 10 Part 4, 2026-12-22)
+
+- [ ] Played
+- [ ] Ran `tools/perf_game.sh` (the new light and grass cost frame rate; it has not been measured on your card)
+
+Forests, hills and marshes have uneven edges instead of circles, and the rule follows the edge you see. Woods mix pines,
+leafy and dead trees; hills have stones; grass grows on open ground. The light is clearer and less blue, with finer
+shadows. Fight on forest, marsh and hill ground and in a siege. Say if it is too bright, too dark, or if the grass
+gets in the way of seeing the men.
+
+**Your comments:**
+
 ## 42. Play your fix round and the new melee (2026-12-22)
 
 - [ ] Played
