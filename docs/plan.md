@@ -273,7 +273,9 @@ heavy art arrives here (owner asked 2026-11-14).
 
 **Depends on:** rules settled (after 8). A light pass can be pulled earlier at any time. **Size:** 4 or more sessions.
 
-**Owner decisions inside it:** where the music comes from.
+**Owner decisions inside it:** where the music comes from (answered: made locally with ACE-Step, `tools/make_music.sh`).
+
+**Design (owner answers 2026-12-22):** `docs/plans/phase-10-design.md`. Order: effects, animation, weather (affects rules), terrain, models, sound, graphics menu.
 
 ## Phase 5. Research
 
