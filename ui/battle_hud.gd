@@ -1112,7 +1112,8 @@ static func _regiments_help() -> String:
 	var t := "REGIMENTS   the cards at the bottom\n"
 	t += "An army is regiments of up to a few dozen men of one kind (fewer for engines and mages). A card shows its icon, its men over\n"
 	t += "the men it started with, a bar of men and a bar of morale (green steady, amber wavering below %d%%, red routing); its frame\n" % roundi(m.waver_at * 100.0)
-	t += "goes amber, then red, with it.\n"
+	t += "goes amber, then red, with it. In its corner a sword means it fights (green: it wins, red: it loses its melee), arrows that it\n"
+	t += "shoots, a boot that it marches. Pointing at a card or at a regiment on the field lights its men up: gold yours, red a foe.\n"
 	t += "Cards: they stand in one bar in army order: click a card for that regiment, Shift + click adds one. A regiment in a\n"
 	t += "saved control group (Ctrl + number) shows its number as a badge on its card; press its number for the whole group.\n"
 	t += "Regiments that do not fit on the field yet wait in the last strip and march in from your back edge, one a second,\n"
@@ -1188,7 +1189,8 @@ static func _field_help() -> String:
 			m.waver_at * 100.0
 		)
 	t += "BANNERS: each band has a banner over it (its troop's picture on its side's colour). Its frame is amber when the band wavers (morale\n"
-	t += "low), red when it routs, gold when you have it selected; the Captain, alone, gets a gold ring. A group's card has an amber frame\n"
+	t += "low), red when it routs, gold when you have it selected; the Captain, alone, gets a gold ring. Under it one bar\n"
+	t += "shows the men left, a second (yours only) the morale. A red line runs from a selected band to the foe it was sent at. A group's card has an amber frame\n"
 	t += "when a third of it wavers, red when a third runs or crumbles. A battle ends when a side has nobody left fighting: armies are beaten, not\n"
 	t += "killed. Every side follows these rules; units differ in their numbers and in how they break (run or crumble)."
 	return t
