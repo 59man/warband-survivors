@@ -1,5 +1,5 @@
 extends RefCounted
-## BattleView: terrain nodes, ground, events played once per sim step, tracers, hold markers. Needs the tree.
+## BattleView: terrain nodes, ground, events played once per sim step, missiles, hold markers. Needs the tree.
 
 const STEP := 1.0 / 30.0
 
@@ -95,39 +95,60 @@ func test_sync_forwards_every_call_and_plays_events_once_per_step():
 	T.eq(stub.plays, 3, "nothing replayed")
 
 
-func test_ranged_hit_shows_a_tracer_that_goes_away():
+## A unit of `view`'s sim whose block has a missile (a shooter), and one foe of it.
+func _shooter() -> SimUnit:
+	for u in sim.units:
+		if GameData.UNITS[u.key].has("missile"):
+			return u
+	return null
+
+
+func test_ranged_hit_launches_a_missile_that_lands_and_is_reused():
+	var sh := _shooter()
+	T.ok(sh != null, "the preset has a shooter")
+	var foe: SimUnit = sim.units[0] if sim.units[0].side != sh.side else sim.units[sim.units.size() - 1]
+	var miss: Missiles = view.missiles
 	sim.time = 1.0
-	sim.events = events(
-		[{ kind = "hit", attacker = 0, target = 1, ranged = false, charged = false }]
-	)
+	sim.events = events([{ kind = "hit", attacker = sh.id, target = foe.id, ranged = false, charged = false }])
 	view.sync(1.0, 0.016)
-	T.eq(view.visible_tracers(), 0, "melee hit has no tracer")
+	T.eq(miss.in_flight(), 0, "melee hit has no missile")
 	sim.time = 2.0
-	sim.events = events(
-		[{ kind = "hit", attacker = 0, target = 1, ranged = true, charged = false }]
-	)
+	sim.events = events([{ kind = "hit", attacker = sh.id, target = foe.id, ranged = true, charged = false }])
 	view.sync(1.0, 0.016)
-	T.eq(view.visible_tracers(), 1, "ranged hit has a tracer")
-	T.eq(view.tracer_pool_size(), 1, "one tracer made")
-	view.sync(1.0, 0.5)
-	T.eq(view.visible_tracers(), 0, "tracer hidden after its time")
+	T.eq(miss.in_flight(), 1, "ranged hit has a missile")
+	view.sync(1.0, 5.0)
+	T.eq(miss.in_flight(), 0, "gone after its flight")
 	sim.time = 3.0
-	view.sync(1.0, 0.016) # same events list again, but a new step: the pooled tracer is reused
-	T.eq(view.visible_tracers(), 1, "tracer shown again")
-	T.eq(view.tracer_pool_size(), 1, "the pooled tracer was reused")
+	view.sync(1.0, 0.016) # same events list again, but a new step
+	T.eq(miss.in_flight(), 1, "a missile again")
 
 
-## BUG-11: a boulder's dust puff is round stone, also after an arrow tracer (a box) has been built.
-func test_rock_dust_never_uses_the_tracer_box():
+## Phase 10 Part 1: a hero's melee hit says ranged (reach over RANGED_REACH) but it has no missile: nothing flies.
+func test_a_hero_blow_launches_no_missile():
+	var hero: SimUnit = null
+	for u in sim.units:
+		if u.cls == "hero":
+			hero = u
+			break
+	T.ok(hero != null, "a hero stands in the preset")
 	sim.time = 1.0
-	sim.events = events([{ kind = "hit", attacker = 0, target = 1, ranged = true, charged = false }])
+	sim.events = events([{ kind = "hit", attacker = hero.id, target = 1, ranged = true, charged = false }])
 	view.sync(1.0, 0.016)
-	T.ok(view.tracer_pool_size() == 1, "a tracer (and its box) exists")
+	T.eq(view.missiles.in_flight(), 0, "no missile for a hero")
+
+
+## BUG-11: a boulder's dust puff is round stone, also after a missile has flown.
+func test_rock_dust_is_a_sphere_after_a_missile():
+	var sh := _shooter()
+	sim.time = 1.0
+	sim.events = events([{ kind = "hit", attacker = sh.id, target = 1 if sh.id != 1 else 0, ranged = true, charged = false }])
+	view.sync(1.0, 0.016)
+	T.eq(view.missiles.in_flight(), 1, "a missile flies")
 	var before := view.get_child_count()
 	view._show_rock({ at = Vector2(10, 10) })
 	var p: CPUParticles3D = view.get_child(view.get_child_count() - 1)
 	T.eq(view.get_child_count(), before + 1, "one puff added")
-	T.ok(p.mesh is SphereMesh, "the puff is a sphere, not the tracer box")
+	T.ok(p.mesh is SphereMesh, "the puff is a sphere")
 
 
 func mark(p: Vector2, f: Vector2) -> Dictionary:
@@ -291,18 +312,12 @@ func test_a_spell_shows_a_ring_and_flashes_its_targets_banner_then_both_go():
 	T.eq(b.frame.modulate, b.edge, "the frame is back to its edge")
 
 
-## PLAY-18: an arrow flies a parabola (it is higher in the middle than the line between its ends) and lands in a puff.
-func test_arrow_flies_an_arc_and_lands_in_dust() -> void:
-	var view := BattleView.new()
-	var t := BattleView.Tracer.new()
-	t.from = Vector3.ZERO
-	t.to = Vector3(40, 0, 0)
-	t.lift = 4.0
-	var mid := view._arc_point(t, 0.5)
-	T.near(mid.y, 4.0, 0.001, "highest in the middle")
-	T.near(view._arc_point(t, 0.0).y, 0.0, 0.001, "starts at the bow")
-	T.near(view._arc_point(t, 1.0).y, 0.0, 0.001, "lands on the target")
-	view.free()
+## PLAY-18: a shot flies a parabola (higher in the middle than the line between its ends).
+func test_arrow_flies_an_arc() -> void:
+	var to := Vector3(40, 0, 0)
+	T.near(Missiles.arc_point(Vector3.ZERO, to, 4.0, 0.5).y, 4.0, 0.001, "highest in the middle")
+	T.near(Missiles.arc_point(Vector3.ZERO, to, 4.0, 0.0).y, 0.0, 0.001, "starts at the bow")
+	T.near(Missiles.arc_point(Vector3.ZERO, to, 4.0, 1.0).y, 0.0, 0.001, "lands on the target")
 
 
 ## PLAY-18: a break shakes the lens a little and it settles; the focus never moves.

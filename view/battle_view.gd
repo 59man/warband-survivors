@@ -1,6 +1,6 @@
 class_name BattleView
 extends Node3D
-## The 3D battlefield around the units: ground, terrain, light, sky, fog, ranged-hit tracers and hold markers. Feeds the
+## The 3D battlefield around the units: ground, terrain, light, sky, fog, missiles and hold markers. Feeds the
 ## sim's state and events to the unit renderer. Sim (x, y) maps to 3D (x, ground_height_at(x, y), y); the sim itself
 ## stays flat, a hill only lifts what is drawn on it.
 
@@ -36,13 +36,7 @@ const SKY_HORIZON := Color("#7f8890")
 const AMBIENT_ENERGY := 0.9
 const FOG_COLOUR := Color("#76808c")
 const FOG_DENSITY := 0.0018
-const TRACER_COLOUR := Color("#ffe9a8")
-const TRACER_WIDTH := 0.05 # metres
-const TRACER_HEIGHT := 1.0 # metres above the ground at both ends
-const TRACER_TIME := 0.25 # seconds an arrow takes to fly
-const TRACER_LENGTH := 1.6 # metres: the arrow is a short dash that flies along its arc (PLAY-18)
-const TRACER_ARC := 0.12 # arc height as a share of the shot's length, at most TRACER_ARC_MAX metres
-const TRACER_ARC_MAX := 8.0
+const SHOT_HEIGHT := 1.0 # metres above the ground at both ends of a shot
 const PUFF_AMOUNT := 5 # a landing arrow's dust: a few specks, the rock's burst is 24
 const ROCK_DUST_TIME := 1.2 # seconds a rock event's dust puff lives (phase 8 Part 3: the Rock Thrower's boulder landing)
 const ROCK_DUST_COLOUR := Color("#8a8172")
@@ -105,14 +99,6 @@ class Banner extends RefCounted:
 	var flash_colour := Color.WHITE
 
 
-class Tracer extends RefCounted:
-	var node: MeshInstance3D
-	var life := 0.0 # seconds left, 0 = hidden and free
-	var from := Vector3.ZERO # where the arrow left and where it lands (PLAY-18: it flies a parabola between them)
-	var to := Vector3.ZERO
-	var lift := 0.0 # metres the arc rises above the straight line at its middle
-
-
 class SpellRing extends RefCounted:
 	var node: MeshInstance3D
 	var mat: StandardMaterial3D
@@ -149,9 +135,7 @@ var _ring_count := 0
 var _ring_fill_tris := 0 # triangles of the zone fans in the ring mesh
 var _colours: Array[Color] = []
 var _last_sim_time := -1.0
-var _tracers: Array[Tracer] = []
-var _tracer_mesh: BoxMesh
-var _tracer_material: StandardMaterial3D
+var missiles: Missiles ## the shots in flight (phase 10 Part 1)
 var _rock_pool: Array[CPUParticles3D] = [] # finished dust bursts, reused
 var _puff_pool: Array[CPUParticles3D] = [] # finished arrow-landing puffs, reused
 var _rock_mesh: SphereMesh # the stone of a rock event's dust burst, made once and reused (phase 8 Part 3)
@@ -182,6 +166,12 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 		add_child(renderer)
 	renderer.set(&"multimesh", Settings.multimesh_units) # a stand-in renderer without the property ignores it
 	renderer.setup(side_colours)
+	if missiles == null:
+		missiles = Missiles.new()
+		missiles.name = "Missiles"
+		missiles.ground = ground_height_at
+		missiles.landed.connect(_on_missile_landed)
+		add_child(missiles)
 	renderer.set(&"ground_height", ground_height_at) # a stand-in renderer without the property ignores it
 	renderer.set(&"top_height", wall_top_height_at)
 	for f in sim.terrain:
@@ -264,15 +254,7 @@ func sync(blend: float, dt: float, step_events: Variant = null) -> void:
 	_follow_banners(dt)
 	_grow_spell_rings(dt)
 	_show_door_progress()
-	for t in _tracers:
-		if t.life > 0.0:
-			t.life -= dt
-			if t.life <= 0.0:
-				t.life = 0.0
-				t.node.visible = false
-				_dust(Vector2(t.to.x, t.to.z), _puff_pool, PUFF_AMOUNT, 1.2, 0.35) # the arrow lands
-			else:
-				_fly(t)
+	missiles.step(dt)
 	if city != null:
 		for i in _sim.towers.size():
 			if _sim.towers[i].dead: # state, as the gate below
@@ -290,8 +272,7 @@ func sync(blend: float, dt: float, step_events: Variant = null) -> void:
 		for e: Dictionary in (_sim.events if step_events == null else step_events):
 			renderer.play(e)
 			if e.kind == "hit" and e.ranged:
-				var from := _sim.units[e.attacker]
-				_show_tracer(from.pos, shot_height(from), _sim.units[e.target].pos)
+				_show_shot(_sim.units[e.attacker], _sim.units[e.target])
 			elif e.kind == "spell":
 				_show_spell(e)
 			elif e.kind == "raise":
@@ -804,7 +785,7 @@ func _show_raise(e: Dictionary) -> void:
 
 
 ## A rock event (BattleSim._splash, phase 8 Part 3): a one-shot puff of dust where the Rock Thrower's boulder landed. Its
-## stone mesh is a small sphere of its own, made once and reused (never the arrow tracer box).
+## stone mesh is a small sphere of its own, made once and reused (never a missile).
 func _show_rock(e: Dictionary) -> void:
 	_dust(e.at, _rock_pool, 24, 3.0, 1.0)
 
@@ -901,70 +882,22 @@ func visible_spell_rings() -> int:
 	return n
 
 
-## Test hook: tracers on screen now.
-func visible_tracers() -> int:
-	var n := 0
-	for t in _tracers:
-		if t.life > 0.0:
-			n += 1
-	return n
-
-
-## Test hook: tracers ever created (they are pooled).
-func tracer_pool_size() -> int:
-	return _tracers.size()
-
-
 ## Height in metres a unit's shot leaves from: the top of a tower (UNITS top), else a little above the ground it stands on.
 func shot_height(u: SimUnit) -> float:
-	return GameData.UNITS[u.key].get("top", ground_height_at(u.pos) + TRACER_HEIGHT)
+	return GameData.UNITS[u.key].get("top", ground_height_at(u.pos) + SHOT_HEIGHT)
 
 
-func _show_tracer(from: Vector2, y0: float, to: Vector2) -> void:
-	if from.distance_to(to) < 0.01:
+## A ranged `hit` event: a missile of the shooter's kind flies from its shot height to the target. Only troops with a
+## `missile` field shoot one (a hero's melee hit says ranged too, through its long reach).
+func _show_shot(from: SimUnit, to: SimUnit) -> void:
+	var kind: String = GameData.UNITS[from.key].get("missile", "")
+	if kind.is_empty() or from.pos.distance_to(to.pos) < 0.01:
 		return
-	var d := Vector3(to.x - from.x, ground_height_at(to) + TRACER_HEIGHT - y0, to.y - from.y)
-	var t: Tracer
-	for c in _tracers:
-		if c.life <= 0.0:
-			t = c
-			break
-	if t == null:
-		t = Tracer.new()
-		t.node = MeshInstance3D.new()
-		if _tracer_mesh == null:
-			_tracer_mesh = BoxMesh.new()
-			_tracer_mesh.size = Vector3(TRACER_WIDTH, TRACER_WIDTH, 1.0)
-			_tracer_material = StandardMaterial3D.new()
-			_tracer_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			_tracer_material.albedo_color = TRACER_COLOUR
-			_tracer_mesh.material = _tracer_material
-		t.node.mesh = _tracer_mesh
-		t.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(t.node)
-		_tracers.append(t)
-	t.from = Vector3(from.x, y0, from.y)
-	t.to = Vector3(to.x, y0 + d.y, to.y)
-	t.lift = minf(d.length() * TRACER_ARC, TRACER_ARC_MAX)
-	t.life = TRACER_TIME
-	_fly(t)
+	missiles.launch(kind, Vector3(from.pos.x, shot_height(from), from.pos.y), Vector3(to.pos.x, ground_height_at(to.pos) + SHOT_HEIGHT, to.pos.y), to.id)
 
 
-## Puts the arrow `t` where it is on its parabola now (PLAY-18): the dash lies along the way it is going.
-func _fly(t: Tracer) -> void:
-	var k := 1.0 - t.life / TRACER_TIME
-	var at := _arc_point(t, k)
-	var ahead := _arc_point(t, minf(k + 0.05, 1.0))
-	var way := ahead - at if ahead != at else (t.to - t.from)
-	if way.length_squared() < 0.000001:
-		t.node.visible = false
-		return
-	t.node.transform = Transform3D(Basis.looking_at(way.normalized()).scaled_local(Vector3(1.0, 1.0, TRACER_LENGTH)), at)
-	t.node.visible = true
-
-
-func _arc_point(t: Tracer, k: float) -> Vector3:
-	return t.from.lerp(t.to, k) + Vector3.UP * (t.lift * 4.0 * k * (1.0 - k))
+func _on_missile_landed(info: Dictionary) -> void:
+	_dust(Vector2(info.at.x, info.at.z), _puff_pool, PUFF_AMOUNT, 1.2, 0.35) # the shot lands
 
 
 # --- ground, light, sky, fog ---------------------------------------------------------------------------------------

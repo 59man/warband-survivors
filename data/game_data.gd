@@ -13,6 +13,7 @@ class_name GameData
 ## cleave = a melee blow also hits up to this many foes in all (the target first, then the nearest others in reach in front of the troop; BattleSim._hit). A cav troop with a reach of RANGED_REACH or more is a mounted shooter: it shoots as a shooter and rides as cavalry.
 ## undead = immune to fear (phase 8 Part 2, design Ruling 5; fear_immune); fear = the morale a second its band takes from each living foe band within FEAR_RADIUS of one of its men; raise = { radius, max }: men of either side that die within radius of one of its band's men rise as its side's raise_key troop (RAISE_DELAY, RAISE_CHANCE, at most max a battle a band).
 ## spell = a SPELLS key: the troop is a mage (cls "mage"; the Beasts' Horn-Caller is infantry with a horn) that casts it every attack_time instead of shooting (BattleSim._cast); its dmg is the spell's power (damage, or health for a heal), melee_dmg its dagger inside min_reach. batch = troops hired at once (default CampaignData.RECRUIT_BATCH).
+## missile = a MISSILES key: what the troop shoots, drawn flying from the shooter to the target (view/missiles.gd; every rng troop, the centaurs, the shooting engines and the tower have one; mages, heroes and rams none).
 ## ammo = a shooter's shots in a battle (absent = no limit; a siege's defenders have none); at 0 its reach is min_reach and it fights as a melee man (audit PLAY-07).
 ## kite = a mounted shooter rides away from a foe closer than this x its reach while its band has Charge (BattleSim._update).
 ## Hero types (cls "hero", phase D Part 2): a faction's `heroes` list names them, the first its `hero`. Each adds `start`
@@ -254,6 +255,7 @@ const UNITS := {
 	},
 	"hunter": {
 		name = "Hunter",
+		missile = "arrow",
 		icon = "bow_short",
 		faction = "humans",
 		cls = "rng",
@@ -278,6 +280,7 @@ const UNITS := {
 	},
 	"archer": {
 		name = "Archer",
+		missile = "arrow",
 		icon = "bow_quiver",
 		faction = "humans",
 		cls = "rng",
@@ -382,6 +385,7 @@ const UNITS := {
 	},
 	"crossbowman": {
 		name = "Crossbowman",
+		missile = "bolt",
 		icon = "bow_cross",
 		faction = "humans",
 		cls = "rng",
@@ -404,6 +408,7 @@ const UNITS := {
 	},
 	"longbowman": {
 		name = "Longbowman",
+		missile = "arrow",
 		icon = "bow_long",
 		faction = "humans",
 		cls = "rng",
@@ -515,6 +520,7 @@ const UNITS := {
 	},
 	"shooter": {
 		name = "Hexer",
+		missile = "bolt",
 		icon = "ribbow_hex",
 		faction = "dead",
 		cls = "rng",
@@ -567,6 +573,7 @@ const UNITS := {
 	},
 	"gravebow": {
 		name = "Gravebow",
+		missile = "arrow",
 		icon = "ribbow_tall",
 		faction = "dead",
 		cls = "rng",
@@ -670,6 +677,7 @@ const UNITS := {
 	},
 	"bone_crossbow": { # the rng line's flat-shooting choice: a bone crossbow (no tier above it)
 		name = "Bone Crossbow",
+		missile = "bolt",
 		icon = "ribbow_cross",
 		faction = "dead",
 		cls = "rng",
@@ -696,6 +704,7 @@ const UNITS := {
 	},
 	"wight_archer": { # the rng line's tier 3: a tall bone bow and a quiver of grave-feathered arrows
 		name = "Wight Archer",
+		missile = "arrow",
 		icon = "ribbow_wight",
 		faction = "dead",
 		cls = "rng",
@@ -766,6 +775,7 @@ const UNITS := {
 	},
 	"bone_catapult": { # the Dead's second engine (phase 8 Part 2 Task 3): like the Mangonel it shoots the foe's towers, then its wall sections, then its gate; never a troop
 		name = "Bone Catapult",
+		missile = "bone_load",
 		icon = "engine_bone",
 		faction = "dead",
 		cls = "siege",
@@ -911,6 +921,7 @@ const UNITS := {
 	},
 	"mangonel": { # phase 7 Ruling 13: shoots only the foe's towers (the nearest first), then its gate; never a troop
 		name = "Mangonel",
+		missile = "stone",
 		icon = "engine_catapult",
 		faction = "humans",
 		cls = "siege",
@@ -1046,6 +1057,7 @@ const UNITS := {
 		# the foe's towers, then its wall sections, then its gate like the Mangonel (BattleSim._engine_mark); `splash` is new:
 		# where the boulder lands, every man of either side within `radius` (wall-top men included) takes `dmg` (BattleSim._splash).
 		name = "Rock Thrower",
+		missile = "rock",
 		icon = "engine_rock",
 		faction = "beasts",
 		cls = "siege",
@@ -1069,6 +1081,7 @@ const UNITS := {
 	},
 	"centaur": {
 		name = "Centaur Skirmisher",
+		missile = "javelin",
 		icon = "centaur_javelin",
 		faction = "beasts",
 		cls = "cav",
@@ -1115,6 +1128,7 @@ const UNITS := {
 	},
 	"centaur_bow": {
 		name = "Centaur Bowman",
+		missile = "arrow",
 		icon = "centaur_bow",
 		faction = "beasts",
 		cls = "cav",
@@ -1286,6 +1300,7 @@ const UNITS := {
 	},
 	"slinger": {
 		name = "Ash Slinger",
+		missile = "sling_stone",
 		icon = "cowl_sling",
 		faction = "cult",
 		cls = "rng",
@@ -1310,6 +1325,7 @@ const UNITS := {
 	},
 	"penitent_xbow": {
 		name = "Penitent Crossbow",
+		missile = "bolt",
 		icon = "cowl_cross",
 		faction = "cult",
 		cls = "rng",
@@ -1526,6 +1542,7 @@ const UNITS := {
 	# (BattleSim sets them; a broken one stops shooting). top: the height in metres its shots leave from.
 	"tower": {
 		name = "Tower",
+		missile = "arrow",
 		faction = "",
 		cls = "structure",
 		hp = 1.0,
@@ -1768,6 +1785,19 @@ const FLANK_DMG := 1.25
 const REAR_DMG := 1.5
 ## A unit with reach >= this is ranged.
 const RANGED_REACH := 5.0
+
+## What a shot looks like in flight (phase 10 Part 1, view/missiles.gd, one MultiMeshInstance3D per kind): speed in m/s, arc = lift
+## as a share of the shot's length up to arc_max metres, length and radius of the model in metres, colour, stick = seconds a landed
+## one stays in the ground (0 = vanishes), scatter = metres round the target a landing spreads (view only, the sim has no misses).
+const MISSILES := {
+	arrow = { speed = 70.0, arc = 0.12, arc_max = 8.0, length = 1.1, radius = 0.025, colour = Color("#e8d9a8"), stick = 6.0, scatter = 1.2 },
+	bolt = { speed = 85.0, arc = 0.06, arc_max = 4.0, length = 0.7, radius = 0.03, colour = Color("#c9c2b0"), stick = 6.0, scatter = 0.8 },
+	javelin = { speed = 45.0, arc = 0.15, arc_max = 6.0, length = 1.6, radius = 0.035, colour = Color("#d8c08a"), stick = 8.0, scatter = 1.0 },
+	sling_stone = { speed = 60.0, arc = 0.1, arc_max = 6.0, length = 0.18, radius = 0.07, colour = Color("#9a958a"), stick = 0.0, scatter = 1.0 },
+	stone = { speed = 35.0, arc = 0.35, arc_max = 25.0, length = 0.9, radius = 0.45, colour = Color("#7f7a70"), stick = 0.0, scatter = 0.0 },
+	rock = { speed = 30.0, arc = 0.4, arc_max = 30.0, length = 1.4, radius = 0.7, colour = Color("#6e6558"), stick = 0.0, scatter = 0.0 },
+	bone_load = { speed = 33.0, arc = 0.35, arc_max = 25.0, length = 1.0, radius = 0.4, colour = Color("#d9d3bf"), stick = 0.0, scatter = 0.0 },
+}
 ## A ranged shot may not cross a wall unless the shooter or its target stands on a wall-top, or the shooter has `arc`
 ## (a bow, shooting high: Hunter, Archer; not the Hexer's bolts). Arcing fire over a wall does this share of its damage.
 const ARC_DMG := 0.6
