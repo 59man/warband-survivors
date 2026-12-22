@@ -60,6 +60,8 @@ var arena: Rect2
 var terrain: Array[Dictionary] = []
 var time := 0.0
 var rng := RandomNumberGenerator.new()
+var weather_key := "clear" # its key (the view and the sound pick the weather's look by it)
+var weather: Dictionary = GameData.WEATHER.clear # the battle's GameData.WEATHER block (BattleSetup.weather), read by spawn and the computer's stall time
 var _size := 1.0 # BattleSetup.size: an engine's blow on a gate scales with it, its count does not (BattleSetup._scaled)
 ## Filled during a step, emptied at the start of the next. Spawn events from _init and from spawn() calls
 ## between steps are cleared by the next step() unseen, so a view builds its first picture from `units`.
@@ -207,6 +209,8 @@ var _band_men := { } # band_key to the ids of its living men, filed by _aim each
 func _init(setup: BattleSetup) -> void:
 	rng.seed = setup.seed
 	_size = setup.size
+	weather = GameData.weather(setup.weather)
+	weather_key = setup.weather if GameData.WEATHER.has(setup.weather) else "clear"
 	var ats: Array[Vector2] = []
 	arena = setup.arena
 	blocks = setup.blocks
@@ -413,6 +417,7 @@ func spawn(key: String, side: int, pos: Vector2, band := -1) -> SimUnit:
 				u.speed *= 1.0 + float(bd.get("army_speed", 0.0))
 	if side < sides.size() and sides[side].hungry: # a starving side's whole damage is cut, every later spawn too (BUG-26)
 		_scale_dmg(u, GameData.HUNGRY_DMG)
+	apply_weather(u)
 	if nav != null and not u.structure and nav_for(side).is_blocked(p): # a gate stands in blocked ground on purpose
 		p = nav_for(side).nearest_free(p).clamp(
 			arena.position + Vector2(r, r),
@@ -1011,6 +1016,9 @@ func _new_band(side: int, key: String, rid: int, order: int, at: Vector2, facing
 		target = -1,
 		rigid = false,
 		mark = -1,
+		near_at = -1, # _brawl_target: the step `near` was found at; near: a foe within reach of its block then
+		near = false,
+		fight = Vector2.ZERO, # melee at contact: the sum of its fighting men's ways to their foes last step (_update); _march halts towards it
 		# morale (phase E Task 5), set by the first man that joins (spawn): max_morale his, men0 the men it started with
 		morale = 0.0,
 		max_morale = 0.0,
@@ -1162,6 +1170,8 @@ func _orders_phase() -> void:
 	for s in sides:
 		if s.controller == "ai" and (every or _ai_due.has(s.index)):
 			SideAI.think(self, s.index) # a side with new units thinks at once, so they do not stand in FOLLOW
+		elif s.controller == "human" and s.hero_auto and every:
+			SideAI.use_abilities(self, s.index, 1)
 	_ai_due.clear()
 	if _orders_dirty or _step_index % THINK_EVERY == 0:
 		_aim()
@@ -1249,6 +1259,8 @@ func _aim() -> void:
 ## (Formations.rank_slots). A band with nobody in ranks, or at rest with its slots fresh, costs nothing.
 func _march(side: int, b: int) -> void:
 	var band: Dictionary = sides[side].bands[b]
+	var fight: Vector2 = band.fight # its men in reach of a foe last step: the block meets the foe's and stops there
+	band.fight = Vector2.ZERO
 	var r: Array[int] = band.ranks
 	if r.is_empty():
 		return
@@ -1271,7 +1283,7 @@ func _march(side: int, b: int) -> void:
 		var files := maxi(mini(band.width, r.size()), GameData.WHEEL_WIDTH)
 		var by := GameData.WHEEL_RATE * GameData.WHEEL_WIDTH / float(files) * STEP
 		band.facing = band.goal_facing if absf(a) <= by else band.facing.rotated(signf(a) * by).normalized()
-	if walk and not band.slack:
+	if walk and not band.slack and (band.goal - band.anchor).dot(fight) <= 0.0: # any order: never on through a foe it fights
 		var pace: float = band.pace if band.run else band.pace * GameData.WALK_MULT
 		var dest: Vector2 = band.goal
 		if band.via != Vector2.INF: # round blocked ground along the nav path; at a waypoint, the next one
@@ -1490,27 +1502,31 @@ func _update(u: SimUnit) -> void:
 		vel = u.flee_dir * speed * GameData.MORALE.rout_speed
 	elif u.mode == Mode.HERO:
 		vel = sides[u.side].hero_move * speed
-	elif u.mode == Mode.FORMATION and (t == null or u.ranged or u.rank >= 0): # shooters and men in ranks keep their slot
+	elif u.mode == Mode.FORMATION and (t == null or (u.ranged and not u.brawl) or (u.rank >= 0 and not u.brawl)): # shooters and men in ranks keep their slot
 		var to_slot := (u.slot if via == Vector2.INF else via) - u.pos
 		var d := to_slot.length()
 		if d > GameData.SLOT_TOLERANCE and not (t != null and u.rank >= 0 and _in_contact(u, t)):
 			vel = to_slot / d * minf(speed, d / STEP) # never overshoots the slot
 	if t != null:
-		var rch := _reach[u.id]
+		var rch := GameData.SHOOTER_MELEE_REACH if u.brawl and u.ranged else _reach[u.id]
 		var dist := u.pos.distance_to(t.pos)
 		# an engine stops with the gate's edge in reach: no crowd presses it on, and a second one finds room beside it
 		var stop := (rch + t.radius) * STOP_AT if u.engine else rch * STOP_AT
 		if (
 			(dist > stop or u.blocked)
-			and (u.mode == Mode.FREE or (u.mode == Mode.FORMATION and not u.ranged and u.rank < 0))
+			and (u.mode == Mode.FREE or (u.mode == Mode.FORMATION and (u.brawl or (not u.ranged and u.rank < 0))))
 		):
 			vel = u.pos.direction_to(t.pos if via == Vector2.INF else via) * speed
+			if u.brawl and (u.rank > 0 or not sides[u.side].bands[u.band].run):
+				vel *= GameData.WALK_MULT # only a running band's front rank closes at a run: the men who come up behind walk in, no charge impact
 		if ( # a mounted shooter whose foe is inside half its reach rides away from him, shooting as it goes (PLAY-07)
 			u.kite > 0.0 and dist < rch * u.kite and u.mode != Mode.HERO and not u.routed
 			and sides[u.side].bands[u.band].order == Order.CHARGE
 		):
 			vel = u.pos.direction_to(t.pos) * -speed # ponytail: pinned at the arena edge it just stands; no flee-path search
-		var slack := GameData.SLOT_SLACK if u.rank >= 0 and not u.ranged else 0.0 # a man in ranks strikes from his slot
+		var slack := GameData.SLOT_SLACK if u.rank >= 0 and (not u.ranged or u.brawl) else 0.0 # a man in ranks strikes from his slot
+		if u.rank >= 0 and not u.ranged and dist <= rch + t.radius + slack and not t.routed:
+			sides[u.side].bands[u.band].fight += t.pos - u.pos # its band halts towards the fight (_march)
 		if u.cooldown <= 0.0 and dist <= rch + t.radius + slack and not u.mage:
 			if not u.ranged or can_shoot(u, t):
 				_hit(u, t)
@@ -1533,6 +1549,13 @@ func _update(u: SimUnit) -> void:
 		var out := _fpush[u.id]
 		if mv.dot(out) < 0.0:
 			mv -= out * mv.dot(out)
+		if t != null and (not u.ranged or u.brawl): # and never into the foe he fights, however his friends press (fresh every step)
+			var e := u.pos - t.pos
+			var em := u.radius + t.radius + FOE_MARGIN
+			if e.length_squared() < em * em and e != Vector2.ZERO:
+				e = e.normalized()
+				if mv.dot(e) < 0.0:
+					mv -= e * mv.dot(e)
 	_moved2 = maxf(_moved2, mv.length_squared()) # clamping into the arena only shortens a move
 	var np := (u.pos + mv).clamp(_lo[u.id], _hi[u.id])
 	var g := nav_for(u.side)
@@ -1620,6 +1643,28 @@ func _update_tower(t: SimUnit) -> void:
 	var e := t.target
 	if e != null and t.cooldown <= 0.0 and t.pos.distance_to(e.pos) <= _reach[t.id] + e.radius:
 		_hit(t, e)
+
+
+## The battle's weather (GameData.WEATHER) on one unit's own numbers, once at spawn (the step cost does not grow): a shooter's
+## reach and damage (a mage's spell power for a damaging spell; engines are left alone), a rider's and an
+## engine's speed, every unit's charge impact. Also the Space card's way to show a troop as it fights (UnitStats).
+func apply_weather(u: SimUnit) -> void:
+	var w := weather
+	if u.ranged and not u.engine: # an engine keeps its reach and its blow in every weather
+		u.reach = minf(u.reach * w.reach_mult, w.reach_cap) if w.reach_cap > 0.0 else u.reach * w.reach_mult
+		if u.mage:
+			if GameData.SPELLS[u.spell].kind == "area":
+				u.dmg *= w.harm_mult
+		else: # the shot (and a bursting shot's splash), not the melee blow at min_reach
+			u.dmg *= w.ranged_dmg_mult
+			if not u.splash.is_empty():
+				u.splash = u.splash.duplicate()
+				u.splash.dmg = float(u.splash.dmg) * w.ranged_dmg_mult
+	if u.cls == "cav":
+		u.speed *= w.mount_speed_mult
+	if u.engine:
+		u.speed *= w.engine_speed_mult
+	u.impact_k = w.impact_mult
 
 
 func _set_mods(u: SimUnit) -> void:
@@ -2592,9 +2637,29 @@ func _start_stair(u: SimUnit) -> void:
 	_via[u.id] = Vector2.INF
 
 
-## True for a person's Captain whom the person walks (not one on his way up a wall order's stairs).
+## True for a person's Captain whom the person walks (not one on his way up a wall order's stairs, nor one who fights by
+## himself, SimSide.hero_auto, while no steering is given).
 func _steered(u: SimUnit) -> bool:
-	return u == sides[u.side].hero and sides[u.side].controller == "human" and u.up_to == Vector2.INF
+	var s := sides[u.side]
+	return u == s.hero and s.controller == "human" and u.up_to == Vector2.INF and (not s.hero_auto or s.hero_move != Vector2.ZERO)
+
+
+## The foe a Captain who fights by himself goes for: the nearest within HERO_AUTO_R, else the one his nearest fighting
+## melee man fights, so he never runs at the foe alone. Null while neither is there.
+func _auto_target(u: SimUnit) -> SimUnit:
+	var t := _nearest(u, u.pos, GameData.HERO_AUTO_R)
+	if t != null and u.pos.distance_to(t.pos) <= GameData.HERO_AUTO_R:
+		return t
+	t = null
+	var best := INF
+	for o in units:
+		if o.side != u.side or o.dead or o.routed or o.ranged or o.engine or o.target == null or o.target.dead or o.target.structure:
+			continue
+		var d := u.pos.distance_squared_to(o.pos)
+		if d < best and o.pos.distance_to(o.target.pos) <= GameData.HERO_AUTO_R:
+			best = d
+			t = o.target
+	return t
 
 
 ## Captain mode: a steered Captain who stands still (he does not move, so a key held against the wall counts; walking resets the count) within STAIR_R of a
@@ -3052,6 +3117,7 @@ func _captain_wall_duty(u: SimUnit) -> void:
 ## (FOLLOW or HOLD) only fights enemies near its slot; everyone else takes the nearest enemy anywhere.
 func _think(u: SimUnit) -> void:
 	var was := u.ladder # the ladder it was heading for (its column's, or _ladder_for's)
+	u.brawl = false
 	_leave_ladder_place(u)
 	if u.routed: # runs: no target, no order; looks again for the foe and a way to rally every 0.2 s
 		if (_step_index + u.id) % THINK_EVERY == 0:
@@ -3166,8 +3232,16 @@ func _think(u: SimUnit) -> void:
 		u.mode = Mode.FORMATION
 		var lim := maxf(rch, GameData.HOLD_ENGAGE)
 		var t := u.target
-		if u.rank >= 0: # phase E Task 3: in ranks he strikes from his slot (_rank_target)
+		if u.rank >= 0: # phase E Task 3: in ranks he strikes from his slot (_rank_target), or breaks out to fight (brawl)
 			u.target = _rank_target(u, s.bands[u.band])
+			u.brawl = u.target != null and not GameData.SHAPES[u.shape].get("holds_ranks", false)
+			if u.brawl and u.ranged: # a shooter leaves his slot only for a foe too near to shoot at; a mage and a mounted shooter never do
+				u.brawl = (
+					not u.mage and u.kite <= 0.0 and hits_melee(u, u.target)
+					and u.slot.distance_to(u.target.pos) <= GameData.MELEE_ENGAGE_R + u.target.radius
+				)
+			if u.brawl and u.rank > 0:
+				u.run = 0.0 # a man who comes up from behind the front rank brings no charge (Combat.impact): the charge was the front's
 		elif ( # a melee man fighting a foe in his reach keeps it: a newcomer at his flank or rear is not met (shooters take the nearest)
 			u.ranged or t == null or t.dead or t.routed or u.pos.distance_to(t.pos) > rch + t.radius
 			or u.slot.distance_squared_to(t.pos) > lim * lim
@@ -3190,6 +3264,11 @@ func _think(u: SimUnit) -> void:
 			and not inner.has_point(t.pos) and u.pos.distance_to(t.pos) > rch + t.radius
 		):
 			u.target = null
+		if u == s.hero and s.controller == "human": # hero_auto (_steered is false)
+			u.target = _auto_target(u) if u.target != null else null
+			if u.target == null: # waits where he is; FREE would send a besieger's hero to the gate alone
+				u.mode = Mode.FORMATION
+				u.slot = u.pos
 		if u.target != null and u.mage and GameData.SPELLS[u.spell].kind in OWN_SPELLS:
 			_follow_fight(u)
 	_push[u.id] = _crowd_push(u)
@@ -3224,13 +3303,18 @@ func _think(u: SimUnit) -> void:
 func _rank_target(u: SimUnit, b: Dictionary) -> SimUnit:
 	var rch := _reach[u.id]
 	if u.ranged:
-		var t := _band_man(b.target, u.pos, rch) if b.target >= 0 else null
+		var t := _close_foe(u)
+		if t != null:
+			return t
+		t = _band_man(b.target, u.pos, rch) if b.target >= 0 else null
 		if t == null:
 			var lim := maxf(rch, GameData.HOLD_ENGAGE)
 			t = _nearest(u, u.slot, lim)
 			if t != null and u.slot.distance_squared_to(t.pos) > lim * lim:
 				t = null
 		return t
+	if not GameData.SHAPES[u.shape].get("holds_ranks", false):
+		return _brawl_target(u, b)
 	var out := 0.0 # the side of the band an outer file's man may strike to: -1 file 0, 1 the last file, 0 any
 	var fig: bool = u.shape != "line" and GameData.SHAPES[u.shape].has("figure") # a wedge, square or ring: no files
 	if not fig and (u.rank > 1 or (u.rank == 1 and u.reach < GameData.SECOND_RANK_REACH)):
@@ -3256,6 +3340,47 @@ func _rank_target(u: SimUnit, b: Dictionary) -> SimUnit:
 	if u.rank >= 1 and out != 0.0 and (t.pos - u.slot).dot(b.facing.orthogonal()) * out <= 0.0:
 		return null # an outer file's man turns only to his own side
 	return t
+
+
+## The nearest foe inside the min_reach of shooter `u` (hits_melee), whoever his band shoots at; null when none. He is too
+## near to shoot at: the shooter fights him hand to hand (owner 2026-12-22).
+func _close_foe(u: SimUnit) -> SimUnit:
+	if u.min_reach <= 0.0:
+		return null
+	var t := _nearest(u, u.pos, u.min_reach + CELL * 0.5) # CELL is twice the largest radius
+	return t if t != null and hits_melee(u, t) else null
+
+
+## Melee at contact, Total War style (owner 2026-12-22): what `u`, a melee man in the ranks of a line or loose band,
+## fights. A foe he can strike that is still within MELEE_ENGAGE_R of his slot keeps him; else the foe nearest him whose
+## edge is within MELEE_ENGAGE_R of his slot (he leaves his slot for it, _update; a runner only within his reach + SLOT_SLACK
+## of it, as in ranks), null when none (he walks back to it).
+## Any rank: the men behind come up when the foe is near their slots, or as they step up into the gaps (Formations.step_up).
+func _brawl_target(u: SimUnit, b: Dictionary) -> SimUnit:
+	var r := GameData.MELEE_ENGAGE_R
+	var t := u.target
+	if t == null: # not fighting: is a foe near its block at all? Found once per band per step, not by every man (step cost)
+		if b.near_at != _step_index:
+			var sh: Dictionary = GameData.SHAPES[u.shape]
+			var deep: float = ceilf(b.ranks.size() / float(b.width)) * sh.row
+			b.near_at = _step_index
+			b.near = _enemy_cell_within(u.side, b.anchor, b.width * sh.file * 0.5 + deep + r + sqrt(_moved2) + 1.0)
+		if not b.near:
+			return null
+	var keep := t != null and not t.dead and not t.routed and _in_contact(u, t) and u.slot.distance_to(t.pos) <= r + t.radius
+	if b.target >= 0: # a band sent at a foe band fights its men first, not whoever crowds in (the flank charge lands)
+		if keep and band_key(t) == b.target:
+			return t
+		var tb := _band_man(b.target, u.slot, r)
+		if tb != null:
+			return tb
+	if keep:
+		return t
+	t = _nearest(u, u.pos, r + CELL * 0.5 + u.pos.distance_to(u.slot)) # CELL is twice the largest radius
+	if t == null:
+		return null
+	var lim := _reach[u.id] + GameData.SLOT_SLACK if t.routed else r # a runner only as he passes in reach (the chase is the band's)
+	return t if u.slot.distance_to(t.pos) <= lim + t.radius else null
 
 
 ## True when `u`, a melee man in ranks, can strike `t` from where he stands (reach + SLOT_SLACK): he stands there and
@@ -3321,11 +3446,13 @@ func _square_to(key: int, dir: Vector2, cur: Vector2) -> Vector2:
 ## The living man of band `key` (a band_key; filed by _aim) nearest `from` with his edge within `r` of it; null if none.
 func _band_man(key: int, from: Vector2, r: float) -> SimUnit:
 	var best: SimUnit = null
-	var bd := INF
+	var bd := (r + CELL * 0.5) * (r + CELL * 0.5) # squared; CELL is twice the largest radius
 	for id: int in _band_men.get(key, []):
+		var d := from.distance_squared_to(_pos[id]) # the distance first: most men are far (step cost)
+		if d >= bd:
+			continue
 		var o := units[id]
-		var d := from.distance_to(o.pos)
-		if not o.dead and d <= r + o.radius and d < bd:
+		if not o.dead and d <= (r + o.radius) * (r + o.radius):
 			bd = d
 			best = o
 	return best
@@ -3911,6 +4038,8 @@ func _crowd_push(u: SimUnit) -> Vector2:
 						var em := rad + _rad[o] + FOE_MARGIN
 						if e.length_squared() < em * em and e != Vector2.ZERO:
 							out += e.normalized()
+							if e.length_squared() < (em - FOE_MARGIN) * (em - FOE_MARGIN):
+								push += e.normalized() # overlapping a foe: pushed off him like off a friend
 					continue
 				friends += 1
 				var d := pos - _pos[o]

@@ -9,6 +9,7 @@ extends RefCounted
 ## drawn in `colour` as the pen (ORDERS).
 
 const KINDS: Array[String] = [
+	"pause", "play", "fast", "town",
 	"crown",
 	"sword",
 	"spear",
@@ -38,6 +39,10 @@ const KINDS: Array[String] = [
 	"forest",
 	"marsh",
 	"river",
+	"clear",
+	"rain",
+	"fog",
+	"storm",
 	"hold",
 	"follow",
 	"charge",
@@ -450,6 +455,19 @@ static func draw(ci: CanvasItem, rect: Rect2, kind: String, colour := Ink.INK, s
 			poly.call([p.call(0.5, 0.3), p.call(0.72, 0.56), p.call(0.82, 0.94), p.call(0.18, 0.94), p.call(0.28, 0.56)], Color("#6a4a5a"))
 			ci.draw_circle(p.call(0.5, 0.5), 0.1 * s, Ink.INK, true, -1.0, true)
 			poly.call([p.call(0.5, 0.02), p.call(0.6, 0.16), p.call(0.5, 0.3), p.call(0.4, 0.16)], GOLD)
+		"pause": # the clock's buttons (TopBar)
+			for x in [0.34, 0.66]:
+				ln.call([p.call(x, 0.2), p.call(x, 0.8)], colour, W + 2.4)
+		"town": # a wall between two towers
+			var wall := PackedVector2Array()
+			for q: Array in [[0.06, 0.9], [0.06, 0.2], [0.32, 0.2], [0.32, 0.45], [0.68, 0.45], [0.68, 0.2], [0.94, 0.2], [0.94, 0.9], [0.62, 0.9], [0.62, 0.66], [0.38, 0.66], [0.38, 0.9]]:
+				wall.append(p.call(q[0], q[1]))
+			ci.draw_colored_polygon(wall, colour)
+		"play":
+			ci.draw_colored_polygon(PackedVector2Array([p.call(0.26, 0.14), p.call(0.86, 0.5), p.call(0.26, 0.86)]), colour)
+		"fast":
+			for x in [0.08, 0.5]:
+				ci.draw_colored_polygon(PackedVector2Array([p.call(x, 0.18), p.call(x + 0.42, 0.5), p.call(x, 0.82)]), colour)
 		"ladder":
 			ln.call([p.call(0.28, 0.96), p.call(0.4, 0.04)], Ink.FADED, W + 0.8)
 			ln.call([p.call(0.72, 0.96), p.call(0.6, 0.04)], Ink.FADED, W + 0.8)
@@ -503,6 +521,23 @@ static func draw(ci: CanvasItem, rect: Rect2, kind: String, colour := Ink.INK, s
 				Color("#2b2a1a", 0.85),
 			)
 			ln.call([p.call(0.5, 0.72), p.call(0.5, 0.94)], Ink.INK, W + 0.6)
+		"clear": # the weather sun: a disc with short rays
+			Ink.ring(ci, p.call(0.5, 0.5), 0.2 * s, Ink.INK, W, seed)
+			for k in 8:
+				var d := Vector2.from_angle(k * TAU / 8.0)
+				ln.call([p.call(0.5, 0.5) + d * 0.32 * s - o, p.call(0.5, 0.5) + d * 0.44 * s - o], Ink.INK, W)
+		"rain", "storm": # a cloud with falling strokes; the storm's cloud carries a bolt
+			var cloud := [p.call(0.12, 0.5), p.call(0.2, 0.28), p.call(0.4, 0.2), p.call(0.55, 0.3), p.call(0.72, 0.24), p.call(0.88, 0.5), p.call(0.12, 0.5)]
+			ln.call(cloud, Ink.INK, W)
+			if kind == "rain":
+				for x in [0.28, 0.5, 0.72]:
+					ln.call([p.call(x, 0.62), p.call(x - 0.07, 0.86)], Ink.FADED, W)
+			else:
+				ln.call([p.call(0.56, 0.54), p.call(0.4, 0.74), p.call(0.54, 0.74), p.call(0.42, 0.96)], Ink.INK, W + 0.6)
+				ln.call([p.call(0.74, 0.62), p.call(0.68, 0.82)], Ink.FADED, W)
+		"fog": # three wavering banks
+			for y in [0.3, 0.5, 0.7]:
+				ln.call([p.call(0.1, y), p.call(0.3, y - 0.05), p.call(0.5, y + 0.05), p.call(0.7, y - 0.05), p.call(0.9, y)], Ink.INK, W)
 		"river": # two wavering banks with a ripple between
 			for x in [0.3, 0.7]:
 				ln.call(

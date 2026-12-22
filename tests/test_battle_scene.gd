@@ -179,7 +179,8 @@ func test_runs_to_a_result():
 		func(r):
 			got[0] = r,
 	)
-	advance_seconds(b, 400.0)
+	while got[0] == null and b.sim.time < 400.0: # stops at the result: the time after it proves nothing
+		advance_seconds(b, 5.0)
 	T.ok(got[0] != null, "finished was emitted")
 
 

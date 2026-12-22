@@ -62,7 +62,8 @@ func battle(seed_n: int, plan: String) -> Array:
 			var cav := sim.group_ids(0, "cav")
 			if cav.is_empty() or centre(sim, cav).distance_to(round) <= ROUND_NEAR:
 				riding = false
-				if not sim.attack(0, cav, foot[1]):
+				var busy := SideAI.engaged_riders(sim, 0, centre(sim, cav)) # as the computer's riders do (SideAI._flank)
+				if not sim.attack(0, cav, busy if busy >= 0 else foot[1]):
 					sim.give_order(0, "cav", BattleSim.Order.CHARGE)
 	return [sim.winner(), sim.time]
 

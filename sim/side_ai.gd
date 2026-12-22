@@ -74,7 +74,7 @@ static func _defend(sim: BattleSim, side: int) -> void:
 		_hold(sim, side, g, sim.keep.pos if keep else posts[gi % posts.size()])
 		gi += 0 if keep else 1
 	if int(knobs(sim, side).get("ability_bands", 0)) > 0:
-		_use_abilities(sim, side, int(knobs(sim, side).ability_bands))
+		use_abilities(sim, side, int(knobs(sim, side).ability_bands))
 	if not fall_back and sim.town_shut():
 		_help_ladders(sim, side)
 
@@ -130,7 +130,7 @@ static func _help_ladders(sim: BattleSim, side: int) -> void:
 static func _attack(sim: BattleSim, side: int) -> void:
 	_order_place(sim, side, "rear", BattleSim.Order.CHARGE)
 	if int(knobs(sim, side).get("ability_bands", 0)) > 0:
-		_use_abilities(sim, side, int(knobs(sim, side).ability_bands))
+		use_abilities(sim, side, int(knobs(sim, side).ability_bands))
 	var melee := 0
 	var reach := { } # class to the shortest reach of its units, for the classes that stand back (the ranged, the mages)
 	var ground := 0 # living defenders not on a wall
@@ -287,7 +287,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 	var reserve_share := float(ai.get("reserve", 0.0))
 	var s := sim.sides[side]
 	if int(ai.get("ability_bands", 0)) > 0:
-		_use_abilities(sim, side, int(ai.ability_bands))
+		use_abilities(sim, side, int(ai.ability_bands))
 	if s.plan.is_empty():
 		s.plan = {
 			stance = "hold",
@@ -422,7 +422,7 @@ static func _field(sim: BattleSim, side: int) -> void:
 
 ## Phase 8 Part 5 Task 3 (AI_LEVELS.ability_bands): the side's hero uses each ready ability once `bands` or more foe bands are
 ## within AI_ABILITY_NEAR of it (a war cry is wasted on an empty field). Nothing when the hero is dead or there is none.
-static func _use_abilities(sim: BattleSim, side: int, bands: int) -> void:
+static func use_abilities(sim: BattleSim, side: int, bands: int) -> void:
 	var h := sim.sides[side].hero
 	if h == null or h.dead:
 		return
@@ -626,7 +626,7 @@ static func _stance(
 ) -> String:
 	if plan.stance == "charge":
 		return "charge"
-	if _broken(sim, side) or melee == 0 or sim.stalled(GameData.AI_STALL, side):
+	if _broken(sim, side) or melee == 0 or sim.stalled(GameData.AI_STALL * sim.weather.ai_stall_mult, side):
 		return "charge" # a broken foe, no infantry left (riders and shooters alone), or two sides that both wait
 	if strength >= GameData.AI_CHARGE_ODDS:
 		return "charge" if sim.time >= GameData.AI_FORM_TIME else "advance"
@@ -806,7 +806,11 @@ static func _flank(
 		var share := float(knobs(sim, side).get("flank_engaged", GameData.AI_FLANK_ENGAGED))
 		plan.flank = touching >= share * inf.size() or _foe_near(sim, side, cav)
 	if plan.flank: # into the foe's line (its end band, from the wing: a flank), or the foe riders that came at them
-		_aim(sim, side, cav, [] if _foe_near(sim, side, cav) else LINE)
+		var busy := engaged_riders(sim, side, _centre(sim, cav))
+		if busy >= 0: # first the foe riders that fight our men: they stand in the way and turn their flank to us
+			sim.attack(side, cav, busy)
+		else:
+			_aim(sim, side, cav, [] if _foe_near(sim, side, cav) else LINE)
 		return
 	if rest != Vector2.INF: # a river: no wing across the water, the riders wait where they are told
 		_hold_ids(sim, side, cav, rest, plan.axis)
@@ -830,8 +834,75 @@ static func _flank(
 	if prev != Vector2.INF and w.distance_to(prev) <= GameData.AI_FLANK_STEADY:
 		w = prev
 	plan.wing = w
-	_hold_ids(sim, side, cav, w, w.direction_to(sim.nearest_enemy(side, w).pos))
 	sim.set_run(side, cav, true) # phase E: bands walk by default; the riders ride round to the wing
+	var via := _ride_round(sim, side, _centre(sim, cav), w) # no band rides through another (melee at contact): round it
+	var was: Vector2 = plan.get("via", Vector2.INF)
+	if via != Vector2.INF:
+		if was == Vector2.INF or via.distance_to(was) > GameData.AI_FLANK_STEADY or w != prev:
+			sim.move_route(side, cav, PackedVector2Array([via, w]), true)
+			plan.via = via
+		return
+	plan.via = Vector2.INF
+	_hold_ids(sim, side, cav, w, w.direction_to(sim.nearest_enemy(side, w).pos))
+
+
+## Melee at contact (owner 2026-12-22: no band walks through another, so riders cannot ride through foe riders to the foe's
+## foot): the band_key of the foe's melee rider band (flank place) with a man fighting one of `side`'s men (AI_ENGAGED_GAP),
+## the one nearest `from`; -1 with none. Our riders charge it before the foe's line: it is busy, so their blow lands in its
+## flank or rear. The person's flank plan of tests/exit_test_e.gd asks the same.
+static func engaged_riders(sim: BattleSim, side: int, from: Vector2) -> int:
+	var best := -1
+	var best_d := INF
+	for u in sim.units:
+		if u.side == side or u.dead or u.routed or u.band < 0 or u.ranged or GameData.place_of(u.cls) != "flank":
+			continue
+		var t := u.target
+		if t == null or t.dead or t.side != side or u.pos.distance_to(t.pos) - u.radius - t.radius > GameData.AI_ENGAGED_GAP:
+			continue
+		var d := u.pos.distance_to(from)
+		if d < best_d:
+			best_d = d
+			best = BattleSim.band_key(u)
+	return best
+
+
+## A waypoint round the foe band nearest the straight way from `from` to `to` when one of its men stands within
+## AI_ROUND_CLEAR of that way: its centre moved off the way, on the side the way passes it, by its spread plus
+## AI_ROUND_CLEAR (kept HOLD_MARGIN inside the arena); Vector2.INF when the way is clear.
+static func _ride_round(sim: BattleSim, side: int, from: Vector2, to: Vector2) -> Vector2:
+	var seg := to - from
+	var len2 := seg.length_squared()
+	if len2 < 1.0:
+		return Vector2.INF
+	var near := GameData.AI_ROUND_CLEAR
+	var hit: SimUnit = null
+	for u in sim.units:
+		if u.side == side or u.dead or u.routed or u.band < 0 or u.structure:
+			continue
+		var q := from + seg * clampf((u.pos - from).dot(seg) / len2, 0.0, 1.0)
+		var d := u.pos.distance_to(q)
+		if d < near:
+			near = d
+			hit = u
+	if hit == null:
+		return Vector2.INF
+	var c := Vector2.ZERO
+	var n := 0
+	for u in sim.units:
+		if u.side == hit.side and u.band == hit.band and not u.dead and not u.routed:
+			c += u.pos
+			n += 1
+	c /= n
+	var spread := 0.0
+	for u in sim.units:
+		if u.side == hit.side and u.band == hit.band and not u.dead and not u.routed:
+			spread = maxf(spread, u.pos.distance_to(c))
+	var q := from + seg * clampf((c - from).dot(seg) / len2, 0.0, 1.0)
+	var off := c.direction_to(q)
+	if off == Vector2.ZERO:
+		off = seg.normalized().orthogonal()
+	var m := Vector2(GameData.HOLD_MARGIN, GameData.HOLD_MARGIN)
+	return (c + off * (spread + GameData.AI_ROUND_CLEAR)).clamp(sim.arena.position + m, sim.arena.end - m)
 
 
 ## Mounted shooters (ranged troops of the flank place: centaurs) do not wait at the wing: they charge from the first second,
@@ -912,7 +983,7 @@ static func _river_stance(
 		return "charge"
 	var holds := sim.holder == side or strength < GameData.AI_HILL_ODDS
 	var strong_holder := sim.holder == side and strength >= GameData.AI_HILL_ODDS
-	var stall := GameData.AI_HOLDER_STALL if strong_holder else GameData.AI_STALL
+	var stall: float = (GameData.AI_HOLDER_STALL if strong_holder else GameData.AI_STALL) * sim.weather.ai_stall_mult
 	if sim.stalled(stall, side):
 		return "charge"
 	if plan.stance == "force" or not holds:

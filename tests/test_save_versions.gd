@@ -1,5 +1,5 @@
 extends RefCounted
-## Saves kept across versions: version 11 (the hero record's main / wounded / won / took / story / traits, phase 9 Part 2)
+## Saves kept across versions: version 12 (the state's weather, phase 10 Part 3), version 11 (the hero record's main / wounded / won / took / story / traits, phase 9 Part 2)
 ## and version 10 (the state's difficulty, phase 8 Part 1; its heroes get the defaults) load and play a turn; every save
 ## from before the new map (1 to 7), version 8 (the leader field, before the champion) and version 9 (before the
 ## difficulty) is refused with a plain message and never converted.
@@ -23,6 +23,7 @@ func test_a_slot_must_be_a_plain_file_name() -> void:
 func test_v10_and_v11_have_save_files() -> void:
 	T.ok(FileAccess.file_exists(DIR.path_join("v10.save")), "version 10 has a save file")
 	T.ok(FileAccess.file_exists(DIR.path_join("v11.save")), "version 11 has a save file")
+	T.ok(FileAccess.file_exists(DIR.path_join("v12.save")), "version 12 has a save file")
 
 
 func test_v10_loads_and_plays_a_turn() -> void:
@@ -31,6 +32,25 @@ func test_v10_loads_and_plays_a_turn() -> void:
 
 func test_v11_loads_and_plays_a_turn() -> void:
 	_loads_and_plays("v11")
+
+
+func test_v12_loads_and_plays_a_turn() -> void:
+	_loads_and_plays("v12")
+
+
+func test_v12_keeps_its_weather() -> void:
+	var s: CampaignState = SaveGame.load_slot("v12", DIR).state
+	T.eq(s.weather.now.size(), s.weather.next.size(), "a now and a forecast for every region")
+	T.ok(not s.weather.now.is_empty(), "the weather is saved")
+
+
+## A save of version 11 has no weather: it opens clear everywhere with the forecast rolled.
+func test_v11_opens_clear_with_a_forecast() -> void:
+	var s: CampaignState = SaveGame.load_slot("v11", DIR).state
+	T.ok(s.weather.is_empty(), "version 11 has no weather")
+	var c := Campaign.from_state(s)
+	T.ok(c.state.weather.now.all(func(k: String) -> bool: return k == "clear"), "clear everywhere")
+	T.eq(c.state.weather.next.size(), c.state.weather.now.size(), "the forecast is rolled")
 
 
 func test_v10_heroes_get_the_defaults() -> void:

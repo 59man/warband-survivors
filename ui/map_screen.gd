@@ -45,6 +45,7 @@ const WHEEL_STEP := 1.18 # one wheel notch's zoom factor
 const OWN_WALK_SECS := 0.8 # a person's army walks its turn-length in this long
 const FOE_WALK_SECS := 0.4 # a computer's army inside the viewer's sight
 const TOP_H := 52.0 # height of the iron top bar
+const SEASON_GLYPH := { spring = "plain", summer = "clear", autumn = "forest", winter = "fog" } # the ink glyph beside the season in the top bar
 const BOTTOM_H := 190.0 # height of the bottom panels
 const MINIMAP := 190.0 # diameter of the round minimap
 const END_TURN := 92.0 # diameter of the round End turn button, over the minimap's bottom right corner
@@ -97,6 +98,9 @@ var _walk_secs := 0.0
 var _bar_flag: Ink.Symbol
 var _bar_faction: Label
 var _bar_turn: Label
+var _bar_season: Label # "Autumn 3/6" (phase 10 Part 3)
+var _bar_season_glyph: Ink.Symbol
+var _weather_tip: PanelContainer # the weather under the mouse: glyph, now, glyph, next
 var _bar_gold: Label # the gold number label, from stat_slot
 var _bar_income: Label # the income line beside the gold slot
 var _stat_slot: Dictionary = { } # resource key to its slot Panel
@@ -111,6 +115,9 @@ var _army_panel: ArmyPanel
 var _minimap: Minimap
 var _arrows_key: Array = []
 var _arrows_cache: Array[PackedVector2Array] = []
+var _order_key: Array = [] # what _order_plan was searched for
+var _order_plan := { }
+var _ribbon: RealmRibbon
 var _reach_key: Array = [] # what _reach_cache was flooded for
 var _reach_cache: Array[Vector2i] = []
 var _plates_cam := Transform3D() # the camera (and map size) the plates were last hung for
@@ -163,6 +170,7 @@ func refresh() -> void:
 		if i < 0 or c.state.armies[i].faction != c.state.current:
 			selected = -1
 			_clear_plan()
+	_ribbon.show_realm(c, selected)
 	var f: Dictionary = c.state.factions[c.state.current]
 	var colour := c.faction_colour(c.state.current)
 	_bar_faction.text = c.faction_name(c.state.current)
@@ -170,6 +178,9 @@ func refresh() -> void:
 	_bar_flag.colour = colour
 	_bar_flag.queue_redraw()
 	_bar_turn.text = "Turn %d" % c.state.turn
+	_bar_season.text = season_text()
+	_bar_season_glyph.kind = SEASON_GLYPH.get(c.season(), "clear")
+	_bar_season_glyph.queue_redraw()
 	# the stat slots: gold always, then each economy store that is on
 	var cur := c.state.current
 	var econ := CampaignData.economy(c.faction_kind(cur))
@@ -365,9 +376,26 @@ func skip_playback() -> void:
 	_finish_play()
 
 
+## The season and the turn in it ("Autumn 3/6"): CampaignData.SEASONS and TURNS_PER_SEASON.
+func season_text() -> String:
+	return "%s %d/%d" % [c.season().capitalize(), (c.state.turn - 1) % CampaignData.TURNS_PER_SEASON + 1, CampaignData.TURNS_PER_SEASON]
+
+
+## The weather on `cell` as one line: "Rain now (march x1.1), Storm next turn". An effect shows only where it is not 1.
+func weather_text(cell: Vector2i) -> String:
+	var now := GameData.weather(c.weather_at(cell))
+	var next := GameData.weather(c.forecast_at(cell))
+	var fx: Array[String] = []
+	if not is_equal_approx(float(now.map_cost_mult), 1.0):
+		fx.append("march x%s" % str(snappedf(now.map_cost_mult, 0.01)))
+	if int(now.sight) != 0:
+		fx.append("sight %d" % int(now.sight))
+	return "%s now%s, %s next turn" % [now.name, " (%s)" % ", ".join(fx) if not fx.is_empty() else "", next.name]
+
+
 ## The top bar as a single line of text: faction, turn, gold, each resource and the income (used by tests and older screens).
 func bar_text() -> String:
-	var parts: Array[String] = [_bar_faction.text, _bar_turn.text, _bar_gold.text]
+	var parts: Array[String] = [_bar_faction.text, _bar_turn.text, _bar_season.text, _bar_gold.text]
 	if _bar_income != null:
 		parts.append(_bar_income.text)
 	for key: String in RESOURCES:
@@ -386,6 +414,8 @@ func say(text: String) -> void:
 ## Stops the map taking input (a menu or panel is on top). Unlocking puts the focus back on the map.
 func lock(on: bool) -> void:
 	_locked = on
+	if on and _weather_tip != null:
+		_weather_tip.visible = false
 	if not on and _container != null and is_inside_tree():
 		_container.grab_focus()
 
@@ -564,6 +594,13 @@ func _show_events() -> void:
 		var b := _event_button("march", "foe", tip)
 		b.pressed.connect(func() -> void: _jump_event(m.target))
 		_event_buttons.append(b)
+	# marches ordered before, waiting for the person's word: the first such army
+	for a: Dictionary in c.state.armies:
+		if a.faction == me and c.has_order(a.id) and a.points > 0.0:
+			var b := _event_button("banner", "orders", "%s waits to march on" % c.army_name(a.id))
+			b.pressed.connect(_ribbon_army.bind(int(a.id)))
+			_event_buttons.append(b)
+			break
 	# a pending skill pick: the first own hero with a level waiting
 	for a: Dictionary in c.state.armies:
 		if a.faction != me:
@@ -591,6 +628,24 @@ func _show_events() -> void:
 		y += EVENT_W + 10.0
 
 
+func _ribbon_army(id: int) -> void:
+	if _locked or c.army_index(id) < 0:
+		return
+	focus_on_cell(c.state.armies[c.army_index(id)].cell)
+	select_army(id)
+
+
+func _ribbon_city(city: int, open: bool) -> void:
+	if _locked:
+		return
+	if open:
+		city_opened.emit(city)
+		return
+	selected = -1
+	_clear_plan()
+	focus_node(c.state.cities[city].node)
+
+
 ## One round event button on the right edge.
 func _event_button(icon: String, name: String, tip: String) -> Button:
 	var b := Button.new()
@@ -601,7 +656,7 @@ func _event_button(icon: String, name: String, tip: String) -> Button:
 	b.add_theme_stylebox_override("normal", UiTheme.box(UiTheme.PANEL, UiTheme.INK_DIM, 1))
 	b.add_theme_stylebox_override("hover", UiTheme.box(UiTheme.PANEL, UiTheme.GOLD, 1))
 	b.add_theme_stylebox_override("pressed", UiTheme.box(UiTheme.PANEL, UiTheme.BLOOD, 1))
-	var sym := Ink.Symbol.new(icon, Ink.INK, EVENT_W * 0.5)
+	var sym := Ink.Symbol.new(icon, InkIcons.BONE, EVENT_W * 0.5)
 	sym.position = Vector2((EVENT_W - EVENT_W * 0.5) * 0.5, (EVENT_W - EVENT_W * 0.5) * 0.5)
 	sym.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(sym)
@@ -661,6 +716,9 @@ func _build() -> void:
 	_bar_spacer(row)
 	row.add_child(Ink.Symbol.new("hourglass", UiTheme.TEXT, 26.0))
 	_bar_turn = UiTheme.label(row, "", 22, UiTheme.TEXT)
+	_bar_season_glyph = Ink.Symbol.new("plain", UiTheme.TEXT, 26.0)
+	row.add_child(_bar_season_glyph)
+	_bar_season = UiTheme.label(row, "", 22, UiTheme.TEXT)
 	# the stat slots: gold always, then each economy store that is on
 	_build_stat_slots(row)
 	_bar_spacer(row)
@@ -677,6 +735,17 @@ func _build() -> void:
 	_build_bottom_panels()
 	# the right-edge event strip
 	_build_events()
+	# the person's heroes and towns down the left edge
+	_ribbon = RealmRibbon.new()
+	_ribbon.name = "Ribbon"
+	_ribbon.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	_ribbon.offset_left = 8.0
+	_ribbon.offset_right = 8.0 + RealmRibbon.WIDTH
+	_ribbon.offset_top = TOP_H + 12.0
+	_ribbon.offset_bottom = -(BOTTOM_H + 20.0)
+	_ribbon.army_picked.connect(_ribbon_army)
+	_ribbon.city_picked.connect(_ribbon_city)
+	add_child(_ribbon)
 	# input timer
 	_hover_timer = Timer.new()
 	_hover_timer.one_shot = true
@@ -819,6 +888,22 @@ func _build_bottom_panels() -> void:
 	_msg.add_theme_color_override("font_outline_color", Color.BLACK)
 	_msg.add_theme_constant_override("outline_size", 6)
 	_msg.visible = false
+	# the weather under the mouse, a small plate under the top bar (phase 10 Part 3)
+	_weather_tip = PanelContainer.new()
+	_weather_tip.name = "WeatherTip"
+	_weather_tip.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_weather_tip.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_weather_tip.offset_top = TOP_H + 8.0
+	_weather_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_weather_tip.visible = false
+	_weather_tip.add_theme_stylebox_override("panel", UiTheme.box(Color(UiTheme.PANEL, 0.85), UiTheme.DIM, 1))
+	var tip_row := HBoxContainer.new()
+	tip_row.add_theme_constant_override("separation", 8)
+	_weather_tip.add_child(tip_row)
+	tip_row.add_child(Ink.Symbol.new("clear", UiTheme.TEXT, 24.0))
+	UiTheme.label(tip_row, "", 18, UiTheme.TEXT)
+	tip_row.add_child(Ink.Symbol.new("clear", UiTheme.TEXT, 24.0))
+	add_child(_weather_tip)
 	# minimap: bottom right
 	_minimap = Minimap.new()
 	_minimap.name = "Minimap"
@@ -966,6 +1051,14 @@ func _army_action(name: String) -> void:
 			_place_pressed()
 		"open_town":
 			_open_city_here()
+		"march_on":
+			_march_on_pressed()
+		"cancel_march":
+			c.cancel_march(selected)
+			_clear_plan()
+			refresh()
+		"range":
+			_toggle_range()
 		"assault":
 			_assault_pressed()
 		"sally":
@@ -1025,6 +1118,7 @@ func _refresh_view() -> void:
 				camp = bool(a.get("camp", { }).get("encamped", false)), # an encamped horde shows its camp (phase 8 Part 3)
 			}
 		)
+	_view.set_weather(CampaignData.WEATHER_REGION, c.state.weather.get("now", []))
 	_view.set_armies(armies)
 	var camps: Array[Dictionary] = []
 	for i in c.state.camps.size():
@@ -1160,6 +1254,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		_help.open()
 	elif e.is_action_pressed(&"map_end_turn", false):
 		_ask_end_turn()
+	elif e.is_action_pressed(&"map_range", false):
+		_toggle_range()
 	elif e.is_action_pressed(&"map_city", false):
 		_open_city_here()
 	elif (
@@ -1225,7 +1321,7 @@ func _gui_input(e: InputEvent) -> void:
 			_dragged = true
 		_pan(e.relative)
 		accept_event()
-	elif e is InputEventMouseMotion and selected >= 0:
+	elif e is InputEventMouseMotion:
 		_hover_local = e.position - Vector2(0.0, TOP_H)
 		_hover_timer.start() # the path shows once the mouse has been still for HOVER_WAIT
 
@@ -1269,7 +1365,7 @@ func _is_foe_army(id: int) -> bool:
 func _order_click(local: Vector2) -> void:
 	if selected < 0:
 		return
-	var hit := _view.pick(local, _pick_order())
+	var hit := _view.pick(local, _pick_order(), selected)
 	if hit.cell == NO_CELL:
 		return
 	_focus_cell = hit.cell
@@ -1307,10 +1403,11 @@ func hover_action(local: Vector2, picked := { }) -> String:
 func hover_at(local: Vector2) -> void:
 	if c == null or _view == null:
 		return
+	_show_weather_tip(local)
 	if selected < 0 or _playing:
 		_set_hint_city(-1)
 		return
-	var hit: Dictionary = _view.pick(local, _pick_order())
+	var hit: Dictionary = _view.pick(local, _pick_order(), selected)
 	var cell: Vector2i = hit.cell
 	var action := hover_action(local, hit)
 	_set_hint_city(c.state.city_at_cell(cell) if action == "siege" and cell != NO_CELL else -1)
@@ -1321,6 +1418,20 @@ func hover_at(local: Vector2) -> void:
 	else:
 		_clear_plan()
 		_hover_cell = cell
+
+
+## The weather of the cell under `local` in the small plate under the top bar; hidden over no land.
+func _show_weather_tip(local: Vector2) -> void:
+	var cell: Vector2i = _view.pick(local, _pick_order()).cell
+	_weather_tip.visible = cell != NO_CELL
+	if cell == NO_CELL:
+		return
+	var row := _weather_tip.get_child(0)
+	row.get_child(0).kind = c.weather_at(cell)
+	row.get_child(1).text = weather_text(cell)
+	row.get_child(2).kind = c.forecast_at(cell)
+	for k in [0, 2]:
+		row.get_child(k).queue_redraw()
 
 
 ## Plans the selected army's march to `cell` and draws it (nothing is drawn when there is no plan).
@@ -1480,12 +1591,55 @@ func _deselect() -> void:
 		refresh()
 
 
+## No hovered march: what stays drawn is the selected army's standing order and, with the Range toggle on, its reach.
 func _clear_plan() -> void:
 	_hover_cell = NO_CELL
 	_plan = { }
-	if _view != null:
-		_view.show_path([] as Array[Vector2i], [] as Array[int])
-		_view.show_reach([] as Array[Vector2i])
+	if _view == null:
+		return
+	var cells: Array[Vector2i] = []
+	var ends: Array[int] = []
+	var reach: Array[Vector2i] = []
+	var i := c.army_index(selected) if c != null and selected >= 0 else -1
+	if i >= 0 and not _playing:
+		var a: Dictionary = c.state.armies[i]
+		if a.target != NO_CELL:
+			var key := [a.id, a.cell, a.target, a.points]
+			if key != _order_key: # hovering clears the plan at every cell: the way is searched once
+				_order_key = key
+				_order_plan = c.plan(selected, a.target)
+			if _order_plan.reason == "":
+				cells = _order_plan.cells
+				ends = _order_plan.ends
+		if Settings.map_range:
+			reach = _reach_cells(a)
+	_view.show_path(cells, ends)
+	_view.show_reach(reach)
+
+
+func _toggle_range() -> void:
+	Settings.map_range = not Settings.map_range
+	Settings.save_settings()
+	_clear_plan()
+	refresh()
+
+
+## The person confirms the selected army's march of an earlier turn.
+func _march_on_pressed() -> void:
+	var blocked := _order_blocked()
+	if blocked != "":
+		if blocked != "-":
+			say(blocked)
+		return
+	var id := selected
+	_leave_siege_then(
+		func() -> void:
+			c.march_on(id)
+			_clear_plan()
+			refresh()
+			play(c.take_moves())
+			_moved()
+	)
 
 
 ## The zoom and pan of the map camera. `zoom_at` / `pan_by` are the dev-shot and test entry points.
@@ -1558,6 +1712,10 @@ func _play_visible(m: Dictionary) -> bool:
 
 
 func _process(delta: float) -> void:
+	if c != null and _rig != null and not _locked and not confirm_open and not _help.visible and is_visible_in_tree():
+		var dir := Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
+		if dir != Vector2.ZERO:
+			_rig.pan(dir, delta)
 	_place_plates()
 	if _minimap != null and _rig != null and _rig.camera.global_transform != _minimap_cam:
 		_minimap_cam = _rig.camera.global_transform # the view box follows every camera move (wheel, drag, keys)

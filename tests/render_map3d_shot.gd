@@ -1,7 +1,7 @@
 extends SceneTree
 ## Dev picture of the 3D campaign map (phase D Task 6), not a test. Run on a virtual display:
 ## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_map3d_shot.gd --
-##   --out=build/shots/map3d.png --size=large --seed=5 [--fog] [--camps] [--town=N] [--factions=N]
+##   --out=build/shots/map3d.png --size=large --seed=5 [--fog] [--camps] [--weather] [--town=N] [--factions=N]
 ## Builds a generated campaign map (small | medium | large), a MapView, a camera at the battle camera's 55 degree tilt
 ## looking at the middle, the map's towns and armies; --fog shows the fog of a fake sight circle round the first town.
 ## Saves the PNG and prints its mean brightness (a black frame is a failure), plus a `MAP3D build_ms=.. draw_calls=..`
@@ -14,6 +14,7 @@ func _initialize() -> void:
 	var map_seed := 5
 	var fog := false
 	var camps := false
+	var weather := false
 	var focus := Vector2.ZERO
 	var town_n := -1
 	var factions_n := 0
@@ -32,6 +33,8 @@ func _initialize() -> void:
 			factions_n = int(a.get_slice("=", 1))
 		elif a == "--camps":
 			camps = true
+		elif a == "--weather": # the regions cycle rain, fog, storm, clear
+			weather = true
 	await process_frame
 	var factions: int = factions_n if factions_n > 0 else CampaignData.MAP_SIZES[size].factions[2]
 	var camp := Campaign.from_state(Campaign.generated(map_seed, size, "humans", factions))
@@ -83,6 +86,12 @@ func _initialize() -> void:
 		focus = grid.centre(t0c + Vector2i(7, 1))
 	for i in camp.state.cities.size():
 		print("TOWN ", i, " owner=", camp.faction_kind(camp.state.cities[i].owner))
+	if weather:
+		var n := grid.regions(CampaignData.WEATHER_REGION)
+		var kinds := []
+		for i in n.x * n.y:
+			kinds.append(["rain", "fog", "storm", "clear"][i % 4])
+		view.set_weather(CampaignData.WEATHER_REGION, kinds)
 	if fog:
 		_fake_fog(view, grid, camp.state.cities[0].cell)
 	var mid := grid.origin + Vector2(grid.size) * CampaignData.MAP_CELL * 0.5

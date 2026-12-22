@@ -79,8 +79,11 @@ func outer(s: BattleSim, u: SimUnit, t: SimUnit) -> bool:
 	return (u.file == 0 and d < 0.0) or (u.file == count - 1 and d > 0.0)
 
 
+## In a shape that holds its ranks (a loose line breaks into a melee: owner 2026-12-22, test_melee_contact.gd).
 func test_only_front_ranks_strike() -> void:
 	var s := battle({ swordsman = 40 }, { halberdier = 40 })
+	for side in 2:
+		s.set_shape(side, members(s, side, live_bands(s, side)[0]), "wall")
 	run(s, 30)
 	var foe := BattleSim.band_key(s.units[members(s, 0, live_bands(s, 0)[0])[0]])
 	T.ok(s.attack(1, members(s, 1, live_bands(s, 1)[0]), foe), "the halberdiers attack")
@@ -124,7 +127,8 @@ func test_attack_stops_at_contact() -> void:
 	var a: Vector2 = att.anchor
 	var front: Vector2 = s.sides[0].bands[b0].anchor
 	var gap := (front - a).dot(f)
-	T.ok(gap <= 2.0 and gap > -1.0, "front to front %.2f m" % gap)
+	# the men step out of the ranks to fight (owner 2026-12-22), so the blocks stop up to MELEE_ENGAGE_R apart
+	T.ok(gap <= GameData.MELEE_ENGAGE_R and gap > -1.0, "front to front %.2f m" % gap)
 	var row: float = GameData.SHAPES.line.row
 	var deep := 0
 	for id in members(s, 0, b0):

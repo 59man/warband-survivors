@@ -19,11 +19,12 @@ extends RefCounted
 ## defence again on purpose (merged after PLAY-07); they were last_stand 1486526955, mirror 3261893378, defence 3528188392.
 ## Owner 2026-12-22 (TROOP_HP_SCALE 8.5 -> 6.375, 25 % less health) moved all seven on purpose; they were skirmish 1888619441,
 ## last_stand 3098834130, mirror 2243775386, field 3612095543, siege 3782221037, defence 2846690696, crossing 2844477419.
+## Melee at contact, Total War style (owner 2026-12-22, BattleSim._brawl_target, _close_foe), moved the fighting ones on purpose.
 const HASHES := {
-	skirmish = 1912032924,
-	last_stand = 3837504024,
-	mirror = 577759881,
-	field = 3423134060,
+	skirmish = 3555181955,
+	last_stand = 2328587136,
+	mirror = 3648676376,
+	field = 1032790634,
 	siege = 1761829111,
 	defence = 506999071,
 	crossing = 1864725578,

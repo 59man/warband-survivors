@@ -2,7 +2,7 @@ class_name ArmyPanel
 extends PanelContainer
 ## The bottom-centre panel of the campaign screen: the selected army's regiments and orders, or a focused town's
 ## garrison and siege orders. It only reads the campaign and asks for orders through the `action` signal (names:
-## "encamp", "raid", "open_camp", "place_converts", "open_town", "assault", "sally"). Splitting and merging regiments
+## "encamp", "raid", "open_camp", "place_converts", "open_town", "assault", "sally", "march_on", "cancel_march", "range"). Splitting and merging regiments
 ## is the Exchange view and the town screen's Merge plates, not plates here.
 ## The Exchange plate (phase 9 Part 2 Task 6) shows with an own army beside (Campaign.can_exchange either way): it turns the
 ## panel into two card strips, the selected army above and the other below; a click on a card asks for that regiment to move
@@ -26,6 +26,9 @@ var _chips: HBoxContainer
 var _strip2: HFlowContainer # the partner's regiments, shown while exchanging
 var _title2: Label
 var _exchange: Button
+var _march_on: Button
+var _cancel_march: Button
+var _range: Button
 var _next: Button
 var _exchanging := false
 var _partner := -1 # the army below the selected one while exchanging
@@ -83,6 +86,12 @@ func _init() -> void:
 	acts.add_theme_constant_override("separation", 4)
 	acts.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(acts)
+	_march_on = _action_button(acts, "March on", "march_on")
+	_march_on.tooltip_text = "Go on with the march ordered before"
+	_cancel_march = _action_button(acts, "Cancel march", "cancel_march")
+	_range = _action_button(acts, "Range", "range")
+	_range.toggle_mode = true
+	_range.tooltip_text = "Show how far this army can go this turn"
 	_exchange = _action_button(acts, "Exchange", "exchange")
 	_exchange.pressed.connect(_toggle_exchange)
 	_next = _action_button(acts, "Next army", "next")
@@ -118,6 +127,11 @@ func show_army(camp: Campaign, id: int, city := -1) -> void:
 	var horde: bool = a.faction == me and _c.is_horde(a.faction)
 	_hide_orders()
 	_exchange_update(a)
+	var order: bool = a.faction == me and _c.has_order(id)
+	_march_on.visible = order and a.points > 0.0
+	_cancel_march.visible = order
+	_range.visible = a.faction == me
+	_range.set_pressed_no_signal(Settings.map_range)
 	_encamp.visible = horde
 	_raid.visible = horde
 	_open_camp.visible = horde
@@ -277,7 +291,7 @@ func _fill_cards(regs: Array, col: Color) -> void:
 
 
 func _hide_orders() -> void:
-	for b: Button in [_exchange, _next, _encamp, _raid, _open_camp, _place, _open_town, _assault, _sally]:
+	for b: Button in [_march_on, _cancel_march, _range, _exchange, _next, _encamp, _raid, _open_camp, _place, _open_town, _assault, _sally]:
 		b.visible = false
 
 

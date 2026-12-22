@@ -3,7 +3,7 @@ extends RefCounted
 ## pages, the menu backdrop, town name bands that never meet, and the deploy hint that goes after the first placement.
 
 const SCREEN := Vector2(1280, 800)
-const NOT_BATTLE := ["map_city", "map_end_turn", "city_panel", "campaign_help", "reroll"] # campaign and menu actions
+const NOT_BATTLE := ["map_city", "map_range", "map_end_turn", "city_panel", "campaign_help", "reroll"] # campaign and menu actions
 
 var tree: SceneTree
 var vp: SubViewport
@@ -234,3 +234,13 @@ func test_the_deploy_hint_shows_and_goes_after_the_first_placement() -> void:
 	b.line_order(p - Vector2(10, 0), p + Vector2(10, 0))
 	T.ok(not b.hud.deploy_hint_visible(), "gone after the first placement")
 	T.ok(b.hud.deploy_visible(), "the Start button stays")
+
+
+## Phase 10 Part 3 Task 4: the campaign help has a seasons and weather page built from the data.
+func test_the_campaign_help_names_the_seasons_and_each_weather() -> void:
+	var t := CampaignHelp.text()
+	T.ok(t.contains("SEASONS AND WEATHER"), "the page exists")
+	for k in CampaignData.SEASONS:
+		T.ok(t.contains(k.capitalize()), "the help names " + k)
+	for k in GameData.WEATHER:
+		T.ok(t.contains(GameData.WEATHER[k].desc), "the help carries the desc of " + k)

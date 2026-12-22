@@ -18,7 +18,16 @@ const NO_CELL := Vector2i(-1, -1)
 const WATER_SHADER := preload("res://view/water.gdshader")
 const TERRAIN_SHADER := preload("res://view/map_terrain.gdshader")
 const PROP_SHADER := preload("res://view/map_prop.gdshader")
+const WEATHER_SHADER := preload("res://view/map_weather.gdshader")
 const NOISE_SIZE := 256
+const WEATHER_SPAN := 400.0 # metres: a whole region, what WEATHER_RAIN_DIVISOR counts for
+const WEATHER_LIFT := 14.0 # metres above the highest ground the weather sheets lie
+const WEATHER_FOG_ALPHA := 0.45
+const WEATHER_RAIN_ALPHA := 0.24
+const WEATHER_STORM_ALPHA := 0.4
+const WEATHER_RAIN_DIVISOR := 8 # GameData.WEATHER rain (drops a second in a battle) / this = streaks over one 400 m region
+const WEATHER_RAIN_SPEED := 40.0 # metres a second
+const WEATHER_STREAK := Color(0.78, 0.84, 0.92, 0.55)
 
 # Look tuning (not rules data). Grimdark: cold greens, browns and grey rock.
 const GROUND_COLOURS := {
@@ -47,6 +56,8 @@ const TREE_TRUNK := Color("#3a2c1c")
 const TREE_FOLIAGE := Color("#26361f")
 const UNIT_SCALE := 4.0 # unit models are man-sized; on a 10 m cell they are lifted to read
 const FIGURE_SCALE := 3.0 # an army's figure: 0.75 x UNIT_SCALE, standing a bit under a keep (phase 9 UI Task 4)
+const PICK_PAD := 8.0 # px round a figure that still picks it
+const TOWN_PICK_R := 12.0 # m from a town's middle to the side of what picks it
 const FIGURE_MIN_PX := 40.0 # the figure is scaled up so its height on screen never drops below this
 const SHIELD_OFFSET := Vector2(110.0, 50.0) # texture pixels: the shield stands right of the feet, a fixed screen distance
 const SHIELD_PIXEL := 0.00048 # the men shield and its number: fixed screen size (about 60 px wide)
@@ -98,6 +109,8 @@ var _reach_root: Node3D
 var _water_root: Node3D
 var _crossing_root: Node3D
 var _atmo_root: Node3D
+var _weather_root: Node3D # one node per region with rain, fog or a storm (set_weather)
+var _weather_sig := [] # the region side and kinds the weather nodes were built for
 var _army_nodes := { } # id -> Node3D
 var _figures := { } # id -> {node: Node3D (the figure, pin and shield: scaled up when far), height: float (metres)}
 var _figure_view := Transform3D() # the camera the figures were last sized for
@@ -483,7 +496,8 @@ func show_reach(cells: Array[Vector2i]) -> void:
 ## What stands under `screen_pos`: {cell: Vector2i, army: int (-1), city: int (-1)}. The ray of the viewport's current
 ## camera (a CameraRig's or a Camera3D the caller set) onto the terrain height; the cell is where it lands.
 ## `prefer`: army ids in order of preference when several stand on the cell (the selected one, then the viewer's own).
-func pick(screen_pos: Vector2, prefer: Array = []) -> Dictionary:
+## `skip` is an army whose figure does not count: the ground behind the army being ordered stays clickable.
+func pick(screen_pos: Vector2, prefer: Array = [], skip := -1) -> Dictionary:
 	var miss := { cell = NO_CELL, army = -1, city = -1 }
 	if grid == null:
 		return miss
@@ -500,6 +514,15 @@ func pick(screen_pos: Vector2, prefer: Array = []) -> Dictionary:
 	var cell := grid.cell_of(Vector2(hit.x, hit.z))
 	if not grid.inside(cell):
 		return miss
+	# the drawn figure counts too, not only the cell under its feet (owner 2026-12-22)
+	if not _army_cells.values().has(cell):
+		var fig := _figure_at(cam, screen_pos, prefer, skip)
+		if fig >= 0:
+			cell = _army_cells[fig]
+		elif not _town_cells.values().has(cell):
+			var town := _town_at(cam, screen_pos)
+			if town >= 0:
+				cell = _town_cells[town]
 	var army := -1
 	for id: int in prefer:
 		if _army_cells.get(id, NO_CELL) == cell:
@@ -516,6 +539,46 @@ func pick(screen_pos: Vector2, prefer: Array = []) -> Dictionary:
 			city = k
 			break
 	return { cell = cell, army = army, city = city }
+
+
+## The army whose drawn figure (PICK_PAD px round it) lies under `screen_pos`, the nearest one, those of `prefer` first; -1.
+func _figure_at(cam: Camera3D, screen_pos: Vector2, prefer: Array, skip: int) -> int:
+	var best := -1
+	var best_d := INF
+	for id: int in _figures:
+		var root := (_figures[id].node as Node3D).get_parent() as Node3D
+		if id == skip or not _army_cells.has(id) or cam.is_position_behind(root.global_position):
+			continue
+		var px := figure_px(id)
+		var foot := cam.unproject_position(root.global_position)
+		var box := Rect2(foot.x - px * 0.5, foot.y - px, px, px).grow(PICK_PAD)
+		if not box.has_point(screen_pos):
+			continue
+		var d := box.get_center().distance_to(screen_pos) - (10000.0 if id in prefer else 0.0)
+		if d < best_d:
+			best_d = d
+			best = id
+	return best
+
+
+## The town whose walls or keep lie under `screen_pos` (from its ground to its banner, TOWN_PICK_R m to each side); -1.
+func _town_at(cam: Camera3D, screen_pos: Vector2) -> int:
+	var best := -1
+	var best_d := INF
+	for k: int in _town_cells:
+		var c := grid.centre(_town_cells[k])
+		var base := Vector3(c.x, ground_height(_town_cells[k]), c.y)
+		if cam.is_position_behind(base):
+			continue
+		var foot := cam.unproject_position(base)
+		var r := maxf(foot.distance_to(cam.unproject_position(base + cam.global_basis.x * TOWN_PICK_R)), PICK_PAD)
+		var top := cam.unproject_position(town_top(k, "")).y
+		var box := Rect2(foot.x - r, top, r * 2.0, maxf(foot.y - top, 0.0) + r * 0.6)
+		var d := foot.distance_to(screen_pos)
+		if box.has_point(screen_pos) and d < best_d:
+			best_d = d
+			best = k
+	return best
 
 
 ## Walks the army's node over the cells' centres at the ground height in `seconds`, then emits `walked(id)`. Ends exactly
@@ -1058,6 +1121,86 @@ func _build_atmosphere() -> void:
 	_atmo_root.add_child(we)
 
 
+## The weather over the land: `kinds` is one GameData.WEATHER key per region of `side` cells square, row by row (the campaign's
+## state.weather.now). A region with rain, fog or a storm gets a node "Region<i>": a soft tinted sheet above the land (fog
+## a pale one, rain and storm a dark one) and, for rain and storm, one CPUParticles3D of falling streaks. Clear regions get
+## nothing. Rebuilt only when the weather changed, so a refresh costs nothing.
+func set_weather(side: int, kinds: Array) -> void:
+	if grid == null:
+		return
+	var sig := [side, kinds.duplicate()]
+	if sig == _weather_sig and _weather_root != null and is_instance_valid(_weather_root):
+		return
+	_weather_sig = sig
+	_clear_node(_weather_root)
+	_weather_root = Node3D.new()
+	_weather_root.name = "Weather"
+	add_child(_weather_root)
+	var across := grid.regions(side).x
+	var top := 0.0
+	for h in _corner_h:
+		top = maxf(top, h)
+	var span := side * CampaignData.MAP_CELL
+	for i in kinds.size():
+		var look: Dictionary = GameData.weather(String(kinds[i])).look
+		if look.is_empty():
+			continue # clear
+		# the region's square cut to the map (the last column and row of regions are partial)
+		var lo := grid.origin + Vector2(i % across, i / across) * span
+		var hi := (lo + Vector2.ONE * span).min(grid.origin + Vector2(grid.size) * CampaignData.MAP_CELL)
+		var mid := (lo + hi) * 0.5
+		var node := Node3D.new()
+		node.name = "Region%d" % i
+		node.position = Vector3(mid.x, top + WEATHER_LIFT, mid.y)
+		node.set_meta("kind", String(kinds[i]))
+		_weather_root.add_child(node)
+		var sheet := MeshInstance3D.new()
+		sheet.name = "Sheet"
+		var quad := QuadMesh.new()
+		quad.orientation = PlaneMesh.FACE_Y
+		quad.size = hi - lo
+		sheet.mesh = quad
+		var mat := ShaderMaterial.new()
+		mat.shader = WEATHER_SHADER
+		var fog_like: bool = look.rain == 0
+		var tint: Color = look.fog_colour if fog_like else look.sky_tint
+		tint.a = WEATHER_FOG_ALPHA if fog_like else (WEATHER_STORM_ALPHA if look.lightning else WEATHER_RAIN_ALPHA)
+		mat.set_shader_parameter("tint", tint)
+		sheet.material_override = mat
+		sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(sheet)
+		if not fog_like:
+			node.add_child(_rain_streaks(hi - lo, int(look.rain) / WEATHER_RAIN_DIVISOR))
+
+
+## The falling streaks over one region: a pooled CPUParticles3D box that starts already in flight.
+func _rain_streaks(extent: Vector2, amount: int) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.name = "Streaks"
+	p.amount = maxi(int(amount * extent.x * extent.y / (WEATHER_SPAN * WEATHER_SPAN)), 8)
+	p.lifetime = 1.0
+	p.preprocess = 1.0
+	p.local_coords = false
+	p.position.y = -WEATHER_LIFT # the node sits at the sheet: the streaks start at the highest ground and fall
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(extent.x * 0.5, 1.0, extent.y * 0.5)
+	p.direction = Vector3(0.25, -1.0, 0.0)
+	p.spread = 3.0
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = WEATHER_RAIN_SPEED
+	p.initial_velocity_max = WEATHER_RAIN_SPEED * 1.15
+	var m := BoxMesh.new()
+	m.size = Vector3(0.6, 9.0, 0.6)
+	p.mesh = m
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = WEATHER_STREAK
+	p.material_override = mat
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return p
+
+
 # --- towns and armies' pieces ---------------------------------------------------------------------------------------
 
 ## A city-kit model scaled so its height is `height` metres. Null when the model is missing.
@@ -1421,7 +1564,7 @@ func _get_noise() -> ImageTexture:
 
 func _clear() -> void:
 	for n: Node in [
-		terrain, trees, _towns_root, _armies_root, _camps_root, _path_root, _reach_root, _water_root, _crossing_root, _atmo_root,
+		terrain, trees, _towns_root, _armies_root, _camps_root, _path_root, _reach_root, _water_root, _crossing_root, _atmo_root, _weather_root,
 	]:
 		if n != null and is_instance_valid(n):
 			remove_child(n)
@@ -1442,6 +1585,8 @@ func _clear() -> void:
 	_water_root = null
 	_crossing_root = null
 	_atmo_root = null
+	_weather_root = null
+	_weather_sig = []
 	_army_nodes.clear()
 	_figures.clear()
 	_army_cells.clear()

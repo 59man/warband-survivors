@@ -161,12 +161,17 @@ func start(setup: BattleSetup) -> void:
 	audio = BattleAudio.new()
 	add_child(audio)
 	audio.setup(camera)
+	view.set_weather(camera.camera) # camera.camera joins the tree in the rig's _ready, which add_child ran
+	audio.set_weather(sim.weather_key)
+	view.weather_fx.thunder.connect(audio.thunder)
 	for i in sim.sides.size():
 		if sim.sides[i].controller == "human":
 			human = i
 			break
 	var hero := _hero()
 	mode = "captain" if hero != null else "command"
+	if human >= 0:
+		sim.sides[human].hero_auto = Settings.hero_auto
 	camera.focus = _start_focus()
 	camera.distance = START_DISTANCE
 	camera.yaw = _start_yaw()
@@ -342,6 +347,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		actions.append(Controls.shape_action(k))
 	actions.append(&"ability")
 	actions.append(&"ability_2")
+	actions.append(&"hero_auto")
 	for a in actions:
 		if _pressed(e, a):
 			run_order(a)
@@ -387,6 +393,10 @@ func run_order(action: StringName, at_centre := false) -> void:
 		&"ability_2":
 			if not deploying and sim.use_ability(human, 1):
 				audio.order_given("ability")
+		&"hero_auto": # also in deployment; remembered for the next battle
+			Settings.hero_auto = not Settings.hero_auto
+			Settings.save_settings()
+			sim.sides[human].hero_auto = Settings.hero_auto
 		&"split":
 			split_group()
 		_:

@@ -2188,12 +2188,14 @@ const SHAPES := {
 		ranged_in = 0.5,
 		charge_taken = 0.5,
 		front_only = true,
+		holds_ranks = true, # its men fight from their slots, they do not break out into melee (BattleSim._rank_target)
 	},
 	"loose": { name = "Loose", file = 3.0, row = 2.4, ranged_in = 0.6, dmg_out = 0.8 },
 	"square": {
 		name = "Hollow square",
 		classes = ["inf", "rng"],
 		figure = "square",
+		holds_ranks = true,
 		file = FORMATION_FILE,
 		row = FORMATION_ROW,
 		speed = 0.4,
@@ -2205,6 +2207,7 @@ const SHAPES := {
 		name = "Ring",
 		classes = ["inf", "rng"],
 		figure = "ring",
+		holds_ranks = true,
 		file = FORMATION_FILE,
 		row = FORMATION_ROW,
 		speed = 0.5,
@@ -2215,6 +2218,7 @@ const SHAPES := {
 		name = "Wedge",
 		classes = ["inf", "cav"],
 		figure = "wedge",
+		holds_ranks = true,
 		file = FORMATION_FILE,
 		row = FORMATION_ROW,
 		speed = 1.0,
@@ -2229,6 +2233,8 @@ const FLANK_STEP := 1.6 # spacing of flank units
 const FLANK_FILES := 3 # flank units stand this many files deep before starting a new rank
 const FORMATION_TURN := 0.8 # share of the way the follow formation turns to the threat per 0.2 s
 const SLOT_TOLERANCE := 0.3 # a unit this close to its slot is there
+const SHOOTER_MELEE_REACH := 1.5 # m: a shooter who fights a foe inside his min_reach steps up to him this near (BattleSim._close_foe)
+const MELEE_ENGAGE_R := 3.5 # m: a melee man of a line or loose regiment leaves his slot to fight a foe this near it (Total War style, owner 2026-12-22)
 const HOLD_ENGAGE := 8.0 # in formation a unit fights enemies within max(reach, this) of its slot
 const HOLD_MARGIN := 9.0 # a hold point is kept this far inside the arena edge (half a full rank)
 ## Timed effects (phase 7 Ruling 11). A unit carries its live effects, one entry per kind; applying one again refreshes its time, different kinds multiply (armour adds).
@@ -3111,6 +3117,82 @@ static func effect_sum(keys: Array, field: String, table := EFFECTS) -> float:
 		m += table[k].get(field, 0.0)
 	return m
 const AI_CLASS_DPS := { "inf": 1.0, "rng": 20.0, "cav": 0.5, "mage": 1.0, "siege": 1.0 } # (phase 7 Ruling 17: a mage counts its spell's ai_dps, a sapper as infantry, an engine not at all: SideAI.power skips it) a troop's damage per second counts this much by class in the computer's odds (the weights Tasks 7 to 9 were tuned with, rng doubled in phase 4 Task 3 because bows fire half as fast: a bow counts what it did; auto-resolve's own field weights, CampaignData.AUTO_FIELD_CLASS_DPS, are fitted to fought battles and moved in Task 11)
+## Weather (phase 10 Part 3, light: owner 2026-12-22). A battle's weather is a block of multipliers, read the same way for every
+## kind (BattleSim.apply_weather at spawn, AutoResolve, SideAI's stall time, the campaign's map costs and sight): reach_mult x a
+## shooter's reach (towers and mages too), reach_cap (0 = none) the most a shooter reaches in metres (engines keep theirs),
+## ranged_dmg_mult x a shooter's damage, harm_mult x the power of a damaging (area) spell, mount_speed_mult x a rider's speed,
+## engine_speed_mult x an engine's speed, impact_mult x charge impact, ai_stall_mult x the time the computer waits (AI_STALL),
+## map_cost_mult x a campaign move's cost, sight cells added to an army's sight (negative = less). desc is the help page's words.
+## look is what the battle view draws (WeatherFx; a key left out changes nothing, clear has none): fog_density / fog_colour (depth fog),
+## sky_tint (the sky and its ambient light), light_mult x the sun and ambient energy, rain (drops per second, 0 = none), lightning
+## (a flash every 8 to 20 s with thunder after it), loops (the sound clips under the battle, BattleAudio).
+const WEATHER := {
+	"clear": {
+		name = "Clear",
+		desc = "no effect.",
+		reach_mult = 1.0,
+		reach_cap = 0.0,
+		ranged_dmg_mult = 1.0,
+		harm_mult = 1.0,
+		mount_speed_mult = 1.0,
+		engine_speed_mult = 1.0,
+		impact_mult = 1.0,
+		ai_stall_mult = 1.0,
+		map_cost_mult = 1.0,
+		sight = 0,
+		look = { },
+	},
+	"rain": {
+		name = "Rain",
+		desc = "wet strings and slick arrows: shooters reach 12 % less and hit 12 % softer, fire spells burn 15 % weaker. On the map a march costs 10 % more.",
+		reach_mult = 0.88,
+		reach_cap = 0.0,
+		ranged_dmg_mult = 0.88,
+		harm_mult = 0.85,
+		mount_speed_mult = 1.0,
+		engine_speed_mult = 1.0,
+		impact_mult = 1.0,
+		ai_stall_mult = 1.0,
+		map_cost_mult = 1.1,
+		sight = 0,
+		look = { fog_density = 0.006, fog_colour = Color("#6a727c"), sky_tint = Color("#5c646e"), light_mult = 0.8, rain = 2400, lightning = false, loops = ["rain_loop"] },
+	},
+	"fog": {
+		name = "Fog",
+		desc = "nobody sees far: shooters and towers reach 55 m at most (engines keep their reach), and a waiting computer side waits 25 % longer. On the map armies see one cell less.",
+		reach_mult = 1.0,
+		reach_cap = 55.0,
+		ranged_dmg_mult = 1.0,
+		harm_mult = 1.0,
+		mount_speed_mult = 1.0,
+		engine_speed_mult = 1.0,
+		impact_mult = 1.0,
+		ai_stall_mult = 1.25,
+		map_cost_mult = 1.0,
+		sight = -1,
+		look = { fog_density = 0.014, fog_colour = Color("#aab1b5"), sky_tint = Color("#a4abaf"), light_mult = 0.9, rain = 0, lightning = false, loops = [] },
+	},
+	"storm": {
+		name = "Storm",
+		desc = "rain's effects, and heavy mud: riders and engines move 15 % slower and a charge hits 15 % softer. On the map a march costs 30 % more.",
+		reach_mult = 0.88,
+		reach_cap = 0.0,
+		ranged_dmg_mult = 0.88,
+		harm_mult = 0.85,
+		mount_speed_mult = 0.85,
+		engine_speed_mult = 0.85,
+		impact_mult = 0.85,
+		ai_stall_mult = 1.0,
+		map_cost_mult = 1.3,
+		sight = 0,
+		look = { fog_density = 0.01, fog_colour = Color("#454c55"), sky_tint = Color("#373e47"), light_mult = 0.6, rain = 4800, lightning = true, loops = ["wind_loop", "rain_loop"] },
+	},
+}
+## The weather block of `kind` (clear for an unknown or empty one).
+static func weather(kind: String) -> Dictionary:
+	return WEATHER.get(kind, WEATHER.clear)
+
+
 const AI_THINK_EVERY := 1.0 # seconds of sim time between a computer side's decisions
 ## The computer's field plan (phase 3, SideAI._field): it forms a line, shoots first and holds good ground. odds = its power over
 ## its foes' (SideAI.odds, Lanchester with AI_CLASS_DPS).
@@ -3135,8 +3217,10 @@ const AI_FLANK_ENGAGED := 0.2 # the riders charge when this share of the infantr
 const AI_FLANK_FOE_CAV := 40.0 # of two free wings, the one with fewer foe riders within this many metres of it wins
 const AI_ENGAGED_GAP := 3.0 # a foe this close (edge to edge) is in contact
 const AI_FLANK_CONTACT := 10.0 # riders waiting at the wing charge when a foe comes this close to one of them (a second's march; the wing point is AI_FLANK_MARGIN from the foe line)
+const AI_ROUND_CLEAR := 8.0 # m riders riding to the wing point keep from any foe band: else they ride round it by a waypoint (SideAI._ride_round)
 const AI_FLANK_STEADY := 5.0 # the wing point must move this far before the riders are sent to it again
 # Regiment orders (phase E Task 7, SideAI._aim and _brace).
+const HERO_AUTO_R := 30.0 # metres: a person's Captain who fights by himself (SimSide.hero_auto) goes for a foe this near; else he joins his own troops' fight
 const AI_ABILITY_NEAR := 30.0 # metres: a hard side's hero uses its abilities when AI_LEVELS.ability_bands foe bands are this close (SideAI._use_abilities)
 const AI_TARGET_SHARE := 1.0 # a foe band another own band already attacks counts (1 + this x those bands) times further away
 const AI_BRACE_RANGE := 35.0 # metres from a braced (`brace`) foot band to foe riders at which it turns to face them while holding

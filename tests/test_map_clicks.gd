@@ -470,3 +470,56 @@ func test_pick_prefers_selected_then_own() -> void:
 	m.select_army(-1)
 	var got: int = m._view.pick(at, m._pick_order()).army
 	T.ok(got != foe and got >= 0, "else one of the viewer's own, never the foe (got %d)" % got)
+
+
+## Owner 2026-12-22: the drawn figure and the town's walls pick, not only the ground cell under them.
+func test_figure_and_town_are_easy_to_click() -> void:
+	var c := Campaign.create(1)
+	var a0: Dictionary = c.state.armies[0]
+	a0.cell = _cell_near(c, a0.cell, 4)
+	var m := _map(c)
+	m.focus_on_cell(a0.cell)
+	m._view.update_figures()
+	var px := m._view.figure_px(a0.id)
+	var at := m.screen_of(a0.cell) - Vector2(0.0, MapScreen.TOP_H)
+	T.eq(m._view.pick(at - Vector2(0.0, px * 0.8), []).army, a0.id, "a click on the figure's head picks the hero")
+	T.ok(m._view.pick(at - Vector2(0.0, px * 0.8), [], a0.id).army != a0.id, "not while he is the one ordered")
+	var home: int = c.state.city_at_cell(c.node_cell(c.state.factions[0].home))
+	m.focus_on_cell(c.node_cell(c.state.factions[0].home))
+	var town := m.screen_of(c.node_cell(c.state.factions[0].home)) - Vector2(0.0, MapScreen.TOP_H)
+	T.eq(m._view.pick(town - Vector2(0.0, 20.0), []).city, home, "a click on the keep picks the town")
+
+
+func test_ribbon_lists_and_picks() -> void:
+	var c := Campaign.create(1)
+	var a0: Dictionary = c.state.armies[0]
+	var m := _map(c)
+	var row := m._ribbon.find_child("Army%d" % a0.id, true, false) as Button
+	T.ok(row != null, "the hero has a row")
+	row.pressed.emit()
+	T.eq(m.selected, a0.id, "a click selects him")
+	var opened := [-1]
+	m.city_opened.connect(func(i: int) -> void: opened[0] = i)
+	m._ribbon.city_picked.emit(0, false)
+	T.eq(m.selected, -1, "a town click lets the army go")
+	T.eq(opened[0], -1, "and only shows the town")
+	m._ribbon.city_picked.emit(0, true)
+	T.eq(opened[0], 0, "a double click opens it")
+
+
+func test_keys_move_the_camera_and_march_on_confirms() -> void:
+	var c := Campaign.create(1)
+	var a0: Dictionary = c.state.armies[0]
+	var m := _map(c)
+	var from: Vector2 = m._rig.focus
+	Input.action_press(&"move_right")
+	m._process(0.2)
+	Input.action_release(&"move_right")
+	T.ok(m._rig.focus.distance_to(from) > 0.5, "D moves the camera")
+	var at: Vector2i = a0.cell
+	a0.target = _cell_near(c, a0.cell, 3)
+	m.select_army(a0.id)
+	T.ok(m._army_panel._march_on.visible, "March on shows for a standing order")
+	T.eq(a0.cell, at, "he waits")
+	m._army_action("march_on")
+	T.ok(a0.cell != at, "and goes when told")

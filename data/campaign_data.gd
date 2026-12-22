@@ -5,7 +5,7 @@ class_name CampaignData
 ## Raise when the save format changes. Only saves from SAVE_LOADABLE on load (a field added since gets its default in
 ## CampaignState.from_dict); every older one is refused with a plain message (SaveGame, BUG-54). SAVE_OLDEST is the oldest
 ## shape from_dict can still fill (the migration tests build such a state by hand); SaveGame never loads below SAVE_LOADABLE.
-const SAVE_VERSION := 11 # 4: armies have a `leader`; 5: cities have `slots` (building places); 6: the state has `map`; 7: armies and garrisons are regiments (phase E); 8: the living map, armies on cells; 9: every army has a `champion` (the leader and the fallen-hero fields are gone); 10: the state has `difficulty` (phase 8 Part 1); 11: the hero record has main / wounded / won / took / story / traits (phase 9 Part 2)
+const SAVE_VERSION := 12 # 4: armies have a `leader`; 5: cities have `slots` (building places); 6: the state has `map`; 7: armies and garrisons are regiments (phase E); 8: the living map, armies on cells; 9: every army has a `champion` (the leader and the fallen-hero fields are gone); 10: the state has `difficulty` (phase 8 Part 1); 11: the hero record has main / wounded / won / took / story / traits (phase 9 Part 2); 12: the state has `weather` (phase 10 Part 3)
 const SAVE_OLDEST := 3
 ## The oldest version SaveGame still loads (from_dict fills what a later version added); every older file is refused.
 const SAVE_LOADABLE := 10
@@ -68,6 +68,41 @@ const JOIN_REACH := 2
 ## How far a faction sees from its own armies and towns, in cells (Campaign.in_sight, through Campaign.sees_army); the
 ## ground at the viewer adds its MAP_TERRAIN `sight` (hills farther, forest less).
 const SIGHT := { army = 8.0, town = 10.0 }
+
+## Campaign weather (phase 10 Part 3, owner 2026-12-22): the year runs SEASONS, each TURNS_PER_SEASON rounds, from spring at
+## turn 1. The map is cut into WEATHER_REGION-cell squares (a medium map has about 12, a small one 6); each region's weather is
+## rolled from WEATHER_ODDS[season][the region's commonest ground] (weights over GameData.WEATHER kinds) one round ahead, so every
+## faction sees tomorrow's weather. The weather block (GameData.WEATHER) sets the map cost of its cells and the sight there, and the
+## battle fought in it.
+const SEASONS: Array[String] = ["spring", "summer", "autumn", "winter"]
+const TURNS_PER_SEASON := 6
+const WEATHER_REGION := 40
+const WEATHER_ODDS := {
+	"spring": {
+		plain = { clear = 5, rain = 3, fog = 4, storm = 1 },
+		hills = { clear = 4, rain = 3, fog = 3, storm = 3 },
+		forest = { clear = 4, rain = 3, fog = 4, storm = 1 },
+		marsh = { clear = 3, rain = 3, fog = 6, storm = 1 },
+	},
+	"summer": {
+		plain = { clear = 10, rain = 2, fog = 1, storm = 1 },
+		hills = { clear = 8, rain = 2, fog = 1, storm = 3 },
+		forest = { clear = 9, rain = 2, fog = 1, storm = 1 },
+		marsh = { clear = 7, rain = 2, fog = 3, storm = 1 },
+	},
+	"autumn": {
+		plain = { clear = 3, rain = 5, fog = 3, storm = 3 },
+		hills = { clear = 2, rain = 4, fog = 2, storm = 5 },
+		forest = { clear = 3, rain = 5, fog = 3, storm = 3 },
+		marsh = { clear = 2, rain = 4, fog = 5, storm = 3 },
+	},
+	"winter": {
+		plain = { clear = 3, rain = 1, fog = 2, storm = 6 },
+		hills = { clear = 2, rain = 1, fog = 1, storm = 8 },
+		forest = { clear = 3, rain = 1, fog = 2, storm = 5 },
+		marsh = { clear = 2, rain = 1, fog = 4, storm = 5 },
+	},
+}
 ## Turns a computer faction keeps a foe army in mind after it leaves sight (CampaignAI): it may still march at where it
 ## was seen, no longer.
 const AI_MEMORY := 2
@@ -201,6 +236,7 @@ const AUTO_FIELD_CLASS_DPS := { "inf": 1.0, "rng": 6.0, "cav": 3.0, "mage": 1.0,
 const AUTO_FIELD_LOSS := 0.7 # a calculated field battle's winner loses the square law's share to this power (under 1: flatter, a close winner pays more) (phase E Task 11 re-fit, tests/auto_resolve_fit.gd: AUTO 22/24, HOLDOUT 29/32)
 const AUTO_MORALE_POWER := 0.0 # a field battle counts a troop's hit points (morale / MORALE.default) to this power (0: plain hit points; troops that break early count less, no morale in a siege) (phase E Task 11 re-fit, tests/auto_resolve_fit.gd: AUTO 22/24, HOLDOUT 29/32)
 const AUTO_ROUT_KEEP := 0.75 # PLAY-12 (was 0.85, owner decision 2026-12-20: fewer chase ping-pongs; not re-fitted to the fought shards); a calculated field battle's loser keeps this share of its troops (rounded down) and retreats; fitted to the fought loser's surviving share: 0.35 until phase 8 Part 2, 0.85 since (the beaten flee alive, `BattleSim.result` counts a fled man as a survivor, and the Dead's fear makes them flee; fought loser loss 0.52 -> 0.18; phase 8 Part 5, AUTO_LOSER 0.507 -> 0.122)
+const AUTO_REACH_SHARE := 0.5 # phase 10 Part 3: the share of a shooter's lost reach (rain, fog) that costs its dps in a calculated battle (first guess, not fitted; clear weather is unchanged)
 const AUTO_FEAR := 16.0 # phase 8 Part 5: in a field battle a side's hit points are divided by 1 + AUTO_FEAR x (the foe's mean `fear`) x (its own share of men who can feel fear); fitted on the fought field matchups with the shards of 2026-12-16 (plateau 12 to 24: AUTO 23/24, HOLDOUT 29/32, ROSTER 5/8; 0 gave AUTO 21/24, ROSTER 3/8)
 const AUTO_RAISE_SHARE := 0.3 # phase 8 Part 2: a calculated battle estimates the winner's raised as min(its raisers' max, the foes' fallen x GameData.RAISE_CHANCE x this); the fought sim raises by chance (first guess)
 ## Phase D Part 2 Task 3: a hero's army effects in a calculated battle. Its `army_dmg` multiplies the side's strength by

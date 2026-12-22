@@ -20,6 +20,7 @@ var _counts: Array[Label] = []
 var _swatches: Array[ColorRect] = []
 var _balance: Balance
 var _time: Label
+var _weather: Label
 var _captain: Label
 var _cry: Glyph
 var _cry_text: Label
@@ -106,6 +107,8 @@ func _init(colours: Array[Color] = []) -> void:
 	var info := _row(rows, 18)
 	info.alignment = BoxContainer.ALIGNMENT_CENTER
 	_time = _label(info)
+	_weather = _label(info)
+	_weather.mouse_filter = Control.MOUSE_FILTER_PASS # for its tooltip
 	_captain = _label(info)
 	var cry := _row(info, 4)
 	cry.mouse_filter = Control.MOUSE_FILTER_PASS # for its tooltip; clicks still reach the battle
@@ -125,9 +128,9 @@ func _init(colours: Array[Color] = []) -> void:
 	_fps.custom_minimum_size.x = 76
 	var speed := _row(info, 4)
 	speed.alignment = BoxContainer.ALIGNMENT_CENTER
-	_speed_pause = _speed_button(speed, "Pause", &"pause_requested")
-	_speed_play = _speed_button(speed, "Play", &"play_requested")
-	_speed_fast = _speed_button(speed, "Fast", &"fast_requested")
+	_speed_pause = _speed_button(speed, "pause", &"pause_requested")
+	_speed_play = _speed_button(speed, "play", &"play_requested")
+	_speed_fast = _speed_button(speed, "fast", &"fast_requested")
 	_speed_pause.tooltip_text = "Pause the clock: orders, selection and the camera still work"
 	_speed_play.tooltip_text = "Normal speed"
 	_speed_fast.tooltip_text = "Twice the speed"
@@ -169,8 +172,15 @@ func set_speed(scale: float, stopped: bool) -> void:
 	_speed_fast.modulate = ACTIVE if not stopped and scale > 1.0 else Color.WHITE
 
 
-func _speed_button(parent: Control, label: String, sig: StringName) -> Button:
-	var b := UiTheme.button(parent, label, Vector2(76, 34)) # the plate's own margins take 32 px of it
+func _speed_button(parent: Control, icon: String, sig: StringName) -> Button:
+	var b := UiTheme.button(parent, "", Vector2(56, 34))
+	var mark := Ink.Symbol.new(icon, InkIcons.BONE, 22.0)
+	b.add_child(mark)
+	mark.set_anchors_preset(Control.PRESET_CENTER)
+	mark.offset_left = -11.0
+	mark.offset_right = 11.0
+	mark.offset_top = -11.0
+	mark.offset_bottom = 11.0
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(func() -> void: emit_signal(sig))
 	return b
@@ -191,6 +201,9 @@ func update(d: Dictionary) -> void:
 		_balance.shares = shares
 		_balance.queue_redraw()
 	_put(_time, d.time)
+	_put(_weather, d.get("weather", ""))
+	_weather.visible = d.get("weather", "") != ""
+	_weather.tooltip_text = d.get("weather_desc", "")
 	_put(_captain, d.captain)
 	_captain.visible = d.captain != ""
 	var cry: float = d.cry
@@ -237,7 +250,7 @@ func text() -> String:
 	for i in _names.size():
 		t += "%s %s    " % [_names[i].text, _counts[i].text]
 	t += "\n%s    %s    %s %s    %s    %s    %s\n%s" % [
-		_time.text, _captain.text, _cry.get_parent().tooltip_text if _cry.get_parent().visible else "", _cry_text.text,
+		_time.text + ("  " + _weather.text if _weather.visible else ""), _captain.text, _cry.get_parent().tooltip_text if _cry.get_parent().visible else "", _cry_text.text,
 		_sel_text.text if _sel.visible else "", _mode.text, _fps.text, _siege.text,
 	]
 	return t

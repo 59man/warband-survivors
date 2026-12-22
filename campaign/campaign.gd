@@ -13,6 +13,7 @@ var stories: Dictionary = GameData.HERO_STORIES # hero type -> its moments (a te
 var recruited := { } # faction -> troops hired in this session (a measure for tests/scripted_campaign.gd, not saved)
 var stats := { sieges = 0, assaults = 0, sallies = 0, starved = 0, fields = 0, deserted = { }, attacks = [] } # sieges begun, assaults, sallies, cities that fell to hunger, field battles queued (sallies too), rounds a faction's troops deserted (faction index to count), attacks on another faction's defended city ({turn, by, on}: a siege begun or a battle at an unwalled city) (same use, not saved)
 var _sight: Dictionary = { } # faction -> its in-sight cells (PackedByteArray), the fog cache (Campaign.in_sight)
+var _region_ground: Array[String] = [] # the commonest ground of each weather region (_region_grounds)
 var _sight_sign: Dictionary = { } # faction -> the viewer cells (PackedInt32Array) the cache was worked out from
 
 
@@ -31,6 +32,7 @@ static func from_state(s: CampaignState) -> Campaign:
 	c.rng.seed = s.seed
 	c.rng.state = s.rng_state
 	c.assign_places()
+	c._ensure_weather()
 	for i in s.factions.size(): # every faction opens the campaign knowing the land round its armies and towns
 		c.update_sight(i)
 	return c
@@ -2066,6 +2068,7 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 				abilities = _hero_abilities(p.champion),
 			}
 		)
+	st.weather = pending_weather()
 	st.holder = 1 if pb.kind != "siege" else -1 # a field battle: the army that stood on the node waits for the other
 	st.scale_units(size, NO_CAP)
 	st.cap = cap
@@ -3084,10 +3087,104 @@ func _desert(faction: int) -> void:
 	_disband_empty(faction) # an army deserted empty is no defender or besieger this round
 
 
+## The weather the pending battle is fought in: a siege or a sally takes the town's region, a field battle its cell.
+func pending_weather() -> String:
+	var pb: Dictionary = state.pending_battle
+	return weather_at(state.cities[pb.city].cell if pb.get("city", -1) >= 0 else pb.get("cell", NO_CELL))
+
+
+## The season of the current round: CampaignData.SEASONS in turn, TURNS_PER_SEASON rounds each, spring at turn 1 (phase 10 Part 3).
+func season(turn := -1) -> String:
+	var t := state.turn if turn < 0 else turn
+	return CampaignData.SEASONS[((t - 1) / CampaignData.TURNS_PER_SEASON) % CampaignData.SEASONS.size()]
+
+
+## The GameData.WEATHER key on `cell` this round ("clear" off the map).
+func weather_at(cell: Vector2i) -> String:
+	return grid.weather_at(cell)
+
+
+## The key the next round brings on `cell`: the forecast every faction can read.
+func forecast_at(cell: Vector2i) -> String:
+	var next: Array = state.weather.get("next", [])
+	return String(next[grid.region_of(cell)]) if grid.inside(cell) and not next.is_empty() else "clear"
+
+
+## A new campaign (or a save from before weather) opens clear with the forecast rolled; a saved weather is used as it is.
+func _ensure_weather() -> void:
+	var n := grid.regions(CampaignData.WEATHER_REGION)
+	if state.weather.get("now", []).size() != n.x * n.y or state.weather.get("next", []).size() != n.x * n.y:
+		var now: Array[String] = []
+		now.resize(n.x * n.y)
+		now.fill("clear")
+		state.weather = { now = now, next = _roll_weather(state.turn + 1) }
+	_set_grid_weather()
+
+
+## A round starts: the forecast is the weather and a new forecast is rolled.
+func _turn_weather() -> void:
+	state.weather = { now = state.weather.next, next = _roll_weather(state.turn + 1) }
+	_set_grid_weather()
+
+
+func _set_grid_weather() -> void:
+	var now: Array[String] = []
+	now.assign(state.weather.now)
+	grid.set_weather(CampaignData.WEATHER_REGION, now)
+
+
+## The weather of every region in round `turn`: a weighted draw from CampaignData.WEATHER_ODDS[season][the region's commonest
+## ground]. It uses its own generator seeded from the campaign seed and the round, so the same seed gives the same skies
+## and the campaign's own rng (heroes, battles) is not moved.
+func _roll_weather(turn: int) -> Array[String]:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([state.seed, turn])
+	var odds: Dictionary = CampaignData.WEATHER_ODDS[season(turn)]
+	var out: Array[String] = []
+	for ground: String in _region_grounds():
+		var table: Dictionary = odds.get(ground, odds.plain)
+		var total := 0.0
+		for k: String in table:
+			total += float(table[k])
+		var pick := r.randf() * total
+		var kind := "clear"
+		for k: String in table:
+			kind = k
+			pick -= float(table[k])
+			if pick < 0.0:
+				break
+		out.append(kind)
+	return out
+
+
+## The commonest MAP_TERRAIN ground of each weather region (never saved: the land does not change).
+func _region_grounds() -> Array[String]:
+	if not _region_ground.is_empty():
+		return _region_ground
+	var side := CampaignData.WEATHER_REGION
+	var n := grid.regions(side)
+	for ry in n.y:
+		for rx in n.x:
+			var seen := { }
+			for y in range(ry * side, mini((ry + 1) * side, grid.size.y)):
+				for x in range(rx * side, mini((rx + 1) * side, grid.size.x)):
+					var g := grid.ground_at(Vector2i(x, y))
+					seen[g] = int(seen.get(g, 0)) + 1
+			var best := "plain"
+			var most := -1
+			for g: String in seen:
+				if int(seen[g]) > most:
+					best = g
+					most = int(seen[g])
+			_region_ground.append(best)
+	return _region_ground
+
+
 func _new_round() -> void:
 	_sync_sieges()
 	state.turn += 1
 	state.current = 0
+	_turn_weather()
 	_drop_sight() # a new turn: the fog cache is worked out afresh
 	for i in state.factions.size():
 		if state.factions[i].alive:
@@ -3128,10 +3225,33 @@ func _new_round() -> void:
 	_siege_round()
 	for a: Dictionary in state.armies:
 		a.points = army_points(a)
-	_continue_marches()
+	# a person confirms his own standing marches in his turn (march_on; owner 2026-12-22)
+	state.march_queue.assign(
+		state.armies.filter(func(a: Dictionary) -> bool: return not is_human(a.faction)).map(func(a: Dictionary) -> int: return a.id)
+	)
+	_continue_marches(false)
 
 
-## An order longer than one turn goes on by itself: every army with a target (or an attack order) marches on until a
+## Whether army `id` has a march or attack order from before that it has not finished.
+func has_order(id: int) -> bool:
+	var a: Dictionary = state.armies[army_index(id)]
+	return a.target != NO_CELL or a.target_army != -1
+
+
+## The person confirms army `id`'s standing order: it goes on with this turn's points.
+func march_on(id: int) -> void:
+	state.march_queue.assign([id])
+	_continue_marches(false)
+
+
+## Army `id` drops its standing order and stays.
+func cancel_march(id: int) -> void:
+	var a: Dictionary = state.armies[army_index(id)]
+	a.target = NO_CELL
+	a.target_army = -1
+
+
+## A computer army's order longer than one turn goes on by itself (a person's through march_on): every army with a target (or an attack order) marches on until a
 ## battle is pending. An attack order follows its foe while it is in sight, marches to the last cell it was seen on and
 ## clears once out of sight, and clears at once when the foe is gone.
 func _continue_marches(fresh := true) -> void:

@@ -8,6 +8,7 @@ extends PanelContainer
 ## pressed. The face is the hero type's picture (`UnitCard.portrait_of`), a helm symbol when it has none.
 
 signal open_hero
+signal auto_pressed # battle mode: the person switched "fights by himself" on or off
 signal ability_pressed(index: int) # battle mode: the person pressed this Captain ability
 
 const FACE := 72.0 # the face picture
@@ -35,6 +36,7 @@ var _moves_row: HBoxContainer
 var _hp_row: HBoxContainer
 var _hp_text: Label
 var _ability_row: HBoxContainer
+var _auto: Button
 var _ability_buttons: Array[AbilityButton] = []
 
 
@@ -120,6 +122,11 @@ func _init() -> void:
 	_ability_row = HBoxContainer.new()
 	_ability_row.add_theme_constant_override("separation", 8)
 	col.add_child(_ability_row)
+	_auto = UiTheme.button(col, "Auto", Vector2(0, 34), "The Captain fights by himself")
+	_auto.name = "Auto"
+	_auto.toggle_mode = true
+	_auto.focus_mode = Control.FOCUS_NONE
+	_auto.pressed.connect(func() -> void: auto_pressed.emit())
 	visible = false
 
 
@@ -158,6 +165,7 @@ func _set_mode(battle: bool) -> void:
 	_hero_button.visible = not battle
 	_hp_row.visible = battle
 	_ability_row.visible = battle
+	_auto.visible = battle
 	if battle:
 		_star.visible = false
 
@@ -268,6 +276,7 @@ func _ability_keys(battle: Battle, side: int, key: String) -> Array:
 func _refresh_ability_buttons() -> void:
 	if _battle == null:
 		return
+	_auto.set_pressed_no_signal(_battle.sim.sides[_side].hero_auto)
 	var hero := _battle.sim.sides[_side].hero
 	var keys := _ability_keys(_battle, _side, hero.key)
 	for i in _ability_buttons.size():

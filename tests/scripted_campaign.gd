@@ -336,6 +336,11 @@ func _bot_turn(c: Campaign, faction: int) -> void:
 		if a.faction == faction and besieged >= 0: # a besieger storms when it can, else waits
 			c.assault(besieged)
 			return
+	for a: Dictionary in c.state.armies.duplicate(): # a person confirms his marches of earlier turns
+		if a.faction == faction and c.army_index(a.id) >= 0 and c.has_order(a.id):
+			c.march_on(a.id)
+			if not c.state.pending_battle.is_empty():
+				return
 	if not march:
 		return
 	for a: Dictionary in c.state.armies.duplicate():

@@ -19,11 +19,19 @@ static func hit_side(a: SimUnit, t: SimUnit, melee := false) -> int:
 
 
 ## Where `a` stands round `t`, whatever `a` does: the side an arrow from it comes in at (a `shield` guards the front only).
-## A man in ranks is judged by his band's facing (`rank_face`, phase E Ruling 6), a loose one by his own.
+## A man in ranks is judged by his band's facing (`rank_face`, phase E Ruling 6), a loose one by his own. When the two
+## regiments face each other and their men have mixed (melee at contact, `brawl`), the side comes from the two men's slots
+## (their places in their blocks), so a frontal melee stays a front fight (Total War style); a regiment that came in
+## across or behind the target's facing is judged by where its men really stand, as before.
 static func arrival_side(a: SimUnit, t: SimUnit) -> int:
 	if t.shape != "line" and GameData.SHAPES[t.shape].get("all_round", false):
 		return FRONT
-	var d := (t.rank_face if t.rank_face != Vector2.ZERO else t.facing).dot(t.pos.direction_to(a.pos))
+	var tp := t.pos
+	var ap := a.pos
+	if (a.brawl or t.brawl) and a.rank >= 0 and t.rank >= 0 and a.rank_face.dot(t.rank_face) < -GameData.FLANK_COS:
+		tp = t.slot # two regiments that met face to face and mixed: still a front fight, however the men stand
+		ap = a.slot
+	var d := (t.rank_face if t.rank_face != Vector2.ZERO else t.facing).dot(tp.direction_to(ap))
 	if d > GameData.FLANK_COS:
 		return FRONT
 	return REAR if d < GameData.REAR_COS else FLANK
@@ -93,7 +101,7 @@ static func impact_fraction(a: SimUnit) -> float:
 static func impact(a: SimUnit, t: SimUnit, side := -1) -> float:
 	if not charge_applies(a, t, side):
 		return 0.0
-	return a.dmg * GameData.IMPACT_DMG * impact_weight(a) * impact_fraction(a)
+	return a.dmg * GameData.IMPACT_DMG * impact_weight(a) * impact_fraction(a) * a.impact_k
 
 
 ## The weight of `a`'s impact: its troop block's own `impact`, else its class's (cavalry 1.0, infantry 0.25, others 0).

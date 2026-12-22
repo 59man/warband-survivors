@@ -155,3 +155,26 @@ func test_camps_drawn_and_fogged() -> void:
 	view.set_camps([] as Array[Dictionary])
 	T.eq(view.get_node("Camps").get_child_count(), 0, "no camps, none drawn")
 
+
+
+## Phase 10 Part 3 Task 4: one node per region that has rain, fog or a storm; clear regions get none; a repeat is free.
+func test_weather_nodes_follow_the_regions() -> void:
+	var side := CampaignData.WEATHER_REGION
+	var n := grid.regions(side)
+	var kinds := []
+	kinds.resize(n.x * n.y)
+	kinds.fill("clear")
+	kinds[0] = "rain"
+	kinds[1] = "fog"
+	kinds[2] = "storm"
+	view.set_weather(side, kinds)
+	var root: Node = view.get_node("Weather")
+	T.eq(root.get_child_count(), 3, "three regions with weather get a node each")
+	T.ok(root.get_node("Region0").get_node_or_null("Streaks") != null, "rain falls")
+	T.ok(root.get_node("Region1").get_node_or_null("Streaks") == null, "fog does not")
+	T.ok(root.get_node("Region2").get_node_or_null("Streaks") != null, "a storm does")
+	view.set_weather(side, kinds)
+	T.ok(view.get_node("Weather") == root, "the same weather builds nothing again")
+	kinds.fill("clear")
+	view.set_weather(side, kinds)
+	T.eq(view.get_node("Weather").get_child_count(), 0, "clear weather clears the nodes")

@@ -33,6 +33,7 @@ static func side_strength(setup: BattleSetup, side: int, tune := { }) -> float:
 		_pierce(setup.sides[1 - side].units, setup.sides[1 - side].get("hero", "")),
 		tune.get("weights", { }),
 		bonus,
+		GameData.weather(setup.weather),
 	)
 	if _is_field(setup): # fear (phase 8 Part 5): the foe's aura wears down the men who can feel it, so they count for less
 		var f := _fear_of(setup, 1 - side) * _fearful_share(setup, side)
@@ -157,6 +158,7 @@ static func _totals(
 	pierce := 0.0,
 	weights := { },
 	bonus := { }, # the hero's battle effects: hero_hp, hero_dmg on the Captain, spell_power on the mages (BUG-29)
+	weather := { }, # a GameData.WEATHER block (phase 10 Part 3): shooters, damaging spells and riders count for what the weather leaves them; empty = clear
 ) -> Dictionary:
 	if weights.is_empty():
 		weights = CampaignData.AUTO_FIELD_CLASS_DPS if field else CampaignData.AUTO_CLASS_DPS
@@ -175,12 +177,30 @@ static func _totals(
 			hp_mult = 1.0 + float(bonus.get("hero_hp", 0.0))
 		elif u.has("spell"):
 			dps *= 1.0 + float(bonus.get("spell_power", 0.0))
+		if not weather.is_empty():
+			dps *= _weather_dps(u, weather)
 		t.dps += all[key] * dps * weights.get(u.cls, 1.0)
 		t.hp += (
 			all[key] * GameData.hp_of(u) * hp_mult * (_morale_factor(u) if field else 1.0)
 			/ GameData.armour_factor(u.get("armour", 0) + smithy, pierce)
 		)
 	return t
+
+
+## The weather's share of a troop's dps, the fought battle's multipliers (BattleSim.apply_weather): a shooter's damage and half
+## the share of reach it loses (reach is not damage), a damaging spell's power, a rider's charge. 1.0 in clear weather.
+static func _weather_dps(u: Dictionary, w: Dictionary) -> float:
+	var f := 1.0
+	if u.has("spell"):
+		return w.harm_mult if GameData.SPELLS[u.spell].kind == "area" else 1.0
+	if u.reach >= GameData.RANGED_REACH:
+		var r: float = u.reach * w.reach_mult
+		if w.reach_cap > 0.0:
+			r = minf(r, w.reach_cap)
+		f = w.ranged_dmg_mult * (1.0 - (1.0 - r / u.reach) * CampaignData.AUTO_REACH_SHARE)
+	if u.cls == "cav":
+		f *= w.impact_mult
+	return f
 
 
 ## What the loser of a battle keeps of `n` troops of type `key`: in a field battle AUTO_ROUT_KEEP of them, rounded down

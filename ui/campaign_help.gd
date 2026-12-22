@@ -79,14 +79,14 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## The help is seven pages (the map, the map's fog and panel, the sieges, the town, the garrison, the heroes and camps, the heroes in the field), each
+## The help is eight pages (the map, the map's fog and panel, the sieges, the town, the garrison, the heroes and camps, the heroes in the field, the seasons and weather), each
 ## short enough for the panel at 1280x800. Keyboard keys and the mouse only (the pad comes in phase 11), built from the
 ## InputMap so it follows the bindings.
 static func pages(kind := "") -> Array[String]:
 	var k := UiTheme.key_name
 	var t := "THE MAP\n"
 	t += "The campaign is played on a 3D landscape; the camera looks down on it at a tilt. Left click selects: one of your armies, a town (a double click opens your own), or nothing. Right click orders the selected army with one click: on the land or a town it marches there (green up to the end of this turn, red beyond; the march shows when the mouse rests over a place), on a foe army you can see it attacks (your army follows it and fights in the field as soon as it stands beside it). Esc clears the selection. A double click on empty land centres the view. The wheel zooms and a drag on the land pans the view.\n"
-	t += "An army has %s movement points a turn. Every cell it enters costs points: a road %s, plain %s, hills %s, forest %s, marsh %s, a ford %s. A river can be crossed only at a bridge or a ford; the rest of it cannot be crossed. A mark shows where each turn's march ends; an order longer than a turn goes on by itself.\n" % [
+	t += "An army has %s movement points a turn. Every cell it enters costs points: a road %s, plain %s, hills %s, forest %s, marsh %s, a ford %s. A river can be crossed only at a bridge or a ford; the rest of it cannot be crossed. A mark shows where each turn's march ends; an order longer than a turn waits at the start of your next turn: March on goes on with it, Cancel march drops it.\n" % [
 		_cost(CampaignData.ARMY_POINTS),
 		_cost(CampaignData.MAP_TERRAIN.road.cost),
 		_cost(CampaignData.MAP_TERRAIN.plain.cost),
@@ -100,6 +100,7 @@ static func pages(kind := "") -> Array[String]:
 	var map := t
 	t = "THE MAP: FOG AND THE PANEL\n"
 	t += "Fog of war: land you have never seen is dark; land you have seen before is grey, and a town there shows the owner and size it had when you last saw it; land in sight now is clear. Foe armies show only in sight. Hills see farther, forests less.\n"
+	t += "The strip on the left lists your heroes and towns: a click selects and shows one, a double click opens the town. %s and the arrow keys move the camera. Range (%s) shows how far the selected army can go this turn.\n" % ["".join([&"move_up", &"move_left", &"move_down", &"move_right"].map(func(a: StringName) -> String: return k.call(a))), k.call(&"map_range")]
 	t += "Several of your armies on one cell: click it again to step to the next. %s opens the city at the cursor. %s ends the turn (it asks first). %s opens the menu (save, load).\n" % [k.call(&"map_city"), k.call(&"map_end_turn"), k.call(&"pause")]
 	t += "The side panel tells about the place you click: Next step, the ground, then headings Siege, Garrison, Army and Buildings. The top bar shows the turn, gold, income and upkeep (red when they cannot pay it) and Help.\n"
 	t += "After a battle in the open the beaten army, if any troops are left, retreats to its faction's home city (or the first city it holds) and cannot march until the next turn; the winner keeps the ground.\n"
@@ -224,12 +225,27 @@ static func pages(kind := "") -> Array[String]:
 		t.strip_edges(),
 		heroes.strip_edges(),
 		field.strip_edges(),
+		_weather_page().strip_edges(),
 	]
 	if horde != "":
 		out.append(horde.strip_edges())
 	if CampaignData.economy(kind).get("converts", false): # a faction that wins men over (phase 8 Part 4)
 		out.append(_converts_page(kind).strip_edges())
 	return out
+
+
+## The seasons and weather page (phase 10 Part 3), built from CampaignData.SEASONS and GameData.WEATHER so the numbers cannot drift.
+static func _weather_page() -> String:
+	var seasons: Array[String] = []
+	for k in CampaignData.SEASONS:
+		seasons.append(k.capitalize())
+	var t := "SEASONS AND WEATHER\n"
+	t += "The year runs %s, %d turns each, from spring at turn 1; the top bar shows the season and the turn in it. The map is cut into regions, each with its own weather. Today's weather and tomorrow's (the forecast) show when the mouse rests on the land. Each region's weather is drawn from the season and its commonest ground, so summer is the clearest season and marsh the foggiest ground.\n" % [", ".join(seasons), CampaignData.TURNS_PER_SEASON]
+	t += "A battle is fought in the weather of the ground it stands on, and the panel before it names it.\n"
+	for k in GameData.WEATHER:
+		var w: Dictionary = GameData.WEATHER[k]
+		t += "%s: %s\n" % [w.name, w.desc]
+	return t
 
 
 ## The converts page (the Cult, phase 8 Part 4), built from the data (CONVERT_SHARE, CONVERT_TOWN, convert_unit) so the

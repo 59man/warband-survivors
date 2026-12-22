@@ -64,13 +64,30 @@ func test_army_walks_its_points() -> void:
 	T.eq(a.target, run[1], "the target is kept")
 	var before: Vector2i = a.cell
 	c._new_round()
-	T.ok(a.cell != before, "the next round goes on by itself")
+	T.eq(a.cell, before, "a person's army waits for his word in the next round")
+	T.ok(c.has_order(id), "and keeps its order")
+	c.march_on(id)
+	T.ok(a.cell != before, "march on goes on with it")
 	var rounds := 0
 	while a.target != Campaign.NO_CELL and rounds < 10:
 		c._new_round()
+		c.march_on(id)
 		rounds += 1
-	T.eq(a.cell, run[1], "the army reaches its target by itself")
+	T.eq(a.cell, run[1], "the army reaches its target")
 	T.eq(a.target, Campaign.NO_CELL, "and the order clears")
+
+
+func test_a_computer_army_marches_on_by_itself_and_an_order_can_be_dropped() -> void:
+	var c := _made(3, 2)
+	var run := _plain_run(c.grid, 30)
+	c.state.armies.clear()
+	var foe := _army(c, 1, run[0])
+	c.move_army(foe, run[1])
+	var before: Vector2i = _at(c, foe).cell
+	c._new_round()
+	T.ok(_at(c, foe).cell != before, "the computer's army goes on")
+	c.cancel_march(foe)
+	T.ok(not c.has_order(foe), "cancel drops the order")
 
 
 func test_plan_ends_per_turn() -> void:

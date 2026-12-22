@@ -379,3 +379,23 @@ func test_the_builder_keeps_the_last_armies() -> void:
 	ArmyBuilder.last = { }
 	b.free()
 	again.free()
+
+
+func test_the_weather_row_reaches_the_setup_and_last() -> void:
+	ArmyBuilder.last = { }
+	var b := ArmyBuilder.new()
+	var seen: Array[String] = []
+	for i in GameData.WEATHER.size():
+		seen.append(b.weather)
+		T.eq(b.make_setup(3).weather, b.weather, "the setup carries %s" % b.weather)
+		b.next_weather()
+	T.eq(seen, GameData.WEATHER.keys(), "the row cycles through every weather")
+	T.eq(seen.size(), 4, "clear, rain, fog, storm")
+	b.weather = "storm"
+	b.remember()
+	T.eq(ArmyBuilder.last.weather, "storm", "kept in last")
+	var again := ArmyBuilder.new()
+	T.eq(again.weather, "storm", "the next builder opens with it")
+	ArmyBuilder.last = { }
+	again.free()
+	b.free()

@@ -63,6 +63,7 @@ var slot_face := Vector2.RIGHT # the way it faces at its slot in a hollow shape 
 var band := -1 # SimSide.bands id: its regiment, from spawn to the end; -1 for the hero and structures
 var rank := -1 # phase E: its rank in its band's ranks (0 = the front), -1 while loose (Formations.in_ranks)
 var file := -1 # and its file, counted from one end of the rank; -1 while loose
+var brawl := false # a man in ranks who left his slot to fight a foe near it (BattleSim._rank_target, melee at contact)
 var rank_face := Vector2.ZERO # its band's facing while it stands in ranks, else ZERO (Ruling 6; Combat.arrival_side judges hits by it)
 var column := -1 # a besieger waiting in a ladder column: the ladder (BattleSim._ladder_columns); -1 for none
 var wall_post := false # its place is on the wall-top (BattleSim._wants_wall): a wall order, a post or a halt up there
@@ -77,6 +78,7 @@ var fx_armour := 0.0
 var fx_speed := 1.0
 var fx_reach := 1.0
 var fx_morale := 1.0
+var impact_k := 1.0 # x its charge impact (the battle's weather, BattleSim.apply_weather; Combat.impact)
 var survived := 0
 var max_morale := 0.0 # its troop's morale; field battles keep it on the band (BattleSim bands[b].morale, phase E Task 5); 0 = never routs
 var breaks := "rout" # at 0 morale: "rout" runs, "crumble" fights on and loses hit points (GameData.MORALE.crumble_rate)

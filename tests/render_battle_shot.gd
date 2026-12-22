@@ -1,6 +1,6 @@
 extends SceneTree
 ## Dev picture of BattleView, not a test. Run on a virtual display (never on the desktop):
-## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/battle_10s.png [--seed=1] [--preset=skirmish] [--seconds=10] [--viewer=0|1 (whose wavering banners show)] [--select (gold banners for every band of side 0)] [--hold] [--hill] [--yaw=0] [--distance=45] [--focus=x,y] [--watch] [--size=village|town|city] [--towers=N] [--ladders=N] [--sally] [--battle-size=2.0] [--cap=N (men on the field at once; the rest wait and march in)] [--ground=plain|hills|forest|marsh] [--shape=<GameData.SHAPES key>] [--river] [--captain-wall] [--spell=<GameData.SPELLS key>|any] [--rams=N] [--mangonels=N] [--style=humans|dead|beasts|cult (a siege: the defender's faction kind, so its town kit)]
+## xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -s tests/render_battle_shot.gd -- --out=build/shots/battle_10s.png [--seed=1] [--preset=skirmish] [--seconds=10] [--viewer=0|1 (whose wavering banners show)] [--select (gold banners for every band of side 0)] [--hold] [--hill] [--yaw=0] [--distance=45] [--focus=x,y] [--watch] [--size=village|town|city] [--towers=N] [--ladders=N] [--sally] [--battle-size=2.0] [--cap=N (men on the field at once; the rest wait and march in)] [--ground=plain|hills|forest|marsh] [--weather=rain|fog|storm] [--shape=<GameData.SHAPES key>] [--river] [--captain-wall] [--spell=<GameData.SPELLS key>|any] [--rams=N] [--mangonels=N] [--style=humans|dead|beasts|cult (a siege: the defender's faction kind, so its town kit)]
 ## --rams=N (a siege preset): the attacker brings N Rams (phase 7 Ruling 12); --mangonels=N: N Mangonels (Ruling 13);
 ## --rocks=N: N Rock Throwers (phase 8 Part 3 Task 3); --rock: step on until the first boulder lands and look at its dust burst.
 ## --spell: after --seconds the sim steps on with the view drawing every step until that spell is cast (at most 20 s more), and
@@ -23,6 +23,7 @@ func _initialize() -> void:
 	var preset := "skirmish"
 	var seconds := 10.0
 	var live := 0.0
+	var weather := "clear"
 	var spell := ""
 	var raise_wait := false # phase 8 Part 2: step until a raise event and look at its ring
 	var viewer := 0
@@ -65,6 +66,8 @@ func _initialize() -> void:
 			spell = a.get_slice("=", 1)
 		elif a.begins_with("--raise"):
 			raise_wait = true
+		elif a.begins_with("--weather="):
+			weather = a.get_slice("=", 1)
 		elif a.begins_with("--live="):
 			live = float(a.get_slice("=", 1))
 		elif a.begins_with("--seconds="):
@@ -135,6 +138,7 @@ func _initialize() -> void:
 		)
 		st.sides[0].at = Vector2(0.44 * st.arena.size.x, st.arena.size.y / 2.0)
 		st.sides[1].at = Vector2(0.56 * st.arena.size.x, st.arena.size.y / 2.0)
+	st.weather = weather
 	if cap > 0:
 		st.cap = cap
 	if ladders >= 0:
@@ -190,6 +194,7 @@ func _initialize() -> void:
 	view.setup(sim, [Color("#27365a"), Color("#62191a")] as Array[Color])
 	var rig := CameraRig.new()
 	root.add_child(rig)
+	view.set_weather(rig.camera)
 	await process_frame # the tree starts on its first frame: pooled particles need to be in it
 	rig.bounds = sim.arena
 	var sum := Vector2.ZERO
