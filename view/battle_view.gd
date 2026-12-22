@@ -272,6 +272,7 @@ func sync(blend: float, dt: float, step_events: Variant = null) -> void:
 		for i in _sim.towers.size():
 			if _sim.towers[i].dead: # state, as the gate below
 				city.break_tower(i)
+				_smoke_start("tower%d" % i, _sim.towers[i].pos)
 		for r in _sim.breaches:
 			city.break_section(r)
 		for k in ladders.size():
@@ -279,6 +280,7 @@ func sync(blend: float, dt: float, step_events: Variant = null) -> void:
 	if city != null and _sim.gate != null:
 		if _sim.gate.dead and not _sim.gate_opened: # an opened gate is dead to the sim too, but drawn open
 			city.break_gate() # state, not the gate_break event: a frame of several steps keeps only the last step's events
+			_smoke_start("gate", _sim.gate.pos)
 		else:
 			city.set_gate_open(_sim.gate_open())
 	if step_events != null or new_step:
@@ -292,6 +294,7 @@ func sync(blend: float, dt: float, step_events: Variant = null) -> void:
 				_show_raise(e) # phase 8 Part 2: a short rising ring where the fallen came back
 			elif e.kind == "rock":
 				_show_rock(e) # phase 8 Part 3: a dust burst where a boulder landed
+		_rock_flying.clear()
 
 
 ## Draws the units where the sim put them now, without the slide of a step (see UnitRenderer.snap).
@@ -801,6 +804,9 @@ func _show_raise(e: Dictionary) -> void:
 ## A rock event (BattleSim._splash, phase 8 Part 3): a one-shot puff of dust where the Rock Thrower's boulder landed. Its
 ## stone mesh is a small sphere of its own, made once and reused (never a missile).
 func _show_rock(e: Dictionary) -> void:
+	if _rock_flying.get(e.get("by", -1), 0) > 0: # its boulder flies: the burst comes with the landing (_on_missile_landed), once
+		_rock_flying[e.by] -= 1
+		return
 	_dust(e.at, _rock_pool, 24, 3.0, 1.0)
 
 
@@ -910,6 +916,8 @@ func _launch_shots(evs: Array) -> void:
 		if e.kind == "hit" and e.ranged:
 			if _show_shot(_sim.units[e.attacker], _sim.units[e.target]):
 				shot[e.target] = true
+				if not _sim.units[e.attacker].splash.is_empty() and _sim.units[e.target].structure:
+					_rock_flying[e.attacker] = _rock_flying.get(e.attacker, 0) + 1
 		elif e.kind == "death" and shot.has(e.id):
 			_held_deaths[e.id] = true
 
@@ -925,7 +933,15 @@ func _show_shot(from: SimUnit, to: SimUnit) -> bool:
 
 
 func _on_missile_landed(info: Dictionary) -> void:
-	_dust(Vector2(info.at.x, info.at.z), _puff_pool, PUFF_AMOUNT, 1.2, 0.35) # the shot lands
+	var at := Vector2(info.at.x, info.at.z)
+	if info.target_id < _sim.units.size() and _sim.units[info.target_id].structure:
+		_debris(at, info.at.y) # a shot on a wall, gate or tower: chunks and dust
+		if info.kind == "rock":
+			_dust(at, _rock_pool, 24, 3.0, 1.0) # the Rock Thrower's burst, once, where its boulder lands
+		else:
+			_dust(at, _puff_pool, PUFF_AMOUNT * 2, 1.6, 0.5)
+	else:
+		_dust(at, _puff_pool, PUFF_AMOUNT, 1.2, 0.35) # the shot lands on men
 	if _held_deaths.erase(info.target_id): # the first missile to land on a held unit lets it fall
 		renderer.play({ kind = "death", id = info.target_id })
 
@@ -1323,3 +1339,115 @@ func _get_marker_mesh() -> ArrayMesh:
 			st.add_vertex(p)
 		_marker_mesh = st.commit()
 	return _marker_mesh
+
+
+# --- engine shots: debris and smoke (phase 10 Part 1 Task 3) -----------------------------------------------------------
+
+const DEBRIS_AMOUNT := 14 # chunks of one burst
+const DEBRIS_TIME := 1.1 # seconds a burst lives
+const DEBRIS_COLOUR := Color("#6b6256")
+const SMOKE_MAX := 12 # columns of a battle: a town has few towers and one gate
+const SMOKE_COLOUR := Color(0.16, 0.15, 0.14, 0.6)
+
+var _rock_flying := { } # attacker id -> boulders it flew this frame, whose `rock` event must not burst a second time
+var _debris_pool: Array[CPUParticles3D] = [] # finished bursts, reused
+var _debris_all: Array[CPUParticles3D] = []
+var _debris_mesh: BoxMesh
+var _smoke_cols := { } # "tower<i>" / "gate" -> its column; one per broken thing, kept till the battle ends
+var _smoke_mesh: SphereMesh
+var _smoke_fade: Gradient
+
+
+func _exit_tree() -> void: # the pools and the emitters' finished signal hold each other: cut those cycles
+	for pool: Array in [_rock_pool, _puff_pool, _debris_pool]:
+		pool.clear()
+	_debris_all.clear()
+	_smoke_cols.clear()
+
+
+## A one-shot burst of stone chunks at sim point `at`, `y` metres up, from a pool (no node made once it is warm).
+func _debris(at: Vector2, y: float) -> void:
+	var p: CPUParticles3D
+	if _debris_pool.is_empty():
+		if _debris_mesh == null:
+			_debris_mesh = BoxMesh.new()
+			_debris_mesh.size = Vector3.ONE * 0.3
+			var mat := StandardMaterial3D.new()
+			mat.vertex_color_use_as_albedo = true
+			mat.roughness = 1.0
+			_debris_mesh.material = mat
+		p = CPUParticles3D.new()
+		p.one_shot = true
+		p.amount = DEBRIS_AMOUNT
+		p.lifetime = DEBRIS_TIME
+		p.explosiveness = 1.0
+		p.direction = Vector3.UP
+		p.spread = 70.0
+		p.initial_velocity_min = 3.0
+		p.initial_velocity_max = 8.0
+		p.gravity = Vector3(0, -18.0, 0)
+		p.scale_amount_min = 0.5
+		p.scale_amount_max = 1.5
+		p.color = DEBRIS_COLOUR
+		p.mesh = _debris_mesh
+		p.local_coords = false
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(p)
+		_debris_all.append(p)
+		p.finished.connect(_debris_pool.append.bind(p))
+	else:
+		p = _debris_pool.pop_back()
+	p.position = Vector3(at.x, y, at.y)
+	p.restart()
+
+
+## Test hook: debris bursts still flying.
+func debris_bursts() -> int:
+	var n := 0
+	for p in _debris_all:
+		if p.emitting:
+			n += 1
+	return n
+
+
+## A smoke column over a broken tower or a dead gate, started once per `key` and left burning till the battle ends.
+func _smoke_start(key: String, at: Vector2) -> void:
+	if _smoke_cols.has(key) or _smoke_cols.size() >= SMOKE_MAX:
+		return
+	if _smoke_mesh == null:
+		_smoke_fade = Gradient.new()
+		_smoke_fade.set_color(0, Color.WHITE)
+		_smoke_fade.set_color(1, Color(1, 1, 1, 0))
+		_smoke_mesh = SphereMesh.new()
+		_smoke_mesh.radius = 0.5
+		_smoke_mesh.height = 1.0
+		_smoke_mesh.radial_segments = 6
+		_smoke_mesh.rings = 3
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.vertex_color_use_as_albedo = true
+		_smoke_mesh.material = mat
+	var p := CPUParticles3D.new()
+	p.amount = 16
+	p.lifetime = 5.0
+	p.direction = Vector3.UP
+	p.spread = 10.0
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 3.5
+	p.gravity = Vector3(0.4, 0.3, 0.0) # a slight wind leans the column
+	p.scale_amount_min = 1.5
+	p.scale_amount_max = 3.0
+	p.color = SMOKE_COLOUR
+	p.color_ramp = _smoke_fade
+	p.mesh = _smoke_mesh
+	p.local_coords = false
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.position = Vector3(at.x, ground_height_at(at) + 1.5, at.y)
+	add_child(p)
+	_smoke_cols[key] = p
+
+
+## Test hook: smoke columns burning.
+func smoke_columns() -> int:
+	return _smoke_cols.size()

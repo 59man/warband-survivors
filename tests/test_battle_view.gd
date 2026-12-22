@@ -458,3 +458,102 @@ func test_camera_shake_settles_and_keeps_the_focus() -> void:
 	T.eq(rig.camera.h_offset, 0.0, "settled")
 	T.eq(rig.focus, Vector2(10, 20), "the focus did not move")
 	rig.free()
+
+
+## Phase 10 Part 1 Task 3: engine shots, tower shots, debris and smoke.
+
+## A siege view with its sim; the first unit of `key` and the first structure of kind `skey` (a section, tower or gate).
+func _siege_unit(v: BattleView, key: String) -> SimUnit:
+	for u in v.get("_sim").units:
+		if u.key == key:
+			return u
+	return null
+
+
+func test_a_stone_on_a_wall_makes_debris_and_dust_on_men_only_dust() -> void:
+	var v := make_view("siege")
+	var s: BattleSim = v.get("_sim")
+	var wall: SimUnit = _siege_unit(v, "section")
+	var eng: SimUnit = s.spawn("mangonel", 1 - wall.side, Vector2(120, 80))
+	var man: SimUnit = s.spawn("spearman", wall.side, Vector2(180, 80))
+	s.time = 1.0
+	s.events = events([{ kind = "hit", attacker = eng.id, target = wall.id, ranged = true, charged = false }])
+	v.sync(1.0, 0.016)
+	T.eq(v.missiles.in_flight(), 1, "the stone flies")
+	T.ok(v.missiles._kinds["stone"].recs[0].lift >= 15.0, "the stone arcs high (lift %.1f)" % v.missiles._kinds["stone"].recs[0].lift)
+	T.eq(v.debris_bursts(), 0, "no debris while it flies")
+	v.sync(1.0, 5.0)
+	T.eq(v.debris_bursts(), 1, "debris where it landed on the wall")
+	T.eq(v.smoke_columns(), 0, "a wall hit starts no smoke")
+	var nodes := v.get_child_count()
+	s.time = 2.0
+	s.events = events([{ kind = "hit", attacker = eng.id, target = man.id, ranged = true, charged = false }])
+	v.sync(1.0, 0.016)
+	v.sync(1.0, 5.0)
+	T.eq(v.debris_bursts(), 1, "a stone on a man throws no debris")
+	T.eq(v.get_child_count(), nodes + 1, "a puff of dust only: one new pooled node")
+	v.free()
+
+
+func test_a_rock_bursts_once_at_its_landing() -> void:
+	var v := make_view("siege")
+	var s: BattleSim = v.get("_sim")
+	var wall: SimUnit = _siege_unit(v, "section")
+	var eng: SimUnit = s.spawn("mangonel", 1 - wall.side, Vector2(120, 80))
+	eng.splash = { radius = 6.0, dmg = 1.0 } # as the Rock Thrower's block: its `rock` event follows the hit
+	s.time = 1.0
+	s.events = events([
+		{ kind = "hit", attacker = eng.id, target = wall.id, ranged = true, charged = false },
+		{ kind = "rock", at = wall.pos, radius = 6.0, by = eng.id, side = eng.side },
+	])
+	var before := v.get_child_count()
+	v.sync(1.0, 0.016)
+	T.eq(v.get_child_count(), before, "no burst at hit time: the boulder flies")
+	v.sync(1.0, 5.0)
+	T.eq(v.get_child_count(), before + 2, "one dust burst and one debris burst at the landing")
+	T.ok(v.get("_rock_flying").is_empty(), "nothing left waiting")
+	v.free()
+
+
+func test_a_tower_shot_leaves_the_tower_top() -> void:
+	var v := make_view("siege")
+	var s: BattleSim = v.get("_sim")
+	var tower: SimUnit = _siege_unit(v, "tower")
+	T.ok(tower != null, "the siege has a tower")
+	if tower == null:
+		v.free()
+		return
+	var foe: SimUnit = null
+	for u in s.units:
+		if not u.structure and u.side != tower.side:
+			foe = u
+			break
+	s.time = 1.0
+	s.events = events([{ kind = "hit", attacker = tower.id, target = foe.id, ranged = true, charged = false }])
+	v.sync(1.0, 0.016)
+	T.eq(v.missiles.in_flight(), 1, "the tower's arrow flies")
+	T.near(v.shot_height(tower), float(GameData.UNITS.tower.top), 0.001, "from the tower top")
+	T.eq(v.missiles._kinds["arrow"].recs[0].from.y, v.shot_height(tower), "it starts there")
+	v.free()
+
+
+func test_a_broken_tower_and_a_dead_gate_each_start_one_smoke_column() -> void:
+	var v := make_view("siege")
+	var s: BattleSim = v.get("_sim")
+	T.ok(not s.towers.is_empty(), "the siege has towers")
+	v.sync(1.0, 0.016)
+	T.eq(v.smoke_columns(), 0, "no smoke in a whole town")
+	s.towers[0].dead = true
+	s.time = 1.0
+	v.sync(1.0, 0.016)
+	T.eq(v.smoke_columns(), 1, "a broken tower smokes")
+	s.time = 2.0
+	v.sync(1.0, 0.016)
+	T.eq(v.smoke_columns(), 1, "once")
+	s.gate.dead = true
+	s.time = 3.0
+	v.sync(1.0, 0.016)
+	T.eq(v.smoke_columns(), 2, "a dead gate smokes too")
+	v.sync(1.0, 100.0)
+	T.eq(v.smoke_columns(), 2, "the columns burn on")
+	v.free()
