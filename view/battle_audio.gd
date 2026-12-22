@@ -4,7 +4,7 @@ extends Node
 ## break, plus a distant-battle loop that never drops below LOOP_FLOOR_DB while the battle runs (silent in deployment
 ## and pause) and swells with the hits per second heard, an order horn and the result
 ## stings. Players are pooled (MAX_VOICES one-shots, PRIORITY_VOICES for the crashes of a gate, tower or wall, one loop, one
-## sting, the horn and a cue player); none is created while playing. Effects play on the SFX bus, the loop on Music.
+## sting, the horn and a cue player); none is created while playing. Every battle sound plays on the SFX bus (owner 2026-12-22); only the tracks (UiSound) are Music.
 ## Sounds are not positional: a hit is heard or not by its distance to the camera focus (HEAR_RADIUS).
 
 const MAX_VOICES := 8
@@ -105,13 +105,13 @@ func setup(camera: CameraRig) -> void:
 		_voices.append(_player(HIT_DB))
 	for i in PRIORITY_VOICES:
 		_prio.append(_player(HIT_DB))
-	_loop = _player(LOOP_SILENT_DB, "Music")
+	_loop = _player(LOOP_SILENT_DB)
 	_horn = _player(-6.0)
 	_cue = _player(-8.0)
 	_sting = _player(-4.0)
 	_call = _player(-6.0)
 	_magic = _player(-8.0)
-	_wind = _player(WIND_DB, "Music")
+	_wind = _player(WIND_DB)
 	_loop.stream = _stream("battle_loop")
 	if _loop.stream is AudioStreamOggVorbis:
 		_loop.stream.loop = true
@@ -357,10 +357,10 @@ func _stream(key: String) -> AudioStream:
 	return _streams[key]
 
 
-func _player(db: float, bus := "SFX") -> AudioStreamPlayer:
+func _player(db: float) -> AudioStreamPlayer:
 	Settings.ensure_buses()
 	var p := AudioStreamPlayer.new()
 	p.volume_db = db
-	p.bus = bus
+	p.bus = "SFX"
 	add_child(p)
 	return p
