@@ -154,6 +154,7 @@ var _dead := PackedByteArray()
 var _side := PackedInt32Array()
 var _is_rng := PackedByteArray()
 var _rad := PackedFloat64Array()
+var _elbow := PackedFloat64Array() # as _rad, towards its own side (GameData.CLASSES elbow)
 var _wall := PackedByteArray() # 1 = on a wall (SimUnit.on_wall), 2 = on a ladder (climbing), for the hot loops
 var _ground := { } # unit id to where it stood before _put_on_wall, for _take_off_wall
 # Per unit id, from its terrain mods, recomputed whenever they change (spawn, think): speed, reach, and the corners
@@ -452,6 +453,7 @@ func spawn(key: String, side: int, pos: Vector2, band := -1) -> SimUnit:
 	_side.append(side)
 	_is_rng.append(1 if u.cls == "rng" or u.mage else 0) # cavalry hunts shooters and mages (CAV_PREFERS_RANGED)
 	_rad.append(u.radius)
+	_elbow.append(maxf(u.radius, GameData.CLASSES.get(u.cls, {}).get("elbow", 0.0)))
 	_wall.append(0)
 	if u.cls in GameData.GROUPS:
 		if band < 0:
@@ -4055,6 +4057,7 @@ func _crowd_push(u: SimUnit) -> Vector2:
 	var side := u.side
 	var pos := u.pos
 	var rad := u.radius
+	var elbow := _elbow[u.id]
 	var level := _wall[id]
 	var walled := _walled # locals: the loop below is hot
 	var foes := 0
@@ -4081,7 +4084,7 @@ func _crowd_push(u: SimUnit) -> Vector2:
 					continue
 				friends += 1
 				var d := pos - _pos[o]
-				var m := rad + _rad[o]
+				var m := elbow + _elbow[o]
 				if d.length_squared() < m * m:
 					push += (d.normalized()
 						if d != Vector2.ZERO

@@ -2369,6 +2369,7 @@ const CLASSES := {
 		name = "Cavalry",
 		regiment = 40, # men in one regiment (phase E Ruling 1)
 		impact = 1.0, # charge impact weight (Ruling 7)
+		elbow = 0.95, # metres of its own side's men it keeps off (others: its radius): horses do not stand in each other
 		room = Vector2(1.4, 2.3), # x the file and row of its shape: a horse is 3 m long (owner 2026-12-22, Formations.spacing_of)
 		engage = 6.5, # its own MELEE_ENGAGE_R: with ranks 3.2 m apart the riders behind still come up into the fight
 		place = "flank",

@@ -21,13 +21,13 @@ extends RefCounted
 ## last_stand 3098834130, mirror 2243775386, field 3612095543, siege 3782221037, defence 2846690696, crossing 2844477419.
 ## Melee at contact, Total War style (owner 2026-12-22, BattleSim._brawl_target, _close_foe), moved the fighting ones on purpose.
 const HASHES := {
-	skirmish = 1083697721,
-	last_stand = 3490913252,
-	mirror = 2640638666,
-	field = 2162450187,
-	siege = 3483633007,
-	defence = 2856661706,
-	crossing = 12508588,
+	skirmish = 3438533901,
+	last_stand = 4019271701,
+	mirror = 2954908479,
+	field = 3956649691,
+	siege = 516319403,
+	defence = 2550555759,
+	crossing = 533299832,
 }
 
 

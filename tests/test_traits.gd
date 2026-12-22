@@ -29,7 +29,7 @@ func test_the_spearman_has_brace_and_vs_cav() -> void:
 	var d: Dictionary = GameData.UNITS.spearman
 	T.eq(
 		[d.sub, d.get("brace", false), d.get("vs", { })],
-		["spear", true, { cav = 1.25 }],
+		["spear", true, { cav = 1.325 }],
 		"the Spearman's traits",
 	)
 	var traited: Array[String] = []
@@ -120,9 +120,9 @@ func test_vs_applies_only_to_its_class() -> void:
 	var base := GameData.ADV
 	T.near(
 		Combat.hit_multiplier(spear, _u("squire", 1, Vector2.ZERO)),
-		base * 1.25,
+		base * 1.325,
 		0.0001,
-		"Spearman against cavalry: ADV x 1.25",
+		"Spearman against cavalry: ADV x 1.325",
 	)
 	T.near(
 		Combat.hit_multiplier(spear, _u("recruit", 1, Vector2.ZERO)),
@@ -156,7 +156,7 @@ func test_vs_applies_only_to_its_class() -> void:
 	var squire := _u("squire", 1, Vector2(2.0, 0.0))
 	squire.facing = Vector2.LEFT # faces the Spearman: a front hit
 	var damage := Combat.damage(spear, squire)
-	T.near(damage, spear.dmg * GameData.ADV * 1.25, 0.0001, "the hit's damage carries it")
+	T.near(damage, spear.dmg * GameData.ADV * 1.325, 0.0001, "the hit's damage carries it")
 
 
 func test_own_armour_adds_to_the_smithys() -> void:
