@@ -149,8 +149,8 @@ func _initialize() -> void:
 
 ## [lowest, highest] of each number the siege search may try: class weights, then AUTO_SIEGE.
 const SIEGE_RANGE := {
-	weights = { rng = [1.0, 8.0], cav = [0.3, 3.0], mage = [0.5, 6.0], siege = [0.5, 4.0] },
-	siege = { shots = [0.02, 3.0], tower = [0.3, 8.0], men = [0.02, 3.0], climb = [10.0, 900.0] },
+	weights = { rng = [1.0, 10.0], cav = [0.3, 3.0], mage = [0.5, 6.0], siege = [0.5, 4.0] },
+	siege = { shots = [0.02, 3.0], tower = [0.3, 12.0], men = [0.02, 3.0], climb = [10.0, 900.0] },
 }
 var _tries := 3000
 

@@ -30,8 +30,8 @@ and `docs/design.md` (the approved design) when a task needs the why.
   about 15 min, walls_hold runs to the 900 s siege limit): `godot --headless --path . -s tests/siege_balance.gd [-- --ladders=N] [--rams=N] [--mangonels=N] [--cases=..] [--jobs=N]`
 - Auto-resolve against fought battles (`AUTO`, `AUTO_HOLDOUT`, `AUTO_SIEGE`, `AUTO_ROSTER`, `AUTO_MANGONEL` lines, targets in
   `docs/decisions.md` "Auto-resolve (phase A)" and "Roster"): fight the shards as parallel processes
-  (`godot --headless --path . -s tests/auto_resolve_check.gd -- --fight=I/8` for I = 0..7, about 15 min), then the report
-  `godot --headless --path . -s tests/auto_resolve_check.gd`
+  (`godot --headless --path . -s tests/auto_resolve_check.gd -- --fight=I/8` for I = 0..7, about 1 h: the 600-man sieges are
+  slow), then the report `godot --headless --path . -s tests/auto_resolve_check.gd`; new siege numbers: `tests/auto_resolve_fit.gd -- --siege`
 - Frame rate of the real game at three battle sizes and on a large campaign map (opens a window, owner runs it): `tools/perf_game.sh`
 - Screenshots on a virtual display, so the desktop is not touched (look at them for anything visible):
   - whole battle with HUD, real input path: `xvfb-run -a -s "-screen 0 1280x800x24" godot --path . -- --shot=build/shots/battle`

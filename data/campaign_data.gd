@@ -223,14 +223,14 @@ const AUTO_JITTER := 0.2 # a calculated battle's strength varies by up to this s
 # Phase 9 Part 3 Task 1: the way in counts for itself (AutoResolve._approach) instead of as hit points and wall factors, fitted on the
 # sieges re-fought on 2026-12-22 (docs/decisions.md "Calculated sieges", tests/auto_resolve_fit.gd -- --siege).
 const AUTO_SIEGE := {
-	shots = 0.262, # the share of the garrison's and towers' damage per second that lands on men under the walls
-	tower = 8.0, # a tower counts this many times its own damage per second
-	men = 0.1, # the share of the attackers' blows that goes into the gate
+	shots = 0.15, # the share of the garrison's and towers' damage per second that lands on men under the walls
+	tower = 12.0, # a tower counts this many times its own damage per second
+	men = 0.096, # the share of the attackers' blows that goes into the gate
 	ram = 180.0, # gate hit points an engine takes a second, its walk to the gate included (one ram: a level 1 gate in 150 to 210 s)
-	climb = 20.0, # seconds until men are over the wall with a ladder on every spot; half the ladders, twice as long
+	climb = 10.0, # seconds until men are over the wall with a ladder on every spot; half the ladders, twice as long
 	time_max = 900.0, # a siege battle's limit in seconds
 }
-const AUTO_CLASS_DPS := { "inf": 1.0, "rng": 4.0, "cav": 0.5, "mage": 3.0, "siege": 1.0 } # a troop's damage per second counts this much by class
+const AUTO_CLASS_DPS := { "inf": 1.0, "rng": 10.0, "cav": 0.3, "mage": 6.0, "siege": 1.0 } # a troop's damage per second counts this much by class
 const AUTO_MANGONEL_TOWER := 0.5 # in a calculated siege each of the attacker's mangonels (engines that shoot) takes this share of the towers' counted damage (all of it at most); fitted in phase 7 Task 14 (tests/auto_resolve_check.gd AUTO_MANGONEL_FIT: 0, 0.125 ... 0.5, the lowest loss_err)
 # A field battle (no city attacked) has its own numbers (docs/decisions.md "Auto-resolve (phase A)" Task 15 and "Auto-resolve (phase 3)"):
 # the arena is twice as long and wide, and since phase 3 troops rout (morale), so they were re-fitted to 80 fought setups on the

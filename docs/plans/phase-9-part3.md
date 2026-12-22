@@ -8,12 +8,12 @@ The owner answered these on 2026-12-16 (`phase-9-owner-answers.md`, answers 7, 8
 Today a calculated siege agrees with the fought one in 14 of 24 cases (target 18): the walls are one factor on the
 defender's strength, so ladders, the time spent under the walls and the towers' damage do not count for themselves.
 
-- [ ] Rule in `campaign/auto_resolve.gd`: the attacker first pays for the approach. Time under the walls = the shorter of
+- [x] Rule in `campaign/auto_resolve.gd`: the attacker first pays for the approach. Time under the walls = the shorter of
   breaking in (gate or wall health against the engines' damage) and climbing (fewer ladders, longer); the towers and the
   defending shooters deal their damage for that long; what is left fights the garrison without a wall factor.
-- [ ] Numbers in `CampaignData.AUTO_SIEGE_*`, fitted on the saved fights of `tests/auto_resolve_check.gd`.
-- [ ] Done when AUTO_SIEGE is 18 of 24 or better and AUTO, AUTO_HOLDOUT and AUTO_ROSTER are no worse than before.
-- [ ] Tests: more ladders never lower the attacker's odds; a higher tower level never raises them.
+- [x] Numbers in `CampaignData.AUTO_SIEGE_*`, fitted on the saved fights of `tests/auto_resolve_check.gd`.
+- [x] Done when AUTO_SIEGE is 18 of 24 or better and AUTO, AUTO_HOLDOUT and AUTO_ROSTER are no worse than before.
+- [x] Tests: more ladders never lower the attacker's odds; a higher tower level never raises them.
 
 ## Task 2: the turn's battles
 

@@ -1422,3 +1422,24 @@ own rules unless the owner says otherwise.
   length and one normalisation less per pair in `_crowd_push` (same battles, 249.4 to 248.7 thousand million instructions,
   0.3 %). Neither is worth its code. A real gain needs native code or fewer decisions a second, which changes the battles.
 - Measure with `perf stat -e instructions:u`, not with `step_avg`: the same battle read 6 to 29 ms while other jobs ran.
+
+## Phase 9 Part 3 Task 1: calculated sieges (2026-12-22)
+
+- The rule: a walled defender's strength is multiplied by what the way in costs the attacker (`AutoResolve._approach`). His
+  men stand under the walls until the gate breaks (rams, mangonels, their own blows) or the ladders are up, whichever is
+  first. All that time the towers and the garrison's shooters take a share of them; e^(-loss) get in, and by the square law
+  that counts twice. Hunger cuts those shots like every blow. The old weights on the gate's hit points, the towers, the
+  wall, ladders, rams and breaches (eight numbers) are gone; `CampaignData.AUTO_SIEGE` has six.
+- All 92 setups were fought again today with today's troops (three seeds each) and both rules measured on them:
+  `AUTO_SIEGE` (ladders and hunger) 22/24, target 18; the fitted sieges 11/12, the held-out ones 15/16, mangonels 4/4,
+  roster sieges 2/4: 54 of 60. The old rule on the same fights: 13/24, 11/12, 15/16, 4/4 and 1/4, 44 of 60, with about
+  half as much error again in the winner's losses.
+- Reports: `AUTO` 22/24 (0.085), `AUTO_HOLDOUT` 31/32 (0.081), `AUTO_ROSTER` 6/8 (0.197), `AUTO_MANGONEL` 4/4 (0.083).
+- On cases left out of the search (five parts, three times) the new rule was right in 84 %, the old one, searched the same
+  way, in 69 %.
+- Shooters (10), mages (6) and towers (12 times their own damage) stand at the edge of the range searched. A wider range won
+  one more siege; the limits stay, so that armies the fights do not cover are not judged by an extreme number.
+- Still wrong: 600 swarm against a strong Human attacker (the fought battle goes to the Humans, the calculated one to the
+  Dead), and two roster sieges (the ram at 3 to 1, gravediggers at 1 to 1).
+- More ladders never lower the attacker's odds, more towers never raise them (`tests/test_auto_resolve.gd`).
+

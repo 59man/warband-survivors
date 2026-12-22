@@ -51,7 +51,8 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   `raise_army(city, type)`, `dismiss_hero`, `hero_escape`, `level_offer` / `choose_skill`, `equip` / `unequip`, camps
   (`state.camps`, `camp_at`, `known_camp` / `camp_seen`, a camp battle and its loot `_camp_loot`, `beaten_by`); camps
   placed by `MapGen` (`_guard_pool`). A side's `bonus` / `abilities` in `BattleSetup` carry the hero into battle and
-  `AutoResolve`. The computer: `CampaignAI.pick_hire`, `pick_skill`, `equip`, camps in its targets (`camp_odds`).
+  `AutoResolve` (`side_strength`: the square law; a walled defender's times `_approach`, the men lost under the walls until
+  the gate breaks or the ladders are up, numbers `CampaignData.AUTO_SIEGE`). The computer: `CampaignAI.pick_hire`, `pick_skill`, `equip`, camps in its targets (`camp_odds`).
   Screens: `ui/hero_panel.gd` (`HeroPanel`: level, xp, skills, gear slots and pack), `ui/level_up_panel.gd`
   (`LevelUpPanel`), the hire choice in `city_screen.gd`, the camp panel in `map_screen.gd`, camps on the 3D map
   (`MapView.set_camps`). Battle controls (Task 9): Alt / Shift / Ctrl + right button orders (`BattleSim.move_route`,
