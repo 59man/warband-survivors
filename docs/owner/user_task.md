@@ -14,6 +14,20 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
+## 44. Look at the towns and men, listen to the battle (phase 10 Parts 4b to 7, 2026-12-22)
+
+- [ ] Played
+- [ ] Listened to the music of the Dead, the Beasts and the Cult (nobody has heard these tracks yet)
+
+Towns: a siege now has streets, earth yards, barrels and hay along the walls and more houses behind the field; on the
+campaign map small houses stand round each keep. Men have faces, hands, straps and rivets. Battle noise swells with
+the men fighting and the horses riding near the camera. The Dead, the Beasts and the Cult have three campaign and three
+battle tracks each. Options has a Graphics tab (Low to Ultra, also changes a running battle); if the game is slow, try
+Medium. Say which tracks to replace, if the battle noise is too loud, and what still looks wrong about the towns.
+This closes phase 10 once you say a battle and your city look and sound right.
+
+**Your comments:**
+
 ## 43. Look at the new ground and light (phase 10 Part 4, 2026-12-22)
 
 - [ ] Played
