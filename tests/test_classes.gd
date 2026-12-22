@@ -17,14 +17,16 @@ extends RefCounted
 ## they were skirmish 1503574147, last_stand 424132138, mirror 3755329911, defence 2870118630.
 ## Audit task 8 (PLAY-08 riders stop wider, PLAY-09/10/11 reinforcements, deploy line, routed men) moved last_stand, mirror and
 ## defence again on purpose (merged after PLAY-07); they were last_stand 1486526955, mirror 3261893378, defence 3528188392.
+## Owner 2026-12-22 (TROOP_HP_SCALE 8.5 -> 6.375, 25 % less health) moved all seven on purpose; they were skirmish 1888619441,
+## last_stand 3098834130, mirror 2243775386, field 3612095543, siege 3782221037, defence 2846690696, crossing 2844477419.
 const HASHES := {
-	skirmish = 1888619441,
-	last_stand = 3098834130,
-	mirror = 2243775386,
-	field = 3612095543,
-	siege = 3782221037,
-	defence = 2846690696,
-	crossing = 2844477419,
+	skirmish = 1912032924,
+	last_stand = 3837504024,
+	mirror = 577759881,
+	field = 3423134060,
+	siege = 1761829111,
+	defence = 506999071,
+	crossing = 1864725578,
 }
 
 
