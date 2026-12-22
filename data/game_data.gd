@@ -241,7 +241,7 @@ const UNITS := {
 		sub = "spear",
 		tier = 2,
 		brace = true,
-		vs = { cav = 1.25 },
+		vs = { cav = 1.325 },
 		hp = 130.0,
 		dmg = 15.0,
 		reach = 2.0,
@@ -350,7 +350,7 @@ const UNITS := {
 		sub = "sword",
 		tier = 2,
 		shield = true,
-		vs = { inf = 1.2 },
+		vs = { inf = 1.26 },
 		hp = 120.0,
 		dmg = 16.0,
 		reach = 1.5,
@@ -371,7 +371,7 @@ const UNITS := {
 		tier = 3,
 		regiment = 40, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		brace = true,
-		vs = { cav = 1.25 },
+		vs = { cav = 1.325 },
 		hp = 150.0,
 		dmg = 20.0,
 		reach = 2.4,
@@ -437,7 +437,7 @@ const UNITS := {
 		cls = "cav",
 		sub = "light",
 		tier = 2,
-		vs = { rng = 1.3, mage = 1.3 },
+		vs = { rng = 1.39, mage = 1.39 },
 		hp = 75.0,
 		dmg = 12.0,
 		reach = 1.5,
@@ -639,7 +639,7 @@ const UNITS := {
 		tier = 2,
 		bones = 2,
 		brace = true,
-		vs = { cav = 1.25 },
+		vs = { cav = 1.325 },
 		hp = 90.0,
 		dmg = 13.0,
 		reach = 2.2,
@@ -1002,7 +1002,7 @@ const UNITS := {
 		cls = "inf",
 		sub = "shock",
 		tier = 2,
-		vs = { inf = 1.2 },
+		vs = { inf = 1.26 },
 		hp = 140.0,
 		dmg = 18.0,
 		reach = 1.6,
@@ -1021,7 +1021,7 @@ const UNITS := {
 		sub = "guard",
 		tier = 2,
 		brace = true,
-		vs = { cav = 1.25 },
+		vs = { cav = 1.325 },
 		hp = 160.0,
 		dmg = 12.0,
 		reach = 1.8,
@@ -1186,7 +1186,7 @@ const UNITS := {
 		cls = "cav",
 		sub = "pack",
 		tier = 1,
-		vs = { rng = 1.4, mage = 1.4 },
+		vs = { rng = 1.52, mage = 1.52 },
 		hp = 35.0,
 		dmg = 8.0,
 		reach = 1.0,
@@ -1254,7 +1254,7 @@ const UNITS := {
 		sub = "fanatic",
 		tier = 2,
 		martyr = true,
-		vs = { inf = 1.2 },
+		vs = { inf = 1.26 },
 		hp = 80.0,
 		dmg = 20.0,
 		reach = 1.5,
@@ -1296,7 +1296,7 @@ const UNITS := {
 		tier = 3,
 		regiment = 40, # men in one regiment (Regiments.size_of; phase E Ruling 1)
 		martyr = true,
-		vs = { inf = 1.2 },
+		vs = { inf = 1.26 },
 		hp = 110.0,
 		dmg = 24.0,
 		reach = 1.6,
@@ -1711,7 +1711,7 @@ const MORALE := {
 	loss_scale = 0.38, # phase E Task 11 (0.95 before): the mirror ran 88 to 102 s; Ruling 12 wants 150 to 210 s
 	crumble_rate = 0.04,
 }
-const ADV := 1.5 # damage multiplier with advantage
+const ADV := 1.65 # damage multiplier with advantage
 const DISADV := 0.7 # damage multiplier against your counter
 ## A hit's damage is multiplied by 1 - ARMOUR_STEP x max(0, the target's armour - the attacker's pierce), after the other factors.
 const ARMOUR_STEP := 0.12
@@ -1794,8 +1794,8 @@ const CHARGE_REST := 3.0
 ## hit. A flank hit does FLANK_DMG times the damage, a rear hit REAR_DMG. Arrows and hits on structures are always front.
 const FLANK_COS := 0.5
 const REAR_COS := -0.5
-const FLANK_DMG := 1.25
-const REAR_DMG := 1.5
+const FLANK_DMG := 1.325
+const REAR_DMG := 1.65
 ## A unit with reach >= this is ranged.
 const RANGED_REACH := 5.0
 
@@ -2153,7 +2153,7 @@ const SLOT_SLACK := 0.6 # m beyond his reach a man in ranks may strike from his 
 const SECOND_RANK_REACH := 2.0 # reach at which rank 2 strikes too (spears, pikes, halberds; phase E Task 3: 2.2 left the spearman, reach 2.0, out)
 const CONTACT_GAP := 1.2 # m an attacking band's goal stops short of the foe's front
 const CAV_CONTACT_GAP := 2.0 # PLAY-08: the same for riders, wider so the rear ranks have room to reach full speed before the front rank stops
-const IMPACT_DMG := 2.0 # extra damage of a full-speed charge blow, times dmg x class impact
+const IMPACT_DMG := 2.6 # extra damage of a full-speed charge blow, times dmg x class impact
 const IMPACT_KNOCK := 9.0 # m/s a full-speed cavalry impact throws a man back (about 2 m in all: x KNOCK_FADE each step)
 const IMPACT_KNOCK_R := 1.8 # m round the man it hits: the foes there are thrown too, and take IMPACT_BOWL of the impact
 const IMPACT_BOWL := 0.5

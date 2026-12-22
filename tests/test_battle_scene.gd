@@ -1509,17 +1509,16 @@ func test_tactical_pause_freezes_the_clock_but_orders_work() -> void:
 	b.free()
 
 
-func test_help_pager_buttons_page_with_the_mouse() -> void:
+func test_help_tabs_open_their_page_with_the_mouse() -> void:
 	var b := start("skirmish")
 	b.set_paused(true)
-	var row: Node = b.hud._help.get_meta("box").get_child(-2)
-	var buttons := row.get_children().filter(func(c: Node) -> bool: return c is Button)
-	T.eq(buttons.size(), 2, "a Previous and a Next button")
-	(buttons[1] as Button).pressed.emit()
-	T.eq(b.hud.help_page(), 1, "Next turns to page 2")
-	(buttons[0] as Button).pressed.emit()
-	(buttons[0] as Button).pressed.emit()
-	T.eq(b.hud.help_page(), BattleHud.help_pages().size() - 1, "Previous wraps to the last page")
+	var tabs: Array[Node] = b.hud._help.get_meta("tabs").find_children("*", "Button", false, false)
+	T.eq(tabs.size(), BattleHud.help_pages().size(), "one icon tab per page")
+	(tabs[3] as Button).pressed.emit()
+	T.eq(b.hud.help_page(), 3, "the fourth tab opens the fourth page")
+	T.ok((tabs[3] as Button).button_pressed and not (tabs[0] as Button).button_pressed, "and only it is lit")
+	b.hud.show_help_page(-1)
+	T.eq(b.hud.help_page(), tabs.size() - 1, "going back from the first page wraps to the last")
 	var p := BattleHud.help_pages()[4]
 	T.ok(p.contains("Hold the line") or p.contains("Second ability"), "the Captain page names the second ability too")
 	b.free()
@@ -1536,3 +1535,27 @@ func test_options_over_the_pause_menu_keeps_start_from_unpausing() -> void:
 	b._unhandled_input(e)
 	T.ok(b.paused, "Start does not unpause under Options")
 	b.free()
+
+
+## Owner 2026-12-22: the pointer says what a click does: gold ticks on own troops, a sword on a foe, a bow for shooters.
+func test_the_pointer_follows_what_it_is_on() -> void:
+	var b := start("field")
+	for i in 5:
+		b.sim.step()
+	var foe: SimUnit = b.sim.alive(1)[0]
+	b.camera.focus = foe.pos
+	b._process(0.0)
+	var at := b._screen_of(foe)
+	b.selection.clear()
+	T.eq(b.cursor_at(at), "point", "nothing selected: a foe is no order")
+	press(KEY_1)
+	T.eq(b.cursor_at(at), "attack", "infantry on a foe: a sword")
+	press(KEY_2)
+	T.eq(b.cursor_at(at), "shoot", "shooters on a foe: a bow")
+	b.selection.clear()
+	var own: SimUnit = b.sim.alive(0).filter(func(u: SimUnit) -> bool: return u.band != -1)[0]
+	b.camera.focus = own.pos
+	b._process(0.0)
+	T.eq(b.cursor_at(b._screen_of(own)), "select", "an own man: he can be picked")
+	b.paused = true
+	T.eq(b.cursor_at(b._screen_of(own)), "point", "paused: the plain pointer")

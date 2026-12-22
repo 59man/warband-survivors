@@ -71,10 +71,10 @@ func test_every_page_fits_the_screen() -> void:
 		var s := panel.get_combined_minimum_size()
 		T.ok(s.x <= 1280.0 and s.y <= 800.0, "page %d fits 1280x800, needs %s" % [i + 1, s])
 		var title: Label = b.hud._help.get_meta("title")
-		T.ok(title.text.contains("Page %d / %d" % [i + 1, PAGES]), "page %d title line: %s"
-			% [i + 1, title.text])
+		T.ok(title.text != "", "page %d has a title" % [i + 1])
 		T.ok(title.get_theme_font_size(&"font_size") >= 18, "title font")
-		T.ok(b.hud._help.get_meta("body").get_theme_font_size(&"font_size") >= 18, "body font")
+		T.ok(b.hud._help.get_meta("about").get_theme_font_size(&"font_size") >= 18, "text font")
+		T.ok(b.hud._help.get_meta("table").get_child(0).get_child_count() >= 3, "page %d is made of tiles" % [i + 1])
 
 
 func test_keys_and_buttons_turn_pages_and_wrap() -> void:

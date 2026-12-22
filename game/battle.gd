@@ -41,6 +41,7 @@ const DOUBLE_PRESS_MS := 400 # a second press of a group key within this moves t
 const WALL_CELL := 20.0 # metres: wall troops (no band) share a range ring per cell this wide
 const HOVER_PX := 36.0 # how near the pointer must be to a unit for Space to list its type
 const STRUCTURE_PICK := 8.0 # metres: a right click this near a tower, wall section or the gate (on the wall-top plane) picks it
+const CURSOR_EVERY := 0.1 # seconds between two looks at what the mouse points at (cursor_at)
 const TICK := 0.2 # seconds between selection, marker and group-count updates
 
 ## The setup the next battle scene starts with (set by the start menu before switching scenes).
@@ -73,6 +74,7 @@ var selected_group := "all" # a group of GameData.GROUPS or "all" while the sele
 var group_slots := { }
 const SPLIT_SLOTS: Array[int] = [7, 8, 9, 5, 6] # the slots a Split takes, in order (Ruling 16)
 var selected_slot := 0 # the slot the selection was last taken from, 0 after any other pick
+var _cursor_in := 0.0 # seconds to the next look at what the pointer stands on (cursor_at)
 var _pointer := Vector2.ZERO # where the last mouse motion put the pointer (viewport pixels): Space lists the type under it
 var ranges_held := false # Space is down: the ground shows the reach of ranged troops and towers
 
@@ -243,6 +245,10 @@ func _process(delta: float) -> void:
 	if _tick >= TICK:
 		_slow_tick()
 	hud.refresh(delta)
+	_cursor_in -= delta
+	if _cursor_in <= 0.0:
+		_cursor_in = CURSOR_EVERY
+		Cursors.use(cursor_at(_pointer) if get_viewport().gui_get_hovered_control() == null else "point")
 	if _measure > 0.0:
 		_measure_frame(delta)
 
@@ -685,6 +691,19 @@ func foe_band_at(px: Vector2, radius_px: float) -> int:
 	return best
 
 
+## The pointer (Cursors) for the mouse at screen point `px`: with troops selected a sword on a foe ("shoot" when every one
+## of them is a shooter with arrows left) and a ram on a gate, tower or wall an engine can hit; gold ticks on own troops.
+func cursor_at(px: Vector2) -> String:
+	if human < 0 or paused or over:
+		return "point"
+	if not deploying and not selection.is_empty():
+		if _selection_has_engine() and structure_at(px) != null:
+			return "siege"
+		if foe_band_at(px, PICK_PX) >= 0:
+			return "shoot" if selection.all(func(id: int) -> bool: return sim.units[id].ranged and sim.units[id].ammo != 0) else "attack"
+	return "select" if not pick_band(px, PICK_PX).is_empty() else "point"
+
+
 ## The band_key of the banner nearest screen point `px` within `radius_px`, of the human's own bands (`own`) or the others';
 ## -1 when none.
 func _banner_at(px: Vector2, radius_px: float, own: bool) -> int:
@@ -1045,6 +1064,7 @@ func _end_box() -> void:
 
 
 func _exit_tree() -> void:
+	Cursors.use("point")
 	Engine.time_scale = 1.0 # also when the node is freed without leave() (tests, scene change by the campaign)
 
 
