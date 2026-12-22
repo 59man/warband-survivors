@@ -1432,8 +1432,8 @@ own rules unless the owner says otherwise.
   wall, ladders, rams and breaches (eight numbers) are gone; `CampaignData.AUTO_SIEGE` has six.
 - All 92 setups were fought again today with today's troops (three seeds each) and both rules measured on them:
   `AUTO_SIEGE` (ladders and hunger) 22/24, target 18; the fitted sieges 11/12, the held-out ones 15/16, mangonels 4/4,
-  roster sieges 2/4: 54 of 60. The old rule on the same fights: 13/24, 11/12, 15/16, 4/4 and 1/4, 44 of 60, with about
-  half as much error again in the winner's losses.
+  roster sieges 2/4: 54 of 60. The old rule on the same fights: 13/24, 11/12, 15/16, 4/4 and 1/4, 44 of 60, and its
+  error in the winner's losses was 1.5 to 1.8 times as large on the three big groups.
 - Reports: `AUTO` 22/24 (0.085), `AUTO_HOLDOUT` 31/32 (0.081), `AUTO_ROSTER` 6/8 (0.197), `AUTO_MANGONEL` 4/4 (0.083).
 - On cases left out of the search (five parts, three times) the new rule was right in 84 %, the old one, searched the same
   way, in 69 %.

@@ -89,7 +89,7 @@ func test_price_barracks_and_the_new_army() -> void:
 	T.eq(a.faction, 0, "the city owner's army")
 	T.eq(a.cell, c.state.cities[0].cell, "on the city's cell")
 	T.ok(a.regiments.is_empty(), "no troops")
-	T.eq(a.champion.type, GameData.FACTIONS.humans.heroes[0], "the faction's first hero type")
+	T.eq(a.champion.type, c.hire_offer(0)[0], "the first hero of the city's offer")
 	T.eq(a.hero, a.champion.type, "its hero is the champion's type")
 	T.eq(a.points, CampaignData.ARMY_POINTS, "may march this turn")
 	c.state.cities[0].buildings.barracks = 0

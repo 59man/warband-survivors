@@ -13,8 +13,8 @@ func on(key: String, terrain: String) -> SimUnit:
 
 
 func test_counter_advantage():
-	T.near(Combat.hit_multiplier(u("recruit"), u("charger")), 1.5, 0.001, "inf beats cav")
-	T.near(Combat.hit_multiplier(u("spearman"), u("charger")), 1.5 * 1.25, 0.001, "a Spearman: the counter and its vs cav 1.25")
+	T.near(Combat.hit_multiplier(u("recruit"), u("charger")), 1.65, 0.001, "inf beats cav")
+	T.near(Combat.hit_multiplier(u("spearman"), u("charger")), 1.65 * 1.325, 0.001, "a Spearman: the counter and its vs cav 1.325")
 
 
 func test_counter_disadvantage():
@@ -27,10 +27,10 @@ func test_same_class_and_hero_neutral():
 
 
 func test_hill_bonus_only_downhill():
-	T.near(Combat.hit_multiplier(on("archer", "hill"), u("swarm")), 1.875, 0.001, "downhill")
+	T.near(Combat.hit_multiplier(on("archer", "hill"), u("swarm")), GameData.ADV * 1.25, 0.001, "downhill")
 	T.near(
 		Combat.hit_multiplier(on("archer", "hill"), on("swarm", "hill")),
-		1.5,
+		GameData.ADV,
 		0.001,
 		"both on hill",
 	)
@@ -39,7 +39,7 @@ func test_hill_bonus_only_downhill():
 func test_forest_halves_ranged_only():
 	T.near(
 		Combat.hit_multiplier(u("archer"), on("swarm", "forest")),
-		0.75,
+		GameData.ADV * 0.5,
 		0.001,
 		"arrow into forest",
 	)
@@ -54,7 +54,7 @@ func test_forest_halves_ranged_only():
 func test_cavalry_weaker_in_forest():
 	T.near(
 		Combat.hit_multiplier(on("rider", "forest"), u("shooter")),
-		1.125,
+		GameData.ADV * 0.75,
 		0.001,
 		"cav in forest",
 	)
@@ -98,11 +98,11 @@ func test_damage_with_charge():
 	f[0].run = 10.0
 	var s := u("shooter") # a shooter facing the rider: a front hit
 	s.facing = Vector2.RIGHT
-	# 66.3 before the battle pace = 25.5 x charge 2.6; now the hit is x TROOP_DMG_SCALE and the charge's extra x BATTLE_PACE
+	# 66.3 before the battle pace = 25.5 x charge 2.6, with the counter at 1.5; now the hit is x TROOP_DMG_SCALE and the charge's extra x BATTLE_PACE
 	var c: float = GameData.UNITS.rider.charge
 	T.near(
 		Combat.damage(f[0], s),
-		66.3 / c * GameData.TROOP_DMG_SCALE * (1.0 + (c - 1.0) * GameData.BATTLE_PACE),
+		66.3 / c * GameData.ADV / 1.5 * GameData.TROOP_DMG_SCALE * (1.0 + (c - 1.0) * GameData.BATTLE_PACE),
 		0.01,
 		"charged hit",
 	)
@@ -147,10 +147,10 @@ func test_melee_damage_by_side():
 	T.near(Combat.damage(f[0], f[1]), base, 0.001, "front x1")
 	f = hit_from("spearman", 90.0)
 	T.near(Combat.damage(f[0], f[1]), base * GameData.FLANK_DMG, 0.001, "flank")
-	T.near(GameData.FLANK_DMG, 1.25, 0.0001, "flank is x1.25")
+	T.near(GameData.FLANK_DMG, 1.325, 0.0001, "flank is x1.325 (1.25, its bonus 30 % bigger)")
 	f = hit_from("spearman", 180.0)
 	T.near(Combat.damage(f[0], f[1]), base * GameData.REAR_DMG, 0.001, "rear")
-	T.near(GameData.REAR_DMG, 1.5, 0.0001, "rear is x1.5")
+	T.near(GameData.REAR_DMG, 1.65, 0.0001, "rear is x1.65 (1.5, its bonus 30 % bigger)")
 
 
 func test_ranged_is_always_front():
