@@ -186,6 +186,7 @@ func _initialize() -> void:
 	view.setup(sim, [Color("#27365a"), Color("#62191a")] as Array[Color])
 	var rig := CameraRig.new()
 	root.add_child(rig)
+	await process_frame # the tree starts on its first frame: pooled particles need to be in it
 	rig.bounds = sim.arena
 	var sum := Vector2.ZERO
 	var n := 0
@@ -213,7 +214,7 @@ func _initialize() -> void:
 		for i in 6: # a few more steps: the ring grows, others may join it
 			sim.step()
 			view.sync(1.0, BattleSim.STEP)
-		print("SPELL ", spell, " at ", seen, " rings ", view.visible_spell_rings(), " t=", sim.time)
+		print("SPELL ", spell, " at ", seen, " effects ", view.spell_fx.active(), " t=", sim.time)
 		if seen != Vector2.INF and focus == Vector2.INF:
 			rig.focus = seen
 	if raise_wait: # phase 8 Part 2: the Dead bring the fallen back; wait for the first raise ring

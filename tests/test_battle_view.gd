@@ -291,7 +291,7 @@ func test_unit_on_the_bridge_stands_on_the_deck() -> void:
 	v.free()
 
 
-func test_a_spell_shows_a_ring_and_flashes_its_targets_banner_then_both_go():
+func test_a_spell_plays_its_effect_and_flashes_its_targets_banner_then_both_go():
 	var t: SimUnit = null
 	for u in sim.units:
 		if u.band != -1 and not u.dead:
@@ -303,12 +303,15 @@ func test_a_spell_shows_a_ring_and_flashes_its_targets_banner_then_both_go():
 		[{ kind = "spell", spell = "grave_fire", at = t.pos, radius = 3.5, side = 1, caster = 0, target = t.id, amount = 1.0, harm = 0.0 }]
 	)
 	view.sync(1.0, 0.016)
-	T.eq(view.visible_spell_rings(), 1, "a ring")
+	T.eq(view.spell_fx.active("burst"), 1, "grave_fire plays its burst")
+	T.eq(view.visible_spell_rings(), 0, "no flat ring any more")
 	var b = view._banners[BattleSim.band_key(t)]
 	T.ok(b.flash > 0.0, "the target's banner flashes")
 	T.ok(b.frame.modulate != b.edge, "in the spell's colour")
 	view.sync(1.0, BattleView.SPELL_TIME)
 	T.eq(view.visible_spell_rings(), 0, "the ring is gone after its time")
+	view.sync(1.0, float(SpellFx.LOOKS.burst.time) + 3.0)
+	T.eq(view.spell_fx.active(), 0, "the effect is over")
 	T.eq(b.frame.modulate, b.edge, "the frame is back to its edge")
 
 

@@ -2770,7 +2770,7 @@ const HERO_STORIES := {
 const SPELL_WAIT := 0.5 # seconds a mage waits before it looks again when its spell has no target (or a blast would hit as many own troops as foes)
 ## Spells (phase 7 Ruling 10), cast by a troop whose UNITS block has `spell`. kind: "heal" | "buff" | "area" | "curse" | "summon".
 ## Summon (Task 13d): unit (a `summoned` UNITS key), count called per cast within radius of the caster, max_alive of the caster's own at once, uses (0 = no limit), near (casts only with a foe this close).
-## pick "shooter": a curse takes the nearest foe shooter or mage first. sacrifice: a heal takes this share of each heal from the nearest own `martyr` troop in reach. targets: how many own troops a heal mends; below: only troops under this health share; radius: metres of a buff or blast round its target; effect: an EFFECTS key it puts on; friendly: share of a blast's damage own troops take; morale: morale each foe hit loses; colour: the view's ring; ai_dps: what a cast gives on average per second (the computer's odds); desc: the help page's words.
+## pick "shooter": a curse takes the nearest foe shooter or mage first. sacrifice: a heal takes this share of each heal from the nearest own `martyr` troop in reach. targets: how many own troops a heal mends; below: only troops under this health share; radius: metres of a buff or blast round its target; effect: an EFFECTS key it puts on; friendly: share of a blast's damage own troops take; morale: morale each foe hit loses; colour: the view's effect colour; fx: what the view draws (view/spell_fx.gd; look = motes (a heal's rising motes), pulse (a buff's ring pulse and motes), burst (an area spell: a missile {speed m/s, arc share, size m} from the caster, then fire and smoke over the radius), wisps (a curse), circle (a summon's ground circle and smoke)); ai_dps: what a cast gives on average per second (the computer's odds); desc: the help page's words.
 const SPELLS := {
 	"mend": {
 		name = "Mend",
@@ -2782,6 +2782,7 @@ const SPELLS := {
 		friendly = 0.0,
 		morale = 0.0,
 		colour = Color("#ffd47a"),
+		fx = { look = "motes" },
 		ai_dps = 6.0, # measured 5.84 health/s at the Lamp Sister's 20 a target (mage_check 4/5)
 		desc = "heals the 3 most wounded own troops in reach (the Captain too, below 95 % health) by its power each, never above full health.",
 	},
@@ -2795,6 +2796,7 @@ const SPELLS := {
 		friendly = 0.0,
 		morale = 0.0,
 		colour = Color("#9fc3ff"),
+		fx = { look = "pulse" },
 		ai_dps = 0.0,
 		desc = "own troops within 9 m of the own troop nearest the foe get +2 armour and lose half as much morale for 8 s.",
 	},
@@ -2808,6 +2810,7 @@ const SPELLS := {
 		friendly = 0.5,
 		morale = 0.0, # phase E Task 11 mage_check: 3 -> 0 (3 won 5/5 in about 120 s; 0 at power 35: 3/5)
 		colour = Color("#7fe05a"),
+		fx = { look = "burst", missile = { speed = 30.0, arc = 0.3, size = 0.45 } },
 		ai_dps = 7.0,
 		desc = "burns everyone within 3.25 m of a point just beyond the nearest foe in reach for its power (own troops x0.5); it waits while as many own troops stand there as foes.",
 	},
@@ -2821,6 +2824,7 @@ const SPELLS := {
 		friendly = 0.0,
 		morale = 0.0,
 		colour = Color("#c27ee8"),
+		fx = { look = "wisps" },
 		ai_dps = 3.5,
 		desc = "strikes the foe in reach with the most health (the Captain first, one not rotting yet) for its power; it then deals x0.6 and takes x1.4 damage for 12 s.",
 	},
@@ -2834,6 +2838,7 @@ const SPELLS := {
 		friendly = 0.0,
 		morale = 0.0,
 		colour = Color("#e0a050"),
+		fx = { look = "pulse" },
 		ai_dps = 0.0,
 		desc = "own troops within 12 m of the own troop nearest the foe move x1.2 as fast and deal x1.2 damage for 8 s.",
 	},
@@ -2847,6 +2852,7 @@ const SPELLS := {
 		friendly = 1.0, # the Cult burns its own as hard
 		morale = 0.1, # shakes each foe regiment hit once (phase E Task 11 mage_check: 3 -> 0.1; 0 1/5, 0.05 2/5, 0.1 4/5, 0.25 5/5)
 		colour = Color("#ff7a2a"),
+		fx = { look = "burst", missile = { speed = 36.0, arc = 0.35, size = 0.6 } },
 		ai_dps = 4.5, # measured 4.55 (mage_check)
 		desc = "burns everyone within 5 m of a point just beyond the nearest foe in reach for its power, own troops x1 as hard, and shakes each foe regiment hit (-0.1 morale); it waits while as many own troops stand there as foes.",
 	},
@@ -2861,6 +2867,7 @@ const SPELLS := {
 		friendly = 0.0,
 		morale = 0.0,
 		colour = Color("#d8d0a8"),
+		fx = { look = "wisps" },
 		ai_dps = 4.0, # measured 3.97 (mage_check)
 		desc = "strikes the nearest foe shooter or mage in reach (else the nearest foe; one not blind yet) for its power; it then reaches x0.6 as far and attacks half as fast for 18 s.",
 	},
@@ -2875,6 +2882,7 @@ const SPELLS := {
 		morale = 0.0,
 		sacrifice = 0.5, # share of each heal taken from the nearest own martyr troop in reach (UNITS martyr), never below 1 health
 		colour = Color("#ff9a5a"),
+		fx = { look = "motes" },
 		ai_dps = 5.0, # measured 4.89 health/s (mage_check, spearmen and zealots)
 		desc = "heals the 3 most wounded own troops in reach (below 95 %) by its power, never above full; half of each heal is taken from the nearest own Zealot, Flagellant, Ashguard or Pyre Warden in reach (none: no heal) and never kills it.",
 	},
@@ -2892,6 +2900,7 @@ const SPELLS := {
 		friendly = 0.0,
 		morale = 0.0,
 		colour = Color("#e04a2a"),
+		fx = { look = "circle" },
 		ai_dps = 8.0, # a guess: the fiends it keeps alive count in the odds themselves once called
 		desc = "with a foe within 60 m, calls 2 Ash Fiends within 3 m, at most 3 of its own alive.",
 	},
@@ -2909,6 +2918,7 @@ const SPELLS := {
 		friendly = 0.0,
 		morale = 0.0,
 		colour = Color("#a04ae0"),
+		fx = { look = "circle" },
 		ai_dps = 10.0, # a guess, as call_fiends
 		desc = "once per battle, with a foe within 60 m, binds one Bound Horror within 3 m of the caster: a huge demon whose blows hit up to 3 foes.",
 	},

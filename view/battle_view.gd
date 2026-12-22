@@ -77,8 +77,8 @@ const RING_BAND := 12.0 # metres: the band inside the line fades from RING_FILL 
 const RING_FILL_LIFT := 0.10 # the zone lies under the ring line
 const RING_SEGMENT := 2.0 # metres of arc per segment, at least 24 segments per ring
 const RIBBON_STEP := 3.0 # metres between the height samples of a ribbon
-const SPELL_TIME := 0.6 # seconds a spell's ring grows and fades, and its target's banner flashes (GameData.SPELLS colour)
-const SPELL_RING_MIN := 2.0 # metres: the ring round one target (a heal, a curse)
+const SPELL_TIME := 0.6 # seconds a spell's target banner flashes (GameData.SPELLS colour), and a raise ring grows and fades
+const SPELL_RING_MIN := 2.0 # metres: the smallest raise ring
 const SPELL_RING_START := 0.3 # share of its radius a ring starts at
 const SPELL_RING_LIFT := 0.2 # metres above the ground
 const RAISE_RING_RADIUS := 3.5 # metres: the short green-grey ring a raise event draws (GameData.RAISE_COLOUR)
@@ -136,6 +136,7 @@ var _ring_fill_tris := 0 # triangles of the zone fans in the ring mesh
 var _colours: Array[Color] = []
 var _last_sim_time := -1.0
 var missiles: Missiles ## the shots in flight (phase 10 Part 1)
+var spell_fx: SpellFx ## what a spell looks like (phase 10 Part 1), by GameData.SPELLS[k].fx
 var _rock_pool: Array[CPUParticles3D] = [] # finished dust bursts, reused
 var _puff_pool: Array[CPUParticles3D] = [] # finished arrow-landing puffs, reused
 var _rock_mesh: SphereMesh # the stone of a rock event's dust burst, made once and reused (phase 8 Part 3)
@@ -172,6 +173,11 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 		missiles.ground = ground_height_at
 		missiles.landed.connect(_on_missile_landed)
 		add_child(missiles)
+	if spell_fx == null:
+		spell_fx = SpellFx.new()
+		spell_fx.name = "SpellFx"
+		spell_fx.ground = ground_height_at
+		add_child(spell_fx)
 	renderer.set(&"ground_height", ground_height_at) # a stand-in renderer without the property ignores it
 	renderer.set(&"top_height", wall_top_height_at)
 	for f in sim.terrain:
@@ -255,6 +261,7 @@ func sync(blend: float, dt: float, step_events: Variant = null) -> void:
 	_grow_spell_rings(dt)
 	_show_door_progress()
 	missiles.step(dt)
+	spell_fx.step(dt)
 	if city != null:
 		for i in _sim.towers.size():
 			if _sim.towers[i].dead: # state, as the gate below
@@ -765,8 +772,8 @@ func hold_markers(side: int) -> Array:
 	return _markers.get(side, [])
 
 
-## A spell event (BattleSim._cast): a flat ring in the spell's colour round `at` that grows to its radius and fades over
-## SPELL_TIME, and the target's band banner flashes that colour. Rings are pooled. Real spell effects wait for phase 10.
+## A spell event (BattleSim._cast): the spell's look (SpellFx, from GameData.SPELLS[k].fx) from the caster to `at`, and
+## the target's band banner flashes the spell's colour.
 func _show_spell(e: Dictionary) -> void:
 	var colour: Color = GameData.SPELLS[e.spell].colour
 	var t := _sim.units[e.target]
@@ -775,7 +782,8 @@ func _show_spell(e: Dictionary) -> void:
 		b.flash = SPELL_TIME
 		b.flash_colour = colour
 		b.frame.modulate = colour
-	_ring_at(e.at, colour, e.radius)
+	var c := _sim.units[e.caster]
+	spell_fx.play(e, Vector3(c.pos.x, ground_height_at(c.pos) + SHOT_HEIGHT * 1.5, c.pos.y), Vector3(e.at.x, ground_height_at(e.at), e.at.y))
 
 
 ## A raise event (BattleSim._spawn_raised, phase 8 Part 2): a short green-grey ring where the fallen came back (the colour
@@ -828,7 +836,7 @@ func _dust(at: Vector2, pool: Array[CPUParticles3D], amount: int, speed: float, 
 	p.restart()
 
 
-## A pooled flat ring in `colour` round `at`, growing to `radius` and fading over SPELL_TIME (the spell path).
+## A pooled flat ring in `colour` round `at`, growing to `radius` and fading over SPELL_TIME (the raise path).
 func _ring_at(at: Vector2, colour: Color, radius: float) -> void:
 	var r: SpellRing
 	for c in _spell_rings:
@@ -873,7 +881,7 @@ func _grow_spell_rings(dt: float) -> void:
 		r.node.visible = r.life > 0.0
 
 
-## Test hook: spell rings on screen now.
+## Test hook: raise rings on screen now.
 func visible_spell_rings() -> int:
 	var n := 0
 	for r in _spell_rings:
