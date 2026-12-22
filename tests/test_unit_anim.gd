@@ -129,7 +129,7 @@ func test_rig_and_attack_clip_defaults() -> void:
 	var want := {
 		archer = ["man", "shoot"], crossbowman = ["man", "shoot"], spearman = ["man", "thrust"], swordsman = ["man", "strike"],
 		hunter = ["man", "shoot"], slinger = ["man", "throw"], lamp_sister = ["man", "cast"], rider = ["rider", "strike"],
-		mangonel = ["engine", ""], knight = ["rider", "thrust"], charger = ["beast", "strike"],
+		mangonel = ["engine", "fire"], ram = ["engine", "ram"], knight = ["rider", "thrust"], charger = ["beast", "strike"],
 		rock_thrower = ["giant", "throw"], colossus = ["giant", "strike"], brood_chief = ["rider", "strike"],
 	}
 	for k: String in want:
@@ -234,6 +234,57 @@ func test_giants_walk_heavy_and_a_rock_thrower_throws() -> void:
 	frame(us, step)
 	T.eq(now(2), "giant_throw", "the rock thrower throws with its engine arm")
 	T.ok(GameData.ANIM.giant_throw.swings.has("engine_arm"), "the throw swings part 10")
+
+
+func test_an_engine_fires_then_winds_back() -> void:
+	var m := unit(1, "mangonel", Vector2(5, 5))
+	var us: Array[SimUnit] = [m]
+	frame(us, 0)
+	frame(us, 1)
+	T.eq(now(1), "engine_idle", "an engine stands")
+	r.play({ kind = "hit", attacker = 1, target = -1, ranged = true })
+	frame(us, 2)
+	T.eq(now(1), "engine_fire", "the arm is flung")
+	var step := 3
+	for i in 36: # 0.6 s: the fling (0.4 s) is over
+		frame(us, step)
+		step += 1
+	T.eq(now(1), "engine_wind", "and winds back")
+	for i in 480: # 8 s of the attack time
+		frame(us, step)
+		step += 1
+	T.eq(now(1), "engine_idle", "then waits cocked")
+
+
+func test_wheels_turn_only_with_the_ground_covered() -> void:
+	var m := unit(1, "ram", Vector2(5, 5))
+	var us: Array[SimUnit] = [m]
+	frame(us, 0)
+	frame(us, 1)
+	var s: UnitRenderer.Slot = r._slots[1]
+	T.near(s.roll, 0.0, 0.0001, "no roll while it stands")
+	var step := march(m, m.speed, 30, 2)
+	T.eq(now(1), "engine_push", "the crew push")
+	var moved := m.speed * 1.0
+	T.near(s.roll, fposmod(moved / GameData.WHEEL_CIRCUMFERENCE, 1.0), 0.05, "a wheel turns by the ground covered")
+	var before := s.roll
+	for i in 10:
+		frame(us, step + i)
+	T.near(s.roll, before, 0.0001, "and stops with the engine")
+	T.eq(now(1), "engine_idle", "the crew stop")
+
+
+func test_a_ram_swings_on_a_gate_hit() -> void:
+	var m := unit(1, "ram", Vector2(5, 5))
+	var us: Array[SimUnit] = [m]
+	frame(us, 0)
+	r.play({ kind = "gate_hit", attacker = 1 })
+	frame(us, 1)
+	T.eq(now(1), "engine_ram", "the beam swings")
+	T.ok(GameData.ANIM.engine_ram.swings.has("engine_arm"), "it swings part 10 (the beam on its chains)")
+	for i in 60:
+		frame(us, 2 + i)
+	T.eq(now(1), "engine_idle", "and rests")
 
 
 func test_every_clip_names_the_rig_that_has_it() -> void:

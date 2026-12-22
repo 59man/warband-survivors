@@ -21,7 +21,7 @@ const EXACT := {
 	"ghoul_hound": [5, 6, 7, 8], "war_hound": [5, 6, 7, 8], "charger": [5, 6, 7, 8, 9],
 	# engines: the throwing arm or the wheels, and the crew's legs and arms where it has a crew
 	"mangonel": [1, 2, 3, 4, 10, 11], "bone_catapult": [1, 2, 3, 4, 10, 11],
-	"ram": [1, 2, 3, 4, 11], "martyr_ram": [1, 2, 3, 4, 11],
+	"ram": [1, 2, 3, 4, 10, 11], "martyr_ram": [1, 2, 3, 4, 10, 11], # the ram's beam on its chains is the engine arm
 	# the rock thrower is a giant whose right arm is the engine arm (the boulder in its hand)
 	"rock_thrower": [1, 2, 3, 10],
 }

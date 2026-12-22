@@ -779,6 +779,7 @@ const UNITS := {
 	},
 	"bone_catapult": { # the Dead's second engine (phase 8 Part 2 Task 3): like the Mangonel it shoots the foe's towers, then its wall sections, then its gate; never a troop
 		name = "Bone Catapult",
+		attack_clip = "fire",
 		missile = "bone_load",
 		icon = "engine_bone",
 		faction = "dead",
@@ -901,6 +902,7 @@ const UNITS := {
 	},
 	"ram": {
 		name = "Ram",
+		attack_clip = "ram",
 		icon = "engine_ram",
 		faction = "humans",
 		cls = "siege",
@@ -925,6 +927,7 @@ const UNITS := {
 	},
 	"mangonel": { # phase 7 Ruling 13: shoots only the foe's towers (the nearest first), then its gate; never a troop
 		name = "Mangonel",
+		attack_clip = "fire",
 		missile = "stone",
 		icon = "engine_catapult",
 		faction = "humans",
@@ -1508,6 +1511,7 @@ const UNITS := {
 	},
 	"martyr_ram": {
 		name = "Martyr Ram",
+		attack_clip = "ram",
 		icon = "engine_martyr",
 		faction = "cult",
 		cls = "siege",
@@ -1812,7 +1816,7 @@ const MISSILES := {
 ## 0 = none; at most ANIM_MAX_CLIPS), rig (what it moves), length (s), loop (else plays once), lean (degrees the whole body tips
 ## forward, backward when negative; a once clip tips it by a hump of the clip), stride (metres of ground per loop: the loop
 ## runs at speed / stride, so feet do not skate; none = real time), swings = { part: [amplitude in degrees, phase in turns,
-## cycles per clip (default 1)] }: a part's angle is amplitude x sin(turn x (u x cycles + phase)), u = 0..1 along the clip,
+## cycles per clip (default 1), metres the part slides forward at the same beat (default 0)] }: a part's angle is amplitude x sin(turn x (u x cycles + phase)), u = 0..1 along the clip,
 ## `bob` = [metres, cycles per clip, phase] (the whole model rises and falls), `then` (a one-shot's follow-up clip), `rig`. Forward (towards the model's +Z) is positive; an arm that hangs swings forward-up, one that starts raised (the slinger's) forward-down when negative. A half cycle (0.5) is one hump and back; one cycle swings positive first, then negative.
 const PARTS := {
 	body = 0, leg_l = 1, leg_r = 2, arm_l = 3, arm_r = 4, mount_fl = 5, mount_fr = 6, mount_bl = 7, mount_br = 8,
@@ -1869,6 +1873,19 @@ const ANIM := {
 	},
 	giant_strike = { id = 24, rig = "giant", length = 0.9, loop = false, lean = 12.0, swings = { arm_l = [140.0, 0.0, 0.5], arm_r = [140.0, 0.0, 0.5] } },
 	giant_throw = { id = 25, rig = "giant", length = 1.1, loop = false, lean = 8.0, swings = { engine_arm = [-100.0, 0.0, 0.5], arm_l = [30.0, 0.0, 0.5] } },
+	# Engines (wheels roll with the distance travelled, the renderer keeps the angle; crew walk beside it). `then` = the clip that
+	# plays when this one ends: the arm is flung forward at the shot, then winds back while the crew crank the windlass.
+	engine_idle = { id = 26, rig = "engine", length = 4.0, loop = true, swings = { arm_l = [2.0, 0.0], arm_r = [2.0, 0.5] } },
+	engine_push = {
+		id = 27, rig = "engine", length = 1.0, loop = true, stride = 2.4, bob = [0.012, 3.0, 0.0],
+		swings = { leg_l = [28.0, 0.0], leg_r = [28.0, 0.5], arm_l = [6.0, 0.5], arm_r = [6.0, 0.0], engine_arm = [2.0, 0.0, 2.0] },
+	},
+	engine_fire = { id = 28, rig = "engine", length = 0.4, loop = false, then = "engine_wind", swings = { engine_arm = [-125.0, 0.0, 0.25] } },
+	engine_wind = {
+		id = 29, rig = "engine", length = 7.5, loop = false, # the engines' attack_time (8 s) less the fling
+		swings = { engine_arm = [-125.0, 0.25, 0.25], arm_l = [25.0, 0.0, 6.0], arm_r = [25.0, 0.5, 6.0] },
+	},
+	engine_ram = { id = 30, rig = "engine", length = 0.9, loop = false, swings = { engine_arm = [4.0, 0.0, 1.0, 0.7], leg_l = [20.0, 0.0, 2.0], leg_r = [20.0, 0.5, 2.0] } },
 }
 
 ## What a rig plays while it moves: [share of the troop's top speed it moves at least at, clip] from the slowest up; the clip of
@@ -1878,7 +1895,10 @@ const GAITS := {
 	rider = [[0.0, "mount_idle"], [0.05, "mount_walk"], [0.3, "trot"], [0.8, "gallop"]],
 	beast = [[0.0, "mount_idle"], [0.05, "mount_walk"], [0.3, "trot"], [0.8, "gallop"]],
 	giant = [[0.0, "giant_idle"], [0.05, "giant_walk"]],
+	engine = [[0.0, "engine_idle"], [0.05, "engine_push"]],
 }
+## Wheel turn: metres of ground per turn of a wheel (2 pi x the wheel's radius, tools/blender/units.py `wheel`).
+const WHEEL_CIRCUMFERENCE := 2.9
 
 ## A ranged shot may not cross a wall unless the shooter or its target stands on a wall-top, or the shooter has `arc`
 ## (a bow, shooting high: Hunter, Archer; not the Hexer's bolts). Arcing fire over a wall does this share of its damage.

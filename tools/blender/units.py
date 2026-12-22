@@ -1205,17 +1205,18 @@ def ram(m):
     for y in (-1.85, 1.65):
         m.plate([(-run, 1.83), (run, 1.83), (0, 2.38)], .05, "wood", X((0, y, 0)))
     # the beam on chains, an iron-shod ram's head and bands of rust
-    for y in (-.9, .5):
-        for sx in (L, R):
-            m.limb((sx * .12, y, 2.30), (sx * .10, y, 1.50), .012, .012, "steel", n=3)
-    m.limb((0, 1.30, 1.38), (0, -2.35, 1.38), .17, .16, "wood", n=6)
-    for y in (-1.9, -.6, .6):
-        m.limb((0, y + .06, 1.38), (0, y - .06, 1.38), .185, .185, "rust", n=6)
-    m.limb((0, -2.30, 1.38), (0, -2.52, 1.38), .20, .20, "steel", n=6)
-    m.limb((0, -2.50, 1.38), (0, -2.84, 1.38), .18, .09, "steel", n=6)
-    for sx in (L, R):  # curling horns
-        m.limb((sx * .14, -2.52, 1.50), (sx * .30, -2.64, 1.58), .045, .035, "steel", n=4)
-        m.limb((sx * .30, -2.64, 1.58), (sx * .31, -2.82, 1.38), .035, 0, "steel", n=4)
+    with m.part(ENGINE_ARM, (0, -.2, 2.30)):  # the beam hangs on its chains and swings forward about their hangers
+        for y in (-.9, .5):
+            for sx in (L, R):
+                m.limb((sx * .12, y, 2.30), (sx * .10, y, 1.50), .012, .012, "steel", n=3)
+        m.limb((0, 1.30, 1.38), (0, -2.35, 1.38), .17, .16, "wood", n=6)
+        for y in (-1.9, -.6, .6):
+            m.limb((0, y + .06, 1.38), (0, y - .06, 1.38), .185, .185, "rust", n=6)
+        m.limb((0, -2.30, 1.38), (0, -2.52, 1.38), .20, .20, "steel", n=6)
+        m.limb((0, -2.50, 1.38), (0, -2.84, 1.38), .18, .09, "steel", n=6)
+        for sx in (L, R):  # curling horns
+            m.limb((sx * .14, -2.52, 1.50), (sx * .30, -2.64, 1.58), .045, .035, "steel", n=4)
+            m.limb((sx * .30, -2.64, 1.58), (sx * .31, -2.82, 1.38), .035, 0, "steel", n=4)
     ram_crew(m, (-.42, 2.55, 0))
     ram_crew(m, (.42, 2.55, 0))
 
@@ -2281,17 +2282,18 @@ def martyr_ram(m):
         m.plate([(-run, 1.83), (run, 1.83), (0, 2.38)], .05, "char", X((0, y, 0)))
     for y, s in ((-1.2, .9), (-.3, 1.15), (.5, .8), (1.3, 1.0)):  # fire along the ridge
         cult_flame(m, (0, y, 2.42), h=.55 * s, r=.18 * s)
-    for y in (-.9, .5):
-        for sx in (L, R):
-            m.limb((sx * .12, y, 2.30), (sx * .10, y, 1.50), .012, .012, "steel", n=3)
-    m.limb((0, 1.30, 1.38), (0, -2.35, 1.38), .17, .16, "char", n=6)
-    for y in (-1.9, -.6, .6):
-        m.limb((0, y + .06, 1.38), (0, y - .06, 1.38), .185, .185, "rust", n=6)
-    m.limb((0, -2.30, 1.38), (0, -2.52, 1.38), .20, .20, "steel", n=6)
-    m.limb((0, -2.50, 1.38), (0, -2.84, 1.38), .20, .11, "steel", n=6)
-    m.blob((0, -2.86, 1.38), (.17, .12, .15), "bone", n=6)  # a skull on the iron head
-    cult_horns(m, (0, -2.72, 1.50), sx_out=.20, up=.42, r=.05, mat_="rust")
-    cult_flame(m, (0, -2.70, 1.60), h=.5, r=.14)
+    with m.part(ENGINE_ARM, (0, -.2, 2.30)):  # the beam on its chains swings forward about their hangers (ENGINE_ARM)
+        for y in (-.9, .5):
+            for sx in (L, R):
+                m.limb((sx * .12, y, 2.30), (sx * .10, y, 1.50), .012, .012, "steel", n=3)
+        m.limb((0, 1.30, 1.38), (0, -2.35, 1.38), .17, .16, "char", n=6)
+        for y in (-1.9, -.6, .6):
+            m.limb((0, y + .06, 1.38), (0, y - .06, 1.38), .185, .185, "rust", n=6)
+        m.limb((0, -2.30, 1.38), (0, -2.52, 1.38), .20, .20, "steel", n=6)
+        m.limb((0, -2.50, 1.38), (0, -2.84, 1.38), .20, .11, "steel", n=6)
+        m.blob((0, -2.86, 1.38), (.17, .12, .15), "bone", n=6)  # a skull on the iron head
+        cult_horns(m, (0, -2.72, 1.50), sx_out=.20, up=.42, r=.05, mat_="rust")
+        cult_flame(m, (0, -2.70, 1.60), h=.5, r=.14)
     for x in (-.42, .42):  # the crew: hooded zealots in sallow, a team sash each
         with m.at((x, 2.55, 0)):
             legs(m, trousers=("sallow_dark", "sallow"), boots=("cloth_dark", "mud"), stance=.17, fy=(-.16, .08), r=.068)

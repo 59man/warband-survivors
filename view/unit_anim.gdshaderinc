@@ -1,10 +1,15 @@
 // Clips swung in the vertex shader (phase 10 Part 2, GameData.ANIM, UnitRenderer.anim_tables). The model's vertices carry a
 // part id (UV.x, GameData.PARTS) and the part's joint (UV2 = pivot height, pivot depth, model space: Y up, +Z forward). A part
 // turns about the axis through the joint parallel to X; forward is positive. clip_tex holds the clip table: texel (part, clip)
-// = (amplitude in degrees, phase in turns, cycles per clip), texel (CLIP_PARTS, clip) = (length in s, 1 = loops, lean in degrees),
-// texel (CLIP_PARTS + 1, clip) = (bob, the rise of the whole model in metres, bob cycles per clip, bob phase in turns)..
+// = (amplitude in degrees, phase in turns, cycles per clip, slide in metres), texel (CLIP_PARTS, clip) = (length in s, 1 = loops, lean in degrees),
+// texel (CLIP_PARTS + 1, clip) = (bob, the rise of the whole model in metres, bob cycles per clip, bob phase in turns). The clip time t also carries a
+// wheel's roll: t = seconds + ROLL_STEP x floor(turns x ROLL_STEPS) (UnitRenderer._write), so a wheel keeps its angle while
+// the clip changes; the WHEEL part turns by it about its hub.
 uniform sampler2D clip_tex : filter_nearest, repeat_disable;
 const int CLIP_PARTS = 12;
+const int WHEEL_PART = 11;
+const float ROLL_STEP = 16.0;
+const float ROLL_STEPS = 256.0;
 
 // Turns p (and its normal n) about the X axis through (y = py, z = pz) by a radians; a > 0 tips the top towards +Z.
 void turn_x(inout vec3 p, inout vec3 n, float py, float pz, float a) {
@@ -20,14 +25,21 @@ void unit_anim(inout vec3 p, inout vec3 n, vec2 part_tag, vec2 pivot, float clip
 	if (id <= 0) {
 		return;
 	}
+	float roll_k = floor(t / ROLL_STEP);
+	float roll = roll_k / ROLL_STEPS;
+	t -= roll_k * ROLL_STEP;
 	vec4 info = texelFetch(clip_tex, ivec2(CLIP_PARTS, id), 0);
 	bool loops = info.y > 0.5;
 	float u = loops ? fract(t / info.x) : clamp(t / info.x, 0.0, 1.0);
 	int part = int(part_tag.x + 0.5);
-	if (part > 0 && part < CLIP_PARTS) {
+	if (part == WHEEL_PART) {
+		turn_x(p, n, pivot.x, pivot.y, 6.2831853 * roll);
+	} else if (part > 0 && part < CLIP_PARTS) {
 		vec4 w = texelFetch(clip_tex, ivec2(part, id), 0);
 		if (w.x != 0.0) {
-			turn_x(p, n, pivot.x, pivot.y, -radians(w.x * sin(6.2831853 * (u * w.z + w.y))));
+			float sw = sin(6.2831853 * (u * w.z + w.y));
+			turn_x(p, n, pivot.x, pivot.y, -radians(w.x * sw));
+			p.z += w.w * sw; // and slides forward by w.w metres at the same beat (a ram on its chains)
 		}
 	}
 	if (info.z != 0.0) { // the whole body tips about its feet: held in a loop, a hump in a one-shot clip

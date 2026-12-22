@@ -43,6 +43,8 @@ class Group extends RefCounted:
 	var n := 0
 
 
+const ROLL_STEP := 16.0 # as in unit_anim.gdshaderinc: the clip time carries floor(roll x ROLL_STEPS) of these
+const ROLL_STEPS := 256.0
 const MM_STRIDE := 20 # 12 floats of transform, 4 of colour (always white: the model's vertex colour must pass unchanged) and 4 of INSTANCE_CUSTOM
 
 class Slot extends RefCounted:
@@ -58,6 +60,7 @@ class Slot extends RefCounted:
 	var tint := TINTS / 2 # index into the side's tint materials
 	var phase := 0.0
 	var rig := "none" # GameData.rig_of; the rigs of GameData.GAITS have clips
+	var roll := 0.0 # turns a wheel has made (an engine rig only), packed into the clip time for the shader
 	var attack := "" # the clip its blow plays (GameData.attack_clip_of)
 	var speed := 0.0 # metres per second it moved over the last sim step
 	var base_speed := 1.0 # its top speed, the walk and run are shares of it
@@ -220,6 +223,10 @@ func play(event: Dictionary) -> void:
 			var c: Slot = _slots.get(event.get("caster", -1))
 			if c != null and c.dying < 0.0:
 				_play_once(c, GameData.clip_for(c.rig, "cast"))
+		"gate_hit": # the ram's swing (a `hit` may come with it: a ram already swinging is left)
+			var r: Slot = _slots.get(event.get("attacker", -1))
+			if r != null and r.once.is_empty() and r.dying < 0.0:
+				_play_once(r, _blow_of(r, false))
 		"death":
 			var s: Slot = _slots.get(event.id)
 			if s != null and s.dying < 0.0:
@@ -236,7 +243,7 @@ func _play_once(s: Slot, clip: String) -> void:
 ## The clip of a blow, in the slot's rig: a shooter's own for a shot, strike for a blow in melee (an archer out of arrows), an
 ## engine's own (fire, ram) whatever it hits. "" when the rig has none.
 func _blow_of(a: Slot, ranged: bool) -> String:
-	var base := a.attack if ranged or a.attack in ["strike", "thrust"] else "strike"
+	var base := a.attack if ranged or a.attack in ["strike", "thrust", "ram", "fire"] else "strike"
 	var c := GameData.clip_for(a.rig, base)
 	return c if c != "" else GameData.clip_for(a.rig, "strike")
 
@@ -364,7 +371,10 @@ func _advance(s: Slot, dt: float) -> void:
 	if not s.once.is_empty():
 		s.once_t += dt
 		if s.once_t >= GameData.ANIM[s.once].length:
-			s.once = ""
+			s.once = GameData.ANIM[s.once].get("then", "") # the arm winds back after the shot
+			s.once_t = 0.0
+	if s.rig == "engine" and _since_step <= STALL: # wheels roll with the ground covered, and only then
+		s.roll = fposmod(s.roll + s.speed * dt / GameData.WHEEL_CIRCUMFERENCE, 1.0)
 	var c := clip_of(s)
 	if c != s.clip:
 		s.clip = c
@@ -505,7 +515,7 @@ func _write(s: Slot, b: Basis) -> void:
 	buf[at + 16] = pack_colour(c)
 	buf[at + 17] = tint + (2.0 if s.flash_on else 0.0)
 	buf[at + 18] = s.clip
-	buf[at + 19] = s.clip_t + _clip_offset(s)
+	buf[at + 19] = s.clip_t + _clip_offset(s) + ROLL_STEP * floorf(s.roll * ROLL_STEPS) # a wheel's turn rides on the time (unit_anim.gdshaderinc)
 	g.buf = buf
 	g.n += 1
 
@@ -538,7 +548,7 @@ func anim_tables() -> Dictionary:
 			img.set_pixel(parts + 1, a.id, Color(bob[0], bob[1], bob[2], 0.0))
 			for part: String in a.swings:
 				var w: Array = a.swings[part]
-				img.set_pixel(GameData.PARTS[part], a.id, Color(w[0], w[1], w[2] if w.size() > 2 else 1.0, 0.0))
+				img.set_pixel(GameData.PARTS[part], a.id, Color(w[0], w[1], w[2] if w.size() > 2 else 1.0, w[3] if w.size() > 3 else 0.0))
 		_tables = { texture = ImageTexture.create_from_image(img), clips = clips }
 	return _tables
 
