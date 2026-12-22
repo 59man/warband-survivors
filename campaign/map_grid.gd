@@ -33,6 +33,9 @@ var _hills := 0
 var _forest := 0
 var _marsh := 0
 var _astar: AStarGrid2D
+var _wsize := 0 # the weather region's side in cells (0 = no weather: every cell clear), set by set_weather
+var _wkinds: Array[String] = [] # a GameData.WEATHER key per region, row by row
+var _wmult := PackedFloat32Array() # the kind's map_cost_mult per region
 
 
 func _init() -> void:
@@ -85,18 +88,55 @@ func has(c: Vector2i, bit: int) -> bool:
 	return inside(c) and (flags[idx(c)] & bit) != 0
 
 
-## The cost to walk into `c`: a road's or a ford's own cost, else its ground's; INF where a river is not crossed.
+## The cost to walk into `c`: a road's or a ford's own cost, else its ground's, times its weather's map_cost_mult; INF where a river is not crossed.
 func cost(c: Vector2i) -> float:
 	if not inside(c):
 		return INF
 	var f := flags[idx(c)]
-	if (f & FORD) != 0:
-		return float(CampaignData.MAP_TERRAIN.ford.cost)
-	if (f & RIVER) != 0 and (f & BRIDGE) == 0:
+	if (f & RIVER) != 0 and (f & BRIDGE) == 0 and (f & FORD) == 0:
 		return INF
-	if (f & ROAD) != 0:
-		return float(CampaignData.MAP_TERRAIN.road.cost)
-	return float(CampaignData.MAP_TERRAIN[ground_at(c)].cost)
+	var base: float
+	if (f & FORD) != 0:
+		base = float(CampaignData.MAP_TERRAIN.ford.cost)
+	elif (f & ROAD) != 0:
+		base = float(CampaignData.MAP_TERRAIN.road.cost)
+	else:
+		base = float(CampaignData.MAP_TERRAIN[ground_at(c)].cost)
+	return base * (_wmult[region_of(c)] if _wsize > 0 else 1.0)
+
+
+## The number of weather regions across and down for squares of `side` cells.
+func regions(side: int) -> Vector2i:
+	return Vector2i(ceili(float(size.x) / side), ceili(float(size.y) / side))
+
+
+## The weather region index (row by row) of a cell, for the side given to set_weather.
+@warning_ignore("integer_division")
+func region_of(c: Vector2i) -> int:
+	return (c.y / _wsize) * regions(_wsize).x + c.x / _wsize
+
+
+## The weather of every cell: `kinds` holds one GameData.WEATHER key per region of `side` cells square, row by row
+## (campaign weather, phase 10 Part 3). Moves cost map_cost_mult times more and the path grid's weights follow.
+## An empty `kinds` is clear everywhere.
+func set_weather(side: int, kinds: Array[String]) -> void:
+	_wsize = side if not kinds.is_empty() else 0
+	_wkinds = kinds.duplicate()
+	_wmult.resize(kinds.size())
+	for i in kinds.size():
+		_wmult[i] = float(GameData.weather(kinds[i]).map_cost_mult)
+	if _astar == null:
+		return
+	for y in size.y:
+		for x in size.x:
+			var c := Vector2i(x, y)
+			if not _astar.is_point_solid(c):
+				_astar.set_point_weight_scale(c, _base_weight(c))
+
+
+## The GameData.WEATHER key at `c` ("clear" with no weather set or off the map).
+func weather_at(c: Vector2i) -> String:
+	return _wkinds[region_of(c)] if _wsize > 0 and inside(c) else "clear"
 
 
 ## The cheapest path from `from` to `to`, both ends included (8 directions, no corner cutting past an impassable cell).

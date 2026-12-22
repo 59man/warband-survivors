@@ -5,11 +5,12 @@ extends RefCounted
 
 
 ## The sight radius of a viewer standing on `cell`: `base` (CampaignData.SIGHT.army or .town) widened by the ground
-## there (CampaignData.MAP_TERRAIN[..].sight; hills add, forest takes away). Never below 0.
+## there (CampaignData.MAP_TERRAIN[..].sight; hills add, forest takes away) and its weather (GameData.WEATHER sight). Never below 0.
 static func radius(grid: MapGrid, cell: Vector2i, base: float) -> float:
 	var bonus := 0.0
 	if grid.inside(cell):
 		bonus = float(CampaignData.MAP_TERRAIN[grid.ground_at(cell)].get("sight", 0))
+		bonus += float(GameData.weather(grid.weather_at(cell)).sight) # the weather there (fog takes a cell)
 	return maxf(0.0, base + bonus)
 
 

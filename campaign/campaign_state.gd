@@ -32,6 +32,10 @@ var turn := 1
 var seed := 0
 var rng_state := 0 # state of the campaign's RandomNumberGenerator, kept so a loaded campaign goes on the same way
 var current := 0 # factions index whose turn it is
+## weather (phase 10 Part 3, save version 12): { now: Array of GameData.WEATHER keys, next: the same } one per weather region
+## (CampaignData.WEATHER_REGION cells square, row by row); { } = not rolled yet (a save of version 11, a new state), Campaign
+## opens it clear with the forecast rolled. `next` becomes `now` at each round's start and a new `next` is rolled.
+var weather := { }
 var difficulty := "normal" # a CampaignData.AI_LEVELS key: how the computer decides (phase 8 Part 1; never more resources)
 var factions: Array[Dictionary] = []
 var cities: Array[Dictionary] = []
