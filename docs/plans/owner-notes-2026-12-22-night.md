@@ -13,3 +13,5 @@
 - [ ] The battlefield needs to look better, above all the marshes, the forests and the things standing on the map.
 - [ ] Arrows in flight do not look like arrows.
 - [ ] Pointing the mouse at a unit's picture shows the unit's name.
+- [ ] Much more detailed animation. Default order (the owner may name another): fighting (several strikes, blocks, hit
+      reactions, falls), then horses (gallop, rearing, riders striking down), then idle and walking.
