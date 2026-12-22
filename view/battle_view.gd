@@ -298,7 +298,9 @@ func sync(blend: float, dt: float, step_events: Variant = null) -> void:
 			if e.kind == "hit":
 				_hit_fx(e, _flown.has(i))
 			if not _flown.has(i):
-				renderer.play(e) # a shot that flies flashes its target when it lands (_on_missile_landed)
+				renderer.play(e)
+			else: # a shot that flies: the shooter draws and looses now, its target flashes when it lands (_on_missile_landed)
+				renderer.play({ kind = "hit", attacker = e.attacker, target = -1, ranged = true })
 			if e.kind == "spell":
 				_show_spell(e)
 			elif e.kind == "raise":
