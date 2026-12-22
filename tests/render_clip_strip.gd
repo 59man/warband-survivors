@@ -20,6 +20,7 @@ func _initialize() -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://view/team_colour_mm.gdshader")
 	mat.set_shader_parameter("clip_tex", renderer.anim_tables().texture)
+	mat.set_shader_parameter("side_color", Color("#3f6fc4"))
 	var turn := deg_to_rad(float(args.turn))
 	var view := Basis(Vector3.UP, turn)
 	var top := 0.0
@@ -43,7 +44,7 @@ func _initialize() -> void:
 			mm.set_instance_transform(i, Transform3D(Basis(), view * Vector3((i - (COLS - 1) / 2.0) * step, -at, 0)))
 			mm.set_instance_color(i, Color.WHITE)
 			var t: float = a.length * i / (COLS if a.loop else COLS - 1.0)
-			mm.set_instance_custom_data(i, Color(UnitRenderer.pack_colour(Color("#3f6fc4")), 1.0, a.id, t))
+			mm.set_instance_custom_data(i, Color(0, 2, a.id, t))
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = mm
 		node.material_override = mat

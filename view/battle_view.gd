@@ -171,7 +171,6 @@ var spell_fx: SpellFx ## what a spell looks like (phase 10 Part 1), by GameData.
 var _held_deaths := { } # id of a unit a missile in flight kills -> true; it falls when that missile lands (flush_deaths)
 var _rock_pool: Array[CPUParticles3D] = [] # finished dust bursts, reused
 var _puff_pool: Array[CPUParticles3D] = [] # finished arrow-landing puffs, reused
-var _rock_mesh: SphereMesh # the stone of a rock event's dust burst, made once and reused (phase 8 Part 3)
 var _spell_rings: Array[SpellRing] = []
 var _spell_mesh: TorusMesh
 var _markers := { } # side to its pooled MeshInstance3D markers
@@ -467,6 +466,7 @@ var _blood_frame := 0 # sprays started this frame
 var _fx_pools := { blood = [], charge = [] } # finished bursts waiting for reuse
 var _fx_made := { blood = 0, charge = 0 } # nodes made per kind (the cap)
 var _fx_mesh: SphereMesh
+var _puff_mesh: QuadMesh
 var _dust_idle: Array[CPUParticles3D] = [] # emitters of bands that left
 var burst_starts := { blood = 0, charge = 0 } # test aid: bursts started, by kind
 var last_burst_amount := { blood = 0, charge = 0 } # test aid: the specks of the latest one
@@ -517,10 +517,33 @@ func _new_dust_emitter() -> CPUParticles3D:
 	fade.set_color(0, DUST_COLOUR)
 	fade.set_color(1, Color(DUST_COLOUR, 0.0))
 	p.color_ramp = fade
-	p.mesh = _fx_speck()
+	p.mesh = _soft_puff()
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(p)
 	return p
+
+
+## A soft round cloud that faces the camera, for dust (hard-edged specks read as flat discs up close).
+func _soft_puff() -> QuadMesh:
+	if _puff_mesh == null:
+		var g := Gradient.new()
+		g.set_color(0, Color.WHITE)
+		g.set_color(1, Color(1, 1, 1, 0))
+		var tex := GradientTexture2D.new()
+		tex.gradient = g
+		tex.fill = GradientTexture2D.FILL_RADIAL
+		tex.fill_from = Vector2(0.5, 0.5)
+		tex.fill_to = Vector2(0.5, 0.0)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		mat.vertex_color_use_as_albedo = true
+		mat.albedo_texture = tex
+		_puff_mesh = QuadMesh.new()
+		_puff_mesh.size = Vector2(1.7, 1.7)
+		_puff_mesh.material = mat
+	return _puff_mesh
 
 
 func _fx_speck() -> SphereMesh:
@@ -571,8 +594,15 @@ func _fx_burst(kind: String, at: Vector2) -> void:
 		p.gravity = Vector3(0, -6.0 if kind == "blood" else -0.6, 0)
 		p.scale_amount_min = 0.7 * spec.size
 		p.scale_amount_max = 1.5 * spec.size
-		p.color = spec.colour
-		p.mesh = _fx_speck()
+		if kind == "blood":
+			p.color = spec.colour
+			p.mesh = _fx_speck()
+		else: # dust thins out as it drifts
+			var fade := Gradient.new()
+			fade.set_color(0, spec.colour)
+			fade.set_color(1, Color(spec.colour, 0.0))
+			p.color_ramp = fade
+			p.mesh = _soft_puff()
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(p)
 		p.finished.connect(pool.append.bind(p))
@@ -1012,16 +1042,6 @@ func _show_rock(e: Dictionary) -> void:
 ## A one-shot burst of `amount` dust specks at `at`, from the pool `pool` (finished bursts wait in it, OPT-25): the rock's
 ## big burst and an arrow's small puff (PLAY-18) are the same node, so the stone mesh is shared.
 func _dust(at: Vector2, pool: Array[CPUParticles3D], amount: int, speed: float, size: float) -> void:
-	if _rock_mesh == null:
-		_rock_mesh = SphereMesh.new()
-		_rock_mesh.radius = 0.5
-		_rock_mesh.height = 1.0
-		_rock_mesh.radial_segments = 6
-		_rock_mesh.rings = 3
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.vertex_color_use_as_albedo = true
-		_rock_mesh.material = mat
 	var p: CPUParticles3D
 	if pool.is_empty():
 		p = CPUParticles3D.new()
@@ -1036,8 +1056,11 @@ func _dust(at: Vector2, pool: Array[CPUParticles3D], amount: int, speed: float, 
 		p.gravity = Vector3(0, -0.6, 0)
 		p.scale_amount_min = 0.7 * size
 		p.scale_amount_max = 1.5 * size
-		p.color = ROCK_DUST_COLOUR
-		p.mesh = _rock_mesh
+		var fade := Gradient.new()
+		fade.set_color(0, ROCK_DUST_COLOUR)
+		fade.set_color(1, Color(ROCK_DUST_COLOUR, 0.0))
+		p.color_ramp = fade
+		p.mesh = _soft_puff()
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(p)
 		p.finished.connect(pool.append.bind(p))

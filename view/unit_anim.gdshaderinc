@@ -4,17 +4,15 @@
 // end. Row 0 = (length in s, 1 = loops, hip height in m, 0); row 1 to 11 = that part's pose (pitch in degrees, forward
 // positive; sweep in degrees, across the body from the right positive; slide forward in m; bend of the knee in degrees);
 // row 12 = the body (lean of the whole model about its feet, twist and bow of what is above the hips, rise in m).
-// The clip number packs two clips: clip + 64 x other + 4096 x k + 65536 x the other's time in 32nds. k 0 to 14: the other
-// clip fades out (k / 14 is its share); k 15: the other clip is a gait and moves the legs, while the first moves the rest.
-// The clip time t also carries a wheel's roll: t = seconds + ROLL_STEP x floor(turns x ROLL_STEPS) (UnitRenderer._write), so
-// a wheel keeps its angle while the clip changes; the WHEEL part turns by it about its hub.
+// Every number per man must stay under 2048: the Compatibility renderer keeps INSTANCE_CUSTOM in half precision, exact for
+// whole numbers up to there. code = clip + 64 x the other clip's time in 32nds; blend = other clip + 64 x k. k 0 to 14: the
+// other clip fades out (k / 14 is its share); k 15: the other clip is a gait and moves the legs, while the first moves the
+// rest. roll = a wheel's turn, 0 to 1: the WHEEL part turns by it about its hub.
 uniform sampler2D clip_tex : filter_nearest, repeat_disable;
 const int CLIP_PARTS = 12;
 const int CLIP_ROWS = 13;
 const float CLIP_FRAMES = 32.0;
 const int WHEEL_PART = 11;
-const float ROLL_STEP = 16.0;
-const float ROLL_STEPS = 256.0;
 
 // Turns p (and its normal n) about the X axis through (y = py, z = pz) by a radians; a > 0 tips the top towards +Z.
 void turn_x(inout vec3 p, inout vec3 n, float py, float pz, float a) {
@@ -59,20 +57,19 @@ vec4 clip_at(int id, int row, float u) {
 	return mix(texelFetch(clip_tex, ivec2(k, y), 0), texelFetch(clip_tex, ivec2(k + 1, y), 0), f - float(k));
 }
 
-void unit_anim(inout vec3 p, inout vec3 n, vec2 part_tag, vec2 pivot, float code, float t) {
+void unit_anim(inout vec3 p, inout vec3 n, vec2 part_tag, vec2 pivot, float code, float blend, float t, float roll) {
 	int c = int(code + 0.5);
 	int id = c & 63;
 	if (id == 0) {
 		return;
 	}
-	int other = (c >> 6) & 63;
-	int k = (c >> 12) & 15;
-	float other_u = float(c >> 16) / 32.0;
-	float roll_k = floor(t / ROLL_STEP);
-	t -= roll_k * ROLL_STEP;
+	int b = int(blend + 0.5);
+	int other = b & 63;
+	int k = b >> 6;
+	float other_u = float(c >> 6) / 32.0;
 	int part = int(part_tag.x + 0.5);
 	if (part == WHEEL_PART) {
-		turn_x(p, n, pivot.x, pivot.y, 6.2831853 * roll_k / ROLL_STEPS);
+		turn_x(p, n, pivot.x, pivot.y, 6.2831853 * roll);
 	}
 	vec4 info = texelFetch(clip_tex, ivec2(0, id * CLIP_ROWS), 0);
 	float u = info.y > 0.5 ? fract(t / info.x) : clamp(t / info.x, 0.0, 1.0);

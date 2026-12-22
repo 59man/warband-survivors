@@ -37,14 +37,14 @@ const STALL := 0.1
 
 ## One look of one troop key drawn as a MultiMesh: its buffer holds MM_STRIDE floats per instance (transform, custom data).
 class Group extends RefCounted:
+	var side := 0
 	var mm: MultiMesh
 	var node: MultiMeshInstance3D
 	var buf := PackedFloat32Array()
 	var n := 0
 
 
-const ROLL_STEP := 16.0 # as in unit_anim.gdshaderinc: the clip time carries floor(roll x ROLL_STEPS) of these
-const ROLL_STEPS := 256.0
+const ROLL_STEPS := 128 # of a wheel's turn (team_colour_mm.gdshader)
 const FADE_TIME := 0.12 # seconds one clip takes to go over into the next
 const MM_STRIDE := 20 # 12 floats of transform, 4 of colour (always white: the model's vertex colour must pass unchanged) and 4 of INSTANCE_CUSTOM
 
@@ -93,7 +93,7 @@ var _materials: Array[ShaderMaterial] = [] # side * TINTS + tint
 var _flash_material: StandardMaterial3D # shared white overlay for every hit unit
 var multimesh := false # set before setup(): draw by MultiMesh (the view takes Settings.multimesh_units)
 var held := { } # ids of dead units that stay standing until a `death` event plays (BattleView holds them while their killing missile flies)
-var _groups := { } # key + look index -> Group
+var _groups := { } # key, look index and side -> Group
 var _mm_shader: Shader
 var _meshes := { } # key to Array[Mesh]: the looks of that troop (empty when the model could not be loaded)
 var _slots := { } # unit id to Slot
@@ -122,6 +122,8 @@ var _gone: Array[int] = [] # scratch list, reused
 func setup(side_colours: Array[Color]) -> void:
 	_colours = side_colours
 	_materials.clear()
+	for g: Group in _groups.values():
+		g.node.material_override.set_shader_parameter("side_color", _colour_of(g.side))
 	for s: Slot in _slots.values(): # a second setup recolours what is already drawn
 		if s.node != null:
 			s.node.material_override = _material_of(s.side, s.tint)
@@ -415,7 +417,7 @@ func _advance(s: Slot, dt: float) -> void:
 	s.fade = maxf(s.fade - dt / FADE_TIME, 0.0)
 	if c != s.clip:
 		s.last_clip = s.clip
-		s.last_u = _u_of(s)
+		s.last_u = minf(_u_of(s), 31.0 / 32.0)
 		s.fade = 1.0 if s.clip > 0 else 0.0
 		s.clip = c
 		s.clip_t = 0.0
@@ -445,14 +447,16 @@ func _u_of(s: Slot) -> float:
 	return fposmod(u, 1.0) if a.loop else clampf(u, 0.0, 1.0)
 
 
-## The clip number for the shader: the clip, and the one that fades out or moves the legs (unit_anim.gdshaderinc).
-func _clip_code(s: Slot) -> float:
+## The clip number for the shader: the clip, and the time of the one that fades out or moves the legs (unit_anim.gdshaderinc).
+func _clip_code(s: Slot) -> int:
+	return s.clip + 64 * (int((s.under_u if s.under > 0 else s.last_u) * 32.0) % 32)
+
+
+## The other clip and its share: 15 = it is a gait that moves the legs, 1 to 14 = it fades out.
+func _blend_code(s: Slot) -> int:
 	if s.clip > 0 and s.under > 0:
-		return s.clip + 64 * s.under + 4096 * 15 + 65536 * (int(s.under_u * 32.0) % 32)
-	var k := ceili(s.fade * 14.0)
-	if s.clip == 0 or k == 0 or s.last_clip == 0:
-		return s.clip
-	return s.clip + 64 * s.last_clip + 4096 * k + 65536 * mini(int(s.last_u * 32.0), 31)
+		return s.under + 64 * 15
+	return s.last_clip + 64 * ceili(s.fade * 14.0) if s.clip > 0 and s.last_clip > 0 else 0
 
 
 ## Shows every drawn unit at its sim position at once, without the slide from the previous step: for units the sim
@@ -501,7 +505,7 @@ func _new_slot(u: SimUnit) -> Slot:
 	s.base_speed = maxf(u.speed, 0.1)
 	s.radius = u.radius
 	if multimesh:
-		s.group = _group_of(u.key, u.id % meshes.size(), meshes[u.id % meshes.size()])
+		s.group = _group_of(u.key, u.side, u.id % meshes.size(), meshes[u.id % meshes.size()])
 		_slots[u.id] = s
 		return s
 	var n: MeshInstance3D = _free.pop_back() if not _free.is_empty() else MeshInstance3D.new()
@@ -532,8 +536,8 @@ func _exit_tree() -> void:
 	_slots.clear()
 
 
-func _group_of(key: String, look: int, mesh: Mesh) -> Group:
-	var gk := "%s#%d" % [key, look]
+func _group_of(key: String, side: int, look: int, mesh: Mesh) -> Group:
+	var gk := "%s#%d#%d" % [key, look, side]
 	var g: Group = _groups.get(gk)
 	if g == null:
 		g = Group.new()
@@ -550,10 +554,17 @@ func _group_of(key: String, look: int, mesh: Mesh) -> Group:
 		var m := ShaderMaterial.new()
 		m.shader = _mm_shader
 		m.set_shader_parameter("clip_tex", anim_tables().texture)
+		m.set_shader_parameter("side_color", _colour_of(side))
+		m.set_shader_parameter("tint_jitter", TINT_JITTER)
+		g.side = side
 		g.node.material_override = m
 		add_child(g.node)
 		_groups[gk] = g
 	return g
+
+
+func _colour_of(side: int) -> Color:
+	return _colours[side] if side < _colours.size() else FALLBACK_COLOUR
 
 
 ## Appends the pose of `s` (basis `b`, position s.pos) to its group's buffer.
@@ -562,8 +573,6 @@ func _write(s: Slot, b: Basis) -> void:
 	var at := g.n * MM_STRIDE
 	if at + MM_STRIDE > g.buf.size():
 		g.buf.resize(maxi(g.buf.size() * 2, 64 * MM_STRIDE))
-	var c := _colours[s.side] if s.side < _colours.size() else FALLBACK_COLOUR
-	var tint := 1.0 + (s.tint / float(TINTS - 1) * 2.0 - 1.0) * TINT_JITTER
 	var buf := g.buf
 	buf[at] = b.x.x
 	buf[at + 1] = b.y.x
@@ -581,17 +590,12 @@ func _write(s: Slot, b: Basis) -> void:
 	buf[at + 13] = 1.0
 	buf[at + 14] = 1.0
 	buf[at + 15] = 1.0
-	buf[at + 16] = pack_colour(c)
-	buf[at + 17] = tint + (2.0 if s.flash_on else 0.0)
+	buf[at + 16] = _blend_code(s)
+	buf[at + 17] = s.tint + (8 if s.flash_on else 0) + 16 * (int(s.roll * ROLL_STEPS) % ROLL_STEPS)
 	buf[at + 18] = _clip_code(s)
-	buf[at + 19] = s.clip_t + _clip_offset(s) + ROLL_STEP * floorf(s.roll * ROLL_STEPS) # a wheel's turn rides on the time (unit_anim.gdshaderinc)
+	buf[at + 19] = s.clip_t + _clip_offset(s)
 	g.buf = buf
 	g.n += 1
-
-
-## A colour as one float: r * 65536 + g * 256 + b, each channel 0 to 255 (exact in a 32-bit float), unpacked by the shader.
-static func pack_colour(c: Color) -> float:
-	return float(c.r8 * 65536 + c.g8 * 256 + c.b8)
 
 
 ## Where in its loop a man's clip starts: his own random share of the clip's length, so a band is never in step.

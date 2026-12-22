@@ -115,15 +115,22 @@ func test_band_is_out_of_step() -> void:
 	T.ok(offsets.size() >= 4, "men of one band stand at different points of the idle loop: %d" % offsets.size())
 
 
-func test_colour_packs_and_unpacks() -> void:
-	for c: Color in [Color.RED, Color(0.2, 0.4, 0.9), Color(1, 1, 1), Color(0, 0, 0), Color8(255, 254, 1)]:
-		var p := UnitRenderer.pack_colour(c)
-		var rr := floorf(p / 65536.0)
-		var gg := floorf((p - rr * 65536.0) / 256.0)
-		var bb := p - rr * 65536.0 - gg * 256.0
-		T.near(rr / 255.0, c.r, 1.0 / 255.0, "r")
-		T.near(gg / 255.0, c.g, 1.0 / 255.0, "g")
-		T.near(bb / 255.0, c.b, 1.0 / 255.0, "b")
+## The Compatibility renderer keeps the per-instance numbers in half precision: whole numbers are exact only up to 2048.
+func test_instance_numbers_survive_half_precision() -> void:
+	var u := unit(1, "knight", Vector2(5, 5))
+	var m := unit(2, "ram", Vector2(5, 20))
+	var us: Array[SimUnit] = [u, m]
+	for i in 60:
+		if i % 9 == 0:
+			r.play({ kind = "hit", attacker = 1, target = -1 })
+		u.pos.x += u.speed * STEP
+		m.pos.x += m.speed * STEP
+		frame(us, i)
+		for g: UnitRenderer.Group in r._groups.values():
+			for at in g.n:
+				for c in 3:
+					var v: float = g.mm.buffer[at * UnitRenderer.MM_STRIDE + 16 + c]
+					T.ok(v >= 0.0 and v < 2048.0 and v == floorf(v), "a whole number under 2048: %s" % v)
 
 
 func test_rig_and_attack_clip_defaults() -> void:
@@ -365,11 +372,10 @@ func test_legs_go_on_under_a_blow() -> void:
 	var step := march(u, u.speed, 10, 0)
 	r.play({ kind = "hit", attacker = 1, target = -1 })
 	march(u, u.speed, 4, step)
-	var code := int(r._clip_code(r._slots[1]))
+	var code := r._blend_code(r._slots[1])
 	T.eq(now(1), "rider_thrust", "he thrusts")
-	T.eq((code >> 12) & 15, 15, "over a gait")
-	T.eq((code >> 6) & 63, GameData.ANIM.gallop.id, "at the gallop")
-	T.ok(code < 1 << 24, "the packed number is exact in a float")
+	T.eq(code >> 6, 15, "over a gait")
+	T.eq(code & 63, GameData.ANIM.gallop.id, "at the gallop")
 
 
 func test_the_fallen_do_not_all_fall_alike() -> void:

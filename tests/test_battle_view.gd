@@ -264,7 +264,7 @@ func test_a_hero_blow_launches_no_missile():
 
 
 ## BUG-11: a boulder's dust puff is round stone, also after a missile has flown.
-func test_rock_dust_is_a_sphere_after_a_missile():
+func test_rock_dust_puffs_after_a_missile():
 	var sh := _shooter()
 	sim.time = 1.0
 	sim.events = events([{ kind = "hit", attacker = sh.id, target = 1 if sh.id != 1 else 0, ranged = true, charged = false }])
@@ -274,7 +274,7 @@ func test_rock_dust_is_a_sphere_after_a_missile():
 	view._show_rock({ at = Vector2(10, 10) })
 	var p: CPUParticles3D = view.get_child(view.get_child_count() - 1)
 	T.eq(view.get_child_count(), before + 1, "one puff added")
-	T.ok(p.mesh is SphereMesh, "the puff is a sphere")
+	T.ok(p.mesh is QuadMesh, "the puff is a soft card")
 
 
 func mark(p: Vector2, f: Vector2) -> Dictionary:
