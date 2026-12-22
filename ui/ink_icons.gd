@@ -38,6 +38,10 @@ const KINDS: Array[String] = [
 	"forest",
 	"marsh",
 	"river",
+	"clear",
+	"rain",
+	"fog",
+	"storm",
 	"hold",
 	"follow",
 	"charge",
@@ -503,6 +507,23 @@ static func draw(ci: CanvasItem, rect: Rect2, kind: String, colour := Ink.INK, s
 				Color("#2b2a1a", 0.85),
 			)
 			ln.call([p.call(0.5, 0.72), p.call(0.5, 0.94)], Ink.INK, W + 0.6)
+		"clear": # the weather sun: a disc with short rays
+			Ink.ring(ci, p.call(0.5, 0.5), 0.2 * s, Ink.INK, W, seed)
+			for k in 8:
+				var d := Vector2.from_angle(k * TAU / 8.0)
+				ln.call([p.call(0.5, 0.5) + d * 0.32 * s - o, p.call(0.5, 0.5) + d * 0.44 * s - o], Ink.INK, W)
+		"rain", "storm": # a cloud with falling strokes; the storm's cloud carries a bolt
+			var cloud := [p.call(0.12, 0.5), p.call(0.2, 0.28), p.call(0.4, 0.2), p.call(0.55, 0.3), p.call(0.72, 0.24), p.call(0.88, 0.5), p.call(0.12, 0.5)]
+			ln.call(cloud, Ink.INK, W)
+			if kind == "rain":
+				for x in [0.28, 0.5, 0.72]:
+					ln.call([p.call(x, 0.62), p.call(x - 0.07, 0.86)], Ink.FADED, W)
+			else:
+				ln.call([p.call(0.56, 0.54), p.call(0.4, 0.74), p.call(0.54, 0.74), p.call(0.42, 0.96)], Ink.INK, W + 0.6)
+				ln.call([p.call(0.74, 0.62), p.call(0.68, 0.82)], Ink.FADED, W)
+		"fog": # three wavering banks
+			for y in [0.3, 0.5, 0.7]:
+				ln.call([p.call(0.1, y), p.call(0.3, y - 0.05), p.call(0.5, y + 0.05), p.call(0.7, y - 0.05), p.call(0.9, y)], Ink.INK, W)
 		"river": # two wavering banks with a ripple between
 			for x in [0.3, 0.7]:
 				ln.call(

@@ -2068,7 +2068,7 @@ func _base_setup(size: float, cap: int) -> BattleSetup:
 				abilities = _hero_abilities(p.champion),
 			}
 		)
-	st.weather = weather_at(state.cities[pb.city].cell if pb.get("city", -1) >= 0 else pb.get("cell", NO_CELL)) # a siege or a sally: the town's region; a field battle: its cell
+	st.weather = pending_weather()
 	st.holder = 1 if pb.kind != "siege" else -1 # a field battle: the army that stood on the node waits for the other
 	st.scale_units(size, NO_CAP)
 	st.cap = cap
@@ -3085,6 +3085,12 @@ func _desert(faction: int) -> void:
 		for k: String in counts:
 			Regiments.take_losses(regs, k, ceili(counts[k] * CampaignData.DESERT_SHARE))
 	_disband_empty(faction) # an army deserted empty is no defender or besieger this round
+
+
+## The weather the pending battle is fought in: a siege or a sally takes the town's region, a field battle its cell.
+func pending_weather() -> String:
+	var pb: Dictionary = state.pending_battle
+	return weather_at(state.cities[pb.city].cell if pb.get("city", -1) >= 0 else pb.get("cell", NO_CELL))
 
 
 ## The season of the current round: CampaignData.SEASONS in turn, TURNS_PER_SEASON rounds each, spring at turn 1 (phase 10 Part 3).

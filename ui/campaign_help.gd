@@ -79,7 +79,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## The help is seven pages (the map, the map's fog and panel, the sieges, the town, the garrison, the heroes and camps, the heroes in the field), each
+## The help is eight pages (the map, the map's fog and panel, the sieges, the town, the garrison, the heroes and camps, the heroes in the field, the seasons and weather), each
 ## short enough for the panel at 1280x800. Keyboard keys and the mouse only (the pad comes in phase 11), built from the
 ## InputMap so it follows the bindings.
 static func pages(kind := "") -> Array[String]:
@@ -224,12 +224,27 @@ static func pages(kind := "") -> Array[String]:
 		t.strip_edges(),
 		heroes.strip_edges(),
 		field.strip_edges(),
+		_weather_page().strip_edges(),
 	]
 	if horde != "":
 		out.append(horde.strip_edges())
 	if CampaignData.economy(kind).get("converts", false): # a faction that wins men over (phase 8 Part 4)
 		out.append(_converts_page(kind).strip_edges())
 	return out
+
+
+## The seasons and weather page (phase 10 Part 3), built from CampaignData.SEASONS and GameData.WEATHER so the numbers cannot drift.
+static func _weather_page() -> String:
+	var seasons: Array[String] = []
+	for k in CampaignData.SEASONS:
+		seasons.append(k.capitalize())
+	var t := "SEASONS AND WEATHER\n"
+	t += "The year runs %s, %d turns each, from spring at turn 1; the top bar shows the season and the turn in it. The map is cut into regions, each with its own weather. Today's weather and tomorrow's (the forecast) show when the mouse rests on the land. Each region's weather is drawn from the season and its commonest ground, so summer is the clearest season and marsh the foggiest ground.\n" % [", ".join(seasons), CampaignData.TURNS_PER_SEASON]
+	t += "A battle is fought in the weather of the ground it stands on, and the panel before it names it.\n"
+	for k in GameData.WEATHER:
+		var w: Dictionary = GameData.WEATHER[k]
+		t += "%s: %s\n" % [w.name, w.desc]
+	return t
 
 
 ## The converts page (the Cult, phase 8 Part 4), built from the data (CONVERT_SHARE, CONVERT_TOWN, convert_unit) so the
