@@ -149,6 +149,8 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   starts from the feet (step, weight on the front leg, the rear foot stays or follows), and walking and running need knees and feet that meet the ground.
   Looked up: a man has two leg parts with a knee bend (`GameData.PARTS`, a key's `bend`), arms without elbows. Reference: recordings of Total War: Warhammer III (the Empire
   and Norsca), outside the repository in `/mnt/nvme_storage/tw_reference`.
+  **Reference done (2026-12-23, evening):** the table weapon by weapon, the causes in our code and the recommended way to build it are in
+  `docs/refs/weapon-animation-reference.md`; it covers notes 18, 19, 24 and 33 together.
 
 ## The owner's answers to the open questions (2026-12-23, evening)
 
