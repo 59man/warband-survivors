@@ -52,3 +52,9 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
 - [ ] **19. The Flagellant does not move as with a flail.** Looked up: he plays the same `strike` as a swordsman, and the chain and spiked ball are one stiff
   piece with his arm. Recommendation: with note 18; a clip that whirls overhead and lashes down, and the ball on a joint of its own that lags
   behind the hand.
+- [ ] **20. The gate on the start screen (main menu) does not make sense.** Picture: `docs/refs/owner/2026-12-23_menu_gate_grille_makes_no_sense.png`, the raised
+  iron grille. Looked up (`gate()` in `tools/blender/menu.py`): it is one row of thin bars with a single crossbar, hung in the open middle of
+  the gateway; there is no slot in the stone it was drawn up into, no groove at the sides that would guide it, its ends stop short of the
+  walls, and the gateway is a square hole without an arch or a beam that would carry the wall above. Recommendation: an arched gateway of
+  cut stones with depth, side grooves, and a heavy grille of wood and iron (several crossbars, thick points) whose lower end shows out of a slot
+  under the arch; the two wooden gate leaves stand open against the walls. Look at photographs of real castle gates first.
