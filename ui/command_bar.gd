@@ -161,7 +161,7 @@ func _init() -> void:
 	_plate_row.add_child(_plate_pad)
 	var orders: Array = [
 		[&"hold", "hold", "Hold at the screen centre", "holds at the pointer"],
-		[&"follow", "follow", "Follow the Captain", ""],
+		[&"follow", "follow", "Follow the hero", ""],
 		[&"charge", "charge", "Charge", ""],
 		[&"halt", "halt", "Halt where they stand", ""],
 		[], # a gap: the shapes and the war cry each stand in their own group
@@ -368,7 +368,7 @@ static func marks_text(d: Dictionary) -> String:
 		if m.begins_with("shape_"):
 			out.append(String(GameData.SHAPES[m.trim_prefix("shape_")].name).to_lower())
 		else:
-			out.append({ hold = "holds its place", charge = "charges", follow = "follows the Captain", march = "runs" }[m])
+			out.append({ hold = "holds its place", charge = "charges", follow = "follows the hero", march = "runs" }[m])
 	if out.is_empty():
 		return ""
 	var text := "; ".join(out)

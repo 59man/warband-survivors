@@ -261,6 +261,11 @@ func test_cards_carry_order_marks() -> void:
 		if c.band == band:
 			found = "shape_wedge" in c.marks
 	T.ok(found, "a wedge shows its formation mark")
+	b.sim.sides[b.human].bands[band].order = BattleSim.Order.FOLLOW
+	var mark := func() -> String: return b.hud.cards().filter(func(c: Dictionary) -> bool: return c.band == band)[0].marks[0]
+	T.eq(mark.call(), "follow", "it follows its hero")
+	b.sim.sides[b.human].hero.dead = true
+	T.eq(mark.call(), "hold", "with nobody to follow it holds") # playtest round 3: "Follows the Captain" in an army without a hero
 
 
 ## Owner 2026-12-22 (as in Total War): a card shows what its regiment is at, and whether it wins its melee.

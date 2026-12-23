@@ -141,3 +141,4 @@ fights its battles himself. Fixed on branch `playtest-3-fixes`:
   town's row on the left says "a foe stands by" or "under siege" in the warning colour (`Campaign.foe_near`).
 - [x] In a fought town the Cult's own buildings and the Dead's graveyard were missing: a bare plot nobody could walk on. The Cult's use
   the models of their role (`piece` in `FACTION_BUILDINGS`), the graveyard has its own (`tools/blender/city.py --style dead`).
+- [x] The cards of an army without a hero said "Follows the Captain". They say "Holds its place", and "Follows the hero" with one.

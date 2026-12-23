@@ -265,7 +265,9 @@ func cards() -> Array[Dictionary]:
 ## PLAY-18: the little pictures on a regiment card that say what it was told: its order, its formation if not the line, and
 ## a run on the march (hold with run on, the way a double right click sends it).
 func _order_marks(bd: Dictionary) -> Array[String]:
-	var out: Array[String] = ["hold" if bd.order == BattleSim.Order.HOLD else ("charge" if bd.order == BattleSim.Order.CHARGE else "follow")]
+	var hero: SimUnit = _battle.sim.sides[_battle.human].hero
+	var led := hero != null and not hero.dead # with nobody to follow a regiment holds
+	var out: Array[String] = ["charge" if bd.order == BattleSim.Order.CHARGE else ("follow" if bd.order == BattleSim.Order.FOLLOW and led else "hold")]
 	if bd.shape != "line":
 		out.append("shape_" + bd.shape)
 	if bd.run and bd.order == BattleSim.Order.HOLD:
