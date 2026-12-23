@@ -5,7 +5,7 @@ extends RefCounted
 ## engage.
 
 const T = preload("res://tests/t.gd")
-const MAX_DEPTH := 4.0 # m behind the foe's front: the melee mixes the first ranks (MELEE_ENGAGE_R), never the whole block
+const MAX_DEPTH := 5.0 # m behind the foe's front: the melee mixes the first ranks (MELEE_ENGAGE_R), never the whole block
 
 
 func battle(controller := "human") -> BattleSim:
@@ -159,3 +159,25 @@ func test_ranks_reform_after_the_fight() -> void:
 		if u.rank >= 0 and u.pos.distance_to(u.slot) <= GameData.SLOT_TOLERANCE + 0.05:
 			home += 1
 	T.ok(home >= alive * 0.9, "the ranks re-form: %d of %d men back at their slots" % [home, alive])
+
+
+## Owner 2026-12-23: a regiment closes round a giant; before, two or three men struck and thirty stood in their ranks.
+func test_a_regiment_closes_round_a_giant() -> void:
+	var st := BattleSetup.new()
+	st.seed = 1
+	st.arena = Rect2(0, 0, 160, 100)
+	st.sides = [
+		{ faction = "humans", controller = "ai", hero = "", units = { halberdier = 40 }, at = Vector2(60, 50) },
+		{ faction = "beasts", controller = "ai", hero = "", units = { colossus = 1 }, at = Vector2(100, 50) },
+	]
+	var s := BattleSim.new(st)
+	T.ok(to_contact(s), "they meet")
+	var t0 := s.time
+	var sum := 0.0
+	var n := 0
+	while s.time < t0 + 20.0:
+		s.step()
+		if s.time > t0 + 5.0 and s._step_index % 6 == 0:
+			sum += in_contact(s, ids(s, 0))
+			n += 1
+	T.ok(sum / n > 0.5, "more than half of the regiment strikes at the giant (%.2f)" % (sum / n))

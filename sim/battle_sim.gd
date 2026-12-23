@@ -3556,33 +3556,34 @@ func _close_foe(u: SimUnit) -> SimUnit:
 
 ## Melee at contact, Total War style (owner 2026-12-22): what `u`, a melee man in the ranks of a line or loose band,
 ## fights. A foe he can strike that is still within MELEE_ENGAGE_R of his slot keeps him; else the foe nearest him whose
-## edge is within MELEE_ENGAGE_R of his slot (he leaves his slot for it, _update; a runner only within his reach + SLOT_SLACK
+## edge is within MELEE_ENGAGE_R (a giant's: GIANT_ENGAGE_R) of his slot (he leaves his slot for it, _update; a runner only within his reach + SLOT_SLACK
 ## of it, as in ranks), null when none (he walks back to it).
 ## Any rank: the men behind come up when the foe is near their slots, or as they step up into the gaps (Formations.step_up).
 func _brawl_target(u: SimUnit, b: Dictionary) -> SimUnit:
 	var r: float = GameData.CLASSES[u.cls].get("engage", GameData.MELEE_ENGAGE_R)
+	var wide := maxf(r, GameData.GIANT_ENGAGE_R)
 	var t := u.target
 	if t == null: # not fighting: is a foe near its block at all? Found once per band per step, not by every man (step cost)
 		if b.near_at != _step_index:
 			var sh: Dictionary = Formations.spacing_of(u.shape, u.cls)
 			var deep: float = ceilf(b.ranks.size() / float(b.width)) * sh.row
 			b.near_at = _step_index
-			b.near = _enemy_cell_within(u.side, b.anchor, b.width * sh.file * 0.5 + deep + r + sqrt(_moved2) + 1.0)
+			b.near = _enemy_cell_within(u.side, b.anchor, b.width * sh.file * 0.5 + deep + wide + sqrt(_moved2) + 1.0)
 		if not b.near:
 			return null
-	var keep := t != null and not t.dead and not t.routed and _in_contact(u, t) and u.slot.distance_to(t.pos) <= r + t.radius
+	var keep := t != null and not t.dead and not t.routed and _in_contact(u, t) and u.slot.distance_to(t.pos) <= (wide if t.radius >= GameData.GIANT_R else r) + t.radius
 	if b.target >= 0: # a band sent at a foe band fights its men first, not whoever crowds in (the flank charge lands)
 		if keep and band_key(t) == b.target:
 			return t
-		var tb := _band_man(b.target, u.slot, r)
-		if tb != null:
+		var tb := _band_man(b.target, u.slot, wide)
+		if tb != null and (tb.radius >= GameData.GIANT_R or u.slot.distance_to(tb.pos) <= r + tb.radius):
 			return tb
 	if keep:
 		return t
-	t = _nearest(u, u.pos, r + CELL * 0.5 + u.pos.distance_to(u.slot)) # CELL is twice the largest radius
+	t = _nearest(u, u.pos, wide + CELL * 0.5 + u.pos.distance_to(u.slot)) # CELL is twice the largest radius
 	if t == null:
 		return null
-	var lim := _reach[u.id] + GameData.SLOT_SLACK if t.routed else r # a runner only as he passes in reach (the chase is the band's)
+	var lim := _reach[u.id] + GameData.SLOT_SLACK if t.routed else (wide if t.radius >= GameData.GIANT_R else r) # a runner only as he passes in reach (the chase is the band's)
 	return t if u.slot.distance_to(t.pos) <= lim + t.radius else null
 
 

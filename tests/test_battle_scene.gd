@@ -1446,6 +1446,9 @@ func test_box_takes_whole_regiments():
 	T.ok(members > 1, "the regiment has several men")
 	drag(p - Vector2(2, 2), p + Vector2(6, 6))
 	T.eq(b.selection.size(), members, "a box over one man picks his whole regiment")
+	b.deploying = true # owner 2026-12-23: also while the army is placed
+	T.eq(b.units_in_box(p - Vector2(2, 2), p + Vector2(6, 6)).size(), members, "the same in deployment")
+	b.deploying = false
 
 
 func test_right_drag_lays_regiments_along_the_line():

@@ -1077,17 +1077,18 @@ func pick_band(screen_pos: Vector2, radius_px: float) -> Array[int]:
 	return sim.band_ids(human, best) if best >= 0 else ([] as Array[int])
 
 
-## Own living units (never the hero) whose screen point lies in the box spanned by `a` and `b`; in battle (phase E Task 8)
-## a man in the box picks his whole regiment, in deployment (as pick_band) a man alone.
+## Own living units (never the hero) whose screen point lies in the box spanned by `a` and `b`: a man in it picks his whole
+## regiment (phase E Task 8; in deployment too since the owner's note of 2026-12-23), but in deployment a man on the
+## wall-top only himself (as pick_band: his band holds the whole wall).
 func units_in_box(a: Vector2, b: Vector2) -> Array[int]:
 	var r := Rect2(a, b - a).abs()
 	var bands := { }
 	for u in _own_units():
-		if r.has_point(_screen_of(u)) and u.band != -1:
+		if u.band != -1 and not (deploying and u.on_wall) and r.has_point(_screen_of(u)):
 			bands[u.band] = true
 	var out: Array[int] = []
 	for u in _own_units():
-		if r.has_point(_screen_of(u)) or (not deploying and bands.has(u.band)):
+		if bands.has(u.band) or r.has_point(_screen_of(u)):
 			out.append(u.id)
 	return out
 
