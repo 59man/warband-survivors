@@ -20,3 +20,4 @@ One round, one branch: `melee-2` (worktree `.claude/worktrees/m2`). New owner no
   crossbow line, two or three fight and the rest stand in their block. Picture:
   `docs/refs/owner/2026-12-23_cavalry_charge_stays_in_ranks.png`.
 - [ ] **9. Alt + right click in battle** (keep the formation): check whether it works.
+- [ ] **10. A more detailed, clear campaign map:** "now it looks like few pixelated mess".
