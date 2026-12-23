@@ -64,6 +64,7 @@ const SHIELD_OFFSET := Vector2(110.0, 50.0) # texture pixels: the shield stands 
 const SHIELD_PIXEL := 0.00048 # the men shield and its number: fixed screen size (about 60 px wide)
 const BANNER_POLE := Color("#2a2118")
 const PIN_HEIGHT := 13.0 # metres the army's banner stands
+const PIN_FIGURE := 9.0 # beside a figure this tall; it grows and shrinks with the figure
 const PIN_SIZE := 6.0
 const CAMP_TENT := Color("#3b342b") # a camp's tents
 const CAMP_MARK := Color("#8a2a22") # a camp's strength stakes
@@ -336,12 +337,14 @@ func _build_army(a: Dictionary) -> Node3D:
 		paint.set_shader_parameter(&"side_color", a.get("colour", Color.GRAY))
 		mi.material_override = paint
 		fig.add_child(mi)
-		height = mesh.get_aabb().size.y * FIGURE_SCALE
+		height = mesh.get_aabb().get_longest_axis_size() * FIGURE_SCALE # a hound is low but long: by its height it grew twice a man's size, banner and all
 	_figures[id] = { node = fig, height = height }
 	if bool(a.get("camp", false)):
 		_add_army_camp(root, cell) # an encamped horde: tents and a totem round its army (phase 8 Part 3 Task 4)
 	var colour: Color = a.get("colour", Color.GRAY)
 	var pin := _banner(colour.lightened(0.15) if a.get("selected", false) else colour, PIN_HEIGHT, PIN_SIZE)
+	if mesh != null: # a banner of one size on the screen, whatever stands under it (update_figures scales both)
+		pin.scale = Vector3.ONE * height / PIN_FIGURE
 	fig.add_child(pin)
 	if int(a.get("men", 0)) > 0:
 		root.add_child(_men_shield(String(a.get("men_text", str(int(a.men))))))

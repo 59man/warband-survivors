@@ -159,3 +159,20 @@ func test_siege_hint_survives_a_refresh() -> void:
 	m.refresh()
 	var p := m.town_plate(foe)
 	T.ok(p != null and p.hint_kind == "siege", "hint still on the rebuilt plate")
+
+
+## A hound is low and long: scaled by its height it stood three times as large as a man, banner and all (2026-12).
+func test_far_away_every_army_has_a_banner_of_one_size() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	m._view.set_armies([
+		{ id = 1, cell = Vector2i(10, 10), model = "spearman", men = 10 },
+		{ id = 2, cell = Vector2i(12, 10), model = "war_hound", men = 10 },
+	] as Array[Dictionary])
+	var poles: Array[float] = []
+	for id: int in [1, 2]:
+		var f: Dictionary = m._view._figures[id]
+		var pin: Node3D = f.node.get_child(f.node.get_child_count() - 1)
+		poles.append(pin.scale.y / float(f.height))
+	T.ok(is_equal_approx(poles[0], poles[1]), "banner to figure: %s" % [poles])
+	T.ok(float(m._view._figures[2].height) > 0.5 * float(m._view._figures[1].height), "the hound counts by its length")
