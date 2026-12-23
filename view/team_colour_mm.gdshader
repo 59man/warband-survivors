@@ -5,7 +5,7 @@ shader_type spatial;
 // side's cloth was black until 2026-12-22): r = the clip that fades out or moves the legs + 64 x its share
 // + 1024 while the pointer is on his regiment, g = the tint
 // step (0 to 4) + 8 while flashing + 16 x the wheels' turn in 128ths, b = the clip id (0 none) + 64 x the other clip's time
-// in 32nds, a = the clip time in seconds (UnitRenderer._write). COLOR stays the model's vertex colour with the team mask in
+// in 32nds, negative while a shooter holds his side arm, a = the clip time in seconds (UnitRenderer._write). COLOR stays the model's vertex colour with the team mask in
 // its alpha; UV and UV2 are the part tags of the model (tools/blender/units.py).
 uniform vec3 side_color = vec3(0.5);
 uniform float tint_jitter = 0.06;
@@ -23,7 +23,10 @@ void vertex() {
 	pointed = step(1023.5, INSTANCE_CUSTOM.r);
 	flash = float((g >> 3) & 1);
 	flame = flame_flicker(VERTEX, UV.y, MODEL_MATRIX[3].x * 3.7 + MODEL_MATRIX[3].z * 5.3);
-	unit_anim(VERTEX, NORMAL, UV, UV2, INSTANCE_CUSTOM.b, INSTANCE_CUSTOM.r - 1024.0 * pointed, INSTANCE_CUSTOM.a, float(g >> 4) / 128.0);
+	unit_anim(VERTEX, NORMAL, UV, UV2, abs(INSTANCE_CUSTOM.b), INSTANCE_CUSTOM.r - 1024.0 * pointed, INSTANCE_CUSTOM.a, float(g >> 4) / 128.0);
+	if (gear_hidden(UV.y, INSTANCE_CUSTOM.b < 0.0)) {
+		VERTEX = vec3(0.0);
+	}
 }
 
 void fragment() {

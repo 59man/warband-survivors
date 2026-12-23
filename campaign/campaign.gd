@@ -2151,6 +2151,8 @@ func battle_setup(size: float, cap := GameData.MAX_BATTLE_UNITS) -> BattleSetup:
 			st.arena,
 			CampaignData.BATTLE_TERRAIN,
 			st.sides[0].at,
+			[] as Array[Rect2],
+			CampaignData.BATTLE_TERRAIN_GROW,
 		)
 	else: # a field battle (a sally too: it is fought at the city) takes the ground it is fought on
 		var cell: Vector2i = state.pending_battle.get("cell", NO_CELL)

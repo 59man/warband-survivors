@@ -69,6 +69,7 @@ var _deck: Control # holds the regiment cards and the waiting strip at absolute 
 var _plate_row: HBoxContainer
 var _plate_pad: Control # first in the plate row: keeps the plates clear of the Captain card
 var _plates := {} # action to Plate
+var _orders: Array = [] # the rows the plates are made from: [action, icon, text, note, effect], [] a gap
 
 ## The dark iron frame behind the whole card deck.
 class Deck:
@@ -181,18 +182,11 @@ func _init() -> void:
 			_gap(_plate_row)
 			continue
 		var p := Plate.new(o[1])
-		var key := UiTheme.key_name(o[0])
-		p.tooltip_text = o[2] if key == "" else "%s (%s%s)" % [
-			o[2],
-			key,
-			" " + o[3] if o[3] != "" else "",
-		]
-		if o.size() > 4 and o[4] != "":
-			p.tooltip_text += "\n" + o[4]
-		p.set_meta(&"tip", p.tooltip_text)
 		p.pressed.connect(order_pressed.emit.bind(o[0]))
 		_plate_row.add_child(p)
 		_plates[o[0]] = p
+	_orders = orders
+	write_tips()
 	_deck = Deck.new()
 	_deck.size_flags_horizontal = Control.SIZE_FILL
 	_deck.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -202,6 +196,23 @@ func _init() -> void:
 
 func _ready() -> void:
 	pass
+
+
+## The tooltips of the plates with the keys as they are now (the Options screen can change them in a running battle).
+func write_tips() -> void:
+	for o: Array in _orders:
+		if o.is_empty():
+			continue
+		var p: Plate = _plates[o[0]]
+		var key := UiTheme.key_name(o[0])
+		p.tooltip_text = o[2] if key == "" else "%s (%s%s)" % [
+			o[2],
+			key,
+			" " + o[3] if o[3] != "" else "",
+		]
+		if o.size() > 4 and o[4] != "":
+			p.tooltip_text += "\n" + o[4]
+		p.set_meta(&"tip", p.tooltip_text)
 
 
 func _row(parent: Control) -> HBoxContainer:
@@ -275,6 +286,7 @@ func refresh(cards: Array[Dictionary], waiting: Array[Dictionary] = [], can_move
 					card.tooltip_text += "\n" + words[0].to_upper() + words.substr(1)
 		for k: String in d.get("fx", { }): # what a spell or a hero's call has laid on it
 			card.tooltip_text += "\n%s on %d: %s" % [k.capitalize(), d.fx[k], UnitStats.effect_words(k)]
+		card.panel_rows = panel_rows(d)
 		card.position = Vector2(reserved_left + MARGIN + r.position.x, r.position.y)
 		card.size = r.size
 		card.visible = true
@@ -355,6 +367,53 @@ static func shape_effect(k: String) -> String:
 	return ", ".join(out)
 
 
+## A row of write_plate: the class of troop `key`, what it is strong and weak against.
+static func class_row(key: String) -> Array:
+	return UnitStats.class_icons(key).map(func(r: Array) -> Array: return [r[0], r[1], [UiTheme.INK, UnitCard.GOOD, UnitCard.RED][r[2]]])
+
+
+## The name panel of a regiment card as icons (owner 2026-12-23; UnitCard.write_plate): men and morale; what it does and its
+## orders; its spell or use; a row per effect on it, green for a good one, red for a bad one.
+static func panel_rows(d: Dictionary) -> Array:
+	var state: int = d.get("state", 0)
+	var pen := UiTheme.INK
+	var mood: Color = [pen, UnitCard.AMBER.darkened(0.25), UnitCard.RED][clampi(state, 0, 2)]
+	var men: Array = ["shape_line", "%d / %d" % [d.get("men", 0), d.get("full", 0)], pen]
+	if d.get("full", 0) == 1 and d.has("hp"): # a giant: how hurt he is
+		men = ["heart", "%d / %d" % [ceili(d.hp), roundi(d.max_hp)], pen]
+	var rows: Array = [[men, ["flame", "%d%%" % roundi(d.get("morale", 1.0) * 100.0) + ["", " wavers", " flees"][clampi(state, 0, 2)], mood]]]
+	var now: Array = []
+	if state != 2 and d.get("doing", "") != "":
+		var edge: int = d.get("edge", 0)
+		now.append([UnitCard.DOING_ICONS[d.doing], { fight = "fights", shoot = "shoots", march = "marches" }[d.doing], pen])
+		if edge != 0:
+			now.append(["up" if edge > 0 else "down", "wins" if edge > 0 else "loses", UnitCard.GOOD if edge > 0 else UnitCard.RED])
+	for m: String in d.get("marks", []):
+		now.append([m, String(GameData.SHAPES[m.trim_prefix("shape_")].name).to_lower() if m.begins_with("shape_") else { hold = "holds", charge = "charges", follow = "follows", march = "runs" }[m], pen])
+	if not now.is_empty():
+		rows.append(now)
+	var key: String = d.get("key", "")
+	if GameData.UNITS.has(key):
+		var u: Dictionary = GameData.UNITS[key]
+		rows.append(class_row(key))
+		if u.has("spell"):
+			var sp: Dictionary = GameData.SPELLS[u.spell]
+			rows.append([["eye", sp.name, pen], ["clock", "%s s" % String.num(u.attack_time, 1).trim_suffix(".0"), pen]])
+			rows.append([["", sp.short, UiTheme.INK_DIM]])
+			var did := UnitStats.spell_done(key, d.get("spell_sum", []))
+			if did != "":
+				rows.append([[{ heal = "heart", area = "flame", summon = "skull" }.get(sp.kind, "up"), did, pen]])
+		var use := UnitStats.role_icons(key)
+		if not use.is_empty():
+			rows.append(use.map(func(r: Array) -> Array: return [r[0], r[1], pen]))
+	for k: String in d.get("fx", { }):
+		var row: Array = [["war_cry", "%s %d" % [k.capitalize(), d.fx[k]], pen]]
+		for e: Array in UnitStats.effect_icons(k):
+			row.append([e[0], e[1], UnitCard.GOOD if e[2] else UnitCard.RED])
+		rows.append(row)
+	return rows
+
+
 ## The marks on a regiment card in words, for its name panel: what it does, how that goes, and what it was told.
 static func marks_text(d: Dictionary) -> String:
 	var out: Array[String] = []
@@ -412,11 +471,12 @@ func set_orders(
 
 ## The look and wait bar of one ability plate: its block's icon, name and key in the tooltip, and `cry` seconds left.
 func _set_ability(cp: Plate, action: StringName, ability: Dictionary, cry: float) -> void:
-	if not ability.is_empty() and cp.kind != ability.icon: # the Captain's own ability: its icon and name
-		cp.kind = ability.icon
+	if not ability.is_empty(): # the Captain's own ability: its icon and name
 		var key := UiTheme.key_name(action)
 		cp.tooltip_text = ability.name if key == "" else "%s (%s)" % [ability.name, key]
-		cp.queue_redraw()
+		if cp.kind != ability.icon:
+			cp.kind = ability.icon
+			cp.queue_redraw()
 	var w := clampf(cry / ability.get("wait", 1.0), 0.0, 1.0)
 	var t := str(ceili(cry)) if cry > 0.0 else ""
 	if not is_equal_approx(w, cp.wait) or cp.seconds.text != t:

@@ -18,42 +18,32 @@ func _sim_with_targets(distances: Array) -> BattleSim:
 
 
 func test_pick_caps_and_sorts_nearest_first() -> void:
-	var sim := BattleSim.new(Presets.make("skirmish", 1))
-	var n := sim.units.size()
-	for i in n:
-		sim.units[i].pos = Vector2(100 + (i * 37) % 55, 100)
-	var ev: Array[Dictionary] = []
+	var focus := Vector2(100, 100)
+	var ns: Array[Dictionary] = [{ clip = "bow", at = Vector2(161, 100) }]
+	T.eq(BattleAudio.pick(ns, focus).size(), 0, "nothing past HEAR_RADIUS")
 	for i in 500:
-		ev.append({ kind = "hit", attacker = 0, target = i % n })
-	var got := BattleAudio.pick(ev, sim, Vector2(100, 100))
+		ns.append({ clip = "bow", at = Vector2(100 + (i * 37) % 55, 100) })
+	var got := BattleAudio.pick(ns, focus)
 	T.eq(got.size(), BattleAudio.MAX_VOICES, "capped at MAX_VOICES")
 	for i in range(1, got.size()):
-		T.ok(
-			sim.units[got[i - 1].target].pos.distance_to(Vector2(100, 100))
-			<= sim.units[got[i].target].pos.distance_to(Vector2(100, 100)),
-			"nearest first",
-		)
+		T.ok(got[i - 1].at.distance_to(focus) <= got[i].at.distance_to(focus), "nearest first")
 
 
-func test_far_hits_are_not_heard() -> void:
-	var sim := _sim_with_targets([100.0, 100.0, 61.0])
-	var ev: Array[Dictionary] = []
-	for i in 3:
-		ev.append({ kind = "hit", attacker = 0, target = i })
-	T.eq(BattleAudio.pick(ev, sim, Vector2(100, 100)).size(), 0, "nothing within HEAR_RADIUS")
-
-
-func test_gate_break_always_picked() -> void:
-	var sim := _sim_with_targets([1.0])
-	var ev: Array[Dictionary] = [{ kind = "gate_break" }]
-	for i in 20:
-		ev.append({ kind = "hit", attacker = 0, target = 0 })
-	var got := BattleAudio.pick(ev, sim, Vector2(500, 500))
-	T.eq(got.size(), 1, "only the gate break, hits are out of range")
-	T.eq(got[0].kind, "gate_break", "gate_break kept")
-	got = BattleAudio.pick(ev, sim, Vector2(100, 100))
-	T.eq(got.size(), BattleAudio.MAX_VOICES, "gate_break counts toward the cap")
-	T.eq(got[0].kind, "gate_break", "and comes first")
+## Owner 2026-12-23: a sword, a club, a bow each sound like themselves.
+func test_every_weapon_has_its_sound() -> void:
+	for pool: String in BattleAudio.CLIPS:
+		for i in range(1, BattleAudio.CLIPS[pool] + 1):
+			T.ok(ResourceLoader.exists(DIR + "%s_%d.ogg" % [pool, i]), "%s_%d.ogg" % [pool, i])
+	for k: String in GameData.UNITS:
+		if GameData.UNITS[k].cls != "structure":
+			T.ok(BattleAudio.CLIPS.has(GameData.blow_of(k)), "the blow of %s" % k)
+	for m: Dictionary in GameData.MISSILES.values():
+		T.ok(BattleAudio.CLIPS.has(m.loose) and BattleAudio.CLIPS.has(m.lands), "a missile's two sounds")
+	T.eq(BattleAudio.blow_pool("brute", "recruit", 0.5), "club", "a club")
+	T.eq(BattleAudio.blow_pool("spearman", "recruit", 0.5), "spear", "a spear")
+	T.eq(BattleAudio.blow_pool("colossus", "swordsman", 0.0), "smash", "no shield stops a giant")
+	T.eq(BattleAudio.blow_pool("knight", "swordsman", 0.0), "shield", "some blows land on a shield")
+	T.eq(BattleAudio.blow_pool("swordsman", "swarm", 1.0), "cut", "a blade in a man without armour")
 
 
 func test_play_events_uses_pool_without_new_players() -> void:
@@ -143,10 +133,6 @@ func test_sources_file_matches_oggs() -> void:
 		if n.ends_with(".ogg"):
 			T.ok(named.has(n), "ogg named in SOURCES.txt: " + n)
 	for n in [
-		"clash_1",
-		"clash_2",
-		"clash_3",
-		"arrow",
 		"gate_hit",
 		"gate_break",
 		"order_horn",

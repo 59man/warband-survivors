@@ -2,7 +2,8 @@ extends RefCounted
 ## Phase 10 Part 2 Task 1: every unit model carries part tags for the shader's clips. UV0 = (part id, 0), UV1 = (pivot
 ## height, pivot depth) in Godot axes; ids are BODY 0, LEG_L 1, LEG_R 2, ARM_L 3, ARM_R 4, mount legs 5 to 8, mount neck 9,
 ## engine arm 10, wheel 11 (tools/blender/units.py). Same mesh as before the tags: tests/unit_part_baseline.json holds the
-## vertex count of every _ss.glb (variants too) taken before they were added. UV0.y is 0, or for a flame vertex 1 + the height
+## vertex count of every _ss.glb (variants too) taken before they were added. UV0.y is 0, 0.25 or 0.4 on the
+## two sets of arms of a shooter (Model.gear), or for a flame vertex 1 + the height
 ## of the flame's base (the shader flickers and lights it, view/unit_anim.gdshaderinc). Owner 2026-12-22: "the unit moves but its
 ## weapon stays on the same spot": a weapon or shield must be tagged with its arm, never BODY (test_weapons_move_with_the_arms).
 
@@ -68,6 +69,7 @@ func _parts_of(path: String) -> Dictionary:
 	var ids := {}
 	var far := 0
 	var flames := 0
+	var gear := Vector2i.ZERO # vertices of the bow set and of the side arm set (0.25, 0.4)
 	var flame_ok := true
 	var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var pivots_ok := true
@@ -75,8 +77,12 @@ func _parts_of(path: String) -> Dictionary:
 	for i in uv.size():
 		var id := int(round(uv[i].x))
 		ids[id] = true
-		if absf(uv[i].x - id) > 0.001 or (absf(uv[i].y) > 0.001 and uv[i].y < 1.0):
+		if absf(uv[i].x - id) > 0.001 or (uv[i].y < 1.0 and absf(uv[i].y) > 0.001 and absf(uv[i].y - 0.25) > 0.002 and absf(uv[i].y - 0.4) > 0.002):
 			integral = false
+		if absf(uv[i].y - 0.25) < 0.002:
+			gear.x += 1
+		elif absf(uv[i].y - 0.4) < 0.002:
+			gear.y += 1
 		if uv[i].y >= 1.0:
 			flames += 1
 			var base := uv[i].y - 1.0 # the flame's base height: inside the model's box, below its top
@@ -88,7 +94,7 @@ func _parts_of(path: String) -> Dictionary:
 			if uv2[i].x < box.position.y or uv2[i].x > box.end.y or uv2[i].y < box.position.z or uv2[i].y > box.end.z:
 				pivots_ok = false
 	root.free()
-	return {"count": n, "ids": ids, "uv_ok": uv.size() == n, "uv2_ok": uv2.size() == n, "integral": integral, "pivots_ok": pivots_ok, "far": far, "flames": flames, "flame_ok": flame_ok}
+	return {"count": n, "ids": ids, "uv_ok": uv.size() == n, "uv2_ok": uv2.size() == n, "integral": integral, "pivots_ok": pivots_ok, "far": far, "flames": flames, "gear": gear, "flame_ok": flame_ok}
 
 
 ## The part ids a unit's model must have: the class default unless EXACT names it.
@@ -145,6 +151,19 @@ func test_weapons_move_with_the_arms():
 	# the exception list names real models, with a reason
 	for key: String in FAR_BODY:
 		T.ok(GameData.UNITS.has(key) and FAR_BODY[key] != "", "%s is a unit and its exception has a reason" % key)
+
+
+## Owner 2026-12-23: a shooter carries both sets of arms, the bow's and the side arm's, and nobody else has any.
+func test_shooters_carry_a_side_arm():
+	for key: String in GameData.UNITS:
+		var u: Dictionary = GameData.UNITS[key]
+		if u.get("structure", false):
+			continue
+		var g: Vector2i = _parts_of("res://assets/models/%s_ss.glb" % GameData.model_of(key)).gear
+		if u.get("side_arm", false):
+			T.ok(g.x > 100 and g.y > 100, "%s has both sets %s" % [key, g])
+		else:
+			T.eq(g, Vector2i.ZERO, "%s has one set" % key)
 
 
 ## Models with a flame, one entry per model (the pyres of the Cult, the corpse candles of the Dead): their flame vertices carry

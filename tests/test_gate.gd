@@ -2,6 +2,12 @@ extends RefCounted
 ## Gate battering: riders do cav_in of their damage to the gate, foot soldiers full, arrows ranged_in; every hit on the
 ## gate is a gate_hit event and the sound picks one per call.
 
+var tree: SceneTree
+
+
+func needs_tree() -> bool:
+	return true
+
 
 func _first_of(cls: String) -> String:
 	for k in GameData.UNITS:
@@ -66,11 +72,20 @@ func test_one_gate_hit_event_per_hit() -> void:
 	T.eq(gate_hits, hits, "one gate_hit per hit on the gate")
 
 
-func test_pick_one_gate_hit() -> void:
+func test_one_gate_hit_is_heard_from_anywhere() -> void:
 	var s := BattleSim.new(Presets.make("last_stand", 1, 0.1))
+	var a := BattleAudio.new()
+	var rig := CameraRig.new()
+	tree.root.add_child(rig)
+	tree.root.add_child(a)
+	a.setup(rig)
+	rig.focus = Vector2(1e6, 1e6)
 	var ev: Array[Dictionary] = []
 	for i in 20:
 		ev.append({ kind = "gate_hit", attacker = 0 })
-	var got := BattleAudio.pick(ev, s, Vector2(1e6, 1e6))
-	T.eq(got.size(), 1, "exactly one gate_hit, even far from the camera")
-	T.eq(got[0].kind, "gate_hit", "of kind gate_hit")
+	a.play_events(ev, s)
+	var used := a._voices.filter(func(p: AudioStreamPlayer) -> bool: return p.stream != null)
+	T.eq(used.size(), 1, "twenty blows on the gate are one sound, even far from the camera")
+	a.free()
+	rig.free()
+	await tree.create_timer(0.2).timeout # real time: the audio thread must drop the stopped playbacks

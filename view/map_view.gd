@@ -32,15 +32,6 @@ const WEATHER_RAIN_SPEED := 40.0 # metres a second
 const WEATHER_STREAK := Color(0.78, 0.84, 0.92, 0.55)
 
 # Look tuning (not rules data). Grimdark: cold greens, browns and grey rock.
-const GROUND_COLOURS := {
-	plain = Color("#55603f"),
-	hills = Color("#6d6857"),
-	forest = Color("#3d4a31"),
-	marsh = Color("#41514b"),
-	road = Color("#5a5a44"),
-	ford = Color("#4a5248"),
-}
-const ROAD_DARKEN := 0.35
 const WATER_LIFT := 0.25 # metres the river strip lies above the ground
 const RIVER_WIDTH := 1.1 * CampaignData.MAP_CELL # metres across a river ribbon
 const FORD_LIFT := 0.05 # metres a ford's shallow piece lies above the deep ribbon
@@ -54,6 +45,9 @@ const PATH_MARK := Color("#e6c36a")
 const PATH_WIDTH := 3.0 # metres
 const PATH_MARK_SIZE := 5.0
 const REACH_COLOUR := Color(1.0, 1.0, 1.0, 0.14)
+const ROAD_TEXELS := 4 # per cell of the roads texture
+const ROAD_REACH := 0.7 # cells
+const TREES_PER_CELL := 6 # of a forest
 const TREE_TRUNK := Color("#3a2c1c")
 const TREE_FOLIAGE := Color("#26361f")
 const UNIT_SCALE := 4.0 # unit models are man-sized; on a 10 m cell they are lifted to read
@@ -100,7 +94,6 @@ var trees: MultiMeshInstance3D
 ## The fog texture's image (one R8 texel per cell: 0 dark, 0.5 greyed, 1 clear); the test reads it.
 var fog_image: Image
 var fog_texture: ImageTexture
-static var _ground_palette: Array[Color] = []
 var _fog_bytes := PackedByteArray() # what fog_image holds, one byte per cell
 
 var _corner_h := PackedFloat32Array()
@@ -734,8 +727,6 @@ func _build_terrain() -> void:
 	verts.resize(w * h)
 	var normals := PackedVector3Array()
 	normals.resize(w * h)
-	var cols := PackedColorArray()
-	cols.resize(w * h)
 	for j in h:
 		for i in w:
 			var k := j * w + i
@@ -745,18 +736,6 @@ func _build_terrain() -> void:
 				grid.origin.y + j * CampaignData.MAP_CELL,
 			)
 			normals[k] = _corner_normal(i, j)
-			var col := Color.BLACK
-			var road := 0.0
-			var n := 0
-			for dy in [-1, 0]:
-				for dx in [-1, 0]:
-					var c := Vector2i(i + dx, j + dy)
-					if grid.inside(c):
-						col += _ground_colour(grid.ground[grid.idx(c)])
-						if grid.flags[grid.idx(c)] & MapGrid.ROAD:
-							road += 1.0
-						n += 1
-			cols[k] = Color(col.r / n, col.g / n, col.b / n, road / n) if n > 0 else Color.BLACK
 	var idx := PackedInt32Array()
 	idx.resize(grid.size.x * grid.size.y * 6)
 	var k := 0
@@ -777,13 +756,14 @@ func _build_terrain() -> void:
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts
 	arr[Mesh.ARRAY_NORMAL] = normals
-	arr[Mesh.ARRAY_COLOR] = cols
 	arr[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	_terrain_mat = ShaderMaterial.new()
 	_terrain_mat.shader = TERRAIN_SHADER
-	_terrain_mat.set_shader_parameter(&"road_darken", ROAD_DARKEN)
+	_terrain_mat.set_shader_parameter(&"kinds", ImageTexture.create_from_image(_kinds_image()))
+	_terrain_mat.set_shader_parameter(&"roads", ImageTexture.create_from_image(_roads_image()))
+	_terrain_mat.set_shader_parameter(&"noise", _get_noise())
 	_fog_materials.append(_terrain_mat)
 	terrain = MeshInstance3D.new()
 	terrain.name = "Terrain"
@@ -826,11 +806,44 @@ func _build_beyond(verts: PackedVector3Array, w: int, h: int) -> void:
 	add_child(land)
 
 
-func _ground_colour(index: int) -> Color:
-	if _ground_palette.is_empty(): # by ground id, built once (OPT-22)
-		for k in CampaignData.MAP_TERRAIN.keys():
-			_ground_palette.append(GROUND_COLOURS.get(String(k), GROUND_COLOURS.plain))
-	return _ground_palette[index]
+## What the terrain shader draws each cell as: one texel per cell, r hills, g forest, b marsh.
+func _kinds_image() -> Image:
+	var img := Image.create_empty(grid.size.x, grid.size.y, false, Image.FORMAT_RGB8)
+	for y in grid.size.y:
+		for x in grid.size.x:
+			var c := Vector2i(x, y)
+			var k := grid.ground_at(c)
+			img.set_pixel(x, y, Color(float(k == "hills"), float(k == "forest"), float(k == "marsh")))
+	return img
+
+
+## The roads as lines from each road cell to its neighbours, ROAD_TEXELS a cell: 1 on the line, 0 at ROAD_REACH cells from it
+## (one texel a cell broke a diagonal road into beads).
+func _roads_image() -> Image:
+	var w := grid.size.x * ROAD_TEXELS
+	var h := grid.size.y * ROAD_TEXELS
+	var bytes := PackedByteArray()
+	bytes.resize(w * h)
+	var reach := ROAD_REACH * ROAD_TEXELS
+	for y in grid.size.y:
+		for x in grid.size.x:
+			var c := Vector2i(x, y)
+			if not grid.has(c, MapGrid.ROAD):
+				continue
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 1)]:
+				if not grid.has(c + d, MapGrid.ROAD):
+					continue
+				if d.x != 0 and d.y != 0 and (grid.has(c + Vector2i(d.x, 0), MapGrid.ROAD) or grid.has(c + Vector2i(0, d.y), MapGrid.ROAD)):
+					continue # the road goes round this corner
+				var a := (Vector2(c) + Vector2(0.5, 0.5)) * ROAD_TEXELS
+				var b := a + Vector2(d) * ROAD_TEXELS
+				for ty in range(maxi(floori(a.y - reach), 0), mini(ceili(b.y + reach), h)):
+					for tx in range(maxi(floori(minf(a.x, b.x) - reach), 0), mini(ceili(maxf(a.x, b.x) + reach), w)):
+						var q := Vector2(tx + 0.5, ty + 0.5)
+						var v := int(255.0 * maxf(1.0 - q.distance_to(Geometry2D.get_closest_point_to_segment(q, a, b)) / reach, 0.0))
+						if v > bytes[ty * w + tx]:
+							bytes[ty * w + tx] = v
+	return Image.create_from_data(w, h, false, Image.FORMAT_R8, bytes)
 
 
 # --- trees ----------------------------------------------------------------------------------------------------------
@@ -840,28 +853,27 @@ func _build_trees() -> void:
 	for y in grid.size.y:
 		for x in grid.size.x:
 			var c := Vector2i(x, y)
-			if grid.ground_at(c) == "forest":
+			if grid.ground_at(c) == "forest" and not grid.has(c, MapGrid.ROAD):
 				cells.append(c)
 	if cells.is_empty():
 		return
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = _get_tree_mesh()
-	mm.instance_count = cells.size()
-	for i in cells.size():
-		var c: Vector2i = cells[i]
-		var rng := _cell_rng(c)
-		var centre := grid.centre(c)
-		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled_local(Vector3.ONE * rng.randf_range(0.8, 1.3))
+	mm.instance_count = cells.size() * TREES_PER_CELL
+	var rng: RandomNumberGenerator
+	for i in mm.instance_count:
+		@warning_ignore("integer_division")
+		var c: Vector2i = cells[i / TREES_PER_CELL]
+		if i % TREES_PER_CELL == 0:
+			rng = _cell_rng(c)
+		var at := grid.centre(c) + Vector2(rng.randf_range(-0.55, 0.55), rng.randf_range(-0.55, 0.55)) * CampaignData.MAP_CELL
+		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled_local(Vector3.ONE * rng.randf_range(0.9, 1.9))
 		mm.set_instance_transform(
 			i,
 			Transform3D(
 				b,
-				Vector3(
-					centre.x + rng.randf_range(-2.0, 2.0),
-					ground_height(c),
-					centre.y + rng.randf_range(-2.0, 2.0),
-				),
+				Vector3(at.x, ground_height_at(at), at.y),
 			),
 		)
 	trees = MultiMeshInstance3D.new()

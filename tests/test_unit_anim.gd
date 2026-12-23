@@ -403,3 +403,47 @@ func test_flame_flicker_touches_only_flame_vertices() -> void:
 	T.ok(sh.contains("flame_flicker(VERTEX, UV.y"), "the vertex shader flickers by UV.y")
 	T.ok(sh.find("flame_flicker") < sh.find("unit_anim(VERTEX"), "the flame is lit and flickered before the arm clip moves it (it follows its arm)")
 	T.ok(sh.contains("albedo * flame"), "a flame vertex glows")
+
+
+## Owner 2026-12-23: a shooter takes a sword or an axe when a foe reaches him, with a motion for it, and goes back to his bow.
+func test_a_shooter_changes_to_his_side_arm_and_back() -> void:
+	var a := unit(1, "archer", Vector2(5, 5))
+	var us: Array[SimUnit] = [a]
+	var code := func() -> float:
+		var g: UnitRenderer.Group = r._slots[1].group
+		return g.buf[18]
+	frame(us, 0)
+	frame(us, 1)
+	T.ok(code.call() > 0.0, "the bow at first")
+	a.brawl = true
+	frame(us, 2)
+	frame(us, 3)
+	T.eq(clip_name(r.clip_of(r._slots[1])), "switch", "he reaches for it")
+	T.ok(code.call() > 0.0, "still the bow")
+	for i in 30:
+		frame(us, 4 + i)
+	T.ok(code.call() < 0.0, "the side arm is drawn")
+	a.brawl = false
+	for i in 60:
+		frame(us, 40 + i)
+	T.ok(code.call() > 0.0, "and put away when the foe is gone")
+	r.play({ kind = "hit", attacker = 1, target = 1, ranged = false })
+	frame(us, 110)
+	T.ok(code.call() < 0.0, "a blow at once has it in hand")
+
+
+## A blow is heard as the drawn weapon lands, not when the sim counts it.
+func test_a_blow_reports_as_it_lands() -> void:
+	var us: Array[SimUnit] = [unit(1, "swordsman", Vector2(5, 5)), unit(2, "swordsman", Vector2(5, 6))]
+	frame(us, 0)
+	r.play({ kind = "hit", attacker = 1, target = 2, ranged = false })
+	var t := 0.0
+	var at := []
+	for i in 30:
+		r.sync(us, 1.0, 0.02, 0.0)
+		t += 0.02
+		for b in r.struck:
+			at.append([b.by, b.on, t])
+	T.eq(at.size(), 1, "one blow, one sound")
+	var clip: Dictionary = GameData.ANIM.strike
+	T.near(at[0][2] + UnitRenderer.SOUND_LEAD, clip.land * clip.length, 0.05, "with the stroke")

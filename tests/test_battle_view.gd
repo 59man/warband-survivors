@@ -6,6 +6,7 @@ const STEP := 1.0 / 30.0
 
 ## Stands in for UnitRenderer and counts what reaches it.
 class StubRenderer extends Node3D:
+	var struck: Array[Dictionary] = []
 	var syncs := 0
 	var plays := 0
 	var deaths: Array[int] = [] # ids of the death events it was given
@@ -320,15 +321,16 @@ func test_ground_height_follows_the_hill_mound():
 	v.renderer = StubRenderer.new()
 	tree.root.add_child(v)
 	v.setup(BattleSim.new(st), [Color.BLUE, Color.RED] as Array[Color])
-	T.near(v.ground_height_at(Vector2(50, 50)), BattleView.HILL_HEIGHT, 0.001, "top of the mound")
+	T.near(v.ground_height_at(Vector2(50, 50)), BattleView.HILL_HEIGHT.x, 0.001, "top of the mound")
 	var edge := TerrainShape.radius(TerrainShape.outline(st.terrain[0]), Vector2.RIGHT) # uneven (phase 10 Part 4)
 	T.near(
 		v.ground_height_at(Vector2(50 + edge * 0.5, 50)),
-		BattleView.HILL_HEIGHT * 0.75,
+		BattleView.HILL_HEIGHT.x * pow(0.75, 1.5),
 		0.001,
 		"half way out",
 	)
 	T.near(v.ground_height_at(Vector2(60.5, 50)), 0.0, 0.001, "outside the hill")
+	T.ok(BattleView._hill_height(90.0) > BattleView.HILL_HEIGHT.x * 2.0, "a long ridge stands higher")
 	v.free()
 
 

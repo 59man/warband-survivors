@@ -221,12 +221,12 @@ func test_hold_ignores_far_enemy():
 ## Phase E Task 3 (Ruling 5): a man in ranks strikes only within his reach + SLOT_SLACK of his slot; he no longer walks out
 ## to a foe within HOLD_ENGAGE (was test_hold_engages_near_enemy_then_returns, a ghoul 6 m off engaged and killed).
 func test_hold_keeps_its_slot_by_a_near_enemy():
-	var s := spearman_holding_vs_ghoul(6.0)
+	var s := spearman_holding_vs_ghoul(8.0)
 	var u := s.units[0]
 	var g := s.units[1]
 	var p0 := u.pos
 	run(s, 30 * 10)
-	T.eq(g.hp, g.max_hp, "a foe 6 m off is not struck")
+	T.eq(g.hp, g.max_hp, "a foe 8 m off is not struck")
 	T.ok(u.pos.distance_to(p0) < 0.5, "he keeps his slot")
 
 

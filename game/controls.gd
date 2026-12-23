@@ -1,6 +1,6 @@
 class_name Controls
 extends RefCounted
-## The InputMap, built in code (one place). Keys are physical, so WASD and 1 to 4 stay where they are on any layout.
+## The InputMap, built in code (one place); the player changes the keys of `bindable()` in Options (Settings.keys). Keys are physical, so WASD and 1 to 4 stay where they are on any layout.
 ## Gamepad: SDL3 names, A/B/X/Y by position. Devices are told apart by event type, never by device id (4.7).
 ## Back / leave: Esc (continues from the pause panel, leaves from the result panel) and pad B; Enter only presses the focused button.
 ## Actions: move_*, select_1..9 (keys 1..9; the D-pad also takes 1..4), group_set_1..9 (Ctrl + 1..9, keyboard only), pick (X), pick_add (Y), clear_pick (B), hold, follow, charge, halt, ability (G, A), ability_2 (H, the second hero ability; keyboard only), show_range (hold Space, keyboard only), mode, pause, leave, reroll, cam_left/right (Q E and
@@ -37,6 +37,109 @@ const GROUP_SET: Array[StringName] = [
 	&"group_set_8",
 	&"group_set_9",
 ]
+## Keys no action can be given: they have a fixed job (menus, the second move keys, clicks with a key held).
+const FIXED_KEYS: Array[Key] = [
+	KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT,
+	KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META, KEY_NONE,
+]
+
+static var _defaults := { } # action of bindable() -> its first key
+
+
+## What the Options screen can give another key: heading -> [[action, what it does, the screens that read it: b battle,
+## m campaign map, t town]]. Two actions may share a key when no screen reads both. Group numbers, Esc and the mouse are fixed.
+static func bindable() -> Dictionary:
+	var shapes: Array = []
+	for k: String in GameData.SHAPES:
+		shapes.append([shape_action(k), GameData.SHAPES[k].name, "b"])
+	return {
+		"Moving": [
+			[&"move_up", "Forward", "bm"],
+			[&"move_down", "Back", "bm"],
+			[&"move_left", "Left", "bm"],
+			[&"move_right", "Right", "bm"],
+			[&"cam_left", "Turn the camera left", "b"],
+			[&"cam_right", "Turn the camera right", "b"],
+		],
+		"Battle": [
+			[&"mode", "Hero or command", "b"],
+			[&"ability", "First ability", "b"],
+			[&"ability_2", "Second ability", "b"],
+			[&"hero_auto", "Hero fights alone", "b"],
+			[&"show_range", "Show ranges (hold)", "b"],
+			[&"tactical_pause", "Stop the clock", "b"],
+			[&"fast", "Double speed", "b"],
+		],
+		"Orders": [
+			[&"hold", "Hold", "b"],
+			[&"follow", "Follow me", "b"],
+			[&"charge", "Charge", "b"],
+			[&"halt", "Halt", "b"],
+			[&"run", "Walk or run", "b"],
+			[&"split", "Split by type", "b"],
+		],
+		"Formations": shapes,
+		"Campaign": [
+			[&"map_range", "Show marching range", "m"],
+			[&"map_city", "Open the town", "m"],
+			[&"map_end_turn", "End the turn", "m"],
+			[&"city_panel", "Garrison and recruits", "t"],
+			[&"campaign_help", "Help", "mt"],
+		],
+	}
+
+
+static func can_bind(key: Key) -> bool:
+	return not FIXED_KEYS.has(key) and not (key >= KEY_1 and key <= KEY_9)
+
+
+## The first key event of an action: the one the player can change.
+static func _key_event(action: StringName) -> InputEventKey:
+	for e in InputMap.action_get_events(action):
+		if e is InputEventKey:
+			return e
+	return null
+
+
+static func key_of(action: StringName) -> Key:
+	return _key_event(action).physical_keycode
+
+
+## The other actions read on a screen that reads `action` too: no two of them can have one key.
+static func _rivals(action: StringName) -> Array[StringName]:
+	var screens := { }
+	for rows: Array in bindable().values():
+		for r: Array in rows:
+			screens[r[0]] = r[2]
+	var out: Array[StringName] = []
+	for a: StringName in screens:
+		if a != action and Array(screens[a].split("")).any(func(c: String) -> bool: return screens[action].contains(c)):
+			out.append(a)
+	return out
+
+
+## Gives `action` the key; an action that had it on the same screen takes the old key in exchange. False, and nothing
+## changes, for a fixed key or when that exchange would clash on another screen.
+static func rebind(action: StringName, key: Key) -> bool:
+	if not can_bind(key):
+		return false
+	var next := { action: key }
+	for a in _rivals(action):
+		if key_of(a) == key:
+			next[a] = key_of(action)
+	for a: StringName in next:
+		for b in _rivals(a):
+			if next.get(b, key_of(b)) == next[a]:
+				return false
+	Settings.keys.merge(next, true)
+	apply_keys()
+	return true
+
+
+## The default keys with the player's own (Settings.keys) over them, on the InputMap. Nothing before `ensure`.
+static func apply_keys() -> void:
+	for a: StringName in _defaults:
+		_key_event(a).physical_keycode = Settings.keys.get(a, _defaults[a])
 
 
 ## The action that sets formation shape `key` of GameData.SHAPES on the selection.
@@ -105,6 +208,10 @@ static func ensure() -> void:
 	# Godot's own menu actions: A accepts and B cancels (the default map has no gamepad button for these here)
 	_pad_button(&"ui_accept", JOY_BUTTON_A)
 	_pad_button(&"ui_cancel", JOY_BUTTON_B)
+	for rows: Array in bindable().values():
+		for r: Array in rows:
+			_defaults[r[0]] = key_of(r[0])
+	apply_keys()
 
 
 static func _pad_button(action: StringName, button: JoyButton) -> void:

@@ -178,3 +178,19 @@ func test_weather_nodes_follow_the_regions() -> void:
 	kinds.fill("clear")
 	view.set_weather(side, kinds)
 	T.eq(view.get_node("Weather").get_child_count(), 0, "clear weather clears the nodes")
+
+
+## Owner 2026-12-23: a diagonal road is one line, not a bead per cell.
+func test_a_diagonal_road_does_not_break() -> void:
+	var g := MapGrid.of(MapGen.make(5, "small", 2))
+	g.flags.fill(0)
+	for i in 4:
+		g.flags[g.idx(Vector2i(4 + i, 4 + i))] = MapGrid.ROAD
+	var v := MapView.new()
+	v.grid = g
+	var img := v._roads_image()
+	for k in 13: # along the middle, from the first cell's centre to the last one's
+		var at := (4.5 + k * 0.25) * MapView.ROAD_TEXELS
+		T.ok(img.get_pixel(int(at), int(at)).r > 0.7, "road at step %d" % k)
+	T.eq(img.get_pixel(int(6.5 * MapView.ROAD_TEXELS), int(4.5 * MapView.ROAD_TEXELS)).r, 0.0, "none beside it")
+	v.free()

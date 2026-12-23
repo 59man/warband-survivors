@@ -13,7 +13,8 @@ const OUTER_MARGIN := 200.0 # metres of darker ground beyond each arena edge
 const OUTER_DROP := 0.5 # metres the outer ground lies below the arena: any closer and the depth buffer z-fights the two at max zoom-out (stripes)
 const HILL_TOP_COLOUR := Color("#fff6d6") # tints the ground shader: dry, pale grass on the crest
 const HILL_EDGE_COLOUR := Color("#d8cfae") # darker at the foot, so the mound reads from above
-const HILL_HEIGHT := 2.0 # metres at the middle
+const HILL_HEIGHT := Vector2(2.0, 12.0) # metres at the middle: the least and the most
+const HILL_RISE := 0.11 # and between them this share of its r: a long ridge stands higher than a knoll
 const FOREST_GROUND_TINT := Color("#7d7a58") # dark leaf mould
 const TREE_FOLIAGE := Color("#1d3a22")
 const TREE_TRUNK := Color("#3d3226")
@@ -277,7 +278,7 @@ func setup(sim: BattleSim, side_colours: Array[Color]) -> void:
 	renderer.set(&"top_height", wall_top_height_at)
 	for f in sim.terrain:
 		if f.kind == "hill":
-			_hills.append({ pos = f.pos, r = f.r, edge = TerrainShape.outline(f) })
+			_hills.append({ pos = f.pos, r = f.r, edge = TerrainShape.outline(f), h = _hill_height(f.r) })
 	for b: Dictionary in sim.blocks:
 		if b.piece == "wall":
 			_walls.append(b.rect)
@@ -345,8 +346,13 @@ func land_height_at(p: Vector2) -> float:
 		var d2 := p.distance_squared_to(h.pos)
 		if d2 < h.r * h.r:
 			var e := TerrainShape.radius(h.edge, p - h.pos)
-			y = maxf(y, HILL_HEIGHT * (1.0 - d2 / (e * e)))
+			if d2 < e * e:
+				y = maxf(y, h.h * pow(1.0 - d2 / (e * e), 1.5)) # as _patch_mesh
 	return y
+
+
+static func _hill_height(r: float) -> float:
+	return clampf(r * HILL_RISE, HILL_HEIGHT.x, HILL_HEIGHT.y)
 
 
 ## Call every frame. blend (0 to 1) is how far the frame lies between the sim's previous and current step, dt the frame
@@ -358,10 +364,14 @@ func sync(blend: float, dt: float, step_events: Variant = null) -> void:
 	_last_sim_time = _sim.time
 	var evs: Array = []
 	_blood_frame = 0
+	noises.clear()
 	if step_events != null or new_step:
 		evs = _sim.events if step_events == null else step_events
 		_launch_shots(evs) # before the renderer syncs: a unit a missile kills is held standing
 	renderer.sync(_sim.units, blend, dt, _sim.time) # first, so units of this step have their slots when events arrive
+	for b: Dictionary in renderer.struck:
+		if b.on >= 0:
+			noises.append({ by = b.by, on = b.on, at = _sim.units[b.on].pos })
 	_follow_banners(dt)
 	_band_dust()
 	_grow_spell_rings(dt)
@@ -548,6 +558,9 @@ const FX_BURSTS := {
 	charge = { amount = 14, speed = 3.2, size = 0.6, life = 0.9, colour = ROCK_DUST_COLOUR, cap = CHARGE_POOL, lift = 0.5 },
 }
 
+## What is to be heard of the last sync, for BattleAudio.play_noises: a blow { by, on, at } as the drawn weapon lands, a shot as it
+## leaves the bow and as it strikes { clip, at }.
+var noises: Array[Dictionary] = []
 var _flown := { } # indexes in this frame's events of the hits whose shot flies a missile
 var _blood_frame := 0 # sprays started this frame
 var _fx_pools := { blood = [], charge = [] } # finished bursts waiting for reuse
@@ -1285,12 +1298,16 @@ func _show_shot(from: SimUnit, to: SimUnit) -> bool:
 	var a := Vector3(from.pos.x, shot_height(from), from.pos.y)
 	var b := Vector3(to.pos.x, ground_height_at(to.pos) + SHOT_HEIGHT, to.pos.y)
 	missiles.launch(kind, a, b, to.id, _wall_lift(from, to, a, b))
-	return missiles.in_flight() > flying # not when MAX_FLYING is reached
+	if missiles.in_flight() == flying: # MAX_FLYING is reached
+		return false
+	noises.append({ clip = GameData.MISSILES[kind].loose, at = from.pos })
+	return true
 
 
 func _on_missile_landed(info: Dictionary) -> void:
 	renderer.play({ kind = "hit", attacker = -1, target = info.target_id, ranged = true }) # the target flashes as it lands
 	var at := Vector2(info.at.x, info.at.z)
+	noises.append({ clip = GameData.MISSILES[info.kind].lands, at = at })
 	if info.target_id < _sim.units.size() and _sim.units[info.target_id].structure:
 		_debris(at, info.at.y) # a shot on a wall, gate or tower: chunks and dust
 		if info.kind == "rock":
@@ -1601,7 +1618,7 @@ func _build_feature(f: Dictionary) -> Node3D:
 	var edge := TerrainShape.outline(f)
 	match f.kind:
 		"hill":
-			root.add_child(_mesh_node(_patch_mesh(edge, HILL_HEIGHT), _blend_material(Color.WHITE, 0.62, 1.0, 0.0)))
+			root.add_child(_mesh_node(_patch_mesh(edge, _hill_height(f.r)), _blend_material(Color.WHITE, 0.62, 1.0, 0.0)))
 			root.add_child(_scatter(_get_boulder_mesh(), f, ROCK_AREA, 0.95, 0.4, 1.5, 0.4))
 			root.add_child(_scatter(_get_bush_mesh(), f, BUSH_AREA * 3.0, 0.9, 0.5, 1.0, 0.1, 5))
 		"forest":
@@ -1644,7 +1661,7 @@ func _scatter(
 	rng.seed = hash(Vector2i(roundi(f.pos.x * 100.0), roundi(f.pos.y * 100.0))) + salt
 	var edge := TerrainShape.outline(f)
 	var turn := salt * 0.7 # kinds of one feature do not stand on one spot
-	var count := maxi(roundi(PI * TerrainShape.AREA * f.r * f.r / area), 3)
+	var count := maxi(roundi(TerrainShape.area(f) / area), 3)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -1769,9 +1786,9 @@ func _blend_material(tint: Color, grass_cover: float, roughness: float, puddles:
 
 
 ## The ground of a feature inside its outline `edge`: flat, or with `h` > 0 a mound, `h` high at the middle and falling to
-## 0 at the edge along a parabola (land_height_at). UV.x is the share of the way to the edge.
+## 0 at the edge, flat at both ends (land_height_at). UV.x is the share of the way to the edge.
 func _patch_mesh(edge: PackedFloat32Array, h: float) -> ArrayMesh:
-	const RINGS := 6
+	const RINGS := 16
 	var n := edge.size()
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -1781,7 +1798,7 @@ func _patch_mesh(edge: PackedFloat32Array, h: float) -> ArrayMesh:
 			var d := Vector2.from_angle(TAU * s / n) * edge[s] * k
 			st.set_color(HILL_EDGE_COLOUR.lerp(HILL_TOP_COLOUR, 1.0 - k * k) if h > 0.0 else Color.WHITE)
 			st.set_uv(Vector2(k, 0.0))
-			st.add_vertex(Vector3(d.x, h * (1.0 - k * k), d.y))
+			st.add_vertex(Vector3(d.x, h * pow(1.0 - k * k, 1.5), d.y))
 	for ring in RINGS:
 		for s in n:
 			var a := ring * n + s

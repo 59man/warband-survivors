@@ -79,7 +79,7 @@ func outer(s: BattleSim, u: SimUnit, t: SimUnit) -> bool:
 	return (u.file == 0 and d < 0.0) or (u.file == count - 1 and d > 0.0)
 
 
-## In a shape that holds its ranks (a loose line breaks into a melee: owner 2026-12-22, test_melee_contact.gd).
+## In a shape that holds its ranks (an attack puts the halberdiers back in a line: only the wall is judged; a loose line breaks into a melee: owner 2026-12-22, test_melee_contact.gd).
 func test_only_front_ranks_strike() -> void:
 	var s := battle({ swordsman = 40 }, { halberdier = 40 })
 	for side in 2:
@@ -99,7 +99,7 @@ func test_only_front_ranks_strike() -> void:
 			hits += 1
 			if u.rank == 1 and u.reach >= GameData.SECOND_RANK_REACH:
 				second += 1
-			elif u.rank != 0 and not outer(s, u, s.units[e.target]): # Ruling 6: an outer file turns to his own side
+			elif u.rank != 0 and GameData.SHAPES[u.shape].get("holds_ranks", false) and not outer(s, u, s.units[e.target]): # Ruling 6: an outer file turns to his own side
 				bad.append("%s %d rank %d file %d at %.1f s" % [u.key, u.id, u.rank, u.file, s.time])
 	T.ok(hits > 20, "they fought: %d hits" % hits)
 	T.ok(second > 0, "the halberdiers' second rank struck over the first: %d" % second)

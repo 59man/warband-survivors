@@ -3,7 +3,7 @@
 #   tools/playtest.sh start N [game args]      start on screen number N (511, 512, ...; one per tester)
 #   tools/playtest.sh do N OUT.png [steps]     do the steps, then take a picture with the pointer in it
 #   tools/playtest.sh stop N                   end that game
-# Steps: click X Y | rclick X Y | dclick X Y | move X Y | drag X1 Y1 X2 Y2 | rdrag X1 Y1 X2 Y2 | key NAME |
+# Steps: click X Y | rclick X Y | altrclick X Y | dclick X Y | move X Y | drag X1 Y1 X2 Y2 | rdrag X1 Y1 X2 Y2 | key NAME |
 #   hold NAME SECONDS | wheel up|down N | wait SECONDS (coordinates are the picture's pixels, key names xdotool's)
 # The processor draws it, so it says nothing about the frame rate. Data and log: build/playtest/N/.
 set -e
@@ -35,6 +35,7 @@ do)
 		case $1 in
 		click) xdotool mousemove "$2" "$3" sleep 0.25 click 1; shift 3 ;;
 		rclick) xdotool mousemove "$2" "$3" sleep 0.25 click 3; shift 3 ;;
+		altrclick) xdotool mousemove "$2" "$3" keydown alt sleep 5 click 3 sleep 1 keyup alt; shift 3 ;;
 		dclick) xdotool mousemove "$2" "$3" sleep 0.25 click --repeat 2 --delay 90 1; shift 3 ;;
 		move) xdotool mousemove "$2" "$3"; shift 3 ;;
 		drag | rdrag)

@@ -24,6 +24,7 @@ const SHAKE_BREAK := 0.35 # metres of camera shake when a gate, tower or wall se
 const MAX_STEPS := 5 # per frame; a longer hitch drops the backlog instead of simulating it
 const COLOURS: Array[Color] = [Color("#3f5f9e"), Color("#a63a34")] # by side index, for sides of one faction
 const START_DISTANCE := 30.0 # metres, the camera's starting zoom
+const ALT_HOLD_MS := 150 # _hold_pointer_for_alt
 const EDGE_PX := 6.0 # command mode: the pointer this close to the window edge pans the camera
 const STICK_ZOOM := 20.0 # metres per second at full right-stick deflection
 const WHEEL_ZOOM := 3.0 # metres per wheel notch
@@ -101,6 +102,7 @@ var _measure_steps := 0
 var _measure_step_us := 0
 var _measure_units := 0
 var _tick := TICK
+var _alt_since := -1 # when Alt went down (ms), -1 while it is up
 var _mouse_seen := false # no edge pan before the first pointer event (a headless or idle window reports 0,0)
 var _leave_ok_at := 0 # Time.get_ticks_msec() from which leave is accepted
 var _mouse_down := false # left button down, from _drag_from
@@ -206,6 +208,7 @@ func _process(delta: float) -> void:
 		return
 	var blend := _acc / BattleSim.STEP
 	var move := Vector2.ZERO
+	_hold_pointer_for_alt()
 	audio.running = not (paused or tactical or over or deploying)
 	audio.hear_crowd(sim, delta)
 	if not paused and not over:
@@ -252,6 +255,7 @@ func _process(delta: float) -> void:
 				_set_box(_pad_corner(), get_viewport().get_visible_rect().size / 2.0)
 	# no steps run: the view takes the sim's own events (the spawn events before the first step)
 	view.sync(blend, delta, _frame_events if not _frame_events.is_empty() else null)
+	audio.play_noises(view.noises, sim)
 	_frame_events = []
 	_tick += delta
 	if _tick >= TICK:
@@ -1077,17 +1081,18 @@ func pick_band(screen_pos: Vector2, radius_px: float) -> Array[int]:
 	return sim.band_ids(human, best) if best >= 0 else ([] as Array[int])
 
 
-## Own living units (never the hero) whose screen point lies in the box spanned by `a` and `b`; in battle (phase E Task 8)
-## a man in the box picks his whole regiment, in deployment (as pick_band) a man alone.
+## Own living units (never the hero) whose screen point lies in the box spanned by `a` and `b`: a man in it picks his whole
+## regiment (phase E Task 8; in deployment too since the owner's note of 2026-12-23), but in deployment a man on the
+## wall-top only himself (as pick_band: his band holds the whole wall).
 func units_in_box(a: Vector2, b: Vector2) -> Array[int]:
 	var r := Rect2(a, b - a).abs()
 	var bands := { }
 	for u in _own_units():
-		if r.has_point(_screen_of(u)) and u.band != -1:
+		if u.band != -1 and not (deploying and u.on_wall) and r.has_point(_screen_of(u)):
 			bands[u.band] = true
 	var out: Array[int] = []
 	for u in _own_units():
-		if r.has_point(_screen_of(u)) or (not deploying and bands.has(u.band)):
+		if bands.has(u.band) or r.has_point(_screen_of(u)):
 			out.append(u.id)
 	return out
 
@@ -1175,6 +1180,7 @@ func _end_box() -> void:
 
 func _exit_tree() -> void:
 	Cursors.use("point")
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Engine.time_scale = 1.0 # also when the node is freed without leave() (tests, scene change by the campaign)
 
 
@@ -1295,6 +1301,20 @@ func _move_camera(move: Vector2, dt: float) -> void:
 		camera.pan((move + _edge_push()).limit_length(1.0), dt)
 	camera.rotate_by(-Input.get_axis(&"cam_left", &"cam_right") * dt)
 	camera.zoom_by(Input.get_axis(&"cam_in", &"cam_out") * STICK_ZOOM * dt)
+
+
+## Alt + right click belongs to many Linux desktops (Cinnamon resizes a window with it), which take the click before the game
+## sees it. A game that holds the pointer gets it all the same, so it is held while Alt is down with troops selected; not at
+## once, so that Alt + Tab still leaves the game.
+func _hold_pointer_for_alt() -> void:
+	var alt := Input.is_key_pressed(KEY_ALT) and human >= 0 and not selection.is_empty() and not paused and not over and get_window().has_focus()
+	if not alt:
+		_alt_since = -1
+	elif _alt_since < 0:
+		_alt_since = Time.get_ticks_msec()
+	var mode := Input.MOUSE_MODE_CONFINED if alt and Time.get_ticks_msec() - _alt_since >= ALT_HOLD_MS else Input.MOUSE_MODE_VISIBLE
+	if Input.mouse_mode != mode:
+		Input.mouse_mode = mode
 
 
 ## Command mode only: -1 to 1 per axis while the pointer is at the window edge.

@@ -8,6 +8,9 @@ extends HBoxContainer
 ## formation), built only from GameData.UNITS and the sim, so a new troop type or class shows with no code. The panel only
 ## draws it. Mouse-transparent; text 18 px (the values bold); a long card (LONG_CARD rows) has smaller icons and a tighter line so the panel fits 1280x800.
 
+const FX_ICONS := { # EFFECTS field to its ink icon (effect_icons)
+	armour = "armour", dmg = "sword", dmg_taken = "heart", attack_speed = "clock", speed = "boots", reach = "reach", morale_loss = "flame",
+}
 const FX_WORDS := { # EFFECTS field to its words (effect_words)
 	armour = "armour", dmg = "damage", dmg_taken = "damage taken", attack_speed = "attack speed", speed = "speed", reach = "reach", morale_loss = "morale lost",
 }
@@ -199,6 +202,56 @@ static func effect_words(key: String) -> String:
 		if e.has(f):
 			out.append(("+%s armour" % _n(e[f])) if f == "armour" else "x%s %s" % [String.num(e[f], 2), FX_WORDS[f]])
 	return _short(", ".join(out))
+
+
+## The same for the icon panel: [icon, "+2" or "-50% lost", whether it is good for the man] per number.
+static func effect_icons(key: String) -> Array:
+	var out: Array = []
+	for f: String in FX_ICONS:
+		var v: float = GameData.EFFECTS[key].get(f, 0.0 if f == "armour" else 1.0)
+		var change := v if f == "armour" else (v - 1.0) * 100.0
+		if is_zero_approx(change):
+			continue
+		var harm: bool = f in ["dmg_taken", "morale_loss"] # more of these is worse
+		var words := ("%+d" % roundi(change)) + ("" if f == "armour" else "%") + String({ dmg_taken = " taken", morale_loss = " lost" }.get(f, ""))
+		out.append([FX_ICONS[f], words, (change > 0.0) != harm])
+	return out
+
+
+## What troop `key` counts as for the bonuses, and which classes it is strong and weak against (owner 2026-12-23: nobody could
+## tell for a giant): [icon, words, 1 good / -1 bad / 0] each. A mage's spell and an engine's blow know no classes.
+static func class_icons(key: String) -> Array:
+	var d: Dictionary = GameData.UNITS[key]
+	if not GameData.GROUP_NAMES.has(d.cls):
+		return []
+	var group: String = GameData.GROUP_NAMES[d.cls]
+	var out: Array = [["helm", ("Giant, counts as " + group.to_lower()) if GameData.rig_of(key) == "giant" and not d.get("engine", false) else group, 0]]
+	var weak: Array[String] = []
+	for c: String in GameData.BEATS:
+		var m: float = GameData.ADV if c in GameData.BEATS.get(d.cls, []) else (GameData.DISADV if d.cls in GameData.BEATS[c] else 1.0)
+		m *= d.get("vs", { }).get(c, 1.0)
+		if m > 1.0 and not d.has("spell") and not d.get("engine", false):
+			out.append(["up", "+%d%% on %s" % [roundi((m - 1.0) * 100.0), GameData.GROUP_NAMES[c].to_lower()], 1])
+		if d.cls in GameData.BEATS[c]:
+			weak.append(GameData.GROUP_NAMES[c].to_lower())
+	for w in weak:
+		out.append(["down", "weak to " + w, -1])
+	return out
+
+
+## role_words for the icon panel: [icon, words] each.
+static func role_icons(key: String) -> Array:
+	var d: Dictionary = GameData.UNITS[key]
+	var out: Array = []
+	if int(d.get("cleave", 1)) > 1:
+		out.append(["sword", "hits %d" % d.cleave])
+	if d.get("engine", false):
+		out.append(["ram", engine_words(d)])
+	elif float(d.get("gate_mult", 1.0)) > 1.0:
+		out.append(["ram", "batters gates"])
+	if d.get("no_climb", false):
+		out.append(["ladder", "never"])
+	return out
 
 
 ## What the spell of troop `key` has done in this battle, from Battle.spell_sums: "Healed 340 health so far"; "" before the first.

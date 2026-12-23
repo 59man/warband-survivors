@@ -7,6 +7,9 @@ var tree: SceneTree
 
 ## Stands in for UnitRenderer (only the ground height is under test).
 class StubRenderer extends Node3D:
+	var struck: Array[Dictionary] = []
+
+
 	func setup(_colours: Array[Color]) -> void:
 		pass
 

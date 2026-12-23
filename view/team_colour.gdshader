@@ -7,6 +7,12 @@ uniform vec3 side_color : source_color;
 // Brightness factor of one tint material (UnitRenderer.TINTS of them per side): the small per-man jitter of a regiment.
 uniform float tint = 1.0;
 
+void vertex() {
+	if (UV.y > 0.32 && UV.y < 0.5) { // a shooter's drawn side arm: only the MultiMesh shader shows it
+		VERTEX = vec3(0.0);
+	}
+}
+
 void fragment() {
 	ALBEDO = mix(COLOR.rgb, side_color, COLOR.a) * tint;
 	ROUGHNESS = 0.8;

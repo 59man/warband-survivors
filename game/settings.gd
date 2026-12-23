@@ -3,7 +3,7 @@ extends RefCounted
 ## Player settings kept between runs in user://settings.cfg (ConfigFile): section "game" (battle_size, tips,
 ## hover_names, seen_tips) and section "display" (window mode, resolution, monitor, frame limit, interface size,
 ## 3D sharpness, v-sync, battle size) and section "audio" (master, sfx and music volume 0..1, played on the Master / SFX /
-## Music AudioServer buses). The first start has no file: borderless fullscreen at the native size, interface size by the
+## Music AudioServer buses) and section "keys" (the keys the player changed). The first start has no file: borderless fullscreen at the native size, interface size by the
 ## screen height, nothing to set up (phase 9 UI Task 1). `apply` puts the display part on a window.
 
 const BASE_SIZE := Vector2i(1280, 800) # project.godot window/size; the interface is 100 % here
@@ -46,6 +46,7 @@ static var detail := 2 # index in DETAIL: grass, dust and blood
 static var master_vol := 1.0 # linear 0..1 on the Master bus
 static var sfx_vol := 1.0 # the SFX bus: clicks, battle effects, horns
 static var music_vol := 1.0 # the Music bus: the battle loop
+static var keys := { } # action -> physical keycode, only those the player changed (Controls.rebind)
 static var _applied := "" # the last values `apply` put on a window
 
 
@@ -67,6 +68,8 @@ static func reset_display() -> void:
 	master_vol = 1.0
 	sfx_vol = 1.0
 	music_vol = 1.0
+	keys = { }
+	Controls.apply_keys()
 
 
 ## The display fields as a Dictionary and back: the Options screen keeps the old ones while "Keep this resolution?" counts down.
@@ -123,6 +126,12 @@ static func load_settings(path := "") -> void:
 	master_vol = clampf(float(cf.get_value("audio", "master", master_vol)), 0.0, 1.0)
 	sfx_vol = clampf(float(cf.get_value("audio", "sfx", sfx_vol)), 0.0, 1.0)
 	music_vol = clampf(float(cf.get_value("audio", "music", music_vol)), 0.0, 1.0)
+	for rows: Array in Controls.bindable().values():
+		for r: Array in rows:
+			var k := int(cf.get_value("keys", r[0], KEY_NONE))
+			if Controls.can_bind(k as Key):
+				keys[r[0]] = k
+	Controls.apply_keys()
 
 
 static func save_settings(path := "") -> void:
@@ -149,6 +158,8 @@ static func save_settings(path := "") -> void:
 	cf.set_value("audio", "master", master_vol)
 	cf.set_value("audio", "sfx", sfx_vol)
 	cf.set_value("audio", "music", music_vol)
+	for a: StringName in keys:
+		cf.set_value("keys", a, keys[a])
 	if cf.save(path) != OK:
 		push_warning("could not save settings to " + path)
 

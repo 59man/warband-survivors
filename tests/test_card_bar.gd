@@ -348,3 +348,28 @@ func test_unclaimed_troops_have_a_picture_without_colour() -> void:
 	T.eq(card.portrait, UnitCard.portrait_of("spearman", true), "nobody's: the plain one")
 	T.ok(card.portrait != UnitCard.portrait_of("spearman"), "another picture")
 	card.free()
+
+
+## Owner 2026-12-23: the panel over a card says it with icons.
+func test_the_card_panel_is_icons() -> void:
+	var rows := CommandBar.panel_rows({ key = "recruit", men = 41, full = 60, morale = 0.4, state = 1, doing = "fight", edge = 1, marks = ["charge"], fx = { steadfast = 25 } })
+	var flat: Array = rows.map(func(r: Array) -> Array: return r.map(func(i: Array) -> Array: return [i[0], i[1]]))
+	T.eq(flat[0], [["shape_line", "41 / 60"], ["flame", "40% wavers"]], "men and morale")
+	T.eq(flat[1], [["sword", "fights"], ["up", "wins"], ["charge", "charges"]], "what it does")
+	T.eq(flat[2], [["helm", "Infantry"], ["up", "+65% on cavalry"], ["down", "weak to ranged"]], "its class")
+	T.eq(flat[3], [["war_cry", "Steadfast 25"], ["armour", "+2"], ["flame", "-50% lost"]], "the spell on it")
+	T.eq(rows[3][2][2], UnitCard.GOOD, "less morale lost is good")
+	T.ok(UnitStats.effect_icons("rot").all(func(e: Array) -> bool: return not e[2]), "a rot is bad throughout")
+	for k: String in GameData.UNITS:
+		for r: Array in CommandBar.panel_rows({ key = k, men = 1, full = 2 }):
+			for i: Array in r:
+				T.ok(i[0] == "" or i[0] in InkIcons.KINDS, "%s: the icon %s" % [k, i[0]])
+	T.eq(UnitStats.class_icons("colossus")[0][1], "Giant, counts as infantry", "a giant says it")
+	var plate := UnitCard.name_plate()
+	vp.add_child(plate)
+	UnitCard.write_plate(plate, "Levy: 41 of 60 men", rows)
+	T.eq(plate.get_child(0).get_child(2).get_child_count(), 4, "four rows")
+	T.ok(not plate.get_child(0).get_child(1).visible, "no words under the name")
+	UnitCard.write_plate(plate, "Levy: 41 of 60 men")
+	T.ok(plate.get_child(0).get_child(1).visible and not plate.get_child(0).get_child(2).visible, "words without rows")
+	plate.free()

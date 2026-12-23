@@ -44,3 +44,8 @@ What NOT to keep: the owner's examples of menus with too much text and clutter, 
 - `2026-12-20_quick_battle.png`: quick battle, eleven text slabs (presets, Build armies, "New seed (now 68071)", Back)
   and a long description box; the worst case named by the owner.
 - `2026-12-20_game_menu.png`: in-campaign Menu, three Save/Load slot rows plus an autosave line with date and time.
+- `2026-12-23_halberdiers_stand_while_giant_fights.png`, `2026-12-23_cavalry_charge_stays_in_ranks.png`: most of a regiment stands
+  idle in its ranks while a few men fight.
+- `2026-12-23_card_panel_words_to_icons.png`: the panel over a card, words only.
+- `2026-12-23_box_selects_part_of_a_regiment.png`: a selection box takes some men of a regiment.
+- `2026-12-23_small_round_woods.png`: small round woods on the battlefield.

@@ -322,7 +322,7 @@ func show_pointed(key: int, at: Vector2) -> void:
 	_pointed.visible = not info.is_empty()
 	if info.is_empty():
 		return
-	UnitCard.write_plate(_pointed, "%s: %d men" % [GameData.UNITS[info.troop].name, info.count])
+	UnitCard.write_plate(_pointed, "%s: %d men" % [GameData.UNITS[info.troop].name, info.count], [[["shape_line", "%d men" % info.count, UiTheme.INK]], CommandBar.class_row(info.troop)])
 	_place_pointed(at)
 
 
@@ -875,11 +875,11 @@ static func help_tables() -> Array[Dictionary]:
 		[
 			"Move the Captain (Captain mode)",
 			"%s · arrows · %s" % [wasd, UiTheme.pad_name(&"move_left")],
-			[&"move_left", &"move_right", &"move_up", &"move_down"], "boots", "Move the hero", ["W", "A", "S", "D"]],
+			[&"move_left", &"move_right", &"move_up", &"move_down"], "boots", "Move the hero", wasd.split(" ")],
 		[
 			"Move the camera (Command mode)",
 			"%s · arrows · mouse at the screen edge · %s" % [wasd, UiTheme.pad_name(&"move_left")],
-			[], "plain", "Move the camera", ["W", "A", "S", "D"]],
+			[], "plain", "Move the camera", wasd.split(" ")],
 		[
 			"Turn the camera",
 			"%s %s · middle-mouse drag · %s left-right"
@@ -920,16 +920,14 @@ static func help_tables() -> Array[Dictionary]:
 	]
 	var shapes: Array = []
 	var sh: Dictionary = GameData.SHAPES
-	var i := 0
 	var shape_note: String
 	for key: String in sh:
 		shapes.append(
 			[
 				sh[key].name,
-				OS.get_keycode_string(Controls.shape_keycode(i)) + " (keyboard only)",
-				[Controls.shape_action(key)], "shape_" + key, sh[key].name, [OS.get_keycode_string(Controls.shape_keycode(i))]]
+				k.call(Controls.shape_action(key)) + " (keyboard only)",
+				[Controls.shape_action(key)], "shape_" + key, sh[key].name, [k.call(Controls.shape_action(key))]]
 		)
-		i += 1
 	shape_note = "A band that holds stands in a shape; troops that do not hold are halted first. A unit whose type cannot take the shape\n"
 	shape_note += "stays in line, so a mixed selection changes only what can. Follow, Charge or Halt puts the band back in a line (a wedge\n"
 	shape_note += "keeps its shape in a Charge); a new Hold order (moving the band) keeps its shape. The plates above the cards set it too.\n"
@@ -1036,7 +1034,7 @@ static func _counters_help() -> String:
 		roundi(1.0 + (best_cav_charge - 1.0) * GameData.BATTLE_PACE),
 	]
 	o += "No bonus against spears hit from the front, a standing square or ring, or in forest or marsh. Pull back, then charge again.\n"
-	o += "Riders whose charge lands break into the block and throw its men back.\n"
+	o += "Riders whose charge lands throw men back, break ranks and spread over the whole foe regiment.\n"
 	o += "BEFORE THE BATTLE: it starts paused, the zone where you may stand is outlined. Select troops, then right click to place\n"
 	o += "them at the point or right drag a line to place them along it; the formation keys and plates work too (with nothing\n"
 	o += "selected they shape the whole army). Start begins the battle. Defending a town: a line that starts on a wall or tower\n"
@@ -1057,7 +1055,10 @@ static func _mages_help() -> String:
 	var stand: Array[String] = [] # one clause per class, from CLASSES: where its band stands when the army forms up
 	for c: String in GameData.CLASSES:
 		stand.append("%s %s" % [GameData.CLASSES[c].name, GameData.CLASSES[c].place])
-	o += _wrap("Places: bands stand by class (front, back, flank, rear), " + ", ".join(stand) + ". Hold Space over a band for its tier, kind, traits and spell.")
+	o += _wrap(
+		"Places: bands stand by class (front, back, flank, rear), " + ", ".join(stand)
+		+ ". Hold %s over a band for its tier, kind, traits and spell." % UiTheme.key_name(&"show_range")
+	)
 	var shooter := 0.0
 	var called: Array[String] = [] # the troops a summon calls
 	for k: String in GameData.UNITS:
@@ -1169,7 +1170,7 @@ static func _regiments_help() -> String:
 	t += "saved control group (Ctrl + number) shows its number as a badge on its card; press its number for the whole group.\n"
 	t += "Regiments that do not fit on the field yet wait in the last strip and march in from your back edge, one a second,\n"
 	t += "as men fall; in deployment drag a waiting card to change the order.\n"
-	t += "RANKS: a regiment marches in ranks and stops where it meets a foe regiment. Then the men with a foe within %d m of their\n" % roundi(GameData.MELEE_ENGAGE_R)
+	t += "RANKS: a regiment marches in ranks and stops where it meets a foe regiment. Then the men with a foe within %d m (a giant: %d m) of their\n" % [roundi(GameData.MELEE_ENGAGE_R), roundi(GameData.GIANT_ENGAGE_R)]
 	t += "place break ranks and fight man to man, the rest wait and come up as the front falls; when no foe is near they form up again.\n"
 	t += "A shield wall, square, ring or wedge keeps its ranks (only its front strikes, spears the second rank too).\n"
 	t += "A hit is front, flank or rear by the regiment's facing: the front is the way it faces, so take the foe on\n"
@@ -1177,7 +1178,7 @@ static func _regiments_help() -> String:
 	t += "CHARGE: a Charge orders the regiment in ranks at the nearest foe regiment. The first blow gets the charge bonus only after a\n"
 	t += "run of %d m and in proportion to the speed it hits at: a regiment that has to walk, or is stopped, strikes as if standing.\n" % roundi(GameData.CHARGE_RUN)
 	t += "A walking regiment moves at x%.1f of its speed; double right click runs there. Only spears, and a square or\n" % GameData.WALK_MULT
-	t += "ring that stands still, stop a charge from the front; riders break into any other block and throw its men back.\n"
+	t += "ring that stands still, stop a charge from the front; riders fall on the whole of any other regiment, out of ranks.\n"
 	t += "MORALE: a regiment that breaks runs, and every regiment of its side near it loses morale too (a rout spreads). It rallies\n"
 	t += "once if it still has half its men; breaking twice, or with under half its men, it is shattered and leaves the field.\n"
 	return t.strip_edges()
@@ -1202,7 +1203,7 @@ static func _field_help() -> String:
 	t += "fought; a man in a regiment's ranks is hit front, side or back by his regiment's facing (two regiments locked\n"
 	t += "face to face stay a front fight however their men mix). A man fighting a foe in reach keeps\n"
 	t += "fighting it: a new foe at his side or back is not met until that fight ends. Spears stop a charge from the front\n"
-	t += "only: a charge into their side or back gets the full bonus. A shooter with a foe within %d m drops the bow and fights him hand to hand (x%.1f damage,\n" % [
+	t += "only: a charge into their side or back gets the full bonus. A shooter with a foe within %d m draws a sword or an axe and fights hand to hand (x%.1f damage,\n" % [
 		roundi(shooter.min_reach),
 		shooter.melee_dmg / shooter.dmg,
 	]
@@ -1581,6 +1582,8 @@ func _open_options() -> void:
 		func() -> void:
 			_options = null
 			o.queue_free()
+			bar.write_tips() # the keys may be others now
+			show_help_page(_help_page)
 			_help.visible = true
 			_help_continue.grab_focus()
 	)

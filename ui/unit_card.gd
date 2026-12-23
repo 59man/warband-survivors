@@ -75,6 +75,7 @@ var small := false:
 		if v != small:
 			small = v
 			_layout()
+var panel_rows: Array = [] # the name panel as icons (write_plate) in place of the words of tooltip_text; empty: the words
 var _name_panel: PanelContainer
 var shift := false # Shift was down when the current click began
 var hover_light := true # the card brightens under the mouse; off for a card that does nothing on a click
@@ -164,16 +165,37 @@ static func name_plate() -> PanelContainer:
 	plate.add_child(v)
 	UiTheme.label(v, "", 22, UiTheme.INK).add_theme_font_override("font", UiTheme.font("bold"))
 	UiTheme.label(v, "", 18, UiTheme.INK_DIM)
+	var icons := VBoxContainer.new()
+	icons.name = "Icons"
+	icons.add_theme_constant_override("separation", 2)
+	v.add_child(icons)
 	return plate
 
 
-## Writes `text` on a name panel: what stands before the first ": " on top in bold, the rest under it.
-static func write_plate(plate: PanelContainer, text: String) -> void:
+## Writes `text` on a name panel: what stands before the first ": " on top in bold, the rest under it. With `rows` they take
+## the place of the rest (owner 2026-12-23): a line per row, a row is a list of [ink icon or "", words, colour].
+static func write_plate(plate: PanelContainer, text: String, rows: Array = []) -> void:
 	var parts := text.split(": ", true, 1)
 	var lines := plate.get_child(0)
 	lines.get_child(0).text = parts[0]
 	lines.get_child(1).text = parts[1] if parts.size() > 1 else ""
-	lines.get_child(1).visible = parts.size() > 1
+	lines.get_child(1).visible = parts.size() > 1 and rows.is_empty()
+	var icons: VBoxContainer = lines.get_child(2)
+	icons.visible = not rows.is_empty()
+	if icons.get_meta(&"rows", []) != rows: # rebuilt only when it says something new: a card writes it every frame
+		icons.set_meta(&"rows", rows.duplicate(true))
+		for c in icons.get_children():
+			icons.remove_child(c)
+			c.queue_free()
+		for row: Array in rows:
+			var line := HBoxContainer.new()
+			line.add_theme_constant_override("separation", 5)
+			icons.add_child(line)
+			for item: Array in row:
+				if item[0] != "":
+					line.add_child(Ink.Symbol.new(item[0], item[2], 24.0))
+				if item[1] != "":
+					UiTheme.label(line, item[1] + "  ", 18, item[2])
 	plate.reset_size()
 
 
@@ -187,7 +209,7 @@ func _hide_name() -> void:
 func _process(_dt: float) -> void:
 	if _name_panel == null:
 		return
-	write_plate(_name_panel, tooltip_text)
+	write_plate(_name_panel, tooltip_text, panel_rows)
 	var at := get_global_rect()
 	var up := at.position.y - _name_panel.size.y - 6.0
 	_name_panel.position = Vector2(

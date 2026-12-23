@@ -68,6 +68,7 @@ const UNITS := {
 		radius = 0.6,
 	},
 	"castellan": {
+		blow = "club",
 		name = "Castellan",
 		icon = "town",
 		faction = "humans",
@@ -101,6 +102,7 @@ const UNITS := {
 		radius = 0.7,
 	},
 	"pale_herald": {
+		blow = "club",
 		name = "Pale Herald",
 		icon = "lantern",
 		faction = "dead",
@@ -119,6 +121,7 @@ const UNITS := {
 		radius = 0.65,
 	},
 	"grave_warden": {
+		blow = "axe",
 		name = "Grave Warden",
 		icon = "sword",
 		faction = "dead",
@@ -137,6 +140,7 @@ const UNITS := {
 		radius = 0.68,
 	},
 	"bone_reeve": {
+		blow = "club",
 		name = "Bone Reeve",
 		icon = "bone",
 		faction = "dead",
@@ -155,6 +159,7 @@ const UNITS := {
 		radius = 0.65,
 	},
 	"brood_chief": {
+		blow = "axe",
 		name = "Brood Chief",
 		rig = "rider", # a centaur model: mount legs, no human legs
 		icon = "boar_chief",
@@ -171,6 +176,7 @@ const UNITS := {
 		radius = 0.7,
 	},
 	"stone_seer": {
+		blow = "club",
 		name = "Stone Seer",
 		icon = "giant_seer",
 		faction = "beasts",
@@ -186,6 +192,7 @@ const UNITS := {
 		radius = 0.7,
 	},
 	"howl_mother": {
+		blow = "axe",
 		name = "Howl Mother",
 		icon = "horn_mother",
 		faction = "beasts",
@@ -201,6 +208,7 @@ const UNITS := {
 		radius = 0.65,
 	},
 	"sky_reader": {
+		blow = "club",
 		name = "Sky Reader",
 		icon = "storm",
 		faction = "beasts",
@@ -216,6 +224,7 @@ const UNITS := {
 		radius = 0.65,
 	},
 	"ash_prophet": {
+		blow = "club",
 		name = "Ash Prophet",
 		icon = "staff_prophet",
 		faction = "cult",
@@ -231,6 +240,7 @@ const UNITS := {
 		radius = 0.65,
 	},
 	"pyre_marshal": {
+		blow = "axe",
 		name = "Pyre Marshal",
 		icon = "cowl_marshal",
 		faction = "cult",
@@ -246,6 +256,7 @@ const UNITS := {
 		radius = 0.65,
 	},
 	"veil_mother": {
+		blow = "club",
 		name = "Veil Mother",
 		icon = "cowl_mother",
 		faction = "cult",
@@ -261,6 +272,7 @@ const UNITS := {
 		radius = 0.65,
 	},
 	"chain_warden": {
+		blow = "club",
 		name = "Chain Warden",
 		icon = "cowl_chain",
 		faction = "cult",
@@ -276,6 +288,7 @@ const UNITS := {
 		radius = 0.67,
 	},
 	"recruit": {
+		blow = "axe",
 		name = "Levy",
 		icon = "helm_cap",
 		faction = "humans",
@@ -318,6 +331,8 @@ const UNITS := {
 		next = ["halberdier"],
 	},
 	"hunter": {
+		blow = "axe",
+		side_arm = true,
 		name = "Hunter",
 		missile = "arrow",
 		icon = "bow_short",
@@ -343,6 +358,7 @@ const UNITS := {
 		morale = 35.0,
 	},
 	"archer": {
+		side_arm = true,
 		name = "Archer",
 		missile = "arrow",
 		icon = "bow_quiver",
@@ -448,6 +464,8 @@ const UNITS := {
 		morale = 75.0,
 	},
 	"crossbowman": {
+		blow = "axe",
+		side_arm = true,
 		name = "Crossbowman",
 		missile = "bolt",
 		icon = "bow_cross",
@@ -471,6 +489,7 @@ const UNITS := {
 		morale = 50.0,
 	},
 	"longbowman": {
+		side_arm = true,
 		name = "Longbowman",
 		missile = "arrow",
 		icon = "bow_long",
@@ -533,6 +552,7 @@ const UNITS := {
 		morale = 80.0,
 	},
 	"swarm": {
+		blow = "claw",
 		name = "Ghoul",
 		icon = "skull_ghoul",
 		faction = "dead",
@@ -585,6 +605,7 @@ const UNITS := {
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
 	"shooter": {
+		blow = "club",
 		name = "Hexer",
 		missile = "bolt",
 		icon = "ribbow_hex",
@@ -638,6 +659,7 @@ const UNITS := {
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
 	"gravebow": {
+		side_arm = true,
 		name = "Gravebow",
 		missile = "arrow",
 		icon = "ribbow_tall",
@@ -742,6 +764,8 @@ const UNITS := {
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
 	"bone_crossbow": { # the rng line's flat-shooting choice: a bone crossbow (no tier above it)
+		blow = "axe",
+		side_arm = true,
 		name = "Bone Crossbow",
 		missile = "bolt",
 		icon = "ribbow_cross",
@@ -769,6 +793,7 @@ const UNITS := {
 		breaks = "crumble", # the Dead do not run (MORALE.crumble_rate)
 	},
 	"wight_archer": { # the rng line's tier 3: a tall bone bow and a quiver of grave-feathered arrows
+		side_arm = true,
 		name = "Wight Archer",
 		missile = "arrow",
 		icon = "ribbow_wight",
@@ -1012,6 +1037,7 @@ const UNITS := {
 		batch = 1,
 	},
 	"gravedigger": {
+		blow = "club",
 		name = "Gravedigger",
 		icon = "spade_grave",
 		faction = "dead",
@@ -1038,6 +1064,7 @@ const UNITS := {
 	# The Beasts (The Briarhorn Kin, phase 7 Ruling 1b): no mages, a horde with its own camp and one siege engine (the rock
 	# thrower, phase 8 Part 3). Their `recruit` buildings are the camp's own (pens, run, stone_pit).
 	"brute": {
+		blow = "club",
 		name = "Tusk Brute",
 		icon = "boar_plain",
 		faction = "beasts",
@@ -1059,6 +1086,7 @@ const UNITS := {
 		morale = 35.0,
 	},
 	"gorehorn": {
+		blow = "axe",
 		name = "Gorehorn",
 		icon = "boar_horned",
 		faction = "beasts",
@@ -1152,6 +1180,8 @@ const UNITS := {
 		batch = 1,
 	},
 	"centaur": {
+		blow = "axe",
+		side_arm = true,
 		name = "Centaur Skirmisher",
 		missile = "javelin",
 		icon = "centaur_javelin",
@@ -1200,6 +1230,8 @@ const UNITS := {
 		next = ["stampede_lord"],
 	},
 	"centaur_bow": {
+		blow = "axe",
+		side_arm = true,
 		name = "Centaur Bowman",
 		missile = "arrow",
 		icon = "centaur_bow",
@@ -1222,6 +1254,7 @@ const UNITS := {
 		morale = 45.0,
 	},
 	"stampede_lord": {
+		blow = "club",
 		name = "Stampede Lord",
 		icon = "centaur_banner",
 		faction = "beasts",
@@ -1263,6 +1296,7 @@ const UNITS := {
 		morale = 30.0,
 	},
 	"horn_caller": {
+		blow = "club",
 		name = "Horn-Caller",
 		icon = "horn_blast",
 		faction = "beasts",
@@ -1288,6 +1322,7 @@ const UNITS := {
 	# until phase 8 (FACTIONS.cult campaign = false); their `recruit` buildings are stand-ins until phase 8 gives them their own.
 	# martyr = a Zealot-line troop: an Ember Mother's heal takes its share from the nearest one (SPELLS.ember_mend sacrifice).
 	"zealot": {
+		blow = "axe",
 		name = "Zealot",
 		icon = "cowl_torch",
 		faction = "cult",
@@ -1310,6 +1345,7 @@ const UNITS := {
 		morale = 80.0,
 	},
 	"flagellant": {
+		blow = "club",
 		name = "Flagellant",
 		icon = "cowl_scourge",
 		faction = "cult",
@@ -1351,6 +1387,7 @@ const UNITS := {
 		morale = 75.0,
 	},
 	"pyre_warden": {
+		blow = "club",
 		name = "Pyre Warden",
 		icon = "cowl_pyre",
 		faction = "cult",
@@ -1373,6 +1410,8 @@ const UNITS := {
 		morale = 100.0,
 	},
 	"slinger": {
+		blow = "axe",
+		side_arm = true,
 		name = "Ash Slinger",
 		missile = "sling_stone",
 		icon = "cowl_sling",
@@ -1398,6 +1437,8 @@ const UNITS := {
 		morale = 40.0,
 	},
 	"penitent_xbow": {
+		blow = "axe",
+		side_arm = true,
 		name = "Penitent Crossbow",
 		missile = "bolt",
 		icon = "cowl_cross",
@@ -1531,6 +1572,7 @@ const UNITS := {
 	# Summoned (SPELLS kind "summon"): never hired, never in an army, never a loss; they crumble, never rout, and vanish when
 	# only summoned troops (and engines) of their side are left (BattleSim._vanish_summons).
 	"ash_fiend": {
+		blow = "claw",
 		name = "Ash Fiend",
 		icon = "imp_ash",
 		faction = "cult",
@@ -1866,13 +1908,13 @@ const RANGED_REACH := 5.0
 ## as a share of the shot's length up to arc_max metres, length and radius of the model in metres, colour, stick = seconds a landed
 ## one stays in the ground (0 = vanishes), scatter = metres round the target a landing spreads (view only, the sim has no misses).
 const MISSILES := {
-	arrow = { clip = "shoot", speed = 70.0, arc = 0.12, arc_max = 8.0, length = 1.2, radius = 0.022, colour = Color("#8a6a42"), vanes = Color("#efe9da"), stick = 6.0, scatter = 1.2 },
-	bolt = { clip = "shoot", speed = 85.0, arc = 0.06, arc_max = 4.0, length = 0.75, radius = 0.028, colour = Color("#7a5c3a"), vanes = Color("#c9b98f"), stick = 6.0, scatter = 0.8 },
-	javelin = { clip = "throw", speed = 45.0, arc = 0.15, arc_max = 6.0, length = 1.8, radius = 0.03, colour = Color("#a5824f"), stick = 8.0, scatter = 1.0 },
-	sling_stone = { clip = "throw", speed = 60.0, arc = 0.1, arc_max = 6.0, length = 0.18, radius = 0.07, colour = Color("#9a958a"), stick = 0.0, scatter = 1.0 },
-	stone = { speed = 35.0, arc = 0.35, arc_max = 25.0, length = 0.9, radius = 0.45, colour = Color("#7f7a70"), stick = 0.0, scatter = 0.0 },
-	rock = { speed = 30.0, arc = 0.4, arc_max = 30.0, length = 1.4, radius = 0.7, colour = Color("#6e6558"), stick = 0.0, scatter = 0.0 },
-	bone_load = { speed = 33.0, arc = 0.35, arc_max = 25.0, length = 1.0, radius = 0.4, colour = Color("#d9d3bf"), stick = 0.0, scatter = 0.0 },
+	arrow = { loose = "bow", lands = "arrow_hit", clip = "shoot", speed = 70.0, arc = 0.12, arc_max = 8.0, length = 1.2, radius = 0.022, colour = Color("#8a6a42"), vanes = Color("#efe9da"), stick = 6.0, scatter = 1.2 },
+	bolt = { loose = "crossbow", lands = "arrow_hit", clip = "shoot", speed = 85.0, arc = 0.06, arc_max = 4.0, length = 0.75, radius = 0.028, colour = Color("#7a5c3a"), vanes = Color("#c9b98f"), stick = 6.0, scatter = 0.8 },
+	javelin = { loose = "throw", lands = "arrow_hit", clip = "throw", speed = 45.0, arc = 0.15, arc_max = 6.0, length = 1.8, radius = 0.03, colour = Color("#a5824f"), stick = 8.0, scatter = 1.0 },
+	sling_stone = { loose = "throw", lands = "shield", clip = "throw", speed = 60.0, arc = 0.1, arc_max = 6.0, length = 0.18, radius = 0.07, colour = Color("#9a958a"), stick = 0.0, scatter = 1.0 },
+	stone = { loose = "catapult", lands = "boulder", speed = 35.0, arc = 0.35, arc_max = 25.0, length = 0.9, radius = 0.45, colour = Color("#7f7a70"), stick = 0.0, scatter = 0.0 },
+	rock = { loose = "throw", lands = "boulder", speed = 30.0, arc = 0.4, arc_max = 30.0, length = 1.4, radius = 0.7, colour = Color("#6e6558"), stick = 0.0, scatter = 0.0 },
+	bone_load = { loose = "catapult", lands = "boulder", speed = 33.0, arc = 0.35, arc_max = 25.0, length = 1.0, radius = 0.4, colour = Color("#d9d3bf"), stick = 0.0, scatter = 0.0 },
 }
 ## Animation clips (phase 10 Part 2, view/unit_renderer.gd and view/team_colour_mm.gdshader): a model's vertices carry a part
 ## id (PARTS, tagged by tools/blender/units.py) and the vertex shader swings each part round its joint. Per clip: id (1 up,
@@ -1886,6 +1928,7 @@ const MISSILES := {
 ## bend]: degrees forward, degrees across the body (from the right; the right arm winds up with a negative one), metres
 ## forward, degrees the knee folds. The body's is [u, lean, twist, bow, rise]: the whole model about its feet, then what is
 ## above the hips turned (right shoulder forward) and bent forward, degrees, and metres up. Trailing zeros may be left out.
+## `land` = where along the clip a blow strikes home (its sound is timed to it, UnitRenderer.struck).
 ## `alts` = other clips for the same blow, a man goes round them; `hold` = the end pose stays (a fall); `rest` = only while standing.
 const PARTS := {
 	body = 0, leg_l = 1, leg_r = 2, arm_l = 3, arm_r = 4, mount_fl = 5, mount_fr = 6, mount_bl = 7, mount_br = 8,
@@ -1921,7 +1964,7 @@ const ANIM := {
 	# its weapon forward (the shoulder stays), so a spear thrust really pushes the point out; a chop raises the arm high and brings it
 	# down again, the body leans into it.
 	strike = { # over the head and down, a step into it
-		id = 4, rig = "man", length = 0.55, loop = false, then = "guard", alts = ["strike_2", "strike_3"], swings = {},
+		id = 4, rig = "man", length = 0.55, land = 0.48, loop = false, then = "guard", alts = ["strike_2", "strike_3"], swings = {},
 		keys = {
 			arm_r = [[0.26, 125, -20, -0.05], [0.48, -35, 18, 0.2], [0.65, -28, 14, 0.12]], arm_l = [[0.26, 30, 0, 0.1], [0.48, -30, 0, -0.1]],
 			body = [[0.26, -4, -22, -10, 0.03], [0.48, 5, 26, 24, -0.06], [0.65, 4, 20, 18, -0.05]],
@@ -1929,7 +1972,7 @@ const ANIM := {
 		},
 	},
 	strike_2 = { # a wide cut from the right
-		id = 31, rig = "man", length = 0.55, loop = false, then = "guard", swings = {},
+		id = 31, rig = "man", length = 0.55, land = 0.5, loop = false, then = "guard", swings = {},
 		keys = {
 			arm_r = [[0.26, 55, -75, -0.05], [0.5, 40, 80, 0.15], [0.66, 30, 70, 0.1]], arm_l = [[0.26, 20, 0, 0.15], [0.5, -25, 0, -0.1]],
 			body = [[0.26, -2, -38, 0, 0.0], [0.5, 4, 42, 14, -0.06], [0.66, 3, 34, 12, -0.05]],
@@ -1937,7 +1980,7 @@ const ANIM := {
 		},
 	},
 	strike_3 = { # back again from the left, rising
-		id = 32, rig = "man", length = 0.5, loop = false, then = "guard", swings = {},
+		id = 32, rig = "man", length = 0.5, land = 0.52, loop = false, then = "guard", swings = {},
 		keys = {
 			arm_r = [[0.28, 10, 70, 0.05], [0.52, 85, -55, 0.15], [0.68, 70, -45, 0.1]], arm_l = [[0.28, 25, 0, 0.1], [0.52, 10]],
 			body = [[0.28, 2, 34, 16, -0.07], [0.52, 2, -30, -4, 0.02]],
@@ -1989,7 +2032,7 @@ const ANIM := {
 		},
 	},
 	thrust = { # drawn back, then driven home with the whole body
-		id = 5, rig = "man", length = 0.55, loop = false, then = "guard", alts = ["thrust_2"], swings = {},
+		id = 5, rig = "man", length = 0.55, land = 0.44, loop = false, then = "guard", alts = ["thrust_2"], swings = {},
 		keys = {
 			arm_r = [[0.24, -48, -6, -0.1], [0.44, -44, 4, 0.95], [0.6, -44, 4, 0.85]], arm_l = [[0.24, 0, 0, -0.1], [0.44, 14, 0, 0.3], [0.6, 12, 0, 0.26]],
 			body = [[0.24, -4, -26, -6, 0.0], [0.44, 7, 24, 16, -0.09], [0.6, 6, 20, 14, -0.08]],
@@ -1997,7 +2040,7 @@ const ANIM := {
 		},
 	},
 	thrust_2 = { # from above, down over the shield
-		id = 39, rig = "man", length = 0.55, loop = false, then = "guard", swings = {},
+		id = 39, rig = "man", length = 0.55, land = 0.46, loop = false, then = "guard", swings = {},
 		keys = {
 			arm_r = [[0.26, -20, -10, -0.2], [0.46, -62, 6, 0.95], [0.62, -58, 6, 0.85]], arm_l = [[0.26, 30, 0, 0.1], [0.46, 5, 0, 0.1]],
 			body = [[0.26, -5, -20, -12, 0.03], [0.46, 6, 22, 24, -0.05], [0.62, 5, 18, 20, -0.05]],
@@ -2028,6 +2071,10 @@ const ANIM := {
 			arm_l = [[0.2, -25, 20, -0.1], [0.42, 150, -25, 0.1], [0.72, 140, -30, 0.1]], arm_r = [[0.2, -15, 15, -0.1], [0.42, 70, -20, 0.15], [0.72, 62, -20, 0.12]],
 			body = [[0.2, 3, 10, 24, -0.08], [0.42, -5, 0, -14, 0.05], [0.72, -4, 0, -12, 0.05]],
 		},
+	},
+	switch = { # hand to the belt and up again: a shooter changes his bow for his side arm, or back (UnitRenderer._arm)
+		id = 48, rig = "man", length = 0.5, loop = false, swings = {},
+		keys = { arm_r = [[0.5, -35, 45, 0.0]], arm_l = [[0.5, -30, 0, -0.1]], body = [[0.5, 0, 24, 16, -0.04]] },
 	},
 	flinch = { # knocked back on the heels
 		id = 9, rig = "man", length = 0.4, loop = false, alts = ["flinch_2"], swings = {},
@@ -2077,15 +2124,19 @@ const ANIM := {
 			body = [[0.0, 7, 0, 14], [0.25, -2, 0, 20], [0.5, 1, 0, 24], [0.75, 11, 0, 18], [1.0, 7, 0, 14]],
 		},
 	},
+	rider_switch = { # hand to the belt and up again: a shooter changes his bow for his side arm, or back (UnitRenderer._arm)
+		id = 49, rig = "rider", length = 0.5, loop = false, swings = {},
+		keys = { arm_r = [[0.5, -35, 45, 0.0]], arm_l = [[0.5, -30, 0, -0.1]], body = [[0.5, 0, 24, 16]] },
+	},
 	rider_strike = { # down from the saddle on the right
-		id = 15, rig = "rider", length = 0.55, loop = false, alts = ["rider_strike_2"], swings = {},
+		id = 15, rig = "rider", length = 0.55, land = 0.48, loop = false, alts = ["rider_strike_2"], swings = {},
 		keys = {
 			arm_r = [[0.26, 130, -25, -0.05], [0.48, -45, -10, 0.15], [0.64, -40, -10, 0.1]], arm_l = [[0.26, 15]], neck = [[0.26, -8], [0.48, 10]],
 			body = [[0.26, -2, -26, -12, 0.03], [0.48, 3, 24, 34, -0.03], [0.64, 2, 18, 28, -0.03]], mount_fl = [[0.48, 14, 0, 0, 24]], mount_br = [[0.48, 8, 0, 0, 14]],
 		},
 	},
 	rider_strike_2 = { # a wide backhand
-		id = 40, rig = "rider", length = 0.55, loop = false, swings = {},
+		id = 40, rig = "rider", length = 0.55, land = 0.5, loop = false, swings = {},
 		keys = {
 			arm_r = [[0.26, 30, 75, 0.0], [0.5, 25, -85, 0.1], [0.66, 20, -70, 0.05]], arm_l = [[0.26, 15]], neck = [[0.3, 8], [0.5, -6]],
 			body = [[0.26, 0, 38, 20], [0.5, 0, -42, 14], [0.66, 0, -34, 10]], mount_fr = [[0.4, 14, 0, 0, 24]],
@@ -2107,14 +2158,14 @@ const ANIM := {
 		},
 	},
 	rider_thrust = { # the lance driven home, the rider behind it
-		id = 16, rig = "rider", length = 0.55, loop = false, alts = ["rider_thrust_2"], swings = {},
+		id = 16, rig = "rider", length = 0.55, land = 0.44, loop = false, alts = ["rider_thrust_2"], swings = {},
 		keys = {
 			arm_r = [[0.24, -10, -5, -0.3], [0.44, 24, 3, 0.7], [0.6, 20, 3, 0.6]], arm_l = [[0.44, 14, 0, 0.2]], neck = [[0.24, -6], [0.44, 10]],
 			body = [[0.24, -2, -20, -8], [0.44, 3, 20, 28, -0.02], [0.6, 2, 16, 22]], mount_fl = [[0.44, 16, 0, 0, 24]], mount_br = [[0.44, 8, 0, 0, 14]],
 		},
 	},
 	rider_thrust_2 = { # down at a man on foot
-		id = 43, rig = "rider", length = 0.6, loop = false, swings = {},
+		id = 43, rig = "rider", length = 0.6, land = 0.48, loop = false, swings = {},
 		keys = {
 			arm_r = [[0.28, 32, -12, -0.2], [0.48, -20, -6, 0.5], [0.64, -18, -6, 0.42]], arm_l = [[0.28, 20]], neck = [[0.3, -8], [0.48, 6]],
 			body = [[0.28, -3, -24, -14], [0.48, 2, 20, 38], [0.64, 2, 16, 32]], mount_fr = [[0.4, 18, 0, 0, 30]],
@@ -2140,7 +2191,7 @@ const ANIM := {
 		keys = { arm_l = [[0.25, 35, -20]], arm_r = [[0.25, 25, -30]], neck = [[0.25, -14]], body = [[0.25, -5, -26, -26], [0.5, -3, -14, -12]], mount_fl = [[0.3, 16, 0, 0, 40]] },
 	},
 	beast_strike = { # up on the haunches, down with teeth and hooves
-		id = 20, rig = "beast", length = 0.6, loop = false, swings = {},
+		id = 20, rig = "beast", length = 0.6, land = 0.5, loop = false, swings = {},
 		keys = {
 			body = [[0.28, -16, 0, 0, 0.08], [0.5, 9, 0, 0, -0.04]], neck = [[0.28, -22], [0.5, 26], [0.65, 18]],
 			mount_fl = [[0.28, 48, 0, 0, 70], [0.5, 20]], mount_fr = [[0.28, 36, 0, 0, 80], [0.5, 34]], mount_bl = [[0.28, 14]], mount_br = [[0.28, 10]],
@@ -2168,14 +2219,14 @@ const ANIM := {
 		keys = { leg_l = [[0.6], [0.88, 0, 0, 0, 42]], leg_r = [[0.1], [0.38, 0, 0, 0, 42], [0.55]], body = [[0.25, 0, -13, 4], [0.75, 0, 13, 4]] },
 	},
 	giant_strike = { # both arms up, then the ground shakes
-		id = 24, rig = "giant", length = 1.0, loop = false, alts = ["giant_strike_2"], swings = {},
+		id = 24, rig = "giant", length = 1.0, land = 0.5, loop = false, alts = ["giant_strike_2"], swings = {},
 		keys = {
 			arm_l = [[0.32, 140, 0, -0.1], [0.5, -20, 0, 0.3], [0.68, -16, 0, 0.25]], arm_r = [[0.32, 145, 0, -0.1], [0.5, -30, 5, 0.3], [0.68, -26, 5, 0.25]],
 			body = [[0.32, -6, -12, -14, 0.1], [0.5, 6, 12, 38, -0.2], [0.68, 5, 8, 34, -0.18]], leg_l = [[0.32, 20, 0, 0, 30], [0.5, 26, 0, 0, 24]], leg_r = [[0.5, -18, 0, 0, 20]],
 		},
 	},
 	giant_strike_2 = { # a sweep that clears the front
-		id = 45, rig = "giant", length = 1.0, loop = false, swings = {},
+		id = 45, rig = "giant", length = 1.0, land = 0.56, loop = false, swings = {},
 		keys = {
 			arm_r = [[0.32, 45, -80, 0.0], [0.56, 30, 80, 0.3], [0.72, 24, 70, 0.2]], arm_l = [[0.32, 30, 0, 0.2], [0.56, -30]],
 			body = [[0.32, -2, -44, 6, -0.06], [0.56, 4, 48, 26, -0.15], [0.72, 3, 40, 20, -0.12]], leg_l = [[0.56, 20, 0, 0, 24]], leg_r = [[0.32, -10, 0, 0, 26], [0.56, -18, 0, 0, 14]],
@@ -2559,7 +2610,10 @@ const FLANK_FILES := 3 # flank units stand this many files deep before starting 
 const FORMATION_TURN := 0.8 # share of the way the follow formation turns to the threat per 0.2 s
 const SLOT_TOLERANCE := 0.3 # a unit this close to its slot is there
 const SHOOTER_MELEE_REACH := 1.5 # m: a shooter who fights a foe inside his min_reach steps up to him this near (BattleSim._close_foe)
-const MELEE_ENGAGE_R := 3.5 # m: a melee man of a line or loose regiment leaves his slot to fight a foe this near it (Total War style, owner 2026-12-22)
+const MELEE_ENGAGE_R := 6.0 # m: a melee man of a line or loose regiment leaves his slot to fight a foe this near it (Total War style). 3.5 until the owner's note of 2026-12-23: 58 to 86 % of a regiment fought, now over 90 %; at 9 the blocks walk through each other
+const GIANT_ENGAGE_R := 9.0 # the same for a giant (radius GIANT_R or more): one body has a short front, so the far files need a longer way round it (40 Halberdiers: 15 % struck, now most)
+const GIANT_R := 1.0
+const CAV_BURST_R := 40.0 # m: once a cavalry charge has landed, its riders leave their ranks for any man of the struck regiment this near
 const HOLD_ENGAGE := 8.0 # in formation a unit fights enemies within max(reach, this) of its slot
 const HOLD_MARGIN := 9.0 # a hold point is kept this far inside the arena edge (half a full rank)
 ## Timed effects (phase 7 Ruling 11). A unit carries its live effects, one entry per kind; applying one again refreshes its time, different kinds multiply (armour adds).
@@ -3544,6 +3598,20 @@ static func rig_of(key: String) -> String:
 	if d.get("engine", false):
 		return "engine"
 	return "rider" if d.get("cls", "") == "cav" else "man"
+
+
+## What a melee blow of `key` sounds like (a pool of BattleAudio.CLIPS): its `blow`, else by its rig and clip. `side_arm` in a
+## block: the model carries a short weapon a shooter takes in his fist when a foe reaches him (tools/blender/units.py gear).
+static func blow_of(key: String) -> String:
+	var d: Dictionary = UNITS[key]
+	if d.has("blow"):
+		return d.blow
+	var by_rig: String = { beast = "claw", giant = "smash" }.get(rig_of(key), "")
+	if by_rig != "":
+		return by_rig
+	if d.cls == "mage":
+		return "club"
+	return "spear" if attack_clip_of(key) == "thrust" else "sword"
 
 
 ## The ANIM clip a troop plays when it hits (a name without its rig: `clip_for` completes it): its block's `attack_clip`, else

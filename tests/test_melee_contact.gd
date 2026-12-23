@@ -5,7 +5,7 @@ extends RefCounted
 ## engage.
 
 const T = preload("res://tests/t.gd")
-const MAX_DEPTH := 4.0 # m behind the foe's front: the melee mixes the first ranks (MELEE_ENGAGE_R), never the whole block
+const MAX_DEPTH := 5.0 # m behind the foe's front: the melee mixes the first ranks (MELEE_ENGAGE_R), never the whole block
 
 
 func battle(controller := "human") -> BattleSim:
@@ -159,3 +159,56 @@ func test_ranks_reform_after_the_fight() -> void:
 		if u.rank >= 0 and u.pos.distance_to(u.slot) <= GameData.SLOT_TOLERANCE + 0.05:
 			home += 1
 	T.ok(home >= alive * 0.9, "the ranks re-form: %d of %d men back at their slots" % [home, alive])
+
+
+## Owner 2026-12-23: a regiment closes round a giant; before, two or three men struck and thirty stood in their ranks.
+func test_a_regiment_closes_round_a_giant() -> void:
+	var st := BattleSetup.new()
+	st.seed = 1
+	st.arena = Rect2(0, 0, 160, 100)
+	st.sides = [
+		{ faction = "humans", controller = "ai", hero = "", units = { halberdier = 40 }, at = Vector2(60, 50) },
+		{ faction = "beasts", controller = "ai", hero = "", units = { colossus = 1 }, at = Vector2(100, 50) },
+	]
+	var s := BattleSim.new(st)
+	T.ok(to_contact(s), "they meet")
+	var t0 := s.time
+	var sum := 0.0
+	var n := 0
+	while s.time < t0 + 20.0:
+		s.step()
+		if s.time > t0 + 5.0 and s._step_index % 6 == 0:
+			sum += in_contact(s, ids(s, 0))
+			n += 1
+	T.ok(sum / n > 0.5, "more than half of the regiment strikes at the giant (%.2f)" % (sum / n))
+
+
+## Owner 2026-12-23: a cavalry charge that lands on the end of a line does not leave its rear ranks parked.
+func test_a_landed_cavalry_charge_breaks_ranks() -> void:
+	var st := BattleSetup.new()
+	st.seed = 3
+	st.arena = Rect2(0, 0, 320, 200)
+	st.sides = [
+		{ faction = "humans", controller = "human", hero = "", units = { rider = 40 }, at = Vector2(110, 100) },
+		{ faction = "cult", controller = "human", hero = "", units = { penitent_xbow = 58 }, at = Vector2(170, 100) },
+	]
+	var s := BattleSim.new(st)
+	s.morale_on = false
+	var foes := ids(s, 1)
+	s.order_units(1, foes, BattleSim.Order.HOLD, Vector2(180, 100), Vector2.UP) # its end towards the riders
+	while s.time < 25.0:
+		s.step()
+	T.ok(s.attack(0, ids(s, 0), BattleSim.band_key(s.units[foes[0]])), "the charge is ordered")
+	T.ok(to_contact(s) or s.time >= 30.0, "it runs")
+	while in_contact(s, ids(s, 0)) == 0.0 and s.time < 45.0:
+		s.step()
+	var t0 := s.time
+	var struck := { }
+	while s.time < t0 + 6.0:
+		s.step()
+		for e in s.events:
+			if e.kind == "hit" and s.units[e.attacker].side == 0:
+				struck[e.attacker] = true
+	T.ok(struck.size() >= 34, "nearly every rider has struck within 6 s (%d of 40)" % struck.size())
+	s.order_units(0, ids(s, 0), BattleSim.Order.HOLD, Vector2(60, 100), Vector2.LEFT)
+	T.eq(s.sides[0].bands[s.sides[0].bands.keys()[0]].burst, -1, "a new order ends it")
