@@ -132,3 +132,7 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   banner falls, ash and crows; then the sentence and what was reached (turns, towns, battles won). The end of a battle short, about 3 seconds: the winners cheer on
   the field, a banner with VICTORY or DEFEAT unrolls, then the losses; a click skips it. Look at references first. To ask: one scene for all
   factions with their own banner and soldiers, or a scene of its own for each faction.
+  **Music too** (second message: no defeat and probably no victory music in the campaign). True for both: at the end of a campaign (`"over"` in
+  `game/campaign_scene.gd`) nothing changes the music, the map's music simply plays on; only the end of a battle has a short sound for each
+  (`BattleAudio.victory` / `defeat`). Recommendation: one victory and one defeat track, made with `tools/make_music.sh`, starting with the scene; the
+  spectrogram checked before they go in, and the owner listens to them.
