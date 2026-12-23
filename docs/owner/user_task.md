@@ -27,8 +27,8 @@ Run `tools/play.sh` on `main` (it imports first). All eleven notes are built; th
   listened to them in a battle yet. Say which sound wrong, too loud or too many.
 - **Fields:** a few large woods, marshes and ridges with uneven edges instead of small round ones.
 - **Selecting:** a box over a part of a regiment takes all of it. The panel over a card has icons and says what a troop counts as.
-- **Alt + right click** keeps the formation. It worked on a hidden test screen; your desktop may still take Alt + click to move the
-  window, so please try it.
+- **Alt + right click** keeps the formation. Your desktop took Alt + click to move windows; since 2026-12-23 it uses the
+  Super (Windows) key for that, so Alt is free for games. Please try it.
 - **Options, Controls:** click a key, press the new one. A key that is taken swaps with the other action.
 - **Campaign map:** real ground for hills, woods and marshes, soft edges, thin roads, thicker woods.
 
