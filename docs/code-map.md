@@ -102,8 +102,10 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   material's (`side_color`), one MultiMesh per look and side. Clips are sampled poses (`GameData.ANIM`: `keys` per part and
   for the body, `alts` other versions, `then`, `hold`, `rest`); blows, blocks, flinches and deaths have several, the last
   clip fades out over `FADE_TIME`, and a man who strikes on the move keeps his legs in the gait. Film strips:
-  `tests/render_clip_strip.gd`. Loose parts of a model: `tools/blender/check_parts.py`. `GameData.rig_of` (man, rider, beast, giant, engine, none; a block's `rig`), `attack_clip_of` (a block's
-  `attack_clip`, else from its missile, spell or `brace`), `GAITS`, `clip_for`; `UnitRenderer.clip_of(slot)`. Units always
+  `tests/render_clip_strip.gd`; all clips moving, on a page for the editor: `tools/anim_page.sh`. A clip adds to the pose the model
+  is built in: mounts are modelled standing, men and giants with the left foot 8 degrees forward, which their gaits take out
+  again. What a horse wears on its head is built inside `neck(m)`. Loose parts of a model: `tools/blender/check_parts.py`. `GameData.rig_of` (man, rider, beast, giant, engine, none; a block's `rig`), `attack_clip_of` (a block's
+  `attack_clip`, else from its missile (`shoot`, `crossbow`, `throw`), spell or `brace`), `GAITS`, `clip_for`; `UnitRenderer.clip_of(slot)`. Units always
   draw by MultiMesh (`Settings.multimesh_units`, not saved, no Options row): the node path has no clips.
 - Side arms (2026-12-23): a unit block with `side_arm = true` has a model with two sets of arms, `Model.gear("far")` (bow, UV.y .25)
   and `gear("near")` (short sword or axe, UV.y .4; `side_arm()` in `units.py`). `UnitRenderer._arm` plays the clip `switch` when the

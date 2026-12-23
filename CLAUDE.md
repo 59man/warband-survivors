@@ -44,6 +44,7 @@ and `docs/design.md` (the approved design) when a task needs the why.
   - mouse picking in the real window: see the header of `tests/check_picking.gd`
 - Balance of a faction's newest hero against its older ones (`HERO` line, target at most 60 %; one process per faction):
   `godot --headless --path . -s tests/hero_check.gd -- --faction=humans [--seeds=N]`
+- Every animation moving, to look at in VSCodium: `tools/anim_page.sh [speed]` (35 s) writes `build/animations/index.md`; open it, Ctrl+Shift+V.
 - Film strip of animation clips: see the header of `tests/render_clip_strip.gd`. Loose parts of a model after a change in
   `units.py` or `city.py`: `blender -b -P tools/blender/check_parts.py -- <file.glb> ...`
 - Play the real game with a mouse on a hidden screen (agents as playtesters): `tools/playtest.sh start 511 [game args]`,

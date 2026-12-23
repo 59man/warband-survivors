@@ -14,6 +14,22 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
+## 49. Look at the corrected animations (2026-12-23)
+
+- [ ] Looked at them
+
+**All 50 animations moving, in VSCodium:** open `build/animations/index.md` and press Ctrl+Shift+V. `tools/anim_page.sh` draws the page
+again after a change (35 seconds); `tools/anim_page.sh 0.5` draws it at half speed. Or play a battle: `tools/play.sh`.
+
+- **Lance riders** (Rider, Squire, Barrow Rider, Doom Rider, Brood Chief) thrust with the lance instead of chopping with it.
+- **Crossbowmen** bend down, put a foot in the stirrup, pull the string twice, lay a bolt in and aim. It takes 3 of the 4.5 seconds between shots.
+- **Walking and running:** men and giants take equal steps. Horses walk with four separate steps.
+- **Horses, centaurs and hounds** stand on their legs when they stand still; many were always stretched out as in a gallop.
+- **A dying knight's horse** keeps its face plate on.
+- **Not fixed yet**, needs the bigger weapon rebuild: spears and halberds on foot, flails, two-handed weapons, the javelin that stays in the hand.
+
+**Your comments:**
+
 ## 48. Look at the new main menu and the oak buttons (2026-12-23)
 
 - [ ] Looked at it

@@ -63,6 +63,12 @@ Asked by the owner: how correct is every animation, and how sure is that judgeme
 (`tests/render_clip_strip.gd`), not in a live battle, so blending from one clip to the next is not judged. **Correct** is an estimate by eye, not a measurement.
 **Sure:** high = a fault anyone can see in the strip, or compared with the recordings; medium = from general knowledge of the movement; low = nothing real to compare with.
 
+**Fixed the same evening** (the numbers in the table are from before): the lance riders thrust (the Brood Chief holds his spear level now, and the rider's
+arm no longer slides out to the horse's muzzle), the crossbow has its own clip `crossbow` (down to the foot, two pulls, a bolt, up), walk, run and the giants' walk
+take equal steps, the horse walks in four beats, and what a horse wears on its head moves with it. While fixing the limp its cause turned up in the mounts too: Outrider, Charger,
+all centaurs and both hounds were modelled in mid-gallop; they are modelled standing now. The floating thing in `rider_die` was the horse's neck plate, not the rider's shield.
+Look at every clip moving: `tools/anim_page.sh`, then `build/animations/index.md`.
+
 | Clip | Correct | Sure | What is wrong |
 |---|---|---|---|
 | Crossbow `shoot` (Crossbowman, Bone Crossbow, Penitent) | 15 % | high | Plays the archer's clip: the crossbow is swung up over the head to the quiver. Needs its own: bow down, foot in the stirrup, span, bolt in, aim |
@@ -99,5 +105,4 @@ Asked by the owner: how correct is every animation, and how sure is that judgeme
 
 `engine_idle` was not drawn (almost no movement: arms by 2 degrees).
 
-**Cheap to fix, without the new weapon part:** the five lance troops (the thrust clip instead of the sword's), a crossbow clip of its own, the limp (take the stance out of walk and run), the horse's
-face plate, the four-beat walk. **Need the weapon part of the plan above:** everything about pole weapons, flail, two-handed weapons and the javelin.
+**Fixed 2026-12-23, without the new weapon part:** the five lance troops, the crossbow, the limp, the horse's face plate, the four-beat walk. **Need the weapon part of the plan above:** everything about pole weapons, flail, two-handed weapons and the javelin.

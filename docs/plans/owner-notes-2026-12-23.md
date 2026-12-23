@@ -153,7 +153,8 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   `docs/refs/weapon-animation-reference.md`; it covers notes 18, 19, 24 and 33 together.
 - [ ] **34. Check all the other animations too, with a level of confidence.** Checked 2026-12-23: the table of all clips is in `docs/refs/weapon-animation-reference.md`
   ("Audit of all our clips"). Worst: crossbows are swung overhead, five lance riders use the lance as a sword, thrusts tear the arm off, walk and run limp.
-  Open: fixing them, the cheap ones (listed there) can go before the new weapon part.
+  The five cheap ones are fixed (2026-12-23: lance riders, crossbow, limp, horse's face plate, horse's walk; the mounts that were modelled in mid-gallop too).
+  Open: everything that needs the new weapon part (pole weapons, flail, two-handed weapons, javelin), climbing and the sling.
 
 ## The owner's answers to the open questions (2026-12-23, evening)
 
