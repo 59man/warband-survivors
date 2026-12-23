@@ -1473,3 +1473,6 @@ The list, with what stays for the owner (A to N): `docs/plans/playtest-2026-12.m
   stood on the bar. `mage_check` before and after: Call Fiends 5/5 to 4/5 wins, Bind Horror 5/5 to 3/5 (target 3 or 4).
 - **Both minimaps run y down the picture,** as the 3D view does; y up showed the field and the campaign map as in a mirror.
 - **The regiment under the pointer** shows its name and living men beside the pointer, foes included (its men are in sight).
+- **Order lines** end at the ladder a regiment climbs and go over the crossing with the shortest way. The line is a drawing
+  only: the troops still find their own way, and one regiment may take the other crossing.
+- **Campaign camera** zooms out to 0.7 times the map's width (was 2.0), with dark land drawn round the map.

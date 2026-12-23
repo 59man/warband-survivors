@@ -69,4 +69,32 @@ preview; the pointers; the tiles of the pause menu; the town's drawings with pri
 
 ## Round 2
 
-After the faults above are fixed: the campaign and battle testers go on with what they had not reached.
+2026-12-23, on `main` at `fd227c2`: the campaign tester played the Humans to turn 19 and the Beasts, the battle tester a crossing,
+a siege, the roster battle and quick battles as Beasts and Cult. The round 1 fixes they looked at hold, except four, which are in
+the list below (range shading, moves bar, rounded numbers in the battle list, the ladder order's lines).
+
+Fixed on `playtest-fixes`, high ones first:
+
+- [x] New campaign: every row's button stepped the second faction, so Beasts, Cult and a computer-played Humans could not be picked.
+- [x] The horde could not build with the mouse (a script error on each click on a building row).
+- [x] Both minimaps were mirror images; a click on the campaign's went to the wrong end of the map.
+- [x] After a ladder order the red lines still pointed at the gate.
+- [x] Mages cast by themselves and nothing said so: card and hiring name the spell and its time.
+- [x] The refill took the whole income: a town can hold it back ("Refill: on / off").
+- [x] Fog and rain on the campaign map were squares with straight edges; now round banks.
+- [x] The hero's card in battle called everyone "Captain" with the Captain's health.
+- [x] The river ended in a square cut and glared white.
+- [x] A foe's regiment had no name: it shows beside the pointer, with its men.
+- [x] Quick battle and hiring say what a troop does; the third card row is no longer cut off.
+- [x] One card per creature called: now one regiment per calling regiment.
+- [x] The horde: a tip on camps, meat eaten each turn, "Encamped", prices, pictures, what a larger camp needs, what burning a town gave.
+- [x] Order lines ran through deep water; they go over the crossing.
+- [x] Range shading with holes, green rest at 0 / 8, the march pointer on the town screen, tips over bars and the hero panel, a tip lost
+  after "No", a town's plate over the army's number, "-29 upkeep" in town against "+111" on the map, names running out of their
+  row, silent symbols on the hero panel, grey formation buttons that did not say why, "march x1.1".
+- [x] Zoomed out, the campaign map lay in an empty grey sky: dark land runs on, and the zoom ends at the whole map.
+
+Left for the owner: line O above, and P:
+
+- [ ] P. **Spells that can be told apart, and flags that do not cover a melee.** Close up a spell is a few pale puffs, and a dozen flags hide
+  the men. Recommended: a colour and a shape per spell; flags of regiments in a melee half as large.
