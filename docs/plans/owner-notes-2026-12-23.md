@@ -21,3 +21,4 @@ One round, one branch: `melee-2` (worktree `.claude/worktrees/m2`). New owner no
   `docs/refs/owner/2026-12-23_cavalry_charge_stays_in_ranks.png`.
 - [ ] **9. Alt + right click in battle** (keep the formation): check whether it works.
 - [ ] **10. A more detailed, clear campaign map:** "now it looks like few pixelated mess".
+- [ ] **11. A menu in the settings to change the key bindings.**
