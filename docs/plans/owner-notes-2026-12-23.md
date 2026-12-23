@@ -11,3 +11,4 @@ One round, one branch: `melee-2` (worktree `.claude/worktrees/m2`). New owner no
 - [ ] **4. Icons in the small panel over a regiment's card**, instead of only words. Picture:
   `docs/refs/owner/2026-12-23_card_panel_words_to_icons.png` ("41 of 60 men, morale 40%; Fighting, winning; wavering; charges;
   Steadfast on 25: +2 armour, x0.5 morale lost").
+- [ ] **5. Nobody can tell what a Horned Colossus counts as** (cavalry? a beast?), so nobody knows which bonuses apply to it.
