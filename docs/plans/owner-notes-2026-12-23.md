@@ -24,3 +24,4 @@ One round, one branch: `melee-2` (worktree `.claude/worktrees/m2`). New owner no
 - [ ] **11. A menu in the settings to change the key bindings.**
 - [ ] **12. Redesign the town** (asked again; first noted 2026-12-22 in `phase-10-design.md` "4b", and on 2026-12-18 for the
   town screen's graphics in `phase-9-owner-answers.md`). Part 4b dressed the siege towns; the town itself was not redesigned.
+  **Ask him the clarification questions first, before any plan** (owner, 2026-12-23).
