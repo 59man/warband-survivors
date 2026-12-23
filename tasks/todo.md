@@ -10,7 +10,7 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
   `_point_at`, both by `BattleView.block_box`). Self-check on the final code: exit 0, 182 jobs, 1936 tests, 9 battles, 6 campaigns.
   NEXT: the owner plays (tasks 30 to 46; F and O of task 46 are his to decide). Small, not built: the turn list is lost after a load
   (needs a new save version); cards shift when a regiment dies. Not seen by a tester: the result panel at the end of a quick battle.
-  Known: `siege_balance.gd` gate_time. Worktrees `p3fix` and `ptfix` are merged and can go. Not pushed (owner's OK).
+  Known: `siege_balance.gd` gate_time. Worktrees `p3fix` and `ptfix` are merged and can go. Pushed to GitHub up to `8d4fbd5` (owner's OK, 2026-12-23).
 - **WAS (2026-12-23, evening):** branch `choices-2` MERGED to main + `--import`: playtest choices B, G, I, J, K, L, N, P (14 of 16 now
   built). F (more men on a ladder) measured and NOT built: the defender falls from 2 wins of 4 to 0 of 4. F and O (auto-resolve losses)
   wait for the owner in task 46. Self-check: 1917 passed, 2 failed, both fingerprints of walled battles that L changed on purpose
