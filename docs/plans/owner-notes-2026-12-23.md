@@ -44,3 +44,11 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
 - [ ] **17. A click on the hero's portrait in a battle does not move the camera to him.** Looked up: the portrait on the Captain card (`ui/hero_card.gd`)
   takes no clicks at all; a double click on a regiment's card or its men does move the camera. Recommendation: one click selects him, a
   double click brings the camera, the same as for a regiment.
+- [ ] **18. Pole weapons are animated wrong: pikes, halberds, long spears.** Get references first of how each weapon is really used. Looked up: every troop
+  that braces, halberdiers too, plays the one `thrust` clip (`GameData.attack_clip_of`), in which the whole right arm slides forward and the
+  left hand is not on the shaft; there is no clip of its own for the halberd's chop and hook, nor for a pike held level in two hands.
+  Recommendation: references (historical fencing for the movements, Total War for how ranks look), then a short table weapon by
+  weapon for the owner to look at, then clips by weapon instead of by "braces or not".
+- [ ] **19. The Flagellant does not move as with a flail.** Looked up: he plays the same `strike` as a swordsman, and the chain and spiked ball are one stiff
+  piece with his arm. Recommendation: with note 18; a clip that whirls overhead and lashes down, and the ball on a joint of its own that lags
+  behind the hand.
