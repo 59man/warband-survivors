@@ -166,3 +166,18 @@ func test_right_moves_focus_from_the_row_to_its_hero_button() -> void:
 	e.action = &"ui_left"
 	hero.gui_input.emit(e)
 	T.ok(row.has_focus(), "left comes back to the row")
+
+
+## Playtest round 2 (2026-12): every row's button stepped the second row, so only the Dead could be handed over.
+func test_a_click_on_a_row_steps_that_row() -> void:
+	var n := _screen()
+	for i in n.rows.size():
+		var before: Array = n.rows.map(func(r: Dictionary) -> String: return r.controller)
+		n.button("row:%s" % n.rows[i].key).pressed.emit()
+		for k in n.rows.size():
+			T.eq(n.rows[k].controller != before[k], k == i, "a click on row %d, row %d" % [i, k])
+	var hero := n.button("hero:%s" % n.rows[0].key)
+	n._set_controller(0, "human")
+	var was: String = n.rows[0].hero
+	hero.pressed.emit()
+	T.ok(n.rows[0].hero != was, "its hero button steps its hero")

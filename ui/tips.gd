@@ -18,6 +18,10 @@ const TIPS := {
 		title = "Your town",
 		lines = ["Double click your town to build in it and to hire troops."],
 	},
+	"camp": {
+		title = "Your camp",
+		lines = ["Encamp ends the move: the camp then grows, builds and hires. See it with Open camp."],
+	},
 	"end_turn": {
 		title = "End turn",
 		lines = ["Nothing left to do? End turn, bottom right. Then the other factions move."],

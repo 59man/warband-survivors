@@ -47,6 +47,8 @@ func show_realm(c: Campaign, selected: int) -> void:
 			state = "wounded %d" % hurt
 		elif c.has_order(id) and a.points > 0.0:
 			state = "waits to march on"
+		elif (a.get("camp", { }) as Dictionary).get("encamped", false):
+			state = "encamped"
 		var b := _row("Army%d" % id, UnitCard.portrait_of(type), "banner", c.army_name(id), state, id == selected)
 		b.pressed.connect(func() -> void: army_picked.emit(id))
 	for i in c.state.cities.size():

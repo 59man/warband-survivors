@@ -80,3 +80,22 @@ func test_drag_pans_and_the_ground_shows_terrain() -> void:
 	mm._gui_input(up)
 	mm._gui_input(move)
 	T.eq(jumps.size(), 2, "after the release a move does nothing")
+
+
+## Playtest round 2 (2026-12): y ran up the minimap and down the field, so it showed the battle as a mirror does.
+func test_the_minimap_is_no_mirror_image() -> void:
+	var mm := Minimap.new()
+	vp.add_child(mm)
+	mm.size = Vector2(200, 200)
+	mm.set_world(Rect2(0, 0, 160, 100))
+	var rig := CameraRig.new()
+	vp.add_child(rig)
+	rig.bounds = Rect2(0, 0, 160, 100)
+	rig.focus = Vector2(80, 50)
+	await tree.process_frame
+	await tree.process_frame
+	var turns: Array[float] = []
+	for to_px: Callable in [func(p: Vector2) -> Vector2: return rig.camera.unproject_position(Vector3(p.x, 0, p.y)), mm._to_local]:
+		var o: Vector2 = to_px.call(Vector2(80, 50))
+		turns.append(signf((to_px.call(Vector2(90, 50)) - o).cross(to_px.call(Vector2(80, 60)) - o)))
+	T.eq(turns[0], turns[1], "a turn to the right is one on the minimap too")

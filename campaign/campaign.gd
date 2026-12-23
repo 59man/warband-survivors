@@ -816,7 +816,7 @@ func can_recruit_camp(army: int, key: String, men := 0) -> String:
 	if camp.is_empty():
 		return "Not a camp"
 	if not camp.get("encamped", false):
-		return "Not encamped"
+		return "Encamp first"
 	var why := _hires_in(faction_kind(a.faction), camp.buildings, key)
 	if why != "":
 		return why
@@ -851,7 +851,7 @@ func can_build_camp(army: int, key: String) -> String:
 	if camp.is_empty():
 		return "Not a camp"
 	if not camp.get("encamped", false):
-		return "Not encamped"
+		return "Encamp first"
 	var kind := faction_kind(state.armies[i].faction)
 	var set := CampaignData.buildings_of(kind)
 	if not set.has(key):
@@ -867,7 +867,7 @@ func can_build_camp(army: int, key: String) -> String:
 		return "Not a camp"
 	if key == core:
 		if next > int(camp.get("level", 1)):
-			return "The camp is too small"
+			return "Needs camp level %d: a camp grows each turn it stays encamped" % next
 	elif int(camp.buildings.get(core, 0)) < next:
 		return "Needs %s level %d" % [String(set[core].name).to_lower(), next]
 	if state.factions[state.armies[i].faction].gold < levels[next - 1].cost:
@@ -3148,28 +3148,32 @@ func feed(faction: int, extra := { }, counts := { }) -> float:
 	return f
 
 
+## The meat faction `faction` eats this round as its armies stand now (see _eat); 0 for one whose economy has no meat rule.
+func meat_due(faction: int) -> int:
+	if faction < 0 or not CampaignData.economy(faction_kind(faction)).get("meat", false):
+		return 0
+	var men := 0
+	for a: Dictionary in state.armies:
+		if a.faction == faction and not in_foe_land(a.id):
+			men += Regiments.men(a.regiments)
+	return ceili(men * CampaignData.HORDE_EAT / 100.0)
+
+
 ## A meat faction's horde eats each round (phase 8 Part 3 Task 2): an army in foe land eats free (Campaign.in_foe_land),
 ## any other costs HORDE_EAT meat per 100 men. When the store covers it the meat is spent; when it does not the store is
 ## emptied and every hungry army loses HORDE_STARVE of each troop type (at least one man a type stays, so one starve tick
 ## never wipes an army: Review Focus 2). Nothing for a faction whose economy has no meat rule.
 func _eat(faction: int) -> void:
-	if not CampaignData.economy(faction_kind(faction)).get("meat", false):
+	var cost := meat_due(faction)
+	if cost == 0:
 		return
-	var hungry: Array[Dictionary] = []
-	var men := 0
-	for a: Dictionary in state.armies:
-		if a.faction != faction or in_foe_land(a.id):
-			continue
-		hungry.append(a)
-		men += Regiments.men(a.regiments)
-	if hungry.is_empty():
-		return
-	var cost := ceili(men * CampaignData.HORDE_EAT / 100.0)
 	if meat(faction) >= cost:
 		state.factions[faction].meat = meat(faction) - cost
 		return
 	state.factions[faction].meat = 0
-	for a: Dictionary in hungry:
+	for a: Dictionary in state.armies:
+		if a.faction != faction or in_foe_land(a.id):
+			continue
 		var counts := Regiments.counts(a.regiments)
 		for key: String in counts:
 			var full := int(counts[key])

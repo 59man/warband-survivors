@@ -197,8 +197,8 @@ func _row_controls(parent: Node, i: int) -> void:
 	line.add_theme_constant_override("separation", 8)
 	parent.add_child(line)
 	var key: String = rows[i].key
-	_stepper(line, "row:%s" % key, _step_row.bind(i), ROW_BUTTON, "", "hero:%s" % key)
-	var hero := _stepper(line, "hero:%s" % key, _step_hero.bind(i), HERO_BUTTON, "row:%s" % key)
+	_stepper(line, "row:%s" % key, func(dir: int) -> void: _step_row(i, dir), ROW_BUTTON, "", "hero:%s" % key)
+	var hero := _stepper(line, "hero:%s" % key, func(dir: int) -> void: _step_hero(i, dir), HERO_BUTTON, "row:%s" % key)
 	hero.visible = false
 
 

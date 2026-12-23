@@ -137,7 +137,8 @@ func show_army(camp: Campaign, id: int, city := -1) -> void:
 	if horde:
 		var cm: Dictionary = a.get("camp", { }) as Dictionary
 		var encamped: bool = bool(cm.get("encamped", false))
-		_encamp.disabled = a.points <= 0.0 and not encamped
+		_encamp.text = "Encamped" if encamped else "Encamp"
+		_encamp.disabled = a.points <= 0.0 or encamped
 		_encamp.tooltip_text = (
 			"The camp is encamped: it grows, builds and hires. It stays until the army marches."
 			if encamped

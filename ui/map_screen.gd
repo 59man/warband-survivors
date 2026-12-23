@@ -205,7 +205,11 @@ func refresh() -> void:
 			label.text = str(c.meat(cur))
 		elif key == "converts":
 			label.text = str(c.converts_of(cur))
-		_stat_slot.get(key, null).get_node("Row/Income").visible = false
+		var eaten := c.meat_due(cur) if key == "meat" else 0
+		var change := _stat_slot[key].get_node("Row/Income") as Label
+		change.visible = eaten > 0
+		change.text = "-%d" % eaten
+		change.add_theme_color_override("font_color", UiTheme.DIM if c.meat(cur) >= eaten else UiTheme.BLOOD)
 	_refresh_view()
 	_sync_marks()
 	_update_panels()
@@ -580,6 +584,8 @@ func _panel_city() -> int:
 ## The first turn's tips, one at a time and always the next thing to do: pick the army, march, build, end the turn.
 func _next_tip() -> void:
 	for k: String in ["select_army", "march", "town", "end_turn"]:
+		if k == "town" and c.is_horde(c.state.current):
+			k = "camp" # a horde has no town
 		if not Settings.seen_tips.has(k):
 			Tips.show(self, k, TIP_AT)
 			return
@@ -836,7 +842,7 @@ func _stat_tip(key: String) -> String:
 		"bones":
 			return "Bones: taken from the fallen and graveyards; they bind the Dead's men instead of gold."
 		"meat":
-			return "Meat: taken by raiding and burning; it feeds the horde."
+			return "Meat: taken by raiding and burning. The horde eats some each turn, none in foe land; with none left its men starve."
 		"converts":
 			return "Converts: men won from beaten foes and taken towns. Place them as zealots in your own land."
 		_:

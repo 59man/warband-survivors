@@ -672,19 +672,20 @@ func _add_camp_recruits() -> void:
 			card.pressed.connect(_recruit_pressed.bind(key))
 			flow.add_child(card)
 			_recruit[key] = card
+	UiTheme.heading(box, "Its regiments")
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	box.add_child(sc)
 	var armyflow := HFlowContainer.new()
 	armyflow.add_theme_constant_override("h_separation", 8)
+	armyflow.size_flags_horizontal = Control.SIZE_EXPAND_FILL # else the cards stand in one column
 	sc.add_child(armyflow)
 	for r: Dictionary in _camp_army_regs():
 		var card := _card(r.key, fac)
 		card.set_troop(r.key, r.men, r.men / float(Regiments.size_of(r.key)), 0, fac)
 		card.disabled = true
 		armyflow.add_child(card)
-	_msg = _wrapped(box, UiTheme.WARN, 600.0)
 
 
 ## The camp army's regiments (the horde itself).
@@ -714,14 +715,15 @@ func _refresh_camp() -> void:
 		var card: UnitCard = _recruit[key]
 		var reason := _can_recruit(key)
 		var men := _hire_men(key)
+		var price: int = GameData.UNITS[key].cost * men
 		card.count_label().text = "+%d" % men
+		card.set_price(price, _gold() >= price)
 		card.disabled = reason != ""
 		card.modulate = DIM if reason != "" else Color.WHITE
-		card.tooltip_text = "%s: %s" % [
+		card.tooltip_text = "%s: %s\n%s" % [
 			GameData.UNITS[key].name,
-			reason
-			if reason != ""
-			else "hire %s for %d g" % [_hired_words(key, men), GameData.UNITS[key].cost * men],
+			reason if reason != "" else "hire %s for %d g" % [_hired_words(key, men), price],
+			UnitStats.facts(key),
 		]
 
 
@@ -1071,7 +1073,7 @@ func _update_row(key: String, ct: Dictionary, level: int) -> void:
 	var cost := row.find_child("Cost", true, false) as Label
 	var turns := row.find_child("Turns", true, false) as Label
 	row.tooltip_text = row_text(key)
-	pic.texture = null if is_camp() else picture(key, level, _kind()) # a camp has no town pictures
+	pic.texture = picture(key, level, _kind())
 	pic.modulate = Color(PICTURE_WASH, 0.7) if needs else PICTURE_WASH
 	(row.find_child("Pips", true, false) as Ink.Pips).built = level
 	(row.find_child("Effect", true, false) as Label).text = CampaignData.effect_text(
@@ -1085,7 +1087,7 @@ func _update_row(key: String, ct: Dictionary, level: int) -> void:
 		note.text = "Complete"
 		note.add_theme_color_override("font_color", UiTheme.INK_DIM)
 	elif needs:
-		note.text = reason.replace(" level ", " ")
+		note.text = reason.get_slice(":", 0).replace(" level ", " ") # the detail below says the rest
 		note.add_theme_color_override("font_color", RED)
 	elif ct.building.get("key", "") == key:
 		shown.Glass = true
@@ -1131,7 +1133,7 @@ func _update_detail() -> void:
 	var reason := _can_build(_focus_key)
 	var done := level >= top
 	var gate := _gate_line(_focus_key, ct, level)
-	_big.texture = null if is_camp() else picture(_focus_key, next, _kind())
+	_big.texture = picture(_focus_key, next, _kind())
 	_d_name.text = info.name
 	_d_effect.text = (
 		("Complete. " if done else "Next level: ")
@@ -1150,7 +1152,10 @@ func _update_detail() -> void:
 
 func _row_input(e: InputEvent, key: String) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not panel_open:
-		_places[key].grab_focus()
+		if is_camp(): # no plan, so no place to focus
+			_on_place_focus(key)
+		else:
+			_places[key].grab_focus()
 		get_viewport().set_input_as_handled()
 
 

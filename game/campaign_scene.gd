@@ -130,6 +130,7 @@ func _ready() -> void:
 	map.city_opened.connect(show_city)
 	map.city_opened.connect(func(_city: int) -> void: Tips.done(map, "town"))
 	map.camp_opened.connect(show_camp)
+	map.camp_opened.connect(func(_army: int) -> void: Tips.done(map, "camp"))
 	map.army_moved.connect(_after_move)
 	map.menu_pressed.connect(open_menu)
 	map.level_up.connect(_open_level_up)

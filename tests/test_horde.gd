@@ -159,7 +159,7 @@ func test_recruit_in_camp_needs_encamped_and_building() -> void:
 	var beast := _beast(c)
 	var a := _army(c, beast)
 	c.state.factions[beast].gold = 100000
-	T.eq(c.can_recruit_camp(a.id, "brute"), "Not encamped", "an army must encamp first")
+	T.eq(c.can_recruit_camp(a.id, "brute"), "Encamp first", "an army must encamp first")
 	T.ok(not c.recruit_camp(a.id, "brute"), "and nothing is hired")
 	c.encamp(a.id)
 	T.eq(c.can_recruit_camp(a.id, "brute"), "Needs pens level 1", "the camp has only its Den")

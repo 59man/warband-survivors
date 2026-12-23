@@ -64,14 +64,14 @@ func _image_rect() -> Rect2:
 	return Rect2(centre - Vector2(w, h) * 0.5, Vector2(w, h))
 
 
-## A sim point -> this control's local coordinates (outside the image rect returns a point outside it).
+## A sim point -> this control's local coordinates, y down as in the 3D view (y up made a mirror image of the field) (outside the image rect returns a point outside it).
 func _to_local(p: Vector2) -> Vector2:
 	var r := _image_rect()
 	if _world.size.x <= 0.0 or _world.size.y <= 0.0:
 		return Vector2(-1, -1)
 	var fx := clampf((p.x - _world.position.x) / _world.size.x, 0.0, 1.0)
 	var fy := clampf((p.y - _world.position.y) / _world.size.y, 0.0, 1.0)
-	return r.position + Vector2(fx * r.size.x, (1.0 - fy) * r.size.y)
+	return r.position + Vector2(fx * r.size.x, fy * r.size.y)
 
 
 ## A local point -> sim coordinates.
@@ -80,7 +80,7 @@ func _to_world(local: Vector2) -> Vector2:
 	if _world.size.x <= 0.0 or _world.size.y <= 0.0 or r.size.x <= 0.0 or r.size.y <= 0.0:
 		return Vector2.ZERO
 	var fx := clampf((local.x - r.position.x) / r.size.x, 0.0, 1.0)
-	var fy := clampf(1.0 - (local.y - r.position.y) / r.size.y, 0.0, 1.0)
+	var fy := clampf((local.y - r.position.y) / r.size.y, 0.0, 1.0)
 	return _world.position + Vector2(fx * _world.size.x, fy * _world.size.y)
 
 

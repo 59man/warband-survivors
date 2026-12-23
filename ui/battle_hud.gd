@@ -407,7 +407,7 @@ func _minimap_ground(sim: BattleSim) -> Image:
 			var p := sim.arena.position + (Vector2(x, y) + Vector2(0.5, 0.5)) * MINIMAP_CELL
 			var kind := sim.terrain_at(p)
 			if kind != "":
-				img.set_pixel(x, h - 1 - y, MINIMAP_GROUND[kind] if MINIMAP_GROUND.has(kind) else MINIMAP_GROUND[""]) # north up
+				img.set_pixel(x, y, MINIMAP_GROUND[kind] if MINIMAP_GROUND.has(kind) else MINIMAP_GROUND[""])
 	for b: Dictionary in sim.blocks:
 		var r: Rect2 = b.rect
 		var col: Color = MINIMAP_GROUND["river" if b.piece == "river" else "wall"]
@@ -417,7 +417,7 @@ func _minimap_ground(sim: BattleSim) -> Image:
 		var y1 := clampi(ceili((r.end.y - sim.arena.position.y) / MINIMAP_CELL), 0, h)
 		for y in range(y0, y1):
 			for x in range(x0, x1):
-				img.set_pixel(x, h - 1 - y, col)
+				img.set_pixel(x, y, col)
 	return img
 
 
