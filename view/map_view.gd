@@ -24,6 +24,7 @@ const NOISE_SIZE := 256
 const WEATHER_SPAN := 400.0 # metres: a whole region, what WEATHER_RAIN_DIVISOR counts for
 const WEATHER_LIFT := 14.0 # metres above the highest ground the weather sheets lie
 const WEATHER_FOG_ALPHA := 0.45
+const WEATHER_SPREAD := 1.3 # a sheet reaches this much past its region, so that the round banks of two neighbours meet
 const WEATHER_RAIN_ALPHA := 0.24
 const WEATHER_STORM_ALPHA := 0.4
 const WEATHER_RAIN_DIVISOR := 8 # GameData.WEATHER rain (drops a second in a battle) / this = streaks over one 400 m region
@@ -1195,7 +1196,7 @@ func set_weather(side: int, kinds: Array) -> void:
 		sheet.name = "Sheet"
 		var quad := QuadMesh.new()
 		quad.orientation = PlaneMesh.FACE_Y
-		quad.size = hi - lo
+		quad.size = (hi - lo) * WEATHER_SPREAD
 		sheet.mesh = quad
 		var mat := ShaderMaterial.new()
 		mat.shader = WEATHER_SHADER
@@ -1203,6 +1204,7 @@ func set_weather(side: int, kinds: Array) -> void:
 		var tint: Color = look.fog_colour if fog_like else look.sky_tint
 		tint.a = WEATHER_FOG_ALPHA if fog_like else (WEATHER_STORM_ALPHA if look.lightning else WEATHER_RAIN_ALPHA)
 		mat.set_shader_parameter("tint", tint)
+		mat.set_shader_parameter("noise", _get_noise())
 		sheet.material_override = mat
 		sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.add_child(sheet)
