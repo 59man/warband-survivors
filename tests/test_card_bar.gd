@@ -374,3 +374,34 @@ func test_the_card_panel_is_icons() -> void:
 	UnitCard.write_plate(plate, "Levy: 41 of 60 men")
 	T.ok(plate.get_child(0).get_child(1).visible and not plate.get_child(0).get_child(2).visible, "words without rows")
 	plate.free()
+
+
+## A regiment that is wiped out keeps its card, greyed and dead to the mouse, so the cards beside it stay where they are.
+func test_a_lost_regiment_keeps_its_place() -> void:
+	var b := start("field")
+	b._slow_tick()
+	var before := b.hud.cards().map(func(c: Dictionary) -> int: return c.band)
+	var places := b.hud.bar.regiment_cards().map(func(c: UnitCard) -> Rect2: return c.get_rect())
+	T.ok(before.size() > 3, "several regiments")
+	for u in living(b, before[1]):
+		b.sim._die(u)
+	b._slow_tick()
+	var after := b.hud.cards()
+	T.eq(after.map(func(c: Dictionary) -> int: return c.band), before, "the same cards in the same order")
+	T.eq(after[1].men, 0, "nobody left")
+	T.ok(not after[1].selected and after[1].marks.is_empty(), "not selected, no order")
+	T.eq(b.hud.bar.regiment_cards().map(func(c: UnitCard) -> Rect2: return c.get_rect()), places, "nothing moved")
+	T.ok(b.hud.bar.regiment_card(before[1]).disabled, "it cannot be clicked")
+	T.ok(not b.hud.bar.regiment_card(before[0]).disabled, "its neighbour can")
+
+
+## Called troops come and go all battle: theirs do not pile up.
+func test_a_gone_summoned_regiment_leaves_no_card() -> void:
+	var b := start("field")
+	var n := b.hud.cards().size()
+	var key: String = GameData.UNITS.keys().filter(func(k: String) -> bool: return GameData.UNITS[k].get("summoned", false))[0]
+	var band: int = b.hud.cards()[0].band
+	b.sim.sides[b.human].bands[band].key = key
+	for u in living(b, band):
+		b.sim._die(u)
+	T.eq(b.hud.cards().size(), n - 1, "its card is gone")

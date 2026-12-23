@@ -239,6 +239,10 @@ func cards() -> Array[Dictionary]:
 			for b: int in bands:
 				if bands[b].cls == g:
 					band_group[b] = slot
+	for b: int in sim.sides[h].bands: # a regiment with nobody left keeps its place, so the cards beside it never move under the pointer
+		var bd: Dictionary = sim.sides[h].bands[b]
+		if not bands.has(b) and not bd.men.is_empty() and not GameData.UNITS[bd.key].get("summoned", false): # called troops come and go
+			bands[b] = { key = bd.key, cls = GameData.UNITS[bd.key].cls, men = 0, sel = 0, hp = 0.0, max_hp = 0.0, fx = { } }
 	var ids: Array = bands.keys()
 	ids.sort()
 	for b: int in ids:
@@ -259,7 +263,7 @@ func cards() -> Array[Dictionary]:
 				morale = bd.morale / bd.max_morale if bd.max_morale > 0.0 else 1.0,
 				state = 0 if st == BattleSim.Morale.STEADY else (1 if st == BattleSim.Morale.WAVERING else 2),
 				spell_sum = _battle.spell_sums.get(h * BattleSim.BAND_KEY + b, []),
-				marks = _order_marks(bd),
+				marks = _order_marks(bd) if d.men > 0 else [] as Array[String],
 				doing = info.get("doing", ""),
 				edge = info.get("edge", 0),
 				selected = d.sel > 0 and d.sel == d.men,

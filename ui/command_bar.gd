@@ -276,6 +276,8 @@ func refresh(cards: Array[Dictionary], waiting: Array[Dictionary] = [], can_move
 		card.group_number = d.get("group", 0) # the badge: 0 shows none
 		card.set_meta(&"band", d.get("band", -1))
 		var men := "%d of %d men" % [d.get("men", 0), d.get("full", 0)]
+		card.disabled = d.get("men", 0) == 0 # nobody left: the card only keeps its place
+		card.modulate = Color(0.55, 0.55, 0.55) if card.disabled else Color.WHITE
 		if d.get("full", 0) == 1 and d.has("hp"): # a giant: one man, so how hurt he is
 			men = "%d of %d health" % [ceili(d.hp), roundi(d.max_hp)]
 		card.tooltip_text = "%s: %s, morale %d%%" % [d.get("name", ""), men, roundi(d.get("morale", 1.0) * 100.0)] + marks_text(d)
