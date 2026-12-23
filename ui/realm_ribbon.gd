@@ -32,7 +32,7 @@ func show_realm(c: Campaign, selected: int) -> void:
 	var battles := c.battle_options()
 	for i in battles.size():
 		var o: Dictionary = battles[i]
-		var state := "%d against ~%d, %d%%" % [o.men[0], ArmyPanel.rough(o.men[1]), share(o.odds)]
+		var state := "%d v ~%d, win %d%%" % [o.men[0], ArmyPanel.rough(o.men[1]), roundi(o.forecast.win * 100.0)] # the question's own number
 		var b := _row("Battle%d" % i, null, "sword", c.option_name(o), state, false)
 		b.pressed.connect(func() -> void: battle_picked.emit(o))
 	for a: Dictionary in c.state.armies:
@@ -62,11 +62,6 @@ func show_realm(c: Campaign, selected: int) -> void:
 				if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 					city_picked.emit(i, e.double_click)
 		)
-
-
-## The person's part of both strengths, in percent (as the pre-battle panel's balance bar).
-static func share(odds: float) -> int:
-	return 100 if is_inf(odds) else roundi(100.0 * odds / (1.0 + odds))
 
 
 func _row(id: String, picture: Texture2D, icon: String, title: String, state: String, on: bool) -> Button:

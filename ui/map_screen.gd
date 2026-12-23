@@ -807,6 +807,7 @@ func _build() -> void:
 	_hover_timer.wait_time = HOVER_WAIT
 	_hover_timer.timeout.connect(func() -> void: hover_at(_hover_local); _show_cursor())
 	mouse_exited.connect(Cursors.use.bind("point")) # onto a panel or a button
+	mouse_exited.connect(_set_hint_city.bind(-1))
 	visibility_changed.connect(Cursors.use.bind("point")) # to the town screen or a battle, and back
 	tree_exiting.connect(Cursors.use.bind("point"))
 	add_child(_hover_timer)
@@ -1231,8 +1232,8 @@ func _refresh_plates(v: int, towns: Array[Dictionary]) -> void:
 	_plates.clear()
 	_plate_size.clear()
 	_plates_cam = Transform3D() # hang them again
-	var hint := _hint_city # the hovered town keeps its hint across the rebuild
-	_hint_city = -1
+	var hint := _hint_city if selected >= 0 else -1 # the hovered town keeps its hint across the rebuild, while an army could go there
+	_hint_city = -2 # neither a town nor none: _set_hint_city tells every plate again
 	for t: Dictionary in towns:
 		var i: int = t.city
 		var known := c.known_city(v, i)

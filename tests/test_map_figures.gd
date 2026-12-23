@@ -159,6 +159,9 @@ func test_siege_hint_survives_a_refresh() -> void:
 	m.refresh()
 	var p := m.town_plate(foe)
 	T.ok(p != null and p.hint_kind == "siege", "hint still on the rebuilt plate")
+	m.selected = -1 # playtest round 3: with no army left to go there the hint stayed
+	m.refresh()
+	T.eq(m.town_plate(foe).hint_kind, "", "no army picked: no hint")
 
 
 ## A hound is low and long: scaled by its height it stood three times as large as a man, banner and all (2026-12).
