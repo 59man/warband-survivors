@@ -156,6 +156,14 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   The five cheap ones are fixed (2026-12-23: lance riders, crossbow, limp, horse's face plate, horse's walk; the mounts that were modelled in mid-gallop too).
   Open: everything that needs the new weapon part (pole weapons, flail, two-handed weapons, javelin), climbing and the sling.
 
+- [ ] **35. Shots: string, arrow, javelin, stone** (from the page of animations, `tools/anim_page.sh`; asked to be fixed at once). His words, item by item:
+  - `shoot`, 1 s: the archer does not use the string of his bow. `rider_shoot` (Centaur Bowman): the same.
+  - `crossbow`: the crossbow shows no string.
+  - `rider_throw` (Centaur Skirmisher): the javelin should leave the hand.
+  - `throw` (Ash Slinger): wrong; look up how a real sling is used.
+  - `engine_wind` (Mangonel): the stone still lies in the cup after the throw; it should be gone and then be loaded again.
+  Also asked: are these all the animations, or do the other factions have their own? All of them: every faction shares the same skeletons (`rig`).
+
 ## The owner's answers to the open questions (2026-12-23, evening)
 
 - **Order of work:** small tasks 1 to 5, then the town screen, then the other notes.
