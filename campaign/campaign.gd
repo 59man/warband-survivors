@@ -1065,12 +1065,27 @@ func take_news(f: int) -> Array:
 	var known: Variant = state.factions[f].get("seen")
 	state.factions[f].erase("seen")
 	if known != null:
+		var near: Array[int] = [] # the foes beside a town of his, told every turn they stand there
+		for i in state.cities.size():
+			var foe := foe_near(i) if state.cities[i].owner == f else -1
+			if foe >= 0 and state.cities[i].siege.is_empty():
+				near.append(foe)
+				_tell(f, "A foe stands by %s: %s." % [state.map.nodes[state.cities[i].node].city, army_name(foe)], state.armies[army_index(foe)].cell, "sword")
 		for id in _foes_in_sight(f):
-			if id not in known:
+			if id not in known and id not in near:
 				_tell(f, "In sight: %s, %s." % [army_name(id), faction_name(state.armies[army_index(id)].faction)], state.armies[army_index(id)].cell, "eye")
 	var news: Array = state.factions[f].get("news", [])
 	state.factions[f].erase("news")
 	return news.map(func(n: Variant) -> Dictionary: return n if n is Dictionary else { text = str(n), cell = NO_CELL, icon = "banner" }) # saves before 2026-12-23 hold plain lines
+
+
+## The army of another faction that stands within JOIN_REACH of city `i`, in its owner's sight; -1 for none.
+func foe_near(i: int) -> int:
+	var owner: int = state.cities[i].owner
+	for a: Dictionary in state.armies:
+		if owner >= 0 and a.faction != owner and _cheb(a.cell, state.cities[i].cell) <= CampaignData.JOIN_REACH and sees_army(owner, a.id):
+			return a.id
+	return -1
 
 
 func _foes_in_sight(f: int) -> Array:

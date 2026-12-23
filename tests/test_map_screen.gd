@@ -333,12 +333,35 @@ func test_a_foe_in_sight_is_told() -> void:
 	var foe := mine.duplicate(true)
 	foe.id = 999
 	foe.faction = 1
+	foe.cell += Vector2i(-4, 0) # in sight, but not beside the town
 	c.take_news(0)
 	c.state.factions[0].seen = c._foes_in_sight(0)
 	c.state.armies.append(foe)
 	T.eq(c.take_news(0).filter(func(n: Dictionary) -> bool: return n.icon == "eye").size(), 1, "it is new")
 	c.state.factions[0].seen = c._foes_in_sight(0)
 	T.eq(c.take_news(0), [], "seen before")
+
+
+## Playtest round 3 (2026-12): a foe stood beside a town for turns and only its first sight was told.
+func test_a_foe_beside_a_town_is_told_every_turn() -> void:
+	var c := Campaign.create(1)
+	var home: int = c.state.city_at_cell(c.state.armies[0].cell)
+	var foe := c.add_army(1, 0, { swarm = 300 })
+	c.state.armies[c.army_index(foe)].cell = c.state.cities[home].cell + Vector2i(-1, 0)
+	c.update_sight(0)
+	T.eq(c.foe_near(home), foe, "it stands by the town")
+	for turn in 2:
+		c.state.factions[0].seen = [foe] # as the end of his turn leaves it
+		var news := c.take_news(0)
+		T.eq(news.size(), 1, "one line, turn %d: %s" % [turn, news])
+		T.ok(news[0].text.begins_with("A foe stands by "), news[0].text)
+	T.eq(c.take_news(0), [], "once a turn")
+	var r := RealmRibbon.new()
+	vp.add_child(r)
+	r.show_realm(c, -1)
+	T.ok("a foe stands by" in (r.find_child("City%d" % home, true, false) as Button).tooltip_text, "and the list on the left says so")
+	c.state.armies[c.army_index(foe)].cell = c.state.cities[home].cell + Vector2i(-4, 0)
+	T.eq(c.foe_near(home), -1, "gone")
 
 
 func test_top_bar_and_income() -> void:

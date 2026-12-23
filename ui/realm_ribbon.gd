@@ -56,7 +56,11 @@ func show_realm(c: Campaign, selected: int) -> void:
 		if ct.owner != me:
 			continue
 		var state := "building, %s" % UiTheme.turns(ct.building.turns_left) if not ct.building.is_empty() else "builds nothing"
-		var b := _row("City%d" % i, null, "town", c.map().nodes[ct.node].city, state, false)
+		var ink := UiTheme.DIM
+		if not ct.siege.is_empty() or c.foe_near(i) >= 0:
+			state = "under siege" if not ct.siege.is_empty() else "a foe stands by"
+			ink = UiTheme.BAR_WARN
+		var b := _row("City%d" % i, null, "town", c.map().nodes[ct.node].city, state, false, ink)
 		b.gui_input.connect(
 			func(e: InputEvent) -> void:
 				if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:

@@ -137,3 +137,5 @@ fights its battles himself. Fixed on branch `playtest-3-fixes`:
 - [x] Nothing told a new Cult player what converts are for. A tip comes with the first ones, and page 1 of the help has the step.
 - [x] A town's plate covered the number of the foe behind the town (`MapView.shield_rects`), and its hint said "siege" with a ladder over
   a village without a wall.
+- [x] A foe camped beside a town was told once, when it came into sight. The turn list says it every turn it stands there, and the
+  town's row on the left says "a foe stands by" or "under siege" in the warning colour (`Campaign.foe_near`).
