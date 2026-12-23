@@ -120,3 +120,15 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   also pay bones and have a cap on their men), but nobody has measured whether the whole price is fair. To do: fights at equal price, every
   troop against the same few opponents, both sides swapped; a price for a bone in gold; upkeep and regiment size beside it; then a table by faction with
   the troops that are too cheap or too dear, shown to the owner before a price changes. Prices only in `data/`.
+- [ ] **30. Raiding by the Beasts: a bigger area round the towns, and the map marks it when a Beasts army is selected.** Looked up: an army may raid within 3 map cells
+  of a foe or neutral town, diagonals too (`CampaignData.RAID_REACH`), and eats free there; the map does not show the area. Recommendation: 5 cells instead
+  of 3, with a border on the ground round each town that can be raided. Two things to mind: the same number also serves the Cult's converts
+  (`own_town_near`) and the supply of a besieger, so raiding needs a number of its own; and towns may lie only 5.5 cells apart, so the areas will
+  overlap, and `foe_town_near` takes the first town of the list: it must take the nearest. The computer's Beasts use the same number. Change the help text with it.
+- [ ] **31. Proper animations for the victory and defeat screens, not these bland ones.** Picture: `docs/refs/owner/2026-12-23_defeat_screen_too_bland.png` (the end of a campaign: a red bar
+  "DEFEAT", one sentence, one button on a dark map). Looked up: three places show it, all plain panels that appear at once: the end of a campaign and the
+  result of a battle on the campaign (`game/campaign_scene.gd`), and the end of a battle (`BattleHud.show_result`); only a sound differs. Recommendation: the end of a
+  campaign as a full moving scene, victory: the player's banner is raised over a town, soldiers cheer, fires and sparks; defeat: the town burns, the
+  banner falls, ash and crows; then the sentence and what was reached (turns, towns, battles won). The end of a battle short, about 3 seconds: the winners cheer on
+  the field, a banner with VICTORY or DEFEAT unrolls, then the losses; a click skips it. Look at references first. To ask: one scene for all
+  factions with their own banner and soldiers, or a scene of its own for each faction.
