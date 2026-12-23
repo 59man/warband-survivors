@@ -1070,7 +1070,7 @@ func take_news(f: int) -> Array:
 			var foe := foe_near(i) if state.cities[i].owner == f else -1
 			if foe >= 0 and state.cities[i].siege.is_empty():
 				near.append(foe)
-				_tell(f, "A foe stands by %s: %s." % [state.map.nodes[state.cities[i].node].city, army_name(foe)], state.armies[army_index(foe)].cell, "sword")
+				_tell(f, "Foe at %s: %s." % [state.map.nodes[state.cities[i].node].city, army_name(foe)], state.armies[army_index(foe)].cell, "sword")
 		for id in _foes_in_sight(f):
 			if id not in known and id not in near:
 				_tell(f, "In sight: %s, %s." % [army_name(id), faction_name(state.armies[army_index(id)].faction)], state.armies[army_index(id)].cell, "eye")

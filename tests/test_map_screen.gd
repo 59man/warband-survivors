@@ -354,7 +354,7 @@ func test_a_foe_beside_a_town_is_told_every_turn() -> void:
 		c.state.factions[0].seen = [foe] # as the end of his turn leaves it
 		var news := c.take_news(0)
 		T.eq(news.size(), 1, "one line, turn %d: %s" % [turn, news])
-		T.ok(news[0].text.begins_with("A foe stands by "), news[0].text)
+		T.ok(news[0].text.begins_with("Foe at "), news[0].text)
 	T.eq(c.take_news(0), [], "once a turn")
 	var r := RealmRibbon.new()
 	vp.add_child(r)
