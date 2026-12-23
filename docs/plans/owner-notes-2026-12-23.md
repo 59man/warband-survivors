@@ -8,3 +8,6 @@ One round, one branch: `melee-2` (worktree `.claude/worktrees/m2`). New owner no
 - [ ] **2. More and finer battle sounds**, not only clashing: a sword's swing, a club's smash, a bow's shot and so on, and they
   follow the animation (the sound comes with the stroke that is seen).
 - [ ] **3. Shooters change to a hand weapon in a melee**: the animation, and a small sword, axe or knife in the hand.
+- [ ] **4. Icons in the small panel over a regiment's card**, instead of only words. Picture:
+  `docs/refs/owner/2026-12-23_card_panel_words_to_icons.png` ("41 of 60 men, morale 40%; Fighting, winning; wavering; charges;
+  Steadfast on 25: +2 armour, x0.5 morale lost").
