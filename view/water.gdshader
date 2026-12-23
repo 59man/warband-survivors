@@ -2,7 +2,7 @@
 // ground.gdshader. `shallow` 0 = deep water, 1 = a ford (gravel and mud under thin water, fading into deep water at both
 // ends). Both banks darken to mud so the river cuts into the ground.
 shader_type spatial;
-render_mode specular_schlick_ggx;
+render_mode specular_disabled; // murky water: the sun's mirror image was a white patch with hard steps; the sky still shows in it
 
 #include "res://view/map_fog.gdshaderinc"
 

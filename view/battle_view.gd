@@ -1368,13 +1368,23 @@ func _grass() -> MultiMeshInstance3D:
 func _build_river() -> void:
 	for b: Dictionary in _sim.blocks:
 		if b.piece == "river":
-			_add_river_node(_water_node(b.rect, 0.0), "Water")
+			_add_river_node(_water_node(_past_the_edge(b.rect), 0.0), "Water")
 	for c: Dictionary in _sim.crossings:
 		if c.kind == "bridge":
 			_bridges.append(c.rect)
 			_add_river_node(_bridge_node(c.rect), "Bridge")
 		else:
 			_add_river_node(_ford_node(c.rect), "Ford")
+
+
+## `rect` drawn on over the outer ground where it touches the arena's edge: the river runs out of sight, not to a square end.
+func _past_the_edge(rect: Rect2) -> Rect2:
+	var a := _sim.arena
+	if rect.position.y <= a.position.y + 0.01:
+		rect = rect.grow_side(SIDE_TOP, OUTER_MARGIN)
+	if rect.end.y >= a.end.y - 0.01:
+		rect = rect.grow_side(SIDE_BOTTOM, OUTER_MARGIN)
+	return rect
 
 
 func _add_river_node(n: Node3D, prefix: String) -> void:
