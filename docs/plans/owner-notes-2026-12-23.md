@@ -25,3 +25,5 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
 - [ ] **12. Redesign the town** (asked again; first noted 2026-12-22 in `phase-10-design.md` "4b", and on 2026-12-18 for the
   town screen's graphics in `phase-9-owner-answers.md`). Part 4b dressed the siege towns; the town itself was not redesigned.
   **Ask him the clarification questions first, before any plan** (owner, 2026-12-23).
+- [ ] **13. New buttons and a new main menu:** "now it just bland standard rectangles"; look at Age of Empires II's menu of the early 2000s and
+  at similar games. References: `docs/refs/menus/`. Mockups first, the owner picks one, then the plan.

@@ -49,3 +49,14 @@ What NOT to keep: the owner's examples of menus with too much text and clutter, 
 - `2026-12-23_card_panel_words_to_icons.png`: the panel over a card, words only.
 - `2026-12-23_box_selects_part_of_a_regiment.png`: a selection box takes some men of a regiment.
 - `2026-12-23_small_round_woods.png`: small round woods on the battlefield.
+
+## menus/ (main menus of about 1995 to 2002, looked up 2026-12-23 for the menu and button redesign, note 13)
+
+- `age_of_empires2_conquerors_menu.jpg`: the Conquerors menu (2000) as drawn in the HD Edition; from the Steam Workshop item
+  "The Conquerors (AoC) Main Menu Art" (id 559631095). The menu is a place, a street at night: each choice is a thing that hangs in
+  it (a shield, a book, a map) with a wooden name board, and Exit is a signpost.
+- `warcraft3_menu.jpg`: Reign of Chaos (2002), warcraft.wiki.gg "Warcraft III RoC start screen". A live 3D scene with rain on the left, an iron
+  panel on chains at the right; buttons have a riveted frame, a pointed clasp and a coloured inside.
+- `warcraft2_menu.jpg`: Battle.net Edition (1999), warcraft.wiki.gg "Warcarft II BNE start screen". Ink drawings on burnt parchment, dark red
+  stone buttons, gold letters.
+- Not found as a picture that could be opened: Stronghold (2001) and Heroes III (1999).
