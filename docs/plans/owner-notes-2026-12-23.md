@@ -29,6 +29,8 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   at similar games. References: `docs/refs/menus/`. Mockups first, the owner picks one, then the plan.
   Picked 2026-12-23: menu A (street with hanging signs), buttons 2 (oak board). Plan: `docs/plans/menu-and-buttons.md`.
   While it was built (evening): the picture must make sense as a place: through the town gate lies an open road, not more town.
+  Then: a sign's iron pole came out of a window and the houses had different heights; make the houses identical, and the road behind
+  the gate as wide as the gate. Pictures: `docs/refs/owner/2026-12-23_menu_pole_out_of_window.png`, `2026-12-23_menu_houses_differ.png`.
 - [ ] **14. The panel beside a pointed-at regiment is one long line across the screen:** its items should stand in rows, one under the other. Picture:
   `docs/refs/owner/2026-12-23_pointed_regiment_panel_too_wide.png`.
 - [x] **15. F1, F2 and F3 for the speed in a battle: taken back by the owner** the same evening. They are Hold, Follow me and Charge and stay so; the
