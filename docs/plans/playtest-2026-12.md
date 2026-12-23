@@ -122,3 +122,9 @@ fights its battles himself. Fixed on branch `playtest-3-fixes`:
 - [x] Battle fog veiled the men under the camera; it begins behind them now and grows with the distance.
 - [x] Defending from inside the town, one's own wall hid the ladders and the men at the gate: red marks show both.
 - [x] The pale arrows on the ground were explained nowhere; the help names them.
+- [x] Wall archers sent at a foe with a right click all left the wall for the yard, where none could shoot. They stay and shoot that
+  regiment first (`BattleSim.mark_of`); another order or Halt ends it.
+- [x] The result of a battle did not name the converts (or the bones) it brought.
+- [x] An army stopped by a foe in sight, or too short of moves for its order, said nothing.
+- [x] The hero's name was cut in his panel; the round buttons at the right named a town and not what goes on there; Place converts
+  did not say how many are missing ("Converts 49 / 60" now); the ribbon cut its lines and did not warn of a battle likely lost.
