@@ -71,3 +71,7 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   while shooters are selected, bow or blade, for each regiment on its own, with a mark on its card (Total War has the same switch). With blades
   chosen, an attack order closes in and fights; with bows chosen all stays as now. It needs a key of its own: ask the owner which, no key that has a job
   is moved. The computer side must be able to use it too, and the melee damage of the eleven troops has to be looked at, it was never meant to be chosen.
+- [ ] **23. The regiments' icons on the battlefield must show more clearly that a regiment is routing.** Looked up: on the flag only the colour of the frame
+  changes (amber when it wavers, red when it runs, `BattleView.ROUT_COLOUR`), and red is also the Dead's own colour. Recommendation: a sign of its
+  own shape instead of a colour: a routing regiment's flag turns into a torn white flag that flashes, a wavering one gets a small crack or
+  an exclamation mark; the same signs on the regiment cards.
