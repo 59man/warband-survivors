@@ -244,11 +244,16 @@ func test_the_deploy_hint_shows_and_goes_after_the_first_placement() -> void:
 	)
 	T.eq(l.size(), 1, "one hint line")
 	T.eq((l[0] as Label).text, "Drag to place a group; start when ready", "the line")
+	await tree.process_frame
+	var tall: float = b.hud._deploy.size.y
 	b.select_group("all")
 	var zone := b.sim.deploy_zone(b.human)
 	var p := zone.get_center()
 	b.line_order(p - Vector2(10, 0), p + Vector2(10, 0))
 	T.ok(not b.hud.deploy_hint_visible(), "gone after the first placement")
+	await tree.process_frame
+	T.eq(b.hud._deploy.size.y, b.hud._deploy.get_combined_minimum_size().y, "the box closes over it")
+	T.ok(b.hud._deploy.size.y < tall, "lower than with the hint: %s, was %s" % [b.hud._deploy.size.y, tall])
 	T.ok(b.hud.deploy_visible(), "the Start button stays")
 
 

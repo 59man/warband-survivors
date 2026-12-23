@@ -471,8 +471,9 @@ func hide_deploy() -> void:
 
 ## The first group is placed: the hint line has done its job (the Start button stays).
 func deploy_placed() -> void:
-	if _deploy_hint != null:
+	if _deploy_hint != null and _deploy_hint.visible:
 		_deploy_hint.visible = false
+		_deploy.offset_top = _deploy.offset_bottom # as low as its words need: no empty strip where the hint was
 
 
 func deploy_hint_visible() -> bool:
