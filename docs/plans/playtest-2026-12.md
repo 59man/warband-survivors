@@ -148,4 +148,6 @@ fights its battles himself. Fixed on branch `playtest-3-fixes`:
   `Battle.spell_sums`), and a regiment under a spell or a hero's call says which and its numbers (`UnitStats.effect_words`).
 
 Not built (small, taste): cards move when a regiment dies and two rows become one; the turn list is gone after loading a save. Not
-reached by a tester: the Rock Thrower (it shoots at walls only), a quick battle against a town.
+reached by a tester: a quick battle against a town, and the Rock Thrower. Three computer-played sieges tried the thrower instead (200
+Beasts and 2 ladders against 130 Humans, 2 towers): two throwers break both towers in each run; 188 and 179 Beasts are left, 177
+without throwers. No wall section fell before the gate did.
