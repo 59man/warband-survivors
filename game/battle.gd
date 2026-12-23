@@ -817,8 +817,7 @@ func ladder_at(px: Vector2) -> int:
 ## The standing tower, wall section or gate of another side that is seen under screen point `px`, its front included; null
 ## when none.
 func structure_at(px: Vector2) -> SimUnit:
-	var from := camera.camera.project_ray_origin(px)
-	var dir := camera.camera.project_ray_normal(px)
+	var from := camera.camera.global_position
 	var best: SimUnit = null
 	var best_d := INF
 	var all: Array[SimUnit] = sim.towers + sim.sections
@@ -827,7 +826,7 @@ func structure_at(px: Vector2) -> SimUnit:
 	for t in all:
 		if t.dead or t.side == human:
 			continue
-		var hit: Variant = view.block_box(sim.block_of(t)).intersects_ray(from, dir)
+		var hit: Variant = _hit_block(px, sim.block_of(t))
 		if hit != null and from.distance_to(hit) < best_d:
 			best = t
 			best_d = from.distance_to(hit)
@@ -872,12 +871,27 @@ func _wall_ids() -> Array[int]:
 	return ids
 
 
-## The sim point under the pointer `px`: on a wall-top or tower when the ray meets one at the wall's height, else on the
-## ground. ponytail: a tower is taken at the wall's height (its deck is higher), so a click on a tower lands a few metres
+## The sim point under the pointer `px`: on a wall-top or tower when the ray meets one at the wall's height or on its side
+## (then the edge nearest the eye), else on the ground. ponytail: a tower is taken at the wall's height (its deck is higher), so a click on a tower lands a few metres
 ## off; exact enough to pick the tower, the order takes the places nearest the point.
 func _point_at(px: Vector2) -> Vector2:
 	var top := camera.ground_point(px, GameData.WALL_HEIGHT)
-	return top if view.ground_height_at(top) >= GameData.WALL_HEIGHT else camera.ground_point(px)
+	if view.ground_height_at(top) >= GameData.WALL_HEIGHT:
+		return top
+	var best := camera.ground_point(px)
+	var best_d := INF
+	for b: Dictionary in sim.blocks:
+		if (b.piece == "wall" or b.piece == "tower") and view.ground_height_at(b.rect.get_center()) >= GameData.WALL_HEIGHT:
+			var hit: Variant = _hit_block(px, b.rect)
+			if hit != null and camera.camera.global_position.distance_to(hit) < best_d:
+				best_d = camera.camera.global_position.distance_to(hit)
+				best = Vector2(hit.x, hit.z).clamp(b.rect.position, b.rect.end - Vector2(0.01, 0.01))
+	return best
+
+
+## Where the ray through screen point `px` meets the piece of wall on block `r` (BattleView.block_box); null when it misses.
+func _hit_block(px: Vector2, r: Rect2) -> Variant:
+	return view.block_box(r).intersects_ray(camera.camera.project_ray_origin(px), camera.camera.project_ray_normal(px))
 
 
 func _end_right() -> void:
