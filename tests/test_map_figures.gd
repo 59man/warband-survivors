@@ -140,6 +140,11 @@ func test_plate_shows_the_siege_hint_on_a_hovered_foe_town() -> void:
 	T.ok(p.hint_kind == "", "no hint before hovering")
 	m.hover_at(m.screen_of(c.state.cities[foe].cell) - Vector2(0.0, MapScreen.TOP_H))
 	T.ok(p.hint_kind == "siege", "hint on the hovered foe town")
+	T.eq(p._hint_text.text, "siege" if p.has_wall else "attack", "a siege where a wall stands")
+	p.show_town("Emberfall", Color.RED, "20", not p.has_wall, 0) # playtest round 3: a ladder and "siege" over an unwalled village
+	p.set_hint("siege")
+	T.eq(p._hint_text.text, "siege" if p.has_wall else "attack", "and the other way round")
+	T.eq(p._hint.get_child(1).visible, p.has_wall, "the ladder goes with the wall")
 	m.hover_at(Vector2(-50, -50))
 	T.ok(p.hint_kind == "", "gone when the mouse leaves")
 

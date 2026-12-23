@@ -84,11 +84,13 @@ func show_town(town_name: String, colour: Color, garrison: String, wall: bool, t
 	_fit()
 
 
-## The right-click hint under the plate: "siege" (mouse, arrow, ladder) or "" for none.
+## The right-click hint under the plate: "siege" (mouse, arrow, ladder; "attack" without the ladder where no wall is known)
+## or "" for none.
 func set_hint(kind: String) -> void:
 	hint_kind = kind
 	_hint.visible = kind != ""
-	_hint_text.text = kind
+	_hint.get_child(1).visible = has_wall
+	_hint_text.text = kind if has_wall else "attack"
 	_fit()
 
 
