@@ -7,6 +7,7 @@ extends Node3D
 
 signal thunder
 
+const FOG_NEAR := 0.8 # the share of the way to the ground in the middle of the picture where a fog with a span begins
 const FLASH_MIN := 8.0
 const FLASH_MAX := 20.0
 const FLASH_TIME := 0.15 # seconds a flash lasts
@@ -48,7 +49,8 @@ func setup(weather_kind: String, env: Environment, sun: DirectionalLight3D, came
 	var light: float = _look.get("light_mult", 1.0)
 	if _look.get("fog_density", 0.0) > 0.0: # depth fog (the Compatibility renderer has no volumetric fog)
 		env.fog_enabled = true
-		env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+		# `fog_span`: a fog that begins at the ground the camera looks at and is full (fog_density) that many metres behind it
+		env.fog_mode = Environment.FOG_MODE_DEPTH if _look.has("fog_span") else Environment.FOG_MODE_EXPONENTIAL
 		env.fog_sky_affect = 0.0 # the sky has its own tint
 	env.fog_density = _look.get("fog_density", env.fog_density)
 	env.fog_light_color = _look.get("fog_colour", env.fog_light_color)
@@ -79,6 +81,9 @@ func _process(dt: float) -> void:
 func tick(dt: float) -> void:
 	if rain != null and _camera != null:
 		_follow()
+	if _look.has("fog_span") and _camera != null and _camera.is_inside_tree():
+		_env.fog_depth_begin = _to_ground() * FOG_NEAR
+		_env.fog_depth_end = _env.fog_depth_begin + float(_look.fog_span)
 	if _sun == null:
 		return
 	if _flash_left > 0.0:
@@ -95,6 +100,12 @@ func tick(dt: float) -> void:
 		if until_flash < 0.0:
 			flash()
 			until_flash = _rng.randf_range(FLASH_MIN, FLASH_MAX)
+
+
+## Metres from the camera to the ground in the middle of its picture, so the men it watches stand clear at any zoom.
+func _to_ground() -> float:
+	var t := _camera.global_transform
+	return t.origin.y / maxf(t.basis.z.y, 0.1)
 
 
 ## A lightning flash now: the sun and the sky blaze for FLASH_TIME, the thunder follows.
