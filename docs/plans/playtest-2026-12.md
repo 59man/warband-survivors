@@ -1,0 +1,62 @@
+# Playtest, December 2026: three testers, one list
+
+Three agents played the real game with a mouse on a hidden screen on 2026-12-22 (build `a933834`): the campaign (Humans,
+small map, 8 turns), battles and sieges, and a newcomer who read nothing beforehand. They wrote 70 notes; the same
+trouble is one line here. C, B and N say who met it. Their own words and pictures: `build/playtest/2026-12-22/` in the
+main checkout (not in git). The usage limit stopped the campaign and battle testers early: not played yet are the later
+campaign turns, the Beasts, the river crossing, the Beasts and the Cult in battle, and mages.
+
+## Clear faults: fixed without asking
+
+Most harmful first.
+
+- [x] 1. A selected regiment that breaks stops the flags, cards and selection, with a script error on every tick (B, N)
+- [x] 2. The deploy tip covers the Start box's text (C, B, N)
+- [ ] 3. Marching infantry lean so far forward that they seem to lie on the ground (B)
+- [ ] 4. Tips open over a question and hide its buttons, and come after the step they explain (C, N)
+- [ ] 5. The movement range on the campaign map sinks into the ground: saw-tooth triangles (C)
+- [ ] 6. The selected army on the map is a white glowing blob; its number is wider than its plate (C, N)
+- [ ] 7. Gold vanishes: refilling regiments costs gold, no word says so, and the bar shows +90 without the upkeep (C, N)
+- [ ] 8. Unclaimed troops wear the player's blue, on the cards and in the melee (C, N)
+- [ ] 9. A click on the list of battles puts the camera inside the banner pole (C)
+- [ ] 10. Archers sent at a wall or gate stand still for a minute with a red line (B)
+- [ ] 11. Foot sent up a ladder is split: a part hacks at the gate by hand (B)
+- [ ] 12. One town, three numbers: "~100", "about 100" and 60 (C, N)
+- [ ] 13. Help and the pause menu change their height per page, so the next tab moves away from the mouse (C, B, N)
+- [ ] 14. The assault panel cuts off its buttons at the lower edge (C, N)
+- [ ] 15. A finished building and the plunder of a town pass without a word (C, N)
+- [ ] 16. The formation buttons have no tooltip during deployment (N)
+- [ ] 17. The card marks have no words: "fighting, losing", "fleeing", "shooting" belong in the tooltip (B, N)
+- [ ] 18. The Captain's death is one small word in the top bar (N)
+- [ ] 19. The upkeep paragraph in Help is a list of brackets nobody can read (C)
+- [ ] 20. The town screen leaves a black strip on the right at 1600x900 (C, N)
+- [ ] 21. Small ones: "1 turns"; "RB at the crosshair" in the help; group numbers lost on the cream cards (C, B, N)
+
+## Bigger or a matter of taste: the owner's choice
+
+The recommendation comes first in each line.
+
+- [ ] A. **Something to do on turns 1 to 3.** The cheapest regiment costs 1200, the treasury holds 400 and earns 90 a turn, so
+  the first hire comes on about turn 9. Recommended: hire part of a regiment (10 men at a time). (C, N)
+- [ ] B. **An opening panel** with the goal, the rivals and the nearest unclaimed town, that town visible through the fog. (C, N)
+- [ ] C. **A way back from an assault**: "Withdraw" and "Lay siege" beside Fight and Auto-resolve. (C)
+- [ ] D. **A turn report**: built, refilled, lost, seen, plundered; a click goes there. (C, N)
+- [ ] E. **Expected losses before a battle** instead of "51 % of the strength is yours". (C, N)
+- [ ] F. **More than one man on a ladder**, and more ladders for a big army: 250 men wait under the wall. (B)
+- [ ] G. **Pointers and a light for ladders, gate and stairs**, as foes already have. (B)
+- [ ] H. **Start battles in command mode**; today Start switches to the Captain. (B)
+- [ ] I. **One result screen** with plunder, income and experience, not two; on a defeat, who fled and who died. (C, N)
+- [ ] J. **Names under the unit cards** when hiring and in quick battle, and "Levy" instead of "Recruit". (C, N)
+- [ ] K. **Lighter walls on the shaded side** in a siege: men at the gate vanish in black. (B)
+- [ ] L. **Wall defenders in one rank at the outer parapet**, a second behind it; now half of them face the town. (B)
+- [ ] M. "Auto" under the Captain sounds like "play for me"; better "Fights by himself". (N)
+- [ ] N. "Your first turns" as page 1 of Help, with pictures. (N)
+
+## What worked
+
+Save and load, also from the question before a battle; the ribbon's "Attack Saint Vey's Hold, 230 against 60"; the march
+preview; the pointers; the tiles of the pause menu; the town's drawings with price and turns; auto-resolve's losses.
+
+## Round 2
+
+After the faults above are fixed: the campaign and battle testers go on with what they had not reached.
