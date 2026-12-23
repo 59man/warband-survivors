@@ -14,6 +14,21 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
+## 46. Three testers played: choose what comes next (2026-12-23)
+
+- [ ] Looked at the choices
+
+Three agents played the campaign, battles and sieges and left 70 notes. The clear faults are fixed: a broken regiment no
+longer stops the flags and cards, men no longer seem to lie down when the camera is close, the first turn's tips name the
+next step, a new turn says where the gold went, formation buttons and card marks have words, and a right click on a ladder
+sends all the picked foot up it.
+
+What is a matter of taste is yours: the lines A to N in `docs/plans/playtest-2026-12.md`, the recommendation first in each.
+Write letters here (for example "A, C, F yes, M no"). Most wanted by the testers: A (something to buy on turns 1 to 3),
+C (a way back from an assault), D (a turn report) and F (more than one man on a ladder).
+
+Your answer:
+
 ## 45. Play the evening's notes and the new heroes (2026-12-22)
 
 - [ ] Played a battle and a siege

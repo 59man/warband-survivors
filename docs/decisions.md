@@ -1443,3 +1443,18 @@ own rules unless the owner says otherwise.
   Dead), and two roster sieges (the ram at 3 to 1, gravediggers at 1 to 1).
 - More ladders never lower the attacker's odds, more towers never raise them (`tests/test_auto_resolve.gd`).
 
+## Playtest round 1: what its fixes decided (2026-12-23)
+
+The list, with what stays for the owner (A to N): `docs/plans/playtest-2026-12.md`.
+
+- **Camera:** close up it comes down to 30 degrees with a 50 degree lens (`CameraRig.CLOSE_PITCH`, `CLOSE_FOV`); the far view
+  is unchanged. The campaign map keeps the old view (`close_view` false).
+- **Ladders:** a right click on a ladder (`BattleSim.climb`) sends all picked climbers up that one: `AI_LADDER_COLUMN` in
+  file, the rest in rows of `LADDER_WAIT_ROW` behind, none to the gate. A charge still splits between ladders and gate.
+- **Gold:** the top bar shows income less upkeep. Refilling costs extra and is told at the start of the turn, with finished
+  buildings and plunder (`Campaign.take_news`).
+- **Numbers of others:** rounded to tens below 200 men, to hundreds above (`ArmyPanel.rough`); before, 60 men read "100".
+- **First turn's tips:** one at a time, always the next step (army, march, town, end turn), under the top bar, never over a
+  question.
+- **Troops of no faction:** pictures without colour; the player's blue belongs to the Humans only.
+- **Archers sent at a wall:** no change. They shot from where they stood: 2400 arrows and 18 kills in 75 s.
