@@ -270,6 +270,9 @@ func refresh(cards: Array[Dictionary], waiting: Array[Dictionary] = [], can_move
 			d.get("full", 0),
 			roundi(d.get("morale", 1.0) * 100.0),
 		] + marks_text(d)
+		var spell := UnitStats.spell_words(d.get("key", "")) if GameData.UNITS.has(d.get("key", "")) else ""
+		if spell != "":
+			card.tooltip_text += "\n" + spell[0].to_upper() + spell.substr(1)
 		card.position = Vector2(reserved_left + MARGIN + r.position.x, r.position.y)
 		card.size = r.size
 		card.visible = true

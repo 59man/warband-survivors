@@ -431,3 +431,12 @@ func test_horde_pays_no_troop_upkeep() -> void:
 	T.eq(c.army_upkeep(a.id), c.upkeep(beast), "the army's upkeep is the faction's")
 	var hero := c.hero_upkeep(a)
 	T.eq(c.upkeep(beast), hero, "only a hero is paid for")
+
+
+func test_a_burnt_town_is_told() -> void:
+	var c := _horde()
+	var beast := _beast(c)
+	c.take_news(beast)
+	c._burn(_foe_town(c, beast), beast)
+	var news := c.take_news(beast)
+	T.ok(str(news).contains("is burnt") and str(news).contains("%d meat" % CampaignData.BURN_MEAT), "what burning gave: %s" % [news])

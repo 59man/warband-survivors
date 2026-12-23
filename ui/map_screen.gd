@@ -552,7 +552,8 @@ func _update_panels() -> void:
 		say("")
 	_hero_card.visible = false
 	_army_panel.visible = true
-	if city >= 0 and c.known_city(c.state.current, city).get("owner", c.state.current) != c.state.current:
+	var besieges := selected >= 0 and c.besieged_city(selected) >= 0 # an army beside a ruin it burnt has nothing to besiege
+	if city >= 0 and (selected < 0 or besieges) and c.known_city(c.state.current, city).get("owner", c.state.current) != c.state.current:
 		Tips.show(self, "siege", TIP_AT) # the town as seen: a never-seen town tells nothing
 	if selected >= 0:
 		var a: Dictionary = c.state.armies[c.army_index(selected)]
@@ -798,6 +799,7 @@ func _build() -> void:
 	_confirm = ConfirmDialog.new()
 	_confirm.opened.connect(lock.bind(true))
 	_confirm.closed.connect(lock.bind(false))
+	_confirm.no.pressed.connect(_next_tip) # ask() took the tip away
 	add_child(_confirm)
 	_yes = _confirm.yes
 	_no = _confirm.no

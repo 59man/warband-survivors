@@ -95,7 +95,8 @@ func _row(id: String, picture: Texture2D, icon: String, title: String, state: St
 	for line: Array in [[title, 18, UiTheme.TEXT, 1.0], [state, 18, UiTheme.DIM, 23.0]]:
 		var l := UiTheme.label(b, line[0], line[1], line[2])
 		l.position = Vector2(ROW_H + 2.0, line[3])
+		l.clip_text = true # before the size: a label is never narrower than text it does not clip
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		l.size = Vector2(WIDTH - 12.0 - ROW_H - 6.0, 24.0)
-		l.clip_text = true
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return b

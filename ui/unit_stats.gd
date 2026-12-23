@@ -180,6 +180,12 @@ static func rows(key: String, side: int, sim: BattleSim, selected := -1, hp := -
 	return out
 
 
+## "casts Ash storm by itself, every 7 s"; "" for a troop with no spell. Nobody aims a spell, so the words say it.
+static func spell_words(key: String) -> String:
+	var d: Dictionary = GameData.UNITS[key]
+	return _short("casts %s by itself, every %s s" % [GameData.SPELLS[d.spell].name, _n(d.attack_time)]) if d.has("spell") else ""
+
+
 ## What troop `key` does in a few numbers, before any battle: "125 health, 9 damage, 3 armour, 1.2 m reach, 7 m/s, strong
 ## against Cavalry, weak against Archers" (the counters of BEATS and the unit's own `vs`; not for a mage or an engine).
 static func facts(key: String) -> String:
@@ -190,7 +196,7 @@ static func facts(key: String) -> String:
 		"%s m %s" % [_n(u.reach), "range" if u.ranged else "reach"], "%s m/s" % _n(u.speed),
 	]
 	if d.has("spell"):
-		out.append("casts " + String(GameData.SPELLS[d.spell].name))
+		out.append(spell_words(key))
 	elif not u.engine:
 		for word: String in ["strong", "weak"]:
 			var foes: Array[String] = []

@@ -44,7 +44,7 @@ const TIPS := {
 	},
 	"siege": {
 		title = "Siege",
-		lines = ["Right click a foe town to march on it and lay siege. Assault or Sally out from the panel."],
+		lines = ["Right click a foe town to march on it and lay siege. The panel then has Assault."],
 	},
 }
 

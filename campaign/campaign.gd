@@ -189,9 +189,13 @@ func _burn(city: int, faction: int) -> void:
 	var ct: Dictionary = state.cities[city]
 	var first: bool = not ct.get("ruin", false)
 	if first and faction >= 0:
-		state.factions[faction].gold += roundi(city_worth(city) * CampaignData.BURN_SHARE)
+		var gold := roundi(city_worth(city) * CampaignData.BURN_SHARE)
+		var spoils := "%d gold" % gold
+		state.factions[faction].gold += gold
 		if CampaignData.economy(faction_kind(faction)).get("meat", false):
 			state.factions[faction].meat = meat(faction) + CampaignData.BURN_MEAT
+			spoils += " and %d meat" % CampaignData.BURN_MEAT
+		_tell(faction, "%s is burnt: %s. A horde holds no town." % [map().nodes[ct.node].city, spoils])
 	ct.owner = -1
 	ct.ruin = true
 	ct.buildings = { }

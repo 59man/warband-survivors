@@ -539,7 +539,7 @@ func _show_summary(info: Dictionary, res: Dictionary) -> void:
 	var body := ""
 	if info.city != "":
 		body = (
-			"%s falls to %s." % [info.city, _faction_name(info.factions[0])]
+			("%s is burnt by %s." if current.is_horde(info.factions[0]) else "%s falls to %s.") % [info.city, _faction_name(info.factions[0])]
 			if res.city_taken
 			else "%s holds." % info.city
 		)

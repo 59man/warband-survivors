@@ -110,7 +110,7 @@ func test_terrain_descs_are_on_the_terrain_page() -> void:
 		if GameData.UNITS[k].get("arc", false):
 			T.ok(flat.contains(String(GameData.UNITS[k].name).trim_suffix("man")), "the arcing list names %s" % k)
 	var ways := _page("SIEGE: STAIRS")
-	T.ok(ways.contains("STAIR DOORS") and ways.contains("climb for %d s" % roundi(GameData.STAIR_TIME)), "stairs")
+	T.ok(ways.contains("Stair doors") and ways.contains("climb for %d s" % roundi(GameData.STAIR_TIME)), "stairs")
 	T.ok(ways.contains("Ladders:") and ways.contains("open it for good"), "ladders and openers")
 
 

@@ -458,3 +458,10 @@ func test_a_right_click_on_a_ladder_sends_the_foot_up_it() -> void:
 	T.eq(waiting.size(), b.sim.group_ids(0, "inf").size(), "all of them, to that ladder")
 	b.select_units(b.sim.group_ids(0, "rng"))
 	T.ok(b.cursor_at(px) != "climb", "archers do not climb")
+
+
+## Playtest round 2 (2026-12): mages cast by themselves and nothing on the battle screen said so.
+func test_a_mages_card_names_its_spell() -> void:
+	for k: String in GameData.UNITS:
+		T.eq(UnitStats.spell_words(k) != "", GameData.UNITS[k].has("spell"), k)
+	T.eq(UnitStats.spell_words("lamp_sister"), "casts Mend by itself, every %s s" % str(snappedf(GameData.UNITS.lamp_sister.attack_time, 0.1)).trim_suffix(".0"), "name and time")

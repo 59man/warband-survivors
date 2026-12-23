@@ -190,6 +190,24 @@ func test_the_first_turns_tips_follow_the_player() -> void:
 	T.eq(key.call(), "town", "marched: the town")
 
 
+## Playtest round 2 (2026-12): "No" to a question left the first turn without its tip.
+func test_a_question_answered_no_brings_the_tip_back() -> void:
+	Settings.tips = true
+	Settings.seen_tips = PackedStringArray()
+	var m := MapScreen.new()
+	vp.add_child(m)
+	m.size = Vector2(1280, 800)
+	m.open(Campaign.create(1))
+	m._next_tip()
+	T.ok(m.get_node_or_null("Tip") != null, "the first tip")
+	m.ask("End turn?", "", "Yes", "No", func() -> void: pass)
+	await tree.process_frame
+	T.ok(m.get_node_or_null("Tip") == null, "not over a question")
+	m._confirm.no.pressed.emit()
+	await tree.process_frame
+	T.ok(m.get_node_or_null("Tip") != null, "back after No")
+
+
 func test_a_tip_hides_under_the_pause_panel_and_comes_back() -> void:
 	Settings.tips = true
 	Settings.seen_tips = []

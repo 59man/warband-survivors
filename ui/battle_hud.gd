@@ -1409,7 +1409,7 @@ static func _siege_troops_help() -> String:
 ## The siege's way up the wall: stair doors for the defenders, ladders for the attackers (numbers from GameData).
 static func _siege_help2() -> String:
 	var t := "SIEGE: STAIRS AND LADDERS\n"
-	t += "STAIR DOORS inside the wall: when you defend, right click or drag on the wall-top with troops selected.\n"
+	t += "Stair doors inside the wall: when you defend, right click or drag on the wall-top with troops selected.\n"
 	t += "The selected ranged troops and infantry walk to the nearest door, climb for %d s and take the places nearest the point (the rest wait by the door).\n" % roundi(
 		GameData.STAIR_TIME
 	)
