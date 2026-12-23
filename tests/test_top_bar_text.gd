@@ -48,6 +48,9 @@ func test_names_and_counts() -> void:
 		T.eq(b.hud.top_bar.count_text(i), str(living(b, i)), "living count of side %d" % i)
 	for want in ["Captain", "ready"]:
 		T.ok(s.contains(want), "bar has " + want)
+	b.sim.sides[b.human].hero.key = "veil_mother" # playtest round 3: every hero was "Captain" here
+	b.hud.refresh(1.0)
+	T.ok(b.hud.status_text().contains(GameData.UNITS.veil_mother.name), "another hero by its own name")
 
 
 func test_balance_share_is_the_living_ratio() -> void:

@@ -732,11 +732,11 @@ func top_info() -> Dictionary:
 		return d
 	var s := sim.sides[h]
 	if s.hero == null:
-		d.captain = "No Captain"
+		d.captain = "No hero"
 	elif s.hero.dead:
-		d.captain = "Captain fallen"
+		d.captain = "%s fallen" % GameData.UNITS[s.hero.key].name
 	else:
-		d.captain = "Captain %d/%d" % [ceili(maxf(s.hero.hp, 0.0)), ceili(s.hero.max_hp)]
+		d.captain = "%s %d/%d" % [GameData.UNITS[s.hero.key].name, ceili(maxf(s.hero.hp, 0.0)), ceili(s.hero.max_hp)]
 		d.cry = maxf(_battle.sim.ability_wait(h, 0), 0.0)
 		d.ability = _ability(h)
 	d.mode = "%s mode" % _battle.mode.capitalize()
