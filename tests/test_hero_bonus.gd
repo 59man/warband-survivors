@@ -28,7 +28,7 @@ func test_bonus_absent_is_todays_battle() -> void:
 	var s := BattleSim.new(Presets.make("field", 1, 1.0))
 	for i in 900:
 		s.step()
-	T.eq(s.state_hash(), 3465998697, "the field preset, no bonus, is unchanged") # 2143159033 before TROOP_HP_SCALE 6.375 (owner 2026-12-22)
+	T.eq(s.state_hash(), 35259191, "the field preset, no bonus, is unchanged") # owner notes 2026-12-23 (men engage at 6 m, a landed cavalry charge breaks ranks, larger woods and ridges) changed it on purpose: 3465998697 -> 35259191; 2143159033 before TROOP_HP_SCALE 6.375 (owner 2026-12-22)
 
 
 ## `army_dmg` multiplies every troop's damage, `hero_dmg` the hero's own; `army_speed` the troops' speed.

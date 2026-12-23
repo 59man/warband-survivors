@@ -285,6 +285,9 @@ func test_mangonels_lower_the_counted_wall() -> void:
 
 
 class StubRenderer extends Node3D:
+	var struck: Array[Dictionary] = []
+
+
 	func setup(_colours: Array[Color]) -> void:
 		pass
 

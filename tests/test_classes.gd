@@ -20,14 +20,16 @@ extends RefCounted
 ## Owner 2026-12-22 (TROOP_HP_SCALE 8.5 -> 6.375, 25 % less health) moved all seven on purpose; they were skirmish 1888619441,
 ## last_stand 3098834130, mirror 2243775386, field 3612095543, siege 3782221037, defence 2846690696, crossing 2844477419.
 ## Melee at contact, Total War style (owner 2026-12-22, BattleSim._brawl_target, _close_foe), moved the fighting ones on purpose.
+## Owner notes 2026-12-23 (men engage at 6 m, a landed cavalry charge breaks ranks, larger woods and ridges) changed it on purpose:
+## with those three switched off every preset gave its old number again.
 const HASHES := {
-	skirmish = 3438533901,
-	last_stand = 4019271701,
-	mirror = 2954908479,
-	field = 3956649691,
-	siege = 1078132213, # playtest choice L 2026-12-23 (wall ranks at the outer parapet, stairs come out behind them) changed it on purpose: 516319403 -> 1078132213
-	defence = 1249863606, # the same change: 2550555759 -> 1249863606
-	crossing = 533299832,
+	skirmish = 670945378,
+	last_stand = 3848743334,
+	mirror = 2536987264,
+	field = 2621383067,
+	siege = 3424374685, # playtest choice L 2026-12-23 (wall ranks at the outer parapet, stairs come out behind them) changed it on purpose: 516319403 -> 1078132213
+	defence = 1323634096, # the same change: 2550555759 -> 1249863606
+	crossing = 1127780903,
 }
 
 
