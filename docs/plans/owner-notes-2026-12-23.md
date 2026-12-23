@@ -14,3 +14,5 @@ One round, one branch: `melee-2` (worktree `.claude/worktrees/m2`). New owner no
 - [ ] **5. Nobody can tell what a Horned Colossus counts as** (cavalry? a beast?), so nobody knows which bonuses apply to it.
 - [ ] **6. A selection takes whole regiments.** A box over a part of a regiment selected only the men inside it; it should
   select all of them. Picture: `docs/refs/owner/2026-12-23_box_selects_part_of_a_regiment.png`.
+- [ ] **7. Forests, marshes and hills much bigger, and not circles any more:** more varied outlines. Look first at how Total War:
+  Warhammer lays out its battlefields.
