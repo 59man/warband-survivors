@@ -14,6 +14,24 @@ cd ~/Desktop/SCRIPTS_coding/game_create
 
 ## Now
 
+## 47. Play your notes of 2026-12-23
+
+- [ ] Played
+
+Run `tools/play.sh` on `main` (it imports first). All eleven notes are built; the town (note 12) waits for your answers.
+
+- **Melee:** most of a regiment now fights, and a cavalry charge that lands spreads over the whole foe regiment. Fights end sooner,
+  some in half the time: say if they are now too short.
+- **Shooters** put the bow away and draw a sword or an axe when a foe reaches them, and take the bow again after.
+- **Sounds:** swords, axes, clubs, spears, claws, shields, bows, crossbows, slings, engines, each with the stroke you see. Nobody has
+  listened to them in a battle yet. Say which sound wrong, too loud or too many.
+- **Fields:** a few large woods, marshes and ridges with uneven edges instead of small round ones.
+- **Selecting:** a box over a part of a regiment takes all of it. The panel over a card has icons and says what a troop counts as.
+- **Alt + right click** keeps the formation. It worked on a hidden test screen; your desktop may still take Alt + click to move the
+  window, so please try it.
+- **Options, Controls:** click a key, press the new one. A key that is taken swaps with the other action.
+- **Campaign map:** real ground for hills, woods and marshes, soft edges, thin roads, thicker woods.
+
 ## 46. Three testers played: choose what comes next (2026-12-23)
 
 - [ ] Looked at the choices

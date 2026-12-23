@@ -4,7 +4,14 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 `docs/decisions.md`. The 2D prototype's history (v1 to v3) is in git before the `phase-0` merge.
 
 ## Handoff (updated after every task; owner says just "continue" in a new session)
-- **NOW (2026-12-23, night):** PLAYTEST ROUND 3 (siege defence, Beasts, mages, Cult campaign, a quick battle against a town with Rock
+- **NOW (2026-12-23, late):** the owner's eleven notes of the day (`docs/plans/owner-notes-2026-12-23.md`) DONE and MERGED to main from
+  `melee-2` + `--import`, owner task 47, numbers in `docs/decisions.md`. Self-check on `melee-2`: 1930 tests passed, 13 failed, one
+  test file did not load; all were tests that the new rules outdated (pinned battles, stand-in renderers, the old sound picker), each
+  corrected and passing on its own, no second full run; 9 battles and 6 campaigns as before, step timing passes. NEXT: note 12, redesign the town: ASK the
+  owner the clarification questions first, then plan. Not heard by anyone: the new sounds. Not tried on the real desktop: Alt + right
+  click. Do not run `gdscript-formatter` on whole old files: it flips them to its other layout and broke `battle_view.gd`. Merged worktrees `m2`, `p3fix`,
+  `ptfix` can go. GitHub is at `8d4fbd5`, a push needs the owner's OK.
+- **WAS (2026-12-23, night):** PLAYTEST ROUND 3 (siege defence, Beasts, mages, Cult campaign, a quick battle against a town with Rock
   Throwers) DONE and MERGED to main + `--import`; list under "Round 3" in `docs/plans/playtest-2026-12.md`. Last two faults: the front
   of a wall could hardly be aimed at by an engine, and the side of one's own wall meant the ground (`Battle.structure_at`,
   `_point_at`, both by `BattleView.block_box`). Self-check on the final code: exit 0, 182 jobs, 1936 tests, 9 battles, 6 campaigns.

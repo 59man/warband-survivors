@@ -1,27 +1,27 @@
 # Owner notes, 2026-12-23 (midday)
 
-One round, one branch: `melee-2` (worktree `.claude/worktrees/m2`). New owner notes go into this list until it is merged.
+One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/decisions.md`, owner task 47). Open: note 12.
 
-- [ ] **1. Men break ranks more in a melee**, so that most of a regiment attacks. Picture:
+- [x] **1. Men break ranks more in a melee**, so that most of a regiment attacks. Picture:
   `docs/refs/owner/2026-12-23_halberdiers_stand_while_giant_fights.png`: a Horned Colossus fights the end of a Halberdier
   regiment, two or three men strike back, the other thirty stand in their ranks.
-- [ ] **2. More and finer battle sounds**, not only clashing: a sword's swing, a club's smash, a bow's shot and so on, and they
+- [x] **2. More and finer battle sounds**, not only clashing: a sword's swing, a club's smash, a bow's shot and so on, and they
   follow the animation (the sound comes with the stroke that is seen).
-- [ ] **3. Shooters change to a hand weapon in a melee**: the animation, and a small sword, axe or knife in the hand.
-- [ ] **4. Icons in the small panel over a regiment's card**, instead of only words. Picture:
+- [x] **3. Shooters change to a hand weapon in a melee**: the animation, and a small sword, axe or knife in the hand.
+- [x] **4. Icons in the small panel over a regiment's card**, instead of only words. Picture:
   `docs/refs/owner/2026-12-23_card_panel_words_to_icons.png` ("41 of 60 men, morale 40%; Fighting, winning; wavering; charges;
   Steadfast on 25: +2 armour, x0.5 morale lost").
-- [ ] **5. Nobody can tell what a Horned Colossus counts as** (cavalry? a beast?), so nobody knows which bonuses apply to it.
-- [ ] **6. A selection takes whole regiments.** A box over a part of a regiment selected only the men inside it; it should
+- [x] **5. Nobody can tell what a Horned Colossus counts as** (cavalry? a beast?), so nobody knows which bonuses apply to it.
+- [x] **6. A selection takes whole regiments.** A box over a part of a regiment selected only the men inside it; it should
   select all of them. Picture: `docs/refs/owner/2026-12-23_box_selects_part_of_a_regiment.png`.
-- [ ] **7. Forests, marshes and hills much bigger, and not circles any more:** more varied outlines. Look first at how Total War:
+- [x] **7. Forests, marshes and hills much bigger, and not circles any more:** more varied outlines. Look first at how Total War:
   Warhammer lays out its battlefields. Picture: `docs/refs/owner/2026-12-23_small_round_woods.png`.
-- [ ] **8. A cavalry charge breaks ranks and falls on the whole foe regiment.** In the picture the riders reach the end of a
+- [x] **8. A cavalry charge breaks ranks and falls on the whole foe regiment.** In the picture the riders reach the end of a
   crossbow line, two or three fight and the rest stand in their block. Picture:
   `docs/refs/owner/2026-12-23_cavalry_charge_stays_in_ranks.png`.
-- [ ] **9. Alt + right click in battle** (keep the formation): check whether it works.
-- [ ] **10. A more detailed, clear campaign map:** "now it looks like few pixelated mess".
-- [ ] **11. A menu in the settings to change the key bindings.**
+- [x] **9. Alt + right click in battle** (keep the formation): check whether it works.
+- [x] **10. A more detailed, clear campaign map:** "now it looks like few pixelated mess".
+- [x] **11. A menu in the settings to change the key bindings.**
 - [ ] **12. Redesign the town** (asked again; first noted 2026-12-22 in `phase-10-design.md` "4b", and on 2026-12-18 for the
   town screen's graphics in `phase-9-owner-answers.md`). Part 4b dressed the siege towns; the town itself was not redesigned.
   **Ask him the clarification questions first, before any plan** (owner, 2026-12-23).
