@@ -285,6 +285,13 @@ func test_a_giants_card_tells_his_health_and_his_use() -> void:
 	bar.free()
 
 
+## The first wording said a ram "breaks walls and towers from afar", and nothing of a Mangonel.
+func test_an_engine_says_what_it_hits() -> void:
+	T.eq(UnitStats.role_words("ram"), "hits gates only, never men", "at arm's length")
+	T.eq(UnitStats.role_words("mangonel"), "hits towers, walls, then gates, never men", "a shooter")
+	T.eq(UnitStats.role_words("rock_thrower"), "hits towers, walls, then gates, and the men by them", "its boulder bursts")
+
+
 ## Playtest round 3 (2026-12): a regiment under a spell did not say so, and a mage's card named its spell without what it does.
 func test_a_card_tells_the_spells_on_its_regiment() -> void:
 	var b := start()

@@ -167,7 +167,7 @@ static func rows(key: String, side: int, sim: BattleSim, selected := -1, hp := -
 	if d.has("spell"):
 		out.append(["Spell", GameData.SPELLS[d.spell].name, d.get("icon", "flame")])
 	if d.get("engine", false):
-		out.append(["Engine", "hits towers, walls, then gates" if u.ranged else "hits gates only", "ram"])
+		out.append(["Engine", engine_words(d), "ram"])
 	if d.get("breaks_walls", false):
 		out.append(["Walls", "breaks them", "ram"])
 	if d.get("ranged_in", 1.0) != 1.0:
@@ -243,6 +243,11 @@ static func facts(key: String) -> String:
 	return _short(", ".join(out))
 
 
+## What an engine of data block `d` hits.
+static func engine_words(d: Dictionary) -> String:
+	return "hits towers, walls, then gates" if d.reach >= GameData.RANGED_REACH else "hits gates only"
+
+
 ## What sets a troop apart in a fight beyond its numbers, from its data: "hits 3 men at a blow, batters gates, too big for ladders".
 static func role_words(key: String) -> String:
 	var d: Dictionary = GameData.UNITS[key]
@@ -251,8 +256,8 @@ static func role_words(key: String) -> String:
 		out.append("hits %d men at a blow" % d.cleave)
 	if float(d.get("gate_mult", 1.0)) > 1.0:
 		out.append("batters gates")
-	if d.get("breaks_walls", false):
-		out.append("breaks walls and towers from afar")
+	if d.get("engine", false):
+		out.append(engine_words(d) + ", never men" if not d.has("splash") else engine_words(d) + ", and the men by them")
 	if d.get("no_climb", false):
 		out.append("too big for ladders")
 	return ", ".join(out)
