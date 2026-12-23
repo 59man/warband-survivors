@@ -177,6 +177,9 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   the army's number free); `MapScreen.ZOOM_OUT`.
 - Trees and the Captain (2026-12-23): `view/tree.gdshader` on every tree of a battle; `BattleView.see_through(pos)` thins what stands
   between the camera and `pos`, and between `pos` and the sun, within `CLEAR_ROUND`; `Battle` calls it each frame in Captain mode.
+- Wall-top (2026-12-23): `BattleSim._wall_spots` sets the ranks back from the outer parapet (`WALL_RANK_GAP`), `_door_top` lies behind them.
+- Priced cards (2026-12-23): `UnitCard.PRICED_SIZE`, the troop's name (`_title`) in place of the bar. Second light on shaded walls: `BattleView._fill`.
+- Help page 1 (2026-12-23): `CampaignHelp._fill_first` builds "Your first turns" from `Tips.TIPS`. Result panel: `apply_result(...).gains`.
 - Opening of a campaign (2026-12-23): `Campaign.open_campaign()`, called by `new_campaign.gd`, writes the first turn report.
 - Lit targets (2026-12-23): `Battle._point` asks `BattleView.light_ladder(k)` and `light_block(rect)` (`BattleSim.block_of(unit)`).
 - Turn report (2026-12-23): `ui/turn_report.gd` `TurnReport` lists `Campaign.take_news(f)` ({text, cell, icon} each; written with

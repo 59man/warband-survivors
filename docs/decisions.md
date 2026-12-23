@@ -1493,4 +1493,11 @@ The list, with what stays for the owner (A to N): `docs/plans/playtest-2026-12.m
   keeps its colour; the flag of a regiment fighting hand to hand shrinks to 0.6.
 - **A new campaign opens with a report** (choice B): the goal, each rival, and the nearest unclaimed town with the turns to it, known 3 cells
   round through the fog. Only people are told; the computer explores as before.
+- **Men on a wall** (choice L) stand in two ranks at the outer parapet (`WALL_RANK_GAP` 2 m apart; the second stood at the town side before),
+  look out when they have no foe, and the stairs come out behind them. The spikes of the Dead's and the Cult's walls moved from the middle
+  of the walkway to between the merlons.
+- **Two men on a ladder stay** (choice F measured, not built): three or four take the defender from 2 wins of 4 to 0 of 4 at 1.5 to 1 with two
+  ladders. Numbers in `docs/plans/playtest-2026-12.md` line F.
+- **`tests/siege_balance.gd` names its result files by ladders, rams and mangonels** too: two measurements at once in one checkout wrote over
+  each other's results.
 - **Campaign camera** zooms out to 0.7 times the map's width (was 2.0), with dark land drawn round the map.

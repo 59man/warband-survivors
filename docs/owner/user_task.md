@@ -27,13 +27,20 @@ What is a matter of taste is yours: the lines A to P in `docs/plans/playtest-202
 A second round (2026-12-23) found faults that hid whole factions: in a new campaign only the Dead could be switched, so nobody
 could play the Beasts or the Cult, and the horde could not build with the mouse. Both work now. The list is under "Round 2" there.
 
-Six are built already, because you said not to wait: D (a list at the top right tells what happened since your last turn, a click
+Fourteen are built already, because you said not to wait. The first six: D (a list at the top right tells what happened since your last turn, a click
 goes there), E ("If calculated: win 97 %, lose 10 to 20 men" before a battle), H (battles start in Command mode, Tab takes the
 Captain), M (the Captain's button says "Fights by himself"), A (a small purse hires part of a regiment: 20 levies for 400 gold on
-turn 1) and C (Withdraw beside Fight and Auto-resolve when the attack is yours). Say so if you want any of them undone.
+turn 1) and C (Withdraw beside Fight and Auto-resolve when the attack is yours). Then B (a new campaign opens with the goal, your
+rivals and the nearest free town), G (the ladder, gate, tower or wall you point at glows gold), I (one result panel, with plunder
+and experience), J (names on the cards you buy), K (light on the shaded side of a wall), L (men on a wall stand at the outer
+parapet and look out), N (help page 1, "Your first turns", with pictures) and P (larger spells, small flags in a melee). Say so if
+you want any of them undone.
 
-For the rest write letters here (for example "D, F yes, M no"). Most wanted by the testers: D (a turn report) and F (more
-than one man on a ladder).
+Two are yours to decide:
+- **F, more men on a ladder.** I measured it: with three or four men on a ladder the defender loses every siege (0 of 4 instead of
+  2 of 4). Leave it at two (recommended), or make climbing faster and give the defenders something for it, such as pushing ladders off?
+- **O, a lost auto-resolve.** You chose that the loser keeps 75 % of his men. The testers found a narrow defeat then costs the winner
+  more than the loser. Keep 75 %, or 50 % (recommended)?
 
 Your answer:
 

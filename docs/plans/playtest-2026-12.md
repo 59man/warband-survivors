@@ -50,15 +50,18 @@ The recommendation comes first in each line.
 - [x] D. **A turn report**: built, refilled, lost, seen, plundered; a click goes there. (C, N) Built 2026-12-23.
 - [x] E. **Expected losses before a battle** instead of "51 % of the strength is yours". (C, N) Built 2026-12-23.
 - [ ] F. **More than one man on a ladder**, and more ladders for a big army: 250 men wait under the wall. (B)
+  Measured 2026-12-23, NOT built: town siege, 1.5 times the defenders, two ladders, 4 battles each. Defender wins 2 of 4 with two men on
+  a ladder (today), 0 of 4 with three, 0 of 4 with four (target at least 3 of 5). With four ladders he loses 4 of 4 already today. So
+  either change needs stronger defenders with it (dearer ladders, or ladders pushed off the wall): the owner's choice.
 - [x] G. **Pointers and a light for ladders, gate and stairs**, as foes already have. (B) Built 2026-12-23.
 - [x] H. **Start battles in command mode**; today Start switches to the Captain. (B) Built 2026-12-23.
 - [x] I. **One result screen** with plunder, income and experience, not two; on a defeat, who fled and who died. (C, N) Built 2026-12-23
   (income stays in the top bar).
 - [x] J. **Names under the unit cards** when hiring and in quick battle, and "Levy" instead of "Recruit". (C, N) Built 2026-12-23.
 - [x] K. **Lighter walls on the shaded side** in a siege: men at the gate vanish in black. (B) Built 2026-12-23.
-- [ ] L. **Wall defenders in one rank at the outer parapet**, a second behind it; now half of them face the town. (B)
+- [x] L. **Wall defenders in one rank at the outer parapet**, a second behind it; now half of them face the town. (B) Built 2026-12-23.
 - [x] M. "Auto" under the Captain sounds like "play for me"; better "Fights by himself". (N) Built 2026-12-23.
-- [ ] N. "Your first turns" as page 1 of Help, with pictures. (N)
+- [x] N. "Your first turns" as page 1 of Help, with pictures. (N) Built 2026-12-23.
 - [ ] O. **Auto-resolve: a narrow defeat costs the winner more than you.** Round 2: 230 against 240, calculated: "DEFEAT", 58 of
   yours lost and 218 of theirs. The winner's losses match fought battles; the loser keeps 75 % since your choice of
   2026-12-20 (fewer chases), in a fought battle far less. Recommended: the loser keeps 50 %, and the result says where the

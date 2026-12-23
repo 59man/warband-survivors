@@ -104,8 +104,9 @@ func _initialize() -> void:
 	quit(0)
 
 
-static func _file(name: String, seed: int) -> String:
-	return "%s/%s_%d.json" % [RUNS, name, seed]
+## Named by the engines and ladders too: two measurements at once in one checkout must not write over each other's results.
+func _file(name: String, seed: int) -> String:
+	return "%s/%s_%d_%d_%d_%d.json" % [RUNS, name, ladders, rams, mangonels, seed]
 
 
 ## Runs each "case:seed" of `todo` as a child process of this script, at most `jobs` at once, and waits for all.
