@@ -548,10 +548,21 @@ func _show_summary(info: Dictionary, res: Dictionary) -> void:
 	_show_flow("summary", "%s  -  %s" % [title, info.kind], body, "Continue", "", tone)
 	_flow_sides.visible = true
 	_fill_sides(info, res)
-	var loot: Array = res.get("loot", [])
-	if not loot.is_empty(): # a beaten camp's loot: gold, experience, item, recruits (phase D Part 2 Task 7)
-		_flow_body.text = ("\n" if _flow_body.text != "" else "") + "\n".join(PackedStringArray(loot))
-		_flow_body.visible = true
+	var more := PackedStringArray([body] if body != "" else [])
+	if res.winner_side >= 0 and res.winner_faction == info.mine:
+		if not res.gains.is_empty():
+			more.append("  ".join(PackedStringArray(res.gains))) # plunder and experience
+	else:
+		var men := 0
+		var dead := 0
+		for g: Dictionary in res.regiments[info.factions.find(info.mine)] if info.mine in info.factions else []:
+			men += g.men
+			dead += g.lost
+		if men > 0:
+			more.append("%d of your men are lost, %d got away." % [dead, men - dead])
+	more.append_array(PackedStringArray(res.get("loot", []))) # a beaten camp's: gold, experience, item, recruits (phase D Part 2 Task 7)
+	_flow_body.text = "\n".join(more)
+	_flow_body.visible = not more.is_empty()
 	_offer_level_up()
 
 
@@ -1183,7 +1194,8 @@ func _shots(prefix: String) -> void:
 		for won in [true, false]:
 			var ours := current.add_army(0, clampi(5, 0, nodes - 1), { recruit = 130, hunter = 18, squire = 8 })
 			current.add_army(1, clampi(4, 0, nodes - 1), { swarm = 120, shooter = 24, charger = 10 })
-			current.move_army(ours, current.node_cell(clampi(4, 0, nodes - 1)))
+			current.state.armies[current.army_index(ours)].points = CampaignData.ARMY_POINTS * 30.0 # a prop: far enough on any map
+			current.move_to_node(ours, clampi(4, 0, nodes - 1))
 			_advance()
 			if won:
 				await _shot(prefix + "_battle_field.png")

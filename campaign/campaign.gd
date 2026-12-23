@@ -2418,18 +2418,19 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 			if r.winner != i:
 				_retreat(parts[i].armies)
 	var winner_faction: int = parts[r.winner].faction if r.winner >= 0 else -1
+	var gains: Array[String] = [] # what the winner has of it, for the result panel
 	if winner_faction >= 0 and not pb.has("camp"): # a camp's gold is its rolled loot, not the loser's losses
 		var value := 0
 		for key: String in lost[1 - r.winner]:
 			value += lost[1 - r.winner][key] * unit_value(key)
 		state.factions[winner_faction].gold += floori(value * CampaignData.LOOT_SHARE)
 		if value * CampaignData.LOOT_SHARE >= 1.0:
-			_tell(winner_faction, "Plunder: %d gold." % floori(value * CampaignData.LOOT_SHARE), NO_CELL, "sword")
+			gains.append("Plunder: %d gold." % floori(value * CampaignData.LOOT_SHARE))
 	var beaten_men := 0 # the beaten side's men lost: the winners' experience (Task 8: linear, not the squared strength)
 	if r.winner >= 0:
 		for key: String in lost[1 - r.winner]:
 			beaten_men += int(lost[1 - r.winner][key])
-	_award_heroes(parts, r.winner, beaten_men, spoils)
+	gains.append_array(_award_heroes(parts, r.winner, beaten_men, spoils))
 	var loot: Array[String] = []
 	if pb.has("camp"):
 		loot = _camp_loot(parts, int(pb.camp), r.winner)
@@ -2442,6 +2443,7 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 		regiments = rows,
 		city_taken = taken,
 		loot = loot,
+		gains = gains,
 	}
 
 
@@ -2539,9 +2541,10 @@ func _camp_recruits(army: int, recruits: Dictionary) -> int:
 ## adds to `champion.pending`. A human hero keeps its offer for the level-up panel (Campaign.level_offer), a computer hero
 ## picks at once (CampaignAI.pick_skill). A beaten hero's gear (`spoils`) goes to the winning hero (Heroes.wear; no
 ## winning hero, or a full pack, loses it).
-func _award_heroes(parts: Array[Dictionary], winner: int, beaten_men: int, spoils: Array[String]) -> void:
+func _award_heroes(parts: Array[Dictionary], winner: int, beaten_men: int, spoils: Array[String]) -> Array[String]:
+	var said: Array[String] = []
 	if winner < 0:
-		return
+		return said
 	var armies: Array = parts[winner].armies
 	var men := 0
 	for id: int in armies:
@@ -2557,10 +2560,13 @@ func _award_heroes(parts: Array[Dictionary], winner: int, beaten_men: int, spoil
 			continue
 		rec.won = int(rec.get("won", 0)) + 1 # a won battle for each winning hero
 		var mine: float = float(Regiments.men(state.armies[at].regiments)) / men if men > 0 else 1.0 / maxi(armies.size(), 1)
+		var before := int(rec.get("xp", 0))
 		_hero_xp(rec, CampaignData.HERO_XP_PER_MAN * beaten_men * mine)
+		if int(rec.get("xp", 0)) > before:
+			said.append("%s: %d experience." % [army_name(id), int(rec.xp) - before])
 		_level_up(id, rec)
 	if spoils.is_empty():
-		return
+		return said
 	var hero_army: int = parts[winner].hero_army
 	var w := army_index(hero_army) if hero_army >= 0 else -1
 	if w >= 0 and state.armies[w].regiments.is_empty() and armies.size() > 1:
@@ -2572,9 +2578,10 @@ func _award_heroes(parts: Array[Dictionary], winner: int, beaten_men: int, spoil
 				break
 	var wrec: Dictionary = state.armies[w].get("champion", { }) if w >= 0 else { }
 	if wrec.is_empty():
-		return # a winner with no hero (a camp, a town's garrison): the gear is lost
+		return said # a winner with no hero (a camp, a town's garrison): the gear is lost
 	for item: String in spoils:
 		Heroes.wear(wrec, item)
+	return said
 
 
 ## A hero with a level pending: a person's keeps its offer for the level-up panel (level_offer draws and stores it, so it

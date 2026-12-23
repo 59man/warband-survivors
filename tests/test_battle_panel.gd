@@ -189,6 +189,18 @@ func test_result_panel_per_regiment() -> void:
 	T.ok(s.flow_text().contains("lost 30 of 160"), "the heading adds them up: " + s.flow_text())
 
 
+## Playtest choice I (2026-12): the campaign's panel says it all: plunder and experience after a win, the lost and the saved after a defeat.
+func test_the_result_panel_tells_plunder_experience_and_losses() -> void:
+	var c := _field()
+	_fight_result(c, 0.5, 0)
+	var s := _scene(c)
+	T.ok("Plunder: " in s.flow_text() and " experience." in s.flow_text(), "a win: " + s.flow_text())
+	c = _field()
+	_fight_result(c, 0.5, 1)
+	s = _scene(c)
+	T.ok("of your men are lost, " in s.flow_text() and not "Plunder" in s.flow_text(), "a defeat: " + s.flow_text())
+
+
 func test_the_heading_is_gold_for_a_victory_and_blood_for_a_defeat() -> void:
 	var won := _scene(_fight_result_for(_field(), 0.9, 0))
 	T.ok(won.flow_text().contains("VICTORY"), "the attacker is the person and won")

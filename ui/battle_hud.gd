@@ -653,7 +653,8 @@ func show_result(r: BattleResult) -> void:
 	t += "Battle time %s\n" % _clock(r.duration)
 	_result_head.text = head
 	_result_label.text = t
-	_fill_result_cards(r)
+	if not Battle.in_campaign(): # the campaign's own panel comes next, with the regiments, the plunder and the experience
+		_fill_result_cards(r)
 	_result_back.text = "Back to the campaign" if Battle.in_campaign() else "Back to the menu"
 	_result.visible = true
 	_result_back.grab_focus() # Enter / A press it; the battle's own lock ignores a stray press at first

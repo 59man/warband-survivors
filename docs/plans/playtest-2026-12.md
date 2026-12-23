@@ -51,7 +51,8 @@ The recommendation comes first in each line.
 - [ ] F. **More than one man on a ladder**, and more ladders for a big army: 250 men wait under the wall. (B)
 - [x] G. **Pointers and a light for ladders, gate and stairs**, as foes already have. (B) Built 2026-12-23.
 - [x] H. **Start battles in command mode**; today Start switches to the Captain. (B) Built 2026-12-23.
-- [ ] I. **One result screen** with plunder, income and experience, not two; on a defeat, who fled and who died. (C, N)
+- [x] I. **One result screen** with plunder, income and experience, not two; on a defeat, who fled and who died. (C, N) Built 2026-12-23
+  (income stays in the top bar).
 - [x] J. **Names under the unit cards** when hiring and in quick battle, and "Levy" instead of "Recruit". (C, N) Built 2026-12-23.
 - [x] K. **Lighter walls on the shaded side** in a siege: men at the gate vanish in black. (B) Built 2026-12-23.
 - [ ] L. **Wall defenders in one rank at the outer parapet**, a second behind it; now half of them face the town. (B)
