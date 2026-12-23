@@ -2336,6 +2336,8 @@ func _battle_sides() -> Array[Dictionary]:
 func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 	var pb := state.pending_battle
 	var parts := _battle_sides()
+	var winner_faction: int = parts[r.winner].faction if r.winner >= 0 else -1
+	var stores := [converts_of(winner_faction), bones(winner_faction)] # before the battle, for the winner's gains
 	# which armies went in with troops: a hero-only army that wins keeps its champion and gear (its side was not beaten)
 	var had_men := { } # army id -> it had regiments before the losses came back
 	for i in 2:
@@ -2448,7 +2450,6 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 		for i in 2: # the loser; in a draw (both sides routed off the field) every survivor, or two foes would stand on one node
 			if r.winner != i:
 				_retreat(parts[i].armies)
-	var winner_faction: int = parts[r.winner].faction if r.winner >= 0 else -1
 	var gains: Array[String] = [] # what the winner has of it, for the result panel
 	if winner_faction >= 0 and not pb.has("camp"): # a camp's gold is its rolled loot, not the loser's losses
 		var value := 0
@@ -2462,6 +2463,10 @@ func apply_result(setup: BattleSetup, r: BattleResult) -> Dictionary:
 		for key: String in lost[1 - r.winner]:
 			beaten_men += int(lost[1 - r.winner][key])
 	gains.append_array(_award_heroes(parts, r.winner, beaten_men, spoils))
+	if converts_of(winner_faction) > stores[0]:
+		gains.append("%d converts: Place converts, in your own land." % (converts_of(winner_faction) - stores[0]))
+	if bones(winner_faction) > stores[1]:
+		gains.append("Bones: %d." % (bones(winner_faction) - stores[1]))
 	var loot: Array[String] = []
 	if pb.has("camp"):
 		loot = _camp_loot(parts, int(pb.camp), r.winner)
