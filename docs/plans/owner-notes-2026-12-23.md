@@ -11,3 +11,17 @@ One round, one branch: `melee-2` (worktree `.claude/worktrees/m2`). New owner no
 - [ ] **4. Icons in the small panel over a regiment's card**, instead of only words. Picture:
   `docs/refs/owner/2026-12-23_card_panel_words_to_icons.png` ("41 of 60 men, morale 40%; Fighting, winning; wavering; charges;
   Steadfast on 25: +2 armour, x0.5 morale lost").
+- [ ] **5. Nobody can tell what a Horned Colossus counts as** (cavalry? a beast?), so nobody knows which bonuses apply to it.
+- [ ] **6. A selection takes whole regiments.** A box over a part of a regiment selected only the men inside it; it should
+  select all of them. Picture: `docs/refs/owner/2026-12-23_box_selects_part_of_a_regiment.png`.
+- [ ] **7. Forests, marshes and hills much bigger, and not circles any more:** more varied outlines. Look first at how Total War:
+  Warhammer lays out its battlefields. Picture: `docs/refs/owner/2026-12-23_small_round_woods.png`.
+- [ ] **8. A cavalry charge breaks ranks and falls on the whole foe regiment.** In the picture the riders reach the end of a
+  crossbow line, two or three fight and the rest stand in their block. Picture:
+  `docs/refs/owner/2026-12-23_cavalry_charge_stays_in_ranks.png`.
+- [ ] **9. Alt + right click in battle** (keep the formation): check whether it works.
+- [ ] **10. A more detailed, clear campaign map:** "now it looks like few pixelated mess".
+- [ ] **11. A menu in the settings to change the key bindings.**
+- [ ] **12. Redesign the town** (asked again; first noted 2026-12-22 in `phase-10-design.md` "4b", and on 2026-12-18 for the
+  town screen's graphics in `phase-9-owner-answers.md`). Part 4b dressed the siege towns; the town itself was not redesigned.
+  **Ask him the clarification questions first, before any plan** (owner, 2026-12-23).
