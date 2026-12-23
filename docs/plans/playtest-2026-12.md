@@ -133,3 +133,4 @@ fights its battles himself. Fixed on branch `playtest-3-fixes`:
 - [x] Found by that: the Beasts' Stone Pit had a second level for 400 gold that gave nothing, the Rock Thrower comes with the first.
   The level is gone; a save that holds it still loads.
 - [x] March on was offered with 0 of 8 moves, when less than a step was left (`Campaign.can_march_on`).
+- [x] A save said only its turn and date. It names the faction played.

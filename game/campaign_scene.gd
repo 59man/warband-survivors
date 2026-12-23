@@ -88,14 +88,13 @@ class GroundIcon:
 		InkIcons.draw(self, Rect2(Vector2.ZERO, size), kind)
 
 
-## "turn 4, 2026-11-15 12:30" for a loadable save, a short reason for the others. `entry` is a SaveGame.slots() row.
+## "The Lantern Holds, turn 4, 2026-11-15 12:30" for a loadable save, a short reason for the others. `entry` is a SaveGame.slots() row.
 static func describe(entry: Dictionary) -> String:
 	if entry.error != "":
 		return "cannot be loaded"
 	var local: float = entry.saved_at + Time.get_time_zone_from_system().bias * 60.0
-	return "turn %d, %s" % [entry.turn, Time.get_datetime_string_from_unix_time(int(local), true).left(
-			16
-		)]
+	var when := Time.get_datetime_string_from_unix_time(int(local), true).left(16)
+	return "%sturn %d, %s" % [entry.side + ", " if entry.side != "" else "", entry.turn, when]
 
 
 ## "Slot 2" / "Autosave" for a SaveGame slot name.
@@ -872,8 +871,9 @@ func _build_menu() -> void:
 		row.add_theme_constant_override("separation", 10)
 		box.add_child(row)
 		var save := UiTheme.button(row, "", Vector2(355, 52))
+		save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		save.pressed.connect(_ask_save.bind(slot))
-		var load_b := UiTheme.button(row, "Load", Vector2(275, 52))
+		var load_b := UiTheme.button(row, "Load", Vector2(140, 52))
 		load_b.pressed.connect(_ask_load.bind(slot))
 		_menu_buttons["save" + slot.trim_prefix("slot")] = save
 		_menu_buttons["load" + slot.trim_prefix("slot")] = load_b
