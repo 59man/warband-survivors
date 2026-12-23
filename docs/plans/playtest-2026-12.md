@@ -96,5 +96,6 @@ Fixed on `playtest-fixes`, high ones first:
 
 Left for the owner: line O above, and P:
 
-- [ ] P. **Spells that can be told apart, and flags that do not cover a melee.** Close up a spell is a few pale puffs, and a dozen flags hide
-  the men. Recommended: a colour and a shape per spell; flags of regiments in a melee half as large.
+- [ ] P. **Larger spells, and flags that do not cover a melee.** Each spell has its own colour and shape, but at play distance they
+  are a few small puffs, and a dozen flags hide the men. Recommended: spell effects twice as large, flags of regiments in a melee
+  half as large. (B)
