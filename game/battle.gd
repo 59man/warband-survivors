@@ -40,6 +40,7 @@ const PAD_BOX_HOLD := 0.3 # seconds X is held before it draws a box
 const DOUBLE_PRESS_MS := 400 # a second press of a group key within this moves the camera to the group
 const WALL_CELL := 20.0 # metres: wall troops (no band) share a range ring per cell this wide
 const HOVER_PX := 36.0 # how near the pointer must be to a unit for Space to list its type
+const LADDER_PICK_PX := 16.0 # a right click this near a ladder on the screen picks it
 const STRUCTURE_PICK := 8.0 # metres: a right click this near a tower, wall section or the gate (on the wall-top plane) picks it
 const CURSOR_EVERY := 0.1 # seconds between two looks at what the mouse points at (cursor_at)
 const EDGE_TIME := 4.0 # seconds over which a regiment's losses are smoothed to say who wins a melee (_watch_bands)
@@ -654,6 +655,10 @@ func right_click_target(px: Vector2) -> bool:
 			audio.order_given()
 			_slow_tick()
 			return true
+	if sim.climb(human, selection, ladder_at(px)):
+		audio.order_given()
+		_slow_tick()
+		return true
 	var key := foe_band_at(px, PICK_PX)
 	if key >= 0 and sim.attack(human, selection, key):
 		audio.order_given()
@@ -704,6 +709,8 @@ func cursor_at(px: Vector2, key := band_at(px)) -> String:
 	if human < 0 or paused or over:
 		return "point"
 	if not deploying and not selection.is_empty():
+		if sim.town_shut() and human != sim.defender and _selection_climbs() and ladder_at(px) >= 0:
+			return "climb"
 		if _selection_has_engine() and structure_at(px) != null:
 			return "siege"
 		if key >= 0 and _side_of(key) != human:
@@ -771,6 +778,25 @@ func _banner_at(px: Vector2, radius_px: float, own: bool) -> int:
 			best = k
 			best_d = d
 	return best
+
+
+func _selection_climbs() -> bool:
+	return selection.any(func(id: int) -> bool: return sim.units[id].cls in GameData.CLIMB_GROUPS and not sim.units[id].no_climb)
+
+
+## The ladder whose picture, foot to top, lies within LADDER_PICK_PX of screen point `px`; -1 when none does.
+func ladder_at(px: Vector2) -> int:
+	for k in sim.ladder_spots.size():
+		var foot := sim._foot(k)
+		var a := Vector3(foot.x, view.ground_height_at(foot), foot.y)
+		var top := sim.ladder_spots[k]
+		var b := Vector3(top.x, a.y + GameData.WALL_HEIGHT, top.y)
+		if sim.ladder_down[k] != 0 or camera.camera.is_position_behind(a) or camera.camera.is_position_behind(b):
+			continue
+		var on := Geometry2D.get_closest_point_to_segment(px, camera.camera.unproject_position(a), camera.camera.unproject_position(b))
+		if on.distance_to(px) <= LADDER_PICK_PX:
+			return k
+	return -1
 
 
 ## The standing tower, wall section or gate of another side nearest the wall-top point under screen point `px`, within

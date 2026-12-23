@@ -20,8 +20,10 @@ Most harmful first.
 - [x] 7. Gold vanishes: refilling regiments costs gold, no word says so, and the bar shows +90 without the upkeep (C, N)
 - [x] 8. Unclaimed troops wear the player's blue, on the cards and in the melee (C, N)
 - [x] 9. A click on the list of battles puts the camera inside the banner pole (C)
-- [ ] 10. Archers sent at a wall or gate stand still for a minute with a red line (B)
-- [ ] 11. Foot sent up a ladder is split: a part hacks at the gate by hand (B)
+- [x] 10. Archers sent at a wall or gate stand still for a minute with a red line (B)
+  *Checked: no fault in the rules. The archers shot the wall's archers from where they stood (60 m, reach 75 m): in the same
+  battle 2400 arrows and 18 kills in 75 s. What misled is the red line, which runs to the regiment they were sent at.*
+- [x] 11. Foot sent up a ladder is split: a part hacks at the gate by hand (B)
 - [x] 12. One town, three numbers: "~100", "about 100" and 60 (C, N)
 - [x] 13. Help and the pause menu change their height per page, so the next tab moves away from the mouse (C, B, N)
 - [x] 14. The assault panel cuts off its buttons at the lower edge (C, N)

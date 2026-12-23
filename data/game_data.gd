@@ -2372,6 +2372,7 @@ const LADDER_CLIMBERS := 2
 ## A ladder column (a besieger's Charge or the computer's ladder plan, BattleSim._ladder_columns) waits in a file
 ## straight out from the foot, one man every LADDER_QUEUE_GAP metres, the first at the foot.
 const LADDER_QUEUE_GAP := 1.2
+const LADDER_WAIT_ROW := 16 # men abreast in the rows behind a file longer than AI_LADDER_COLUMN
 const WALL_FIGHT_R := 10.0
 ## A besieger on the wall-top looks this far for a wall-top foe before it goes down the stairs (PLAY-02); a defender keeps WALL_FIGHT_R round its post.
 const WALL_SEEK_R := 25.0

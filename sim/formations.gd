@@ -81,7 +81,14 @@ static func assign(sim: BattleSim, side: SimSide) -> void:
 				return da < db or (da == db and a.id < b.id),
 		)
 		for i in list.size():
-			list[i].slot = foot + sim._out * GameData.LADDER_QUEUE_GAP * i
+			var back := i
+			var aside := 0.0
+			if i >= GameData.AI_LADDER_COLUMN: # a whole regiment sent up one ladder (BattleSim.climb): rows behind the file
+				var j := i - GameData.AI_LADDER_COLUMN
+				@warning_ignore("integer_division")
+				back = GameData.AI_LADDER_COLUMN + j / GameData.LADDER_WAIT_ROW
+				aside = j % GameData.LADDER_WAIT_ROW - (GameData.LADDER_WAIT_ROW - 1) / 2.0
+			list[i].slot = foot + (sim._out * back + sim._out.orthogonal() * aside) * GameData.LADDER_QUEUE_GAP
 
 
 ## Band `b` (living men `list`, in id order) brings its ranks up to date: under a loose CHARGE (not

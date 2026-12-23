@@ -438,3 +438,23 @@ func test_the_captains_death_is_said_large() -> void:
 	b.hud._since = BattleHud.REFRESH
 	b.hud.refresh()
 	T.ok(not b.hud._notice.visible, "once")
+
+
+## Playtest 2026-12: the click on a ladder is an order to climb it, the pointer says so first.
+func test_a_right_click_on_a_ladder_sends_the_foot_up_it() -> void:
+	var b := start("siege")
+	await settle()
+	var foot := b.sim._foot(0)
+	b.camera.focus = foot
+	await settle()
+	var mid := Vector3(foot.x, b.view.ground_height_at(foot) + GameData.WALL_HEIGHT * 0.4, foot.y)
+	mid = mid.lerp(Vector3(b.sim.ladder_spots[0].x, mid.y, b.sim.ladder_spots[0].y), 0.4)
+	var px := b.camera.camera.unproject_position(mid)
+	T.eq(b.ladder_at(px), 0, "the ladder under the click")
+	b.select_units(b.sim.group_ids(0, "inf"))
+	T.eq(b.cursor_at(px), "climb", "the pointer")
+	T.ok(b.right_click_target(px), "an order")
+	var waiting := b.sim.group_ids(0, "inf").filter(func(id: int) -> bool: return b.sim.units[id].column == 0)
+	T.eq(waiting.size(), b.sim.group_ids(0, "inf").size(), "all of them, to that ladder")
+	b.select_units(b.sim.group_ids(0, "rng"))
+	T.ok(b.cursor_at(px) != "climb", "archers do not climb")

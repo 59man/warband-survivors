@@ -597,6 +597,31 @@ func attack(side: int, ids: Array[int], foe_band_key: int) -> bool:
 	return true
 
 
+## A person's order on ladder `k` (playtest 2026-12): the climbers of the whole bands of `ids` all wait at that ladder and
+## go up in turn, none of them batters the gate; the others of `ids` are not moved. False, and nothing changes, for the
+## defender, with a way into the town open, with the ladder down or without a climber.
+func climb(side: int, ids: Array[int], k: int) -> bool:
+	if side == defender or not town_shut() or k < 0 or k >= ladder_spots.size() or ladder_down[k] != 0:
+		return false
+	var up: Array[int] = []
+	for id in _band_members(side, _own_ids(side, ids)):
+		var u := units[id]
+		if u.cls in GameData.CLIMB_GROUPS and not u.no_climb and not u.went_down and _wall[id] == 0:
+			up.append(id)
+	if up.is_empty():
+		return false
+	order_units(side, up, Order.HOLD, _foot(k)) # ends whatever they were at
+	for id in up:
+		var band: Dictionary = sides[side].bands[units[id].band]
+		band.order = Order.CHARGE # up there and in the town they fight on
+		band.run = true
+		band.target = -1
+		units[id].column = k
+		_take_ladder_place(units[id], k)
+	_orders_dirty = true
+	return true
+
+
 ## Phase D2 Task 9 (Shift / Alt / Ctrl + right button): the whole bands of `ids` walk `points` in order, each a HOLD at the
 ## last one. The first point is a plain HOLD order (the bands stand side by side there, or with `keep` each at its own place
 ## round it: their places to each other stay what they are now); the rest are queued per band (`route`, shifted by the

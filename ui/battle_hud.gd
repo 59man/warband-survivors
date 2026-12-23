@@ -1407,6 +1407,7 @@ static func _siege_help2() -> String:
 		roundi(GameData.AI_LADDER_SHARE * 100.0),
 		GameData.AI_LADDER_COLUMN,
 	]
+	t += "Right click on a ladder: all the foot you picked go up that one in turn, none to the gate.\n"
 	t += "The rest batter the gate; when it falls, the men still waiting at a ladder go through it. The computer charges so too.\n"
 	t += "A charging man cut off from his foe goes to the nearer of the gate and a ladder with a free place; once the gate is down only such a man climbs.\n"
 	t += "Computer defenders: holding a town, the computer sends %d infantry up the stairs to a ladder with foes at its foot.\n" % GameData.AI_LADDER_HELP

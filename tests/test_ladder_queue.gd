@@ -249,3 +249,24 @@ func test_charge_of_other_men_leaves_the_columns_alone() -> void:
 		if u.side == 0 and u.cls == "inf" and u.band == cav_band:
 			inf_in_cav += 1
 	T.eq(inf_in_cav, 0, "no infantry in the riders' band")
+
+
+## Playtest 2026-12: foot sent at a ladder all go to it, none to hack at the gate, and keep going up in turn.
+func test_an_order_on_a_ladder_sends_them_all_up_it() -> void:
+	var s := siege({ spearman = 40 }, { rider = 1 })
+	var inf := s.group_ids(0, "inf")
+	T.ok(not s.climb(0, inf, 9), "no such ladder")
+	T.ok(not s.climb(1, s.group_ids(1, "inf"), 0), "not the defender")
+	T.ok(s.climb(0, inf, 1), "taken")
+	T.eq(inf.filter(func(id: int) -> bool: return s.units[id].column == 1).size(), inf.size(), "all wait at the second ladder")
+	var at_gate := 0
+	var up := { }
+	for i in roundi(40.0 / BattleSim.STEP):
+		s.step()
+		for id in inf:
+			if s.units[id].on_wall or s.units[id].went_down:
+				up[id] = true
+			if s.gate != null and s.units[id].target == s.gate and not s.units[id].went_down:
+				at_gate += 1
+	T.ok(up.size() > GameData.AI_LADDER_COLUMN, "more than one file's worth got up in 40 s: %d" % up.size())
+	T.eq(at_gate, 0, "nobody hacks at the gate")
