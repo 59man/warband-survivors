@@ -15,4 +15,8 @@ One round, one branch: `melee-2` (worktree `.claude/worktrees/m2`). New owner no
 - [ ] **6. A selection takes whole regiments.** A box over a part of a regiment selected only the men inside it; it should
   select all of them. Picture: `docs/refs/owner/2026-12-23_box_selects_part_of_a_regiment.png`.
 - [ ] **7. Forests, marshes and hills much bigger, and not circles any more:** more varied outlines. Look first at how Total War:
-  Warhammer lays out its battlefields.
+  Warhammer lays out its battlefields. Picture: `docs/refs/owner/2026-12-23_small_round_woods.png`.
+- [ ] **8. A cavalry charge breaks ranks and falls on the whole foe regiment.** In the picture the riders reach the end of a
+  crossbow line, two or three fight and the rest stand in their block. Picture:
+  `docs/refs/owner/2026-12-23_cavalry_charge_stays_in_ranks.png`.
+- [ ] **9. Alt + right click in battle** (keep the formation): check whether it works.
