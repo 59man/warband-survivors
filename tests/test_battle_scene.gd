@@ -232,16 +232,17 @@ func test_pause_stops_the_sim():
 # ---------- more ----------
 
 
-func test_hero_side_starts_in_captain_mode():
-	T.eq(start("skirmish").mode, "captain", "hero to steer")
+func test_a_battle_starts_in_command_mode():
+	T.eq(start("skirmish").mode, "command", "hero or not: Tab takes the hero")
 
 
 func test_tab_switches_modes_and_hero_death_forces_command():
 	var b := start("skirmish")
 	press(KEY_TAB)
-	T.eq(b.mode, "command", "tab to command")
+	T.eq(b.mode, "captain", "tab to captain")
 	press(KEY_TAB)
-	T.eq(b.mode, "captain", "tab back to captain")
+	T.eq(b.mode, "command", "tab back to command")
+	press(KEY_TAB)
 	b.sim.sides[0].hero.dead = true
 	b._process(0.01)
 	T.eq(b.mode, "command", "hero died")
@@ -840,7 +841,7 @@ func test_the_camera_pans_in_deployment_with_a_hero():
 		"the camera moved in deployment (it followed a Captain who cannot walk)",
 	)
 	b.hud.deploy_start_button().pressed.emit()
-	T.eq(b.mode, "captain", "after Start the battle is in captain mode, as before")
+	T.eq(b.mode, "command", "after Start the camera stays where the person put it")
 
 
 func test_a_battle_without_a_person_never_deploys():

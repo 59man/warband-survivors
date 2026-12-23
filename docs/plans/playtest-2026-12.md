@@ -50,12 +50,12 @@ The recommendation comes first in each line.
 - [x] E. **Expected losses before a battle** instead of "51 % of the strength is yours". (C, N) Built 2026-12-23.
 - [ ] F. **More than one man on a ladder**, and more ladders for a big army: 250 men wait under the wall. (B)
 - [ ] G. **Pointers and a light for ladders, gate and stairs**, as foes already have. (B)
-- [ ] H. **Start battles in command mode**; today Start switches to the Captain. (B)
+- [x] H. **Start battles in command mode**; today Start switches to the Captain. (B) Built 2026-12-23.
 - [ ] I. **One result screen** with plunder, income and experience, not two; on a defeat, who fled and who died. (C, N)
 - [ ] J. **Names under the unit cards** when hiring and in quick battle, and "Levy" instead of "Recruit". (C, N)
 - [ ] K. **Lighter walls on the shaded side** in a siege: men at the gate vanish in black. (B)
 - [ ] L. **Wall defenders in one rank at the outer parapet**, a second behind it; now half of them face the town. (B)
-- [ ] M. "Auto" under the Captain sounds like "play for me"; better "Fights by himself". (N)
+- [x] M. "Auto" under the Captain sounds like "play for me"; better "Fights by himself". (N) Built 2026-12-23.
 - [ ] N. "Your first turns" as page 1 of Help, with pictures. (N)
 - [ ] O. **Auto-resolve: a narrow defeat costs the winner more than you.** Round 2: 230 against 240, calculated: "DEFEAT", 58 of
   yours lost and 218 of theirs. The winner's losses match fought battles; the loser keeps 75 % since your choice of

@@ -122,7 +122,7 @@ func _init() -> void:
 	_ability_row = HBoxContainer.new()
 	_ability_row.add_theme_constant_override("separation", 8)
 	col.add_child(_ability_row)
-	_auto = UiTheme.button(col, "Auto", Vector2(0, 34), "The Captain fights by himself")
+	_auto = UiTheme.button(col, "Fights by himself", Vector2(0, 34), "The Captain fights and uses his abilities by himself, on and off")
 	_auto.name = "Auto"
 	_auto.toggle_mode = true
 	_auto.focus_mode = Control.FOCUS_NONE

@@ -927,7 +927,7 @@ static func help_tables() -> Array[Dictionary]:
 		["Switch Captain mode and Command mode", h.call(&"mode"), [&"mode"], "crown", "Hero or command", [k.call(&"mode")]],
 		[_ability_names(0), h.call(&"ability"), [&"ability"], "war_cry", "First ability", [k.call(&"ability")]],
 		[_ability_names(1), h.call(&"ability_2"), [&"ability_2"], "flame", "Second ability", [k.call(&"ability_2")]],
-		["The Captain fights by himself and uses his abilities, on and off; the move keys still steer him", "the Auto button · %s" % k.call(&"hero_auto"), [&"hero_auto"], "sword", "Hero fights alone", [k.call(&"hero_auto")]],
+		["The Captain fights by himself and uses his abilities, on and off; the move keys still steer him", "the button on his card · %s" % k.call(&"hero_auto"), [&"hero_auto"], "sword", "Hero fights alone", [k.call(&"hero_auto")]],
 		["Stop the clock; orders, selection and the camera still work", "the Pause button · %s" % k.call(&"tactical_pause"), [&"tactical_pause"], "pause", "Stop the clock", [k.call(&"tactical_pause")]],
 		["Twice the speed, and back", "the Fast button · %s" % k.call(&"fast"), [&"fast"], "fast", "Double speed", [k.call(&"fast")]],
 		["This menu and its help", h.call(&"pause"), [&"pause"], "town", "This menu", [k.call(&"pause")]],

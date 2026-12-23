@@ -1479,4 +1479,6 @@ The list, with what stays for the owner (A to N): `docs/plans/playtest-2026-12.m
   when there is something to tell; it never stops the game. It replaces the one gold line above the army panel.
 - **Forecast before a battle** (choice E): "If calculated: win 97 %, lose 10 to 20 men". It says what Auto-resolve would bring, not
   what a fought battle brings; that depends on the player.
+- **A battle starts in Command mode** (choice H): Start no longer hands the camera to the Captain; Tab does. The button on the
+  Captain's card reads "Fights by himself" (choice M, was "Auto").
 - **Campaign camera** zooms out to 0.7 times the map's width (was 2.0), with dark land drawn round the map.

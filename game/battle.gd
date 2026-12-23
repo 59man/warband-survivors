@@ -24,7 +24,6 @@ const SHAKE_BREAK := 0.35 # metres of camera shake when a gate, tower or wall se
 const MAX_STEPS := 5 # per frame; a longer hitch drops the backlog instead of simulating it
 const COLOURS: Array[Color] = [Color("#3f5f9e"), Color("#a63a34")] # by side index, for sides of one faction
 const START_DISTANCE := 30.0 # metres, the camera's starting zoom
-const CAPTAIN_FOLLOW_NEAR := 40.0 # metres: after deployment Start the camera follows the Captain only when it is this near him
 const EDGE_PX := 6.0 # command mode: the pointer this close to the window edge pans the camera
 const STICK_ZOOM := 20.0 # metres per second at full right-stick deflection
 const WHEEL_ZOOM := 3.0 # metres per wheel notch
@@ -178,7 +177,7 @@ func start(setup: BattleSetup) -> void:
 			human = i
 			break
 	var hero := _hero()
-	mode = "captain" if hero != null else "command"
+	mode = "command"
 	if human >= 0:
 		sim.sides[human].hero_auto = Settings.hero_auto
 	UiSound.ensure(self, UiSound.faction_music("battle_music", sim.sides[maxi(human, 0)].faction))
@@ -195,7 +194,6 @@ func start(setup: BattleSetup) -> void:
 	select_group("all")
 	if human >= 0:
 		deploying = true
-		mode = "command" # captain mode follows the Captain, who stands still until Start: the camera would be stuck
 		view.show_deploy_zone(sim.deploy_zone(human))
 		hud.deploy_done.connect(_deploy_done)
 		hud.show_deploy() # it shows the deploy tip beside Start
@@ -456,10 +454,7 @@ func _bar_waiting(from: int, to: int) -> void:
 
 
 func _deploy_done() -> void:
-	# BUG-56: the camera the person put somewhere during deployment stays; only a camera already near him follows him
-	if deploying and _hero() != null and camera.focus.distance_to(_hero().pos) <= CAPTAIN_FOLLOW_NEAR:
-		mode = "captain"
-	deploying = false
+	deploying = false # Command mode stays (playtest choice H): the camera is where the person put it, Tab takes the Captain
 	_end_right()
 	view.hide_deploy_zone()
 	hud.hide_deploy()

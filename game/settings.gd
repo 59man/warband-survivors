@@ -27,7 +27,7 @@ static var battle_size := GameData.BATTLE_SIZE_DEFAULT
 ## Where load_settings / save_settings read and write by default; the test runner points it at a scratch file.
 static var file := "user://settings.cfg"
 static var map_range := false # the campaign map shows how far the selected army can go
-static var hero_auto := false # the person's Captain fights by himself (the Auto button of the Captain card)
+static var hero_auto := false # the person's Captain fights by himself (the button on the Captain's card)
 static var tips := true # first-time tips on (phase 9 UI Task 7)
 static var hover_names := true # names on hover for buttons
 static var multimesh_units := true # not saved, no Options row (phase 10 Part 2: always on for players; tests and --multimesh=off may still turn it off); draw the battle's units by MultiMesh (UnitRenderer.multimesh, audit OPT-27): on since phase 10 Part 2, the clips (GameData.ANIM) exist only there (a node per man would need 2000 instance variables in a siege, over the 4096 limit)
