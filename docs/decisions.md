@@ -1489,4 +1489,6 @@ The list, with what stays for the owner (A to N): `docs/plans/playtest-2026-12.m
   hit, in gold. A defender's men who may stand on a wall get the ladder pointer over the wall-top.
 - **One result panel after a campaign battle** (choice I): the battle itself ends with VICTORY or DEFEAT and one button; the campaign's
   panel has the regiments, plunder and experience, or how many are lost and how many got away. Plunder left the turn report.
+- **Spells and flags in a melee** (choice P): sparks and smoke of spells are twice as large and no longer add up to white, so each spell
+  keeps its colour; the flag of a regiment fighting hand to hand shrinks to 0.6.
 - **Campaign camera** zooms out to 0.7 times the map's width (was 2.0), with dark land drawn round the map.

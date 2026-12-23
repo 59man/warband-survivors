@@ -98,6 +98,6 @@ Fixed on `playtest-fixes`, high ones first:
 
 Left for the owner: line O above, and P:
 
-- [ ] P. **Larger spells, and flags that do not cover a melee.** Each spell has its own colour and shape, but at play distance they
+- [x] P. (Built 2026-12-23.) **Larger spells, and flags that do not cover a melee.** Each spell has its own colour and shape, but at play distance they
   are a few small puffs, and a dozen flags hide the men. Recommended: spell effects twice as large, flags of regiments in a melee
   half as large. (B)

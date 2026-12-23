@@ -353,6 +353,14 @@ func test_banners_one_per_band_reused_hidden_and_coloured_by_state() -> void:
 	T.ok(view.banner_texture(1) == view.banner_texture(2), "one picture per icon and colour")
 	view.set_banners([list[0]] as Array[Dictionary], { })
 	T.eq(view.banner_count(), 1, "banners of gone bands are dropped")
+	list[0].doing = "fight"
+	view.set_banners([list[0]] as Array[Dictionary], { })
+	view._follow_banners(10.0)
+	T.near(view.banner_node(1).scale.x, BattleView.BANNER_MELEE, 0.01, "small in a melee")
+	list[0].doing = "march"
+	view.set_banners([list[0]] as Array[Dictionary], { })
+	view._follow_banners(10.0)
+	T.near(view.banner_node(1).scale.x, 1.0, 0.01, "and whole again")
 	view.set_banners([] as Array[Dictionary], { })
 	T.eq(view.banner_count(), 0, "cleared")
 

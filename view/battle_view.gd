@@ -83,6 +83,7 @@ const BANNER_PX := 128 # the picture's pixels
 const BANNER_FRAME_SCALE := 1.2 # the frame is this much bigger than the picture: a rim of it shows
 const BARS_STEPS := 16 # steps a flag's bars have (men and morale), one cell of _bars_tex each
 const BARS_SIZE := Vector2i(128, 30) # a cell's pixels, on the scale of the picture
+const BANNER_MELEE := 0.6 # a banner's size while its band fights hand to hand: a dozen whole ones hid the men
 const BANNER_FOLLOW := 10.0 # per second: how fast a banner catches up with its band
 const BANNER_EDGE := Color("#1c140c") # calm: a dark rim
 const BANNER_GOLD := Color("#e0b84a") # selected (the style guide's GOLD)
@@ -128,6 +129,7 @@ class Banner extends RefCounted:
 	var fresh := false
 	var flash := 0.0 # seconds left of a spell's flash on the frame
 	var flash_colour := Color.WHITE
+	var size := 1.0 # BANNER_MELEE while the band fights hand to hand
 	var troop := "" # the band's most common troop key (riders raise more dust)
 	var last := Vector2.ZERO # the anchor when `speed` was last measured
 	var since := 0.0 # seconds since then
@@ -467,6 +469,7 @@ func set_banners(list: Array[Dictionary], selected: Dictionary) -> void:
 			b.last = p
 			b.since = 0.0
 		b.troop = d.get("troop", "")
+		b.size = BANNER_MELEE if d.get("doing", "") == "fight" else 1.0
 		if b.icon != d.icon or b.side != d.side:
 			b.icon = d.icon
 			b.side = d.side
@@ -495,6 +498,7 @@ func _follow_banners(dt: float) -> void:
 	for b: Banner in _banners.values():
 		b.since += dt
 		b.root.position = b.root.position.lerp(b.target, t)
+		b.root.scale = Vector3.ONE * lerpf(b.root.scale.x, b.size, t)
 		if b.flash > 0.0:
 			b.flash = maxf(b.flash - dt, 0.0)
 			b.frame.modulate = b.edge.lerp(b.flash_colour, b.flash / SPELL_TIME)

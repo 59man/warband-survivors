@@ -252,7 +252,7 @@ func _aim(p: CPUParticles3D, at: Vector3, radius: float, colour: Color, lift: Ve
 	p.gravity = lift
 
 
-## `glow` particles are additive sparks, else dark smoke. Not started: `play` does it.
+## `glow` particles are bright sparks, else dark smoke. Not started: `play` does it.
 func _emitter(glow: bool, amount: int, life: float, one_shot: bool, burst: float) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.amount = amount
@@ -265,8 +265,8 @@ func _emitter(glow: bool, amount: int, life: float, one_shot: bool, burst: float
 	p.spread = 60.0
 	p.initial_velocity_min = 0.3
 	p.initial_velocity_max = 1.2
-	p.scale_amount_min = 0.5 if glow else 1.2
-	p.scale_amount_max = 1.0 if glow else 2.2
+	p.scale_amount_min = 1.0 if glow else 2.4 # large, to be seen from the battle camera; the spread is the true radius
+	p.scale_amount_max = 2.0 if glow else 4.4
 	p.mesh = _glow if glow else _smoke
 	p.color_ramp = _fade_glow if glow else _fade_smoke
 	p.local_coords = false
@@ -285,15 +285,14 @@ func _unshaded() -> StandardMaterial3D:
 func _make_shared() -> void:
 	if _glow != null:
 		return
-	var add := _unshaded()
-	add.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	add.vertex_color_use_as_albedo = true
+	var glow := _unshaded() # not additive: large sparks of any colour added up to white
+	glow.vertex_color_use_as_albedo = true
 	_glow = SphereMesh.new()
 	_glow.radius = 0.25
 	_glow.height = 0.5
 	_glow.radial_segments = 6
 	_glow.rings = 3
-	_glow.material = add
+	_glow.material = glow
 	var alpha := _unshaded()
 	alpha.vertex_color_use_as_albedo = true
 	_smoke = SphereMesh.new()
