@@ -183,6 +183,8 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
 - Opening of a campaign (2026-12-23): `Campaign.open_campaign()`, called by `new_campaign.gd`, writes the first turn report.
 - Lit targets (2026-12-23): `Battle._point` asks `BattleView.light_ladder(k)` and `light_block(rect)` (`BattleSim.block_of(unit)`);
   a defender's own wall comes from `BattleSim.wall_block_at(point)`.
+- Attack marks (2026-12-23): `Battle._alarms()` ({icon, pos}: `BattleSim.ladders_climbed()`, the gate for `ALARM_TIME` after a `gate_hit`),
+  drawn by `BattleView.set_alarms`; only for a person who defends a shut town.
 - Seats of a new campaign (2026-12-23): `NewCampaign._seats()` are the rows that get a home; any factions may fill a small map.
 - Recruit cards: `UnitCard.set_hire(n)` writes "+n" in the corner; a card that only had the text set hid it.
 - Battle fog: a look with `fog_span` uses depth fog from `WeatherFx._to_ground()` on, so the camera's height adds none.

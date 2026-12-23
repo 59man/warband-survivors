@@ -1382,7 +1382,7 @@ func _alarms() -> Array[Dictionary]:
 	for k in sim.ladders_climbed():
 		out.append({ icon = "ladder", pos = sim.ladder_spots[k] })
 	if sim.time - _gate_struck < ALARM_TIME:
-		out.append({ icon = "ram", pos = sim.gate_rect.get_center() })
+		out.append({ icon = "ram", pos = sim.gate_rect.get_center() + Vector2(0.0, sim.gate_rect.size.y) }) # beside the flag of its men
 	return out
 
 

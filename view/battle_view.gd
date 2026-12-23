@@ -496,11 +496,13 @@ func set_banners(list: Array[Dictionary], selected: Dictionary) -> void:
 ## the town where they climb and that the gate is struck. `side` is the attacker's.
 func set_alarms(list: Array[Dictionary], side: int) -> void:
 	while _alarms.size() < list.size():
-		var frame := _banner_sprite(_banner_frame_tex(), BANNER_FRAME_SCALE, 2) # before the banners of the men there
+		var mark := Node3D.new() # not the frame itself: a sprite's colour goes on to its children
+		mark.add_child(_banner_sprite(null, 1.0, 3)) # before the banners of the men there
+		var frame := _banner_sprite(_banner_frame_tex(), BANNER_FRAME_SCALE, 2)
 		frame.modulate = ROUT_COLOUR
-		frame.add_child(_banner_sprite(null, 1.0, 3))
-		add_child(frame)
-		_alarms.append(frame)
+		mark.add_child(frame)
+		add_child(mark)
+		_alarms.append(mark)
 	for i in _alarms.size():
 		_alarms[i].visible = i < list.size()
 		if _alarms[i].visible:
@@ -509,8 +511,8 @@ func set_alarms(list: Array[Dictionary], side: int) -> void:
 			(_alarms[i].get_child(0) as Sprite3D).texture = _banner_tex(list[i].icon, side_colour(side))
 
 
-const ALARM_LIFT := 7.0 # metres over the wall-top: clear of the banner of the men who hold it
-var _alarms: Array[Sprite3D] = []
+const ALARM_LIFT := 2.0 # metres over the wall-top: higher, and it leaves the picture of a camera inside the town
+var _alarms: Array[Node3D] = []
 
 
 ## Banners glide to their band's place (a frame's share of the way, whatever the frame rate).

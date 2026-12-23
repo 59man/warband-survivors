@@ -120,3 +120,5 @@ fights its battles himself. Fixed on branch `playtest-3-fixes`:
 - [x] The deployment box kept an empty strip where its hint had been.
 - [x] The battle bar called every hero "Captain".
 - [x] Battle fog veiled the men under the camera; it begins behind them now and grows with the distance.
+- [x] Defending from inside the town, one's own wall hid the ladders and the men at the gate: red marks show both.
+- [x] The pale arrows on the ground were explained nowhere; the help names them.

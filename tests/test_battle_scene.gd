@@ -1334,7 +1334,7 @@ func test_a_defender_is_shown_the_ladders_and_the_gate_under_attack() -> void:
 	b._gate_struck = b.sim.time
 	b._slow_tick()
 	T.eq(b._alarms().map(func(d: Dictionary) -> String: return d.icon), ["ladder", "ram"], "the ladder and the gate")
-	T.eq(b.view._alarms.filter(func(m: Sprite3D) -> bool: return m.visible).size(), 2, "two marks")
+	T.eq(b.view._alarms.filter(func(m: Node3D) -> bool: return m.visible).size(), 2, "two marks")
 	T.ok(absf(b.view._alarms[0].position.z - b.sim.ladder_spots[1].y) < 0.1, "over that ladder")
 	b.sim._ladder_load[1] = 0
 	b._gate_struck = -INF
