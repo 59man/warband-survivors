@@ -7,7 +7,7 @@ signal army_picked(id: int)
 signal city_picked(city: int, open: bool)
 signal battle_picked(option: Dictionary) # an entry of Campaign.battle_options
 
-const WIDTH := 220.0
+const WIDTH := 250.0 # "1200 v ~1300, win 100%" beside the picture
 const ROW_H := 50.0
 
 var _list: VBoxContainer
@@ -33,7 +33,7 @@ func show_realm(c: Campaign, selected: int) -> void:
 	for i in battles.size():
 		var o: Dictionary = battles[i]
 		var state := "%d v ~%d, win %d%%" % [o.men[0], ArmyPanel.rough(o.men[1]), roundi(o.forecast.win * 100.0)] # the question's own number
-		var b := _row("Battle%d" % i, null, "sword", c.option_name(o), state, false)
+		var b := _row("Battle%d" % i, null, "sword", c.option_name(o), state, false, UiTheme.DIM if o.forecast.win >= 0.5 else UiTheme.BAR_WARN)
 		b.pressed.connect(func() -> void: battle_picked.emit(o))
 	for a: Dictionary in c.state.armies:
 		if a.faction != me:
@@ -64,7 +64,7 @@ func show_realm(c: Campaign, selected: int) -> void:
 		)
 
 
-func _row(id: String, picture: Texture2D, icon: String, title: String, state: String, on: bool) -> Button:
+func _row(id: String, picture: Texture2D, icon: String, title: String, state: String, on: bool, ink := UiTheme.DIM) -> Button:
 	var b := Button.new()
 	b.name = id
 	b.custom_minimum_size = Vector2(WIDTH - 12.0, ROW_H)
@@ -87,7 +87,7 @@ func _row(id: String, picture: Texture2D, icon: String, title: String, state: St
 	face.size = Vector2.ONE * (ROW_H - 10.0)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(face)
-	for line: Array in [[title, 18, UiTheme.TEXT, 1.0], [state, 18, UiTheme.DIM, 23.0]]:
+	for line: Array in [[title, 18, UiTheme.TEXT, 1.0], [state, 18, ink, 23.0]]:
 		var l := UiTheme.label(b, line[0], line[1], line[2])
 		l.position = Vector2(ROW_H + 2.0, line[3])
 		l.clip_text = true # before the size: a label is never narrower than text it does not clip

@@ -573,3 +573,25 @@ func test_a_march_stopped_by_a_foe_in_sight_says_so() -> void:
 	m.skip_playback()
 	m.select_army(a0.id)
 	T.eq(m._say_after_play, "", "once")
+
+
+## Playtest round 3 (2026-12): a click on a foe with one move left did nothing one could see.
+func test_an_order_without_the_moves_for_a_step_says_so() -> void:
+	var c := Campaign.create(1)
+	var a0: Dictionary = c.state.armies[0]
+	var m := _map(c)
+	m.select_army(a0.id)
+	a0.points = 0.01
+	var from: Vector2i = a0.cell
+	var foe := c.add_army(1, 0, { swarm = 50 })
+	c.state.armies[c.army_index(foe)].cell = _cell_near(c, from, 4)
+	c.update_sight(0)
+	m._do_attack(a0.id, foe)
+	m.skip_playback()
+	T.eq(a0.cell, from, "no step")
+	T.ok("next turn" in m._msg.text, "it says so: " + m._msg.text)
+	m.say("")
+	a0.points = CampaignData.ARMY_POINTS
+	m._do_move(a0.id, _cell_near(c, from, 3))
+	m.skip_playback()
+	T.ok(a0.cell != from and not ("next turn" in m._msg.text), "with moves it goes, without a word: " + m._msg.text)

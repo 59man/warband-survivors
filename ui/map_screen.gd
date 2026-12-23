@@ -1589,11 +1589,9 @@ func _order_move(cell: Vector2i) -> void:
 
 func _do_move(id: int, cell: Vector2i) -> void:
 	Tips.done(self, "march")
+	var from: Vector2i = c.state.armies[c.army_index(id)].cell
 	c.move_army(id, cell)
-	_clear_plan()
-	refresh()
-	play(c.take_moves())
-	_moved()
+	_ordered(id, from)
 
 
 ## Orders an attack on the army `foe` and plays the walk.
@@ -1609,10 +1607,23 @@ func _order_attack(foe: int) -> void:
 
 
 func _do_attack(id: int, foe: int) -> void:
+	var from: Vector2i = c.state.armies[c.army_index(id)].cell
 	c.attack_army(id, foe)
+	_ordered(id, from)
+
+
+## Shows what an order did: the walk, or, when army `id` could not take one step from `from`, that it waits for next turn.
+func _ordered(id: int, from: Vector2i) -> void:
 	_clear_plan()
 	refresh()
 	play(c.take_moves())
+	var i := c.army_index(id)
+	if i >= 0 and c.state.pending_battle.is_empty() and c.state.armies[i].cell == from and c.has_order(id):
+		var why := "Too few moves left for the next step: it goes on next turn."
+		if _playing:
+			_say_after_play = why
+		else:
+			say(why)
 	_moved()
 
 
