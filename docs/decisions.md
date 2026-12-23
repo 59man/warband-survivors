@@ -1491,4 +1491,6 @@ The list, with what stays for the owner (A to N): `docs/plans/playtest-2026-12.m
   panel has the regiments, plunder and experience, or how many are lost and how many got away. Plunder left the turn report.
 - **Spells and flags in a melee** (choice P): sparks and smoke of spells are twice as large and no longer add up to white, so each spell
   keeps its colour; the flag of a regiment fighting hand to hand shrinks to 0.6.
+- **A new campaign opens with a report** (choice B): the goal, each rival, and the nearest unclaimed town with the turns to it, known 3 cells
+  round through the fog. Only people are told; the computer explores as before.
 - **Campaign camera** zooms out to 0.7 times the map's width (was 2.0), with dark land drawn round the map.

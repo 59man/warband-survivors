@@ -163,7 +163,11 @@ func open(camp: Campaign) -> void:
 		_rig.focus = c.grid.centre(_focus_cell)
 	refresh()
 	if c.is_human(c.state.current):
-		_report.show_news(c.take_news(c.state.current))
+		var news := c.take_news(c.state.current)
+		if c.state.turn == 1:
+			_report.show_news(news, "Your campaign begins")
+		else:
+			_report.show_news(news)
 	else:
 		_report.hide()
 	_show_events()

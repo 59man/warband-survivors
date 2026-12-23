@@ -68,6 +68,7 @@ const ARMY_POINTS := 8.0 # movement points per turn (CampaignData.MAP_TERRAIN co
 const JOIN_REACH := 2
 ## How far a faction sees from its own armies and towns, in cells (Campaign.in_sight, through Campaign.sees_army); the
 ## ground at the viewer adds its MAP_TERRAIN `sight` (hills farther, forest less).
+const TOLD_ROUND := 3 # cells round the nearest unclaimed town a person knows from the start (Campaign.open_campaign)
 const SIGHT := { army = 8.0, town = 10.0 }
 
 ## Campaign weather (phase 10 Part 3, owner 2026-12-22): the year runs SEASONS, each TURNS_PER_SEASON rounds, from spring at

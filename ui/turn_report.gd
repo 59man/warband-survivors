@@ -8,6 +8,7 @@ signal picked(cell: Vector2i)
 const WIDTH := 400.0
 const ROW_H := 34.0
 
+var _title: Label
 var _rows: VBoxContainer
 
 
@@ -19,8 +20,8 @@ func _init() -> void:
 	add_child(v)
 	var head := HBoxContainer.new()
 	v.add_child(head)
-	var title := UiTheme.label(head, "Since you last looked", 18, UiTheme.GOLD)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title = UiTheme.label(head, "", 18, UiTheme.GOLD)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var close := UiTheme.button(head, "Close", Vector2(80, 32))
 	close.name = "Close"
 	close.focus_mode = Control.FOCUS_NONE
@@ -35,7 +36,8 @@ func _init() -> void:
 
 
 ## Lists `news` ({text, cell, icon} each); nothing to tell hides the panel.
-func show_news(news: Array) -> void:
+func show_news(news: Array, title := "Since you last looked") -> void:
+	_title.text = title
 	for r in _rows.get_children():
 		_rows.remove_child(r)
 		r.queue_free()

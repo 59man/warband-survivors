@@ -285,6 +285,23 @@ func test_rough_strength_of_other_factions() -> void:
 	T.eq([ArmyPanel.rough(60), ArmyPanel.rough(3), ArmyPanel.rough(196), ArmyPanel.rough(260)], [60, 10, 200, 300], "tens for a small troop, hundreds above")
 
 
+## A new campaign opens with the goal, the rivals and the nearest unclaimed town, known through the fog (playtest choice B).
+func test_a_campaign_opens_with_the_goal_and_the_nearest_town() -> void:
+	var c := Campaign.from_state(Campaign.generated(5, "medium", "humans", 4))
+	c.open_campaign()
+	var m := _map(c)
+	var rows: Array = m._report._rows.get_children()
+	T.eq(m._report._title.text, "Your campaign begins", "the heading")
+	T.ok("Goal: " in rows[0].text, "the goal first")
+	T.eq(rows.filter(func(b: Button) -> bool: return "Rival: " in b.text).size(), 3, "each rival")
+	T.ok("Unclaimed town: " in rows[-1].text, "the town: " + rows[-1].text)
+	rows[-1].pressed.emit()
+	var town: int = c.state.city_at_cell(m._focus_cell)
+	T.ok(town >= 0 and c.state.cities[town].owner == -1, "a click goes there")
+	T.ok(c.has_seen(0, m._focus_cell) and not c.known_city(0, town).is_empty(), "and it is known")
+	T.ok(c.state.factions[1].get("news", []).is_empty(), "the computer's factions are told nothing")
+
+
 ## A new turn says what was built, who joined and what it cost, once (playtest 2026-12: gold went without a word).
 func test_a_new_turn_tells_what_happened() -> void:
 	var c := Campaign.create(1)

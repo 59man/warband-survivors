@@ -1028,6 +1028,37 @@ func _tell(f: int, text: String, cell := NO_CELL, icon := "banner") -> void:
 		state.factions[f].get_or_add("news", []).append({ text = text, cell = cell, icon = icon })
 
 
+## The opening of a new campaign for each person in it (playtest choice B): the goal, the rivals and the nearest unclaimed town,
+## which shows through the fog as a scout would report it.
+func open_campaign() -> void:
+	for f in state.factions.size():
+		if not is_human(f):
+			continue
+		_tell(f, "Goal: beat every other faction.", NO_CELL, "crown")
+		for r in state.factions.size():
+			if r != f:
+				_tell(f, "Rival: %s." % faction_name(r), NO_CELL, "skull")
+		var from: Vector2i = state.armies.filter(func(a: Dictionary) -> bool: return a.faction == f)[0].cell
+		var best := -1
+		var turns := 0
+		for ci in state.cities.size():
+			var way := turns_between(from, state.cities[ci].cell) if state.cities[ci].owner < 0 else -1
+			if way >= 0 and (best < 0 or way < turns):
+				best = ci
+				turns = way
+		if best < 0:
+			continue
+		var ct: Dictionary = state.cities[best]
+		_ensure_fog(f)
+		for y in range(-CampaignData.TOLD_ROUND, CampaignData.TOLD_ROUND + 1):
+			for x in range(-CampaignData.TOLD_ROUND, CampaignData.TOLD_ROUND + 1):
+				var cell: Vector2i = ct.cell + Vector2i(x, y)
+				if grid.inside(cell) and Vector2(x, y).length() <= CampaignData.TOLD_ROUND + 0.5:
+					state.seen[f][grid.idx(cell)] = 1
+		state.known_cities[f][best] = city_seen(ct)
+		_tell(f, "Unclaimed town: %s, %d turn%s away." % [state.map.nodes[ct.node].city, turns, "" if turns == 1 else "s"], ct.cell, "banner")
+
+
 ## What has happened to faction `f` since it last asked ({text, cell, icon} each): built, refilled, plundered, lost, besieged,
 ## and the foes that came into sight since its last turn ended. Asking empties the list.
 func take_news(f: int) -> Array:

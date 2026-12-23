@@ -336,6 +336,7 @@ func _start() -> void:
 	if not can_start():
 		return
 	CampaignScene.current = Campaign.from_state(make())
+	CampaignScene.current.open_campaign()
 	get_tree().change_scene_to_file(CAMPAIGN_SCENE)
 
 
