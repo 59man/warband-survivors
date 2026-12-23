@@ -4,10 +4,11 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 `docs/decisions.md`. The 2D prototype's history (v1 to v3) is in git before the `phase-0` merge.
 
 ## Handoff (updated after every task; owner says just "continue" in a new session)
-- **NOW (2026-12-23, night):** PLAYTEST ROUND 3 (siege defence, Beasts, Cult campaign) fixed on branch `playtest-3-fixes`, worktree
-  `p3fix`; list under "Round 3" in `docs/plans/playtest-2026-12.md`. OPEN: the mage notes of the tester (notes in
-  `build/playtest/round3/notes_battles.md` of the main checkout), one full self-check, merge to main + `--import`. Not pushed
-  (owner's OK).
+- **NOW (2026-12-23, night):** PLAYTEST ROUND 3 (siege defence, Beasts, Cult campaign) fixed on branch `playtest-3-fixes` and MERGED to
+  main + `--import`; list under "Round 3" in `docs/plans/playtest-2026-12.md`. Self-check: 180 of 182 jobs, 1929 tests passed, the 2
+  step timings failed under load (a tester's game and the owner's). Side by side main fails them too (siege 16.90 and 17.40 ms,
+  branch 17.55 and 16.52, limit 16) and the work is the same (62.02 against 62.06 billion instructions). NEXT: the mage notes of the
+  battle tester (`build/playtest/round3/notes_battles.md`). Never played by a tester: the Rock Thrower. Not pushed (owner's OK).
 - **WAS (2026-12-23, evening):** branch `choices-2` MERGED to main + `--import`: playtest choices B, G, I, J, K, L, N, P (14 of 16 now
   built). F (more men on a ladder) measured and NOT built: the defender falls from 2 wins of 4 to 0 of 4. F and O (auto-resolve losses)
   wait for the owner in task 46. Self-check: 1917 passed, 2 failed, both fingerprints of walled battles that L changed on purpose
