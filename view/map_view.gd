@@ -15,6 +15,7 @@ extends Node3D
 signal walked(id: int)
 
 const NO_CELL := Vector2i(-1, -1)
+const TEAM_SHADER := preload("res://view/team_colour.gdshader")
 const WATER_SHADER := preload("res://view/water.gdshader")
 const TERRAIN_SHADER := preload("res://view/map_terrain.gdshader")
 const PROP_SHADER := preload("res://view/map_prop.gdshader")
@@ -330,6 +331,10 @@ func _build_army(a: Dictionary) -> Node3D:
 		mi.mesh = mesh
 		mi.scale = Vector3.ONE * FIGURE_SCALE
 		mi.rotation.y = _cell_rng(cell).randf() * TAU
+		var paint := ShaderMaterial.new()
+		paint.shader = TEAM_SHADER
+		paint.set_shader_parameter(&"side_color", a.get("colour", Color.GRAY))
+		mi.material_override = paint
 		fig.add_child(mi)
 		height = mesh.get_aabb().size.y * FIGURE_SCALE
 	_figures[id] = { node = fig, height = height }
@@ -514,10 +519,9 @@ func show_reach(cells: Array[Vector2i]) -> void:
 			continue
 		var x0 := grid.origin.x + c.x * s
 		var z0 := grid.origin.y + c.y * s
-		var y := ground_height(c) + REACH_LIFT
 		var base := verts.size()
-		for o: Vector2 in [Vector2(x0, z0), Vector2(x0 + s, z0), Vector2(x0 + s, z0 + s), Vector2(x0, z0 + s)]:
-			verts.append(Vector3(o.x, y, o.y))
+		for o: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]: # each corner on the land's own corner
+			verts.append(Vector3(x0 + o.x * s, _corner(c.x + o.x, c.y + o.y) + REACH_LIFT, z0 + o.y * s))
 			cols.append(REACH_COLOUR)
 		idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
 	_reach_root.add_child(_flat_mesh(verts, cols, idx))
@@ -1316,13 +1320,15 @@ func _men_shield(text: String) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Shield"
 	var back := Sprite3D.new()
-	back.texture = _shield_texture()
+	var w := 36 + 50 * text.length() # as wide as its number
+	var at := Vector2(SHIELD_OFFSET.x - 64.0 + w * 0.5, SHIELD_OFFSET.y)
+	back.texture = _shield_texture(w)
 	back.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	back.no_depth_test = true
 	back.fixed_size = true
 	back.pixel_size = SHIELD_PIXEL
 	back.shaded = false
-	back.offset = SHIELD_OFFSET
+	back.offset = at
 	back.render_priority = 0
 	root.add_child(back)
 	var l := Label3D.new()
@@ -1335,7 +1341,7 @@ func _men_shield(text: String) -> Node3D:
 	l.font_size = 96
 	l.modulate = Color("#2a1c10")
 	l.outline_size = 0
-	l.offset = SHIELD_OFFSET
+	l.offset = at
 	l.render_priority = 1
 	root.add_child(l)
 	return root
@@ -1359,14 +1365,13 @@ func _wound_mark(turns: int) -> Label3D:
 	return l
 
 
-var _shield_tex: ImageTexture
+var _shield_tex := { } # width in pixels -> ImageTexture
 
 
 ## A heater shield, parchment inside, dark ink border; made once.
-func _shield_texture() -> ImageTexture:
-	if _shield_tex != null:
-		return _shield_tex
-	var w := 128
+func _shield_texture(w: int) -> ImageTexture:
+	if _shield_tex.has(w):
+		return _shield_tex[w]
 	var h := 80
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	for y in h:
@@ -1377,8 +1382,8 @@ func _shield_texture() -> ImageTexture:
 				continue
 			var edge := dx > half - 4.0 or y < 6 or y > h - 3 or half - dx < 4.0
 			img.set_pixel(x, y, Color("#2a1c10") if edge else Color("#e4d6b0"))
-	_shield_tex = ImageTexture.create_from_image(img)
-	return _shield_tex
+	_shield_tex[w] = ImageTexture.create_from_image(img)
+	return _shield_tex[w]
 
 
 ## Scales each figure up so it stands at least FIGURE_MIN_PX tall on screen (never below its own size). Run each frame
@@ -1400,9 +1405,12 @@ func update_figures() -> void:
 
 
 func _projected_px(cam: Camera3D, base: Vector3, height: float) -> float:
-	if cam.is_position_behind(base):
+	var depth := -(cam.global_transform.affine_inverse() * base).z
+	if depth < cam.near:
 		return 0.0
-	return absf(cam.unproject_position(base).y - cam.unproject_position(base + Vector3.UP * height).y)
+	# not the drawn length: a pole seen from right above has none, and the figure would grow into the camera
+	var metre := cam.get_viewport().get_visible_rect().size.y * 0.5 / (tan(deg_to_rad(cam.fov) * 0.5) * depth)
+	return height * metre * cam.global_basis.y.y
 
 
 ## The height in screen pixels an army's figure shows at now (0 when there is none or it is behind the camera).

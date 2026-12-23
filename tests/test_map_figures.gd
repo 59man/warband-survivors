@@ -68,6 +68,35 @@ func test_figure_never_below_min_px() -> void:
 		T.ok(m._view.figure_px(id) >= MapView.FIGURE_MIN_PX - 1.0, "distance %s: figure %s px" % [d, m._view.figure_px(id)])
 
 
+## An army the camera looks down on from right above keeps its size (its pole has no drawn length there, and it once grew into
+## the camera: a banner over the whole screen, playtest 2026-12).
+func test_a_figure_under_the_camera_does_not_grow() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	var node := m._view.army_node(c.state.armies[0].id)
+	m._rig.distance = 80.0
+	var cam: Camera3D = m._rig.camera
+	m._rig.focus += Vector2(node.global_position.x - cam.global_position.x, node.global_position.z - cam.global_position.z)
+	m._view.update_figures()
+	T.near((node.get_node("Figure") as Node3D).scale.x, 1.0, 0.01, "its own size")
+
+
+## The wash of an army's reach lies on the land: every corner of it just above the land's corner.
+func test_the_reach_follows_the_land() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	var cells: Array[Vector2i] = []
+	for x in c.grid.size.x:
+		for y in c.grid.size.y:
+			cells.append(Vector2i(x, y))
+	m._view.show_reach(cells)
+	var mi: MeshInstance3D = m._view._reach_root.get_child(0)
+	var worst := 0.0
+	for v: Vector3 in mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		worst = maxf(worst, absf(v.y - MapView.REACH_LIFT - m._view.ground_height_at(Vector2(v.x, v.z))))
+	T.ok(worst < 0.01, "at most %f m off the land" % worst)
+
+
 func test_every_seen_town_has_a_plate() -> void:
 	var c := Campaign.create(1)
 	var m := _map(c)

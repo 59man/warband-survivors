@@ -288,3 +288,14 @@ func test_pointing_at_a_card_shows_its_name_at_once() -> void:
 	c.mouse_exited.emit()
 	T.ok(p.is_queued_for_deletion(), "gone when the mouse leaves")
 	c.free()
+
+
+## Troops of no faction show without a faction's colour (playtest 2026-12: an unclaimed town's garrison wore the player's blue).
+func test_unclaimed_troops_have_a_picture_without_colour() -> void:
+	var card := UnitCard.new()
+	card.kind = "spearman"
+	T.eq(card.portrait, UnitCard.portrait_of("spearman"), "a faction's: the painted one")
+	card.colour = CampaignData.UNOWNED
+	T.eq(card.portrait, UnitCard.portrait_of("spearman", true), "nobody's: the plain one")
+	T.ok(card.portrait != UnitCard.portrait_of("spearman"), "another picture")
+	card.free()

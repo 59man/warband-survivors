@@ -15,11 +15,11 @@ Most harmful first.
 - [x] 3. Marching infantry seem to lie on the ground (B). Not the animation: the camera looked down 55 degrees through a wide
   lens even close up. It now comes down to 30 degrees and narrows as one zooms in; the far view is unchanged
 - [ ] 4. Tips open over a question and hide its buttons, and come after the step they explain (C, N)
-- [ ] 5. The movement range on the campaign map sinks into the ground: saw-tooth triangles (C)
-- [ ] 6. The selected army on the map is a white glowing blob; its number is wider than its plate (C, N)
+- [x] 5. The movement range on the campaign map sinks into the ground: saw-tooth triangles (C)
+- [x] 6. The selected army on the map is a white glowing blob; its number is wider than its plate (C, N)
 - [ ] 7. Gold vanishes: refilling regiments costs gold, no word says so, and the bar shows +90 without the upkeep (C, N)
-- [ ] 8. Unclaimed troops wear the player's blue, on the cards and in the melee (C, N)
-- [ ] 9. A click on the list of battles puts the camera inside the banner pole (C)
+- [x] 8. Unclaimed troops wear the player's blue, on the cards and in the melee (C, N)
+- [x] 9. A click on the list of battles puts the camera inside the banner pole (C)
 - [ ] 10. Archers sent at a wall or gate stand still for a minute with a red line (B)
 - [ ] 11. Foot sent up a ladder is split: a part hacks at the gate by hand (B)
 - [ ] 12. One town, three numbers: "~100", "about 100" and 60 (C, N)

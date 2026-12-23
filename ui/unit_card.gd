@@ -32,13 +32,18 @@ var kind := "":
 		if v == kind:
 			return
 		kind = v
-		portrait = portrait_of(v)
+		portrait = portrait_of(v, colour == CampaignData.UNOWNED)
 		queue_redraw()
 var portrait: Texture2D # the unit's picture, null when there is none
 var count := 0
 var strength := 1.0 # 0..1
 var state := 0 # 0 steady, 1 wavering, 2 routed or crumbling
-var colour := Color.GRAY # the faction's
+var colour := Color.GRAY: # the faction's
+	set(v):
+		if v != colour:
+			colour = v
+			portrait = portrait_of(kind, v == CampaignData.UNOWNED)
+			queue_redraw()
 var selected := false:
 	set(v):
 		if v != selected:
@@ -196,11 +201,20 @@ static var _portraits := { }
 
 
 ## The picture of unit `key` (assets/ui/portraits/<key>.png, made by tools/make_portraits.gd); cached; null when missing.
-static func portrait_of(key: String) -> Texture2D:
-	if not _portraits.has(key):
+## `plain`: without the cloth's colour, for troops of no faction (the pictures are painted in their faction's colour).
+static func portrait_of(key: String, plain := false) -> Texture2D:
+	var id := key + ("/plain" if plain else "")
+	if not _portraits.has(id):
 		var path := "res://assets/ui/portraits/%s.png" % key
-		_portraits[key] = load(path) if GameData.UNITS.has(key) and ResourceLoader.exists(path) else null
-	return _portraits[key]
+		var tex: Texture2D = load(path) if GameData.UNITS.has(key) and ResourceLoader.exists(path) else null
+		if plain and tex != null:
+			var img := tex.get_image()
+			if img.is_compressed():
+				img.decompress()
+			img.adjust_bcs(1.0, 1.0, 0.15)
+			tex = ImageTexture.create_from_image(img)
+		_portraits[id] = tex
+	return _portraits[id]
 
 
 ## The ink icon `kind` stands for: a unit key's block `icon`, else `kind` itself.
