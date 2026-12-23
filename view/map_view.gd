@@ -1388,6 +1388,21 @@ func _men_shield(text: String) -> Node3D:
 	return root
 
 
+## Where the number of every army drawn lies on the screen of `cam`, the lowest first (a town's plate keeps clear of them).
+func shield_rects(cam: Camera3D) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var k := SHIELD_PIXEL * cam.get_viewport().get_visible_rect().size.y / (2.0 * tan(deg_to_rad(cam.fov) * 0.5)) # fixed size: as at 1 m
+	for id: int in _army_nodes:
+		var shield: Node3D = (_army_nodes[id] as Node3D).get_node_or_null("Shield")
+		if shield == null or cam.is_position_behind(shield.global_position):
+			continue
+		var back: Sprite3D = shield.get_child(0)
+		var side := back.texture.get_size() * k
+		out.append(Rect2(cam.unproject_position(shield.global_position) + back.offset * Vector2(k, -k) - side * 0.5, side))
+	out.sort_custom(func(a: Rect2, b: Rect2) -> bool: return a.position.y > b.position.y)
+	return out
+
+
 ## A red "+n" over the men shield: the army's hero is wounded for n turns. Fixed screen size like the shield.
 func _wound_mark(turns: int) -> Label3D:
 	var l := Label3D.new()

@@ -135,3 +135,5 @@ fights its battles himself. Fixed on branch `playtest-3-fixes`:
 - [x] March on was offered with 0 of 8 moves, when less than a step was left (`Campaign.can_march_on`).
 - [x] A save said only its turn and date. It names the faction played.
 - [x] Nothing told a new Cult player what converts are for. A tip comes with the first ones, and page 1 of the help has the step.
+- [x] A town's plate covered the number of the foe behind the town (`MapView.shield_rects`), and its hint said "siege" with a ladder over
+  a village without a wall.

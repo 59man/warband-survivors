@@ -1279,6 +1279,7 @@ func _place_plates() -> void:
 	_plates_cam = cam.global_transform
 	_plates_size = _container.size
 	var view := Rect2(Vector2.ZERO, _container.size)
+	var numbers := _view.shield_rects(cam)
 	for i: int in _plates:
 		var p: TownPlate = _plates[i]
 		var top := _view.town_top(i, String(_plate_size[i]))
@@ -1289,6 +1290,9 @@ func _place_plates() -> void:
 		if _view.army_in_town(i): # far away the plate would lie over the army's number
 			at.y = minf(at.y, cam.unproject_position(_view.town_foot(i)).y - ARMY_ROOM_PX)
 		p.hang_at(at, 4.0)
+		for n in numbers: # up, clear of the number of an army behind the town
+			if n.intersects(Rect2(p.position, p.size)):
+				p.position.y = n.position.y - p.size.y - 2.0
 		p.visible = view.has_point(at) # a town on screen; its plate is kept whole on screen at the edges
 		p.position = p.position.clamp(view.position, view.end - p.size).round()
 

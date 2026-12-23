@@ -197,3 +197,26 @@ func test_a_towns_plate_leaves_room_for_the_army_in_it() -> void:
 	var foot := m._rig.camera.unproject_position(m._view.town_foot(city)).y
 	var p := m.town_plate(city)
 	T.ok(p.position.y + p.size.y <= foot - 60.0 or p.position.y <= 0.0, "plate ends at %s, the town's foot is at %s" % [p.position.y + p.size.y, foot])
+
+
+## Playtest round 3 (2026-12): the plate of a town lay over the number of the foe behind it.
+func test_a_plate_keeps_clear_of_the_number_of_an_army_behind_its_town() -> void:
+	var c := Campaign.create(1)
+	var m := _map(c)
+	var city := c.state.city_at_cell(c.state.armies[0].cell)
+	var home: Vector2i = c.state.cities[city].cell
+	var covered := 0
+	for d in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(-1, -2), Vector2i(0, -2), Vector2i(-2, -3)]:
+		c.state.armies[0].cell = home + d
+		m.refresh()
+		var p := m.town_plate(city)
+		p.hang_at(m._rig.camera.unproject_position(m._view.town_top(city, "city")), 4.0)
+		var plain := Rect2(p.position, p.size)
+		m._plates_cam = Transform3D()
+		m._place_plates()
+		var numbers := m._view.shield_rects(m._rig.camera)
+		T.ok(not numbers.is_empty() and numbers[0].size.x > 20.0 and numbers[0].size.x < 120.0, "a number on the screen: %s" % [numbers])
+		covered += int(numbers.any(func(n: Rect2) -> bool: return n.intersects(plain)))
+		if p.position.y > 0.0: # not pushed down by the top of the screen
+			T.ok(not numbers.any(func(n: Rect2) -> bool: return n.intersects(Rect2(p.position, p.size))), "clear of it, the army at %s" % d)
+	T.ok(covered > 0, "one of the places was a bad one")
