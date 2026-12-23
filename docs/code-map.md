@@ -177,6 +177,7 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   the army's number free); `MapScreen.ZOOM_OUT`.
 - Trees and the Captain (2026-12-23): `view/tree.gdshader` on every tree of a battle; `BattleView.see_through(pos)` thins what stands
   between the camera and `pos`, and between `pos` and the sun, within `CLEAR_ROUND`; `Battle` calls it each frame in Captain mode.
+- Lit targets (2026-12-23): `Battle._point` asks `BattleView.light_ladder(k)` and `light_block(rect)` (`BattleSim.block_of(unit)`).
 - Turn report (2026-12-23): `ui/turn_report.gd` `TurnReport` lists `Campaign.take_news(f)` ({text, cell, icon} each; written with
   `Campaign._tell`): built, refilled, plundered, burnt, raided, besieged, lost, and foes in sight that were not when the
   faction's last turn ended (`seen` in the faction's block). `MapScreen.open` fills it; a click goes to the cell.

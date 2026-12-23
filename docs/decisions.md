@@ -1485,4 +1485,6 @@ The list, with what stays for the owner (A to N): `docs/plans/playtest-2026-12.m
   Names are 14 interface units, the one text under the 18 of the smallest-text rule. The Humans' first troop is the "Levy" (key `recruit`).
 - **A second, weak light in battle** (choice K) shines from the attackers' side without shadows, so men under a wall are not black.
   Bad weather dims it as much as the sun.
+- **What an order would go to is lit** (choice G): the ladder under the pointer, and the gate, tower or wall section an engine would
+  hit, in gold. A defender's men who may stand on a wall get the ladder pointer over the wall-top.
 - **Campaign camera** zooms out to 0.7 times the map's width (was 2.0), with dark land drawn round the map.

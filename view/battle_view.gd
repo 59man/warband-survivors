@@ -150,6 +150,43 @@ var city: CityView
 var _grass_tufts: MultiMeshInstance3D
 ## One root node per sim terrain feature, in the order of sim.terrain, named "<kind>_<index>".
 var terrain_nodes: Array[Node3D] = []
+const LIT_COLOUR := Color(1.0, 0.78, 0.3, 0.28) # what an order at the pointer would go to: gold, as one's own men under it
+var _lit: MeshInstance3D # the glow round a gate, tower or wall section
+
+
+## Lights ladder `k` (-1: none), the one a click would send the men up.
+func light_ladder(k: int) -> void:
+	for i in ladders.size():
+		ladders[i].material_overlay = _lit_material() if i == k else null
+
+
+## Lights the block `r` of a gate, tower or wall section (no area: none), the one a click would send the engines at.
+func light_block(r: Rect2) -> void:
+	if not r.has_area():
+		if _lit != null:
+			_lit.hide()
+		return
+	if _lit == null:
+		_lit = _mesh_node(BoxMesh.new(), _lit_material())
+		_lit.name = "Lit"
+		_lit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_lit)
+	var high := ground_height_at(r.get_center())
+	high = maxf(high, GameData.WALL_HEIGHT) + 1.6 # over the battlements
+	_lit.position = Vector3(r.get_center().x, high / 2.0, r.get_center().y)
+	_lit.scale = Vector3(r.size.x + 0.6, high, r.size.y + 0.6)
+	_lit.show()
+
+
+func _lit_material() -> StandardMaterial3D:
+	if _lit_mat == null:
+		_lit_mat = StandardMaterial3D.new()
+		_lit_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_lit_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_lit_mat.albedo_color = LIT_COLOUR
+	return _lit_mat
+
+
 ## One node per ladder of a siege (sim.ladder_spots), leaning from its foot to the wall-top.
 var ladders: Array[MeshInstance3D] = []
 ## The river's pieces: "Water_<i>" per strip between the crossings, "Bridge_<i>" and "Ford_<i>" per crossing. Empty without a river.
@@ -158,6 +195,7 @@ var river_nodes: Array[Node3D] = []
 var weather_fx: WeatherFx ## the weather's look, null until set_weather
 var _sun: DirectionalLight3D
 var _fill: DirectionalLight3D
+var _lit_mat: StandardMaterial3D
 var _env: Environment
 var _sim: BattleSim
 var _hills: Array[Dictionary] = [] # {pos: Vector2, r: float}, the hill features of the sim

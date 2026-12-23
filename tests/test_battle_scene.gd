@@ -1338,6 +1338,8 @@ func test_right_click_on_the_wall_top_is_a_wall_order():
 	var px := b.camera.camera.unproject_position(Vector3(p.x, GameData.WALL_HEIGHT, p.y))
 	T.ok(b._point_at(px).distance_to(p) < 0.1, "picked on the wall-top: %s" % b._point_at(px))
 	T.ok(not s._on_wall_block(b.camera.ground_point(px)), "the ground plane under the click is off the wall")
+	b.select_units(s.group_ids(b.human, "inf"))
+	T.eq(b.cursor_at(px), "climb", "the pointer says they would go up")
 	b.select_group("inf")
 	var ids: Array[int] = b.selection.duplicate()
 	T.ok(ids.size() > 0, "infantry selected")

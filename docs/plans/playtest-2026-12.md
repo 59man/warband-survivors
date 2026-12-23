@@ -49,7 +49,7 @@ The recommendation comes first in each line.
 - [x] D. **A turn report**: built, refilled, lost, seen, plundered; a click goes there. (C, N) Built 2026-12-23.
 - [x] E. **Expected losses before a battle** instead of "51 % of the strength is yours". (C, N) Built 2026-12-23.
 - [ ] F. **More than one man on a ladder**, and more ladders for a big army: 250 men wait under the wall. (B)
-- [ ] G. **Pointers and a light for ladders, gate and stairs**, as foes already have. (B)
+- [x] G. **Pointers and a light for ladders, gate and stairs**, as foes already have. (B) Built 2026-12-23.
 - [x] H. **Start battles in command mode**; today Start switches to the Captain. (B) Built 2026-12-23.
 - [ ] I. **One result screen** with plunder, income and experience, not two; on a defeat, who fled and who died. (C, N)
 - [x] J. **Names under the unit cards** when hiring and in quick battle, and "Levy" instead of "Recruit". (C, N) Built 2026-12-23.

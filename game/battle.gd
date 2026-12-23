@@ -708,6 +708,8 @@ func cursor_at(px: Vector2, key := band_at(px)) -> String:
 			return "climb"
 		if _selection_has_engine() and structure_at(px) != null:
 			return "siege"
+		if sim.town_shut() and human == sim.defender and _selection_mans_walls() and sim._on_wall_block(_point_at(px)):
+			return "climb"
 		if key >= 0 and _side_of(key) != human:
 			return "shoot" if selection.all(func(id: int) -> bool: return sim.units[id].ranged and sim.units[id].ammo != 0) else "attack"
 	return "select" if key >= 0 and _side_of(key) == human else "point"
@@ -738,7 +740,10 @@ func _point() -> void:
 		key = band_at(_pointer)
 	elif on is UnitCard and on.has_meta(&"band") and human >= 0:
 		key = human * BattleSim.BAND_KEY + int(on.get_meta(&"band"))
-	Cursors.use(cursor_at(_pointer, key) if on == null else "point")
+	var pointer := cursor_at(_pointer, key) if on == null else "point"
+	Cursors.use(pointer)
+	view.light_ladder(ladder_at(_pointer) if pointer == "climb" and human != sim.defender else -1)
+	view.light_block(sim.block_of(structure_at(_pointer)) if pointer == "siege" else Rect2())
 	view.renderer.set_pointed(key if not paused and not over else -1, human)
 	hud.show_pointed(key if on == null and not over else -1, _pointer) # a card has its own name panel
 
@@ -778,6 +783,10 @@ func _banner_at(px: Vector2, radius_px: float, own: bool) -> int:
 
 func _selection_climbs() -> bool:
 	return selection.any(func(id: int) -> bool: return sim.units[id].cls in GameData.CLIMB_GROUPS and not sim.units[id].no_climb)
+
+
+func _selection_mans_walls() -> bool:
+	return selection.any(func(id: int) -> bool: return sim.units[id].cls in GameData.WALL_GROUPS and not sim.units[id].no_climb)
 
 
 ## The ladder whose picture, foot to top, lies within LADDER_PICK_PX of screen point `px`; -1 when none does.

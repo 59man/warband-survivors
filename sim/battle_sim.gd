@@ -2945,6 +2945,20 @@ func _deploy_band(side: int, b: int, zone: Rect2) -> void:
 			u.facing = band.facing
 
 
+## The ground a gate, tower or wall section `t` stands on (no area for null).
+func block_of(t: SimUnit) -> Rect2:
+	if t == null:
+		return Rect2()
+	if t == gate:
+		return gate_rect
+	if t in sections:
+		return section_rects[sections.find(t)]
+	for b: Dictionary in blocks:
+		if b.piece == "tower" and b.rect.has_point(t.pos):
+			return b.rect
+	return Rect2()
+
+
 func _on_wall_block(p: Vector2) -> bool:
 	for b: Dictionary in blocks:
 		if (b.piece == "wall" or b.piece == "tower") and b.rect.has_point(p):
