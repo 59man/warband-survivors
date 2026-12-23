@@ -16,8 +16,9 @@ case $cmd in
 start)
 	mkdir -p "$data"
 	export LP_NUM_THREADS=4 XDG_DATA_HOME=$data XDG_CONFIG_HOME=$data/config
-	setsid xvfb-run -n "$n" -s "-screen 0 1600x900x24" godot --path . --resolution 1600x900 --audio-driver Dummy \
-		-- "$@" > "$data/game.log" 2>&1 &
+	# Xvfb 26.1's RANDR calls every screen 1280x1024 whatever its size, and the game's window lands beside it: go without
+	setsid xvfb-run -n "$n" -s "-screen 0 1600x900x24 -extension RANDR" godot --path . --resolution 1600x900 \
+		--audio-driver Dummy -- "$@" > "$data/game.log" 2>&1 &
 	echo $! > "$data/pid"
 	for _ in $(seq 40); do [ -e "/tmp/.X11-unix/X$n" ] && break; sleep 0.5; done
 	sleep 6
