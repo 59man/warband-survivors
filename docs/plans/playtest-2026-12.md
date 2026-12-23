@@ -144,3 +144,8 @@ fights its battles himself. Fixed on branch `playtest-3-fixes`:
 - [x] The cards of an army without a hero said "Follows the Captain". They say "Holds its place", and "Follows the hero" with one.
 - [x] A defender's pointer on his own wall was a ladder, which reads as the besieger's. It shows steps now (`Cursors.ART.stairs`).
 - [x] A giant's card said "1 of 1 men": it tells his health, and what he is for, as the hiring cards do (`UnitStats.role_words`).
+- [x] Nothing told what a spell does or did. A mage's card says both ("Heals the worst wounded near it", "Healed 340 health so far",
+  `Battle.spell_sums`), and a regiment under a spell or a hero's call says which and its numbers (`UnitStats.effect_words`).
+
+Not built (small, taste): cards move when a regiment dies and two rows become one; the turn list is gone after loading a save. Not
+reached by a tester: the Rock Thrower (it shoots at walls only), a quick battle against a town.

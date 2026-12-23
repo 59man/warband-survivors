@@ -3375,6 +3375,7 @@ const SPELLS := {
 		colour = Color("#ffd47a"),
 		fx = { look = "motes" },
 		ai_dps = 6.0, # measured 5.84 health/s at the Lamp Sister's 20 a target (mage_check 4/5)
+		short = "heals the worst wounded near it",
 		desc = "heals the 3 most wounded own troops in reach (the Captain too, below 95 % health) by its power each, never above full health.",
 	},
 	"steadfast": {
@@ -3389,6 +3390,7 @@ const SPELLS := {
 		colour = Color("#9fc3ff"),
 		fx = { look = "pulse" },
 		ai_dps = 0.0,
+		short = "armour and courage for the men nearest the foe",
 		desc = "own troops within 9 m of the own troop nearest the foe get +2 armour and lose half as much morale for 8 s.",
 	},
 	"grave_fire": {
@@ -3403,6 +3405,7 @@ const SPELLS := {
 		colour = Color("#7fe05a"),
 		fx = { look = "burst", missile = { speed = 30.0, arc = 0.3, size = 0.45 } },
 		ai_dps = 7.0,
+		short = "burns the foes in front of it",
 		desc = "burns everyone within 3.25 m of a point just beyond the nearest foe in reach for its power (own troops x0.5); it waits while as many own troops stand there as foes.",
 	},
 	"rot": {
@@ -3417,6 +3420,7 @@ const SPELLS := {
 		colour = Color("#c27ee8"),
 		fx = { look = "wisps" },
 		ai_dps = 3.5,
+		short = "weakens the strongest foe in reach",
 		desc = "strikes the foe in reach with the most health (the Captain first, one not rotting yet) for its power; it then deals x0.6 and takes x1.4 damage for 12 s.",
 	},
 	"war_horn": {
@@ -3431,6 +3435,7 @@ const SPELLS := {
 		colour = Color("#e0a050"),
 		fx = { look = "pulse" },
 		ai_dps = 0.0,
+		short = "speed and harder blows for the men nearest the foe",
 		desc = "own troops within 12 m of the own troop nearest the foe move x1.2 as fast and deal x1.2 damage for 8 s.",
 	},
 	"ash_storm": {
@@ -3445,6 +3450,7 @@ const SPELLS := {
 		colour = Color("#ff7a2a"),
 		fx = { look = "burst", missile = { speed = 36.0, arc = 0.35, size = 0.6 } },
 		ai_dps = 4.5, # measured 4.55 (mage_check)
+		short = "burns and frightens the foes in front of it",
 		desc = "burns everyone within 5 m of a point just beyond the nearest foe in reach for its power, own troops x1 as hard, and shakes each foe regiment hit (-0.1 morale); it waits while as many own troops stand there as foes.",
 	},
 	"blind": {
@@ -3460,6 +3466,7 @@ const SPELLS := {
 		colour = Color("#d8d0a8"),
 		fx = { look = "wisps" },
 		ai_dps = 4.0, # measured 3.97 (mage_check)
+		short = "blinds foe shooters and mages",
 		desc = "strikes the nearest foe shooter or mage in reach (else the nearest foe; one not blind yet) for its power; it then reaches x0.6 as far and attacks half as fast for 18 s.",
 	},
 	"ember_mend": {
@@ -3475,6 +3482,7 @@ const SPELLS := {
 		colour = Color("#ff9a5a"),
 		fx = { look = "motes" },
 		ai_dps = 5.0, # measured 4.89 health/s (mage_check, spearmen and zealots)
+		short = "heals the wounded with the life of its own zealots",
 		desc = "heals the 3 most wounded own troops in reach (below 95 %) by its power, never above full; half of each heal is taken from the nearest own Zealot, Flagellant, Ashguard or Pyre Warden in reach (none: no heal) and never kills it.",
 	},
 	"call_fiends": {
@@ -3493,6 +3501,7 @@ const SPELLS := {
 		colour = Color("#e04a2a"),
 		fx = { look = "circle" },
 		ai_dps = 8.0, # a guess: the fiends it keeps alive count in the odds themselves once called
+		short = "calls Ash Fiends to fight for you",
 		desc = "with a foe within 60 m, calls 2 Ash Fiends within 3 m, at most 3 of its own alive.",
 	},
 	"bind_horror": {
@@ -3511,6 +3520,7 @@ const SPELLS := {
 		colour = Color("#a04ae0"),
 		fx = { look = "circle" },
 		ai_dps = 10.0, # a guess, as call_fiends
+		short = "binds one huge demon, once a battle",
 		desc = "once per battle, with a foe within 60 m, binds one Bound Horror within 3 m of the caster: a huge demon whose blows hit up to 3 foes.",
 	},
 }

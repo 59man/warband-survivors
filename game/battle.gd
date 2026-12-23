@@ -91,6 +91,7 @@ var _acc := 0.0
 var _size := 1.0 # the setup's battle size multiplier
 const ALARM_TIME := 4.0 # seconds the mark over the gate stays after a blow
 var _gate_struck := -INF # when the gate was last struck
+var spell_sums := { } # band_key to [spell events, their amount] of its mages: what their spell has done so far (UnitStats.spell_done)
 var _frame_events: Array[Dictionary] = [] # the sim events of the steps run since the last view sync
 var _mid := Vector2.ZERO # middle of the sides' starting points
 var _measure := 0.0 # --measure seconds, 0 = off
@@ -227,6 +228,8 @@ func _process(delta: float) -> void:
 			for e in sim.events:
 				if e.kind == "gate_hit":
 					_gate_struck = sim.time
+				elif e.kind == "spell":
+					count_spell(e)
 				if e.kind in ["gate_break", "tower_break", "wall_break"]:
 					camera.shake(SHAKE_BREAK) # PLAY-18
 			audio.play_events(sim.events, sim)
@@ -1372,6 +1375,12 @@ func _slow_tick() -> void:
 	view.set_alarms(_alarms(), 1 - human)
 	_refresh_rings()
 	hud.refresh_bar()
+
+
+func count_spell(e: Dictionary) -> void:
+	var sum: Array = spell_sums.get_or_add(BattleSim.band_key(sim.units[e.caster]), [0, 0.0])
+	sum[0] += 1
+	sum[1] += e.amount
 
 
 ## What a defender is shown over his own wall (playtest round 3: from inside the town it hides them): every ladder with men on

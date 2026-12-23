@@ -269,9 +269,12 @@ func refresh(cards: Array[Dictionary], waiting: Array[Dictionary] = [], can_move
 			men = "%d of %d health" % [ceili(d.hp), roundi(d.max_hp)]
 		card.tooltip_text = "%s: %s, morale %d%%" % [d.get("name", ""), men, roundi(d.get("morale", 1.0) * 100.0)] + marks_text(d)
 		if GameData.UNITS.has(d.get("key", "")):
-			for words: String in [UnitStats.spell_words(d.key), UnitStats.role_words(d.key)]:
+			var spell: String = GameData.UNITS[d.key].get("spell", "")
+			for words: String in [UnitStats.spell_words(d.key), GameData.SPELLS[spell].short if spell != "" else "", UnitStats.spell_done(d.key, d.get("spell_sum", [])), UnitStats.role_words(d.key)]:
 				if words != "":
 					card.tooltip_text += "\n" + words[0].to_upper() + words.substr(1)
+		for k: String in d.get("fx", { }): # what a spell or a hero's call has laid on it
+			card.tooltip_text += "\n%s on %d: %s" % [k.capitalize(), d.fx[k], UnitStats.effect_words(k)]
 		card.position = Vector2(reserved_left + MARGIN + r.position.x, r.position.y)
 		card.size = r.size
 		card.visible = true

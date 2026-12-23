@@ -8,6 +8,9 @@ extends HBoxContainer
 ## formation), built only from GameData.UNITS and the sim, so a new troop type or class shows with no code. The panel only
 ## draws it. Mouse-transparent; text 18 px (the values bold); a long card (LONG_CARD rows) has smaller icons and a tighter line so the panel fits 1280x800.
 
+const FX_WORDS := { # EFFECTS field to its words (effect_words)
+	armour = "armour", dmg = "damage", dmg_taken = "damage taken", attack_speed = "attack speed", speed = "speed", reach = "reach", morale_loss = "morale lost",
+}
 const CARD_W := 300.0
 const LABEL_W := 100.0
 const ICON := 26.0
@@ -186,6 +189,30 @@ static func rows(key: String, side: int, sim: BattleSim, selected := -1, hp := -
 static func spell_words(key: String) -> String:
 	var d: Dictionary = GameData.UNITS[key]
 	return _short("casts %s by itself, every %s s" % [GameData.SPELLS[d.spell].name, _n(d.attack_time)]) if d.has("spell") else ""
+
+
+## What an effect (EFFECTS key) does, from its numbers: "+2 armour, x0.5 morale lost".
+static func effect_words(key: String) -> String:
+	var e: Dictionary = GameData.EFFECTS[key]
+	var out: Array[String] = []
+	for f: String in FX_WORDS:
+		if e.has(f):
+			out.append(("+%s armour" % _n(e[f])) if f == "armour" else "x%s %s" % [String.num(e[f], 2), FX_WORDS[f]])
+	return _short(", ".join(out))
+
+
+## What the spell of troop `key` has done in this battle, from Battle.spell_sums: "Healed 340 health so far"; "" before the first.
+static func spell_done(key: String, sum: Array) -> String:
+	if sum.is_empty():
+		return ""
+	match GameData.SPELLS[GameData.UNITS[key].spell].kind:
+		"heal":
+			return "Healed %d health so far" % roundi(sum[1])
+		"area":
+			return "Dealt %d damage so far" % roundi(sum[1])
+		"summon":
+			return "Called %d so far" % roundi(sum[1])
+	return "Cast %d %s so far" % [sum[0], "time" if sum[0] == 1 else "times"]
 
 
 ## What troop `key` does in a few numbers, before any battle: "125 health, 9 damage, 3 armour, 1.2 m reach, 7 m/s, strong
