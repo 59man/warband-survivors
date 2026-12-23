@@ -114,3 +114,9 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   town, the camp and the army panel a small sign with the men it gets next turn (for example "+30"); pointing at it tells the price and the
   turns until it is full; when it gets none, the sign is grey and tells why (no building, siege, no gold, refill off, foreign troop, not encamped). The
   sign and the rule must read one function, so that the number shown is the number that comes. Change the help text with it.
+- [ ] **29. Check the balance of the gold cost per unit for every faction.** Not checked yet, only the prices in `data/game_data.gd` were read (gold a man, promotions included): first
+  tier Humans 20 to 30, Beasts 12 to 45, Cult 18 to 25, the Dead 3 to 10 plus 1 to 3 bones; second tier for example Spearman 50 (130 hit points, damage 15),
+  Bone Spear 15 plus bones (90, 13), Rider 70 (100, 17), Barrow Rider 50 plus bones (110, 18, with armour). The Dead's low gold prices are meant (they
+  also pay bones and have a cap on their men), but nobody has measured whether the whole price is fair. To do: fights at equal price, every
+  troop against the same few opponents, both sides swapped; a price for a bone in gold; upkeep and regiment size beside it; then a table by faction with
+  the troops that are too cheap or too dear, shown to the owner before a price changes. Prices only in `data/`.
