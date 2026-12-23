@@ -35,3 +35,9 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   `docs/refs/owner/2026-12-23_pointed_regiment_panel_too_wide.png`.
 - [x] **15. F1, F2 and F3 for the speed in a battle: taken back by the owner** the same evening. They are Hold, Follow me and Charge and stay so; the
   speed keeps P (stop) and T (double).
+
+## Notes given while the small fixes were built (evening): only written down, built after
+
+- [ ] **16. Is the "Split by type" button in a battle still needed?** Looked up: it (and F11) only acts on a control group saved with Ctrl + number that
+  holds several troop types, and puts each type into its own number. Since every regiment has its own card it is hardly needed.
+  Recommendation: remove the button, the key and the help line.
