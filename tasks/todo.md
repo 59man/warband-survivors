@@ -4,7 +4,11 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 `docs/decisions.md`. The 2D prototype's history (v1 to v3) is in git before the `phase-0` merge.
 
 ## Handoff (updated after every task; owner says just "continue" in a new session)
-- **NOW (2026-12-23, evening):** branch `choices-2` MERGED to main + `--import`: playtest choices B, G, I, J, K, L, N, P (14 of 16 now
+- **NOW (2026-12-23, night):** PLAYTEST ROUND 3 (siege defence, Beasts, Cult campaign) fixed on branch `playtest-3-fixes`, worktree
+  `p3fix`; list under "Round 3" in `docs/plans/playtest-2026-12.md`. OPEN: the mage notes of the tester (notes in
+  `build/playtest/round3/notes_battles.md` of the main checkout), one full self-check, merge to main + `--import`. Not pushed
+  (owner's OK).
+- **WAS (2026-12-23, evening):** branch `choices-2` MERGED to main + `--import`: playtest choices B, G, I, J, K, L, N, P (14 of 16 now
   built). F (more men on a ladder) measured and NOT built: the defender falls from 2 wins of 4 to 0 of 4. F and O (auto-resolve losses)
   wait for the owner in task 46. Self-check: 1917 passed, 2 failed, both fingerprints of walled battles that L changed on purpose
   (they pass on the commit before L); set to the new values, both files pass, no second full run. NEXT: what the testers did not reach
