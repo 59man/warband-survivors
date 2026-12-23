@@ -252,6 +252,7 @@ func _add(place: Dictionary, key: String, text: String, action: Callable) -> voi
 	var at := _rect(place.rect)
 	var words := _rect(place.words)
 	var b := UiTheme.button(_main, text, at.size)
+	b.tooltip_text = "" # the sign says it large enough
 	b.position = at.position
 	b.size = at.size
 	b.pivot_offset = _vec(place.pivot) - at.position

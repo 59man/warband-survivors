@@ -65,7 +65,7 @@ var _controls := { }
 
 func _ready() -> void:
 	Controls.ensure()
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT) # with offsets: anchors alone keep the size it has, none
 	theme = _make_theme()
 	UiTheme.backdrop(self)
 	var left := VBoxContainer.new()

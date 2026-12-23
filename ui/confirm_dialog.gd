@@ -40,11 +40,9 @@ func _init() -> void:
 	row.add_theme_constant_override("separation", 16)
 	box.add_child(row)
 	yes = UiTheme.button(row, "Yes", Vector2(230, 52))
-	yes.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	yes.pressed.connect(_confirmed)
 	yes.gui_input.connect(_guard.bind(yes))
 	no = UiTheme.button(row, "No", Vector2(230, 52))
-	no.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	no.pressed.connect(close)
 	no.gui_input.connect(_guard.bind(no))
 
