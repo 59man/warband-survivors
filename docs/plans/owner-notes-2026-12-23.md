@@ -106,3 +106,11 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   half as much damage again for the engines, together about 2.25 times as fast; towers were not named, so their own hit points go up to stay as they
   are. Numbers only in `data/`. Measure 3, 2.75 and 2.5 with `tests/siege_balance.gd`, keep `walls_hold` at 3 of 5 or more, fit the calculated sieges again, and
   do it together with small task 4.
+- [ ] **28. The Beasts' regiments refill too, while their army is encamped; and a small icon shows how fast a regiment refills.** Looked up: `Campaign.refill` gives a regiment below full
+  25 % of its full size each turn (`CampaignData.REFILL_SHARE`) at the hire price a man, but only in an own town with the building that hires it; the
+  Beasts hold no towns, so their regiments never refill, and no document says that this was meant. No icon or number shows the rate on any
+  regiment: the 25 % stands only in the help and in the tooltip of the button "Refill: on". Recommendation: the same rule in a camp: the army is
+  encamped, the camp has the building (`_hires_in` with the camp's buildings), same share and price, the computer's Beasts too. On the regiment cards of the
+  town, the camp and the army panel a small sign with the men it gets next turn (for example "+30"); pointing at it tells the price and the
+  turns until it is full; when it gets none, the sign is grey and tells why (no building, siege, no gold, refill off, foreign troop, not encamped). The
+  sign and the rule must read one function, so that the number shown is the number that comes. Change the help text with it.
