@@ -1,8 +1,8 @@
 class_name OptionsScreen
 extends Control
 ## The Options screen (phase 9 UI Task 1): a full-screen panel over whatever opened it (main menu, the campaign's game menu,
-## the battle's pause panel). Three tabs: Display, Graphics (a quality preset and its rows) and Sound (volumes move the audio buses at once; Back puts the saved ones
-## back). The rows sit in a scroll box, so a big interface size never pushes a row off the screen. Apply puts the values on the
+## the battle's pause panel). Four tabs: Display, Graphics (a quality preset and its rows), Sound (volumes move the audio buses at once; Back puts the saved ones
+## back) and Controls (a key per action: click it, press the new key; Back puts the saved ones back too). The rows sit in a scroll box, so a big interface size never pushes a row off the screen. Apply puts the values on the
 ## window and saves them; a change of screen mode, resolution or monitor first asks "Keep this resolution?" for KEEP_SECONDS and
 ## goes back to the old values when nobody answers, so a mode the screen cannot show never locks the owner out. Back closes
 ## without applying. Mouse and keyboard only (Esc = Back); gamepad deferred to phase 11.
@@ -38,6 +38,10 @@ var _pages := { } # tab name -> its rows
 var _tab_buttons := { }
 var _heading: Label
 var _audio_saved := { }
+var _keys_saved := { }
+var _key_buttons := { } # action -> its button on the Controls tab
+var _key_text: Label
+var _waiting := &"" # the action whose new key is awaited
 var _vsync: CheckBox
 var _tips: CheckBox
 var _names: CheckBox
@@ -60,6 +64,7 @@ var _controls := { }
 
 
 func _ready() -> void:
+	Controls.ensure()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = _make_theme()
 	UiTheme.backdrop(self)
@@ -72,7 +77,7 @@ func _ready() -> void:
 	gap.custom_minimum_size.y = 150
 	left.add_child(gap)
 	UiTheme.label(left, "Options", 32, UiTheme.GOLD)
-	for name in ["Display", "Graphics", "Sound"]:
+	for name in ["Display", "Graphics", "Sound", "Controls"]:
 		var tb := UiTheme.button(left, name, Vector2(170, 40))
 		tb.pressed.connect(show_tab.bind(name))
 		_tab_buttons[name] = tb
@@ -150,6 +155,7 @@ func _ready() -> void:
 	_music = _slider(sound, "Music", 0.0, 1.0, 0.05, "music")
 	for sl in [_master, _sfx, _music]:
 		sl.value_changed.connect(_on_volume)
+	pages.add_child(_key_page())
 	var bottom := HBoxContainer.new()
 	bottom.add_theme_constant_override("separation", 16)
 	col.add_child(bottom)
@@ -186,6 +192,7 @@ func _ready() -> void:
 	for o: OptionButton in [_shadows, _msaa, _detail]:
 		o.item_selected.connect(func(_i: int) -> void: _show_quality())
 	_audio_saved = _audio_values()
+	_keys_saved = Settings.keys.duplicate()
 	_fill()
 	show_tab("Display")
 	_apply.grab_focus()
@@ -206,12 +213,79 @@ func _show_quality() -> void:
 	_quality.select((Settings.QUALITY.keys() + ["Custom"]).find(name))
 
 
-## Shows the rows of tab `name` ("Display", "Graphics" or "Sound"); the other tab's button stays plain.
+## Shows the rows of tab `name` (a key of _pages); the other tab's button stays plain.
 func show_tab(name: String) -> void:
+	_await_key(&"")
 	for n: String in _pages:
 		_pages[n].visible = n == name
 		_tab_buttons[n].modulate = Color.WHITE if n == name else Color(1, 1, 1, 0.6)
 	_heading.text = name
+
+
+## The Controls tab: two columns of Controls.bindable(), a button with its key for every action.
+func _key_page() -> Control:
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 10)
+	page.visible = false
+	_pages["Controls"] = page
+	_key_text = UiTheme.label(page, "", UiTheme.FONT, UiTheme.TEXT)
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 40)
+	page.add_child(columns)
+	var col: VBoxContainer
+	for title: String in Controls.bindable():
+		if title in ["Moving", "Orders"]: # each starts a column
+			col = VBoxContainer.new()
+			columns.add_child(col)
+		UiTheme.label(col, title, UiTheme.FONT + 6, UiTheme.GOLD)
+		for r: Array in Controls.bindable()[title]:
+			var row := _row(col, r[1])
+			row.get_child(0).custom_minimum_size.x = 230
+			var b := UiTheme.button(row, "", Vector2(130, 36), "Click, then press the new key")
+			b.pressed.connect(_await_key.bind(r[0]))
+			_key_buttons[r[0]] = b
+	var reset := UiTheme.button(page, "Default keys", Vector2(170, 40), "All keys back to how the game came")
+	reset.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	reset.pressed.connect(
+		func() -> void:
+			Settings.keys = { }
+			Controls.apply_keys()
+			_await_key(&"")
+	)
+	return page
+
+
+## Waits for the new key of `action` (&"" for none) and shows every key as it is now.
+func _await_key(action: StringName, text := "Click a key to change it. The numbers 1 to 9, Esc and the mouse are fixed.") -> void:
+	_waiting = action
+	for a: StringName in _key_buttons:
+		_key_buttons[a].text = "Press a key" if a == action else UiTheme.key_name(a)
+	_key_text.text = "Press the new key, or Esc to keep the old one." if action != &"" else text
+
+
+func _input(e: InputEvent) -> void:
+	if _waiting == &"":
+		return
+	if e is InputEventMouseButton and e.pressed:
+		_await_key(&"")
+	if not (e is InputEventKey):
+		return
+	get_viewport().set_input_as_handled() # no key reaches the game or a button now
+	if not e.pressed or e.echo:
+		return
+	var key: Key = e.physical_keycode
+	var before := { }
+	for a: StringName in _key_buttons:
+		before[a] = Controls.key_of(a)
+	var text := "%s cannot be used here: the game needs it for something else." % OS.get_keycode_string(key)
+	if key == KEY_ESCAPE:
+		text = "Nothing changed."
+	elif Controls.rebind(_waiting, key):
+		text = "Changed. Apply saves it."
+		for a: StringName in before:
+			if a != _waiting and Controls.key_of(a) != before[a]:
+				text = "%s was in use, so the two actions changed keys. Apply saves it." % OS.get_keycode_string(key)
+	_await_key(&"", text)
 
 
 func _audio_values() -> Dictionary:
@@ -440,6 +514,7 @@ func apply() -> void:
 	Settings.battle_size = _size.get_item_metadata(_size.selected)
 	_on_volume(0.0)
 	_audio_saved = _audio_values()
+	_keys_saved = Settings.keys.duplicate()
 	var risky: bool = (
 		before.window_mode != Settings.window_mode
 		or before.resolution != Settings.resolution
@@ -502,4 +577,6 @@ func close() -> void:
 	Settings.sfx_vol = _audio_saved.sfx
 	Settings.music_vol = _audio_saved.music
 	Settings.apply_audio()
+	Settings.keys = _keys_saved
+	Controls.apply_keys()
 	closed.emit()

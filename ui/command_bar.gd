@@ -69,6 +69,7 @@ var _deck: Control # holds the regiment cards and the waiting strip at absolute 
 var _plate_row: HBoxContainer
 var _plate_pad: Control # first in the plate row: keeps the plates clear of the Captain card
 var _plates := {} # action to Plate
+var _orders: Array = [] # the rows the plates are made from: [action, icon, text, note, effect], [] a gap
 
 ## The dark iron frame behind the whole card deck.
 class Deck:
@@ -181,18 +182,11 @@ func _init() -> void:
 			_gap(_plate_row)
 			continue
 		var p := Plate.new(o[1])
-		var key := UiTheme.key_name(o[0])
-		p.tooltip_text = o[2] if key == "" else "%s (%s%s)" % [
-			o[2],
-			key,
-			" " + o[3] if o[3] != "" else "",
-		]
-		if o.size() > 4 and o[4] != "":
-			p.tooltip_text += "\n" + o[4]
-		p.set_meta(&"tip", p.tooltip_text)
 		p.pressed.connect(order_pressed.emit.bind(o[0]))
 		_plate_row.add_child(p)
 		_plates[o[0]] = p
+	_orders = orders
+	write_tips()
 	_deck = Deck.new()
 	_deck.size_flags_horizontal = Control.SIZE_FILL
 	_deck.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -202,6 +196,23 @@ func _init() -> void:
 
 func _ready() -> void:
 	pass
+
+
+## The tooltips of the plates with the keys as they are now (the Options screen can change them in a running battle).
+func write_tips() -> void:
+	for o: Array in _orders:
+		if o.is_empty():
+			continue
+		var p: Plate = _plates[o[0]]
+		var key := UiTheme.key_name(o[0])
+		p.tooltip_text = o[2] if key == "" else "%s (%s%s)" % [
+			o[2],
+			key,
+			" " + o[3] if o[3] != "" else "",
+		]
+		if o.size() > 4 and o[4] != "":
+			p.tooltip_text += "\n" + o[4]
+		p.set_meta(&"tip", p.tooltip_text)
 
 
 func _row(parent: Control) -> HBoxContainer:
@@ -460,11 +471,12 @@ func set_orders(
 
 ## The look and wait bar of one ability plate: its block's icon, name and key in the tooltip, and `cry` seconds left.
 func _set_ability(cp: Plate, action: StringName, ability: Dictionary, cry: float) -> void:
-	if not ability.is_empty() and cp.kind != ability.icon: # the Captain's own ability: its icon and name
-		cp.kind = ability.icon
+	if not ability.is_empty(): # the Captain's own ability: its icon and name
 		var key := UiTheme.key_name(action)
 		cp.tooltip_text = ability.name if key == "" else "%s (%s)" % [ability.name, key]
-		cp.queue_redraw()
+		if cp.kind != ability.icon:
+			cp.kind = ability.icon
+			cp.queue_redraw()
 	var w := clampf(cry / ability.get("wait", 1.0), 0.0, 1.0)
 	var t := str(ceili(cry)) if cry > 0.0 else ""
 	if not is_equal_approx(w, cp.wait) or cp.seconds.text != t:

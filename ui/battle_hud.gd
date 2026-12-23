@@ -875,11 +875,11 @@ static func help_tables() -> Array[Dictionary]:
 		[
 			"Move the Captain (Captain mode)",
 			"%s · arrows · %s" % [wasd, UiTheme.pad_name(&"move_left")],
-			[&"move_left", &"move_right", &"move_up", &"move_down"], "boots", "Move the hero", ["W", "A", "S", "D"]],
+			[&"move_left", &"move_right", &"move_up", &"move_down"], "boots", "Move the hero", wasd.split(" ")],
 		[
 			"Move the camera (Command mode)",
 			"%s · arrows · mouse at the screen edge · %s" % [wasd, UiTheme.pad_name(&"move_left")],
-			[], "plain", "Move the camera", ["W", "A", "S", "D"]],
+			[], "plain", "Move the camera", wasd.split(" ")],
 		[
 			"Turn the camera",
 			"%s %s · middle-mouse drag · %s left-right"
@@ -920,16 +920,14 @@ static func help_tables() -> Array[Dictionary]:
 	]
 	var shapes: Array = []
 	var sh: Dictionary = GameData.SHAPES
-	var i := 0
 	var shape_note: String
 	for key: String in sh:
 		shapes.append(
 			[
 				sh[key].name,
-				OS.get_keycode_string(Controls.shape_keycode(i)) + " (keyboard only)",
-				[Controls.shape_action(key)], "shape_" + key, sh[key].name, [OS.get_keycode_string(Controls.shape_keycode(i))]]
+				k.call(Controls.shape_action(key)) + " (keyboard only)",
+				[Controls.shape_action(key)], "shape_" + key, sh[key].name, [k.call(Controls.shape_action(key))]]
 		)
-		i += 1
 	shape_note = "A band that holds stands in a shape; troops that do not hold are halted first. A unit whose type cannot take the shape\n"
 	shape_note += "stays in line, so a mixed selection changes only what can. Follow, Charge or Halt puts the band back in a line (a wedge\n"
 	shape_note += "keeps its shape in a Charge); a new Hold order (moving the band) keeps its shape. The plates above the cards set it too.\n"
@@ -1057,7 +1055,10 @@ static func _mages_help() -> String:
 	var stand: Array[String] = [] # one clause per class, from CLASSES: where its band stands when the army forms up
 	for c: String in GameData.CLASSES:
 		stand.append("%s %s" % [GameData.CLASSES[c].name, GameData.CLASSES[c].place])
-	o += _wrap("Places: bands stand by class (front, back, flank, rear), " + ", ".join(stand) + ". Hold Space over a band for its tier, kind, traits and spell.")
+	o += _wrap(
+		"Places: bands stand by class (front, back, flank, rear), " + ", ".join(stand)
+		+ ". Hold %s over a band for its tier, kind, traits and spell." % UiTheme.key_name(&"show_range")
+	)
 	var shooter := 0.0
 	var called: Array[String] = [] # the troops a summon calls
 	for k: String in GameData.UNITS:
@@ -1581,6 +1582,8 @@ func _open_options() -> void:
 		func() -> void:
 			_options = null
 			o.queue_free()
+			bar.write_tips() # the keys may be others now
+			show_help_page(_help_page)
 			_help.visible = true
 			_help_continue.grab_focus()
 	)

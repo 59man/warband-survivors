@@ -267,3 +267,67 @@ func test_graphics_quality() -> void:
 	T.ok((view.get_node("Sun") as DirectionalLight3D).shadow_enabled, "back on")
 	view.free()
 	o.free()
+
+
+func _press(o: OptionsScreen, key: Key) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = key
+	e.pressed = true
+	o._input(e)
+
+
+func _pressed_by(action: StringName, key: Key) -> bool:
+	var e := InputEventKey.new()
+	e.physical_keycode = key
+	e.pressed = true
+	return e.is_action_pressed(action)
+
+
+## Owner 2026-12-23: the keys can be changed in Options.
+func test_controls_tab_changes_a_key_and_saves_it() -> void:
+	Controls.ensure()
+	var o := _options()
+	o.show_tab("Controls")
+	o._key_buttons[&"charge"].pressed.emit()
+	_press(o, KEY_V)
+	T.ok(_pressed_by(&"charge", KEY_V) and not _pressed_by(&"charge", KEY_F3), "V charges, F3 does not")
+	T.eq(o._key_buttons[&"charge"].text, "V", "the button shows it")
+	T.ok(BattleHud.help_text().contains("Charge: V"), "the help names the new key")
+	o._key_buttons[&"halt"].pressed.emit()
+	_press(o, KEY_V)
+	T.eq([Controls.key_of(&"halt"), Controls.key_of(&"charge")], [KEY_V, KEY_F4], "a key in use changes places")
+	o._key_buttons[&"halt"].pressed.emit()
+	_press(o, KEY_1)
+	_press(o, KEY_B)
+	T.eq(Controls.key_of(&"halt"), KEY_V, "a group number is refused and the next key is not taken for an answer")
+	o._key_buttons[&"halt"].pressed.emit()
+	_press(o, KEY_ESCAPE)
+	T.eq(Controls.key_of(&"halt"), KEY_V, "Esc keeps the key")
+	o.apply()
+	o.free()
+	Settings.reset_display()
+	T.eq(Controls.key_of(&"halt"), KEY_F4, "the default again")
+	Settings.load_settings(PATH)
+	T.eq([Controls.key_of(&"halt"), Controls.key_of(&"charge")], [KEY_V, KEY_F4], "the saved keys come back")
+
+
+func test_back_puts_the_old_keys_back() -> void:
+	Controls.ensure()
+	var o := _options()
+	o._key_buttons[&"run"].pressed.emit()
+	_press(o, KEY_V)
+	o.close()
+	T.eq(Controls.key_of(&"run"), KEY_F12, "not applied, not kept")
+	o.free()
+
+
+func test_no_two_actions_of_one_screen_share_a_key() -> void:
+	Controls.ensure()
+	for rows: Array in Controls.bindable().values():
+		for r: Array in rows:
+			for b in Controls._rivals(r[0]):
+				T.ok(Controls.key_of(r[0]) != Controls.key_of(b), "%s and %s" % [r[0], b])
+	T.ok(Controls.rebind(&"map_city", KEY_G), "a battle key is free on the map")
+	T.eq(Controls.key_of(&"ability"), KEY_G, "and the battle keeps it")
+	T.ok(not Controls.rebind(&"ability", KEY_W), "W would give the map's town key to Forward")
+	T.eq(Controls.key_of(&"move_up"), KEY_W, "nothing changed")
