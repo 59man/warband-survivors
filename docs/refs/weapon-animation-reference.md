@@ -56,3 +56,47 @@ quarter of the blow), hang straight down in guard, stand straight out in the swi
 3. **Clips by weapon** (`halberd`, `spear`, `pike`, `flail`, `javelin`), each with guard, walk, run and one to three blows, chosen by a word in the troop's data block, no longer by "braces or not".
 4. **The ball of the flail** gets its own joint and lags; **the javelin** is hidden from the moment it is let go until the next one is drawn.
 5. Check: film strips of each clip next to this table, then a live battle at playing distance; frame rate before and after, because the shader does more per vertex.
+
+## Audit of all our clips (2026-12-23)
+
+Asked by the owner: how correct is every animation, and how sure is that judgement. Looked at as film strips of eight moments each
+(`tests/render_clip_strip.gd`), not in a live battle, so blending from one clip to the next is not judged. **Correct** is an estimate by eye, not a measurement.
+**Sure:** high = a fault anyone can see in the strip, or compared with the recordings; medium = from general knowledge of the movement; low = nothing real to compare with.
+
+| Clip | Correct | Sure | What is wrong |
+|---|---|---|---|
+| Crossbow `shoot` (Crossbowman, Bone Crossbow, Penitent) | 15 % | high | Plays the archer's clip: the crossbow is swung up over the head to the quiver. Needs its own: bow down, foot in the stirrup, span, bolt in, aim |
+| Lance as a sword, `rider_strike` (Rider, Squire, Barrow Rider, Doom Rider, Brood Chief) | 15 % | high | The lance goes up on end, then is stabbed into the ground beside the horse; `rider_strike_2` swings it backwards. They need the lance clip |
+| `thrust`, `thrust_2` on foot (Spearman, Halberdier, Bone Spear, Bramblehide) | 20 % | high | Arm flies off the shoulder, left hand lets go, `thrust_2` (and the Bramblehide always) stabs the ground |
+| `strike` with a flail | 25 % | high | Stiff chain, swordsman's movement |
+| `guard` with a pole weapon | 35 % | high | Shaft upright instead of slanted at the enemy |
+| `rider_die` | 40 % | high | The horse's face plate comes off and floats, as does the rider's shield |
+| `walk` | 45 % | high | Limps: the models stand with the left foot forward and the swing is added to that, so one step is long and the next short; also far too long a step |
+| `run` | 50 % | high | The same limp; pole weapons swing with the arm |
+| `rider_throw` | 50 % | high | Good wind-up; the javelin never leaves the hand |
+| `strike` with a two-handed weapon (Pyre Warden, Gravedigger, Gorehorn) | 50 % | high | Right arm does it all, the left hand lets go |
+| `giant_throw` | 50 % | medium | Only the arm moves, the body hardly joins in |
+| `climb` | 50 % | medium | Hands do not reach for rungs, sword and shield stay in them |
+| `throw` (sling) | 55 % | medium | One jerk, the sling is not whirled first |
+| `strike_2`, `strike_3` (sword) | 55 % | high | The blade stays upright through the cut instead of leading with its edge |
+| `rider_thrust`, `rider_thrust_2` | 60 % | high | First one fine but the arm slides out of the shoulder; the second points at the ground |
+| `cast` | 60 % | low | Readable, nothing real to compare with |
+| `switch`, `rider_switch` | 60 % | medium | Hand does not quite reach the belt; short enough to pass |
+| `mount_walk` | 60 % | high | Legs move in diagonal pairs, which is a trot; a walking horse sets down four feet one after another |
+| `block_2` | 65 % | medium | Small, hard to read from the camera |
+| `shoot` (bow), `rider_shoot` | 65 % | medium | Draw, loose, quiver are there; the string does not move and the bow dips far down |
+| `giant_walk` | 65 % | medium | Same limp as the men |
+| `beast_strike`, `beast_flinch` | 65 % | medium | Fine; the hound's hind feet do not seem to reach the ground |
+| `die`, `die_2`, `giant_die`, `beast_die` | 70 % | medium | Good poses; the fall itself is done by the renderer and was not judged |
+| `flinch`, `rider_flinch`, `giant_flinch` | 70 % | medium | Fine; a lance flies up very high |
+| `giant_strike`, `giant_strike_2` | 70 % | medium | Heavy and readable |
+| `strike` (sword), `guard` (sword), `idle`, `block` | 75 % | high | Good |
+| `gallop` | 75 % | medium | Good gather and stretch |
+| `engine_push`, `engine_wind`, `engine_ram` | 75 % | medium | Machines right; the crew hardly works |
+| `flinch_2`, `trot`, `rider_rear` | 80 % | medium | Good |
+| `mount_idle`, `engine_fire` | 85 % | medium | Good |
+
+`engine_idle` was not drawn (almost no movement: arms by 2 degrees).
+
+**Cheap to fix, without the new weapon part:** the five lance troops (the thrust clip instead of the sword's), a crossbow clip of its own, the limp (take the stance out of walk and run), the horse's
+face plate, the four-beat walk. **Need the weapon part of the plan above:** everything about pole weapons, flail, two-handed weapons and the javelin.

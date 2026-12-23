@@ -151,6 +151,9 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   and Norsca), outside the repository in `/mnt/nvme_storage/tw_reference`.
   **Reference done (2026-12-23, evening):** the table weapon by weapon, the causes in our code and the recommended way to build it are in
   `docs/refs/weapon-animation-reference.md`; it covers notes 18, 19, 24 and 33 together.
+- [ ] **34. Check all the other animations too, with a level of confidence.** Checked 2026-12-23: the table of all clips is in `docs/refs/weapon-animation-reference.md`
+  ("Audit of all our clips"). Worst: crossbows are swung overhead, five lance riders use the lance as a sword, thrusts tear the arm off, walk and run limp.
+  Open: fixing them, the cheap ones (listed there) can go before the new weapon part.
 
 ## The owner's answers to the open questions (2026-12-23, evening)
 
