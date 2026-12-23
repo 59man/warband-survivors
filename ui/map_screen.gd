@@ -857,6 +857,7 @@ func _build_map() -> void:
 	_view.build(c.grid)
 	_rig = CameraRig.new()
 	_rig.pitch_deg = CAMERA_PITCH
+	_rig.close_view = false
 	_rig.min_distance = CAMERA_MIN
 	var span := maxf(float(c.grid.size.x), float(c.grid.size.y)) * CampaignData.MAP_CELL
 	_rig.max_distance = maxf(500.0, span * 2.0)

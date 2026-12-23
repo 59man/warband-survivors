@@ -125,3 +125,22 @@ func test_follow_is_gradual():
 	rig.focus = Vector2(10, 10)
 	rig.follow(Vector2(110, 10), 0.05)
 	T.ok(rig.focus.x > 10.0 and rig.focus.x < 110.0, "strictly between start and target")
+
+
+## Zoomed in the camera comes down and its lens narrows, and even the top corners of the screen still look at the ground.
+func test_the_close_view_is_lower_and_every_ray_meets_the_ground() -> void:
+	var rig := CameraRig.new()
+	vp.add_child(rig)
+	for d: float in [CameraRig.MIN_DISTANCE, 20.0, 35.0, 50.0, CameraRig.FAR_VIEW, CameraRig.MAX_DISTANCE]:
+		rig.distance = d
+		var up := -rig.camera.project_ray_normal(Vector2.ZERO).y
+		T.ok(up > 0.05, "at %.0f m the top corner looks down: %.3f" % [d, up])
+	T.near(-rig.camera.rotation_degrees.x, rig.pitch_deg, 0.01, "far away: the old pitch")
+	T.near(rig.camera.fov, CameraRig.FAR_FOV, 0.01, "and lens")
+	rig.distance = CameraRig.MIN_DISTANCE
+	T.near(-rig.camera.rotation_degrees.x, CameraRig.CLOSE_PITCH, 0.01, "close: low")
+	T.near(rig.camera.fov, CameraRig.CLOSE_FOV, 0.01, "and narrow")
+	rig.close_view = false
+	rig.distance = 20.0
+	T.near(-rig.camera.rotation_degrees.x, rig.pitch_deg, 0.01, "switched off: always the same")
+

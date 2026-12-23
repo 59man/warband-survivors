@@ -2,7 +2,7 @@ class_name CameraRig
 extends Node3D
 ## Free battle camera. Sim (x, y) maps to 3D (x, 0, y); the ground is y = 0.
 ## Convention: yaw 0 looks toward sim -Y (3D -Z, Godot's default view); "forward on screen" is
-## Vector2.UP.rotated(-yaw) in sim space. Pitch is fixed. Feel tunables live here, not in Data.
+## Vector2.UP.rotated(-yaw) in sim space. Pitch and lens follow the zoom (close_view). Feel tunables live here, not in Data.
 
 const MIN_DISTANCE := 10.0
 const MAX_DISTANCE := 140.0 # Task 15: the whole frontage of a 400-unit field battle on its 320 m wide arena
@@ -15,6 +15,14 @@ const SHAKE_DECAY := 0.7 # metres of shake lost per second
 
 var camera := Camera3D.new()
 var pitch_deg := 55.0
+## Zoomed in, the camera comes down to CLOSE_PITCH and its lens narrows to CLOSE_FOV; from FAR_VIEW metres on it is `pitch_deg`
+## and FAR_FOV. Steep and wide close up, men off the middle of the screen seem to topple (playtest 2026-12). Every ray
+## still meets the ground: the pitch stays above half the lens. The campaign map switches it off.
+const CLOSE_PITCH := 30.0
+const CLOSE_FOV := 50.0
+const FAR_FOV := 75.0
+const FAR_VIEW := 60.0
+var close_view := true
 ## Ground height at a sim point (BattleView.land_height_at); the camera looks at the land under its focus, not at sea level.
 ## Unset (the campaign map, tests) = flat at 0.
 var height_at := Callable()
@@ -62,7 +70,9 @@ func _process(dt: float) -> void:
 
 
 func _apply() -> void:
-	var p := deg_to_rad(pitch_deg)
+	var k := clampf(inverse_lerp(min_distance, FAR_VIEW, distance), 0.0, 1.0) if close_view else 1.0
+	camera.fov = lerpf(CLOSE_FOV, FAR_FOV, k)
+	var p := deg_to_rad(lerpf(CLOSE_PITCH, pitch_deg, k))
 	var fwd := Vector2.UP.rotated(-yaw)
 	var target := Vector3(focus.x, target_height(), focus.y)
 	var offset := Vector3(-fwd.x * cos(p), sin(p), -fwd.y * cos(p)) * distance

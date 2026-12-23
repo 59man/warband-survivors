@@ -12,7 +12,8 @@ Most harmful first.
 
 - [x] 1. A selected regiment that breaks stops the flags, cards and selection, with a script error on every tick (B, N)
 - [x] 2. The deploy tip covers the Start box's text (C, B, N)
-- [ ] 3. Marching infantry lean so far forward that they seem to lie on the ground (B)
+- [x] 3. Marching infantry seem to lie on the ground (B). Not the animation: the camera looked down 55 degrees through a wide
+  lens even close up. It now comes down to 30 degrees and narrows as one zooms in; the far view is unchanged
 - [ ] 4. Tips open over a question and hide its buttons, and come after the step they explain (C, N)
 - [ ] 5. The movement range on the campaign map sinks into the ground: saw-tooth triangles (C)
 - [ ] 6. The selected army on the map is a white glowing blob; its number is wider than its plate (C, N)
