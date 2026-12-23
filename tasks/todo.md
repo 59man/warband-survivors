@@ -4,7 +4,15 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 `docs/decisions.md`. The 2D prototype's history (v1 to v3) is in git before the `phase-0` merge.
 
 ## Handoff (updated after every task; owner says just "continue" in a new session)
-- **NOW (2026-12-23, night):** new main menu (a street of hanging signs), oak buttons on every screen and the pointed panel in rows (owner
+- **NOW (2026-12-23, end of the evening):** branch `small-fixes` in the worktree `menu` (in use, do not delete it). The owner's order: five small tasks, then the
+  town screen (his answers are at the end of `docs/plans/owner-notes-2026-12-23.md`), then notes 16 to 34. Small tasks: (3) cards stay in place when a
+  regiment dies DONE `ec7c05f`; (2) the turn list comes back after a load DONE `2e5166f` (no new save version needed); OPEN: (1) the two step
+  timings on a quiet machine, instruction counts say the siege test costs 7 % more since `playtest-3`; (4) `siege_balance.gd` gate_time, together
+  with note 27; (5) show the owner the list of old worktrees before deleting any. Then one full self-check on the branch and the merge: neither
+  has been done, only `--only` runs of the tests concerned. Animations: reference and audit of all clips in
+  `docs/refs/weapon-animation-reference.md`, nothing fixed yet; WAITS for the owner: the five cheap animation fixes before the town, or after it.
+  Commits on main after `ac66b45` are not pushed; a push needs his OK.
+- **WAS (2026-12-23, night):** new main menu (a street of hanging signs), oak buttons on every screen and the pointed panel in rows (owner
   notes 13 and 14) DONE and MERGED to main from `menu-oak` + `--import`; owner task 48, reasons in `docs/decisions.md`. Self-check: 1947
   passed, 2 failed, both step timings (`test_step_cost_siege_2000`, `test_step_cost_at_3000_units`) while the owner played another
   game; the code before the branch fails them the same way at that moment, and the branch changes nothing in `sim/` or `data/`. Run
@@ -12,7 +20,7 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
   NEXT: note 12, redesign the town, waits for the owner's answers (four questions: which town first, siege town shape, town screen,
   factions; pick a on all four; a scene must be logical as a place). F1 to F4 stay Hold, Follow, Charge, Halt. PUSHED to GitHub 2026-12-23
   with the owner's OK, without the three screenshots of other games (the unpushed commits were rewritten; the old ones are in the local branch
-  `backup/main-with-reference-shots`, never push that one, nor merge `menu-oak`'s old commits). The next push needs his OK again. Merged worktrees `m2`, `p3fix`, `ptfix`, `menu` can go.
+  `backup/main-with-reference-shots`, never push that one, nor merge `menu-oak`'s old commits). The next push needs his OK again. Merged worktrees `m2`, `p3fix`, `ptfix` can go.
 - **WAS (2026-12-23, late):** the owner's eleven notes of the day (`docs/plans/owner-notes-2026-12-23.md`) DONE and MERGED to main from
   `melee-2` + `--import`, owner task 47, numbers in `docs/decisions.md`. Self-check on `melee-2`: 1930 tests passed, 13 failed, one
   test file did not load; all were tests that the new rules outdated (pinned battles, stand-in renderers, the old sound picker), each
