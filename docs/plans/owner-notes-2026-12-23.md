@@ -1,0 +1,10 @@
+# Owner notes, 2026-12-23 (midday)
+
+One round, one branch: `melee-2` (worktree `.claude/worktrees/m2`). New owner notes go into this list until it is merged.
+
+- [ ] **1. Men break ranks more in a melee**, so that most of a regiment attacks. Picture:
+  `docs/refs/owner/2026-12-23_halberdiers_stand_while_giant_fights.png`: a Horned Colossus fights the end of a Halberdier
+  regiment, two or three men strike back, the other thirty stand in their ranks.
+- [ ] **2. More and finer battle sounds**, not only clashing: a sword's swing, a club's smash, a bow's shot and so on, and they
+  follow the animation (the sound comes with the stroke that is seen).
+- [ ] **3. Shooters change to a hand weapon in a melee**: the animation, and a small sword, axe or knife in the hand.
