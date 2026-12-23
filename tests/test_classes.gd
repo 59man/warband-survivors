@@ -25,8 +25,8 @@ const HASHES := {
 	last_stand = 4019271701,
 	mirror = 2954908479,
 	field = 3956649691,
-	siege = 516319403,
-	defence = 2550555759,
+	siege = 1078132213, # playtest choice L 2026-12-23 (wall ranks at the outer parapet, stairs come out behind them) changed it on purpose: 516319403 -> 1078132213
+	defence = 1249863606, # the same change: 2550555759 -> 1249863606
 	crossing = 533299832,
 }
 

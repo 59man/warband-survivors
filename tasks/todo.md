@@ -4,7 +4,14 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 `docs/decisions.md`. The 2D prototype's history (v1 to v3) is in git before the `phase-0` merge.
 
 ## Handoff (updated after every task; owner says just "continue" in a new session)
-- **NOW (2026-12-23, later):** PLAYTEST ROUND 2 fixed and MERGED to main (`c62c82b`) + `--import`; self-check 1911 passed, the 2 step-time
+- **NOW (2026-12-23, evening):** branch `choices-2` MERGED to main + `--import`: playtest choices B, G, I, J, K, L, N, P (14 of 16 now
+  built). F (more men on a ladder) measured and NOT built: the defender falls from 2 wins of 4 to 0 of 4. F and O (auto-resolve losses)
+  wait for the owner in task 46. Self-check: 1917 passed, 2 failed, both fingerprints of walled battles that L changed on purpose
+  (they pass on the commit before L); set to the new values, both files pass, no second full run. NEXT: what the testers did not reach
+  (defending a siege, Beast giant, rock thrower and mages, a fought campaign battle, the Cult's campaign). Known: `siege_balance.gd`
+  gate_time misses its 30 to 120 s target without engines or ladders (the gate never falls at 1.5 to 1), before and after L. Not
+  pushed (owner's OK).
+- **WAS (2026-12-23, later):** PLAYTEST ROUND 2 fixed and MERGED to main (`c62c82b`) + `--import`; self-check 1911 passed, the 2 step-time
   tests failed under the testers' load and pass on a quiet machine (15.00 and 15.84 ms). Then MERGED too, from branch
   `turn-report` (self-check exit 0, 1915 passed): turn report (choice D), forecast before a battle (E), battles start in Command mode (H), "Fights by
   himself" (M), trees thin out round the Captain. NEXT: the open choices F, G, I, J, K, L, N,
