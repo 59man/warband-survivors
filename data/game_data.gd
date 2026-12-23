@@ -276,7 +276,7 @@ const UNITS := {
 		radius = 0.67,
 	},
 	"recruit": {
-		name = "Recruit",
+		name = "Levy",
 		icon = "helm_cap",
 		faction = "humans",
 		cls = "inf",

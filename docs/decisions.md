@@ -1481,4 +1481,6 @@ The list, with what stays for the owner (A to N): `docs/plans/playtest-2026-12.m
   what a fought battle brings; that depends on the player.
 - **A battle starts in Command mode** (choice H): Start no longer hands the camera to the Captain; Tab does. The button on the
   Captain's card reads "Fights by himself" (choice M, was "Auto").
+- **Names on the cards one buys from** (choice J): in place of the bar, which said nothing there; the number bought stands in the corner.
+  Names are 14 interface units, the one text under the 18 of the smallest-text rule. The Humans' first troop is the "Levy" (key `recruit`).
 - **Campaign camera** zooms out to 0.7 times the map's width (was 2.0), with dark land drawn round the map.

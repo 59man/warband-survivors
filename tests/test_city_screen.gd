@@ -100,7 +100,7 @@ func _check_text_and_bounds(root: Node, what: String) -> void:
 	for w in _widgets(root):
 		seen += 1
 		T.ok(
-			w.get_theme_font_size(&"font_size") >= 18,
+			w.get_theme_font_size(&"font_size") >= (18 if w.name != &"Title" else UnitCard.TITLE_FONT), # a card's name
 			"%s: font size of '%s'" % [what, w.get("text")],
 		)
 		T.ok(

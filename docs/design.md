@@ -205,7 +205,7 @@ first four:
 
 | Faction | How it fights | Units today (phase 7) |
 |---|---|---|
-| The Humans | Balanced, disciplined lines, strong walls, few but solid troops | Captain; Recruit, Spearman, Swordsman, Halberdier; Hunter, Archer, Crossbowman, Longbowman; Squire, Rider, Outrider, Knight; Lamp Sister, Lantern Chaplain; Ram, Mangonel |
+| The Humans | Balanced, disciplined lines, strong walls, few but solid troops | Captain; Levy, Spearman, Swordsman, Halberdier; Hunter, Archer, Crossbowman, Longbowman; Squire, Rider, Outrider, Knight; Lamp Sister, Lantern Chaplain; Ram, Mangonel |
 | The Dead | Slow, endless numbers, never routs (crumbles), frightens the living, raises the fallen; runs on bones, not food (phase 8) | Ghoul, Ossuary Guard, Bone Spear, Deathless Guard; Hexer, Gravebow, Bone Crossbow, Wight Archer; Charger, Barrow Rider, Ghoul Hound, Doom Rider; Corpse-Candle, Rot Cantor; Gravedigger, Bone Catapult |
 | The Beasts | Fast, hard charges, weak in sieges; no mages. A horde with no towns: each army carries a camp, raids and burns towns, eats meat (phase 8) | Tusk Brute, Gorehorn, Bramblehide, Horned Colossus; Centaur Skirmisher, Centaur Lancer, Centaur Bowman, Stampede Lord; War-Hound; Horn-Caller (war horn); Rock Thrower; heroes Brood Chief, Stone Seer, Howl Mother |
 | The Cult | Ranged and sorcery, fragile up close; no cavalry | Zealot, Flagellant, Ashguard, Pyre Warden; Ash Slinger, Penitent Crossbow; Pyre Priest, Veiled Seer, Ember Mother, Fiend-Caller (Ash Fiends), Horror-Binder (a Bound Horror); Martyr Ram. Quick battle only until phase 8 |
@@ -334,7 +334,7 @@ How it fits the other rules **(proposal)**:
 - **Counters:** the class triangle stays the base rule. Subclasses sharpen it through their stats and one or two
   traits each (spears brace and hit cavalry harder, shields reduce arrow damage, axes and crossbows pierce
   armour). No second rock-paper-scissors table to learn.
-- **Growing a troop, the Mount & Blade way:** a class starts as a plain tier-1 troop (Recruit, Hunter, Squire).
+- **Growing a troop, the Mount & Blade way:** a class starts as a plain tier-1 troop (Levy, Hunter, Squire).
   When it is promoted you choose its subclass, and later promotions go up the tiers of that subclass.
 - **Unlocking:** which subclasses and tiers you may choose comes from city buildings and research. Mages need
   their own building and research; magic stays rare and costly, as the setting asks.
@@ -353,7 +353,7 @@ barracks level t.
 
 | Faction | Tier 1 (hired) | Tier 2 (promoted) | Tier 3 | Mages (sanctum) | Siege (workshop) |
 |---|---|---|---|---|---|
-| Humans | Recruit, Hunter, Squire | Spearman or Swordsman; Archer or Crossbowman; Rider or Outrider | Halberdier (from Spearman), Longbowman (from Archer), Knight (from Rider) | Lamp Sister (heals), Lantern Chaplain (steadies) | Ram (breaks the gate), Mangonel (towers, wall sections, gate) |
+| Humans | Levy, Hunter, Squire | Spearman or Swordsman; Archer or Crossbowman; Rider or Outrider | Halberdier (from Spearman), Longbowman (from Archer), Knight (from Rider) | Lamp Sister (heals), Lantern Chaplain (steadies) | Ram (breaks the gate), Mangonel (towers, wall sections, gate) |
 | Dead | Ghoul, Hexer, Charger | Ossuary Guard, Gravebow, Barrow Rider | none | Corpse-Candle (area fire), Rot Cantor (curse) | Gravedigger (gate x6, ladders x3) |
 | Beasts | Tusk Brute, Centaur Skirmisher, War-Hound, Horned Colossus, Horn-Caller | Gorehorn or Bramblehide; Centaur Lancer or Centaur Bowman | Stampede Lord (from Lancer) | none (the Horn-Caller's war horn is an infantry trait) | none |
 | Cult | Zealot, Ash Slinger | Flagellant or Ashguard; Penitent Crossbow | Pyre Warden (from Flagellant) | Pyre Priest, Veiled Seer, Ember Mother, Fiend-Caller, Horror-Binder | Martyr Ram |

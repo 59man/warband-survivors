@@ -11,6 +11,7 @@ extends Button
 ## last click held Shift (set by the press), for callers that add on Shift. `compact` is the 48 x 64 card of the map panel.
 
 const SIZE := Vector2(72, 96)
+const PRICED_SIZE := Vector2(88, 96) # with the price line under it: room for "Crossbowman"
 const COMPACT_SIZE := Vector2(48, 64) # the map panel's cards: icon, count and bar only
 const DOING_ICONS := { fight = "sword", shoot = "arrows", march = "boots" }
 const STEADY := Color("#55585c") # iron
@@ -20,6 +21,7 @@ const GOOD := Color("#4e7a3a") # a steady regiment's morale bar
 const BORDER := 3.0
 const STRIP := 7.0 # the faction colour along the top
 const COUNT_FONT := 20
+const TITLE_FONT := 14 # the one text under 18: a name under its picture, "Crossbowman" on a card six to a row (16 px at 1600x900)
 const COIN := 20.0 # the coin of the price line
 const LOSS_H := 28.0 # the extra height of the loss line, and of the price line
 const TAB := Vector2(26, 26) # the control-group tab in the top-left corner
@@ -88,6 +90,7 @@ var _loss: Label
 var _price: Label
 var _bone: Label # the bone price line of a bones faction's card (phase 8 Part 2)
 var _priced := false
+var _title: Label # a priced card has the troop's name where the others have the bar of men
 var _boned := false
 var _tab: Label
 
@@ -329,7 +332,21 @@ func set_price(n: int, ok := true, bones := -1) -> void:
 		_bone.add_theme_font_override("font", UiTheme.font("bold"))
 		_bone.add_theme_font_size_override("font_size", COUNT_FONT)
 		add_child(_bone)
+	if _title == null:
+		_title = Label.new()
+		_title.name = "Title"
+		_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_title.autowrap_mode = TextServer.AUTOWRAP_WORD
+		_title.add_theme_font_override("font", UiTheme.font("bold"))
+		_title.add_theme_font_size_override("font_size", TITLE_FONT)
+		_title.add_theme_constant_override("line_spacing", -5)
+		_title.add_theme_color_override("font_color", UiTheme.INK)
+		add_child(_title)
 	_priced = n >= 0
+	_title.visible = _priced
+	_title.text = GameData.UNITS[kind].name if GameData.UNITS.has(kind) else ""
 	_price.visible = _priced
 	_price.text = str(n) if _priced else ""
 	_price.add_theme_color_override("font_color", UiTheme.INK if ok else UiTheme.BLOOD)
@@ -351,7 +368,7 @@ func size_px() -> Vector2:
 
 
 func _base() -> Vector2:
-	return COMPACT_SIZE if compact else SIZE
+	return COMPACT_SIZE if compact else PRICED_SIZE if _priced else SIZE
 
 
 ## Sizes the card and puts its labels where the card's scale says (the loss and price lines sit under the bar).
@@ -371,9 +388,18 @@ func _layout() -> void:
 	custom_minimum_size = b + Vector2(0, extra)
 	_count.position = Vector2(0, 31 if compact else 54)
 	_count.size = Vector2(b.x, 26 if compact else 28)
+	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if _priced: # the name stands where the count was: it goes to the corner, once there is something to count
+		_count.position = Vector2(0, STRIP - 2)
+		_count.size = Vector2(b.x - 6, 26)
+		_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_count.visible = not _priced or count > 0
 	if _loss != null:
 		_loss.position = Vector2(0, b.y - 2)
 		_loss.size = Vector2(b.x, LOSS_H)
+	if _title != null:
+		_title.position = Vector2(2, 56)
+		_title.size = Vector2(b.x - 4, b.y - 58)
 	if _price != null:
 		_price.position = Vector2(COIN + 6, b.y - 2)
 		_price.size = Vector2(b.x - COIN - 8, LOSS_H)
@@ -425,11 +451,12 @@ func _draw() -> void:
 	draw_rect(r, Ink.PAPER.lightened(0.12) if hover_light and is_hovered() else Ink.PAPER)
 	var strip := 5.0 if compact else STRIP
 	draw_rect(Rect2(0, 0, size.x, strip), colour)
-	var icon := Rect2(10, strip + 3, 28, 28) if compact else Rect2(14, STRIP + 4, 44, 44)
+	var icon := Rect2(10, strip + 3, 28, 28) if compact else Rect2((b.x - 44.0) / 2.0, STRIP + 4, 44, 44)
 	_draw_picture(icon)
 	var bar := Rect2(6, b.y - 8, size.x - 12, 4) if compact else Rect2(9, b.y - 14, size.x - 18, 6)
-	draw_rect(bar, Ink.PAPER_DARK)
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * strength, bar.size.y)), Ink.INK)
+	if not _priced:
+		draw_rect(bar, Ink.PAPER_DARK)
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * strength, bar.size.y)), Ink.INK)
 	draw_rect(r.grow(-BORDER / 2.0), border_colour(), false, BORDER)
 	if group_number > 0:
 		draw_rect(Rect2(BORDER, BORDER, TAB.x, TAB.y), Ink.INK)
