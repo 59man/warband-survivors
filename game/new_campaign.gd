@@ -60,27 +60,31 @@ func make() -> CampaignState:
 ## The plan Campaign.setup reads: one entry a row, in home order, {key, controller, hero}.
 func plan() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for i in mini(rows.size(), _top()):
-		out.append({ key = rows[i].key, controller = rows[i].controller, hero = rows[i].hero })
+	for row in _seats():
+		out.append({ key = row.key, controller = row.controller, hero = row.hero })
+	return out
+
+
+## The rows that get a home on the map, in row order: all of them while the size has room, else without the last Absent
+## ones, so that any factions may share a small map (playtest round 3: the Cult, the fourth row, could not).
+func _seats() -> Array[Dictionary]:
+	var out := rows.duplicate()
+	for i in range(rows.size() - 1, -1, -1):
+		if out.size() <= _top():
+			break
+		if not _present(rows[i]):
+			out.remove_at(i)
 	return out
 
 
 ## How many factions are present (a person's or the computer's): the map size's top count at most.
 func present_count() -> int:
-	var n := 0
-	for i in mini(rows.size(), _top()):
-		if _present(rows[i]):
-			n += 1
-	return n
+	return rows.filter(_present).size()
 
 
 ## How many of the present factions a person plays.
 func human_count() -> int:
-	var n := 0
-	for i in mini(rows.size(), _top()):
-		if rows[i].controller == "human":
-			n += 1
-	return n
+	return rows.filter(func(row: Dictionary) -> bool: return row.controller == "human").size()
 
 
 ## Start is on when at least two factions are present and at least one of them is a person.
@@ -88,7 +92,7 @@ func can_start() -> bool:
 	return present_count() >= 2 and human_count() >= 1
 
 
-## The map size's most factions: the range caps how many rows may be switched on (rows past it are Absent).
+## The map size's most factions: the range caps how many rows may be switched on at once, whichever they are.
 func _top() -> int:
 	return CampaignData.MAP_SIZES[size_key].factions[1]
 
@@ -116,11 +120,17 @@ func _default_rows() -> void:
 		_set_controller(rows.size() - 1, "human" if rows.size() == 1 else "ai")
 
 
-## Rows past the size's range are Absent and cannot be switched on (the preview and the plan use the first `_top`).
+## More factions than the size takes: the last of the computer's become Absent, a person's only when none is left.
 func _cap_rows() -> void:
-	for i in range(mini(rows.size(), _top()), rows.size()):
-		rows[i].controller = "absent"
-		rows[i].hero = ""
+	for controller: String in ["ai", "human"]:
+		for i in range(rows.size() - 1, -1, -1):
+			if present_count() > _top() and rows[i].controller == controller:
+				_set_controller(i, "absent")
+
+
+## The map is full: an Absent row cannot be switched on until another one is Absent.
+func _shut_out(i: int) -> bool:
+	return not _present(rows[i]) and present_count() >= _top()
 
 
 ## `--plan=key:controller:hero,...` into rows. A bad controller is the computer's; a person's faction keeps its given
@@ -242,9 +252,9 @@ func _step_difficulty(dir: int) -> void:
 	_refresh()
 
 
-## Steps row `i`'s controller; a row past the size's range cannot be switched on (it stays Absent).
+## Steps row `i`'s controller; on a full map an Absent row stays Absent.
 func _step_row(i: int, dir: int) -> void:
-	if i >= _top():
+	if _shut_out(i):
 		return
 	var next: String = CONTROLLERS[posmod(CONTROLLERS.find(rows[i].controller) + dir, CONTROLLERS.size())]
 	_set_controller(i, next)
@@ -253,7 +263,7 @@ func _step_row(i: int, dir: int) -> void:
 
 ## Steps the starting hero type of row `i` (a person's faction only, through its `heroes`).
 func _step_hero(i: int, dir: int) -> void:
-	if i >= _top() or rows[i].controller != "human":
+	if rows[i].controller != "human":
 		return
 	var heroes: Array = GameData.FACTIONS[rows[i].key].heroes if GameData.FACTIONS.has(rows[i].key) else []
 	if heroes.is_empty():
@@ -282,9 +292,10 @@ func _refresh() -> void:
 		var name: String = GameData.FACTIONS[key].name if GameData.FACTIONS.has(key) else key
 		var b: Button = _buttons["row:%s" % key]
 		b.text = "%s: %s" % [name, CONTROLLER_NAMES.get(rows[i].controller, "Absent")]
-		b.disabled = i >= _top()
+		b.disabled = _shut_out(i)
+		b.tooltip_text = "This map size takes %d factions: set another one to Absent first." % _top() if b.disabled else ""
 		var hero: Button = _buttons["hero:%s" % key]
-		hero.visible = i < _top() and rows[i].controller == "human" and not _heroes_of(key).is_empty()
+		hero.visible = rows[i].controller == "human" and not _heroes_of(key).is_empty()
 		if hero.visible:
 			hero.text = "Hero: %s" % GameData.UNITS[rows[i].hero].name
 	_buttons.start.disabled = not can_start()
@@ -297,19 +308,19 @@ func _refresh_legend() -> void:
 	for ch in _legend.get_children():
 		_legend.remove_child(ch)
 		ch.queue_free()
-	for i in mini(rows.size(), _top()):
-		if not _present(rows[i]):
+	for row in _seats():
+		if not _present(row):
 			continue
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 10)
 		_legend.add_child(line)
 		var flag := ColorRect.new()
-		flag.color = GameData.FACTIONS[rows[i].key].colour
+		flag.color = GameData.FACTIONS[row.key].colour
 		flag.custom_minimum_size = Vector2(18, 18)
 		flag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		line.add_child(flag)
-		var nm: String = GameData.FACTIONS[rows[i].key].name
-		UiTheme.label(line, nm + ("  (you)" if rows[i].controller == "human" else ""), UiTheme.FONT, UiTheme.INK)
+		var nm: String = GameData.FACTIONS[row.key].name
+		UiTheme.label(line, nm + ("  (you)" if row.controller == "human" else ""), UiTheme.FONT, UiTheme.INK)
 
 
 var _map_key: Array = []
@@ -317,10 +328,11 @@ var _map: Dictionary = { }
 
 
 func _refresh_preview() -> void:
-	var n := mini(rows.size(), _top())
+	var seats := _seats()
+	var n := seats.size()
 	var colours: Array[Color] = []
-	for i in n:
-		colours.append(GameData.FACTIONS[rows[i].key].colour if _present(rows[i]) else CampaignData.UNOWNED)
+	for row in seats:
+		colours.append(GameData.FACTIONS[row.key].colour if _present(row) else CampaignData.UNOWNED)
 	var key := [seed_value, size_key, n]
 	if key != _map_key: # toggling difficulty or a hero does not make the map again (OPT-34)
 		_map_key = key

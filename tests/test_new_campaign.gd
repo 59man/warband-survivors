@@ -181,3 +181,36 @@ func test_a_click_on_a_row_steps_that_row() -> void:
 	var was: String = n.rows[0].hero
 	hero.pressed.emit()
 	T.ok(n.rows[0].hero != was, "its hero button steps its hero")
+
+
+## Playtest round 3 (2026-12): a small map takes three factions, but the fourth row (the Cult) could never be one of them.
+func test_a_small_map_takes_any_factions() -> void:
+	var n := _screen()
+	n.size_key = "small"
+	n._refresh()
+	var last: int = n.rows.size() - 1
+	var key: String = n.rows[last].key
+	var row := n.button("row:%s" % key)
+	T.eq(n.present_count(), n._top(), "the map is full")
+	T.ok(row.disabled and row.tooltip_text != "", "the last row waits for a place and says why")
+	n._set_controller(0, "absent")
+	n._refresh()
+	T.ok(not row.disabled, "a place is free: the last row can be switched on")
+	row.pressed.emit()
+	T.eq(n.rows[last].controller, "human", "a person plays it")
+	T.ok(n.can_start(), "Start is on")
+	T.ok(n.button("row:%s" % n.rows[0].key).disabled, "now the first row waits")
+	var s := n.make()
+	T.eq(s.factions.size(), n._top(), "a full small map")
+	T.eq(s.factions[-1].key, key, "with the last row's faction in it")
+	T.eq(n._preview._map.homes, s.map.homes, "on the map shown")
+
+
+func test_a_smaller_map_drops_the_computer_not_the_person() -> void:
+	var n := _screen()
+	n._set_controller(0, "ai")
+	n._set_controller(n.rows.size() - 1, "human")
+	n.size_key = "small"
+	n._refresh()
+	T.eq(n.present_count(), n._top(), "as many as the map takes")
+	T.eq(n.rows[-1].controller, "human", "the person's faction stays")
