@@ -1060,7 +1060,8 @@ func open_campaign() -> void:
 
 
 ## What has happened to faction `f` since it last asked ({text, cell, icon} each): built, refilled, plundered, lost, besieged,
-## and the foes that came into sight since its last turn ended. Asking empties the list.
+## and the foes that came into sight since its last turn ended. Asking empties the list; its lines stay in the faction's `told`
+## until its turn ends, for a campaign loaded in the middle of a turn.
 func take_news(f: int) -> Array:
 	var known: Variant = state.factions[f].get("seen")
 	state.factions[f].erase("seen")
@@ -1074,9 +1075,10 @@ func take_news(f: int) -> Array:
 		for id in _foes_in_sight(f):
 			if id not in known and id not in near:
 				_tell(f, "In sight: %s, %s." % [army_name(id), faction_name(state.armies[army_index(id)].faction)], state.armies[army_index(id)].cell, "eye")
-	var news: Array = state.factions[f].get("news", [])
+	var news: Array = state.factions[f].get("news", []).map(func(n: Variant) -> Dictionary: return n if n is Dictionary else { text = str(n), cell = NO_CELL, icon = "banner" }) # saves before 2026-12-23 hold plain lines
 	state.factions[f].erase("news")
-	return news.map(func(n: Variant) -> Dictionary: return n if n is Dictionary else { text = str(n), cell = NO_CELL, icon = "banner" }) # saves before 2026-12-23 hold plain lines
+	state.factions[f].get_or_add("told", []).append_array(news)
+	return news
 
 
 ## The army of another faction that stands within JOIN_REACH of city `i`, in its owner's sight; -1 for none.
@@ -2991,6 +2993,7 @@ func _try_battle(out: Array[Dictionary], kind: String, army: int, target: int, c
 ## The current faction is done: its armies with nobody in them (no troops and no champion) disband.
 func end_turn() -> void:
 	_disband_empty(state.current)
+	state.factions[state.current].erase("told")
 	if is_human(state.current):
 		state.factions[state.current].seen = _foes_in_sight(state.current)
 	else:

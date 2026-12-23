@@ -159,12 +159,15 @@ func open(camp: Campaign) -> void:
 	lock(false)
 	var home: int = c.state.factions[c.state.current].home
 	_focus_cell = c.node_cell(home)
-	if _centred_on != camp: # only the first open of a campaign
+	var first := _centred_on != camp # the first open of a campaign: a new one or one just loaded
+	if first:
 		_centred_on = camp
 		_rig.focus = c.grid.centre(_focus_cell)
 	refresh()
 	if c.is_human(c.state.current):
 		var news := c.take_news(c.state.current)
+		if first:
+			news = c.state.factions[c.state.current].told # with what was told before the save
 		if c.state.turn == 1:
 			_report.show_news(news, "Your campaign begins")
 		else:

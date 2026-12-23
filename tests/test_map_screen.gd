@@ -326,6 +326,27 @@ func test_a_new_turn_tells_what_happened() -> void:
 	T.ok(not m._report.visible, "nothing new, no list")
 
 
+## The list of what happened is still there after a save made later in the turn is loaded; the next turn starts a new one.
+func test_the_news_come_back_with_a_loaded_campaign() -> void:
+	var c := Campaign.create(1)
+	c.take_news(0) # the opening
+	c.end_turn()
+	c.state.current = 0
+	c._tell(0, "Market level 2 built.", c.state.cities[0].cell)
+	var m := _map(c)
+	var lines := func() -> Array: return m._report._rows.get_children().map(func(b: Button) -> String: return b.text)
+	var first: Array = lines.call()
+	T.eq(first.size(), 1, "only this turn's line: %s" % [first])
+	var back := Campaign.from_state(CampaignState.from_dict(bytes_to_var(var_to_bytes(c.state.to_dict()))))
+	m.open(back)
+	T.ok(m._report.visible, "the list is there again")
+	T.eq(lines.call(), first, "with the same line")
+	m.open(back)
+	T.ok(not m._report.visible, "coming back from a battle does not show it once more")
+	back.end_turn()
+	T.ok(not back.state.factions[0].has("told"), "the turn is over")
+
+
 ## A foe that came into sight since the last turn ended is told once; one seen before is not.
 func test_a_foe_in_sight_is_told() -> void:
 	var c := Campaign.create(1)

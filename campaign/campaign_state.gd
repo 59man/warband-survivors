@@ -4,7 +4,8 @@ extends RefCounted
 ## factions: {key (GameData.FACTIONS), controller ("human"|"ai"), gold, home (map node), alive, bones (phase 8 Part 2,
 ##   0 for a faction whose economy does not run on bones and for a save from before it), meat (phase 8 Part 3 Task 2, the
 ##   Beasts' second store, 0 for a faction whose economy does not run on meat and for a save from before it), converts (phase 8
-##   Part 4 Task 1, the Cult's pool of men waiting to be placed, 0 for any other economy and for a save from before it)}.
+##   Part 4 Task 1, the Cult's pool of men waiting to be placed, 0 for any other economy and for a save from before it)}. Only while
+##   there is something in them: news (lines not read yet), told (lines read this turn), seen (foes in sight at the end of its last turn).
 ## difficulty: a CampaignData.AI_LEVELS key (phase 8 Part 1), the level the computer decides at ("normal" by default).
 ## cities: {node (map node), cell (Vector2i on the land grid), owner (factions index, -1 = nobody), size, buildings (key to level), gate_hp (gate hit points,
 ##   kept between battles, repaired each round),
