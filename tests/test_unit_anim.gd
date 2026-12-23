@@ -474,6 +474,16 @@ func test_a_crossbow_is_spanned_low() -> void:
 	T.ok(lo <= -40.0, "down to the foot: %s" % lo)
 
 
+func test_a_crossbowman_spans_after_his_shot_and_a_squire_thrusts() -> void:
+	var us: Array[SimUnit] = [unit(1, "crossbowman", Vector2(0, 0)), unit(2, "squire", Vector2(9, 0))]
+	frame(us, 0)
+	r.play({ kind = "hit", attacker = 1, target = -1, ranged = true })
+	r.play({ kind = "hit", attacker = 2, target = -1 })
+	frame(us, 1)
+	T.eq(now(1), "crossbow", "the shot is followed by the spanning")
+	T.eq(now(2), "rider_thrust", "a lance is thrust")
+
+
 ## A walking horse sets its feet down one after another (left hind, left fore, right hind, right fore); in pairs it trots.
 func test_a_horse_walks_in_four_beats() -> void:
 	var beats: Array = ["mount_bl", "mount_fl", "mount_br", "mount_fr"].map(func(p: String) -> float: return fposmod(0.25 - GameData.ANIM.mount_walk.swings[p][1], 1.0))
