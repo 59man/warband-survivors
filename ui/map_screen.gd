@@ -40,6 +40,7 @@ const CAMERA_PITCH := 60.0 # degrees: steeper than the battle camera, to read th
 const ARMY_ROOM_PX := 64.0 # an army in a town: its number and figure stand this tall under the town's plate
 const TIP_AT := Rect2(236, 112, 0, 0) # the first-time tips: under the weather line, right of the ribbon, off the panels and questions
 const CAMERA_MIN := 60.0 # metres
+const ZOOM_OUT := 0.7 # times the map's width: all of it in view with room round it (at 2.0 it shrank to a stamp)
 const CAMERA_START := 200.0 # metres: an army's sight round it fills the view; the wheel zooms out to the whole map
 const BACKDROP := Color("#14160f")
 const DRAG_PX := 6.0 # a left drag past this many pixels pans instead of clicking
@@ -878,7 +879,7 @@ func _build_map() -> void:
 	_rig.close_view = false
 	_rig.min_distance = CAMERA_MIN
 	var span := maxf(float(c.grid.size.x), float(c.grid.size.y)) * CampaignData.MAP_CELL
-	_rig.max_distance = maxf(500.0, span * 2.0)
+	_rig.max_distance = maxf(500.0, span * ZOOM_OUT)
 	_rig.bounds = Rect2(c.grid.origin, Vector2(c.grid.size) * CampaignData.MAP_CELL)
 	_rig.distance = CAMERA_START
 	_sub.add_child(_rig)

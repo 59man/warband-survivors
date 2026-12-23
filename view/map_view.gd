@@ -85,6 +85,8 @@ const STONE_COLOUR := Color("#4a4438")
 const SUN_COLOUR := Color("#c2d0ea")
 const SUN_ENERGY := 1.6
 const SUN_ROTATION := Vector3(-33.0, 35.0, 0.0)
+const BEYOND := 8.0 # the dark land round the map reaches this many times as far from its middle as the border does
+const BEYOND_COLOUR := Color(0.135, 0.136, 0.137) # comes out as the never-seen land does (map_fog)
 const SKY_TOP := Color("#4a5260")
 const SKY_HORIZON := Color("#7f8890")
 const AMBIENT_COLOUR := Color("#8b93a0")
@@ -788,6 +790,40 @@ func _build_terrain() -> void:
 	terrain.mesh = mesh
 	terrain.material_override = _terrain_mat
 	add_child(terrain)
+	_build_beyond(verts, w, h)
+
+
+## Dark land never seen all round the map, from its border (`verts`, `w` x `h` corners) out into the haze: without it a camera
+## zoomed out looks past the edge into an empty grey sky.
+func _build_beyond(verts: PackedVector3Array, w: int, h: int) -> void:
+	var ring := PackedInt32Array() # the border's corners, once round
+	for i in w:
+		ring.append(i)
+	for j in range(1, h):
+		ring.append(j * w + w - 1)
+	for i in range(w - 2, -1, -1):
+		ring.append((h - 1) * w + i)
+	for j in range(h - 2, -1, -1):
+		ring.append(j * w)
+	var mid := (verts[0] + verts[w * h - 1]) / 2.0
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	st.set_normal(Vector3.UP)
+	for k in ring:
+		var v := verts[k]
+		var far := mid + (v - mid) * BEYOND
+		st.add_vertex(v)
+		st.add_vertex(Vector3(far.x, 0.0, far.z))
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = BEYOND_COLOUR
+	mat.roughness = 1.0
+	mat.metallic_specular = 0.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var land := MeshInstance3D.new()
+	land.name = "Beyond"
+	land.mesh = st.commit()
+	land.material_override = mat
+	add_child(land)
 
 
 func _ground_colour(index: int) -> Color:
