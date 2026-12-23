@@ -60,3 +60,5 @@ What NOT to keep: the owner's examples of menus with too much text and clutter, 
 - `warcraft2_menu.jpg`: Battle.net Edition (1999), warcraft.wiki.gg "Warcarft II BNE start screen". Ink drawings on burnt parchment, dark red
   stone buttons, gold letters.
 - Not found as a picture that could be opened: Stronghold (2001) and Heroes III (1999).
+- `mockups/` (our own, 2026-12-23, scripts in `tools/mockups/menu/`): `a_street_signs.jpg` (the menu as a street, a thing for each choice),
+  `b_iron_panel.jpg` (iron panel on chains), `c_button_styles.jpg` (iron and enamel, oak board, carved stone). Drafts to choose from.
