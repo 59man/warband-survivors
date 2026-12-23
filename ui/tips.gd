@@ -40,7 +40,7 @@ const TIPS := {
 	},
 	"battle_orders": {
 		title = "Orders",
-		lines = ["Right click to hold or attack. The iron plates above the cards give the same orders."],
+		lines = ["Right click to hold or attack. The oak plates above the cards give the same orders."],
 	},
 	"deploy": {
 		title = "Deploy",

@@ -53,6 +53,8 @@ and `docs/design.md` (the approved design) when a task needs the why.
 - After adding or renaming a script with `class_name`: `godot --headless --path . --import`
 - Parse check of one file: `godot --headless --path . --check-only -s file.gd`
 - City kit (wall, gate, tower, keep, stair door, buildings): `blender -b -P tools/blender/city.py` writes `assets/models/city/*.glb`.
+- Main menu pictures and oak buttons: `blender -b -P tools/blender/menu.py -- street [--only street,new,..] [--percent 60] [--samples 16]`
+  writes `assets/ui/menu/*.png` and `places.json` (full size about 6 min, a draft 1 min), `-- oak` writes `assets/ui/oak_*.png`; then `--import`.
 - Building pictures for the town screen (ink lines, light wash, transparent, 512 px; each building at levels 0 to last):
   `blender -b -P tools/blender/buildings.py -- [--only keep,wall] [--samples N]` writes `assets/ui/buildings/<key>_<level>.png`
   (about 8 s for all 16; contact sheet: `montage` them, see `docs/plans/phase-a-notes.md` Task 9).

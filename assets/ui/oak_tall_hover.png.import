@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b7ccstsqc1u75"
-path="res://.godot/imported/iron_disabled.png-ceeb5813a827dc7157688a9fe120d1e4.ctex"
+uid="uid://cdp14dbhs1glf"
+path="res://.godot/imported/oak_tall_hover.png-efd531fc43debc3b0c822746e9e4b6a2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/iron_disabled.png"
-dest_files=["res://.godot/imported/iron_disabled.png-ceeb5813a827dc7157688a9fe120d1e4.ctex"]
+source_file="res://assets/ui/oak_tall_hover.png"
+dest_files=["res://.godot/imported/oak_tall_hover.png-efd531fc43debc3b0c822746e9e4b6a2.ctex"]
 
 [params]
 

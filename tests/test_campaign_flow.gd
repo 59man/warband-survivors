@@ -31,7 +31,7 @@ func setup() -> void:
 func teardown() -> void:
 	vp.free()
 	CampaignScene.current = null
-	CampaignScene.save_dir = SaveGame.DIR
+	CampaignScene.save_dir = "user://test_runner_saves" # never the owner's saves
 	Settings.battle_size = _saved_size
 	_reset_statics()
 

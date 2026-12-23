@@ -325,7 +325,7 @@ func _make_theme() -> Theme:
 	var t := UiTheme.make()
 	var none := StyleBoxEmpty.new()
 	for s in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]:
-		t.set_stylebox(s, &"CheckBox", none) # a check box is a Button too, but not on an iron plate
+		t.set_stylebox(s, &"CheckBox", none) # a check box is a Button too, but not on an oak plate
 	t.set_stylebox(&"focus", &"CheckBox", t.get_stylebox(&"focus", &"Button"))
 	t.set_color(&"font_color", &"Label", UiTheme.TEXT)
 	for c in [&"font_color", &"font_hover_color", &"font_focus_color", &"font_pressed_color", &"font_hover_pressed_color"]:

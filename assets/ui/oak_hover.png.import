@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dnb6jxfb2lpli"
-path="res://.godot/imported/iron_hover.png-19f94da8dbfc5c6c30d5bfe291c937b2.ctex"
+uid="uid://bmh1adysbo3my"
+path="res://.godot/imported/oak_hover.png-068ee65e464ed3fdcf6ca6dc5a6e4256.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/iron_hover.png"
-dest_files=["res://.godot/imported/iron_hover.png-19f94da8dbfc5c6c30d5bfe291c937b2.ctex"]
+source_file="res://assets/ui/oak_hover.png"
+dest_files=["res://.godot/imported/oak_hover.png-068ee65e464ed3fdcf6ca6dc5a6e4256.ctex"]
 
 [params]
 

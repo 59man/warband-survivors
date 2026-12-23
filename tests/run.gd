@@ -32,6 +32,7 @@ class ErrorCounter extends Logger:
 
 func _initialize() -> void:
 	Settings.file = "user://test_runner_settings.cfg" # never the owner's settings
+	CampaignScene.save_dir = "user://test_runner_saves" # nor the owner's saves: a test that opens a campaign writes the autosave
 	await process_frame # root is only inside the tree from the first frame on; tests that need it rely on this
 	var errors := ErrorCounter.new()
 	OS.add_logger(errors)

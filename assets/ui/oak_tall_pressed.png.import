@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b7b21gw4yt4el"
-path="res://.godot/imported/backdrop.png-756a6e66a346d98cf168f84498e1bd7d.ctex"
+uid="uid://bv3ri57wpos78"
+path="res://.godot/imported/oak_tall_pressed.png-ad84d90b971a7d4e119f1577e70f4453.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/backdrop.png"
-dest_files=["res://.godot/imported/backdrop.png-756a6e66a346d98cf168f84498e1bd7d.ctex"]
+source_file="res://assets/ui/oak_tall_pressed.png"
+dest_files=["res://.godot/imported/oak_tall_pressed.png-ad84d90b971a7d4e119f1577e70f4453.ctex"]
 
 [params]
 

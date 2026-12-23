@@ -5,6 +5,7 @@ extends SceneTree
 
 
 func _initialize() -> void:
+	CampaignScene.save_dir = "user://shot_saves" # never the owner's saves
 	var out := "build/shots/g.png"
 	var size := "medium"
 	var map_seed := 1

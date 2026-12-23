@@ -5,7 +5,7 @@ extends RefCounted
 ## Ink.symbol (which hands any kind it does not know to draw()). Unit coordinates run 0..1 over the square.
 ## The stat panel's row symbols: heart (health), shield (armour), boots (speed), reach, clock (attack time), flame (morale),
 ## pierce (armour piercing), up / down (a damage bonus / malus); the damage rows use sword and bow, charge and the shapes the orders' icons.
-## The battle orders (hold, follow, charge, halt, shape_<GameData.SHAPES key>, split, war_cry) sit on dark iron plates: they are
+## The battle orders (hold, follow, charge, halt, shape_<GameData.SHAPES key>, split, war_cry) sit on dark oak plates: they are
 ## drawn in `colour` as the pen (ORDERS).
 
 const KINDS: Array[String] = [

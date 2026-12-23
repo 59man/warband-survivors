@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cc2a6d8fb3mkt"
-path="res://.godot/imported/iron_pressed.png-b39ddf49130c076393ab776353949994.ctex"
+uid="uid://bp0i6nncum1nb"
+path="res://.godot/imported/oak_pressed.png-f88d7af14f6a8e144dbe6a34a298a669.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/iron_pressed.png"
-dest_files=["res://.godot/imported/iron_pressed.png-b39ddf49130c076393ab776353949994.ctex"]
+source_file="res://assets/ui/oak_pressed.png"
+dest_files=["res://.godot/imported/oak_pressed.png-f88d7af14f6a8e144dbe6a34a298a669.ctex"]
 
 [params]
 

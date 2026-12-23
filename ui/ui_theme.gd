@@ -1,11 +1,11 @@
 class_name UiTheme
 extends RefCounted
 ## One look for the menu and campaign screens: panels are stained parchment inside a riveted iron frame, buttons are
-## iron plates with light text, headings are IM Fell English SC in blood red, body text is Alegreya. The gamepad
-## cursor is a thick gold outline with a dark halo, visible on iron and on parchment. Text 20 px (never under 18),
+## oak boards with iron straps and gold letters (OakPlate), bars are iron, headings are IM Fell English SC in blood red, body text is Alegreya. The gamepad
+## cursor is a thick gold outline with a dark halo, visible on oak and on parchment. Text 20 px (never under 18),
 ## titles 26 px.
 ## Colours: INK / INK_DIM / BLOOD / WARN are for text on parchment (panels); TEXT / DIM / GOLD are for text on the dark
-## backdrop or on iron plates. Textures come from tools/make_ui_textures.gd (assets/ui/), fonts are in assets/fonts/.
+## backdrop or on iron. Textures come from tools/make_ui_textures.gd and tools/blender/menu.py (assets/ui/), fonts are in assets/fonts/.
 
 const FONT := 20
 const TITLE := 26
@@ -24,8 +24,11 @@ const HEAD_FONT := "res://assets/fonts/IMFeENsc28P.ttf"
 const PANEL_TEXTURE := "res://assets/ui/panel.png"
 ## Behind the main menu and the quick battle menu: a siege picture, darkened with a vignette. Made once, see
 ## docs/plans/phase-c-notes.md (Task 12) for the commands.
-const BACKDROP := "res://assets/ui/backdrop.png"
-const PLATE_TEXTURE := "res://assets/ui/iron_%s.png"
+const BACKDROP := "res://assets/ui/menu/street.png" # the main menu's street, dimmed behind the other menu screens
+const BACKDROP_DIM := Color(0.27, 0.27, 0.3)
+const BAR_TEXTURE := "res://assets/ui/iron_normal.png"
+const LETTERS := Color("#f0d8a0") # on oak
+const LETTERS_LIT := Color("#fff3cf") # on the lighter oak of the button pointed at
 const PANEL_MARGIN := 36 # the frame and the burnt paper edge in panel.png: the 9-slice border
 const PAD_NAMES := {
 	JOY_BUTTON_A: "A",
@@ -72,9 +75,10 @@ static func font(kind := "body") -> Font:
 	return _fonts[kind]
 
 
-static func _plate(state: String) -> StyleBoxTexture:
+## The iron of the bars.
+static func _plate() -> StyleBoxTexture:
 	var s := StyleBoxTexture.new()
-	s.texture = load(PLATE_TEXTURE % state)
+	s.texture = load(BAR_TEXTURE)
 	s.set_texture_margin_all(8)
 	s.content_margin_left = 16
 	s.content_margin_right = 16
@@ -83,10 +87,9 @@ static func _plate(state: String) -> StyleBoxTexture:
 	return s
 
 
-## The gamepad cursor: a thick gold line with a dark halo outside it (visible on parchment) and a faint gold wash
-## inside (visible on iron).
+## The gamepad cursor: a thick gold line with a dark halo outside it (visible on parchment); the board stays in sight.
 static func _focus() -> StyleBoxFlat:
-	var s := box(Color(GOLD, 0.16), GOLD, 4)
+	var s := box(Color.TRANSPARENT, GOLD, 4, false)
 	s.set_corner_radius_all(2)
 	s.set_expand_margin_all(3)
 	s.shadow_color = Color(0, 0, 0, 0.9)
@@ -101,13 +104,16 @@ static func make() -> Theme:
 	t.set_color(&"font_color", &"Label", INK)
 	t.set_font(&"font", &"Button", font("bold"))
 	t.set_font_size(&"font_size", &"Button", FONT)
-	for c in [&"font_color", &"font_hover_color", &"font_focus_color", &"font_hover_pressed_color"]:
-		t.set_color(c, &"Button", TEXT)
+	t.set_color(&"font_color", &"Button", LETTERS)
+	for c in [&"font_hover_color", &"font_focus_color", &"font_hover_pressed_color"]:
+		t.set_color(c, &"Button", LETTERS_LIT)
+	t.set_constant(&"outline_size", &"Button", 4)
+	t.set_color(&"font_outline_color", &"Button", Color(0.08, 0.04, 0.02, 0.85))
 	t.set_color(&"font_pressed_color", &"Button", GOLD)
-	t.set_color(&"font_disabled_color", &"Button", Color("#8a8678"))
+	t.set_color(&"font_disabled_color", &"Button", Color("#9a9486"))
 	for state in ["normal", "hover", "pressed", "disabled"]:
-		t.set_stylebox(state, &"Button", _plate(state))
-	t.set_stylebox(&"hover_pressed", &"Button", _plate("pressed"))
+		t.set_stylebox(state, &"Button", OakPlate.make(state))
+	t.set_stylebox(&"hover_pressed", &"Button", OakPlate.make("pressed"))
 	t.set_stylebox(&"focus", &"Button", _focus())
 	var p := StyleBoxTexture.new()
 	p.texture = load(PANEL_TEXTURE)
@@ -159,7 +165,7 @@ static func upkeep_tip(c: Campaign, faction: int) -> String:
 
 
 ## The top bar of the campaign screens: an iron plate at `rect` (a Panel, so it is no PanelContainer) with a row of
-## widgets in it; returns the row. Iron is for actions, so the one action in it (Help) is a plate too.
+## widgets in it; returns the row. The one action in it (Help) is an oak plate, as every button.
 static func top_bar(parent: Control, rect: Rect2) -> HBoxContainer:
 	var bar := Control.new()
 	bar.name = "TopBar"
@@ -171,7 +177,7 @@ static func top_bar(parent: Control, rect: Rect2) -> HBoxContainer:
 	var plate := Panel.new()
 	plate.name = "Plate"
 	plate.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var st := _plate("normal")
+	var st := _plate()
 	st.set_content_margin_all(0)
 	plate.add_theme_stylebox_override("panel", st)
 	bar.add_child(plate)
@@ -195,7 +201,7 @@ static func stat_slot(parent: Control, symbol: String, tip: String) -> Label:
 	var slot := Panel.new()
 	slot.name = "StatSlot"
 	slot.custom_minimum_size = Vector2(132, 38)
-	var st := _plate("normal")
+	var st := _plate()
 	st.set_content_margin_all(0)
 	slot.add_theme_stylebox_override("panel", st)
 	var row := HBoxContainer.new()
@@ -223,6 +229,7 @@ static func stat_slot(parent: Control, symbol: String, tip: String) -> Label:
 static func backdrop(parent: Control) -> TextureRect:
 	var t := TextureRect.new()
 	t.texture = load(BACKDROP)
+	t.modulate = BACKDROP_DIM
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE

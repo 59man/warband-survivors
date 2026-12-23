@@ -1522,3 +1522,15 @@ The list with pictures: `docs/plans/owner-notes-2026-12-23.md`.
 - **Key bindings** (Options, Controls): a key that is taken swaps with the other action. Esc, Enter, the arrows, Shift, Ctrl, Alt, the mouse and the group numbers are fixed.
 - **Campaign map:** ground by kind with soft edges, roads as thin lines, six trees to a forest cell (was fewer), rock on steep land.
   Building it takes 106 ms instead of 64 on a medium map.
+
+## Main menu and oak buttons (owner notes 13 and 14, 2026-12-23, branch `menu-oak`)
+
+- **The main menu is a street** (owner's pick A, the Age of Empires II way): every choice is a sign hanging on an iron arm. One Blender scene
+  (`tools/blender/menu.py`), no picture from outside. The names are live text on the boards. It must make sense as a place: identical houses
+  on both sides, every arm bolted to a post, and through the gate open country with a road as wide as the gateway.
+- **Every button is an oak board** (pick 2). Panels stay parchment, bars stay iron, so wood means "can be clicked". Kept as they were: the round
+  End turn medal, the help page tabs (ink icons need a light ground) and the round minimap.
+- The plates hold 2.5 picture pixels to a unit, so they are sharp at 2560 x 1440. The other menu screens show the same street, dimmed.
+- **The panel beside a pointed-at regiment** has one item to a line and is under 260 units wide; it was one line across the screen.
+- **Tests never touch the owner's saves:** `tests/run.gd` points `CampaignScene.save_dir` at `user://test_runner_saves`. Until now two test files
+  opened a campaign with the real folder, so every full self-check wrote a turn 1 campaign over the owner's autosave (the three slots were safe).

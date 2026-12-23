@@ -189,13 +189,13 @@ func test_help_names_hero_rules() -> void:
 
 
 func test_the_menu_backdrop_exists_loads_and_fills_the_menus() -> void:
-	T.ok(ResourceLoader.exists(UiTheme.BACKDROP), "assets/ui/backdrop.png exists")
+	T.ok(ResourceLoader.exists(UiTheme.BACKDROP), "the backdrop picture exists")
 	var tex := load(UiTheme.BACKDROP) as Texture2D
 	T.ok(
 		tex != null and tex.get_width() >= 1280 and tex.get_height() >= 800,
 		"it loads at 1280x800 or more",
 	)
-	for path in ["res://game/main_menu.tscn", "res://game/quick_battle.tscn"]:
+	for path in ["res://game/quick_battle.tscn", "res://game/new_campaign.tscn"]:
 		var m: Control = load(path).instantiate()
 		vp.add_child(m)
 		var t := m.get_children().filter(

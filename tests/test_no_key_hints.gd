@@ -25,7 +25,7 @@ func setup() -> void:
 func teardown() -> void:
 	vp.free()
 	CampaignScene.current = null
-	CampaignScene.save_dir = SaveGame.DIR
+	CampaignScene.save_dir = "user://test_runner_saves" # never the owner's saves
 
 
 ## Sends an army to a map node's cell with a whole turn's points and more (the tests are about what happens on arrival).

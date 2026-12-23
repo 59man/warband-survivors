@@ -1,6 +1,6 @@
 extends SceneTree
 ## Writes the 9-slice UI textures into assets/ui/: panel.png (stained parchment inside a riveted iron frame) and
-## iron_<state>.png (button plates). Deterministic (fixed noise seeds), so a rerun gives the same files.
+## iron_normal.png (the bars; the buttons are oak, see tools/blender/menu.py). Deterministic (fixed noise seeds), so a rerun gives the same files.
 ## godot --headless --path . -s tools/make_ui_textures.gd   (then: godot --headless --path . --import)
 
 const OUT := "res://assets/ui/"
@@ -8,18 +8,11 @@ const PANEL_SIZE := 192
 const FRAME := 14 # iron frame thickness
 const BURN := 22 # darkened paper edge inside the frame
 const PLATE := Vector2i(96, 56)
-const PLATES := { # state: [brightness, edge colour]
-	"normal": [1.0, Color("#6a655b")],
-	"hover": [1.35, Color("#9a9382")],
-	"pressed": [0.7, Color("#8a2418")],
-	"disabled": [0.65, Color("#3b3a37")],
-}
 
 
 func _initialize() -> void:
 	_panel()
-	for state: String in PLATES:
-		_plate(state, PLATES[state][0], PLATES[state][1])
+	_plate(Color("#6a655b"))
 	quit()
 
 
@@ -71,7 +64,7 @@ func _rivet(img: Image, centre: Vector2) -> void:
 				img.set_pixel(x, y, Color(0.05, 0.05, 0.05))
 
 
-func _plate(state: String, bright: float, edge: Color) -> void:
+func _plate(edge: Color) -> void:
 	var w := PLATE.x
 	var h := PLATE.y
 	var img := Image.create_empty(w, h, false, Image.FORMAT_RGBA8)
@@ -81,7 +74,6 @@ func _plate(state: String, bright: float, edge: Color) -> void:
 		for x in w:
 			var d := mini(mini(x, y), mini(w - 1 - x, h - 1 - y))
 			var v := 0.17 + 0.03 * brushed.get_noise_2d(x * 0.15, y * 1.8) + 0.04 * pits.get_noise_2d(x, y)
-			v *= bright
 			v *= 1.12 - 0.24 * float(y) / h # lit from above
 			var c := Color(v, v * 0.98, v * 0.94)
 			if d < 2:
@@ -89,4 +81,4 @@ func _plate(state: String, bright: float, edge: Color) -> void:
 			elif d < 3:
 				c = c.darkened(0.35)
 			img.set_pixel(x, y, c)
-	img.save_png(OUT + "iron_%s.png" % state)
+	img.save_png(OUT + "iron_normal.png")

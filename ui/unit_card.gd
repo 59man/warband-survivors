@@ -173,7 +173,8 @@ static func name_plate() -> PanelContainer:
 
 
 ## Writes `text` on a name panel: what stands before the first ": " on top in bold, the rest under it. With `rows` they take
-## the place of the rest (owner 2026-12-23): a line per row, a row is a list of [ink icon or "", words, colour].
+## the place of the rest (owner 2026-12-23): a row is a list of [ink icon or "", words, colour]. Every item
+## stands on its own line, those after the first of a row a little in, so the panel stays narrow.
 static func write_plate(plate: PanelContainer, text: String, rows: Array = []) -> void:
 	var parts := text.split(": ", true, 1)
 	var lines := plate.get_child(0)
@@ -188,14 +189,18 @@ static func write_plate(plate: PanelContainer, text: String, rows: Array = []) -
 			icons.remove_child(c)
 			c.queue_free()
 		for row: Array in rows:
-			var line := HBoxContainer.new()
-			line.add_theme_constant_override("separation", 5)
-			icons.add_child(line)
 			for item: Array in row:
+				var line := HBoxContainer.new()
+				line.add_theme_constant_override("separation", 5)
+				icons.add_child(line)
+				if item != row[0]:
+					var step := Control.new()
+					step.custom_minimum_size.x = 14.0
+					line.add_child(step)
 				if item[0] != "":
 					line.add_child(Ink.Symbol.new(item[0], item[2], 24.0))
 				if item[1] != "":
-					UiTheme.label(line, item[1] + "  ", 18, item[2])
+					UiTheme.label(line, item[1], 18, item[2]).add_theme_font_override("font", UiTheme.font())
 	plate.reset_size()
 
 

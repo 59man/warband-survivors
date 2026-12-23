@@ -995,7 +995,7 @@ static func help_tables() -> Array[Dictionary]:
 				["Charge", h.call(&"charge"), [&"charge"], "charge", "Charge", [k.call(&"charge")]],
 				["Halt where they stand", h.call(&"halt"), [&"halt"], "halt", "Halt", [k.call(&"halt")]],
 			],
-			note = "The iron plates above the group cards give the same orders (the Hold plate holds at the screen centre).\nAn order moves whole regiments. Hold: they walk there in ranks and wheel to face the nearest foe; a long line wheels slower. The pale arrow on the ground is the place they hold and the way they face.\nFollow: march in formation around the Captain (no Captain: stand still).\nCharge: run in ranks at the nearest foe regiment; where they meet, the front breaks into melee.",
+			note = "The oak plates above the group cards give the same orders (the Hold plate holds at the screen centre).\nAn order moves whole regiments. Hold: they walk there in ranks and wheel to face the nearest foe; a long line wheels slower. The pale arrow on the ground is the place they hold and the way they face.\nFollow: march in formation around the Captain (no Captain: stand still).\nCharge: run in ranks at the nearest foe regiment; where they meet, the front breaks into melee.",
 		},
 		{ title = "Formations", icon = "shape_line", rows = shapes, note = shape_note },
 		{ title = "The Captain and the pause", icon = "crown", rows = captain, note = cry },

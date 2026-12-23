@@ -5,6 +5,7 @@ extends SceneTree
 
 
 func _initialize() -> void:
+	CampaignScene.save_dir = "user://shot_saves" # never the owner's saves
 	var out := "build/shots/hero"
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):

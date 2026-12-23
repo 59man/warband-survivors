@@ -1,7 +1,8 @@
 class_name MainMenu
 extends Control
-## Main scene: New campaign (opens NewCampaign), Continue (newest loadable save, hidden without one), Load (the saves; one that cannot be
-## loaded shows why and the menu stays), Quick battle, Options (OptionsScreen: display, tips and the battle size, kept in
+## Main scene: a street of a besieged town at night in which every choice is a thing on a sign (owner note 13, after Age of
+## Empires II's menu). The sign pointed at is lit and swings. Pictures and places: tools/blender/menu.py. New campaign (opens NewCampaign), Continue (newest loadable save, hidden without one), Load (the saves; one that cannot be
+## loaded shows why and the menu stays; on parchment over the darkened street), Quick battle, Options (OptionsScreen: display, tips and the battle size, kept in
 ## Settings), Quit. Focus with the D-pad and A, arrows and Enter, or the mouse. The first start applies the saved display
 ## settings to the window (not on a dev run with `--` arguments).
 ## Dev aid: `-- --campaign-shot=<prefix>` starts a new campaign at once (see CampaignScene); `-- --preset=...` and
@@ -13,17 +14,23 @@ const QUICK_SCENE := "res://game/army_builder.tscn" # quick battle = the army bu
 const PRESET_SCENE := "res://game/quick_battle.tscn" # the ready battles, dev arguments only
 const NEW_SCENE := "res://game/new_campaign.tscn"
 const BUTTON := Vector2(460, 52)
+const PICTURES := "res://assets/ui/menu/"
+const SAFE := 0.9 # the middle part of the street's width that always shows; no sign hangs outside it
+const LIT := Color(1.45, 1.32, 1.15)
+const SWING := [0.035, -0.025, 0.015, -0.007, 0.0] # radians, one after the other
 
 var save_dir := SaveGame.DIR
 var settings_path := "" # "" = Settings.file (user://settings.cfg; the test runner points it elsewhere)
-var _centre: CenterContainer
+var _street: Control # everything placed in pixels of the picture
+var _panel: PanelContainer # the load list and the messages
 var _options: OptionsScreen
-var _main: VBoxContainer
+var _main: Control # the signs
 var _slots: VBoxContainer
 var _title: Label
 var _msg: Label
 var _buttons := { }
 var _slot_buttons := { }
+var _swings := { }
 
 
 func _ready() -> void:
@@ -34,23 +41,31 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().is_empty():
 		Settings.apply(get_window())
 	theme = UiTheme.make()
-	UiTheme.backdrop(self)
-	_centre = CenterContainer.new()
-	_centre.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(_centre)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 10)
-	_centre.add_child(col)
-	_title = UiTheme.label(col, GameData.TITLE, 56, UiTheme.GOLD)
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var panel := PanelContainer.new()
-	col.add_child(panel)
+	var night := ColorRect.new()
+	night.color = Color.BLACK
+	night.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(night)
+	var places: Dictionary = (load(PICTURES + "places.json") as JSON).data
+	_street = Control.new()
+	_street.size = _vec(places.size)
+	_street.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_street)
+	_picture("street", Rect2(Vector2.ZERO, _street.size))
+	_live(places.fires)
+	_write_title(_rect(places.title))
+	_main = Control.new()
+	_main.size = _street.size
+	_main.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_street.add_child(_main)
+	var centre := CenterContainer.new()
+	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
+	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(centre)
+	_panel = PanelContainer.new()
+	centre.add_child(_panel)
 	var inner := VBoxContainer.new()
 	inner.add_theme_constant_override("separation", 10)
-	panel.add_child(inner)
-	_main = VBoxContainer.new()
-	_main.add_theme_constant_override("separation", 10)
-	inner.add_child(_main)
+	_panel.add_child(inner)
 	_slots = VBoxContainer.new()
 	_slots.add_theme_constant_override("separation", 10)
 	_slots.visible = false
@@ -59,14 +74,20 @@ func _ready() -> void:
 	_msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_msg.custom_minimum_size = Vector2(BUTTON.x, 0)
-	_add("new", "New campaign", _new_campaign)
-	_add("continue", "Continue", _continue)
-	_add("load", "Load", _open_load)
-	_add("quick", "Quick battle", change_scene.bind(QUICK_SCENE))
-	_add("options", "Options", _open_options)
-	_add("quit", "Quit", get_tree().quit)
+	_add(places.signs.new, "new", "New campaign", _new_campaign)
+	_add(places.signs.continue, "continue", "Continue", _continue)
+	_add(places.signs.load, "load", "Load", _open_load)
+	_add(places.signs.quick, "quick", "Quick battle", change_scene.bind(QUICK_SCENE))
+	_add(places.signs.options, "options", "Options", _open_options)
+	_add(places.signs.quit, "quit", "Quit", get_tree().quit)
 	_buttons.continue.visible = _newest_slot() != ""
 	_buttons.new.grab_focus()
+	for key in _buttons:
+		if key != "quit": # it stands on a post
+			_buttons[key].focus_entered.connect(_swing.bind(_buttons[key]))
+	_show_panel()
+	resized.connect(_fit)
+	_fit()
 	var args := OS.get_cmdline_user_args()
 	var dev_campaign := Array(args).any(
 		func(a: String) -> bool:
@@ -102,10 +123,172 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-func _add(key: String, text: String, action: Callable) -> void:
-	var b := UiTheme.button(_main, text, BUTTON)
+## The street covers the window; in one narrower than 16:10 it leaves bars above and below instead of cutting signs off.
+func _fit() -> void:
+	var pic := _street.size
+	var k := minf(maxf(size.x / pic.x, size.y / pic.y), size.x / (pic.x * SAFE))
+	_street.scale = Vector2(k, k)
+	_street.position = (size - pic * k) * 0.5
+
+
+static func _vec(a: Array) -> Vector2:
+	return Vector2(a[0], a[1])
+
+
+static func _rect(a: Array) -> Rect2:
+	return Rect2(a[0], a[1], a[2], a[3])
+
+
+func _picture(key: String, at: Rect2) -> void:
+	var t := TextureRect.new()
+	t.texture = load(PICTURES + key + ".png")
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.position = at.position
+	t.size = at.size
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_street.add_child(t)
+
+
+## The game's name on the red cloth.
+func _write_title(at: Rect2) -> void:
+	var f := UiTheme.font("head")
+	var px := int(100.0 * at.size.x * 0.9 / f.get_string_size(GameData.TITLE, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x)
+	_title = UiTheme.label(_street, GameData.TITLE, mini(px, int(at.size.y)), Color("#f3dcae"))
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_title.position = at.position
+	_title.size = at.size
+	_title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
+	_title.add_theme_constant_override("shadow_offset_x", 3)
+	_title.add_theme_constant_override("shadow_offset_y", 6)
+
+
+## What moves in the street: flames in the braziers and torches with their light, the fire behind the gate, embers and ash.
+func _live(fires: Array) -> void:
+	var smooth := NoiseTexture2D.new()
+	smooth.seamless = true
+	smooth.width = 256
+	smooth.height = 256
+	smooth.noise = FastNoiseLite.new()
+	smooth.noise.frequency = 0.02
+	for i in fires.size():
+		var foot := _vec(fires[i])
+		var w: float = fires[i][2]
+		_glow(foot - Vector2(0, w * 0.6), w * 7.0, 0.32, 0.9 + i * 0.23)
+		var flame := ColorRect.new()
+		var m := ShaderMaterial.new()
+		m.shader = load(PICTURES + "flame.gdshader")
+		m.set_shader_parameter(&"noise", smooth)
+		m.set_shader_parameter(&"seed", i * 0.37)
+		flame.material = m
+		flame.size = Vector2(w * 2.2, w * 2.6)
+		flame.position = foot - Vector2(flame.size.x * 0.5, flame.size.y * 0.94)
+		flame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_street.add_child(flame)
+	_glow(_street.size * Vector2(0.5, 0.6), _street.size.y * 0.75, 0.3, 1.7)
+	_drift(60, Color(1.0, 0.55, 0.18), 5.0, Vector2(30, -70), true)
+	_drift(110, Color(0.75, 0.7, 0.68, 0.45), 6.0, Vector2(-25, 45), false)
+
+
+static func _round(px: int, colours: Array[Color], at: Array[float]) -> GradientTexture2D:
+	var g := GradientTexture2D.new()
+	g.width = px
+	g.height = px
+	g.fill = GradientTexture2D.FILL_RADIAL
+	g.fill_from = Vector2(0.5, 0.5)
+	g.fill_to = Vector2(0.5, 0.0)
+	g.gradient = Gradient.new()
+	g.gradient.colors = PackedColorArray(colours)
+	g.gradient.offsets = PackedFloat32Array(at)
+	return g
+
+
+## A round light that flickers, `strong` at its height.
+func _glow(at: Vector2, across: float, strong: float, pace: float) -> void:
+	var g := _round(64, [Color(1.0, 0.45, 0.14), Color(0.35, 0.1, 0.02), Color.BLACK], [0.0, 0.45, 1.0])
+	var t := Sprite2D.new()
+	t.texture = g
+	t.position = at
+	t.scale = Vector2.ONE * across / g.get_width()
+	t.material = CanvasItemMaterial.new()
+	t.material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	t.modulate = Color(strong, strong, strong)
+	_street.add_child(t)
+	var tw := t.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+	for f in [0.72, 0.95, 0.6, 1.0, 0.8, 0.9]:
+		tw.tween_property(t, "modulate", Color(strong * f, strong * f, strong * f), 0.16 / pace + 0.05)
+
+
+## Small specks over the whole street: embers that rise and glow, or ash that falls.
+func _drift(n: int, colour: Color, px: float, wind: Vector2, glows: bool) -> void:
+	var p := CPUParticles2D.new()
+	p.amount = n
+	p.lifetime = 14.0
+	p.preprocess = 14.0
+	p.position = _street.size * Vector2(0.5, 0.65 if glows else 0.35)
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.emission_rect_extents = _street.size * Vector2(0.5, 0.35)
+	p.gravity = Vector2.ZERO
+	p.direction = wind.normalized()
+	p.spread = 25.0
+	p.initial_velocity_min = wind.length() * 0.5
+	p.initial_velocity_max = wind.length() * 1.3
+	p.texture = _round(16, [Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)], [0.0, 0.35, 1.0])
+	p.scale_amount_min = px / 16.0
+	p.scale_amount_max = px / 6.0
+	p.color = colour
+	p.color_ramp = Gradient.new()
+	p.color_ramp.colors = PackedColorArray([Color(1, 1, 1, 0), Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
+	p.color_ramp.offsets = PackedFloat32Array([0.0, 0.15, 0.6, 1.0])
+	if glows:
+		p.material = CanvasItemMaterial.new()
+		p.material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_street.add_child(p)
+
+
+## A sign: a button that looks like its picture, its name written on the board. Pointing at it takes the focus, so only
+## one sign is lit at a time.
+func _add(place: Dictionary, key: String, text: String, action: Callable) -> void:
+	var at := _rect(place.rect)
+	var words := _rect(place.words)
+	var b := UiTheme.button(_main, text, at.size)
+	b.position = at.position
+	b.size = at.size
+	b.pivot_offset = _vec(place.pivot) - at.position
+	b.clip_text = true
+	b.add_theme_font_override("font", UiTheme.font("head"))
+	b.add_theme_font_size_override("font_size", int(words.size.y * 0.6))
+	b.add_theme_constant_override("outline_size", 8)
+	var tints := { "normal": Color.WHITE, "hover": LIT, "focus": LIT, "pressed": Color(0.8, 0.78, 0.75) }
+	for state in tints:
+		var s := StyleBoxTexture.new()
+		s.texture = load(PICTURES + key + ".png")
+		s.modulate_color = tints[state]
+		s.content_margin_left = words.position.x - at.position.x
+		s.content_margin_right = at.end.x - words.end.x
+		s.content_margin_top = words.position.y - at.position.y
+		s.content_margin_bottom = at.end.y - words.end.y
+		b.add_theme_stylebox_override(state, s)
+	b.mouse_entered.connect(b.grab_focus)
 	b.pressed.connect(action)
 	_buttons[key] = b
+
+
+func _swing(b: Button) -> void:
+	if _swings.has(b):
+		_swings[b].kill()
+	_swings[b] = b.create_tween().set_trans(Tween.TRANS_SINE)
+	for angle in SWING:
+		_swings[b].tween_property(b, "rotation", angle, 0.32)
+
+
+## The parchment shows only with something on it. Under the load list the street is dark and its signs are out of reach.
+func _show_panel() -> void:
+	_msg.visible = _msg.text != ""
+	_panel.visible = _slots.visible or _msg.visible
+	_street.modulate = Color(0.42, 0.42, 0.48) if _slots.visible else Color.WHITE
+	_main.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if _slots.visible else Control.FOCUS_BEHAVIOR_INHERITED
+	_main.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED if _slots.visible else Control.MOUSE_BEHAVIOR_INHERITED
 
 
 func change_scene(path: String) -> void:
@@ -156,6 +339,7 @@ func _load(slot: String) -> void:
 	var r := SaveGame.load_slot(slot, save_dir)
 	if r.error != "":
 		_msg.text = SaveGame.message(r.error) # stay here, focus where it was
+		_show_panel()
 		return
 	_start(Campaign.from_state(r.state))
 
@@ -181,15 +365,15 @@ func _open_load() -> void:
 				.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var back := UiTheme.button(_slots, "Back", BUTTON)
 	back.pressed.connect(_close_load)
-	_main.visible = false
 	_slots.visible = true
+	_show_panel()
 	(_slot_buttons.values()[0] if not _slot_buttons.is_empty() else back).grab_focus()
 
 
 func _close_load() -> void:
 	_msg.text = ""
 	_slots.visible = false
-	_main.visible = true
+	_show_panel()
 	_buttons.load.grab_focus()
 
 
@@ -197,12 +381,14 @@ func _open_options() -> void:
 	_options = OptionsScreen.new()
 	_options.settings_path = settings_path
 	_options.closed.connect(_close_options)
-	_centre.visible = false
+	_street.visible = false
+	_panel.visible = false
 	add_child(_options)
 
 
 func _close_options() -> void:
 	_options.queue_free()
 	_options = null
-	_centre.visible = true
+	_street.visible = true
+	_show_panel()
 	_buttons.options.grab_focus()
