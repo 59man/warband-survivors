@@ -219,10 +219,12 @@ func cards() -> Array[Dictionary]:
 	var bands := { } # band id to {key, cls, men, sel}
 	for u in sim.units:
 		if u.side == h and u.band >= 0 and not u.dead:
-			var d: Dictionary = bands.get(u.band, { key = u.key, cls = u.cls, men = 0, sel = 0, hp = 0.0, max_hp = 0.0 })
+			var d: Dictionary = bands.get(u.band, { key = u.key, cls = u.cls, men = 0, sel = 0, hp = 0.0, max_hp = 0.0, fx = { } })
 			d.men += 1
 			d.hp += u.hp
 			d.max_hp += u.max_hp
+			for k: String in u.fx:
+				d.fx[k] = d.fx.get(k, 0) + 1
 			d.sel += 1 if picked.has(u.id) else 0
 			bands[u.band] = d
 	var band_group := { } # band id to the saved control group slot it belongs to, 0 = none; the highest slot wins
@@ -252,9 +254,11 @@ func cards() -> Array[Dictionary]:
 				men = d.men,
 				hp = d.hp,
 				max_hp = d.max_hp,
+				fx = d.fx,
 				full = maxi(bd.men0, d.men),
 				morale = bd.morale / bd.max_morale if bd.max_morale > 0.0 else 1.0,
 				state = 0 if st == BattleSim.Morale.STEADY else (1 if st == BattleSim.Morale.WAVERING else 2),
+				spell_sum = _battle.spell_sums.get(h * BattleSim.BAND_KEY + b, []),
 				marks = _order_marks(bd),
 				doing = info.get("doing", ""),
 				edge = info.get("edge", 0),

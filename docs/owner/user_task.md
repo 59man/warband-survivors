@@ -39,7 +39,8 @@ you want any of them undone.
 A third round (2026-12-23) defended a siege and played the Beasts and the Cult. About 25 faults are fixed, the list is under
 "Round 3" there. The ones you will notice: the Cult can be played on a small map; wall archers sent at a foe stay on the wall;
 red marks show ladders and gate under attack when you defend; the battle fog no longer hides your own men; a foe beside your
-town is told every turn; buildings name the troops they give; and the Cult's own buildings stand in a fought town (they were invisible).
+town is told every turn; buildings name the troops they give; and the Cult's own buildings stand in a fought town (they were invisible);
+a mage's card says what its spell does and has done; a regiment's card names the spells on it; a giant's card shows his health.
 
 Two are yours to decide:
 - **F, more men on a ladder.** I measured it: with three or four men on a ladder the defender loses every siege (0 of 4 instead of

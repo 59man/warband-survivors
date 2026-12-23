@@ -285,6 +285,33 @@ func test_a_giants_card_tells_his_health_and_his_use() -> void:
 	bar.free()
 
 
+## The first wording said a ram "breaks walls and towers from afar", and nothing of a Mangonel.
+func test_an_engine_says_what_it_hits() -> void:
+	T.eq(UnitStats.role_words("ram"), "hits gates only, never men", "at arm's length")
+	T.eq(UnitStats.role_words("mangonel"), "hits towers, walls, then gates, never men", "a shooter")
+	T.eq(UnitStats.role_words("rock_thrower"), "hits towers, walls, then gates, and the men by them", "its boulder bursts")
+
+
+## Playtest round 3 (2026-12): a regiment under a spell did not say so, and a mage's card named its spell without what it does.
+func test_a_card_tells_the_spells_on_its_regiment() -> void:
+	var b := start()
+	var u: SimUnit = b.sim.units.filter(func(m: SimUnit) -> bool: return m.side == b.human and m.band >= 0)[0]
+	b.sim.apply_effect(u, "steadfast")
+	var card: Dictionary = b.hud.cards().filter(func(c: Dictionary) -> bool: return c.band == u.band)[0]
+	T.eq(card.fx, { steadfast = 1 }, "one man carries it")
+	var bar := CommandBar.new()
+	vp.add_child(bar)
+	var cards: Array[Dictionary] = [card, { key = "lamp_sister", name = "Lamp Sister", men = 4, full = 4 }]
+	bar.refresh(cards)
+	T.ok("Steadfast on 1: +2 armour, x0.5 morale lost" in bar._regs[0].tooltip_text, bar._regs[0].tooltip_text)
+	T.ok("Heals the worst wounded near it" in bar._regs[1].tooltip_text, bar._regs[1].tooltip_text)
+	bar.free()
+	for k: String in GameData.EFFECTS:
+		T.ok(UnitStats.effect_words(k) != "", k)
+	for k: String in GameData.SPELLS:
+		T.ok(GameData.SPELLS[k].short != "", k)
+
+
 ## Owner 2026-12-22 (as in Total War): a card shows what its regiment is at, and whether it wins its melee.
 func test_a_card_takes_the_state_of_its_regiment() -> void:
 	var c := UnitCard.new()

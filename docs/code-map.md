@@ -170,7 +170,9 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   `BattleHud._notice` (large words that fade); `BattleSim.climb` with `Battle.ladder_at` and the `climb` pointer;
   `UnitCard.portrait_of(key, plain)`; `CameraRig.close_view`.
 - Playtest fixes, round 2 (2026-12-23): `BattleHud.show_pointed` (name panel beside the pointer, built by `UnitCard.name_plate` /
-  `write_plate`); `UnitStats.facts` / `spell_words` (what a troop does, on hiring and quick battle cards); `BattleSim.ladder_of` and
+  `write_plate`); `UnitStats.facts` / `spell_words` / `role_words` (what a troop does, on hiring and quick battle cards);
+  a battle card's tooltip adds the spell's `short` line (`GameData.SPELLS`), what the spell has done (`Battle.spell_sums`, filled by
+  `count_spell`, worded by `UnitStats.spell_done`) and each effect on the regiment (`UnitStats.effect_words`); `BattleSim.ladder_of` and
   `way_along` (where order lines run: to the ladder, over the crossing); `BattleSim._caller` (one regiment of casters calls one
   regiment); `Minimap` has y down, as the 3D view; `Campaign.meat_due`; `no_refill` in a city's block (the refill switch);
   `MapView._build_beyond` (dark land round the map), `PIN_FIGURE` (banners of one size), `army_in_town` / `town_foot` (the plate leaves

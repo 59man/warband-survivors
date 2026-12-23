@@ -1670,3 +1670,28 @@ func test_trees_do_not_hide_the_captain():
 	press(KEY_TAB)
 	b._process(BattleSim.STEP)
 	T.eq(wood.get_shader_parameter(&"radius"), 0.0, "whole in Command mode")
+
+
+## Playtest round 3 (2026-12): nothing told what a mage's spell had done.
+func test_a_mages_card_tells_what_its_spell_did() -> void:
+	var b := start("roster")
+	var mage: SimUnit = b.sim.units.filter(func(u: SimUnit) -> bool: return u.side == b.human and u.spell == "mend")[0]
+	var hurt: SimUnit = b.sim.units.filter(func(u: SimUnit) -> bool: return u.side == b.human and u.cls == "inf")[0]
+	hurt.pos = mage.pos
+	hurt.hp = hurt.max_hp * 0.5
+	b.sim.step() # files him where he stands now
+	b.sim.events.clear()
+	var before := hurt.hp
+	T.ok(b.sim._cast(mage), "it heals")
+	for e in b.sim.events:
+		if e.kind == "spell":
+			b.count_spell(e)
+	b.hud.refresh_bar()
+	var card: Dictionary = b.hud.cards().filter(func(c: Dictionary) -> bool: return c.band == mage.band)[0]
+	T.near(card.spell_sum[1], hurt.hp - before, 0.01, "as much as he got")
+	T.eq(UnitStats.spell_done("lamp_sister", card.spell_sum), "Healed %d health so far" % roundi(hurt.hp - before), "in words")
+	T.eq(UnitStats.spell_done("lamp_sister", []), "", "nothing before the first")
+	T.eq(UnitStats.spell_done("horn_caller", [1, 0.0]), "Cast 1 time so far", "a buff counts its casts")
+	for k: String in GameData.UNITS:
+		if GameData.UNITS[k].has("spell"):
+			T.ok(UnitStats.spell_done(k, [2, 3.0]).ends_with(" so far"), k)
