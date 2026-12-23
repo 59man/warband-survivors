@@ -40,7 +40,6 @@ const DOUBLE_PRESS_MS := 400 # a second press of a group key within this moves t
 const WALL_CELL := 20.0 # metres: wall troops (no band) share a range ring per cell this wide
 const HOVER_PX := 36.0 # how near the pointer must be to a unit for Space to list its type
 const LADDER_PICK_PX := 16.0 # a right click this near a ladder on the screen picks it
-const STRUCTURE_PICK := 8.0 # metres: a right click this near a tower, wall section or the gate (on the wall-top plane) picks it
 const CURSOR_EVERY := 0.1 # seconds between two looks at what the mouse points at (cursor_at)
 const EDGE_TIME := 4.0 # seconds over which a regiment's losses are smoothed to say who wins a melee (_watch_bands)
 const EDGE_RATIO := 1.5 # it wins (or loses) when it loses this many times less (or more) of itself than its foe
@@ -815,19 +814,23 @@ func ladder_at(px: Vector2) -> int:
 	return -1
 
 
-## The standing tower, wall section or gate of another side nearest the wall-top point under screen point `px`, within
-## STRUCTURE_PICK metres; null when none.
+## The standing tower, wall section or gate of another side that is seen under screen point `px`, its front included; null
+## when none.
 func structure_at(px: Vector2) -> SimUnit:
-	var p := camera.ground_point(px, GameData.WALL_HEIGHT)
+	var from := camera.camera.project_ray_origin(px)
+	var dir := camera.camera.project_ray_normal(px)
 	var best: SimUnit = null
-	var best_d := STRUCTURE_PICK
+	var best_d := INF
 	var all: Array[SimUnit] = sim.towers + sim.sections
 	if sim.gate != null:
 		all.append(sim.gate)
 	for t in all:
-		if not t.dead and t.side != human and t.pos.distance_to(p) <= best_d:
+		if t.dead or t.side == human:
+			continue
+		var hit: Variant = view.block_box(sim.block_of(t)).intersects_ray(from, dir)
+		if hit != null and from.distance_to(hit) < best_d:
 			best = t
-			best_d = t.pos.distance_to(p)
+			best_d = from.distance_to(hit)
 	return best
 
 
