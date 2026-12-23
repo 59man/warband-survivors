@@ -136,3 +136,12 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   `game/campaign_scene.gd`) nothing changes the music, the map's music simply plays on; only the end of a battle has a short sound for each
   (`BattleAudio.victory` / `defeat`). Recommendation: one victory and one defeat track, made with `tools/make_music.sh`, starting with the scene; the
   spectrogram checked before they go in, and the owner listens to them.
+- [ ] **32. More pictures for the main menu, like the present street, one for the town of each faction; which one is shown is random at each start of the game.** Looked up: the
+  present picture is a street of the Lantern Holds (`tools/blender/menu.py` writes `assets/ui/menu/street.png`, the hanging signs and `places.json`; about 6 minutes to
+  draw, 6.5 MB), and `game/main_menu.gd` takes the places of signs and fires from `places.json`, so a second picture needs its own places and little code.
+  Recommendation: four pictures of the same kind, the same six choices on signs in the style of each faction: the Lantern Holds the present street;
+  the Hollow Host a dead town of crypts and leaning houses in green corpse-light; the Briarhorn Kin a war camp of hide tents, bone and totems, as
+  they hold no towns; the Sallow Covenant a street of shrines, ash and pyres. The signs hang at about the same places in all four, so
+  that a choice is found at once. The picture is drawn by lot when the game starts and stays until it is closed, also behind the options and the
+  other menu screens (`UiTheme.BACKDROP` is fixed to the street today). Repair the gate first (note 20), look at references for each, show the owner a
+  draft of each before the full drawing, and let the looks follow the town redesign (note 12, question 4).
