@@ -65,3 +65,8 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   shooter's range, win a small fight. Campaign: pick the army, march, take a town, build, hire, end the turn, fight or calculate, a siege.
   Little text (owner's answer in phase 9: long help text annoys him); skippable at any time.
   To ask before the plan: separate lessons or guided first turns of a real campaign; which faction; with a spoken voice or text only.
+- [ ] **22. Let the player switch shooting regiments to melee by hand.** Looked up: a shooter draws his short sword or axe only by himself, when a foe
+  stands too near to be shot at (`BattleSim._close_foe`); there is no order for it. Recommendation: one button beside the orders, shown only
+  while shooters are selected, bow or blade, for each regiment on its own, with a mark on its card (Total War has the same switch). With blades
+  chosen, an attack order closes in and fights; with bows chosen all stays as now. It needs a key of its own: ask the owner which, no key that has a job
+  is moved. The computer side must be able to use it too, and the melee damage of the eleven troops has to be looked at, it was never meant to be chosen.
