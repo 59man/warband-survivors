@@ -105,3 +105,18 @@ Left for the owner: line O above, and P:
 - [x] P. (Built 2026-12-23.) **Larger spells, and flags that do not cover a melee.** Each spell has its own colour and shape, but at play distance they
   are a few small puffs, and a dozen flags hide the men. Recommended: spell effects twice as large, flags of regiments in a melee
   half as large. (B)
+
+## Round 3
+
+2026-12-23, on `main` at `ac39a73`: one tester defends a siege and plays the Beasts and the mages, one plays the Cult's campaign and
+fights its battles himself. Fixed on branch `playtest-3-fixes`:
+
+- [x] The Cult could not be played on a small map: the cap counted rows, not factions. Any three may be present now.
+- [x] A recruit card did not show how many men a click hires ("+20" was written, but hidden).
+- [x] The town's income stood behind the converts and read as converts a turn.
+- [x] The ribbon said 95 % (share of strength) where the question said "win 100%"; both tell the forecast now.
+- [x] The siege hint stayed on a town's plate with no army picked; a look at a foe town took the first tip away.
+- [x] Defending, the pointer on one's own wall or tower lit nothing.
+- [x] The deployment box kept an empty strip where its hint had been.
+- [x] The battle bar called every hero "Captain".
+- [x] Battle fog veiled the men under the camera; it begins behind them now and grows with the distance.

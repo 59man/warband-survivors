@@ -181,7 +181,11 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
 - Priced cards (2026-12-23): `UnitCard.PRICED_SIZE`, the troop's name (`_title`) in place of the bar. Second light on shaded walls: `BattleView._fill`.
 - Help page 1 (2026-12-23): `CampaignHelp._fill_first` builds "Your first turns" from `Tips.TIPS`. Result panel: `apply_result(...).gains`.
 - Opening of a campaign (2026-12-23): `Campaign.open_campaign()`, called by `new_campaign.gd`, writes the first turn report.
-- Lit targets (2026-12-23): `Battle._point` asks `BattleView.light_ladder(k)` and `light_block(rect)` (`BattleSim.block_of(unit)`).
+- Lit targets (2026-12-23): `Battle._point` asks `BattleView.light_ladder(k)` and `light_block(rect)` (`BattleSim.block_of(unit)`);
+  a defender's own wall comes from `BattleSim.wall_block_at(point)`.
+- Seats of a new campaign (2026-12-23): `NewCampaign._seats()` are the rows that get a home; any factions may fill a small map.
+- Recruit cards: `UnitCard.set_hire(n)` writes "+n" in the corner; a card that only had the text set hid it.
+- Battle fog: a look with `fog_span` uses depth fog from `WeatherFx._to_ground()` on, so the camera's height adds none.
 - Turn report (2026-12-23): `ui/turn_report.gd` `TurnReport` lists `Campaign.take_news(f)` ({text, cell, icon} each; written with
   `Campaign._tell`): built, refilled, plundered, burnt, raided, besieged, lost, and foes in sight that were not when the
   faction's last turn ended (`seen` in the faction's block). `MapScreen.open` fills it; a click goes to the cell.
