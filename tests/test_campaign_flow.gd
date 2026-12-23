@@ -255,6 +255,15 @@ func test_loading_the_autosave_shows_the_panel_again() -> void:
 	T.ok(not s.menu_open, "the menu closed")
 
 
+func test_reading_the_news_is_not_an_unsaved_turn() -> void:
+	var c := Campaign.create(1)
+	c.state.factions[0].news = [{ text = "Barracks built.", cell = Campaign.NO_CELL, icon = "banner" }]
+	var s := _scene(c)
+	T.ok(not s._is_dirty(), "the map showed the news, nothing was played")
+	c.state.factions[0].gold += 1
+	T.ok(s._is_dirty(), "a change of the game counts")
+
+
 func test_a_lost_home_city_shows_defeat_and_a_main_menu_button() -> void:
 	var c := Campaign.create(1)
 	c.state.cities[0].owner = 1

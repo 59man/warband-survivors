@@ -4,14 +4,14 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 `docs/decisions.md`. The 2D prototype's history (v1 to v3) is in git before the `phase-0` merge.
 
 ## Handoff (updated after every task; owner says just "continue" in a new session)
-- **NOW (2026-12-23, end of the evening):** branch `small-fixes` in the worktree `menu` (in use, do not delete it). The owner's order: five small tasks, then the
-  town screen (his answers are at the end of `docs/plans/owner-notes-2026-12-23.md`), then notes 16 to 34. Small tasks: (3) cards stay in place when a
-  regiment dies DONE `ec7c05f`; (2) the turn list comes back after a load DONE `2e5166f` (no new save version needed); OPEN: (1) the two step
-  timings on a quiet machine, instruction counts say the siege test costs 7 % more since `playtest-3`; (4) `siege_balance.gd` gate_time, together
-  with note 27; (5) show the owner the list of old worktrees before deleting any. Then one full self-check on the branch and the merge: neither
-  has been done, only `--only` runs of the tests concerned. Animations: reference and audit of all clips in
-  `docs/refs/weapon-animation-reference.md`, nothing fixed yet; WAITS for the owner: the five cheap animation fixes before the town, or after it.
-  Commits on main after `ac66b45` are not pushed; a push needs his OK.
+- **NOW (2026-12-24, just after midnight):** `small-fixes` MERGED to main + `--import`: cards stay in place when a regiment dies, the turn list comes back after a load,
+  and the five animation faults (lance riders, crossbow, limp, horse's face plate, horse's walk; the mounts that were modelled in mid-gallop too), owner task 49. The table and what is
+  left (weapon part) are in `docs/refs/weapon-animation-reference.md`; every clip moving: `tools/anim_page.sh`, `build/animations/index.md`.
+  Self-check on the branch: 1954 passed, 3 failed. One was real (the turn list made a fresh game count as unsaved, so Load asked for nothing): fixed, with a test, the 18
+  test files that use the campaign screen pass, no second full run. Two are the step timings (17.63 ms, limit 16; 19.12 ms, limit 19) while the owner played another game; `sim/` is untouched on the branch.
+  NEXT, small tasks still open: (1) the step timings on a quiet machine, instruction counts say the siege test costs 7 % more since `playtest-3`: count per commit
+  (`perf stat -e instructions:u`) and fix the cause; (4) `siege_balance.gd` gate_time together with note 27; (5) old worktrees: the owner has the summary, delete none before he answers.
+  Then the town screen (his answers are at the end of `docs/plans/owner-notes-2026-12-23.md`), then notes 16 to 34. Commits after `ac66b45` are not pushed; GitHub needs his OK.
 - **WAS (2026-12-23, night):** new main menu (a street of hanging signs), oak buttons on every screen and the pointed panel in rows (owner
   notes 13 and 14) DONE and MERGED to main from `menu-oak` + `--import`; owner task 48, reasons in `docs/decisions.md`. Self-check: 1947
   passed, 2 failed, both step timings (`test_step_cost_siege_2000`, `test_step_cost_at_3000_units`) while the owner played another

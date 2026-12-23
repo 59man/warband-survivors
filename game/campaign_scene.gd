@@ -611,11 +611,20 @@ func _ask(title: String, text: String, yes_text: String, on_yes: Callable) -> vo
 
 
 func _mark_clean() -> void:
-	_clean_hash = JSON.stringify(current.state.to_dict()).hash()
+	_clean_hash = _state_hash()
 
 
 func _is_dirty() -> bool:
-	return JSON.stringify(current.state.to_dict()).hash() != _clean_hash
+	return _state_hash() != _clean_hash
+
+
+## The campaign without what its people were told (Campaign.take_news): reading the turn's news is not a turn played.
+func _state_hash() -> int:
+	var d := current.state.to_dict() # a copy
+	for f: Dictionary in d.factions:
+		for k in ["news", "told", "seen"]:
+			f.erase(k)
+	return JSON.stringify(d).hash()
 
 
 func _auto_resolve() -> void:
