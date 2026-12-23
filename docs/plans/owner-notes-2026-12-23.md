@@ -25,13 +25,13 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
 - [ ] **12. Redesign the town** (asked again; first noted 2026-12-22 in `phase-10-design.md` "4b", and on 2026-12-18 for the
   town screen's graphics in `phase-9-owner-answers.md`). Part 4b dressed the siege towns; the town itself was not redesigned.
   **Ask him the clarification questions first, before any plan** (owner, 2026-12-23).
-- [ ] **13. New buttons and a new main menu:** "now it just bland standard rectangles"; look at Age of Empires II's menu of the early 2000s and
+- [x] **13. New buttons and a new main menu:** "now it just bland standard rectangles"; look at Age of Empires II's menu of the early 2000s and
   at similar games. References: `docs/refs/menus/`. Mockups first, the owner picks one, then the plan.
   Picked 2026-12-23: menu A (street with hanging signs), buttons 2 (oak board). Plan: `docs/plans/menu-and-buttons.md`.
   While it was built (evening): the picture must make sense as a place: through the town gate lies an open road, not more town.
   Then: a sign's iron pole came out of a window and the houses had different heights; make the houses identical, and the road behind
   the gate as wide as the gate. Pictures: `docs/refs/owner/2026-12-23_menu_pole_out_of_window.png`, `2026-12-23_menu_houses_differ.png`.
-- [ ] **14. The panel beside a pointed-at regiment is one long line across the screen:** its items should stand in rows, one under the other. Picture:
+- [x] **14. The panel beside a pointed-at regiment is one long line across the screen:** its items should stand in rows, one under the other. Picture:
   `docs/refs/owner/2026-12-23_pointed_regiment_panel_too_wide.png`.
 - [x] **15. F1, F2 and F3 for the speed in a battle: taken back by the owner** the same evening. They are Hold, Follow me and Charge and stay so; the
   speed keeps P (stop) and T (double).

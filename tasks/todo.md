@@ -4,7 +4,15 @@ Commands, files and rules: `CLAUDE.md`. Design: `docs/design.md`. Roadmap: `docs
 `docs/decisions.md`. The 2D prototype's history (v1 to v3) is in git before the `phase-0` merge.
 
 ## Handoff (updated after every task; owner says just "continue" in a new session)
-- **NOW (2026-12-23, late):** the owner's eleven notes of the day (`docs/plans/owner-notes-2026-12-23.md`) DONE and MERGED to main from
+- **NOW (2026-12-23, night):** new main menu (a street of hanging signs), oak buttons on every screen and the pointed panel in rows (owner
+  notes 13 and 14) DONE and MERGED to main from `menu-oak` + `--import`; owner task 48, reasons in `docs/decisions.md`. Self-check: 1947
+  passed, 2 failed, both step timings (`test_step_cost_siege_2000`, `test_step_cost_at_3000_units`) while the owner played another
+  game; the code before the branch fails them the same way at that moment, and the branch changes nothing in `sim/` or `data/`. Run
+  the two again on a quiet machine. Also fixed: tests wrote over the owner's autosave; the options screen did not fill the window.
+  NEXT: note 12, redesign the town, waits for the owner's answers (four questions: which town first, siege town shape, town screen,
+  factions; pick a on all four; a scene must be logical as a place). F1 to F4 stay Hold, Follow, Charge, Halt. A push to GitHub needs the owner's
+  OK (ask whether the three reference screenshots of other games in `docs/refs/menus/` go along). Merged worktrees `m2`, `p3fix`, `ptfix`, `menu` can go.
+- **WAS (2026-12-23, late):** the owner's eleven notes of the day (`docs/plans/owner-notes-2026-12-23.md`) DONE and MERGED to main from
   `melee-2` + `--import`, owner task 47, numbers in `docs/decisions.md`. Self-check on `melee-2`: 1930 tests passed, 13 failed, one
   test file did not load; all were tests that the new rules outdated (pinned battles, stand-in renderers, the old sound picker), each
   corrected and passing on its own, no second full run; 9 battles and 6 campaigns as before, step timing passes. NOW: note 13, new main menu and buttons, owner picked menu A
