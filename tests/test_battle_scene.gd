@@ -1255,6 +1255,21 @@ func test_selected_band_banner_is_gold_and_has_no_rings() -> void:
 
 
 
+## A picked regiment that breaks stays in the selection without one man who can take an order: the flags, the cards and the
+## selection go on (playtest 2026-12: a script error stopped them all until another group was picked).
+func test_a_selected_band_that_breaks_does_not_stop_the_banners() -> void:
+	var b := start_field(0.1)
+	press(KEY_1)
+	b._slow_tick()
+	b.selection = b.selection.duplicate()
+	b.selected_group = "" # picked by hand or by a saved number, not one of the class groups
+	for id in b.selection:
+		b.sim._rout(b.sim.units[id])
+	b._watched_at = -1.0
+	b._slow_tick()
+	T.near(b._watched_at, b.sim.time, 0.0001, "the tick runs to its end")
+
+
 ## A box that cuts a band selects only part of it: those units keep their rings and the band's banner is not gold.
 func test_part_of_a_band_shows_rings_not_gold() -> void:
 	var b := start_field(0.1)

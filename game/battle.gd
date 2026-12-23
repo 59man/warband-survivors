@@ -1317,7 +1317,7 @@ func _slow_tick() -> void:
 			alive[k] = alive.get(k, 0) + 1
 	var bands := { }
 	for k in picked:
-		if alive[k] > picked[k].size():
+		if alive.get(k, 0) > picked[k].size(): # none left when the whole band has broken
 			rings.append_array(picked[k])
 		else:
 			bands[k] = true
