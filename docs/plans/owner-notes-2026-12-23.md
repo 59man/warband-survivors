@@ -76,3 +76,8 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   regiment also hides the amber one, so a wavering regiment the player has picked shows no warning on its flag. Recommendation: a sign of its
   own shape instead of a colour: a routing regiment's flag turns into a torn white flag that flashes, a wavering one gets a small crack or
   an exclamation mark; the same signs on the regiment cards.
+- [ ] **24. The Centaur Skirmisher's javelins are not properly modelled when they are thrown.** Looked up: in his hand is a spear with a long bone
+  head (`centaur` in `tools/blender/units.py`), in the air flies another thing, a thin plain shaft with a small iron head (`Missiles._shaft_mesh`, the shape
+  arrows and bolts share), and the one in his hand never leaves it: the hand is not empty after the throw. Recommendation: the same bone-tipped
+  javelin in the hand, in the quivers, in the air and stuck in the ground; the hand empty from the moment it is let go until he has drawn the
+  next one from the quiver (the clip `rider_throw` already reaches back for it). Goes well with notes 18 and 19.
