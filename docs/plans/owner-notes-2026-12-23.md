@@ -41,3 +41,6 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
 - [ ] **16. Is the "Split by type" button in a battle still needed?** Looked up: it (and F11) only acts on a control group saved with Ctrl + number that
   holds several troop types, and puts each type into its own number. Since every regiment has its own card it is hardly needed.
   Recommendation: remove the button, the key and the help line.
+- [ ] **17. A click on the hero's portrait in a battle does not move the camera to him.** Looked up: the portrait on the Captain card (`ui/hero_card.gd`)
+  takes no clicks at all; a double click on a regiment's card or its men does move the camera. Recommendation: one click selects him, a
+  double click brings the camera, the same as for a regiment.
