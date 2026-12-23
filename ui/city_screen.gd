@@ -544,11 +544,11 @@ func _build() -> void:
 	_bar_bone_icon = Ink.Symbol.new("bone", UiTheme.TEXT, 26.0)
 	bar.add_child(_bar_bone_icon)
 	_bar_bones = UiTheme.label(bar, "", 22, UiTheme.TEXT) # a bones faction's store (phase 8 Part 2); hidden for the others
+	_bar_upkeep = UiTheme.label(bar, "", UiTheme.FONT, UiTheme.DIM) # after gold or bones, whose figure it is, never after converts
+	_bar_upkeep.mouse_filter = Control.MOUSE_FILTER_STOP # a Label ignores the pointer, and then shows no tooltip
 	_bar_converts_icon = Ink.Symbol.new("convert", UiTheme.TEXT, 26.0)
 	bar.add_child(_bar_converts_icon)
 	_bar_converts = UiTheme.label(bar, "", 22, UiTheme.TEXT)
-	_bar_upkeep = UiTheme.label(bar, "", UiTheme.FONT, UiTheme.DIM)
-	_bar_upkeep.mouse_filter = Control.MOUSE_FILTER_STOP # a Label ignores the pointer, and then shows no tooltip
 	var help := UiTheme.button(bar, "Help", Vector2(96, 40))
 	help.name = "Help"
 	help.focus_mode = Control.FOCUS_NONE # the plan keeps the focus; H opens it too

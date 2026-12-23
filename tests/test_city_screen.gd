@@ -831,6 +831,7 @@ func test_upkeep_is_explained_in_tooltips() -> void:
 	T.ok("troops %d / support %d" % [roundi(c.feed(0)), c.support(0)] in tip, "the bar: " + tip)
 	T.ok("x%d" % CampaignData.OVER_SUPPORT_UPKEEP in tip, "x3 above the support: " + tip)
 	T.eq(s._bar_upkeep.mouse_filter, Control.MOUSE_FILTER_STOP, "the label takes the pointer")
+	T.ok(s._bar_upkeep.get_index() < s._bar_converts_icon.get_index(), "the income stands by the gold, not by the converts")
 	s.open_panel()
 	var card := s.recruit_card("recruit")
 	T.ok("upkeep %.1f" % GameData.UNITS.recruit.upkeep in card.tooltip_text, "the card: " + card.tooltip_text)

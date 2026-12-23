@@ -180,6 +180,11 @@ func test_the_first_turns_tips_follow_the_player() -> void:
 		var tip := m.get_node_or_null("Tip")
 		return tip.get_meta(&"key") if tip != null else ""
 	T.eq(key.call(), "select_army", "first: pick the army")
+	for i in c.state.cities.size():
+		if c.state.cities[i].owner != 0:
+			m._focus_cell = c.state.cities[i].cell
+			m._update_panels()
+	T.eq(key.call(), "select_army", "a look at another town does not take the first step away")
 	m.select_army(c.state.armies[0].id)
 	T.eq(key.call(), "march", "picked: march")
 	m.ask("A question?", "", "Yes", "No", func() -> void: pass)

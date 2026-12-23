@@ -561,8 +561,8 @@ func _update_panels() -> void:
 	_hero_card.visible = false
 	_army_panel.visible = true
 	var besieges := selected >= 0 and c.besieged_city(selected) >= 0 # an army beside a ruin it burnt has nothing to besiege
-	if city >= 0 and (selected < 0 or besieges) and c.known_city(c.state.current, city).get("owner", c.state.current) != c.state.current:
-		Tips.show(self, "siege", TIP_AT) # the town as seen: a never-seen town tells nothing
+	if Settings.seen_tips.has("march") and city >= 0 and (selected < 0 or besieges) and c.known_city(c.state.current, city).get("owner", c.state.current) != c.state.current:
+		Tips.show(self, "siege", TIP_AT) # the town as seen: a never-seen town tells nothing; after the first steps, not over them
 	if selected >= 0:
 		var a: Dictionary = c.state.armies[c.army_index(selected)]
 		if not (a.get("champion", { }) as Dictionary).is_empty():
