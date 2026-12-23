@@ -127,6 +127,7 @@ func _ready() -> void:
 	_layer.add_child(map)
 	map.end_turn_pressed.connect(_end_turn)
 	map.city_opened.connect(show_city)
+	map.city_opened.connect(func(_city: int) -> void: Tips.done(map, "town"))
 	map.camp_opened.connect(show_camp)
 	map.army_moved.connect(_after_move)
 	map.menu_pressed.connect(open_menu)
@@ -373,6 +374,7 @@ func _battle_info() -> Dictionary:
 
 
 func _show_battle_panel() -> void:
+	Tips.clear(map)
 	var info := _battle_info()
 	_show_flow("battle", info.kind, "", "Fight", "Auto-resolve")
 	_flow_sides.visible = true

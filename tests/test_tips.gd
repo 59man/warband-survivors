@@ -164,3 +164,27 @@ func test_unknown_key_and_viewport_clamp_and_deploy_anchor() -> void:
 		var start: Rect2 = b.hud._deploy.get_global_rect()
 		T.ok(start.size != Vector2.ZERO and not Rect2(tip2.position, tip2.size).intersects(start), "above the laid out deployment panel, not over its hint line")
 		T.ok(absf(tip2.position.y + tip2.size.y + 8.0 - start.position.y) < 2.0, "right on top of it (%s, %s)" % [tip2.position, start])
+
+
+## The first turn's tips name the next step: doing a step ends its tip and brings the next; a question clears the box.
+func test_the_first_turns_tips_follow_the_player() -> void:
+	Settings.tips = true
+	Settings.seen_tips = []
+	var c := Campaign.create(1)
+	var m := MapScreen.new()
+	vp.add_child(m)
+	m.size = Vector2(1280, 800)
+	m.open(c)
+	await tree.process_frame
+	var key := func() -> String:
+		var tip := m.get_node_or_null("Tip")
+		return tip.get_meta(&"key") if tip != null else ""
+	T.eq(key.call(), "select_army", "first: pick the army")
+	m.select_army(c.state.armies[0].id)
+	T.eq(key.call(), "march", "picked: march")
+	m.ask("A question?", "", "Yes", "No", func() -> void: pass)
+	T.eq(key.call(), "", "no tip over a question")
+	T.ok(not Settings.seen_tips.has("march"), "and it is not lost")
+	Tips.done(m, "march")
+	m.refresh()
+	T.eq(key.call(), "town", "marched: the town")

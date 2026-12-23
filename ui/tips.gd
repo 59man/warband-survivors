@@ -7,28 +7,20 @@ extends RefCounted
 
 const TIPS := {
 	"select_army": {
-		title = "Select an army",
-		lines = ["Left click one of your armies to pick it. Its card shows at the bottom."],
+		title = "Your army",
+		lines = ["Left click your army, or its name on the left, to pick it."],
 	},
 	"march": {
 		title = "March",
-		lines = ["Right click ground to march the selected army there. Red means it cannot reach it this turn."],
-	},
-	"attack": {
-		title = "Attack",
-		lines = ["Right click a foe army you can see to attack it."],
+		lines = ["Right click the land to march there, a town to take it, a foe to attack."],
 	},
 	"town": {
-		title = "Town",
-		lines = ["Left click a town to see it in the bottom panel. Double click to open it."],
+		title = "Your town",
+		lines = ["Double click your town to build in it and to hire troops."],
 	},
 	"end_turn": {
 		title = "End turn",
-		lines = ["End your turn and pass to the next faction. The map plays every army's march."],
-	},
-	"army_panel": {
-		title = "Army panel",
-		lines = ["The bottom centre panel shows the selected army: its regiments, its men and its upkeep."],
+		lines = ["Nothing left to do? End turn, bottom right. Then the other factions move."],
 	},
 	"battle_camera": {
 		title = "Camera",
@@ -64,11 +56,12 @@ static func show(parent: Node, key: String, near: Rect2) -> void:
 		return
 	var data: Dictionary = TIPS[key]
 	var old := parent.get_node_or_null("Tip")
-	if old != null: # out of the tree now, so the new box can take the name "Tip"
-		parent.remove_child(old)
-		old.queue_free()
+	if old != null and old.get_meta(&"key") == key:
+		return
+	clear(parent) # out of the tree now, so the new box can take the name "Tip"
 	var panel := _make_panel(key, data)
 	panel.name = "Tip"
+	panel.set_meta(&"key", key)
 	parent.add_child(panel)
 	var size := panel.get_combined_minimum_size()
 	# the viewport's own size, not the window's: they differ under ui_scale, a SubViewport and a non-native resolution
@@ -112,6 +105,25 @@ static func _make_panel(key: String, data: Dictionary) -> PanelContainer:
 	no_more.name = "NoMoreTips"
 	no_more.pressed.connect(func() -> void: _dismiss(key, false, panel))
 	return panel
+
+
+## The player did what tip `key` tells: it is seen, and its box goes.
+static func done(parent: Node, key: String) -> void:
+	if not Settings.seen_tips.has(key):
+		Settings.seen_tips.append(key)
+		Settings.save_settings()
+	var tip := parent.get_node_or_null("Tip")
+	if tip != null and tip.get_meta(&"key") == key:
+		clear(parent)
+
+
+## Takes the box away without counting the tip as seen (a question or a panel opens).
+static func clear(parent: Node) -> void:
+	var tip := parent.get_node_or_null("Tip")
+	if tip != null:
+		parent.remove_child(tip)
+		tip.queue_free()
+
 
 
 ## `keep_it`: the key goes to seen_tips (Got it). Otherwise Settings.tips is switched off (No more tips). Both save.

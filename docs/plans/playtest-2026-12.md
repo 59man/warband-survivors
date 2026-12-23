@@ -14,7 +14,7 @@ Most harmful first.
 - [x] 2. The deploy tip covers the Start box's text (C, B, N)
 - [x] 3. Marching infantry seem to lie on the ground (B). Not the animation: the camera looked down 55 degrees through a wide
   lens even close up. It now comes down to 30 degrees and narrows as one zooms in; the far view is unchanged
-- [ ] 4. Tips open over a question and hide its buttons, and come after the step they explain (C, N)
+- [x] 4. Tips open over a question and hide its buttons, and come after the step they explain (C, N)
 - [x] 5. The movement range on the campaign map sinks into the ground: saw-tooth triangles (C)
 - [x] 6. The selected army on the map is a white glowing blob; its number is wider than its plate (C, N)
 - [ ] 7. Gold vanishes: refilling regiments costs gold, no word says so, and the bar shows +90 without the upkeep (C, N)

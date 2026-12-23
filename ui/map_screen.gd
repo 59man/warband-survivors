@@ -37,6 +37,7 @@ const CURSOR_MS := 50 # at most one look at the pointer per this many ms of mous
 const HOVER_WAIT := 0.1 # s the mouse must be still before the march is planned and shown
 const NO_CELL := Vector2i(-1, -1)
 const CAMERA_PITCH := 60.0 # degrees: steeper than the battle camera, to read the land from above
+const TIP_AT := Rect2(214, 54, 0, 0) # the first-time tips: under the top bar, right of the ribbon, off the panels and questions
 const CAMERA_MIN := 60.0 # metres
 const CAMERA_START := 200.0 # metres: an army's sight round it fills the view; the wheel zooms out to the whole map
 const ROUND := 100 # other factions' armies are shown rounded to this
@@ -266,7 +267,6 @@ func select_army(id: int) -> void:
 	selected = id
 	_clear_plan()
 	refresh()
-	Tips.show(self, "select_army", _tips_near())
 
 
 ## Puts the camera (and the panel) on a land cell, so a test can click it.
@@ -546,7 +546,7 @@ func _update_panels() -> void:
 	_hero_card.visible = false
 	_army_panel.visible = true
 	if city >= 0 and c.known_city(c.state.current, city).get("owner", c.state.current) != c.state.current:
-		Tips.show(self, "siege", _tips_near()) # the town as seen: a never-seen town tells nothing
+		Tips.show(self, "siege", TIP_AT) # the town as seen: a never-seen town tells nothing
 	if selected >= 0:
 		var a: Dictionary = c.state.armies[c.army_index(selected)]
 		if not (a.get("champion", { }) as Dictionary).is_empty():
@@ -554,7 +554,8 @@ func _update_panels() -> void:
 			_hero_card.visible = true
 			_hero_panel.show_army(c, selected)
 		_army_panel.show_army(c, selected, city)
-		Tips.show(self, "army_panel", _tips_near())
+		Tips.done(self, "select_army")
+		_next_tip()
 	elif city >= 0:
 		_army_panel.show_town(c, city, viewer())
 	else:
@@ -573,9 +574,12 @@ func _panel_city() -> int:
 	return city if city >= 0 else c.state.city_at_cell(_focus_cell)
 
 
-## Where a tip about the bottom panels is shown: beside the army panel, centred on the screen before the panel exists.
-func _tips_near() -> Rect2:
-	return Rect2(_army_panel.position, _army_panel.size) if _army_panel != null else Rect2()
+## The first turn's tips, one at a time and always the next thing to do: pick the army, march, build, end the turn.
+func _next_tip() -> void:
+	for k: String in ["select_army", "march", "town", "end_turn"]:
+		if not Settings.seen_tips.has(k):
+			Tips.show(self, k, TIP_AT)
+			return
 
 
 ## The right-edge event buttons: marching foes (`attack_marks`), a pending skill pick and a finished building.
@@ -956,7 +960,7 @@ func _build_bottom_panels() -> void:
 		_end_turn.add_theme_stylebox_override(state, round_box)
 	_end_turn.add_theme_font_size_override("font_size", 18)
 	_end_turn.pressed.connect(_ask_end_turn)
-	Tips.show(self, "end_turn", Rect2(_end_turn.position, _end_turn.size))
+	_next_tip()
 	_build_hero_overlay()
 
 
@@ -1370,8 +1374,6 @@ func _click_map(local: Vector2, double: bool) -> void:
 	_focus_cell = cell
 	var own := _own_army_at_cell(cell)
 	var city := c.state.city_at_cell(cell)
-	if city >= 0 and c.state.cities[city].owner == c.state.current:
-		Tips.show(self, "town", _tips_near())
 	if double and city >= 0 and c.state.cities[city].owner == c.state.current:
 		city_opened.emit(city)
 		return
@@ -1532,7 +1534,6 @@ func _order_move(cell: Vector2i) -> void:
 	if p.reason != "":
 		say(p.reason)
 		return
-	Tips.show(self, "march", _tips_near()) # only a march that is valid
 	var id := selected
 	if cell == a.cell:
 		_do_move(id, cell)
@@ -1541,6 +1542,7 @@ func _order_move(cell: Vector2i) -> void:
 
 
 func _do_move(id: int, cell: Vector2i) -> void:
+	Tips.done(self, "march")
 	c.move_army(id, cell)
 	_clear_plan()
 	refresh()
@@ -1556,7 +1558,6 @@ func _order_attack(foe: int) -> void:
 	if blocked != "":
 		say(blocked)
 		return
-	Tips.show(self, "attack", _tips_near())
 	var id := selected
 	_leave_siege_then(func() -> void: _do_attack(id, foe))
 
@@ -1942,11 +1943,13 @@ func _open_city_here() -> void:
 
 
 func _ask_end_turn() -> void:
+	Tips.done(self, "end_turn")
 	ask("End turn?", "", "Yes", "No", end_turn_pressed.emit)
 
 
 ## The confirm dialog (ConfirmDialog): `on_yes` runs on yes; `safe` starts the focus on no.
 func ask(title: String, text: String, yes: String, no: String, on_yes: Callable, safe := false) -> void:
+	Tips.clear(self) # never over a question
 	_confirm.open(title, text, yes, no, on_yes, safe)
 
 
