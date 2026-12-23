@@ -151,3 +151,10 @@ Not built (small, taste): cards move when a regiment dies and two rows become on
 reached by a tester: a quick battle against a town, and the Rock Thrower. Three computer-played sieges tried the thrower instead (200
 Beasts and 2 ladders against 130 Humans, 2 towers): two throwers break both towers in each run; 188 and 179 Beasts are left, 177
 without throwers. No wall section fell before the gate did.
+
+Played last by the main session (quick battle, Beasts with two Rock Throwers against a town of the Dead):
+- [x] An engine could hardly be aimed: 236 of 311 points on the front of a wall in view picked nothing, and the right click then
+  sent the engine walking to the wall. `Battle.structure_at` takes what is seen under the pointer (`BattleView.block_box`, the box
+  that lights up); 0 of 311 miss.
+- [x] The same for a defender: 116 of 275 points on the inner side of his own wall in view meant the ground, so men sent up stayed
+  below. `Battle._point_at` takes the wall that is seen.

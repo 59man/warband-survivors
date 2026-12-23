@@ -41,6 +41,8 @@ A third round (2026-12-23) defended a siege and played the Beasts and the Cult. 
 red marks show ladders and gate under attack when you defend; the battle fog no longer hides your own men; a foe beside your
 town is told every turn; buildings name the troops they give; and the Cult's own buildings stand in a fought town (they were invisible);
 a mage's card says what its spell does and has done; a regiment's card names the spells on it; a giant's card shows his health.
+Two faults of the mouse at a wall are gone: a catapult or Rock Thrower can be aimed at the front of a wall, tower or gate (it used to
+walk there instead), and a click on the side of your own wall sends men up it.
 
 Two are yours to decide:
 - **F, more men on a ladder.** I measured it: with three or four men on a ladder the defender loses every siege (0 of 4 instead of

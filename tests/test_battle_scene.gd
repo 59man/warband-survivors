@@ -1695,3 +1695,42 @@ func test_a_mages_card_tells_what_its_spell_did() -> void:
 	for k: String in GameData.UNITS:
 		if GameData.UNITS[k].has("spell"):
 			T.ok(UnitStats.spell_done(k, [2, 3.0]).ends_with(" so far"), k)
+
+
+## Playtest round 3 (2026-12): three quarters of the front of a wall picked nothing, so an engine sent at it walked there.
+func test_the_front_of_a_wall_can_be_aimed_at() -> void:
+	var b := start("siege")
+	b.camera.focus = b.sim.gate_rect.get_center() + Vector2(-18, 0)
+	await tree.process_frame
+	var cam := b.camera.camera
+	var all: Array[SimUnit] = b.sim.towers + b.sim.sections
+	all.append(b.sim.gate)
+	var seen := 0
+	for t in all:
+		var r := b.sim.block_of(t)
+		for h: float in [0.7, 2.6, 5.0]:
+			var px := cam.unproject_position(Vector3(r.position.x, h, r.get_center().y))
+			if vp.get_visible_rect().has_point(px):
+				seen += 1
+				T.eq(b.structure_at(px), t, "%s at %s, %.1f m up" % [t.key, t.pos, h])
+	T.ok(seen >= 9, "%d points in view" % seen)
+	T.eq(b.structure_at(cam.unproject_position(Vector3(b.sim.gate_rect.position.x - 4.0, 0.0, b.sim.gate_rect.get_center().y))), null, "the ground before the gate is ground")
+
+
+## The same for a defender: the side of his own wall, seen from the town, was the ground behind it.
+func test_the_side_of_ones_own_wall_is_the_wall() -> void:
+	var b := start("defence")
+	b.camera.focus = b.sim.gate_rect.get_center() + Vector2(18, 0)
+	await tree.process_frame
+	var cam := b.camera.camera
+	var seen := 0
+	for t: SimUnit in b.sim.towers + b.sim.sections:
+		var r := b.sim.block_of(t)
+		for h: float in [0.7, 2.6, 5.0]:
+			var px := cam.unproject_position(Vector3(r.end.x, h, r.get_center().y))
+			if vp.get_visible_rect().has_point(px):
+				seen += 1
+				T.ok(b.sim._on_wall_block(b._point_at(px)), "%s at %s, %.1f m up" % [t.key, t.pos, h])
+	T.ok(seen >= 9, "%d points in view" % seen)
+	var yard := Vector2(b.sim.gate_rect.end.x + 6.0, b.sim.gate_rect.get_center().y)
+	T.ok(b._point_at(cam.unproject_position(Vector3(yard.x, 0.0, yard.y))).distance_to(yard) < 0.1, "the yard behind it is ground")

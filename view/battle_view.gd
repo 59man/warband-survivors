@@ -173,11 +173,16 @@ func light_block(r: Rect2) -> void:
 		_lit.name = "Lit"
 		_lit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_lit)
-	var high := ground_height_at(r.get_center())
-	high = maxf(high, GameData.WALL_HEIGHT) + 1.6 # over the battlements
-	_lit.position = Vector3(r.get_center().x, high / 2.0, r.get_center().y)
-	_lit.scale = Vector3(r.size.x + 0.6, high, r.size.y + 0.6)
+	var box := block_box(r)
+	_lit.position = box.get_center()
+	_lit.scale = box.size
 	_lit.show()
+
+
+## The box round the block `r` of a gate, tower or wall section, over its battlements: what lights up and what a click hits.
+func block_box(r: Rect2) -> AABB:
+	var high := maxf(ground_height_at(r.get_center()), GameData.WALL_HEIGHT) + 1.6
+	return AABB(Vector3(r.position.x, 0.0, r.position.y), Vector3(r.size.x, high, r.size.y)).grow(0.3)
 
 
 func _lit_material() -> StandardMaterial3D:
