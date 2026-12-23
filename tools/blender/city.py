@@ -844,6 +844,32 @@ for _style in POSTS:  # the other buildings: a post at each corner of the footpr
             DECOR[(_style, _key)] = _building_posts(_key)
 
 
+def graveyard(m):
+    """12 x 8 x 3.6, the Dead's only (OWN): a barrow with a black doorway and bone spikes at the back (+x), three rows of
+    graves, some leaning, and a broken fence of posts round them."""
+    m.box((0, 0, 0.0), (12.0, 8.0, 0.16), "mud")
+    m.prism_x([(-3.5, 0.0), (3.5, 0.0), (0.0, 2.9)], 0.9, 5.9, "thatch")
+    for x in (1.6, 3.4, 5.2):
+        cone(m, (x, 0, 2.6), 0.2, 1.0, "bone", n=4)
+    m.box((0.8, 0, 1.0), (0.7, 2.6, 2.0), "stone_light")  # the doorway
+    m.box((0.45, 0, 0.85), (0.1, 1.4, 1.5), "dark")
+    skull(m, (0.5, 0, 2.25), 0.6)
+    for i, x in enumerate((-5.0, -3.3, -1.6)):
+        for j, y in enumerate((-2.9, -1.0, 1.0, 2.9)):
+            lean = ((i * 3 + j * 5) % 5 - 2) * 5
+            m.box((x + 0.6, y, 0.15), (1.0, 0.8, 0.22), "thatch")  # the mound
+            m.box((x, y, 0.55), (0.22, 0.8, 1.0), "stone_light", rot=(0, lean, 0), pivot=(x, y, 0))
+            m.box((x, y, 1.15), (0.22, 0.8, 0.25), "stone_light", taper=0.5, rot=(0, lean, 0), pivot=(x, y, 0))
+    for x in (-5.8, -4.0, -2.2, -0.4):  # the fence, a rail missing
+        for s in (-1, 1):
+            m.box((x, s * 3.85, 0.6), (0.16, 0.16, 1.2), "timber_light")
+    m.box((-4.0, -3.85, 0.9), (3.6, 0.1, 0.12), "timber")
+    m.box((-2.2, 3.85, 0.9), (3.6, 0.1, 0.12), "timber")
+
+
+OWN = {"dead": {"graveyard": graveyard}}  # pieces only one style has
+
+
 def styled_fn(key, style):
     base = REPLACE.get((style, key), BASE[key])
     extra = DECOR.get((style, key))
@@ -870,6 +896,7 @@ def set_style(style):
         globals()[fn.__name__] = styled_fn(key, style)
     PIECES.clear()
     PIECES.update({key: styled_fn(key, style) for key in BASE})
+    PIECES.update(OWN.get(style, {}))
 
 
 # ================================================================ export
@@ -934,7 +961,7 @@ def main():
         tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
         d = ob.dimensions
         print("PIECE %-12s tris=%4d size=%.1f x %.1f x %.1f m" % (key, tris, d.x, d.y, d.z))
-        if args.style != "humans":  # the sim never changes for a kit: the Humans' size, within 5 %
+        if key in BASE and args.style != "humans":  # the sim never changes for a kit: the Humans' size, within 5 %
             lo, hi = human_bounds(key)
             for ax, want in zip("xyz", (hi[i] - lo[i] for i in range(3))):
                 got = d["xyz".index(ax)]

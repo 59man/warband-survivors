@@ -515,6 +515,7 @@ static var FACTION_BUILDINGS := {
 	"cult": {
 		"pyre_yard": {
 			name = "Pyre Yard",
+			piece = "barracks", # the kit model that stands for it in a fought town (default: its own key)
 			promotes = true,
 			levels = [
 				{ cost = 150, turns = 2, effect = "Hires {troops}" },
@@ -524,12 +525,14 @@ static var FACTION_BUILDINGS := {
 		},
 		"penitent_hall": {
 			name = "Penitent Hall",
+			piece = "range",
 			levels = [
 				{ cost = 150, turns = 2, effect = "Hires {troops}" },
 			],
 		},
 		"temple": {
 			name = "Temple",
+			piece = "sanctum",
 			levels = [
 				{ cost = 250, turns = 3, effect = "Hires {troops}" },
 				{ cost = 450, turns = 4, effect = "Hires {troops}" },
@@ -537,6 +540,7 @@ static var FACTION_BUILDINGS := {
 		},
 		"martyr_works": {
 			name = "Martyr Works",
+			piece = "workshop",
 			levels = [
 				{ cost = 200, turns = 3, effect = "Hires {troops}" },
 			],

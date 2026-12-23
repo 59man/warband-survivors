@@ -235,7 +235,7 @@ func add_city(
 			_block(b.rect, c, "house")
 	for key: String in standing:
 		if standing[key] >= 0 and standing[key] < layout.places.size():
-			_block(layout.places[standing[key]], c, key)
+			_block(layout.places[standing[key]], c, CampaignData.building(faction_kind, key).get("piece", key))
 	_block(layout.keep.rect, c, "keep")
 	keep = { pos = c + layout.keep.zone, r = layout.keep.r }
 	_city_rect = Rect2()

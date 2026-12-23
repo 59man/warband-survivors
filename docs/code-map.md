@@ -185,6 +185,8 @@ What each file and system does. Moved from `CLAUDE.md` on 2026-12-22; the rules 
   a defender's own wall comes from `BattleSim.wall_block_at(point)`.
 - Attack marks (2026-12-23): `Battle._alarms()` ({icon, pos}: `BattleSim.ladders_climbed()`, the gate for `ALARM_TIME` after a `gate_hit`),
   drawn by `BattleView.set_alarms`; only for a person who defends a shut town.
+- A building in a fought town (2026-12-23): `BattleSetup.add_city` puts the block's `piece` (a `FACTION_BUILDINGS` field, default the
+  building's key) on its place; `CityView._on_places` stretches those models to the plot. A new building needs a model or a `piece`.
 - What a building gives (2026-12-23): `CampaignData.effect_text` fills the level's `effect` line; `{troops}` is every troop of the
   faction whose `recruit` block names that building and level, and a level that also promotes has "; hires ..." added.
 - Marks of wall shooters (2026-12-23): `BattleSim.attack` leaves shooters posted on their own wall there and files the foe band in

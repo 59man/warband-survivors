@@ -139,3 +139,5 @@ fights its battles himself. Fixed on branch `playtest-3-fixes`:
   a village without a wall.
 - [x] A foe camped beside a town was told once, when it came into sight. The turn list says it every turn it stands there, and the
   town's row on the left says "a foe stands by" or "under siege" in the warning colour (`Campaign.foe_near`).
+- [x] In a fought town the Cult's own buildings and the Dead's graveyard were missing: a bare plot nobody could walk on. The Cult's use
+  the models of their role (`piece` in `FACTION_BUILDINGS`), the graveyard has its own (`tools/blender/city.py --style dead`).
