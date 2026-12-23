@@ -95,3 +95,9 @@ One round, one branch: `melee-2`, merged to main 2026-12-23 (numbers in `docs/de
   and a slab. Recommendation: one bridge for each crossing of a road, drawn from bank to bank along the road, its ends on the ground of both banks, a stone or
   timber bridge with an arch or piers; the road and the march line run over the deck, not through it. The cells one may cross can stay as
   they are, so saves still load. Look at pictures of real medieval bridges first.
+- [ ] **27. Make siege engines stronger against walls and gates** ("make sieges stronger against the walls and gates"). Looked up, one engine against a level 1 town:
+  a Ram breaks the gate in about 195 s with the march, a Mangonel a tower in about 120 s and a wall section in about 215 s; two Mangonels against a level 2
+  wall with four towers open the first breach only after 631 s, of the 900 s a siege lasts (`docs/decisions.md`). Recommendation: about twice the damage
+  (gate about 90 to 100 s, section about 110 s, first breach of the hard case near 5 minutes), numbers only in `data/`, then measure
+  with `tests/siege_balance.gd` and fit the calculated sieges again. The defender must still win a fair share: `walls_hold` stays at 3 of 5 or
+  more. To ask: only the engines, or soldiers hitting a gate too (without engines the gate does not fall at 1.5 to 1, small task 4)?
