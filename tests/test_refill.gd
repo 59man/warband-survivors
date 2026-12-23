@@ -106,3 +106,15 @@ func test_merge_needs_same_key_and_place() -> void:
 	T.eq([p.men, q.men], [50, 30], "nothing changed")
 	T.eq(d.state.armies[0].regiments.size(), 1, "the first army keeps its one")
 	T.eq(d.state.armies[1].regiments.size(), 1, "the second keeps its one")
+
+## Playtest round 2 (2026-12): refilling took the whole income turn after turn; a town can hold it back.
+func test_a_town_can_stop_its_refill() -> void:
+	var c := _camp()
+	var reg := _garrison(c, 0, "recruit", 30)
+	var gold: int = c.state.factions[0].gold
+	c.state.cities[0].no_refill = true
+	c.refill(0)
+	T.eq([reg.men, c.state.factions[0].gold], [30, gold], "no man, no gold")
+	c.state.cities[0].no_refill = false
+	c.refill(0)
+	T.eq(reg.men, 45, "and on again")

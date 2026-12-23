@@ -384,13 +384,14 @@ func season_text() -> String:
 	return "%s %d/%d" % [c.season().capitalize(), (c.state.turn - 1) % CampaignData.TURNS_PER_SEASON + 1, CampaignData.TURNS_PER_SEASON]
 
 
-## The weather on `cell` as one line: "Rain now (march x1.1), Storm next turn". An effect shows only where it is not 1.
+## The weather on `cell` as one line: "Rain now (marching costs 10 % more), Storm next turn". An effect shows only where it is not 1.
 func weather_text(cell: Vector2i) -> String:
 	var now := GameData.weather(c.weather_at(cell))
 	var next := GameData.weather(c.forecast_at(cell))
 	var fx: Array[String] = []
 	if not is_equal_approx(float(now.map_cost_mult), 1.0):
-		fx.append("march x%s" % str(snappedf(now.map_cost_mult, 0.01)))
+		var by := roundi((float(now.map_cost_mult) - 1.0) * 100.0)
+		fx.append("marching costs %d %% %s" % [absi(by), "more" if by > 0 else "less"])
 	if int(now.sight) != 0:
 		fx.append("sight %d" % int(now.sight))
 	return "%s now%s, %s next turn" % [now.name, " (%s)" % ", ".join(fx) if not fx.is_empty() else "", next.name]
@@ -650,7 +651,7 @@ func _ribbon_battle(o: Dictionary) -> void:
 	focus_on_cell(o.cell)
 	ask(
 		"%s?" % c.option_name(o),
-		"%d men against %d, %d%% of the strength is yours." % [o.men[0], o.men[1], RealmRibbon.share(o.odds)],
+		"%d men against about %d, %d%% of the strength is yours." % [o.men[0], ArmyPanel.rough(o.men[1]), RealmRibbon.share(o.odds)],
 		"Attack",
 		"Wait",
 		func() -> void:

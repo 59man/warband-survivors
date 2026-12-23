@@ -109,6 +109,7 @@ var _merge := { } # regiment id to the small Merge plate under its card (shown w
 var _gar_strip: HFlowContainer
 var _army_strip: HFlowContainer
 var _army_head: Label
+var _refill: Button # "Refill: on" / "off", the town's `no_refill`
 var _raise: Button # the "Raise an army" plate beside the army heading
 var _hire: Control # the hire panel: 2-3 hero cards to choose from when raising an army (phase D Part 2 Task 7)
 var _hire_row: HFlowContainer
@@ -1199,9 +1200,15 @@ func _build_panel_body() -> void:
 	_place = UiTheme.button(head, "Place converts", Vector2(0, 40))
 	_place.name = "PlaceConverts"
 	_place.pressed.connect(_place_pressed)
+	_refill = UiTheme.button(head, "", Vector2(0, 40))
+	_refill.pressed.connect(
+		func() -> void:
+			c.state.cities[city].no_refill = not c.state.cities[city].get("no_refill", false)
+			_update_panel()
+	)
 	UiTheme.label(
 		_panel_box,
-		"Recruit (a regiment at a time)",
+		"Recruit (a regiment, or as many of it as your gold pays for)",
 		UiTheme.FONT,
 		UiTheme.INK_DIM,
 	)
@@ -1354,6 +1361,14 @@ func _update_panel() -> void:
 	var ct: Dictionary = c.state.cities[city]
 	_panel_gold.text = "Gold %d" % _gold()
 	_update_place()
+	var stopped: bool = ct.get("no_refill", false)
+	_refill.text = "Refill: off" if stopped else "Refill: on"
+	_refill.tooltip_text = (
+		"Regiments here stay as they are and cost only their upkeep. Click to fill them up again."
+		if stopped
+		else "Regiments here below full gain up to %d %% of their size a turn, for the hire price a man. Click to keep the gold."
+		% roundi(CampaignData.REFILL_SHARE * 100.0)
+	)
 	var army := _army_here()
 	for key: String in _recruit:
 		var card: UnitCard = _recruit[key]

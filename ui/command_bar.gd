@@ -189,6 +189,7 @@ func _init() -> void:
 		]
 		if o.size() > 4 and o[4] != "":
 			p.tooltip_text += "\n" + o[4]
+		p.set_meta(&"tip", p.tooltip_text)
 		p.pressed.connect(order_pressed.emit.bind(o[0]))
 		_plate_row.add_child(p)
 		_plates[o[0]] = p
@@ -397,6 +398,8 @@ func set_orders(
 			on = shapes
 		if p.disabled == on:
 			p.disabled = not on
+			if String(a).begins_with("shape_"):
+				p.tooltip_text = String(p.get_meta(&"tip")) + ("" if on else "\nOnly for a regiment that holds its place: Hold first")
 			p.queue_redraw()
 	_set_ability(_plates[&"ability"], &"ability", ability, cry)
 	_set_ability(_plates[&"ability_2"], &"ability_2", ability2, cry2)

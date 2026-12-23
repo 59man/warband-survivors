@@ -966,7 +966,8 @@ func _own_troop(faction: int, key: String) -> bool:
 
 ## Each regiment of `faction` below full that stands in one of its cities where its key is hired gains
 ## ceil(full x REFILL_SHARE) men, capped at full, at the hire price per man while gold lasts (a bones faction also pays
-## bones a man and stays under its binding cap); none in a besieged city.
+## bones a man and stays under its binding cap); none in a besieged city or one with `no_refill` (the owner's switch on the
+## hiring panel).
 ## Regiment id order.
 func refill(faction: int) -> void:
 	var homes: Array = []
@@ -989,7 +990,7 @@ func refill(faction: int) -> void:
 	for home: Dictionary in homes:
 		var reg: Dictionary = home.reg
 		var full := Regiments.size_of(reg.key)
-		if reg.men >= full or not state.cities[home.city].siege.is_empty() or _hires(home.city, reg.key) != "":
+		if reg.men >= full or state.cities[home.city].get("no_refill", false) or not state.cities[home.city].siege.is_empty() or _hires(home.city, reg.key) != "":
 			continue
 		var want := mini(ceili(full * CampaignData.REFILL_SHARE), full - reg.men)
 		var price: int = GameData.UNITS[reg.key].cost

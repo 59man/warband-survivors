@@ -550,7 +550,7 @@ func test_the_weather_line_gives_now_and_next_with_the_march_cost() -> void:
 	var m := _map(c)
 	var line := m.weather_text(Vector2i(2, 2))
 	T.ok(line.begins_with("Rain now"), line)
-	T.ok(line.contains("march x%s" % str(snappedf(GameData.weather("rain").map_cost_mult, 0.01))), "the map cost: " + line)
+	T.ok(line.contains("marching costs %d %% more" % roundi((GameData.weather("rain").map_cost_mult - 1.0) * 100.0)), "the map cost: " + line)
 	T.ok(line.ends_with("Storm next turn"), line)
 	now.fill("clear")
 	c.grid.set_weather(side, now)

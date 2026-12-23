@@ -32,7 +32,7 @@ func show_realm(c: Campaign, selected: int) -> void:
 	var battles := c.battle_options()
 	for i in battles.size():
 		var o: Dictionary = battles[i]
-		var state := "%d against %d, %d%%" % [o.men[0], o.men[1], share(o.odds)]
+		var state := "%d against ~%d, %d%%" % [o.men[0], ArmyPanel.rough(o.men[1]), share(o.odds)]
 		var b := _row("Battle%d" % i, null, "sword", c.option_name(o), state, false)
 		b.pressed.connect(func() -> void: battle_picked.emit(o))
 	for a: Dictionary in c.state.armies:

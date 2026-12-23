@@ -23,7 +23,7 @@ longer stops the flags and cards, men no longer seem to lie down when the camera
 next step, a new turn says where the gold went, formation buttons and card marks have words, and a right click on a ladder
 sends all the picked foot up it.
 
-What is a matter of taste is yours: the lines A to N in `docs/plans/playtest-2026-12.md`, the recommendation first in each.
+What is a matter of taste is yours: the lines A to O in `docs/plans/playtest-2026-12.md`, the recommendation first in each.
 Two are built already, because you said not to wait: A (a small purse hires part of a regiment: 20 levies for 400 gold on
 turn 1) and C (Withdraw beside Fight and Auto-resolve when the attack is yours). Say so if you want either one undone.
 

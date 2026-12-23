@@ -57,6 +57,10 @@ The recommendation comes first in each line.
 - [ ] L. **Wall defenders in one rank at the outer parapet**, a second behind it; now half of them face the town. (B)
 - [ ] M. "Auto" under the Captain sounds like "play for me"; better "Fights by himself". (N)
 - [ ] N. "Your first turns" as page 1 of Help, with pictures. (N)
+- [ ] O. **Auto-resolve: a narrow defeat costs the winner more than you.** Round 2: 230 against 240, calculated: "DEFEAT", 58 of
+  yours lost and 218 of theirs. The winner's losses match fought battles; the loser keeps 75 % since your choice of
+  2026-12-20 (fewer chases), in a fought battle far less. Recommended: the loser keeps 50 %, and the result says where the
+  army fled to.
 
 ## What worked
 
